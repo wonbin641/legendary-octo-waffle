@@ -4,7 +4,7 @@ extends RefCounted
 ## face, an eye slit with sleepy eyes, breathing holes, rivets), furred yellow and black, white gloves, a longbow, a leather
 ## strap and a quiver of arrows on the back, four veined wings and a sting; furred as their pictures are (the art shader's
 ## cloth). Shapes are ArtKit's, kept once built; each bee's moving parts are nodes of their own (Bees poses them).
-## (Their queen was drawn here too, as a flat cartoon with a dark outline, until (다음 버전): she is QueenArt's now.)
+## (Their queen was drawn here too, as a flat cartoon with a dark outline, until 1.102.0: she is QueenArt's now.)
 
 static var _mesh := {}
 static var _tex := {}

@@ -1867,7 +1867,7 @@ LENS = {
         struck(NOTE(95), [(1.0, 1.0, 0.5)], 1.3, 0.09, 0.66), swept(9322, 0.7, 'bandpass', 1.6, lambda t: 3000 + 3600 * (t / 0.7), lambda t: 0.1 * math.sin(math.pi * min(1.0, t / 0.7)), 0.36)],
 }
 SOUNDS.update(LENS)
-# the dwarves' giant rune turret and the rune hammer that mends it (TurretArt, RealmKit, HeroTower; (다음 버전)). The turret
+# the dwarves' giant rune turret and the rune hammer that mends it (TurretArt, RealmKit, HeroTower; 1.102.0). The turret
 # building itself up out of the ground (its ratchets, each part going home with a clank, steam), a missile leaving a mouth (a
 # cough of gas, the motor's hiss going away), folded away again (the ratchets back down, a hatch shut), and broken (a burst,
 # its plates coming down round it); the hammer swung (it lands 0.09 s after the key, as it is seen to), and landing on the turret

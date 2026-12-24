@@ -1,6 +1,6 @@
 class_name SaberArt
 extends SaberBones
-## Stage 1-2's light-saber men ((다음 버전), the owner's; their words are in the README; with three pictures of him, from the
+## Stage 1-2's light-saber men (1.102.0, the owner's; their words are in the README; with three pictures of him, from the
 ## front, behind and the side, and two films of him fighting): one man with a single red blade held in both hands (the kit
 ## "saber"), and the same man with a blue one in each (the kit "saber2"). A light grey linen festival coat (a hanten) with black lettering
 ## and squares, a pink sash, light shorts, bare legs, white split-toed boots. His shape and what he wears are measured from the

@@ -1,6 +1,6 @@
 class_name Ruins
 extends RefCounted
-## Stage 2-2, the ruined city ((다음 버전), the owner's: "이 거대 좀비 보스가 스테이지2-2의 보스이고 굉장히 세", with seven pictures of him, one
+## Stage 2-2, the ruined city (1.102.0, the owner's: "이 거대 좀비 보스가 스테이지2-2의 보스이고 굉장히 세", with seven pictures of him, one
 ## of them over this city, and a video of him eating the dead in its street): an avenue under a storm, the blocks about it
 ## trodden flat, an elevated highway along the west with a span of it fallen (the way up onto it), the shells of towers round
 ## the edge, tanks that did not stop him, burnt cars, fires. x east, z south; you come from the south, he from the north.

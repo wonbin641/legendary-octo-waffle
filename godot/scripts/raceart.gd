@@ -266,7 +266,7 @@ static func pal(race: String, skinned := false) -> Dictionary:
 ## a hand closed round a grip whose axis is the frame's y (the grip `r` round, at the origin): the back of the hand to +x,
 ## the fingers round the front (-z) and over to -x, the thumb round the back (+z). side -1: a left hand (mirrored).
 ## look: "glove" (the elf's), "gaunt" (the dwarf's bronze), "orc", "demon"; P: its colours; arm: the way the forearm goes
-## (arm ZERO: the fist alone, no forearm, (다음 버전): its forearm is a piece of its own, forearm(), turned as the wrist is)
+## (arm ZERO: the fist alone, no forearm, 1.102.0: its forearm is a piece of its own, forearm(), turned as the wrist is)
 static func hand(k: ArtKit, P: Dictionary, r: float, side: float, look: String, arm := Vector3(0.25, -0.35, 1.0), open := 0.0) -> void:
 	var fat: float = HAND_FAT[look]; var c1: Color; var c2: Color; var skin_pat := ArtKit.LEATHER; var m1 := 0.0; var r1 := 0.75
 	match look:
@@ -948,7 +948,7 @@ static func dagger(race: String) -> Dictionary:
 	edge.material_override = hm.material_override; edge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; sh.add_child(edge)
 	return {"root": root, "mat": m, "shield": sh, "shield_mat": hm.material_override}
 
-## the dwarf's rune hammer ((다음 버전), C-ㄷ-4, the owner's): what mends his giant turret, and strikes as the dagger does. A
+## the dwarf's rune hammer (1.102.0, C-ㄷ-4, the owner's): what mends his giant turret, and strikes as the dagger does. A
 ## square iron head bound in bronze, an eight-sided striking face at either end, runes glowing amber down its sides, set on
 ## an ash haft with iron straps, its grip wound in leather, a brass knob at its foot. Its frame: your fist's (its middle at 0),
 ## the haft up (+y), the face that strikes forward (-z)

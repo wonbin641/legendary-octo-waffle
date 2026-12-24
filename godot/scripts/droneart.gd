@@ -273,7 +273,7 @@ class Rig:
 
 	func want_lod() -> int:
 		var d: float = e.dist * crew.near; var l := 0   # (through a sight it looks nearer)
-		while l < 3 and d > float(LOD_R[l]) * (1.0 if l < lod else 1.06): l += 1   # (the other way round until (다음 버전): from the line to 6% past it its mesh changed every frame)
+		while l < 3 and d > float(LOD_R[l]) * (1.0 if l < lod else 1.06): l += 1   # (the other way round until 1.102.0: from the line to 6% past it its mesh changed every frame)
 		return maxi(l, 1 if phone else 0)
 
 	## what casts its shadow: the stand-in while it casts at all (Enemies.cast_shadow), its own body never (as RhinoArt.Rig.shade)

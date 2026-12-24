@@ -4,8 +4,8 @@ extends Node
 
 const ST_ARMED := 5   # the inner number of stage 1-2 (the armed docks)
 const ST_TOY := 9     # the inner number of stage 5 (the toy room)
-const ST_WALL := 21   # the inner number of stage 2-1 (the wall, (다음 버전))
-const ST_GIANT := 22  # the inner number of stage 2-2 (the ruined city and the giant made of the dead, (다음 버전))
+const ST_WALL := 21   # the inner number of stage 2-1 (the wall, 1.102.0)
+const ST_GIANT := 22  # the inner number of stage 2-2 (the ruined city and the giant made of the dead, 1.102.0)
 ## (1.87.0, the owner's guide "장난감 세계 신규 맵": three more places of the toys' world after the room, each its own stage: 5-1 the
 ## kitchen, 5-2 the yard (1.88.0), 5-3 the bathroom (1.89.0); 1.90.0, the owner's guide for 5-4: the living room at dusk.
 ## 1.92.0 (B-87, the owner's "마당 스테이지 완전히 삭제하고 스테이지숫자 다시맞춰"): the yard (18) gone, all of it; the bathroom (19)
@@ -34,7 +34,7 @@ static func ship(n: int) -> String: return str(SHIP.get(n, ""))
 static func map_of(n: int) -> int: return 4 if SHIP.has(n) else n
 ## the stages of the zombies: no health there but a bite's infection and the antidotes for it, and the dead that get up again
 static func undead(n: int) -> bool: return n == 2 or n == ST_WALL or n == ST_GIANT
-## (and those of them where you have no health at all: 2-2 has both, health for the giant's blows and the bites' infection, (다음 버전))
+## (and those of them where you have no health at all: 2-2 has both, health for the giant's blows and the bites' infection, 1.102.0)
 static func bodiless(n: int) -> bool: return n == 2 or n == ST_WALL
 ## stage 6 is the places of the peoples' world: the elves' wood (6-1), the plain where all four peoples meet (6-2), the orcs'
 ## (6-3, to come) and the demons' two (6-A the road up to their lord's altar, 6-B their caldera, where the battles are fought
@@ -222,7 +222,7 @@ func fix_save() -> void:
 	var cl := []
 	for n in (save.cleared if save.get("cleared") is Array else []):
 		if STAGE_ORDER.has(int(n)) and not cl.has(int(n)): cl.push_back(int(n))
-	# (1.87.0) a stage the 1.81.0 phone app does not know (5-1 on, and 2-1 and 2-2: (다음 버전)) is dropped from 'cleared' when that app loads the account's
+	# (1.87.0) a stage the 1.81.0 phone app does not know (5-1 on, and 2-1 and 2-2: 1.102.0) is dropped from 'cleared' when that app loads the account's
 	# save, and could go back up so; its time in 'best', which that app keeps as it is, says it was cleared
 	var bt: Dictionary = save.best if save.get("best") is Dictionary else {}
 	for n in [ST_TOY_KITCHEN, ST_TOY_BATH, ST_TOY_LIVING, ST_WALL, ST_GIANT]:

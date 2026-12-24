@@ -579,7 +579,7 @@ func update(dt: float, p: Player) -> void:
 	p.slow_mul = 1.0; _tack_t -= dt
 	for t in tacks:
 		if absf(p.pos.y - float(t.get("y", 0.0))) < 0.4 and Vector2(p.pos.x - t.x, p.pos.z - t.z).length() < t.r:
-			if p.immune():   # (룬 갑주, (다음 버전): nothing underfoot slows you, and what is hot does not burn you; bristles still prick)
+			if p.immune():   # (룬 갑주, 1.102.0: nothing underfoot slows you, and what is hot does not burn you; bristles still prick)
 				if t.kind == "hot": continue
 			else: p.slow_mul = 0.55
 			if _tack_t <= 0.0:

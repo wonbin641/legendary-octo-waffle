@@ -354,7 +354,7 @@ func draw_battery(ci, items: Array) -> void:
 		elif i < ghost: col = Color(1, 0.45, 0.5, 0.75)   # what a hit has just taken, a moment longer
 		K.solid(ci, cr, col)
 		if i < lit and not low: K.solid(ci, Rect2(cr.position.x, cr.position.y, cr.size.x, 5), Color(1, 1, 1, 0.28))
-	var warded := pl.ward_max() > 0.0   # (룬 갑주's shield, (다음 버전): a strip of blue foil along the window's top, filling again as the five seconds go by; how much under the health's number)
+	var warded := pl.ward_max() > 0.0   # (룬 갑주's shield, 1.102.0: a strip of blue foil along the window's top, filling again as the five seconds go by; how much under the health's number)
 	if warded:
 		var wf := Hud.ward_f(pl); var wr := Rect2(38, y0 + 10.5, 95.1, 2.5); K.solid(ci, wr, Color(1, 1, 1, 0.1))
 		if wf.y > 0.0: K.solid(ci, Rect2(wr.position, Vector2(wr.size.x * wf.y, wr.size.y)), Color(Hud.WARD, 0.35))

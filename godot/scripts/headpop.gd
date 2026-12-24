@@ -1,6 +1,6 @@
 class_name HeadPop
 extends Node3D
-## A zombie's head bursting as the shot that kills it strikes it ((다음 버전), C-ㅂ-1, the owner's: "좀비를 헤드샷해서 죽이면
+## A zombie's head bursting as the shot that kills it strikes it (1.102.0, C-ㅂ-1, the owner's: "좀비를 헤드샷해서 죽이면
 ## 머리가 터지는 연출을 추가해"). What is left of the zombie, its torn neck and the blood out of it, is ZombieArt's
 ## (Rig.pop); this is what flies off and where it ends up:
 ## - the pieces: one mesh of twenty (six shards of the skull, green outside or with the hair still on, bone at their edges,

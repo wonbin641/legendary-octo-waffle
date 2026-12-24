@@ -7,8 +7,8 @@ const STAGES := {
 	6: {"name": "헬멧 부두", "enemy": "thug", "goal": 100, "unit": "명", "label": "조직원", "intro": "오토바이 헬멧 쓴 조직원 100명 · 헬멧은 머리를 한 번 맞히면 벗겨집니다"},
 	5: {"name": "무장 부두", "enemy": "thug", "goal": 100, "unit": "명", "label": "조직원", "intro": "단검 20 · 빨간 광선검 10 · 쌍광선검 5 · 야구방망이 15 · 자폭맨 10 · 저격 5 · 보스는 기관총"},
 	2: {"name": "불타는 마을", "enemy": "zombie", "goal": 100, "unit": "마리", "label": "좀비", "intro": "좀비 100마리 · 체력은 없고 감염과 중독뿐 · 해독약은 오두막 안의 나무 상자에서 · 좀비는 총소리를 멀리서도 듣습니다"},
-	21: {"name": "최후의 방벽", "enemy": "zombie", "goal": 200, "unit": "마리", "label": "좀비", "intro": "좀비 200마리가 5m 방벽으로 몰려와 서로를 밟고 쌓아 올라옵니다 · 벽 위에서 막아 내세요 · 체력은 없고 감염과 중독뿐 · 아래에 깔린 좀비를 쏘면 위에 있던 좀비들이 무너집니다"},   # (2-1, (다음 버전))
-	22: {"name": "폐허 도시", "enemy": "zombie", "goal": 1, "unit": "마리", "label": "좀비", "intro": "폭풍이 몰아치는 폐허 도시 · 좀비 수백 마리가 한 덩어리로 뭉친 16m 거인 하나 · 주변 좀비를 움켜쥐어 먹으면 체력을 되찾으니 그 손이나 입을 쏘아 떨어뜨리세요 · 숨을 들이마시면 온몸의 머리가 함께 울부짖습니다: 벽이나 차 바로 뒤로 · 빨간 상처를 계속 맞히면 무릎을 꿇습니다 · 체력 1,000에 감염과 중독까지"},   # (2-2, (다음 버전))
+	21: {"name": "최후의 방벽", "enemy": "zombie", "goal": 200, "unit": "마리", "label": "좀비", "intro": "좀비 200마리가 5m 방벽으로 몰려와 서로를 밟고 쌓아 올라옵니다 · 벽 위에서 막아 내세요 · 체력은 없고 감염과 중독뿐 · 아래에 깔린 좀비를 쏘면 위에 있던 좀비들이 무너집니다"},   # (2-1, 1.102.0)
+	22: {"name": "폐허 도시", "enemy": "zombie", "goal": 1, "unit": "마리", "label": "좀비", "intro": "폭풍이 몰아치는 폐허 도시 · 좀비 수백 마리가 한 덩어리로 뭉친 16m 거인 하나 · 주변 좀비를 움켜쥐어 먹으면 체력을 되찾으니 그 손이나 입을 쏘아 떨어뜨리세요 · 숨을 들이마시면 온몸의 머리가 함께 울부짖습니다: 벽이나 차 바로 뒤로 · 빨간 상처를 계속 맞히면 무릎을 꿇습니다 · 체력 1,000에 감염과 중독까지"},   # (2-2, 1.102.0)
 	3: {"name": "동물 연구소", "enemy": "animal", "goal": 48, "unit": "마리", "label": "동물", "intro": "우리 10개 · 10초 뒤 첫 우리가 열리고 15초마다 하나씩 · 얼룩말 → 기린 → 코끼리 순서로 올라탈 수 있음 · 보스 고릴라는 방탄유리 우리에"},
 	7: {"name": "사파리 감시탑", "enemy": "animal", "goal": 93, "unit": "마리", "label": "동물", "intro": "넓은 사파리의 동물 93마리 · 5분 뒤 모두 가운데 감시탑으로 습격 · 탑 체력 10,000 · 기린은 긴 목으로 탑 위까지 칩니다"},
 	8: {"name": "차례 연구소", "enemy": "animal", "goal": 84, "unit": "마리", "label": "동물", "intro": "우리 10개를 하나씩 · 앞 우리의 동물을 다 잡아야 원숭이 박사가 다음 우리를 엽니다 · 모든 우리가 방탄유리 · 마지막은 거대 고릴라"},
@@ -32,7 +32,7 @@ const BOSS := {
 	3: {"type": "gorilla", "name": "거대 로랜드고릴라", "josa": "가", "scale": 3.0, "hp": 5200, "dmgMul": 1.0, "kong": true},
 	8: {"type": "gorilla", "name": "거대 로랜드고릴라", "josa": "가", "scale": 3.0, "hp": 5200, "dmgMul": 1.0, "kong": true},
 	15: {"type": "mite", "name": "응애", "josa": "가", "scale": 1.0, "hp": 27000, "dmgMul": 1.0},   # (4-3: in the ship's main hall, 1.39.0; three times its health since 1.40.0, the owner's)
-	22: {"type": "giant", "name": "시체 거인", "josa": "이", "scale": 1.3, "hp": 30000, "dmgMul": 1.0},   # (2-2: Colossus, (다음 버전))
+	22: {"type": "giant", "name": "시체 거인", "josa": "이", "scale": 1.3, "hp": 30000, "dmgMul": 1.0},   # (2-2: Colossus, 1.102.0)
 	5: {"type": "thug", "name": "무장 두목", "josa": "이", "scale": 1.4, "hp": 2600, "dmgMul": 1.0, "kit": "lmg"},
 	10: {"type": "archmage", "name": "대마법사", "josa": "가", "scale": 1.0, "hp": 6500, "dmgMul": 1.0},   # (stood by ElfWood on top of its tower)
 	16: {"type": "inquisitor", "name": "심연의 고문관", "josa": "이", "scale": 1.0, "hp": 8000, "dmgMul": 1.0},   # (stood by Caldera on the north gallery)
@@ -112,7 +112,7 @@ var cont_why := ""          # what felled you
 var conts := 0              # coins used in this run
 var safe_t := 0.0           # CONT_SAFE counting down
 var _jet_was := false       # (the jetpack was lit as you fell: lit again as you get up, what fuel it had left)
-var turret_how: Callable = Callable()   # turret_how(): how to set your giant turret up now ("X 키로", a pad's or the touch screen's button: main, (다음 버전))
+var turret_how: Callable = Callable()   # turret_how(): how to set your giant turret up now ("X 키로", a pad's or the touch screen's button: main, 1.102.0)
 var pal_how: Callable = Callable()   # pal_how(): how to change 응애's mind now ("T 키로", a pad's button, the pause menu on a touch screen: main, 1.85.0)
 var on_revive: Callable = Callable()   # on_revive(): up again (main: back to the fight, the view rising, the burst on the screen)
 ## the realm battle as a match of sides (the team battles, 6-2, 6-A), not 6-1 or 6-B on your own, which is the stage as it
@@ -200,19 +200,19 @@ func begin(stage_: int) -> void:
 		if d != null: world.start = d; player.reset(d.x, d.z, d.yaw); player.invuln = 1.5
 	populate()
 	if MitePal.joins(stage): enemies.pal = MitePal.make(self)   # (응애 at your side: spared in 4-3, stages 1 to 4 but 4-3, 1.77.0, the owner's)
-	if HeroTower.joins(self): enemies.turret = HeroTower.make(self)   # (your giant turret: what stage 6 finished as the dwarf left you, (다음 버전))
+	if HeroTower.joins(self): enemies.turret = HeroTower.make(self)   # (your giant turret: what stage 6 finished as the dwarf left you, 1.102.0)
 	if world.toy != null: enemies.toys.warm()   # (the wind-up robots' poses and faces made now, not at the first sight of each)
-	if Store.undead(stage): fx.heads_ready()   # (the heads' bursting: its pieces, its splats and their shaders made ready now, not at the first shot to a head, (다음 버전))
+	if Store.undead(stage): fx.heads_ready()   # (the heads' bursting: its pieces, its splats and their shaders made ready now, not at the first shot to a head, 1.102.0)
 	if world.toy != null: fx.warm()   # (the bottle rockets' smoke, sparks and peonies: their layers and shaders made ready now, not at the first rocket)
 	var tiny: Array = []; var kinds := {}
 	for e in enemies.list:
-		if e.el != null and not kinds.has("el" + e.kit): kinds["el" + e.kit] = true; tiny.append_array(ElderArt.warm(e.el) if e.elder else SaberArt.warm(e.el))   # (stage 1's old man's shaders and meshes made ready now, not at the first sight of him, 1.100.0; and 1-2's light-saber men's, (다음 버전))
+		if e.el != null and not kinds.has("el" + e.kit): kinds["el" + e.kit] = true; tiny.append_array(ElderArt.warm(e.el) if e.elder else SaberArt.warm(e.el))   # (stage 1's old man's shaders and meshes made ready now, not at the first sight of him, 1.100.0; and 1-2's light-saber men's, 1.102.0)
 		if e.art == null or kinds.has(e.type): continue
-		kinds[e.type] = true   # (the rhinos' and the zebras' shaders and meshes made ready now, not at the first sight of one, 1.98.0, 1.99.0; stage 4's drones' likewise, and their bursts', 1.100.0; and the queen bee's, (다음 버전))
+		kinds[e.type] = true   # (the rhinos' and the zebras' shaders and meshes made ready now, not at the first sight of one, 1.98.0, 1.99.0; stage 4's drones' likewise, and their bursts', 1.100.0; and the queen bee's, 1.102.0)
 		if e.type == "droneA": tiny.append_array(DroneArt.warm(e.art)); enemies.robots.boom().warm(e.pos)
 		elif e.type == "gdrone": tiny.append_array(QueenArt.warm(e.art))
 		else: tiny.append_array(ZebraArt.warm(e.art) if e.type == "zebra" else RhinoArt.warm(e.art))
-	if enemies.colossus != null: tiny.append_array(enemies.colossus.warm())   # (2-2's giant: his other meshes, the road's wave and what he breaks, (다음 버전))
+	if enemies.colossus != null: tiny.append_array(enemies.colossus.warm())   # (2-2's giant: his other meshes, the road's wave and what he breaks, 1.102.0)
 	if enemies.list.any(func(e: Enemies.Foe) -> bool: return Blood.of(e)):   # (1.99.0: and their blood, not at the first shot)
 		var b := fx.blood_ready(enemies); b.stage(world.lab != null, Safari.WATER if world.safari != null else null); tiny.append_array(b.warm())
 	if not tiny.is_empty(): fx.unseen(tiny)
@@ -240,7 +240,7 @@ static func boss_pay(B: Dictionary) -> int:
 	if Animals.ANIMALS.has(t): base = int(Animals.ANIMALS[t].money)
 	elif Robots.ROBOTS.has(t): base = int(Robots.ROBOTS[t].get("money", 1000))
 	elif Folk.KINDS.has(t): base = int(Folk.KINDS[t].money)
-	elif t == "giant": base = int(Enemies.ETYPES.giant.money)   # (2-2: there is nothing else there that pays, (다음 버전))
+	elif t == "giant": base = int(Enemies.ETYPES.giant.money)   # (2-2: there is nothing else there that pays, 1.102.0)
 	elif ToyFoes.TOYS.has(t): base = int(ToyFoes.TOYS[t].get("money", 1000))   # (1.90.0: a toy's own, as the guide asks; none is a stage's boss yet)
 	return base * 20 * Store.PAY
 
@@ -274,7 +274,7 @@ func open_spot(x: float, z: float, level := NAN):
 ## was fought up there (6-1's tower top, 6-B's gallery over the lava): its chest stays where it fell
 func chest_spot(e: Enemies.Foe) -> Vector3:
 	var at := Vector3(e.pos.x, 0.0 if e.kong else e.pos.y, e.pos.z)
-	if e.big != null: return e.big.chest_spot()   # (2-2: beside where he comes down, not under him: (다음 버전))
+	if e.big != null: return e.big.chest_spot()   # (2-2: beside where he comes down, not under him: 1.102.0)
 	if world.ship == null: return at
 	var gy := Phys.ground_at(at.x, at.y + 0.6, at.z, 0.6)
 	if gy <= 1.0: return at
@@ -625,7 +625,7 @@ func on_crate(c: Dictionary) -> void:
 	if c.get("puff", false):   # (stage 6-1) a gravity-spore puffball, burst: its spores lift whoever stands there
 		if world.wood != null: world.wood.puffed(c)
 		return
-	loot.drop("anti" if Store.undead(stage) and (Store.bodiless(stage) or antidotes < 2) else "hp", c.x, c.z, c.y)   # (2-2 has both your health and the bites: an antidote while you have fewer than two, else a potion, (다음 버전))
+	loot.drop("anti" if Store.undead(stage) and (Store.bodiless(stage) or antidotes < 2) else "hp", c.x, c.z, c.y)   # (2-2 has both your health and the bites: an antidote while you have fewer than two, else a potion, 1.102.0)
 
 func take_loot(kind: String) -> bool:
 	if kind == "anti": return take_antidote()
@@ -820,7 +820,7 @@ func revive() -> void:
 	_jet_was = false
 	var feet := player.pos
 	enemies.coin_push(feet, CONT_PUSH, CONT_REEL, CONT_STUN)
-	if cont_why == "breach" and world.rampart != null: world.rampart.horde.forgive()   # (2-1: the wall had fallen; it holds a while longer, (다음 버전))
+	if cont_why == "breach" and world.rampart != null: world.rampart.horde.forgive()   # (2-1: the wall had fallen; it holds a while longer, 1.102.0)
 	fx.revive_burst(feet, 0.45 if bool(Store.settings.get("flashLess", false)) else 1.0)   # (번쩍임 줄이기: its light dimmer, as the screen's flashes are)
 	Snd.play("coin_revive", 1.0, null, true); Snd.buzz(160); player.shake = maxf(player.shake, 0.25)
 	_say(feed, ["코인 사용 · 남은 코인 %d개" % Store.coins(), 0])

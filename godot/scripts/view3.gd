@@ -365,7 +365,7 @@ func grips() -> Array:
 				if out[0] == null: out[0] = _toy_left(T, id, rl)
 	if m.ruler.visible:   # stage 5's jab: the ruler in your fist
 		var R: Transform3D = m.ruler.global_transform; var w: Array = _way_of("r", R.basis); out[1] = [R * Vector3(-0.004, 0.012, -0.003), w[0], w[1], "ruler"]
-	if (m.hammer.root as Node3D).visible:   # the rune hammer before your giant turret ((다음 버전)): its haft in your fist
+	if (m.hammer.root as Node3D).visible:   # the rune hammer before your giant turret (1.102.0): its haft in your fist
 		var Hm: Transform3D = (m.hammer.root as Node3D).global_transform; var wh: Array = _way_of("r", Hm.basis); out[1] = [Hm * Vector3(-0.002, 0.0, 0.0), wh[0], wh[1], "hammer"]
 	for kd: String in m.throw_models:
 		var t: Node3D = m.throw_models[kd]

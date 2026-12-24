@@ -28,7 +28,7 @@ const NOTE := {22: "폭풍 속의 폐허 도시 · 좀비 수백 마리가 한 �
 # track from 6-2 down the same gap, a row further), 6-B to its left again, under 4-3's column. 1.90.0: 5-3 (the living room) left
 # of 5-3, under 4-3 in its column (no track between them): still five rows, 6-A and 6-B where they were. 1.92.0: the yard gone,
 # 5-2 (the bathroom) and 5-3 (the living room) under 5-1 in its column, as 5-1 to 5-3 were in 1.89.0: still five rows, 6-A
-# under 5-3 and 6-B to its left where they were; under 4-3 empty again. (다음 버전): 2-1 (the wall) under 2, in the one column
+# under 5-3 and 6-B to its left where they were; under 4-3 empty again. 1.102.0: 2-1 (the wall) under 2, in the one column
 # that had no row under its first)
 const NODE_AT := {1: [0, 0], 2: [1, 0], 3: [2, 0], 4: [3, 0], 9: [4, 0], 10: [5, 0],
 	6: [0, 1], 5: [0, 2], 21: [1, 1], 22: [1, 2], 7: [2, 1], 8: [2, 2], 14: [3, 1], 15: [3, 2], 17: [4, 1], 19: [4, 2], 20: [4, 3], 11: [5, 2], 12: [5, 3], 13: [4, 4], 16: [3, 4]}
@@ -2973,7 +2973,7 @@ func open_brief(stage: int) -> void:
 	sel = stage; game.begin(stage); tac.setup(stage); back_stack.clear(); show_screen("brief"); _legend(br_leg_h, br_leg_v, false)
 	br_code.text = "스테이지 " + Store.STAGE_TAG[stage]; br_title.text = Game.STAGES[stage].name + (" · " + ToyMatch.SHORT[game.tm.key] if game.tm != null else (" · " + game.rm.mode.mode_name() if game.rm != null else ""))
 	if game.rm != null and game.rm.key == "plain": br_title.text = Game.STAGES[stage].name + " · " + str(Races.R[Realm.picked_race()].name) + "로 출전"
-	br_note.text = Game.STAGES[stage].intro + (("\n동물 %d마리 · 감시탑 체력 10,000" % game.goal if stage == 7 else ("\n" + game.boss_msg if Store.ship(stage) == "bridge" or stage == Store.ST_GIANT else ("\n적 %d%s" % [game.goal, Game.STAGES[stage].unit] if game.boss == null else "\n" + game.boss_msg + "\n적 %d · 보스 1" % (game.goal - 1)))) if game.goal > 0 else "")   # (4-2: the gold bee alone; 2-2: the giant, (다음 버전))
+	br_note.text = Game.STAGES[stage].intro + (("\n동물 %d마리 · 감시탑 체력 10,000" % game.goal if stage == 7 else ("\n" + game.boss_msg if Store.ship(stage) == "bridge" or stage == Store.ST_GIANT else ("\n적 %d%s" % [game.goal, Game.STAGES[stage].unit] if game.boss == null else "\n" + game.boss_msg + "\n적 %d · 보스 1" % (game.goal - 1)))) if game.goal > 0 else "")   # (4-2: the gold bee alone; 2-2: the giant, 1.102.0)
 	if game.tm != null: br_note.text = game.tm.mode.brief() + ("\n이미 이긴 모드라 다시 하기 보상은 없습니다" if game.replay else "\n첫 승리 보너스 " + Store.won(game.tm.mode.bonus()))
 	if game.team_rm() != null: br_note.text = "\n".join(PackedStringArray(game.rm.mode.brief())) + ("\n이미 이긴 모드라 다시 하기 보상은 없습니다" if game.replay else "\n첫 승리 보너스 " + Store.won(game.rm.mode.bonus()))
 	elif game.lone(): br_note.text += "\n" + "\n".join(PackedStringArray(game.rm.mode.brief()))   # (on your own: the stage as it was, fought as your people)
@@ -3042,7 +3042,7 @@ func _pick_mode(k: String) -> void:
 func _brief_gear() -> void:
 	if Store.realm(sel) != "":   # (stage 6: your people's own arms, not the layout; on your own too since 1.101.0)
 		var R: Dictionary = Races.R[Realm.picked_race()]
-		var blade := "망치" if Realm.picked_race() == "dwarf" else "단검"   # (a dwarf's is his rune hammer, (다음 버전))
+		var blade := "망치" if Realm.picked_race() == "dwarf" else "단검"   # (a dwarf's is his rune hammer, 1.102.0)
 		br_gear.text = "%s · %s · 룬 %s · 연금술 폭탄\n좌클릭 공격 · 우클릭 특수 · Shift 이동기 · Q(또는 G) 폭탄 · V %s · F 튕겨내기 · X 비전 비기 · B 룬 제단(%s)" % [str(R.name), str(R.weapon), blade, blade, "준비 시간이나 우리 건물 곁" if sel == Store.ST_PLAIN else ("캠프와 탑 꼭대기의 제단 곁" if sel == Store.ST_ROAD else "준비 시간")]
 		if sel == Store.ST_ROAD: br_gear.text = "%s 출전 · 나머지 세 종족은 인공지능 동료\n" % Races.josa(str(R.name), "으로") + br_gear.text.get_slice("\n", 1)
 		if (sel == Store.ST_ELF and Realm.picked() == "solo") or (sel == Store.ST_ALTAR and Realm.picked_altar() == "solo"):   # (on your own: no altar to cut runes at)
@@ -3477,8 +3477,8 @@ const FAIL_TIP := {"zombie": "좀비에게 물리면 5초 안에 해독약을 �
 	"slam": "고릴라가 내려찍기 전에 바닥에 고리가 나타납니다 · 고리 밖으로 피하세요",
 	"bleed": "짐승에게 물릴 때마다 10초 동안 피를 흘리고, 겹치면 더 빨리 흘립니다 · 짐승과 거리를 두고 싸우세요"}
 const WALL_TIP := {"zombie": "벽 끝에 매달린 좀비는 팔이 닿는 사람을 뭅니다 · 매달린 곳에서 한 걸음 물러나 쏘고, 물리면 5초 안에 해독약을 쓰세요",
-	"poison": "벽을 넘어온 좀비가 달려들면 중독되어 8초 안에 해독약을 써야 합니다 · 벽 안의 좀비부터 쓰러뜨리세요"}   # (2-1, (다음 버전): there are no huts there)
-# 2-2 ((다음 버전)): by what it was that finished you (Colossus.blow; what is not here: the stage's own line)
+	"poison": "벽을 넘어온 좀비가 달려들면 중독되어 8초 안에 해독약을 써야 합니다 · 벽 안의 좀비부터 쓰러뜨리세요"}   # (2-1, 1.102.0: there are no huts there)
+# 2-2 (1.102.0): by what it was that finished you (Colossus.blow; what is not here: the stage's own line)
 const GIANT_TIP := {"zombie": "물리면 5초 안에 해독약을 써야 합니다 · 해독약은 쓰러뜨린 좀비에게서 나오니 떨어지면 주워 두세요",
 	"poison": "달려드는 좀비에게 맞으면 8초 안에 해독약을 써야 합니다 · 해독약은 쓰러뜨린 좀비에게서 나옵니다",
 	"roar": "거인이 숨을 들이마시면 벽이나 차, 탱크 바로 뒤로 뛰세요 · 울부짖는 동안 거인에게 보이면 계속 다칩니다",
@@ -3657,7 +3657,7 @@ func _build_cont() -> void:
 	cont_wait = lbl("", f_body, 13, STEEL); cont_wait.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; cont_wait.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	cont_wait.add_theme_color_override("font_outline_color", Color(NIGHT, 0.9)); cont_wait.add_theme_constant_override("outline_size", 4); cont_box.add_child(cont_wait)
 ## the screen up: the coins in hand (have), the count's first figure (n), what its two buttons call
-## (why: a line over it, when it is not you who fell: 2-1's wall, (다음 버전))
+## (why: a line over it, when it is not you who fell: 2-1's wall, 1.102.0)
 func show_cont(have: int, n: int, use_cb: Callable, quit_cb: Callable, why := "") -> void:
 	_cont_use_cb = use_cb; _cont_quit_cb = quit_cb; _cont_have = have; _cont_a = 0.0; _cont_red = false
 	var keys := not is_touch or key_mode or pad

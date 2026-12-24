@@ -179,7 +179,7 @@ func slip(from: Vector3) -> bool:
 	if on_slip.is_valid(): on_slip.call(from)
 	return true
 
-## ((다음 버전), the owner's, C-ㄷ-4: "패시브는 5초간 안맞으면 방어막 200이 생성돼. 그리고 상태이상을 안당해. 기절, 화상, 출혈 등등") 룬 갑주,
+## (1.102.0, the owner's, C-ㄷ-4: "패시브는 5초간 안맞으면 방어막 200이 생성돼. 그리고 상태이상을 안당해. 기절, 화상, 출혈 등등") 룬 갑주,
 ## what stage 6 finished as the dwarf leaves the 주인공 (Law.REWARD). ward: a shield of 200 once nothing has struck them for five
 ## seconds; what strikes them (whatever would take their health, a fall and flames as well) is taken by it first, before the
 ## helmet and the vest, what it cannot hold goes on to them, and the five seconds start again with every blow, held or not. A
@@ -197,7 +197,7 @@ func resists(what: String) -> bool:
 	if not immune(): return false
 	if on_resist.is_valid(): on_resist.call(what)
 	return true
-## what your giant turret's wall of steam takes off a blow from outside it while you are inside (HeroTower.cover, (다음 버전)): (how much, from where) -> what is left
+## what your giant turret's wall of steam takes off a blow from outside it while you are inside (HeroTower.cover, 1.102.0): (how much, from where) -> what is left
 var cover: Callable = Callable()
 ## time going by without a blow: there again, whole, once it has been long enough (each frame, whatever carries you)
 func _ward_step(dt: float) -> void:

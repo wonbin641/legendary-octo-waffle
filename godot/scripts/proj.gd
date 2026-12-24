@@ -174,13 +174,13 @@ func blast(c: Vector3, radius: float, dmg: float, hits_enemies: bool) -> void:
 	player.shake = maxf(player.shake, clampf(0.9 - d * 0.04, 0.0, 0.9)); player.punch(clampf(1.0 - d / 25.0, 0.0, 1.0))   # (and its zoom punch, 1.74.0)
 	if d < radius and Phys.line_of_sight(c, Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z)): player.hurt(dmg * (1.0 - d / radius), c, "body")
 	if enemies.pal != null: enemies.pal.blast(c, radius, dmg)   # (응애 by you as well, 1.77.0)
-	if enemies.tower != null: enemies.tower.blast(c, radius, dmg)   # (and your giant turret, (다음 버전))
+	if enemies.tower != null: enemies.tower.blast(c, radius, dmg)   # (and your giant turret, 1.102.0)
 	if hits_enemies and enemies.robots.mite != null: enemies.robots.mite.blast_spikes(c, radius)   # (4-3: 응애's spike missiles caught in it go down too)
 	_crates_near(c, radius)
 	if hits_enemies: enemies.splash(c, radius, dmg)
 
 ## what something in the air meets there (Phys.collide_at), but for your giant turret's box: that is for whoever walks. What is
-## theirs meets its pillar (Enemies.tower.takes), what is yours goes by it ((다음 버전))
+## theirs meets its pillar (Enemies.tower.takes), what is yours goes by it (1.102.0)
 func _meets(x: float, y: float, z: float, r: float, h: float) -> Phys.Box:
 	var b := Phys.collide_at(x, y, z, r, h)
 	if b == null or enemies.tower == null or b != enemies.tower.box: return b

@@ -9,7 +9,7 @@ extends RefCounted
 ## it what the shots leave: holes with blood running from them, the cloth torn round them, the belly torn open. What it
 ## does as it is hit (the blood, the bits, the sounds, the twitches) draws on its own random numbers: nothing the fights
 ## draw on changes.
-## (다음 버전), the owner's "좀비를 헤드샷해서 죽이면 머리가 터지는 연출을 추가해": a shot to the head that takes the last of its
+## 1.102.0, the owner's "좀비를 헤드샷해서 죽이면 머리가 터지는 연출을 추가해": a shot to the head that takes the last of its
 ## health bursts it (Rig.pop, from Enemies._behead): the shader folds the head away and shows the torn neck, which was tucked
 ## inside it all along (the mesh's UV2.y: the body, the head, the stump); blood pumps out of it as the body reels and drops;
 ## what flies off is HeadPop's.
@@ -41,8 +41,8 @@ const C_GUTS := Color("e6a2a6"); const C_GUTS_DK := Color("a8485a")
 ## each zombie's own shade of its rags and its rot, by the old body's colours (Enemies.RAGS and ROT, drawn as before)
 const SHIRT_TINT := [Vector3(1.0, 1.0, 1.0), Vector3(0.82, 0.92, 1.05), Vector3(0.7, 0.72, 0.78), Vector3(1.15, 1.1, 1.0), Vector3(0.78, 0.86, 0.92)]
 const SKIN_TINT := [Vector3(1.0, 1.0, 1.0), Vector3(0.9, 1.0, 0.82), Vector3(1.06, 0.96, 1.12), Vector3(0.84, 0.9, 0.78)]
-const CITY_SKIN := Vector3(0.86, 0.35, 9.6)   # (2-2's, in the storm over the city: long dead and grey, as in the owner's film, (다음 버전))
-const DAY_SKIN := Vector3(0.6, 0.48, 1.9)   # over it by day (2-1's horde, (다음 버전)): the drawing's lime is made for the village's night, and glares under a grey sky
+const CITY_SKIN := Vector3(0.86, 0.35, 9.6)   # (2-2's, in the storm over the city: long dead and grey, as in the owner's film, 1.102.0)
+const DAY_SKIN := Vector3(0.6, 0.48, 1.9)   # over it by day (2-1's horde, 1.102.0): the drawing's lime is made for the village's night, and glares under a grey sky
 
 # ---- the head: the skull, face and jaw as one surface round its middle ----
 const HC := Vector3(0, 1.712, 0.005)
@@ -68,7 +68,7 @@ const EYE_R := 0.033
 const MOUTH_Y := 1.626   # the jaw's line: below it the face goes with the jaw
 const MOUTH_EL := -0.677   # (the mouth's height seen from the head's middle, as an angle)
 const GUT_C := Vector3(0.01, 1.03, 0.07)   # where the guts are tucked away to nothing until they spill
-const CUT := 1.522                          # where its neck tears as its head bursts ((다음 버전)); the shader's CUT
+const CUT := 1.522                          # where its neck tears as its head bursts (1.102.0); the shader's CUT
 const STUMP_C := Vector3(0, 1.5, -0.0135)   # where the head is folded away to then, and the stump's own bits until then
 const SPURT := 1.7                          # how long the blood pumps out of it (seconds)
 
@@ -117,13 +117,13 @@ static func meshes() -> Array:
 		for q: float in [1.0, 0.5, 0.25]: _meshes.push_back(_make(q))
 	return _meshes
 
-## ...and a fourth, plainer still, for the crowd of stage 2-1 far out in the field ((다음 버전), Horde)
+## ...and a fourth, plainer still, for the crowd of stage 2-1 far out in the field (1.102.0, Horde)
 static var _crowd: ArrayMesh = null
 static func crowd() -> ArrayMesh:
 	if _crowd == null: _crowd = _make(0.13)
 	return _crowd
 
-## what one of the horde is at ((다음 버전), stage 2-1: Horde sets it, Rig.act): waiting out in the field, running, pushing at
+## what one of the horde is at (1.102.0, stage 2-1: Horde sets it, Rig.act): waiting out in the field, running, pushing at
 ## what is before it, bent under those on top of it, climbing, reaching up the wall, hanging from its top, going over it,
 ## falling, lying
 const IDLE := 0; const RUN := 1; const PUSH := 2; const CRUSH := 3; const CLIMB := 4; const REACH := 5; const HANG := 6; const HAUL := 7; const FLAIL := 8; const LIE := 9
@@ -712,7 +712,7 @@ static func _guts(b: Build) -> void:
 	b.tube(path, func(t: float, _d: Vector3, _c: Vector3) -> float: return 0.017 * (1.0 + 0.15 * sin(t * tot * 75.0)) * smoothstep(0.0, 0.03, t) * (1.0 - smoothstep(0.97, 1.0, t)) + 0.002, b.n(10, 4), Vector3(0, 1, 0))
 	b.paint = Callable(); b.wet = 0.0
 
-## what shows once its head is gone ((다음 버전)), tucked away inside the neck until then: the end of the spine, the windpipe,
+## what shows once its head is gone (1.102.0), tucked away inside the neck until then: the end of the spine, the windpipe,
 ## strips of skin hanging off the torn rim and a few veins (far off: the spine and the strips alone)
 static func _stump(b: Build) -> void:
 	var rr := RandomNumberGenerator.new(); rr.seed = 8409; var c := Vector3(0, CUT, -0.0125)
@@ -941,7 +941,7 @@ void fragment() {
 }
 """
 
-## the dead of stage 2-1 ((다음 버전), Horde.Corpses): a body baked as it lies (LIES[v]), with its head or without, for a MultiMesh:
+## the dead of stage 2-1 (1.102.0, Horde.Corpses): a body baked as it lies (LIES[v]), with its head or without, for a MultiMesh:
 ## the corners moved by the bones once, here, where they lay at rest kept in CUSTOM0 and 1 for the shader's patterns
 static var _dead := {}; static var _dead_mat := {}
 static func dead_mesh(v: int, headless: bool) -> ArrayMesh:
@@ -1112,12 +1112,12 @@ class Rig:
 	var wp := PackedVector4Array(); var wd := PackedVector4Array(); var wn := 0; var aging := false
 	var pool: MeshInstance3D = null; var pool_mat: ShaderMaterial = null; var pool_k := 0.0; var pool_a := 0.0; var pool_n := 0; var pool_at := Vector3.ZERO
 	var flash_on := false; var rage_on := false
-	var tint := Vector3.ONE; var popped := 0.0; var spurt := 0.0; var gush := 0.0; var pop_fx = null   # (its head burst: (다음 버전))
-	# one of the horde ((다음 버전), stage 2-1): what it is at, how far along (0..1), how it has it in it to do so (0..1), the way it
+	var tint := Vector3.ONE; var popped := 0.0; var spurt := 0.0; var gush := 0.0; var pop_fx = null   # (its head burst: 1.102.0)
+	# one of the horde (1.102.0, stage 2-1): what it is at, how far along (0..1), how it has it in it to do so (0..1), the way it
 	# lies, where its hands hold (world), and the turn from what it was at before (from, mix: 1 down to 0 in mix_t s)
 	var shirt := 0; var tone := 0; var pants := 1.0; var act := 0; var act_k := 0.0; var sty := 0.0; var lie_v := 0; var hold_l := Vector3.ZERO; var hold_r := Vector3.ZERO
 	var from: Array[Vector3] = []; var from_hip := Vector3.ZERO; var mix := 0.0; var mix_t := 0.25
-	var yell := 0.0   # howling with the giant, this long yet (stage 2-2, (다음 버전)): its head thrown back, its mouth wide
+	var yell := 0.0   # howling with the giant, this long yet (stage 2-2, 1.102.0): its head thrown back, its mouth wide
 
 	func setup() -> void:
 		for b in ZombieArt.NB: rot.push_back(Vector3.ZERO); g.push_back(Transform3D.IDENTITY)
@@ -1133,7 +1133,7 @@ class Rig:
 	func want_lod() -> int:
 		var s: float = e.scale
 		var d: float = e.dist * e.lens
-		if e.mob != null: return 0 if d < ZombieArt.CROWD_R[0] else (1 if d < ZombieArt.CROWD_R[1] else (2 if d < ZombieArt.CROWD_R[2] else 3))   # (one of two hundred: (다음 버전))
+		if e.mob != null: return 0 if d < ZombieArt.CROWD_R[0] else (1 if d < ZombieArt.CROWD_R[1] else (2 if d < ZombieArt.CROWD_R[2] else 3))   # (one of two hundred: 1.102.0)
 		return 0 if d < ZombieArt.NEAR_R * s else (1 if d < ZombieArt.MID_R * s else 2)
 
 	## what casts its moon shadow: the stand-in (the plainest mesh) while it casts at all (Enemies.cast_shadow: near enough,
@@ -1255,12 +1255,12 @@ class Rig:
 			hip = hip.lerp(Vector3.ZERO, k2)
 		if mix > 0.0: _blend(dt)   # (one of the horde just over the wall: out of what it was at there)
 
-	## its clothes, one of the two hundred's, and its skin by day ((다음 버전))
+	## its clothes, one of the two hundred's, and its skin by day (1.102.0)
 	func dress(a: int, b: int, pale: float, skin := ZombieArt.DAY_SKIN) -> void:
 		tint = ZombieArt.SKIN_TINT[tone] * skin; mat.set_shader_parameter("skin_tint", tint)
 		shirt = a; pants = b + pale * 0.5; mat.set_shader_parameter("shirt_tint", ZombieArt.dye(ZombieArt.C_SHIRT, ZombieArt.SHIRTS[a])); mat.set_shader_parameter("pants_tint", ZombieArt.dye(ZombieArt.C_PANTS, ZombieArt.TROUSERS[b]) * pale)
 
-	## what one of the horde is at now ((다음 버전)): from how it was, over t s
+	## what one of the horde is at now (1.102.0): from how it was, over t s
 	func turn(a: int, t := 0.25) -> void:
 		if a == act: return
 		act = a; act_k = 0.0; from = rot.duplicate(); from_hip = hip; mix = 1.0; mix_t = maxf(t, 0.01)
@@ -1270,7 +1270,7 @@ class Rig:
 		for b in ZombieArt.NB: rot[b] = rot[b].lerp(from[b], k)
 		hip = hip.lerp(from_hip, k)
 
-	## the horde's own moves ((다음 버전), stage 2-1), in place of a shamble's: every bone for what it is at (act), the hits' twitches
+	## the horde's own moves (1.102.0, stage 2-1), in place of a shamble's: every bone for what it is at (act), the hits' twitches
 	## and the look on top. e.walk is how far it has run or climbed, in turns of its legs
 	func _horde(dt: float, cam: Vector3) -> void:
 		var w: float = e.walk; var sl := sin(w); var cl := cos(w); var c := clock; var q := sin(c * (4.2 + sty * 1.6) + phase); var q2 := sin(c * (3.3 + sty) + phase * 2.3)
@@ -1363,7 +1363,7 @@ class Rig:
 		if popped > 0.0 and not e.alive: _reel(clampf(float(e.dead_t) / 0.5, 0.0, 1.0))
 		if mix > 0.0: _blend(dt)
 
-	## where a shot strikes one of the horde ((다음 버전)): its head, chest, belly and knees where its bones have them, in the frame
+	## where a shot strikes one of the horde (1.102.0): its head, chest, belly and knees where its bones have them, in the frame
 	## Enemies.part_centre turns by its yaw alone
 	func balls() -> void:
 		var un := Basis(Vector3.UP, -float(e.yaw)); var k := 1.0 / float(e.scale); var t: Transform3D = e.g.transform; var bt := (un * t.basis) * k; var o: Vector3 = un * (t.origin - (e.pos as Vector3)) * k
@@ -1371,7 +1371,7 @@ class Rig:
 		P[0].o = o + bt * (g[4].origin + g[4].basis * Vector3(0.0, 0.16, 0.01)); P[1].o = o + bt * (g[2].origin + g[2].basis * Vector3(0.0, 0.07, 0.015))
 		P[2].o = o + bt * g[0].origin; P[3].o = o + bt * ((g[13].origin + g[16].origin) * 0.5)
 
-	## its head gone ((다음 버전)): the body left standing a moment (Foe.stand) reels, its arms coming down from where the shot threw
+	## its head gone (1.102.0): the body left standing a moment (Foe.stand) reels, its arms coming down from where the shot threw
 	## them, clawing at nothing, and its knees give; then it drops as the dead do (the head's bones go with the neck: the stump's)
 	func _reel(dk: float) -> void:
 		var t := float(e.dead_t); var up := clampf(-t / maxf(float(e.stand), 0.01), 0.0, 1.0) if e.stand > 0.0 else 0.0   # (1 as it bursts, 0 as it starts to drop)
@@ -1423,7 +1423,7 @@ class Rig:
 	func burst(at: Vector3, dir: Vector3, fx) -> void:
 		if fx != null: ZombieArt.gore(fx, rng, at, dir, 1.6, false, 1, true)
 
-	## the shot that killed it struck its head: the head bursts ((다음 버전), Enemies._behead). from: where you look from (HeadPop.SEEN)
+	## the shot that killed it struck its head: the head bursts (1.102.0, Enemies._behead). from: where you look from (HeadPop.SEEN)
 	func pop(dir: Vector3, fx, from := Vector3.INF) -> void:
 		if popped > 0.0: return
 		popped = 1.0; spurt = ZombieArt.SPURT; pop_fx = fx; mat.set_shader_parameter("popped", 1.0)
@@ -1470,7 +1470,7 @@ class Rig:
 	## the pool of blood that spreads under its head while it lies there, and dries away after. It starts as the body comes
 	## to rest (its fall takes 0.45 s, Enemies._update_downed), where the head lies then, and stays there: not dragged along
 	## under the head as it falls, nor shaken by its twitches before it gets up, nor moved as it rises
-	## ((다음 버전): under the neck of one whose head has burst too, faster and until it sinks away; not up on something it lies over)
+	## (1.102.0: under the neck of one whose head has burst too, faster and until it sinks away; not up on something it lies over)
 	func _pool(dt: float) -> void:
 		var bled: bool = popped > 0.0 and not e.alive and not e.vanish and float(e.dead_t) >= 0.45
 		var lying: bool = (e.downed and not e.rising and float(e.down_t) >= 0.45) or (bled and float(e.dead_t) < 2.4)
@@ -1493,7 +1493,7 @@ class Rig:
 		pool.visible = true
 		if pool.get_layer_mask_value(MoonShadow.CASTER): pool.set_layer_mask_value(MoonShadow.CASTER, false)   # (flat on the earth, it casts no moon shadow, whatever the body it hangs from does)
 		if lying:   # (spreading out round the head and the shoulders, wider than they are, as the picture has it; once it is up, the pool stays where it was)
-			var sz := (0.3 + 1.5 * pool_k * (2.0 - pool_k)) * float(e.scale) * (0.66 if e.mob != null else 1.0)   # (2-1's, many together on dry earth: smaller, soaking in, (다음 버전))
+			var sz := (0.3 + 1.5 * pool_k * (2.0 - pool_k)) * float(e.scale) * (0.66 if e.mob != null else 1.0)   # (2-1's, many together on dry earth: smaller, soaking in, 1.102.0)
 			pool.global_transform = Transform3D(Basis(Vector3.UP, float(e.yaw)).scaled(Vector3(sz, 1.0, sz)), pool_at)
 		pool_mat.set_shader_parameter("size", pool_a)
 

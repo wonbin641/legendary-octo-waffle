@@ -3,7 +3,7 @@ extends Control
 ## 천리안 조준경 turning on the sheet that gives it (1.101.0, LawUi's boon): the very one that goes on the gun (FarArt), in a
 ## little world of its own as the oath's peoples are (RaceStage), rays of the elves' green light wheeling behind it and motes
 ## of it rising past. Drawn over sideways (a mouse or a finger) it turns round. Drawn only while the sheet is open.
-## Or ((다음 버전)) the dwarves' giant turret (TurretArt) in its amber light, building itself up as the sheet comes (what)
+## Or (1.102.0) the dwarves' giant turret (TurretArt) in its amber light, building itself up as the sheet comes (what)
 
 const FOV := 18.0
 ## each: the metres of it that have to be in the picture, up and across; its light, the dark behind it, how it leans to you

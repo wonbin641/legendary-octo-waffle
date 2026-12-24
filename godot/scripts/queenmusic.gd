@@ -1,6 +1,6 @@
 class_name QueenMusic
 extends RefCounted
-## 4-2's queen bee drone's music ((다음 버전), the owner's: "스킬쓸때 bgm도 동영상처럼 나오게해"). Stage 4 has no music of its own: as she charges
+## 4-2's queen bee drone's music (1.102.0, the owner's: "스킬쓸때 bgm도 동영상처럼 나오게해"). Stage 4 has no music of its own: as she charges
 ## and as she drinks her honey, what plays in the owner's film of it is heard, played anew (tools/make_queen_music.py) and laid on her
 ## own clock: the charge's climbs as she gathers and opens out as she flies (3.0 s), the honey's comes home as she sighs (4.5 s).
 ## Music keeps it (step, each frame, whatever the game is at); she asks for it (hold: QueenFx, each frame of the fight, on to its last

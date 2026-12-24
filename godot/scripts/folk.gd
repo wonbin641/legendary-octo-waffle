@@ -128,7 +128,7 @@ func on_hurt(e: Enemies.Foe, _dir: Vector3) -> void:
 	e.k.wait = false; e.k.seen_t = 2.0
 	if e.type == "elf_mage" and float(e.k.blink) <= 2.5: e.k.blink = 0.0   # (struck: away, if the step is ready soon)
 
-# ---------------- your giant turret among them ((다음 버전), Enemies.tower: a dwarf's on his own, 6-1 and 6-B) ----------------
+# ---------------- your giant turret among them (1.102.0, Enemies.tower: a dwarf's on his own, 6-1 and 6-B) ----------------
 var mark = null   # where on it the one whose turn it is strikes; null: it goes for you
 ## whether one of them goes for the turret for the next two or three seconds rather than for you: now and then while it sees
 ## you, always while the turret is all it sees; never in the middle of an attack (a line of aim does not jump over to you)

@@ -1,6 +1,6 @@
 class_name QueenFx
 extends Node3D
-## What shows round 4-2's queen bee drone as she does what the owner's two films show ((다음 버전)): the light she gathers before
+## What shows round 4-2's queen bee drone as she does what the owner's two films show (1.102.0): the light she gathers before
 ## she charges (golden ribbons round her waist that climb to her spear, lightning round its head, the star that flashes on it, the
 ## burst as she shouts, the fire and smoke she flies on); the honey that fills her hive, brims over, runs down it and hangs in a
 ## thread from her lips, the petals and the gold dust about her as she drinks, the green light of the strength it gives her; and

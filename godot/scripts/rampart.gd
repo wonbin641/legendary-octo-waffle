@@ -1,6 +1,6 @@
 class_name Rampart
 extends RefCounted
-## Stage 2-1, the wall ((다음 버전), the owner's: "스테이지 2-1 만들어. 저런 5M정도의 방벽에 좀비들이 몰려오고 점점 위로
+## Stage 2-1, the wall (1.102.0, the owner's: "스테이지 2-1 만들어. 저런 5M정도의 방벽에 좀비들이 몰려오고 점점 위로
 ## 쌓아올라가는데 주인공은 벽 반대편에 있고 막아야하는 입장임", with a video of such a wall): cast concrete panels 5 m high,
 ## steel posts and braces on the side the dead come from, razor wire along the top. You are behind it, on a firing step 4.5 m
 ## up, with a yard at your back; before you, north, the open field they come across. By day, under cloud, as in the video.

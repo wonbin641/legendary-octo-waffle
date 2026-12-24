@@ -139,7 +139,7 @@ static func jet(t: ToyFoes, at: Vector3, d: Vector3, far: float, half: float) ->
 	var l := far; var n := Vector3.ZERO
 	if Phys.raycast_static(at, d, far): l = Phys.rh_t; n = Phys.rh_n
 	var tw := t.en.tower.ray(at, d, l) if t.en.tower != null and not (t.player is HeroTower.Stand) else -1.0
-	if tw >= 0.0: l = tw; n = -d   # (your giant turret stands in its way, (다음 버전))
+	if tw >= 0.0: l = tw; n = -d   # (your giant turret stands in its way, 1.102.0)
 	var pl := t.player; var on := false; var c := pl.pos + Vector3(0.0, Player.HEIGHT * 0.5, 0.0); var u := clampf((c - at).dot(d), 0.0, l); var q := at + d * u
 	if pl.hp > 0.0 and Vector2(q.x - c.x, q.z - c.z).length() < Player.R + half and absf(q.y - c.y) < Player.HEIGHT * 0.5 + half: on = true; l = u; n = -d
 	if hose == null: hose = Hose.new()
@@ -159,7 +159,7 @@ static func _step(t: ToyFoes, s: Dictionary, dt: float) -> bool:
 	var u := _meets_you(t, a, b, r) if not s.has("past") else -1.0
 	var wall := l > 1e-6 and Phys.raycast_static(a, d / l, l + r * 0.5); var far := Phys.rh_t; var side := Phys.rh_n
 	var tw := t.en.tower.ray(a, d / l, l, r * 0.5) if t.en.tower != null and l > 1e-6 else -1.0
-	if tw >= 0.0 and (not wall or tw <= far) and (u < 0.0 or tw < u * l):   # (into your giant turret's pillar, (다음 버전))
+	if tw >= 0.0 and (not wall or tw <= far) and (u < 0.0 or tw < u * l):   # (into your giant turret's pillar, 1.102.0)
 		var at := a + d / l * tw; t.en.tower.hurt(float(s.dmg) * float(s.mul), at, a); s.p = at; _end(t, s, at, -d / l, false); return true
 	if u >= 0.0 and (not wall or u * l <= far):
 		var at := a + d * u; var pl := t.player; var fr: Enemies.Foe = s.from; var by := at - v.normalized() * 2.0; var hit := true

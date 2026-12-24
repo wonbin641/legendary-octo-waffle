@@ -1,6 +1,6 @@
 class_name Horde
 extends RefCounted
-## Stage 2-1's two hundred ((다음 버전), the owner's: "저런 5M정도의 방벽에 좀비들이 몰려오고 점점 위로 쌓아올라가는데 주인공은
+## Stage 2-1's two hundred (1.102.0, the owner's: "저런 5M정도의 방벽에 좀비들이 몰려오고 점점 위로 쌓아올라가는데 주인공은
 ## 벽 반대편에 있고 막아야하는 입장임. 좀비는 일단 200마리로 설정해놔", with a video of it). Out in the field each of them is the
 ## Horde's (Enemies.Foe.mob), not the shambler's own mind's: they come in four waves, run for one of four places along the
 ## wall, and there shove, climb on each other's backs, and heap up, higher and higher, until those on top can reach the

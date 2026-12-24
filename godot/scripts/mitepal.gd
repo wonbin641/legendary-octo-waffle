@@ -58,7 +58,7 @@ const HIT := Vector2(0.45, 0.15)   # a bolt's chance to hit: at HIT_NEAR m and n
 const HIT_NEAR := 8.0
 const HUNT := 4.0                  # 자율: how long it goes after whom it fights once he is out of its sight (s)
 const LURE := 0.35                 # how often a gunman or a robot who sees it nearer than you shoots at it instead (each burst)
-const LEAP := 0.62; const LEAP_T := 0.7   # 2-1's wall stands half a metre over its deck, over 응애's head: it hops this high to fire over it, and is this long in the air ((다음 버전))
+const LEAP := 0.62; const LEAP_T := 0.7   # 2-1's wall stands half a metre over its deck, over 응애's head: it hops this high to fire over it, and is this long in the air (1.102.0)
 const MODES := {"coop": "협동", "free": "자율"}
 const MODE_SAY := {"coop": "곁에서 함께 싸웁니다", "free": "스스로 적을 찾아 싸웁니다"}
 # how it holds its rifle (in its own frame at scale 1: its face to +z): the rifle's hold (its grip) and how big it is, its
@@ -191,7 +191,7 @@ func _pick() -> Enemies.Foe:
 	if free and target != null and fair(target) and _lost_t < HUNT: return target   # (자율: out of its sight now, it goes after him a while)
 	return null
 
-## up on 2-1's deck, behind the top of its wall ((다음 버전))
+## up on 2-1's deck, behind the top of its wall (1.102.0)
 func _short() -> bool: return en.horde != null and foot.y > Rampart.DECK - 0.2 and foot.y < Rampart.TOP - 0.1 and foot.z < Rampart.DECK_Z
 ## whom it fights, in its sight now
 func _saw(e: Enemies.Foe) -> Enemies.Foe:

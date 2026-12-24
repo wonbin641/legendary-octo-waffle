@@ -1,6 +1,6 @@
 class_name ColossusRig
 extends ColossusBones
-## How stage 2-2's giant stands, walks and strikes ((다음 버전)): ColossusArt's meshes on 43 bones posed here each frame. His feet
+## How stage 2-2's giant stands, walks and strikes (1.102.0): ColossusArt's meshes on 43 bones posed here each frame. His feet
 ## stay where he puts them and take turns (the ground jolts under each: `stepped`), the rest of him sways over them; what he does
 ## with his arms is one of ACTS, a few held poses each with the time he reaches it, one flowing into the next; springs carry the
 ## jar of a step or of a rocket through him. All in his own metres (12.5 m tall, +z his front, +x his left), turned and set down by

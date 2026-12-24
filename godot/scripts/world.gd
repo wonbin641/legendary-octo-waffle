@@ -77,11 +77,11 @@ const STAGE_STYLE := {
 	# the village: deep blue night, a big moon, fires flickering orange
 	2: {"fog": [0.018, 0.024, 0.04], "density": 0.019, "zenith": [0.004, 0.007, 0.02], "glow": [0.07, 0.03, 0.008], "hemi": ["4c5c86", "1a1914", 0.42], "moon": ["c4d6ff", 0.62], "lamp": ["ff7a30", 2.6],
 		"seed": 23, "crates": 46, "fire": true, "sunOff": [-40, 49, -49]},
-	# 2-1, the wall ((다음 버전), the owner's video of it): an overcast day, its haze over the field; the sun behind the thin cloud
+	# 2-1, the wall (1.102.0, the owner's video of it): an overcast day, its haze over the field; the sun behind the thin cloud
 	# at your back, so that the wall's outer face and what heaps up at it stand in shade and the open ground lies pale before you
 	21: {"day": true, "rampart": true, "fog": [0.54, 0.56, 0.55], "density": 0.0064, "horizon": [0.60, 0.62, 0.60], "zenith": [0.33, 0.37, 0.41], "glow": [0.30, 0.27, 0.20], "hemi": ["d3dce2", "8b7c62", 0.9], "moon": ["fff0d6", 0.72], "exposure": 0.9,
 		"lamp": ["ffffff", 0.0], "seed": 211, "sunOff": [22, 52, 40]},
-	# 2-2, the ruined city ((다음 버전), the owner's picture of him over it and the video of him in its street): a storm at dusk, its
+	# 2-2, the ruined city (1.102.0, the owner's picture of him over it and the video of him in its street): a storm at dusk, its
 	# one bright hole in the north-west behind him (RuinsArt.PATCH: the light comes from there, so what faces you is lit by the
 	# grey sky and the fires), the towers gone in the haze, rain, lightning
 	22: {"day": true, "ruins": true, "fire": true, "fog": [0.225, 0.268, 0.282], "density": 0.0118, "horizon": [0.225, 0.268, 0.282], "zenith": [0.03, 0.04, 0.05], "glow": [0.1, 0.1, 0.08], "hemi": ["93a5b2", "37342f", 0.85], "moon": ["c3d6de", 0.8], "exposure": 1.1,
@@ -183,8 +183,8 @@ var road: DemonRoad = null      # stage 6-A: the road to the fallen tower
 var altar: Caldera = null       # stage 6-B: the obsidian altar of the abyss
 const TOY_FPLUS_SUN := 3.0   # (the toy room's sun on Forward+: see build_stage)
 var village: Village = null
-var rampart: Rampart = null   # stage 2-1's wall ((다음 버전))
-var ruins: Ruins = null       # stage 2-2's ruined city ((다음 버전))
+var rampart: Rampart = null   # stage 2-1's wall (1.102.0)
+var ruins: Ruins = null       # stage 2-2's ruined city (1.102.0)
 var lab: Lab = null
 var ship: Ship = null
 var safari: Safari = null

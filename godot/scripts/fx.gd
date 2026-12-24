@@ -11,7 +11,7 @@ var _glow: Pool
 var _smoke: Pool
 var _gore: Pool = null   # stage 2's zombies hit: blood and bits (ZombieArt.gore), laid over as the smoke; made the first time
 var _dust: Pool = null   # what a rhino's feet throw up (RhinoArt, 1.98.0); made with the first rhino
-var heads: HeadPop = null   # stage 2's heads bursting: the pieces and the splats (HeadPop, (다음 버전)); made as a stage with zombies begins
+var heads: HeadPop = null   # stage 2's heads bursting: the pieces and the splats (HeadPop, 1.102.0); made as a stage with zombies begins
 var blood: Blood = null  # what an animal bleeds when it is hit (1.99.0); made with the first animal
 var _dot_t: Texture2D
 var _boom: OmniLight3D   # one light for every blast, moved to the newest (the browser game's boomLight)
@@ -188,7 +188,7 @@ static func _puff_tex() -> ImageTexture:
 	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
 
-## the heads' pieces and splats made ready ((다음 버전): as a stage with zombies is built, so not at the first one in a fight)
+## the heads' pieces and splats made ready (1.102.0: as a stage with zombies is built, so not at the first one in a fight)
 func heads_ready() -> HeadPop:
 	if heads == null: heads = HeadPop.new(); heads.name = "Heads"; add_child(heads); heads.warm(self)
 	return heads
@@ -731,7 +731,7 @@ func chunks(p: Vector3, n: int, size: float, kind: String) -> void:
 		var s := size * randf_range(0.5, 1.2); m.scale = Vector3(s, s * randf_range(0.4, 1.0), s * randf_range(0.6, 1.4)); m.position = p + Vector3(randf_range(-0.3, 0.3), randf_range(-0.2, 0.3), randf_range(-0.3, 0.3)); add_child(m)
 		_debris.push_back([m, Vector3(randf_range(-4, 4), randf_range(3, 8), randf_range(-4, 4)), Vector3(randf_range(-10, 10), randf_range(-10, 10), randf_range(-10, 10)), randf_range(2.5, 4.0)])
 
-## (stage 2-2: broken concrete, (다음 버전))
+## (stage 2-2: broken concrete, 1.102.0)
 var _stone_mat: StandardMaterial3D = null
 func _stone() -> StandardMaterial3D:
 	if _stone_mat == null: _stone_mat = StandardMaterial3D.new(); _stone_mat.albedo_color = World.lin("4d4943"); _stone_mat.roughness = 0.95

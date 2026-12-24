@@ -1,5 +1,5 @@
 class_name RuinsArt
-## What stage 2-2 is made of ((다음 버전), the owner's picture of the giant over a ruined city and the video of him eating the dead
+## What stage 2-2 is made of (1.102.0, the owner's picture of the giant over a ruined city and the video of him eating the dead
 ## in its street): the storm's sky with the one bright place in it, wet asphalt that gives back the fires and the sky, soot and
 ## rain on concrete, burnt cars, tanks, the flames, the smoke leaning in the wind, the rain, the sparks on the air.
 ## The solids wear one material (their colours and patterns are the corners' own, as RampartArt's), the patterns by the place.

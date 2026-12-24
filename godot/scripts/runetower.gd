@@ -1,5 +1,5 @@
 class_name RuneTower
-## Where the dwarves' giant turret (TurretArt) can stand, and its body there ((다음 버전), C-ㄷ-4). The dwarf's ultimate in
+## Where the dwarves' giant turret (TurretArt) can stand, and its body there (1.102.0, C-ㄷ-4). The dwarf's ultimate in
 ## stage 6 (RealmKit) and the 주인공's own turret (HeroTower) are set down by the same rules:
 ## - three people tall where there is room for it; under a low roof or in a narrow place a smaller one (SIZES), never none;
 ## - ahead of whoever sets it, on ground as level as its base needs, with nothing in the way of its base or its launchers,

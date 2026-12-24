@@ -40,7 +40,7 @@ const WEAPON := {"elf": XBOW, "dwarf": CANNON, "orc": SWORD, "demon": STAFF}
 
 # ---------------- what everyone carries ----------------
 const DAGGER := {"dmg": 45.0, "reach": 2.5, "arc": 0.8, "cd": 0.7, "execute": 40.0, "parry": 0.4, "parry_cd": 10.0, "parry_r": 1.9}
-## the dwarf's rune hammer ((다음 버전), C-ㄷ-4, the owner's: "드워프에게 망치도 주고 망치로 포탑을 때리면 포탑체력이 회복돼"): V
+## the dwarf's rune hammer (1.102.0, C-ㄷ-4, the owner's: "드워프에게 망치도 주고 망치로 포탑을 때리면 포탑체력이 회복돼"): V
 ## in his hands. It strikes as the others' dagger does (DAGGER's numbers); a stroke on his own side's giant turret mends it by
 ## `mend` of its whole health
 const HAMMER := {"mend": 0.15}

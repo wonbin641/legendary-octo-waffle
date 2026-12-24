@@ -9,7 +9,7 @@ class Box:
 	var ref = null
 	var q: int = 0
 	var door := false; var step := false; var grate := false; var glass := false; var tower := false
-	var air := false   # a grate with nothing to be seen (stage 2-1: the air over the wall, for nobody to jump out): it stops a body, not 3인칭's camera either ((다음 버전))
+	var air := false   # a grate with nothing to be seen (stage 2-1: the air over the wall, for nobody to jump out): it stops a body, not 3인칭's camera either (1.102.0)
 
 var HALF := 66.0
 var colliders: Array[Box] = []

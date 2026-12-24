@@ -22,7 +22,7 @@ extends Node
 ## view3: 3인칭 and the hero (1.95.0); rhino: stage 3's rhino, its body, how it moves, its horn, its fall, and a charge in the fight (1.98.0), half a minute; sky: the sky over the wide maps (1.98.0);
 ## drone: stage 4's 드론 A, its model, how it flies, how it comes down, its bursts and its sounds (1.100.0), half a minute;
 ## law: stage 6's law, one people to the end, and what finishing with the elf leaves (1.101.0), a minute or so;
-## vulcan: the final chapter's Vulcan, its mesh, its pictures and how its parts move (다음 버전), a few seconds)
+## vulcan: the final chapter's Vulcan, its mesh, its pictures and how its parts move 1.102.0, a few seconds)
 
 var fails := 0
 var told := 0   # the checks told in this run (ok or FAIL)
@@ -32,7 +32,7 @@ var told := 0   # the checks told in this run (ok or FAIL)
 var final_mode := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -234,6 +234,7 @@ func _only(names: String) -> void:
 			"headpop": _headpop()   # (a zombie's head bursting)
 			"rampart": await _rampart()   # (stage 2-1: the wall and the two hundred)
 			"colossus": await _colossus()   # (stage 2-2: the giant and his city)
+			"packs": _packs()   # (what the builds leave out, and the models' files)
 	if told == 0 and not final_mode: print("nothing told: the checks of these blocks are all the final test's now (noshop's since 1.93.0): res://tests/final/final.tscn -- --only=" + names)
 	_finish()
 
@@ -1594,7 +1595,7 @@ func _ready() -> void:
 	check("4-2: the queen keeps in the control room (bug, 1.57.0: by its window wall she was put out far outside the ship and lost): fifteen seconds about you from six places, by the window, in its corners, at its door, she is always in the room or in the corridor's mouth at its door, never moving more than her own way a frame, never sunk into the gallery's floor",
 		qb_bad.is_empty() and qb_jump < 0.3 and qb_out and qb_wall <= float(qb_Rm[2]) - 2.2 + 1e-3 and qb_wall > float(qb_Rm[2]) - 3.0, [qb_bad.slice(0, 3), qb_jump, qb_out, qb_wall])
 	# her honey's stream (1.76.1, the review's D-3): the honey in her hive and the thread of it from her lips hang in the world, not on her
-	# (QueenFx since (다음 버전), a golden line until then): shot down as she drinks, they go with her; left as the stage goes, with the stage
+	# (QueenFx since 1.102.0, a golden line until then): shot down as she drinks, they go with her; left as the stage goes, with the stage
 	var hs_got := []
 	for hs_way in ["shot", "stage"]:
 		gm.begin(14); s4_sh = w.ship; bz_q = gm.mid; pl.pos = Vector3(62.0, 0.0, -65.0)
@@ -2483,9 +2484,9 @@ func _ready() -> void:
 	final_check("1-2: the gold desert eagle is gold metal, not a tint (e2b23c, roughness 0.22, metalness 0.9, a 4a3300 glow at 0.55), apart from the arm's boxes",
 		gmat9 != null and gmat9.albedo_color.is_equal_approx(World.lin("e2b23c")) and absf(gmat9.roughness - 0.22) < 1e-6 and absf(gmat9.metallic - 0.9) < 1e-6 and gmat9.emission_enabled
 		and gmat9.emission.is_equal_approx(World.lin("4a3300")) and absf(gmat9.emission_energy_multiplier - 0.55) < 1e-6 and vcount9.call(dg9.arm_r) == 2 * 24 and not gmat9.vertex_color_use_as_albedo)
-	# (the two men with lightsabers are SaberArt's since (다음 버전), from the owner's pictures and films: their blades are drawn by their own shader, not as boxes)
+	# (the two men with lightsabers are SaberArt's since 1.102.0, from the owner's pictures and films: their blades are drawn by their own shader, not as boxes)
 	var blade9 := func(kit9: String) -> Array: var r9 = en.list.filter(func(e8): return e8.kit == kit9)[0].el; return [r9 is SaberArt.Rig, r9.two, r9.hilts.size(), r9.bmat.get_shader_parameter("hue"), r9.blade.material_override == r9.bmat, r9.blade.cast_shadow]
-	final_check("1-2: a lightsaber is a blade of light in a halo of its own: the man with one has a red one, the man with two two blue ones ((다음 버전), the owner's films; until then a thin blue box, and two red ones)",
+	final_check("1-2: a lightsaber is a blade of light in a halo of its own: the man with one has a red one, the man with two two blue ones (1.102.0, the owner's films; until then a thin blue box, and two red ones)",
 		blade9.call("saber") == [true, false, 1, SaberArt.HUE[0], true, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF] and blade9.call("saber2") == [true, true, 2, SaberArt.HUE[1], true, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF]
 		and SaberArt.HUE[0].x > SaberArt.HUE[0].z * 4.0 and SaberArt.HUE[1].z > SaberArt.HUE[1].x * 4.0, [blade9.call("saber"), blade9.call("saber2")])
 	var vb9 = en.list.filter(func(e8): return e8.kit == "bomber")[0]
@@ -5443,7 +5444,7 @@ func _ready() -> void:
 	var q4_b = q4_t.gdrone; var q4_w0: Node3D = q4_b.art.wings[0]; var q4_wr := q4_w0.rotation; en.robots.update(q4_b, 0.05, 80.0, Vector2(1, 0), 0.0); _queen_drawn(q4_b, cam, 0.05); var q4_wn := q4_w0.rotation
 	var q4_glow := []
 	for q4_k: String in ["flash", ""]: q4_b.art.glow(q4_k); q4_glow.push_back([q4_b.art.skin.get_shader_parameter("flash"), q4_b.art.fur.get_shader_parameter("flash")])
-	final_check("4: the queen bee drone as the owner's pictures (1.29.0; modelled since (다음 버전), drawn flat until then): a bee with a crown, her spear in her right hand and a hive in her left, four wings beating, and the hit flash on her",
+	final_check("4: the queen bee drone as the owner's pictures (1.29.0; modelled since 1.102.0, drawn flat until then): a bee with a crown, her spear in her right hand and a hive in her left, four wings beating, and the hit flash on her",
 		q4_b.name == "여왕벌드론" and _queen_holds(q4_b) and q4_b.art.wings.size() == 4 and not q4_wn.is_equal_approx(q4_wr) and q4_b.art.out_at(QueenArt.CROWN).y > q4_b.art.out_at(QueenArt.HEAD, QueenArt.SKULL - QueenArt.rest[QueenArt.HEAD]).y + 0.2
 		and q4_glow == [[1.0, 1.0], [0.0, 0.0]] and q4_b.no_far,
 		[q4_wr, q4_wn, q4_glow])
@@ -5488,7 +5489,7 @@ func _ready() -> void:
 		[sd_metal, sd_mite])
 	if final_mode:
 		# ---------------- D10: far away one baked mesh (the browser game's bakeFar and setFar); the moon's shadow as there ----------------
-		final_check("D10: the ship's crew is drawn baked far away, all but 응애 (its parts move each frame) and the queen bee (she has meshes of her own by distance, (다음 버전)), the bake drawn with the plating's material",
+		final_check("D10: the ship's crew is drawn baked far away, all but 응애 (its parts move each frame) and the queen bee (she has meshes of her own by distance, 1.102.0), the bake drawn with the plating's material",
 			q4_bs.far == null and q4_bs.no_far and q4_t.patrol.far != null and q4_t.patrol.far.material_override == en.robots._kit() and q4_t.cctv.far != null and q4_t.gdrone.far == null and q4_t.gdrone.no_far and q4_t.mine.far != null)
 	gm.begin(1); en.phone = false; en.esh = 45.0
 	var d10_px := pl.pos.x; var d10_pz := pl.pos.z
@@ -5684,14 +5685,15 @@ func _ready() -> void:
 	_release_links()   # (1.100.1: the installer and the myzak ZIP on GitHub's releases)
 	await _kitchen_foes()   # (1.101.0: stage 5-1's ten kinds, each one's own rule, in a kitchen of its own)
 	await _law()   # (1.101.0: stage 6's law, one people to the end; its rules, its battles, its screens, on a docks of its own)
-	_queen_bee()   # ((다음 버전): 4-2's queen bee, in stages 4-2 of its own)
-	_vulcan()   # (다음 버전: the final chapter's Vulcan, on its own)
-	_an2()      # (다음 버전: and its AN-2)
-	await _saetbyol()   # (다음 버전: and its two drones)
-	await _saber()   # ((다음 버전): stage 1-2's light-saber men, in a stage 1-2 of its own)
-	_headpop()   # ((다음 버전): a zombie's head bursting as a shot to it kills, in a stage 2 of its own)
-	await _rampart()   # ((다음 버전): stage 2-1, the wall and the two hundred who heap up against it)
-	await _colossus()   # ((다음 버전): stage 2-2, the giant made of the dead and the city he walks in)
+	_queen_bee()   # (1.102.0: 4-2's queen bee, in stages 4-2 of its own)
+	_vulcan()   # (1.102.0: the final chapter's Vulcan, on its own)
+	_an2()      # (1.102.0: and its AN-2)
+	await _saetbyol()   # (1.102.0: and its two drones)
+	await _saber()   # (1.102.0: stage 1-2's light-saber men, in a stage 1-2 of its own)
+	_headpop()   # (1.102.0: a zombie's head bursting as a shot to it kills, in a stage 2 of its own)
+	await _rampart()   # (1.102.0: stage 2-1, the wall and the two hundred who heap up against it)
+	await _colossus()   # (1.102.0: stage 2-2, the giant made of the dead and the city he walks in)
+	_packs()   # (1.102.0: what the builds leave out, the models' files, and 5-1's fridge)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -12229,7 +12231,7 @@ func _records() -> void:
 		var pc: ModePlain = Realm.create("plain", true).mode; pc.mine = r; named.call(Store.ST_ALTAR, pc.record_key(), "건물 소환전 · " + str(Races.R[r].name))
 	for k: String in RaidLoot.DIFF_ORDER:
 		var rd: ModeRaid = Realm.create("raid").mode; rd.diff = k; named.call(Store.ST_ROAD, rd.record_key(), str(RaidLoot.DIFF[k].name))
-	check("every way to clear a stage has its records under its own name: stage 5's and 6-1's modes, 6-2's four peoples, 6-A's three difficulties, 6-B's battles (36 lists; (다음 버전): 2-1's and 2-2's too); coins in them only on the stages you clear on your own (17: not 6-1's, whose warriors are its lives)",
+	check("every way to clear a stage has its records under its own name: stage 5's and 6-1's modes, 6-2's four peoples, 6-A's three difficulties, 6-B's battles (36 lists; 1.102.0: 2-1's and 2-2's too); coins in them only on the stages you clear on your own (17: not 6-1's, whose warriors are its lives)",
 		keys_bad.is_empty() and all_keys.size() == 36 and with_coins == ["t1", "t6", "t5", "t2", "t21", "t22", "t3", "t7", "t8", "t4", "t14", "t15", "t9", "t17", "t19", "t20", "t16"], [keys_bad, all_keys.size(), with_coins])
 	# ---- the server takes 16 KB of a save: both modes' progress full, every list of records full and the coins' record as full as it gets
 	var guns: Array = Weapons.LIST.keys().filter(func(id): return id != "pistol")
@@ -12711,7 +12713,7 @@ func _zombie184() -> void:
 		and (tk.zombie_hurt as Array).all(func(t): return t >= 0.35 and t <= 0.6) and (tk.zombie_hit as Array).all(func(t): return t >= 0.3 and t <= 0.4), tk)
 	en.queue_free(); pr.queue_free(); w.queue_free(); cam.queue_free(); fxn.queue_free(); lt.queue_free(); reset_test_state()
 
-# ---------------- a zombie's head bursting ((다음 버전), C-ㅂ-1: the owner's "좀비를 헤드샷해서 죽이면 머리가 터지는 연출을
+# ---------------- a zombie's head bursting (1.102.0, C-ㅂ-1: the owner's "좀비를 헤드샷해서 죽이면 머리가 터지는 연출을
 # 추가해") ----------------
 ## a shot to the head that takes a zombie's last health bursts its head and it is dead at once, no getting up again; in the body
 ## it drops and gets up as before; one on the ground shot in the head lies on without it. The body's own mesh has the torn neck
@@ -12739,7 +12741,7 @@ func _headpop() -> void:
 			if pt == 2 and v3[i].distance_to(ZombieArt.STUMP_C) > 0.16: far += 1
 		parts.push_back([n[0] > 0 and n[1] > 0 and n[2] > 0, over, far])
 	var code: String = ZombieArt.BODY_SHADER
-	check("(다음 버전) (the owner's: \"좀비를 헤드샷해서 죽이면 머리가 터지는 연출을 추가해\"): a zombie's one mesh knows its head from the rest of it, near and far, and has a torn neck tucked away inside (spine, windpipe, strips of skin); with its head gone nothing of it is left hanging in the air, the neck folded in over where it tore",
+	check("1.102.0 (the owner's: \"좀비를 헤드샷해서 죽이면 머리가 터지는 연출을 추가해\"): a zombie's one mesh knows its head from the rest of it, near and far, and has a torn neck tucked away inside (spine, windpipe, strips of skin); with its head gone nothing of it is left hanging in the air, the neck folded in over where it tore",
 		parts.all(func(p): return p == [true, 0, 0]) and code.contains("const float CUT = %.3f;" % ZombieArt.CUT) and code.contains("const vec3 STUMP_C = vec3(0.0, 1.5, -0.0135);") and ZombieArt.STUMP_C == Vector3(0, 1.5, -0.0135)
 		and code.contains("if (part > 0.5) v0 = STUMP_C;") and code.contains("if (popped < 0.5) v0 = STUMP_C;"), parts)
 	# ---- the kill: at once and for good, and what it pays
@@ -16975,7 +16977,7 @@ func _v3_sight(en: Enemies) -> void:
 			differ += 1
 			if first.is_empty(): first = [o, d, a, b, r.enemy.type if r != null else ""]
 	check("3인칭: what the crosshair lies on is found (Enemies.sight, every frame) just where a shot's own ray would meet it, on every kind of enemy there is (1,500 rays, the great mite's legs and the living room's toys among them), and nobody is marked as hit by it",
-		differ == 0 and marked == 0 and hits > 600 and types.size() == 46, [types.size(), hits, differ, marked, first])   # ((다음 버전): 46 kinds, 2-2's giant among them, his 200 heads and all; 1.101.0: 45, 5-1's ten among them; 35 before it)
+		differ == 0 and marked == 0 and hits > 600 and types.size() == 46, [types.size(), hits, differ, marked, first])   # (1.102.0: 46 kinds, 2-2's giant among them, his 200 heads and all; 1.101.0: 45, 5-1's ten among them; 35 before it)
 
 func _v3_sums() -> void:
 	# the view turned so that a place comes under the middle of the picture taken from beside and over the shoulder
@@ -17550,7 +17552,7 @@ func _drone_a() -> void:
 	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
 	reset_test_state()
 
-## where its mesh changes with how far off it is it keeps the one it has ((다음 버전): until then, from each line to 6% past it, the finer one and the lighter one took turns every frame)
+## where its mesh changes with how far off it is it keeps the one it has (1.102.0: until then, from each line to 6% past it, the finer one and the lighter one took turns every frame)
 func _da_near(en: Enemies) -> void:
 	var e := _da_new(en); var r: DroneArt.Rig = e.art; var turns := []
 	for line: float in DroneArt.LOD_R:
@@ -17561,7 +17563,7 @@ func _da_near(en: Enemies) -> void:
 				if r.lod != was: was = r.lod; n += 1
 			turns.push_back([line, from, n, r.lod])
 	_da_gone(en, e)
-	check(DRONE + "a hair past each of the lines where a lighter mesh takes over ((다음 버전)) it keeps the one it has, come from inside or from outside: no two of them taking turns", turns.map(func(q: Array) -> int: return q[2]).max() == 0 and turns.map(func(q: Array) -> int: return q[3]) == [0, 1, 1, 2, 2, 3], turns)
+	check(DRONE + "a hair past each of the lines where a lighter mesh takes over (1.102.0) it keeps the one it has, come from inside or from outside: no two of them taking turns", turns.map(func(q: Array) -> int: return q[2]).max() == 0 and turns.map(func(q: Array) -> int: return q[3]) == [0, 1, 1, 2, 2, 3], turns)
 
 ## a drone of its own to be led about by hand, awake and minding you
 func _da_new(en: Enemies, at := Vector3(-41.75, 3.0, 0.0), yaw := 0.3) -> Enemies.Foe:
@@ -17636,7 +17638,7 @@ func _da_crew(gm: Game, en: Enemies, fxn: Fx) -> void:
 		if st == 4: ready_ = _da_ready(en, fxn)
 		for e in en.list:
 			if e.type != "droneA":
-				if e.art != null and e.type != "gdrone": odd.push_back([st, e.type, "a drone's body"])   # (the queen's is her own since (다음 버전): _queen_bee)
+				if e.art != null and e.type != "gdrone": odd.push_back([st, e.type, "a drone's body"])   # (the queen's is her own since 1.102.0: _queen_bee)
 				continue
 			var r = e.art
 			if not (r is DroneArt.Rig) or r.mi.material_override != r.mat or r.mat.shader != DroneArt.shader() or r.dmat.shader != DroneArt.blur_shader() or not e.no_far or e.far != null: odd.push_back([st, "its body"]); break
@@ -19048,7 +19050,7 @@ func _kf_slip(C: Dictionary) -> void:
 ## one: the rules (scripts/law.gd), what the save keeps, the battles (nobody takes the field as another; what counts as won;
 ## 6-B on your own with its coins; 6-A looked on at once you are down for good), the screens (scripts/lawui.gd: the oath
 ## before a sortie, the question before a run is thrown away, the briefing, the result sheet, a finished run's) at every
-## size the touch rules name, and what a finished run leaves the 주인공 (the elf's; the dwarf's, (다음 버전), C-ㄷ-4). Alone too
+## size the touch rules name, and what a finished run leaves the 주인공 (the elf's; the dwarf's, 1.102.0, C-ㄷ-4). Alone too
 ## ("-- --only=law")
 func _law() -> void:
 	reset_test_state(); seed(1990)
@@ -19059,7 +19061,7 @@ func _law() -> void:
 	var fxn := Fx.new(); add_child(fxn); var lt := Loot.new(); add_child(lt); lt.player = pl
 	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn; en.on_kill = gm.on_kill
 	_law_fields(gm); _law_deck(gm, en); _law_lone(gm, pl, w, cam); _law_party(gm, pl, w, cam); _law_gift(gm, pl, en, pr, cam); _law_scope(gm, pl, en, pr, w, cam); _law_near(gm, pl, en, cam); _law_lens(gm, pl, en, cam); await _law_screens(gm)
-	_law_ward(gm, pl, en, w, cam); _law_turret(gm, pl, en, pr, cam); _law_turret2(gm, pl, en, w, cam); _law_forge(gm, pl, en, cam)   # ((다음 버전): the dwarf's reward, and his turret and hammer in stage 6)
+	_law_ward(gm, pl, en, w, cam); _law_turret(gm, pl, en, pr, cam); _law_turret2(gm, pl, en, w, cam); _law_forge(gm, pl, en, cam)   # (1.102.0: the dwarf's reward, and his turret and hammer in stage 6)
 	gm.begin(1)
 	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
 	reset_test_state()
@@ -19443,7 +19445,7 @@ func _law_lens(gm: Game, pl: Player, en: Enemies, cam: Camera3D) -> void:
 	check("...＋ and － for a finger at every size of phone and tablet, beside a camera hole too: 48 across, clear of the arrows, the other buttons, the health and the lens", bad.is_empty(), bad)
 	check("...and its sounds: a tick for each notch, a knock at the end of its scale, and the click of it set on a gun", ["lens_tick", "lens_end", "lens_mount"].all(func(n): return ResourceLoader.exists("res://sounds/%s.wav" % n) and (load("res://sounds/%s.wav" % n) as AudioStream).get_length() > 0.02), "")
 
-## what the dwarf's run leaves the 주인공 ((다음 버전), C-ㄷ-4), its passive 룬 갑주 (the owner's: "패시브는 5초간 안맞으면 방어막 200이 생성돼.
+## what the dwarf's run leaves the 주인공 (1.102.0, C-ㄷ-4), its passive 룬 갑주 (the owner's: "패시브는 5초간 안맞으면 방어막 200이 생성돼.
 ## 그리고 상태이상을 안당해. 기절, 화상, 출혈 등등"): a shield of 200 after five seconds without a blow, and nothing that takes hold of a body
 ## takes hold of theirs
 func _law_ward(gm: Game, pl: Player, en: Enemies, w: World, cam: Camera3D) -> void:
@@ -19662,7 +19664,7 @@ func _law_turret2(gm: Game, pl: Player, en: Enemies, w: World, cam: Camera3D) ->
 	check("...and a button of its own for a finger, 포탑: 50 across and more, at every size of phone and tablet, clear of the six, of stage 5's things to throw, of the jetpack's way down, of the scope's ＋ and －, of the arrows, the map and the words under the crosshair; none of the others moved for it", bad.is_empty() and n_ == 24, [bad, n_])
 	Store.save.law.won = []; gm.begin(1)
 
-## stage 6's own: the dwarf's ultimate there is the same giant turret ((다음 버전), C-ㄷ-4), and the blade in his hands is a rune hammer
+## stage 6's own: the dwarf's ultimate there is the same giant turret (1.102.0, C-ㄷ-4), and the blade in his hands is a rune hammer
 ## (the owner's: "드워프에게 망치도 주고 망치로 포탑을 때리면 포탑체력이 회복돼"): in 6-1 and 6-B on your own, and in the team battles, where the
 ## others of his people do the same
 func _law_forge(gm: Game, pl: Player, en: Enemies, cam: Camera3D) -> void:
@@ -19732,7 +19734,7 @@ func _law_screens(gm: Game) -> void:
 	u.start_now(10); pick.call("elf"); L.go.pressed.emit(); var went := [Law.race(), out.duplicate(), u.cur]; out.clear()
 	check("before the first sortie of stage 6 the oath's screen (the other stages start as ever): the four peoples to look at, what each is and what finishing with it leaves the 주인공, one of them to swear to; gone back from, nothing is begun and nobody is sworn to; sworn to, the sortie it held back goes on",
 		other == ["", [1, "go"]] and held == ["oath", [], "엘프로 시작", true, ""] and looked == ["dwarf", "dwarf", "드워프로 시작", ""] and turned == ["menu", [], ""] and went == ["elf", [10, "go"], ""] and note0.contains("법칙 · 출동 전에 네 종족 중 하나를 골라"), [other, held, looked, turned, went, note0])
-	check("what the oath's screen says the elf leaves is what the owner set (스피드, 회피, 조준경: on one gun, never changed, the mouse's wheel), and what the dwarf does ((다음 버전), C-ㄷ-4: his ultimate, three people tall, the hammer, the shield of 200 after five seconds, no ailment); a people whose reward is not set down yet says it is to come",
+	check("what the oath's screen says the elf leaves is what the owner set (스피드, 회피, 조준경: on one gun, never changed, the mouse's wheel), and what the dwarf does (1.102.0, C-ㄷ-4: his ultimate, three people tall, the hammer, the shield of 200 after five seconds, no ailment); a people whose reward is not set down yet says it is to come",
 		["바람걸음", "이동 속도 +10%", "회피율 50%", "천리안 조준경", "마우스 휠로 확대", "총 하나에만", "바꾸거나 뗄 수 없습니다"].all(func(t): return elf_says.contains(t)) and orc_says.contains("보상은 아직 준비 중입니다") and not orc_says.contains("조준경")
 		and ["액티브 스킬", "거대 룬 포탑", "사람 키 3배", "X 키로", "망치", "포탑의 체력이 회복", "룬 갑주", "5초 동안 맞지 않으면 방어막 200", "기절, 화상, 출혈"].all(func(t): return dwarf_says.contains(t)) and not dwarf_says.contains("조준경"), [elf_says, dwarf_says, orc_says])
 	# ---- on the way: the briefing's people shut but for the one sworn to; the main menu's line; another people only by throwing the run away, asked first
@@ -19762,7 +19764,7 @@ func _law_screens(gm: Game) -> void:
 	check("a stage of 6 won on the way, the result sheet says how the run stands (a fall says nothing of it); the last of them won, what the run leaves is shown over it with a fanfare, and the way to the gun the scope is to sit on (gone once it sits on one); the 메인메뉴 has the people finished, and the next run is to be chosen",
 		on_way == ["over", true, "스테이지 6의 법칙 · 엘프로 1/4 · 남은 곳 6-2, 6-A, 6-B", false] and boon == ["boon", true, "조준경 달러 가기", true, "over", "엘프로 스테이지 6을 끝까지 깼습니다", "custom", false, true]
 		and ["완주", "바람걸음", "천리안 조준경", "총기 커스텀"].all(func(t): return boon_says.contains(t)), [on_way, boon, boon_says])
-	# ---- the dwarf's run finished ((다음 버전), C-ㄷ-4): the turret turning over what it leaves, and nothing to go and set; the 주인공 screen, the keys and the codex
+	# ---- the dwarf's run finished (1.102.0, C-ㄷ-4): the turret turning over what it leaves, and nothing to go and set; the 주인공 screen, the keys and the codex
 	Store.save.law = Law.blank(); var hero_rows := func() -> Array: return (u.screens.hero as Control).find_children("*", "HBoxContainer", true, false).filter(func(r): return r.has_meta("gift")).map(func(r): return _words(r))
 	u.back_stack.clear(); u.show_screen("menu"); u.open_sub("hero"); var plain := [hero_rows.call().size()]; u.back(); u.open_sub("settings"); plain.append_array([_words(u.set_body).contains("거대 룬 포탑"), Codex.guns().any(func(c): return c.name == "거대 룬 포탑")]); u.back()
 	Store.save.law.won = ["dwarf"]; gm.begin(16); gm.stats.law = {"race": "dwarf", "done": 4, "of": 4, "end": true}; u.show_result("clear"); await get_tree().process_frame; var forged := [u.cur, L.b_pic.visible, L.b_pic.what, L.b_go.visible]; var forged_says := _words(L.b_body); L.b_no.pressed.emit(); forged.append_array([u.cur, L.said.text])
@@ -19814,16 +19816,16 @@ func _law_screens(gm: Game) -> void:
 		u.back_stack.clear(); u.show_screen("menu"); u.cu_gun = "rocket"; u.open_sub("custom"); await look_at.call(z, "custom", "the scope to be set on a gun"); (set_on.call()[0] as Button).pressed.emit(); await look_at.call(z, "dlg", "asked of the gun"); u.dlg_ok.pressed.emit(); await look_at.call(z, "custom", "on it")
 		u.cu_gun = "smg"; u.render_custom(); await look_at.call(z, "custom", "on another"); u.open_sub("settings"); await look_at.call(z, "settings", "its keys")
 		u.back_stack.clear(); u.show_screen("menu")
-	check("the law's screens at every size the touch rules name and on a phone held upright (the oath with each people, on the way and on another; the question; 6-1's, 6-A's and 6-B's briefings; a finished run and the result sheet under it; the scope to be set on a gun, asked, on it, on another; its keys in the settings; and ((다음 버전)) the dwarf's run finished, both runs' gifts on the 주인공 screen, their keys, the turret's card in the codex): nothing off the screen, over another or squeezed, every button a finger's size, every word whole and 11 or more (143 looks)",
+	check("the law's screens at every size the touch rules name and on a phone held upright (the oath with each people, on the way and on another; the question; 6-1's, 6-A's and 6-B's briefings; a finished run and the result sheet under it; the scope to be set on a gun, asked, on it, on another; its keys in the settings; and (1.102.0) the dwarf's run finished, both runs' gifts on the 주인공 screen, their keys, the turret's card in the codex): nothing off the screen, over another or squeezed, every button a finger's size, every word whole and 11 or more (143 looks)",
 		bad.is_empty() and looks.size() == 20 * 7 + 3, [bad, looks.size()])
 	u.free(); await get_tree().process_frame
 
-# ---------------- (다음 버전): 4-2's queen bee drone, modelled from the owner's pictures, her two ways as the owner's films (QueenArt, QueenFx, QueenMusic) ----------------
+# ---------------- 1.102.0: 4-2's queen bee drone, modelled from the owner's pictures, her two ways as the owner's films (QueenArt, QueenFx, QueenMusic) ----------------
 ## The owner's (C-ㄱ-3): "여왕벌이 지금 2d 모델인데 최고화질3d모델로 첨부파일을 이용해 만들고 동영상은 꿀을 먹는 스킬, 창으로 돌진하는 스킬이야. 소리도 반영해.
 ## 스킬쓸때 bgm도 동영상처럼 나오게해." Her meshes and what is heard of her; that the fight is as it was (her numbers, where a shot meets her, the random numbers)
 ## but for the two ways' own time; how she charges, drinks and calls her bees, led by the fight's own code frame by frame; that her sounds and her music keep to her
 ## clock; how she goes down; nothing of her left after. Drawn for real she is aim.tscn's (-- --only=queen). Alone too ("-- --only=queen")
-const QUEEN_BEE := "4-2's queen bee ((다음 버전)): "
+const QUEEN_BEE := "4-2's queen bee (1.102.0): "
 func _queen_bee() -> void:
 	reset_test_state(); seed(4242)
 	var w := World.new(); add_child(w); var cam := Camera3D.new(); cam.rotation_order = EULER_ORDER_YXZ; cam.fov = 74.0; add_child(cam)
@@ -20167,9 +20169,9 @@ func _qb_after(gm: Game, en: Enemies) -> void:
 	check(QUEEN_BEE + "a charge that ended at a wall, a console, a crate or the stairs (%d of 48, %d of them at the wall beside the door): she flies on from there, never more than her own way in a frame, in the room all the while, and is soon as far from its walls as she keeps (until then she was at the far side of what she had struck in a single frame, 134 times in 141, through the wall into the corridor or as much as 44 m along it)" % [ends, beside],
 		ends >= 30 and beside >= 4 and bad.is_empty(), [ends, beside, snappedf(most, 0.01), bad.slice(0, 5), bad.size()])
 
-# ---- the final chapter's towed Vulcan (다음 버전; VulcanArt, tools/vulcan): the model the owner asked for first ("일단  모형
+# ---- the final chapter's towed Vulcan (1.102.0; VulcanArt, tools/vulcan): the model the owner asked for first ("일단  모형
 # 발칸을 최고화질 3D모델링으로만들어. 최대한 현실과 근접하게말이야."): its mesh and pictures, and how its parts move
-const VULCAN := "the final chapter's Vulcan (다음 버전): "
+const VULCAN := "the final chapter's Vulcan 1.102.0: "
 func _vulcan() -> void:
 	var VA := VulcanArt; var m := VA.mesh(); var sh := VA.shade_mesh(); var was := Gfx.fplus
 	# ---- its meshes: every corner on a bone and of a stuff that are there, one surface, lighter by distance
@@ -20263,10 +20265,10 @@ func _vulcan() -> void:
 		way == [[GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY, 1 << (MoonShadow.CASTER - 1), 3, true, 0.0], [GeometryInstance3D.SHADOW_CASTING_SETTING_ON, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, 1 << (Gfx.STAND_IN - 1), 3, false, 0.6]], way)
 	root.free()
 
-# ---- the final chapter's AN-2 (다음 버전; An2Art, tools/an2): the biplane the owner asked for next ("일단 이 복엽기인 AN-2기
+# ---- the final chapter's AN-2 (1.102.0; An2Art, tools/an2): the biplane the owner asked for next ("일단 이 복엽기인 AN-2기
 # 최고화질로 3D모델링부터 만들어."): its meshes and pictures, how its parts move, and what the stage will ask of it (its door,
 # its two side guns, how it sits on the ground)
-const AN2 := "the final chapter's AN-2 (다음 버전): "
+const AN2 := "the final chapter's AN-2 1.102.0: "
 func _an2() -> void:
 	var AA := An2Art; var m := AA.mesh(); var sh := AA.shade_mesh(); var pn := AA.pane_mesh(); var was := Gfx.fplus
 	# ---- its meshes: every corner on a bone and of a stuff that are there, one surface each, lighter by distance
@@ -20420,10 +20422,10 @@ func _an2() -> void:
 		disc == [false, true, 1.0, 1.0, true] and draw == [[GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY, 1 << (MoonShadow.CASTER - 1), GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, 4, true, 0.0], [GeometryInstance3D.SHADOW_CASTING_SETTING_ON, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, 1 << (Gfx.STAND_IN - 1), GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, 4, false, 0.6]], [disc, draw])
 	root.free()
 
-# ---- the final chapter's two drones (다음 버전; SaetbyolArt and JetVoice, tools/saetbyol): the owner's "이건 북한의 샛별-4 드론이야. 최고화질 3d 모델을 만들고
+# ---- the final chapter's two drones (1.102.0; SaetbyolArt and JetVoice, tools/saetbyol): the owner's "이건 북한의 샛별-4 드론이야. 최고화질 3d 모델을 만들고
 # 비행하는 소리도 만들어." and "이건 북한의 샛별-9드론이야. … 얘는 공대지 미사일 총 8발을 발사할 수 있지.": their meshes and pictures, how their parts move, the
 # second's eight missiles, and what is heard of the first as it goes over
-const SAETBYOL := "the final chapter's drones (다음 버전): "
+const SAETBYOL := "the final chapter's drones 1.102.0: "
 func _saetbyol() -> void:
 	var SA := SaetbyolArt; var was := Gfx.fplus; var root := Node3D.new(); add_child(root); var bad := []; var said := {}; var arrays := {}; var kb := 0
 	# ---- the meshes: every corner on a bone and of a stuff that are there, one surface each, lighter by distance
@@ -20558,6 +20560,8 @@ func _saetbyol() -> void:
 	check(SAETBYOL + "as it goes over, what is heard is what left it when it was there: from behind where it is seen by as long as sound takes, high as it comes (its note 1.8 times what it is) and low as it goes (0.7), true to within a hundredth however uneven the frames; loudest a little after it has passed overhead; its whine from before it, its roar from behind, from far off the low of it",
 		late < 0.002 and came < 0.5 and tremble < 0.012 and near[1] > 1.7 and near[1] < 1.9 and gone[1] > 0.66 and gone[1] < 0.72 and over[0] > 8.2 and over[0] < 8.8 and near[5] < -200.0 and fore[3].x > aft[3].x * 3.0 and aft[3].y > fore[3].y * 2.0 and gone[3].y > gone[3].x * 6.0 and gone[3].z > gone[3].y * 2.0 and near[3].z > 0.4 and JetVoice.level(30.0) == 1.0 and JetVoice.level(3000.0) < 0.05 and JetVoice.mix(1.0, 60.0, 0.9).x > JetVoice.mix(-1.0, 60.0, 0.9).x * 5.0 and JetVoice.mix(-0.77, 60.0, 0.9).y > JetVoice.mix(1.0, 60.0, 0.9).y * 2.0, [late, came, tremble, near, fore, over, aft, gone])
 	# ---- and played: on three of the four voices kept for what hums as it flies, from the first asked for; not told, it is gone
+	var till := Time.get_ticks_msec() + 4000
+	while Snd._hums.any(func(h: Variant) -> bool: return h.p.playing) and Time.get_ticks_msec() < till: await get_tree().process_frame   # (what a check before this one had humming dies away first: a third of a second, however many frames that is here)
 	var vol := [Snd.volume, Snd.sfx, Snd.listener, Snd.listener_yaw]; Snd.volume = 0.7; Snd.sfx = 1.0; Snd.listener = Vector3.ZERO; Snd.listener_yaw = 0.0; v = JetVoice.new(1); var on := []
 	for i in 12: v.fly(1.0 / 60.0, Transform3D(Basis.IDENTITY, Vector3(-30, 60, 10)), 1.0); await get_tree().process_frame
 	for h: Variant in Snd._hums: on.push_back([h.name if h.p.playing else "", h.want > 0.02, h.pan.pan < -0.05, h.p.volume_db > -45.0])
@@ -20565,8 +20569,8 @@ func _saetbyol() -> void:
 	var quiet := Snd._hums.map(func(h: Variant) -> bool: return h.p.playing); Snd.volume = vol[0]; Snd.sfx = vol[1]; Snd.listener = vol[2]; Snd.listener_yaw = vol[3]
 	check(SAETBYOL + "it is played on three of the four voices the game keeps for what hums as it flies, from the one it is given on, each from the side it is on; and once it is not told of any more it falls silent by itself", on.slice(1) == [["s4_whine", true, true, true], ["s4_roar", true, true, true], ["s4_far", on[3][1], true, on[3][3]]] and on[0][0] == "" and quiet == [false, false, false, false], [on, quiet])
 
-# ---------------- (다음 버전): stage 1-2's light-saber men, one man with one blade or two, from the owner's pictures and films (SaberArt) ----------------
-const SABER := "stage 1-2's light-saber men ((다음 버전)): "
+# ---------------- 1.102.0: stage 1-2's light-saber men, one man with one blade or two, from the owner's pictures and films (SaberArt) ----------------
+const SABER := "stage 1-2's light-saber men (1.102.0): "
 func _saber() -> void:
 	reset_test_state(); seed(2500); var S := _beast_set(); var en: Enemies = S.en; var gm: Game = S.gm; var pl: Player = S.pl
 	_saber_mesh(); _saber_moves()
@@ -20848,7 +20852,7 @@ func _saber_gone(gm: Game, en: Enemies) -> void:
 	var left: int = refs.filter(func(q: Array) -> bool: return q.any(func(x: WeakRef) -> bool: return x.get_ref() != null)).size()
 	check(SABER + "the stage begun again, the 15 of before are gone from memory, body, blades and all", refs.size() == 15 and left == 0, [refs.size(), left])
 
-# ---------------- stage 2-1 ((다음 버전), the owner's: "스테이지 2-1 만들어. 저런 5M정도의 방벽에 좀비들이 몰려오고 점점 위로
+# ---------------- stage 2-1 (1.102.0, the owner's: "스테이지 2-1 만들어. 저런 5M정도의 방벽에 좀비들이 몰려오고 점점 위로
 # 쌓아올라가는데 주인공은 벽 반대편에 있고 막아야하는 입장임. 좀비는 일단 200마리로 설정해놔") ----------------
 ## the wall, the two hundred and how they heap up against it, what gets over and how that ends, what one shot does to a heap, the
 ## ammunition, the last of them, 응애 up there, and its screens. Its fights are the horde's own, stepped at 30 frames a second
@@ -20872,7 +20876,7 @@ func _rampart() -> void:
 	# ---- the stage itself: its place on the board, who is in it and where, and you behind the wall
 	Store.settings.dev = false; var open0 := Store.stage_open(ST); Store.save.cleared = [2]; var open2 := Store.stage_open(ST); var nx2: Array = Store.next_stages(2)
 	Store.save.cleared = [2]; Store.save.best = {"t2": 300, "t21": 400}; Store.fix_save(); var kept: Array = Store.save.cleared; Store.save.cleared = [2]; Store.save.best = {"t2": 300}; Store.fix_save(); var none_: Array = Store.save.cleared; Store.save = Store.save0()
-	check("(다음 버전) 2-1 cleared stays cleared when the last phone app (1.81.0), which does not know the stage, has loaded the account's save and put it back up without it: its time says so (as 5-1 on, 1.87.0)", kept == [2, 21] and none_ == [2], [kept, none_])
+	check("1.102.0 2-1 cleared stays cleared when the last phone app (1.81.0), which does not know the stage, has loaded the account's save and put it back up without it: its time says so (as 5-1 on, 1.87.0)", kept == [2, 21] and none_ == [2], [kept, none_])
 	gm.begin(ST); var h: Horde = en.horde; var sum := 0
 	for q: Array in Horde.WAVES: sum += int(q[1])
 	var far_z := -INF; var near_z := INF; var hp_ok := true; var free_ok := true
@@ -20880,7 +20884,7 @@ func _rampart() -> void:
 		far_z = maxf(far_z, m.e.pos.z); near_z = minf(near_z, m.e.pos.z); hp_ok = hp_ok and m.e.hp == Horde.HP and m.e.max_hp == Horde.HP
 		free_ok = free_ok and Phys.collide_at(m.e.pos.x, m.e.pos.y + 0.05, m.e.pos.z, 0.3, 1.6) == null
 	var P0: Dictionary = Weapons.LIST.pistol; var one := float(P0.dmg) * float(P0.head)
-	check("(다음 버전) (the owner's: \"스테이지 2-1 만들어 … 좀비는 일단 200마리로 설정해놔\"): 2-1 comes after stage 2 on the board and opens once 2 is cleared; two hundred zombies, all of them there from the start, out in the field in four waves of fifty, none in anything, each of 84 health (one round of the pistol to the head is enough); no boss; stage 2's rules (no health but the infection)",
+	check("1.102.0 (the owner's: \"스테이지 2-1 만들어 … 좀비는 일단 200마리로 설정해놔\"): 2-1 comes after stage 2 on the board and opens once 2 is cleared; two hundred zombies, all of them there from the start, out in the field in four waves of fifty, none in anything, each of 84 health (one round of the pistol to the head is enough); no boss; stage 2's rules (no health but the infection)",
 		Store.STAGE_TAG[ST] == "2-1" and Store.STAGE_ORDER.find(ST) == Store.STAGE_ORDER.find(2) + 1 and not open0 and open2 and nx2.has(ST) and Store.undead(ST) and S.enemy == "zombie" and int(S.goal) == 200 and Horde.COUNT == 200 and sum == 200 and Horde.WAVES.size() == 4
 		and en.list.size() == 200 and h.mobs.size() == 200 and gm.goal == 200 and gm.boss == null and hp_ok and free_ok and far_z < -45.0 and near_z > -Rampart.HALF and one >= Horde.HP, [open0, open2, nx2, sum, en.list.size(), h.mobs.size(), hp_ok, free_ok, far_z, near_z, one])
 	# ---- the wall: five metres, whole from end to end, and you up behind it; no way over it for you
@@ -21113,7 +21117,7 @@ func _rampart() -> void:
 	check("the continue screen says why, when it is the wall that has fallen (you may be unhurt), at every size the touch rules name, nothing off it or squeezed; in any other fall the line is not there", bad_at.is_empty() and plain, [bad_at, plain])
 	u.free(); reset_test_state()
 
-# ---------------- stage 2-2 ((다음 버전), the owner's: "이 거대 좀비 보스가 스테이지2-2의 보스이고 굉장히 세. 최고화질 3d모델링으로
+# ---------------- stage 2-2 (1.102.0, the owner's: "이 거대 좀비 보스가 스테이지2-2의 보스이고 굉장히 세. 최고화질 3d모델링으로
 # 만들어. 울부짖을때 온 몸의 좀비들이 같이 울부짖어서 무리의 울부짖음이 되게해", and "주변 좀비들을 잡아먹으면서 체력을 회복해. … 바로
 # 이렇게 말이야", with a film of it) ----------------
 ## the ruined city; the giant made of the dead, what wakes him, the roar of all of them, how he eats and what it gives him, what
@@ -21162,7 +21166,7 @@ func _colossus() -> void:
 	Store.settings.dev = false; Store.save.cleared = [2]; var shut := Store.stage_open(ST); Store.save.cleared = [2, 21]; var open_ := Store.stage_open(ST)
 	Store.save.best = {"t2": 300, "t21": 400, "t22": 500}; Store.fix_save(); var kept: Array = Store.save.cleared.duplicate(); Store.save = Store.save0(); Store.save.cleared = [2, 21]
 	gm.begin(ST); var C: Colossus = en.colossus; var R: Ruins = w.ruins
-	check("(다음 버전) (the owner's: \"이 거대 좀비 보스가 스테이지2-2의 보스이고 굉장히 세\"): 2-2 comes after 2-1 on the board and opens once that is cleared (and stays cleared through the last phone app, which does not know it); there is him alone, 시체 거인, thirty thousand health, more than any other in the game and thirteen times stage 2's own boss; you have a thousand here, and the bites besides",
+	check("1.102.0 (the owner's: \"이 거대 좀비 보스가 스테이지2-2의 보스이고 굉장히 세\"): 2-2 comes after 2-1 on the board and opens once that is cleared (and stays cleared through the last phone app, which does not know it); there is him alone, 시체 거인, thirty thousand health, more than any other in the game and thirteen times stage 2's own boss; you have a thousand here, and the bites besides",
 		Store.STAGE_TAG[ST] == "2-2" and Store.STAGE_ORDER.find(ST) == Store.STAGE_ORDER.find(Store.ST_WALL) + 1 and not shut and open_ and kept == [2, 21, 22] and en.list.size() == 1 and gm.boss == C.e and gm.goal == 1 and C.e.hp == Colossus.HP and B.name == Colossus.NAME and float(B.scale) == Colossus.SIZE and float(B.hp) == Colossus.HP
 		and Colossus.HP >= 13.0 * float(Game.BOSS[2].hp) and Game.BOSS.values().all(func(q: Dictionary) -> bool: return float(q.hp) <= Colossus.HP) and pl.hp == 1000.0 and Store.undead(ST) and not Store.bodiless(ST), [shut, open_, kept, en.list.size(), gm.goal, C.e.hp, pl.hp])
 	# ---- the city: you in the open, every way in free; nowhere he cannot reach you; from anywhere in it something to hide behind is near
@@ -21513,3 +21517,46 @@ func _colossus() -> void:
 	en.queue_free(); pr.queue_free(); w.queue_free(); cam.queue_free(); fxn.queue_free(); lt.queue_free(); Snd.keep_log = false
 	for i in 4: await get_tree().process_frame
 	reset_test_state()
+
+# ---------------- the builds' size (1.102.0), and the fridge's thin line ----------------
+## what the builds leave out (export_presets.cfg's exclude_filter): the final chapter's models and Saetbyol-4's sounds, 36 MB that no
+## stage shows yet. Here all of it is there, in the builds none of it, so nothing else in the game may ask for it: the day a stage
+## does, its line comes off the filter (all four of them) and this check is told so by OWN
+func _packs() -> void:
+	const OWN := {"art/vulcan/*": ["VulcanArt", "vulcanart"], "art/an2/*": ["An2Art", "an2art"], "art/saetbyol/*": ["SaetbyolArt", "saetbyolart"], "sounds/s4_*": ["JetVoice", "jetvoice"]}
+	var cfg := ConfigFile.new(); cfg.load("res://export_presets.cfg"); var filters := []
+	for sec in cfg.get_sections(): if cfg.has_section_key(sec, "exclude_filter"): filters.push_back(cfg.get_value(sec, "exclude_filter"))
+	var left_out := Array(str(filters[0]).split(", ")).filter(func(q: String) -> bool: return q != "tests/*" and q != "*.txt")
+	var scripts := {}; var dirs: Array[String] = ["res://scripts"]
+	while not dirs.is_empty():
+		var d: String = dirs.pop_back()
+		for q in DirAccess.get_directories_at(d): dirs.push_back(d + "/" + q)
+		for f in DirAccess.get_files_at(d): if f.ends_with(".gd"): scripts[f.get_basename()] = FileAccess.get_file_as_string(d + "/" + f)
+	var owners := OWN.values().map(func(q: Array) -> String: return q[1]); var asked := []; var stale := []
+	for q: String in left_out:
+		var at := q.get_base_dir(); var head := q.get_file().trim_suffix("*")
+		if not OWN.has(q) or not Array(DirAccess.get_files_at("res://" + at)).any(func(f: String) -> bool: return f.begins_with(head)): stale.push_back(q); continue
+		var re := RegEx.new(); re.compile("\\b%s\\b|%s" % [OWN[q][0], (at + "/") if head == "" else ("\"" + head)])
+		for f: String in scripts: if not owners.has(f) and re.search(scripts[f]) != null: asked.push_back([f + ".gd", q])
+	check("what the builds leave out (the final chapter's models and sounds, which no stage shows yet) nothing else in the game asks for; all four builds leave out the same. Failing here means a stage now uses one: take its line off exclude_filter in all of export_presets.cfg, and off OWN here",
+		filters.size() == 4 and filters.all(func(q: String) -> bool: return q == filters[0]) and asked.is_empty() and stale.is_empty() and left_out.size() == OWN.size(), [filters.size(), asked, stale])
+	# the models' files: each squeezed whole (tools/pack_res.sh), which makes them a quarter smaller
+	var loose := []; dirs = ["res://art", "res://data"]
+	while not dirs.is_empty():
+		var d: String = dirs.pop_back()
+		for q in DirAccess.get_directories_at(d): dirs.push_back(d + "/" + q)
+		for f in DirAccess.get_files_at(d):
+			if not f.ends_with(".res"): continue
+			var fa := FileAccess.open(d + "/" + f, FileAccess.READ); var h := fa.get_buffer(16)
+			if h.slice(0, 4).get_string_from_ascii() == "RSCC" and fa.get_length() > 8192 and h.decode_u32(12) / h.decode_u32(8) > 0: loose.push_back(f)
+	check("every model's file is packed as one piece (if not: ./tools/pack_res.sh, once)", loose.is_empty(), loose)
+	# 5-1's fridge: round and closed (there was a gap of 0.035 down the middle of its front: sin(TAU) raised to 0.16)
+	var kt := RoomKit.new(); kt.cushion(Vector3(-11, 0.9, -11), Vector3(11, 40.0, 11), Color.WHITE, 0.16, 0.18, 0.0, 12); var edges := {}
+	var id := func(v: Vector3) -> Vector3i: return Vector3i((v * 1000.0).round())
+	for i in range(0, kt.idx.size(), 3):
+		for k in 3:
+			var a: Vector3i = id.call(kt.vs[kt.idx[i + k]]); var b: Vector3i = id.call(kt.vs[kt.idx[i + (k + 1) % 3]])
+			if a == b: continue
+			var e := [a, b] if a < b else [b, a]; edges[e] = int(edges.get(e, 0)) + 1
+	var open := edges.values().filter(func(n: int) -> bool: return n == 1).size()
+	check("the fridge's round body closes on itself: no line down its front", edges.size() > 500 and open == 0, [edges.size(), open])

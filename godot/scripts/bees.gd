@@ -1,6 +1,6 @@
 class_name Bees
 extends RefCounted
-## 4-2's bees (1.29.0, the owner's design; the drone bees' looks are BeeArt's, the queen's QueenArt's since (다음 버전)).
+## 4-2's bees (1.29.0, the owner's design; the drone bees' looks are BeeArt's, the queen's QueenArt's since 1.102.0).
 ## The queen bee drone (여왕벌드론) has three ways, one after another with a pause between:
 ##   1. a charge: she gathers light round her and her spear as the owner's film shows, turning after you; then her aim is fast, her
 ##      wind-up as ever, a shout, and she flies straight at where you stood; a hit is 220 and a hard shove, a wall stops her, and she
@@ -20,7 +20,7 @@ extends RefCounted
 ## the first drone bee comes out (was 0.55 s), call_gap: between them (was 0.32 s), call_t: the least the call lasts (was 2 s);
 ## drink: the honey drunk (was 1.6 s), honey_cd (was 30 s); gap: how long she moves about between two ways (was 3.5 to 5 s),
 ## first: before her first (was 3 s). cap: three more drone bees only while that keeps them at 11 or fewer.
-## (다음 버전), the owner's films of two of her ways: gather: before the wind-up, what the film shows first (light round her waist, her
+## 1.102.0, the owner's films of two of her ways: gather: before the wind-up, what the film shows first (light round her waist, her
 ## eyes, her spear); she only hovers and turns after you, and where you are at its end is where she aims, so the 1.3 s to get out of
 ## her way are as they were. drink: the honey drunk as long as the film has it (was 2.5 s). What the two add to her ways is taken off
 ## the time to her next one (sup: how long the honey took before), so she comes at you no less often and no more
@@ -65,7 +65,7 @@ func build_drone(e: Enemies.Foe) -> void:
 	e.parts = [R._part(BeeArt.D_HELM, 0.28, true), R._part(Vector3.ZERO, 0.28), R._part(BeeArt.D_ABD, 0.37)]
 
 # ---------------- the queen ----------------
-## her ways are heard on her rig's clock since (다음 버전) (QueenFx.HEARD). The sounds they had here before each drew its take from the
+## her ways are heard on her rig's clock since 1.102.0 (QueenFx.HEARD). The sounds they had here before each drew its take from the
 ## fight's random numbers (none with the sound off): drawn still, so that all that follows them comes as it did
 func _drew(n: int) -> void:
 	if Snd.volume > 0.0: for i in n: randi()
@@ -167,7 +167,7 @@ func queen(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float)
 ## how wide she can be taken to be where she is: `most`, or less where something is nearer than that. A charge ends nearer a wall, a
 ## console or a crate than she keeps when she flies about, and moved as wider than there is room for Phys.move_xz puts her out at the
 ## far side of it: through the wall beside the door into the corridor, or from one end of a wall to the other (bug, put right in
-## (다음 버전): nearly every charge that ended at something was followed by such a leap, of as much as 44 m)
+## 1.102.0: nearly every charge that ended at something was followed by such a leap, of as much as 44 m)
 func _room(e: Enemies.Foe, most: float) -> float:
 	var r := most
 	while r > 0.3 and Phys.collide_at(e.pos.x, e.pos.y, e.pos.z, r, 1.0) != null: r -= 0.2
@@ -306,7 +306,7 @@ func tick(dt: float) -> void:
 			else: player.hurt(float(a.dmg), p, "body", true); Snd.play("hit", 0.8, player.pos); arrows.remove_at(i); continue
 		if not a.whiz and c < 2.2: a.whiz = true; Snd.play("whiz", 0.8, p)
 		var tw := R.en.tower.ray(p, dir, L) if R.en.tower != null else -1.0
-		if tw >= 0.0: R.en.tower.hurt(float(a.dmg), p + dir * tw, p); arrows.remove_at(i); continue   # (into your giant turret, (다음 버전))
+		if tw >= 0.0: R.en.tower.hurt(float(a.dmg), p + dir * tw, p); arrows.remove_at(i); continue   # (into your giant turret, 1.102.0)
 		if Phys.raycast_static(p, dir, L):   # into a wall or the floor: it stays there, quivering, a few seconds
 			var lo := 0.0; var hi := L
 			for j in 5:

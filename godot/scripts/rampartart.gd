@@ -1,5 +1,5 @@
 class_name RampartArt
-## What stage 2-1 is made of ((다음 버전), the owner's video of a wall and the dead heaping up at it): cast concrete with its
+## What stage 2-1 is made of (1.102.0, the owner's video of a wall and the dead heaping up at it): cast concrete with its
 ## streaks and rust, blue paint flaking off the steel, planks, canvas, burlap, the earth-filled baskets the firing step is
 ## built of, the tan earth of the field, the razor wire, the overcast sky. Shapes are an ArtKit's (its paint says a colour, how
 ## metal and rough, and one of the patterns below), standing where they stand in the world: the patterns go by the place.

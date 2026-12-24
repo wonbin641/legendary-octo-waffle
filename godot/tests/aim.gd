@@ -6,7 +6,7 @@ extends Node
 ## xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --resolution 1280x720 --path godot res://tests/aim.tscn
 ## (the 초기화면's checks alone, for a version that runs only the checks of what it changed (CLAUDE.md) and changed only it: ... res://tests/aim.tscn -- --only=title; the input's,
 ## a computer's touch screen and the game pad: -- --only=input; the shop's on a computer's screen: -- --only=shop; 1.74.0's,
-## the skill game-detail-bar's in the whole game: -- --only=skill; 1.93.0's records: -- --only=records; 1.95.0's 3인칭 and the hero: -- --only=view3; the elf's scope, stage 6's law, (1.101.0): -- --only=law (with --rendering-driver vulkan: --only=law --fplus); stage 4-2's queen bee, her charge and her honey, (다음 버전): -- --only=queen, and stage 4's 드론 A and how it goes up, 1.100.0: -- --only=drone (with --rendering-driver vulkan as the computer draws it); stage 5's room and the toys in your hands, its glare, the
+## the skill game-detail-bar's in the whole game: -- --only=skill; 1.93.0's records: -- --only=records; 1.95.0's 3인칭 and the hero: -- --only=view3; the elf's scope, stage 6's law, (1.101.0): -- --only=law (with --rendering-driver vulkan: --only=law --fplus); stage 4-2's queen bee, her charge and her honey, 1.102.0: -- --only=queen, and stage 4's 드론 A and how it goes up, 1.100.0: -- --only=drone (with --rendering-driver vulkan as the computer draws it); stage 5's room and the toys in your hands, its glare, the
 ## rubber bands, the water and the ruler's wobble, and 5-1's kitchen's glare: -- --only=toy, 1.81.0; the kitchen, 1.87.0; the sky
 ## from the edges of the wide maps: -- --only=sky, 1.99.1, with this driver and with vulkan). The computer's renderer, Forward+, alone (1.78.0: the smoke
 ## over a wall the muzzle lights; 1.87.0: 5-1's kitchen's glare): ... godot --rendering-driver vulkan ... res://tests/aim.tscn -- --only=fplus (lavapipe will do; --room=kitchen, bath or living after it, or after --only=toy: that room alone, 1.97.0; --room=smoke after it: the smoke alone, 1.99.1)
@@ -142,8 +142,8 @@ func _ready() -> void:
 	await _sky_check()   # (1.99.1: the sky from the edges of the wide maps)
 	await _drone_check()   # (1.100.0: stage 4's 드론 A drawn, after them all)
 	await _law_check()   # (1.101.0: the elf's scope, after them all)
-	await _forge_check()   # ((다음 버전): the dwarf's giant turret and hammer, drawn)
-	await _queen_check()   # ((다음 버전): stage 4-2's queen bee drawn, after them all)
+	await _forge_check()   # (1.102.0: the dwarf's giant turret and hammer, drawn)
+	await _queen_check()   # (1.102.0: stage 4-2's queen bee drawn, after them all)
 	main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 	_end()
 
@@ -1060,7 +1060,7 @@ func _fplus_check() -> void:
 ## pixels of it is no pixel of the sky's alone and is not judged): none may differ between the first two. And from 3-1's
 ## corner the hills across it stand in the picture's middle. The clock is stopped for each view
 const SKY_VIEWS := [[7, Vector3(-170, 1.7, -170)], [7, Vector3(0, 1.7, 20)], [13, Vector3(0, 9.7, 186)], [11, Vector3(66, 1.7, 66)], [1, Vector3(-55, 1.7, 55)],
-	[21, Vector3(36, 6.2, 1.9)], [22, Vector3(3, 1.7, 46), 1.3]]   # (2-1's own overcast sky, along the top of its wall; 2-2's storm, looking up from its street: lower down the wires and the bars over the ruins, thinner than a pixel, are fogged as they should be, (다음 버전))
+	[21, Vector3(36, 6.2, 1.9)], [22, Vector3(3, 1.7, 46), 1.3]]   # (2-1's own overcast sky, along the top of its wall; 2-2's storm, looking up from its street: lower down the wires and the bars over the ruins, thinner than a pixel, are fogged as they should be, 1.102.0)
 func _sky_check() -> void:
 	main.command("gfx high"); var w: World = main.world; var seen := []; var over := {}; var last := 0
 	var shot := func() -> Image:
@@ -1259,7 +1259,7 @@ func _drone_check() -> void:
 	check("stage 4's drone (1.100.0) as it is drawn (%s): its body stands before you, the blades' blur over it, the lens in its nose red" % RenderingServer.get_current_rendering_method(), float(look[0]) > 0.05 and float(look[1]) > 0.0004 and float(look[2]) > 0.01, look)
 	check("...and as it goes up: a white flash and its light on the walls, a third of a second on a ball of fire, a second later smoke and pieces; five seconds on nothing of it is left in the air", float(fire[0]) > 0.1 and float(fire[1]) > 0.12 and float(fire[2]) < 0.01 and lit.x > 0.03 and float(left[0]) > 0.01 and float(left[1]) < 0.002, [fire, lit, left])
 	main.set_process(true); main.view.visible = true; main.ui.visible = true; main.to_menu(); await _frames(2)
-## (다음 버전) stage 4-2's queen bee as she is drawn, in the whole game, by the renderer it is run with (the owner's: "최고화질3d모델로 … 동영상은 꿀을 먹는 스킬, 창으로 돌진하는
+## 1.102.0 stage 4-2's queen bee as she is drawn, in the whole game, by the renderer it is run with (the owner's: "최고화질3d모델로 … 동영상은 꿀을 먹는 스킬, 창으로 돌진하는
 ## 스킬이야"): herself, her fur and her wings; the light she gathers, her burst and the fire she flies on; the honey over the hive's brim, its thread from her lips and the
 ## green of its strength; and nothing of her left in the air once she is down and gone
 func _queen_check() -> void:
@@ -1305,7 +1305,7 @@ func _queen_check() -> void:
 		while t2 < until: t2 += DT; en.update_dying(DT); en.robots.tick(DT); main.fx.update(DT)
 		pics.push_back(await pic.call())
 	var left := [_apart(pics[0], none, all), _apart(pics[1], none, all)]; var g: Vector3 = L.green
-	check("stage 4-2's queen bee ((다음 버전)) as she is drawn (%s): she stands before you in yellow and black, her abdomen banded, her gloves white, fur on her and four wings behind her" % RenderingServer.get_current_rendering_method(),
+	check("stage 4-2's queen bee (1.102.0) as she is drawn (%s): she stands before you in yellow and black, her abdomen banded, her gloves white, fur on her and four wings behind her" % RenderingServer.get_current_rendering_method(),
 		float(look[0]) > 0.2 and float(look[1]) > 0.06 and float(look[2]) > 0.005 and float(look[3]) > 0.06 and float(look[4]) > 0.01 and int(look[5]) >= 4, look)
 	check("...her charge: gold about her as she gathers, a burst that lights the whole hall, fire as she flies; her honey: over the hive's brim, a thread of it from her lips, petals, her fur green with its strength; shot down she falls before your eyes, and five seconds on nothing of her is left",
 		float(L.gather[0]) > 0.02 and float(L.gather[1]) > 0.002 and float(L.burst[0]) > 0.12 and (L.burst[1] as Vector3).x > 0.03 and float(L.fly[0]) > 0.02 and float(L.fly[1]) > 0.003
@@ -1361,7 +1361,7 @@ func _law_check() -> void:
 	check("...let go of, the camera is as it was; a pad's LT looks through it, RB and LB turn it a notch in and out, and change guns again once LT is let go of", off == [false, true, true, true] and pad == [true, "×5.0", "×4.0", "rifle", false, "pistol"], [off, pad])
 	_draws(true); main.to_menu(); Store.save = keep; Store.persist(); main.command("gfx " + gfx); main.apply_settings(); await _frames(2)
 
-## 거대 룬 포탑 and the rune hammer ((다음 버전), HeroTower; the owner's, C-ㄷ-4: "이 포탑은 거대포탑이고 사람키의 3배이다"), as this
+## 거대 룬 포탑 and the rune hammer (1.102.0, HeroTower; the owner's, C-ㄷ-4: "이 포탑은 거대포탑이고 사람키의 3배이다"), as this
 ## renderer draws them. Stage 6 finished as the dwarf and the gauge full, X sets the turret up before you: from twelve metres
 ## off it is in the picture where it stands, solid, from the ground to three people's height, your side's blue on it. V before
 ## it is the hammer: in your right hand, in your view while the gun is out of it; what it strikes gets a part of its health back

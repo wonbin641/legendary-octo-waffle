@@ -394,7 +394,7 @@ func _ready() -> void:
 	await _records_check()   # (1.93.0: last, so no check before it sees anything else)
 	await _view3_check()   # (1.95.0: 3인칭 and the hero, after them all)
 	await _law_check()   # (1.101.0: the elf's scope)
-	await _forge_check()   # ((다음 버전): the dwarf's giant turret)
+	await _forge_check()   # (1.102.0: the dwarf's giant turret)
 	main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 	_end()
 
@@ -703,7 +703,7 @@ func _law_check() -> void:
 		with == ["zin", "zout"] and clash.is_empty() and look == [true, "×4.0", true, "×5.0", "×4.0", true, true, "rifle"] and after == [false, true], [with, clash, look, held, after])
 	main.picture.scene_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; main.to_menu(); Store.save = keep; Store.persist(); main.apply_settings(); await _frames(2)
 
-## 거대 룬 포탑 ((다음 버전), the dwarf's; HeroTower) by a finger: with stage 6 finished as the dwarf there is a button more in a fight,
+## 거대 룬 포탑 (1.102.0, the dwarf's; HeroTower) by a finger: with stage 6 finished as the dwarf there is a button more in a fight,
 ## a finger's size and clear of everything; tapped before its gauge is full it says how far it is and builds nothing, tapped
 ## full it sets the turret up; before the turret 근접 is 망치, and a tap of it mends; the view still turns under a finger there
 func _forge_check() -> void:

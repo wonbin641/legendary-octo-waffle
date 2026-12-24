@@ -115,7 +115,7 @@ var horn_t := 6.0; var horn_us := true
 var _shots := -1; var _hp := -1.0; var _out := false
 var _n := {}; var _o := {}   # layer -> its player, the march's and the overtime's ("alarm" in the overtime only)
 var _lobby: AudioStreamPlayer; var _leadin: AudioStreamPlayer; var _shot: Array[AudioStreamPlayer] = []; var _next_shot := 0
-var queen := QueenMusic.new()   # 4-2's queen bee: her ways' own music (queenmusic.gd, (다음 버전))
+var queen := QueenMusic.new()   # 4-2's queen bee: her ways' own music (queenmusic.gd, 1.102.0)
 var _streams := {}
 var _db := {}                # player -> the volume last set (fewer calls into the web's audio)
 var _pitch_set := 1.0

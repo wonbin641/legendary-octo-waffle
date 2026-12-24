@@ -1,4 +1,4 @@
-# 시체 거인 만들기 ((다음 버전))
+# 시체 거인 만들기 (1.102.0)
 
 스테이지 2-2의 보스(`godot/scripts/colossusart.gd`의 `ColossusArt`)가 쓰는 메시와 그림을 만듭니다. 게임을 고치거나 내보낼 때는 필요 없습니다: 결과가 `godot/art/colossus/colossus.res` 한 파일에 들어 있습니다. 모양이나 칠을 고칠 때만 씁니다.
 

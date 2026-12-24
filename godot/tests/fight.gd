@@ -1,5 +1,5 @@
 extends Node
-## Auto-play: in each of the browser game's eight stages, the toy room, its kitchen (5-1, 1.87.0), its bathroom (5-2, 1.89.0), its living room (5-3, 1.90.0; the yard between the kitchen and the bathroom, 1.88.0, went in 1.92.0), the ship's control room (4-2, (다음 버전)) and the elves' Silverwood (6-1) a bot fights as a person would, with no invincibility and nothing
+## Auto-play: in each of the browser game's eight stages, the toy room, its kitchen (5-1, 1.87.0), its bathroom (5-2, 1.89.0), its living room (5-3, 1.90.0; the yard between the kitchen and the bathroom, 1.88.0, went in 1.92.0), the ship's control room (4-2, 1.102.0) and the elves' Silverwood (6-1) a bot fights as a person would, with no invincibility and nothing
 ## switched on in developer mode, through the game's own input handling only: the keyboard (W A S D, space, R, F, through
 ## Godot's Input as a real key press) and the mouse (movement to aim, the left button to fire, through the game's
 ## _unhandled_input). It turns onto the nearest enemy it can see at a hand's speed and fires once it is on it, side-steps
@@ -28,12 +28,12 @@ extends Node
 # close, on a beat, after a warning of at least 0.75 bar, and it fights from as far as 26 m, side-stepping every 1.4 s: it
 # lost 0 to 56 of its 1000 (three of the ten were never touched). It emptied the blaster's 270 darts into the bodies (about
 # 29 hits a kill: a body is the wrong answer on purpose, the weak parts are what a person learns) and killed 6 to 8 (7 on
-# its own, 7020): 3 at least. 4-2 (14, (다음 버전)): the bot walks in at the queen's door (her look in skipped); over ten seeds (7014 to
+# its own, 7020): 3 at least. 4-2 (14, 1.102.0): the bot walks in at the queen's door (her look in skipped); over ten seeds (7014 to
 # 7023) it killed 14 to 20 of her ten drones, five bees and what she calls (18 on its own, 7014) before it fell, 24 to 75 s in: 7 at
 # least; and she comes at it with her spear, to that way's music
-# 2-1's wall (21, (다음 버전)): over ten seeds (7021 to 7030) the bot, which walks about and fires at
+# 2-1's wall (21, 1.102.0): over ten seeds (7021 to 7030) the bot, which walks about and fires at
 # whoever is nearest instead of holding the wall, killed 6 to 18 of the two hundred (13 on its own, 7021) before the infection
-# or the poison had it, 40 to 70 s in, bitten and an antidote injected in every one of the ten: 5 at least. 2-2 (22, (다음 버전)):
+# or the poison had it, 40 to 70 s in, bitten and an antidote injected in every one of the ten: 5 at least. 2-2 (22, 1.102.0):
 # nothing there counts but the giant himself, whom this bot, with one rifle and no notion of getting out of his way, does not
 # bring down: that it wounds him, wakes him, hears him roar and is hurt by him is what is asked
 const MIN_KILLS := {1: 5, 6: 4, 5: 10, 2: 3, 21: 5, 22: 0, 3: 3, 7: 4, 8: 6, 4: 2, 14: 7, 9: 1, 10: 7, 16: 4, 17: 4, 19: 3, 20: 3}
@@ -76,7 +76,7 @@ func _harness(name: String, ok: bool, info = "") -> void:
 # the pieces, each played in a game of its own: a fight in each stage (9: stage 5, the toy room, in its first mode; 10:
 # stage 6-1, the elves' Silverwood, on your own as the elf (단독 모드, stage 6's law, 1.101.0; the swap mode till then), 16: 6-B so; 17: 5-1, the kitchen, 1.87.0; 19: 5-2, the bathroom, 1.89.0; 20: 5-3, the living room, 1.90.0), 6-1's two team battles, 6-B's three on the caldera (its summon battle
 # twice), 6-2 twice, 6-A's raid and its keys, 6-1's battle keys, the keys on your own there (6-1's swap keys until stage 6's law), the toy flamethrower, the toy slingshot's
-# shot, the ruler's swing, falling, the coins' continue screen, stage 6's law from its oath to the elf's scope, and what the dwarf's run leaves ((다음 버전))
+# shot, the ruler's swing, falling, the coins' continue screen, stage 6's law from its oath to the elf's scope, and what the dwarf's run leaves (1.102.0)
 const PIECES := ["fight 1", "fight 6", "fight 5", "fight 2", "fight 21", "fight 22", "fight 3", "fight 7", "fight 8", "fight 4", "fight 14", "fight 9", "fight 10", "fight 16", "fight 17", "fight 19", "fight 20",
 	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "cplain elf 700 end", "cplain dwarf 260 part", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "lonekeys", "third 1", "third 2", "third 4", "third 9", "view3 camera", "view3 hands", "view3 keys", "view3 places", "flame", "sling", "ruler", "death", "coin", "sink", "law", "forge"]
 const FINAL_PIECES := ["flame", "sling"]   # those with a final check in them (final_check): all that the final test plays
@@ -278,7 +278,7 @@ func _fight(st: int, third := false) -> void:
 	elif st == 22:
 		var fell := [main.state, main.music_ctx(DT).get("what", ""), main.music_ctx(DT).get("paused", false)]; main.command("menu")
 		for i in 75: Music.update(DT, main.music_ctx(DT), DT)
-		check("stage 2-2: stage 2's music goes by how it stands with the giant ((다음 버전)): the hunt's once he is up, the breach's as he roars; fallen, it goes on low under the continue screen, and it is gone in the menu",
+		check("stage 2-2: stage 2's music goes by how it stands with the giant (1.102.0): the hunt's once he is up, the breach's as he roars; fallen, it goes on low under the continue screen, and it is gone in the menu",
 			heard.size() >= 2 and heard.has("hunt zh") and heard.has("breach zh") and fell == ["cont", "village", true] and not Music.z_on and Music.what == "", [heard, snappedf(quiet_t, 0.1), fell, Music.what])
 	elif st in main.SAVANNA:
 		var war: float = Music.status().s_level.war; var then: String = main.music_ctx(DT).get("what", ""); main.command("menu")
@@ -524,7 +524,7 @@ func _note_moments(st: int, m: Dictionary) -> void:
 	if g.inject_on: m["antidote"] = true
 	if g.infected or g.poison_t > 0.0: m["infected"] = true
 	if g.tm != null: m["match"] = true
-	if st == 14 and g.mid != null and g.mid.alive:   # (4-2's queen: which of her ways she is at, and its music, (다음 버전))
+	if st == 14 and g.mid != null and g.mid.alive:   # (4-2's queen: which of her ways she is at, and its music, 1.102.0)
 		Music.update(DT, main.music_ctx(DT), DT); m[str(g.mid.k.mode)] = true
 		for q: String in Music.queen.heard(): m[q.trim_prefix("q_") + " heard"] = true
 	var C = main.enemies.colossus   # (2-2's giant)
@@ -893,7 +893,7 @@ func _v3_camera() -> void:
 			pl.pos = at - B.z * 1.6; _frames(24); out += 1 if v.up_now and v.k == 1.0 and main.vcam == v.cam else 0
 			break
 	check("3인칭: with your back to a wall the picture goes to your own eye's, and out again behind you a step away from it", tried >= 6 and back == tried and out == tried, [tried, back, out])
-	# up behind stage 2-1's wall ((다음 버전)): turned round from it, at those who have got in, there is only air over it at your back
+	# up behind stage 2-1's wall (1.102.0): turned round from it, at those who have got in, there is only air over it at your back
 	main.command("start 21"); _alone(); _third(true); _landed(); v = main.v3; pl = main.player; var own := RandomNumberGenerator.new(); own.seed = 2101; var at_wire: Array = []; var in_it: Array = []; var near_ := 0; var looked := 0
 	for x: float in [-33.0, -27.0, -24.0, -9.0, -3.0, 3.0, 9.0, 24.0, 27.0, 33.0]:   # (clear of the nests' posts and roofs)
 		for turned: float in [0.0, 0.7, -0.7]:
@@ -903,7 +903,7 @@ func _v3_camera() -> void:
 	for at: Vector3 in _spots(own, 90):
 		_stand(at, own.randf_range(-PI, PI), own.randf_range(-0.75, 0.6)); _alone(); _frames(5); looked += 1; near_ += 0 if v.up_now else 1
 		if v.up_now and _cam_in_wall(v.cam): in_it.push_back([at.snappedf(0.1), snappedf(pl.yaw, 0.01), snappedf(pl.pitch, 0.01)])
-	check("(다음 버전) 2-1 in 3인칭: at the wall with your back to it, at those who have got in, you are seen from behind, the camera out over the wall: the air there, which lets nobody jump out, does not stop it (it was your own eye's picture); at 90 places on the step and in the nests, looking any way, the camera is in no wall and hardly ever has no room",
+	check("1.102.0 2-1 in 3인칭: at the wall with your back to it, at those who have got in, you are seen from behind, the camera out over the wall: the air there, which lets nobody jump out, does not stop it (it was your own eye's picture); at 90 places on the step and in the nests, looking any way, the camera is in no wall and hardly ever has no room",
 		at_wire.is_empty() and looked == 90 and in_it.is_empty() and near_ < 9, [at_wire.slice(0, 4), looked, in_it.slice(0, 4), near_])
 	main.command("menu")
 
@@ -1117,7 +1117,7 @@ func _law_run() -> void:
 	check("...the wheel's press goes back to ×4, + and - turn it as the wheel does, and a pad's shoulders; from behind the hero you look through it with your own eyes and are behind him again after; let go of, the camera is as it was, and the wheel changes guns again; left for the 메인메뉴 from the middle of a look at ×3,000, nothing of it is left on",
 		turned == ["×4.0", "×5.0", "×4.0", "×5.0", "×4.0", "rifle"] and behind == [true, true, false, false, true, true] and after == before and other == "pistol" and G.cur == "rifle" and deep == ["×3,000", true, "paused", before], [turned, behind, after, other, G.cur, deep])
 
-## what stage 6 finished as the dwarf leaves the 주인공 ((다음 버전), the owner's, C-ㄷ-4), as a player meets it: the run's last stage
+## what stage 6 finished as the dwarf leaves the 주인공 (1.102.0, the owner's, C-ㄷ-4), as a player meets it: the run's last stage
 ## won, its sheet; then stage 1 with real keys: X before the gauge is full says how full it is, full it builds the giant turret
 ## (HeroTower) where you look; W up to it is stopped by it; V before it is the rune hammer (the gun down meanwhile, in 1인칭 and in
 ## 3인칭, his palm on its haft); a pad's right stick sets up the next one; its missiles fell whoever comes near, for your purse;

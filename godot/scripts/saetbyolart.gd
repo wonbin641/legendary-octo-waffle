@@ -1,6 +1,6 @@
 class_name SaetbyolArt
 extends RefCounted
-## The final chapter's two drones (다음 버전, the owner's: "이건 북한의 샛별-4 드론이야. 최고화질 3d 모델을 만들고 비행하는 소리도 만들어.
+## The final chapter's two drones (1.102.0, the owner's: "이건 북한의 샛별-4 드론이야. 최고화질 3d 모델을 만들고 비행하는 소리도 만들어.
 ## 초장거리 정찰용이야.", "이건 북한의 샛별-9드론이야. 공격형 무인기이고 미국의 MQ-9 리퍼와 흡사한 모습이다. 최고화질 3d 모델을 만들어.
 ## 얘는 공대지 미사일 총 8발을 발사할 수 있지.", with five pictures of each and a film to go by): the reconnaissance drone (S4) and
 ## the one that attacks (S9), to look at and to move; tools/saetbyol builds the meshes and the pictures in art/saetbyol. The missiles

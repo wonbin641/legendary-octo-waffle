@@ -11,8 +11,8 @@ const THEME := {
 	5: {"bg": "20222e", "grid": [236, 230, 216, 0.06], "block": "5c6170", "blockHi": "7c8294", "wall": "8a8f99", "label": "무장 부두"},
 	4: {"bg": "141a26", "grid": [140, 200, 255, 0.08], "block": "3f4b62", "blockHi": "6c7c9c", "wall": "8ea0c4", "label": "우주선"},
 	2: {"bg": "1a2118", "grid": [200, 236, 200, 0.06], "block": "6b5741", "blockHi": "7f6a50", "wall": "4a3a28", "label": "불타는 마을"},
-	21: {"bg": "3a3526", "grid": [240, 232, 210, 0.06], "block": "6f6a5c", "blockHi": "8b8676", "wall": "c2c4bd", "label": "최후의 방벽"},   # (2-1, (다음 버전): the field's dry earth, the wall's concrete)
-	22: {"bg": "20262b", "grid": [215, 230, 240, 0.06], "block": "565c60", "blockHi": "7d8488", "wall": "a5acaf", "label": "폐허 도시"},   # (2-2, (다음 버전): the wet street, the broken concrete)
+	21: {"bg": "3a3526", "grid": [240, 232, 210, 0.06], "block": "6f6a5c", "blockHi": "8b8676", "wall": "c2c4bd", "label": "최후의 방벽"},   # (2-1, 1.102.0: the field's dry earth, the wall's concrete)
+	22: {"bg": "20262b", "grid": [215, 230, 240, 0.06], "block": "565c60", "blockHi": "7d8488", "wall": "a5acaf", "label": "폐허 도시"},   # (2-2, 1.102.0: the wet street, the broken concrete)
 	3: {"bg": "2a3138", "grid": [200, 230, 235, 0.08], "block": "55606a", "blockHi": "76828c", "wall": "9aa6ae", "label": "동물 연구소"},
 	8: {"bg": "262d36", "grid": [200, 220, 240, 0.08], "block": "525d68", "blockHi": "73808b", "wall": "96a2ad", "label": "차례 연구소"},
 	7: {"bg": "3b3a24", "grid": [240, 230, 190, 0.07], "block": "857560", "blockHi": "9a8a70", "wall": "6a5a3a", "label": "사파리 감시탑"},
@@ -89,7 +89,7 @@ func setup(st: int) -> void:
 	if st == 4: CX = Ship.MAP.cx; CZ = Ship.MAP.cz   # (the ship, the same frame for its three parts: the airlock in the south, the main hall in the north)
 
 ## where you start on the ship: 4-1 in the airlock, 4-2 in the corridor by the control room's door, 4-3 in the passage by the hall's
-func _lz_letter(lab: bool) -> String: return "문" if lab else (("A" if part == "corr" else "S") if stage == 4 else ("S" if stage == Store.ST_WALL or stage == Store.ST_GIANT else "H"))   # (2-1 and 2-2: no helicopter brings you there, (다음 버전))
+func _lz_letter(lab: bool) -> String: return "문" if lab else (("A" if part == "corr" else "S") if stage == 4 else ("S" if stage == Store.ST_WALL or stage == Store.ST_GIANT else "H"))   # (2-1 and 2-2: no helicopter brings you there, 1.102.0)
 func _lz_tag(lab: bool) -> String: return "방어 위치" if stage == Store.ST_WALL else "시작하는 곳" if stage == Store.ST_GIANT else "출입문" if lab else ((("에어록" if part == "corr" else "시작하는 곳")) if stage == 4 else "내리는 곳")
 ## the kinds of enemy this stage has: on the ship only those of the part played
 func _kinds() -> Array:
@@ -329,7 +329,7 @@ func draw(ci, size: Vector2) -> void:
 		if e.mob != null and e.mob.st in Horde.HEAPED: continue   # (2-1's, up against the wall: they are the heap, below)
 		var ep := Vector2(X.call(e.pos.x), Z.call(e.pos.z))
 		if e.boss:
-			var br := 7.0 * u if e.big == null else maxf(9.0 * u, 3.6 * k)   # (2-2's giant: as wide as he stands, (다음 버전))
+			var br := 7.0 * u if e.big == null else maxf(9.0 * u, 3.6 * k)   # (2-2's giant: as wide as he stands, 1.102.0)
 			ci.draw_circle(ep, br, Color("ff2d3d")); ci.draw_arc(ep, br, 0, TAU, 28, Color.WHITE, 1.6 * u)
 			_tag(ci, "보스", ep.x, ep.y - br - 6.0 * u, u, Color.WHITE)
 		else:
@@ -357,12 +357,12 @@ func draw(ci, size: Vector2) -> void:
 	var arrow := PackedVector2Array([rot.call(Vector2(11, 0)), rot.call(Vector2(-7, 7)), rot.call(Vector2(-3, 0)), rot.call(Vector2(-7, -7))])
 	ci.draw_colored_polygon(arrow, ME); arrow.push_back(arrow[0]); ci.draw_polyline(arrow, Color("0d1220"), 1.5 * u)
 
-## 2-1 ((다음 버전)): the deck you stand on along the wall and its two nests, and the wall itself
+## 2-1 (1.102.0): the deck you stand on along the wall and its two nests, and the wall itself
 func _rampart(ci, rp: Rampart, X: Callable, Z: Callable, k: float, u: float) -> void:
 	for d: Array in rp.deck_rects: ci.draw_rect(Rect2(X.call(d[0]), Z.call(d[1]), (float(d[2]) - float(d[0])) * k, (float(d[3]) - float(d[1])) * k), Color("9aa3ad"))
 	ci.draw_line(Vector2(X.call(CX - H), Z.call(0.18)), Vector2(X.call(CX + H), Z.call(0.18)), Color("e8ecf0"), maxf(2.0, 3.4 * u))
 
-## 2-2 ((다음 버전)): the avenue and the street across it, wet and dark, with their yellow lines...
+## 2-2 (1.102.0): the avenue and the street across it, wet and dark, with their yellow lines...
 const ASPHALT := Color("343d44"); const PAINT := Color(0.86, 0.72, 0.28, 0.55); const ROADWAY := Color(0.56, 0.6, 0.62, 0.92)
 func _streets(ci, ru: Ruins, X: Callable, Z: Callable, k: float, u: float) -> void:
 	for q: Array in Ruins.STREETS: ci.draw_rect(Rect2(X.call(q[0]), Z.call(q[1]), (float(q[2]) - float(q[0])) * k, (float(q[3]) - float(q[1])) * k), ASPHALT)

@@ -1,6 +1,6 @@
 class_name ColossusArt
 extends ColossusBones
-## Stage 2-2's giant ((다음 버전), the owner's: "이 거대 좀비 보스가 스테이지2-2의 보스이고 굉장히 세. 최고화질 3d모델링으로 만들어.
+## Stage 2-2's giant (1.102.0, the owner's: "이 거대 좀비 보스가 스테이지2-2의 보스이고 굉장히 세. 최고화질 3d모델링으로 만들어.
 ## 울부짖을때 온 몸의 좀비들이 같이 울부짖어서 무리의 울부짖음이 되게해.", with seven pictures of him): twelve metres of the dead grown
 ## into one, 101 bodies, 200 heads and 362 arms, his own head a dome of sixty heads over a mouth full of fangs. tools/colossus
 ## makes him: the flesh is one skinned mesh of 143,614 triangles (13,860 of them what hangs off him in threads) with what a sculpture of ten million wears painted on it; the 200

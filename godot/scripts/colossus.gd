@@ -1,6 +1,6 @@
 class_name Colossus
 extends RefCounted
-## Stage 2-2's boss as he fights ((다음 버전), the owner's: "이 거대 좀비 보스가 스테이지2-2의 보스이고 굉장히 세. … 울부짖을때 온 몸의
+## Stage 2-2's boss as he fights (1.102.0, the owner's: "이 거대 좀비 보스가 스테이지2-2의 보스이고 굉장히 세. … 울부짖을때 온 몸의
 ## 좀비들이 같이 울부짖어서 무리의 울부짖음이 되게해.", and "주변 좀비들을 잡아먹으면서 체력을 회복해. … 바로 이렇게 말이야", with a film of it).
 ## One of Enemies' foes (Foe.big) whose body is ColossusRig's and ColossusArt's, sixteen metres of it, and round whose feet the dead
 ## run (Dead: ordinary zombies of stage 2's, moved from here while they run with him). Here is what he does: where he goes, the

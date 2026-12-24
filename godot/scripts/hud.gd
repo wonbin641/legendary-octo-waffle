@@ -24,7 +24,7 @@ var feed: Array = []    # kill lines: [text, pay, age, red]
 var banner_big := ""; var banner_small := ""; var banner_t := 0.0; var banner_a := 0.0
 var hint_text := ""; var hint_t := 0.0; var hint_at := ""   # (hint_at "map": a touch screen shows it beside the map button)
 var top_y := 0.0   # a touch screen: the bottom of the box at the top and its lines as last drawn (the banner goes under them)
-var wall_x := INF  # ...and the left end of 2-1's plate under it, which the notices end short of ((다음 버전))
+var wall_x := INF  # ...and the left end of 2-1's plate under it, which the notices end short of (1.102.0)
 var ghost := 1.0        # the red behind the health bar, catching up after a hit
 var ghost_wait := 0.0
 var wind_k := 0.0; var wind: Array = []
@@ -69,7 +69,7 @@ func _slipped(ci, c: Vector2, pl: Player, toy_on: bool) -> void:
 	if toy_on: toy.words(ci, "회피", x, y, 15)
 	else: _t(ci, m.f_bold, "회피", x, y, 14, Color(LawUi.GIFT, a), "center")
 
-## what would have taken hold of you and does not (룬 갑주, Player.resists, (다음 버전)): its name and "면역" a line under the slip's word,
+## what would have taken hold of you and does not (룬 갑주, Player.resists, 1.102.0): its name and "면역" a line under the slip's word,
 ## for a second. true: it is to be heard as well (once, not over and over while you stand in it)
 const RESIST := 1.0
 var resist_t := 0.0; var resist_word := ""
@@ -81,7 +81,7 @@ func _resisted(ci, c: Vector2, toy_on: bool) -> void:
 	if toy_on: toy.words(ci, word, x, y, 15)
 	else: _t(ci, m.f_bold, word, x, y, 14, Color(WARD, clampf(resist_t / 0.3, 0.0, 1.0)), "center")
 
-## 룬 갑주's shield ((다음 버전), Player.ward): a thin strip over the health bar, full while all of its 200 is there, and between
+## 룬 갑주's shield (1.102.0, Player.ward): a thin strip over the health bar, full while all of its 200 is there, and between
 ## fights filling faintly as the five seconds without a blow go by; how much of it is left stands beside the health's number.
 ## A blow it takes shows as a pale arc towards where it came from in place of the red one, broader as it breaks
 const WARD := Color("a9d8ff")
@@ -326,13 +326,13 @@ func draw(ci) -> void:
 	var bottom := 12.0 if touch else 18.0; var vw := minf(200.0, s.x * 0.4) if touch else minf(280.0, s.x * 0.42); var vx := 16.0
 	var items := _items(touch, g); var iy := s.y - bottom
 	if not items.is_empty(): iy -= 20.0
-	if Store.bodiless(g.stage):   # the village has no health (nor has the wall, (다음 버전)): the antidotes you carry
+	if Store.bodiless(g.stage):   # the village has no health (nor has the wall, 1.102.0): the antidotes you carry
 		var y0 := iy - 34.0
 		var lw := _t(ci, f_mono, "해독약", vx, y0 + 18, 10, STEEL); var nw := _t(ci, f_mono, str(g.antidotes), vx + lw + 8, y0, 34, Color("9be88f")); _t(ci, f_mono, "개", vx + lw + nw + 16, y0 + 18, 10, STEEL)
 	else:
 		var by := iy - 8.0; var y0 := by - 6.0 - 34.0 - (4.0 if pl.ward_max() > 0.0 else 0.0)   # (a little higher over the shield's strip)
 		var hw := _t(ci, f_mono, str(ceili(pl.hp)), vx, y0, 34, INK); var hl := _t(ci, f_mono, "체력", vx + hw + 10, y0 + 18, 10, STEEL)
-		if pl.ward_max() > 0.0:   # (룬 갑주's shield, (다음 버전))
+		if pl.ward_max() > 0.0:   # (룬 갑주's shield, 1.102.0)
 			var wx := vx + hw + 10 + hl + 14; ward_strip(ci, Rect2(vx, by - 5, vw, 3), pl)
 			if pl.ward > 0.0: var wn2 := _t(ci, f_mono, "+%d" % ceili(pl.ward), wx, y0 + 10, 20, WARD); _t(ci, f_mono, "방어막", wx + wn2 + 6, y0 + 18, 10, STEEL)
 		ci.draw_rect(Rect2(vx, by, vw, 8), Color(233 / 255.0, 228 / 255.0, 216 / 255.0, 0.12))
@@ -481,7 +481,7 @@ func _topbox(ci, s: Vector2, c: Vector2, g: Game, f_mono: Font, f_bold: Font, f_
 		var k: float = p[1] / 1.2; _t(ci, f_mono, p[0], x0 + total - 4, pop_y + 6 + 24.0 * k, 13, Color(SODIUM, 1.0 - k), "right")
 	return y
 
-## 2-2's giant ((다음 버전)): his health, with the two lines he is never mended above again; what he has just eaten himself back to, in
+## 2-2's giant (1.102.0): his health, with the two lines he is never mended above again; what he has just eaten himself back to, in
 ## green with its number; under it how near his sores have him to going down on a knee; and while he has the dead in his hand, how
 ## near he is to dropping them
 const MEND := Color("6fe08a")
@@ -502,7 +502,7 @@ func _giant_rows(ci, x: float, y: float, w: float, C: Colossus, touch: bool) -> 
 		var b := Rect2(x + tw + 8.0, y + 4.0, maxf(60.0, x + w - x - tw - 8.0), 6.0); ci.draw_rect(b, Color(NIGHT, 0.75)); ci.draw_rect(Rect2(b.position, Vector2(b.size.x * q, 6.0)), SODIUM); ci.draw_rect(b, Color(SODIUM, 0.6), false, 1.0); y += 17.0
 	return y
 
-## 2-1 ((다음 버전)): how it stands at the wall, on a plate under the box and as wide (the field behind it is busy): how many have got
+## 2-1 (1.102.0): how it stands at the wall, on a plate under the box and as wide (the field behind it is busy): how many have got
 ## in, of how many that bring the wall down, and how high they stand against it all along. Two rows on a computer. On a phone one:
 ## two would have brought the banners down over the crosshair, and a low phone's one gives way to a banner while it is up (a: how
 ## much of the plate is seen; the banner has its place from the first)
@@ -626,7 +626,7 @@ func _vitals_touch(ci, g: Game, pl: Player, pct: float) -> float:
 		_t(ci, f_bold, "상자를 부수면 나옵니다" if g.antidotes == 0 else "감염되면 쓰세요", x0, r.position.y + 28, 11, STEEL, "left", false)
 	else:
 		var hw := _t(ci, f_mono, str(ceili(pl.hp)), x0, r.position.y + 3, 20, INK, "left", false); _t(ci, f_mono, "체력", x0 + hw + 6, r.position.y + 12, 11, STEEL, "left", false)
-		if pl.ward_max() > 0.0:   # (룬 갑주's shield, (다음 버전))
+		if pl.ward_max() > 0.0:   # (룬 갑주's shield, 1.102.0)
 			ward_strip(ci, Rect2(x0, r.position.y + 27, 128, 3), pl)
 			if pl.ward > 0.0: _t(ci, f_mono, "+%d" % ceili(pl.ward), r.end.x - 10.0, r.position.y + 8, 14, WARD, "right", false)
 		_cells(ci, Rect2(x0, r.position.y + 31, 128, 8), pct / 100.0, ghost, bar_color(pct / 100.0, m.time, heal_t))
@@ -668,11 +668,11 @@ func _map_tip(ci, s: Vector2, text: String) -> void:
 func _items(touch: bool, g: Game = null) -> Array:
 	var it: Dictionary = Store.save.items; var chips := []
 	if Store.god(): chips.push_back(["무적 · 개발자 모드" if Store.settings.dev else "무적 · 기록·보상 없음", "jet"])   # (1.51.0: on a replay without developer mode too)
-	var tw: HeroTower = m.enemies.turret if (m != null and m.get("enemies") != null) else null   # (거대 룬 포탑, once yours, (다음 버전): how near it is, or how it stands. A touch screen's button says the first)
+	var tw: HeroTower = m.enemies.turret if (m != null and m.get("enemies") != null) else null   # (거대 룬 포탑, once yours, 1.102.0: how near it is, or how it stands. A touch screen's button says the first)
 	if tw != null and tw.up(): chips.push_back([("포탑 체력 %d%%" % ceili(tw.health() * 100.0)) if touch else "룬 포탑 %d초 · 체력 %d%%" % [ceili(tw.left), ceili(tw.health() * 100.0)], "low" if tw.health() <= 0.3 else ""])
 	elif tw != null and not touch: chips.push_back(["룬 포탑 준비 · " + m.press_by("turret").trim_suffix(" 키로").trim_suffix("으로") if tw.ready() else "룬 포탑 %d%%" % tw.pct(), "jet" if tw.ready() else ""])
 	if g != null and g.has_flask(): chips.push_back([("연금술 폭탄 준비" if touch else "연금술 폭탄 · G") if g.flask_cd <= 0.0 else "연금술 폭탄 %d초" % ceili(g.flask_cd), "jet" if g.flask_cd <= 0.0 else ""])
-	if g != null and Store.undead(g.stage) and not Store.bodiless(g.stage): chips.push_back(["해독약 %d개" % g.antidotes, "low" if g.antidotes == 0 else ""])   # (2-2, (다음 버전): your health, and what is for the bites)
+	if g != null and Store.undead(g.stage) and not Store.bodiless(g.stage): chips.push_back(["해독약 %d개" % g.antidotes, "low" if g.antidotes == 0 else ""])   # (2-2, 1.102.0: your health, and what is for the bites)
 	if int(it.helmet) > 0: chips.push_back(["헬멧", ""])
 	if int(it.vest) > 0: chips.push_back(["조끼 %d/10" % int(it.vest), "low" if int(it.vest) <= 3 else ""])
 	if int(it.jet) > 0: chips.push_back(["제트팩 · 점프 두 번" if touch else "제트팩 · Space 두 번", "jet"])

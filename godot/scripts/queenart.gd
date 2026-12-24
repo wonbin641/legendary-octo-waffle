@@ -1,6 +1,6 @@
 class_name QueenArt
 extends RefCounted
-## 4-2's queen bee drone (여왕벌드론), modelled ((다음 버전), the owner's: "여왕벌이 지금 2d 모델인데 최고화질3d모델로 첨부파일을 이용해
+## 4-2's queen bee drone (여왕벌드론), modelled (1.102.0, the owner's: "여왕벌이 지금 2d 모델인데 최고화질3d모델로 첨부파일을 이용해
 ## 만들고 동영상은 꿀을 먹는 스킬, 창으로 돌진하는 스킬이야. 소리도 반영해. 스킬쓸때 bgm도 동영상처럼 나오게해.", with four pictures and two
 ## films to go by). Her shape is measured from the pictures (tools/queen makes the meshes and the picture of hairs in art/queen);
 ## how she drinks her honey and how she charges are the films', put to the fight's own time (HONEY, CHARGE below).

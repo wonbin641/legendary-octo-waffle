@@ -118,7 +118,7 @@ func refill() -> void:
 		wstate[id].heat = 0.0; wstate[id].hot = false; wstate[id].hot_t = 0.0; wstate[id].cool_t = 0.0
 	busy = 0.0; reload_t = 0.0; _reload_buf = 0.0; _auto_reload_t = -1.0; _reload_f = 0.0
 
-## every gun's reserve filled by this part of it, never past full (2-1's supply for every fifty killed: Horde._supply, (다음 버전))
+## every gun's reserve filled by this part of it, never past full (2-1's supply for every fifty killed: Horde._supply, 1.102.0)
 func supply(part: float) -> void:
 	for id in Weapons.all_ids():
 		var full := float(Custom.weapon(id).reserve)
@@ -164,7 +164,7 @@ func rocket_lock():
 ## (in the toy room it is the 30 cm plastic ruler, with sounds of its own since 1.59.0 (tools/make_sounds.py): swung, toy_rswing;
 ## landing on a toy of plastic (the rush's fortresses of blocks too), toy_rslap; on a wind-up robot's tin (the rush's giant ones
 ## too), toy_rslap_tin; on a wooden toy box, toy_ruler)
-## Before your own giant turret ((다음 버전), HeroTower: what stage 6 finished as the dwarf leaves you) it is the dwarves' rune
+## Before your own giant turret (1.102.0, HeroTower: what stage 6 finished as the dwarf leaves you) it is the dwarves' rune
 ## hammer: it gives the turret back a part of its health, and strikes what the jab would have, as hard
 var ham := false   # this stroke (or the last) is the hammer's
 func melee_start(target = null) -> void:
