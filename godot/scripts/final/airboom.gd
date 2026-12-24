@@ -37,6 +37,7 @@ void vertex() {
 	vec3 P = MODEL_MATRIX[3].xyz; vec3 V = MODEL_MATRIX[0].xyz; vec3 D = MODEL_MATRIX[1].xyz; vec3 Q = MODEL_MATRIX[2].xyz;
 	float kind = Q.z; float age = now - D.x; float life = D.y; float seed = Q.y;
 	bool loop = kind > 9.5 && kind < 19.5; if (loop) { kind -= 10.0; age -= seed * life; if (age > 0.0) age = mod(age, life); }
+	if (loop && kind == 1.0 && age > 0.0) age = life * pow(age / life, 1.6);     // (a fire's smoke gathers over it, slow, and quickens as it goes up: puffs a second apart from the first would be balls with sky between them)
 	float k = age / max(life, 0.001); float s = D.z;
 	if (life <= 0.0 || age < 0.0 || k >= 1.0) { s = 0.0; }
 	float drag = kind == 2.0 ? 0.45 : (kind == 6.0 ? 0.6 : 1.5); vec3 p = P + V * (1.0 - exp(-drag * age)) / drag;
@@ -77,7 +78,7 @@ void fragment() {
 		float er = kind == 0.0 ? 0.55 * k : 0.42 * k; a = smoothstep(0.06 + er, 0.42 + er, body) * (1.0 - smoothstep(0.88, 1.0, r));
 		vec3 nn = normalize(vec3(d + (vec2(n2, n3) - 0.5) * 1.5, sqrt(max(0.02, 1.0 - r * r)) + 0.12)); float lit = clamp(dot(nn, normalize(vL)) * 0.55 + 0.45, 0.0, 1.0); lit *= 0.55 + 0.9 * n;
 		vec3 base; float op;
-		if (kind == 1.0) { base = mix(vec3(0.105, 0.100, 0.098), vec3(0.34, 0.325, 0.31), smoothstep(0.0, 0.9, k)); op = 0.92 * smoothstep(0.0, 0.05, k) * pow(1.0 - k, 1.35); }
+		if (kind == 1.0) { base = mix(vec3(0.105, 0.100, 0.098), vec3(0.34, 0.325, 0.31), smoothstep(0.0, 0.9, k)); op = 0.92 * smoothstep(0.0, 0.025, k) * pow(1.0 - k, 1.35); }
 		else if (kind == 2.0) { base = vec3(0.42, 0.335, 0.235); op = 0.95 * (1.0 - smoothstep(0.55, 1.0, k)); }
 		else if (kind == 9.0) { base = mix(vec3(0.165, 0.140, 0.115), vec3(0.50, 0.455, 0.395), smoothstep(0.0, 0.75, k)); op = 0.88 * smoothstep(0.0, 0.05, k) * pow(1.0 - k, 1.05); }
 		else if (kind == 20.0) { base = vec3(0.47, 0.445, 0.415); op = 0.36 * smoothstep(0.0, 0.22, k) * (1.0 - smoothstep(0.55, 1.0, k)); a = smoothstep(1.0, 0.25, r) * (0.35 + 1.1 * n); lit = 0.55 * lit + 0.25; }
@@ -240,7 +241,7 @@ func burn(key: String, p: Vector3, big := 1.0, since := 0.0) -> void:
 	fires[key] = slot
 	for i in PER:
 		var at := slot * PER + i; var seed := (i % SMOKES + R.randf_range(0.1, 0.9)) / SMOKES
-		if i < SMOKES: stay.set_instance_transform(at, Transform3D(Basis(Vector3(R.randf_range(-1, 1), R.randf_range(8.0, 11.0), R.randf_range(-1, 1)) * sqrt(big), Vector3(now - since, 16.0, R.randf_range(2.8, 4.2) * big), Vector3(3.1, seed, 10 + SMOKE)), p + Vector3(R.randf_range(-2, 2), 1.5, R.randf_range(-2, 2)) * big))
+		if i < SMOKES: stay.set_instance_transform(at, Transform3D(Basis(Vector3(R.randf_range(-1, 1), R.randf_range(8.0, 11.0), R.randf_range(-1, 1)) * sqrt(big), Vector3(now - since, 16.0, R.randf_range(2.8, 4.2) * big), Vector3(3.1, seed, 10 + SMOKE)), p + Vector3(R.randf_range(-2, 2), 0.2, R.randf_range(-2, 2)) * big))
 		else: stay.set_instance_transform(at, Transform3D(Basis(Vector3(0, R.randf_range(2.0, 4.6), 0) * big, Vector3(now - since, R.randf_range(0.8, 1.3), R.randf_range(1.6, 3.0) * big), Vector3(0.2, R.randf(), 10 + FLAME)), p + Vector3(R.randf_range(-3, 3), R.randf_range(0.6, 1.8), R.randf_range(-3, 3)) * big))
 func quench(key: String) -> void:
 	if not fires.has(key): return
