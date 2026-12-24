@@ -1,11 +1,14 @@
 extends Node
+const GunCover := preload("res://tests/gun_cover.gd")
 ## 최종장1 ((다음 버전)) played through by a bot at the Vulcan, to see how hard it is. Not a test. Headless, in a minute or two:
 ## godot --headless --path godot res://tests/raid_bot.tscn -- --mode=easy|hard --skill=0..1 --seed=1 [--from=<wave>] [--quiet]
 ## skill: how fast the bot turns and how near the mark it holds the crosshair (1: a sure hand; 0.4: somebody new to it). It
 ## looks at what is nearest to doing harm, turns onto the mark (Flak.lead) and with it as it moves, fires while it is near it, lets the barrels cool
 ## and calls the Singung for the big ones. In a window, --shots=<s,s,…> --out=<folder> writes what is on the screen at those times (--nogun: without the gun,
 ## --touch: a phone's controls). --screens --out=<folder>: the board with the stage picked, its briefing, its pages of the codex, the
-## pause and both ends, a picture of each (and what Ui.audit finds). Printed: every wave's end, and how it came out.
+## pause and both ends, a picture of each (and what Ui.audit finds). --cover: how much of the screen the gun takes, in numbers.
+## --movie [--secs=<s>] [--nofilm] with Godot's own --write-movie <dir>/x.png --fixed-fps 30: the opening film and so much of the fight, a picture and
+## its sound for every frame. Printed: every wave's end, and how it came out.
 var args := {}; var main; var R := RandomNumberGenerator.new()
 
 func _ready() -> void:
@@ -16,14 +19,17 @@ func _ready() -> void:
 func _go() -> void:
 	var mode := str(args.get("mode", "easy")); if mode != Store.mode(): Store.set_mode(mode)
 	if args.has("touch"): main.look_mode = "touch"; main.is_touch = true; main.ui.is_touch = true; main.guns.look_mode = "touch"; main.apply_settings(); main._zoom_touch()
-	seed(int(args.get("seed", "1"))); R.seed = int(args.get("seed", "1")); var t0 := Time.get_ticks_msec(); main.command("start 23"); print("built in %d ms, state %s" % [Time.get_ticks_msec() - t0, main.state])
+	seed(int(args.get("seed", "1"))); R.seed = int(args.get("seed", "1")); var t0 := Time.get_ticks_msec(); main.command("start 23 intro" if args.has("movie") else "start 23"); print("built in %d ms, state %s" % [Time.get_ticks_msec() - t0, main.state])
 	var raid: AirRaid = main.world.airbase.raid; var seat := raid.seat; var pl: Player = main.player; var g: Game = main.game; var guns: Guns = main.guns; var skill := float(args.get("skill", "0.7")); raid.R.seed = 2307 + int(args.get("seed", "1"))
 	if args.has("from"): raid.wave = int(args.from)
 	if args.has("screens"): await _screens(); get_tree().quit(); return
+	if args.has("cover"): _cover(); get_tree().quit(); return
 	const DT := 1.0 / 30.0; var last := -1; var target = null; var react := 0.0; var off := Vector2.ZERO; var was := Vector2.ZERO; var was_on = null; var rate := Vector2.ZERO; var worst := 0.0; var work := 0.0; var n := 0; var t1 := Time.get_ticks_msec(); var shots0 := 0
+	var film := args.has("movie"); if film: main.world.airbase.gun.root.visible = not args.has("nogun")
+	while film and not args.has("nofilm") and main.state == "cutscene": main._process(DT); await get_tree().process_frame
 	if main.state != "playing": main.cut.finish() if main.state == "cutscene" else main._go_play()
 	var shots: Array = str(args.get("shots", "")).split(",", false); if args.has("touch"): main.touch_ui.visible = true
-	while Time.get_ticks_msec() - t1 < int(args.get("ms", "100000")):
+	while Time.get_ticks_msec() - t1 < int(args.get("ms", "3600000" if film else "100000")) and g.stats.time < float(args.get("secs", "9999")):
 		while not shots.is_empty() and g.stats.time >= float(shots[0]):
 			var at: String = shots.pop_front(); raid.ab.gun.root.visible = not args.has("nogun"); main.hudd.in_t = 9.0; main.hud.queue_redraw(); main.touch_ui.queue_redraw()
 			for i in 4: await get_tree().process_frame
@@ -50,27 +56,39 @@ func _go() -> void:
 			pl.yaw += clampf(wrapf(wy - pl.yaw, -PI, PI) * lerpf(0.12, 0.3, skill), -sp, sp); pl.pitch += clampf((wp - pl.pitch) * lerpf(0.12, 0.3, skill), -sp, sp)
 			fire = seat.lead_on != null and seat.near() < lerpf(0.05, 0.03, skill) and seat.heat < 0.9 and target.at.distance_to(pl.pos) < 1300.0
 			if (target.heavy or raid.pointed() != null) and raid.can_call(): raid.call_crew()
-		guns.trigger = fire; guns.ads_held = args.has("zoom"); var q := Time.get_ticks_usec(); main.tick(DT); var ms := (Time.get_ticks_usec() - q) / 1000.0; worst = maxf(worst, ms); work += ms; n += 1
-		if n % 400 == 0: await get_tree().process_frame
+		guns.trigger = fire; guns.ads_held = args.has("zoom"); var q := Time.get_ticks_usec(); main._process(DT) if film else main.tick(DT); var ms := (Time.get_ticks_usec() - q) / 1000.0; worst = maxf(worst, ms); work += ms; n += 1
+		if film or n % 400 == 0: await get_tree().process_frame
 	print("END %s mode %s skill %.2f: %.0f s, wave %d, kills %d/%d, passed %d, guard %.0f, hp %.0f, earned %d, shots %d hits %d | downed %s | %.2f ms a tick, %.1f worst" % [g.result if g.result != "" else "(still on)", mode, skill, g.stats.time, raid.wave, g.kills, g.goal, raid.passed, raid.guard, pl.hp, g.stats.earned, guns.shots, guns.hits, str(raid.downed), work / maxi(1, n), worst])
 	get_tree().quit()
 
 ## the menus that show the stage, one after the other
 func _screens() -> void:
 	var ui = main.ui; var out := str(args.get("out", "/tmp")); var raid: AirRaid = main.world.airbase.raid; main.world.airbase.gun.root.visible = false
-	if args.has("notch"): ui.safe = [32.0, 24.0, 0.0, 0.0]; main.safe_in = ui.safe
+	if args.has("notch"): notch()
 	var snap := func(n: String) -> void:
 		await _on(1.2)
 		get_viewport().get_texture().get_image().save_png(out.path_join(n + ".png")); print("screen %s: %s" % [n, ui.audit()])
-	main.pause_game(); await snap.call("pause"); main.resume_game(); await get_tree().process_frame
+	await _on(0.3); main.pause_game(); await snap.call("pause"); main.resume_game(); await get_tree().process_frame
 	raid.guard = 74.0; main.game.kills = 93; main.game.finish(); main.game.stats.time = 372.0
 	await _on(8.0)
 	await snap.call("won"); main.to_menu(); await get_tree().process_frame; main.command("select 23"); await snap.call("board")
+	var fp: FinalPack = ui.final_ui; ui.open_sub("getting"); fp.got = 41400000; fp.size = 64700000; fp.state = FinalPack.GETTING; fp._paint(); await snap.call("getting"); fp._fail("a test"); await snap.call("failed"); fp.quit(); ui.back(); await get_tree().process_frame
 	main.command("brief 23"); await snap.call("brief"); ui.back(); await get_tree().process_frame; ui.cx_tab = "enemy"; ui.cx_st = Store.STAGE_TAG[23]; ui.open_sub("codex"); await snap.call("codex"); ui.back()
 	main.command("start 23"); main._go_play() if main.state != "playing" else null; main.world.airbase.gun.root.visible = false; await get_tree().process_frame
 	main.player.hp = 500.0; main.world.airbase.raid._cost(200.0, Vector3(80, 0, 0), 0.0); main.game.kills = 41; main.game.conts = 0; main.game.give_up() if main.game.cont_on else null
 	await _on(14.0)
 	await snap.call("lost")
+## how much of the screen the gun takes, looking about and through its sight
+func _cover() -> void:
+	if main.state != "playing": main.cut.finish() if main.state == "cutscene" else main._go_play()
+	var seat: Flak = main.world.airbase.raid.seat; main.world.airbase.raid._queue.clear(); main.world.airbase.raid.wave = 99
+	for z in [false, true]:
+		for look: Array in [[0.0, 0.5], [0.0, 0.04], [0.0, 0.0], [0.0, -0.06], [0.0, -0.13], [2.0, 0.0]]:
+			main.player.yaw = look[0]; main.player.pitch = look[1]; main.guns.ads_held = z
+			for i in 100: main._process(1.0 / 30.0)
+			for s: Vector2 in [Vector2(1280, 720), Vector2(740, 320)]:
+				var r: Array = GunCover.of(main.world.airbase.gun, main.cam, s, 2); print("%s%s yaw %.1f pitch %.2f (gun at %.2f, lens %.0f): %.0f%% of the screen, %.0f%% of its middle, nearest %.2f m%s" % [s, " zoomed" if z else "", look[0], look[1], seat.pitch, main.cam.fov, r[0] * 100.0, r[1] * 100.0, r[2], GunCover.rows(r[3]) if s.x > 1000 and look[0] == 0.0 and absf(look[1]) < 0.01 else ""])
+func notch() -> void: main.ui.safe = [32.0, 24.0, 0.0, 0.0]; main.safe_in = main.ui.safe; main._on_resize()
 ## so many seconds gone by without drawing them, then a few frames drawn
 func _on(s: float) -> void:
 	for i in int(s * 30.0): main._process(1.0 / 30.0)

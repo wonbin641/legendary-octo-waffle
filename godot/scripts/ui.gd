@@ -85,6 +85,10 @@ var law_ui: LawUi = null:   # stage 6's law: its own screens (1.101.0), there wh
 	get:
 		if law_ui == null: law_ui = LawUi.new(self)
 		return law_ui
+var final_ui: FinalPack = null:   # 최종장's own files, fetched and read in before it is begun ((다음 버전)): the window that says so
+	get:
+		if final_ui == null: final_ui = FinalPack.new(self)
+		return final_ui
 var ov: Dictionary = {}
 ## 움직임 줄이기 (1.74.0, Main.apply_settings): the windows fade in and out without growing or shrinking, the buttons do not
 ## sink or lift, the result's numbers land without their pop
@@ -193,7 +197,8 @@ func layout() -> void:
 func _size_panel(root: Control) -> void:
 	if not root.has_meta("panel"): return
 	var p: PanelContainer = root.get_meta("panel"); var w := minf(p.get_meta("wide") if (p.has_meta("wide") and shop_cols() > 1) else p.get_meta("max_w"), size.x - 16.0); var h := size.y - 16.0
-	p.position = Vector2((size.x - w) / 2, 8); p.size = Vector2(w, h)
+	if p.has_meta("tall"): h = minf(h, p.get_meta("tall"))   # (a small window of a few lines, in the middle: 최종장's files, (다음 버전))
+	p.position = Vector2((size.x - w) / 2, (size.y - h) / 2); p.size = Vector2(w, h)
 
 func show_screen(key: String) -> void:
 	var was := cur
@@ -331,7 +336,7 @@ func _input(e: InputEvent) -> void:
 func build() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE   # (already in the tree: the offsets must be set too)
 	tac = TacMap.new(); tac.game = game; tac.f_mono = f_mono; tac.f_bold = f_bold
-	_build_title(); _build_menu(); _build_shop(); _build_loadout(); _build_custom(); _build_codex(); _build_settings(); _build_dialog(); _build_account(); _build_coins(); _build_coinlog(); _build_records(); _build_hero(); law_ui.build(); _build_brief(); _build_map(); _build_altar(); _build_pause(); _build_over(); _build_workshop(); _build_ask(); _build_cont(); _build_error(); _build_notice()
+	_build_title(); _build_menu(); _build_shop(); _build_loadout(); _build_custom(); _build_codex(); _build_settings(); _build_dialog(); _build_account(); _build_coins(); _build_coinlog(); _build_records(); _build_hero(); law_ui.build(); final_ui.build(); _build_brief(); _build_map(); _build_altar(); _build_pause(); _build_over(); _build_workshop(); _build_ask(); _build_cont(); _build_error(); _build_notice()
 	resized.connect(layout); layout()
 
 # ================= the 초기화면 (1.68.0, the owner's): the screen the game opens on =================
@@ -927,7 +932,7 @@ func _stage_press(s: int) -> void:
 ## there is nothing to fight with, the briefing stays up to say so
 func start_now(s: int) -> void:
 	if not Store.stage_open(s) or not BUILT.has(s): return
-	if law_ui.asks(s, start_now.bind(s)): return   # (stage 6: a people is chosen first, 1.101.0)
+	if law_ui.asks(s, start_now.bind(s)) or final_ui.asks(s, start_now.bind(s)): return   # (stage 6: a people is chosen first, 1.101.0; 최종장: its files are fetched and read in first, (다음 버전))
 	_brief(s); _deploy()
 
 ## a finger (or the mouse) drawn sideways over the board turns its page (more than 40 points); one that moved sideways at all picks no
@@ -1278,7 +1283,7 @@ func _to_brief() -> void:
 ## and the back button goes to the menu, as from the results' 다시 하기; 1.76.1, the review's E-1: from the menu's 출동 the game
 ## stayed in the menu's state, the music silent and Android's back going to the 초기화면)
 func _brief(s: int) -> void:
-	if law_ui.asks(s, _brief.bind(s)): return   # (stage 6: a people is chosen first, 1.101.0)
+	if law_ui.asks(s, _brief.bind(s)) or final_ui.asks(s, _brief.bind(s)): return   # (stage 6: a people is chosen first, 1.101.0; 최종장: its files are fetched and read in first, (다음 버전))
 	if do_again.is_valid(): do_again.call(s)
 	else: open_brief(s)
 
