@@ -58,6 +58,7 @@ func world_to_clip() -> Projection:
 ## and loot, which in the browser game cast shadows but do not receive them. Solid materials only
 const UNSHADOWED := 2   # (the shadow layer's shader names the same number)
 const GRASS := 3        # the savanna's tall grass cards: no shadow on them either, and the occlusion leaves their blades be (AoView names it too)
+const FUR := 5          # (1.103.0) the lion's hide and hair and the rhino's folds: the stage's shadows fall on them (the layer below lays them on in a second pass: World.shadow_fur), but the occlusion leaves them be. It darkens whatever has something near in front of it, 85 cm round: the lion's eyes came out as two black holes and each tuft of its mane with an edge of soot, the rhino's folds as black bands. Their own shade is in their pictures
 const HAND := 4         # the gun in your hands (GunModels): the occlusion leaves it be, as the browser game draws it after that (AoView names it too)
 static func no_receive(n: Node) -> void:
 	if not (n is GeometryInstance3D): return

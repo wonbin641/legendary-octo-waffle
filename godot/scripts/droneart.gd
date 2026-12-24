@@ -281,7 +281,7 @@ class Rig:
 		var on: bool = e.casts == 1 and tick > 1
 		for m: MeshInstance3D in [mi, disc]:
 			if m.get_layer_mask_value(MoonShadow.CASTER): m.set_layer_mask_value(MoonShadow.CASTER, false)
-		var want := (1 << ((MoonShadow.CASTER if Gfx.fplus else Gfx.STAND_IN) - 1)) if on else 0
+		var want := Gfx.stand_layers(on)
 		if stand.layers != want: stand.layers = want
 		if stand.visible != on: stand.visible = on
 

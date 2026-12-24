@@ -82,6 +82,7 @@ func _init() -> void: mine = Realm.picked_race()
 func lineup() -> bool: return false     # (no five a side: you alone at first, and what the landmarks summon)
 func own_graph() -> bool: return true   # (the plain's own waypoints, not the wood's)
 func clears() -> bool: return true      # (a win is the stage cleared, as any stage's)
+func cleanup() -> void: halls = {}; plain = null   # (each landmark knows what its fall does, and so this: Realm.clear, 1.103.0)
 func standing(race: String) -> bool: return halls.has(race) and float((halls[race] as Dictionary).hp) > 0.0
 func foes_left() -> int:
 	var n := 0

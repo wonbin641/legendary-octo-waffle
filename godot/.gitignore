@@ -32,3 +32,5 @@
 !art/giant/*.import
 # (다음 버전) and the Singung and its two airmen's
 !art/singung/*.import
+# (1.103.0) and stage 3's lion's four
+!art/lion/*.import

@@ -156,6 +156,7 @@ var grade: Grade = null   # the computer's finishing pass, tuned per stage
 var picture: Picture = null   # the 3D picture of its own (main makes it)
 var moon_shadow: MoonShadow          # the moon's shadow picture (see MoonShadow)
 var shadow_mat: ShaderMaterial       # and the layer that lays it over the frame
+var shadow_fur: ShaderMaterial       # (1.103.0) its second pass, over the lion and the rhino (MoonShadow.FUR), where there are any
 var shadow_layer: MeshInstance3D
 var ao: AoView                       # the computer's ambient occlusion (see AoView), and its layer
 var ao_mat: ShaderMaterial
@@ -246,8 +247,9 @@ func _ready() -> void:
 	fill = DirectionalLight3D.new(); fill.light_specular = 0.0; fill.shadow_enabled = false; fill.visible = false; add_child(fill)
 	moon_shadow = MoonShadow.new(); add_child(moon_shadow); moon_shadow.setup(shadow_map_size)
 	shadow_mat = ShaderMaterial.new(); var ssh := Shader.new(); ssh.code = MoonShadow.LAYER_SHADER % [Gfx.ALBEDO_GLSL, Gfx.UNSHOW_GLSL]; shadow_mat.shader = ssh; shadow_mat.render_priority = Gfx.PRIO_SHADOW
-	shadow_mat.set_shader_parameter("shadow_map", moon_shadow.get_texture()); shadow_mat.set_shader_parameter("map_size", float(shadow_map_size)); shadow_mat.set_shader_parameter("flip", 1.0)
-	shadow_mat.set_shader_parameter("lamp_range", LAMP_RANGE); shadow_mat.set_shader_parameter("lamp_atten", LAMP_ATTEN)
+	shadow_fur = ShaderMaterial.new(); var fsh := Shader.new(); fsh.code = ssh.code.replace("compare_greater, 2;", "compare_equal, %d;" % MoonShadow.FUR); shadow_fur.shader = fsh; shadow_fur.render_priority = Gfx.PRIO_SHADOW
+	_shade_set("shadow_map", moon_shadow.get_texture()); _shade_set("map_size", float(shadow_map_size)); _shade_set("flip", 1.0)
+	_shade_set("lamp_range", LAMP_RANGE); _shade_set("lamp_atten", LAMP_ATTEN)
 	var sq := QuadMesh.new(); sq.size = Vector2(2, 2)
 	shadow_layer = MeshInstance3D.new(); shadow_layer.name = "ShadowLayer"; shadow_layer.mesh = sq; shadow_layer.material_override = shadow_mat
 	shadow_layer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; shadow_layer.extra_cull_margin = 16384.0; add_child(shadow_layer)
@@ -269,6 +271,10 @@ func _ready() -> void:
 	_tex.pool = Gfx.glow_tex(Color(1, 0.784, 0.549, 0.5), Color(1, 0.627, 0.314, 0.16))
 	_build_backdrop()
 
+## a number of the shadow layer's, for both its passes
+func _shade_set(k: String, v: Variant) -> void:
+	shadow_mat.set_shader_parameter(k, v); shadow_fur.set_shader_parameter(k, v)
+
 const SKY_K := 1.18   # the sky dome's size, of the browser game's 380 m
 ## how far the camera sees: the browser game's 460 m until 1.99.1, when 3-1's hills (their tops 366 m from its middle at most,
 ## and one can stand 250 m out the other way) were cut off by it, or hidden by the sky, from the far side of the savanna
@@ -286,11 +292,11 @@ func _process(_dt: float) -> void:
 	var am: float = _ao_strength if ao_layer.visible and _ultra_on else 0.0
 	if am != _ao_mul: _ao_mul = am; RenderingServer.global_shader_parameter_set("yard_ao_mul", am)
 	if not shadow_layer.visible: return
-	shadow_mat.set_shader_parameter("shadow_clip", moon_shadow.world_to_clip())
+	_shade_set("shadow_clip", moon_shadow.world_to_clip())
 	var lp := PackedVector4Array()
 	for l: OmniLight3D in lights: lp.push_back(Vector4(l.position.x, l.position.y, l.position.z, l.light_energy if l.visible else 0.0))
 	while lp.size() < YardUltra.LIGHTS: lp.push_back(Vector4.ZERO)   # the shader's ten, always all sent: none left over from a stage with more lamps
-	shadow_mat.set_shader_parameter("lamp_pos", lp)
+	_shade_set("lamp_pos", lp)
 
 ## the browser game's quality ladder on a computer (src/03b_gfx.js Gfx): its five levels (낮음, 보통, 높음, 매우 높음, 최고).
 ## Each sets the picture's pixel ratio (to the screen's at most), whether the finishing pass (bloom, grading) runs, the moon's
@@ -412,7 +418,7 @@ func set_shadow_size(n: int) -> void:
 	if Gfx.fplus: RenderingServer.directional_shadow_atlas_set_size(n, true)   # (Forward+: the moon's own shadow map)
 	elif toy != null: RenderingServer.directional_shadow_atlas_set_size(mini(n, shadow_map_size), true)   # (stage 5's sun on the web and the phone app: the ladder's size, no bigger than the device's own)
 	if moon_shadow.size.x == n: return
-	moon_shadow.size = Vector2i(n, n); shadow_mat.set_shader_parameter("map_size", float(n))
+	moon_shadow.size = Vector2i(n, n); _shade_set("map_size", float(n))
 
 ## the size the occlusion is worked out at half of: the picture's own, as the browser game's. Stage 1 (1.82.0) keeps to the
 ## owner's file: its picture is at most the screen's own pixels (pixel ratio 2 at most, the screen's at most), so its
@@ -557,6 +563,7 @@ static func forget_textures(keep: String) -> void:
 
 func dispose() -> void:
 	if group: group.queue_free(); group = null
+	if rampart != null: rampart.horde = null   # (the wall and the horde before it held each other in memory for good: 1.103.0)
 	Phys.clear(); crates.clear(); lamps.clear(); _air.clear(); blink = _backdrop_blink.duplicate(); crate_mm = null; crate_mmi = null; crate_xf = []; _crate_dirty = false; toy = null; LivingFx.cur = null; wood = null; plain = null; road = null; altar = null; village = null; rampart = null; ruins = null; airbase = null; lab = null; safari = null; ship = null; fire_mats.clear()
 
 ## the stage's fog, its colour as shown (`fogc`) and its density: the fog layer over everything solid, Godot's own for what is
@@ -625,26 +632,27 @@ func build_stage(stage: int) -> void:
 	var off: Array = S.get("sunOff", [-30, 50, -20])
 	moon.look_at_from_position(Vector3(off[0], off[1], off[2]), Vector3.ZERO, Vector3.UP)
 	# the shadow layer works the light out as the browser game does: colour numbers as linear, times the intensity
-	var mc := Color(S.moon[0]); shadow_mat.set_shader_parameter("moon_col", Vector3(mc.r, mc.g, mc.b) * float(S.moon[1]))
-	shadow_mat.set_shader_parameter("moon_dir", Vector3(off[0], off[1], off[2]).normalized())
-	shadow_mat.set_shader_parameter("hemi_sky", Vector3(hs.r, hs.g, hs.b) * hi); shadow_mat.set_shader_parameter("hemi_ground", Vector3(hg.r, hg.g, hg.b) * hi)
-	var lamp_c := Color(S.lamp[0]); shadow_mat.set_shader_parameter("lamp_col", Vector3(lamp_c.r, lamp_c.g, lamp_c.b)); shadow_mat.set_shader_parameter("exposure", Gfx.exposure(e))
+	var mc := Color(S.moon[0]); _shade_set("moon_col", Vector3(mc.r, mc.g, mc.b) * float(S.moon[1]))
+	_shade_set("moon_dir", Vector3(off[0], off[1], off[2]).normalized())
+	_shade_set("hemi_sky", Vector3(hs.r, hs.g, hs.b) * hi); _shade_set("hemi_ground", Vector3(hg.r, hg.g, hg.b) * hi)
+	var lamp_c := Color(S.lamp[0]); _shade_set("lamp_col", Vector3(lamp_c.r, lamp_c.g, lamp_c.b)); _shade_set("exposure", Gfx.exposure(e))
 	if U:   # (stage 1's faint warm light from the city: in the shadow layer's reckoning too, as light the moon's shadow leaves be)
 		var fo: Array = S.fillOff; var fc := Color(S.fill[0])
 		fill.light_color = lin(fc); fill.light_energy = S.fill[1]; fill.light_specular = 1.0; fill.look_at_from_position(Vector3(fo[0], fo[1], fo[2]), Vector3.ZERO, Vector3.UP)
-		shadow_mat.set_shader_parameter("fill_col", Vector3(fc.r, fc.g, fc.b) * float(S.fill[1])); shadow_mat.set_shader_parameter("fill_dir", Vector3(fo[0], fo[1], fo[2]).normalized())
-	else: shadow_mat.set_shader_parameter("fill_col", Vector3.ZERO)
+		_shade_set("fill_col", Vector3(fc.r, fc.g, fc.b) * float(S.fill[1])); _shade_set("fill_dir", Vector3(fo[0], fo[1], fo[2]).normalized())
+	else: _shade_set("fill_col", Vector3.ZERO)
 	_shadow_off = off; moon_shadow.place(start.x, start.z, off)
 	if Gfx.fplus:   # Forward+ lights a shadowed moon in the main pass, as three.js does: its own shadow, cast only by what casts there
 		moon.shadow_enabled = true; moon.shadow_caster_mask = 1 << (MoonShadow.CASTER - 1); shadow_layer.visible = false; moon_shadow.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	else: moon.shadow_enabled = false; shadow_layer.visible = true; moon_shadow.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	shadow_mat.next_pass = shadow_fur if S.get("ride", false) else null   # (the stages with animals: 3, 3-1, 3-2)
 	_ao_strength = ao.tune(S); ao_mat.set_shader_parameter("strength", _ao_strength); ao_mat.set_shader_parameter("exposure", Gfx.exposure(e)); set_ao(use_ao)
 	ao_mat.set_shader_parameter("shown_mul", 1.0 if U else 0.0)   # (stage 1: multiplied into what shows, as the owner's file does)
 	_lamp_n = YardUltra.LIGHTS if U else 6; _lamp_fit = YardUltra.LAMP if U else [LAMP_K, LAMP_RANGE, LAMP_ATTEN]
 	for i in lights.size():   # (stage 5 has no lamps: its lights are not there to be looked up for every thing drawn; nor the four stage 1 alone uses)
 		var l := lights[i]; l.light_color = lin(S.lamp[0]); l.light_energy = 0.0; l.set_meta("on", false); l.visible = not S.get("toy", false) and i < _lamp_n
 		l.omni_range = _lamp_fit[1]; l.omni_attenuation = _lamp_fit[2]
-	shadow_mat.set_shader_parameter("lamp_range", _lamp_fit[1]); shadow_mat.set_shader_parameter("lamp_atten", _lamp_fit[2])
+	_shade_set("lamp_range", _lamp_fit[1]); _shade_set("lamp_atten", _lamp_fit[2])
 	_lamp_t = 0.0
 	(get_node("Night") as Node3D).visible = not S.get("toy", false)
 	sun_spr.visible = S.get("day", false)

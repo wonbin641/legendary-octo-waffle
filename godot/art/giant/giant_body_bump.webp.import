@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/giant_body_bump.webp-e5aa96c667ed6ab80a7767bc
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.94
+compress/lossy_quality=0.9
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

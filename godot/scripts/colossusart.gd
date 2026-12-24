@@ -209,7 +209,7 @@ class Body:
 	func sync(dt: float) -> void:
 		tick += 1; g.position = rig.pos; g.rotation.y = rig.yaw; g.scale = Vector3.ONE * rig.size; _lod(want(dist))
 		var sh := casts and not phone and tick > 1
-		if stand.visible != sh: stand.visible = sh; stand.layers = (1 << ((MoonShadow.CASTER if Gfx.fplus else Gfx.STAND_IN) - 1)) if sh else 0
+		if stand.visible != sh: stand.visible = sh; stand.layers = Gfx.stand_layers(sh)
 		for k: String in ["f", "h", "a"]:
 			if (part[k] as MeshInstance3D).get_layer_mask_value(MoonShadow.CASTER): (part[k] as MeshInstance3D).set_layer_mask_value(MoonShadow.CASTER, false)
 		flash = maxf(0.0, flash - dt); var fl := 1.0 if flash > 0.0 else 0.0

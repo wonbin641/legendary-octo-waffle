@@ -227,7 +227,7 @@ func _lab_intro(dt: float, t: float) -> void:
 		_look_from(Vector3(-19.5, lerpf(8, 6, k), lerpf(-21, 18, k)), Vector3(-37.5, 4.2, lerpf(-30, 24, k)))
 		if randf() < dt * 1.5 and not enemies.list.is_empty():
 			var a: Enemies.Foe = enemies.list[randi() % enemies.list.size()]
-			if a.animal: Snd.play("roar_" + str(a.T.get("roar", "grunt")), 1.0, a.pos)
+			if a.animal: Animals.cry(a)
 	else:
 		var k := ease_(clampf((t - 8.9) / 1.5, 0, 1))
 		_look_from(Vector3(st.x, lerpf(6, Player.EYE, k), lerpf(st.z - 8, st.z, k)), Vector3(st.x, lerpf(2, Player.EYE, k), st.z - 30))

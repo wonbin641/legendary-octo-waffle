@@ -208,11 +208,12 @@ func begin(stage_: int) -> void:
 	for e in enemies.list:
 		if e.el != null and not kinds.has("el" + e.kit): kinds["el" + e.kit] = true; tiny.append_array(ElderArt.warm(e.el) if e.elder else SaberArt.warm(e.el))   # (stage 1's old man's shaders and meshes made ready now, not at the first sight of him, 1.100.0; and 1-2's light-saber men's, 1.102.0)
 		if e.type == "mite": tiny.append_array(enemies.robots._mite().warm())   # (its saucer and the rifle in it, not in the middle of the fight, 1.102.0)
-		if e.art == null or kinds.has(e.type): continue
-		kinds[e.type] = true   # (the rhinos' and the zebras' shaders and meshes made ready now, not at the first sight of one, 1.98.0, 1.99.0; stage 4's drones' likewise, and their bursts', 1.100.0; and the queen bee's, 1.102.0)
+		var kind: String = e.type + ("_mane" if e.art is LionArt.Rig and e.art.mane else "")
+		if e.art == null or kinds.has(kind): continue
+		kinds[kind] = true   # (the rhinos', the zebras' and the lions' shaders and meshes made ready now, not at the first sight of one, 1.98.0, 1.99.0, 1.103.0; stage 4's drones' likewise, and their bursts', 1.100.0; and the queen bee's, 1.102.0)
 		if e.type == "droneA": tiny.append_array(DroneArt.warm(e.art)); enemies.robots.boom().warm(e.pos)
 		elif e.type == "gdrone": tiny.append_array(QueenArt.warm(e.art))
-		else: tiny.append_array(ZebraArt.warm(e.art) if e.type == "zebra" else RhinoArt.warm(e.art))
+		else: tiny.append_array(ZebraArt.warm(e.art) if e.type == "zebra" else (LionArt.warm(e.art) if e.art is LionArt.Rig else RhinoArt.warm(e.art)))
 	if enemies.colossus != null: tiny.append_array(enemies.colossus.warm())   # (2-2's giant: his other meshes, the road's wave and what he breaks, 1.102.0)
 	if enemies.list.any(func(e: Enemies.Foe) -> bool: return Blood.of(e)):   # (1.99.0: and their blood, not at the first shot)
 		var b := fx.blood_ready(enemies); b.stage(world.lab != null, Safari.WATER if world.safari != null else null); tiny.append_array(b.warm())

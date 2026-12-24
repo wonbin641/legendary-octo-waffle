@@ -67,6 +67,7 @@ func clear() -> void:
 	for d: Dead in herd + hand:   # (in his mouth it is on nobody's list)
 		if d.st == MOUTH and is_instance_valid(d.e.g) and not d.e.g.is_queued_for_deletion(): d.e.g.queue_free(); d.e.bar.queue_free()
 	if is_instance_valid(root): root.queue_free()
+	if e != null: e.big = null; e = null
 	rings.clear(); fly.clear(); herd.clear(); hand.clear(); en.animals.unwarn()
 	if _slowed and player != null: player.slow_mul = 1.0
 
