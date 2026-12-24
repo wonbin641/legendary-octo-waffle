@@ -7,7 +7,7 @@ extends Node3D
 ## its corridor slides open and the queen bee comes out to the doorway (1.27.0); 4-2 cleared, the door in the control room's left
 ## wall slides open on the passage to the main hall (1.37.0); 4-3 leaves by the airlock, which shuts behind you. At the ship's two
 ## sealed doors, a second and a half inside before the door locks behind you. Stage 6: 6-A and 6-B (alone) open with a look
-## over the place, and their lords show their names as they wake. 5-2 opens with the film of the giant of lightning ((다음 버전),
+## over the place, and their lords show their names as they wake. 5-2 opens with the film of the giant of lightning (1.102.0,
 ## GiantFilm). Space, Esc, Enter, E, a click or a tap skips; skipped or not, it ends in the same state.
 
 const OLIVE := "4a5236"; const DARK := "2a2d31"; const GLASS := "1d3448"; const STRIPE := "d6a12e"; const FLOOR := "3a3d38"
@@ -335,15 +335,15 @@ func _boss_intro(dt: float, t: float) -> void:
 	var face := atan2(cam.global_position.x - e.pos.x, cam.global_position.z - e.pos.z); var dy: float = face - C.yaw0; dy = atan2(sin(dy), cos(dy))
 	e.yaw = C.yaw0 + dy * ease_(clampf((t - 0.5) / 0.8, 0, 1)); e.g.position = e.pos; e.g.rotation.y = e.yaw
 	if e.k.has("shells"): e.g.rotation.z = sin(t * 2.0) * 0.05
-	if e.type == "gdrone": e.g.rotation.z = sin(t * 2.6) * 0.06; _bee_beat(e, dt, k)   # the queen beating her wings, angry as she turns to you
+	if e.type == "gdrone": _bee_beat(e, dt, k)   # the queen beating her wings, proud as she turns to you
 	var cp: Vector3 = (C.cam0 as Vector3).lerp(C.cam1, k); cp.y += sin(t * 9.0) * 0.01
 	_look_from(cp, e.pos)
 	if t >= C.dur: finish()
 
-## the queen bee's wings beating; her look turning angry (brows down, mouth open) as she turns to you (k past 0.6)
+## the queen bee's wings beating; her look from calm to proud, her eyes on you and lighting up, as she turns to you (k past 0.6)
 func _bee_beat(e: Enemies.Foe, dt: float, k: float) -> void:
 	e.k.spin = float(e.k.get("spin", 0.0)) + dt
-	if e.k.has("Q"): BeeArt.beat(e.k.Q.wings, float(e.k.spin), 46.0, 0.4); BeeArt.mood(e.k.Q, k > 0.6)
+	if e.art is QueenArt.Rig: e.art.mood = k; e.art.sync(dt, cam.global_transform); e.art.mood = -1.0   # (her own rig since 1.102.0)
 
 ## 4-1 cleared (the owner's wish, 1.27.0): from down the corridor, the control room's door at its end slides open, and the gold
 ## bee comes up out of it to the doorway, wings beating, turns its eyes on you as they light up; its name stands big in the bottom
@@ -424,6 +424,8 @@ func _tour(_dt: float, t: float) -> void:
 		C.i = i
 	var k := ease_(clampf((t - t0) / float(s.dur), 0, 1))
 	_look_from((s.from0 as Vector3).lerp(s.from1, k), (s.at0 as Vector3).lerp(s.at1, k))
+	if world.rampart != null: world.rampart.horde.sway(_dt, cam.global_transform)   # (2-1: those who wait, seen from where the camera is)
+	if world.ruins != null: world.ruins.scene(_dt, cam.global_transform)   # (2-2: the storm, the heap of them breathing)
 	if t >= C.dur: finish()
 
 ## the last shot of a tour: from behind you and above, down to your eyes, looking the way you face. Where that would come
@@ -455,6 +457,22 @@ func caldera_shots() -> Array:
 		{"dur": 2.8, "from0": b + Vector3(-5.0, 3.2, 13.0), "from1": b + Vector3(-2.5, 2.4, 9.0), "at0": b + Vector3(0.0, 1.8, 0.0), "at1": b + Vector3(0.0, 1.6, 0.0), "sub": "북쪽 감시 회랑에서 심연의 고문관이 내려다봅니다"},
 		_home(2.4, 8.0, 5.0, "악마를 모두 쓰러뜨리세요")]
 
+## 2-1 (1.102.0): over the heads of those who wait across the field, to the wall; along the wall's foot, how high it is; and
+## down to where you stand on it
+func wall_shots() -> Array:
+	return [
+		{"dur": 3.4, "from0": Vector3(-15.0, 6.4, -119.0), "from1": Vector3(-8.0, 4.6, -113.5), "at0": Vector3(-6.0, 1.2, -96.0), "at1": Vector3(2.0, 3.6, -40.0), "sub": "들판 건너편에 좀비 %d마리" % Horde.COUNT},
+		{"dur": 3.0, "from0": Vector3(-35.0, 1.5, -8.5), "from1": Vector3(-25.0, 1.9, -7.0), "at0": Vector3(-8.0, 3.4, -0.4), "at1": Vector3(4.0, 3.8, -0.2), "sub": "높이 5m 콘크리트 방벽 · 서로를 밟고 쌓아 올라옵니다"},
+		_home(2.6, 9.0, 4.0, "벽 위에서 막으세요 · 벽 안에 %d마리가 들어오면 방벽이 무너집니다" % Horde.BREACH)]
+
+## 2-2 (1.102.0): over the dead city in its storm; low along the avenue to the hill that lies across it, which is them, and
+## breathes; and back to you at the army's last line
+func ruins_shots() -> Array:
+	return [
+		{"dur": 3.2, "from0": Vector3(24.0, 25.0, 47.0), "from1": Vector3(15.0, 18.0, 41.0), "at0": Vector3(-8.0, 5.0, -10.0), "at1": Vector3(-3.0, 3.5, -3.0), "sub": "폭풍 속의 폐허 도시 · 큰길 한가운데에 언덕이 하나 솟아 있습니다"},
+		{"dur": 3.6, "from0": Vector3(-6.4, 0.9, 20.5), "from1": Vector3(-3.4, 1.5, 11.4), "at0": Vector3(0.4, 3.0, 2.0), "at1": Vector3(0.2, 2.7, 3.0), "sub": "언덕이 아닙니다 · 좀비 수백 마리가 한 덩어리로 뭉쳐 숨을 쉽니다"},
+		_home(2.6, 7.0, 2.6, "쏘거나 다가가면 깨어납니다 · 주변 좀비를 잡아먹으면 체력을 되찾습니다")]
+
 ## a lord of stage 6 waking: a short look at him from between you and him, his name big at the bottom right; the fight holds
 ## still meanwhile, as at the ship's sealed doors
 const CARD_T := 2.2
@@ -466,7 +484,9 @@ func start_card(title: String, col: Color, at: Vector3, from: Vector3, on_done: 
 	card_t = 0.0
 
 func _card(_dt: float, t: float) -> void:
+	if world.ruins != null: C.at = world.ruins.scene(_dt, cam.global_transform)   # (2-2's giant goes on roaring under his name, and the street shakes)
 	var cp: Vector3 = (C.from0 as Vector3).lerp(C.from1, ease_(clampf(t / C.dur, 0, 1))); cp.y += sin(t * 9.0) * 0.01
+	if world.ruins != null: cp += Vector3(sin(t * 53.0), sin(t * 61.0 + 1.0), sin(t * 47.0 + 2.0)) * 0.035
 	_look_from(cp, C.at)
 	if t >= C.dur: finish()
 
@@ -475,7 +495,7 @@ func _look_from(from: Vector3, to: Vector3) -> void:
 	if from.distance_to(to) > 0.001: cam.look_at(to, Vector3.UP)
 
 # ---------------- the giant of lightning (5-2) ----------------
-## (다음 버전, the owner's) stage 5-2 opens with a film (GiantFilm: a city broken, a room of toys left in a mess, and he in a rage): drawn
+## (1.102.0, the owner's) stage 5-2 opens with a film (GiantFilm: a city broken, a room of toys left in a mess, and he in a rage): drawn
 ## where the stage is, the stage itself out of sight meanwhile. Its first frame builds it, under the black: a sortie skipped at once
 ## (the tests') builds nothing. What it says stands in the lower bar for as long as it takes to read; his name as he roars at you
 const GIANT_NAME := "전격의 거인"; const GIANT_COL := Color("bfe4ff")

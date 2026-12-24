@@ -11,8 +11,9 @@
 // stage 5's (its bus, its layers looped by
 // the browser itself and started together, the overtime's set taking over, the low-pass under the bed, the tape's sag after a
 // blast); stage 5-3's waltz (1.90.0, 5-4's till the yard went in 1.92.0: its six layers begun together and looped by the browser, heard where the room's clock
-// says; paused, kept going at 0.4 rather than held, and why); and last stage 4's drones (1.100.0: the hum of the nearest four, each
-// its own loop gone round by the browser, on a bus and a panner of its own). The sounds' own checks are made in stage 1 with its
+// says; paused, kept going at 0.4 rather than held, and why); stage 4's drones (1.100.0: the hum of the nearest four, each
+// its own loop gone round by the browser, on a bus and a panner of its own); and last stage 4-2's queen bee (1.102.0: her two ways' own songs, begun
+// as she begins them, gone as the game is paused and going on from where she is). The sounds' own checks are made in stage 1 with its
 // theme off ('music off').
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -353,7 +354,42 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
     h4.v.length === 4 && h4.v.every((n, i) => n.from === 0 && n.to === 0 && n.bus === h4.mix + 14 + i && n.to_mix && n.pan !== null && n.pitch > 0.8 && n.pitch < 1.4 && n.seam < 4) && hL > 0, { ...h4, heard: hL });
   await y('pause'); await until('the hums to stop as the game is paused', async () => (await hums()).v.length === 0, 10000); const off4 = (await hums()).v.length; await y('resume'); await until('the hums to go on with it', async () => (await hums()).v.length > 0, 20000);
   check('stage 4\'s drones (1.100.0): paused, their hum stops; it goes on with the game', off4 === 0 && (await hums()).v.length > 0, { off4, on: (await hums()).v.length });
-  noErrors('by stage 4\'s drones'); await y('menu'); await y('dev 0');
+  noErrors('by stage 4\'s drones'); await y('menu');
+  // stage 4-2's queen bee (1.102.0, the owner's "스킬쓸때 bgm도 동영상처럼 나오게해"): the ship has no music of its own; as she charges and as she drinks
+  // her honey, that way's song. The page drawn small and your back to her: frames short enough for the fight to keep up with the songs
+  {
+  await p.evaluate((b) => { const A = window.__yarrSnd.A, ctx = A.ctx, n = new AudioWorkletNode(ctx, 'yarr-ears', { channelCount: 2, channelCountMode: 'explicit' }), hush = ctx.createGain(); hush.gain.value = 0;
+    A.buses[b].getOutputNode().connect(n); n.connect(hush); hush.connect(ctx.destination); window.__musicEars = () => new Promise((ok) => { n.port.onmessage = (m) => ok(m.data); n.port.postMessage('get'); }); }, mbus);
+  const musicHeard = async (ms = 700) => { await p.evaluate(() => window.__musicEars()); await p.waitForTimeout(ms); const [l, r] = await p.evaluate(() => window.__musicEars()); return l + r; };
+  await p.setViewportSize({ width: 480, height: 270 }); await y('dev 1 1'); await y('brief 14');
+  await until('the queen\'s two songs to be ready in her briefing', async () => { ready = await held(); return many(ready, 7.6) === 1 && many(ready, 8.4) === 1; }, 60000);
+  await y('start 14'); await until('stage 4-2 to be under way', async () => { const st = (await y('state')).state; if (st === 'cutscene') await y('skip'); return st === 'playing'; }, 120000);
+  const onBus = async () => (await music()).filter((n) => n.bus[0] === mbus);   // (on the music's bus only: her drones' hums, whose loops the browser goes round with as it does with the music's, are no music)
+  await y('music on'); await y('at 62 -65 1.5708'); await p.waitForTimeout(500); const q0 = [await onBus(), await musicHeard()];
+  // how she stands and her songs' sources, the newest first, looked at between two of the page's frames; apart: how far what is heard is
+  // from where the music reckons it (a song begins as the frame that asks for it is done: later by that much)
+  const her = async () => {
+    const [q, w] = await p.evaluate(() => { const q = window.__yarr('queen'), w = [], ids = new Map(Object.entries(q.music ? q.music.ids : {}).map(([k, v]) => [v, k])), A = window.__yarrSnd.A;
+      for (const n of A.sampleNodes.values()) { const k = ids.get(String(n.streamObjectId)), s = n._source; if (k && s) w.push({ k, dur: s.buffer ? s.buffer.duration : 0, loop: s.loop, at: n._sourceStartTime, off: n.offset, rate: s.playbackRate.value, bus: [...n._sampleNodeBuses.keys()].map((b) => A.buses.indexOf(b)) }); }
+      return [q, w.sort((c, d) => d.at - c.at)]; });
+    return { mode: q.mode, t: q.t, way: q.music ? q.music.way : '', w, apart: w.length && q.music.way ? +(w[0].off + (q.clock - w[0].at) * w[0].rate - q.music.at).toFixed(3) : null };
+  };
+  const song4 = (h, k, dur) => h.w.length > 0 && h.w[0].k === k && !h.w[0].loop && Math.abs(h.w[0].dur - dur) < 0.02 && h.w[0].rate === 1 && h.w[0].bus[0] === mbus && Math.abs(h.apart) < 0.15;
+  const herWay = async (w, k) => {   // (as soon as she flies free: that way of hers, and the first look in which its song is on)
+    await until(`the queen to fly free before her ${w}`, async () => (await y('queen')).mode === 'move', 90000); await y(`queen ${w}`); let h = null;
+    await until(`her ${w}'s song`, async () => { h = await her(); return h.way === w && h.w.some((n) => n.k === k); }, 60000); return h;
+  };
+  const c1 = await herWay('charge', 'q_charge'), cLoud = await musicHeard(), c2 = await her();
+  check('stage 4-2\'s queen bee (1.102.0, the owner\'s "스킬쓸때 bgm도 동영상처럼 나오게해"): no music in the ship till she does one of her ways; as she charges, that way\'s song: begun with her from its first note (within a tenth of a second), once through, at its own speed, on the music\'s bus, heard where the music reckons it is',
+    q0[0].length === 0 && q0[1] < 1e-6 && song4(c1, 'q_charge', 7.6) && c1.w[0].off < 0.1 && song4(c2, 'q_charge', 7.6) && cLoud > 0, { before: q0, c1, c2, cLoud });
+  await y('pause'); const p1 = await her(); await until('her song to be gone as the game is paused', async () => (await her()).w.length === 0, 10000); const p2 = [await her(), await musicHeard()];
+  await y('resume'); let c3 = null; await until('her song to go on with the game', async () => { c3 = await her(); return c3.w.length > 0; }, 30000);
+  check('...paused, it is gone; the game going on, it goes on from where she is in her way, not from its beginning', p2[0].w.length === 0 && p2[1] < 1e-6 && song4(c3, 'q_charge', 7.6) && c3.w[0].off > 0.3 && Math.abs(c3.w[0].off - p1.t) < 0.4, { p1, p2, c3 });
+  const h1 = await herWay('honey', 'q_honey'), hLoud = await musicHeard(), h2 = await her();
+  check('...as she drinks her honey, the other song, the same way', song4(h1, 'q_honey', 8.4) && h1.w[0].off < 0.1 && song4(h2, 'q_honey', 8.4) && hLoud > 0, { h1, h2, hLoud });
+  await y('menu'); await until('her song to be gone at the menu', async () => (await music()).length === 0, 20000);
+  check('...and none of it at the menu', (await music()).length === 0, await music()); noErrors('by stage 4-2\'s queen bee'); await y('dev 0');
+  }
   await b.close(); server.close();
   ledger.save(); console.log(fails ? fails + ' FAILED' : 'ALL OK'); process.exitCode = fails ? 1 : 0;
 })();

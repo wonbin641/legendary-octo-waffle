@@ -107,7 +107,7 @@ func prepare() -> void:
 	_warm = Node3D.new(); cam.add_child(_warm); _warm_n = 12
 	for i in mats.size():
 		var mi := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(0.003, 0.003); mi.mesh = q; mi.material_override = mats[i]; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.scale = Vector3.ONE * 0.001; mi.position = Vector3(-0.2 + i * 0.006, -0.22, -0.6); _warm.add_child(mi)   # ((다음 버전): at its full size it was two pixels wide, and seven dots stood there all through the giant's film)
+		mi.scale = Vector3.ONE * 0.001; mi.position = Vector3(-0.2 + i * 0.006, -0.22, -0.6); _warm.add_child(mi)   # (1.102.0: at its full size it was two pixels wide, and seven dots stood there all through the giant's film)
 var _warm: Node3D = null
 var _warm_n := 0
 

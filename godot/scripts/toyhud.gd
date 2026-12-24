@@ -254,7 +254,8 @@ func _sync() -> void:
 	var pct := clampf(pl.hp / Player.MAX_HP, 0.0, 1.0) * 100.0; var low := pct <= LOW; var bn: Control = nodes.battery; var BR: Rect2 = L.battery
 	bn.position = Vector2(BR.position.x, BR.end.y); bn.scale = Vector2.ONE * float(L.k); bn.rotation = _sway(0.0) + sin(t * 55.0) * 0.02 * clampf(hud.hurt_t / 0.3, 0.0, 1.0)
 	var ln: Control = nodes.low; ln.visible = low; ln.position = Vector2(108, -60); ln.rotation = -0.05 + sin(t * 11.0) * 0.07
-	_mark("battery", [cells_lit(pct), cells_lit(hud.ghost * 100.0), low, ceili(pl.hp), int(t / 0.25) if low else 0, str(hud._items(_touch)), int(Store.save.items.vest), pl.jet_on, int(pl.jet_t * 10.0) if pl.jet_on else 0, _touch])
+	var wf := Hud.ward_f(pl)
+	_mark("battery", [ceili(pl.ward), int(wf.y * 25.0), int(hud.ward_up_t * 12.0), cells_lit(pct), cells_lit(hud.ghost * 100.0), low, ceili(pl.hp), int(t / 0.25) if low else 0, str(hud._items(_touch)), int(Store.save.items.vest), pl.jet_on, int(pl.jet_t * 10.0) if pl.jet_on else 0, _touch])
 	_mark("low", 1)
 	# the tray: kicked by a shot
 	var tn: Control = nodes.tray; var TR: Rect2 = L.tray; tn.position = TR.position + Vector2(0, tray_kick * 2.5); tn.scale = Vector2.ONE * float(L.tray_k); tn.rotation = _sway(2.0)
@@ -371,7 +372,14 @@ func draw_battery(ci, items: Array) -> void:
 		elif i < ghost: col = Color(1, 0.45, 0.5, 0.75)   # what a hit has just taken, a moment longer
 		K.solid(ci, cr, col)
 		if i < lit and not low: K.solid(ci, Rect2(cr.position.x, cr.position.y, cr.size.x, 5), Color(1, 1, 1, 0.28))
-	K.text(ci, str(ceili(pl.hp)), 176, y0 + 11, 21, K.RED.darkened(0.25) if low else K.INK, "center")
+	var warded := pl.ward_max() > 0.0   # (룬 갑주's shield, 1.102.0: a strip of blue foil along the window's top, filling again as the five seconds go by; how much under the health's number)
+	if warded:
+		var wf := Hud.ward_f(pl); var wr := Rect2(38, y0 + 10.5, 95.1, 2.5); K.solid(ci, wr, Color(1, 1, 1, 0.1))
+		if wf.y > 0.0: K.solid(ci, Rect2(wr.position, Vector2(wr.size.x * wf.y, wr.size.y)), Color(Hud.WARD, 0.35))
+		if wf.x > 0.0: K.solid(ci, Rect2(wr.position, Vector2(wr.size.x * wf.x, wr.size.y)), Hud.WARD.lerp(Color.WHITE, clampf(hud.ward_up_t / 0.5, 0.0, 1.0) * 0.6))
+	var shield := warded and pl.ward > 0.0
+	K.text(ci, str(ceili(pl.hp)), 176, y0 + (4 if shield else 11), 21, K.RED.darkened(0.25) if low else K.INK, "center")
+	if shield: K.text(ci, "+%d" % ceili(pl.ward), 176, y0 + 28, 12, Color("1f4f86"), "center")
 	# "체력" on a strip of tape across its end
 	K.sub(ci, Vector2(24, y0 - 3), -0.08); K.tape(ci, Rect2(-23, -8, 46, 16), K.tape_col(0)); K.text(ci, "체력", 0, -8, 11, K.INK, "center"); K.unsub(ci)
 	# what you carry, above it (beside the warning sticker when that is on): the vest as spare building blocks, the jetpack

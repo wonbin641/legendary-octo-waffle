@@ -229,18 +229,18 @@ func _do(ev: Array) -> void:
 	match str(ev[1]):
 		"swing": b.hear("giant_swing", 1.2, b.mv.head_at, R.randf_range(0.9, 1.05)); b.hear("giant_grunt", 1.1, b.mv.head_at, R.randf_range(0.92, 1.06))
 		"slam":
-			var T: Vector3 = ev[2]; var r: float = ev[3]; _boom(T, 1.35 if ev[4] else 1.0)
+			var T: Vector3 = ev[2]; var r: float = ev[3]; _boom(T, 1.35 if ev[4] else 1.0); b.smash(T, r + 0.3, GiantBoss.DMG.slam * (1.25 if ev[4] else 1.0), r * 0.6)
 			if absf(p.y - T.y) < 3.5 and Vector2(p.x - T.x, p.z - T.z).length() < r + 0.3: b.hurt(GiantBoss.DMG.slam * (1.25 if ev[4] else 1.0), T, 9.0, 6.0, "slam")
 			b.storm.wave(T, r * 0.7, r + (13.0 if ev[4] else 8.0) + float(act.get("far", 0.0)), 14.0, GiantBoss.DMG.ring, "ring")
 		"stomp":
-			var T: Vector3 = ev[2]; _boom(T, 1.2)
+			var T: Vector3 = ev[2]; _boom(T, 1.2); b.smash(T, 5.1, GiantBoss.DMG.stomp, 3.0)
 			if p.y < 2.2 and Vector2(p.x - T.x, p.z - T.z).length() < 5.1: b.hurt(GiantBoss.DMG.stomp, T, 9.0, 7.0, "stomp")
 			b.storm.wave(T, 3.6, 22.0 + float(act.get("far", 0.0)), 13.5, GiantBoss.DMG.ring, "ring")
 		"sweep": sweeping = {"s": ev[2], "m": ev[3], "c": ev[4], "ha": ev[5], "r0": ev[6], "r1": ev[7], "y": ev[8]}
 		"swept": sweeping = {}
 		"charge": b.hear("giant_charge", 1.5, C); b.spark_off(4, 14.0)
 		"dash":
-			dashing = {"a": ev[2], "to": ev[3], "t": 0.0, "z": 0.0, "hit": false, "at": b.e.pos}; var u := ((ev[3] as Vector3) - (ev[2] as Vector3)).normalized(); var x := Vector3(u.z, 0, -u.x)
+			dashing = {"a": ev[2], "to": ev[3], "t": 0.0, "z": 0.0, "hit": false, "tower": false, "at": b.e.pos}; var u := ((ev[3] as Vector3) - (ev[2] as Vector3)).normalized(); var x := Vector3(u.z, 0, -u.x)
 			for i in 7: var h := 1.0 + i * 5.2; fx.bolt((ev[2] as Vector3) + x * R.randf_range(-6, 6) + Vector3(0, h, 0), (ev[3] as Vector3) + x * R.randf_range(-7, 7) + Vector3(0, h * R.randf_range(0.6, 1.1), 0), R.randf_range(0.42, 0.62), 0.9, 0.07, 3, 1.3)   # (all of the way is lit at once, as lightning is)
 			b.hear("giant_dash", 1.6, C); b.flash(1.0, C); b.shake(0.35, C); b.fx.dust(b.e.pos + Vector3(0, 1, 0), 8, 14.0, 7.0, Color(0.95, 0.93, 0.90, 0.34), 1.6, 0.3)
 		"dashed":
@@ -253,7 +253,7 @@ func _do(ev: Array) -> void:
 			fx.bolt(a, Vector3(a.x + 2.0, 45.6, a.z + 1.0), 0.45, 0.7, 0.14, 3, 1.3)
 		"hold": holding = {"s": ev[2], "till": ev[3], "t": 0.0}; b.hear("giant_charge", 0.9, C, 1.35)
 		"burst":
-			b.hear("giant_burst", 1.5, C); _boom(Vector3(b.e.pos.x, 0, b.e.pos.z), 1.3, false); b.spark_off(9, 20.0)
+			b.hear("giant_burst", 1.5, C); _boom(Vector3(b.e.pos.x, 0, b.e.pos.z), 1.3, false); b.spark_off(9, 20.0); b.smash(Vector3(b.e.pos.x, 0, b.e.pos.z), 9.2, GiantBoss.DMG.burst, 6.0)
 			if p.y < 6.0 and Vector2(p.x - b.e.pos.x, p.z - b.e.pos.z).length() < 9.2: b.hurt(GiantBoss.DMG.burst, b.e.pos, 12.0, 6.0, "burst")
 			b.storm.wave(Vector3(b.e.pos.x, 0, b.e.pos.z), 8.0, 25.0, 15.0, GiantBoss.DMG.ring, "ring")
 		"roar":
@@ -263,7 +263,7 @@ func _do(ev: Array) -> void:
 		"crash":
 			var T: Vector3 = act.get("at", b.e.pos); b.hear("giant_land", 1.6, T, 0.85); b.shake(0.5, T); fx.dust(T + Vector3(0, 0.5, 0), 12, 17.0, 8.0, Color(0.95, 0.93, 0.90, 0.4), 2.0, 0.25); b.storm.wave(T, 3.0, 17.0, 12.0, 0.0)   # (only to look at: nothing told you of it, and it is you who brought him down)
 		"flop":
-			var T: Vector3 = ev[2]; _boom(T, 1.4)
+			var T: Vector3 = ev[2]; _boom(T, 1.4); b.smash(T, 7.8, GiantBoss.DMG.slam, 5.0)
 			if p.y < 4.0 and Vector2(p.x - T.x, p.z - T.z).length() < 7.8: b.hurt(GiantBoss.DMG.slam, T, 10.0, 6.0, "slam")
 			b.storm.wave(T, 6.0, 20.0, 13.5, GiantBoss.DMG.ring, "ring")
 ## a blow lands: what is seen, heard and felt of it
@@ -293,12 +293,20 @@ func _dashing(dt: float) -> void:
 	if not dashing.hit:
 		var A: Vector3 = dashing.a; var z := (p - A).dot(u); var x := (p - A).dot(Vector3(u.z, 0, -u.x))   # (what the way on the floor showed, and no more: GiantBlows.dash)
 		if p.y < 7.0 and absf(x) < GiantBlows.WAY.x + 0.3 and z > maxf(((dashing.at as Vector3) - A).dot(u) - 1.0, GiantBlows.WAY.y - 0.3) and z < (at - A).dot(u) + GiantBlows.WAY.z + 0.3: dashing.hit = true; b.hurt(GiantBoss.DMG.dash, A + u * (z - 2.0), 15.0, 9.0, "dash")
+	if not dashing.tower and b.tf.en.tower != null and at.distance_to(dashing.to) < (dashing.a as Vector3).distance_to(dashing.to) and b.tf.en.tower.gap(at) < GiantBlows.WAY.x: dashing.tower = true; b.smash(b.tf.en.tower.pos, 2.0, GiantBoss.DMG.dash, 2.0)   # (your giant turret in his way)
 	dashing.at = at
 ## his arm goes round: you are struck as it comes to where you are
 func _sweeping() -> void:
 	var w := sweeping; var m: Vector3 = w.m; var p := b.you(); var h := b.rig.pose.P[GiantBones.B_HANDL if int(w.s) == 0 else GiantBones.B_HANDR]; var d := Vector2(p.x - m.x, p.z - m.z).length(); var y := atan2(p.x - m.x, p.z - m.z); var a := wrapf(atan2(h.x - m.x, h.z - m.z) - y, -PI, PI); var g := 1.0 if int(w.s) == 1 else -1.0
+	_sweeps_tower(w, h)
 	if b.rng.randf() < 0.5: b.fx.dust(Vector3(h.x, float(w.y) + 0.5, h.z), 1, 5.0, 4.0, Color(0.95, 0.93, 0.90, 0.26), 1.0, 0.3)
+	if w.has("you"): return   # (you it strikes once; what is behind you it goes on to)
 	if absf(a) < 0.16 or (w.has("was") and signf(float(w.was)) != signf(a) and absf(a) < 0.8 and absf(float(w.was)) < 0.8):
 		if d > float(w.r0) and d < float(w.r1) + 0.3 and absf(wrapf(y - float(w.c), -PI, PI)) < float(w.ha) + 0.05 and p.y - float(w.y) < 3.2 and p.y - float(w.y) > -2.0:
-			b.hurt(GiantBoss.DMG.sweep, p - Vector3(cos(y), 0, -sin(y)) * g * 3.0, 13.0, 6.0, "sweep"); sweeping = {}; return
+			b.hurt(GiantBoss.DMG.sweep, p - Vector3(cos(y), 0, -sin(y)) * g * 3.0, 13.0, 6.0, "sweep"); w.you = true; return
 	w.was = a
+func _sweeps_tower(w: Dictionary, h: Vector3) -> void:   # (his arm against your giant turret, once a sweep: along it from the elbow to the hand)
+	var t := b.tf.en.tower
+	if t == null or w.has("tower"): return
+	var el := b.rig.pose.P[GiantBones.B_FAL if int(w.s) == 0 else GiantBones.B_FAR]; var c := Geometry2D.get_closest_point_to_segment(Vector2(t.pos.x, t.pos.z), Vector2(el.x, el.z), Vector2(h.x, h.z)); var y := lerpf(el.y, h.y, Vector2(el.x, el.z).distance_to(c) / maxf(Vector2(el.x, el.z).distance_to(Vector2(h.x, h.z)), 0.01))
+	if t.gap(Vector3(c.x, 0, c.y)) < 1.6 and y < t.pos.y + t.top() + 1.4: w.tower = true; b.smash(t.pos, 2.0, GiantBoss.DMG.sweep, 2.0)

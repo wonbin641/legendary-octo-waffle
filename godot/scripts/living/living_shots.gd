@@ -171,6 +171,7 @@ static func _cork(s: Dictionary, dt: float) -> bool:
 		var p0: Vector3 = s.p; var p1: Vector3 = p0 + (s.v as Vector3) * dt
 		if _wall(p0, p1, CORK.r):
 			s.p = p0 + (p1 - p0).normalized() * maxf(Phys.rh_t - CORK.r, 0.0); _yank(s, true)
+		elif not s.has("past") and _turret(p0, p1, CORK.r, float(s.dmg) * e.dmg_mul): s.p = p1; _yank(s, true)
 		elif not s.has("past") and _on_you(p1, CORK.r):
 			s.p = p1
 			if LivingFoes.hit_you(e, float(s.dmg), mz, 2.0): _yank(s, false)
@@ -205,6 +206,8 @@ static func _ball(s: Dictionary, dt: float) -> bool:
 		else:
 			v.y = 0.0; var slow := exp(-dt * 1.6); v.x *= slow; v.z *= slow
 	s.v = v; s.p = p1
+	if not s.has("hit") and s.from != null and _turret(p0, p1, BALL.r, float(s.dmg) * (s.from as Enemies.Foe).dmg_mul):
+		s.hit = true; LivingFx.sfx("toy_mar_clack", 0.6, p0); s.p = p0; s.v = Vector3(-v.x * 0.3, absf(v.y) * 0.3 + 1.5, -v.z * 0.3)
 	if not s.has("hit") and _on_you(p1, BALL.r) and s.from != null:
 		s.hit = true
 		if LivingFoes.hit_you(s.from, float(s.dmg), p0, 3.0):
@@ -220,7 +223,7 @@ static func _bubble(s: Dictionary, dt: float) -> bool:
 	var wob := Vector3(sin(t * 2.3 + ph), 0.0, cos(t * 1.9 + ph * 1.3)) * 0.6
 	var p0: Vector3 = s.p; var p1 := p0 + (v + wob) * dt
 	s.v = v
-	if _wall(p0, p1, BUBBLE.r * 0.5) or t > float(s.life): _pop(p0); return true
+	if _wall(p0, p1, BUBBLE.r * 0.5) or t > float(s.life) or _turret(p0, p1, BUBBLE.r, float(s.dmg)): _pop(p0); return true
 	s.p = p1
 	if not s.has("past") and _on_you(p1, BUBBLE.r * float(s.sz)):
 		if s.from == null or LivingFoes.hit_you(s.from, float(s.dmg), p0, 0.0): _pop(p1); return true
@@ -248,6 +251,7 @@ static func _flower(s: Dictionary, dt: float) -> bool:
 	if _wall(p0, p1, FLOWER.r * 0.6):
 		v = v.bounce(Phys.rh_n) * 0.8; p1 = p0; s.t = maxf(t, float(s.out_t)); LivingFx.sfx("toy_lv_hit_lacquer", 0.4, p0, 1.3)
 	s.v = v; s.p = p1
+	if not bool(s.hit) and _turret(p0, p1, FLOWER.r, float(s.dmg) * e.dmg_mul): s.hit = true; s.t = maxf(t, float(s.out_t))
 	if not bool(s.hit) and _on_you(p1, FLOWER.r):
 		s.hit = true
 		if LivingFoes.hit_you(e, float(s.dmg), p0, 3.0): s.t = maxf(t, float(s.out_t))
@@ -290,6 +294,14 @@ static func _on_you(p: Vector3, r: float) -> bool:
 	var pl: Player = LivingFoes.tf.player if LivingFoes.tf != null else null
 	if pl == null or pl.hp <= 0.0: return false
 	return Vector2(p.x - pl.pos.x, p.z - pl.pos.z).length() < r + Player.R and p.y > pl.pos.y - r and p.y < pl.pos.y + Player.HEIGHT + r
+## whether a shot going from a to b strikes your giant turret's pillar (1.102.0, Enemies.tower): then dmg is done to that
+static func _turret(a: Vector3, b: Vector3, r: float, dmg: float) -> bool:
+	var tw: RuneTower.Body = LivingFoes.tf.en.tower if LivingFoes.tf != null else null
+	var d := b - a; var l := d.length()
+	if tw == null or l < 1e-6: return false
+	var u := tw.ray(a, d / l, l, r * 0.5)
+	if u < 0.0: return false
+	tw.hurt(dmg, a + d / l * u, a); return true
 ## whether the room stops a shot going from a to b (Phys.rh_t, rh_n: where, and which way the face looks)
 static func _wall(a: Vector3, b: Vector3, r: float) -> bool:
 	var d := b - a; var l := d.length()

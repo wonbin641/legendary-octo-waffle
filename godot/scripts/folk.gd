@@ -51,6 +51,7 @@ func clear() -> void:
 	shots.clear(); lines.clear(); runes.clear(); root = null; boss = null; beam_on = false; dealt.clear(); sent.clear(); _later.clear(); _beam_nodes.clear()
 
 func _hurt(kind: String, dmg: float, from: Vector3, zone := "body") -> void:
+	if mark != null: en.tower.hurt(dmg, mark, from); return   # (a blow of one that goes for your turret)
 	var before := player.hp; player.hurt(dmg, from, zone); dealt[kind] = float(dealt.get(kind, 0.0)) + (before - player.hp)
 
 func _root() -> Node3D:
@@ -127,9 +128,28 @@ func on_hurt(e: Enemies.Foe, _dir: Vector3) -> void:
 	e.k.wait = false; e.k.seen_t = 2.0
 	if e.type == "elf_mage" and float(e.k.blink) <= 2.5: e.k.blink = 0.0   # (struck: away, if the step is ready soon)
 
+# ---------------- your giant turret among them (1.102.0, Enemies.tower: a dwarf's on his own, 6-1 and 6-B) ----------------
+var mark = null   # where on it the one whose turn it is strikes; null: it goes for you
+## whether one of them goes for the turret for the next two or three seconds rather than for you: now and then while it sees
+## you, always while the turret is all it sees; never in the middle of an attack (a line of aim does not jump over to you)
+func _choose(e: Enemies.Foe, dt: float, dist: float, seen: bool) -> bool:
+	var tw := en.tower; mark = null
+	if tw == null or not tw.up: return false
+	var k := e.k; var from := en.muzzle_of(e); k["tw_t"] = float(k.get("tw_t", 0.0)) - dt
+	var busy := float(k.get("aim", 0.0)) > 0.0 or int(k.get("burst", 0)) > 0 or float(k.get("wind", 0.0)) > 0.0 or float(k.get("strike", 0.0)) > 0.0
+	if float(k.tw_t) <= 0.0 and not busy: k["tw_t"] = randf_range(2.2, 3.6); k["tw"] = tw.lures(from, dist, -1.0 if seen else 0.0)
+	if not bool(k.get("tw", false)): return false
+	mark = tw.aim_at(from); return true
+## how one at p meets the turret: [how far it is from its side as from you, the way there that long, the way it faces]
+func _to_tower(p: Vector3) -> Array:
+	var tw := en.tower; var v := Vector2(tw.pos.x - p.x, tw.pos.z - p.z); var d := tw.gap(p) + 0.6; var n := v / maxf(v.length(), 0.001)
+	return [d, n * d, atan2(v.x, v.y)]
+## the ground of what it goes for
+func _foot() -> float: return player.pos.y if mark == null else en.tower.pos.y
+
 # ---------------- their turn ----------------
 func update(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float) -> void:
-	if e.k.has("dm"): hell.update(e, dt, dist, to, face_yaw); return
+	if e.k.has("dm"): hell.update(e, dt, dist, to, face_yaw); mark = null; return
 	var k := e.k; var seen := sees(e, dist)
 	k.seen_t = maxf(0.0, float(k.seen_t) - dt)
 	if seen: k.seen_t = 1.2
@@ -139,12 +159,14 @@ func update(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float
 	if not e.alert:
 		if (seen and dist < float(e.T.sight)) or dist < 6.5: _wake(e)
 		else: _idle(e, dt); return
+	if en.tower != null and _choose(e, dt, dist, seen): var q := _to_tower(e.pos); dist = q[0]; to = q[1]; face_yaw = q[2]; seen = true
 	match e.type:
 		"elf_ranger": _ranger(e, dt, dist, to, face_yaw, seen)
 		"elf_blade": _blade(e, dt, dist, to, face_yaw, seen)
 		"elf_sniper": _sniper(e, dt, dist, face_yaw, seen)
 		"elf_mage": _mage(e, dt, dist, to, face_yaw, seen)
 		"archmage": _archmage(e, dt, dist, to, face_yaw, seen)
+	mark = null
 
 func _idle(e: Enemies.Foe, dt: float) -> void:
 	var k := e.k
@@ -201,7 +223,7 @@ func _ranger(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: floa
 		var from := en.muzzle_of(e); var path = wood.glance(from, _chest())
 		if path != null: _trick(e, from, path)
 
-func _chest() -> Vector3: return Vector3(player.pos.x, player.pos.y + 1.0, player.pos.z)
+func _chest() -> Vector3: return Vector3(player.pos.x, player.pos.y + 1.0, player.pos.z) if mark == null else mark
 
 func _bolt(e: Enemies.Foe, spread: float) -> void:
 	var from := en.muzzle_of(e); var d := (_chest() - from).normalized()
@@ -218,7 +240,7 @@ func _trick(e: Enemies.Foe, from: Vector3, path: Array) -> void:
 
 const STEP_UP := {"min": 2.2, "max": 12.0, "reach": 14.0, "over": 1.3}   # the wind step: how far up it carries a blade dancer, from how far off, how far over your level
 func _blade(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float, _seen: bool) -> void:
-	var k := e.k; var f := to / maxf(dist, 0.001); var dy := absf(player.pos.y - e.pos.y)
+	var k := e.k; var f := to / maxf(dist, 0.001); var dy := absf(_foot() - e.pos.y)
 	en._turn_toward(e, face_yaw, 10.0, dt); e.vel *= exp(-dt * 5.0)
 	if float(k.fly) > 0.0:   # in the air on the wind step: where it was sent, until it comes down
 		k.fly = float(k.fly) - dt; var fv: Vector2 = k.fv
@@ -246,7 +268,7 @@ func _blade(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float
 	var sp := 9.2 if dashing else e.speed
 	var head := (f + Vector2(-f.y, f.x) * float(k.zig) * (0.55 if dist > 4.0 else 0.0)).normalized() * sp
 	var grounded := e.pos.y <= Phys.ground_at(e.pos.x, e.pos.y, e.pos.z, e.R) + 0.02
-	var up := player.pos.y - e.pos.y
+	var up := _foot() - e.pos.y
 	if grounded and float(k.leap) <= 0.0 and up > float(STEP_UP.min) and up < float(STEP_UP.max) and dist < float(STEP_UP.reach) and dist > 1.0:
 		# the wind step up to where you stand (a deck in the boughs, the tower's gallery): one great leap, the wind under it
 		var h := up + float(STEP_UP.over); var vy := sqrt(2.0 * 18.0 * h); var t_all := vy / 18.0 + sqrt(2.0 * float(STEP_UP.over) / 18.0)
@@ -319,7 +341,7 @@ func _flash(at: Vector3) -> void:
 ##   all of it   a fan of five bolts, twice; a rune drawn on the floor under you that bursts a moment later
 ##   two thirds  the sphere's beam, low over the floor and sweeping round (jump it); once, two blade dancers called in
 ##   one third   quicker steps, fans of seven, two runes at a time, the beam with two arms
-var boss: Enemies.Foe = null; var beam_on := false; var beam_a := 0.0; var beam_t := 0.0; var beam_arms := 1; var _beam_nodes: Array = []; var _beam_hit := 0.0
+var boss: Enemies.Foe = null; var beam_on := false; var beam_a := 0.0; var beam_t := 0.0; var beam_arms := 1; var _beam_nodes: Array = []; var _beam_hit := 0.0; var _beam_tw := 0.0
 const BEAM := {"y": 0.55, "len": 10.2, "turn": 0.85, "dmg": 60.0, "every": 0.25, "for": 6.5}
 func _archmage(e: Enemies.Foe, dt: float, dist: float, _to: Vector2, face_yaw: float, seen: bool) -> void:
 	var k := e.k; boss = e
@@ -374,11 +396,14 @@ func _beam(dt: float) -> void:
 	if not beam_on: return
 	beam_t -= dt; beam_a += float(BEAM.turn) * dt; _beam_hit -= dt
 	if beam_t <= 0.0 or boss == null or not boss.alive: beam_on = false; _beam_show(false); return
-	var c := Vector3(ElfWood.TC.x, ElfWood.T_F3 + float(BEAM.y), ElfWood.TC.y)
+	var c := Vector3(ElfWood.TC.x, ElfWood.T_F3 + float(BEAM.y), ElfWood.TC.y); _beam_tw -= dt
 	_beam_show(true)
 	for i in beam_arms:
 		var a := beam_a + i * PI; var tip := c + Vector3(cos(a), 0, sin(a)) * float(BEAM.len)
 		_stretch(_beam_nodes[i], c, tip, 0.16)
+		if en.tower != null and en.tower.up and _beam_tw <= 0.0:   # (your turret on that floor)
+			var bt := en.tower.ray(c, Vector3(cos(a), 0, sin(a)), float(BEAM.len))
+			if bt >= 0.0: _beam_tw = float(BEAM.every); en.tower.hurt(float(BEAM.dmg), c.lerp(tip, bt / float(BEAM.len)), c)
 		# you: on the observatory's floor, within the arm's reach, your feet under it
 		var p := Vector2(player.pos.x - c.x, player.pos.z - c.z); var along := p.dot(Vector2(cos(a), sin(a))); var off := absf(p.dot(Vector2(-sin(a), cos(a))))
 		if along > 0.5 and along < float(BEAM.len) and off < 0.55 and player.pos.y - ElfWood.T_F3 < float(BEAM.y) + 0.2 and player.pos.y - ElfWood.T_F3 > -0.5 and _beam_hit <= 0.0:
@@ -456,6 +481,7 @@ func _burst(s: Dictionary, at: Vector3) -> void:
 		Snd.play("rm_burn" if hot else "elf_pop", 1.0, at)
 		if fx != null:
 			for i in 10: fx.glow(at, Vector3(randf_range(-1, 1), randf_range(-0.4, 1), randf_range(-1, 1)).normalized() * randf_range(2.0, 5.0), 0.5, 0.5, 0.05, Color(1.0, 0.45, 0.1, 0.8) if hot else Color(0.72, 0.5, 1.0, 0.8), 0.0, 2.0)
+		if en.tower != null: en.tower.blast(at, float(s.splash), float(s.dmg), float(s.splash) * 0.2, 0.3)
 		var d := _chest().distance_to(at)
 		if d < float(s.splash):
 			_hurt(str(s.src), float(s.dmg) * clampf(1.2 - d / float(s.splash), 0.3, 1.0), at, "body")
@@ -479,6 +505,7 @@ func tick(dt: float) -> void:
 			if Vector2(player.pos.x - at.x, player.pos.z - at.z).length() < float(r.r) and absf(player.pos.y - at.y) < 1.6:
 				_hurt("rune", float(r.dmg), at, "fire")
 				if float(r.get("burn", 0.0)) > 0.0: hell._burn(float(r.burn))
+			if en.tower != null: en.tower.blast(at, float(r.r), float(r.dmg), float(r.r))
 			if fx != null:
 				var rc: Color = r.get("col", Color(1.0, 0.82, 0.35, 0.9))
 				for j in 14: var a := j * TAU / 14.0; fx.glow(at + Vector3(cos(a) * float(r.r) * 0.6, 0.2, sin(a) * float(r.r) * 0.6), Vector3(cos(a) * 1.5, randf_range(3.0, 7.0), sin(a) * 1.5), 0.6, 0.5, 0.05, rc, 0.0, 2.0)
@@ -500,8 +527,9 @@ func tick(dt: float) -> void:
 		if float(s.life) <= 0.0 or len <= 0.0: _burst(s, p); _gone(s); shots.remove_at(i); continue
 		var d := step / len
 		var wall := Phys.raycast_static(p, d, len); var w_t := Phys.rh_t if wall else len; var w_n := Phys.rh_n; var w_box = Phys.rh_box if wall else null   # (the world first, kept: what a wall stops on this step never reaches you behind it; asked after you, a low wall let arrows, bolts and spears through to whoever stood at its back, 1.76.1, the review's D-9)
+		var g_t := en.tower.ray(p, d, w_t, float(s.r)) if en.tower != null and en.tower.up else -1.0   # (your turret's pillar, if it stands in its way)
 		# you
-		var t := clampf((chest - p).dot(d), 0.0, w_t); var q := p + d * t
+		var t := clampf((chest - p).dot(d), 0.0, w_t if g_t < 0.0 else g_t); var q := p + d * t
 		var dy := q.y - player.pos.y; var reach := 0.42 + float(s.r) + (0.25 if s.kind == "orb" else 0.0)
 		if Vector2(q.x - player.pos.x, q.z - player.pos.z).length() < reach and dy > -0.1 and dy < 1.95:
 			if float(s.splash) > 0.0: _burst(s, q)
@@ -513,6 +541,10 @@ func tick(dt: float) -> void:
 					var to: Vector3 = (s.from as Enemies.Foe).pos - player.pos; var flat := Vector3(to.x, 0, to.z)
 					player.launch(flat.normalized() * minf(float(s.pull), flat.length() * 2.2) + Vector3(0, 4.0, 0)); Snd.play("rd_chain", 1.0)
 			_gone(s); shots.remove_at(i); continue
+		if g_t >= 0.0:
+			var hit := p + d * g_t
+			if float(s.splash) <= 0.0: en.tower.hurt(float(s.dmg), hit, p)   # (what bursts hurts it as it bursts)
+			_burst(s, hit); _gone(s); shots.remove_at(i); continue
 		# the world
 		if wall:
 			var at := p + d * w_t

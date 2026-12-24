@@ -79,6 +79,10 @@ func relics() -> bool: return false
 func jump(_f: Realm.Fighter) -> bool: return false
 ## whether a step to there would be the end of him (6-A: over the lava): the others do not walk off into it
 func deadly(p: Vector3) -> bool: return rm.altar != null and CalderaField.lava_under(rm.altar, p)   # (6-B: the lava under a step)
+## the health of the giant turret a dwarf sets up (1.102.0): twice a dwarf's in the battles
+func tower_hp(_f: Realm.Fighter) -> float: return float(Races.ULT.dwarf.hp)
+## ...and it has just gone up
+func tower_up(_th: Dictionary) -> void: pass
 
 # ---------------- fighters the mode moves itself (6-A's demons) ----------------
 func turn(_f: Realm.Fighter, _dt: float) -> void: pass      # its turn, in the realm's frame (for a fighter whose brain has "mon")

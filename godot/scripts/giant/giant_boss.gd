@@ -60,9 +60,10 @@ static func warm() -> Array:
 static func clear() -> void:
 	GiantWay.short = [false, false]
 	if me == null: return
-	var b := me; me = null; b.storm.calm(true); b.dry.clear()
-	for n: Node in [b.storm, b.fx, b.dry]: if is_instance_valid(n): n.queue_free()
-	b.storm.b = null; b.blows.b = null; b.mind.b = null; b.mind.act = {}
+	var b := me; me = null; b.blows.b = null; b.mind.b = null; b.mind.act = {}   # (each of the three may be gone already, with the enemies' node they hang from)
+	if is_instance_valid(b.storm): b.storm.calm(true); b.storm.b = null; b.storm.queue_free()
+	if is_instance_valid(b.dry): b.dry.clear(); b.dry.queue_free()
+	if is_instance_valid(b.fx): b.fx.queue_free()
 static func update(f: Enemies.Foe, dt: float) -> void: if on(f): me._update(dt)
 static func took(en: Enemies, f: Enemies.Foe, dmg: float, at: Vector3, dir: Vector3, weak: bool, part: Dictionary) -> float: return me._took(en, dmg, at, dir, weak, part) if on(f) else dmg
 ## what a blast at c does to him: on the part of him nearest to it (Enemies._splash)
@@ -71,8 +72,13 @@ static func blast(en: Enemies, f: Enemies.Foe, c: Vector3, radius: float, dmg: f
 	var n := me.near(c); var d := maxf(n[2], 0.0)
 	if d >= radius or (d > 0.6 and not Phys.line_of_sight(c, n[1])): return false
 	var u: Vector3 = (n[1] as Vector3) - c; u.y = 0.0; f.hit_part = n[0]; f.hit_at = Engine.get_process_frames(); en.damage(f, dmg * (0.35 + 0.65 * (1.0 - d / radius)), n[1], u.normalized() if u.length() > 0.05 else Vector3.ZERO, false); return true
+## what is left of all his healths together (what a blast of yours took off them fills your turret's gauge: Enemies._splash)
+static func life() -> float: return me.hp.reduce(func(a: float, n: float) -> float: return a + n, 0.0) if me != null else 0.0
 ## how far a place is from his skin (under nought: within him): for what flies at him (Proj, Throws)
 static func gap(f: Enemies.Foe, p: Vector3) -> float: return me.near(p)[2] if on(f) else INF
+## where what looks for its own mark shoots at him from there (your giant turret: HeroTower): at the nearest of him. His chest is thirty
+## metres up, past its reach from right under him; and steam about his ankles is no reason to put up his arms
+static func nearest(f: Enemies.Foe, from: Vector3) -> Vector3: return me.near(from)[1] if on(f) else f.pos + Vector3(0, 1.5, 0)
 ## where a rocket goes that has him marked: his chest
 static func middle(f: Enemies.Foe) -> Vector3: return me.rig.pose.P[GiantBones.B_CHEST] + Vector3(0, 3.0, 0) if on(f) else f.pos + Vector3(0, 24, 0)
 ## what a hit shows on him: sparks off his skin, a breath of steam; the harder it was the more (a stopped one has shown its own: _stopped)
@@ -258,9 +264,11 @@ func _place(dt: float) -> void:
 func _tread(f: Dictionary) -> void:
 	var h: float = f.hard; var at: Vector3 = f.at; dry.press(at); hear("giant_step", 1.15 * minf(h, 1.6), at, rng.randf_range(0.93, 1.07)); shake(0.16 * h, at); fx.dust(at + Vector3(0, 0.4, 0), 4, 9.0 * minf(h, 1.8), 4.6, Color(0.95, 0.93, 0.90, 0.28), 1.5, 0.25)
 	if h >= 2.0 or mind.stage < 2 or mind.act.get("nm", "") == "crash": return   # (a stamp does its own; and the foot he saves himself with as he falls on a knee is not meant for you)
-	var d := Vector2(you().x - at.x, you().z - at.z).length()
+	var d := Vector2(you().x - at.x, you().z - at.z).length(); smash(at, 3.2, DMG.tread, 2.0)
 	if d < 3.2 and you().y < 1.6: hurt(DMG.tread, at, 8.0, 5.0, "tread")
 	elif d < 13.0: storm.wave(at, 2.6, 9.0, 12.0, DMG.step, "step")
+## what a blow of his does to your giant turret, while one stands (HeroTower: what stage 6 finished as the dwarf leaves you): as 2-2's giant's
+func smash(at: Vector3, out: float, dmg: float, full := 0.0) -> void: if tf.en.tower != null: tf.en.tower.blast(at + Vector3(0, 0.6, 0), out, dmg, full, 0.4)
 ## you are kept out of what of him is down at your height
 func _shove() -> void:
 	var p := tf.player

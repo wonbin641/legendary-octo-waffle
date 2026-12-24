@@ -5,7 +5,7 @@ extends Control
 
 const NIGHT := Color("0d1220"); const INK := Color("ece6d8"); const STEEL := Color("8f9bb0"); const SODIUM := Color("f2a33a")
 const ALARM := Color("ff5260"); const VITAL := Color("5ed6b0"); const LINE := Color(0.56, 0.61, 0.69, 0.35)
-const NOTE := {1: "밀수 조직원 100명 · 총소리를 들으면 몰려옵니다", 6: "오토바이 헬멧 쓴 조직원 100명 · 헬멧은 헤드샷 한 번에 벗겨짐", 5: "단검 20 · 파란 광선검 10 · 쌍광선검 · 야구방망이 · 자폭맨 · 저격 · 보스는 기관총 · 오른쪽 아래 구석에서 시작",
+const NOTE := {22: "폭풍 속의 폐허 도시 · 좀비 수백 마리가 한 덩어리로 뭉친 16 m 거인 · 주변 좀비를 움켜쥐어 먹고 체력을 회복 · 온몸의 머리가 함께 울부짖으면 벽이나 차 바로 뒤로 · 빨간 상처를 맞혀 무릎 꿇리기 · 체력 1,000에 감염과 중독까지 · 해독약은 쓰러뜨린 좀비에게서", 21: "벌판과 5 m 방벽 · 좀비 200마리가 네 번에 나눠 몰려와 서로를 밟고 쌓아 올라옴 · 벽 위 난간과 튀어나온 초소 두 곳에서 막기 · 벽 안에 15마리가 들어오면 패배 · 50마리를 잡을 때마다 탄약 보급 · 체력 없이 감염과 중독만 · 벽 위 상자에 해독약", 1: "밀수 조직원 100명 · 총소리를 들으면 몰려옵니다", 6: "오토바이 헬멧 쓴 조직원 100명 · 헬멧은 헤드샷 한 번에 벗겨짐", 5: "단검 20 · 빨간 광선검 10 · 쌍광선검 · 야구방망이 · 자폭맨 · 저격 · 보스는 기관총 · 오른쪽 아래 구석에서 시작",
 	2: "불타는 오두막 마을 · 좀비 100마리 · 체력 없이 감염과 중독만 · 해독약 상자는 오두막 안에만", 7: "넓은 사파리 · 5분 뒤 동물 93마리가 가운데 감시탑으로 습격 · 탑 체력 10,000", 8: "우리를 하나씩 · 앞 우리 동물을 다 잡아야 원숭이 박사가 다음 우리를 엶 · 모든 우리 방탄유리",
 	9: "아이 방 전체가 싸움터 · 장난감 100개 · 플라스틱 군인, 액션 피규어, 태엽·RC 유닛, 조립 블록 피규어",
 	17: "부엌 전체가 싸움터 · 장난감 100개 · 가스레인지 불판, 냉장고 꼭대기, 아일랜드 식탁 밑 굴, 싱크대 · 바닥을 도는 로봇 청소기 · 토스터 발사대",
@@ -28,11 +28,12 @@ const NOTE := {1: "밀수 조직원 100명 · 총소리를 들으면 몰려옵�
 # track from 6-2 down the same gap, a row further), 6-B to its left again, under 4-3's column. 1.90.0: 5-3 (the living room) left
 # of 5-3, under 4-3 in its column (no track between them): still five rows, 6-A and 6-B where they were. 1.92.0: the yard gone,
 # 5-2 (the bathroom) and 5-3 (the living room) under 5-1 in its column, as 5-1 to 5-3 were in 1.89.0: still five rows, 6-A
-# under 5-3 and 6-B to its left where they were; under 4-3 empty again)
+# under 5-3 and 6-B to its left where they were; under 4-3 empty again. 1.102.0: 2-1 (the wall) under 2, in the one column
+# that had no row under its first)
 const NODE_AT := {1: [0, 0], 2: [1, 0], 3: [2, 0], 4: [3, 0], 9: [4, 0], 10: [5, 0],
-	6: [0, 1], 5: [0, 2], 7: [2, 1], 8: [2, 2], 14: [3, 1], 15: [3, 2], 17: [4, 1], 19: [4, 2], 20: [4, 3], 11: [5, 2], 12: [5, 3], 13: [4, 4], 16: [3, 4]}
-const TRACKS := [[1, 2], [2, 3], [3, 4], [4, 9], [9, 10], [1, 6], [6, 5], [3, 7], [7, 8], [4, 14], [14, 15], [9, 17], [17, 19], [19, 20], [10, 11], [11, 12], [11, 13], [13, 16]]
-const BUILT := [1, 6, 5, 2, 3, 7, 8, 4, 14, 15, 9, 17, 19, 20, 10, 11, 13, 16]   # stages the Godot version can play so far
+	6: [0, 1], 5: [0, 2], 21: [1, 1], 22: [1, 2], 7: [2, 1], 8: [2, 2], 14: [3, 1], 15: [3, 2], 17: [4, 1], 19: [4, 2], 20: [4, 3], 11: [5, 2], 12: [5, 3], 13: [4, 4], 16: [3, 4]}
+const TRACKS := [[1, 2], [2, 3], [3, 4], [4, 9], [9, 10], [1, 6], [6, 5], [2, 21], [21, 22], [3, 7], [7, 8], [4, 14], [14, 15], [9, 17], [17, 19], [19, 20], [10, 11], [11, 12], [11, 13], [13, 16]]
+const BUILT := [1, 6, 5, 2, 21, 22, 3, 7, 8, 4, 14, 15, 9, 17, 19, 20, 10, 11, 13, 16]   # stages the Godot version can play so far
 static var _rows := 0
 ## the board's rows: as many as NODE_AT uses (four since 1.87.0, five since 1.89.0)
 static func board_rows() -> int:
@@ -2972,7 +2973,7 @@ func open_brief(stage: int) -> void:
 	sel = stage; game.begin(stage); tac.setup(stage); back_stack.clear(); show_screen("brief"); _legend(br_leg_h, br_leg_v, false)
 	br_code.text = "스테이지 " + Store.STAGE_TAG[stage]; br_title.text = Game.STAGES[stage].name + (" · " + ToyMatch.SHORT[game.tm.key] if game.tm != null else (" · " + game.rm.mode.mode_name() if game.rm != null else ""))
 	if game.rm != null and game.rm.key == "plain": br_title.text = Game.STAGES[stage].name + " · " + str(Races.R[Realm.picked_race()].name) + "로 출전"
-	br_note.text = Game.STAGES[stage].intro + (("\n동물 %d마리 · 감시탑 체력 10,000" % game.goal if stage == 7 else ("\n" + game.boss_msg if Store.ship(stage) == "bridge" else ("\n적 %d%s" % [game.goal, Game.STAGES[stage].unit] if game.boss == null else "\n" + game.boss_msg + ("\n적 %d · 보스 1" % (game.goal - 1) if game.goal > 1 else "")))) if game.goal > 0 else "")   # (4-2: the gold bee alone)
+	br_note.text = Game.STAGES[stage].intro + (("\n동물 %d마리 · 감시탑 체력 10,000" % game.goal if stage == 7 else ("\n" + game.boss_msg if Store.ship(stage) == "bridge" or stage == Store.ST_GIANT else ("\n적 %d%s" % [game.goal, Game.STAGES[stage].unit] if game.boss == null else "\n" + game.boss_msg + ("\n적 %d · 보스 1" % (game.goal - 1) if game.goal > 1 else "")))) if game.goal > 0 else "")   # (4-2: the gold bee alone; 2-2: the giant, 1.102.0)
 	if game.tm != null: br_note.text = game.tm.mode.brief() + ("\n이미 이긴 모드라 다시 하기 보상은 없습니다" if game.replay else "\n첫 승리 보너스 " + Store.won(game.tm.mode.bonus()))
 	if game.team_rm() != null: br_note.text = "\n".join(PackedStringArray(game.rm.mode.brief())) + ("\n이미 이긴 모드라 다시 하기 보상은 없습니다" if game.replay else "\n첫 승리 보너스 " + Store.won(game.rm.mode.bonus()))
 	elif game.lone(): br_note.text += "\n" + "\n".join(PackedStringArray(game.rm.mode.brief()))   # (on your own: the stage as it was, fought as your people)
@@ -3030,8 +3031,7 @@ func _mode_buttons(stage: int) -> void:
 			func() -> void: _pick_mode(k))
 		b.set_meta("mode", k); b.tooltip_text = ToyMatch.NAMES[k]; br_modes.add_child(b)
 		if k == cur_mode and _torn == k and is_inside_tree():
-			create_tween().tween_method(func(v: float) -> void:
-				if is_instance_valid(b): b.set_meta("pop", v); b.queue_redraw(), 0.0, 1.0, 0.5)
+			b.create_tween().tween_method(func(v: float) -> void: b.set_meta("pop", v); b.queue_redraw(), 0.0, 1.0, 0.5)   # (bound to the package: gone with it, as 출동 pressed in that half second frees it, 1.102.0)
 	_torn = ""
 
 func _pick_mode(k: String) -> void:
@@ -3041,10 +3041,11 @@ func _pick_mode(k: String) -> void:
 func _brief_gear() -> void:
 	if Store.realm(sel) != "":   # (stage 6: your people's own arms, not the layout; on your own too since 1.101.0)
 		var R: Dictionary = Races.R[Realm.picked_race()]
-		br_gear.text = "%s · %s · 룬 단검 · 연금술 폭탄\n좌클릭 공격 · 우클릭 특수 · Shift 이동기 · Q(또는 G) 폭탄 · V 단검 · F 튕겨내기 · X 비전 비기 · B 룬 제단(%s)" % [str(R.name), str(R.weapon), "준비 시간이나 우리 건물 곁" if sel == Store.ST_PLAIN else ("캠프와 탑 꼭대기의 제단 곁" if sel == Store.ST_ROAD else "준비 시간")]
+		var blade := "망치" if Realm.picked_race() == "dwarf" else "단검"   # (a dwarf's is his rune hammer, 1.102.0)
+		br_gear.text = "%s · %s · 룬 %s · 연금술 폭탄\n좌클릭 공격 · 우클릭 특수 · Shift 이동기 · Q(또는 G) 폭탄 · V %s · F 튕겨내기 · X 비전 비기 · B 룬 제단(%s)" % [str(R.name), str(R.weapon), blade, blade, "준비 시간이나 우리 건물 곁" if sel == Store.ST_PLAIN else ("캠프와 탑 꼭대기의 제단 곁" if sel == Store.ST_ROAD else "준비 시간")]
 		if sel == Store.ST_ROAD: br_gear.text = "%s 출전 · 나머지 세 종족은 인공지능 동료\n" % Races.josa(str(R.name), "으로") + br_gear.text.get_slice("\n", 1)
 		if (sel == Store.ST_ELF and Realm.picked() == "solo") or (sel == Store.ST_ALTAR and Realm.picked_altar() == "solo"):   # (on your own: no altar to cut runes at)
-			br_gear.text = "%s 출전 · %s · 전장에는 나 혼자\n좌클릭 공격 · 우클릭 특수 · Shift 이동기 · Q(또는 G) 폭탄 · V 단검 · F 튕겨내기 · X 비전 비기" % [Races.josa(str(R.name), "으로"), str(R.weapon)]
+			br_gear.text = "%s 출전 · %s · 전장에는 나 혼자\n좌클릭 공격 · 우클릭 특수 · Shift 이동기 · Q(또는 G) 폭탄 · V %s · F 튕겨내기 · X 비전 비기" % [Races.josa(str(R.name), "으로"), str(R.weapon), blade]
 		br_gear.add_theme_color_override("font_color", SODIUM); br_go.disabled = false; return
 	if Store.is_toy(sel):   # (first: the toy room's nine toy guns are not the layout, and its flamethrower is no gun of Weapons.LIST; 5-1's kitchen the same, sweep only)
 		var k := ToyMatch.picked() if ToyMatch.offered(sel) else "sweep"
@@ -3420,11 +3421,11 @@ func _layout_over() -> void:
 
 func show_result(kind: String) -> void:
 	var clear_ := kind == "clear"; var st: Dictionary = game.stats; var tag: String = Store.STAGE_TAG[game.stage]
-	(ov.stamp as Label).text = "임무 완료" if clear_ else ("감염" if kind == "zombie" else ("중독" if kind == "poison" else ("출혈" if kind == "bleed" else "작전 실패"))); (ov.stamp as Label).add_theme_color_override("font_color", VITAL if clear_ else ALARM)
+	(ov.stamp as Label).text = "임무 완료" if clear_ else ("감염" if kind == "zombie" else ("중독" if kind == "poison" else ("출혈" if kind == "bleed" else ("방벽 붕괴" if kind == "breach" else "작전 실패")))); (ov.stamp as Label).add_theme_color_override("font_color", VITAL if clear_ else ALARM)
 	var md = game.tm.mode if game.tm != null else (game.rm.mode if game.team_rm() != null else null)   # (on your own, 6-1 and 6-B: the stage's own sheet)
 	if md != null:   # a team match (stage 5's modes, stage 6's battles): its own stamp and title
 		(ov.stamp as Label).text = "임무 완료" if clear_ else md.lose_stamp
-	(ov.title as Label).text = (md.win_title() if clear_ else md.lose_title) if md != null else "스테이지 %s 클리어" % tag if clear_ else ("좀비가 되었습니다" if kind == "zombie" else ("독이 퍼져 쓰러졌습니다" if kind == "poison" else ("고릴라에게 짓눌렸습니다" if kind == "slam" else ("피를 너무 많이 흘렸습니다" if kind == "bleed" else "스테이지 %s · 쓰러짐" % tag))))
+	(ov.title as Label).text = (md.win_title() if clear_ else md.lose_title) if md != null else "스테이지 %s 클리어" % tag if clear_ else ("좀비가 되었습니다" if kind == "zombie" else ("독이 퍼져 쓰러졌습니다" if kind == "poison" else ("고릴라에게 짓눌렸습니다" if kind == "slam" else ("피를 너무 많이 흘렸습니다" if kind == "bleed" else ("방벽이 뚫렸습니다" if kind == "breach" else "스테이지 %s · 쓰러짐" % tag)))))
 	(ov.kills as Label).text = ("%d · %d 대 %d" % [st.kills, game.tm.score.us, game.tm.score.them]) if game.tm != null else ("%d · %d 대 %d" % [st.kills, game.rm.score("us"), game.rm.score("them")]) if game.team_rm() != null else "%d%s / %d" % [st.kills, " + 길들임 %d" % game.calm if game.calm > 0 else "", game.goal]; (ov.earn as Label).text = Store.won(st.earned); (ov.hs as Label).text = str(st.heads)
 	if game.rm != null and game.rm.mode is ModeRaid:   # (6-A: the party's demons felled, its falls, the rank)
 		var rd: ModeRaid = game.rm.mode
@@ -3438,7 +3439,7 @@ func show_result(kind: String) -> void:
 		[ov.acc, roundi(100.0 * st.hits / st.shots) if st.shots > 0 else 0, func(v: int) -> String: return "%d%%" % v]])
 	if clear_ and bool(st.get("record", false)): _record_due = RECORD_AT
 	else: _record_due = -1.0
-	var tip := "" if clear_ else fail_tip(kind, game.stage, md != null)
+	var tip := "" if clear_ else fail_tip(kind, game.stage, md != null, game.enemies.colossus.blow if game.enemies != null and game.enemies.colossus != null else "")
 	(ov.tip as Label).text = tip; (ov.tip as Label).visible = tip != ""
 	(ov.code as Label).text = "보고 번호 " + Store.iso_code("YRD", (game.stage * 100000 + st.kills * 997) % 1000000)
 	(ov.again as Button).text = "다시 하기" if clear_ else "다시 도전"
@@ -3471,9 +3472,21 @@ func show_result(kind: String) -> void:
 ## (the stamp and the title say which), else for the stage; none for a team match (its own sheet says how it went)
 const FAIL_TIP := {"zombie": "좀비에게 물리면 5초 안에 해독약을 써야 합니다 · 해독약 상자는 오두막 안에만 있으니 미리 모아 두세요",
 	"poison": "달려드는 좀비에게 맞으면 중독되어 8초 안에 해독약을 써야 합니다 · 달려오는 좀비부터 쓰러뜨리세요",
+	"breach": "벽 끝에 매달린 좀비부터 떨어뜨리고, 높이 쌓인 곳은 아래에 깔린 좀비를 쏘아 무너뜨리세요",
 	"slam": "고릴라가 내려찍기 전에 바닥에 고리가 나타납니다 · 고리 밖으로 피하세요",
 	"bleed": "짐승에게 물릴 때마다 10초 동안 피를 흘리고, 겹치면 더 빨리 흘립니다 · 짐승과 거리를 두고 싸우세요"}
-const STAGE_TIP := {1: "총소리를 들으면 조직원들이 몰려옵니다 · 엄폐물 뒤에서 장전하고, 한자리에 오래 서 있지 마세요",
+const WALL_TIP := {"zombie": "벽 끝에 매달린 좀비는 팔이 닿는 사람을 뭅니다 · 매달린 곳에서 한 걸음 물러나 쏘고, 물리면 5초 안에 해독약을 쓰세요",
+	"poison": "벽을 넘어온 좀비가 달려들면 중독되어 8초 안에 해독약을 써야 합니다 · 벽 안의 좀비부터 쓰러뜨리세요"}   # (2-1, 1.102.0: there are no huts there)
+# 2-2 (1.102.0): by what it was that finished you (Colossus.blow; what is not here: the stage's own line)
+const GIANT_TIP := {"zombie": "물리면 5초 안에 해독약을 써야 합니다 · 해독약은 쓰러뜨린 좀비에게서 나오니 떨어지면 주워 두세요",
+	"poison": "달려드는 좀비에게 맞으면 8초 안에 해독약을 써야 합니다 · 해독약은 쓰러뜨린 좀비에게서 나옵니다",
+	"roar": "거인이 숨을 들이마시면 벽이나 차, 탱크 바로 뒤로 뛰세요 · 울부짖는 동안 거인에게 보이면 계속 다칩니다",
+	"charge": "거인이 몸을 낮추고 달려들면 옆으로 멀리 비키세요 · 벽에 부딪히면 한동안 비틀거리니 그때 상처를 쏘세요",
+	"car": "거인이 차를 집어 들면 바닥에 붉은 원이 나타납니다 · 원 밖으로 달리세요",
+	"ring": "내리친 자리에서 물결이 퍼져 나옵니다 · 발밑에 닿기 직전에 뛰어넘으세요",
+	"stomp": "거인의 발밑에는 오래 머물지 마세요 · 발을 들면 그 자리를 벗어나세요"}
+const STAGE_TIP := {22: "거인이 좀비를 움켜쥐면 그 손이나 입을 쏘아 떨어뜨리세요 · 먹은 만큼 체력이 돌아옵니다",
+	21: "양쪽 초소에서는 벽 바로 밑이 보입니다 · 높이 쌓인 곳부터 아래쪽을 쏘아 무너뜨리세요", 1: "총소리를 들으면 조직원들이 몰려옵니다 · 엄폐물 뒤에서 장전하고, 한자리에 오래 서 있지 마세요",
 	6: "헬멧은 머리를 한 번 맞히면 벗겨집니다 · 벗겨진 머리를 다시 노리세요",
 	5: "자폭맨은 다가오기 전에 멀리서 쓰러뜨리고, 칼과 광선검을 든 적과는 거리를 두세요",
 	7: "5분 뒤 동물들이 가운데 감시탑으로 몰려옵니다 · 그 전에 장전해 두고 탑 가까이 자리를 잡으세요",   # (1.76.0: no ammo bought in a fight, so not "탄약을 채우고")
@@ -3488,8 +3501,10 @@ const STAGE_TIP := {1: "총소리를 들으면 조직원들이 몰려옵니다 �
 	11: "적 건물을 부수면 그 건물에서 적이 더 나오지 않습니다 · 가까운 적 건물부터 부수세요",
 	13: "회복 물약 상자가 없습니다 · 다리와 계단에서는 한 번에 한 무리씩 상대하세요",
 	16: "적 셋을 쓰러뜨릴 때마다 물약이 나옵니다 · 높은 곳에서 떨어지지 않게 조심하세요"}
-static func fail_tip(kind: String, stage: int, team: bool) -> String:
+static func fail_tip(kind: String, stage: int, team: bool, blow := "") -> String:
 	if team: return ""
+	if stage == Store.ST_GIANT and GIANT_TIP.has(blow if kind == "dead" else kind): return GIANT_TIP[blow if kind == "dead" else kind]
+	if stage == Store.ST_WALL and WALL_TIP.has(kind): return WALL_TIP[kind]
 	return FAIL_TIP.get(kind, STAGE_TIP.get(stage, ""))
 ## the result's numbers counting up: [label, from, to, how it is written, time] each, run on real time (count_tick); faster as
 ## they go (COUNT_SEC), a tick each time one shows a new number (not more than one in 50 ms), a pop as it lands. 움직임 줄이기:
@@ -3618,6 +3633,7 @@ const CONT_RED := [Color("fff0f0"), Color("ffb0a0"), Color("a01818"), Color("ff5
 const CONT_SILVER := [Color("ffffff"), Color("dfe6f0"), Color("5a6478"), Color("c4ccd8"), Color("8f9bb0"), Color("141a26")]
 var cont_root: Control; var cont_dim: Control; var cont_box: VBoxContainer; var cont_head: ChromeText; var cont_num: ChromeText
 var cont_sub: Label; var cont_icon: Control; var cont_coins: Label; var cont_use_btn: Button; var cont_quit_btn: Button; var cont_wait: Label
+const CONT_SUB := "코인 1개로 이 자리에서 다시 일어납니다 · 체력·탄약 가득"
 var _cont_use_cb: Callable; var _cont_quit_cb: Callable; var _cont_pop: Tween; var _cont_a := 0.0; var _cont_red := false; var _cont_have := 0
 func _build_cont() -> void:
 	rv_fx = Control.new(); rv_fx.name = "Revive"; rv_fx.set_anchors_preset(Control.PRESET_FULL_RECT); rv_fx.mouse_filter = Control.MOUSE_FILTER_IGNORE; rv_fx.visible = false; add_child(rv_fx)
@@ -3627,7 +3643,7 @@ func _build_cont() -> void:
 	cont_box = vbox(10); cont_box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; cont_box.mouse_filter = Control.MOUSE_FILTER_IGNORE; cont_root.add_child(cont_box)
 	cont_head = ChromeText.new(); cont_head.font = f_title; cont_head.ink = 0.77; cont_head.wide = "이어하기?"; cont_head.set_look("이어하기?", CONT_SILVER); cont_head.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; cont_box.add_child(cont_head)
 	cont_num = ChromeText.new(); cont_num.font = f_title; cont_num.ink = 0.655; cont_num.wide = "10"; cont_num.set_look("10", CONT_GOLD); cont_num.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; cont_box.add_child(cont_num)
-	cont_sub = lbl("코인 1개로 이 자리에서 다시 일어납니다 · 체력·탄약 가득", f_body, 14, Color(INK, 0.9), true); cont_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; cont_sub.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	cont_sub = lbl(CONT_SUB, f_body, 14, Color(INK, 0.9), true); cont_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; cont_sub.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	cont_sub.add_theme_color_override("font_outline_color", Color(NIGHT, 0.9)); cont_sub.add_theme_constant_override("outline_size", 4); cont_box.add_child(cont_sub)
 	var row := hbox(8); row.alignment = BoxContainer.ALIGNMENT_CENTER; row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; cont_box.add_child(row)
 	cont_icon = Control.new(); cont_icon.custom_minimum_size = Vector2(30, 30); cont_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE; row.add_child(cont_icon)
@@ -3640,7 +3656,8 @@ func _build_cont() -> void:
 	cont_wait = lbl("", f_body, 13, STEEL); cont_wait.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; cont_wait.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	cont_wait.add_theme_color_override("font_outline_color", Color(NIGHT, 0.9)); cont_wait.add_theme_constant_override("outline_size", 4); cont_box.add_child(cont_wait)
 ## the screen up: the coins in hand (have), the count's first figure (n), what its two buttons call
-func show_cont(have: int, n: int, use_cb: Callable, quit_cb: Callable) -> void:
+## (why: a line over it, when it is not you who fell: 2-1's wall, 1.102.0)
+func show_cont(have: int, n: int, use_cb: Callable, quit_cb: Callable, why := "") -> void:
 	_cont_use_cb = use_cb; _cont_quit_cb = quit_cb; _cont_have = have; _cont_a = 0.0; _cont_red = false
 	var keys := not is_touch or key_mode or pad
 	var a_key := ("[%s]" % Pad.label(JOY_BUTTON_A, pad_ps).trim_suffix(" 버튼")) if pad else "[Space]"
@@ -3648,6 +3665,7 @@ func show_cont(have: int, n: int, use_cb: Callable, quit_cb: Callable) -> void:
 	cont_use_btn.disabled = have <= 0
 	cont_use_btn.text = ("코인 사용" + ("  " + a_key if keys else "")) if have > 0 else "코인 없음"
 	cont_quit_btn.text = "포기" + ("  " + b_key if keys else "")
+	cont_sub.text = (why + "\n" if why != "" else "") + CONT_SUB
 	cont_coins.text = "× %d" % have
 	cont_wait.visible = have <= 0
 	if have <= 0: cont_wait.text = "다음 무료 코인까지 " + wait_text(Store.coin_wait())

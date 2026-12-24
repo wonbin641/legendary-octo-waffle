@@ -120,7 +120,7 @@ func strike(at: Vector3, r: float, secs: float, dmg: float) -> void: strikes.pus
 func _struck(s: Dictionary) -> void:
 	var at: Vector3 = s.at; var R := b.rng; var up := Vector3(at.x + R.randf_range(-5, 5), H - 0.5, at.z + R.randf_range(-5, 5))
 	fx.bolt(up, at, 0.34, 1.5, 0.11, 3, 1.2); fx.bolt(up + Vector3(2, 0, 1), at + Vector3(0.4, 0, 0.3), 0.20, 0.7, 0.16, 1); fx.spark(at + Vector3(0, 0.3, 0), 26, 17.0, 0.16, 0.6, Vector3(0, 0.7, 0)); fx.dust(at + Vector3(0, 0.6, 0), 4, 5.0, 3.2, Color(0.93, 0.90, 0.86, 0.34), 1.1, 0.3)
-	b.hear("giant_zap", 0.55, at, R.randf_range(0.85, 1.15)); b.flash(0.5, at)
+	b.hear("giant_zap", 0.55, at, R.randf_range(0.85, 1.15)); b.flash(0.5, at); b.smash(at, float(s.r) + 0.3, s.dmg, 2.0)
 	var p := b.you(); if absf(p.y - at.y) < 3.0 and Vector2(p.x - at.x, p.z - at.z).length() < float(s.r) + 0.3: b.hurt(s.dmg, at, 5.0, 3.0, "strike")
 ## a shock along the floor from a place: as fast, as far; over you unless your feet are off the floor, or something stands between
 func wave(at: Vector3, r0: float, r1: float, speed: float, dmg: float, why := "ring") -> void: waves.push_back({"at": at, "r": r0, "to": r1, "v": speed, "dmg": dmg, "hit": false, "why": why})
@@ -141,7 +141,7 @@ func _thrown(s: Dictionary) -> void:
 	var a: Vector3 = (s.hand as Callable).call(); var to: Vector3 = s.to; var d := to - a; var l := d.length(); d /= l
 	if Phys.raycast_static(a, d, l - 0.6): to = a + d * Phys.rh_t   # (something stood in its way)
 	for i in 2: fx.bolt(a, to, 0.26 + 0.1 * i, 1.1 - 0.4 * i, 0.05, 2, 1.2)
-	fx.spark(to, 34, 20.0, 0.17, 0.6, -d * 0.6); fx.dust(to, 4, 6.0, 3.4, Color(0.93, 0.90, 0.86, 0.34), 1.1, 0.4); b.hear("giant_thunder", 0.5, to, 1.25); b.flash(0.6, to)
+	fx.spark(to, 34, 20.0, 0.17, 0.6, -d * 0.6); fx.dust(to, 4, 6.0, 3.4, Color(0.93, 0.90, 0.86, 0.34), 1.1, 0.4); b.hear("giant_thunder", 0.5, to, 1.25); b.flash(0.6, to); b.smash(to, 2.8, s.dmg, 1.5)
 	if b.you().distance_to(to) < 2.8 or (b.you() + Vector3(0, 0.9, 0)).distance_to(Geometry3D.get_closest_point_to_segment(b.you() + Vector3(0, 0.9, 0), a, to)) < 1.3: b.hurt(s.dmg, a, 7.0, 3.5, "spear")
 
 # ---------------- the bath over the floor ----------------

@@ -63,7 +63,7 @@ func _hum(dt: float) -> void:
 	if _hum_t <= 0.0:
 		_hum_t = 0.1; var l := []
 		for e: Enemies.Foe in en.list + en.dying:
-			if e.art is DroneArt.Rig and not e.art.voice().is_empty(): l.push_back([hum_level(e.art.where().distance_to(Snd.listener)) * hum_clear(e) * (1.25 if _hum_of.has(e) else 1.0) + (1.0 if e.art.how != "" else 0.0), e])
+			if (e.art is DroneArt.Rig or e.art is QueenArt.Rig) and not e.art.voice().is_empty(): l.push_back([hum_level(e.art.where().distance_to(Snd.listener)) * hum_clear(e) * (1.25 if _hum_of.has(e) else 1.0) + (1.0 if e.art.how != "" else 0.0), e])
 		if l.is_empty() and _hum_of.is_empty(): _hum_t = 0.5; return
 		l.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0]); var loud := l.slice(0, Snd.HUM).filter(func(q: Array) -> bool: return q[0] > 0.01).map(func(q: Array): return q[1])
 		_hum_of.resize(Snd.HUM); _hum_d.resize(Snd.HUM); _hum_c.resize(Snd.HUM)
@@ -162,7 +162,7 @@ func build(e: Enemies.Foe, type: String) -> void:
 				var a := (i / 6.0) * TAU + 0.5; var lp := _grp(e.g, Vector3(cos(a) * 0.24, 0.1, sin(a) * 0.24)); lp.rotation_order = EULER_ORDER_YXZ; lp.rotation.y = -a
 				_kmesh(lp, "s_mine_leg", [[0.3, 0.04, 0.05, 0.15, 0, 0, "3a4150"], [0.04, 0.22, 0.04, 0.3, -0.1, 0, "2a2f3a"]]); e.k.cl.push_back(lp)
 			e.parts = [_part(Vector3(0, 0.12, 0), 0.3)]; e.eye_h = 0.3; e.bar_y = 0.7
-		"gdrone": _bees().build_queen(e)   # the queen bee drone: crown, spear, hive (BeeArt's model, Bees' ways)
+		"gdrone": _bees().build_queen(e)   # the queen bee drone: crown, spear, hive (QueenArt's model, Bees' ways)
 		"mbee": _bees().build_drone(e)   # her drone bees: helmeted archers
 		"mite": _mite().build(e)   # 응애's giant robot (MiteArt's model, Mite's ways)
 		"babymite": _mite().build_baby(e)
@@ -373,6 +373,7 @@ func _blast(c: Vector3) -> void:
 	player.shake = maxf(player.shake, clampf(0.6 - d * 0.05, 0.0, 0.6))
 	if d < 3.5 and Phys.line_of_sight(c, Vector3(player.pos.x, player.pos.y + 1.0, player.pos.z)): player.hurt(100.0 if d < 2.0 else roundf(100.0 * (1.0 - (d - 2.0) / 1.5)), c, "body")
 	if en.pal != null: en.pal.blast(c, 3.5, 100.0, 2.0)   # (응애 by you as well, 1.77.0)
+	if en.tower != null: en.tower.blast(c, 3.5, 100.0, 2.0)   # (and your giant turret, 1.102.0)
 	for cr in world.crates.duplicate():
 		if not cr.dead and Vector3(cr.x - c.x, cr.y + 0.6 - c.y, cr.z - c.z).length() < 2.6: world.damage_crate(cr, 100.0, Vector3(cr.x, cr.y + 0.6, cr.z))
 	en.splash(c, 3.0, 100.0)   # other mines go off in a chain
@@ -404,6 +405,7 @@ func _rocket_blast(c: Vector3, dmg: float, loud: bool) -> void:
 	player.shake = maxf(player.shake, clampf(0.4 - d * 0.03, 0.0, 0.4))
 	if d < 3.0 and Phys.line_of_sight(c, Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z)): player.hurt(dmg if d < 1.2 else dmg * (1.0 - (d - 1.2) / 1.8 * 0.7), c, "body")
 	if en.pal != null: en.pal.blast(c, 3.0, dmg, 1.2, 0.3)   # (응애 by you as well, 1.77.0)
+	if en.tower != null: en.tower.blast(c, 3.0, dmg, 1.2, 0.3)
 
 func tick(dt: float) -> void:
 	if bees != null: bees.tick(dt)
@@ -423,8 +425,10 @@ func tick(dt: float) -> void:
 		if Rk.see_t <= 0.0: Rk.see_t = 0.15; Rk.sees = Phys.line_of_sight(p, target)
 		var v: Vector3 = Rk.v; var sp := v.length(); var vn := v / sp
 		if Rk.sees: vn = vn.lerp(d, minf(1.0, 1.5 * dt)).normalized()
-		Rk.v = vn * sp; var step := sp * dt; var hit := Phys.raycast_static(p, vn, step)
-		p += vn * (Phys.rh_t if hit else step); Rk.p = p
+		Rk.v = vn * sp; var step := sp * dt; var hit := Phys.raycast_static(p, vn, step); var go := Phys.rh_t if hit else step
+		var tt := en.tower.ray(p, vn, go) if en.tower != null else -1.0
+		if tt >= 0.0: hit = true; go = tt   # (your giant turret's pillar in its way, 1.102.0)
+		p += vn * go; Rk.p = p
 		if hit or dl < 1.0 or Rk.life <= 0.0 or p.y < Phys.floor_y(p.x, p.z) + 0.05: _rocket_blast(p, Rk.dmg, loud < 4); loud += 1; rockets.remove_at(i); continue
 		Rk.trail = Rk.get("trail", 0.0) - dt
 		if Rk.trail <= 0.0:
