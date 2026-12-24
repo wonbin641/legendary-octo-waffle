@@ -5,7 +5,7 @@ extends Node3D
 ##   you see the fight through it; where a shot is turned a ripple runs out from the place; the four letters 關係逆轉 go round it at
 ##   your waist, over and over (from inside they read from inside), against the way the threads flow. It closes round you from the
 ##   floor up, and in its last seconds it thins and beats;
-## - the wave (way 2): a shell of the same light that leaves you and passes through the whole map;
+## - the wave (way 2): a shell of the same light that leaves you and passes through the whole map; faint when it is said again at once;
 ## - what has been turned (either way): a violet streak behind each, and a glow about it, all of them one mesh (streaks);
 ## - what hangs while time stands still (way 3): round each a dial's thin ring, as much of it bright as there is time left, and the
 ##   streak of the flight it was stopped in behind it (hang).
@@ -21,7 +21,7 @@ const WAVE_T := 0.7; const WAVE_R := 150.0
 const STREAKS := 480        # as many at most as are drawn
 
 var ball := MeshInstance3D.new(); var ball_m := ShaderMaterial.new(); var ring := Node3D.new(); var signs: Array[Label3D] = []
-var wave := MeshInstance3D.new(); var wave_m := ShaderMaterial.new(); var wave_t := -1.0
+var wave := MeshInstance3D.new(); var wave_m := ShaderMaterial.new(); var wave_t := -1.0; var wave_k := 1.0
 var trails := MultiMeshInstance3D.new(); var rip := PackedVector4Array(); var rip_i := 0
 var dials := MultiMeshInstance3D.new(); var dial_m := ShaderMaterial.new()
 var turn := 0.0; var clock := 0.0; var inside := true
@@ -73,12 +73,13 @@ func ripple(c: Vector3, p: Vector3) -> void:
 	rip[rip_i] = Vector4(d.x, d.y, d.z, 0.0); rip_i = (rip_i + 1) % RIPPLES
 
 # ---------------- the wave ----------------
-func wave_from(c: Vector3) -> void: wave_t = 0.0; wave.position = c; wave.visible = true
+## (k: how bright. One that goes out before the last has faded takes over its light, so that pressed again and again it does not flicker)
+func wave_from(c: Vector3, k := 1.0) -> void: wave_k = maxf(k, wave_k * (1.0 - wave_t / WAVE_T) if wave_t >= 0.0 else 0.0); wave_t = 0.0; wave.position = c; wave.visible = true
 func step(dt: float, soft: bool) -> void:
 	if wave_t < 0.0: return
 	wave_t += dt; var u := wave_t / WAVE_T
 	if u >= 1.0: wave_t = -1.0; wave.visible = false; return
-	wave.scale = Vector3.ONE * lerpf(0.6, WAVE_R, u * u * (3.0 - 2.0 * u) * 0.35 + 0.65 * u); wave_m.set_shader_parameter("k", (1.0 - u) * (0.45 if soft else 1.0))
+	wave.scale = Vector3.ONE * lerpf(0.6, WAVE_R, u * u * (3.0 - 2.0 * u) * 0.35 + 0.65 * u); wave_m.set_shader_parameter("k", (1.0 - u) * wave_k * (0.45 if soft else 1.0))
 
 # ---------------- what has been turned ----------------
 ## a streak for each: [from (its tail), to (its head), how wide, how bright]
