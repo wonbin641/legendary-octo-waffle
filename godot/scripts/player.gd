@@ -276,18 +276,20 @@ func jet_tap(now: float) -> void:
 ## ((다음 버전), the owner's; first, C-ㄷ-8, "상시 날아다니는거야. 끌 수도 있고"; then C-ㄷ-10: "악마의 나는 방식을 변경해. 패시브 스킬이고 점프하면 기존보다 몇배의
 ## 높이로 점프한다.한4~5m정도. 그리고 이단점프가 가능하다. 이단점프하면 10m는 올라가겠지. 높은곳에서 떨어져도 자동으로 날개가 펴져서 서서히 내려온다")
 ## 악마의 날개, what stage 6 finished as the demon leaves the 주인공 (Law.REWARD; Wings says when they are out). One beat of them carries
-## a jump WING.leap metres up, where a jump on foot is 1.15; one more in the air, WING.again (a little further than the first, so that the two
-## make ten metres struck a fifth of a second before the top or after it as well). Falling from more than WING.open over what is under
-## you they spread by themselves (glide) and let you down at WING.fall, steered nearly as well as on your feet, till you stand;
+## a jump WING.leap metres up, where a jump on foot is 1.15; one more in the air, WING.again on top of it whenever it is struck on the way up
+## (what the first had still to give is not lost: a quick double press goes as high as one timed at the top), and from where you are once you
+## are past the top (a little further than the first: ten metres in all a fifth of a second late as well). Falling from more than WING.open
+## over what is under you they spread by themselves (glide) and let you down at WING.fall, steered nearly as well as on your feet, till you stand;
 ## 내려가기 held shuts them and you drop. Without gravity (4-3, _float) a kick off something is as much harder, and one beat in the
 ## middle of the air sends you the way you look
 var wings := false; var glide := false; var home := false   # (they are out; spread under you now, holding your fall; the stage is won: down with you)
 var leaps := 0           # how many beats of theirs have thrown you up so far (Wings makes each heard and seen)
 var sway := 0.0          # ...and a beat lifts the picture by a hair (feel)
 const WING := {"leap": 5.0, "again": 5.5, "fall": 2.5, "open": 2.0, "steer": 7.0, "brake": 7.0, "kick": 2.1}
-## one beat: h metres up from here, whatever the frame rate (the half step is what the fall's own sum takes off in this one)
+## one beat: h metres up from here, and what you are still rising with besides, whatever the frame rate (the half step is what the fall's own sum
+## takes off in this one)
 func _leap(h: float, dt: float) -> void:
-	vel.y = sqrt(38.0 * h) * jump_mul + 9.5 * dt * grav_k; glide = false; leaps += 1
+	var half := 9.5 * dt * grav_k; var up := maxf(0.0, vel.y - half); vel.y = sqrt(38.0 * h * jump_mul * jump_mul + up * up) + half; glide = false; leaps += 1
 ## whether they hold your fall now
 func _spreads(stunned: bool) -> bool:
 	if grounded or vel.y > 0.0 or (in_down and not in_up and not stunned): return false
