@@ -21,16 +21,7 @@ views.EYES.update({'f1': ((1.02, 1.42, .55), (.16, 1.12, -.10), 50), 'f2': ((.20
 def items(name):
     D = gear.build(name)
     o = [i for i in D.items if i['mat'] != 'glass']
-    V, F = D.V, D.bodyF
-    y = V[F][:, :, 1].mean(1)
-    top = (y > D.L.neck[1] - 0.07) & (np.abs(V[F][:, :, 0]).max(1) < 0.16)
-    keep = [F[top]]
-    if D.who == 'helper':
-        keep += [gear.hand_faces(D, e, 0.075) for e in ('.L', '.R')]
-    x, f, w = gear.compact(V, np.vstack(keep).tolist(), D.X)
-    x, f, w = gear.subdivide(x, f, w, 1)
-    D.skin(Piece(x, f, 80), 'skin', w, 'skin')
-    return D.items[:0] + o + D.items[-1:]
+    return o
 
 
 if __name__ == '__main__':
