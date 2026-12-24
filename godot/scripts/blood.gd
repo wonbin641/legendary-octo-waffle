@@ -8,7 +8,7 @@ extends Node3D
 ##   Where they come down: splashes, the longer the flatter the drop came in; wet and bright at first, then dark and dull as
 ## they dry (quicker on the savanna's dust than on the laboratory's tiles), then gone. One that was hit goes on dripping
 ## for a while, a trail behind it; under one that has died a pool spreads.
-##   On the hide: a wound where the shot went in and blood running down from it. The sculpted ones (ZebraArt, RhinoArt)
+##   On the hide: a wound where the shot went in and blood running down from it. The sculpted ones (ZebraArt, RhinoArt, LionArt)
 ## carry theirs in their own shader (WOUND_GLSL, Wounds); on the others a patch is cut from the body's own triangles round
 ## the hole, so it lies on it however the leg or the head it is on moves.
 ##   A shot is written down as it lands and all of it let go in update(), after the frame's fight is done: nothing here is

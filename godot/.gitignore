@@ -30,3 +30,5 @@
 !art/saber/*.import
 # 1.102.0 and the seven of 5-2's giant of lightning
 !art/giant/*.import
+# (1.103.0) and stage 3's lion's four
+!art/lion/*.import

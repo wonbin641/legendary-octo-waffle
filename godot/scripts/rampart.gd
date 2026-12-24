@@ -85,7 +85,7 @@ func see_in(dt: float, which: int) -> void:
 		var r: Dictionary = roofs[i]; var to := 1.0 if i == which else 0.0
 		if r.cut == to or r.mi == null: continue
 		r.cut = move_toward(float(r.cut), to, dt / 0.25); var b: Phys.Box = r.box; b.grate = r.cut > 0.0; b.air = b.grate
-		var mi: MeshInstance3D = r.mi; mi.set_layer_mask_value(1, r.cut < 1.0); (mi.material_override as ShaderMaterial).set_shader_parameter("cut", r.cut)
+		var mi: MeshInstance3D = r.mi; View3._seen(mi, r.cut < 1.0); (mi.material_override as ShaderMaterial).set_shader_parameter("cut", r.cut)
 
 ## where those who have got over may walk, for the way they find to you (one height to each square metre): the firing step but
 ## its inner edge (only the landings of the stairs lead off it), the nests, the stairs, the yard
