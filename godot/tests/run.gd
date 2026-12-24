@@ -22,7 +22,7 @@ extends Node
 ## view3: 3인칭 and the hero (1.95.0); rhino: stage 3's rhino, its body, how it moves, its horn, its fall, and a charge in the fight (1.98.0), half a minute; sky: the sky over the wide maps (1.98.0);
 ## drone: stage 4's 드론 A, its model, how it flies, how it comes down, its bursts and its sounds (1.100.0), half a minute;
 ## law: stage 6's law, one people to the end, and what finishing with the elf leaves (1.101.0), a minute or so;
-## vulcan: the final chapter's Vulcan, its mesh, its pictures and how its parts move (다음 버전), a few seconds)
+## vulcan: the final chapter's Vulcan, its mesh, its pictures and how its parts move (다음 버전), a few seconds; singung: its Singung, the two who work it, and all they do (다음 버전), half a minute)
 
 var fails := 0
 var told := 0   # the checks told in this run (ok or FAIL)
@@ -32,7 +32,7 @@ var told := 0   # the checks told in this run (ok or FAIL)
 var final_mode := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "vulcan", "an2", "saetbyol"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "vulcan", "an2", "saetbyol", "singung"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -225,6 +225,7 @@ func _only(names: String) -> void:
 			"vulcan": _vulcan()   # (the final chapter's Vulcan)
 			"an2": _an2()         # (the final chapter's AN-2)
 			"saetbyol": await _saetbyol()   # (its two drones)
+			"singung": _singung()   # (its Singung and the two who work it)
 	if told == 0 and not final_mode: print("nothing told: the checks of these blocks are all the final test's now (noshop's since 1.93.0): res://tests/final/final.tscn -- --only=" + names)
 	_finish()
 
@@ -5682,6 +5683,7 @@ func _ready() -> void:
 	_vulcan()   # (다음 버전: the final chapter's Vulcan, on its own)
 	_an2()      # (다음 버전: and its AN-2)
 	await _saetbyol()   # (다음 버전: and its two drones)
+	_singung()          # (다음 버전: and its Singung with its crew of two)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -19796,3 +19798,112 @@ func _saetbyol() -> void:
 	for i in 90: await get_tree().process_frame; if not Snd._hums.any(func(h: Variant) -> bool: return h.p.playing): break
 	var quiet := Snd._hums.map(func(h: Variant) -> bool: return h.p.playing); Snd.volume = vol[0]; Snd.sfx = vol[1]; Snd.listener = vol[2]; Snd.listener_yaw = vol[3]
 	check(SAETBYOL + "it is played on three of the four voices the game keeps for what hums as it flies, from the one it is given on, each from the side it is on; and once it is not told of any more it falls silent by itself", on.slice(1) == [["s4_whine", true, true, true], ["s4_roar", true, true, true], ["s4_far", on[3][1], true, on[3][3]]] and on[0][0] == "" and quiet == [false, false, false, false], [on, quiet])
+
+# ---- the final chapter's Singung and the two airmen who work it (다음 버전; SingungArt and SoldierArt, tools/singung): the owner's "한국 공군 신궁도 만들어.3D모델로
+# 최고화질로 만들고 옆에서 2인1조로 운용하는 군인들도 만들어." The launcher is a prop made by eye from the owner's pictures; the men's faces are nobody's ----
+const SINGUNG := "the final chapter's Singung and its crew (다음 버전): "
+func _singung() -> void:
+	var SA := SingungArt; var MA := SoldierArt; var was := Gfx.fplus; var root := Node3D.new(); add_child(root); var bad := []; var said := {}; var kb := 0; var arrays := {}; seed(5)
+	# ---- the meshes: every corner on bones and of a stuff that are there, lighter by distance
+	var all := {"singung": SA.mesh(), "singung_shade": SA.shade_mesh(), "round": SA.round_mesh(), "round_shade": SA.round_shade(), "gunner": MA.mesh("gunner"), "gunner_shade": MA.shade_mesh("gunner"), "helper": MA.mesh("helper"), "helper_shade": MA.shade_mesh("helper")}
+	for f: String in all:
+		var k: ArrayMesh = all[f]; var man := f.begins_with("gunner") or f.begins_with("helper"); var a := k.surface_get_arrays(0); var c0: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]; var n: int = (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(); var off := 0; var rode := {}; var used := {}; arrays[f] = a
+		var mats: PackedStringArray = k.get_meta("mats") if k.has_meta("mats") else PackedStringArray()
+		if man:   # (four bones to a corner, the first with the stuff; their shares come to one)
+			var c1: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM1]
+			for i in n:
+				var q := int(c0[i * 4]); var w := c1[i * 4] + c1[i * 4 + 1] + c1[i * 4 + 2] + c1[i * 4 + 3]; rode[q & 63] = true; used[q >> 6] = true
+				if (q & 63) >= MA.NB or maxf(maxf(c0[i * 4 + 1], c0[i * 4 + 2]), c0[i * 4 + 3]) >= MA.NB or absf(w - 1.0) > 0.02 or (not mats.is_empty() and (q >> 6) >= mats.size()): off += 1
+		else:
+			for c in c0:
+				var q := int(c); rode[q & 63] = true; used[(q >> 6) & 63] = true
+				if (q & 63) >= SA.NB or (not mats.is_empty() and ((q >> 6) & 63) >= mats.size()): off += 1
+		for q in mats: if not (MA.MATS if man else SA.MATS).has(q): bad.push_back("no stuff " + q)
+		var lods: Array = (k.get("_surfaces")[0] as Dictionary).get("lods", []); var tri := [(a[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3]; for i in range(1, lods.size(), 2): tri.push_back((lods[i] as PackedByteArray).size() / (4 if n > 65535 else 2) / 3)
+		if off > 0: bad.push_back([f, off, n])
+		said[f] = {"tri": tri, "bones": rode.size(), "stuffs": used.size(), "faces": k.get_surface_count(), "size": k.get_aabb().size.snapped(Vector3.ONE * 0.01)}; kb += FileAccess.open(k.resource_path, FileAccess.READ).get_length() / 1000
+	var many := func(f: String, lo: int, far: float) -> bool: var t: Array = said[f].tri; return int(t[0]) > lo and t.size() >= 4 and int(t[1]) < int(t[0]) * 0.55 and int(t[-1]) < int(t[0]) * far
+	check(SINGUNG + "the launcher of more than 100,000 triangles in one call, each man of more than 120,000, three lighter ones by distance in each (the last a fifth or less), the round that flies by itself, and the light ones that cast their shadows; every corner on bones of its own, their shares one whole, and of one of the stuffs in MATS, the shaders' tables as long",
+		bad.is_empty() and many.call("singung", 100000, 0.24) and many.call("gunner", 120000, 0.22) and many.call("helper", 120000, 0.22) and int(said.round.tri[0]) > 1500 and int(said.singung_shade.tri[0]) < 15000 and int(said.gunner_shade.tri[0]) < 8000 and int(said.helper_shade.tri[0]) < 8000 and int(said.round_shade.tri[0]) < 1000
+		and said.singung.faces == 1 and said.gunner.faces == 2 and said.helper.faces == 1 and said.singung.bones == SA.NB and MA.BONES_GLSL.contains("uniform vec4 bones[%d];" % (MA.NB * 3)) and (all.gunner.get_meta("mats") as PackedStringArray).size() <= 32 and MA.BODY.contains("uniform vec4 mat_a[32];"), [bad, said])
+	# ---- their pictures
+	var pics := {}
+	for q: String in ["singung_mask", "singung_label", "singung_ground", "gunner_mask", "gunner_skin", "helper_mask", "helper_skin", "camo", "cloth"]:
+		var t: Texture2D = load(SA.DIR + q + ".webp"); var im := t.get_image(); pics[q] = [t.get_width(), t.get_height(), im.has_mipmaps()]; kb += FileAccess.open(SA.DIR + q + ".webp", FileAccess.READ).get_length() / 1000
+	check(SINGUNG + "their pictures: the shade, wear and dirt of the launcher and of each man's clothes 2048 pixels square, each man's skin 1536, the camouflage and weave they share, all of them shrinking without shimmering; the whole of it, meshes too, less than 24 MB",
+		["singung_mask", "gunner_mask", "helper_mask"].all(func(q: String) -> bool: return pics[q] == [2048, 2048, true]) and ["gunner_skin", "helper_skin"].all(func(q: String) -> bool: return pics[q][0] >= 1024 and pics[q][2]) and pics.values().all(func(q: Array) -> bool: return q[2]) and kb < 24000, [pics, kb])
+	# ---- the launcher's parts where its maker's own rig put them (tools/singung/rig.py)
+	var r := SA.make(root); var far := []
+	for q: Dictionary in all.singung.get_meta("ref"):
+		for k: String in q.at: r.set(k, q.at[k])
+		r.pose(); var w: PackedFloat32Array = q.rows; var d := 0.0
+		for i in w.size() / 4: var e := (r.rows[i] - Vector4(w[i * 4], w[i * 4 + 1], w[i * 4 + 2], w[i * 4 + 3])).abs(); d = maxf(d, maxf(maxf(e.x, e.y), maxf(e.z, e.w)))
+		far.push_back([snappedf(d, 0.00001), w.size() / 12])
+	r.kick = 0.0; r.out = 0.0; r.elev = 90.0; r.pose(); var top := r.elev; r.elev = -40.0; r.pose()
+	check(SINGUNG + "in every stance its maker's rig worked out its five parts stand where that put them, within a fifth of a millimetre; it is raised no farther than 65 degrees and lowered no farther than 10 below level", far.size() >= 4 and far.all(func(q: Array) -> bool: return q[0] < 0.0002 and q[1] == SA.NB) and top == 65.0 and r.elev == -10.0, [far, top, r.elev])
+	# ---- the gunner goes with the tube: his hands on its grips, his eye at its eyepiece, at every height and whichever way it looks
+	var run := func(g: SingungArt.Rig, t: float) -> void: for i in int(t * 60.0): g.tick(1.0 / 60.0)
+	var gu := r.gunner; var he := r.helper; var hand := func(m: SoldierArt.Rig, b: String, frame: Transform3D) -> Transform3D: return frame.affine_inverse() * (r.root.global_transform.affine_inverse() * m.mi.global_transform * m.at(m.bone[b]))
+	r.turn = 0.0; r.elev = 22.0; run.call(r, 1.2); var held := [hand.call(gu, "wrist.L", r.g[SA.TILT]), hand.call(gu, "wrist.R", r.g[SA.TILT])]; var eye: Vector3 = all.singung.get_meta("eye"); var slip := []; var sees := []
+	for e: float in [-10.0, 0.0, 12.0, 22.0, 37.0, 50.0, 65.0]:
+		for t: float in [0.0, 130.0]:
+			r.turn = t; r.elev = e; run.call(r, 0.6); var x := 0.0
+			for i in 2:
+				var h: Transform3D = hand.call(gu, ["wrist.L", "wrist.R"][i], r.g[SA.TILT]); var p: Vector3 = gu.joint[gu.bone[["wrist.L", "wrist.R"][i]]]; x = maxf(x, (h * p).distance_to(held[i] * p)); x = maxf(x, 0.10 * (h.basis.z - (held[i] as Transform3D).basis.z).length())
+			slip.push_back(snappedf(x * 1000.0, 0.1)); var c := gu.place("eye.R") + r.root.global_transform.basis * (r.g[SA.TILT].basis * Vector3(0, 0, 0.0125)); sees.push_back(snappedf(c.distance_to(r.at(SA.TILT, eye)) * 1000.0, 0.1))
+	check(SINGUNG + "from 10 degrees below level to 65 above, and turned about, the gunner's two hands stay on the grips (within 12 mm of how they hold them at rest) and his right eye at the eyepiece (within 25 mm, 40 with the tube below level)", slip.max() < 12.0 and range(sees.size()).all(func(i: int) -> bool: return sees[i] < (40.0 if i < 2 else 25.0)), [slip, sees])
+	# ---- their feet: each stays where it is set down while the launcher turns, one at a time steps after it, none on the stand's legs
+	var slid := 0.0; var both := 0; var steps := [0, 0, 0, 0]; var on := [9.0, 9.0, 9.0, 9.0]; var deep := 0.0; var last := [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]; var knee := []; var under := 9.0; var reach := {}; r.turn = 0.0; r.elev = 22.0; run.call(r, 2.0)
+	var thigh := func(m: SoldierArt.Rig, e: String) -> Array: var a := m.place("upperleg01" + e); var b := m.place("lowerleg01" + e); var c := m.place("foot" + e); return [a.distance_to(b), b.distance_to(c)]
+	var legs := [thigh.call(gu, ".L"), thigh.call(gu, ".R"), thigh.call(he, ".L"), thigh.call(he, ".R")]
+	for i in 60 * 14:
+		var t := i / 60.0; r.turn += (30.0 if t < 5.0 else 0.0 if t < 6.0 else -55.0 if t < 10.0 else 8.0 if t < 13.0 else 0.0) / 60.0; r.tick(1.0 / 60.0); var now := [gu.boots[0], gu.boots[1], he.boots[0], he.boots[1]]
+		for q in 4:
+			var v: Vector4 = now[q]; var u: Vector4 = last[q]
+			if v.w <= 0.0005 and u.w <= 0.0005 and i > 0: slid = maxf(slid, Vector2(v.x - u.x, v.y - u.y).length())
+			if v.w > 0.0005 and u.w <= 0.0005: steps[q] += 1
+			if v.w <= 0.0005:
+				var p := Vector2(v.x, v.y); var f := Vector2(sin(v.z), cos(v.z))   # (the middle line of the boot, heel to toe, 9 cm across)
+				for l in 3: var d := Vector2(sin(TAU / 3.0 * l), cos(TAU / 3.0 * l)); var c := Geometry2D.get_closest_points_between_segments(p - f * 0.035, p + f * 0.150, d * 0.08, d * 0.66); var gap := minf(c[0].distance_to(c[1]) - 0.062, Geometry2D.get_closest_point_to_segment(d * 0.675, p - f * 0.035, p + f * 0.150).distance_to(d * 0.675) - 0.100); on[q] = minf(on[q], gap)
+			var m: SoldierArt.Rig = gu if q < 2 else he; var e: String = [".L", ".R"][q % 2]; var len: Array = thigh.call(m, e); deep = maxf(deep, maxf(absf(len[0] - legs[q][0]), absf(len[1] - legs[q][1]))); under = minf(under, m.place("foot" + e).y)
+		if (now[0].w > 0.0005 and now[1].w > 0.0005) or (now[2].w > 0.0005 and now[3].w > 0.0005): both += 1
+		last = now
+	run.call(r, 1.5); var stood := [gu.boots, he.boots].all(func(b: PackedVector4Array) -> bool: return b[0].w == 0.0 and b[1].w == 0.0)
+	check(SINGUNG + "as it turns (30 and 55 degrees a second) their boots stay where they are set down, not a millimetre's slide; each man steps after it one foot at a time, never both off the ground, never onto a leg of the stand; no leg is stretched, and when it stands still so do they", slid < 0.001 and both == 0 and steps.min() >= 5 and on.min() > -0.004 and deep < 0.004 and under > 0.05 and stood, {"slid": slid, "both": both, "steps": steps, "off the legs": on, "stretched": deep, "ankle": under, "stood": stood})
+	# ---- the mate: his hand on the gunner's shoulder, the radio at his mouth; then the radio away and the binoculars at his eyes, and back
+	var touch := []
+	for e: float in [-5.0, 22.0, 60.0]:
+		for t: float in [0.0, -75.0, 160.0]: r.turn = t; r.elev = e; run.call(r, 2.5); touch.push_back(snappedf(he.place("wrist.R").distance_to(gu.place("upperarm01.L")), 0.001))
+	r.turn = 0.0; r.elev = 22.0; run.call(r, 2.5); var up := func(n: String) -> Vector3: return he.at(he.bone.head).affine_inverse() * (he.at(he.bone[n]) * he.joint[he.bone[n]])
+	var talk: Vector3 = up.call("radio"); var hang: Vector3 = up.call("bino"); r.spot = Vector3(0.2, 9.0, 24.0); r.glasses = true; run.call(r, 3.5); var look: Vector3 = up.call("bino"); var away: Vector3 = up.call("radio"); var grip := [he.place("wrist.L").distance_to(he.place("bino")), he.place("wrist.R").distance_to(he.place("bino"))]
+	var see := (he.mi.global_transform.basis * (he.at(he.bone.head).basis * Vector3.BACK)).normalized(); var aim := (r.spot - he.place("head")).normalized(); r.glasses = false; run.call(r, 3.5); r.spot = Vector3.INF; var again: Vector3 = up.call("radio"); var brow: Vector3 = he.joint[he.bone["eye.L"]]
+	check(SINGUNG + "the mate's hand rests on the gunner's shoulder at every height and turn (its wrist within 25 mm of the same place by it), his radio at his mouth; told to look for himself he puts it away on his chest and holds his binoculars to his eyes with both hands, looking where he is to; told to stop, he takes the radio up again", touch.max() - touch.min() < 0.025 and touch.max() < 0.30
+		and absf(talk.y - brow.y) < 0.16 and talk.z > brow.z - 0.03 and hang.y < brow.y - 0.25 and look.distance_to(Vector3(0, brow.y, brow.z)) < 0.12 and away.y < brow.y - 0.25 and grip.max() < 0.20 and see.dot(aim) > 0.98 and again.distance_to(talk) < 0.02, {"touch": touch, "radio": [talk, away, again], "binoculars": [hang, look], "eye": brow, "grip": grip, "looks": see.dot(aim)})
+	# ---- alive: he breathes, blinks, talks; and nothing he does tears him, whatever he is told
+	var jaw := func() -> float: return (he.at(he.bone.head).affine_inverse() * he.at(he.bone.jaw)).basis.get_euler().x
+	var lid := func(m: SoldierArt.Rig) -> float: return (m.at(m.bone.head).affine_inverse() * m.at(m.bone["orbicularis03.R"])).basis.get_euler().x
+	var shut := 0.0; var wide := 0.0; var chest := []; run.call(r, 1.0); var quiet := absf(jaw.call()); r.say(1.0)
+	for i in 60 * 9: r.tick(1.0 / 60.0); wide = maxf(wide, jaw.call() if i < 55 else 0.0); shut = maxf(shut, lid.call(gu)); chest.push_back((gu.at(gu.bone.spine02) * (gu.joint[gu.bone.spine02] + Vector3(0, 0.04, 0.12))).z)
+	var torn := 0.0; var arm := [he.joint[he.bone["lowerarm01.R"]].distance_to(he.joint[he.bone["upperarm01.R"]]), he.joint[he.bone["lowerarm01.L"]].distance_to(he.joint[he.bone["upperarm01.L"]])]; var odd := 0; var when := []
+	for i in 60 * 24:
+		if i % 40 == 0: r.aiming = randf() < 0.6; r.glasses = randf() < 0.5; if randf() < 0.2: r.launch().root.free()
+		r.turn += 40.0 * sin(i * 0.011) / 60.0; r.elev = 27.0 + 36.0 * sin(i * 0.017); r.tick(1.0 / 60.0)
+		for m: SoldierArt.Rig in [gu, he]: for v in m.rows: if not v.is_finite() or v.length() > 9.0: odd += 1
+		var x := maxf(absf(he.place("lowerarm01.R").distance_to(he.place("upperarm01.R")) - arm[0]), absf(he.place("lowerarm01.L").distance_to(he.place("upperarm01.L")) - arm[1]))
+		if x > torn: torn = x; when = [snappedf(he.takes, 0.01), snappedf(he.yaw, 1.0), snappedf(he.pitch, 1.0), snappedf(he.jolt, 0.01), snappedf(r.elev, 1.0)]
+	check(SINGUNG + "they breathe, blink and (the mate, told to) talk; and through 24 seconds of whatever they are told, everything at once, no bone goes astray and no arm is stretched by more than 3 mm between two poses", quiet < 0.004 and wide > 0.03 and shut > 0.3 and chest.max() - chest.min() > 0.0008 and odd == 0 and torn < 0.003, [quiet, wide, shut, chest.max() - chest.min(), odd, torn, when])
+	# ---- the round goes
+	r.aiming = true; r.glasses = false; r.turn = 40.0; r.elev = 30.0; r.load_up(true); run.call(r, 3.0); var i_win := (all.singung.get_meta("mats") as PackedStringArray).find("window"); var full: Vector4 = (r.mat.get_shader_parameter("mat_a") as PackedVector4Array)[i_win]; var brace := func() -> Vector2: return Vector2(gu.place("upperarm01.L").y - gu.place("neck01").y, he.place("head").y)
+	var calm: Vector2 = brace.call(); var mouth := r.muzzle(); var go := r.launch()
+	var from := [go.root.get_parent() == root, snappedf(go.root.global_position.distance_to(mouth.origin), 0.01), go.root.global_transform.basis.z.dot(mouth.basis.z), go.flame.visible, r.full, r.kick > 0.005]; var empty: Vector4 = (r.mat.get_shader_parameter("mat_a") as PackedVector4Array)[i_win]; var duck := Vector2.ZERO
+	for i in 60: r.tick(1.0 / 60.0); var b: Vector2 = brace.call() - calm; duck = Vector2(maxf(duck.x, b.x), minf(duck.y, b.y))
+	run.call(r, 1.5); var back: Vector2 = brace.call() - calm; var dir := Vector3(sin(deg_to_rad(40.0)) * cos(deg_to_rad(30.0)), sin(deg_to_rad(30.0)), cos(deg_to_rad(40.0)) * cos(deg_to_rad(30.0))); go.burn(0.0); var dark := not go.flame.visible; r.load_up(true)
+	check(SINGUNG + "launch() gives the round where it leaves the tube, looking as the tube does, its flame lit; the tube jolts and stands empty; the gunner's shoulders go up and his mate ducks, and both are as they were again; load_up() fills it", from[0] and absf(from[1] - 0.80) < 0.02 and from[2] > 0.9999 and from[3] and not from[4] and from[5] and mouth.basis.z.dot(dir) > 0.9999 and empty.x < full.x * 0.3 and r.full and (r.mat.get_shader_parameter("mat_a") as PackedVector4Array)[i_win] == full and duck.x > 0.008 and duck.y < -0.015 and maxf(absf(back.x), absf(back.y)) < 0.005 and dark, [from, duck, back, full, empty]); go.root.free(); r.root.free()
+	# ---- without its crew; and how it is all drawn by two renderers
+	var draw := []; var alone := SA.make(root, Vector3(3, 0.5, 1), 0.6, false); alone.turn = 30.0; alone.tick(0.02); var bare := [alone.gunner == null, alone.helper == null, alone.root.get_child_count(), (alone.gmat.get_shader_parameter("on") as Vector3).z, alone.root.position.y]; alone.root.free()
+	for f: bool in [true, false]:
+		Gfx.fplus = f; VulcanArt._shader = null; MA._shaders.clear(); var a := SA.make(root)
+		for m: Array in [[a.mi, a.stand, a.mat], [a.gunner.mi, a.gunner.stand, a.gunner.mat], [a.helper.mi, a.helper.stand, a.helper.mat]]: draw.push_back([m[0].cast_shadow, m[1].cast_shadow, m[1].layers, "stencil_mode write, compare_always, %d;" % MoonShadow.HAND in (m[2] as ShaderMaterial).shader.code, float((m[2] as ShaderMaterial).get_shader_parameter("eased") if (m[2] as ShaderMaterial).get_shader_parameter("eased") != null else 0.0)])
+		a.root.free()
+	Gfx.fplus = was; VulcanArt._shader = null; MA._shaders.clear(); var way := [GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY, 1 << (MoonShadow.CASTER - 1), true, 0.0]; var web := func(e: float) -> Array: return [GeometryInstance3D.SHADOW_CASTING_SETTING_ON, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, 1 << (Gfx.STAND_IN - 1), false, e]
+	check(SINGUNG + "it can stand without its crew; and all three are drawn as the Vulcan is: bodies that cast nothing, light meshes that cast their shadows (the engine's own on the computer, in the layer of the game's own shadow picture on the web), the game's occlusion not darkening their folds twice", bare == [true, true, 3, 0.0, 0.5] and draw == [way, way, way, web.call(0.6), web.call(0.45), web.call(0.45)], [bare, draw]); root.free()

@@ -24,7 +24,7 @@ const MATS := {
 	"steel": [[0.42, 0.41, 0.39], 0.28, 1.0, 0.1, 0.0, HARD], "brass": [[0.46, 0.31, 0.115], 0.30, 1.0, 0.1, 0.0, HARD], "snap": [[0.050, 0.052, 0.038], 0.36, 0.5, 0.1, 0.0, HARD],
 	"blue": [[0.018, 0.085, 0.40], 0.45, 0.0, 0.0, 0.0, HARD], "white": [[0.60, 0.60, 0.56], 0.55, 0.0, 0.0, 0.0, HARD], "olive": [[0.100, 0.115, 0.055], 0.56, 0.0, 0.5, 0.0, HARD],
 	"lcd": [[0.16, 0.19, 0.15], 0.20, 0.0, 0.0, 0.0, LCD], "lens": [[0.006, 0.009, 0.018], 0.05, 0.0, 0.0, 0.0, HARD], "glass": [[0.02, 0.02, 0.02], 0.05, 0.0, 0.0, 0.0, HARD],
-	"frame": [[0.020, 0.018, 0.022], 0.24, 0.0, 0.0, 0.0, HARD], "lash": [[0.010, 0.008, 0.007], 0.6, 0.0, 0.0, 0.0, HAIR], "skin": [[1.0, 1.0, 1.0], 0.50, 0.0, 1.0, 0.0, SKIN], "eye": [[1.0, 1.0, 1.0], 0.07, 0.0, 0.0, 0.0, EYE]}
+	"frame": [[0.020, 0.018, 0.022], 0.24, 0.0, 0.0, 0.0, HARD], "lash": [[0.010, 0.008, 0.007], 0.6, 0.0, 0.0, 0.0, HAIR], "skin": [[0.84, 0.81, 0.77], 0.50, 0.0, 1.0, 0.0, SKIN], "eye": [[1.0, 1.0, 1.0], 0.07, 0.0, 0.0, 0.0, EYE]}
 
 static var _shaders := {}
 static func mesh(who: String) -> ArrayMesh: return load(DIR + who + ".res")
@@ -33,7 +33,9 @@ static func shade_mesh(who: String) -> ArrayMesh: return load(DIR + who + "_shad
 ## the bones, four to a point, and (the mate's) how the cloth lies when he has his binoculars up (TWO)
 const BONES_GLSL := """
 uniform vec4 bones[129];       // each bone's move from where it lies at rest, three rows of a matrix each
-uniform float two = 0.0;       // how far into his second pose: its folds
+uniform float two = 0.0;       // how far into his second pose: its folds, his fingers
+uniform float hung = 0.0;      // and the strap of his binoculars, on its way with them
+uniform int strap = -1;
 void posed(inout vec3 p, inout vec3 n, ivec4 b, vec4 w) {
 	vec4 r0 = bones[b.x] * w.x; vec4 r1 = bones[b.x + 1] * w.x; vec4 r2 = bones[b.x + 2] * w.x;
 	if (w.y > 0.0) { r0 += bones[b.y] * w.y; r1 += bones[b.y + 1] * w.y; r2 += bones[b.y + 2] * w.y; }
@@ -65,16 +67,16 @@ vec3 lin(vec3 s) { return s * (s * (s * 0.305306011 + 0.682171111) + 0.012522878
 void vertex() {
 	int code = int(CUSTOM0.x + 0.5); mt = code >> 6; ivec4 b = ivec4(CUSTOM0 + 0.5) * 3; b.x = (code & 63) * 3;
 #ifdef TWO
-	VERTEX += CUSTOM2.xyz * two; NORMAL = normalize(mix(NORMAL, CUSTOM3.xyz, two));
+	float w2 = mt == strap ? hung : two; VERTEX += CUSTOM2.xyz * w2; NORMAL = normalize(mix(NORMAL, CUSTOM3.xyz, w2) + NORMAL * 0.01);
 #endif
 	rp = VERTEX; rn = NORMAL; posed(VERTEX, NORMAL, b, CUSTOM1);
 }
 void fragment() {
 	vec4 A = mat_a[mt]; vec4 B = mat_b[mt]; int kind = int(B.w + 0.5); vec3 base = A.rgb; float rough = A.a; float metal = B.x; float spec = 0.5; vec3 emis = vec3(0.0);
-	vec2 ux = dFdx(UV); vec2 uy = dFdy(UV); bool pic = UV.x >= 0.0; vec3 k = COLOR.rgb; vec3 px = dFdx(VERTEX); vec3 py = dFdy(VERTEX); vec3 N = normalize(NORMAL); vec2 s = vec2(0.0);
+	vec2 ux = dFdx(UV); vec2 uy = dFdy(UV); bool pic = UV.x >= 0.0; vec3 k = COLOR.rgb; vec3 px = dFdx(VERTEX); vec3 py = dFdy(VERTEX); vec3 N = normalize(NORMAL); vec2 s = vec2(0.0); if (mt == strap && dot(N, VIEW) < 0.0) N = -N;   // (a strap between two bones far apart can lie inside out)
 	flesh = 0.0; down = B.z;
 	if (kind == 4 || kind == 5) {
-		vec4 q = textureGrad(skin_tex, UV, ux, uy); base = lin(q.rgb); k = vec3(q.a, 0.5, 0.0);
+		vec4 q = textureGrad(skin_tex, UV, ux, uy); base *= lin(q.rgb); k = vec3(q.a, 0.5, 0.0); if (!FRONT_FACING) { base = vec3(0.030, 0.008, 0.007); k.r *= 0.4; }   // (inside his mouth)
 		if (kind == 4) {   // skin: its pores, a shine on the nose and the brow
 			vec4 g = textureGrad(grain_tex, UV * 9.0, ux * 9.0, uy * 9.0); s = (g.rg * 2.0 - 1.0) * 0.30; flesh = 1.0; spec = 0.42;
 			rough = 0.56 - 0.10 * smoothstep(0.35, 0.65, g.a) + 0.10 * (0.5 - q.g); base *= tint;
@@ -131,7 +133,7 @@ void light() {
 """
 const SHADE := """
 shader_type spatial;
-render_mode cull_back, unshaded;
+render_mode cull_disabled, unshaded;
 %s
 void vertex() {
 	vec3 n = vec3(0.0, 1.0, 0.0);
@@ -177,7 +179,7 @@ static func make(parent: Node3D, who: String) -> Rig:
 	var a := PackedVector4Array(); var b := PackedVector4Array()
 	for n: String in m.get_meta("mats"): var q: Array = MATS[n]; var c: Array = q[0]; a.push_back(Vector4(c[0], c[1], c[2], q[1])); b.push_back(Vector4(q[2], q[3], q[4], q[5]))
 	while a.size() < 32: a.push_back(Vector4.ZERO); b.push_back(Vector4.ZERO)
-	r.mat.set_shader_parameter("mat_a", a); r.mat.set_shader_parameter("mat_b", b); var t: PackedFloat32Array = m.get_meta("tile"); r.mat.set_shader_parameter("tile", Vector2(t[0], t[1]))
+	r.mat.set_shader_parameter("mat_a", a); r.mat.set_shader_parameter("mat_b", b); var t: PackedFloat32Array = m.get_meta("tile"); r.mat.set_shader_parameter("tile", Vector2(t[0], t[1])); r.mat.set_shader_parameter("strap", (m.get_meta("mats") as PackedStringArray).find("strap"))
 	for k: String in ["mask", "skin"]: r.mat.set_shader_parameter(k + "_tex", load(DIR + "%s_%s.webp" % [who, k]))
 	for k: String in ["camo", "cloth"]: r.mat.set_shader_parameter(k + "_tex", load(DIR + "%s.webp" % k))
 	r.mat.set_shader_parameter("grain_tex", load(VulcanArt.DIR + "vulcan_grain.webp")); if not Gfx.fplus: r.mat.set_shader_parameter("eased", 0.45)
@@ -192,12 +194,28 @@ static func make(parent: Node3D, who: String) -> Rig:
 
 class Rig:
 	var who := ""; var mi: MeshInstance3D; var mat: ShaderMaterial; var stand: MeshInstance3D; var smat: ShaderMaterial; var glass: ShaderMaterial = null; var mats: Array[ShaderMaterial] = []
-	var rows := PackedVector4Array()
+	var rows := PackedVector4Array()          # where every bone has gone from where it lies at rest (three rows of a matrix each), in the frame that turns with the launcher
+	var bone := {}; var joint := PackedVector3Array(); var tab := {}      # the bones by name, where each turns, and the poses worked out beforehand (tools/singung/moves.py), P3 rows each
+	var limbs: Array[PackedInt32Array] = []   # his arms and then his legs, the left first: two bones above the elbow or knee, two below it, and the hand or foot
+	const P3 := NB * 3
+	const CLIP := 2.125                       # the mate's radio put away and his binoculars up (s)
+	const FACE := -9.17                       # which way he faces as he stands there (degrees)
+	# ---- what he is about: the launcher's rig sets these ----
+	var looks := 0.0       # the gunner: his eye at the sight (0) or over it (1)
+	var takes := 0.0       # the mate: the radio at his mouth (0) .. his binoculars at his eyes (CLIP, s)
+	var yaw := 0.0; var pitch := 8.0          # and where he looks, from the way he faces (degrees)
+	var says := 0.0        # for how long he goes on talking (s)
+	var jolt := 0.0        # ducked, as the round goes (0 .. 1)
+	var calm := 0.0        # his breath held
+	var push := Vector3.ZERO                  # the gunner: how far his shoulder has gone from where the poses have it (his breath, a start); the mate: his hand on it goes along
+	var age := 0.0; var _blink := 1.5; var _shut := 0.0; var _eye := Vector2.ZERO; var _dart := 0.0; var _dip := 0.0; var feet: Feet; var boots := PackedVector4Array([Vector4.ZERO, Vector4.ZERO])     # (boots: where each is on the ground: x, z, which way it points, how far off it)
 
 	func setup(m: Mesh) -> void:
-		rows.resize(NB * 3); var b: PackedFloat32Array = m.get_meta("bind")
-		for i in NB * 3: rows[i] = Vector4(b[i * 4], b[i * 4 + 1], b[i * 4 + 2], b[i * 4 + 3])
-		tell()
+		rows.resize(P3); var b: PackedFloat32Array = m.get_meta("bind"); joint = m.get_meta("joint"); tab = m.get_meta("moves"); var n: PackedStringArray = m.get_meta("bones")
+		for i in n.size(): bone[n[i]] = i
+		for q: Array in [["upperarm", "lowerarm", "wrist"], ["upperleg", "lowerleg", "foot"]]: for e: String in [".L", ".R"]: limbs.push_back(PackedInt32Array([bone[q[0] + "01" + e], bone[q[0] + "02" + e], bone[q[1] + "01" + e], bone[q[1] + "02" + e], bone[q[2] + e]]))
+		for i in P3: rows[i] = Vector4(b[i * 4], b[i * 4 + 1], b[i * 4 + 2], b[i * 4 + 3])
+		feet = Feet.new(); feet.setup(who); tell()
 
 	func tell() -> void:
 		for m: ShaderMaterial in mats: m.set_shader_parameter("bones", rows)
@@ -206,3 +224,115 @@ class Rig:
 	func around(horizon: Color, zenith: Color, ground: Color) -> void:
 		for m: ShaderMaterial in [mat, glass]:
 			if m != null: m.set_shader_parameter("horizon", Vector3(horizon.r, horizon.g, horizon.b)); m.set_shader_parameter("zenith", Vector3(zenith.r, zenith.g, zenith.b)); m.set_shader_parameter("ground", Vector3(ground.r, ground.g, ground.b))
+
+	func at(b: int) -> Transform3D:
+		var x := rows[b * 3]; var y := rows[b * 3 + 1]; var z := rows[b * 3 + 2]; return Transform3D(Vector3(x.x, y.x, z.x), Vector3(x.y, y.y, z.y), Vector3(x.z, y.z, z.z), Vector3(x.w, y.w, z.w))
+	func put(b: int, t: Transform3D) -> void:
+		var s := t.basis; var o := t.origin; rows[b * 3] = Vector4(s.x.x, s.y.x, s.z.x, o.x); rows[b * 3 + 1] = Vector4(s.x.y, s.y.y, s.z.y, o.y); rows[b * 3 + 2] = Vector4(s.x.z, s.y.z, s.z.z, o.z)
+	## where a bone's joint is now, in the world
+	func place(n: String) -> Vector3: var b: int = bone[n]; return mi.global_transform * (at(b) * joint[b])
+
+	# ---- the poses: one between two of a table, and what of another is laid over it ----
+	func _lay(t: PackedVector4Array, i: int, f: float) -> void:
+		var a := i * P3; var b := a + P3 if f > 0.0 else a
+		for k in P3: rows[k] = t[a + k].lerp(t[b + k], f)
+	## + w of (t between i and i + 1, less u's pose o)
+	func _over(t: PackedVector4Array, i: int, f: float, u: PackedVector4Array, o: int, w: float) -> void:
+		if w < 0.002: return
+		var a := i * P3; var b := a + P3 if f > 0.0 else a; var c := o * P3
+		for k in P3: rows[k] += (t[a + k].lerp(t[b + k], f) - u[c + k]) * w
+	## + w of (t's pose where he looks, out of a grid of them, less u's pose o)
+	func _where(t: PackedVector4Array, xs: PackedFloat32Array, ys: PackedFloat32Array, u: PackedVector4Array, o: int, w: float) -> void:
+		if w < 0.002: return
+		var i := _find(xs, yaw); var j := _find(ys, pitch); var f := i - floorf(i); var g := j - floorf(j); var n := xs.size(); var a := (int(j) * n + int(i)) * P3; var dx := P3 if f > 0.0 else 0; var dy := n * P3 if g > 0.0 else 0; var c := o * P3
+		for k in P3: rows[k] += (t[a + k].lerp(t[a + dx + k], f).lerp(t[a + dy + k].lerp(t[a + dx + dy + k], f), g) - u[c + k]) * w
+	static func _find(xs: PackedFloat32Array, x: float) -> float: return clampf((x - xs[0]) / (xs[1] - xs[0]), 0.0, xs.size() - 1.0)
+
+	## he goes on: the launcher's angles (degrees), how fast it turns
+	func work(dt: float, turn: float, rate: float, elev: float) -> void:
+		age += dt; mi.rotation.y = deg_to_rad(turn); stand.rotation.y = mi.rotation.y; var e: PackedFloat32Array = tab.elevs; var x := _find(e, elev); var i := int(x); var f := x - i; var air := _breath()
+		if who == "gunner":
+			_lay(tab.aim, i, f); var was := _shoulder(); _over(tab.breath, i, f, tab.aim, i, air * (1.0 - 0.7 * calm)); _over(tab.up, i, f, tab.aim, i, smoothstep(0.0, 1.0, looks)); _over(tab.flinch, 1, 0.0, tab.flinch, 0, jolt); push = _shoulder() - was
+		else:
+			var step: float = tab.step[0]; var clip: PackedVector4Array = tab.clip; var last := clip.size() / P3 - 1; var c := clampf(takes / step, 0.0, last); var r := 1.0 - smoothstep(0.0, 0.35, takes); var l := smoothstep(CLIP - 0.5, CLIP, takes); var home := _find(e, 22.0)
+			_lay(clip, int(c), c - floorf(c)); _where(tab.glance, tab.yaws, tab.pitches, clip, 0, r); _over(tab.radio, i, f, tab.radio, int(home), r * (1.0 - home + floorf(home))); _over(tab.radio, i, f, tab.radio, int(home) + 1, r * (home - floorf(home))); _over(tab.breath, 1, 0.0, tab.breath, 0, air * r)
+			_where(tab.look, tab.lyaws, tab.lpitches, clip, last, l); _over(tab.breath2, 1, 0.0, tab.breath2, 0, air * l); _over(tab.flinch, 1, 0.0, tab.flinch, 0, jolt * r); _over(tab.flinch2, 1, 0.0, tab.flinch2, 0, jolt * l); for m: ShaderMaterial in [mat, smat]: m.set_shader_parameter("two", smoothstep(0.40, 1.15, takes)); m.set_shader_parameter("hung", smoothstep(0.86, 1.92, takes))
+		_face(dt); _legs(dt, turn, rate); tell()
+
+	func _shoulder() -> Vector3: return (at(bone["upperarm01.L"]) * joint[bone["upperarm01.L"]]).lerp(at(bone.neck01) * joint[bone.neck01], 0.34)
+	func _breath() -> float: var t := fposmod(age / (4.3 if who == "gunner" else 3.7), 1.0); return smoothstep(0.0, 0.42, t) * (1.0 - smoothstep(0.46, 0.92, t))
+
+	## his face: he blinks, looks about, talks (his lids, eyes and jaw go with his head in the poses)
+	func _face(dt: float) -> void:
+		_blink -= dt; if _blink <= 0.0: _blink = randf_range(1.8, 5.5); _shut = 1.0
+		_shut = maxf(_shut - dt / 0.20, 0.0); var lid := maxf(sin(minf(_shut * 1.25, 1.0) * PI), smoothstep(0.1, 0.5, jolt)); _dart -= dt
+		if _dart <= 0.0: _dart = randf_range(0.5, 2.6); _eye = Vector2(randf_range(-0.10, 0.10), randf_range(-0.05, 0.05)) if who != "gunner" or looks > 0.5 else Vector2.ZERO
+		var h := at(bone.head); says = maxf(says - dt, 0.0)
+		for s: String in [".L", ".R"]:
+			var c: Vector3 = joint[bone["eye" + s]]; var shut := maxf(lid, 0.45 * (1.0 - looks)) if s == ".L" and who == "gunner" else lid   # (the gunner's other eye, screwed up a little while he aims)
+			_turn(h, "orbicularis03" + s, c, Vector3(0.40 * shut + _eye.y * 0.6, 0, 0)); _turn(h, "orbicularis04" + s, c, Vector3(-0.08 * shut, 0, 0)); _turn(h, "eye" + s, c, Vector3(_eye.y, _eye.x, 0))
+		var j := 0.0; if says > 0.0: j = (0.030 + 0.030 * sin(age * 23.0) + 0.018 * sin(age * 13.7 + 1.0)) * minf(says * 6.0, 1.0)
+		_turn(h, "jaw", joint[bone.jaw], Vector3(maxf(j, 0.0), 0, 0))
+	func _turn(h: Transform3D, n: String, c: Vector3, a: Vector3) -> void: var q := Basis.from_euler(a); put(bone[n], h * Transform3D(q, c - q * c))
+
+	# ---- his feet: they stay where they stand while the launcher turns, and step after it ----
+	func _legs(dt: float, turn: float, rate: float) -> void:
+		feet.go(deg_to_rad(turn), deg_to_rad(rate), dt); var mate := who != "gunner"; var to: Array[Transform3D] = []; var want := 0.0; var hand := at(limbs[1][4]).translated(push * (1.0 - smoothstep(0.0, 0.2, takes))); var round_ := Basis(Vector3.UP, deg_to_rad(turn))
+		for s in 2:
+			var l := limbs[2 + s]; var b := l[4]; var d := angle_difference(deg_to_rad(turn), feet.at[s]); var q := Basis(Vector3.UP, d); var up := feet.lift(s); var m := Transform3D(q, Vector3.ZERO) * at(b)
+			var a := m * joint[b]; var tip := Basis(m.basis.x.normalized(), 2.4 * up * (1.0 - feet.k[s])); m = Transform3D(tip, a - tip * a + Vector3(0, up, 0)) * m; to.push_back(m)   # (his heel comes up first)
+			a = round_ * a; var z := round_ * m.basis.z; boots[s] = Vector4(a.x, a.z, atan2(z.x, z.z), up)
+			if mate: var h := at(l[0]) * joint[l[0]]; a = m * joint[b]; var far := Vector2(h.x - a.x, h.z - a.z).length(); want = maxf(want, h.y - a.y - sqrt(maxf(feet.reach * feet.reach - far * far, 0.01)))
+		if mate:   # (he gives at the knees for as far as his feet are apart; the hand on the gunner's shoulder stays on it)
+			_dip = maxf(lerpf(_dip, clampf(want, 0.0, 0.12), 1.0 - exp(-dt * 14.0)), want); if _dip > 0.001: for b in NB: rows[b * 3 + 1].w -= _dip
+			if takes < 0.2: _limb(1, hand, 0.0, 1.0)
+		if mate or jolt > 0.01 or looks > 0.0: for i in 2: if not (mate and i == 1 and takes < 0.2): _limb(i, at(limbs[i][4]), 0.0, 1.0)   # (two poses laid over one another: the arms kept as long as they are)
+		for s in 2: _limb(2 + s, to[s], angle_difference(deg_to_rad(turn), feet.at[s]) * 0.5, 0.5)
+
+	## a limb bent anew so that its end lies at `to`: its first bone takes `part` of the turn, its middle keeps to its side (swung about the upright)
+	func _limb(which: int, to: Transform3D, swing: float, part: float) -> void:
+		var l := limbs[which]; var bu := l[0]; var bl := l[2]; var be := l[4]; var a := at(be) * joint[be]; var p0 := at(bu) * joint[bu]
+		for i in 4: var b := l[i]; var m := at(b).basis.orthonormalized(); var t := Transform3D(m, p0 - m * joint[b]); put(b, t); p0 = t * joint[l[i + 1]]   # (each bone a turn and no more, end to end)
+		var mu := at(bu); var ml := at(bl); var h := mu * joint[bu]; var k := ml * joint[bl]; var a2 := to * joint[be]; put(be, to); a = p0
+		if a.distance_squared_to(a2) < 1e-8 and absf(swing) < 1e-4: return
+		var x1 := h.distance_to(k); var x2 := k.distance_to(a); var d := a2 - h; var r := clampf(d.length(), absf(x1 - x2) + 0.01, x1 + x2 - 0.001); d = d.normalized(); var x := (x1 * x1 - x2 * x2 + r * r) / (2.0 * r); var y := sqrt(maxf(x1 * x1 - x * x, 0.0))
+		var n := (a - h).normalized(); var side := (k - h) - n * (k - h).dot(n); if side.length_squared() < 1e-8: return
+		side = side.normalized(); var side2 := Basis(Vector3.UP, swing) * side; side2 = (side2 - d * side2.dot(d)).normalized(); var k2 := h + d * x + side2 * y
+		var q := _frame(k2 - h, side2) * _frame(k - h, side).transposed(); var p := _frame(a2 - k2, side2) * _frame(a - k, side).transposed(); var half := q if part >= 1.0 else Basis(Quaternion.IDENTITY.slerp(q.get_rotation_quaternion(), part))
+		put(l[1], Transform3D(q, h - q * h) * at(l[1])); put(bu, Transform3D(half, h - half * h) * mu); var low := Transform3D(p, k2 - p * k); put(bl, low * ml); put(l[3], low * at(l[3]))
+	static func _frame(y: Vector3, side: Vector3) -> Basis: var v := y.normalized(); var x := (side - v * side.dot(v)).normalized(); return Basis(x, v, x.cross(v))
+
+## two feet round the launcher's post: how far round each has been set down (radians), one stepping at a time after the launcher as it turns
+class Feet:
+	var at := PackedFloat32Array([0, 0]); var from := PackedFloat32Array([0, 0]); var to := PackedFloat32Array([0, 0]); var k := PackedFloat32Array([1, 1]); var high := PackedFloat32Array([0, 0]); var still := 9.0
+	var wide := 0.15; var took := 0.30; var reach := 0.879; var way := []      # way: for each foot, where it stands round the post, and how near a leg of the stand may come to it, behind and before
+	func setup(who: String) -> void:
+		if who == "gunner": wide = 0.21; took = 0.26; way = [[1.292, 0.41, 0.31], [-1.056, 0.44, 0.44]]
+	func lift(i: int) -> float: return 0.0 if k[i] >= 1.0 else high[i] * sin(PI * pow(k[i], 0.8))
+
+	func go(turn: float, rate: float, dt: float) -> void:
+		var up := false
+		for i in 2:
+			if k[i] < 1.0: k[i] = minf(k[i] + dt / took, 1.0); at[i] = from[i] + (to[i] - from[i]) * smoothstep(0.08, 0.92, k[i]); up = up or k[i] < 1.0
+		still = 0.0 if absf(rate) > 0.02 else still + dt
+		if up: return
+		var e := [angle_difference(at[0], turn), angle_difference(at[1], turn)]; var i := 0 if absf(e[0]) >= absf(e[1]) else 1
+		for n in 2:   # (the one that lags the more; and the other, if that one is where it can be)
+			var need := absf(e[i]) > wide or still > 0.30 and absf(e[i]) > 0.03
+			if need:
+				var goal := _clear(i, turn + clampf(rate * (took + 0.12), -wide, wide)); var d := angle_difference(at[i], goal)
+				if absf(d) > 0.02: from[i] = at[i]; to[i] = at[i] + d; k[i] = 0.0; high[i] = 0.045 + _over(i, from[i], to[i]); return
+			i = 1 - i
+	## where a foot may be set down: not on a leg of the stand
+	func _clear(i: int, a: float) -> float:
+		if way.is_empty(): return a
+		for n in 3:
+			var u := angle_difference(way[i][0] + a, TAU / 3.0 * n)
+			if u > -way[i][1] and u < way[i][2]: return a + u + way[i][1] if u + way[i][1] < way[i][2] - u else a + u - way[i][2]
+		return a
+	func _over(i: int, a: float, b: float) -> float:   # how much higher it must go, over a leg of the stand
+		if way.is_empty(): return 0.0
+		for n in 3:
+			var u := angle_difference(way[i][0] + a, TAU / 3.0 * n); var v := angle_difference(way[i][0] + b, TAU / 3.0 * n)
+			if u * v < 0.0 and absf(u) + absf(v) < 2.0: return 0.075 if i == 0 else 0.12
+		return 0.0

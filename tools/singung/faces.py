@@ -61,7 +61,7 @@ def shoot(whos, path, views=((0, 0), (38, 4), (90, 0)), W=520, H=640, samples=40
         put('head', m.V, F[f], T, FT[f], tex('skin', man.CC0 + 'skins/young_asian_male/young_lightskinned_male_diffuse3.png', rough=.48, spec=.35, sss=.25), 2)
         P, t, a, b = man.proxy(man.CC0 + 'eyes/high-poly/high-poly.mhclo', m.V)
         put('eye', P, a, t, b, tex('eye', man.CC0 + 'eyes/materials/brown_eye.png', rough=.08), 1)
-        P, t, a, b = man.proxy(man.CC0 + 'eyebrows/%s/%s.mhclo' % (BROW[w],) * 1 if False else man.CC0 + 'eyebrows/%s/%s.mhclo' % (BROW[w], BROW[w]), m.V)
+        P, t, a, b = man.proxy(man.CC0 + 'eyebrows/%s/%s.mhclo' % (BROW[w], BROW[w]), m.V)
         put('brow', P, a, t, b, tex('brow', man.CC0 + 'eyebrows/%s/%s.png' % (BROW[w], BROW[w]), True, .8, .1))
         P, t, a, b = man.proxy(man.CC0 + 'eyelashes/eyelashes01/eyelashes01.mhclo', m.V)
         put('lash', P, a, t, b, tex('lash', man.CC0 + 'eyelashes/eyelashes01/eyelashes01.png', True, .8, .1))

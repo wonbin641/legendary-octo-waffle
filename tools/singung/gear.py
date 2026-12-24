@@ -450,9 +450,9 @@ def collar(D):
     D.skin(grided(Piece(co, F, 50), M, rcut=0.7), 'camo', W, 'collar')
     # 속에 받쳐 입은 짙은 셔츠의 목
     r = []
-    aa = np.linspace(-np.pi, np.pi, 57)[:-1]
+    aa = np.linspace(-np.pi, np.pi, 97)[:-1]
     Vn = D.V[(D.V[:, 1] > L.neck[1] - 0.09) & (D.V[:, 1] < L.neck[1] + 0.09) & (np.abs(D.V[:, 0]) < 0.13)]
-    for dy, e in ((-0.075, 0.004), (-0.030, 0.0035), (0.002, 0.0030), (0.008, 0.0026), (0.0095, 0.0012), (0.004, 0.0004)):
+    for dy, e in ((-0.075, 0.004), (-0.058, 0.004), (-0.042, 0.0038), (-0.026, 0.0035), (-0.012, 0.0032), (0.002, 0.0030), (0.008, 0.0026), (0.0095, 0.0012), (0.004, 0.0004)):
         cc = L.neck + np.array([0, dy, 0.012 + dy * 0.1])
         nn = unit([0, 1, 0.40])
         d = (Vn - cc) @ nn
@@ -464,7 +464,12 @@ def collar(D):
         dr = np.stack([np.sin(aa), np.zeros(len(aa)), np.cos(aa)], 1)
         dr -= nn * (dr @ nn)[:, None]
         dr /= np.linalg.norm(dr, axis=1, keepdims=True)
-        r.append(cc + dr * (rr + e)[:, None])
+        q = cc + dr * (rr + e)[:, None]
+        if dy < 0:                           # (앞섶이 벌어진 V자에서만 겉으로 나오고, 웃옷이 덮은 데서는 살 밑으로 물러남)
+            w = np.maximum(0.30 * (q[:, 1] - 1.375 * k), 0) + 0.006
+            hid = 1 - (1 - ramp(np.abs(q[:, 0]), w, w + 0.012)) * (q[:, 2] > L.neck[2] + 0.02) * ramp(q[:, 1], 1.358 * k, 1.372 * k)
+            q = q - dr * (hid * (e + np.interp(-dy, [0.012, 0.026, 0.042, 0.058], [0.0035, 0.008, 0.015, 0.022])))[:, None]        # (가슴은 비스듬해서 아래로 갈수록 더 깊이)
+        r.append(q)
     p = grided(loft(r, caps=False, smooth=60), len(aa), ccut=0.7)
     d_, i = cKDTree(D.V).query(p.co, k=4)
     D.skin(p, 'shirt', D.X[i].mean(1), 'shirt')
@@ -1141,7 +1146,7 @@ def frames(D):
     q, n, _ = v.to(D.wrap.at([0.150], [1.150 * k]), 0.0)
     up2 = unit(v.to(D.wrap.at([0.150], [1.22 * k]), 0.0)[0][0] - v.to(D.wrap.at([0.150], [1.10 * k]), 0.0)[0][0])
     n = unit(n[0] - up2 * (n[0] @ up2))
-    stow = mk(q[0] + n * 0.0252 + up2 * 0.012, np.stack([np.cross(up2, n), up2, n], 1))
+    stow = mk(q[0] + n * 0.0252 + up2 * 0.012, np.stack([np.cross(n, up2), up2, -n], 1))           # (앞면이 몸 쪽: 왼손에 쥔 채로 꽂으면 이렇게 됨)
     if D.name == 'radio':
         c, R = hands.radio_at(D.ps, D.G)
         return dict(bino=chest, radio=mk(c, R), stow=stow, chest=chest)

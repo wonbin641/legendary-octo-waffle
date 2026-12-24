@@ -478,6 +478,9 @@ def step_pack(who, O):
     f.loader.exec_module(vb)
     m, q, b = dict(np.load(O + '/mesh.npz')), dict(np.load(O + '/uv.npz')), dict(np.load(O + '/ao.npz'))
     two = len(WHO[who]) > 1
+    # 파일이 잘 눌리게 값을 성기게: 뼈의 몫은 255분의 1(합은 그대로 1). 아래에서 쉬는 자리를 이 몫으로 되짚으므로 자세를 잡은 모양은 그대로
+    w3 = np.round(m['ww'][:, 1:] * 255) / 255
+    m['ww'] = np.column_stack([1 - w3.sum(1), w3])
     see = m['mat'][m['piece']] == MATS.index('glass')          # 안경알: 비쳐 보이므로 따로
     lens = m['tri'][see]
     b['tv'], b['av'] = (np.cumsum(~see) - 1)[b['tv'][~see[b['tv']]]], b['av'][~see[b['tv']]]
@@ -559,7 +562,7 @@ def step_pack(who, O):
         fo.write((np.clip(C[o], 0, 1) * 255 + 0.5).astype(np.uint8).tobytes())
         fo.write(code[o].astype('<f4').tobytes() + ww[o].astype('<f4').tobytes())
         if two:
-            fo.write((P2 - P)[o].astype('<f4').tobytes() + N2[o].astype('<f4').tobytes())
+            fo.write(np.round((P2 - P)[o], 4).astype('<f4').tobytes() + np.round(N2[o], 2).astype('<f4').tobytes())       # (0.1 mm, 0.3도까지: 역시 잘 눌리게)
         turned = lambda x: x.reshape(-1, 3)[:, ::-1].astype('<i4').tobytes()
         fo.write(turned(l0))
         for e, x in zip(FAR, lods):
