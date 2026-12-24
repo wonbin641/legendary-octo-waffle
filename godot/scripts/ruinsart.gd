@@ -4,7 +4,7 @@ class_name RuinsArt
 ## rain on concrete, burnt cars, tanks, the flames, the smoke leaning in the wind, the rain, the sparks on the air.
 ## The solids wear one material (their colours and patterns are the corners' own, as RampartArt's), the patterns by the place.
 
-const PLAIN := 0; const CONC := 1; const STEEL := 2; const CAR := 3; const GLASS := 4; const TOWER := 5; const BRICK := 6; const RUBBLE := 7; const ROAD := 8; const WOOD := 9; const ARMOR := 10; const SACK := 11
+const PLAIN := 0; const CONC := 1; const STEEL := 2; const CAR := 3; const GLASS := 4; const TOWER := 5; const BRICK := 6; const RUBBLE := 7; const ROAD := 8; const WOOD := 9; const ARMOR := 10; const SACK := 11; const TRACK := 12
 const FIRES := 14          # as many fires as the shaders are told of
 ## where the cloud is thin: a cold light through it, from behind him as he comes (the picture's)
 const PATCH := Vector3(-0.42, 0.52, -0.74)
@@ -138,7 +138,7 @@ void fragment() {
 		base = mix(base * (0.7 + 0.5 * c.b), rust, r); metal *= 1.0 - r * 0.8; rough = mix(rough, 0.85, r); h += r * 0.0016 * nk;
 	} else if (pat == 3) {   // a car burnt out: rust, grey where the ash lies, black where it burned longest, and a sheet or two of its paint left (each as wide as a door: in small specks they made granite of it)
 		vec4 c = tri(at * 3.7, n); vec4 e = tri(at * 11.0, n); vec4 z1 = tri(at * 0.13 + 0.4, n); vec4 z2 = tri(at * 0.31 + 0.1, n); float lo = 1.0 - smoothstep(0.25, 0.8, at.y);
-		float left = smoothstep(0.63, 0.675, z1.r * 0.72 + z2.r * 0.2 + c.b * 0.08 - lo * 0.12); float rim = smoothstep(0.53, 0.63, z1.r * 0.72 + z2.r * 0.2 + c.b * 0.08 - lo * 0.12) * (1.0 - left);
+		float pk = z1.r * 0.72 + z2.r * 0.2 - lo * 0.12 + (b.b - 0.5) * 0.1 + (c.b - 0.5) * 0.13 + (e.b - 0.5) * 0.12 * nk; float left = smoothstep(0.63, 0.645, pk); float rim = smoothstep(0.5, 0.63, pk) * (1.0 - left);   // (its edge flaked, and scorched round about)
 		vec3 rust = mix(lin(vec3(0.21, 0.135, 0.1)), lin(vec3(0.37, 0.225, 0.14)), smoothstep(0.3, 0.72, z2.r * 0.5 + b.b * 0.3 + c.b * 0.2)) * (0.86 + 0.28 * e.b);
 		float ash = smoothstep(0.2, 0.9, n.y) * smoothstep(0.35, 0.7, b.b * 0.5 + z2.r * 0.5); rust = mix(rust, lin(vec3(0.34, 0.33, 0.32)) * (0.7 + 0.5 * c.b), max(ash * 0.55, smoothstep(0.6, 0.8, z2.b * 0.4 + a.r * 0.6) * 0.4));
 		float blk = smoothstep(0.42, 0.66, (1.0 - z1.r) * 0.62 + (1.0 - z2.r) * 0.24 + b.b * 0.14 + lo * 0.12);
@@ -153,7 +153,8 @@ void fragment() {
 		base *= 0.75 + (a.b - 0.5) * 0.8 + (b.b - 0.5) * 0.3;
 		float run = smoothstep(0.45, 0.75, texture(noise_tex, vec2(u * 0.12, at.y * 0.01)).b) * side; base *= 1.0 - run * 0.55;
 		base = mix(base, vec3(0.006, 0.008, 0.01) + 0.03 * step(0.75, r), win * smoothstep(0.02, 0.08, r));
-		emis += vec3(1.0, 0.3, 0.06) * win * step(0.978, hash(c + float(grp) * 5.0 + 3.0)) * (0.5 + 0.35 * sin(TIME * 7.0 + r * 40.0)) * 0.5;
+		vec2 fw = vec2((f.x - 0.16) / 0.68, (f.y - 0.22) / 0.64); float fl = textureLod(noise_tex, vec2(fw.x * 0.11 + r, fw.y * 0.07 - TIME * 0.05), 1.0).b * 1.3 + textureLod(noise_tex, vec2(fw.x * 0.29 + r * 3.0, fw.y * 0.17 - TIME * 0.13), 1.0).b * 0.7;   // (what burns in one: high in its middle, licking up)
+		float hot = smoothstep(0.1, 0.62, fl - 0.42 - fw.y * 0.62 - abs(fw.x - 0.5) * 0.5); emis += mix(vec3(0.5, 0.07, 0.012), vec3(1.0, 0.42, 0.09), hot) * win * step(0.978, hash(c + float(grp) * 5.0 + 3.0)) * (0.1 + hot * 0.95) * (0.85 + 0.15 * sin(TIME * 7.0 + r * 40.0));
 		wet = 0.0; rough = 0.9;
 	} else if (pat == 6) {   // brick, with plaster left on it here and there
 		vec2 g = vec2(u, side > 0.5 ? at.y : at.z) / vec2(0.235, 0.075); g.x += 0.5 * mod(floor(g.y), 2.0); vec2 f = fract(g); float r = hash(floor(g));
@@ -179,12 +180,16 @@ void fragment() {
 		float pud = smoothstep(0.5, 0.6, a.b * 0.6 + b.b * 0.4); rough = mix(0.45, 0.06, pud); base *= 1.0 - 0.5 * pud; wet = 1.0 + pud; h += (c.b - 0.5) * 0.003 * (1.0 - pud) * nk;
 	} else if (pat == 9) {   // timber, grey with weather
 		vec4 g = tri(at * vec3(4.2, 0.35, 4.2), n); base *= 0.6 + 0.8 * g.b; h += (g.b - 0.5) * 0.004;
-	} else if (pat == 10) {   // a tank's paint: dust in its corners, worn edges, streaks
-		vec4 c = tri(at * 2.9, n); base *= 0.8 + (b.b - 0.5) * 0.45 + (c.b - 0.5) * 0.3 * nk;
-		float run = smoothstep(0.5, 0.72, texture(noise_tex, vec2(u * 1.3, at.y * 0.07)).b) * side; base = mix(base, base * 0.5, run * 0.7);
-		base = mix(base, lin(vec3(0.24, 0.15, 0.1)), smoothstep(0.62, 0.7, b.b * 0.6 + c.b * 0.4) * 0.6); base = mix(base, vec3(0.012), COLOR.a * smoothstep(0.35, 0.6, a.b)); h += (c.b - 0.5) * 0.002 * nk;
+	} else if (pat == 10) {   // a tank's paint: faded in broad clouds, a long run of the rain here and there, mud up its sides, chips (streaked all over it was a thing of planks)
+		vec4 c = tri(at * 2.9, n); vec4 e = tri(at * 9.0, n); base *= 0.8 + (a.b - 0.5) * 0.9 + (b.b - 0.5) * 0.3 + (c.b - 0.5) * 0.16 * nk;
+		float run = smoothstep(0.58, 0.74, texture(noise_tex, vec2(u * 0.6, at.y * 0.04 + 0.2)).b * 0.8 + b.b * 0.2) * side; base = mix(base, base * vec3(0.5, 0.48, 0.45), run * 0.7);
+		float mud = 1.0 - smoothstep(0.15, 1.3, at.y + (a.b - 0.5) * 2.2 + (b.b - 0.5) * 0.45); base = mix(base, lin(vec3(0.235, 0.2, 0.165)) * (0.85 + 0.3 * c.b), mud * 0.9); rough = mix(rough, 0.92, mud);
+		float chip = smoothstep(0.635, 0.65, b.b * 0.45 + c.b * 0.3 + e.b * 0.15 + a.r * 0.1) * smoothstep(0.5, 0.6, a.r) * nk; base = mix(base, lin(vec3(0.19, 0.13, 0.1)), chip * 0.7);
+		base = mix(base, vec3(0.012), COLOR.a * smoothstep(0.35, 0.6, a.b)); h += (c.b - 0.5) * 0.0012 * nk - chip * 0.0008;
 	} else if (pat == 11) {   // burlap
 		float w = sin(u * 420.0) * sin((at.y + at.z * n.y) * 420.0); base *= 0.8 + (b.b - 0.5) * 0.7 + w * 0.05 * nk; h += w * 0.0008 * nk + (b.b - 0.5) * 0.006; spec = 0.2;
+	} else if (pat == 12) {   // a track's shoes: worn steel and mud, under the skirts where the sky is not seen in them
+		vec4 c = tri(at * 3.7, n); base = mix(base, lin(vec3(0.2, 0.17, 0.14)), smoothstep(0.45, 0.6, c.b * 0.6 + b.b * 0.4) * 0.8) * (0.7 + 0.6 * c.b); wet = 0.12;
 	} else { base *= 0.9 + (b.b - 0.5) * 0.35; }
 	n = normalize(wn); base *= 0.66 + 0.34 * smoothstep(-0.05, 0.5, n.y + 0.6);
 	// the rain on it: what looks up is dark and shines
@@ -352,7 +357,7 @@ vec4 shade(vec2 p, float seed, float k, float fogv) {
 """
 const SMOKE := """
 vec4 shade(vec2 p, float seed, float k, float fogv) {
-	vec2 d = p - 0.5; float n1 = texture(noise_tex, p * 0.33 + vec2(seed * 5.3, seed * 3.1 - ft * 0.012)).b; float n2 = texture(noise_tex, p * 0.95 + seed * 9.0 + n1 * 0.2).b; float n = n1 * 0.62 + n2 * 0.38;
+	vec2 d = p - 0.5; float n1 = texture(noise_tex, p * 0.33 + vec2(seed * 5.3, seed * 3.1 - ft * 0.012)).b; float n2 = texture(noise_tex, p * 0.8 + seed * 9.0 + vec2(n1, -n1) * 0.045).b; float n = n1 * 0.62 + n2 * 0.38;
 	float a = (1.0 - smoothstep(0.12, 1.0, length(d) * 2.0 + (0.5 - n) * 1.5)) * smoothstep(0.0, 0.1, k) * pow(1.0 - k, 1.3) * 0.66;
 	vec3 c = mix(vec3(0.045, 0.048, 0.053), vec3(0.17, 0.18, 0.19), smoothstep(0.3, 0.75, n + d.y * 0.35)); c += vec3(0.6, 0.22, 0.05) * pow(1.0 - k, 7.0) * 0.4;
 	return vec4(mix(air, c, 0.25 + 0.75 * fogv), a);
@@ -602,17 +607,29 @@ static func tank(k: ArtKit, turn := 0.0, dead := false) -> void:
 		across(k, PackedVector2Array([Vector2(-3.85, 1.14), Vector2(-3.85, 1.47), Vector2(2.0, 1.47), Vector2(3.6, 1.2), Vector2(3.6, 1.12)]), 0.66, 0.02, s * 1.52)
 		for i in 7:   # the skirts, a plate to each wheel, hung a little unevenly
 			var z := -3.55 + i * 1.02; k.at(Vector3(s * 1.87, 0, 0), Vector3(0, 0, s * 0.02 * ((i * 7) % 3))); k.slab(-0.025, 0.56 + 0.02 * ((i * 5) % 3), z, 0.025, 1.2, z + 0.99, true); k.pop()
-		# the running gear: the track round its wheels
-		k.paint(Color("24221f"), 0.4, 0.75, STEEL)
+		# the running gear: seven wheels with their tyres, the dark behind them, and the track round it all, shoe by shoe, each with its cleat
+		k.paint(Color("0b0a09"), 0.0, 1.0)
 		var o := PackedVector2Array()
-		for i in 7: var a := PI / 2.0 + PI * i / 6.0; o.push_back(Vector2(-3.35 + cos(a) * 0.44, 0.62 + sin(a) * 0.44))
-		o.push_back(Vector2(-2.7, 0.0)); o.push_back(Vector2(2.55, 0.0))
-		for i in 7: var a := -PI / 2.0 + PI * i / 6.0; o.push_back(Vector2(3.35 + cos(a) * 0.36, 0.7 + sin(a) * 0.36))
-		across(k, o, 0.58, 0.02, s * 1.52)
-		k.paint(c.darkened(0.25), 0.2, 0.7, A)
-		for i in 7: k.at(Vector3(s * 1.78, 0.36, -2.5 + i * 0.83), Vector3(0, 0, PI / 2.0)); k.cyl(0.33, 0.33, 0.06, 14); k.cyl(0.12, 0.1, 0.1, 8); k.pop()
+		for i in 9: var a := PI / 2.0 + PI * i / 8.0; o.push_back(Vector2(-3.35 + cos(a) * 0.4, 0.62 + sin(a) * 0.4))
+		o.push_back(Vector2(-2.7, 0.09)); o.push_back(Vector2(2.55, 0.09))
+		for i in 9: var a := -PI / 2.0 + PI * i / 8.0; o.push_back(Vector2(3.35 + cos(a) * 0.32, 0.7 + sin(a) * 0.32))
+		across(k, o, 0.36, 0.0, s * 1.46); k.paint(Color("37302a"), 0.35, 0.72, TRACK)
+		var walk := 0.0
+		for i in o.size() - 1:   # (its way back over the top is behind the skirts: not made)
+			var a := o[i]; var d := o[i + 1] - a; var l := d.length(); d /= l
+			while walk < l:
+				var p := a + d * walk; k.at(Vector3(s * 1.52, p.y, p.x), Vector3(atan2(-d.y, d.x), 0, 0)); k.slab(-0.29, -0.045, -0.071, 0.29, 0.0, 0.071, true); k.slab(-0.26, -0.082, -0.022, 0.26, -0.045, 0.022, true); k.pop(); walk += 0.162
+			walk -= l
+		for i in 7:
+			k.at(Vector3(s * 1.66, 0.425, -2.5 + i * 0.83), Vector3(0, 0, -s * PI / 2.0)); k.paint(Color("161513"), 0.0, 0.95); k.cyl(0.335, 0.33, 0.1, 20)
+			k.at(Vector3(0, 0.1, 0)); k.paint(c.darkened(0.2), 0.25, 0.7, A); k.cyl(0.255, 0.23, 0.03, 18); k.cyl(0.13, 0.11, 0.075, 10); k.paint(Color("2c2723"), 0.5, 0.6)
+			for j in 8: k.at(Vector3(cos(j * TAU / 8.0) * 0.18, 0.026, sin(j * TAU / 8.0) * 0.18)); k.cyl(0.018, 0.013, 0.018, 5); k.pop()
+			k.pop(); k.pop()
 		k.paint(c, 0.15, 0.65, A, 0, 0.5 if dead else 0.0)
 	for i in 9: k.slab(-1.1, 0.72 + i * 0.07, -3.99, 1.1, 0.755 + i * 0.07, -3.93, true)   # the grille at its back
+	for s: float in [-1.0, 1.0]:   # behind: a bin on each side, its lid, a lamp in its cage, a hook and its shackle
+		k.rbox(Vector3(0.56, 0.24, 0.72), Vector3(s * 1.5, 1.6, -3.34), 0.02, 1); k.rbox(Vector3(0.6, 0.04, 0.76), Vector3(s * 1.5, 1.735, -3.34), 0.012, 1); k.slab(s * 1.5 - 0.05, 1.64, -3.74, s * 1.5 + 0.05, 1.72, -3.7, true)
+		k.rbox(Vector3(0.2, 0.13, 0.09), Vector3(s * 1.0, 1.38, -3.92), 0.015, 1); k.slab(s * 0.62 - 0.05, 0.62, -4.06, s * 0.62 + 0.05, 0.76, -3.86, true); k.at(Vector3(s * 0.62, 0.66, -4.05), Vector3(0, 0, PI / 2.0)); k.torus(0.075, 0.019, 12, 6); k.pop()
 	for s: float in [-0.95, 0.95]: k.slab(s - 0.13, 1.18, 3.55, s + 0.13, 1.34, 3.72); k.slab(s - 0.2, 0.86, 3.86, s - 0.1, 1.0, 4.05, true)
 	k.at(Vector3(0.0, 1.5, 0.95)); k.slab(-0.42, 0.0, -0.3, 0.42, 0.09, 0.42); k.pop()   # the driver's hatch
 	# the turret: flat plates, broad at the front
@@ -628,7 +645,7 @@ static func tank(k: ArtKit, turn := 0.0, dead := false) -> void:
 	k.paint(Color("060606"), 0.0, 1.0); k.push(Transform3D(Basis.IDENTITY, g0 + gd * 5.203)); k.dome(Vector3.ZERO, gd, 0.062, 0.002, 10); k.pop(); k.paint(c, 0.15, 0.65, A, 0, 0.5 if dead else 0.0)
 	k.at(Vector3(0.72, 2.34, -0.35)); k.cyl(0.46, 0.42, 0.2, 14); k.at(Vector3(0, 0.2, 0)); k.cyl(0.3, 0.27, 0.08, 12); k.pop(); k.pop()
 	k.at(Vector3(-0.68, 2.34, -0.4)); k.cyl(0.38, 0.36, 0.1, 14); k.pop(); k.rbox(Vector3(0.36, 0.34, 0.42), Vector3(0.82, 2.48, 0.75), 0.03, 1); k.rbox(Vector3(0.26, 0.24, 0.3), Vector3(-0.72, 2.44, 0.6), 0.03, 1)
-	k.paint(Color("2a2926"), 0.6, 0.5, STEEL)   # its machine gun, the aerials, the smoke launchers, the rack behind
+	k.paint(Color("2f2b27"), 0.6, 0.5)   # its machine gun, the aerials, the smoke launchers, the rack behind
 	bar(k, Vector3(0.72, 2.62, 0.05), Vector3(0.72, 2.92, 0.05), 0.06); k.slab(0.66, 2.86, -0.35, 0.78, 3.0, 0.45, true); bar(k, Vector3(0.72, 2.94, 0.45), Vector3(0.72, 2.95, 1.35), 0.04); k.slab(0.8, 2.82, 0.0, 0.98, 3.0, 0.24, true)
 	for s: float in [-1.0, 1.0]:
 		for i in 6: k.at(Vector3(s * (1.62 + 0.05 * (i % 3)), 2.0 + 0.13 * int(i / 3), 0.86 - 0.14 * (i % 3)), Vector3(0.7, s * 0.5, 0)); k.cyl(0.05, 0.05, 0.2, 7); k.pop()
