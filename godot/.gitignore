@@ -24,3 +24,5 @@
 !art/an2/*.import
 # (다음 버전) and the two drones' likewise
 !art/saetbyol/*.import
+# (다음 버전) and the Singung and its two airmen's
+!art/singung/*.import

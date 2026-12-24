@@ -8,6 +8,7 @@ import numpy as np
 from scipy.ndimage import gaussian_filter1d
 from scipy.spatial import cKDTree
 import cloth
+import flat
 import form
 import hands
 import man
@@ -161,8 +162,22 @@ class Dress:
         s.eye = (s.m.H[s.m.i['eye.L']] + s.m.H[s.m.i['eye.R']]) / 2
 
     # ------------------------------------------------------------ 담기
-    def put(s, co, F, mat, W, smooth=40, tag='', share=None, up=None):
-        s.items.append(dict(p=Piece(co, F, smooth), mat=mat, W=np.asarray(W, np.float32), bone='base', share=share, tag=tag, uv=None))
+    def put(s, co, F, mat, W, smooth=40, tag='', share=None, uvc=None):
+        """uvc: 면마다의 펼친 자리(m)들. 없으면(또는 그 면이 None이면) 그림 없이 점마다의 그늘만."""
+        s.items.append(dict(p=Piece(co, F, smooth), mat=mat, W=np.asarray(W, np.float32), bone='base', share=share, tag=tag, uv=None, uvc=uvc))
+
+    def cloth(s, n):
+        """재단한 옷: 이음매를 따라 나눠 펼친 자리와 함께."""
+        c, f = s.cov[n], uniform.file(s.who, n + '_flat')
+        if not os.path.exists(f) or os.path.getmtime(f) < os.path.getmtime(uniform.file(s.who, n + '_cut')):
+            sp, glue = seams(s, n)
+            uv, g = flat.sheet(sp.V, sp.F, sp.lab, sp.V[:, 1], print, glue)
+            M = sp.M.tocoo()
+            np.savez(f, F=sp.F, uv=uv, r=M.row, c=M.col, d=M.data, n=len(sp.V))
+        z = np.load(f)
+        from scipy.sparse import coo_matrix
+        M = coo_matrix((z['d'], (z['r'], z['c'])), (int(z['n']), len(c.V))).tocsr()
+        s.put(M @ c.x, z['F'].tolist(), 'camo', M @ c.W, 75, n, uvc=z['uv'])
 
     def one(s, b, n):
         W = np.zeros((n, s.nb), np.float32)
@@ -172,15 +187,15 @@ class Dress:
     def rigid(s, p, b, mat, tag='', share=None):
         """쉬는 자세에서 지은 단단한 조각을 뼈 b에."""
         M = s.G[s.m.i[b]]
-        s.put(p.co @ M[:3, :3].T + M[:3, 3], p.faces, mat, s.one(b, len(p.co)), p.smooth, tag, share)
+        s.put(p.co @ M[:3, :3].T + M[:3, 3], p.faces, mat, s.one(b, len(p.co)), p.smooth, tag, share, getattr(p, 'uvc', None))
 
     def skin(s, p, mat, W, tag=''):
-        s.put(s.m.skin(s.G, p.co, W), p.faces, mat, W, p.smooth, tag)
+        s.put(s.m.skin(s.G, p.co, W), p.faces, mat, W, p.smooth, tag, uvc=getattr(p, 'uvc', None))
 
     def on(s, cov, p, rest, h, mat, tag=''):
         """옷의 겉에 붙는 조각: 점마다의 쉬는 자리(rest)와 뜬 높이(h)."""
         x, n, W = s.cov[cov].to(rest, h)
-        s.put(x, p.faces, mat, W, p.smooth, tag)
+        s.put(x, p.faces, mat, W, p.smooth, tag, uvc=getattr(p, 'uvc', None))
 
     # ------------------------------------------------------------ 조끼 위
     def lay(s, p, u0, y0, mat, lift=0.0, tag='', cov='soft', tilt=0.0):
@@ -189,7 +204,7 @@ class Dress:
         x, y = p.co[:, 0] * c - p.co[:, 1] * t, p.co[:, 0] * t + p.co[:, 1] * c
         s.on(cov, p, s.wrap.at(u0 + x, y0 + y), p.co[:, 2] + lift, mat, tag)
 
-    def strip(s, pts, w, mat, lift=0.0015, t=0.0016, cov='soft', tag='', wave=0.0, step=0.010, sew=True):
+    def strip(s, pts, w, mat, lift=0.0015, t=0.0016, cov='soft', tag='web', wave=0.0, step=0.010, arch=0.0):
         """겉을 따라가는 납작한 띠. pts: (s, y) 점들."""
         P = spline(np.c_[np.array(pts, float), np.zeros(len(pts))], step)[:, :2]
         d = np.gradient(P, axis=0)
@@ -200,13 +215,13 @@ class Dress:
         L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]
         for i in range(len(P)):
             for a, b in prof:
-                co.append((*(P[i] + q[i] * a * w), b * t + (wave * (0.5 - 0.5 * math.cos(L[i] / 0.038 * 6.283)) if b > 0.5 else 0)))
+                co.append((*(P[i] + q[i] * a * w), b * t + (wave * (0.5 - 0.5 * math.cos(L[i] / 0.038 * 6.283)) if b > 0.5 else 0) + arch * math.sin(math.pi * L[i] / L[-1]) ** 0.7))
         for i in range(len(P) - 1):
             for j in range(m - 1):
                 F.append((i * m + j, i * m + j + 1, i * m + m + j + 1, i * m + m + j))
         F += [tuple(range(m))[::-1], tuple(range((len(P) - 1) * m, len(P) * m))]
         co = np.array(co)
-        p = Piece(co, F, 35)
+        p = grided(Piece(co, F, 35), m)
         s.on(cov, p, s.wrap.at(co[:, 0], co[:, 1]), co[:, 2] + lift, mat, tag)
 
     def hem(s, cov, w, mat, t=0.0022, keep=None, back=0.004, tag='hem'):
@@ -229,7 +244,68 @@ class Dress:
             m, N = len(sect), len(loop)
             co = np.concatenate([x + q * a + n * b for a, b in sect]).reshape(m, N, 3).transpose(1, 0, 2).reshape(-1, 3)
             F = [(i * m + j, i * m + j + 1, ((i + 1) % N) * m + j + 1, ((i + 1) % N) * m + j) for i in range(N) for j in range(m - 1)]
-            s.put(co, F, mat, np.repeat(c.W[loop], m, 0), 50, tag)
+            s.put(co, F, mat, np.repeat(c.W[loop], m, 0), 50, tag, uvc=flat.grid(Piece(co, F), m))
+
+
+def grided(p, m, **k):
+    p.uvc = flat.grid(p, m, **k)
+    return p
+
+
+def softly(p):
+    p.uvc = flat.soft(p)
+    return p
+
+
+def sleeve(L, e):
+    """팔의 축에서 잰 (따라간 길이, 앞뒤, 위아래, 거리)를 내는 함수."""
+    a, b, w = L.sho[e], L.elb[e], L.wri[e]
+    d0, d1 = unit(b - a), unit(w - b)
+    def f(p):
+        t0, t1 = (p - a) @ d0, (p - b) @ d1
+        m = ramp(t1, -0.04, 0.04)[:, None]
+        q = (p - a - np.outer(t0, d0)) * (1 - m) + (p - b - np.outer(t1, d1)) * m
+        d = d0 * (1 - m) + d1 * m
+        u = np.array([0, 1.0, 0]) - d * d[:, 1:2]
+        u /= np.linalg.norm(u, axis=1, keepdims=True)
+        v = np.cross(d, u)
+        return t0, (q * v).sum(1), (q * u).sum(1), np.linalg.norm(q, axis=1)
+    return f
+
+
+def seams(D, n):
+    """옷의 이음매: (나눈 면, 붙여 둘 곳)."""
+    c, L, k = D.cov[n], D.L, D.k
+    s = flat.Split(c.V, c.F)
+    if n == 'jacket':
+        labs = [0]
+        T = {e: sleeve(L, e) for e in ('.L', '.R')}
+        for e, sx in (('.L', 1), ('.R', -1)):
+            def hole(p):
+                t, _, _, r = T[e](p)
+                return np.where(p[:, 0] * sx > 0.05, np.minimum(t - 0.022, 0.5 * (0.118 * k - r)), -0.05)
+            s.by(hole, [0])
+            labs.append(s.lab.max())
+        for e, l in zip(('.L', '.R'), labs[1:]):
+            s.by(lambda p: T[e](p)[1], [l])
+        s.by(lambda p: p[:, 2] + 0.004, [0])   # 옆선과 어깨선
+        s.by(lambda p: p[:, 0] - 0.002, [s.lab.max()])
+        def glue(p):                           # 소매는 밑에서만 갈림
+            o = np.zeros(len(p), bool)
+            for e, sx in (('.L', 1), ('.R', -1)):
+                t, _, u, r = T[e](p)
+                o |= (p[:, 0] * sx > 0.05) & (np.minimum(t - 0.026, 0.5 * (0.114 * k - r)) > 0) & (u > 0)
+            return o
+        return s, glue
+    if n == 'trousers':
+        s.by(lambda p: p[:, 0])
+        y = np.array([L.ank['.L'][1], L.knee['.L'][1], L.hip['.L'][1], 1.2])
+        z = np.array([L.ank['.L'][2], L.knee['.L'][2], L.hip['.L'][2], 0.0]) - 0.006
+        s.by(lambda p: p[:, 2] - np.interp(p[:, 1], y, z))
+        return s, None
+    s.by(lambda p: p[:, 2] + 0.010)
+    s.by(lambda p: p[:, 0], [s.lab.max()])
+    return s, None
 
 
 def loops(F):
@@ -265,7 +341,7 @@ def pillow(w, h, d, nx=22, ny=22, p=5.0, bulge=0.35, seed=1, crease=0.0016, floo
     co[:, 0] += wob(co, 0.05, seed + 5) * 0.0012
     co[:, 1] += wob(co, 0.05, seed + 6) * 0.0012
     F = [((i * (ny + 1) + j), ((i + 1) * (ny + 1) + j), ((i + 1) * (ny + 1) + j + 1), (i * (ny + 1) + j + 1)) for i in range(nx) for j in range(ny)]
-    return Piece(co, F, 60)
+    return softly(Piece(co, F, 60))
 
 
 def flapped(D, u, y, w, h, d, cover=0.45, round_=0.5, trim='web', mat='camo', snap=True, seed=1, strap=False, tilt=0.0):
@@ -291,7 +367,7 @@ def flapped(D, u, y, w, h, d, cover=0.45, round_=0.5, trim='web', mat='camo', sn
     m = len(rows)
     F = [(i * m + j, i * m + j + 1, (i + 1) * m + j + 1, (i + 1) * m + j) for i in range(n) for j in range(m - 1)]
     co = np.array(co)
-    p = Piece(co, F, 60)
+    p = softly(Piece(co, F, 60))
     D.lay(p, u, y, mat, 0.0006, 'flap', tilt=tilt)
     # 덮개의 두께와 테두리 띠
     b = np.array([co[i * m + m - 1] for i in range(n + 1)])
@@ -299,6 +375,7 @@ def flapped(D, u, y, w, h, d, cover=0.45, round_=0.5, trim='web', mat='camo', sn
     path = np.vstack([side(0)[::1], b[1:-1], side(n)[::-1]])
     path = path[np.r_[True, np.linalg.norm(np.diff(path, axis=0), axis=1) > 1e-5]]
     t = sweep(path + [0, 0, 0.0002], [(-0.0060, 0.0014), (-0.0056, 0.0022), (0.0014, 0.0022), (0.0024, 0.0008), (0.0024, -0.0016), (0.0010, -0.0024)], up=(0, 0, 1), smooth=50)
+    grided(t, 6)
     D.lay(t, u, y, trim, 0.0008, 'trim', tilt=tilt)
     if snap:
         c = np.array([0.0, edge(0) + 0.015])
@@ -309,7 +386,7 @@ def flapped(D, u, y, w, h, d, cover=0.45, round_=0.5, trim='web', mat='camo', sn
         for sx in (-1, 1):
             x = sx * w * 0.27
             pp = [(x, T - 0.004, 0.0045), (x, T - 0.030, float(zed(np.array(x), T - 0.030)) + 0.002), (x, 0.0, float(zed(np.array(x), 0.0)) + 0.002), (x, -h * 0.34, d * 0.96 + 0.002)]
-            D.lay(sweep(spline(pp, 0.008), rrect(0.0200, 0.0018, 0.0006, 2), up=(0, 0, 1), smooth=40), u, y, trim, 0.0008, 'strap', tilt=tilt)
+            D.lay(grided(sweep(spline(pp, 0.008), rrect(0.0200, 0.0018, 0.0006, 2), up=(0, 0, 1), smooth=40), len(rrect(0.0200, 0.0018, 0.0006, 2))), u, y, trim, 0.0008, 'strap', tilt=tilt)
             D.lay(buckle().at(x, -h * 0.10, d + 0.0045), u, y, 'plastic', 0.0008, 'buckle', tilt=tilt)
 
 
@@ -370,7 +447,7 @@ def collar(D):
     F += [tuple(range(M)), tuple(range((N - 1) * M, N * M))[::-1]]
     # 뼈 무게: 깃 밑의 웃옷에서
     _, _, W = c.to(np.repeat(base, M, 0))
-    D.skin(Piece(co, F, 50), 'camo', W, 'collar')
+    D.skin(grided(Piece(co, F, 50), M, rcut=0.7), 'camo', W, 'collar')
     # 속에 받쳐 입은 짙은 셔츠의 목
     r = []
     aa = np.linspace(-np.pi, np.pi, 57)[:-1]
@@ -388,7 +465,7 @@ def collar(D):
         dr -= nn * (dr @ nn)[:, None]
         dr /= np.linalg.norm(dr, axis=1, keepdims=True)
         r.append(cc + dr * (rr + e)[:, None])
-    p = loft(r, caps=False, smooth=60)
+    p = grided(loft(r, caps=False, smooth=60), len(aa), ccut=0.7)
     d_, i = cKDTree(D.V).query(p.co, k=4)
     D.skin(p, 'shirt', D.X[i].mean(1), 'shirt')
 
@@ -441,16 +518,24 @@ def helmet(D):
     F = [(0, 1 + ((i + 1) % nt) * nf, 1 + i * nf) for i in range(nt)]
     at = lambda i, j: 1 + (i % nt) * nf + j if j < nf else 1 + nt * nf + (j - nf) * nt + (i % nt)
     F += [(at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)) for i in range(nt) for j in range(nf + 4)]
+    rim_ = np.array([len(q) == 4 and min(q) > 0 and (q[2] > nt * nf) for q in F])
     p = Piece(place(np.vstack(co)), [q[::-1] for q in F], 70)
     if signed(p) < 0:
         p.faces = [q[::-1] for q in p.faces]
+    T3 = np.array([(q[0], q[i], q[i + 1]) for q in p.faces for i in range(1, len(q) - 1)])
+    sp = flat.Split(p.co, T3)                 # 덮개는 가운데 폭과 두 옆폭으로 재단
+    sp.lab = np.concatenate([[int(r)] * (len(q) - 2) for r, q in zip(rim_, p.faces)])
+    sp.by(lambda q: np.abs(q[:, 0]) - 0.050, [0, 1])
+    uv, _ = flat.sheet(sp.V, sp.F, sp.lab, sp.V[:, 1])
+    p = Piece(sp.V, sp.F.tolist(), 70)
+    p.uvc = uv
     D.rigid(p, 'head', 'camo', 'helmet')
     # 두른 띠
     rows = []
     for ff, g in ((0.705, 0.0022), (0.708, 0.0042), (0.725, 0.0050), (0.765, 0.0050), (0.782, 0.0042), (0.785, 0.0022)):
         q, _ = surf(tt, np.full(nt, ff), g)
         rows.append(place(q))
-    D.rigid(loft(rows, caps=False, smooth=40), 'head', 'webcamo', 'band')
+    D.rigid(grided(loft(rows, caps=False, smooth=40), nt), 'head', 'webcamo', 'band')
     # 앞의 작은 파란 표
     q0, n0 = surf(np.array([0.10]), np.array([0.60]), 0.0036)
     x_ = unit(np.cross([0, 1, 0], n0[0]))
@@ -530,7 +615,7 @@ def ribbon(q, n, w, t, W=None):
     co = np.stack([q + s * a * w + n * b * t for a, b in sec], 1).reshape(-1, 3)
     F = [(i * m + j, i * m + (j + 1) % m, (i + 1) * m + (j + 1) % m, (i + 1) * m + j) for i in range(len(q) - 1) for j in range(m)]
     F += [tuple(range(m))[::-1], tuple(range((len(q) - 1) * m, len(q) * m))]
-    return Piece(co, F, 40)
+    return grided(Piece(co, F, 40), m)
 
 
 def glasses(D):
@@ -605,7 +690,36 @@ def hand_faces(D, e, above):
     sx = 1 if e == '.L' else -1
     V = D.V
     k = ((V - c) @ d > -above) & (np.linalg.norm(V - c, axis=1) < 0.25) & (V[:, 0] * sx > 0.25)
-    return D.bodyF[k[D.bodyF].all(1)]
+    return k[D.bodyF].all(1)
+
+
+def mapped(D, k):
+    """몸의 면(고른 것)과 그 그림 자리: (점, 면, 무게, 면마다의 자리(바탕 그림의 0..1))."""
+    _, T, _, FT, G = man.read()
+    F, f = D.bodyF[k], T[FT[np.array(G['body'])[k]]]
+    uv = [f[i][[g.index(a) for a in dict.fromkeys(g)]] for i, g in enumerate(F.tolist())]
+    return (*compact(D.V, F.tolist(), D.X), uv)
+
+
+def finer(V, F, W, uv, n=1):
+    """subdivide와 함께 그림 자리도 나눔."""
+    for _ in range(n):
+        V, F2, W = subdivide(V, F, W, 1)
+        o = []
+        for u in uv:
+            m = len(u)
+            c = u.mean(0)
+            o += [np.array([u[j], (u[j] + u[(j + 1) % m]) / 2, c, (u[j - 1] + u[j]) / 2]) for j in range(m)]
+        F, uv = F2, o
+    return V, F, W, uv
+
+
+def metric(V, F, uv):
+    """그림 자리를 m로(넓이가 같게)."""
+    a = lambda P, f: 0.5 * np.linalg.norm(sum(np.cross(P[f[i]] - P[f[0]], P[f[i + 1]] - P[f[0]]) for i in range(1, len(f) - 1)))
+    A = sum(a(V, f) for f in F)
+    B = sum(a(np.c_[u, np.zeros(len(u))], range(len(u))) for u in uv)
+    return [u * (A / B) ** 0.5 for u in uv]
 
 
 def subdivide(V, F, W, n=1):
@@ -670,18 +784,20 @@ def compact(V, F, W):
 
 def gloves(D):
     for e, mat in (('.R', 'glove'), ('.L', 'glove2')):
-        V, F, W = compact(D.V, hand_faces(D, e, 0.034).tolist(), D.X)
+        V, F, W, uv = mapped(D, hand_faces(D, e, 0.034))
         T = cloth.tris(np.array([f if len(f) == 4 else (*f, f[2]) for f in F]))
         n = vnormals(V, T)
         c, x, y, d = forearm(D, e, 0.0)
         t = (V - c) @ d
         k = Cloth(V, T)
         V2 = k.smooth(V, 2, 0.35) + n * (0.0017 + 0.0012 * ramp(-t, -0.03, 0.01))[:, None]
-        V2, F2, W2 = subdivide(V2, F, W, 1)
+        V2, F2, W2, uv = finer(V2, F, W, uv, 1)
         nn = wob(V2, 0.018, 3) * 0.0004 + wob(V2, 0.035, 5) * 0.0005
         tt = cloth.tris(np.array([f if len(f) == 4 else (*f, f[2]) for f in F2]))
         V2 = V2 + vnormals(V2, tt) * nn[:, None]
-        D.skin(Piece(V2, F2, 70), mat, W2, 'glove')
+        p = Piece(V2, F2, 70)
+        p.uvc = metric(V2, F2, uv)
+        D.skin(p, mat, W2, 'glove')
         # 손목의 여밈: 조금 부푼 띠와 찍찍이
         j = (np.abs((D.V - (c - d * 0.022)) @ d) < 0.010) & (np.linalg.norm(D.V - c, axis=1) < 0.06)
         q = D.V[j] - (c - d * 0.022)
@@ -694,7 +810,7 @@ def gloves(D):
         for w, h in ((-0.0170, 0.0012), (-0.0175, 0.0040), (-0.0150, 0.0050), (-0.0060, 0.0046), (0.0060, 0.0050), (0.0110, 0.0046), (0.0125, 0.0025)):
             rr = r + h + 0.0004 * np.sin(t_ * 14) * (abs(w) < 0.016)
             rows.append(c - d * 0.022 + np.stack([np.sin(t_) * rr, np.cos(t_) * rr, np.full(len(t_), w)], 1) @ R.T)
-        D.rigid(loft(rows, caps=False, smooth=45), 'lowerarm02' + e, mat, 'cuff')
+        D.rigid(grided(loft(rows, caps=False, smooth=45), len(t_)), 'lowerarm02' + e, mat, 'glovecuff')
         up = float(np.interp(0, t_, r))
         F_ = np.stack([x, d, y], 1)
         D.rigid(prism(rrect(0.026, 0.020, 0.004, 3), 0.0022, b=0.0006, axis='z').mat3(F_ if np.linalg.det(F_) > 0 else np.stack([-x, d, y], 1)).at(*(c - d * 0.022 + y * (up + 0.0058))), 'lowerarm02' + e, 'black', 'velcro')
@@ -723,7 +839,10 @@ def boots(D):
         cr = 0.0012 * np.sin((V[:, 1] * 0.9 - u * 0.55) / 0.0115 * 2.2 + 1.2 * wob(V, 0.05, 4)) * np.exp(-((V[:, 1] - 0.115) / 0.040) ** 2) * ramp(u, -0.03, 0.03)
         cr2 = 0.0010 * np.sin(u / 0.0105 * 2.4 + wob(V, 0.04, 8)) * np.exp(-((u - 0.082) / 0.016) ** 2) * ramp(V[:, 1], 0.035, 0.055)
         V = V + n * (cap * 0.0014 + heel * 0.0014 + cr + cr2 + 0.0005 * wob(V, 0.03, 7))[:, None]
-        D.skin(Piece(V, F.tolist(), 60), 'leather', W, 'boot')
+        sp = flat.Split(z['V'], F).by(lambda q: (q - a) @ s_)
+        p = Piece(sp(V), sp.F.tolist(), 60)
+        p.uvc, _ = flat.sheet(sp.V, sp.F, sp.lab, sp.V[:, 1])
+        D.skin(p, 'leather', sp(W), 'boot')
         # 목 위의 두툼한 테
         l = max(loops(F), key=lambda q: V[q][:, 1].mean())
         x = V[l]
@@ -758,10 +877,11 @@ def boots(D):
             rows.append(world(pp, y + (arch(pp) if y < -0.02 else 0)))
         sole = loft(rows, caps=False, smooth=30)
         F_ = sole.faces + [tuple(range(len(sole.co) - len(ring_), len(sole.co)))]
-        sole = Piece(sole.co, F_, 30)
+        sole = grided(Piece(sole.co, F_, 30), len(ring_))
         b = 'foot' + e
         if signed(sole) < 0:
             sole.faces = [g[::-1] for g in sole.faces]
+            grided(sole, len(ring_))
         D.rigid(sole, b, 'sole', 'sole')
         # 끈: 앞 가운데를 따라 오르며 엇갈림
         cov = Cover(z['V'], F, V, W)
@@ -784,7 +904,7 @@ def boots(D):
         pc = Piece(x, F9, 60)
         if np.cross(x[1] - x[0], x[9] - x[0]) @ nn[0] < 0:
             pc.faces = [g[::-1] for g in pc.faces]
-        D.skin(pc, 'leather', w_, 'tongue')
+        D.skin(grided(pc, 9), 'leather', w_, 'tongue')
         L_, _, _ = onboot(mid + s_ * 0.0165, 0.0022)
         R_, nm, wm = onboot(mid - s_ * 0.0165, 0.0022)
         for g in (1, -1):                      # 끈이 꿰이는 가죽 단
@@ -813,8 +933,7 @@ def vest(D):
     t = np.load(uniform.file(D.who, 'torso'))
     D.wrap = Wrap(t['V'], t['F'], 0.90 * k, 1.36 * k)
     half = lambda y: D.wrap.half(y * k)
-    v = D.cov['vest']
-    D.put(v.x, v.F.tolist(), 'camo', v.W, 70, 'vest')
+    D.cloth('vest')
     D.hem('vest', 0.0145, 'web')
     # 앞 가운데의 지퍼: 두 띠, 이, 손잡이
     for sx in (1, -1):
@@ -847,19 +966,18 @@ def vest(D):
         u, y, w_, d_, h_ = 0.150, 1.135 * k, 0.0700, 0.0440, 0.0900
         o = rrect(w_, d_, 0.010, 4)
         i = rrect(w_ - 0.0050, d_ - 0.0050, 0.008, 4)
-        rows = [[(a, -h_ / 2 + 0.002 * (q < 1), b * q2 + d_ / 2 + 0.002) if q2 else (0, 0, 0) for a, b in o] for q, q2 in ((1, 1),)]
         rows = [[(a * 0.96, -h_ / 2, b * 0.94 + d_ / 2 + 0.003) for a, b in o], [(a, -h_ / 2 + 0.005, b + d_ / 2 + 0.003) for a, b in o], [(a * 1.01, 0.0, b * 1.02 + d_ / 2 + 0.003) for a, b in o], [(a, h_ / 2, b + d_ / 2 + 0.003) for a, b in o],
                 [(a, h_ / 2 + 0.0012, b + d_ / 2 + 0.003) for a, b in i], [(a, h_ / 2 - 0.004, b + d_ / 2 + 0.003) for a, b in i], [(a * 0.97, -h_ / 2 + 0.006, b * 0.96 + d_ / 2 + 0.003) for a, b in i]]
         q = loft(rows, caps=True, smooth=45)
         if signed(q) < 0:
             q.faces = [f[::-1] for f in q.faces]
+        grided(q, len(o))
         D.lay(q, u, y, 'camo', 0.0, 'holster')
         t = [(-w_ / 2 * 1.02, h_ / 2 - 0.010, 0.003), (-w_ / 2 * 1.03, h_ / 2 - 0.010, d_ * 0.75), (-w_ / 2 * 0.75, h_ / 2 - 0.010, d_ + 0.0050), (w_ / 2 * 0.75, h_ / 2 - 0.010, d_ + 0.0050), (w_ / 2 * 1.03, h_ / 2 - 0.010, d_ * 0.75), (w_ / 2 * 1.02, h_ / 2 - 0.010, 0.003)]
-        D.lay(sweep(corner(t, 0.008) if False else spline(np.array(t), 0.005), rrect(0.0022, 0.0190, 0.0006, 2), up=(0, 1, 0), smooth=45), u, y, 'web', 0.0, 'holsterband')
+        D.lay(sweep(spline(np.array(t), 0.005), rrect(0.0022, 0.0190, 0.0006, 2), up=(0, 1, 0), smooth=45), u, y, 'web', 0.0, 'holsterband')
     # 등 위의 손잡이 고리와 물주머니 자리의 그물 판
     h = half(1.30)
-    D.strip([(h - 0.050, 1.318 * k), (h - 0.018, 1.332 * k), (h - 0.0005, 1.334 * k)], 0.0240, 'web', 0.0060, 0.0026, 'vest')
-    D.strip([(-h + 0.050, 1.318 * k), (-h + 0.018, 1.332 * k), (-h + 0.0005, 1.334 * k)], 0.0240, 'web', 0.0060, 0.0026, 'vest')
+    D.strip([(h - 0.052, 1.314 * k), (h - 0.024, 1.327 * k), (h, 1.331 * k), (h + 0.024, 1.327 * k), (h + 0.052, 1.314 * k)], 0.0240, 'web', 0.0012, 0.0026, 'soft', arch=0.0120)
     D.lay(pillow(0.215, 0.105, 0.0065, 24, 14, 7.0, 0.1, 21, 0.0008), half(1.22) * 0.999, 1.215 * k, 'mesh', 0.0006, 'net')
     if g:                                     # 붉은 끈과 고리쇠
         u, y = 0.150, 1.150 * k
@@ -876,7 +994,8 @@ def vest(D):
         x, n_, W = D.cov['vest'].to(q, 0.0034)
         for j in range(3):
             x[:, j] = gaussian_filter1d(x[:, j], 1.5, mode='nearest')
-        D.put(*(lambda r: (r.co, r.faces))(ribbon(x, n_, 0.0400, 0.0030)), 'web', np.repeat(W, 6, 0), 40, 'shoulder')
+        r = ribbon(x, n_, 0.0400, 0.0030)
+        D.put(r.co, r.faces, 'web', np.repeat(W, 6, 0), 40, 'shoulder', uvc=r.uvc)
         i = len(q) // 4
         D.put(*(lambda r: (r.co, r.faces))(sweep(np.array([x[i] + n_[i] * 0.003 + np.cross(n_[i], unit(x[i + 1] - x[i])) * a + unit(x[i + 1] - x[i]) * b for a, b in ((-0.014, 0.0), (0.014, 0.0), (0.014, -0.012), (0.006, -0.020), (-0.006, -0.020), (-0.014, -0.012))]), circle(0.0016, 7), closed=True, smooth=60)), 'steel_dark', np.repeat(W[i:i + 1], 42, 0), 60, 'dring')
 
@@ -885,22 +1004,31 @@ def patches(D):
     """군복의 덧댄 것: 소매 주머니와 그 덮개, 팔꿈치와 무릎의 덧천, 허벅지 주머니, 소맷부리."""
     c = D.cov['jacket']
     ta, on = D.L.arm(c.V)
-    def lift(cov, keep, h, mat, tag, hw=0.0088):
+    def lift(cov, keep, h, mat, tag, hw=0.0088, seam=None, glue=None):
         V, F = cloth.clip(cov.V, cov.F, keep, hw)
         V, F = cloth.big(V, F)
+        sp = flat.Split(V, F)
+        if seam:
+            sp.by(seam)
+        V, F = sp.V, sp.F
+        uv, _ = flat.sheet(V, F, sp.lab, V[:, 1], None, glue)
         x, n, W = cov.to(V, 0.0)
-        e = np.unique(np.concatenate(loops(F))) if loops(F) else np.zeros(0, int)
-        x1 = x + n * h
-        N = len(V)
-        FF = [tuple(f) for f in F.tolist()]
-        co, WW = [x1], [W]
+        FF, uvc = [tuple(f) for f in F.tolist()], list(uv)
+        at = {(int(F[i, j]), int(F[i, (j + 1) % 3])): (uv[i, j], uv[i, (j + 1) % 3]) for i in range(len(F)) for j in range(3)}
+        co, WW = [x + n * h], [W]
         for l in loops(F):                    # 옆을 내려 닫음
             b = sum(len(a) for a in co)
             co.append(x[l] - n[l] * 0.0006)
             WW.append(W[l])
             m = len(l)
-            FF += [(int(l[(i + 1) % m]), int(l[i]), b + i, b + (i + 1) % m) for i in range(m)]
-        D.put(np.vstack(co), FF, mat, np.vstack(WW), 45, tag)
+            for i in range(m):
+                p, q = int(l[i]), int(l[(i + 1) % m])
+                FF.append((q, p, b + i, b + (i + 1) % m))
+                u, v = at[p, q]
+                d = v - u
+                o = np.array([d[1], -d[0]]) / max(np.linalg.norm(d), 1e-9) * (h + 0.0006)
+                uvc.append(np.array([v, u, u + o, v + o]))
+        D.put(np.vstack(co), FF, mat, np.vstack(WW), 45, tag, uvc=uvc)
     for e, sx in (('.L', 1), ('.R', -1)):
         a, b, w = D.L.sho[e], D.L.elb[e], D.L.wri[e]
         d = unit(b - a)
@@ -917,7 +1045,8 @@ def patches(D):
         lift(c, lambda p: pocket(p, 0.066, 0.066 + 0.046, 0.055), 0.0046, 'camo', 'armflap')
         # 소맷부리
         dw = unit(w - b)
-        lift(c, lambda p: np.where((p[:, 0] * sx > 0.2), -0.030 - (p - w) @ dw, 0.05), 0.0014, 'camo', 'cuff')
+        f = sleeve(D.L, e)
+        lift(c, lambda p: np.where((p[:, 0] * sx > 0.2), -0.030 - (p - w) @ dw, 0.05), 0.0014, 'camo', 'cuff', 0.0088, lambda p: f(p)[1], lambda p: f(p)[2] > 0)
         # 팔꿈치
         back = unit(-(unit(w - b) - d) * 1.0)
         def elbow(p):
@@ -956,7 +1085,7 @@ def radio():
         a = i * math.pi / 6
         b.add(box(0.0014, 0.0120, 0.0010, 0.0002).rot('y', math.degrees(a)).at(-0.0130 + 0.0086 * math.sin(a), 0.0690, 0.0086 * math.cos(a)), 'black', share='kn')
     b.add(cyl(0.0050, 0.0080, 'y', 0.0010, 18).at(0.0025, 0.0655, 0.0), 'red')
-    b.add(lathe([(0.0068, 0.060), (0.0068, 0.0720), (0.0060, 0.0750), (0.0052, 0.0780), (0.0050, 0.1500), (0.0036, 0.1540), (0, 0.1550)], 20, 'y').at(0.0190, 0, 0), 'rubber')
+    b.add(lathe([(0.0068, 0.060), (0.0068, 0.0720), (0.0060, 0.0750), (0.0054, 0.0780), (0.0051, 0.0900), (0.0038, 0.0945), (0, 0.0955)], 20, 'y').at(0.0190, 0, 0), 'rubber')
     b.add(prism(rrect(0.0300, 0.0110, 0.0040, 3), 0.0040, b=0.0010, axis='x').at(-0.0302, 0.0080, 0.0), 'rubber')
     b.add(prism(rrect(0.0420, 0.0700, 0.0040, 3), 0.0030, b=0.0010, axis='z').at(0, -0.0100, -0.0185), 'black')
     b.add(sweep([(0.0, 0.040, -0.0195), (0.0, 0.034, -0.0265), (0.0, 0.000, -0.0275), (0.0, -0.030, -0.0225)], rrect(0.0170, 0.0022, 0.0008, 2), up=(0, 0, 1), smooth=50), 'steel_dark')
@@ -1028,7 +1157,7 @@ def props(D, fr):
             p = it['p']
             W = np.zeros((len(p.co), D.nb + 2), np.float32)
             W[:, D.nb + (nm == 'bino')] = 1
-            D.items.append(dict(p=Piece(p.co @ M[:3, :3].T + M[:3, 3], p.faces, p.smooth), mat=it['mat'], W=W, bone='base', share=it['share'], tag=nm, uv=None))
+            D.items.append(dict(p=Piece(p.co @ M[:3, :3].T + M[:3, 3], p.faces, p.smooth), mat=it['mat'], W=W, bone='base', share=it['share'], tag=nm, uv=None, uvc=None))
     # 목끈: 쌍안경의 고리에서 가슴을 타고 깃 밑을 돌아 반대쪽으로
     B, k = fr['bino'], D.k
     pt = lambda x, y, z: B[:3, :3] @ np.array([x, y, z]) + B[:3, 3]
@@ -1064,14 +1193,13 @@ def props(D, fr):
         N[:, j] = gaussian_filter1d(N[:, j], 2.0, mode='nearest')
     N /= np.linalg.norm(N, axis=1, keepdims=True)
     r = ribbon(P, N, 0.0250, 0.0022)
-    D.items.append(dict(p=r, mat='strap', W=np.repeat(Ww, 6, 0).astype(np.float32), bone='base', share=None, tag='neckstrap', uv=None))
+    D.items.append(dict(p=r, mat='strap', W=np.repeat(Ww, 6, 0).astype(np.float32), bone='base', share=None, tag='neckstrap', uv=None, uvc=r.uvc))
 
 
 def build(name):
     D = Dress(name)
     for n in ('trousers', 'jacket'):
-        c = D.cov[n]
-        D.put(c.x, c.F.tolist(), 'camo', c.W, 75, n)
+        D.cloth(n)
     vest(D)
     collar(D)
     patches(D)

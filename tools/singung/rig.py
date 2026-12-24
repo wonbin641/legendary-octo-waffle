@@ -41,3 +41,9 @@ def pose(turn=0.0, elev=0.0, kick=0.0, out=0.0):
     o['tilt'] = o['turn'] @ about(form.PV, rx(elev)) @ M(t=(0, 0, -kick))
     o['tube'] = o['tilt'] @ M(t=(0, 0, out))
     return o
+
+
+def world(p, bone, o, rest):
+    """조각의 점들을 자세 o로 옮김."""
+    m = o[bone]
+    return p @ m[:3, :3].T + m[:3, 3]
