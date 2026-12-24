@@ -2,7 +2,7 @@
 
 다른 AI(또는 사람)에게 코드 리뷰를 맡길 때 함께 주는 안내입니다. 코드는 GitHub에 공개되어 있고
 (<https://github.com/wonbin641/legendary-octo-waffle/tree/main/godot>), `python3 tools/make_review_bundle.py`로
-올리기 좋은 묶음(이 안내, 분야별 코드 묶음 22개, 압축 파일 하나)을 `build/review/`에 만듭니다. 압축 파일은 `download/yarr07-code-review.zip`에도 써서
+올리기 좋은 묶음(이 안내, 분야별 코드 묶음 23개, 압축 파일 하나)을 `build/review/`에 만듭니다. 압축 파일은 `download/yarr07-code-review.zip`에도 써서
 <https://wonbin641.github.io/legendary-octo-waffle/download/yarr07-code-review.zip>에서 바로 내려받을 수 있습니다(만든 때의 코드).
 스테이지 1(부두)의 맵만 떼어 다른 AI가 다시 만들어 보게 한 묶음은 `download/stage1-map.md`입니다
 (<https://wonbin641.github.io/legendary-octo-waffle/download/stage1-map.md>). three.js r128 HTML 보기 프로그램과 Godot 독립 프로젝트의
@@ -20,7 +20,7 @@
   설정(`godot/export_presets.cfg`)만 바꿔 만듭니다. 버전마다 다른 것은 렌더러, 빌드 스크립트, 그리고
   `OS.has_feature(...)`와 `Gfx.fplus`로 갈리는 몇 군데뿐입니다(아래 표).
 - 크기(1.101.0): GDScript 196개 파일 약 102,600줄(7.7 MB), 시험 약 26,400줄(그중 `tests/run.gd`가 19,400줄, 최종 시험 `tests/final/final.gd`가 3,000줄). 한 번에 다 넣기
-  어려우면 아래 묶음 0~21을 차례로 봅니다.
+  어려우면 아래 묶음 0~22을 차례로 봅니다.
 
 ## 세 버전
 
@@ -79,6 +79,9 @@
 20. **소리·음악·글꼴을 만드는 도구**: `tools/make_music.py`(스테이지 5), `tools/make_yard_music.py`(스테이지 1), `tools/make_realm_music.py`(종족 전투와 6-2), `tools/make_living_music.py`·`check_living_music.py`(5-3 거실의 「괘종시계 왈츠」를 만들고 소리 파일 그대로 검사, 1.90.0), `tools/make_village_music.py`·`check_village_music.py`(스테이지 2의 「문 두드리는 밤」, 1.94.0), `tools/make_savanna_music.py`·`check_savanna_music.py`(스테이지 3의 「사바나의 난감한 조련사」, 1.96.0), `tools/make_sounds.py`,
     `tools/render_sounds.js`, `tools/make_zombie_sounds.py`(스테이지 2 좀비의 신음·끙 소리·총알이 박히는 소리, 1.84.0), `tools/make_toy_font.py`(스테이지 5의 손글씨 글꼴) (소리를 만드는 법과 화면 소리의 목록은 `godot/AUDIO.md`, 1.74.0)
 21. **스테이지 5-1: 주방의 적**(1.101.0; 앞 묶음의 번호가 바뀌지 않게 맨 뒤에 둠): `kitchen_foes.gd`(주방에만 나오는 장난감 적 열 종의 공통 틀: `toyfoes.gd`에서 넘겨받아 종류마다 나눠 주기, 배치, 맞은 부위, 예고, 뛰기와 날기, 멀리서 깨어나고 쫓아오기, 처음 만날 때의 한 줄), `kitchen/kk_base.gd`(종류마다 갖추는 함수의 바탕), `kitchen/kk_*.gd`(찍찍이 과일·사탕통 병정·한글 자석·설거지 비행접시·달걀 기사·젤리 곰·재채기 후추통·얼음 펭귄·물 먹는 새·압력밥솥 대왕의 규칙과 움직임)와 `kitchen/*_art.gd`(그 모습; 메시 줄이기는 거실의 `living/keepsake_art.gd`를 함께 씀), `kitchen/kitchen_shots.gd`(쏘는 것), `kitchen/kitchen_haze.gd`(김·불꽃·얼음·후추), `kitchen/kitchen_break.gd`(부서짐), `kitchen/king_bar.gd`(대왕의 띠)
+22. **스테이지 최종장**: `vulcanart.gd`(최종장의 견인 발칸의 모습과 움직이는 부위, (다음 버전): 주인의 사진을 보고 눈으로 비율을 맞춘 모형, 메시 하나에 뼈 48개, 재질 36가지를 셰이더 하나로; 아직 스테이지에는 서 있지 않음; 메시와 그림은 `art/vulcan/`, 만드는 도구는 `tools/vulcan/`), `tests/vulcan_show.gd`(세워 놓고 찍어 보는 장면; 시험이 아님),
+    `an2art.gd`(최종장 1의 적 복엽기 AN-2의 모습과 움직이는 부위, (다음 버전): 주인의 그림과 사진에 맞춘 모형, 메시 하나에 뼈 30개, 겉면은 색 그림 없이 무늬·이음매·표식의 지도를 셰이더가 읽어 그 자리에서 그림; 아직 어느 스테이지에도 없음; 메시와 그림은 `art/an2/`, 만드는 도구는 `tools/an2/`), `tests/an2_show.gd`(땅에 세우거나 하늘에 띄워 찍어 보는 장면; 시험이 아님).
+    `saetbyolart.gd`(최종장의 드론 둘, 정찰용 샛별-4와 공격용 샛별-9의 모습과 움직이는 부위, (다음 버전): 주인의 그림에 맞춘 모형, 메시 하나에 뼈 33~34개, 겉면은 AN-2처럼 지도를 읽어 그 자리에서 그림; 샛별-9의 미사일 여덟 발은 `launch()`로 하나씩 떨어져 나감), `jetvoice.gd`(샛별-4가 나는 소리: 고리 셋을 방향·거리·출력으로 섞고 소리가 오는 시간과 도플러를 셈함), `tests/saetbyol_show.gd`(찍어 보는 장면과 영상; 시험이 아님); 둘 다 아직 어느 스테이지에도 없음; 메시와 그림은 `art/saetbyol/`, 만드는 도구는 `tools/saetbyol/`
 
 ## 읽을 때 알아 둘 것
 
