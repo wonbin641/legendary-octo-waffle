@@ -2,7 +2,7 @@
    stiffly as may be (Sorkine and Alexa's way, on Zhou and others' web that fills the volume), the points at the bones carried
    along, and so solved for a row of poses, a step at a time from rest. From these: each point's shares of the bones (the best
    four for all the poses at once), and what is still missing after that, as a few shifts for each shoulder and each hip, mixed
-   by where the limb points. -> w/flex.pkl (game.py reads it)"""
+   by where the limb points, and for each elbow and each knee, by how far it is bent (both in game.py). -> w/flex.pkl"""
 import os, numpy as np, scipy.sparse as sp, scipy.sparse.linalg as sl, pickle, time, sys, numba as nb, concurrent.futures as cf, multiprocessing as mp
 from scipy.spatial import cKDTree
 from scipy.spatial.transform import Rotation as Ro
@@ -177,6 +177,19 @@ def where(Q, i, s, limb):
 def best4(w):
     """the four most; what the fifth has taken off each, so that none comes or goes at once from one point to the next"""
     t = np.argsort(-w, 1); v = np.take_along_axis(w, t, 1); q = np.maximum(v[:, :4] - v[:, 4:5], 0); q[:, 0] += 1e-9; o = np.zeros_like(w); np.put_along_axis(o, t[:, :4], q, 1); return o / o.sum(1, keepdims=True)
+FING = ['f%d%d' % (i, j) for i in range(1, 6) for j in range(1, 4)]; CROSS = (('fa1', 'fa2', ['fa', 'fat', 'hand'] + FING), ('sh1', 'sh2', ['sh', 'ft', 'toe']))
+def chained(w):
+    """across an elbow and a knee a point follows the two neighbours in the row of bones there that give it its share of the bend (a share of the first and one of the last draw it in as the joint closes, and lean it wrong)"""
+    w = w.copy(); ix = NAMES.index
+    for s in ('.L', '.R'):
+        for a, b, full in CROSS:
+            A, B, L = ix(a + s), ix(b + s), [ix(q + s) for q in full]; O_ = [i for i in range(NB) if i not in [A, B] + L]; f = w[:, L].sum(1); low = w[:, A] + w[:, B] + f; t = 3 * (w[:, A] / 3 + w[:, B] * 2 / 3 + f); m = np.flatnonzero((low > 1e-4) & (t < 2.9997))
+            t, up, f = t[m], 1 - low[m], f[m]; w[np.ix_(m, O_)] *= (np.clip(1 - t, 0, 1) / np.maximum(up, 1e-9))[:, None]; w[np.ix_(m, L)] *= (np.clip(t - 2, 0, 1) / np.maximum(f, 1e-9))[:, None]; w[m, A] = np.clip(1 - np.abs(t - 1), 0, 1); w[m, B] = np.clip(1 - np.abs(t - 2), 0, 1)
+    return w / w.sum(1, keepdims=True)
+BEND = 2.4; NJ = 3
+def bent_by(a):
+    """how much of each of an elbow's or a knee's three shifts when it is bent by a (radians): as the game has it (GiantPose.flex)"""
+    x = np.maximum(np.asarray(a, float), 0)[:, None] / BEND; return np.concatenate([x ** (i + 1) for i in range(NJ)], 1)
 @nb.njit(parallel=True, fastmath=True, cache=True)
 def settle(D, cand, w, W0, ptr, nbr, near, r0, sweeps):
     """every point's shares at once: right in all the poses, never below nothing, near what they were (r0), and like its neighbours' (near)"""
