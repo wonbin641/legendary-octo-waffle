@@ -22385,7 +22385,7 @@ func _ship_look() -> void:
 	var g := Guns.new(); g.player = pl; g.cam = cam; g.world = w; g.enemies = en; g.proj = pr; g.auto_reload = false; pr.player = pl; pr.world = w; pr.enemies = en
 	var fxn := Fx.new(); add_child(fxn); w.fx = fxn; g.fx = fxn; pr.fx = fxn; en.fx = fxn; var lt := Loot.new(); add_child(lt); lt.player = pl
 	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn; en.on_kill = gm.on_kill; pl.invuln = 1e9
-	_sl_boxes(gm); _sl_seen(gm); _sl_marks(gm); _sl_flown(gm); _sl_doors(gm); _sl_fittings(gm); _sl_floors(gm); _sl_device(gm); _sl_lighter(gm); _sl_let_go(gm)
+	_sl_boxes(gm); _sl_seen(gm); _sl_marks(gm); _sl_flown(gm); _sl_doors(gm); _sl_fittings(gm); _sl_floors(gm); _sl_drawn(); _sl_device(gm); _sl_lighter(gm); _sl_let_go(gm)
 	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
 	Gfx.fplus = fp; reset_test_state()
 
@@ -22609,6 +22609,23 @@ func _sl_floors(gm: Game) -> void:
 		round_.sort(); n += 1
 		if float(lit[at]) < float(round_[1]) * 0.8: bad.push_back([p.snappedf(0.1), snappedf(float(lit[at]) / float(round_[3]), 0.01)])
 	check(SHIP_LOOK + "its floors are lit evenly: at %d places on them with nothing standing near, none is darker than all that lies round it" % n, n > 5000 and bad.is_empty(), [lit.size(), n, bad.size(), bad.slice(0, 8)])
+
+## its dark frames' grain on the sides of a hole: as fine there as on their fronts (it was drawn out into hairs on every side of a window or a door that ran upright)
+func _sl_drawn() -> void:
+	var n := 0; var bad := {}
+	for nm in DirAccess.get_files_at("res://art/ship"):
+		var m := (load("res://art/ship/" + nm) as ArrayMesh) if nm.ends_with(".res") else null
+		if m == null: continue
+		for q: ArrayMesh in [m] + m.get_meta("cut", []):
+			var a := q.surface_get_arrays(0); var P: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var U: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]; var C: PackedColorArray = a[Mesh.ARRAY_COLOR]; var I: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+			for i in range(0, I.size(), 3):
+				var k := I[i]
+				if C[k].r8 >> 4 != 1: continue   # (tools/ship/kit.py's FRAME)
+				var e1 := P[I[i + 1]] - P[k]; var e2 := P[I[i + 2]] - P[k]; var ar := e1.cross(e2).length()
+				if ar < 0.042 * maxf(maxf(e1.length(), e2.length()), (e2 - e1).length()): continue   # (narrower than 4.2 cm: a line)
+				n += 1
+				if absf((U[I[i + 1]] - U[k]).cross(U[I[i + 2]] - U[k])) < ar * 0.15: bad[nm] = int(bad.get(nm, 0)) + 1
+	check(SHIP_LOOK + "the grain of its dark frames is as fine on the sides of a window or a door as on their fronts, not drawn out into hairs: on all %d of their faces wider than 4 cm" % n, n > 5000 and bad.is_empty(), [n, bad])
 
 ## the gravity device lights the hall: warm while it runs; broken, its lamps falter and stay low and the red lights go over everything
 func _sl_device(gm: Game) -> void:

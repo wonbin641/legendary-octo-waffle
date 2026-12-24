@@ -215,7 +215,7 @@ class Kit:
                 N = np.concatenate([nrm(f.dirs(-na[:, 0], -na[:, 1]) * math.sqrt(max(0, 1 - a[2] ** 2)) + f.n * a[2]), nrm(f.dirs(-nb[:, 0], -nb[:, 1]) * math.sqrt(max(0, 1 - bb[2] ** 2)) + f.n * bb[2])])
                 pc = np.concatenate([pa + na * 0.4 * s.texel, pb + nb * 0.4 * s.texel]); tr = []
                 for i in range(m - 1): q = (i, i + 1, m + i + 1, m + i); tr += [(q[0], q[1], q[2]), (q[0], q[2], q[3])]
-                s.add(P, N, tr, mat, np.concatenate([pa, pb + (0.0, d1 - bb[1])]) + o, pc - (ch.u0, ch.v0), c, tint, np.repeat([a[3], bb[3]], m) * wear)
+                s.add(P, N, tr, mat, np.concatenate([pa - na * (d1 - a[1]), pb - nb * (d1 - bb[1])]) + o, pc - (ch.u0, ch.v0), c, tint, np.repeat([a[3], bb[3]], m) * wear)   # (its picture goes on from the front's round the edge, whichever way that side runs)
         return c
     # -- the walls of a hole: from an outline at d0 back to d1 (looking inwards), as one strip of the light map
     def tunnel(s, f, runs, d0, d1, mat, tint=1.0, k=1.0, low=0, kind=0):
