@@ -219,14 +219,14 @@ def leaf_face(K, f, w, h, left, d=0.0, big=None, turn=1.0, edge_d=0.0):
     other way (the door's other side); edge_d: how deep the leaf's edge along the seam goes back"""
     seam_u = lambda v, w, h: turn * globals()['seam_u'](v, w, h)
     s = -1 if left else 1; big = h > 4 if big is None else big; hw = w / 2; fr = 0.035 * h; sw = SEAM_W * h / 2; R = RING_R * h; rw = RING_W * h; cy = h / 2; g = 0.012
-    c = K.field(f, min(0, s * hw) - 0.3 * R, 0.0, max(0, s * hw) + 0.3 * R, h, 1.0); T = lambda p: p if s > 0 else [(-x, y) for x, y in p[::-1]]   # (drawn for the right leaf; the left one mirrored)
-    seam = lambda off, a, b: [(s * u, v) if s > 0 else (-u, v) for u, v in [(seam_u(v, w, h) + s * off, v) for v in [q[1] for q in seam_line(w, h, a, b)]]]
+    ns = 36 if K.q == 2 else 20; c = K.field(f, min(0, s * hw) - 0.3 * R, 0.0, max(0, s * hw) + 0.3 * R, h, 1.0); T = lambda p: p if s > 0 else [(-x, y) for x, y in p[::-1]]   # (drawn for the right leaf; the left one mirrored)
+    seam = lambda off, a, b: [(s * u, v) if s > 0 else (-u, v) for u, v in [(seam_u(v, w, h) + s * off, v) for v in [q[1] for q in seam_line(w, h, a, b, n=ns)]]]
     def P(p, d1, mat, d0, b=0.008, **k): K.plate(f, poly(T(p)), d + d1, mat, d + d0, b, host=c, **k)
     # the ground of the leaf, up to the seam (dark), and the rim round it
     P([(hw, 0), (hw, h)] + seam(0.0, 0.0, h)[::-1], 0.0, DARK, -0.02, 0.0, side=False)
     P([(hw - fr, 0.0), (hw, 0.0), (hw, h), (hw - fr, h)], 0.045, FRAME, 0.0, 0.012); P([(sw + g, 0.0), (hw - fr, 0.0), (hw - fr, fr), (sw + g, fr)], 0.045, FRAME, 0.0, 0.012); P([(sw + g, h - fr), (hw - fr, h - fr), (hw - fr, h), (sw + g, h)], 0.045, FRAME, 0.0, 0.012)
     # the ring: half of it, and the S in it
-    n = 18 if K.q == 2 else (9 if K.q == 1 else 6); arc = lambda r, a0, a1: [(r * math.cos(t), cy + r * math.sin(t)) for t in np.linspace(a0, a1, n + 1)]; ro, ri = R + rw / 2, R - rw / 2
+    n = 40 if K.q == 2 else (12 if K.q == 1 else 6); arc = lambda r, a0, a1: [(r * math.cos(t), cy + r * math.sin(t)) for t in np.linspace(a0, a1, n + 1)]; ro, ri = R + rw / 2, R - rw / 2
     P(arc(ro, -math.pi / 2, math.pi / 2) + arc(ri, math.pi / 2, -math.pi / 2), 0.060, FRAME, 0.0, 0.012, wear=1.0); q = 0.012
     P(arc(ro - rw * 0.42, -math.pi / 2, math.pi / 2) + arc(ro - rw * 0.42 - q, math.pi / 2, -math.pi / 2), 0.063, BRASS, 0.058, 0.0, low=1)
     zone = seam(0.0, cy - ri, cy + ri); wide = seam(sw * 1.1, cy - ri, cy + ri); P(wide_pair(zone, wide), 0.045, FRAME, 0.0, 0.006)
@@ -246,7 +246,7 @@ def leaf_face(K, f, w, h, left, d=0.0, big=None, turn=1.0, edge_d=0.0):
     for v0, v1 in [(fr * 0.35, cy - ro), (cy + ro, h - fr * 0.35)]:
         a, b = (0.0015, sw) if s > 0 else (-sw, -0.0015); K.bar(F(f.at(0, 0, d), f.u, f.v), a, v0, b, v1, 0.030, SEAM, 0.0, 0.005, shed=1.0)
     if edge_d > 0:   # (its edge along the seam: lit as the face is there)
-        q = seam_line(w, h, 0.0, h); q = [(seam_u(v, w, h), v) for _, v in q]
+        q = seam_line(w, h, 0.0, h, n=ns); q = [(seam_u(v, w, h), v) for _, v in q]
         for (u0, v0), (u1, v1) in zip(q[:-1], q[1:]):
             n = f.dirs(-s * (v1 - v0), s * (u1 - u0)); P = [f.at(u0, v0, d), f.at(u1, v1, d), f.at(u1, v1, d - edge_d), f.at(u0, v0, d - edge_d)]; ch = K.charts[c]
             K.add(np.array(P), nrm(n), [(0, 1, 2), (0, 2, 3)], FRAME, [(0, v0), (0, v1), (edge_d, v1), (edge_d, v0)], [(u + s * 0.06 - ch.u0, v - ch.v0) for u, v in [(u0, v0), (u1, v1), (u1, v1), (u0, v0)]], c, 1.0, 0.2, lay=False)

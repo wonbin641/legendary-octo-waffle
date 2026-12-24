@@ -22626,6 +22626,12 @@ func _sl_drawn() -> void:
 				n += 1
 				if absf((U[I[i + 1]] - U[k]).cross(U[I[i + 2]] - U[k])) < ar * 0.15: bad[nm] = int(bad.get(nm, 0)) + 1
 	check(SHIP_LOOK + "the grain of its dark frames is as fine on the sides of a window or a door as on their fronts, not drawn out into hairs: on all %d of their faces wider than 4 cm" % n, n > 5000 and bad.is_empty(), [n, bad])
+	var lock := load("res://art/ship/lock.res") as ArrayMesh; var la := lock.surface_get_arrays(0); var hid := []   # (two dark sheets, meant to stand behind a wall that leans, stood before this one, which is upright)
+	for x: float in [-1.4, -0.9, -0.4, 0.1, 0.6, 1.1]:
+		for y: float in [0.1, 0.2, 4.1, 4.2, 4.3]:
+			var h := _sl_faces(lock, false).intersect_segment(Vector3(x, y, 1.2), Vector3(x, y, 2.4))
+			if h.is_empty() or (la[Mesh.ARRAY_COLOR] as PackedColorArray)[(la[Mesh.ARRAY_INDEX] as PackedInt32Array)[int(h.face_index) * 3]].r8 >> 4 != 0: hid.push_back([x, y])   # (kit.py's GOLD)
+	check(SHIP_LOOK + "the airlock's outer wall, round its window, is gold from the floor to the ceiling, with nothing dark before it", hid.is_empty(), hid)
 
 ## the gravity device lights the hall: warm while it runs; broken, its lamps falter and stay low and the red lights go over everything
 func _sl_device(gm: Game) -> void:

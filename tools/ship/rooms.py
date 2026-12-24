@@ -151,7 +151,7 @@ def lock(K):
     rows = [(sl + 0.016, 1.262), (1.276, h - ch - 0.012)]
     for o, al in [((-w, 0, 0), (0, 0, -1)), ((w, 0, 0), (0, 0, 1))]: side(K, o, al, -w, w, 'store', h=h, sl=sl, ch=ch, rows=rows)
     # the outer hatch: a round door with a window full of stars
-    g = wall((0, 0, w), (-1, 0, 0)); cb = K.field(g, -w, 0.0, w, h); n = 72 if K.q == 2 else 24; K.plate(g, rect(-w, 0.0, w, h), -0.02, DARK, -0.03, 0.0, host=cb, side=False); lining(K, g, -w, w, cb, h, sl, ch)
+    g = wall((0, 0, w), (-1, 0, 0)); cb = K.field(g, -w, 0.0, w, h); n = 72 if K.q == 2 else 24; K.plate(g, rect(-w - 0.1, -0.1, w + 0.1, h + 0.1), -0.02, DARK, -0.03, 0.0, host=cb, side=False)   # (upright to its top: no lining as behind a wall's slope and its cut, which hid its edges)
     K.rim(g, cham(-w, 0.0, w, h, [sl, sl, ch, ch]), cham(-1.86, 0.30, 1.86, 4.02, 0.55), 0.03, GOLD, -0.02, -0.02, 0.012, host=cb)
     K.rim(g, disc(0, 2.2, 1.72, n), disc(0, 2.2, 1.30, n), 0.10, FRAME, -0.02, -0.02, 0.03, host=cb); K.rim(g, disc(0, 2.2, 1.56, n), disc(0, 2.2, 1.53, n), 0.105, BRASS, 0.10, 0.10, 0.002, host=cb, low=1); K.quad(g, -1.3, 0.9, 1.3, 3.5, SPACE, 0.0, k=0.05, kind=STAR)
     for i in range(12): a = i * TAU / 12; K.bolt(g, 1.43 * math.cos(a), 2.2 + 1.43 * math.sin(a), 0.10, cb, 0.045, 0.02)
