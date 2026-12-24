@@ -16,20 +16,21 @@ const LIFT := 1.5                         # (how much faster than recorded he ra
 ## (without it: the right one's in a mirror); "half": how soon half of the way there is made (s); "feet": where they stand (m)
 const STANDS := {
 	"cross": {"hip": Vector2(0.90, -0.02), "chest": Vector3(0.10, 0.0, 0.0), "r": [Vector3(-0.255, -0.05, 0.37), Vector3(0.60, 0.76, 0.24), Vector3(-0.75, -0.65, -0.1)], "l": [Vector3(0.255, -0.05, 0.33), Vector3(-0.60, 0.76, 0.20), Vector3(0.75, -0.65, -0.1)], "half": 0.045},
-	"coil": {"hip": Vector2(0.68, -0.02), "hips": Vector3(0.25, 0.0, 0.0), "chest": Vector3(0.62, 0.0, 0.0), "r": [Vector3(-0.47, -0.20, -0.17), Vector3(-0.42, 0.28, -0.86), Vector3(-0.6, 0.35, -0.7)], "half": 0.12, "feet": [Vector2(0.17, 0.33), Vector2(-0.19, -0.37)]},
-	"dash": {"hip": Vector2(0.67, 0.02), "hips": Vector3(0.30, 0.0, 0.0), "chest": Vector3(0.80, 0.0, 0.0), "r": [Vector3(-0.52, -0.10, -0.12), Vector3(-0.60, 0.20, -0.77), Vector3(-0.5, 0.5, -0.7)], "half": 0.05},
+	"coil": {"hip": Vector2(0.68, -0.02), "hips": Vector3(0.25, 0.0, 0.0), "chest": Vector3(0.62, 0.0, 0.0), "r": [Vector3(-0.50, 0.0, -0.11), Vector3(-0.42, 0.26, -0.87), Vector3(-0.58, -0.75, -0.33)], "half": 0.12, "feet": [Vector2(0.17, 0.33), Vector2(-0.19, -0.37)]},
+	"dash": {"hip": Vector2(0.67, 0.02), "hips": Vector3(0.30, 0.0, 0.0), "chest": Vector3(0.80, 0.0, 0.0), "r": [Vector3(-0.53, -0.04, -0.09), Vector3(-0.61, 0.20, -0.77), Vector3(-0.17, -0.89, -0.42)], "half": 0.05},
 	"wind": {"hip": Vector2(0.78, 0.0), "hips": Vector3(0.05, -0.45, 0.0), "chest": Vector3(0.20, -1.00, 0.0), "r": [Vector3(-0.56, -0.02, -0.10), Vector3(-0.62, 0.16, -0.77), Vector3(-0.5, -0.6, -0.6)], "l": [Vector3(-0.02, -0.04, 0.42), Vector3(-0.93, 0.10, 0.34), Vector3(0.7, -0.55, 0.1)], "half": 0.14, "feet": [Vector2(0.33, 0.10), Vector2(-0.33, -0.10)]},
-	"whirl": {"hip": Vector2(0.88, 0.0), "chest": Vector3(0.03, 0.12, 0.05), "r": [Vector3(-0.64, 0.10, -0.02), Vector3(-0.93, 0.02, -0.36), Vector3(-0.3, -0.7, -0.6)], "l": [Vector3(0.62, 0.02, 0.16), Vector3(0.90, -0.10, 0.42), Vector3(0.3, -0.8, -0.5)], "half": 0.06},
+	"whirl": {"hip": Vector2(0.88, 0.0), "chest": Vector3(0.03, 0.12, 0.05), "r": [Vector3(-0.64, 0.10, -0.02), Vector3(-0.93, 0.02, -0.36), Vector3(-0.3, -0.7, -0.6)], "l": [Vector3(0.61, 0.02, 0.16), Vector3(0.91, -0.09, 0.40), Vector3(0.99, -0.13, 0.02)], "half": 0.06},
 	"open": {"hip": Vector2(0.87, -0.09), "chest": Vector3(-0.34, 0.12, 0.06), "r": [Vector3(-0.53, 0.24, 0.02), Vector3(-0.52, 0.72, -0.46), Vector3(-0.7, -0.5, -0.5)], "l": [Vector3(0.50, -0.02, 0.10), Vector3(0.78, 0.20, -0.59), Vector3(0.7, -0.6, -0.4)], "half": 0.06},
 	"tired": {"hip": Vector2(0.80, -0.02), "hips": Vector3(0.18, 0.0, 0.0), "chest": Vector3(0.46, 0.10, 0.0), "r": [Vector3(-0.33, -0.36, 0.20), Vector3(-0.30, -0.62, 0.72), Vector3(-0.8, 0.0, -0.5)], "l": [Vector3(0.36, -0.33, 0.12), Vector3(0.42, -0.66, 0.62), Vector3(0.8, 0.0, -0.5)], "half": 0.17},
-	"point": {"hip": Vector2(0.925, 0.0), "chest": Vector3(-0.02, 0.42, 0.0), "r": [Vector3(-0.37, 0.20, 0.45), Vector3(-0.38, 0.06, 0.92), Vector3(-0.6, -0.75, 0.0)], "l": [Vector3(0.36, -0.30, -0.02), Vector3(0.25, -0.88, 0.40), Vector3(0.7, 0.0, -0.7)], "half": 0.16},
-	"calm": {"hip": Vector2(0.93, 0.0), "chest": Vector3(-0.03, 0.0, 0.0), "r": [Vector3(-0.35, -0.31, 0.02), Vector3(-0.18, -0.90, 0.40), Vector3(-0.7, 0.0, -0.7)], "half": 0.2},
+	"point": {"hip": Vector2(0.925, 0.0), "chest": Vector3(-0.02, 0.42, 0.0), "r": [Vector3(-0.38, 0.09, 0.33), Vector3(-0.39, 0.07, 0.92), Vector3(-0.89, -0.07, -0.46)], "l": [Vector3(0.34, -0.26, -0.02), Vector3(0.25, -0.88, 0.41), Vector3(0.99, -0.08, 0.07)], "half": 0.16},
+	"calm": {"hip": Vector2(0.93, 0.0), "chest": Vector3(-0.03, 0.0, 0.0), "r": [Vector3(-0.33, -0.28, 0.01), Vector3(-0.19, -0.87, 0.45), Vector3(-0.94, -0.34, 0.07)], "half": 0.2},
 	"flare": {"hip": Vector2(0.88, 0.0), "chest": Vector3(-0.24, 0.0, 0.0), "r": [Vector3(-0.53, -0.16, 0.06), Vector3(-0.74, 0.12, 0.66), Vector3(-0.6, -0.5, -0.6)], "half": 0.10, "feet": [Vector2(0.34, 0.08), Vector2(-0.34, -0.08)]},
 }
 ## where his feet are while he is thrown about (his own space, the left one first): across, ahead (m), how high, its heel up (rad), turned out (rad)
 const WAYS := {
 	"dash": [[0.10, 0.44, 0.05, -0.12, 0.05], [-0.11, -0.60, 0.13, 1.05, 0.10]],
 	"slide": [[0.24, 0.34, 0.0, 0.0, 0.15], [-0.26, -0.36, 0.0, 0.30, 0.45]],
+	"land": [[0.14, 0.42, 0.0, 0.0, 0.10], [-0.18, -0.50, 0.02, 0.75, 0.25]],
 	"back": [[0.22, 0.20, 0.02, 0.25, 0.10], [-0.24, -0.34, 0.03, 0.35, 0.25]],
 	"spin": [[0.02, 0.02, 0.0, 0.55, 0.1], [-0.17, -0.06, 0.27, 0.75, 0.5]],
 }
@@ -38,6 +39,7 @@ var stance := ""; var stance_n := 0                           # what he stands a
 var todo: Array = [[], []]                                    # each arm's blows to come: [when, on his own clock, which recording]
 var born: Array[float] = [0.0, 0.0]                           # (when each arm's cut began to go up)
 var glide := ""; var _was := ""                               # how his feet go now, and did a moment ago
+var even := false                                             # his mind moves him evenly itself (a rush): his body need not take up his speed little by little
 var flow := 1.0                                               # (how fast time goes for him: as good as still for a moment as blades meet, Duel)
 var flare := 0.0; var _beat := 1.0                            # how much brighter his blades burn (their colour stays)
 var forms := {}
@@ -126,6 +128,8 @@ func _stance(i: int) -> Vector3:
 	if stance != "" and STANDS[stance].has("feet"): var p: Vector2 = STANDS[stance].feet[i]; return Vector3(p.x, 0.0, p.y)
 	return super._stance(i)
 
+var anew := false
+func _afresh() -> void: super._afresh(); anew = true
 ## his feet while his mind throws him about faster than anybody runs: as WAYS has them, under him; at its end a step down each
 func _feet(dt: float, real: float) -> void:
 	if glide == "":
@@ -133,10 +137,18 @@ func _feet(dt: float, real: float) -> void:
 			_was = ""; moving = false
 			for i in 2: from[i] = at[i]; fturn[i] = turned[i]; ftilt[i] = tilt[i]; flift[i] = lift[i]; own[i] = 0.0; on[i] = false
 		super._feet(dt, real); return
-	if not _after(real): return
+	if even: var g: Vector3 = e.g.position; went_v = Vector3(g.x - last.x, 0.0, g.z - last.z) / maxf(real, 0.001)
+	anew = false; var ok := _after(real)
+	if anew or not ok:   # (come back into your sight in the midst of it: as he goes now, not up from standing)
+		_was = glide; moving = false; run_k = 0.0; run_v = 0.0; hip_y = 0.0; stood = e.yaw
+		for i in 2:
+			var w: Array = WAYS[glide][i]; var p := _world(Vector3(w[0], 0.0, w[1])); at[i] = Vector3(p.x, e.pos.y, p.z); lift[i] = w[2]; tilt[i] = w[3]; foot[i] = Vector4(p.x, p.z, w[2], w[3]); on[i] = false; own[i] = 0.5; turned[i] = float(e.yaw) + float(w[4]) * (1.0 if i == 0 else -1.0)
+		return
 	var new := _was != glide; _was = glide; moving = false; pace = 0.0; stood = e.yaw; hip_y = lerpf(hip_y, 0.0, 1.0 - exp(-dt * 14.0))
 	var k2 := _to(run_k, run_v, 0.0, 0.06, dt); run_k = clampf(k2.x, 0.0, 1.0); run_v = k2.y
+	var go := went_v if even else vel
 	for i in 2:
 		var w: Array = WAYS[glide][i]; var p := _world(Vector3(w[0], 0.0, w[1])) + ro; var D := Vector4(p.x, p.z, w[2], w[3])
-		_air(i, D, D + Vector4(vel.x, vel.z, 0.0, 0.0) * dt, new, dt); at[i].y = e.pos.y; on[i] = false; own[i] = 0.5; heel[i] = 0.0
+		if new and on[i]: own[i] = 1.0; tilt[i] += heel[i]; foot[i].w = tilt[i]   # (off the ground: his leg comes to its full length, and he up from it, in a tenth of a second)
+		_air(i, D, D + Vector4(go.x, go.z, 0.0, 0.0) * dt, new, dt); at[i].y = e.pos.y; on[i] = false; own[i] = move_toward(own[i], 0.5, dt * 4.5); heel[i] = 0.0
 		turned[i] = lerp_angle(turned[i], float(e.yaw) + float(w[4]) * (1.0 if i == 0 else -1.0), 1.0 - exp(-dt * 40.0))

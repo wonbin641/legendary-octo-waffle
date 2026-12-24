@@ -198,6 +198,7 @@ func _cut_lands(C: Dictionary) -> void:
 		if fx != null: fx.sparks(at, 16 if deep else 9, [1.0, 0.62, 0.35], 4.6); fx.glow(at, Vector3.ZERO, 0.12, 0.16, 0.42, Color(1.0, 0.45, 0.32, 0.85))
 		if e != null and e.alive: el.sv[SaberArt.S_TURN] += [2.6, -2.6, 0.0][cut]; el.sv[SaberArt.S_BACK] -= [1.2, 1.2, 3.2][cut]
 		if dead: _won()
+	en.cause = ""
 	if e != null and e.alive and not angry and e.hp <= e.max_hp * 0.5 and mode != "move": _talk()
 
 ## a blow of his at you: what comes of it ("miss", "parry", "guard", "hit")
@@ -313,7 +314,7 @@ func _choose() -> String:
 func slow() -> float: return (1.3 if easy() else 1.0) * (0.92 if angry else 1.0)
 
 func _begin(nm: String, quick := false) -> void:
-	var M: Dictionary = MOVES[nm]; begun += 1; last = [nm, last[0]]; mode = "move"; move = nm; t = 0.0; mt = 0.0; bi = 0; room = -1.0; open = false; hit_at = -9.0; hit_n = 0; guard_t = 0.0; blows = []; el.leave(); el.glide = ""
+	var M: Dictionary = MOVES[nm]; begun += 1; last = [nm, last[0]]; mode = "move"; move = nm; t = 0.0; mt = 0.0; bi = 0; room = -1.0; open = false; hit_at = -9.0; hit_n = 0; guard_t = 0.0; blows = []; el.leave(); el.glide = ""; el.even = false
 	var w: float = float(M.tell) * slow() * (0.82 if quick else 1.0); lead0 = w
 	match nm:
 		"twin":
@@ -343,7 +344,7 @@ func _cutting(h: float, rate: float, in_t: float) -> void:
 	else: v = way * clampf((gap - 2.6) * 0.8, -0.5, 1.2); sharp = 8.0
 	_fan(M, clampf(gap - NEAR, 0.0, float(M["in"])) if room < 0.0 else maxf(0.0, room * left / in_t), left, float(b[0]) - from)
 	if left > 0.0: return
-	el.glide = ""; room = -1.0; v = Vector2.ZERO; sharp = 18.0
+	el.glide = "land" if el.glide == "dash" else ""; room = -1.0; v = Vector2.ZERO; sharp = 18.0
 	if bool(mark.me): _landed(_at_you(float(M.dmg), bool(M.red)))
 	if mode != "move": return   # (thrown back)
 	bi += 1
@@ -352,6 +353,11 @@ func _cutting(h: float, rate: float, in_t: float) -> void:
 
 func _landed(_what: String) -> void: pass
 
+## how much of its way a rush has made, u of its time gone (0..1): off the mark in a tenth of a second, not at once, then slower
+## and slower to a stop; and the other way round, when it is so far
+const OFF := 0.24; const EASE := 1.8; const ROOM := OFF * 0.5 + (1.0 - OFF) / EASE
+static func gone_by(u: float) -> float: return u * u / (2.0 * OFF * ROOM) if u < OFF else (OFF * 0.5 + (1.0 - OFF) / EASE * (1.0 - pow(maxf(0.0, 1.0 - u) / (1.0 - OFF), EASE))) / ROOM
+static func when_gone(s: float) -> float: return sqrt(2.0 * OFF * ROOM * s) if s * ROOM < OFF * 0.5 else 1.0 - (1.0 - OFF) * pow(maxf(0.0, 1.0 - (s * ROOM - OFF * 0.5) * EASE / (1.0 - OFF)), 1.0 / EASE)
 ## a rush past you, both blades out behind him and brought together as he goes by
 func _rush(h: float) -> void:
 	var M: Dictionary = MOVES.rush; var tell := lead0; var T: float = M.dash
@@ -361,9 +367,9 @@ func _rush(h: float) -> void:
 		v = Vector2(f.x, f.z) * -0.35; sharp = 6.0; el.flare = maxf(el.flare, 0.9 * smoothstep(0.0, 0.6, mt / tell))
 		var d := pl.pos - e.pos; mark = {"shape": "lane", "at": e.pos, "yaw": e.yaw, "r": long_ + 0.6, "w": float(M.wide), "u": mt / tell, "left": tell - mt, "red": true, "me": absf(d.dot(Vector3(f.z, 0.0, -f.x))) < float(M.wide) + 0.3 and d.dot(f) > -0.4 and d.dot(f) < long_ + 0.8}
 		return
-	var u := clampf((mt - tell) / T, 0.0, 1.0); var s := long_ * (1.0 - pow(1.0 - u, 1.8)); var f := fwd()
+	var u := clampf((mt - tell) / T, 0.0, 1.0); var s := long_ * gone_by(u); var f := fwd()
 	if el.glide != "dash" and u < 0.75:
-		el.glide = "dash"; el.hold_as("dash"); e.ghost_t = 1.0; Snd.play("duel_dash", 0.8, e.pos); var on := clampf((gap - 0.7) / long_, 0.05, 0.9); el.strike(2, maxf(0.06, T * (1.0 - pow(1.0 - on, 1.0 / 1.8))), "flatL")
+		el.glide = "dash"; el.even = true; el.hold_as("dash"); e.ghost_t = 1.0; Snd.play("duel_dash", 0.8, e.pos); var on := clampf((gap - 0.7) / long_, 0.05, 0.9); el.strike(2, maxf(0.06, T * when_gone(on)), "flatL")
 	var was := e.pos; var by := s - gone_; gone_ = s; v = Vector2.ZERO; vel = Vector2.ZERO; push = Vector2.ZERO; var n := maxi(1, ceili(by / 0.25))
 	for i in n: en._ground_move(e, f.x * by / (h * n) if h > 0.0 else 0.0, f.z * by / (h * n) if h > 0.0 else 0.0, h)
 	e.pos = DuelRing.kept(e.pos, 0.75)
@@ -393,11 +399,11 @@ func _ground_hit(at: Vector3) -> void:
 	if fx != null: fx.sparks(at + Vector3(0, 0.12, 0), 14, [0.6, 0.8, 1.0], 4.5); fx.puff(at, 3, 0.55, 0.5)
 
 func _to_rest(sec: float, open_: bool) -> void:
-	mode = "rest"; t = 0.0; rest_for = sec * (1.15 if easy() else 1.0) * (0.92 if angry else 1.0); open = open_; v = Vector2.ZERO; sharp = 9.0; _slid = el.glide == "slide"
-var _slid := false
+	mode = "rest"; t = 0.0; rest_for = sec * (1.15 if easy() else 1.0) * (0.92 if angry else 1.0); open = open_; v = Vector2.ZERO; sharp = 18.0 if el.glide == "land" else 9.0; el.even = false; _slid = el.glide != ""
+var _slid := false   # (he comes to a stop on his feet as they are, and only then steps up out of it)
 func _rest(h: float) -> void:
 	v = Vector2.ZERO
-	if _slid and t > 0.12: _slid = false; el.glide = ""
+	if _slid and t > 0.12 and (t > 0.45 or el.vel.length() < 0.7): _slid = false; el.glide = ""
 	if open and t > 0.16 and not el.cut[0].on and not el.cut[1].on: el.hold_as("tired")
 	if move != "rush" or t > rest_for * 0.55: _turn(3.2, h)
 	if t >= rest_for: _after()
