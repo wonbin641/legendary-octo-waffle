@@ -135,7 +135,7 @@ static func toss_at(t: float, out: PackedFloat32Array) -> void:
 
 # =====================================================================================================================
 # the shader. (Unlike the other animals it takes the stage's shadows, a tree's shade falling across its back, so it leaves
-# out the mark they write to be passed by: MoonShadow.UNSHADOWED)
+# out the mark they write to be passed by: MoonShadow.UNSHADOWED. It writes another since 1.103.0: MoonShadow.FUR)
 # =====================================================================================================================
 static func shader() -> Shader:
 	if _shader == null:
@@ -145,6 +145,7 @@ static func shader() -> Shader:
 const BODY_SHADER := """
 shader_type spatial;
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
+stencil_mode write, compare_always, 5;   // (MoonShadow.FUR: it takes the stage's shadows, not the occlusion)
 uniform vec4 bones[126];       // each bone's move from where it lies at rest, three rows of a matrix each
 uniform sampler2D skin_tex : filter_linear_mipmap_anisotropic, repeat_disable;   // the hide, from the photographs, their light taken out
 uniform sampler2D bump_tex : filter_linear_mipmap_anisotropic, repeat_disable;   // its wrinkles: how the skin leans (r, g), and the shade down in the folds (b)
@@ -252,7 +253,7 @@ static func make(e, parent: Node3D, fx_, lab: bool) -> Rig:
 	if _ground == null: _ground = Shader.new(); _ground.code = GROUND_SHADER; _patch = PlaneMesh.new(); _patch.size = Vector2(3.4, 5.4)
 	r.under = MeshInstance3D.new(); r.under.name = "RhinoGround"; r.under.mesh = _patch; r.under.position = Vector3(0, 0.02, 0); r.under.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	r.umat = ShaderMaterial.new(); r.umat.shader = _ground; r.umat.render_priority = -1; r.under.material_override = r.umat; r.under.visible = false; parent.add_child(r.under)
-	r.setup()
+	r.setup(); r.mi.tree_exiting.connect(r.gone)
 	return r
 
 ## as a stage with rhinos in it begins: each thing a rhino is drawn with, too small to see, for the first frames (Fx.unseen),
@@ -302,6 +303,7 @@ class Rig:
 	var fell := -1.0; var side := 1.0; var slide := Vector3.ZERO; var thud := false; var struck := Vector3.ZERO; var lie: Array[Vector3] = []
 	var flash_on := false
 
+	func gone() -> void: e = null
 	func setup() -> void:
 		rot.resize(NB); mov.resize(NB); rows.resize(NB * 3)
 		for b in NB: g.push_back(Transform3D.IDENTITY)
@@ -322,7 +324,7 @@ class Rig:
 		var on: bool = e.casts == 1 and tick > 1
 		if mi.get_layer_mask_value(MoonShadow.CASTER): mi.set_layer_mask_value(MoonShadow.CASTER, false)
 		if under.get_layer_mask_value(MoonShadow.CASTER): under.set_layer_mask_value(MoonShadow.CASTER, false)
-		var want := (1 << ((MoonShadow.CASTER if Gfx.fplus else Gfx.STAND_IN) - 1)) if on else 0
+		var want := Gfx.stand_layers(on)
 		if stand.layers != want: stand.layers = want
 		if stand.visible != on: stand.visible = on
 
