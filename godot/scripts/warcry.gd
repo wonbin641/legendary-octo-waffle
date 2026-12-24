@@ -7,7 +7,7 @@ extends Node3D
 ##   enemies' turn), and your guns do not kick: no jump of the view, no spread that grows, no shake (Guns). What strikes you still
 ##   hurts. Without gravity (4-3) a shot pushes you as ever: that is how you get about there;
 ## - you attack half as fast again (Player.haste): your shots, your blade, what you throw; not the reload;
-## - 50 health a second come back to you, up to all of yours. Not in stage 2, which has no health;
+## - 50 health a second come back to you, up to all of yours. Not in 2 and 2-1, which have no health;
 ## - and so it is for whoever fights on your side (friends): 응애 (MitePal), your giant turret (HeroTower), the animal under you, the
 ##   blue toys of stage 5's team modes (ToyMatch). One who has fallen is not raised.
 ## The cry is heard: whoever of theirs is near comes for you (and under 바람걸음 it tells them where you are).

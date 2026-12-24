@@ -210,7 +210,7 @@ func update(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float
 	if not e.alert:
 		if (seen and dist < float(e.T.sight)) or dist < 7.0: _wake(e)
 		else: _idle(e, dt); return
-	if fk.en.tower != null and fk._choose(e, dt, dist, seen): var q := fk._to_tower(e.pos); dist = q[0]; to = q[1]; face_yaw = q[2]; seen = true   # ((다음 버전): it goes for your turret)
+	if fk.en.tower != null and fk._choose(e, dt, dist, seen): var q := fk._to_tower(e.pos); dist = q[0]; to = q[1]; face_yaw = q[2]; seen = true   # (1.102.0: it goes for your turret)
 	match e.type:
 		"dm_imp": _imp(e, dt, dist, to, face_yaw, seen)
 		"dm_guard": _guard(e, dt, dist, to, face_yaw, seen)

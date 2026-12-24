@@ -11,6 +11,7 @@ var _glow: Pool
 var _smoke: Pool
 var _gore: Pool = null   # stage 2's zombies hit: blood and bits (ZombieArt.gore), laid over as the smoke; made the first time
 var _dust: Pool = null   # what a rhino's feet throw up (RhinoArt, 1.98.0); made with the first rhino
+var heads: HeadPop = null   # stage 2's heads bursting: the pieces and the splats (HeadPop, 1.102.0); made as a stage with zombies begins
 var blood: Blood = null  # what an animal bleeds when it is hit (1.99.0); made with the first animal
 var _dot_t: Texture2D
 var _boom: OmniLight3D   # one light for every blast, moved to the newest (the browser game's boomLight)
@@ -192,6 +193,11 @@ static func _puff_tex() -> ImageTexture:
 			img.set_pixel(x, y, Color(1, 1, 1, smoothstep(0.5, 0.06, d + (0.5 - n) * 0.5 * smoothstep(0.02, 0.2, d)) * clampf(0.35 + 1.1 * n, 0.0, 1.0) * smoothstep(0.5, 0.42, d)))
 	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
+
+## the heads' pieces and splats made ready (1.102.0: as a stage with zombies is built, so not at the first one in a fight)
+func heads_ready() -> HeadPop:
+	if heads == null: heads = HeadPop.new(); heads.name = "Heads"; add_child(heads); heads.warm(self)
+	return heads
 
 ## blood and bits in flight
 func gore_live() -> int:
@@ -655,18 +661,35 @@ func _step_bursts(_dt: float, cam: Camera3D) -> void:
 const BOLT_LIFE := 0.2
 const BOLT_W := Vector2(0.06, 0.016)   # the glow's width and its core's (metres; never less than a few pixels)
 const BOLT_RUN := 0.06                 # the pulse's run from the muzzle to where it struck
-var _bolts: Array = []   # the bolts shown: [from, to, how old, whether it keeps to the muzzle]
+var _bolts: Array = []   # the bolts shown: [from, to, how old, whether it keeps to the muzzle, whether it found you]
 var bolts := 0           # (counted, for the checks)
 var burns := 0
 var bolt_eye := Vector3.INF   # where the laser rifle's muzzle is in your eye's own frame, while it is in your hands (main)
 var _cam_xf := Transform3D.IDENTITY
 ## a bolt from the muzzle (from) to where it struck (to); follow: yours, its start kept at the rifle's muzzle as the kick
 ## lifts your view (else it would be left hanging under it, a hand's breadth from your eye)
-func laser_bolt(from: Vector3, to: Vector3, follow := false) -> void:
+func laser_bolt(from: Vector3, to: Vector3, follow := false, found := false) -> void:
 	if from.distance_to(to) < 0.3: return
-	_bolts.push_back([from, to, 0.0, follow]); bolts += 1
-## the bolts this frame (with the rockets' fire, _step_bursts)
+	_bolts.push_back([from, to, 0.0, follow, found]); bolts += 1
+## 응애 aiming that rifle at you from its saucer (1.102.0, Mite._gun): the pointer's thin beam from the rifle (from) to where it
+## falls (to), and its dot there; k how strong (up to 1 as the shots come); glare (0 to 1) how much of it looks into your eye: a
+## star of green light at the rifle, seen from across the hall. Asked for again each frame it is on. found: whether it is you it
+## falls on: then no dot there, nor at the end of a bolt that finds you: within half a metre of your eyes it hid the hall behind it
+var _aims: Array = []
+func aim_beam(from: Vector3, to: Vector3, k: float, glare := 0.0, found := false) -> void: _aims.push_back([from, to, k, glare, found])
+## the bolts this frame (with the rockets' fire, _step_bursts), and the beam of a rifle aimed at you
 func _draw_bolts(dt: float) -> void:
+	for q: Array in _aims:
+		var a: Vector3 = q[0]; var z: Vector3 = q[1]; var k: float = q[2]; var gl: float = q[3]
+		_beam(0, a, z, maxf(0.02, _px(a, 2.2)), maxf(0.02, _px(z, 2.2)), Color(0.1, 0.86, 0.3, 0.85 * k), Color(0.1, 0.86, 0.3, 0.7 * k))
+		_beam(1, a, z, maxf(0.07, _px(a, 5.0)), maxf(0.05, _px(z, 5.0)), Color(0.18, 1.0, 0.34, 0.4 * k), Color(0.18, 1.0, 0.34, 0.3 * k))
+		_dot(1, a, maxf(0.3, _px(a, 14.0)) * (0.7 + 0.6 * k), Color(0.35, 1.0, 0.5, 0.8 * k))
+		if not bool(q[4]): _dot(1, z, maxf(0.24, _px(z, 9.0)), Color(0.6, 1.0, 0.7, 0.95 * k))
+		if gl > 0.01:
+			var g := a + (_eye - a).limit_length(0.55); var kk := gl * k; var f := Color(0.35, 1.0, 0.5, 0.85 * kk)   # (this side of the barrel's mouth)
+			_dot(1, g, maxf(3.0, _px(g, 90.0)) * (0.55 + 0.45 * kk), Color(0.2, 1.0, 0.4, 0.6 * kk)); _dot(1, g, maxf(0.85, _px(g, 26.0)) * (0.5 + 0.5 * kk), Color(0.85, 1.0, 0.9, kk))
+			for i in 4: var w := (_bx * cos(0.35 + i * PI / 2.0) + _by * sin(0.35 + i * PI / 2.0)) * maxf(2.5, _px(g, 72.0)) * kk * (1.0 if i % 2 == 0 else 0.6); _beam(1, g, g + w, maxf(0.16, _px(g, 6.0)), 0.0, f, Color(f, 0.0))
+	_aims.clear()
 	for i in range(_bolts.size() - 1, -1, -1):
 		var q: Array = _bolts[i]; q[2] = float(q[2]) + dt
 		if float(q[2]) >= BOLT_LIFE: _bolts.remove_at(i)
@@ -681,7 +704,7 @@ func _draw_bolts(dt: float) -> void:
 			var head := a.lerp(z, u); var tail := a.lerp(z, maxf(0.0, u - 0.3))
 			_strip(1, tail, head, maxf(BOLT_W.x * 2.0, _px(head, 12.0)), Color(0.3, 1.0, 0.45, 0.0), Color(0.75, 1.0, 0.8, 0.9))
 		_dot(1, a, maxf(0.16, _px(a, 22.0)) * (0.4 + 0.6 * k), Color(0.35, 1.0, 0.5, 0.75 * kk * k))
-		_dot(1, z, maxf(0.2, _px(z, 14.0)) * (0.5 + 0.5 * k), Color(0.6, 1.0, 0.7, 0.8 * kk))
+		if not bool(q[4]): _dot(1, z, maxf(0.2, _px(z, 14.0)) * (0.5 + 0.5 * k), Color(0.6, 1.0, 0.7, 0.8 * kk))
 ## where a bolt strikes (nrm: the way out of what it struck): it burns; a scorch on a wall or the floor (mark). lite: one of
 ## a burst's (응애's laser rifle, 1.54.0: eleven a second): the same fire with two fifths of the sparks, embers and smoke,
 ## and one light that moves on to the newest
@@ -727,9 +750,15 @@ func chunks(p: Vector3, n: int, size: float, kind: String) -> void:
 		_metal_mat = StandardMaterial3D.new(); _metal_mat.albedo_color = World.lin("6a7280"); _metal_mat.roughness = 0.5; _metal_mat.metallic = 0.6
 	for i in n:
 		if _debris.size() >= 48: var old: Array = _debris.pop_front(); (old[0] as Node3D).queue_free()
-		var m := MeshInstance3D.new(); var b := BoxMesh.new(); m.mesh = b; m.material_override = _wood_mat if kind == "wood" else _metal_mat
+		var m := MeshInstance3D.new(); var b := BoxMesh.new(); m.mesh = b; m.material_override = _wood_mat if kind == "wood" else (_stone() if kind == "stone" else _metal_mat)
 		var s := size * randf_range(0.5, 1.2); m.scale = Vector3(s, s * randf_range(0.4, 1.0), s * randf_range(0.6, 1.4)); m.position = p + Vector3(randf_range(-0.3, 0.3), randf_range(-0.2, 0.3), randf_range(-0.3, 0.3)); add_child(m)
 		_debris.push_back([m, Vector3(randf_range(-4, 4), randf_range(3, 8), randf_range(-4, 4)), Vector3(randf_range(-10, 10), randf_range(-10, 10), randf_range(-10, 10)), randf_range(2.5, 4.0)])
+
+## (stage 2-2: broken concrete, 1.102.0)
+var _stone_mat: StandardMaterial3D = null
+func _stone() -> StandardMaterial3D:
+	if _stone_mat == null: _stone_mat = StandardMaterial3D.new(); _stone_mat.albedo_color = World.lin("4d4943"); _stone_mat.roughness = 0.95
+	return _stone_mat
 
 ## dust or smoke (FX.puff): soft grey specks that drift up, grow and fade
 ## (seen false: nothing drawn, only the same random numbers used up: a rhino throws up dust of its own now, 1.98.0, and its
@@ -784,6 +813,7 @@ func update(dt: float) -> void:
 	if _gore != null: _gore.step(dt, cb)
 	if blood != null: blood.update(dt)   # (before the dust: its mist is let go into that)
 	if _dust != null: _dust.step(dt, cb)
+	if heads != null: heads.step(dt, self)
 	if _boom_t > 0.0:
 		_boom_t -= dt; _boom.light_energy *= exp(-dt * 9.0)
 		if _boom_t <= 0.0: _boom.light_energy = 0.0; _boom.visible = false
@@ -802,7 +832,7 @@ func update(dt: float) -> void:
 		var lt: Array = _lights[i]; lt[1] -= dt; var e0: float = lt[2] if lt.size() > 2 else 6.0; var t0: float = lt[3] if lt.size() > 2 else 0.3
 		(lt[0] as OmniLight3D).light_energy = e0 * maxf(0.0, lt[1] / t0)
 		if lt[1] <= 0.0: lt[0].queue_free(); _lights.remove_at(i)
-	if not _tongues.is_empty() or not _bolts.is_empty() or (_burst_mix != null and (_burst_mix.visible or _burst_add.visible)) or (_star_l != null and (_puff_l.busy(_clock) or _spark_l.busy(_clock) or _star_l.busy(_clock) or _fire_l.busy(_clock))): _step_bursts(dt, cam)
+	if not _tongues.is_empty() or not _bolts.is_empty() or not _aims.is_empty() or (_burst_mix != null and (_burst_mix.visible or _burst_add.visible)) or (_star_l != null and (_puff_l.busy(_clock) or _spark_l.busy(_clock) or _star_l.busy(_clock) or _fire_l.busy(_clock))): _step_bursts(dt, cam)
 
 func clear() -> void:
 	for d in _debris: (d[0] as Node3D).queue_free()
@@ -810,7 +840,7 @@ func clear() -> void:
 	for t in _tracers: t[0].queue_free()
 	for l in _lights: l[0].queue_free()
 	_lights.clear(); _tracers.clear()
-	_tongues.clear(); _stars.fill(null); _bolts.clear()
+	_tongues.clear(); _stars.fill(null); _bolts.clear(); _aims.clear()
 	if warm_rocket != null: warm_rocket.visible = false; _warm_n = 0
 	_drop_unseen()
 	for l in [_puff_l, _spark_l, _star_l, _fire_l]:
@@ -820,6 +850,7 @@ func clear() -> void:
 	_glow.reset(); _smoke.reset()
 	if _gore != null: _gore.reset()
 	if _dust != null: _dust.reset()
+	if heads != null: heads.clear()
 	if blood != null: blood.clear()
 	_boom_t = 0.0; _boom.light_energy = 0.0; _boom.visible = false
 	_hole_n = 0; hole_xf.clear()

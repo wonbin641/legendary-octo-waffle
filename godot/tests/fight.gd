@@ -1,5 +1,5 @@
 extends Node
-## Auto-play: in each of the browser game's eight stages, the toy room, its kitchen (5-1, 1.87.0), its bathroom (5-2, 1.89.0), its living room (5-3, 1.90.0; the yard between the kitchen and the bathroom, 1.88.0, went in 1.92.0) and the elves' Silverwood (6-1) a bot fights as a person would, with no invincibility and nothing
+## Auto-play: in each of the browser game's eight stages, the toy room, its kitchen (5-1, 1.87.0), its bathroom (5-2, 1.89.0), its living room (5-3, 1.90.0; the yard between the kitchen and the bathroom, 1.88.0, went in 1.92.0), the ship's control room (4-2, 1.102.0) and the elves' Silverwood (6-1) a bot fights as a person would, with no invincibility and nothing
 ## switched on in developer mode, through the game's own input handling only: the keyboard (W A S D, space, R, F, through
 ## Godot's Input as a real key press) and the mouse (movement to aim, the left button to fire, through the game's
 ## _unhandled_input). It turns onto the nearest enemy it can see at a hand's speed and fires once it is on it, side-steps
@@ -28,9 +28,16 @@ extends Node
 # close, on a beat, after a warning of at least 0.75 bar, and it fights from as far as 26 m, side-stepping every 1.4 s: it
 # lost 0 to 56 of its 1000 (three of the ten were never touched). It emptied the blaster's 270 darts into the bodies (about
 # 29 hits a kill: a body is the wrong answer on purpose, the weak parts are what a person learns) and killed 6 to 8 (7 on
-# its own, 7020): 3 at least
-const MIN_KILLS := {1: 5, 6: 4, 5: 10, 2: 3, 3: 3, 7: 4, 8: 6, 4: 2, 9: 1, 10: 7, 16: 4, 17: 4, 19: 3, 20: 3}
-const MOMENTS := {2: ["infected", "antidote"], 3: ["cage"], 7: ["stampede"], 8: ["cage"]}
+# its own, 7020): 3 at least. 4-2 (14, 1.102.0): the bot walks in at the queen's door (her look in skipped); over ten seeds (7014 to
+# 7023) it killed 14 to 20 of her ten drones, five bees and what she calls (18 on its own, 7014) before it fell, 24 to 75 s in: 7 at
+# least; and she comes at it with her spear, to that way's music
+# 2-1's wall (21, 1.102.0): over ten seeds (7021 to 7030) the bot, which walks about and fires at
+# whoever is nearest instead of holding the wall, killed 6 to 18 of the two hundred (13 on its own, 7021) before the infection
+# or the poison had it, 40 to 70 s in, bitten and an antidote injected in every one of the ten: 5 at least. 2-2 (22, 1.102.0):
+# nothing there counts but the giant himself, whom this bot, with one rifle and no notion of getting out of his way, does not
+# bring down: that it wounds him, wakes him, hears him roar and is hurt by him is what is asked
+const MIN_KILLS := {1: 5, 6: 4, 5: 10, 2: 3, 21: 5, 22: 0, 3: 3, 7: 4, 8: 6, 4: 2, 14: 7, 9: 1, 10: 7, 16: 4, 17: 4, 19: 3, 20: 3}
+const MOMENTS := {2: ["infected", "antidote"], 21: ["infected", "antidote"], 22: ["card", "roar", "wound", "herd"], 3: ["cage"], 7: ["stampede"], 8: ["cage"], 14: ["card", "wind", "go", "charge heard"]}
 const SECONDS := {8: 200.0}   # 3-2 lets its animals out one at a time, the first ones tame: it takes longer to be bitten
 const SECONDS_ELSE := 80.0
 const DT := 1.0 / 30.0
@@ -69,9 +76,9 @@ func _harness(name: String, ok: bool, info = "") -> void:
 # the pieces, each played in a game of its own: a fight in each stage (9: stage 5, the toy room, in its first mode; 10:
 # stage 6-1, the elves' Silverwood, on your own as the elf (단독 모드, stage 6's law, 1.101.0; the swap mode till then), 16: 6-B so; 17: 5-1, the kitchen, 1.87.0; 19: 5-2, the bathroom, 1.89.0; 20: 5-3, the living room, 1.90.0), 6-1's two team battles, 6-B's three on the caldera (its summon battle
 # twice), 6-2 twice, 6-A's raid and its keys, 6-1's battle keys, the keys on your own there (6-1's swap keys until stage 6's law), the toy flamethrower, the toy slingshot's
-# shot, the ruler's swing, falling, the coins' continue screen, stage 6's law from its oath to the elf's scope, and what the dwarf's run leaves, and the elf's and the orc's skills ((다음 버전))
-const PIECES := ["fight 1", "fight 6", "fight 5", "fight 2", "fight 3", "fight 7", "fight 8", "fight 4", "fight 9", "fight 10", "fight 16", "fight 17", "fight 19", "fight 20",
-	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "cplain elf 700 end", "cplain dwarf 260 part", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "lonekeys", "third 1", "third 2", "third 4", "third 9", "view3 camera", "view3 hands", "view3 keys", "view3 places", "flame", "sling", "ruler", "death", "coin", "sink", "law", "forge", "skills"]
+# shot, the ruler's swing, falling, the coins' continue screen, stage 6's law from its oath to the elf's scope, what the dwarf's run leaves, the film 5-2 begins with (1.102.0), and the elf's and the orc's skills ((다음 버전))
+const PIECES := ["fight 1", "fight 6", "fight 5", "fight 2", "fight 21", "fight 22", "fight 3", "fight 7", "fight 8", "fight 4", "fight 14", "fight 9", "fight 10", "fight 16", "fight 17", "fight 19", "fight 20",
+	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "cplain elf 700 end", "cplain dwarf 260 part", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "lonekeys", "third 1", "third 2", "third 4", "third 9", "view3 camera", "view3 hands", "view3 keys", "view3 places", "flame", "sling", "ruler", "death", "coin", "sink", "law", "forge", "giant", "skills"]
 const FINAL_PIECES := ["flame", "sling"]   # those with a final check in them (final_check): all that the final test plays
 # a piece's seed, where it is not the usual one (7000 + the stage; 7300 + the mode; 7400 + the people) but that plus this.
 # Each piece is the same fight on every run and every computer, but how well the bot does is luck: measured over ten seeds,
@@ -119,6 +126,7 @@ func _ready() -> void:
 		"sink": _sink()
 		"law": _law_run()
 		"forge": _forge_run()
+		"giant": _giant_film()
 		"skills": _skills_run()
 		_: _tell("a piece called " + one, false)
 	var v: Array = watch.verdicts(told + left)
@@ -199,7 +207,7 @@ func _fight(st: int, third := false) -> void:
 	var heard := []; var quiet_t := 0.0   # (stage 2's music, 1.94.0: its states as they came, and how long the night was before them)
 	var into := []; var into_t := -1.0; var warned := 0.0   # (the animals' music, 1.96.0: how long each fight took to its bars; how long something was after you)
 	for i in int(SECONDS.get(st, SECONDS_ELSE) / DT):
-		if main.state == "cutscene" and main.cut.kind() == "card": main.cut.skip(); moments["card"] = true   # (6-B: the Inquisitor's name as he wakes, skipped as a player would)
+		if main.state == "cutscene" and (main.cut.kind() == "card" or st == 14): main.cut.skip(); moments["card"] = true   # (6-B: the Inquisitor's name as he wakes, 4-2: the look in at the queen's door, skipped as a player would)
 		if g.ended or main.state != "playing": break
 		ticks += 1
 		var eye: Vector3 = main.cam.global_position
@@ -237,7 +245,7 @@ func _fight(st: int, third := false) -> void:
 		walked += Vector2(pl.pos.x - last.x, pl.pos.z - last.z).length(); last = Vector3(pl.pos)
 		main.tick(DT)
 		if third: main._pose_you(DT); _seen_from_behind(seen3, foot)
-		if st == 2:   # (as the frame after it would)
+		if st == 2 or st == 22:   # (as the frame after it would)
 			Music.update(DT, main.music_ctx(DT), DT); var is_so := "%s %s" % [Music.z_state, Music.z_set]
 			if heard.is_empty() or heard.back() != is_so: heard.push_back(is_so)
 			if heard.size() == 1: quiet_t += DT
@@ -269,6 +277,11 @@ func _fight(st: int, third := false) -> void:
 		for i in 75: Music.update(DT, main.music_ctx(DT), DT)
 		check("stage 2: its music follows the fight as the village stands (1.94.0, the owner's guide): the night's set as you come in, the horde's once they are after you, at the worst when you are bitten; fallen, it goes on low under the continue screen; gone in the menu",
 			heard.size() >= 3 and heard[0] == "idle z" and heard.has("hunt zh") and heard.has("breach zh") and fell == ["cont", "village", true] and not Music.z_on and Music.what == "", [heard, snappedf(quiet_t, 0.1), fell, Music.what])
+	elif st == 22:
+		var fell := [main.state, main.music_ctx(DT).get("what", ""), main.music_ctx(DT).get("paused", false)]; main.command("menu")
+		for i in 75: Music.update(DT, main.music_ctx(DT), DT)
+		check("stage 2-2: stage 2's music goes by how it stands with the giant (1.102.0): the hunt's once he is up, the breach's as he roars; fallen, it goes on low under the continue screen, and it is gone in the menu",
+			heard.size() >= 2 and heard.has("hunt zh") and heard.has("breach zh") and fell == ["cont", "village", true] and not Music.z_on and Music.what == "", [heard, snappedf(quiet_t, 0.1), fell, Music.what])
 	elif st in main.SAVANNA:
 		var war: float = Music.status().s_level.war; var then: String = main.music_ctx(DT).get("what", ""); main.command("menu")
 		for i in 75: Music.update(DT, main.music_ctx(DT), DT)
@@ -513,6 +526,15 @@ func _note_moments(st: int, m: Dictionary) -> void:
 	if g.inject_on: m["antidote"] = true
 	if g.infected or g.poison_t > 0.0: m["infected"] = true
 	if g.tm != null: m["match"] = true
+	if st == 14 and g.mid != null and g.mid.alive:   # (4-2's queen: which of her ways she is at, and its music, 1.102.0)
+		Music.update(DT, main.music_ctx(DT), DT); m[str(g.mid.k.mode)] = true
+		for q: String in Music.queen.heard(): m[q.trim_prefix("q_") + " heard"] = true
+	var C = main.enemies.colossus   # (2-2's giant)
+	if C != null:
+		if C.rig.act == "roar": m["roar"] = true
+		if C.e.hp < C.e.max_hp - C.mend: m["wound"] = true
+		if C.eaten > 0: m["meal"] = true
+		if C.herd.size() >= 5: m["herd"] = true
 
 ## stage 5's spray-can flamethrower (key 9) in hand: drawn, and no other toy gun (it once stopped the gun's posing every
 ## frame on a missing table entry, and the dart pistol stayed in your hands)
@@ -763,7 +785,10 @@ func _landed() -> void:
 		_frames(1)
 	_frames(10)
 
-func _in_wall(p: Vector3) -> bool: return Phys.box_at(p.x, p.z, 0.002, p.y - 0.002, p.y + 0.002)
+func _in_wall(p: Vector3) -> bool:   # (the air over stage 2-1's wall is none: nothing is to be seen there, it stops a body only)
+	for b in Phys.colliders:
+		if not b.air and p.x > b.minx - 0.002 and p.x < b.maxx + 0.002 and p.z > b.minz - 0.002 and p.z < b.maxz + 0.002 and p.y > b.miny - 0.002 and p.y < b.maxy + 0.002: return true
+	return false
 ## the camera itself, or a corner of the picture just before it, in a wall or under the floor
 func _cam_in_wall(c: Camera3D) -> bool:
 	var h := c.near * tan(deg_to_rad(c.fov * 0.5)); var w := h * 1.78
@@ -870,6 +895,18 @@ func _v3_camera() -> void:
 			pl.pos = at - B.z * 1.6; _frames(24); out += 1 if v.up_now and v.k == 1.0 and main.vcam == v.cam else 0
 			break
 	check("3인칭: with your back to a wall the picture goes to your own eye's, and out again behind you a step away from it", tried >= 6 and back == tried and out == tried, [tried, back, out])
+	# up behind stage 2-1's wall (1.102.0): turned round from it, at those who have got in, there is only air over it at your back
+	main.command("start 21"); _alone(); _third(true); _landed(); v = main.v3; pl = main.player; var own := RandomNumberGenerator.new(); own.seed = 2101; var at_wire: Array = []; var in_it: Array = []; var near_ := 0; var looked := 0
+	for x: float in [-33.0, -27.0, -24.0, -9.0, -3.0, 3.0, 9.0, 24.0, 27.0, 33.0]:   # (clear of the nests' posts and roofs)
+		for turned: float in [0.0, 0.7, -0.7]:
+			for pitch: float in [-0.35, 0.1]:
+				_stand(Vector3(x, Rampart.DECK, Rampart.THICK + 0.37), PI + turned, pitch); _alone(); _frames(8)
+				if not v.up_now or _cam_in_wall(v.cam) or v.cam.position.z > 0.0 or v.cam.position.y < Rampart.TOP or v.dist < 2.0: at_wire.push_back([x, turned, pitch, v.up_now, v.cam.position.snappedf(0.01), snappedf(v.dist, 0.01)])
+	for at: Vector3 in _spots(own, 90):
+		_stand(at, own.randf_range(-PI, PI), own.randf_range(-0.75, 0.6)); _alone(); _frames(5); looked += 1; near_ += 0 if v.up_now else 1
+		if v.up_now and _cam_in_wall(v.cam): in_it.push_back([at.snappedf(0.1), snappedf(pl.yaw, 0.01), snappedf(pl.pitch, 0.01)])
+	check("1.102.0 2-1 in 3인칭: at the wall with your back to it, at those who have got in, you are seen from behind, the camera out over the wall: the air there, which lets nobody jump out, does not stop it (it was your own eye's picture); at 90 places on the step and in the nests, looking any way, the camera is in no wall and hardly ever has no room",
+		at_wire.is_empty() and looked == 90 and in_it.is_empty() and near_ < 9, [at_wire.slice(0, 4), looked, in_it.slice(0, 4), near_])
 	main.command("menu")
 
 ## the weapon in the hero's hands: every gun (stage 1) and every toy (stage 5), him and her: standing, aiming, looking up and
@@ -1082,7 +1119,7 @@ func _law_run() -> void:
 	check("...the wheel's press goes back to ×4, + and - turn it as the wheel does, and a pad's shoulders; from behind the hero you look through it with your own eyes and are behind him again after; let go of, the camera is as it was, and the wheel changes guns again; left for the 메인메뉴 from the middle of a look at ×3,000, nothing of it is left on",
 		turned == ["×4.0", "×5.0", "×4.0", "×5.0", "×4.0", "rifle"] and behind == [true, true, false, false, true, true] and after == before and other == "pistol" and G.cur == "rifle" and deep == ["×3,000", true, "paused", before], [turned, behind, after, other, G.cur, deep])
 
-## what stage 6 finished as the dwarf leaves the 주인공 ((다음 버전), the owner's, C-ㄷ-4), as a player meets it: the run's last stage
+## what stage 6 finished as the dwarf leaves the 주인공 (1.102.0, the owner's, C-ㄷ-4), as a player meets it: the run's last stage
 ## won, its sheet; then stage 1 with real keys: X before the gauge is full says how full it is, full it builds the giant turret
 ## (HeroTower) where you look; W up to it is stopped by it; V before it is the rune hammer (the gun down meanwhile, in 1인칭 and in
 ## 3인칭, his palm on its haft); a pad's right stick sets up the next one; its missiles fell whoever comes near, for your purse;
@@ -1136,6 +1173,28 @@ func _forge_run() -> void:
 	check("...from behind the hero has the hammer in his fist for the stroke and the gun after it; its time over, the turret is gone from the way; a pad's right stick pressed sets up the next; a gunman nine metres off falls to its missiles and is yours, no head shot; five seconds without a blow and the shield of 200 is there, one blow takes 150 of it, the next what is left and the rest from your health; a coin beside the turret leaves it as it stood; for the 메인메뉴 in the middle of a stroke, nothing of it stays",
 		behind == [true, 1300.0, true, true] and palm < 0.03 and over == [false, 0, true, 1] and fell == [false, 1, true, 0] and ward[0] == 0.0 and ward[1] == 200.0 and ward[2] == 50.0 and ward[3] == 1000.0 and ward[4] == 0.0 and is_equal_approx(float(ward[5]), 900.0)
 		and coin == ["cont", true, true, "playing", true, 1500.0, 1000.0] and left_ == [true, true, true, false, 0, false], [behind, snappedf(palm, 0.001), over, fell, ward, coin, left_])
+
+## 5-2 from the 메인메뉴 as a player goes there (1.102.0): the film of the giant of lightning comes first; the key that sent you out, pressed
+## again at once, leaves it on; a key after that, a click or the menu ends it, and the bathroom is as it is without it: lit, its
+## hundred toys in sight, in the same places, and fighting
+func _giant_film() -> void:
+	Store.save.cleared = [9, 17]; Store.fix_save(); main.to_menu(); var ui = main.ui; var world: World = main.world
+	var sight := func() -> Array: var e := world.env; return [world.group.visible, world.dome.visible, main.enemies.visible, main.cut.film == null, snappedf(e.tonemap_exposure, 0.001), snappedf(world.moon.light_energy, 0.001), snappedf(world.fill.light_energy, 0.001), world.fill.visible, e.adjustment_enabled, main.enemies.list.size()]
+	var go := func(sec: float) -> void: for i in roundi(sec / DT): if main.state == "cutscene": main._cut_step(DT); main.cut.tick_fade(DT)
+	var toys := func() -> Array: return main.enemies.list.map(func(e) -> Array: return [e.type, e.pos.snappedf(0.01)])
+	seed(519); main.command("start 19"); var plain: Array = sight.call(); var stood: Array = toys.call(); main.to_menu()
+	var out := func() -> void: seed(519); ui.show_screen("menu"); ui.sel = 19; ui.refresh_menu(); ui.start_now(19)
+	out.call(); var begun := [main.state, main.cut.kind(), ui.in_stage]; go.call(0.4); _tap(KEY_SPACE); var kept: String = main.state; go.call(12.0)
+	var midway := [main.cut.film.t > 11.0, main.cut.say.text, world.group.visible]; _tap(KEY_SPACE); var after := [main.state, main.cut.kind()]; var same: bool = sight.call() == plain; var there: bool = toys.call() == stood
+	for i in 90: main.tick(DT)
+	after.append_array([main.state, main.enemies.list.size(), main.player.hp > 0.0])
+	main.to_menu(); out.call(); go.call(6.0); _fire(true); _fire(false); after.push_back(main.state); after.push_back(sight.call() == plain)
+	main.to_menu(); out.call(); go.call(20.0); var in_room: bool = main.cut.film.room.root.visible; main.to_menu(); var gone := [in_room, main.state, main.cut.active(), main.cut.film == null, world.group.visible, world.dome.visible]
+	main.command("start 17"); var kitchen := [main.state, main.cut.film == null, RoomArt.map]
+	check("5-2 from the 메인메뉴 begins with the film of the giant of lightning, in the game itself: the press that sent you out, made again at once, leaves it on; a key later, or a click, ends it, and the fight begins as it does without it: the bathroom lit and in sight, its hundred toys where they always stand, moving; left for the 메인메뉴 half way nothing of it stays, and the next stage has its own room",
+		begun == ["cutscene", "giant", true] and kept == "cutscene" and midway == [true, "거인은 장난감 방을 만들고, 그 안에서 혼자 놀았습니다", false] and same and there and after == ["playing", "", "playing", 100, true, "playing", true] and plain.slice(0, 4) == [true, true, true, true] and plain[9] == 100
+		and gone == [true, "menu", false, true, true, true] and kitchen == ["playing", true, "kitchen"], [begun, kept, midway, same, there, after, gone, kitchen, plain])
+	main.command("menu")
 
 ## what the elf's run and the orc's leave the 주인공 to use ((다음 버전), the owner's, C-ㄷ-6), as a player meets it: the orc's last
 ## stage won, his sheet; then stage 1 with real keys: 바람걸음 by Q (by N here, where Q and E turn you), and he who would see you
@@ -1192,6 +1251,6 @@ func _skills_run() -> void:
 		drew[0] > 20.0 and is_equal_approx(drew[0], drew[1]) and absf(float(wild[0]) / float(tame[0]) - 1.5) < 0.16 and tame[1] > 0.02 and wild[1] == 0.0 and cried == [true, "전쟁의 포효 · 30초 동안 모든 아군 사기 상승", true, true, false, false, "전쟁의 포효는 스테이지마다 한 번만 쓸 수 있습니다"]
 		and coin == ["cont", true, true, "playing", true, true, 1.3, 1000.0], [drew, tame, wild, cried, coin])
 	# ---- a pad's cross; and off to the 메인메뉴 from the middle of it
-	go.call(1); _alone(); _pad_tap(JOY_BUTTON_DPAD_DOWN); _pad_tap(JOY_BUTTON_DPAD_RIGHT); _frames(12); var pad := [en.wind.on, en.cry.on, main.press_by("wind"), main.press_by("cry")]; var gone := [Snd.hush, glass.call() > 5]; main.to_menu(); _frames(2)
-	gone.append_array([Snd.hush, glass.call(), en.wind == null, en.cry == null, pl.swift, pl.firm, pl.haste]); go.call(9); _alone(); _pad_tap(JOY_BUTTON_DPAD_UP); _frames(2); pad.append_array([en.cry.on, en.wind.on]); main.to_menu()
+	go.call(1); _alone(); _pad_tap(JOY_BUTTON_DPAD_DOWN); _pad_tap(JOY_BUTTON_DPAD_RIGHT); _frames(12); var pad := [en.wind.on, en.cry.on, main.press_by("wind"), main.press_by("cry")]; var gone := [Snd.quiet, glass.call() > 5]; main.to_menu(); _frames(2)
+	gone.append_array([Snd.quiet, glass.call(), en.wind == null, en.cry == null, pl.swift, pl.firm, pl.haste]); go.call(9); _alone(); _pad_tap(JOY_BUTTON_DPAD_UP); _frames(2); pad.append_array([en.cry.on, en.wind.on]); main.to_menu()
 	check("...a pad's cross: down for 바람걸음 and right for the roar, up for it in stage 5, where the right is the chalk eraser; left for the 메인메뉴 from the middle of both, nothing of either stays: your sounds, your gun's look, your feet", pad.slice(0, 2) == [true, true] and str(pad[2]).contains("으로") and str(pad[3]).contains("으로") and pad.slice(4) == [true, false] and gone == [true, true, false, 0, true, true, 1.0, false, 1.0], [pad, gone])

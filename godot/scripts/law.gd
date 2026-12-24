@@ -15,7 +15,7 @@ extends RefCounted
 ## A stage won before the law came (its people not known, 6-1's changing about) counts for no one's run.
 
 ## what a finished run leaves. The owner's for the elf, "일단" (for now): "패시브스킬 주인공이속10프로 회피율50프로. 그리고총기파츠를
-## 얻는데 총기하나에만 장착가능하고 못바꿈. 무한사거리와무한줌을가진 조준경. 마우스휠로 확대가능". And for the dwarf ((다음 버전), the
+## 얻는데 총기하나에만 장착가능하고 못바꿈. 무한사거리와무한줌을가진 조준경. 마우스휠로 확대가능". And for the dwarf (1.102.0, the
 ## owner's, C-ㄷ-4): "드워프 보상은 액티브 스킬은 지금 드워프의 궁극기와 같아. 포탑을 건설하고, 드워프에게 망치도 주고 망치로 포탑을
 ## 때리면 포탑체력이 회복돼. 패시브는 5초간 안맞으면 방어막 200이 생성돼. 그리고 상태이상을 안당해. 기절, 화상, 출혈 등등": the active
 ## skill is HeroTower's, the shield Player's (ward), what no longer takes hold Player.immune's. Then ((다음 버전), the owner's,

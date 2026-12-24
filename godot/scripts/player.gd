@@ -180,11 +180,11 @@ func slip(from: Vector3) -> bool:
 	if on_slip.is_valid(): on_slip.call(from)
 	return true
 
-## ((다음 버전), the owner's, C-ㄷ-4: "패시브는 5초간 안맞으면 방어막 200이 생성돼. 그리고 상태이상을 안당해. 기절, 화상, 출혈 등등") 룬 갑주,
+## (1.102.0, the owner's, C-ㄷ-4: "패시브는 5초간 안맞으면 방어막 200이 생성돼. 그리고 상태이상을 안당해. 기절, 화상, 출혈 등등") 룬 갑주,
 ## what stage 6 finished as the dwarf leaves the 주인공 (Law.REWARD). ward: a shield of 200 once nothing has struck them for five
 ## seconds; what strikes them (whatever would take their health, a fall and flames as well) is taken by it first, before the
 ## helmet and the vest, what it cannot hold goes on to them, and the five seconds start again with every blow, held or not. A
-## slipped attack is no blow. A stage begins without it, five seconds before the first. None in stage 2, where there is no
+## slipped attack is no blow. A stage begins without it, five seconds before the first. None in 2 and 2-1, where there is no
 ## health to spare. immune: what takes hold of a body does not take hold of theirs: a stun, a fire, a bleeding wound, a bite's
 ## infection, a poison, a fright, tacks and ice underfoot, a bubble, a light in the eyes, pepper up the nose. The blow itself
 ## still hurts. Neither for one of stage 6's peoples
@@ -196,14 +196,14 @@ func immune() -> bool: return not realm and Law.immune()
 ## lasts (WarCry sets these two). firm: nothing staggers you, throws you or carries you off (FIRM; a shove: Enemies.update, which
 ## gives you your own way back), and your guns do not kick (Guns); what strikes you still hurts. haste: how much faster you attack
 var firm := false; var haste := 1.0
-const FIRM := ["기절", "공포", "거품"]
+const FIRM := ["기절", "공포", "거품", "경직"]
 ## something of theirs would take hold of you now (what: its name, for the word on the screen): true when it does not
 var on_resist: Callable = Callable()   # (what): Main
 func resists(what: String) -> bool:
 	if not immune() and not (firm and FIRM.has(what)): return false
 	if on_resist.is_valid(): on_resist.call(what)
 	return true
-## what your giant turret's wall of steam takes off a blow from outside it while you are inside (HeroTower.cover, (다음 버전)): (how much, from where) -> what is left
+## what your giant turret's wall of steam takes off a blow from outside it while you are inside (HeroTower.cover, 1.102.0): (how much, from where) -> what is left
 var cover: Callable = Callable()
 ## time going by without a blow: there again, whole, once it has been long enough (each frame, whatever carries you)
 func _ward_step(dt: float) -> void:

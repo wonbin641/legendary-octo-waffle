@@ -1,0 +1,153 @@
+class_name GiantPose
+extends GiantBones
+## How the giant holds himself: a pose is where his hips are and how each of his 57 bones is turned from its parent; `set_by`
+## makes one out of plain words (where the feet stand, where the hands are, how the back bends, where he looks), `mix`
+## goes from one to the next, and solve() works out where every bone is, the 20 between two of them too.
+
+var root := REST[B_HIPS] as Vector3          # the hips' middle
+var L: Array[Quaternion] = []                # each bone turned from its parent
+var P := PackedVector3Array(); var G: Array[Basis] = []   # solved: where each is, how it is turned from rest
+var foot: Array[Transform3D] = [Transform3D(), Transform3D()]; var knee: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]   # where the feet are (ankle; turned from rest) and which way the knees point: held exactly
+var turned := {}                             # how far each limb is turned about itself (its first bone)
+static var _off := PackedVector3Array(); static var _fr: Array[Basis] = []; static var _len := PackedFloat32Array(); static var _hand: Array[Basis] = []; static var _pole: Array[Vector3] = []; static var _hinge: Array[Vector3] = []
+const N := 57
+const LIMB := [[B_UAL, B_FAL, B_HANDL], [B_UAR, B_FAR, B_HANDR], [B_THL, B_SHL, B_FTL], [B_THR, B_SHR, B_FTR]]
+const FINGER := [[B_F11L, B_F12L, B_F13L, B_F21L, B_F22L, B_F23L, B_F31L, B_F32L, B_F33L, B_F41L, B_F42L, B_F43L, B_F51L, B_F52L, B_F53L], [B_F11R, B_F12R, B_F13R, B_F21R, B_F22R, B_F23R, B_F31R, B_F32R, B_F33R, B_F41R, B_F42R, B_F43R, B_F51R, B_F52R, B_F53R]]
+
+func _init() -> void:
+	if _off.is_empty():
+		for b in N: _off.push_back(REST[b] if PARENT[b] < 0 else (REST[b] as Vector3) - (REST[PARENT[b]] as Vector3))
+		for i in 4:
+			var a: Vector3 = REST[LIMB[i][0]]; var m: Vector3 = REST[LIMB[i][1]]; var w: Vector3 = REST[LIMB[i][2]]; var u := (w - a).normalized(); var pole := (m - (a + u * (m - a).dot(u))).normalized()
+			if i > 1: pole = (pole + Vector3(0, 0, 0.6)).normalized()
+			_pole.push_back(pole); _hinge.push_back(frame(m - a, pole).y); _fr.push_back(frame(m - a, pole).transposed()); _fr.push_back(frame(w - m, pole).transposed()); _len.push_back(a.distance_to(m)); _len.push_back(m.distance_to(w))
+		for h: Array in [HAND_L, HAND_R]: _hand.push_back(frame(h[0], h[1]).transposed())
+	P.resize(NB); L.resize(N); G.resize(NB)
+	for b in N: L[b] = Quaternion.IDENTITY
+	for s in 2: foot[s] = Transform3D(Basis(), REST[LIMB[2 + s][2]]); knee[s] = Vector3.BACK
+	for b in NB: G[b] = Basis()
+
+## three axes: along d, and as near `pole` as goes with it
+static func frame(d: Vector3, pole: Vector3) -> Basis:
+	var x := d.normalized(); var z := pole - x * pole.dot(x)
+	if z.length_squared() < 1e-6: z = Vector3.BACK - x * x.z
+	if z.length_squared() < 1e-6: z = Vector3.RIGHT - x * x.x
+	z = z.normalized(); return Basis(x, z.cross(x), z)
+static func turn(v: Vector3) -> Quaternion: return Quaternion.from_euler(v)   # (x: forward, y: to his left, z: over to his right)
+
+func copy() -> GiantPose:
+	var o := GiantPose.new(); o.root = root; o.L = L.duplicate(); o.foot = foot.duplicate(); o.knee = knee.duplicate(); return o
+
+## his bones from the root down (only those from `from` on, when only a limb has moved)
+func chain(bs: Array) -> void:
+	for b: int in bs:
+		var p: int = PARENT[b]; G[b] = G[p] * Basis(L[b]); P[b] = P[p] + G[p] * _off[b]
+func solve(feet := true) -> void:
+	G[0] = Basis(L[0]); P[0] = root
+	for b in range(1, N): var p: int = PARENT[b]; G[b] = G[p] * Basis(L[b]); P[b] = P[p] + G[p] * _off[b]
+	if feet:
+		for s in 2: _leg(s)
+	var last := -1; var sw := Quaternion.IDENTITY; var tw := Quaternion.IDENTITY
+	for h: Array in BETWEEN:   # (each takes a share of the limb's swing, and another of its turn about itself)
+		var g := G[h[1]]; var c: int = h[2]
+		if c != last: last = c; var r := (g.transposed() * G[c]).get_rotation_quaternion(); tw = twist(r, ALONG[c]); sw = r * tw.inverse(); turned[c] = 2.0 * atan2(Vector3(tw.x, tw.y, tw.z).dot(ALONG[c]), tw.w)
+		G[h[0]] = g * Basis(Quaternion.IDENTITY.slerp(sw, h[3]) * Quaternion.IDENTITY.slerp(tw, h[4])); P[h[0]] = P[c]
+
+## the part of a turn that is about an axis (never the long way round)
+static func twist(r: Quaternion, ax: Vector3) -> Quaternion:
+	var v := ax * Vector3(r.x, r.y, r.z).dot(ax); var q := Quaternion(v.x, v.y, v.z, r.w)
+	if q.length_squared() < 1e-8: return Quaternion.IDENTITY
+	q = q.normalized(); return -q if q.w < 0.0 else q
+## how much of each of the shifts of shoulders and hips: near which of the solved poses the limb lies; and of elbows and knees: how
+## far they are bent
+func flex() -> PackedFloat32Array:
+	var o := PackedFloat32Array(); o.resize(4 * FLEX_N)
+	for i in 4:
+		var f: Array = FLEX[i]; var b: int = f[0]; var u: Vector3 = G[f[1]].transposed() * (G[b] * (ALONG[b] as Vector3)); var w: float = turned.get(b, 0.0) * FLEX_TURN; var c: Array = f[2]; var m: Array = f[3]
+		for k in c.size() / 4:
+			var e := exp(-(Vector3(c[k * 4], c[k * 4 + 1], c[k * 4 + 2]).distance_squared_to(u) + (float(c[k * 4 + 3]) - w) ** 2) / (2.0 * FLEX_REACH * FLEX_REACH))
+			for j in FLEX_N: o[i * FLEX_N + j] += e * float(m[k * FLEX_N + j])
+	for i in 4:
+		var s := minf(bent(i) / FLEX_BEND, 1.0); var x := s   # (no pose was solved past that: it stays as it is there)
+		for j in FLEX_BENT: o.push_back(x); x *= s
+	return o
+## how far an elbow or a knee is bent (left and right arm, left and right leg), in radians
+func bent(i: int) -> float: var q := L[LIMB[i][1]]; return maxf(wrapf(2.0 * atan2(Vector3(q.x, q.y, q.z).dot(_hinge[i]), q.w), -PI, PI), 0.0)
+## a limb of two bones laid from where it hangs to `w`, bent toward `pole`; the turns kept in L
+func _limb(i: int, w: Vector3, pole: Vector3) -> void:
+	var b: Array = LIMB[i]; var a := P[b[0]]; var l1 := _len[i * 2]; var l2 := _len[i * 2 + 1]; var d := w - a; var r := clampf(d.length(), absf(l1 - l2) + 0.3, (l1 + l2) * 0.9985); d = d.normalized(); w = a + d * r
+	var q := pole - d * pole.dot(d)
+	if q.length_squared() < 1e-5: q = Vector3.BACK - d * d.z
+	q = q.normalized(); var c := (l1 * l1 + r * r - l2 * l2) / (2.0 * r); var m := a + d * c + q * sqrt(maxf(l1 * l1 - c * c, 0.0))
+	G[b[0]] = frame(m - a, q) * _fr[i * 2]; G[b[1]] = frame(w - m, q) * _fr[i * 2 + 1]; P[b[1]] = m; P[b[2]] = w
+	L[b[0]] = (G[PARENT[b[0]]].transposed() * G[b[0]]).get_rotation_quaternion(); L[b[1]] = (G[b[0]].transposed() * G[b[1]]).get_rotation_quaternion()
+func _leg(s: int) -> void:
+	_limb(2 + s, foot[s].origin, knee[s]); var f: int = LIMB[2 + s][2]; G[f] = foot[s].basis; L[f] = (G[f - 1].transposed() * G[f]).get_rotation_quaternion(); P[f + 1] = P[f] + G[f] * _off[f + 1]; G[f + 1] = G[f] * Basis(L[f + 1])
+## the hand turned so that its knuckles lie along f and its palm faces p; half of its twist taken by the forearm
+func _palm(s: int, f: Vector3, p: Vector3) -> void:
+	var h: int = LIMB[s][2]; var fa: int = LIMB[s][1]; var g := frame(f, p) * _hand[s]; var ax := ((REST[h] as Vector3) - (REST[fa] as Vector3)).normalized(); var r := (G[fa].transposed() * g).get_rotation_quaternion(); var tw := twist(r, ax)
+	L[h - 1] = Quaternion.IDENTITY.slerp(tw, 0.55); L[h] = r   # (the hand hangs from the elbow's bone, as the forearm's twist does)
+	G[h - 1] = G[fa] * Basis(L[h - 1]); P[h - 1] = P[fa] + G[fa] * _off[h - 1]; G[h] = g
+
+## a pose out of words. Lengths in the game's metres, turns in radians, places in his root's space (or, with `yaw`, from
+## where he stands): at, yaw: where he stands and which way he faces; hips: where from the middle between his feet at rest; lean:
+## the pelvis (forward, left, over to the right); back: the spine's; head: from the chest's; hand_l/r: {at (from his chest's
+## middle as he is turned, or `w`: a place in the room), pole (which way the elbow), f (the knuckles), p (the palm), fist 0..1,
+## up (the shoulder raised), spread}; foot_l/r: {at: where the ankle is from where it stands at rest, yaw, pitch (heel up), toe, knee}
+func set_by(d: Dictionary) -> GiantPose: body(d); hands(d); return self
+func body(d: Dictionary) -> void:
+	for b in N: L[b] = Quaternion.IDENTITY
+	var at: Vector3 = d.get("at", Vector3.ZERO); var B := Basis(Vector3.UP, d.get("yaw", 0.0)); var lean: Vector3 = d.get("lean", Vector3.ZERO); var back: Vector3 = d.get("back", Vector3.ZERO)
+	L[0] = B.get_rotation_quaternion() * turn(lean); var rest0: Vector3 = REST[0]; root = at + B * (rest0 + (d.get("hips", Vector3.ZERO) as Vector3))
+	L[B_SPINE] = turn(back * 0.42); L[B_CHEST] = turn(back * 0.58); nod(d.get("head", Vector3.ZERO))
+	for s in 2:
+		var q: Dictionary = d.get("foot_" + "lr"[s], {}); var f: int = LIMB[2 + s][2]; var r: Vector3 = REST[f]; var fb := B * Basis(Vector3.UP, q.get("yaw", 0.0)) * Basis(Vector3.RIGHT, q.get("pitch", 0.0)) * Basis(Vector3.BACK, q.get("roll", 0.0)); foot[s] = Transform3D(fb, (q.w as Vector3) if q.has("w") else at + B * (r + (q.get("at", Vector3.ZERO) as Vector3)))
+		knee[s] = (B * (q.get("knee", Vector3(0.16 if s == 0 else -0.16, 0.0, 1.0)) as Vector3)).normalized(); L[f + 1] = turn(Vector3(-float(q.get("toe", q.get("pitch", 0.0))), 0, 0)) if q.get("toe", q.get("pitch", 0.0)) != 0.0 else Quaternion.IDENTITY
+	solve()
+func nod(head: Vector3) -> void: L[B_NECK] = turn(head * 0.26); L[B_NECK2] = turn(head * 0.26); L[B_HEAD] = turn(head * 0.48)
+## his hands, once the rest of him is solved. Each is one way of holding it, or several mixed, in whichever spaces they are
+## given: {"mix": [[how much, {...}], ...]}; with neither `at` nor `w` the arm hangs from its shoulder (swing: forward, in radians)
+func hands(d: Dictionary) -> void:
+	var ch := G[B_CHEST]; var mid := P[B_CHEST] + ch * Vector3(0, 7.0, 0); var fl := Vector3(ch.z.x, 0, ch.z.z); var hang := Basis(Quaternion(frame(Vector3.UP, fl if fl.length_squared() > 0.01 else Vector3.BACK) * frame(Vector3.UP, Vector3.BACK).transposed()).slerp(ch.get_rotation_quaternion(), 0.30))
+	for s in 2:
+		var q: Dictionary = d.get("hand_" + "lr"[s], {}); var side := 1.0 if s == 0 else -1.0; var cl: int = B_CLAVL if s == 0 else B_CLAVR; var ua: int = LIMB[s][0]; var sh := P[ua]; var M: Array = q.mix if q.has("mix") else [[1.0, q]]
+		var w := Vector3.ZERO; var pole := Vector3.ZERO; var up := 0.0; var upk := 0.0; var fist := 0.0; var spread := 0.0; var ff := Vector3.ZERO; var pp := Vector3.ZERO; var own := 0.0
+		for m: Array in M:
+			var k: float = m[0]; var h: Dictionary = m[1]; var hung := false
+			if h.has("w"): w += (h.w as Vector3) * k
+			elif h.has("at"): var o: Vector3 = h.at; w += (mid + ch * Vector3(o.x * side, o.y, o.z)) * k
+			else: hung = true; w += (sh + hang * (Basis(Vector3.RIGHT, -float(h.get("swing", 0.0))) * ((REST[LIMB[s][2]] as Vector3) - (REST[ua] as Vector3)))) * k
+			var po: Vector3 = h.get("pole", Vector3(_pole[s].x * side, _pole[s].y, _pole[s].z) if hung else Vector3(0.75, -0.35, -0.55)); pole += po * k
+			if h.has("up"): up += float(h.up) * k; upk += k
+			fist += float(h.get("fist", 0.0)) * k; spread += float(h.get("spread", 0.0)) * k
+			if h.has("f"): var room: bool = h.get("room", false); var f1: Vector3 = h.f; var p1: Vector3 = h.p; own += k; ff += (f1 if room else ch * Vector3(f1.x * side, f1.y, f1.z)).normalized() * k; pp += (p1 if room else ch * Vector3(p1.x * side, p1.y, p1.z)).normalized() * k
+		# the shoulder goes up and forward with the arm
+		var dd := ch.transposed() * (w - sh).normalized(); up += smoothstep(-0.35, 1.0, dd.y) * 0.70 * (1.0 - upk); var fw := clampf(dd.z, -0.6, 1.0) * 0.30 * (1.0 - maxf(dd.y, 0.0) * 0.6)
+		L[cl] = Quaternion(Vector3.BACK, up * side) * Quaternion(Vector3.UP, -fw * side); chain([cl, ua]); _limb(s, w, ch * Vector3(pole.x * side, pole.y, pole.z)); G[LIMB[s][2]] = G[LIMB[s][1]]
+		if own > 0.001:   # (what is not told of the hand it does as it hangs from the forearm)
+			var H: Array = HAND_L if s == 0 else HAND_R; var g := G[LIMB[s][1]]; ff += g * (H[0] as Vector3) * (1.0 - own); pp += g * (H[1] as Vector3) * (1.0 - own); _palm(s, ff.normalized(), pp)
+		grip(s, clampf(fist, -1.0, 1.05), spread)
+	solve()
+## the fingers of a hand: closed by k (0 as they hang, 1 a fist, below 0 stretched open), spread
+func grip(s: int, k: float, spread := 0.0) -> void:
+	var ax: Array = CURL_L if s == 0 else CURL_R; var hd: Array = HAND_L if s == 0 else HAND_R; var F: Array = FINGER[s]; var a := maxf(k, 0.0); var o := maxf(-k, 0.0)
+	for i in 5:
+		for j in 3:
+			var g: float
+			if i == 0: g = [0.42, 0.55, 0.85][j] * a - [0.25, 0.10, 0.25][j] * o
+			else: g = [1.12, 1.52, 0.92][j] * a - [0.35, 0.30, 0.18][j] * o
+			var q := Quaternion(ax[i], g)
+			if j == 0 and spread != 0.0: q = Quaternion(hd[1], spread * [1.6, 0.75, 0.1, -0.55, -1.2][i] * (1.0 if s == 0 else -1.0)) * q
+			L[F[i * 3 + j]] = q
+
+## between a and b (k 0..1), or on through four poses at their times (pre, a, b, post), smoothly: for clips
+func mix(a: GiantPose, b: GiantPose, k: float, pre: GiantPose = null, post: GiantPose = null, tb := 1.0, tp := -1.0, tn := 2.0) -> void:
+	if pre == null:
+		root = a.root.lerp(b.root, k)
+		for i in N: L[i] = a.L[i].slerp(b.L[i], k)
+		for s in 2: foot[s] = Transform3D(Basis(a.foot[s].basis.get_rotation_quaternion().slerp(b.foot[s].basis.get_rotation_quaternion(), k)), a.foot[s].origin.lerp(b.foot[s].origin, k)); knee[s] = a.knee[s].lerp(b.knee[s], k).normalized()
+		return
+	root = a.root.cubic_interpolate_in_time(b.root, pre.root, post.root, k, tb, tp, tn)
+	for i in N: L[i] = a.L[i].spherical_cubic_interpolate_in_time(b.L[i], pre.L[i], post.L[i], k, tb, tp, tn)
+	for s in 2:
+		foot[s] = Transform3D(Basis(a.foot[s].basis.get_rotation_quaternion().slerp(b.foot[s].basis.get_rotation_quaternion(), smoothstep(0.0, 1.0, k))), a.foot[s].origin.cubic_interpolate_in_time(b.foot[s].origin, pre.foot[s].origin, post.foot[s].origin, k, tb, tp, tn) if not a.foot[s].origin.is_equal_approx(b.foot[s].origin) else a.foot[s].origin); knee[s] = a.knee[s].lerp(b.knee[s], smoothstep(0.0, 1.0, k)).normalized()

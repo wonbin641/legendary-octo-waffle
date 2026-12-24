@@ -1,6 +1,6 @@
 class_name HeroTower
 extends Node3D
-## 거대 룬 포탑, the active skill that stage 6 finished as the dwarf leaves the 주인공 ((다음 버전), the owner's, C-ㄷ-4: "드워프 보상은
+## 거대 룬 포탑, the active skill that stage 6 finished as the dwarf leaves the 주인공 (1.102.0, the owner's, C-ㄷ-4: "드워프 보상은
 ## 액티브 스킬은 지금 드워프의 궁극기와 같아. 포탑을 건설하고, … 망치로 포탑을 때리면 포탑체력이 회복돼. … 이 포탑은 거대포탑이고 사람키의
 ## 3배이다"; Law.REWARD). It is the dwarf's ultimate of stage 6 (Races.ULT.dwarf, RealmKit._dome) in stages 1 to 5, with its
 ## numbers as they are there:
@@ -27,7 +27,7 @@ const LIFE := 0.9
 const LOOK := 0.12                  # how often it looks for whom to shoot at (s)
 const DOWN := 60.0                  # a zombie lying down is as good as this much farther off: only when nobody is up
 const AGAIN := Vector2(2.2, 3.6)    # how long one of them goes for it, or for you, before he thinks again (s: Folk._choose's)
-const BITE := 20.0                  # a zombie's teeth on it (in stage 2, where there is no health, a bite has no number): with the whole village at it, it stands about as long as its time
+const BITE := 20.0                  # a zombie's teeth on it (in stage 2 and at 2-1's wall, where there is no health, a bite has no number): with the whole village at it, it stands about as long as its time
 const HIGH := 7.0                   # how high its wall reaches (RealmKit.lay's "h")
 
 var game: Game; var en: Enemies; var you: Player; var fx: Fx

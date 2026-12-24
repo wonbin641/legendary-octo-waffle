@@ -482,7 +482,7 @@ func landed(f: Realm.Fighter) -> void:
 func slash(f: Realm.Fighter) -> bool:
 	var D: Dictionary = Races.DAGGER
 	if f.dag_t > 0.0 or (f.swing_t > 0.0 and not f.swing_hit): return false
-	var ham := f.race == "dwarf"   # (a dwarf's is his rune hammer: (다음 버전))
+	var ham := f.race == "dwarf"   # (a dwarf's is his rune hammer: 1.102.0)
 	f.dag_t = float(D.cd); _say(f, "rm_hammer" if ham else "rm_dagger", 0.8); rm.look.swing(f, "hammer" if ham else "dagger", 0)
 	var own := mendable(f)
 	if not own.is_empty(): _mend(f, own)   # (whoever of theirs is in its way is struck by the same stroke)
@@ -561,7 +561,7 @@ func boom(at: Vector3, r: float, dmg: float, elem: String, by: Realm.Fighter, o 
 		if th.team != by.team and float(th.hp) > 0.0 and _off(th, at) < r + float(th.r): hurt_thing(th, dmg, elem, by)
 	return n
 
-## how far a burst is from a made thing: from its middle, but from a giant turret's side, whatever its height ((다음 버전):
+## how far a burst is from a made thing: from its middle, but from a giant turret's side, whatever its height (1.102.0:
 ## three people tall, a burst at its foot is not far from it)
 func _off(th: Dictionary, at: Vector3) -> float:
 	var c: Vector3 = th.pos
@@ -607,7 +607,7 @@ func ult_end(f: Realm.Fighter) -> void:
 	rm.look.ult_over(f)
 
 # ---------------- made things ----------------
-## the dwarf's giant turret, three people tall ((다음 버전), C-ㄷ-4, the owner's), before him where there is room for it
+## the dwarf's giant turret, three people tall (1.102.0, C-ㄷ-4, the owner's), before him where there is room for it
 ## (RuneTower.spot); whoever stands there is moved out to its side, for nobody walks through it
 func _build(f: Realm.Fighter) -> Dictionary:
 	var sp := RuneTower.spot(f.pos, f.R, flat(f.aim), rm.mode.deadly); var k: float = sp.k; var at: Vector3 = sp.at; var most := rm.mode.tower_hp(f)

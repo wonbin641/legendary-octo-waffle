@@ -9,6 +9,7 @@ class Box:
 	var ref = null
 	var q: int = 0
 	var door := false; var step := false; var grate := false; var glass := false; var tower := false
+	var air := false   # a grate with nothing to be seen (stage 2-1: the air over the wall, for nobody to jump out): it stops a body, not 3인칭's camera either (1.102.0)
 
 var HALF := 66.0
 var colliders: Array[Box] = []
@@ -171,7 +172,7 @@ func raycast_static(o: Vector3, d: Vector3, max_t: float, bars := false) -> bool
 	var near := query_near(minf(o.x, ex), minf(o.z, ez), maxf(o.x, ex), maxf(o.z, ez))
 	if not trims.is_empty(): near.append_array(trims)   # (the few a shot meets but nothing walks into: _near is made again by the next query)
 	for b in near:
-		if b.grate and not b.glass and not bars: continue
+		if b.grate and not b.glass and (b.air or not bars): continue
 		var t0 := 0.0; var t1 := best; var ax := -1; var sg := 0.0
 		if absf(dx) < 1e-9:
 			if ox < b.minx or ox > b.maxx: continue

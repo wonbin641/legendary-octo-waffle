@@ -53,6 +53,13 @@ func _end() -> void:
 	ledger.save(final_mode); print("ALL OK" if fails == 0 else "%d FAILED" % fails)
 	get_tree().quit(1 if fails > 0 else 0)
 
+## what lies behind the menus and round the fight is drawn one frame in thirty here (tests/unseen.gd, 1.102.0): no check of
+## this test looks at a picture (aim.tscn's do), and with every one drawn the test did not get through in its LIMIT_S on a
+## slow machine. An error in drawing the world is still heard
+var unseen = preload("res://tests/unseen.gd").new()
+var _nth := 0
+func _process(_dt: float) -> void: _nth += 1; unseen.draw(main, _nth % 30 == 1)
+
 func _frames(n := 2) -> void:
 	for i in n: await get_tree().process_frame
 func _press(p: Vector2) -> void:
@@ -394,7 +401,7 @@ func _ready() -> void:
 	await _records_check()   # (1.93.0: last, so no check before it sees anything else)
 	await _view3_check()   # (1.95.0: 3인칭 and the hero, after them all)
 	await _law_check()   # (1.101.0: the elf's scope)
-	await _forge_check()   # ((다음 버전): the dwarf's giant turret)
+	await _forge_check()   # (1.102.0: the dwarf's giant turret)
 	await _skills_check()   # ((다음 버전): the elf's 바람걸음 and the orc's 전쟁의 포효)
 	main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 	_end()
@@ -704,7 +711,7 @@ func _law_check() -> void:
 		with == ["zin", "zout"] and clash.is_empty() and look == [true, "×4.0", true, "×5.0", "×4.0", true, true, "rifle"] and after == [false, true], [with, clash, look, held, after])
 	main.picture.scene_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; main.to_menu(); Store.save = keep; Store.persist(); main.apply_settings(); await _frames(2)
 
-## 거대 룬 포탑 ((다음 버전), the dwarf's; HeroTower) by a finger: with stage 6 finished as the dwarf there is a button more in a fight,
+## 거대 룬 포탑 (1.102.0, the dwarf's; HeroTower) by a finger: with stage 6 finished as the dwarf there is a button more in a fight,
 ## a finger's size and clear of everything; tapped before its gauge is full it says how far it is and builds nothing, tapped
 ## full it sets the turret up; before the turret 근접 is 망치, and a tap of it mends; the view still turns under a finger there
 func _forge_check() -> void:

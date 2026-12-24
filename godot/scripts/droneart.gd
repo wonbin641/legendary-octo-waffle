@@ -273,7 +273,7 @@ class Rig:
 
 	func want_lod() -> int:
 		var d: float = e.dist * crew.near; var l := 0   # (through a sight it looks nearer)
-		while l < 3 and d > float(LOD_R[l]) * (1.06 if l < lod else 1.0): l += 1
+		while l < 3 and d > float(LOD_R[l]) * (1.0 if l < lod else 1.06): l += 1   # (the other way round until 1.102.0: from the line to 6% past it its mesh changed every frame)
 		return maxi(l, 1 if phone else 0)
 
 	## what casts its shadow: the stand-in while it casts at all (Enemies.cast_shadow), its own body never (as RhinoArt.Rig.shade)
@@ -327,7 +327,7 @@ class Rig:
 		for i in 8: props[i].x = spin * float(TURN[i]) + i
 		var aim := Vector2(sin(clock * 0.55 + nth) * 1.1, 0.35 + 0.25 * sin(clock * 0.37))
 		if e.alert:   # the camera on you
-			var q := tilt.global_transform.affine_inverse() * cam.origin - BALL_AT; aim = Vector2(clampf(atan2(q.x, q.z), -2.4, 2.4), clampf(atan2(-q.y, Vector2(q.x, q.z).length()), -0.5, 1.35))
+			var q: Vector3 = tilt.global_transform.affine_inverse() * (e.eyes(cam.origin) as Vector3) - BALL_AT; aim = Vector2(clampf(atan2(q.x, q.z), -2.4, 2.4), clampf(atan2(-q.y, Vector2(q.x, q.z).length()), -0.5, 1.35))
 		gaze += (aim - gaze) * (1.0 - exp(-st * (9.0 if e.alert else 2.0)))
 		mat.set_shader_parameter("props", props); mat.set_shader_parameter("look", Vector4(gaze.x, gaze.y - LOOK_DOWN, lean_v.x * 0.05 - lean.x * 0.25, -lean_v.y * 0.05 - lean.y * 0.25))
 

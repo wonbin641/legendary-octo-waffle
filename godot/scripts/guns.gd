@@ -118,6 +118,12 @@ func refill() -> void:
 		wstate[id].heat = 0.0; wstate[id].hot = false; wstate[id].hot_t = 0.0; wstate[id].cool_t = 0.0
 	busy = 0.0; reload_t = 0.0; _reload_buf = 0.0; _auto_reload_t = -1.0; _reload_f = 0.0
 
+## every gun's reserve filled by this part of it, never past full (2-1's supply for every fifty killed: Horde._supply, 1.102.0)
+func supply(part: float) -> void:
+	for id in Weapons.all_ids():
+		var full := float(Custom.weapon(id).reserve)
+		if is_finite(full): wstate[id].reserve = int(minf(full, float(wstate[id].reserve) + ceilf(full * part)))
+
 ## where a shot's tracer and smoke start: the gun in your hands' own muzzle, where its view knows it (the machine gun's,
 ## turned in at the hip: main sets muzzle_at), else a point ahead of you, out to the right as the browser game's
 var muzzle_at := Vector3.INF
@@ -158,7 +164,7 @@ func rocket_lock():
 ## (in the toy room it is the 30 cm plastic ruler, with sounds of its own since 1.59.0 (tools/make_sounds.py): swung, toy_rswing;
 ## landing on a toy of plastic (the rush's fortresses of blocks too), toy_rslap; on a wind-up robot's tin (the rush's giant ones
 ## too), toy_rslap_tin; on a wooden toy box, toy_ruler)
-## Before your own giant turret ((다음 버전), HeroTower: what stage 6 finished as the dwarf leaves you) it is the dwarves' rune
+## Before your own giant turret (1.102.0, HeroTower: what stage 6 finished as the dwarf leaves you) it is the dwarves' rune
 ## hammer: it gives the turret back a part of its health, and strikes what the jab would have, as hard
 var ham := false   # this stroke (or the last) is the hammer's
 func melee_start(target = null) -> void:
@@ -185,7 +191,7 @@ var aim_at := Callable()   # (a place) -> the yaw and pitch that put the crossha
 var _cs = null; var _cs_phase := ""; var _cs_t := 0.0; var _cs_from := Vector2.ZERO; var _cs_home := Vector2.ZERO   # (yaw, pitch)
 const CS_TURN := 0.16; const CS_BACK := 0.18
 func _corpse_shot(dt: float) -> void:
-	if not corpse_shot or stage != 2: enemies.downs.clear(); _cs_phase = ""; _cs = null; return
+	if not corpse_shot or not Store.undead(stage): enemies.downs.clear(); _cs_phase = ""; _cs = null; return
 	match _cs_phase:
 		"":
 			enemies.downs = enemies.downs.filter(func(e): return _cs_lying(e))
@@ -346,7 +352,7 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 	var lz := cur == "laser"   # 응애's laser pointer rifle (1.54.0): a bolt of green light, and where it strikes it burns (_laser_hit)
 	if lz: _charge_t = W.rate + 0.06
 	if W.get("heat", false): _heat_shot(W, s)
-	if not Snd.hush: enemies.noise(cam.global_position, 42.0 * float(W.get("noise", 1.0)))   # a suppressor carries less far (and 바람걸음 leaves nothing to hear, (다음 버전))
+	if not Snd.quiet: enemies.noise(cam.global_position, 42.0 * float(W.get("noise", 1.0)))   # a suppressor carries less far (and 바람걸음 leaves nothing to hear, (다음 버전))
 	if toy and W.get("rocket", false):   # stage 5's bottle launcher: the hammer falls, the flint wheel lights the fuse, and the rocket goes off when it has burnt down (_launch)
 		fuse_t = BottleArt.LAUNCH; Snd.mine("toy_shot_rocket"); Snd.mine("toy_flint")
 		if auto_reload and s.mag == 0 and s.reserve > 0: _auto_reload_t = BottleArt.LAUNCH + 0.26; _auto_reload_for = cur
@@ -409,7 +415,7 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 				if toy: hit_snd = _toy_hit(muz, at, k, hit_snd, -d)
 				elif lz: hit_snd = _laser_hit(muz, at, hit_snd, -d)
 				elif k < 3 and fx: fx.tracer(muz, at, lens.thin(at.distance_to(o)))
-				if not toy and not lz and not hit_snd and (eh.enemy.zb != null or Blood.of(eh.enemy)): hit_snd = true; Snd.play("zombie_hit" if eh.enemy.zb != null else "beast_hit", 1.0, at, true)   # (stage 2: the wet smack of a bullet into a zombie, once a shot however many pellets land; its own take, 1.84.0. Stage 3's animals theirs, 1.99.0)
+				if not toy and not lz and not hit_snd and (eh.enemy.zb != null or eh.enemy.big != null or Blood.of(eh.enemy)): hit_snd = true; Snd.play("zombie_hit" if eh.enemy.zb != null or eh.enemy.big != null else "beast_hit", 1.0, at, true)   # (stage 2: the wet smack of a bullet into a zombie, once a shot however many pellets land; its own take, 1.84.0. Stage 3's animals theirs, 1.99.0)
 			else:
 				var at := o + d * s_t
 				if k == 0 and world.wood != null: world.wood.shot_by(o, d, s_t)   # (stage 6-1: a shot that misses sets the lanterns by its way swinging)

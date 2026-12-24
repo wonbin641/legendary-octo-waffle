@@ -8,7 +8,7 @@ extends Node3D
 ## - your body is where it is all the same: what they throw at the empty air harms you if you stand in its way (reached), and
 ##   their rounds, blasts, fires and traps never asked who can be seen;
 ## - you are 30 % faster and half of what comes at you is slipped (Player.swift, Player.dodge); your feet and your guns make no
-##   sound at all (Snd.hush), so no shot of yours is heard, but one that strikes tells them roughly where it came from (felt), and a
+##   sound at all (Snd.quiet), so no shot of yours is heard, but one that strikes tells them roughly where it came from (felt), and a
 ##   blast is heard where it goes off (heard);
 ## - done, it is ready again three minutes later. Its time waits while you lie fallen and a coin's ten seconds count.
 ## How: for his turn the enemies' code is given a Ghost in your place, which stands where he thinks you are (Enemies.update: lose,
@@ -72,18 +72,18 @@ func press() -> bool:
 
 func _begin() -> void:
 	on = true; left = float(K().t); used += 1; known = _me(); since = 0.0; _felt_t = 0.0; _all_t = 0.0
-	you.swift = float(K().speed); you.dodge = float(K().dodge); Snd.hush = true
+	you.swift = float(K().speed); you.dodge = float(K().dodge); Snd.quiet = true
 	for e in en.list: e.gone_at = known; e.gone_t = randf_range(STAY.x, STAY.y) * 0.6; e.seen_t = 0.0; e.tower_t = minf(e.tower_t, 0.3)   # (at first they go on at where you just were)
 	Snd.play("ww_on", 1.0); _gust(1.0); game.say_feed("바람걸음 · %d초 동안 적이 알아보지 못합니다" % roundi(left))
 
 func _end() -> void:
-	on = false; left = 0.0; cd = float(K().cd); you.swift = 1.0; you.dodge = 0.0; Snd.hush = false; back()
-	for e in en.list: e.los_t = 0.0; e.los = false   # (they look again at once)
+	on = false; left = 0.0; cd = float(K().cd); you.swift = 1.0; you.dodge = 0.0; Snd.quiet = false; back()
+	for e in en.list: e.los_t = 0.0; e.los = false; e.gaze = Vector3.INF   # (they look again at once)
 	if you.hp > 0.0 and not game.ended: Snd.play("ww_off", 1.0); _gust(-1.0); game.say_feed("바람걸음이 끝났습니다 · 3분 뒤에 다시 쓸 수 있습니다")
 
 ## the fight is over with, or another begins (Enemies.clear)
 func leave() -> void:
-	if on: on = false; you.swift = 1.0; you.dodge = 0.0; Snd.hush = false
+	if on: on = false; you.swift = 1.0; you.dodge = 0.0; Snd.quiet = false; for e in en.list: e.gaze = Vector3.INF
 	back()
 
 func update(dt: float) -> void:
@@ -155,12 +155,23 @@ static func _blow(e: Enemies.Foe) -> bool:
 ## his turn: he does not see you. The ghost is put where he takes you to be, and given to the enemies' code till back(). False: he
 ## has to do with you all the same (응애 begging before you; the beasts at the watchtower, which is what they are after)
 func lose(e: Enemies.Foe, dt: float) -> bool:
-	if e.k.has("art3") or (e.animal and game.world.safari != null and game.world.safari.on): return false
+	if _knows(e): return false
 	if _blow(e) and _within(e): _stand(_me(), true); return true
 	if not _after(e): _stand(e.pos + Vector3(0.0, 0.0, FAR), false); return true
+	tries(e, dt); _stand(e.gone_at, false); return true
+func _knows(e: Enemies.Foe) -> bool: return e.k.has("art3") or (e.animal and game.world.safari != null and game.world.safari.on)
+## time going by for one who is after you: after a while at one place he tries the next
+func tries(e: Enemies.Foe, dt: float) -> void:
 	e.gone_t -= dt
 	if e.gone_t <= 0.0: e.gone_t = randf_range(STAY.x, STAY.y); e.gone_at = _guess()
-	_stand(e.gone_at, false); return true
+## where one takes you to be whose own code looks for you (Enemies.sought: 2-2's giant and the dead round him)
+func sought(e: Enemies.Foe) -> Vector3: return e.gone_at if _after(e) else e.pos + Vector3(0.0, 0.0, FAR)
+## where his eyes go meanwhile, and his gun (Foe.eyes): to that place, if he is after you, else straight ahead. INF: to you
+func looks(e: Enemies.Foe) -> Vector3:
+	if _knows(e): return Vector3.INF
+	var hunts: bool = _after(e) and e.mob == null and (e.herd == null or not e.herd.wild or e.herd.st == Colossus.HUNT)   # (the horde outside 2-1's wall only wants in, and most of the dead about 2-2's giant are his)
+	if hunts: return (_me() if _blow(e) and _within(e) else e.gone_at) + Vector3(0.0, Player.EYE, 0.0)
+	return e.pos + Vector3(sin(e.yaw) * 20.0, 1.7, cos(e.yaw) * 20.0)
 
 func _stand(at: Vector3, here: bool) -> void:
 	var g := ghost; struck = false

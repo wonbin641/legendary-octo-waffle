@@ -342,7 +342,7 @@ class Rig:
 		if to.dot(-cam.basis.z) < -5.0 and not fresh: return   # (behind you: it waits)
 		fresh = false
 		var real := acc; acc = 0.0; var st := minf(real, 0.1)
-		_go(st, real); _mind(st, cam.origin); _springs(st); _put(st); _skin(); _shade_ground(0.0); wound.age(mat, st)
+		_go(st, real); _mind(st, e.eyes(cam.origin)); _springs(st); _put(st); _skin(); _shade_ground(0.0); wound.age(mat, st)   # (eyes: Foe.gaze, (다음 버전))
 
 	# ---- how it goes: the prints of its feet, and the feet in the air ----
 	## where a foot stands beside the middle at this pace: nearer the middle line the faster it goes, and the hind feet under

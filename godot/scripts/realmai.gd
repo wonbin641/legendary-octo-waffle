@@ -168,7 +168,7 @@ func turn(f: Realm.Fighter, dt: float) -> void:
 		if float(b.dodge) > 0.0: b.dodge = float(b.dodge) - dt; want = b.dodge_dir
 		var fix := _to_mend(f, tg)
 		if fix.is_empty():
-			if want.length() > 0.1: want = about(f, want)   # ((다음 버전): round a giant turret in his way)
+			if want.length() > 0.1: want = about(f, want)   # (1.102.0: round a giant turret in his way)
 		else:   # (a dwarf and his side's turret, badly hurt: up to it, and his hammer)
 			var to := (fix.pos as Vector3) - f.pos; _aim_to(f, Vector3(to.x, 0.0, to.z), dt, 9.0); I.fire = false; I.alt = false; pace = 1.0
 			if rm.kit.mendable(f).is_empty(): want = Vector2(to.x, to.z).normalized()
@@ -207,11 +207,11 @@ func _alive(t) -> bool:
 func _at(t) -> Vector3: return t.pos if t is Realm.Fighter else (t as Dictionary).pos
 func _mid(t) -> Vector3: return t.feet_mid() if t is Realm.Fighter else (t as Dictionary).pos + Vector3(0, float((t as Dictionary).get("h", (t as Dictionary).get("H", 1.6))) * 0.55, 0)
 
-## how near its middle there is to come: right up to anyone, to a giant turret's side ((다음 버전))
+## how near its middle there is to come: right up to anyone, to a giant turret's side (1.102.0)
 func _stop(t) -> float: return float((t as Dictionary).r) + 1.3 if t is Dictionary and (t as Dictionary).has("body") else 0.0
 
 ## his side's giant turret when a dwarf should hammer it whole again: under two thirds of its health, near him, and nobody of
-## theirs close on him ((다음 버전)); none: empty
+## theirs close on him (1.102.0); none: empty
 func _to_mend(f: Realm.Fighter, tg) -> Dictionary:
 	if f.race != "dwarf" or (tg is Realm.Fighter and f.pos.distance_to(_at(tg)) < 4.5): return {}
 	for th: Dictionary in rm.kit.things:

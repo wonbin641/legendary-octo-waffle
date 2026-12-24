@@ -108,7 +108,7 @@ func _ready() -> void:
 	game.world = world; game.player = player; game.enemies = enemies; game.guns = guns; game.proj = proj; game.loot = loot; game.fx = fx
 	game.banner = banner; game.feed = feed; game.on_result = _on_result; game.on_down = _on_down; game.on_revive = _revived
 	game.pal_how = func() -> String: return "일시정지 메뉴에서" if look_mode == "touch" else press_by("pal")   # (응애's mind, 1.85.0)
-	game.turret_how = func() -> String: return "포탑 버튼으로" if look_mode == "touch" else press_by("turret")   # (거대 룬 포탑, HeroTower, (다음 버전))
+	game.turret_how = func() -> String: return "포탑 버튼으로" if look_mode == "touch" else press_by("turret")   # (거대 룬 포탑, HeroTower, 1.102.0)
 	game.skill_how = func(k: String) -> String: return str({"wind": "투명", "cry": "포효"}[k]) + " 버튼으로" if look_mode == "touch" else press_by(k)   # (바람걸음 and 전쟁의 포효: WindWalk, WarCry, (다음 버전))
 	enemies.on_drain = func(got: float, from: Vector3) -> void: hudd.drained(got, from)   # (피의 갈증: health drawn out of whom you hurt, (다음 버전))
 	game.on_reward = func(id: String) -> void: reward.start(id, hud.size)
@@ -122,7 +122,7 @@ func _ready() -> void:
 	player.on_hurt = func(dmg: float, from: Vector3) -> void: hudd.hurt(dmg, from); Snd.play("hurt"); player.hit_kick(from, dmg)   # (the view pushed away from the blow, 1.74.0)
 	player.on_slip = func(from: Vector3) -> void:   # (바람걸음: an attack slipped)
 		if hudd.slip(from): Snd.play("elf_wind", 0.55, null, true)
-	player.on_ward = func(what: String, from: Vector3) -> void:   # (룬 갑주's shield: there again, struck, broken, (다음 버전))
+	player.on_ward = func(what: String, from: Vector3) -> void:   # (룬 갑주's shield: there again, struck, broken, 1.102.0)
 		if hudd.ward(what, from): Snd.play({"up": "wd_up", "hit": "rm_shield_hit", "gone": "wd_gone"}[what], 0.5 if what == "hit" else 0.7, null, true)
 	player.on_resist = func(what: String) -> void:   # (...and what would have taken hold of you, and does not)
 		if hudd.resist(what): Snd.play("rd_immune", 0.35, null, true)
@@ -157,7 +157,7 @@ func _ready() -> void:
 
 ## a check of a built copy of the game (... --headless -- --smoke): every stage started and played two seconds, then out
 func _smoke() -> void:
-	for st in ["1", "6", "5", "2", "3", "8", "7", "4", "14", "15", "9", "17", "19", "20", "10", "16"]:   # (16: 6-B, the caldera alone with your guns; 17: 5-1, the kitchen; 19: 5-2, the bathroom; 20: 5-3, the living room; 1.92.0: the yard, 18, gone)
+	for st in ["1", "6", "5", "2", "21", "22", "3", "8", "7", "4", "14", "15", "9", "17", "19", "20", "10", "16"]:   # (16: 6-B, the caldera alone with your guns; 17: 5-1, the kitchen; 19: 5-2, the bathroom; 20: 5-3, the living room; 1.92.0: the yard, 18, gone; 21: 2-1, the wall, 1.102.0)
 		command("start " + st); command("sim 2")
 		print("smoke: stage %s %s, %d enemies" % [Store.STAGE_TAG.get(int(st), st), state, enemies.list.size()])
 	var was := ToyMatch.picked()
@@ -255,7 +255,7 @@ func _build_guns() -> void:
 		var t := Toys.build(id); view.add_child(t); t.visible = false; toy_models[id] = t
 		toy_off[id] = GunModels.clear_offset(t, toy_ads(id), GunModels.CLEAR, TOY_TURNS)   # (aimed, moved just as far as it must be to leave what you aim at in sight: see GunModels.ads)
 	ruler = Toys.build("ruler"); view.add_child(ruler); ruler.visible = false
-	hammer = RaceArt.hammer(true); view.add_child(hammer.root); (hammer.root as Node3D).visible = false   # (the dwarves' rune hammer, before your own giant turret: Guns.melee_start, (다음 버전))
+	hammer = RaceArt.hammer(true); view.add_child(hammer.root); (hammer.root as Node3D).visible = false   # (the dwarves' rune hammer, before your own giant turret: Guns.melee_start, 1.102.0)
 	for k: String in ThrowArt.KINDS:   # stage 5's things to throw, each in your right hand (ThrowArt, 1.61.0)
 		var tg := ThrowArt.build(k); view.add_child(tg); tg.visible = false; throw_models[k] = tg
 	# 응애's laser pointer rifle (1.54.0: stage 5's toy of 1.53.0 made a gun of its own): drawn and posed by its own art, as a
@@ -353,7 +353,7 @@ func _pose_gun(dt: float) -> void:
 	var lzg: bool = not toy and guns.cur == "laser"   # 응애's laser pointer rifle (1.54.0): modelled in full by its own art and posed as the toys are
 	var art := toy or lzg; var am: Node3D = (toy_models.get(guns.cur) if toy else gun_models.get("laser")) if art else null
 	if carry_view != null: carry_view.visible = game.tm != null and game.tm.key == "rush" and game.tm.mode.carry != null and not player.out   # the battery under your arm
-	var ham := guns.melee_on and guns.ham and not player.out   # ((다음 버전): the rune hammer swung before your giant turret: the gun down out of sight meanwhile, in every stage)
+	var ham := guns.melee_on and guns.ham and not player.out   # (1.102.0: the rune hammer swung before your giant turret: the gun down out of sight meanwhile, in every stage)
 	for id in gun_models: (gun_models[id] as Node3D).visible = not toy and id == guns.cur and shown and not ham
 	var throwing := toy and guns.throws.kind != "" and not player.out   # (stage 5: one of your things thrown, Throws: the toy down out of sight meanwhile)
 	for id in toy_models: (toy_models[id] as Node3D).visible = toy and id == guns.cur and shown and not guns.melee_on and not throwing
@@ -638,12 +638,12 @@ static func zoom_buttons_for(s: Vector2, ins: Array) -> Dictionary:   # (one ove
 func _touch_buttons_all() -> Dictionary:
 	var tw: HeroTower = enemies.turret if game.rm == null else null
 	var b := touch_buttons_for(hud.size, safe_in, player.jet_on, game.rm != null, game.rm != null and game.rm.mode is ModeRaid and (game.rm.mode as ModeRaid).watching(), guns.throws.on, tw != null, enemies.wind != null, enemies.cry != null)
-	if tw != null and tw.within(): b.melee[2] = "망치"   # (before your own giant turret the jab is the rune hammer, (다음 버전))
+	if tw != null and tw.within(): b.melee[2] = "망치"   # (before your own giant turret the jab is the rune hammer, 1.102.0)
 	if guns.throws.on:   # (stage 5's things to throw: how many of each you have)
 		for k: String in Throws.KINDS: b[k][2] = "%s %d" % [Throws.NAME[k], int(guns.throws.left[k])]
 	if game.rm != null and game.rm.me != null and b.has("skill"):   # (a realm battle: what is not ready shows its seconds)
 		var q: Array = hudd.realm.chips(game.rm, game.rm.me)
-		if game.rm.me.race == "dwarf": b.melee[2] = "망치"   # (his is a rune hammer, (다음 버전))
+		if game.rm.me.race == "dwarf": b.melee[2] = "망치"   # (his is a rune hammer, 1.102.0)
 		for it: Array in [["skill", 1, "이동기"], ["bomb", 2, "폭탄"], ["swap", 4, "튕기기"], ["ult", 5, "비기"]]:
 			if float(q[it[1]][2]) < 1.0 or it[0] == "ult": b[it[0]][2] = str(it[2]) + " " + str(q[it[1]][3])
 	return b
@@ -666,7 +666,7 @@ static func touch_buttons_for(s: Vector2, ins: Array, jet: bool, realm := false,
 	if throws:   # stage 5's things to throw (1.61.0): a column of their own beside the six, where a realm battle has its three
 		if short: b.merge({"snap": [at.call(180, 152, 50), 25.0, "콩알탄"], "soda": [at.call(180, 90, 50), 25.0, "캔폭탄"], "chalk": [at.call(180, 28, 50), 25.0, "지우개"]})
 		else: b.merge({"snap": [at.call(198, 170, 54), 27.0, "콩알탄"], "soda": [at.call(198, 100, 54), 27.0, "캔폭탄"], "chalk": [at.call(198, 30, 54), 27.0, "지우개"]})
-	if turret:   # 거대 룬 포탑, once yours ((다음 버전), HeroTower): at the top of the next column, where stage 6 has the ultimate; clear of the jetpack's way down under it
+	if turret:   # 거대 룬 포탑, once yours (1.102.0, HeroTower): at the top of the next column, where stage 6 has the ultimate; clear of the jetpack's way down under it
 		b["turret"] = [at.call(244 if throws else 180, 160, 50), 25.0, "포탑"] if short else [at.call(268 if throws else 198, 170, 54), 27.0, "포탑"]
 	if wind:     # 바람걸음, once yours ((다음 버전), WindWalk): at the foot of that same column, the jetpack's way down between the two
 		b["wind"] = [at.call(244 if throws else 180, 28, 50), 25.0, "투명"] if short else [at.call(268 if throws else 198, 30, 54), 27.0, "투명"]   # (바람걸음 is too long a word for a button this small)
@@ -764,7 +764,7 @@ func _fire_face(c: Vector2, r: float, name: String) -> void:
 		touch_ui.draw_arc(c, rr, 0, TAU, 48, Color(INK, 0.2), 4.0)
 		if n > 0: touch_ui.draw_arc(c, rr, -PI / 2.0, -PI / 2.0 + TAU * float(n) / cap, 48, full, 4.0)
 	_tlabel(c + Vector2(-r, 7), str(n), r * 2.0, 22, Hud.ALARM if low else INK); _tlabel(c + Vector2(-r, 22), name, r * 2.0, 11)
-## the giant turret's button ((다음 버전), HeroTower): its gauge as an arc round its edge and in per cent over its name; full, an
+## the giant turret's button (1.102.0, HeroTower): its gauge as an arc round its edge and in per cent over its name; full, an
 ## amber ring asks for it; while it stands, the seconds it has left
 func _turret_face(c: Vector2, r: float, name: String) -> void:
 	var tw: HeroTower = enemies.turret
@@ -811,6 +811,7 @@ func _set_state(s: String) -> void:
 
 ## the 메인메뉴 (the stage board), or with "title" the 초기화면 (1.68.0): out of whatever was on
 func to_menu(screen := "menu") -> void:
+	cut.end_film()   # (5-2's film left in the middle: its lights off the stage's before another is built)
 	if game.tm != null: game.tm.clear()
 	if game.cont_on: game.give_up()   # (left from the continue screen, the error card's 메인 메뉴로: the fall stands, what the stage gave goes, 1.80.0)
 	ui.hide_cont(); _rise_t = 0.0
@@ -845,10 +846,12 @@ func enter_play(intro := false) -> void:
 	if cu_light != null: cu_light.visible = false
 	guns.look_mode = look_mode; apply_settings(); hudd.reset(); reward.stop(); ui.in_stage = true
 	if world.ship != null: world.ship.on_cut = _boss_cut
-	if intro and world.toy == null and world.wood == null and world.plain == null and world.road == null and world.altar == null:   # (the toy room has its own way in: you come down under a parachute; stage 6 begins where you stand)
+	if intro and world.toy == null and world.wood == null and world.plain == null and world.road == null and world.altar == null and world.rampart == null and world.ruins == null:   # (the toy room has its own way in: you come down under a parachute; stage 6 begins where you stand)
 		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_intro(game.stage, _go_play)
-	elif intro and (world.road != null or (world.altar != null and game.team_rm() == null)):   # (6-A, and 6-B on your own: a look over the place first)
-		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_tour(game.stage, cut.road_shots() if world.road != null else cut.caldera_shots(), _go_play)
+	elif intro and (world.road != null or (world.altar != null and game.team_rm() == null) or world.rampart != null or world.ruins != null):   # (6-A, 6-B on your own, 2-1's wall and 2-2's city: a look over the place first)
+		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_tour(game.stage, cut.road_shots() if world.road != null else (cut.wall_shots() if world.rampart != null else (cut.ruins_shots() if world.ruins != null else cut.caldera_shots())), _go_play)
+	elif intro and world.toy is ToyBathroom and game.tm == null:   # (1.102.0, the owner's: 5-2 on your own opens with the giant of lightning's film)
+		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_giant(_go_play)
 	else: _go_play()
 
 ## the fight starts (after the opening scene, or at once)
@@ -973,6 +976,7 @@ func _card_cut(title: String, col: Color, at: Vector3, h: float) -> void:
 	for i in 8:
 		if Phys.line_of_sight(from, mid) and Phys.collide_at(from.x, from.y - 0.4, from.z, 0.35, 0.8) == null: break
 		from = from.lerp(eye, 0.3)
+	if enemies.colossus != null: from = enemies.colossus.card_view(eye); mid = enemies.colossus.mark()   # (2-2's giant, sixteen metres of him: from low in the street before him, 1.102.0)
 	_set_state("cutscene"); player.jet_end(); cut.touch = look_mode == "touch"
 	cut.start_card(title, col, mid, from, _back_to_play)
 
@@ -983,8 +987,8 @@ func _on_result(kind: String) -> void:
 
 ## you have fallen (not in a team mode): as the browser game's, the fight stops there and then (no one walks or shoots, no
 ## chest is opened, no key taken), and the result follows when the game's second is up (_fallen_step, Game.result_tick)
-func _on_down(_kind: String) -> void:
-	if game.cont_on: _cont_open(); return   # (on your own: the continue screen first, 1.80.0)
+func _on_down(kind: String) -> void:
+	if game.cont_on: _cont_open("방벽이 뚫렸습니다 · 벽 안에 좀비 %d마리 · 일어나면 %d마리 더 버팁니다" % [world.rampart.horde.inside(), Horde.MORE] if kind == "breach" else ""); return   # (on your own: the continue screen first, 1.80.0)
 	_set_state("down")
 
 ## the continue screen (1.80.0, the owner's coin: "죽으면 10초를 세고 그안에 코인을 쓰지않으면 죽는거지"): fallen on your own, ten
@@ -997,10 +1001,10 @@ const CONT_GUARD := 0.5
 const RISE_T := 0.35   # up again: the fallen view comes back up to your eyes (none with 움직임 줄이기)
 var cont_t := 0.0; var cont_age := 0.0; var cont_hold := false; var _cont_n := 0
 var _rise_t := 0.0; var _rise_from := Vector2.ZERO
-func _cont_open() -> void:
+func _cont_open(why := "") -> void:
 	_set_state("cont"); cont_t = Game.CONT_T; cont_age = 0.0; _cont_n = ceili(cont_t)
 	hudd.banner_t = 0.0; hudd.banner_a = 0.0; hudd.hint_t = 0.0   # (the stage's opening banner and a hint, if still up: not through the count, nor after it)
-	ui.show_cont(Store.coins(), _cont_n, cont_use, cont_give_up); Snd.play("coin_tick", 1.0, null, true)
+	ui.show_cont(Store.coins(), _cont_n, cont_use, cont_give_up, why); Snd.play("coin_tick", 1.0, null, true)
 func _cont_step(dt: float) -> void:
 	_fallen_step(dt); cont_age += dt
 	if cont_hold: return
@@ -1105,7 +1109,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	# a computer's touch screen turned the fight to touch: a key, or the mouse's button (not the one a finger also came as), turns it back
 	if look_mode == "touch" and not touch_start and state == "playing" and ((e is InputEventKey and e.pressed and not e.echo) or (e is InputEventMouseButton and e.pressed and Engine.get_process_frames() != _touch_frame)): _to_desk()
 	if state == "cutscene":
-		if (e is InputEventKey and e.pressed and not e.echo and e.physical_keycode in [KEY_SPACE, KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_E]) or (e is InputEventMouseButton and e.pressed) or (e is InputEventScreenTouch and e.pressed): cut.skip()
+		if (e is InputEventKey and e.pressed and not e.echo and e.physical_keycode in [KEY_SPACE, KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_E]) or (e is InputEventMouseButton and e.pressed) or (e is InputEventScreenTouch and e.pressed): cut.press()
 		return
 	if state == "ask":   # (4-3's question: 1 or Y let it go, 2 or N finish it; the buttons take the mouse and a finger)
 		if e is InputEventKey and e.pressed and not e.echo:
@@ -1235,7 +1239,7 @@ func press_key(k: int) -> void:
 		elif (k == KEY_E and look_mode != "drag") or k == KEY_G:
 			enemies.animals.ride_toggle()
 		if k == KEY_X and enemies.animals.m != null: enemies.animals.ride_off(false)
-		elif k == KEY_X and enemies.turret != null: enemies.turret.press()   # (stages 1 to 5: 거대 룬 포탑, once yours, (다음 버전); a pad's right stick pressed too)
+		elif k == KEY_X and enemies.turret != null: enemies.turret.press()   # (stages 1 to 5: 거대 룬 포탑, once yours, 1.102.0; a pad's right stick pressed too)
 		if k == skill_key("wind"): use_skill("wind")   # (바람걸음 and 전쟁의 포효, once yours: the next two lines of the keys, (다음 버전))
 		if k == skill_key("cry"): use_skill("cry")
 		if k == KEY_T and guns.throws.on: guns.throw_start(Throws.SODA)   # (stage 5: the soda can)
@@ -1292,7 +1296,7 @@ func _pad_input(e: InputEvent) -> void:
 	_pad_turn(true)
 	match state:
 		"cutscene":
-			if b in [JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_START]: cut.skip()
+			if b in [JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_START]: cut.press()
 		"cont":   # (the continue screen, 1.80.0: A or START a coin, B 포기)
 			if b == JOY_BUTTON_A or b == JOY_BUTTON_START: cont_use()
 			elif b == JOY_BUTTON_B: cont_give_up()
@@ -1307,7 +1311,7 @@ func _pad_input(e: InputEvent) -> void:
 					return
 				if b == JOY_BUTTON_B and (player.jet_on or player.zero_g): return   # (the way down while you fly: held)
 				if b == JOY_BUTTON_DPAD_RIGHT and enemies.animals.m != null: press_key(KEY_X); return   # (riding: get off)
-				if b == JOY_BUTTON_RIGHT_STICK and enemies.turret != null: enemies.turret.press(); return   # (거대 룬 포탑, once yours: the jab stays on B, (다음 버전))
+				if b == JOY_BUTTON_RIGHT_STICK and enemies.turret != null: enemies.turret.press(); return   # (거대 룬 포탑, once yours: the jab stays on B, 1.102.0)
 				if b == skill_pad("wind") and enemies.wind != null: use_skill("wind"); return
 				if b == skill_pad("cry") and enemies.cry != null: use_skill("cry"); return
 			var k: int = (Pad.REALM if game.rm != null else Pad.FIGHT).get(b, KEY_NONE)
@@ -1407,7 +1411,7 @@ func _pose_you(dt: float) -> void:
 
 ## a step's sound: yours by how far you have gone (Player.on_step), from behind each of the hero's own feet's
 func step_sound() -> void:
-	if Snd.hush: return   # (바람걸음: your feet make no sound, WindWalk)
+	if Snd.quiet: return   # (바람걸음: your feet make no sound, WindWalk)
 	if world.toy is ToyKitchen and (world.toy as ToyKitchen).step(player): return   # (5-1, 1.97.0: in the sink's water, on the cereal)
 	Snd.play("step")
 	if hudd.toy.wet_t > 0.0 and Store.is_toy(game.stage): Snd.toy("toy_squeak", 0.5, null, 0.9 + fmod(time * 7.3, 0.25))   # (soaked by a toy's water gun: your steps squeak)
@@ -1501,6 +1505,7 @@ func music_ctx(dt: float) -> Dictionary:
 	if st == "brief" and ui.sel == Store.ST_ELF: return {"warm": "rt" if Realm.picked() == "siege" else "rf"}   # (its stems made ready on the web; on your own the wood's set too)
 	if st == "brief" and ui.sel == Store.ST_ALTAR: return {"warm": "rt"}   # (6-B's battles: the tower's set, on your own too since 1.101.0)
 	if st == "brief" and ui.sel == Store.ST_PLAIN and game.rm != null: return {"warm": game.rm.mode.music_set()}
+	if st == "brief" and ui.sel == 14: return {"warm": "queen"}   # (4-2: the queen bee's ways' own, QueenMusic)
 	var lc = living_for(state, ui.sel, game.stage, game.ended, game.result == "clear", _living_music())
 	if lc != null: return lc
 	var yc = yard_for(st, ui.sel, game.stage, world.toy != null, game.ended and not game.cont_on)
@@ -1532,8 +1537,8 @@ static func yard_for(st: String, sel: int, stage: int, toy: bool, ended: bool):
 ## stage 2's music (scripts/music.gd's village set, 1.94.0, the owner's guide): made ready in the briefing; the cabins' night and
 ## the horde while you play, told how near they are (_village_music); gone as the stage is won or lost. null: not stage 2's to say
 static func village_for(st: String, sel: int, stage: int, toy: bool, ended: bool):
-	if st == "brief": return {"warm": "village"} if sel == 2 else null
-	if stage != 2 or toy or not (st == "playing" or st == "paused" or st == "down" or st == "cutscene"): return null
+	if st == "brief": return {"warm": "village"} if Store.undead(sel) else null   # (2-1's too, 1.102.0: the same horde, by day)
+	if not Store.undead(stage) or toy or not (st == "playing" or st == "paused" or st == "down" or st == "cutscene"): return null
 	if ended: return {}
 	return {"what": "village", "paused": st == "paused"}
 
@@ -1543,7 +1548,7 @@ static func village_for(st: String, sel: int, stage: int, toy: bool, ended: bool
 var _vil_t := 0.0; var _vil := {}
 func _village_music(dt: float) -> Dictionary:
 	_vil_t -= dt
-	if _vil_t <= 0.0 or _vil.is_empty(): _vil_t = 0.2; _vil = village_now(enemies.list, player.pos, world.village.huts if world.village != null else [], game.boss)
+	if _vil_t <= 0.0 or _vil.is_empty(): _vil_t = 0.2; _vil = world.rampart.horde.near_you() if world.rampart != null else enemies.colossus.near_you() if enemies.colossus != null else village_now(enemies.list, player.pos, world.village.huts if world.village != null else [], game.boss)   # (2-1: how it stands at the wall; 2-2: the giant and the dead round him, 1.102.0)
 	return {"close": _vil.close, "dist": _vil.dist, "breach": bool(_vil.worst) or game.infected or game.poison_t > 0.0, "shots": guns.shots}
 
 ## the zombies about you. close: the woken within 12 m; dist: to the nearest one woken, or unaware but within 12 m (INF: none);
@@ -1637,7 +1642,7 @@ func _process(delta: float) -> void:
 	_errors_check()
 	Music.update(minf(delta, 0.1), music_ctx(minf(delta, 0.1)))
 	if not is_touch and state == "playing": world.govern(delta)   # (the browser game's ladder runs while you play)
-	enemies.esh = Enemies.ESH[world.gfx_level]   # (how far enemies still cast the moon's shadow, by the quality level)
+	enemies.esh = Enemies.ESH[world.gfx_level]; enemies.gfx = world.gfx_level - world.gfx_under   # (how far enemies still cast the moon's shadow, by the quality level; and the level itself)
 	var dt := minf(delta, 0.05)
 	if state == "playing":
 		if look_mode == "lock":
@@ -1784,7 +1789,7 @@ static func back_action(st: String, cur: String, has_back: bool) -> String:
 func _back() -> void:
 	if ui == null: return
 	match back_action(state, ui.cur, not ui.back_stack.is_empty()):
-		"skip": cut.skip()
+		"skip": cut.press()
 		"pause": pause_game()
 		"give_up": cont_give_up()
 		"close_map": close_map()
@@ -1821,7 +1826,7 @@ func command(line: String) -> Dictionary:
 	var a := line.split(" ")
 	match a[0]:
 		"start":   # straight into a stage, mouse aim without the pointer lock
-			ui.sel = int(a[1]) if a.size() > 1 else 1; state = "brief"; ui.open_brief(ui.sel); ui._deploy(); ever_locked = false; lock_wait = -1.0
+			cut.end_film(); ui.sel = int(a[1]) if a.size() > 1 else 1; state = "brief"; ui.open_brief(ui.sel); ui._deploy(); ever_locked = false; lock_wait = -1.0
 			if not (a.size() > 2 and a[2] == "intro"): cut.skip(); cut.set_fade(0.0, 0.0)
 			if look_mode == "lock": look_mode = "drag"; guns.look_mode = "drag"
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -1977,7 +1982,7 @@ func command(line: String) -> Dictionary:
 			for e in enemies.list:
 				if e.robot: e.sealed = false
 		"mite":   # 응애 made to do something now: "stomp", "spikes", "babies", "p2" (at 30%: it smashes the gravity device, its saucer),
-			# "stars", "spiral", "dash" (the saucer's), "beg" (its health gone: it begs), "spare" / "kill" (the question answered)
+			# "stars", "spiral", "dash", "laser" (the saucer's; its rifle's, 1.102.0), "beg" (its health gone: it begs), "spare" / "kill" (the question answered)
 			for e in enemies.list:
 				if not (e.alive and e.type == "mite"): continue
 				var Mt := enemies.robots._mite(); e.alert = true; e.sealed = false
@@ -1987,10 +1992,19 @@ func command(line: String) -> Dictionary:
 					"babies": e.k.mode = "babies"; e.k.t = 0.0; e.k.n = 5; e.k.born = 0
 					"spikes": e.k.mode = "spikes"; e.k.t = 0.0; e.k.n = 8; e.k.fired = 0
 					"p2": e.hp = e.max_hp * Mite.SPLIT; e.k.p2_due = true; Mt._start_smash(e)
-					"stars", "spiral": e.k.mode = str(a[1]); e.k.t = 0.0; e.k.waves = 0; e.k.emit = 0.0
+					"stars", "spiral", "laser":
+						e.k.mode = str(a[1]); e.k.t = 0.0; e.k.waves = 0; e.k.emit = 0.0; e.k.n = 0
+						if a[1] == "laser": Snd.play("mite_laser", 1.0, e.pos, true)
 					"dash": e.k.mode = "windup"; e.k.t = 0.0
 					"beg": e.hp = 1.0; Mt._start_break(e)
 					"spare", "kill": _answer(a[1] == "spare")
+		"queen":   # 4-2's queen bee made to do one of her ways as soon as she flies free ("charge", "honey" at half her health, "call"): how far she is in what she is at, and where her music is (1.102.0)
+			var q = game.mid
+			if q == null or not q.alive or q.type != "gdrone": return {}
+			if a.size() > 1:
+				if q.sealed or not q.alert: q.sealed = false; enemies.alarm(q)
+				q.k.skillT = 0.0; q.k.last = "dash" if a[1] == "call" else "call"; q.k.honey_cd = 0.0 if a[1] == "honey" else 99.0; q.hp = q.max_hp * (0.5 if a[1] == "honey" else 1.0)
+			return {"mode": q.k.mode, "act": q.art.act, "t": q.art.T, "hp": q.hp, "music": Music.queen.state(), "clock": Music._clock}
 		"robo":   # what the gold drone and 응애 are doing
 			var out := {}
 			for e in enemies.list:

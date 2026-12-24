@@ -174,19 +174,20 @@ func blast(c: Vector3, radius: float, dmg: float, hits_enemies: bool) -> void:
 	player.shake = maxf(player.shake, clampf(0.9 - d * 0.04, 0.0, 0.9)); player.punch(clampf(1.0 - d / 25.0, 0.0, 1.0))   # (and its zoom punch, 1.74.0)
 	if d < radius and Phys.line_of_sight(c, Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z)): player.hurt(dmg * (1.0 - d / radius), c, "body")
 	if enemies.pal != null: enemies.pal.blast(c, radius, dmg)   # (응애 by you as well, 1.77.0)
-	if enemies.tower != null: enemies.tower.blast(c, radius, dmg)   # (and your giant turret, (다음 버전))
+	if enemies.tower != null: enemies.tower.blast(c, radius, dmg)   # (and your giant turret, 1.102.0)
 	if hits_enemies and enemies.robots.mite != null: enemies.robots.mite.blast_spikes(c, radius)   # (4-3: 응애's spike missiles caught in it go down too)
 	_crates_near(c, radius)
 	if hits_enemies: enemies.splash(c, radius, dmg)
 
 ## what something in the air meets there (Phys.collide_at), but for your giant turret's box: that is for whoever walks. What is
-## theirs meets its pillar (Enemies.tower.takes), what is yours goes by it ((다음 버전))
+## theirs meets its pillar (Enemies.tower.takes), what is yours goes by it (1.102.0)
 func _meets(x: float, y: float, z: float, r: float, h: float) -> Phys.Box:
 	var b := Phys.collide_at(x, y, z, r, h)
 	if b == null or enemies.tower == null or b != enemies.tower.box: return b
 	var top := b.maxy; b.maxy = -INF; var o := Phys.collide_at(x, y, z, r, h); b.maxy = top; return o   # (whatever else is there)
 
 func rocket_centre(e) -> Vector3:
+	if e.big != null: return e.big.mark()   # (2-2's giant: his breast, wherever he has it now)
 	return Vector3(e.pos.x, e.pos.y + (0.0 if e.fly else e.H * 0.55), e.pos.z)
 
 func _crates_near(c: Vector3, radius: float) -> void:
@@ -251,6 +252,9 @@ func update(dt: float) -> void:
 				p.pos += p.vel * (dt / steps); var hit_e = null
 				for e in enemies.list:
 					if not e.alive or e.ridden: continue   # (never the one you ride, as the grenades', 1.76.1, the bug notes' 3)
+					if e.big != null:   # (the giant: his flesh itself, limb by limb)
+						if float(e.big.near(p.pos)[0]) < 0.3: hit_e = e; break
+						continue
 					if e.fly:
 						if (e.pos as Vector3).distance_to(p.pos) < e.R + 0.3: hit_e = e; break
 						continue
@@ -368,6 +372,9 @@ func update(dt: float) -> void:
 				if not impact:   # an enemy's body: as the rocket finds it (its height and girth; a flier round its middle), never the one you ride
 					for e in enemies.list:
 						if not e.alive or e.ridden: continue
+						if e.big != null:
+							if float(e.big.near(p.pos)[0]) < 0.25: impact = true; break
+							continue
 						if e.fly:
 							if (e.pos as Vector3).distance_to(p.pos) < e.R + 0.3: impact = true; break
 							continue

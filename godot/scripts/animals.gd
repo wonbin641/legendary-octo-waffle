@@ -1199,7 +1199,7 @@ func _kong(e: Enemies.Foe, dt: float, _time: float, dist: float, face_yaw: float
 				if fx:   # a ring of dust round the slam, and splinters
 					for i in 16: var a := i / 16.0 * TAU; fx.puff(Vector3(e.pos.x + cos(a) * SLAM_R * 0.8, 0.3, e.pos.z + sin(a) * SLAM_R * 0.8), 2, 1.2, 1.0)
 					fx.chunks(Vector3(e.pos.x, 0.3, e.pos.z), 10, 0.25, "wood")
-				if en.tower != null: en.tower.blast(e.pos, SLAM_R * 1.9, KONG_TOWER, SLAM_R, 0.2)   # (your giant turret under it, (다음 버전): you it kills outright)
+				if en.tower != null: en.tower.blast(e.pos, SLAM_R * 1.9, KONG_TOWER, SLAM_R, 0.2)   # (your giant turret under it, 1.102.0: you it kills outright)
 				if d4 < SLAM_R and (m != null or player.pos.y < 2.2 + Phys.ground_at(player.pos.x, player.pos.y, player.pos.z, Player.R)): game.slam(e)   # riding does not save you from this one
 				elif d4 < SLAM_R * 1.9: player.vel.x += dx4 / d4 * 10.0; player.vel.z += dz4 / d4 * 10.0; player.vel.y = 4.0; player.grounded = false
 				var p2 = _kong_free(e.pos.x, e.pos.z, e.R, e.H)

@@ -251,7 +251,7 @@ func _weapon(ci, s: Vector2, touch: bool, rm: Realm, f: Realm.Fighter) -> void:
 			ci.draw_rect(Rect2(bx, ay - 30, bw * clampf(f.heat / 100.0, 0.0, 1.0), 12), Color(1.0, 0.25, 0.1) if f.heat >= crit else Color(1.0, 0.65, 0.2)); ci.draw_rect(Rect2(bx, ay - 30, bw, 12), Hud.LINE, false, 1.0)
 			h._t(ci, fm, ("봉인 %.1f초" % f.seal_t) if f.seal_t > 0.0 else ("열기 %d%%" % int(f.heat) + (" · 임계" if f.heat >= crit else "")), ax, ay - 14, 11, Hud.ALARM if f.seal_t > 0.0 else Hud.STEEL, "right")
 
-## your giant turret while it stands ((다음 버전)): its health and its seconds, over your own at the bottom left (it is too tall
+## your giant turret while it stands (1.102.0): its health and its seconds, over your own at the bottom left (it is too tall
 ## for the bar over it to be seen from beside it); where a low phone's arrows reach down there, a chip under your health instead
 static func tower_rect(s: Vector2, touch: bool) -> Rect2:
 	return Rect2(16.0, s.y - (12.0 if touch else 18.0) - 114.0, minf(200.0, s.x * 0.4) if touch else minf(280.0, s.x * 0.42), 26.0)
@@ -487,7 +487,7 @@ func prompt(rm: Realm, f: Realm.Fighter, touch: bool) -> String:
 	if f.gauge >= float(Races.GAUGE.max) and f.ult_t <= 0.0: return ("비기 버튼" if touch else "X 키") + " · " + str(Races.ULT[f.race].name)
 	return ""
 
-## his side's giant turret before a dwarf, when it has something to be mended ((다음 버전))
+## his side's giant turret before a dwarf, when it has something to be mended (1.102.0)
 static func hurt_tower(rm: Realm, f: Realm.Fighter) -> Dictionary:
 	var th := rm.kit.mendable(f)
 	return th if not th.is_empty() and float(th.hp) < float(th.max) - 0.5 else {}

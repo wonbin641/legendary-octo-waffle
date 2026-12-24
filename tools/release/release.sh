@@ -56,7 +56,11 @@ tested() {
 
 check() {
 	[ "$(head -1 "$HERE/sha256.txt" 2> /dev/null)" = "# $V" ] || { echo "sha256.txt is not of $V: run tools/release/release.sh tested after the builds"; exit 1; }
-	git diff --quiet HEAD -- godot-web && echo "the web version: as it is in the repository" || echo "the web version differs from the repository's godot-web/"
+	if git diff --quiet HEAD -- godot-web; then echo "the web version: as it is in the repository"
+	else   # (which files of the pack came out otherwise, and on what machine: 1.102.0)
+		echo "the web version differs from the repository's godot-web/: $(git diff --name-only HEAD -- godot-web | tr '\n' ' ')"; grep -m1 "model name" /proc/cpuinfo || true
+		git show HEAD:godot-web/index.pck > build/tested.pck; python3 -I "$HERE/pckdiff.py" build/tested.pck build/godot-web/index.pck || true
+	fi
 	tail -n +2 "$HERE/sha256.txt" | sha256sum -c - || { echo "not the files that were tested: no release"; exit 1; }
 	mkdir -p build/linux
 	"$G" --headless --path godot --export-release Linux "$ROOT/build/linux/Yarr07.x86_64" > build/godot-linux-export.log 2>&1

@@ -177,7 +177,7 @@ func _step_in(me: Realm.Fighter) -> void:
 	var col := Color(str(Races.R[me.race].col))
 	for i in 14: var a := i * TAU / 14.0; rm.fx.glow(me.pos + Vector3(cos(a) * 0.7, 0.2, sin(a) * 0.7), Vector3(0, 2.2, 0), 0.5, 0.18, 0.04, Color(col, 0.85), 0.0, 1.0)
 
-## a warrior's giant turret here ((다음 버전)): the stage's enemies strike it and are drawn to it (Folk). Its health so that the
+## a warrior's giant turret here (1.102.0): the stage's enemies strike it and are drawn to it (Folk). Its health so that the
 ## thick of a fight (some 750 off it in its twelve seconds, by the bots) all but breaks it, unless it is mended
 const TOWER_HP := 1000.0
 func tower_hp(_f: Realm.Fighter) -> float: return TOWER_HP

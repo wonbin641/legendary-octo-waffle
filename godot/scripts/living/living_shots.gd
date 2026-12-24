@@ -294,7 +294,7 @@ static func _on_you(p: Vector3, r: float) -> bool:
 	var pl: Player = LivingFoes.tf.player if LivingFoes.tf != null else null
 	if pl == null or pl.hp <= 0.0: return false
 	return Vector2(p.x - pl.pos.x, p.z - pl.pos.z).length() < r + Player.R and p.y > pl.pos.y - r and p.y < pl.pos.y + Player.HEIGHT + r
-## whether a shot going from a to b strikes your giant turret's pillar ((다음 버전), Enemies.tower): then dmg is done to that
+## whether a shot going from a to b strikes your giant turret's pillar (1.102.0, Enemies.tower): then dmg is done to that
 static func _turret(a: Vector3, b: Vector3, r: float, dmg: float) -> bool:
 	var tw: RuneTower.Body = LivingFoes.tf.en.tower if LivingFoes.tf != null else null
 	var d := b - a; var l := d.length()
