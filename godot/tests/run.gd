@@ -23,7 +23,8 @@ extends Node
 ## drone: stage 4's 드론 A, its model, how it flies, how it comes down, its bursts and its sounds (1.100.0), half a minute;
 ## law: stage 6's law, one people to the end, and what finishing with the elf leaves (1.101.0), a minute or so;
 ## vulcan: the final chapter's Vulcan, its mesh, its pictures and how its parts move (1.102.0), a few seconds
-## giant: the giant of lightning, his model, and the film stage 5-2 begins with (1.102.0), half a minute)
+## giant: the giant of lightning, his model, and the film stage 5-2 begins with (1.102.0), half a minute;
+## korea: stage 8, its hundred soldiers and their stories ((다음 버전)), a moment)
 
 var fails := 0
 var told := 0   # the checks told in this run (ok or FAIL)
@@ -33,7 +34,7 @@ var told := 0   # the checks told in this run (ok or FAIL)
 var final_mode := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "closing"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "closing", "korea"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -240,6 +241,7 @@ func _only(names: String) -> void:
 			"colossus": await _colossus()   # (stage 2-2: the giant and his city)
 			"packs": _packs()   # (what the builds leave out, and the models' files)
 			"giant": await _giant()   # (the giant of lightning and 5-2's film)
+			"korea": _korea()   # (stage 8: the hundred soldiers)
 			"torn": await _torn_pack()   # (a mode's package torn open on stage 5's briefing)
 	if told == 0 and not final_mode: print("nothing told: the checks of these blocks are all the final test's now (noshop's since 1.93.0): res://tests/final/final.tscn -- --only=" + names)
 	_finish()
@@ -5705,6 +5707,7 @@ func _ready() -> void:
 	_mite_saucer()   # (1.102.0: 응애's saucer in 4-3, its laser rifle and its stars against the hall, in stages 4-3 of its own)
 	_lion103()   # (1.103.0: stage 3's lion, sculpted, its roar after the owner's film)
 	await _closing()   # (1.103.0: what the engine forgot to part from the lamps, and stopped at as the game was closed in 4-2; and what a stage left in memory)
+	_korea()   # ((다음 버전): stage 8, the hundred soldiers and their stories)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -22280,3 +22283,21 @@ func _whose(gm: Game, en: Enemies, w: World) -> Array:
 		for q in [gm.rm.mode, gm.rm.kit, gm.rm.ai, gm.rm.look]: a.push_back(["battle's", weakref(q)])
 		for f in gm.rm.all: a.push_back(["fighter", weakref(f)])
 	return a
+
+## stage 8 ((다음 버전)): the hundred soldiers as data/soldiers.json has them (soldiers.gd)
+func _korea() -> void:
+	var all := Soldiers.all()
+	var men := all.filter(func(s): return s.sex == "m").size(); var women := all.filter(func(s): return s.sex == "f").size()
+	check("stage 8 has a hundred soldiers, eighty men and twenty women, the first of them 훈련대장 강태산 대령", all.size() == 100 and men == 80 and women == 20 and all[0].name == "강태산" and all[0].rank == "대령" and all[0].job == "훈련대장", [all.size(), men, women])
+	var names := {}; var stories := {}
+	for s in all: names[s.name] = true; stories[s.story] = true
+	check("no two of them share a name or a story", names.size() == 100 and stories.size() == 100, [names.size(), stories.size()])
+	var off := all.filter(func(s): return s.story.length() < 450 or s.story.length() > 550).map(func(s): return [s.name, s.story.length()])
+	check("each one's story is 450 to 550 letters long", not all.is_empty() and off.is_empty(), off)
+	var bare := all.filter(func(s): return [s.name, s.rank, s.mbti, s.city, s.job, s.kit].any(func(q): return q == "") or s.age < 18 or s.lines.size() != 2 or s.lines.has("")).map(func(s): return s.name)
+	check("each has a rank, an age, a home town, a job and the two things they say", not all.is_empty() and bare.is_empty(), bare)
+	var body: Font = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-Regular.ttf"); var missing := {}
+	for s in all:
+		for ch in "".join([s.name, s.rank, s.mbti, str(s.age), s.city, s.job, s.story] + s.lines): if not body.has_char(ch.unicode_at(0)): missing[ch] = s.name
+	check("the body font has every letter of theirs, and no 한자 (so none may come in)", not all.is_empty() and missing.is_empty() and not body.has_char("韓".unicode_at(0)), missing)
+	check("they are read once: asked again, the same hundred", is_same(Soldiers.all(), all))
