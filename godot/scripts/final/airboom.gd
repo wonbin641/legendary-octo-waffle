@@ -6,7 +6,7 @@ extends Node3D
 ## twelve numbers say it: MOVE), so a whole bombing costs no work a frame. `now` is its own clock: it stands while the fight
 ## does. Soft (blend) and glowing (add) ones apart, and the clods of earth, which are solid.
 
-const FIRE := 0; const SMOKE := 1; const EARTH := 2; const FLAK := 3; const SPRAY := 4; const TRAIL := 5; const FLAME := 6; const DUST := 7      # the soft ones (10 more: over and over, from its beginning on)
+const FIRE := 0; const SMOKE := 1; const EARTH := 2; const FLAK := 3; const SPRAY := 4; const TRAIL := 5; const FLAME := 6; const DUST := 7; const JET := 8; const REEK := 9; const PALL := 20      # the soft ones (10 more: over and over, from its beginning on; PALL: the haze that hangs over it all)
 const FLASH := 0; const SPARK := 1; const RING := 2; const GLOW := 3                                                          # the glowing ones
 var now := 100.0
 var soft: MultiMesh; var glow: MultiMesh; var clod: MultiMesh; var stay: MultiMesh
@@ -33,22 +33,36 @@ varying vec2 vP; varying vec4 vI; varying float vF; varying float vY; varying ve
 void vertex() {
 	vec3 P = MODEL_MATRIX[3].xyz; vec3 V = MODEL_MATRIX[0].xyz; vec3 D = MODEL_MATRIX[1].xyz; vec3 Q = MODEL_MATRIX[2].xyz;
 	float kind = Q.z; float age = now - D.x; float life = D.y; float seed = Q.y;
-	if (kind > 9.5) { kind -= 10.0; age -= seed * life; if (age > 0.0) age = mod(age, life); }
+	bool loop = kind > 9.5 && kind < 19.5; if (loop) { kind -= 10.0; age -= seed * life; if (age > 0.0) age = mod(age, life); }
 	float k = age / max(life, 0.001); float s = D.z;
 	if (life <= 0.0 || age < 0.0 || k >= 1.0) { s = 0.0; }
 	float drag = kind == 2.0 ? 0.45 : (kind == 6.0 ? 0.6 : 1.5); vec3 p = P + V * (1.0 - exp(-drag * age)) / drag;
-	if (kind == 2.0) p.y -= 5.6 * age * age; else if (kind == 0.0) p.y += 5.0 * age; else if (kind == 1.0) p.y += 1.6 * age;
+	if (kind == 2.0) p.y -= 5.6 * age * age; else if (kind == 0.0) p.y += 5.0 * age; else if (kind == 1.0) p.y += (loop ? 3.9 : 1.6) * age; else if (kind == 9.0) p.y += 1.9 * age;
 	float wk = kind == 6.0 ? 0.15 : (kind == 2.0 ? 0.2 : 1.0); p.xz += wind * age * wk * min(1.0, 0.25 + age * 0.12);
 	p += vec3(sin(seed * 41.0 + age * 0.7), 0.0, cos(seed * 23.0 + age * 0.6)) * 0.12 * s * k;
 	s *= 1.0 + Q.x * (1.0 - exp(-2.6 * k)) / 0.926; if (kind == 6.0) s *= 1.0 - 0.65 * k;
-	float a = seed * 6.28318 + age * (seed - 0.5) * 0.9; vec2 c = (UV * 2.0 - 1.0); vP = c; if (kind != 6.0) c = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * c;
+	vec2 c = (UV * 2.0 - 1.0); vP = c; vL = (VIEW_MATRIX * vec4(sun_dir, 0.0)).xyz;
+	if (kind == 8.0) {   // earth thrown up in a jet: from the ground it left to where its head has got
+		float f = (1.0 - exp(-1.15 * age)) / 1.15; vec3 head = P + V * f; head.y -= 3.4 * age * age; vec3 foot = P + V * f * 0.05; float t = c.y * 0.54 + 0.5; vec4 fa = VIEW_MATRIX * vec4(foot, 1.0); vec4 fb = VIEW_MATRIX * vec4(head, 1.0);
+		vec2 ax = fb.xy - fa.xy; float len = length(ax); vec2 dir = len > 0.02 ? ax / len : vec2(0.0, 1.0); vec2 pr = vec2(dir.y, -dir.x); float wd = D.z * (0.30 + 0.95 * (1.0 - exp(-1.6 * age))) * (s > 0.0 ? 1.0 : 0.0);
+		vec4 mj = mix(fa, fb, t); mj.xy += pr * c.x * wd; vY = mix(foot.y, head.y, t); vF = exp(-pow(fogD * length(mj.xyz), 2.0)); vI = vec4(k, seed, kind, age); vL = vec3(dot(vL.xy, pr), dot(vL.xy, dir), vL.z); VERTEX = s > 0.0 ? mj.xyz : vec3(0.0); 
+	} else {
+	float a = seed * 6.28318 + age * (seed - 0.5) * 0.9; if (kind != 6.0) c = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * c;
 	vec4 mv = VIEW_MATRIX * vec4(p, 1.0); vec3 up = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
 	vY = p.y + dot(vec3(c, 0.0), up) * s; mv.xy += c * s; mv.z += min(s * 0.5, -mv.z * 0.2); vF = exp(-pow(fogD * length(mv.xyz), 2.0));
-	vI = vec4(k, seed, kind, age); vL = (VIEW_MATRIX * vec4(sun_dir, 0.0)).xyz; if (kind != 6.0) vL.xy = mat2(vec2(cos(a), -sin(a)), vec2(sin(a), cos(a))) * vL.xy; VERTEX = mv.xyz;
+	vI = vec4(k, seed, kind, age); if (kind != 6.0) vL.xy = mat2(vec2(cos(a), -sin(a)), vec2(sin(a), cos(a))) * vL.xy; VERTEX = mv.xyz;
+	}
 }
 void fragment() {
-	vec2 d = vP; float r = length(d); if (r >= 1.0) discard;
-	float k = vI.x; float seed = vI.y; float kind = vI.z; float age = vI.w; vec3 col; float a;
+	vec2 d = vP; float r = length(d); float k = vI.x; float seed = vI.y; float kind = vI.z; float age = vI.w; vec3 col; float a; if (r >= 1.0 && kind != 8.0) discard;
+	if (kind == 8.0) {   // (streaks along the way it flew, a ragged head, falling apart as it hangs)
+		float t = d.y * 0.5 + 0.5; float st = texture(noise_tex, vec2(d.x * 0.23 + seed * 7.3, t * 0.055 - age * 0.012 + seed * 3.0)).b; float fi = texture(noise_tex, vec2(d.x * 0.62 + seed * 2.1, t * 0.34 - age * 0.05 + seed)).b; float f2 = texture(noise_tex, vec2(d.x * 1.7 + seed, t * 1.1 - age * 0.03)).b;
+		float w = mix(0.30, 0.98, smoothstep(0.0, 0.8, t)); float side = 1.0 - smoothstep(w * 0.35, w, abs(d.x) + (fi - 0.5) * 0.9); float tip = 0.50 + 1.05 * (st - 0.30); float end = 1.0 - smoothstep(tip - 0.22, tip + 0.05, t + (f2 - 0.5) * 0.25);
+		float n = st * 0.42 + fi * 0.36 + f2 * 0.22; float er = 0.24 + 0.42 * k; a = side * end * smoothstep(er, er + 0.24, n + 0.16) * (1.0 - smoothstep(0.50, 1.0, k));
+		vec3 nn = normalize(vec3(d.x + (fi - 0.5) * 2.2, (f2 - 0.5) * 1.6 + 0.2, sqrt(max(0.05, 1.0 - d.x * d.x)))); float lit = clamp(dot(nn, normalize(vL)) * 0.6 + 0.42, 0.0, 1.0) * (0.45 + 1.1 * n);
+		col = mix(vec3(0.155, 0.122, 0.088), vec3(0.40, 0.325, 0.235), smoothstep(0.1, 0.8, k) * 0.6 + 0.25 * t) * (0.42 * vec3(0.92, 0.98, 1.08) + 1.05 * lit * vec3(1.10, 0.98, 0.82));
+		col += vec3(1.0, 0.44, 0.10) * pow(max(0.0, 1.0 - k * 6.0), 2.0) * (1.0 - t) * 1.1; a *= 0.97;
+	} else
 	if (kind == 6.0) {   // a tongue of flame, licking up
 		float n = texture(noise_tex, vec2(d.x * 0.16 + seed * 3.7, d.y * 0.20 - age * 0.55 + seed)).b * 0.6 + texture(noise_tex, vec2(d.x * 0.40 + seed, d.y * 0.42 - age * 0.95)).b * 0.4;
 		float w = 1.0 - abs(d.x) / (0.62 - 0.30 * d.y); float f = w * 0.9 + (n - 0.5) * 1.9 - max(d.y, 0.0) * 0.6; a = smoothstep(0.10, 0.45, f) * smoothstep(-1.0, -0.55, d.y) * (1.0 - smoothstep(0.55, 1.0, k)) * smoothstep(0.0, 0.12, k);
@@ -61,6 +75,8 @@ void fragment() {
 		vec3 base; float op;
 		if (kind == 1.0) { base = mix(vec3(0.105, 0.100, 0.098), vec3(0.34, 0.325, 0.31), smoothstep(0.0, 0.9, k)); op = 0.90 * smoothstep(0.0, 0.05, k) * pow(1.0 - k, 0.9); }
 		else if (kind == 2.0) { base = vec3(0.42, 0.335, 0.235); op = 0.95 * (1.0 - smoothstep(0.55, 1.0, k)); }
+		else if (kind == 9.0) { base = mix(vec3(0.165, 0.140, 0.115), vec3(0.50, 0.455, 0.395), smoothstep(0.0, 0.75, k)); op = 0.88 * smoothstep(0.0, 0.05, k) * pow(1.0 - k, 1.05); }
+		else if (kind == 20.0) { base = vec3(0.47, 0.445, 0.415); op = 0.36 * smoothstep(0.0, 0.22, k) * (1.0 - smoothstep(0.55, 1.0, k)); a = smoothstep(1.0, 0.25, r) * (0.35 + 1.1 * n); lit = 0.55 * lit + 0.25; }
 		else if (kind == 7.0) { base = vec3(0.66, 0.585, 0.47); op = 0.62 * smoothstep(0.0, 0.08, k) * pow(1.0 - k, 1.2); }
 		else if (kind == 3.0) { base = vec3(0.24, 0.235, 0.235); op = 0.85 * pow(1.0 - k, 1.3); }
 		else if (kind == 4.0) { base = vec3(0.92, 0.95, 0.97); op = 0.8 * pow(1.0 - k, 1.1); }
@@ -78,7 +94,7 @@ void fragment() {
 const ADD := """
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, fog_disabled, shadows_disabled, skip_vertex_transform;
-varying vec2 vP; varying vec3 vI; varying float vF;
+uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable; varying vec2 vP; varying vec3 vI; varying float vF;
 %s
 %s
 void vertex() {
@@ -93,10 +109,12 @@ void vertex() {
 }
 void fragment() {
 	float r = length(vP); float k = vI.x; vec3 c = vec3(0.0);
-	if (vI.z == 0.0) c = (vec3(1.0, 0.72, 0.36) * exp(-r * r * 5.0) * 1.1 + vec3(1.0, 0.95, 0.85) * exp(-r * r * 26.0) * 2.2) * pow(1.0 - k, 1.6);
+	if (vI.z == 0.0) {   // (ragged: tongues of it further out than others)
+		vec2 u = vP / max(r, 0.001); float n = texture(noise_tex, u * 0.16 + vI.y * 5.0).b * 0.6 + texture(noise_tex, u * 0.42 + vI.y * 9.0 + r * 0.05).b * 0.4; float q = r * (0.45 + 1.35 * n); c = (vec3(1.0, 0.62, 0.26) * exp(-q * q * 7.5) * 1.0 + vec3(1.0, 0.90, 0.72) * exp(-q * q * 34.0) * 1.7) * pow(1.0 - k, 1.5);
+	}
 	else if (vI.z == 1.0) c = vec3(1.0, 0.62, 0.24) * exp(-vP.x * vP.x * 5.0) * smoothstep(1.0, 0.2, abs(vP.y)) * (1.0 - k) * 1.6;
-	else if (vI.z == 2.0) c = vec3(0.75, 0.80, 0.88) * exp(-pow((r - 0.86) / 0.07, 2.0)) * pow(1.0 - k, 2.0) * 0.34;
-	else c = vec3(1.0, 0.66, 0.30) * exp(-r * r * 7.0) * (1.0 - k) * 0.9;
+	else if (vI.z == 2.0) c = vec3(0.75, 0.80, 0.88) * exp(-pow((r - 0.84) / 0.09, 2.0)) * pow(1.0 - k, 2.0) * 0.13;
+	else c = vec3(1.0, 0.60, 0.26) * exp(-r * r * 6.0) * pow(1.0 - k, 1.4) * 0.42;
 	c *= smoothstep(1.0, 0.92, r) * mix(0.35, 1.0, vF);
 	ALBEDO = albedo_of(c);
 }
@@ -149,6 +167,11 @@ func clear() -> void:
 		for i in int(e[1]): (e[0] as MultiMesh).set_instance_transform(i, NONE)
 	fires.clear()
 
+## what is in the air or on its way taken back, the fires left burning (a film left in the middle)
+func quiet() -> void:
+	for e: Array in [[soft, _n.soft], [glow, _n.glow], [clod, _n.clod]]:
+		for i in int(e[1]): (e[0] as MultiMesh).set_instance_transform(i, NONE)
+
 ## one card: where, how fast, how long it lasts, how big at first and by how much it grows (times over), its kind; `after`
 ## seconds from now
 func soft_at(p: Vector3, v: Vector3, life: float, size: float, grow: float, kind: int, after := 0.0) -> void:
@@ -159,17 +182,29 @@ func clod_at(p: Vector3, v: Vector3, life: float, size: float, floor_y: float, k
 	clod.set_instance_transform(_i.clod, Transform3D(Basis(v, Vector3(now + after, life, size), Vector3(floor_y, R.randf(), kind)), p)); _i.clod = (_i.clod + 1) % int(_n.clod)
 func _dir(up := 0.0) -> Vector3: var a := R.randf() * TAU; var y := R.randf_range(up, 1.0); var c := sqrt(maxf(0.0, 1.0 - y * y)); return Vector3(cos(a) * c, y, sin(a) * c)
 
-## a bomb on the ground: its flash, the ball of fire, earth thrown up in a fountain, dust rolling out, black smoke after
+## a bomb on the ground: its flash, earth thrown up in jets out of a ball of fire, dust rolling out along the ground, and a pillar
+## of brown smoke that goes on rising out of the hole
 func bomb(p: Vector3, big := 1.0, after := 0.0, fiery := 1.0) -> void:
-	var few := 0.6 if int(_n.soft) < 1000 else 1.0
-	glow_at(p + Vector3(0, 4, 0) * big, Vector3.ZERO, 0.20, 24.0 * big, 0.6, FLASH, after); glow_at(p + Vector3(0, 2, 0), Vector3.ZERO, 0.42, 8.0 * big, 5.0, RING, after)
-	for i in int(7 * few * fiery): soft_at(p + _dir(0.1) * 1.8 * big, _dir(0.25) * R.randf_range(7, 17) * big, R.randf_range(1.0, 1.7), R.randf_range(3.6, 5.6) * big, 1.1, FIRE, after + R.randf() * 0.06)
-	for i in int(11 * few):
-		var d := _dir(0.72); soft_at(p + Vector3(d.x, 0.4, d.z) * 2.2 * big, d * R.randf_range(16, 40) * sqrt(big), R.randf_range(2.0, 3.3), R.randf_range(1.7, 3.4) * big, 1.5, EARTH, after + R.randf() * 0.05)
-	for i in int(8 * few): var a := TAU * i / 8.0 + R.randf(); soft_at(p + Vector3(cos(a), 0.35, sin(a)) * 3.0 * big, Vector3(cos(a), 0.10, sin(a)) * R.randf_range(12, 22) * big, R.randf_range(2.6, 4.4), R.randf_range(3.0, 4.6) * big, 1.9, DUST, after + 0.05)
-	for i in int(7 * few): soft_at(p + _dir(0.2) * 2.4 * big, Vector3(R.randf_range(-2, 2), R.randf_range(7, 15), R.randf_range(-2, 2)) * big, R.randf_range(5.0, 9.0), R.randf_range(3.6, 5.6) * big, 2.3, SMOKE, after + R.randf_range(0.2, 0.7))
-	for i in int(12 * few): glow_at(p + Vector3(0, 1, 0), _dir(0.2) * R.randf_range(18, 46) * big, R.randf_range(0.5, 1.2), 0.26 * big, 0.0, SPARK, after)
-	for i in int(13 * few): clod_at(p + Vector3(0, 0.4, 0), _dir(0.45) * R.randf_range(9, 30) * sqrt(big), R.randf_range(4.0, 7.0), R.randf_range(0.2, 0.75) * big, 0.05, 0 if R.randf() < 0.7 else 2, after)
+	var few := 0.6 if int(_n.soft) < 1000 else 1.0; var q := sqrt(big)
+	glow_at(p + Vector3(0, 3, 0) * big, Vector3.ZERO, 0.13, 15.0 * big, 0.5, FLASH, after); glow_at(p + Vector3(0, 5, 0) * big, Vector3.ZERO, 0.42, 20.0 * big, 0.2, GLOW, after + 0.02); glow_at(p + Vector3(0, 2, 0), Vector3.ZERO, 0.36, 9.0 * big, 5.0, RING, after)
+	for i in int(5 * few * fiery): soft_at(p + _dir(0.1) * 1.6 * big, _dir(0.3) * R.randf_range(6, 14) * big, R.randf_range(0.6, 1.1), R.randf_range(3.0, 4.8) * big, 1.0, FIRE, after + R.randf() * 0.05)
+	_jets(p, big, 9 if few == 1.0 else 6, after)
+	for i in int(5 * few): var d := _dir(0.72); soft_at(p + Vector3(d.x, 0.4, d.z) * 1.6 * big, d * R.randf_range(10, 22) * q, R.randf_range(1.8, 2.8), R.randf_range(2.4, 3.8) * big, 1.3, EARTH, after + R.randf() * 0.05)
+	for i in int(9 * few): var a := TAU * i / 9.0 + R.randf(); soft_at(p + Vector3(cos(a), 0.35, sin(a)) * 2.6 * big, Vector3(cos(a), 0.10, sin(a)) * R.randf_range(12, 26) * big, R.randf_range(3.6, 6.2), R.randf_range(3.0, 4.8) * big, 2.2, DUST, after + 0.05)
+	for i in int(9 * few): var h := (i + R.randf()) / 9.0; soft_at(p + _dir(0.2) * 1.8 * big, Vector3(R.randf_range(-2.2, 2.2), lerpf(27.0, 9.0, h) * q, R.randf_range(-2.2, 2.2)), R.randf_range(6.0, 9.5), lerpf(3.0, 4.4, R.randf()) * big, 2.1, REEK, after + 0.10 + 1.7 * h * h)
+	for i in int(10 * few): glow_at(p + Vector3(0, 1, 0), _dir(0.2) * R.randf_range(18, 46) * big, R.randf_range(0.5, 1.2), 0.26 * big, 0.0, SPARK, after)
+	for i in int(13 * few): clod_at(p + Vector3(0, 0.4, 0), _dir(0.45) * R.randf_range(9, 30) * q, R.randf_range(4.0, 7.0), R.randf_range(0.2, 0.75) * big, 0.05, 0 if R.randf() < 0.7 else 2, after)
+## n jets of earth in a fan, the steepest the highest
+func _jets(p: Vector3, big: float, n: int, after: float) -> void:
+	var turn := R.randf() * TAU
+	for i in n:
+		var lean := deg_to_rad(lerpf(4.0, 58.0, pow(float(i) / (n - 1), 1.25)) + R.randf_range(-4, 4)); var a := turn + 2.39996 * i; var d := Vector3(cos(a) * sin(lean), cos(lean), sin(a) * sin(lean))
+		soft_at(p + Vector3(d.x, 0.0, d.z) * 1.2 * big, d * lerpf(56.0, 27.0, float(i) / (n - 1)) * R.randf_range(0.8, 1.15) * sqrt(big), R.randf_range(2.1, 3.1), R.randf_range(4.2, 6.6) * big, 0.0, JET, after + R.randf() * 0.04)
+## one a long way off, of fewer cards
+func far_bomb(p: Vector3, big := 1.0) -> void:
+	glow_at(p + Vector3(0, 4, 0) * big, Vector3.ZERO, 0.13, 16.0 * big, 0.5, FLASH); glow_at(p + Vector3(0, 5, 0) * big, Vector3.ZERO, 0.4, 20.0 * big, 0.2, GLOW, 0.02); _jets(p, big * 1.1, 4, 0.0); soft_at(p + Vector3(0, 3, 0), Vector3(0, 9, 0) * big, 0.9, 5.0 * big, 1.0, FIRE)
+	for i in 3: var a := TAU * i / 3.0 + R.randf(); soft_at(p + Vector3(cos(a), 0.35, sin(a)) * 3.0 * big, Vector3(cos(a), 0.10, sin(a)) * R.randf_range(10, 18) * big, R.randf_range(3.5, 5.5), 5.0 * big, 1.9, DUST, 0.05)
+	for i in 4: soft_at(p + _dir(0.2) * 1.8 * big, Vector3(R.randf_range(-2, 2), lerpf(26.0, 11.0, i / 3.0), R.randf_range(-2, 2)) * sqrt(big), R.randf_range(6.0, 9.0), 4.2 * big, 2.2, REEK, 0.12 + 0.45 * i)
 ## a thing blown out of the air (or on the ground, floor_y: where its pieces come to lie)
 func burst(p: Vector3, v: Vector3, big := 1.0, floor_y := 0.0) -> void:
 	var few := 0.6 if int(_n.soft) < 1000 else 1.0; var w := v * 0.35

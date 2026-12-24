@@ -25,6 +25,7 @@ const WAVES := [
 	{"name": "4파 · 샛별-9", "sub": "공대지 미사일을 여덟 발씩 달고 있습니다 · 미사일도 쏘아 떨어뜨릴 수 있습니다", "list": [[0.0, "s9", 1, 0.0, -25.0, 0.0], [6.0, "dart", 4, 1.3, 10.0, 60.0], [20.0, "s9", 1, 0.0, 40.0, 0.0], [26.0, "hexa", 3, 1.6, -20.0, 60.0], [40.0, "cross", 4, 1.0, 50.0, 40.0], [52.0, "dart", 4, 1.0, -10.0, 110.0]]},
 	{"name": "5파 · 총공세", "sub": "높이 뜬 샛별-4가 공격을 이끕니다 · 신궁과 함께 떨어뜨리세요", "list": [[0.0, "s4", 1, 0.0, 15.0, 0.0], [7.0, "dart", 5, 1.2, 0.0, 80.0], [18.0, "an2", 1, 0.0, 0.0, 0.0], [22.0, "cross", 5, 1.0, -40.0, 60.0], [34.0, "hexa", 4, 1.2, 20.0, 90.0], [42.0, "dart", 6, 0.9, 0.0, 120.0], [54.0, "s9", 1, 0.0, -30.0, 0.0], [60.0, "cross", 6, 0.8, 30.0, 90.0], [72.0, "dart", 6, 0.7, 0.0, 140.0]]}]
 const MEN := 6; const STRAFE := 18.0      # the men aboard each AN-2; what one round of its side guns costs you
+const LED := 1.35; const OVER_T := [3.4, 4.2]      # how much harder all strike while the 샛별-4 is up; how often a six-armed one lets a bomblet go (하드모드, 이지모드)
 const REST := 5.0; const CREW_T := 15.0; const CREW_DMG := 45.0; const GUARD := 100.0
 const WIND := Vector3(1.6, 0.0, 1.1)
 const ROUND := 760.0      # how far out the 샛별-4 goes round: with its height just inside the gun's reach, the Singung's an easy one
@@ -32,7 +33,7 @@ const ROUND := 760.0      # how far out the 샛별-4 goes round: with its height
 class Flyer:
 	var kind := ""; var K: Dictionary; var at := Vector3.ZERO; var vel := Vector3.ZERO; var b := Basis.IDENTITY; var hp := 1.0; var top := 1.0; var r := 1.0; var weight := 0.0
 	var live := true; var gone := false; var counts := false; var heavy := false; var t := 0.0; var state := ""; var st := 0.0; var goal = null; var goal_at := Vector3.ZERO; var at_you := false
-	var alt := 80.0; var ph := 0.0; var flash := 0.0; var roll := 0.0; var rig = null; var round = null; var n := 0; var side := 1.0; var path := PackedVector3Array(); var smoke := 0.0; var fade := 1.0; var burst := 0.0
+	var alt := 80.0; var ph := 0.0; var flash := 0.0; var roll := 0.0; var rig = null; var round = null; var n := 0; var side := 1.0; var path := PackedVector3Array(); var smoke := 0.0; var fade := 1.0; var burst := 0.0; var voice: JetVoice = null
 	func go(s: String) -> void: state = s; st = 0.0
 
 var ab: Airbase; var seat: Flak; var game; var player: Player; var guns: Guns
@@ -42,7 +43,7 @@ var guard := GUARD; var passed := 0; var sent := 0; var downed := {}
 var hard := false; var wide := 1.0; var help := 0.0; var pace := 1.0; var blow := 1.0        # the mode's: how generous a hit is, how much the gun helps, how fast they come, how hard they strike
 var crew_t := 0.0; var crew_on: Flyer = null; var shot = null; var shot_at := Vector3.ZERO; var shot_v := Vector3.ZERO; var shot_to: Flyer = null; var shot_t := 0.0
 var R := RandomNumberGenerator.new(); var crowds := {}; var spares := {"an2": [], "s9": [], "s4": []}; var drops: Array = []; var alarm := 0.0
-var said := {}
+var said := {}; var voice := RaidVoice.new()
 
 static func total() -> int:
 	var n := 0
@@ -62,17 +63,17 @@ static func cards() -> Array:
 	var hurts := func(k: String, at_you := true) -> String: var K: Dictionary = KINDS[k]; return "기지 방어도 -%s" % Codex.num(K.guard) + (" · 나를 노리면 %s" % Codex.num(K.dmg) if at_you else "")
 	card.call("dart", {"arms": "제 몸", "dmg": hurts.call("dart"), "speed": Codex.ms(KINDS.dart.v) + " · 내려꽂힐 때 " + Codex.ms(KINDS.dart.dive), "trait": "%d대 · 바다 쪽에서 낮게 들어와 건물이나 발칸포로 내려꽂힘 · 이 책의 수치는 하드모드 기준이고 이지모드에서는 조금 느리고 덜 아픔" % C.dart, "skill": "가까워지면 곧장 급강하"})
 	card.call("cross", {"arms": "제 몸", "dmg": hurts.call("cross"), "speed": Codex.ms(KINDS.cross.v) + " · 내려꽂힐 때 " + Codex.ms(KINDS.cross.dive), "trait": "%d대 · 작고 빠름" % C.cross, "skill": "좌우로 크게 흔들며 날아옴"})
-	card.call("hexa", {"arms": "소형 폭탄", "dmg": "폭탄 하나에 " + str(hurts.call("hexa")), "trait": "%d대 · 프로펠러 여섯 개" % C.hexa, "skill": "건물 위에 떠서 약 3초마다 폭탄을 하나씩 떨굼 · 떨어뜨릴 때까지 떠나지 않음"})
+	card.call("hexa", {"arms": "소형 폭탄", "dmg": "폭탄 하나에 " + str(hurts.call("hexa")), "trait": "%d대 · 프로펠러 여섯 개" % C.hexa, "skill": "건물 위에 떠서 %s초마다 폭탄을 하나씩 떨굼 · 떨어뜨릴 때까지 떠나지 않음" % Codex.num(OVER_T[0])})
 	card.call("an2", {"arms": "양쪽 기관총 두 정 · 낙하산병 %d명" % MEN, "dmg": "기관총 한 발 %s · 낙하산병이 폭약을 붙이면 %s" % [Codex.num(STRAFE), hurts.call("man", false)], "trait": "%d대 · 활주로를 따라 가로지름 · 신궁에 맡길 수 있음" % C.an2, "skill": "낙하산병을 두 명씩 세 곳에 떨구고, 산 뒤로 돌아 다시 옴 · 지나가며 기관총을 쏨"})
 	card.call("man", {"dmg": hurts.call("man", false), "arms": "폭약", "speed": Codex.ms(KINDS.man.v), "trait": "AN-2 한 대에 %d명, 모두 %d명까지 · 처치 수에는 들지 않음" % [MEN, men], "skill": "낙하산으로 내려와 가장 가까운 건물로 뛰어가 폭약을 붙임"})
 	card.call("s9", {"arms": "공대지 미사일 여덟 발", "dmg": "미사일 한 발에 " + str(hurts.call("msl")), "trait": "%d대 · 높이 날아 멀리서 쏨 · 신궁에 맡길 수 있음 · 여덟 발을 다 쏘면 빠져나감" % C.s9, "skill": "한 번 들어올 때마다 두 발씩 쏘고 돌아 나갔다가 다시 들어옴"})
 	card.call("msl", {"arms": "제 몸", "dmg": hurts.call("msl"), "trait": "샛별-9가 쏨 · 총으로 쏘아 떨어뜨릴 수 있음 · 처치 수에는 들지 않음", "skill": "하얀 연기를 끌며 건물이나 발칸포로 날아옴"})
-	card.call("s4", {"arms": "없음 (정찰기)", "dmg": "떠 있는 동안 기지가 받는 피해 1.35배", "trait": "%d대 · 마지막 파에 나옴 · 날개폭 35 m · 발칸이 겨우 닿는 높이에서 맴돎 · 신궁에 맡기는 편이 빠름" % C.s4, "skill": "공격을 이끎"})
+	card.call("s4", {"arms": "없음 (정찰기)", "dmg": "떠 있는 동안 기지가 받는 피해 %s배" % Codex.num(LED), "trait": "%d대 · 마지막 파에 나옴 · 날개폭 35 m · 발칸이 겨우 닿는 높이에서 맴돎 · 신궁에 맡기는 편이 빠름" % C.s4, "skill": "공격을 이끎"})
 	return out
 
 ## what it draws them with, made once with the base (the big ones are hung up out of sight till they come)
 func setup(a: Airbase, S: Dictionary) -> void:
-	ab = a; seat = Flak.new(); seat.setup(a, S); seat.raid = self; var G := a.G
+	ab = a; seat = Flak.new(); seat.setup(a, S); seat.raid = self; voice.raid = self; var G := a.G
 	for q: Array in [["dart", RaidArt.dart(), false, false, 34], ["cross", RaidArt.cross(), false, false, 30], ["hexa", RaidArt.hexa(), false, false, 14], ["man", RaidArt.man(), true, false, 30], ["canopy", RaidArt.canopy(), false, true, 30], ["bomblet", RaidArt.bomblet(), false, false, 40]]:
 		crowds[q[0]] = RaidArt.Crowd.new(G, q[1], RaidArt.skin(q[2], q[3]), q[4])
 	var qd := QuadMesh.new(); qd.size = Vector2(2, 2); var dm := RaidArt.disc_mat(S); crowds["disc"] = RaidArt.Crowd.new(G, qd, dm, 150, false); crowds["disc"].mi.layers = 1 << (Gfx.MAIN_ONLY - 1); crowds["disc"].mat = dm
@@ -93,7 +94,7 @@ func _put_back(f: Flyer) -> void:
 ## the raid as it begins (with the stage, and each time it is begun again)
 func begin(g) -> void:
 	game = g; player = g.player; guns = g.guns; seat.player = player; seat.guns = guns; seat.game = g; clear(); R.seed = 2307; on = true; over = false; t = 0.0; wave = 0; wt = -3.0; rest = 0.0; _next = 0; _queue.clear(); guard = GUARD; passed = 0; sent = 0; downed = {}; crew_t = 4.0; said = {}
-	hard = Store.mode() == "hard"; mode_now(); seat.reset(); ab.crew.aiming = true; ab.crew.load_up(true)
+	hard = Store.mode() == "hard"; mode_now(); seat.reset(); voice.begin(); ab.crew.aiming = true; ab.crew.load_up(true)
 func mode_now() -> void: wide = 1.15 if hard else 1.4; pace = 1.0 if hard else 1.05; blow = 1.0 if hard else 0.85; help = 0.0 if hard else 0.034
 func clear() -> void:
 	for f in list: _put_back(f)
@@ -122,14 +123,14 @@ func update(dt: float) -> void:
 			"msl": _msl(f, dt)
 			"man": _man(f, dt)
 	list = list.filter(func(f: Flyer) -> bool: return not f.gone)
-	_bomblets(dt); _crew(dt); seat.update(dt); _draw(); if guns.cam != null: seat.view(guns.cam)
+	_bomblets(dt); _crew(dt); seat.update(dt); voice.step(dt); _draw(); if guns.cam != null: seat.view(guns.cam)
 
 func _waves(dt: float) -> void:
 	if game.ended or over: return
 	wt += dt
 	if wave >= WAVES.size(): return
 	var W: Dictionary = WAVES[wave]
-	if wt >= 0.0 and _next == 0 and not said.has(wave): said[wave] = true; game.say_banner(W.name, W.sub, 3.4); Snd.play("f1_siren" if wave == 0 else "f1_radio", 0.7, null, true)
+	if wt >= 0.0 and _next == 0 and not said.has(wave): said[wave] = true; game.say_banner(W.name, W.sub, 3.4); voice.here("f1_siren" if wave == 0 else "f1_radio", 0.62 if wave == 0 else 0.42)
 	while _next < W.list.size() and wt >= float(W.list[_next][0]) * pace:
 		var e: Array = W.list[_next]; _next += 1
 		for i in int(e[2]): _queue.push_back([wt + float(e[3]) * i, e[1], float(e[4]) + R.randf_range(-0.5, 0.5) * float(e[5])])
@@ -156,6 +157,14 @@ func send(kind: String, deg: float) -> Flyer:
 		"s4": f.alt = 600.0; f.at.y = f.alt; f.rig = _take(kind); f.go("round")
 	f.vel = (f.goal_at - f.at).normalized() * float(K.v) if kind != "s4" else -d * float(K.v); f.b = facing(f.vel); list.push_back(f); return f
 
+## how pressed the base is, for the music: 0 between the waves, 1 as they come, 2 as they swarm, in the last wave, with the base nearly gone
+func mood() -> float:
+	if not on or over or game.ended: return 0.0
+	var n := 0
+	for f in list: if f.live and f.at.distance_to(player.pos) < 1000.0: n += 2 if f.heavy else 1
+	if n == 0: return 0.0
+	return minf(2.0, 1.0 + clampf((n - 4) / 6.0, 0.0, 1.0) + (0.5 if wave == WAVES.size() - 1 else 0.0) + (0.6 if guard < 35.0 else 0.0))
+
 ## what it is sent at: a building that stands, the gun, or something already burnt if nothing does
 func _aim(f: Flyer) -> void:
 	var you := (0.16 if not hard else 0.26) if f.kind != "hexa" else 0.10; var up: Array = ab.assets.filter(func(a: Dictionary) -> bool: return not a.down)
@@ -181,9 +190,9 @@ func _landed(f: Flyer) -> void:
 	f.live = false; f.gone = true; if f.counts: passed += 1
 	if f.at_you: ab.boom.bomb(f.at + (f.at - seat.eye()).normalized() * 3.0, 0.55); _you(float(f.K.dmg), f.at)
 	else: ab.boom.bomb(f.at, 1.0)
-	_cost(float(f.K.guard), f.at, float(f.K.asset)); Snd.play("f1_boom", 1.0, f.at); player.shake = maxf(player.shake, clampf(60.0 / maxf(20.0, f.at.distance_to(player.pos)), 0.05, 0.5))
+	_cost(float(f.K.guard), f.at, float(f.K.asset)); voice.far("f1_boom", 1.0, f.at); player.shake = maxf(player.shake, clampf(60.0 / maxf(20.0, f.at.distance_to(player.pos)), 0.05, 0.5))
 func _cost(n: float, p: Vector3, asset: float) -> void:
-	var up := list.any(func(o: Flyer) -> bool: return o.kind == "s4" and o.live); var k := blow * (1.35 if up else 1.0); guard = maxf(0.0, guard - n * k); alarm = 1.0; var a = ab.harm(p, asset * k, 6.0)
+	var up := list.any(func(o: Flyer) -> bool: return o.kind == "s4" and o.live); var k := blow * (LED if up else 1.0); guard = maxf(0.0, guard - n * k); alarm = 1.0; var a = ab.harm(p, asset * k, 6.0)
 	if a != null: if a.down and not said.has("down" + a.k): said["down" + a.k] = true; game.say_red(str(a.n) + (" 파괴됨" if a.k != "fuel" else " 폭발"))
 	if guard <= 0.0 and not game.ended: game.over("breach")
 func _you(dmg: float, from: Vector3) -> void: player.hurt(dmg * blow, from, "body")
@@ -194,7 +203,7 @@ func revived(fallen: bool) -> void:
 	for f in list: if f.live and not f.heavy and f.kind != "man" and f.at.distance_to(player.pos) < 260.0: var out := f.at - player.pos; out.y = 0.0; out = out.normalized() if out.length() > 0.1 else Vector3.FORWARD; f.vel = out * 60.0 + Vector3(0, 26.0, 0); f.at += out * 40.0; if f.state == "dive": f.go("come")
 ## the stage left: nothing of it held any more
 func gone() -> void:
-	on = false; list.clear(); drops.clear(); spares = {}; crowds = {}; crew_on = null; shot_to = null; shot = null; ab = null; game = null; player = null; guns = null; seat.gone(); seat = null
+	on = false; voice.gone(); list.clear(); drops.clear(); spares = {}; crowds = {}; crew_on = null; shot_to = null; shot = null; ab = null; game = null; player = null; guns = null; seat.gone(); seat = null
 
 func _hexa(f: Flyer, dt: float) -> void:
 	if f.goal != null and f.goal.down and f.st > 1.5: _aim(f); f.go("come")
@@ -205,13 +214,13 @@ func _hexa(f: Flyer, dt: float) -> void:
 	if f.state == "come" and flat < 12.0: f.go("over"); f.burst = 1.4
 	elif f.state == "over":
 		f.burst -= dt
-		if f.burst <= 0.0: f.burst = 3.4 if hard else 4.2; drops.push_back({"at": f.at + f.b * Vector3(0, -0.30, 0), "vel": f.vel * 0.8, "you": f.at_you, "K": f.K}); f.n += 1; Snd.play("f1_drop", 0.6, f.at)
+		if f.burst <= 0.0: f.burst = OVER_T[0] if hard else OVER_T[1]; drops.push_back({"at": f.at + f.b * Vector3(0, -0.30, 0), "vel": f.vel * 0.8, "you": f.at_you, "K": f.K}); f.n += 1; voice.far("f1_drop", 0.8, f.at)
 func _bomblets(dt: float) -> void:
 	for d: Dictionary in drops.duplicate():
 		d.vel.y -= 9.8 * dt; d.at += d.vel * dt; var roof: float = AirbaseArt.lay(d.at.x, d.at.z)
 		for a: Dictionary in ab.assets: if not a.down and Vector2(d.at.x - a.at.x, d.at.z - a.at.z).length() < float(a.r): roof = maxf(roof, float(a.h) * 0.8)
 		if d.at.y <= roof + 0.2:
-			drops.erase(d); ab.boom.bomb(d.at, 0.5); Snd.play("f1_boom", 0.55, d.at); if d.you: if d.at.distance_to(seat.eye()) < 9.0: _you(float(d.K.dmg), d.at)
+			drops.erase(d); ab.boom.bomb(d.at, 0.5); voice.far("f1_boom", 0.55, d.at); if d.you: if d.at.distance_to(seat.eye()) < 9.0: _you(float(d.K.dmg), d.at)
 			_cost(float(d.K.guard), d.at, float(d.K.asset))
 
 ## the AN-2: along the field, two men out at each of three places, round again behind the hills, till it is shot down
@@ -238,7 +247,7 @@ func _strafe(f: Flyer, dt: float) -> void:
 	f.smoke -= dt; if far > 400.0 or absf(round_) > 55.0 or game.ended: return
 	f.ph += dt; if fmod(f.ph, 2.3) > 0.85 or f.smoke > 0.0: return      # bursts, with pauses
 	f.smoke = 0.085; var m: Vector3 = f.rig.mouth(i); var hit := R.randf() < (0.10 if hard else 0.06); var at := e + Vector3(R.randf_range(-5, 5), R.randf_range(-3, 3), R.randf_range(-5, 5)) * (0.0 if hit else 1.0); var d := (at - m).normalized()
-	seat.theirs(m, d, 420.0, minf(1.2, m.distance_to(at) / 420.0 + 0.10)); ab.boom.glow_at(m, f.vel, 0.05, 0.9, 0.2, AirBoom.FLASH); f.rig.gun[i].z = 0.05; Snd.play("f1_theirs", 0.7, m); if hit: _you(STRAFE, m)
+	seat.theirs(m, d, 420.0, minf(1.2, m.distance_to(at) / 420.0 + 0.10)); ab.boom.glow_at(m, f.vel, 0.05, 0.9, 0.2, AirBoom.FLASH); f.rig.gun[i].z = 0.05; voice.far("f1_theirs", 0.8, m); if hit: _you(STRAFE, m)
 
 func _pose(f: Flyer, dt: float) -> void: f.rig.spin = fposmod(f.rig.spin + dt * 2200.0, 360.0); f.rig.root.global_transform = Transform3D(f.b, f.at); f.rig.pose()
 
@@ -256,7 +265,7 @@ func _s9(f: Flyer, dt: float) -> void:
 		elif f.at.length() > 2400.0: f.live = false; f.gone = true; passed += 1; _put_back(f); game.say_red("샛별-9가 빠져나갔습니다"); return
 	f.rig.ail = turn * 40.0; f.rig.pan = lerpf(f.rig.pan, clampf(rad_to_deg(-d), -60.0, 60.0), dt); f.rig.tilt = 30.0; _pose(f, dt)
 func _loose(f: Flyer) -> void:
-	f.n -= 1; var m := Flyer.new(); m.kind = "msl"; m.K = KINDS.msl; m.hp = 1.0; m.top = 1.0; m.r = m.K.r; m.round = f.rig.launch(ab.G); m.at = m.round.root.global_position; m.vel = f.vel; m.b = f.b; m.go("fly"); m.round.burn(1.0); _aim(m); list.push_back(m); Snd.play("f1_launch", 0.9, m.at)
+	f.n -= 1; var m := Flyer.new(); m.kind = "msl"; m.K = KINDS.msl; m.hp = 1.0; m.top = 1.0; m.r = m.K.r; m.round = f.rig.launch(ab.G); m.at = m.round.root.global_position; m.vel = f.vel; m.b = f.b; m.go("fly"); m.round.burn(1.0); _aim(m); list.push_back(m); voice.far("f1_launch", 1.4, m.at)
 	if not said.has("msl"): said["msl"] = true; game.say_hint("미사일이 옵니다 · 빨간 표시를 쏘아 떨어뜨리세요", 3.0)
 func _msl(f: Flyer, dt: float) -> void:
 	var to := f.goal_at - f.at; var sp := lerpf(78.0, float(f.K.v) * (1.0 if hard else 0.82), smoothstep(0.0, 2.0, f.st)); var want := to.normalized() * sp + Vector3(sin(f.t * 5.0 + f.ph), cos(f.t * 4.3), 0) * 2.0; if f.st < 0.4: want = f.vel
@@ -275,7 +284,7 @@ func _s4(f: Flyer, dt: float) -> void:
 func _man(f: Flyer, dt: float) -> void:
 	var g := maxf(0.0, AirbaseArt.lay(f.at.x, f.at.z))
 	match f.state:
-		"out": f.vel = f.vel.lerp(Vector3(0, -16.0, 0), 1.0 - exp(-dt * 1.2)); f.at += f.vel * dt; if f.st > 1.0: f.go("hang"); Snd.play("f1_chute", 0.5, f.at)
+		"out": f.vel = f.vel.lerp(Vector3(0, -16.0, 0), 1.0 - exp(-dt * 1.2)); f.at += f.vel * dt; if f.st > 1.0: f.go("hang"); voice.far("f1_chute", 0.9, f.at)
 		"hang":
 			f.vel = f.vel.lerp(WIND + Vector3(0, -5.4, 0), 1.0 - exp(-dt * 1.8)); f.at += f.vel * dt; f.b = Basis(Vector3.UP, atan2(f.b.z.x, f.b.z.z)) * Basis(Vector3.RIGHT, sin(f.t * 1.3 + f.ph) * 0.12)
 			if f.at.y <= g + 0.05: f.at.y = g; f.go("down"); f.vel = Vector3.ZERO; var up: Array = ab.assets.filter(func(a: Dictionary) -> bool: return not a.down); f.goal = null; for a: Dictionary in up: if f.goal == null or f.at.distance_to(a.at) < f.at.distance_to(f.goal.at): f.goal = a
@@ -285,7 +294,7 @@ func _man(f: Flyer, dt: float) -> void:
 			var to: Vector3 = (f.goal.at if f.goal != null else Vector3.ZERO) - f.at; to.y = 0.0; f.vel = to.normalized() * float(f.K.v) * (1.0 if hard else 0.85); f.at += f.vel * dt; f.at.y = maxf(0.0, AirbaseArt.lay(f.at.x, f.at.z)); f.b = facing(f.vel); f.ph += dt * 10.5
 			if to.length() < (float(f.goal.r) if f.goal != null else 30.0) + 2.5: f.go("set"); f.vel = Vector3.ZERO
 		"set":
-			if f.st > 2.8: f.live = false; f.gone = true; ab.boom.bomb(f.at + Vector3(0, 1, 0), 1.3); Snd.play("f1_boom", 1.0, f.at); _cost(float(f.K.guard), f.at, float(f.K.asset))
+			if f.st > 2.8: f.live = false; f.gone = true; ab.boom.bomb(f.at + Vector3(0, 1, 0), 1.3); voice.far("f1_boom", 1.0, f.at); _cost(float(f.K.guard), f.at, float(f.K.asset))
 		"shot": f.at.y = maxf(g, f.at.y - (14.0 if f.n == 0 else 0.0) * dt); f.fade = 1.0 - smoothstep(1.2, 2.2, f.st); if f.st > 2.2: f.gone = true
 
 ## falling: trailing fire and smoke, down till it strikes
@@ -298,18 +307,18 @@ func _fall(f: Flyer, dt: float) -> void:
 	f.gone = true; _put_back(f); f.at.y = maxf(g, 0.0)
 	if sea: for i in 4: ab.boom.splash(f.at + Vector3(R.randf_range(-6, 6), 0, R.randf_range(-6, 6)), 1.8)
 	ab.boom.bomb(f.at, 0.9 if sea else 2.1); if not sea: ab.boom.burn("fall%d" % sent, f.at, 1.3)
-	Snd.play("f1_boom", 1.2, f.at)
+	voice.far("f1_boom", 1.2, f.at)
 
 # ---------------- what is shot at them ----------------
 ## a hit: true if that was the end of it
 func hit(f: Flyer, dmg: float, p: Vector3) -> bool:
 	if not f.live: return false
-	f.hp -= dmg; f.flash = 1.0; if f.hp > 0.0: ab.boom.spark(p, f.vel); Snd.play("f1_clank", 0.5, p); return false
+	f.hp -= dmg; f.flash = 1.0; if f.hp > 0.0: ab.boom.spark(p, f.vel); voice.far("f1_clank", 1.1, p); return false
 	f.live = false; downed[f.kind] = int(downed.get(f.kind, 0)) + 1
 	if f.heavy: f.go("fall"); ab.boom.burst(f.at, f.vel, 2.2); f.flash = 0.0
 	elif f.kind == "man": f.n = 1 if f.state in ["run", "set", "down"] else 0; f.go("shot")
 	else: f.gone = true; ab.boom.burst(f.at, f.vel, float(f.K.big), 0.0); _put_back(f)
-	if f.kind != "man": Snd.play("f1_burst" if not f.heavy else "f1_boom", 1.0, f.at)
+	if f.kind != "man": voice.far("f1_burst" if not f.heavy else "f1_boom", 1.0, f.at)
 	game.raid_kill(str(f.K.name), int(f.K.pay), f.heavy, f.counts); return true
 ## a shell on the ground: the men near it
 func splash(p: Vector3, r: float) -> void:
@@ -324,7 +333,7 @@ func pointed() -> Flyer:
 func call_crew() -> bool:
 	if not can_call():
 		game.say_hint("신궁 재장전 중 · %d초" % ceili(crew_t) if crew_t > 0.0 else ("신궁이 이미 쏘고 있습니다" if crew_on != null or shot != null else "신궁이 노릴 큰 표적이 없습니다"), 1.4); Snd.play("empty"); return false
-	crew_on = pointed(); shot_t = 0.0; game.say_feed("신궁 · " + str(crew_on.K.name) + " 조준"); Snd.play("f1_radio", 0.6, null, true); return true
+	crew_on = pointed(); shot_t = 0.0; game.say_feed("신궁 · " + str(crew_on.K.name) + " 조준"); voice.here("f1_radio", 0.42); return true
 func _crew(dt: float) -> void:
 	var c := ab.crew; if c == null: return
 	if crew_t > 0.0: crew_t -= dt; if crew_t <= 0.0: crew_t = 0.0; c.load_up(true); c.aiming = true
@@ -345,15 +354,15 @@ func _shot_done() -> void: shot.root.queue_free(); shot = null; shot_to = null
 func _fire_crew() -> void:
 	var c := ab.crew; var m := c.muzzle(); shot = c.launch(); shot_to = crew_on; crew_on = null; shot_t = 0.0; shot_at = m.origin; shot_v = m.basis.z.normalized() * 60.0; crew_t = CREW_T * (1.0 if hard else 0.8); c.load_up(false)
 	if shot.root.get_parent() == null: ab.G.add_child(shot.root)
-	Snd.play("f1_launch", 1.0, m.origin); ab.boom.soft_at(m.origin - m.basis.z * 1.6, -m.basis.z * 7.0, 1.6, 0.9, 2.2, AirBoom.TRAIL); game.say_feed("신궁 발사")
+	voice.far("f1_launch", 1.0, m.origin); ab.boom.soft_at(m.origin - m.basis.z * 1.6, -m.basis.z * 7.0, 1.6, 0.9, 2.2, AirBoom.TRAIL); game.say_feed("신궁 발사")
 
 ## what the seat says of itself
 func heard(what: String) -> void:
 	match what:
-		"belt": game.say_hint("탄띠 교체 중", 1.6); Snd.play("f1_belt", 0.9)
-		"ready": Snd.play("f1_ready", 0.9)
-		"hot": game.say_hint("총열 과열 · 잠시 식히세요", 1.8); Snd.play("f1_hot", 0.8)
-		"cool": Snd.play("f1_ready", 0.6)
+		"belt": game.say_hint("탄띠 교체 중", 1.6); voice.here("f1_belt", 0.42)
+		"ready": voice.here("f1_ready", 0.42)
+		"hot": game.say_hint("총열 과열 · 잠시 식히세요", 1.8); voice.here("f1_hot", 0.5)
+		"cool": voice.here("f1_ready", 0.30)
 
 # ---------------- drawn ----------------
 ## what is far off is drawn somewhat bigger than it is, so that you can see it (2.6 times at 600 m), and is as much easier to hit as

@@ -782,6 +782,7 @@ func _reload_face(c: Vector2, r: float, name: String) -> void:
 # ---------------- states ----------------
 func _set_state(s: String) -> void:
 	state = s
+	if s != "playing" and world != null and world.airbase != null: world.airbase.hush()   # (최종장1: the gun, the wind, (다음 버전))
 	if s != "playing": _pad_let_go(); LivingFx.hush()   # (out of the fight: nothing the pad held stays held, 1.71.0; the living room's humming toys quiet, 1.90.0)
 	hud.visible = s == "playing" or s == "down" or s == "ask"; touch_ui.visible = s == "playing" and look_mode == "touch"   # (fallen: the screen as it was, the touch controls gone, as there. The continue's count: the HUD stepped back, the count alone over the dimmed world, and slid in again with a coin, 1.80.0)
 	if s != "playing" and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -838,6 +839,8 @@ func enter_play(intro := false) -> void:
 		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_tour(game.stage, cut.road_shots() if world.road != null else (cut.wall_shots() if world.rampart != null else (cut.ruins_shots() if world.ruins != null else cut.caldera_shots())), _go_play)
 	elif intro and world.toy is ToyBathroom and game.tm == null:   # (1.102.0, the owner's: 5-2 on your own opens with the giant of lightning's film)
 		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_giant(_go_play)
+	elif intro and world.airbase != null:   # ((다음 버전), the owner's: 최종장1 opens with the base bombed)
+		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_final(_go_play)
 	else: _go_play()
 
 ## the fight starts (after the opening scene, or at once)
@@ -1488,6 +1491,10 @@ func music_ctx(dt: float) -> Dictionary:
 	if st == "brief" and ui.sel == Store.ST_ALTAR: return {"warm": "rt"}   # (6-B's battles: the tower's set, on your own too since 1.101.0)
 	if st == "brief" and ui.sel == Store.ST_PLAIN and game.rm != null: return {"warm": game.rm.mode.music_set()}
 	if st == "brief" and ui.sel == 14: return {"warm": "queen"}   # (4-2: the queen bee's ways' own, QueenMusic)
+	var fc = final_for(st, ui.sel, game.stage, world.airbase != null, game.ended and not game.cont_on, game.result == "clear")
+	if fc != null:
+		if fc.get("what", "") == "final": fc.mood = world.airbase.raid.mood() if world.airbase.raid != null else 0.0; fc.film = cut.final_at()
+		return fc
 	var lc = living_for(state, ui.sel, game.stage, game.ended, game.result == "clear", _living_music())
 	if lc != null: return lc
 	var yc = yard_for(st, ui.sel, game.stage, world.toy != null, game.ended and not game.cont_on)
@@ -1507,6 +1514,13 @@ func music_ctx(dt: float) -> Dictionary:
 		for e in enemies.list:   # (a team match's are all theirs and all fighting; the sweep's count once they are after you)
 			if e.alive and (game.tm != null or e.alert) and Vector2(e.pos.x - player.pos.x, e.pos.z - player.pos.z).length() < 20.0: _near += 1
 	return music_for(st, true, game.tm, game.ended and not game.cont_on, player.pos, player.out, _near, guns.shots, player.hp)
+
+## 최종장's music (FinalMusic, (다음 버전)): made ready in the briefing; its film's own, then the fight's by how pressed the base is, on
+## to the end's, which plays out under the result sheet. null: not the final chapter's to say
+static func final_for(st: String, sel: int, stage: int, there: bool, ended: bool, won: bool):
+	if st == "brief": return {"warm": "final"} if sel == Store.ST_FINAL else null
+	if stage != Store.ST_FINAL or not there or not (st in ["playing", "paused", "down", "cutscene", "gameover"]): return null
+	return {"what": "final", "paused": st == "paused", "end": ("won" if won else "lost") if ended or st == "gameover" else ""}
 
 ## stage 1's theme (scripts/music.gd): made ready in the briefing; from the helicopter's landing to the end (gone as the stage is
 ## won), an ordinary song (1.51.0, the owner's): nothing of the fight is told it. null: not stage 1's to say

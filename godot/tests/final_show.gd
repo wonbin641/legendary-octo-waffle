@@ -1,6 +1,7 @@
 extends Node
 ## 최종장1 ((다음 버전)) to be looked at, in the game itself (its picture, haze and shade). Not a test. A real window:
 ## xvfb-run -a -s "-screen 0 1600x900x24" godot --rendering-driver vulkan --resolution 1600x900 --path godot res://tests/final_show.tscn -- --out=<dir> --cams=seat,left
+## --film=<s,s,…>: the opening film (FinalFilm) as it is on the screen at those seconds (--touch: a phone's), with what it costs a frame.
 ## --cam=x,y,z,x,y,z,fov  --strike=0..1 (how far the bombing has got) --down=tower,fuel (what is destroyed) --nogun (the gun not drawn) --time
 const VIEWS := {
 	"seat": [0.0, 17.6, 1.2, 0.0, 17.6, -100.0, 70], "left": [0.0, 17.6, 1.2, -100.0, 18.0, -30.0, 70], "right": [0.0, 17.6, 1.2, 100.0, 18.0, -10.0, 70], "back": [0.0, 17.6, 1.2, 0.0, 17.0, 100.0, 70], "up": [0.0, 17.6, 1.2, 40.0, 60.0, -80.0, 70],
@@ -15,6 +16,7 @@ func _ready() -> void:
 
 func _go() -> void:
 	var out: String = args.get("out", "."); DirAccess.make_dir_recursive_absolute(out); await get_tree().process_frame
+	if args.has("film"): await _film(out); return
 	var t0 := Time.get_ticks_msec(); main.world.build_stage(23); var t1 := Time.get_ticks_msec(); var ab: Airbase = main.world.airbase
 	if not args.has("nogun"): ab.man()
 	print("built in %d ms, manned in %d" % [t1 - t0, Time.get_ticks_msec() - t1])
@@ -53,3 +55,22 @@ func _parade(ab: Airbase, S: Dictionary) -> void:
 	for c: Color in [Color(0, 0.6, 0, 1), Color(0, 0.8, 1, 1), Color(0, 2.4, 1, 1), Color(0, 0, 2, 1), Color(0, 0, 3, 0.5)]: one.call(RaidArt.man(), true, false, Transform3D(Basis(Vector3.UP, 0.5), Vector3(x, 60, -20)), c); x += 1.9
 	one.call(RaidArt.canopy(), false, true, Transform3D(Basis.IDENTITY, Vector3(-4, 60, -20)), Color(0, 0, 0, 1))
 func _quad() -> QuadMesh: var q := QuadMesh.new(); q.size = Vector2(2, 2); return q
+
+## the film played through as the game plays it (thirty steps a second), its picture kept at the seconds asked for
+func _film(out: String) -> void:
+	Store.ephemeral = true; Cloud.mute(); Store.save = Store.save0(); Store.fix_save(); main.set_process(false); main.set_physics_process(false)
+	if args.has("touch"): main.look_mode = "touch"; main.is_touch = true; main.ui.is_touch = true; main.guns.look_mode = "touch"; main.apply_settings(); main._zoom_touch()
+	main.command("start 23 intro"); var want := Array((args.film as String).split_floats(",")); var worst := 0.0; var all := 0.0; var n := 0
+	while main.state == "cutscene" and not want.is_empty():
+		var q := Time.get_ticks_usec(); main._cut_step(1.0 / 30.0); main.cut.tick_fade(1.0 / 30.0); var ms := (Time.get_ticks_usec() - q) / 1000.0; var f: FinalFilm = main.cut.final_film
+		if f == null: continue
+		if f.shot >= 0: worst = maxf(worst, ms); all += ms; n += 1
+		else: await get_tree().process_frame
+		if f.t < float(want[0]): continue
+		if args.has("nogun"): var ab: Airbase = main.world.airbase; ab.gun.root.visible = false; _hide([ab.crew.mi, ab.crew.stand, ab.crew.under, ab.crew.gunner.mi, ab.crew.gunner.stand])
+		for i in 3: await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		var at: float = want.pop_front(); get_viewport().get_texture().get_image().save_png("%s/f%05.2f.png" % [out, at]); print("film %.2f s: draws %d tris %d" % [at, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+	print("the film's own work: %.2f ms a frame, %.1f at worst, over %d" % [all / maxf(1.0, n), worst, n]); get_tree().quit()
+func _hide(list: Array) -> void:
+	for m: Node3D in list: m.visible = false

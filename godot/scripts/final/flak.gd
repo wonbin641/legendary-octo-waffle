@@ -20,7 +20,7 @@ var spun := 0.0; var firing := false; var zoom := 0.0; var fired_t := 9.0
 var lead := Vector3.INF; var lead_on = null; var on_it := false      # the mark, whose it is, and whether the gun is on it
 var _due := 0.0; var _i := 0; var _hit_t := 0.0; var _jolt := 0.0; var _dry := 0.0; var _j := 0; var now := 0.0
 var ro := PackedVector3Array(); var rd := PackedVector3Array(); var rt := PackedFloat32Array(); var rg := PackedFloat32Array()     # each round: from where, which way, when, and when it meets the ground (INF: never)
-var tr: MultiMesh; var mat: ShaderMaterial; var light: OmniLight3D
+var tr: MultiMesh; var mat: ShaderMaterial; var light: OmniLight3D; var R := RandomNumberGenerator.new()      # (where each round strays to: the fight's, seeded with it; what only shows draws from elsewhere)
 
 const STREAK := """
 shader_type spatial;
@@ -51,7 +51,7 @@ func setup(a: Airbase, S: Dictionary) -> void:
 
 func gone() -> void: ab = null; raid = null; player = null; guns = null; game = null; lead_on = null; light = null; tr = null
 func reset() -> void:
-	belt = BELT; reload_t = 0.0; heat = 0.0; hot = false; spun = 0.0; zoom = 0.0; yaw = 0.0; pitch = 0.0; lead = Vector3.INF; lead_on = null; rt.fill(-99.0)
+	R.seed = 2308; belt = BELT; reload_t = 0.0; heat = 0.0; hot = false; spun = 0.0; zoom = 0.0; yaw = 0.0; pitch = 0.0; lead = Vector3.INF; lead_on = null; rt.fill(-99.0)
 	for i in N + THEIRS: tr.set_instance_transform(i, AirBoom.NONE)
 
 func dir(y: float, p: float) -> Vector3: return Vector3(-sin(y) * cos(p), sin(p), -cos(y) * cos(p))
@@ -114,7 +114,7 @@ func _aim() -> void:
 
 func _shot(late: float) -> void:
 	belt = maxi(0, belt - PER); guns.shots += 1; var m := mouth(); var e := eye(); var far := 600.0 if lead_on == null else clampf(lead.distance_to(e), 60.0, V * LIFE)
-	var s := SPREAD; var d := (e + way() * far - m).normalized(); d = (d + Vector3(randfn(0.0, s), randfn(0.0, s), randfn(0.0, s)) * 0.6).normalized()
+	var s := SPREAD; var d := (e + way() * far - m).normalized(); d = (d + Vector3(R.randfn(0.0, s), R.randfn(0.0, s), R.randfn(0.0, s)) * 0.6).normalized()
 	ro[_i] = m; rd[_i] = d; rt[_i] = now - late; rg[_i] = INF if d.y >= -0.001 else (0.2 - m.y) / d.y / V
 	tr.set_instance_transform(_i, Transform3D(Basis(d, Vector3(rt[_i], minf(LIFE, rg[_i]), V), Vector3(26.0, 0.055, 1.0 if _i % 3 == 0 else 0.0)), m)); _i = (_i + 1) % N; _jolt = 0.030
 	var little: bool = bool(Store.settings.get("flashLess", false)); ab.boom.glow_at(m + d * 0.5, Vector3.ZERO, 0.055, randf_range(0.8, 1.35) * (0.6 if little else 1.0), 0.4, AirBoom.FLASH)

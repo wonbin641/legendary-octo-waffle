@@ -717,7 +717,8 @@ func finish(why := "") -> void:
 	if not Store.save.cleared.has(stage): Store.save.cleared.push_back(stage); Store.save.cleared.sort()
 	return_rentals()
 	_keep_record("t%d" % stage); _law_win()
-	Store.persist(); Snd.play("clear")
+	Store.persist()
+	if world.airbase == null: Snd.play("clear")   # (최종장's end has its music: FinalMusic, (다음 버전))
 	_say(banner, ["스테이지 " + Store.STAGE_TAG[stage] + " 클리어", _way_out(why) + (("다시 하기라 보상 없음" + (" · 무적을 켠 판이라 기록 없음" if Store.no_record() else "")) if replay else "가방 " + Store.won(Store.save.money)), 2.5])
 	result = "clear"; _result_kind = "clear"; _result_t = 1.7
 

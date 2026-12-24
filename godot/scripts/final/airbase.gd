@@ -66,9 +66,9 @@ func _ground() -> void:
 	while r < 44.0: rr.push_back(r); r += 2.2
 	while r < 2650.0: rr.push_back(r); r *= 1.19
 	rr.push_back(2650.0)
-	var n := 160; var vs := PackedVector3Array(); var ns := PackedVector3Array(); var idx := PackedInt32Array()
+	var n := 160; var vs := PackedVector3Array(); var idx := PackedInt32Array()
 	for i in rr.size():
-		for j in n: vs.push_back(_land(cos(TAU * j / n) * rr[i], sin(TAU * j / n) * rr[i], false))
+		for j in n: vs.push_back(_land(cos(TAU * j / n) * rr[i], sin(TAU * j / n) * rr[i]))
 	for i in rr.size() - 1:
 		for j in n:
 			var a := i * n + j; var b := i * n + (j + 1) % n; idx.append_array([a, a + n, b + n, a, b + n, b])
@@ -82,7 +82,7 @@ func _ground() -> void:
 	for i in m:
 		for j in c - 1: var a := i * c + j; idx.append_array([a, a + c + 1, a + c, a, a + 1, a + c + 1])
 	_field(vs, idx, "Shore")
-func _land(x: float, z: float, _fine: bool) -> Vector3:
+func _land(x: float, z: float) -> Vector3:
 	var q := AirbaseArt.uv(Vector3(x, 0, z)); var d := q.y - AirbaseArt.shore(q.x)
 	return Vector3(x, -9.0 if d < 64.0 and x * x + z * z > 2500.0 else AirbaseArt.lay(x, z), z)
 func _field(vs: PackedVector3Array, idx: PackedInt32Array, name: String) -> void:
@@ -178,7 +178,7 @@ func _free(q: Vector2) -> bool:
 	for a: Dictionary in ASSETS: if Vector2(a.u, a.v).distance_to(q) < float(a.r) + 9.0: return false
 	if absf(q.y - 66.0) < 7.0 and absf(q.x) < 425.0 or absf(absf(q.x) - 205.0) < 7.0 and q.y < 236.0 and q.y > -70.0 or absf(q.y - 232.0) < 7.0 and absf(q.x) < 425.0: return false
 	for b: Array in [[-210.0, 109.0, 30.0], [-150.0, 178.0, 22.0], [160.0, 96.0, 22.0], [206.0, 150.0, 22.0], [-20.0, 196.0, 22.0], [92.0, 196.0, 22.0], [30.0, 150.0, 9.0], [0.0, 0.0, 46.0]]: if Vector2(b[0], b[1]).distance_to(q) < b[2]: return false
-	return q.x > -1230.0 or q.y > 250.0 or true
+	return true
 
 # ---------------- the gun's place ----------------
 func _hilltop() -> void:
@@ -225,7 +225,7 @@ func man() -> void:
 func populate() -> void:
 	if gun == null: man()
 	if raid == null: raid = AirRaid.new(); raid.setup(self, world.style); raid.hang_up("an2", 3); raid.hang_up("s9", 2); raid.hang_up("s4", 1)
-	strike(1.0); raid.begin(game); player.seat = raid.seat; player.seat.hold(player, 0.0, null, 0.0)   # (the first bombing done: the film, when it is played, winds it back)
+	strike(1.0, 16.0); raid.begin(game); player.seat = raid.seat; player.seat.hold(player, 0.0, null, 0.0)   # (the first bombing done: the film, when it is played, winds it back)
 ## the stage left: what holds one another let go of (World.dispose)
 func gone() -> void:
 	if raid != null: raid.gone(); raid = null
@@ -297,16 +297,16 @@ func _fill(p: PackedVector2Array, k: float) -> void:
 			var c := clampf(minf(x + 1.0, x1) - maxf(float(x), x0), 0.0, 1.0) * k; if _shade.get_pixel(x, y).r < c: _shade.set_pixel(x, y, Color(c, c, c))
 
 # ---------------- what befalls it ----------------
-## how far the first bombing has got: whatever has been hit by then burnt, the marks on the ground there
-func strike(k: float) -> void:
+## how far the first bombing has got: whatever has been hit by then burnt (for so long already), the marks on the ground there
+func strike(k: float, since := 0.0) -> void:
 	struck = clampf(k, 0.0, 1.0); ground_mat.set_shader_parameter("now", struck)
-	for i in hangars.size(): _fell(hangars[i], struck >= hangars[i].t, "hangar%d" % i, 2.3)
-	for i in jets.size(): _fell(jets[i], jets[i].t > 0.0 and struck >= jets[i].t, "jet%d" % i, 0.7)
+	for i in hangars.size(): _fell(hangars[i], struck >= hangars[i].t, "hangar%d" % i, 2.3, since)
+	for i in jets.size(): _fell(jets[i], jets[i].t > 0.0 and struck >= jets[i].t, "jet%d" % i, 0.7, since)
 ## something falls to its ruin and burns from then on (or stands again, for a film played from its beginning)
-func _fell(e: Dictionary, on: bool, key: String, big: float) -> void:
+func _fell(e: Dictionary, on: bool, key: String, big: float, since := 0.0) -> void:
 	if e.down == on: return
 	e.down = on; _show(e.whole, not on); _show(e.ruin, on)
-	if on: boom.burn(key, e.at + Vector3(0, 1.0, 0), big)
+	if on: boom.burn(key, e.at + Vector3(0, 1.0, 0), big, since)
 	else: boom.quench(key)
 ## harm done near a place: what stands there loses it (returns the asset it fell on, or null)
 func harm(p: Vector3, dmg: float, reach := 0.0) -> Variant:
@@ -328,4 +328,7 @@ func update(dt: float) -> void:
 	if raid != null: raid.update(dt)
 	if crew != null: crew.tick(dt)
 ## the fight held still (you have fallen; the continue screen): what burns goes on burning
-func idle(dt: float) -> void: t += dt; boom.step(dt)
+func idle(dt: float) -> void:
+	t += dt; boom.step(dt); if raid != null: raid.voice.come(dt)
+## out of the fight: its loops quiet (Main._set_state)
+func hush() -> void: if raid != null: raid.voice.hush()
