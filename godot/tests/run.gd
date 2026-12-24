@@ -19900,7 +19900,14 @@ func _law_thirst(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: Cam
 		if i % 2 == 0: en.yours = true; en.damage(e, 10.0, e.pos, Vector3.FORWARD, false); en.yours = false
 		hu._sips(dt)
 	sips = Snd.played.count("dr_sip"); Snd.keep_log = false; en.on_drain = Callable()
-	check("...seen and heard: each time how much and from where (red motes fly from him to you), its sound five times a second at the most through a burst", told.size() == 30 and is_equal_approx(told[0][0], 10.0) and (told[0][1] as Vector3).distance_to(e.pos) < 2.0 and sips >= 4 and sips <= 6, [told.size(), told[0], sips])
+	var fxm := Fx.new(); add_child(fxm); var off := []   # (the motes: how far from you each is as it goes out, you standing and running; near and far)
+	for way: Array in [[2.0, Vector3.ZERO], [9.5, Vector3.ZERO], [9.5, Vector3(7.0, 0.0, 3.0)]]:
+		var to := AT + Vector3(0.0, 1.05, 0.0); fxm.sip(to + Vector3(0.0, 0.2, -way[0]), to, way[1], 8); var fly: Array = fxm._gore.p.duplicate(); var lit: int = fxm._glow.p.size()
+		for i in 120: fxm._gore.step(1.0 / 120.0, Basis.IDENTITY); fxm._glow.step(1.0 / 120.0, Basis.IDENTITY)
+		off.push_back([fly.size(), lit, fxm._gore.p.size(), snappedf(fly.map(func(s): return (s[2] as Vector3).distance_to(to + way[1] * s[1])).max(), 0.01), snappedf(fly.map(func(s): return s[1]).max(), 0.01)])
+	remove_child(fxm); fxm.free()
+	check("...seen and heard: each time how much and from where (red motes fly from him to you, and get there also when you run), its sound five times a second at the most through a burst", told.size() == 30 and is_equal_approx(told[0][0], 10.0) and (told[0][1] as Vector3).distance_to(e.pos) < 2.0 and sips >= 4 and sips <= 6
+		and off.all(func(o): return o[0] == 8 and o[1] == 8 and o[2] == 0 and o[3] < 0.35 and o[4] < 0.8), [told.size(), told[0], sips, off])
 	Store.save.law.won = []; gm.begin(1)
 func e_r(en: Enemies) -> float: return en.list[0].R + Player.R   # (so that he stands right over you: _law_thirst)
 

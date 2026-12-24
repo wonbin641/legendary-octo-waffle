@@ -135,7 +135,7 @@ func drained(got: float, from: Vector3) -> void: sip += got; sip_from = from
 func _sips(dt: float) -> void:
 	sip_t = maxf(0.0, sip_t - dt); sip_snd = maxf(0.0, sip_snd - dt)
 	if sip < 0.5 or sip_t > 0.0: return
-	if m.get("fx") != null: m.fx.sip(sip_from, m.player.pos + Vector3(0.0, 1.05, 0.0), clampi(2 + roundi(sip / 25.0), 3, 9))
+	if m.get("fx") != null: m.fx.sip(sip_from, m.player.pos + Vector3(0.0, 1.05, 0.0), m.player.vel, clampi(3 + roundi(sip / 12.0), 4, 12))
 	if sip_snd <= 0.0: sip_snd = SIP_SND; Snd.play("dr_sip", clampf(0.3 + sip / 260.0, 0.3, 0.7), null, true)
 	sip = 0.0; sip_t = SIP
 
