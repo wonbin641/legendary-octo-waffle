@@ -24,7 +24,7 @@ source_file="res://art/drone/%s.webp"
 
 compress/mode=%d
 compress/high_quality=false
-compress/lossy_quality=0.94
+compress/lossy_quality=%s
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
@@ -58,6 +58,6 @@ for name in ('drone_col', 'drone_nrm', 'drone_mat'):
     else: im.save(to, lossless=True, quality=100, method=6)
     b = np.asarray(Image.open(to).convert('RGB')).astype(np.int32)
     imp = to + '.import'; uid = re.search(r'uid="uid://\w+"\n', open(imp).read()) if os.path.exists(imp) else None   # (한 번 받은 번호는 그대로)
-    t = IMPORT % (name, 1 if lossy else 0)
+    t = IMPORT % (name, 1 if lossy else 0, '0.9' if lossy else '0.94')   # (색의 그림은 1.103.0부터 0.9: 묶음의 크기)
     if uid: t = t.replace('type="CompressedTexture2D"\n', 'type="CompressedTexture2D"\n' + uid.group(0))
     open(imp, 'w').write(t); print(name, im.size, os.path.getsize(to), 'bytes, off by', np.sqrt(((b - a) ** 2).mean((0, 1))).round(2))

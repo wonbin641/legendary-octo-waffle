@@ -377,7 +377,7 @@ func go() -> void:
 		if not e.alive or not e.wild or e.tamed: continue
 		e.angry = true; e.alert = true; e.awake = true
 		if not e.fury: e.fury = true; e.state = "chase"; enemies.animals.wake(e)
-		if e.type != "zebra" and roars < 8 and randf() < 0.25: roars += 1; Snd.play("roar_" + e.T.roar, 1.0, e.pos)
+		if e.type != "zebra" and roars < 8 and randf() < 0.25: roars += 1; Animals.cry(e)
 	Snd.play("quake", 1.0, player.pos); Snd.play("siren"); player.shake = maxf(player.shake, 0.45); Snd.buzz(220)
 	game.say_banner("동물들이 몰려옵니다!", "탑 위에 있으면 동물들은 탑부터 칩니다 · 기린은 목으로 탑 위까지 칩니다" if holds() else "감시탑으로 올라가세요!", 3.4)
 	game.say_feed("습격 시작 · 모든 동물이 감시탑으로")

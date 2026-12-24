@@ -118,7 +118,7 @@ func _show_hands(v: bool) -> void:
 	if v == _hands_on: return
 	_hands_on = v
 	for n: VisualInstance3D in _hands:
-		if is_instance_valid(n): n.layers = (1 << (Gfx.IN_HAND - 1)) if v else 0
+		if is_instance_valid(n): n.layers = (1 << (Gfx.IN_HAND - 1)) if v else Gfx.stand_layers(false)   # (on a layer no camera of a computer's sees, not on none: Gfx.stand_layers, 1.103.0)
 
 ## the hero made (once: a tenth of a second or so, as a stage is made ready) as the one chosen
 func ready_body(kd := "") -> void:
@@ -459,14 +459,21 @@ func _clear_way(look_: bool) -> void:
 	for g in _hid.keys():
 		if at.has(g): continue
 		for n in _hid[g]:
-			if is_instance_valid(n): (n as VisualInstance3D).set_layer_mask_value(1, true)
+			if is_instance_valid(n): _seen(n, true)
 		_hid.erase(g)
 	for g: Node3D in at:
 		if _hid.has(g): continue
 		var ns: Array = []
 		for n: VisualInstance3D in g.find_children("*", "VisualInstance3D", true, false):
-			if n.get_layer_mask_value(1): n.set_layer_mask_value(1, false); ns.push_back(n)
+			if n.get_layer_mask_value(1): _seen(n, false); ns.push_back(n)
 		_hid[g] = ns
+
+## in the picture or not: on layer 1 or off it. On a computer never on no layer at all (Gfx.stand_layers, 1.103.0): left out, it is
+## on the stand-ins', which no camera there sees
+static func _seen(n: VisualInstance3D, v: bool) -> void:
+	if not v and Gfx.fplus: n.set_layer_mask_value(Gfx.STAND_IN, true)
+	n.set_layer_mask_value(1, v)
+	if v and Gfx.fplus: n.set_layer_mask_value(Gfx.STAND_IN, false)
 
 ## is a body (its feet at p, r round and h tall) in the way of a camera at c looking along f at you (your feet at `me`): at the
 ## camera itself, or nearer to it than you and over you or the crosshair. was: it is left out already (a little more for it to

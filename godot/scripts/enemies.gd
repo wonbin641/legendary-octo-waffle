@@ -85,9 +85,12 @@ class Foe:
 	var duel = null  # stage 1-3's boss (Duel, (다음 버전)): all he does is decided there
 	var big = null  # stage 2-2's giant (Colossus, 1.102.0): what meets a shot, what a hit does and all he does are its own
 	var herd = null   # one of the dead round him (Colossus.Dead): moved from there while it runs with him (wild), hangs in his hand or flies
-	var art = null  # stage 3's rhino: its sculpted body (RhinoArt.Rig, 1.98.0), and its zebra (ZebraArt.Rig, 1.99.0); the old pivots above are empty then, turned as ever
+	var art = null  # stage 3's rhino: its sculpted body (RhinoArt.Rig, 1.98.0), and its zebra (ZebraArt.Rig, 1.99.0) and its lions (LionArt.Rig, 1.103.0); the old pivots above are empty then, turned as ever
 	var was := Vector3.INF; var go := Vector3.ZERO   # an animal: where it was a frame ago, how fast it goes (its blood goes with it: Blood, 1.99.0)
 	var look := ""; var el = null   # whose sculpted body he has, and that body: "elder" the old man's (ElderArt.Rig: stage 1, 1.100.0), "saber" the light-saber man's (SaberArt.Rig: 1-2, 1.102.0), "" a man of boxes; the old pivots above are empty then, turned as ever
+	## its body has left the stage for good (sunk into the ground, or the next stage begins): it lets go of what holds on to it in turn, or
+	## neither would ever leave the memory (1.103.0; its sculpted body's Rig lets go of it in the same moment: LionArt.Rig.gone)
+	func gone() -> void: cage = {}; mob = null; herd = null
 
 var list: Array[Foe] = []
 var dying: Array[Foe] = []
@@ -226,6 +229,7 @@ func spawn(type: String, x: float, z: float, opts := {}) -> Foe:
 	elif fk: folk.build(e, type, opts)
 	elif type == "giant": e.big = Colossus.new(); colossus = e.big; colossus.build(self, e)
 	else: e.look = "" if type == "zombie" else str(opts.get("look", "saber" if e.K.get("blade", false) else "")); _build(e)   # (a light-saber is his alone)
+	e.g.tree_exiting.connect(e.gone)
 	if opts.get("helmet", false):   # a full-face motorcycle helmet: the first shot to the head knocks it off
 		e.helmet = true
 		if e.el != null: e.helmet_node = e.el.hat_on(ArmsArt.mesh("helmet"), ArmsArt.hat_mat())   # (on a sculpted head: ManRig)
