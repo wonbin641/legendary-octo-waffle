@@ -239,7 +239,7 @@ func _only(names: String) -> void:
 			"saetbyol": await _saetbyol()   # (its two drones)
 			"saber": await _saber()   # (stage 1-2's light-saber men)
 			"headpop": _headpop()   # (a zombie's head bursting)
-			"rampart": await _rampart(); await _one_bite()   # (stage 2-1: the wall and the two hundred, and the bite that ends it)
+			"rampart": await _rampart()   # (stage 2-1: the wall and the two hundred)
 			"colossus": await _colossus()   # (stage 2-2: the giant and his city)
 			"packs": _packs()   # (what the builds leave out, and the models' files)
 			"giant": await _giant()   # (the giant of lightning and 5-2's film)
@@ -5711,7 +5711,6 @@ func _ready() -> void:
 	_lion103()   # (1.103.0: stage 3's lion, sculpted, its roar after the owner's film)
 	await _closing()   # (1.103.0: what the engine forgot to part from the lamps, and stopped at as the game was closed in 4-2; and what a stage left in memory)
 	await _endless()   # ((다음 버전): stage 2-N, the dead without end, the guns that stay where they are and the gates, on a wall of its own)
-	await _one_bite()   # ((다음 버전): stage 2-1's first bite, the end of it, on a wall of its own)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -22595,119 +22594,3 @@ func _endless() -> void:
 	Snd.keep_log = false; en.queue_free(); pr.queue_free(); w.queue_free(); cam.queue_free(); fxn.queue_free(); lt.queue_free()
 	for i in 4: await get_tree().process_frame
 	reset_test_state()
-
-# ---------------- stage 2-1: bitten, and it is over ((다음 버전), the owner's: "아 스테이지 2-1은 주인공이 감염되면 끝나는걸로해") ----------------
-## the first bite ends it there and then, from one hanging at the wall's edge or one who got in, whatever antidotes you carry; a
-## dash's poison, and a bite in every other stage of the dead, as ever. Those about to have their teeth in you whom you do not see
-## are pointed at and heard; and what the briefing, the book, the screens and the advice say of it. (It ends so in the whole game,
-## a player bitten and a coin spent through the keys: fight.tscn's "fight 21")
-func _one_bite() -> void:
-	reset_test_state(); seed(2101); Snd.keep_log = true
-	var w := World.new(); add_child(w)
-	var cam := Camera3D.new(); cam.rotation_order = EULER_ORDER_YXZ; add_child(cam); cam.make_current()
-	var pl := Player.new(); var en := Enemies.new(); add_child(en); var pr := Proj.new(); add_child(pr); en.player = pl; en.proj = pr; en.cam = cam
-	var g := Guns.new(); g.player = pl; g.cam = cam; g.world = w; g.enemies = en; g.proj = pr; g.auto_reload = false; g.calm = true
-	pr.player = pl; pr.world = w; pr.enemies = en
-	var fxn := Fx.new(); add_child(fxn); w.fx = fxn; g.fx = fxn; pr.fx = fxn; en.fx = fxn; var lt := Loot.new(); add_child(lt); lt.player = pl
-	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn; gm.flow_budget = -1
-	en.on_kill = gm.on_kill; en.on_bite = gm.bitten; en.on_poison = gm.poison; en.on_stun = gm.stun
-	var lines: Array = []; var hints: Array = []; var downs: Array = []
-	gm.feed = func(a: String, _a = 0, _b = false) -> void: lines.push_back(a)
-	gm.hint = func(a: String, _s = 0.0) -> void: hints.push_back(a)
-	gm.on_down = func(k: String) -> void: downs.push_back(k)
-	const ST := Store.ST_WALL; const DT := 1.0 / 30.0; var t := [0.0]
-	var run := func(sec: float) -> void:   # (the game's own steps, in their order, and none once it is over: Main's state is "cont")
-		for i in maxi(1, roundi(sec / DT)):
-			if gm.ended: return
-			t[0] += DT; pl.update(DT, cam, t[0]); g.update(DT); en.update(DT, t[0]); en.update_dying(DT); gm.update(DT)
-	Store.settings.dev = false; Store.settings.god = false; Store.save.cleared = [2]
-	var begin := func(st: int) -> void:
-		gm.begin(st); pl.invuln = 0.0; gm.safe_t = 0.0; gm.antidotes = 3; lines.clear(); hints.clear(); downs.clear(); Snd.played.clear()
-	# ---- a bite, in each of the stages with the dead in them
-	var how := {}
-	for st: int in [2, ST, Store.ST_GIANT, Store.ST_ENDLESS]:
-		begin.call(st); gm.bitten(en.list[0]); how[st] = [gm.infected, gm.infect_t, gm.ended, gm.cont_on, gm.cont_why, gm.antidotes, downs.duplicate(), lines.duplicate()]
-	var five := [true, 5.0, false, false, "", 3, [], ["좀비에게 물렸습니다 · 5초"]]
-	check("(다음 버전) (the owner's: \"아 스테이지 2-1은 주인공이 감염되면 끝나는걸로해\"): in 2-1 a bite is the end there and then, three antidotes in hand or not: the continue screen, with nothing left to count; in 2, 2-2 and 2-N it still leaves you five seconds for the antidote",
-		how[ST] == [true, 0.0, true, true, "zombie", 3, ["zombie"], ["좀비에게 물려 감염되었습니다"]] and how[2] == five and how[Store.ST_GIANT] == five and how[Store.ST_ENDLESS] == five and Store.playable().filter(func(q: int) -> bool: return Store.bite_ends(q)) == [ST], how)
-	# ---- a coin: up again and not infected, safe for its half second, and the next bite ends it once more
-	begin.call(ST); gm.bitten(en.list[0]); gm.revive(); var up := [gm.ended, gm.infected, gm.safe_t]; gm.bitten(en.list[0]); up.push_back(gm.ended)
-	for m in en.horde.mobs: m.st = Horde.WAIT; m.e.pos = Vector3(m.e.pos.x, 0.0, -108.0)
-	run.call(0.7); gm.bitten(en.list[0]); up.append_array([gm.ended, gm.cont_why])
-	check("(다음 버전) a coin has you up again as ever: free of it, nothing taking for half a second; the next bite after that ends it again", up == [false, false, Game.CONT_SAFE, false, true, "zombie"], up)
-	# ---- its dash still poisons, and the antidotes are for that
-	begin.call(ST); gm.use_antidote(); var idle := [hints.duplicate(), gm.antidotes]
-	for m in en.horde.mobs: m.st = Horde.WAIT; m.e.pos = Vector3(m.e.pos.x, 0.0, -108.0)
-	gm.poison(en.list[0]); var ill := [gm.poison_t, gm.ended]; gm.use_antidote(); run.call(1.5); ill.append_array([gm.poison_t, gm.ended, gm.antidotes])
-	gm.poison(en.list[0]); run.call(7.8); ill.push_back(gm.ended); run.call(0.4); ill.append_array([gm.ended, gm.cont_why])
-	check("(다음 버전) 2-1's poison (a dash's) is as it was: eight seconds, an antidote cures it, none and it is the end; with nothing to cure the needle stays where it is and says so in 2-1's words",
-		idle == [["중독되지 않았습니다 · 해독약 3개"], 3] and ill == [8.0, false, 0.0, false, 2, false, true, "poison"], [idle, ill])
-	# ---- what the owner gave the elf and the dwarf holds here too
-	Store.save.law.won = ["dwarf"]; begin.call(ST); gm.bitten(en.list[0]); var dwarf := [gm.infected, gm.ended]; Store.save.law.won = ["elf"]; var slips := 0
-	for i in 60:
-		begin.call(ST) if gm.ended else null
-		gm.bitten(en.list[0]); slips += 0 if gm.ended else 1
-	Store.save.law.won = []
-	check("(다음 버전) the dwarf's 룬 갑주 keeps a bite from infecting you here as everywhere, and the elf's 바람걸음 slips about half of them (60 bites)", dwarf == [false, false] and slips >= 18 and slips <= 42, [dwarf, slips])
-	# ---- one hanging at the edge, and one who is in and comes at your back: real ones, by their own minds
-	var HM := HudMain.new(); HM.game = gm; HM.player = pl; HM.guns = g; HM.enemies = en; HM.world = w; HM.cam = cam; HM.loot = lt; HM.proj = pr; HM.f_title = ThemeDB.fallback_font; HM.f_body = HM.f_title; HM.f_bold = HM.f_title; HM.f_mono = HM.f_title
-	var hud := Hud.new(); hud.m = HM; var one := func(st: int) -> Horde.Mob:   # (all of them but one out of the way)
-		begin.call(st); var h: Horde = en.horde; h.clock = -1e9
-		if h is Endless: (h as Endless).rest_t = 1e9
-		for m in h.mobs: m.st = Horde.WAIT; m.e.pos = Vector3(m.e.pos.x, 0.0, -108.0)
-		return h.mobs[0]
-	var view := Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size).grow(-40.0).abs()
-	var at_edge := []
-	for z: float in [1.0, 2.0]:   # (at the wall; and a step back from it)
-		var m: Horde.Mob = one.call(ST); var c := Horde.col(-6.0); var h: Horde = en.horde; m.e.pos = Vector3(Horde.colx(c), 2.9, -0.5); h._grab(m, c); m.d = 6.0
-		pl.reset(m.hx, z, 0.0); pl.pos.y = Rampart.DECK; pl.invuln = 0.0; gm.safe_t = 0.0; run.call(DT); var told := [h.close.has(m.e), hud.bites(view).size(), Snd.played.count("moan")]; run.call(3.0)
-		at_edge.push_back([gm.ended, gm.cont_why, h.inside(), told])
-	check("(다음 버전) one hanging at the wall's edge has you as you stand at it, told of from the first moment (in sight, so with no arrow: it is right before you, below); a step back and it cannot reach you", at_edge == [[true, "zombie", 0, at_edge[0][3]], [false, "", 0, [false, 0, 0]]] and at_edge[0][3][0] == true and at_edge[0][3][2] == 1, at_edge)
-	var back := {}
-	for st: int in [ST, Store.ST_ENDLESS]:
-		var m: Horde.Mob = one.call(st); var h: Horde = en.horde; m.e.pos = Vector3(-14.0, Rampart.DECK, 2.2); h._own(m); h.mobs.erase(m); m.e.moan_t = 60.0; m.e.speed = 3.0
-		pl.reset(-3.0, 2.2, -PI / 2.0); pl.pos.y = Rampart.DECK; pl.invuln = 0.0; gm.safe_t = 0.0; var first := -1.0; var seen_at := 0.0; var most := 0; var sec := 0.0; var clear_ := true; var turned := -1
-		while sec < 12.0 and not gm.ended and not gm.infected:
-			run.call(DT); sec += DT; var B := hud.bites(view); var d: float = m.e.pos.distance_to(pl.pos)
-			if first < 0.0 and not B.is_empty(): first = sec; seen_at = d
-			if first < 0.0 and d < Horde.CLOSE - 0.2: clear_ = false
-			most = maxi(most, B.size())
-			if turned < 0 and first >= 0.0 and sec > first + 0.3:   # (you look round at it: no arrow any more; then away again)
-				pl.yaw = PI / 2.0; cam.rotation.y = pl.yaw; turned = hud.bites(view).size(); pl.yaw = -PI / 2.0; cam.rotation.y = pl.yaw
-		back[st] = [gm.ended, gm.infected, snappedf(seen_at, 0.1), snappedf(sec - first, 0.01) if first >= 0.0 else -1.0, most, clear_, turned, Snd.played.count("moan")]
-	check("(다음 버전) one that has got in and comes at your back is told of in 2-1 as it is six metres off: one moan of its own and a red arrow round the crosshair toward it, gone while you look at it; so at least a second and a half before it bites. (In 2-N, where a bite is not the end, it is as it was)",
-		back[ST][0] and back[ST][1] and back[ST][2] > 5.7 and back[ST][2] <= Horde.CLOSE and back[ST][3] >= 1.5 and back[ST][4] == 1 and back[ST][5] and back[ST][6] == 0 and back[ST][7] == 1
-		and back[Store.ST_ENDLESS][0] == false and back[Store.ST_ENDLESS][1] and back[Store.ST_ENDLESS][3] == -1.0 and back[Store.ST_ENDLESS][7] == 0, back)
-	# ---- the arrow itself: where it points (to your right, behind you), in red with its fangs; never more than three
-	var many: Horde.Mob = one.call(ST); var H: Horde = en.horde; many.e.pos = Vector3(-0.2, Rampart.DECK, 2.2); H._own(many); H.mobs.erase(many); var tips := []; var shapes_n := []
-	var look := func(yaw: float) -> ArrowRec:
-		pl.reset(-3.0, 2.2, yaw); pl.pos.y = Rampart.DECK; cam.position = pl.pos + Vector3(0, Player.EYE, 0); cam.rotation = Vector3(0, yaw, 0); H._closing(DT); var rec := ArrowRec.new(); rec.size = get_viewport().get_visible_rect().size; hud._dangers(rec, rec.size / 2.0, pl); return rec   # (the size the camera draws to)
-	var red := func(rec: ArrowRec) -> Array: return rec.shapes.filter(func(q: Array) -> bool: return Color(q[1], 1.0).is_equal_approx(Tele.DANGER))
-	for yaw: float in [0.0, PI / 2.0, -PI / 2.0]:   # (it to the right of you; behind you; before you)
-		var rec: ArrowRec = look.call(yaw); var R: Array = red.call(rec); shapes_n.push_back([rec.shapes.size(), R.size()])
-		if not R.is_empty(): tips.push_back((R[0][0][0] - rec.size / 2.0).snappedf(0.5)); shapes_n.back().push_back((R[0][1] as Color).a > 0.4)
-	for i in 5: var m: Horde.Mob = H.mobs[0]; m.e.pos = Vector3(-0.4 - i * 0.5, Rampart.DECK, 2.8); H._own(m); H.mobs.erase(m)
-	var six: ArrowRec = look.call(0.0)
-	check("(다음 버전) those arrows: each a red head with a bar and two fangs at its tail on its own shadow, toward where that one is (to the right of you, behind you), none for one before your eyes; the three nearest and no more",
-		tips == [Vector2(124, 0), Vector2(0, 124)] and shapes_n == [[8, 4, true], [8, 4, true], [0, 0]] and H.close.size() == 6 and hud.bites(view).size() == 3 and six.shapes.size() == 24 and red.call(six).size() == 12, [tips, shapes_n, H.close.size(), six.shapes.size()])
-	# ---- what the screens say: nothing counts down once it is over; the word on a phone for what the antidotes are for
-	var shown := {}
-	for st: int in [2, ST]:
-		begin.call(st); gm.bitten(en.list[0]); var pc := DrawRec.new(); HM.state = "down" if gm.ended else "playing"; hud.draw(pc); shown[st] = pc.texts.map(func(q: Array) -> String: return q[0])
-		HM.look_mode = "touch"; gm.begin(st); var ph := DrawRec.new(); ph.size = Vector2(915, 412); hud.draw(ph); shown[-st] = ph.texts.map(func(q: Array) -> String: return q[0]); HM.look_mode = "mouse"; HM.state = "playing"
-	var says := func(st: int, what: String) -> bool: return (shown[st] as Array).any(func(q: String) -> bool: return q.contains(what))
-	check("(다음 버전) bitten in 2-1 the screen counts nothing down and asks for no antidote (in stage 2 it does both); a phone's plate says the antidotes are for the poison there",
-		says.call(2, "감염됨 · F 키로 해독약 사용") and says.call(2, "5.0") and not says.call(ST, "감염됨") and not says.call(ST, "해독약 사용") and not says.call(ST, "0.0") and says.call(-2, "감염되면 쓰세요") and says.call(-ST, "중독되면 쓰세요") and not says.call(-ST, "감염되면"), shown)
-	var note: String = Ui.NOTE[ST]; var intro: String = Game.STAGES[ST].intro; var tip_ := Ui.fail_tip("zombie", ST, false); var card: Dictionary = Codex.foes().filter(func(q: Dictionary) -> bool: return q.get("st", []) == ["2-1"])[0]
-	check("(다음 버전) and the briefing, the stage's opening line, the enemy book and the advice after it say so, none of them of five seconds; the other stages' say what they said",
-		note.contains("한 번이라도 물려 감염되면 그 자리에서 끝") and intro.contains("한 번이라도 물려 감염되면 끝") and tip_.contains("한 번만 물려도 끝") and str(card.dmg).contains("그 자리에서 끝") and [note, intro, tip_, str(card)].all(func(q: String) -> bool: return not q.contains("5초"))
-		and Ui.fail_tip("zombie", Store.ST_GIANT, false).contains("5초 안에") and Ui.fail_tip("zombie", Store.ST_ENDLESS, false).contains("5초 안에") and Ui.fail_tip("poison", ST, false).contains("8초 안에"), [note, intro, tip_, card.dmg])
-	Snd.keep_log = false; en.queue_free(); pr.queue_free(); w.queue_free(); cam.queue_free(); fxn.queue_free(); lt.queue_free()
-	for i in 4: await get_tree().process_frame
-	reset_test_state()
-
-## a sheet of paper that keeps the filled shapes drawn on it: [its corners, its colour]
-class ArrowRec:
-	extends DrawRec
-	var shapes: Array = []
-	func draw_colored_polygon(p: PackedVector2Array, c: Color, _uv := PackedVector2Array(), _t = null) -> void: polys += 1; shapes.push_back([p, c])

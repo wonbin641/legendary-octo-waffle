@@ -36,12 +36,11 @@ extends Node
 # least; and she comes at it with her spear, to that way's music
 # 2-1's wall (21, 1.102.0): over ten seeds (7021 to 7030) the bot, which walks about and fires at
 # whoever is nearest instead of holding the wall, killed 6 to 18 of the two hundred (13 on its own, 7021) before the infection
-# or the poison had it, 40 to 70 s in, bitten and an antidote injected in every one of the ten: 5 at least. ((다음 버전), the owner's:
-# "스테이지 2-1은 주인공이 감염되면 끝나는걸로해": the first bite is the end there, so no antidote is asked for any more.) 2-2 (22, 1.102.0):
+# or the poison had it, 40 to 70 s in, bitten and an antidote injected in every one of the ten: 5 at least. 2-2 (22, 1.102.0):
 # nothing there counts but the giant himself, whom this bot, with one rifle and no notion of getting out of his way, does not
 # bring down: that it wounds him, wakes him, hears him roar and is hurt by him is what is asked
 const MIN_KILLS := {1: 5, 6: 4, 5: 10, 2: 3, 21: 5, 22: 0, 3: 3, 7: 4, 8: 6, 4: 2, 14: 7, 9: 1, 10: 7, 16: 4, 17: 4, 19: 3, 20: 3}
-const MOMENTS := {2: ["infected", "antidote"], 21: ["infected"], 22: ["card", "roar", "wound", "herd"], 3: ["cage"], 7: ["stampede"], 8: ["cage"], 14: ["card", "wind", "go", "charge heard"]}
+const MOMENTS := {2: ["infected", "antidote"], 21: ["infected", "antidote"], 22: ["card", "roar", "wound", "herd"], 3: ["cage"], 7: ["stampede"], 8: ["cage"], 14: ["card", "wind", "go", "charge heard"]}
 const SECONDS := {8: 200.0}   # 3-2 lets its animals out one at a time, the first ones tame: it takes longer to be bitten
 const SECONDS_ELSE := 80.0
 const DT := 1.0 / 30.0
@@ -281,11 +280,6 @@ func _fight(st: int, third := false) -> void:
 		for i in 75: Music.update(DT, main.music_ctx(DT), DT)
 		check("stage 2: its music follows the fight as the village stands (1.94.0, the owner's guide): the night's set as you come in, the horde's once they are after you, at the worst when you are bitten; fallen, it goes on low under the continue screen; gone in the menu",
 			heard.size() >= 3 and heard[0] == "idle z" and heard.has("hunt zh") and heard.has("breach zh") and fell == ["cont", "village", true] and not Music.z_on and Music.what == "", [heard, snappedf(quiet_t, 0.1), fell, Music.what])
-	elif st == Store.ST_WALL:   # ((다음 버전), the owner's: "아 스테이지 2-1은 주인공이 감염되면 끝나는걸로해")
-		var why: String = main.ui.cont_sub.text.get_slice("\n", 0); var fell := [main.state, g.cont_why, g.infected, g.infect_t, main.ui.cont_root.visible]; Store.save.coin = {"d0": Store.today(), "use": {}}; Store.fix_save(); var had := Store.coins()
-		for i in 20: main._process(DT)
-		_tap(KEY_SPACE); var up := [main.state, g.infected, had - Store.coins()]; main.command("menu")
-		check("stage 2-1: bitten, it is over there and then, through the whole game: the continue screen, saying why; a coin (Space) has you up again, free of it", fell == ["cont", "zombie", true, 0.0, true] and why == "좀비에게 물렸습니다 · 이 스테이지에서는 감염되면 끝입니다" and up == ["playing", false, 1], [fell, why, up])
 	elif st == 22:
 		var fell := [main.state, main.music_ctx(DT).get("what", ""), main.music_ctx(DT).get("paused", false)]; main.command("menu")
 		for i in 75: Music.update(DT, main.music_ctx(DT), DT)
