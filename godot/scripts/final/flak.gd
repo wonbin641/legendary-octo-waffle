@@ -18,6 +18,7 @@ var yaw := 0.0; var pitch := 0.0            # where the gun points
 var belt := BELT; var reload_t := 0.0; var heat := 0.0; var hot := false; var turn_v := 0.0
 var spun := 0.0; var firing := false; var zoom := 0.0; var fired_t := 9.0
 var lead := Vector3.INF; var lead_on = null; var on_it := false      # the mark, whose it is, and whether the gun is on it
+var _want := Vector2.ZERO; var _who = null      # where the gun was told to point in the last step (yaw, pitch), and at whom, if it was helped
 var _due := 0.0; var _i := 0; var _hit_t := 0.0; var _jolt := 0.0; var _dry := 0.0; var _j := 0; var now := 0.0
 var ro := PackedVector3Array(); var rd := PackedVector3Array(); var rt := PackedFloat32Array(); var rg := PackedFloat32Array()     # each round: from where, which way, when, and when it meets the ground (INF: never)
 var tr: MultiMesh; var mat: ShaderMaterial; var light: OmniLight3D; var R := RandomNumberGenerator.new()      # (where each round strays to: the fight's, seeded with it; what only shows draws from elsewhere)
@@ -49,9 +50,9 @@ func setup(a: Airbase, S: Dictionary) -> void:
 	var mi := MultiMeshInstance3D.new(); mi.multimesh = tr; mi.material_override = mat; mi.custom_aabb = AABB(Vector3(-3000, -200, -3000), Vector3(6000, 2600, 6000)); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.layers = 1 << (Gfx.MAIN_ONLY - 1); ab.G.add_child(mi)
 	light = OmniLight3D.new(); light.light_color = Color(1.0, 0.72, 0.42); light.omni_range = 15.0; light.light_energy = 0.0; light.shadow_enabled = false; light.visible = false; ab.G.add_child(light)
 
-func gone() -> void: ab = null; raid = null; player = null; guns = null; game = null; lead_on = null; light = null; tr = null
+func gone() -> void: ab = null; raid = null; player = null; guns = null; game = null; lead_on = null; _who = null; light = null; tr = null
 func reset() -> void:
-	R.seed = 2308; belt = BELT; reload_t = 0.0; heat = 0.0; hot = false; spun = 0.0; zoom = 0.0; yaw = 0.0; pitch = 0.0; lead = Vector3.INF; lead_on = null; rt.fill(-99.0)
+	R.seed = 2308; belt = BELT; reload_t = 0.0; heat = 0.0; hot = false; spun = 0.0; zoom = 0.0; yaw = 0.0; pitch = 0.0; _want = Vector2.ZERO; _who = null; lead = Vector3.INF; lead_on = null; rt.fill(-99.0)
 	for i in N + THEIRS: tr.set_instance_transform(i, AirBoom.NONE)
 
 func dir(y: float, p: float) -> Vector3: return Vector3(-sin(y) * cos(p), sin(p), -cos(y) * cos(p))
@@ -68,10 +69,13 @@ func _say(what: String) -> void: if raid != null: raid.heard(what)
 func hold(p: Player, dt: float, cam: Camera3D, time: float) -> void:
 	p.vel = Vector3.ZERO; p.grounded = true; p.launched = false; p.speed_xz = 0.0; p.sprinting = false; p.jump_buf = 0.0; p.pitch = clampf(p.pitch, LOW, HIGH)
 	p.recoil_pitch *= exp(-dt * 9); p.invuln = maxf(0.0, p.invuln - dt); p.since_hurt += dt; p._ward_step(dt)
-	var wy := p.yaw; var wp := p.pitch
-	if on_help() and lead.is_finite() and near() < help(): var d := (lead - eye()).normalized(); wy = atan2(-d.x, -d.z); wp = asin(clampf(d.y, -1.0, 1.0))
-	var dy := wrapf(wy - yaw, -PI, PI); var dp := clampf(wp, LOW, HIGH) - pitch; var k := 1.0 - exp(-dt * 16.0)
-	var sy := clampf(dy * k, -SLEW * dt, SLEW * dt); turn_v = sy / maxf(dt, 0.0001); yaw = wrapf(yaw + sy, -PI, PI); pitch += clampf(dp * k, -LIFT * dt, LIFT * dt)
+	var wy := p.yaw; var wp := p.pitch; var who = null
+	if on_help() and lead.is_finite() and near() < help(): var d := (lead - eye()).normalized(); wy = atan2(-d.x, -d.z); wp = asin(clampf(d.y, -1.0, 1.0)); who = lead_on
+	# what it follows turned by (ty, tp) in this step: the gun turns with that at once, and smoothly makes up for what it is behind. (Only
+	# the second, and it hung 0.06 s behind an eye that turned steadily: with the crosshair right on the mark every round passed behind what flew across)
+	wp = clampf(wp, LOW, HIGH); var ty := wrapf(wy - _want.x, -PI, PI) if who == _who else 0.0; var tp := wp - _want.y if who == _who else 0.0; _want = Vector2(wy, wp); _who = who
+	var dy := wrapf(wy - yaw, -PI, PI); var dp := wp - pitch; var k := 1.0 - exp(-dt * 16.0)
+	var sy := clampf(ty + (dy - ty) * k, -SLEW * dt, SLEW * dt); turn_v = sy / maxf(dt, 0.0001); yaw = wrapf(yaw + sy, -PI, PI); pitch += clampf(tp + (dp - tp) * k, -LIFT * dt, LIFT * dt)
 	var e := eye(); p.pos = e - Vector3(0, Player.EYE, 0); if cam == null: return
 	var sh := p.shake; p.shake *= exp(-dt * 7); p.feel_v = p.feel(dt, time, sh); p._feel_due = true
 	cam.position = e; p._turn(cam, p.pitch + p.recoil_pitch * 0.5, p.yaw, 0.0)
@@ -81,7 +85,7 @@ func near() -> float: return (lead - eye()).normalized().angle_to(dir(player.yaw
 
 func update(dt: float) -> void:
 	now += dt; mat.set_shader_parameter("now", now); fired_t += dt; _dry = maxf(0.0, _dry - dt); _hit_t = maxf(0.0, _hit_t - dt); var live: bool = not game.ended and player.hp > 0.0
-	zoom = move_toward(zoom, 1.0 if (guns.ads_held and live) else 0.0, dt * 6.0); _aim()
+	zoom = move_toward(zoom, 1.0 if (guns.ads_held and live) else 0.0, dt * 6.0); _aim(dt)
 	if reload_t > 0.0:
 		reload_t -= dt
 		if reload_t <= 0.0: reload_t = 0.0; belt = BELT; _say("ready")
@@ -99,8 +103,8 @@ func update(dt: float) -> void:
 		if hot and heat <= CALM: hot = false; _say("cool")
 	_fly(dt); _show(dt)
 
-## the target nearest where you look, and where to shoot to hit it
-func _aim() -> void:
+## the target nearest where you look, and where to shoot to hit it (as it will be in the middle of the next step, when the rounds aimed by this mark leave)
+func _aim(dt: float) -> void:
 	lead = Vector3.INF; lead_on = null; on_it = false; if raid == null: return
 	var look := dir(player.yaw, player.pitch); var e := eye(); var best := 0.62
 	for f in raid.list:
@@ -108,8 +112,8 @@ func _aim() -> void:
 		var to: Vector3 = f.at - e; var far := to.length(); if far > V * LIFE * 0.97: continue
 		var a: float = look.angle_to(to) - 0.05 * float(f.weight); if a < best: best = a; lead_on = f
 	if lead_on == null: return
-	var m := mouth(); var rel: Vector3 = lead_on.at - m; var v: Vector3 = lead_on.vel; var qa: float = V * V - v.length_squared(); var qb: float = rel.dot(v)
-	lead = lead_on.at + v * ((qb + sqrt(qb * qb + qa * rel.length_squared())) / qa); var far := lead.distance_to(m)
+	var m := mouth(); var v: Vector3 = lead_on.vel; var there: Vector3 = lead_on.at + v * dt * 0.5; var rel := there - m; var qa: float = V * V - v.length_squared(); var qb: float = rel.dot(v)
+	lead = there + v * ((qb + sqrt(qb * qb + qa * rel.length_squared())) / qa); var far := lead.distance_to(m)
 	on_it = way().angle_to((lead - e).normalized()) < raid.girth(lead_on) / far + 0.004
 
 func _shot(late: float) -> void:

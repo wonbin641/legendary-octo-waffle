@@ -38,7 +38,7 @@ class Flyer:
 
 var ab: Airbase; var seat: Flak; var game; var player: Player; var guns: Guns
 var list: Array[Flyer] = []; var on := false; var t := 0.0; var over := false
-var wave := 0; var wt := 0.0; var rest := 0.0; var _next := 0; var _queue: Array = []
+var wave := 0; var wt := 0.0; var rest := 0.0; var _next := 0; var _queue: Array = []; var _planes := 0      # (the AN-2s: by turns from the left and from the right)
 var guard := GUARD; var passed := 0; var sent := 0; var downed := {}
 var hard := false; var wide := 1.0; var help := 0.0; var pace := 1.0; var blow := 1.0        # the mode's: how generous a hit is, how much the gun helps, how fast they come, how hard they strike
 var crew_t := 0.0; var crew_on: Flyer = null; var shot = null; var shot_at := Vector3.ZERO; var shot_v := Vector3.ZERO; var shot_to: Flyer = null; var shot_t := 0.0
@@ -93,9 +93,9 @@ func _put_back(f: Flyer) -> void:
 
 ## the raid as it begins (with the stage, and each time it is begun again)
 func begin(g) -> void:
-	game = g; player = g.player; guns = g.guns; seat.player = player; seat.guns = guns; seat.game = g; clear(); R.seed = 2307; on = true; over = false; t = 0.0; wave = 0; wt = -3.0; rest = 0.0; _next = 0; _queue.clear(); guard = GUARD; passed = 0; sent = 0; downed = {}; crew_t = 4.0; said = {}
+	game = g; player = g.player; guns = g.guns; seat.player = player; seat.guns = guns; seat.game = g; clear(); R.seed = 2307; on = true; over = false; t = 0.0; wave = 0; wt = -3.0; rest = 0.0; _next = 0; _planes = 0; _queue.clear(); guard = GUARD; passed = 0; sent = 0; downed = {}; crew_t = 4.0; said = {}
 	hard = Store.mode() == "hard"; mode_now(); seat.reset(); voice.begin(); ab.crew.aiming = true; ab.crew.load_up(true)
-func mode_now() -> void: wide = 1.15 if hard else 1.4; pace = 1.0 if hard else 1.05; blow = 1.0 if hard else 0.85; help = 0.0 if hard else 0.034
+func mode_now() -> void: wide = 1.15 if hard else 1.4; pace = 0.8 if hard else 0.95; blow = 1.0 if hard else 0.85; help = 0.0 if hard else 0.034
 func clear() -> void:
 	for f in list: _put_back(f)
 	list.clear(); drops.clear(); crew_on = null; shot_to = null
@@ -166,7 +166,7 @@ func send(kind: String, deg: float) -> Flyer:
 		"dart", "cross": f.alt = R.randf_range(70.0, 150.0); f.at.y = f.alt + 30.0; f.go("come"); _aim(f)
 		"hexa": f.alt = R.randf_range(38.0, 52.0); f.at.y = f.alt; f.go("come"); _aim(f)
 		"an2":
-			f.side = 1.0 if (sent + wave) % 2 == 0 else -1.0; f.alt = R.randf_range(72.0, 84.0); f.rig = _take(kind); f.at = AirbaseArt.A(-f.side * 1250.0, R.randf_range(-215.0, -165.0), f.alt); f.go("pass"); f.goal_at = AirbaseArt.A(f.side * 900.0, AirbaseArt.uv(f.at).y, f.alt); f.n = MEN
+			_planes += 1; f.side = 1.0 if _planes % 2 == 1 else -1.0; f.alt = R.randf_range(72.0, 84.0); f.rig = _take(kind); f.at = AirbaseArt.A(-f.side * 1250.0, R.randf_range(-215.0, -165.0), f.alt); f.go("pass"); f.goal_at = AirbaseArt.A(f.side * 900.0, AirbaseArt.uv(f.at).y, f.alt); f.n = MEN
 		"s9": f.alt = R.randf_range(250.0, 320.0); f.at.y = f.alt; f.rig = _take(kind); f.go("run"); f.goal_at = Vector3(0, f.alt, 0); f.n = 8
 		"s4": f.alt = 600.0; f.at.y = f.alt; f.rig = _take(kind); f.go("round")
 	f.vel = (f.goal_at - f.at).normalized() * float(K.v) if kind != "s4" else -d * float(K.v); f.b = facing(f.vel); list.push_back(f); return f

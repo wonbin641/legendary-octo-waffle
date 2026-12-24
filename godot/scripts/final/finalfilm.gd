@@ -14,7 +14,7 @@ const HIT := 21.0                      # the one that throws you down
 const SUB := "남북전쟁의 첫 아침 · 07시 05분"
 static func length() -> float: return CUTS[-1]
 ## what is said (the bar under the picture; {} is the hero): when, who, what
-const SAID := [[4.5, "감시병", "동쪽 하늘에 미식별 항적 다수! 전부 이쪽으로 옵니다!"], [8.5, "기지 방송", "공습경보! 실제 상황이다! 전 장병은 대피하라!"], [22.5, "소대장", "사수가 쓰러졌다! {} 일병!"], [24.4, "소대장", "네가 발칸을 잡아!"], [27.0, "감시병", "드론 떼가 온다!"]]
+const SAID := [[4.5, "감시병", "동쪽 하늘에 미식별 항적 다수! 전부 이쪽으로 옵니다!"], [8.5, "기지 방송", "공습경보! 실제 상황이다! 전 장병은 대피하라!"], [22.5, "소대장", "사수가 쓰러졌다! {} 일병!"], [24.8, "소대장", "네가 발칸을 잡아!"], [27.0, "감시병", "드론 떼가 온다!"]]
 
 ## the shots: from a to b; the camera's eye, what it looks at and its lens, keyed in the film's seconds (GiantMoves.weigh). in: whose
 ## measure they are in: "base" (u, height, v of the base: AirbaseArt.A), "crew" (the Singung's own), "you" (the world's). hand: how
@@ -186,7 +186,7 @@ func _events(was: float, now: float) -> void:
 		if b[4] or d < 160.0: ab.boom.bomb(p, big)
 		else: ab.boom.far_bomb(p, big)
 		_jolt(clampf(46.0 * big / maxf(d, 20.0), 0.0, 0.9))
-		if b[4] or i % 2 == 0: ab.raid.voice.far("f1_boom", big * (0.95 if b[4] else 0.6), p)
+		if b[4] or i % 2 == 0: ab.raid.voice.far("f1_boom", big * (0.66 if b[4] else 0.42), p)      # (thirty of them in nine seconds: any louder and they tear, all together)
 	for i in 14:
 		if _once(13.0 + i * 0.58, was, now): var q := AirbaseArt.A(lerpf(-420, 380, fposmod(i * 0.618, 1.0)), [-250.0, -190.0, -140.0][i % 3], 12.0); ab.boom.soft_at(q, Vector3(R.randf_range(-3, 3), 2.5, R.randf_range(-3, 3)), 15.0, R.randf_range(26, 38), 0.8, AirBoom.PALL)
 	Snd.loop("f1_amb", 0.6 if now < RAIN[0] or now > 25.0 else 0.3)
