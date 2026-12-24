@@ -154,7 +154,7 @@ func _ready() -> void:
 
 ## a check of a built copy of the game (... --headless -- --smoke): every stage started and played two seconds, then out
 func _smoke() -> void:
-	for st in ["1", "6", "5", "2", "21", "22", "3", "8", "7", "4", "14", "15", "9", "17", "19", "20", "10", "16"]:   # (16: 6-B, the caldera alone with your guns; 17: 5-1, the kitchen; 19: 5-2, the bathroom; 20: 5-3, the living room; 1.92.0: the yard, 18, gone; 21: 2-1, the wall, 1.102.0)
+	for st in ["1", "6", "5", "2", "21", "22", "3", "8", "7", "4", "14", "15", "9", "17", "19", "20", "10", "16", "23"]:   # (23: 최종장1, the air base, (다음 버전); 16: 6-B, the caldera alone with your guns; 17: 5-1, the kitchen; 19: 5-2, the bathroom; 20: 5-3, the living room; 1.92.0: the yard, 18, gone; 21: 2-1, the wall, 1.102.0)
 		command("start " + st); command("sim 2")
 		print("smoke: stage %s %s, %d enemies" % [Store.STAGE_TAG.get(int(st), st), state, enemies.list.size()])
 	var was := ToyMatch.picked()
@@ -1821,6 +1821,7 @@ func command(line: String) -> Dictionary:
 	var a := line.split(" ")
 	match a[0]:
 		"start":   # straight into a stage, mouse aim without the pointer lock
+			if a.size() > 1 and FinalPack.is_final(int(a[1])) and not FinalPack.here(): ui.sel = int(a[1]); ui.final_ui.asks(ui.sel, command.bind(line)); return {"getting": true}   # (최종장 on the web: begun once its files are there, (다음 버전))
 			cut.end_film(); ui.sel = int(a[1]) if a.size() > 1 else 1; state = "brief"; ui.open_brief(ui.sel); ui._deploy(); ever_locked = false; lock_wait = -1.0
 			if not (a.size() > 2 and a[2] == "intro"): cut.skip(); cut.set_fade(0.0, 0.0)
 			if look_mode == "lock": look_mode = "drag"; guns.look_mode = "drag"

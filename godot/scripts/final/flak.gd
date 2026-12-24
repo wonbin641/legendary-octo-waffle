@@ -11,7 +11,7 @@ const BELT := 600; const RATE := 25.0; const PER := 2
 const V := 900.0; const LIFE := 1.25; const N := 64; const THEIRS := 96
 const SLEW := 2.1; const LIFT := 1.5; const LOW := -0.13; const HIGH := 1.40        # radians a second; how far down and up
 const RELOAD := 4.6; const HOT_T := 6.0; const COOL_T := 4.0; const CALM := 0.35   # s of fire to too hot, s from there to cold; cool enough to go on
-const EYE := Vector3(0.0, 1.62, -0.92); const MOUTH := Vector3(0.0, 1.10, 3.35)
+const EYE := Vector3(0.0, 1.82, -0.92); const MOUTH := Vector3(0.0, 1.10, 3.35)     # (the eye high enough that the gun, level, leaves the middle of the screen free: at 1.62 it hid 38% of it)
 const ZOOM := 3.0; const SPREAD := 0.0026
 var ab: Airbase; var raid; var player: Player; var guns: Guns; var game
 var yaw := 0.0; var pitch := 0.0            # where the gun points
