@@ -22162,6 +22162,12 @@ func _endless() -> void:
 		cell_ == ["웨이브 9 · 코인 2개", false, ["open", "최고 웨이브 9"]] and rule_ == Ui.RUN_RULE and rows_.size() == 5 and str(rows_[0]).begins_with("1위 | 웨이브 9 | 2개 | 500마리 | ") and str(rows_[1]).begins_with("2위 | 웨이브 7 | 1개") and str(rows_[2]).begins_with("3위 | 웨이브 7 | 3개")
 		and sh1.slice(0, 3) == ["새 기록", "웨이브 10까지 막았습니다", Store.won(90000)] and sh1[3][0] == "1위 | 웨이브 10 | 1개 | 520마리 | 이번 · 새 기록 *" and str(sh1[4]).contains(Store.won(90000) + "을 챙겼습니다") and str(sh1[4]).contains(Store.won(30000) + "은 잃었습니다") and not sh1[5] and sh1[6]
 		and sh2.slice(0, 2) == ["방벽 붕괴", "웨이브 1까지 막았습니다"] and str(sh2[2][-1]).ends_with("이번 · 5위 밖 *") and sh2[2].size() == 6 and not str(sh2[3]).contains("잃었습니다") and sh3[0] == "첫 웨이브에서 무너졌습니다" and str(sh3[1]).ends_with("이번 *"), [cell_, rule_, rows_, sh1, sh2, sh3])
+	var n_was := h.n; var told := []
+	for q: Array in [[0, 0], [7, 212]]:   # (before the first wave, and in the seventh)
+		h.n = q[0]; gm.kills = q[1]; u.open_map(false); var head_: String = u.mp_code.text; u.render_pause(); told.push_back([head_, u.pa_body.find_children("*", "Label", true, false).map(func(l) -> String: return l.text).filter(func(q2: String) -> bool: return q2.contains(" · 가방 "))])
+	h.n = n_was; u.show_screen("menu")
+	check("(다음 버전) the map's heading and the pause say which wave of 2-N it is and how many have fallen, not so many out of none: there is no end to count to",
+		told == [["스테이지 2-N · 처치 0", ["처치 0 · 가방 " + Store.won(Store.save.money)]], ["스테이지 2-N · 웨이브 7 · 처치 212", ["웨이브 7 · 처치 212 · 가방 " + Store.won(Store.save.money)]]], told)
 	var bad_at := []
 	for z: Array in [[Vector2(915, 412), [0.0, 0.0, 0.0, 0.0], true, 1.0], [Vector2(780, 360), [0.0, 0.0, 0.0, 0.0], true, 1.0], [Vector2(740, 320), [0.0, 0.0, 0.0, 0.0], true, 1.0], [Vector2(915, 572), [0.0, 0.0, 0.0, 0.0], true, 1.4], [Vector2(1280, 720), [0.0, 0.0, 0.0, 0.0], false, 1.0], [Vector2(915, 412), [32.0, 0.0, 24.0, 0.0], true, 1.0]]:
 		u.size = z[0]; u.safe = z[1]; u.is_touch = z[2]; u.zoom = z[3]; u.layout(); Store.save.runs = kept_runs
