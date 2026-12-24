@@ -298,7 +298,7 @@ func draw(ci) -> void:
 		if pl.stun_t > 0.0: _t(ci, f_title, stt, c.x, s.y * 0.23, int(clampf(s.x * 0.08, 30, 52)), Color.WHITE, "center")
 		elif g.tm != null and (pl.out or stt == "움직이지 마세요!"): _t(ci, f_title, stt, c.x, s.y * 0.36, int(clampf(s.x * 0.05, 24, 40)), ALARM if stt == "움직이지 마세요!" else INK, "center")
 		else: _t(ci, f_bold, stt, c.x, s.y * 0.23, int(clampf(s.x * 0.036, 15, 20)), Color("b9f5a8"), "center")
-	if inf or poi:
+	if (inf or poi) and not (g.ended and Store.bite_ends(g.stage)):   # (2-1, (다음 버전): bitten is the end there, nothing left to count)
 		var what := "감염 + 중독" if (inf and poi) else ("감염됨" if inf else "중독됨"); var pulse := 1.0 + 0.06 * (0.5 + 0.5 * sin(t * PI * 2.0))
 		var msg := (what + (" · 해독약 버튼을 누르세요" if touch else " · F 키로 해독약 사용")) if g.antidotes > 0 else what + " · 해독약이 없습니다! 상자를 부수세요"
 		var bfs := int(clampf(s.x * 0.12, 48, 84) * pulse)
@@ -658,7 +658,7 @@ func _vitals_touch(ci, g: Game, pl: Player, pct: float) -> float:
 	ci.draw_style_box(_round_box(), r)
 	if Store.bodiless(g.stage):
 		var nw := _t(ci, f_mono, str(g.antidotes), x0, r.position.y + 3, 20, Color("9be88f"), "left", false); _t(ci, f_mono, "해독약", x0 + nw + 6, r.position.y + 12, 11, STEEL, "left", false)
-		_t(ci, f_bold, "상자를 부수면 나옵니다" if g.antidotes == 0 else "감염되면 쓰세요", x0, r.position.y + 28, 11, STEEL, "left", false)
+		_t(ci, f_bold, "상자를 부수면 나옵니다" if g.antidotes == 0 else ("중독되면 쓰세요" if Store.bite_ends(g.stage) else "감염되면 쓰세요"), x0, r.position.y + 28, 11, STEEL, "left", false)
 	else:
 		var hw := _t(ci, f_mono, str(ceili(pl.hp)), x0, r.position.y + 3, 20, INK, "left", false); _t(ci, f_mono, "체력", x0 + hw + 6, r.position.y + 12, 11, STEEL, "left", false)
 		if pl.ward_max() > 0.0:   # (룬 갑주's shield, 1.102.0)
@@ -852,13 +852,36 @@ func _dangers(ci, c: Vector2, pl: Player) -> void:
 			if sp.is_finite() and view.has_point(sp): continue
 		var dx := q.x - pl.pos.x; var dz := q.z - pl.pos.z; var rot := atan2(dx * cy - dz * sy, -dx * sy - dz * cy)
 		var u := clampf(1.0 - float(p.fuse) / maxf(0.01, float(p.fuse0)), 0.0, 1.0); var a := lerpf(0.55, 1.0, Tele.beat(u, m.proj.clock))
-		var tri := PackedVector2Array([Vector2(0, -124), Vector2(10, -106), Vector2(-10, -106)])
-		for i in 3: tri[i] = c + tri[i].rotated(rot)
 		var ball := c + Vector2(0, -96).rotated(rot)
-		ci.draw_colored_polygon(PackedVector2Array([tri[0] + Vector2(1, 1.5), tri[1] + Vector2(1, 1.5), tri[2] + Vector2(1, 1.5)]), Color(0, 0, 0, 0.5 * a))
-		ci.draw_circle(ball + Vector2(1, 1.5), 6.5, Color(0, 0, 0, 0.5 * a))
-		ci.draw_colored_polygon(tri, Color(Tele.DANGER, a)); ci.draw_circle(ball, 6.0, Color(Tele.DANGER, a))
+		ci.draw_circle(ball + Vector2(1, 1.5), 6.5, Color(0, 0, 0, 0.5 * a)); _pointer(ci, c, rot, [DANGER_TIP], a); ci.draw_circle(ball, 6.0, Color(Tele.DANGER, a))
 		ci.draw_line(ball + Vector2(3, -4).rotated(rot), ball + Vector2(6, -8).rotated(rot), Color(Tele.DANGER, a), 2.0)   # (its fuse)
+	for b: Array in bites(view):
+		var q: Vector3 = b[0]; var dx := q.x - pl.pos.x; var dz := q.z - pl.pos.z
+		_pointer(ci, c, atan2(dx * cy - dz * sy, -dx * sy - dz * cy), [DANGER_TIP, FANGS[0], FANGS[1], FANGS[2]], b[1])
+
+## 2-1's dead about to have their teeth in you (Horde.close, (다음 버전)) that you do not see, the three nearest: a red arrow round
+## the crosshair toward each, two fangs at its tail, plainer the nearer it is and beating within arm's reach. Each [where, how plain]
+const FANGS := [[Vector2(-9, -103), Vector2(9, -103), Vector2(9, -100), Vector2(-9, -100)], [Vector2(-9, -100), Vector2(-2, -100), Vector2(-5.5, -88)], [Vector2(2, -100), Vector2(9, -100), Vector2(5.5, -88)]]
+const DANGER_TIP := [Vector2(0, -124), Vector2(10, -106), Vector2(-10, -106)]
+func bites(view: Rect2) -> Array:
+	var out := []; var wall: Rampart = m.world.rampart if m.world != null else null
+	if wall == null or wall.horde == null or m.game.ended: return out
+	for e: Enemies.Foe in wall.horde.close:
+		var q := e.pos + Vector3(0, 1.3, 0)
+		if not m.vcam.is_position_behind(q):
+			var sp: Vector2 = m.vcam.unproject_position(q)
+			if sp.is_finite() and view.has_point(sp): continue
+		var d: float = Vector2(q.x - m.player.pos.x, q.z - m.player.pos.z).length()
+		out.push_back([q, lerpf(1.0, 0.45, clampf((d - 1.8) / (Horde.CLOSE - 1.8), 0.0, 1.0)) * (1.0 if d > 2.4 else 1.0 - 0.35 * flash_k * (0.5 + 0.5 * sin(m.time * 16.0)))])
+		if out.size() == 3: break
+	return out
+## the shapes of such an arrow, turned to where it points, each on its own shadow
+func _pointer(ci, c: Vector2, rot: float, shapes: Array, a: float) -> void:
+	for back in [true, false]:
+		for sh: Array in shapes:
+			var P := PackedVector2Array()
+			for v: Vector2 in sh: P.push_back(c + v.rotated(rot) + (Vector2(1, 1.5) if back else Vector2.ZERO))
+			ci.draw_colored_polygon(P, Color(0, 0, 0, 0.5 * a) if back else Color(Tele.DANGER, a))
 
 ## stage 5's team modes: a little blue mark over each of our soldiers in view (a battery over one carrying), a red battery over
 ## theirs that carry one

@@ -37,6 +37,8 @@ static func map_of(n: int) -> int: return 4 if SHIP.has(n) else n
 static func undead(n: int) -> bool: return n == 2 or n == ST_WALL or n == ST_GIANT or n == ST_ENDLESS
 ## (and those of them where you have no health at all: 2-2 has both, health for the giant's blows and the bites' infection, 1.102.0)
 static func bodiless(n: int) -> bool: return n == 2 or n == ST_WALL or n == ST_ENDLESS
+## (and the one of them where a bite is the end there and then, the owner's: "스테이지 2-1은 주인공이 감염되면 끝나는걸로해", (다음 버전): what antidotes there are, are for a dash's poison)
+static func bite_ends(n: int) -> bool: return n == ST_WALL
 ## stage 6 is the places of the peoples' world: the elves' wood (6-1), the plain where all four peoples meet (6-2), the orcs'
 ## (6-3, to come) and the demons' two (6-A the road up to their lord's altar, 6-B their caldera, where the battles are fought
 ## too). "Stage 6" means all of them. No crate there holds a health potion

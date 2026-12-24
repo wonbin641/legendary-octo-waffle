@@ -1015,7 +1015,8 @@ func _on_result(kind: String) -> void:
 ## you have fallen (not in a team mode): as the browser game's, the fight stops there and then (no one walks or shoots, no
 ## chest is opened, no key taken), and the result follows when the game's second is up (_fallen_step, Game.result_tick)
 func _on_down(kind: String) -> void:
-	if game.cont_on: _cont_open("방벽이 뚫렸습니다 · 벽 안에 좀비 %d마리 · 일어나면 %d마리 더 버팁니다" % [world.rampart.horde.inside(), Horde.MORE] if kind == "breach" else ""); return   # (on your own: the continue screen first, 1.80.0)
+	if game.cont_on:   # (on your own: the continue screen first, 1.80.0)
+		_cont_open("방벽이 뚫렸습니다 · 벽 안에 좀비 %d마리 · 일어나면 %d마리 더 버팁니다" % [world.rampart.horde.inside(), Horde.MORE] if kind == "breach" else ("좀비에게 물렸습니다 · 이 스테이지에서는 감염되면 끝입니다" if kind == "zombie" and Store.bite_ends(game.stage) else "")); return
 	_set_state("down")
 
 ## the continue screen (1.80.0, the owner's coin: "죽으면 10초를 세고 그안에 코인을 쓰지않으면 죽는거지"): fallen on your own, ten

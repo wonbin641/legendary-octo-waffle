@@ -161,7 +161,7 @@ func tick(dt: float) -> void:
 		if m.st != GONE and m.e.alive: _one(m, dt)
 		if m.st == GONE: mobs[i] = mobs[mobs.size() - 1]; mobs.pop_back()
 		else: i += 1
-	_voices(dt)
+	_voices(dt); _closing(dt)
 
 func _one(m: Mob, dt: float) -> void:
 	match m.st:
@@ -654,6 +654,28 @@ func bury(m: Mob) -> void:
 		var c := r * NX + col(q.x); mound[c] = minf(mound[c] + 0.115, maxf(0.3, 1.75 - 0.33 * r)); tops[c] = mound[c] + (stack[c] as Array).size() * LV
 	for i in 4:
 		if absf(p.x - zx[i]) < 7.0 and p.z > -9.0: blood[i] = minf(1.0, blood[i] + 0.04)
+
+# ---------------- close to you ----------------
+## where the first bite is the end (Store.bite_ends: 2-1, (다음 버전)), those that can have their teeth in you in a moment: on your
+## own level inside the wall within CLOSE m of you, or hanging from its edge where you stand; the nearest first. The HUD points at
+## those of them you do not see (Hud._dangers), and each is heard as it comes so near
+const CLOSE := 6.0
+var close: Array = []; var _heard := {}; var _calls := 0.0
+func _closing(dt: float) -> void:
+	close.clear(); _calls -= dt; var at := player.pos
+	if game == null or game.ended or not Store.bite_ends(game.stage): return
+	for e: Enemies.Foe in over:
+		if e.alive and not e.downed and absf(e.pos.y - at.y) < 1.8 and Vector2(e.pos.x - at.x, e.pos.z - at.z).length_squared() < CLOSE * CLOSE: close.push_back(e)
+	if at.y > 4.0 and at.z < 1.8:
+		for m in mobs:
+			if m.st == GRAB and m.e.alive and not m.e.downed and absf(at.x - m.hx) < 1.5: close.push_back(m.e)
+	if close.size() > 1: close.sort_custom(func(a: Enemies.Foe, b: Enemies.Foe) -> bool: return a.pos.distance_squared_to(at) < b.pos.distance_squared_to(at))
+	for e: Enemies.Foe in _heard.keys():
+		if not e.alive or e.pos.distance_to(at) > CLOSE + 2.5: _heard.erase(e)
+	if _calls > 0.0: return
+	for e: Enemies.Foe in close:
+		if _heard.has(e): continue
+		_heard[e] = true; _calls = 0.25; Snd.play("moan", 1.1, e.pos, true); e.zb.say(1.4); return
 
 # ---------------- their voices ----------------
 func _voices(dt: float) -> void:

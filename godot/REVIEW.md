@@ -124,7 +124,8 @@
 - 스테이지 2-1(1.102.0, 주인이 정함: 5 m 방벽에 좀비 200마리가 쌓여 올라오고 벽 위에서 막음): 벽 밖의 좀비가 하는 일은 모두 `Horde.tick`이 합니다(`Enemies.update`는
   `e.mob`이 있으면 건너뜀). 벽 앞은 칸(`NX` × `NR`)이고, 칸마다 `stack`(아래부터 선 좀비), `mound`(시체의 높이), `tops`(둘의 합)입니다. 좀비 하나의 상태는 `WAIT`·`RUN`·`HOLD`·`STEP`·
   `GRAB`·`HAUL`·`LAND`·`FALL`·`LIE`이고, 벽 안에 내려서면 `_free`가 `e.mob`을 비워 스테이지 2의 좀비로 돌려놓습니다. 산 넷의 높이와 밀어붙이는 세기는 `_heaps`(`high`, `drive`), 지는 법은
-  `_within`(`BREACH`)과 `forgive`(코인), 화면의 띠는 `Hud._heaped`, 지도의 산은 `TacMap._heaps`입니다. 싸움의 난수는 `R`(시작할 때 게임 난수 하나로 씨앗을 정함)만 씁니다.
+  `_within`(`BREACH`)과 `forgive`(코인), 그리고 한 번 물리면 끝(`Store.bite_ends`를 보고 `Game.bitten`이 바로 `over("zombie")`; (다음 버전), 주인이 정함. 다른 좀비 스테이지는 5초).
+  그래서 여기서만 `_closing`이 곧 물 수 있는 좀비를 `close`에 모아 신음하게 하고 `Hud.bites`가 보이지 않는 것을 화살표로 가리킵니다. 화면의 띠는 `Hud._heaped`, 지도의 산은 `TacMap._heaps`입니다. 싸움의 난수는 `R`(시작할 때 게임 난수 하나로 씨앗을 정함)만 씁니다.
 - 스테이지 2-N((다음 버전), 주인이 정함: 2-1의 맵에서 끝없는 웨이브, 영내의 기관총 진지에 엎드려서 쏘기, 고정 기관총 포대 여럿): `Endless`가 `Horde`를 이어받고 `rampart.more`가 참입니다.
   웨이브의 수와 빠르기는 모두 `Endless.plan(k)` 하나이고 브리핑·도감·배너의 숫자가 거기서 나옵니다(시험이 견줌). 상태는 `Horde`의 것에 `DOOR`(관문 두드리기)와 `PASS`(지나가기)를 더했습니다.
   고정 기관총을 잡으면 `guns.post`와 `player.post`가 그 자리의 `GunPosts`이고, 그동안 `guns.cur`는 `hmg`·`hmg2`·`gpmg`(`Weapons.EXTRA`)이며 탄과 열은 총마다의 `Post.st`입니다(`Guns.wstate`와 같은 모양).
