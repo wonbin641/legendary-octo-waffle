@@ -9,7 +9,7 @@
 ```yaml
 version: 1.104.0                 # godot/export_presets.cfg (version/name, file_version, product_version "1.104.0.0"), godot/project.godot (config/version); 이 파일을 쓴 때는 1.92.0
 bump: {feature: minor, fix: patch}
-head: "main == demon-maps (ebb2a71 다음의 이 파일 커밋)"
+head: "main == demon-maps (b1572b0 다음의 이 파일 커밋)"
 session_from:
   letter: B
   id: session_01Kp9ZNhnbGpidhnYuQazbVY
@@ -29,7 +29,7 @@ live:
     title: "Yarr 07 Godot"
     slug: 91540e1a-2863-4929-bd3d-66d61eaccad8
     read: public                 # 올릴 때 shared_live=public, artifact_title="Yarr 07 Godot"
-    version_at_handoff: 1798092828-453d   # 1.102.0 (1.101.0 은 1798052607-3446, 1.100.1 은 1798047500-aeac, 1.100.0 은 1798045340-f358, 1.99.1 은 1798040496-2190, 1.99.0 은 1798027994-c0e8, 1.98.0 은 1798013473-fed2, 1.97.0 은 1797991535-0e0b, 1.96.0 은 1797966784-d6d2, 1.95.1 은 1797960636-e68d, 1.95.0 은 1797958895-a323, 1.94.0 은 1797942702-9f19, 1.93.0 은 1797937718-b18f, B 가 넘길 때는 1797913328-8f05, 1.92.0); 올리기 전 list_files 로 지금 판 확인
+    version_at_handoff: 1798124986-b1c4   # 1.104.0 (1.103.0 은 1798111407-2da3, 1.102.0 은 1798092828-453d, 1.101.0 은 1798052607-3446, 1.100.1 은 1798047500-aeac, 1.100.0 은 1798045340-f358, 1.99.1 은 1798040496-2190, 1.99.0 은 1798027994-c0e8, 1.98.0 은 1798013473-fed2, 1.97.0 은 1797991535-0e0b, 1.96.0 은 1797966784-d6d2, 1.95.1 은 1797960636-e68d, 1.95.0 은 1797958895-a323, 1.94.0 은 1797942702-9f19, 1.93.0 은 1797937718-b18f, B 가 넘길 때는 1797913328-8f05, 1.92.0); 올리기 전 list_files 로 지금 판 확인
     url: https://claude.ai/artifact/JwrYiMwk3xpzqHehckcnXq
   apk: "1.81.0 에서 멈춤 (PC 전용 정책; 지우지 않음)"
 ```
@@ -428,7 +428,7 @@ skills: ["game-detail-bar (SKILL.md 59 KB, 무거움)", "game-asset-pipeline"]
   layer: "렌더 층 14 = TameLine.LAYER (길들인 동물의 메시가 자기 층에 더해 가짐; 게임 세계를 보는 카메라는 모두 이 층을 뺌: 새 카메라를 만들면 main.cam 의 cull_mask 를 베끼거나 set_cull_mask_value(TameLine.LAYER, false)). 쓰는 층: 1 세계, 11 MoonShadow.CASTER, 12 LAMPLESS, 14 여기, 15 C-ㄱ 의 BAKED (안 합침), 16 STAND_IN, 17 AoView, 18 IN_HAND, 19 MAIN_ONLY, 20 MoonShadow.ENCODE"
   choices: ["가린 것 너머로는 안 보임", "타고 있는 동물에는 없음 (조준을 가림), 처음 탄 순간에만 1초쯤 반짝임", "화면에 길들인 동물이 없으면 아무것도 더 그리지 않음"]
   gotchas: ["호환 렌더러의 PROJECTION_MATRIX[1][1] 은 음수 (위아래를 뒤집어 그림): abs()", "Gfx.SHOWN_GLSL 안의 이름 (far_m …) 과 겹치는 uniform 은 Forward+ 에서만 'Redefinition'", "밝은 순 초록은 톤 매핑 (ACES) 에서 연두가 됨: (0.27, 0.785, 0.2) 가 거의 끝"]
-  known_weak: ["사람 손으로 해 보지 못함 (자동 조작과 그림으로 봄)", "소프트웨어 렌더러에서만 잼"]
+  known_weak: ["사람 손으로 해 보지 못함 (자동 조작과 그림으로 봄)", "소프트웨어 렌더러에서만 잼: 길들인 셋이 앞에 보일 때 한 프레임이 웹 렌더러 +0.6 %, Forward+ +11 % (거친 값; README 의 성능)"]
   left_out: "1.103.0 뒤에 올라온 보조 세션들의 새 일은 합치지 않음 (12월 24일 14:55 UTC 에 봄; 여섯 모두 도는 중): C-ㄷ stage6-race b58c433 (엘프의 바람걸음을 Q 로 쓰는 스킬로, 오크의 보상 피의 갈증·전쟁의 포효, 악마의 보상 날개·속삭임, 한 판은 한 종족으로), C-ㄹ stage5 5155586 (5-2 의 전격의 거인과 싸우는 규칙과 봇 셋), C-ㅂ claude/focused-cannon-ue6a4b 8464a75 (2-N; 최종 검사 여덟의 셈이 바뀌니 합치면 최종 시험을 권함), C-ㄱ stage4-drone-a 7da2b8f (스테이지 4 우주선 안을 주인의 복도 모습으로), C-ㅁ stage1 43a7b2a (스테이지 1·1-1·1-2 의 모든 사람을 깎은 몸으로 = d5f5fb6 까지; 1-3 의 광선검 결투는 만드는 중), C-ㄴ stage-final 48f76c8 (신궁과 두 병사, 공군기지 습격은 만드는 중)"
   when_merging: ["층 14 를 쓰는 브랜치는 아직 없음 (6개 모두 봄)", "C-ㄷ 의 animals.gd 가 타고 내리는 곳 (ride_on·get_off) 을 바꾸면 --only=tame 의 '언제' 를 봄", "여섯을 모두 합치면 모델과 소리가 19 MB 쯤 늘어 마이작 ZIP (100 MB) 과 GitHub 의 파일 하나 (100 MiB) 를 넘음: 마이작 묶음만 그림을 줄이고 웹판 데이터는 둘로 나누는 길을 주인에게 말해 둠 (해 보지는 않음)"]
 - id: lion_1_103_0
