@@ -33,7 +33,7 @@ var told := 0   # the checks told in this run (ok or FAIL)
 var final_mode := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "closing"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "closing", "tame"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -241,6 +241,7 @@ func _only(names: String) -> void:
 			"packs": _packs()   # (what the builds leave out, and the models' files)
 			"giant": await _giant()   # (the giant of lightning and 5-2's film)
 			"torn": await _torn_pack()   # (a mode's package torn open on stage 5's briefing)
+			"tame": await _tame104()   # (the green line round the animals you have tamed)
 	if told == 0 and not final_mode: print("nothing told: the checks of these blocks are all the final test's now (noshop's since 1.93.0): res://tests/final/final.tscn -- --only=" + names)
 	_finish()
 
@@ -5717,6 +5718,7 @@ func _ready() -> void:
 	_mite_saucer()   # (1.102.0: 응애's saucer in 4-3, its laser rifle and its stars against the hall, in stages 4-3 of its own)
 	_lion103()   # (1.103.0: stage 3's lion, sculpted, its roar after the owner's film)
 	await _closing()   # (1.103.0: what the engine forgot to part from the lamps, and stopped at as the game was closed in 4-2; and what a stage left in memory)
+	await _tame104()   # (1.104.0: the green line round the animals you have tamed: whose, when, round what)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -23422,3 +23424,161 @@ func _whose(gm: Game, en: Enemies, w: World) -> Array:
 		for q in [gm.rm.mode, gm.rm.kit, gm.rm.ai, gm.rm.look]: a.push_back(["battle's", weakref(q)])
 		for f in gm.rm.all: a.push_back(["fighter", weakref(f)])
 	return a
+
+# ---------------- 1.104.0: the green line round the animals you have tamed ----------------
+## The owner: "길들여진 동물은 초록색 테두리로 알아볼수있게 표시해줘." Whose line shows, when, and round what; what it looks like is seen in a
+## window, by both renderers (aim.tscn -- --only=tame). Alone too ("-- --only=tame")
+const TAME := "the green line round a tamed animal (1.104.0): "
+func _tame104() -> void:
+	reset_test_state(); seed(1040); var S := _beast_set(); var en: Enemies = S.en; var T: TameLine = S.w.tame; T.en = en; T.set_process(false); (S.cam as Camera3D).make_current()
+	_tame_whose(S, T)
+	_tame_when(S, T)
+	_tame_box(S)
+	await _tame_after(S, T)
+	_tame_joined(S)
+	T.en = null; _beast_free(S)
+
+## an animal of a stage's put before the camera; the meshes of one that are on the line's layer; the line's own time gone on
+func _tame_put(S: Dictionary, kind: String, at := Vector3(-30.0, 0, -60.0)) -> Enemies.Foe:
+	var a: Array = S.en.list.filter(func(e): return e.type == kind and not e.tamed)
+	if a.is_empty(): return null
+	var e: Enemies.Foe = a[0]; e.caged = false; e.pos = at; e.yaw = 0.25; e.g.position = at; e.g.rotation.y = e.yaw; e.bs = "graze"; e.bt = 99.0
+	if e.art != null: e.art.last = at; e.art._afresh()
+	S.cam.global_transform = _rhino_eye(e); return e
+func _tame_on(e: Enemies.Foe) -> Array: return e.g.find_children("*", "MeshInstance3D", true, false).filter(func(n: MeshInstance3D) -> bool: return n.get_layer_mask_value(TameLine.LAYER))
+func _tame_go(T: TameLine, sec: float) -> void:
+	for i in roundi(sec * 60.0): T._process(1.0 / 60.0)
+func _tame_off(T: TameLine) -> bool: return T.drawn == 0 and not T._over.visible and T.vp.render_target_update_mode == SubViewport.UPDATE_DISABLED
+
+## the zebras, the giraffes and the elephants of stages 3, 3-1 and 3-2, once they are yours, and nobody else; round the body and the saddle
+func _tame_whose(S: Dictionary, T: TameLine) -> void:
+	var en: Enemies = S.en; var gm: Game = S.gm; var had := {}; var bad := []; var meshes := {}
+	for st: int in [3, 8, 7]:
+		gm.begin(st); had[Store.STAGE_TAG[st]] = []
+		for kind: String in Animals.SEAT:
+			var e := _tame_put(S, kind)
+			if e == null: continue
+			had[Store.STAGE_TAG[st]].push_back(kind); _tame_go(T, 0.5)
+			if not _tame_off(T) or not _tame_on(e).is_empty(): bad.push_back([st, kind, "a wild one has it"])
+			e.tamed = true
+			if e.art != null: e.art.sync(1.0 / 60.0, S.cam.global_transform)
+			_tame_go(T, 0.5); var on := _tame_on(e); var body: Array = e.g.find_children("*", "MeshInstance3D", true, false).filter(func(n: MeshInstance3D) -> bool: return n.has_meta("body") and n.get_layer_mask_value(1))
+			var more: Array = on.filter(func(n: MeshInstance3D) -> bool: return not body.has(n)).map(func(n: MeshInstance3D) -> String: return str(n.name)); meshes[kind] = [on.size(), more]
+			if T.drawn != 1 or not T._over.visible or T.vp.render_target_update_mode != SubViewport.UPDATE_ALWAYS or body.is_empty() or body.any(func(n: MeshInstance3D) -> bool: return not on.has(n)) or more != (["ZebraTack"] if kind == "zebra" else []):
+				bad.push_back([st, kind, "a tamed one", T.drawn, on.size(), body.size(), more])
+			var others := en.list.filter(func(q): return q != e and q.g != null and not _tame_on(q).is_empty()).size()
+			if others > 0: bad.push_back([st, kind, "others have it", others])
+			e.tamed = false; e.alive = false; _tame_go(T, 0.5); e.alive = true
+			if not _tame_off(T) or not _tame_on(e).is_empty() or not T._ones.is_empty(): bad.push_back([st, kind, "left", T._ones.size()])
+	var rides := []
+	for st: int in World.STAGE_STYLE:
+		if (World.STAGE_STYLE[st] as Dictionary).get("ride", false): rides.push_back(st)
+	rides.sort(); gm.begin(1); var none := [T._here, T.warm().size()]
+	check(TAME + "in stages 3, 3-1 and 3-2, where they can be ridden, each zebra, giraffe and elephant that is yours has it, round its whole body and the zebra's saddle, not round its shade; the wild ones have none, and in the other stages it does nothing",
+		bad.is_empty() and rides == [3, 7, 8] and none == [false, 0] and had["3"] == ["zebra", "giraffe", "elephant"] and had["3-1"] == had["3"] and "zebra" in had["3-2"], [bad.slice(0, 5), rides, none, had, meshes])
+
+## it flashes as you first get on, and is gone while you ride; there as you get off, or change to another; gone as the animal falls
+func _tame_when(S: Dictionary, T: TameLine) -> void:
+	var en: Enemies = S.en; var gm: Game = S.gm; var an: Animals = en.animals; gm.begin(7); var z := _tame_put(S, "zebra"); var g := _tame_put(S, "giraffe", Vector3(-26.0, 0, -62.0)); S.cam.global_transform = _rhino_eye(z); var how := []
+	var flash := func() -> float: return snappedf(float((T._draw.get_shader_parameter("spot_k") as PackedVector2Array)[0].y), 0.01)
+	an.ride_on(z); _tame_go(T, 0.3); how.push_back([T.drawn, flash.call() > 0.5]); _tame_go(T, 0.9); how.push_back([T.drawn, _tame_off(T), _tame_on(z).size()]); _tame_go(T, 3.0); how.push_back([T.drawn, _tame_off(T)])
+	an.ride_off(true); S.cam.global_transform = _rhino_eye(z); T._process(1.0 / 60.0); var first: float = T._ones[z].k; _tame_go(T, 0.3); how.push_back([T.drawn, first > 0.0 and first < 0.2, T._ones[z].k == 1.0, flash.call()])
+	an.ride_on(z); _tame_go(T, 0.1); var going: float = T._ones[z].k; _tame_go(T, 0.25); how.push_back([going > 0.0 and going < 1.0, _tame_off(T)])   # (no second flash)
+	an.ride_on(g); S.cam.global_transform = _rhino_eye(z); _tame_go(T, 0.3); how.push_back([T.drawn, not _tame_on(z).is_empty(), not _tame_on(g).is_empty()]); _tame_go(T, 1.0); how.push_back([T.drawn, not _tame_on(z).is_empty(), _tame_on(g).size()])
+	# left out of the picture as it stands before the third person's camera, and back in it
+	var ns: Array = z.g.find_children("*", "VisualInstance3D", true, false).filter(func(n: VisualInstance3D) -> bool: return n.get_layer_mask_value(1))
+	for n: VisualInstance3D in ns: View3._seen(n, false)
+	_tame_go(T, 0.1); how.push_back([_tame_off(T), _tame_on(z).size()])
+	for n: VisualInstance3D in ns: View3._seen(n, true)
+	_tame_go(T, 0.1); how.push_back([T.drawn, not _tame_on(z).is_empty()])
+	# behind you nothing is drawn; a wound opened while it has its line loses the layer with the rest
+	var eye: Transform3D = S.cam.global_transform; S.cam.global_transform = Transform3D(Basis.looking_at(eye.origin - z.pos), eye.origin + (eye.origin - z.pos) * 0.5); _tame_go(T, 0.1); how.push_back([_tame_off(T), T._ones[z].k == 1.0]); S.cam.global_transform = eye; _tame_go(T, 0.1)
+	en.damage(z, 1.0, z.pos + Vector3(0, 1.1, 0), Vector3(-1, 0, 0), false); an.ride_off(true); en.damage(z, 99999.0, z.pos + Vector3(0, 1.1, 0), Vector3(-1, 0, 0), false); T._process(1.0 / 60.0); var dying: float = T._ones[z].k if T._ones.has(z) else -1.0; _tame_go(T, 0.4); how.push_back([dying > 0.5 and dying < 1.0, T._ones.has(z), _tame_on(z).size()])
+	check(TAME + "a flash of a second as you first get on, then none while you ride; it is there as you get off or change to another, with no flash again; not while the animal is left out of the picture before the third person's camera or behind you; it goes as the animal falls",
+		how == [[1, true], [0, true, 0], [0, true], [1, true, true, 0.0], [true, true], [2, true, true], [1, true, 0], [true, 0], [1, true], [true, true], [true, false, 0]], how)
+
+## an animal's points as it stands now, in the world: a kit's meshes' corners, the zebra's skin moved by its bones
+func _tame_points(e: Enemies.Foe) -> PackedVector3Array:
+	var l := PackedVector3Array()
+	if e.art == null:
+		for n: MeshInstance3D in e.g.find_children("*", "MeshInstance3D", true, false):
+			if n.has_meta("body"):
+				for v in n.mesh.get_faces(): l.push_back(n.global_transform * v)
+		return l
+	var a: Array = ZebraArt.meshes()[2].surface_get_arrays(0); var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var bn: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]; var wt: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM1]; var R: PackedVector4Array = e.art.rows
+	for i in range(0, vs.size(), 2):
+		var v := Vector4(vs[i].x, vs[i].y, vs[i].z, 1.0); var p := Vector3.ZERO
+		for j in 4:
+			var q := wt[i * 4 + j]
+			if q > 0.0: var b := int(bn[i * 4 + j]) * 3; p += q * Vector3(R[b].dot(v), R[b + 1].dot(v), R[b + 2].dot(v))
+		l.push_back(e.art.mi.global_transform * p)
+	return l
+## only the part of the picture an animal can be in is worked on: all of it is in that part, whatever it does and from wherever you look, and
+## that part is not much bigger than it
+func _tame_box(S: Dictionary) -> void:
+	var gm: Game = S.gm; var cam: Camera3D = S.cam; gm.begin(7); var out := []; var most := {}; var looks := 0
+	for kind: String in Animals.SEAT:
+		var e := _tame_put(S, kind); var over := 0.0; var far := 0.0
+		for step in 24:
+			for i in 10:
+				e.pos += Vector3(sin(e.yaw), 0, cos(e.yaw)) * (step % 4) * 4.2 / 60.0; e.g.position = e.pos; e.yaw += 0.01; e.g.rotation.y = e.yaw; e.vel = Vector3(sin(e.yaw), 0, cos(e.yaw)) * (step % 4) * 4.2
+				if e.art != null: e.art.sync(1.0 / 60.0, cam.global_transform)
+				else: S.en.animals._gait(e, (step % 4) * 4.2, 1.0 / 60.0)
+			var pts := _tame_points(e)
+			for look: Array in [[3.0, 0.4, 1.6], [2.2, 2.0, 1.0], [12.0, 3.5, 2.0], [40.0, 5.0, 8.0], [1.0, 4.4, 5.5], [9.0, 0.0, 1.6]]:
+				var from: Vector3 = e.pos + Vector3(sin(float(look[1])), 0, cos(float(look[1]))) * float(look[0]) + Vector3(0, float(look[2]), 0); var to: Vector3 = e.pos + Vector3(0, e.H * 0.5, 0) + Vector3(0.0, 0.0, 1.5 if step % 3 == 0 else 0.0)
+				var at := Transform3D(Basis.looking_at(to - from), from).affine_inverse(); var P := Projection.create_perspective(75.0 if step % 2 == 0 else 20.0, 16.0 / 9.0, 0.05, World.FAR); var r := TameLine.box_of(e, at, P); looks += 1; var lo := Vector2(INF, INF); var hi := -lo
+				for p in pts:
+					var q := at * p
+					if q.z > TameLine.BEFORE: continue
+					var c := Vector2(q.x, q.y) / -q.z
+					if absf(c.x * P.x.x) > 1.0 or absf(c.y * P.y.y) > 1.0: continue   # (out of the picture)
+					lo = lo.min(c); hi = hi.max(c); var d := maxf(maxf(r.position.x - c.x, c.x - r.end.x), maxf(r.position.y - c.y, c.y - r.end.y)) if r.size.x > 0.0 else 9.0
+					if d > over: over = d; out.push_back([kind, look, step, snappedf(d, 0.001)])
+				if float(look[0]) >= 9.0 and lo.x < hi.x and step % 2 == 0: far = maxf(far, (r.get_area() - (hi.x - lo.x) * (hi.y - lo.y)) * P.x.x * P.y.y / 4.0)
+		most[kind] = [snappedf(over, 0.001), snappedf(far, 0.001)]
+	check(TAME + "it works on no more of the picture than the animal can be in, and the whole animal is always in that part, however it goes and from wherever you look, through a scope too",
+		looks == 24 * 6 * 3 and out.is_empty() and most.values().all(func(l: Array) -> bool: return l[1] > 0.0 and l[1] < 0.12), [looks, out.slice(-3), most])
+
+## the two that are still built of boxes and balls: is each leg's top inside a part of the body, all through the stride? parts: the
+## body's; [legs joined, legs looked at]. (the balls are drawn with ten sides: a little inside the round ones)
+func _tame_hung(e: Enemies.Foe, parts: Array, an: Animals, walks: Array, sp: float) -> Array:
+	var balls := parts.filter(func(p: Array) -> bool: return p[9]); var ok := 0; var n := 0
+	for w: float in walks:
+		e.walk = w; an._gait(e, sp, 0.0)
+		for leg: Node3D in e.legs:
+			var half: Vector3 = (leg.get_child(0) as MeshInstance3D).mesh.get_aabb().size * 0.5; var ins := true
+			for o: Vector3 in [Vector3.ZERO, Vector3(half.x * 0.95, 0, 0), Vector3(-half.x * 0.95, 0, 0), Vector3(0, 0, half.z * 0.9), Vector3(0, 0, -half.z * 0.9)]:
+				var q: Vector3 = e.body.transform.affine_inverse() * (leg.transform * o)
+				if not balls.any(func(p: Array) -> bool:
+					var B := Basis.IDENTITY
+					if p[7] != null: B = Basis(Vector3.BACK, p[7][2]) * Basis(Vector3.UP, p[7][1]) * Basis(Vector3.RIGHT, p[7][0])
+					return ((B.inverse() * (q - Vector3(p[3], p[4], p[5]))) / Vector3(p[0], p[1], p[2])).length() < 0.465): ins = false
+			n += 1; ok += 1 if ins else 0
+	return [ok, n]
+func _tame_joined(S: Dictionary) -> void:
+	var en: Enemies = S.en; (S.gm as Game).begin(7); var said := {}; var bad := []; var walks := range(16).map(func(i: int) -> float: return i * TAU / 16.0)
+	for kind: String in ["giraffe", "elephant"]:
+		var e := _tame_put(S, kind); var P: Array = Animals.quad_spec(kind).P; var got := []
+		for sp: float in [0.0, 2.5, 12.0]: got.push_back(_tame_hung(e, P, en.animals, walks, sp))
+		var before := _tame_hung(e, P.slice(0, -4), en.animals, [0.0], 0.0); said[kind] = [got, before]; en.animals._gait(e, 0.0, 0.0)
+		if got.any(func(q: Array) -> bool: return q[0] != q[1] or q[1] != 64) or before != [0, 4]: bad.push_back(kind)
+	check(TAME + "it goes round one animal, not round pieces of one: the giraffe's and the elephant's legs reach into their shoulders and haunches, standing and all through a stride at a walk and at a run (the browser game's legs hung free under the body, 1.104.1)",
+		bad.is_empty(), [bad, said])
+
+## made ready as the stage begins, seen by its own camera alone, and gone with the stage
+func _tame_after(S: Dictionary, T: TameLine) -> void:
+	var gm: Game = S.gm; gm.begin(7); var bits := 1 << (TameLine.LAYER - 1); var bits_of := {}; S.cam.global_transform = Transform3D(Basis.IDENTITY, Vector3(0, 1.62, 20.0))
+	var specks := T.warm()
+	for s in specks: bits_of[s.layers] = int(bits_of.get(s.layers, 0)) + 1; s.free()
+	var shown := []
+	for i in 7: T._process(1.0 / 60.0); shown.push_back(T._over.visible and T.vp.render_target_update_mode == SubViewport.UPDATE_ALWAYS and float(T._draw.get_shader_parameter("gain")) == 0.0)
+	var e := _tame_put(S, "zebra"); e.tamed = true; _tame_go(T, 0.4); var was := T.drawn; var hold: WeakRef = weakref(e); var pic: MeshInstance3D = T.vp.get_child(0).get_child(0); e = null; gm.begin(3)
+	for i in 3: await get_tree().process_frame
+	_tame_go(T, 0.2); var gone: bool = hold.get_ref() == null
+	var main_: String = FileAccess.get_file_as_string("res://scripts/main.gd"); var layers := [MoonShadow.CASTER, MoonShadow.ENCODE, Gfx.LAMPLESS, Gfx.STAND_IN, Gfx.IN_HAND, Gfx.MAIN_ONLY, AoView.LAYER, 1, TameLine.LAYER]; var one := {}
+	for l: int in layers: one[l] = true
+	check(TAME + "its shaders are made ready in the first six frames of the stage, with nothing to see; what it draws for itself is on a layer that its own camera alone sees; it comes over everything see-through and under what is in your hands, past the occlusion; and a stage begun again has none left of it",
+		specks.size() >= 3 and bits_of.keys() == [bits] and shown == [true, true, true, true, true, true, false] and was == 1 and gone and T._ones.is_empty() and _tame_off(T)
+		and T.cam.cull_mask == bits and pic.layers == bits and T._over.layers == 1 << (Gfx.MAIN_ONLY - 1) and AoView.SOLID & bits == 0 and main_.contains("cam.set_cull_mask_value(TameLine.LAYER, false)") and one.size() == layers.size()
+		and T._draw.render_priority == Gfx.PRIO_LINE and Gfx.PRIO_LINE < Gfx.PRIO_HAND and T._draw.shader.code.contains("stencil_mode write, compare_always, %d;" % MoonShadow.HAND), [specks.size(), bits_of, shown, was, gone, T._ones.size(), T.cam.cull_mask, one.size()])
