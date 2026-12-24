@@ -437,6 +437,7 @@ const PRIO_SHADOW := -128    # the moon's shadow layer (MoonShadow), first in th
 const PRIO_FOG := -127       # then the fog layer
 const PRIO_AO := 126         # the computer's ambient occlusion (AoView): multiplied over everything drawn, see-through things too, as the
                              # browser game multiplies its whole picture after the world (only the gun in hand, PRIO_HAND, comes after)
+const PRIO_LINE := 125        # the green line round a tamed animal (TameLine, 1.104.0): after everything see-through, and marked so that the occlusion leaves it be
 const PRIO_HAND := 127       # what is see-through on the gun in hand (the muzzle flash, a scope's glass, a laser): after the occlusion
 const PRIO_SKY := -125       # then the sky dome and what stands in front of it without fog (skyline, red mast lights)
 const PRIO_BACKDROP := -124
