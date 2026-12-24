@@ -67,7 +67,7 @@ const EXTRA := {
 		"spread": 0.012, "adsSpread": 0.0035, "moveSpread": 0.0, "pellets": 1, "recoil": 0.0055, "kick": 0.0, "range": 220.0, "adsFov": 54, "sound": "hmg", "flash": 5.0, "head": 2.5, "bloom": 0.0012, "adsSpeed": 5.0, "ammoCost": 0, "moveMul": 1.0,
 		"heat": true, "heat_shot": 1.6, "cool": 24.0, "jam": 5.0, "pierce": 3, "sure": true},
 	"hmg2": {"name": "쌍열 기관총", "model": "HB-50 × 2", "short": "쌍열 기관총", "tab": "포대", "cls": "12.7mm 쌍열 기관총", "price": 0, "real": 0, "dmg": 80, "rate": 1.0 / 15.0, "auto": true, "mag": 200, "reserve": 600, "reload": 5.8,
-		"spread": 0.016, "adsSpread": 0.005, "moveSpread": 0.0, "pellets": 1, "recoil": 0.0045, "kick": 0.0, "range": 220.0, "adsFov": 56, "sound": "hmg", "flash": 4.6, "head": 2.5, "bloom": 0.0010, "adsSpeed": 4.5, "ammoCost": 0, "moveMul": 1.0,
+		"spread": 0.016, "adsSpread": 0.005, "moveSpread": 0.0, "pellets": 1, "recoil": 0.0045, "kick": 0.0, "range": 220.0, "adsFov": 56, "sound": "hmg2", "flash": 4.6, "head": 2.5, "bloom": 0.0010, "adsSpeed": 4.5, "ammoCost": 0, "moveMul": 1.0,
 		"heat": true, "heat_shot": 0.8, "cool": 24.0, "jam": 5.0, "pierce": 2, "sure": true},
 	"gpmg": {"name": "거치 기관총", "model": "GP-60", "short": "거치 기관총", "tab": "포대", "cls": "7.62mm 다목적 기관총", "price": 0, "real": 0, "dmg": 62, "rate": 1.0 / 13.0, "auto": true, "mag": 200, "reserve": 800, "reload": 4.4,
 		"spread": 0.012, "adsSpread": 0.0032, "moveSpread": 0.0, "pellets": 1, "recoil": 0.0035, "kick": 0.0, "range": 200.0, "adsFov": 52, "sound": "gpmg", "flash": 3.6, "head": 2, "bloom": 0.0008, "adsSpeed": 6.0, "ammoCost": 0, "moveMul": 1.0,

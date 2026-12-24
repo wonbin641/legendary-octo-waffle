@@ -317,7 +317,9 @@ const HEAT_MAX := 100.0; const HEAT_SHOT := 1.0; const HEAT_COOL := 40.0; const 
 var _heat_cur := ""   # (the gun in hand when the heat was last seen to: another since, and the machine gun is cold)
 func _hot() -> Dictionary: return st() if post != null else wstate.lmg   # (whose heat: the machine gun's, or that of 2-N's gun you are at)
 func heat_deg() -> float: return float(_hot().heat) * HEAT_MAX
-func jam_left() -> float: return maxf(0.0, float(w().get("jam", JAM_T) if post != null else JAM_T) - float(_hot().hot_t)) if _hot().hot else 0.0
+func jam_all() -> float: return float(w().get("jam", JAM_T)) if post != null else JAM_T
+func jam_left() -> float: return maxf(0.0, jam_all() - float(_hot().hot_t)) if _hot().hot else 0.0
+func warm() -> bool: return not none and (cur == "lmg" or post != null) and (float(_hot().heat) > 0.0 or _hot().hot)   # (the heat bar is up while it is)
 ## a gun that stays where it is (2-N) cools by the same rule at its own pace, whether you are at it or not: true as its jam ends
 static func cool(s: Dictionary, W: Dictionary, dt: float) -> bool:
 	var over := false; s.cool_t -= dt

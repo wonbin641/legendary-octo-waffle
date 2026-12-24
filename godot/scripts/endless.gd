@@ -89,7 +89,9 @@ func _waves() -> void:
 	var k := left(); few_t = few_t + dt if k <= LAST else 0.0
 	if k == 0 or few_t > LINGER: _held()
 
-## how many of the wave are left: not yet come, out there, and in here
+## how much of the wave is down, and of a rest is left (the HUD's track); how many of it are left: not yet come, out there, and in here
+func done() -> float: return 0.0 if resting or now.is_empty() else clampf(1.0 - float(left()) / float(now.count), 0.0, 1.0)
+func rest() -> float: return clampf(rest_t / (FIRST if n == 0 else PAUSE), 0.0, 1.0)
 func left() -> int: return todo.size() + out() + inside()
 
 func _begin() -> void:
@@ -193,7 +195,13 @@ func _beating(m: Mob, dt: float) -> void:
 	var j := sin(clock * m.fr * 1.6 + m.ph); m.pitch = lerpf(m.pitch, 0.12 + 0.05 * j, k); m.roll = lerpf(m.roll, 0.05 * sin(clock * m.fr + m.ph), k); m.yaw = lerp_angle(m.yaw, m.twist * 0.5, k); _place(m); m.claw -= dt
 	if m.claw <= 0.0:
 		m.claw = R.randf_range(0.5, 0.95); var r := m.seat / 4
-		if r < 2: gates.hit(m.door, BLOW * (1.0 if r == 0 else 0.35) * (7.0 if m.kind == BIG else 1.0), e.pos)
+		if r < 2: gates.hit(m.door, BLOW * (1.0 if r == 0 else 0.35) * (7.0 if m.kind == BIG else 1.0), e.pos); _tell(g)
+## a gate being beaten on is said twice: at the first blows, and once it is half through (the third time it is open, _burst). A
+## bell rings by it both times: they cannot be seen at it from the step
+func _tell(g: Gates.Gate) -> void:
+	var k := 2 if g.hp < Gates.HP * 0.5 else 1
+	if g.open or g.told >= k or game.ended: return
+	g.told = k; Snd.play("gate_bell", 1.4, Vector3(g.x, 3.4, 0.6), true); game.say_red(("%s이 절반 부서졌습니다" if k == 2 else "%s을 좀비가 두드립니다") % Gates.NAMES[g.i])
 
 func _enter_door(m: Mob) -> void:
 	if not gates.list[m.door].open: m.e.pos.z = -0.7; _place(m); return

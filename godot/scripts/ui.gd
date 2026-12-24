@@ -1208,7 +1208,7 @@ func _fit_text(text: String, font: Font, sizes: Array, max_w: float, max_lines: 
 ## (1.95.0: with every stage cleared the line ran 18 points off a phone's edge)
 func _strip_text() -> String:
 	if _mode() == "portrait": return "%s  코인 %d" % [Store.won(Store.save.money), Store.coins()]
-	return "가방 %s    코인 %d    클리어 %d / %d" % [Store.won(Store.save.money), Store.coins(), Store.save.cleared.size(), Store.playable().size()]
+	return "가방 %s    코인 %d    클리어 %d / %d" % [Store.won(Store.save.money), Store.coins(), Store.save.cleared.size(), Store.clearable().size()]
 
 func refresh_menu() -> void:
 	if strip == null: return
@@ -2602,6 +2602,7 @@ func _coinlog_refocus(key: String) -> void:
 ## the rows have none, and the order is the time's alone
 const REC_RULE := "코인 적은 순 · 같으면 빠른 순"
 const REC_RULE_T := "빠른 순"   # (where no coin can be used)
+const RUN_RULE := "많이 막은 순 · 같으면 코인 적은 순"   # (2-N's runs: Store.runs)
 var rc_body: VBoxContainer
 
 ## a stage's records' keys, each with its name ("": the stage's own alone): stage 5's and 6-1's modes, 6-2's four peoples, 6-A's
@@ -2624,6 +2625,8 @@ func rec_top(s: int) -> Dictionary:
 ## a record in a few words: "코인 0개 · 3:21"; the time alone where no coin can be used, or nobody knows how many
 static func rec_words(e: Dictionary, coins: bool) -> String:
 	return ("코인 %d개 · " % int(e.c) if coins and int(e.c) >= 0 else "") + Store.fmt_time(float(e.t))
+## (2-N, (다음 버전)) a run in a few words: "웨이브 9 · 코인 2개"
+static func run_words(e: Dictionary) -> String: return "웨이브 %d · 코인 %d개" % [int(e.w), int(e.c)]
 func _rec_day(d: int) -> String:
 	if d <= 0: return "예전 기록"   # (from before the days were kept)
 	var at := Time.get_date_dict_from_unix_time(d * 86400); var now := Time.get_date_dict_from_unix_time(Store.today() * 86400)
@@ -2646,6 +2649,7 @@ func _rec_cell() -> Button:
 func _rec_cell_say() -> void:
 	var top := rec_top(sel); var any: bool = rec_keys(sel).any(func(k: Array) -> bool: return Store.save.best.has(k[0]))
 	d_best.text = "—" if top.is_empty() else rec_words(top, Store.rec_coins(str(rec_keys(sel)[0][0])))
+	if sel == Store.ST_ENDLESS: var L := Store.runs(); any = not L.is_empty(); d_best.text = run_words(L[0]) if any else "—"   # (2-N: how far you have held)
 	d_rec.disabled = not any; d_rec.focus_mode = Control.FOCUS_ALL if any else Control.FOCUS_NONE; d_rec_more.visible = any
 ## its line at the largest size the cell has room for (18 down to 11 points)
 func _rec_cell_fit() -> void:
@@ -2667,6 +2671,10 @@ func render_records() -> void:
 	var head := vbox(2); rc_body.add_child(head)
 	head.add_child(lbl("스테이지 %s  ·  %s" % [Store.STAGE_TAG[sel], Store.MODE_NAME[Store.mode()]], f_mono, 12, STEEL))   # (each mode's records its own)
 	head.add_child(lbl(str(Game.STAGES[sel].name), f_title, 28 if size.y >= 520 else 22, INK, true))
+	if sel == Store.ST_ENDLESS and not Store.runs().is_empty():   # (2-N: its runs)
+		var box := vbox(0); rc_body.add_child(box); box.set_meta("rec", "runs"); box.add_child(_rec_head("", true, RUN_RULE)); var R := Store.runs()
+		for i in R.size():
+			var row := _rec_row(R[i], i, true); _rec_focus(row); box.add_child(row); all_rows.push_back(row)
 	for k: Array in keys:
 		var L := Store.records(str(k[0]))
 		if L.is_empty(): continue
@@ -2674,18 +2682,19 @@ func render_records() -> void:
 		box.add_child(_rec_head(str(k[1]), Store.rec_coins(str(k[0]))))
 		for i in L.size():
 			var row := _rec_row(L[i], i, Store.rec_coins(str(k[0]))); _rec_focus(row); box.add_child(row); all_rows.push_back(row)
-	if all_rows.is_empty(): rc_body.add_child(lbl("아직 깬 기록이 없어요.", f_body, 13, STEEL, true))
+	if all_rows.is_empty(): rc_body.add_child(lbl("아직 깬 기록이 없어요." if sel != Store.ST_ENDLESS else "아직 막은 웨이브가 없어요.", f_body, 13, STEEL, true))
 	_rec_in(all_rows)
 ## the line over a list of records: whose they are, and their order
-func _rec_head(name_: String, coins: bool) -> Control:
+func _rec_head(name_: String, coins: bool, rule := "") -> Control:
 	var h := hbox(10); h.custom_minimum_size.y = 28.0
 	var a := lbl(name_ if name_ != "" else "순위", f_bold, 15, INK); a.size_flags_horizontal = Control.SIZE_EXPAND_FILL; a.clip_text = true; a.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; h.add_child(a)
-	h.add_child(lbl(REC_RULE if coins else REC_RULE_T, f_body, 12, STEEL))
+	h.add_child(lbl(rule if rule != "" else (REC_RULE if coins else REC_RULE_T), f_body, 12, STEEL))
 	for l: Label in h.get_children(): l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; l.size_flags_vertical = Control.SIZE_FILL
 	var end := Control.new(); end.custom_minimum_size.x = 2.0; end.mouse_filter = Control.MOUSE_FILTER_IGNORE; h.add_child(end)   # (its words end where the rows' days do, clear of the scroll bar)
 	return h
 ## a row of the records: e, the record; i, its place (-1: this clear, not one of those kept); note, this clear's words where the
-## others have their day: it has a bar at its left and the vital green besides (never the colour alone)
+## others have their day: it has a bar at its left and the vital green besides (never the colour alone). One of 2-N's runs (w: the
+## waves held) has them before its coins, and how many it killed where the others have their time, if there is room for it
 func _rec_row(e: Dictionary, i: int, coins: bool, note := "") -> PanelContainer:
 	var low := size.y < 520; var now := note != ""   # (a phone's rows closer together)
 	var row := PanelContainer.new(); row.set_meta("rank", i); row.set_meta("now", now)
@@ -2696,12 +2705,15 @@ func _rec_row(e: Dictionary, i: int, coins: bool, note := "") -> PanelContainer:
 	var h := hbox(10); row.add_child(h)
 	var put := func(l: Label, w: float) -> void: l.custom_minimum_size.x = w; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; l.size_flags_vertical = Control.SIZE_FILL; h.add_child(l)
 	put.call(lbl("%d위" % (i + 1) if i >= 0 else "—", f_bold, 14 if low else 15, INK if i == 0 or now else STEEL), 34.0)
+	var run: bool = e.has("w")
+	if run: put.call(lbl("웨이브 %d" % int(e.w), f_bold, 15 if low else 17, INK), 84.0)
 	if coins:
 		var ic := Control.new(); ic.custom_minimum_size = Vector2(18, 18); ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER; ic.mouse_filter = Control.MOUSE_FILTER_IGNORE; h.add_child(ic)
 		ic.draw.connect(func() -> void: coin_draw(ic, ic.size / 2.0, 7.5, 1.0, 1.0 if int(e.c) >= 0 else 0.35))
 		put.call(lbl("%d개" % int(e.c) if int(e.c) >= 0 else "—", f_bold, 15 if low else 16, INK if int(e.c) >= 0 else STEEL), 48.0)
-	put.call(lbl(Store.fmt_time(float(e.t)), f_mono, 15 if low else 17, INK), 64.0)
-	var d := lbl(note if now else _rec_day(int(e.d)), f_bold if now else f_body, 13 if now else 12, VITAL if now else STEEL); d.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; d.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if not run: put.call(lbl(Store.fmt_time(float(e.t)), f_mono, 15 if low else 17, INK), 64.0)
+	elif size.x >= 560.0: put.call(lbl("%d마리" % int(e.k), f_body, 13, STEEL), 58.0)
+	var d := lbl(note if now else _rec_day(int(e.d) if not run else Store.kst_day(float(e.s))), f_bold if now else f_body, 13 if now else 12, VITAL if now else STEEL); d.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; d.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	d.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; put.call(d, 40.0)
 	return row
 ## a row that takes the focus (the arrows, a pad: the list scrolls to it), its ring only for a key's move
@@ -2737,6 +2749,7 @@ static func rec_pick(n: int, at: int, most: int) -> Array:
 	return range(most - 2) + [at - 1, at]
 func _over_recs(coming := true) -> void:
 	var box: VBoxContainer = ov.recs; clear(box)
+	if game.stage == Store.ST_ENDLESS: _over_runs(box, coming); return
 	var st: Dictionary = game.stats; var key := str(st.get("rec", "")); box.visible = ov.get("clear", false) and key != ""
 	if not box.visible: return
 	var coins := Store.rec_coins(key); var at := int(st.get("rank", -1)); var L := Store.records(key); var rows: Array = []
@@ -2745,6 +2758,17 @@ func _over_recs(coming := true) -> void:
 		rows.push_back(_rec_row(L[i], i, coins, ("이번 · 새 기록" if bool(st.get("record", false)) else "이번") if i == at else ""))
 	if at < 0:
 		rows.push_back(_rec_row({"c": int(st.get("coins", 0)), "t": int(st.time), "d": 0}, -1, coins, ("이번 · 무적" if size.y < 520.0 else "이번 · 무적이라 기록 안 함") if Store.no_record() else "이번 · %d위 밖" % Store.REC_KEEP))
+	for r: Control in rows: box.add_child(r)
+	if coming: _rec_in(rows, COUNT_SEC * 0.5)
+
+## (2-N, (다음 버전)) the same of its runs: this one in its place among the best of them
+func _over_runs(box: VBoxContainer, coming: bool) -> void:
+	var st: Dictionary = game.stats; var L := Store.runs(); var held := int(st.get("waves", 0)); var at := int(st.get("rank", -1)) if held > 0 else -1; var rows: Array = []
+	box.visible = held > 0 or not L.is_empty()
+	if not box.visible: return
+	ov_most = _over_most(); box.add_child(_rec_head("기록", true, RUN_RULE))
+	for i: int in rec_pick(L.size(), at, ov_most - (1 if at < 0 else 0)): rows.push_back(_rec_row(L[i], i, true, ("이번 · 새 기록" if bool(st.get("record", false)) else "이번") if i == at else ""))
+	if at < 0: rows.push_back(_rec_row({"w": held, "c": int(st.get("coins", 0)), "k": int(st.kills), "s": 0}, -1, true, "이번 · 무적" if Store.no_record() else ("이번" if held == 0 else "이번 · %d위 밖" % Store.REC_KEEP)))
 	for r: Control in rows: box.add_child(r)
 	if coming: _rec_in(rows, COUNT_SEC * 0.5)
 
@@ -3438,13 +3462,15 @@ func show_result(kind: String) -> void:
 		var rd: ModeRaid = game.rm.mode
 		(ov.kills as Label).text = "파티 %d · 쓰러짐 %d%s" % [rd.score("us"), rd.deaths, (" · 등급 " + rd.rank) if rd.rank != "" else ""]
 	(ov.earn as Label).add_theme_color_override("font_color", ALARM if (not clear_ and st.earned > 0) else INK)
+	var el: bool = game.stage == Store.ST_ENDLESS; var held := int(st.get("waves", 0)); var kept := int(st.get("kept", 0)) if el else int(st.earned)
+	if el: _endless_said(st, held, kept)
 	(ov.acc as Label).text = "%d%%" % (roundi(100.0 * st.hits / st.shots) if st.shots > 0 else 0); (ov.time as Label).text = Store.fmt_time(st.time)
 	# 1.74.0 (the skill's 6 and 9c): the numbers count up from nothing and land with a pop, a tick as they go; a time beaten has
 	# its own sound as they land; a fall says what to try next (fail_tip). (A clear's three stars, 1.74.0, are gone: the owner had
 	# them taken out in 1.78.1, never having asked for them)
-	_count_from_zero([[ov.earn, int(st.earned), func(v: int) -> String: return Store.won(v)], [ov.hs, int(st.heads), func(v: int) -> String: return str(v)],
+	_count_from_zero([[ov.earn, kept, func(v: int) -> String: return Store.won(v)], [ov.hs, int(st.heads), func(v: int) -> String: return str(v)],
 		[ov.acc, roundi(100.0 * st.hits / st.shots) if st.shots > 0 else 0, func(v: int) -> String: return "%d%%" % v]])
-	if clear_ and bool(st.get("record", false)): _record_due = RECORD_AT
+	if (clear_ or el) and bool(st.get("record", false)): _record_due = RECORD_AT
 	else: _record_due = -1.0
 	var tip := "" if clear_ else fail_tip(kind, game.stage, md != null, game.enemies.colossus.blow if game.enemies != null and game.enemies.colossus != null else "")
 	(ov.tip as Label).text = tip; (ov.tip as Label).visible = tip != ""
@@ -3454,13 +3480,16 @@ func show_result(kind: String) -> void:
 	for i in 2:
 		var b: Button = [ov.next, ov.next2][i]; b.visible = i < nx.size()
 		if i < nx.size(): b.set_meta("st", nx[i]); b.text = "스테이지 %s" % Races.josa(Store.STAGE_TAG[nx[i]], "으로"); b.disabled = not BUILT.has(nx[i])   # (으로 or 로 as the tag is said: "1-1로", "3으로", "6-1로"; 1.76.1, the review's E-6)
-	var all_done: bool = Store.playable().all(func(s): return Store.save.cleared.has(s))
+	var all_done: bool = Store.clearable().all(func(s): return Store.save.cleared.has(s))
 	# (1.85.0, B-73, the owner's "스테이지3에서 클리어한번하고 다시클리어했을때 돈을 못챙겨가지만 아래 작은글씨로 돈얼마 챙겼다고
 	# 나오는데 아에 작은글씨 삭제해") a replay pays nothing (Game.replay: a stage cleared before, a team mode won before), so the
 	# small line under the numbers says nothing of money there, neither "번 돈을 챙겼습니다" nor the bag (ov.no_bag): on a stage
 	# it is gone altogether (a new gun from a boss's chest alone still said), on a team mode too, but for 6-A's best rank
 	var paid_none: bool = game.replay; ov.no_bag = paid_none
 	ov.best_head = "" if paid_none else ((("모든 스테이지를 깼습니다 · " if all_done else ("탑을 떠나 번 돈을 챙겼습니다 · " if Store.realm(game.stage) != "" else "헬기로 탈출해 번 돈을 챙겼습니다 · ")) if clear_ else ("탈출하지 못해 이번에 번 %s을 잃었습니다 · " % Store.won(st.earned) if st.earned > 0 else "")))
+	if el:   # (2-N: what the waves you held paid is yours; what the one you fell in did, is not)
+		var gone := int(st.earned) - kept
+		ov.best_head = ("막아 낸 웨이브에서 번 %s을 챙겼습니다 · " % Store.won(kept) if kept > 0 else "") + ("무너진 웨이브의 %s은 잃었습니다 · " % Store.won(gone) if gone > 0 else "")
 	if md != null: ov.best_head = ("" if paid_none else "이겨서 번 돈을 챙겼습니다 · ") if clear_ else (("져서 이번에 번 %s을 잃었습니다" % Store.won(st.earned) if st.earned > 0 else "다시 도전해 보세요") + " · ")   # (its best time was said here till 1.93.0: at the top of its records now)
 	if md is ModeRaid and clear_: ov.best_head = str(ov.best_head) + "최고 등급 " + ModeRaid.best_rank((md as ModeRaid).diff) + " · "
 	(ov.loot as Label).visible = md is ModeRaid and clear_ and not game.spoils.is_empty()
@@ -3474,6 +3503,13 @@ func show_result(kind: String) -> void:
 	ov.clear = clear_; _over_recs(); _layout_over()
 	back_stack.clear(); show_screen("over")   # (which writes the bag on the last line: _over_money)
 	if bool(law.get("end", false)): law_ui.boon(str(law.race))   # (the last of the run's stages: what it leaves, over this)
+
+## 2-N's sheet ((다음 버전)): it only ever ends in a fall, so what counts is how far you held: the title says that, and a run better
+## than all before it has the green stamp of a thing won; the numbers no goal to be of, and the money what you keep
+func _endless_said(st: Dictionary, held: int, kept: int) -> void:
+	if bool(st.get("record", false)): (ov.stamp as Label).text = "새 기록"; (ov.stamp as Label).add_theme_color_override("font_color", VITAL)
+	(ov.title as Label).text = "웨이브 %d까지 막았습니다" % held if held > 0 else "첫 웨이브에서 무너졌습니다"
+	(ov.kills as Label).text = str(st.kills); (ov.earn as Label).text = Store.won(kept); (ov.earn as Label).add_theme_color_override("font_color", INK)
 
 ## a fall's one tip (1.74.0, the skill's 9e: "the fail screen names the cause with one tip that fits it"): for what ended it
 ## (the stamp and the title say which), else for the stage; none for a team match (its own sheet says how it went)
@@ -3492,6 +3528,9 @@ const GIANT_TIP := {"zombie": "물리면 5초 안에 해독약을 써야 합니�
 	"car": "거인이 차를 집어 들면 바닥에 붉은 원이 나타납니다 · 원 밖으로 달리세요",
 	"ring": "내리친 자리에서 물결이 퍼져 나옵니다 · 발밑에 닿기 직전에 뛰어넘으세요",
 	"stomp": "거인의 발밑에는 오래 머물지 마세요 · 발을 들면 그 자리를 벗어나세요"}
+const ENDLESS_TIP := {"zombie": "기관총을 잡고 있는 동안에는 등 뒤가 빕니다 · 벽 안에 들어온 좀비부터 쓰러뜨리고, 물리면 5초 안에 해독약을 쓰세요",
+	"poison": "달려드는 좀비에게 맞으면 8초 안에 해독약을 써야 합니다 · 해독약은 웨이브를 막을 때마다 하나씩, 3개까지 들어옵니다",
+	"breach": "관문이 뚫리면 마당으로 내려가 진지에 엎드리세요 · 관문 앞에 모인 좀비는 양쪽 초소의 기관총이 가장 잘 맞힙니다"}   # (2-N, (다음 버전))
 const STAGE_TIP := {22: "거인이 좀비를 움켜쥐면 그 손이나 입을 쏘아 떨어뜨리세요 · 먹은 만큼 체력이 돌아옵니다",
 	21: "양쪽 초소에서는 벽 바로 밑이 보입니다 · 높이 쌓인 곳부터 아래쪽을 쏘아 무너뜨리세요", 1: "총소리를 들으면 조직원들이 몰려옵니다 · 엄폐물 뒤에서 장전하고, 한자리에 오래 서 있지 마세요",
 	6: "헬멧은 머리를 한 번 맞히면 벗겨집니다 · 벗겨진 머리를 다시 노리세요",
@@ -3512,6 +3551,7 @@ static func fail_tip(kind: String, stage: int, team: bool, blow := "") -> String
 	if team: return ""
 	if stage == Store.ST_GIANT and GIANT_TIP.has(blow if kind == "dead" else kind): return GIANT_TIP[blow if kind == "dead" else kind]
 	if stage == Store.ST_WALL and WALL_TIP.has(kind): return WALL_TIP[kind]
+	if stage == Store.ST_ENDLESS and ENDLESS_TIP.has(kind): return ENDLESS_TIP[kind]
 	return FAIL_TIP.get(kind, STAGE_TIP.get(stage, ""))
 ## the result's numbers counting up: [label, from, to, how it is written, time] each, run on real time (count_tick); faster as
 ## they go (COUNT_SEC), a tick each time one shows a new number (not more than one in 50 ms), a pop as it lands. 움직임 줄이기:

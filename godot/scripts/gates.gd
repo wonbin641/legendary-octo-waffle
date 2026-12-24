@@ -14,7 +14,7 @@ const WIDE := 1.50                # how far round a leaf has swung once it is bu
 class Gate:
 	var i := 0; var x := 0.0; var hp := HP; var open := false; var box: Phys.Box = null
 	var hinge: Array[Node3D] = []; var beam: Node3D; var swing := 0.0; var to := 0.0; var v := 0.0; var jolt := 0.0; var jv := 0.0; var bend := 0.0
-	var beam_v := Vector3.ZERO; var beam_t := -1.0; var bang := 0.0; var warned := false; var shut_t := -1.0
+	var beam_v := Vector3.ZERO; var beam_t := -1.0; var bang := 0.0; var told := 0; var hurt := 0.0; var shut_t := -1.0   # (told: what has been said of it since it was last whole, Endless._beating; hurt: s left of its having just been struck)
 
 var wall: Rampart; var list: Array[Gate] = []
 var burst: Callable = Callable()   # (which: told as it goes)
@@ -90,7 +90,7 @@ static func leaf(k: ArtKit, s: float) -> void:
 func hit(i: int, dmg: float, at: Vector3) -> void:
 	var g := list[i]
 	if g.open: return
-	g.hp -= dmg; g.jv += 3.2 + dmg * 0.02
+	g.hp -= dmg; g.jv += 3.2 + dmg * 0.02; g.hurt = 1.4
 	if g.bang <= 0.0:
 		g.bang = randf_range(0.16, 0.42); Snd.play("gate_bang", 1.0, Vector3(g.x, 1.4, 0.1), true)
 		if wall.fx != null: wall.fx.puff(Vector3(at.x, randf_range(0.2, 2.6), 0.34), 1, 0.6, 0.35)
@@ -107,10 +107,10 @@ func fling(i: int) -> void:
 func mend() -> void:
 	for g in list:
 		if g.open: g.shut_t = 0.0
-		g.hp = HP; g.warned = false
+		g.hp = HP; g.told = 0; g.hurt = 0.0
 func update(dt: float) -> void:
 	for g in list:
-		g.bang -= dt; g.jv += (-260.0 * g.jolt - 14.0 * g.jv) * dt; g.jolt += g.jv * dt * 0.02; g.bend = move_toward(g.bend, 0.0 if g.open else 0.16 * (1.0 - g.hp / HP), dt * 0.4)
+		g.bang -= dt; g.hurt -= dt; g.jv += (-260.0 * g.jolt - 14.0 * g.jv) * dt; g.jolt += g.jv * dt * 0.02; g.bend = move_toward(g.bend, 0.0 if g.open else 0.16 * (1.0 - g.hp / HP), dt * 0.4)
 		if g.shut_t >= 0.0:
 			g.shut_t += dt; g.swing = WIDE * (1.0 - smoothstep(0.0, 1.5, g.shut_t))
 			if g.shut_t >= 1.5:

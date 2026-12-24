@@ -725,7 +725,7 @@ func _law_win() -> void:
 var run := {}
 func wave_held(w: int) -> void:
 	if ended: return
-	Store.money_lock = Store.save.money; stats.waves = w
+	Store.money_lock = Store.save.money; stats.waves = w; stats.kept = stats.earned
 	if not Store.no_record():
 		if not run.has("s"): run.s = int(floorf(Store.now_unix())); run.was = Store.runs_best()
 		run.w = w; run.c = conts; _run_put()

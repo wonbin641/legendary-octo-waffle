@@ -45,6 +45,8 @@ const SOON := [12]   # named, not made yet (its map is to come): 6-3 on the stag
 static func realm(n: int) -> String: return str(REALM.get(n, ""))
 ## the stages there are to play (those only named so far are left out)
 static func playable() -> Array: return STAGE_ORDER.filter(func(s): return not SOON.has(s))
+## those of them that can be cleared: all but 2-N, which goes on till you fall ((다음 버전))
+static func clearable() -> Array: return playable().filter(func(s): return s != ST_ENDLESS)
 
 signal saved   # the save has just been written on the device (the account, Cloud, sends it on)
 
@@ -222,7 +224,7 @@ func fix_save() -> void:
 		save[k] = u
 	var cl := []
 	for n in (save.cleared if save.get("cleared") is Array else []):
-		if STAGE_ORDER.has(int(n)) and not cl.has(int(n)): cl.push_back(int(n))
+		if STAGE_ORDER.has(int(n)) and not cl.has(int(n)) and int(n) != ST_ENDLESS: cl.push_back(int(n))
 	# (1.87.0) a stage the 1.81.0 phone app does not know (5-1 on, and 2-1 and 2-2: 1.102.0) is dropped from 'cleared' when that app loads the account's
 	# save, and could go back up so; its time in 'best', which that app keeps as it is, says it was cleared
 	var bt: Dictionary = save.best if save.get("best") is Dictionary else {}
@@ -330,10 +332,11 @@ func align() -> bool:
 ## a save in place of this mode's progress (a save code loaded, the progress wiped): the other mode's progress and the mode
 ## chosen stay
 func replace_save(d := {}) -> void:
-	var keep := {}
+	var keep := {}; var ran := str(save.get("runs", ""))
 	for k in SHARED:
 		if save.has(k): keep[k] = save[k]
 	save = save0(); save.merge(d, true)
+	if not d.is_empty() and not d.has("runs"): save["runs"] = ran   # (a save code says nothing of 2-N's runs: those there are stay, (다음 버전))
 	for k in SHARED: save.erase(k)
 	save.merge(keep, true)
 	if not (d.get("rec") is Dictionary):   # (a save code keeps the times alone: the coins they took are not known, 1.93.0)
