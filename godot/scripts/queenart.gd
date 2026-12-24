@@ -22,6 +22,13 @@ const LONG := 0.30                         # each half of an arm
 const FURL := 24                           # the most layers of hair
 const LOD_R := [6.5, 15.0]                 # how far off each finer mesh is drawn (m)
 const LAYERS := [[4.0, 24], [7.0, 18], [11.0, 13], [17.0, 9], [26.0, 6], [1e9, 4]]   # ...and in how many layers her fur
+## how much of that is drawn at each step of the computer's quality ladder ((다음 버전), the owner's: lighter as the quality goes down;
+## World.GFX_LEVELS): the finest of her meshes; how far off LOD_R's lines are, a share of it; the share of her fur's layers (four
+## at the least); how light the skin is under it (a thin coat shows it between the hairs: 0 as dark as under a thick one). Below
+## 낮음 (World.gfx_under) her lightest mesh and four layers; 낮음 a quarter of the fur; 보통 half, and none of the finest mesh (as on
+## a phone); 높음 three quarters; 매우 높음 and 최고 all of her
+const WEIGHT := [[2, 1.0, 0.0, 1.0], [1, 0.5, 0.25, 0.75], [1, 0.7, 0.5, 0.0], [0, 0.7, 0.75, 0.0], [0, 1.0, 1.0, 0.0]]
+static func weight(step: int) -> Array: return WEIGHT[0 if step < 0 else (step + 1 if step < 2 else (3 if step < 6 else 4))]
 
 static var _skin: Array = []; static var _fur: Array = []; static var _wing: Array = []
 static var _shaders := {}
@@ -197,7 +204,7 @@ render_mode cull_back$SHADOWS;
 stencil_mode write, compare_always, 2;
 uniform sampler2D fur_tex : filter_linear_mipmap, repeat_enable;     // how high the hair here reaches; its own shade; the tufts
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
-uniform float layers = 16.0;
+uniform float layers = 16.0; uniform float thin = 0.0;   // (thin: WEIGHT's last)
 uniform vec3 blow = vec3(0.0);           // which way the air lays her fur as she flies (her own frame, 0..1)
 uniform float flash = 0.0; uniform float aura = 0.0;
 uniform vec3 fill = vec3(0.10, 0.12, 0.16);
@@ -240,7 +247,7 @@ void fragment() {
 	vec4 z = texture(noise_tex, rp.xy * 1.3 + rp.z * vec2(0.7, 1.1)); float own = f.g - 0.5; float tuft = f.b - 0.5;
 	int c = kind;
 	if (kind == 2) { float y = rp.y + own * 0.018 + tuft * 0.010; c = y > -0.522 ? 1 : (y > -0.697 ? 0 : (y > -0.842 ? 1 : (y > -0.971 ? 0 : 1))); }   // the abdomen's bands, black and yellow in turn, each hair the colour of where it grows
-	float h = clamp(mix(t, 0.55, far * step(0.001, t)), 0.0, 1.0); h = mix(0.74, h, clamp(len / 0.014, 0.12, 1.0));   // (how far up the hair we are; the short nap of her face is nearly all tips)
+	float h = clamp(mix(t, 0.55, far * step(0.001, t)), 0.0, 1.0); h = mix(h, max(h, 0.5), thin); h = mix(0.74, h, clamp(len / 0.014, 0.12, 1.0));   // (how far up the hair we are; the short nap of her face is nearly all tips)
 	vec3 base; vec3 rim;
 	if (c == 1) { base = mix(vec3(0.0018, 0.0017, 0.0017), vec3(0.0150, 0.0145, 0.0140), h * h) * (1.0 + 0.9 * own); rim = vec3(0.10, 0.105, 0.11); }
 	else {
@@ -424,7 +431,7 @@ class Rig:
 	var body: Node3D; var mi: MeshInstance3D; var hair: MultiMeshInstance3D; var mm: MultiMesh; var skin: ShaderMaterial; var fur: ShaderMaterial; var fur1: ShaderMaterial; var wings: Array[MeshInstance3D] = []; var stand: Array[MeshInstance3D] = []
 	var rng := RandomNumberGenerator.new()   # its own: how she looks never draws on the fights' numbers
 	var lp := PackedVector3Array(); var g: Array[Transform3D] = []; var rows := PackedVector4Array(); var row := PackedFloat32Array(); var to := PackedFloat32Array(); var to_f := PackedFloat32Array()
-	var cur := PackedFloat32Array(); var look := PackedFloat32Array(); var face_now := PackedFloat32Array(); var clock := 0.0; var lod := -1; var hairs := 0; var hair_n := 0; var tick := 0; var phone := false; var flash_on := false; var hall := Vector4.ZERO
+	var cur := PackedFloat32Array(); var look := PackedFloat32Array(); var face_now := PackedFloat32Array(); var clock := 0.0; var lod := -1; var hairs := 0; var thin := 0.0; var hair_n := 0; var tick := 0; var phone := false; var flash_on := false; var hall := Vector4.ZERO
 
 	func setup() -> void:
 		rows.resize(NB * 3); clock = rng.randf() * 40.0
@@ -433,16 +440,16 @@ class Rig:
 	## held just so (the studio's; and how she is first seen)
 	func hold(p: String, f: String) -> void: cur = QueenArt.pose(p).duplicate(); look = QueenArt.face(f).duplicate(); row = cur.duplicate(); face_now = look.duplicate(); to = cur.duplicate(); to_f = look.duplicate(); put(); show_face()
 
-	## which mesh, and how many layers of hair, for someone this far off
+	## which mesh, and how many layers of hair, for someone this far off (and at this quality: WEIGHT; a phone has one of its own)
 	func near(d: float) -> void:
-		var l := 0
-		while l < 2 and d > float(LOD_R[l]) * (1.0 if l < lod else 1.06): l += 1   # (the finer one kept till she is 6% past the line: no going to and fro on it)
-		if phone: l = maxi(l, 1)
+		var l := 0; var W: Array = QueenArt.weight(crew.en.gfx if crew != null and not phone else World.TOP)
+		while l < 2 and d > float(LOD_R[l]) * float(W[1]) * (1.0 if l < lod else 1.06): l += 1   # (the finer one kept till she is 6% past the line: no going to and fro on it)
+		l = maxi(l, 1 if phone else int(W[0]))
 		if l != lod: lod = l; mi.mesh = QueenArt._skin[l]; mm.mesh = QueenArt._fur[l]; skin.set_shader_parameter("fine", 1.0 if l == 0 else 0.0); for i in 4: wings[i].mesh = QueenArt._wing[mini(l, 1)][i]
 		var n := 0
 		while d > float(LAYERS[n][0]) * (1.0 if n < hair_n else 1.06): n += 1
-		hair_n = n; var h: int = LAYERS[n][1]
-		if phone: h = maxi(4, h / 2)
+		hair_n = n; var h: int = LAYERS[n][1]; h = maxi(4, h / 2 if phone else ceili(h * float(W[2])))
+		if float(W[3]) != thin: thin = W[3]; fur.set_shader_parameter("thin", thin)
 		if h != hairs: hairs = h; mm.visible_instance_count = h; fur.set_shader_parameter("layers", float(h))
 	func tiny_fur(i: int) -> Node3D:
 		var m := MultiMesh.new(); m.transform_format = MultiMesh.TRANSFORM_3D; m.use_custom_data = true; m.use_colors = true; m.mesh = QueenArt._fur[i]; m.instance_count = 2; var n := MultiMeshInstance3D.new(); n.multimesh = m; n.material_override = fur; n.layers = hair.layers; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.custom_aabb = AABB(Vector3.ONE * -0.5, Vector3.ONE); n.scale = Vector3.ONE * 0.0001

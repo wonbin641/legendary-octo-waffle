@@ -95,7 +95,7 @@ func _hear(dt: float, r: QueenArt.Rig) -> void:
 ## each frame she is drawn (QueenArt.Rig.sync, fall)
 func step(dt: float, r: QueenArt.Rig) -> void:
 	if r.e == null: return
-	var h := clampf(dt, 0.0, 0.1); var e = r.e; sc = e.scale; X = r.body.global_transform; few = r.phone; seen = now; ln = 0; glow = 0.0; from = X.origin; var heat := 0.0; var aura := 0.0
+	var h := clampf(dt, 0.0, 0.1); var e = r.e; sc = e.scale; X = r.body.global_transform; few = r.phone or (r.crew != null and r.crew.en.gfx < 1); seen = now; ln = 0; glow = 0.0; from = X.origin; var heat := 0.0; var aura := 0.0
 	for i in LAMPS: at[i] = Vector4.ZERO
 	if r.tick % 8 == 1: var fl := Phys.ground_at(X.origin.x, X.origin.y, X.origin.z, 0.1); for m: ShaderMaterial in [sm, pm]: m.set_shader_parameter("floor_y", fl)
 	dome.visible = false; pot.visible = false; thread.visible = false; pet_t = 9.0

@@ -1568,7 +1568,7 @@ func _process(delta: float) -> void:
 	_errors_check()
 	Music.update(minf(delta, 0.1), music_ctx(minf(delta, 0.1)))
 	if not is_touch and state == "playing": world.govern(delta)   # (the browser game's ladder runs while you play)
-	enemies.esh = Enemies.ESH[world.gfx_level]   # (how far enemies still cast the moon's shadow, by the quality level)
+	enemies.esh = Enemies.ESH[world.gfx_level]; enemies.gfx = world.gfx_level - world.gfx_under   # (how far enemies still cast the moon's shadow, by the quality level; and the level itself)
 	var dt := minf(delta, 0.05)
 	if state == "playing":
 		if look_mode == "lock":
@@ -1907,7 +1907,7 @@ func command(line: String) -> Dictionary:
 			for e in enemies.list:
 				if e.robot: e.sealed = false
 		"mite":   # 응애 made to do something now: "stomp", "spikes", "babies", "p2" (at 30%: it smashes the gravity device, its saucer),
-			# "stars", "spiral", "dash" (the saucer's), "beg" (its health gone: it begs), "spare" / "kill" (the question answered)
+			# "stars", "spiral", "dash", "laser" (the saucer's; its rifle's, (다음 버전)), "beg" (its health gone: it begs), "spare" / "kill" (the question answered)
 			for e in enemies.list:
 				if not (e.alive and e.type == "mite"): continue
 				var Mt := enemies.robots._mite(); e.alert = true; e.sealed = false
@@ -1917,7 +1917,9 @@ func command(line: String) -> Dictionary:
 					"babies": e.k.mode = "babies"; e.k.t = 0.0; e.k.n = 5; e.k.born = 0
 					"spikes": e.k.mode = "spikes"; e.k.t = 0.0; e.k.n = 8; e.k.fired = 0
 					"p2": e.hp = e.max_hp * Mite.SPLIT; e.k.p2_due = true; Mt._start_smash(e)
-					"stars", "spiral": e.k.mode = str(a[1]); e.k.t = 0.0; e.k.waves = 0; e.k.emit = 0.0
+					"stars", "spiral", "laser":
+						e.k.mode = str(a[1]); e.k.t = 0.0; e.k.waves = 0; e.k.emit = 0.0; e.k.n = 0
+						if a[1] == "laser": Snd.play("mite_laser", 1.0, e.pos, true)
 					"dash": e.k.mode = "windup"; e.k.t = 0.0
 					"beg": e.hp = 1.0; Mt._start_break(e)
 					"spare", "kill": _answer(a[1] == "spare")

@@ -244,7 +244,45 @@ static func saucer(parent: Node3D) -> Dictionary:
 	for q in [[-1.05, -0.38], [0.0, -0.48], [1.05, -0.38]]:
 		var f := MeshInstance3D.new(); f.mesh = _mesh("flame", _flame); f.material_override = _add_mat("jet", Color(0.5, 0.95, 1.0, 0.85))
 		f.transform = Transform3D(Basis(Vector3.RIGHT, -PI / 2), Vector3(q[0], q[1], -3.4)); f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; f.scale = Vector3(1, 0.01, 1); f.visible = false; g.add_child(f); S.jets.push_back(f)
+	_arm_it(S)
 	return S
+
+# ---- its laser rifle in there ((다음 버전), the owner's: "응애 2페이즈에서 응애가 레이저라이플을 가지고 쏘게하고"): the one its
+# chest holds (LaserArt, 1.54.0), one hand on its grip, the other on the wheel, the barrel out through the dome by a ball joint
+# that slides on the glass as it aims ----
+const GUN_K := 3.4                          # how big it is in there (2.4 m long: read from across the hall)
+const GUN_AT := Vector3(0.5, 1.14, 0.5)     # its grip, in the saucer's frame
+const GUN_MITE := Vector3(-0.08, 0.98, 0.06)   # where the mite stands with it (its foot), at the wheel
+const WHEEL_HAND := Vector3(-0.22, 1.19, 0.4)  # its other hand, on the wheel
+const DOME_C := Vector3(0, 0.58, 0); const DOME_R := Vector3(1.72, 1.5, 1.72)   # the dome's middle and half-sizes (_dome)
+const GUN_YAW := 0.6                        # how far it turns to a side in its hand, up and down (rad): the saucer does the rest
+const GUN_UP := 0.7; const GUN_DOWN := -0.3
+static func _joint(k: ArtKit) -> void:   # the ball joint, its way out along +y: a rubber ball in a collar of the saucer's violet and gold
+	k.paint(Color("17151c"), 0.1, 0.55); k.ball(Vector3(0, -0.03, 0), Vector3(0.165, 0.14, 0.165), 24, 12)
+	k.paint(Color("8b5cd6"), 0.35, 0.3); k.torus(0.178, 0.038, 28, 8)
+	k.paint(Color("ffcf33"), 0.3, 0.28); k.at(Vector3(0, 0.03, 0)); k.torus(0.155, 0.014, 28, 6); k.pop()
+static func _arm_it(S: Dictionary) -> void:
+	var g: Node3D = S.g; var L := LaserArt.build(); L.name = "Rifle"; g.add_child(L); S.rifle = L
+	for nm: String in ["rhand", "rindex", "lhand", "trigger", "bolt", "spent", "case", "cases"]: (L.get_node(nm) as Node3D).visible = false   # (your hands on it, and what is too small to see in there)
+	for n in L.find_children("*", "GeometryInstance3D", true, false): (n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	S.joint = _piece(g, "joint", _joint, saucer_mat()); hold(S, 0.0, 0.0)
+## the rifle as it holds it: turned yaw to its left and pitch up from straight ahead (the saucer's frame), kicked back (kick, 0 to 1)
+## by a shot s seconds ago, mag of its 30 lights lit; its hands, and the joint where the barrel goes out through the glass
+static func hold(S: Dictionary, yaw: float, pitch: float, kick := 0.0, s := 9.0, mag := 30.0) -> void:
+	var L: Node3D = S.rifle; var M: Dictionary = S.mite; var mg: Node3D = M.g
+	var b := Basis(Vector3.UP, clampf(yaw, -GUN_YAW, GUN_YAW)) * Basis(Vector3.RIGHT, -clampf(pitch, GUN_DOWN, GUN_UP)) * Basis(Vector3.UP, PI)
+	L.transform = Transform3D(b * GUN_K, GUN_AT + b * Vector3(0, 0, 0.1 * kick)); LaserArt.pose(L, -1.0, mag, 30.0, s)
+	for nm: String in ["case", "cases"]: (L.get_node(nm) as Node3D).visible = false
+	mg.position = GUN_MITE + b * Vector3(0, 0, 0.04 * kick); var inv := mg.transform.affine_inverse()   # (to the mite's own frame)
+	MitePal._reach(M.arms[1], MitePal.SHOULDER_R, inv * (L.transform * (LaserArt.G_O + Vector3(0, -0.005, 0))), 2.4); MitePal._reach(M.arms[0], MitePal.SHOULDER_L, inv * WHEEL_HAND)
+	var at := on_dome(L.transform * Vector3(0, LaserArt.BORE_Y, 0), -b.z); (S.joint as Node3D).transform = Transform3D(_up_to(((at - DOME_C) / (DOME_R * DOME_R)).normalized()), at)
+## where a line from o (inside the dome) along d leaves it
+static func on_dome(o: Vector3, d: Vector3) -> Vector3:
+	var p := (o - DOME_C) / DOME_R; var q := d / DOME_R; var a := q.dot(q); var h := p.dot(q)
+	return o + d * ((-h + sqrt(maxf(0.0, h * h - a * (p.dot(p) - 1.0)))) / a)
+## its hands let go (the saucer broken: it begs with them): its arms as mite() makes them
+static func let_go(M: Dictionary) -> void:
+	for i in 2: (M.arms[i] as Node3D).transform = Transform3D(Basis(Vector3.UP, 0.0 if i == 1 else PI), Vector3(0.52 if i == 1 else -0.52, 0.48, 0.14))
 
 # ================= the mite =================
 const FUR := Color("8a5a2c"); const FUR_LIGHT := Color("b07b47"); const LIMB := Color("3a2418")
@@ -318,7 +356,7 @@ static func face(M: Dictionary, mood: String) -> void:
 	for k: String in M.mouths: (M.mouths[k] as Node3D).visible = k == {"happy": "smile", "angry": "frown"}.get(mood, "wobble")
 	for i in 2:
 		var b: Node3D = M.brows[i]; var sx := -1.0 if i == 0 else 1.0
-		b.rotation.z = {"happy": 0.0, "angry": -0.45 * sx, "beg": 0.42 * sx, "cry": 0.5 * sx}.get(mood, 0.0)
+		b.rotation.z = {"happy": 0.0, "angry": 0.45 * sx, "beg": -0.42 * sx, "cry": -0.5 * sx}.get(mood, 0.0)   # (its inner ends down as it fights, up as it begs: the other way round until (다음 버전))
 		b.position.y = {"angry": 0.9, "beg": 0.96, "cry": 0.97}.get(mood, 0.93)
 		(M.tears[i] as Node3D).visible = mood == "beg" or mood == "cry"
 		var e: Array = M.eyes[i]; var big := 1.15 if (mood == "beg" or mood == "cry") else (0.85 if mood == "angry" else 1.0)
