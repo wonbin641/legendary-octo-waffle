@@ -29,6 +29,7 @@ PY=$PWD/build/vulcan/venv/bin/python GODOT=godot ./tools/an2/build.sh
 | pack | `build.py` | 거리마다의 가벼운 단계 넷과 그림자용 메시까지 `an2.bin`으로. 객실 안의 점에는 표시를 붙입니다(`room`: 게임이 해를 열린 문으로만 들임) |
 | pictures | `pictures.py` `skin.py` `marks.py` `camo.py` | 때 그림, 이음매와 리벳의 지도, 표식과 글씨, 위장 무늬의 지도를 webp로 |
 | game | `pack.gd` | 메시 셋(전체, 그림자용, 유리)을 Godot의 `.res`로(뼈의 축과 표식의 자리도 그 안에) |
+| (소리) | `sound.py` | 엔진과 프로펠러가 나는 소리 고리 셋(`godot/sounds/a2_*.wav`)을 합성합니다((다음 버전)). `build.sh`와 따로 돌립니다: `python tools/an2/sound.py`(numpy와 scipy, 10초쯤). 셈에 쓰는 함수는 `tools/saetbyol/sound.py`의 것이고, 게임에서는 `JetVoice`(`scripts/jetvoice.gd`)가 자리와 방향으로 섞습니다 |
 
 ## 겉면을 그리는 법
 

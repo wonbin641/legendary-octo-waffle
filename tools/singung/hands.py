@@ -61,8 +61,8 @@ def body(V, N, thick):
 
 
 # ---------------------------------------------------------------- 접기
-def close(ps, p, e, thing, tip=1.0, base=None, thumb=(0.0, 0.0, 0.0), stiff=0.0):
-    """-> {뼈 이름: 3x3}. base: 손가락마다의 처음 굽힘(rad), tip: 끝마디가 닿으려는 힘."""
+def close(ps, p, e, thing, tip=1.0, base=None, thumb=(0.0, 0.0, 0.0), stiff=0.0, off=None):
+    """-> {뼈 이름: 3x3}. base: 손가락마다의 처음 굽힘(rad), tip: 끝마디가 닿으려는 힘, off: 엄지가 넘어가면 안 되는 것까지의 거리."""
     m = ps.m
     F = man.read()[2][man.read()[4]['body']]
     N0 = normals(m.V[:man.NB], F)
@@ -113,6 +113,8 @@ def close(ps, p, e, thing, tip=1.0, base=None, thumb=(0.0, 0.0, 0.0), stiff=0.0)
             o.append([max(0, lo - q[3]) * 9, max(0, q[3] - hi) * 9, max(0, lo - q[4]) * 9, max(0, q[4] - 1.25) * 9, max(0, -0.25 - q[0]) * 9 if g > 1 else 0.0, max(0, q[0] - 1.6) * 9 if g > 1 else 0.0])
             o.append([(q[4] - 0.62 * q[3]) * 0.9, (q[1] * 2.2 if g > 1 else 0.0)] + (list((q[:3] - np.array(thumb)) * 1.1) if g == 1 else [(q[3] - 1.05 * q[0]) * 0.35]))
             o.append((q - q0) * stiff)
+            if off is not None and g == 1:
+                o.append(np.maximum(0, -off(V) * 1000) * 0.45)
             return np.concatenate([np.ravel(x) for x in o])
         r = least_squares(res, q0, max_nfev=60, x_scale=0.3, diff_step=1e-3)
         out.update(turn(r.x))
@@ -158,9 +160,10 @@ def fingers(name, p, ps, gun=None):
         return o
     c, R = poses.binocular(G, ps)
     a = lambda s, z: c + R @ np.array([s * 0.036, -0.006, z])
+    nose = lambda q: (q - c) @ R[:, 2] - 0.036    # (엄지는 코와 마스크 앞에 둠)
     o = {}
     for e, s in (('.L', 1), ('.R', -1)):
-        o.update(close(ps, p, e, rods([(a(s, 0.0), a(s, 0.115), 0.0300)]), base=[(0.55, 0.65, 0.40)] * 4, stiff=1.5))
+        o.update(close(ps, p, e, rods([(a(s, 0.0), a(s, 0.115), 0.0300)]), base=[(0.55, 0.65, 0.40)] * 4, stiff=1.5, off=nose))
     return o
 
 

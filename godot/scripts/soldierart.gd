@@ -2,8 +2,8 @@ class_name SoldierArt
 extends RefCounted
 ## The final chapter's two airmen who work the Singung together (다음 버전, the owner's: "옆에서 2인1조로 운용하는 군인들도 만들어.",
 ## with five pictures to go by): the gunner on its seat, both hands on the grips and an eye at the sight, and his mate standing
-## by him, a hand on his shoulder and the radio at his mouth, who takes up his binoculars to look for himself. The faces are
-## nobody's (tools/singung makes the two meshes and their pictures in art/singung out of MakeHuman's free bodies).
+## by him, a hand on his shoulder and the radio at his mouth, who takes up his binoculars to look for himself. Both wear a white
+## mask, as in the pictures (the owner's: "씌워"). The faces are nobody's (tools/singung makes the two meshes and their pictures in art/singung out of MakeHuman's free bodies).
 ## One skinned mesh a man, 43 bones posed here and given to the shader in a uniform (no Skeleton3D): how each bone lies in every
 ## pose was worked out beforehand (the mesh's "moves": hands on the grips, the eye at the eyepiece, feet on the ground) and is
 ## only looked up here; breathing, blinking, a word into the radio, a glance are laid over it. The cloth's folds are real shape;
@@ -24,7 +24,8 @@ const MATS := {
 	"steel": [[0.42, 0.41, 0.39], 0.28, 1.0, 0.1, 0.0, HARD], "brass": [[0.46, 0.31, 0.115], 0.30, 1.0, 0.1, 0.0, HARD], "snap": [[0.050, 0.052, 0.038], 0.36, 0.5, 0.1, 0.0, HARD],
 	"blue": [[0.018, 0.085, 0.40], 0.45, 0.0, 0.0, 0.0, HARD], "white": [[0.60, 0.60, 0.56], 0.55, 0.0, 0.0, 0.0, HARD], "olive": [[0.100, 0.115, 0.055], 0.56, 0.0, 0.5, 0.0, HARD],
 	"lcd": [[0.16, 0.19, 0.15], 0.20, 0.0, 0.0, 0.0, LCD], "lens": [[0.006, 0.009, 0.018], 0.05, 0.0, 0.0, 0.0, HARD], "glass": [[0.02, 0.02, 0.02], 0.05, 0.0, 0.0, 0.0, HARD],
-	"frame": [[0.020, 0.018, 0.022], 0.24, 0.0, 0.0, 0.0, HARD], "lash": [[0.010, 0.008, 0.007], 0.6, 0.0, 0.0, 0.0, HAIR], "skin": [[0.84, 0.81, 0.77], 0.50, 0.0, 1.0, 0.0, SKIN], "eye": [[1.0, 1.0, 1.0], 0.07, 0.0, 0.0, 0.0, EYE]}
+	"frame": [[0.020, 0.018, 0.022], 0.24, 0.0, 0.0, 0.0, HARD], "lash": [[0.010, 0.008, 0.007], 0.6, 0.0, 0.0, 0.0, HAIR], "skin": [[0.84, 0.81, 0.77], 0.50, 0.0, 1.0, 0.0, SKIN], "eye": [[1.0, 1.0, 1.0], 0.07, 0.0, 0.0, 0.0, EYE],
+	"mask": [[0.70, 0.71, 0.72], 0.88, 0.0, 0.6, 0.35, CLOTH]}
 
 static var _shaders := {}
 static func mesh(who: String) -> ArrayMesh: return load(DIR + who + ".res")

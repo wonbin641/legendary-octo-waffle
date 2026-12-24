@@ -8,11 +8,11 @@ extends "res://tests/vulcan_show.gd"
 ## --sun=x,y,z --time --holes --lod=<px>, --dust --worn --wet --lamps --eased as the shader names them
 
 const VIEWS4 := {
-	"side": [80.0, 0.7, -0.4, 0.0, 0.7, -0.4, 185], "sideR": [-80.0, 0.7, -0.4, 0.0, 0.7, -0.4, 185], "top": [0.0, 80.0, -0.6, 0.0, 0.0, -0.5, 97], "bottom": [0.0, -80.0, -0.4, 0.0, 0.0, -0.5, 97], "front": [0.0, 0.8, 80.0, 0.0, 0.7, 0.0, 97], "rear": [0.0, 1.8, -80.0, 0.0, 0.8, 0.0, 97],
+	"side": [80.0, 0.7, -0.4, 0.0, 0.7, -0.4, 185], "sideR": [-80.0, 0.7, -0.4, 0.0, 0.7, -0.4, 185], "top": [0.0, 80.0, -0.6, 0.0, 0.0, -0.5, 79], "bottom": [0.0, -80.0, -0.4, 0.0, 0.0, -0.5, 79], "front": [0.0, 0.8, 80.0, 0.0, 0.7, 0.0, 79], "rear": [0.0, 1.8, -80.0, 0.0, 0.8, 0.0, 79],
 	"q1": [15.0, 3.4, 18.5, 0.6, 0.3, 0.2, 33], "q2": [-15.0, 1.2, 17.0, -0.6, 0.4, 0.2, 33], "q3": [15.0, 6.5, -19.0, 0.4, 0.4, -0.8, 34], "q4": [-13.0, 4.0, -18.0, -0.5, 0.5, -0.8, 34], "low": [10.0, -9.5, 13.0, 0.4, 0.0, -0.2, 32], "lowR": [-9.0, -8.0, -15.0, 0.0, 0.2, -0.8, 34],
 	"nose": [5.6, 1.6, 10.2, 0.2, 0.2, 3.6, 40], "noseR": [-5.2, 0.6, 10.0, 0.0, 0.1, 3.8, 40], "intake": [2.6, 2.9, 3.0, 0.0, 1.5, -0.6, 44], "duct": [0.35, 1.85, 2.2, 0.0, 1.55, -0.6, 62], "nozzle": [2.4, 2.0, -9.6, 0.0, 1.25, -5.8, 48], "pipe": [0.5, 1.6, -7.6, 0.0, 1.3, -5.4, 58],
 	"gear": [5.4, -0.9, 3.0, 1.7, -0.9, -0.9, 42], "pod": [3.6, -1.6, 1.6, 1.9, -0.6, -0.9, 50], "ngear": [2.5, -1.3, 6.6, 0.0, -0.8, 3.9, 46], "belly": [2.4, -3.4, -5.2, 0.0, -0.5, -2.8, 40], "tail": [6.6, 3.0, -10.6, 0.2, 1.4, -5.6, 42], "back": [2.6, 4.6, -6.0, 0.0, 1.6, -2.4, 42],
-	"wing": [6.4, 4.6, -5.4, 5.4, 0.2, -1.2, 40], "tip": [13.0, 2.6, 4.4, 11.6, 0.4, -0.6, 44], "mark": [6.0, 0.7, 1.6, 0.6, 0.35, 1.1, 40], "skin": [2.6, 0.9, -3.4, 0.7, 0.75, -2.9, 48], "body": [7.6, 1.0, 0.2, 0.6, 0.5, -0.4, 36]}
+	"wing": [6.4, 4.6, -5.4, 5.4, 0.2, -1.2, 40], "tip": [16.3, 2.6, 4.4, 14.9, 0.4, -0.6, 44], "mark": [6.0, 0.7, 1.6, 0.6, 0.35, 1.1, 40], "skin": [2.6, 0.9, -3.4, 0.7, 0.75, -2.9, 48], "body": [7.6, 1.0, 0.2, 0.6, 0.5, -0.4, 36]}
 const VIEWS9 := {
 	"side": [60.0, 0.3, -0.1, 0.0, 0.3, -0.1, 178], "sideR": [-60.0, 0.3, -0.1, 0.0, 0.3, -0.1, 178], "top": [0.0, 60.0, -0.2, 0.0, 0.0, -0.1, 97], "bottom": [0.0, -60.0, 0.0, 0.0, 0.0, -0.1, 97], "front": [0.0, 0.5, 60.0, 0.0, 0.3, 0.0, 97], "rear": [0.0, 1.4, -60.0, 0.0, 0.4, 0.0, 97],
 	"q1": [11.0, 2.4, 13.6, 0.4, 0.0, 0.2, 34], "q2": [-11.0, 0.8, 12.6, -0.4, 0.0, 0.2, 34], "q3": [11.0, 4.6, -14.0, 0.3, 0.1, -0.4, 34], "q4": [-9.6, 3.0, -13.4, -0.4, 0.2, -0.4, 34], "low": [7.4, -7.0, 9.6, 0.3, -0.1, 0.0, 32], "lowR": [-6.6, -5.6, -11.0, 0.0, 0.0, -0.4, 34],
@@ -80,8 +80,8 @@ func _time(n: String) -> void:
 
 ## its film, 24 pictures a second. The first (--film=588, 24.5 s): walked round on the ground, its engine turning; its wheels folding away in the air, seen
 ## from below; then it goes over whoever stands on the ground, at 160 m/s and 130 m up (and is heard: --hear). The second (--film=504, 21 s): walked round while
-## its propeller starts; its wheels folding away; its eight missiles let go one after another
-const UP := [8.0, 7.5]; const OVER := 13.5; const GO := 11.0; const GAP := 0.8
+## its propeller starts; its wheels folding away; its eight missiles let go one after another. With --film=768 (32 s, (다음 버전)) it goes over too, at 78 m/s and 70 m up
+const UP := [8.0, 7.5]; const OVER := [13.5, 21.0]; const PASS := [[6.5, 160.0, 130.0, 52.0], [6.0, 78.0, 70.0, 46.0]]; const GO := 11.0; const GAP := 0.8   # (PASS: when it is overhead, how fast, how high, the lens)
 var rounds: Array[SaetbyolArt.Round] = []; var voice: JetVoice; var part := -1
 func _film(out: String, _at: Vector3) -> void:
 	var n := int(args.film); var i := int(args.get("from", "0")); var st := int(args.get("step", "1")); var end := int(args.get("to", str(n)))
@@ -111,19 +111,19 @@ func shoot(t: float) -> void:
 		var big := kind == SaetbyolArt.S4; var a := deg_to_rad(28.0 + 195.0 * smoothstep(-1.2, up + 1.2, t)); var r := (24.0 if big else 17.5) - 2.0 * sin(t * PI / up)
 		e = Vector3(sin(a) * r, 2.6 + 3.2 * smoothstep(2.5, up, t), -0.4 + cos(a) * r); o = Vector3(0.0, 1.6 if big else 1.5, -0.4); mm = 33.0
 	else:        # in the air: it is held where it is, and the eye goes round it
-		var k := (t - up) / ((OVER if kind == SaetbyolArt.S4 else 21.0) - up); p.flex = SaetbyolArt.Rig.REST[kind]; p.gear = 1.0 - smoothstep(up + 0.6, up + 3.2, t); p.power = 0.85
+		var k := (t - up) / (float(OVER[kind]) - up); p.flex = SaetbyolArt.Rig.REST[kind]; p.gear = 1.0 - smoothstep(up + 0.6, up + 3.2, t); p.power = 0.85
 		f = Transform3D(Basis(Vector3.FORWARD, 0.09 * sin((t - up) * 0.8)) * Basis(Vector3.RIGHT, -0.03), Vector3(0, 60, 0)); p.ail = 5.0 * cos((t - up) * 0.8); p.roll = (t - up) * 400.0
 		if kind == SaetbyolArt.S4: e = f * Vector3(lerpf(12.0, 17.0, k), lerpf(-9.0, -3.5, k), lerpf(20.0, -15.0, k)); o = f * Vector3(0.0, 0.3, lerpf(0.8, -1.4, k)); mm = 31.0
 		else: var h := smoothstep(0.0, 1.0, k); e = f * Vector3(lerpf(9.0, 15.0, sin(k * PI) * 0.7 + 0.3 * k), lerpf(-6.5, 2.6, h), lerpf(15.0, -9.0, h)); o = f * Vector3(0.0, -0.1, lerpf(0.6, 0.9, k)); mm = 31.0
-	if kind == SaetbyolArt.S4 and t >= OVER:   # it goes over
-		var z := 160.0 * (t - OVER - 6.5); f = Transform3D(Basis(Vector3.FORWARD, 0.10 * smoothstep(-300.0, 500.0, z)) * Basis(Vector3.RIGHT, -0.02), Vector3(-46.0, 130.0, z)); e = Vector3(0.0, 1.7, 0.0); o = f * Vector3(0.0, 0.2, 0.0)
-		mm = 52.0 * pow(maxf(e.distance_to(o), 138.0) / 138.0, 0.66); p.gear = 0.0; p.ail = 0.0; p.power = 0.9; sun.directional_shadow_max_distance = 200.0
+	if t >= float(OVER[kind]):   # it goes over
+		var g: Array = PASS[kind]; var z: float = g[1] * (t - float(OVER[kind]) - g[0]); var near := Vector2(46.0, g[2]).length(); f = Transform3D(Basis(Vector3.FORWARD, 0.10 * smoothstep(-300.0, 500.0, z)) * Basis(Vector3.RIGHT, -0.02), Vector3(-46.0, g[2], z)); e = Vector3(0.0, 1.7, 0.0); o = f * Vector3(0.0, 0.2, 0.0)
+		mm = g[3] * pow(maxf(e.distance_to(o), near) / near, 0.66); p.gear = 0.0; p.ail = 0.0; p.power = 0.9; sun.directional_shadow_max_distance = 200.0
 	for i in rounds.size():
-		var s := t - GO - GAP * i; p.gone[i] = s >= 0.0; rounds[i].root.visible = s >= 0.0 and s < 3.0
+		var s := t - GO - GAP * i; p.gone[i] = s >= 0.0 and t < float(OVER[kind]); rounds[i].root.visible = s >= 0.0 and s < 3.0
 		if s >= 0.0: var q := maxf(s - 0.28, 0.0); rounds[i].root.transform = f * p.hung(i) * Transform3D(Basis(Vector3.RIGHT, 0.02 * smoothstep(0.0, 1.0, s)), Vector3(0.0, -4.9 * minf(s, 0.28) * minf(s, 0.28) - 1.6 * q, 48.0 * q * q)); rounds[i].burn(smoothstep(0.22, 0.36, s))
 	p.root.transform = f; p.pose(); cam.fov = rad_to_deg(2.0 * atan(18.0 / mm)); cam.look_at_from_position(e, o, Vector3.UP)
 
 func listen(t: float, dt: float) -> void:   # (a voice of its own to each of the three: it does not fly from one to the next)
-	var k := 0 if t < UP[0] else (1 if t < OVER else 2)
-	if k != part: part = k; voice = JetVoice.new(0)
-	Snd.listener = cam.global_position; Snd.listener_yaw = cam.rotation.y; voice.fly(dt, plane.root.global_transform, plane.power, smoothstep(0.0, 0.8, t) * (1.0 - smoothstep(24.0, 24.5, t)))
+	var k := 0 if t < UP[kind] else (1 if t < float(OVER[kind]) else 2); var end := float(args.film) / 24.0; var on := plane.power if kind == SaetbyolArt.S4 or k > 0 else 0.8 * smoothstep(0.5, 3.4, t)   # (the second's propeller is heard to start)
+	if k != part: part = k; voice = JetVoice.new(0, ["s4", "s9"][kind])
+	Snd.listener = cam.global_position; Snd.listener_yaw = cam.rotation.y; voice.fly(dt, plane.root.global_transform, on, smoothstep(0.0, 0.8, t) * (1.0 - smoothstep(end - 0.5, end, t)))

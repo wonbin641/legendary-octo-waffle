@@ -1,17 +1,18 @@
-"""두 군인이 걸친 것: 깃, 조끼의 띠와 주머니, 방탄모, 턱끈, 안경, 장갑, 시계, 군화, 무전기, 쌍안경.
+"""두 군인이 걸친 것: 깃, 조끼의 띠와 주머니, 방탄모, 턱끈, 안경, 장갑, 시계, 군화, 무전기, 쌍안경(흰 마스크는 mask.py).
 
 모양은 모두 쉬는 자세의 몸에 맞춰 짓고, 단단한 것은 뼈 하나를 따라, 옷에 붙은 것은 주름 잡힌 옷의 겉을 따라 옮깁니다.
 그래서 자세(aim, radio, look)가 달라도 점과 면의 차례가 같습니다."""
 import math
 import os
 import numpy as np
-from scipy.ndimage import gaussian_filter1d
+from scipy.ndimage import gaussian_filter1d, maximum_filter1d
 from scipy.spatial import cKDTree
 import cloth
 import flat
 import form
 import hands
 import man
+import mask
 import poses
 import uniform
 from cloth import Cloth, vnormals
@@ -160,6 +161,7 @@ class Dress:
             s.cov[n] = Cover(c['V'], c['F'], x, c['W'], 3 if n == 'vest' else 0)
         s.cov['soft'] = Cover(s.cov['vest'].V, s.cov['vest'].F, s.cov['vest'].x, s.cov['vest'].W, 14)
         s.eye = (s.m.H[s.m.i['eye.L']] + s.m.H[s.m.i['eye.R']]) / 2
+        s.face = Cover(s.V, cloth.tris(s.bodyF), s.V, s.X)          # (쉬는 자세의 살갗)
 
     # ------------------------------------------------------------ 담기
     def put(s, co, F, mat, W, smooth=40, tag='', share=None, uvc=None):
@@ -567,27 +569,26 @@ def helmet(D):
         rr = gaussian_filter1d(np.interp(tt, np.r_[an[o] - 2 * np.pi, an[o], an[o] + 2 * np.pi], ra[o].tolist() * 3), 3, mode='wrap') + g
         rows.append(np.stack([np.sin(tt) * rr, np.full(nt, e[1] + dy), zc + np.cos(tt) * rr], 1))
     D.rigid(loft(rows[::-1], caps=False, smooth=50), 'head', 'lining', 'sweat')
-    # 턱끈: 양쪽 귀 앞에서 턱 밑으로
-    f_ = np.unique(D.bodyF)
-    head = Cover(D.V, cloth.tris(D.bodyF), D.V, D.X)
+    # 턱끈: 양쪽 귀 앞에서 턱 밑으로(한 줄), 귀 뒤에서 그 줄로(양쪽에 하나씩). 마스크가 있는 곳은 그 위로
+    head = D.face
+    g = lambda q, sx: np.array([[sx * x, e[1] + y, z] for x, y, z in q])
+    f_ = [(0.088, 0.000, 0.060), (0.080, -0.030, 0.066), (0.070, -0.060, 0.076), (0.056, -0.090, 0.092), (0.034, -0.116, 0.112), (0.012, -0.128, 0.124), (0.0, -0.130, 0.126)]
+    r_ = [(0.092, -0.012, -0.020), (0.082, -0.040, 0.006), (0.074, -0.060, 0.040), (0.069, -0.064, 0.074)]
+    for path, w, both in ((np.vstack([g(f_, 1), g(f_[-2::-1], -1)]), 0.0185, True), (g(r_, 1), 0.0170, False), (g(r_, -1), 0.0170, False)):
+        P = spline(path, 0.006)
+        t_, b_ = head.bary(P)
+        q = (D.V[t_] * b_[..., None]).sum(1)
+        n = (head.nr[t_] * b_[..., None]).sum(1)
+        n /= np.linalg.norm(n, axis=1, keepdims=True)
+        q = q + n * (0.0026 + gaussian_filter1d(maximum_filter1d(mask.over(D, q, n), 3), 1.5, mode='nearest'))[:, None]
+        u = np.linspace(0, 1, len(q))
+        keep = (np.minimum(u, 1 - u) * 2 if both else u) < 0.12     # 위쪽은 방탄모 속으로
+        q = np.where(keep[:, None], P, q)
+        for j in range(3):
+            q[:, j] = gaussian_filter1d(q[:, j], 1.6, mode='nearest')
+            n[:, j] = gaussian_filter1d(n[:, j], 2.5, mode='nearest')
+        D.skin(ribbon(q, n, w, 0.0016), 'strap', np.repeat(mask.follow(D, P), 6, 0), 'chin')
     for sx in (1, -1):
-        g = lambda q: np.array([[sx * x, e[1] + y, z] for x, y, z in q])
-        front = g([(0.088, 0.000, 0.060), (0.080, -0.030, 0.066), (0.070, -0.060, 0.076), (0.056, -0.090, 0.092), (0.034, -0.116, 0.112), (0.012, -0.128, 0.124), (0.0, -0.130, 0.126)]) * [1, 1, 1]
-        rear = g([(0.092, -0.012, -0.020), (0.082, -0.040, 0.006), (0.074, -0.060, 0.040), (0.069, -0.064, 0.074)])
-        for path, w in ((front, 0.0185), (rear, 0.0170)):
-            P = spline(path, 0.006)
-            t_, b_ = head.bary(P)
-            q = (D.V[t_] * b_[..., None]).sum(1)
-            n = (head.nr[t_] * b_[..., None]).sum(1)
-            n /= np.linalg.norm(n, axis=1, keepdims=True)
-            q = q + n * 0.0026
-            far = np.linalg.norm(q - P, axis=1)
-            keep = np.linspace(0, 1, len(q)) < 0.12         # 위쪽은 방탄모 속으로
-            q = np.where(keep[:, None], P, q)
-            for j in range(3):
-                q[:, j] = gaussian_filter1d(q[:, j], 1.6, mode='nearest')
-                n[:, j] = gaussian_filter1d(n[:, j], 2.5, mode='nearest')
-            D.rigid(ribbon(q, n, w, 0.0016), 'head', 'strap', 'chin')
         # 귀 밑의 천 조각과 놋쇠 똑딱이
         i = np.array([[sx * 0.0745, e[1] - 0.056, 0.060]])
         t_, b_ = head.bary(i)
@@ -1105,7 +1106,7 @@ def binoculars():
         # 눈을 대는 고무와 맞추는 고리
         b.add(lathe([(0.0165, 0.0), (0.0200, 0.0004), (0.0208, 0.0030), (0.0200, 0.0100), (0.0186, 0.0130), (0.0186, 0.0160), (0.0150, 0.0160), (0.0140, 0.0100), (0.0140, 0.0040), (0.0165, 0.0)], 40).at(x, 0, 0), 'rubber')
         b.add(prism([((0.0190 - 0.0007 * (i % 2)) * math.cos(i * math.pi / 24), (0.0190 - 0.0007 * (i % 2)) * math.sin(i * math.pi / 24)) for i in range(48)], 0.0100, b=0.0008, axis='z').at(x, 0, 0.0215), 'olive')
-        b.add(lathe([(0, 0.0065), (0.0100, 0.0060), (0.0141, 0.0050)], 30, smooth=80).at(x, 0, 0), 'lens')
+        b.add(lathe([(0, 0.0065), (0.0100, 0.0060), (0.0141, 0.0050)], 30, smooth=80).at(x, 0, 0), 'lens')        # (눈 쪽을 봄)
         # 프리즘 집: 옆으로 볼록한 몸
         P = round2([(sx * 0.0120, -0.0205), (sx * 0.0560, -0.0255), (sx * 0.0745, -0.0150), (sx * 0.0745, 0.0150), (sx * 0.0560, 0.0255), (sx * 0.0120, 0.0205)][:: sx], 0.0090, 4)
         b.add(prism(P, 0.0500, b=0.0050, seg=2, axis='z').at(0, 0, 0.0510), 'olive')
@@ -1113,7 +1114,7 @@ def binoculars():
         # 대물 통: 앞으로 갈수록 굵음
         o = sx * 0.0430
         b.add(lathe([(0.0240, 0.0720), (0.0265, 0.0760), (0.0275, 0.0800), (0.0275, 0.1080), (0.0300, 0.1130), (0.0308, 0.1160), (0.0308, 0.1330), (0.0296, 0.1350), (0.0272, 0.1350), (0.0262, 0.1300), (0.0258, 0.1180)], 48).at(o, 0, 0), 'olive')
-        b.add(lathe([(0, 0.1215), (0.0140, 0.1208), (0.0260, 0.1190)], 40, smooth=80).at(o, 0, 0), 'lens')
+        b.add(lathe([(0.0260, 0.1190), (0.0140, 0.1208), (0, 0.1215)], 40, smooth=80).at(o, 0, 0), 'lens')        # (앞을 봄)
         for i in range(9):                    # 고무의 미끄럼 막는 골
             a = math.radians(-60 + i * 15)
             b.add(box(0.0016, 0.0024, 0.0200, 0.0005).at(0, 0, 0).rot('z', math.degrees(-a) if sx > 0 else math.degrees(a)).at(o + sx * 0.0277 * math.cos(a), 0.0277 * math.sin(a), 0.0940), 'olive', share='rib')
@@ -1208,6 +1209,7 @@ def build(name):
     vest(D)
     collar(D)
     patches(D)
+    mask.wear(D)
     helmet(D)
     boots(D)
     watch(D)

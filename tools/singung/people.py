@@ -29,7 +29,7 @@ SIZE, SKIN = 2048, 1536
 RAYS = 64
 SIDE = ['clavicle', 'shoulder01', 'upperarm01', 'upperarm02', 'lowerarm01', 'lowerarm02', 'wrist', 'upperleg01', 'upperleg02', 'lowerleg01', 'lowerleg02', 'foot']
 BONES = ['root', 'spine05', 'spine04', 'spine03', 'spine02', 'spine01', 'neck01', 'neck02', 'neck03', 'head', 'jaw', 'eye.L', 'eye.R', 'orbicularis03.L', 'orbicularis03.R', 'orbicularis04.L', 'orbicularis04.R'] + [b + e for e in ('.L', '.R') for b in SIDE] + ['radio', 'bino']
-MATS = ['camo', 'webcamo', 'web', 'strap', 'mesh', 'shirt', 'lining', 'zip', 'red', 'leather', 'sole', 'lace', 'rubber', 'glove', 'glove2', 'plastic', 'black', 'steel_dark', 'steel', 'brass', 'snap', 'blue', 'white', 'olive', 'lcd', 'lens', 'glass', 'frame', 'lash', 'skin', 'eye']
+MATS = ['camo', 'webcamo', 'web', 'strap', 'mesh', 'shirt', 'lining', 'zip', 'red', 'leather', 'sole', 'lace', 'rubber', 'glove', 'glove2', 'plastic', 'black', 'steel_dark', 'steel', 'brass', 'snap', 'blue', 'white', 'olive', 'lcd', 'lens', 'glass', 'frame', 'lash', 'skin', 'eye', 'mask']
 WHO = {'gunner': ('aim',), 'helper': ('radio', 'look')}
 
 
@@ -119,7 +119,11 @@ def step_mesh(who, O):
     it = [dict(p=i['p'], mat=i['mat'], bone='base', share=None, tag=i['tag'], uv=None) for i in D.items]
     g = mesh.triangulate(it)
     f0 = [i['p'].faces[0] for i in it]
+    made = [i['p'].faces for i in it]
     n = mesh.orient(it, g)
+    for i, f in zip(it, made):                 # 무전기와 쌍안경은 지을 때부터 안팎이 맞음(통 속에 들어앉은 유리는 밖이 잘 안 보여 거꾸로 뒤집히곤 했음)
+        if i['tag'] in ('radio', 'bino'):
+            i['p'].faces = f
     if n:
         for a, i, f in zip(D.items, it, f0):
             if i['p'].faces[0] != f and a.get('uvc') is not None:
@@ -179,7 +183,7 @@ def step_mesh(who, O):
     # 광선이 드물어 놓친 틈(목깃 속, 주머니 밑): 보이는 세모에 닿은 세모를 네 겹 더 남김. 목깃과 속옷은 모두
     tg = np.array([i['tag'] for i in D.items])[piece]
     ok |= np.isin(tg, ['collar', 'shirt'])
-    ring = np.isin(tg, ['jacket', 'trousers', 'vest', 'face', 'hand', 'pouch', 'flap', 'glove', 'cuff', 'glovecuff', 'helmet', 'strap', 'chin'])
+    ring = np.isin(tg, ['jacket', 'trousers', 'vest', 'face', 'hand', 'pouch', 'flap', 'glove', 'cuff', 'glovecuff', 'helmet', 'strap', 'chin', 'mask', 'loop'])
     for _ in range(4):
         v = np.zeros(len(co), bool)
         v[tri[ok]] = True
@@ -310,7 +314,7 @@ def step_bake(who, O):
 
 
 # ================================================================ 4. 칠
-SEWN = {'jacket': (0.0024, 0.0082), 'trousers': (0.0024, 0.0082), 'collar': (0.0050,), 'armpocket': (0.0022, 0.0075), 'armflap': (0.0030,), 'cuff': (0.0030, 0.0085), 'elbow': (0.0026, 0.0080), 'cargo': (0.0022, 0.0078), 'cargoflap': (0.0032, 0.0085), 'knee': (0.0026, 0.0080), 'helmet': (0.0030,), 'vest': ()}
+SEWN = {'jacket': (0.0024, 0.0082), 'trousers': (0.0024, 0.0082), 'collar': (0.0050,), 'armpocket': (0.0022, 0.0075), 'armflap': (0.0030,), 'cuff': (0.0030, 0.0085), 'elbow': (0.0026, 0.0080), 'cargo': (0.0022, 0.0078), 'cargoflap': (0.0032, 0.0085), 'knee': (0.0026, 0.0080), 'helmet': (0.0030,), 'vest': (), 'mask': (0.0021,)}
 
 
 def rim_points(full, fulluv, g):
@@ -400,9 +404,9 @@ def step_paint(who, O):
     tg = tag[t]
     uv = np.einsum('nk,nkc->nc', w, m['uv'][t])
     h = np.zeros(len(m['co']))
-    soft = np.isin(m['tag'][m['fullpiece']], ['jacket', 'trousers', 'vest', 'collar', 'cuff', 'elbow', 'knee', 'cargo', 'cargoflap', 'armpocket', 'armflap', 'pouch', 'flap', 'glove', 'boot'])
+    soft = np.isin(m['tag'][m['fullpiece']], ['jacket', 'trousers', 'vest', 'collar', 'cuff', 'elbow', 'knee', 'cargo', 'cargoflap', 'armpocket', 'armflap', 'pouch', 'flap', 'glove', 'boot', 'mask'])
     h = bends(m['co'], m['full'][soft])
-    curv = np.einsum('nk,nk->n', w, h[tri[t]]) * np.isin(tg, ['jacket', 'trousers', 'vest', 'collar', 'cuff', 'elbow', 'knee', 'cargo', 'cargoflap', 'armpocket', 'armflap', 'pouch', 'flap', 'glove', 'boot'])
+    curv = np.einsum('nk,nk->n', w, h[tri[t]]) * np.isin(tg, ['jacket', 'trousers', 'vest', 'collar', 'cuff', 'elbow', 'knee', 'cargo', 'cargoflap', 'armpocket', 'armflap', 'pouch', 'flap', 'glove', 'boot', 'mask'])
     wear = np.tanh(curv / 60.0)
     lit = 0.10 * wear * (wear > 0) + 0.16 * wear * (wear < 0) + 0.09 * (rough(r + 1, 0.16) - 0.5) + 0.05 * (rough(r + 2, 0.045) - 0.5)
     lit -= 0.16 * (1 - ao[:, 1])
@@ -426,7 +430,7 @@ def step_paint(who, O):
         for x in rows:
             on = np.clip((np.abs(((s / 0.0034) % 1) - 0.42) < 0.32).astype(float), 0, 1)
             v += np.exp(-((d - x) / 0.00055) ** 2) * (0.13 * on - 0.13)
-        lit[j] += v
+        lit[j] += v * (0.45 if nm == 'mask' else 1.0)                # (흰 마스크의 눌러 붙인 줄은 옅게)
     boot = np.isin(tg, ['boot'])
     lit += boot * (0.30 * np.clip(rough(r * [1, 0.45, 1], 0.007) - 0.62, 0, 1) * ramp(r[:, 2], 0.10, 0.17))      # 코의 긁힌 자국
     du = dusty(tg, r, N, 0)
