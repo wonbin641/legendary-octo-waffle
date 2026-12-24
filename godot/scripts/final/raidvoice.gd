@@ -20,6 +20,17 @@ static func ear(p: Vector3, near := 40.0, slope := 0.75) -> Vector3:
 	var to := p - Snd.listener; var d := to.length(); if d < 0.5: return p
 	var k := pow(minf(1.0, near / d), slope); return Snd.listener + to / d * minf(d, maxf(0.0, (1.6 / maxf(k, 0.041) - 1.0) / 0.09))
 
+## everything of the fight's read in before it (on the web each sound is made the browser's own as well: the first of a kind would
+## hold the picture up)
+const FIGHT := ["f1_gun", "f1_gun_end", "f1_spin", "f1_belt", "f1_ready", "f1_hot", "f1_boom", "f1_far", "f1_burst", "f1_clank", "f1_theirs", "f1_launch", "f1_chute", "f1_radio", "f1_klaxon", "f1_siren", "f1_drop"]
+func warm() -> void:
+	var loops: Array = ["f1_buzz", "drone_hum"]
+	for k: String in BIG: loops.append_array(JetVoice.KINDS[BIG[k]].loops)
+	Snd.rounds_ready(loops)
+	for n: String in FIGHT:
+		for st: AudioStream in Snd.takes(n):
+			if OS.has_feature("web") and not AudioServer.is_stream_registered_as_sample(st): AudioServer.register_stream_as_sample(st)
+
 ## something out there: heard when its sound has come so far
 func far(name: String, gain: float, at: Vector3) -> void:
 	var wait := minf(at.distance_to(Snd.listener) / SOUND, LATE)

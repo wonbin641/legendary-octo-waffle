@@ -117,7 +117,7 @@ func _shot(late: float) -> void:
 	var s := SPREAD; var d := (e + way() * far - m).normalized(); d = (d + Vector3(R.randfn(0.0, s), R.randfn(0.0, s), R.randfn(0.0, s)) * 0.6).normalized()
 	ro[_i] = m; rd[_i] = d; rt[_i] = now - late; rg[_i] = INF if d.y >= -0.001 else (0.2 - m.y) / d.y / V
 	tr.set_instance_transform(_i, Transform3D(Basis(d, Vector3(rt[_i], minf(LIFE, rg[_i]), V), Vector3(26.0, 0.055, 1.0 if _i % 3 == 0 else 0.0)), m)); _i = (_i + 1) % N; _jolt = 0.030
-	var little: bool = bool(Store.settings.get("flashLess", false)); ab.boom.glow_at(m + d * 0.5, Vector3.ZERO, 0.055, randf_range(0.8, 1.35) * (0.6 if little else 1.0), 0.4, AirBoom.FLASH)
+	var little: bool = bool(Store.settings.get("flashLess", false)); ab.boom.glow_at(m + d * 0.5, Vector3.ZERO, 0.045, randf_range(0.36, 0.62) * (0.6 if little else 1.0), 0.4, AirBoom.FLASH)
 	if _i % 3 == 0: ab.boom.soft_at(m + d * 0.8, d * 9.0 + Vector3(0, 0.6, 0), randf_range(0.6, 1.1), 0.30, 3.2, AirBoom.FLAK)
 	player.shake = maxf(player.shake, 0.050 * (1.0 - 0.45 * zoom)); player.recoil_pitch = minf(player.recoil_pitch + 0.0011, 0.010)
 

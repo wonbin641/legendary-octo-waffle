@@ -102,6 +102,20 @@ func clear() -> void:
 	if shot != null: shot.root.queue_free(); shot = null
 	for k: String in crowds: crowds[k].begin(); crowds[k].end()
 
+## what the fight shows for the first time in its middle, drawn once now where nobody sees it (Fx.unseen), and what it is heard
+## with read in: no picture and no shader has to be made ready as the first AN-2 comes over
+func warm() -> Array:
+	var what: Array = []; var out: Array = []; voice.warm()
+	for k: String in spares:
+		if spares[k].is_empty(): continue
+		var r = spares[k][0]
+		for m: MeshInstance3D in [r.mi, r.stand, r.whirl] + ([r.panes] if k == "an2" else []): what.push_back([m.mesh, m, m.layers])
+	what.append_array([[SaetbyolArt.round_mesh(), spares.s9[0].mi, spares.s9[0].mi.layers], [SingungArt.round_mesh(), ab.crew.mi, ab.crew.mi.layers]]); out = RhinoArt.tiny(what)
+	for k: String in crowds:      # (the swarms: one of each, too small to see)
+		var c: RaidArt.Crowd = crowds[k]; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = c.mm.use_custom_data; mm.mesh = c.mm.mesh; mm.instance_count = 1; mm.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3.ZERO))
+		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = c.mi.material_override; mi.layers = c.mi.layers; mi.custom_aabb = AABB(Vector3.ONE * -3000.0, Vector3.ONE * 6000.0); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; out.push_back(mi)
+	return out
+
 func bearing(deg: float) -> Vector3: return AirbaseArt.A(0, -1).rotated(Vector3.UP, -deg_to_rad(deg))
 static func facing(d: Vector3, roll := 0.0) -> Basis:
 	var z := d.normalized(); var x := Vector3.UP.cross(z); if x.length_squared() < 1e-6: x = Vector3.RIGHT

@@ -224,6 +224,7 @@ func begin(stage_: int) -> void:
 	if enemies.colossus != null: tiny.append_array(enemies.colossus.warm())   # (2-2's giant: his other meshes, the road's wave and what he breaks, 1.102.0)
 	if enemies.list.any(func(e: Enemies.Foe) -> bool: return Blood.of(e)):   # (1.99.0: and their blood, not at the first shot)
 		var b := fx.blood_ready(enemies); b.stage(world.lab != null, Safari.WATER if world.safari != null else null); tiny.append_array(b.warm())
+	if world.airbase != null: tiny.append_array(world.airbase.raid.warm())   # (최종장1: the AN-2, the big drones, their missiles and the swarms, (다음 버전))
 	if not tiny.is_empty(): fx.unseen(tiny)
 	if world.village != null: world.village.drop_ghosts()   # (stage 2: the crates out in the village only kept the zombies where the browser game puts them)
 	if stage == Store.ST_ARMED:

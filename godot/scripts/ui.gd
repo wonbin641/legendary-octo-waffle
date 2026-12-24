@@ -3400,7 +3400,7 @@ func _build_over() -> void:
 	ov.tip = lbl("", f_body, 13, INK, true); ov.tip.visible = false; body.add_child(ov.tip)   # (a fall: what to try next, 1.74.0)
 	var grid := GridContainer.new(); grid.columns = 5 if size.x >= 560 else 2; grid.add_theme_constant_override("h_separation", 18); grid.add_theme_constant_override("v_separation", 8); body.add_child(grid); ov.grid = grid
 	for k in [["kills", "처치"], ["earn", "번 돈"], ["hs", "헤드샷"], ["acc", "명중률"], ["time", "시간"]]:
-		var v := vbox(0); v.add_child(lbl(k[1], f_mono, 11, STEEL)); ov[k[0]] = lbl("0", f_bold, 20, INK); v.add_child(ov[k[0]]); grid.add_child(v)
+		var v := vbox(0); ov[k[0] + "_n"] = lbl(k[1], f_mono, 11, STEEL); v.add_child(ov[k[0] + "_n"]); ov[k[0]] = lbl("0", f_bold, 20, INK); v.add_child(ov[k[0]]); grid.add_child(v)
 	ov.best = lbl("", f_body, 13, STEEL, true); body.add_child(ov.best)
 	ov.loot = lbl("", f_body, 13, Color("f2c14e"), true); ov.loot.visible = false; body.add_child(ov.loot)   # (6-A: what the raid won gave)
 	ov.recs = vbox(0); ov.recs.visible = false; cols.add_child(ov.recs)   # (a clear's records, 1.93.0: _over_recs)
@@ -3439,7 +3439,8 @@ func show_result(kind: String) -> void:
 	# 1.74.0 (the skill's 6 and 9c): the numbers count up from nothing and land with a pop, a tick as they go; a time beaten has
 	# its own sound as they land; a fall says what to try next (fail_tip). (A clear's three stars, 1.74.0, are gone: the owner had
 	# them taken out in 1.78.1, never having asked for them)
-	_count_from_zero([[ov.earn, int(st.earned), func(v: int) -> String: return Store.won(v)], [ov.hs, int(st.heads), func(v: int) -> String: return str(v)],
+	var raid: AirRaid = game.world.airbase.raid if game.world.airbase != null else null; (ov.hs_n as Label).text = "헤드샷" if raid == null else "기지 방어도"   # (최종장1: how much of the base is left, (다음 버전))
+	_count_from_zero([[ov.earn, int(st.earned), func(v: int) -> String: return Store.won(v)], [ov.hs, int(st.heads) if raid == null else ceili(raid.guard), func(v: int) -> String: return str(v)],
 		[ov.acc, roundi(100.0 * st.hits / st.shots) if st.shots > 0 else 0, func(v: int) -> String: return "%d%%" % v]])
 	if clear_ and bool(st.get("record", false)): _record_due = RECORD_AT
 	else: _record_due = -1.0

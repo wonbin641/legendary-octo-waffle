@@ -34,3 +34,5 @@
 !art/singung/*.import
 # (1.103.0) and stage 3's lion's four
 !art/lion/*.import
+# (다음 버전) and the final chapter's air base's three (the sky, the sea and the trees)
+!art/airbase/*.import

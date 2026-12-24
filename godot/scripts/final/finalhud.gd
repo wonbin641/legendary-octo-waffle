@@ -8,7 +8,7 @@ extends RefCounted
 
 const COL := {"dart": Color("ff8a3a"), "cross": Color("ff8a3a"), "hexa": Color("ffd23a"), "an2": Color("9be88f"), "man": Color("9be88f"), "s9": Color("ff5260"), "msl": Color("ff3040"), "s4": Color("c58bff")}
 const LEAD := Color("ffe14a"); const RADAR := 1350.0      # the mark's yellow; how far the radar sees
-var guard_f := 1.0                                         # the red behind the base's bar, catching up
+var _seen := 0.0; var guard_f := 1.0                       # the red behind the base's bar, catching up
 
 static func col(kind: String) -> Color: return COL.get(kind, Color.WHITE)
 static func far(d: float) -> String: return "%d" % (roundi(d / 10.0) * 10) if d < 1000.0 else "%.1fkm" % (d / 1000.0)
@@ -45,7 +45,7 @@ func sight(H: Hud, ci, s: Vector2, c: Vector2, touch: bool) -> void:
 		if o.heavy:
 			var bw := maxf(52.0, r * 1.7); var bar := Rect2(p.x - bw / 2.0, p.y - r - 9.0, bw, 4.0); ci.draw_rect(bar.grow(1.0), Color(0, 0, 0, 0.55)); ci.draw_rect(Rect2(bar.position, Vector2(bw * clampf(o.hp / o.top, 0.0, 1.0), 4.0)), k)
 			H._t(ci, m.f_bold, str(o.K.name) + " " + far(d), p.x, bar.position.y - fs - 5.0, fs, Color(k, 0.95), "center")
-		elif (near or harm) and o.kind != "man" and said < 8: said += 1; H._t(ci, f, far(d), p.x, p.y + r + 3.0, fs - 1, Color(k, a), "center")
+		elif (near or harm) and o.kind != "man" and said < 8: said += 1; H._t(ci, f, far(d), p.x, p.y + r + 3.0, 11, Color(k, a), "center")
 	_edges(H, ci, s, c, pop, pl, touch, t)
 	# the yellow mark and the thread to whose it is; the gun's own mark, gone over the crosshair when it has caught up with you
 	if seat.lead_on != null and seat.lead_on.live:
@@ -110,7 +110,7 @@ func _box(H: Hud, ci, r: Rect2, raid: AirRaid, g: Game, touch: bool) -> float:
 	while name.length() > 3 and H._w(m.f_bold, name, fs) > w - rw - 10.0: name = name.left(-1)
 	H._t(ci, m.f_bold, name if name == str(W.name) else name.strip_edges() + "…", x, y, fs, Hud.SODIUM, "left", false)
 	var f := clampf(raid.guard / AirRaid.GUARD, 0.0, 1.0); var ly := y + 21.0; var lw := H._t(ci, m.f_mono, "기지", x, ly, 11, Hud.STEEL, "left", false); var num := str(ceili(raid.guard)); var nw := H._w(m.f_mono, num, 18); H._t(ci, m.f_mono, num, r.end.x - 10.0, ly - 4.0, 18, Hud.life_color(f).lerp(Color.WHITE, al * 0.5), "right", false)
-	var bar := Rect2(x + lw + 8.0, ly + 3.0, w - lw - nw - 18.0, 9.0); guard_f = f if f > guard_f else move_toward(guard_f, f, 0.004); ci.draw_rect(bar, Color(Hud.INK, 0.14)); ci.draw_rect(Rect2(bar.position, Vector2(bar.size.x * guard_f, bar.size.y)), Color(Hud.ALARM, 0.55)); ci.draw_rect(Rect2(bar.position, Vector2(bar.size.x * f, bar.size.y)), Hud.life_color(f)); ci.draw_rect(bar, Hud.LINE, false, 1.0)
+	var bar := Rect2(x + lw + 8.0, ly + 3.0, w - lw - nw - 18.0, 9.0); var dt: float = clampf(m.time - _seen, 0.0, 0.1); _seen = m.time; guard_f = f if f > guard_f else move_toward(guard_f, f, 0.24 * dt); ci.draw_rect(bar, Color(Hud.INK, 0.14)); ci.draw_rect(Rect2(bar.position, Vector2(bar.size.x * guard_f, bar.size.y)), Color(Hud.ALARM, 0.55)); ci.draw_rect(Rect2(bar.position, Vector2(bar.size.x * f, bar.size.y)), Hud.life_color(f)); ci.draw_rect(bar, Hud.LINE, false, 1.0)
 	var n := AirRaid.WAVES.size(); var cw := (w - 4.0 * (n - 1)) / n      # the five waves as five cells along the bottom
 	for i in n: ci.draw_rect(Rect2(x + i * (cw + 4.0), r.end.y - 9.0, cw, 3.0), Hud.SODIUM if i < raid.wave else (Color(Hud.SODIUM, 0.35 + 0.35 * sin(m.time * 4.0) * (0.0 if H.calm() else 1.0) + 0.15) if i == raid.wave else Color(Hud.INK, 0.18)))
 	for p: Array in H.pops: var k: float = p[1] / 1.2; H._t(ci, m.f_mono, p[0], r.end.x - 4.0, r.end.y + 6.0 + 24.0 * k, 13, Color(Hud.SODIUM, 1.0 - k), "right")

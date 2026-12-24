@@ -64,7 +64,9 @@ func _film(out: String) -> void:
 	while main.state == "cutscene" and not want.is_empty():
 		var q := Time.get_ticks_usec(); main._cut_step(1.0 / 30.0); main.cut.tick_fade(1.0 / 30.0); var ms := (Time.get_ticks_usec() - q) / 1000.0; var f: FinalFilm = main.cut.final_film
 		if f == null: continue
-		if f.shot >= 0: worst = maxf(worst, ms); all += ms; n += 1
+		if f.shot >= 0:
+			worst = maxf(worst, ms); all += ms; n += 1
+			if ms > 5.0: print("  %.2f s: %.1f ms" % [f.t, ms])
 		else: await get_tree().process_frame
 		if f.t < float(want[0]): continue
 		if args.has("nogun"): var ab: Airbase = main.world.airbase; ab.gun.root.visible = false; _hide([ab.crew.mi, ab.crew.stand, ab.crew.under, ab.crew.gunner.mi, ab.crew.gunner.stand])
