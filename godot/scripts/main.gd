@@ -1671,8 +1671,9 @@ func _process(delta: float) -> void:
 		time += dt; menu_t += dt * 0.04
 		# behind the menu the camera circles the yard; behind the 초기화면 it stands before the crane (title_view: 1.75.0), and
 		# between the two it glides (CAM_GLIDE; at once with 움직임 줄이기)
-		var orbit := 58.0 if world.toy else 42.0; var oh := 34.0 if world.toy else 16.0   # the toy room is seen from higher up
-		var circle := Transform3D(Basis.IDENTITY, Vector3(cos(menu_t) * orbit, oh + sin(menu_t * 2.0) * 2.0, sin(menu_t) * orbit)).looking_at(Vector3(0, 6 if world.toy else 3, 0), Vector3.UP)
+		var orbit := 58.0 if world.toy else (74.0 if world.airbase != null else 42.0); var oh := 34.0 if world.toy or world.airbase != null else 16.0   # the toy room is seen from higher up, the gun's hill of 최종장1 too ((다음 버전))
+		var circle := Transform3D(Basis.IDENTITY, Vector3(cos(menu_t) * orbit, oh + sin(menu_t * 2.0) * 2.0, sin(menu_t) * orbit)).looking_at(Vector3(0, 6 if world.toy else (17 if world.airbase != null else 3), 0), Vector3.UP)
+		if world.airbase != null: world.airbase.idle(dt)   # (what burns goes on burning, (다음 버전))
 		var hook: Vector3 = world.title_hook(); var at_title := (ui.cur == "title" or (ui.cur == "account" and ui.title_login)) and is_finite(hook.x)
 		if at_title != cam_title: cam_title = at_title; cam_from = cam.transform; cam_k = 0.0
 		cam_k = 1.0 if calm_ui else minf(1.0, cam_k + dt / CAM_GLIDE)
