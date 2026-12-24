@@ -78,7 +78,7 @@ func _harness(name: String, ok: bool, info = "") -> void:
 # twice), 6-2 twice, 6-A's raid and its keys, 6-1's battle keys, the keys on your own there (6-1's swap keys until stage 6's law), the toy flamethrower, the toy slingshot's
 # shot, the ruler's swing, falling, the coins' continue screen, stage 6's law from its oath to the elf's scope, what the dwarf's run leaves, and the film 5-2 begins with (1.102.0)
 const PIECES := ["fight 1", "fight 6", "fight 5", "fight 2", "fight 21", "fight 22", "fight 3", "fight 7", "fight 8", "fight 4", "fight 14", "fight 9", "fight 10", "fight 16", "fight 17", "fight 19", "fight 20", "fight 25",
-	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "cplain elf 700 end", "cplain dwarf 260 part", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "lonekeys", "third 1", "third 2", "third 4", "third 9", "view3 camera", "view3 hands", "view3 keys", "view3 places", "flame", "sling", "ruler", "death", "coin", "sink", "law", "forge", "giant"]
+	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "cplain elf 700 end", "cplain dwarf 260 part", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "lonekeys", "third 1", "third 2", "third 4", "third 9", "view3 camera", "view3 hands", "view3 keys", "view3 places", "flame", "sling", "ruler", "death", "coin", "sink", "law", "forge", "giant", "roster"]
 const FINAL_PIECES := ["flame", "sling", "keys"]   # those with a final check in them (final_check): all that the final test plays
 # a piece's seed, where it is not the usual one (7000 + the stage; 7300 + the mode; 7400 + the people) but that plus this.
 # Each piece is the same fight on every run and every computer, but how well the bot does is luck: measured over ten seeds,
@@ -126,6 +126,7 @@ func _ready() -> void:
 		"sink": _sink()
 		"law": _law_run()
 		"forge": _forge_run()
+		"roster": _roster_keys()
 		"giant": _giant_film()
 		_: _tell("a piece called " + one, false)
 	var v: Array = watch.verdicts(told + left)
@@ -447,6 +448,25 @@ func _raid_keys() -> void:
 	_fire(false); _let_go(); on.push_back(p[3].ammo == ammo and rm.me == me and not me.alive)
 	check("...down for good, the same keys look on with those still standing: Tab the next, 4 that one (1, yourself, nobody), the camera at his eyes; the trigger is not his, and you are still who you were",
 		on.all(func(q): return q), on)
+	main.command("menu")
+
+## stage 8's roster through the game's own keys ((다음 버전), KoreaUi): T with nobody in the sights leaves the fight as it is; with a
+## soldier in them it stops the fight on that soldier's story, and T, Esc or 닫기 goes back to it; from the pause Esc goes to the pause
+func _roster_keys() -> void:
+	main.command("start 25"); main.tick(DT); var K: KoreaUi = main.ui.korea_ui; var cam: Camera3D = main.cam; var e = main.enemies.list[30]
+	for f in main.enemies.list: f.pos.x += 500.0
+	_tap(KEY_T); var none := [main.state, main.ui.cur]; var got := []
+	for k in [KEY_T, KEY_ESCAPE, KEY_NONE]:
+		var p := cam.global_position - cam.global_basis.z * 8.0; e.pos = Vector3(p.x, p.y - 1.2, p.z); var t: float = main.game.stats.time
+		_tap(KEY_T); got.append_array([main.state, main.ui.cur, is_same(Soldiers.all()[K.at], e.who)])
+		for i in 5: main._process(DT)   # (as the frames go: the pause is kept there)
+		got.push_back(main.game.stats.time == t)
+		if k == KEY_NONE: K.close()
+		else: _tap(k)
+		got.append_array([main.state, main.ui.cur])
+	_tap(KEY_ESCAPE); K.open(); var from := [main.state, main.ui.cur]; _tap(KEY_ESCAPE); from.append_array([main.state, main.ui.cur])
+	check("T in stage 8 opens the roster on the soldier in the sights, the fight stopped under it, and T, Esc and the button go back to the fight; nobody in them, nothing; opened from the pause, Esc goes back to the pause",
+		none == ["playing", ""] and got == ["paused", "roster", true, true, "playing", "", "paused", "roster", true, true, "playing", "", "paused", "roster", true, true, "playing", ""] and from == ["paused", "roster", "paused", "pause"], [none, got, from])
 	main.command("menu")
 
 ## on your own in stage 6 through the game's own keys (단독 모드, stage 6's law, 1.101.0): the people picked, one of its

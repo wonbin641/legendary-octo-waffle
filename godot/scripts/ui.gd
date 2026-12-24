@@ -84,6 +84,10 @@ var law_ui: LawUi = null:   # stage 6's law: its own screens (1.101.0), there wh
 	get:
 		if law_ui == null: law_ui = LawUi.new(self)
 		return law_ui
+var korea_ui: KoreaUi = null:   # stage 8's roster of the hundred soldiers ((다음 버전)), the same way
+	get:
+		if korea_ui == null: korea_ui = KoreaUi.new(self)
+		return korea_ui
 var ov: Dictionary = {}
 ## 움직임 줄이기 (1.74.0, Main.apply_settings): the windows fade in and out without growing or shrinking, the buttons do not
 ## sink or lift, the result's numbers land without their pop
@@ -181,7 +185,7 @@ func sheet(key: String, title: String, code: String, max_w := 760.0) -> Array:
 func layout() -> void:
 	_layout_maps(); _layout_ask(); _layout_cont()
 	if cur == "over" and ov.has("recs") and ov_most != _over_most(): _over_recs(false)   # (the screen turned or the window sized: as many of the records as it has room for, 1.93.0)
-	_layout_over(); _layout_hero(); law_ui.layout()
+	_layout_over(); _layout_hero(); law_ui.layout(); korea_ui.layout()
 	for key in screens: _size_panel(screens[key])
 	_layout_menu(); _layout_title(); _place_note()
 	if shop_list != null and cur == "shop" and _shop_cols_drawn != shop_cols(): render_shop()   # (the window widened or narrowed past SHOP_WIDE: its rows one or two to a line again)
@@ -219,6 +223,7 @@ func show_screen(key: String) -> void:
 		"hero": render_hero()
 		"oath": law_ui.render()   # (stage 6's law, 1.101.0)
 		"boon": law_ui.render_boon()
+		KoreaUi.KEY: korea_ui.render()   # (stage 8's roster, (다음 버전))
 		"pause": render_pause()
 		"brief": _brief_gear()   # (back from the layout or the shop: the guns to deploy with, the kit, whether 출동 can be pressed)
 		"over": _over_money()    # (back from the shop: the bag as it is now)
@@ -330,7 +335,7 @@ func _input(e: InputEvent) -> void:
 func build() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE   # (already in the tree: the offsets must be set too)
 	tac = TacMap.new(); tac.game = game; tac.f_mono = f_mono; tac.f_bold = f_bold
-	_build_title(); _build_menu(); _build_shop(); _build_loadout(); _build_custom(); _build_codex(); _build_settings(); _build_dialog(); _build_account(); _build_coins(); _build_coinlog(); _build_records(); _build_hero(); law_ui.build(); _build_brief(); _build_map(); _build_altar(); _build_pause(); _build_over(); _build_workshop(); _build_ask(); _build_cont(); _build_error(); _build_notice()
+	_build_title(); _build_menu(); _build_shop(); _build_loadout(); _build_custom(); _build_codex(); _build_settings(); _build_dialog(); _build_account(); _build_coins(); _build_coinlog(); _build_records(); _build_hero(); law_ui.build(); korea_ui.build(); _build_brief(); _build_map(); _build_altar(); _build_pause(); _build_over(); _build_workshop(); _build_ask(); _build_cont(); _build_error(); _build_notice()
 	resized.connect(layout); layout()
 
 # ================= the 초기화면 (1.68.0, the owner's): the screen the game opens on =================
@@ -767,7 +772,7 @@ func _build_menu() -> void:
 	detail.draw.connect(func() -> void: _brackets(detail, Rect2(Vector2.ZERO, detail.size)))
 	var dv := vbox(8); detail.add_child(dv)
 	d_code = lbl("", f_mono, 12, STEEL); dv.add_child(d_code)   # (the console's steel: the amber is 출동's alone, 1.66.0)
-	d_name = lbl("", f_title, 34, INK); dv.add_child(d_name)
+	d_name = lbl("", f_title, 34, INK); dv.add_child(d_name); korea_ui.menu_row(d_name)   # (stage 8's roster beside its name, (다음 버전))
 	d_note = lbl("", f_body, 13, INK, true); dv.add_child(d_note)
 	var grid := GridContainer.new(); grid.columns = 2; grid.add_theme_constant_override("h_separation", 8); grid.add_theme_constant_override("v_separation", 8); dv.add_child(grid); detail.set_meta("grid", grid)
 	d_rec = _rec_cell(); grid.add_child(d_rec)   # (the best record, and the way to the stage's records: 1.93.0)
@@ -1221,7 +1226,7 @@ func refresh_menu() -> void:
 	if tt != "": strip_l.text += "  ·  「%s」" % str(RaidLoot.TITLES[tt])
 	var open := Store.stage_open(sel); var st: Array = _status(sel); var done: bool = Store.save.cleared.has(sel)
 	d_code.text = "스테이지 " + Store.STAGE_TAG[sel] + "  ·  " + st[1]
-	d_name.text = Game.STAGES[sel].name
+	d_name.text = Game.STAGES[sel].name; korea_ui.menu_show(sel)
 	note_full = NOTE[sel] + (" · 다시 하면 보상 없음" if done and sel != Store.ST_PLAIN else "")
 	if Store.realm(sel) != "" and open: note_full = law_ui.menu_line() + "\n" + note_full   # (stage 6's law first: the note gives up its last lines on a low screen)
 	if sel == Store.ST_PLAIN:   # 6-2: the peoples that have taken it, each with its best time (a first win with each pays)
@@ -2960,6 +2965,7 @@ func _build_brief() -> void:
 		for c in br_modes.get_children():
 			if c is Control and (c as Control).visible: rows[roundi((c as Control).position.y + (c as Control).size.y)] = true
 		for y in rows: ToyKit.plank(br_modes, Rect2(-4.0, float(y) - 6.0, br_modes.size.x + 8.0, 9.0)))
+	korea_ui.brief_row(br_side)   # (stage 8's roster, (다음 버전))
 	br_leg_h = _flow(); br_side.add_child(br_leg_h); br_leg_v = vbox(6); br_side.add_child(br_leg_v)
 	br_gear = lbl("", f_body, 13, SODIUM, true); br_side.add_child(br_gear); br_note = lbl("", f_body, 13, INK, true); br_side.add_child(br_note)
 	br_god = CheckBox.new(); br_god.add_theme_font_override("font", f_body); br_god.add_theme_font_size_override("font_size", 14); br_god.custom_minimum_size = Vector2(0, 44); br_side.add_child(br_god)
@@ -2980,7 +2986,7 @@ func open_brief(stage: int) -> void:
 	if game.rm != null and game.rm.mode is ModeRaid and game.replay: br_note.text = "\n".join(PackedStringArray(game.rm.mode.brief())) + "\n이 난이도는 이미 이겼습니다 · 돈은 없고, 토벌 보상(소재·주화·유물)은 이길 때마다"
 	if game.rm != null and game.rm.key == "plain": br_note.text = "\n".join(PackedStringArray(game.rm.mode.brief())) + game.rm.mode.race_note(game.replay)
 	if Store.realm(stage) != "": br_note.text += "\n" + Game.st6_gear(stage)   # (stage 6: nothing from the boss fights is needed, the owner's, 1.30.0)
-	_brief_god(); _mode_buttons(stage); br_map.queue_redraw()
+	_brief_god(); _mode_buttons(stage); korea_ui.brief_show(stage); br_map.queue_redraw()
 
 ## 무적 on the briefing: in developer mode, or (1.51.0, the owner's) where you have won before: the stage, its team mode, 6-A's
 ## difficulty, or 6-2 as the people you picked (Game.replay: what pays nothing again). What such a run leaves out is said under it
@@ -3299,6 +3305,7 @@ func render_pause() -> void:
 	clear(pa_body); pa_body.add_child(lbl("일시정지", f_title, 48, INK))
 	if pa_note_text != "": pa_body.add_child(lbl(pa_note_text, f_body, 13, SODIUM, true))
 	pa_body.add_child(lbl((game.tm.summary() + " · 처치 %d" % game.kills if game.tm != null else (game.rm.mode.pause_line() + " · 처치 %d" % game.kills if game.team_rm() != null else ((game.rm.mode.pause_line() + " · ") if game.lone() else "") + "%s %d / %d" % [Game.felled(game.stage), game.kills, game.goal])) + " · 가방 %s" % Store.won(Store.save.money), f_mono, 13, INK, true))
+	korea_ui.pause_row(pa_body)   # (stage 8's roster, (다음 버전))
 	if not guns.none: _gun_order(pa_body, render_pause)
 	_settings_rows(pa_body, false)
 var pa_note_text := ""

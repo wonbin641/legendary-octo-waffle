@@ -1051,6 +1051,13 @@ func open_altar() -> void:
 	if not game.rm.mode.altar_ok(): hint(game.rm.mode.altar_why(), 1.6); return
 	guns.trigger = false; _set_state("paused"); ui.back_stack.clear(); ui.open_altar()
 
+## stage 8's roster over the paused fight, on the soldier in the sights ((다음 버전), KoreaUi); nobody in them: how to do it
+func open_roster() -> void:
+	if state != "playing": return
+	var i := ui.korea_ui.aimed(cam)
+	if i < 0: hint("병사를 조준하고 누르면 그 병사의 이야기가 나옵니다", 1.6); return
+	guns.trigger = false; _set_state("paused"); ui.back_stack.clear(); ui.korea_ui.at = i; ui.show_screen(KoreaUi.KEY)
+
 func close_altar() -> void:
 	if ui.cur != "altar": return
 	resume_game()
@@ -1221,11 +1228,13 @@ func press_key(k: int) -> void:
 		elif k == KEY_X and enemies.turret != null: enemies.turret.press()   # (stages 1 to 5: 거대 룬 포탑, once yours, 1.102.0; a pad's right stick pressed too)
 		if k == KEY_T and guns.throws.on: guns.throw_start(Throws.SODA)   # (stage 5: the soda can)
 		elif k == KEY_T and enemies.pal != null: game.pal_toggle()   # (stages 1 to 4: 응애's mind, 협동 or 자율, 1.85.0; a pad's D-pad left too)
+		elif k == KEY_T and game.stage == Store.ST_KOREA: open_roster()   # (stage 8: who the soldier in the sights is, (다음 버전); a pad's D-pad left too)
 		if k == KEY_Z and guns.throws.on: guns.throw_start(Throws.CHALK)   # (...and the chalk eraser)
 		if k >= KEY_1 and k <= KEY_9: guns.switch_slot(k - KEY_1)
 		if k == KEY_ESCAPE or k == KEY_P: pause_game()
 		if k == KEY_M: open_map("play")
 	elif state == "paused" and ui.cur == "map" and (k == KEY_M or k == KEY_ESCAPE): close_map()
+	elif state == "paused" and ui.korea_ui.from_fight() and k in [KEY_T, KEY_ESCAPE, KEY_P]: resume_game()
 	elif state == "paused" and ui.cur == "altar" and (k == KEY_B or k == KEY_ESCAPE): close_altar()
 	elif state == "paused" and ui.cur == "pause" and k == KEY_M: open_map("pause")
 	elif state == "paused" and ui.cur == "pause" and (k == KEY_ESCAPE or k == KEY_P): resume_game()

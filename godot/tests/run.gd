@@ -22303,6 +22303,7 @@ func _korea() -> void:
 	check("they are read once: asked again, the same hundred", is_same(Soldiers.all(), all))
 	await _korea_map()
 	await _korea_fight()
+	await _korea_roster()
 
 ## stage 8's land ((다음 버전), korea.gd): its lie, the hundred in their home towns, that everybody can walk to you and you to
 ## every island, the line nobody crosses, and the tactical map's names
@@ -22406,3 +22407,54 @@ func _korea_fight() -> void:
 	var here: Array = said.call(); gm.begin(6); lines.clear(); var man: Enemies.Foe = en.list.filter(func(e): return not e.boss)[0]; man.helmet = false; en.damage(man, 500.0, man.pos + Vector3(0, 1.3, 0), Vector3(0, 0, -1), false)
 	check("the box at the top, the result sheet, the map and the pause count 탈락 in stage 8; in 1-1 all is 처치 still, its men in their jackets", here == [true, false, "탈락", "스테이지 8 · 탈락 3 / 100", "탈락 3 / 100"] and said.call() == [false, true, "처치", "스테이지 1-1 · 처치 1 / 100", "처치 1 / 100"] and lines[0][0] == "조직원 처치" and man.who.is_empty() and man.name == "조직원", [here, lines, man.name])
 	_beast_free(S); await get_tree().process_frame
+
+## stage 8's roster ((다음 버전), KoreaUi): where it opens from and goes back to, the names and the one story, the soldier in the sights,
+## those out of the fight, and how it sits on every screen
+func _korea_roster() -> void:
+	reset_test_state(); seed(817); var S := _beast_set(); var en: Enemies = S.en; var gm: Game = S.gm; var cam: Camera3D = S.cam; var all := Soldiers.all()
+	var u := _ui(); u.game = gm; u.guns = S.g; add_child(u); u.tac = TacMap.new(); u.tac.game = gm; u.tac.f_mono = u.f_mono; u.tac.f_bold = u.f_bold
+	u._build_menu(); u._build_brief(); u._build_map(); u._build_pause(); u.korea_ui.build(); var K: KoreaUi = u.korea_ui; var resumed := [0]; u.do_resume = func() -> void: resumed[0] += 1; u.show_screen("")
+	u.size = Vector2(1280, 720); u.sel = 6; u.show_screen("menu"); u.layout(); var there := [K.menu_b.is_visible_in_tree()]
+	gm.begin(6); u.open_brief(6); there.push_back(K.brief_box.is_visible_in_tree()); u.in_stage = true; u.show_screen("pause"); var paused := func() -> Array: return u.pa_body.find_children("*", "Button", true, false).filter(func(b): return b.has_meta("roster"))
+	there.push_back(not paused.call().is_empty()); u.in_stage = false
+	# ---- from the menu, the briefing and the pause, and back to each
+	var ways := []; u.back_stack.clear(); u.sel = Store.ST_KOREA; u.show_screen("menu"); there.push_back(K.menu_b.is_visible_in_tree()); K.menu_b.pressed.emit(); ways.push_back(u.cur); K.close(); ways.push_back(u.cur)
+	gm.begin(Store.ST_KOREA); u.open_brief(Store.ST_KOREA); there.push_back(K.brief_box.is_visible_in_tree()); (K.brief_box.get_child(0) as Button).pressed.emit(); ways.push_back(u.cur); u.back(); ways.push_back(u.cur)
+	u.back_stack.clear(); u.in_stage = true; u.show_screen("pause"); there.push_back(paused.call().size() == 1); (paused.call()[0] as Button).pressed.emit(); ways.push_back(u.cur); var held := K.from_fight(); K.close(); ways.push_back(u.cur)
+	check("stage 8's roster opens from the main menu, the briefing and the pause and goes back to the one it came from; no other stage has the way to it", there == [false, false, false, true, true, true] and ways == ["roster", "menu", "roster", "brief", "roster", "pause"] and not held and resumed[0] == 0, [there, ways, held, resumed])
+	# ---- a hundred names and one story; the next and the one before, round the end
+	u.in_stage = false; u.back_stack.clear(); u.show_screen("menu"); K.open(0); var shown := func() -> Array: return range(100).filter(func(i): return _words(K.card).contains(all[i].story))
+	var first: Array = shown.call(); var says := _words(K.card); K.btns[41].pressed.emit(); var third: Array = shown.call(); K.step(-42); var last: Array = shown.call(); K.step(1); var again: Array = shown.call()
+	var lit := range(100).filter(func(i): return bool(K.btns[i].get_meta("on"))); var firsts := K.btns.filter(func(b): return b.has_meta("first")).size()
+	check("it has the hundred names in their order, one of them picked, and that one's story alone, with who they are and the two things they say; a name pressed and the buttons for the next and the one before change it", K.btns.map(func(b): return b.text) == all.map(func(s): return s.name) and first == [0] and third == [41] and last == [99] and again == [0] and lit == [0] and firsts == 1
+		and [all[0].name, "대령 · 훈련대장", "남 · 51세 · 고향 서울 · ENTJ", all[0].lines[0], all[0].lines[1]].all(func(t): return says.contains(t)), [first, third, last, again, lit, firsts, says.left(60)])
+	# ---- the arrows scroll the story, and let go of it at its end
+	u.size = Vector2(740, 320); u.layout(); await get_tree().process_frame; await get_tree().process_frame; var down := InputEventAction.new(); down.action = "ui_down"; down.pressed = true; var before := K.page.scroll_vertical; K._page_key(down); var moved := K.page.scroll_vertical
+	for i in 40: K._page_key(down)
+	var bar := K.page.get_v_scroll_bar(); var end := K.page.scroll_vertical; K.step(1); var top := K.page.scroll_vertical
+	check("the arrow keys (or a pad) read a long story to its end on a low screen, and the next soldier's begins at its top", before == 0 and moved == KoreaUi.STEP and end >= int(bar.max_value - bar.page) and end > moved and top == 0, [before, moved, end, bar.max_value, bar.page, top])
+	# ---- in the fight: the one in the sights, not through a wall, and who is out
+	gm.begin(Store.ST_KOREA); u.in_stage = true; var e: Enemies.Foe = en.list[41]; var y := Korea.top(e.pos.x, e.pos.z); Phys.clear(); cam.look_at_from_position(Vector3(e.pos.x, y + 1.2, e.pos.z + 12.0), Vector3(e.pos.x, y + 1.2, e.pos.z))
+	for f in en.list: if f != e: f.pos.x += 500.0
+	var got := K.aimed(cam); cam.rotate_y(PI); var none := K.aimed(cam); cam.rotate_y(PI)
+	en.damage(en.list[7], 9999.0, en.list[7].pos + Vector3(0, 1.3, 0), Vector3(0, 0, -1), false); u.back_stack.clear(); K.at = got; u.show_screen(KoreaUi.KEY); var code := (K.root.get_meta("code") as Label).text
+	var grey := range(100).filter(func(i): return i != K.at and K.btns[i].get_theme_color("font_color") == Ui.STEEL); var alive_ := _words(K.card).contains("탈락 "); K.pick(7); var out := K.card.find_children("*", "Label", true, false).any(func(l): return l.text == "탈락"); var from := K.from_fight(); K.close()
+	check("in the fight it opens on the soldier in the sights (nobody in them: nobody), tells how many are left, has the names of those out in grey and 탈락 by their name, and closes back to the fight", got == e.sid and is_same(all[got], e.who) and none == -1 and code == "남은 병사 99 / 100" and grey == [7] and not alive_ and out and from and resumed[0] == 1 and u.cur == "", [got, none, code, grey, alive_, out, from, resumed, u.cur])
+	# ---- on every screen
+	var bad := []; var long := 0; var looks := 0
+	for i in 100: if (all[i].story as String).length() > (all[long].story as String).length(): long = i
+	gm.begin(Store.ST_KOREA); u.sel = Store.ST_KOREA
+	for z: Array in [[Vector2(915, 412), true, [0.0, 0.0, 0.0, 0.0]], [Vector2(780, 360), true, [0.0, 0.0, 0.0, 0.0]], [Vector2(740, 320), true, [0.0, 0.0, 0.0, 0.0]], [Vector2(1280, 800), true, [0.0, 0.0, 0.0, 0.0]], [Vector2(1280, 720), false, [0.0, 0.0, 0.0, 0.0]], [Vector2(412, 915), true, [0.0, 0.0, 0.0, 0.0]], [Vector2(915, 412), true, [32.0, 0.0, 24.0, 0.0]]]:
+		u.size = z[0]; u.is_touch = z[1]; u.safe = z[2]
+		for key: String in ["menu", "brief", "pause", "roster", "roster out"]:
+			u.in_stage = key == "pause" or key == "roster out"; u.back_stack.clear(); K.at = long
+			if key == "brief": u.open_brief(Store.ST_KOREA)
+			else: u.show_screen(key.get_slice(" ", 0))
+			u.layout(); await get_tree().process_frame; await get_tree().process_frame; await get_tree().process_frame; looks += 1; var a := _cs_look(u, z[0], z[2], u.cur)
+			if not key.begins_with("roster"): a = a.filter(func(t): return not str(t).begins_with("cut-out"))   # (the other screens beside a camera hole: as they have always been)
+			for l: Label in u.screens[u.cur].find_children("*", "Label", true, false): if l.is_visible_in_tree() and l.text != "" and l.get_theme_font_size("font_size") < 11: a.push_back("small " + u._who(l))
+			if key.begins_with("roster") and not K.list.get_global_rect().grow(1.0).encloses(K.btns[long].get_global_rect()): a.push_back("the picked name out of sight")
+			if key == "menu" and u.d_go.get_global_rect().end.y > u.detail.get_global_rect().end.y: a.push_back("출동 off the panel")
+			if not a.is_empty(): bad.push_back([z[0], z[2], key, a])
+	check("the roster, and the menu, the briefing and the pause with the way to it, at every size the touch rules name, a phone held upright and beside a camera hole: nothing off the screen, over another, squeezed or under 44 points, the picked name in sight", bad.is_empty() and looks == 35, [bad, looks])
+	u.free(); _beast_free(S); await get_tree().process_frame
