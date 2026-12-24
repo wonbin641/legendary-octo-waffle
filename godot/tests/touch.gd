@@ -5,7 +5,7 @@ extends Node
 ## box, and on the fire button in a fight. It needs a real window (a phone's size cannot be had headless):
 ## xvfb-run -a -s "-screen 0 2400x1080x24" godot --rendering-driver opengl3 --resolution 2400x1080 --path godot res://tests/touch.tscn
 ## (the 초기화면's checks alone, for a version that runs only the checks of what it changed (CLAUDE.md) and changed only it: ... res://tests/touch.tscn -- --only=title; 1.74.0's,
-## the skill game-detail-bar's on the phone: -- --only=skill, after the 초기화면's; 1.93.0's records: -- --only=records, after them too; 1.95.0's 3인칭 and the hero: -- --only=view3, the same; stage 6: -- --only=realm, the same; the elf's scope, stage 6's law: -- --only=law, the same)
+## the skill game-detail-bar's on the phone: -- --only=skill, after the 초기화면's; 1.93.0's records: -- --only=records, after them too; 1.95.0's 3인칭 and the hero: -- --only=view3, the same; stage 6: -- --only=realm, the same; the elf's scope, stage 6's law: -- --only=law, the same; 1-3's duel, (다음 버전): -- --only=duel, the same)
 ## Its final checks (run 50 times or more and never failed: final_check, 1.90.0) are told only by the final test, which runs only when
 ## the owner says "최종 테스트 돌려" or with the full tests of a version whose middle number is a multiple of 30: the same command with res://tests/final/final_touch.tscn (final/README.md)
 

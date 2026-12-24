@@ -2,7 +2,8 @@ class_name SaberArt
 extends SaberBones
 ## The light-saber man (1.102.0, the owner's; their words are in the README; with three pictures of him, from the
 ## front, behind and the side, and two films of him fighting): with a single red blade held in both hands he is 1-1's boss (the
-## kit "saber"), with a blue one in each hand fifteen of 1-2's men (the kit "saber2"). A light grey linen festival coat (a hanten) with black lettering
+## kit "saber"), with a blue one in each hand 1-3's (the kit "duel": Duelist; with "saber2", as one of the crowd, he is in no stage
+## since (다음 버전), the owner's). A light grey linen festival coat (a hanten) with black lettering
 ## and squares, a pink sash, light shorts, bare legs, white split-toed boots. His shape and what he wears are measured from the
 ## pictures; his face is a man's of our own (tools/saber makes the four meshes, the hilts and the two pictures in art/saber).
 ## One skinned mesh a man, by distance one of four; 60 bones posed here and given to the shader in a uniform (no Skeleton3D).
@@ -300,7 +301,7 @@ static func _mat(k: String, hue: int, haze := 0.0) -> ShaderMaterial:
 	if k == "blade": m.set_shader_parameter("haze", haze)
 	return m
 
-## the body for one of them just built (Enemies._build): with the kit "saber2" a blue blade in each hand, else a red one in both
+## the body for one of them just built (Enemies._build): with the kits "saber2" and "duel" a blue blade in each hand, else a red one in both
 static func make(e, parent: Node3D, fx_) -> Rig:
 	_ready_made()
 	if fx_ != null: fx_.dust_ready()

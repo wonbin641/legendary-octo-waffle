@@ -25,7 +25,8 @@ extends Node
 ## vulcan: the final chapter's Vulcan, its mesh, its pictures and how its parts move (1.102.0), a few seconds
 ## giant: the giant of lightning, his model, and the film stage 5-2 begins with (1.102.0), half a minute;
 ## men: what the sculpted men of stages 1, 1-1 and 1-2 hold and wear, and how their poses are shared out ((다음 버전)), half a minute; bugs: the day
-## each bug in godot/BUGS.md was first seen ((다음 버전)), at once; duel: stage 1-3, the duel with light-sabers ((다음 버전)), a minute or so)
+## each bug in godot/BUGS.md was first seen ((다음 버전)), at once; duel: stage 1-3, the duel with light-sabers ((다음 버전)), a minute or so,
+## or its three parts side by side: duelyou (its ring, your cuts, guard, throwing back and step), duelhim (its boss), duelsee (the screen, your hand, 응애, 1-1's gift))
 
 var fails := 0
 var told := 0   # the checks told in this run (ok or FAIL)
@@ -20754,7 +20755,7 @@ func _saetbyol() -> void:
 	var quiet := Snd._hums.map(func(h: Variant) -> bool: return h.p.playing); Snd.volume = vol[0]; Snd.sfx = vol[1]; Snd.listener = vol[2]; Snd.listener_yaw = vol[3]
 	check(SAETBYOL + "it is played on three of the four voices the game keeps for what hums as it flies, from the one it is given on, each from the side it is on; and once it is not told of any more it falls silent by itself", on.slice(1) == [["s4_whine", true, true, true], ["s4_roar", true, true, true], ["s4_far", on[3][1], true, on[3][3]]] and on[0][0] == "" and quiet == [false, false, false, false], [on, quiet])
 
-# ---------------- 1.102.0: the light-saber man, from the owner's pictures and films (SaberArt): since (다음 버전) 1-2's fifteen with two blades, 1-1's boss with one, and the body of every man of 1-2 (ArmsArt: the other weapons) ----------------
+# ---------------- 1.102.0: the light-saber man, from the owner's pictures and films (SaberArt): since (다음 버전) 1-1's boss with one blade, 1-3's with two (Duelist: his own checks are _duel_man's), and the body of every man of 1-2 (ArmsArt: the other weapons) ----------------
 const SABER := "the light-saber man (1.102.0): "
 func _saber() -> void:
 	reset_test_state(); seed(2500); var S := _beast_set(); var en: Enemies = S.en; var gm: Game = S.gm; var pl: Player = S.pl
