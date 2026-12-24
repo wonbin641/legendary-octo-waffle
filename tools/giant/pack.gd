@@ -1,7 +1,7 @@
 extends SceneTree
 ## turns tools/giant's meshes and his looks (game.py's giant.bin) into Godot's own resources:
 ## godot --headless --path godot -s ../tools/giant/pack.gd -- <giant.bin> (writes res://art/giant/giant_0.res, _1, _2 and giant_looks.res)
-const LOOKS_W := 1024   # (the table of looks: so many points in a row; six looks of two texels, the shift and the lean, under one another)
+const LOOKS_W := 1024   # (the table of looks: so many points in a row; eight looks of two texels, the shift and the lean, under one another)
 func _init() -> void:
 	var f := FileAccess.open(OS.get_cmdline_user_args()[0], FileAccess.READ)
 	assert(f.get_buffer(4).get_string_from_ascii() == "GNT1")

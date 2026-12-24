@@ -13,7 +13,7 @@ for t in fit read carve paint head flex game; do
 		paint) "$PY" bake.py; "$PY" tex.py;;
 		head) "$PY" head.py;;
 		flex) "$PY" flex.py web; OMP_NUM_THREADS=1 "$PY" flex.py poses; "$PY" flex.py fit;;
-		game) "$PY" pore.py; "$PY" game.py; mkdir -p "$R/godot/art/giant"; cp "$W"/w/giant_*.webp "$R/godot/art/giant/"; cp "$W/w/giantbones.gd" "$R/godot/scripts/giant/giant_bones.gd"
+		game) "$PY" pore.py; "$PY" puff.py; "$PY" sky.py; "$PY" game.py; mkdir -p "$R/godot/art/giant"; cp "$W"/w/giant_*.webp "$R/godot/art/giant/"; cp "$W/w/giantbones.gd" "$R/godot/scripts/giant/giant_bones.gd"
 			"$GODOT" --headless --path "$R/godot" -s ../tools/giant/pack.gd -- "$W/w/giant.bin" < /dev/null; "$GODOT" --headless --path "$R/godot" --import < /dev/null;;
 	esac
 done

@@ -22,9 +22,9 @@ class Spread:
     """what is known at the web's points on the skin carried to all the fine ones"""
     def __init__(s, A, d, sid, hl, tau=.25): import scipy.sparse as sp, scipy.sparse.linalg as sl; n = len(d); m = np.zeros(n); m[sid] = 1; s.sid = sid; s.n = n; s.lu = sl.splu((sp.diags(m + 1e-9 + tau * d) - tau * A).tocsc(), permc_spec='MMD_AT_PLUS_A', diag_pivot_thresh=0., options=dict(SymmetricMode=True)); s.h = Heat(A, d, np.clip((.0075 / hl) ** 2 / 2, .05, 200))
     def __call__(s, f): b = np.zeros((s.n, f.shape[1])); b[s.sid] = f; return s.h(s.lu.solve(b))
-REG = ['ua.L', 'ua.R', 'th.L', 'th.R']; NC = 6
+REG = ['ua.L', 'ua.R', 'th.L', 'th.R']; NC = 8
 def flexed(X, F3, W54, Q, A, dg, hl, Ns, hN, face, t0):
-    """his shares of the bones out of the solved poses, and for each shoulder and hip six shifts (of place and of lean) with how much of each in each pose"""
+    """his shares of the bones out of the solved poses, and for each shoulder and hip eight shifts (of place and of lean) with how much of each in each pose"""
     fl = pickle.load(open(W + 'flex.pkl', 'rb')); sid = fl['sid']; sp_ = Spread(A, dg, sid, hl); W0 = FX.prior(W54); ends = W54[:, [JI[j] for j in T.JN if j in ('head', 'neck2') or j[:4] == 'hand' or j[:2] == 'ft' or j[:3] == 'toe' or (j[0] == 'f' and j[1] in '12345')]].sum(1); k = np.clip((.95 - ends) / .25, 0, 1)[:, None]; w = np.clip(sp_(fl['W']), 0, None); W4 = FX.best4(FX.best4(w) * k + W0 * (1 - k)); print('shares carried over %.0f s' % (time.time() - t0), flush=True)
     Ms, Ys = fl['Ms'], fl['Ys']; wc = W4[sid]; Xc = X[sid]; C_ = []
     for M, Y in zip(Ms, Ys): B = np.einsum('nb,bij->nij', wc, M); R_ = B[:, :, :3]; Rt = R_.transpose(0, 2, 1); d = Y - B[:, :, 3] - np.einsum('nij,nj->ni', R_, Xc); C_.append(np.linalg.solve(Rt @ R_ + .02 * np.eye(3), (Rt @ d[:, :, None]))[:, :, 0])   # (where the bones pull so far apart that they flatten him, not more than need be)
@@ -41,7 +41,11 @@ def flexed(X, F3, W54, Q, A, dg, hl, Ns, hN, face, t0):
     print('leans %.0f s' % (time.time() - t0), flush=True); return W4, out, [bent[p] - bent[p].mean(0) for p in (3, 1, 5, 12)]
 def rbf(q, a0, sig=.8, tw=.5):
     """how much of each shift for how the limb lies: round bumps about the solved poses, right in each of them; at rest nothing"""
-    f = lambda z: np.c_[z[:, :3], z[:, 3:] * tw]; c = f(np.r_[[np.r_[a0, 0]], q['at']]); a = np.r_[np.zeros((1, NC)), q['a']]; d2 = ((c[:, None] - c[None]) ** 2).sum(2); return c, np.linalg.solve(np.exp(-d2 / 2 / sig ** 2) + 2e-3 * np.eye(len(c)), a)
+    f = lambda z: np.c_[z[:, :3], z[:, 3:] * tw]; c = f(np.r_[[np.r_[a0, 0]], q['at']]); a = np.r_[np.zeros((1, NC)), q['a']]; d2 = ((c[:, None] - c[None]) ** 2).sum(2); G = np.exp(-d2 / 2 / sig ** 2)
+    for lam in (4e-3, 8e-3, 1.6e-2, 3.2e-2, 6.4e-2):   # (two poses nearly alike are not to pull against each other: as exact as goes with small numbers)
+        m = np.linalg.solve(G + lam * np.eye(len(c)), a)
+        if np.abs(m).max() < 12: break
+    print('between the poses: %.3f, most %.0f, off by mean %.3f most %.2f' % (lam, np.abs(m).max(), np.abs(G @ m - a).mean(), np.abs(G @ m - a).max())); return c, m
 def worth(X, W54, Q):
     """the shape as the simplifier is to see it: head, hands and feet larger than they are, for they are looked at more"""
     s = np.ones(54); big = {'head': 2.3, 'neck2': 1.5, 'hand': 1.9, 'ft': 1.5, 'toe': 1.7}
@@ -103,12 +107,12 @@ def run():
     Y5 = bent[2]; arm = np.clip(1.5 - np.minimum(np.linalg.norm(X - Q[JI['ua.L']], axis=1), np.linalg.norm(X - Q[JI['ua.R']], axis=1)) / .22, 0, 1) * (X[:, 1] > 1.05); us = used[arm[used] > 0]; N5 = unit(R.normals(Y5, F3)); q5 = [ex.submit(shade, Y5, N5, F3, part, c, 64, .13, 9 + i) for i, c in enumerate(np.array_split(us, 4))]; a5 = np.concatenate([q.result()[0] for q in q5]); ao[us] = np.maximum(ao[us], ao[us] * (1 - arm[us]) + arm[us] * (.25 + .75 * a5))
     print('shade', np.round(np.percentile(ao[used], [5, 25, 50, 75]), 2), '%.0f s' % (time.time() - t0), flush=True)
     # his looks: for the points that move at all, a row in the table
-    LK = list(h['looks']); row = np.full(n, -1); grp = np.zeros(n, int); T1 = []; now = 0; fc = used[act[used]]; row[fc] = np.arange(len(fc)); D = np.zeros((len(fc), 6, 6), np.float32); T1.append(D); now = len(fc)
+    LK = list(h['looks']); row = np.full(n, -1); grp = np.zeros(n, int); T1 = []; now = 0; fc = used[act[used]]; row[fc] = np.arange(len(fc)); D = np.zeros((len(fc), NC, 6), np.float32); T1.append(D); now = len(fc)
     def turned(k): Xk = X + h['looks'][k]; Nk = unit(hN(R.normals(Xk, F3))); return np.c_[h['looks'][k][fc] * K, (Nk - Ns)[fc]]
     for i, q in enumerate([ex.submit(turned, k) for k in LK]): D[:, i] = q.result()
     big = {r: np.linalg.norm(fx[r]['e'], axis=2).max(1) > 2.5e-4 for r in REG}; free = np.zeros(n, bool); free[used] = True; free[fc] = False; two = free & big['th.L'] & big['th.R']; both = np.flatnonzero(two); free[both] = False; cut = lambda r, p: np.concatenate([fx[r]['e'][p] * K, fx[r]['n'][p]], 2)
     for g_i, r in enumerate(REG): p = np.flatnonzero(free & big[r]); free[p] = False; row[p] = now + np.arange(len(p)); grp[p] = g_i + 1; T1.append(cut(r, p)); now += len(p); print(r, len(p), 'points')
-    row[both] = now + 2 * np.arange(len(both)); grp[both] = 5; q = np.zeros((2 * len(both), 6, 6)); q[0::2] = cut('th.L', both); q[1::2] = cut('th.R', both); T1.append(q); now += len(q); D = np.concatenate(T1).astype(np.float32); tab = np.arange(now)
+    row[both] = now + 2 * np.arange(len(both)); grp[both] = 5; q = np.zeros((2 * len(both), NC, 6)); q[0::2] = cut('th.L', both); q[1::2] = cut('th.R', both); T1.append(q); now += len(q); D = np.concatenate(T1).astype(np.float32); tab = np.arange(now)
     print('looks', len(tab), 'points', LK, '%.0f s' % (time.time() - t0), flush=True)
     out = []
     for lv, (f, e) in enumerate(LV):
@@ -125,7 +129,7 @@ def run():
                 o.write(struct.pack('<II', len(s['V']), s['F'].size))
                 for k, ty in (('V', '<f4'), ('N', '<f4'), ('T', '<f4'), ('U', '<f4')): o.write(np.asarray(s[k]).astype(ty).tobytes())
                 o.write((np.clip(s['C'], 0, 1) * 255 + .5).astype(np.uint8).tobytes()); o.write(np.asarray(s['R']).astype('<f4').tobytes()); o.write(s['b'].astype(np.uint8).tobytes()); o.write(s['w'].astype(np.uint8).tobytes()); o.write(s['F'][:, [0, 2, 1]].astype('<i4').tobytes())   # (Godot's fronts go round the other way)
-        o.write(struct.pack('<II', len(tab), 6)); o.write(D.transpose(1, 0, 2).astype('<f4').tobytes())
+        o.write(struct.pack('<II', len(tab), NC)); o.write(D.transpose(1, 0, 2).astype('<f4').tobytes())
     for j in jobs: print(j.result())
     bones(h, L, Q, y0, LK, X, fx); print('written %.0f s' % (time.time() - t0))
 def order(F, n):
@@ -146,7 +150,7 @@ def bones(h, L, Q, y0, LK, X, fx):
     v3 = lambda v: 'Vector3(%.5f, %.5f, %.5f)' % tuple(np.asarray(v, float)); up = lambda p: (np.asarray(p, float) - [0, y0, 0]) * K; rest = [p * K for p in Q] + [up(h['jaw']['piv'])] + [up(e[0]) for e in h['eyes']] + [Q[c] * K for _, _, c, _, _ in BETW]
     s = ['class_name GiantBones', 'extends RefCounted', '## The bones of the giant of lightning (GiantArt), made by tools/giant/game.py: not to be changed by hand. Each is where REST has', '## it in the pose the model is made in (the game\'s metres, his soles at 0, +z his front, +x his left), its own axes the world\'s there.', 'const K := %.2f   # (how many times a man of flesh he is)' % K]
     s += ['const B_%s := %d' % (n.replace('.', '').upper(), i) for i, n in enumerate(NAMES)] + ['const NB := %d' % NB, 'const PARENT := [%s]' % ', '.join(map(str, PARENT)), 'const REST := [%s]' % ', '.join(v3(p) for p in rest), '## the bones between two: which, whose parent, whose child, how much of its swing and of its turn about itself', 'const BETWEEN := [%s]' % ', '.join('[%d, %d, %d, %.4f, %.4f]' % b for b in BETW), '## the way the limb of each lies at rest (its turn about itself is about this)', 'const ALONG := {%s}' % ', '.join('%d: %s' % (c, v3(FX.axis(Q, c))) for c in sorted({b[2] for b in BETW}))]
-    q = lambda a: ', '.join('%.4f' % x for x in np.asarray(a).ravel()); s += ['## how the flesh about shoulders and hips shifts with the limb (left arm, right arm, left leg, right leg): [the limb\'s bone, the trunk\'s, the', '## places that were solved (which way the limb points, half its turn about itself), how much of the six shifts each gives]; as far as they reach', 'const FLEX_REACH := %.3f' % .8, 'const FLEX_TURN := %.3f' % .5, 'const FLEX := ['] + ['\t[%d, %d, [%s], [%s]],' % (NAMES.index(r), NAMES.index('chest' if r[:2] == 'ua' else 'hips'), *[q(z) for z in rbf(fx[r], FX.axis(Q, NAMES.index(r)))]) for r in REG] + [']']
+    q = lambda a: ', '.join('%.4f' % x for x in np.asarray(a).ravel()); s += ['## how the flesh about shoulders and hips shifts with the limb (left arm, right arm, left leg, right leg): [the limb\'s bone, the trunk\'s, the', '## places that were solved (which way the limb points, half its turn about itself), how much of the eight shifts each gives]; as far as they reach', 'const FLEX_N := %d' % NC, 'const FLEX_REACH := %.3f' % .8, 'const FLEX_TURN := %.3f' % .5, 'const FLEX := ['] + ['\t[%d, %d, [%s], [%s]],' % (NAMES.index(r), NAMES.index('chest' if r[:2] == 'ua' else 'hips'), *[q(z) for z in rbf(fx[r], FX.axis(Q, NAMES.index(r)))]) for r in REG] + [']']
     s += ['## his looks, in the order of the table', 'const LOOKS := [%s]' % ', '.join('"%s"' % k for k in LK), 'const JAW_AXIS := %s' % v3(h['jaw']['ax']), 'const JAW_OPEN := %.4f' % h['jaw']['ang'], '## where each eye looks at rest (left, right)', 'const GAZE := [%s]' % ', '.join(v3(e[2]) for e in h['eyes'])]
     # the hands: the way the knuckles lie from the wrist, the way the palm faces, and about what each finger's joints bend
     J = {n: Q[i] for i, n in enumerate(T.JN)}

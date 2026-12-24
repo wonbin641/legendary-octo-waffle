@@ -31,8 +31,12 @@ def bones(Q, L):
 def rest(Q): return np.r_[Q, [Q[JI['head']]] * 3, [Q[c] for _, _, c, _, _ in BETW]]
 # ---- the poses: where the upper arm points (his left; x out, y up, z forward) and its turn about itself, the elbow, the thigh, its turn, the knee
 D = np.deg2rad
-ARM = [((.25, -.72, .66), 0, 20), ((.12, -.05, .99), 0, 60), ((.10, .68, .72), 0, 10), ((.08, .97, .22), 0, 30), ((.76, -.64, .05), 0, 90), ((.99, .0, .10), 0, 10), ((.72, .69, .08), 0, 120), ((.22, -.80, -.56), 0, 45), ((-.52, -.25, .82), 0, 100), ((.70, .02, .71), 0, 135), ((.80, -.05, -.60), 0, 30), ((.12, -.05, .99), 60, 90), ((.99, .0, .10), 65, 60), ((.95, .1, .10), -65, 80), ((.10, .95, .25), 65, 70), ((.10, .95, .25), -65, 110), ((.2, -.97, .05), 55, 100), ((.2, -.97, .05), -55, 130)]
-LEG = [((.06, -.72, .69), 0, 30), ((.10, -.05, .99), 0, 90), ((.12, .38, .92), 0, 130), ((.62, -.78, .05), 0, 10), ((.05, -.90, -.43), 0, 60), ((.72, -.18, .66), -50, 120), ((.10, -.10, .99), 35, 60), ((.10, -.10, .99), -35, 100), ((.45, -.55, .70), 0, 70), ((.05, -1., .05), 35, 20), ((.05, -1., .05), -35, 40), ((-.25, -.75, .62), 0, 45), ((.40, .15, .90), -30, 140), ((.30, -.85, -.30), 0, 85), ((.05, -.97, .2), 0, 110), ((.55, -.70, .40), -30, 90), ((.06, -.35, .93), 0, 50), ((.05, -.99, .1), 0, 0)]
+ARM = [((.25, -.72, .66), 0, 20), ((.12, -.05, .99), 0, 60), ((.10, .68, .72), 0, 10), ((.08, .97, .22), 0, 30), ((.76, -.64, .05), 0, 90), ((.99, .0, .10), 0, 10), ((.72, .69, .08), 0, 120), ((.22, -.80, -.56), 0, 45), ((-.52, -.25, .82), 0, 100), ((.70, .02, .71), 0, 135), ((.80, -.05, -.60), 0, 30), ((.12, -.05, .99), 60, 90), ((.99, .0, .10), 65, 60), ((.95, .1, .10), -65, 80), ((.10, .95, .25), 65, 70), ((.10, .95, .25), -65, 110), ((.2, -.97, .05), 55, 100), ((.2, -.97, .05), -55, 130),
+       # (his film: the fists by the head with the elbows out, over the head, right back behind it; the roar; an arm drawn back, cocked for a blow; the way up)
+       ((.94, -.17, -.28), -130, 110), ((.90, .38, .02), -112, 95), ((.25, .95, -.15), -130, 92), ((.55, -.76, -.35), -55, 60), ((.57, -.44, -.69), -48, 70), ((.50, -.42, -.76), 24, 104), ((.72, -.55, -.42), -90, 110)]
+LEG = [((.06, -.72, .69), 0, 30), ((.10, -.05, .99), 0, 90), ((.12, .38, .92), 0, 130), ((.62, -.78, .05), 0, 10), ((.05, -.90, -.43), 0, 60), ((.72, -.18, .66), -50, 120), ((.10, -.10, .99), 35, 60), ((.10, -.10, .99), -35, 100), ((.45, -.55, .70), 0, 70), ((.05, -1., .05), 35, 20), ((.05, -1., .05), -35, 40), ((-.25, -.75, .62), 0, 45), ((.40, .15, .90), -30, 140), ((.30, -.85, -.30), 0, 85), ((.05, -.97, .2), 0, 110), ((.55, -.70, .40), -30, 90), ((.06, -.35, .93), 0, 50), ((.05, -.99, .1), 0, 0),
+       # (a leg before the other in a turn, the foot held where it stands)
+       ((-.27, -.70, .66), 60, 40), ((-.46, -.73, .51), 55, 26), ((.35, -.77, .53), 49, 67), ((.27, -.63, .73), 55, 65), ((-.27, -.86, .43), 75, 65), ((.30, -.35, .89), 45, 90), ((.60, -.72, -.35), 20, 40)]
 def mir(r): q = r.as_quat(); return Ro.from_quat(q * [1, -1, -1, 1])
 def swing(a, b): c = np.cross(a, b); s = np.linalg.norm(c); return Ro.from_rotvec(c / max(s, 1e-9) * np.arctan2(s, a @ b))
 def clav(d, k=1.0): t = np.clip((d[1] + .35) / 1.35, 0, 1); up = t * t * (3 - 2 * t) * .70; fw = np.clip(d[2], -.6, 1) * .30 * (1 - max(d[1], 0) * .6); return Ro.from_rotvec([0, 0, up * k]) * Ro.from_rotvec([0, -fw * k, 0])   # (as GiantPose has it; his left)
@@ -210,15 +214,20 @@ def settle(D, cand, w, W0, ptr, nbr, near, r0, sweeps):
                 if cand[i, a] >= 0: w[i, cand[i, a]] = x[a] / t
     return w
 def shares(w, Ys, Ms, A, near=.05, r0=.0010, sweeps=240):
-    X, W0 = w['V'][:w['ns']], prior(w['W'][:w['ns']]); Q = w['Q']; n = len(X); H = np.c_[X, np.ones(n)]; NP = len(Ys); cand = -np.ones((n, 16), int); ix = lambda g: [NAMES.index(q) for q in g]; rows = [[] for _ in range(n)]
-    for i in range(n): rows[i] = ix(TRUNK)
+    X, P0 = w['V'][:w['ns']], prior(w['W'][:w['ns']]); Q = w['Q']; n = len(X); H = np.c_[X, np.ones(n)]; NP = len(Ys); cand = -np.ones((n, 16), int); ix = lambda g: [NAMES.index(q) for q in g]; rows = [[] for _ in range(n)]
+    # (in none of the poses does the trunk bend: its bones are one here, else they cannot be told apart and the groin may come to hang on the head; whose of them it is, is said afterwards)
+    tr = ix(TRUNK); T0 = tr[0]; W0 = P0.copy(); own = P0[:, tr]; W0[:, tr] = 0; W0[:, T0] = own.sum(1)
+    for i in range(n): rows[i] = [T0]
     for s in ('.L', '.R'):
         for on, limb, knee, up, mid, low in ((ARMS[s], 'ua', 'fa', ['clav' + s, 'ua1' + s], ['ua2' + s, 'ua3' + s, 'ua' + s], ['fa1' + s, 'fa2' + s, 'fa' + s, 'fat' + s, 'hand' + s]), (LEGS[s], 'th', 'sh', ['th1' + s], ['th2' + s, 'th3' + s, 'th' + s], ['sh1' + s, 'sh2' + s, 'sh' + s, 'ft' + s])):
             d, t = seg(X, Q[JI[limb + s]], Q[JI[knee + s]]); inn = W0[:, ix(up + mid + low)].sum(1)
             for i in np.flatnonzero(on):
                 far = t[i] > .62 and inn[i] > .5; rows[i] = ([] if far else rows[i] + ix(up)) + ix(mid) + (ix(low) if t[i] > .5 and inn[i] > .5 else [])   # (no trunk in an elbow, no forearm in a shoulder)
     for i in range(n): r = list(dict.fromkeys(rows[i])); r = sorted(r, key=lambda b: -W0[i, b])[:16] if len(r) > 16 else r; cand[i, :len(r)] = r
-    T_ = np.einsum('pbij,nj->nbpi', Ms, H).reshape(n, NB, NP * 3); Yn = np.stack(Ys, 1).reshape(n, 1, -1); D = np.take_along_axis(T_, np.maximum(cand, 0)[:, :, None], 1) - Yn; x = np.zeros_like(W0); np.put_along_axis(x, np.maximum(cand, 0), np.where(cand >= 0, np.take_along_axis(W0, np.maximum(cand, 0), 1), 0), 1); x /= np.maximum(x.sum(1, keepdims=True), 1e-9); A = A.tocsr(); return settle(D, cand, x, W0, A.indptr, A.indices, near, r0, sweeps), W0
+    T_ = np.einsum('pbij,nj->nbpi', Ms, H).reshape(n, NB, NP * 3); Yn = np.stack(Ys, 1).reshape(n, 1, -1); D = np.take_along_axis(T_, np.maximum(cand, 0)[:, :, None], 1) - Yn; x = np.zeros_like(W0); np.put_along_axis(x, np.maximum(cand, 0), np.where(cand >= 0, np.take_along_axis(W0, np.maximum(cand, 0), 1), 0), 1); x /= np.maximum(x.sum(1, keepdims=True), 1e-9); A = A.tocsr(); x = settle(D, cand, x, W0, A.indptr, A.indices, near, r0, sweeps)
+    # his trunk's part of each point shared out among the trunk's bones as it was about there (carried on smoothly to where it had none), two of them at most;
+    # what lies about the pelvis goes with the pelvis (MakeHuman's lowest bone of the spine, which begins right there, had most of it: bending his back pushed his groin along)
+    own = own.copy(); low = np.clip((1.115 - X[:, 1]) / .12, 0, 1); low = low * low * (3 - 2 * low); own[:, 0] += low * own[:, 1:].sum(1); own[:, 1:] *= (1 - low)[:, None]; k = sp.diags(own.sum(1) + 1e-7) + .02 * (sp.diags(np.asarray(A.sum(1)).ravel()) - A); d = np.clip(sl.splu(k.tocsc()).solve(own), 0, None); d /= d.sum(1, keepdims=True); d = np.maximum(d - np.sort(d, 1)[:, -3:-2], 0); d /= d.sum(1, keepdims=True); x[:, tr] = x[:, [T0]] * d; return x, P0
 def fit():
     global ARMS, LEGS
     t0 = time.time(); w = pickle.load(open(W + 'web.pkl', 'rb')); Q, ns = w['Q'], w['ns']; X = w['V'][:ns]; ids = [i for i in range(len(ARM)) if os.path.exists(W + 'pose_%d.npy' % i)]; Ys = [smooth(w, np.load(W + 'pose_%d.npy' % i))[0] for i in ids]; Ms = np.stack([moves(Q, i) for i in ids]); W0 = prior(w['W'][:ns]); F = w['f']; E = np.unique(np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1), axis=0); A, dg = DN.graph(E, ns); hl = np.bincount(E.ravel(), np.repeat(np.linalg.norm(X[E[:, 0]] - X[E[:, 1]], axis=1), 2), ns) / dg

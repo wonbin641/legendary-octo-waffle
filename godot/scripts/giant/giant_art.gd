@@ -8,7 +8,7 @@ extends GiantBones
 ## out), three meshes of him by distance, two pictures for the body and two for the head.
 ## One skinned mesh posed here and given to the shader in a uniform (no Skeleton3D, as ElderArt): 57 bones of his own and 20
 ## between them; which of them each point follows, and how the flesh of shoulders and hips shifts besides, was worked out by
-## moving a body filled with soft matter through eighteen poses (tools/giant/flex.py), so that his arms go right up over his
+## moving a body filled with soft matter through twenty-five poses (tools/giant/flex.py), so that his arms go right up over his
 ## head and his legs under him as a man's do. Those shifts and his looks (rage, roar, smile...) are kept point by point in a
 ## small picture and mixed in the shader. How he is posed: GiantPose.
 
@@ -23,7 +23,7 @@ static func meshes() -> Array:
 # ---- how he is drawn ----
 const VERTEX := """
 uniform vec4 bones[231];       // each bone's move from where it lies at rest, three rows of a matrix each
-uniform float looks[36];       // how much of each shift: six looks of the face, then six for each shoulder and each hip
+uniform float looks[38];       // how much of each shift: six looks of the face, then eight for each shoulder and each hip
 uniform sampler2D looks_tex : filter_nearest, repeat_disable;   // each look's shift of each point of the face, and the change of its lean under it
 uniform float grown = 1.0;     // (drawn tiny in the first frames, to have the shader ready)
 varying vec3 still;            // where the point lies at rest
@@ -31,10 +31,10 @@ void vertex() {
 	float bw = dot(cross(NORMAL, TANGENT), BINORMAL) < 0.0 ? -1.0 : 1.0;
 	vec3 n = NORMAL; vec3 t = TANGENT; vec4 v = vec4(VERTEX, 1.0); still = VERTEX;
 	if (UV2.x > -0.5) {   // (what of him shifts: UV2 is the point's row in the table, and whose it is; 5: both hips', a row for each)
-		int k = int(UV2.x + 0.5); int g = int(UV2.y + 0.5); int of = g == 5 ? 18 : g * 6;
+		int k = int(UV2.x + 0.5); int g = int(UV2.y + 0.5); int of = g == 0 ? 0 : g == 5 ? 22 : g * 8 - 2; int m = g == 0 ? 6 : 8;
 		for (int j = 0; j < (g == 5 ? 2 : 1); j++) {
-			ivec2 at = ivec2((k + j) % 1024, ((k + j) / 1024) * 12);
-			for (int i = 0; i < 6; i++) { float w = looks[of + j * 6 + i]; if (abs(w) > 0.001) { v.xyz += texelFetch(looks_tex, at + ivec2(0, i * 2), 0).xyz * w; n += texelFetch(looks_tex, at + ivec2(0, i * 2 + 1), 0).xyz * w; } }
+			ivec2 at = ivec2((k + j) % 1024, ((k + j) / 1024) * 16);
+			for (int i = 0; i < m; i++) { float w = looks[of + j * 8 + i]; if (abs(w) > 0.001) { v.xyz += texelFetch(looks_tex, at + ivec2(0, i * 2), 0).xyz * w; n += texelFetch(looks_tex, at + ivec2(0, i * 2 + 1), 0).xyz * w; } }
 		}
 		n = normalize(n); t = normalize(t - n * dot(n, t));
 	}
@@ -77,6 +77,7 @@ uniform float pale = 0.50;
 uniform vec3 rim = vec3(0.10, 0.12, 0.15);   // the light from behind that edges him in the pictures
 uniform float flash = 0.0;         // lit up by his own lightning (or a hit)
 uniform vec3 flash_col = vec3(1.0, 0.80, 0.42);
+uniform vec4 air = vec4(0.0);      // what lies between him and the eye (light; how thick a metre of it), in the open
 varying vec4 wet_;
 %s
 void fragment() {
@@ -93,9 +94,10 @@ void fragment() {
 	float z = sqrt(max(1.0 - dot(s, s), 0.02)); vec3 n = normalize(TANGENT * (s.x + f.x) + BINORMAL * (s.y + f.y) + NORMAL * z); NORMAL = n;
 	float ao = COLOR.r; float nv = clamp(dot(n, VIEW), 0.0, 1.0);
 	base *= mix(vec3(1.0), vec3(0.86, 0.72, 0.66), (1.0 - ao) * 0.6 * skin); base = mix(base, base * vec3(0.55, 0.30, 0.28), inside);
-	ALBEDO = albedo_of(base); ROUGHNESS = mix(mix(mix(0.60, 0.36, k.b), 0.20, inside), 0.86, cloth); AO = ao * mix(1.0, 0.45, inside); AO_LIGHT_AFFECT = 0.30; SPECULAR = 0.42;
+	ROUGHNESS = mix(mix(mix(0.60, 0.36, k.b), 0.20, inside), 0.86, cloth); AO = ao * mix(1.0, 0.45, inside); AO_LIGHT_AFFECT = 0.30; SPECULAR = 0.42;
 	wet_ = vec4(mix(vec3(0.25, 0.13, 0.10), vec3(0.04), cloth), mix(0.030, 0.045, cloth)); BACKLIGHT = vec3(0.42, 0.085, 0.040) * COLOR.b * skin * base * 2.0;
-	float edge = pow(1.0 - far_, 3.0) * (0.55 + 0.45 * wn_.y) * ao; EMISSION = albedo_of(rim * edge * mix(1.0, 0.35, cloth) + flash_col * flash * (0.10 * base + 0.9 * base * pow(1.0 - nv, 1.6)));
+	float edge = pow(1.0 - far_, 3.0) * (0.55 + 0.45 * wn_.y) * ao; float hz = air.w > 0.0 ? 1.0 - exp(-max(length(VERTEX) - 14.0, 0.0) * air.w) : 0.0;
+	ALBEDO = albedo_of(base * (1.0 - hz)); BACKLIGHT *= 1.0 - hz; wet_.w *= 1.0 - hz; EMISSION = albedo_of((rim * edge * mix(1.0, 0.35, cloth) + flash_col * flash * (0.10 * base + 0.9 * base * pow(1.0 - nv, 1.6))) * (1.0 - hz) + air.rgb * hz);
 }
 """ + LIGHT
 const PARTS := """
@@ -103,6 +105,7 @@ shader_type spatial;
 render_mode cull_back, fog_disabled;
 %s
 uniform float glow = 0.0;          // his eyes lit from within
+uniform vec4 air = vec4(0.0);
 varying vec4 wet_;
 %s
 void fragment() {
@@ -113,7 +116,7 @@ void fragment() {
 		vec3 white = mix(vec3(0.58, 0.54, 0.49), vec3(0.46, 0.22, 0.17), smoothstep(0.55, 1.25, a) * (0.6 + 0.4 * sin(w * 31.0 + sin(a * 26.0 + w * 9.0) * 1.7))); base = mix(white, mix(iris, vec3(0.003), pu), ir); ROUGHNESS = 0.08; wet_ = vec4(0.08, 0.04, 0.03, 0.05);
 		em = vec3(1.0, 0.72, 0.26) * glow * (ir * (0.35 + 1.4 * smoothstep(0.42, 0.10, a)) + 0.12);
 	} else if (kind > 0.25) { base *= vec3(0.72, 0.79, 0.97); wet_ = vec4(vec3(0.16, 0.12, 0.08), 0.045); ROUGHNESS = 0.20; }
-	ALBEDO = albedo_of(base); EMISSION = albedo_of(em); AO = 0.75; AO_LIGHT_AFFECT = 0.25;
+	float hz = air.w > 0.0 ? 1.0 - exp(-max(length(VERTEX) - 14.0, 0.0) * air.w) : 0.0; ALBEDO = albedo_of(base * (1.0 - hz)); EMISSION = albedo_of(em * (1.0 - hz) + air.rgb * hz); AO = 0.75; AO_LIGHT_AFFECT = 0.25;
 }
 """ + LIGHT
 static func shader(which: String) -> Shader:
