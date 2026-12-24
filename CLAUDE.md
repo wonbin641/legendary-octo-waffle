@@ -193,6 +193,7 @@
     | C-ㅂ | 스테이지 2 좀비 게임플레이 | session_01Kp9ZNeo6SS2yJDfdnbezJo | 12월 23일부터 |
     | ㄱ (메타) | GitHub 저장소 점검 | session_01Kp9ZNfzusaBeXQe3GAG6xP | 12월 2일부터(메타 세션은 12월 23일부터) |
     | C-ㄹ | 스테이지 5-1 주방 적 아이디어 | session_01Kp9ZNePqTb2iDNJ8rCkhLJ | 12월 23일부터 |
+    | C-ㅅ (보조) | 스테이지 8 테스트용 무적 | d32261e2-c8c9-44e8-b8b0-0619cfc64e98 (주인의 컴퓨터) | 12월 25일부터(스테이지 8) |
 
   - 새 세션은 첫 답을 쓰기 전에 기호를 받아 이 표에 자기 줄을 더합니다(제목과 id는 `get_session`으로 봄; 그 세션의 첫 커밋에 넣음).
   - 지금 말의 라벨은 `python3 tools/chat_list.py --label B --count`로 봅니다(B 대신 그 세션의 기호: C, C-ㄱ, ㄱ).

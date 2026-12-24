@@ -268,8 +268,9 @@ func _fight(st: int, third := false) -> void:
 			{"seconds": snappedf(ticks * DT, 0.1), "walked": snappedf(walked, 0.1), "shots": shots, "hits": hits, "kills": kills, "hurt": hurt, "hp": snappedf(pl.hp, 1.0), "aim_error": snappedf(aim_err / maxi(aim_n, 1), 0.001), "ticks": ticks, "seen": seen3})
 		main.command("menu"); return
 	var want: Array = MOMENTS.get(st, [])
-	check("stage %s: the bot walks, aims, fires and kills (%d at least) through the game's own input, the enemies hurt it: its health, a bite or poison got through, which no invincibility lets (1.76.1, the bug notes' 51: it had looked again at the switch the test turned off)%s" % [tag, int(MIN_KILLS[st]), (", and " + " · ".join(want)) if not want.is_empty() else ""],
-		walked > 1.0 and shots > 0 and hits > 0 and kills >= int(MIN_KILLS[st]) and hurt and want.all(func(k): return moments.has(k)),
+	var safe: bool = Store.TEST_GOD_KOREA and st == Store.ST_KOREA   # (테스트용 무적 of stage 8, (다음 버전): while it is on nothing may hurt the bot there)
+	check("stage %s: the bot walks, aims, fires and kills (%d at least) through the game's own input, the enemies hurt it: its health, a bite or poison got through, which no invincibility lets (1.76.1, the bug notes' 51: it had looked again at the switch the test turned off)%s%s" % [tag, int(MIN_KILLS[st]), " (stage 8 for testing: nothing does, Store.TEST_GOD_KOREA)" if safe else "", (", and " + " · ".join(want)) if not want.is_empty() else ""],
+		walked > 1.0 and shots > 0 and hits > 0 and kills >= int(MIN_KILLS[st]) and hurt != safe and want.all(func(k): return moments.has(k)),
 		{"seconds": snappedf(ticks * DT, 0.1), "walked": snappedf(walked, 0.1), "shots": shots, "hits": hits, "kills": kills, "hurt": hurt, "hp": snappedf(pl.hp, 1.0),
 			"aim_error": snappedf(aim_err / maxi(aim_n, 1), 0.001), "ended": g.result if g.ended else "", "moments": moments.keys()})
 	if st == 2:

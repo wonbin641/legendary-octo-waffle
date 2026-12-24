@@ -183,7 +183,7 @@ func begin(stage_: int) -> void:
 	if world.ruins != null: world.ruins.player = player; world.ruins.game = self; world.ruins.enemies = enemies; world.ruins.fx = fx
 	if world.safari != null: world.safari.player = player; world.safari.game = self; world.safari.enemies = enemies; world.safari.fx = fx
 	bonus_guns = []; replay = Store.save.best.has(tm.mode.record_key()) if tm != null else (Store.save.best.has(rm.mode.record_key()) if rm != null and not (lone() and stage == Store.ST_ALTAR) else Store.save.cleared.has(stage))   # (a team mode: once won, it pays no more)
-	Store.replay_here = replay; Store.god_run = false   # (where 무적 works without developer mode, and whether it was on: 1.51.0)
+	Store.stage_here = stage; Store.replay_here = replay; Store.god_run = false   # (where 무적 works without developer mode, and whether it was on: 1.51.0)
 	guns.reset(layout()); guns.stage = stage; enemies.stage = stage; enemies.down_hint = false; proj.stage = stage; guns.toy = Store.is_toy(stage)
 	guns.throws.on = Store.is_toy(stage) and (tm == null or tm.key != "freeze"); guns.throws.tm = tm; guns.throws.phone = enemies.phone   # (stage 5's things to throw: not at bedtime, which has its own soda cans)
 	stats = {"shots": 0, "hits": 0, "kills": 0, "heads": 0, "earned": 0, "time": 0.0}

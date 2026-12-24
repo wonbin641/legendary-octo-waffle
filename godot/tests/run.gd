@@ -277,7 +277,7 @@ func _queen_holds(e: Enemies.Foe) -> bool:
 ## what you carry, the specks' exposure and colour cache, the sound and music volumes. At the start, and between blocks of
 ## checks that each set up what they need on top of it
 func reset_test_state() -> void:
-	Store.save = Store.save0(); Store.money_lock = null; Store.own_lock = null; Store.ivory_lock = null
+	Store.save = Store.save0(); Store.money_lock = null; Store.own_lock = null; Store.ivory_lock = null; Store.stage_here = 0
 	Store.settings = Store.settings0(false); Store.settings.toyMode = "sweep"
 	Fx.exposure = 1.15; Fx._shown.clear(); Snd.volume = 0.7; Music.volume = 0.7
 	World.browser_docks = false   # (1.83.0: the browser game's docks only while a check builds them)
@@ -22303,6 +22303,7 @@ func _korea() -> void:
 	check("they are read once: asked again, the same hundred", is_same(Soldiers.all(), all))
 	await _korea_map()
 	await _korea_fight()
+	await _korea_god()
 	await _korea_roster()
 	await _korea_book()
 
@@ -22407,6 +22408,19 @@ func _korea_fight() -> void:
 		return [top.has("탈락"), top.has("처치"), sheet, chart, stop.get_slice(" · 가방", 0)]
 	var here: Array = said.call(); gm.begin(6); lines.clear(); var man: Enemies.Foe = en.list.filter(func(e): return not e.boss)[0]; man.helmet = false; en.damage(man, 500.0, man.pos + Vector3(0, 1.3, 0), Vector3(0, 0, -1), false)
 	check("the box at the top, the result sheet, the map and the pause count 탈락 in stage 8; in 1-1 all is 처치 still, its men in their jackets", here == [true, false, "탈락", "스테이지 8 · 탈락 3 / 100", "탈락 3 / 100"] and said.call() == [false, true, "처치", "스테이지 1-1 · 처치 1 / 100", "처치 1 / 100"] and lines[0][0] == "조직원 처치" and man.who.is_empty() and man.name == "조직원", [here, lines, man.name])
+	_beast_free(S); await get_tree().process_frame
+
+## 테스트용: stage 8's invincibility for testing (Store.TEST_GOD_KOREA, (다음 버전)), on or off as the constant says, and no other stage's
+func _korea_god() -> void:
+	reset_test_state(); seed(818); var S := _beast_set(); var gm: Game = S.gm; var pl: Player = S.pl; var got := {}; var stages: Array = Store.playable()
+	for st: int in [Store.ST_KOREA] + stages.filter(func(n: int) -> bool: return n != Store.ST_KOREA) + [Store.ST_KOREA, 1]:
+		gm.begin(st)
+		if pl.realm: got[st] = [Store.god()]; continue   # (stage 6: the blows go to its fighter, by the same Store.god)
+		pl.invuln = 0.0; var hp0 := pl.hp; pl.hurt(30.0, pl.pos + Vector3(1, 0, 0)); var safe := pl.hp == hp0 and not pl.no_hp   # (2 and 2-1 have no health to lose: there the fall alone tells)
+		pl.hp = 0.0; gm.over("dead"); got[st] = [Store.god(), safe, not gm.ended]
+	var on: Array = got[Store.ST_KOREA]; var others := got.keys().filter(func(st: int) -> bool: return st != Store.ST_KOREA and (got[st] as Array).has(true))
+	check("for testing, stage 8 alone is fought invincible, as Store.TEST_GOD_KOREA says: no blow takes and nobody falls there, and every other stage hurts as ever, begun before it or after",
+		on == [Store.TEST_GOD_KOREA, Store.TEST_GOD_KOREA, Store.TEST_GOD_KOREA] and got.size() == stages.size() and got.size() > 10 and others.is_empty(), [got, others])
 	_beast_free(S); await get_tree().process_frame
 
 ## stage 8's roster ((다음 버전), KoreaUi): where it opens from and goes back to, the names and the one story, the soldier in the sights,

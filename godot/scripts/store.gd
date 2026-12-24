@@ -687,7 +687,11 @@ func persist_settings() -> void:
 ## keeps no record (best times, 6-A's ranks) and gives nothing that is won: no new gun from the boss's chest, no 6-A spoils
 var replay_here := false
 var god_run := false
-func god() -> bool: return bool(settings.get("god", false)) and (bool(settings.get("dev", false)) or replay_here)
+## 테스트용 임시 조치((다음 버전)): 스테이지 8(ST_KOREA)에서만 늘 무적. 끄려면 이 상수만 false로 (내놓기 전에 끌 것)
+## (for testing only: whatever the 무적 setting says, and in no other stage; such a run counts as one with 무적 on, as below)
+const TEST_GOD_KOREA := true
+var stage_here := 0   # the stage begun last (Game.begin)
+func god() -> bool: return (TEST_GOD_KOREA and stage_here == ST_KOREA) or bool(settings.get("god", false)) and (bool(settings.get("dev", false)) or replay_here)
 func god_no_record() -> bool: return god() and not bool(settings.get("dev", false))
 func no_record() -> bool: return god_run or god_no_record()
 ## a stage cleared or a mode won, any (the 무적 switch is offered outside developer mode then)
