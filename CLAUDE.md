@@ -13,6 +13,7 @@
   - 휴대폰 브라우저의 웹판은 막지 않습니다(주인의 말 "막지마", 1.82.0 때(12월 17일)). 휴대폰으로 들어와도 차단하거나 PC로 가라는 안내를 띄우지 않고 지금처럼 엽니다.
   - 이미 깔린 앱(1.81.0)이 같은 계정의 클라우드 저장을 쓸 수 있습니다. 저장 형식을 바꿀 때는 옛 앱이 그 저장을 받아 다시 올려도 진행이 사라지지 않는지 살핍니다.
 - 구조 안내는 `godot/REVIEW.md`(짧음)를 먼저 보세요. `godot/README.md`는 270 KB가 넘으니 **통째로 읽지 말고** `grep`이나 줄 범위로 필요한 부분만 읽습니다. 버그 목록은 `godot/BUGS.md`.
+- **버그에는 발생한 날짜도 적습니다** (이 판의 주인이 정함, (다음 버전), C-ㅁ-7): 주인의 말 "좀비 경고같은건 버그노트에 적어놓고(참고로 발생한 날짜도 같이 기록하도록.이건 모든버그에 적용)". 맡은 일 밖에서 본 버그나 엔진 경고처럼 작은 것도 `godot/BUGS.md`에 적습니다. 버그마다(고친 것도) 제목 바로 옆에 그 문제를 처음 본 날을 한국 날짜로 `발생 2026-12-24`처럼 적고, 고친 버그의 묶음 제목에는 고친 날을 적습니다. 빠진 곳은 `run.tscn -- --only=bugs`가 찾습니다.
 - 세션 B가 넘긴 인계 요약은 `godot/HANDOFF.md`(1.92.0, 12월 22일, 주인의 말 B-88)입니다. 스테이지 5 방들, 음악·효과음을 만드는 길, 시험과 내놓기, 남은 일이 기계용 형식으로 있습니다. 스테이지 다듬기나 BGM 작업 전에 읽고, 코드와 다르면 코드를 믿고 그 파일을 고칩니다.
 - 계정 서버는 `server/`(Cloudflare Workers + D1). 비밀값과 서명 키는 저장소에 없고 환경 변수로만 건넵니다.
 
@@ -112,6 +113,7 @@
     - 코인·이어하기·코인 상점·코인 내역: `run.tscn -- --only=coin,coinshop,coinlog,accounts`(1.91.0). 계정 코드(`cloud.gd`)나 서버를 바꾸면 `(cd server && npm test)`와 `GODOT=... node test/game.test.mjs`, 실제 서버에 올린 뒤에는 `python3 server/test/live.py https://accounts.yarr07.workers.dev`.
     - 기록·순위(결과 화면, 메인메뉴의 "최고 기록" 칸): `run.tscn -- --only=records,replay`, `touch.tscn -- --only=records`, `aim.tscn -- --only=records`(1.93.0). 저장의 모양을 바꾸면 `accounts`와 `(cd server && GODOT=... node test/game.test.mjs)`도.
     - 화면의 글: `run.tscn -- --only=font`.
+    - 버그 노트(`godot/BUGS.md`): `run.tscn -- --only=bugs`(바로 끝남; (다음 버전)).
     - 스테이지·적·싸움: 그 판만 `fight.tscn -- --one="fight 5"`처럼.
     - 스테이지 5 방의 모습(빛·재질·모양): `run.tscn -- --only=roomlook,toyroom`, `aim.tscn -- --only=toy`(눈부심 기준 포함; 1.81.0).
     - 5-1·5-2·5-3의 눈부심은 방 하나만 볼 수 있습니다: `--only=toy`나 `--only=fplus` 뒤에 `--room=kitchen`(`bath`, `living`)(1.97.0; Forward+는 이 컨테이너에서 방마다 2분쯤).
@@ -121,8 +123,9 @@
     - 스테이지 5-3 거실(1.92.0까지 5-4): `run.tscn -- --only=living`(곳·적·화면·음악 모두; 화면만 `--only=lscreens`, 음악만 `--only=lmusic`, 적만 `--only=lfoes`), `fight.tscn -- --one="fight 20"`, 균형 봇 셋 `living_bots.tscn`(3분쯤; 적의 수치·배치를 바꾸면), `aim.tscn -- --only=toy`와 `--only=fplus`(둘 다 거실의 눈부심; 1.90.0). 거실의 모양을 바꾸면 빛을 다시 굽습니다(`room_light_bake.tscn -- --living`; 색만 바꾸면 굽지 않아도 됨). 음악을 바꾸면 `python3 tools/check_living_music.py`와 `node godot/tests/web_sound.js`.
     - 스테이지 2의 음악(1.94.0): `run.tscn -- --only=zmusic`, `fight.tscn -- --one="fight 2"`, `node godot/tests/web_sound.js`. 음악을 다시 만들면 `python3 tools/check_village_music.py`도.
     - 스테이지 3·3-1·3-2의 음악(1.96.0): `run.tscn -- --only=smusic`, `fight.tscn`의 `-- --one="fight 3"`·`"fight 7"`·`"fight 8"`, `node godot/tests/web_sound.js`. 음악을 다시 만들면 `python3 tools/check_savanna_music.py`도. 여러 음악이 함께 쓰는 것(`music.gd`의 `_begin`, 웹의 준비와 놓아주기)을 바꾸면 `--only=smusic,zmusic,lmusic`(1.96.0).
-    - 스테이지 1의 할아버지 조직원 24명(1.100.0; 모습·몸짓·쏘기·쓰러지기, `elderart.gd`): `run.tscn -- --only=elder`, `fight.tscn`의 `-- --one="fight 1"`·`"third 1"`. 모양이나 칠을 바꾸면 `tools/elder/build.sh`로 다시 만듭니다(주인의 그림 셋과 MakeHuman의 자료가 있어야 함, `tools/elder/README.md`).
-    - 스테이지 1-2의 광선검 조직원 15명(1.102.0; 한 자루 10명과 두 자루 5명의 모습·몸짓·베기·칼빛·쓰러지기, `saberart.gd`): `run.tscn -- --only=saber`, `fight.tscn -- --one="fight 5"`. 할아버지와 함께 쓰는 것(`ElderArt`의 뼈 셈, `Enemies`의 `e.el`)을 바꾸면 `--only=saber,elder`. 모양이나 칠이나 몸짓을 바꾸면 `tools/saber/build.sh`로 다시 만듭니다(주인의 그림 셋, MakeHuman의 자료, CMU의 움직임 기록이 있어야 함, `tools/saber/README.md`).
+    - 스테이지 1과 1-1의 할아버지 조직원(1.100.0의 24명, (다음 버전)부터 스테이지 1의 100명 모두와 1-1의 99명; 모습·몸짓·쏘기·쓰러지기, `elderart.gd`): `run.tscn -- --only=elder,men`, `fight.tscn`의 `-- --one="fight 1"`·`"fight 6"`·`"third 1"`. 모양이나 칠을 바꾸면 `tools/elder/build.sh`로 다시 만듭니다(주인의 그림 셋과 MakeHuman의 자료가 있어야 함, `tools/elder/README.md`).
+    - 스테이지 1-2의 광선검 남자(1.102.0의 15명, (다음 버전)부터 1-2의 100명 모두와 1-1의 보스; 모습·몸짓·베기·칼빛·쓰러지기, `saberart.gd`): `run.tscn -- --only=saber,men`, `fight.tscn`의 `-- --one="fight 5"`·`"fight 6"`. 그가 드는 다른 무기와 그 몸짓, 조끼·탱크·주머니·헬멧(`armsart.gd`)을 바꿔도 같습니다. 모양이나 칠이나 몸짓을 바꾸면 `tools/saber/build.sh`로(주인의 그림 셋, MakeHuman의 자료, CMU의 움직임 기록이 있어야 함, `tools/saber/README.md`), 무기와 입는 것은 `tools/arms/pack.gd`로 다시 만듭니다(자료 없이도 됨, `tools/arms/README.md`).
+    - 두 사람이 함께 쓰는 것(`ElderArt`의 뼈 셈, `Enemies`의 `e.el`과 `e.look`, 자세 계산을 프레임마다 나누는 `manrig.gd`)을 바꾸면 `run.tscn -- --only=elder,saber,men,law`와 싸움 넷(`"fight 1"`·`"fight 5"`·`"fight 6"`·`"third 1"`)((다음 버전)).
     - 스테이지 3·3-1·3-2의 코뿔소(1.98.0; 모습·몸짓·먼지·소리·맞는 공, `rhinoart.gd`): `run.tscn -- --only=rhino`, `fight.tscn`의 `-- --one="fight 3"`·`"fight 7"`·`"fight 8"`. 소리를 바꾸면 `node godot/tests/web_sound.js`도. 모양이나 피부를 바꾸면 `tools/rhino/build.sh`로 다시 만듭니다(주인의 사진 다섯 장이 있어야 함, `tools/rhino/README.md`).
     - 스테이지 3·3-1·3-2의 얼룩말(1.99.0; 모습·걸음·몸짓·안장·소리·맞는 공, `zebraart.gd`): `run.tscn -- --only=zebra`, `fight.tscn`의 `-- --one="fight 3"`·`"fight 7"`·`"fight 8"`, 타는 모습을 바꾸면 `"view3 places"`도. 코뿔소와 함께 쓰는 것(`RhinoArt`의 셰이더 조각, 그늘, `tiny`)을 바꾸면 `--only=rhino,zebra,blood`. 모양이나 줄무늬를 바꾸면 `tools/zebra/build.sh`로 다시 만듭니다(주인의 영상 둘이 있어야 함, `tools/zebra/README.md`).
     - 동물의 피(1.99.0; `blood.gd`, `fx.gd`의 `blood`): `run.tscn -- --only=blood`, 위의 스테이지 3 싸움 셋. 소리를 바꾸면 `node godot/tests/web_sound.js`도.

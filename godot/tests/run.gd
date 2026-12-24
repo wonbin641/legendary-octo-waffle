@@ -23,7 +23,9 @@ extends Node
 ## drone: stage 4's 드론 A, its model, how it flies, how it comes down, its bursts and its sounds (1.100.0), half a minute;
 ## law: stage 6's law, one people to the end, and what finishing with the elf leaves (1.101.0), a minute or so;
 ## vulcan: the final chapter's Vulcan, its mesh, its pictures and how its parts move (1.102.0), a few seconds
-## giant: the giant of lightning, his model, and the film stage 5-2 begins with (1.102.0), half a minute)
+## giant: the giant of lightning, his model, and the film stage 5-2 begins with (1.102.0), half a minute;
+## men: what the sculpted men of stages 1, 1-1 and 1-2 hold and wear, and how their poses are shared out ((다음 버전)), half a minute; bugs: the day
+## each bug in godot/BUGS.md was first seen ((다음 버전)), at once)
 
 var fails := 0
 var told := 0   # the checks told in this run (ok or FAIL)
@@ -33,7 +35,7 @@ var told := 0   # the checks told in this run (ok or FAIL)
 var final_mode := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "men"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "men", "bugs"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -240,6 +242,7 @@ func _only(names: String) -> void:
 			"giant": await _giant()   # (the giant of lightning and 5-2's film)
 			"torn": await _torn_pack()   # (a mode's package torn open on stage 5's briefing)
 			"men": _men()   # (what the yard's sculpted men hold and wear, their helmets, how their poses are shared out)
+			"bugs": _bug_note()   # (the day each bug in godot/BUGS.md was first seen)
 	if told == 0 and not final_mode: print("nothing told: the checks of these blocks are all the final test's now (noshop's since 1.93.0): res://tests/final/final.tscn -- --only=" + names)
 	_finish()
 
@@ -5696,6 +5699,7 @@ func _ready() -> void:
 	await _torn_pack()   # (1.102.0: a mode's package torn open on stage 5's briefing, and the shelf cleared meanwhile)
 	_mite_saucer()   # (1.102.0: 응애's saucer in 4-3, its laser rifle and its stars against the hall, in stages 4-3 of its own)
 	_men()   # ((다음 버전): what the yard's sculpted men hold and wear, their helmets, how their poses are shared out)
+	_bug_note()   # ((다음 버전): the bug note says of every bug the day it was first seen)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -21949,6 +21953,25 @@ func _torn_pack() -> void:
 		part > 0.02 and part < 0.98 and again.is_empty() and not is_instance_valid(pack) and watch.engine_n + watch.script_n == bad0, [part, again.size(), is_instance_valid(pack), watch.engine_n - bad0, watch.heard])
 	Store.settings.toyMode = mode0; ru.queue_free(); await get_tree().process_frame
 
+
+# ---------------- (다음 버전): the bug note (godot/BUGS.md): of every bug the day it was first seen ----------------
+## the owner's rule: "참고로 발생한 날짜도 같이 기록하도록.이건 모든버그에 적용". An entry's title is a line of its own in bold, or a number and a
+## bold sentence in the two lists of what was not made sure of; the day follows it at once
+func _bug_note() -> void:
+	var note := FileAccess.get_file_as_string("res://BUGS.md"); var sect := ""; var dated := 0; var bare := []; var fixed := []
+	var title := RegEx.create_from_string("^\\*\\*.+?\\*\\* · 발생 20\\d\\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])( |$)"); var item := RegEx.create_from_string("^\\d+\\. \\*\\*.+?\\*\\* \\(발생 20\\d\\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])\\)")
+	var done := RegEx.create_from_string("^### .+에서 (고친|지운) 것 \\("); var on := RegEx.create_from_string("^### (\\(다음 버전\\)|\\d+\\.\\d+\\.\\d+)에서 (고친|지운) 것 \\((20\\d\\d-\\d\\d-\\d\\d, )?"); var numbered := RegEx.create_from_string("^\\d+\\. \\*\\*")
+	for l in note.split("\n"):
+		if l.begins_with("## "): sect = l
+		if done.search(l) != null:   # (and of what is solved, the day it was: known once a version has gone out)
+			var m := on.search(l)
+			if m == null or (m.get_string(3) == "") != (m.get_string(1) == "(다음 버전)"): fixed.push_back(l)
+		var lists := sect.begins_with("## 그럴 수 있지만") or sect.begins_with("## 버그로 보지")
+		if not (l.begins_with("**") or (lists and numbered.search(l) != null)): continue
+		if title.search(l) != null or (lists and item.search(l) != null): dated += 1
+		else: bare.push_back(l.left(60))
+	check("the bug note ((다음 버전), the owner's \"참고로 발생한 날짜도 같이 기록하도록.이건 모든버그에 적용\"): every bug in it, open or solved, has the day it was first seen beside its title, the December review its one day for them all, and what is solved the day that version went out",
+		note.length() > 1000 and dated >= 100 and bare.is_empty() and fixed.is_empty() and note.contains("모두 같은 날에 봤어요: 발생 2026-12-15"), [dated, bare, fixed])
 
 # ---------------- (다음 버전): the yard's sculpted men: what they hold and wear (ArmsArt), their helmets, and how their poses are shared out (ManRig) ----------------
 const YARD := "the yard's sculpted men ((다음 버전)): "

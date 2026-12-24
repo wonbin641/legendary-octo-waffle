@@ -27,15 +27,19 @@ func gun(pieces: Array) -> void:
 	for q: Array in pieces:
 		if q[1] == "optic": continue
 		var n := k.idx.size(); (q[2] as Callable).call(k)
-		if q[0] == "drum": face_out(n, Transform3D(Basis.from_euler(LmgArt.DRUM_TURN), LmgArt.DRUM_C).affine_inverse(), -LmgArt.DRUM_T * 0.5)
-## the machine gun's drum has its front looking inward (LmgArt.drum, noted in BUGS.md): you never see it from there with it in your own hands, but
-## you do in his. What lies on that face (z in the drum's own space, T) is turned to look out
-func face_out(from: int, T: Transform3D, z: float) -> void:
+		if q[0] == "drum":
+			var T := Transform3D(Basis.from_euler(LmgArt.DRUM_TURN), LmgArt.DRUM_C).affine_inverse(); var h: float = LmgArt.DRUM_T * 0.5; var R: float = LmgArt.DRUM_R
+			face_out(n, T, -h - 0.0001, -h + 0.0001, 0.0, R - 0.027, -1.0); face_out(n, T, h - 0.0001, h + 0.0013, R - 0.0145, R - 0.0100, 1.0)
+## two rings of the machine gun's drum look inward (LmgArt.drum, noted in BUGS.md): its whole front, and a narrow one round its back just inside the
+## rim, where you see through it. What lies between those heights and distances from its middle (in the drum's own space, T) is turned to look out (way)
+func face_out(from: int, T: Transform3D, z0: float, z1: float, r0: float, r1: float, way: float) -> void:
+	var turned := 0
 	for i in range(from, k.idx.size(), 3):
-		var a := k.vs[k.idx[i]]; var b := k.vs[k.idx[i + 1]]; var c := k.vs[k.idx[i + 2]]; var n := (c - a).cross(b - a).normalized()
-		if absf((T * a).z - z) > 0.0015 or absf((T * b).z - z) > 0.0015 or absf((T * c).z - z) > 0.0015 or (T.basis * n).z < 0.9: continue
-		var t := k.idx[i + 1]; k.idx[i + 1] = k.idx[i + 2]; k.idx[i + 2] = t
-		for j in 3: k.ns[k.idx[i + j]] = -n
+		var q := [T * k.vs[k.idx[i]], T * k.vs[k.idx[i + 1]], T * k.vs[k.idx[i + 2]]]; var n: Vector3 = (q[2] - q[0]).cross(q[1] - q[0]).normalized()
+		if n.z * way > -0.5 or q.any(func(v: Vector3) -> bool: return v.z < z0 or v.z > z1 or Vector2(v.x, v.y).length() < r0 - 0.0001 or Vector2(v.x, v.y).length() > r1): continue
+		var t := k.idx[i + 1]; k.idx[i + 1] = k.idx[i + 2]; k.idx[i + 2] = t; turned += 1
+		for j in 3: k.ns[k.idx[i + j]] = -(T.basis.inverse() * n)
+	print("the drum: %d faces turned to look out" % turned)
 
 const ALU := M4Art.ALU; const STEEL := M4Art.STEEL; const RUBBER := M4Art.RUBBER; const POLY := M4Art.POLY
 func outline(p: Array) -> PackedVector2Array: return PackedVector2Array(p.map(func(q: Array) -> Vector2: return Vector2(q[0], q[1])))

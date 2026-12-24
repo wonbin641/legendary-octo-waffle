@@ -11,6 +11,7 @@ func _ready() -> void:
 	main.state = "posing"
 	for q in main.enemies.list:
 		if q.el != null and q.kit == A[1]: e = q; break
+	if e == null: e = main.enemies.spawn("thug", 0.0, 0.0, {"kit": A[1]}); e.awake = true   # ((다음 버전): nobody in 1-2 has one blade alone any more)
 	el = e.el; home = e.pos; el._afresh(); el.last = e.pos; stand(false); go(1.5); say("idle"); stand(true); e.swing_cd = 9.0; go(1.5); say("guard"); go(1.5, 4.3)
 	for i in 4: go(SaberArt.stride(4.3) / 4.3 / 4.0, 4.3); say("run%d" % i)
 	if A[1] == "saber":

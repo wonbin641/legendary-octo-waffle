@@ -1,5 +1,6 @@
 """How he moves, taken from recordings of people (mocap.py) and laid on his own bones: five cuts of a two-handed sword, a run
-   and a jog; and the stances he holds, set by hand after the owner's two films. -> w/moves.bin, moves.json (pack.gd: art/saber/moves.res)
+   and a jog; a baseball swing, two thrusts of a knife and a grenade thrown (the men with other weapons, (다음 버전)); and the
+   stances he holds, set by hand after the owner's two films. -> w/moves.bin, moves.json (pack.gd: art/saber/moves.res)
    A frame is 39 numbers in his own space (+z ahead, +x his left; metres, quaternions x y z w): where his hips are, how they are
    turned, how his chest is; then an arm at a time, right first, as the chest sees it: the collar bone's turn, where the wrist is
    from the chest's joint, how the hand is turned, which way the elbow points. A round of running adds 12 for the feet, left
