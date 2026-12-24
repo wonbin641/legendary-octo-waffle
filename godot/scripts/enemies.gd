@@ -849,11 +849,13 @@ func _ground_move(e: Foe, vx: float, vz: float, dt: float) -> bool:
 ## tamed, caged or in the air, and those that never move (the cameras), are left as they are. [thrown, held]
 const COIN_V := Vector2(11.0, 6.0)   # the push's speed (m/s) at the middle and at r, slowing by COIN_DRAG
 const COIN_DRAG := 5.0
+const COIN_BIG := 16.0
 func coin_push(at: Vector3, r: float, reel: float, stun: float) -> Array:
 	var thrown := 0; var held := 0; var eye := at + Vector3(0, 1.0, 0)
 	for e in list:
 		if not e.alive or e.downed or e.ridden or e.tamed or e.caged or e.airborne or e.tossed: continue
 		var d := Vector2(e.pos.x - at.x, e.pos.z - at.z); var l := d.length()
+		if e.big != null and l < r + COIN_BIG: e.hold_t = maxf(e.hold_t, stun); e.hold0 = e.hold_t; e.held_big = true; held += 1; continue   # (2-2's giant, who reaches you from farther off than the burst does, (다음 버전))
 		if l > r + e.R or absf(e.pos.y - at.y) > 6.0: continue
 		if e.herd != null and e.herd.held(): continue
 		if e.mob != null: horde.shove(e, at); thrown += 1; continue   # (stage 2-1: off the wall with it, (다음 버전))

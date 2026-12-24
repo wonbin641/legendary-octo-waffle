@@ -30,9 +30,11 @@ extends Node
 # 29 hits a kill: a body is the wrong answer on purpose, the weak parts are what a person learns) and killed 6 to 8 (7 on
 # its own, 7020): 3 at least. 2-1's wall (21, (다음 버전)): over ten seeds (7021 to 7030) the bot, which walks about and fires at
 # whoever is nearest instead of holding the wall, killed 6 to 18 of the two hundred (13 on its own, 7021) before the infection
-# or the poison had it, 40 to 70 s in, bitten and an antidote injected in every one of the ten: 5 at least
-const MIN_KILLS := {1: 5, 6: 4, 5: 10, 2: 3, 21: 5, 3: 3, 7: 4, 8: 6, 4: 2, 9: 1, 10: 7, 16: 4, 17: 4, 19: 3, 20: 3}
-const MOMENTS := {2: ["infected", "antidote"], 21: ["infected", "antidote"], 3: ["cage"], 7: ["stampede"], 8: ["cage"]}
+# or the poison had it, 40 to 70 s in, bitten and an antidote injected in every one of the ten: 5 at least. 2-2 (22, (다음 버전)):
+# nothing there counts but the giant himself, whom this bot, with one rifle and no notion of getting out of his way, does not
+# bring down: that it wounds him, wakes him, hears him roar and is hurt by him is what is asked
+const MIN_KILLS := {1: 5, 6: 4, 5: 10, 2: 3, 21: 5, 22: 0, 3: 3, 7: 4, 8: 6, 4: 2, 9: 1, 10: 7, 16: 4, 17: 4, 19: 3, 20: 3}
+const MOMENTS := {2: ["infected", "antidote"], 21: ["infected", "antidote"], 22: ["card", "roar", "wound", "herd"], 3: ["cage"], 7: ["stampede"], 8: ["cage"]}
 const SECONDS := {8: 200.0}   # 3-2 lets its animals out one at a time, the first ones tame: it takes longer to be bitten
 const SECONDS_ELSE := 80.0
 const DT := 1.0 / 30.0
@@ -72,7 +74,7 @@ func _harness(name: String, ok: bool, info = "") -> void:
 # stage 6-1, the elves' Silverwood, on your own as the elf (단독 모드, stage 6's law, 1.101.0; the swap mode till then), 16: 6-B so; 17: 5-1, the kitchen, 1.87.0; 19: 5-2, the bathroom, 1.89.0; 20: 5-3, the living room, 1.90.0), 6-1's two team battles, 6-B's three on the caldera (its summon battle
 # twice), 6-2 twice, 6-A's raid and its keys, 6-1's battle keys, the keys on your own there (6-1's swap keys until stage 6's law), the toy flamethrower, the toy slingshot's
 # shot, the ruler's swing, falling, the coins' continue screen, stage 6's law from its oath to the elf's scope
-const PIECES := ["fight 1", "fight 6", "fight 5", "fight 2", "fight 21", "fight 3", "fight 7", "fight 8", "fight 4", "fight 9", "fight 10", "fight 16", "fight 17", "fight 19", "fight 20",
+const PIECES := ["fight 1", "fight 6", "fight 5", "fight 2", "fight 21", "fight 22", "fight 3", "fight 7", "fight 8", "fight 4", "fight 9", "fight 10", "fight 16", "fight 17", "fight 19", "fight 20",
 	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "cplain elf 700 end", "cplain dwarf 260 part", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "lonekeys", "third 1", "third 2", "third 4", "third 9", "view3 camera", "view3 hands", "view3 keys", "view3 places", "flame", "sling", "ruler", "death", "coin", "sink", "law"]
 const FINAL_PIECES := ["flame", "sling"]   # those with a final check in them (final_check): all that the final test plays
 # a piece's seed, where it is not the usual one (7000 + the stage; 7300 + the mode; 7400 + the people) but that plus this.
@@ -237,7 +239,7 @@ func _fight(st: int, third := false) -> void:
 		walked += Vector2(pl.pos.x - last.x, pl.pos.z - last.z).length(); last = Vector3(pl.pos)
 		main.tick(DT)
 		if third: main._pose_you(DT); _seen_from_behind(seen3, foot)
-		if st == 2:   # (as the frame after it would)
+		if st == 2 or st == 22:   # (as the frame after it would)
 			Music.update(DT, main.music_ctx(DT), DT); var is_so := "%s %s" % [Music.z_state, Music.z_set]
 			if heard.is_empty() or heard.back() != is_so: heard.push_back(is_so)
 			if heard.size() == 1: quiet_t += DT
@@ -269,6 +271,11 @@ func _fight(st: int, third := false) -> void:
 		for i in 75: Music.update(DT, main.music_ctx(DT), DT)
 		check("stage 2: its music follows the fight as the village stands (1.94.0, the owner's guide): the night's set as you come in, the horde's once they are after you, at the worst when you are bitten; fallen, it goes on low under the continue screen; gone in the menu",
 			heard.size() >= 3 and heard[0] == "idle z" and heard.has("hunt zh") and heard.has("breach zh") and fell == ["cont", "village", true] and not Music.z_on and Music.what == "", [heard, snappedf(quiet_t, 0.1), fell, Music.what])
+	elif st == 22:
+		var fell := [main.state, main.music_ctx(DT).get("what", ""), main.music_ctx(DT).get("paused", false)]; main.command("menu")
+		for i in 75: Music.update(DT, main.music_ctx(DT), DT)
+		check("stage 2-2: stage 2's music goes by how it stands with the giant ((다음 버전)): the hunt's once he is up, the breach's as he roars; fallen, it goes on low under the continue screen, and it is gone in the menu",
+			heard.size() >= 2 and heard.has("hunt zh") and heard.has("breach zh") and fell == ["cont", "village", true] and not Music.z_on and Music.what == "", [heard, snappedf(quiet_t, 0.1), fell, Music.what])
 	elif st in main.SAVANNA:
 		var war: float = Music.status().s_level.war; var then: String = main.music_ctx(DT).get("what", ""); main.command("menu")
 		for i in 75: Music.update(DT, main.music_ctx(DT), DT)
@@ -513,6 +520,12 @@ func _note_moments(st: int, m: Dictionary) -> void:
 	if g.inject_on: m["antidote"] = true
 	if g.infected or g.poison_t > 0.0: m["infected"] = true
 	if g.tm != null: m["match"] = true
+	var C = main.enemies.colossus   # (2-2's giant)
+	if C != null:
+		if C.rig.act == "roar": m["roar"] = true
+		if C.e.hp < C.e.max_hp - C.mend: m["wound"] = true
+		if C.eaten > 0: m["meal"] = true
+		if C.herd.size() >= 5: m["herd"] = true
 
 ## stage 5's spray-can flamethrower (key 9) in hand: drawn, and no other toy gun (it once stopped the gun's posing every
 ## frame on a missing table entry, and the dart pistol stayed in your hands)

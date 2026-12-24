@@ -10,25 +10,26 @@ extends RefCounted
 ## Nothing here waits on a clock of its own: everything goes by the game's dt.
 
 const SIZE := 1.3                                  # (his 12.5 m times this: sixteen)
-const HP := 40000.0
+const HP := 30000.0                                 # (the most of any in the game: 응애 has 27,000)
 const NAME := "시체 거인"
 const LINES := [1.0, 0.66, 0.33, 0.0]              # where each phase begins; the last, his end
 const HEAD_HP := 70.0; const HEAD_PAY := 110.0     # a head of the 200: what it takes, and what its loss costs him besides
-const POISE := 4200.0                              # so much into the sores or the mouth (it wears off: POISE_OFF a second), and he goes down on a knee; each time it takes more
+const POISE := 3600.0                              # so much into the sores or the mouth (it wears off: POISE_OFF a second), and he goes down on a knee; each time it takes more
 const POISE_OFF := 70.0
-const CHOKE := 750.0                               # so much into the hand that holds them, or the mouth, and he drops them
+const CHOKE := 520.0                               # so much into the hand that holds them, or the mouth, and he drops them
 const SWALLOW := [0.019, 0.005]                    # what one of the dead gives him, of his full health: eaten alive; already dead
 const SUPPLY := 1.0 / 3.0                           # what each of his phases gives your guns back, of all they carry
 const REGROW := 2                                  # ...and how many of his lost heads
 # ---- his blows: [what it costs you, full within so many metres, nothing beyond] ----
-const SLAM := [450.0, 2.5, 4.4]; const PUNCH := [380.0, 2.0, 3.5]; const STOMP := [400.0, 2.2, 3.8]; const SWEEP := 320.0; const CHARGE := 440.0; const TREAD := 130.0
-const CAR := [500.0, 1.9, 5.0]; const TORN := 90.0
+const SLAM := [380.0, 2.5, 4.4]; const PUNCH := [310.0, 2.0, 3.5]; const STOMP := [340.0, 2.2, 3.8]; const SWEEP := 280.0; const CHARGE := 360.0; const TREAD := 130.0
+const CAR := [450.0, 1.9, 5.0]; const TORN := 90.0
 const RING_V := 12.5                               # (how fast the road's wave runs)
 const ROAR_R := 50.0; const ROAR_DPS := 66.0
-const FLOCK := [13, 15, 17]; const HUNTERS := [4, 6, 8]   # how many of the dead are about him, and how many of them after you at most, by phase
+const FLOCK := [13, 15, 17]; const HUNTERS := [3, 5, 7]   # how many of the dead are about him, and how many of them after you at most, by phase
 const DEAD_HP := 84.0                              # (as stage 2-1's: one round to the head is enough, the pistol's too)
-const REST := [[0.8, 1.4], [0.5, 1.0], [0.25, 0.65]]; const FAST := [1.0, 1.08, 1.2]; const PACE := [5.2, 5.8, 6.5]; const JOG := 1.45   # (how fast he walks; far from you he comes on at so many times that)
-const EAT_EVERY := [23.0, 17.0, 13.0]; const ROAR_EVERY := [36.0, 29.0, 23.0]
+const LEAVES := 3                                  # every how many of them killed leaves you something: an antidote while you have fewer than two, else a potion (and with none left to you, and none lying about, the very next one does)
+const REST := [[1.2, 2.0], [0.8, 1.4], [0.45, 0.95]]; const FAST := [1.0, 1.08, 1.2]; const PACE := [4.6, 5.2, 6.0]; const JOG := 1.45   # (how fast he walks; far from you he comes on at so many times that)
+const EAT_EVERY := [25.0, 20.0, 16.0]; const ROAR_EVERY := [36.0, 29.0, 23.0]
 
 enum { COME, RUN, BAIT, HUNT, HAND, MOUTH, FLY, LIE }
 ## one of the dead round him
@@ -47,6 +48,7 @@ var herd: Array[Dead] = []; var hand: Array[Dead] = []; var meal := Vector3.ZERO
 var rings: Array = []; var fly: Array = []; var bleeds: Array = []
 var held_car = null; var car_xf := Transform3D.IDENTITY; var aim := Vector3.ZERO; var run_way := Vector3.ZERO; var ran := 0.0; var struck_ := false; var arm0: Array = []
 var _roar_t := 0.0; var _roar_sum := 0.0; var _mist := 0.0; var told := {}; var _pops := 0; var _pop_f := -1; var _slowed := false; var _mur := 0.0; var _hurt_snd := 0.0; var _cam := Transform3D.IDENTITY; var _in_blast := false; var _spare := 0.0
+var had_you := false                                  # (whether what he is at now has struck you hard)
 var blow := ""                                      # (what of his struck you last: the line on the sheet when you have fallen, Ui.GIANT_TIP)
 
 # ---------------- made ----------------
@@ -58,7 +60,7 @@ func build(enemies: Enemies, foe: Enemies.Foe) -> void:
 	e.parts.push_back({"o": Vector3.ZERO, "r": 0.8, "mult": 1.0, "weak": true, "off": true})
 	rig.stepped = _stepped
 ## once Enemies.spawn has given him his place, his size and his health: a heap of the dead at the crossing, till you come
-func placed() -> void: rig.size = e.scale; rig.place(e.pos, e.yaw); rig.play("rise", false, 0.0, 0.01); e.eye_h = 11.0; _show(0.0)
+func placed() -> void: rig.size = e.scale; rig.place(e.pos, e.yaw); rig.play("rise", false, 0.0, 0.01); rig.step(0.02, _eye()); e.eye_h = 11.0; _show(0.0)   # (a heap from the first picture of him on)
 func join(r: Ruins) -> void:
 	ruins = r; game = r.game; player = r.player; fx = r.fx; r.body = body   # (none of the dead about yet: what lies there is all of them, till he is up and they come running to him)
 func clear() -> void:
@@ -76,6 +78,11 @@ func chest_spot() -> Vector3:
 		if Phys.collide_at(p.x, 0.05, p.z, 1.1, 2.0) != null or Phys.ground_at(p.x, 0.3, p.z, 0.5) > 0.1 or (ruins != null and not ruins.walkable(p.x, p.z)): continue
 		var d := p.distance_to(player.pos) if player != null else 0.0
 		if d < bd: bd = d; best = p
+	if bd > 1e8 and ruins != null:   # (shut in by walls on both sides: the nearest open ground round him that you can walk to)
+		for k in 160:
+			var a := k * 2.4; var p := rig.pos + Vector3(sin(a), 0, cos(a)) * (5.6 + k * 0.08)
+			if Phys.collide_at(p.x, 0.05, p.z, 0.9, 2.0) != null or Phys.ground_at(p.x, 0.3, p.z, 0.5) > 0.1 or not ruins.walkable(p.x, p.z): continue
+			if player == null or ruins.trail(player.pos, p).size() > 1: best = p; break
 	return Vector3(best.x, 0.0, best.z)
 ## what must not be made ready in the middle of the fight (Fx.unseen: drawn once, where you do not see it)
 func warm() -> Array:
@@ -332,7 +339,7 @@ func _wake() -> void:
 
 ## whatever he is at is over
 func _over(a: String) -> void:
-	last_act = a; wait = R.randf_range(REST[phase][0], REST[phase][1]); rig.reach = Vector3.ZERO
+	last_act = a; wait = R.randf_range(REST[phase][0], REST[phase][1]) + (0.8 - 0.2 * phase if had_you else 0.0); had_you = false; rig.reach = Vector3.ZERO   # (a blow that had you: a breath more, to get up and away in)
 	match a:
 		"rise": mode = "fight"; wait = 0.0
 		"roar":   # (the roar has you behind something: he comes for it)
@@ -429,7 +436,7 @@ func _during(a: String, t0: float, t1: float, dt: float) -> void:
 			if _at(t0, t1, 0.62): Snd.play("cl_swing", 0.9, rig.fist(h), true)
 			if _at(t0, t1, 0.86):
 				_land(rig.fist(h), PUNCH, 0.0, 0.0, 0.72)
-				if (phase > 0 or R.randf() < 0.35) and last_act != "punch2" and _to_you().length() < 11.5: next = ""; last_act = "punch2"
+				if _spare <= 0.0 and (phase > 0 or R.randf() < 0.35) and last_act != "punch2" and _to_you().length() < 11.5: next = ""; last_act = "punch2"   # (the other after it, if you got out of the way of the first: one that has had you does not have you twice)
 			if last_act == "punch2" and _at(t0, t1, 1.22): var f := not rig.flip; rig.reach = Vector3.ZERO; rig.play("punch", f, FAST[phase] * 1.05, 0.34); last_act = "punch3"
 		"sweep": _sweep(t0, t1, dt, yaw_to)
 		"stomp":
@@ -455,7 +462,7 @@ func _dust_round(at: Vector3, r: float, c: int) -> void:
 ## what a blow does to you; true if it did (from: where it came from; toss: how hard you are thrown)
 func _hit_you(dmg: float, from: Vector3, toss: float, lift := 4.0, by := "") -> bool:
 	if player == null or player.hp <= 0.0 or player.invuln > 0.0 or dmg <= 0.0 or _spare > 0.0: return false
-	_spare = 0.55; blow = by if by != "" else rig.act   # (one blow at a time: his foot does not come down on you in the same moment as his shoulder)
+	_spare = 0.55; had_you = had_you or dmg > 180.0; blow = by if by != "" else rig.act   # (one blow at a time: his foot does not come down on you in the same moment as his shoulder)
 	player.hurt(dmg, from, "body"); var d := Vector3(player.pos.x - from.x, 0, player.pos.z - from.z); d = d.normalized() if d.length() > 0.05 else Vector3(0, 0, 1)
 	if toss > 0.0 and player.rider.m == null: player.launch(d * toss + Vector3(0, lift, 0))
 	return true
@@ -795,8 +802,8 @@ func lost(d: Dead, dir) -> void:
 	herd.erase(d); d.e.herd = null
 	if d.wild: _tame(d)
 	if mode == "dead" or game == null or game.ended: return
-	drops += 1
-	if drops % 4 == 0: var anti: bool = game.antidotes < 2; game.loot.drop("anti" if anti else "hp", d.e.pos.x, d.e.pos.z, d.e.pos.y)
+	drops += 1; var bare: bool = game.antidotes == 0 and game.loot.list.all(func(q) -> bool: return q.kind != "anti")
+	if bare or drops % LEAVES == 0: game.loot.drop("anti" if game.antidotes < 2 else "hp", d.e.pos.x, d.e.pos.z, d.e.pos.y)
 func _gone(d: Dead) -> void:
 	herd.erase(d); var f := d.e; f.herd = null; f.alive = false; en.list.erase(f); en.dying.erase(f); en.downs.erase(f); f.g.queue_free(); f.bar.queue_free()
 func _fling(d: Dead, v: Vector3) -> void:
@@ -851,7 +858,11 @@ func _gate():
 		if d < 20.0: continue
 		var seen := v.dot(f) > 0.0 and d < 100.0 and Phys.line_of_sight(_eye(), p + Vector3(0, 1.2, 0)); var k := -p.distance_to(rig.pos) * 0.5 - (60.0 if seen else 0.0) + R.randf_range(0.0, 26.0)
 		if k > bk: bk = k; best = p
-	return best if best == null else best + Vector3(R.randf_range(-2.5, 2.5), 0, R.randf_range(-1.5, 1.5))
+	if best == null: return null
+	for k in 6:   # (anywhere about it that is clear: one put down in a wall was thrown to the wall's far end)
+		var p: Vector3 = best + Vector3(R.randf_range(-2.5, 2.5), 0, R.randf_range(-1.5, 1.5)) * (1.0 - k / 6.0)
+		if Phys.collide_at(p.x, 0.05, p.z, 0.45, 1.7) == null and ruins.walkable(p.x, p.z): return p
+	return best
 
 ## one running: in from the edge, round his feet, under his hand, or after you
 func _run(d: Dead, dt: float) -> void:

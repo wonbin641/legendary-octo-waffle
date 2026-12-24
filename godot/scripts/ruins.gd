@@ -57,7 +57,7 @@ func build(w: World, group: Node3D, S: Dictionary) -> void:
 	var gm := PlaneMesh.new(); gm.size = Vector2(620, 620); gm.subdivide_width = 7; gm.subdivide_depth = 7
 	var ground := MeshInstance3D.new(); ground.mesh = gm; ground.material_override = ground_mat; ground.name = "Street"; G.add_child(ground)
 	for q: Array in [[-HALF - 1, -HALF - 1, HALF + 1, -HALF + 0.5], [-HALF - 1, HALF - 0.5, HALF + 1, HALF + 1], [-HALF - 1, -HALF, -HALF + 0.5, HALF], [HALF - 0.5, -HALF, HALF + 1, HALF]]: box(q[0], 0, q[1], q[2], 40, q[3])
-	_highway(); _shells(); _stop_up(); _blocks(); _street(); _roadblock(); _poles(); _litter(); _far(); _burn(S)
+	_highway(); _shells(); _stop_up(); _blocks(); _street(); _roadblock(); _poles(); _litter(); _far(); _burn(S); _ends()
 	for n: String in kits:
 		if (kits[n] as ArtKit).is_empty(): continue
 		var mi: MeshInstance3D = (kits[n] as ArtKit).node(RuinsArt.mat(), G, "Ruins_" + n)
@@ -241,6 +241,13 @@ func _blocks() -> void:
 		[-19.5, 34.5, -q90, pale, RuinsArt.BRICK, 2], [33.5, 3.5, PI, red, RuinsArt.BRICK, 2], [-37.5, -21.5, 0.0, grey, RuinsArt.CONC, 2], [36.0, -21.5, 0.0, pale, RuinsArt.BRICK, 2]]: _corner(q[0], q[1], q[2], q[3], q[4], q[5])
 	for q: Array in [[-30.0, 16.5, 3.4, 1.5], [-27.0, 40.5, 3.0, 1.3], [30.0, 23.5, 3.6, 1.7], [21.0, 42.5, 2.8, 1.2], [-32.0, -33.0, 4.4, 2.0], [30.5, -35.0, 3.8, 1.6], [-39.5, 7.0, 2.6, 1.1], [18.5, -37.5, 2.6, 1.0]]: _heap("blk" + ("w" if q[0] < 0.0 else "e"), q[0], q[1], q[2], q[3])
 	fires.append_array([[30.6, 1.3, 23.0, 1.6], [-31.6, 1.7, -32.4, 1.7], [-27.6, 1.0, 40.0, 1.1], [19.0, 0.8, -37.4, 1.5]])
+
+## and at the ends of the streets, where there was nothing within a second and a half's run to get behind when he draws his
+## breath to roar (made after all else, so that nothing else moves)
+func _ends() -> void:
+	var grey := Color("85847f"); var red := Color("907a6c"); var pale := Color("948e80"); var q90 := PI / 2.0
+	for q: Array in [[-7.4, -54.6, PI, red, RuinsArt.BRICK, 2], [8.0, -56.6, q90, pale, RuinsArt.BRICK, 2], [-28.0, -42.6, 0.0, pale, RuinsArt.BRICK, 2], [35.6, -39.6, q90, red, RuinsArt.BRICK, 2], [50.4, -24.0, -q90, pale, RuinsArt.BRICK, 2],
+		[52.6, -13.4, q90, red, RuinsArt.BRICK, 2], [50.6, -1.4, PI, grey, RuinsArt.CONC, 2], [-31.0, 46.4, PI, red, RuinsArt.BRICK, 2], [-8.4, 56.6, 0.0, pale, RuinsArt.BRICK, 2], [40.6, 47.4, -q90, grey, RuinsArt.CONC, 1]]: _corner(q[0], q[1], q[2], q[3], q[4], q[5])
 
 # ---------------- the avenue ----------------
 func _car(x: float, z: float, yaw: float, kind := 0, burning := 0.0) -> void:
@@ -448,11 +455,11 @@ func _paths_patch(a: Vector2, b: Vector2) -> void:
 		for i in range(Phys.nav_i(a.x - 1.5), Phys.nav_i(b.x + 1.5) + 1): _theirs.set_point_solid(Vector2i(i, j), Phys.nav_blocked[j * Phys.nav_n + i] != 0)
 static func _cell(p: Vector3) -> Vector2i: return Vector2i(clampi(floori((p.x - HX) * 0.5), 0, HNX - 1), clampi(floori((p.z - HZ) * 0.5), 0, HNZ - 1))
 ## whether he can stand there; whether the straight way from there to there is free for him
-func free_for_him(p: Vector3) -> bool: return not _his.is_point_solid(_cell(p))
+func free_for_him(p: Vector3) -> bool: return p.x >= HX and p.z >= HZ and p.x < HX + HNX * 2.0 and p.z < HZ + HNZ * 2.0 and not _his.is_point_solid(_cell(p))   # (off the edge of his squares there is no going: he had charged on under the highway)
 func straight(a: Vector3, b: Vector3) -> bool:
 	var n := int(ceilf(Vector2(b.x - a.x, b.z - a.z).length()))
 	for i in n + 1:
-		if _his.is_point_solid(_cell(a.lerp(b, float(i) / maxf(1.0, n)))): return false
+		if not free_for_him(a.lerp(b, float(i) / maxf(1.0, n))): return false
 	return true
 static func _mid(c: Vector2i) -> Vector3: return Vector3(HX + c.x * 2.0 + 1.0, 0.0, HZ + c.y * 2.0 + 1.0)
 ## the open square nearest to there
@@ -479,7 +486,13 @@ func way(a: Vector3, b: Vector3) -> Vector3:
 ## the way for one of the dead from a to b, square by square (empty: none)
 func trail(a: Vector3, b: Vector3) -> PackedVector2Array:
 	var n := Phys.nav_n - 1; var ca := Vector2i(clampi(Phys.nav_i(a.x), 0, n), clampi(Phys.nav_i(a.z), 0, n)); var cb := Vector2i(clampi(Phys.nav_i(b.x), 0, n), clampi(Phys.nav_i(b.z), 0, n)); var out := PackedVector2Array()
-	if _theirs.is_point_solid(ca): return out
+	if _theirs.is_point_solid(ca):   # (right by a wall: from the open square next to it)
+		var bd := 1e9; var c0 := ca
+		for i in range(-3, 4):
+			for j in range(-3, 4):
+				var c := c0 + Vector2i(i, j)
+				if i * i + j * j < bd and _theirs.is_in_boundsv(c) and not _theirs.is_point_solid(c): bd = i * i + j * j; ca = c
+		if bd > 1e8: return out
 	for c: Vector2i in _theirs.get_id_path(ca, cb, true): out.push_back(Vector2((c.x + 0.5) * Phys.nav_cs - Phys.nav_off, (c.y + 0.5) * Phys.nav_cs - Phys.nav_off))
 	return out
 
