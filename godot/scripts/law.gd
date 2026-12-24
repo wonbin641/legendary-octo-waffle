@@ -28,8 +28,10 @@ extends RefCounted
 ## 있음" (WindWalk; until then it was with you always, 10 % and 50 %), and the orc's two: "오크 패시브스킬. 자신의 반경 10M내에서 생명력
 ## 흡수함. 자신과 근접한 적에게는 100퍼센트. 10미터에서는 10퍼센트. 가까울수록 흡수율 높아짐. 상대가 받은데미지(자신이 가한데미지 아님. …)"
 ## (steal, Enemies.drain) and "액티브스킬:전쟁의 포효. 크게 포효하여 모든 아군들이 사기를 얻는다. 30초간 슈퍼아머(경직,밀림없음.총기
-## 반동없음.)공격속도50%증가.초당 체력 50 회복. 스테이지당 한번만쓸수있음" (WarCry). The demon's is to come: a people not in here is
-## played and finished all the same, and has its reward from the day it is written in here (won keeps it)
+## 반동없음.)공격속도50%증가.초당 체력 50 회복. 스테이지당 한번만쓸수있음" (WarCry). And the demon's two ((다음 버전), the owner's, C-ㄷ-8):
+## "악마는 패시브 스킬은 상시 날아다니는거야. 끌 수도 있고" (Wings) and "액티브스킬의 이름은 악마의 속삭임:관계역전(한자로표기)" (Whisper), of
+## which the owner is choosing between two ways, "밸런스때문에 고민중": both are made, one of them on at a time (Store.settings.whisper).
+## (A people not in here would be played and finished all the same, and have its reward from the day it is written in here: won keeps it)
 const REWARD := {
 	"elf": {
 		"active": {"id": "wind", "name": "바람걸음", "t": 20.0, "cd": 180.0, "speed": 1.3, "dodge": 0.5, "text": "Q 키로 20초 동안 투명해져 적이 알아보지 못합니다 · 이동 속도 +30% · 회피율 50% · 발소리와 총소리 없음 · 몸은 그대로라 적이 허공에 쏜 것에 맞을 수 있습니다 · 끝나고 3분 뒤에 다시 쓸 수 있습니다"},
@@ -38,6 +40,10 @@ const REWARD := {
 	"dwarf": {
 		"active": {"id": "tower", "name": "거대 룬 포탑", "text": "드워프의 궁극기 그대로 · 사람 키 3배의 포탑이 12초 동안 가까운 적을 쏘고 증기 방벽으로 지켜 줍니다 · 싸우면 게이지가 차고, 가득 차면 X 키로 세웁니다 · 포탑 앞에서 V 키는 망치가 되어, 때리면 포탑의 체력이 회복됩니다"},
 		"passive": {"name": "룬 갑주", "ward": 200.0, "ward_t": 5.0, "immune": true, "text": "5초 동안 맞지 않으면 방어막 200 생성 · 기절, 화상, 출혈 같은 상태 이상에 걸리지 않음"},
+	},
+	"demon": {
+		"active": {"id": "whisper", "name": "악마의 속삭임: 關係逆轉", "t": 5.0, "r": 2.0, "cd": 40.0, "text": "Q 키로 적이 쏜 것을 쏜 적에게 돌려보냅니다 · 40초마다"},
+		"passive": {"id": "wings", "name": "악마의 날개", "text": "늘 날아다닙니다 · Space 위로, C 아래로, 가만히 있으면 그 자리에 떠 있음 · B 키로 끄고 켤 수 있습니다"},
 	},
 	"orc": {
 		"active": {"id": "cry", "name": "전쟁의 포효", "t": 30.0, "rate": 1.5, "heal": 50.0, "text": "B 키로 크게 포효해 모든 아군의 사기를 올립니다 · 30초 동안 슈퍼아머(경직과 밀림, 총기 반동 없음) · 공격 속도 +50% · 초당 체력 50 회복 · 스테이지마다 한 번만 쓸 수 있습니다"},
@@ -111,6 +117,7 @@ static func tried() -> String: return str(Store.settings.get("tryRace", "")) if 
 static func _gift(kind: String) -> Dictionary: return (REWARD.get(whose(), {}) as Dictionary).get(kind, {})
 static func has_part(id: String) -> bool: return str(_gift("part").get("id", "")) == id
 static func has_active(id: String) -> bool: return str(_gift("active").get("id", "")) == id
+static func has_passive(id: String) -> bool: return str(_gift("passive").get("id", "")) == id
 ## what they give the 주인공, only as the 주인공 (Player, Enemies: not while one of stage 6's peoples): the shield they have once
 ## nothing has hit them for a while (0: none; how long that is), whether what takes hold of a body takes none of theirs
 static func ward() -> float: return float(_gift("passive").get("ward", 0.0))

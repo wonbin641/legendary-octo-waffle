@@ -59,7 +59,7 @@ func feel(dt: float, time: float, sh: float) -> Vector3:
 	kick_v += (-180.0 * kick - 16.0 * kick_v) * dt; kick += kick_v * dt   # (a spring: about 0.6 of critical damping, a small overshoot)
 	kick = kick.clamp(-Vector3.ONE * KICK_MAX, Vector3.ONE * KICK_MAX)
 	fov_v += (-130.0 * fov_kick - 14.0 * fov_v) * dt; fov_kick = clampf(fov_kick + fov_v * dt, -6.0, 8.0)
-	var v := Vector3(-absf(kick.x) * KICK_DIP, 0.0, kick.z)
+	var v := Vector3(-absf(kick.x) * KICK_DIP + sway, 0.0, kick.z)
 	var tr := clampf(sh / SHAKE_FULL, 0.0, 1.0); var a := tr * tr * shake_k
 	if a <= 0.0: return v
 	var n := Vector3(sin(time * 31.0) * 0.55 + sin(time * 17.3 + 1.3) * 0.45, sin(time * 27.1 + 2.1) * 0.6 + sin(time * 13.7 + 0.4) * 0.4, sin(time * 23.9 + 4.2) * 0.6 + sin(time * 11.1 + 3.3) * 0.4)
@@ -263,13 +263,45 @@ func jet_tap(now: float) -> void:
 	var dbl := now - jet_last_tap < 0.35; jet_last_tap = now
 	# not on an animal or thrown (as there), nor down or held in stage 5: it would burn its one go for nothing. (4-3's hall without
 	# gravity refused it too until 1.57.0; now it flies you there every way at will, JET_ZG)
-	if not dbl or jet_on or int(Store.save.items.jet) == 0 or stun_t > 0.0 or (rider != null and rider.m != null) or toss_on or out or held or realm: return
+	if not dbl or jet_on or int(Store.save.items.jet) == 0 or stun_t > 0.0 or (rider != null and rider.m != null) or toss_on or out or held or realm or wings: return   # (nor with wings of your own out)
 	jet_on = true; jet_t = 10.0; Store.save.items.jet = 0; Store.persist(); Snd.jet(0.8); jet_last_tap = -9.0
 	if zero_g:
 		if say.is_valid(): say.call("제트백팩 · 무중력 비행 · " + jet_zg_hint(Snd.touch))
 		return
 	vel.y = maxf(vel.y, 3.0); grounded = false
 	if say.is_valid(): say.call("제트백팩 · 점프 위로 · 내려가기 아래로")
+
+## ((다음 버전), the owner's, C-ㄷ-8: "악마는 패시브 스킬은 상시 날아다니는거야. 끌 수도 있고") 악마의 날개, what stage 6 finished as the demon
+## leaves the 주인공 (Law.REWARD, Wings, which says when they are out): you fly, as with the jetpack but with nothing to burn and no
+## end to it. Jump rises, 내려가기 sinks, nothing held keeps you where you are; over the ground, a step or a crate they hold you
+## WING.low above it, and softly down onto it goes who sinks to it (perch: on your feet there, walking, till you rise again).
+## You steer nearly as well as on your feet. A way too low for you as you fly at it (a door's head) is flown under (_stoop)
+var wings := false; var perch := false; var home := false   # (home: the stage is won, and they bring you down to the ground)
+var sway := 0.0          # each beat of them lifts the picture by a hair (feel)
+var _stoop_t := 0.0
+const WING := {"rise": 5.0, "low": 0.45, "lift": 2.4, "acc": 6.0, "steer": 7.0, "top": 30.0, "stoop": 1.2}
+## how fast up (or down) the wings carry you now, h: how far over what is under you
+func _wing_want(h: float, stunned: bool) -> float:
+	if home: return -minf(14.0, 1.2 + h * 4.0)
+	var up := in_up and not in_down and not stunned; var down := in_down and not in_up and not stunned
+	if up: perch = false; _stoop_t = 0.0; return float(WING.rise)
+	if down:
+		if h < 0.04: perch = true
+		return -minf(float(WING.rise), 1.2 + h * 4.0)   # (softly down onto what is there)
+	if _stoop_t > 0.0: return -3.5
+	if perch:
+		if h > 0.6: perch = false   # (off an edge: they have you again)
+		return -4.0 if h > 0.001 else 0.0   # (a step down, on foot)
+	return clampf((float(WING.low) - h) * 5.0, -0.9, float(WING.lift)) if h < float(WING.low) + 0.4 else 0.0   # (near what is under you: just over it, up and down its steps with it)
+## flown at something whose way through is lower than you are: down to it, no more than WING.stoop
+func _stoop(d: Vector2, gy: float) -> void:
+	if in_up or d.length() < 0.5: return
+	d = d.normalized() * 0.3; var k := 0.2
+	while k <= float(WING.stoop) + 0.01:
+		var y := maxf(pos.y - k, gy)
+		if Phys.collide_at(pos.x + d.x, y, pos.z + d.y, R, HEIGHT) == null: _stoop_t = 0.2; return
+		if y <= gy: return
+		k += 0.2
 
 func jet_end(msg := "") -> void:
 	if not jet_on: return
@@ -281,7 +313,7 @@ func reset(x: float, z: float, yaw_: float) -> void:
 	jump_buf = 0.0; sprint_lock = 0.0; shake = 0.0; land_dip = 0.0; recoil_pitch = 0.0; look_dx = 0.0; look_dy = 0.0; kick = Vector3.ZERO; kick_v = Vector3.ZERO; fov_kick = 0.0; fov_v = 0.0; feel_v = Vector3.ZERO; _feel_due = false
 	jump_mul = 1.0; slow_mul = 1.0; grip = 1.0; launched = false; chute = false; since_zip = 9.0
 	hp = max_hp; ward = 0.0; ward_t = 0.0; air_n = 0; dash_t = 0.0; _dash_done = false; invuln = 0.0; stun_t = 0.0; fear_t = 0.0; toss_on = false; ads = 0.0; jet_on = false; jet_t = 0.0; jet_last_tap = -9.0; Snd.jet(0.0)
-	swift = 1.0; dodge = 0.0; firm = false; haste = 1.0
+	swift = 1.0; dodge = 0.0; firm = false; haste = 1.0; wings = false; perch = false; home = false; sway = 0.0; _stoop_t = 0.0
 	out = false; carry_mul = 1.0; held = false; zero_g = false; grav_k = 1.0; touch_t = 9.0
 	step_phase = 0.0; step_dist = 0.0; sprint_blend = 0.0   # (the stride starts afresh: the first step's sound comes as far in as on a first start)
 
@@ -324,7 +356,9 @@ func update(dt: float, cam: Camera3D, time: float) -> void:
 	var sy := sin(yaw); var cy := cos(yaw)
 	var tx := (-sy * f + cy * sd) * speed; var tz := (-cy * f - sy * sd) * speed
 	if fear_t > 0.0 and not stunned and not toss_on: tx = fear_x * 8.2; tz = fear_z * 8.2; jump_buf = 0.0
-	var acc := 1.0 - exp(-dt * (11.0 if (grounded or fear_t > 0.0) else 2.2) * grip)
+	var fly := wings and not jet_on and not toss_on and dash_t <= 0.0 and vel.y <= float(WING.rise) + 0.5   # (thrown up faster than they carry you, by a catapult or a giant: they have you again near the top of it)
+	if fly: launched = false
+	var acc := 1.0 - exp(-dt * (11.0 if (grounded or fear_t > 0.0) else float(WING.steer) if fly else 2.2) * grip)
 	if not launched: vel.x += (tx - vel.x) * acc; vel.z += (tz - vel.z) * acc
 	if toss_on: vel.x = 0.0; vel.z = 0.0
 	var dash_k := -1.0   # a dash: its own speed for what is left of it (the last frame only a part)
@@ -340,15 +374,20 @@ func update(dt: float, cam: Camera3D, time: float) -> void:
 		vel.y += (want - vel.y) * (1.0 - exp(-dt * 6.0)); jump_buf = 0.0
 		if pos.y > 30.0 and vel.y > 0.0: vel.y = 0.0
 		if jet_t <= 0.0: jet_end("제트백팩 연료가 다 떨어졌습니다")
+	elif fly:
+		_stoop_t -= dt; jump_buf = 0.0
+		vel.y += (_wing_want(pos.y - Phys.ground_at(pos.x, pos.y, pos.z, R), stunned) - vel.y) * (1.0 - exp(-dt * float(WING.acc)))
+		if pos.y > float(WING.top) and vel.y > 0.0: vel.y = 0.0
 	else:
 		if jump_buf > 0.0 and grounded: vel.y = 6.6 * jump_mul; grounded = false; jump_buf = 0.0
 		elif jump_buf > 0.0 and air_n < air_max and not launched and not toss_on and not stunned and not out: vel.y = 6.6 * jump_mul; air_n += 1; jump_buf = 0.0   # (an elf's second jump)
 		vel.y -= 19.0 * dt * grav_k   # (4-3: the gravity coming back softly after the hall floated)
 		if dash_k >= 0.0: vel.y = dash_v.y * dash_k
 		if chute and vel.y < -7.0: vel.y = -7.0   # the parachute holds the fall
-	pos = Phys.move_xz(pos, vel.x * dt, vel.z * dt, R, HEIGHT, 0.5 if grounded else 0.2)[0]
+	var gone := Phys.move_xz(pos, vel.x * dt, vel.z * dt, R, HEIGHT, 0.5 if (grounded or fly) else 0.2); pos = gone[0]
 	pos.x = clampf(pos.x, -Phys.HALF + R, Phys.HALF - R); pos.z = clampf(pos.z, -Phys.HALF + R, Phys.HALF - R)
 	var gy := Phys.ground_at(pos.x, pos.y, pos.z, R)
+	if fly and gone[1]: _stoop(Vector2(tx, tz), gy)
 	pos.y += vel.y * dt
 	if vel.y > 0.0:
 		var c := Phys.ceil_at(pos.x, pos.y - vel.y * dt, pos.z, R, HEIGHT)
@@ -385,13 +424,13 @@ func update(dt: float, cam: Camera3D, time: float) -> void:
 		sin(step_phase * 0.5) * 0.004 * clampf(speed_xz / 6.0, 0.0, 1.0) + sin(time * 3.1) * 0.09 * sw)
 
 ## floating (4-3 without gravity): moved only by your guns' kick (push) and by kicking off what you touch, drifting on, a little
-## slowed by the hall's air; each way on its own, softly bouncing off what it meets. With the jetpack lit (1.57.0) it flies you
-## instead, every way at will (JET_ZG); the guns still kick you, and it brings you back to the way you steer
+## slowed by the hall's air; each way on its own, softly bouncing off what it meets. With the jetpack lit (1.57.0), or wings of
+## your own out ((다음 버전)), it flies you instead, every way at will (JET_ZG); the guns still kick you, and it brings you back to the way you steer
 func _float(dt: float, cam: Camera3D, time: float) -> void:
 	recoil_pitch *= exp(-dt * 9)
 	var stunned := stun_t > 0.0
 	var fwd := -Basis.from_euler(Vector3(pitch, yaw, 0.0), EULER_ORDER_YXZ).z
-	if jet_on:   # where the stick (W A S D) and jump or down point, the way you look; nothing held: it holds you still
+	if jet_on or wings:   # where the stick (W A S D) and jump or down point, the way you look; nothing held: it holds you still
 		var free := not stunned and not out
 		var f := clampf(in_f, -1.0, 1.0) if free else 0.0; var sd := clampf(in_s, -1.0, 1.0) if free else 0.0
 		var ud := (1.0 if (in_up and not in_down) else (-1.0 if (in_down and not in_up) else 0.0)) if free else 0.0
@@ -399,7 +438,8 @@ func _float(dt: float, cam: Camera3D, time: float) -> void:
 		if want.length() > 1.0: want = want.normalized()
 		var tgt := want * float(JET_ZG.top) * (float(JET_ZG.boost) if in_run and free else 1.0) * swift; var push := clampf((tgt - vel).length() / float(JET_ZG.top), 0.0, 1.0)
 		vel += (tgt - vel) * (1.0 - exp(-dt * float(JET_ZG.acc)))
-		Snd.jet(0.15 + 0.15 * want.length() + 0.55 * push, dt); jump_buf = 0.0   # (as hard as it pushes; jump is up here, not a kick)
+		if jet_on: Snd.jet(0.15 + 0.15 * want.length() + 0.55 * push, dt)   # (as hard as it pushes)
+		jump_buf = 0.0   # (jump is up here, not a kick)
 	else: vel *= exp(-dt * float(ZG.drag))
 	if jump_buf > 0.0 and touch_t < 0.3 and not stunned and not out:   # kicking off what you touch, the way you look (or away from it)
 		var d := fwd if fwd.dot(touch_n) > 0.15 else (touch_n + fwd * 0.5).normalized()

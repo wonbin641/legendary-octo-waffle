@@ -115,6 +115,7 @@ var tower: RuneTower.Body = null   # the giant turret of your side, while one st
 var turret: HeroTower = null   # the 주인공's own, stages 1 to 5 (1.102.0, Law.REWARD.dwarf): made by Game.begin, gone with the fight (clear)
 var wind: WindWalk = null   # the elf's walk, unseen, and the orc's cry, likewise the 주인공's own ((다음 버전), Law.REWARD): made and gone as that, never more than one people's
 var cry: WarCry = null
+var wings: Wings = null   # (the demon's: you fly)
 var horde: Horde = null    # stage 2-1's two hundred at the wall (1.102.0): made by Rampart.populate, gone with the fight (clear)
 var colossus: Colossus = null   # stage 2-2's giant (1.102.0): made by spawn, gone with the fight (clear)
 ## whether nobody of theirs can see you now (바람걸음): what looks for you, follows you or homes on you by sight then does not
@@ -849,9 +850,10 @@ func clear() -> void:
 	list.clear(); dying.clear(); flying.clear(); downs.clear()
 	if pal != null and is_instance_valid(pal): pal.queue_free()
 	if turret != null and is_instance_valid(turret): turret.leave(); turret.queue_free()
+	if wings != null and is_instance_valid(wings): wings.leave(); wings.queue_free()
 	if wind != null and is_instance_valid(wind): wind.leave(); wind.queue_free()
 	if cry != null and is_instance_valid(cry): cry.leave(); cry.queue_free()
-	pal = null; tower = null; turret = null; wind = null; cry = null; horde = null
+	pal = null; tower = null; turret = null; wind = null; cry = null; wings = null; horde = null
 	if colossus != null: colossus.clear(); colossus = null
 	struck = null
 	if animals.player != null: animals.reset()

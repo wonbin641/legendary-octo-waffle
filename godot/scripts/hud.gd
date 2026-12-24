@@ -113,7 +113,9 @@ func _warded(ci, c: Vector2, pl: Player) -> void:
 ## 바람걸음 and 전쟁의 포효 while they are on ((다음 버전), WindWalk, WarCry): the edges of the view cool and pale, or warm with embers,
 ## coming and going once a second in their last three; and how long they have yet, by the crosshair (_status; a touch screen's
 ## buttons say it themselves, Main._skill_face)
-const SKILL := {"wind": ["바람걸음", Color("7be3cf"), "투명"], "cry": ["전쟁의 포효", Color("a8d06a"), "포효"]}   # (each skill's name, its colour, the word on its button: a long name does not fit one)
+## The demon's two likewise: 악마의 속삭임 (Whisper) and the switch of 악마의 날개 (Wings: a passive, on for good, with no time to run out)
+const SKILL := {"wind": ["바람걸음", Color("7be3cf"), "투명"], "cry": ["전쟁의 포효", Color("a8d06a"), "포효"],
+	"whisper": ["악마의 속삭임", Color("c77dff"), "속삭임"], "wings": ["악마의 날개", Color("e8647c"), "날개"]}   # (each skill's name, its colour, the word on its button: a long name does not fit one)
 const SKILL_LAST := 3.0
 var veil_a := 0.0; var heart_a := 0.0; var _lined := false   # (the line by the crosshair is theirs now: their chips need not say it again)
 func _skill(k: String): return m.enemies.get(k) if (m != null and m.get("enemies") != null) else null   # (null: not yours, or no fight)
@@ -123,7 +125,7 @@ func _edge(w) -> float:
 func _skill_line() -> String:
 	for k: String in SKILL:   # (never more than one people's: Law)
 		var w = _skill(k)
-		if w != null and w.on: return "%s %d초" % [SKILL[k][0], ceili(w.left)]
+		if w != null and w.on and w.left > 0.0: return "%s %d초" % [SKILL[k][0], ceili(w.left)]
 	return ""
 ## the key of it for its chip (" · Q"), nothing while the pad has no button free for it
 func _skill_key(k: String) -> String: var t: String = m.press_by(k).trim_suffix(" 키로").trim_suffix("으로"); return "" if t.contains(" 뒤 ") else " · " + t
@@ -711,7 +713,7 @@ func _items(touch: bool, g: Game = null) -> Array:
 	elif tw != null and not touch: chips.push_back(["룬 포탑 준비 · " + m.press_by("turret").trim_suffix(" 키로").trim_suffix("으로") if tw.ready() else "룬 포탑 %d%%" % tw.pct(), "jet" if tw.ready() else ""])
 	for k: String in ([] if touch else SKILL.keys()):   # (바람걸음 or 전쟁의 포효, (다음 버전): the same; the cry's gone once cried and over. Its button says it on a touch screen)
 		var w = _skill(k)
-		if w != null and not (w.on and _lined) and not (k == "cry" and w.spent and not w.on): chips.push_back(["%s %s" % [SKILL[k][0], w.says()] + (_skill_key(k) if w.ready() else ""), "jet" if w.ready() else ""])
+		if w != null and not (w.on and w.left > 0.0 and _lined) and not (k == "cry" and w.spent and not w.on): chips.push_back(["%s %s" % [SKILL[k][0], w.says()] + (_skill_key(k) if w.ready() else ""), "jet" if w.ready() and k != "wings" else ""])
 	if g != null and g.has_flask(): chips.push_back([("연금술 폭탄 준비" if touch else "연금술 폭탄 · G") if g.flask_cd <= 0.0 else "연금술 폭탄 %d초" % ceili(g.flask_cd), "jet" if g.flask_cd <= 0.0 else ""])
 	if g != null and Store.undead(g.stage) and not Store.bodiless(g.stage): chips.push_back(["해독약 %d개" % g.antidotes, "low" if g.antidotes == 0 else ""])   # (2-2, 1.102.0: your health, and what is for the bites)
 	if int(it.helmet) > 0: chips.push_back(["헬멧", ""])

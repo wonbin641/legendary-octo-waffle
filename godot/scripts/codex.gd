@@ -84,7 +84,7 @@ static func guns() -> Array:
 	if Law.has_active("cry"):     # (...and as the orc: WarCry)
 		var Y := WarCry.K()
 		out.push_back({"name": str(Y.name), "sub": "액티브 스킬 · B 키", "tag": "오크로 완주한 보상", "own": true,
-			"rows": [["지속 시간", num(Y.t) + "초"], ["횟수", "스테이지마다 한 번"], ["공격 속도", "+%d%%" % roundi((float(Y.rate) - 1.0) * 100.0)], ["체력 회복", "초당 " + num(Y.heal)], ["슈퍼아머", "경직과 밀림, 총기 반동 없음"], ["받는 아군", "나 · 응애 · 거대 룬 포탑 · 타고 있는 동물 · 팀 모드의 장난감 동료"]],
+			"rows": [["지속 시간", num(Y.t) + "초"], ["횟수", "스테이지마다 한 번"], ["공격 속도", "+%d%%" % roundi((float(Y.rate) - 1.0) * 100.0)], ["체력 회복", "초당 " + num(Y.heal)], ["슈퍼아머", "경직과 밀림, 총기 반동 없음"], ["받는 아군", "나 · 응애 · 타고 있는 동물 · 팀 모드의 장난감 동료"]],
 			"note": "포효는 %s m 안의 적에게 들립니다. 코인으로 이어해도 다시 쓸 수는 없습니다." % num(WarCry.HEARD)})
 	return out
 

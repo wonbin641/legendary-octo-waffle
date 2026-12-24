@@ -126,12 +126,25 @@ func make_canopy() -> void:
 	if canopy != null: return
 	canopy = MeshInstance3D.new(); canopy.name = "HeroChute"; canopy.mesh = FigureArt.part("chute", 0, CHUTE_TINT); canopy.material_override = ToyBot.mat(); canopy.visible = false; add_child(canopy)
 
+## 악마의 날개 on its back ((다음 버전), Wings, WingArt), or none: how far they are spread, how many beats they have made, and
+## how far round the crosshair is to be kept clear of them (WingArt.look), as its driver says each frame
+var wings: WingArt = null
+var wing_open := 0.0; var wing_beat := 0.0; var wing_hole := 0.0
+func wear_wings(on_: bool) -> void:
+	if on_ and wings == null: wings = WingArt.new(); add_child(wings)
+	elif not on_ and wings != null: wings.queue_free(); wings = null
+func _wing(dt: float) -> void:
+	if wings == null: return
+	wings.visible = fade > 0.02; wings.look(fade, wing_hole, _room)
+	wings.pose(Transform3D(G[CHEST], P[CHEST]), wing_open, wing_beat, clampf(vel.y / 5.0, -1.0, 1.0), Vector2(vel.x, vel.z).length(), dt)
+
 ## a speck before the eye with every part of it drawn: the first frame it is seen in finds its shaders ready (View3.pick)
 func speck(eye: Transform3D) -> void:
 	visible = true; fade = 1.0; mat.set_shader_parameter("fade", 1.0); mi.visible = true; global_transform = Transform3D(Basis.from_scale(Vector3.ONE * 0.001), eye * Vector3(0, 0, -0.6))
 	under.visible = true; under.global_transform = global_transform
 	for i in 3: under.multimesh.set_instance_transform(i, Transform3D.IDENTITY); under.multimesh.set_instance_color(i, Color(0, 0, 0, 0.02))
 	if canopy != null: canopy.visible = true; canopy.transform = Transform3D.IDENTITY
+	if wings != null: wings.visible = true; wings.look(1.0, 0.0, _room)
 
 var open := 0.0; var _sway := 0.0
 func _glide(dt: float) -> void:
@@ -257,7 +270,7 @@ func step(dt: float) -> void:
 	_face(dt)
 	_skin()
 	_shade_under()
-	_glide(dt)
+	_glide(dt); _wing(dt)
 
 func _start() -> void:
 	_new = false; base_y = at.y; stood = yaw; hip_y = 0.0; _v0 = vel; low = 0.0; phase = 0.2; moving = false; _had = [false, false]; _off = [Vector3.ZERO, Vector3.ZERO]

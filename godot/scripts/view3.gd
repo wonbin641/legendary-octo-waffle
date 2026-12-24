@@ -124,6 +124,7 @@ func ready_body(kd := "") -> void:
 		hero.on_land = _landed
 	elif hero.kind != kind: hero.set_kind(kind)
 	if world_room(): hero.make_canopy()
+	hero.wear_wings(Law.has_passive("wings"))   # (made ready with it; body takes them off where they are not worn)
 	_warm = WARM
 
 ## a stage begun, or you put somewhere else: nothing followed over from where you were
@@ -236,8 +237,8 @@ func _place(dt: float, at: Vector3, rot: Vector3, pl: Player) -> void:
 var _stand := HIP
 var _was_pos := Vector3.ZERO   # where you were when the hero was last posed
 
-## under stage 5's parachute (the ship's hall lets you down as softly, with none)
-func gliding() -> bool: return m.player.chute and m.world.toy != null
+## under stage 5's parachute (the ship's hall lets you down as softly, with none; nor has the demon one, on wings: Wings.drop)
+func gliding() -> bool: return m.player.chute and m.world.toy != null and not (m.enemies.wings != null and m.enemies.wings.drop)
 
 ## fallen (the continue's count, the result behind its sheet): the camera sinks and draws back over you (out of your eye, if
 ## you fell looking through a scope or with your back to a wall)
@@ -409,7 +410,7 @@ func body(dt: float) -> void:
 	h.vel = Vector3.ZERO if st != "playing" else Vector3(by.x, pl.vel.y, by.y) if pl.grounded and sp < 20.0 else pl.vel
 	h.ground = pl.grounded; h.sprint = pl.sprint_blend * (clampf(sp / maxf(1.0, pl.speed_xz), 0.0, 1.0) if pl.grounded else 1.0); h.ads = a; h.dip = pl.land_dip; h.stun = clampf(pl.stun_t, 0.0, 1.0)
 	var mt = pl.rider.m if pl.rider != null else null; var fallen_: bool = st in ["down", "cont", "gameover"] or pl.out
-	h.how = "down" if fallen_ else "ride" if mt != null else "held" if pl.held else "chute" if gliding() else "float" if (pl.zero_g or pl.chute or (pl.jet_on and not pl.grounded)) else "feet"
+	h.how = "down" if fallen_ else "ride" if mt != null else "held" if pl.held else "chute" if gliding() else "float" if (pl.zero_g or pl.chute or ((pl.jet_on or pl.wings) and not pl.grounded)) else "feet"
 	if mt != null:
 		h.saddle = pl.pos + Vector3(0, 0.79, 0); h.saddle_yaw = float(mt.yaw) + PI; h.saddle_w = float({"zebra": 0.27, "giraffe": 0.33, "elephant": 0.62}.get(mt.type, 0.35)); h.ground = true; h.irons.clear()
 		if mt.art != null: h.saddle = mt.art.rider(ZebraArt.SIT); h.irons.append_array([mt.art.rider(ZebraArt.STIRRUP), mt.art.rider(ZebraArt.STIRRUP * Vector3(-1, 1, 1))])   # (in its saddle, a foot in each stirrup)
@@ -425,6 +426,8 @@ func body(dt: float) -> void:
 	h.blade = lerpf(h.blade, bl * (1.0 - 0.35 * pl.sprint_blend), 1.0 - exp(-dt * 9.0)); h.cheek = lerpf(h.cheek, float(H[3]) * a if both and g.reload_t <= 0.0 else 0.0, 1.0 - exp(-dt * 12.0))
 	h.guard = lerpf(h.guard, 0.0 if g.none else 1.0, 1.0 - exp(-dt * 8.0))
 	h.jolt = Vector3(-g.kick_z * 0.35 - clampf(0.25 - pl.since_hurt, 0.0, 0.25) * 0.5, 0.0, 0.0)
+	var wg: Wings = m.enemies.wings; h.wear_wings(wg != null and (wg.on or wg.open > 0.0))   # (the demon's, (다음 버전))
+	if wg != null: h.wing_open = wg.open * (1.0 - 0.4 * a); h.wing_beat = wg.beat; h.wing_hole = 0.0 if fallen_ else lerpf(0.17, 0.32, a)   # (aiming: drawn in, and more of the picture's middle clear of them)
 	h.step(dt)
 
 func world_room() -> bool: return m.world.toy != null
@@ -496,6 +499,7 @@ func won(dt: float, screen: Vector2, sheet_w: float) -> void:
 	var h := hero; h.at = pl.pos; h.vel = Vector3.ZERO; h.how = "feet"; h.ground = true; h.sprint = 0.0; h.ads = 0.0; h.dip = 0.0; h.stun = 0.0; h.jolt = Vector3.ZERO; h.pitch = lerpf(h.pitch, 0.0, 1.0 - exp(-dt * 6.0)); h.visible = true; h.set_fade(1.0)
 	h.blade = lerpf(h.blade, 0.0, 1.0 - exp(-dt * 5.0)); h.cheek = 0.0; h.guard = lerpf(h.guard, 0.0, 1.0 - exp(-dt * 5.0)); h.grips = [null, null]
 	if _won < 1.7: var Y := Basis(Vector3.UP, h.yaw); h.grips[1] = [h.at + Y * Vector3(0.3, 2.02 + 0.03 * sin(_won * 9.0) * exp(-_won * 2.0), -0.14) * float(HeroArt.LOOKS[h.kind].k), Y * Vector3(-0.1, 1.0, 0.1), Y * Vector3(-0.4, 0.0, -1.0), "cheer", Vector3(0.9, -0.3, -0.1)]
+	if h.wings != null: h.wing_open = move_toward(h.wing_open, 1.0, dt / 0.6); h.wing_beat += dt * 0.3; h.wing_hole = 0.0   # (its wings spread wide behind it)
 	h.step(dt)
 
 ## a foot of the hero's down: its sound, and in the snow its print

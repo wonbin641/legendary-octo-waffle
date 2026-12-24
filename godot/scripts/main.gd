@@ -109,7 +109,7 @@ func _ready() -> void:
 	game.banner = banner; game.feed = feed; game.on_result = _on_result; game.on_down = _on_down; game.on_revive = _revived
 	game.pal_how = func() -> String: return "일시정지 메뉴에서" if look_mode == "touch" else press_by("pal")   # (응애's mind, 1.85.0)
 	game.turret_how = func() -> String: return "포탑 버튼으로" if look_mode == "touch" else press_by("turret")   # (거대 룬 포탑, HeroTower, 1.102.0)
-	game.skill_how = func(k: String) -> String: return str(Hud.SKILL[k][2]) + " 버튼으로" if look_mode == "touch" else press_by(k)   # (바람걸음, 전쟁의 포효: WindWalk, WarCry, (다음 버전))
+	game.skill_how = func(k: String) -> String: return str(Hud.SKILL[k][2]) + " 버튼으로" if look_mode == "touch" else press_by(k)   # (WindWalk, WarCry, Whisper, Wings, (다음 버전))
 	enemies.on_drain = func(got: float, from: Vector3) -> void: hudd.drained(got, from)   # (피의 갈증: health drawn out of whom you hurt, (다음 버전))
 	game.on_reward = func(id: String) -> void: reward.start(id, hud.size)
 	game.on_spoils = func(list: Array, rank: String, diff: String) -> void: reward.start_spoils(list, rank, diff, hud.size)
@@ -637,7 +637,7 @@ static func zoom_buttons_for(s: Vector2, ins: Array) -> Dictionary:   # (one ove
 	return {"zin": [Vector2(x, s.y / 2.0 - off), 24.0, "+"], "zout": [Vector2(x, s.y / 2.0 + off), 24.0, "-"]}
 func _touch_buttons_all() -> Dictionary:
 	var tw: HeroTower = enemies.turret if game.rm == null else null
-	var b := touch_buttons_for(hud.size, safe_in, player.jet_on, game.rm != null, game.rm != null and game.rm.mode is ModeRaid and (game.rm.mode as ModeRaid).watching(), guns.throws.on, tw != null, my_skills())
+	var b := touch_buttons_for(hud.size, safe_in, player.jet_on or player.wings, game.rm != null, game.rm != null and game.rm.mode is ModeRaid and (game.rm.mode as ModeRaid).watching(), guns.throws.on, tw != null, my_skills())
 	if tw != null and tw.within(): b.melee[2] = "망치"   # (before your own giant turret the jab is the rune hammer, 1.102.0)
 	if guns.throws.on:   # (stage 5's things to throw: how many of each you have)
 		for k: String in Throws.KINDS: b[k][2] = "%s %d" % [Throws.NAME[k], int(guns.throws.left[k])]
@@ -670,8 +670,8 @@ static func touch_buttons_for(s: Vector2, ins: Array, jet: bool, realm := false,
 		else: b.merge({"snap": [at.call(198, 170, 54), 27.0, "콩알탄"], "soda": [at.call(198, 100, 54), 27.0, "캔폭탄"], "chalk": [at.call(198, 30, 54), 27.0, "지우개"]})
 	if turret:   # 거대 룬 포탑, once yours (1.102.0, HeroTower): at the top of the next column, where stage 6 has the ultimate; clear of the jetpack's way down under it
 		b["turret"] = [at.call(244 if throws else 180, 160, 50), 25.0, "포탑"] if short else [at.call(268 if throws else 198, 170, 54), 27.0, "포탑"]
-	for k: String in skills:   # 바람걸음, once yours ((다음 버전), WindWalk): at the foot of that same column, the jetpack's way down between the two; 전쟁의 포효 (WarCry): at the top of the column beside the guns' button, over stage 5's snaps
-		if k == "cry": b[k] = [at.call(180, 222, 50), 25.0, Hud.SKILL[k][2]] if short else [at.call(198, 240, 54), 27.0, Hud.SKILL[k][2]]
+	for k: String in skills:   # 바람걸음 or 악마의 속삭임, once yours ((다음 버전), WindWalk, Whisper): at the foot of that same column, the way down (the jetpack's, the wings') between the two; 전쟁의 포효 (WarCry) or the wings' switch (Wings): at the top of the column beside the guns' button, over stage 5's snaps
+		if k in ["cry", "wings"]: b[k] = [at.call(180, 222, 50), 25.0, Hud.SKILL[k][2]] if short else [at.call(198, 240, 54), 27.0, Hud.SKILL[k][2]]
 		else: b[k] = [at.call(244 if throws else 180, 28, 50), 25.0, Hud.SKILL[k][2]] if short else [at.call(268 if throws else 198, 30, 54), 27.0, Hud.SKILL[k][2]]
 	return b
 
@@ -778,7 +778,7 @@ func _turret_face(c: Vector2, r: float, name: String) -> void:
 func _skill_face(k: String, c: Vector2, r: float, name: String) -> void:
 	var w = enemies.get(k)
 	if w == null: return
-	var full: bool = w.ready(); var u: float = w.share()
+	var full: bool = w.ready() and k != "wings"; var u: float = w.share()   # (the wings' switch asks for nothing)
 	if u > 0.0: touch_ui.draw_arc(c, r - 3.0, -PI / 2.0, -PI / 2.0 + TAU * clampf(u, 0.0, 1.0), 40, SODIUM if full else (Hud.SKILL[k][1] if w.on else Color(INK, 0.75)), 3.0)
 	if full: touch_ui.draw_arc(c, r + 2.5, 0, TAU, 40, Color(SODIUM, 0.6 + 0.3 * sin(time * 6.0)), 2.0)
 	_two_line(c, r, w.says(), name, SODIUM if full else INK, 13)
@@ -1034,6 +1034,7 @@ func _revived() -> void:
 ## fallen, and behind the result sheet after: as there, what is dying finishes falling, the world's lights and specks go
 ## on, and the view sinks to the floor and tips over
 func _fallen_step(dt: float) -> void:
+	if enemies.wings != null: enemies.wings.falls(dt)   # (shot out of the air: down to the ground)
 	time += dt; fx.update(dt); enemies.update_dying(dt); world.update_world(dt, time, player.pos.x, player.pos.z); v3.fallen(dt)
 	var k := 1.0 - exp(-dt * 3.0)
 	cam.position.y = lerpf(cam.position.y, player.pos.y + 0.4, k); cam.rotation.z = lerpf(cam.rotation.z, 0.5, k)
@@ -1192,7 +1193,7 @@ func _unhandled_input(e: InputEvent) -> void:
 				"flask": game.throw_flask()
 				"snap", "soda", "chalk": guns.throw_start(hit)
 				"turret": if enemies.turret != null: enemies.turret.press()
-				"wind", "cry": use_skill(hit)   # (Hud.SKILL's)
+				"wind", "cry", "whisper", "wings": use_skill(hit)   # (Hud.SKILL's)
 				"zin", "zout": guns.lens.turn(1.0 if hit == "zin" else -1.0)
 			if tb.has(hit): btn_down[hit] = e.index; btn_tap[hit] = time   # (drawn pressed while the finger is on it)
 			if hit != "": touch_ui.queue_redraw(); return
@@ -1240,7 +1241,7 @@ func press_key(k: int) -> void:
 			enemies.animals.ride_toggle()
 		if k == KEY_X and enemies.animals.m != null: enemies.animals.ride_off(false)
 		elif k == KEY_X and enemies.turret != null: enemies.turret.press()   # (stages 1 to 5: 거대 룬 포탑, once yours, 1.102.0; a pad's right stick pressed too)
-		for sk: String in my_skills():   # (바람걸음 or 전쟁의 포효, once yours, (다음 버전))
+		for sk: String in my_skills():   # (바람걸음, 전쟁의 포효, or 악마의 속삭임 and the wings, once yours, (다음 버전))
 			if k == skill_key(sk): use_skill(sk)
 		if k == KEY_T and guns.throws.on: guns.throw_start(Throws.SODA)   # (stage 5: the soda can)
 		elif k == KEY_T and enemies.pal != null: game.pal_toggle()   # (stages 1 to 4: 응애's mind, 협동 or 자율, 1.85.0; a pad's D-pad left too)
@@ -1255,16 +1256,17 @@ func press_key(k: int) -> void:
 	elif k == KEY_ESCAPE and not ui.back_stack.is_empty(): ui.back()   # (the weapon layout through its check)
 	elif k == KEY_ESCAPE and state == "menu" and ui.cur == "menu": to_title()   # (the 메인메뉴 back to the 초기화면, 1.68.0)
 
-## 바람걸음 or 전쟁의 포효 ((다음 버전), WindWalk, WarCry), if stage 6 has made it yours: used
+## a skill of Hud.SKILL's ((다음 버전): WindWalk, WarCry, Whisper, Wings), if stage 6 has made it yours: used
 func use_skill(k: String) -> void:
 	var w = enemies.get(k)
 	if w != null: w.press()
-## the key of it: Q and B; N in place of Q where Q and E turn you (no pointer lock: the mouse dragged)
-func skill_key(k: String) -> Key: return KEY_B if k == "cry" else (KEY_N if look_mode == "drag" else KEY_Q)
-## the pad's button of it, -9 where it has none now: the D-pad's down for 바람걸음 (stage 2: the antidote's while one is needed), its
-## right for the cry on foot (riding it gets you off), its up in stage 5, where the right is the chalk eraser and there is nothing to ride
+## the key of it: Q (바람걸음, 악마의 속삭임) and B (the cry, the wings' switch); N in place of Q where Q and E turn you (no pointer
+## lock: the mouse dragged)
+func skill_key(k: String) -> Key: return KEY_B if k in ["cry", "wings"] else (KEY_N if look_mode == "drag" else KEY_Q)
+## the pad's button of it, -9 where it has none now: the D-pad's down for Q's (stage 2: the antidote's while one is needed), its
+## right for B's on foot (riding it gets you off), its up in stage 5, where the right is the chalk eraser and there is nothing to ride
 func skill_pad(k: String) -> int:
-	if k == "wind": return -9 if (game.infected or game.poison_t > 0.0) else JOY_BUTTON_DPAD_DOWN
+	if k in ["wind", "whisper"]: return -9 if (game.infected or game.poison_t > 0.0) else JOY_BUTTON_DPAD_DOWN
 	if guns.throws.on: return JOY_BUTTON_DPAD_UP
 	return JOY_BUTTON_DPAD_RIGHT if enemies.animals.m == null else -9
 
@@ -1272,6 +1274,7 @@ func skill_pad(k: String) -> int:
 ## fire and aim as the mouse's buttons (pulled past Pad.PULL, let go under Pad.LET); the left stick's press sprints; the sticks
 ## themselves are read with the keys (_read_keys). Its first press in a fight shuts the stage's banner as a key's does, a stick
 ## pushed past half way too. In the menus Godot's ui actions have the D-pad, the left stick and A; B is Esc, 보기 the map
+const PAD_HOLD := 0.18; var _pad_b := -1.0   # (since when B is held on the demon's wings, (다음 버전); -1: it is not)
 func _pad_input(e: InputEvent) -> void:
 	if e.device != pad_dev: pad_dev = e.device; pad_ps = Pad.is_ps(pad_dev)
 	if e is InputEventJoypadMotion:
@@ -1292,7 +1295,11 @@ func _pad_input(e: InputEvent) -> void:
 		elif state == "playing" and absf(v) > 0.5 and hudd.banner_quit: hudd.first_input()
 		return
 	var b: int = (e as InputEventJoypadButton).button_index
-	if not e.pressed: return   # (what is held, A up and B down in a jetpack's flight, is read with the keys)
+	if not e.pressed:   # (what is held, A up and B down in the air, is read with the keys)
+		if b == JOY_BUTTON_B and _pad_b >= 0.0:   # (on wings of your own a quick press of B is the jab all the same, once it is let go)
+			var quick := time - _pad_b < PAD_HOLD; _pad_b = -1.0
+			if quick and state == "playing": press_key(KEY_V)
+		return
 	_pad_turn(true)
 	match state:
 		"cutscene":
@@ -1310,6 +1317,7 @@ func _pad_input(e: InputEvent) -> void:
 					else: guns.cycle(to)
 					return
 				if b == JOY_BUTTON_B and (player.jet_on or player.zero_g): return   # (the way down while you fly: held)
+				if b == JOY_BUTTON_B and player.wings: _pad_b = time; return   # (on wings of your own: held the way down, let go at once the jab)
 				if b == JOY_BUTTON_DPAD_RIGHT and enemies.animals.m != null: press_key(KEY_X); return   # (riding: get off)
 				if b == JOY_BUTTON_RIGHT_STICK and enemies.turret != null: enemies.turret.press(); return   # (거대 룬 포탑, once yours: the jab stays on B, 1.102.0)
 				for sk: String in my_skills():
@@ -1335,15 +1343,15 @@ func _pad_link(dev: int, connected: bool) -> void:
 func _pad_let_go() -> void:
 	if _pad_rt: guns.trigger = false
 	if _pad_lt: guns.ads_held = false
-	_pad_rt = false; _pad_lt = false; pad_run = false; _pad_up = false; _pad_down = false
+	_pad_rt = false; _pad_lt = false; pad_run = false; _pad_up = false; _pad_down = false; _pad_b = -1.0
 
 ## how to do it now, for the hints: "R 키로", "X 버튼으로" (the pad last used: its names), "□ 버튼으로" (a PlayStation pad)
 const PRESS_KEY := {"reload": "R", "map": "M", "ride": "E", "off": "X", "throw": "G", "pal": "T", "turret": "X", "melee": "V"}
 const PRESS_PAD := {"reload": JOY_BUTTON_X, "map": JOY_BUTTON_BACK, "ride": JOY_BUTTON_DPAD_UP, "off": JOY_BUTTON_DPAD_RIGHT, "throw": JOY_BUTTON_Y, "pal": JOY_BUTTON_DPAD_LEFT, "turret": JOY_BUTTON_RIGHT_STICK, "melee": JOY_BUTTON_B}
 func press_by(act: String) -> String:
-	if Hud.SKILL.has(act):   # (바람걸음 and 전쟁의 포효: by where you are)
+	if Hud.SKILL.has(act):   # (the skills': by where you are)
 		if not pad_on: return OS.get_keycode_string(skill_key(act)) + " 키로"
-		var b := skill_pad(act); return (Pad.label(b, pad_ps) if b >= 0 else str({"wind": "해독약을 쓴 뒤 십자 아래 버튼", "cry": "내린 뒤 십자 오른쪽 버튼"}[act])) + "으로"
+		var b := skill_pad(act); return (Pad.label(b, pad_ps) if b >= 0 else ("내린 뒤 십자 오른쪽 버튼" if skill_key(act) == KEY_B else "해독약을 쓴 뒤 십자 아래 버튼")) + "으로"
 	return Pad.label(PRESS_PAD[act], pad_ps) + "으로" if pad_on else str(PRESS_KEY[act]) + " 키로"
 
 ## a computer whose main pointer is a mouse or a touchpad (1.71.0, the owner's: a device used mostly with a mouse is a computer) whose touch
@@ -1385,7 +1393,7 @@ func _read_keys(dt := 0.0) -> void:
 		if lk != Vector2.ZERO:
 			var rad := 0.0021 * player.sens   # (the mouse's radians a pixel at its sensitivity: Player.update)
 			player.look_dx += lk.x * dt / rad; player.look_dy += lk.y * dt / rad
-		pu = Input.is_joy_button_pressed(pad_dev, JOY_BUTTON_A); pd = Input.is_joy_button_pressed(pad_dev, JOY_BUTTON_B) and (player.jet_on or player.zero_g)
+		pu = Input.is_joy_button_pressed(pad_dev, JOY_BUTTON_A); pd = Input.is_joy_button_pressed(pad_dev, JOY_BUTTON_B) and (player.jet_on or player.zero_g or (player.wings and _pad_b >= 0.0 and time - _pad_b >= PAD_HOLD))
 	if run_on and (player.in_f <= 0.3 or not bool(Store.settings.get("runToggle", false))): run_on = false   # (달리기 전환: over once you stop going forward, as the stick's press)
 	player.in_run = (Input.is_physical_key_pressed(KEY_SHIFT) and not bool(Store.settings.get("runToggle", false))) or run_on or (look_mode == "touch" and pad_sprint) or pad_run
 	player.in_turn = k.call(KEY_LEFT) - k.call(KEY_RIGHT) + ((k.call(KEY_Q) - k.call(KEY_E)) if look_mode == "drag" else 0.0)

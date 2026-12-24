@@ -112,7 +112,7 @@ var cont_why := ""          # what felled you
 var conts := 0              # coins used in this run
 var safe_t := 0.0           # CONT_SAFE counting down
 var _jet_was := false       # (the jetpack was lit as you fell: lit again as you get up, what fuel it had left)
-var skill_how := Callable()   # skill_how(which): how to use 바람걸음 ("wind") or 전쟁의 포효 ("cry") now, in words, likewise ((다음 버전))
+var skill_how := Callable()   # skill_how(which): how to use one of Hud.SKILL's (바람걸음 "wind", 전쟁의 포효 "cry" …) now, in words, likewise ((다음 버전))
 var turret_how: Callable = Callable()   # turret_how(): how to set your giant turret up now ("X 키로", a pad's or the touch screen's button: main, 1.102.0)
 var pal_how: Callable = Callable()   # pal_how(): how to change 응애's mind now ("T 키로", a pad's button, the pause menu on a touch screen: main, 1.85.0)
 var on_revive: Callable = Callable()   # on_revive(): up again (main: back to the fight, the view rising, the burst on the screen)
@@ -204,6 +204,7 @@ func begin(stage_: int) -> void:
 	if HeroTower.joins(self): enemies.turret = HeroTower.make(self)   # (your giant turret: what stage 6 finished as the dwarf left you, 1.102.0)
 	if WindWalk.joins(self): enemies.wind = WindWalk.make(self)   # (and the elf's unseen walk, the orc's cry of war)
 	if WarCry.joins(self): enemies.cry = WarCry.make(self)
+	if Wings.joins(self): enemies.wings = Wings.make(self)   # (or the demon's wings)
 	if world.toy != null: enemies.toys.warm()   # (the wind-up robots' poses and faces made now, not at the first sight of each)
 	if Store.undead(stage): fx.heads_ready()   # (the heads' bursting: its pieces, its splats and their shaders made ready now, not at the first shot to a head, 1.102.0)
 	if world.toy != null: fx.warm()   # (the bottle rockets' smoke, sparks and peonies: their layers and shaders made ready now, not at the first rocket)
@@ -442,6 +443,7 @@ func update(dt: float) -> void:
 	if enemies.turret != null: enemies.turret.update(dt)
 	if enemies.wind != null: enemies.wind.update(dt)
 	if enemies.cry != null: enemies.cry.update(dt)
+	if enemies.wings != null: enemies.wings.update(dt)
 	enemies.animals.bleed_update(dt); enemies.animals.roar_cd -= dt
 	# the needle: lower the gun, in it goes, and at 0.82 s the antidote takes
 	if inject_on:
