@@ -276,7 +276,7 @@ static func make(e, parent: Node3D, fx_, lab: bool) -> Rig:
 		_ground = Shader.new(); _ground.code = RhinoArt.GROUND_SHADER.replace("0.52 + 0.3 * at[0].w, 1.3", "0.36 + 0.42 * at[0].w, 1.02").replace("vec2(0.2, 0.235)", "vec2(0.095, 0.115)"); _patch = PlaneMesh.new(); _patch.size = Vector2(3.4, 5.4)
 	r.under = MeshInstance3D.new(); r.under.name = "ZebraGround"; r.under.mesh = _patch; r.under.position = Vector3(0, 0.02, 0); r.under.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	r.umat = ShaderMaterial.new(); r.umat.shader = _ground; r.umat.render_priority = -1; r.under.material_override = r.umat; r.under.visible = false; r.hull.add_child(r.under)
-	r.setup()
+	r.setup(); r.mi.tree_exiting.connect(r.gone)
 	return r
 
 ## each thing a zebra is drawn with, too small to see, for a stage's first frames (Game's start, Fx.unseen, as RhinoArt.warm)
@@ -317,6 +317,7 @@ class Rig:
 	var fell := -1.0; var side := 1.0; var slide := Vector3.ZERO; var slid := 0.0; var thud := false; var struck := Vector3.ZERO; var lie: Array[Vector3] = []; var lie_at: Array[Vector3] = []
 	var flash_on := false
 
+	func gone() -> void: e = null
 	func setup() -> void:
 		rot.resize(NB); mov.resize(NB); rows.resize(NB * 3);
 		for b in NB: g.push_back(Transform3D.IDENTITY)
@@ -351,7 +352,7 @@ class Rig:
 		var on: bool = e.casts == 1 and tick > 1
 		for q: MeshInstance3D in [mi, under, tack]:
 			if q != null and q.get_layer_mask_value(MoonShadow.CASTER): q.set_layer_mask_value(MoonShadow.CASTER, false)
-		var want := (1 << ((MoonShadow.CASTER if Gfx.fplus else Gfx.STAND_IN) - 1)) if on else 0
+		var want := Gfx.stand_layers(on)
 		if stand.layers != want: stand.layers = want
 		if stand.visible != on: stand.visible = on
 

@@ -8,7 +8,7 @@ extends SubViewport
 ## depth, packed beside it) is blurred and multiplied in by World's AO layer. Phones go without, as there.
 
 const LAYER := 17       # the quad that works the occlusion out, seen by this viewport's camera only (render layers run 1 to 20)
-const SOLID := (1 << 0) | (1 << (MoonShadow.CASTER - 1)) | (1 << (Gfx.BAKED - 1))   # what it sees besides: the world (not the gun in hand)
+const SOLID := (1 << 0) | (1 << (Gfx.LAMPLESS - 1)) | (1 << (Gfx.BAKED - 1)) | (1 << (MoonShadow.CASTER - 1))   # what it sees besides: the world (not the gun in hand)
 
 var cam: Camera3D
 var mat: ShaderMaterial

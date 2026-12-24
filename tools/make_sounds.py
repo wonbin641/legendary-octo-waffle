@@ -1867,7 +1867,42 @@ LENS = {
         struck(NOTE(95), [(1.0, 1.0, 0.5)], 1.3, 0.09, 0.66), swept(9322, 0.7, 'bandpass', 1.6, lambda t: 3000 + 3600 * (t / 0.7), lambda t: 0.1 * math.sin(math.pi * min(1.0, t / 0.7)), 0.36)],
 }
 SOUNDS.update(LENS)
-# 응애's saucer (4-3, (다음 버전)): its laser rifle aimed at you before it fires (its whine climbing, a beep that hurries as the
+# the dwarves' giant rune turret and the rune hammer that mends it (TurretArt, RealmKit, HeroTower; 1.102.0). The turret
+# building itself up out of the ground (its ratchets, each part going home with a clank, steam), a missile leaving a mouth (a
+# cough of gas, the motor's hiss going away), folded away again (the ratchets back down, a hatch shut), and broken (a burst,
+# its plates coming down round it); the hammer swung (it lands 0.09 s after the key, as it is seen to), and landing on the turret
+# (iron on iron, ringing as an anvil does, and the runes running up it). And 룬 갑주's shield, what the dwarf leaves the 주인공: there
+# again (a low bronze bowl swelling, two of the runes' notes over it) and broken by a blow (its plates cracking, the light
+# gone out of it)
+ANVIL = [(1.0, 1.0, 0.34), (2.48, 0.5, 0.22), (3.51, 0.24, 0.13), (5.43, 0.12, 0.07)]
+def iron(seed, f, g, d=0.0, ring=1.0):
+    """a heavy iron part struck or gone home: the knock, the weight behind it, a short ring"""
+    return [NO(seed, 0.03, 'bandpass', f * 3.1, f * 1.6, 1.4, 1.5 * g, d), NO(seed + 1, 0.06, 'lowpass', f * 1.3, f * 0.5, 0.8, 1.2 * g, d), T('sine', f * 0.42, f * 0.17, 0.11, 0.8 * g, d),
+            struck(f, [(r, a, t * 0.45 * ring) for r, a, t in ANVIL], 0.3 * ring, 0.34 * g, d)]
+def ratchet(seed, n, f0, f1, g, d, step):
+    """a ratchet's pawl over n teeth, from f0 to f1"""
+    return [l for i in range(n) for l in (NO(seed + i, 0.009, 'bandpass', 2.4 * (f0 + (f1 - f0) * i / max(1, n - 1)), f0 + (f1 - f0) * i / max(1, n - 1), 2.0, g, d + i * step), T('square', f0 + (f1 - f0) * i / max(1, n - 1), f0 * 0.8, 0.012, 0.2 * g, d + i * step))]
+TOWER = {
+    'rm_hammer': lambda: [swept(9400, 0.19, 'bandpass', 1.1, lambda t: 380 + 1500 * math.exp(-((t - 0.085) / 0.045) ** 2), lambda t: 1.5 * math.exp(-((t - 0.08) / 0.036) ** 2)), swept(9401, 0.16, 'lowpass', 0.8, lambda t: 420, lambda t: 0.8 * math.exp(-((t - 0.085) / 0.04) ** 2)),
+        T('sine', 150, 62, 0.09, 0.34, 0.088), NO(9402, 0.03, 'bandpass', 900, 420, 1.3, 0.5, 0.088)],
+    'tw_mend': lambda: iron(9410, 610, 0.8, 0.085, 1.2) + [struck(1180, ANVIL, 0.9, 0.34, 0.085, 0.002), struck(NOTE(76), [(1.0, 1.0, 0.16), (2.0, 0.2, 0.08)], 0.5, 0.15, 0.13), struck(NOTE(83), [(1.0, 1.0, 0.18), (2.0, 0.2, 0.08)], 0.5, 0.14, 0.18),
+        struck(NOTE(88), [(1.0, 1.0, 0.22), (2.0, 0.16, 0.1)], 0.6, 0.13, 0.23)] + [NO(9414 + i, 0.008, 'highpass', 6200 - 350 * i, 4200, 1.0, 0.3 - 0.03 * i, 0.1 + 0.021 * i + 0.006 * (i * 5 % 3)) for i in range(7)],
+    'tw_shot': lambda: [NO(9430, 0.05, 'bandpass', 760, 240, 0.9, 1.6), T('sine', 170, 52, 0.12, 0.8), NO(9431, 0.012, 'highpass', 3000, 2000, 0.8, 0.5), swept(9432, 0.42, 'bandpass', 0.8, lambda t: 2900 - 3600 * min(t, 0.5), lambda t: 0.85 * min(1.0, t / 0.02) * math.exp(-t / 0.12) * min(1.0, (0.42 - t) / 0.08), 0.015),
+        swept(9433, 0.36, 'lowpass', 0.8, lambda t: 620 - 900 * min(t, 0.4), lambda t: 0.9 * min(1.0, t / 0.02) * math.exp(-t / 0.1) * min(1.0, (0.36 - t) / 0.08), 0.01)] + iron(9434, 540, 0.22, 0.0, 0.5),
+    'tw_build': lambda: [NO(9440, 0.3, 'lowpass', 320, 90, 0.8, 1.5), T('sine', 74, 38, 0.32, 0.8)] + ratchet(9442, 13, 420, 980, 0.42, 0.04, 0.036) + iron(9460, 300, 0.85, 0.2) + iron(9464, 390, 0.75, 0.36) + iron(9468, 520, 0.7, 0.5) + iron(9472, 250, 0.9, 0.6)
+        + [swept(9476, 0.8, 'highpass', 0.7, lambda t: 4200 + 1500 * t, lambda t: 0.42 * min(1.0, t / 0.05) * math.exp(-t / 0.22) * min(1.0, (0.8 - t) / 0.15), 0.3)],
+    'tw_fold': lambda: ratchet(9480, 11, 940, 380, 0.4, 0.0, 0.034) + iron(9494, 420, 0.6, 0.3) + iron(9498, 230, 0.85, 0.46) + [swept(9502, 0.6, 'highpass', 0.7, lambda t: 5200 - 2400 * t, lambda t: 0.4 * min(1.0, t / 0.04) * math.exp(-t / 0.18) * min(1.0, (0.6 - t) / 0.12), 0.1)],
+    'tw_fall': lambda: [NO(9510, 0.5, 'lowpass', 1500, 110, 0.7, 2.2), NO(9511, 0.16, 'bandpass', 900, 320, 0.7, 1.5), T('sine', 104, 27, 0.7, 1.2), NO(9512, 0.02, 'highpass', 3000, 1800, 0.7, 0.9), swept(9513, 1.4, 'lowpass', 0.7, lambda t: 420 - 200 * t, lambda t: 0.6 * min(1.0, t / 0.1) * math.exp(-t / 0.45) * min(1.0, (1.4 - t) / 0.3), 0.1)]
+        + [l for i, (f, g, d) in enumerate(PLATES) for l in iron(9520 + 4 * i, f * 0.8, g * 0.75, 0.26 + d * 1.5, 1.3)] + [swept(9560, 1.1, 'highpass', 0.7, lambda t: 5200 - 1600 * t, lambda t: 0.3 * min(1.0, t / 0.1) * math.exp(-t / 0.4) * min(1.0, (1.1 - t) / 0.25), 0.35)],
+    'wd_up': lambda: [sung(0.75, lambda t: 147.0, lambda t: 0.42 * min(1.0, t / 0.16) * math.exp(-max(0.0, t - 0.2) / 0.2) * min(1.0, (0.75 - t) / 0.12), ((1.0, 1.0), (2.02, 0.45), (3.05, 0.2))),
+        swept(9570, 0.42, 'bandpass', 1.2, lambda t: 900 + 3400 * t, lambda t: 0.26 * math.sin(math.pi * min(1.0, t / 0.42)) ** 1.5), struck(NOTE(71), [(1.0, 1.0, 0.26), (2.0, 0.2, 0.12)], 0.8, 0.16, 0.2), struck(NOTE(78), [(1.0, 1.0, 0.32), (2.0, 0.16, 0.12)], 0.9, 0.14, 0.29)],
+    'wd_gone': lambda: [NO(9580, 0.03, 'bandpass', 2600, 1300, 1.0, 1.3), T('sine', 330, 92, 0.16, 0.7), NO(9581, 0.09, 'lowpass', 900, 300, 0.8, 0.9), struck(NOTE(78), [(1.0, 1.0, 0.09), (2.76, 0.5, 0.05)], 0.3, 0.2, 0.004), struck(NOTE(71) * 0.97, [(1.0, 1.0, 0.14), (2.76, 0.4, 0.06)], 0.4, 0.16, 0.05)]
+        + [NO(9584 + i, 0.012, 'highpass', 5200 - 420 * i, 3300 - 260 * i, 1.0, 0.42 - 0.05 * i, 0.02 + 0.031 * i + 0.009 * (i * 3 % 4)) for i in range(7)],
+}
+SOUNDS.update(TOWER)
+
+
+# 응애's saucer (4-3, 1.102.0): its laser rifle aimed at you before it fires (its whine climbing, a beep that hurries as the
 # shots come: the first bolt at 1.0 s, Mite.LASER), and one of its stars bursting on a wall: a small glassy pop, three takes
 MITE_GUN = {
     'mite_laser': lambda: [H('sine', 440, 2300, 1.0, 0.24, 0.0, 0.3, 0.02), H('sawtooth', 220, 1150, 1.0, 0.075, 0.0, 0.3, 0.02), H('sine', 880, 4600, 1.0, 0.05, 0.0, 0.5, 0.02), NO(9340, 1.0, 'bandpass', 1500, 6000, 3.0, 0.07)]

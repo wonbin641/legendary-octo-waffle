@@ -11,9 +11,9 @@ extends RefCounted
 ##   rears up high and brings both front feet down on it, and blows up with it;
 ## - the device wrecked, the hall has no gravity (Ship.break_gravity): the mite flies out of the wreck in its saucer (picture 2),
 ##   steering by bursts of its jets, its flames showing which way it pushes, one hand on the wheel and its laser rifle in the other,
-##   out through the glass, which it shoots at you ((다음 버전), the owner's: LASER); it fires star bullets: big spirals of stars
+##   out through the glass, which it shoots at you (1.102.0, the owner's: LASER); it fires star bullets: big spirals of stars
 ##   turning as they spread at you (1.57.0, the owner's; a gap between their arms is the way out), a turning spray of them, all
-##   bursting on what they meet ((다음 버전), the owner's: _strikes); or it dashes into you;
+##   bursting on what they meet (1.102.0, the owner's: _strikes); or it dashes into you;
 ## - its health gone, the saucer breaks, its glass dome flies off, and the mite itself (picture 1) floats up to you, its eyes wet,
 ##   its hands together, and begs: the question (Game.ask_mite). Spared, it thanks you and comes to your side, your friend
 ##   from now on (1.77.0, the owner's: MitePal, in stages 1 to 4; Store.save.mite; until then it got away through a hatch in the
@@ -49,7 +49,7 @@ const RING_BAND := 1.1          # a shock's glow on the floor behind its front
 const RING_QUADS := [0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6]
 # ---- phase 2: the saucer, without gravity ----
 const FLY := {"thrust": 12.0, "top": 13.0, "drag": 0.35, "near": 11.0, "far": 22.0, "cd": [2.2, 3.4], "bump": 35.0, "rise": 2.4, "dash": 20.0}
-## its laser rifle, the one its chest gives you ((다음 버전), the owner's: "응애 2페이즈에서 응애가 레이저라이플을 가지고 쏘게하고"), in its
+## its laser rifle, the one its chest gives you (1.102.0, the owner's: "응애 2페이즈에서 응애가 레이저라이플을 가지고 쏘게하고"), in its
 ## hand all through this phase, pointed at you as far as it turns (MiteArt.hold). Its attack with it (the first once it is up, then
 ## one of its four): the pointer's green beam finds you and stays on, `aim` s, the rifle whining up: get behind something, or keep
 ## moving; then `bursts` bursts of `shots` bolts, one each `every` s, `gap` s between two bursts, `rest` s after the last. A bolt goes
@@ -579,14 +579,14 @@ func _saucer(e: Enemies.Foe, dt: float, dist: float, face_yaw: float) -> void:
 	for f: MeshInstance3D in S.jets: f.visible = push > 0.05; f.scale = Vector3(1.0, maxf(0.01, push) * (0.9 + 0.2 * randf()), 1.0)
 	if acc.length() > 0.1 and push < 0.5 and R.fx and randf() < dt * 20.0:
 		var side := e.pos - acc.normalized() * 3.4; R.fx.glow(side, -acc.normalized() * 6.0, 0.25, 0.5, 0.15, Color(0.6, 0.95, 1.0, 0.8), 0.0, 2.0)
-	# it leans into its push, its nose tipped at you above or below it ((다음 버전): its rifle), and turns to face you
+	# it leans into its push, its nose tipped at you above or below it (1.102.0: its rifle), and turns to face you
 	var la := Basis(Vector3.UP, -e.yaw) * acc / float(FLY.thrust); var dip := clampf(atan2(e.pos.y - R.player.pos.y, dist) * 0.85, -DIP, DIP)
 	g.rotation.x = lerpf(g.rotation.x, clampf(clampf(la.z * 0.35, -0.4, 0.4) + dip, -1.0, 1.0), 1.0 - exp(-dt * 4.0)); g.rotation.z = lerpf(g.rotation.z, clampf(-la.x * 0.35, -0.4, 0.4), 1.0 - exp(-dt * 4.0))
 	g.position.y = sin(float(k.spin) * 2.2) * 0.12
 	if k.mode != "dash": R._turn(e, face_yaw, 2.6, dt)
 	var y_to := atan2(R.player.pos.y + 1.4 - e.pos.y, dist); (M.g as Node3D).rotation.x = clampf(-y_to * 0.2, -0.2, 0.2)
 	if not k.has("parts0"): k.parts0 = e.parts.map(func(p: Dictionary) -> Vector3: return p.o)
-	for i in e.parts.size(): e.parts[i].o = g.transform * (k.parts0[i] as Vector3)   # (what your shots strike leans with it, (다음 버전): its dome where it is seen)
+	for i in e.parts.size(): e.parts[i].o = g.transform * (k.parts0[i] as Vector3)   # (what your shots strike leans with it, 1.102.0: its dome where it is seen)
 	_gun(e, dt)
 
 ## where the saucer heads next: round you at its own distance, inside the hall, under the roof, clear of the device's column
@@ -600,7 +600,7 @@ func _inside(q: Vector3, m: float) -> bool:
 	var H: Array = Ship.ROOMS[2]
 	if q.x < H[0] + m or q.x > H[2] - m or q.z < H[1] + m or q.z > H[3] - m: return false
 	if q.y < Phys.ground_at(q.x, q.y, q.z, 3.0) + 3.0 or q.y > Ship.hall_roof(q.x, q.z) - 4.0: return false
-	if Phys.collide_at(q.x, q.y - WIDE.y, q.z, WIDE.x, WIDE.y * 2.0) != null: return false   # (nor in the cargo on the walkway, (다음 버전))
+	if Phys.collide_at(q.x, q.y - WIDE.y, q.z, WIDE.x, WIDE.y * 2.0) != null: return false   # (nor in the cargo on the walkway, 1.102.0)
 	return Vector2(q.x - Ship.REACTOR.x, q.z - Ship.REACTOR.z).length() > Ship.REACTOR.r + m
 ## kept inside the hall: off its walls, its floor and roof, the device's column and the pillars, bouncing softly
 func _keep_in(e: Enemies.Foe) -> void:
@@ -621,7 +621,7 @@ func _keep_in(e: Enemies.Foe) -> void:
 	e.k.v = _off_boxes(e, v)
 
 const WIDE := Vector2(3.3, 1.0)   # how wide the saucer is to what stands in the hall, and how much of it is over and under its middle
-## ...and off whatever else stands in the hall ((다음 버전): the cargo on the walkway and the pit's steps; until then it flew
+## ...and off whatever else stands in the hall (1.102.0: the cargo on the walkway and the pit's steps; until then it flew
 ## through them, and fired its stars out of the middle of a stack): out of the side it is least far in, or up over it; what of
 ## its speed went into it turned back softly
 func _off_boxes(e: Enemies.Foe, v: Vector3) -> Vector3:
@@ -757,7 +757,7 @@ func _star(p: Vector3, v: Vector3, c: Color, ax := Vector3.ZERO, w := 0.0) -> vo
 	if w != 0.0: t.merge({"o": p, "ax": ax, "w": w})
 	stars.push_back(t)
 
-# ---- a star and the hall ((다음 버전), the owner's: "별 공격이 벽을 통과하지못하게 해") ----
+# ---- a star and the hall (1.102.0, the owner's: "별 공격이 벽을 통과하지못하게 해") ----
 # Until then only the place a star came to each frame was looked at, and you before the walls: at 20 frames a second it went up to a
 # metre into a wall, there hit you on its other side, now and then came out behind a thin one; and at any frame rate it went out
 # unseen inside the wall, as if it flew on through. Now its whole way from the last frame's place is looked along: it stops on the
@@ -817,7 +817,7 @@ func _break(e: Enemies.Foe, dt: float) -> void:
 		if R.fx: R.fx.sparks(at + Vector3(0, 1.0, 0), 40, [0.75, 0.9, 1.0], 6.0)
 		var G: Node = R.world.group if R.world.group != null else R.en
 		var xf := g.global_transform; g.get_parent().remove_child(g); G.add_child(g); g.global_transform = xf; float_off(g, (k.v as Vector3) * 0.4 + Vector3(rnd(-1, 1), -0.6, rnd(-1, 1)), 3.4)
-		var L: Node3D = S.rifle; var lx := L.global_transform; g.remove_child(L); G.add_child(L); L.global_transform = lx; float_off(L, Vector3(rnd(-1, 1), 1.4, rnd(-1, 1)), 0.8); k.gun = L; g.remove_child(S.joint); gl.add_child(S.joint)   # (its rifle out of its hand, (다음 버전); the joint goes with the glass)
+		var L: Node3D = S.rifle; var lx := L.global_transform; g.remove_child(L); G.add_child(L); L.global_transform = lx; float_off(L, Vector3(rnd(-1, 1), 1.4, rnd(-1, 1)), 0.8); k.gun = L; g.remove_child(S.joint); gl.add_child(S.joint)   # (its rifle out of its hand, 1.102.0; the joint goes with the glass)
 		var gx := gl.global_transform; gl.get_parent().remove_child(gl); G.add_child(gl); gl.global_transform = gx; float_off(gl, Vector3(rnd(-2, 2), 4.0, rnd(-2, 2)), 1.7)
 		mg.get_parent().remove_child(mg); e.g.add_child(mg); mg.transform = Transform3D.IDENTITY; mg.scale = Vector3.ONE * 0.62
 		k.art3 = M; MiteArt.let_go(M); MiteArt.face(M, "beg"); _set_form(e, "mite"); e.pos = at; k.mode = "beg"; k.t = 0.0; k.from = at
@@ -841,7 +841,7 @@ func _bare(e: Enemies.Foe, dt: float) -> void:
 			var want: Vector3 = MitePal.spot(R.en.cam, P) - Vector3(0, MitePal.MID * MitePal.SCALE, 0); var u := _ease(minf(1.0, float(k.t) / JOIN_T))
 			e.pos = (k.from as Vector3).lerp(want, u); mg.scale = Vector3.ONE * lerpf(1.0, MitePal.SCALE, u)
 			e.yaw = lerp_angle(e.yaw, atan2(eye.x - e.pos.x, eye.z - e.pos.z), minf(1.0, dt * 6.0)); MiteArt.move(M, float(k.spin), "cheer")
-			if k.has("gun_from"):   # (its rifle comes to where MitePal holds it, (다음 버전))
+			if k.has("gun_from"):   # (its rifle comes to where MitePal holds it, 1.102.0)
 				var sc := mg.scale.x; var home := Transform3D(Basis(Vector3.UP, e.yaw), e.pos) * Transform3D(Basis(Vector3.UP, PI) * (MitePal.RIFLE_K * sc), MitePal.GRIP * sc)
 				(k.gun as Node3D).global_transform = (k.gun_from as Transform3D).interpolate_with(home, u)
 				if u >= 1.0: (k.gun as Node3D).queue_free(); k.erase("gun_from")
@@ -853,12 +853,12 @@ func _bare(e: Enemies.Foe, dt: float) -> void:
 			if float(k.t) >= 0.9:
 				if R.fx: R.fx.sparks(e.pos + Vector3(0, 0.5, 0), 40, [1.0, 0.85, 0.95], 5.0); R.fx.puff(e.pos + Vector3(0, 0.5, 0), 4, 0.8, 0.8)
 				Snd.play("mite_poof", 1.0, e.pos); mg.visible = false; ending = "killed"; end_t = 0.0; _call_gun(k)
-				if k.has("gun_from"):   # (and the rifle that floated off: it lies in its chest now, (다음 버전))
+				if k.has("gun_from"):   # (and the rifle that floated off: it lies in its chest now, 1.102.0)
 					if R.fx: R.fx.sparks((k.gun as Node3D).global_position, 12, [1.0, 0.85, 0.95], 3.0)
 					(k.gun as Node3D).queue_free(); k.erase("gun_from")
 				e.k.poof = true; R.en.kill(e, false, null)
 static func _ease(t: float) -> float: return t * t * (3.0 - 2.0 * t)
-## the rifle that floated off as its saucer broke, no longer left to float ((다음 버전))
+## the rifle that floated off as its saucer broke, no longer left to float (1.102.0)
 func _call_gun(k: Dictionary) -> void:
 	if not is_instance_valid(k.get("gun")): return
 	floaters = floaters.filter(func(f: Dictionary) -> bool: return f.n != k.gun); k.gun_from = (k.gun as Node3D).global_transform

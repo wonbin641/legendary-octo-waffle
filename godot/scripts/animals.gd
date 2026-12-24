@@ -47,6 +47,7 @@ const BLEED_DPS := 5.0
 const KONG := {"boss": {"run": 7.6, "charge": 24.0, "chargeT": 1.15, "windup": 0.32, "recover": 0.12, "punch": 500.0, "chargeDmg": 300.0, "stun": 3.0, "swing": 0.62, "chargeCd": [2.2, 3.6], "reach": 1.9},
 	"minion": {"run": 6.0, "charge": 12.0, "chargeT": 1.4, "windup": 0.8, "recover": 1.7, "punch": 125.0, "chargeDmg": 75.0, "stun": 1.0, "swing": 0.72, "chargeCd": [5.0, 8.0], "reach": 0.75}}
 const SLAM_R := 5.5
+const KONG_TOWER := 1000.0   # what his slam does to your giant turret (HeroTower): half of what it has, under him
 const SUMMON_MAX := 4
 const MINIONS_AT := 7
 
@@ -132,7 +133,7 @@ static func _p(a: Array, plain: bool) -> Array:
 	return [a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7] if a.size() > 7 else null, plain and not (a.size() > 9 and a[9]), a.size() > 8 and a[8]]
 ## a kind's model, part for part as the browser game's AnimalKit.quad: the body, parts on pivots of their own (a head, a jaw),
 ## and the legs [x, z, length, thickness, colour]
-static func quad_spec(type: String, mane := false) -> Dictionary:
+static func quad_spec(type: String) -> Dictionary:
 	var plain: bool = type in ["tiger", "cheetah", "giraffe"]
 	var P := []; var subs := []; var legs := []
 	match type:
@@ -153,8 +154,8 @@ static func quad_spec(type: String, mane := false) -> Dictionary:
 			for q in nk: q[4] -= NY; q[5] -= NZ
 			subs.push_back({"name": "head", "at": Vector3(0, NY, NZ), "P": nk})
 			for q in [[0.26, 0.68, 1.95], [-0.26, 0.68, 1.95], [0.26, -0.68, 1.95 * 0.95], [-0.26, -0.68, 1.95 * 0.95]]: legs.push_back([q[0], q[1], q[2], 0.15, "e9d9b8"])
-		"puma", "lion", "tiger", "lionM":
-			var sc: float = {"puma": 0.72, "lion": 1.0, "lionM": 1.08, "tiger": 1.06}[type]; var col := "a0784a" if type == "puma" else ("ffffff" if type == "tiger" else "c49a5c")
+		"puma", "tiger":
+			var sc: float = CAT_S[type]; var col := "a0784a" if type == "puma" else "ffffff"
 			var st := type == "tiger"; var mc := "efe3cf" if st else "d8b98a"
 			P = [[0.64 * sc, 0.72 * sc, 1.85 * sc, 0, 0.9 * sc, 0, col, null, true, st], [0.46 * sc, 0.44 * sc, 0.5 * sc, 0, 1.1 * sc, 1.0 * sc, col, null, true, st],
 				[0.22 * sc, 0.15 * sc, 0.16 * sc, 0, 1.0 * sc, 1.27 * sc, mc], [0.03 * sc, 0.08 * sc, 0.03 * sc, -0.07 * sc, 0.9 * sc, 1.31 * sc, "f4efe2"], [0.03 * sc, 0.08 * sc, 0.03 * sc, 0.07 * sc, 0.9 * sc, 1.31 * sc, "f4efe2"],
@@ -162,8 +163,6 @@ static func quad_spec(type: String, mane := false) -> Dictionary:
 				[0.08 * sc, 0.08 * sc, 1.0 * sc, 0, 0.85 * sc, -1.25 * sc, col, [-0.5, 0, 0], false, st]]
 			subs.push_back({"name": "jaw", "at": Vector3(0, 0.97 * sc, 1.08 * sc), "P": [[0.2 * sc, 0.07 * sc, 0.3 * sc, 0, -0.04 * sc, 0.16 * sc, mc], [0.17 * sc, 0.025 * sc, 0.26 * sc, 0, 0, 0.14 * sc, "7a2626"],
 				[0.03 * sc, 0.07 * sc, 0.03 * sc, -0.07 * sc, 0.03 * sc, 0.27 * sc, "f4efe2"], [0.03 * sc, 0.07 * sc, 0.03 * sc, 0.07 * sc, 0.03 * sc, 0.27 * sc, "f4efe2"]]})
-			if type == "lion" and mane: P.append_array([[0.78, 0.8, 0.5, 0, 1.1, 0.82, "5a3a1e", null, true], [0.14, 0.14, 0.18, 0, 0.6, -1.7, "3a2412"]])
-			if type == "lionM": P.append_array([[0.98, 1.0, 0.66, 0, 1.18 * sc, 0.84 * sc, "4e3018", null, true], [0.5, 0.4, 0.3, 0, 0.82 * sc, 0.9 * sc, "4e3018", null, true], [0.14, 0.14, 0.18, 0, 0.62, -1.8, "3a2412"]])
 			if st: P.push_back([0.3, 0.2, 1.4, 0, 0.6, 0, "efe3cf"])   # the pale belly
 			for q in [[0.2, 0.62], [-0.2, 0.62], [0.2, -0.62], [-0.2, -0.62]]: legs.push_back([q[0] * sc, q[1] * sc, 0.62 * sc, 0.17 * sc, col])
 		"buffalo":
@@ -276,13 +275,13 @@ func build(e: Enemies.Foe, type: String, opts: Dictionary) -> void:
 	e.g = Node3D.new(); e.g.rotation_order = EULER_ORDER_YXZ; en.add_child(e.g)
 	if opts.get("kong", false): kong_build(e, opts.get("boss", false)); _bar(e); return
 	if type == "rhino" or type == "zebra": _art_build(e); _bar(e); return   # (sculpted: RhinoArt, 1.98.0; ZebraArt, 1.99.0)
-	var mane := type == "lion" and randf() < 0.55   # (some lions have a mane)
-	var spec := quad_spec(type, mane); var tex := kit_tex(type)
+	if type == "lion" or type == "lionM": _art_build(e, type == "lionM" or randf() < 0.55); _bar(e); return   # (LionArt, 1.103.0; some of the lesser ones have a mane too, the rest are lionesses)
+	var spec := quad_spec(type); var tex := kit_tex(type)
 	var mat: Material = en._mat
 	if tex != null:   # (vertex colours times the picture)
 		if not _kit_mats.has(type): var km := Gfx.std(Color.WHITE, 0.85, 0.0, tex); km.vertex_color_use_as_albedo = true; km.vertex_color_is_srgb = true; _kit_mats[type] = km
 		mat = _kit_mats[type]
-	e.body = _kit(e.g, Vector3.ZERO, spec.P, "kit_%s%s" % [type, "_mane" if mane else ""], mat)
+	e.body = _kit(e.g, Vector3.ZERO, spec.P, "kit_%s" % type, mat)
 	for sb in spec.subs:
 		var piv := _kit(e.body, sb.at, sb.P, "kit_%s_%s" % [type, sb.name], mat)
 		if sb.name == "head": e.head = piv
@@ -292,21 +291,22 @@ func build(e: Enemies.Foe, type: String, opts: Dictionary) -> void:
 		var L: float = q[2]; var th: float = q[3]
 		e.legs.push_back(_kit(e.g, Vector3(q[0], L, q[1]), [[th, L, th * 1.1, 0, -L / 2, 0, q[4], null, false, false], [th * 1.05, L * 0.12, th * 1.25, 0, -L + L * 0.06, th * 0.08, spec.hoof, null, spec.plain, false]],
 			"kit_%s_leg_%.3f_%.3f_%s" % [type, L, th, q[4]], mat))
-	var hits: Array = HITS.get(type, [])
-	if type in CAT_S: var s2: float = CAT_S[type]; hits = [[0, 1.08 * s2, 1.05 * s2, 0.26 * s2, true], [0, 0.9 * s2, 0.4 * s2, 0.4 * s2], [0, 0.9 * s2, -0.45 * s2, 0.4 * s2], [0, 0.35 * s2, 0, 0.35 * s2, false, 0.7]]
-	e.parts = hits.map(func(h): return {"o": Vector3(h[0], h[1], h[2]), "r": h[3], "mult": h[5] if h.size() > 5 else 1.0, "weak": h.size() > 4 and h[4], "bomb": false})
-	e.head_x = ANIMALS[type].get("headX", 0.0)
+	e.parts = _balls(type); e.head_x = ANIMALS[type].get("headX", 0.0)
 	_bar(e)
 
 ## stage 3's rhino (1.98.0, the owner's photographs and films): one sculpted body, skinned (RhinoArt), that moves by where the
 ## fight takes it and what it is at; the old body's joints kept, empty, for the fight's code to turn. Its balls for the bullets
 ## (HITS) sit on the new body, no bigger in all than they were: the head's goes with the head (RhinoArt.Rig.sync). Its zebra
-## (1.99.0, the owner's two films) the same way: ZebraArt
-func _art_build(e: Enemies.Foe) -> void:
-	var zeb := e.type == "zebra"; e.body = en._pivot(e.g, Vector3.ZERO); e.head = en._pivot(e.body, Vector3(0, 1.4, 0.5) if zeb else Vector3(0, 1.16, 0.95)); e.legs.clear()
-	e.parts = HITS[e.type].map(func(h): return {"o": Vector3(h[0], h[1], h[2]), "r": h[3], "mult": h[5] if h.size() > 5 else 1.0, "weak": h.size() > 4 and h[4], "bomb": false})
-	e.head_x = ANIMALS[e.type].get("headX", 0.0); var lab := bool(World.STAGE_STYLE.get(en.stage, {}).get("lab", false))
-	e.art = ZebraArt.make(e, e.g, fx, lab) if zeb else RhinoArt.make(e, e.g, fx, lab); e.art.phone = en.phone; e.no_far = true   # (its own three meshes by distance)
+## (1.99.0, the owner's two films) the same way: ZebraArt; and its lions (1.103.0, the owner's five photographs and film: LionArt)
+func _art_build(e: Enemies.Foe, mane := false) -> void:
+	var zeb := e.type == "zebra"; var cat := e.type in CAT_S; e.body = en._pivot(e.g, Vector3.ZERO); e.head = en._pivot(e.body, Vector3(0, 1.4, 0.5) if zeb else (Vector3(0, 1.3, 0.87) if cat else Vector3(0, 1.16, 0.95))); e.legs.clear()
+	e.parts = _balls(e.type); e.head_x = ANIMALS[e.type].get("headX", 0.0); var lab := bool(World.STAGE_STYLE.get(en.stage, {}).get("lab", false))
+	e.art = ZebraArt.make(e, e.g, fx, lab) if zeb else (LionArt.make(e, e.g, fx, lab, mane) if cat else RhinoArt.make(e, e.g, fx, lab)); e.art.phone = en.phone; e.no_far = true   # (its own three meshes by distance)
+## what the bullets meet of a beast: HITS, and the cats' by their size
+static func _balls(type: String) -> Array:
+	var hits: Array = HITS.get(type, [])
+	if type in CAT_S: var s2: float = CAT_S[type]; hits = [[0, 1.08 * s2, 1.05 * s2, 0.26 * s2, true], [0, 0.9 * s2, 0.4 * s2, 0.4 * s2], [0, 0.9 * s2, -0.45 * s2, 0.4 * s2], [0, 0.35 * s2, 0, 0.35 * s2, false, 0.7]]
+	return hits.map(func(h): return {"o": Vector3(h[0], h[1], h[2]), "r": h[3], "mult": h[5] if h.size() > 5 else 1.0, "weak": h.size() > 4 and h[4], "bomb": false})
 
 func _bar(e: Enemies.Foe) -> void:   # the health bar above it
 	en.add_bar(e, Enemies.BAR_AMBER); e.bar.base = 1.2   # (a beast's a little bigger, as it always was)
@@ -332,7 +332,7 @@ func provoke(e: Enemies.Foe) -> void:
 	if not e.angry:
 		e.angry = true
 		if T.mode == "gorilla": e.state = "roar"; e.state_t = 0.8; Snd.play("roar_beat", 1.0, e.pos); _feed("고릴라가 화났습니다!")
-		else: e.state = "chase"; Snd.play("roar_" + T.roar, 1.0, e.pos)
+		else: e.state = "chase"; cry(e, "growl")
 	if T.mode == "herd":
 		for o in en.list:
 			if o != e and o.type == e.type and not o.angry and o.pos.distance_to(e.pos) < 60.0: o.angry = true; o.state = "chase"
@@ -359,7 +359,7 @@ func _spook(e: Enemies.Foe) -> void:   # shot: a zebra bolts, and so do the ones
 
 # ---------------- what they do to you ----------------
 func bleed_add() -> void:
-	if game.ended or player.invuln > 0.0: return
+	if game.ended or player.invuln > 0.0 or player.resists("출혈"): return
 	bleed_n += 1; bleed_t = 10.0
 	_feed("출혈" + (" %d중첩" % bleed_n if bleed_n > 1 else "") + " · 10초 동안 초당 %d" % int(BLEED_DPS * bleed_n))
 
@@ -399,13 +399,15 @@ func bleed_update(dt: float) -> void:
 func brave() -> bool: return m != null and tier >= 2
 
 func fear(e: Enemies.Foe) -> bool:
-	if game.ended or player.invuln > 0.0 or brave() or player.toss_on or game._god(): return false
+	if e.at_tower: return false   # (a turret has no fear)
+	if game.ended or player.invuln > 0.0 or brave() or player.toss_on or game._god() or player.resists("공포"): return false
 	var d := Vector2(player.pos.x - e.pos.x, player.pos.z - e.pos.z); var l := maxf(d.length(), 0.001)
 	player.fear_x = d.x / l; player.fear_z = d.y / l; player.fear_t = 1.0; player.shake = maxf(player.shake, 0.25); Snd.buzz(80)
 	_feed("호랑이 포효 · 겁에 질려 1초 동안 도망칩니다"); return true
 
 ## a rhino's horn: straight up into the air. caught again on the way down, you go higher than the time before
 func toss(e: Enemies.Foe) -> void:
+	if en.turret != null and en.turret.took(e, e.T.dmg * e.dmg_mul * BEAST_DMG): return   # (it goes for your giant turret: here and below, its blow lands on that)
 	if game.ended or player.invuln > 0.0 or game._god(): return
 	if m != null: hurt_mount(e.T.dmg * e.dmg_mul * BEAST_DMG, e); return   # up on any animal: it takes the horn, you stay on
 	if player.slip(e.pos): return
@@ -446,6 +448,7 @@ func nose(e: Enemies.Foe) -> float: return e.foot.z1 if not e.foot.is_empty() el
 ## a blow that lands. gore: a buffalo's charge (out cold for 3 s); bite: hippo or lion; maul: cheetah or tiger in passing; neck: a giraffe.
 ## every one of them opens a bleeding wound. up on any animal, the one under you takes it instead (and bleeds)
 func hit(e: Enemies.Foe, kind: String) -> bool:
+	if en.turret != null and en.turret.took(e, e.T.dmg * e.dmg_mul * BEAST_DMG): Snd.play("bite" if kind != "gore" else "thud", 0.8, e.pos); return true
 	if game.ended or player.invuln > 0.0 or game._god(): return false
 	var dmg: float = e.T.dmg * e.dmg_mul * BEAST_DMG
 	if m != null: hurt_mount(dmg, e); return true
@@ -466,6 +469,7 @@ func hit(e: Enemies.Foe, kind: String) -> bool:
 func strike(e: Enemies.Foe, dmg: float, kx: float, kz: float, kick: float) -> void:
 	dmg *= e.dmg_mul * (1.0 if e.kong else BEAST_DMG)
 	if dmg <= 0.0: return
+	if en.turret != null and en.turret.took(e, dmg): return
 	if m != null: hurt_mount(dmg, e); return
 	if player.pos.y > e.pos.y + e.H + 0.3 or player.slip(e.pos): return
 	player.hurt(dmg, e.pos, "body", true)
@@ -473,9 +477,16 @@ func strike(e: Enemies.Foe, dmg: float, kx: float, kz: float, kick: float) -> vo
 	player.vel.x += kx * kick; player.vel.z += kz * kick
 	if kick > 8.0: player.vel.y = 5.0; player.grounded = false
 
+## a beast's voice; the lions have their own (1.103.0), and their mouths go with it: a call, a growl, a snap (LionArt.Rig.cry)
+static func cry(e: Enemies.Foe, how := "call") -> void:
+	if e.art is LionArt.Rig: Snd.play("lion_" + how, 1.0, e.pos); e.art.cry(how)
+	else: Snd.play("roar_" + str(e.T.get("roar", "grunt")), 1.0, e.pos)
+
 ## the male lion's roar: every animal but the tigers kneels for a moment, gets back a third of its health, and from then on is faster
+## (heard and seen as in the owner's film since 1.103.0: three seconds and more, the ground trembling under it as long as it is loud: _biter)
 func king_roar(e: Enemies.Foe) -> void:
-	roar_cd = 8.0; Snd.play("roar_cat", 1.0, e.pos); Snd.play("roar_grunt", 1.0, e.pos); player.shake = maxf(player.shake, 0.3); var n := 0
+	roar_cd = 8.0; Snd.play("lion_roar", 1.0, e.pos); randi()   # (one take where there were two sounds: the fights' random numbers go on as they did)
+	player.shake = maxf(player.shake, 0.3); var n := 0
 	for o in en.list:
 		if not o.alive or not o.animal or o.kong or o.caged or o.release_t > 0.0 or o.type == "tiger": continue
 		if Vector2(o.pos.x - e.pos.x, o.pos.z - e.pos.z).length() > 32.0: continue
@@ -580,13 +591,13 @@ func _caged(e: Enemies.Foe, dt: float, dist: float, face_yaw: float) -> void:
 	var blocked := en._ground_move(e, dirx * sp + e.vel.x, dirz * sp + e.vel.z, dt)
 	if blocked and e.cstate == "lunge":
 		e.cstate = "idle"; e.state_t = rnd(1.2, 3.5); world.lab.rattle(c, e.pos.x + dirx * e.R, e.pos.z + dirz * e.R)
-		if randf() < 0.5: Snd.play("roar_" + T.roar, 1.0, e.pos)
+		if randf() < 0.5: cry(e, "growl")
 	elif blocked and e.cstate == "pace": e.cstate = "idle"; e.state_t = rnd(0.5, 1.5)
 	if sp > 0.1: _turn(e, atan2(dirx, dirz), T.turn, dt)
 	_gait(e, sp, dt)
 	if e.roar_t <= 0.0:
 		e.roar_t = rnd(6, 14)
-		if dist < 34.0 and randf() < 0.45: Snd.play("roar_" + T.roar, 1.0, e.pos)
+		if dist < 34.0 and randf() < 0.45: cry(e)
 
 # ---------------- one animal, one frame ----------------
 func update(e: Enemies.Foe, dt: float, time: float, dist: float, face_yaw: float) -> void:
@@ -600,7 +611,7 @@ func update(e: Enemies.Foe, dt: float, time: float, dist: float, face_yaw: float
 		e.release_t -= dt; _turn(e, face_yaw, e.T.turn, dt); _gait(e, 0.0, dt)
 		if e.release_t > 0.0: return
 		e.fury = true; e.angry = true; e.state = "chase"; wake(e); e.charge_cd = rnd(0.6, 2.2); e.pounce_cd = rnd(0.3, 1.5)
-		if randf() < 0.5 and e.type != "zebra": Snd.play("roar_" + e.T.roar, 1.0, e.pos)
+		if randf() < 0.5 and e.type != "zebra": cry(e, "growl")
 	var T := e.T; var tx := (player.pos.x - e.pos.x) / dist; var tz := (player.pos.z - e.pos.z) / dist
 	var reach := maxf(T.reach * e.scale, e.foot.z1 + 0.3)
 	# 3-1: wild until something sets it off; then it fights the lab's way. while you stand on the watchtower everything but a giraffe
@@ -623,7 +634,7 @@ func update(e: Enemies.Foe, dt: float, time: float, dist: float, face_yaw: float
 		e.roar_t -= dt
 		if e.roar_t <= 0.0:
 			e.roar_t = rnd(6, 14)
-			if dist < 40.0 and not e.tamed and e.type != "zebra" and randf() < 0.5: Snd.play("roar_" + T.roar, 1.0, e.pos)
+			if dist < 40.0 and not e.tamed and e.type != "zebra" and randf() < 0.5: cry(e)
 		return
 	# living wild: wandering, grazing, and turning on you when you come too close
 	var B := e.buff; var sp := 0.0; var dirx := 0.0; var dirz := 0.0; var turn: float = T.turn
@@ -631,7 +642,7 @@ func update(e: Enemies.Foe, dt: float, time: float, dist: float, face_yaw: float
 	if not e.angry and e.boss and dist < 40.0: provoke(e)
 	var aggro: float = minf(T.aggroR, 28.0) if e.wild else T.aggroR   # out on the safari they let you get closer, and a cat has to see you
 	if not e.angry and ((T.mode == "cat" and dist < aggro and (not e.wild or e.los or dist < 12.0)) or ((T.mode == "territorial" or T.mode == "herd") and dist < aggro)):
-		e.angry = true; e.state = "chase"; Snd.play("roar_" + T.roar, 1.0, e.pos)
+		e.angry = true; e.state = "chase"; cry(e, "growl")
 		if T.mode == "herd": provoke(e)
 	if T.mode == "prey" and not e.fury and e.state != "flee" and dist < 26.0: e.state = "flee"; e.state_t = rnd(3, 5)
 	match e.state:
@@ -653,7 +664,7 @@ func update(e: Enemies.Foe, dt: float, time: float, dist: float, face_yaw: float
 			sp = T.run * 0.6 if (T.mode == "cat" and dist > 30.0) else (T.run * 0.7 if T.get("charge", false) else T.run)
 			if T.get("charge", false) and e.charge_cd <= 0.0 and dist > 7.0 and dist < 45.0 and e.los: e.state = "charge"; e.state_t = 2.6; e.cx = tx; e.cz = tz; e.hit_done = false; Snd.play("roar_" + T.roar, 1.0, e.pos)
 			if T.get("pounce", false) and e.pounce_cd <= 0.0 and dist < 7.5 and dist > 2.5 and e.los and not e.airborne:
-				e.airborne = true; e.vy = 4.6; e.vel.x = tx * T.run * 1.05; e.vel.z = tz * T.run * 1.05; e.pounce_cd = rnd(2.5, 4); e.hit_done = false; Snd.play("roar_cat", 1.0, e.pos)
+				e.airborne = true; e.vy = 4.6; e.vel.x = tx * T.run * 1.05; e.vel.z = tz * T.run * 1.05; e.pounce_cd = rnd(2.5, 4); e.hit_done = false; cry(e, "growl")
 			if dist < reach + Player.R and e.attack_t <= 0.0: e.attack_t = 1.05 if T.mode == "gorilla" else (0.9 if T.mode == "cat" else 1.3); e.windup = 0.22
 		"charge":
 			dirx = e.cx; dirz = e.cz; sp = T.run * 1.25; turn = 0.4
@@ -688,7 +699,7 @@ func update(e: Enemies.Foe, dt: float, time: float, dist: float, face_yaw: float
 	e.roar_t -= dt
 	if e.roar_t <= 0.0:
 		e.roar_t = rnd(6, 14)
-		if dist < 45.0 and (e.angry or randf() < 0.3): Snd.play("roar_" + T.roar, 1.0, e.pos)
+		if dist < 45.0 and (e.angry or randf() < 0.3): cry(e)
 
 # ---------------- the kinds ----------------
 ## zebras never fight: they amble about and graze. shot, they bolt, zig-zagging fast. tamed animals live the same quiet life
@@ -755,9 +766,12 @@ func _buffalo(e: Enemies.Foe, dt: float, dist: float, tx: float, tz: float, face
 	if e.bs == "aim" and e.legs.size() > 0: e.legs[0].rotation.x = sin(e.bt * 22.0) * 0.55   # pawing the floor
 	e.body.rotation.x = lerpf(e.body.rotation.x, pitch, 1.0 - exp(-dt * 8.0))
 
-## hippo, and the male lion who bites the same way: come close, open wide, and clamp shut. the lion also roars now and then
+## hippo, and the male lion who bites the same way: come close, open wide, and clamp shut. the lion also roars now and then: as long
+## as in the owner's film (1.103.0; 1.4 s before), its roar's work done 0.4 s after it begins, as ever
+const ROAR_T := 2.6
+const ROAR_LEAD := 0.4   # (its voice so long after it begins: it draws breath, its lips part 0.1 s on)
 func _biter(e: Enemies.Foe, dt: float, dist: float, tx: float, tz: float, face_yaw: float) -> void:
-	var T := e.T; var B := e.buff; var lion := e.type == "lionM"; e.bt -= dt * B; e.attack_t -= dt * B; e.roar_cd -= dt
+	var T := e.T; var B := e.buff; var lion := e.type == "lionM"; e.bt -= dt * (1.0 if e.bs == "roar" else B); e.attack_t -= dt * B; e.roar_cd -= dt   # (a roar takes its time, however quick it has become)
 	var q := quarry(); var qd := Vector2(q.x - e.pos.x, q.z - e.pos.z).length(); var reach: float = nose(e) + q.r + 0.45
 	var sp := 0.0; var dx := 0.0; var dz := 0.0; var open := 0.0; var look := 0.0
 	if e.bs == "gape":
@@ -771,14 +785,15 @@ func _biter(e: Enemies.Foe, dt: float, dist: float, tx: float, tz: float, face_y
 			if _in_front(e, q, reach + 0.4, 0.5): hit(e, "bite")
 		if e.bt <= 0.0: e.bs = "chase"; e.attack_t = rnd(0.6, 0.95)
 	elif e.bs == "roar":
-		open = 1.0; look = 1.0; _turn(e, face_yaw, 3.0, dt)
-		if not e.roared and e.bt < 1.0: e.roared = true; king_roar(e)
+		open = 1.0; look = 1.0; _turn(e, face_yaw, 3.0 if e.bt > ROAR_T - 0.5 else 0.6, dt)   # (once it roars it stands as it stands, the rest is its head's)
+		if not e.roared and e.bt < ROAR_T - ROAR_LEAD: e.roared = true; king_roar(e)
+		if e.roared and e.bt > 0.2: player.shake = maxf(player.shake, 0.3 * e.art.loud * clampf(1.0 - (dist - 6.0) / 26.0, 0.0, 1.0))   # (the air of it, as long as it is loud)
 		if e.bt <= 0.0: e.bs = "chase"; e.roar_cd = rnd(16, 24)
 	else:
 		e.bs = "chase"; var d := _pursue(e, dist, tx, tz, dt); dx = d.x; dz = d.y
 		sp = T.run * (0.62 if lion else 0.78) if qd > reach - 0.15 else 0.0
-		if qd < reach and e.attack_t <= 0.0: e.bs = "gape"; e.bt = 0.42 if lion else 0.6; e.bt_max = e.bt; Snd.play("roar_cat" if lion else "roar_grunt", 1.0, e.pos)
-		elif lion and e.roar_cd <= 0.0 and roar_cd <= 0.0 and dist < 30.0 and e.los: e.bs = "roar"; e.bt = 1.4; e.roared = false; roar_cd = 2.0
+		if qd < reach and e.attack_t <= 0.0: e.bs = "gape"; e.bt = 0.42 if lion else 0.6; e.bt_max = e.bt; cry(e, "snap")
+		elif lion and e.roar_cd <= 0.0 and roar_cd <= 0.0 and dist < 30.0 and e.los: e.bs = "roar"; e.bt = ROAR_T; e.roared = false; roar_cd = 2.0
 	_move(e, dx, dz, sp, dt)
 	if e.bs == "chase": _unstick(e, e.bx0, e.bz0, dx, dz, sp, dt); _turn(e, face_yaw if qd < 8.0 else atan2(dx, dz), T.turn, dt)
 	_gait(e, sp, dt)
@@ -937,7 +952,7 @@ func _siege(e: Enemies.Foe, dt: float, _dist: float) -> void:
 			has_face = true; face = atan2(twx - e.pos.x, twz - e.pos.z)
 			if e.bt <= 0.0:
 				e.bt = rnd(3, 6); var a2 := atan2(e.pos.z - twz, e.pos.x - twx) + rnd(-0.5, 0.5); var r2 := rnd(9.5, 13); e.wx = twx + cos(a2) * r2; e.wz = twz + sin(a2) * r2
-				if randf() < 0.35: Snd.play("roar_" + T.roar, 1.0, e.pos)
+				if randf() < 0.35: cry(e)
 	else:
 		# its place: stand with the nose to the planks; rams start further back
 		var gx: float = slot.x + slot.nx * (ns + 0.15); var gz: float = slot.z + slot.nz * (ns + 0.15)
@@ -1189,6 +1204,7 @@ func _kong(e: Enemies.Foe, dt: float, _time: float, dist: float, face_yaw: float
 				if fx:   # a ring of dust round the slam, and splinters
 					for i in 16: var a := i / 16.0 * TAU; fx.puff(Vector3(e.pos.x + cos(a) * SLAM_R * 0.8, 0.3, e.pos.z + sin(a) * SLAM_R * 0.8), 2, 1.2, 1.0)
 					fx.chunks(Vector3(e.pos.x, 0.3, e.pos.z), 10, 0.25, "wood")
+				if en.tower != null: en.tower.blast(e.pos, SLAM_R * 1.9, KONG_TOWER, SLAM_R, 0.2)   # (your giant turret under it, 1.102.0: you it kills outright)
 				if d4 < SLAM_R and (m != null or player.pos.y < 2.2 + Phys.ground_at(player.pos.x, player.pos.y, player.pos.z, Player.R)): game.slam(e)   # riding does not save you from this one
 				elif d4 < SLAM_R * 1.9: player.vel.x += dx4 / d4 * 10.0; player.vel.z += dz4 / d4 * 10.0; player.vel.y = 4.0; player.grounded = false
 				var p2 = _kong_free(e.pos.x, e.pos.z, e.R, e.H)

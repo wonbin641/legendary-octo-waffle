@@ -12,7 +12,7 @@
 // the browser itself and started together, the overtime's set taking over, the low-pass under the bed, the tape's sag after a
 // blast); stage 5-3's waltz (1.90.0, 5-4's till the yard went in 1.92.0: its six layers begun together and looped by the browser, heard where the room's clock
 // says; paused, kept going at 0.4 rather than held, and why); stage 4's drones (1.100.0: the hum of the nearest four, each
-// its own loop gone round by the browser, on a bus and a panner of its own); and last stage 4-2's queen bee ((다음 버전): her two ways' own songs, begun
+// its own loop gone round by the browser, on a bus and a panner of its own); and last stage 4-2's queen bee (1.102.0: her two ways' own songs, begun
 // as she begins them, gone as the game is paused and going on from where she is). The sounds' own checks are made in stage 1 with its
 // theme off ('music off').
 const { chromium } = require('playwright');
@@ -355,7 +355,7 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
   await y('pause'); await until('the hums to stop as the game is paused', async () => (await hums()).v.length === 0, 10000); const off4 = (await hums()).v.length; await y('resume'); await until('the hums to go on with it', async () => (await hums()).v.length > 0, 20000);
   check('stage 4\'s drones (1.100.0): paused, their hum stops; it goes on with the game', off4 === 0 && (await hums()).v.length > 0, { off4, on: (await hums()).v.length });
   noErrors('by stage 4\'s drones'); await y('menu');
-  // stage 4-2's queen bee ((다음 버전), the owner's "스킬쓸때 bgm도 동영상처럼 나오게해"): the ship has no music of its own; as she charges and as she drinks
+  // stage 4-2's queen bee (1.102.0, the owner's "스킬쓸때 bgm도 동영상처럼 나오게해"): the ship has no music of its own; as she charges and as she drinks
   // her honey, that way's song. The page drawn small and your back to her: frames short enough for the fight to keep up with the songs
   {
   await p.evaluate((b) => { const A = window.__yarrSnd.A, ctx = A.ctx, n = new AudioWorkletNode(ctx, 'yarr-ears', { channelCount: 2, channelCountMode: 'explicit' }), hush = ctx.createGain(); hush.gain.value = 0;
@@ -380,7 +380,7 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
     await until(`her ${w}'s song`, async () => { h = await her(); return h.way === w && h.w.some((n) => n.k === k); }, 60000); return h;
   };
   const c1 = await herWay('charge', 'q_charge'), cLoud = await musicHeard(), c2 = await her();
-  check('stage 4-2\'s queen bee ((다음 버전), the owner\'s "스킬쓸때 bgm도 동영상처럼 나오게해"): no music in the ship till she does one of her ways; as she charges, that way\'s song: begun with her from its first note (within a tenth of a second), once through, at its own speed, on the music\'s bus, heard where the music reckons it is',
+  check('stage 4-2\'s queen bee (1.102.0, the owner\'s "스킬쓸때 bgm도 동영상처럼 나오게해"): no music in the ship till she does one of her ways; as she charges, that way\'s song: begun with her from its first note (within a tenth of a second), once through, at its own speed, on the music\'s bus, heard where the music reckons it is',
     q0[0].length === 0 && q0[1] < 1e-6 && song4(c1, 'q_charge', 7.6) && c1.w[0].off < 0.1 && song4(c2, 'q_charge', 7.6) && cLoud > 0, { before: q0, c1, c2, cLoud });
   await y('pause'); const p1 = await her(); await until('her song to be gone as the game is paused', async () => (await her()).w.length === 0, 10000); const p2 = [await her(), await musicHeard()];
   await y('resume'); let c3 = null; await until('her song to go on with the game', async () => { c3 = await her(); return c3.w.length > 0; }, 30000);

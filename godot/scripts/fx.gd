@@ -11,6 +11,7 @@ var _glow: Pool
 var _smoke: Pool
 var _gore: Pool = null   # stage 2's zombies hit: blood and bits (ZombieArt.gore), laid over as the smoke; made the first time
 var _dust: Pool = null   # what a rhino's feet throw up (RhinoArt, 1.98.0); made with the first rhino
+var heads: HeadPop = null   # stage 2's heads bursting: the pieces and the splats (HeadPop, 1.102.0); made as a stage with zombies begins
 var blood: Blood = null  # what an animal bleeds when it is hit (1.99.0); made with the first animal
 var _dot_t: Texture2D
 var _boom: OmniLight3D   # one light for every blast, moved to the newest (the browser game's boomLight)
@@ -186,6 +187,11 @@ static func _puff_tex() -> ImageTexture:
 			img.set_pixel(x, y, Color(1, 1, 1, smoothstep(0.5, 0.06, d + (0.5 - n) * 0.5 * smoothstep(0.02, 0.2, d)) * clampf(0.35 + 1.1 * n, 0.0, 1.0) * smoothstep(0.5, 0.42, d)))
 	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
+
+## the heads' pieces and splats made ready (1.102.0: as a stage with zombies is built, so not at the first one in a fight)
+func heads_ready() -> HeadPop:
+	if heads == null: heads = HeadPop.new(); heads.name = "Heads"; add_child(heads); heads.warm(self)
+	return heads
 
 ## blood and bits in flight
 func gore_live() -> int:
@@ -659,7 +665,7 @@ var _cam_xf := Transform3D.IDENTITY
 func laser_bolt(from: Vector3, to: Vector3, follow := false, found := false) -> void:
 	if from.distance_to(to) < 0.3: return
 	_bolts.push_back([from, to, 0.0, follow, found]); bolts += 1
-## 응애 aiming that rifle at you from its saucer ((다음 버전), Mite._gun): the pointer's thin beam from the rifle (from) to where it
+## 응애 aiming that rifle at you from its saucer (1.102.0, Mite._gun): the pointer's thin beam from the rifle (from) to where it
 ## falls (to), and its dot there; k how strong (up to 1 as the shots come); glare (0 to 1) how much of it looks into your eye: a
 ## star of green light at the rifle, seen from across the hall. Asked for again each frame it is on. found: whether it is you it
 ## falls on: then no dot there, nor at the end of a bolt that finds you: within half a metre of your eyes it hid the hall behind it
@@ -738,9 +744,15 @@ func chunks(p: Vector3, n: int, size: float, kind: String) -> void:
 		_metal_mat = StandardMaterial3D.new(); _metal_mat.albedo_color = World.lin("6a7280"); _metal_mat.roughness = 0.5; _metal_mat.metallic = 0.6
 	for i in n:
 		if _debris.size() >= 48: var old: Array = _debris.pop_front(); (old[0] as Node3D).queue_free()
-		var m := MeshInstance3D.new(); var b := BoxMesh.new(); m.mesh = b; m.material_override = _wood_mat if kind == "wood" else _metal_mat
+		var m := MeshInstance3D.new(); var b := BoxMesh.new(); m.mesh = b; m.material_override = _wood_mat if kind == "wood" else (_stone() if kind == "stone" else _metal_mat)
 		var s := size * randf_range(0.5, 1.2); m.scale = Vector3(s, s * randf_range(0.4, 1.0), s * randf_range(0.6, 1.4)); m.position = p + Vector3(randf_range(-0.3, 0.3), randf_range(-0.2, 0.3), randf_range(-0.3, 0.3)); add_child(m)
 		_debris.push_back([m, Vector3(randf_range(-4, 4), randf_range(3, 8), randf_range(-4, 4)), Vector3(randf_range(-10, 10), randf_range(-10, 10), randf_range(-10, 10)), randf_range(2.5, 4.0)])
+
+## (stage 2-2: broken concrete, 1.102.0)
+var _stone_mat: StandardMaterial3D = null
+func _stone() -> StandardMaterial3D:
+	if _stone_mat == null: _stone_mat = StandardMaterial3D.new(); _stone_mat.albedo_color = World.lin("4d4943"); _stone_mat.roughness = 0.95
+	return _stone_mat
 
 ## dust or smoke (FX.puff): soft grey specks that drift up, grow and fade
 ## (seen false: nothing drawn, only the same random numbers used up: a rhino throws up dust of its own now, 1.98.0, and its
@@ -795,6 +807,7 @@ func update(dt: float) -> void:
 	if _gore != null: _gore.step(dt, cb)
 	if blood != null: blood.update(dt)   # (before the dust: its mist is let go into that)
 	if _dust != null: _dust.step(dt, cb)
+	if heads != null: heads.step(dt, self)
 	if _boom_t > 0.0:
 		_boom_t -= dt; _boom.light_energy *= exp(-dt * 9.0)
 		if _boom_t <= 0.0: _boom.light_energy = 0.0; _boom.visible = false
@@ -831,6 +844,7 @@ func clear() -> void:
 	_glow.reset(); _smoke.reset()
 	if _gore != null: _gore.reset()
 	if _dust != null: _dust.reset()
+	if heads != null: heads.clear()
 	if blood != null: blood.clear()
 	_boom_t = 0.0; _boom.light_energy = 0.0; _boom.visible = false
 	_hole_n = 0; hole_xf.clear()

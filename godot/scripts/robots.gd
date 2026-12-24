@@ -373,6 +373,7 @@ func _blast(c: Vector3) -> void:
 	player.shake = maxf(player.shake, clampf(0.6 - d * 0.05, 0.0, 0.6))
 	if d < 3.5 and Phys.line_of_sight(c, Vector3(player.pos.x, player.pos.y + 1.0, player.pos.z)): player.hurt(100.0 if d < 2.0 else roundf(100.0 * (1.0 - (d - 2.0) / 1.5)), c, "body")
 	if en.pal != null: en.pal.blast(c, 3.5, 100.0, 2.0)   # (응애 by you as well, 1.77.0)
+	if en.tower != null: en.tower.blast(c, 3.5, 100.0, 2.0)   # (and your giant turret, 1.102.0)
 	for cr in world.crates.duplicate():
 		if not cr.dead and Vector3(cr.x - c.x, cr.y + 0.6 - c.y, cr.z - c.z).length() < 2.6: world.damage_crate(cr, 100.0, Vector3(cr.x, cr.y + 0.6, cr.z))
 	en.splash(c, 3.0, 100.0)   # other mines go off in a chain
@@ -404,6 +405,7 @@ func _rocket_blast(c: Vector3, dmg: float, loud: bool) -> void:
 	player.shake = maxf(player.shake, clampf(0.4 - d * 0.03, 0.0, 0.4))
 	if d < 3.0 and Phys.line_of_sight(c, Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z)): player.hurt(dmg if d < 1.2 else dmg * (1.0 - (d - 1.2) / 1.8 * 0.7), c, "body")
 	if en.pal != null: en.pal.blast(c, 3.0, dmg, 1.2, 0.3)   # (응애 by you as well, 1.77.0)
+	if en.tower != null: en.tower.blast(c, 3.0, dmg, 1.2, 0.3)
 
 func tick(dt: float) -> void:
 	if bees != null: bees.tick(dt)
@@ -423,8 +425,10 @@ func tick(dt: float) -> void:
 		if Rk.see_t <= 0.0: Rk.see_t = 0.15; Rk.sees = Phys.line_of_sight(p, target)
 		var v: Vector3 = Rk.v; var sp := v.length(); var vn := v / sp
 		if Rk.sees: vn = vn.lerp(d, minf(1.0, 1.5 * dt)).normalized()
-		Rk.v = vn * sp; var step := sp * dt; var hit := Phys.raycast_static(p, vn, step)
-		p += vn * (Phys.rh_t if hit else step); Rk.p = p
+		Rk.v = vn * sp; var step := sp * dt; var hit := Phys.raycast_static(p, vn, step); var go := Phys.rh_t if hit else step
+		var tt := en.tower.ray(p, vn, go) if en.tower != null else -1.0
+		if tt >= 0.0: hit = true; go = tt   # (your giant turret's pillar in its way, 1.102.0)
+		p += vn * go; Rk.p = p
 		if hit or dl < 1.0 or Rk.life <= 0.0 or p.y < Phys.floor_y(p.x, p.z) + 0.05: _rocket_blast(p, Rk.dmg, loud < 4); loud += 1; rockets.remove_at(i); continue
 		Rk.trail = Rk.get("trail", 0.0) - dt
 		if Rk.trail <= 0.0:

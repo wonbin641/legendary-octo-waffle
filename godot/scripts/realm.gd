@@ -688,3 +688,5 @@ func clear() -> void:
 	mode.cleanup(); kit.clear(); look.clear()
 	if player != null: player.max_hp = Player.MAX_HP; player.eye = Player.EYE; player.air_max = 0; player.realm = false; player.out = false; player.held = false
 	all.clear(); me = null; watched = null
+	for q in [wood, altar, world.plain if world != null else null, mode, kit, ai, look]: if q != null: q.rm = null   # (each held the whole battle in memory for good: 1.103.0)
+	wood = null; altar = null

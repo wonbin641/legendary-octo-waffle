@@ -58,6 +58,7 @@ const HIT := Vector2(0.45, 0.15)   # a bolt's chance to hit: at HIT_NEAR m and n
 const HIT_NEAR := 8.0
 const HUNT := 4.0                  # 자율: how long it goes after whom it fights once he is out of its sight (s)
 const LURE := 0.35                 # how often a gunman or a robot who sees it nearer than you shoots at it instead (each burst)
+const LEAP := 0.62; const LEAP_T := 0.7   # 2-1's wall stands half a metre over its deck, over 응애's head: it hops this high to fire over it, and is this long in the air (1.102.0)
 const MODES := {"coop": "협동", "free": "자율"}
 const MODE_SAY := {"coop": "곁에서 함께 싸웁니다", "free": "스스로 적을 찾아 싸웁니다"}
 # how it holds its rifle (in its own frame at scale 1: its face to +z): the rifle's hold (its grip) and how big it is, its
@@ -88,6 +89,7 @@ var _cheer := 0.0; var _ouch := 0.0; var _ouch_snd := 0.0; var _hop := 0.0; var 
 var _fall := -1.0; var _said := false; var _won := false
 var _ph := 0.0; var _amp := 0.0; var _stuck := 0.0; var _away := 0.0; var _side_t := 0.0; var _side := 0.0
 var _roam := Vector3.INF; var _roam_t := 0.0; var _strafe := 0.0; var _strafe_t := 0.0; var _aim_ok := false; var _pitch := 0.0
+var _leap := 0.0
 var _sees := false; var _lost_t := 0.0   # (whom it fights in its sight at its last look; 자율: how long he has been out of it)
 
 ## whether 응애 fights beside you in this stage: spared in 4-3 (the latest answer there), and stages 1 to 4 but 4-3
@@ -127,6 +129,7 @@ static func spot(_cam: Camera3D, P: Player) -> Vector3:
 
 ## the middle of an enemy's body, where it aims
 static func aim_at(e: Enemies.Foe) -> Vector3:
+	if e.big != null: return e.big.mark()
 	return Vector3(e.pos.x, e.pos.y + (0.0 if e.fly else e.H * 0.55), e.pos.z)
 
 ## a bolt's chance to hit someone d m off: HIT.x at HIT_NEAR and nearer, down to HIT.y at its reach (never over 50 %)
@@ -172,7 +175,7 @@ func mode_changed() -> void:
 ## the nearest it may fight within its reach and in its sight (the one it fights kept while it still can; 협동: the one you hit
 ## last, when it may and sees him)
 func _pick() -> Enemies.Foe:
-	var R2: float = SHOT.reach; var free := mode() == "free"; var eye := pos
+	var R2: float = SHOT.reach; var free := mode() == "free"; var eye := pos + Vector3(0, LEAP if _short() else 0.0, 0)
 	var yours: Enemies.Foe = null if free else en.struck
 	if yours != null and fair(yours) and eye.distance_to(aim_at(yours)) < R2 and Phys.line_of_sight(eye, aim_at(yours)): return _saw(yours)
 	if target != null and fair(target) and eye.distance_to(aim_at(target)) < R2 and Phys.line_of_sight(eye, aim_at(target)): return _saw(target)
@@ -188,6 +191,8 @@ func _pick() -> Enemies.Foe:
 	if free and target != null and fair(target) and _lost_t < HUNT: return target   # (자율: out of its sight now, it goes after him a while)
 	return null
 
+## up on 2-1's deck, behind the top of its wall (1.102.0)
+func _short() -> bool: return en.horde != null and foot.y > Rampart.DECK - 0.2 and foot.y < Rampart.TOP - 0.1 and foot.z < Rampart.DECK_Z
 ## whom it fights, in its sight now
 func _saw(e: Enemies.Foe) -> Enemies.Foe:
 	if e != target: _lost_t = 0.0
@@ -210,7 +215,7 @@ func _goal(dt: float) -> Vector3:
 		if _strafe_t <= 0.0:   # (a step aside now and then, only where it would still see him)
 			_strafe_t = randf_range(1.6, 2.6); _strafe = randf_range(-3.0, 3.0)
 			var to := Vector2(tp.x, tp.z) + dv * want + Vector2(-dv.y, dv.x) * _strafe
-			if not Phys.line_of_sight(Vector3(to.x, foot.y + FOOT, to.y), aim_at(target)): _strafe = 0.0
+			if not Phys.line_of_sight(Vector3(to.x, foot.y + FOOT + (LEAP if _short() else 0.0), to.y), aim_at(target)): _strafe = 0.0
 		var side := Vector2(-dv.y, dv.x) * (_strafe if _sees else 0.0); var at := Vector2(tp.x, tp.z) + dv * want + side
 		g2 = Vector3(at.x, foot.y, at.y)
 	else:
@@ -223,7 +228,8 @@ func _goal(dt: float) -> Vector3:
 	return g2
 
 func _walk(dt: float) -> void:
-	var P := player.pos; var goal := _goal(dt)
+	var P := player.pos; var goal := _goal(dt); _leap = maxf(0.0, _leap - dt)
+	if _short(): goal.z = Rampart.THICK + R + 0.04 if target != null and target.mob != null else maxf(goal.z, Rampart.THICK + R + 0.04)   # (up to the wall, when whom it fights is out there)
 	var to := Vector2(goal.x - foot.x, goal.z - foot.z); var d := to.length()
 	var sp := 0.0 if d < NEAR else lerpf(WALK, RUN, clampf((d - 5.0) / 5.0, 0.0, 1.0))
 	if _burst > 0: sp *= 0.5   # (it slows as it fires)
@@ -299,6 +305,7 @@ func _shoot(dt: float) -> void:
 	if not clear(muzzle(), aim_at(target)):
 		if _side_t <= 0.0: _side_t = 1.2; _side = 1.6 if randf() < 0.5 else -3.4   # (you in its way: a step aside)
 		return
+	if _leap <= 0.0 and _short() and not Phys.line_of_sight(pos, aim_at(target)): _leap = LEAP_T; _cd = LEAP_T * 0.28; return   # (up it hops, and fires at the top of it)
 	_burst = BURST; _shot_t = 0.0; _shoot(0.0)
 
 ## where its bolts leave the rifle (just out of its muzzle)
@@ -375,6 +382,7 @@ func _animate(_dt: float) -> void:
 		var ph := _ph + grp * PI; var leg: Node3D = M.legs[i]
 		leg.rotation = Vector3(0, -s * 0.5 * _amp * sin(ph), s * 0.45 * _amp * maxf(0.0, cos(ph)))
 	var hop := sin(PI * (1.0 - _hop / 0.35)) * 0.1 if _hop > 0.0 else 0.0
+	var lk := 1.0 - _leap / LEAP_T; hop += LEAP * 4.0 * lk * (1.0 - lk)
 	g.position = Vector3(0, -FOOT + absf(sin(_ph)) * 0.02 * _amp + hop, -0.025 * _kick)
 	var sq := 1.0 - 0.18 * (_ouch / 0.25); g.scale = Vector3(SCALE / sqrt(sq), SCALE * sq, SCALE / sqrt(sq))
 	var mood := "happy" if (target == null or game.ended or _cheer > 0.0) else "angry"

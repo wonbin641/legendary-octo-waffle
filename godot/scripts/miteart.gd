@@ -247,7 +247,7 @@ static func saucer(parent: Node3D) -> Dictionary:
 	_arm_it(S)
 	return S
 
-# ---- its laser rifle in there ((다음 버전), the owner's: "응애 2페이즈에서 응애가 레이저라이플을 가지고 쏘게하고"): the one its
+# ---- its laser rifle in there (1.102.0, the owner's: "응애 2페이즈에서 응애가 레이저라이플을 가지고 쏘게하고"): the one its
 # chest holds (LaserArt, 1.54.0), one hand on its grip, the other on the wheel, the barrel out through the dome by a ball joint
 # that slides on the glass as it aims ----
 const GUN_K := 3.4                          # how big it is in there (2.4 m long: read from across the hall)
@@ -356,7 +356,7 @@ static func face(M: Dictionary, mood: String) -> void:
 	for k: String in M.mouths: (M.mouths[k] as Node3D).visible = k == {"happy": "smile", "angry": "frown"}.get(mood, "wobble")
 	for i in 2:
 		var b: Node3D = M.brows[i]; var sx := -1.0 if i == 0 else 1.0
-		b.rotation.z = {"happy": 0.0, "angry": 0.45 * sx, "beg": -0.42 * sx, "cry": -0.5 * sx}.get(mood, 0.0)   # (its inner ends down as it fights, up as it begs: the other way round until (다음 버전))
+		b.rotation.z = {"happy": 0.0, "angry": 0.45 * sx, "beg": -0.42 * sx, "cry": -0.5 * sx}.get(mood, 0.0)   # (its inner ends down as it fights, up as it begs: the other way round until 1.102.0)
 		b.position.y = {"angry": 0.9, "beg": 0.96, "cry": 0.97}.get(mood, 0.93)
 		(M.tears[i] as Node3D).visible = mood == "beg" or mood == "cry"
 		var e: Array = M.eyes[i]; var big := 1.15 if (mood == "beg" or mood == "cry") else (0.85 if mood == "angry" else 1.0)

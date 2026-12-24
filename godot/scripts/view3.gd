@@ -74,7 +74,7 @@ var _low := 0.0                # fallen: how far the view has come down, and how
 var _dip := 0.0; var _swing := 0.0; var _lie_way := 0.0   # (...how far round it has gone to where there is room for it, and where that is)
 var _pull := 0.0               # how much nearer the chest than its place the weapon is held, for both hands to reach it (her arms are shorter than his; looking steeply up; a long toy)
 const PULL := 0.2
-const OFF_IT := ["carry", "throw", "syringe", "arm", "ruler"]   # what a hand may hold that is not the weapon
+const OFF_IT := ["carry", "throw", "syringe", "arm", "ruler", "hammer"]   # what a hand may hold that is not the weapon
 var _held := Transform3D(); var _holding := false   # fallen: the weapon as it lies in the hand
 var _tight := false; var _tight_t := 0.0   # no room behind you (_cramped), and how long it has been the other way
 var _left := false             # a scene was played since the fight (the helicopter out: nobody stands there after it)
@@ -97,7 +97,7 @@ func setup(main) -> void:
 		var g: Node3D = all[id]
 		for nm: String in ["rhand", "rindex", "rthumb", "rarm", "lhand", "lforearm", "pinch"]:
 			if g.has_node(nm): _rest[id + "/" + nm] = (g.get_node(nm) as Node3D).transform; _note(g.get_node(nm))
-	for nm: String in ["hand", "arm"]: _note(m.ruler.get_node(nm))
+	for nm: String in ["hand", "arm"]: _note(m.ruler.get_node(nm)); _note((m.hammer.root as Node3D).get_node(nm))
 	for kd: String in m.throw_models:
 		for nm: String in ["hold", "open", "arm"]: _note((m.throw_models[kd] as Node3D).get_node(nm))
 	_note(m.needle_arm)
@@ -112,7 +112,7 @@ func _show_hands(v: bool) -> void:
 	if v == _hands_on: return
 	_hands_on = v
 	for n: VisualInstance3D in _hands:
-		if is_instance_valid(n): n.layers = (1 << (Gfx.IN_HAND - 1)) if v else 0
+		if is_instance_valid(n): n.layers = (1 << (Gfx.IN_HAND - 1)) if v else Gfx.stand_layers(false)   # (on a layer no camera of a computer's sees, not on none: Gfx.stand_layers, 1.103.0)
 
 ## the hero made (once: a tenth of a second or so, as a stage is made ready) as the one chosen
 func ready_body(kd := "") -> void:
@@ -365,6 +365,8 @@ func grips() -> Array:
 				if out[0] == null: out[0] = _toy_left(T, id, rl)
 	if m.ruler.visible:   # stage 5's jab: the ruler in your fist
 		var R: Transform3D = m.ruler.global_transform; var w: Array = _way_of("r", R.basis); out[1] = [R * Vector3(-0.004, 0.012, -0.003), w[0], w[1], "ruler"]
+	if (m.hammer.root as Node3D).visible:   # the rune hammer before your giant turret (1.102.0): its haft in your fist
+		var Hm: Transform3D = (m.hammer.root as Node3D).global_transform; var wh: Array = _way_of("r", Hm.basis); out[1] = [Hm * Vector3(-0.002, 0.0, 0.0), wh[0], wh[1], "hammer"]
 	for kd: String in m.throw_models:
 		var t: Node3D = m.throw_models[kd]
 		if not t.visible: continue
@@ -433,28 +435,36 @@ func _near() -> float:
 	return cam.position.distance_to(Geometry3D.get_closest_point_to_segment(cam.position, a, b))
 
 ## whoever stands at the camera itself, or between it and you, would fill the picture: their meshes are left out of it while they
-## do (of the picture only: they are hit as ever, and the moon's shadow of them, on its own layer, stays)
+## do (of the picture only: they are hit as ever, and the moon's shadow of them, on its own layer, stays; 2-2's giant never: the
+## camera inside his leg looks out through it, as it is drawn from outside alone)
 var _hid := {}                 # the body left out -> its meshes that were
 func _clear_way(look_: bool) -> void:
 	var c := cam.position; var at := {}; var f3 := -cam.basis.z; var me: Vector3 = m.player.pos if m != null else Vector3.ZERO; var far := dist + 2.5
 	if look_:
 		for L: Array in [m.enemies.list, m.enemies.dying]:
 			for e in L:
-				if e.g != null and absf(e.pos.x - c.x) < far and absf(e.pos.z - c.z) < far and not e.ridden and in_way(c, f3, me, e.pos, e.R, e.H, _hid.has(e.g)): at[e.g] = true
+				if e.g != null and e.big == null and absf(e.pos.x - c.x) < far and absf(e.pos.z - c.z) < far and not e.ridden and in_way(c, f3, me, e.pos, e.R, e.H, _hid.has(e.g)): at[e.g] = true
 		if m.game.rm != null:
 			for f in m.game.rm.all:
 				if not f.me and f.body.has("g") and is_instance_valid(f.body.g) and in_way(c, f3, me, f.pos, f.R, f.H, _hid.has(f.body.g)): at[f.body.g] = true
 	for g in _hid.keys():
 		if at.has(g): continue
 		for n in _hid[g]:
-			if is_instance_valid(n): (n as VisualInstance3D).set_layer_mask_value(1, true)
+			if is_instance_valid(n): _seen(n, true)
 		_hid.erase(g)
 	for g: Node3D in at:
 		if _hid.has(g): continue
 		var ns: Array = []
 		for n: VisualInstance3D in g.find_children("*", "VisualInstance3D", true, false):
-			if n.get_layer_mask_value(1): n.set_layer_mask_value(1, false); ns.push_back(n)
+			if n.get_layer_mask_value(1): _seen(n, false); ns.push_back(n)
 		_hid[g] = ns
+
+## in the picture or not: on layer 1 or off it. On a computer never on no layer at all (Gfx.stand_layers, 1.103.0): left out, it is
+## on the stand-ins', which no camera there sees
+static func _seen(n: VisualInstance3D, v: bool) -> void:
+	if not v and Gfx.fplus: n.set_layer_mask_value(Gfx.STAND_IN, true)
+	n.set_layer_mask_value(1, v)
+	if v and Gfx.fplus: n.set_layer_mask_value(Gfx.STAND_IN, false)
 
 ## is a body (its feet at p, r round and h tall) in the way of a camera at c looking along f at you (your feet at `me`): at the
 ## camera itself, or nearer to it than you and over you or the crosshair. was: it is left out already (a little more for it to

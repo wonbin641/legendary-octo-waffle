@@ -377,7 +377,7 @@ func go() -> void:
 		if not e.alive or not e.wild or e.tamed: continue
 		e.angry = true; e.alert = true; e.awake = true
 		if not e.fury: e.fury = true; e.state = "chase"; enemies.animals.wake(e)
-		if e.type != "zebra" and roars < 8 and randf() < 0.25: roars += 1; Snd.play("roar_" + e.T.roar, 1.0, e.pos)
+		if e.type != "zebra" and roars < 8 and randf() < 0.25: roars += 1; Animals.cry(e)
 	Snd.play("quake", 1.0, player.pos); Snd.play("siren"); player.shake = maxf(player.shake, 0.45); Snd.buzz(220)
 	game.say_banner("동물들이 몰려옵니다!", "탑 위에 있으면 동물들은 탑부터 칩니다 · 기린은 목으로 탑 위까지 칩니다" if holds() else "감시탑으로 올라가세요!", 3.4)
 	game.say_feed("습격 시작 · 모든 동물이 감시탑으로")
@@ -429,7 +429,8 @@ func collapse() -> void:
 		fx.chunks(Vector3(outer.position.x, 3, outer.position.z), 18, 0.3, "wood")
 	player.shake = maxf(player.shake, 0.7); Snd.buzz(260)
 	if was:
-		player.grounded = false; player.vel.y = 2.5; player.vel.x += fall_dir * 2.0; player.stun_t = maxf(player.stun_t, 1.0)
+		player.grounded = false; player.vel.y = 2.5; player.vel.x += fall_dir * 2.0
+		if not player.resists("기절"): player.stun_t = maxf(player.stun_t, 1.0)
 		game.say_banner("감시탑이 무너졌습니다", "땅으로 떨어졌습니다 · 이제 동물들이 나를 노립니다", 3.0)
 	else: game.say_banner("감시탑이 무너졌습니다", "이제 숨을 곳이 없습니다", 2.6)
 	game.say_feed("감시탑 붕괴")

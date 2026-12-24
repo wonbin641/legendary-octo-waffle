@@ -12,7 +12,7 @@ for t in mats kit rooms bridge hall game; do
 	echo "== $t $(date +%T)"
 	case $t in
 		mats) "$PY" paint.py "$R/godot/art/ship/mats.webp";;
-		game) "$GODOT" --headless --path "$R/godot" -s ../tools/ship/pack.gd -- "$W"; "$GODOT" --headless --path "$R/godot" --import;;
+		game) "$GODOT" --headless --path "$R/godot" -s ../tools/ship/pack.gd -- "$W"; GODOT="$GODOT" "$R/tools/pack_res.sh" "$R"/godot/art/ship/*.res; "$GODOT" --headless --path "$R/godot" --import;;
 		*) "$PY" build.py "$W" "$t" ${FAST:+fast};;
 	esac
 done

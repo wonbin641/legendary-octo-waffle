@@ -26,7 +26,7 @@ PY=$PWD/build/ship/venv/bin/python GODOT=godot ./tools/ship/build.sh
 | rooms | `rooms.py` | 모퉁이, 복도 끝, 에어록과 그 문, 통로, 운전실 문 위의 화면, 문짝들, 바리케이드와 그 그늘 |
 | bridge | `bridge.py` | 운전실: 벽 넷, 회랑, 계단 둘, 지휘대, 콘솔, 벽 화면, 상자 |
 | hall | `hall.py` | 메인홀: 바닥, 구덩이 계단, 벽 다섯 가지, 기둥 여덟, 지붕, 중력 장치, 화물, 해치. 등의 빛과 중력 장치의 빛을 따로 계산합니다(장치가 부서지면 그 빛만 붉게 바뀜) |
-| game | `mesh.py` `pack.gd` | 메시를 Godot의 `.res`로. 메시마다 세 단계(가장 고운 것, 1.6 cm 어긋난 것, 5 cm 어긋난 것)가 한 파일에 들어 있어 멀수록 가벼운 것이 그려집니다. 큰 벽은 10.4 m 칸마다 나눠 담습니다 |
+| game | `mesh.py` `pack.gd` | 메시를 Godot의 `.res`로(`tools/pack_res.sh`로 더 작게 묶음). 메시마다 세 단계(가장 고운 것, 1.6 cm 어긋난 것, 5 cm 어긋난 것)가 한 파일에 들어 있어 멀수록 가벼운 것이 그려집니다. 큰 벽은 10.4 m 칸마다 나눠 담습니다 |
 
 그림의 `.import`(재질은 여덟 겹의 그림, 빛 그림은 밉맵 없이)는 저장소에 함께 있습니다(`godot/.gitignore`에서 뺌).
 

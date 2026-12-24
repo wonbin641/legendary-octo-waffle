@@ -297,8 +297,8 @@ static func pan_as_web(pan: float) -> Vector2:
 ## left out is still drawn for as it was (its take) and logged
 const PER_FRAME := 3
 const JITTER := 0.03
-const NO_JIT := ["clear", "reward_fanfare", "horn", "siren", "alarm", "laser_siren1", "laser_siren2", "laser_siren3", "heart", "ring", "rotor", "jet_hi", "jet_lo", "saber_hum",
-	"queen_shimmer", "queen_star", "queen_twirl", "queen_heal"]   # (the queen bee's: in tune with her music, (다음 버전))
+const NO_JIT := ["clear", "reward_fanfare", "horn", "siren", "wall_siren", "alarm", "laser_siren1", "laser_siren2", "laser_siren3", "heart", "ring", "rotor", "jet_hi", "jet_lo", "saber_hum",
+	"queen_shimmer", "queen_star", "queen_twirl", "queen_heal"]   # (the queen bee's: in tune with her music, 1.102.0)
 var _jit := RandomNumberGenerator.new()
 var _frame_of := {}; var _frame_n := {}
 func _crowded(name: String) -> bool:
@@ -336,6 +336,11 @@ func play(name: String, gain := 1.0, at = null, own := false) -> void:
 	elif at != null: var w := pan_as_web(kp.y); level *= kp.x * w.y; pn = w.x
 	_panners[i].pan = pn; p.bus = "Voice%d" % i
 	last_pitch = _pitch(name); p.volume_db = linear_to_db(maxf(0.0001, level)); p.pitch_scale = last_pitch; p.play()
+
+## a family of sounds stopped at once, whichever of them are still heard (1.102.0: the film of the giant, left in the middle of a blow)
+func hush(family: String) -> void:
+	for p in _players: if p.playing and p.stream != null and p.stream.resource_path.get_file().begins_with(family): p.stop()
+	for h in _hums: if h.name.begins_with(family): h.want = 0.0
 
 ## one of stage 5's sounds at a pitch the caller picks, its first take: nothing is drawn from the game's random numbers
 ## (the breakages' sounds: ToyBreak, which keeps the fights as they were)

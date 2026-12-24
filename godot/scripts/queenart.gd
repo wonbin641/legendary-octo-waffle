@@ -1,6 +1,6 @@
 class_name QueenArt
 extends RefCounted
-## 4-2's queen bee drone (여왕벌드론), modelled ((다음 버전), the owner's: "여왕벌이 지금 2d 모델인데 최고화질3d모델로 첨부파일을 이용해
+## 4-2's queen bee drone (여왕벌드론), modelled (1.102.0, the owner's: "여왕벌이 지금 2d 모델인데 최고화질3d모델로 첨부파일을 이용해
 ## 만들고 동영상은 꿀을 먹는 스킬, 창으로 돌진하는 스킬이야. 소리도 반영해. 스킬쓸때 bgm도 동영상처럼 나오게해.", with four pictures and two
 ## films to go by). Her shape is measured from the pictures (tools/queen makes the meshes and the picture of hairs in art/queen);
 ## how she drinks her honey and how she charges are the films', put to the fight's own time (HONEY, CHARGE below).
@@ -22,7 +22,7 @@ const LONG := 0.30                         # each half of an arm
 const FURL := 24                           # the most layers of hair
 const LOD_R := [6.5, 15.0]                 # how far off each finer mesh is drawn (m)
 const LAYERS := [[4.0, 24], [7.0, 18], [11.0, 13], [17.0, 9], [26.0, 6], [1e9, 4]]   # ...and in how many layers her fur
-## how much of that is drawn at each step of the computer's quality ladder ((다음 버전), the owner's: lighter as the quality goes down;
+## how much of that is drawn at each step of the computer's quality ladder (1.102.0, the owner's: lighter as the quality goes down;
 ## World.GFX_LEVELS): the finest of her meshes; how far off LOD_R's lines are, a share of it; the share of her fur's layers (four
 ## at the least); how light the skin is under it (a thin coat shows it between the hairs: 0 as dark as under a thick one). Below
 ## 낮음 (World.gfx_under) her lightest mesh and four layers; 낮음 a quarter of the fur; 보통 half, and none of the finest mesh (as on
@@ -462,7 +462,7 @@ class Rig:
 		var on: bool = e.casts == 1 and tick > 1
 		for n: GeometryInstance3D in [mi, hair] + wings:
 			if n.get_layer_mask_value(MoonShadow.CASTER): n.set_layer_mask_value(MoonShadow.CASTER, false)
-		var want := (1 << ((MoonShadow.CASTER if Gfx.fplus else Gfx.STAND_IN) - 1)) if on else 0
+		var want := Gfx.stand_layers(on)
 		for n in stand:
 			if n.layers != want: n.layers = want
 			if n.visible != on: n.visible = on

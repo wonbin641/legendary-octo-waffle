@@ -1,6 +1,6 @@
 class_name QueenFx
 extends Node3D
-## What shows round 4-2's queen bee drone as she does what the owner's two films show ((다음 버전)): the light she gathers before
+## What shows round 4-2's queen bee drone as she does what the owner's two films show (1.102.0): the light she gathers before
 ## she charges (golden ribbons round her waist that climb to her spear, lightning round its head, the star that flashes on it, the
 ## burst as she shouts, the fire and smoke she flies on); the honey that fills her hive, brims over, runs down it and hangs in a
 ## thread from her lips, the petals and the gold dust about her as she drinks, the green light of the strength it gives her; and
@@ -472,7 +472,7 @@ void fragment() {
 const HONEY_SHADER := """
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx$SHADOWS;
-stencil_mode write, compare_always, 2;
+stencil_mode write, compare_always, 3;   // (the light is in it: neither the moon's shadow nor the corners' occlusion darkens it. With 2 the thread was black under her chin on a computer's top quality)
 uniform int part = 0; uniform float now = 0.0; uniform sampler2D noise : filter_linear_mipmap, repeat_enable;
 uniform float full = 0.0; uniform float over = 0.0; uniform vec2 runs[5];   // how high it stands in the pot (1: to the brim), how far it is over the brim; each run's angle round the pot, and how far down it has come
 uniform vec3 lip = vec3(0.0); uniform vec3 brim = vec3(0.0); uniform float wide = 0.0; uniform float sag = 0.0;
