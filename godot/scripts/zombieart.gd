@@ -1059,7 +1059,7 @@ static func make(e, parent: Node3D, rag: int, rot: int) -> Rig:
 	if Gfx.fplus:
 		r.mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; r.stand.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	else: r.stand.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	r.setup()
+	r.setup(); r.mi.tree_exiting.connect(r.gone)
 	return r
 
 ## its rags' own holes, worn through to the green skin, as the pictures have them: one to three in the trousers (the knees,
@@ -1119,6 +1119,7 @@ class Rig:
 	var from: Array[Vector3] = []; var from_hip := Vector3.ZERO; var mix := 0.0; var mix_t := 0.25
 	var yell := 0.0   # howling with the giant, this long yet (stage 2-2, 1.102.0): its head thrown back, its mouth wide
 
+	func gone() -> void: e = null
 	func setup() -> void:
 		for b in ZombieArt.NB: rot.push_back(Vector3.ZERO); g.push_back(Transform3D.IDENTITY)
 		rows.resize(ZombieArt.NB * 3)
@@ -1145,7 +1146,7 @@ class Rig:
 		if stand == null: return
 		var on: bool = e.casts == 1 and tick > 1   # (not before World has marked it, the frame it was added, so it is set right)
 		if mi.get_layer_mask_value(MoonShadow.CASTER): mi.set_layer_mask_value(MoonShadow.CASTER, false)
-		var want := (1 << ((MoonShadow.CASTER if Gfx.fplus else Gfx.STAND_IN) - 1)) if on else 0
+		var want := Gfx.stand_layers(on)
 		if stand.layers != want: stand.layers = want
 		if stand.visible != on: stand.visible = on
 

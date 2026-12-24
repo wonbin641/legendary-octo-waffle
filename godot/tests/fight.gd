@@ -82,7 +82,7 @@ func _harness(name: String, ok: bool, info = "") -> void:
 # shot, the ruler's swing, falling, the coins' continue screen, stage 6's law from its oath to the elf's scope, what the dwarf's run leaves, and the film 5-2 begins with (1.102.0)
 const PIECES := ["fight 1", "fight 6", "fight 5", "fight 2", "fight 21", "fight 22", "fight 3", "fight 7", "fight 8", "fight 4", "fight 14", "fight 9", "fight 10", "fight 16", "fight 17", "fight 19", "fight 20",
 	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "cplain elf 700 end", "cplain dwarf 260 part", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "lonekeys", "third 1", "third 2", "third 4", "third 9", "view3 camera", "view3 hands", "view3 keys", "view3 places", "flame", "sling", "ruler", "death", "coin", "sink", "law", "forge", "giant"]
-const FINAL_PIECES := ["flame", "sling"]   # those with a final check in them (final_check): all that the final test plays
+const FINAL_PIECES := ["flame", "sling", "keys"]   # those with a final check in them (final_check): all that the final test plays
 # a piece's seed, where it is not the usual one (7000 + the stage; 7300 + the mode; 7400 + the people) but that plus this.
 # Each piece is the same fight on every run and every computer, but how well the bot does is luck: measured over ten seeds,
 # each in a game of its own (1.11.0), most fights pass on all ten (1-2: 7, stage 2: 8, 3-1: 9, 6-2's dwarf: 8), the toy
@@ -499,7 +499,7 @@ func _realm_keys() -> void:
 	var b := InputEventMouseButton.new(); b.button_index = MOUSE_BUTTON_XBUTTON1; b.pressed = true; main._unhandled_input(b); main.tick(DT); var cut2: bool = me.dag_t > 0.6
 	_tap(KEY_F); main.tick(DT); var parried: bool = me.parry_t > 0.0
 	me.gauge = 1000.0; _tap(KEY_X); main.tick(DT); var ult: bool = noted.call("ult") == 1 and me.gauge == 0.0
-	check("stage 6-1's battle keys through the game's own input: B opens the rune altar in the preparation and B shuts it; the left button fires (the dwarf's cannon), R loads, the right button throws the grenade, Shift dashes, Q (or G) throws a bomb, V and the mouse's back button cut with the dagger, F holds it up, X calls the ultimate",
+	final_check("stage 6-1's battle keys through the game's own input: B opens the rune altar in the preparation and B shuts it; the left button fires (the dwarf's cannon), R loads, the right button throws the grenade, Shift dashes, Q (or G) throws a bomb, V and the mouse's back button cut with the dagger, F holds it up, X calls the ultimate",
 		opened and shut and blasted and loading and grenade and dashed and threw and cut and cut2 and parried and ult, [opened, shut, blasted, loading, grenade, dashed, threw, cut, cut2, parried, ult])
 	_let_go(); Store.settings.realmMode = "solo"; main.command("menu")
 
