@@ -25,7 +25,17 @@ func save(n: String) -> void:
 
 func gun(pieces: Array) -> void:
 	for q: Array in pieces:
-		if q[1] != "optic": (q[2] as Callable).call(k)
+		if q[1] == "optic": continue
+		var n := k.idx.size(); (q[2] as Callable).call(k)
+		if q[0] == "drum": face_out(n, Transform3D(Basis.from_euler(LmgArt.DRUM_TURN), LmgArt.DRUM_C).affine_inverse(), -LmgArt.DRUM_T * 0.5)
+## the machine gun's drum has its front looking inward (LmgArt.drum, noted in BUGS.md): you never see it from there with it in your own hands, but
+## you do in his. What lies on that face (z in the drum's own space, T) is turned to look out
+func face_out(from: int, T: Transform3D, z: float) -> void:
+	for i in range(from, k.idx.size(), 3):
+		var a := k.vs[k.idx[i]]; var b := k.vs[k.idx[i + 1]]; var c := k.vs[k.idx[i + 2]]; var n := (c - a).cross(b - a).normalized()
+		if absf((T * a).z - z) > 0.0015 or absf((T * b).z - z) > 0.0015 or absf((T * c).z - z) > 0.0015 or (T.basis * n).z < 0.9: continue
+		var t := k.idx[i + 1]; k.idx[i + 1] = k.idx[i + 2]; k.idx[i + 2] = t
+		for j in 3: k.ns[k.idx[i + j]] = -n
 
 const ALU := M4Art.ALU; const STEEL := M4Art.STEEL; const RUBBER := M4Art.RUBBER; const POLY := M4Art.POLY
 func outline(p: Array) -> PackedVector2Array: return PackedVector2Array(p.map(func(q: Array) -> Vector2: return Vector2(q[0], q[1])))
@@ -183,7 +193,6 @@ func vest() -> void:
 	k.paint("17181b", 0.0, 0.42, POLY)   # (the black tape round them)
 	for y: float in [1.232, 1.336]:
 		var P := PackedVector3Array(); var O := PackedVector3Array()
-		for i in 23: var x := lerpf(-0.146, 0.146, i / 22.0); var near := 1.0; for q: float in sx: near = minf(near, absf(x - q))
 		for i in 45:
 			var x := lerpf(-0.148, 0.148, i / 44.0); var near := 1.0
 			for q: float in sx: near = minf(near, absf(x - q))
@@ -214,7 +223,7 @@ func spine(x: float, y: float) -> float:
 
 ## the flamethrower's tanks on his back, their frame and straps
 func tanks() -> void:
-	k.paint(WEB, 0.0, 0.9, RUBBER); brace(0.092, 1.30, 1.20, 0.044); brace(-0.092, 1.30, 1.20, 0.044); band(1.195, -1.9, 1.9, 0.036)
+	k.paint(WEB, 0.0, 0.9, RUBBER); brace(0.092, 1.30, 1.20, 0.044); brace(-0.092, 1.30, 1.20, 0.044); band(1.195, -2.56, 2.56, 0.036)
 	var z := 1.0
 	for y: float in [1.12, 1.20, 1.28, 1.36, 1.42]: z = minf(z, minf(spine(0.07, y), spine(-0.07, y)))
 	var R := 0.0665; var c := z - 0.026 - R
