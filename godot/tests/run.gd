@@ -19414,7 +19414,7 @@ func _giant() -> void:
 		rig.least = q[1]; rig.frame(0.016, on_foot + Vector3(0, 0, q[0])); seen.push_back(range(4).filter(func(i: int) -> bool: return rig.mis[i].visible))
 	var pics := ["body_skin", "body_bump", "head_skin", "head_bump"].map(func(k: String) -> Vector2i: return Vector2i((load("res://art/giant/giant_%s.webp" % k) as Texture2D).get_size()))
 	check("the giant of lightning (the boss of 5-2, the owner's pictures): 43 m of him in three meshes by distance, over a hundred thousand triangles near and a tenth of that far off, with a fourth unseen that only throws his shadow; two pictures 2048 across for his body and two for his head; a phone never takes the finest",
-		tris == [110962, 36564, 11000] and high > 42.0 and high < 45.0 and seen == [[0, 3], [0, 3], [1, 3], [2, 3], [1, 3], [2, 3]] and pics.all(func(v: Vector2i) -> bool: return v == Vector2i(2048, 2048)) and rig.mis[3].cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY and rig.mis[0].cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, [tris, high, seen, pics])
+		tris == [110963, 36567, 10998] and high > 42.0 and high < 45.0 and seen == [[0, 3], [0, 3], [1, 3], [2, 3], [1, 3], [2, 3]] and pics.all(func(v: Vector2i) -> bool: return v == Vector2i(2048, 2048)) and rig.mis[3].cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY and rig.mis[0].cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, [tris, high, seen, pics])
 	# (his flesh as the shader lays it: worked out here again, for no picture is drawn)
 	var low := func(k: float, x: float, deep: float) -> Dictionary: return {"at": Vector3(x, 0.6, 1.0), "yaw": k * deep, "knee": Vector3(k, 0, 1)}
 	var flesh := {}
