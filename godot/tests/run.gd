@@ -22225,7 +22225,7 @@ func _ship_look() -> void:
 	var g := Guns.new(); g.player = pl; g.cam = cam; g.world = w; g.enemies = en; g.proj = pr; g.auto_reload = false; pr.player = pl; pr.world = w; pr.enemies = en
 	var fxn := Fx.new(); add_child(fxn); w.fx = fxn; g.fx = fxn; pr.fx = fxn; en.fx = fxn; var lt := Loot.new(); add_child(lt); lt.player = pl
 	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn; en.on_kill = gm.on_kill; pl.invuln = 1e9
-	_sl_boxes(gm); _sl_seen(gm); _sl_marks(gm); _sl_flown(gm); _sl_doors(gm); _sl_fittings(gm); _sl_device(gm); _sl_lighter(gm); _sl_let_go(gm)
+	_sl_boxes(gm); _sl_seen(gm); _sl_marks(gm); _sl_flown(gm); _sl_doors(gm); _sl_fittings(gm); _sl_floors(gm); _sl_device(gm); _sl_lighter(gm); _sl_let_go(gm)
 	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
 	Gfx.fplus = fp; reset_test_state()
 
@@ -22419,6 +22419,36 @@ func _sl_fittings(gm: Game) -> void:
 		if not ((ra[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() == 12 and Array(ra[Mesh.ARRAY_NORMAL]).all(func(nv: Vector3) -> bool: return nv.y < -0.8) and (roof.material_override as ShaderMaterial).shader == Ship.roof_shader() and roof.material_override.render_priority == Gfx.PRIO_BACKDROP and absf(core.get_aabb().size.y - 56.05) < 1e-3): bad.push_back([s, "the hall's roof and column"])
 	check(SHIP_LOOK + "the same in all three parts (%d pieces, each lit by its own picture of light, not by the stage's lamps): four signs, six red lamps, windows onto space on every side with a world beyond the control room's and the hall's, screens that flicker, two rings of light turning opposite ways over the hall, its glass roof and column, eight hatches; the key on its console in 4-2" % int(many[0]),
 		bad.is_empty() and many[0] == many[2] and many[1] == many[0] + 4, [bad.slice(0, 8), many])
+
+## the light on its floors: dark only by what stands there (the crate that the crates' own light had been found with once left its shade on two of them, a black spot with nothing over it)
+func _sl_floors(gm: Game) -> void:
+	gm.begin(14); var lit := {}; var pics := {}; var lids := []; var plan := ShipArt.hall_plan(); var G := 0.4
+	for q: Dictionary in ShipArt._skins:
+		var node := q.n as GeometryInstance3D; var m := node.material_override as ShaderMaterial; var t: Texture2D = null if m == null else m.get_shader_parameter("light_map") as Texture2D
+		if q.moves: lids.push_back((node.global_transform * (q.at as Transform3D) * (q.m as Mesh).get_aabb()).grow(0.45))   # (a hatch's leaf: the floor under it is not seen)
+		if t == null or q.moves: continue
+		if not pics.has(t): pics[t] = t.get_image(); if (pics[t] as Image).is_compressed(): (pics[t] as Image).decompress()
+		var pic: Image = pics[t]; var size := Vector2(pic.get_size()); var xf: Transform3D = node.global_transform * (q.at as Transform3D); var spot := Vector2.ZERO
+		for r: Array in plan.get((q.m as Mesh).resource_path.get_file().get_basename(), []): if (r[0] as Transform3D).is_equal_approx(q.at): spot = ((r[1] as Vector2) * size).round()   # (the hall's copies: each has a patch of its own)
+		var a: Array = (q.m as Mesh).surface_get_arrays(0); var V: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var L: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2]; var I: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		for j in range(0, I.size(), 3):
+			var A := xf * V[I[j]]; var B := xf * V[I[j + 1]]; var C := xf * V[I[j + 2]]; var d := (B.x - A.x) * (C.z - A.z) - (C.x - A.x) * (B.z - A.z)
+			if absf(A.y - B.y) + absf(A.y - C.y) > 0.004 or absf(d) < 1e-5 or (C - A).cross(B - A).y <= 0.0: continue
+			for x in range(ceili(minf(A.x, minf(B.x, C.x)) / G), floori(maxf(A.x, maxf(B.x, C.x)) / G) + 1):
+				for z in range(ceili(minf(A.z, minf(B.z, C.z)) / G), floori(maxf(A.z, maxf(B.z, C.z)) / G) + 1):
+					var u := ((x * G - A.x) * (C.z - A.z) - (C.x - A.x) * (z * G - A.z)) / d; var v := ((B.x - A.x) * (z * G - A.z) - (x * G - A.x) * (B.z - A.z)) / d
+					if u < 0.0 or v < 0.0 or u + v > 1.0: continue
+					var l := (L[I[j]] * (1.0 - u - v) + L[I[j + 1]] * u + L[I[j + 2]] * v) * size + spot; var at := Vector3i(x, roundi(A.y * 10.0), z); var e := 0.0
+					for k in 9: var c := pic.get_pixel(clampi(int(l.x) + k % 3 - 1, 0, int(size.x) - 1), clampi(int(l.y) + k / 3 - 1, 0, int(size.y) - 1)); e += (c.r * c.r * 0.3 + c.g * c.g * 0.59 + c.b * c.b * 0.11) / 9.0   # (a hand's breadth: not the joint between two plates)
+					lit[at] = maxf(lit.get(at, 0.0), e)
+	var n := 0; var bad := []
+	for at: Vector3i in lit:
+		var p := Vector3(at.x * G, at.y * 0.1, at.z * G); var round_ := []
+		for d: Vector2i in [Vector2i(4, 0), Vector2i(-4, 0), Vector2i(0, 4), Vector2i(0, -4), Vector2i(3, 3), Vector2i(3, -3), Vector2i(-3, 3), Vector2i(-3, -3)]: var o := at + Vector3i(d.x, 0, d.y); if lit.has(o): round_.push_back(lit[o])
+		if round_.size() < 7 or lids.any(func(b: AABB) -> bool: return b.has_point(p)) or Phys.collide_at(p.x, p.y + 0.05, p.z, 0.9, 2.0) != null: continue
+		round_.sort(); n += 1
+		if float(lit[at]) < float(round_[1]) * 0.8: bad.push_back([p.snappedf(0.1), snappedf(float(lit[at]) / float(round_[3]), 0.01)])
+	check(SHIP_LOOK + "its floors are lit evenly: at %d places on them with nothing standing near, none is darker than all that lies round it" % n, n > 5000 and bad.is_empty(), [lit.size(), n, bad.size(), bad.slice(0, 8)])
 
 ## the gravity device lights the hall: warm while it runs; broken, its lamps falter and stay low and the red lights go over everything
 func _sl_device(gm: Game) -> void:

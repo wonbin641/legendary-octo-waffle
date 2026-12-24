@@ -1,6 +1,6 @@
 """the ship's meshes and light maps, from the pieces' plans to files for pack.gd:  python build.py <work folder> [kit] [look] ...
 (see README.md; bake.cpp compiled first, SHIP_BAKE says where; OIDN_DIR where bpy keeps its denoiser)"""
-import os, sys, time
+import copy, os, sys, time
 from concurrent.futures import ProcessPoolExecutor
 import cv2
 from light import *
@@ -122,8 +122,8 @@ def bridge_scene(ks, W, H):
     for i, (x, z) in enumerate(CONSOLES): go('br_console' if x < 25 else 'br_console2', at(x, 0, z), i % 4 == 0)
     for i, (x, y, z, t) in enumerate([(19, 0, -20.1, 0), (24, 0, -20.1, 0), (19, 0, 20.1, 180), (24, 0, 20.1, 180), (19, 7, -20.1, 0), (25, 7, -20.1, 0), (19, 7, 20.1, 180), (25, 7, 20.1, 180)]): go('br_wallcon' if y == 0 else 'br_wallcon2', at(x, y, z, t), i % 4 == 0)
     for i, z in enumerate((3.5, 11.5, -3.5, -11.5)): go('br_wincon', at(30.6, 7, z, -90), i == 0)
-    go('br_board', at(13.3, 8.6, -20.5)); go('br_crate', at(18.6, 0.6, 8.6, 12)); go('d0a_in', at(-0.3)); go('d0b_in', at(-0.3)); go('d2a_out', at(13.5, 0, -20.8, 90)); go('d2b_out', at(13.5, 0, -20.8, 90)); s.want(a, *texels(ks['br_block'], W, H, at(9.0, 5 * B.RISE, 18.0)))
-    return s, a
+    go('br_board', at(13.3, 8.6, -20.5)); go('d0a_in', at(-0.3)); go('d0b_in', at(-0.3)); go('d2a_out', at(13.5, 0, -20.8, 90)); go('d2b_out', at(13.5, 0, -20.8, 90)); s.want(a, *texels(ks['br_block'], W, H, at(9.0, 5 * B.RISE, 18.0)))
+    return s, a, [guest(ks['br_crate'], a, W, H, at(18.6, 0.6, 8.6, 12))]
 # the main hall (hall.py): its lamps' light and the gravity device's each a picture of its own (the device's goes out as it is wrecked)
 HL_KINDS = louder((1.0, 0.88, 0.74), STRIP=3.4, GUIDE=1.3, SCRN=1.2, SEAM=2.6, LAMP=2.8)   # (and warmer: here less of it comes by way of the gold walls)
 HALL = dict(hl_floor_n=Q.h_floor('n'), hl_floor_w=Q.h_floor('w'), hl_seats=Q.h_seats, hl_bottom=Q.h_bottom, hl_steps_n=Q.h_steps('n'), hl_steps_w=Q.h_steps('w'), hl_a=Q.h_bay('a'), hl_b=Q.h_bay('b'), hl_n=Q.h_bay('n'), hl_w=Q.h_bay('w'), hl_d=Q.h_bay('d'), hl_pilaster=Q.h_pilaster, hl_posts=Q.h_posts, hl_roof_n=Q.h_roof('n'), hl_roof_w=Q.h_roof('w'),
@@ -142,12 +142,13 @@ def hall_plan():
     P += [('hl_ring1', 0, 31.7, 0, 0, 1, 1), ('hl_ring2', 0, 41.0, 0, 0, 1, 1)] + [('hl_lid', x, y, z, 0, 1, 1) for x, y, z in Q.HATCH] + [('hl_crate', -33.0, 0.6, -42.0, 12, 1, 1), ('d1a_in', 5.0, 0, 47.3, 90, 1, 1), ('d1b_in', 5.0, 0, 47.3, 90, 1, 1)]; return P, still
 ALONE = ('hl_beacon',)   # (these share the first one's patch)
 def hall_scene(ks, W, H, spots, plan):
-    s = Scene(HL_KINDS); s.split = 6.0; a = s.atlas(W, H); seen = {}
+    s = Scene(HL_KINDS); s.split = 6.0; a = s.atlas(W, H); seen = {}; guests = []
     for n, x, y, z, turn, sx, sy in plan:
         xf = at(x, y, z, turn, sx); xf[:, 1] *= sy; j = seen.get(n, 0); seen[n] = j + 1; spot = spots[n][min(j, len(spots[n]) - 1)]; two = [xf] if n != 'hl_lid' else [at(x - 0.6, y, z), at(x + 0.6, y, z, 180)]
+        if n == 'hl_crate': guests.append(guest(ks[n], a, W, H, xf, spot)); continue
         for q in two: s.put(ks[n], a, q, spot=spot)
         if n not in ALONE or j == 0: s.want(a, *texels(ks[n], W, H, two[0], spot))
-    return s, a
+    return s, a, guests
 CORE_L = lin('ffd9a0') * 10.0
 def core_lights():   # the column of light itself: eight upright strips round it, in lengths
     out = []; r = Q.CORE_R + 0.03; w = r * math.tan(math.pi / 8); y0 = Q.CORE_0 + 0.95; n = 10; h = (Q.CORE_1 - y0) / n
@@ -163,12 +164,19 @@ def shine_room(s, path, eye, W=1024, H=512):
     s.X = []; se = s.se; s.se = s.hi; rg = np.random.default_rng(1)
     for i in range(n): j = nrm(d + rg.normal(0, 0.0025, d.shape)); C_ = C_ + s.run(rays=np.concatenate([np.broadcast_to(np.asarray(eye, float), j.shape), j], -1).reshape(-1, 6), exe=BAKE, bounces=0, quiet=True)[1]
     s.se = se; c = (C_ / n).reshape(H, W, 3); levels(path, c, True, False); return c
-def solve(s, atlas_sizes, **kw):
-    """runs the tracer, puts each map together, takes out its noise, fills its gaps: [E, H x W x 3]"""
-    out, C_ = s.run(exe=BAKE, **kw); maps = []
+def guest(K, a, W, H, xf, spot=(0, 0)): return lambda t: (t.put(K, a, xf, spot=spot), t.want(a, *texels(K, W, H, xf, spot)))
+def solve(s, atlas_sizes, guests=(), **kw):
+    """runs the tracer, puts each map together, takes out its noise, fills its gaps: [E, H x W x 3]. guests: what stands there only to find
+    its own light (a crate: the game puts its crates elsewhere), traced after all the rest, so that none of its shade stays on the floor"""
+    out, C_ = s.run(exe=BAKE, **kw); X = s.X; maps = []
+    if guests:
+        t = copy.copy(s); [setattr(t, k, list(v)) for k, v in vars(s).items() if isinstance(v, list)]; t.X = []; t.at = [(w, h, E.copy(), ok.copy()) for w, h, E, ok in s.at]
+        for (a, k, *_), (D, e, bad) in zip(X, out): W = t.at[a][0]; g = bad < 0.35; t.at[a][2][k[g] // W, k[g] % W] = e[g]; t.at[a][3][k[g] // W, k[g] % W] = 1
+        for g in guests: g(t)
+        o2, _ = t.run(exe=BAKE, **kw); X = X + t.X; out = out + o2
     for a, (W, H) in atlas_sizes.items():
         E = np.zeros((H, W, 3), np.float32); ok = np.zeros((H, W), np.uint8); N = np.zeros((H, W, 3), np.float32)
-        for (at_, k, P, Nn, U, V), (D, e, bad) in zip(s.X, out):
+        for (at_, k, P, Nn, U, V), (D, e, bad) in zip(X, out):
             if at_ != a: continue
             y, x = k // W, k % W; good = bad < 0.35; E[y[good], x[good]] = e[good]; ok[y[good], x[good]] = 1; N[y, x] = Nn
         grow(E, ok, 6); E = np.maximum(denoise(E, N), 0); maps.append((a, E, ok))
@@ -218,18 +226,18 @@ if __name__ == '__main__':
     if 'bridge' in steps:
         t = time.time(); W = 1024; ks = make(BRIDGE, 0.078); H, _ = write(ks, W, dict(br_shell=10.4, br_n=10.4, br_s=10.4, br_w=10.4, br_gal=10.4))
         if 'mesh' in steps: sys.exit()
-        s, a = bridge_scene(ks[0], W, H); print('scene', time.time() - t)
-        maps = solve(s, {a: (W, H)}, **Q_); E, ok = maps[0][1:]; np.save(os.path.join(WORK, 'bridge_E.npy'), E); print('traced', time.time() - t, 'light: mean', E[ok > 0].mean(0), 'most', E.max()); light_map('bridge', E); s.at[a] = (W, H, E, ok)
+        s, a, crate = bridge_scene(ks[0], W, H); print('scene', time.time() - t)
+        maps = solve(s, {a: (W, H)}, crate, **Q_); E, ok = maps[0][1:]; np.save(os.path.join(WORK, 'bridge_E.npy'), E); print('traced', time.time() - t, 'light: mean', E[ok > 0].mean(0), 'most', E.max()); light_map('bridge', E); s.at[a] = (W, H, E, ok)
         shine_room(s, os.path.join(ART, 'shine_br.webp'), (15.5, 6.0, 0.0))
         show(s, [((1.5, 1.62, 0.0), (30.0, 5.0, 0.0)), ((29.0, 8.62, -13.0), (2.0, 4.0, 8.0)), ((3.0, 1.62, 12.0), (18.0, 4.0, -20.0)), ((23.0, 1.62, 0.0), (0.0, 6.0, 0.0)), ((18.0, 1.62, 8.0), (31.0, 3.0, 20.0)), ((9.0, 4.2, 18.0), (28.0, 8.0, -12.0)), ((18.5, 1.62, 3.0), (27.0, 1.2, 9.0)), ((13.5, 1.62, -12.0), (13.5, 1.8, -21.0))], os.path.join(WORK, 'bridge_look.png')); print('all', time.time() - t)
     if 'hall' in steps:
         t = time.time(); W = 1024; look = 'look' in steps; plan, still = hall_plan(); many = {}
         for q in plan: many[q[0]] = 1 if q[0] in ALONE else many.get(q[0], 0) + 1
-        ks = make(HALL, 0.15, (2,) if look else (2, 1, 0)); print('made', time.time() - t); H, spots = write(ks, W, {}, many, not look); s, a = hall_scene(ks[0], W, H, spots, plan); print('scene', time.time() - t, len(s.lights), 'lights')
+        ks = make(HALL, 0.15, (2,) if look else (2, 1, 0)); print('made', time.time() - t); H, spots = write(ks, W, {}, many, not look); s, a, crate = hall_scene(ks[0], W, H, spots, plan); print('scene', time.time() - t, len(s.lights), 'lights')
         with open(os.path.join(WORK, 'hall.plan'), 'w') as f:   # (for pack.gd: the piece, where it stands, how far its patch is from the first's; a line without a place: what the game puts there itself)
             seen = {}
             for i, q in enumerate(plan): j = seen.get(q[0], 0); seen[q[0]] = j + 1; e = spots[q[0]][min(j, len(spots[q[0]]) - 1)]; f.write(' '.join([q[0]] + ['%.6f' % v for v in q[1:]] + ['%.8f' % (e[0] / W), '%.8f' % (e[1] / H), '1' if i < still else '0']) + '\n')
         if 'mesh' in steps: sys.exit()
-        E, ok = solve(s, {a: (W, H)}, **Q_)[0][1:]; print('lamps', time.time() - t, 'light: mean', E[ok > 0].mean(0), 'most', E.max()); lamps = s.lights; s.lights = core_lights(); Ec = solve(s, {a: (W, H)}, **Q_)[0][1]; print('device', time.time() - t, 'light: mean', Ec[ok > 0].mean(0), 'most', Ec.max()); s.lights = lamps
+        E, ok = solve(s, {a: (W, H)}, crate, **Q_)[0][1:]; print('lamps', time.time() - t, 'light: mean', E[ok > 0].mean(0), 'most', E.max()); lamps = s.lights; s.lights = core_lights(); Ec = solve(s, {a: (W, H)}, crate, **Q_)[0][1]; print('device', time.time() - t, 'light: mean', Ec[ok > 0].mean(0), 'most', Ec.max()); s.lights = lamps
         np.save(os.path.join(WORK, 'hall_E.npy'), E); np.save(os.path.join(WORK, 'hall_Ec.npy'), Ec); light_map('hall', E); light_map('hall_core', halve(Ec, ok)); s.at[a] = (W, H, E + Ec, ok); shine_room(s, os.path.join(ART, 'shine_hl.webp'), HALL_EYE)
         show(s, [((5.0, 1.62, 44.0), (0.0, 6.0, 0.0)), ((-44.0, 1.62, -36.0), (10.0, 4.0, 20.0)), ((8.0, -10.4, 9.0), (-6.0, 14.0, -14.0)), ((-40.0, 1.62, 34.0), (-46.5, 7.0, -10.0)), ((20.0, 1.62, 40.0), (5.0, 4.5, 47.0)), ((0.0, 1.62, -40.0), (30.0, 8.0, -47.0)), ((30.0, 20.0, 30.0), (-10.0, -4.0, -10.0)), ((-38.5, 1.62, -20.0), (-20.0, -9.0, 0.0))], os.path.join(WORK, 'hall_look.png')); print('all', time.time() - t)
