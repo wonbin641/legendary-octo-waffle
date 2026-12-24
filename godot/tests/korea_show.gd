@@ -1,8 +1,8 @@
 extends Node3D
 ## 스테이지 8의 땅을 눈으로 보는 장면(시험이 아님): 카메라 자리마다 하나씩, 그리고 작전 지도를 한 장에. 짓는 시간과 길 찾기·시야의 시간도 찍는다.
 ##   godot --rendering-driver opengl3 --resolution 1280x720 --path godot res://tests/korea_show.tscn -- out=/tmp/korea shots=high,start
-## shots: high start seoul busan jeju mountain fence map (안 주면 모두). 창 없이(--headless) 켜면 그림 없이 시간만 잰다.
-const VIEWS := {"high": [Vector3(20, 120, 150), Vector3(-6, 0, 6), 60.0], "start": [], "seoul": [Vector3(-66, 7, -52), Vector3(-42, 2, -76), 65.0], "busan": [Vector3(20, 8, 52), Vector3(30, 1, 28), 65.0],
+## shots: high start seoul busan jeju mountain fence map (안 주면 모두), troops (병사 여섯과 훈련대장을 한 줄로). 창 없이(--headless) 켜면 그림 없이 시간만 잰다.
+const VIEWS := {"troops": [Vector3(-50, 2.0, -34.6), Vector3(-50, 1.2, -40), 50.0], "high": [Vector3(20, 120, 150), Vector3(-6, 0, 6), 60.0], "start": [], "seoul": [Vector3(-66, 7, -52), Vector3(-42, 2, -76), 65.0], "busan": [Vector3(20, 8, 52), Vector3(30, 1, 28), 65.0],
 	"jeju": [Vector3(-66, 7, 137), Vector3(-62, 1.5, 112), 65.0], "mountain": [Vector3(-12, 6, 34), Vector3(-20, 2.5, 14), 70.0], "fence": [Vector3(-14, 5, -92), Vector3(-24, 1, -108), 70.0]}
 class Sheet extends Control:
 	var tac: TacMap
@@ -34,6 +34,9 @@ func _ready() -> void:
 		else:
 			var v: Array = VIEWS[s] if s != "start" else [p + Vector3(0, Player.EYE, 0), p + Vector3(0, Player.EYE - 0.4, -10), 75.0]
 			cam.fov = v[2]; cam.look_at_from_position(v[0], v[1]); pl.pos = Vector3(v[0].x, 0, v[0].z)
+			if s == "troops":   # (the first six, four men and two women, and the colonel, side by side facing you)
+				var row: Array = en.list.filter(func(q): return q.who.sex == "m").slice(0, 5) + en.list.filter(func(q): return q.who.sex == "f").slice(0, 2)
+				for i in row.size(): row[i].pos = Vector3(-53.0 + i * 1.0, Korea.top(-53.0 + i, -40.0), -40.0); row[i].yaw = 0.35 * (i - 3); row[i].g.rotation.y = row[i].yaw
 			for e in en.list: e.g.visible = true; e.g.position = e.pos
 			w.update_world(0.016, 1.0, v[0].x + (v[1].x - v[0].x) * 0.5, v[0].z + (v[1].z - v[0].z) * 0.5)
 		w.ao.follow(cam, get_viewport().get_visible_rect().size)

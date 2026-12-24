@@ -22302,6 +22302,7 @@ func _korea() -> void:
 	check("the body font has every letter of theirs, and no 한자 (so none may come in)", not all.is_empty() and missing.is_empty() and not body.has_char("韓".unicode_at(0)), missing)
 	check("they are read once: asked again, the same hundred", is_same(Soldiers.all(), all))
 	await _korea_map()
+	await _korea_fight()
 
 ## stage 8's land ((다음 버전), korea.gd): its lie, the hundred in their home towns, that everybody can walk to you and you to
 ## every island, the line nobody crosses, and the tactical map's names
@@ -22364,4 +22365,44 @@ func _korea_map() -> void:
 	for px: float in [330.0, 560.0]:
 		var k := px / (2.0 * Korea.HALF); var got := tac.korea_names(func(v: float) -> float: return (v + Korea.HALF) * k, func(v: float) -> float: return (v + Korea.HALF) * k, 1.0).map(func(e: Array) -> String: return e[0]); shown.push_back(got)
 	check("stage 8's tactical map writes the towns' names clear of each other, all of them at a computer's size, the big ones at a phone's too", shown[1].size() == Korea.CITIES.size() and ["서울", "부산", "대구", "대전", "광주", "제주"].all(func(n: String) -> bool: return shown[0].has(n)) and KoreaArt.picture().get_width() == N, [shown[0].size(), shown[1].size(), Korea.CITIES.size()])
+	_beast_free(S); await get_tree().process_frame
+
+## stage 8's fight ((다음 버전)): the hundred in field dress under their own names, as strong as 1-1's men; out of the exercise ("탈락"),
+## not killed, in every word the game has for it; and stage 1's men and words as they were
+func _korea_fight() -> void:
+	reset_test_state(); seed(816); var S := _beast_set(); var en: Enemies = S.en; var gm: Game = S.gm; var all := Soldiers.all(); var lines := []; var cards := []
+	gm.feed = func(t: String, pay := 0, _r := false) -> void: lines.push_back([t, pay])
+	gm.banner = func(big: String, small: String, _t := 0.0, _q := false) -> void: cards.push_back([big, small])
+	gm.begin(Store.ST_KOREA); var off := []; var cloths := {}; var chief: Enemies.Foe = gm.boss
+	for e in en.list:
+		var who: Dictionary = all[e.sid]; var U: Array = Enemies.UNIFORM.filter(func(u: Array) -> bool: return (e.leg_l.get_child(0) as MeshInstance3D).mesh == en._meshes.get("leg" + str(u[3])))
+		if U.size() != 1: off.push_back([who.name, "cloth"])
+		else: cloths[U[0][0]] = true
+		if not is_same(e.who, who) or e.type != "thug" or e.kit != "pistol" or e.helmet or e.parts.size() != 4 or e.far == null: off.push_back([who.name, e.type, e.kit])
+		if e != chief and (e.name != str(who.name) + " " + str(who.rank) or e.hp != 100.0 or e.dmg_mul != 1.0 or e.scale != 1.0): off.push_back([who.name, e.name, e.hp])
+	check("the hundred of stage 8 wear field dress, three cloths of it, each soldier under the name and rank of the story, with 1-1's body, pistol and health", en.list.size() == 100 and off.is_empty() and cloths.size() == 3, [en.list.size(), off.slice(0, 5), cloths.keys()])
+	check("their boss is 훈련대장 강태산 대령, bigger and tougher, in the instructors' red cap: a mesh nobody else has", chief != null and chief.name == "훈련대장 강태산 대령" and chief.hp == 1600.0 and chief.scale == 1.35 and en.list.filter(func(e): return (e.upper.get_child(0) as MeshInstance3D).mesh == (chief.upper.get_child(0) as MeshInstance3D).mesh).size() == 1, [chief.name, chief.hp, chief.scale] if chief != null else "")
+	# ---- brought down: by name, out of it
+	var men: Array = en.list.filter(func(e): return e != chief).slice(0, 2); lines.clear(); cards.clear()
+	en.damage(men[0], 500.0, men[0].pos + Vector3(0, 1.3, 0), Vector3(0, 0, -1), false); en.damage(men[1], 500.0, men[1].pos + Vector3(0, 1.7, 0), Vector3(0, 0, -1), true); en.damage(chief, 9999.0, chief.pos + Vector3(0, 1.3, 0), Vector3(0, 0, -1), false)
+	check("a soldier brought down is 탈락, by name (a shot to the head told as well), and so is the colonel, in the line and on the banner; paid as 1-1's",
+		lines.map(func(l): return l[0]) == [men[0].name + " 탈락", men[1].name + " 탈락 · 머리 명중", "보스 훈련대장 강태산 대령 탈락"] and lines[0][1] == 1000 * Store.PAY and lines[1][1] == 1500 * Store.PAY and lines[2][1] == 20000 * Store.PAY and cards.size() == 1 and str(cards[0][0]).begins_with("보스 탈락 · +") and gm.kills == 3, [lines, cards, gm.kills])
+	# ---- the screens' words; the longest line of all on phones
+	var M := HudMain.new(); M.game = gm; M.player = S.pl; M.guns = S.g; M.enemies = en; M.world = S.w; M.cam = S.cam; M.f_title = load("res://fonts/blackhansans_BlackHanSans-Regular.ttf"); M.f_body = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-Regular.ttf"); M.f_bold = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-SemiBold.ttf"); M.f_mono = load("res://fonts/ibmplexmono_IBMPlexMono-SemiBold.ttf")
+	var hud := Hud.new(); hud.m = M; var long := ""
+	for e in en.list:
+		if (e.name as String).length() > long.length(): long = e.name
+	var wide := []
+	for s: Vector2 in [Vector2(915, 412), Vector2(780, 360), Vector2(740, 320)]:
+		for t: String in [long + " 탈락 · 머리 명중", "보스 훈련대장 강태산 대령 탈락"]:
+			var rec := DrawRec.new(); rec.size = s; hud.feed = [[t, 40000, 0.0, true]]; hud._feed(rec, s, true, M.f_body, M.f_mono, Hud.vitals_rect(M.safe_in).end.y, s.y / 2.0 - 82.0)
+			if rec.texts[0][0] != t or (rec.rects[0][0] as Rect2).end.x > s.x / 2.0 - 20.0: wide.push_back([s, rec.texts[0][0], rec.rects[0][0]])
+	check("on phones those lines are told whole and end short of the crosshair", wide.is_empty(), wide)
+	var said := func() -> Array:   # [탈락 in the box at the top, 처치 in it, the result sheet's word, the map's line, the pause's]
+		var rec := DrawRec.new(); hud._topbox(rec, rec.size, rec.size / 2.0, gm, M.f_mono, M.f_bold, M.f_title); var top := rec.texts.map(func(q): return q[0])
+		var u := _ui(); u.game = gm; u.guns = S.g; add_child(u); u._build_over(); u._build_dialog(); u.tac = TacMap.new(); u.tac.game = gm; u.tac.f_mono = u.f_mono; u.tac.f_bold = u.f_bold; u._build_map(); u._build_pause(); u.show_result("dead"); var sheet := ((u.ov.kills as Label).get_parent().get_child(0) as Label).text
+		u.open_map(false); var chart := u.mp_code.text; u.render_pause(); var stop: String = u.pa_body.find_children("*", "Label", true, false).map(func(l): return l.text).filter(func(t: String) -> bool: return t.contains(" · 가방 "))[0]; u.queue_free()
+		return [top.has("탈락"), top.has("처치"), sheet, chart, stop.get_slice(" · 가방", 0)]
+	var here: Array = said.call(); gm.begin(6); lines.clear(); var man: Enemies.Foe = en.list.filter(func(e): return not e.boss)[0]; man.helmet = false; en.damage(man, 500.0, man.pos + Vector3(0, 1.3, 0), Vector3(0, 0, -1), false)
+	check("the box at the top, the result sheet, the map and the pause count 탈락 in stage 8; in 1-1 all is 처치 still, its men in their jackets", here == [true, false, "탈락", "스테이지 8 · 탈락 3 / 100", "탈락 3 / 100"] and said.call() == [false, true, "처치", "스테이지 1-1 · 처치 1 / 100", "처치 1 / 100"] and lines[0][0] == "조직원 처치" and man.who.is_empty() and man.name == "조직원", [here, lines, man.name])
 	_beast_free(S); await get_tree().process_frame

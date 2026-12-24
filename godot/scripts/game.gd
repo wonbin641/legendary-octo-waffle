@@ -37,7 +37,7 @@ const BOSS := {
 	5: {"type": "thug", "name": "무장 두목", "josa": "이", "scale": 1.4, "hp": 2600, "dmgMul": 1.0, "kit": "lmg"},
 	10: {"type": "archmage", "name": "대마법사", "josa": "가", "scale": 1.0, "hp": 6500, "dmgMul": 1.0},   # (stood by ElfWood on top of its tower)
 	16: {"type": "inquisitor", "name": "심연의 고문관", "josa": "이", "scale": 1.0, "hp": 8000, "dmgMul": 1.0},   # (stood by Caldera on the north gallery)
-	25: {"type": "thug", "name": "훈련대장 강태산 대령", "josa": "이", "scale": 1.35, "hp": 1600, "dmgMul": 1.6},   # (stage 8, (다음 버전): 1-1's numbers to begin with)
+	25: {"type": "thug", "name": "훈련대장 강태산 대령", "josa": "이", "scale": 1.35, "hp": 1600, "dmgMul": 1.6},   # (stage 8, (다음 버전): as strong as 1-1's)
 }
 
 var world: World; var player: Player; var enemies: Enemies; var guns: Guns; var proj: Proj; var loot: Loot; var fx: Fx
@@ -562,6 +562,9 @@ func take_antidote() -> bool:
 	if antidotes >= 5: return false
 	antidotes += 1; Snd.play("pickup_hp"); _say(feed, ["해독약 획득 · %d개" % antidotes, 0]); return true
 
+## what is said of an enemy you bring down: stage 8 is an exercise, its soldiers are out of it, not killed ((다음 버전), the owner's)
+static func felled(st: int) -> String: return "탈락" if st == Store.ST_KOREA else "처치"
+
 func on_kill(e: Enemies.Foe, weak: bool) -> void:
 	if ended or e.extra: return
 	if enemies.turret != null and not e.self_det and not e.no_pay and not e.bee_fall and not bool(e.k.get("by_ally", false)): enemies.turret.felled()   # (yours: your turret's gauge)
@@ -583,8 +586,8 @@ func on_kill(e: Enemies.Foe, weak: bool) -> void:
 		_say(banner, ["상아 획득", "상점에서 " + Store.won(Meta.ivory_price()) + "에 팔 수 있습니다", 2.6])
 	if e.boss:
 		player.punch(-0.7); player.shake = maxf(player.shake, 0.22)   # (its fall a moment of its own: the view zooms in a little and jolts, time running on, 1.74.0)
-		_say(feed, ["보스 " + e.name + " 처치", pay, true])
-		_say(banner, ["보스 처치" + (" · +" + Store.won(pay) if pay > 0 else ""), "보물상자가 떨어졌습니다", 3.0])
+		_say(feed, ["보스 " + e.name + " " + felled(stage), pay, true])
+		_say(banner, ["보스 " + felled(stage) + (" · +" + Store.won(pay) if pay > 0 else ""), "보물상자가 떨어졌습니다", 3.0])
 		var cs := chest_spot(e)
 		loot.chest(cs.x, cs.z, cs.y, "laser" if e.type == "mite" else ""); boss = null   # (응애's: its laser rifle, 1.54.0)
 		if e.kong: enemies.animals.unwarn()
@@ -613,6 +616,7 @@ func on_kill(e: Enemies.Foe, weak: bool) -> void:
 	elif e.bee_fall: pass   # counted in one line above
 	elif e.self_det: _say(feed, ["스파이더 마인이 터졌습니다" if e.type == "mine" else "자폭맨이 터졌습니다", 0, true])
 	elif e.no_pay and e.animal: _say(feed, ["타고 있던 " + str(e.T.name) + ("이" if Animals.batchim(str(e.T.name)) else "가") + " 쓰러졌습니다", 0, true])
+	elif not e.who.is_empty(): _say(feed, [e.name + " " + felled(stage) + (" · 머리 명중" if weak else ""), pay, weak])   # (stage 8: each by name)
 	else: _say(feed, [(str(e.T.name) if (e.animal or e.folk or (e.toy and KitchenFoes.owns(e.type))) else STAGES[stage].label) + (" · 머리 명중" if weak else " 처치"), pay, weak])
 	if world.altar != null and goal > 0:   # (6-B) the rune chains beat faster as the demons fall; at half of them down the lava rises
 		world.altar.pulse = clampf(float(kills) / float(goal), 0.0, 1.0)

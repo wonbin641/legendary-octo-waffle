@@ -274,6 +274,6 @@ func spots(SR: World.Rng) -> Array:
 func populate(put: Callable, SR: World.Rng, boss: Dictionary) -> void:
 	var at_ := spots(SR)
 	for i in at_.size():
-		var o := {}
-		if i == 0: o = boss.duplicate(); o.boss = true
+		var who := Soldiers.all()[i]; var o := {"who": who, "name": str(who.name) + " " + str(who.rank)}
+		if i == 0: o.merge(boss, true); o.boss = true
 		put.call(boss.type, at_[i], o)
