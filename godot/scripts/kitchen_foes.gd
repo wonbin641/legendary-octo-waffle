@@ -1,6 +1,6 @@
 class_name KitchenFoes
 extends RefCounted
-## Stage 5-1's kitchen's ten kinds of toys (다음 버전, the owner's "스테이지5-1 주방의 적들을 다 다르게할거야"): the kitchen is the
+## Stage 5-1's kitchen's ten kinds of toys (1.101.0, the owner's "스테이지5-1 주방의 적들을 다 다르게할거야"): the kitchen is the
 ## room you fight with fire and water, and what anyone knows of a kitchen is how each is beaten. Velcro fruit that come
 ## apart when shot and stick together again, candy dispensers with animals' heads, Hangul fridge magnets that spell a word
 ## and the word happens, a plate and a mug flown by a pea, egg knights behind a frying pan, jelly bears that keep your shots
@@ -218,7 +218,8 @@ static func cancel(e: Enemies.Foe) -> void:
 static func stun(e: Enemies.Foe, secs: float) -> void: cancel(e); e.k.stun = maxf(float(e.k.stun), secs)
 
 # ---------------- what it does to you (LivingFoes': the damage, the knock back, reaching, facing) ----------------
-static func hit_you(e: Enemies.Foe, dmg: float, from: Vector3, kb := 0.0, zone := "body") -> void: LivingFoes.hit_you(e, dmg, from, kb, zone)
+## false: you slipped it (바람걸음): what goes with a blow landing (its knock, his laugh, ice under your feet) goes with that too
+static func hit_you(e: Enemies.Foe, dmg: float, from: Vector3, kb := 0.0, zone := "body", sure := false) -> bool: return LivingFoes.hit_you(e, dmg, from, kb, zone, sure)
 static func reaches(at: Vector3, r: float, h := 3.0) -> bool: return LivingFoes.reaches(at, r, h)
 static func faces(e: Enemies.Foe, to: Vector2, half: float) -> bool: return LivingFoes.faces(e, to, half)
 static func world_of(e: Enemies.Foe, o: Vector3) -> Vector3: return LivingFoes.world_of(e, o)
@@ -305,7 +306,7 @@ static func _falling(e: Enemies.Foe, dt: float) -> void:
 	var k := e.k
 	if not flight(e, dt, DROP_G): return
 	k.erase("fall"); k.stun = DROP.stun
-	if reaches(e.pos, DROP.r, e.H): hit_you(e, DROP.dmg, e.pos + Vector3(0.0, 2.0, 0.0), 5.0, "head"); note("dropped on you")
+	if reaches(e.pos, DROP.r, e.H) and hit_you(e, DROP.dmg, e.pos + Vector3(0.0, 2.0, 0.0), 5.0, "head"): note("dropped on you")
 	LivingFoes.thud(e.pos, 0.35); LivingFx.sfx_near("toy_k_drop", e.pos, 0.9); dust(e.pos, 8, 3.0)
 	k.ks.landed(tf, e)
 static func drop(e: Enemies.Foe, v: Vector3) -> void: e.k.erase("held"); e.k.fall = true; leap(e, v)
@@ -423,7 +424,7 @@ static func _press(t: ToyFoes) -> void:
 	if p.hp <= 0.0 or p.chute or t.en.list.size() < 20: return   # (a check's few are left alone)
 	if _press_t < 0.0: _press_t = now() + float(PRESS.first)
 	if now() < _press_t: return
-	_press_t = now() + 0.5; var n := 0; var best: Enemies.Foe = null; var bd := INF
+	_press_t = now() + 0.5; var n := 0; var best: Enemies.Foe = null; var bd := 250.0   # (from one corner of the room to the other is 200 m: whoever is farther has been sent out of it, as the checks of an empty room do)
 	for e: Enemies.Foe in t.en.list:
 		if not e.alive or not (e.type in ROAM): continue
 		var d := e.pos.distance_to(p.pos)

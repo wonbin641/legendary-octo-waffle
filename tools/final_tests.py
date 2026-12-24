@@ -25,14 +25,14 @@ import collections, glob, hashlib, json, os, re, subprocess, sys, time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LEDGER = os.path.join(ROOT, 'godot', 'tests', 'final', 'ledger.json')
 BAR = 50
-SUITES = {   # a suite and its sources (a suite's final test in final/ as well: final.gd for run, final_aim.gd for aim, final_touch.gd for touch)
+SUITES = {   # a suite and its sources (a suite's final test in final/ as well: final.gd for run, final_aim.gd for aim, final_touch.gd for touch, final_fight.gd for fight)
     'run': ['godot/tests/run.gd', 'godot/tests/final/final.gd'],
-    'fight': ['godot/tests/fight.gd'], 'touch': ['godot/tests/touch.gd', 'godot/tests/final/final_touch.gd'], 'aim': ['godot/tests/aim.gd', 'godot/tests/final/final_aim.gd'],
+    'fight': ['godot/tests/fight.gd', 'godot/tests/final/final_fight.gd'], 'touch': ['godot/tests/touch.gd', 'godot/tests/final/final_touch.gd'], 'aim': ['godot/tests/aim.gd', 'godot/tests/final/final_aim.gd'],
     'cloud': ['godot/tests/cloud.gd'], 'web_sound': ['godot/tests/web_sound.js'], 'web_myzak': ['godot/tests/web_myzak.js'],
     'web_touch': ['godot/tests/web_touch.js'], 'server': ['server/test/server.test.mjs'],
     'server_web': ['server/test/web.test.mjs'], 'live': ['server/test/live.py'],
 }
-FINAL_MODE = {'run', 'aim', 'touch'}   # the suites that have a final test of their own (final_check and a final run; touch since 1.90.0)
+FINAL_MODE = {'run', 'aim', 'touch', 'fight'}   # the suites that have a final test of their own (final_check and a final run; touch since 1.90.0, fight since 1.101.0)
 NUM = re.compile(r'[0-9]+(?:\.[0-9]+)*')
 
 
@@ -419,6 +419,7 @@ def move():
             src = src[:s.off] + 'final_' + src[s.off:]
         open(path, 'w', encoding='utf-8').write(src)
         print('moved %d checks of %s into the final test' % (len(ss), rel))
+        if rel.endswith('/fight.gd'): print('  the auto-play plays its pieces each in a game of its own: name the pieces these checks are in in FINAL_PIECES (fight.gd), or the final test never plays them')
     if earned: print('now run the everyday tests (not the final test): they must pass, with the values they told before')
     return earned
 

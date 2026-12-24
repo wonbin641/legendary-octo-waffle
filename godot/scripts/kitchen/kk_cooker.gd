@@ -1,6 +1,6 @@
 class_name KkCooker
 extends KkBase
-## The kitchen's pressure cooker king (다음 버전), the room's middle boss: asleep on the island till you come near, hurt it or
+## The kitchen's pressure cooker king (1.101.0), the room's middle boss: asleep on the island till you come near, hurt it or
 ## have broken WAKE_KILLS toys. Whatever hits it puts its pressure up (the gauge on its belly; the HUD's), and it creeps up by
 ## itself. From half way the weight on its lid rattles, and from then on water cools it: enough, and the lid flies open on its
 ## soft heart, a few seconds worth twice as much. Left to fill, it blows: steam all round, stopped only by what you stand
@@ -113,7 +113,7 @@ static func act(t: ToyFoes, e: Enemies.Foe, dt: float, dist: float, to: Vector2,
 			if not KitchenFoes.due(e): KitchenFoes.turn(e, face_yaw, 2.2, dt); return
 			if not bool(k.did):
 				k.did = true; LivingFx.sfx_near("toy_k_smack", e.pos, 1.0); KitchenFoes.note("smack")
-				if dist < float(SMACK.far) + 0.4 and absf(t.player.pos.y - e.pos.y) < 2.6 and KitchenFoes.faces(e, to, float(SMACK.half) + 0.1): KitchenFoes.hit_you(e, SMACK.dmg, e.pos, SMACK.kb); KitchenFoes.note("smacked"); _laugh(e, 0.9)
+				if dist < float(SMACK.far) + 0.4 and absf(t.player.pos.y - e.pos.y) < 2.6 and KitchenFoes.faces(e, to, float(SMACK.half) + 0.1) and KitchenFoes.hit_you(e, SMACK.dmg, e.pos, SMACK.kb): KitchenFoes.note("smacked"); _laugh(e, 0.9)
 			if now > float(k.strike) + float(SMACK.after): KitchenFoes.done(e, float(SMACK.rest) * hurry(e))
 			return
 		"breath":
@@ -172,8 +172,8 @@ static func _blow(t: ToyFoes, e: Enemies.Foe) -> void:
 	for i in 12: KitchenHaze.puff(_vent(e), Vector3(KitchenHaze._r(-2.0, 2.0), KitchenHaze._r(7.0, 14.0), KitchenHaze._r(-2.0, 2.0)), KitchenHaze._r(0.9, 1.5), 0.7, 3.4, Color(0.97, 0.98, 1.0, 0.5), -0.6, 1.6)
 	var you := KitchenFoes.you(); var o := you - c
 	if Vector2(o.x, o.z).length() < float(BLOW.r) + 0.3 and absf(o.y) < 6.0:
-		if _open_to(e.pos + Vector3(0.0, 1.0, 0.0), t.player.pos + Vector3(0.0, 0.9, 0.0)): KitchenFoes.hit_you(e, BLOW.dmg, e.pos, BLOW.kb); KitchenFoes.note("scalded"); _laugh(e, 1.2)
-		else: KitchenFoes.note("behind cover")
+		if not _open_to(e.pos + Vector3(0.0, 1.0, 0.0), t.player.pos + Vector3(0.0, 0.9, 0.0)): KitchenFoes.note("behind cover")
+		elif KitchenFoes.hit_you(e, BLOW.dmg, e.pos, BLOW.kb): KitchenFoes.note("scalded"); _laugh(e, 1.2)
 ## he has got you: he laughs, his lid jigging
 static func _laugh(e: Enemies.Foe, secs: float) -> void: e.k.laugh = secs; LivingFx.sfx_near("toy_k_kinglaugh", e.pos, 0.9, 1.2)
 static func _open_to(a: Vector3, b: Vector3) -> bool: return Phys.line_of_sight(a, b)
@@ -184,7 +184,7 @@ static func _breathe(_t: ToyFoes, e: Enemies.Foe, dist: float, to: Vector2) -> v
 	if float(k.next) <= 0.0: LivingFx.sfx_near("toy_k_steam", m, 1.0); KitchenFoes.note("breath")
 	k.next = now + 0.05; k.puffs = int(k.puffs) + 1
 	for i in 2: var s := KitchenHaze._r(-0.36, 0.36); KitchenHaze.puff(m, (f.rotated(Vector3.UP, s) + Vector3(0.0, KitchenHaze._r(-0.1, 0.1), 0.0)) * KitchenHaze._r(13.0, 18.0), KitchenHaze._r(0.6, 0.85), 0.5, 2.9, Color(0.97, 0.98, 1.0, 0.5), -0.8, 1.3)
-	if int(k.puffs) % int(round(float(BREATH.every) / 0.05)) == 0 and dist < float(BREATH.far) and absf(_t.player.pos.y - e.pos.y) < 3.0 and KitchenFoes.faces(e, to, float(BREATH.half) + 0.06) and _open_to(m, KitchenFoes.you()): KitchenFoes.hit_you(e, BREATH.dmg, e.pos, 2.0); KitchenFoes.note("breathed on")
+	if int(k.puffs) % int(round(float(BREATH.every) / 0.05)) == 0 and dist < float(BREATH.far) and absf(_t.player.pos.y - e.pos.y) < 3.0 and KitchenFoes.faces(e, to, float(BREATH.half) + 0.06) and _open_to(m, KitchenFoes.you()) and KitchenFoes.hit_you(e, BREATH.dmg, e.pos, 2.0): KitchenFoes.note("breathed on")
 ## in the air, and down: everything on the island by it jumps
 static func _air(t: ToyFoes, e: Enemies.Foe, dt: float) -> void:
 	var k := e.k
@@ -193,7 +193,7 @@ static func _air(t: ToyFoes, e: Enemies.Foe, dt: float) -> void:
 	LivingFoes.thud(e.pos, 1.0, 26.0); LivingFx.sfx_near("toy_k_stomp", e.pos, 1.0); KitchenFoes.dust(e.pos, 18, 7.0, 1.5)
 	if str(k.verb) == "open": return   # (its lid flew up while it was in the air: its jump was called off, and the lid stays up)
 	KitchenFoes.note("stomp")
-	if KitchenFoes.reaches(e.pos, STOMP.r, 1.0): KitchenFoes.hit_you(e, STOMP.dmg, e.pos, 9.0); KitchenFoes.note("stomped")
+	if KitchenFoes.reaches(e.pos, STOMP.r, 1.0) and KitchenFoes.hit_you(e, STOMP.dmg, e.pos, 9.0): KitchenFoes.note("stomped")
 	KitchenFoes.done(e, float(STOMP.rest) * hurry(e))
 	if t.player.hp <= 0.0: _laugh(e, 1.5)
 ## rice balls off its paddle, one after the other: the first where you will be, the rest round you, each with its ring
@@ -206,9 +206,11 @@ static func _throw(t: ToyFoes, e: Enemies.Foe) -> void:
 	if at.y < p.y - 3.0: at = p + Vector3(o.x, 0.0, o.y) * 0.4; at.y = KitchenFoes.under(p)   # (off an edge: nearer you)
 	LivingFx.telegraph(at + Vector3(0.0, 0.05, 0.0), RICE.r, T, "ring"); KitchenShots.fire("rice", e, from, KitchenShots.lob(from, at + Vector3(0.0, 0.35, 0.0), T, float(KitchenShots.KINDS.rice.g)), {"spin": 7.0})
 	LivingFx.sfx_near("toy_k_ricethrow", from, 0.8, 0.05, 0.95 + 0.03 * j); k.flick = 1.0
-## one of them down at q (KitchenShots._end): it bursts on who stands by it
-static func splat(e: Enemies.Foe, q: Vector3) -> void:
-	if e.alive and KitchenFoes.reaches(q - Vector3(0.0, 0.3, 0.0), RICE.r, 1.5) and KitchenFoes.now() > float(e.k.get("spl", 0.0)): e.k.spl = KitchenFoes.now() + 0.25; KitchenFoes.hit_you(e, RICE.near, q, 2.0); KitchenFoes.note("rice near")
+## one of them down at q (KitchenShots._end): it bursts on who stands by it (on_you: on you, whom it has struck)
+static func splat(e: Enemies.Foe, q: Vector3, on_you := false) -> void:
+	if not e.alive or not KitchenFoes.reaches(q - Vector3(0.0, 0.3, 0.0), RICE.r, 1.5) or KitchenFoes.now() <= float(e.k.get("spl", 0.0)): return
+	e.k.spl = KitchenFoes.now() + 0.25
+	if KitchenFoes.hit_you(e, RICE.near, q, 2.0, "body", on_you): KitchenFoes.note("rice near")
 
 # ---------------- hit ----------------
 static func took(t: ToyFoes, e: Enemies.Foe, dmg: float, at: Vector3, _dir: Vector3, _weak: bool, part: Dictionary, cause: String) -> float:

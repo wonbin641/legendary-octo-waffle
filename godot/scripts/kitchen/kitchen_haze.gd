@@ -1,6 +1,6 @@
 class_name KitchenHaze
 extends RefCounted
-## What hangs in the kitchen's air and lies on its floor (다음 버전): steam, smoke, tongues of fire, the pepper pots' clouds and
+## What hangs in the kitchen's air and lies on its floor (1.101.0): steam, smoke, tongues of fire, the pepper pots' clouds and
 ## the penguins' ice. The puffs are one MultiMesh of soft churning blots that face you (one draw for all of them, each lit
 ## by the room), the flames another (added), the ice a third, flat on the floor: nothing is made or freed in a fight.
 ## A pepper cloud makes you sneeze while your head is in it (your view jumps and your aim opens out), and goes off with a
@@ -173,7 +173,7 @@ static func _bang(t: ToyFoes, c: Dictionary) -> void:
 	LivingFx.sfx("toy_k_dustboom", 1.0, at); LivingFoes.thud(at, 0.7, 20.0); KitchenFoes.note("dust bang")
 	var was := t.en.cause; t.en.cause = "dust"; t.en.splash(at, BOOM.r, BOOM.dmg); t.en.cause = was
 	var p := t.player
-	if p != null and p.hp > 0.0 and (p.pos + Vector3(0, 1, 0)).distance_to(at) < float(c.r) + 1.0: p.hurt(BOOM.you, at, "body"); p.launch((p.pos - at) * Vector3(1, 0, 1) * 1.2 + Vector3(0, 4.0, 0))
+	if p != null and p.hp > 0.0 and (p.pos + Vector3(0, 1, 0)).distance_to(at) < float(c.r) + 1.0 and not p.slip(at): p.hurt(BOOM.you, at, "body", true); p.launch((p.pos - at) * Vector3(1, 0, 1) * 1.2 + Vector3(0, 4.0, 0))
 	for o: Dictionary in clouds:
 		if o != c and float(o.lit) < 0.0 and (o.p as Vector3).distance_to(at) < float(o.r) + float(c.r): o.lit = 0.14
 

@@ -1,6 +1,6 @@
 class_name KitchenShots
 extends RefCounted
-## The kitchen's toys' shots (다음 버전): a candy dispenser's candies, a saucer's peas, the word 불's fireballs, the cooker's rice
+## The kitchen's toys' shots (1.101.0): a candy dispenser's candies, a saucer's peas, the word 불's fireballs, the cooker's rice
 ## balls, what a jelly bear spits back and the drops a dipping bird splashes. As the living room's (LivingShots): each flies
 ## slow enough to watch and to step out of, is a mesh made once and kept in a pool (none made or freed in a fight), hits you
 ## once, is stopped by the room's walls and furniture, and goes with the fight
@@ -154,16 +154,17 @@ static func tick(t: ToyFoes, dt: float) -> void:
 static func _step(t: ToyFoes, s: Dictionary, dt: float) -> bool:
 	var v: Vector3 = s.v; v.y -= float(s.g) * dt; s.v = v
 	var a: Vector3 = s.p; var b := a + v * dt; var r := float(s.r); var d := b - a; var l := d.length()
-	var u := _meets_you(t, a, b, r)
-	var wall := l > 1e-6 and Phys.raycast_static(a, d / l, l + r * 0.5)
-	if u >= 0.0 and (not wall or u * l <= Phys.rh_t):
-		var at := a + d * u; s.p = at
-		var pl := t.player; var fr: Enemies.Foe = s.from
-		if fr != null: KitchenFoes.hit_you(fr, float(s.dmg), at - v.normalized() * 2.0, float(s.kb))
-		else: pl.hurt(float(s.dmg) * float(s.mul), at - v.normalized() * 2.0, "body")
-		KitchenFoes.note("hit " + str(s.k)); _end(t, s, at, -v.normalized(), true); return true
+	var u := _meets_you(t, a, b, r) if not s.has("past") else -1.0
+	var wall := l > 1e-6 and Phys.raycast_static(a, d / l, l + r * 0.5); var far := Phys.rh_t; var side := Phys.rh_n
+	if u >= 0.0 and (not wall or u * l <= far):
+		var at := a + d * u; var pl := t.player; var fr: Enemies.Foe = s.from; var by := at - v.normalized() * 2.0; var hit := true
+		if fr != null: hit = KitchenFoes.hit_you(fr, float(s.dmg), by, float(s.kb))
+		elif pl.slip(by): hit = false
+		else: pl.hurt(float(s.dmg) * float(s.mul), by, "body", true)
+		if hit: s.p = at; KitchenFoes.note("hit " + str(s.k)); _end(t, s, at, -v.normalized(), true); return true
+		s.past = true   # (slipped: it flies on past you)
 	if wall:
-		var at := a + d / l * maxf(Phys.rh_t - r * 0.3, 0.0); s.p = at; _end(t, s, at, Phys.rh_n, false); return true
+		var at := a + d / l * maxf(far - r * 0.3, 0.0); s.p = at; _end(t, s, at, side, false); return true
 	s.p = b
 	if str(s.k) == "fireball":
 		if KitchenHaze.spark(b, 0.4): _end(t, s, b, Vector3.UP, false); return true
@@ -198,7 +199,7 @@ static func _end(t: ToyFoes, s: Dictionary, at: Vector3, n: Vector3, on_you: boo
 			LivingFx.sfx_near("toy_k_fire_hit", at, 0.7, 0.05); KitchenHaze.spark(at, 1.2)
 		"rice":
 			KitchenBreak.burst(b, at, Color("fbf9f0"), 12, 3.2, 0.055); LivingFx.sfx_near("toy_k_splat", at, 0.7, 0.05)
-			if s.from != null: KkCooker.splat(s.from, at)
+			if s.from != null and not s.has("past"): KkCooker.splat(s.from, at, on_you)   # (one ball, one throw of 바람걸음's coin: slipped, its burst does not catch you either; landed, it does)
 		"back": KitchenBreak.burst(b, at, Color("ffd6e2"), 3, 2.0, 0.04); LivingFx.sfx_near("toy_k_hit_plastic", at, 0.3, 0.05, 1.3)
 		"drop":
 			KitchenBreak.burst(b, at, Color(0.62, 0.84, 1.0), 6, 2.6, 0.04); LivingFx.sfx_near("toy_k_drip", at, 0.5, 0.05)

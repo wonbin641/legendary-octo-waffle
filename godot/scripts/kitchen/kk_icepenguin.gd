@@ -1,6 +1,6 @@
 class_name KkIcepenguin
 extends KkBase
-## The kitchen's ice penguins (다음 버전): ten, in two lines on top of the fridge. When one line sees you it goes, one after the
+## The kitchen's ice penguins (1.101.0): ten, in two lines on top of the fridge. When one line sees you it goes, one after the
 ## other, on their bellies over the edge and down at you, and what they slide over is ice (KitchenHaze: your feet hardly
 ## hold on it). Down, each flops onto its belly and slides at you again and again; where you stand higher or lower it leaps
 ## there. Fire melts one at once. The water gun freezes over it: bigger, tougher, twice at most
@@ -121,7 +121,9 @@ static func _run(t: ToyFoes, e: Enemies.Foe, dt: float, _face: float) -> void:
 		var far := clampf(l - 6.0, 5.0, 30.0); var at := Vector3(e.pos.x + f.x * far, 0.0, e.pos.z + f.y * far); at.y = Phys.ground_at(at.x, maxf(gy, 0.0) + 1.0, at.z, 0.3); k.dive = true; _leap(e, at, 1.6)
 static func _air(_t: ToyFoes, e: Enemies.Foe, dt: float) -> void:
 	var k := e.k; k.lie_to = 1.0; var v: Vector3 = k.v; e.yaw = atan2(v.x, v.z) if Vector2(v.x, v.z).length() > 1.0 else e.yaw
-	if not bool(k.get("hit1", false)) and KitchenFoes.reaches(e.pos, e.R + 0.4, 1.4): k.hit1 = true; KitchenFoes.hit_you(e, float(SLIDE.dmg) * sqrt(float(k.size)), e.pos, SLIDE.kb); KitchenFoes.note("penguin hit"); LivingFx.sfx_near("toy_k_bonk", e.pos, 0.9)
+	if not bool(k.get("hit1", false)) and KitchenFoes.reaches(e.pos, e.R + 0.4, 1.4):
+		k.hit1 = true
+		if KitchenFoes.hit_you(e, float(SLIDE.dmg) * sqrt(float(k.size)), e.pos, SLIDE.kb): KitchenFoes.note("penguin hit"); LivingFx.sfx_near("toy_k_bonk", e.pos, 0.9)
 	if KitchenFoes.flight(e, dt, LEAP.g, 0.25):
 		k.sq_v = -5.0; LivingFx.sfx_near("toy_k_iceland", e.pos, 0.7, 0.04); KitchenFoes.dust(e.pos, 5, 2.0, 0.6)
 		if e.alert and float(k.stun) <= 0.0 and Vector2(v.x, v.z).length() > 2.0: _slide(e)   # (down on its belly, and on it goes)
@@ -132,7 +134,8 @@ static func _sliding(_t: ToyFoes, e: Enemies.Foe, dt: float, _to: Vector2, face_
 	if not KitchenFoes.safe(e, d, 0.8, 0.1): KitchenFoes.cancel(e); KitchenFoes.leap(e, Vector3(d.x * sp, 2.5, d.y * sp)); k.hit1 = false; return   # (off an edge, and on)
 	var hit := KitchenFoes.ground(e, d.x * sp, d.y * sp, dt); _trail(e)
 	if not bool(k.hit1) and KitchenFoes.reaches(e.pos, e.R + 0.4, 1.3):
-		k.hit1 = true; KitchenFoes.hit_you(e, float(SLIDE.dmg) * sqrt(float(k.size)), e.pos, SLIDE.kb); KitchenFoes.note("penguin hit"); LivingFx.sfx_near("toy_k_bonk", e.pos, 0.9); KitchenHaze.freeze(_t.player.pos, 1.35); k.strike = clampf(float(k.strike), KitchenFoes.now() + 0.35, KitchenFoes.now() + 0.6)   # (on past you: the ice under your feet)
+		if KitchenFoes.hit_you(e, float(SLIDE.dmg) * sqrt(float(k.size)), e.pos, SLIDE.kb): KitchenFoes.note("penguin hit"); LivingFx.sfx_near("toy_k_bonk", e.pos, 0.9); KitchenHaze.freeze(_t.player.pos, 1.35)
+		k.hit1 = true; k.strike = clampf(float(k.strike), KitchenFoes.now() + 0.35, KitchenFoes.now() + 0.6)   # (on past you: the ice under your feet)
 	if hit and u > 0.08: k.sq_v = -6.0; LivingFx.sfx_near("toy_k_bonk", e.pos, 0.5, 0.05, 1.2); KitchenFoes.done(e, float(SLIDE.rest) + 0.5); k.lie_to = 0.0; return
 	if KitchenFoes.due(e): KitchenFoes.done(e, float(SLIDE.rest) * KitchenFoes.rng.randf_range(0.8, 1.4)); k.lie_to = 0.0
 ## on its belly over the floor to where you are, round what stands between: how it gets about, once down there

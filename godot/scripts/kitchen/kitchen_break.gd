@@ -1,6 +1,6 @@
 class_name KitchenBreak
 extends RefCounted
-## How the kitchen's toys take a hit and break (다음 버전), as LivingBreak does for the living room's: ToyBreak hands them over at
+## How the kitchen's toys take a hit and break (1.101.0), as LivingBreak does for the living room's: ToyBreak hands them over at
 ## the top of struck, fell and dying (one line each); its pieces, its specks and its sounds do the work. A hit leaves chips of
 ## what the toy is made of where it struck, each stuff with its own knock (toy_k_hit_*)
 

@@ -567,7 +567,7 @@ static func hush() -> void:
 ## the play time the warnings and the voices' limits are counted in: the waltz's in the living room, elsewhere the room's own
 static func play_t() -> float: return cur.own_t if cur != null and cur.own else WaltzClock.game_t
 var own := false; var own_t := 0.0
-## the warnings alone, for a room of its own light and life (다음 버전: 5-1's kitchen, KitchenFoes): telegraph() and the rest reach
+## the warnings alone, for a room of its own light and life (1.101.0: 5-1's kitchen, KitchenFoes): telegraph() and the rest reach
 ## it as they do the living room's; no waltz there, so it has a play time of its own, and who asks for it gives it its turn
 ## (tel_turn)
 func tel_turn(dt: float) -> void: own_t += dt; _tel_tick(dt)

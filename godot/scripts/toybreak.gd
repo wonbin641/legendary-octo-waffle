@@ -348,7 +348,7 @@ func tread(at: Vector3, vel: Vector3, r: float) -> int:
 ## a toy was hit (by you, by a blast, by a toy of the other side): what shows of it. Called for every hit, the last too
 func struck(e: Enemies.Foe, at: Vector3, dir: Vector3, weak: bool, dmg: float) -> void:
 	if LivingFoes.owns(e.type): LivingBreak.struck(self, e, at, dir, weak, dmg); return   # (1.90.0: the living room's nine)
-	if KitchenFoes.owns(e.type): KitchenBreak.struck(self, e, at, dir, weak, dmg); return   # (다음 버전: the kitchen's ten)
+	if KitchenFoes.owns(e.type): KitchenBreak.struck(self, e, at, dir, weak, dmg); return   # (1.101.0: the kitchen's ten)
 	if not on() or e.g == null or not e.g.visible or _made >= BURST: return   # (nor in a moment when too much is breaking already)
 	match e.type:
 		"soldier": _hit_soldier(e, at, dir, weak, dmg)

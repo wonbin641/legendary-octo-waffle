@@ -1,6 +1,6 @@
 class_name KkMugsaucer
 extends KkBase
-## The kitchen's washing-up saucers (다음 버전): ten, a plate and a mug flown by a pea. It hangs over your head and shoots peas,
+## The kitchen's washing-up saucers (1.101.0): ten, a plate and a mug flown by a pea. It hangs over your head and shoots peas,
 ## and now and then puts its light on another toy, lifts it, flies it over you and lets go (a ring on the floor shows where:
 ## step out). Wet, it slips: it spins out of control and comes down in pieces, on whatever is under it. One light at a time
 ## may be on (two when fewer than half are left)

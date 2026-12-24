@@ -7,8 +7,9 @@ extends RefCounted
 ##   looks       four mythic weapon skins, the eclipse elimination, the obsidian HUD frame, Karnok's miniature mace (a charm);
 ##               worn in every battle of the four peoples (they change nothing of the fight)
 ##   titles      「일식을 부순 자」 (the first S), 「심연을 길들인 대마법사」 (an S on the Abyssal)
-## The party is all yours (you play each of the four by turns), so what the paper gives "each of the party" is yours four
-## times over where it is something each of them carries (a relic is his people's), once where it is the party's (the materials).
+## The party is all yours (you are one of the four, stage 6's law, 1.101.0; each by turns till then), so what the paper gives
+## "each of the party" is yours four times over where it is something each of them carries (a relic is his people's: another
+## people's waits for the day you swear to it), once where it is the party's (the materials).
 
 const MATS := ["heart", "shard", "sulfur"]
 const MAT_NAME := {"heart": "바알의 흑요석 심장", "shard": "카르녹의 룬 사슬 파편", "sulfur": "심연의 유황 결정"}

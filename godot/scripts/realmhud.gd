@@ -20,13 +20,14 @@ func draw(hud: Hud, ci, s: Vector2, c: Vector2, touch: bool) -> void:
 	_marks(ci, rm, f)
 	if f.alive: _cross(ci, s, c, rm, f)
 	_hits(ci, c, rm)
-	_top(ci, s, c, rm)
+	_top(ci, s, c, rm, touch)
 	h._feed(ci, s, touch, h.m.f_body, h.m.f_mono)
 	var card := recap_on(rm, f)   # (the siege, down: the card of how you fell takes the place of what only the living use)
-	if not card: _vitals(ci, s, touch, rm, f)
-	_weapon(ci, s, touch, rm, f)
-	if RaidLoot.wearing("frame_obsidian") and not card: _frame(ci, s, touch)   # (the tower conqueror's frame round both)
-	if not touch and not card: _chips(ci, s, c, rm, f)
+	var on_him := rm.watched != null   # (6-A, down for good and looking on with an ally: his health, and nothing of what only the living use)
+	if not card: _vitals(ci, s, touch, rm, rm.watched if on_him else f)
+	if not on_him: _weapon(ci, s, touch, rm, f)
+	if RaidLoot.wearing("frame_obsidian") and not card and not on_him: _frame(ci, s, touch)   # (the tower conqueror's frame round both)
+	if not touch and not card and not on_him: _chips(ci, s, c, rm, f)
 	if card: _recap(ci, s, c, rm, f)   # (how you fell, while you wait)
 	else: _prompt(ci, s, c, touch, rm, f)
 
@@ -37,7 +38,7 @@ func _veils(ci, s: Vector2, c: Vector2, rm: Realm, f: Realm.Fighter) -> void:
 	if f.alive and f.race == "orc" and f.ult_t > 0.0: h._glow(ci, "hurt", 0.55 + 0.3 * sin(t * 9.0))   # the warlord's red, beating
 	if f.alive and f.race == "demon" and f.ult_t > 0.0: h._glow(ci, "low", 0.5 + 0.2 * sin(t * 5.0))
 	if f.alive and f.burn_t > 0.0: h._glow(ci, "hurt", 0.35)
-	if not f.alive: h._glow(ci, "down", 1.0)
+	if not f.alive: h._glow(ci, "down", 0.35 if rm.watched != null else 1.0)   # (looking on with an ally: the fight is to be seen)
 	if rm.flash.has("overload"): h._glow(ci, "hurt", float(rm.flash.overload) / 0.35 * 0.6)
 	if f.alive and f.relic_t > 0.0: h._glow(ci, "low", 0.35 + 0.15 * sin(t * 12.0))   # (the eclipse overload: the view's edge darkly red while it holds)
 	if rm.flash.has("parry"):
@@ -129,7 +130,7 @@ func _hits(ci, c: Vector2, rm: Realm) -> void:
 			for d: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]: ci.draw_line(c + d.normalized() * 3.0 * sc, c + d.normalized() * 14.0 * sc, col, 2.0)
 
 # ---------------- the match, at the top ----------------
-func _top(ci, s: Vector2, c: Vector2, rm: Realm) -> void:
+func _top(ci, s: Vector2, c: Vector2, rm: Realm, touch := false) -> void:
 	var H := rm.mode.hud(); var fm: Font = h.m.f_mono; var fb: Font = h.m.f_bold
 	var w := minf(380.0, s.x * 0.5); var x0 := c.x - w / 2.0; var y0 := 12.0; var hh := 74.0
 	h._panel(ci, Rect2(x0, y0, w, hh))
@@ -143,8 +144,8 @@ func _top(ci, s: Vector2, c: Vector2, rm: Realm) -> void:
 			ci.draw_line(Vector2(bx + bw * float(H.mark) / 100.0, by - 1), Vector2(bx + bw * float(H.mark) / 100.0, by + 10), Color(1, 1, 1, 0.6), 1.0)
 			h._t(ci, fm, "%d%%" % int(float(H[team])), bx + bw + 6, by - 3, 11, Hud.INK, "left", false)
 			for k in 2: ci.draw_circle(Vector2(x0 + w - 22.0 + k * 11.0, by + 4.5), 3.5, col if int(H.wins[team]) > k else Color(1, 1, 1, 0.16))
-	elif H.has("swap"):   # 6-1's swap mode: the Archmage's bar once he is awake (or the stage's name), the elves left, your four peoples
-		_swap(ci, s, c, rm, H, x0, y0, w, hh); return
+	elif H.has("lone"):   # on your own (6-1, 6-B): the boss's bar once he is awake (or the place's name), how many of them are left, your warriors
+		_lone(ci, s, c, touch, H, x0, y0, w, hh); return
 	elif H.has("party"):   # 6-A: the lord's bar (his shield over it, his phases as pips) or the section's count; the party beside
 		_raid(ci, s, c, rm, H, x0, y0, w, hh); return
 	elif H.has("halls"):   # 6-2: the four landmarks, each its people's initial and what it has left (yours edged blue, one just struck edged white); a broken one crossed out
@@ -192,7 +193,7 @@ func _vitals(ci, s: Vector2, touch: bool, rm: Realm, f: Realm.Fighter) -> void:
 	var bottom := 12.0 if touch else 18.0; var vw := minf(200.0, s.x * 0.4) if touch else minf(280.0, s.x * 0.42); var vx := 16.0
 	var by := s.y - bottom - 30.0; var y0 := by - 6.0 - 34.0
 	var hw: float = h._t(ci, fm, str(ceili(maxf(0.0, f.hp))), vx, y0, 34, Hud.INK)
-	h._t(ci, fm, "/ %d · %s" % [int(f.max_hp), str(Races.R[f.race].name)], vx + hw + 10, y0 + 18, 11, Hud.STEEL)
+	h._t(ci, fm, "/ %d · %s%s" % [int(f.max_hp), str(Races.R[f.race].name), "" if f.me else " 관전"], vx + hw + 10, y0 + 18, 11, Hud.STEEL)
 	var full := f.max_hp + maxf(f.shield, 0.0) + maxf(f.over, 0.0); var q := clampf(f.hp / full, 0.0, 1.0); var pct := f.hp / f.max_hp
 	ci.draw_rect(Rect2(vx, by, vw, 8), Color(233 / 255.0, 228 / 255.0, 216 / 255.0, 0.12))
 	ci.draw_rect(Rect2(vx, by, vw * q, 8), Hud.VITAL if pct > 0.5 else (Hud.SODIUM if pct > 0.25 else Hud.ALARM))
@@ -320,7 +321,8 @@ func _raid(ci, s: Vector2, c: Vector2, rm: Realm, H: Dictionary, x0: float, y0: 
 		var q: Dictionary = ps[k]; var bx := x0 - 8.0 - (ps.size() - k) * 30.0
 		if bx < 4.0: continue
 		var col := Color(str(Races.R[q.race].col)); var r := Rect2(bx, y0, 26, 26); var up: bool = q.alive
-		ci.draw_rect(r, Color(col, 0.8 if up else 0.15)); ci.draw_rect(r, Color.WHITE if bool(q.me) else Color(col, 0.9), false, 2.0 if bool(q.me) else 1.0)
+		var eye: bool = q.get("eye", false)   # (the one you look on with)
+		ci.draw_rect(r, Color(col, 0.8 if up else 0.15)); ci.draw_rect(r, GOLD if eye else (Color.WHITE if bool(q.me) else Color(col, 0.9)), false, 2.0 if bool(q.me) or eye else 1.0)
 		h._t(ci, fb, str(INITIAL[q.race]), bx + 13, y0 + 4, 13, Hud.NIGHT if up else Hud.STEEL, "center", false)
 		h._t(ci, fm, str(k + 1), bx + 2, y0 - 1, 9, Hud.NIGHT if up else Hud.STEEL, "left", false)
 		if up:
@@ -341,11 +343,12 @@ func _raid(ci, s: Vector2, c: Vector2, rm: Realm, H: Dictionary, x0: float, y0: 
 		h._t(ci, ft, "종말의 일식 %.1f" % maxf(0.0, e), c.x, y0 + hh + 12, 26, Color(1.0, 0.3, 0.2, a), "center")
 		ci.draw_rect(Rect2(c.x - 140, y0 + hh + 48, 280, 6), Color(1, 1, 1, 0.12)); ci.draw_rect(Rect2(c.x - 140, y0 + hh + 48, 280.0 * clampf(e / float(H.get("eclipse_max", Fiends.BAAL.eclipse_t)), 0.0, 1.0), 6), RED)
 
-## 6-1's swap mode's top: the Archmage's bar once he is awake (or the stage's name), the elves left under it; your four
-## peoples to its left, numbered for their keys, the one you are now lit and edged white; under each its own health (1.36.0:
-## a bar and the number, bright for the one you are), a fallen one crossed out, the swap's wait darkening the others; the
-## clock to its right
-func _swap(ci, s: Vector2, c: Vector2, _rm: Realm, H: Dictionary, x0: float, y0: float, w: float, hh: float) -> void:
+## on your own (1.101.0: ModeLone), the top: the boss's bar once he is awake (or the place's name and your people), how many
+## of them are left under it; your warriors to its left, all of the people you swore to: the fallen crossed out, the one you
+## are lit and edged white with its health under it, the ones still to come whole; the warriors left and the clock to its
+## right. A touch screen has its pause and map buttons there: a small square for each warrior and the clock in the panel's
+## foot (in a narrow one, a phone held upright, in words)
+func _lone(ci, s: Vector2, c: Vector2, touch: bool, H: Dictionary, x0: float, y0: float, w: float, hh: float) -> void:
 	var fm: Font = h.m.f_mono; var fb: Font = h.m.f_bold; var ft: Font = h.m.f_title
 	var B: Dictionary = H.get("boss", {})
 	if not B.is_empty():
@@ -355,28 +358,35 @@ func _swap(ci, s: Vector2, c: Vector2, _rm: Realm, H: Dictionary, x0: float, y0:
 		ci.draw_rect(Rect2(bx, y0 + 36, bw, 11), Hud.LINE, false, 1.0)
 		h._t(ci, fm, "%d%%" % ceili(float(B.q) * 100.0), bx + bw - 4, y0 + 35, 10, Hud.INK, "right", false)
 	else:
-		h._t(ci, ft, "은빛 경계림 · 교대 모드", c.x, y0 + 20, 18, Hud.INK, "center")
-	h._t(ci, fm, str(H.get("sub", "")), c.x, y0 + hh - 17, 11, Hud.SODIUM, "center", false)
-	var ps: Array = H.party
+		h._t(ci, ft, str(H.place) + " · " + str(Races.R[H.race].name), c.x, y0 + 20, 18, Hud.INK, "center", false)
+	var many := int(H.of) > 1; var ps: Array = H.men if many else []; var col := Color(str(Races.R[H.race].col)); var fy := y0 + hh - 17.0
+	h._t(ci, fm, ("전사 %d · " % int(H.lives) if touch and many and w < 300.0 else "") + str(H.get("sub", "")), c.x, fy, 11, Hud.SODIUM, "center", false)
+	if touch:
+		if w < 300.0: return
+		var px := x0 + 12.0
+		if many: px += h._t(ci, fm, "전사", px, fy, 11, Hud.STEEL, "left", false) + 6.0
+		for k in ps.size():
+			var pr := Rect2(px + k * 13.0, fy + 2.0, 10, 10); var on: bool = ps[k].me; var up: bool = ps[k].alive
+			ci.draw_rect(pr, Color(col, (1.0 if on else 0.45) if up else 0.08)); ci.draw_rect(pr, Color.WHITE if on else Color(col, 0.8 if up else 0.3), false, 1.0)
+			if not up: ci.draw_line(pr.position + Vector2(2, 2), pr.end - Vector2(2, 2), Hud.ALARM, 1.5); ci.draw_line(pr.position + Vector2(8, 2), pr.position + Vector2(2, 8), Hud.ALARM, 1.5)
+		h._t(ci, fm, Store.fmt_time(float(H.clock)), x0 + w - 12.0, fy, 11, Hud.STEEL, "right", false)
+		return
 	for k in ps.size():
 		var q: Dictionary = ps[k]; var bx := x0 - 8.0 - (ps.size() - k) * 30.0
 		if bx < 4.0: continue
-		var col := Color(str(Races.R[q.race].col)); var r := Rect2(bx, y0, 26, 26); var on: bool = q.me; var up: bool = q.alive
+		var r := Rect2(bx, y0, 26, 26); var on: bool = q.me; var up: bool = q.alive
 		ci.draw_rect(r, Color(col, (0.85 if on else 0.3) if up else 0.1)); ci.draw_rect(r, Color.WHITE if on else Color(col, 0.7 if up else 0.3), false, 2.0 if on else 1.0)
-		h._t(ci, fb, str(INITIAL[q.race]), bx + 13, y0 + 4, 13, Hud.NIGHT if on else (Hud.INK if up else Hud.STEEL), "center", false)
-		h._t(ci, fm, str(k + 1), bx + 2, y0 - 1, 9, Hud.NIGHT if on else Hud.STEEL, "left", false)
-		if up:   # its own health: the one you are bright, the others as they were left
+		h._t(ci, fb, str(INITIAL[H.race]), bx + 13, y0 + 4, 13, Hud.NIGHT if on else (Hud.INK if up else Hud.STEEL), "center", false)
+		if up:   # its health: the one you are as it is, the ones to come whole
 			ci.draw_rect(Rect2(bx, y0 + 28, 26, 4), Color(1, 1, 1, 0.12)); ci.draw_rect(Rect2(bx, y0 + 28, 26.0 * float(q.q), 4), Hud.VITAL if on else BLUE)
 			h._t(ci, fm, str(ceili(float(q.get("hp", 0.0)))), bx + 13, y0 + 33, 9, Hud.INK if on else Hud.STEEL, "center", false)
-			if not on and float(q.wait) > 0.0: ci.draw_rect(Rect2(bx, y0, 26, 26.0 * clampf(float(q.wait) / ModeSwap.SWAP_CD, 0.0, 1.0)), Color(0, 0, 0, 0.45))
 		else:   # fallen: out for good
 			ci.draw_line(Vector2(bx + 5, y0 + 5), Vector2(bx + 21, y0 + 21), Hud.ALARM, 2.0); ci.draw_line(Vector2(bx + 21, y0 + 5), Vector2(bx + 5, y0 + 21), Hud.ALARM, 2.0)
-		if on and bool(q.ult): ci.draw_circle(Vector2(bx + 22, y0 + 4), 2.8, GOLD)
 	var rx := x0 + w + 8.0
 	if rx + 64.0 < s.x:
-		h._panel(ci, Rect2(rx, y0, 64, 40)); h._t(ci, fm, "교대", rx + 32, y0 + 3, 10, Hud.STEEL, "center", false)
-		h._t(ci, fb, "Tab", rx + 32, y0 + 16, 14, Hud.INK, "center", false)
-		h._t(ci, fm, Store.fmt_time(float(H.clock)), rx + 32, y0 + 44, 11, Hud.STEEL, "center", false)
+		h._panel(ci, Rect2(rx, y0, 64, 40)); h._t(ci, fm, "전사" if many else "시간", rx + 32, y0 + 3, 10, Hud.STEEL, "center", false)
+		h._t(ci, fb, "×%d" % int(H.lives) if many else Store.fmt_time(float(H.clock)), rx + 32, y0 + 16, 15 if many else 14, Hud.ALARM if many and int(H.lives) <= 1 else Hud.INK, "center", false)
+		if many: h._t(ci, fm, Store.fmt_time(float(H.clock)), rx + 32, y0 + 44, 11, Hud.STEEL, "center", false)
 
 # ---------------- how you fell (the siege, 1.43.2) ----------------
 ## whether the card of how you fell is up: you are down in a match that shows it (the siege) and it has something to say
@@ -438,7 +448,8 @@ func _who_col(q: Dictionary) -> Color:
 ## a line under the crosshair: what the match wants of you now
 func prompt(rm: Realm, f: Realm.Fighter, touch: bool) -> String:
 	var md := rm.mode; var H := md.hud()
-	if not f.alive and md is ModeRaid: return "쓰러짐 · " + md.down_line(f).replace("Tab", "교대 버튼" if touch else "Tab")
+	if not f.alive and md is ModeRaid: return ("" if rm.watched != null else "쓰러짐 · ") + md.down_line(f).replace("Tab", "관전 버튼" if touch else "Tab")
+	if not f.alive and md is ModeLone: return ""   # (the game's own screens say it: the continue, or the end)
 	if not f.alive: return "쓰러짐 · %d초 뒤 본진 마법진에서 다시 일어납니다" % ceili(f.back_t)
 	if md.phase == "prep": return "준비 시간 · " + ("제단 버튼" if touch else "B 키") + "로 룬 제단을 엽니다"
 	if f.cast_t > 0.0: return "포효!"

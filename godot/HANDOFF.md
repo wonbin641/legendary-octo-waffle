@@ -7,7 +7,7 @@
 ## 0 · meta
 
 ```yaml
-version: 1.100.1                 # godot/export_presets.cfg (version/name, file_version, product_version "1.100.1.0"), godot/project.godot (config/version); 이 파일을 쓴 때는 1.92.0
+version: 1.101.0                 # godot/export_presets.cfg (version/name, file_version, product_version "1.101.0.0"), godot/project.godot (config/version); 이 파일을 쓴 때는 1.92.0
 bump: {feature: minor, fix: patch}
 head: "main == demon-maps (ebb2a71 다음의 이 파일 커밋)"
 session_from:
@@ -29,7 +29,7 @@ live:
     title: "Yarr 07 Godot"
     slug: 91540e1a-2863-4929-bd3d-66d61eaccad8
     read: public                 # 올릴 때 shared_live=public, artifact_title="Yarr 07 Godot"
-    version_at_handoff: 1798047500-aeac   # 1.100.1 (1.100.0 은 1798045340-f358, 1.99.1 은 1798040496-2190, 1.99.0 은 1798027994-c0e8, 1.98.0 은 1798013473-fed2, 1.97.0 은 1797991535-0e0b, 1.96.0 은 1797966784-d6d2, 1.95.1 은 1797960636-e68d, 1.95.0 은 1797958895-a323, 1.94.0 은 1797942702-9f19, 1.93.0 은 1797937718-b18f, B 가 넘길 때는 1797913328-8f05, 1.92.0); 올리기 전 list_files 로 지금 판 확인
+    version_at_handoff: 1798052607-3446   # 1.101.0 (1.100.1 은 1798047500-aeac, 1.100.0 은 1798045340-f358, 1.99.1 은 1798040496-2190, 1.99.0 은 1798027994-c0e8, 1.98.0 은 1798013473-fed2, 1.97.0 은 1797991535-0e0b, 1.96.0 은 1797966784-d6d2, 1.95.1 은 1797960636-e68d, 1.95.0 은 1797958895-a323, 1.94.0 은 1797942702-9f19, 1.93.0 은 1797937718-b18f, B 가 넘길 때는 1797913328-8f05, 1.92.0); 올리기 전 list_files 로 지금 판 확인
     url: https://claude.ai/artifact/JwrYiMwk3xpzqHehckcnXq
   apk: "1.81.0 에서 멈춤 (PC 전용 정책; 지우지 않음)"
 ```
@@ -258,10 +258,10 @@ gaps: ["주방·욕실 장치 소리는 모두 다시 쓴 것 (주방의 싱크�
 version_rule:                     # CLAUDE.md '어떤 시험을 돌릴지'
   "1.93.0 ~ 1.99.x": 관련 시험만
   "1.100.0": "대규모 (평소 시험 모두, 웹·계정까지) — 바로 전 판이 대규모였으면 관련만"
-  "1.120.0": "대규모 + 최종 (final.tscn, final_aim.tscn, final_touch.tscn)"
+  "1.120.0": "대규모 + 최종 (final.tscn, final_aim.tscn, final_touch.tscn, final_fight.tscn)"
   owner_says: "'최종 테스트 돌려' 이면 언제든"
-  last_large: 1.100.0               # 1.91.0 ~ 1.99.1 은 관련 시험만; 1.100.0 이 대규모라 1.100.x 다음 판이 바로 나오면 관련만
-recommend_final: "1.92.0 이 최종 검사 둘의 기대값을 바꿈 (run.gd:600 스테이지 19 / 할 수 있는 18, :607 STAGE_ORDER.slice(14) == [10,11,12,13,16]); 최종 시험에서는 아직 안 돌림 (1.93.0 ~ 1.99.0 도 관련 시험만; 1.99.0 은 얼룩말의 최종 검사 하나를 지우고 둘의 읽는 곳을 바꿈; 1.100.0 은 대규모지만 30의 배수가 아니라 최종은 안 돌림). 1.93.0 의 6줄, 1.95.0 의 31줄, 1.96.0 의 2줄, 1.99.0 의 30줄, 1.99.1 의 2줄, 1.100.0 의 36줄은 최종 시험으로 옮긴 뒤 아직 거기서 안 돌았음. 주인은 1.100.0 전에 돌릴지 묻자 \"나중에\"라고 했음 (C-11): 다음은 1.120.0, 또는 주인이 말할 때"
+  last_large: 1.100.0               # 1.91.0 ~ 1.99.1 은 관련 시험만; 1.100.0 이 대규모; 1.100.1 과 1.101.0 은 관련만
+recommend_final: "1.92.0 이 최종 검사 둘의 기대값을 바꿈 (run.gd:600 스테이지 19 / 할 수 있는 18, :607 STAGE_ORDER.slice(14) == [10,11,12,13,16]); 최종 시험에서는 아직 안 돌림 (1.93.0 ~ 1.99.0 도 관련 시험만; 1.99.0 은 얼룩말의 최종 검사 하나를 지우고 둘의 읽는 곳을 바꿈; 1.100.0 은 대규모지만 30의 배수가 아니라 최종은 안 돌림). 1.93.0 의 6줄, 1.95.0 의 31줄, 1.96.0 의 2줄, 1.99.0 의 30줄, 1.99.1 의 2줄, 1.100.0 의 36줄, 1.100.1 의 7줄, 1.101.0 의 21줄은 최종 시험으로 옮긴 뒤 아직 거기서 안 돌았음. 1.101.0 은 스테이지 6 의 법칙으로 최종 검사 18곳 (run 14, touch 4) 을 평소 검사로 다시 쓰고, 그 밖의 스테이지 6 최종 검사와 적 도감의 장수 (67 → 77) 의 기대값을 바꿈 (godot/tests/final/README.md '1.101.0'). 주인은 1.100.0 전에 돌릴지 묻자 \"나중에\"라고 했음 (C-11): 다음은 1.120.0, 또는 주인이 말할 때"
 counts_1_92_0: {run: 366, aim: 42, aim_fplus: 5, touch: 15, web_sound: 33, final_run: 1296, final_aim: 9, final_touch: 24}
 counts_1_93_0: {run: 375, aim: 44, touch: 17, final_run: 1302}   # 기록과 순위 run 15 · aim 2 · touch 2 더함, run 6 을 최종으로
 counts_1_94_0: {run: 391, web_sound: 40, final_run: 1302}   # 스테이지 2 음악 run 16 · fight 2 에 1 · web_sound 7 더함; run 은 통째로 돌림 (391, 159 s)
@@ -272,11 +272,12 @@ counts_1_97_0: {run: 402, aim: 47, touch: 19, web_sound: 48, final_run: 1335}   
 counts_1_98_0: {run: 417, aim: 47, touch: 19, web_sound: 48, final_run: 1335}   # 스테이지 3 의 코뿔소 run 14 (rhino) 와 하늘 run 1 (sky) 더함; 관련 묶음만 돌림 (417 은 셈으로 낸 수)
 counts_1_99_0: {run: 410, aim: 47, touch: 19, web_sound: 48, final_run: 1364}   # 스테이지 3 의 얼룩말 run 13 (zebra), 동물의 피 run 9 (blood), 코뿔소의 걸음 run 1 (rhino) 더함, 예전 얼룩말의 모양을 보던 최종 1 지움, 50번을 채운 30 (1.77.1 의 화염방사기 1, 1.78.0 의 4-1, 1.80.0 의 코인 등) 을 최종으로 옮김; run 은 통째로 돌림 (410, 12월 23일)
 counts_1_99_1: {run: 410, aim: 48, touch: 19, web_sound: 48, final_run: 1366}   # 하늘과 3-1 의 먼 산 run 2 (sky) · aim 1 (sky; vulkan 으로도 따로) 더함, run 2 (roomlook 1, coin 1) 를 최종으로 옮김; run 과 aim 을 통째로 돌림 (aim 719 s, LIMIT_S 900)
+counts_1_101_0: {run: 486, aim: 53, touch: 25, fight: 64, final_run: 1416, final_touch: 20, final_fight: 2}   # 관련 시험만이지만 두 브랜치가 거의 모든 곳을 건드려 run·fight·aim·touch 를 통째로 돌림. 주방 적 run 55 (kfoes; 합치며 더한 바람걸음 2 까지), 스테이지 6 의 법칙 run 39 (law) + 다시 쓴 12 · aim 3 · fight 의 lonekeys·law 더함, 50번을 채운 run 21 (zombie 13, accounts 5, living 3) 과 fight 2 (flame, sling) 를 최종으로 옮기고 fight 의 최종 모드를 만듦
 counts_1_100_1: {run: 400, final_run: 1409}   # 관련 시험만 (바로 전 1.100.0 이 대규모): run 통째 (설치 파일의 주소 검사 1 더함, 50번을 채운 거실 적 1 과 ultra 6 을 최종으로 옮김) · web_myzak 18 · 스모크
 counts_1_100_0: {run: 406, aim: 50, touch: 19, fight: 62, web_sound: 51, final_run: 1402}   # 대규모 시험. 드론 A run 18 (drone) · aim 2 (drone; vulkan 으로도 따로) · web_sound 3, 할아버지 조직원 run 14 (elder) 더함, 50번을 채운 run 36 (living 29, ultra 6, 30cm 자 1) 을 최종으로 옮김; aim 은 평소 시험과 나란히 돌려 877 s, touch 는 Vulkan 의 시험과 나란히 871 s: 둘 다 LIMIT_S 900 에 거의 닿으니 다음 대규모 시험에서는 창 시험을 하나씩만 돌리거나 한도를 올릴 것
 ledger: "godot/tests/final/ledger.json: 시험이 바꾸면 그 작업 커밋에 넣음; python3 tools/final_tests.py (50번+ 무실패면 move)"
 by_area:
-  kitchen: ["run.tscn -- --only=kitchen (22)", 'fight.tscn -- --one="fight 17" (봇 4+)', 'fight.tscn -- --one="sink" (싱크대의 물보라와 소리, 씨리얼; 1.97.0)', "aim.tscn -- --only=toy (compat), --only=fplus (vulkan)", "모양 바꾸면 빛 굽기 --kitchen"]
+  kitchen: ["run.tscn -- --only=kitchen (22)", "run.tscn -- --only=kfoes (55, 45 s; 1.101.0; 적 열 종: 적만 바꾸면 이것만)", 'fight.tscn -- --one="fight 17" (봇 4+)', 'fight.tscn -- --one="sink" (싱크대의 물보라와 소리, 씨리얼; 1.97.0)', "aim.tscn -- --only=toy (compat), --only=fplus (vulkan)", "모양 바꾸면 빛 굽기 --kitchen"]
   bath: ["run.tscn -- --only=bath (20)", 'fight 19 (3+)', "aim toy / fplus", "모양 바꾸면 --bathroom", "작전 판 칸 바꾸면 --only=bath,kitchen"]
   living: ["run.tscn -- --only=living (55; lscreens / lmusic / lfoes)", 'fight 20 (3+)', "living_bots.tscn (~3 min; 적 수치·배치)", "aim toy / fplus", "모양 바꾸면 --living",
            "음악: python3 tools/check_living_music.py + node godot/tests/web_sound.js"]
@@ -288,18 +289,19 @@ by_area:
   sky: ["run.tscn -- --only=sky (3, 15 s; 1.98.0, 1.99.1)", "aim.tscn -- --only=sky 를 opengl3 와 vulkan 둘 다로 (1, 2~3 min; 1.99.1)", "안개·그늘·반투명한 것의 셰이더 (gfx.gd FOG_SHADER·SHOWN_GLSL·SKY_BACK, aoview.gd) 나 World.FAR 를 바꿀 때도", "Forward+ 의 연기만: aim.tscn -- --only=fplus --room=smoke"]
   drone: ["run.tscn -- --only=drone (18, 25 s; 1.100.0; 스테이지 4-1·4-2 의 드론 A)", "aim.tscn -- --only=drone 을 opengl3 와 vulkan 둘 다로 (2, 20~50 s)", 'fight 4', "소리를 바꾸면 node godot/tests/web_sound.js", "모양·칠을 바꾸면 tools/drone/build.sh (사진 없이도 됨)"]
   elder: ["run.tscn -- --only=elder (14, 15 s; 1.100.0; 스테이지 1 의 100명 가운데 24명)", 'fight 1', 'third 1', "모양·칠을 바꾸면 tools/elder/build.sh (주인의 그림 셋과 MakeHuman 의 자료 필요)", "스테이지 1 에 미리 준비하는 것은 할아버지 것뿐 (run.gd _bare): 새 모델을 더하면 rhino·zebra·drone 의 '미리 준비' 검사도 봄"]
+  law: ["run.tscn -- --only=law (39, 50 s; 1.101.0; 스테이지 6 의 법칙·바람걸음·천리안 조준경)", 'fight.tscn 의 "lonekeys" "raidkeys" "fight 10" "fight 16" "law"', "aim.tscn -- --only=law (opengl3), --rendering-driver vulkan … --only=law --fplus", "touch.tscn -- --only=realm, --only=law", "저장의 law 를 바꾸면 accounts,records 와 server 의 game.test.mjs", "적의 공격을 새로 만들면 Player.slip 을 먼저 물음 (LivingFoes.hit_you 가 false 면 딸린 것도 하나도 없게): README '바람걸음'"]
   view3: ["run.tscn -- --only=view3 (18; 1.95.1)", 'fight.tscn --one="view3 camera" / "view3 hands" / "view3 keys" / "view3 places" / "third 1" "third 2" "third 4" "third 9"', "aim.tscn -- --only=view3 (3)", "touch.tscn -- --only=view3 (2)",
           "총·장난감 총의 모양이나 재장전을 바꾸면 'view3 hands' (손이 총에 붙어 있는지)"]
   room5_look: "run.tscn -- --only=roomlook,toyroom; aim --only=toy"
   march_music: "검사는 run.gd _music() (6403줄부터, Main.music_for 와 Music 상태) — 전용 --only 묶음 없음 → run.tscn 전체 (3 min) 또는 _only 에 묶음을 새로; node godot/tests/web_sound.js 도"
   screen_text: "run.tscn -- --only=font; 스테이지 5 손글씨 글꼴에 없는 글자면 tools/make_toy_font.py"
   always: "build/linux/Yarr07.x86_64 --headless -- --smoke → 'smoke: ok' (스테이지마다 2초씩; 내놓는 판을 export 한 뒤)"
-only_groups: [accounts, font, ladder, toyroom, skill, toyorder, noshop, steady, pal, coin, coinshop, coinlog, records, roomlook, ultra, zombie, replay, steps, kitchen, bath, living, lscreens, lmusic, lfoes, zmusic, smusic, view3, rhino, sky, zebra, blood, drone, elder, release]   # noshop 은 1.93.0 부터 최종 시험에만: final.tscn -- --only=noshop; records 와 view3 는 run·touch·aim 에 (1.93.0, 1.95.0); sky 와 drone 은 run 과 aim 에 (1.99.1, 1.100.0; aim 의 것은 opengl3 와 vulkan 둘 다로)
+only_groups: [accounts, font, ladder, toyroom, skill, toyorder, noshop, steady, pal, coin, coinshop, coinlog, records, roomlook, ultra, zombie, replay, steps, kitchen, kfoes, bath, living, lscreens, lmusic, lfoes, zmusic, smusic, view3, rhino, sky, zebra, blood, drone, elder, release, law]   # noshop 은 1.93.0 부터 최종 시험에만: final.tscn -- --only=noshop; records 와 view3 는 run·touch·aim 에 (1.93.0, 1.95.0); sky 와 drone 은 run 과 aim 에 (1.99.1, 1.100.0; aim 의 것은 opengl3 와 vulkan 둘 다로)
 glare_one_room: "aim.tscn -- --only=toy|fplus --room=kitchen|bath|living (1.97.0; fplus 는 방마다 2분쯤, 셋 모두면 10분 넘게); 연기만은 fplus --room=smoke (1.99.1)"
 glare_rule: "거의 흰 픽셀 (밝기 > 0.92) 화면 3% 미만, 두 렌더러 모두; 평균 밝기 하한 MEAN_*; 칠·플라스틱은 *Art.WHITE_CAP / RoomKit.cap"
 times_min: {run_full: 6, final: 4, aim_full: 13, touch_full: 7, web_sound: 6, living_bots: 7}   # 1.100.0 에 다른 시험과 나란히 돌려 잰 것 (final 은 1.90.0)
-sizes_1_100_1: {setup_exe: 80601728, index_pck: 58335808, myzak_zip: 65233229, artifact_MiB: 62.4}   # 1.100.0 은 80602124 (릴리스의 것), 58335776, 65233274; 1.99.1 은 71280373, 48652700, 55789761
-sizes_limit: "GitHub 은 파일 하나가 100 MiB(104,857,600) 를 넘으면 push 를 거절함; 아티팩트는 한 번에 64 MiB 까지 (넘으면 바뀌지 않은 engine.wasm 을 빼거나 두 번에 나눠 올림); 마이작 ZIP 은 100 MB. 아직 안 합친 네 브랜치가 더하는 것은 stage-final 11.5, stage5 4.0, claude/focused-cannon-ue6a4b 2.6, stage6-race 0.2 MB 쯤 (12월 23일에 잼): 다 합치면 Setup.exe 가 99 MB, index.pck 가 77 MB, 마이작 ZIP 이 84 MB 쯤. 저장소 전체는 5.2 GB (12월 23일, gh api repos/… .size; GitHub 의 권장은 5 GB 아래, 많아야 10 GB). 설치 파일과 마이작 ZIP 은 1.100.1 부터 저장소에 넣지 않으므로 (아래 releases) 내놓을 때마다 웹판(index.pck)만큼, 60 MB 쯤만 늘어남. Setup.exe 는 릴리스에 있으니 100 MiB 를 넘어도 됨 (릴리스의 파일은 2 GiB 까지); 이제 먼저 차는 것은 index.pck (push 의 100 MiB) 와 마이작 ZIP (100 MB)"
+sizes_1_101_0: {setup_exe: 81660197, index_pck: 59591500, myzak_zip: 66322535, artifact_MiB: 63.5}   # 1.100.1 은 80601728, 58335808, 65233229, 62.4; 1.100.0 은 80602124 (릴리스의 것), 58335776, 65233274; 1.99.1 은 71280373, 48652700, 55789761
+sizes_limit: "GitHub 은 파일 하나가 100 MiB(104,857,600) 를 넘으면 push 를 거절함; 아티팩트는 한 번에 64 MiB 까지 (넘으면 바뀌지 않은 engine.wasm 을 빼거나 두 번에 나눠 올림); 마이작 ZIP 은 100 MB. 아직 안 합친 네 브랜치가 더하는 것은 stage-final 5c4ea23 22.6, stage1 9b18a2d 5.0, stage4-drone-a bb72f59 4.3, claude/focused-cannon-ue6a4b fbfc269 0.8 MB 쯤 (12월 23일 18시 30분 UTC 의 커밋으로 셈; 아직 만드는 중; .res·.webp·.ogg 는 그대로, .wav 는 4분의 1 쯤이 pck 에 더해짐: 1.101.0 의 wav 3.65 MB 로 pck 가 1.26 MB 늚): 다 합치면 index.pck 가 92 MB, 마이작 ZIP 이 99 MB 쯤이라 둘 다 한도 (104.9 MB, 100 MB) 에 거의 닿음 → 그때는 큰 소리·모델을 줄이거나 웹판의 파일을 나눠야 함. 저장소 전체는 5.2 GB (12월 23일, gh api repos/… .size; GitHub 의 권장은 5 GB 아래, 많아야 10 GB). 설치 파일과 마이작 ZIP 은 1.100.1 부터 저장소에 넣지 않으므로 (아래 releases) 내놓을 때마다 웹판(index.pck)만큼, 60 MB 쯤만 늘어남. Setup.exe 는 릴리스에 있으니 100 MiB 를 넘어도 됨 (릴리스의 파일은 2 GiB 까지); 이제 먼저 차는 것은 index.pck (push 의 100 MiB) 와 마이작 ZIP (100 MB)"
 ```
 
 ```yaml
@@ -307,7 +309,7 @@ releases:   # 1.100.1 부터 (주인의 말 C-14 '릴리스로 옮기기', C-15 
   what: "Yarr07-Setup.exe 와 Yarr07-myzak.zip 은 GitHub Releases v<버전> 에만; 저장소의 download/ 에는 그 이름의 폴더(옛 주소로 온 사람을 보내는 쪽)만"
   why_actions: "클라우드 세션은 릴리스를 만들거나 고칠 수 없음 (gh api -X POST repos/…/releases 가 403 'Creating, editing, or deleting releases is not permitted for this session type'). 보고 받는 것(GET)은 됨"
   how: "main 에 새 version/name 이 올라오면 .github/workflows/release.yml → tools/release/release.sh new·engine·build·check·publish; 시험한 파일(tools/release/sha256.txt)과 바이트까지 같을 때만 냄"
-  same_bytes: "music/*.import 61개를 저장소에 (Godot 가 넣는 uid 난수); main.tscn 의 노드에 unique_id (없으면 내보낼 때마다 난수); SOURCE_DATE_EPOCH = notes.md 첫 줄의 날짜; tools/windows_icon.ico. 새 곡은 .import 도 커밋"
+  same_bytes: "music/*.import 61개를 저장소에 (그 안의 uid 는 처음 들여온 때의 내용으로 정해지고 곡을 다시 만들어도 그대로라 폴더마다 다름); main.tscn 의 노드에 unique_id (없으면 내보낼 때마다 난수); SOURCE_DATE_EPOCH = notes.md 첫 줄의 날짜; tools/windows_icon.ico. 새 곡은 .import 도 커밋. 1.101.0 부터 fonts/*.import 8개도 저장소에 (글자를 더한 글꼴은 여기서는 옛 uid, 새 폴더에서는 새 uid 라 1.101.0 의 첫 실행이 멈췄음), 나머지 .import 와 godot/.godot 은 build_godot.sh 가 지우고 새로 들여옴 (그동안 시험을 돌리지 않음)"
   look: "tools/release/release.sh status; 안 나왔으면 gh api repos/wonbin641/legendary-octo-waffle/actions/runs/<id>/jobs 와 그 기록"
 ```
 
@@ -382,11 +384,19 @@ skills: ["game-detail-bar (SKILL.md 59 KB, 무거움)", "game-asset-pipeline"]
   state: done
   code: {drone: "droneart.gd (모습·몸짓·부서지기), droneboom.gd (이펙트), robots.gd, snd.gd (HUM)", elder: "elderart.gd, elderbones.gd, game.gd (어느 초소: ElderArt.is_him), enemies.gd (Foe.elder·el)", make: "tools/drone/, tools/elder/, tools/make_drone_sounds.py"}
   known_weak: ["그래픽 카드 없이 잰 프레임: 드론 열둘 148 → 181 ms, 할아버지 24명 187 → 270 ms (웹 렌더러; 두 세션이 잼)", "할아버지의 흰 신발이 가로등 아래 눈 위에서 거의 안 보임", "드론 소리는 사람 귀로 못 들어 봄"]
-  next: "아직 안 합친 브랜치 넷은 만드는 중 (C-ㄴ stage-final, C-ㄷ stage6-race, C-ㄹ stage5, C-ㅂ claude/focused-cannon-ue6a4b): 주인이 합치라고 할 때 하나씩; 크기 한도는 sizes_limit"
+  next: "C-ㄷ stage6-race 와 C-ㄹ stage5 는 1.101.0 에 합침 (아래)"
 - id: releases_1_100_1
   what: "C-14·C-15 로 한 일: 설치 파일과 마이작 ZIP 을 저장소에서 GitHub Releases 로 옮기고, 새 버전마다 GitHub Actions 가 만들어 올리게 함 (README '릴리스', 위의 releases)"
   state: done
   next: "합칠 브랜치에 새 곡이 있으면 godot/music/*.import 도 커밋됐는지 봄 (없으면 GitHub 이 만든 것이 시험한 것과 달라 릴리스가 멈춤)"
+- id: kitchen_foes_and_law_1_101_0
+  what: "C-16 (주인의 말 \"오케이 지금 완료된 세션2개 합쳐\") 으로 한 일: C-ㄹ 의 주방 적 열 종 (5-1 의 100개 모두) 과 C-ㄷ 의 스테이지 6 의 법칙 (종족 하나로 끝까지, 단독 모드, 엘프의 바람걸음과 천리안 조준경) 을 합침 (README '처음 나오는 적 열 종', '스테이지 6의 법칙')"
+  state: done
+  code: {kitchen: "kitchen_foes.gd (공통 틀·배치), kitchen/kk_*.gd (종류마다 규칙), kitchen/*_art.gd (모습), kitchen_shots.gd, kitchen_haze.gd, kitchen_break.gd, king_bar.gd", law: "law.gd (규칙·REWARD), lawui.gd, racestage.gd, mode_lone.gd, farscope.gd·farart.gd·farstage.gd, player.gd (slip)"}
+  met: "둘이 만난 곳: 바람걸음으로 피한 주방 적의 공격이 밀어냄·젖음·대왕의 비웃음을 남기던 것 → KitchenFoes.hit_you 가 피했는지 알려 주고 스무 가지가 모두 물음 (kfoes 의 끝 둘). 그리고 가까이 깨어 있는 장난감이 적으면 하나씩 부르는 새 규칙이 시험이 방 밖 (500, 0, 500) 으로 치운 것까지 깨워 돌아오게 하던 것 → 250 m 안의 것만 부름 (_press; 방 안은 그대로)"
+  known_weak: ["사람이 해 보지 않음 (둘 다)", "새 주방은 잘 피하는 사람에게 예전보다 조금 쉬움", "천리안 조준경을 진짜 그래픽 카드로는 못 봄", "스테이지 6 의 최종 검사 여럿이 바뀌었는데 최종 시험은 아직 안 돌림"]
+  owner_decides: "드워프·오크·악마로 끝까지 깬 보상 (law.gd 의 REWARD; 지금은 '보상은 아직 준비 중입니다', 먼저 깬 사람은 그날 받음)"
+  next: "아직 안 합친 브랜치 넷은 만드는 중 (12월 23일 18시 UTC: C-ㄱ stage4-drone-a 여왕벌 드론, C-ㄴ stage-final, C-ㅁ stage1 1-2 의 광선검, C-ㅂ claude/focused-cannon-ue6a4b 2-1): 주인이 합치라고 할 때 하나씩; C-ㅂ 은 C-ㄷ 과 겹치는 곳이 많음; 크기 한도는 sizes_limit"
 - id: readme_phase_wording
   what: "README:73 '주방처럼 2단계(BathArt, 모습 100%)까지 했습니다' 와 :65 / :80 '2단계의 방법' ↔ B-87 답 '넷 다 1단계'"
   state: "주인에게 고칠지 물었음 (B-87 끝), 답 없음 → 답이 오면 고침"

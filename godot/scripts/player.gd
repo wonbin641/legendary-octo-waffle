@@ -46,6 +46,10 @@ func hit_kick(from: Vector3, dmg: float) -> void:
 	d = d.normalized(); var right := Vector3(cos(yaw), 0.0, -sin(yaw)); var fwd := Vector3(-sin(yaw), 0.0, -cos(yaw))
 	var k := clampf(0.35 + dmg / 40.0, 0.35, 1.0) * calm_k
 	kick_v += Vector3(fwd.dot(d) * 0.3, 0.0, right.dot(d) * 0.8) * k
+## an attack slipped (바람걸음: slip): a light lean out of its way, to one side and then to the other
+var _lean_to := 1.0
+func slip_lean() -> void:
+	_lean_to = -_lean_to; kick_v.z += _lean_to * 0.42 * calm_k
 ## a zoom punch: the angle of view thrown out (k > 0, a blast) or in (k < 0, a great foe falling) and sprung back
 func punch(k: float) -> void:
 	fov_v += 55.0 * k * calm_k
@@ -68,7 +72,13 @@ var feel_v := Vector3.ZERO; var _feel_due := false
 func feel_view(cam: Camera3D) -> void:
 	if not _feel_due or cam == null: return
 	_feel_due = false
-	cam.position += Vector3(cos(yaw) * feel_v.y, feel_v.x, -sin(yaw) * feel_v.y); cam.rotation.z += feel_v.z
+	cam.position += Vector3(cos(yaw) * feel_v.y, feel_v.x, -sin(yaw) * feel_v.y) * steady
+	if steady >= 1.0: cam.rotation.z += feel_v.z   # (not through the elf's scope: the way it looks is kept finer than a rotation read back would leave it, _turn)
+
+## the camera turned: as its rotation, or, through the elf's scope, worked out in full (FarScope.turned)
+func _turn(cam: Camera3D, p: float, y: float, r: float) -> void:
+	if steady < 1.0: cam.basis = FarScope.turned(p, y, r)
+	else: cam.rotation = Vector3(p, y, r)
 var jump_buf := 0.0
 
 # what the input code sets each frame
@@ -84,6 +94,7 @@ var move_mul := 1.0    # the weapon in hand (WEAPONS[..].moveMul)
 var ads := 0.0         # 0 at the hip .. 1 aiming down the sights
 var ads_slow := 1.0    # walking speed while aiming (0.6, or 0.4 through a scope)
 var sens_mul := 1.0    # the mouse is slower while aiming
+var steady := 1.0      # looking through the elf's scope the step's bob, a landing's dip and the view's shake as much smaller as it magnifies (1.101.0, FarScope)
 var no_sprint := false # aiming, shooting or reloading: no running
 var hp := 1000.0
 const MAX_HP := 1000.0
@@ -105,10 +116,10 @@ var stun_t := 0.0       # knocked out by a charge: no moving, the view swims
 var no_hp := false      # the zombie village has no health at all: only bites and poison finish you, on a timer
 var since_hurt := 0.0
 var on_hurt: Callable = Callable()
-var realm_hurt: Callable = Callable()   # (6-1's swap mode: a blow of the wood's on you, for your fighter: ModeSwap)
+var realm_hurt: Callable = Callable()   # (stage 6 on your own: a blow of the stage's on you, for your fighter: ModeLone)
 var on_step: Callable = Callable()
 var on_print: Callable = Callable()   # (1.85.0) a foot comes down: twice to each step's sound (main lays stage 1's boot prints, BootPrints)
-var on_sneeze: Callable = Callable()   # (다음 버전) pepper up your nose in 5-1's kitchen (KitchenHaze.sneeze; the HUD's "에취!")
+var on_sneeze: Callable = Callable()   # (1.101.0) pepper up your nose in 5-1's kitchen (KitchenHaze.sneeze; the HUD's "에취!")
 
 var jump_mul := 1.0     # a mattress gives a little more
 var slow_mul := 1.0     # thumbtacks underfoot
@@ -153,13 +164,30 @@ var jet_last_tap := -9.0
 var in_up := false
 var in_down := false
 
-## dmg from a point; zone: 'head' (shots to the head, overhead blows), 'body' (everything else that hits you), 'fire' (flames)
-func hurt(dmg: float, from: Vector3, zone := "body") -> void:
+## (1.101.0, the owner's: "주인공이속10프로 회피율50프로") 바람걸음, what stage 6 finished as the elf leaves the 주인공 (Law.REWARD): a
+## tenth faster on their feet (update), and of what is thrown at them half is slipped: one throw of the coin to each attack
+## (a round, a cut, a bite, a charge, a blast of theirs) as it lands, and a slipped one does nothing at all: no harm, none of
+## what comes with it (a wound, a stun, a shove, a poison), the helmet and the vest unspent. Not for what is nobody's attack: a
+## fall, what burns or lies underfoot, a trap stepped on, your own blasts (hurt's zones and its `sure`). Nothing is drawn from the
+## game's random numbers unless it is yours, so every other fight goes as it always has. true: slipped
+var on_slip: Callable = Callable()   # (from): seen and heard (Main)
+func slip(from: Vector3) -> bool:
+	if realm or invuln > 0.0 or hp <= 0.0 or Store.god(): return false
+	var k := Law.dodge()
+	if k <= 0.0 or randf() >= k: return false
+	slip_lean()
+	if on_slip.is_valid(): on_slip.call(from)
+	return true
+
+## dmg from a point; zone: 'head' (shots to the head, overhead blows), 'body' (everything else that hits you), 'fire' (flames),
+## 'fall'. sure: not to be slipped (its caller has thrown for it already, or it is no attack: slip)
+func hurt(dmg: float, from: Vector3, zone := "body", sure := false) -> void:
 	if Store.god(): return   # invincibility: developer mode's, or (1.51.0) in a stage or mode won before
-	if realm:   # (Realm.hurt does its own sums; 6-1's swap mode: what the wood's elves do to you goes to your fighter)
+	if realm:   # (Realm.hurt does its own sums; on your own: what the stage's elves or demons do to you goes to your fighter)
 		if realm_hurt.is_valid() and invuln <= 0.0 and hp > 0.0: realm_hurt.call(dmg, from, zone)
 		return
 	if invuln > 0.0 or hp <= 0.0: return
+	if not sure and zone != "fire" and zone != "fall" and slip(from): return
 	if no_hp:
 		shake = maxf(shake, 0.2)
 		if on_hurt.is_valid(): on_hurt.call(20.0, from)
@@ -236,14 +264,14 @@ func update(dt: float, cam: Camera3D, time: float) -> void:
 			var sw0 := clampf(stun_t, 0.0, 1.0) if stunned else 0.0
 			randf_range(-1, 1); randf_range(-1, 1)   # (the shake's two numbers, drawn each frame until 1.74.0: still drawn, the fights' random numbers as they were)
 			feel_v = feel(dt, time, rs); _feel_due = true
-			cam.position = rider.ride_cam(dt); cam.rotation = Vector3(pitch + recoil_pitch * 0.5 - 0.12 * sw0, yaw, sin(time * 3.1) * 0.09 * sw0)
+			cam.position = rider.ride_cam(dt); _turn(cam, pitch + recoil_pitch * 0.5 - 0.12 * sw0, yaw, sin(time * 3.1) * 0.09 * sw0)
 		return
 	if toss_on: f = 0.0; sd = 0.0; jump_buf = 0.0
 	var m := sqrt(f * f + sd * sd)
 	if m > 1.0: f /= m; sd /= m
 	sprint_lock = maxf(0.0, sprint_lock - dt)
 	sprinting = in_run and f > 0.3 and sprint_lock <= 0.0 and not no_sprint
-	var speed := (8.2 if sprinting else 5.4) * move_mul * ads_slow * slow_mul * carry_mul
+	var speed := (8.2 if sprinting else 5.4) * move_mul * ads_slow * slow_mul * carry_mul * (1.0 if realm else Law.speed_mul())   # (바람걸음: Law.REWARD)
 	var sy := sin(yaw); var cy := cos(yaw)
 	var tx := (-sy * f + cy * sd) * speed; var tz := (-cy * f - sy * sd) * speed
 	if fear_t > 0.0 and not stunned and not toss_on: tx = fear_x * 8.2; tz = fear_z * 8.2; jump_buf = 0.0
@@ -300,11 +328,11 @@ func update(dt: float, cam: Camera3D, time: float) -> void:
 	if cam == null: return
 	var bob := absf(sin(step_phase)) * 0.045 * clampf(speed_xz / 6.0, 0.0, 1.3) * (1.0 - ads * 0.7) if grounded else 0.0
 	var sh := shake; shake *= exp(-dt * 7)
-	cam.position = Vector3(pos.x, pos.y + (0.45 if out else eye) - bob - land_dip, pos.z)   # (down: the view lies on the floor)
+	cam.position = Vector3(pos.x, pos.y + (0.45 if out else eye) - (bob + land_dip) * steady, pos.z)   # (down: the view lies on the floor)
 	var sw := clampf(stun_t, 0.0, 1.0) if stunned else 0.0   # knocked out: the view sags and swims
 	randf_range(-1, 1); randf_range(-1, 1)   # (the shake's two numbers, drawn each frame until 1.74.0: still drawn, the fights' random numbers as they were)
 	feel_v = feel(dt, time, sh); _feel_due = true
-	cam.rotation = Vector3(pitch + recoil_pitch * 0.5 + sin(time * 2.3) * 0.07 * sw - 0.12 * sw, yaw + sin(time * 1.7) * 0.05 * sw,
+	_turn(cam, pitch + recoil_pitch * 0.5 + sin(time * 2.3) * 0.07 * sw - 0.12 * sw, yaw + sin(time * 1.7) * 0.05 * sw,
 		sin(step_phase * 0.5) * 0.004 * clampf(speed_xz / 6.0, 0.0, 1.0) + sin(time * 3.1) * 0.09 * sw)
 
 ## floating (4-3 without gravity): moved only by your guns' kick (push) and by kicking off what you touch, drifting on, a little
@@ -348,4 +376,4 @@ func _float(dt: float, cam: Camera3D, time: float) -> void:
 	cam.position = Vector3(pos.x, pos.y + eye, pos.z)
 	randf_range(-1, 1); randf_range(-1, 1)   # (as update's)
 	feel_v = feel(dt, time, sh); _feel_due = true
-	cam.rotation = Vector3(pitch + recoil_pitch * 0.5, yaw, sin(time * 0.7) * 0.012)
+	_turn(cam, pitch + recoil_pitch * 0.5, yaw, sin(time * 0.7) * 0.012)

@@ -1,6 +1,6 @@
 class_name CandyArt
 extends RefCounted
-## The kitchen's candy dispenser soldiers (다음 버전): sixteen, each with another animal's head on a hinge at the back of its
+## The kitchen's candy dispenser soldiers (1.101.0): sixteen, each with another animal's head on a hinge at the back of its
 ## neck, a clear case with a tin soldier's gold trim, and in the case the candies it has left, pushed up by a spring: what
 ## you can count from outside. Its head's own middle is its hinge
 

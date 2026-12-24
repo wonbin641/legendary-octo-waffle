@@ -1,6 +1,6 @@
 class_name FruitArt
 extends RefCounted
-## The kitchen's velcro fruit (다음 버전): 28 toy fruit and vegetables, no two alike, each in two halves cut down the middle
+## The kitchen's velcro fruit (1.101.0): 28 toy fruit and vegetables, no two alike, each in two halves cut down the middle
 ## (x = 0), a cross face with an eye and half a mouth on each. A half's cut face is painted as the real one is (an apple's
 ## core, an orange's segments, a watermelon's seeds, an avocado's stone) with the round of velcro in its middle, hooks on
 ## the right half and loops on the left: so any right half goes with any left one. Round ones stand on their y, long ones

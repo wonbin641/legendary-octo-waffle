@@ -1,6 +1,6 @@
 class_name HangulArt
 extends RefCounted
-## The kitchen's Hangul fridge magnets (다음 버전): eight letters of chunky bright plastic, each its own colour, with a paler
+## The kitchen's Hangul fridge magnets (1.101.0): eight letters of chunky bright plastic, each its own colour, with a paler
 ## strip let into its strokes, two cross eyes and black magnets on its back. A letter is drawn about its own middle, 1.2 m
 ## each way, its front to +z
 

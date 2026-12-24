@@ -209,15 +209,18 @@ static func new_beat(e: Enemies.Foe) -> bool:
 	e.k.beat = b; return true
 
 # ---------------- what it does to you ----------------
-## it hits you: the damage (its own multiplier: a harder level's), and thrown back from `from` at kb m/s (and up)
-static func hit_you(e: Enemies.Foe, dmg: float, from: Vector3, kb := 0.0, zone := "body") -> void:
+## it hits you: the damage (its own multiplier: a harder level's), and thrown back from `from` at kb m/s (and up). false: you
+## slipped it (바람걸음, Player.slip), and what came at you goes on past you. sure: it has you already, and is not to be slipped
+static func hit_you(e: Enemies.Foe, dmg: float, from: Vector3, kb := 0.0, zone := "body", sure := false) -> bool:
 	var p := tf.player
-	if p == null or p.hp <= 0.0: return
-	p.hurt(dmg * e.dmg_mul, from, zone)
+	if p == null or p.hp <= 0.0: return true
+	if not sure and p.slip(from): return false
+	p.hurt(dmg * e.dmg_mul, from, zone, true)
 	if kb > 0.0 and not p.held and p.invuln <= 0.0:
 		var d := Vector3(p.pos.x - from.x, 0.0, p.pos.z - from.z)
 		d = d.normalized() if d.length() > 0.05 else Vector3(sin(e.yaw), 0.0, cos(e.yaw))
 		p.launch(d * kb + Vector3(0.0, KB_UP, 0.0))
+	return true
 ## whether you are within r of `at` on the floor plan, your height and h's overlapping (h: how tall the reach is)
 static func reaches(at: Vector3, r: float, h := 3.0) -> bool:
 	var p := tf.player; var d := Vector2(p.pos.x - at.x, p.pos.z - at.z).length()

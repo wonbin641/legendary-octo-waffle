@@ -1,6 +1,6 @@
 class_name SaucerArt
 extends RefCounted
-## The kitchen's washing-up saucers (다음 버전): a dinner plate, its pattern on its rim above and below (you see it from below),
+## The kitchen's washing-up saucers (1.101.0): a dinner plate, its pattern on its rim above and below (you see it from below),
 ## a ring of coloured lights round its foot, a clear mug upside down on it for a dome, and in the mug a pea from elsewhere
 ## at its stick. Ten plates, ten pilots. The saucer's own middle is its foot's
 

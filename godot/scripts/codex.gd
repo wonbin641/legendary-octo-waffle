@@ -41,6 +41,7 @@ static func guns() -> Array:
 	var out := []
 	for g: Dictionary in list:
 		var id: String = g.id; var w: Dictionary = g.w; var free := id == "pistol"; var owned: bool = (Store.save.owned as Array).has(id)
+		var far: bool = w.has("far")   # (천리안 조준경 on it, 1.101.0)
 		var rocket: bool = w.get("rocket", false); var grenade: bool = w.get("grenade", false)
 		var price := ("무료 · 총알 무한" if free else (("영구 소유" + (" (보물상자)" if Weapons.PRIZE.has(id) else "") if owned else "대여 " + Store.won(Weapons.rent(id))) + " · " + ("로켓 1발 " if rocket else "총알 100발 ") + Store.won(Weapons.AMMO100[id])))
 		var dmg := (num(w.dmg) + " × " + str(int(w.pellets)) + "발 = " + n(g.shot) + (" · %s m 안 ×%s" % [num(w.close[0]), num(w.close[2])] if w.has("close") else "")) if int(w.pellets) > 1 else (("직격 " + n(w.dmg) + " · 폭발 최대 " + n(w.splashDmg) + " (반경 " + num(w.splash) + " m)") if rocket
@@ -52,11 +53,11 @@ static func guns() -> Array:
 			["DPS", n(g.dps) + " · 재장전 포함 " + n(g.sus), sqrt(g.dps / top.dps)],
 			["탄창", n(w.mag) + "발 · 예비 " + ("무한" if float(w.reserve) == INF else n(w.reserve) + "발") + (" (최대 %s발)" % num(float(w.mag) + float(w.reserve)) if rocket else "")],
 			["재장전", f1(w.reload) + "초"],
-			["사거리", num(w.range) + " m" + ((" · %s~%s m에서 35%%까지 약해짐" % [num(fo[0]), num(fo[1])]) if fo != null else ""), float(w.range) / top.range],
+			["사거리", ("끝이 없음 (천리안 조준경으로 볼 때) · 보통 " if far else "") + num(w.range) + " m" + ((" · %s~%s m에서 35%%까지 약해짐" % [num(fo[0]), num(fo[1])]) if fo != null else ""), 1.0 if far else float(w.range) / top.range],
 			["이동속도", move]]
 		var s := Custom.setup(id)
 		if s.sight != "iron" or s.muzzle != "none" or s.under != "none" or s.paint != "base":
-			var names := []
+			var names := [str(Law.REWARD.elf.part.name)] if far else []
 			for k in Custom.SLOTS:
 				var p := Custom.part_of(k, s[k])
 				if p.id != "iron" and p.id != "none": names.push_back(p.name)
@@ -95,7 +96,7 @@ static func foes() -> Array:
 		var e := {"st": ["5", "5-2"], "name": TY[t].name, "hp": n(TY[t].hp), "speed": ms(TY[t].speed), "pay": TY[t].money}; e.merge(o, true); return e
 	var pm := func(t: String, id: String) -> String: return "×" + num(LivingFoes.part_mult(t, id))   # (5-3: a part's multiplier, as the kind has it)
 	var LC: Dictionary = LivingFoes.COUNTS; var TB: Dictionary = KsTumbler.BUTT; var TS: Dictionary = KsTumbler.SLAM; var NR: Dictionary = KsNutcracker.ROLES; var SQ: Array = KsNutcracker.SQUAD
-	var km := func(t: String, id: String) -> String: return "×" + num(KitchenFoes.part_mult(t, id))   # (5-1: the same, 다음 버전)
+	var km := func(t: String, id: String) -> String: return "×" + num(KitchenFoes.part_mult(t, id))   # (5-1: the same, 1.101.0)
 	var KC: Dictionary = KitchenFoes.COUNTS; var KS: Dictionary = KitchenShots.KINDS
 	var elf := func(t: String, o: Dictionary) -> Dictionary:
 		var e := {"st": ["6-1"], "name": FK[t].name, "hp": n(FK[t].hp), "speed": ms(FK[t].speed), "pay": FK[t].money}; e.merge(o, true); return e
@@ -156,7 +157,7 @@ static func foes() -> Array:
 			"skill": "가까이에서 보이면 달려와 들이받고, 아니면 쉬지 않고 아무 데로나 달림 (빠를수록 크게 돌고 미끄러짐) · 나를 보면 허리를 돌려 " + num(ToyFoes.GUN_R) + " m 안에서 블래스터를 쏨 (초록 광선) · " + num(ToyFoes.POD_NEAR) + "~" + num(ToyFoes.POD_FAR) + " m 안이면 " + num(ToyFoes.POD_GAP.x) + "~" + num(ToyFoes.POD_GAP.y) + "초마다 등에서 미사일 2발 (높이 솟았다가 휘어 내려와 내 양옆에 떨어짐, 내가 움직이면 조금 따라옴) · " + num(ToyFoes.BOMB_NEAR) + "~" + num(ToyFoes.BOMB_FAR) + " m 안이면 " + num(ToyFoes.BOMB_GAP.x) + "~" + num(ToyFoes.BOMB_GAP.y) + "초마다 은색 폭탄을 던짐 · 나를 보기 전에는 달리다 이따금 경례 · 배터리 나눔: " + num(ToyFoes.SHARE_R) + " m 안의 장난감은 " + num(ToyFoes.SHARE_MUL) + "배 빨리 쏨"}),
 		toy.call("brick", {"arms": "권총", "dmg": "한 발 9 · 2~3발씩, 40 m 안에서 1.2~2.0초마다", "trait": "24명 · 블록 다리 위아래, 카펫의 블록 사이, 장난감 통 곁 · 체력이 1/4 줄 때마다 블록이 하나씩 떨어짐 · 체력이 2/3, 1/3 아래로 내려가면 몸통에 금이 감",
 			"skill": "나를 보기 전에는 서서 이따금 손을 흔들고, 고개를 돌려 둘러보거나 끄덕임 · 벽을 곧장 타고 오름 (10 m까지) · 떨어진 블록을 주우면 1/4 회복, 맞지 않고 나를 못 보는 채로 5초가 지나면 다 회복 · 9~14초마다 앞에 블록 벽을 쌓음 (체력 60, 방 전체 " + str(ToyFoes.WALL_MAX) + "개까지)"}),
-		# stage 5-1: the kitchen's ten (다음 버전, the owner's "주방의 적들을 다 다르게"): as the living room's, every number read from the kinds'
+		# stage 5-1: the kitchen's ten (1.101.0, the owner's "주방의 적들을 다 다르게"): as the living room's, every number read from the kinds'
 		# own tables, the multipliers from their parts (KitchenFoes.part_mult), how many of each from where they stand (KitchenFoes.COUNTS)
 		toy.call("fruit", {"st": ["5-1"], "hp": n(KkFruit.HP) + " (갈라진 반쪽 " + n(KkFruit.HALF_HP) + " · 다시 붙으면 " + n(KkFruit.JOINED) + ")", "arms": "몸통 박치기",
 			"dmg": "박치기 " + num(KkFruit.RAM.dmg) + " + 밀쳐냄",

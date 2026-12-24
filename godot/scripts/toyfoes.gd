@@ -40,7 +40,7 @@ const TOYS := {
 	"ballerina": {"name": "오르골 발레리나", "hp": 280, "speed": 0.0, "r": 1.4, "h": 4.2, "money": 2000, "sight": 24.0},
 	"bubblefrog": {"name": "비눗방울 개구리", "hp": 200, "speed": 3.0, "r": 1.0, "h": 1.6, "money": 1200, "sight": 26.0},
 	"matryoshka": {"name": "마트료시카 대모", "hp": 4900, "speed": 1.6, "r": 3.2, "h": 9.0, "money": 2000, "sight": 40.0, "mid": true, "mass": 20.0},
-	# (다음 버전, the owner's "주방의 적들을 다 다르게") 5-1's kitchen's ten, nowhere else: KitchenFoes and its kinds (scripts/kitchen/)
+	# (1.101.0, the owner's "주방의 적들을 다 다르게") 5-1's kitchen's ten, nowhere else: KitchenFoes and its kinds (scripts/kitchen/)
 	"fruit": {"name": "찍찍이 과일", "hp": 115, "speed": 5.2, "r": 0.62, "h": 1.3, "money": 500, "sight": 40.0},
 	"candybox": {"name": "사탕통 병정", "hp": 170, "speed": 3.2, "r": 0.5, "h": 2.5, "money": 900, "sight": 62.0},
 	"hangul": {"name": "한글 자석", "hp": 190, "speed": 5.0, "r": 0.7, "h": 1.4, "money": 1100, "sight": 60.0, "fly": true},
@@ -133,7 +133,7 @@ func clear() -> void:
 		if is_instance_valid(c.node): (c.node as Node3D).queue_free()
 	bricks.clear(); walls.clear(); brk.clear(); arng.seed = 1044; brng.seed = 1064
 	LivingFoes.clear()   # (1.90.0: the living room's shots, flocks, squads and traps)
-	KitchenFoes.clear()   # (다음 버전: the kitchen's shots, clouds, ice and words)
+	KitchenFoes.clear()   # (1.101.0: the kitchen's shots, clouds, ice and words)
 
 # ---- the parts a hit can knock off: each body is made with or without them (a mesh for each, made once) ----
 # (a plastic soldier is ToyArt's: scripts/toyart.gd)
@@ -159,7 +159,7 @@ static func side_of(opts: Dictionary) -> Dictionary:
 
 func build(e: Enemies.Foe, type: String, opts: Dictionary) -> void:
 	if LivingFoes.owns(type): LivingFoes.build(self, e, type, opts); return   # (1.90.0: the living room's nine)
-	if KitchenFoes.owns(type): KitchenFoes.build(self, e, type, opts); return   # (다음 버전: the kitchen's ten)
+	if KitchenFoes.owns(type): KitchenFoes.build(self, e, type, opts); return   # (1.101.0: the kitchen's ten)
 	e.toy = true; e.g = Node3D.new(); e.g.rotation_order = EULER_ORDER_YXZ; en.add_child(e.g)
 	var role: String = opts.get("role", "")
 	e.k = {"role": role, "still": 0.0, "reveal": 0.0, "post": Vector3.ZERO, "move_t": 0.0, "jumps": 0, "glide": false, "v": 0.0, "heading": 0.0, "quiet": 9.0, "shed": 0, "wall_cd": rnd(4, 9), "climb": false, "back_t": 0.0}
@@ -198,7 +198,7 @@ func _spots(SR: World.Rng, placed: Array) -> Callable:
 
 ## a hundred toys about the room, each kind where it fights best. the same every time
 func populate(put: Callable, SR: World.Rng) -> void:
-	if world.toy is ToyKitchen: KitchenFoes.populate(self, put, SR); return   # (다음 버전: its own ten kinds; until then soldiers, figures, robots and brick figures)
+	if world.toy is ToyKitchen: KitchenFoes.populate(self, put, SR); return   # (1.101.0: its own ten kinds; until then soldiers, figures, robots and brick figures)
 	if world.toy is ToyBathroom: populate_bathroom(put, SR); return
 	if world.toy is ToyLiving: populate_living(put, SR); return
 	var at := _spots(SR, [])
@@ -506,7 +506,7 @@ func _fade(e: Enemies.Foe, want: float, dt: float) -> void:
 func gone(e: Enemies.Foe) -> bool: return e.type == "soldier" and bool(e.k.get("gone", false))
 ## no health bar over it: a soldier gone in its blink, and 5-3's matryoshka (1.90.0: her health is the HUD's, as a middle boss;
 ## a bar over the real doll would give her shell game away)
-func barless(e: Enemies.Foe) -> bool: return gone(e) or e.type in ["matryoshka", "cooker"]   # (다음 버전: nor over the pressure cooker, whose health is the HUD's too)
+func barless(e: Enemies.Foe) -> bool: return gone(e) or e.type in ["matryoshka", "cooker"]   # (1.101.0: nor over the pressure cooker, whose health is the HUD's too)
 
 # ---------------- far off, and the sun's shadow ----------------
 ## Far off a toy is drawn as one mesh, its parts merged as they stood (made with the toy, and again when what is on it
@@ -832,8 +832,9 @@ func _rc_drive(e: Enemies.Foe, dt: float, dist: float, to: Vector2) -> void:
 	if float(k.stuck) > 0.3: _rc_back(e, _rc_pick(e, true))
 	# the ram: harder the faster it is going; then it backs off, facing you, and comes again
 	if near and float(k.back_t) <= 0.0 and v > 5.0 and dist < en.stop_dist(e) + 0.5 and absf(player.pos.y - e.pos.y) < 1.5:
-		player.hurt((10.0 + 15.0 * clampf(v / RC_TOP, 0.0, 1.0)) * e.dmg_mul, e.pos, "body"); Snd.play("thud", 1.0, e.pos); Snd.play("metal", 1.0, e.pos)
-		player.vel.x += to.x / dist * (4.0 + v * 0.5); player.vel.z += to.y / dist * (4.0 + v * 0.5)
+		if not player.slip(e.pos):
+			player.hurt((10.0 + 15.0 * clampf(v / RC_TOP, 0.0, 1.0)) * e.dmg_mul, e.pos, "body", true); Snd.play("thud", 1.0, e.pos); Snd.play("metal", 1.0, e.pos)
+			player.vel.x += to.x / dist * (4.0 + v * 0.5); player.vel.z += to.y / dist * (4.0 + v * 0.5)
 		k.v = 0.0; e.vel = Vector3.ZERO; _rc_back(e, atan2(to.x, to.y), 1.5); k.v = 0.0
 	e.g.rotation.z = clampf(-(head.x * cur.y - head.y * cur.x) * 0.02, -0.08, 0.08)   # leaning in the slide (a little: it is tall)
 
@@ -919,7 +920,7 @@ func warm() -> void:
 			ToyArt.corners(nm); RaceArt.arrays(ToyArt.part(nm, 1))
 		for nm: String in ["helmet", "canteen"]: ToyArt.part(nm, 0); ToyArt.part(nm, 1)   # (as they fly off him)
 	LivingFoes.warm(self)   # (1.90.0: the living room's nine, every kind's meshes and shaders made now, behind the loading card)
-	KitchenFoes.warm(self)   # (다음 버전: the kitchen's ten, the same)
+	KitchenFoes.warm(self)   # (1.101.0: the kitchen's ten, the same)
 
 ## far off: its upper body's one mesh for what it is doing now (ToyBot.pose_of's names), turned on its waist as the rig's is
 func _bot_far(e: Enemies.Foe) -> void:
@@ -1218,7 +1219,7 @@ func on_hurt(e: Enemies.Foe) -> void:
 func tick(dt: float) -> void:
 	brk.tick(dt)
 	if world.toy is ToyLiving: LivingFoes.tick(self, dt)   # (1.90.0: its flocks, its squads, its shots, its traps)
-	if world.toy is ToyKitchen: KitchenFoes.tick(self, dt)   # (다음 버전: its warnings, its shots, its clouds and ice, its words)
+	if world.toy is ToyKitchen: KitchenFoes.tick(self, dt)   # (1.101.0: its warnings, its shots, its clouds and ice, its words)
 	for i in range(bricks.size() - 1, -1, -1):
 		var b: Dictionary = bricks[i]; b.t += dt
 		if (b.pos as Vector3).distance_to(player.pos) < 0.9 or b.t > 40.0: (b.n as Node3D).queue_free(); bricks.remove_at(i)
