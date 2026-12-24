@@ -1,6 +1,6 @@
 class_name JetVoice
 extends RefCounted
-## What is heard of a jet that flies by: the final chapter's 샛별-4 (다음 버전, the owner's: "비행하는 소리도 만들어. 초장거리 정찰용이야.").
+## What is heard of a jet that flies by: the final chapter's 샛별-4 (1.102.0, the owner's: "비행하는 소리도 만들어. 초장거리 정찰용이야.").
 ## Three loops made by tools/saetbyol/sound.py go round on the voices Snd keeps for what hums as it flies (Snd.hum), mixed as a jet is
 ## heard: the whine of its fan from before it, the roar of its exhaust from behind it, and from far off only the low of it, the high
 ## eaten by the air on the way. Sound takes its time: what is heard now left it where it was then, so a jet high overhead is heard to

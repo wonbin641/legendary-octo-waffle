@@ -166,6 +166,13 @@ func turn(f: Realm.Fighter, dt: float) -> void:
 			if want.length() > 0.1: _aim_to(f, Vector3(want.x, 0, want.y), dt, 6.0)
 			b.cool = false; b.draw = false
 		if float(b.dodge) > 0.0: b.dodge = float(b.dodge) - dt; want = b.dodge_dir
+		var fix := _to_mend(f, tg)
+		if fix.is_empty():
+			if want.length() > 0.1: want = about(f, want)   # (1.102.0: round a giant turret in his way)
+		else:   # (a dwarf and his side's turret, badly hurt: up to it, and his hammer)
+			var to := (fix.pos as Vector3) - f.pos; _aim_to(f, Vector3(to.x, 0.0, to.z), dt, 9.0); I.fire = false; I.alt = false; pace = 1.0
+			if rm.kit.mendable(f).is_empty(): want = Vector2(to.x, to.z).normalized()
+			else: want = Vector2.ZERO; I.slash = true
 		if want.length() > 0.1 and rm.mode.deadly(f.pos + Vector3(want.x, 0.0, want.y) * 1.2) and not (rm.altar != null and CalderaField.on_way(rm.altar, f, want)): want = Vector2.ZERO; b.dodge = 0.0   # (6-A: not a step off the bridge; 6-B: a gap on his way is leapt)
 	if rm.altar != null and CalderaField.carry(rm.altar, rm, f, dt): f.yaw = atan2(-f.aim.x, -f.aim.z); return   # (6-B: on a soul chain, up or down it)
 	rm.kit.act(f, I, dt)
@@ -199,6 +206,24 @@ func _alive(t) -> bool:
 
 func _at(t) -> Vector3: return t.pos if t is Realm.Fighter else (t as Dictionary).pos
 func _mid(t) -> Vector3: return t.feet_mid() if t is Realm.Fighter else (t as Dictionary).pos + Vector3(0, float((t as Dictionary).get("h", (t as Dictionary).get("H", 1.6))) * 0.55, 0)
+
+## how near its middle there is to come: right up to anyone, to a giant turret's side (1.102.0)
+func _stop(t) -> float: return float((t as Dictionary).r) + 1.3 if t is Dictionary and (t as Dictionary).has("body") else 0.0
+
+## his side's giant turret when a dwarf should hammer it whole again: under two thirds of its health, near him, and nobody of
+## theirs close on him (1.102.0); none: empty
+func _to_mend(f: Realm.Fighter, tg) -> Dictionary:
+	if f.race != "dwarf" or (tg is Realm.Fighter and f.pos.distance_to(_at(tg)) < 4.5): return {}
+	for th: Dictionary in rm.kit.things:
+		if th.has("body") and th.team == f.team and float(th.hp) > 0.0 and float(th.hp) < float(th.max) * 0.66 and f.pos.distance_to(th.pos) < 12.0 and absf(f.pos.y - (th.pos as Vector3).y) < 1.5: return th
+	return {}
+
+## the way he would go, turned to go round a giant turret that stands in it (sight goes through its box, so the look along
+## the way does not know of it)
+func about(f: Realm.Fighter, want: Vector2) -> Vector2:
+	for th: Dictionary in rm.kit.things:
+		if th.has("body") and (th.body as RuneTower.Body).box != null: want = RuneTower.about(f.pos, want, (th.body as RuneTower.Body).box, maxf(MOVE_R, f.R * 0.8) + 0.08)
+	return want
 
 func _walk(f: Realm.Fighter, want: Vector2, sp: float, dt: float) -> bool:
 	var res := Phys.move_xz(f.pos, want.x * sp * dt, want.y * sp * dt, MOVE_R, MOVE_H, 0.5); f.pos = res[0]
@@ -256,7 +281,7 @@ func _goal(f: Realm.Fighter) -> Dictionary:
 	if g.get("hurry", false) or tg == null or (tg is Dictionary and (tg as Dictionary).get("bldg", false)): return g   # (a landmark: where the mode sends him to strike it from)
 	# those who fight close go for whoever they see near by (the others keep to where the mode sends them)
 	if (f.race == "orc" or f.race == "dwarf") and f.pos.distance_to(_at(tg)) < (26.0 if f.race == "orc" else 16.0) and absf(f.pos.y - _at(tg).y) < 5.0 and not g.get("stay", false):
-		return {"at": _at(tg), "near": 1.6 if f.race == "orc" else 4.0}
+		return {"at": _at(tg), "near": maxf(1.6 if f.race == "orc" else 4.0, _stop(tg))}
 	return g
 
 func _set_goal(f: Realm.Fighter, g: Dictionary) -> void:
@@ -328,7 +353,7 @@ func _fight(f: Realm.Fighter, tg, want: Vector2, I: Dictionary, dt: float) -> Ar
 			I.fire = ready and d < 14.0
 			I.alt = ready and d > 7.0 and d < 24.0 and f.alt_cd <= 0.0 and person
 		"orc":
-			if d > 1.9 and level and kit_walk(f, tp) and not hurry: want = to.normalized()
+			if d > maxf(1.9, _stop(tg)) and level and kit_walk(f, tp) and not hurry: want = to.normalized()
 			var reach := float(Races.SWORD.reach) + (float(tg.R) if person else float((tg as Dictionary).get("r", 0.5)))
 			I.fire = d < reach - 0.2 and f.aim.dot(dir) > 0.8
 			I.alt = ready and d > 7.0 and d < 27.0 and f.alt_cd <= 0.0 and f.swing_t <= 0.0

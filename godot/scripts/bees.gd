@@ -1,14 +1,15 @@
 class_name Bees
 extends RefCounted
-## 4-2's bees (1.29.0, the owner's design; their looks are BeeArt's).
+## 4-2's bees (1.29.0, the owner's design; the drone bees' looks are BeeArt's, the queen's QueenArt's since 1.102.0).
 ## The queen bee drone (여왕벌드론) has three ways, one after another with a pause between:
-##   1. a charge: she couches her spear, shakes as she winds up (angry), then flies straight at where you stood; a hit is 220 and a
-##      hard shove, a wall stops her, and she hangs there a second
+##   1. a charge: she gathers light round her and her spear as the owner's film shows, turning after you; then her aim is fast, her
+##      wind-up as ever, a shout, and she flies straight at where you stood; a hit is 220 and a hard shove, a wall stops her, and she
+##      hangs there a second
 ##   2. drone bees out of her hive: she holds it up toward you and three come out of its hole one after another, small as they
 ##      come out and growing to their size as they fly clear (only while that keeps them at QUEEN.cap or fewer)
-##   3. honey: only once she is down to QUEEN.honey_below of her health and not again for QUEEN.honey_cd s; she lifts the hive and
-##      pours its honey into her mouth: half her health back over five seconds (a tenth a second), and fifteen seconds a third
-##      quicker, a green aura round her while it lasts
+##   3. honey: only once she is down to QUEEN.honey_below of her health and not again for QUEEN.honey_cd s; she opens the hive and
+##      drinks from its rim, as the owner's film shows: half her health back over five seconds (a tenth a second), and fifteen
+##      seconds a third quicker, a green light about her while it lasts
 ## The drone bees (수컷벌 드론) are archers: they keep their distance above you, draw (you see the arrow on the string), loose,
 ## reach over their shoulder for the next arrow from the quiver. Their arrows fly as arrows do (a little drop), aimed true (1.37.0),
 ## and stick where they hit.
@@ -18,9 +19,13 @@ extends RefCounted
 ## dash_speed (was 26 m/s), go_t: the longest a charge flies, rest_t: the stop after it (was 1 s); call_at: the hive held up before
 ## the first drone bee comes out (was 0.55 s), call_gap: between them (was 0.32 s), call_t: the least the call lasts (was 2 s);
 ## drink: the honey drunk (was 1.6 s), honey_cd (was 30 s); gap: how long she moves about between two ways (was 3.5 to 5 s),
-## first: before her first (was 3 s). cap: three more drone bees only while that keeps them at 11 or fewer
-const QUEEN := {"dash_dmg": 220.0, "dash_speed": 20.0, "wind": 1.3, "go_t": 1.5, "rest_t": 1.5, "call_n": 3, "call_at": 1.0, "call_gap": 0.55, "call_t": 3.0,
-	"cap": 11, "grow": 0.9, "honey_below": 0.6, "honey_cd": 40.0, "heal": 0.1, "heal_t": 5.0, "buff": 1.3, "buff_t": 15.0, "drink": 2.5,
+## first: before her first (was 3 s). cap: three more drone bees only while that keeps them at 11 or fewer.
+## 1.102.0, the owner's films of two of her ways: gather: before the wind-up, what the film shows first (light round her waist, her
+## eyes, her spear); she only hovers and turns after you, and where you are at its end is where she aims, so the 1.3 s to get out of
+## her way are as they were. drink: the honey drunk as long as the film has it (was 2.5 s). What the two add to her ways is taken off
+## the time to her next one (sup: how long the honey took before), so she comes at you no less often and no more
+const QUEEN := {"dash_dmg": 220.0, "dash_speed": 20.0, "gather": 1.7, "wind": 1.3, "go_t": 1.5, "rest_t": 1.5, "call_n": 3, "call_at": 1.0, "call_gap": 0.55, "call_t": 3.0,
+	"cap": 11, "grow": 0.9, "honey_below": 0.6, "honey_cd": 40.0, "heal": 0.1, "heal_t": 5.0, "buff": 1.3, "buff_t": 15.0, "drink": 5.7, "sup": 2.5,
 	"gap": [6.0, 8.0], "first": 4.0}
 const DRONE := {"draw": 0.9, "loose": 0.18, "reach": 0.55, "rest": [1.2, 2.0], "near": 11.0, "far": 22.0}
 const ARROW := {"speed": 46.0, "grav": 6.0, "dmg": 35.0, "life": 2.6, "stick": 3.0}
@@ -35,18 +40,22 @@ var R: Robots:
 var arrows: Array = []   # {p, v, life, stuck, dmg}
 var _mm: MultiMeshInstance3D = null
 
+var fx: QueenFx = null   # what shows round the queen as she does her ways (one for the ship)
+func show() -> QueenFx:
+	if fx == null or not is_instance_valid(fx): fx = QueenFx.new(); R.en.add_child(fx)
+	return fx
+
 func clear() -> void:
+	if fx != null and is_instance_valid(fx): fx.clear()
 	arrows.clear()
 	if _mm != null and is_instance_valid(_mm): _mm.multimesh.visible_instance_count = 0
 
 # ---------------- building ----------------
 func build_queen(e: Enemies.Foe) -> void:
-	var Q := BeeArt.queen(e.g); e.k.Q = Q; e.k.wings = Q.wings
-	e.k.pose = {"rh": Vector3(-0.62, -0.06, 0.1), "lh": Vector3(0.62, -0.32, 0.08), "pitch": 0.0, "spear": 0.0, "hive": Vector3.ZERO}
 	e.k.mode = "move"; e.k.t = 0.0; e.k.honey_cd = 0.0; e.k.heal_t = 0.0; e.k.buff_t = 0.0
-	_pose_queen(e, 1.0)
 	e.no_far = true; e.fly = true; e.eye_h = 0.0; e.bar_y = 1.6; e.muzzle = Vector3.ZERO
-	e.parts = [R._part(BeeArt.Q_HEAD, 0.31, true), R._part(Vector3(0.0, 0.0, 0.0), 0.26), R._part(BeeArt.Q_ABD, 0.45)]
+	e.parts = [R._part(QueenArt.SKULL, 0.31, true), R._part(Vector3(0.0, 0.0, 0.0), 0.26), R._part(QueenArt.Rig.ABD, 0.45)]
+	e.art = QueenArt.make(e.g, e, R); e.art.phone = R.en.phone; e.art.fx = show()   # (how she looks and moves: from e.k.mode and e.k.t below)
 
 func build_drone(e: Enemies.Foe) -> void:
 	var D := BeeArt.drone(e.g); e.k.D = D; e.k.wings = D.wings
@@ -56,43 +65,17 @@ func build_drone(e: Enemies.Foe) -> void:
 	e.parts = [R._part(BeeArt.D_HELM, 0.28, true), R._part(Vector3.ZERO, 0.28), R._part(BeeArt.D_ABD, 0.37)]
 
 # ---------------- the queen ----------------
-## where her hands and what they hold go for each of her ways (her body's frame), eased toward each frame
-const Q_POSES := {
-	"idle": {"rh": Vector3(-0.62, -0.06, 0.1), "lh": Vector3(0.62, -0.32, 0.08), "pitch": 0.0, "spear": 0.0, "hive": Vector3.ZERO},
-	"charge": {"rh": Vector3(-0.36, -0.04, 0.38), "lh": Vector3(0.56, -0.3, -0.04), "pitch": 0.22, "spear": 1.0, "hive": Vector3(0.0, 0.0, 0.25)},
-	"call": {"rh": Vector3(-0.62, -0.02, 0.12), "lh": Vector3(0.34, 0.1, 0.5), "pitch": 0.1, "spear": 0.0, "hive": Vector3(0.45, 0.0, 0.0)},
-	"honey": {"rh": Vector3(-0.6, -0.04, 0.1), "lh": Vector3(0.42, 0.62, 0.22), "pitch": -0.18, "spear": 0.0, "hive": Vector3(1.75, 0.0, 0.55)},
-}
-
-func _pose_queen(e: Enemies.Foe, k: float) -> void:
-	var Q: Dictionary = e.k.Q; var P: Dictionary = e.k.pose; var want: Dictionary = Q_POSES[e.k.get("pose_name", "idle")]
-	for key in ["rh", "lh", "pitch", "spear", "hive"]: P[key] = lerp(P[key], want[key], k)
-	(Q.body as Node3D).rotation.x = float(P.pitch)
-	var rh: Vector3 = P.rh; var lh: Vector3 = P.lh; var sp: float = P.spear
-	# the right hand round the spear: upright at rest, couched forward for the charge
-	var fist_r := Vector3(-0.25, 0.0, 1.0).lerp(Vector3(0.0, -1.0, 0.15), sp).normalized()
-	BeeArt.lay_arm(Q.arms[0], rh, Vector3(-1.0, -1.0, -0.4), fist_r)
-	var grip := rh + fist_r * 0.075
-	var spear: Node3D = Q.spear; spear.transform = Transform3D(Basis(Vector3.RIGHT, sp * 1.45) * Basis(Vector3.FORWARD, sp * 0.12), grip)
-	# the left hand by the hive's handle; the hive turned as the pose says (x tips it, y turns it, z leans it)
-	var hv: Vector3 = P.hive; var fist_l := Vector3(0.2, 0.0, 1.0).normalized()
-	BeeArt.lay_arm(Q.arms[1], lh, Vector3(1.0, -1.0, -0.4), fist_l)
-	(Q.hive as Node3D).transform = Transform3D(Basis.from_euler(Vector3(hv.x, hv.y, hv.z)), lh + fist_l * 0.075)
-
-func _set_pose(e: Enemies.Foe, name: String) -> void: e.k.pose_name = name
-
-## the hive's hole where it is now, and the way out of it
-func hole(e: Enemies.Foe) -> Array:
-	var h: Node3D = e.k.Q.hole; var t := h.global_transform
-	return [t.origin, t.basis.z.normalized()]
+## her ways are heard on her rig's clock since 1.102.0 (QueenFx.HEARD). The sounds they had here before each drew its take from the
+## fight's random numbers (none with the sound off): drawn still, so that all that follows them comes as it did
+func _drew(n: int) -> void:
+	if Snd.volume > 0.0: for i in n: randi()
+## her open hive's mouth where it is now, and the way out of it
+func hole(e: Enemies.Foe) -> Array: return e.art.hole()
 
 func queen(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float) -> void:
-	var k := e.k; var Q: Dictionary = k.Q; var en := R.en; var player := R.player; var game = R.game
+	var k := e.k; var en := R.en; var player := R.player; var game = R.game
 	if not k.has("baseY"): k.baseY = e.pos.y
 	var buff := float(k.buff_t) > 0.0
-	BeeArt.beat(Q.wings, float(k.spin), 46.0 if e.alert else 30.0, 0.4)
-	BeeArt.set_aura(Q, clampf(float(k.buff_t), 0.0, 1.0) * (0.75 + 0.25 * sin(float(k.spin) * 6.0)))
-	_pose_queen(e, 1.0 - exp(-dt * 8.0))
 	# the honey's work, whatever else she does: her health coming back, her speed
 	if float(k.heal_t) > 0.0:
 		var hd := minf(dt, float(k.heal_t)); k.heal_t = float(k.heal_t) - hd; e.hp = minf(e.max_hp, e.hp + e.max_hp * float(QUEEN.heal) * hd)
@@ -100,7 +83,7 @@ func queen(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float)
 	if float(k.buff_t) > 0.0: k.buff_t = maxf(0.0, float(k.buff_t) - dt)
 	k.honey_cd = maxf(0.0, float(k.honey_cd) - dt)
 	if e.sealed or not e.alert:
-		e.pos.y = float(k.baseY) + sin(float(k.spin) * 1.2) * 0.15; e.g.rotation.z = sin(float(k.spin) * 0.8) * 0.03
+		e.pos.y = float(k.baseY) + sin(float(k.spin) * 1.2) * 0.15
 		if e.sealed: return
 		if (e.los and dist < e.T.sight) or dist < 10.0: en.alarm(e)
 		else: return
@@ -112,13 +95,17 @@ func queen(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float)
 	var Rm: Array = Ship.ROOMS[0]
 	k.t = float(k.t) + dt
 	match str(k.mode):
-		"wind":   # the charge's wind-up: shaking, turning to you, the spear couched
+		"wind":   # the charge: gathering first (until 0), turning after you; then the wind-up, shaking, her aim fast
+			if float(k.t) < 0.0:
+				k.skillT = float(k.skillT) - dt; R._turn(e, face_yaw, 4.0, dt)
+				if e.los: k.dash.at = Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z)
+				return
 			e.pos.x += randf_range(-1, 1) * 0.04; e.pos.y = _fly_y(e, e.pos.y + randf_range(-1, 1) * 0.03); R._turn(e, atan2(k.dash.at.x - e.pos.x, k.dash.at.z - e.pos.z), 6.0, dt)
-			if float(k.t) >= float(QUEEN.wind): k.mode = "go"; k.dash.mode = "go"; k.t = 0.0; k.dash.v = (k.dash.at - e.pos).normalized(); Snd.play("swoosh", 1.0, e.pos)
+			if float(k.t) >= float(QUEEN.wind): k.mode = "go"; k.dash.mode = "go"; k.t = 0.0; k.dash.v = (k.dash.at - e.pos).normalized(); _drew(1)
 			return
 		"go":
 			var sp: float = float(QUEEN.dash_speed) * (float(QUEEN.buff) if buff else 1.0); var v: Vector3 = k.dash.v
-			var res := Phys.move_xz(e.pos, v.x * sp * dt, v.z * sp * dt, e.R * 0.8, 1.0, 0.0); e.pos = res[0]
+			var res := Phys.move_xz(e.pos, v.x * sp * dt, v.z * sp * dt, _room(e, e.R * 0.8), 1.0, 0.0); e.pos = res[0]
 			var gy := clampf(e.pos.y + v.y * sp * dt, 1.6, Ship.ceil_at(e.pos.x, e.pos.z) - 1.4); e.pos.y = _fly_y(e, gy)
 			if absf(e.pos.y - gy) > 1e-4: res[1] = true   # (down onto the gallery's floor, or up under it: as into a wall)
 			var pdx := player.pos.x - e.pos.x; var pdz := player.pos.z - e.pos.z; var py := clampf(e.pos.y, player.pos.y + 0.3, player.pos.y + Player.HEIGHT - 0.2)
@@ -135,32 +122,35 @@ func queen(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float)
 			return
 		"rest":   # after the charge: a sitting target for a moment
 			if float(k.t) < float(QUEEN.rest_t): return
-			k.mode = "move"; k.erase("dash"); _set_pose(e, "idle"); BeeArt.mood(Q, false)
-		"call":   # the hive held up toward you; its drone bees out of the hole one after another
+			k.mode = "move"; k.erase("dash")
+		"call":   # the hive held out open; its drone bees out of it one after another
 			R._turn(e, face_yaw, 4.0, dt)
 			k.next = float(k.next) - dt
 			if float(k.t) > float(QUEEN.call_at) and int(k.left) > 0 and float(k.next) <= 0.0: _bee_out(e); k.left = int(k.left) - 1; k.next = float(QUEEN.call_gap)
-			if int(k.left) <= 0 and float(k.t) > float(QUEEN.call_t): k.mode = "move"; _set_pose(e, "idle")
+			if int(k.left) <= 0 and float(k.t) > float(QUEEN.call_t): k.mode = "move"
 			return
-		"honey":   # the hive lifted, its honey poured into her mouth
-			_honey_stream(e, true)
-			if float(k.t) >= float(QUEEN.drink): k.mode = "move"; _set_pose(e, "idle"); BeeArt.mood(Q, false); _honey_stream(e, false)
+		"honey":   # the hive open on her palm, its honey drunk from the rim
+			if float(k.t) > float(QUEEN.sup): k.skillT = float(k.skillT) - dt
+			if float(k.t) >= float(QUEEN.drink): k.mode = "move"
 			return
 	# about you: keeping off at a middle distance, sliding from side to side, up over your head
 	e.strafe_t -= dt
 	if e.strafe_t <= 0.0: e.strafe *= -1.0; e.strafe_t = randf_range(1.6, 3.2)
 	var f := to / dist; var fwd := 0.6 if not e.los else (0.8 if dist > 16.0 else (-0.8 if dist < 9.0 else 0.0)); var sp2: float = e.T.speed * (float(QUEEN.buff) if buff else 1.0)
-	var was_out: bool = e.pos.x < Rm[0] + 2.2   # (in the doorway to the corridor, or out in its mouth)
-	e.pos = Phys.move_xz(e.pos, (f.x * fwd - f.y * e.strafe * 0.9) * sp2 * dt, (f.y * fwd + f.x * e.strafe * 0.9) * sp2 * dt, e.R, 1.0, 0.0)[0]
+	var D: Dictionary = Ship.DOORS[0]; var was := e.pos; var off := 2.5 * dt
+	var was_out: bool = e.pos.x < Rm[0] or (e.pos.x < Rm[0] + 2.2 and e.pos.z > float(D.z0) and e.pos.z < float(D.z1))   # (in the doorway to the corridor, or out in its mouth; not by the wall beside it, where a charge may end)
+	e.pos = Phys.move_xz(e.pos, (f.x * fwd - f.y * e.strafe * 0.9) * sp2 * dt, (f.y * fwd + f.x * e.strafe * 0.9) * sp2 * dt, _room(e, e.R), 1.0, 0.0)[0]
 	# kept in the control room, but for out through its door (in its west wall, by the stairs' feet) into the corridor's mouth, not
 	# through its walls. (Until 1.57.0 these were the bounds of the room before it was turned round to face its door in 1.37.0, the
-	# door then at its east end: by the window wall she was put out at z -11..-4, far outside the ship, and was lost to the fight)
-	var D: Dictionary = Ship.DOORS[0]; var mz0: float = float(D.z0) + 1.5; var mz1: float = float(D.z1) - 1.5
-	if was_out: e.pos.z = clampf(e.pos.z, mz0, mz1)
-	else: e.pos.z = clampf(e.pos.z, Rm[1] + 2.2, Rm[3] - 2.2)
-	e.pos.x = clampf(e.pos.x, (Rm[0] - 5.0) if (e.pos.z >= mz0 and e.pos.z <= mz1) else (Rm[0] + 2.2), Rm[2] - 2.2)
+	# door then at its east end: by the window wall she was put out at z -11..-4, far outside the ship, and was lost to the fight.)
+	# From nearer a wall than these, where a charge ended, she comes away at her own pace (off)
+	var mz0: float = float(D.z0) + 1.5; var mz1: float = float(D.z1) - 1.5
+	var lo_z: float = mz0 if was_out else Rm[1] + 2.2; var hi_z: float = mz1 if was_out else Rm[3] - 2.2
+	e.pos.z = clampf(e.pos.z, minf(lo_z, was.z + off), maxf(hi_z, was.z - off))
+	var lo_x: float = Rm[0] - 5.0 if was_out or (e.pos.z >= mz0 and e.pos.z <= mz1) else Rm[0] + 2.2
+	e.pos.x = clampf(e.pos.x, minf(lo_x, was.x + off), maxf(Rm[2] - 2.2, was.x - off))
 	var ty := clampf(player.pos.y + 3.2 + sin(float(k.spin) * 0.9) * 0.6, 2.8, (float(D.h) if e.pos.x < Rm[0] + 1.0 else float(Rm[4])) - 2.0)
-	e.pos.y = _fly_y(e, e.pos.y + (ty - e.pos.y) * (1.0 - exp(-dt * 1.5))); R._turn(e, face_yaw, 3.0, dt); e.g.rotation.z = lerpf(e.g.rotation.z, -e.strafe * 0.1, 1.0 - exp(-dt * 3.0))
+	e.pos.y = _fly_y(e, e.pos.y + (ty - e.pos.y) * (1.0 - exp(-dt * 1.5))); R._turn(e, face_yaw, 3.0, dt)
 	# her next way
 	k.skillT = float(k.get("skillT", float(QUEEN.first))) - dt
 	if float(k.skillT) > 0.0 or dist > 45.0: return
@@ -170,10 +160,18 @@ func queen(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float)
 	var can_call: bool = bees + int(QUEEN.call_n) <= int(QUEEN.cap)
 	var want := "dash" if (last == "call" or not can_call) else ("call" if last == "dash" else ("call" if randf() < 0.5 else "dash"))
 	if want == "call" and can_call:
-		k.last = "call"; k.mode = "call"; k.t = 0.0; k.left = int(QUEEN.call_n); k.next = 0.0; _set_pose(e, "call"); Snd.play("rd_wake", 0.8, e.pos)
+		k.last = "call"; k.mode = "call"; k.t = 0.0; k.left = int(QUEEN.call_n); k.next = 0.0; Snd.play("rd_wake", 0.8, e.pos)
 	elif e.los and dist > 4.0:
-		k.last = "dash"; k.mode = "wind"; k.t = 0.0; k.dash = {"mode": "wind", "at": Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z), "hit": false, "v": Vector3.ZERO}
-		_set_pose(e, "charge"); BeeArt.mood(Q, true); Snd.play("charge", 1.0, e.pos); Snd.play("rage", 0.6, e.pos)
+		k.last = "dash"; k.mode = "wind"; k.t = -float(QUEEN.gather); k.dash = {"mode": "wind", "at": Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z), "hit": false, "v": Vector3.ZERO}; _drew(2)
+
+## how wide she can be taken to be where she is: `most`, or less where something is nearer than that. A charge ends nearer a wall, a
+## console or a crate than she keeps when she flies about, and moved as wider than there is room for Phys.move_xz puts her out at the
+## far side of it: through the wall beside the door into the corridor, or from one end of a wall to the other (bug, put right in
+## 1.102.0: nearly every charge that ended at something was followed by such a leap, of as much as 44 m)
+func _room(e: Enemies.Foe, most: float) -> float:
+	var r := most
+	while r > 0.3 and Phys.collide_at(e.pos.x, e.pos.y, e.pos.z, r, 1.0) != null: r -= 0.2
+	return r
 
 ## a height for her kept out of what is over and under her (the gallery's floor, a console): she rises or sinks only as far as the
 ## nearest, and goes round its edge (bug, 1.57.0: sunk into the gallery's floor, Phys.move_xz put her out at its edge the next frame,
@@ -199,21 +197,8 @@ func _grow(b: Enemies.Foe, k: float) -> void:
 
 ## the honey: drunk at once, its health over five seconds, its speed for fifteen
 func _honey(e: Enemies.Foe) -> void:
-	var k := e.k; k.mode = "honey"; k.t = 0.0; k.honey_cd = float(QUEEN.honey_cd); k.heal_t = float(QUEEN.heal_t); k.buff_t = float(QUEEN.buff_t)
-	_set_pose(e, "honey"); BeeArt.mood(k.Q, true)
-	Snd.play("gulp", 1.0, e.pos); Snd.play("rd_bless", 0.8, e.pos)
+	var k := e.k; k.mode = "honey"; k.t = 0.0; k.honey_cd = float(QUEEN.honey_cd); k.heal_t = float(QUEEN.heal_t); k.buff_t = float(QUEEN.buff_t); _drew(2)
 	R.game.say_feed("%s이 꿀을 마셨습니다 · 5초 동안 체력 회복, 15초 동안 30%% 빨라짐" % e.name)
-
-## the stream of honey from the hive's hole into her mouth while she drinks (a golden line, drops at her lips)
-func _honey_stream(e: Enemies.Foe, on: bool) -> void:
-	var k := e.k
-	if not k.has("stream"):
-		var n := MeshInstance3D.new(); n.mesh = RaceArt.stick_mesh("b_honey", 0.03, Color("f0a810"), 0, 0.6); n.material_override = BeeArt.queen_honey_mat(); R.en.add_child(n); k.stream = n
-	var n2: MeshInstance3D = k.stream; n2.visible = on and float(k.t) > 0.35
-	if not n2.visible: return
-	var h := hole(e); var Q: Dictionary = k.Q; var mouth: Vector3 = (Q.head as Node3D).global_transform * (BeeArt.Q_MOUTH - BeeArt.Q_HEAD)
-	n2.global_transform = Transform3D.IDENTITY; RaceArt.stretch(n2, h[0], mouth)
-	if R.fx and randf() < 0.3: R.fx.glow(mouth, Vector3(randf_range(-0.5, 0.5), -0.8, randf_range(-0.5, 0.5)), 0.5, 0.18, 0.04, Color(1.0, 0.72, 0.1, 0.9), 6.0, 0.6)
 
 # ---------------- the drone bees ----------------
 ## its hands: the left forward with the bow, the right at the string (drawn back to its cheek, or over its shoulder at the quiver)
@@ -301,6 +286,7 @@ func shoot(from: Vector3, v: Vector3, dmg: float) -> void:
 	arrows.push_back({"p": from, "v": v, "life": float(ARROW.life), "stuck": false, "dmg": dmg, "whiz": false})
 
 func tick(dt: float) -> void:
+	if fx != null and is_instance_valid(fx): fx.run(dt)
 	if arrows.is_empty():
 		if _mm != null and is_instance_valid(_mm): _mm.multimesh.visible_instance_count = 0
 		return
@@ -319,6 +305,8 @@ func tick(dt: float) -> void:
 			if player.slip(p): a["past"] = true   # (slipped: it flies on past you)
 			else: player.hurt(float(a.dmg), p, "body", true); Snd.play("hit", 0.8, player.pos); arrows.remove_at(i); continue
 		if not a.whiz and c < 2.2: a.whiz = true; Snd.play("whiz", 0.8, p)
+		var tw := R.en.tower.ray(p, dir, L) if R.en.tower != null else -1.0
+		if tw >= 0.0: R.en.tower.hurt(float(a.dmg), p + dir * tw, p); arrows.remove_at(i); continue   # (into your giant turret, 1.102.0)
 		if Phys.raycast_static(p, dir, L):   # into a wall or the floor: it stays there, quivering, a few seconds
 			var lo := 0.0; var hi := L
 			for j in 5:

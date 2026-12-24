@@ -1,4 +1,4 @@
-# 샛별-4와 샛별-9 만들기 ((다음 버전))
+# 샛별-4와 샛별-9 만들기 (1.102.0)
 
 최종장의 드론 둘(`godot/scripts/saetbyolart.gd`의 `SaetbyolArt`)이 쓰는 메시와 그림, 그리고 샛별-4가 나는 소리(`godot/scripts/jetvoice.gd`의 `JetVoice`)를 만드는 도구입니다. 게임을 고치거나 내보낼 때는 필요 없습니다: 결과가 `godot/art/saetbyol/`과 `godot/sounds/s4_*.wav`에 들어 있습니다. 모양이나 때, 이음매, 글씨, 소리를 고칠 때만 씁니다.
 

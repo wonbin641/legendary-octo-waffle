@@ -24,6 +24,7 @@ rm -rf "$ROOT/godot/.godot"
 "$G" --headless --path "$ROOT/godot" --import > /dev/null 2>&1 || true
 "$G" --headless --path "$ROOT/godot" --export-release Web "$OUT/index.html" > "$ROOT/build/godot-export.log" 2>&1
 [ -s "$OUT/index.pck" ] && [ -s "$OUT/index.wasm" ] || { echo "export failed, see build/godot-export.log"; exit 1; }
+python3 -I "$ROOT/tools/release/pack.py" sort "$OUT/index.pck"   # (the same pack on every machine: 1.102.0, see there)
 # GitHub Pages: the engine file only changes with the Godot version, so it is copied only when it differs
 # (index.png is the page's icon: the page asks for it, and without it every visit logged a 404)
 for f in index.html index.js index.pck index.png index.audio.worklet.js index.audio.position.worklet.js index.wasm; do cmp -s "$OUT/$f" "$SITE/$f" || cp "$OUT/$f" "$SITE/$f"; done

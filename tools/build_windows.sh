@@ -17,6 +17,7 @@ rm -rf "$OUT"; mkdir -p "$OUT"
 "$G" --headless --path "$ROOT/godot" --import > /dev/null 2>&1 || true
 "$G" --headless --path "$ROOT/godot" --export-release "Windows Desktop" "$OUT/Yarr07.exe" > "$ROOT/build/godot-windows-export.log" 2>&1
 [ -s "$OUT/Yarr07.exe" ] || { echo "export failed, see build/godot-windows-export.log"; exit 1; }
+python3 -I "$ROOT/tools/release/pack.py" sort "$OUT/Yarr07.exe"   # (the same pack on every machine: 1.102.0, see there)
 # the game's own icon (the app's, godot/icon.png) at the sizes Windows asks for. A file of its own since 1.100.1, as another
 # Pillow would pack the same picture into other bytes. When godot/icon.png changes, make it again and put its hash here:
 #   python3 -c "from PIL import Image; Image.open('godot/icon.png').convert('RGBA').save('tools/windows_icon.ico', sizes=[(n,n) for n in (16,24,32,48,64,128,192)])"

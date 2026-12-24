@@ -10,9 +10,10 @@ extends RefCounted
 ##   air, a jump, it passes under you. At 30% of its health nothing more gets through: it falters, turns on the gravity device,
 ##   rears up high and brings both front feet down on it, and blows up with it;
 ## - the device wrecked, the hall has no gravity (Ship.break_gravity): the mite flies out of the wreck in its saucer (picture 2),
-##   steering by bursts of its jets, its flames showing which way it pushes, and fires star bullets: big spirals of stars turning
-##   as they spread at you (1.57.0, the owner's; a gap between their arms is the way out), a turning spray of them, or it dashes
-##   into you;
+##   steering by bursts of its jets, its flames showing which way it pushes, one hand on the wheel and its laser rifle in the other,
+##   out through the glass, which it shoots at you (1.102.0, the owner's: LASER); it fires star bullets: big spirals of stars
+##   turning as they spread at you (1.57.0, the owner's; a gap between their arms is the way out), a turning spray of them, all
+##   bursting on what they meet (1.102.0, the owner's: _strikes); or it dashes into you;
 ## - its health gone, the saucer breaks, its glass dome flies off, and the mite itself (picture 1) floats up to you, its eyes wet,
 ##   its hands together, and begs: the question (Game.ask_mite). Spared, it thanks you and comes to your side, your friend
 ##   from now on (1.77.0, the owner's: MitePal, in stages 1 to 4; Store.save.mite; until then it got away through a hatch in the
@@ -48,6 +49,14 @@ const RING_BAND := 1.1          # a shock's glow on the floor behind its front
 const RING_QUADS := [0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6]
 # ---- phase 2: the saucer, without gravity ----
 const FLY := {"thrust": 12.0, "top": 13.0, "drag": 0.35, "near": 11.0, "far": 22.0, "cd": [2.2, 3.4], "bump": 35.0, "rise": 2.4, "dash": 20.0}
+## its laser rifle, the one its chest gives you (1.102.0, the owner's: "응애 2페이즈에서 응애가 레이저라이플을 가지고 쏘게하고"), in its
+## hand all through this phase, pointed at you as far as it turns (MiteArt.hold). Its attack with it (the first once it is up, then
+## one of its four): the pointer's green beam finds you and stays on, `aim` s, the rifle whining up: get behind something, or keep
+## moving; then `bursts` bursts of `shots` bolts, one each `every` s, `gap` s between two bursts, `rest` s after the last. A bolt goes
+## where the beam points, `spread` off it at most, no farther than what stands in its way (it burns there), and is `r` wide to you.
+## What the beam points at comes after you `lag` s behind: the bolts go by you while you move, and find you standing still
+const LASER := {"aim": 1.0, "bursts": 3, "shots": 4, "every": 0.09, "gap": 0.5, "rest": 0.4, "dmg": 15.0, "lag": 0.22, "spread": 0.02, "r": 0.1, "reach": 160.0}
+const DIP := 0.9   # how far the saucer tips its nose down (or up) at you, for its rifle to look over its rim (rad)
 const STAR := {"speed": 14.0, "dmg": 12.0, "r": 0.55, "life": 6.5, "waves": 3, "gap": 0.6, "max": 420, "size": 0.9}   # (a wave's shape: SPIRAL)
 # ---- the end ----
 const BEG_T := 2.2              # the bare mite comes up to you; then the question
@@ -66,7 +75,7 @@ var _hall_wreck: Array = []     # the hall's other robots, breaking one after an
 
 func rnd(a: float, b: float) -> float: return randf_range(a, b)
 func clear() -> void:
-	spikes.clear(); stars.clear(); rings.clear(); ending = ""; end_t = 0.0; _hall_wreck.clear(); shot_down = 0
+	spikes.clear(); stars.clear(); splats.clear(); rings.clear(); ending = ""; end_t = 0.0; _hall_wreck.clear(); shot_down = 0
 	for f in floaters:
 		if is_instance_valid(f.n): (f.n as Node3D).queue_free()
 	floaters.clear()
@@ -79,6 +88,15 @@ func build(e: Enemies.Foe) -> void:
 	e.k.art = MiteArt.robot(e.g); e.k.form = "robot"
 	e.no_far = true; e.giant = true; e.boss_guard = true; e.fly = false
 	e.eye_h = MiteArt.BODY_Y + 0.3; e.bar_y = MiteArt.BODY_Y + 4.2; e.parts = robot_parts()
+
+## the saucer's meshes and shaders, and its rifle's, made ready as the stage begins (Game's begin, Fx.unseen, as DroneArt.warm): made
+## as the robot blew up they held that frame up by an eighth of a second and more
+func warm() -> Array:
+	var h := Node3D.new(); MiteArt.saucer(h); var had := {}; var what := []
+	for m: MeshInstance3D in h.find_children("*", "MeshInstance3D", true, false):
+		if m.mesh == null or m.mesh.get_surface_count() == 0 or had.has([m.mesh, m.material_override]): continue
+		had[[m.mesh, m.material_override]] = true; what.push_back([m.mesh, m, m.layers])
+	var l := RhinoArt.tiny(what); h.free(); return l
 
 ## the look through the door (Cut): it turns to face you and rears up, its eyes flaring
 func intro(e: Enemies.Foe, dt: float, t: float, from: Vector3) -> void:
@@ -491,7 +509,7 @@ func _blowup(e: Enemies.Foe, dt: float) -> void:
 		var S := MiteArt.saucer(e.g); k.art2 = S; MiteArt.face(S.mite, "angry")
 		_set_form(e, "saucer"); e.pos = c + Vector3(0, 1.0, 0); k.v = Vector3(0, 2.5, 0); k.mode = "rise"; k.t = 0.0; k.p2_due = false
 		var how := ("제트백팩으로 어느 쪽으로든 날 수 있습니다" if (R.player != null and R.player.jet_on) else ("제트백팩 · 점프를 두 번 누르면 어느 쪽으로든 날 수 있습니다" if Meta.has("jet") else Player.zg_hint()))   # (1.57.0)
-		R.game.say_banner("응애 · 2페이즈", "비행접시를 탄 응애가 날아오릅니다 · 무중력에서 싸웁니다 · " + how, 3.4)
+		R.game.say_banner("응애 · 2페이즈", "레이저 라이플을 든 응애 · 무중력에서 싸웁니다 · " + how, 3.4)   # (one line of 13 px, not cut: a phone lying down is 740 px wide or so)
 		Snd.play("mite_saucer", 1.0, e.pos)
 
 ## the robot in pieces, floating out from where it burst: its shell's plates, its legs, its spikes
@@ -539,9 +557,10 @@ func _saucer(e: Enemies.Foe, dt: float, dist: float, face_yaw: float) -> void:
 	var k := e.k; var S: Dictionary = k.art2; var g: Node3D = S.g; var M: Dictionary = S.mite
 	MiteArt.move(M, float(k.spin), "")
 	var acc := Vector3.ZERO
+	if k.mode == "laser": k.burst = minf(float(k.get("burst", 0.0)), 0.6)   # (steadier as it aims)
 	if k.mode == "rise":   # up out of the wreck, nothing getting through yet
 		acc = Vector3(0, 3.0, 0) if e.pos.y < maxf(Phys.ground_at(e.pos.x, e.pos.y, e.pos.z, 2.0) + 9.0, 7.0) else Vector3.ZERO
-		if float(k.t) >= float(FLY.rise): k.mode = "fly"; k.cd = 1.2; k.burst = 0.0; k.coast = 0.0; k.last = ""
+		if float(k.t) >= float(FLY.rise): k.mode = "fly"; k.cd = 1.2; k.burst = 0.0; k.coast = 0.0; k.last = ""; k.next = "laser"
 	elif k.mode == "break": _break(e, dt); return
 	else:
 		k.burst = float(k.get("burst", 0.0)) - dt
@@ -560,12 +579,15 @@ func _saucer(e: Enemies.Foe, dt: float, dist: float, face_yaw: float) -> void:
 	for f: MeshInstance3D in S.jets: f.visible = push > 0.05; f.scale = Vector3(1.0, maxf(0.01, push) * (0.9 + 0.2 * randf()), 1.0)
 	if acc.length() > 0.1 and push < 0.5 and R.fx and randf() < dt * 20.0:
 		var side := e.pos - acc.normalized() * 3.4; R.fx.glow(side, -acc.normalized() * 6.0, 0.25, 0.5, 0.15, Color(0.6, 0.95, 1.0, 0.8), 0.0, 2.0)
-	# it leans into its push and turns to face you
-	var la := Basis(Vector3.UP, -e.yaw) * acc / float(FLY.thrust)
-	g.rotation.x = lerpf(g.rotation.x, clampf(la.z * 0.35, -0.4, 0.4), 1.0 - exp(-dt * 4.0)); g.rotation.z = lerpf(g.rotation.z, clampf(-la.x * 0.35, -0.4, 0.4), 1.0 - exp(-dt * 4.0))
+	# it leans into its push, its nose tipped at you above or below it (1.102.0: its rifle), and turns to face you
+	var la := Basis(Vector3.UP, -e.yaw) * acc / float(FLY.thrust); var dip := clampf(atan2(e.pos.y - R.player.pos.y, dist) * 0.85, -DIP, DIP)
+	g.rotation.x = lerpf(g.rotation.x, clampf(clampf(la.z * 0.35, -0.4, 0.4) + dip, -1.0, 1.0), 1.0 - exp(-dt * 4.0)); g.rotation.z = lerpf(g.rotation.z, clampf(-la.x * 0.35, -0.4, 0.4), 1.0 - exp(-dt * 4.0))
 	g.position.y = sin(float(k.spin) * 2.2) * 0.12
 	if k.mode != "dash": R._turn(e, face_yaw, 2.6, dt)
-	var y_to := atan2(R.player.pos.y + 1.4 - e.pos.y, dist); (M.g as Node3D).rotation.x = clampf(-y_to * 0.4, -0.4, 0.4)
+	var y_to := atan2(R.player.pos.y + 1.4 - e.pos.y, dist); (M.g as Node3D).rotation.x = clampf(-y_to * 0.2, -0.2, 0.2)
+	if not k.has("parts0"): k.parts0 = e.parts.map(func(p: Dictionary) -> Vector3: return p.o)
+	for i in e.parts.size(): e.parts[i].o = g.transform * (k.parts0[i] as Vector3)   # (what your shots strike leans with it, 1.102.0: its dome where it is seen)
+	_gun(e, dt)
 
 ## where the saucer heads next: round you at its own distance, inside the hall, under the roof, clear of the device's column
 func _fly_goal(e: Enemies.Foe) -> Vector3:
@@ -578,6 +600,7 @@ func _inside(q: Vector3, m: float) -> bool:
 	var H: Array = Ship.ROOMS[2]
 	if q.x < H[0] + m or q.x > H[2] - m or q.z < H[1] + m or q.z > H[3] - m: return false
 	if q.y < Phys.ground_at(q.x, q.y, q.z, 3.0) + 3.0 or q.y > Ship.hall_roof(q.x, q.z) - 4.0: return false
+	if Phys.collide_at(q.x, q.y - WIDE.y, q.z, WIDE.x, WIDE.y * 2.0) != null: return false   # (nor in the cargo on the walkway, 1.102.0)
 	return Vector2(q.x - Ship.REACTOR.x, q.z - Ship.REACTOR.z).length() > Ship.REACTOR.r + m
 ## kept inside the hall: off its walls, its floor and roof, the device's column and the pillars, bouncing softly
 func _keep_in(e: Enemies.Foe) -> void:
@@ -595,7 +618,34 @@ func _keep_in(e: Enemies.Foe) -> void:
 		if e.pos.y - 1.0 > float(q[4]): continue
 		var qv := Vector2(e.pos.x - q[0], e.pos.z - q[1]); var nd := float(q[2]) * 1.42 + 3.4
 		if qv.length() < nd: var qn := qv.normalized() if qv.length() > 0.01 else Vector2(1, 0); e.pos.x = q[0] + qn.x * nd; e.pos.z = q[1] + qn.y * nd
-	e.k.v = v
+	e.k.v = _off_boxes(e, v)
+
+const WIDE := Vector2(3.3, 1.0)   # how wide the saucer is to what stands in the hall, and how much of it is over and under its middle
+## ...and off whatever else stands in the hall (1.102.0: the cargo on the walkway and the pit's steps; until then it flew
+## through them, and fired its stars out of the middle of a stack): out of the side it is least far in, or up over it; what of
+## its speed went into it turned back softly
+func _off_boxes(e: Enemies.Foe, v: Vector3) -> Vector3:
+	var H: Array = Ship.ROOMS[2]
+	for n in 3:
+		if Phys.collide_at(e.pos.x, e.pos.y - WIDE.y, e.pos.z, WIDE.x, WIDE.y * 2.0) == null: break
+		var most := 0.01; var push := Vector3.ZERO
+		for b: Phys.Box in Phys.query_near(e.pos.x - WIDE.x, e.pos.z - WIDE.x, e.pos.x + WIDE.x, e.pos.z + WIDE.x):
+			if e.pos.y + WIDE.y <= b.miny or e.pos.y - WIDE.y >= b.maxy: continue
+			var dx := e.pos.x - clampf(e.pos.x, b.minx, b.maxx); var dz := e.pos.z - clampf(e.pos.z, b.minz, b.maxz); var l := Vector2(dx, dz).length(); var out := Vector3.ZERO; var deep := WIDE.x - l
+			if deep <= 0.0: continue
+			if l > 1e-4: out = Vector3(dx, 0, dz) / l * deep
+			else:   # (its middle over the box: to the nearest of its sides that has room for it before the hall's wall)
+				deep = INF
+				for q: Vector3 in [Vector3(b.minx - WIDE.x - e.pos.x, 0, 0), Vector3(b.maxx + WIDE.x - e.pos.x, 0, 0), Vector3(0, 0, b.minz - WIDE.x - e.pos.z), Vector3(0, 0, b.maxz + WIDE.x - e.pos.z)]:
+					var to := e.pos + q
+					if q.length() < deep and to.x > H[0] + WIDE.x and to.x < H[2] - WIDE.x and to.z > H[1] + WIDE.x and to.z < H[3] - WIDE.x: deep = q.length(); out = q
+			var up := b.maxy + WIDE.y - e.pos.y
+			if up < deep: deep = up; out = Vector3(0, up, 0)
+			if deep > most and deep < INF: most = deep; push = out
+		if push == Vector3.ZERO: break
+		e.pos += push; var pn := push.normalized(); var into := v.dot(pn)
+		if into < 0.0: v -= pn * into * 1.5
+	return v
 
 ## its attacks: big spirals of stars (1.57.0; stars of stars before), a turning spray of them, or a dash into you
 func _attack(e: Enemies.Foe, dt: float, dist: float) -> void:
@@ -608,6 +658,9 @@ func _attack(e: Enemies.Foe, dt: float, dist: float) -> void:
 			k.emit = float(k.emit) - dt
 			while float(k.emit) <= 0.0 and float(k.t) < 2.6: k.emit = float(k.emit) + 0.09; _spiral(e, float(k.t))
 			if float(k.t) >= 3.0: k.mode = "fly"; k.cd = rnd(FLY.cd[0], FLY.cd[1])
+		"laser":   # (its bolts: _gun)
+			MiteArt.face(M, "angry")
+			if float(k.t) >= bolt_time(int(LASER.bursts) * int(LASER.shots) - 1) + float(LASER.rest): k.mode = "fly"; k.cd = rnd(FLY.cd[0], FLY.cd[1])
 		"windup":
 			MiteArt.face(M, "angry")
 			if float(k.t) >= 0.8:
@@ -622,9 +675,54 @@ func _attack(e: Enemies.Foe, dt: float, dist: float) -> void:
 		_:
 			k.cd = float(k.cd) - dt
 			if float(k.cd) <= 0.0 and e.los:
-				var opts: Array = ["stars", "spiral", "dash"].filter(func(s): return s != k.last); var s: String = opts[randi() % opts.size()]
-				k.last = s; k.mode = "windup" if s == "dash" else s; k.t = 0.0; k.waves = 0; k.emit = 0.0
-				if s != "dash": Snd.play("mite_charge", 0.8, e.pos)
+				var opts: Array = ["stars", "spiral", "dash", "laser"].filter(func(s): return s != k.last); var s: String = opts[randi() % opts.size()]
+				if k.has("next"): s = k.next; k.erase("next")   # (just risen: its rifle first, for you to see what it holds)
+				k.last = s; k.mode = "windup" if s == "dash" else s; k.t = 0.0; k.waves = 0; k.emit = 0.0; k.n = 0
+				if s == "laser": Snd.play("mite_laser", 1.0, e.pos, true)
+				elif s != "dash": Snd.play("mite_charge", 0.8, e.pos)
+
+## when its j-th bolt (from 0) leaves, from the start of its attack
+static func bolt_time(j: int) -> float:
+	var n := int(LASER.shots); return float(LASER.aim) + (j / n) * (n * float(LASER.every) + float(LASER.gap)) + (j % n) * float(LASER.every)
+## its rifle this frame: pointed at you as far as it turns, what it points at coming after you; in its attack the pointer's beam
+## out to where it falls, then the bolts as they are due
+func _gun(e: Enemies.Foe, dt: float) -> void:
+	var k := e.k; var S: Dictionary = k.art2; var you: Vector3 = R.player.pos + Vector3(0, 1.0, 0); var on: bool = k.mode == "laser"
+	if not k.has("aim"): k.aim = you; k.since = 9.0; k.kick = 0.0
+	k.aim = (k.aim as Vector3).lerp(you, 1.0 - exp(-dt / float(LASER.lag))); k.since = float(k.since) + dt; k.kick = maxf(0.0, float(k.kick) - dt * 9.0)
+	var body := Transform3D(Basis(Vector3.UP, e.yaw), e.pos) * (S.g as Node3D).transform   # (where it is drawn this frame)
+	var d: Vector3 = body.affine_inverse() * (k.aim as Vector3) - MiteArt.GUN_AT - Vector3(0, LaserArt.BORE_Y * MiteArt.GUN_K, 0)
+	MiteArt.hold(S, atan2(d.x, d.z), atan2(d.y, Vector2(d.x, d.z).length()), float(k.kick), float(k.since), 30.0 - 2.0 * int(k.n) if on else 30.0)
+	if not on: return
+	var gun := body * (S.rifle as Node3D).transform; var mz := gun * LaserArt.EXIT; var way := -gun.basis.z.normalized(); var want := ((k.aim as Vector3) - mz).normalized()
+	way = way.slerp(want, minf(1.0, 0.05 / maxf(way.angle_to(want), 1e-4)))   # (at what it points at, unless that is past how far it turns)
+	while int(k.n) < int(LASER.bursts) * int(LASER.shots) and float(k.t) >= bolt_time(int(k.n)): k.n = int(k.n) + 1; _bolt(e, mz, way)
+	if R.fx == null: return
+	var t := float(k.t); var u := minf(1.0, t / float(LASER.aim)); var at := gun * LaserArt.BEAM_AT; var end := _light(mz, way); var on_you := lit_you
+	var eye: Vector3 = R.en.cam.global_position if R.en.cam != null else you; var blink := 1.0 if u < 0.6 or u >= 1.0 or fmod(t, 0.09) < 0.055 or bool(Store.settings.get("flashLess", false)) else 0.35   # (blinking just before it fires; 번쩍임 줄이기: only brightening)
+	var ray := end - at
+	if Phys.raycast_static(at, ray.normalized(), ray.length() - 0.02): end = at + ray.normalized() * Phys.rh_t; on_you = false   # (it leaves the rifle a little to a side of the barrel: a corner may stand in its way alone)
+	R.fx.aim_beam(at, end, (0.35 + 0.65 * u) * blink, 1.0 - smoothstep(0.02, 0.12, way.angle_to(eye - at)), on_you)
+var lit_n := Vector3.ZERO; var lit_you := false   # (_light: the way out of what of the hall it falls on, or whether it falls on you)
+## how far the rifle's light goes from o along d: to what of the hall stands in its way, or to you before it
+func _light(o: Vector3, d: Vector3) -> Vector3:
+	var t := float(LASER.reach); lit_n = Vector3.ZERO; lit_you = false
+	if Phys.raycast_static(o, d, t): t = Phys.rh_t; lit_n = Phys.rh_n
+	var P: Vector3 = R.player.pos; var h := Enemies.ray_capsule(o, d, P + Vector3(0, 0.2, 0), P + Vector3(0, Player.HEIGHT, 0), Player.R + float(LASER.r))
+	if h >= 0.0 and h < t: t = h; lit_n = Vector3.ZERO; lit_you = true
+	return o + d * t
+## one bolt: it hurts you, or burns where it falls on the hall
+func _bolt(e: Enemies.Foe, mz: Vector3, way: Vector3) -> void:
+	var k := e.k; var P = R.player; k.since = 0.0; k.kick = 1.0; Snd.play("shot_laser", 0.8, mz)
+	var d := (way + Vector3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)) * float(LASER.spread)).normalized(); var at := _light(mz, d); var hit := lit_you
+	if hit and P.slip(mz):   # (slipped: it goes on past you)
+		hit = false; lit_n = Vector3.ZERO; at = mz + d * float(LASER.reach)
+		if Phys.raycast_static(mz, d, float(LASER.reach)): at = mz + d * Phys.rh_t; lit_n = Phys.rh_n
+	if hit: P.hurt(float(LASER.dmg), mz, "body", true)
+	if hit or lit_n != Vector3.ZERO: Snd.play("laser_hit", 0.8 if hit else 0.4, at)
+	if R.fx == null: return
+	R.fx.laser_bolt(mz, at, false, hit)
+	if lit_n != Vector3.ZERO: R.fx.burn(at, lit_n, true, true)   # (nothing burns, sparks or shines where one finds you: half a metre from your eyes it hid the hall)
 
 ## the star barrage (1.57.0, the owner's: a big spiral; until then a star of 60 stars, its five arms and outline, 0.3 wide): a flat
 ## spiral of stars aimed at you, its arms wound a turn and a quarter from its middle out to a rim twice as wide as the star's was,
@@ -635,7 +733,7 @@ func _star_wave(e: Enemies.Foe, i: int) -> void:
 	var P = R.player; var at: Vector3 = P.pos + Vector3(0, 1.1, 0) + P.vel * 0.25; var f: Vector3 = (at - e.pos).normalized()
 	var right: Vector3 = f.cross(Vector3.UP).normalized() if absf(f.y) < 0.98 else Vector3.RIGHT; var up: Vector3 = right.cross(f).normalized()
 	var turn := i * TAU / 6.0; var col: Color = [Color(1.0, 0.92, 0.35), Color(1.0, 0.55, 0.85), Color(0.5, 0.95, 1.0)][i % 3]
-	var n := int(SPIRAL.arms); var per := int(SPIRAL.per); var o := e.pos + f * 3.4
+	var n := int(SPIRAL.arms); var per := int(SPIRAL.per); var o := _mouth(e, f)
 	for a in n:
 		for s in per:
 			var rr := (float(s) + 1.0) / float(per); var ang := turn + a * TAU / n + rr * float(SPIRAL.turns) * TAU   # (out along its arm)
@@ -647,9 +745,10 @@ func _star_wave(e: Enemies.Foe, i: int) -> void:
 func _spiral(e: Enemies.Foe, t: float) -> void:
 	var P = R.player; var f: Vector3 = (P.pos + Vector3(0, 1.1, 0) - e.pos).normalized()
 	var right: Vector3 = f.cross(Vector3.UP).normalized() if absf(f.y) < 0.98 else Vector3.RIGHT; var up: Vector3 = right.cross(f).normalized()
+	var o := _mouth(e, f)
 	for a in 5:
 		var ang := t * 2.3 + a * TAU / 5.0; var cone := 0.42
-		_star(e.pos + f * 3.4, (f + (right * cos(ang) + up * sin(ang)) * cone).normalized() * float(STAR.speed) * 0.85, Color(1.0, 0.85, 0.4) if a % 2 else Color(1.0, 0.6, 0.9))
+		_star(o, (f + (right * cos(ang) + up * sin(ang)) * cone).normalized() * float(STAR.speed) * 0.85, Color(1.0, 0.85, 0.4) if a % 2 else Color(1.0, 0.6, 0.9))
 	if int(t / 0.09) % 4 == 0: Snd.play("mite_star", 0.7, e.pos)
 ## a star bullet from p at v; one of a big spiral (1.57.0) turns at w rad/s about the line from p along ax, with the rest of its wave
 func _star(p: Vector3, v: Vector3, c: Color, ax := Vector3.ZERO, w := 0.0) -> void:
@@ -658,10 +757,53 @@ func _star(p: Vector3, v: Vector3, c: Color, ax := Vector3.ZERO, w := 0.0) -> vo
 	if w != 0.0: t.merge({"o": p, "ax": ax, "w": w})
 	stars.push_back(t)
 
+# ---- a star and the hall (1.102.0, the owner's: "별 공격이 벽을 통과하지못하게 해") ----
+# Until then only the place a star came to each frame was looked at, and you before the walls: at 20 frames a second it went up to a
+# metre into a wall, there hit you on its other side, now and then came out behind a thin one; and at any frame rate it went out
+# unseen inside the wall, as if it flew on through. Now its whole way from the last frame's place is looked along: it stops on the
+# face of what it meets and bursts there, seen and heard, and what hits you has nothing between it and you.
+const STAR_NOSE := 0.25   # its bright middle goes this far ahead of its place: it bursts as that touches
+const STAR_SIDE := 0.15   # ...and this far to its sides
+const STAR_OFF := 0.05    # its burst, off the face it struck
+const SPLAT_T := 0.3     # how long the burst is seen: a star spreading flat on the wall, going out
+const SPLATS := 90        # ...how many at once (the oldest go)
+var splats: Array = []    # the bursts on the walls: [at, the way out of the wall, colour, how old, how it is turned]
+var struck_at := Vector3.ZERO; var struck_n := Vector3.UP; var struck_p := Vector3.ZERO   # (_strikes: where on its face, the way out of what it struck, and the star's own last place, clear of it)
+var _pop_t := 0           # (the last burst's sound, ms: a wave of them crackles, no more)
+## whether a star on its way from a to b meets something of the hall (struck_at, struck_n). The cheap question first, for the
+## hundreds of them in the air: is any box near its way at all; only then the ray along it
+func _strikes(a: Vector3, b: Vector3) -> bool:
+	var hx := absf(b.x - a.x) * 0.5; var hy := absf(b.y - a.y) * 0.5 + STAR_NOSE; var hz := absf(b.z - a.z) * 0.5; var m := (a + b) * 0.5
+	if m.y - hy > Phys.floor_y(b.x, b.z) and Phys.collide_at(m.x, m.y - hy, m.z, maxf(hx, hz) + STAR_NOSE, hy * 2.0) == null: return false
+	var d := b - a; var l := d.length(); d = d / l if l > 1e-5 else Vector3.DOWN
+	if Phys.raycast_static(a, d, l + STAR_NOSE):
+		struck_at = a + d * Phys.rh_t; struck_n = Phys.rh_n if Phys.rh_n != Vector3.ZERO else -d   # (no face: it was born inside something)
+		struck_p = struck_at + struck_n * STAR_OFF; return true
+	var side := Phys.collide_at(b.x, b.y - STAR_SIDE, b.z, STAR_SIDE, STAR_SIDE * 2.0)   # (nothing ahead: along a wall, brushing it?)
+	if side == null: return false
+	struck_at = Vector3(clampf(b.x, side.minx, side.maxx), clampf(b.y, side.miny, side.maxy), clampf(b.z, side.minz, side.maxz))
+	var out := b - struck_at; struck_n = out.normalized() if out.length_squared() > 1e-8 else -d
+	struck_p = b; return true
+## whether a star at p touches you, with nothing of the hall between the two
+func _star_at_you(p: Vector3) -> bool:
+	var P = R.player; var c := Vector3(P.pos.x, clampf(p.y, P.pos.y + 0.2, P.pos.y + Player.HEIGHT), P.pos.z)
+	return p.distance_to(c) < float(STAR.r) + Player.R and Phys.line_of_sight(p, c)
+## a star bursts on what it struck: it spreads on its face and goes out, sparks thrown off it, a small pop
+func _star_burst(at: Vector3, n: Vector3, c: Color) -> void:
+	if splats.size() >= SPLATS: splats.pop_front()
+	splats.push_back([at + n * STAR_OFF, n, c, 0.0, at.x * 3.1 + at.y * 5.3 + at.z * 4.7])
+	if R.fx: R.fx.sparks(at + n * 0.12, 3, [c.r, c.g, c.b], 2.0)
+	var now := Time.get_ticks_msec()
+	if now - _pop_t >= 70: _pop_t = now; Snd.play("mite_star_wall", 0.6, at, true)
+## where its stars leave it: 3.4 m ahead on the way to you, or this side of whatever of the hall is nearer
+func _mouth(e: Enemies.Foe, f: Vector3) -> Vector3:
+	return e.pos + f * (maxf(0.0, Phys.rh_t - STAR_NOSE) if Phys.raycast_static(e.pos, f, 3.4 + STAR_NOSE) else 3.4)
+
 # ---------------- the end ----------------
 ## its health gone: the saucer sputters, its dome flies off, and the mite comes out
 func _start_break(e: Enemies.Foe) -> void:
 	var k := e.k; k.mode = "break"; k.t = 0.0; stars.clear(); Snd.play("mite_sputter", 1.0, e.pos)
+	if k.has("art2"): LaserArt.pose(k.art2.rifle, -1.0, 0.0, 30.0, 9.0)   # (its rifle silent, no flash left on it)
 	R.game.say_banner("응애 · 체력 0", "비행접시가 부서집니다", 2.0)
 
 func _break(e: Enemies.Foe, dt: float) -> void:
@@ -675,9 +817,10 @@ func _break(e: Enemies.Foe, dt: float) -> void:
 		if R.fx: R.fx.sparks(at + Vector3(0, 1.0, 0), 40, [0.75, 0.9, 1.0], 6.0)
 		var G: Node = R.world.group if R.world.group != null else R.en
 		var xf := g.global_transform; g.get_parent().remove_child(g); G.add_child(g); g.global_transform = xf; float_off(g, (k.v as Vector3) * 0.4 + Vector3(rnd(-1, 1), -0.6, rnd(-1, 1)), 3.4)
+		var L: Node3D = S.rifle; var lx := L.global_transform; g.remove_child(L); G.add_child(L); L.global_transform = lx; float_off(L, Vector3(rnd(-1, 1), 1.4, rnd(-1, 1)), 0.8); k.gun = L; g.remove_child(S.joint); gl.add_child(S.joint)   # (its rifle out of its hand, 1.102.0; the joint goes with the glass)
 		var gx := gl.global_transform; gl.get_parent().remove_child(gl); G.add_child(gl); gl.global_transform = gx; float_off(gl, Vector3(rnd(-2, 2), 4.0, rnd(-2, 2)), 1.7)
 		mg.get_parent().remove_child(mg); e.g.add_child(mg); mg.transform = Transform3D.IDENTITY; mg.scale = Vector3.ONE * 0.62
-		k.art3 = M; MiteArt.face(M, "beg"); _set_form(e, "mite"); e.pos = at; k.mode = "beg"; k.t = 0.0; k.from = at
+		k.art3 = M; MiteArt.let_go(M); MiteArt.face(M, "beg"); _set_form(e, "mite"); e.pos = at; k.mode = "beg"; k.t = 0.0; k.from = at
 		Snd.play("mite_beg", 1.0, at)
 
 ## the bare mite: up to you, begging; then the question. After it: thanking you and to your side (1.77.0), or gone
@@ -693,11 +836,15 @@ func _bare(e: Enemies.Foe, dt: float) -> void:
 			if k.mode == "beg" and float(k.t) >= BEG_T: k.mode = "ask"; R.game.ask_mite(e)
 		"thanks":   # spared: it brightens, waves, and comes to your side (1.77.0, the owner's: your friend from now on; until then it got away through a hatch)
 			MiteArt.move(M, float(k.spin), "wave"); e.pos += Vector3(0, sin(float(k.spin) * 5.0) * 0.004, 0)
-			if float(k.t) >= 1.4: k.mode = "join"; k.t = 0.0; k.from = e.pos; Snd.play("mite_yay", 1.0, e.pos)
+			if float(k.t) >= 1.4: k.mode = "join"; k.t = 0.0; k.from = e.pos; Snd.play("mite_yay", 1.0, e.pos); _call_gun(k)
 		"join":   # to its place on your right (MitePal.spot), shrinking to a friend's size as it comes, cheering; there MitePal takes over
 			var want: Vector3 = MitePal.spot(R.en.cam, P) - Vector3(0, MitePal.MID * MitePal.SCALE, 0); var u := _ease(minf(1.0, float(k.t) / JOIN_T))
 			e.pos = (k.from as Vector3).lerp(want, u); mg.scale = Vector3.ONE * lerpf(1.0, MitePal.SCALE, u)
 			e.yaw = lerp_angle(e.yaw, atan2(eye.x - e.pos.x, eye.z - e.pos.z), minf(1.0, dt * 6.0)); MiteArt.move(M, float(k.spin), "cheer")
+			if k.has("gun_from"):   # (its rifle comes to where MitePal holds it, 1.102.0)
+				var sc := mg.scale.x; var home := Transform3D(Basis(Vector3.UP, e.yaw), e.pos) * Transform3D(Basis(Vector3.UP, PI) * (MitePal.RIFLE_K * sc), MitePal.GRIP * sc)
+				(k.gun as Node3D).global_transform = (k.gun_from as Transform3D).interpolate_with(home, u)
+				if u >= 1.0: (k.gun as Node3D).queue_free(); k.erase("gun_from")
 			if u >= 1.0:
 				mg.visible = false; ending = "spared"; end_t = 0.0
 				R.game.pal_join(e.pos + Vector3(0, MitePal.MID * MitePal.SCALE, 0), e.yaw); R.en.vanish(e)
@@ -705,9 +852,16 @@ func _bare(e: Enemies.Foe, dt: float) -> void:
 			MiteArt.move(M, float(k.spin), "")
 			if float(k.t) >= 0.9:
 				if R.fx: R.fx.sparks(e.pos + Vector3(0, 0.5, 0), 40, [1.0, 0.85, 0.95], 5.0); R.fx.puff(e.pos + Vector3(0, 0.5, 0), 4, 0.8, 0.8)
-				Snd.play("mite_poof", 1.0, e.pos); mg.visible = false; ending = "killed"; end_t = 0.0
+				Snd.play("mite_poof", 1.0, e.pos); mg.visible = false; ending = "killed"; end_t = 0.0; _call_gun(k)
+				if k.has("gun_from"):   # (and the rifle that floated off: it lies in its chest now, 1.102.0)
+					if R.fx: R.fx.sparks((k.gun as Node3D).global_position, 12, [1.0, 0.85, 0.95], 3.0)
+					(k.gun as Node3D).queue_free(); k.erase("gun_from")
 				e.k.poof = true; R.en.kill(e, false, null)
 static func _ease(t: float) -> float: return t * t * (3.0 - 2.0 * t)
+## the rifle that floated off as its saucer broke, no longer left to float (1.102.0)
+func _call_gun(k: Dictionary) -> void:
+	if not is_instance_valid(k.get("gun")): return
+	floaters = floaters.filter(func(f: Dictionary) -> bool: return f.n != k.gun); k.gun_from = (k.gun as Node3D).global_transform
 const JOIN_T := 1.1   # (spared: how long it takes to come to your side)
 
 ## the answer to the question (Game.mite_answer): let it go, or finish it
@@ -772,18 +926,24 @@ func tick(dt: float) -> void:
 		var hit := Phys.raycast_static(p, vd, step); p += vd * (Phys.rh_t if hit else step); s.p = p
 		if hit or p.distance_to(target) < 1.1 or float(s.life) <= 0.0: _spike_burst(p); spikes.remove_at(i); continue
 		if R.fx and randf() < dt * 25.0: R.fx.glow(p - vd * 1.2, Vector3.ZERO, 0.3, 0.35, 0.08, Color(1, 0.45, 0.2, 0.85))
-	# the stars
+	# the stars: what of the hall stands in a star's way this step is looked for first, then you (_strikes, _star_at_you)
+	var near := float(STAR.r) + Player.R; var px: float = P.pos.x if P != null else INF; var pz: float = P.pos.z if P != null else INF
 	for i in range(stars.size() - 1, -1, -1):
-		var t: Dictionary = stars[i]; t.life = float(t.life) - dt
+		var t: Dictionary = stars[i]; t.life = float(t.life) - dt; var p1: Vector3 = t.p; var p2 := p1
 		if t.has("w"):   # (a big spiral's: its whole wave turning about its middle line as it comes, 1.57.0)
-			var q := Quaternion(t.ax as Vector3, float(t.w) * dt); t.p = (t.o as Vector3) + q * ((t.p as Vector3) - (t.o as Vector3)); t.v = q * (t.v as Vector3)
-		var p2: Vector3 = t.p + (t.v as Vector3) * dt; t.p = p2
-		if P != null and not t.has("past") and Robots.seg_dist(p2, p2, P.pos + Vector3(0, 0.2, 0), P.pos + Vector3(0, Player.HEIGHT, 0)) < float(STAR.r) + Player.R:
+			var q := Quaternion(t.ax as Vector3, float(t.w) * dt); p2 = (t.o as Vector3) + q * (p1 - (t.o as Vector3)); t.v = q * (t.v as Vector3)
+		p2 += (t.v as Vector3) * dt
+		var struck := _strikes(p1, p2)
+		if struck: p2 = struck_p
+		t.p = p2
+		if absf(p2.x - px) < near and absf(p2.z - pz) < near and not t.has("past") and _star_at_you(p2):
 			if P.slip(p2): t["past"] = true   # (slipped: it goes on past you)
 			else: P.hurt(float(STAR.dmg), p2, "body", true); stars.remove_at(i); Snd.play("mite_star_hit", 0.8, p2); continue
-		if float(t.life) <= 0.0 or Phys.collide_at(p2.x, p2.y - 0.15, p2.z, 0.15, 0.3) != null or p2.y < Phys.floor_y(p2.x, p2.z):
-			if R.fx and float(t.life) > 0.0: R.fx.sparks(p2, 3, [t.c.r, t.c.g, t.c.b], 2.0)
-			stars.remove_at(i)
+		if struck: _star_burst(struck_at, struck_n, t.c); stars.remove_at(i)
+		elif float(t.life) <= 0.0: stars.remove_at(i)
+	for i in range(splats.size() - 1, -1, -1):
+		var b: Array = splats[i]; b[3] = float(b[3]) + dt
+		if float(b[3]) >= SPLAT_T: splats.remove_at(i)
 	_rings(dt)
 	_floaters(dt)
 	_draw_spikes(); _draw_stars()
@@ -863,13 +1023,17 @@ func _draw_spikes() -> void:
 	_spike_mm.multimesh = mm
 
 func _draw_stars() -> void:
-	if stars.is_empty() and _star_mm == null: return
+	if stars.is_empty() and splats.is_empty() and _star_mm == null: return
 	if _star_mm == null or not is_instance_valid(_star_mm):
 		_star_mm = MultiMeshInstance3D.new(); _star_mm.material_override = MiteArt.star_mat(); _star_mm.custom_aabb = AABB(Vector3(-200, -40, -300), Vector3(400, 120, 400)); _star_mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; R.en.add_child(_star_mm)
 		var q := QuadMesh.new(); q.size = Vector2.ONE * float(STAR.size); _star_mm.set_meta("quad", q)
-	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = _star_mm.get_meta("quad"); mm.instance_count = stars.size()
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = _star_mm.get_meta("quad"); mm.instance_count = stars.size() + splats.size()
 	var cam: Camera3D = R.en.seer(); var cb := cam.global_basis if cam != null else Basis.IDENTITY; var spin := Time.get_ticks_msec() / 1000.0 * 4.0
 	for i in stars.size():
 		var t: Dictionary = stars[i]
 		mm.set_instance_transform(i, Transform3D(cb * Basis(Vector3.BACK, spin + i * 0.7), t.p)); mm.set_instance_color(i, t.c)
+	for i in splats.size():   # (those that burst on a wall: flat on it, spreading, going out: added light, dimmed by its colour)
+		var b: Array = splats[i]; var n: Vector3 = b[1]; var u := float(b[3]) / SPLAT_T; var fade := pow(1.0 - u, 1.6) * 1.7; var c: Color = b[2]
+		var face := Basis.looking_at(-n, Vector3.UP if absf(n.y) < 0.99 else Vector3.FORWARD) * Basis(Vector3.BACK, float(b[4]))
+		mm.set_instance_transform(stars.size() + i, Transform3D(face.scaled(Vector3.ONE * (0.9 + 1.0 * sqrt(u))), b[0])); mm.set_instance_color(stars.size() + i, Color(c.r, c.g, c.b, minf(1.0, fade)))
 	_star_mm.multimesh = mm

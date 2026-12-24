@@ -18,11 +18,17 @@
 !art/drone/*.import
 # (1.100.0) and stage 1's old man's two
 !art/elder/*.import
-# (다음 버전) the Vulcan's pictures likewise
+# (1.102.0) and the queen bee's picture of hairs
+!art/queen/*.import
+# 1.102.0 the Vulcan's pictures likewise
 !art/vulcan/*.import
-# (다음 버전) the AN-2's likewise: its charts must not be mixed down (no mipmaps, lossless)
+# 1.102.0 the AN-2's likewise: its charts must not be mixed down (no mipmaps, lossless)
 !art/an2/*.import
-# (다음 버전) and the two drones' likewise
+# 1.102.0 and the two drones' likewise
 !art/saetbyol/*.import
+# (1.102.0) and stage 1-2's light-saber men's two
+!art/saber/*.import
+# 1.102.0 and the seven of 5-2's giant of lightning
+!art/giant/*.import
 # (다음 버전) and the Singung and its two airmen's
 !art/singung/*.import

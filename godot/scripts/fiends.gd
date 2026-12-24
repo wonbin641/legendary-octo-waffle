@@ -214,6 +214,7 @@ func _target(f: Realm.Fighter, far: float) -> Realm.Fighter:
 	return best
 
 func _walk(f: Realm.Fighter, dir: Vector2, sp: float, dt: float) -> void:
+	if dir.length() > 0.1: dir = rm.ai.about(f, dir)
 	var res := Phys.move_xz(f.pos, dir.x * sp * dt, dir.y * sp * dt, f.R * 0.8, minf(f.H, 2.4), 0.5); f.pos = res[0]
 	var gy := Phys.ground_at(f.pos.x, f.pos.y, f.pos.z, f.R * 0.6)
 	if f.pos.y > gy + 0.001: f.vy -= 19.0 * dt; f.pos.y = maxf(gy, f.pos.y + f.vy * dt)

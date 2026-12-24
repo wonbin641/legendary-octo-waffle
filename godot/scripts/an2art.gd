@@ -1,6 +1,6 @@
 class_name An2Art
 extends RefCounted
-## The final chapter's AN-2 (다음 버전, the owner's: "일단 이 복엽기인 AN-2기 최고화질로 3D모델링부터 만들어. … 낙하산으로 북한군
+## The final chapter's AN-2 (1.102.0, the owner's: "일단 이 복엽기인 AN-2기 최고화질로 3D모델링부터 만들어. … 낙하산으로 북한군
 ## 2명씩 내려보내고, 기관총을 양쪽에 1개,총 2개씩 달고있지.", with six pictures and a film to go by): the biplane to look at, its
 ## shape and its paint taken from the owner's pictures (tools/an2 builds the meshes and the pictures in art/an2). The two guns
 ## at its cabin windows are outward shapes of no real kind. What it does in the stage is not here yet: only how it looks and moves.

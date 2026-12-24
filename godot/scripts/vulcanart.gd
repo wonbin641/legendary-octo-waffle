@@ -1,6 +1,6 @@
 class_name VulcanArt
 extends RefCounted
-## The final chapter's towed Vulcan (다음 버전, the owner's: "일단 모형 발칸을 최고화질 3D모델링으로만들어. 최대한 현실과
+## The final chapter's towed Vulcan (1.102.0, the owner's: "일단 모형 발칸을 최고화질 3D모델링으로만들어. 최대한 현실과
 ## 근접하게말이야.", with five photographs to go by): a model to look at, its shape and paint made by eye from the photographs
 ## (tools/vulcan builds the mesh and the pictures in art/vulcan). It holds nothing of how a real one works: outside faces only,
 ## and what no eye can reach is not there at all.

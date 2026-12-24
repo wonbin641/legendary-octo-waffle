@@ -7,8 +7,8 @@ extends Node3D
 ## its corridor slides open and the queen bee comes out to the doorway (1.27.0); 4-2 cleared, the door in the control room's left
 ## wall slides open on the passage to the main hall (1.37.0); 4-3 leaves by the airlock, which shuts behind you. At the ship's two
 ## sealed doors, a second and a half inside before the door locks behind you. Stage 6: 6-A and 6-B (alone) open with a look
-## over the place, and their lords show their names as they wake. Space, Esc, Enter, E, a click or a tap skips; skipped or not,
-## it ends in the same state.
+## over the place, and their lords show their names as they wake. 5-2 opens with the film of the giant of lightning (1.102.0,
+## GiantFilm). Space, Esc, Enter, E, a click or a tap skips; skipped or not, it ends in the same state.
 
 const OLIVE := "4a5236"; const DARK := "2a2d31"; const GLASS := "1d3448"; const STRIPE := "d6a12e"; const FLOOR := "3a3d38"
 
@@ -22,6 +22,9 @@ var fig: Node3D; var arm_l: Node3D; var arm_r: Node3D
 var overlay: Control; var cap: VBoxContainer; var cap_title: Label; var cap_sub: Label; var skip_lbl: Label; var card: Label; var fade: ColorRect
 var fade_to := 0.0
 var cap_t := 0.0; var card_t := 0.0
+# the film (5-2's): itself while it is on; over its picture, under the bars, its own black and its flashes; and what is said, in the lower bar
+var film: GiantFilm; var veil: ColorRect; var say: Label
+var say_t := 0.0
 
 func active() -> bool: return not C.is_empty()
 func kind() -> String: return str(C.get("kind", ""))
@@ -99,6 +102,7 @@ func _ready() -> void:
 ## the black bars, the caption and the rest, in the HUD's layer (under the menus: the result sheet comes up over the fade)
 func build_overlay(parent: Control, f_title: Font, f_mono: Font) -> void:
 	overlay = Control.new(); overlay.set_anchors_preset(Control.PRESET_FULL_RECT); overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE; overlay.visible = false; parent.add_child(overlay)
+	veil = ColorRect.new(); veil.color = Color(0, 0, 0, 0); veil.mouse_filter = Control.MOUSE_FILTER_IGNORE; veil.set_anchors_preset(Control.PRESET_FULL_RECT); veil.visible = false; overlay.add_child(veil)
 	for top in [true, false]:
 		var r := ColorRect.new(); r.color = Color.BLACK; r.mouse_filter = Control.MOUSE_FILTER_IGNORE; overlay.add_child(r)
 		r.anchor_left = 0; r.anchor_right = 1; r.anchor_top = 0.0 if top else 0.89; r.anchor_bottom = 0.11 if top else 1.0
@@ -110,6 +114,8 @@ func build_overlay(parent: Control, f_title: Font, f_mono: Font) -> void:
 	skip_lbl = Label.new(); skip_lbl.add_theme_font_override("font", f_mono); skip_lbl.add_theme_font_size_override("font_size", 11); skip_lbl.add_theme_color_override("font_color", Color(0.925, 0.902, 0.847, 0.65)); overlay.add_child(skip_lbl)
 	card = Label.new(); card.add_theme_font_override("font", f_title); card.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; card.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	card.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.7)); card.add_theme_constant_override("shadow_offset_y", 4); card.add_theme_constant_override("shadow_outline_size", 10); card.visible = false; overlay.add_child(card)
+	say = Label.new(); say.add_theme_font_override("font", load("res://fonts/ibmplexsanskr_IBMPlexSansKR-SemiBold.ttf")); say.add_theme_color_override("font_color", Color("efe9dc")); say.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9)); say.add_theme_constant_override("outline_size", 4)
+	say.visible = false; overlay.add_child(say)
 	fade = ColorRect.new(); fade.color = Color(0, 0, 0, 0); fade.mouse_filter = Control.MOUSE_FILTER_IGNORE; fade.set_anchors_preset(Control.PRESET_FULL_RECT); parent.add_child(fade)
 
 ## the caption bottom left over the lower bar, the skip line bottom right, the boss's name big at the right; sized from the screen
@@ -121,6 +127,9 @@ func _layout() -> void:
 	skip_lbl.reset_size(); skip_lbl.position = Vector2(s.x - 16 - skip_lbl.size.x, s.y - s.y * 0.032 - skip_lbl.size.y)
 	card.add_theme_font_size_override("font_size", int(clampf(s.x * 0.074, 40, 104)))
 	card.size = Vector2(s.x * 0.88, 0); card.reset_size(); card.size.x = s.x * 0.88; card.position = Vector2(s.x - 28 - card.size.x + 46.0 * (1.0 - clampf(card_t / 0.35, 0, 1)), s.y - bar - 20 - card.size.y)
+	if say.visible:   # (in the middle of the lower bar; on a small phone moved off the skip line)
+		say.add_theme_font_size_override("font_size", int(clampf(minf(s.y * 0.036, s.x * 0.021), 14, 44))); say.reset_size()
+		say.position = Vector2(minf((s.x - say.size.x) * 0.5, skip_lbl.position.x - 12.0 - say.size.x), s.y - bar + (bar - say.size.y) * 0.5)
 
 func _show(title: String, sub: String) -> void:
 	cap_t = 0.0
@@ -326,15 +335,15 @@ func _boss_intro(dt: float, t: float) -> void:
 	var face := atan2(cam.global_position.x - e.pos.x, cam.global_position.z - e.pos.z); var dy: float = face - C.yaw0; dy = atan2(sin(dy), cos(dy))
 	e.yaw = C.yaw0 + dy * ease_(clampf((t - 0.5) / 0.8, 0, 1)); e.g.position = e.pos; e.g.rotation.y = e.yaw
 	if e.k.has("shells"): e.g.rotation.z = sin(t * 2.0) * 0.05
-	if e.type == "gdrone": e.g.rotation.z = sin(t * 2.6) * 0.06; _bee_beat(e, dt, k)   # the queen beating her wings, angry as she turns to you
+	if e.type == "gdrone": _bee_beat(e, dt, k)   # the queen beating her wings, proud as she turns to you
 	var cp: Vector3 = (C.cam0 as Vector3).lerp(C.cam1, k); cp.y += sin(t * 9.0) * 0.01
 	_look_from(cp, e.pos)
 	if t >= C.dur: finish()
 
-## the queen bee's wings beating; her look turning angry (brows down, mouth open) as she turns to you (k past 0.6)
+## the queen bee's wings beating; her look from calm to proud, her eyes on you and lighting up, as she turns to you (k past 0.6)
 func _bee_beat(e: Enemies.Foe, dt: float, k: float) -> void:
 	e.k.spin = float(e.k.get("spin", 0.0)) + dt
-	if e.k.has("Q"): BeeArt.beat(e.k.Q.wings, float(e.k.spin), 46.0, 0.4); BeeArt.mood(e.k.Q, k > 0.6)
+	if e.art is QueenArt.Rig: e.art.mood = k; e.art.sync(dt, cam.global_transform); e.art.mood = -1.0   # (her own rig since 1.102.0)
 
 ## 4-1 cleared (the owner's wish, 1.27.0): from down the corridor, the control room's door at its end slides open, and the gold
 ## bee comes up out of it to the doorway, wings beating, turns its eyes on you as they light up; its name stands big in the bottom
@@ -415,6 +424,8 @@ func _tour(_dt: float, t: float) -> void:
 		C.i = i
 	var k := ease_(clampf((t - t0) / float(s.dur), 0, 1))
 	_look_from((s.from0 as Vector3).lerp(s.from1, k), (s.at0 as Vector3).lerp(s.at1, k))
+	if world.rampart != null: world.rampart.horde.sway(_dt, cam.global_transform)   # (2-1: those who wait, seen from where the camera is)
+	if world.ruins != null: world.ruins.scene(_dt, cam.global_transform)   # (2-2: the storm, the heap of them breathing)
 	if t >= C.dur: finish()
 
 ## the last shot of a tour: from behind you and above, down to your eyes, looking the way you face. Where that would come
@@ -446,6 +457,22 @@ func caldera_shots() -> Array:
 		{"dur": 2.8, "from0": b + Vector3(-5.0, 3.2, 13.0), "from1": b + Vector3(-2.5, 2.4, 9.0), "at0": b + Vector3(0.0, 1.8, 0.0), "at1": b + Vector3(0.0, 1.6, 0.0), "sub": "북쪽 감시 회랑에서 심연의 고문관이 내려다봅니다"},
 		_home(2.4, 8.0, 5.0, "악마를 모두 쓰러뜨리세요")]
 
+## 2-1 (1.102.0): over the heads of those who wait across the field, to the wall; along the wall's foot, how high it is; and
+## down to where you stand on it
+func wall_shots() -> Array:
+	return [
+		{"dur": 3.4, "from0": Vector3(-15.0, 6.4, -119.0), "from1": Vector3(-8.0, 4.6, -113.5), "at0": Vector3(-6.0, 1.2, -96.0), "at1": Vector3(2.0, 3.6, -40.0), "sub": "들판 건너편에 좀비 %d마리" % Horde.COUNT},
+		{"dur": 3.0, "from0": Vector3(-35.0, 1.5, -8.5), "from1": Vector3(-25.0, 1.9, -7.0), "at0": Vector3(-8.0, 3.4, -0.4), "at1": Vector3(4.0, 3.8, -0.2), "sub": "높이 5m 콘크리트 방벽 · 서로를 밟고 쌓아 올라옵니다"},
+		_home(2.6, 9.0, 4.0, "벽 위에서 막으세요 · 벽 안에 %d마리가 들어오면 방벽이 무너집니다" % Horde.BREACH)]
+
+## 2-2 (1.102.0): over the dead city in its storm; low along the avenue to the hill that lies across it, which is them, and
+## breathes; and back to you at the army's last line
+func ruins_shots() -> Array:
+	return [
+		{"dur": 3.2, "from0": Vector3(24.0, 25.0, 47.0), "from1": Vector3(15.0, 18.0, 41.0), "at0": Vector3(-8.0, 5.0, -10.0), "at1": Vector3(-3.0, 3.5, -3.0), "sub": "폭풍 속의 폐허 도시 · 큰길 한가운데에 언덕이 하나 솟아 있습니다"},
+		{"dur": 3.6, "from0": Vector3(-6.4, 0.9, 20.5), "from1": Vector3(-3.4, 1.5, 11.4), "at0": Vector3(0.4, 3.0, 2.0), "at1": Vector3(0.2, 2.7, 3.0), "sub": "언덕이 아닙니다 · 좀비 수백 마리가 한 덩어리로 뭉쳐 숨을 쉽니다"},
+		_home(2.6, 7.0, 2.6, "쏘거나 다가가면 깨어납니다 · 주변 좀비를 잡아먹으면 체력을 되찾습니다")]
+
 ## a lord of stage 6 waking: a short look at him from between you and him, his name big at the bottom right; the fight holds
 ## still meanwhile, as at the ship's sealed doors
 const CARD_T := 2.2
@@ -457,13 +484,54 @@ func start_card(title: String, col: Color, at: Vector3, from: Vector3, on_done: 
 	card_t = 0.0
 
 func _card(_dt: float, t: float) -> void:
+	if world.ruins != null: C.at = world.ruins.scene(_dt, cam.global_transform)   # (2-2's giant goes on roaring under his name, and the street shakes)
 	var cp: Vector3 = (C.from0 as Vector3).lerp(C.from1, ease_(clampf(t / C.dur, 0, 1))); cp.y += sin(t * 9.0) * 0.01
+	if world.ruins != null: cp += Vector3(sin(t * 53.0), sin(t * 61.0 + 1.0), sin(t * 47.0 + 2.0)) * 0.035
 	_look_from(cp, C.at)
 	if t >= C.dur: finish()
 
 func _look_from(from: Vector3, to: Vector3) -> void:
 	cam.global_position = from
 	if from.distance_to(to) > 0.001: cam.look_at(to, Vector3.UP)
+
+# ---------------- the giant of lightning (5-2) ----------------
+## (1.102.0, the owner's) stage 5-2 opens with a film (GiantFilm: a city broken, a room of toys left in a mess, and he in a rage): drawn
+## where the stage is, the stage itself out of sight meanwhile. Its first frame builds it, under the black: a sortie skipped at once
+## (the tests') builds nothing. What it says stands in the lower bar for as long as it takes to read; his name as he roars at you
+const GIANT_NAME := "전격의 거인"; const GIANT_COL := Color("bfe4ff")
+func start_giant(on_done: Callable) -> void:
+	C = {"kind": "giant", "t": 0.0, "dur": GiantFilm.length(), "done": on_done, "hid": []}
+	heli.visible = false; rope.visible = false; fig.visible = false; pool.visible = false
+	_show("", ""); set_fade(0.0, 0.0); say_t = 99.0
+	if veil != null: veil.color = Color.BLACK; veil.visible = true; say.text = ""; say.visible = true
+
+func _giant(dt: float) -> void:
+	if film == null:
+		for n: Node3D in [world.group, world.dome, enemies, game.loot, game.proj]:
+			if n != null and n.visible: n.visible = false; (C.hid as Array).push_back(n)
+		film = GiantFilm.new(); film.phone = touch; film.flash_k = 0.4 if bool(Store.settings.get("flashLess", false)) else 1.0; film.shake_k = player.shake_k * player.calm_k
+		get_parent().add_child(film); film.begin(cam, world.env, world.moon, world.fill)   # (beside this, not under it: what is under it casts the moon's shadow its own way, World._flush_fresh)
+	var over := film.step(dt)
+	if veil != null:
+		veil.color = Color(0, 0, 0, film.black) if film.black > 0.0 else Color(1.0, 0.97, 0.90, film.white)
+		if film.line != str(C.get("line", "")): C.line = film.line; say_t = 0.0; if film.line != "": say.text = film.line; C.long = say_long(film.line)
+		say_t += dt; var on := clampf(say_t / 0.35, 0.0, 1.0) * clampf((float(C.get("long", 0.0)) - say_t) / 0.35, 0.0, 1.0)
+		say.modulate.a = on if film.line != "" else maxf(say.modulate.a - dt / 0.15, 0.0)
+		if film.card and not card.visible: card.text = GIANT_NAME; card.add_theme_color_override("font_color", GIANT_COL); card.visible = true; card_t = 0.0
+	if over: finish()
+## how long a line stands: long enough to be read twice over by most
+static func say_long(line: String) -> float: return maxf(2.8, 1.2 + line.length() * 0.115)
+## the film put away and the stage back in sight (over, skipped, or left for the menu)
+func end_film() -> void:
+	if veil != null: veil.visible = false; say.visible = false
+	for n in C.get("hid", []): if is_instance_valid(n): (n as Node3D).visible = true
+	if film != null: film.end(); film = null
+
+## a press while a scene is on: it is skipped. (The film's first moments, black while it is built, take none: the press that sent you out,
+## made twice, would skip it unseen)
+func press() -> void:
+	if kind() == "giant" and float(C.t) < 0.7: return
+	skip()
 
 # ---------------- every frame, and the end ----------------
 func update(dt: float) -> void:
@@ -481,6 +549,7 @@ func update(dt: float) -> void:
 		"leftdoor": _left_door(dt, t)
 		"tour": _tour(dt, t)
 		"card": _card(dt, t)
+		"giant": _giant(dt)
 		"in": _heli_in(dt, t)
 		"out": _heli_out(dt, t)
 	if not C.is_empty() and (C.kind == "in" or C.kind == "out"): _wash(dt)
@@ -551,7 +620,7 @@ func tick_fade(dt: float) -> void:
 
 ## leaving for the menu in the middle of one: everything put away, nothing more happens
 func abort() -> void:
-	C = {}; heli.visible = false; rope.visible = false; fig.visible = false; pool.visible = false
+	end_film(); C = {}; heli.visible = false; rope.visible = false; fig.visible = false; pool.visible = false
 	if overlay != null: overlay.visible = false; card.visible = false
 	Snd.loop("rotor", 0.0); set_fade(0.0, 0.0)
 
@@ -563,6 +632,7 @@ func finish() -> void:
 	if k == "boss":
 		var be: Enemies.Foe = C.e
 		if be != null and is_instance_valid(be.bar): be.bar.visible = bool(C.get("bar", false)) and be.alive
+	if k == "giant": end_film(); set_fade(1.0, 0.0)   # (from black into the bathroom)
 	C = {}; heli.visible = false; rope.visible = false; fig.visible = false; pool.visible = false
 	if overlay != null: overlay.visible = false; card.visible = false
 	Snd.loop("rotor", 0.0)

@@ -207,7 +207,9 @@ static func _clouds(t: ToyFoes, dt: float) -> void:
 	if in_pepper(p.pos + Vector3(0.0, Player.EYE, 0.0)):
 		if _in_t <= 0.0: _next = CLOUD.first; LivingFx.sfx("toy_k_sniff", 0.6)
 		_in_t += dt
-		if _in_t >= _next: _next = _in_t + float(CLOUD.every) * KitchenFoes.rng.randf_range(0.8, 1.2); sneeze(t)
+		if _in_t >= _next:
+			_next = _in_t + float(CLOUD.every) * KitchenFoes.rng.randf_range(0.8, 1.2)
+			if not p.resists("재채기"): sneeze(t)
 	else: _in_t = maxf(0.0, _in_t - dt * 2.0)
 
 ## a jet of water through a cloud: it comes down in half a second
@@ -242,7 +244,7 @@ static func _slip(t: ToyFoes, _dt: float) -> void:
 	if not ice.is_empty():
 		var fire := KitchenFoes.your_fire()
 		if not fire.is_empty(): thaw((fire[0] as Vector3) + (fire[1] as Vector3) * (Phys.rh_t if Phys.raycast_static(fire[0], fire[1], 12.0) else 12.0), 1.3)
-	p.grip = ICE.grip if (p.grounded and not ice.is_empty() and on_ice(p.pos)) else 1.0
+	p.grip = ICE.grip if (p.grounded and not ice.is_empty() and on_ice(p.pos) and not p.immune()) else 1.0   # (룬 갑주: it holds)
 
 static func _puffs(dt: float) -> void:
 	var n := 0; var buf := PackedFloat32Array(); buf.resize(_p.size() * 20)

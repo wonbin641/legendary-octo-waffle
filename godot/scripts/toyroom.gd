@@ -520,5 +520,5 @@ func update(dt: float, p: Player) -> void:
 	p.slow_mul = 1.0; _tack_t -= dt
 	for t in tacks:
 		if p.pos.y < 0.3 and Vector2(p.pos.x - t.x, p.pos.z - t.z).length() < t.r:
-			p.slow_mul = 0.55
+			if not p.immune(): p.slow_mul = 0.55   # (룬 갑주, 1.102.0: they prick, and do not slow you)
 			if _tack_t <= 0.0: _tack_t = 0.5; p.hurt(20.0, Vector3(t.x, 0, t.z), "fire")

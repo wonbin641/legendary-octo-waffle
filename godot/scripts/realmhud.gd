@@ -28,6 +28,7 @@ func draw(hud: Hud, ci, s: Vector2, c: Vector2, touch: bool) -> void:
 	if not on_him: _weapon(ci, s, touch, rm, f)
 	if RaidLoot.wearing("frame_obsidian") and not card and not on_him: _frame(ci, s, touch)   # (the tower conqueror's frame round both)
 	if not touch and not card and not on_him: _chips(ci, s, c, rm, f)
+	if not card and not on_him: _tower(ci, s, touch, rm, f)
 	if card: _recap(ci, s, c, rm, f)   # (how you fell, while you wait)
 	else: _prompt(ci, s, c, touch, rm, f)
 
@@ -118,6 +119,8 @@ func SODIUM_if(on: bool) -> Color: return Hud.SODIUM if on else Color(0.9, 0.9, 
 func _hits(ci, c: Vector2, rm: Realm) -> void:
 	for q: Dictionary in rm.marks:
 		var t := float(q.t)
+		if q.get("mend", false):   # (a stroke of the hammer on the turret: what it got back, rising)
+			h._t(ci, h.m.f_bold, "포탑 +%d" % roundi(float(q.dmg)), c.x, c.y - 66.0 - t * 34.0, 15, Color(Hud.VITAL, 1.0 - t / 0.6), "center"); continue
 		if bool(q.head):
 			if t < 0.15: ci.draw_circle(c, 26.0, Color(0.7, 0.5, 1.0, 0.28 * (1.0 - t / 0.15)))
 			if t < 0.35:
@@ -203,6 +206,9 @@ func _vitals(ci, s: Vector2, touch: bool, rm: Realm, f: Realm.Fighter) -> void:
 	ci.draw_rect(Rect2(vx, by, vw, 8), Hud.LINE, false, 1.0)
 	# what is on you, as chips under the bar
 	var chips: Array = []
+	if touch and f.me and tower_chip(s, h.m._touch_rects().pad):
+		var th := own_tower(rm, f)
+		if not th.is_empty(): chips.push_back(["포탑 %d · %d초" % [ceili(float(th.hp)), ceili(f.ult_t)], BLUE if float(th.hp) > float(th.max) * 0.35 else Hud.ALARM])
 	if f.shield > 0.5: chips.push_back(["보호막 %d" % int(f.shield), Color("e8f4ff")])
 	if f.over > 0.5: chips.push_back(["광폭화 %.0f초" % f.ult_t, GOLD])
 	if f.stacks > 0: chips.push_back(["피의 갈증 ×%d" % f.stacks, RED])
@@ -245,6 +251,26 @@ func _weapon(ci, s: Vector2, touch: bool, rm: Realm, f: Realm.Fighter) -> void:
 			ci.draw_rect(Rect2(bx, ay - 30, bw * clampf(f.heat / 100.0, 0.0, 1.0), 12), Color(1.0, 0.25, 0.1) if f.heat >= crit else Color(1.0, 0.65, 0.2)); ci.draw_rect(Rect2(bx, ay - 30, bw, 12), Hud.LINE, false, 1.0)
 			h._t(ci, fm, ("봉인 %.1f초" % f.seal_t) if f.seal_t > 0.0 else ("열기 %d%%" % int(f.heat) + (" · 임계" if f.heat >= crit else "")), ax, ay - 14, 11, Hud.ALARM if f.seal_t > 0.0 else Hud.STEEL, "right")
 
+## your giant turret while it stands (1.102.0): its health and its seconds, over your own at the bottom left (it is too tall
+## for the bar over it to be seen from beside it); where a low phone's arrows reach down there, a chip under your health instead
+static func tower_rect(s: Vector2, touch: bool) -> Rect2:
+	return Rect2(16.0, s.y - (12.0 if touch else 18.0) - 114.0, minf(200.0, s.x * 0.4) if touch else minf(280.0, s.x * 0.42), 26.0)
+static func tower_chip(s: Vector2, pad: Rect2) -> bool: return tower_rect(s, true).grow(3.0).intersects(pad)
+func _tower(ci, s: Vector2, touch: bool, rm: Realm, f: Realm.Fighter) -> void:
+	var th := own_tower(rm, f)
+	if th.is_empty() or (touch and tower_chip(s, h.m._touch_rects().pad)): return
+	var fm: Font = h.m.f_mono; var fb: Font = h.m.f_bold
+	var q := clampf(float(th.hp) / float(th.max), 0.0, 1.0); var r := tower_rect(s, touch); var y := r.position.y
+	h._panel(ci, r, Color(13 / 255.0, 18 / 255.0, 32 / 255.0, 0.6))
+	var tw: float = h._t(ci, fb, "포탑", r.position.x + 7, y + 5, 11, Hud.INK, "left", false); var n := "%d · %d초" % [ceili(float(th.hp)), ceili(f.ult_t)]; var nw: float = h._w(fm, n, 11)
+	h._t(ci, fm, n, r.end.x - 7, y + 5, 11, Hud.INK if q > 0.35 else Hud.ALARM, "right", false)
+	var bx := r.position.x + tw + 15.0; var bw := r.end.x - nw - 15.0 - bx
+	ci.draw_rect(Rect2(bx, y + 9, bw, 8), Color(233 / 255.0, 228 / 255.0, 216 / 255.0, 0.14)); ci.draw_rect(Rect2(bx, y + 9, bw * q, 8), BLUE if q > 0.35 else Hud.ALARM); ci.draw_rect(Rect2(bx, y + 9, bw, 8), Hud.LINE, false, 1.0)
+static func own_tower(rm: Realm, f: Realm.Fighter) -> Dictionary:
+	for th: Dictionary in rm.kit.things:
+		if th.has("body") and th.by == f and float(th.hp) > 0.0: return th
+	return {}
+
 ## what you can do, and how soon: [key, name, how ready (0..1), what is written on it] (drag: no pointer lock, Q turns you, G throws)
 func chips(rm: Realm, f: Realm.Fighter, drag := false) -> Array:
 	var out: Array = []; var kit := rm.kit
@@ -257,7 +283,7 @@ func chips(rm: Realm, f: Realm.Fighter, drag := false) -> Array:
 	out.push_back(["Shift", str(Races.R[f.race].skill), 1.0 if f.skill_n > 0 else 1.0 - f.skill_t / cd, ("×%d" % f.skill_n if kit.charges(f) > 1 and f.skill_n > 0 else ("준비" if f.skill_n > 0 else "%d초" % ceili(f.skill_t)))])
 	var bk: String = BOMB_SHORT[f.bomb_kinds[f.bomb_i % f.bomb_kinds.size()]] if not f.bomb_kinds.is_empty() else ""
 	out.push_back(["G" if drag else "Q", bk + " 폭탄", 1.0 if f.bombs > 0 else 1.0 - f.bomb_t / Races.BOMB_CD, ("×%d" % f.bombs) if f.bombs > 0 else "%d초" % ceili(f.bomb_t)])
-	out.push_back(["V", "룬 단검", 1.0 - f.dag_t / float(Races.DAGGER.cd), "처형 40"])
+	out.push_back(["V", "룬 망치" if f.race == "dwarf" else "룬 단검", 1.0 - f.dag_t / float(Races.DAGGER.cd), "고치기" if f.race == "dwarf" and not hurt_tower(rm, f).is_empty() else "처형 40"])
 	out.push_back(["F", "튕겨내기", 1.0 - f.parry_cd / float(Races.DAGGER.parry_cd), ("%d초" % ceili(f.parry_cd)) if f.parry_cd > 0.0 else "준비"])
 	var g := f.gauge / float(Races.GAUGE.max)
 	out.push_back(["X", str(Races.R[f.race].ult), g if f.ult_t <= 0.0 else 1.0, ("%.0f초" % f.ult_t) if f.ult_t > 0.0 else ("준비" if g >= 1.0 else "%d%%" % int(g * 100.0))])
@@ -457,8 +483,14 @@ func prompt(rm: Realm, f: Realm.Fighter, touch: bool) -> String:
 	if H.get("carrying", false): return ("폭탄 설치 중 %d%%" % int(float(H.plant) * 100.0)) if float(H.get("plant", 0.0)) > 0.0 else "폭탄 운반 중 · 결계 제단 A나 B 위에 4초 서 있으면 설치됩니다"
 	if H.get("in_zone", false): return "성소 안 · " + ("적과 대치 중" if int(H["in"].them) > 0 else "각인 중")
 	if f.race == "elf" and f.charged: return "차징 완료 · 놓으면 발사"
+	if not hurt_tower(rm, f).is_empty(): return ("망치 버튼" if touch else "V") + " · 망치로 포탑 고치기"
 	if f.gauge >= float(Races.GAUGE.max) and f.ult_t <= 0.0: return ("비기 버튼" if touch else "X 키") + " · " + str(Races.ULT[f.race].name)
 	return ""
+
+## his side's giant turret before a dwarf, when it has something to be mended (1.102.0)
+static func hurt_tower(rm: Realm, f: Realm.Fighter) -> Dictionary:
+	var th := rm.kit.mendable(f)
+	return th if not th.is_empty() and float(th.hp) < float(th.max) - 0.5 else {}
 
 func _prompt(ci, _s: Vector2, c: Vector2, touch: bool, rm: Realm, f: Realm.Fighter) -> void:
 	var t := prompt(rm, f, touch)

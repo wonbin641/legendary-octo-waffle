@@ -16,7 +16,7 @@ var _tid := 0
 func clear() -> void:
 	for s: Dictionary in shots: rm.look.shot_gone(s)
 	for f: Dictionary in fields: rm.look.field_gone(f)
-	for t: Dictionary in things: rm.look.thing_gone(t)
+	for t: Dictionary in things: _down_tower(t); rm.look.thing_gone(t)
 	for d: Dictionary in decoys: rm.look.decoy_gone(d)
 	shots.clear(); fields.clear(); things.clear(); decoys.clear()
 
@@ -482,16 +482,19 @@ func landed(f: Realm.Fighter) -> void:
 func slash(f: Realm.Fighter) -> bool:
 	var D: Dictionary = Races.DAGGER
 	if f.dag_t > 0.0 or (f.swing_t > 0.0 and not f.swing_hit): return false
-	f.dag_t = float(D.cd); _say(f, "rm_dagger", 0.8); rm.look.swing(f, "dagger", 0)
+	var ham := f.race == "dwarf"   # (a dwarf's is his rune hammer: 1.102.0)
+	f.dag_t = float(D.cd); _say(f, "rm_hammer" if ham else "rm_dagger", 0.8); rm.look.swing(f, "hammer" if ham else "dagger", 0)
+	var own := mendable(f)
+	if not own.is_empty(): _mend(f, own)   # (whoever of theirs is in its way is struck by the same stroke)
 	var got := arc(f, float(D.reach), float(D.arc))
 	if got.is_empty():
 		for th: Dictionary in arc_things(f, float(D.reach), float(D.arc)): hurt_thing(th, float(D.dmg), "physical", f); break
 		return true
 	var v: Realm.Fighter = got[0]
 	if v.hp <= float(D.execute):
-		rm.slay(v, f, {"melee": true, "execute": true, "src": "dagger"}); _say(f, "rm_execute"); rm.look.executed(v, f)
+		rm.slay(v, f, {"melee": true, "execute": true, "src": "hammer" if ham else "dagger"}); _say(f, "rm_execute"); rm.look.executed(v, f)
 		if f.me: rm.flash["execute"] = 0.15
-	else: rm.hurt(v, float(D.dmg), "physical", f, {"melee": true, "src": "dagger"})
+	else: rm.hurt(v, float(D.dmg), "physical", f, {"melee": true, "src": "hammer" if ham else "dagger"})
 	rm.add_stack(f)
 	return true
 
@@ -555,8 +558,15 @@ func boom(at: Vector3, r: float, dmg: float, elem: String, by: Realm.Fighter, o 
 		if not Phys.line_of_sight(at + Vector3(0, 0.25, 0), e.feet_mid()): continue
 		if rm.hurt(e, dmg, elem, by, q) > 0.0: n += 1
 	for th: Dictionary in things:
-		if th.team != by.team and float(th.hp) > 0.0 and (th.pos as Vector3 + Vector3(0, float(th.h) * 0.5, 0)).distance_to(at) < r + float(th.r): hurt_thing(th, dmg, elem, by)
+		if th.team != by.team and float(th.hp) > 0.0 and _off(th, at) < r + float(th.r): hurt_thing(th, dmg, elem, by)
 	return n
+
+## how far a burst is from a made thing: from its middle, but from a giant turret's side, whatever its height (1.102.0:
+## three people tall, a burst at its foot is not far from it)
+func _off(th: Dictionary, at: Vector3) -> float:
+	var c: Vector3 = th.pos
+	if not th.has("body"): return (c + Vector3(0, float(th.h) * 0.5, 0)).distance_to(at)
+	return float(th.r) + Vector2(maxf(0.0, Vector2(at.x - c.x, at.z - c.z).length() - float(th.r)), at.y - clampf(at.y, c.y, c.y + float(th.h))).length()
 
 # ---------------- the ultimates ----------------
 func ult(f: Realm.Fighter) -> bool:
@@ -571,10 +581,9 @@ func ult(f: Realm.Fighter) -> bool:
 			lay("star", at, f, float(U.r), float(U.warn) + float(U.t), {"n": int(U.arrows), "acc": 0.0, "h": 14.0})
 			Snd.play("rm_ult_elf", 1.0, at); f.ult_t = float(U.warn) + float(U.t)
 		"dwarf":
-			var fw := flat(f.aim); var at := f.pos + fw * 2.2; at.y = Phys.ground_at(at.x, f.pos.y + 0.6, at.z, 0.4)
-			var th := add_thing({"kind": "turret", "pos": at, "r": 0.75, "h": 1.7, "team": f.team, "by": f, "hp": float(U.hp), "max": float(U.hp)})
-			lay("dome", at, f, float(U.r), float(U.t), {"thing": th, "bolt_t": float(U.every), "h": 7.0})
-			Snd.play("rm_ult_dwarf", 1.0, at); f.ult_t = float(U.t)
+			var th := _build(f)
+			lay("dome", th.pos, f, float(U.r), float(U.t), {"thing": th, "bolt_t": float(U.every), "h": 7.0})
+			Snd.play("rm_ult_dwarf", 1.0, th.pos); Snd.play("tw_build", 0.9, th.pos); f.ult_t = float(U.t)
 		"orc":
 			f.cast_t = float(U.cast); f.stacks = maxi(f.stacks, int(Races.LUST.max)); f.stack_t = float(Races.LUST.t); f.over = float(U.hp); f.ult_t = float(U.t) + float(U.cast); f.ult_more = 0; f.slows.clear(); f.stun_t = 0.0
 			_say(f, "rm_ult_orc")
@@ -598,6 +607,51 @@ func ult_end(f: Realm.Fighter) -> void:
 	rm.look.ult_over(f)
 
 # ---------------- made things ----------------
+## the dwarf's giant turret, three people tall (1.102.0, C-ㄷ-4, the owner's), before him where there is room for it
+## (RuneTower.spot); whoever stands there is moved out to its side, for nobody walks through it
+func _build(f: Realm.Fighter) -> Dictionary:
+	var sp := RuneTower.spot(f.pos, f.R, flat(f.aim), rm.mode.deadly); var k: float = sp.k; var at: Vector3 = sp.at; var most := rm.mode.tower_hp(f)
+	var body := RuneTower.Body.new(); body.pos = at; body.k = k
+	var th := {"kind": "turret", "pos": at, "r": TurretArt.R * k, "h": TurretArt.H * k, "k": k, "yaw": float(sp.yaw), "top": TurretArt.EYE * k, "team": f.team, "by": f, "hp": most, "max": most, "body": body}
+	if bool(sp.solid):
+		body.box = RuneTower.stand(at, k, {"tower": body})
+		for e: Realm.Fighter in rm.all:
+			if not e.alive: continue
+			if e.brain.has("proxy"):   # (6-1 and 6-B on your own: the stage's own enemy it shadows)
+				var foe = e.brain.proxy
+				if foe != null and not foe.fly: foe.pos = RuneTower.out_of(foe.pos, float(foe.R), float(foe.H), body.box)
+				continue
+			e.pos = RuneTower.out_of(e.pos, e.R, e.H, body.box)
+			if e.me and rm.player != null and not rm.auto: rm.player.pos = e.pos
+	add_thing(th); rm.mode.tower_up(th)
+	return th
+
+## its body out of the world, as it goes (no turret: nothing)
+func _down_tower(th: Dictionary) -> void:
+	if not th.has("body"): return
+	var b: RuneTower.Body = th.body; b.up = false; RuneTower.gone(b.box); b.box = null
+	if rm.en != null and rm.en.tower == b: rm.en.tower = null   # (on your own: nothing of the stage's goes for it any more)
+
+## his side's giant turret within a dwarf's reach and before him: what his hammer would mend (none: empty)
+func mendable(f: Realm.Fighter) -> Dictionary:
+	if f == null or f.race != "dwarf" or not f.alive: return {}
+	var fw := Vector2(f.aim.x, f.aim.z).normalized(); var p := Vector2(f.pos.x, f.pos.z)
+	for th: Dictionary in things:
+		if not th.has("body") or th.team != f.team or float(th.hp) <= 0.0: continue
+		var c: Vector3 = th.pos; var h := TurretArt.HALF * float(th.k); var near := Vector2(clampf(p.x, c.x - h, c.x + h), clampf(p.y, c.z - h, c.z + h)); var mid := Vector2(c.x, c.z)
+		if p.distance_to(near) > float(Races.DAGGER.reach) or f.pos.y > c.y + float(th.h) or f.pos.y + f.H < c.y - 0.6: continue
+		if fw.dot((mid - p).normalized()) < 0.45 and (near.distance_to(p) < 0.05 or fw.dot((near - p).normalized()) < 0.45): continue
+		return th
+	return {}
+
+## a stroke of his hammer on it: a part of its whole health back
+func _mend(f: Realm.Fighter, th: Dictionary) -> void:
+	var c: Vector3 = th.pos; var d := Vector2(f.pos.x - c.x, f.pos.z - c.z).normalized() * TurretArt.R * float(th.k); var at := Vector3(c.x + d.x, f.pos.y + f.H * 0.62, c.z + d.y)
+	var back := minf(float(th.max) * float(Races.HAMMER.mend), float(th.max) - float(th.hp)); th.hp = float(th.hp) + back
+	if f.me and back > 0.0: rm.marks.push_back({"t": 0.0, "head": false, "dmg": back, "mend": true})
+	Snd.play("tw_mend", 0.95 if back > 0.0 else 0.6, at); rm.look.mended(th, at, back)
+	rm.note(["mend", f.id, back])
+
 func add_thing(th: Dictionary) -> Dictionary:
 	if not th.has("made"): th.made = true
 	_tid -= 1; th.id = _tid
@@ -647,7 +701,7 @@ func step(dt: float) -> void:
 		if float(fd.t) <= 0.0: rm.look.field_gone(fd); fields.remove_at(i)
 	for i in range(things.size() - 1, -1, -1):
 		var th: Dictionary = things[i]
-		if float(th.hp) <= 0.0 and not th.get("keep", false): rm.look.thing_gone(th); things.remove_at(i)
+		if float(th.hp) <= 0.0 and not th.get("keep", false): _down_tower(th); rm.look.thing_gone(th); things.remove_at(i)
 	for i in range(decoys.size() - 1, -1, -1):
 		var dc: Dictionary = decoys[i]; dc.t = float(dc.t) - dt
 		if float(dc.t) <= 0.0: rm.look.decoy_gone(dc); decoys.remove_at(i)
@@ -923,15 +977,15 @@ func _field(fd: Dictionary, dt: float) -> void:
 		"dome": _dome(fd, dt)
 		"star": _star(fd, dt)
 
-## the dwarf's watchtower and its wall of steam
+## the dwarf's giant turret and its wall of steam
 func _dome(fd: Dictionary, dt: float) -> void:
 	var U: Dictionary = Races.ULT.dwarf; var th: Dictionary = fd.thing; var by: Realm.Fighter = fd.by
 	if float(th.hp) <= 0.0:
 		fd.t = 0.0
 		if by != null and by.ult_t > 0.0: by.ult_t = 0.0
 		return
-	if float(fd.t) <= 0.0: th.hp = 0.0; return
-	var near: Realm.Fighter = null; var best := INF; var top: Vector3 = th.pos + Vector3(0, 1.5, 0)
+	if float(fd.t) <= 0.0: th.hp = 0.0; th.over = true; return   # (its time is up: it folds away)
+	var near: Realm.Fighter = null; var best := INF; var top: Vector3 = th.pos + Vector3(0, float(th.get("top", 1.5)), 0)
 	for e: Realm.Fighter in rm.all:
 		if not e.alive: continue
 		var within := inside(fd, e.pos)
@@ -943,12 +997,13 @@ func _dome(fd: Dictionary, dt: float) -> void:
 			rm.hurt(e, float(U.burn) * dt, "alchemy", by, {"dot": true, "aoe": true, "src": "steam", "from": fd.pos}); rm.chill(e)
 		var far := e.feet_mid().distance_to(top) - (100.0 if within else 0.0)   # (someone inside the wall first)
 		if far < best and (within or (far < float(U.reach) and Phys.line_of_sight(top, e.feet_mid()))): best = far; near = e
+	th.aim = near.feet_mid() if near != null else null   # (what it turns toward: RealmLook)
 	fd.bolt_t = float(fd.bolt_t) - dt
 	if float(fd.bolt_t) <= 0.0:
 		fd.bolt_t = float(U.every)
 		if near != null:
-			shoot({"kind": "bolt", "pos": top, "vel": (near.feet_mid() - top).normalized() * 60.0, "life": 0.9, "team": fd.team, "by": by, "r": 0.12, "dmg": float(U.bolt), "elem": "physical", "seek": near})
-			Snd.play("rm_turret", 0.8, top)
+			shoot({"kind": "bolt", "pos": top, "vel": (near.feet_mid() - top).normalized() * 60.0, "life": 0.9, "team": fd.team, "by": by, "r": 0.12, "dmg": float(U.bolt), "elem": "physical", "seek": near, "tower": th})
+			Snd.play("tw_shot", 0.7, top)
 
 ## the elf's rain of star arrows: a warning, then one arrow after another on whoever of the other side is in the ring
 func _star(fd: Dictionary, dt: float) -> void:

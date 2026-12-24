@@ -118,6 +118,12 @@ func refill() -> void:
 		wstate[id].heat = 0.0; wstate[id].hot = false; wstate[id].hot_t = 0.0; wstate[id].cool_t = 0.0
 	busy = 0.0; reload_t = 0.0; _reload_buf = 0.0; _auto_reload_t = -1.0; _reload_f = 0.0
 
+## every gun's reserve filled by this part of it, never past full (2-1's supply for every fifty killed: Horde._supply, 1.102.0)
+func supply(part: float) -> void:
+	for id in Weapons.all_ids():
+		var full := float(Custom.weapon(id).reserve)
+		if is_finite(full): wstate[id].reserve = int(minf(full, float(wstate[id].reserve) + ceilf(full * part)))
+
 ## where a shot's tracer and smoke start: the gun in your hands' own muzzle, where its view knows it (the machine gun's,
 ## turned in at the hip: main sets muzzle_at), else a point ahead of you, out to the right as the browser game's
 var muzzle_at := Vector3.INF
@@ -158,11 +164,15 @@ func rocket_lock():
 ## (in the toy room it is the 30 cm plastic ruler, with sounds of its own since 1.59.0 (tools/make_sounds.py): swung, toy_rswing;
 ## landing on a toy of plastic (the rush's fortresses of blocks too), toy_rslap; on a wind-up robot's tin (the rush's giant ones
 ## too), toy_rslap_tin; on a wooden toy box, toy_ruler)
+## Before your own giant turret (1.102.0, HeroTower: what stage 6 finished as the dwarf leaves you) it is the dwarves' rune
+## hammer: it gives the turret back a part of its health, and strikes what the jab would have, as hard
+var ham := false   # this stroke (or the last) is the hammer's
 func melee_start(target = null) -> void:
 	if melee_cd > 0.0 or none or busy > 0.0 or switch_t > 0.0 or player.out or fuse_t > 0.0 or throws.busy(): return   # (not with a fuse alight in your hands, nor throwing)
 	melee_on = true; melee_t = 0.0; melee_cd = 0.62; _melee_hit = false; _melee_target = target
+	ham = target == null and enemies != null and enemies.turret != null and enemies.turret.within()
 	reload_t = 0.0; trigger = false; ads_held = false
-	Snd.play("toy_rswing" if toy else "swing"); melee_landed = -1.0; melee_take = Snd.last_take; melee_pitch = Snd.last_pitch; melee_wall = false
+	Snd.play("rm_hammer" if ham else ("toy_rswing" if toy else "swing")); melee_landed = -1.0; melee_take = Snd.last_take; melee_pitch = Snd.last_pitch; melee_wall = false
 
 ## stage 5: throw one of your things (Throws: G the snap, T the soda can, Z the chalk eraser): not while you jab, change toys,
 ## light the bottle rocket's fuse or are out; a reload is let go of, your aim let down
@@ -181,7 +191,7 @@ var aim_at := Callable()   # (a place) -> the yaw and pitch that put the crossha
 var _cs = null; var _cs_phase := ""; var _cs_t := 0.0; var _cs_from := Vector2.ZERO; var _cs_home := Vector2.ZERO   # (yaw, pitch)
 const CS_TURN := 0.16; const CS_BACK := 0.18
 func _corpse_shot(dt: float) -> void:
-	if not corpse_shot or stage != 2: enemies.downs.clear(); _cs_phase = ""; _cs = null; return
+	if not corpse_shot or not Store.undead(stage): enemies.downs.clear(); _cs_phase = ""; _cs = null; return
 	match _cs_phase:
 		"":
 			enemies.downs = enemies.downs.filter(func(e): return _cs_lying(e))
@@ -246,8 +256,8 @@ func _melee_update(dt: float) -> void:
 	melee_cd = maxf(0.0, melee_cd - dt)
 	if not melee_on: return
 	melee_t += dt
-	if not _melee_hit and melee_t >= 0.11: _melee_hit = true; _melee_strike()
-	if melee_t >= Weapons.MELEE_T: melee_on = false
+	if not _melee_hit and melee_t >= (RealmLook.HAM_HIT if ham else 0.11): _melee_hit = true; _melee_strike()
+	if melee_t >= (RealmLook.HAM_T if ham else Weapons.MELEE_T): melee_on = false
 
 ## a fan of short rays: the nearest body in reach wins (a head over a body at the same distance), else a crate. In stage 5,
 ## with neither, the ruler meets a wall or a piece of furniture in its middle rays (not the far side ones, so a wall beside
@@ -258,13 +268,14 @@ func _melee_strike() -> void:
 		var c = _melee_target; _melee_target = null
 		if c.dead: return
 		var at := Vector3(c.x, c.y + 0.6, c.z); world.damage_crate(c, 60, at); Snd.play("toy_ruler" if toy else "melee", 1.0, at); Snd.buzz(20); melee_landed = melee_t; return
+	if ham and enemies.turret != null: enemies.turret.mend()
 	var b := cam.global_basis; var f := -b.z; var o := cam.global_position; var best = null
 	var wall_t := Weapons.MELEE_REACH; var wall_box: Phys.Box = null; var wall_at := Vector3.ZERO
 	for ab in [[0, 0], [0.16, 0], [-0.16, 0], [0, -0.15], [0, 0.12], [0.3, -0.12], [-0.3, -0.12], [0, -0.32]]:
 		var d: Vector3 = (f + b.x * ab[0] + b.y * ab[1]).normalized()
 		Phys.raycast_static(o, d, Weapons.MELEE_REACH)
 		var s_t := Phys.rh_t; var s_box := Phys.rh_box; var eh = enemies.raycast(o, d, s_t)
-		if toy and s_box != null and s_t < wall_t and absf(float(ab[0])) < 0.2 and float(ab[1]) > -0.2 and s_box.kind != "bed": wall_t = s_t; wall_box = s_box; wall_at = o + d * s_t
+		if toy and not ham and s_box != null and s_t < wall_t and absf(float(ab[0])) < 0.2 and float(ab[1]) > -0.2 and s_box.kind != "bed": wall_t = s_t; wall_box = s_box; wall_at = o + d * s_t
 		if eh != null:
 			if best == null or not best.has("e") or eh.t < best.t - 0.15 or (eh.weak and not best.weak and eh.t < best.t + 0.15):
 				best = {"e": eh.enemy, "t": eh.t, "weak": eh.weak, "mult": eh.mult, "bomb": eh.get("bomb", false), "d": d}
@@ -275,15 +286,16 @@ func _melee_strike() -> void:
 			melee_landed = melee_t; melee_wall = true; Snd.play("toy_rslap_tin" if wall_box.kind == "metal" else "toy_ruler", 1.0, wall_at); Snd.buzz(20)
 		return
 	var hit: Vector3 = o + best.d * best.t; melee_landed = melee_t   # (it lands: on a toy, a crate, a mode's own)
-	if best.has("crate"): world.damage_crate(best.crate, 60, hit); Snd.play("toy_ruler" if toy else "melee", 1.0, hit); Snd.buzz(20); return
+	var slap := toy and not ham   # (the ruler's own sounds)
+	if best.has("crate"): world.damage_crate(best.crate, 60, hit); Snd.play("toy_ruler" if slap else "melee", 1.0, hit); Snd.buzz(20); return
 	if best.has("struck"):
 		if (best.struck as Callable).call(Weapons.MELEE_DMG, hit, "you", false): _say(hitmark, [false, false]); player.shake = maxf(player.shake, 0.12)
-		Snd.play(("toy_rslap_tin" if best.tin else "toy_rslap") if toy else "melee_metal", 1.0, hit); Snd.buzz(20); return
+		Snd.play(("toy_rslap_tin" if best.tin else "toy_rslap") if slap else "melee_metal", 1.0, hit); Snd.buzz(20); return
 	var e = best.e; var killed := false
 	if best.bomb and e.alive: enemies.blow_vest(e, best.d); killed = true
 	else: enemies.cause = "ruler" if toy else ""; enemies.yours = true; killed = enemies.damage(e, Weapons.MELEE_DMG * (2.0 if best.weak else float(best.mult)), hit, best.d, best.weak); enemies.cause = ""; enemies.yours = false
 	if e.alive and not e.boss: e.vel.x += best.d.x * 4.0; e.vel.z += best.d.z * 4.0   # and a shove
-	var landed := ("toy_rslap_tin" if e.type == "rc" else "toy_rslap") if toy else ("melee_metal" if e.robot else "melee")   # (the ruler on a toy: a wind-up robot is tin)
+	var landed := ("toy_rslap_tin" if e.type == "rc" else "toy_rslap") if slap else ("melee_metal" if e.robot or e.type == "rc" else "melee")   # (the ruler on a toy: a wind-up robot is tin)
 	_say(hitmark, [killed, best.weak]); Snd.play(landed, 1.0, hit); player.shake = maxf(player.shake, 0.12); Snd.buzz(30)
 
 # ---------- the machine gun's heat (1.34.0, the owner's rule; 100°C since 1.45.0, 120 before) ----------
@@ -403,7 +415,7 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 				if toy: hit_snd = _toy_hit(muz, at, k, hit_snd, -d)
 				elif lz: hit_snd = _laser_hit(muz, at, hit_snd, -d)
 				elif k < 3 and fx: fx.tracer(muz, at, lens.thin(at.distance_to(o)))
-				if not toy and not lz and not hit_snd and (eh.enemy.zb != null or Blood.of(eh.enemy)): hit_snd = true; Snd.play("zombie_hit" if eh.enemy.zb != null else "beast_hit", 1.0, at, true)   # (stage 2: the wet smack of a bullet into a zombie, once a shot however many pellets land; its own take, 1.84.0. Stage 3's animals theirs, 1.99.0)
+				if not toy and not lz and not hit_snd and (eh.enemy.zb != null or eh.enemy.big != null or Blood.of(eh.enemy)): hit_snd = true; Snd.play("zombie_hit" if eh.enemy.zb != null or eh.enemy.big != null else "beast_hit", 1.0, at, true)   # (stage 2: the wet smack of a bullet into a zombie, once a shot however many pellets land; its own take, 1.84.0. Stage 3's animals theirs, 1.99.0)
 			else:
 				var at := o + d * s_t
 				if k == 0 and world.wood != null: world.wood.shot_by(o, d, s_t)   # (stage 6-1: a shot that misses sets the lanterns by its way swinging)
