@@ -225,7 +225,7 @@ func begin(stage_: int) -> void:
 		var c = open_spot(Phys.HALF - 6.0, Phys.HALF - 6.0)
 		if c != null: set_drop(c)
 	var B: Dictionary = BOSS.get(stage, {})
-	boss_msg = ("보스 " + B.name + B.josa + (" 10번 우리에 있습니다" if world.lab != null else (" 탑 꼭대기 천문대에 있습니다" if world.wood != null else (" 메인홀에 있습니다" if world.ship != null else (" 북쪽 감시 회랑에서 내려다봅니다" if world.altar != null else (" 네거리에 웅크리고 있습니다" if world.ruins != null else " 어딘가에 있습니다"))))) + (" · 다시 하기라 보상은 없습니다" if replay else " · " + Store.won(boss_pay(B)))) if not B.is_empty() else ""
+	boss_msg = ("보스 " + B.name + B.josa + (" 10번 우리에 있습니다" if world.lab != null else (" 탑 꼭대기 천문대에 있습니다" if world.wood != null else (" 메인홀에 있습니다" if world.ship != null else (" 북쪽 감시 회랑에서 내려다봅니다" if world.altar != null else (" 네거리에 웅크리고 있습니다" if world.ruins != null else (" 서울에 있습니다" if world.korea != null else " 어딘가에 있습니다")))))) + (" · 다시 하기라 보상은 없습니다" if replay else " · " + Store.won(boss_pay(B)))) if not B.is_empty() else ""
 	if B.get("type", "") == "mite": boss_msg = "보스 " + B.name + B.josa + " 메인홀에 있습니다"   # (4-3: what comes of finishing 응애 is not told before, the owner's, 1.41.0)
 	if Store.ship(stage) == "bridge":   # 4-2: the queen bee is what the stage is about (paying as a commander does: ten times a robot)
 		var bee: Dictionary = Robots.ROBOTS.gdrone; boss_msg = str(bee.name) + "이 운전실에 있습니다" + (" · 다시 하기라 보상은 없습니다" if replay else " · " + Store.won(int(bee.get("money", 1000)) * 10 * Store.PAY))
@@ -310,7 +310,7 @@ func populate() -> void:
 			if stage == 1 and ElderArt.is_him(n[0]): o.elder = true   # (1.100.0, the owner's: 24 of the yard's hundred men are the old man in his pictures)
 			var e := enemies.spawn(type, p.x, p.z, o); e.sid = n[0]; n[0] += 1; return e
 		return null
-	if world.lab != null or world.safari != null or world.ship != null or world.toy != null or world.wood != null or world.plain != null or world.road != null or world.altar != null or world.rampart != null or world.ruins != null:
+	if world.lab != null or world.safari != null or world.ship != null or world.toy != null or world.wood != null or world.plain != null or world.road != null or world.altar != null or world.rampart != null or world.ruins != null or world.korea != null:
 		var alone := lone()
 		if alone:   # (on your own: the elves or the demons at their posts as they always were, and you as your people)
 			if world.wood != null: world.wood.populate(put)
@@ -319,6 +319,7 @@ func populate() -> void:
 		elif (world.wood != null or world.plain != null or world.road != null or world.altar != null) and rm != null: rm.setup()   # (a team battle: the two sides, not the wood's own elves; 6-2's landmarks and you)
 		elif world.rampart != null: world.rampart.populate(put, SR)   # (stage 2-1: the two hundred out in the field)
 		elif world.ruins != null: world.ruins.populate(put, BOSS[stage])   # (stage 2-2: the giant at the crossing, the dead about him)
+		elif world.korea != null: world.korea.populate(put, SR, BOSS[stage])   # (stage 8: the hundred in their home towns)
 		elif world.lab != null: world.lab.populate(put, SR, BOSS[stage])
 		elif world.ship != null: world.ship.populate(put, SR, BOSS.get(stage, {}))
 		elif world.toy != null and tm != null: tm.mode.populate()   # (a team mode: the two sides, not the hundred toys)

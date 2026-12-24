@@ -24,7 +24,7 @@ extends Node
 ## law: stage 6's law, one people to the end, and what finishing with the elf leaves (1.101.0), a minute or so;
 ## vulcan: the final chapter's Vulcan, its mesh, its pictures and how its parts move (1.102.0), a few seconds
 ## giant: the giant of lightning, his model, and the film stage 5-2 begins with (1.102.0), half a minute;
-## korea: stage 8, its hundred soldiers and their stories ((다음 버전)), a moment)
+## korea: stage 8, its hundred soldiers and their stories, and its map of Korea ((다음 버전)), some seconds)
 
 var fails := 0
 var told := 0   # the checks told in this run (ok or FAIL)
@@ -241,7 +241,7 @@ func _only(names: String) -> void:
 			"colossus": await _colossus()   # (stage 2-2: the giant and his city)
 			"packs": _packs()   # (what the builds leave out, and the models' files)
 			"giant": await _giant()   # (the giant of lightning and 5-2's film)
-			"korea": _korea()   # (stage 8: the hundred soldiers)
+			"korea": await _korea()   # (stage 8: the hundred soldiers)
 			"torn": await _torn_pack()   # (a mode's package torn open on stage 5's briefing)
 	if told == 0 and not final_mode: print("nothing told: the checks of these blocks are all the final test's now (noshop's since 1.93.0): res://tests/final/final.tscn -- --only=" + names)
 	_finish()
@@ -5707,7 +5707,7 @@ func _ready() -> void:
 	_mite_saucer()   # (1.102.0: 응애's saucer in 4-3, its laser rifle and its stars against the hall, in stages 4-3 of its own)
 	_lion103()   # (1.103.0: stage 3's lion, sculpted, its roar after the owner's film)
 	await _closing()   # (1.103.0: what the engine forgot to part from the lamps, and stopped at as the game was closed in 4-2; and what a stage left in memory)
-	_korea()   # ((다음 버전): stage 8, the hundred soldiers and their stories)
+	await _korea()   # ((다음 버전): stage 8, the hundred soldiers and their stories)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -22259,7 +22259,7 @@ func _closing() -> void:
 		seen == {"zombie": 2, "zebra": 3, "rhino": 3, "lionM": 3, "queen": 14, "droneA": 14, "thug": 1, "saber": 5} and bad.is_empty() and way == [[own, ih, cast | own, 1 | cast, own, 1], [0, ih, cast, 1 | cast, 0, 1]] and lamps.size() > 0 and lamps.all(func(q: bool) -> bool: return q)
 		and AoView.SOLID & own == 0 and FileAccess.get_file_as_string("res://scripts/main.gd").contains("cam.set_cull_mask_value(Gfx.STAND_IN, false)"), [seen, bad.slice(0, 6), way, lamps.size()])
 	# ---- a stage begun after another: nothing of the last is left in memory
-	var were := {}; var left := {}; var stages := [2, 3, 7, 8, 21, 22, Store.ST_ELF, Store.ST_PLAIN, Store.ST_ROAD, Store.ST_ALTAR]
+	var were := {}; var left := {}; var stages := [2, 3, 7, 8, 21, 22, Store.ST_ELF, Store.ST_PLAIN, Store.ST_ROAD, Store.ST_ALTAR, Store.ST_KOREA]
 	for i in stages.size() + 1:
 		gm.begin(stages[i] if i < stages.size() else 1)
 		for f in 3: await get_tree().process_frame
@@ -22278,7 +22278,7 @@ func _whose(gm: Game, en: Enemies, w: World) -> Array:
 	for e in en.list:
 		a.push_back([e.type, weakref(e)])
 		for r in [e.zb, e.art, e.el, e.mob, e.big]: if r != null: a.push_back([e.type + "'s", weakref(r)])
-	for q in [["horde", en.horde], ["lab", w.lab], ["safari", w.safari], ["wood", w.wood], ["plain", w.plain], ["road", w.road], ["altar", w.altar], ["rampart", w.rampart], ["ruins", w.ruins], ["battle", gm.rm]]: if q[1] != null: a.push_back([q[0], weakref(q[1])])
+	for q in [["horde", en.horde], ["lab", w.lab], ["safari", w.safari], ["wood", w.wood], ["plain", w.plain], ["road", w.road], ["altar", w.altar], ["rampart", w.rampart], ["ruins", w.ruins], ["korea", w.korea], ["battle", gm.rm]]: if q[1] != null: a.push_back([q[0], weakref(q[1])])
 	if gm.rm != null:
 		for q in [gm.rm.mode, gm.rm.kit, gm.rm.ai, gm.rm.look]: a.push_back(["battle's", weakref(q)])
 		for f in gm.rm.all: a.push_back(["fighter", weakref(f)])
@@ -22301,3 +22301,67 @@ func _korea() -> void:
 		for ch in "".join([s.name, s.rank, s.mbti, str(s.age), s.city, s.job, s.story] + s.lines): if not body.has_char(ch.unicode_at(0)): missing[ch] = s.name
 	check("the body font has every letter of theirs, and no 한자 (so none may come in)", not all.is_empty() and missing.is_empty() and not body.has_char("韓".unicode_at(0)), missing)
 	check("they are read once: asked again, the same hundred", is_same(Soldiers.all(), all))
+	await _korea_map()
+
+## stage 8's land ((다음 버전), korea.gd): its lie, the hundred in their home towns, that everybody can walk to you and you to
+## every island, the line nobody crosses, and the tactical map's names
+func _korea_map() -> void:
+	reset_test_state(); seed(815); var S := _beast_set(); var en: Enemies = S.en; var gm: Game = S.gm; var w: World = S.w; var pl: Player = S.pl; var N := Korea.N
+	gm.begin(Store.ST_KOREA); var K := w.korea; var L := Korea.LEVEL
+	# ---- the land: never more than a step between two cells that touch
+	var steep := []
+	for j in range(1, N - 1):
+		for i in range(1, N - 1):
+			var c := j * N + i
+			for q: int in [c + 1, c + N, c + N + 1, c + N - 1]: if absi(L[c] - L[q]) > 1: steep.push_back([i, j])
+	var hall := Korea.at(126.533, 33.362); var jiri := Korea.at(127.73, 35.337)
+	check("stage 8's land goes up in steps of 0.3 m, never more than one at a time between two places that touch; Hallasan and Jirisan stand up out of it, the sea is at the floor", K != null and steep.is_empty() and Korea.top(hall.x, hall.y) >= 1.2 and Korea.top(jiri.x, jiri.y) >= 1.8 and Korea.level(-130, 0) == 0, [steep.size(), Korea.top(hall.x, hall.y), Korea.top(jiri.x, jiri.y)])
+	# ---- the hundred: each in or by the home town the story gives, on the ground, in nothing, not at your side
+	var all := Soldiers.all(); var astray := []; var stuck := []; var near := INF; var unknown := {}
+	for e in en.list:
+		var who: Dictionary = all[e.sid]; var q := Korea.city(who.city); var c := Korea.at(q[1], q[2])
+		if q[0] != who.city: unknown[who.city] = true
+		if Vector2(e.pos.x, e.pos.z).distance_to(c) > 24.0: astray.push_back([who.name, who.city, e.pos])
+		if absf(e.pos.y - Korea.top(e.pos.x, e.pos.z)) > 0.05 or Korea.level(e.pos.x, e.pos.z) == 0 or Korea.NORTH_OF[Korea.ci(e.pos.z) * N + Korea.ci(e.pos.x)] != 0 or Phys.collide_at(e.pos.x, e.pos.y + 0.02, e.pos.z, e.R, e.H) != null: stuck.push_back([who.name, e.pos])
+		near = minf(near, e.pos.distance_to(pl.pos))
+	check("the hundred of stage 8 are all there, each in or by the home town the story gives, on dry land south of the line and in nothing, none of them near where you start; the colonel, the boss, in Seoul", en.list.size() == 100 and gm.goal == 100 and unknown.is_empty() and astray.is_empty() and stuck.is_empty() and near >= Korea.CLEAR - 0.1 and gm.boss != null and gm.boss.sid == 0 and all[0].city == "서울", [en.list.size(), unknown, astray, stuck, near])
+	# ---- on foot: each of them walks to where you start by the paths they have in the game, as they step there
+	Phys.update_flow(pl.pos.x, pl.pos.z); var lost := []; var far := 0.0
+	for e in en.list:
+		var p := e.pos; var gone := 0.0; far = maxf(far, p.distance_to(pl.pos))
+		for k in 2600:
+			if Vector2(p.x - pl.pos.x, p.z - pl.pos.z).length() < 2.5: gone = -1.0; break
+			var d := Phys.flow_dir(p.x, p.z)
+			if d == Vector2.ZERO: break
+			p = Phys.move_xz(p, d.x * 0.2, d.y * 0.2, e.R, e.H, 0.45)[0]; p.y = Phys.ground_at(p.x, p.y, p.z, e.R)
+		if gone == 0.0: lost.push_back([all[e.sid].name, all[e.sid].city, e.pos, p])
+	check("every one of the hundred, the boss with them, can walk to where you start, over the hills and through the shallow sea (so you can to them)", lost.is_empty() and far > 150.0, [lost.size(), lost.slice(0, 5), far])
+	var cut := []
+	for q: Array in Korea.ISLES:
+		var c := Korea.at(q[0], q[1]); var ok := false
+		for a in range(-2, 3):
+			for b in range(-2, 3): ok = ok or (Korea.level(c.x + a, c.y + b) > 0 and Phys.nav_dist[(Phys.nav_i(c.y + b) + 1) * (Phys.nav_n + 2) + Phys.nav_i(c.x + a) + 1] > 0)
+		if not ok: cut.push_back(q)
+	check("every island of stage 8 can be waded to", Korea.ISLES.size() == 13 and cut.is_empty(), cut)
+	# ---- the line: run at it and jump, by land and by sea, and you stay south of it
+	var over := []; var cam: Camera3D = S.cam; var bl := Korea.border_line(); var tried := 0
+	for x: float in [-135.0, -110.0, -80.0, -50.0, -35.0, -20.0, -8.0, 0.0, 30.0, 90.0, 135.0]:
+		var z := INF
+		for i in range(1, bl.size()):
+			if (bl[i - 1].x - x) * (bl[i].x - x) <= 0.0 and bl[i].x != bl[i - 1].x: z = minf(z, lerpf(bl[i - 1].y, bl[i].y, (x - bl[i - 1].x) / (bl[i].x - bl[i - 1].x)) )
+		if not is_finite(z): over.push_back([x, "no line"]); continue
+		var z0 := z + 4.0
+		while z0 < z + 24.0 and (Korea.NORTH_OF[Korea.ci(z0) * N + Korea.ci(x)] != 0 or Phys.collide_at(x, Korea.top(x, z0) + 0.02, z0, 0.5, 1.8) != null): z0 += 1.0
+		pl.reset(x, z0, 0.0); pl.pos.y = Korea.top(x, z0); tried += 1
+		for i in 180:
+			if i % 12 == 0: pl.jump_buf = 0.15
+			pl.in_f = 1.0; pl.in_run = true; pl.update(1.0 / 60.0, cam, 0.0)
+		if Korea.NORTH_OF[Korea.ci(pl.pos.z) * N + Korea.ci(pl.pos.x)] != 0: over.push_back([x, z, pl.pos])
+	pl.in_f = 0.0; pl.in_run = false
+	check("nobody gets over the military demarcation line of stage 8, on land or at sea: run at it and jump, eleven places, and you are south of it still", tried == 11 and over.is_empty(), [tried, over])
+	# ---- the tactical map: the towns' names, at a phone's size and a computer's
+	var tac := TacMap.new(); tac.game = gm; tac.f_mono = load("res://fonts/ibmplexmono_IBMPlexMono-SemiBold.ttf"); tac.f_bold = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-Bold.ttf"); tac.setup(Store.ST_KOREA); var shown := []
+	for px: float in [330.0, 560.0]:
+		var k := px / (2.0 * Korea.HALF); var got := tac.korea_names(func(v: float) -> float: return (v + Korea.HALF) * k, func(v: float) -> float: return (v + Korea.HALF) * k, 1.0).map(func(e: Array) -> String: return e[0]); shown.push_back(got)
+	check("stage 8's tactical map writes the towns' names clear of each other, all of them at a computer's size, the big ones at a phone's too", shown[1].size() == Korea.CITIES.size() and ["서울", "부산", "대구", "대전", "광주", "제주"].all(func(n: String) -> bool: return shown[0].has(n)) and KoreaArt.picture().get_width() == N, [shown[0].size(), shown[1].size(), Korea.CITIES.size()])
+	_beast_free(S); await get_tree().process_frame

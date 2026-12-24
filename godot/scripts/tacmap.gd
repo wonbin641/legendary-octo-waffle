@@ -29,7 +29,7 @@ const THEME := {
 	13: {"bg": "1a1214", "grid": [255, 200, 180, 0.06], "block": "4a4250", "blockHi": "6e6478", "wall": "9a8ea6", "label": "타락한 마탑의 진격로"},
 	# stage 6-B, the obsidian altar: the lava's glow, black glass in three rings round the middle (drawn round, see _draw_caldera)
 	16: {"bg": "1a0d0c", "grid": [255, 200, 180, 0.05], "block": "3a3442", "blockHi": "5a5266", "wall": "9a8ea6", "label": "심연의 흑요석 제단"},
-	25: {"bg": "1e2330", "grid": [236, 230, 216, 0.06], "block": "5a5f6c", "blockHi": "7b8190", "wall": "8a8f99", "label": "대한민국 전도"},   # (stage 8, (다음 버전))
+	25: {"bg": "16283c", "grid": [236, 230, 216, 0.05], "block": "c9ced2", "blockHi": "ffffff", "wall": "8a9aa8", "label": "대한민국 전도"},   # (stage 8, (다음 버전): under all of it the land from above, KoreaArt.picture)
 }
 ## what each dot colour means, per stage; the legend under the map is built from the same table
 const KINDS := {
@@ -78,6 +78,7 @@ static func _colors() -> Dictionary:
 
 static func half_of(st: int) -> float:
 	if st == Store.ST_WALL: return 75.0   # (2-1: from your yard to where they all come from)
+	if st == Store.ST_KOREA: return Korea.HALF
 	if st == Store.ST_ELF: return ElfWood.HALF   # (its map is folded in two: see _draw_strip)
 	if st == Store.ST_PLAIN: return BannerPlain.HALF
 	if st == Store.ST_ROAD: return DemonRoad.X1   # (folded in two as 6-1's: see _draw_road)
@@ -91,8 +92,8 @@ func setup(st: int) -> void:
 	if st == 4: CX = Ship.MAP.cx; CZ = Ship.MAP.cz   # (the ship, the same frame for its three parts: the airlock in the south, the main hall in the north)
 
 ## where you start on the ship: 4-1 in the airlock, 4-2 in the corridor by the control room's door, 4-3 in the passage by the hall's
-func _lz_letter(lab: bool) -> String: return "문" if lab else (("A" if part == "corr" else "S") if stage == 4 else ("S" if stage == Store.ST_WALL or stage == Store.ST_GIANT else "H"))   # (2-1 and 2-2: no helicopter brings you there, 1.102.0)
-func _lz_tag(lab: bool) -> String: return "방어 위치" if stage == Store.ST_WALL else "시작하는 곳" if stage == Store.ST_GIANT else "출입문" if lab else ((("에어록" if part == "corr" else "시작하는 곳")) if stage == 4 else "내리는 곳")
+func _lz_letter(lab: bool) -> String: return "문" if lab else (("A" if part == "corr" else "S") if stage == 4 else ("S" if stage in [Store.ST_WALL, Store.ST_GIANT, Store.ST_KOREA] else "H"))   # (2-1 and 2-2: no helicopter brings you there, 1.102.0)
+func _lz_tag(lab: bool) -> String: return "방어 위치" if stage == Store.ST_WALL else "시작하는 곳" if stage == Store.ST_GIANT or stage == Store.ST_KOREA else "출입문" if lab else ((("에어록" if part == "corr" else "시작하는 곳")) if stage == 4 else "내리는 곳")
 ## the kinds of enemy this stage has: on the ship only those of the part played
 func _kinds() -> Array:
 	var ks: Array = KINDS[stage]
@@ -155,6 +156,7 @@ func draw(ci, size: Vector2) -> void:
 	# is drawn on it, only the ground's grid
 	var live: bool = w != null and Store.map_of(game.stage) == stage
 	ci.draw_rect(r, Color(str(T.bg)))
+	if stage == Store.ST_KOREA: _korea_land(ci, X, Z, k, u)
 	# the ground: the safari's waterhole and tracks, the yard's painted lines, a grid
 	if live and stage == 7 and w.safari != null:
 		var W := Safari.WATER
@@ -169,7 +171,7 @@ func draw(ci, size: Vector2) -> void:
 		for z in [-33.0, -11.0, 11.0, 33.0]: ci.draw_rect(Rect2(X.call(-64.0), Z.call(z) - kb, 128.0 * k, 2.0 * kb), yl)
 		for x in [-36.0, -12.0, 12.0, 36.0]: ci.draw_rect(Rect2(X.call(x) - kb, Z.call(-64.0), 2.0 * kb, 128.0 * k), yl)
 	var g: Array = T.grid; var gc := Color(g[0] / 255.0, g[1] / 255.0, g[2] / 255.0, g[3]); var gw := maxf(1.0, kb)
-	var step := 10.0 if (stage == 3 or stage == 8) else (40.0 if stage == 7 else 20.0)
+	var step := 10.0 if (stage == 3 or stage == 8) else (40.0 if stage == 7 or stage == Store.ST_KOREA else 20.0)
 	var v := ceilf((CX - H) / step) * step
 	while v <= CX + H: ci.draw_line(Vector2(X.call(v), Z.call(CZ - H)), Vector2(X.call(v), Z.call(CZ + H)), gc, gw); v += step
 	v = ceilf((CZ - H) / step) * step
@@ -264,6 +266,7 @@ func draw(ci, size: Vector2) -> void:
 		for q: Array in w.village.fires:
 			var rr := (2.0 + float(q[3]) * 2.5) * k
 			_radial(ci, Vector2(X.call(q[0]), Z.call(q[2])), rr, [[0.0, Color(1.0, 170 / 255.0, 60 / 255.0, 0.95)], [0.4, Color(1.0, 90 / 255.0, 20 / 255.0, 0.6)], [1.0, Color(1.0, 60 / 255.0, 10 / 255.0, 0.0)]])
+	if stage == Store.ST_KOREA: _korea_names(ci, X, Z, k, u)
 	if live and w.rampart != null: _rampart(ci, w.rampart, X, Z, k, u)
 	if live and w.ruins != null: _ruins(ci, w.ruins, X, Z, k, u)
 	if live and stage == 7 and w.safari != null:
@@ -271,7 +274,7 @@ func draw(ci, size: Vector2) -> void:
 	ci.draw_rect(Rect2(X.call(CX - H), Z.call(CZ - H), 2.0 * H * k, 2.0 * H * k), Color(236 / 255.0, 230 / 255.0, 216 / 255.0, 0.5), false, 2.0 * kb)
 	# ---- what moves ----
 	# north and the scale first, on small dark chips inside the border, so every marker draws over them
-	var edge := PAD * k + 8.0 * u; var bar := 10.0 if (stage == 3 or stage == 8) else (50.0 if stage == 7 else 20.0)
+	var edge := PAD * k + 8.0 * u; var bar := 10.0 if (stage == 3 or stage == 8) else (50.0 if stage == 7 or stage == Store.ST_KOREA else 20.0)
 	ci.draw_rect(Rect2(o.x + edge, o.y + edge, 40.0 * u, 22.0 * u), CHIP)
 	_text(ci, f_mono, "N ↑", o.x + edge + 20.0 * u, o.y + edge + 11.5 * u, roundi(13.0 * u), INKC)
 	var bw2 := bar * k + 16.0 * u
@@ -358,6 +361,37 @@ func draw(ci, size: Vector2) -> void:
 	var rot := func(p: Vector2) -> Vector2: return pp + p.rotated(ang) * u
 	var arrow := PackedVector2Array([rot.call(Vector2(11, 0)), rot.call(Vector2(-7, 7)), rot.call(Vector2(-3, 0)), rot.call(Vector2(-7, -7))])
 	ci.draw_colored_polygon(arrow, ME); arrow.push_back(arrow[0]); ci.draw_polyline(arrow, Color("0d1220"), 1.5 * u)
+
+## 8 ((다음 버전)): the land from above with its hills, the coast drawn round it and round the islands, and the demarcation line
+## dashed over land and sea; drawn on the briefing's map as well, before the stage is built
+const COASTLINE := Color("e8dfc4"); const DMZ := Color("ff8a5a")
+func _korea_land(ci, X: Callable, Z: Callable, k: float, u: float) -> void:
+	var on := func(l: PackedVector2Array) -> PackedVector2Array:
+		var o := PackedVector2Array()
+		for p in l: o.push_back(Vector2(X.call(clampf(p.x, -H, H)), Z.call(clampf(p.y, -H, H))))
+		return o
+	ci.draw_texture_rect(KoreaArt.picture(), Rect2(X.call(-H), Z.call(-H), 2.0 * H * k, 2.0 * H * k), false)
+	ci.draw_polyline(on.call(Korea.line(Korea.COAST)), COASTLINE, maxf(1.0, 1.3 * u))
+	for q: Array in Korea.ISLES:
+		var ring := PackedVector2Array(); var c := Korea.at(q[0], q[1])
+		for i in 25: ring.push_back(c + Vector2(cos(TAU * i / 24.0) * float(q[2]), sin(TAU * i / 24.0) * float(q[3])).rotated(float(q[4])))
+		ci.draw_polyline(on.call(ring), COASTLINE, maxf(1.0, 1.1 * u))
+	ci.draw_multiline(dash_pairs(on.call(Korea.border_line()), 6.0 * u, false), DMZ, maxf(1.0, 1.8 * u))
+
+## the towns' names, each over its town, or under it, or beside it, wherever none is yet (the biggest towns first). Which found
+## a place, and where: korea_names (the checks')
+func korea_names(X: Callable, Z: Callable, u: float) -> Array:
+	var out := []; var towns := Korea.CITIES.duplicate(); towns.sort_custom(func(a: Array, b: Array) -> bool: return int(a[3]) > int(b[3]))
+	for q: Array in towns:
+		var c := Korea.at(q[1], q[2]); var p := Vector2(X.call(c.x), Z.call(c.y)); var fs := roundi((14.0 if int(q[3]) > 4 else 12.0) * u); var w := f_bold.get_string_size(q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x; var h := fs * 1.1
+		for o: Vector2 in [Vector2(0, -h * 0.9), Vector2(0, h * 0.9), Vector2(w * 0.5 + 6.0 * u, 0), Vector2(-w * 0.5 - 6.0 * u, 0), Vector2(0, -h * 1.8), Vector2(0, h * 1.8)]:
+			var r := Rect2(p + o - Vector2(w, h) * 0.5, Vector2(w, h))
+			if r.position.x < X.call(-H) or r.end.x > X.call(H) or out.any(func(e: Array) -> bool: return (e[1] as Rect2).intersects(r)): continue
+			out.push_back([q[0], r, p, fs]); break
+	return out
+func _korea_names(ci, X: Callable, Z: Callable, _k: float, u: float) -> void:
+	for e: Array in korea_names(X, Z, u):
+		var r: Rect2 = e[1]; ci.draw_circle(e[2], 1.8 * u, Color(INKC, 0.8)); _text(ci, f_bold, e[0], r.get_center().x, r.get_center().y, e[3], INKC, "center", 3.5 * u, Color(13 / 255.0, 18 / 255.0, 32 / 255.0, 0.9))
 
 ## 2-1 (1.102.0): the deck you stand on along the wall and its two nests, and the wall itself
 func _rampart(ci, rp: Rampart, X: Callable, Z: Callable, k: float, u: float) -> void:
@@ -909,7 +943,7 @@ func _draw_caldera(ci, r: Rect2) -> void:
 func legend(live: bool) -> Array:
 	var lab := stage == 3 or stage == 8; var out := []
 	out.push_back(["me", "나 · 바라보는 방향", ME, ""])
-	var lz := "출입문 · 시작하는 곳" if lab else (str(SHIP_LZ.get(part, "")) if stage == 4 else ("헬기에서 내리는 곳 · 오른쪽 아래 구석" if stage == Store.ST_ARMED else ("내리는 곳" if Store.is_toy(stage) else ("시작하는 곳 · 방벽 위 발판" if stage == Store.ST_WALL else ("시작하는 곳 · 군의 저지선 뒤" if stage == Store.ST_GIANT else "헬기에서 내리는 곳")))))
+	var lz := "출입문 · 시작하는 곳" if lab else (str(SHIP_LZ.get(part, "")) if stage == 4 else ("헬기에서 내리는 곳 · 오른쪽 아래 구석" if stage == Store.ST_ARMED else ("내리는 곳" if Store.is_toy(stage) else ("시작하는 곳 · 방벽 위 발판" if stage == Store.ST_WALL else ("시작하는 곳 · 군의 저지선 뒤" if stage == Store.ST_GIANT else ("시작하는 곳 · 제주 동쪽 바다" if stage == Store.ST_KOREA else "헬기에서 내리는 곳"))))))
 	if stage == Store.ST_ELF: lz = "시작하는 곳 · 서쪽 끝 (위 줄 왼쪽에서 아래 줄 오른쪽으로)"
 	if stage == Store.ST_ALTAR and game != null and game.team_rm() != null:   # 6-B's team battles: the two sides, the match's marks, what the place does
 		out.push_back(["en", "우리 편", Color("5f9cff"), ""]); out.push_back(["en", "적", Color("ff5260"), ""])

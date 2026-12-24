@@ -74,12 +74,9 @@ const STAGE_STYLE := {
 		"seed": 19, "crates": 40, "singles": 12, "empty": 0.1, "fill": ["ffb578", 0.14], "fillOff": [45, 22, 55],
 		"water": [[0.012, 0.028, 0.052], [0.75, 0.58, 0.35]], "cone": 0.10, "pool": 0.75, "rough": 0.93, "stars": 0.82,
 		"post": {"threshold": 0.68, "knee": 0.18, "strength": 0.62, "vig": 0.52, "sat": 1.12, "split": 1.0, "curve": 0.18}, "ao": [0.92, 1.4, 48.0, 50.0, 0.85]},
-	# stage 8 ((다음 버전)): 1-1's yard as it is, till its own land is made
-	25: {"ultra": true, "mood": "night", "fog": [0.026, 0.033, 0.052], "density": 0.016, "zenith": [0.006, 0.008, 0.017], "horizon": [0.026, 0.033, 0.052], "glow": [0.06, 0.036, 0.022],
-		"cloud": [0.06, 0.08, 0.13], "hemi": ["5d6f96", "2b2420", 0.62], "moon": ["a8bcff", 0.42], "lamp": ["ffa548", 1.85], "exposure": 1.15,
-		"seed": 19, "crates": 40, "singles": 12, "empty": 0.1, "fill": ["ffb578", 0.14], "fillOff": [45, 22, 55],
-		"water": [[0.012, 0.028, 0.052], [0.75, 0.58, 0.35]], "cone": 0.10, "pool": 0.75, "rough": 0.93, "stars": 0.82,
-		"post": {"threshold": 0.68, "knee": 0.18, "strength": 0.62, "vig": 0.52, "sat": 1.12, "split": 1.0, "curve": 0.18}, "ao": [0.92, 1.4, 48.0, 50.0, 0.85]},
+	# stage 8 ((다음 버전), the owner's: the map of Korea, Korea): noon of a clear day, a thin blue haze far out over the sea
+	25: {"day": true, "korea": true, "fog": [0.56, 0.70, 0.80], "density": 0.0036, "zenith": [0.13, 0.32, 0.62], "glow": [0.10, 0.10, 0.08], "hemi": ["d2e2f2", "8a8a68", 0.85], "moon": ["fff1da", 1.05], "exposure": 0.9,
+		"lamp": ["ffffff", 0.0], "seed": 815, "sunOff": [-36, 58, 26], "crates": 40},
 	# the village: deep blue night, a big moon, fires flickering orange
 	2: {"fog": [0.018, 0.024, 0.04], "density": 0.019, "zenith": [0.004, 0.007, 0.02], "glow": [0.07, 0.03, 0.008], "hemi": ["4c5c86", "1a1914", 0.42], "moon": ["c4d6ff", 0.62], "lamp": ["ff7a30", 2.6],
 		"seed": 23, "crates": 46, "fire": true, "sunOff": [-40, 49, -49]},
@@ -126,8 +123,6 @@ const BROWSER_DOCKS := {
 	5: {"fog": [0.024, 0.031, 0.052], "density": 0.016, "zenith": [0.005, 0.008, 0.019], "glow": [0.05, 0.03, 0.03], "hemi": ["5a6c98", "2a2422", 0.6], "moon": ["a8bcff", 0.44], "lamp": ["ffb060", 1.8], "seed": 11, "crates": 40, "singles": 14, "empty": 0.12},
 	# 1-1: the docks again, another night, another layout, mist over the water
 	6: {"fog": [0.03, 0.034, 0.05], "density": 0.018, "zenith": [0.007, 0.008, 0.016], "glow": [0.07, 0.04, 0.024], "hemi": ["5f6f92", "2b2420", 0.6], "moon": ["b0c0ff", 0.42], "lamp": ["ffa040", 1.85], "seed": 19, "crates": 40, "singles": 12, "empty": 0.1},
-	# stage 8, till its own land is made
-	25: {"fog": [0.03, 0.034, 0.05], "density": 0.018, "zenith": [0.007, 0.008, 0.016], "glow": [0.07, 0.04, 0.024], "hemi": ["5f6f92", "2b2420", 0.6], "moon": ["b0c0ff", 0.42], "lamp": ["ffa040", 1.85], "seed": 19, "crates": 40, "singles": 12, "empty": 0.1},
 }
 ## (tests) build 1-1 and 1-2 as the browser game drew them (BROWSER_DOCKS), not as they are played
 static var browser_docks := false
@@ -193,6 +188,7 @@ var altar: Caldera = null       # stage 6-B: the obsidian altar of the abyss
 const TOY_FPLUS_SUN := 3.0   # (the toy room's sun on Forward+: see build_stage)
 var village: Village = null
 var rampart: Rampart = null   # stage 2-1's wall (1.102.0)
+var korea: Korea = null   # stage 8's map of Korea ((다음 버전))
 var ruins: Ruins = null       # stage 2-2's ruined city (1.102.0)
 var lab: Lab = null
 var ship: Ship = null
@@ -482,7 +478,7 @@ var _port: Array[Node3D] = []   # the harbour backdrop: skyline, its windows, wa
 var moon_spr: MeshInstance3D
 var sun_spr: MeshInstance3D   # the low sun of 3-1: a glow 70 across, kept 330 m off along the sunlight from wherever you look
 
-static func is_yard(n: int) -> bool: return n == 1 or n == 5 or n == 6 or n == Store.ST_KOREA   # (stage 8: till its own land is made)
+static func is_yard(n: int) -> bool: return n == 1 or n == 5 or n == 6
 
 func _build_backdrop() -> void:
 	var sunq := QuadMesh.new(); sunq.size = Vector2(70, 70); var sunm := StandardMaterial3D.new(); sunm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -552,6 +548,7 @@ static func stage_kind(stage: int) -> String:
 	if S.get("altar", false): return "altar"
 	if S.get("rampart", false): return "rampart"
 	if S.get("ruins", false): return "ruins"
+	if S.get("korea", false): return "korea"
 	return "village" if stage == 2 else "docks"
 
 ## the painted textures the other kinds keep are let go once a stage of another kind is built (the one played again, as after
@@ -562,11 +559,12 @@ static func forget_textures(keep: String) -> void:
 	if keep != "lab": Lab._tx.clear()
 	if keep != "safari": Safari._tx.clear()
 	if keep != "ship": Ship._tx.clear()
+	if keep != "korea": KoreaArt.forget()
 
 func dispose() -> void:
 	if group: group.queue_free(); group = null
 	if rampart != null: rampart.horde = null   # (the wall and the horde before it held each other in memory for good: 1.103.0)
-	Phys.clear(); crates.clear(); lamps.clear(); _air.clear(); blink = _backdrop_blink.duplicate(); crate_mm = null; crate_mmi = null; crate_xf = []; _crate_dirty = false; toy = null; LivingFx.cur = null; wood = null; plain = null; road = null; altar = null; village = null; rampart = null; ruins = null; lab = null; safari = null; ship = null; fire_mats.clear()
+	Phys.clear(); crates.clear(); lamps.clear(); _air.clear(); blink = _backdrop_blink.duplicate(); crate_mm = null; crate_mmi = null; crate_xf = []; _crate_dirty = false; toy = null; LivingFx.cur = null; wood = null; plain = null; road = null; altar = null; village = null; rampart = null; ruins = null; korea = null; lab = null; safari = null; ship = null; fire_mats.clear()
 
 ## the stage's fog, its colour as shown (`fogc`) and its density: the fog layer over everything solid, Godot's own for what is
 ## see-through, and the globals Forward+'s see-through layers read
@@ -699,6 +697,7 @@ func build_stage(stage: int) -> void:
 		dome.material_override = RampartArt.sky(S); sun_spr.visible = false; rampart = Rampart.new(); rampart.build(self, G, S); return
 	if S.get("ruins", false):   # (2-2: the storm over the city, no sun in it either)
 		dome.material_override = RuinsArt.sky(S); sun_spr.visible = false; ruins = Ruins.new(); ruins.build(self, G, S); return
+	if S.get("korea", false): korea = Korea.new(); korea.build(self, G, S); return   # (8: the relief map of Korea, its sea to wade in)
 	Phys.set_world_size(66.0); Phys.set_nav(140, 1.0)
 	if stage == 2: village = Village.new(); village.build(self, G, S, R); return
 
