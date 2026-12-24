@@ -9,6 +9,7 @@ const THEME := {
 	1: {"bg": "1d2230", "grid": [236, 230, 216, 0.06], "block": "59606e", "blockHi": "7a8292", "wall": "8a8f99", "label": "컨테이너 부두"},
 	6: {"bg": "1e2330", "grid": [236, 230, 216, 0.06], "block": "5a5f6c", "blockHi": "7b8190", "wall": "8a8f99", "label": "헬멧 부두"},
 	5: {"bg": "20222e", "grid": [236, 230, 216, 0.06], "block": "5c6170", "blockHi": "7c8294", "wall": "8a8f99", "label": "무장 부두"},
+	24: {"bg": "1e202c", "grid": [236, 230, 216, 0.06], "block": "5c6170", "blockHi": "7c8294", "wall": "8a8f99", "label": "결투 부두"},   # (1-3, (다음 버전): drawn from nearer, only the ring and what shuts it in)
 	4: {"bg": "141a26", "grid": [140, 200, 255, 0.08], "block": "3f4b62", "blockHi": "6c7c9c", "wall": "8ea0c4", "label": "우주선"},
 	2: {"bg": "1a2118", "grid": [200, 236, 200, 0.06], "block": "6b5741", "blockHi": "7f6a50", "wall": "4a3a28", "label": "불타는 마을"},
 	21: {"bg": "3a3526", "grid": [240, 232, 210, 0.06], "block": "6f6a5c", "blockHi": "8b8676", "wall": "c2c4bd", "label": "최후의 방벽"},   # (2-1, 1.102.0: the field's dry earth, the wall's concrete)
@@ -33,7 +34,8 @@ const THEME := {
 ## what each dot colour means, per stage; the legend under the map is built from the same table
 const KINDS := {
 	1: [["thug", "ff5260", "조직원"]],
-	5: [["thug", "ff5260", "총 · 수류탄 · 화염"], ["dagger", "ff9a3a", "단검"], ["saber2", "4f8cff", "파란 쌍광선검"], ["bat", "cfd4dc", "야구방망이"], ["bomber", "ffd23a", "자폭맨"]],
+	5: [["thug", "ff5260", "총 · 수류탄 · 화염"], ["dagger", "ff9a3a", "단검"], ["bat", "cfd4dc", "야구방망이"], ["bomber", "ffd23a", "자폭맨"]],
+	24: [],   # (1-3: nobody there but its boss)
 	2: [["zombie", "9be88f", "좀비"]],
 	21: [["zombie", "9be88f", "좀비"]],
 	22: [["zombie", "9be88f", "거인을 따르는 좀비"]],
@@ -76,6 +78,7 @@ static func _colors() -> Dictionary:
 
 static func half_of(st: int) -> float:
 	if st == Store.ST_WALL: return 75.0   # (2-1: from your yard to where they all come from)
+	if st == Store.ST_DUEL: return 19.0   # (1-3: the ring and the containers round it)
 	if st == Store.ST_ELF: return ElfWood.HALF   # (its map is folded in two: see _draw_strip)
 	if st == Store.ST_PLAIN: return BannerPlain.HALF
 	if st == Store.ST_ROAD: return DemonRoad.X1   # (folded in two as 6-1's: see _draw_road)
@@ -89,8 +92,8 @@ func setup(st: int) -> void:
 	if st == 4: CX = Ship.MAP.cx; CZ = Ship.MAP.cz   # (the ship, the same frame for its three parts: the airlock in the south, the main hall in the north)
 
 ## where you start on the ship: 4-1 in the airlock, 4-2 in the corridor by the control room's door, 4-3 in the passage by the hall's
-func _lz_letter(lab: bool) -> String: return "문" if lab else (("A" if part == "corr" else "S") if stage == 4 else ("S" if stage == Store.ST_WALL or stage == Store.ST_GIANT else "H"))   # (2-1 and 2-2: no helicopter brings you there, 1.102.0)
-func _lz_tag(lab: bool) -> String: return "방어 위치" if stage == Store.ST_WALL else "시작하는 곳" if stage == Store.ST_GIANT else "출입문" if lab else ((("에어록" if part == "corr" else "시작하는 곳")) if stage == 4 else "내리는 곳")
+func _lz_letter(lab: bool) -> String: return "문" if lab else (("A" if part == "corr" else "S") if stage == 4 else ("S" if stage == Store.ST_WALL or stage == Store.ST_GIANT or stage == Store.ST_DUEL else "H"))   # (2-1 and 2-2: no helicopter brings you there, 1.102.0; nor into 1-3's ring, (다음 버전))
+func _lz_tag(lab: bool) -> String: return "방어 위치" if stage == Store.ST_WALL else "시작하는 곳" if stage == Store.ST_GIANT or stage == Store.ST_DUEL else "출입문" if lab else ((("에어록" if part == "corr" else "시작하는 곳")) if stage == 4 else "내리는 곳")
 ## the kinds of enemy this stage has: on the ship only those of the part played
 func _kinds() -> Array:
 	var ks: Array = KINDS[stage]
@@ -166,6 +169,10 @@ func draw(ci, size: Vector2) -> void:
 		var yl := Color(201 / 255.0, 150 / 255.0, 44 / 255.0, 0.25)
 		for z in [-33.0, -11.0, 11.0, 33.0]: ci.draw_rect(Rect2(X.call(-64.0), Z.call(z) - kb, 128.0 * k, 2.0 * kb), yl)
 		for x in [-36.0, -12.0, 12.0, 36.0]: ci.draw_rect(Rect2(X.call(x) - kb, Z.call(-64.0), 2.0 * kb, 128.0 * k), yl)
+	if stage == Store.ST_DUEL:   # (1-3: those of the yard's lines that run through the ring, and the ring)
+		var yl := Color(201 / 255.0, 150 / 255.0, 44 / 255.0, 0.25)
+		for q: float in [-1.0, 1.0]: ci.draw_rect(Rect2(X.call(-H), Z.call(q * 11.0) - kb, 2.0 * H * k, 2.0 * kb), yl); ci.draw_rect(Rect2(X.call(q * 12.0) - kb, Z.call(-H), 2.0 * kb, 2.0 * H * k), yl)
+		ci.draw_arc(Vector2(X.call(0.0), Z.call(0.0)), DuelRing.ROUND * k, 0.0, TAU, 64, Color(196 / 255.0, 200 / 255.0, 204 / 255.0, 0.75), maxf(1.5, 0.16 * k))
 	var g: Array = T.grid; var gc := Color(g[0] / 255.0, g[1] / 255.0, g[2] / 255.0, g[3]); var gw := maxf(1.0, kb)
 	var step := 10.0 if (stage == 3 or stage == 8) else (40.0 if stage == 7 else 20.0)
 	var v := ceilf((CX - H) / step) * step
@@ -207,7 +214,7 @@ func draw(ci, size: Vector2) -> void:
 		if toy: col = T.wall if b.maxy > 12.0 else col
 		elif b.maxy >= 10.0 and (bw > 40.0 or bd > 40.0): col = T.wall   # the perimeter
 		var br := Rect2(X.call(b.minx), Z.call(b.minz), maxf(1.5 * kb, bw * k), maxf(1.5 * kb, bd * k))
-		if stage == Store.ST_WALL: br = br.intersection(Rect2(X.call(CX - H), Z.call(CZ - H), 2.0 * H * k, 2.0 * H * k))   # (its walls run on past the map's edges)
+		if stage == Store.ST_WALL or stage == Store.ST_DUEL: br = br.intersection(Rect2(X.call(CX - H), Z.call(CZ - H), 2.0 * H * k, 2.0 * H * k))   # (its walls run on past the map's edges)
 		if br.size.x > 0.0: ci.draw_rect(br, Color(col))
 	if live and stage == 4 and w.ship != null:   # the ship's doors (a bar across a shut one, a faint one across an open one) and its rooms' names
 		for D: Dictionary in w.ship.doors:
@@ -907,7 +914,7 @@ func _draw_caldera(ci, r: Rect2) -> void:
 func legend(live: bool) -> Array:
 	var lab := stage == 3 or stage == 8; var out := []
 	out.push_back(["me", "나 · 바라보는 방향", ME, ""])
-	var lz := "출입문 · 시작하는 곳" if lab else (str(SHIP_LZ.get(part, "")) if stage == 4 else ("헬기에서 내리는 곳 · 오른쪽 아래 구석" if stage == Store.ST_ARMED else ("내리는 곳" if Store.is_toy(stage) else ("시작하는 곳 · 방벽 위 발판" if stage == Store.ST_WALL else ("시작하는 곳 · 군의 저지선 뒤" if stage == Store.ST_GIANT else "헬기에서 내리는 곳")))))
+	var lz := "출입문 · 시작하는 곳" if lab else (str(SHIP_LZ.get(part, "")) if stage == 4 else ("헬기에서 내리는 곳 · 오른쪽 아래 구석" if stage == Store.ST_ARMED else ("내리는 곳" if Store.is_toy(stage) else ("시작하는 곳 · 방벽 위 발판" if stage == Store.ST_WALL else ("시작하는 곳 · 군의 저지선 뒤" if stage == Store.ST_GIANT else ("시작하는 곳 · 결투장 남쪽" if stage == Store.ST_DUEL else "헬기에서 내리는 곳"))))))
 	if stage == Store.ST_ELF: lz = "시작하는 곳 · 서쪽 끝 (위 줄 왼쪽에서 아래 줄 오른쪽으로)"
 	if stage == Store.ST_ALTAR and game != null and game.team_rm() != null:   # 6-B's team battles: the two sides, the match's marks, what the place does
 		out.push_back(["en", "우리 편", Color("5f9cff"), ""]); out.push_back(["en", "적", Color("ff5260"), ""])
@@ -957,7 +964,8 @@ func legend(live: bool) -> Array:
 	elif not toy_track().is_empty(): out.push_back(["rail", "장난감 기차 · 선로", RAIL, ""])
 	if stage == Store.ST_WALL: out.push_back(["en", "벽 앞에 쌓인 높이 · 붉을수록 높음", HEAP_HIGH, ""])   # (no boss here)
 	elif stage == 7: out.push_back(["tw", "감시탑 · 체력", Color("8a6440"), ""])
-	elif not Store.is_toy(stage) and part != "corr" and part != "bridge": out.push_back(["bo", "보스 · 대마법사" if stage == Store.ST_ELF else "보스", Color("ff2d3d"), ""])
+	elif not Store.is_toy(stage) and part != "corr" and part != "bridge": out.push_back(["bo", "보스 · 대마법사" if stage == Store.ST_ELF else ("보스 · 쌍검 두목" if stage == Store.ST_DUEL else "보스"), Color("ff2d3d"), ""])
+	if stage == Store.ST_DUEL: out.push_back(["al", "결투장의 고리", Color("c4c8cc"), ""]); return out   # (no crates there)
 	if stage == Store.ST_ELF:   # (no crates here: what the place does instead)
 		out.push_back(["en", "달샘 · 체력 회복", Color("8ff7ea"), ""]); out.push_back(["al", "포탈 · 점선 끝으로 이동", Color("b892ff"), ""]); out.push_back(["en", "포자 버섯 · 쏘면 상승 기류", Color("a56bff"), ""])
 		out.push_back(["cr", "나무 위 발판과 다리", Color(0.62, 0.42, 0.25), ""])

@@ -304,7 +304,7 @@ static func _mat(k: String, hue: int, haze := 0.0) -> ShaderMaterial:
 static func make(e, parent: Node3D, fx_) -> Rig:
 	_ready_made()
 	if fx_ != null: fx_.dust_ready()
-	var M := meshes(); var r: Rig = Rig.new() if e.K.get("blade", false) else ArmsArt.Rig.new(); r.e = e; r.fx = fx_; r.two = bool(e.K.get("dual", false)); _made += 1; r.rng.seed = 12007 + _made * 7919; var h := 1 if r.two else 0
+	var M := meshes(); var r: Rig = Duelist.new() if e.K.get("duel", false) else Rig.new() if e.K.get("blade", false) else ArmsArt.Rig.new(); r.e = e; r.fx = fx_; r.two = bool(e.K.get("dual", false)); _made += 1; r.rng.seed = 12007 + _made * 7919; var h := 1 if r.two else 0
 	r.mat = _mat("body", h); r.mat.set_shader_parameter("skin_tex", load("res://art/saber/saber_skin.webp")); r.mat.set_shader_parameter("bump_tex", load("res://art/saber/saber_bump.webp"))
 	r.mat.set_shader_parameter("tint", Vector3.ONE * r.rng.randf_range(0.94, 1.05))   # (each one's coat washed a little more or less)
 	r.mi = _put(parent, "Saber", M[3], r.mat, true); r.mi.set_meta("body", true); r.mi.custom_aabb = AABB(Vector3(-1.6, -0.4, -1.7), Vector3(3.2, 2.8, 3.4))   # (what the bones can reach, lying down too)
@@ -651,13 +651,17 @@ class Rig extends ManRig:
 		var a := q.c - ago * q.r; var b := cut[1].c - ago * cut[1].r; var w := smoothstep(-0.28, 0.28, absf(a) - absf(b))
 		_read(q, a, 0, false); var v := sV[0]; var q0 := sQ[0]; var q1 := sQ[1]; _read(cut[1], b, 0, true); sV[0] = v.lerp(sV[0], w); sQ[0] = q0.slerp(sQ[0], w); sQ[1] = q1.slerp(sQ[1], w)
 
+	## what a group of him follows now (any number that is another for another thing), and how soon what is left of the last thing is half gone
+	var half := 0.13
+	func _doing(g: int) -> int:
+		var id := 0; half = 0.13
+		for k in (2 if two else 1):
+			if cut[k].on and (g == 0 or not two or k == g - 1): id = id * 4096 + cut[k].id * 2 + k + 1; half = cut[k].half if id < 4096 else maxf(half, cut[k].half)
+		return id
 	## what he does now (V, Q). As he turns to something else, the way he was moving goes on and dies away into it: nothing jumps, nothing stops dead
 	func _settle(dt: float) -> void:
 		for g in 3:
-			var id := 0; var half := 0.13   # (what it follows, and how soon what is left of the last thing is half gone)
-			for k in (2 if two else 1):
-				if cut[k].on and (g == 0 or not two or k == g - 1): id = id * 4096 + cut[k].id * 2 + k + 1; half = cut[k].half if id < 4096 else maxf(half, cut[k].half)
-			var vi: Array = [[0], [1, 2], [3, 4]][g]; var qi: Array = [[0, 1], [2, 3], [4, 5]][g]
+			var id := _doing(g); var vi: Array = [[0], [1, 2], [3, 4]][g]; var qi: Array = [[0, 1], [2, 3], [4, 5]][g]
 			if id != src[g] and src[g] >= 0:   # (where it would have been a moment ago, for its speed)
 				_source(g, dt)
 				for i: int in vi: oV[i] = V[i] - sV[i]; dV[i] = sV[i]

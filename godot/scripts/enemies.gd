@@ -16,6 +16,7 @@ const KITS := {
 	"dagger": {"name": "단검", "gun": [[0.04, 0.13, 0.045, 0, -0.66, 0.03, "2a1e16"], [0.035, 0.035, 0.11, 0, -0.73, 0.03, "8a8f98"], [0.018, 0.27, 0.05, 0, -0.88, 0.03, "d6dbe3"]], "range": 60.0, "near": 0.0, "far": 0.0, "end": 0.8, "melee": true, "run": 5.2},
 	"bomber": {"name": "자폭맨", "gun": [], "range": 80.0, "near": 0.0, "far": 0.0, "end": 0.6, "melee": true, "vest": true, "run": 6.2},
 	"saber2": {"name": "쌍광선검", "gun": [[0.05, 0.2, 0.05, 0, -0.7, 0.03, "bfc4cc"]], "range": 60.0, "near": 0.0, "far": 0.0, "end": 0.8, "melee": true, "blade": true, "dual": true, "run": 4.6},
+	"duel": {"name": "쌍광선검", "gun": [[0.05, 0.2, 0.05, 0, -0.7, 0.03, "bfc4cc"]], "range": 60.0, "near": 0.0, "far": 0.0, "end": 0.8, "melee": true, "blade": true, "dual": true, "duel": true, "run": 5.4},   # (1-3's boss, (다음 버전): the same man, fought blade to blade; his mind is Duel's, his body Duelist)
 	"bat": {"name": "야구방망이", "gun": [[0.036, 0.26, 0.036, 0, -0.75, 0.03, "26262a"], [0.05, 0.3, 0.05, 0, -1.03, 0.03, "b9bec6"], [0.066, 0.34, 0.066, 0, -1.34, 0.03, "d3d7dd"], [0.07, 0.03, 0.07, 0, -1.52, 0.03, "9ea3ab"]], "range": 50.0, "near": 0.0, "far": 0.0, "end": 0.8, "melee": true, "run": 4.5},
 	"smg": {"name": "기관단총", "gun": [[0.06, 0.46, 0.12, 0, -0.84, 0.03, "24272c"], [0.04, 0.06, 0.16, 0, -0.8, -0.08, "1b1d20"]], "range": 30.0, "near": 6.0, "far": 14.0, "end": 1.07},
 	"rifle": {"name": "돌격소총", "gun": [[0.06, 0.8, 0.12, 0, -0.98, 0.03, "2b2f26"], [0.05, 0.06, 0.18, 0, -0.86, -0.09, "1b1d20"]], "range": 40.0, "near": 8.0, "far": 22.0, "end": 1.38},
@@ -34,8 +35,8 @@ const SKIN := ["c99a7a", "a8775a", "e0b895", "7d5a44"]
 const KEEP_PAD := 0.14
 const NEAR9 := [-1025, -1024, -1023, -1, 0, 1, 1023, 1024, 1025]   # a 10 m square's key and its eight neighbours'
 const FAR_SHOT := {"deagle": "far_deagle", "smg": "far_smg", "rifle": "far_rifle", "lmg": "far_rifle", "shotgun": "far_shotgun", "sniper": "far_sniper"}
-const ACT_R := {1: 55.0, 6: 55.0, 5: 55.0, 2: 45.0, 3: 95.0, 8: 95.0, 7: 95.0, 4: 55.0, 10: 75.0, 21: 60.0, 22: 60.0}   # (21: stage 2-1's, once over the wall: 1.102.0)
-const VIS_R := {1: 85.0, 6: 85.0, 5: 85.0, 2: 72.0, 3: 165.0, 8: 165.0, 7: 150.0, 4: 90.0, 10: 140.0, 21: 175.0, 22: 130.0}
+const ACT_R := {1: 55.0, 6: 55.0, 5: 55.0, 24: 55.0, 2: 45.0, 3: 95.0, 8: 95.0, 7: 95.0, 4: 55.0, 10: 75.0, 21: 60.0, 22: 60.0}   # (21: stage 2-1's, once over the wall: 1.102.0)
+const VIS_R := {1: 85.0, 6: 85.0, 5: 85.0, 24: 85.0, 2: 72.0, 3: 165.0, 8: 165.0, 7: 150.0, 4: 90.0, 10: 140.0, 21: 175.0, 22: 130.0}
 
 class Foe:
 	var type := "thug"; var T: Dictionary; var K: Dictionary; var kit := "pistol"
@@ -81,6 +82,7 @@ class Foe:
 	var hit_part := {}; var hit_at := -1   # (1.90.0) the part the last ray met, and in which frame ({} or another frame's: the body, as a splash's, a fire's, a bleed's): LivingFoes.took reads it, damage() clears it
 	var zb = null   # stage 2's zombie: its sculpted body (ZombieArt.Rig, 1.84.0); its five pivots above are empty then, posed as ever, and the body follows them
 	var mob = null  # one of the horde out in front of the wall (Horde.Mob, stage 2-1, 1.102.0): what it does is the Horde's until it is over
+	var duel = null  # stage 1-3's boss (Duel, (다음 버전)): all he does is decided there
 	var big = null  # stage 2-2's giant (Colossus, 1.102.0): what meets a shot, what a hit does and all he does are its own
 	var herd = null   # one of the dead round him (Colossus.Dead): moved from there while it runs with him (wild), hangs in his hand or flies
 	var art = null  # stage 3's rhino: its sculpted body (RhinoArt.Rig, 1.98.0), and its zebra (ZebraArt.Rig, 1.99.0); the old pivots above are empty then, turned as ever
@@ -111,6 +113,7 @@ var pal: MitePal = null   # 응애 at your side, spared in 4-3 (1.77.0, the owne
 var tower: RuneTower.Body = null   # the giant turret of your side, while one stands (1.102.0): what of the enemies' strikes it
 var turret: HeroTower = null   # the 주인공's own, stages 1 to 5 (1.102.0, Law.REWARD.dwarf): made by Game.begin, gone with the fight (clear)
 var horde: Horde = null    # stage 2-1's two hundred at the wall (1.102.0): made by Rampart.populate, gone with the fight (clear)
+var duel: Duel = null   # stage 1-3's duel ((다음 버전)): made with the stage (Game.begin), its boss's mind
 var colossus: Colossus = null   # stage 2-2's giant (1.102.0): made by spawn, gone with the fight (clear)
 var struck: Foe = null    # the last one your own shots hurt (응애's 협동 fights him first: MitePal._pick, 1.85.0)
 var on_kill: Callable = Callable()   # (foe, weak)
@@ -813,6 +816,7 @@ func clear() -> void:
 	if turret != null and is_instance_valid(turret): turret.leave(); turret.queue_free()
 	pal = null; tower = null; turret = null; horde = null
 	if colossus != null: colossus.clear(); colossus = null
+	duel = null
 	struck = null
 	if animals.player != null: animals.reset()
 	robots.clear(); toys.clear(); folk.clear()
@@ -1128,7 +1132,7 @@ func update(dt: float, _time: float) -> void:
 				var sh := not phone and (e.dist * e.lens < esh or (e.big != null and esh > 0.0))
 				if e.casts != (1 if sh else 0): cast_shadow(e, sh)
 			else: toys.lod(e, phone, esh)   # (a toy: one mesh far off and the sun's shadow only near, as they)
-		if e.mob != null or e.big != null: continue   # (the horde's: Horde.tick, below; and the giant: Colossus.tick)
+		if e.mob != null or e.big != null or e.duel != null: continue   # (the horde's: Horde.tick, below; and the giant: Colossus.tick; and 1-3's boss: Duel.tick)
 		if e.downed: _update_downed(e, dt); e.g.position = e.pos; continue
 		if e.ridden:   # you are on it: you steer it; just the hit flash here, as the browser game's
 			if e.flash_t > 0.0: e.flash_t -= dt; _glow(e, "flash")
@@ -1249,6 +1253,7 @@ func update(dt: float, _time: float) -> void:
 	if lured: turret.back()
 	if horde != null: horde.tick(dt)
 	if colossus != null: colossus.tick(dt)
+	if duel != null: duel.tick(dt)
 	_separate()
 	for e in list:
 		if e.alive and e.mob == null and e.awake and not e.downed and animals.m == null and e.ghost_t <= 0.0 and not e.giant and not (e.herd != null and e.herd.held()): _keep_out(e)   # riding, the animal under you does the shoving

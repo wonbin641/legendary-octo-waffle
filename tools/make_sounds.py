@@ -1912,6 +1912,37 @@ MITE_GUN = {
         struck(NOTE(93) * k, [(1.0, 1.0, 0.07), (2.76, 0.4, 0.03)], 0.24, 0.14, 0.004)]) for i, k in enumerate((1.0, 0.89, 1.12))},
 }
 SOUNDS.update(MITE_GUN)
+# stage 1-3's duel ((다음 버전), Duel): two men and three light-sabers. Yours and his alike are a hum with a buzz in it, its pitch
+# going up as the blade comes past and down as it leaves. What he is about to do is told to the ear as well: "duel_tell" (his
+# hum rising, one clear note over it: hold it off) and "duel_tell_red" (a growl swelling, two notes falling: out of the way)
+BUZZ = ((1.0, 1.0), (2.0, 0.62), (3.0, 0.46), (4.0, 0.2), (5.0, 0.28), (7.0, 0.17), (9.0, 0.1), (11.0, 0.06))
+BUMP = lambda t, at, w: math.exp(-((t - at) / w) ** 2)
+def beam(dur, f, a, d=0.0): return sung(dur, lambda t: f(t) * (1.0 + 0.012 * math.sin(2 * math.pi * 31 * t)), lambda t: 0.42 * a(t) * (0.86 + 0.14 * math.sin(2 * math.pi * 57 * t)) * min(1.0, max(0.0, dur - t) / 0.03), BUZZ, d)
+def saber_cut(s, h, dur=0.36, at=0.15, g=1.0): return [beam(dur, lambda t: h * (92 + 84 * BUMP(t, at, 0.06) - 26 * smooth((t - at) / 0.14)), lambda t: g * (0.22 * min(1.0, t / 0.03) + 0.95 * BUMP(t, at, 0.055)) * math.exp(-max(0.0, t - at) / 0.09)),
+    swept(s, dur, 'bandpass', 0.9, lambda t: h * (420 + 1500 * BUMP(t, at, 0.055)), lambda t: 1.15 * g * BUMP(t, at, 0.05)), swept(s + 1, dur, 'highpass', 0.7, lambda t: 3800, lambda t: 0.16 * g * BUMP(t, at + 0.01, 0.04))]
+def smooth(x): x = max(0.0, min(1.0, x)); return x * x * (3 - 2 * x)
+def blades(s, h, g=1.0, d=0.0): return [NO(s, 0.026, 'highpass', 2600 * h, 1500, 0.7, 2.3 * g, d), NO(s + 1, 0.17, 'bandpass', 3300 * h, 1000, 0.8, 1.7 * g, d), T('sine', 210 * h, 74, 0.11, 0.8 * g, d),
+    sung(0.3, lambda t: h * (1180 - 420 * t), lambda t: 0.5 * g * math.exp(-t / 0.055) * (0.5 + 0.5 * math.sin(2 * math.pi * 143 * t)) * min(1.0, (0.3 - t) / 0.03), ((1.0, 1.0), (1.51, 0.6), (2.27, 0.4)), d)] + crackle(s + 2, 0.36, 95.0, 0.62 * g, d + 0.012, 3600.0)
+DUEL = {
+    'duel_on': lambda: [NO(9900, 0.012, 'highpass', 4600, 2800, 0.8, 1.5), swept(9901, 0.5, 'bandpass', 0.8, lambda t: 480 + 2500 * smooth(t / 0.17) - 1100 * smooth((t - 0.17) / 0.3), lambda t: 1.7 * min(1.0, t / 0.02) * math.exp(-max(0.0, t - 0.13) / 0.09)),
+        beam(1.0, lambda t: 44 + 74 * smooth(t / 0.2) - 22 * smooth((t - 0.2) / 0.25), lambda t: 0.85 * min(1.0, t / 0.05) * (0.45 + 0.55 * BUMP(t, 0.2, 0.12)) * min(1.0, (1.0 - t) / 0.45))] + crackle(9902, 0.45, 60.0, 0.35, 0.05, 3400.0),
+    'duel_up': lambda: [beam(0.3, lambda t: 92 + 44 * BUMP(t, 0.09, 0.05), lambda t: 0.62 * BUMP(t, 0.1, 0.075)), swept(9910, 0.24, 'bandpass', 0.9, lambda t: 700 + 900 * BUMP(t, 0.08, 0.05), lambda t: 0.5 * BUMP(t, 0.08, 0.045))],
+    **takes('duel_swing', lambda s, h: saber_cut(s, h), (9914, 1.0), (9917, 1.09), (9920, 0.92)),
+    **takes('duel_clash', lambda s, h: blades(s, h), (9924, 1.0), (9928, 1.13), (9932, 0.89)),
+    # thrown back: the clash, and out of it a note going up like a wire let go, two clear ones over it
+    'duel_parry': lambda: blades(9936, 1.08, 1.15) + [sung(0.34, lambda t: 520 + 2300 * smooth(t / 0.2), lambda t: 0.34 * min(1.0, t / 0.02) * math.exp(-t / 0.1) * min(1.0, (0.34 - t) / 0.04), ((1.0, 1.0), (2.0, 0.35)), 0.015),
+        struck(NOTE(88), [(1.0, 1.0, 0.3), (2.0, 0.25, 0.14), (3.01, 0.12, 0.07)], 0.9, 0.34, 0.03, 0.002), struck(NOTE(95), [(1.0, 1.0, 0.26), (2.0, 0.2, 0.1)], 0.8, 0.22, 0.085, 0.002), T('sine', 128, 44, 0.26, 1.1)],
+    # your guard gone: the hum sags and stutters out, sparks
+    'duel_break': lambda: blades(9942, 0.8, 0.95) + [beam(0.75, lambda t: 172 - 118 * smooth(t / 0.55), lambda t: 0.95 * math.exp(-t / 0.3) * (0.55 + 0.45 * (1.0 if math.sin(2 * math.pi * (17 - 9 * t) * t) > -0.2 else 0.0)), 0.02), NO(9946, 0.3, 'lowpass', 900, 160, 0.7, 1.2, 0.01)] + crackle(9947, 0.7, 70.0, 0.5, 0.05, 3000.0),
+    'duel_tell': lambda: [beam(0.42, lambda t: 96 + 118 * smooth(t / 0.36), lambda t: 0.75 * smooth(t / 0.2) * min(1.0, (0.42 - t) / 0.07)), struck(NOTE(91), [(1.0, 1.0, 0.09), (2.0, 0.3, 0.05)], 0.4, 0.26, 0.02, 0.003)],
+    'duel_tell_red': lambda: [beam(0.72, lambda t: 62 + 92 * smooth(t / 0.66), lambda t: 1.0 * smooth(t / 0.4) * (0.62 + 0.38 * math.sin(2 * math.pi * 23 * t)) * min(1.0, (0.72 - t) / 0.08))]
+        + [l for f, d in ((NOTE(79), 0.0), (NOTE(75), 0.13)) for l in (struck(f, [(1.0, 1.0, 0.1), (2.0, 0.45, 0.06), (3.0, 0.3, 0.04)], 0.34, 0.36, d, 0.003), T('square', f * 0.5, f * 0.5, 0.09, 0.13, d))],
+    'duel_dash': lambda: [beam(0.62, lambda t: 88 + 150 * BUMP(t, 0.17, 0.08) - 30 * smooth((t - 0.2) / 0.3), lambda t: 1.15 * (0.2 * min(1.0, t / 0.03) + BUMP(t, 0.17, 0.09)) * math.exp(-max(0.0, t - 0.2) / 0.14))] + rush(9952, 0.5, 420, 2300, 1.6, 0.36) + [NO(9956, 0.05, 'lowpass', 700, 200, 0.8, 1.4)],
+    'duel_whirl': lambda: [beam(1.15, lambda t: 90 + 78 * max(0.0, math.sin(2 * math.pi * 2.15 * t - 0.6)) ** 1.5, lambda t: 0.95 * (0.25 + 0.75 * max(0.0, math.sin(2 * math.pi * 2.15 * t - 0.6)) ** 1.5) * min(1.0, t / 0.05) * min(1.0, (1.15 - t) / 0.2))]
+        + [swept(9960 + k, 1.15, 'bandpass', 0.9, lambda t, a=a: 420 + 1500 * BUMP(t, a, 0.08), lambda t, a=a: 1.2 * BUMP(t, a, 0.075)) for k, a in enumerate((0.16, 0.625, 1.0))],
+    'duel_slam': lambda: thud(9966, 1.15, 96, 34, 0.36, 700.0) + [NO(9968, 0.03, 'bandpass', 2400, 1100, 0.8, 1.6), NO(9969, 0.26, 'lowpass', 1500, 200, 0.7, 1.2)] + crackle(9970, 0.5, 80.0, 0.5, 0.01, 3300.0),
+}
+SOUNDS.update(DUEL)
 out_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'godot', 'sounds'); os.makedirs(out_dir, exist_ok=True)
 only = sys.argv[1:]
 for name in only:

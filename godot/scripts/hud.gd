@@ -35,6 +35,7 @@ var in_t := 9.0           # seconds since the HUD began to slide in at the start
 var banner_quit := false; var banner_age := 0.0; var banner_out := 0.35   # the stage's opening banner: the first press closes it, faster than it came (1.71.0)
 var seg_n := 0; var seg_t := 0.0   # the kill track: its cells full as last seen, and the flash of the one just filled (1.71.0)
 var realm := RealmHud.new()   # stage 6's team battles: their own screen (scripts/realmhud.gd)
+var duel := DuelHud.new()     # stage 1-3's duel: its part of the screen (scripts/duelhud.gd, (다음 버전))
 
 func _init() -> void:
 	toy.hud = self
@@ -146,6 +147,7 @@ func update(dt: float) -> void:
 		if feed[i][2] > 2.85: feed.remove_at(i)
 	if banner_t > 0.0: banner_t -= dt
 	banner_age += dt; in_t += dt
+	if m != null and m.game != null and m.game.duel != null: duel.update(dt, m.game.duel)
 	banner_a = move_toward(banner_a, 1.0 if banner_t > banner_out else 0.0, dt / banner_out)
 	if m != null and m.game != null:   # the kill track: a cell as it fills flashes (1.71.0)
 		var kf := clampf(float(m.game.kills + m.game.calm) / maxf(1.0, float(m.game.goal)), 0.0, 1.0); var full := int(floorf(kf * 10.0 + 1e-4))
@@ -267,6 +269,7 @@ func draw(ci) -> void:
 	_noticed(ci)
 	if foe_view and Store.settings.dev: _foe_view(ci)
 	_lock(ci, s, W, guns, st)
+	if g.duel != null: duel.m = m; duel.view(self, ci, s, c, touch)   # (1-3, (다음 버전): the light-saber's part of the screen, DuelHud)
 	if toy_on: toy.stickers_draw(ci, c)   # (the toy room: star stickers instead)
 	elif hit_t > 0.0:   # the hit mark: white, orange for the head, red for a kill
 		var hc := ALARM if hit_kill else (SODIUM if hit_head else Color.WHITE); var sc := (1.75 if hit_head else 1.35) if hit_kill else (1.3 if hit_head else 1.0); hc.a = clampf(hit_t * 6.0, 0.0, 1.0)
@@ -277,7 +280,7 @@ func draw(ci) -> void:
 	# the hint under the crosshair: what was said, or what to press now
 	var ht := hint_text if hint_t > 0.0 else ""
 	if ht != "" and hint_at == "map" and touch and not toy_on: _map_tip(ci, s, ht); ht = ""
-	if ht == "" and int(st.mag) == 0 and float(st.reserve) > 0.0 and guns.reload_t <= 0.0: ht = "장전 버튼을 누르세요" if touch else m.press_by("reload") + " 재장전"
+	if ht == "" and g.duel == null and int(st.mag) == 0 and float(st.reserve) > 0.0 and guns.reload_t <= 0.0: ht = "장전 버튼을 누르세요" if touch else m.press_by("reload") + " 재장전"
 	if ht == "" and not touch: ht = m.key_hint()
 	var hx: float = c.x + (_w(f_mono, ht, 13) * 0.5 + 10.0 if ht != "" and m.v3.up_now else 0.0)   # (3인칭, 1.95.0: to the right of the crosshair, off the hero)
 	if ht != "" and toy_on and touch: toy.line(ci, ht, s, m.v3.up_now, m._touch_rects().pad, m._touch_buttons())
@@ -344,6 +347,10 @@ func draw(ci) -> void:
 		var tw := _w(f_bold, it[0], 11) + 14.0; var col: Color = ALARM if it[1] == "low" else (SODIUM if it[1] == "jet" else INK)
 		_panel(ci, Rect2(cx, s.y - bottom - 18, tw, 18), Color(13 / 255.0, 18 / 255.0, 32 / 255.0, 0.55), Color(col, 0.55) if it[1] != "" else Color(INK, 0.3)); _t(ci, f_bold, it[0], cx + 7, s.y - bottom - 17, 11, col, "left", false); cx += tw + 5.0
 	# ---- the gun, bottom right; the slots above it (not on a phone) ----
+	if g.duel != null:   # (1-3: no gun there, (다음 버전))
+		duel.corner(self, ci, s)
+		if kin < 1.0: ci.draw_set_transform(Vector2.ZERO)
+		return
 	var ax := s.x - 16.0; var ay := s.y - bottom
 	var mag := str(int(st.mag)); var res := "/ " + ("∞" if float(st.reserve) == INF else str(int(st.reserve)))
 	var rw := _w(f_mono, res, 18); _t(ci, f_mono, res, ax, ay - 22, 18, STEEL, "right"); _t(ci, f_mono, mag, ax - rw - 8, ay - 40, 40, ALARM if int(st.mag) <= ceili(float(W.mag) * 0.25) else INK, "right")
@@ -420,6 +427,7 @@ func _topbox(ci, s: Vector2, c: Vector2, g: Game, f_mono: Font, f_bold: Font, f_
 	var cells := [["스테이지", Store.STAGE_TAG[g.stage], SODIUM], ["처치", "%d / %d" % [done, g.goal], INK], ["가방", Store.won(Store.save.money), INK]]
 	var big: Colossus = g.boss.big if g.boss != null else null
 	if big != null: cells[1] = ["거인에게 붙은 머리" if not touch else "붙은 머리", "%d / %d" % [big.left, ColossusArt.HEADS], INK]   # (2-2: one to kill, and he is under the box: how much of the pack is left on him instead)
+	if g.duel != null: var sec_ := int(g.stats.time); cells[1] = ["시간", "%d:%02d" % [sec_ / 60, sec_ % 60], INK]   # (1-3: one man to fell, his health in full under the box, (다음 버전))
 	if touch: cells.remove_at(0)   # (a touch screen, 1.65.0: the stage is on the banner and the pause; the box narrower)
 	if g.tm != null: cells = g.tm.mode.hud_cells()   # stage 5's team modes: their own cells
 	var ws := []; var total := 0.0; var lf := 11 if touch else 10
@@ -427,7 +435,7 @@ func _topbox(ci, s: Vector2, c: Vector2, g: Game, f_mono: Font, f_bold: Font, f_
 	for q in cells: var w: float = maxf(74.0 if hd == null else 236.0 / cells.size(), maxf(_w(f_mono, q[0], lf), _w(f_mono, q[1], 18)) + 28.0); ws.push_back(w); total += w
 	var x0 := c.x - total / 2.0; var y0 := 14.0; var h := BOX_H
 	_panel(ci, Rect2(x0, y0, total, h), Color(NIGHT, 0.88) if touch else PANEL)
-	var x := x0; var kill_i := (0 if touch else 1) if g.tm == null else -1   # (the kill cell: its track inside it, 1.71.0)
+	var x := x0; var kill_i := (0 if touch else 1) if g.tm == null and g.duel == null else -1   # (the kill cell: its track inside it, 1.71.0)
 	for i in cells.size():
 		if i > 0: ci.draw_line(Vector2(x, y0), Vector2(x, y0 + h), LINE, 1.0)
 		_t(ci, f_mono, cells[i][0], x + ws[i] / 2.0, y0 + 5, lf, STEEL, "center", false); _t(ci, f_mono, cells[i][1], x + ws[i] / 2.0, y0 + 20, 18, cells[i][2], "center", false)
@@ -471,7 +479,8 @@ func _topbox(ci, s: Vector2, c: Vector2, g: Game, f_mono: Font, f_bold: Font, f_
 	# the boss, once it has noticed you (4-2's, the gold commander: the bee)
 	var B: Enemies.Foe = g.boss
 	if g.mid != null and g.mid.alive and g.mid.alert and (B == null or not B.alive or not B.alert or g.mid.dist < B.dist): B = g.mid
-	if B != null and B.big != null: y = _giant_rows(ci, x0, y, total, B.big, touch)
+	if g.duel != null: duel.m = m; y = duel.rows(self, ci, s, y)
+	elif B != null and B.big != null: y = _giant_rows(ci, x0, y, total, B.big, touch)
 	elif B != null and B.alive and (B.alert or B.angry or B.hp < B.max_hp) and B.dist < 110.0:
 		y += 4.0; var nm := "보스 · " + B.name + (" · " + str(MITE_FORM.get(str(B.k.get("form", "")), "")) if B.type == "mite" else "")
 		var nw := _t(ci, f_title, nm, x0, y, 13, Color("ffb3a8")); var bx := x0 + nw + 8.0; var bwid := maxf(120.0, x0 + total - bx)
@@ -675,7 +684,7 @@ func _items(touch: bool, g: Game = null) -> Array:
 	if g != null and Store.undead(g.stage) and not Store.bodiless(g.stage): chips.push_back(["해독약 %d개" % g.antidotes, "low" if g.antidotes == 0 else ""])   # (2-2, 1.102.0: your health, and what is for the bites)
 	if int(it.helmet) > 0: chips.push_back(["헬멧", ""])
 	if int(it.vest) > 0: chips.push_back(["조끼 %d/10" % int(it.vest), "low" if int(it.vest) <= 3 else ""])
-	if int(it.jet) > 0: chips.push_back(["제트팩 · 점프 두 번" if touch else "제트팩 · Space 두 번", "jet"])
+	if int(it.jet) > 0 and (g == null or g.duel == null): chips.push_back(["제트팩 · 점프 두 번" if touch else "제트팩 · Space 두 번", "jet"])
 	if int(it.ivory) > 0: chips.push_back(["상아 %d" % int(it.ivory), ""])
 	if Store.failing: chips.push_back(["저장 안 됨", "low"])   # (the storage refusing what is written: 1.74.0, the skill's 12)
 	return chips
@@ -729,7 +738,7 @@ func aims(g: Game) -> Array:
 	if chest != null: out.push_back([Vector2(chest.x, chest.z), 0.95])
 	else:
 		var left := g.goal - g.kills - g.calm
-		if left > 0 and left <= 10 and not g.ended and Store.ship(g.stage) in ["", "corr"]:
+		if left > 0 and left <= 10 and not g.ended and Store.ship(g.stage) in ["", "corr"] and (g.duel == null or g.duel.off_look() > 0.75):   # (1-3: the one man there, only when you look away from him)
 			var near: Array = m.enemies.list.filter(func(e): return e.alive and not e.tamed and not e.extra)
 			near.sort_custom(func(a, b): return a.dist < b.dist)
 			for i in mini(3, near.size()): out.push_back([Vector2(near[i].pos.x, near[i].pos.z), 0.95 if i == 0 else 0.55])

@@ -385,8 +385,9 @@ func warm() -> void:
 ## things drawn for a stage's first frames too small to see: their shaders and meshes are made ready then, not when the first
 ## of them comes into sight (a rhino's: RhinoArt.warm, 1.98.0; a zebra's, 1.99.0)
 var _unseen: Node3D = null; var _unseen_n := 0
-func unseen(things: Array) -> void:
-	_drop_unseen(); _unseen = Node3D.new(); add_child(_unseen); _unseen_n = WARM_FRAMES
+func unseen(things: Array, more := false) -> void:   # (more: along with what is there already: 1-3's light-saber, (다음 버전))
+	if not more or _unseen == null: _drop_unseen(); _unseen = Node3D.new(); add_child(_unseen)
+	_unseen_n = WARM_FRAMES
 	for m: Node3D in things: _unseen.add_child(m)
 func _drop_unseen() -> void:
 	if _unseen != null: _unseen.queue_free(); _unseen = null
