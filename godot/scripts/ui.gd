@@ -3031,8 +3031,7 @@ func _mode_buttons(stage: int) -> void:
 			func() -> void: _pick_mode(k))
 		b.set_meta("mode", k); b.tooltip_text = ToyMatch.NAMES[k]; br_modes.add_child(b)
 		if k == cur_mode and _torn == k and is_inside_tree():
-			create_tween().tween_method(func(v: float) -> void:
-				if is_instance_valid(b): b.set_meta("pop", v); b.queue_redraw(), 0.0, 1.0, 0.5)
+			b.create_tween().tween_method(func(v: float) -> void: b.set_meta("pop", v); b.queue_redraw(), 0.0, 1.0, 0.5)   # (bound to the package: gone with it, as 출동 pressed in that half second frees it, 1.102.0)
 	_torn = ""
 
 func _pick_mode(k: String) -> void:

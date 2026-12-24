@@ -33,7 +33,7 @@ var told := 0   # the checks told in this run (ok or FAIL)
 var final_mode := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -237,6 +237,7 @@ func _only(names: String) -> void:
 			"colossus": await _colossus()   # (stage 2-2: the giant and his city)
 			"packs": _packs()   # (what the builds leave out, and the models' files)
 			"giant": await _giant()   # (the giant of lightning and 5-2's film)
+			"torn": await _torn_pack()   # (a mode's package torn open on stage 5's briefing)
 	if told == 0 and not final_mode: print("nothing told: the checks of these blocks are all the final test's now (noshop's since 1.93.0): res://tests/final/final.tscn -- --only=" + names)
 	_finish()
 
@@ -5697,6 +5698,7 @@ func _ready() -> void:
 	await _colossus()   # (1.102.0: stage 2-2, the giant made of the dead and the city he walks in)
 	_packs()   # (1.102.0: what the builds leave out, the models' files, and 5-1's fridge)
 	await _giant()   # (1.102.0: the giant of lightning and the film stage 5-2 begins with, in a bathroom of its own)
+	await _torn_pack()   # (1.102.0: a mode's package torn open on stage 5's briefing, and the shelf cleared meanwhile)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -7844,7 +7846,7 @@ func _accounts_guest(au: Ui, srv, events: Array, progress: Callable) -> void:
 	var re5: Node = await started.call(); var fresh_not: bool = not re5.left_behind and is_clean.call(); re5.free()
 	progress.call(500, [1]); Store._write("account_check", null)   # (a device never signed in)
 	var re6: Node = await started.call(); var never_in: bool = not re6.left_behind and Store._read("account_check") == null and int(Store.save.money) == 500; re6.free()
-	check("1.85.1 (B-74): a device signed out by an earlier version, the account's progress maybe still on it as its own (five stages cleared), is opened again: the game asks once and moves nothing by itself; 처음부터 starts it as a new player's, what it held kept aside on the device (account_before); 그대로 두기 keeps a guest's own; either way never asked again; a device signed out since 1.85.1, a new player's and one never signed in are not asked",
+	final_check("1.85.1 (B-74): a device signed out by an earlier version, the account's progress maybe still on it as its own (five stages cleared), is opened again: the game asks once and moves nothing by itself; 처음부터 starts it as a new player's, what it held kept aside on the device (account_before); 그대로 두기 keeps a guest's own; either way never asked again; a device signed out since 1.85.1, a new player's and one never signed in are not asked",
 		mark_out is Dictionary and bool((mark_out as Dictionary).get("clean", false)) and asked1 and over == [true, true, true, false] and not again1 and asked3b and kept_b == [500, [1], true, false] and fresh_not and never_in,
 		[mark_out, asked1, over, again1, asked3b, kept_b, fresh_not, never_in])
 	# on the screens: the 메인메뉴 asks (not the 초기화면), once a run; 처음부터 in red, 그대로 두기 the first key's answer
@@ -7858,7 +7860,7 @@ func _accounts_guest(au: Ui, srv, events: Array, progress: Callable) -> void:
 	var bk_n := 0; Store._write("account_check_before", null)
 	au._dialog_ok(); var over_ui: Array = [au.cur, none_cleared.call(), C.left_behind, is_clean.call(), Store._read("account_check_before") is Dictionary]
 	if Store._read("account_check_before") is Dictionary: bk_n = int((Store._read("account_check_before") as Dictionary).get("money", 0))
-	check("1.85.1 (B-74): on the screens the 메인메뉴 asks it (the 초기화면 does not), its 처음부터 red and 그대로 두기 the first key's answer; 그대로 두기 keeps the progress and 처음부터 starts a new player's (what was there kept aside), back on the 메인메뉴 either way, and it is asked once a run",
+	final_check("1.85.1 (B-74): on the screens the 메인메뉴 asks it (the 초기화면 does not), its 처음부터 red and 그대로 두기 the first key's answer; 그대로 두기 keeps the progress and 처음부터 starts a new player's (what was there kept aside), back on the 메인메뉴 either way, and it is asked once a run",
 		on_title and q == ["dlg", "old_out", "로그아웃한 기기", "처음부터 시작할까요?", "처음부터", "그대로 두기", true, true] and keep_ui == ["menu", 500, false, true] and once and over_ui == ["menu", true, false, true, true] and bk_n == 500,
 		[on_title, q, keep_ui, once, over_ui, bk_n])
 	# a guest with progress of its own: asked which, it takes the account's (its own kept aside on the device as account_before, as
@@ -12970,7 +12972,7 @@ func _kitchen() -> void:
 	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn; en.on_kill = gm.on_kill
 	Store.settings.toyMode = "rush"; var t0 := Time.get_ticks_msec(); gm.begin(17); var build_ms := Time.get_ticks_msec() - t0; Store.settings.toyMode = "sweep"
 	var K := w.toy as ToyKitchen
-	check("5-1 is played in the kitchen (ToyKitchen), the sweep of its hundred toys alone (no team mode offered there yet, the room set to one or not): drawn as the kitchen (RoomArt's and RoomLight's map the kitchen's), no rug in it (its hiding place is under the island), more than 200 things in the way",
+	final_check("5-1 is played in the kitchen (ToyKitchen), the sweep of its hundred toys alone (no team mode offered there yet, the room set to one or not): drawn as the kitchen (RoomArt's and RoomLight's map the kitchen's), no rug in it (its hiding place is under the island), more than 200 things in the way",
 		K != null and K.tm == null and gm.tm == null and not ToyMatch.offered(17) and ToyMatch.offered(9) and RoomArt.map == "kitchen" and RoomLight.map == "kitchen" and not ToyRoom.rug_on and Phys.colliders.size() > 200 and gm.goal == 100,
 		["%d ms" % build_ms, Phys.colliders.size(), K, gm.tm, RoomArt.map, RoomLight.map, ToyRoom.rug_on, gm.goal])
 	# ---- its hundred toys, ten kinds of its own (1.101.0, the owner's "주방의 적들을 다 다르게": _kitchen_foes looks at each of
@@ -12994,7 +12996,7 @@ func _kitchen() -> void:
 		if Vector2(cp.x, cp.z - 58.0).length() < 9.0 or (cp.y < 0.5 and K.track_d(cp.x, cp.z) < 3.2): crate_bad.push_back(cp)
 		for b: Vector2 in ToyKitchen.BURNERS:
 			if absf(cp.y - ToyKitchen.COUNTER_Y) < 0.5 and Vector2(cp.x - b.x, cp.z - b.y).length() < ToyKitchen.BURNER_R + 0.9: crate_bad.push_back(cp)
-	check("its %d potion boxes, as in every other stage: on the floor, the table, the counters, the shelf and the fridge's top, none on a burner, on the robot vacuum's round or within 9 m of where you come down" % ToyKitchen.CRATES,
+	final_check("its %d potion boxes, as in every other stage: on the floor, the table, the counters, the shelf and the fridge's top, none on a burner, on the robot vacuum's round or within 9 m of where you come down" % ToyKitchen.CRATES,
 		w.crates.size() == ToyKitchen.CRATES and crate_bad.is_empty(), [w.crates.size(), crate_bad])
 	# (the potion boxes taken away from here on: they stand where the seed puts them and are broken open in play; the ways below are the kitchen's own)
 	for cr: Dictionary in w.crates: Phys.remove_collider(cr.b)
@@ -13030,7 +13032,7 @@ func _kitchen() -> void:
 		if absf(qy - q.y) > 0.01 or not free_at.call(q.x, q.y, q.z): wp_bad[n] = qy
 	var guide_one := [["dining_table", "island_top"], ["north_floor", "stove_counter"], ["fridge_top", "upper_hood"], ["upper_east", "sink_top"]].all(func(ab: Array) -> bool:
 		return (mt.adj[ab[0]] as Array).any(func(ed): return ed[0] == ab[1]) and not (mt.adj[ab[1]] as Array).any(func(ed): return ed[0] == ab[0]))
-	check("the ways a team mode's toys would walk here (the guide's 13 waypoints and their ways): each waypoint on the kitchen at its height with room to stand; the floor's ways clear for a wind-up robot's body (%.1f m either side) both ways; the guide's four ways up (the toaster onto the island, the catapult onto the stove's counter, the spatula to the shelf, the east twine to the sink's counter) one way only, and the west twine and the drop off the fridge too; the board, the baking sheet and the shelf straight walks both ways" % ToyMatch.BOT_BODY,
+	final_check("the ways a team mode's toys would walk here (the guide's 13 waypoints and their ways): each waypoint on the kitchen at its height with room to stand; the floor's ways clear for a wind-up robot's body (%.1f m either side) both ways; the guide's four ways up (the toaster onto the island, the catapult onto the stove's counter, the spatula to the shelf, the east twine to the sink's counter) one way only, and the west twine and the drop off the fridge too; the board, the baking sheet and the shelf straight walks both ways" % ToyMatch.BOT_BODY,
 		ToyMatch.KITCHEN_NODES.size() == 13 and wp_bad.is_empty() and fl_bad.is_empty() and one_bad.is_empty() and hi_bad.is_empty() and guide_one and mt.adj_floor.size() == 5 and ToyMatch.graph_of(ToyMatch.MAP_ROOM)[0] == ToyMatch.NODES,
 		[wp_bad, fl_bad, one_bad, hi_bad, guide_one, mt.adj_floor.keys()])
 	# ---- you come down under a parachute, south of the dining table, onto the floor at (0, 58)
@@ -13038,7 +13040,7 @@ func _kitchen() -> void:
 	var sim := func(sec: float) -> void:
 		for i in roundi(sec * hz): pl.update(1.0 / hz, null, 0.0); K.update(1.0 / hz, pl)
 	var p0 := pl.pos; var chute0 := pl.chute; sim.call(3.0); var mid_air := [snappedf(pl.pos.y, 0.1), pl.grounded, pl.chute]; sim.call(5.0)
-	check("you come down into the kitchen under a parachute (from 42 m up), south of the dining table, and land on the floor at (0, 58)",
+	final_check("you come down into the kitchen under a parachute (from 42 m up), south of the dining table, and land on the floor at (0, 58)",
 		chute0 and p0.y > 40.0 and absf(p0.x) < 0.01 and absf(p0.z - 58.0) < 0.01 and float(mid_air[0]) > 8.0 and not mid_air[1] and mid_air[2] and pl.grounded and pl.pos.y < 0.05 and Vector2(pl.pos.x, pl.pos.z - 58.0).length() < 0.3, [p0, mid_air, pl.pos])
 	# ---- its places at their heights, room to stand on each
 	var C := ToyKitchen.COUNTER_Y; var U := ToyKitchen.UPPER_Y; var TY := ToyKitchen.TABLE_Y
@@ -13050,7 +13052,7 @@ func _kitchen() -> void:
 		var z: Array = zones[zn]; var gy: float = top_at.call(z[0], float(z[2]) + 1.2, z[1])
 		if absf(gy - float(z[2])) > 0.01 or not free_at.call(z[0], gy, z[1]): zbad[zn] = gy
 	var under_c := Phys.ceil_at(0.0, 0.0, 0.0, Player.R, Player.HEIGHT)
-	check("its places at their heights, room to stand on each: the counters (north with the hob, west by the fridge, east round the sink) and the island at 15, the dining table at 9.5, the fridge's top, the shelf and the hood's steel ledge between its halves at 23, the sink's bowl at 12, a chair at 5.5, the step stool at 9.5, the floor; under the island's top room to walk upright (its underside at 13.8)",
+	final_check("its places at their heights, room to stand on each: the counters (north with the hob, west by the fridge, east round the sink) and the island at 15, the dining table at 9.5, the fridge's top, the shelf and the hood's steel ledge between its halves at 23, the sink's bowl at 12, a chair at 5.5, the step stool at 9.5, the floor; under the island's top room to walk upright (its underside at 13.8)",
 		zbad.is_empty() and absf(under_c - ToyKitchen.ISLAND_SLAB) < 0.01, [zbad, under_c])
 	# ---- what stands in the way is drawn where it stands (as the room's: _room_faces)
 	var sv := _room_faces(K.G)
@@ -13122,7 +13124,7 @@ func _kitchen() -> void:
 	pl.reset(ToyKitchen.CAT_AT.x, ToyKitchen.CAT_AT.z, PI); pl.pos.y = 0.45; sim.call(0.3); var cat_up := pl.launched and pl.pos.y > 1.0
 	sim.call(4.0)
 	var off_burners: bool = ToyKitchen.BURNERS.all(func(b: Vector2) -> bool: return Vector2(pl.pos.x - b.x, pl.pos.z - b.y).length() > ToyKitchen.BURNER_R + 0.4)
-	check("the catapult north of the island throws you up over the counter's front onto the stove's counter, short of the burners",
+	final_check("the catapult north of the island throws you up over the counter's front onto the stove's counter, short of the burners",
 		cat_up and pl.grounded and absf(pl.pos.y - C) < 0.05 and pl.pos.z < ToyKitchen.FRONT_N and absf(pl.pos.x - ToyKitchen.CAT_AT.x) < 2.0 and off_burners, [cat_up, pl.pos, pl.grounded])
 	# ---- the toaster on the table: walked onto up its toast, its lever goes down; it pops and throws you onto the island's top
 	Snd.keep_log = true; Snd.played.clear()
@@ -13131,7 +13133,7 @@ func _kitchen() -> void:
 	sim.call(3.5)
 	var heard := Snd.played.filter(func(n): return ["toy_latch", "ping", "toy_pop"].has(str(n))); Snd.keep_log = false
 	var I := ToyKitchen.ISLAND
-	check("the toaster on the dining table: walked onto up its stacked toast, its lever goes down (a click); after %.1f s on it, it rings, the toast pops and throws you up and over onto the island's top" % ToyKitchen.TOAST_WAIT,
+	final_check("the toaster on the dining table: walked onto up its stacked toast, its lever goes down (a click); after %.1f s on it, it rings, the toast pops and throws you up and over onto the island's top" % ToyKitchen.TOAST_WAIT,
 		int(ts[3]) == 1 and absf(float(on_t[0]) - float(ToyKitchen.TOASTER[4])) < 0.05 and on_t[1] and on_t[2] and on_t[3] and popped == [true, true, true] and pl.grounded and absf(pl.pos.y - C) < 0.05
 		and pl.pos.x > I[0] and pl.pos.x < I[2] and pl.pos.z > I[1] and pl.pos.z < I[3] and heard.has("toy_latch") and heard.has("ping") and heard.has("toy_pop"), [ts, on_t, popped, pl.pos, heard])
 	# ---- the twines: from the jar on the fridge's top down onto the stove's counter (west), from the jar at the shelf's east end down
@@ -13140,33 +13142,33 @@ func _kitchen() -> void:
 		pl.reset(at.x, at.z, 0.0); pl.pos.y = at.y; sim.call(0.3); var on: bool = K.riding != null; sim.call(4.5)
 		return [on, K.riding == null, pl.grounded, snappedf(pl.pos.x, 0.1), snappedf(pl.pos.y, 0.01), snappedf(pl.pos.z, 0.1)]
 	var zw: Array = zip.call(Vector3(-48.0, U, -18.5)); var ze: Array = zip.call(Vector3(24.0, U, -58.6))
-	check("the twines carry you down, a hand over the line: the west one from the jar on the fridge's top onto the stove's counter (west of the hob), the east one from the jar at the shelf's east end onto the sink's counter",
+	final_check("the twines carry you down, a hand over the line: the west one from the jar on the fridge's top onto the stove's counter (west of the hob), the east one from the jar at the shelf's east end onto the sink's counter",
 		zw.slice(0, 3) == [true, true, true] and absf(float(zw[4]) - C) < 0.05 and float(zw[5]) < ToyKitchen.FRONT_N and float(zw[3]) > -24.0 and float(zw[3]) < ToyKitchen.STOVE[0] - ToyKitchen.BURNER_R
 		and ze.slice(0, 3) == [true, true, true] and absf(float(ze[4]) - C) < 0.05 and float(ze[3]) > ToyKitchen.FRONT_E and float(ze[5]) > ToyKitchen.FRONT_N, [zw, ze])
 	# ---- the sponges on the island spring you higher; the rest of its top does not
 	pl.reset(-11.0, 4.0, 0.0); pl.pos.y = float(ToyKitchen.SPONGES[0][4]); sim.call(0.3); var jm_on := pl.jump_mul
 	pl.reset(0.0, 8.0, 0.0); pl.pos.y = C; sim.call(0.3); var jm_off := pl.jump_mul
-	check("the sponges on the island are springy: standing on one you jump higher; on the rest of its top as anywhere", jm_on > 1.1 and is_equal_approx(jm_off, 1.0), [jm_on, jm_off])
+	final_check("the sponges on the island are springy: standing on one you jump higher; on the rest of its top as anywhere", jm_on > 1.1 and is_equal_approx(jm_off, 1.0), [jm_on, jm_off])
 	# ---- the robot vacuum goes round the floor south of the island: standing on it you go round with it
 	K.train.t = 10.0; sim.call(1.0 / hz)
 	var car: Dictionary = K.train.cars[0]; var vp0: Vector3 = car.pos
 	pl.reset(vp0.x, vp0.z, 0.0); pl.pos.y = ToyKitchen.VAC_TOP + 0.01; sim.call(0.1); var ride0 := pl.pos; sim.call(1.5)
 	var moved := Vector2(pl.pos.x - ride0.x, pl.pos.z - ride0.z).length(); var vmoved := Vector2((car.pos as Vector3).x - vp0.x, (car.pos as Vector3).z - vp0.z).length()
-	check("the robot vacuum goes round the floor south of the island at %.0f m/s; standing on it you go round with it, on its top" % ToyKitchen.VAC_SPEED,
+	final_check("the robot vacuum goes round the floor south of the island at %.0f m/s; standing on it you go round with it, on its top" % ToyKitchen.VAC_SPEED,
 		moved > 6.0 and absf(pl.pos.z - ride0.z) < 0.5 and absf(pl.pos.y - ToyKitchen.VAC_TOP) < 0.15 and vmoved > 7.0 and pl.grounded, [moved, vmoved, ride0, pl.pos, car.pos])
 	# ---- the hob's burners: standing in one's flame up on the counter slows you and burns; nowhere else on the counter, and not on
 	# the floor in front of it (the guide's height test: absf(y - its y) < 0.4)
 	var burn := func(at: Vector3) -> Array:
 		pl.reset(at.x, at.z, 0.0); pl.pos.y = at.y; pl.hp = 1000.0; sim.call(1.2); return [snappedf(pl.slow_mul, 0.01), pl.hp < 1000.0]
 	var b_on: Array = burn.call(Vector3(5.0, C, -58.0)); var b_counter: Array = burn.call(Vector3(30.0, C, -56.0)); var b_floor: Array = burn.call(Vector3(5.0, 0.0, -50.0))
-	check("the hob's burners (the room's tacks, up on the counter, by the guide's height test): standing in one's flame slows you and burns you; elsewhere on the counter, and on the floor in front of the hob, neither",
+	final_check("the hob's burners (the room's tacks, up on the counter, by the guide's height test): standing in one's flame slows you and burns you; elsewhere on the counter, and on the floor in front of the hob, neither",
 		float(b_on[0]) < 1.0 and b_on[1] and b_counter == [1.0, false] and b_floor == [1.0, false] and K.tacks.size() == 4 and K.tacks.all(func(t: Dictionary) -> bool: return float(t.y) == C), [b_on, b_counter, b_floor])
 	# ---- the march's quiet verse under the island's top, as under the bunk bed in the room
-	check("the march's quiet verse plays under the island's top here, as under the bunk bed in the room (ToyRoom.hiding): under it on the floor yes; on its top, or out on the floor, no",
+	final_check("the march's quiet verse plays under the island's top here, as under the bunk bed in the room (ToyRoom.hiding): under it on the floor yes; on its top, or out on the floor, no",
 		ToyRoom.hiding(Vector3(0, 0, 0)) and ToyRoom.hiding(Vector3(-18, 0, 10)) and not ToyRoom.hiding(Vector3(0, C, 0)) and not ToyRoom.hiding(Vector3(0, 0, 40)) and not ToyRoom.hiding(Vector3(30, 0, 0)))
 	# ---- its paper map: the kitchen's own plan
 	var plan_k := ToyHud.plan_image("kitchen"); var plan_r := ToyHud.plan_image("room")
-	check("its paper map is the kitchen's own plan (the counters, the hob, the sink, the fridge and its magnets, the island, the board and the sheet, the track, the table and its cloth, the chairs, the vacuum's dock), not the room's",
+	final_check("its paper map is the kitchen's own plan (the counters, the hob, the sink, the fridge and its magnets, the island, the board and the sheet, the track, the table and its cloth, the chairs, the vacuum's dock), not the room's",
 		plan_k != null and plan_k.get_width() == plan_r.get_width() and plan_k.get_data() != plan_r.get_data() and ToyKitchen.PLAN.size() >= 15, ToyKitchen.PLAN.size())
 	# ---- its light: baked from the kitchen as it is drawn (data/kitchen_light.res), its materials lit by it
 	var rlk := load(RoomLight.KITCHEN_PATH) as RoomLight; var sigk := RoomLight.signature(RoomLight.faces()); var txk: Array = RoomLight.textures()
@@ -13186,7 +13188,7 @@ func _kitchen() -> void:
 	var keys9 := []
 	for k: String in ["rush", "escort", "freeze"]:
 		var mk := ToyMatch.create(k); mk.game = gm; keys9.push_back(mk.mode.record_key())
-	check("the room (stage 5) begun after the kitchen is the room as it was: built as the room (ToyRoom), drawn and lit as the room (its own baked light still its own), its rug back, its hundred toys; its team modes' records t9r, t9e and t9f, the kitchen's t17r, t17e and t17f apart from them",
+	final_check("the room (stage 5) begun after the kitchen is the room as it was: built as the room (ToyRoom), drawn and lit as the room (its own baked light still its own), its rug back, its hundred toys; its team modes' records t9r, t9e and t9f, the kitchen's t17r, t17e and t17f apart from them",
 		R9 != null and RoomArt.map == "room" and RoomLight.map == "room" and ToyRoom.rug_on and rl9 != null and rl9.sig == sig9 and en.list.size() == 100 and keys9 == ["t9r", "t9e", "t9f"] and keys17 == ["t17r", "t17e", "t17f"] and ToyMatch.create("rush").map_id == ToyMatch.MAP_ROOM,
 		[R9, RoomArt.map, RoomLight.map, ToyRoom.rug_on, rl9.sig if rl9 != null else "none", sig9, en.list.size(), keys9, keys17])
 	# ---- the 작전 board: 5-1 under 5, and so a fourth row (6-2 and 6-3, 6-A and 6-B a row lower; a fifth since 1.89.0, for the bathroom, 5-3 till the yard went in 1.92.0), at the five sizes it is laid out for
@@ -13655,7 +13657,7 @@ func _living_screens() -> void:
 		leg_at[str(z[0])] = ["beside" if lu.map_short else "under", cols, lr.size.round(), room.size.round()]
 		if not box.visible or lr.end.y > room.end.y + 0.5 or lr.end.x > room.end.x + 0.5 or lr.position.x < room.position.x - 0.5: leg_bad.push_back([z[0], lr, room])
 	lu.queue_free()
-	check("stage 5-3 (1.90.0, the owner's guide): U-04, the tactical map: the living room's names, its colours and its nine kinds (TacMap.KINDS[20]), each in its own colour on the map and one dot a toy (%d), each kind a pin of its own shape round its dot (nine shapes; the matryoshka's dot the big one and a gold crown over it); the airship's round dotted in the wall's colour (dashes 6 long with gaps as long, along its round) and its gondola an ellipse where it is; the legend each kind with its pin and name, the airship, no train and no boss; on the map's screen at the five sizes the legend inside the sheet, two columns beside a short screen's map" % foes.size(),
+	final_check("stage 5-3 (1.90.0, the owner's guide): U-04, the tactical map: the living room's names, its colours and its nine kinds (TacMap.KINDS[20]), each in its own colour on the map and one dot a toy (%d), each kind a pin of its own shape round its dot (nine shapes; the matryoshka's dot the big one and a gold crown over it); the airship's round dotted in the wall's colour (dashes 6 long with gaps as long, along its round) and its gondola an ellipse where it is; the legend each kind with its pin and name, the airship, no train and no boss; on the map's screen at the five sizes the legend inside the sheet, two columns beside a short screen's map" % foes.size(),
 		TacMap.names_of(20) == ToyLiving.NAMES and TacMap.THEME.has(20) and TacMap.KINDS[20].size() == 9 and col_bad.is_empty() and rc.dots() == foes.size() and sigs.size() == 9 and crown
 		and dsh.size() == 1 and d_max <= TacMap.AIRSHIP_DASH + 1e-3 and absf(d_on / maxf(lp_len, 1.0) - 0.5) < 0.05 and d_off < 0.01 and edge.size() == 1 and gc.distance_to(a_map) < 0.5 and leg_ok and leg_bad.is_empty(),
 		[col_bad, rc.dots(), foes.size(), sigs.values(), crown, dsh.size(), snappedf(d_max, 0.01), snappedf(d_on / maxf(lp_len, 1.0), 0.001), snappedf(d_off, 0.001), edge.size(), gc.distance_to(a_map), leg_ok, leg_bad, leg_at])
@@ -15261,7 +15263,7 @@ func _lf_matryoshka(C: Dictionary) -> void:
 		sum += float(KsMatryoshka.SHELLS[i]); left -= float(KsMatryoshka.SHELLS[i])
 		if absf(float(KsMatryoshka.FLOOR[i]) - left) > 0.001: fl_ok = false
 	var one := _lf_of(en, "matryoshka", 1) == null
-	check("the matryoshka (L-31): the fight's middle boss (game.mid) and the room's one doll; her 4,900 (ToyFoes) the five shells' shares (1,800 1,300 900 600 300), each shell's floor what is left after it",
+	final_check("the matryoshka (L-31): the fight's middle boss (game.mid) and the room's one doll; her 4,900 (ToyFoes) the five shells' shares (1,800 1,300 900 600 300), each shell's floor what is left after it",
 		is_same(gm.mid, m) and is_same(KsMatryoshka._me, m) and one and absf(sum - 4900.0) < 0.001 and int(ToyFoes.TOYS.matryoshka.hp) == 4900 and fl_ok,
 		[gm.mid != null, KsMatryoshka._me != null, one, sum, fl_ok])
 	var paid := {}; var pay_bad: Array = []
@@ -15286,7 +15288,7 @@ func _lf_matryoshka(C: Dictionary) -> void:
 			"seven": K.play_t = ToyLiving.SEVEN_AT - 0.5 * LF_DT
 		_lf_mat(C, m)
 		woke.push_back(str(k.woke_by) if str(k.st) == "enter" else str(k.st))
-	check("the matryoshka (L-31): asleep with 49 of the room's toys broken, two hits on her, you 12.5 m off and the clock short of seven; she wakes on each alone: 50 broken, a third hit (three shots on her, counted), you within 12 m, seven o'clock",
+	final_check("the matryoshka (L-31): asleep with 49 of the room's toys broken, two hits on her, you 12.5 m off and the clock short of seven; she wakes on each alone: 50 broken, a third hit (three shots on her, counted), you within 12 m, seven o'clock",
 		woke == ["sleep", "kills", "hits", "near", "seven"] and hits3 == 3, [woke, hits3])
 	# her entrance: you come near at 300.6 (mid-bar); B0 the next downbeat at least a quarter bar off
 	m.hp = m.max_hp; _lf_mat_sleep(m); m.pos = home; LivingFoes.kills = 0; K.play_t = 0.0
@@ -15311,7 +15313,7 @@ func _lf_matryoshka(C: Dictionary) -> void:
 		var cl0 := bool(k.clunk); _lf_mat(C, m)
 		if bool(k.clunk) and not cl0 and float(rt.clunk) < 0.0: rt.clunk = WaltzClock.game_t
 		if str(k.st) == "fight": rt.go = WaltzClock.game_t; break
-	check("the matryoshka (L-31): woken mid-bar (300.6) her entrance's B0 is the next downbeat at least a quarter bar on (301); the dust sifts off her from B0, her eyes open from B0+2, her top lifted (0.9 m) drops back clunk at B0+3.667 and she fights from B0+4, each within a frame; the music told how long to her first bar; awake she is no longer sealed, alarmed, her name shown; woken again (the same session) a bar: clunk at 0.75, the fight at 1",
+	final_check("the matryoshka (L-31): woken mid-bar (300.6) her entrance's B0 is the next downbeat at least a quarter bar on (301); the dust sifts off her from B0, her eyes open from B0+2, her top lifted (0.9 m) drops back clunk at B0+3.667 and she fights from B0+4, each within a frame; the music told how long to her first bar; awake she is no longer sealed, alarmed, her name shown; woken again (the same session) a bar: clunk at 0.75, the fight at 1",
 		_lf_down(b0) and b0 >= woke_t + 0.25 * BAR - 0.000001 and b0 < woke_t + 1.25 * BAR and _lf_at(float(ent.dust), b0) and _lf_at(float(ent.lid), b0 + 2.0 * BAR)
 		and _lf_at(float(ent.clunk), b0 + 3.667 * BAR) and _lf_at(float(ent.go), b0 + 4.0 * BAR) and absf(float(ent.up) - KsMatryoshka.UP_M) < 0.05
 		and str(ctx0.get("boss", "")) == "wake" and absf(float(ctx0.get("wake_in", -1.0)) - (b0 - woke_t)) < 0.000001 and not bool(ctx0.get("retry", true)) and awake
@@ -15329,7 +15331,7 @@ func _lf_matryoshka(C: Dictionary) -> void:
 		if mv0 == "air" and str(k.mv) != "air" and float(sl.land) < 0.0: sl.land = now
 		if float(sl.land) > 0.0 and now >= float(sl.land) + 0.8: break
 	sl.dmg = hp0 - pl.hp
-	check("the matryoshka (L-31): her first shell's slam (you 8 m off): its gold ring a bar at least, up off the floor two beats before the downbeat it strikes on and down within a frame of it; its ring out along the floor 30 to you (her multiplier's), once",
+	final_check("the matryoshka (L-31): her first shell's slam (you 8 m off): its gold ring a bar at least, up off the floor two beats before the downbeat it strikes on and down within a frame of it; its ring out along the floor 30 to you (her multiplier's), once",
 		str(sl.kind) == "ring" and _lf_down(float(sl.strike)) and float(sl.span) >= 0.75 * BAR - 0.000001 and _lf_at(float(sl.air), float(sl.strike) - 2.0 * BEAT)
 		and _lf_at(float(sl.land), float(sl.strike)) and absf(float(sl.dmg) - want30) < 0.001, [sl, want30])
 	# a coin's burst as she winds up the next: held 0.5 s, her wind-up called off, her clocks waiting
@@ -15354,7 +15356,7 @@ func _lf_matryoshka(C: Dictionary) -> void:
 	var after_t := WaltzClock.game_t
 	if str(k.mv) == "wind": co.again = after_t; co.strike = float(k.strike)
 	co.hurt = hp0 - pl.hp
-	check("the matryoshka (L-31): a coin's burst (Game.revive's) as she winds up her slam: held 0.5 s where she stands (Enemies.coin_push: the middle boss), her wind-up and its ring called off at once, her clocks waiting as long; let go, a new slam on a downbeat a bar on; nothing to you the while",
+	final_check("the matryoshka (L-31): a coin's burst (Game.revive's) as she winds up her slam: held 0.5 s where she stands (Enemies.coin_push: the middle boss), her wind-up and its ring called off at once, her clocks waiting as long; let go, a new slam on a downbeat a bar on; nothing to you the while",
 		mv_was == "wind" and int((co.push as Array)[1]) >= 1 and absf(float(co.hold) - Game.CONT_STUN) < 0.000001 and bool(co.big) and str(co.mv) == "" and bool(co.tel_gone)
 		and absf(float(co.held) * LF_DT - Game.CONT_STUN) <= LF_DT + 0.000001 and float(co.moved) < 0.001 and absf(float(co.rest) - float(co.held) * LF_DT) < 0.00001
 		and float(co.again) >= 0.0 and _lf_down(float(co.strike)) and float(co.strike) >= float(co.again) + 0.75 * BAR - 0.000001 and float(co.hurt) == 0.0, [mv_was, co])
@@ -15373,7 +15375,7 @@ func _lf_matryoshka(C: Dictionary) -> void:
 			if mv0 == "roll" and str(k.mv) == "rise": ro.rise = now
 			if mv0 == "rise" and str(k.mv) == "": ro.up = now; break
 		ro.all = hp0 - pl.hp
-	check("the matryoshka (L-31): her roll (you 14.5 m off, the floor to you clear): its gold line a bar at least, rolling from the downbeat it strikes on (within a frame), 40 to you (her multiplier's) once as she rolls over you, up again a bar after she stops (two bars at most)",
+	final_check("the matryoshka (L-31): her roll (you 14.5 m off, the floor to you clear): its gold line a bar at least, rolling from the downbeat it strikes on (within a frame), 40 to you (her multiplier's) once as she rolls over you, up again a bar after she stops (two bars at most)",
 		bool(ro.spot) and str(ro.kind) == "line" and _lf_down(float(ro.strike)) and float(ro.span) >= 0.75 * BAR - 0.000001 and _lf_at(float(ro.roll), float(ro.strike))
 		and float(ro.hit) > float(ro.roll) and absf(float(ro.dmg) - want40) < 0.001 and absf(float(ro.all) - want40) < 0.001
 		and float(ro.rise) > float(ro.roll) and float(ro.rise) <= float(ro.roll) + 2.0 * BAR + LF_DT + 0.000001 and _lf_at(float(ro.up), float(ro.rise) + BAR), [ro, want40])
@@ -15402,9 +15404,9 @@ func _lf_matryoshka(C: Dictionary) -> void:
 	var fl_at := true
 	for i in (fw.at as Array).size():
 		if not _lf_at(float(fw.at[i]), float(fw.strike) + float(i) * BEAT): fl_at = false
-	check("the matryoshka (L-31): her first share gone (a shot of 5,000 takes her to 3,100), she parts: nothing taken as she parts or climbs out, the second doll out on a downbeat half a bar on at least and fighting a bar after, two halves left, the record skipping; her halves stand as boxes once no one is where they go (the bottom's three, the top's two tiers of three), in the room's",
+	final_check("the matryoshka (L-31): her first share gone (a shot of 5,000 takes her to 3,100), she parts: nothing taken as she parts or climbs out, the second doll out on a downbeat half a bar on at least and fighting a bar after, two halves left, the record skipping; her halves stand as boxes once no one is where they go (the bottom's three, the top's two tiers of three), in the room's",
 		_lf_mat_parted(p1, m, m.max_hp * 3100.0 / 4900.0) and float(fw.boxed) >= 0.0 and nbox == [[false, 3], [true, 6]] and in_phys, [p1, nbox, in_phys, fw.boxed])
-	check("the matryoshka (L-31): the second shell's flowers: a gold cone a bar at least, then three flowers (20 each) thrown on the downbeat it strikes on and the two beats after, each within a frame",
+	final_check("the matryoshka (L-31): the second shell's flowers: a gold cone a bar at least, then three flowers (20 each) thrown on the downbeat it strikes on and the two beats after, each within a frame",
 		str(fw.kind) == "cone" and _lf_down(float(fw.strike)) and float(fw.span) >= 0.75 * BAR - 0.000001 and (fw.at as Array).size() == 3 and fl_at
 		and fw.new == [[1, "flower", true], [1, "flower", true], [1, "flower", true]], [fw])
 	# the third shell: the spin (a tenth taken) for four bars, dizzy (half again) for two
@@ -15418,7 +15420,7 @@ func _lf_matryoshka(C: Dictionary) -> void:
 		if mv0 == "spinup" and str(k.mv) == "spin": spn.spin = now; spn.in_spin = KsMatryoshka.took(T, m, 100.0, m.pos + Vector3(0.0, 2.0, 0.0), Vector3(0.0, 0.0, -1.0), false, {}, "")
 		if mv0 == "spin" and str(k.mv) == "dizzy": spn.dizzy = now; spn.in_dizzy = KsMatryoshka.took(T, m, 100.0, m.pos + Vector3(0.0, 2.0, 0.0), Vector3(0.0, 0.0, -1.0), false, {}, "")
 		if mv0 == "dizzy" and str(k.mv) == "": spn.end = now; break
-	check("the matryoshka (L-31): her second share gone (to 1,800) the third doll; its spin: a gold ring a bar at least, spinning from the downbeat it strikes on for four bars (a shot then a tenth of itself), dizzy two bars after (a shot then half again)",
+	final_check("the matryoshka (L-31): her second share gone (to 1,800) the third doll; its spin: a gold ring a bar at least, spinning from the downbeat it strikes on for four bars (a shot then a tenth of itself), dizzy two bars after (a shot then half again)",
 		_lf_mat_parted(p2, m, m.max_hp * 1800.0 / 4900.0) and str(spn.kind) == "ring" and _lf_down(float(spn.strike)) and _lf_at(float(spn.spin), float(spn.strike))
 		and _lf_at(float(spn.dizzy), float(spn.spin) + 4.0 * BAR) and _lf_at(float(spn.end), float(spn.dizzy) + 2.0 * BAR)
 		and absf(float(spn.in_spin) - 10.0) < 0.001 and absf(float(spn.in_dizzy) - 150.0) < 0.001, [p2, spn])
@@ -15447,7 +15449,7 @@ func _lf_matryoshka(C: Dictionary) -> void:
 		if mv0 == "regroup" and str(k.mv) == "shuffle": sg.again = now; break
 	sg.real = KsMatryoshka.took(T, m, 50.0, m.pos + Vector3(0.0, 2.0, 0.0), Vector3(0.0, 0.0, -1.0), false, m.parts[0], "")
 	sg.found = bool(k.found); sg.ctx2 = KsMatryoshka.boss_ctx()
-	check("the matryoshka (L-31): her third share gone (to 900) the fourth doll; its shell game from the next downbeat: three others out (each the doll's halves alone, no cat), her cat in her arms; still after the shuffle, the music's hum where she is (boss_ctx: shell 4, her place, not found), the three others shootable; one shot cracks open empty (nothing off her) and the rest shuffle again from the next downbeat; a shot on her finds her",
+	final_check("the matryoshka (L-31): her third share gone (to 900) the fourth doll; its shell game from the next downbeat: three others out (each the doll's halves alone, no cat), her cat in her arms; still after the shuffle, the music's hum where she is (boss_ctx: shell 4, her place, not found), the three others shootable; one shot cracks open empty (nothing off her) and the rest shuffle again from the next downbeat; a shot on her finds her",
 		_lf_mat_parted(p3, m, m.max_hp * 900.0 / 4900.0) and _lf_down(float(sg.g0)) and _lf_at(float(sg.out), float(sg.g0)) and int(sg.fakes) == 3 and sg.meshes == [2, 2, 2]
 		and bool(sg.cat) and str((sg.ctx as Dictionary).get("boss", "")) == "4" and int((sg.ctx as Dictionary).get("shell", -1)) == 3 and bool(sg.doll)
 		and not bool((sg.ctx as Dictionary).get("found", true)) and int(sg.on) == 3 and float(sg.crack) < 0.0 and bool(sg.cracked) and str(sg.then) == "regroup"
@@ -15467,7 +15469,7 @@ func _lf_matryoshka(C: Dictionary) -> void:
 	_lf_stand(pl, Vector3(m.pos.x + 5.0, m.pos.y, m.pos.z))
 	_lf_mat(C, m)
 	ba.back = int(k.hide_i); ba.run = str(k.mv)
-	check("the matryoshka (L-31): her fourth share gone (to 300) the baby: the cat leaps out of the fourth doll's arms and the others crack as she parts; she runs to the hiding place farther from you and hides under the furniture there (within 1 m, its underside over her); you come within 9 m, off to the other",
+	final_check("the matryoshka (L-31): her fourth share gone (to 300) the baby: the cat leaps out of the fourth doll's arms and the others crack as she parts; she runs to the hiding place farther from you and hides under the furniture there (within 1 m, its underside over her); you come within 9 m, off to the other",
 		_lf_mat_parted(p4, m, m.max_hp * 300.0 / 4900.0) and bool(p4.cat) and int(p4.fakes) == 0 and int(ba.first) == int(ba.far) and float(ba.hide) > 0.0
 		and int(ba.spot) == int(ba.first) and float(ba.off) < 1.0 and float(ba.roof) < 8.0 and int(ba.back) == 1 - spot0 and str(ba.run) == "run", [p4, ba])
 	# broken: game.mid let go, her halves glow and go with their boxes
@@ -15483,7 +15485,7 @@ func _lf_matryoshka(C: Dictionary) -> void:
 	var left_boxes := 0
 	for b in boxes:
 		if Phys.colliders.has(b): left_boxes += 1
-	check("the matryoshka (L-31): the baby broken (the last of her): game.mid let go, the music told (dead); the eight halves she left glow 1.2 s and burst one a frame, their boxes gone from the room",
+	final_check("the matryoshka (L-31): the baby broken (the last of her): game.mid let go, the music told (dead); the eight halves she left glow 1.2 s and burst one a frame, their boxes gone from the room",
 		dead == [true, true, "dead"] and nh == 8 and boxes.size() > 0 and glow_t >= 1.2 - 0.000001 and glow_t <= 1.2 + 2.0 * LF_DT and KsMatryoshka._halves.is_empty() and left_boxes == 0,
 		[dead, nh, boxes.size(), glow_t, KsMatryoshka._halves.size(), left_boxes])
 	KsMatryoshka.reset()
@@ -15568,7 +15570,7 @@ func _lf_breaks(C: Dictionary) -> void:
 		if v[2] != LF_BREAK[v[0]]: st_ok = false
 		if v[0] == "origami": continue
 		if done_t < 0.0 or done_t > 8.0 + 2.0 * LF_DT or not bool(v[5]) or not bool(v[6]): left_ok = false
-	check("the living room's toys each come apart their own way (L-32): the tumbler splits, the jack-in-the-box slumps, the top topples, the crane unfolds, the nutcracker splits, the marionette falls in a heap, the ballerina topples, the frog flips; within 8 s their frames are over and what is left lies there as one mesh (the tumbler's bowl as it rocked to a stop)",
+	final_check("the living room's toys each come apart their own way (L-32): the tumbler splits, the jack-in-the-box slumps, the top topples, the crane unfolds, the nutcracker splits, the marionette falls in a heap, the ballerina topples, the frog flips; within 8 s their frames are over and what is left lies there as one mesh (the tumbler's bowl as it rocked to a stop)",
 		st_ok and left_ok, [miss, info])
 	# the bell: rolled out, lying still, gone at 20 s
 	var bell: Array = []
@@ -15579,12 +15581,12 @@ func _lf_breaks(C: Dictionary) -> void:
 			if bp != null and is_same(pc[0], bp): bell = pc
 	var bell_ok := not bell.is_empty() and absf(float(bell[2]) - 20.0) < 0.001 and absf((bell[0] as ToyBreak.Piece).roll - 0.3) < 0.001 \
 		and float(bell[4]) >= 0.0 and float(bell[4]) < 20.0 and float(bell[5]) >= 20.25 - 0.000001 and float(bell[5]) <= 20.25 + 3.0 * LF_DT
-	check("the tumbler's brass bell rolls out as it splits, lies still and goes 20 s after (L-32: the bell's 20 s)", bell_ok,
+	final_check("the tumbler's brass bell rolls out as it splits, lies still and goes 20 s after (L-32: the bell's 20 s)", bell_ok,
 		[] if bell.is_empty() else [bell[2], snappedf(float(bell[4]), 0.01), snappedf(float(bell[5]), 0.001)])
 	# the crane's paper: lying flat where it landed, whole till 30 s, half its size half a second after, gone at 31
 	var leaf_ok := float(leaf.lay) >= 0.0 and float(leaf.at30) > 0.99 and float(leaf.at305) >= 0.45 and float(leaf.at305) <= 0.55 \
 		and float(leaf.since) > KsOrigami.LEAF_T + 1.0 and float(leaf.since) <= KsOrigami.LEAF_T + 1.0 + 2.0 * LF_DT and bool(leaf.freed)
-	check("the crane's square of paper falls like a leaf, lies where it lands and shrinks away after 30 s, then is gone (L-32: the paper's 30 s)", leaf_ok,
+	final_check("the crane's square of paper falls like a leaf, lies where it lands and shrinks away after 30 s, then is gone (L-32: the paper's 30 s)", leaf_ok,
 		[snappedf(float(leaf.lay), 0.01), snappedf(float(leaf.at30), 0.001), snappedf(float(leaf.at305), 0.001), snappedf(float(leaf.since), 0.001), leaf.freed])
 	# every piece thrown off: it settles, and goes when its time is up (none swept, none sooner)
 	var pc_ok := ps.size() == 3 and int(b.stats.get("sweeps", 0)) == sweeps0; var pinfo: Array = []   # (the frog flips onto its tank: it flies off only when the tank itself is shot through, KsBubblefrog._burst)
@@ -21516,6 +21518,18 @@ func _colossus() -> void:
 		step.call(2.2, true, by_you); pal_r.sweep = roundi(h1 - P.hp)
 	check("응애, spared in 4-3, is at your side here too (it is one of stages 1 to 4): its bolts find him and hurt him; his fists and his arm hurt it as they do you, one that comes down nine metres off does not", pal_in and pal_r.at and int(pal_r.hit) > 6 and int(pal_r.did) >= int(pal_r.hit) * 30 and int(pal_r.near) == int(Colossus.SLAM[0]) and int(pal_r.far) == 0 and int(pal_r.sweep) == int(Colossus.SWEEP), [pal_in, pal_r])
 	Store.save.mite = ""
+	# ---- your giant turret (stage 6 finished as the dwarf): the two sessions' work met, 1.102.0
+	Store.save.law = Law.blank(); Store.save.law.won = ["dwarf"]; gm.begin(ST); C = still.call(Vector3(0, 0, -6.0), 0.0, Vector3(0, 0, 16.0)); var ht: HeroTower = en.turret; var tr := {}
+	if ht != null:
+		pl.yaw = PI; ht.gauge = HeroTower.full(); tr.up = ht.press(); ht._bolt_t = 1e9; var b := ht.body; var whole := HeroTower.most()
+		b.pos = Vector3(3.0, 0, 5.0); var foe_ := func() -> void: ht.hp = whole
+		foe_.call(); C._land(b.pos + Vector3(-1.4, 0, 0), Colossus.SLAM, 0.0, 0.0, 0.4); tr.near = roundi(whole - ht.hp); foe_.call(); C._land(Vector3(-9.0, 0, 5.0), Colossus.SLAM, 0.0, 0.0, 0.4); tr.far = roundi(whole - ht.hp)
+		foe_.call(); C._stepped(0, b.pos + Vector3(0.5, 0, 0), 1.0); tr.foot = roundi(whole - ht.hp); b.pos = Vector3(1.4, 0, 2.0)
+		foe_.call(); pl.reset(0.0, 2.0, 0.0); pl.invuln = 1e9; C.rig.place(Vector3(0, 0, -6.0), 0.0); C.rig.play("", false, 1.0, 0.01); C._begin("sweep"); step.call(2.2, true); tr.sweep = roundi(whole - ht.hp)
+		foe_.call(); C.rig.place(b.pos + Vector3(0, 0, -2.4), 0.0); C.rig.play("", false, 1.0, 0.01); C._begin("charge"); step.call(1.6, true); tr.charge = roundi(whole - ht.hp)
+		ht.hp = 60.0; b.pos = Vector3(3.0, 0, 5.0); C._land(b.pos, Colossus.SLAM, 0.0, 0.0, 0.4); ht.update(DT); tr.gone = ht.body == null and en.tower == null
+	check("your giant turret (stage 6 finished as the dwarf) stands in his way here as 응애 does: his fist and his foot on it, his arm and his shoulder against it cost it what they cost you, a fist nine metres off nothing, and one too many breaks it", ht != null and bool(tr.up) and int(tr.near) == int(Colossus.SLAM[0]) and int(tr.far) == 0 and int(tr.foot) == int(Colossus.TREAD) and int(tr.sweep) == int(Colossus.SWEEP) and int(tr.charge) >= int(Colossus.CHARGE) and bool(tr.gone), tr)
+	Store.save.law = Law.blank()
 	gm.begin(1); check("and with another stage begun nothing of him is left", en.colossus == null and get_tree().root.find_child("ColossusThings", true, false) == null or not is_instance_valid(C.root) or C.root.is_queued_for_deletion(), en.colossus)
 	en.queue_free(); pr.queue_free(); w.queue_free(); cam.queue_free(); fxn.queue_free(); lt.queue_free(); Snd.keep_log = false
 	for i in 4: await get_tree().process_frame
@@ -21715,3 +21729,21 @@ func _gf_run(dt: float, phone := false) -> Dictionary:
 		was_at = now_at
 	o.heard = Snd.played.duplicate(); Snd.played.clear(); Snd.keep_log = false; film.end(); var now: Array = state.call(); o.back = range(was.size()).filter(func(i: int) -> bool: return now[i] != was[i]); o.gone = film.is_queued_for_deletion()
 	hold.queue_free(); return o
+
+# ---------------- a mode's package torn open on stage 5's briefing (1.102.0) ----------------
+## a package picked tears itself open for half a second; 출동 pressed (or another stage picked) in that time clears the shelf
+## with it still going. Its tween was the whole screen's and held on to the package after it was gone (an engine error heard
+## by touch.gd once its frames were quicker): now it is the package's own
+func _torn_pack() -> void:
+	reset_test_state()
+	var ru := _ui(); ru.game = Game.new(); add_child(ru); ru._build_brief(); var mode0: String = Store.settings.toyMode; Store.settings.toyMode = "rush"
+	var bad0: int = watch.engine_n + watch.script_n; ru._torn = "rush"; ru._mode_buttons(Store.ST_TOY)
+	var pack: Control = ru.br_modes.get_children().filter(func(c: Node) -> bool: return c.has_meta("mode") and c.get_meta("mode") == "rush")[0]
+	for i in 240:
+		await get_tree().process_frame
+		if float(pack.get_meta("pop", 0.0)) > 0.02: break
+	var part: float = pack.get_meta("pop", 0.0); ru._mode_buttons(Store.ST_TOY); var again: Array = ru.br_modes.get_children().filter(func(c: Node) -> bool: return not c.is_queued_for_deletion() and float(c.get_meta("pop", 0.0)) > 0.0)
+	await get_tree().create_timer(0.55, true, false, true).timeout
+	check("stage 5's briefing: the package picked tears open (half a second), and the shelf made anew in the middle of it leaves nothing pulling at a package that is gone; the new one lies there open",
+		part > 0.02 and part < 0.98 and again.is_empty() and not is_instance_valid(pack) and watch.engine_n + watch.script_n == bad0, [part, again.size(), is_instance_valid(pack), watch.engine_n - bad0, watch.heard])
+	Store.settings.toyMode = mode0; ru.queue_free(); await get_tree().process_frame

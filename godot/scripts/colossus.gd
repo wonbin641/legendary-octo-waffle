@@ -46,7 +46,7 @@ var poise := 0.0; var falls := 0; var choke := 0.0; var wait := 1.5; var go := V
 var cd := {"roar": 14.0, "eat": 12.0, "throw": 7.0, "tear": 6.0, "charge": 9.0, "stomp": 0.0}
 var herd: Array[Dead] = []; var hand: Array[Dead] = []; var meal := Vector3.ZERO; var spawn_t := 0.0; var hunt_t := 6.0; var called := 0; var drops := 0; var foiled := 0
 var rings: Array = []; var fly: Array = []; var bleeds: Array = []
-var held_car = null; var car_xf := Transform3D.IDENTITY; var aim := Vector3.ZERO; var run_way := Vector3.ZERO; var ran := 0.0; var struck_ := false; var pal_had := false; var arm0: Array = []
+var held_car = null; var car_xf := Transform3D.IDENTITY; var aim := Vector3.ZERO; var run_way := Vector3.ZERO; var ran := 0.0; var struck_ := false; var pal_had := false; var tower_had := false; var arm0: Array = []
 var _roar_t := 0.0; var _roar_sum := 0.0; var _mist := 0.0; var told := {}; var _pops := 0; var _pop_f := -1; var _slowed := false; var _mur := 0.0; var _hurt_snd := 0.0; var _cam := Transform3D.IDENTITY; var _in_blast := false; var _spare := 0.0
 var had_you := false                                  # (whether what he is at now has struck you hard)
 var blow := ""                                      # (what of his struck you last: the line on the sheet when you have fallen, Ui.GIANT_TIP)
@@ -411,7 +411,7 @@ func _choose(d: float, y: Vector3) -> bool:
 		if x <= 0.0: _begin(k); return true
 	return false
 func _begin(k: String) -> void:
-	var y := rig.own_of(player.pos) if player != null else Vector3(0, 0, 8); var f: float = FAST[phase]; rig.reach = Vector3.ZERO; struck_ = false; pal_had = false
+	var y := rig.own_of(player.pos) if player != null else Vector3(0, 0, 8); var f: float = FAST[phase]; rig.reach = Vector3.ZERO; struck_ = false; pal_had = false; tower_had = false
 	match k:
 		"hunger": cd.eat = EAT_EVERY[phase]; hungry = 2.6; _call_them(); return   # (he turns to where most of them are, and they run together there; then down goes his hand)
 		"roar": cd.roar = ROAR_EVERY[phase]; rig.play("roar"); _roar_sum = 0.0; Snd.play("cl_inhale", 1.0, rig.mouth(), true); if told.has("roar") and game != null and player != null and in_the_open(player.pos): game.say_hint("숨을 들이마십니다 · 벽이나 차 바로 뒤로", 1.7)
@@ -476,6 +476,11 @@ func _hit_you(dmg: float, from: Vector3, toss: float, lift := 4.0, by := "") -> 
 ## ...and to 응애 by you: as any blast to it, less the farther off, nothing through a wall (MitePal.blast)
 func _pal(at: Vector3, out: float, dmg: float, full: float) -> void:
 	if en.pal != null: en.pal.blast(at + Vector3(0, 0.6, 0), out, dmg, full, 0.4)
+	if en.tower != null: en.tower.blast(at + Vector3(0, 0.6, 0), out, dmg, full, 0.4)   # (and to your giant turret: what stage 6 finished as the dwarf left you)
+## his arm or his shoulder against your giant turret, once a blow
+func _tower_struck(dmg: float, near_: Vector3) -> void:
+	var b := en.tower; tower_had = true; var d := Vector3(near_.x - b.pos.x, 0, near_.z - b.pos.z).normalized() * TurretArt.R * b.k
+	b.hurt(dmg, b.pos + d + Vector3(0, clampf(near_.y - b.pos.y, 0.4, b.top() * 0.8), 0), rig.pos)
 func _pal_struck(dmg: float) -> void: pal_had = true; en.pal.hurt(dmg, rig.pos)
 func _land(at: Vector3, B: Array, ring: float, ring_dmg: float, big: float) -> void:
 	var gy := Phys.ground_at(at.x, at.y + 0.4, at.z, 0.3); at.y = gy; var full: float = B[1]; var out: float = B[2]
@@ -522,6 +527,9 @@ func _sweep(t0: float, t1: float, dt: float, yaw_to: float) -> void:
 		if en.pal != null and not pal_had:
 			var p3 := Vector2(en.pal.pos.x - a.x, en.pal.pos.z - a.z); var s3 := clampf(p3.dot(ab) / maxf(ab.length_squared(), 0.01), 0.0, 1.0)
 			if p3.distance_to(ab * s3) < 1.2: _pal_struck(SWEEP)
+		if en.tower != null and not tower_had:
+			var p4 := Vector2(en.tower.pos.x - a.x, en.tower.pos.z - a.z); var s4 := clampf(p4.dot(ab) / maxf(ab.length_squared(), 0.01), 0.0, 1.0)
+			if p4.distance_to(ab * s4) < 0.8 + TurretArt.R * en.tower.k: _tower_struck(SWEEP, a.lerp(b, s4))
 		for q: Dead in herd.duplicate():
 			if q.held() or not q.e.alive: continue
 			var p2 := Vector2(q.e.pos.x - a.x, q.e.pos.z - a.z); var s2 := clampf(p2.dot(ab) / maxf(ab.length_squared(), 0.01), 0.0, 1.0)
@@ -539,6 +547,7 @@ func _charge(dt: float) -> void:
 		var d := _to_you(); var f := d.dot(run_way)
 		if f > -1.0 and f < 3.4 and (d - run_way * f).length() < 2.7: struck_ = true; _hit_you(CHARGE, rig.pos - run_way, 12.0, 7.0)
 	if en.pal != null and not pal_had and Vector2(en.pal.pos.x - rig.pos.x, en.pal.pos.z - rig.pos.z).length() < 2.6: _pal_struck(CHARGE)
+	if en.tower != null and not tower_had and en.tower.gap(rig.pos) < 2.2: _tower_struck(CHARGE, rig.pos + Vector3(0, 3.0, 0))
 	for q: Dead in herd.duplicate():
 		if q.held() or not q.e.alive: continue
 		var d2 := q.e.pos - rig.pos; d2.y = 0.0

@@ -53,6 +53,13 @@ func _end() -> void:
 	ledger.save(final_mode); print("ALL OK" if fails == 0 else "%d FAILED" % fails)
 	get_tree().quit(1 if fails > 0 else 0)
 
+## what lies behind the menus and round the fight is drawn one frame in thirty here (tests/unseen.gd, 1.102.0): no check of
+## this test looks at a picture (aim.tscn's do), and with every one drawn the test did not get through in its LIMIT_S on a
+## slow machine. An error in drawing the world is still heard
+var unseen = preload("res://tests/unseen.gd").new()
+var _nth := 0
+func _process(_dt: float) -> void: _nth += 1; unseen.draw(main, _nth % 30 == 1)
+
 func _frames(n := 2) -> void:
 	for i in n: await get_tree().process_frame
 func _press(p: Vector2) -> void:

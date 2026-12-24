@@ -7,7 +7,7 @@ extends Node
 ## (the 초기화면's checks alone, for a version that runs only the checks of what it changed (CLAUDE.md) and changed only it: ... res://tests/aim.tscn -- --only=title; the input's,
 ## a computer's touch screen and the game pad: -- --only=input; the shop's on a computer's screen: -- --only=shop; 1.74.0's,
 ## the skill game-detail-bar's in the whole game: -- --only=skill; 1.93.0's records: -- --only=records; 1.95.0's 3인칭 and the hero: -- --only=view3; the elf's scope, stage 6's law, (1.101.0): -- --only=law (with --rendering-driver vulkan: --only=law --fplus); stage 4-2's queen bee, her charge and her honey, 1.102.0: -- --only=queen, and stage 4's 드론 A and how it goes up, 1.100.0: -- --only=drone (with --rendering-driver vulkan as the computer draws it); stage 5's room and the toys in your hands, its glare, the
-## rubber bands, the water and the ruler's wobble, and 5-1's kitchen's glare: -- --only=toy, 1.81.0; the kitchen, 1.87.0; the sky
+## rubber bands, the water and the ruler's wobble, and 5-1's kitchen's glare: -- --only=toy, 1.81.0; the guns of stage 1 aimed, their heat, the health bars, the laser's light: -- --only=guns, 1.102.0; the kitchen, 1.87.0; the sky
 ## from the edges of the wide maps: -- --only=sky, 1.99.1, with this driver and with vulkan). The computer's renderer, Forward+, alone (1.78.0: the smoke
 ## over a wall the muzzle lights; 1.87.0: 5-1's kitchen's glare): ... godot --rendering-driver vulkan ... res://tests/aim.tscn -- --only=fplus (lavapipe will do; --room=kitchen, bath or living after it, or after --only=toy: that room alone, 1.97.0; --room=smoke after it: the smoke alone, 1.99.1)
 ## Its final checks (run 50 times or more and never failed: final_check) are told only by the final test, which runs only when
@@ -40,7 +40,7 @@ func _tell(name: String, ok: bool, info) -> void:
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1 and G-3): an error no check
 ## expected fails the run, as does a run that told no check (an --only that names no block of it) or one that never ends
 var watch = preload("res://tests/watch.gd").new()
-const ONLY := ["title", "input", "shop", "skill", "fplus", "toy", "records", "view3", "sky", "drone", "law", "queen"]
+const ONLY := ["title", "guns", "input", "shop", "skill", "fplus", "toy", "records", "view3", "sky", "drone", "law", "queen"]
 const LIMIT_S := 900.0
 ## the run's own checks (watch.verdicts): told in both modes, not in the ledger
 func _harness(name: String, ok: bool, info = "") -> void:
@@ -60,8 +60,16 @@ func _end() -> void:
 
 func _frames(n := 2) -> void:
 	for i in n: await get_tree().process_frame
+## so long by the game's time. The world is drawn only in the last of it (tests/unseen.gd, 1.102.0): nobody looks at the frames
+## before, and drawn by the processor alone each took half a second and more, which the game counts as an eighth of one, so
+## a wait of a second took four and more
+var unseen = preload("res://tests/unseen.gd").new()
+const SEEN := 0.45
 func _wait(s: float) -> void:
-	await get_tree().create_timer(s).timeout
+	var tm := get_tree().create_timer(s); var over := [false]; tm.timeout.connect(func() -> void: over[0] = true)
+	while not over[0]:
+		unseen.draw(main, tm.time_left < SEEN); await get_tree().process_frame
+	unseen.draw(main, true)
 ## the share of the middle that differs between two pictures
 func _differs(a: Image, b: Image) -> float:
 	var c := Vector2(a.get_width() / 2.0, a.get_height() / 2.0); var r := a.get_height() * R; var n := 0; var hit := 0
@@ -105,7 +113,7 @@ func _ready() -> void:
 	if only == "toy":   # (as the full run has them, the ruler's after the water gun's; 5-1's kitchen, 1.87.0, 5-2's bathroom, 1.89.0, and 5-3's living room and its television's light, 1.90.0, last)
 		if room == "": await _toy_glare_check(); await _gatling_check(); await _water_check(); await _ruler_check()
 		await _rooms_glare(room)
-	if only != "":   # (CLAUDE.md: a version that doesn't run the full tests runs the checks of what it changed: the 초기화면's, the input's, the shop's, 1.74.0's or stage 5's)
+	if only != "" and only != "guns":   # (CLAUDE.md: a version that doesn't run the full tests runs the checks of what it changed: the 초기화면's, the input's, the shop's, 1.74.0's or stage 5's)
 		main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 		_end(); return
 	main.command("start 1"); await _wait(1.0); main.player.invuln = 1e9
@@ -126,6 +134,9 @@ func _ready() -> void:
 	await _bar_check()
 	await _heat_check()
 	await _laser_light_check()
+	if only == "guns":   # (1.102.0: the guns of stage 1 alone, aimed, their heat, the health bars, the laser's light: with the other blocks the whole test in parts)
+		main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
+		_end(); return
 	await _toy_glare_check()
 	await _gatling_check()
 	await _water_check()
@@ -915,9 +926,13 @@ func _lens_check() -> void:
 		cam.fov < main.base_fov - 20.0 and off.all(func(d): return d < 0.5), off)
 
 ## frames until cond holds (at most limit seconds of the wall's clock)
+## (the world not drawn while it waits, and forty frames at the least, 1.102.0: a gun's swap takes eight frames of the game's
+## clock, which drawn on a busy computer took longer than the five seconds, and the shot after it was refused)
 func _until(cond: Callable, limit := 5.0) -> void:
-	var t0 := Time.get_ticks_msec()
-	while not cond.call() and Time.get_ticks_msec() - t0 < int(limit * 1000.0): await get_tree().process_frame
+	var t0 := Time.get_ticks_msec(); var n := 0
+	while not cond.call() and (Time.get_ticks_msec() - t0 < int(limit * 1000.0) or n < 40):
+		n += 1; unseen.draw(main, false); await get_tree().process_frame
+	unseen.draw(main, true)
 
 ## a button on a screen by its words (shown ones only)
 func _named(root: Node, text: String) -> Button:
@@ -1299,7 +1314,8 @@ func _queen_check() -> void:
 	q.pos = at; cam.position = at + Vector3(-2.9, 0.35, 0.2); lead.call("", 0.0, 2.5)   # (nearer, for the honey)
 	lead.call("honey", 0.0, 1.5); a = await with_and_without.call(fx.pot); L.pot = _apart(a[0], a[1], mid)
 	lead.call("honey", 1.5, 2.8); a = await with_and_without.call(fx.thread); L.thread = _apart(a[0], a[1], mid); a = await with_and_without.call(fx.petals); L.petals = _apart(a[0], a[1], all)
-	lead.call("honey", 2.8, 5.0); var strong: Image = await pic.call(); fx.visible = false; r.aura(0.0); var weak: Image = await pic.call(); fx.visible = true; L.green = _mean(strong, weak, mid).snappedf(0.0001)
+	# (the green of its strength by itself: her own pixels with it and without it. While this was first made the petals, the gold dust and the honey's amber stood in the one picture and not in the other, and how green that came out hung on how much of them there was)
+	lead.call("honey", 2.8, 5.0); fx.visible = false; var strong: Image = await pic.call(); r.aura(0.0); var weak: Image = await pic.call(); q.g.visible = false; var hall: Image = await pic.call(); q.g.visible = true; fx.visible = true; L.green = _mean(strong, weak, mid, hall).snappedf(0.0001)
 	q.k.buff_t = 0.0; cam.position = eye; lead.call("", 0.0, 2.5); en.damage(q, 1e7, at, Vector3(1, 0, 0), false); var t2 := 0.0; var pics := []
 	for until: float in [0.3, 5.2]:
 		while t2 < until: t2 += DT; en.update_dying(DT); en.robots.tick(DT); main.fx.update(DT)
@@ -1312,11 +1328,14 @@ func _queen_check() -> void:
 		and float(L.pot) > 0.002 and float(L.thread) > 0.0003 and float(L.petals) > 0.0015 and g.y > 0.02 and g.y > g.x * 1.25 and g.y > g.z * 1.25 and float(left[0]) > 0.03 and float(left[1]) < 0.002, [L, left])
 	en.on_kill = told_; main.hud.visible = hud_; main.set_process(true); main.view.visible = true; main.ui.visible = true; main.to_menu(); await _frames(2)
 
-## how much brighter part of picture a is than b, on the whole (each colour)
-func _mean(a: Image, b: Image, part: Rect2) -> Vector3:
+## how much brighter part of picture a is than b, on the whole (each colour); with a third picture, only where b is another than that (what stands before it)
+func _mean(a: Image, b: Image, part: Rect2, but: Image = null) -> Vector3:
 	var W := a.get_width(); var H := a.get_height(); var s := Vector3.ZERO; var n := 0
 	for y in range(int(part.position.y * H), int(part.end.y * H), 3):
-		for x in range(int(part.position.x * W), int(part.end.x * W), 3): var p := a.get_pixel(x, y); var q := b.get_pixel(x, y); s += Vector3(p.r - q.r, p.g - q.g, p.b - q.b); n += 1
+		for x in range(int(part.position.x * W), int(part.end.x * W), 3):
+			var p := a.get_pixel(x, y); var q := b.get_pixel(x, y)
+			if but != null: var o := but.get_pixel(x, y); if absf(q.r - o.r) + absf(q.g - o.g) + absf(q.b - o.b) <= 0.08: continue
+			s += Vector3(p.r - q.r, p.g - q.g, p.b - q.b); n += 1
 	return s / maxf(1.0, n)
 ## the share of part of a picture that is of a colour
 func _share(a: Image, part: Rect2, is_it: Callable) -> float:
