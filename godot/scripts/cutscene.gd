@@ -326,15 +326,15 @@ func _boss_intro(dt: float, t: float) -> void:
 	var face := atan2(cam.global_position.x - e.pos.x, cam.global_position.z - e.pos.z); var dy: float = face - C.yaw0; dy = atan2(sin(dy), cos(dy))
 	e.yaw = C.yaw0 + dy * ease_(clampf((t - 0.5) / 0.8, 0, 1)); e.g.position = e.pos; e.g.rotation.y = e.yaw
 	if e.k.has("shells"): e.g.rotation.z = sin(t * 2.0) * 0.05
-	if e.type == "gdrone": e.g.rotation.z = sin(t * 2.6) * 0.06; _bee_beat(e, dt, k)   # the queen beating her wings, angry as she turns to you
+	if e.type == "gdrone": _bee_beat(e, dt, k)   # the queen beating her wings, proud as she turns to you
 	var cp: Vector3 = (C.cam0 as Vector3).lerp(C.cam1, k); cp.y += sin(t * 9.0) * 0.01
 	_look_from(cp, e.pos)
 	if t >= C.dur: finish()
 
-## the queen bee's wings beating; her look turning angry (brows down, mouth open) as she turns to you (k past 0.6)
+## the queen bee's wings beating; her look from calm to proud, her eyes on you and lighting up, as she turns to you (k past 0.6)
 func _bee_beat(e: Enemies.Foe, dt: float, k: float) -> void:
 	e.k.spin = float(e.k.get("spin", 0.0)) + dt
-	if e.k.has("Q"): BeeArt.beat(e.k.Q.wings, float(e.k.spin), 46.0, 0.4); BeeArt.mood(e.k.Q, k > 0.6)
+	if e.art is QueenArt.Rig: e.art.mood = k; e.art.sync(dt, cam.global_transform); e.art.mood = -1.0   # (her own rig since (다음 버전))
 
 ## 4-1 cleared (the owner's wish, 1.27.0): from down the corridor, the control room's door at its end slides open, and the gold
 ## bee comes up out of it to the doorway, wings beating, turns its eyes on you as they light up; its name stands big in the bottom

@@ -1459,6 +1459,7 @@ func music_ctx(dt: float) -> Dictionary:
 	if st == "brief" and ui.sel == Store.ST_ELF: return {"warm": "rt" if Realm.picked() == "siege" else "rf"}   # (its stems made ready on the web; on your own the wood's set too)
 	if st == "brief" and ui.sel == Store.ST_ALTAR: return {"warm": "rt"}   # (6-B's battles: the tower's set, on your own too since 1.101.0)
 	if st == "brief" and ui.sel == Store.ST_PLAIN and game.rm != null: return {"warm": game.rm.mode.music_set()}
+	if st == "brief" and ui.sel == 14: return {"warm": "queen"}   # (4-2: the queen bee's ways' own, QueenMusic)
 	var lc = living_for(state, ui.sel, game.stage, game.ended, game.result == "clear", _living_music())
 	if lc != null: return lc
 	var yc = yard_for(st, ui.sel, game.stage, world.toy != null, game.ended and not game.cont_on)
@@ -1948,6 +1949,13 @@ func command(line: String) -> Dictionary:
 					"dash": e.k.mode = "windup"; e.k.t = 0.0
 					"beg": e.hp = 1.0; Mt._start_break(e)
 					"spare", "kill": _answer(a[1] == "spare")
+		"queen":   # 4-2's queen bee made to do one of her ways as soon as she flies free ("charge", "honey" at half her health, "call"): how far she is in what she is at, and where her music is ((다음 버전))
+			var q = game.mid
+			if q == null or not q.alive or q.type != "gdrone": return {}
+			if a.size() > 1:
+				if q.sealed or not q.alert: q.sealed = false; enemies.alarm(q)
+				q.k.skillT = 0.0; q.k.last = "dash" if a[1] == "call" else "call"; q.k.honey_cd = 0.0 if a[1] == "honey" else 99.0; q.hp = q.max_hp * (0.5 if a[1] == "honey" else 1.0)
+			return {"mode": q.k.mode, "act": q.art.act, "t": q.art.T, "hp": q.hp, "music": Music.queen.state(), "clock": Music._clock}
 		"robo":   # what the gold drone and 응애 are doing
 			var out := {}
 			for e in enemies.list:

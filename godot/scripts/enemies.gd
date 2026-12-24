@@ -533,7 +533,7 @@ func _zombie(e: Foe, dt: float, dist: float, to: Vector2, face_yaw: float) -> vo
 func kill(e: Foe, weak: bool, dir) -> void:
 	var seen: bool = e.g.visible
 	e.alive = false; e.dead_t = 0.0; e.bar.visible = false; e.g.visible = true
-	_drop_laser(e); _drop_stream(e)
+	_drop_laser(e)
 	if e.K.get("vest", false):   # the vest goes off (at once if the bomb itself was hit, or he set it off)
 		var now := e.self_det or e.vest_shot; proj.bomb(e.pos, 0.02 if now else 0.3)
 		if now: e.vanish = true
@@ -544,7 +544,7 @@ func kill(e: Foe, weak: bool, dir) -> void:
 	if fx and fx.blood != null and Blood.of(e): fx.blood.fell(e)   # (1.99.0: a pool under it)
 	if e.type == "mine": robots.mine_blast(e.pos, 0.0 if e.self_det else 0.06)   # a spider mine goes off
 	var poof: bool = e.k.get("poof", false)   # (응애 finished: gone in a puff of sparkles, Mite)
-	var own: bool = e.art is DroneArt.Rig and not poof and e.art.die(weak, dir)   # (stage 4's drone goes down its own way, 1.100.0: DroneArt.Rig.die, fall)
+	var own: bool = (e.art is DroneArt.Rig or e.art is QueenArt.Rig) and not poof and e.art.die(weak, dir)   # (stage 4's drone goes down its own way, 1.100.0: DroneArt.Rig.die, fall; and its queen bee hers, (다음 버전): QueenArt.Rig's)
 	if e.robot and not own:
 		e.vanish = true
 		if fx and not poof: var cc := Vector3(e.pos.x, e.pos.y + (0.0 if e.fly else e.H * 0.5), e.pos.z); fx.explode(cc, e.boss, [0.6, 0.85, 1.0]); fx.chunks(cc, 18 if e.boss else 8, 0.16 * e.scale, "metal")
@@ -562,7 +562,7 @@ func kill(e: Foe, weak: bool, dir) -> void:
 func vanish(e: Foe) -> void:
 	if not e.alive: return
 	e.alive = false; e.vanish = true; e.dead_t = 0.0; e.bar.visible = false; list.erase(e); dying.push_back(e)
-	_drop_laser(e); _drop_stream(e)
+	_drop_laser(e)
 	if fx: fx.puff(e.pos, 3, 0.3, 0.4)
 
 ## a sniper's laser goes with him (it hangs under this node, not his body: freed with the body later, a red line lit as he fell
@@ -757,7 +757,6 @@ func clear() -> void:
 	for e in list + dying:
 		e.g.queue_free(); e.bar.queue_free()
 		if e.laser: e.laser.queue_free()
-		_drop_stream(e)
 	for f in flying: f[0].queue_free()
 	list.clear(); dying.clear(); flying.clear(); downs.clear()
 	if pal != null and is_instance_valid(pal): pal.queue_free()
@@ -766,14 +765,6 @@ func clear() -> void:
 	struck = null
 	if animals.player != null: animals.reset()
 	robots.clear(); toys.clear(); folk.clear()
-
-## the 4-2 queen's honey stream hangs in the world, not on her (Bees._honey_stream): it goes as she falls, or as the stage
-## does (1.76.1, the review's D-3: killed as she drank, the stream stayed in the air, in the menu and in the next stages too)
-func _drop_stream(e: Foe) -> void:
-	if e.k.has("stream"):
-		var n = e.k.stream
-		if is_instance_valid(n): (n as Node).queue_free()
-		e.k.erase("stream")
 
 # ---------------- the people's AI ----------------
 func stop_dist(e: Foe) -> float:

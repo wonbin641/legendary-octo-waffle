@@ -1,5 +1,5 @@
 extends Node
-## Auto-play: in each of the browser game's eight stages, the toy room, its kitchen (5-1, 1.87.0), its bathroom (5-2, 1.89.0), its living room (5-3, 1.90.0; the yard between the kitchen and the bathroom, 1.88.0, went in 1.92.0) and the elves' Silverwood (6-1) a bot fights as a person would, with no invincibility and nothing
+## Auto-play: in each of the browser game's eight stages, the toy room, its kitchen (5-1, 1.87.0), its bathroom (5-2, 1.89.0), its living room (5-3, 1.90.0; the yard between the kitchen and the bathroom, 1.88.0, went in 1.92.0), the ship's control room (4-2, (다음 버전)) and the elves' Silverwood (6-1) a bot fights as a person would, with no invincibility and nothing
 ## switched on in developer mode, through the game's own input handling only: the keyboard (W A S D, space, R, F, through
 ## Godot's Input as a real key press) and the mouse (movement to aim, the left button to fire, through the game's
 ## _unhandled_input). It turns onto the nearest enemy it can see at a hand's speed and fires once it is on it, side-steps
@@ -28,9 +28,11 @@ extends Node
 # close, on a beat, after a warning of at least 0.75 bar, and it fights from as far as 26 m, side-stepping every 1.4 s: it
 # lost 0 to 56 of its 1000 (three of the ten were never touched). It emptied the blaster's 270 darts into the bodies (about
 # 29 hits a kill: a body is the wrong answer on purpose, the weak parts are what a person learns) and killed 6 to 8 (7 on
-# its own, 7020): 3 at least
-const MIN_KILLS := {1: 5, 6: 4, 5: 10, 2: 3, 3: 3, 7: 4, 8: 6, 4: 2, 9: 1, 10: 7, 16: 4, 17: 4, 19: 3, 20: 3}
-const MOMENTS := {2: ["infected", "antidote"], 3: ["cage"], 7: ["stampede"], 8: ["cage"]}
+# its own, 7020): 3 at least. 4-2 (14, (다음 버전)): the bot walks in at the queen's door (her look in skipped); over ten seeds (7014 to
+# 7023) it killed 14 to 20 of her ten drones, five bees and what she calls (18 on its own, 7014) before it fell, 24 to 75 s in: 7 at
+# least; and she comes at it with her spear, to that way's music
+const MIN_KILLS := {1: 5, 6: 4, 5: 10, 2: 3, 3: 3, 7: 4, 8: 6, 4: 2, 14: 7, 9: 1, 10: 7, 16: 4, 17: 4, 19: 3, 20: 3}
+const MOMENTS := {2: ["infected", "antidote"], 3: ["cage"], 7: ["stampede"], 8: ["cage"], 14: ["card", "wind", "go", "charge heard"]}
 const SECONDS := {8: 200.0}   # 3-2 lets its animals out one at a time, the first ones tame: it takes longer to be bitten
 const SECONDS_ELSE := 80.0
 const DT := 1.0 / 30.0
@@ -70,7 +72,7 @@ func _harness(name: String, ok: bool, info = "") -> void:
 # stage 6-1, the elves' Silverwood, on your own as the elf (단독 모드, stage 6's law, 1.101.0; the swap mode till then), 16: 6-B so; 17: 5-1, the kitchen, 1.87.0; 19: 5-2, the bathroom, 1.89.0; 20: 5-3, the living room, 1.90.0), 6-1's two team battles, 6-B's three on the caldera (its summon battle
 # twice), 6-2 twice, 6-A's raid and its keys, 6-1's battle keys, the keys on your own there (6-1's swap keys until stage 6's law), the toy flamethrower, the toy slingshot's
 # shot, the ruler's swing, falling, the coins' continue screen, stage 6's law from its oath to the elf's scope, and what the dwarf's run leaves ((다음 버전))
-const PIECES := ["fight 1", "fight 6", "fight 5", "fight 2", "fight 3", "fight 7", "fight 8", "fight 4", "fight 9", "fight 10", "fight 16", "fight 17", "fight 19", "fight 20",
+const PIECES := ["fight 1", "fight 6", "fight 5", "fight 2", "fight 3", "fight 7", "fight 8", "fight 4", "fight 14", "fight 9", "fight 10", "fight 16", "fight 17", "fight 19", "fight 20",
 	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "cplain elf 700 end", "cplain dwarf 260 part", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "lonekeys", "third 1", "third 2", "third 4", "third 9", "view3 camera", "view3 hands", "view3 keys", "view3 places", "flame", "sling", "ruler", "death", "coin", "sink", "law", "forge"]
 const FINAL_PIECES := ["flame", "sling"]   # those with a final check in them (final_check): all that the final test plays
 # a piece's seed, where it is not the usual one (7000 + the stage; 7300 + the mode; 7400 + the people) but that plus this.
@@ -198,7 +200,7 @@ func _fight(st: int, third := false) -> void:
 	var heard := []; var quiet_t := 0.0   # (stage 2's music, 1.94.0: its states as they came, and how long the night was before them)
 	var into := []; var into_t := -1.0; var warned := 0.0   # (the animals' music, 1.96.0: how long each fight took to its bars; how long something was after you)
 	for i in int(SECONDS.get(st, SECONDS_ELSE) / DT):
-		if main.state == "cutscene" and main.cut.kind() == "card": main.cut.skip(); moments["card"] = true   # (6-B: the Inquisitor's name as he wakes, skipped as a player would)
+		if main.state == "cutscene" and (main.cut.kind() == "card" or st == 14): main.cut.skip(); moments["card"] = true   # (6-B: the Inquisitor's name as he wakes, 4-2: the look in at the queen's door, skipped as a player would)
 		if g.ended or main.state != "playing": break
 		ticks += 1
 		var eye: Vector3 = main.cam.global_position
@@ -512,6 +514,9 @@ func _note_moments(st: int, m: Dictionary) -> void:
 	if g.inject_on: m["antidote"] = true
 	if g.infected or g.poison_t > 0.0: m["infected"] = true
 	if g.tm != null: m["match"] = true
+	if st == 14 and g.mid != null and g.mid.alive:   # (4-2's queen: which of her ways she is at, and its music, (다음 버전))
+		Music.update(DT, main.music_ctx(DT), DT); m[str(g.mid.k.mode)] = true
+		for q: String in Music.queen.heard(): m[q.trim_prefix("q_") + " heard"] = true
 
 ## stage 5's spray-can flamethrower (key 9) in hand: drawn, and no other toy gun (it once stopped the gun's posing every
 ## frame on a missing table entry, and the dart pistol stayed in your hands)
