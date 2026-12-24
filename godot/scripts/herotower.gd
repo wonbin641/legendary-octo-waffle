@@ -56,7 +56,7 @@ static func U() -> Dictionary: return Races.ULT.dwarf
 static func full() -> float: return float(Races.GAUGE.max)
 static func most() -> float: return roundf(float(Races.ULT.dwarf.hp) * K)   # 2000
 ## whether you have it in this stage: won, and not in stage 6, where you are one of the peoples yourself
-static func joins(g: Game) -> bool: return g.rm == null and Law.has_active("tower")
+static func joins(g: Game) -> bool: return g.rm == null and g.world.airbase == null and Law.has_active("tower")   # (not in 최종장1: you never leave the gun, (다음 버전))
 
 static func make(g: Game) -> HeroTower:
 	var t := HeroTower.new(); t.name = "HeroTower"; t.game = g; t.en = g.enemies; t.you = g.player; t.fx = g.fx; t.stand.of = t

@@ -37,7 +37,7 @@ var hangars: Array = []            # [{at, whole, ruin, down, t}]
 var jets: Array = []               # [{at, whole, ruin, down, t}]
 var struck := 0.0                  # how far the first bombing has got (0..1; 1: done)
 var kits := {}
-var gun: VulcanArt.Rig = null; var crew: SingungArt.Rig = null
+var gun: VulcanArt.Rig = null; var crew: SingungArt.Rig = null; var raid: AirRaid = null
 var boom: AirBoom = null
 var t := 0.0
 
@@ -221,6 +221,16 @@ func _hilltop() -> void:
 func man() -> void:
 	gun = VulcanArt.make(G, Vector3(0, top() + 0.03, 0), PI); gun.around(_col("horizon"), _col("zenith"), Color(0.30, 0.26, 0.19))
 	var nk: Array = AirbaseArt.NOOK; crew = SingungArt.make(G, Vector3(nk[0], nk[3], nk[1]), PI + 0.15); crew.around(_col("horizon"), _col("zenith"), Color(0.30, 0.26, 0.19))
+## a run begun: the gun manned (once), the raid at its start, and you in the seat (Game.populate)
+func populate() -> void:
+	if gun == null: man()
+	if raid == null: raid = AirRaid.new(); raid.setup(self, world.style); raid.hang_up("an2", 3); raid.hang_up("s9", 2); raid.hang_up("s4", 1)
+	strike(1.0); raid.begin(game); player.seat = raid.seat; player.seat.hold(player, 0.0, null, 0.0)   # (the first bombing done: the film, when it is played, winds it back)
+## the stage left: what holds one another let go of (World.dispose)
+func gone() -> void:
+	if raid != null: raid.gone(); raid = null
+	if player != null: player.seat = null
+	player = null; game = null; enemies = null; fx = null
 func _col(k: String) -> Color: var c: Array = world.style.get(k, world.style.fog); return Color(c[0], c[1], c[2])
 
 # ---------------- the pictures the ground reads: the bombs' marks, the buildings' shade ----------------
@@ -315,4 +325,7 @@ func standing() -> float:
 func update(dt: float) -> void:
 	t += dt; boom.step(dt)
 	for a: Dictionary in assets: a.hurt = maxf(0.0, a.hurt - dt * 1.4)
+	if raid != null: raid.update(dt)
 	if crew != null: crew.tick(dt)
+## the fight held still (you have fallen; the continue screen): what burns goes on burning
+func idle(dt: float) -> void: t += dt; boom.step(dt)

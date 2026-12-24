@@ -35,6 +35,7 @@ var in_t := 9.0           # seconds since the HUD began to slide in at the start
 var banner_quit := false; var banner_age := 0.0; var banner_out := 0.35   # the stage's opening banner: the first press closes it, faster than it came (1.71.0)
 var seg_n := 0; var seg_t := 0.0   # the kill track: its cells full as last seen, and the flash of the one just filled (1.71.0)
 var realm := RealmHud.new()   # stage 6's team battles: their own screen (scripts/realmhud.gd)
+var final := FinalHud.new()   # 최종장1's, from the Vulcan's seat (scripts/final/finalhud.gd, (다음 버전))
 
 func _init() -> void:
 	toy.hud = self
@@ -259,10 +260,11 @@ func draw(ci) -> void:
 	if g.tm != null and pl.out: _glow(ci, "down", 1.0)   # down: the view darkens
 	if g.tm != null and g.tm.key == "freeze" and str(g.tm.mode.phase) in ["open", "look"]: _glow(ci, "watch", 0.6 + 0.4 * sin(t * 5.0))
 	if g.stage == Store.ST_TOY_LIVING and LivingFoes.blind > 0.0: _blind(ci, s)   # (5-3: a ballerina's mirror in your eyes)
-	_scope_and_cross(ci, s, c, W, guns, pl)
+	if pl.seat != null: final.sight(self, ci, s, c, touch)
+	else: _scope_and_cross(ci, s, c, W, guns, pl)
 	_dmgdir(ci, c, pl); _warded(ci, c, pl); _slipped(ci, c, pl, toy_on); _resisted(ci, c, toy_on)
 	if g.tm != null: _friends(ci, g)
-	_targets(ci, c, g, pl)
+	if pl.seat == null: _targets(ci, c, g, pl)
 	_dangers(ci, c, pl)
 	_noticed(ci)
 	if foe_view and Store.settings.dev: _foe_view(ci)
@@ -310,6 +312,7 @@ func draw(ci) -> void:
 		if toy.nodes.is_empty(): toy.draw_all(ci, s, touch)   # (...or, with no HUD to hold them, drawn here in one go)
 		return
 	if g.rm != null: realm.draw(self, ci, s, c, touch); return   # (a realm battle: its own screen from here)
+	if pl.seat != null: final.draw(self, ci, s, c, touch, slide_k(in_t)); return   # (최종장1: from the gun's seat, its own, (다음 버전))
 	# ---- the box at the top ----
 	var kin := slide_k(in_t)   # (1.71.0: the HUD slides in from its edges as the fight starts)
 	if kin < 1.0: ci.draw_set_transform(Vector2(0.0, -(1.0 - kin) * 90.0))

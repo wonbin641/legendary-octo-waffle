@@ -5,7 +5,8 @@ extends Control
 
 const NIGHT := Color("0d1220"); const INK := Color("ece6d8"); const STEEL := Color("8f9bb0"); const SODIUM := Color("f2a33a")
 const ALARM := Color("ff5260"); const VITAL := Color("5ed6b0"); const LINE := Color(0.56, 0.61, 0.69, 0.35)
-const NOTE := {22: "폭풍 속의 폐허 도시 · 좀비 수백 마리가 한 덩어리로 뭉친 16 m 거인 · 주변 좀비를 움켜쥐어 먹고 체력을 회복 · 온몸의 머리가 함께 울부짖으면 벽이나 차 바로 뒤로 · 빨간 상처를 맞혀 무릎 꿇리기 · 체력 1,000에 감염과 중독까지 · 해독약은 쓰러뜨린 좀비에게서", 21: "벌판과 5 m 방벽 · 좀비 200마리가 네 번에 나눠 몰려와 서로를 밟고 쌓아 올라옴 · 벽 위 난간과 튀어나온 초소 두 곳에서 막기 · 벽 안에 15마리가 들어오면 패배 · 50마리를 잡을 때마다 탄약 보급 · 체력 없이 감염과 중독만 · 벽 위 상자에 해독약", 1: "밀수 조직원 100명 · 총소리를 들으면 몰려옵니다", 6: "오토바이 헬멧 쓴 조직원 100명 · 헬멧은 헤드샷 한 번에 벗겨짐", 5: "단검 20 · 빨간 광선검 10 · 쌍광선검 · 야구방망이 · 자폭맨 · 저격 · 보스는 기관총 · 오른쪽 아래 구석에서 시작",
+const NOTE := {23: "강릉 공군 기지 · 새벽의 대규모 폭격 뒤 다섯 파로 몰려오는 드론과 적기 100대 · 발칸포에 앉아 기지를 지키기 · 건물 여섯이 부서질수록 기지 방어도가 떨어지고 0이 되면 패배 · AN-2, 샛별-9, 샛별-4는 신궁에 맡길 수도 있음 · 내 무기와 헬멧, 조끼, 제트팩은 쓰지 않음",
+	22: "폭풍 속의 폐허 도시 · 좀비 수백 마리가 한 덩어리로 뭉친 16 m 거인 · 주변 좀비를 움켜쥐어 먹고 체력을 회복 · 온몸의 머리가 함께 울부짖으면 벽이나 차 바로 뒤로 · 빨간 상처를 맞혀 무릎 꿇리기 · 체력 1,000에 감염과 중독까지 · 해독약은 쓰러뜨린 좀비에게서", 21: "벌판과 5 m 방벽 · 좀비 200마리가 네 번에 나눠 몰려와 서로를 밟고 쌓아 올라옴 · 벽 위 난간과 튀어나온 초소 두 곳에서 막기 · 벽 안에 15마리가 들어오면 패배 · 50마리를 잡을 때마다 탄약 보급 · 체력 없이 감염과 중독만 · 벽 위 상자에 해독약", 1: "밀수 조직원 100명 · 총소리를 들으면 몰려옵니다", 6: "오토바이 헬멧 쓴 조직원 100명 · 헬멧은 헤드샷 한 번에 벗겨짐", 5: "단검 20 · 빨간 광선검 10 · 쌍광선검 · 야구방망이 · 자폭맨 · 저격 · 보스는 기관총 · 오른쪽 아래 구석에서 시작",
 	2: "불타는 오두막 마을 · 좀비 100마리 · 체력 없이 감염과 중독만 · 해독약 상자는 오두막 안에만", 7: "넓은 사파리 · 5분 뒤 동물 93마리가 가운데 감시탑으로 습격 · 탑 체력 10,000", 8: "우리를 하나씩 · 앞 우리 동물을 다 잡아야 원숭이 박사가 다음 우리를 엶 · 모든 우리 방탄유리",
 	9: "아이 방 전체가 싸움터 · 장난감 100개 · 플라스틱 군인, 액션 피규어, 태엽·RC 유닛, 조립 블록 피규어",
 	17: "부엌 전체가 싸움터 · 장난감 100개 · 가스레인지 불판, 냉장고 꼭대기, 아일랜드 식탁 밑 굴, 싱크대 · 바닥을 도는 로봇 청소기 · 토스터 발사대",
@@ -31,9 +32,9 @@ const NOTE := {22: "폭풍 속의 폐허 도시 · 좀비 수백 마리가 한 �
 # under 5-3 and 6-B to its left where they were; under 4-3 empty again. 1.102.0: 2-1 (the wall) under 2, in the one column
 # that had no row under its first)
 const NODE_AT := {1: [0, 0], 2: [1, 0], 3: [2, 0], 4: [3, 0], 9: [4, 0], 10: [5, 0],
-	6: [0, 1], 5: [0, 2], 21: [1, 1], 22: [1, 2], 7: [2, 1], 8: [2, 2], 14: [3, 1], 15: [3, 2], 17: [4, 1], 19: [4, 2], 20: [4, 3], 11: [5, 2], 12: [5, 3], 13: [4, 4], 16: [3, 4]}
+	6: [0, 1], 5: [0, 2], 21: [1, 1], 22: [1, 2], 7: [2, 1], 8: [2, 2], 14: [3, 1], 15: [3, 2], 17: [4, 1], 19: [4, 2], 20: [4, 3], 11: [5, 2], 12: [5, 3], 13: [4, 4], 16: [3, 4], 23: [5, 4]}   # (최종장1, a chapter of its own: the last corner of the board, no track to it, (다음 버전))
 const TRACKS := [[1, 2], [2, 3], [3, 4], [4, 9], [9, 10], [1, 6], [6, 5], [2, 21], [21, 22], [3, 7], [7, 8], [4, 14], [14, 15], [9, 17], [17, 19], [19, 20], [10, 11], [11, 12], [11, 13], [13, 16]]
-const BUILT := [1, 6, 5, 2, 21, 22, 3, 7, 8, 4, 14, 15, 9, 17, 19, 20, 10, 11, 13, 16]   # stages the Godot version can play so far
+const BUILT := [1, 6, 5, 2, 21, 22, 3, 7, 8, 4, 14, 15, 9, 17, 19, 20, 10, 11, 13, 16, 23]   # stages the Godot version can play so far
 static var _rows := 0
 ## the board's rows: as many as NODE_AT uses (four since 1.87.0, five since 1.89.0)
 static func board_rows() -> int:
@@ -1236,7 +1237,7 @@ func refresh_menu() -> void:
 	var built := BUILT.has(sel)
 	# no 상점 beside 무기 편성 for the toy room (1.76.0, the owner's: "메인메뉴에서 장난감 방 스테이지를 선택한 상태에서 나오는 메뉴에서
 	# 상점을 삭제해"): it hands you its nine toy guns, nothing there is rented or bought; 무기 편성 takes the whole row
-	(detail.get_meta("shop") as Control).visible = not Store.is_toy(sel)   # (1.87.0: 5-1's kitchen too)
+	(detail.get_meta("shop") as Control).visible = not Store.is_toy(sel) and sel != Store.ST_FINAL   # (최종장1: nothing bought is used there either, (다음 버전)) (1.87.0: 5-1's kitchen too)
 	d_go.disabled = not open or not built
 	d_gain = Game.bounty(sel) if open and built else 0   # (the boss's bounty, on 출동: none on a replay, 1.66.0)
 	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]: d_go.add_theme_color_override(c, Color(NIGHT, 0.0) if d_gain > 0 else NIGHT)   # (drawn by _draw_go then)
@@ -3050,6 +3051,9 @@ func _brief_gear() -> void:
 	if Store.is_toy(sel):   # (first: the toy room's nine toy guns are not the layout, and its flamethrower is no gun of Weapons.LIST; 5-1's kitchen the same, sweep only)
 		var k := ToyMatch.picked() if ToyMatch.offered(sel) else "sweep"
 		br_gear.text = "장난감 무기 9종 · 1-9번 키 · 1번 %s (차례는 무기 편성에서 바꿉니다)" % Toys.NAMES[Store.toys()[0]] + {"rush": " · 건전지를 들면 다트 권총과 30cm 자만", "escort": " · 화물칸 탄약 상자에서 보급", "freeze": " · 탄산 캔 G"}.get(k, ""); br_go.disabled = false; return
+	if sel == Store.ST_FINAL:   # (최종장1, (다음 버전): you sit at the Vulcan, nothing of your own is used)
+		br_gear.text = "발칸포 · 탄띠 %d발 (바닥나면 새 탄띠) · 오래 쏘면 과열\n" % Flak.BELT + ("사격 버튼 · 조준 버튼으로 확대 · 탄띠 버튼 · 신궁 버튼" if is_touch else ("좌클릭 사격 · 우클릭 확대 · R 탄띠 교체 · F 신궁 발사" if not pad else "%s 사격 · %s 확대 · %s 탄띠 교체 · %s 신궁 발사" % [Pad.label(-2, pad_ps), Pad.label(-1, pad_ps), Pad.label(JOY_BUTTON_X, pad_ps), Pad.label(JOY_BUTTON_RIGHT_SHOULDER, pad_ps)]))
+		br_gear.add_theme_color_override("font_color", SODIUM); br_go.disabled = false; return
 	var ready := []; var lo := game.layout()
 	for i in 7:
 		if lo[i] != null: ready.push_back("%d %s" % [i + 1, Weapons.LIST[lo[i]].short])
@@ -3060,7 +3064,7 @@ func _brief_gear() -> void:
 
 func _deploy() -> void:
 	game.guns.reset(game.layout())   # what the shop and the layout changed since the briefing opened
-	if game.guns.none and game.rm == null: return
+	if game.guns.none and game.rm == null and game.stage != Store.ST_FINAL: return
 	game.deployed = true   # (from here on the rentals are used: they go back when the stage ends)
 	back_stack.clear(); show_screen(""); do_deploy.call()
 
@@ -3421,11 +3425,11 @@ func _layout_over() -> void:
 
 func show_result(kind: String) -> void:
 	var clear_ := kind == "clear"; var st: Dictionary = game.stats; var tag: String = Store.STAGE_TAG[game.stage]
-	(ov.stamp as Label).text = "임무 완료" if clear_ else ("감염" if kind == "zombie" else ("중독" if kind == "poison" else ("출혈" if kind == "bleed" else ("방벽 붕괴" if kind == "breach" else "작전 실패")))); (ov.stamp as Label).add_theme_color_override("font_color", VITAL if clear_ else ALARM)
+	(ov.stamp as Label).text = "임무 완료" if clear_ else ("감염" if kind == "zombie" else ("중독" if kind == "poison" else ("출혈" if kind == "bleed" else (("기지 함락" if game.stage == Store.ST_FINAL else "방벽 붕괴") if kind == "breach" else "작전 실패")))); (ov.stamp as Label).add_theme_color_override("font_color", VITAL if clear_ else ALARM)
 	var md = game.tm.mode if game.tm != null else (game.rm.mode if game.team_rm() != null else null)   # (on your own, 6-1 and 6-B: the stage's own sheet)
 	if md != null:   # a team match (stage 5's modes, stage 6's battles): its own stamp and title
 		(ov.stamp as Label).text = "임무 완료" if clear_ else md.lose_stamp
-	(ov.title as Label).text = (md.win_title() if clear_ else md.lose_title) if md != null else "스테이지 %s 클리어" % tag if clear_ else ("좀비가 되었습니다" if kind == "zombie" else ("독이 퍼져 쓰러졌습니다" if kind == "poison" else ("고릴라에게 짓눌렸습니다" if kind == "slam" else ("피를 너무 많이 흘렸습니다" if kind == "bleed" else ("방벽이 뚫렸습니다" if kind == "breach" else "스테이지 %s · 쓰러짐" % tag)))))
+	(ov.title as Label).text = (md.win_title() if clear_ else md.lose_title) if md != null else "스테이지 %s 클리어" % tag if clear_ else ("좀비가 되었습니다" if kind == "zombie" else ("독이 퍼져 쓰러졌습니다" if kind == "poison" else ("고릴라에게 짓눌렸습니다" if kind == "slam" else ("피를 너무 많이 흘렸습니다" if kind == "bleed" else (("기지가 무너졌습니다" if game.stage == Store.ST_FINAL else "방벽이 뚫렸습니다") if kind == "breach" else "스테이지 %s · 쓰러짐" % tag)))))
 	(ov.kills as Label).text = ("%d · %d 대 %d" % [st.kills, game.tm.score.us, game.tm.score.them]) if game.tm != null else ("%d · %d 대 %d" % [st.kills, game.rm.score("us"), game.rm.score("them")]) if game.team_rm() != null else "%d%s / %d" % [st.kills, " + 길들임 %d" % game.calm if game.calm > 0 else "", game.goal]; (ov.earn as Label).text = Store.won(st.earned); (ov.hs as Label).text = str(st.heads)
 	if game.rm != null and game.rm.mode is ModeRaid:   # (6-A: the party's demons felled, its falls, the rank)
 		var rd: ModeRaid = game.rm.mode
@@ -3453,7 +3457,7 @@ func show_result(kind: String) -> void:
 	# small line under the numbers says nothing of money there, neither "번 돈을 챙겼습니다" nor the bag (ov.no_bag): on a stage
 	# it is gone altogether (a new gun from a boss's chest alone still said), on a team mode too, but for 6-A's best rank
 	var paid_none: bool = game.replay; ov.no_bag = paid_none
-	ov.best_head = "" if paid_none else ((("모든 스테이지를 깼습니다 · " if all_done else ("탑을 떠나 번 돈을 챙겼습니다 · " if Store.realm(game.stage) != "" else "헬기로 탈출해 번 돈을 챙겼습니다 · ")) if clear_ else ("탈출하지 못해 이번에 번 %s을 잃었습니다 · " % Store.won(st.earned) if st.earned > 0 else "")))
+	ov.best_head = "" if paid_none else ((("모든 스테이지를 깼습니다 · " if all_done else ("탑을 떠나 번 돈을 챙겼습니다 · " if Store.realm(game.stage) != "" else ("기지를 지켜 번 돈을 챙겼습니다 · " if game.stage == Store.ST_FINAL else "헬기로 탈출해 번 돈을 챙겼습니다 · "))) if clear_ else (("기지를 지키지 못해" if game.stage == Store.ST_FINAL else "탈출하지 못해") + " 이번에 번 %s을 잃었습니다 · " % Store.won(st.earned) if st.earned > 0 else "")))
 	if md != null: ov.best_head = ("" if paid_none else "이겨서 번 돈을 챙겼습니다 · ") if clear_ else (("져서 이번에 번 %s을 잃었습니다" % Store.won(st.earned) if st.earned > 0 else "다시 도전해 보세요") + " · ")   # (its best time was said here till 1.93.0: at the top of its records now)
 	if md is ModeRaid and clear_: ov.best_head = str(ov.best_head) + "최고 등급 " + ModeRaid.best_rank((md as ModeRaid).diff) + " · "
 	(ov.loot as Label).visible = md is ModeRaid and clear_ and not game.spoils.is_empty()
@@ -3477,6 +3481,7 @@ const FAIL_TIP := {"zombie": "좀비에게 물리면 5초 안에 해독약을 �
 	"bleed": "짐승에게 물릴 때마다 10초 동안 피를 흘리고, 겹치면 더 빨리 흘립니다 · 짐승과 거리를 두고 싸우세요"}
 const WALL_TIP := {"zombie": "벽 끝에 매달린 좀비는 팔이 닿는 사람을 뭅니다 · 매달린 곳에서 한 걸음 물러나 쏘고, 물리면 5초 안에 해독약을 쓰세요",
 	"poison": "벽을 넘어온 좀비가 달려들면 중독되어 8초 안에 해독약을 써야 합니다 · 벽 안의 좀비부터 쓰러뜨리세요"}   # (2-1, 1.102.0: there are no huts there)
+const BASE_TIP := "건물을 노리는 드론과 미사일부터 떨어뜨리세요 · 샛별-4가 떠 있는 동안에는 공격이 더 아프니 신궁과 함께 먼저 떨어뜨리세요"   # (최종장1, (다음 버전): the base fallen)
 # 2-2 (1.102.0): by what it was that finished you (Colossus.blow; what is not here: the stage's own line)
 const GIANT_TIP := {"zombie": "물리면 5초 안에 해독약을 써야 합니다 · 해독약은 쓰러뜨린 좀비에게서 나오니 떨어지면 주워 두세요",
 	"poison": "달려드는 좀비에게 맞으면 8초 안에 해독약을 써야 합니다 · 해독약은 쓰러뜨린 좀비에게서 나옵니다",
@@ -3485,7 +3490,7 @@ const GIANT_TIP := {"zombie": "물리면 5초 안에 해독약을 써야 합니�
 	"car": "거인이 차를 집어 들면 바닥에 붉은 원이 나타납니다 · 원 밖으로 달리세요",
 	"ring": "내리친 자리에서 물결이 퍼져 나옵니다 · 발밑에 닿기 직전에 뛰어넘으세요",
 	"stomp": "거인의 발밑에는 오래 머물지 마세요 · 발을 들면 그 자리를 벗어나세요"}
-const STAGE_TIP := {22: "거인이 좀비를 움켜쥐면 그 손이나 입을 쏘아 떨어뜨리세요 · 먹은 만큼 체력이 돌아옵니다",
+const STAGE_TIP := {23: "건물 쪽으로 내려꽂히는 드론부터 쏘세요 · 큰 비행기는 신궁에 맡기면 빨리 떨어집니다", 22: "거인이 좀비를 움켜쥐면 그 손이나 입을 쏘아 떨어뜨리세요 · 먹은 만큼 체력이 돌아옵니다",
 	21: "양쪽 초소에서는 벽 바로 밑이 보입니다 · 높이 쌓인 곳부터 아래쪽을 쏘아 무너뜨리세요", 1: "총소리를 들으면 조직원들이 몰려옵니다 · 엄폐물 뒤에서 장전하고, 한자리에 오래 서 있지 마세요",
 	6: "헬멧은 머리를 한 번 맞히면 벗겨집니다 · 벗겨진 머리를 다시 노리세요",
 	5: "자폭맨은 다가오기 전에 멀리서 쓰러뜨리고, 칼과 광선검을 든 적과는 거리를 두세요",
@@ -3503,6 +3508,7 @@ const STAGE_TIP := {22: "거인이 좀비를 움켜쥐면 그 손이나 입을 �
 	16: "적 셋을 쓰러뜨릴 때마다 물약이 나옵니다 · 높은 곳에서 떨어지지 않게 조심하세요"}
 static func fail_tip(kind: String, stage: int, team: bool, blow := "") -> String:
 	if team: return ""
+	if stage == Store.ST_FINAL: return BASE_TIP if kind == "breach" else STAGE_TIP[stage]
 	if stage == Store.ST_GIANT and GIANT_TIP.has(blow if kind == "dead" else kind): return GIANT_TIP[blow if kind == "dead" else kind]
 	if stage == Store.ST_WALL and WALL_TIP.has(kind): return WALL_TIP[kind]
 	return FAIL_TIP.get(kind, STAGE_TIP.get(stage, ""))

@@ -1,0 +1,53 @@
+extends Node
+## 최종장1 ((다음 버전)) played through by a bot at the Vulcan, to see how hard it is. Not a test. Headless, in a minute or two:
+## godot --headless --path godot res://tests/raid_bot.tscn -- --mode=easy|hard --skill=0..1 --seed=1 [--from=<wave>] [--quiet]
+## skill: how fast the bot turns and how near the mark it holds the crosshair (1: a sure hand; 0.4: somebody new to it). It
+## looks at what is nearest to doing harm, turns onto the mark (Flak.lead) and with it as it moves, fires while it is near it, lets the barrels cool
+## and calls the Singung for the big ones. In a window, --shots=<s,s,…> --out=<folder> writes what is on the screen at those times (--nogun: without the gun,
+## --touch: a phone's controls). Printed: every wave's end, and how it came out.
+var args := {}; var main; var R := RandomNumberGenerator.new()
+
+func _ready() -> void:
+	for a: String in OS.get_cmdline_user_args(): var k := a.trim_prefix("--").split("=", true, 1); args[k[0]] = k[1] if k.size() > 1 else "1"
+	Store.ephemeral = true; Cloud.mute(); main = load("res://main.tscn").instantiate(); add_child(main); main.set_process(false); main.set_physics_process(false)
+	Store.save = Store.save0(); Store.fix_save(); Store.settings.dev = false; Store.settings.god = false; _go.call_deferred()
+
+func _go() -> void:
+	var mode := str(args.get("mode", "easy")); if mode != Store.mode(): Store.set_mode(mode)
+	seed(int(args.get("seed", "1"))); R.seed = int(args.get("seed", "1")); var t0 := Time.get_ticks_msec(); main.command("start 23"); print("built in %d ms, state %s" % [Time.get_ticks_msec() - t0, main.state])
+	var raid: AirRaid = main.world.airbase.raid; var seat := raid.seat; var pl: Player = main.player; var g: Game = main.game; var guns: Guns = main.guns; var skill := float(args.get("skill", "0.7")); raid.R.seed = 2307 + int(args.get("seed", "1"))
+	if args.has("from"): raid.wave = int(args.from)
+	const DT := 1.0 / 30.0; var last := -1; var target = null; var react := 0.0; var off := Vector2.ZERO; var was := Vector2.ZERO; var was_on = null; var rate := Vector2.ZERO; var worst := 0.0; var work := 0.0; var n := 0; var t1 := Time.get_ticks_msec(); var shots0 := 0
+	if main.state != "playing": main.cut.finish() if main.state == "cutscene" else main._go_play()
+	var shots: Array = str(args.get("shots", "")).split(",", false); if args.has("touch"): main.look_mode = "touch"; main.is_touch = true; main.ui.is_touch = true; guns.look_mode = "touch"; main.apply_settings(); main.touch_ui.visible = true; main._zoom_touch()
+	while Time.get_ticks_msec() - t1 < int(args.get("ms", "100000")):
+		while not shots.is_empty() and g.stats.time >= float(shots[0]):
+			var at: String = shots.pop_front(); raid.ab.gun.root.visible = not args.has("nogun"); main.hudd.in_t = 9.0; main.hud.queue_redraw(); main.touch_ui.queue_redraw()
+			for i in 4: await get_tree().process_frame
+			get_viewport().get_texture().get_image().save_png(str(args.get("out", "/tmp")).path_join("r%s.png" % at)); print("shot at %s s: %d in the air" % [at, raid.list.size()])
+		if args.has("shots") and shots.is_empty(): break
+		if raid.wave != last: print("%6.1f s wave %d: guard %.0f hp %.0f kills %d passed %d sent %d shots %d hits %d" % [g.stats.time, raid.wave, raid.guard, pl.hp, g.kills, raid.passed, raid.sent, guns.shots, guns.hits]); last = raid.wave
+		if g.ended: break
+		# whom: what is nearest to doing harm, held to till it is down
+		react -= DT
+		if target == null or not target.live or react <= 0.0:
+			react = 0.9; var best = null; var b := 1e9
+			for f in raid.list:
+				if not f.live: continue
+				var d: float = f.at.distance_to(pl.pos); if d > 1500.0: continue
+				var s: float = d * (0.45 if f.kind == "msl" else (0.6 if f.state == "dive" else (1.6 if f.heavy else (1.4 if f.kind == "man" else 1.0)))) * (0.75 if f == target else 1.0)
+				if s < b: b = s; best = f
+			if best != target: off = Vector2(R.randf_range(-1, 1), R.randf_range(-1, 1)) * lerpf(0.16, 0.05, skill); target = best
+		off *= exp(-DT * lerpf(1.6, 4.0, skill)); var fire := false
+		if target != null:
+			var to: Vector3 = seat.lead if seat.lead_on == target else target.at; var d := (to - seat.eye()).normalized(); var at := Vector2(atan2(-d.x, -d.z), asin(clampf(d.y, -1, 1)))
+			if was_on == target: rate = rate.lerp(Vector2(wrapf(at.x - was.x, -PI, PI), at.y - was.y) / DT, 0.2)
+			else: rate = Vector2.ZERO
+			was = at; was_on = target; var ahead := rate.limit_length(1.2) * 0.2 * minf(1.0, skill + 0.15); var wy := at.x + off.x + ahead.x; var wp := at.y + off.y + ahead.y; var sp := lerpf(1.6, 4.2, skill) * DT
+			pl.yaw += clampf(wrapf(wy - pl.yaw, -PI, PI) * lerpf(0.12, 0.3, skill), -sp, sp); pl.pitch += clampf((wp - pl.pitch) * lerpf(0.12, 0.3, skill), -sp, sp)
+			fire = seat.lead_on != null and seat.near() < lerpf(0.05, 0.03, skill) and seat.heat < 0.9 and target.at.distance_to(pl.pos) < 1300.0
+			if (target.heavy or raid.pointed() != null) and raid.can_call(): raid.call_crew()
+		guns.trigger = fire; guns.ads_held = args.has("zoom"); var q := Time.get_ticks_usec(); main.tick(DT); var ms := (Time.get_ticks_usec() - q) / 1000.0; worst = maxf(worst, ms); work += ms; n += 1
+		if n % 400 == 0: await get_tree().process_frame
+	print("END %s mode %s skill %.2f: %.0f s, wave %d, kills %d/%d, passed %d, guard %.0f, hp %.0f, earned %d, shots %d hits %d | downed %s | %.2f ms a tick, %.1f worst" % [g.result if g.result != "" else "(still on)", mode, skill, g.stats.time, raid.wave, g.kills, g.goal, raid.passed, raid.guard, pl.hp, g.stats.earned, guns.shots, guns.hits, str(raid.downed), work / maxi(1, n), worst])
+	get_tree().quit()

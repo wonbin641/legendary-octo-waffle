@@ -130,6 +130,7 @@ var chute := false      # coming down under a parachute at the start
 var out := false        # stage 5's team modes: down (or in the toy box) till you are back at your base: no moving, no shooting
 var carry_mul := 1.0    # stage 5's battery in your arms: a little slower
 var held := false       # stage 5's bedtime: in the owner's hand (it moves you; you can only look about)
+var seat = null   # what you sit at all through a stage (Flak, 최종장1's Vulcan): it puts you, your eye and the camera where they are, (다음 버전)
 var say: Callable = Callable()       # a line for the feed (helmet broken, vest worn out, jetpack)
 # the jetpack: double-tap jump to lift off; jump goes up, Ctrl or C down; 10 seconds, one use
 ## (4-3, 1.39.0, the owner's) the hall without gravity: you float (_float), moved only by your guns' kick, each shot pushing you
@@ -224,7 +225,7 @@ func hurt(dmg: float, from: Vector3, zone := "body", sure := false) -> void:
 		if realm_hurt.is_valid() and invuln <= 0.0 and hp > 0.0: realm_hurt.call(dmg, from, zone)
 		return
 	if invuln > 0.0 or hp <= 0.0: return
-	if not sure and zone != "fire" and zone != "fall" and slip(from): return
+	if not sure and zone != "fire" and zone != "fall" and seat == null and slip(from): return
 	if no_hp:
 		shake = maxf(shake, 0.2)
 		if on_hurt.is_valid(): on_hurt.call(20.0, from)
@@ -232,7 +233,7 @@ func hurt(dmg: float, from: Vector3, zone := "body", sure := false) -> void:
 	if cover.is_valid(): dmg = float(cover.call(dmg, from))
 	dmg = _ward_take(dmg, from)   # (룬 갑주's shield, outermost)
 	if dmg <= 0.0: return
-	var items: Dictionary = Store.save.items
+	var items: Dictionary = Store.save.items if seat == null else {"helmet": 0, "vest": 0}   # (최종장1: what you bought stays in the bag, the army's helmet is on you, (다음 버전))
 	# a motorcycle helmet takes one blow to the head for you, then it is gone
 	if zone == "head" and int(items.helmet) > 0:
 		items.helmet = 0; Store.persist(); shake = maxf(shake, 0.3); Snd.play("ping", 1.0, Snd.listener); Snd.buzz(60)
@@ -255,7 +256,7 @@ func jet_tap(now: float) -> void:
 	var dbl := now - jet_last_tap < 0.35; jet_last_tap = now
 	# not on an animal or thrown (as there), nor down or held in stage 5: it would burn its one go for nothing. (4-3's hall without
 	# gravity refused it too until 1.57.0; now it flies you there every way at will, JET_ZG)
-	if not dbl or jet_on or int(Store.save.items.jet) == 0 or stun_t > 0.0 or (rider != null and rider.m != null) or toss_on or out or held or realm: return
+	if not dbl or jet_on or int(Store.save.items.jet) == 0 or stun_t > 0.0 or (rider != null and rider.m != null) or toss_on or out or held or realm or seat != null: return
 	jet_on = true; jet_t = 10.0; Store.save.items.jet = 0; Store.persist(); Snd.jet(0.8); jet_last_tap = -9.0
 	if zero_g:
 		if say.is_valid(): say.call("제트백팩 · 무중력 비행 · " + jet_zg_hint(Snd.touch))
@@ -273,7 +274,7 @@ func reset(x: float, z: float, yaw_: float) -> void:
 	jump_buf = 0.0; sprint_lock = 0.0; shake = 0.0; land_dip = 0.0; recoil_pitch = 0.0; look_dx = 0.0; look_dy = 0.0; kick = Vector3.ZERO; kick_v = Vector3.ZERO; fov_kick = 0.0; fov_v = 0.0; feel_v = Vector3.ZERO; _feel_due = false
 	jump_mul = 1.0; slow_mul = 1.0; grip = 1.0; launched = false; chute = false; since_zip = 9.0
 	hp = max_hp; ward = 0.0; ward_t = 0.0; air_n = 0; dash_t = 0.0; _dash_done = false; invuln = 0.0; stun_t = 0.0; fear_t = 0.0; toss_on = false; ads = 0.0; jet_on = false; jet_t = 0.0; jet_last_tap = -9.0; Snd.jet(0.0)
-	out = false; carry_mul = 1.0; held = false; zero_g = false; grav_k = 1.0; touch_t = 9.0
+	out = false; carry_mul = 1.0; held = false; seat = null; zero_g = false; grav_k = 1.0; touch_t = 9.0
 	step_phase = 0.0; step_dist = 0.0; sprint_blend = 0.0   # (the stride starts afresh: the first step's sound comes as far in as on a first start)
 
 func update(dt: float, cam: Camera3D, time: float) -> void:
@@ -286,6 +287,7 @@ func update(dt: float, cam: Camera3D, time: float) -> void:
 	pitch -= look_dy * s
 	look_dx = 0.0; look_dy = 0.0
 	pitch = clampf(pitch + in_pitch * 1.6 * dt, -1.5, 1.5)
+	if seat != null: seat.hold(self, dt, cam, time); return   # (최종장1: sat at the Vulcan all through it, Flak, (다음 버전))
 	if held:   # carried by the hand: whatever holds you puts you where you are; you look about
 		vel = Vector3.ZERO; grounded = false; speed_xz = 0.0; sprinting = false; _ward_step(dt)
 		if cam != null: cam.position = Vector3(pos.x, pos.y + EYE, pos.z); cam.rotation = Vector3(pitch, yaw, 0.0)

@@ -4,6 +4,7 @@ extends Node
 ## --cam=x,y,z,x,y,z,fov  --strike=0..1 (how far the bombing has got) --down=tower,fuel (what is destroyed) --nogun (the gun not drawn) --time
 const VIEWS := {
 	"seat": [0.0, 17.6, 1.2, 0.0, 17.6, -100.0, 70], "left": [0.0, 17.6, 1.2, -100.0, 18.0, -30.0, 70], "right": [0.0, 17.6, 1.2, 100.0, 18.0, -10.0, 70], "back": [0.0, 17.6, 1.2, 0.0, 17.0, 100.0, 70], "up": [0.0, 17.6, 1.2, 40.0, 60.0, -80.0, 70],
+	"p1": [-0.3, 41.0, -11.0, -0.3, 40.0, -20.0, 50], "p2": [-0.2, 61.4, -11.5, -0.2, 60.9, -20.0, 50], "p3": [-4.0, 61.0, -4.0, -4.0, 63.5, -20.0, 40],
 	"over": [-60.0, 95.0, 150.0, 30.0, 0.0, -120.0, 60], "run": [-420.0, 24.0, -330.0, 100.0, 4.0, -150.0, 50], "hill": [30.0, 24.0, 34.0, -4.0, 14.0, -8.0, 55], "coast": [260.0, 60.0, -470.0, -60.0, 0.0, -120.0, 55]}
 var args := {}; var main
 
@@ -27,6 +28,7 @@ func _go() -> void:
 	for q: String in (args.get("bomb", "") as String).split(";", false): var v := q.split_floats(","); ab.boom.bomb(Vector3(v[0], v[1], v[2]), v[3] if v.size() > 3 else 1.0)
 	for q: String in (args.get("burst", "") as String).split(";", false): var v := q.split_floats(","); ab.boom.burst(Vector3(v[0], v[1], v[2]), Vector3(-20, 0, 0), v[3] if v.size() > 3 else 1.0)
 	if args.has("after"): for i in int(float(args.after) / 0.02): ab.boom.step(0.02)
+	if args.has("parade"): _parade(ab, main.world.style)
 	var cam: Camera3D = main.cam; cam.far = 3000.0; var list: Array = []
 	if args.has("cam"): list.push_back(["cam", Array((args.cam as String).split_floats(","))])
 	for n: String in (args.get("cams", "" if args.has("cam") else "seat") as String).split(",", false): list.push_back([n, VIEWS[n]])
@@ -38,3 +40,16 @@ func _go() -> void:
 		await RenderingServer.frame_post_draw
 		var f := "%s/%s.png" % [out, c[0]]; get_viewport().get_texture().get_image().save_png(f); print("saved ", f, " draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " tris ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
 	get_tree().quit()
+
+## the small drones and the men, one of each side by side in the air before the hill (cams: p1 the drones, p2 the men)
+func _parade(ab: Airbase, S: Dictionary) -> void:
+	var G: Node3D = main.world.group; var one := func(mesh: Mesh, men: bool, two: bool, t: Transform3D, c: Color) -> void:
+		var w := RaidArt.Crowd.new(G, mesh, RaidArt.skin(men, two), 1); w.begin(); w.put(t, c); w.end()
+	var d := RaidArt.Crowd.new(G, _quad(), RaidArt.disc_mat(S), 40, false); d.begin(); var x := -4.0; var yaw := Basis(Vector3.UP, 0.6) * Basis(Vector3.RIGHT, -0.25)
+	for q: Array in [["dart", RaidArt.dart()], ["cross", RaidArt.cross()], ["hexa", RaidArt.hexa()]]:
+		var t := Transform3D(yaw, Vector3(x, 40, -20)); one.call(q[1], false, false, t, Color(0, 0, 0, 1)); x += 3.6
+		for h: Array in (RaidArt.hubs() if q[0] == "hexa" else RaidArt.HUB[q[0]]): d.put(t * Transform3D((Basis(Vector3.RIGHT, PI / 2) if int(h[2]) == 1 else Basis.IDENTITY).scaled(Vector3.ONE * float(h[1])), h[0]))
+	d.end(); x = -4.0
+	for c: Color in [Color(0, 0.6, 0, 1), Color(0, 0.8, 1, 1), Color(0, 2.4, 1, 1), Color(0, 0, 2, 1), Color(0, 0, 3, 0.5)]: one.call(RaidArt.man(), true, false, Transform3D(Basis(Vector3.UP, 0.5), Vector3(x, 60, -20)), c); x += 1.9
+	one.call(RaidArt.canopy(), false, true, Transform3D(Basis.IDENTITY, Vector3(-4, 60, -20)), Color(0, 0, 0, 1))
+func _quad() -> QuadMesh: var q := QuadMesh.new(); q.size = Vector2(2, 2); return q
