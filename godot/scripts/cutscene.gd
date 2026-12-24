@@ -416,6 +416,7 @@ func _tour(_dt: float, t: float) -> void:
 	var k := ease_(clampf((t - t0) / float(s.dur), 0, 1))
 	_look_from((s.from0 as Vector3).lerp(s.from1, k), (s.at0 as Vector3).lerp(s.at1, k))
 	if world.rampart != null: world.rampart.horde.sway(_dt, cam.global_transform)   # (2-1: those who wait, seen from where the camera is)
+	if world.ruins != null: world.ruins.scene(_dt, cam.global_transform)   # (2-2: the storm, the heap of them breathing)
 	if t >= C.dur: finish()
 
 ## the last shot of a tour: from behind you and above, down to your eyes, looking the way you face. Where that would come
@@ -455,6 +456,14 @@ func wall_shots() -> Array:
 		{"dur": 3.0, "from0": Vector3(-35.0, 1.5, -8.5), "from1": Vector3(-25.0, 1.9, -7.0), "at0": Vector3(-8.0, 3.4, -0.4), "at1": Vector3(4.0, 3.8, -0.2), "sub": "높이 5m 콘크리트 방벽 · 서로를 밟고 쌓아 올라옵니다"},
 		_home(2.6, 9.0, 4.0, "벽 위에서 막으세요 · 벽 안에 %d마리가 들어오면 방벽이 무너집니다" % Horde.BREACH)]
 
+## 2-2 ((다음 버전)): over the dead city in its storm; low along the avenue to the hill that lies across it, which is them, and
+## breathes; and back to you at the army's last line
+func ruins_shots() -> Array:
+	return [
+		{"dur": 3.2, "from0": Vector3(24.0, 25.0, 47.0), "from1": Vector3(15.0, 18.0, 41.0), "at0": Vector3(-8.0, 5.0, -10.0), "at1": Vector3(-3.0, 3.5, -3.0), "sub": "폭풍 속의 폐허 도시 · 큰길 한가운데에 언덕이 하나 솟아 있습니다"},
+		{"dur": 3.6, "from0": Vector3(-6.4, 0.9, 20.5), "from1": Vector3(-3.4, 1.5, 11.4), "at0": Vector3(0.4, 3.0, 2.0), "at1": Vector3(0.2, 2.7, 3.0), "sub": "언덕이 아닙니다 · 좀비 수백 마리가 한 덩어리로 뭉쳐 숨을 쉽니다"},
+		_home(2.6, 7.0, 2.6, "쏘거나 다가가면 깨어납니다 · 주변 좀비를 잡아먹으면 체력을 되찾습니다")]
+
 ## a lord of stage 6 waking: a short look at him from between you and him, his name big at the bottom right; the fight holds
 ## still meanwhile, as at the ship's sealed doors
 const CARD_T := 2.2
@@ -466,7 +475,9 @@ func start_card(title: String, col: Color, at: Vector3, from: Vector3, on_done: 
 	card_t = 0.0
 
 func _card(_dt: float, t: float) -> void:
+	if world.ruins != null: C.at = world.ruins.scene(_dt, cam.global_transform)   # (2-2's giant goes on roaring under his name, and the street shakes)
 	var cp: Vector3 = (C.from0 as Vector3).lerp(C.from1, ease_(clampf(t / C.dur, 0, 1))); cp.y += sin(t * 9.0) * 0.01
+	if world.ruins != null: cp += Vector3(sin(t * 53.0), sin(t * 61.0 + 1.0), sin(t * 47.0 + 2.0)) * 0.035
 	_look_from(cp, C.at)
 	if t >= C.dur: finish()
 

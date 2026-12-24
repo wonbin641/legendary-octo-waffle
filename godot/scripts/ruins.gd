@@ -489,6 +489,11 @@ func update(dt: float) -> void:
 		up_there = d; Phys.nav_patch(DX1 - 1.0, -HALF, DX1 + 1.0, RAMP1)
 	show_weather(dt)
 
+## while a cut scene looks on from xf (the way in, his name): the storm goes on, and he with what he is at. Where to look at him
+func scene(dt: float, xf: Transform3D) -> Vector3:
+	_t += dt; _come_down(dt); show_weather(dt)
+	return enemies.colossus.scene(dt, xf) if enemies != null and enemies.colossus != null else Vector3(HEAP.x, 4.0, HEAP.y)
+
 ## the fires' light on what stands round, the lightning, his dark in the wet road (also while a cutscene plays)
 func show_weather(dt: float) -> void:
 	var p := player.pos if player != null else START; var order: Array = range(fires.size()); order.sort_custom(func(a: int, b: int) -> bool: return Vector2(fires[a][0] - p.x, fires[a][2] - p.z).length_squared() < Vector2(fires[b][0] - p.x, fires[b][2] - p.z).length_squared())
@@ -511,14 +516,13 @@ func show_weather(dt: float) -> void:
 	if _thunder > 0.0:
 		_thunder -= dt
 		if _thunder <= 0.0: Snd.play("cl_thunder2" if _close else "cl_thunder1", 0.65 if _close else randf_range(0.55, 1.0), null, true)
-## the three fires nearest him, on him (but for those the game's lamps are at: they light him themselves)
+## the three fires nearest him, on him (the game's lamps leave him alone: he would be all orange)
 func _light_him() -> void:
 	var best: Array = []
-	for v: Vector4 in _fl:
-		if v.w > 0.0: best.push_back([Vector2(v.x - giant.x, v.z - giant.y).length_squared() / v.w, v])
+	for q: Array in fires: var v := Vector4(q[0], float(q[1]) + 0.7, q[2], float(q[3]) * 0.55); if v.w > 0.0: best.push_back([Vector2(v.x - giant.x, v.z - giant.y).length_squared() / v.w, v])
 	best.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0]); var out := PackedVector4Array(); var f := 0.86 + 0.09 * sin(_t * 12.0) + 0.05 * sin(_t * 31.0)
 	for i in 3: var v: Vector4 = best[i][1] if i < best.size() else Vector4.ZERO; out.push_back(Vector4(v.x, v.y + 0.6, v.z, v.w * 1.5 * f))
-	for k: String in body.mats: (body.mats[k] as ShaderMaterial).set_shader_parameter("blaze", out)
+	for k: String in body.mats: var m: ShaderMaterial = body.mats[k]; m.set_shader_parameter("blaze", out); m.set_shader_parameter("moon_way", world.moon.global_basis.z)
 static func _flick(t: float) -> float: var q := 0.62 - t; return clampf((1.0 - q / 0.62) * (0.35 + 0.65 * absf(sin(q * 34.0))) * (1.0 if q > 0.06 else q / 0.06), 0.0, 1.0)
 ## lightning over the city there (near: right behind it, with its bolt), its thunder after it
 func strike(dir: Vector3, k := 1.0, near := false) -> void:

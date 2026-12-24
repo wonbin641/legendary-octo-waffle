@@ -62,18 +62,26 @@ void rows_of(vec4 k, out vec4 r0, out vec4 r1, out vec4 r2) {   // (k: four bone
 	if (w.z > 0.0) { r0 += bones[b.z] * w.z; r1 += bones[b.z + 1] * w.z; r2 += bones[b.z + 2] * w.z; }
 	if (w.w > 0.0) { r0 += bones[b.w] * w.w; r1 += bones[b.w + 1] * w.w; r2 += bones[b.w + 2] * w.w; }
 }
-uniform vec4 blaze[3];         // the fires nearest him: where, and how strong (0: one of the game's own lamps stands there)
+uniform vec4 blaze[3];         // the fires nearest him: where, and how strong (the game's own lamps leave him alone: Gfx.LAMPLESS)
 // what they were, all of it gone grey and wet: the blood left red, what lies deep in him black
 vec3 dead(vec3 b, float red, float cav) {
-	float g = dot(b, vec3(0.3, 0.59, 0.11)); b = mix(b, g * vec3(1.03, 0.98, 0.84), 0.66 * (1.0 - red)); b = mix(b, b * vec3(0.92, 0.60, 0.60), red);
-	return b * mix(0.11, 0.49, smoothstep(0.12, 0.97, cav));
+	float g = dot(b, vec3(0.3, 0.59, 0.11)); b = mix(b, g * vec3(1.10, 0.955, 0.875), 0.72 * (1.0 - red)); b = mix(b, b * vec3(0.92, 0.60, 0.60), red);
+	return b * mix(0.10, 0.46, smoothstep(0.12, 0.97, cav));
 }
-// the light comes down on him through the hole in the clouds: what faces the road is in his own shade
-float shaded(float up) { return mix(0.50, 1.12, smoothstep(-0.75, 0.70, up)); }
+// the light comes down on him through the hole in the clouds: what faces the road is in his own shade (and cold in it: the road's
+// brown light on it had him look like wood from below)
+vec3 shaded(float up) { return mix(vec3(0.43, 0.485, 0.63), vec3(1.12), smoothstep(-0.75, 0.70, up)); }
 vec3 lit_by(vec3 at, vec3 n) {
 	vec3 s = vec3(0.0);
 	for (int i = 0; i < 3; i++) { vec3 l = blaze[i].xyz - at; float d2 = dot(l, l); s += blaze[i].w * max(dot(n, l) / sqrt(d2 + 0.01) * 0.8 + 0.2, 0.0) / (1.0 + d2 * 0.05); }
-	return vec3(1.0, 0.42, 0.13) * s;
+	return vec3(0.44, 0.29, 0.205) * s;   // (the owner's pictures have the street burning about him, and his flesh as pale and cold as ever)
+}
+// ...and the rest of the sky's light, from over your left shoulder, where the hole in the clouds is behind him: without it all of
+// his front would be one dark as you come up the street to him (n: as you see it; cav: how open it lies; see: from you to there)
+uniform vec3 moon_way = vec3(-0.2, 0.6, -0.8);
+vec3 storm(vec3 n, float cav, vec3 see) {
+	float f = clamp(dot(n, vec3(-0.40, 0.76, 0.51)) * 1.15 - 0.10, 0.0, 1.0); float into = dot(normalize(see.xz + vec2(0.0001)), normalize(moon_way.xz + vec2(0.0001)));
+	return vec3(0.90, 0.95, 0.96) * f * mix(0.25, 1.0, cav) * mix(0.06, 0.62, smoothstep(-0.35, 0.60, into));
 }
 """
 const SKIN_SHADER := """
@@ -111,7 +119,7 @@ void fragment() {
 	vec3 nn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; base = dead(base, red, k.b) * shaded(nn.y); ALBEDO = albedo_of(base); ROUGHNESS = mix(0.50, 0.25, wet); SPECULAR = mix(0.4, 0.6, wet); AO = mix(0.35, 1.0, k.b); AO_LIGHT_AFFECT = 0.5;
 	float deep = 1.0 - k.b; vec3 ember = vec3(1.0, 0.055, 0.02) * how.x * how.x * heat * (0.10 + 1.6 * red * (0.35 + deep));
 	vec3 at = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	EMISSION = albedo_of(vec3(0.6, 0.35, 0.2) * flash + ember + base * lit_by(at, nn)); BACKLIGHT = vec3(0.05, 0.010, 0.006) * red;
+	EMISSION = albedo_of(vec3(0.6, 0.35, 0.2) * flash + ember + base * (lit_by(at, nn) + storm(NORMAL, k.b, at - CAMERA_POSITION_WORLD))); BACKLIGHT = vec3(0.05, 0.010, 0.006) * red;
 }
 """
 const FOLK_SHADER := """
@@ -162,7 +170,7 @@ void fragment() {
 	float red = clamp((base.r - base.g * 1.45) * 7.0, 0.0, 1.0); base *= mix(0.70 + 0.60 * fine.b, 1.0, eye);
 	float shade = how.x; base *= mix(0.42, 1.0, shade); vec3 nn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; base = mix(dead(base, red, k.b) * shaded(nn.y), base, eye); ALBEDO = albedo_of(base); ROUGHNESS = mix(mix(0.5, 0.28, red), 0.12, eye); SPECULAR = mix(0.4, 0.6, red); AO = mix(0.35, 1.0, k.b) * (0.3 + 0.7 * shade); AO_LIGHT_AFFECT = 0.5;
 	vec3 at = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	EMISSION = albedo_of(vec3(0.6, 0.35, 0.2) * flash + vec3(0.62, 0.60, 0.52) * eye * (0.16 + 0.5 * roar) + base * lit_by(at, nn)); BACKLIGHT = vec3(0.05, 0.010, 0.006) * red;
+	EMISSION = albedo_of(vec3(0.6, 0.35, 0.2) * flash + vec3(0.62, 0.60, 0.52) * eye * (0.16 + 0.5 * roar) + base * (lit_by(at, nn) + storm(NORMAL, k.b * shade, at - CAMERA_POSITION_WORLD))); BACKLIGHT = vec3(0.05, 0.010, 0.006) * red;
 }
 """
 static func skin_shader() -> Shader:
@@ -186,7 +194,7 @@ class Body:
 			if k != "f":
 				m.set_shader_parameter("table", ColossusArt.table(k)); var l := ColossusArt.library(k); l.resize(24); m.set_shader_parameter("lib", l)
 				var g1 := PackedFloat32Array(); g1.resize(FOLK[k]); gone[k] = g1; var g4 := PackedVector4Array(); g4.resize(50); _gone[k] = g4; m.set_shader_parameter("gone", g4)   # (made here and put in: one resized where it lies in a dictionary is a copy)
-			var mi := MeshInstance3D.new(); mi.name = {"f": "Flesh", "h": "Heads", "a": "Arms"}[k]; mi.material_override = m; mi.custom_aabb = box; mi.set_meta("body", true); part[k] = mi; g.add_child(mi)
+			var mi := MeshInstance3D.new(); mi.name = {"f": "Flesh", "h": "Heads", "a": "Arms"}[k]; mi.material_override = m; mi.custom_aabb = box; mi.set_meta("body", true); mi.layers = 1 << (Gfx.LAMPLESS - 1); part[k] = mi; g.add_child(mi)
 			if Gfx.fplus: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		stand = MeshInstance3D.new(); stand.name = "Shade"; stand.mesh = ColossusArt.mesh("f", 2); stand.material_override = mats.f; stand.custom_aabb = box; stand.visible = false; g.add_child(stand)
 		stand.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if Gfx.fplus else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

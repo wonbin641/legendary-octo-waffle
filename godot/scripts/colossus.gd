@@ -18,6 +18,7 @@ const POISE := 4200.0                              # so much into the sores or t
 const POISE_OFF := 70.0
 const CHOKE := 750.0                               # so much into the hand that holds them, or the mouth, and he drops them
 const SWALLOW := [0.019, 0.005]                    # what one of the dead gives him, of his full health: eaten alive; already dead
+const SUPPLY := 1.0 / 3.0                           # what each of his phases gives your guns back, of all they carry
 const REGROW := 2                                  # ...and how many of his lost heads
 # ---- his blows: [what it costs you, full within so many metres, nothing beyond] ----
 const SLAM := [450.0, 2.5, 4.4]; const PUNCH := [380.0, 2.0, 3.5]; const STOMP := [400.0, 2.2, 3.8]; const SWEEP := 320.0; const CHARGE := 440.0; const TREAD := 130.0
@@ -58,8 +59,7 @@ func build(enemies: Enemies, foe: Enemies.Foe) -> void:
 ## once Enemies.spawn has given him his place, his size and his health: a heap of the dead at the crossing, till you come
 func placed() -> void: rig.size = e.scale; rig.place(e.pos, e.yaw); rig.play("rise", false, 0.0, 0.01); e.eye_h = 11.0; _show(0.0)
 func join(r: Ruins) -> void:
-	ruins = r; game = r.game; player = r.player; fx = r.fx; r.body = body
-	for i in 9: var a := TAU * i / 9.0 + R.randf_range(-0.2, 0.2); _one(Vector3(e.pos.x + sin(a) * R.randf_range(6.5, 10.0), 0.0, e.pos.z + cos(a) * R.randf_range(6.5, 10.0)), true)
+	ruins = r; game = r.game; player = r.player; fx = r.fx; r.body = body   # (none of the dead about yet: what lies there is all of them, till he is up and they come running to him)
 func clear() -> void:
 	for d: Dead in herd + hand:   # (in his mouth it is on nobody's list)
 		if d.st == MOUTH and is_instance_valid(d.e.g) and not d.e.g.is_queued_for_deletion(): d.e.g.queue_free(); d.e.bar.queue_free()
@@ -238,6 +238,7 @@ func grow(k: int) -> int:
 func _phase() -> void:
 	phase += 1; next = "roar"; hungry = 0.0; cd.roar = 0.0; cd.eat = minf(cd.eat, 9.0); wait = minf(wait, 0.3)
 	if game != null: game.say_banner(NAME + (" · 굶주림" if phase == 1 else " · 광란"), "제 몸의 좀비를 뜯어 던지고, 더 자주 잡아먹습니다" if phase == 1 else "훨씬 빨라집니다 · 무리가 더 몰려옵니다", 2.8)
+	if game != null and game.guns != null: game.guns.supply(SUPPLY); Snd.play("pickup_ammo", 1.0, null, true); game.say_feed("탄약 보급 · 모든 총의 예비탄 1/3")   # (as 2-1's: so that your guns last as long as he does)
 func _stagger(why := "") -> void:
 	poise = 0.0; choke = 0.0
 	if rig.act in ["rise", "die", "stagger"]: return
@@ -260,6 +261,25 @@ func fall(dt: float) -> void:
 	_keep_you_out(); _show(dt)
 
 # ---------------- each frame ----------------
+## while a cut scene looks on from xf (the way in; his name over his first roar): he goes on with what he is at, and nobody is hurt
+## by it. Where to look: at the middle of him
+var watched := false
+func scene(dt: float, xf: Transform3D) -> Vector3:
+	n += 1; age += dt; _cam = xf; watched = true; var a := rig.act; var t0 := rig.act_t; rig.step(dt, xf.origin)
+	if mode != "heap" and a in ["roar", "rise"]: _during(a, t0, rig.act_t if rig.act == a else 1e9, dt)
+	if rig.act == "" and a != "" and mode != "heap": _over(a)
+	if mode == "fight": _flock(dt)
+	_show(dt); _murmur(dt); watched = false
+	return Vector3(rig.pos.x, lerpf(rig.pos.y, mark().y, 0.72), rig.pos.z)
+## where his name is best seen from: low in the street before him, a little to the side of the way he faces, nearest to where you are
+func card_view(eye: Vector3) -> Vector3:
+	var best := eye; var bk := 1e9; var y := rig.yaw
+	for r: float in [14.0, 12.0, 17.5]:
+		for a: float in [0.42, -0.42, 0.2, -0.2, 0.75, -0.75, 1.1, -1.1]:
+			var p := rig.pos + Vector3(sin(y + a) * r, 0.0, cos(y + a) * r); p.y = Phys.ground_at(p.x, 1.0, p.z, 0.4) + 1.15; var k := p.distance_to(eye) + absf(a) * 9.0 + absf(r - 14.0) * 3.0
+			if k < bk and Phys.collide_at(p.x, p.y - 0.4, p.z, 0.45, 0.9) == null and Phys.line_of_sight(p, mark()) and Phys.line_of_sight(p, rig.world_of(Vector3(0, 3.0, 0))): bk = k; best = p
+	return best
+func _murmur(_dt: float) -> void: Snd.hum(2, "cl_murmur", (0.9 if mode != "heap" else 0.6) * Snd.place(mark()).x * (0.35 + 0.65 * float(left) / ColossusArt.HEADS), mark(), 1.0)   # (what is left of them on him)
 func _eye() -> Vector3: return player.pos + Vector3(0, player.eye, 0) if player != null else Vector3(0, 1.6, 40)
 static func _at(t0: float, t1: float, x: float) -> bool: return t0 < x and x <= t1
 func _show(dt: float) -> void:
@@ -292,7 +312,7 @@ func _him(dt: float) -> void:
 	e.bar.visible = false; e.bar.position = rig.world_of(rig.P[ColossusBones.B_HEAD] + Vector3(0, 2.7, 0)); e.bar.set_frac(e.hp / e.max_hp)   # (none over his head, sixteen metres up: the box at the top of the screen has it)
 	_mur -= dt
 	if _mur <= 0.0: _mur = R.randf_range(2.2, 4.5); if rig.act != "roar": Snd.play("moan", 0.5, rig.world_of(Vector3(R.randf_range(-2.0, 2.0), R.randf_range(3.0, 9.0), 1.0)), true)
-	Snd.hum(2, "cl_murmur", (0.9 if mode != "heap" else 0.6) * Snd.place(mark()).x * (0.35 + 0.65 * float(left) / ColossusArt.HEADS), mark(), 1.0)   # (what is left of them on him)
+	_murmur(dt)
 func _wake() -> void:
 	if mode != "heap": return
 	mode = "rise"; e.alert = true; e.awake = true; t = 0.0; rig.haste = 1.0; Snd.play("cl_wake", 1.0, mark(), true); _shake(0.3, 60.0); next = "roar"; wait = 0.0; cd.roar = 0.0
@@ -302,7 +322,9 @@ func _over(a: String) -> void:
 	last_act = a; wait = R.randf_range(REST[phase][0], REST[phase][1]); rig.reach = Vector3.ZERO
 	match a:
 		"rise": mode = "fight"; wait = 0.0
-		"roar": _end_roar(); wait = 0.15; next = "rush"   # (the roar has you behind something: he comes for it)
+		"roar":   # (the roar has you behind something: he comes for it)
+			_end_roar(); wait = 0.15; next = "rush"
+			if not told.has("roar"): told["roar"] = true; if game != null: game.say_hint("온몸의 좀비가 함께 울부짖습니다 · 다음에는 벽이나 차 바로 뒤로 숨으세요", 3.6)
 		"eat":
 			_drop_them()
 			if next == "": wait = 0.9
@@ -365,7 +387,7 @@ func _begin(k: String) -> void:
 	var y := rig.own_of(player.pos) if player != null else Vector3(0, 0, 8); var f: float = FAST[phase]; rig.reach = Vector3.ZERO; struck_ = false
 	match k:
 		"hunger": cd.eat = EAT_EVERY[phase]; hungry = 2.6; _call_them(); return   # (he turns to where most of them are, and they run together there; then down goes his hand)
-		"roar": cd.roar = ROAR_EVERY[phase]; rig.play("roar"); _roar_sum = 0.0; Snd.play("cl_inhale", 1.0, rig.mouth(), true)
+		"roar": cd.roar = ROAR_EVERY[phase]; rig.play("roar"); _roar_sum = 0.0; Snd.play("cl_inhale", 1.0, rig.mouth(), true); if told.has("roar") and game != null and player != null and in_the_open(player.pos): game.say_hint("숨을 들이마십니다 · 벽이나 차 바로 뒤로", 1.7)
 		"eat": choke = 0.0; rig.play("eat", false, 1.0 + 0.05 * phase)
 		"stomp": cd.stomp = 2.6; rig.play("stomp", y.x > 0.0, f)
 		"punch": rig.play("punch", y.x < 0.0, f)
@@ -602,7 +624,6 @@ func _roar(t0: float, t1: float, dt: float, yaw_to: float) -> void:
 		_shake(0.8, 90.0); body.heat = 2.2
 		if ruins != null: ruins.strike(Vector3(rig.pos.x - player.pos.x, 26.0, rig.pos.z - player.pos.z).normalized() if player != null else Vector3(0, 0.4, -1), 1.0, true)
 		if not told.has("name") and game != null: told["name"] = true; game.boss_card(NAME, Color("b8302a"), rig.pos, 16.0)
-		elif not told.has("roar") and game != null: told["roar"] = true; game.say_hint("무리의 울부짖음 · 벽이나 차 뒤에 숨으세요", 2.6)
 		called = [4, 6, 8][phase]; spawn_t = 0.0
 		for d in herd: _yell(d)
 	if t1 < 1.70 or t0 > 5.45: return
@@ -611,9 +632,9 @@ func _roar(t0: float, t1: float, dt: float, yaw_to: float) -> void:
 		_mist += 0.035; fx.dust(m + w * R.randf_range(0.4, 1.4) + Vector3(R.randf_range(-0.6, 0.6), R.randf_range(-0.5, 0.4), R.randf_range(-0.6, 0.6)), w * R.randf_range(7.0, 13.0) + Vector3(R.randf_range(-1.6, 1.6), R.randf_range(-0.4, 1.4), R.randf_range(-1.6, 1.6)), R.randf_range(0.8, 1.5), 0.8, R.randf_range(2.4, 4.0), Color(0.58, 0.62, 0.62, 0.2), R.randf() * TAU, -0.15, 1.6)
 		if R.randf() < 0.55: _heads(); var i := R.randi() % ColossusArt.HEADS; if body.gone.h[i] <= 0.0: fx.dust(rig.world_of(hc[i]), w * 2.2 + Vector3(R.randf_range(-1, 1), 0.7, R.randf_range(-1, 1)), 0.9, 0.25, 0.95, Color(0.6, 0.64, 0.64, 0.2), R.randf() * TAU, -0.2, 1.8)
 		if R.randf() < 0.4: fx.gore(m + w * 0.8, w * R.randf_range(5.0, 11.0) + Vector3(R.randf_range(-2, 2), R.randf_range(-1, 2), R.randf_range(-2, 2)), 0.9, 0.06, 0.02, Color(0.3, 0.02, 0.015, 0.8), 9.8, 0.6)
-	if player == null: return
+	if player == null or watched: return
 	var eye := _eye(); var d := eye.distance_to(m); var open := d < ROAR_R and in_the_open(player.pos); player.shake = maxf(player.shake, (0.34 if open else 0.13) * clampf(1.25 - d / ROAR_R, 0.3, 1.0)); _slow(0.6 if open else 1.0)
-	if not open: return
+	if not open or not told.has("roar"): return   # (his first, his name over it, holds you but does you no harm: you learn what it is)
 	var a := Vector3(player.pos.x - rig.pos.x, 0, player.pos.z - rig.pos.z).normalized(); var far := 1.0 - 0.5 * smoothstep(16.0, ROAR_R, d); player.vel += a * 7.0 * k * far * dt; _roar_t += dt
 	if _roar_t >= 0.25: _roar_t -= 0.25; var x := ROAR_DPS * 0.25 * k * far; _roar_sum += x; player.hurt(x, rig.pos, "sound")
 ## a place to hear them from: as far off as he is (at most 14 m), so much to one side of him
