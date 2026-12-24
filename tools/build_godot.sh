@@ -2,7 +2,7 @@
 # Godot판(godot/)을 웹용으로 내보냅니다. 필요한 것: Godot 4.7 (GODOT 환경 변수나 PATH의 godot)과 그 웹 내보내기 템플릿.
 #   build/godot-web/       내보낸 그대로 (GitHub Pages의 godot-web/ 폴더로 복사됩니다)
 #   build/godot-artifact/  claude.ai 아티팩트용: 엔진은 gzip으로 눌러 engine.wasm, 게임 데이터도 gzip으로 눌러
-#                          12 MB씩 나눠 game.wasm, game2.wasm … 이라는 이름으로 (아티팩트는 파일 하나에 15 MB까지,
+#                          12 MB씩 나눠 g1_103_0-1.wasm, g1_103_0-2.wasm … 처럼 버전을 단 이름으로 (아티팩트는 파일 하나에 15 MB까지,
 #                          .pck 형식은 받지 않습니다). 페이지가 받으면서 이어 붙이고 풀어 Godot에 넘깁니다.
 #                          페이지의 claude:search 줄은 아티팩트 서버가 바라는 짧은 설명입니다(1.100.0; 게임이 달라지면 고침)
 #   build/myzak/           마이작(Myzak)에 올리는 판: 아티팩트와 같은 파일에 마이작용 페이지(tools/myzak.html을 틀로)
@@ -112,3 +112,7 @@ assert os.path.getsize(tmp) < 100e6, ("the ZIP is over Myzak's 100 MB", os.path.
 os.replace(tmp, zp)
 print("myzak: %d files, %.1f MB unpacked, ZIP %.1f MB" % (len(names), total / 1e6, os.path.getsize(zp) / 1e6))
 PY
+# the artifact takes 64 MiB in one go, so a version goes up in two: its parts carry the version in their names, and the page that is live
+# keeps its own till the new page comes with the second go and the old parts are taken away (1.103.0; Myzak's copy above keeps the plain names)
+n=0
+for p in $(printf '%s' "$PARTS" | tr -d "',"); do n=$((n+1)); q=g${V//./_}-$n.wasm; mv "$ART/$p" "$ART/$q"; sed -i "s/'$p'/'$q'/" "$ART/index.html"; done

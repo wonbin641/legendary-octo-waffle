@@ -448,7 +448,7 @@ func fell(f: Realm.Fighter) -> bool:
 	if fiends != null: fiends.fell(f)
 	return true
 func cleanup() -> void:
-	if fiends != null: fiends.clear()
+	if fiends != null: fiends.clear(); fiends.rm = null; fiends.mode = null   # (or they and the mode keep each other in memory: Realm.clear, 1.103.0)
 	if altar_b != null and is_instance_valid(altar_b): altar_b.queue_free()
 
 # ---------------- where the others go ----------------
