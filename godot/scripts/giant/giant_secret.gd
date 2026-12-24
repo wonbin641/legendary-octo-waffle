@@ -238,15 +238,15 @@ func _take(at: float, H: Transform3D, B: Basis) -> void:
 	var o := vault.root.global_position; var a0 := o + GiantVault.LAST + Vector3(0, PotionArt.FOOT, 0); var b0 := o + GiantVault.THUMB + Vector3(0, PotionArt.G_FOOT * 0.1, 0); var ua := smoothstep(2.30, 3.05, at); var ub := smoothstep(3.25, 3.95, at)
 	hero.pitch = -0.10 * smoothstep(1.2, 1.8, at); hero.stoop = 0.36 * smoothstep(1.3, 2.0, at) * (1.0 - 0.45 * ua * (1.0 - smoothstep(2.9, 3.2, at))) * (1.0 - ub)
 	var a := a0.lerp(H * Vector3(0.17, 1.33, -0.36), ua) + Vector3(0, 0.05 * sin(PI * ua), 0); var b := b0.lerp(H * Vector3(-0.14, 1.30, -0.36), ub)
-	if at > 1.55: var n := smoothstep(1.55, 2.15, at); hero.grips[1] = [a + B * Vector3(0.042, -0.006, 0.02).lerp(Vector3(0.10, -0.05, 0.22), 1.0 - n), B * Vector3(-0.20, 0.15, -0.96), B * Vector3(-0.96, 0.15, -0.18), "potion", Vector3(0.75, -0.75, 0.25)]
+	if at > 1.55: var d := B * Vector3(-0.20, 0.15, -0.96); var n := B * Vector3(-0.96, 0.15, -0.18); hero.grips[1] = [PotionArt.round_it(a, d, n) + B * Vector3(0.058, -0.044, 0.20) * (1.0 - smoothstep(1.55, 2.15, at)), d, n, "potion", Vector3(0.75, -0.75, 0.25)]
 	if at > 2.75: var n := smoothstep(2.75, 3.20, at); hero.grips[0] = [b + B * Vector3(-0.030, -0.030, 0.030).lerp(Vector3(-0.10, -0.12, 0.22), 1.0 - n), B * Vector3(0.45, 0.30, -0.84), B * Vector3(0.75, 0.55, 0.15), "thumb", Vector3(-0.75, -0.75, 0.25)]
 	_hold(a, b)
 ## and shown: the blue in the right hand, the gold on the palm of the left
 func _show(at: float, H: Transform3D, B: Basis) -> void:
 	var u := smoothstep(4.6, 5.6, at); var up := smoothstep(7.4, 8.3, at); var sw := sin(_clock * 1.1) * 0.004
 	var a := H * Vector3(0.155, 1.24 + 0.10 * u + sw, -0.40); var b := H * Vector3(-0.135, 1.20 + 0.10 * u - sw, -0.42)
-	hero.grips[1] = [a + B * Vector3(0.044, -0.010, 0.012), B * Vector3(-0.30, 0.25, -0.92), B * Vector3(-0.94, 0.20, -0.26), "potion", Vector3(0.75, -0.80, 0.15)]
-	hero.grips[0] = [b + B * Vector3(-0.010, -0.025, 0.0), B * Vector3(0.95, 0.05, -0.25), B * Vector3(0.0, 0.98, -0.15), "thumb", Vector3(-0.75, -0.80, 0.15)]   # (it stands on the open palm, the fingers across them: nothing of the hand before it)
+	var d := B * Vector3(-0.30, 0.25, -0.92); var n := B * Vector3(-0.94, 0.20, -0.26); hero.grips[1] = [PotionArt.round_it(a, d, n), d, n, "potion", Vector3(0.75, -0.80, 0.15)]
+	hero.grips[0] = [b + B * Vector3(0.014, 0.001, 0.0), B * Vector3(0.95, 0.05, -0.25), B * Vector3(0.0, 0.98, -0.15), "thumb", Vector3(-0.75, -0.80, 0.15)]   # (it stands on the open palm, the fingers across them: nothing of the hand before it)
 	hero.pitch = lerpf(-0.42, 0.02, up); hero.chin = 0.05 * up; _hold(a, b)
 func _hold(a: Vector3, b: Vector3) -> void:
 	if mine.size() < 2: return

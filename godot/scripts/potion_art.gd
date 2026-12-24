@@ -391,6 +391,11 @@ func bear(h: Hero) -> void:
 	var t := p.t; var s := smoothstep(1.66, 2.02, t) * (1.0 - smoothstep(2.20, 2.62, t)); var u := smoothstep(2.45, 2.9, t) * (1.0 - smoothstep(4.15, 4.6, t))
 	h.stoop = s * (1.12 if _blue else 1.22) + (0.10 if _blue else -0.12) * u; h.dip += s * (0.15 if _blue else 0.19) + (0.02 if _blue else 0.0) * u
 	h.chin = at_lips(t) * 0.42 + (-0.26 if _blue else 0.34) * u; h.guard = 0.0
+const IN_HAND := Vector3(0.014, 0.050, 0.020)
+## the hero's right hand round the flask's ball: where its palm has to be (Hero.grips), its knuckles along d, facing n. Their hands
+## are half closed and stay so: any nearer and the fingertips are in the glass (measured on both of them: 2 mm at the most)
+static func round_it(ball: Vector3, d: Vector3, n: Vector3) -> Vector3:
+	d = d.normalized(); n = (n - d * n.dot(d)).normalized(); return ball - d * IN_HAND.x - n * IN_HAND.y - d.cross(n) * IN_HAND.z
 func grips() -> Array:
 	var p := _p()
 	if not busy() or main_.v3.hero == null: return []
@@ -399,8 +404,8 @@ func grips() -> Array:
 		var c := _way(t); var lip := at_lips(t)
 		if _blue:
 			var dn := smoothstep(1.78, 2.0, t)   # (put down: held by its neck, from above)
-			var o := (c.basis * Vector3(0.040, -0.004, 0.012)).lerp(c.basis * Vector3(0.022, 0.066, 0.02), dn)
-			out[1] = [X * (c.origin + o), B * Vector3(-0.20, 0.18 + 0.35 * lip, -0.96).lerp(Vector3(-0.15, -0.72, -0.68), dn), B * Vector3(-0.96, 0.20, -0.10).lerp(Vector3(-0.95, 0.05, 0.1), dn), "potion", Vector3(0.75, -0.75 + 0.45 * lip, 0.25)]
+			var d := B * Vector3(-0.20, 0.18 + 0.35 * lip, -0.96).lerp(Vector3(-0.15, -0.72, -0.68), dn); var n := B * Vector3(-0.96, 0.20, -0.10).lerp(Vector3(-0.95, 0.05, 0.1), dn)
+			out[1] = [round_it(X * c.origin, d, n).lerp(X * (c.origin + c.basis * Vector3(0.022, 0.066, 0.02)), dn), d, n, "potion", Vector3(0.75, -0.75 + 0.45 * lip, 0.25)]
 			if t < POP + 0.26: out[0] = [X * (c.origin + c.basis * Vector3(-0.045, 0.085 + 0.10 * smoothstep(POP - 0.03, POP + 0.12, t), 0.0)), B * Vector3(0.75, 0.10, -0.65), B * Vector3(0.45, -0.85, 0.1), "cork", Vector3(-0.6, -0.8, 0.2)]
 		else:
 			for i in 2:

@@ -23158,9 +23158,29 @@ func _secret_film() -> void:
 		said == SF_LINES and card == ["작아지는 약 · 돌아오는 약", "B 키로 마시면 5초 뒤 키가 10분의 1로 · 다시 마시면 돌아옵니다"] and done[0] == 3 and not ct.active() and stage.call() == was and draw0 == draw1, [said, card, done[0], stage.call() == was, draw0 == draw1, "%d steps, %d ms each" % [steps, ms]])
 	await get_tree().create_timer(0.6).timeout
 	check("the storage's hum fades by itself once the film is over", Snd._hums.all(func(h) -> bool: return not h.p.playing), Snd._hums.map(func(h) -> Array: return [h.name, h.p.playing]))
+	var held := [_sf_held("man"), _sf_held("woman")]
+	check("the two bottles lie in the 주인공's hands, theirs and hers: the fingers round the flask, none of them in its glass; the little one standing on the open palm, neither over it nor in it",
+		held.all(func(h: Array) -> bool: return absf(h[0]) < 0.0035 and absf(h[1]) < 0.0045), held)
 	Snd.played.clear(); Snd.keep_log = keep[0]; Snd.listener = keep[1]; Snd.listener_yaw = keep[2]
 	for n: Node in [w, cam, en, pr, fxn, lt, ct, glass]: n.queue_free()
 	reset_test_state()
+## the film's last shot, by the points of the 주인공's hands: [the nearest of the right one to the flask's ball (less than nothing: in it), the little bottle's foot over the palm under it] (metres)
+func _sf_held(kind: String) -> Array:
+	var hold := Node3D.new(); add_child(hold); var on := {"env": Environment.new(), "kind": kind}; on.cam = Camera3D.new(); on.sun = DirectionalLight3D.new(); on.fill = DirectionalLight3D.new(); for k: String in ["cam", "sun", "fill"]: hold.add_child(on[k])
+	var film := GiantSecret.new(); hold.add_child(film); film.begin(on)
+	while film.ready_ < 8: film.step(0.0)
+	film._cut_to(GiantSecret.SHOTS.size() - 1, 0.0); film.ct = 9.0
+	for i in 30: film._frame(1.0 / 60.0)
+	var ball: Vector3 = film.mine[0].global_position; var foot: Vector3 = film.mine[1].global_position - Vector3(0, PotionArt.G_FOOT * 0.1, 0); var h: Hero = film.hero; var a := h.mi.mesh.surface_get_arrays(0)
+	var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var bn: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]; var wt: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM1]; var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]; var near := INF; var over := INF; var at := PackedVector3Array(); at.resize(vs.size())
+	for i in vs.size():
+		var q := Vector3.ZERO; var v := Vector4(vs[i].x, vs[i].y, vs[i].z, 1.0)
+		for j in 4: var k := int(bn[i * 4 + j] + 0.5) * 3; q += Vector3(v.dot(h.rows[k]), v.dot(h.rows[k + 1]), v.dot(h.rows[k + 2])) * wt[i * 4 + j]
+		at[i] = h.mi.global_transform * q; near = minf(near, at[i].distance_to(ball) - PotionArt.R)
+	for t in range(0, ix.size(), 3):
+		var p = Geometry3D.ray_intersects_triangle(foot + Vector3(0, 0.02, 0), Vector3.DOWN, at[ix[t]], at[ix[t + 1]], at[ix[t + 2]])
+		if p != null: over = minf(over, foot.y - p.y)
+	hold.queue_free(); return [near, over]
 ## the film run through by itself at a frame's length (no bathroom round it), what was seen and heard of it written down
 func _sf_run(dt: float, phone := false) -> Dictionary:
 	var hold := Node3D.new(); add_child(hold); var cam := Camera3D.new(); hold.add_child(cam); cam.fov = 71.0; var env := Environment.new(); env.tonemap_exposure = 0.77; env.fog_enabled = true; env.background_color = Color.TEAL
