@@ -795,9 +795,9 @@ class Rig extends ManRig:
 	## the coat's helper bones as the cloth itself lay with an arm like this (learn.py; a right arm as a left one in a mirror): u, f:
 	## the ways the upper arm and the forearm go. A little behind the arm, as cloth is; lying on the ground each is as it was cut
 	func _learnt(i: int, sg: float, C: Basis, u: Vector3, f: Vector3, dt: float) -> void:
-		var new := hg.is_empty()
-		if new: hg.resize(30)
-		elif band() > 1 and (hn + i) % 3 > 0: return
+		if hg.is_empty(): hg.resize(30)
+		var new := hg[i * 15] == Vector4.ZERO   # (each arm by itself: the right one had been taken for one already begun, its sleeve growing out of nothing as he was first seen)
+		if not new and band() > 1 and (hn + i) % 3 > 0: return
 		var T := C.transposed(); var m := Vector3(sg, 1, 1); u = (T * u) * m; f = (T * f) * m; var g := (T * Vector3.DOWN) * m; var o := i * 15; var by := 1.0 if new else 1.0 - exp(-dt * (24.0 if band() < 2 else 60.0))
 		var q := [Vector4(1, u.x, u.y, u.z), Vector4(f.x, f.y, f.z, g.x), Vector4(g.y, g.z, u.x * f.x, u.x * f.y), Vector4(u.x * f.z, u.y * f.x, u.y * f.y, u.y * f.z), Vector4(u.z * f.x, u.z * f.y, u.z * f.z, u.x * u.x), Vector4(u.y * u.y, u.x * u.y, u.x * u.z, u.y * u.z), Vector4(f.x * f.x, f.y * f.y, f.x * f.y, f.x * f.z), Vector4(f.y * f.z, u.dot(g), f.dot(g), u.cross(f).dot(g))]
 		var M := SaberArt._hang

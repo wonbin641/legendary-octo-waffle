@@ -20776,7 +20776,7 @@ func _saber_odd(r) -> int:
 	var n := 0; var cloth := [SaberArt.B_SHOL, SaberArt.B_PITL, SaberArt.B_UAHL, SaberArt.B_SLVL, SaberArt.B_CUFL, SaberArt.B_SHOR, SaberArt.B_PITR, SaberArt.B_UAHR, SaberArt.B_SLVR, SaberArt.B_CUFR]
 	for b in SaberArt.NB:
 		var g: Basis = r.G[b]
-		if not (r.P[b] as Vector3).is_finite() or not g.is_finite() or (not cloth.has(b) and absf(g.determinant() - 1.0) > 0.003): n += 1
+		if not (r.P[b] as Vector3).is_finite() or not g.is_finite() or (absf(g.determinant() - 1.0) > 0.003 if not cloth.has(b) else g.determinant() < 0.004): n += 1   # (the cloth's are drawn in here and there, never to nothing: 0.017 at the least)
 	return n
 ## his head's middle as it is now (his own space), and his joints in the world: what should go evenly
 func _saber_head(r) -> Vector3: return r.P[SaberArt.B_HEAD] + (r.G[SaberArt.B_HEAD] as Basis) * (Vector3(0.0, 1.70, 0.02) - (SaberArt.REST[SaberArt.B_HEAD] as Vector3))
@@ -21957,7 +21957,7 @@ func _men() -> void:
 	reset_test_state(); seed(2600); var S := _beast_set(); var en: Enemies = S.en; S.cam.make_current()
 	_men_many(S); S.gm.begin(5)
 	for e in en.list.duplicate(): en.list.erase(e); e.g.queue_free(); e.bar.queue_free()   # (from here one of them at a time)
-	S.pl.invuln = 1e9; _men_hold(en); _men_fire(S); _men_fall(en); _men_hats(S); _beast_free(S)
+	S.pl.invuln = 1e9; _men_hold(en); _men_fire(S); _men_fall(en); _men_hats(S); _men_first(en); _beast_free(S)
 
 ## the middle of a hand's fist (0 the right one, 1 the left), and how far that hand is bent from its forearm (degrees; the pose he is made in: straight)
 func _men_fist(r, h: int) -> Vector3:
@@ -22054,6 +22054,27 @@ func _men_fall(en: Enemies) -> void:
 			said.push_back([k, way, m])
 			if not fine: odd.push_back([k, way, m])
 	check(YARD + "killed, forwards or backwards, each lets go of his weapon: it lies on the ground on its side by the time he does, within three metres of him; what he wears stays on him; no bone of him is odd, and he is gone as the others are", odd.is_empty(), odd if not odd.is_empty() else said.slice(0, 3))
+
+## the first time he is posed, however far off, he is all there at once; so he is too who is struck down before anyone has seen him
+func _men_first(en: Enemies) -> void:
+	var cloth := [SaberArt.B_SHOL, SaberArt.B_UAHL, SaberArt.B_SLVL, SaberArt.B_CUFL, SaberArt.B_SHOR, SaberArt.B_UAHR, SaberArt.B_SLVR, SaberArt.B_CUFR]; var odd := []; var n := 0; var said: int = watch.engine_n; var least := 9.0
+	for look: String in ["saber", "elder"]:
+		for d: float in [3.0, 9.0, 25.0, 60.0]:
+			for k in 3:   # (posed standing; come upon at a run; struck down unseen)
+				var e := _saber_new(en, "saber2") if look == "saber" else _elder_new(en, Vector3(-6.0, 0, -6.0), 0.4); var r = e.el; var o := func() -> int: return _saber_odd(r) if look == "saber" else (range(ElderArt.NB).filter(func(b: int) -> bool: return absf((r.G[b] as Basis).determinant() - 1.0) > 0.003) as Array).size()
+				e.dist = d; en.player.pos = e.pos + Vector3(sin(e.yaw), 0, cos(e.yaw)) * d; ManRig.tally(); n += 1; e.alert = true; e.state = "engage"; var bad := 0
+				if k == 2:
+					en.damage(e, 900.0, e.pos + Vector3(0, 1.0, 0), Vector3(0, 0, 1), false)
+					for i in 40: en.update_dying(1.0 / 60.0); bad += o.call()
+				else:
+					if k == 1: r.here = e.pos - Vector3(sin(e.yaw), 0, cos(e.yaw)) * 4.0 / 60.0
+					r.sync(1.0 / 60.0, _elder_eye(e, 0.0, d)); bad = o.call(); var g0 := cloth.map(func(b: int) -> float: return (r.G[b] as Basis).determinant()) if look == "saber" else []
+					if look == "saber" and k == 0:
+						_saber_run(en, e, 0.0, 0.0, 0.6, d)
+						for i in cloth.size(): var q: float = g0[i] / (r.G[cloth[i]] as Basis).determinant(); least = minf(least, minf(q, 1.0 / q))
+					_elder_off(en, e)
+				if bad > 0: odd.push_back([look, d, k, bad])
+	check(YARD + "posed for the first time, standing or come upon at a run, near by or far off, he is all there at once, both his sleeves as they hang a moment later (the right one used to grow out of nothing); and so is one struck down before anyone has seen him, without a word from the engine", odd.is_empty() and n == 24 and least > 0.6 and watch.engine_n == said, [odd, snappedf(least, 0.01), watch.engine_n - said])
 
 ## stage 1-1's helmets: on his head, which is drawn in under it; the first shot to the head knocks it off
 func _men_hats(S: Dictionary) -> void:
