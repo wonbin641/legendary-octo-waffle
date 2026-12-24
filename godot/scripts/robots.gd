@@ -188,7 +188,7 @@ func fire(e: Enemies.Foe, dt: float, dist: float) -> bool:
 		e.burst_t -= dt
 		if e.burst_t <= 0.0:
 			e.burst -= 1; e.burst_t = S[2]; var mz := en.muzzle_of(e)
-			var aim := Vector3(player.pos.x + player.vel.x * dist / 110.0, player.pos.y + 1.25, player.pos.z + player.vel.z * dist / 110.0)
+			var aim := Vector3(player.pos.x + player.vel.x * dist / 110.0, player.pos.y + 1.25 * player.size, player.pos.z + player.vel.z * dist / 110.0)
 			if e.at_pal and en.pal != null and en.pal.up: aim = en.pal.pos   # (at 응애 by you, this burst: MitePal.lure, 1.77.0)
 			proj.bullet(mz, aim, 62.0, S[3] * e.dmg_mul, 0.3 + dist * 0.024 + player.speed_xz * 0.07 - (0.12 if e.boss else 0.0)); Snd.play("zap", 1.0, mz)
 			if e.art != null: e.art.fired()   # (1.100.0: a drone rocks back, its lens blinks)
@@ -219,7 +219,7 @@ func _cctv(e: Enemies.Foe, dt: float, dist: float, face_yaw: float) -> void:
 	if not e.alert and seen: en.alarm(e); call_near(e, 22.0)
 	if e.alert and seen:
 		_turn(e, face_yaw, 3.0, dt)
-		var dy := player.pos.y + 1.3 - e.pos.y; e.head.rotation.x = lerpf(e.head.rotation.x, clampf(-atan2(dy, dist), -0.3, 1.3), 1.0 - exp(-dt * 6.0))
+		var dy := player.pos.y + 1.3 * player.size - e.pos.y; e.head.rotation.x = lerpf(e.head.rotation.x, clampf(-atan2(dy, dist), -0.3, 1.3), 1.0 - exp(-dt * 6.0))
 		e.react -= dt
 		if e.react <= 0.0: fire(e, dt, dist)
 	else:
@@ -369,9 +369,9 @@ func mine_blast(at: Vector3, delay: float) -> void: blasts.push_back({"at": Vect
 func _blast(c: Vector3) -> void:
 	if fx: fx.explode(c, false)
 	Snd.play("boom_small", 1.0, c); en.noise(c, 30.0)
-	var d := Vector3(c.x - player.pos.x, c.y - (player.pos.y + 0.9), c.z - player.pos.z).length()
+	var d := Vector3(c.x - player.pos.x, c.y - (player.pos.y + 0.9 * player.size), c.z - player.pos.z).length()
 	player.shake = maxf(player.shake, clampf(0.6 - d * 0.05, 0.0, 0.6))
-	if d < 3.5 and Phys.line_of_sight(c, Vector3(player.pos.x, player.pos.y + 1.0, player.pos.z)): player.hurt(100.0 if d < 2.0 else roundf(100.0 * (1.0 - (d - 2.0) / 1.5)), c, "body")
+	if d < 3.5 and Phys.line_of_sight(c, Vector3(player.pos.x, player.pos.y + 1.0 * player.size, player.pos.z)): player.hurt(100.0 if d < 2.0 else roundf(100.0 * (1.0 - (d - 2.0) / 1.5)), c, "body")
 	if en.pal != null: en.pal.blast(c, 3.5, 100.0, 2.0)   # (응애 by you as well, 1.77.0)
 	if en.tower != null: en.tower.blast(c, 3.5, 100.0, 2.0)   # (and your giant turret, 1.102.0)
 	for cr in world.crates.duplicate():
@@ -401,9 +401,9 @@ func rocket(from: Vector3, dir: Vector3, dmg: float, speed: float) -> void:
 func _rocket_blast(c: Vector3, dmg: float, loud: bool) -> void:
 	if fx: fx.explode(c, false)
 	if loud: Snd.play("boom_small", 1.0, c)
-	var d := Vector3(c.x - player.pos.x, c.y - (player.pos.y + 0.9), c.z - player.pos.z).length()
+	var d := Vector3(c.x - player.pos.x, c.y - (player.pos.y + 0.9 * player.size), c.z - player.pos.z).length()
 	player.shake = maxf(player.shake, clampf(0.4 - d * 0.03, 0.0, 0.4))
-	if d < 3.0 and Phys.line_of_sight(c, Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z)): player.hurt(dmg if d < 1.2 else dmg * (1.0 - (d - 1.2) / 1.8 * 0.7), c, "body")
+	if d < 3.0 and Phys.line_of_sight(c, Vector3(player.pos.x, player.pos.y + 1.2 * player.size, player.pos.z)): player.hurt(dmg if d < 1.2 else dmg * (1.0 - (d - 1.2) / 1.8 * 0.7), c, "body")
 	if en.pal != null: en.pal.blast(c, 3.0, dmg, 1.2, 0.3)   # (응애 by you as well, 1.77.0)
 	if en.tower != null: en.tower.blast(c, 3.0, dmg, 1.2, 0.3)
 
@@ -417,7 +417,7 @@ func tick(dt: float) -> void:
 		var b: Dictionary = blasts[i]; b.t -= dt
 		if b.t <= 0.0: blasts.remove_at(i); _blast(b.at)
 	if rockets.is_empty() and _rockets_drawn == 0: return
-	var target := Vector3(player.pos.x, player.pos.y + 1.0, player.pos.z); var loud := 0
+	var target := Vector3(player.pos.x, player.pos.y + 1.0 * player.size, player.pos.z); var loud := 0
 	for i in range(rockets.size() - 1, -1, -1):
 		var Rk: Dictionary = rockets[i]; Rk.life -= dt
 		var p: Vector3 = Rk.p; var d := target - p; var dl := maxf(d.length(), 0.001); d /= dl

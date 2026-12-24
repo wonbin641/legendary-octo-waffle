@@ -417,7 +417,7 @@ func blast(c: Vector3, radius: float, dmg: float, full := 0.0, keep := 0.0) -> v
 func lure(e: Enemies.Foe, roll_ := -1.0) -> bool:
 	if not up or game.ended or (roll_ if roll_ >= 0.0 else randf()) >= LURE: return false
 	var from := Vector3(e.pos.x, e.pos.y + (0.0 if e.fly else e.H * 0.8), e.pos.z)
-	if from.distance_to(pos) >= from.distance_to(player.pos + Vector3(0, 1.2, 0)): return false
+	if from.distance_to(pos) >= from.distance_to(player.pos + Vector3(0, 1.2 * player.size, 0)): return false
 	return Phys.line_of_sight(from, pos)
 
 # ---- fallen ----

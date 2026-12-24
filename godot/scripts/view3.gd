@@ -18,6 +18,11 @@ const MARGIN := 0.2                       # kept off what is behind it
 const GO := 0.24                          # s from one view to the other
 const TIGHT := {"": 0.5, "zebra": 1.2, "giraffe": 1.5, "elephant": 2.0}   # less room than this behind you: your own eye's view, until there is 0.3 m more
 const FAR := 200.0
+const NEAR := 0.05                        # how near the picture begins, yours and this camera's...
+## ...and so for a body of that size (작아지는 약: Potion, (다음 버전)): nearer the smaller you are, though not as much nearer, or what is far off would flicker
+static func near_for(size: float) -> float: return NEAR * pow(size, 0.7)
+## how big the gun is drawn in first person then: as if it were as near your eye as ever to the picture's beginning
+static func hand_k(size: float) -> float: return pow(size, 0.7)
 const PIVOT := Vector3(0.0, -0.2, 0.02)   # the weapon turns about here as you look up and down (from the eye): the shoulders, not the eye
 const EYE_H := 1.62
 
@@ -63,6 +68,7 @@ var aim := Vector3.ZERO        # what is under the crosshair
 var miss := Vector3.INF        # ...where a shot would really stop, if something stands in the way that the camera sees past
 var top := Vector3.ZERO        # the top of you, as the camera follows it
 var side_k := 1.0; var dist := 0.0
+var mini := 1.0                # how big you are to this camera (작아지는 약: Potion.seen): so many times as far as said above is it from you, and from walls
 var _ofs := Vector2.ZERO; var _kept := false; var _fresh := true
 var _view := Vector3.ZERO      # the view's turn (pitch, yaw, roll), before the eye was turned from it
 var _hands: Array = []         # the first person's hands and arms (their meshes)
@@ -74,7 +80,7 @@ var _low := 0.0                # fallen: how far the view has come down, and how
 var _dip := 0.0; var _swing := 0.0; var _lie_way := 0.0   # (...how far round it has gone to where there is room for it, and where that is)
 var _pull := 0.0               # how much nearer the chest than its place the weapon is held, for both hands to reach it (her arms are shorter than his; looking steeply up; a long toy)
 const PULL := 0.2
-const OFF_IT := ["carry", "throw", "syringe", "arm", "ruler", "hammer"]   # what a hand may hold that is not the weapon
+const OFF_IT := ["carry", "throw", "syringe", "arm", "ruler", "hammer", "potion", "cork"]   # what a hand may hold that is not the weapon
 var _held := Transform3D(); var _holding := false   # fallen: the weapon as it lies in the hand
 var _tight := false; var _tight_t := 0.0   # no room behind you (_cramped), and how long it has been the other way
 var _left := false             # a scene was played since the fight (the helicopter out: nobody stands there after it)
@@ -119,7 +125,7 @@ func ready_body(kd := "") -> void:
 	if kd != "": kind = kd
 	if hero == null:
 		hero = Hero.new(kind); hero.visible = false; add_child(hero)
-		hero.floor_at = func(x: float, y: float, z: float) -> float: return Phys.ground_at(x, y, z, 0.05)
+		hero.floor_at = func(x: float, y: float, z: float) -> float: return Phys.ground_at(x, y, z, 0.05 * hero.size)
 		hero.nap_at = func(x: float, z: float) -> float: return ToyRoom.rug(x, z) if m.world.toy != null else 0.0
 		hero.on_land = _landed
 	elif hero.kind != kind: hero.set_kind(kind)
@@ -153,13 +159,25 @@ static func sight_to(to: Vector3, from: Vector3, side: float, up: float, y: floa
 
 func aiming() -> float: var a: float = m.guns.ads; return a * a * (3.0 - 2.0 * a)
 
+## how big you are now, to this camera; and where its picture and your eye's begin
+func _measure(dt: float) -> void:
+	var pl: Player = m.player; var pt: Potion = m.game.potion if m.game != null else null; var to := pt.seen() if pt != null else pl.size
+	if mini != to:
+		var was := mini; mini = to if _fresh or absf(log(to / mini)) < 0.004 else mini * pow(to / mini, 1.0 - exp(-dt * 18.0))
+		dist *= mini / was; _ofs *= mini / was
+	var n := near_for(mini); var e := near_for(pl.size)
+	if cam.near != n: cam.near = n
+	if m.cam.near != e and not m.guns.lens.on: m.cam.near = e
+## how far it keeps off what is behind it and beside it
+func _off() -> float: return MARGIN * maxf(mini, 0.125)
+
 ## your back against a wall there is no room for the camera behind you: the picture is your own eye's until you step out from
 ## it. A turn past a corner does not do it (0.07 s), and it does not come and go at the edge (0.3 m more, for 0.3 s)
 func _cramped(dt: float, at: Vector3, pl: Player) -> void:
-	var a = pl.rider.m if pl.rider != null else null; var far: Vector3 = RIDE.get(a.type, HIP) if a != null else HIP; var need: float = float(TIGHT.get(a.type if a != null else "", TIGHT[""])) + (0.3 if _tight else 0.0)
-	var B := turn(_view.y, _view.x); var o := B.x * far.x + B.y * far.y; var L := o.length()
-	if Phys.raycast_static(at, o / L, L + MARGIN, true): o *= clampf((Phys.rh_t - MARGIN) / L, 0.0, 1.0)
-	var t: bool = Phys.raycast_static(at + o, B.z, need + MARGIN, true)
+	var a = pl.rider.m if pl.rider != null else null; var far: Vector3 = (RIDE.get(a.type, HIP) if a != null else HIP) * mini; var need: float = (float(TIGHT.get(a.type if a != null else "", TIGHT[""])) + (0.3 if _tight else 0.0)) * mini
+	var B := turn(_view.y, _view.x); var o := B.x * far.x + B.y * far.y; var L := o.length(); var mg := _off()
+	if Phys.raycast_static(at, o / L, L + mg, true): o *= clampf((Phys.rh_t - mg) / L, 0.0, 1.0)
+	var t: bool = Phys.raycast_static(at + o, B.z, need + mg, true)
 	if t == _tight: _tight_t = 0.0; return
 	_tight_t += dt
 	if _tight_t > (0.3 if _tight else 0.07): _tight = t; _tight_t = 0.0
@@ -176,7 +194,7 @@ func _go(dt: float) -> void:
 ## the camera put behind you, and your eye turned to what is under its middle: after your step (Player.update has put the
 ## eye where it is and turned it the way you look), before the guns'
 func look(dt: float) -> void:
-	var eye: Camera3D = m.cam; var pl: Player = m.player; _view = eye.rotation
+	var eye: Camera3D = m.cam; var pl: Player = m.player; _view = eye.rotation; _measure(dt)
 	if on: _cramped(dt, eye.position, pl)
 	if _low > 0.0: _kept = false   # (up again with a coin: the camera comes back round you, your own look as it was before you fell)
 	_go(dt); _low = 0.0 if m.calm_ui else maxf(0.0, _low - dt / 0.4); _dip = 0.0 if m.calm_ui else move_toward(_dip * exp(-dt * 9.0), 0.0, dt * 0.05); _swing = 0.0 if m.calm_ui else move_toward(_swing * exp(-dt * 9.0), 0.0, dt * 0.05); _holding = false
@@ -189,12 +207,12 @@ func look(dt: float) -> void:
 	if Phys.raycast_static(S, f, FAR): t = Phys.rh_t
 	t = m.enemies.sight(S, f, t)
 	if m.game.rm != null: t = m.game.rm.sight(S, f, t)
-	aim = S + f * maxf(t, 0.9); _kept = true
+	aim = S + f * maxf(t, 0.9 * mini); _kept = true
 	var v := aim - eye.position; var l := v.length(); var y := atan2(-v.x, -v.z); var p := asin(clampf(v.y / l, -1.0, 1.0))
 	par = Vector2(wrapf(y - _view.y, -PI, PI), p - _view.x); eye.rotation = Vector3(p, y, _view.z)
 	par_s = par if _fresh else par_s.lerp(par, 1.0 - exp(-dt * 14.0))
 	miss = Vector3.INF
-	if k > 0.5 and t > 0.9 and l > 1.0 and Phys.raycast_static(eye.position, v / l, l - 0.35): miss = eye.position + v / l * Phys.rh_t
+	if k > 0.5 and t > 0.9 * mini and l > mini and Phys.raycast_static(eye.position, v / l, l - 0.35 * mini): miss = eye.position + v / l * Phys.rh_t
 	_fresh = false
 
 ## where the camera is for a view turned `rot` with your eye at `at`
@@ -204,31 +222,32 @@ func _place(dt: float, at: Vector3, rot: Vector3, pl: Player) -> void:
 	_stand = far if _fresh or m.calm_ui else _stand.lerp(far, 1.0 - exp(-dt * 7.0))
 	var want := _stand.lerp(AIM, a) if ride == null else Vector3(_stand.x, _stand.y, _stand.z * lerpf(1.0, 0.72, a))
 	# the top of you followed: at once ahead and to the sides but for a hair, more softly up and down (a step, a jump, a landing)
-	var goal := Vector3(pl.pos.x, pl.pos.y + pl.eye - pl.land_dip * 0.6, pl.pos.z) if ride == null else at
-	if _low > 0.0: goal.y = lerpf(goal.y, pl.pos.y + 0.55, _low); want = want.lerp(DOWN, _low)
+	var goal := Vector3(pl.pos.x, pl.pos.y + pl.eye - pl.land_dip * 0.6 * pl.size, pl.pos.z) if ride == null else at
+	if _low > 0.0: goal.y = lerpf(goal.y, pl.pos.y + 0.55 * pl.size, _low); want = want.lerp(DOWN, _low)
+	want *= mini; var mg := _off()
 	if _fresh or top.distance_to(goal) > 3.0: top = goal
 	else:
 		var Y := Basis(Vector3.UP, rot.y); var d := Y.transposed() * (goal - top)
-		d.x *= 1.0 - exp(-dt * 38.0); d.z *= 1.0 - exp(-dt * 17.0); d.y *= 1.0 - exp(-dt * 13.0); top += Y * d
-		top.y = clampf(top.y, goal.y - 0.35, goal.y + 0.35)
+		d.x *= 1.0 - exp(-dt * 38.0 / mini); d.z *= 1.0 - exp(-dt * 17.0 / mini); d.y *= 1.0 - exp(-dt * 13.0 / mini); top += Y * d
+		top.y = clampf(top.y, goal.y - 0.35 * mini, goal.y + 0.35 * mini)
 	var base := at.lerp(top, kk); var B := turn(rot.y, rot.x)
 	# the shoulder: out as far as there is room beside you; in front of a wall there it comes in, and up over your head
 	var o := B.x * want.x + B.y * want.y; var L := o.length(); var fr := 1.0
-	if L > 0.01 and Phys.raycast_static(base, o / L, L + MARGIN, true): fr = clampf((Phys.rh_t - MARGIN) / L, 0.0, 1.0)
+	if L > 0.01 * mini and Phys.raycast_static(base, o / L, L + mg, true): fr = clampf((Phys.rh_t - mg) / L, 0.0, 1.0)
 	side_k = fr if _fresh else lerpf(side_k, fr, 1.0 - exp(-dt * (22.0 if fr < side_k else 5.0)))
-	var side := want.x * side_k * kk; var up := (want.y * side_k + 0.34 * (1.0 - side_k)) * kk
-	if up > 0.0 and Phys.raycast_static(base, Vector3.UP, up + MARGIN, true): up = maxf(0.0, minf(up, Phys.rh_t - MARGIN))
+	var side := want.x * side_k * kk; var up := (want.y * side_k + 0.34 * mini * (1.0 - side_k)) * kk
+	if up > 0.0 and Phys.raycast_static(base, Vector3.UP, up + mg, true): up = maxf(0.0, minf(up, Phys.rh_t - mg))
 	# (what was under the crosshair stays there as the camera moves across: between the views, aiming, along a wall)
-	if _kept and (absf(side - _ofs.x) > 1e-5 or absf(up - _ofs.y) > 1e-5) and aim.distance_to(base) > 1.2:
+	if _kept and (absf(side - _ofs.x) > 1e-5 or absf(up - _ofs.y) > 1e-5) and aim.distance_to(base) > 1.2 * mini:
 		var q0 := sight_to(aim, base, _ofs.x, _ofs.y, rot.y, rot.x); var q1 := sight_to(aim, base, side, up, rot.y, rot.x)
 		var dy := wrapf(q1.x - q0.x, -PI, PI); var dp := q1.y - q0.y
 		if absf(dy) < 0.3 and absf(dp) < 0.3: pl.yaw += dy; pl.pitch = clampf(pl.pitch + dp, -1.5, 1.5); rot.y += dy; rot.x += dp; _view = rot; B = turn(rot.y, rot.x)
 	_ofs = Vector2(side, up)
 	# back, as far as there is room behind (the middle and four corners): in quickly, out slowly
 	var S := base + B.x * side + B.y * up; var back := want.z * kk; var room := back
-	if back > 0.01:
+	if back > 0.01 * mini:
 		for c: Vector2 in [Vector2.ZERO, Vector2(0.15, 0.11), Vector2(-0.15, 0.11), Vector2(0.15, -0.11), Vector2(-0.15, -0.11)]:
-			if Phys.raycast_static(S + (B.x * c.x + B.y * c.y) * kk, B.z, back + MARGIN, true): room = minf(room, Phys.rh_t - MARGIN)
+			if Phys.raycast_static(S + (B.x * c.x + B.y * c.y) * kk * mini, B.z, back + mg, true): room = minf(room, Phys.rh_t - mg)
 	room = maxf(room, 0.0)
 	dist = room if _fresh else lerpf(dist, room, 1.0 - exp(-dt * (34.0 if room < dist else 5.0 if k >= 1.0 else 60.0)))
 	cam.position = S + B.z * dist; cam.rotation = rot; cam.fov = m.cam.fov
@@ -247,12 +266,12 @@ func fallen(dt: float) -> void:
 	if _fresh: hero.how = "feet"; hero.reset(); _low = 0.0
 	if on: k = 1.0 if m.calm_ui else move_toward(k, 1.0, dt / 0.5)
 	if _low <= 0.0:   # (first: the way nearest your own look with room for it behind you)
-		_lie_way = _view.y; var most := 0.0; var from := pl.pos + Vector3(0, 0.95, 0)
+		_lie_way = _view.y; var most := 0.0; var from := pl.pos + Vector3(0, 0.95 * pl.size, 0); var far := DOWN.z * mini
 		for a: float in [0.0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 2.4, -2.4, PI]:
-			var b := turn(_view.y + a, -0.42).z; var r := DOWN.z + MARGIN
+			var b := turn(_view.y + a, -0.42).z; var r := far + _off()
 			if Phys.raycast_static(from, b, r, true): r = Phys.rh_t
-			if r > most + 0.3: most = r; _lie_way = _view.y + a
-			if r >= DOWN.z: break
+			if r > most + 0.3 * mini: most = r; _lie_way = _view.y + a
+			if r >= far: break
 	_low = minf(1.0, _low + dt / 0.9); var e := 1.0 - exp(-dt * 2.4); _view.x = lerpf(_view.x, -0.42, e); _view.y = lerp_angle(_view.y, _lie_way, 1.0 - exp(-dt * 3.4)); _view.z = 0.0
 	_dip = _view.x - pl.pitch; _swing = wrapf(_view.y - pl.yaw, -PI, PI); _kept = false
 	_place(dt, Vector3(pl.pos.x, pl.pos.y + pl.eye, pl.pos.z), _view, pl); _fresh = false; miss = Vector3.INF; body(dt)
@@ -296,8 +315,9 @@ func _hold(id: String, toy: bool) -> Array: return TOY.get(id, TOY.rifle) if toy
 ## picture is squeezed as the world is zoomed); from behind, the hero's chest, the weapon turning about the shoulders
 func lens(s: float) -> void:
 	var L: Node3D = m.view_lens
-	if k <= 0.0 or hero == null or _fresh:
-		L.transform = Transform3D(Basis.from_scale(Vector3(s, s, 1.0)), Vector3.ZERO); m.needle.transform = Transform3D.IDENTITY; m.carry_view.transform = m.carry_rest; return
+	if k <= 0.0 or hero == null or _fresh:   # (small, all of it nearer the eye and as much smaller: it looks the same, and is not through the ground you stand on)
+		var g := hand_k(m.player.size); var near_: Transform3D = Transform3D.IDENTITY if g == 1.0 else Transform3D(Basis.from_scale(Vector3.ONE * g), Vector3.ZERO)
+		L.transform = Transform3D(Basis.from_scale(Vector3(s * g, s * g, g)), Vector3.ZERO); m.needle.transform = near_; m.carry_view.transform = m.carry_rest if g == 1.0 else near_ * (m.carry_rest as Transform3D); return
 	if _low > 0.0 and m.state in ["down", "cont", "gameover"]:   # (fallen with it in the hand: it goes where the hand goes)
 		var h := hero.palm(1)
 		if not _holding: _holding = true; _held = h.affine_inverse() * L.global_transform
@@ -307,11 +327,12 @@ func lens(s: float) -> void:
 func _lens(s: float) -> void:
 	var L: Node3D = m.view_lens
 	var Y := Basis(Vector3.UP, _view.y + par_s.x); var A := Y * Basis(Vector3.RIGHT, clampf(_view.x + par_s.y, -1.45, 1.45)); var pl: Player = m.player
-	var E := pl.pos + Vector3(0, pl.eye, 0) + Y * hero.sway()
+	var S := pl.size; var g := hand_k(S)   # (in the hero's hands it is as big as the hero)
+	var E := pl.pos + Vector3(0, pl.eye, 0) + Y * hero.sway() * S
 	if pl.rider != null and pl.rider.m != null: E = pl.pos + Vector3(0, pl.eye, 0) + Y * Vector3(0, 0.02, 0)
-	var w: Transform3D = m.cam.global_transform.affine_inverse() * Transform3D(A, E + Y * PIVOT - A * PIVOT); var kk := k * k * (3.0 - 2.0 * k)
-	if kk >= 1.0: L.transform = w; return
-	L.transform = Transform3D(Basis(Quaternion.IDENTITY.slerp(w.basis.get_rotation_quaternion(), kk)) * Basis.from_scale(Vector3(lerpf(s, 1.0, kk), lerpf(s, 1.0, kk), 1.0)), w.origin * kk)
+	var w: Transform3D = m.cam.global_transform.affine_inverse() * Transform3D(A, E + (Y * PIVOT - A * PIVOT) * S); var kk := k * k * (3.0 - 2.0 * k)
+	if kk >= 1.0: L.transform = w if S == 1.0 else Transform3D(w.basis * S, w.origin); return
+	L.transform = Transform3D(Basis(Quaternion.IDENTITY.slerp(w.basis.get_rotation_quaternion(), kk)) * Basis.from_scale(Vector3(lerpf(s * g, S, kk), lerpf(s * g, S, kk), lerpf(g, S, kk))), w.origin * kk)
 
 ## where a toy's shot (or the laser rifle's) leaves it, in its own space
 static func exit_of(id: String, toy: bool) -> Vector3:
@@ -329,8 +350,8 @@ static func exit_of(id: String, toy: bool) -> Vector3:
 
 ## where a shot is seen to leave the gun: its muzzle, unless that is through a wall you stand against
 func muzzle(at: Vector3) -> Vector3:
-	var o: Vector3 = m.player.pos + Vector3(0, m.player.eye - 0.12, 0); var v := at - o; var l := v.length()
-	if l > 0.05 and Phys.raycast_static(o, v / l, l): return o + v / l * maxf(0.05, Phys.rh_t - 0.06)
+	var S: float = m.player.size; var o: Vector3 = m.player.pos + Vector3(0, m.player.eye - 0.12 * S, 0); var v := at - o; var l := v.length()
+	if l > 0.05 * S and Phys.raycast_static(o, v / l, l): return o + v / l * maxf(0.05 * S, Phys.rh_t - 0.06 * S)
 	return at
 
 static func _way_of(nm: String, xf: Basis) -> Array: var w: Array = WAY[nm]; return [xf * (w[0] as Vector3), xf * (w[1] as Vector3), w[2] if w.size() > 2 else Vector3.ZERO]
@@ -340,6 +361,7 @@ static func _way_of(nm: String, xf: Basis) -> Array: var w: Array = WAY[nm]; ret
 func grips() -> Array:
 	var g: Guns = m.guns; var toy: bool = Store.is_toy(m.game.stage); var out: Array = [null, null]; var V: Transform3D = m.view.global_transform
 	if m.game.rm != null: return out
+	if m.potion_art != null: var dr: Array = m.potion_art.grips(); if not dr.is_empty(): return dr   # (작아지는 약 and 돌아오는 약, (다음 버전))
 	var id: String = g.cur; var W: Dictionary = g.w(); var rl: float = (1.0 - g.reload_t / float(W.reload)) if g.reload_t > 0.0 else -1.0
 	if m.carry_view != null and m.carry_view.visible:   # (stage 5's rush: the battery held to the chest under one arm)
 		var c: Transform3D = m.carry_view.global_transform; var Y := Basis(Vector3.UP, hero.yaw)
@@ -403,7 +425,7 @@ func body(dt: float) -> void:
 	if rm != null: rm.look.third = k if near > 0.62 else 0.0; _show_hands(true); return   # (stage 6: your people's own body, as the others')
 	h.set_fade(clampf((near - 0.36) / 0.34, 0.0, 1.0)); _show_hands(h.fade < 0.5)
 	var toy: bool = Store.is_toy(m.game.stage); var H: Array = _hold(g.cur, toy); var a := aiming()
-	h.shadow(m.enemies.esh > 0.0 and not m.enemies.phone, world_room()); h.at = pl.pos; h.yaw = _view.y + par_s.x; h.pitch = clampf(_view.x + par_s.y, -1.45, 1.45)
+	h.shadow(m.enemies.esh > 0.0 and not m.enemies.phone, world_room()); h.size = pl.size; h.at = pl.pos; h.yaw = _view.y + par_s.x; h.pitch = clampf(_view.x + par_s.y, -1.45, 1.45)
 	var gone := pl.pos - _was_pos; _was_pos = pl.pos; var by := Vector2(gone.x, gone.z) / maxf(dt, 0.001); var sp := by.length()   # (its feet go as far as you do: against a wall it does not run on the spot)
 	h.vel = Vector3.ZERO if st != "playing" else Vector3(by.x, pl.vel.y, by.y) if pl.grounded and sp < 20.0 else pl.vel
 	h.ground = pl.grounded; h.sprint = pl.sprint_blend * (clampf(sp / maxf(1.0, pl.speed_xz), 0.0, 1.0) if pl.grounded else 1.0); h.ads = a; h.dip = pl.land_dip; h.stun = clampf(pl.stun_t, 0.0, 1.0)
@@ -422,17 +444,18 @@ func body(dt: float) -> void:
 	elif g.throws.kind != "": bl = 0.45 - 0.9 * smoothstep(0.3, 0.6, g.throws.u())
 	if h.how != "feet": bl *= 0.5
 	h.blade = lerpf(h.blade, bl * (1.0 - 0.35 * pl.sprint_blend), 1.0 - exp(-dt * 9.0)); h.cheek = lerpf(h.cheek, float(H[3]) * a if both and g.reload_t <= 0.0 else 0.0, 1.0 - exp(-dt * 12.0))
-	h.guard = lerpf(h.guard, 0.0 if g.none else 1.0, 1.0 - exp(-dt * 8.0))
+	h.guard = lerpf(h.guard, 0.0 if g.none or (m.potion_art != null and m.potion_art.busy()) else 1.0, 1.0 - exp(-dt * 8.0))
 	h.jolt = Vector3(-g.kick_z * 0.35 - clampf(0.25 - pl.since_hurt, 0.0, 0.25) * 0.5, 0.0, 0.0)
+	if m.potion_art != null: m.potion_art.bear(h)
 	h.step(dt)
 
 func world_room() -> bool: return m.world.toy != null
 
 ## how near the camera is to the hero's head and chest
 func _near() -> float:
-	var pl: Player = m.player; var a := pl.pos + Vector3(0, 0.9, 0); var b := pl.pos + Vector3(0, 1.62, 0)
+	var pl: Player = m.player; var a := pl.pos + Vector3(0, 0.9 * pl.size, 0); var b := pl.pos + Vector3(0, 1.62 * pl.size, 0)
 	if m.state in ["down", "cont", "gameover"]: return 9.0
-	return cam.position.distance_to(Geometry3D.get_closest_point_to_segment(cam.position, a, b))
+	return cam.position.distance_to(Geometry3D.get_closest_point_to_segment(cam.position, a, b)) / pl.size   # (small: as near as that is to one so small)
 
 ## whoever stands at the camera itself, or between it and you, would fill the picture: their meshes are left out of it while they
 ## do (of the picture only: they are hit as ever, and the moon's shadow of them, on its own layer, stays; 2-2's giant never: the
@@ -443,7 +466,7 @@ func _clear_way(look_: bool) -> void:
 	if look_:
 		for L: Array in [m.enemies.list, m.enemies.dying]:
 			for e in L:
-				if e.g != null and e.big == null and absf(e.pos.x - c.x) < far and absf(e.pos.z - c.z) < far and not e.ridden and not (e.toy and GiantBoss.owns(e.type)) and in_way(c, f3, me, e.pos, e.R, e.H, _hid.has(e.g)): at[e.g] = true
+				if e.g != null and e.big == null and absf(e.pos.x - c.x) < far and absf(e.pos.z - c.z) < far and not e.ridden and not (e.toy and GiantBoss.owns(e.type)) and in_way(c, f3, me, e.pos, e.R, e.H, _hid.has(e.g), mini): at[e.g] = true
 		if m.game.rm != null:
 			for f in m.game.rm.all:
 				if not f.me and f.body.has("g") and is_instance_valid(f.body.g) and in_way(c, f3, me, f.pos, f.R, f.H, _hid.has(f.body.g)): at[f.body.g] = true
@@ -468,17 +491,17 @@ static func _seen(n: VisualInstance3D, v: bool) -> void:
 
 ## is a body (its feet at p, r round and h tall) in the way of a camera at c looking along f at you (your feet at `me`): at the
 ## camera itself, or nearer to it than you and over you or the crosshair. was: it is left out already (a little more for it to
-## come back, so that nobody flickers at the edge)
-static func in_way(c: Vector3, f: Vector3, me: Vector3, p: Vector3, r: float, h: float, was: bool) -> bool:
+## come back, so that nobody flickers at the edge). s: how big you are to the camera (mini)
+static func in_way(c: Vector3, f: Vector3, me: Vector3, p: Vector3, r: float, h: float, was: bool, s := 1.0) -> bool:
 	var q := Vector3(p.x, clampf(c.y, p.y, p.y + h), p.z)
-	if c.distance_to(q) < r + (0.42 if was else 0.28): return true
+	if c.distance_to(q) < r + (0.42 if was else 0.28) * s: return true
 	var n := Vector2(f.x, f.z); var fl := n.length()
 	if fl < 0.05: return false
 	n /= fl; var rt := Vector2(-n.y, n.x); var d := Vector2(p.x - c.x, p.z - c.z); var y := Vector2(me.x - c.x, me.z - c.z); var z := d.dot(n); var zy := y.dot(n)
-	if z <= 0.05 or z > zy - (0.15 if was else 0.3): return false
-	var w := r * 0.8 + (0.1 if was else 0.0); var x := d.dot(rt)
+	if z <= 0.05 * s or z > zy - (0.15 if was else 0.3) * s: return false
+	var w := r * 0.8 + (0.1 * s if was else 0.0); var x := d.dot(rt)
 	if (x + w) / z < y.dot(rt) / zy - 0.02 or (x - w) / z > 0.05: return false
-	return p.y + h > lerpf(c.y, me.y + 1.0, z / zy) - 0.05 and p.y < c.y + f.y / fl * z + 0.15
+	return p.y + h > lerpf(c.y, me.y + s, z / zy) - 0.05 * s and p.y < c.y + f.y / fl * z + 0.15 * s
 
 ## the stage won, behind its result sheet (in first person the eye goes round the yard there): the hero at ease, seen from the
 ## front in the room beside the sheet, a fist up first. Not where the sheet leaves too little beside it, nor in stage 6
@@ -487,25 +510,25 @@ var _won := -1.0; var _won_way := 0.0; var _won_d := 0.0
 func won(dt: float, screen: Vector2, sheet_w: float) -> void:
 	if (not up_now and (not on or _left)) or hero == null or m.game.rm != null or (screen.x - sheet_w) * 0.5 < 150.0: return
 	if not up_now: k = 1.0; _fresh = false; hero.at = m.player.pos; hero.yaw = m.player.yaw; hero.how = "feet"; hero.reset()   # (won with your back to a wall, or through a scope)
-	var pl: Player = m.player; var C := pl.pos + Vector3(0, 0.92, 0); var asp := screen.x / maxf(1.0, screen.y); var th := tan(deg_to_rad(WON_FOV * 0.5))
+	var pl: Player = m.player; var S := pl.size; var C := pl.pos + Vector3(0, 0.92 * S, 0); var asp := screen.x / maxf(1.0, screen.y); var th := tan(deg_to_rad(WON_FOV * 0.5))
 	var off := (1.0 - (screen.x - sheet_w) * 0.5 / screen.x) * th * asp   # (how far to its right the camera is, for each metre away)
 	if _won < 0.0:   # (first: from which side of its front there is room)
 		_won = 0.0; _won_d = 0.0; hero.how = "feet"
 		for a: float in [0.35, -0.35, 0.8, -0.8, 1.4, -1.4, 2.1, -2.1, PI]:
-			var B0 := Basis(Vector3.UP, hero.yaw + PI + a); var to := B0 * Vector3(off, 0.1, 1.0) * 3.5; var l := to.length(); var r := 3.5
-			if Phys.raycast_static(C, to / l, l + 0.3, true): r = maxf(0.0, Phys.rh_t - 0.3) / l * 3.5
-			if r > _won_d + 0.05: _won_d = r; _won_way = hero.yaw + PI + a
-			if r >= 3.5: break
-		_won_d = maxf(_won_d, 1.2)
+			var B0 := Basis(Vector3.UP, hero.yaw + PI + a); var to := B0 * Vector3(off, 0.1, 1.0) * 3.5 * S; var l := to.length(); var r := 3.5 * S
+			if Phys.raycast_static(C, to / l, l + 0.3 * S, true): r = maxf(0.0, Phys.rh_t - 0.3 * S) / l * 3.5 * S
+			if r > _won_d + 0.05 * S: _won_d = r; _won_way = hero.yaw + PI + a
+			if r >= 3.5 * S: break
+		_won_d = maxf(_won_d, 1.2 * S)
 	_won += dt; var u := 1.0 if m.calm_ui else 1.0 - 0.16 * exp(-_won * 2.6); var B := Basis(Vector3.UP, _won_way + (0.0 if m.calm_ui else 0.1 * sin(_won * 0.35)))   # (from a little nearer back to where it stays, then hardly to and fro)
 	cam.global_transform = Transform3D(B * Basis(Vector3.RIGHT, -0.05), C + B * Vector3(off, 0.1, 1.0) * _won_d * u); cam.fov = WON_FOV
-	var h := hero; h.at = pl.pos; h.vel = Vector3.ZERO; h.how = "feet"; h.ground = true; h.sprint = 0.0; h.ads = 0.0; h.dip = 0.0; h.stun = 0.0; h.jolt = Vector3.ZERO; h.pitch = lerpf(h.pitch, 0.0, 1.0 - exp(-dt * 6.0)); h.visible = true; h.set_fade(1.0)
+	var h := hero; h.size = S; h.at = pl.pos; h.vel = Vector3.ZERO; h.how = "feet"; h.ground = true; h.sprint = 0.0; h.ads = 0.0; h.dip = 0.0; h.stun = 0.0; h.jolt = Vector3.ZERO; h.pitch = lerpf(h.pitch, 0.0, 1.0 - exp(-dt * 6.0)); h.visible = true; h.set_fade(1.0)
 	h.blade = lerpf(h.blade, 0.0, 1.0 - exp(-dt * 5.0)); h.cheek = 0.0; h.guard = lerpf(h.guard, 0.0, 1.0 - exp(-dt * 5.0)); h.grips = [null, null]
-	if _won < 1.7: var Y := Basis(Vector3.UP, h.yaw); h.grips[1] = [h.at + Y * Vector3(0.3, 2.02 + 0.03 * sin(_won * 9.0) * exp(-_won * 2.0), -0.14) * float(HeroArt.LOOKS[h.kind].k), Y * Vector3(-0.1, 1.0, 0.1), Y * Vector3(-0.4, 0.0, -1.0), "cheer", Vector3(0.9, -0.3, -0.1)]
+	if _won < 1.7: var Y := Basis(Vector3.UP, h.yaw); h.grips[1] = [h.at + Y * Vector3(0.3, 2.02 + 0.03 * sin(_won * 9.0) * exp(-_won * 2.0), -0.14) * float(HeroArt.LOOKS[h.kind].k) * S, Y * Vector3(-0.1, 1.0, 0.1), Y * Vector3(-0.4, 0.0, -1.0), "cheer", Vector3(0.9, -0.3, -0.1)]
 	h.step(dt)
 
 ## a foot of the hero's down: its sound, and in the snow its print
 func _landed(_i: int, at: Vector3, yaw: float) -> void:
 	if k < 0.5 or m.state != "playing": return
 	m.step_sound()
-	if m.world.prints != null: m.world.prints.press(at, yaw, _i == 0)
+	if m.world.prints != null and m.player.size >= 1.0: m.world.prints.press(at, yaw, _i == 0)   # (a tenth of you leaves none)

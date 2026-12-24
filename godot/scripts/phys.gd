@@ -112,6 +112,11 @@ func collide_at(x: float, y: float, z: float, r: float, h: float) -> Box:
 ## p is a Vector3 held by the caller; returns [new_p, blocked]
 func move_xz(p: Vector3, dx: float, dz: float, r: float, h: float, step_h: float) -> Array:
 	var blocked := false
+	if r < 0.1 and maxf(absf(dx), absf(dz)) > r:   # (a body no wider than a hand, 작아지는 약: in parts no longer than it is wide, or it would be through a thin wall in one step)
+		var n := ceili(maxf(absf(dx), absf(dz)) / r)
+		for i in n:
+			var q := move_xz(p, dx / n, dz / n, r, h, step_h); p = q[0]; blocked = blocked or q[1]
+		return [p, blocked]
 	for axis in 2:
 		var d := dx if axis == 0 else dz
 		if d == 0.0: continue

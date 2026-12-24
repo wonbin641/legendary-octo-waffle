@@ -224,7 +224,7 @@ static func reaches(at: Vector3, r: float, h := 3.0) -> bool: return LivingFoes.
 static func faces(e: Enemies.Foe, to: Vector2, half: float) -> bool: return LivingFoes.faces(e, to, half)
 static func world_of(e: Enemies.Foe, o: Vector3) -> Vector3: return LivingFoes.world_of(e, o)
 static func local_of(e: Enemies.Foe, p: Vector3) -> Vector3: return LivingFoes.local_of(e, p)
-static func you() -> Vector3: return tf.player.pos + Vector3(0.0, 1.2, 0.0)
+static func you() -> Vector3: return tf.player.pos + Vector3(0.0, 1.2 * tf.player.size, 0.0)
 static func turn(e: Enemies.Foe, yaw: float, rate: float, dt: float) -> void: tf.en._turn_toward(e, yaw, rate, dt)
 static func ground(e: Enemies.Foe, vx: float, vz: float, dt: float) -> bool:
 	e.pos = out_of(e.pos, e.R, e.H)   # (the robot vacuum running into it pushes it along, as it does you, and does not throw it over to its far side)

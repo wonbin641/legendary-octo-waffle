@@ -83,7 +83,7 @@ static func _down(_t: ToyFoes, e: Enemies.Foe) -> void:
 	if KitchenFoes.reaches(at, PECK.r, 1.6) and KitchenFoes.hit_you(e, PECK.dmg, e.pos, PECK.kb, "head"): KitchenFoes.note("peck hit")
 ## the water off its beak at you, in drops
 static func _fling(t: ToyFoes, e: Enemies.Foe) -> void:
-	var from := KitchenFoes.world_of(e, Vector3(0.0, 3.5, 1.1)); var at := t.player.pos + Vector3(0.0, 1.0, 0.0) + t.player.vel * Vector3(0.45, 0.0, 0.45); LivingFx.sfx_near("toy_k_flick", from, 1.0); KitchenFoes.note("flick")
+	var from := KitchenFoes.world_of(e, Vector3(0.0, 3.5, 1.1)); var at := t.player.pos + Vector3(0.0, 1.0 * t.player.size, 0.0) + t.player.vel * Vector3(0.45, 0.0, 0.45); LivingFx.sfx_near("toy_k_flick", from, 1.0); KitchenFoes.note("flick")
 	for j in int(FLICK.drops):
 		var o := Vector3(KitchenFoes.rng.randf_range(-1.0, 1.0), KitchenFoes.rng.randf_range(-0.3, 0.6), KitchenFoes.rng.randf_range(-1.0, 1.0)) * (0.15 if j == 0 else 1.5); var q := at + o
 		KitchenShots.fire("drop", e, from + Vector3(o.x, 0.0, o.z) * 0.15, KitchenShots.lob(from, q, clampf(from.distance_to(q) / 17.0, 0.35, 1.5), 13.0), {"dmg": FLICK.dmg})

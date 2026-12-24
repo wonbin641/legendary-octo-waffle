@@ -162,7 +162,7 @@ func update(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float
 ## the robot's own bulk: you are pushed out of its body, never through it
 func _shove(e: Enemies.Foe, P) -> void:
 	var c: Vector3 = e.pos + Vector3(0, float(e.k.body_y) + float(e.k.get("up", 0.0)) + 0.6, 0); var r := 4.9
-	var you: Vector3 = P.pos + Vector3(0, 0.9, 0); var d := you - c
+	var you: Vector3 = P.pos + Vector3(0, 0.9 * P.size, 0); var d := you - c
 	if d.length() < r + Player.R and d.length() > 0.01:
 		var out := d.normalized() * (r + Player.R - d.length())
 		P.pos = Phys.move_xz(P.pos, out.x, out.z, Player.R, Player.HEIGHT, 0.0)[0]
@@ -584,7 +584,7 @@ func _saucer(e: Enemies.Foe, dt: float, dist: float, face_yaw: float) -> void:
 	g.rotation.x = lerpf(g.rotation.x, clampf(clampf(la.z * 0.35, -0.4, 0.4) + dip, -1.0, 1.0), 1.0 - exp(-dt * 4.0)); g.rotation.z = lerpf(g.rotation.z, clampf(-la.x * 0.35, -0.4, 0.4), 1.0 - exp(-dt * 4.0))
 	g.position.y = sin(float(k.spin) * 2.2) * 0.12
 	if k.mode != "dash": R._turn(e, face_yaw, 2.6, dt)
-	var y_to := atan2(R.player.pos.y + 1.4 - e.pos.y, dist); (M.g as Node3D).rotation.x = clampf(-y_to * 0.2, -0.2, 0.2)
+	var y_to := atan2(R.player.pos.y + 1.4 * R.player.size - e.pos.y, dist); (M.g as Node3D).rotation.x = clampf(-y_to * 0.2, -0.2, 0.2)
 	if not k.has("parts0"): k.parts0 = e.parts.map(func(p: Dictionary) -> Vector3: return p.o)
 	for i in e.parts.size(): e.parts[i].o = g.transform * (k.parts0[i] as Vector3)   # (what your shots strike leans with it, 1.102.0: its dome where it is seen)
 	_gun(e, dt)
@@ -664,12 +664,12 @@ func _attack(e: Enemies.Foe, dt: float, dist: float) -> void:
 		"windup":
 			MiteArt.face(M, "angry")
 			if float(k.t) >= 0.8:
-				var aim: Vector3 = (R.player.pos + Vector3(0, 1.0, 0) - e.pos).normalized(); k.mode = "dash"; k.t = 0.0; k.v = aim * float(FLY.dash); k.hit = false
+				var aim: Vector3 = (R.player.pos + Vector3(0, 1.0 * R.player.size, 0) - e.pos).normalized(); k.mode = "dash"; k.t = 0.0; k.v = aim * float(FLY.dash); k.hit = false
 				Snd.play("mite_dash", 1.0, e.pos)
 		"dash":
 			var P = R.player
-			if not k.hit and e.pos.distance_to(P.pos + Vector3(0, 0.9, 0)) < 3.6:
-				k.hit = true; var push: Vector3 = ((P.pos + Vector3(0, 0.9, 0)) - e.pos).normalized()
+			if not k.hit and e.pos.distance_to(P.pos + Vector3(0, 0.9 * P.size, 0)) < 3.6:
+				k.hit = true; var push: Vector3 = ((P.pos + Vector3(0, 0.9 * P.size, 0)) - e.pos).normalized()
 				if not P.slip(e.pos): P.hurt(float(FLY.bump), e.pos, "body", true); P.vel += push * 9.0; P.shake = maxf(P.shake, 0.5); Snd.play("mite_bump", 1.0, e.pos)
 			if float(k.t) >= 1.2: k.mode = "fly"; k.cd = rnd(FLY.cd[0], FLY.cd[1]); k.v = (k.v as Vector3) * 0.3
 		_:
@@ -687,7 +687,7 @@ static func bolt_time(j: int) -> float:
 ## its rifle this frame: pointed at you as far as it turns, what it points at coming after you; in its attack the pointer's beam
 ## out to where it falls, then the bolts as they are due
 func _gun(e: Enemies.Foe, dt: float) -> void:
-	var k := e.k; var S: Dictionary = k.art2; var you: Vector3 = R.player.pos + Vector3(0, 1.0, 0); var on: bool = k.mode == "laser"
+	var k := e.k; var S: Dictionary = k.art2; var you: Vector3 = R.player.pos + Vector3(0, 1.0 * R.player.size, 0); var on: bool = k.mode == "laser"
 	if not k.has("aim"): k.aim = you; k.since = 9.0; k.kick = 0.0
 	k.aim = (k.aim as Vector3).lerp(you, 1.0 - exp(-dt / float(LASER.lag))); k.since = float(k.since) + dt; k.kick = maxf(0.0, float(k.kick) - dt * 9.0)
 	var body := Transform3D(Basis(Vector3.UP, e.yaw), e.pos) * (S.g as Node3D).transform   # (where it is drawn this frame)
@@ -708,7 +708,7 @@ var lit_n := Vector3.ZERO; var lit_you := false   # (_light: the way out of what
 func _light(o: Vector3, d: Vector3) -> Vector3:
 	var t := float(LASER.reach); lit_n = Vector3.ZERO; lit_you = false
 	if Phys.raycast_static(o, d, t): t = Phys.rh_t; lit_n = Phys.rh_n
-	var P: Vector3 = R.player.pos; var h := Enemies.ray_capsule(o, d, P + Vector3(0, 0.2, 0), P + Vector3(0, Player.HEIGHT, 0), Player.R + float(LASER.r))
+	var P: Vector3 = R.player.pos; var h := Enemies.ray_capsule(o, d, P + Vector3(0, 0.2 * R.player.size, 0), P + Vector3(0, Player.HEIGHT, 0), Player.R + float(LASER.r))
 	if h >= 0.0 and h < t: t = h; lit_n = Vector3.ZERO; lit_you = true
 	return o + d * t
 ## one bolt: it hurts you, or burns where it falls on the hall
@@ -730,7 +730,7 @@ func _bolt(e: Enemies.Foe, mz: Vector3, way: Vector3) -> void:
 ## its arms seeming to flow outward (the way out: between two arms, moving with them); each wave turned a sixth further
 const SPIRAL := {"arms": 3, "per": 22, "turns": 1.25, "spread": 0.62, "swirl": 0.6}
 func _star_wave(e: Enemies.Foe, i: int) -> void:
-	var P = R.player; var at: Vector3 = P.pos + Vector3(0, 1.1, 0) + P.vel * 0.25; var f: Vector3 = (at - e.pos).normalized()
+	var P = R.player; var at: Vector3 = P.pos + Vector3(0, 1.1 * P.size, 0) + P.vel * 0.25; var f: Vector3 = (at - e.pos).normalized()
 	var right: Vector3 = f.cross(Vector3.UP).normalized() if absf(f.y) < 0.98 else Vector3.RIGHT; var up: Vector3 = right.cross(f).normalized()
 	var turn := i * TAU / 6.0; var col: Color = [Color(1.0, 0.92, 0.35), Color(1.0, 0.55, 0.85), Color(0.5, 0.95, 1.0)][i % 3]
 	var n := int(SPIRAL.arms); var per := int(SPIRAL.per); var o := _mouth(e, f)
@@ -743,7 +743,7 @@ func _star_wave(e: Enemies.Foe, i: int) -> void:
 	Snd.play("mite_stars", 1.0, e.pos)
 ## the spiral: five streams turning about the way to you
 func _spiral(e: Enemies.Foe, t: float) -> void:
-	var P = R.player; var f: Vector3 = (P.pos + Vector3(0, 1.1, 0) - e.pos).normalized()
+	var P = R.player; var f: Vector3 = (P.pos + Vector3(0, 1.1 * P.size, 0) - e.pos).normalized()
 	var right: Vector3 = f.cross(Vector3.UP).normalized() if absf(f.y) < 0.98 else Vector3.RIGHT; var up: Vector3 = right.cross(f).normalized()
 	var o := _mouth(e, f)
 	for a in 5:
@@ -786,7 +786,7 @@ func _strikes(a: Vector3, b: Vector3) -> bool:
 	struck_p = b; return true
 ## whether a star at p touches you, with nothing of the hall between the two
 func _star_at_you(p: Vector3) -> bool:
-	var P = R.player; var c := Vector3(P.pos.x, clampf(p.y, P.pos.y + 0.2, P.pos.y + Player.HEIGHT), P.pos.z)
+	var P = R.player; var c := Vector3(P.pos.x, clampf(p.y, P.pos.y + 0.2 * P.size, P.pos.y + Player.HEIGHT), P.pos.z)
 	return p.distance_to(c) < float(STAR.r) + Player.R and Phys.line_of_sight(p, c)
 ## a star bursts on what it struck: it spreads on its face and goes out, sparks thrown off it, a small pop
 func _star_burst(at: Vector3, n: Vector3, c: Color) -> void:
@@ -826,7 +826,7 @@ func _break(e: Enemies.Foe, dt: float) -> void:
 ## the bare mite: up to you, begging; then the question. After it: thanking you and to your side (1.77.0), or gone
 func _bare(e: Enemies.Foe, dt: float) -> void:
 	var k := e.k; var M: Dictionary = k.art3; var mg: Node3D = M.g; var P = R.player
-	var eye: Vector3 = P.pos + Vector3(0, Player.EYE, 0); var fwd := Vector3(-sin(P.yaw) * cos(P.pitch), sin(P.pitch), -cos(P.yaw) * cos(P.pitch))
+	var eye: Vector3 = P.pos + Vector3(0, Player.EYE0, 0); var fwd := Vector3(-sin(P.yaw) * cos(P.pitch), sin(P.pitch), -cos(P.yaw) * cos(P.pitch))
 	mg.scale = Vector3.ONE * lerpf(0.62, 1.0, minf(1.0, float(k.t) / 1.0)) if k.mode == "beg" else mg.scale
 	match str(k.mode):
 		"beg", "ask":
@@ -909,7 +909,7 @@ func tick(dt: float) -> void:
 			if R.fx: R.fx.explode(at, false, [0.6, 0.85, 1.0]); R.fx.chunks(at, 6, 0.14, "metal")
 			Snd.play("boom_small", 0.7, at)
 	# the spikes: climbing a moment, then turning after you while they see you; they burst on what they meet, or on you
-	var target: Vector3 = P.pos + Vector3(0, 1.0, 0) if P != null else Vector3.ZERO
+	var target: Vector3 = P.pos + Vector3(0, 1.0 * P.size, 0) if P != null else Vector3.ZERO
 	for i in range(spikes.size() - 1, -1, -1):
 		var s: Dictionary = spikes[i]; s.life = float(s.life) - dt; s.hold = float(s.hold) - dt
 		var p: Vector3 = s.p; var v: Vector3 = s.v
@@ -986,10 +986,10 @@ var shot_down := 0   # (how many spikes you have shot down)
 func _spike_burst(c: Vector3) -> void:
 	if R.fx: R.fx.explode(c, false)
 	Snd.play("boom_small", 0.9, c)
-	var P = R.player; var d: float = c.distance_to(P.pos + Vector3(0, 0.9, 0))
+	var P = R.player; var d: float = c.distance_to(P.pos + Vector3(0, 0.9 * P.size, 0))
 	P.shake = maxf(P.shake, clampf(0.45 - d * 0.03, 0.0, 0.45))
 	var rr: float = SPIKE.blast
-	if d < rr and Phys.line_of_sight(c, P.pos + Vector3(0, 1.0, 0)): P.hurt(float(SPIKE.dmg) * (1.0 if d < 1.0 else 1.0 - (d - 1.0) / (rr - 1.0) * 0.6), c, "body")
+	if d < rr and Phys.line_of_sight(c, P.pos + Vector3(0, 1.0 * P.size, 0)): P.hurt(float(SPIKE.dmg) * (1.0 if d < 1.0 else 1.0 - (d - 1.0) / (rr - 1.0) * 0.6), c, "body")
 
 ## the pieces floating about the hall: drifting, turning, bouncing off its walls; once the gravity is back they fall and lie
 func _floaters(dt: float) -> void:

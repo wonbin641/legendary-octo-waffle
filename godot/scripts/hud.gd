@@ -671,6 +671,8 @@ func _items(touch: bool, g: Game = null) -> Array:
 	var tw: HeroTower = m.enemies.turret if (m != null and m.get("enemies") != null) else null   # (거대 룬 포탑, once yours, 1.102.0: how near it is, or how it stands. A touch screen's button says the first)
 	if tw != null and tw.up(): chips.push_back([("포탑 체력 %d%%" % ceili(tw.health() * 100.0)) if touch else "룬 포탑 %d초 · 체력 %d%%" % [ceili(tw.left), ceili(tw.health() * 100.0)], "low" if tw.health() <= 0.3 else ""])
 	elif tw != null and not touch: chips.push_back(["룬 포탑 준비 · " + m.press_by("turret").trim_suffix(" 키로").trim_suffix("으로") if tw.ready() else "룬 포탑 %d%%" % tw.pct(), "jet" if tw.ready() else ""])
+	if g != null and g.potion != null and not touch:   # (작아지는 약 and 돌아오는 약, once yours, (다음 버전): which of them the key is now. A touch screen's button says so itself)
+		chips.push_back(["변신 중 %d초" % ceili(Potion.T - g.potion.t), "jet"] if g.potion.on else [("돌아오는 약 · " if g.potion.small() else "작아지는 약 · ") + m.press_by("potion").trim_suffix(" 키로").trim_suffix("으로"), "jet" if g.potion.small() else ""])
 	if g != null and g.has_flask(): chips.push_back([("연금술 폭탄 준비" if touch else "연금술 폭탄 · G") if g.flask_cd <= 0.0 else "연금술 폭탄 %d초" % ceili(g.flask_cd), "jet" if g.flask_cd <= 0.0 else ""])
 	if g != null and Store.undead(g.stage) and not Store.bodiless(g.stage): chips.push_back(["해독약 %d개" % g.antidotes, "low" if g.antidotes == 0 else ""])   # (2-2, 1.102.0: your health, and what is for the bites)
 	if int(it.helmet) > 0: chips.push_back(["헬멧", ""])
@@ -689,7 +691,7 @@ const TRAP_LINE := "비눗방울 안 · %d발 더 쏘면 터짐"
 ## the toy room's status line: a little under the top, and (5-3) under the matryoshka's bar while it shows
 func status_y(s: Vector2, touch: bool) -> float:
 	var y := s.y * 0.23
-	if toy.boss_v > 0.0: y = maxf(y, (ToyHud.layout(s, touch, m.safe_in if touch else ToyHud.NONE).boss as Rect2).end.y + 6.0)
+	if toy.boss_v > 0.0: y = maxf(y, (ToyHud.layout(s, touch, m.safe_in if touch else ToyHud.NONE)["giant" if toy._which() == "bathroom" else "boss"] as Rect2).end.y + 6.0)   # (5-2's is the taller, (다음 버전))
 	return y
 
 func _status(pl: Player, g: Game, touch: bool) -> String:
@@ -701,6 +703,7 @@ func _status(pl: Player, g: Game, touch: bool) -> String:
 		if not tl.is_empty(): return TRAP_LINE % int(tl.shots)
 	if pl.toss_on: return "공중으로 날아가는 중"
 	if g.inject_on: return "해독약 주사 중"
+	if g.potion != null and g.potion.on: return g.potion.said()
 	if pl.jet_on and pl.zero_g: return "제트백팩 · 무중력 비행 · " + Player.jet_zg_hint(touch) + " · %.1f m/s" % pl.vel.length()   # (1.57.0: no fuel burnt there)
 	if pl.jet_on: return "제트백팩 %.1f초" % maxf(0.0, pl.jet_t) + ("" if touch else " · Space 위로 · Ctrl(C) 아래로")
 	if pl.zero_g:   # (4-3 without gravity: how you move, and how fast you drift)

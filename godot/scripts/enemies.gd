@@ -952,7 +952,7 @@ func _fight(e: Foe, dt: float, dist: float) -> bool:
 				e.laser = MeshInstance3D.new(); var lb := BoxMesh.new(); lb.size = Vector3(0.018, 0.018, 1.0); e.laser.mesh = lb
 				var lm := Gfx.unlit(Color(1, 0.16, 0.16, 0.75), false); lm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; lm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; e.laser.material_override = Gfx.see_through(lm); e.laser.visible = false; add_child(e.laser)
 			if e.aim_t > 0.0:
-				e.aim_t -= dt; var mz := muzzle_of(e); var aim := Vector3(player.pos.x + player.vel.x * dist / 400.0, player.pos.y + 1.58, player.pos.z + player.vel.z * dist / 400.0)   # snipers go for the head
+				e.aim_t -= dt; var mz := muzzle_of(e); var aim := Vector3(player.pos.x + player.vel.x * dist / 400.0, player.pos.y + 1.58 * player.size, player.pos.z + player.vel.z * dist / 400.0)   # snipers go for the head
 				var L := mz.distance_to(aim); var shown := tower.ray(mz, (aim - mz) / L, L) if tower != null and L > 0.5 else -1.0   # (it ends at your giant turret, as his round will)
 				if shown >= 0.0: L = maxf(0.6, shown)
 				if L > 0.5: e.laser.look_at_from_position(mz + (aim - mz).normalized() * L * 0.5, aim, Vector3.UP); e.laser.scale = Vector3(1, 1, L); e.laser.visible = true
@@ -963,7 +963,7 @@ func _fight(e: Foe, dt: float, dist: float) -> bool:
 		"gl", "nade":
 			if e.fire_t <= 0.0:
 				var mz := muzzle_of(e); var lead := 60.0 if kit == "gl" else 45.0
-				var aim := Vector3(player.pos.x + player.vel.x * dist / lead, player.pos.y + 0.3, player.pos.z + player.vel.z * dist / lead)
+				var aim := Vector3(player.pos.x + player.vel.x * dist / lead, player.pos.y + 0.3 * player.size, player.pos.z + player.vel.z * dist / lead)
 				if kit == "nade": e.arm_r.rotation = Vector3(-2.8, 0, 0); mz.y += 0.4
 				proj.egrenade(mz, aim, kit); e.fire_t = randf_range(2.6, 3.6) if kit == "gl" else randf_range(2.4, 3.6)
 			return false
@@ -975,7 +975,7 @@ func _fight(e: Foe, dt: float, dist: float) -> bool:
 		if e.burst_t <= 0.0:
 			e.burst -= 1; e.burst_t = G[2] * (0.62 if (e.boss and kit == "pistol") else 1.0)
 			var mz := muzzle_of(e); var lead := 120.0 if kit == "shotgun" else 150.0
-			var aim := Vector3(player.pos.x + player.vel.x * dist / lead, player.pos.y + 1.25, player.pos.z + player.vel.z * dist / lead)
+			var aim := Vector3(player.pos.x + player.vel.x * dist / lead, player.pos.y + 1.25 * player.size, player.pos.z + player.vel.z * dist / lead)
 			if e.at_pal and pal != null and pal.up: aim = pal.pos   # (at 응애 by you, this burst: MitePal.lure)
 			if kit == "shotgun":
 				for k in 7: proj.bullet(mz, aim, 70.0, G[3] * m, 0.9 + dist * 0.05)

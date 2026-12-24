@@ -19952,6 +19952,7 @@ func _law_turret2(gm: Game, pl: Player, en: Enemies, w: World, cam: Camera3D) ->
 	hm.f_title = load("res://fonts/blackhansans_BlackHanSans-Regular.ttf"); hm.f_body = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-Regular.ttf"); hm.f_bold = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-SemiBold.ttf"); hm.f_mono = load("res://fonts/ibmplexmono_IBMPlexMono-SemiBold.ttf")
 	T = en.turret; pl.reset(AT.x, AT.z, 0.0); pl.pos = AT; pl.hp = 1000.0; var says := []; var row := func(touch: bool) -> String: return ", ".join(hu._items(touch, gm).map(func(q): return str(q[0]) + ("!" if q[1] == "jet" else "")))
 	T.gauge = 634.0; says.append_array([row.call(false), row.call(true)]); T.gauge = 1000.0; says.append_array([row.call(false), row.call(true)]); T.press(); T.left = 8.4; T.hp = 1735.0; says.append_array([row.call(false), row.call(true)]); T.leave()
+	var pill := "작아지는 약 · potion"   # (5-2 is cleared in this save: the potions are said beside it, (다음 버전))
 	var pics := []
 	for mode: Array in [["lock", Vector2(1280, 720)], ["touch", Vector2(915, 412)]]:
 		hm.look_mode = mode[0]
@@ -19960,7 +19961,7 @@ func _law_turret2(gm: Game, pl: Player, en: Enemies, w: World, cam: Camera3D) ->
 			pics.append_array([rc.has("+200"), strip.size(), snappedf(strip[0][0].size.x / (strip[0][0].size.x if v > 0.0 else rc.rects.filter(func(q): return is_equal_approx(q[0].size.y, 3.0) and q[0].position == strip[0][0].position)[0][0].size.x), 0.01) if not strip.is_empty() else -1.0])
 	hu.reset(); var loud := [hu.resist("기절"), hu.resist("기절"), hu.resist("화상")]; var rw := DrawRec.new(); hu._resisted(rw, rw.size * 0.5, false); loud.append_array([rw.has("화상 면역"), hu.ward("hit", AT + Vector3(3, 0, 0)), hu.ward("hit", AT), hu.ward("gone", AT + Vector3(3, 0, 0)), hu.ward("up", AT)]); var ar := DrawRec.new(); hu._warded(ar, ar.size * 0.5, pl); loud.push_back(ar.arcs)
 	check("...said on the fight's screen: how full its gauge is, amber once it is ready and by which key, how long and how whole it stands (on a phone its button says the first two); the shield a strip over the health, +200 beside its number, and filling again as the five seconds go by; a pale arc towards the blow it took; what does not take hold of you named, its sound once and not over and over",
-		says == ["룬 포탑 63%", "", "룬 포탑 준비 · X!", "", "룬 포탑 9초 · 체력 87%", "포탑 체력 87%"] and pics == [true, 1, 1.0, false, 1, 0.4, true, 1, 1.0, false, 1, 0.4] and loud == [true, false, true, true, true, false, true, true, 2], [says, pics, loud])
+		says == ["룬 포탑 63%, " + pill, "", "룬 포탑 준비 · X!, " + pill, "", "룬 포탑 9초 · 체력 87%, " + pill, "포탑 체력 87%"] and pics == [true, 1, 1.0, false, 1, 0.4, true, 1, 1.0, false, 1, 0.4] and loud == [true, false, true, true, true, false, true, true, 2], [says, pics, loud])
 	# ---- a finger's button for it: at every size, with stage 5's things to throw and the jetpack's way down, beside a camera hole
 	var M = load("res://scripts/main.gd"); var bad := []; var n_ := 0
 	for q: Array in [[Vector2(915, 412), [0.0, 0.0, 0.0, 0.0]], [Vector2(780, 360), [0.0, 0.0, 0.0, 0.0]], [Vector2(740, 320), [0.0, 0.0, 0.0, 0.0]], [Vector2(915, 572), [0.0, 0.0, 0.0, 0.0]], [Vector2(412, 915), [0.0, 0.0, 0.0, 0.0]], [Vector2(915, 412), [32.0, 0.0, 24.0, 0.0]], [Vector2(780, 360), [32.0, 0.0, 24.0, 0.0]], [Vector2(740, 320), [32.0, 0.0, 24.0, 0.0]]]:

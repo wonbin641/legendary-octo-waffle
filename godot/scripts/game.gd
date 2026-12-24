@@ -114,6 +114,8 @@ var conts := 0              # coins used in this run
 var safe_t := 0.0           # CONT_SAFE counting down
 var _jet_was := false       # (the jetpack was lit as you fell: lit again as you get up, what fuel it had left)
 var turret_how: Callable = Callable()   # turret_how(): how to set your giant turret up now ("X 키로", a pad's or the touch screen's button: main, 1.102.0)
+var potion: Potion = null               # 작아지는 약 and 돌아오는 약, once 5-2's store is yours: made by begin, gone with the fight ((다음 버전))
+var potion_how: Callable = Callable()   # potion_how(): how to drink them now ("B 키로", a pad's or the touch screen's button: main, (다음 버전))
 var pal_how: Callable = Callable()   # pal_how(): how to change 응애's mind now ("T 키로", a pad's button, the pause menu on a touch screen: main, 1.85.0)
 var on_revive: Callable = Callable()   # on_revive(): up again (main: back to the fight, the view rising, the burst on the screen)
 ## the realm battle as a match of sides (the team battles, 6-2, 6-A), not 6-1 or 6-B on your own, which is the stage as it
@@ -146,6 +148,8 @@ func layout() -> Array:
 
 func begin(stage_: int) -> void:
 	if cont_on: give_up()   # (a fall still on the continue screen: it stands, what that run gave gone, before the next begins: 1.80.0)
+	if potion != null and is_instance_valid(potion): potion.leave(); potion.queue_free()
+	potion = null
 	stage = stage_; spoils = []; HpBar.clear()   # (no number left over a bar from the fight before)
 	var an := enemies.animals; an.player = player; an.game = self; an.world = world; an.fx = fx; player.rider = an; player.on_toss_land = an.toss_land
 	var tf := enemies.toys; tf.player = player; tf.game = self; tf.world = world; tf.fx = fx; tf.proj = proj
@@ -154,7 +158,7 @@ func begin(stage_: int) -> void:
 	if tm != null: tm.clear()
 	tm = null
 	if rm != null: rm.clear()
-	rm = null; player.max_hp = Player.MAX_HP; player.eye = Player.EYE; player.air_max = 0; player.realm = false; player.realm_hurt = Callable()
+	rm = null; player.max_hp = Player.MAX_HP; player.set_size(1.0); player.air_max = 0; player.realm = false; player.realm_hurt = Callable()
 	enemies.clear(); proj.clear(); loot.clear(); fx.clear()
 	if ToyMatch.offered(stage) and ToyMatch.picked() != "sweep":   # a team mode in the toy room: its things are built with the room (only the room's yet: 1.87.0)
 		tm = ToyMatch.create(ToyMatch.picked(), Store.toy_map(stage)); tm.game = self; tm.world = world; tm.en = enemies; tm.toys = tf; tm.player = player; tm.guns = guns; tm.proj = proj; tm.fx = fx
@@ -202,6 +206,7 @@ func begin(stage_: int) -> void:
 	populate()
 	if MitePal.joins(stage): enemies.pal = MitePal.make(self)   # (응애 at your side: spared in 4-3, stages 1 to 4 but 4-3, 1.77.0, the owner's)
 	if HeroTower.joins(self): enemies.turret = HeroTower.make(self)   # (your giant turret: what stage 6 finished as the dwarf left you, 1.102.0)
+	if Potion.joins(self): potion = Potion.make(self)   # (작아지는 약 and 돌아오는 약, out of the giant's medicine store: 5-2 cleared, (다음 버전))
 	if world.toy != null: enemies.toys.warm()   # (the wind-up robots' poses and faces made now, not at the first sight of each)
 	if Store.undead(stage): fx.heads_ready()   # (the heads' bursting: its pieces, its splats and their shaders made ready now, not at the first shot to a head, 1.102.0)
 	if world.toy != null: fx.warm()   # (the bottle rockets' smoke, sparks and peonies: their layers and shaders made ready now, not at the first rocket)
@@ -219,6 +224,7 @@ func begin(stage_: int) -> void:
 	if enemies.list.any(func(e: Enemies.Foe) -> bool: return Blood.of(e)):   # (1.99.0: and their blood, not at the first shot)
 		var b := fx.blood_ready(enemies); b.stage(world.lab != null, Safari.WATER if world.safari != null else null); tiny.append_array(b.warm())
 	tiny.append_array(GiantBoss.warm())   # (5-2's giant: his ash, his lightning's marks, the water, (다음 버전))
+	if potion != null: tiny.append_array(PotionArt.warm())   # (작아지는 약 and 돌아오는 약, not as the first is drunk, (다음 버전))
 	tiny.append_array(world.tame.warm())   # (the green line round a tamed animal, not as you first get on one, 1.104.0)
 	if not tiny.is_empty(): fx.unseen(tiny)
 	if world.village != null: world.village.drop_ghosts()   # (stage 2: the crates out in the village only kept the zombies where the browser game puts them)
@@ -443,6 +449,7 @@ func update(dt: float) -> void:
 	if world.ruins != null: world.ruins.update(dt)
 	if enemies.pal != null: enemies.pal.update(dt)
 	if enemies.turret != null: enemies.turret.update(dt)
+	if potion != null: potion.update(dt)
 	enemies.animals.bleed_update(dt); enemies.animals.roar_cd -= dt
 	# the needle: lower the gun, in it goes, and at 0.82 s the antidote takes
 	if inject_on:
@@ -553,6 +560,7 @@ func cure() -> void:
 ## the antidote is a syringe: a moment to inject (no shooting), then infection and poison are gone
 func use_antidote() -> void:
 	if ended or inject_on or player.stun_t > 0.0: return
+	if potion != null and potion.on: say_hint("변신하는 중에는 해독약을 쓸 수 없습니다", 1.4); return   # (the hand is taken, (다음 버전))
 	if not infected and poison_t <= 0.0:
 		if Store.undead(stage): _say(hint, ["감염되지도 중독되지도 않았습니다 · 해독약 %d개" % antidotes, 1.2])
 		return
@@ -788,6 +796,7 @@ func over(reason: String) -> void:
 	if ended: return
 	if Store.god(): infected = false; infect_t = 0.0; poison_t = 0.0; player.hp = maxf(player.hp, 1.0); return   # invincibility (developer mode's; a stage won before, 1.51.0)
 	ended = true; result = reason; _result_kind = reason
+	if potion != null: potion.settle()   # (in the middle of a change: one size or the other)
 	if can_continue():   # (1.80.0: the continue screen first; what the stage gave waits on what you choose there: give_up, use_coin)
 		_leave_animals(true); _jet_was = player.jet_on; player.jet_end()
 		cont_on = true; cont_why = reason; _result_t = -1.0

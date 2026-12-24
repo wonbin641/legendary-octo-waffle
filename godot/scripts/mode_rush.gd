@@ -247,7 +247,7 @@ func _place(team: String) -> void:
 func _shove(b: Phys.Box) -> void:
 	for u in _bodies():
 		var p: Vector3 = m.feet(u); var rr: float = Player.R if u is Player else float(u.R)
-		if p.x + rr <= b.minx or p.x - rr >= b.maxx or p.z + rr <= b.minz or p.z - rr >= b.maxz or p.y >= b.maxy - 0.05 or p.y + 1.7 <= b.miny: continue
+		if p.x + rr <= b.minx or p.x - rr >= b.maxx or p.z + rr <= b.minz or p.z - rr >= b.maxz or p.y >= b.maxy - 0.05 or p.y + (Player.HEIGHT if u is Player else 1.7) <= b.miny: continue
 		var q := _out_of(b, p, rr)
 		if u is Player: m.player.pos.x = q.x; m.player.pos.z = q.z
 		else: u.pos.x = q.x; u.pos.z = q.z
@@ -367,7 +367,7 @@ func _battery(b: Dictionary, dt: float) -> void:
 			_pulls(b, dt)
 		"carried":
 			var c = b.by
-			if c is Player: b.pos = m.player.pos + Vector3(0, 1.0, 0); n.visible = false
+			if c is Player: b.pos = m.player.pos + Vector3(0, 1.0 * m.player.size, 0); n.visible = false
 			else: b.pos = c.pos + Vector3(0, c.H + 0.45, 0); n.visible = true; n.position = b.pos; n.rotation = Vector3(0, c.yaw + PI / 2, PI / 2)
 		"fly":
 			b.fly_t = float(b.fly_t) + dt; var f := clampf(float(b.fly_t) / 0.6, 0.0, 1.0)
@@ -427,7 +427,7 @@ func _drop_from(b: Dictionary, at: Vector3) -> void:
 
 func _deliver(b: Dictionary, team: String) -> void:
 	var c = b.by
-	b.from = (m.player.pos + Vector3(0, 1.2, 0)) if c is Player else (b.node as Node3D).position
+	b.from = (m.player.pos + Vector3(0, 1.2 * m.player.size, 0)) if c is Player else (b.node as Node3D).position
 	b.state = "fly"; b.fly_t = 0.0; b.team = team; b.by = null; (b.node as Node3D).visible = true
 	slots[team] = mini(NEED, int(slots[team]) + 1); b.cell = int(slots[team]) - 1
 	Snd.play("toy_mag_in", 1.0, ROBOT[team]); Snd.play("charge", 1.0, ROBOT[team])

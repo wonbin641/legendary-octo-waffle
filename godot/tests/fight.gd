@@ -865,6 +865,7 @@ func _v3_camera() -> void:
 	var rng := RandomNumberGenerator.new(); rng.seed = 1950; var said: Array = []; var n := 0; var walls: Array = []; var wrong: Array = []; var off := 0.0; var past := 0; var tights := 0; var tight_bad: Array = []; var few: Array = []
 	for st: int in [1, 2, 3, 4, 9, 14, 15, 17, 19, 20]:
 		main.command("start %d" % st); _alone(); _third(true); _landed(); var v = main.v3; var pl = main.player; var spots := _spots(rng, 60); var tight := 0
+		var sk: float = pl.shake_k; pl.shake_k = 0.0   # (5-2's giant is about, (다음 버전): his steps shake the picture and nothing else, Player.feel_view, which is not what is measured here)
 		if spots.size() < 60: few.push_back([st, spots.size()])
 		for at: Vector3 in spots:
 			_stand(at, rng.randf_range(-PI, PI), rng.randf_range(-0.75, 0.6)); _alone(); _frames(5); n += 1; var where := [st, at.snapped(Vector3(0.1, 0.1, 0.1)), snappedf(pl.yaw, 0.01), snappedf(pl.pitch, 0.01)]
@@ -884,7 +885,7 @@ func _v3_camera() -> void:
 			var short := t < l - 0.35
 			if short: past += 1
 			if absf(t - (l - 0.35)) > 0.03 and (short != v.miss.is_finite() or (short and v.miss.distance_to(eye + d * t) > 0.02)): wrong.push_back(where)
-		said.push_back([st, tight]); tights += tight
+		said.push_back([st, tight]); tights += tight; pl.shake_k = sk
 	check("3인칭: at 60 places picked at random in each of ten stages, looking any way: the camera behind you (its near corners too) is in no wall, between no cage's bars and under no floor; where there is too little room behind you the picture is your own eye's, and nowhere else",
 		n == 600 and few.is_empty() and walls.is_empty() and tight_bad.is_empty() and tights < 60, [walls.slice(0, 4), tight_bad.slice(0, 4), said, few])
 	check("3인칭: what is under the crosshair there is what your eye is turned to and a shot goes to (within a hundredth of a degree); where something close by stops the shot that the camera sees past, that is known, for the red cross",

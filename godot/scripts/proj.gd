@@ -129,9 +129,9 @@ func toy_nade(from: Vector3, target: Vector3, col: Color, dmg: float, radius: fl
 func toy_blast(c: Vector3, radius: float, dmg: float, col: Array = [0.5, 1.0, 0.4], team := "them") -> void:
 	if fx: fx.explode(c, false, col); fx.sparks(c, 10, [minf(1.0, col[0] + 0.1), 1.0 if col[1] > 0.9 else col[1] + 0.1, minf(1.0, col[2] + 0.1)], 4.0)
 	Snd.play("toy_boom", 1.0, c); enemies.noise(c, 40); Music.blast(c)
-	var body := Vector3(player.pos.x, player.pos.y + 0.9, player.pos.z); var d := c.distance_to(body)
+	var body := Vector3(player.pos.x, player.pos.y + 0.9 * player.size, player.pos.z); var d := c.distance_to(body)
 	player.shake = maxf(player.shake, clampf(0.6 - d * 0.04, 0.0, 0.6))
-	if team == "them" and d < radius + Player.R and not player.out and Phys.line_of_sight(c + Vector3(0, 0.15, 0), Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z)):
+	if team == "them" and d < radius + Player.R and not player.out and Phys.line_of_sight(c + Vector3(0, 0.15, 0), Vector3(player.pos.x, player.pos.y + 1.2 * player.size, player.pos.z)):
 		player.hurt(roundf(dmg * clampf(1.0 - d / (radius + Player.R), 0.25, 1.0)), c, "body")
 	if team == "them" and enemies.tower != null: enemies.tower.blast(c, radius, dmg, 0.0, 0.25)
 	_crates_near(c, radius)
@@ -170,9 +170,9 @@ func blast(c: Vector3, radius: float, dmg: float, hits_enemies: bool) -> void:
 		fx.explode(c, true)
 		if radius > 6.0: fx.explode(c + Vector3(0.8, 0.3, -0.5), true); fx.chunks(c, 10, 0.2, "metal")
 	Snd.play("boom", 1.0, c); enemies.noise(c, 50); Music.blast(c)
-	var body := Vector3(player.pos.x, player.pos.y + 0.9, player.pos.z); var d := c.distance_to(body)
+	var body := Vector3(player.pos.x, player.pos.y + 0.9 * player.size, player.pos.z); var d := c.distance_to(body)
 	player.shake = maxf(player.shake, clampf(0.9 - d * 0.04, 0.0, 0.9)); player.punch(clampf(1.0 - d / 25.0, 0.0, 1.0))   # (and its zoom punch, 1.74.0)
-	if d < radius and Phys.line_of_sight(c, Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z)): player.hurt(dmg * (1.0 - d / radius), c, "body")
+	if d < radius and Phys.line_of_sight(c, Vector3(player.pos.x, player.pos.y + 1.2 * player.size, player.pos.z)): player.hurt(dmg * (1.0 - d / radius), c, "body")
 	if enemies.pal != null: enemies.pal.blast(c, radius, dmg)   # (응애 by you as well, 1.77.0)
 	if enemies.tower != null: enemies.tower.blast(c, radius, dmg)   # (and your giant turret, 1.102.0)
 	if hits_enemies and enemies.robots.mite != null: enemies.robots.mite.blast_spikes(c, radius)   # (4-3: 응애's spike missiles caught in it go down too)
@@ -213,7 +213,7 @@ func _rocket_hit(p: Dictionary, e) -> void:
 	_crates_near(c, p.radius)
 	if tm != null and tm.mode.blast(c, p.radius, p.dmg, p.splash_dmg, "you") and hitmark.is_valid() and e == null: hitmark.call(false, false)   # (the rush's robots and fortresses)
 	# the blast does not spare you either: 35-100% of 500 inside 6 m, nothing through a wall
-	var body := Vector3(player.pos.x, player.pos.y + 0.9, player.pos.z); var pd := c.distance_to(body); var pr: float = p.radius + Player.R
+	var body := Vector3(player.pos.x, player.pos.y + 0.9 * player.size, player.pos.z); var pd := c.distance_to(body); var pr: float = p.radius + Player.R
 	if pd < pr and Phys.line_of_sight(c, body): player.hurt(roundf(p.splash_dmg * (0.35 + 0.65 * (1.0 - pd / pr))), c, "body", true)
 
 func _explode(p: Dictionary) -> void:
@@ -233,7 +233,7 @@ func _explode(p: Dictionary) -> void:
 	enemies.yours = true; enemies.splash(c, p.radius, p.dmg); enemies.yours = false
 	_crates_near(c, p.radius)
 	if tm != null and tm.mode.blast(c, p.radius, p.dmg, p.dmg, "you") and hitmark.is_valid(): hitmark.call(false, false)   # (the rush's robots and fortresses)
-	var d := c.distance_to(Vector3(player.pos.x, player.pos.y + 0.9, player.pos.z))
+	var d := c.distance_to(Vector3(player.pos.x, player.pos.y + 0.9 * player.size, player.pos.z))
 	if d < p.radius and stage == 1: player.hurt(p.dmg * 0.35 * (1.0 - d / p.radius), c, "body", true)
 
 func update(dt: float) -> void:
@@ -284,7 +284,7 @@ func update(dt: float) -> void:
 			var steps := maxi(2, ceili(was.distance_to(now) / 0.3))
 			for s in steps:
 				var q := was.lerp(now, float(s + 1) / steps)
-				var by_you: bool = team == "them" and q.distance_to(Vector3(player.pos.x, player.pos.y + 0.9, player.pos.z)) < 0.8 and not player.out
+				var by_you: bool = team == "them" and q.distance_to(Vector3(player.pos.x, player.pos.y + 0.9 * player.size, player.pos.z)) < 0.8 * player.size + 0.3 * (1.0 - player.size) and not player.out
 				if not by_you and tm != null and p.age > 0.3: by_you = tm.body_near(q, "us" if team == "them" else "them", 0.35)   # (the team modes: by any of the other side)
 				if not by_you and team == "them" and enemies.tower != null: by_you = enemies.tower.takes(q)
 				if by_you or (u > 0.5 and q.y <= Phys.floor_y(q.x, q.z) + 0.05) or (p.age > 0.15 and _meets(q.x, q.y - 0.04, q.z, 0.04, 0.08) != null):
@@ -295,11 +295,11 @@ func update(dt: float) -> void:
 				(p.m as MeshInstance3D).look_at_from_position(now, now - rd, Vector3.UP if absf(rd.y) < 0.99 else Vector3.RIGHT)
 				if fx: fx.glow(now - rd * 0.22, -rd * 1.5, 0.09, 0.09, 0.02, Color(1.0, 0.6, 0.2, 0.95)); fx._bit(now - rd * 0.3, Color(0.85, 0.85, 0.85, 0.45), 0.5, -rd * 0.4 + Vector3(0, 0.3, 0), 0.04, 0.12, 0.0, false, 1.5)
 		elif p.kind == "egren":
-			p.vel.y -= 9.8 * dt; var hy := player.pos.y + 0.9
+			p.vel.y -= 9.8 * dt; var hy := player.pos.y + 0.9 * player.size
 			for s in 3:
 				if dead: break
 				p.pos += p.vel * (dt / 3.0)
-				var near: bool = p.get("team", "them") == "them" and Vector3(p.pos.x - player.pos.x, p.pos.y - hy, p.pos.z - player.pos.z).length() < 0.7
+				var near: bool = p.get("team", "them") == "them" and Vector3(p.pos.x - player.pos.x, p.pos.y - hy, p.pos.z - player.pos.z).length() < 0.7 * player.size + 0.2 * (1.0 - player.size)
 				var hit: bool = p.pos.y <= Phys.floor_y(p.pos.x, p.pos.z) + 0.06 or _meets(p.pos.x, p.pos.y - 0.05, p.pos.z, 0.06, 0.1) != null or near
 				if not hit and enemies.tower != null and p.get("team", "them") == "them" and enemies.tower.takes(p.pos):   # (against your turret's pillar: a round bursts on it, a thrown one drops at its foot)
 					if p.mode == "gl": blast(p.pos, 5.5, 120.0, false); dead = true; break
@@ -334,19 +334,20 @@ func update(dt: float) -> void:
 			if not dead: (p.m as MeshInstance3D).position = p.pos
 		elif p.kind == "bullet":
 			# small steps so fast rounds cannot skip past you between checks
-			var hy0 := player.pos.y + 0.1; var hy1 := player.pos.y + Player.HEIGHT
+			var hy0 := player.pos.y + 0.1 * player.size; var hy1 := player.pos.y + Player.HEIGHT; var slim: bool = player.size < 1.0   # (a body a tenth of the size, Potion, slips between two such steps: then each step's whole way against the line up the middle of it)
 			var steps := maxi(3, ceili((p.vel as Vector3).length() * dt / 0.3))
 			var mine: bool = p.team == "us"
 			var pal: MitePal = enemies.pal if not mine else null   # (응애 at your side takes the enemies' rounds as you do, 1.77.0)
 			var near: Array = tm.bullet_cands(p.pos, p.pos + p.vel * dt, p.team) if tm != null else []   # (stage 5's team modes: the toys of the other side by its way)
 			for s in steps:
-				p.pos += p.vel * (dt / steps)
+				var was: Vector3 = p.pos; p.pos += p.vel * (dt / steps)
 				if not mine:
 					var py := clampf(p.pos.y, hy0, hy1); var dd := Vector3(p.pos.x - player.pos.x, p.pos.y - py, p.pos.z - player.pos.z).length()
-					if dd < 0.4 and not player.out and not p.has("past"):
+					if slim: var cq := Geometry3D.get_closest_points_between_segments(was, p.pos, Vector3(player.pos.x, hy0, player.pos.z), Vector3(player.pos.x, hy1, player.pos.z)); dd = cq[0].distance_to(cq[1]); py = cq[1].y
+					if dd < 0.4 * player.size and not player.out and not p.has("past"):
 						if player.slip(p.src): p["past"] = true; p.whiz = true   # (slipped: it flies on past you)
 						else:
-							player.hurt(p.dmg, p.src, "head" if py - player.pos.y > 1.42 else "body", true); dead = true
+							player.hurt(p.dmg, p.src, "head" if py - player.pos.y > 1.42 * player.size else "body", true); dead = true
 							if p.gun == "shotgun" and on_wet.is_valid(): on_wet.call()
 							break
 					if not p.whiz and dd < 1.5: p.whiz = true; Snd.play("whiz", 1.0, p.pos)
@@ -467,7 +468,7 @@ func _rainbows() -> void:
 		if not t.live and clock - float(h[h.size() - 1][1]) > TRAIL_T:
 			(t.node as MeshInstance3D).queue_free(); rainbows.remove_at(r); continue
 		var head: Vector3 = h[h.size() - 1][0]
-		_draw_rainbow(t, cam.global_position if cam else (player.pos + Vector3(0, 1.6, 0) if player else head + Vector3.UP))
+		_draw_rainbow(t, cam.global_position if cam else (player.pos + Vector3(0, 1.6 * player.size, 0) if player else head + Vector3.UP))
 
 func _draw_rainbow(t: Dictionary, eye: Vector3) -> void:
 	var im: ImmediateMesh = (t.node as MeshInstance3D).mesh; im.clear_surfaces()

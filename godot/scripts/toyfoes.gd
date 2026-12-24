@@ -263,7 +263,7 @@ func _share(e: Enemies.Foe) -> float:
 
 func _shoot(e: Enemies.Foe, speed: float, dmg: float, spread: float, snd: String) -> void:
 	var mz := en.muzzle_of(e); var d := mz.distance_to(player.pos)
-	var aim := Vector3(player.pos.x + player.vel.x * d / (speed * 1.3), player.pos.y + 1.25, player.pos.z + player.vel.z * d / (speed * 1.3))
+	var aim := Vector3(player.pos.x + player.vel.x * d / (speed * 1.3), player.pos.y + 1.25 * player.size, player.pos.z + player.vel.z * d / (speed * 1.3))
 	proj.bullet(mz, aim, speed, dmg * e.dmg_mul, spread, "them", "blaster" if e.type == "rc" else ""); Snd.play(snd, 1.0, mz); e.k.reveal = 1.5
 	if e.type == "soldier" or e.type == "rc": flash(mz)
 ## a plastic soldier's shot, and a wind-up robot's: a green flash at the muzzle (the film's)
@@ -354,7 +354,7 @@ func _soldier(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: flo
 	var hid := camo(e); k.blink = float(k.get("blink", 0.0)) + dt if hid else 0.0
 	_fade(e, CAMO_ALPHA if (hid and fmod(float(k.blink), 2.0 * CAMO_BLINK) < CAMO_BLINK) else 1.0, dt)
 	# kneeling to fire once he has seen you and keeps still; at port arms on his base before (the hit spheres go down with him: _pose)
-	_walk(e, sp, dt, e.alert and float(k.move_t) <= 0.0 and float(k.throw_t) < 0.0, Vector3(player.pos.x, player.pos.y + 1.25, player.pos.z))
+	_walk(e, sp, dt, e.alert and float(k.move_t) <= 0.0 and float(k.throw_t) < 0.0, Vector3(player.pos.x, player.pos.y + 1.25 * player.size, player.pos.z))
 
 ## a grenade: he winds up, throws it at you over the top of his arc (ToyArt.RELEASE), and follows through
 func _throw(e: Enemies.Foe) -> void:
@@ -525,7 +525,7 @@ static func cast_all(n: Node, on: bool) -> void:
 # ---------------- action figures ----------------
 func _figure(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float) -> void:
 	var k := e.k; var T := e.T; var grounded := e.pos.y <= Phys.ground_at(e.pos.x, e.pos.y, e.pos.z, e.R) + 0.02
-	var at := Vector3(player.pos.x, player.pos.y + 1.25, player.pos.z)
+	var at := Vector3(player.pos.x, player.pos.y + 1.25 * player.size, player.pos.z)
 	if not e.alert: k.air = not grounded; _walk(e, 0.0, dt, false); en._ground_move(e, 0.0, 0.0, dt); return
 	var f := to / dist; var smg: bool = str(k.fig.role) == "smg"; var above := player.pos.y - e.pos.y
 	var near := 5.0 if not smg else 9.0; var fwd := 1.0 if dist > near + 3.0 else (-0.6 if dist < near - 2.0 else 0.0)
@@ -565,7 +565,7 @@ func _figure(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: floa
 			e.fire_t -= dt * share(e)
 			if e.fire_t <= 0.0:
 				e.fire_t = rnd(1.6, 2.2); var mz := en.muzzle_of(e)
-				for i in 6: proj.bullet(mz, Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z), 70.0, 6.0 * e.dmg_mul, 0.9 + dist * 0.05, "them", "shotgun")   # (its pump water gun)
+				for i in 6: proj.bullet(mz, Vector3(player.pos.x, player.pos.y + 1.2 * player.size, player.pos.z), 70.0, 6.0 * e.dmg_mul, 0.9 + dist * 0.05, "them", "shotgun")   # (its pump water gun)
 				Snd.play("toy_shot_shotgun", 1.0, mz); k.reveal = 1.5; fig_shot(e)
 
 # ---------------- an action figure's body and its poses (FigureArt: 1.62.0) ----------------
@@ -824,8 +824,8 @@ func rc_burst(e: Enemies.Foe) -> void:
 	var team := str(e.k.get("team", "them"))
 	if tm != null and e.k.has("team"): tm.blast_units(c, SPARK_R, SPARK_DMG, team)
 	if team != "them": return
-	var d := c.distance_to(Vector3(player.pos.x, player.pos.y + 0.9, player.pos.z))
-	if d < SPARK_R and Phys.line_of_sight(c, Vector3(player.pos.x, player.pos.y + 1.0, player.pos.z)): player.hurt(SPARK_DMG * (1.0 - 0.5 * d / SPARK_R), c, "body")
+	var d := c.distance_to(Vector3(player.pos.x, player.pos.y + 0.9 * player.size, player.pos.z))
+	if d < SPARK_R and Phys.line_of_sight(c, Vector3(player.pos.x, player.pos.y + 1.0 * player.size, player.pos.z)): player.hurt(SPARK_DMG * (1.0 - 0.5 * d / SPARK_R), c, "body")
 	if en.tower != null and not (player is HeroTower.Stand): en.tower.blast(c, SPARK_R, SPARK_DMG, 0.0, 0.5)   # (your giant turret, 1.102.0; in the turn of one that goes for it, what was hurt just now was that)
 
 # ---------------- a wind-up robot over its treads (ToyBot: the owner's film) ----------------
@@ -948,7 +948,7 @@ func _bot_pose(e: Enemies.Foe, act: String, dt: float) -> void:
 
 ## how far up its blaster points at you (radians; in the team modes at whom or what it aims)
 func _bot_pitch(e: Enemies.Foe) -> float:
-	var mz := en.muzzle_of(e); var at := Vector3(player.pos.x, player.pos.y + 1.25, player.pos.z)
+	var mz := en.muzzle_of(e); var at := Vector3(player.pos.x, player.pos.y + 1.25 * player.size, player.pos.z)
 	if tm != null and e.k.has("team") and e.k.get("aim_pt") != null: at = e.k.aim_pt
 	var d := at - mz
 	return clampf(atan2(d.y, maxf(Vector2(d.x, d.z).length(), 0.1)), -0.6, 0.9)

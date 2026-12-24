@@ -248,7 +248,7 @@ static func thud(at: Vector3, k: float, r := 14.0) -> void:
 	var p := tf.player; var d := p.pos.distance_to(at)
 	if d < r: p.shake = maxf(p.shake, k * (1.0 - d / r))
 ## where you are, for a shot: your chest
-static func you() -> Vector3: return tf.player.pos + Vector3(0.0, 1.25, 0.0)
+static func you() -> Vector3: return tf.player.pos + Vector3(0.0, 1.25 * tf.player.size, 0.0)
 ## on the floor: its walk (and its knockback) with the room's steps and gravity, and the knockback fading
 static func ground(e: Enemies.Foe, vx: float, vz: float, dt: float) -> bool:
 	var blocked := tf.en._ground_move(e, vx + e.vel.x, vz + e.vel.z, dt); e.vel *= exp(-dt * 6.0)

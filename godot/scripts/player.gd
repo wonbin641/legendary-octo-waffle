@@ -7,9 +7,19 @@ var pos := Vector3(0, 0, 4)
 var vel := Vector3.ZERO
 var yaw := 0.0
 var pitch := 0.0
-const HEIGHT := 1.7
-const EYE := 1.62
-const R := 0.36
+const HEIGHT0 := 1.7   # a body of the full size: how high, where its eyes are, how wide (half)
+const EYE0 := 1.62
+const R0 := 0.36
+## yours as it is now: those three times your size (작아지는 약, Potion: a tenth of them). Everything that meets your body asks these.
+## size is each one's own: your giant turret's Stand keeps the full one, and is met with it (wear: HeroTower.lure)
+static var HEIGHT := HEIGHT0
+static var EYE := EYE0
+static var R := R0
+var size := 1.0
+static func wear(k: float) -> void: HEIGHT = HEIGHT0 * k; EYE = EYE0 * k; R = R0 * k
+func set_size(k: float) -> void: size = k; wear(k); eye = EYE
+## how far under a line your feet hang as you slide down it
+func hang() -> float: return 1.9 * size
 var grounded := true
 var speed_xz := 0.0
 var sprinting := false
@@ -72,7 +82,7 @@ var feel_v := Vector3.ZERO; var _feel_due := false
 func feel_view(cam: Camera3D) -> void:
 	if not _feel_due or cam == null: return
 	_feel_due = false
-	cam.position += Vector3(cos(yaw) * feel_v.y, feel_v.x, -sin(yaw) * feel_v.y) * steady
+	cam.position += Vector3(cos(yaw) * feel_v.y, feel_v.x, -sin(yaw) * feel_v.y) * steady * size
 	if steady >= 1.0: cam.rotation.z += feel_v.z   # (not through the elf's scope: the way it looks is kept finer than a rotation read back would leave it, _turn)
 
 ## the camera turned: as its rotation, or, through the elf's scope, worked out in full (FarScope.turned)
@@ -99,7 +109,7 @@ var no_sprint := false # aiming, shooting or reloading: no running
 var hp := 1000.0
 const MAX_HP := 1000.0
 var max_hp := MAX_HP    # (a realm battle: your people's health)
-var eye := EYE          # (and its height)
+var eye := EYE0         # (and its height)
 var realm := false      # in a realm battle: the fight there does its own sums; no jetpack, helmet or vest
 var air_max := 0        # jumps you may take in the air (an elf: one)
 var air_n := 0
@@ -337,9 +347,10 @@ func update(dt: float, cam: Camera3D, time: float) -> void:
 		vel.y -= 19.0 * dt * grav_k   # (4-3: the gravity coming back softly after the hall floated)
 		if dash_k >= 0.0: vel.y = dash_v.y * dash_k
 		if chute and vel.y < -7.0: vel.y = -7.0   # the parachute holds the fall
-	pos = Phys.move_xz(pos, vel.x * dt, vel.z * dt, R, HEIGHT, 0.5 if grounded else 0.2)[0]
+	var face := _walk(vel.x * dt, vel.z * dt, 0.5 if grounded else 0.2, dt)
 	pos.x = clampf(pos.x, -Phys.HALF + R, Phys.HALF - R); pos.z = clampf(pos.z, -Phys.HALF + R, Phys.HALF - R)
 	var gy := Phys.ground_at(pos.x, pos.y, pos.z, R)
+	if face: gy = maxf(gy, pos.y); vel.y = 0.0   # (small, on your way up what you step onto: it holds you)
 	pos.y += vel.y * dt
 	if vel.y > 0.0:
 		var c := Phys.ceil_at(pos.x, pos.y - vel.y * dt, pos.z, R, HEIGHT)
@@ -368,12 +379,68 @@ func update(dt: float, cam: Camera3D, time: float) -> void:
 	if cam == null: return
 	var bob := absf(sin(step_phase)) * 0.045 * clampf(speed_xz / 6.0, 0.0, 1.3) * (1.0 - ads * 0.7) if grounded else 0.0
 	var sh := shake; shake *= exp(-dt * 7)
-	cam.position = Vector3(pos.x, pos.y + (0.45 if out else eye) - (bob + land_dip) * steady, pos.z)   # (down: the view lies on the floor)
+	cam.position = Vector3(pos.x, _under(pos.y + (0.45 * size if out else eye) - (bob + land_dip) * steady * size), pos.z)   # (down: the view lies on the floor)
 	var sw := clampf(stun_t, 0.0, 1.0) if stunned else 0.0   # knocked out: the view sags and swims
 	randf_range(-1, 1); randf_range(-1, 1)   # (the shake's two numbers, drawn each frame until 1.74.0: still drawn, the fights' random numbers as they were)
 	feel_v = feel(dt, time, sh); _feel_due = true
 	_turn(cam, pitch + recoil_pitch * 0.5 + sin(time * 2.3) * 0.07 * sw - 0.12 * sw, yaw + sin(time * 1.7) * 0.05 * sw,
 		sin(step_phase * 0.5) * 0.004 * clampf(speed_xz / 6.0, 0.0, 1.0) + sin(time * 3.1) * 0.09 * sw)
+
+# ---- a small body (작아지는 약: Potion) ----
+## what you step over without more ado, small; how fast you go up the face of what is higher (m/s)
+const TOE := 0.06
+const CLIMB := 9.0
+## your legs' way (dx, dz), over what is no higher than step_h. Small you get onto all you would get onto at your full size, or
+## half the stairs of the game would be walls to you; but up its face, a few hundredths of a second, not in one go three times
+## your own height through the air. true: on that way up
+func _walk(dx: float, dz: float, step_h: float, dt: float) -> bool:
+	if size >= 1.0: pos = Phys.move_xz(pos, dx, dz, R, HEIGHT, step_h)[0]; return false
+	var up := CLIMB * dt; var face := false
+	for n in 4:
+		var was := pos; var q := Phys.move_xz(pos, dx, dz, R, HEIGHT, minf(step_h, TOE)); pos = q[0]
+		if not q[1] or vel.y > 0.0: break
+		dx -= pos.x - was.x; dz -= pos.z - was.z
+		var top := _lip(dx, dz, step_h)
+		if top == INF: break
+		var h := top + 0.001 - pos.y; face = true
+		pos.y += minf(h, up); up -= h
+		if up <= 0.0: break
+	return face
+## the top of what stops you that way, if your legs get you onto it and there is room for you up there (or INF)
+func _lip(dx: float, dz: float, step_h: float) -> float:
+	for axis in 2:
+		var d := dx if axis == 0 else dz
+		if absf(d) < 1e-5: continue
+		var x := pos.x + (signf(d) * 0.012 if axis == 0 else 0.0); var z := pos.z + (signf(d) * 0.012 if axis == 1 else 0.0); var top := -INF
+		for n in 4:   # (a sill before a step, a book on a book)
+			var b := Phys.collide_at(x, pos.y if top == -INF else top + 0.002, z, R, HEIGHT)
+			if b == null: break
+			top = b.maxy if b.maxy - pos.y <= step_h else INF
+			if top == INF: break
+		if absf(top) != INF and Phys.ceil_at(pos.x, pos.y, pos.z, R, HEIGHT) >= top + HEIGHT: return top
+	return INF
+## where your view may be at the highest: small, there may be a ceiling a finger's breadth over your eyes
+func _under(y: float) -> float: return y if size >= 1.0 else minf(y, Phys.ceil_at(pos.x, pos.y, pos.z, R, HEIGHT) - 0.017)
+## where your body would stand if it grew from what it is to k where it is: pushed off what is beside it as it widens, up onto
+## what is low, never through anything (or Vector3.INF: no room for it here)
+func room(k: float) -> Vector3:
+	var n := maxi(1, ceili((k - size) * R0 / 0.03)); var p := pos; var low := HEIGHT
+	for i in range(1, n + 1):
+		var s := lerpf(size, k, float(i) / n); var r := R0 * s; var h := HEIGHT0 * s; var free := false
+		for j in 6:
+			var b := Phys.collide_at(p.x, p.y, p.z, r, h)
+			if b == null: free = true; break
+			var l := p.x + r - b.minx; var g := b.maxx - p.x + r; var u := p.z + r - b.minz; var o := b.maxz - p.z + r; var m := minf(minf(l, g), minf(u, o))
+			if m <= 0.12:
+				if m == l: p.x -= l + 0.001
+				elif m == g: p.x += g + 0.001
+				elif m == u: p.z -= u + 0.001
+				else: p.z += o + 0.001
+			elif b.maxy - p.y <= 0.5 and b.miny < p.y + low: p.y = b.maxy + 0.001
+			else: break
+		if not free: return Vector3.INF
+		low = h
+	return p if absf(p.x) <= Phys.HALF - R0 * k and absf(p.z) <= Phys.HALF - R0 * k else Vector3.INF
 
 ## floating (4-3 without gravity): moved only by your guns' kick (push) and by kicking off what you touch, drifting on, a little
 ## slowed by the hall's air; each way on its own, softly bouncing off what it meets. With the jetpack lit (1.57.0) it flies you
@@ -413,7 +480,7 @@ func _float(dt: float, cam: Camera3D, time: float) -> void:
 	invuln = maxf(0.0, invuln - dt); since_hurt += dt; _ward_step(dt)
 	if cam == null: return
 	var sh := shake; shake *= exp(-dt * 7)
-	cam.position = Vector3(pos.x, pos.y + eye, pos.z)
+	cam.position = Vector3(pos.x, _under(pos.y + eye), pos.z)
 	randf_range(-1, 1); randf_range(-1, 1)   # (as update's)
 	feel_v = feel(dt, time, sh); _feel_due = true
 	_turn(cam, pitch + recoil_pitch * 0.5, yaw, sin(time * 0.7) * 0.012)

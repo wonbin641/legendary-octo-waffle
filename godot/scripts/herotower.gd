@@ -270,8 +270,10 @@ func lure(e: Enemies.Foe, eye: Vector3, your_eye: Vector3, dt: float) -> bool:
 	if m > h: d *= h / m
 	stand.pos = Vector3(c.x + d.x, c.y, c.z + d.y); stand.vel = Vector3.ZERO; stand.hp = Player.MAX_HP; stand.invuln = 0.0; stand.toss_on = false; stand.held = false; stand.grounded = true; stand.out = false; stand.shake = 0.0; stand.fear_t = 0.0; stand.stun_t = 0.0; stand.yaw = 0.0
 	en.player = stand; en.animals.player = stand; en.robots.player = stand; en.toys.player = stand; Phys.flow_off = true
+	if you.size != 1.0: Player.wear(1.0)   # (you may be a tenth of your size meanwhile: he is not after that body now)
 	return true
 func back() -> void:
+	if you.size != 1.0: Player.wear(you.size)
 	en.player = you; en.animals.player = you; en.robots.player = you; en.toys.player = you; Phys.flow_off = false
 
 ## who never goes for it: the great ones (응애's machines, the giant gorilla, the 4-2 queen and her escort, 5-1's cooker, 5-3's matryoshka), beasts with

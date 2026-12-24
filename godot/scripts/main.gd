@@ -34,6 +34,7 @@ var needle: Node3D; var needle_arm: Node3D; var needle_syr: Node3D; var needle_j
 var gm_models: GunModels
 var jet_puff_t := 0.0
 var cut: Cut   # the cutscenes: in by helicopter, out by helicopter, the lab, the ship, the look behind a sealed door
+var potion_art: PotionArt = null   # (작아지는 약 and 돌아오는 약 in your hands, made with the first stage you have them in, (다음 버전))
 var view: Node3D; var view_lens: Node3D; var gun_models := {}; var flash: MeshInstance3D; var flash_light: OmniLight3D
 var gun_smoke: GunSmoke   # the smoke about the gun in your hands (the machine gun's), in its lens
 var hud: Control; var touch_ui: Control; var fps_label: Label
@@ -109,6 +110,7 @@ func _ready() -> void:
 	game.banner = banner; game.feed = feed; game.on_result = _on_result; game.on_down = _on_down; game.on_revive = _revived
 	game.pal_how = func() -> String: return "일시정지 메뉴에서" if look_mode == "touch" else press_by("pal")   # (응애's mind, 1.85.0)
 	game.turret_how = func() -> String: return "포탑 버튼으로" if look_mode == "touch" else press_by("turret")   # (거대 룬 포탑, HeroTower, 1.102.0)
+	game.potion_how = func() -> String: return "약 버튼으로" if look_mode == "touch" else press_by("potion")   # (작아지는 약, Potion, (다음 버전))
 	game.on_reward = func(id: String) -> void: reward.start(id, hud.size)
 	game.on_spoils = func(list: Array, rank: String, diff: String) -> void: reward.start_spoils(list, rank, diff, hud.size)
 	game.on_card = _card_cut
@@ -125,9 +127,11 @@ func _ready() -> void:
 	player.on_resist = func(what: String) -> void:   # (...and what would have taken hold of you, and does not)
 		if hudd.resist(what): Snd.play("rd_immune", 0.35, null, true)
 	player.on_step = func() -> void:
-		if not v3.steps(): step_sound()   # (from behind, each of the hero's own feet sounds as it comes down: View3, 1.95.0)
+		if not v3.steps() and player.size >= 1.0: step_sound()   # (from behind, each of the hero's own feet sounds as it comes down: View3, 1.95.0)
 	player.on_print = func() -> void:   # (1.85.0, the owner's: your boot prints in stage 1's snow, BootPrints)
-		if world.prints != null and not v3.steps(): world.prints.step(player.pos, player.yaw)
+		if player.size < 1.0:
+			if not v3.steps(): step_sound()   # (small, twice as many steps to the way; and too light for prints: Potion, (다음 버전))
+		elif world.prints != null and not v3.steps(): world.prints.step(player.pos, player.yaw)
 	proj.on_wet = func() -> void: hudd.toy.splash()
 	player.on_sneeze = func() -> void: hudd.toy.sneeze()   # (1.101.0: 5-1's pepper)
 	player.say = func(t: String) -> void: feed(t, 0)
@@ -347,7 +351,7 @@ static func sway_next(sw: Vector2, d: Vector2, dt: float) -> Vector2:
 
 func _pose_gun(dt: float) -> void:
 	var W := guns.w(); var a := guns.ads * guns.ads * (3.0 - 2.0 * guns.ads); var d: Array = GUN_SHAPE.get(guns.cur, [0.5, 0.07, 0.05])   # (the toy room's own flamethrower has no plain shape: a toy's length is set below)
-	var toy := Store.is_toy(game.stage); var shown: bool = not guns.scoped() and not guns.none and not player.out
+	var toy := Store.is_toy(game.stage); var shown: bool = not guns.scoped() and not guns.none and not player.out and not (potion_art != null and potion_art.busy())
 	var lzg: bool = not toy and guns.cur == "laser"   # 응애's laser pointer rifle (1.54.0): modelled in full by its own art and posed as the toys are
 	var art := toy or lzg; var am: Node3D = (toy_models.get(guns.cur) if toy else gun_models.get("laser")) if art else null
 	if carry_view != null: carry_view.visible = game.tm != null and game.tm.key == "rush" and game.tm.mode.carry != null and not player.out   # the battery under your arm
@@ -418,6 +422,7 @@ func _pose_gun(dt: float) -> void:
 		needle_syr.position = Vector3(0.135 - stab * 0.03, -0.1 - dn - stab * 0.022, -0.47); needle_syr.rotation = Vector3(0.1, 0.35, -0.62)
 		needle_juice.scale.x = maxf(0.04, 1.0 - push); needle_juice.position.x = 0.002 - push * 0.058
 	else: needle.visible = false
+	if potion_art != null and game.potion != null: var pd := potion_art.low(); pos.y -= pd * 0.34; rot.x -= pd * 0.7   # (작아지는 약: the gun down the same way, out of sight meanwhile, (다음 버전))
 	if inspect: pos = Vector3(0.02, -0.03, -0.62 - d[0] * 0.25); rot = Vector3(0.18, 1.15, 0.0)   # held out to look at
 	var GM: Dictionary = gm_models.models.get(guns.cur, {})   # (none for the toy room's flamethrower: it is a toy only)
 	if GM.get("tip") != null: gm_models.load_rocket(guns.cur, (1.0 - guns.reload_t / W.reload) if guns.reload_t > 0.0 else -1.0, guns.st().mag > 0)   # the rocket in its tube while one is loaded; the next one pushed in as you reload
@@ -448,10 +453,11 @@ func _pose_gun(dt: float) -> void:
 	gun_smoke.step(dt)
 	flash.visible = guns.flash_t > 0.0 and (guns.ads < 0.5 or fp < 0.5) and not art and not GM.has("flash_art"); flash.position = Vector3(0, 0, -d[0] - 0.05) if art else Vector3(0, GunModels.MUZZLE[guns.cur][1], GM.flash_z)
 	var fe: float = float(W.get("flash", 3.0)) * flash_k   # (each gun's own, as the browser game's: the pistol's 2.2 to the shotgun's 3.6, 1.74.0; 3.0 for all till then. Read off the gun in hand, the toy room's own flamethrower too: looked up in the eight's list it was an error each frame that stopped the posing here, so its fire went off from where the last gun's had and lit nothing, 1.76.1)
-	flash_light.light_energy = ((fe * (GM.flash_art as MuzzleFlash).light() if GM.has("flash_art") else fe) if not art else 0.0) if guns.flash_t > 0.0 else flash_light.light_energy * exp(-dt * 30)
+	flash_light.light_energy = ((fe * (GM.flash_art as MuzzleFlash).light() if GM.has("flash_art") else fe) * player.size if not art else 0.0) if guns.flash_t > 0.0 else flash_light.light_energy * exp(-dt * 30)
 	if guns.flash_t > 0.0 and not art: flash_light.light_color = Color(1, 0.8, 0.5)   # (a gun's own flash: warm)
 	var own_muz: bool = not art and (GM.has("flash_art") or (fp < 0.5 and not GM.is_empty())) and game.rm == null   # (the machine gun: its flash lights what is ahead of its muzzle, not the gun from your eye; its tracers start at its muzzle. From behind every gun's do)
 	flash_light.position = view_lens.transform * (view.transform * Vector3(0, GunModels.MUZZLE[guns.cur][1], GM.flash_z - 0.12)) if own_muz else Vector3.ZERO
+	if potion_art != null and potion_art.light > 0.0: flash_light.light_color = PotionArt.BLUE_UI if potion_art.fx.blue else PotionArt.GOLD_UI; flash_light.light_energy = potion_art.light * lerpf(0.5, 1.5, v3.k) * player.size; flash_light.position = Vector3(0, -0.5 * player.size, 0.25 * player.size)
 	guns.muzzle_at = cam.global_transform * (view_lens.transform * (view.transform * Vector3(0, GunModels.MUZZLE[guns.cur][1], GM.flash_z))) if own_muz else Vector3.INF
 	if toy and guns.cur == "gl" and shown and not guns.melee_on: guns.muzzle_at = SlingArt.shot_from(cam.global_position, (toy_models.gl as Node3D).global_transform)   # (the slingshot's ball is seen to go off between its fork's heads)
 	if bottle: guns.muzzle_at = BottleArt.shot_from(cam.global_position, (toy_models.rocket as Node3D).global_transform)   # (the bottle launcher's rocket out of its muzzle)
@@ -484,7 +490,7 @@ func _pose_gun(dt: float) -> void:
 	var lit: float = float(toy_pose.get("light", 0.0)) if bottle or torch or cap or lz else 0.0   # the flint's sparks, the fuse, the motor's fire, the flamethrower's, the cap's: an orange light where it is (the laser rifle's burst: green)
 	# (its own colour as it dies away too, until a gun's flash: the laser rifle's light went orange as it faded, between its shots)
 	if lit > 0.0: flash_light.light_color = TorchArt.LIGHT_COL if torch else CapArt.LIGHT_COL if cap else LaserArt.LIGHT_COL if lz else BottleArt.LIGHT_COL
-	if lit > 0.0: flash_light.light_energy = lit; flash_light.position = view_lens.transform * (view.transform * (toy_pose.light_at as Vector3))
+	if lit > 0.0: flash_light.light_energy = lit * player.size; flash_light.position = view_lens.transform * (view.transform * (toy_pose.light_at as Vector3))
 	var heat: Dictionary = guns.wstate.lmg  # the machine gun goes red as it heats
 	var hk: float = (0.9 + 0.1 * sin(time * 18.0)) if heat.hot else pow(heat.heat, 1.6)
 	if absf(hk - heat_k) > 0.004: heat_k = hk; gm_models.heat("lmg", hk)
@@ -634,7 +640,7 @@ static func zoom_buttons_for(s: Vector2, ins: Array) -> Dictionary:   # (one ove
 	return {"zin": [Vector2(x, s.y / 2.0 - off), 24.0, "+"], "zout": [Vector2(x, s.y / 2.0 + off), 24.0, "-"]}
 func _touch_buttons_all() -> Dictionary:
 	var tw: HeroTower = enemies.turret if game.rm == null else null
-	var b := touch_buttons_for(hud.size, safe_in, player.jet_on, game.rm != null, game.rm != null and game.rm.mode is ModeRaid and (game.rm.mode as ModeRaid).watching(), guns.throws.on, tw != null)
+	var b := touch_buttons_for(hud.size, safe_in, player.jet_on, game.rm != null, game.rm != null and game.rm.mode is ModeRaid and (game.rm.mode as ModeRaid).watching(), guns.throws.on, tw != null, game.potion != null)
 	if tw != null and tw.within(): b.melee[2] = "망치"   # (before your own giant turret the jab is the rune hammer, 1.102.0)
 	if guns.throws.on:   # (stage 5's things to throw: how many of each you have)
 		for k: String in Throws.KINDS: b[k][2] = "%s %d" % [Throws.NAME[k], int(guns.throws.left[k])]
@@ -644,7 +650,7 @@ func _touch_buttons_all() -> Dictionary:
 		for it: Array in [["skill", 1, "이동기"], ["bomb", 2, "폭탄"], ["swap", 4, "튕기기"], ["ult", 5, "비기"]]:
 			if float(q[it[1]][2]) < 1.0 or it[0] == "ult": b[it[0]][2] = str(it[2]) + " " + str(q[it[1]][3])
 	return b
-static func touch_buttons_for(s: Vector2, ins: Array, jet: bool, realm := false, party := false, throws := false, turret := false) -> Dictionary:
+static func touch_buttons_for(s: Vector2, ins: Array, jet: bool, realm := false, party := false, throws := false, turret := false, potion := false) -> Dictionary:
 	var short := s.y <= 340.0
 	var at := func(right: float, bottom: float, d: float) -> Vector2: return Vector2(s.x - right - ins[2] - d / 2.0, s.y - bottom - ins[3] - d / 2.0)
 	var b := {}
@@ -665,6 +671,8 @@ static func touch_buttons_for(s: Vector2, ins: Array, jet: bool, realm := false,
 		else: b.merge({"snap": [at.call(198, 170, 54), 27.0, "콩알탄"], "soda": [at.call(198, 100, 54), 27.0, "캔폭탄"], "chalk": [at.call(198, 30, 54), 27.0, "지우개"]})
 	if turret:   # 거대 룬 포탑, once yours (1.102.0, HeroTower): at the top of the next column, where stage 6 has the ultimate; clear of the jetpack's way down under it
 		b["turret"] = [at.call(244 if throws else 180, 160, 50), 25.0, "포탑"] if short else [at.call(268 if throws else 198, 170, 54), 27.0, "포탑"]
+	if potion:   # 작아지는 약 and 돌아오는 약, once yours ((다음 버전), Potion): at the foot of the same column, under the jetpack's way down
+		b["potion"] = [at.call(236 if throws else 180, 28, 50), 25.0, "약"] if short else [at.call(268 if throws else 198, 30, 54), 27.0, "약"]
 	return b
 
 ## the pill buttons low in the middle: the antidote (while infected or poisoned), getting on or the hall's key, getting off.
@@ -713,6 +721,7 @@ func _draw_touch() -> void:
 			elif gun_face and k == "reload": _reload_face(b[0], rad, b[2])
 			elif gun_face and k == "swap": _two_line(b[0], rad, Custom.weapon(guns.pending if guns.pending != null else guns.cur).short, b[2])   # (the gun in your hands over its name)
 			elif k == "turret": _turret_face(b[0], rad, b[2])
+			elif k == "potion": _potion_face(b[0], rad)
 			elif k == "zin" or k == "zout":   # (the elf's scope: ＋ and －, drawn)
 				for w: Array in [[6.0, Color(NIGHT, 0.85)], [3.0, INK]]:
 					touch_ui.draw_line(b[0] - Vector2(9, 0), b[0] + Vector2(9, 0), w[1], w[0])
@@ -764,6 +773,16 @@ func _turret_face(c: Vector2, r: float, name: String) -> void:
 	var full := tw.ready(); touch_ui.draw_arc(c, r - 3.0, -PI / 2.0, -PI / 2.0 + TAU * clampf(tw.share(), 0.0, 1.0), 40, SODIUM if full else (Hud.WARD if tw.up() else Color(INK, 0.75)), 3.0)
 	if full: touch_ui.draw_arc(c, r + 2.5, 0, TAU, 40, Color(SODIUM, 0.6 + 0.3 * sin(time * 6.0)), 2.0)
 	_two_line(c, r, "준비" if full else ("%d초" % ceili(tw.left) if tw.up() else "%d%%" % tw.pct()), name, SODIUM if full else INK, 13)
+## the potions' button ((다음 버전), Potion): the bottle it would be now, the blue flask or (small) the gold bottle, over what it
+## does; drinking and changing, the seconds yet to go inside a ring that fills
+func _potion_face(c: Vector2, r: float) -> void:
+	var p: Potion = game.potion
+	if p == null: return
+	var blue: bool = p.to_small if p.on else not p.small(); var col := PotionArt.BLUE_UI if blue else PotionArt.GOLD_UI
+	if p.on:
+		touch_ui.draw_arc(c, r - 3.0, -PI / 2.0, -PI / 2.0 + TAU * clampf(p.t / Potion.T, 0.0, 1.0), 40, col, 3.0)
+		_two_line(c, r, "%d초" % ceili(Potion.T - p.t), "작아짐" if blue else "커짐", col, 13); return
+	PotionArt.icon(touch_ui, c + Vector2(0, -6), 15.0, blue); _tlabel(c + Vector2(-r, 17), "작아지기" if blue else "돌아오기", r * 2.0, 10)
 ## the reload button's face: the rounds in reserve over its name (∞: the pistol's never run out); reloading, an arc goes round as
 ## the reload does; the magazine nearly empty with rounds to put in, an amber ring asks for it
 func _reload_face(c: Vector2, r: float, name: String) -> void:
@@ -800,7 +819,9 @@ func to_menu(screen := "menu") -> void:
 	if not game.ended and game.stats.time > 0.0: game.forfeit()
 	game.return_rentals(); Store.money_lock = null; Store.ivory_lock = null; Store.own_lock = null
 	if Store.align(): Store.persist(); apply_settings()   # (a mode the account brought while a stage was on: its progress now, 1.70.0)
+	if game.potion != null: game.potion.leave()   # (your full size again, (다음 버전))
 	enemies.clear(); proj.clear(); loot.clear(); fx.clear(); player.jet_end()
+	if potion_art != null: potion_art.hide_all()   # (the bottles you put down, (다음 버전))
 	if world.prints != null: world.prints.reset(world.prints.on)   # (the stage's boot prints gone with it, 1.85.0)
 	# the 초기화면 before the crane in the yard of stage 1 (1.75.0): the world built again where a stage played since has left another
 	if screen == "title" and world.built != 1: world.build_stage(1)
@@ -822,6 +843,7 @@ func title_view(T: Vector3) -> Transform3D:
 
 func enter_play(intro := false) -> void:
 	v3.ready_body(); v3.begin()
+	if potion_art != null: potion_art.hide_all()
 	for gid in Weapons.ORDER: gm_models.show_hands(gid, true)
 	FarArt.laser_hands(gun_models.laser, true)
 	if cu_light != null: cu_light.visible = false
@@ -844,6 +866,7 @@ func _go_play() -> void:
 	if world.lab != null: hint(start_hint(world.lab.seq), 3.5)
 	elif look_mode == "drag": hint("마우스 이동으로 조준 · Q/E로 회전 · M 키로 지도", 3.5)
 	elif not seen("map"): map_tip()   # (the map's hint until you have opened it once, 1.74.0: every stage's start till then)
+	elif game.potion != null and not seen("potion"): hint("작아지는 약을 쓸 수 있습니다 · " + str(game.potion_how.call()) + " 마시면 5초 뒤 키가 10분의 1로", 5.0)   # (every stage's start until you have drunk one, (다음 버전))
 	elif not seen("view") and look_mode == "lock" and not pad_on: mark_seen("view"); hint("H 키로 3인칭 시점으로 바꿀 수 있습니다", 4.0)   # (said once, 1.95.0)
 
 ## 1인칭 and 3인칭 changed over (1.95.0, the owner's: "3인칭으로도 바꿀수있게하고"): H in a fight; the settings, the pause menu and
@@ -1019,7 +1042,7 @@ func _revived() -> void:
 func _fallen_step(dt: float) -> void:
 	time += dt; fx.update(dt); enemies.update_dying(dt); world.update_world(dt, time, player.pos.x, player.pos.z); v3.fallen(dt)
 	var k := 1.0 - exp(-dt * 3.0)
-	cam.position.y = lerpf(cam.position.y, player.pos.y + 0.4, k); cam.rotation.z = lerpf(cam.rotation.z, 0.5, k)
+	cam.position.y = lerpf(cam.position.y, player.pos.y + 0.4 * player.size, k); cam.rotation.z = lerpf(cam.rotation.z, 0.5, k)
 
 func _show_result(kind: String) -> void:
 	_set_state("gameover"); ui.in_stage = false; ui.show_result(kind); cut.fade_to = 0.0
@@ -1175,6 +1198,7 @@ func _unhandled_input(e: InputEvent) -> void:
 				"flask": game.throw_flask()
 				"snap", "soda", "chalk": guns.throw_start(hit)
 				"turret": if enemies.turret != null: enemies.turret.press()
+				"potion": if game.potion != null: game.potion.press()
 				"zin", "zout": guns.lens.turn(1.0 if hit == "zin" else -1.0)
 			if tb.has(hit): btn_down[hit] = e.index; btn_tap[hit] = time   # (drawn pressed while the finger is on it)
 			if hit != "": touch_ui.queue_redraw(); return
@@ -1215,6 +1239,7 @@ func press_key(k: int) -> void:
 		if k == KEY_R: guns.want_reload()
 		if k == KEY_V: guns.melee_start()
 		if k == KEY_F: game.use_antidote()
+		if k == KEY_B and game.potion != null: game.potion.press()   # (작아지는 약, or small 돌아오는 약, once yours, (다음 버전))
 		if k == KEY_G and game.tm != null and game.tm.key == "freeze": game.tm.mode.throw_can()   # (bedtime: a soda can)
 		elif k == KEY_G and game.has_flask(): game.throw_flask()   # (stage 6: the alchemist's bomb)
 		elif k == KEY_G and guns.throws.on: guns.throw_start(Throws.SNAP)   # (stage 5: a snap, 1.61.0)
@@ -1278,6 +1303,7 @@ func _pad_input(e: InputEvent) -> void:
 					return
 				if b == JOY_BUTTON_B and (player.jet_on or player.zero_g): return   # (the way down while you fly: held)
 				if b == JOY_BUTTON_DPAD_RIGHT and enemies.animals.m != null: press_key(KEY_X); return   # (riding: get off)
+				if b == potion_pad() and game.potion != null: game.potion.press(); return   # (작아지는 약 and 돌아오는 약, (다음 버전))
 				if b == JOY_BUTTON_RIGHT_STICK and enemies.turret != null: enemies.turret.press(); return   # (거대 룬 포탑, once yours: the jab stays on B, 1.102.0)
 			var k: int = (Pad.REALM if game.rm != null else Pad.FIGHT).get(b, KEY_NONE)
 			if k != KEY_NONE: press_key(k)
@@ -1303,10 +1329,12 @@ func _pad_let_go() -> void:
 	_pad_rt = false; _pad_lt = false; pad_run = false; _pad_up = false; _pad_down = false
 
 ## how to do it now, for the hints: "R 키로", "X 버튼으로" (the pad last used: its names), "□ 버튼으로" (a PlayStation pad)
-const PRESS_KEY := {"reload": "R", "map": "M", "ride": "E", "off": "X", "throw": "G", "pal": "T", "turret": "X", "melee": "V"}
+const PRESS_KEY := {"reload": "R", "map": "M", "ride": "E", "off": "X", "throw": "G", "pal": "T", "turret": "X", "melee": "V", "potion": "B"}
 const PRESS_PAD := {"reload": JOY_BUTTON_X, "map": JOY_BUTTON_BACK, "ride": JOY_BUTTON_DPAD_UP, "off": JOY_BUTTON_DPAD_RIGHT, "throw": JOY_BUTTON_Y, "pal": JOY_BUTTON_DPAD_LEFT, "turret": JOY_BUTTON_RIGHT_STICK, "melee": JOY_BUTTON_B}
 func press_by(act: String) -> String:
-	return Pad.label(PRESS_PAD[act], pad_ps) + "으로" if pad_on else str(PRESS_KEY[act]) + " 키로"
+	return Pad.label(potion_pad() if act == "potion" else PRESS_PAD[act], pad_ps) + "으로" if pad_on else str(PRESS_KEY[act]) + " 키로"
+## the pad's button for the potions: the D-pad's up, which only gets you on an animal; where there are animals to get on its right, which only throws stage 5's eraser ((다음 버전))
+func potion_pad() -> int: return JOY_BUTTON_DPAD_RIGHT if world.style.get("ride", false) else JOY_BUTTON_DPAD_UP
 
 ## a computer whose main pointer is a mouse or a touchpad (1.71.0, the owner's: a device used mostly with a mouse is a computer) whose touch
 ## screen a finger turned the fight to touch: a key or the mouse's button gives it back its own look, the pointer lock asked
@@ -1369,10 +1397,17 @@ func _pose_you(dt: float) -> void:
 	if state == "gameover" and game.result == "clear": return   # (won in this very step: View3.won takes it from here)
 	v3.pick()
 	if v3.k > 0.0: _gun_lens()
-	_pose_gun(dt); v3.body(dt)
+	if game.potion != null and potion_art == null: potion_art = PotionArt.make(self)
+	if game.potion != null and game.potion.on and not seen("potion"): mark_seen("potion")
+	_pose_gun(dt)
+	if potion_art != null: potion_art.pose(dt)
+	v3.body(dt)
+	if potion_art != null: potion_art.shine()
 
 ## a step's sound: yours by how far you have gone (Player.on_step), from behind each of the hero's own feet's
+var _pat := 0
 func step_sound() -> void:
+	if player.size < 1.0: _pat += 1; Snd.toy("step", 0.1 + 0.25 * player.size, null, 1.0 + 0.75 * (1.0 - player.size) + 0.07 * (_pat % 3)); return   # (작아지는 약: quick, light and high, (다음 버전))
 	if world.toy is ToyKitchen and (world.toy as ToyKitchen).step(player): return   # (5-1, 1.97.0: in the sink's water, on the cereal)
 	Snd.play("step")
 	if hudd.toy.wet_t > 0.0 and Store.is_toy(game.stage): Snd.toy("toy_squeak", 0.5, null, 0.9 + fmod(time * 7.3, 0.25))   # (soaked by a toy's water gun: your steps squeak)
@@ -1407,9 +1442,9 @@ func _tick(dt: float) -> void:
 	if player.jet_on:
 		jet_puff_t -= dt
 		if jet_puff_t <= 0.0:
-			var jy := 0.42 if v3.up_now else 0.0   # (from behind: out of the pack on the hero's back)
-			jet_puff_t = 0.05; fx.puff(Vector3(player.pos.x + sin(player.yaw) * 0.35, player.pos.y + 0.6 + jy, player.pos.z + cos(player.yaw) * 0.35), 1, 0.35, 0.35)
-			fx.glow(Vector3(player.pos.x + sin(player.yaw) * 0.3, player.pos.y + 0.7 + jy, player.pos.z + cos(player.yaw) * 0.3), Vector3(0, -4, 0), 0.25, 0.25, 0.05, Color(1, 0.6, 0.25, 0.8), 0.0, 1.0)
+			var jy := 0.42 if v3.up_now else 0.0; var js := player.size   # (from behind: out of the pack on the hero's back)
+			jet_puff_t = 0.05; fx.puff(Vector3(player.pos.x + sin(player.yaw) * 0.35 * js, player.pos.y + (0.6 + jy) * js, player.pos.z + cos(player.yaw) * 0.35 * js), 1, 0.35, 0.35 * js)
+			fx.glow(Vector3(player.pos.x + sin(player.yaw) * 0.3 * js, player.pos.y + (0.7 + jy) * js, player.pos.z + cos(player.yaw) * 0.3 * js), Vector3(0, -4, 0) * js, 0.25, 0.25 * js, 0.05 * js, Color(1, 0.6, 0.25, 0.8), 0.0, 1.0)
 	var an := enemies.animals; an.find_t -= dt   # what you could get on (E or the touch button), looked for a few times a second
 	if an.find_t <= 0.0: an.find_t = 0.15; an.target = an.ride_find() if world.style.get("ride", false) else null
 

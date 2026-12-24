@@ -276,8 +276,8 @@ func _shove() -> void:
 	for q: Dictionary in e.parts:
 		if q.off or not q.has("o2"): continue
 		var a: Vector3 = (q.o as Vector3) + e.pos; var b: Vector3 = (q.o2 as Vector3) + e.pos
-		if minf(a.y, b.y) - float(q.r) > p.pos.y + 1.7: continue
-		var y := p.pos + Vector3(0, 0.85, 0); var m := Geometry3D.get_closest_point_to_segment(y, a, b); var d := Vector2(y.x - m.x, y.z - m.z); var l := d.length(); var up := maxf(absf(y.y - m.y) - 0.85, 0.0); var r := sqrt(maxf(float(q.r) * float(q.r) - up * up, 0.0)) + Player.R
+		if minf(a.y, b.y) - float(q.r) > p.pos.y + 1.7 * p.size: continue
+		var hf := 0.85 * p.size; var y := p.pos + Vector3(0, hf, 0); var m := Geometry3D.get_closest_point_to_segment(y, a, b); var d := Vector2(y.x - m.x, y.z - m.z); var l := d.length(); var up := maxf(absf(y.y - m.y) - hf, 0.0); var r := sqrt(maxf(float(q.r) * float(q.r) - up * up, 0.0)) + Player.R
 		if r <= Player.R + 0.05 or l >= r: continue
 		var u := d / l if l > 0.05 else Vector2(1, 0); var k := minf(r - l, 0.6); p.pos = Phys.move_xz(p.pos, u.x * k, u.y * k, Player.R, Player.HEIGHT, 0.4)[0]
 ## white steam off his shoulders and his neck, thicker the angrier he is

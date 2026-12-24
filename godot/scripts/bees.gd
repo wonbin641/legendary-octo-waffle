@@ -98,7 +98,7 @@ func queen(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float)
 		"wind":   # the charge: gathering first (until 0), turning after you; then the wind-up, shaking, her aim fast
 			if float(k.t) < 0.0:
 				k.skillT = float(k.skillT) - dt; R._turn(e, face_yaw, 4.0, dt)
-				if e.los: k.dash.at = Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z)
+				if e.los: k.dash.at = Vector3(player.pos.x, player.pos.y + 1.2 * player.size, player.pos.z)
 				return
 			e.pos.x += randf_range(-1, 1) * 0.04; e.pos.y = _fly_y(e, e.pos.y + randf_range(-1, 1) * 0.03); R._turn(e, atan2(k.dash.at.x - e.pos.x, k.dash.at.z - e.pos.z), 6.0, dt)
 			if float(k.t) >= float(QUEEN.wind): k.mode = "go"; k.dash.mode = "go"; k.t = 0.0; k.dash.v = (k.dash.at - e.pos).normalized(); _drew(1)
@@ -108,7 +108,7 @@ func queen(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float)
 			var res := Phys.move_xz(e.pos, v.x * sp * dt, v.z * sp * dt, _room(e, e.R * 0.8), 1.0, 0.0); e.pos = res[0]
 			var gy := clampf(e.pos.y + v.y * sp * dt, 1.6, Ship.ceil_at(e.pos.x, e.pos.z) - 1.4); e.pos.y = _fly_y(e, gy)
 			if absf(e.pos.y - gy) > 1e-4: res[1] = true   # (down onto the gallery's floor, or up under it: as into a wall)
-			var pdx := player.pos.x - e.pos.x; var pdz := player.pos.z - e.pos.z; var py := clampf(e.pos.y, player.pos.y + 0.3, player.pos.y + Player.HEIGHT - 0.2)
+			var pdx := player.pos.x - e.pos.x; var pdz := player.pos.z - e.pos.z; var py := clampf(e.pos.y, player.pos.y + 0.3 * player.size, player.pos.y + Player.HEIGHT0 * player.size - 0.2 * player.size)
 			if not k.dash.hit and Vector3(pdx, e.pos.y - py, pdz).length() < e.R + 0.7:
 				k.dash.hit = true
 				if not player.slip(e.pos):
@@ -162,7 +162,7 @@ func queen(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float)
 	if want == "call" and can_call:
 		k.last = "call"; k.mode = "call"; k.t = 0.0; k.left = int(QUEEN.call_n); k.next = 0.0; Snd.play("rd_wake", 0.8, e.pos)
 	elif e.los and dist > 4.0:
-		k.last = "dash"; k.mode = "wind"; k.t = -float(QUEEN.gather); k.dash = {"mode": "wind", "at": Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z), "hit": false, "v": Vector3.ZERO}; _drew(2)
+		k.last = "dash"; k.mode = "wind"; k.t = -float(QUEEN.gather); k.dash = {"mode": "wind", "at": Vector3(player.pos.x, player.pos.y + 1.2 * player.size, player.pos.z), "hit": false, "v": Vector3.ZERO}; _drew(2)
 
 ## how wide she can be taken to be where she is: `most`, or less where something is nearer than that. A charge ends nearer a wall, a
 ## console or a crate than she keeps when she flies about, and moved as wider than there is room for Phys.move_xz puts her out at the
@@ -255,7 +255,7 @@ func drone(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float)
 	var res := Phys.move_xz(e.pos, (f.x * fwd - f.y * e.strafe * side) * sp * dt, (f.y * fwd + f.x * e.strafe * side) * sp * dt, e.R, e.H, 0.8); e.pos = res[0]
 	if res[1]: e.strafe *= -1.0
 	R._turn(e, face_yaw, 5.0, dt)
-	e.g.rotation.x = lerpf(e.g.rotation.x, clampf(atan2(e.pos.y - (player.pos.y + 1.2), dist) * 0.6, -0.4, 0.5), 1.0 - exp(-dt * 4.0))
+	e.g.rotation.x = lerpf(e.g.rotation.x, clampf(atan2(e.pos.y - (player.pos.y + 1.2 * player.size), dist) * 0.6, -0.4, 0.5), 1.0 - exp(-dt * 4.0))
 	# the bow: rest, draw (slowly, the arrow on the string), loose, reach for the next
 	k.bow_t = float(k.bow_t) - dt
 	match str(k.bow_m):
@@ -275,7 +275,7 @@ func drone(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float)
 ## little off on purpose, so that from 15 m an arrow at you standing still hit about half the time)
 func _loose(e: Enemies.Foe, _dist: float) -> void:
 	var player := R.player; var from := _bow_at(e); var sp: float = ARROW.speed
-	var chest := Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z); var t := from.distance_to(chest) / sp
+	var chest := Vector3(player.pos.x, player.pos.y + 1.2 * player.size, player.pos.z); var t := from.distance_to(chest) / sp
 	var aim := chest + Vector3(player.vel.x, 0.0, player.vel.z) * t * 0.8 + Vector3(0.0, 0.5 * float(ARROW.grav) * t * t, 0.0)
 	shoot(from, (aim - from).normalized() * sp, float(ARROW.dmg) * e.dmg_mul)
 	Snd.play("elf_arrow", 1.0, from)
@@ -300,8 +300,8 @@ func tick(dt: float) -> void:
 		var p: Vector3 = a.p; var v: Vector3 = a.v; v.y -= float(ARROW.grav) * dt; a.v = v
 		var step := v * dt; var L := step.length(); var dir := step / L
 		# you: the arrow's path past the line from your ankles to the top of your head
-		var c := _seg_near(p, p + step, Vector3(foot.x, foot.y + 0.25, foot.z), Vector3(foot.x, foot.y + Player.HEIGHT - 0.1, foot.z))
-		if c < 0.42 and not R.game.ended and not a.has("past"):
+		var c := _seg_near(p, p + step, Vector3(foot.x, foot.y + 0.25 * player.size, foot.z), Vector3(foot.x, foot.y + Player.HEIGHT0 * player.size - 0.1 * player.size, foot.z))
+		if c < 0.42 * player.size and not R.game.ended and not a.has("past"):
 			if player.slip(p): a["past"] = true   # (slipped: it flies on past you)
 			else: player.hurt(float(a.dmg), p, "body", true); Snd.play("hit", 0.8, player.pos); arrows.remove_at(i); continue
 		if not a.whiz and c < 2.2: a.whiz = true; Snd.play("whiz", 0.8, p)

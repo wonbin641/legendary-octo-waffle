@@ -130,7 +130,7 @@ var muzzle_at := Vector3.INF
 func muzzle() -> Vector3:
 	if muzzle_at.is_finite(): return muzzle_at
 	var b := cam.global_basis
-	return cam.global_position + (-b.z) * 0.7 + b.x * 0.16 * (1.0 - ads) + b.y * (-0.12 * (1.0 - ads) - 0.03 - 0.06 * ads)
+	return cam.global_position + ((-b.z) * 0.7 + b.x * 0.16 * (1.0 - ads) + b.y * (-0.12 * (1.0 - ads) - 0.03 - 0.06 * ads)) * thick()
 
 ## how hard a pellet strikes at t metres from your eye, as a part of its damage: the browser game's fall-off (1 to falloff[0]
 ## metres, down to 0.35 at falloff[1]), and the shotgun's close (1.79.0, the owner's: "산탄총은 근접했을때 치명적인 피해를 줘야
@@ -390,7 +390,7 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 			if sp_at != null:   # (4-3: one of 응애's spike missiles in the shot's way, nearer than whatever else: it is shot down, 1.40.0)
 				hit_any = true
 				if k < 3 and fx and lz: fx.laser_bolt(muz, sp_at, true)
-				elif k < 3 and fx: fx.tracer(muz, sp_at, lens.thin(o.distance_to(sp_at)))
+				elif k < 3 and fx: fx.tracer(muz, sp_at, lens.thin(o.distance_to(sp_at)) * thick())
 				continue
 			if eh != null:
 				var at: Vector3 = o + d * eh.t
@@ -414,7 +414,7 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 				if eh.weak: head = true
 				if toy: hit_snd = _toy_hit(muz, at, k, hit_snd, -d)
 				elif lz: hit_snd = _laser_hit(muz, at, hit_snd, -d)
-				elif k < 3 and fx: fx.tracer(muz, at, lens.thin(at.distance_to(o)))
+				elif k < 3 and fx: fx.tracer(muz, at, lens.thin(at.distance_to(o)) * thick())
 				if not toy and not lz and not hit_snd and (eh.enemy.zb != null or eh.enemy.big != null or Blood.of(eh.enemy)): hit_snd = true; Snd.play("zombie_hit" if eh.enemy.zb != null or eh.enemy.big != null else "beast_hit", 1.0, at, true)   # (stage 2: the wet smack of a bullet into a zombie, once a shot however many pellets land; its own take, 1.84.0. Stage 3's animals theirs, 1.99.0)
 			else:
 				var at := o + d * s_t
@@ -438,18 +438,21 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 				if toy:
 					if not W.get("flame", false): hit_snd = _toy_hit(muz, at, k, hit_snd if s_hit else true, s_n if s_hit else Vector3.ZERO, s_hit)
 				elif lz: hit_snd = _laser_hit(muz, at, hit_snd if s_hit else true, s_n if s_hit else Vector3.ZERO, s_hit)
-				elif k < 3 and fx: fx.tracer(muz, at, lens.thin(at.distance_to(o)))
+				elif k < 3 and fx: fx.tracer(muz, at, lens.thin(at.distance_to(o)) * thick())
 		if toy and cur == "shotgun": _water_jet(muz, o, f, W)
 	if hit_any: hits += 1; _say(hitmark, [killed, head])
 	_kick(W)
 	player.push(f, cur)   # (4-3 without gravity: the kick pushes you back the other way)
 	kick_z += W.kick; kick_rot += W.kick * 1.6; bloom = minf(bloom + W.bloom, 0.05); flash_t = 0.045
 	Snd.play(("toy_shot_" + cur) if toy else ("shot_" + W.sound))
-	if not toy and not lz and fx and ads < 0.5: fx.glow(muz, f * 2.0 + Vector3(0, 0.4, 0), 0.5, 0.05, 0.18, Color(0.35, 0.33, 0.32, 0.35), -0.5, 3.0)   # gun smoke (none down the sights; the laser rifle's own: LaserArt.smoke)
+	if not toy and not lz and fx and ads < 0.5: var sk := thick(); fx.glow(muz, (f * 2.0 + Vector3(0, 0.4, 0)) * sk, 0.5, 0.05 * sk, 0.18 * sk, Color(0.35, 0.33, 0.32, 0.35), -0.5 * sk, 3.0)   # gun smoke (none down the sights; the laser rifle's own: LaserArt.smoke)
 	var bolt: bool = W.get("scope", false) and not W.auto   # (a bolt to work after each shot: the sniper rifle's; not the laser rifle, whose scope sits on a gun firing bursts)
 	if (W.pellets > 1 or bolt) and not (toy and cur in ["sniper", "shotgun"]): _pump_t = (0.52 if bolt else 0.28)   # (stage 5's crossbow is drawn again by your hand, the water gun's pump worked by it, their sounds as it goes: Toys.SHOT_SND)
 	if auto_reload and s.mag == 0 and s.reserve > 0: _auto_reload_t = 0.26; _auto_reload_for = cur
 	if not calm: player.shake = maxf(player.shake, shot_shake(cur, W, toy))
+
+## how big what your gun leaves in the air is, once you are small (작아지는 약: Potion, (다음 버전))
+func thick() -> float: return View3.hand_k(player.size)
 
 ## how hard a shot shakes the view (1.74.0, the skill's weight per action: until then 0.18 for a shotgun or a bolt and 0.05
 ## for the rest, so the rocket launcher's was the pistol's): the player's trauma, of which the view shakes the square (Player.feel)

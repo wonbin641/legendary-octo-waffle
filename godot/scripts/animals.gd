@@ -1258,7 +1258,9 @@ func ride_ok(e: Enemies.Foe) -> bool:
 	return SEAT[e.type].tier <= tier + 1
 
 ## what you could get onto right now: in reach, roughly in front of you; the closest to where you look wins
-func ride_find() -> Enemies.Foe:
+## (small: any is too tall for you, 작아지는 약, (다음 버전). any: found all the same, to say so)
+func ride_find(any := false) -> Enemies.Foe:
+	if game.potion != null and (game.potion.on or (player.size < 1.0 and not any)): return null
 	if not world.style.get("ride", false) or game.ended or player.stun_t > 0.0 or player.toss_on or player.fear_t > 0.0 or player.jet_on: return null
 	if m == null and not player.grounded: return null
 	var fx_ := -sin(player.yaw); var fz := -cos(player.yaw); var from := m.R if m != null else Player.R
@@ -1278,6 +1280,7 @@ func ride_toggle() -> void:
 	var t := ride_find()
 	if t != null: ride_on(t)
 	elif m != null: ride_off(false)
+	elif player.size < 1.0 and ride_find(true) != null: game.say_hint("작아진 몸으로는 탈 수 없습니다 · 돌아오는 약을 마시세요", 1.8)
 
 func ride_on(e: Enemies.Foe) -> void:
 	var prev := m

@@ -30,7 +30,7 @@ const EDGES := [
 	["c_nw", "ward_a"], ["c_n", "ward_a"], ["c_sw", "ward_b"], ["c_s", "ward_b"], ["c_sw", "bast"], ["c_w", "bast"],
 ]
 # everyone walks in the same body as you do (the wood's ways were made for it): a people's own size is what can be hit
-const MOVE_R := Player.R; const MOVE_H := Player.HEIGHT
+const MOVE_R := Player.R0; const MOVE_H := Player.HEIGHT0
 const PARRY := 0.9          # how readily they put the dagger up at a missile coming in (a chance a second while one is)
 const SKILL := {"elf": 0.02, "demon": 0.032, "dwarf": 0.04, "orc": 0.04}   # how far off their aim wanders (radians), by people
 

@@ -90,7 +90,7 @@ func _aim(dt: float, g: Guns) -> void:
 	t = g.enemies.sight(o, f, t) if g.enemies != null else t
 	at = o + f * t; far_m = t if t < REACH - 1.0 else INF
 	var h := tan(deg_to_rad(g.base_fov) * 0.5)   # half the bare view's height, a metre off
-	var near := _clear(o, b, h * 0.9 / zoom, g) if zoom > 2.0 else 0.05
+	var near := _clear(o, b, h * 0.9 / zoom, g) if zoom > 2.0 else bare(g)
 	zoom = minf(zoom, near * 2.0 * h / LEAST_SIZE)   # (with something right before the eye: never so near a lens that it is looked through)
 	set_lens(cam, h / zoom, near)
 	_foc = lerpf(_foc, minf(t, 300.0), 1.0 - exp(-dt * 10.0))
@@ -108,12 +108,14 @@ func _clear(o: Vector3, b: Basis, half: float, g: Guns) -> float:
 	for e in (g.enemies.list if g.enemies != null else []):
 		var d: float = (e.pos as Vector3).distance_to(o)
 		if d < 8.0: n = minf(n, (d - e.R - e.H * 0.5) * 0.5)
-	return maxf(n, 0.05)
+	return maxf(n, bare(g))
+## where the bare eye's picture begins (nearer, small: View3.near_for)
+static func bare(g: Guns) -> float: return View3.near_for(g.player.size) if g.player != null else View3.NEAR
 
 ## let go of: the camera's own lens again, the air, the enemies and your hand as they are to the bare eye
 func shut(g: Guns) -> void:
 	on = false; zoom = 1.0; slide = 0.0; far_m = INF
-	if g.cam != null: plain(g.cam)
+	if g.cam != null: plain(g.cam, bare(g))
 	if g.player != null: g.player.steady = 1.0
 	if g.fx != null: g.fx.glass = 1.0
 	if g.enemies != null: g.enemies.glass = 1.0
@@ -136,8 +138,8 @@ static func set_lens(cam: Camera3D, half: float, near: float) -> void:
 	if deg >= 1.1:
 		cam.projection = Camera3D.PROJECTION_PERSPECTIVE; cam.near = near; cam.far = FAR; cam.fov = deg
 	else: cam.fov = 1.1; cam.set_frustum(maxf(half * near * 2.0, LEAST_SIZE), Vector2.ZERO, near, FAR)
-static func plain(cam: Camera3D) -> void:
-	cam.projection = Camera3D.PROJECTION_PERSPECTIVE; cam.near = 0.05; cam.far = World.FAR
+static func plain(cam: Camera3D, near := View3.NEAR) -> void:
+	cam.projection = Camera3D.PROJECTION_PERSPECTIVE; cam.near = near; cam.far = World.FAR
 ## a camera's lens given to another that looks as it does (the picture's, the occlusion's, the one behind you)
 static func copy(from: Camera3D, to: Camera3D) -> void:
 	if from.projection == Camera3D.PROJECTION_FRUSTUM: to.fov = from.fov; to.set_frustum(from.size, from.frustum_offset, from.near, from.far)

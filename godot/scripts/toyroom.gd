@@ -497,7 +497,7 @@ func update(dt: float, p: Player) -> void:
 	# the tape measure: touch its top end and you slide down it
 	if riding != null:
 		var L: Dictionary = riding.line; var len_: float = (L.b - L.a).length(); riding.t += L.speed * dt / len_
-		var q: Vector3 = (L.a as Vector3).lerp(L.b, minf(riding.t, 1.0)); p.pos = q - Vector3(0, 1.9, 0); p.vel = Vector3.ZERO; p.grounded = false
+		var q: Vector3 = (L.a as Vector3).lerp(L.b, minf(riding.t, 1.0)); p.pos = q - Vector3(0, p.hang(), 0); p.vel = Vector3.ZERO; p.grounded = false
 		if riding.t >= 1.0: p.vel = (L.b - L.a).normalized() * 6.0; riding = null
 		return
 	for L in ziplines:

@@ -524,7 +524,7 @@ func _sweep(t0: float, t1: float, dt: float, yaw_to: float) -> void:
 		var a: Vector3 = (arm0[0] as Vector3).lerp(now[0], (k + 1) / 4.0); var b: Vector3 = (arm0[1] as Vector3).lerp(now[1], (k + 1) / 4.0); var ab := Vector2(b.x - a.x, b.z - a.z)
 		if player != null and not struck_:
 			var p := Vector2(player.pos.x - a.x, player.pos.z - a.z); var s := clampf(p.dot(ab) / maxf(ab.length_squared(), 0.01), 0.0, 1.0); var y := lerpf(a.y, b.y, s)
-			if p.distance_to(ab * s) < 1.45 and player.pos.y < y + 0.7 and player.pos.y + 1.7 > y - 1.5: struck_ = true; _hit_you(SWEEP, player.pos - way.normalized() * 2.0, 11.0, 5.0)
+			if p.distance_to(ab * s) < 1.45 and player.pos.y < y + 0.7 and player.pos.y + 1.7 * player.size > y - 1.5: struck_ = true; _hit_you(SWEEP, player.pos - way.normalized() * 2.0, 11.0, 5.0)
 		if en.pal != null and not pal_had:
 			var p3 := Vector2(en.pal.pos.x - a.x, en.pal.pos.z - a.z); var s3 := clampf(p3.dot(ab) / maxf(ab.length_squared(), 0.01), 0.0, 1.0)
 			if p3.distance_to(ab * s3) < 1.2: _pal_struck(SWEEP)
@@ -607,7 +607,7 @@ func _flights(dt: float) -> void:
 		f.t += dt; var p := nd.global_position; (f.v as Vector3); f.v = (f.v as Vector3) - Vector3(0, float(f.g) * dt, 0); var q: Vector3 = p + (f.v as Vector3) * dt; var w: Vector3 = f.w
 		if w.length() > 0.01: nd.global_basis = Basis(w.normalized(), w.length() * dt) * nd.global_basis
 		var land := false; var d := q - p; var l := d.length()
-		if player != null and not f.hit and (player.pos + Vector3(0, 0.9, 0)).distance_to(q) < 2.0: f.hit = true; _hit_you(CAR[0], p, 9.0, 5.0, "car"); land = true
+		if player != null and not f.hit and (player.pos + Vector3(0, 0.9 * player.size, 0)).distance_to(q) < 2.0: f.hit = true; _hit_you(CAR[0], p, 9.0, 5.0, "car"); land = true
 		if l > 0.001 and f.t > 0.12 and Phys.raycast_static(p, d / l, l + 0.7): q = p + d / l * maxf(0.0, Phys.rh_t - 0.5); land = true
 		var gy := Phys.ground_at(q.x, p.y + 0.2, q.z, 0.4)
 		if q.y < gy + 0.6: q.y = gy + 0.6; land = true
@@ -618,7 +618,7 @@ func _crash(f: Dictionary, at: Vector3) -> void:
 	var car: bool = f.kind == "car"; var nd: MeshInstance3D = f.node; var gy := Phys.ground_at(at.x, at.y + 0.3, at.z, 0.4); en.animals.unwarn()
 	if player != null and not f.hit:
 		var d := player.pos.distance_to(Vector3(at.x, gy, at.z))
-		if d < float(CAR[2]) and Phys.line_of_sight(at + Vector3(0, 0.5, 0), player.pos + Vector3(0, 1.0, 0)): _hit_you(260.0 * (1.0 - 0.6 * d / float(CAR[2])), at, 7.0, 4.5, "car")
+		if d < float(CAR[2]) and Phys.line_of_sight(at + Vector3(0, 0.5, 0), player.pos + Vector3(0, 1.0 * player.size, 0)): _hit_you(260.0 * (1.0 - 0.6 * d / float(CAR[2])), at, 7.0, 4.5, "car")
 	_pal(at, float(CAR[2]), 260.0, 1.0)
 	for q: Dead in herd.duplicate():
 		if not q.held() and q.e.alive and q.e.pos.distance_to(at) < 2.4: en.damage(q.e, 999.0, q.e.pos + Vector3(0, 1.0, 0), (q.e.pos - at).normalized(), false, true)
@@ -940,7 +940,7 @@ func _run(d: Dead, dt: float) -> void:
 func _air(d: Dead, dt: float) -> void:
 	var f := d.e; d.t += dt; d.v.y -= 14.0 * dt; var p := f.g.global_position; var v := d.v * dt; var l := v.length(); var q := p + v; var mid := p + f.g.global_basis.y * 0.9
 	if l > 0.0001 and Phys.raycast_static(mid, v / l, l + 0.3): d.v = Vector3(-d.v.x * 0.2, minf(d.v.y, 0.0), -d.v.z * 0.2); q = p
-	if player != null and not d.hit and f.alive and (player.pos + Vector3(0, 0.9, 0)).distance_to(q + f.g.global_basis.y * 0.9) < 1.25: d.hit = true; _hit_you(TORN, p, 5.0, 3.0, "torn")
+	if player != null and not d.hit and f.alive and (player.pos + Vector3(0, 0.9 * player.size, 0)).distance_to(q + f.g.global_basis.y * 0.9) < 1.25: d.hit = true; _hit_you(TORN, p, 5.0, 3.0, "torn")
 	var w := d.spin; var gb := f.g.global_basis.orthonormalized(); gb = (Basis(w.normalized(), w.length() * dt) * gb if w.length() > 0.01 else gb); d.grown = move_toward(d.grown, 1.0, dt * 1.2); f.g.global_basis = gb.scaled_local(Vector3.ONE * f.scale * d.grown); f.g.global_position = q; f.pos = q; f.yaw = 0.0; var gy := Phys.ground_at(q.x, q.y + 0.6, q.z, 0.3)
 	if q.y > gy + 0.25 and d.t < 6.0: return
 	f.pos = Vector3(clampf(q.x, -Phys.HALF + 1.0, Phys.HALF - 1.0), gy, clampf(q.z, -Phys.HALF + 1.0, Phys.HALF - 1.0)); f.yaw = atan2(d.v.x, d.v.z); f.fall_dir = 1.0; f.g.global_transform = Transform3D(Basis.from_euler(Vector3(1.45, f.yaw, 0), EULER_ORDER_YXZ).scaled_local(Vector3.ONE * f.scale), f.pos); f.vy = 0.0; Snd.play("thud", 0.9, f.pos, true); _dust_round(f.pos, 0.7, 3)
@@ -963,8 +963,8 @@ func _keep_you_out() -> void:
 	for q: Array in LOW:
 		var i: int = q[0]; var c := rig.world_of(ra[i].lerp(rb[i], q[1])); var r: float = float(ColossusRig.BODY[i][4]) * rig.size; var py := player.pos.y
 		if c.y - r > py + 1.7 or c.y + r < py: continue
-		var h := clampf(c.y - (py + 0.85), -0.85, 0.85); var gap := absf(c.y - (py + 0.85) - h); var rr := sqrt(maxf(0.0, r * r - gap * gap)) + Player.R; var d := Vector2(player.pos.x - c.x, player.pos.z - c.z); var l := d.length()
-		if l < rr: var o := d / l if l > 0.02 else Vector2(0, 1); player.pos = Phys.move_xz(player.pos, o.x * (rr - l), o.y * (rr - l), Player.R, 1.7, 0.45)[0]
+		var hf := 0.85 * player.size; var h := clampf(c.y - (py + hf), -hf, hf); var gap := absf(c.y - (py + hf) - h); var rr := sqrt(maxf(0.0, r * r - gap * gap)) + Player.R; var d := Vector2(player.pos.x - c.x, player.pos.z - c.z); var l := d.length()
+		if l < rr: var o := d / l if l > 0.02 else Vector2(0, 1); player.pos = Phys.move_xz(player.pos, o.x * (rr - l), o.y * (rr - l), Player.R, Player.HEIGHT, 0.45)[0]
 func _bleed(dt: float) -> void:
 	for i in range(bleeds.size() - 1, -1, -1):
 		var b: Array = bleeds[i]; b[2] -= dt; b[3] += dt * 34.0 * maxf(0.0, float(b[2]))

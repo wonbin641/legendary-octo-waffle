@@ -631,6 +631,7 @@ func on_kill(e: Enemies.Foe, weak: bool) -> void:
 func player_down(why := "dead", wait := PLAYER_BACK) -> void:
 	if player.out: return
 	player.out = true; player.hp = 0.0; player.vel = Vector3.ZERO; player.jet_end(); down_t = wait; down_why = why
+	if game.potion != null: game.potion.settle()
 	if room != null: room.riding = null
 	guns.trigger = false; guns.ads_held = false; guns.reload_t = 0.0
 	if why == "dead": score.them = int(score.them) + 1
@@ -639,6 +640,7 @@ func player_down(why := "dead", wait := PLAYER_BACK) -> void:
 
 func _player_back() -> void:
 	var p := mode.spawn_at("us", "player")
+	if game.potion != null: game.potion.leave()   # (out of a new package: your full size, (다음 버전))
 	player.reset(p.x, p.z, face_in(p)); player.pos.y = p.y; player.out = false; player.invuln = 2.0; down_t = 0.0
 	guns.reset(game.layout()); guns.lock_to = ""
 	mode.on_respawn(player, "us"); Snd.play("spawn")

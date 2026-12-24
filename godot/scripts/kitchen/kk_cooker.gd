@@ -172,7 +172,7 @@ static func _blow(t: ToyFoes, e: Enemies.Foe) -> void:
 	for i in 12: KitchenHaze.puff(_vent(e), Vector3(KitchenHaze._r(-2.0, 2.0), KitchenHaze._r(7.0, 14.0), KitchenHaze._r(-2.0, 2.0)), KitchenHaze._r(0.9, 1.5), 0.7, 3.4, Color(0.97, 0.98, 1.0, 0.5), -0.6, 1.6)
 	var you := KitchenFoes.you(); var o := you - c
 	if Vector2(o.x, o.z).length() < float(BLOW.r) + 0.3 and absf(o.y) < 6.0:
-		if not _open_to(e.pos + Vector3(0.0, 1.0, 0.0), t.player.pos + Vector3(0.0, 0.9, 0.0)): KitchenFoes.note("behind cover")
+		if not _open_to(e.pos + Vector3(0.0, 1.0, 0.0), t.player.pos + Vector3(0.0, 0.9 * t.player.size, 0.0)): KitchenFoes.note("behind cover")
 		elif KitchenFoes.hit_you(e, BLOW.dmg, e.pos, BLOW.kb): KitchenFoes.note("scalded"); _laugh(e, 1.2)
 ## he has got you: he laughs, his lid jigging
 static func _laugh(e: Enemies.Foe, secs: float) -> void: e.k.laugh = secs; LivingFx.sfx_near("toy_k_kinglaugh", e.pos, 0.9, 1.2)

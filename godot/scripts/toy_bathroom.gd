@@ -555,7 +555,7 @@ func update(dt: float, p: Player) -> void:
 		else: h.scale = Vector3(1.0 + 0.25 * s, 0.05 + 0.12 * sin(_time * 7.0) * 0.1 + 6.0 * s * s, 1.0 + 0.25 * s)
 	if riding != null:
 		var L: Dictionary = riding.line; var len_: float = (L.b - L.a).length(); riding.t += L.speed * dt / len_
-		var q: Vector3 = (L.a as Vector3).lerp(L.b, minf(riding.t, 1.0)); p.pos = q - Vector3(0, 1.9, 0); p.vel = Vector3.ZERO; p.grounded = false
+		var q: Vector3 = (L.a as Vector3).lerp(L.b, minf(riding.t, 1.0)); p.pos = q - Vector3(0, p.hang(), 0); p.vel = Vector3.ZERO; p.grounded = false
 		if riding.t >= 1.0: p.vel = (L.b - L.a).normalized() * 6.0; riding = null
 		return
 	for L in ziplines:

@@ -31,6 +31,9 @@ var irons: Array[Vector3] = []  # ...and its stirrups, where it has them (left, 
 var floor_at := Callable()     # (x, y, z) -> how high the ground is there
 var nap_at := Callable()       # (x, z) -> how high a rug's pile is drawn over that (its feet sink into it; what lies under them does not)
 var on_land := Callable()      # a running foot comes down: (0 left / 1 right, where, its yaw)
+var size := 1.0                # how big it is (작아지는 약: Potion, (다음 버전))
+var stoop := 0.0               # bent forward at the hips, to put something on the ground (radians)
+var chin := 0.0                # the head back (up: +), drinking (radians)
 
 var kind := ""
 var L: Dictionary = {}
@@ -102,6 +105,43 @@ func set_kind(k: String) -> void:
 	_new = true
 	for b in NB: P[b] = R[b]; G[b] = Basis.IDENTITY
 
+# ---- small ((다음 버전), Potion) ----
+## All its sums go on at its full size, in a space of its own (at: where it stands there) through which its legs carry it: so
+## many times as far as you go as you are smaller, but no faster than PACE, or its steps would be a blur. What it asks the
+## world and what it tells it goes through _out; what it holds comes in through _in. At its full size that space is the world
+const PACE := 13.0
+var _feet := Vector3.ZERO      # where it stands in the world
+var _own := Vector3.ZERO       # ...and in its own space
+var _apart := false            # the two are not one
+func _out(p: Vector3) -> Vector3: return p if size == 1.0 else _feet + (p - at) * size
+func _in(p: Vector3) -> Vector3: return p if size == 1.0 else at + (p - _feet) / size
+
+## a step's beginning: from where you are in the world to where that is in its own space
+func _into(dt: float) -> void:
+	var w := at; var was := _apart; _apart = size != 1.0
+	if not was and not _apart: _feet = w; _own = w; return
+	if _new: _feet = w; _own = w
+	var go := Vector3(vel.x, 0.0, vel.z); go = (go / size).limit_length(maxf(PACE, go.length()))
+	if not _new:
+		var dy := w.y - _feet.y; _own += Vector3(go.x * dt, clampf(dy / size, -0.5, 0.5) if ground and how == "feet" else dy, go.z * dt)
+	vel = Vector3(go.x, vel.y, go.z); _feet = w
+	if not _apart:   # its full size again: what it keeps of where its feet and its hair are, out into the world
+		var o := w - _own; _own = w; base_y += o.y
+		for f in ft:
+			f.p += o
+			if f.u < 1.0: f.a += o
+		for i in 2: _q[i] = (_q[i] as Vector3) + o
+	at = _own
+	if _apart:
+		for i in 2:
+			if grips[i] != null: var g: Array = (grips[i] as Array).duplicate(); g[0] = _in(g[0]); grips[i] = g
+
+## how high the ground is there (nap: with a rug's pile over it)
+func _ground(x: float, y: float, z: float, nap := false) -> float:
+	var w := _out(Vector3(x, y, z)); var g: float = floor_at.call(w.x, w.y, w.z)
+	if nap and nap_at.is_valid() and g < 0.05: g += nap_at.call(w.x, w.z) as float
+	return g if size == 1.0 else at.y + (g - _feet.y) / size
+
 ## stood afresh (a stage begun, moved somewhere else at once): nothing of the way it was before is left in it
 func reset() -> void: _new = true; fall = 0.0; low = 0.0; lean = Vector2.ZERO; run_k = 0.0; moving = false; air_t = 0.0; open = 1.0 if how == "chute" else 0.0
 
@@ -162,7 +202,7 @@ static func _under_mat() -> Material:
 func _shade_under() -> void:
 	under.visible = under_k > 0.0 and fade > 0.4 and how != "ride" and how != "chute"
 	if not under.visible: return
-	under.global_transform = Transform3D(Basis.IDENTITY, at); var mm := under.multimesh; var hp := at + Basis(Vector3.UP, yaw) * P[HIPS]; var lie := smoothstep(0.4, 1.0, fall)
+	under.global_transform = Transform3D(Basis.IDENTITY, at) if size == 1.0 else Transform3D(Basis.from_scale(Vector3.ONE * size), _feet); var mm := under.multimesh; var hp := at + Basis(Vector3.UP, yaw) * P[HIPS]; var lie := smoothstep(0.4, 1.0, fall)
 	for i in 3:
 		var p := hp if i == 2 else ft[i].p; var g := _ground_under(p); var h := clampf(p.y - g - (float((R[HIPS] as Vector3).y) if i == 2 and lie <= 0.0 else 0.0), 0.0, 3.0)
 		var y := yaw + hip_y if i == 2 else ft[i].y; var sz := Vector3(0.24, 1.0, 0.42) if i < 2 else Vector3(0.95, 1.0, 0.8).lerp(Vector3(1.0, 1.0, 1.9), lie); var a := (0.62 if i < 2 else 0.4) * exp(-h * (9.0 if i < 2 else 2.2)) * under_k * fade
@@ -170,9 +210,7 @@ func _shade_under() -> void:
 		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, y) * Basis.from_scale(sz * (1.0 + h * 0.8)), Vector3(p.x, g + 0.014 + 0.004 * i, p.z) - at + o)); mm.set_instance_color(i, Color(0, 0, 0, a))
 
 func _ground_under(p: Vector3) -> float:
-	if not floor_at.is_valid(): return at.y
-	var g: float = floor_at.call(p.x, maxf(p.y, at.y) + 0.12, p.z)
-	return g + (nap_at.call(p.x, p.z) as float) if nap_at.is_valid() and g < 0.05 else g
+	return _ground(p.x, maxf(p.y, at.y) + 0.12, p.z, true) if floor_at.is_valid() else at.y
 
 func set_fade(f: float) -> void:
 	if absf(f - fade) < 0.004 and not (f == 1.0 and fade != 1.0) and not (f == 0.0 and fade != 0.0): return
@@ -224,8 +262,9 @@ static func duty(s: float) -> float: return keys([0.5, 2.0, 3.3, 5.4, 8.2], [0.6
 # =====================================================================================================================
 func step(dt: float) -> void:
 	clock += dt; dt = minf(dt, 0.1)
+	_into(dt)
 	if _new: _start()
-	global_transform = Transform3D(Basis(Vector3.UP, yaw), at)
+	global_transform = Transform3D(Basis(Vector3.UP, yaw), at) if size == 1.0 else Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3.ONE * size), _feet)
 	var B := Basis(Vector3.UP, yaw); var lv := B.transposed() * Vector3(vel.x, 0.0, vel.z); var s := lv.length()
 	base_y = lerpf(base_y, at.y, 1.0 - exp(-dt * 16.0)) if ground and how == "feet" else at.y
 	base_y = clampf(base_y, at.y - 0.45, at.y + 0.45)
@@ -260,7 +299,7 @@ func _start() -> void:
 
 func _floor(p: Vector3) -> float:
 	if not floor_at.is_valid(): return at.y
-	var y: float = floor_at.call(p.x, at.y + 0.4, p.z)
+	var y := _ground(p.x, at.y + 0.4, p.z)
 	return y if absf(y - at.y) < 0.5 else at.y
 
 ## where a foot stands when the hero does: [its place, its yaw], the left foot ahead and the right one back and turned out
@@ -299,7 +338,7 @@ func _walk(dt: float, s: float, lv: Vector3) -> void:
 			if q < du:
 				if not f.on:
 					f.on = true; f.p = at + wd * ((0.5 if back else 0.4) * c + sh - q * st) + side * (f.sx * wide); f.p.y = _floor(f.p); f.y = hy - f.sx * 0.08
-					if on_land.is_valid(): on_land.call(i, f.p, f.y)
+					if on_land.is_valid(): on_land.call(i, _out(f.p), f.y)
 				var g := q / du
 				f.tilt = lerpf(f.tilt, (maxf(0.0, 0.3 * (1.0 - g / 0.3)) + 0.15 * smoothstep(0.6, 1.0, g) if back else 0.8 * smoothstep(0.42, 1.0, g) * along), 1.0 - exp(-dt * 40.0))
 			else:
@@ -359,6 +398,7 @@ func _hips(dt: float, s: float) -> void:
 	var sw := cos(TAU * phase) * (run_k if moving else 0.0)
 	G[HIPS] = _tilt(0.35) * Basis(Vector3.UP, hip_y - 0.11 * sw) * Basis(Vector3.BACK, 0.03 * sin(TAU * phase) * (run_k if moving else 0.0))
 	var p := Vector3(_mid.x, (R[HIPS] as Vector3).y - drop + bounce + idle + (base_y - at.y), _mid.z)
+	if stoop != 0.0: G[HIPS] = Basis(Vector3.RIGHT, -0.42 * stoop) * G[HIPS]; p.z += 0.15 * maxf(stoop, 0.0)   # (the hips back over the heels)
 	var need := 0.0
 	for i in 2:
 		var f := ft[i]
@@ -426,6 +466,7 @@ func _trunk(dt: float) -> void:
 	if how == "ride": cy = clampf(cy, hip_y - 1.0, hip_y + 1.0)
 	if stun > 0.0: cp -= 0.16 * stun; hp -= (0.35 + 0.1 * sin(clock * 3.1)) * stun; hr += 0.22 * sin(clock * 2.3) * stun; cy += 0.12 * sin(clock * 1.7) * stun
 	cp += 0.012 * br - 0.05 * sprint - jolt.x * 3.0; var cr := -jolt.z * 4.0
+	if stoop != 0.0 or chin != 0.0: cp += 0.22 * chin - stoop; hp += chin - 0.62 * stoop
 	var chest := _tilt(1.0) * Basis(Vector3.UP, cy) * Basis(Vector3.RIGHT, cp) * Basis(Vector3.BACK, cr)
 	var head := _tilt(0.2) * Basis(Vector3.UP, hy) * Basis(Vector3.RIGHT, hp - 0.07 * cheek + jolt.x * 2.0) * Basis(Vector3.BACK, hr + cr * 0.6)
 	if down > 0.0:   # (limp: along with the hips, the head turned to one side)
@@ -489,10 +530,16 @@ func _hand_now(i: int) -> Basis: return G[HeroArt.HA_L if i == 0 else HeroArt.HA
 ## has come `had` already: 0 within reach (the arm all but straight, its shoulder a little forward with it: _arms)
 func short(i: int, g: Array, back: Vector3, had: float) -> float:
 	var cl := HeroArt.CL_L if i == 0 else HeroArt.CL_R; var hs: float = L.hand; var d: Vector3 = (g[1] as Vector3).normalized(); var pn: Vector3 = g[2]; pn = (pn - d * pn.dot(d)).normalized()
-	var w := (g[0] as Vector3) - back * had - (d * 0.068 + pn * 0.031) * hs; var s0 := global_transform * (P[cl] + G[CHEST] * ((R[cl + 1] as Vector3) - (R[cl] as Vector3)))
+	var s0 := P[cl] + G[CHEST] * ((R[cl + 1] as Vector3) - (R[cl] as Vector3)); var at_: Vector3 = g[0]
+	if size == 1.0: s0 = global_transform * s0
+	else: var T := global_transform.affine_inverse(); at_ = T * at_; d = (T.basis * d).normalized(); pn = (T.basis * pn).normalized(); back = (T.basis * back).normalized()   # (small: in the body's own space, where its arms are as long as ever)
+	var w := at_ - back * had - (d * 0.068 + pn * 0.031) * hs
 	var l := ((R[cl + 1] as Vector3).distance_to(R[cl + 2]) + (R[cl + 2] as Vector3).distance_to(R[cl + 3])) * 0.955 + 0.045; var v := w - s0
 	if v.length() <= l: return 0.0
 	var b := v.dot(back); return maxf(0.0, -b - sqrt(maxf(0.0, b * b - v.length_squared() + l * l)))
+
+## where its lips are (the body's space)
+func lips() -> Vector3: return P[HEAD] + G[HEAD] * Vector3(0.0, 0.022 * float(L.k), -0.112)
 
 ## how far the chest is from where the man's is as he stands at rest (the body's space): what is held goes with it
 func sway() -> Vector3: return P[CHEST] - (HeroArt.rest("man")[CHEST] as Vector3)
