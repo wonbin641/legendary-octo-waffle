@@ -22631,7 +22631,7 @@ func _ab_alone(m: Node) -> AirRaid:
 
 func _airbase() -> void:
 	reset_test_state(); Store.settings.dev = false; Store.settings.god = false
-	_ab_card(); await _ab_seat(); await _ab_foes(); await _ab_ends()
+	_ab_card(); _ab_look(); await _ab_seat(); await _ab_foes(); await _ab_ends()
 	Store.set_mode("easy"); reset_test_state()
 
 # ---------------- what the menus say of it, against what it does ----------------
@@ -22660,6 +22660,44 @@ func _ab_card() -> void:
 		and cards.size() == AirRaid.KINDS.size() and bad.is_empty() and str(by.get("낙하산병")).contains("%d명" % men) and str(by.get("AN-2")).contains("%d명" % AirRaid.MEN), [AirRaid.total(), C, cards.size(), bad])
 	var tips := [Ui.fail_tip("breach", ST, false), Ui.fail_tip("dead", ST, false), Ui.fail_tip("breach", Store.ST_WALL, false)]
 	check(AB + "falling there says what to do about it: the base's own tip where it is the base that fell (not 2-1's wall's), another where it is you", str(tips[0]).contains("건물") and tips[1] != tips[0] and tips[1] != "" and tips[2] != tips[0] and tips[2] != "", tips)
+
+# ---------------- how it is drawn: what the two renderers do each in its own way ----------------
+func _ab_look() -> void:
+	var m := _ab_main(); var w: World = m.world; var ab: Airbase = w.airbase; var S: Dictionary = w.style; var r := _ab_alone(m); var eye: Vector3 = (m.player.seat as Flak).eye()
+	# the swarms: the web's renderer draws them black where they have a number of their own each and no colour
+	var many := 0; var black := []; var bare := []; var hazed := 0; var seen := DisplayServer.get_name() != "headless"      # (without a window the engine keeps no colours to be read back)
+	for n: GeometryInstance3D in w.group.find_children("*", "GeometryInstance3D", true, false):
+		var mm: MultiMesh = (n as MultiMeshInstance3D).multimesh if n is MultiMeshInstance3D else null; var sm := n.material_override as ShaderMaterial
+		if mm != null and mm.use_custom_data and sm != null and sm.shader.code.contains("COLOR"):
+			many += 1; if not mm.use_colors or (seen and (mm.get_instance_color(0) != Color.WHITE or mm.get_instance_color(mm.instance_count - 1) != Color.WHITE)): black.push_back(n.name)
+		# the haze: laid by the layer on the web; on the computer every solid thing further off than a few steps has it in its own shader
+		var mesh: Mesh = mm.mesh if mm != null else ((n as MeshInstance3D).mesh if n is MeshInstance3D else null)
+		if mesh == null: continue
+		for q: ShaderMaterial in ([sm] if sm != null else range(mesh.get_surface_count()).map(func(i: int): return (n as MeshInstance3D).get_active_material(i) if n is MeshInstance3D else mesh.surface_get_material(i)).filter(func(x): return x is ShaderMaterial)):
+			var code := q.shader.code
+			if code.contains("depth_draw_never") or code.contains("blend_add") or n.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY or (n.layers & 1) == 0: continue
+			if code.contains("#define HAZE FOG") or code.contains("FOG = vec4(yard_fog_scene"): hazed += 1; continue
+			var far := 0.0
+			if mm != null: for i in mm.instance_count: far = maxf(far, (n.global_transform * mm.get_instance_transform(i)).origin.distance_to(eye))
+			else: far = n.global_position.distance_to(eye)
+			if far > 60.0: bare.push_back([n.name, snappedf(far, 1.0)])
+	check(AB + "the swarms, the men and their parachutes keep the paint of their corners on the web: each kind drawn many at once has its colours on, and white (without them the web's renderer took them for nought and drew every small drone black)",
+		many >= 6 and black.is_empty(), [many, black])
+	var fogc := Vector3(S.fog[0], S.fog[1], S.fog[2]); var layer := func() -> float: return float(w.fog_mat.get_shader_parameter("density"))
+	var was := Gfx.fplus; Gfx.fplus = false; w._set_fog(fogc, float(S.density)); var web: float = layer.call()
+	Gfx.fplus = true; w._set_fog(fogc, float(S.density)); var pc: float = layer.call(); Gfx.fplus = was; w._set_fog(fogc, float(S.density))
+	check(AB + "its haze: the stage's fog layer lays it on the web; on the computer, where a layer reads the depth of an edge against the sky as a mile (a white line round every wing), the layer is off there and every solid thing further off than sixty metres mixes the same haze in itself",
+		is_equal_approx(web, float(S.density)) and web > 0.0 and pc == 0.0 and hazed >= 40 and bare.is_empty(), [web, pc, hazed, bare])
+	# the smoke and the flashes round you
+	var B: AirBoom = ab.boom; var gleams := []; var soft: String = B.mats[0].shader.code; var puffs := func() -> Array: return [int(B._i.soft), int(B._i.glow), int(B._i.clod)]
+	for less: bool in [true, false]: Store.settings.flashLess = less; B.step(0.01); gleams.push_back(B.mats.map(func(q: ShaderMaterial): return q.get_shader_parameter("gleam")))
+	var lo: Array = gleams[0]; var hi: Array = gleams[1]
+	var f := r.send("dart", 0.0); f.at_you = true; f.goal = null; f.goal_at = eye; f.at = eye + AirbaseArt.A(0, -1) * 40.0; f.vel = -AirbaseArt.A(0, -1) * 40.0; var p0: Array = puffs.call(); _ab_run(m, 4.0, func() -> bool: return f.gone)
+	var p1: Array = puffs.call()
+	check(AB + "what goes off round you leaves you your eyes: 번쩍임 줄이기 takes the flashes and glows down to less than half, a drone that reaches you bursts in the air before you (a dozen puffs and its own seven pieces, not a bomb's earth and pillar of smoke), and what drifts right in front of you thins out and is not drawn",
+		lo.all(func(x) -> bool: return x != null and is_equal_approx(x, 0.45)) and hi.all(func(x) -> bool: return is_equal_approx(x, 1.0)) and f.gone and p1[0] - p0[0] in range(11, 17) and p1[2] - p0[2] == 7 and p1[1] > p0[1] and soft.contains("if (vN < 0.02 && kind != 8.0) s = 0.0;") and soft.contains("varying flat vec4 vI;"),
+		[lo, hi, f.gone, p0, p1])
+	_ab_done(m)
 
 # ---------------- the place and the seat ----------------
 func _ab_seat() -> void:

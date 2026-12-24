@@ -14,7 +14,7 @@ static func forget() -> void: _m.clear()
 ## made of (0 paint, 1 cloth in patches, 2 rubber or leather, 3 a parachute's cloth) and, a man's, which limb
 const SKIN := """
 shader_type spatial;
-render_mode diffuse_burley, specular_schlick_ggx, fog_disabled%s;
+render_mode diffuse_burley, specular_schlick_ggx%s;
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable; uniform float men = 0.0; uniform vec3 sun_dir = vec3(0.8, 0.4, -0.43);
 varying vec4 vX; varying vec3 vO;
 %s
@@ -44,7 +44,7 @@ void fragment() {
 	if (pat == 1) { float c = texture(noise_tex, vO.xy * 0.75 + vO.z * 0.6).b; float e = texture(noise_tex, vO.zy * 1.25 + 0.4 + vO.x).b; base = mix(base, base * vec3(0.52, 0.55, 0.50), smoothstep(0.50, 0.54, c)); base = mix(base, base * vec3(1.42, 1.34, 1.12), smoothstep(0.58, 0.61, e)); base *= 0.86 + 0.28 * b; sp = 0.15; }
 	else if (pat == 3) { base *= 0.90 + 0.2 * a; em = base * 0.42 * clamp(dot(-NORMAL, normalize((VIEW_MATRIX * vec4(sun_dir, 0.0)).xyz)), 0.0, 1.0); sp = 0.1; }
 	else base *= 0.88 + 0.16 * a + 0.10 * b;
-	ALBEDO = albedo_of(base); ROUGHNESS = UV.y; METALLIC = UV.x; SPECULAR = sp; EMISSION = em + vec3(1.0, 0.86, 0.66) * vX.x * 1.6;
+	ALBEDO = albedo_of(base); ROUGHNESS = UV.y; METALLIC = UV.x; SPECULAR = sp; EMISSION = em + vec3(1.0, 0.86, 0.66) * vX.x * 1.6; HAZE
 }
 """
 const DISC := """
@@ -63,7 +63,7 @@ void fragment() {
 """
 static func skin(men := false, two := false) -> ShaderMaterial:
 	var key := "skin%s" % two
-	if not _sh.has(key): var s := Shader.new(); s.code = SKIN % [", cull_disabled" if two else "", Gfx.ALBEDO_GLSL]; _sh[key] = s
+	if not _sh.has(key): var s := Shader.new(); s.code = SKIN % [", cull_disabled" if two else "", Gfx.ALBEDO_GLSL + AirbaseArt.HAZE_GLSL]; _sh[key] = s
 	var m := ShaderMaterial.new(); m.shader = _sh[key]; m.set_shader_parameter("noise_tex", RaceArt.noise_tex()); m.set_shader_parameter("men", 1.0 if men else 0.0); m.set_shader_parameter("sun_dir", AirbaseArt.SUN.normalized()); return m
 static func disc_mat(S: Dictionary) -> ShaderMaterial:
 	if not _sh.has("disc"): var s := Shader.new(); s.code = DISC % [Gfx.ALBEDO_GLSL, Gfx.UNSHOW_GLSL]; _sh["disc"] = s
@@ -160,10 +160,16 @@ static func canopy() -> ArrayMesh:
 	_m.canopy = k.mesh(); return _m.canopy
 
 # ---------------- many of one kind ----------------
+## `n` of a mesh, each with its own custom if `custom`. Their colours are then on as well, and white: the web's renderer takes a
+## colour that is not on for nought as soon as there is a custom, and what was painted corner by corner came out black there
+static func many(mesh: Mesh, n: int, custom := true) -> MultiMesh:
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = custom; mm.use_colors = custom; mm.mesh = mesh; mm.instance_count = n
+	if custom: for i in n: mm.set_instance_color(i, Color.WHITE)
+	return mm
 class Crowd extends RefCounted:
-	var mm := MultiMesh.new(); var mi := MultiMeshInstance3D.new(); var n := 0; var cap := 0; var mat: ShaderMaterial
+	var mm: MultiMesh; var mi := MultiMeshInstance3D.new(); var n := 0; var cap := 0; var mat: ShaderMaterial
 	func _init(parent: Node3D, mesh: Mesh, m: ShaderMaterial, cap_: int, custom := true) -> void:
-		cap = cap_; mat = m; mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = custom; mm.mesh = mesh; mm.instance_count = cap; mm.visible_instance_count = 0
+		cap = cap_; mat = m; mm = RaidArt.many(mesh, cap, custom); mm.visible_instance_count = 0
 		mi.multimesh = mm; mi.material_override = mat; mi.custom_aabb = AABB(Vector3(-3000, -100, -3000), Vector3(6000, 2500, 6000)); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; parent.add_child(mi)
 	func begin() -> void: n = 0
 	func put(t: Transform3D, c := Color(0, 0, 0, 1)) -> void:

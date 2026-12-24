@@ -50,7 +50,21 @@ static func _mat(key: String, code: String, set := {}) -> ShaderMaterial:
 	return _m[key]
 static func forget() -> void: _m.clear()
 
-const HEAD := """
+## the haze over what is solid. On the web the stage's fog layer lays it over the finished picture (Gfx.FOG_SHADER, by the depth
+## of each pixel). On Forward+ the depth a layer can read is an average over the pixel's samples (4x smoothing): at an edge
+## against the sky that of something a mile off, so every thin wing and mast stood in a line of white there. So on Forward+ the
+## materials of this chapter mix the haze in themselves (their last word: HAZE), and the layer is off (World._set_fog). The power:
+## the layer mixes the colours as shown and this the light, and with 1.8 the two look the same (0.03 apart, on the mean, of 1)
+const HAZE_GLSL := """
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+render_mode fog_disabled;
+#define HAZE
+#else
+global uniform float yard_fog_density; global uniform vec3 yard_fog_scene;
+#define HAZE float haze_q = yard_fog_density * VERTEX.z; FOG = vec4(yard_fog_scene, pow(1.0 - exp(-haze_q * haze_q), 1.8));
+#endif
+"""
+const HEAD := HAZE_GLSL + """
 vec3 lin(vec3 s) { return mix(s / 12.92, pow((s + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), s)); }
 """
 ## the bump of a height h over the face, as every one of these shaders lays it on (dx, dy of the place and of h)
@@ -116,7 +130,7 @@ static func sky(S: Dictionary) -> ShaderMaterial:
 ## thrown up, G when in the bombing, `now`: how far that has got, 0 to 1); shade: what stands there keeps the sun off (R)
 const GROUND := """
 shader_type spatial;
-render_mode diffuse_burley, specular_schlick_ggx, fog_disabled;
+render_mode diffuse_burley, specular_schlick_ggx;
 uniform sampler2D noise_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D scar_tex : filter_linear_mipmap, repeat_disable, hint_default_black;
 uniform sampler2D shade_tex : filter_linear_mipmap, repeat_disable, hint_default_black;
@@ -231,7 +245,7 @@ void fragment() {
 	float shd = (sc.x > 0.0 && sc.y > 0.0 && sc.x < 1.0 && sc.y < 1.0) ? texture(shade_tex, sc).r : 0.0;
 	col *= 1.0 - 0.60 * shd;
 	NORMAL = bumped(NORMAL, VERTEX, h, max(nk, 0.25 * mk));
-	ALBEDO = albedo_of(col); ROUGHNESS = rough; SPECULAR = spec;
+	ALBEDO = albedo_of(col); ROUGHNESS = rough; SPECULAR = spec; HAZE
 }
 """
 static func ground() -> ShaderMaterial:
@@ -245,7 +259,7 @@ static func ground() -> ShaderMaterial:
 ## them by how flat you look at them, the sun's glitter, breakers and foam along the shore
 const SEA := """
 shader_type spatial;
-render_mode unshaded, fog_disabled, shadows_disabled, blend_mix;
+render_mode unshaded, shadows_disabled, blend_mix;
 uniform sampler2D sea_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 uniform vec2 turn; uniform vec3 sun_dir; uniform vec3 lo; uniform vec3 hi; uniform vec3 sun_col; uniform float exposure = 1.0;
@@ -273,7 +287,7 @@ void fragment() {
 	float ph = d / 13.0 + t * 0.16 + (n1 - 0.5) * 2.2; float roll = pow(1.0 - abs(fract(ph) - 0.5) * 2.0, 7.0) * smoothstep(52.0, 14.0, d + (n1 - 0.5) * 26.0);
 	float wash = smoothstep(7.0 + 2.5 * sin(t * 0.5 + q.x * 0.05), 0.0, d) ; float foam = clamp(cap * 0.75 + roll * smoothstep(0.30, 0.62, n2 + 0.1) * 1.1 + wash * smoothstep(0.35, 0.7, n2 + 0.16), 0.0, 1.0);
 	col = mix(col, vec3(0.80, 0.83, 0.85) * 0.9, foam * 0.85);
-	ALBEDO = albedo_of(col);
+	ALBEDO = albedo_of(col); HAZE
 }
 """
 static func sea(S: Dictionary) -> ShaderMaterial:
@@ -286,7 +300,7 @@ static func sea(S: Dictionary) -> ShaderMaterial:
 ## the patterns go with the thing, not with the place it stands at (for what moves)
 const SOLID := """
 shader_type spatial;
-render_mode diffuse_burley, specular_schlick_ggx, fog_disabled%s;
+render_mode diffuse_burley, specular_schlick_ggx%s;
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 uniform float own = 0.0; uniform vec3 lo = vec3(0.70, 0.78, 0.86); uniform vec3 hi = vec3(0.22, 0.36, 0.58);
 varying vec3 wp; varying vec3 wn;
@@ -340,7 +354,7 @@ void fragment() {
 	base *= 0.72 + 0.28 * smoothstep(-0.05, 0.5, n.y + 0.6);
 	if (own < 0.5) base *= 1.0 - 0.35 * exp(-max(wp.y, 0.0) * 1.3) * side * step(wp.y, 9.0);       // (what is near the ground gets less of the sky)
 	NORMAL = bumped(NORMAL, VERTEX, h, nk);
-	ALBEDO = albedo_of(base); METALLIC = metal; ROUGHNESS = rough; SPECULAR = spec; EMISSION = em;
+	ALBEDO = albedo_of(base); METALLIC = metal; ROUGHNESS = rough; SPECULAR = spec; EMISSION = em; HAZE
 }
 """
 static func solid(own := false, two := false) -> ShaderMaterial:
@@ -352,7 +366,7 @@ static func solid(own := false, two := false) -> ShaderMaterial:
 ## Its custom: which of the six (x), how light or yellow (y), mirrored or not (z)
 const TREE := """
 shader_type spatial;
-render_mode cull_disabled, fog_disabled, skip_vertex_transform, specular_disabled;
+render_mode cull_disabled, skip_vertex_transform, specular_disabled;
 uniform sampler2D tree_tex : filter_linear_mipmap, repeat_disable;
 varying vec3 cs; varying vec3 rt; varying vec3 fw;
 %s
@@ -368,7 +382,7 @@ void fragment() {
 	vec3 n = texture(tree_tex, t + vec2(0.0, 0.5)).rgb * 2.0 - 1.0; if (cs.z > 0.5) n.x = -n.x;
 	NORMAL = normalize((VIEW_MATRIX * vec4(rt * n.x + vec3(0.0, 1.0, 0.0) * n.y + fw * max(n.z, 0.05), 0.0)).xyz);
 	ALBEDO = albedo_of(lin(c.rgb) * mix(vec3(0.80, 0.90, 0.86), vec3(1.30, 1.18, 0.86), cs.y)); ROUGHNESS = 1.0;
-	ALPHA = clamp(c.a * (1.0 + lod * 0.28), 0.0, 1.0); ALPHA_SCISSOR_THRESHOLD = 0.42;
+	ALPHA = clamp(c.a * (1.0 + lod * 0.28), 0.0, 1.0); ALPHA_SCISSOR_THRESHOLD = 0.42; HAZE
 }
 """
 static func trees() -> ShaderMaterial: return _mat("trees", TREE % [Gfx.ALBEDO_GLSL, HEAD], {"tree_tex": tex("trees")})

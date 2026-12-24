@@ -4,29 +4,32 @@ extends Node3D
 ## puffs, the trails behind missiles and falling planes, the flash at the gun. Every puff is one card of one MultiMesh that
 ## is told once where it starts, how it flies and when, and goes its way by itself on the graphics card (its transform's
 ## twelve numbers say it: MOVE), so a whole bombing costs no work a frame. `now` is its own clock: it stands while the fight
-## does. Soft (blend) and glowing (add) ones apart, and the clods of earth, which are solid.
+## does. Soft (blend) and glowing (add) ones apart, and the clods of earth, which are solid. You sit in the middle of it: the wind
+## takes the smoke of what burns north of you away from you, what drifts right before your eyes thins out (and is not drawn), and
+## no flash, however near, is wider than a third of what you see.
 
 const FIRE := 0; const SMOKE := 1; const EARTH := 2; const FLAK := 3; const SPRAY := 4; const TRAIL := 5; const FLAME := 6; const DUST := 7; const JET := 8; const REEK := 9; const PALL := 20      # the soft ones (10 more: over and over, from its beginning on; PALL: the haze that hangs over it all)
 const FLASH := 0; const SPARK := 1; const RING := 2; const GLOW := 3                                                          # the glowing ones
-var now := 100.0
+var now := 100.0; var gleam := 1.0
 var soft: MultiMesh; var glow: MultiMesh; var clod: MultiMesh; var stay: MultiMesh
 var mats: Array[ShaderMaterial] = []
 var _i := {"soft": 0, "glow": 0, "clod": 0}
 var _n := {}
 var R := RandomNumberGenerator.new()
 var fires := {}                # what burns: key -> its place in `stay` (PER of them each)
-const PER := 34                # a fire's puffs: 24 of smoke, 10 of flame
+const SMOKES := 15             # a fire's puffs of smoke (at a height five or six of them lie one over the other: more is only more to draw)
+const PER := SMOKES + 9        # ...and nine of flame
 const FIRES := 16
 const NONE := Transform3D(Basis(Vector3.ZERO, Vector3(0, -1, 0), Vector3.ZERO), Vector3.ZERO)
 
 const MOVE := """
-uniform float now; uniform vec2 wind = vec2(2.2, 1.5); uniform float exposure = 1.0; uniform vec3 haze = vec3(0.7); uniform float fogD = 0.001;
+uniform float now; uniform vec2 wind = vec2(2.0, -1.6); uniform float gleam = 1.0; uniform float exposure = 1.0; uniform vec3 haze = vec3(0.7); uniform float fogD = 0.001;
 """
 const SOFT := """
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, fog_disabled, shadows_disabled, skip_vertex_transform;
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable; uniform vec3 sun_dir;
-varying vec2 vP; varying vec4 vI; varying float vF; varying float vY; varying vec3 vL;
+varying vec2 vP; varying flat vec4 vI; varying float vF; varying float vY; varying vec3 vL; varying flat float vN;     // (vI: how far on, its own number, its kind, its age: flat, or a pixel here and there gets a kind a millionth off, and is another's colour)
 %s
 %s
 %s
@@ -41,10 +44,11 @@ void vertex() {
 	float wk = kind == 6.0 ? 0.15 : (kind == 2.0 ? 0.2 : 1.0); p.xz += wind * age * wk * min(1.0, 0.25 + age * 0.12);
 	p += vec3(sin(seed * 41.0 + age * 0.7), 0.0, cos(seed * 23.0 + age * 0.6)) * 0.12 * s * k;
 	s *= 1.0 + Q.x * (1.0 - exp(-2.6 * k)) / 0.926; if (kind == 6.0) s *= 1.0 - 0.65 * k;
+	vN = kind == 20.0 ? 1.0 : smoothstep(0.40, 1.15, length((VIEW_MATRIX * vec4(p, 1.0)).xyz) / max(s, 0.01)); if (vN < 0.02 && kind != 8.0) s = 0.0;
 	vec2 c = (UV * 2.0 - 1.0); vP = c; vL = (VIEW_MATRIX * vec4(sun_dir, 0.0)).xyz;
 	if (kind == 8.0) {   // earth thrown up in a jet: from the ground it left to where its head has got
 		float f = (1.0 - exp(-1.15 * age)) / 1.15; vec3 head = P + V * f; head.y -= 3.4 * age * age; vec3 foot = P + V * f * 0.05; float t = c.y * 0.54 + 0.5; vec4 fa = VIEW_MATRIX * vec4(foot, 1.0); vec4 fb = VIEW_MATRIX * vec4(head, 1.0);
-		vec2 ax = fb.xy - fa.xy; float len = length(ax); vec2 dir = len > 0.02 ? ax / len : vec2(0.0, 1.0); vec2 pr = vec2(dir.y, -dir.x); float wd = D.z * (0.30 + 0.95 * (1.0 - exp(-1.6 * age))) * (s > 0.0 ? 1.0 : 0.0);
+		vec2 ax = fb.xy - fa.xy; float len = length(ax); vec2 dir = len > 0.02 ? ax / len : vec2(0.0, 1.0); vec2 pr = vec2(dir.y, -dir.x); float wd = D.z * (0.30 + 0.95 * (1.0 - exp(-1.6 * age))) * (s > 0.0 ? 1.0 : 0.0); vN = smoothstep(0.5, 1.6, length(mix(fa.xyz, fb.xyz, 0.4)) / max(wd, 0.01));
 		vec4 mj = mix(fa, fb, t); mj.xy += pr * c.x * wd; vY = mix(foot.y, head.y, t); vF = exp(-pow(fogD * length(mj.xyz), 2.0)); vI = vec4(k, seed, kind, age); vL = vec3(dot(vL.xy, pr), dot(vL.xy, dir), vL.z); VERTEX = s > 0.0 ? mj.xyz : vec3(0.0); 
 	} else {
 	float a = seed * 6.28318 + age * (seed - 0.5) * 0.9; if (kind != 6.0) c = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * c;
@@ -73,7 +77,7 @@ void fragment() {
 		float er = kind == 0.0 ? 0.55 * k : 0.42 * k; a = smoothstep(0.06 + er, 0.42 + er, body) * (1.0 - smoothstep(0.88, 1.0, r));
 		vec3 nn = normalize(vec3(d + (vec2(n2, n3) - 0.5) * 1.5, sqrt(max(0.02, 1.0 - r * r)) + 0.12)); float lit = clamp(dot(nn, normalize(vL)) * 0.55 + 0.45, 0.0, 1.0); lit *= 0.55 + 0.9 * n;
 		vec3 base; float op;
-		if (kind == 1.0) { base = mix(vec3(0.105, 0.100, 0.098), vec3(0.34, 0.325, 0.31), smoothstep(0.0, 0.9, k)); op = 0.90 * smoothstep(0.0, 0.05, k) * pow(1.0 - k, 0.9); }
+		if (kind == 1.0) { base = mix(vec3(0.105, 0.100, 0.098), vec3(0.34, 0.325, 0.31), smoothstep(0.0, 0.9, k)); op = 0.92 * smoothstep(0.0, 0.05, k) * pow(1.0 - k, 1.35); }
 		else if (kind == 2.0) { base = vec3(0.42, 0.335, 0.235); op = 0.95 * (1.0 - smoothstep(0.55, 1.0, k)); }
 		else if (kind == 9.0) { base = mix(vec3(0.165, 0.140, 0.115), vec3(0.50, 0.455, 0.395), smoothstep(0.0, 0.75, k)); op = 0.88 * smoothstep(0.0, 0.05, k) * pow(1.0 - k, 1.05); }
 		else if (kind == 20.0) { base = vec3(0.47, 0.445, 0.415); op = 0.36 * smoothstep(0.0, 0.22, k) * (1.0 - smoothstep(0.55, 1.0, k)); a = smoothstep(1.0, 0.25, r) * (0.35 + 1.1 * n); lit = 0.55 * lit + 0.25; }
@@ -87,20 +91,20 @@ void fragment() {
 		if (kind == 1.0) col += vec3(0.42, 0.13, 0.03) * pow(max(0.0, 1.0 - k * 7.0), 2.0) * n;
 		a *= op;
 	}
-	a *= smoothstep(-0.1, 1.6, vY); col = mix(haze, col, 0.12 + 0.88 * vF); if (a <= 0.004) discard;
+	a *= smoothstep(-0.1, 1.6, vY) * vN; col = mix(haze, col, 0.12 + 0.88 * vF); if (a <= 0.004) discard;
 	ALBEDO = albedo_of(unshow(clamp(col, 0.0, 1.0))); ALPHA = clamp(a, 0.0, 1.0);
 }
 """
 const ADD := """
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, fog_disabled, shadows_disabled, skip_vertex_transform;
-uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable; varying vec2 vP; varying vec3 vI; varying float vF;
+uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable; varying vec2 vP; varying flat vec3 vI; varying float vF;
 %s
 %s
 void vertex() {
 	vec3 P = MODEL_MATRIX[3].xyz; vec3 V = MODEL_MATRIX[0].xyz; vec3 D = MODEL_MATRIX[1].xyz; vec3 Q = MODEL_MATRIX[2].xyz;
 	float age = now - D.x; float k = age / max(D.y, 0.001); float s = D.z; if (D.y <= 0.0 || age < 0.0 || k >= 1.0) s = 0.0;
-	vec3 p = P + V * (1.0 - exp(-1.1 * age)) / 1.1; vec2 c = UV * 2.0 - 1.0; vP = c; vec4 mv;
+	vec3 p = P + V * (1.0 - exp(-1.1 * age)) / 1.1; vec2 c = UV * 2.0 - 1.0; vP = c; vec4 mv; if (Q.z == 0.0 || Q.z == 3.0) s = min(s, length((VIEW_MATRIX * vec4(p, 1.0)).xyz) * 0.42);
 	if (Q.z == 1.0) {   // a spark: drawn out along the way it flies
 		p.y -= 4.9 * age * age; vec3 v = V * exp(-1.1 * age) - vec3(0.0, 9.8 * age, 0.0); vec4 a = VIEW_MATRIX * vec4(p, 1.0); vec3 w = (VIEW_MATRIX * vec4(v, 0.0)).xyz; vec2 dir = normalize(w.xy + vec2(1e-4)); float len = s * (1.0 + length(w.xy) * 0.10);
 		mv = a; mv.xy += dir * c.y * len + vec2(-dir.y, dir.x) * c.x * s * 0.6;
@@ -110,18 +114,18 @@ void vertex() {
 void fragment() {
 	float r = length(vP); float k = vI.x; vec3 c = vec3(0.0);
 	if (vI.z == 0.0) {   // (ragged: tongues of it further out than others)
-		vec2 u = vP / max(r, 0.001); float n = texture(noise_tex, u * 0.16 + vI.y * 5.0).b * 0.6 + texture(noise_tex, u * 0.42 + vI.y * 9.0 + r * 0.05).b * 0.4; float q = r * (0.45 + 1.35 * n); c = (vec3(1.0, 0.62, 0.26) * exp(-q * q * 7.5) * 1.0 + vec3(1.0, 0.90, 0.72) * exp(-q * q * 34.0) * 1.7) * pow(1.0 - k, 1.5);
+		vec2 u = vP / max(r, 0.001); float n = texture(noise_tex, u * 0.13 + vP * 0.12 + vI.y * 5.0).b * 0.6 + texture(noise_tex, u * 0.20 + vP * 0.42 + vI.y * 9.0).b * 0.4; float q = r * (0.45 + 1.35 * n); c = (vec3(1.0, 0.62, 0.26) * exp(-q * q * 7.5) * 1.0 + vec3(1.0, 0.90, 0.72) * exp(-q * q * 34.0) * 1.7) * pow(1.0 - k, 1.5) * gleam * smoothstep(1.0, 0.6, r);
 	}
 	else if (vI.z == 1.0) c = vec3(1.0, 0.62, 0.24) * exp(-vP.x * vP.x * 5.0) * smoothstep(1.0, 0.2, abs(vP.y)) * (1.0 - k) * 1.6;
 	else if (vI.z == 2.0) c = vec3(0.75, 0.80, 0.88) * exp(-pow((r - 0.84) / 0.09, 2.0)) * pow(1.0 - k, 2.0) * 0.13;
-	else c = vec3(1.0, 0.60, 0.26) * exp(-r * r * 6.0) * pow(1.0 - k, 1.4) * 0.42;
+	else c = vec3(1.0, 0.60, 0.26) * exp(-r * r * 6.0) * pow(1.0 - k, 1.4) * 0.42 * gleam;
 	c *= smoothstep(1.0, 0.92, r) * mix(0.35, 1.0, vF);
 	ALBEDO = albedo_of(c);
 }
 """
 const CLOD := """
 shader_type spatial;
-render_mode diffuse_burley, specular_disabled, fog_disabled, skip_vertex_transform, cull_disabled;
+render_mode diffuse_burley, specular_disabled, skip_vertex_transform, cull_disabled;
 varying vec3 vC;
 %s
 %s
@@ -133,7 +137,7 @@ void vertex() {
 	v = v * cos(a) + cross(ax, v) * sin(a) + ax * dot(ax, v) * (1.0 - cos(a)); n = n * cos(a) + cross(ax, n) * sin(a) + ax * dot(ax, n) * (1.0 - cos(a));
 	VERTEX = (VIEW_MATRIX * vec4(p + v, 1.0)).xyz; NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz); vC = Q.z < 0.5 ? vec3(0.085, 0.062, 0.042) : (Q.z < 1.5 ? vec3(0.045, 0.045, 0.044) : vec3(0.24, 0.235, 0.215));
 }
-void fragment() { ALBEDO = albedo_of(vC); ROUGHNESS = 1.0; }
+void fragment() { ALBEDO = albedo_of(vC); ROUGHNESS = 1.0; HAZE }
 """
 static var _sh := {}
 static func _mat(key: String) -> ShaderMaterial:
@@ -142,7 +146,7 @@ static func _mat(key: String) -> ShaderMaterial:
 		match key:
 			"soft": s.code = SOFT % [Gfx.ALBEDO_GLSL, MOVE, Gfx.UNSHOW_GLSL]
 			"add": s.code = ADD % [Gfx.ALBEDO_GLSL, MOVE]
-			"clod": s.code = CLOD % [Gfx.ALBEDO_GLSL, MOVE]
+			"clod": s.code = CLOD % [Gfx.ALBEDO_GLSL + AirbaseArt.HAZE_GLSL, MOVE]
 		_sh[key] = s
 	var m := ShaderMaterial.new(); m.shader = _sh[key]; m.set_shader_parameter("noise_tex", RaceArt.noise_tex()); return m
 
@@ -160,7 +164,12 @@ func _pool(n: int, mesh: Mesh, key: String, order: int) -> MultiMesh:
 	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; var m := _mat(key); m.render_priority = order; mi.material_override = m; mats.push_back(m); mi.custom_aabb = AABB(Vector3(-3000, -200, -3000), Vector3(6000, 2400, 6000)); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if key != "clod": mi.layers = 1 << (Gfx.MAIN_ONLY - 1)
 	add_child(mi); return mm
-func _tick() -> void: for m in mats: m.set_shader_parameter("now", now)
+func _tick() -> void:
+	var g := 0.45 if bool(Store.settings.get("flashLess", false)) else 1.0      # (번쩍임 줄이기, as every flash of the game)
+	for m in mats:
+		m.set_shader_parameter("now", now)
+		if g != gleam: m.set_shader_parameter("gleam", g)
+	gleam = g
 func step(dt: float) -> void: now += dt; _tick()
 func clear() -> void:
 	for e: Array in [[soft, _n.soft], [glow, _n.glow], [clod, _n.clod], [stay, FIRES * PER]]:
@@ -183,12 +192,12 @@ func clod_at(p: Vector3, v: Vector3, life: float, size: float, floor_y: float, k
 func _dir(up := 0.0) -> Vector3: var a := R.randf() * TAU; var y := R.randf_range(up, 1.0); var c := sqrt(maxf(0.0, 1.0 - y * y)); return Vector3(cos(a) * c, y, sin(a) * c)
 
 ## a bomb on the ground: its flash, earth thrown up in jets out of a ball of fire, dust rolling out along the ground, and a pillar
-## of brown smoke that goes on rising out of the hole
-func bomb(p: Vector3, big := 1.0, after := 0.0, fiery := 1.0) -> void:
-	var few := 0.6 if int(_n.soft) < 1000 else 1.0; var q := sqrt(big)
+## of brown smoke that goes on rising out of the hole. (`rich`: of how many puffs: fewer where they come one after another)
+func bomb(p: Vector3, big := 1.0, after := 0.0, fiery := 1.0, rich := 1.0) -> void:
+	var few := (0.6 if int(_n.soft) < 1000 else 1.0) * rich; var q := sqrt(big)
 	glow_at(p + Vector3(0, 3, 0) * big, Vector3.ZERO, 0.13, 15.0 * big, 0.5, FLASH, after); glow_at(p + Vector3(0, 5, 0) * big, Vector3.ZERO, 0.42, 20.0 * big, 0.2, GLOW, after + 0.02); glow_at(p + Vector3(0, 2, 0), Vector3.ZERO, 0.36, 9.0 * big, 5.0, RING, after)
 	for i in int(5 * few * fiery): soft_at(p + _dir(0.1) * 1.6 * big, _dir(0.3) * R.randf_range(6, 14) * big, R.randf_range(0.6, 1.1), R.randf_range(3.0, 4.8) * big, 1.0, FIRE, after + R.randf() * 0.05)
-	_jets(p, big, 9 if few == 1.0 else 6, after)
+	_jets(p, big, 9 if few == 1.0 else 6, after)      # (at least six: a fan)
 	for i in int(5 * few): var d := _dir(0.72); soft_at(p + Vector3(d.x, 0.4, d.z) * 1.6 * big, d * R.randf_range(10, 22) * q, R.randf_range(1.8, 2.8), R.randf_range(2.4, 3.8) * big, 1.3, EARTH, after + R.randf() * 0.05)
 	for i in int(9 * few): var a := TAU * i / 9.0 + R.randf(); soft_at(p + Vector3(cos(a), 0.35, sin(a)) * 2.6 * big, Vector3(cos(a), 0.10, sin(a)) * R.randf_range(12, 26) * big, R.randf_range(3.6, 6.2), R.randf_range(3.0, 4.8) * big, 2.2, DUST, after + 0.05)
 	for i in int(9 * few): var h := (i + R.randf()) / 9.0; soft_at(p + _dir(0.2) * 1.8 * big, Vector3(R.randf_range(-2.2, 2.2), lerpf(27.0, 9.0, h) * q, R.randf_range(-2.2, 2.2)), R.randf_range(6.0, 9.5), lerpf(3.0, 4.4, R.randf()) * big, 2.1, REEK, after + 0.10 + 1.7 * h * h)
@@ -230,8 +239,8 @@ func burn(key: String, p: Vector3, big := 1.0, since := 0.0) -> void:
 	while used.has(slot): slot += 1
 	fires[key] = slot
 	for i in PER:
-		var at := slot * PER + i; var seed := (i % 24 + R.randf_range(0.1, 0.9)) / 24.0
-		if i < 24: stay.set_instance_transform(at, Transform3D(Basis(Vector3(R.randf_range(-1, 1), R.randf_range(8.0, 11.0), R.randf_range(-1, 1)) * sqrt(big), Vector3(now - since, 17.0, R.randf_range(2.6, 4.2) * big), Vector3(4.2, seed, 10 + SMOKE)), p + Vector3(R.randf_range(-2, 2), 1.5, R.randf_range(-2, 2)) * big))
+		var at := slot * PER + i; var seed := (i % SMOKES + R.randf_range(0.1, 0.9)) / SMOKES
+		if i < SMOKES: stay.set_instance_transform(at, Transform3D(Basis(Vector3(R.randf_range(-1, 1), R.randf_range(8.0, 11.0), R.randf_range(-1, 1)) * sqrt(big), Vector3(now - since, 16.0, R.randf_range(2.8, 4.2) * big), Vector3(3.1, seed, 10 + SMOKE)), p + Vector3(R.randf_range(-2, 2), 1.5, R.randf_range(-2, 2)) * big))
 		else: stay.set_instance_transform(at, Transform3D(Basis(Vector3(0, R.randf_range(2.0, 4.6), 0) * big, Vector3(now - since, R.randf_range(0.8, 1.3), R.randf_range(1.6, 3.0) * big), Vector3(0.2, R.randf(), 10 + FLAME)), p + Vector3(R.randf_range(-3, 3), R.randf_range(0.6, 1.8), R.randf_range(-3, 3)) * big))
 func quench(key: String) -> void:
 	if not fires.has(key): return
