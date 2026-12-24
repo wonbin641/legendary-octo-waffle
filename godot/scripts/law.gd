@@ -15,12 +15,19 @@ extends RefCounted
 ## A stage won before the law came (its people not known, 6-1's changing about) counts for no one's run.
 
 ## what a finished run leaves. The owner's for the elf, "일단" (for now): "패시브스킬 주인공이속10프로 회피율50프로. 그리고총기파츠를
-## 얻는데 총기하나에만 장착가능하고 못바꿈. 무한사거리와무한줌을가진 조준경. 마우스휠로 확대가능". The other three's are to come: a
+## 얻는데 총기하나에만 장착가능하고 못바꿈. 무한사거리와무한줌을가진 조준경. 마우스휠로 확대가능". And for the dwarf (1.102.0, the
+## owner's, C-ㄷ-4): "드워프 보상은 액티브 스킬은 지금 드워프의 궁극기와 같아. 포탑을 건설하고, 드워프에게 망치도 주고 망치로 포탑을
+## 때리면 포탑체력이 회복돼. 패시브는 5초간 안맞으면 방어막 200이 생성돼. 그리고 상태이상을 안당해. 기절, 화상, 출혈 등등": the active
+## skill is HeroTower's, the shield Player's (ward), what no longer takes hold Player.immune's. The other two's are to come: a
 ## people not in here is played and finished all the same, and has its reward from the day it is written in here (won keeps it)
 const REWARD := {
 	"elf": {
 		"passive": {"name": "바람걸음", "speed": 1.1, "dodge": 0.5, "text": "주인공의 이동 속도 +10% · 회피율 50%"},
 		"part": {"id": "farscope", "name": "천리안 조준경", "text": "사거리와 배율에 끝이 없는 조준경 · 조준 중 마우스 휠로 확대 · 총 하나에만 달 수 있고, 한 번 달면 바꾸거나 뗄 수 없습니다"},
+	},
+	"dwarf": {
+		"active": {"id": "tower", "name": "거대 룬 포탑", "text": "드워프의 궁극기 그대로 · 사람 키 3배의 포탑이 12초 동안 가까운 적을 쏘고 증기 방벽으로 지켜 줍니다 · 싸우면 게이지가 차고, 가득 차면 X 키로 세웁니다 · 포탑 앞에서 V 키는 망치가 되어, 때리면 포탑의 체력이 회복됩니다"},
+		"passive": {"name": "룬 갑주", "ward": 200.0, "ward_t": 5.0, "immune": true, "text": "5초 동안 맞지 않으면 방어막 200 생성 · 기절, 화상, 출혈 같은 상태 이상에 걸리지 않음"},
 	},
 }
 
@@ -86,9 +93,23 @@ static func dodge() -> float:
 	var miss := 1.0   # (more than one people's: each its own chance)
 	for r: String in won(): miss *= 1.0 - float(_passive(r).get("dodge", 0.0))
 	return 1.0 - miss
+## ...the shield they have once nothing has hit them for a while (0: none; how long that is), whether what takes hold of a body
+## takes none of theirs: the best of each
+static func ward() -> float:
+	var n := 0.0
+	for r: String in won(): n = maxf(n, float(_passive(r).get("ward", 0.0)))
+	return n
+static func ward_t() -> float:
+	var t := INF
+	for r: String in won():
+		if _passive(r).has("ward_t"): t = minf(t, float(_passive(r).ward_t))
+	return t
+static func immune() -> bool: return won().any(func(r): return bool(_passive(r).get("immune", false)))
 static func _passive(r: String) -> Dictionary: return (REWARD.get(r, {}) as Dictionary).get("passive", {})
-static func has_part(id: String) -> bool:
-	return won().any(func(r): return str(((REWARD.get(r, {}) as Dictionary).get("part", {}) as Dictionary).get("id", "")) == id)
+static func has_part(id: String) -> bool: return _has("part", id)
+static func has_active(id: String) -> bool: return _has("active", id)
+static func _has(kind: String, id: String) -> bool:
+	return won().any(func(r): return str(((REWARD.get(r, {}) as Dictionary).get(kind, {}) as Dictionary).get("id", "")) == id)
 
 ## the elf's scope: the gun it sits on, and set on a gun, once and for all (false: not yours, or on one already)
 static func scope_gun() -> String: return str(_now().get("scope", ""))

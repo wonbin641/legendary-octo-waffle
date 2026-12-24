@@ -19,7 +19,9 @@ func _ready() -> void:
 	Gfx.fplus = RenderingServer.get_current_rendering_method() != "gl_compatibility"
 	get_viewport().msaa_3d = Viewport.MSAA_4X; RenderingServer.directional_shadow_atlas_set_size(4096, true); if Gfx.fplus: RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH)   # (as the game's best)
 	cam = Camera3D.new(); cam.keep_aspect = Camera3D.KEEP_WIDTH; cam.near = 0.05; cam.far = 1200.0; cam.set_cull_mask_value(Gfx.STAND_IN, false); cam.set_cull_mask_value(MoonShadow.ENCODE, false); cam.set_cull_mask_value(AoView.LAYER, false); add_child(cam)
-	_yard(); gun = SingungArt.make(self, Vector3.ZERO, deg_to_rad(float(args.get("yaw", "0")))); gun.around(Color(0.60, 0.68, 0.74), Color(0.13, 0.28, 0.56), Color(0.26, 0.26, 0.25)); crew = [gun.gunner, gun.helper]
+	_yard(); var held := [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED)]; var t0 := Time.get_ticks_usec()
+	gun = SingungArt.make(self, Vector3.ZERO, deg_to_rad(float(args.get("yaw", "0")))); gun.around(Color(0.60, 0.68, 0.74), Color(0.13, 0.28, 0.56), Color(0.26, 0.26, 0.25)); crew = [gun.gunner, gun.helper]
+	if args.has("time"): print("made in %.0f ms; its pictures hold %.0f MB, its meshes %.0f MB" % [(Time.get_ticks_usec() - t0) / 1000.0, (RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) - held[0]) / 1048576.0, (RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED) - held[1]) / 1048576.0])
 	_go.call_deferred(Vector3.ZERO)
 
 func _go(at: Vector3) -> void:

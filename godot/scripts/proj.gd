@@ -133,6 +133,7 @@ func toy_blast(c: Vector3, radius: float, dmg: float, col: Array = [0.5, 1.0, 0.
 	player.shake = maxf(player.shake, clampf(0.6 - d * 0.04, 0.0, 0.6))
 	if team == "them" and d < radius + Player.R and not player.out and Phys.line_of_sight(c + Vector3(0, 0.15, 0), Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z)):
 		player.hurt(roundf(dmg * clampf(1.0 - d / (radius + Player.R), 0.25, 1.0)), c, "body")
+	if team == "them" and enemies.tower != null: enemies.tower.blast(c, radius, dmg, 0.0, 0.25)
 	_crates_near(c, radius)
 	if tm != null: tm.blast_units(c, radius, dmg, team); tm.mode.blast(c, radius, dmg, dmg, team)
 
@@ -173,11 +174,20 @@ func blast(c: Vector3, radius: float, dmg: float, hits_enemies: bool) -> void:
 	player.shake = maxf(player.shake, clampf(0.9 - d * 0.04, 0.0, 0.9)); player.punch(clampf(1.0 - d / 25.0, 0.0, 1.0))   # (and its zoom punch, 1.74.0)
 	if d < radius and Phys.line_of_sight(c, Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z)): player.hurt(dmg * (1.0 - d / radius), c, "body")
 	if enemies.pal != null: enemies.pal.blast(c, radius, dmg)   # (응애 by you as well, 1.77.0)
+	if enemies.tower != null: enemies.tower.blast(c, radius, dmg)   # (and your giant turret, 1.102.0)
 	if hits_enemies and enemies.robots.mite != null: enemies.robots.mite.blast_spikes(c, radius)   # (4-3: 응애's spike missiles caught in it go down too)
 	_crates_near(c, radius)
 	if hits_enemies: enemies.splash(c, radius, dmg)
 
+## what something in the air meets there (Phys.collide_at), but for your giant turret's box: that is for whoever walks. What is
+## theirs meets its pillar (Enemies.tower.takes), what is yours goes by it (1.102.0)
+func _meets(x: float, y: float, z: float, r: float, h: float) -> Phys.Box:
+	var b := Phys.collide_at(x, y, z, r, h)
+	if b == null or enemies.tower == null or b != enemies.tower.box: return b
+	var top := b.maxy; b.maxy = -INF; var o := Phys.collide_at(x, y, z, r, h); b.maxy = top; return o   # (whatever else is there)
+
 func rocket_centre(e) -> Vector3:
+	if e.big != null: return e.big.mark()   # (2-2's giant: his breast, wherever he has it now)
 	return Vector3(e.pos.x, e.pos.y + (0.0 if e.fly else e.H * 0.55), e.pos.z)
 
 func _crates_near(c: Vector3, radius: float) -> void:
@@ -242,12 +252,15 @@ func update(dt: float) -> void:
 				p.pos += p.vel * (dt / steps); var hit_e = null
 				for e in enemies.list:
 					if not e.alive or e.ridden: continue   # (never the one you ride, as the grenades', 1.76.1, the bug notes' 3)
+					if e.big != null:   # (the giant: his flesh itself, limb by limb)
+						if float(e.big.near(p.pos)[0]) < 0.3: hit_e = e; break
+						continue
 					if e.fly:
 						if (e.pos as Vector3).distance_to(p.pos) < e.R + 0.3: hit_e = e; break
 						continue
 					if p.pos.y < e.pos.y - 0.1 or p.pos.y > e.pos.y + e.H + 0.2: continue
 					if Vector2(e.pos.x - p.pos.x, e.pos.z - p.pos.z).length() < e.R * 0.95 + 0.25: hit_e = e; break
-				if hit_e != null or p.pos.y <= Phys.floor_y(p.pos.x, p.pos.z) + 0.05 or Phys.collide_at(p.pos.x, p.pos.y - 0.06, p.pos.z, 0.06, 0.12) != null: _rocket_hit(p, hit_e); dead = true
+				if hit_e != null or p.pos.y <= Phys.floor_y(p.pos.x, p.pos.z) + 0.05 or _meets(p.pos.x, p.pos.y - 0.06, p.pos.z, 0.06, 0.12) != null: _rocket_hit(p, hit_e); dead = true
 			if not dead and not Store.is_toy(stage) and fx: fx.puff(p.pos, 1, 0.75, 0.32); fx.glow(p.pos - rd * 0.3, Vector3.ZERO, 0.07, 0.35, 0.1, Color(1, 0.6, 0.25, 0.9))   # smoke and the tail of fire
 			if not dead and p.life <= 0.0: _rocket_hit(p, null); dead = true
 			if not dead and Store.is_toy(stage):   # its fire and smoke, from where its tail was to where it is
@@ -269,7 +282,8 @@ func update(dt: float) -> void:
 				var q := was.lerp(now, float(s + 1) / steps)
 				var by_you: bool = team == "them" and q.distance_to(Vector3(player.pos.x, player.pos.y + 0.9, player.pos.z)) < 0.8 and not player.out
 				if not by_you and tm != null and p.age > 0.3: by_you = tm.body_near(q, "us" if team == "them" else "them", 0.35)   # (the team modes: by any of the other side)
-				if by_you or (u > 0.5 and q.y <= Phys.floor_y(q.x, q.z) + 0.05) or (p.age > 0.15 and Phys.collide_at(q.x, q.y - 0.04, q.z, 0.04, 0.08) != null):
+				if not by_you and team == "them" and enemies.tower != null: by_you = enemies.tower.takes(q)
+				if by_you or (u > 0.5 and q.y <= Phys.floor_y(q.x, q.z) + 0.05) or (p.age > 0.15 and _meets(q.x, q.y - 0.04, q.z, 0.04, 0.08) != null):
 					p.pos = q; toy_blast(q + (was - now).normalized() * 0.1, float(p.radius), float(p.dmg), [1.0, 0.55, 0.2], team); dead = true; break
 			if not dead and u >= 1.0: p.pos = now; toy_blast(now + Vector3(0, 0.1, 0), float(p.radius), float(p.dmg), [1.0, 0.55, 0.2], team); dead = true
 			if not dead:
@@ -282,7 +296,11 @@ func update(dt: float) -> void:
 				if dead: break
 				p.pos += p.vel * (dt / 3.0)
 				var near: bool = p.get("team", "them") == "them" and Vector3(p.pos.x - player.pos.x, p.pos.y - hy, p.pos.z - player.pos.z).length() < 0.7
-				var hit: bool = p.pos.y <= Phys.floor_y(p.pos.x, p.pos.z) + 0.06 or Phys.collide_at(p.pos.x, p.pos.y - 0.05, p.pos.z, 0.06, 0.1) != null or near
+				var hit: bool = p.pos.y <= Phys.floor_y(p.pos.x, p.pos.z) + 0.06 or _meets(p.pos.x, p.pos.y - 0.05, p.pos.z, 0.06, 0.1) != null or near
+				if not hit and enemies.tower != null and p.get("team", "them") == "them" and enemies.tower.takes(p.pos):   # (against your turret's pillar: a round bursts on it, a thrown one drops at its foot)
+					if p.mode == "gl": blast(p.pos, 5.5, 120.0, false); dead = true; break
+					var out := Vector2(p.pos.x - enemies.tower.pos.x, p.pos.z - enemies.tower.pos.z).normalized(); var on := enemies.tower.pos + Vector3(out.x, 0, out.y) * (TurretArt.R * enemies.tower.k + 0.05)
+					p.pos.x = on.x; p.pos.z = on.z; p.vel = Vector3(out.x * 0.8, minf(p.vel.y, 0.0), out.y * 0.8); Snd.play("metal", 0.6, p.pos)
 				if hit and p.mode == "gl": blast(p.pos, 5.5, 120.0, false); dead = true
 				elif hit:   # a thrown grenade bounces and rolls
 					var g := Phys.ground_at(p.pos.x, p.pos.y + 0.3, p.pos.z, 0.05); p.pos.y = maxf(p.pos.y, g + 0.06)
@@ -329,10 +347,11 @@ func update(dt: float) -> void:
 							break
 					if not p.whiz and dd < 1.5: p.whiz = true; Snd.play("whiz", 1.0, p.pos)
 					if pal != null and pal.takes(p.pos): pal.hurt(p.dmg, p.src); dead = true; break
+					if enemies.tower != null and enemies.tower.takes(p.pos): enemies.tower.hurt(p.dmg, p.pos, p.src); dead = true; break   # (your giant turret's pillar)
 				for u in near:
 					if tm.bullet_hits(u, p.pos): enemies.cause = p.gun; tm.bullet_hit(u, p.pos, p.dmg, p.vel, p.src); enemies.cause = ""; dead = true; break
 				if dead: break
-				var wall: Phys.Box = Phys.collide_at(p.pos.x, p.pos.y - 0.05, p.pos.z, 0.05, 0.1)
+				var wall: Phys.Box = _meets(p.pos.x, p.pos.y - 0.05, p.pos.z, 0.05, 0.1)
 				if p.pos.y <= Phys.floor_y(p.pos.x, p.pos.z) + 0.02 or wall != null:
 					if mine and wall != null and wall.ref != null and wall.ref is Dictionary and str(wall.ref.get("trap", "")) != "": world.damage_crate(wall.ref, p.dmg, p.pos)   # our soldiers shoot the traps on the track
 					if wall != null and wall.ref is Dictionary and (wall.ref as Dictionary).has("struck"): (wall.ref.struck as Callable).call(p.dmg, p.pos, str(p.team), false)   # (the rush's robots and fortresses: the other side's)
@@ -348,10 +367,13 @@ func update(dt: float) -> void:
 				if dead: break
 				p.pos += p.vel * (dt / float(steps))
 				var armed: bool = (p.pos as Vector3).distance_to(p.src) > float(p.get("arm", 8.0))
-				var impact: bool = p.pos.y <= Phys.floor_y(p.pos.x, p.pos.z) + 0.05 or Phys.collide_at(p.pos.x, p.pos.y - 0.05, p.pos.z, 0.05, 0.1) != null
+				var impact: bool = p.pos.y <= Phys.floor_y(p.pos.x, p.pos.z) + 0.05 or _meets(p.pos.x, p.pos.y - 0.05, p.pos.z, 0.05, 0.1) != null
 				if not impact:   # an enemy's body: as the rocket finds it (its height and girth; a flier round its middle), never the one you ride
 					for e in enemies.list:
 						if not e.alive or e.ridden: continue
+						if e.big != null:
+							if float(e.big.near(p.pos)[0]) < 0.25: impact = true; break
+							continue
 						if e.fly:
 							if (e.pos as Vector3).distance_to(p.pos) < e.R + 0.3: impact = true; break
 							continue

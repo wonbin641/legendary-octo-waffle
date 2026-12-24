@@ -1,0 +1,161 @@
+class_name GiantArt
+extends GiantBones
+## The giant of lightning, "전격의 거인" (the boss of stage 5-2, the owner's: "전격전 할 때 그 전격", the lightning of a
+## Blitzkrieg; with four pictures of him, from below, from above, from behind and from his right, and two films). A bare
+## giant of a man, 43 m tall in the toy-sized world, bald, gaunt, all muscle, in plain charcoal briefs, white steam rising
+## off his shoulders. His shape and his skin are taken from the owner's pictures (tools/giant: the body begun from
+## MakeHuman's free one, fitted to the pictures, their fine relief carved in, their colours painted on with the light taken
+## out), three meshes of him by distance, two pictures for the body and two for the head.
+## One skinned mesh posed here and given to the shader in a uniform (no Skeleton3D, as ElderArt): 57 bones of his own and 20
+## between them; which of them each point follows, and how the flesh of shoulders, hips, elbows and knees shifts besides, was
+## worked out by moving a body filled with soft matter through twenty-five poses (tools/giant/flex.py), so that his arms go right
+## up over his head and his legs under him as a man's do. Those shifts and his looks (rage, roar, smile...) are kept point by point in a
+## small picture and mixed in the shader. How he is posed: GiantPose.
+
+const NEAR_R := 150.0; const MID_R := 320.0   # (metres from the camera to his middle: the finest mesh, the middle one)
+static var _mesh: Array = []; static var _sh := {}
+
+static func meshes() -> Array:
+	if _mesh.is_empty():
+		for i in 3: _mesh.push_back(load("res://art/giant/giant_%d.res" % i))
+	return _mesh
+
+# ---- how he is drawn ----
+const VERTEX := """
+uniform vec4 bones[231];       // each bone's move from where it lies at rest, three rows of a matrix each
+uniform float looks[50];       // how much of each shift: six looks of the face, then eight for each shoulder and each hip, three for each elbow and each knee
+uniform sampler2D looks_tex : filter_nearest, repeat_disable;   // each shift of each point that has any (and how much more open it lies then: a fold shuts), and the change of its lean under it
+uniform float grown = 1.0;     // (drawn tiny in the first frames, to have the shader ready)
+varying vec3 still;            // where the point lies at rest
+void vertex() {
+	float bw = dot(cross(NORMAL, TANGENT), BINORMAL) < 0.0 ? -1.0 : 1.0;
+	vec3 n = NORMAL; vec3 t = TANGENT; vec4 v = vec4(VERTEX, 1.0); still = VERTEX;
+	if (UV2.x > -0.5) {   // (what of him shifts: UV2 is the point's row in the table, and whose it is: 0 the face's, 1 to 4 a shoulder's or a hip's, 5 to 8 an elbow's or a knee's; ten times the second's more, whose row is the next)
+		int k = int(UV2.x + 0.5); int two = int(UV2.y + 0.5);
+		for (int j = 0; j < (two > 9 ? 2 : 1); j++) {
+			int g = j == 0 ? two % 10 : two / 10; int of = g == 0 ? 0 : g < 5 ? g * 8 - 2 : g * 3 + 23; int m = g == 0 ? 6 : g < 5 ? 8 : 3; ivec2 at = ivec2((k + j) % 1024, ((k + j) / 1024) * 16);
+			for (int i = 0; i < m; i++) { float w = looks[of + i]; if (abs(w) > 0.001) { v += texelFetch(looks_tex, at + ivec2(0, i * 2), 0) * w; n += texelFetch(looks_tex, at + ivec2(0, i * 2 + 1), 0).xyz * w; } }
+		}
+		COLOR.r = clamp(COLOR.r + v.w - 1.0, 0.0, 1.0); v.w = 1.0; n = normalize(n); t = normalize(t - n * dot(n, t));
+	}
+	ivec4 b = ivec4(CUSTOM0 + 0.5) * 3; vec4 w = CUSTOM1;
+	vec4 r0 = bones[b.x] * w.x; vec4 r1 = bones[b.x + 1] * w.x; vec4 r2 = bones[b.x + 2] * w.x;
+	if (w.y > 0.0) { r0 += bones[b.y] * w.y; r1 += bones[b.y + 1] * w.y; r2 += bones[b.y + 2] * w.y; }
+	if (w.z > 0.0) { r0 += bones[b.z] * w.z; r1 += bones[b.z + 1] * w.z; r2 += bones[b.z + 2] * w.z; }
+	if (w.w > 0.0) { r0 += bones[b.w] * w.w; r1 += bones[b.w + 1] * w.w; r2 += bones[b.w + 2] * w.w; }
+	VERTEX = vec3(dot(r0, v), dot(r1, v), dot(r2, v)) * grown;
+	NORMAL = normalize(vec3(dot(r0.xyz, n), dot(r1.xyz, n), dot(r2.xyz, n)));
+	TANGENT = normalize(vec3(dot(r0.xyz, t), dot(r1.xyz, t), dot(r2.xyz, t)));
+	BINORMAL = cross(NORMAL, TANGENT) * bw;
+}
+vec3 lin(vec3 s) { return mix(s / 12.92, pow((s + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), s)); }
+"""
+## light on skin: where it falls aslant the red of it goes the farthest (nothing past the edge itself, where his own shadow
+## begins: a step would show there, and the web's renderer adds the sun on the finished picture); the gleam in two parts, one
+## broad, one tight
+const LIGHT := """
+uniform float soft_ = 0.12;        // how gently the light begins (the web's: more so)
+void light() {
+	float nl = dot(NORMAL, LIGHT); float l = clamp(nl, 0.0, 1.0); float at = ATTENUATION; vec3 d = pow(vec3(l), vec3(1.0) - wet_.xyz) * smoothstep(0.0, soft_, l);
+	DIFFUSE_LIGHT += d * at * LIGHT_COLOR / PI;
+	vec3 h = normalize(VIEW + LIGHT); float nh = max(dot(NORMAL, h), 0.0); float vh = max(dot(VIEW, h), 0.0); float nv = max(dot(NORMAL, VIEW), 0.06);
+	float a = ROUGHNESS * ROUGHNESS; float a2 = a * a; float q1 = nh * nh * (a2 - 1.0) + 1.0; float g1 = a2 / (PI * q1 * q1); float b = min(a * 2.6, 1.0); float b2 = b * b; float q2 = nh * nh * (b2 - 1.0) + 1.0; float g2 = b2 / (PI * q2 * q2);
+	float u = clamp(1.0 - vh, 0.0, 1.0);   // (never a hair under nought: a power of that is no number, and he came out speckled black)
+	float f = wet_.w + (1.0 - wet_.w) * u * u * u * u * u; float k = (a + 1.0) * 0.5; k = k * k * 0.5; float vis = 0.25 / ((nv * (1.0 - k) + k) * (l * (1.0 - k) + k));
+	SPECULAR_LIGHT += (g1 * 0.55 + g2 * 0.45) * vis * f * l * at * mix(hollow_, 1.0, smoothstep(0.10, 0.50, nv)) * LIGHT_COLOR * SPECULAR_AMOUNT;
+}
+"""
+const SKIN := """
+shader_type spatial;
+render_mode cull_back, fog_disabled;
+%s
+uniform sampler2D skin_tex : filter_linear_mipmap_anisotropic, repeat_disable;   // his colours
+uniform sampler2D bump_tex : filter_linear_mipmap_anisotropic, repeat_disable;   // how the surface leans (r, g), and how much it gleams (b)
+uniform sampler2D pore_tex : filter_linear_mipmap_anisotropic, repeat_enable;    // the pores: their lean (r, g), and a little colour (b)
+uniform float pores = 57.0;        // how many times their tile goes across the picture
+uniform vec3 tone = vec3(0.585, 0.73, 0.90);   // (the rooms are lit warm and bright, the pictures were not: his skin is to look as it does in the owner's films)
+uniform float pale = 0.50;
+uniform vec3 rim = vec3(0.10, 0.12, 0.15);   // the light from behind that edges him in the pictures
+uniform float flash = 0.0;         // lit up by his own lightning (or a hit)
+uniform vec3 flash_col = vec3(1.0, 0.80, 0.42);
+uniform vec4 air = vec4(0.0);      // what lies between him and the eye (light; how thick a metre of it), in the open
+varying vec4 wet_; varying float hollow_;   // (hollow_: how much of what grazes him gets to the point at all)
+%s
+void fragment() {
+	vec3 k = texture(bump_tex, UV).rgb; vec2 s = k.rg * 2.0 - 1.0; vec3 base = lin(texture(skin_tex, UV).rgb); float inside = COLOR.g;
+	float cloth = (1.0 - smoothstep(0.10, 0.26, (base.r - base.b) / max(base.r, 0.004))) * (1.0 - inside);   // (his briefs are grey, he is not)
+	base = mix(mix(base, vec3(dot(base, vec3(0.30, 0.59, 0.11))), pale) * tone, base * vec3(1.13, 1.12, 1.42), cloth);
+	vec3 p = texture(pore_tex, UV * pores).rgb; vec3 p2 = texture(pore_tex, UV * pores * 0.23 + 0.37).rgb; float skin = (1.0 - cloth) * (1.0 - inside);
+	float near = clamp(1.25 - length(fwidth(UV * pores)) * 2.2, 0.0, 1.0);   // (from far off no pores, only their mean)
+	vec2 f = ((p.rg - 0.5) * 0.62 * near + (p2.rg - 0.5) * 0.34) * skin; base *= mix(vec3(1.0), vec3(0.80, 0.70, 0.66) + vec3(0.40, 0.60, 0.68) * mix(0.5, p.b, near), 0.55 * skin); base *= 1.0 + (p2.b - 0.5) * 0.10 * skin;
+	if (cloth > 0.02) {   // the knit of the cloth, laid round him
+		float a = atan(still.x, still.z + 0.6) * 3.7; vec2 q = vec2(a, still.y) * 26.0; float fade = clamp(1.6 - fwidth(q.y) * 1.3, 0.0, 1.0); vec2 w = vec2(cos(q.x * 3.1416) * sign(sin(q.y * 1.5708)), cos(q.y * 3.1416)) * 0.16; f += w * cloth * fade; base *= 1.0 + 0.16 * cloth * fade * (sin(q.x * 3.1416) * sin(q.y * 3.1416));
+	}
+	float far_ = clamp(dot(NORMAL, VIEW), 0.0, 1.0); vec3 wn_ = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;   // (his plain shape's lean, for the light that edges him)
+	float z = sqrt(max(1.0 - dot(s, s), 0.02)); vec3 n = normalize(TANGENT * (s.x + f.x) + BINORMAL * (s.y + f.y) + NORMAL * z); NORMAL = n;
+	float ao = COLOR.r; float nv = clamp(dot(n, VIEW), 0.0, 1.0);
+	base *= mix(vec3(1.0), vec3(0.86, 0.72, 0.66), (1.0 - ao) * 0.6 * skin); base = mix(base, base * vec3(0.55, 0.30, 0.28), inside);
+	ROUGHNESS = mix(mix(mix(0.60, 0.36, k.b), 0.20, inside), 0.86, cloth); AO = ao * mix(1.0, 0.45, inside); AO_LIGHT_AFFECT = 0.30; SPECULAR = 0.42;
+	hollow_ = smoothstep(0.62, 0.95, COLOR.a); wet_ = vec4(mix(vec3(0.25, 0.13, 0.10), vec3(0.04), cloth), mix(0.030, 0.045, cloth)); BACKLIGHT = vec3(0.42, 0.085, 0.040) * COLOR.b * skin * base * 2.0;
+	float edge = pow(1.0 - far_, 3.0) * (0.55 + 0.45 * wn_.y) * smoothstep(0.25, 0.95, ao) * smoothstep(0.74, 0.98, COLOR.a); float hz = air.w > 0.0 ? 1.0 - exp(-max(length(VERTEX) - 14.0, 0.0) * air.w) : 0.0;
+	ALBEDO = albedo_of(base * (1.0 - hz)); BACKLIGHT *= 1.0 - hz; wet_.w *= 1.0 - hz; EMISSION = albedo_of((rim * edge * mix(1.0, 0.35, cloth) + flash_col * flash * (0.10 * base + 0.9 * base * pow(1.0 - nv, 1.6))) * (1.0 - hz) + air.rgb * hz);
+}
+""" + LIGHT
+const PARTS := """
+shader_type spatial;
+render_mode cull_back, fog_disabled;
+%s
+uniform float glow = 0.0;          // his eyes lit from within
+uniform vec4 air = vec4(0.0);
+varying vec4 wet_; varying float hollow_;   // (hollow_: how much of what grazes him gets to the point at all)
+%s
+void fragment() {
+	vec3 base = COLOR.rgb; float kind = COLOR.a; hollow_ = 1.0; wet_ = vec4(vec3(0.22, 0.09, 0.06), 0.04); ROUGHNESS = 0.24; SPECULAR = 0.5; vec3 em = vec3(0.0);
+	if (kind > 0.75) {   // an eye: how far from the middle of the pupil
+		float a = UV.x * 3.14159; float w = UV.y * 6.28318; float ir = 1.0 - smoothstep(0.43, 0.46, a); float pu = 1.0 - smoothstep(0.15, 0.175, a);
+		float ray = 0.6 + 0.4 * sin(w * 23.0 + sin(w * 7.0) * 2.0) * sin(w * 41.0 + a * 30.0); vec3 iris = mix(vec3(0.050, 0.044, 0.040), vec3(0.17, 0.15, 0.13), ray * smoothstep(0.42, 0.20, a)); iris *= 1.0 - 0.7 * smoothstep(0.36, 0.45, a);
+		vec3 white = mix(vec3(0.58, 0.54, 0.49), vec3(0.46, 0.22, 0.17), smoothstep(0.55, 1.25, a) * (0.6 + 0.4 * sin(w * 31.0 + sin(a * 26.0 + w * 9.0) * 1.7))); base = mix(white, mix(iris, vec3(0.003), pu), ir); ROUGHNESS = 0.08; wet_ = vec4(0.08, 0.04, 0.03, 0.05);
+		em = vec3(1.0, 0.72, 0.26) * glow * (ir * (0.35 + 1.4 * smoothstep(0.42, 0.10, a)) + 0.12);
+	} else if (kind > 0.25) { base *= vec3(0.72, 0.79, 0.97); wet_ = vec4(vec3(0.16, 0.12, 0.08), 0.045); ROUGHNESS = 0.20; }
+	float hz = air.w > 0.0 ? 1.0 - exp(-max(length(VERTEX) - 14.0, 0.0) * air.w) : 0.0; ALBEDO = albedo_of(base * (1.0 - hz)); EMISSION = albedo_of(em * (1.0 - hz) + air.rgb * hz); AO = 0.75; AO_LIGHT_AFFECT = 0.25;
+}
+""" + LIGHT
+static func shader(which: String) -> Shader:
+	if not _sh.has(which): var s := Shader.new(); s.code = ((SKIN if which == "skin" else PARTS) % [VERTEX, Gfx.ALBEDO_GLSL]).replace("SPECULAR_AMOUNT", "1.6"); _sh[which] = s
+	return _sh[which]
+
+## him, standing at the origin of `parent`
+static func make(parent: Node3D) -> Rig:
+	var r := Rig.new(); r.root = Node3D.new(); r.root.name = "Giant"; parent.add_child(r.root); var M := meshes(); var lt: Texture2D = load("res://art/giant/giant_looks.res")
+	for nm: String in ["body", "head"]:
+		var m := ShaderMaterial.new(); m.shader = shader("skin"); m.set_shader_parameter("skin_tex", load("res://art/giant/giant_%s_skin.webp" % nm)); m.set_shader_parameter("bump_tex", load("res://art/giant/giant_%s_bump.webp" % nm)); m.set_shader_parameter("pore_tex", load("res://art/giant/giant_pore.webp"))
+		m.set_shader_parameter("soft_", 0.12 if Gfx.fplus else 0.34); m.set_shader_parameter("pores", 57.0 if nm == "body" else 18.5); m.set_shader_parameter("looks_tex", lt); r.mats.push_back(m)
+	var e := ShaderMaterial.new(); e.shader = shader("parts"); e.set_shader_parameter("looks_tex", lt); r.mats.push_back(e)
+	for i in 4:   # (the last: what casts his shadow, the plainest of the three)
+		var mi := MeshInstance3D.new(); mi.name = ["Near", "Middle", "Far", "Shade"][i]; mi.mesh = M[mini(i, 2)]; mi.custom_aabb = AABB(Vector3(-60, -30, -60), Vector3(120, 110, 120)); mi.visible = i == 3
+		for s in mi.mesh.get_surface_count(): mi.set_surface_override_material(s, r.mats[s])
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if i == 3 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; r.root.add_child(mi); r.mis.push_back(mi)
+	r.setup(); return r
+
+class Rig:
+	var root: Node3D; var mats: Array[ShaderMaterial] = []; var mis: Array[MeshInstance3D] = []; var lod := -1; var least := 0   # (least: no finer than this one, a phone's)
+	var pose := GiantPose.new(); var looks := PackedFloat32Array([0, 0, 0, 0, 0, 0]); var mix_ := PackedFloat32Array(); var rows := PackedVector4Array()
+	var glow := 0.0; var flash := 0.0; var still := false   # (still: no breathing, for a picture)
+	var clock := 0.0; var breath := 1.0
+	func setup() -> void: rows.resize(NB * 3); pose.solve(); show_lod(0); upload()
+	func show_lod(i: int) -> void:
+		if i == lod: return
+		lod = i
+		for k in 3: mis[k].visible = k == i
+	## once a frame, when the pose is set: the mesh for the distance, and the bones to the shader
+	func frame(dt: float, eye := Vector3.INF) -> void:
+		clock += dt; pose.solve()
+		if eye != Vector3.INF: var d := eye.distance_to(root.global_transform * pose.P[B_CHEST]); show_lod(maxi(least, 0 if d < NEAR_R else 1 if d < MID_R else 2))
+		upload()
+	func upload() -> void:
+		var P := pose.P; var G := pose.G; mix_ = looks.duplicate(); mix_.append_array(pose.flex())
+		for b in NB: var g := G[b]; var q: Vector3 = REST[b]; var t := P[b] - g * q; var i := b * 3; rows[i] = Vector4(g.x.x, g.y.x, g.z.x, t.x); rows[i + 1] = Vector4(g.x.y, g.y.y, g.z.y, t.y); rows[i + 2] = Vector4(g.x.z, g.y.z, g.z.z, t.z)
+		for i in 3: mats[i].set_shader_parameter("bones", rows); mats[i].set_shader_parameter("looks", mix_)
+		mats[2].set_shader_parameter("glow", glow); mats[0].set_shader_parameter("flash", flash); mats[1].set_shader_parameter("flash", flash)
+	## where a point of a bone (given as it lies at rest) is now, in the space of his root's parent
+	func at(b: int, rest: Vector3) -> Vector3: return root.transform * (pose.P[b] + pose.G[b] * (rest - (REST[b] as Vector3)))

@@ -179,6 +179,43 @@ func slip(from: Vector3) -> bool:
 	if on_slip.is_valid(): on_slip.call(from)
 	return true
 
+## (1.102.0, the owner's, C-ㄷ-4: "패시브는 5초간 안맞으면 방어막 200이 생성돼. 그리고 상태이상을 안당해. 기절, 화상, 출혈 등등") 룬 갑주,
+## what stage 6 finished as the dwarf leaves the 주인공 (Law.REWARD). ward: a shield of 200 once nothing has struck them for five
+## seconds; what strikes them (whatever would take their health, a fall and flames as well) is taken by it first, before the
+## helmet and the vest, what it cannot hold goes on to them, and the five seconds start again with every blow, held or not. A
+## slipped attack is no blow. A stage begins without it, five seconds before the first. None in stage 2, where there is no
+## health to spare. immune: what takes hold of a body does not take hold of theirs: a stun, a fire, a bleeding wound, a bite's
+## infection, a poison, a fright, tacks and ice underfoot, a bubble, a light in the eyes, pepper up the nose. The blow itself
+## still hurts. Neither for one of stage 6's peoples
+var ward := 0.0; var ward_t := 0.0   # what is left of it; how long since the last blow
+var on_ward: Callable = Callable()   # (what: "up" it is there again, "hit" it held a blow, "gone" broken by one; from): seen and heard (Main)
+func ward_max() -> float: return 0.0 if realm or no_hp else Law.ward()
+func immune() -> bool: return not realm and Law.immune()
+## something of theirs would take hold of you now (what: its name, for the word on the screen): true when it does not
+var on_resist: Callable = Callable()   # (what): Main
+func resists(what: String) -> bool:
+	if not immune(): return false
+	if on_resist.is_valid(): on_resist.call(what)
+	return true
+## what your giant turret's wall of steam takes off a blow from outside it while you are inside (HeroTower.cover, 1.102.0): (how much, from where) -> what is left
+var cover: Callable = Callable()
+## time going by without a blow: there again, whole, once it has been long enough (each frame, whatever carries you)
+func _ward_step(dt: float) -> void:
+	ward_t += dt
+	var full := ward_max()
+	if full <= 0.0: ward = 0.0; return
+	if ward >= full or ward_t < Law.ward_t() or hp <= 0.0 or out: return
+	ward = full
+	if on_ward.is_valid(): on_ward.call("up", pos)
+## a blow meets it: what is left of the blow for you
+func _ward_take(dmg: float, from: Vector3) -> float:
+	ward_t = 0.0
+	if ward <= 0.0: return dmg
+	var took := minf(ward, dmg); ward -= took; shake = maxf(shake, 0.05 + took * 0.002)
+	if ward < 0.5: ward = 0.0
+	if on_ward.is_valid(): on_ward.call("hit" if ward > 0.0 else "gone", from)
+	return dmg - took
+
 ## dmg from a point; zone: 'head' (shots to the head, overhead blows), 'body' (everything else that hits you), 'fire' (flames),
 ## 'fall'. sure: not to be slipped (its caller has thrown for it already, or it is no attack: slip)
 func hurt(dmg: float, from: Vector3, zone := "body", sure := false) -> void:
@@ -192,6 +229,9 @@ func hurt(dmg: float, from: Vector3, zone := "body", sure := false) -> void:
 		shake = maxf(shake, 0.2)
 		if on_hurt.is_valid(): on_hurt.call(20.0, from)
 		return
+	if cover.is_valid(): dmg = float(cover.call(dmg, from))
+	dmg = _ward_take(dmg, from)   # (룬 갑주's shield, outermost)
+	if dmg <= 0.0: return
 	var items: Dictionary = Store.save.items
 	# a motorcycle helmet takes one blow to the head for you, then it is gone
 	if zone == "head" and int(items.helmet) > 0:
@@ -232,7 +272,7 @@ func reset(x: float, z: float, yaw_: float) -> void:
 	pos = Vector3(x, 0, z); vel = Vector3.ZERO; yaw = yaw_; pitch = 0.0; grounded = true
 	jump_buf = 0.0; sprint_lock = 0.0; shake = 0.0; land_dip = 0.0; recoil_pitch = 0.0; look_dx = 0.0; look_dy = 0.0; kick = Vector3.ZERO; kick_v = Vector3.ZERO; fov_kick = 0.0; fov_v = 0.0; feel_v = Vector3.ZERO; _feel_due = false
 	jump_mul = 1.0; slow_mul = 1.0; grip = 1.0; launched = false; chute = false; since_zip = 9.0
-	hp = max_hp; air_n = 0; dash_t = 0.0; _dash_done = false; invuln = 0.0; stun_t = 0.0; fear_t = 0.0; toss_on = false; ads = 0.0; jet_on = false; jet_t = 0.0; jet_last_tap = -9.0; Snd.jet(0.0)
+	hp = max_hp; ward = 0.0; ward_t = 0.0; air_n = 0; dash_t = 0.0; _dash_done = false; invuln = 0.0; stun_t = 0.0; fear_t = 0.0; toss_on = false; ads = 0.0; jet_on = false; jet_t = 0.0; jet_last_tap = -9.0; Snd.jet(0.0)
 	out = false; carry_mul = 1.0; held = false; zero_g = false; grav_k = 1.0; touch_t = 9.0
 	step_phase = 0.0; step_dist = 0.0; sprint_blend = 0.0   # (the stride starts afresh: the first step's sound comes as far in as on a first start)
 
@@ -247,7 +287,7 @@ func update(dt: float, cam: Camera3D, time: float) -> void:
 	look_dx = 0.0; look_dy = 0.0
 	pitch = clampf(pitch + in_pitch * 1.6 * dt, -1.5, 1.5)
 	if held:   # carried by the hand: whatever holds you puts you where you are; you look about
-		vel = Vector3.ZERO; grounded = false; speed_xz = 0.0; sprinting = false
+		vel = Vector3.ZERO; grounded = false; speed_xz = 0.0; sprinting = false; _ward_step(dt)
 		if cam != null: cam.position = Vector3(pos.x, pos.y + EYE, pos.z); cam.rotation = Vector3(pitch, yaw, 0.0)
 		return
 	if zero_g: _float(dt, cam, time); return
@@ -258,7 +298,7 @@ func update(dt: float, cam: Camera3D, time: float) -> void:
 	if rider != null and rider.m != null and rider.ride_update(dt, f, sd, in_run, stunned):
 		# on an animal's back: it carries you where you steer it; you look and shoot freely
 		vel = Vector3.ZERO; grounded = true; speed_xz = sqrt(rider.rvx * rider.rvx + rider.rvz * rider.rvz) * 0.35; sprinting = false; jump_buf = 0.0
-		sprint_blend = lerpf(sprint_blend, 0.0, 1.0 - exp(-dt * 8)); land_dip *= exp(-dt * 8); invuln = maxf(0.0, invuln - dt); since_hurt += dt
+		sprint_blend = lerpf(sprint_blend, 0.0, 1.0 - exp(-dt * 8)); land_dip *= exp(-dt * 8); invuln = maxf(0.0, invuln - dt); since_hurt += dt; _ward_step(dt)
 		var rs := shake; shake *= exp(-dt * 7)
 		if cam != null:
 			var sw0 := clampf(stun_t, 0.0, 1.0) if stunned else 0.0
@@ -324,7 +364,7 @@ func update(dt: float, cam: Camera3D, time: float) -> void:
 			if on_print.is_valid(): on_print.call()   # (and this foot's, with its sound: BootPrints)
 	sprint_blend = lerpf(sprint_blend, 1.0 if sprinting else 0.0, 1.0 - exp(-dt * 8))
 	land_dip *= exp(-dt * 8)
-	invuln = maxf(0.0, invuln - dt); since_hurt += dt
+	invuln = maxf(0.0, invuln - dt); since_hurt += dt; _ward_step(dt)
 	if cam == null: return
 	var bob := absf(sin(step_phase)) * 0.045 * clampf(speed_xz / 6.0, 0.0, 1.3) * (1.0 - ads * 0.7) if grounded else 0.0
 	var sh := shake; shake *= exp(-dt * 7)
@@ -370,7 +410,7 @@ func _float(dt: float, cam: Camera3D, time: float) -> void:
 		if vel.y > 0.0: vel.y *= -float(ZG.bounce)
 	grounded = false; launched = false; chute = false; speed_xz = sqrt(vel.x * vel.x + vel.z * vel.z); sprinting = false
 	sprint_blend = lerpf(sprint_blend, 0.0, 1.0 - exp(-dt * 8)); land_dip *= exp(-dt * 8)
-	invuln = maxf(0.0, invuln - dt); since_hurt += dt
+	invuln = maxf(0.0, invuln - dt); since_hurt += dt; _ward_step(dt)
 	if cam == null: return
 	var sh := shake; shake *= exp(-dt * 7)
 	cam.position = Vector3(pos.x, pos.y + eye, pos.z)

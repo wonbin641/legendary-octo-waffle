@@ -16,7 +16,8 @@ for s in pose cut wear moves people gun pictures game; do
 	people) pair "people.py gunner" "people.py helper"; "$PY" camo.py "$W" ;;
 	gun) "$PY" build.py "$W/gun" ;;
 	pictures) "$PY" pictures.py "$A" ;;
-	game) "$GODOT" --headless --path "$R/godot" -s ../tools/singung/pack.gd -- "$W/gun/singung.bin"; "$GODOT" --headless --path "$R/godot" -s ../tools/singung/crewpack.gd -- "$W/gunner/gunner.bin" "$W/helper/helper.bin"; "$GODOT" --headless --path "$R/godot" --import ;;
+	game) "$GODOT" --headless --path "$R/godot" -s ../tools/singung/pack.gd -- "$W/gun/singung.bin"; "$GODOT" --headless --path "$R/godot" -s ../tools/singung/crewpack.gd -- "$W/gunner/gunner.bin" "$W/helper/helper.bin"
+		GODOT="$GODOT" "$R/tools/pack_res.sh" "$A"/*.res; "$GODOT" --headless --path "$R/godot" --import ;;       # (pack_res: 메시 파일을 내용은 그대로 두고 더 작게)
 	esac
 done
 [ -n "$on" ] || { echo "모르는 단계: $from"; exit 1; }

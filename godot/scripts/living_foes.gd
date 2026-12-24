@@ -280,6 +280,7 @@ static func tick(t: ToyFoes, dt: float) -> void:
 ## the ballerina's mirror in your eyes (KsBallerina): never two within BLIND_GAP s
 static func dazzle(secs: float) -> bool:
 	if WaltzClock.game_t - blind_at < BLIND_GAP: return false
+	if tf != null and tf.player != null and tf.player.resists("눈부심"): blind_at = WaltzClock.game_t; return false   # (룬 갑주, 1.102.0)
 	blind_at = WaltzClock.game_t; blind = secs; blind0 = secs; return true
 
 ## its paint for what is on it now: a hit's flash (1.25 times as bright for FLASH_T), wet from the water gun (ToyBreak.wet),

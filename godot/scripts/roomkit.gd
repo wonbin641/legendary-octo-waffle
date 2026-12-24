@@ -270,11 +270,11 @@ func cushion(lo: Vector3, hi: Vector3, col: Color, edge := 0.3, top := 0.6, pinc
 	var c := (lo + hi) * 0.5; var h := (hi - lo) * 0.5
 	var rings := n; var segs := n * 4; var rows := []
 	for j in rings + 1:
-		var ph := PI * (1.0 - float(j) / rings); var sp := sin(ph); var cp := cos(ph)   # (from its foot up: its faces look out)
+		var ph := PI * (1.0 - float(j) / rings); var sp := sin(ph) if j > 0 and j < rings else 0.0; var cp := cos(ph)   # (from its foot up: its faces look out; its two ends are points)
 		var ry := signf(cp) * pow(absf(cp), top); var rr := pow(sp, top)
 		var row := PackedVector3Array()
 		for i in segs + 1:
-			var t := TAU * i / segs; var ct := cos(t); var st := sin(t)
+			var t := TAU * (i % segs) / segs; var ct := cos(t); var st := sin(t)   # (the last point is the first one again: sin(TAU) is not quite nought, and raised to `edge` that was a gap of 0.035 down the fridge's front, 1.102.0)
 			var ex := signf(ct) * pow(absf(ct), edge); var ez := signf(st) * pow(absf(st), edge)
 			var x := ex * rr; var z := ez * rr
 			var y := ry * (1.0 - pinch * x * x * z * z)
