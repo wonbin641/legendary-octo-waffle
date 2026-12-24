@@ -6,7 +6,7 @@ extends RefCounted
 ## demons are the party's foes: they pay the whole party shards, not you money). The book and every card in it are open from the
 ## start (1.37.0, the owner's: until then the book opened with your first clear, and an enemy's card once a stage it is in was cleared).
 
-const CHIPS := [["all", "전체"], ["1", "1"], ["1-1", "1-1"], ["1-2", "1-2"], ["2", "2"], ["2-1", "2-1"], ["2-2", "2-2"], ["3", "3"], ["3-1", "3-1"], ["3-2", "3-2"], ["4-1", "4-1"], ["4-2", "4-2"], ["4-3", "4-3"], ["5", "5"], ["5-1", "5-1"], ["5-2", "5-2"], ["5-3", "5-3"], ["6-1", "6-1"], ["6-A", "6-A"], ["6-B", "6-B"]]
+const CHIPS := [["all", "전체"], ["1", "1"], ["1-1", "1-1"], ["1-2", "1-2"], ["2", "2"], ["2-1", "2-1"], ["2-2", "2-2"], ["3", "3"], ["3-1", "3-1"], ["3-2", "3-2"], ["4-1", "4-1"], ["4-2", "4-2"], ["4-3", "4-3"], ["5", "5"], ["5-1", "5-1"], ["5-2", "5-2"], ["5-3", "5-3"], ["6-1", "6-1"], ["6-A", "6-A"], ["6-B", "6-B"], ["최종장1", "최종장1"]]
 const INFO_GUN := "DPS는 탄창을 쏘는 동안의 초당 데미지, 재장전 포함은 탄창 하나를 쏘고 다시 넣기까지 평균입니다. 막대는 무기끼리 비교한 값입니다."
 const INFO_FOE := "동물 데미지는 절반, 체력은 3분의 2로 줄어든 실제 값입니다 (보스 고릴라와 졸개는 둘 다 그대로, 3-1의 로랜드고릴라는 체력만 그대로). 탈것 위에서는 동물의 공격을 탈것이 대신 맞습니다. 처치 보상은 기본값이고, 머리로 잡으면 1.5배, 이미 깬 스테이지는 0원입니다. 6-A는 일반 난이도에서 네 종족 파티가 받는 수치이고, 처치하면 돈 대신 파티 모두에게 마력 파편을 줍니다. 6-B의 화상은 꺼질 때까지 0.5초마다 탑니다 (초당 8, 최대 6초, 냉각 수조에 들어가면 꺼짐)."
 
@@ -285,4 +285,4 @@ static func foes() -> Array:
 			"dmg": "창 " + num(IQ.lance) + " + " + HOT + " · 낙인 " + num(IQ.brand) + " (반경 " + num(IQ.brand_r) + " m, " + num(IQ.brand_fuse) + "초 뒤) · 부채 " + num(IQ.fan_dmg) + " × " + str(int(IQ.fan_n)) + "발 × " + str(int(IQ.fan_waves)) + "번 · 사슬 휘두르기 " + num(IQ.sweep_dmg) + " + 밀쳐냄 + " + HOT,
 			"trait": "보스 · 북쪽 회랑에서 내려다보다가 " + num(IQ.rouse) + " m 안으로 다가가거나 맞거나 용암 조석이 오면 깨어남 · 처치하면 보물상자",
 			"skill": "심판의 창 세 발 (각각 붉은 선 " + num(IQ.lance_aim) + "초) · 낙인 셋 · 임프 소환 (" + str(int(IQ.imps[0])) + "마리씩 " + num(IQ.call[0]) + "초마다; 돈과 처치 수 없음) · " + pct.call(IQ.p2) + ": 첨탑과 회랑의 횃대를 오가며 화염 부채 · " + pct.call(IQ.p3) + ": 용암을 불러 올리고 제단으로 내려와 " + num(IQ.rage) + "배 빨라지고, " + num(IQ.sweep_r) + " m 안이면 사슬 휘두르기", "pay": int(FK.inquisitor.money) * 20}),
-	]
+	] + AirRaid.cards()   # (최종장1, (다음 버전))

@@ -1,0 +1,170 @@
+class_name FinalHud
+extends RefCounted
+## 최종장1's own screen ((다음 버전)), over the view from the Vulcan: where the crosshair is and where the gun itself points, the
+## yellow mark to aim at, a bracket round everything in the air with how far off it is, arrows at the edge for what is about to
+## strike from where you do not look, a round radar turned the way you look, the base and its waves in the box at the top, your
+## health, the belt and the heat of the barrels, the Singung. Hud calls sight() in place of a gun's crosshair and draw() in place of its
+## own panels. A shape of its own for each kind as well as a colour.
+
+const COL := {"dart": Color("ff8a3a"), "cross": Color("ff8a3a"), "hexa": Color("ffd23a"), "an2": Color("9be88f"), "man": Color("9be88f"), "s9": Color("ff5260"), "msl": Color("ff3040"), "s4": Color("c58bff")}
+const LEAD := Color("ffe14a"); const RADAR := 1350.0      # the mark's yellow; how far the radar sees
+var guard_f := 1.0                                         # the red behind the base's bar, catching up
+
+static func col(kind: String) -> Color: return COL.get(kind, Color.WHITE)
+static func far(d: float) -> String: return "%d" % (roundi(d / 10.0) * 10) if d < 1000.0 else "%.1fkm" % (d / 1000.0)
+## the radar's place: the top right, where the map's button is on a phone
+static func radar_at(s: Vector2, ins: Array, touch: bool) -> Vector3:
+	var r := (46.0 if s.y < 400.0 else 52.0) if touch else 66.0
+	return Vector3(s.x - (12.0 + float(ins[2]) if touch else 18.0) - r, (12.0 + float(ins[1]) if touch else 18.0) + r, r)
+static func box_rect(s: Vector2, ins: Array, touch: bool) -> Rect2:
+	var c := s.x / 2.0; var left := (Hud.vitals_rect(ins) as Rect2).end.x + 8.0 if touch else 24.0; var ra := radar_at(s, ins, touch); var half := minf(c - left, ra.x - ra.z - 10.0 - c); return Rect2(c - clampf(half, 90.0, 190.0), 12.0 + (float(ins[1]) if touch else 2.0), clampf(half, 90.0, 190.0) * 2.0, 58.0)
+
+## a point of the world on the screen; INF behind you
+static func _on(cam: Camera3D, p: Vector3) -> Vector2:
+	if cam.is_position_behind(p): return Vector2.INF
+	var q := cam.unproject_position(p); return q if q.is_finite() else Vector2.INF
+
+# ---------------- over the view ----------------
+func sight(H: Hud, ci, s: Vector2, c: Vector2, touch: bool) -> void:
+	var m = H.m; var seat: Flak = m.player.seat; var raid: AirRaid = seat.raid; var cam: Camera3D = m.vcam if m.vcam != null else m.cam; var pl: Player = m.player; var t: float = m.time; var e := seat.eye(); var room := Rect2(Vector2.ZERO, s).grow(-6.0); var fs := 11 if touch else 12; var f: Font = m.f_mono
+	var z := seat.zoom; var pop: Array = []; var said := 0
+	if z > 0.02: _lens(ci, s, c, z)
+	# what is in the air: nearest last, so that it lies on top
+	var list: Array = raid.list.filter(func(o: AirRaid.Flyer) -> bool: return o.live); list.sort_custom(func(a: AirRaid.Flyer, b: AirRaid.Flyer) -> bool: return a.at.distance_squared_to(e) > b.at.distance_squared_to(e)); var n := list.size()
+	for i in n:
+		var o: AirRaid.Flyer = list[i]; var d := o.at.distance_to(e); var p := _on(cam, o.at); var k := col(o.kind); var harm := o.kind == "msl" or o.state in ["dive", "set"]; var near := i >= n - 7
+		if p == Vector2.INF or not room.has_point(p):
+			if harm or (near and d < 900.0) or o.heavy: pop.push_back([o, d, harm])
+			continue
+		var r := maxf(9.0 if not o.heavy else 16.0, s.y * 0.5 / tan(deg_to_rad(cam.fov) * 0.5) * o.r * raid.grow(o.at) * 1.25 / d); var a := 0.95 if near or o.heavy or harm else 0.55; var w := 2.0 if harm or o == seat.lead_on else 1.4
+		if harm and o.kind != "man": k = COL.msl; a = 0.65 + 0.35 * sin(t * 14.0)
+		match o.kind:
+			"msl": _diamond(ci, p, r + 3.0, Color(k, a), w + 0.6)
+			"man": var tri := p + Vector2(0, -r - 4.0); ci.draw_colored_polygon(PackedVector2Array([tri, tri + Vector2(-5, -8), tri + Vector2(5, -8)]), Color(k, a))
+			_: _corners(ci, p, r, Color(k, a), w)
+		if o.heavy:
+			var bw := maxf(52.0, r * 1.7); var bar := Rect2(p.x - bw / 2.0, p.y - r - 9.0, bw, 4.0); ci.draw_rect(bar.grow(1.0), Color(0, 0, 0, 0.55)); ci.draw_rect(Rect2(bar.position, Vector2(bw * clampf(o.hp / o.top, 0.0, 1.0), 4.0)), k)
+			H._t(ci, m.f_bold, str(o.K.name) + " " + far(d), p.x, bar.position.y - fs - 5.0, fs, Color(k, 0.95), "center")
+		elif (near or harm) and o.kind != "man" and said < 8: said += 1; H._t(ci, f, far(d), p.x, p.y + r + 3.0, fs - 1, Color(k, a), "center")
+	_edges(H, ci, s, c, pop, pl, touch, t)
+	# the yellow mark and the thread to whose it is; the gun's own mark, gone over the crosshair when it has caught up with you
+	if seat.lead_on != null and seat.lead_on.live:
+		var p := _on(cam, seat.lead); var q := _on(cam, seat.lead_on.at)
+		if p != Vector2.INF:
+			var k := LEAD if not seat.on_it else Hud.VITAL; if q != Vector2.INF and p.distance_to(q) > 14.0: ci.draw_line(q, p, Color(LEAD, 0.35), 1.2)
+			_diamond(ci, p, 8.0 + (2.0 * sin(t * 10.0) if seat.on_it else 0.0), Color(0, 0, 0, 0.5), 4.5); _diamond(ci, p, 8.0 + (2.0 * sin(t * 10.0) if seat.on_it else 0.0), k, 2.2)
+	var g := _on(cam, e + seat.way() * 600.0)
+	if g != Vector2.INF:
+		var hot := Hud.ALARM if seat.hot else (Hud.VITAL if seat.on_it else Hud.INK); var r := 15.0 + 5.0 * seat.spun
+		for i in 4: var a := i * PI / 2.0 + PI / 4.0; ci.draw_arc(g, r, a - 0.42, a + 0.42, 8, Color(0, 0, 0, 0.45), 4.0); ci.draw_arc(g, r, a - 0.42, a + 0.42, 8, Color(hot, 0.95), 2.0)
+	ci.draw_circle(c, 2.6, Color(0, 0, 0, 0.55)); ci.draw_circle(c, 1.7, Color.WHITE)
+	for d: Vector2 in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]: ci.draw_line(c + d * 6.0, c + d * 11.0, Color(0, 0, 0, 0.45), 3.4); ci.draw_line(c + d * 6.0, c + d * 11.0, Color(1, 1, 1, 0.9), 1.6)
+	if seat.reload_t > 0.0: ci.draw_rect(Rect2(c.x - 60, c.y + 44, 120, 4), Color(Hud.INK, 0.15)); ci.draw_rect(Rect2(c.x - 60, c.y + 44, 120.0 * (1.0 - seat.reload_t / Flak.RELOAD), 4), Hud.SODIUM)
+
+static func _corners(ci, p: Vector2, r: float, k: Color, w: float) -> void:
+	var l := maxf(4.0, r * 0.45); var dark := Color(0, 0, 0, 0.4 * k.a)
+	for q: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+		var o := p + q * r; var pts := PackedVector2Array([o - Vector2(q.x * l, 0), o, o - Vector2(0, q.y * l)]); ci.draw_polyline(pts, dark, w + 2.0); ci.draw_polyline(pts, k, w)
+static func _diamond(ci, p: Vector2, r: float, k: Color, w: float) -> void: ci.draw_polyline(PackedVector2Array([p + Vector2(0, -r), p + Vector2(r, 0), p + Vector2(0, r), p + Vector2(-r, 0), p + Vector2(0, -r)]), k, w)
+
+## through the gun's sight: a thin ring, its scale, the corners darkened
+func _lens(ci, s: Vector2, c: Vector2, z: float) -> void:
+	var r := minf(s.x, s.y) * 0.44; var k := z * z; var ring := Color(0.02, 0.03, 0.05, 0.55 * k); var wide := s.length() * 0.5
+	ci.draw_arc(c, (r + wide) * 0.5 + 6.0, 0, TAU, 96, ring, wide - r); ci.draw_arc(c, r, 0, TAU, 96, Color(Hud.INK, 0.55 * k), 1.5)
+	for i in 24: var a := i * TAU / 24.0; var d := Vector2(cos(a), sin(a)); ci.draw_line(c + d * r, c + d * (r - (14.0 if i % 6 == 0 else 7.0)), Color(Hud.INK, 0.6 * k), 1.2)
+
+## what you do not see: an arrow at the edge of the view towards it, red and beating if it is about to strike
+func _edges(H: Hud, ci, s: Vector2, c: Vector2, pop: Array, pl: Player, touch: bool, t: float) -> void:
+	pop.sort_custom(func(a: Array, b: Array) -> bool: return (0.0 if a[2] else 2000.0) + float(a[1]) < (0.0 if b[2] else 2000.0) + float(b[1])); var R := Vector2(s.x * (0.27 if touch else 0.31), s.y * 0.33); var b := Basis(Vector3.UP, pl.yaw) * Basis(Vector3.RIGHT, pl.pitch)
+	for i in mini(6, pop.size()):
+		var o: AirRaid.Flyer = pop[i][0]; var l := b.inverse() * (o.at - m_eye(pl)); var d := Vector2(l.x, -l.y); if l.z > 0.0: d.y += absf(l.x) * 0.15 if absf(d.x) > 1.0 else 0.0
+		d = d.normalized() if d.length() > 0.01 else Vector2(0, 1); var p := c + Vector2(d.x * R.x, d.y * R.y); var harm: bool = pop[i][2]; var k := Color(COL.msl if harm else col(o.kind), (0.7 + 0.3 * sin(t * 12.0)) if harm else 0.85); var sz := 13.0 if harm else 9.0; var w := d.orthogonal()
+		var tri := PackedVector2Array([p + d * sz, p - d * sz * 0.5 + w * sz * 0.75, p - d * sz * 0.5 - w * sz * 0.75]); ci.draw_colored_polygon(PackedVector2Array([tri[0] + d * 3.0, tri[1] + w * 3.0 - d * 2.0, tri[2] - w * 3.0 - d * 2.0]), Color(0, 0, 0, 0.45)); ci.draw_colored_polygon(tri, k)
+		if harm: H._t(ci, H.m.f_mono, far(float(pop[i][1])), p.x - d.x * 20.0, p.y - d.y * 18.0 - 6.0, 11, k, "center")
+static func m_eye(pl: Player) -> Vector3: return pl.pos + Vector3(0, Player.EYE, 0)
+
+# ---------------- the panels ----------------
+func draw(H: Hud, ci, s: Vector2, c: Vector2, touch: bool, kin: float) -> void:
+	var m = H.m; var seat: Flak = m.player.seat; var raid: AirRaid = seat.raid; var pl: Player = m.player; var g: Game = m.game; var ins: Array = m.safe_in; var pct := clampf(pl.hp / pl.max_hp, 0.0, 1.0) * 100.0
+	if kin < 1.0: ci.draw_set_transform(Vector2(0.0, -(1.0 - kin) * 90.0))
+	H.top_y = _box(H, ci, box_rect(s, ins, touch), raid, g, touch); H.wall_x = INF
+	var ra := radar_at(s, ins, touch); _radar(H, ci, Vector2(ra.x, ra.y), ra.z, seat, raid, pl, m.time)
+	if touch:
+		H._feed(ci, s, touch, m.f_body, m.f_mono, H._vitals_touch(ci, g, pl, pct), s.y * 0.62, s.x * 0.5 - 60.0)
+		if kin < 1.0: ci.draw_set_transform(Vector2.ZERO)
+		_heat(H, ci, Rect2(c.x - 80.0, s.y - 16.0 - float(ins[3]), 160.0, 6.0), seat, m.time); return
+	H._feed(ci, s, touch, m.f_body, m.f_mono, ra.y + ra.z + 12.0)
+	if kin < 1.0: ci.draw_set_transform(Vector2(0.0, (1.0 - kin) * 110.0))
+	# your health, bottom left
+	var vw := minf(280.0, s.x * 0.42); var by := s.y - 26.0; var y0 := by - 40.0; var hw := H._t(ci, m.f_mono, str(ceili(pl.hp)), 16.0, y0, 34, Hud.INK); H._t(ci, m.f_mono, "체력", 16.0 + hw + 10.0, y0 + 18.0, 10, Hud.STEEL)
+	ci.draw_rect(Rect2(16, by, vw, 8), Color(Hud.INK, 0.12)); ci.draw_rect(Rect2(16, by, vw * H.ghost, 8), Color(1, 82 / 255.0, 96 / 255.0, 0.55)); ci.draw_rect(Rect2(16, by, vw * pct / 100.0, 8), Hud.bar_color(pct / 100.0, m.time, H.heal_t)); ci.draw_rect(Rect2(16, by, vw, 8), Hud.LINE, false, 1.0)
+	# the belt, the heat and the Singung, bottom right
+	var ax := s.x - 16.0; var ay := s.y - 18.0; var low := seat.belt <= 120; var rw := H._t(ci, m.f_mono, "/ 탄띠 ∞", ax, ay - 20.0, 13, Hud.STEEL, "right"); H._t(ci, m.f_mono, str(seat.belt), ax - rw - 8.0, ay - 40.0, 40, Hud.ALARM if low else Hud.INK, "right"); H._t(ci, m.f_title, "발칸포" + (" · 과열" if seat.hot else (" · 탄띠 교체 중" if seat.reload_t > 0.0 else "")), ax, ay - 68.0, 18, Hud.ALARM if seat.hot else Hud.SODIUM, "right")
+	_heat(H, ci, Rect2(ax - 190.0, ay - 76.0, 190.0, 5.0), seat, m.time); _crew(H, ci, ax, ay - 116.0, raid, m)
+	if kin < 1.0: ci.draw_set_transform(Vector2.ZERO)
+
+## the wave, how many are down, the base's bar
+func _box(H: Hud, ci, r: Rect2, raid: AirRaid, g: Game, touch: bool) -> float:
+	var m = H.m; var al := raid.alarm; H._panel(ci, r, Color(Hud.NIGHT, 0.88) if touch else Hud.PANEL, Hud.LINE.lerp(Hud.ALARM, al)); var x := r.position.x + 10.0; var y := r.position.y + 6.0; var w := r.size.x - 20.0; var W: Dictionary = AirRaid.WAVES[mini(raid.wave, AirRaid.WAVES.size() - 1)]
+	var right := "격추 %d / %d" % [g.kills, g.goal]; var rw := H._t(ci, m.f_mono, right, r.end.x - 10.0, y + 1.0, 13 if not touch else 12, Hud.INK, "right", false); var name := str(W.name); var fs := 13 if not touch else 12
+	while name.length() > 3 and H._w(m.f_bold, name, fs) > w - rw - 10.0: name = name.left(-1)
+	H._t(ci, m.f_bold, name if name == str(W.name) else name.strip_edges() + "…", x, y, fs, Hud.SODIUM, "left", false)
+	var f := clampf(raid.guard / AirRaid.GUARD, 0.0, 1.0); var ly := y + 21.0; var lw := H._t(ci, m.f_mono, "기지", x, ly, 11, Hud.STEEL, "left", false); var num := str(ceili(raid.guard)); var nw := H._w(m.f_mono, num, 18); H._t(ci, m.f_mono, num, r.end.x - 10.0, ly - 4.0, 18, Hud.life_color(f).lerp(Color.WHITE, al * 0.5), "right", false)
+	var bar := Rect2(x + lw + 8.0, ly + 3.0, w - lw - nw - 18.0, 9.0); guard_f = f if f > guard_f else move_toward(guard_f, f, 0.004); ci.draw_rect(bar, Color(Hud.INK, 0.14)); ci.draw_rect(Rect2(bar.position, Vector2(bar.size.x * guard_f, bar.size.y)), Color(Hud.ALARM, 0.55)); ci.draw_rect(Rect2(bar.position, Vector2(bar.size.x * f, bar.size.y)), Hud.life_color(f)); ci.draw_rect(bar, Hud.LINE, false, 1.0)
+	var n := AirRaid.WAVES.size(); var cw := (w - 4.0 * (n - 1)) / n      # the five waves as five cells along the bottom
+	for i in n: ci.draw_rect(Rect2(x + i * (cw + 4.0), r.end.y - 9.0, cw, 3.0), Hud.SODIUM if i < raid.wave else (Color(Hud.SODIUM, 0.35 + 0.35 * sin(m.time * 4.0) * (0.0 if H.calm() else 1.0) + 0.15) if i == raid.wave else Color(Hud.INK, 0.18)))
+	for p: Array in H.pops: var k: float = p[1] / 1.2; H._t(ci, m.f_mono, p[0], r.end.x - 4.0, r.end.y + 6.0 + 24.0 * k, 13, Color(Hud.SODIUM, 1.0 - k), "right")
+	return r.end.y + 4.0
+
+func _heat(H: Hud, ci, r: Rect2, seat: Flak, t: float) -> void:
+	if seat.heat < 0.02 and not seat.hot: return
+	var k := clampf(seat.heat, 0.0, 1.0); var c := Hud.heat_color(k) if not seat.hot else Color(Hud.ALARM, 0.7 + 0.3 * sin(t * 12.0)); ci.draw_rect(r.grow(1.0), Color(0, 0, 0, 0.45)); ci.draw_rect(Rect2(r.position, Vector2(r.size.x * k, r.size.y)), c)
+	if seat.hot: H._t(ci, H.m.f_bold, "과열", r.get_center().x, r.position.y - 17.0, 12, c, "center")
+
+## the Singung's two: ready, what they are at, or how long till they are
+static func crew_line(raid: AirRaid) -> Array:
+	if raid.crew_on != null: return ["조준 중", Hud.LINE, 1.0]
+	if raid.shot != null: return ["발사", Hud.INK, 1.0]
+	if raid.crew_t > 0.0: return ["%d초" % ceili(raid.crew_t), Hud.STEEL, 1.0 - raid.crew_t / (AirRaid.CREW_T * (1.0 if raid.hard else 0.8))]
+	return ["준비" if raid.pointed() == null else "발사 가능", Hud.VITAL if raid.pointed() != null else Hud.STEEL, 1.0]
+func _crew(H: Hud, ci, ax: float, y: float, raid: AirRaid, m) -> void:
+	var L := crew_line(raid); var tx := "F  신궁 · " + str(L[0]) if not m.pad_on else Pad.label(JOY_BUTTON_RIGHT_SHOULDER, m.ui.pad_ps).trim_suffix(" 버튼") + "  신궁 · " + str(L[0]); var w := H._w(m.f_bold, tx, 13) + 20.0; var on := str(L[0]) == "발사 가능"; var r := Rect2(ax - w, y, w, 22.0)
+	H._panel(ci, r, Color(Hud.VITAL, 0.28 + 0.12 * sin(m.time * 6.0)) if on else Hud.PANEL, Color(Hud.VITAL, 0.8) if on else Hud.LINE); ci.draw_rect(Rect2(r.position.x, r.end.y - 2.0, w * float(L[2]), 2.0), L[1] if L[1] != Hud.LINE else Hud.SODIUM); H._t(ci, m.f_bold, tx, r.position.x + 10.0, r.position.y + 3.0, 13, Hud.INK if on or raid.crew_t <= 0.0 else Hud.STEEL, "left", false)
+
+## the radar: up is where you look. The buildings (whole or fallen), what is in the air by its kind's mark, the big ones ringed
+func _radar(H: Hud, ci, c: Vector2, r: float, seat: Flak, raid: AirRaid, pl: Player, t: float) -> void:
+	ci.draw_circle(c, r, Color(0.03, 0.09, 0.09, 0.72)); ci.draw_arc(c, r, 0, TAU, 64, Color(Hud.VITAL, 0.55), 1.5); ci.draw_arc(c, r * 0.5, 0, TAU, 48, Color(Hud.VITAL, 0.18), 1.0)
+	var k := r / RADAR; var a := pl.yaw; var place := func(p: Vector3) -> Vector2: var q := Vector2(p.x, p.z).rotated(a) * k; return c + (q if q.length() < r - 5.0 else q.normalized() * (r - 5.0))
+	var half := deg_to_rad(clampf(float(H.m.cam.fov) * 1.6, 12.0, 100.0)) * 0.5; ci.draw_colored_polygon(PackedVector2Array([c, c + Vector2(-sin(half), -cos(half)) * r * 0.98, c + Vector2(0, -1) * r * 0.98, c + Vector2(sin(half), -cos(half)) * r * 0.98]), Color(Hud.VITAL, 0.10))
+	var d := Vector2(0, -1).rotated(-wrapf(seat.yaw - a, -PI, PI)); ci.draw_line(c, c + d * r * 0.9, Color(Hud.INK, 0.4), 1.0)
+	for q: Dictionary in seat.ab.assets: var p: Vector2 = place.call((q.at as Vector3) * 1.7); var hurt: bool = q.down; ci.draw_rect(Rect2(p - Vector2(2, 2), Vector2(4, 4)), Color(Hud.ALARM, 0.45) if hurt else Color(Hud.SODIUM, 0.9))
+	for o: AirRaid.Flyer in raid.list:
+		if not o.live: continue
+		var p: Vector2 = place.call(o.at); var w := col(o.kind)
+		if o.kind == "msl" or o.state == "dive": w = Color(COL.msl, 0.6 + 0.4 * sin(t * 14.0)); ci.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -4), p + Vector2(4, 0), p + Vector2(0, 4), p + Vector2(-4, 0)]), w)
+		elif o.heavy: ci.draw_circle(p, 3.2, w); ci.draw_arc(p, 5.6, 0, TAU, 16, w, 1.4)
+		elif o.kind == "man": ci.draw_circle(p, 1.6, w)
+		else: ci.draw_circle(p, 2.5, w)
+	ci.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -5), c + Vector2(3.5, 4), c + Vector2(-3.5, 4)]), Hud.INK)
+
+# ---------------- a phone's buttons ----------------
+## in the seat: fire, the sight, a fresh belt and the Singung's two (Main.touch_buttons_for has the rest of the game's)
+static func buttons(s: Vector2, ins: Array) -> Dictionary:
+	var at := func(right: float, bottom: float, d: float) -> Vector2: return Vector2(s.x - right - ins[2] - d / 2.0, s.y - bottom - ins[3] - d / 2.0)
+	if s.y <= 340.0: return {"fire": [at.call(26, 74, 84), 42.0, "사격"], "ads": [at.call(124, 118, 54), 27.0, "확대"], "reload": [at.call(124, 44, 54), 27.0, "탄띠"], "crew": [at.call(192, 76, 60), 30.0, "신궁"]}
+	return {"fire": [at.call(30, 96, 92), 46.0, "사격"], "ads": [at.call(138, 146, 58), 29.0, "확대"], "reload": [at.call(138, 62, 58), 29.0, "탄띠"], "crew": [at.call(212, 96, 64), 32.0, "신궁"]}
+## their faces: the belt as a ring round 사격, the Singung's wait as an arc
+func face(m, k: String, c: Vector2, r: float, name: String) -> void:
+	var seat: Flak = m.player.seat; var raid: AirRaid = seat.raid; var ui: Control = m.touch_ui
+	match k:
+		"fire":
+			var low := seat.belt <= 120; var full := Color(Hud.ALARM, 0.95) if low or seat.hot else Color(Hud.INK, 0.88); ui.draw_arc(c, r - 6.0, 0, TAU, 48, Color(Hud.INK, 0.2), 4.0); if seat.belt > 0: ui.draw_arc(c, r - 6.0, -PI / 2.0, -PI / 2.0 + TAU * float(seat.belt) / Flak.BELT, 48, full, 4.0)
+			m._tlabel(c + Vector2(-r, 7), str(seat.belt), r * 2.0, 22, Hud.ALARM if low else Hud.INK); m._tlabel(c + Vector2(-r, 22), "과열" if seat.hot else name, r * 2.0, 11, Hud.ALARM if seat.hot else Hud.INK)
+		"reload":
+			if seat.reload_t > 0.0: ui.draw_arc(c, r - 3.0, -PI / 2.0, -PI / 2.0 + TAU * (1.0 - seat.reload_t / Flak.RELOAD), 40, Hud.SODIUM, 3.0)
+			elif seat.belt <= 120: ui.draw_arc(c, r + 2.5, 0, TAU, 40, Color(Hud.SODIUM, 0.6 + 0.3 * sin(m.time * 6.0)), 2.0)
+			m._two_line(c, r, "∞", name, Hud.STEEL, 14)
+		"crew":
+			var L := crew_line(raid); var on := str(L[0]) == "발사 가능"; ui.draw_arc(c, r - 3.0, -PI / 2.0, -PI / 2.0 + TAU * float(L[2]), 40, Hud.VITAL if on else Hud.SODIUM, 3.0); if on: ui.draw_arc(c, r + 2.5, 0, TAU, 40, Color(Hud.VITAL, 0.6 + 0.3 * sin(m.time * 6.0)), 2.0)
+			m._two_line(c, r, "발사" if on else str(L[0]), name, Hud.VITAL if on else Hud.INK, 13)
+		_: m._tlabel(c + Vector2(-r, 4), name, r * 2.0, 11)

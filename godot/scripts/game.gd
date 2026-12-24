@@ -9,6 +9,7 @@ const STAGES := {
 	2: {"name": "불타는 마을", "enemy": "zombie", "goal": 100, "unit": "마리", "label": "좀비", "intro": "좀비 100마리 · 체력은 없고 감염과 중독뿐 · 해독약은 오두막 안의 나무 상자에서 · 좀비는 총소리를 멀리서도 듣습니다"},
 	21: {"name": "최후의 방벽", "enemy": "zombie", "goal": 200, "unit": "마리", "label": "좀비", "intro": "좀비 200마리가 5m 방벽으로 몰려와 서로를 밟고 쌓아 올라옵니다 · 벽 위에서 막아 내세요 · 체력은 없고 감염과 중독뿐 · 아래에 깔린 좀비를 쏘면 위에 있던 좀비들이 무너집니다"},   # (2-1, 1.102.0)
 	22: {"name": "폐허 도시", "enemy": "zombie", "goal": 1, "unit": "마리", "label": "좀비", "intro": "폭풍이 몰아치는 폐허 도시 · 좀비 수백 마리가 한 덩어리로 뭉친 16m 거인 하나 · 주변 좀비를 움켜쥐어 먹으면 체력을 되찾으니 그 손이나 입을 쏘아 떨어뜨리세요 · 숨을 들이마시면 온몸의 머리가 함께 울부짖습니다: 벽이나 차 바로 뒤로 · 빨간 상처를 계속 맞히면 무릎을 꿇습니다 · 체력 1,000에 감염과 중독까지"},   # (2-2, 1.102.0)
+	23: {"name": "강릉 공군 기지", "enemy": "raid", "goal": 100, "unit": "대", "label": "적기", "intro": "남북전쟁의 첫 새벽 · 주인공은 발칸포 부사수, 일병 " + HERO + " · 폭격이 휩쓸고 간 공군 기지로 드론과 적기 100대가 다섯 번에 나눠 옵니다 · 발칸포 자리에 앉아 막아 내세요 · 큰 표적은 신궁에 맡길 수 있습니다 · 기지 방어도가 0이 되면 패배"},   # (최종장1, (다음 버전): the owner's)
 	3: {"name": "동물 연구소", "enemy": "animal", "goal": 48, "unit": "마리", "label": "동물", "intro": "우리 10개 · 10초 뒤 첫 우리가 열리고 15초마다 하나씩 · 얼룩말 → 기린 → 코끼리 순서로 올라탈 수 있음 · 보스 고릴라는 방탄유리 우리에"},
 	7: {"name": "사파리 감시탑", "enemy": "animal", "goal": 93, "unit": "마리", "label": "동물", "intro": "넓은 사파리의 동물 93마리 · 5분 뒤 모두 가운데 감시탑으로 습격 · 탑 체력 10,000 · 기린은 긴 목으로 탑 위까지 칩니다"},
 	8: {"name": "차례 연구소", "enemy": "animal", "goal": 84, "unit": "마리", "label": "동물", "intro": "우리 10개를 하나씩 · 앞 우리의 동물을 다 잡아야 원숭이 박사가 다음 우리를 엽니다 · 모든 우리가 방탄유리 · 마지막은 거대 고릴라"},
@@ -25,6 +26,8 @@ const STAGES := {
 	14: {"name": "운전실", "enemy": "robot", "goal": 16, "unit": "대", "label": "로봇", "intro": "┌자 복도 끝 2층 운전실 · 여왕벌드론과의 결전 · 드론 A 10대가 여왕벌 둘레를 떼 지어 맴돌며 지키고 수컷벌 드론 5마리가 호위 · 창 돌진, 벌집에서 수컷벌 소환, 꿀 마시기 · 문을 열고 들어가면 잠김 · 계단은 문 쪽에서 안쪽으로 올라가고 계단 위에 상자 4개, 2층 회랑에 상자 3개 · 여왕벌을 쓰러뜨리면 호위도 함께 떨어지고 메인홀 열쇠를 얻으며 클리어 · 그때 왼쪽 계단 아래 벽의 문이 열려 메인홀로 가는 통로가 열림"},
 	15: {"name": "메인홀", "enemy": "robot", "goal": 1, "unit": "대", "label": "로봇", "intro": "운전실 왼쪽 계단 아래 문 너머 통로 끝, 유리 천장 너머로 우주가 보이는 메인홀 · 벌 유충에 기생해 벌들을 조종해 온 최종 보스 응애 · 1페이즈: 역피라미드 구덩이 속 거대 로봇(새끼 응애·등 가시 미사일은 총으로 부술 수 있음·다리로 바닥을 내려찍으면 바닥을 따라 퍼지는 충격파는 점프로 넘기) · 체력 30%에 로봇이 중력 유지 장치를 내려찍어 함께 터지며 무중력 · 2페이즈: 비행접시를 탄 응애의 레이저 라이플과 별 탄막(화물과 벽 뒤로 피하기) · 체력이 다하면 맨몸의 응애가 살려 달라고 빕니다"},
 }
+## who you are in 최종장 ((다음 버전), the owner's: "주인공은 일병 봉원빈이다. 발칸포 부사수이고"): his name, said here alone
+const HERO := "봉원빈"
 const BOSS := {
 	1: {"type": "thug", "name": "조직 두목", "josa": "이", "scale": 1.35, "hp": 1600, "dmgMul": 1.6},
 	6: {"type": "thug", "name": "헬멧 두목", "josa": "이", "scale": 1.35, "hp": 1600, "dmgMul": 1.6, "helmet": true},
@@ -140,6 +143,7 @@ func quench() -> void:
 	burn_t = 0.0; Snd.play("rd_cool"); say_hint("연금술 냉각 수조 · 화상이 꺼졌습니다", 1.8)
 
 func layout() -> Array:
+	if stage == Store.ST_FINAL: return []   # (at the Vulcan: nothing in your hands but its grips, (다음 버전))
 	if Store.is_toy(stage): return Store.toys()   # every toy gun in hand (keys 1-9), in the order you put them in 무기 편성 (1.76.0)
 	return (Store.save.loadout as Array).map(func(id): return id if (id != null and Store.gun_available(id, bonus_guns)) else null)
 
@@ -179,6 +183,9 @@ func begin(stage_: int) -> void:
 	if world.lab != null: world.lab.player = player; world.lab.game = self
 	if world.rampart != null: world.rampart.player = player; world.rampart.game = self; world.rampart.enemies = enemies; world.rampart.fx = fx
 	if world.ruins != null: world.ruins.player = player; world.ruins.game = self; world.ruins.enemies = enemies; world.ruins.fx = fx
+	if world.airbase != null: world.airbase.player = player; world.airbase.game = self; world.airbase.enemies = enemies; world.airbase.fx = fx
+	var eye: Camera3D = guns.cam   # (how far and how near you see: the base goes on for kilometres, and nothing of it is held before your eye, (다음 버전))
+	if eye != null: eye.far = float(world.style.get("far", World.FAR)); eye.near = float(world.style.get("near", 0.05))
 	if world.safari != null: world.safari.player = player; world.safari.game = self; world.safari.enemies = enemies; world.safari.fx = fx
 	bonus_guns = []; replay = Store.save.best.has(tm.mode.record_key()) if tm != null else (Store.save.best.has(rm.mode.record_key()) if rm != null and not (lone() and stage == Store.ST_ALTAR) else Store.save.cleared.has(stage))   # (a team mode: once won, it pays no more)
 	Store.replay_here = replay; Store.god_run = false   # (where 무적 works without developer mode, and whether it was on: 1.51.0)
@@ -308,7 +315,7 @@ func populate() -> void:
 			if stage == 1 and ElderArt.is_him(n[0]): o.elder = true   # (1.100.0, the owner's: 24 of the yard's hundred men are the old man in his pictures)
 			var e := enemies.spawn(type, p.x, p.z, o); e.sid = n[0]; n[0] += 1; return e
 		return null
-	if world.lab != null or world.safari != null or world.ship != null or world.toy != null or world.wood != null or world.plain != null or world.road != null or world.altar != null or world.rampart != null or world.ruins != null:
+	if world.lab != null or world.safari != null or world.ship != null or world.toy != null or world.wood != null or world.plain != null or world.road != null or world.altar != null or world.rampart != null or world.ruins != null or world.airbase != null:
 		var alone := lone()
 		if alone:   # (on your own: the elves or the demons at their posts as they always were, and you as your people)
 			if world.wood != null: world.wood.populate(put)
@@ -317,6 +324,8 @@ func populate() -> void:
 		elif (world.wood != null or world.plain != null or world.road != null or world.altar != null) and rm != null: rm.setup()   # (a team battle: the two sides, not the wood's own elves; 6-2's landmarks and you)
 		elif world.rampart != null: world.rampart.populate(put, SR)   # (stage 2-1: the two hundred out in the field)
 		elif world.ruins != null: world.ruins.populate(put, BOSS[stage])   # (stage 2-2: the giant at the crossing, the dead about him)
+		elif world.airbase != null:   # (최종장1: the gun manned; what it is to stop comes by the clock, AirRaid)
+			world.airbase.populate(); goal = AirRaid.total(); boss = null; return
 		elif world.lab != null: world.lab.populate(put, SR, BOSS[stage])
 		elif world.ship != null: world.ship.populate(put, SR, BOSS.get(stage, {}))
 		elif world.toy != null and tm != null: tm.mode.populate()   # (a team mode: the two sides, not the hundred toys)
@@ -416,7 +425,7 @@ func update(dt: float) -> void:
 	flask_cd = maxf(0.0, flask_cd - dt)
 	# the enemies' way to you, every 0.3 s as the browser game's: at most 3 ms of the search a frame (a fast computer does it
 	# all at once, as there; a slow one over a few frames, the enemies keeping the last way meanwhile), the next once it is done
-	if world.toy == null and world.wood == null and world.plain == null and world.road == null and world.altar == null:   # (stage 5's toys and stage 6's peoples find their own ways: nobody there reads this search)
+	if world.toy == null and world.wood == null and world.plain == null and world.road == null and world.altar == null and world.airbase == null:   # (stage 5's toys and stage 6's peoples find their own ways: nobody there reads this search)
 		flow_t -= dt
 		if flow_t <= 0.0 and not Phys.flow_busy: flow_t = 0.3; Phys.flow_start(player.pos.x, player.pos.z)
 		if Phys.flow_busy: Phys.flow_step(flow_budget)
@@ -436,6 +445,7 @@ func update(dt: float) -> void:
 	if world.safari != null: world.safari.update(dt)
 	if world.rampart != null: world.rampart.update(dt)
 	if world.ruins != null: world.ruins.update(dt)
+	if world.airbase != null: world.airbase.update(dt)
 	if enemies.pal != null: enemies.pal.update(dt)
 	if enemies.turret != null: enemies.turret.update(dt)
 	enemies.animals.bleed_update(dt); enemies.animals.roar_cd -= dt
@@ -620,6 +630,17 @@ func on_kill(e: Enemies.Foe, weak: bool) -> void:
 	if not e.boss and (left == 50 or left == 25 or left == 10): _say(banner, ["%d%s 남음" % [left, S.unit], ("화살표 쪽에 있습니다 · 벽 바로 밑은 양쪽 초소에서 보입니다" if world.rampart != null else "화살표가 남은 적 쪽을 가리킵니다") if (left == 10 and Store.ship(stage) in ["", "corr"]) else "가방 " + Store.won(Store.save.money), 1.8])
 	if kills + calm >= goal and goal > 0: finish()
 
+## one of 최종장1's raid down (AirRaid.hit; there are no Foes there): its pay, and what is said of it. counts: one of the hundred
+## (the men who jump and the missiles that are loosed pay, but are none of them)
+func raid_kill(what: String, base: int, big: bool, counts: bool) -> void:
+	if ended: return
+	stats.kills += 1; if counts: kills += 1
+	var pay := 0 if replay else base * Store.PAY
+	Store.save.money += pay; stats.earned += pay; Store.persist(); Snd.play("kill")
+	if pay > 0: Snd.play("coin"); _say(on_pay, [pay])
+	if big: player.punch(-0.5); _say(banner, [what + " 격추" + (" · +" + Store.won(pay) if pay > 0 else ""), "떨어지는 잔해를 조심하세요" if stage == Store.ST_FINAL else "", 1.8])
+	_say(feed, [what + (" 처치" if what == "낙하산병" else " 격추"), pay, big])
+
 ## a broken crate: a health potion (10% of max health); in the zombie village, where there is no health, always an antidote instead
 func on_crate(c: Dictionary) -> void:
 	if str(c.get("trap", "")) != "" and tm != null: tm.mode.trap_broken(c); return   # (the train escort: a trap on the track, shot to bits)
@@ -722,6 +743,7 @@ func _way_out(why: String) -> String:
 	if why != "": return why
 	if world.wood != null: return "탑의 마력이 잦아듭니다 · "
 	if world.altar != null: return "심연의 불길이 잦아듭니다 · "
+	if world.airbase != null: return "공습 경보가 해제됩니다 · "
 	if world.lab != null: return "비상 출입문이 열립니다 · "
 	if world.ship != null: return str({"corr": "운전실 문이 열립니다 · ", "bridge": "메인홀로 가는 문이 열립니다 · ", "hall": "에어록으로 빠져나갑니다 · "}.get(world.ship.part, ""))
 	return "헬기가 데리러 옵니다 · "
@@ -822,6 +844,7 @@ func revive() -> void:
 	_jet_was = false
 	var feet := player.pos
 	enemies.coin_push(feet, CONT_PUSH, CONT_REEL, CONT_STUN)
+	if world.airbase != null: world.airbase.raid.revived(cont_why == "breach")   # (최종장1: a fresh belt, those about to strike thrown off, and the base that had fallen holding a while longer, (다음 버전))
 	if cont_why == "breach" and world.rampart != null: world.rampart.horde.forgive()   # (2-1: the wall had fallen; it holds a while longer, 1.102.0)
 	fx.revive_burst(feet, 0.45 if bool(Store.settings.get("flashLess", false)) else 1.0)   # (번쩍임 줄이기: its light dimmer, as the screen's flashes are)
 	Snd.play("coin_revive", 1.0, null, true); Snd.buzz(160); player.shake = maxf(player.shake, 0.25)

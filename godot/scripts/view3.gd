@@ -128,7 +128,7 @@ func ready_body(kd := "") -> void:
 
 ## a stage begun, or you put somewhere else: nothing followed over from where you were
 func begin() -> void:
-	_fresh = true; _kept = false; k = 1.0 if on else 0.0; par = Vector2.ZERO; par_s = Vector2.ZERO; miss = Vector3.INF; _low = 0.0; _dip = 0.0; _swing = 0.0; _holding = false; _won = -1.0; _tight = false; _tight_t = 9.0; _left = false; _clear_way(false)
+	_fresh = true; _kept = false; k = 1.0 if on and m.player.seat == null else 0.0; par = Vector2.ZERO; par_s = Vector2.ZERO; miss = Vector3.INF; _low = 0.0; _dip = 0.0; _swing = 0.0; _holding = false; _won = -1.0; _tight = false; _tight_t = 9.0; _left = false; _clear_way(false)
 
 ## the hero's own feet make the steps' sounds and prints (else yours, by how far you have gone: Player.on_step)
 func steps() -> bool: return up_now and k >= 0.5 and hero != null and m.game.rm == null
@@ -169,7 +169,7 @@ func watching() -> bool: return m.game != null and m.game.rm != null and m.game.
 
 ## one view going over into the other; a scope is looked through with your own eye, so aiming one goes in to it
 func _go(dt: float) -> void:
-	var to := 1.0 if (on and not _tight) or watching() else 0.0
+	var to := 1.0 if (on and not _tight and m.player.seat == null) or watching() else 0.0   # (최종장1's Vulcan is sat at with your own eyes, (다음 버전))
 	k = to if m.calm_ui else move_toward(k, to, dt / GO)
 	if k > 0.0 and (m.guns.w().get("scope", false) or m.guns.far()): k = minf(k, 1.0 - clampf(m.guns.ads / 0.55, 0.0, 1.0))
 
