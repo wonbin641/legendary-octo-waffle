@@ -1,0 +1,44 @@
+# 새 버전이 main에 올라오면 GitHub의 컴퓨터가 Windows 설치 파일과 마이작 ZIP을 만들어 릴리스에 올립니다.
+# (이 판의 주인이 정함, 1.100.0 뒤(12월 24일), 주인의 말 "GitHub이 올리게 하기") 하는 일은 모두 tools/release/release.sh 에 있습니다.
+# 이미 나온 버전이면 아무것도 하지 않습니다. 시험한 파일과 바이트까지 같을 때만 올립니다(tools/release/sha256.txt).
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths: [godot/export_presets.cfg, "tools/release/**", .github/workflows/release.yml]
+  workflow_dispatch:   # (Actions 화면의 "Run workflow" 단추로 다시 돌릴 수 있게)
+
+permissions:
+  contents: write   # (릴리스를 만드는 데 필요한 것뿐)
+
+concurrency:
+  group: release
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: The code of this commit
+        run: |
+          git init -q .
+          git fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
+      - name: Is this version out already?
+        id: new
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: tools/release/release.sh new
+      - name: Godot, its export templates, NSIS
+        if: steps.new.outputs.yes == '1'
+        run: tools/release/release.sh engine
+      - name: The web version (for the myzak ZIP) and the Windows version
+        if: steps.new.outputs.yes == '1'
+        run: tools/release/release.sh build
+      - name: The same files as the tested ones, and the game starts
+        if: steps.new.outputs.yes == '1'
+        run: tools/release/release.sh check
+      - name: The release
+        if: steps.new.outputs.yes == '1'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: tools/release/release.sh publish

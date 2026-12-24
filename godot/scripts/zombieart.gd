@@ -968,7 +968,7 @@ class Rig:
 	## how far it is drawn in detail, as it is seen: 0 close, 1, 2 far
 	func want_lod() -> int:
 		var s: float = e.scale
-		return 0 if e.dist < ZombieArt.NEAR_R * s else (1 if e.dist < ZombieArt.MID_R * s else 2)
+		var d: float = e.dist * e.lens; return 0 if d < ZombieArt.NEAR_R * s else (1 if d < ZombieArt.MID_R * s else 2)
 
 	## what casts its moon shadow: the stand-in (the plainest mesh) while it casts at all (Enemies.cast_shadow: near enough,
 	## not on a phone), the body never. On a computer (Forward+) the moon's own shadow takes what is on the caster layer, and

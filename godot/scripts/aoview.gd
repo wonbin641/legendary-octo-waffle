@@ -107,7 +107,7 @@ func follow(main_cam: Camera3D, window: Vector2i) -> void:
 		size = s
 		if blur_h:
 			blur_h.size = s; blur_v.size = s; _bh.set_shader_parameter("dir", Vector2(1.0 / s.x, 0.0)); _bv.set_shader_parameter("dir", Vector2(0.0, 1.0 / s.y))
-	cam.global_transform = main_cam.global_transform; cam.fov = main_cam.fov; cam.near = main_cam.near; cam.far = main_cam.far; cam.keep_aspect = main_cam.keep_aspect
+	cam.global_transform = main_cam.global_transform; cam.keep_aspect = main_cam.keep_aspect; FarScope.copy(main_cam, cam)
 
 ## the browser game's Post.tune for the occlusion: daylight and the white lab reach a little further and press less
 ## (1.82.0) stage 1 as the owner's file draws it brings that file's own (its style's "ao": radius, intensity, how far off it
@@ -138,9 +138,7 @@ uniform float shown_mul = 0.0;   // (1.82.0) stage 1: m times what shows on the 
 %s
 float apply(vec2 suv, mat4 ipm, mat4 iv) {
 	float d0 = texture(depth_tex, suv).r;
-	if (d0 <= 0.000001) return 1.0;
-	vec4 v = ipm * vec4(suv * 2.0 - 1.0, ndc_z(d0), 1.0);
-	if (length((iv * vec4(v.xyz / v.w, 1.0)).xyz) > 370.0) return 1.0;   // the sky dome (solid on Forward+, Gfx.SKY_R)
+	if (d0 <= 0.000001) return 1.0;   // nothing drawn, or the sky (Gfx.SKY_BACK)
 	vec2 uv = vec2(suv.x, mix(suv.y, 1.0 - suv.y, flip));
 	return mix(1.0, texture(ao_tex, uv).r, strength);
 }

@@ -6,9 +6,10 @@ extends Node
 ## xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --resolution 1280x720 --path godot res://tests/aim.tscn
 ## (the 초기화면's checks alone, for a version that runs only the checks of what it changed (CLAUDE.md) and changed only it: ... res://tests/aim.tscn -- --only=title; the input's,
 ## a computer's touch screen and the game pad: -- --only=input; the shop's on a computer's screen: -- --only=shop; 1.74.0's,
-## the skill game-detail-bar's in the whole game: -- --only=skill; 1.93.0's records: -- --only=records; 1.95.0's 3인칭 and the hero: -- --only=view3; stage 5's room and the toys in your hands, its glare, the
-## rubber bands, the water and the ruler's wobble, and 5-1's kitchen's glare: -- --only=toy, 1.81.0; the kitchen, 1.87.0). The computer's renderer, Forward+, alone (1.78.0: the smoke
-## over a wall the muzzle lights; 1.87.0: 5-1's kitchen's glare): ... godot --rendering-driver vulkan ... res://tests/aim.tscn -- --only=fplus (lavapipe will do; --room=kitchen, bath or living after it, or after --only=toy: that room alone, 1.97.0)
+## the skill game-detail-bar's in the whole game: -- --only=skill; 1.93.0's records: -- --only=records; 1.95.0's 3인칭 and the hero: -- --only=view3; the elf's scope, stage 6's law, (1.101.0): -- --only=law (with --rendering-driver vulkan: --only=law --fplus); stage 4's 드론 A and how it goes up, 1.100.0: -- --only=drone (with --rendering-driver vulkan as the computer draws it); stage 5's room and the toys in your hands, its glare, the
+## rubber bands, the water and the ruler's wobble, and 5-1's kitchen's glare: -- --only=toy, 1.81.0; the kitchen, 1.87.0; the sky
+## from the edges of the wide maps: -- --only=sky, 1.99.1, with this driver and with vulkan). The computer's renderer, Forward+, alone (1.78.0: the smoke
+## over a wall the muzzle lights; 1.87.0: 5-1's kitchen's glare): ... godot --rendering-driver vulkan ... res://tests/aim.tscn -- --only=fplus (lavapipe will do; --room=kitchen, bath or living after it, or after --only=toy: that room alone, 1.97.0; --room=smoke after it: the smoke alone, 1.99.1)
 ## Its final checks (run 50 times or more and never failed: final_check) are told only by the final test, which runs only when
 ## the owner says "최종 테스트 돌려" or with the full tests of a version whose middle number is a multiple of 30: the same command with res://tests/final/final_aim.tscn (final/README.md)
 
@@ -39,7 +40,7 @@ func _tell(name: String, ok: bool, info) -> void:
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1 and G-3): an error no check
 ## expected fails the run, as does a run that told no check (an --only that names no block of it) or one that never ends
 var watch = preload("res://tests/watch.gd").new()
-const ONLY := ["title", "input", "shop", "skill", "fplus", "toy", "records", "view3"]
+const ONLY := ["title", "input", "shop", "skill", "fplus", "toy", "records", "view3", "sky", "drone", "law"]
 const LIMIT_S := 900.0
 ## the run's own checks (watch.verdicts): told in both modes, not in the ledger
 func _harness(name: String, ok: bool, info = "") -> void:
@@ -86,7 +87,7 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--only="): only = arg.trim_prefix("--only=")
 		if arg.begins_with("--room="): room = arg.trim_prefix("--room=")   # (1.97.0: with toy or fplus, one room's glare alone: the one whose look was changed)
-	if room != "": _harness("--room names a room of --only=toy and --only=fplus " + str(ROOMS), room in ROOMS and only in ["toy", "fplus"], room)
+	if room != "": _harness("--room names a room of --only=toy and --only=fplus %s, or fplus's smoke" % str(ROOMS), (room in ROOMS and only in ["toy", "fplus"]) or (room == "smoke" and only == "fplus"), room)
 	if only != "": _harness("--only names a block of this test " + str(ONLY), only in ONLY, only)
 	if only == "" or only == "title": await _title_check(); await _title_look_check(); await _brief_check(); await _left_on_check(); await _old_out_check()
 	if only == "input": await _input_check()
@@ -94,8 +95,11 @@ func _ready() -> void:
 	if only == "" or only == "skill": await _skill_check()
 	if only == "records": await _records_check()
 	if only == "view3": await _view3_check()
+	if only == "sky": await _sky_check()   # (to be run with both renderers: the full run, opengl3, has it too, but the flaw it was made for was Forward+'s)
+	if only == "drone": await _drone_check()
+	if only == "law": await _law_check()
 	if only == "fplus":   # (Forward+ only: the full run's driver, opengl3, draws with the compatibility renderer; 5-1's kitchen's glare as the computer draws it, 1.87.0, 5-2's bathroom's, 1.89.0, and 5-3's living room's and its television's light, 1.90.0)
-		if room == "": await _fplus_check()
+		if room in ["", "smoke"]: await _fplus_check()   # (--room=smoke: this one alone, 1.99.1; the whole block takes 13 minutes here)
 		await _rooms_glare(room)
 	if only == "toy":   # (as the full run has them, the ruler's after the water gun's; 5-1's kitchen, 1.87.0, 5-2's bathroom, 1.89.0, and 5-3's living room and its television's light, 1.90.0, last)
 		if room == "": await _toy_glare_check(); await _gatling_check(); await _water_check(); await _ruler_check()
@@ -133,7 +137,10 @@ func _ready() -> void:
 	await _living_glare_check()   # (1.90.0: after the bathroom's)
 	await _living_tv_check()   # (1.90.0: its television's light, L-15)
 	await _records_check()   # (1.93.0: a clear in the whole game and its records; after them all)
-	await _view3_check()   # (1.95.0: 3인칭 and the hero, last)
+	await _view3_check()   # (1.95.0: 3인칭 and the hero)
+	await _sky_check()   # (1.99.1: the sky from the edges of the wide maps)
+	await _drone_check()   # (1.100.0: stage 4's 드론 A drawn, after them all)
+	await _law_check()   # (1.101.0: the elf's scope, after them all)
 	main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 	_end()
 
@@ -1042,6 +1049,53 @@ func _fplus_check() -> void:
 		{"shots": shots, "bluer": blue, "changed": greyed, "lamp (not judged; a fifth of the changed at most)": lamps})
 	main.to_menu(); await _frames(2)
 
+## 1.99.1: the sky stands behind everything, from the edge of a wide map as from its middle. Forward+ told it from the world by its
+## distance from the map's middle (370 m) while 1.98.0's sky goes with the eye: from more than 80 m out a great round patch of
+## it took the fog's colour in front of whoever looked in (found in a picture of 1.99.0's), and the hills across the savanna,
+## past the sky's 448 m, were hidden by it in both renderers. Each view is drawn as played, then without the fog, the shade
+## and the shadows, then with the sky's own colours changed (which tells its pixels; one with something else within two
+## pixels of it is no pixel of the sky's alone and is not judged): none may differ between the first two. And from 3-1's
+## corner the hills across it stand in the picture's middle. The clock is stopped for each view
+const SKY_VIEWS := [[7, Vector3(-170, 1.7, -170)], [7, Vector3(0, 1.7, 20)], [13, Vector3(0, 9.7, 186)], [11, Vector3(66, 1.7, 66)], [1, Vector3(-55, 1.7, 55)]]
+func _sky_check() -> void:
+	main.command("gfx high"); var w: World = main.world; var seen := []; var over := {}; var last := 0
+	var shot := func() -> Image:
+		for f in 3: await RenderingServer.frame_post_draw
+		var im := _picture(); im.convert(Image.FORMAT_RGB8); return im
+	for q: Array in SKY_VIEWS:
+		if last != q[0]: last = q[0]; main.hold = false; main.command("start %d" % last); await _frames(6)
+		var p: Vector3 = q[1]; main.player.pos = Vector3(p.x, p.y - 1.7, p.z); main.command("cam %f %f %f %f 0.16" % [p.x, p.y, p.z, atan2(p.x, p.z)]); await _frames(2)
+		main.hold = true; Engine.time_scale = 0.0
+		var on := {"grade": main.grade.visible, "fog": w.fog_layer.visible, "ao": w.ao_layer.visible, "shadow": w.shadow_layer.visible}
+		main.grade.visible = false; var a: Image = await shot.call()
+		var hills: Node3D = w.find_child("Hills", true, false) if seen.is_empty() else null
+		if hills != null:   # (3-1's corner: the hills straight across, 540 to 600 m off)
+			hills.visible = false; var bare: Image = await shot.call(); hills.visible = true; var W := a.get_width(); var n := 0; var cols := 0
+			for x in range(int(W * 0.35), int(W * 0.65), 2):
+				cols += 1
+				for y in range(0, a.get_height(), 2):
+					if (a.get_pixel(x, y) - bare.get_pixel(x, y)).v > 0.03 or (bare.get_pixel(x, y) - a.get_pixel(x, y)).v > 0.03: n += 1; break
+			over = {"across": snappedf(float(n) / cols, 0.01)}
+		w.fog_layer.visible = false; w.ao_layer.visible = false; w.shadow_layer.visible = false; var b: Image = await shot.call()
+		var mat: ShaderMaterial = w.dome.material_override; var own := ["horizon", "zenith", "glow"].map(func(k: String): return mat.get_shader_parameter(k))
+		mat.set_shader_parameter("horizon", Vector3(1, 0, 1)); mat.set_shader_parameter("zenith", Vector3(1, 0, 1)); mat.set_shader_parameter("glow", Vector3.ZERO); var c: Image = await shot.call()
+		for i in 3: mat.set_shader_parameter(["horizon", "zenith", "glow"][i], own[i])
+		main.grade.visible = on.grade; w.fog_layer.visible = on.fog; w.ao_layer.visible = on.ao; w.shadow_layer.visible = on.shadow
+		Engine.time_scale = 1.0; main.hold = false
+		var da := a.get_data(); var db := b.get_data(); var dc := c.get_data(); var sky := 0; var off := 0; var all := 0; var worst := 0
+		var row := a.get_width() * 3; var its := func(i: int) -> bool: return absi(dc[i] - db[i]) >= 40 or absi(dc[i + 2] - db[i + 2]) >= 40
+		for y in range(2, a.get_height() - 2, 3):
+			for x in range(2, a.get_width() - 2, 3):
+				var i := y * row + x * 3; all += 1
+				if not (its.call(i) and its.call(i - 6) and its.call(i + 6) and its.call(i - row * 2) and its.call(i + row * 2)): continue
+				sky += 1; var d := maxi(maxi(absi(da[i] - db[i]), absi(da[i + 1] - db[i + 1])), absi(da[i + 2] - db[i + 2]))
+				if d > 3: off += 1
+				worst = maxi(worst, d)
+		seen.push_back([Store.STAGE_TAG[q[0]], str(q[1]), snappedf(float(sky) / all, 0.01), snappedf(float(off) / maxi(sky, 1), 0.0001), worst])
+	check("1.99.1: the sky is behind everything, from the edge of a wide map as from its middle: none of it takes the fog, the shade or a shadow (3-1 from a corner and from its middle, 6-A, 6-2 and stage 1 from their edges), and from 3-1's corner the hills across it stand under it",
+		seen.size() == SKY_VIEWS.size() and seen.all(func(v): return float(v[2]) > 0.05 and float(v[3]) <= 0.0005) and float(over.get("across", 0.0)) > 0.6, [RenderingServer.get_current_rendering_method(), over, seen])
+	main.to_menu(); await _frames(2)
+
 ## [pixels the smoke made bluer than grey smoke can, pixels it changed, lamp pixels] between a picture with the smoke (a) and
 ## without (b), in the middle of the screen where the gun's smoke and the hits are: bluer is the blue above the brighter of red
 ## and green (0..255), over what it was without the smoke (at least 3) by more than 20 (the hits' puffs are a touch blue: 8 at
@@ -1175,3 +1229,109 @@ func _view3_check() -> void:
 		main.to_menu(); await _wait(0.2)
 	check("1.95.0: stage 5 cleared in 3인칭 (no helicopter comes there), the hero stands behind the result sheet, him or her, whole and big in the room to its left, seen from the front", [0, 1].all(func(i): return beside[i][0] == ["gameover", "clear", true, HeroArt.KINDS[i]] and beside[i][1] > 0.0 and beside[i][1] < beside[i][2] and beside[i][3] > 0.0 and beside[i][4] < 1.0 and beside[i][4] - beside[i][3] > 0.4 and beside[i][5] > 0.15), beside)
 	Store.save = keep; Store.settings = set_; Store.persist(); Store.persist_settings(); main.apply_settings(); ui.sel = 1; ui.refresh_menu(); await _frames(2)
+
+## (1.100.0) stage 4's 드론 A drawn for real (DroneArt, DroneBoom), on whichever renderer this runs with: one of them hung before you
+## in 4-1's corridor, the clock held; its body, the blur of its blades, its red lens; then shot in the camera and looked at as it goes up
+func _drone_check() -> void:
+	main.command("start 4"); await _frames(4); main.set_process(false); main.view.visible = false; main.ui.visible = false; var en = main.enemies; var cam: Camera3D = main.cam; var d = null; var DT := 1.0 / 60.0
+	for e in en.list:
+		if e.type == "droneA" and d == null: d = e
+		e.g.visible = e == d; e.bar.visible = false
+	var at := Vector3(-41.4, 2.5, 12.0); d.pos = at; d.yaw = 0.35; d.alert = true; d.los = true; d.dist = 2.4; d.g.position = at; d.g.rotation = Vector3(0, 0.35, 0); cam.fov = 50.0; cam.position = at + Vector3(0.5, -0.55, 2.3); cam.look_at(at)
+	var r = d.art
+	for i in 40: r.sync(DT, cam.global_transform)
+	await _frames(3); var whole := _picture(); r.disc.visible = false; await _frames(3); var bare := _picture(); r.mi.visible = false; await _frames(3); var none := _picture(); r.mi.visible = true; r.disc.visible = true
+	var mid := Rect2(0.3, 0.3, 0.4, 0.45); var all := Rect2(0, 0, 1, 1); var lens := cam.unproject_position(r.tilt.global_transform * DroneArt.NOSE) / Vector2(get_viewport().get_visible_rect().size); var eye := Rect2(lens - Vector2(0.02, 0.035), Vector2(0.04, 0.07))
+	var look := [_apart(bare, none, mid), _mean(whole, bare, all).length(), _share(bare, eye, func(c: Color) -> bool: return c.r > 0.5 and c.r > c.g * 1.8 and c.r > c.b * 1.8)]
+	en.damage(d, 30.0, at, (at - cam.position).normalized(), true); var t := 0.0; var pics := {}
+	for until: float in [0.05, 0.35, 1.3, 5.2]:
+		while t < until: t += DT; en.update_dying(DT); en.robots.tick(DT); main.fx.update(DT)
+		await _frames(3); pics[until] = _picture()
+	var hot := func(c: Color) -> bool: return c.r > 0.75 and c.r > c.b * 1.15 and c.r >= c.g
+	var wall := Rect2(0.02, 0.5, 0.1, 0.4)   # (the wall to the left, out of the fire's reach: what its light does)
+	var fire := [_share(pics[0.05], mid, func(c: Color) -> bool: return c.r + c.g + c.b > 2.5), _share(pics[0.35], mid, hot), _share(pics[1.3], mid, hot)]; var lit := _mean(pics[0.05], none, wall); var left := [_apart(pics[1.3], none, all), _apart(pics[5.2], none, all)]
+	check("stage 4's drone (1.100.0) as it is drawn (%s): its body stands before you, the blades' blur over it, the lens in its nose red" % RenderingServer.get_current_rendering_method(), float(look[0]) > 0.05 and float(look[1]) > 0.0004 and float(look[2]) > 0.01, look)
+	check("...and as it goes up: a white flash and its light on the walls, a third of a second on a ball of fire, a second later smoke and pieces; five seconds on nothing of it is left in the air", float(fire[0]) > 0.1 and float(fire[1]) > 0.12 and float(fire[2]) < 0.01 and lit.x > 0.03 and float(left[0]) > 0.01 and float(left[1]) < 0.002, [fire, lit, left])
+	main.set_process(true); main.view.visible = true; main.ui.visible = true; main.to_menu(); await _frames(2)
+## how much brighter part of picture a is than b, on the whole (each colour)
+func _mean(a: Image, b: Image, part: Rect2) -> Vector3:
+	var W := a.get_width(); var H := a.get_height(); var s := Vector3.ZERO; var n := 0
+	for y in range(int(part.position.y * H), int(part.end.y * H), 3):
+		for x in range(int(part.position.x * W), int(part.end.x * W), 3): var p := a.get_pixel(x, y); var q := b.get_pixel(x, y); s += Vector3(p.r - q.r, p.g - q.g, p.b - q.b); n += 1
+	return s / maxf(1.0, n)
+## the share of part of a picture that is of a colour
+func _share(a: Image, part: Rect2, is_it: Callable) -> float:
+	var W := a.get_width(); var H := a.get_height(); var n := 0; var hit := 0
+	for y in range(int(part.position.y * H), int(part.end.y * H), 2):
+		for x in range(int(part.position.x * W), int(part.end.x * W), 2):
+			n += 1; if is_it.call(a.get_pixel(x, y)): hit += 1
+	return snappedf(float(hit) / maxf(1.0, n), 0.0001)
+## 천리안 조준경 (1.101.0, FarScope; the owner's: "무한사거리와무한줌을가진 조준경. 마우스휠로 확대가능") on a computer, sent as a mouse,
+## a keyboard and a pad send it: on the gun it sits on the right button looks through it and the wheel turns its zoom, a notch at a
+## time, its press back to ×4; + held goes on turning, - a notch back; a pad's shoulders while its trigger aims; with nothing
+## aimed the wheel changes guns as ever. And what is drawn: at sixteen times it is the middle quarter of what is seen at four,
+## and at two hundred that of fifty (there the camera's lens is another kind: FarScope.set_lens), the crosshair's own point
+## staying where it is
+func _law_check() -> void:
+	var G = main.guns; var lens: FarScope = G.lens; var keep: Dictionary = Store.save.duplicate(true)
+	var how := RenderingServer.get_current_rendering_method()   # (asked for Vulkan where there is no driver for it, the engine turns to OpenGL with no more than a line in its log)
+	if "--fplus" in OS.get_cmdline_user_args(): _harness("--fplus: drawn with Forward+ (--rendering-driver vulkan, and a driver for it: mesa-vulkan-drivers)", how == "forward_plus", how)
+	Store.save.law = Law.blank(); Store.save.law.won = ["elf"]; Store.save.law.scope = "rifle"; Store.save.loadout = ["rifle", "pistol", null, null, null, null, null]
+	# (낮음 all through: no finishing pass, whose darker edges are the picture's own and not what is seen in it. And the world drawn
+	# only while a picture of it is taken: the waits go by the game's own time, which a slow window draws out many times over)
+	var gfx := str(Store.settings.gfx); main.command("gfx low"); _draws(false)
+	main.command("start 1"); await _game(0.6); main.player.invuln = 1e9; G.switch_to("rifle"); await _game(0.8)
+	for e in main.enemies.list: e.pos = Vector3(500.0, 0.0, 500.0); e.alert = false
+	await _wheel(MOUSE_BUTTON_WHEEL_DOWN); await _game(0.9); var hip := [G.cur, lens.on]; await _wheel(MOUSE_BUTTON_WHEEL_UP); await _game(0.9); hip.push_back(G.cur)
+	_mouse_at(MOUSE_BUTTON_RIGHT, true); await _game(0.9); var look := [lens.on, FarScope.say(lens.now)]
+	for i in 3: await _wheel(MOUSE_BUTTON_WHEEL_UP); await _game(0.25)
+	await _game(0.4); look.push_back(FarScope.say(lens.now)); await _wheel(MOUSE_BUTTON_WHEEL_DOWN); await _game(0.5); look.push_back(FarScope.say(lens.now))
+	_mouse_at(MOUSE_BUTTON_MIDDLE, true); _mouse_at(MOUSE_BUTTON_MIDDLE, false); await _game(0.6); look.push_back(FarScope.say(lens.now)); look.push_back(G.cur)
+	await _key(KEY_EQUAL); await _game(0.4); var keyed := [FarScope.say(lens.now)]; _key_at(KEY_EQUAL, true); await _game(1.6); _key_at(KEY_EQUAL, false); await _game(0.4); var held: float = lens.now; await _game(0.4)
+	keyed.append_array([held > 9.0, is_equal_approx(lens.now, held)]); await _key(KEY_MINUS); await _game(0.4); keyed.push_back(absf(lens.now * FarScope.NOTCH / held - 1.0) < 0.01)
+	check("the elf's scope with a real mouse and keyboard: with nothing aimed the wheel changes guns; the right button looks through it at ×4, each notch of the wheel a quarter nearer (three: ×7.8) and one back, the wheel pressed back to ×4, the gun the same all the while; + a notch, held on and on, - a notch back",
+		hip == ["pistol", false, "rifle"] and look == [true, "×4.0", "×7.8", "×6.2", "×4.0", "rifle"] and keyed == ["×5.0", true, true, true], [hip, look, keyed, held])
+	# ---- what is drawn: the middle of one picture, and the next, four times nearer
+	var seen := {}; main.player.yaw += 0.193
+	for z: float in [4.0, 50.0]: seen[z] = await _nearer(lens, z)
+	check("...and what is seen through it: at ×16 the middle quarter of what is seen at ×4, and at ×200 that of ×50 (where the camera takes a finer lens): the same picture four times as big, about the crosshair, and like no other part of it",
+		seen.values().all(func(q): return q[0] < 0.05 and q[1] > q[0] * 2.0 and q[2] > 0.02), seen)
+	_mouse_at(MOUSE_BUTTON_RIGHT, false); await _game(0.7); var off := [lens.on, main.cam.projection == Camera3D.PROJECTION_PERSPECTIVE, absf(main.cam.fov - main.base_fov) < 0.5, is_equal_approx(main.cam.near, 0.05)]
+	_pad_axis(JOY_AXIS_TRIGGER_LEFT, 1.0); await _game(0.8); lens.back(); await _game(0.5); await _pad_tap(JOY_BUTTON_RIGHT_SHOULDER); await _game(0.5); var pad := [lens.on, FarScope.say(lens.now)]
+	await _pad_tap(JOY_BUTTON_LEFT_SHOULDER); await _game(0.5); pad.push_back(FarScope.say(lens.now)); pad.push_back(G.cur); _pad_axis(JOY_AXIS_TRIGGER_LEFT, 0.0); await _game(0.7); await _pad_tap(JOY_BUTTON_RIGHT_SHOULDER); await _game(0.9); pad.append_array([lens.on, G.cur])
+	check("...let go of, the camera is as it was; a pad's LT looks through it, RB and LB turn it a notch in and out, and change guns again once LT is let go of", off == [false, true, true, true] and pad == [true, "×5.0", "×4.0", "rifle", false, "pistol"], [off, pad])
+	_draws(true); main.to_menu(); Store.save = keep; Store.persist(); main.command("gfx " + gfx); main.apply_settings(); await _frames(2)
+
+## whether the world is drawn (the HUD over it always is)
+func _draws(on: bool) -> void: main.picture.scene_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
+## so many seconds of the game's own time (a slow window's frames are capped: Main)
+func _game(t: float) -> void:
+	var t0: float = main.time
+	while main.time - t0 < t: await _frames(1)
+
+func _mouse_at(b: MouseButton, down: bool) -> void:
+	var e := InputEventMouseButton.new(); e.button_index = b; e.pressed = down; e.factor = 1.0; e.position = main.hud.size * 0.5; e.global_position = e.position; Input.parse_input_event(e)
+func _wheel(b: MouseButton) -> void:
+	_mouse_at(b, true); _mouse_at(b, false); await _frames(2)
+## the picture at z times and at four times that (the HUD off it, the fight held still), both made small: how far the second is from
+## the first's middle quarter (0 to 1 a colour), how far from that of its corners, and how much there is to see in it
+func _nearer(lens: FarScope, z: float) -> Array:
+	var pics := []
+	for k: float in [1.0, 4.0]:
+		lens.ask(z * k); await _game(1.0); _draws(true); main.hold = true; main.hud.visible = false; await _frames(4); pics.push_back(_picture()); main.hud.visible = true; main.hold = false; _draws(false); await _frames(2)
+	var a: Image = pics[0]; var b: Image = pics[1]; var s := a.get_size(); var q := s / 4; var small := Vector2i(48, 27)
+	var part := func(at: Vector2i) -> Image: var r := a.get_region(Rect2i(at, q)); r.resize(small.x, small.y, Image.INTERPOLATE_TRILINEAR); return r
+	b.resize(small.x, small.y, Image.INTERPOLATE_TRILINEAR); var mid := _gap(part.call((s - q) / 2), b); var else_ := INF
+	for at: Vector2i in [Vector2i(s.x / 8, (s.y - q.y) / 2), Vector2i(s.x * 5 / 8, (s.y - q.y) / 2), Vector2i((s.x - q.x) / 2, s.y / 8), Vector2i((s.x - q.x) / 2, s.y * 5 / 8)]: else_ = minf(else_, _gap(part.call(at), b))
+	var mean := 0.0; var dev := 0.0
+	for y in small.y:
+		for x in small.x: mean += b.get_pixel(x, y).get_luminance()
+	mean /= small.x * small.y
+	for y in small.y:
+		for x in small.x: dev += absf(b.get_pixel(x, y).get_luminance() - mean)
+	return [snappedf(mid, 0.001), snappedf(else_, 0.001), snappedf(dev / (small.x * small.y), 0.001)]
+func _gap(a: Image, b: Image) -> float:
+	var d := 0.0; var n := 0
+	for y in a.get_height():
+		for x in a.get_width(): var p := a.get_pixel(x, y); var q := b.get_pixel(x, y); d += (absf(p.r - q.r) + absf(p.g - q.g) + absf(p.b - q.b)) / 3.0; n += 1
+	return d / maxf(1.0, n)

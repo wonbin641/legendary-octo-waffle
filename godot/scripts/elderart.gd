@@ -1,6 +1,6 @@
 class_name ElderArt
 extends ElderBones
-## Stage 1's old man ((다음 버전), the owner's: 24 of its hundred men are to be him; their words are in the README; with four pictures of him,
+## Stage 1's old man (1.100.0, the owner's: 24 of its hundred men are to be him; their words are in the README; with four pictures of him,
 ## from the front, the side, behind and above, and a film of him raising a pistol and firing it): grey hair combed back, a
 ## twisted white and navy cloth round his head, thin gold glasses, a dark brown festival coat (a hanten) with its cream
 ## stripes, crests and lettering, navy shorts, bare legs and white split-toed boots, a big steel pistol in his hand. He is
@@ -207,6 +207,8 @@ class Rig:
 		var s: float = e.scale; var d: float = e.dist * nearer
 		return 0 if d < NEAR_R * s else (1 if d < MID_R * s else 2)
 	func want_lod() -> int: return maxi(band(), 1 if phone else 0)
+	## how far off he looks, for what is only drawn from near by: as far as he is, or in the elf's scope as much nearer as it brings him
+	func _away() -> float: return e.dist * e.lens
 
 	## what casts his shadow: the stand-in while he casts at all (Enemies.cast_shadow), nothing else of him (as ZombieArt.Rig.shade)
 	func shade() -> void:
@@ -227,6 +229,7 @@ class Rig:
 		tick += 1; acc += dt; clock += dt; var to: Vector3 = (e.pos as Vector3) - cam.origin
 		nearer = ElderArt.lens_k(e.g)
 		if nearer < 1.0 and to.dot(-cam.basis.z) < 0.9 * to.length(): nearer = 1.0   # (only whom the scope is on)
+		if e.lens < 1.0: nearer = e.lens   # (in the elf's scope, as near as it brings him: Enemies.lensed, 1.101.0)
 		shade(); _mesh(); _bits(dt)
 		if tick % (band() + 1) != 0: return
 		if to.dot(-cam.basis.z) < -4.0 and not fresh: return   # (behind you: he waits)
@@ -236,7 +239,7 @@ class Rig:
 	func _mesh() -> void:
 		var lw := want_lod()
 		if lw != lod: lod = lw; mi.mesh = ElderArt.meshes()[lod]
-		var seen: bool = e.dist < LENS_R * float(e.scale) and not phone
+		var seen: bool = _away() < LENS_R * float(e.scale) and not phone
 		if lens.visible != seen: lens.visible = seen
 
 	func _springs(dt: float) -> void:
@@ -447,8 +450,8 @@ class Rig:
 	## fire, the smoke rolling on ahead of it, the brass case spinning up; the smoke curling off the muzzle afterwards
 	func shot() -> void:
 		shots += 1; slide_t = 0.0; sv[S_KICK] += 3.1; sv[S_PUSH] += 1.15; sv[S_BACK] += 0.75; sv[S_NOD] -= 0.5; sv[S_TURN] += rng.randf_range(-0.25, 0.25); sv[S_SLV] -= 2.4
-		if fx == null or not e.g.visible or e.dist > FIRE_R: return
-		var m := muzzle(); var d := bore(); var k: float = e.scale; var few: bool = phone or e.dist > 24.0
+		if fx == null or not e.g.visible or _away() > FIRE_R: return
+		var m := muzzle(); var d := bore(); var k: float = e.scale; var few: bool = phone or _away() > 24.0
 		fire = 1.0; wisp = 1.5; wisp_n = 0.12
 		fx.glow(m + d * 0.10 * k, d * 1.6, 0.09, 0.26 * k, 0.42 * k, Color(1.0, 0.93, 0.7, 0.95))
 		for j in (4 if few else 9):   # the fire: white hot at the muzzle, orange tongues beyond, torn at its edge
@@ -457,12 +460,12 @@ class Rig:
 		for j in (3 if few else 9):
 			fx.glow(m + d * 0.2, d * rng.randf_range(4.0, 11.0) + Vector3(rng.randf_range(-2.4, 2.4), rng.randf_range(-1.4, 2.6), rng.randf_range(-2.4, 2.4)), rng.randf_range(0.16, 0.42), 0.035, 0.012, Color(1.0, 0.78, 0.4, 1.0), 7.0, 1.2)
 		smoke = 0.075
-		if not phone and e.dist < 14.0: _eject()
+		if not phone and _away() < 14.0: _eject()
 
 	## the smoke the fire leaves as it goes out, grey and a little blue: a ball of it at first, then rolling on ahead and opening
 	## as a ring does, so that from where he aims (your eyes) his face is soon seen through the middle of it
 	func _smoke() -> void:
-		var m := muzzle(); var d := bore(); var k: float = e.scale; var few: bool = phone or e.dist > 24.0
+		var m := muzzle(); var d := bore(); var k: float = e.scale; var few: bool = phone or _away() > 24.0
 		var sx := d.cross(Vector3.UP).normalized(); var sy := sx.cross(d); var ns := 4 if few else 13; var turn := rng.randf() * TAU
 		for j in (1 if few else 3): fx.dust(m + d * (0.16 + 0.16 * j) * k, d * rng.randf_range(1.4, 2.4) + Vector3(0, 0.3, 0), rng.randf_range(0.26, 0.4), 0.2 * k, rng.randf_range(0.46, 0.6) * k, Color(SMOKE.r, SMOKE.g, SMOKE.b, 0.5), rng.randf() * TAU, -0.12, 2.6)
 		for j in ns:
@@ -492,7 +495,7 @@ class Rig:
 			if smoke <= 0.0 and fx != null: _smoke()
 		if wisp > 0.0 and fx != null:
 			wisp -= dt; wisp_n -= dt
-			if wisp_n <= 0.0 and e.dist < 16.0 and e.g.visible and not loose:
+			if wisp_n <= 0.0 and _away() < 16.0 and e.g.visible and not loose:
 				wisp_n = 0.075; var a := wisp / 1.5; fx.dust(muzzle(), Vector3(0.10 * sin(clock * 5.0), rng.randf_range(0.32, 0.5), 0.10 * cos(clock * 4.0)), rng.randf_range(0.8, 1.3), 0.03, rng.randf_range(0.12, 0.2), Color(SMOKE.r, SMOKE.g, SMOKE.b, 0.5 * a), rng.randf() * TAU, -0.1, 1.0)
 
 	## a shot has struck him (Enemies.damage): he starts away from it, his head thrown back if it was that
@@ -520,7 +523,7 @@ class Rig:
 		var bk := way < 0.0; var T := 0.62 if bk else 0.74; var u := clampf(t / T, 0.0, 1.0); var dn := u * u * (1.6 - 0.6 * u); var end := clampf((t - T) / 0.3, 0.0, 1.0); var jar := 0.035 * sin(PI * end) * (1.0 - end)
 		if u >= 1.0 and not thud:
 			thud = true
-			if fx != null and e.dist < 40.0:
+			if fx != null and _away() < 40.0:
 				for j in (3 if phone else 8): fx.dust(_world(Vector3(rng.randf_range(-0.4, 0.4), 0.05, way * rng.randf_range(0.0, 1.1))), Vector3(rng.randf_range(-0.9, 0.9), rng.randf_range(0.15, 0.6), rng.randf_range(-0.9, 0.9)), rng.randf_range(0.5, 0.9), 0.15, rng.randf_range(0.4, 0.7), Color(0.74, 0.77, 0.82, 0.22), rng.randf() * TAU)
 		var h0 := p0[B_HIPS]; var kn := smoothstep(0.0, 0.42, t); var hp: Vector3; var nod := 0.0
 		if bk: hp = Vector3(h0.x + over * 0.10 * dn, lerpf(h0.y, 0.148, dn) + jar, h0.z - 0.50 * smoothstep(0.0, 1.0, u)); nod = -1.50 * smoothstep(0.10, 1.0, u)

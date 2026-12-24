@@ -15,10 +15,10 @@ const NOTE := {1: "밀수 조직원 100명 · 총소리를 들으면 몰려옵�
 	4: "우주선 에어록과 ┌자로 꺾인 복도 · 로봇 100대: CCTV 포탑, 순찰 로봇, 드론 떼, 바리케이드 뒤에 숨은 스파이더 마인 · 상자·회복 물약 없음 · 복도 끝 운전실 문 앞까지 가면 클리어(경비 로봇 넷이 지킴), 로봇을 모두 처치해도 클리어 · 문 너머가 운전실(4-2)",
 	14: "복도 끝 2층 운전실 · 여왕벌드론과 호위 드론 15대 (드론 A 10대가 여왕벌 둘레에서 떼 지어 지킴) · 창 돌진 · 수컷벌 소환 · 꿀 · 쓰러뜨리면 메인홀 열쇠와 함께 클리어, 운전실 왼쪽 계단 아래 문이 열려 메인홀 가는 길이 열림",
 	15: "유리 천장 너머 우주가 보이는 메인홀 · 최종 보스 응애 · 구덩이 속 거대 로봇(내려찍기 충격파는 점프로 넘기) → 무중력 속 비행접시 → 살려 달라고 비는 맨몸의 응애",
-	10: "엘프의 숲 · 엘프로 시작해 엘프·드워프·오크·악마를 교대하며 혼자 싸움 (체력은 종족마다 따로, 넷 다 쓰러지면 끝) · 엘프 60명과 대마법사 · 회복은 달샘 (악마는 불 흡수도) · 보스전 총·헬멧·제트팩 필요 없음",
+	10: "엘프의 숲 · 고른 종족의 전사들이 차례로 혼자 싸움 (모두 쓰러지면 끝) · 엘프 60명과 대마법사 · 회복은 달샘 (악마는 불 흡수도) · 보스전 총·헬멧·제트팩 필요 없음",
 	11: "정사각형 평원 · 네 모서리의 엘프·드워프·오크·악마 건물 · 고른 종족의 건물은 아군을, 나머지 셋은 적을 소환 · 적 건물과 남은 적을 모두 쓰러뜨리면 클리어 · 보스전 총·헬멧·제트팩 필요 없음", 12: "오크의 땅 · 준비 중",
 	13: "악마의 땅 · 숲속 캠프에서 무너진 외성문, 용암 위 사슬 다리, 탑의 나선 계단을 지나 꼭대기 제단의 심연의 대군주 바알까지 · 회복 물약 상자 없음 · 보스전 총·헬멧·제트팩 필요 없음",
-	16: "악마의 칼데라 · 끓는 용암 위 세 층(감시 회랑, 쇠사슬에 매달린 제단, 유황 협곡) · 총을 든 나 혼자 악마 37과 심연의 고문관을 모두 쓰러뜨리면 클리어 · 회복 물약 상자 없음, 셋마다 물약 · 보스전 총·헬멧·제트팩 없이도 됨"}
+	16: "악마의 칼데라 · 끓는 용암 위 세 층(감시 회랑, 쇠사슬에 매달린 제단, 유황 협곡) · 고른 종족으로 혼자 악마 37과 심연의 고문관을 모두 쓰러뜨리면 클리어 · 회복 물약 상자 없음, 셋마다 물약 · 보스전 총·헬멧·제트팩 필요 없음"}
 # (six columns: the main stages along the top, 1, 2, 3, 4-1, 5 and 6-1; each stage's later parts hang under it, 1-1 and 1-2 under 1,
 # 3-1 and 3-2 under 3, 4-2 and 4-3 under 4-1, 6-2 and 6-3 under 6-1; from 6-2 back to the left, 6-A, and 6-B under it. Each its
 # [column, row] on the board's grid since 1.66.0, laid out from the board's room: _geom. 1.87.0: 5-1 (the kitchen) under 5, and so
@@ -79,6 +79,10 @@ var mp_box: BoxContainer; var mp_map: Control; var mp_side: VBoxContainer; var m
 var do_map: Callable; var do_map_close: Callable
 var map_short := false   # a short landscape screen: the map on the left, the rest beside it
 var pa_note: Label; var pa_body: VBoxContainer
+var law_ui: LawUi = null:   # stage 6's law: its own screens (1.101.0), there whichever of the menus are built (the checks build a few)
+	get:
+		if law_ui == null: law_ui = LawUi.new(self)
+		return law_ui
 var ov: Dictionary = {}
 ## 움직임 줄이기 (1.74.0, Main.apply_settings): the windows fade in and out without growing or shrinking, the buttons do not
 ## sink or lift, the result's numbers land without their pop
@@ -114,7 +118,7 @@ func btn(text: String, kind := "ghost", cb: Callable = Callable()) -> Button:   
 
 ## the pages the menu links to: on the web the Windows version's installer, and in every build (the web, the Windows
 ## and Linux versions, the Android app) the game's post on FM Korea. [label, short label, address]
-const LINK_WINDOWS := "https://wonbin641.github.io/legendary-octo-waffle/download/Yarr07-Setup.exe"
+const LINK_WINDOWS := "https://github.com/wonbin641/legendary-octo-waffle/releases/latest/download/Yarr07-Setup.exe"   # (GitHub's releases: the newest version's; until 1.100.1 the repository's download/)
 const LINK_POST := "https://www.fmkorea.com/10589972531"
 static func menu_links(web: bool) -> Array:
 	var l: Array = []
@@ -176,7 +180,7 @@ func sheet(key: String, title: String, code: String, max_w := 760.0) -> Array:
 func layout() -> void:
 	_layout_maps(); _layout_ask(); _layout_cont()
 	if cur == "over" and ov.has("recs") and ov_most != _over_most(): _over_recs(false)   # (the screen turned or the window sized: as many of the records as it has room for, 1.93.0)
-	_layout_over(); _layout_hero()
+	_layout_over(); _layout_hero(); law_ui.layout()
 	for key in screens: _size_panel(screens[key])
 	_layout_menu(); _layout_title(); _place_note()
 	if shop_list != null and cur == "shop" and _shop_cols_drawn != shop_cols(): render_shop()   # (the window widened or narrowed past SHOP_WIDE: its rows one or two to a line again)
@@ -212,6 +216,8 @@ func show_screen(key: String) -> void:
 		"coinlog": render_coinlog()
 		"records": render_records()
 		"hero": render_hero()
+		"oath": law_ui.render()   # (stage 6's law, 1.101.0)
+		"boon": law_ui.render_boon()
 		"pause": render_pause()
 		"brief": _brief_gear()   # (back from the layout or the shop: the guns to deploy with, the kit, whether 출동 can be pressed)
 		"over": _over_money()    # (back from the shop: the bag as it is now)
@@ -323,7 +329,7 @@ func _input(e: InputEvent) -> void:
 func build() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE   # (already in the tree: the offsets must be set too)
 	tac = TacMap.new(); tac.game = game; tac.f_mono = f_mono; tac.f_bold = f_bold
-	_build_title(); _build_menu(); _build_shop(); _build_loadout(); _build_custom(); _build_codex(); _build_settings(); _build_dialog(); _build_account(); _build_coins(); _build_coinlog(); _build_records(); _build_hero(); _build_brief(); _build_map(); _build_altar(); _build_pause(); _build_over(); _build_workshop(); _build_ask(); _build_cont(); _build_error(); _build_notice()
+	_build_title(); _build_menu(); _build_shop(); _build_loadout(); _build_custom(); _build_codex(); _build_settings(); _build_dialog(); _build_account(); _build_coins(); _build_coinlog(); _build_records(); _build_hero(); law_ui.build(); _build_brief(); _build_map(); _build_altar(); _build_pause(); _build_over(); _build_workshop(); _build_ask(); _build_cont(); _build_error(); _build_notice()
 	resized.connect(layout); layout()
 
 # ================= the 초기화면 (1.68.0, the owner's): the screen the game opens on =================
@@ -919,6 +925,7 @@ func _stage_press(s: int) -> void:
 ## there is nothing to fight with, the briefing stays up to say so
 func start_now(s: int) -> void:
 	if not Store.stage_open(s) or not BUILT.has(s): return
+	if law_ui.asks(s, start_now.bind(s)): return   # (stage 6: a people is chosen first, 1.101.0)
 	_brief(s); _deploy()
 
 ## a finger (or the mouse) drawn sideways over the board turns its page (more than 40 points); one that moved sideways at all picks no
@@ -1215,6 +1222,7 @@ func refresh_menu() -> void:
 	d_code.text = "스테이지 " + Store.STAGE_TAG[sel] + "  ·  " + st[1]
 	d_name.text = Game.STAGES[sel].name
 	note_full = NOTE[sel] + (" · 다시 하면 보상 없음" if done and sel != Store.ST_PLAIN else "")
+	if Store.realm(sel) != "" and open: note_full = law_ui.menu_line() + "\n" + note_full   # (stage 6's law first: the note gives up its last lines on a low screen)
 	if sel == Store.ST_PLAIN:   # 6-2: the peoples that have taken it, each with its best time (a first win with each pays)
 		var by := ModePlain.cleared_by(); var parts: Array = []
 		for r: String in Races.ORDER: parts.push_back(str(Races.R[r].name) + " " + (Store.fmt_time(float(by[r])) if by.has(r) else "—"))
@@ -1268,6 +1276,7 @@ func _to_brief() -> void:
 ## and the back button goes to the menu, as from the results' 다시 하기; 1.76.1, the review's E-1: from the menu's 출동 the game
 ## stayed in the menu's state, the music silent and Android's back going to the 초기화면)
 func _brief(s: int) -> void:
+	if law_ui.asks(s, _brief.bind(s)): return   # (stage 6: a people is chosen first, 1.101.0)
 	if do_again.is_valid(): do_again.call(s)
 	else: open_brief(s)
 
@@ -1651,13 +1660,17 @@ func _list_font(ob: OptionButton) -> void:
 
 func render_custom() -> void:
 	clear(cu_body)
-	var names: Array = Weapons.ORDER.map(func(id): return Weapons.LIST[id].name + " " + Weapons.LIST[id].model)
-	cu_body.add_child(_option(names, Weapons.ORDER.find(cu_gun), func(ix: int) -> void: cu_gun = Weapons.ORDER[ix]; render_custom()))
+	var ids: Array = law_ui.fitted_guns()   # (the eight; and 응애's laser rifle while the elf's scope can go on it, or sits on it)
+	if not ids.has(cu_gun): cu_gun = "pistol"
+	var names: Array = ids.map(func(id): return Weapons.LIST[id].name + " " + Weapons.LIST[id].model)
+	cu_body.add_child(_option(names, ids.find(cu_gun), func(ix: int) -> void: cu_gun = ids[ix]; render_custom()))
+	law_ui.scope_row(cu_body)   # (천리안 조준경, once it is yours: LawUi, 1.101.0)
 	var set := Custom.setup(cu_gun)
 	for slot in Custom.SLOTS:
 		var P: Dictionary = Custom.PARTS[slot]; var fit: Array = P.list.filter(func(p): return Custom.fits(cu_gun, slot, p.id))
 		var row := hbox(10); cu_body.add_child(row); var k := lbl(P.name, f_bold, 14, SODIUM); k.custom_minimum_size = Vector2(60, 0); row.add_child(k)
 		var col := vbox(2); row.add_child(col)
+		if slot == "sight" and set.sight == "far": law_ui.scope_slot(col); continue
 		if fit.size() < 2: col.add_child(lbl("이 총에는 달 수 없습니다", f_body, 13, STEEL)); continue
 		var ix := 0
 		for i in fit.size():
@@ -1995,6 +2008,7 @@ func render_hero() -> void:
 	clear(hero_two); hero_pic.calm = calm; _layout_hero()
 	_two_row(hero_two, "주인공", HEROES, str(Store.settings.get("hero", "man")), func(v) -> void: set_hero(str(v)))
 	_two_row(hero_two, "시점", VIEWS, bool(Store.settings.get("view3", false)), func(v) -> void: set_view(bool(v)))
+	law_ui.gift_rows(hero_two)   # (what stage 6's law left them, 1.101.0)
 	hero_two.add_child(lbl(view_note() + " · 그림을 옆으로 끌면 돌려 볼 수 있습니다", f_body, 12, STEEL, true))
 	hero_pic.open(str(Store.settings.get("hero", "man")))
 ## their picture over the buttons, as tall as those leave; on a low screen (a phone's) beside them, in a wider window
@@ -2003,7 +2017,7 @@ func _layout_hero() -> void:
 	if hero_cols == null: return
 	var two: bool = size.y < 520.0 and size.x >= 640.0; hero_cols.vertical = not two; hero_cols.add_theme_constant_override("separation", 18 if two else 10)
 	((screens["hero"] as Control).get_meta("panel") as Control).set_meta("max_w", HERO_W2 if two else HERO_W)
-	hero_pic.custom_minimum_size = Vector2(0, clampf(size.y - 138.0, 150.0, 420.0) if two else clampf(minf(size.y - 296.0, size.x * 1.1), 170.0, 620.0)); hero_pic.size_flags_stretch_ratio = 1.15 if two else 1.0
+	hero_pic.custom_minimum_size = Vector2(0, clampf(size.y - 138.0, 150.0, 420.0) if two else clampf(minf(size.y - 296.0 - LawUi.GIFT_ROW * LawUi.gifts().size(), size.x * 1.1), 170.0, 620.0)); hero_pic.size_flags_stretch_ratio = 1.15 if two else 1.0
 	_size_panel(screens["hero"])
 
 ## 1.74.0 (the skill game-detail-bar's 9d and 10): how much the view shakes, the flashes and the motion toned down, and on a computer
@@ -2051,7 +2065,7 @@ func render_settings() -> void:
 	set_body.add_child(_head("조작법"))
 	set_body.add_child(lbl("왼쪽 방향 패드 이동 (▲ 두 번 눌러 달리기) · 화면을 밀어 조준 · 발사 · 조준 · 장전 · 근접 · 던지기(스테이지 5) · 무기 · 점프" if is_touch else
 		"WASD 이동 · Shift 달리기 · Space 점프 · 마우스 조준 · 좌클릭 발사 · 우클릭 조준 · R 재장전 · V 근접 · G·T·Z 던지기(스테이지 5) · 1-7 무기 · 휠 무기 바꾸기 · H 시점(1인칭·3인칭) · Esc 일시정지 · 상점 · F3 FPS 표시", f_body, 13, INK, true))
-	set_body.add_child(lbl(pad_help(pad_ps), f_body, 13, INK, true))
+	set_body.add_child(lbl(pad_help(pad_ps), f_body, 13, INK, true)); law_ui.keys_line(set_body)
 	set_body.add_child(_head("링크"))
 	var lk := HFlowContainer.new(); lk.add_theme_constant_override("h_separation", 8); lk.add_theme_constant_override("v_separation", 8); set_body.add_child(lk)
 	for k: Array in menu_links(OS.has_feature("web")):
@@ -2062,7 +2076,7 @@ func render_settings() -> void:
 var dlg_cancel: Button; var dlg_head: Label; var mail_box: VBoxContainer; var mail_in: LineEdit; var dlg_code: Label
 func _build_dialog() -> void:
 	var s := sheet("dlg", "진행 상황", "YRD-SAVE", 560.0); var body: VBoxContainer = s[1]; dlg_msg = s[3]; dlg_head = s[0].get_meta("title")
-	dlg_title = lbl("", f_title, 30, INK); body.add_child(dlg_title); dlg_text = lbl("", f_body, 13, INK, true); body.add_child(dlg_text)
+	dlg_title = lbl("", f_title, 30, INK, true); body.add_child(dlg_title); dlg_text = lbl("", f_body, 13, INK, true); body.add_child(dlg_text)
 	dlg_in = LineEdit.new(); dlg_in.custom_minimum_size = Vector2(0, 46); dlg_in.add_theme_font_override("font", f_mono); dlg_in.add_theme_font_size_override("font_size", 15); body.add_child(dlg_in)
 	dlg_in.text_submitted.connect(func(_t: String) -> void: _dialog_ok())
 	# the code to keep: in a box of its own, wrapped, all of it in sight
@@ -2088,9 +2102,14 @@ func _danger(b: Button, on: bool) -> void:
 		var sb := (b.get_theme_stylebox(st) as StyleBoxFlat).duplicate() as StyleBoxFlat
 		sb.bg_color = (ALARM if st == "normal" else ALARM.lightened(0.15)) if on else (SODIUM if st == "normal" else SODIUM.lightened(0.15)); b.add_theme_stylebox_override(st, sb)
 
+## a question another screen asks (1.101.0, LawUi): {head, title, text, ok, no, danger, then: what the answer does}; as with
+## the reset, the first key answers no
+var dlg_ask := {}
+func ask(q: Dictionary) -> void: dlg_ask = q; open_dialog("ask")
+
 func open_dialog(kind: String) -> void:
-	dlg_kind = kind; dlg_msg.text = ""; dlg_in.visible = kind == "save" or kind == "load" or kind == "dev"; dlg_in.secret = kind == "dev"; dlg_in.editable = kind != "save"; dlg_in.text = ""; dlg_ok.visible = true
-	dlg_in.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER if kind == "dev" else LineEdit.KEYBOARD_TYPE_DEFAULT; mail_box.visible = kind == "save"; _danger(dlg_ok, kind == "reset" or kind == "quit" or kind == "old_out")
+	dlg_kind = kind; ((screens.dlg as Control).get_meta("code") as Label).text = "YRD-SAVE"; dlg_msg.text = ""; dlg_in.visible = kind == "save" or kind == "load" or kind == "dev"; dlg_in.secret = kind == "dev"; dlg_in.editable = kind != "save"; dlg_in.text = ""; dlg_ok.visible = true
+	dlg_in.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER if kind == "dev" else LineEdit.KEYBOARD_TYPE_DEFAULT; mail_box.visible = kind == "save"; _danger(dlg_ok, kind == "reset" or kind == "quit" or kind == "old_out" or (kind == "ask" and bool(dlg_ask.get("danger", false))))
 	dlg_in.visible = kind == "load" or kind == "dev"; (dlg_code.get_meta("box") as Control).visible = kind == "save"
 	match kind:
 		"save":
@@ -2109,12 +2128,14 @@ func open_dialog(kind: String) -> void:
 		"old_out":   # (1.85.1, the owner's, asked again: a device signed out by an earlier version may hold an account's progress, Cloud.clean_up)
 			dlg_head.text = "로그아웃한 기기"; dlg_title.text = "처음부터 시작할까요?"; dlg_ok.text = "처음부터"; dlg_cancel.text = "그대로 두기"
 			dlg_text.text = "1.85.0까지는 로그아웃해도 계정의 진행 상황(깬 스테이지, 돈, 무기)이 이 기기에 그대로 남았습니다. 지금 이 기기의 진행 상황이 그렇게 남은 것이면 '처음부터'를 누르세요. 계정의 진행 상황은 계정에 그대로 있어 다시 로그인하면 돌아오고, 지금의 진행 상황은 이 기기에 따로 보관됩니다. 계정을 지운 뒤 이어 온 진행 상황처럼 이 기기의 것이면 '그대로 두기'를 누르세요. 고르면 다시 묻지 않습니다."
+		"ask":
+			((screens.dlg as Control).get_meta("code") as Label).text = str(dlg_ask.get("code", "")); dlg_head.text = str(dlg_ask.head); dlg_title.text = str(dlg_ask.title); dlg_text.text = str(dlg_ask.text); dlg_ok.text = str(dlg_ask.ok); dlg_cancel.text = str(dlg_ask.no)
 		"dev":
 			dlg_head.text = "개발자 모드"; dlg_title.text = "비밀번호"; dlg_ok.text = "켜기"; dlg_cancel.text = "취소"; dlg_in.placeholder_text = "비밀번호"
 			dlg_text.text = "개발자 모드를 켜려면 비밀번호를 넣으세요. 켜면 모든 스테이지와 모든 총, 아이템을 무료로 쓸 수 있고 무적이 됩니다(무적은 설정에서 끌 수 있습니다)."
 	# the first press: as there, the reset and the save start on 취소/닫기 (so one Enter or Space wipes nothing), the load and the
 	# password on their box (focused below, after the screen's first button)
-	var careful := kind == "save" or kind == "reset" or kind == "quit" or kind == "old_out"
+	var careful := kind == "save" or kind == "reset" or kind == "quit" or kind == "old_out" or kind == "ask"
 	(dlg_cancel if careful else dlg_ok).set_meta("first", true); (dlg_ok if careful else dlg_cancel).remove_meta("first")
 	open_sub("dlg")
 	if dlg_in.visible: _focus_box.call_deferred(dlg_in)
@@ -2168,6 +2189,8 @@ func _dialog_ok() -> void:
 			Store.replace_save(); Snd.play("reload0"); close_sub(); set_msg.text = Store.MODE_NAME[Store.mode()] + "의 진행 상황을 모두 지웠습니다"; on_settings.call()
 		"quit":
 			back_stack.clear(); do_quit.call()
+		"ask":
+			close_sub(); (dlg_ask.then as Callable).call()
 		"old_out":
 			Cloud.clean_up(true); Snd.play("reload0"); close_sub()   # (the menu follows: Cloud.changed "guest")
 		"dev":
@@ -2581,7 +2604,7 @@ static func rec_keys(s: int) -> Array:
 		Store.ST_ELF: return Realm.MODES.map(func(k: String) -> Array: return ["t10" + ("" if k == "solo" else k.substr(0, 2)), str(Realm.NAMES[k])])
 		Store.ST_PLAIN: return Races.ORDER.map(func(r: String) -> Array: return [ModePlain.record_of(r), str(Races.R[r].name)])
 		Store.ST_ROAD: return RaidLoot.DIFF_ORDER.map(func(k: String) -> Array: return [RaidLoot.time_key(k), str(RaidLoot.DIFF[k].name)])
-		Store.ST_ALTAR: return [["t16", "총을 든 나 혼자"], ["t16sa", str(Realm.NAMES.sanctum)], ["t16si", str(Realm.NAMES.siege)]] + Races.ORDER.map(func(r: String) -> Array: return [ModePlainCaldera.record_of_caldera(r), "건물 소환전 · " + str(Races.R[r].name)])
+		Store.ST_ALTAR: return [["t16", "단독 모드"], ["t16sa", str(Realm.NAMES.sanctum)], ["t16si", str(Realm.NAMES.siege)]] + Races.ORDER.map(func(r: String) -> Array: return [ModePlainCaldera.record_of_caldera(r), "건물 소환전 · " + str(Races.R[r].name)])
 	return [["t%d" % s, ""]]
 ## the record the 메인메뉴 shows of a stage: its own; 6-2's, the fastest of its four peoples'. {} for none
 func rec_top(s: int) -> Dictionary:
@@ -2924,7 +2947,7 @@ func _account_changed(what: String) -> void:
 # ================= the briefing =================
 func _build_brief() -> void:
 	var s := sheet("brief", "작전 브리핑 · 위에서 본 지도", "스테이지 1", 760.0); br_body = s[1]; br_code = s[0].get_meta("code")
-	br_title = lbl("", f_title, 36, INK); br_body.add_child(br_title)
+	br_title = lbl("", f_title, 36, INK, true); br_body.add_child(br_title)   # (wrapped, 1.101.0: 6-A's long one pushed the window off a narrow screen)
 	br_box = BoxContainer.new(); br_box.vertical = true; br_box.add_theme_constant_override("separation", 14); br_body.add_child(br_box)
 	br_map = Control.new(); br_map.custom_minimum_size = Vector2(260, 260); br_map.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; br_box.add_child(br_map)
 	br_map.draw.connect(func() -> void: tac.draw(br_map, br_map.size))
@@ -2952,7 +2975,7 @@ func open_brief(stage: int) -> void:
 	br_note.text = Game.STAGES[stage].intro + (("\n동물 %d마리 · 감시탑 체력 10,000" % game.goal if stage == 7 else ("\n" + game.boss_msg if Store.ship(stage) == "bridge" else ("\n적 %d%s" % [game.goal, Game.STAGES[stage].unit] if game.boss == null else "\n" + game.boss_msg + "\n적 %d · 보스 1" % (game.goal - 1)))) if game.goal > 0 else "")   # (4-2: the gold bee alone)
 	if game.tm != null: br_note.text = game.tm.mode.brief() + ("\n이미 이긴 모드라 다시 하기 보상은 없습니다" if game.replay else "\n첫 승리 보너스 " + Store.won(game.tm.mode.bonus()))
 	if game.team_rm() != null: br_note.text = "\n".join(PackedStringArray(game.rm.mode.brief())) + ("\n이미 이긴 모드라 다시 하기 보상은 없습니다" if game.replay else "\n첫 승리 보너스 " + Store.won(game.rm.mode.bonus()))
-	elif game.swapping(): br_note.text += "\n" + "\n".join(PackedStringArray(game.rm.mode.brief()))   # (6-1's swap mode: the stage as it was, fought as the four peoples)
+	elif game.lone(): br_note.text += "\n" + "\n".join(PackedStringArray(game.rm.mode.brief()))   # (on your own: the stage as it was, fought as your people)
 	if game.rm != null and game.rm.mode is ModeRaid and game.replay: br_note.text = "\n".join(PackedStringArray(game.rm.mode.brief())) + "\n이 난이도는 이미 이겼습니다 · 돈은 없고, 토벌 보상(소재·주화·유물)은 이길 때마다"
 	if game.rm != null and game.rm.key == "plain": br_note.text = "\n".join(PackedStringArray(game.rm.mode.brief())) + game.rm.mode.race_note(game.replay)
 	if Store.realm(stage) != "": br_note.text += "\n" + Game.st6_gear(stage)   # (stage 6: nothing from the boss fights is needed, the owner's, 1.30.0)
@@ -2969,6 +2992,7 @@ func _brief_god() -> void:
 	var where := "이긴 난이도라" if raid else ("이 종족으로 깬 판이라" if plain else ("이긴 모드라" if (game.tm != null or game.team_rm() != null) else "깬 스테이지라"))
 	br_god_note.text = where + " 개발자 모드가 아니어도 무적을 켤 수 있습니다 · 무적을 켠 판은 " + ("등급 기록과 토벌 보상을 남기지 않습니다" if raid else
 		("최고 기록을 남기지 않습니다" if (game.tm != null or game.team_rm() != null) else "최고 기록을 남기지 않고, 보물상자도 새 총을 주지 않습니다"))
+	if Law.race() != "" and Law.left().has(sel): br_god_note.text += " · 법칙의 진행에도 넣지 않습니다"   # (stage 6's law, 1.101.0: Game._law_win)
 
 ## a button that is a picture: `paint` draws it (it is handed the button), a press calls `cb`
 func _pack(min_size: Vector2, paint: Callable, cb: Callable = Callable()) -> Button:
@@ -3015,12 +3039,12 @@ func _pick_mode(k: String) -> void:
 	Store.settings.toyMode = k; Store.persist_settings(); Snd.play("toy_rip"); _torn = k; open_brief(sel)
 
 func _brief_gear() -> void:
-	if sel == Store.ST_ELF or (sel == Store.ST_ALTAR and Realm.picked_altar() != "solo") or sel == Store.ST_PLAIN or sel == Store.ST_ROAD:   # (a realm battle, 6-1's swap mode too: your people's own arms, not the layout)
+	if Store.realm(sel) != "":   # (stage 6: your people's own arms, not the layout; on your own too since 1.101.0)
 		var R: Dictionary = Races.R[Realm.picked_race()]
 		br_gear.text = "%s · %s · 룬 단검 · 연금술 폭탄\n좌클릭 공격 · 우클릭 특수 · Shift 이동기 · Q(또는 G) 폭탄 · V 단검 · F 튕겨내기 · X 비전 비기 · B 룬 제단(%s)" % [str(R.name), str(R.weapon), "준비 시간이나 우리 건물 곁" if sel == Store.ST_PLAIN else ("캠프와 탑 꼭대기의 제단 곁" if sel == Store.ST_ROAD else "준비 시간")]
-		if sel == Store.ST_ROAD: br_gear.text = "%s로 시작 · 나머지 세 종족은 인공지능 동료\n" % str(R.name) + br_gear.text.get_slice("\n", 1) + " · Tab(또는 1~4) 동료로 교대"
-		if sel == Store.ST_ELF and Realm.picked() == "solo":   # (6-1's swap mode: the elf first, the four in turn, nobody else on the field)
-			br_gear.text = "엘프로 시작 · 전장에는 나 혼자 · Tab(또는 1~4)으로 엘프·드워프·오크·악마 교대 · 체력은 종족마다 따로\n좌클릭 공격 · 우클릭 특수 · Shift 이동기 · Q(또는 G) 폭탄 · V 단검 · F 튕겨내기 · X 비전 비기"
+		if sel == Store.ST_ROAD: br_gear.text = "%s 출전 · 나머지 세 종족은 인공지능 동료\n" % Races.josa(str(R.name), "으로") + br_gear.text.get_slice("\n", 1)
+		if (sel == Store.ST_ELF and Realm.picked() == "solo") or (sel == Store.ST_ALTAR and Realm.picked_altar() == "solo"):   # (on your own: no altar to cut runes at)
+			br_gear.text = "%s 출전 · %s · 전장에는 나 혼자\n좌클릭 공격 · 우클릭 특수 · Shift 이동기 · Q(또는 G) 폭탄 · V 단검 · F 튕겨내기 · X 비전 비기" % [Races.josa(str(R.name), "으로"), str(R.weapon)]
 		br_gear.add_theme_color_override("font_color", SODIUM); br_go.disabled = false; return
 	if Store.is_toy(sel):   # (first: the toy room's nine toy guns are not the layout, and its flamethrower is no gun of Weapons.LIST; 5-1's kitchen the same, sweep only)
 		var k := ToyMatch.picked() if ToyMatch.offered(sel) else "sweep"
@@ -3104,20 +3128,17 @@ func _realm_buttons(modes := true) -> void:
 			b.set_meta("pick", it[0]); f.add_child(b)
 	if modes:
 		row.call("작전", Realm.MODES.map(func(k): return [k, Realm.NAMES[k]]), cur, func(k: String) -> void: _pick_setting("realmMode", k))
-		if cur == "solo":   # (the swap mode: no people to pick, you are all four; the bomb you carry)
-			box.add_child(lbl("교대 모드 · 엘프로 시작해 Tab(또는 1~4)으로 엘프·드워프·오크·악마를 그 자리에서 바꿉니다 · 체력은 종족마다 따로(엘프 500·드워프 800·오크 1000·악마 700) · 쓰러진 종족은 빠지고 다음 종족이 이어받으며, 넷 다 쓰러지면 끝", f_body, 12, INK, true))
-			var bomb := Realm.picked_bomb()
-			row.call("연금술 폭탄", Races.BOMBS.map(func(b): return [b, Races.BOMB[b].name]), bomb, func(b: String) -> void: _pick_setting("realmBomb", b))
-			box.add_child(lbl(str(Races.BOMB[bomb].text), f_body, 12, INK, true))
-			return
+		if cur == "solo": box.add_child(lbl("단독 모드 · " + ModeLone.line_of(Realm.picked_race(), false), f_body, 12, INK, true))
 	_realm_rows(box, row)
 
 ## your people (its weapon, passive, Shift and ultimate told) and your bomb; 6-A's difficulty
 func _realm_rows(box: VBoxContainer, row: Callable) -> void:
 	var race := Realm.picked_race(); var bomb := Realm.picked_bomb()
 	row.call("종족", Races.ORDER.map(func(r): return [r, Races.R[r].name]), race, func(r: String) -> void: _pick_setting("realmRace", r))
+	law_ui.bind_row(box)   # (stage 6's law: the people sworn to alone, 1.101.0)
 	var R: Dictionary = Races.R[race]
-	box.add_child(lbl("%s · 체력 %d · 이동 %.1f m/s · 교전 거리 %s\n무기 %s · 패시브 %s · 이동기 %s · 비전 비기 %s" % [str(R.role), int(R.hp), float(R.speed), str(R.range), str(R.weapon), str(R.passive), str(R.skill), str(R.ult)], f_body, 12, INK, true))
+	var alone: bool = (Realm.picked() if sel == Store.ST_ELF else (Realm.picked_altar() if sel == Store.ST_ALTAR else "")) == "solo"   # (on your own a warrior's health is its own)
+	box.add_child(lbl("%s · 체력 %d · 이동 %.1f m/s · 교전 거리 %s\n무기 %s · 패시브 %s · 이동기 %s · 비전 비기 %s" % [str(R.role), int(ModeLone.HP[race] if alone else R.hp), float(R.speed), str(R.range), str(R.weapon), str(R.passive), str(R.skill), str(R.ult)], f_body, 12, INK, true))
 	row.call("연금술 폭탄", Races.BOMBS.map(func(b): return [b, Races.BOMB[b].name]), bomb, func(b: String) -> void: _pick_setting("realmBomb", b))
 	box.add_child(lbl(str(Races.BOMB[bomb].text), f_body, 12, INK, true))
 	if sel == Store.ST_ROAD:   # 6-A: the difficulty (each opens once the one before it is won)
@@ -3133,9 +3154,9 @@ func _realm_rows(box: VBoxContainer, row: Callable) -> void:
 			b.disabled = not open; b.set_meta("pick", k); f.add_child(b)
 		box.add_child(lbl(ModeRaid.diff_line(dk), f_body, 12, INK, true))
 
-## stage 6-B's choices on the briefing: alone with your guns, or one of the battles on the caldera (the same rules as
-## 6-1's and 6-2's: your people and your bomb picked as there)
-const ALTAR_MODES := [["solo", "총을 든 나 혼자"], ["sanctum", "성소 각인전 (5:5)"], ["siege", "비전 핵 공성전 (5:5)"], ["plain", "건물 소환전"]]
+## stage 6-B's choices on the briefing: on your own as your people (with your guns until the law came, 1.101.0), or one of the
+## battles on the caldera (the same rules as 6-1's and 6-2's: your people and your bomb picked as there)
+const ALTAR_MODES := [["solo", "단독 모드"], ["sanctum", "성소 각인전 (5:5)"], ["siege", "비전 핵 공성전 (5:5)"], ["plain", "건물 소환전"]]
 func _altar_buttons() -> void:
 	var box := vbox(8); box.size_flags_horizontal = Control.SIZE_EXPAND_FILL; br_modes.add_child(box)
 	var cur := Realm.picked_altar()
@@ -3151,8 +3172,8 @@ func _altar_buttons() -> void:
 		var open: bool = Realm.ALTAR_MODES.has(it[0])
 		var b := btn(str(it[1]) + ("" if open else " · 다음 업데이트"), "primary" if it[0] == cur else "ghost", func() -> void: _pick_setting("altarMode", str(it[0])))
 		b.disabled = not open; b.set_meta("pick", it[0]); f.add_child(b)
-	if cur != "solo": _realm_rows(box, row); return
-	box.add_child(lbl("악마 37과 심연의 고문관 · 모두 쓰러뜨리면 클리어 · 절반을 쓰러뜨리면 용암 조석(하층이 잠기고 대각선에 발판 넷)\n혈약의 차원문은 체력 35로 감시 회랑까지 · 쇠사슬은 점프를 누르고 있으면 등반 · 증폭 화로를 지난 총알은 20% 더 세고 불이 붙습니다", f_body, 12, INK, true))
+	if cur == "solo": box.add_child(lbl("단독 모드 · " + ModeLone.line_of(Realm.picked_race(), true) + "\n악마 37과 심연의 고문관 · 모두 쓰러뜨리면 클리어 · 절반을 쓰러뜨리면 용암 조석(하층이 잠기고 대각선에 발판 넷)\n혈약의 차원문은 체력 35로 감시 회랑까지 · 쇠사슬은 점프를 누르고 있으면 등반 · 증폭 화로를 지난 공격은 20% 더 세고 불이 붙습니다", f_body, 12, INK, true))
+	_realm_rows(box, row)
 
 ## a pick on stage 6's briefing (your people, your bomb, the battle, the difficulty) sounds as an oriole's call: a clear,
 ## light whistle of two or three notes, four takes of it (tools/make_sounds.py), where it used to be a gun's click
@@ -3187,10 +3208,12 @@ func render_altar() -> void:
 	if rm.mode is ModePlain:   # (6-2 and the caldera's 건물 소환전: the people picked on the briefing is your landmark's, and its record and
 		# first win's are kept for it; changed here, a win as an elf went down as the orcs', 1.76.1, the review's C-3)
 		al_body.add_child(lbl("출전한 종족 · %s (%s) · 우리 건물이 이 종족의 것이라 브리핑에서만 고릅니다" % [str(Races.R[f.race].name), str(Races.R[f.race].weapon)], f_body, 13, INK, true))
+	elif Law.race() != "":   # (stage 6's law: the people sworn to, whatever the battle, 1.101.0)
+		al_body.add_child(lbl("고른 종족 · %s (%s) · 스테이지 6의 법칙이라 끝까지 바꾸지 못합니다" % [str(Races.R[f.race].name), str(Races.R[f.race].weapon)], f_body, 13, INK, true))
 	elif not (rm.mode is ModeRaid):   # (6-A's party is one of each people: each keeps his own)
 		row.call("종족 (다른 종족의 각인은 값을 돌려받습니다)", Races.ORDER.map(func(r): return [r, Races.R[r].name]), [f.race], func(r) -> void:
 			rm.become(f, str(r)); Store.settings.realmRace = str(r); Store.persist_settings())
-	else: al_body.add_child(lbl("지금 맡은 동료 · %s (%s) · 다른 동료의 각인은 Tab으로 교대한 뒤에" % [str(Races.R[f.race].name), str(Races.R[f.race].weapon)], f_body, 13, INK, true))
+	else: al_body.add_child(lbl("출전한 종족 · %s (%s) · 동료들의 각인은 동료들이 알아서 새깁니다" % [str(Races.R[f.race].name), str(Races.R[f.race].weapon)], f_body, 13, INK, true))
 	row.call("연금술 폭탄", Races.BOMBS.map(func(b): return [b, Races.BOMB[b].name]), [f.bomb_kinds[0]], func(b) -> void:
 		f.bomb_kinds = [str(b)]; rm.refit(f); Store.settings.realmBomb = str(b); Store.persist_settings())
 	if f.rune("c_pouch"):
@@ -3252,6 +3275,7 @@ func _layout_maps() -> void:
 	# (the legend open now beside a map of another size: its lines in one column or two again, 1.90.0)
 	if cur == "map" and mp_leg_v.get_child_count() > 0: _legend(mp_leg_h, mp_leg_v, bool(mp_leg_v.get_meta("live", true)))
 	elif cur == "brief" and br_leg_v.get_child_count() > 0: _legend(br_leg_h, br_leg_v, false)
+	br_title.add_theme_font_size_override("font_size", 36 if size.x >= 1000.0 or (not short and size.x >= 560.0) else 26)
 	var want: Node = br_side if short else br_body
 	if br_title.get_parent() != want: br_title.reparent(want); want.move_child(br_title, 0)
 	if br_modes.get_parent() != want: br_modes.reparent(want)   # (stage 5's shelf: under the title, over the map)
@@ -3273,7 +3297,7 @@ func _build_pause() -> void:
 func render_pause() -> void:
 	clear(pa_body); pa_body.add_child(lbl("일시정지", f_title, 48, INK))
 	if pa_note_text != "": pa_body.add_child(lbl(pa_note_text, f_body, 13, SODIUM, true))
-	pa_body.add_child(lbl((game.tm.summary() + " · 처치 %d" % game.kills if game.tm != null else (game.rm.mode.pause_line() + " · 처치 %d" % game.kills if game.team_rm() != null else ((game.rm.mode.pause_line() + " · ") if game.swapping() else "") + "처치 %d / %d" % [game.kills, game.goal])) + " · 가방 %s" % Store.won(Store.save.money), f_mono, 13, INK, true))
+	pa_body.add_child(lbl((game.tm.summary() + " · 처치 %d" % game.kills if game.tm != null else (game.rm.mode.pause_line() + " · 처치 %d" % game.kills if game.team_rm() != null else ((game.rm.mode.pause_line() + " · ") if game.lone() else "") + "처치 %d / %d" % [game.kills, game.goal])) + " · 가방 %s" % Store.won(Store.save.money), f_mono, 13, INK, true))
 	if not guns.none: _gun_order(pa_body, render_pause)
 	_settings_rows(pa_body, false)
 var pa_note_text := ""
@@ -3375,8 +3399,8 @@ func _build_over() -> void:
 	ov.best = lbl("", f_body, 13, STEEL, true); body.add_child(ov.best)
 	ov.loot = lbl("", f_body, 13, Color("f2c14e"), true); ov.loot.visible = false; body.add_child(ov.loot)   # (6-A: what the raid won gave)
 	ov.recs = vbox(0); ov.recs.visible = false; cols.add_child(ov.recs)   # (a clear's records, 1.93.0: _over_recs)
-	ov.again = btn("다시 도전", "primary", func() -> void: do_again.call(game.stage)); ov.again.set_meta("first", true)
-	ov.next = btn("", "primary", func() -> void: do_again.call(int(ov.next.get_meta("st")))); ov.next2 = btn("", "primary", func() -> void: do_again.call(int(ov.next2.get_meta("st"))))
+	ov.again = btn("다시 도전", "primary", func() -> void: _brief(game.stage)); ov.again.set_meta("first", true)
+	ov.next = btn("", "primary", func() -> void: _brief(int(ov.next.get_meta("st")))); ov.next2 = btn("", "primary", func() -> void: _brief(int(ov.next2.get_meta("st"))))
 	var b1 := btn("상점", "ghost", func() -> void: shop_ctx = sel; open_sub("shop")); var b2 := btn("메인 메뉴", "ghost", func() -> void: do_menu.call())
 	for i in 5: s[2].add_child([ov.again, ov.next, ov.next2, b1, b2][i]); s[2].move_child([ov.again, ov.next, ov.next2, b1, b2][i], i)
 	(s[3] as Control).visible = false   # (nothing is ever said beside these buttons, and empty it took a line of its own under them: 1.93.0)
@@ -3397,7 +3421,7 @@ func _layout_over() -> void:
 func show_result(kind: String) -> void:
 	var clear_ := kind == "clear"; var st: Dictionary = game.stats; var tag: String = Store.STAGE_TAG[game.stage]
 	(ov.stamp as Label).text = "임무 완료" if clear_ else ("감염" if kind == "zombie" else ("중독" if kind == "poison" else ("출혈" if kind == "bleed" else "작전 실패"))); (ov.stamp as Label).add_theme_color_override("font_color", VITAL if clear_ else ALARM)
-	var md = game.tm.mode if game.tm != null else (game.rm.mode if game.team_rm() != null else null)   # (6-1's swap mode: the stage's own sheet)
+	var md = game.tm.mode if game.tm != null else (game.rm.mode if game.team_rm() != null else null)   # (on your own, 6-1 and 6-B: the stage's own sheet)
 	if md != null:   # a team match (stage 5's modes, stage 6's battles): its own stamp and title
 		(ov.stamp as Label).text = "임무 완료" if clear_ else md.lose_stamp
 	(ov.title as Label).text = (md.win_title() if clear_ else md.lose_title) if md != null else "스테이지 %s 클리어" % tag if clear_ else ("좀비가 되었습니다" if kind == "zombie" else ("독이 퍼져 쓰러졌습니다" if kind == "poison" else ("고릴라에게 짓눌렸습니다" if kind == "slam" else ("피를 너무 많이 흘렸습니다" if kind == "bleed" else "스테이지 %s · 쓰러짐" % tag))))
@@ -3438,8 +3462,10 @@ func show_result(kind: String) -> void:
 		(ov.loot as Label).text = "토벌 보상 · " + " · ".join(PackedStringArray(game.spoils.map(func(r): return RaidLoot.line(r)))) + "\n보관 중 · " + " · ".join(PackedStringArray(have)) + " · 명성 주화 %d · 연금술 공방에서 연성과 외형" % int(d.coins)
 	if clear_ and Weapons.LIST.has(str(st.get("prize", ""))):   # a boss's chest gave you a new gun: said first
 		var PW: Dictionary = Weapons.LIST[str(st.prize)]; ov.best_head = "보물상자 · 새 총 %s %s 획득 · " % [PW.model, PW.name] + str(ov.best_head)
+	var law: Dictionary = st.get("law", {}) if clear_ else {}; law_ui.on_result(law)   # (stage 6's law: how far its run is, a line of its own there only when it has something to say, 1.101.0)
 	ov.clear = clear_; _over_recs(); _layout_over()
 	back_stack.clear(); show_screen("over")   # (which writes the bag on the last line: _over_money)
+	if bool(law.get("end", false)): law_ui.boon(str(law.race))   # (the last of the run's stages: what it leaves, over this)
 
 ## a fall's one tip (1.74.0, the skill's 9e: "the fail screen names the cause with one tip that fits it"): for what ended it
 ## (the stamp and the title say which), else for the stage; none for a team match (its own sheet says how it went)
@@ -3458,7 +3484,7 @@ const STAGE_TIP := {1: "총소리를 들으면 조직원들이 몰려옵니다 �
 	4: "회복 물약이 없습니다 · 포탑과 로봇은 모퉁이에 숨어 하나씩 상대하세요",
 	14: "호위 드론부터 줄이고, 여왕벌드론이 창을 들고 돌진하면 옆으로 피하세요",
 	15: "거대 로봇의 내려찍기 충격파는 점프로 넘으세요",
-	10: "체력은 종족마다 따로입니다 · 한 종족이 지치면 다른 종족으로 바꾸고 달샘에서 체력을 채우세요",
+	10: "쓰러진 자리에서 다음 전사가 이어받습니다 · 지치면 달샘에서 체력을 채우고 하나씩 상대하세요",
 	11: "적 건물을 부수면 그 건물에서 적이 더 나오지 않습니다 · 가까운 적 건물부터 부수세요",
 	13: "회복 물약 상자가 없습니다 · 다리와 계단에서는 한 번에 한 무리씩 상대하세요",
 	16: "적 셋을 쓰러뜨릴 때마다 물약이 나옵니다 · 높은 곳에서 떨어지지 않게 조심하세요"}

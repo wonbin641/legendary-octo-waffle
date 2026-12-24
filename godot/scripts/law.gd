@@ -1,0 +1,103 @@
+class_name Law
+extends RefCounted
+## Stage 6's law (1.101.0, the owner's, C-ㄷ-1: "스테이지6의 법칙은 시작하기전에 네 종족중 하나를 골라서 스테이지 6종류들
+## 끝까지 그 종족으로만플레이하게되는거야"): before the first sortie of stage 6 you swear to one of the four peoples, and you
+## fight every stage of it (6-1, 6-2, 6-A, 6-B; 6-3 once it is made), in any of its modes, as that people alone, until each
+## of them has been won so. Then the people's run is done: what it leaves the 주인공 (REWARD) is yours for good, the oath is
+## lifted, and another people (or the same one) can be sworn to. An oath can be taken back before that; what was won under
+## it then counts for nothing. The stages opened stay open whatever becomes of the oath.
+##
+## Kept in the save as law, one mode's progress like the rest (이지모드 and 하드모드 each their own; not in the save code):
+##   race    the people sworn to now, "" for none
+##   done    the stages of 6 won with it since
+##   won     the peoples whose runs were finished, what each leaves being yours
+##   scope   the gun the elf's scope sits on, "" while it sits on none
+## A stage won before the law came (its people not known, 6-1's changing about) counts for no one's run.
+
+## what a finished run leaves. The owner's for the elf, "일단" (for now): "패시브스킬 주인공이속10프로 회피율50프로. 그리고총기파츠를
+## 얻는데 총기하나에만 장착가능하고 못바꿈. 무한사거리와무한줌을가진 조준경. 마우스휠로 확대가능". The other three's are to come: a
+## people not in here is played and finished all the same, and has its reward from the day it is written in here (won keeps it)
+const REWARD := {
+	"elf": {
+		"passive": {"name": "바람걸음", "speed": 1.1, "dodge": 0.5, "text": "주인공의 이동 속도 +10% · 회피율 50%"},
+		"part": {"id": "farscope", "name": "천리안 조준경", "text": "사거리와 배율에 끝이 없는 조준경 · 조준 중 마우스 휠로 확대 · 총 하나에만 달 수 있고, 한 번 달면 바꾸거나 뗄 수 없습니다"},
+	},
+}
+
+## the stages of 6 there are to win
+static func stages() -> Array: return Store.STAGE_ORDER.filter(func(s): return Store.realm(s) != "" and not Store.SOON.has(s))
+static func blank() -> Dictionary: return {"race": "", "done": [], "won": [], "scope": ""}
+
+## a save's law brought into shape: known peoples, stages and guns only, each once and in the game's order; a run with
+## every stage won is a finished one (nothing is left half way); no scope on a gun before it is yours
+static func fix(v) -> Dictionary:
+	var out := blank()
+	if not (v is Dictionary): return out
+	var w: Array = v.get("won") if v.get("won") is Array else []
+	for r: String in Races.ORDER:
+		if w.has(r): out.won.push_back(r)
+	var r = v.get("race"); var dn := []
+	for n in (v.get("done") if v.get("done") is Array else []):
+		if n is int or n is float: dn.push_back(int(n))
+	if r is String and Races.ORDER.has(r):
+		out.race = r
+		for s: int in stages():
+			if dn.has(s): out.done.push_back(s)
+		if out.done.size() >= stages().size(): _finish(out)
+	var g = v.get("scope")
+	if g is String and out.won.has("elf") and FarScope.fits(g): out.scope = g
+	return out
+
+static func _finish(law: Dictionary) -> void:
+	if not (law.won as Array).has(law.race): law.won.push_back(law.race)
+	law.race = ""; law.done = []
+
+static func _now() -> Dictionary:
+	if not (Store.save.get("law") is Dictionary): Store.save["law"] = blank()   # (a save the checks laid down by hand)
+	return Store.save.law
+
+## the people sworn to ("": none, one is to be chosen before stage 6 can be played), the stages won with it, those left
+static func race() -> String: return str(_now().get("race", ""))
+static func done() -> Array: return _now().get("done", [])
+static func left() -> Array: return stages().filter(func(s): return not done().has(s))
+## the peoples whose runs were finished
+static func won() -> Array: return _now().get("won", [])
+
+## sworn to a people: a run begins, the one before it (if any) for nothing
+static func swear(r: String) -> void:
+	if not Races.ORDER.has(r): return
+	var law := _now(); law.race = r; law.done = []
+	Store.settings.realmRace = r; Store.persist_settings(); Store.persist()
+
+## a stage of 6 won: counted if it was won as the people sworn to. true: it was the last of them, and the run is done
+static func win(stage: int, r: String) -> bool:
+	var law := _now()
+	if r == "" or str(law.race) != r or not stages().has(stage) or (law.done as Array).has(stage): return false
+	law.done.push_back(stage); Store.save["law"] = fix(law)
+	return str(Store.save.law.race) == ""
+
+## what the finished runs leave the 주인공: how much faster on their feet, how often an attack is slipped. Only as the 주인공
+## (Player: not while one of stage 6's peoples)
+static func speed_mul() -> float:
+	var k := 1.0
+	for r: String in won(): k *= float(_passive(r).get("speed", 1.0))
+	return k
+static func dodge() -> float:
+	var miss := 1.0   # (more than one people's: each its own chance)
+	for r: String in won(): miss *= 1.0 - float(_passive(r).get("dodge", 0.0))
+	return 1.0 - miss
+static func _passive(r: String) -> Dictionary: return (REWARD.get(r, {}) as Dictionary).get("passive", {})
+static func has_part(id: String) -> bool:
+	return won().any(func(r): return str(((REWARD.get(r, {}) as Dictionary).get("part", {}) as Dictionary).get("id", "")) == id)
+
+## the elf's scope: the gun it sits on, and set on a gun, once and for all (false: not yours, or on one already)
+static func scope_gun() -> String: return str(_now().get("scope", ""))
+static func mount(gun: String) -> bool:
+	if not has_part("farscope") or scope_gun() != "" or not FarScope.fits(gun): return false
+	_now().scope = gun; Store.persist()
+	return true
+
+## a line on where the run stands: "엘프로 2/4 · 남은 곳 6-A, 6-B"
+static func line() -> String:
+	if race() == "": return "아직 고르지 않음"
+	return "%s %d/%d · 남은 곳 %s" % [Races.josa(str(Races.R[race()].name), "으로"), done().size(), stages().size(), ", ".join(left().map(func(s): return Store.STAGE_TAG[s]))]

@@ -5,7 +5,7 @@
 - 웹: 이 저장소의 GitHub Pages (`index.html`, `game.js`)
 - claude.ai 아티팩트: 한 파일짜리 페이지 (`tools/build.sh`가 만드는 `build/yard07.html`)
 - 안드로이드 앱: `android/` (인터넷 없이 돌아가는 가로 전용 앱, 설명은 [android/README.md](android/README.md))
-- Windows 데스크톱판(Godot판, 완성판): [설치 파일 내려받기](https://wonbin641.github.io/legendary-octo-waffle/download/Yarr07-Setup.exe) (`download/Yarr07-Setup.exe`, Windows 10/11 64비트, Forward+ 렌더러: Vulkan 또는 Direct3D 12). Godot 웹판은 가볍게 맛보는 판입니다
+- Windows 데스크톱판(Godot판, 완성판): [설치 파일 내려받기](https://github.com/wonbin641/legendary-octo-waffle/releases/latest/download/Yarr07-Setup.exe) ([GitHub 릴리스](https://github.com/wonbin641/legendary-octo-waffle/releases)의 `Yarr07-Setup.exe`, Windows 10/11 64비트, Forward+ 렌더러: Vulkan 또는 Direct3D 12). Godot 웹판은 가볍게 맛보는 판입니다
 - 안드로이드 앱(Godot판, 완성판, **1.81.0에서 멈춤**): [APK 내려받기](https://wonbin641.github.io/legendary-octo-waffle/download/Yarr07.apk) (`download/Yarr07.apk`, 안드로이드 7.0 이상, 가로 전용). 휴대폰에서 이 링크를 눌러 받은 뒤 파일을 열어 설치합니다(처음에는 브라우저나 파일 앱에 "출처를 알 수 없는 앱 설치"를 허용해야 합니다). 예전 앱(`app.yard07.game`)이 깔려 있으면 그 위에 업데이트로 깔립니다. 이 게임은 이제 PC에서만 서비스하기로 해서(2026년 12월 17일) 앱은 더 만들지 않고, 파일은 지우지 않고 남겨 둡니다
 - Godot판 코드 리뷰 묶음: [ZIP 내려받기](https://wonbin641.github.io/legendary-octo-waffle/download/yarr07-code-review.zip) (`download/yarr07-code-review.zip`, `tools/make_review_bundle.py`가 만듦). 다른 AI에게 코드 리뷰를 맡길 때 통째로 올립니다. 안에 안내(`00_REVIEW.md`), 분야별 코드 묶음, 소스 트리가 있습니다([godot/REVIEW.md](godot/REVIEW.md))
 
@@ -15,7 +15,8 @@ Godot 4로 옮긴 판이 따로 있습니다: [godot/](godot/README.md) (소스)
 
 | 폴더 | 내용 |
 |---|---|
-| `download/` | Godot판의 Windows 설치 파일(`tools/build_windows.sh`가 만드는 `Yarr07-Setup.exe`), 안드로이드 앱(`tools/build_android.sh`가 만든 `Yarr07.apk`, 1.81.0에서 멈춤), 마이작 묶음(`Yarr07-myzak.zip`), 코드 리뷰 묶음(`tools/make_review_bundle.py`가 만드는 `yarr07-code-review.zip`)을 옮겨 둔 것. GitHub Pages에서 바로 내려받습니다 |
+| `download/` | Godot판의 안드로이드 앱(`tools/build_android.sh`가 만든 `Yarr07.apk`, 1.81.0에서 멈춤)과 코드 리뷰 묶음(`tools/make_review_bundle.py`가 만드는 `yarr07-code-review.zip`)을 옮겨 둔 것. GitHub Pages에서 바로 내려받습니다. Windows 설치 파일(`Yarr07-Setup.exe`)과 마이작 묶음(`Yarr07-myzak.zip`)은 1.100.1부터 여기가 아니라 [GitHub 릴리스](https://github.com/wonbin641/legendary-octo-waffle/releases)에 있고, 그 이름의 두 폴더는 옛 주소로 온 사람을 릴리스로 보내는 쪽입니다 |
+| `.github/workflows/release.yml`, `tools/release/` | 새 버전이 `main`에 올라오면 GitHub의 컴퓨터가 설치 파일과 마이작 묶음을 만들어 릴리스에 올리는 자동 작업(1.100.1). 시험한 파일과 바이트까지 같을 때만 올립니다 |
 | `src/` | 게임 원본. `01_head.html`(CSS), `02_body.html`(화면 HTML), 그리고 기능별 자바스크립트 조각 31개. `three.min.js`는 앱에 넣는 three.js r128 |
 | `tools/` | `build.sh`(조각을 하나로), `build_site.sh`(이 저장소 맨 위의 사이트 파일), `build_app.sh`(앱 파일), `subset_fonts.py` |
 | `tests/` | Playwright로 돌리는 시험. `tests/run_all.sh`가 전부 만들고 모두 돌립니다 |

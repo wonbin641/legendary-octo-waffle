@@ -361,7 +361,7 @@ func _traps(dt: float) -> void:
 			_break(t)
 			continue
 		if t.kind == "mouse" and m.player_in() and Vector2(m.player.pos.x - t.pos.x, m.player.pos.z - t.pos.z).length() < 1.1 and absf(m.player.pos.y - t.pos.y) < 0.8:
-			m.player.hurt(60.0, t.pos, "body"); Snd.play("clank", 1.0, t.pos); m.game.say_feed("쥐덫을 밟았습니다"); _break(t)
+			m.player.hurt(60.0, t.pos, "body", true); Snd.play("clank", 1.0, t.pos); m.game.say_feed("쥐덫을 밟았습니다"); _break(t)
 	traps = traps.filter(func(t): return not t.dead)
 	if traps.size() > 6: _break(traps[0])
 

@@ -316,6 +316,8 @@ float fbm(vec2 p) {
 	for (int i = 0; i < 4; i++) { v += a * noise(p); p = m * p * 2.03; a *= 0.5; }
 	return v;
 }
+void vertex() {
+%s}
 void fragment() {
 	vec3 d = normalize(mat3(INV_VIEW_MATRIX) * VERTEX);
 	float h = d.y;
@@ -529,7 +531,7 @@ var fx_ok := {}   # (each part drew as many numbers as the file's did: the gener
 ## night: the city, its windows, the stars and the moon take no fog (after the fog layer); the ship and its windows do
 func _init(w: World) -> void:
 	root = Node3D.new(); root.name = "UltraNight"; root.visible = false; w.add_child(root)
-	sky = ShaderMaterial.new(); var ssh := Shader.new(); ssh.code = SKY_SHADER % Gfx.ALBEDO_GLSL; sky.shader = ssh; sky.render_priority = Gfx.PRIO_SKY
+	sky = ShaderMaterial.new(); var ssh := Shader.new(); ssh.code = SKY_SHADER % [Gfx.ALBEDO_GLSL, Gfx.SKY_BACK]; sky.shader = ssh; sky.render_priority = Gfx.PRIO_SKY
 	var sil_a := Gfx.backdrop(Gfx.unlit(World.lin(Color(0.006, 0.009, 0.018)), false)); var sil_b := Gfx.backdrop(Gfx.unlit(World.lin(Color(0.011, 0.015, 0.029)), false))
 	var st_a := SurfaceTool.new(); st_a.begin(Mesh.PRIMITIVE_TRIANGLES); var st_b := SurfaceTool.new(); st_b.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var warm := PackedVector3Array(); var cool := PackedVector3Array()
