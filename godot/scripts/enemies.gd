@@ -333,7 +333,7 @@ func sight(o: Vector3, d: Vector3, max_t: float) -> float:
 	for e in list:
 		if not e.alive or e.ridden: continue
 		if e.big != null:
-			var m: Dictionary = e.big.ray(o, d, best, true)
+			var m: Dictionary = e.big.ray(o, d, best)
 			if not m.is_empty(): best = m.t
 			continue
 		var rc: float = float(e.k.get("reach", 0.0)) if e.toy else 0.0; var w: float = maxf(2.6 * e.scale, e.R + (3.0 if e.toy else 2.0)) + rc; var ex: float = e.pos.x - o.x; var ez: float = e.pos.z - o.z   # (w: farther out than any part of it, however it moves: the great mite's legs 5.9 m, a tumbler's swing 3.9)

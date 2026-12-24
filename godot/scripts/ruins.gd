@@ -262,7 +262,7 @@ func _street() -> void:
 	# two buses, the one across the avenue as if to stop him
 	for q: Array in [[10.4, 20.5, 1.12, "bus0"], [-19.5, -13.0, 1.62, "bus1"]]:
 		var k := ArtKit.new(); var seed0 := R.randi(); var r2 := RandomNumberGenerator.new(); r2.seed = seed0; RuinsArt.bus(k, r2); var t := _thing(k, q[0], q[1], q[2], "bus", q[3]); t.r = 3.6; t.h = 3.0; t.boxes = turned(q[0], q[1], 10.6, 2.5, 3.0, q[2]); covers.push_back(t)
-		var kf := ArtKit.new(); r2.seed = seed0; RuinsArt.bus(kf, r2); RuinsArt.warp(kf, 0, func(v: Vector3) -> Vector3: var q2 := sin(v.z * 1.9 + v.x) * 0.5 + 0.5; return Vector3(v.x * (1.12 + 0.05 * q2), v.y * (0.24 + 0.16 * q2), v.z)); t.flat = kf.mesh()
+		var kf := ArtKit.new(); r2.seed = seed0; RuinsArt.bus(kf, r2); RuinsArt.warp(kf, 0, func(v: Vector3) -> Vector3: var q2 := sin(v.z * 1.9 + v.x) * 0.5 + 0.5; return Vector3(v.x * (1.12 + 0.05 * q2), 0.015 + maxf(0.0, v.y - 0.38) * (0.26 + 0.17 * q2), v.z)); t.flat = kf.mesh()
 	fires.push_back([12.4, 0.9, 21.4, 1.5])
 	# the tanks: they stay where they are
 	for q: Array in [[-5.2, 37.0, PI - 0.06, 0.1, false], [6.4, -3.5, 2.7, -0.7, true], [-24.0, 7.5, 2.2, 0.5, true]]:

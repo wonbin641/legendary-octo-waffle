@@ -3439,7 +3439,7 @@ func show_result(kind: String) -> void:
 		[ov.acc, roundi(100.0 * st.hits / st.shots) if st.shots > 0 else 0, func(v: int) -> String: return "%d%%" % v]])
 	if clear_ and bool(st.get("record", false)): _record_due = RECORD_AT
 	else: _record_due = -1.0
-	var tip := "" if clear_ else fail_tip(kind, game.stage, md != null, game.enemies.colossus.blow if game.enemies.colossus != null else "")
+	var tip := "" if clear_ else fail_tip(kind, game.stage, md != null, game.enemies.colossus.blow if game.enemies != null and game.enemies.colossus != null else "")
 	(ov.tip as Label).text = tip; (ov.tip as Label).visible = tip != ""
 	(ov.code as Label).text = "보고 번호 " + Store.iso_code("YRD", (game.stage * 100000 + st.kills * 997) % 1000000)
 	(ov.again as Button).text = "다시 하기" if clear_ else "다시 도전"

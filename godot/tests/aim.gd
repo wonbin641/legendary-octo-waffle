@@ -1057,7 +1057,7 @@ func _fplus_check() -> void:
 ## pixels of it is no pixel of the sky's alone and is not judged): none may differ between the first two. And from 3-1's
 ## corner the hills across it stand in the picture's middle. The clock is stopped for each view
 const SKY_VIEWS := [[7, Vector3(-170, 1.7, -170)], [7, Vector3(0, 1.7, 20)], [13, Vector3(0, 9.7, 186)], [11, Vector3(66, 1.7, 66)], [1, Vector3(-55, 1.7, 55)],
-	[21, Vector3(36, 6.2, 1.9)]]   # (2-1's own overcast sky, along the top of its wall, (다음 버전))
+	[21, Vector3(36, 6.2, 1.9)], [22, Vector3(3, 1.7, 46), 1.3]]   # (2-1's own overcast sky, along the top of its wall; 2-2's storm, looking up from its street: lower down the wires and the bars over the ruins, thinner than a pixel, are fogged as they should be, (다음 버전))
 func _sky_check() -> void:
 	main.command("gfx high"); var w: World = main.world; var seen := []; var over := {}; var last := 0
 	var shot := func() -> Image:
@@ -1065,7 +1065,7 @@ func _sky_check() -> void:
 		var im := _picture(); im.convert(Image.FORMAT_RGB8); return im
 	for q: Array in SKY_VIEWS:
 		if last != q[0]: last = q[0]; main.hold = false; main.command("start %d" % last); await _frames(6)
-		var p: Vector3 = q[1]; main.player.pos = Vector3(p.x, p.y - 1.7, p.z); main.command("cam %f %f %f %f 0.16" % [p.x, p.y, p.z, atan2(p.x, p.z)]); await _frames(2)
+		var p: Vector3 = q[1]; main.player.pos = Vector3(p.x, p.y - 1.7, p.z); main.command("cam %f %f %f %f %f" % [p.x, p.y, p.z, atan2(p.x, p.z), float(q[2]) if q.size() > 2 else 0.16]); await _frames(2)
 		main.hold = true; Engine.time_scale = 0.0
 		var on := {"grade": main.grade.visible, "fog": w.fog_layer.visible, "ao": w.ao_layer.visible, "shadow": w.shadow_layer.visible}
 		main.grade.visible = false; var a: Image = await shot.call()
@@ -1078,9 +1078,11 @@ func _sky_check() -> void:
 					if (a.get_pixel(x, y) - bare.get_pixel(x, y)).v > 0.03 or (bare.get_pixel(x, y) - a.get_pixel(x, y)).v > 0.03: n += 1; break
 			over = {"across": snappedf(float(n) / cols, 0.01)}
 		w.fog_layer.visible = false; w.ao_layer.visible = false; w.shadow_layer.visible = false; var b: Image = await shot.call()
-		var mat: ShaderMaterial = w.dome.material_override; var own := ["horizon", "zenith", "glow"].map(func(k: String): return mat.get_shader_parameter(k))
+		var its_own: ShaderMaterial = w.dome.material_override; var mat: ShaderMaterial = its_own if its_own.get_shader_parameter("horizon") != null else w.sky_mat; w.dome.material_override = mat   # (2-2's storm has no such colours: the plain sky stands in for this one picture, on the same dome)
+		var own := ["horizon", "zenith", "glow"].map(func(k: String): return mat.get_shader_parameter(k))
 		mat.set_shader_parameter("horizon", Vector3(1, 0, 1)); mat.set_shader_parameter("zenith", Vector3(1, 0, 1)); mat.set_shader_parameter("glow", Vector3.ZERO); var c: Image = await shot.call()
 		for i in 3: mat.set_shader_parameter(["horizon", "zenith", "glow"][i], own[i])
+		w.dome.material_override = its_own
 		main.grade.visible = on.grade; w.fog_layer.visible = on.fog; w.ao_layer.visible = on.ao; w.shadow_layer.visible = on.shadow
 		Engine.time_scale = 1.0; main.hold = false
 		var da := a.get_data(); var db := b.get_data(); var dc := c.get_data(); var sky := 0; var off := 0; var all := 0; var worst := 0
@@ -1093,7 +1095,7 @@ func _sky_check() -> void:
 				if d > 3: off += 1
 				worst = maxi(worst, d)
 		seen.push_back([Store.STAGE_TAG[q[0]], str(q[1]), snappedf(float(sky) / all, 0.01), snappedf(float(off) / maxi(sky, 1), 0.0001), worst])
-	check("1.99.1: the sky is behind everything, from the edge of a wide map as from its middle: none of it takes the fog, the shade or a shadow (3-1 from a corner and from its middle, 6-A, 6-2 and stage 1 from their edges, 2-1 from up on its wall), and from 3-1's corner the hills across it stand under it",
+	check("1.99.1: the sky is behind everything, from the edge of a wide map as from its middle: none of it takes the fog, the shade or a shadow (3-1 from a corner and from its middle, 6-A, 6-2 and stage 1 from their edges, 2-1 from up on its wall, 2-2 looking up from its street), and from 3-1's corner the hills across it stand under it",
 		seen.size() == SKY_VIEWS.size() and seen.all(func(v): return float(v[2]) > 0.05 and float(v[3]) <= 0.0005) and float(over.get("across", 0.0)) > 0.6, [RenderingServer.get_current_rendering_method(), over, seen])
 	main.to_menu(); await _frames(2)
 

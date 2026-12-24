@@ -616,14 +616,14 @@ func _ready() -> void:
 	Store.save.cleared = [13]; ul_6.push_back(Store.stage_open(16)); ul_6n.push_back(Store.next_stages(13)); Store.save.cleared = []
 	Store.save.cleared = [4]; var ul_4 := [Store.stage_open(14), Store.stage_open(15)]; Store.save.cleared = [4, 14]; ul_4.push_back(Store.stage_open(15)); var ul_4n := [Store.next_stages(4), Store.next_stages(14), Store.next_stages(15)]; Store.save.cleared = []
 	final_check("the five main stages (1 to 5) and stage 6's first place (6-1) are open from the start; a side stage opens when the one before it is cleared (1-1 after 1, 1-2 after 1-1, 3-1 after 3, 3-2 after 3-1), and a stage once cleared stays open",
-		Store.STAGE_ORDER.size() == 20 and Store.playable().size() == 19 and ul_open == [1, 2, 3, 4, 9, 10] and ul_1 == [true, false, true] and ul_3 == [true, false, true] and ul_kept == [true, true, false, false] and not Store.stage_open(17), [ul_open, ul_1, ul_3, ul_kept])
+		Store.STAGE_ORDER.size() == 21 and Store.playable().size() == 20 and ul_open == [1, 2, 3, 4, 9, 10] and ul_1 == [true, false, true] and ul_3 == [true, false, true] and ul_kept == [true, true, false, false] and not Store.stage_open(17), [ul_open, ul_1, ul_3, ul_kept])
 	final_check("stage 4 is three parts on the one ship (4-1 the corridor, 4-2 the bridge, 4-3 the main hall): 4-1 is open as a main stage is (it keeps stage 4's own number: a stage 4 cleared before is 4-1's), 4-2 opens once 4-1 is cleared, 4-3 once 4-2 is; after 4-3 comes stage 5",
 		[4, 14, 15].map(func(s4): return Store.STAGE_TAG[s4]) == ["4-1", "4-2", "4-3"] and [4, 14, 15].map(func(s4): return Store.ship(s4)) == ["corr", "bridge", "hall"] and [4, 14, 15].all(func(s4): return Store.map_of(s4) == 4)
 		and Store.map_of(9) == 9 and Store.ship(9) == "" and not Store.NEEDS.has(4) and Store.NEEDS[14] == 4 and Store.NEEDS[15] == 14 and ul_4 == [true, false, true] and ul_4n == [[14], [15], [9]]
-		and Store.STAGE_ORDER.slice(8, 11) == [4, 14, 15] and Game.STAGES[14].enemy == "robot" and Game.STAGES[15].enemy == "robot" and Game.BOSS.has(15) and not Game.BOSS.has(4) and not Game.BOSS.has(14), [ul_4, ul_4n])
+		and Store.STAGE_ORDER.slice(9, 12) == [4, 14, 15] and Game.STAGES[14].enemy == "robot" and Game.STAGES[15].enemy == "robot" and Game.BOSS.has(15) and not Game.BOSS.has(4) and not Game.BOSS.has(14), [ul_4, ul_4n])
 	final_check("stage 6 is the peoples' places (6-1 the elves' wood, 6-2 the plain where all four peoples meet, 6-3 the orcs', and the demons' two: 6-A the road to the fallen tower, 6-B the obsidian altar): 6-2 opens once 6-1 is cleared, 6-A once 6-2 is, 6-B once 6-A is; 6-3, not made yet, is named on the board and does not open",
 		[10, 11, 12, 13, 16].map(func(s6): return Store.STAGE_TAG[s6]) == ["6-1", "6-2", "6-3", "6-A", "6-B"] and [10, 11, 12, 13, 16].map(func(s6): return Store.realm(s6)) == ["elf", "plain", "orc", "demon", "demon"] and Store.realm(9) == ""
-		and Store.ST_ROAD == 13 and Store.ST_ALTAR == 16 and Store.STAGE_ORDER.slice(15) == [10, 11, 12, 13, 16]
+		and Store.ST_ROAD == 13 and Store.ST_ALTAR == 16 and Store.STAGE_ORDER.slice(16) == [10, 11, 12, 13, 16]
 		and not Store.NEEDS.has(10) and Store.NEEDS[11] == 10 and Store.NEEDS[12] == 11 and Store.NEEDS[13] == 11 and Store.NEEDS[16] == 13 and Store.SOON == [12]
 		and ul_6 == [true, true, false, false, false, true, false, true] and ul_6n == [[10], [11], [13], [16]]
 		and Game.STAGES[10].enemy == "elf" and Game.STAGES[11].enemy == "realm" and Game.STAGES[12].enemy == "orc" and Game.STAGES[13].enemy == "demon" and Game.STAGES[16].enemy == "demon", [ul_6, ul_6n])
@@ -11193,7 +11193,7 @@ func _pal() -> void:
 	var tbl := {}
 	for st: int in Store.STAGE_ORDER: Store.save.mite = "spared"; tbl[st] = MitePal.joins(st)
 	Store.save.mite = "killed"; var j_killed := MitePal.joins(1); Store.save.mite = ""; var j_none := MitePal.joins(1)
-	var want_in := [1, 6, 5, 2, 21, 3, 7, 8, 4, 14]; var tbl_ok := tbl.keys().all(func(st): return bool(tbl[st]) == want_in.has(st))
+	var want_in := [1, 6, 5, 2, 21, 22, 3, 7, 8, 4, 14]; var tbl_ok := tbl.keys().all(func(st): return bool(tbl[st]) == want_in.has(st))
 	gm.begin(1); var none_made := en.pal == null
 	final_check("1.77.0 (the owner's): 응애, spared in 4-3, fights beside you in stages 1 to 4 (1, 1-1, 1-2, 2, 3, 3-1, 3-2, 4-1 and 4-2): not in 4-3 (it is the boss there), stage 5 or stage 6; nowhere when it was finished in 4-3 the last time, or not met yet",
 		tbl_ok and not j_killed and not j_none and none_made, [tbl, j_killed, j_none, none_made])
@@ -16966,7 +16966,7 @@ func _v3_sight(en: Enemies) -> void:
 			differ += 1
 			if first.is_empty(): first = [o, d, a, b, r.enemy.type if r != null else ""]
 	check("3인칭: what the crosshair lies on is found (Enemies.sight, every frame) just where a shot's own ray would meet it, on every kind of enemy there is (1,500 rays, the great mite's legs and the living room's toys among them), and nobody is marked as hit by it",
-		differ == 0 and marked == 0 and hits > 600 and types.size() == 45, [types.size(), hits, differ, marked, first])   # (1.101.0: 45 kinds, 5-1's ten among them; 35 before it)
+		differ == 0 and marked == 0 and hits > 600 and types.size() == 46, [types.size(), hits, differ, marked, first])   # ((다음 버전): 46 kinds, 2-2's giant among them, his 200 heads and all; 1.101.0: 45, 5-1's ten among them; 35 before it)
 
 func _v3_sums() -> void:
 	# the view turned so that a place comes under the middle of the picture taken from beside and over the shoulder
@@ -19866,6 +19866,11 @@ func _colossus() -> void:
 		if best > 12.0: far_.push_back([p, he, best])
 	check("the city: every one of the eight ways in is free and leads to you; there is next to nowhere you can stand that he cannot come within twelve metres of (he wades through what is waist high, and the wave his fists throw up runs farther than that); and with him eighteen metres off, wherever you are, something his roar does not reach behind is a second and a half's run away, less than five and a half metres on the average",
 		way_in.is_empty() and mine.size() > 1200 and safe.size() <= 8 and tried >= 40 and far_.size() <= 1 and sum_ / tried < 5.5, [way_in, mine.size(), ok.size(), safe, tried, far_, snappedf(sum_ / maxf(1.0, tried), 0.01)])
+	var hung := 0; var on_it := 0
+	for w_: String in ["w0", "w1", "w2"]:
+		for v: Vector3 in ((R.G.find_child("Ruins_" + w_, true, false) as MeshInstance3D).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+			if v.y > Ruins.DECK + 0.25 and v.y < Ruins.DECK + 1.9: on_it += 1; hung += int(v.x < Ruins.DX0 - 0.8 or v.x > Ruins.DX1 + 0.8)   # (the lorry that lies across it has its nose through the parapet)
+	check("what is on the highway stands on it, within its parapets or its nose just through one: the four burnt cars, the lorries (bent by the city's measures instead of their own, the cars' bodies hung in the air eight metres beside it)", hung == 0 and on_it > 2000, [hung, on_it])
 	# ---- him: how finely he is made
 	var tris := func(m: ArrayMesh) -> int: return int(m.surface_get_array_index_len(0) / 3) if m.surface_get_array_index_len(0) > 0 else int(m.surface_get_array_len(0) / 3)
 	var fine := {}; var worn := {}
@@ -20046,6 +20051,7 @@ func _colossus() -> void:
 		walls >= 10 and cars >= 12 and hid.filter(func(q: Array) -> bool: return not q[0]).size() >= walls * 0.8 and hid.all(func(q: Array) -> bool: return q[1] and q[2] and q[3]) and flat == [true, true, true, true], [walls, cars, hid.filter(func(q: Array) -> bool: return q[0]).size(), flat])
 	# ---- a car he takes up and throws: a red ring where it will come down
 	gm.begin(ST); C = en.colossus; R = w.ruins; var thrown := []
+	var went_up := 0
 	for miss: bool in [false, true]:
 		var car1: Ruins.Thing = null; var he := Vector3.INF; var yaw_ := 0.0
 		for q: Ruins.Thing in R.wrecks:   # (one he can stand by with open road before him)
@@ -20061,9 +20067,9 @@ func _colossus() -> void:
 			if not C.fly.is_empty() and not saw.has("fly"): saw.fly = true
 			if saw.has("fly") and not saw.has("land"): if C.fly.is_empty(): saw.land = Vector2(car1.node.global_position.x, car1.node.global_position.z)
 			if miss and C.rig.act_t > 2.02: pl.pos = you_ + Vector3(cos(yaw_), 0, -sin(yaw_)) * 7.0)
-		thrown.push_back([saw.get("held", ""), snappedf(float(saw.get("top", 0.0)), 0.1), saw.get("ring", false), snappedf((saw.get("land", Vector2.INF) as Vector2).distance_to(saw.get("at", Vector2.ZERO)), 0.1), 1000.0 - pl.hp, C.blow])
-	check("far from him, he takes up the car at his feet, lifts it over his head and throws it: a red ring on the road shows where it will come down before it leaves his hand, and it does come down there; in the ring it is worth half your health, seven metres off nothing",
-		thrown.size() == 2 and thrown.all(func(q: Array) -> bool: return q.size() == 6 and q[0] == "car" and q[1] > 8.0 and q[2] and q[3] < 3.2) and thrown[0][4] >= 200.0 and thrown[0][4] <= Colossus.CAR[0] and thrown[0][5] == "car" and thrown[1][4] == 0.0, thrown)
+		went_up += C.boom.bursts if C.boom != null else 0; thrown.push_back([saw.get("held", ""), snappedf(float(saw.get("top", 0.0)), 0.1), saw.get("ring", false), snappedf((saw.get("land", Vector2.INF) as Vector2).distance_to(saw.get("at", Vector2.ZERO)), 0.1), 1000.0 - pl.hp, C.blow])
+	check("far from him, he takes up the car at his feet, lifts it over his head and throws it: a red ring on the road shows where it will come down before it leaves his hand, and it does come down there, flat, in a ball of fire (stage 4's drones', a car's size); in the ring it is worth half your health, seven metres off nothing",
+		thrown.size() == 2 and thrown.all(func(q: Array) -> bool: return q.size() == 6 and q[0] == "car" and q[1] > 8.0 and q[2] and q[3] < 3.2) and thrown[0][4] >= 200.0 and thrown[0][4] <= Colossus.CAR[0] and thrown[0][5] == "car" and thrown[1][4] == 0.0 and went_up >= 2, [thrown, went_up])
 	# ---- the dead about him: where they come in, how many, what they leave
 	gm.begin(ST); C = en.colossus; R = w.ruins; still.call(Vector3(0, 0, -6.0), 0.0, Vector3(0, 0, 24.0)); C.spawn_t = 0.0; pl.invuln = 1e9; var known := {}; var born := []; var most_ := [0, 0]; var round_ := [0, 0]
 	var kills0 := gm.kills; var money0: int = Store.save.money; gm.antidotes = 0
@@ -20150,6 +20156,16 @@ func _colossus() -> void:
 		var bw := Snd._round(nm)[0] as AudioStreamWAV; var bz := AudioServer.get_mix_rate(); var bc := roundi(0.2 * bz); var bp := bw.instantiate_playback(); bp.start(bw.get_length() - 0.2); var by_ := bp.mix_audio(1.0, roundi(0.4 * bz)); var bend := func(j: int) -> float: return absf(by_[j].x - 0.5 * (by_[j - 1].x + by_[j + 1].x))
 		ticks.push_back([nm, bw.loop_mode == AudioStreamWAV.LOOP_FORWARD, range(bc - 12, bc + 12).map(bend).max() <= range(400, bc - 400).map(bend).max()])
 	check("all his sounds are in the game (%d of them asked for), and what goes round, the murmur of those on him and the rain, does so without a tick" % asked.size(), asked.size() >= 18 and none.is_empty() and ticks.all(func(q: Array) -> bool: return q[1] and q[2]), [asked.size(), none, ticks])
+	# ---- 응애 by you (spared in 4-3)
+	Store.save.mite = "spared"; gm.begin(ST); C = still.call(Vector3(0, 0, -6.0), 0.0, Vector3(0, 0, 16.0)); var P: MitePal = en.pal; var pal_in := P != null; var pal_r := {}
+	if P != null:
+		P.roll = func() -> float: return 0.0
+		var h0: float = C.e.hp; face.call(C.mark()); step.call(3.0, true, func() -> void: P.update(DT)); pal_r = {"at": P.target == C.e, "hit": P.landed, "did": roundi(h0 - C.e.hp)}
+		P.foot = Vector3(3.0, 0, 5.0); P.pos = P.foot + Vector3(0, MitePal.FOOT, 0); var h1 := P.hp; C._land(Vector3(1.6, 0, 5.0), Colossus.SLAM, 0.0, 0.0, 0.4); pal_r.near = roundi(h1 - P.hp); h1 = P.hp; C._land(Vector3(-9.0, 0, 5.0), Colossus.SLAM, 0.0, 0.0, 0.4); pal_r.far = roundi(h1 - P.hp)
+		h1 = P.hp; pl.reset(0.0, 2.0, 0.0); pl.invuln = 1e9; C.rig.place(Vector3(0, 0, -6.0), 0.0); C.rig.play("", false, 1.0, 0.01); C._begin("sweep"); var by_you := func() -> void: P.pos = Vector3(1.4, MitePal.FOOT, 2.0)
+		step.call(2.2, true, by_you); pal_r.sweep = roundi(h1 - P.hp)
+	check("응애, spared in 4-3, is at your side here too (it is one of stages 1 to 4): its bolts find him and hurt him; his fists and his arm hurt it as they do you, one that comes down nine metres off does not", pal_in and pal_r.at and int(pal_r.hit) > 6 and int(pal_r.did) >= int(pal_r.hit) * 30 and int(pal_r.near) == int(Colossus.SLAM[0]) and int(pal_r.far) == 0 and int(pal_r.sweep) == int(Colossus.SWEEP), [pal_in, pal_r])
+	Store.save.mite = ""
 	gm.begin(1); check("and with another stage begun nothing of him is left", en.colossus == null and get_tree().root.find_child("ColossusThings", true, false) == null or not is_instance_valid(C.root) or C.root.is_queued_for_deletion(), en.colossus)
 	en.queue_free(); pr.queue_free(); w.queue_free(); cam.queue_free(); fxn.queue_free(); lt.queue_free(); Snd.keep_log = false
 	for i in 4: await get_tree().process_frame

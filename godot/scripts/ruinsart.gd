@@ -114,6 +114,10 @@ void fragment() {
 	float far = length(VERTEX); float nk = 1.0 - smoothstep(16.0, 48.0, far);
 	vec3 n = normalize(an); float side = 1.0 - smoothstep(0.35, 0.75, abs(n.y));
 	float u = abs(n.x) > abs(n.z) ? at.z : at.x; vec4 a = tri(at * 0.17, n); vec4 b = tri(at * 1.2, n);
+	// (its relief: the small of it by the screen, near; the large by the noise a little way to either side, G, on the plane it
+	// faces most: by the screen alone it was drawn in rows of dashes a few metres off)
+	vec3 aw = abs(n); bool lies = aw.y >= max(aw.x, aw.z) * 0.85; bool sideways = !lies && aw.x > aw.z; vec2 q = lies ? at.xz : (sideways ? at.zy : at.xy); vec2 sl = vec2(0.0);
+	float px = far * 0.0014 / max(abs(dot(NORMAL, VIEW)), 0.22); float close = 1.0 - smoothstep(3.0, 11.0, far);
 	if (pat == 1) {   // concrete: clouded, black where the rain has run down it and the fire been at it
 		vec4 c = tri(at * 4.7, n);
 		base *= 0.9 + (a.b - 0.5) * 0.75 + (b.b - 0.5) * 0.4 + (c.b - 0.5) * 0.22 * nk;
@@ -125,21 +129,22 @@ void fragment() {
 		float cr = (1.0 - smoothstep(0.004, 0.02, tri(at * 0.37, n).a)) * smoothstep(0.46, 0.6, b.b) * nk;
 		float pore = (1.0 - smoothstep(0.05, 0.14, c.g)) * step(0.45, b.b) * nk;
 		base *= (1.0 - cr * 0.6) * (1.0 - pore * 0.45); h -= cr * 0.005 + pore * 0.004;
-		h += (b.b - 0.5) * 0.012 + (c.r - 0.5) * 0.002; rough = clamp(rough - run * 0.25, 0.25, 1.0);
+		h += (c.r - 0.5) * 0.002; rough = clamp(rough - run * 0.25, 0.25, 1.0);
+		float el = max(0.012, px); float ll = log2(max(px * 307.0, 1.0)); float k0 = textureLod(noise_tex, q * 1.2, ll).b; sl = vec2(textureLod(noise_tex, (q + vec2(el, 0.0)) * 1.2, ll).b - k0, textureLod(noise_tex, (q + vec2(0.0, el)) * 1.2, ll).b - k0) / el * 0.009;
 	} else if (pat == 2) {   // painted steel gone to rust
 		vec4 c = tri(at * 3.1, n);
 		float r = smoothstep(0.44, 0.58, b.b * 0.65 + c.b * 0.35);
 		vec3 rust = mix(lin(vec3(0.2, 0.12, 0.08)), lin(vec3(0.38, 0.23, 0.14)), c.b);
 		base = mix(base * (0.7 + 0.5 * c.b), rust, r); metal *= 1.0 - r * 0.8; rough = mix(rough, 0.85, r); h += r * 0.0016 * nk;
-	} else if (pat == 3) {   // a car burnt out: the paint gone but in patches, grey ash, orange rust, black
-		vec4 c = tri(at * 3.7, n); vec4 e = tri(at * 11.0, n);
-		vec4 f = tri(at * 0.55 + 0.4, n); float lo = 1.0 - smoothstep(0.25, 0.8, at.y);
-		float left = smoothstep(0.56, 0.74, f.b * 0.75 + b.b * 0.25 - lo * 0.2) * 0.7;   // (paint: a patch, scorched)
-		vec3 rust = mix(lin(vec3(0.2, 0.125, 0.09)), lin(vec3(0.4, 0.235, 0.135)), smoothstep(0.35, 0.7, c.b * 0.6 + b.b * 0.4)) * (0.8 + 0.4 * e.b);
-		float ash = smoothstep(0.2, 0.9, n.y) * smoothstep(0.35, 0.7, b.b); rust = mix(rust, lin(vec3(0.36, 0.35, 0.34)) * (0.7 + 0.5 * c.b), ash * 0.55);
-		float blk = smoothstep(0.36, 0.64, f.g * 0.4 + b.b * 0.3 + a.b * 0.3 + lo * 0.18);
-		vec3 burnt = mix(rust, vec3(0.013) + rust * 0.12, blk * 0.9);
-		base = mix(burnt, base * (0.55 + 0.35 * c.b), left); metal = mix(0.2, 0.45, left); rough = mix(0.62 - 0.12 * blk, 0.3, left); h += (c.b - 0.5) * 0.003 * nk + (e.b - 0.5) * 0.0012 * nk;
+	} else if (pat == 3) {   // a car burnt out: rust, grey where the ash lies, black where it burned longest, and a sheet or two of its paint left (each as wide as a door: in small specks they made granite of it)
+		vec4 c = tri(at * 3.7, n); vec4 e = tri(at * 11.0, n); vec4 z1 = tri(at * 0.13 + 0.4, n); vec4 z2 = tri(at * 0.31 + 0.1, n); float lo = 1.0 - smoothstep(0.25, 0.8, at.y);
+		float left = smoothstep(0.63, 0.675, z1.r * 0.72 + z2.r * 0.2 + c.b * 0.08 - lo * 0.12); float rim = smoothstep(0.53, 0.63, z1.r * 0.72 + z2.r * 0.2 + c.b * 0.08 - lo * 0.12) * (1.0 - left);
+		vec3 rust = mix(lin(vec3(0.21, 0.135, 0.1)), lin(vec3(0.37, 0.225, 0.14)), smoothstep(0.3, 0.72, z2.r * 0.5 + b.b * 0.3 + c.b * 0.2)) * (0.86 + 0.28 * e.b);
+		float ash = smoothstep(0.2, 0.9, n.y) * smoothstep(0.35, 0.7, b.b * 0.5 + z2.r * 0.5); rust = mix(rust, lin(vec3(0.34, 0.33, 0.32)) * (0.7 + 0.5 * c.b), max(ash * 0.55, smoothstep(0.6, 0.8, z2.b * 0.4 + a.r * 0.6) * 0.4));
+		float blk = smoothstep(0.42, 0.66, (1.0 - z1.r) * 0.62 + (1.0 - z2.r) * 0.24 + b.b * 0.14 + lo * 0.12);
+		vec3 burnt = mix(rust, vec3(0.013) + rust * 0.14, clamp(blk * 0.88 + rim * 0.5, 0.0, 0.92));
+		float drip = smoothstep(0.52, 0.75, texture(noise_tex, vec2(u * 0.9, at.y * 0.05)).b) * side;
+		base = mix(burnt, base * (0.5 + 0.2 * c.b) * (1.0 - 0.4 * drip), left); metal = mix(0.15, 0.3, left); rough = mix(0.72 - 0.1 * blk, 0.46, left); h += (c.b - 0.5) * 0.0022 * nk * (1.0 - left) + left * 0.001 * nk;
 	} else if (pat == 4) {   // glass: what is left of it, giving back the sky
 		rough = 0.06; spec = 0.7; base *= 0.6 + 0.6 * b.b; wet = 2.0;
 	} else if (pat == 5) {   // a tower far off: rows of holes where its windows were, some with fire behind them
@@ -154,14 +159,21 @@ void fragment() {
 		vec2 g = vec2(u, side > 0.5 ? at.y : at.z) / vec2(0.235, 0.075); g.x += 0.5 * mod(floor(g.y), 2.0); vec2 f = fract(g); float r = hash(floor(g));
 		float joint = max(1.0 - smoothstep(0.03, 0.07, min(f.x, 1.0 - f.x)), 1.0 - smoothstep(0.1, 0.2, min(f.y, 1.0 - f.y)));
 		float bk = 1.0 - smoothstep(9.0, 26.0, far);
-		vec4 c = tri(at * 5.1, n); vec3 brick = mix(lin(vec3(0.27, 0.205, 0.175)), lin(vec3(0.38, 0.29, 0.245)), r) * (0.75 + 0.5 * c.b);
-		vec3 c1 = mix(brick, lin(vec3(0.34, 0.33, 0.31)), mix(0.28, joint, bk)); float pl = smoothstep(0.375, 0.405, a.b * 0.8 + b.b * 0.16 + c.b * 0.04);
-		vec3 dirt = base * (0.62 + 0.5 * b.b + 0.25 * (c.b - 0.5)); float run = smoothstep(0.45, 0.72, texture(noise_tex, vec2(u * 0.7, at.y * 0.03 + 0.4)).b) * side; dirt *= 1.0 - 0.5 * run;
-		base = mix(c1, dirt, pl); h += (1.0 - pl) * (-joint * 0.006 * bk) + pl * 0.012 + (c.b - 0.5) * 0.002 * nk;
-		base = mix(base, base * 0.2, smoothstep(0.48, 0.85, tri(at * 0.13 + 0.6, n).b + COLOR.a * 0.4) * 0.85); rough = 0.85;
-	} else if (pat == 7) {   // broken concrete and dust
-		vec4 c = tri(at * 3.3, n);
-		base *= 0.75 + (b.b - 0.5) * 0.9 + (c.b - 0.5) * 0.5; base = mix(base, base * vec3(1.05, 0.95, 0.84), smoothstep(0.4, 0.7, a.b)); h += (c.b - 0.5) * 0.02 + (b.b - 0.5) * 0.03; rough = 0.88;
+		vec4 c = tri(at * 5.1, n); vec4 m = tri(at * 0.047 + 0.21, n); vec3 brick = mix(lin(vec3(0.36, 0.265, 0.225)), lin(vec3(0.5, 0.375, 0.315)), r) * (0.75 + 0.5 * c.b);
+		vec3 c1 = mix(brick, lin(vec3(0.34, 0.33, 0.31)), mix(0.28, joint, bk)); float pl0 = m.b * 0.84 + b.b * 0.13 + c.b * 0.03; float pl = smoothstep(0.462, 0.478, pl0); float lip = smoothstep(0.44, 0.464, pl0) * (1.0 - pl);   // (great sheets of it, metres across: small spots of it looked like a soldier's cloth)
+		vec3 dirt = base * (0.62 + 0.5 * b.b + 0.25 * (c.b - 0.5)); float run = smoothstep(0.45, 0.72, texture(noise_tex, vec2(u * 0.31, at.y * 0.03 + 0.4)).b * 0.7 + b.b * 0.3) * side; dirt *= 1.0 - 0.34 * run;
+		base = mix(c1 * (1.0 - 0.45 * lip), dirt * 0.86, pl); h += (1.0 - pl) * (-joint * 0.006 * bk) * side + pl * 0.008 * bk + (c.b - 0.5) * 0.002 * nk; wet = mix(0.3, 1.0, side);
+		base = mix(base, base * 0.24, smoothstep(0.46, 0.92, tri(at * 0.041 + 0.6, n).b * 0.9 + b.b * 0.1 + COLOR.a * 0.4) * 0.8); rough = 0.85;
+	} else if (pat == 7) {   // broken concrete: lumps with edges, a hand to a head across, the dark between them, dust over them; a brick here and there
+		vec4 c = tri(at * 3.3, n); float mid = 1.0 - smoothstep(7.0, 22.0, far); float dust = smoothstep(0.4, 0.64, tri(at * 0.29 + 0.2, n).r);
+		float l1 = log2(max(px * 107.0, 1.0)); float l2 = log2(max(px * 320.0, 1.0)); float e1 = max(0.02, px); float e2 = max(0.008, px); vec2 q1 = q * 0.42; vec2 q2 = q * 1.25 + 0.3;
+		float k1 = textureLod(noise_tex, q1, l1).a; float k2 = textureLod(noise_tex, q2, l2).a;
+		sl = vec2(textureLod(noise_tex, q1 + vec2(e1 * 0.42, 0.0), l1).a - k1, textureLod(noise_tex, q1 + vec2(0.0, e1 * 0.42), l1).a - k1) / e1 * 0.15 * (1.0 - 0.75 * dust);
+		sl += vec2(textureLod(noise_tex, q2 + vec2(e2 * 1.25, 0.0), l2).a - k2, textureLod(noise_tex, q2 + vec2(0.0, e2 * 1.25), l2).a - k2) / e2 * 0.05 * mid * (1.0 - 0.5 * dust);
+		float g1 = 1.0 - smoothstep(0.015, 0.11, k1); float g2 = (1.0 - smoothstep(0.02, 0.12, k2)) * mid;
+		base *= 0.5 + 0.42 * tri(at * 0.21 + 0.5, n).r + (b.b - 0.5) * 0.3 + (c.b - 0.5) * 0.22 * mid; base = mix(base, base * vec3(1.12, 0.74, 0.62), smoothstep(0.62, 0.68, tri(at * 0.16 + 0.8, n).r) * 0.75);
+		base *= (1.0 - 0.68 * g1 * (1.0 - 0.85 * dust)) * (1.0 - 0.45 * g2 * (1.0 - 0.6 * dust)); base = mix(base, base * vec3(1.06, 0.96, 0.86), dust);
+		rough = 0.92; wet = 0.45;   // (dust and splinters drink the rain: they do not shine grain by grain)
 	} else if (pat == 8) {   // asphalt up on the highway
 		vec4 c = tri(at * 2.7, n); base *= 0.8 + (b.b - 0.5) * 0.5 + (c.b - 0.5) * 0.5 * nk;
 		float pud = smoothstep(0.5, 0.6, a.b * 0.6 + b.b * 0.4); rough = mix(0.45, 0.06, pud); base *= 1.0 - 0.5 * pud; wet = 1.0 + pud; h += (c.b - 0.5) * 0.003 * (1.0 - pud) * nk;
@@ -176,14 +188,16 @@ void fragment() {
 	} else { base *= 0.9 + (b.b - 0.5) * 0.35; }
 	n = normalize(wn); base *= 0.66 + 0.34 * smoothstep(-0.05, 0.5, n.y + 0.6);
 	// the rain on it: what looks up is dark and shines
-	float up = smoothstep(0.3, 0.9, n.y) * min(wet, 1.0); base *= 1.0 - 0.34 * up; rough = mix(rough, min(rough, 0.3), up);
-	vec3 dpx = dFdx(VERTEX); vec3 dpy = dFdy(VERTEX); float hx = dFdx(h); float hy = dFdy(h);
+	float up = smoothstep(0.3, 0.9, n.y) * min(wet, 1.0); base *= 1.0 - 0.34 * up; rough = mix(rough, min(rough, pat == 8 ? 0.3 : 0.5), up);
+	vec3 G = lies ? vec3(sl.x, 0.0, sl.y) : (sideways ? vec3(0.0, sl.y, sl.x) : vec3(sl, 0.0));
+	vec3 dpx = dFdx(VERTEX); vec3 dpy = dFdy(VERTEX); float hx = dFdx(h) * close + dot(G, dFdx(at)); float hy = dFdy(h) * close + dot(G, dFdy(at));
 	vec3 r1 = cross(dpy, NORMAL); vec3 r2 = cross(NORMAL, dpx); float det = dot(dpx, r1);
-	vec3 gr = sign(det) * (hx * r1 + hy * r2);
+	vec3 gr = sign(det) * (hx * r1 + hy * r2); vec3 flat_n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	NORMAL = normalize(mix(NORMAL, normalize(abs(det) * NORMAL - gr), nk));
 	vec3 v = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz); vec3 nn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	if (wet > 0.0) {
-		float fr = 0.03 + 0.97 * pow(1.0 - clamp(dot(nn, v), 0.0, 1.0), 5.0); vec3 r = reflect(-v, nn); r.y = abs(r.y);
+		vec3 wm = normalize(mix(flat_n, nn, wet > 1.0 ? 1.0 : 0.3));   // (the water on it lies smoother than it is)
+		float fr = 0.03 + 0.97 * pow(1.0 - clamp(dot(wm, v), 0.0, 1.0), 5.0); vec3 r = reflect(-v, wm); r.y = abs(r.y);
 		emis += storm(r, 0.0) * fr * (wet > 1.0 ? wet * 0.8 : up * 0.75 + 0.12) * (1.0 - rough * 0.6);
 	}
 	emis += base * (1.0 - metal * 0.7) * warm(wp, nn);
@@ -227,7 +241,7 @@ void fragment() {
 	vec2 pg = floor(p / vec2(4.6, 7.3)); float pr = hash(pg); vec2 pf = abs(fract(p / vec2(4.6, 7.3)) - 0.5);
 	tar *= 1.0 - 0.3 * step(0.8, pr) * step(pf.x, 0.3 + 0.12 * pr) * step(pf.y, 0.36);
 	float cr = (1.0 - smoothstep(0.004, 0.022, b.a)) * smoothstep(0.4, 0.55, a.b) + 0.8 * (1.0 - smoothstep(0.01, 0.04, c.a)) * smoothstep(0.56, 0.66, b.b); cr = clamp(cr, 0.0, 1.0) * nk;
-	float hh = (e.b - 0.5) * 0.004 * nk + (c.b - 0.5) * 0.006 - cr * 0.01;
+	float hh = (e.b - 0.5) * 0.004 - cr * 0.01;
 	// its paint, worn
 	float worn = smoothstep(0.36, 0.5, c.b * 0.55 + e.b * 0.25 + b.b * 0.2); float off = 1.0 - step(abs(p.y + 8.0), 9.0); float offx = 1.0 - step(abs(p.x), 11.0);
 	float yel = max(bar(p.x - 0.2, 0.075, s * 0.6), bar(p.x + 0.2, 0.075, s * 0.6)) * off; yel = max(yel, max(bar(p.y + 7.8, 0.075, s * 0.6), bar(p.y + 8.2, 0.075, s * 0.6)) * offx);
@@ -244,7 +258,7 @@ void fragment() {
 	float st = (1.0 - smoothstep(0.08, 0.2, c.g)) * smoothstep(0.38, 0.5, b.b); float st2 = (1.0 - smoothstep(0.1, 0.22, e.g)) * smoothstep(0.42, 0.55, c.b) * nk; float brick = step(0.62, texture(noise_tex, p * 0.33).b);
 	vec3 mud = mix(lin(vec3(0.17, 0.155, 0.14)), lin(vec3(0.29, 0.275, 0.255)), smoothstep(0.35, 0.65, b.b * 0.6 + c.b * 0.4)) * (0.75 + 0.5 * e.b);
 	vec3 bits = mix(lin(vec3(0.42, 0.415, 0.4)), lin(vec3(0.36, 0.2, 0.15)), brick) * (0.6 + 0.5 * a.g); mud = mix(mud, bits, max(st * 0.8, st2 * 0.7));
-	float hm = (b.b - 0.5) * 0.07 + (c.b - 0.5) * 0.05 + st * 0.03 + st2 * 0.012;
+	float hm = (e.b - 0.5) * 0.006 + st * 0.03 + st2 * 0.012;
 	vec3 col = mix(mix(mud, pave, walk), tar, road); hh = mix(mix(hm, (sr - 0.5) * 0.006 - jt * 0.01, walk), hh, road);
 	float gut = exp(-pow((abs(p.x) - 10.6) / 0.6, 2.0)) * off; float grime = smoothstep(0.42, 0.7, b.b * 0.5 + c.b * 0.5 + gut * 0.2); col = mix(col, lin(vec3(0.13, 0.115, 0.1)), grime * (0.3 + 0.3 * gut) * (1.0 - st));
 	// soot round each fire
@@ -252,7 +266,11 @@ void fragment() {
 	// the wet
 	float pud = smoothstep(0.475, 0.6, a.b * 0.42 + b.b * 0.42 + c.b * 0.16 + gut * 0.06 - (1.0 - road) * 0.035); float rough = mix(mix(0.62, 0.42, road), 0.05, pud); col *= mix(0.8, 0.42, pud);
 	vec3 n = vec3(0.0, 1.0, 0.0); float px = max(far * 0.002, 0.012);
-	float bmp = (1.0 - pud) * nk; vec3 dpx = dFdx(VERTEX); vec3 dpy = dFdy(VERTEX); float hx = dFdx(hh); float hy = dFdy(hh); vec3 r1 = cross(dpy, NORMAL); vec3 r2 = cross(NORMAL, dpx); float det = dot(dpx, r1);
+	// (its slopes: the small by the screen, near; the large by the noise a little way to either side: by the screen alone they were rows of dashes from eight metres on)
+	vec2 dx = dFdx(p); vec2 dy = dFdy(p); float fp = max(max(abs(dx.x) + abs(dy.x), abs(dx.y) + abs(dy.y)) * 0.6, 0.0); float eb = max(0.05, fp); float ec = max(0.014, fp); float close = 1.0 - smoothstep(3.0, 11.0, far);
+	vec2 sb = vec2(texture(noise_tex, (p + vec2(eb, 0.0)) * 0.107 + 0.31).b - b.b, texture(noise_tex, (p + vec2(0.0, eb)) * 0.107 + 0.31).b - b.b) / eb; vec2 sc = vec2(texture(noise_tex, (p + vec2(ec, 0.0)) * 0.71 + 0.7).b - c.b, texture(noise_tex, (p + vec2(0.0, ec)) * 0.71 + 0.7).b - c.b) / ec;
+	vec2 sl = mix(mix(sb * 0.07 + sc * 0.03, vec2(0.0), walk), sc * 0.006, road);
+	float bmp = (1.0 - pud) * nk; vec3 dpx = dFdx(VERTEX); vec3 dpy = dFdy(VERTEX); float hx = dFdx(hh) * close + dot(sl, dx); float hy = dFdy(hh) * close + dot(sl, dy); vec3 r1 = cross(dpy, NORMAL); vec3 r2 = cross(NORMAL, dpx); float det = dot(dpx, r1);
 	vec3 nb = normalize(abs(det) * NORMAL - sign(det) * (hx * r1 + hy * r2)); vec3 vn = normalize(mix(NORMAL, nb, bmp));
 	n = normalize((INV_VIEW_MATRIX * vec4(vn, 0.0)).xyz);
 	if (rings > 0.0 && far < 20.0) { vec2 q = ring(p * 3.0, TIME * 1.35) + ring(p * 2.3 + 11.3, TIME * 1.1 + 0.4); n = normalize(n + vec3(q.x, 0.0, q.y) * (0.1 + 0.25 * pud) * (1.0 - far / 20.0)); }
@@ -469,7 +487,8 @@ static func bar(k: ArtKit, a: Vector3, b: Vector3, t: float, up := Vector3.UP) -
 
 ## the corners gathered since `from` moved by f (a dent, a crush)
 static func warp(k: ArtKit, from: int, f: Callable) -> void:
-	for i in range(from, k.vs.size()): k.vs[i] = f.call(k.vs[i])
+	var out := k.xf.affine_inverse()   # (f bends the thing by its own measures, wherever the kit has it stand: by the city's, the bodies of the four cars up on the highway hung in the air eight metres beside it)
+	for i in range(from, k.vs.size()): k.vs[i] = k.xf * (f.call(out * k.vs[i]) as Vector3)
 
 ## a side's outline (z forward, y up) made solid across x, w wide
 static func across(k: ArtKit, zy: PackedVector2Array, w: float, bevel := 0.03, x := 0.0) -> void:
@@ -539,7 +558,7 @@ static func car(k: ArtKit, R: RandomNumberGenerator, kind := 0, flat := false) -
 	warp(k, from, func(p: Vector3) -> Vector3:   # (buckled by the heat)
 		return p + Vector3(sin(p.z * 3.1 + sd) * 0.014, (sin(p.x * 3.3 + p.z * 2.3 + sd) + sin(p.z * 5.1 - sd)) * 0.014 * smoothstep(0.4, 1.2, p.y), cos(p.x * 4.0 + sd) * 0.012))
 	if flat: warp(k, from, func(p: Vector3) -> Vector3:
-		return Vector3(p.x * 1.16 + sin(p.z * 6.0 + sd) * 0.05, 0.05 + p.y * 0.3 + (sin(p.x * 7.0 + sd) * sin(p.z * 4.3 - sd)) * 0.06 * minf(1.0, p.y * 2.0), p.z * 1.04 + sin(p.x * 5.0 + sd) * 0.04))
+		return Vector3(p.x * 1.16 + sin(p.z * 6.0 + sd) * 0.05, 0.012 + maxf(0.0, p.y - 0.2) * 0.34 + (sin(p.x * 7.0 + sd) * sin(p.z * 4.3 - sd)) * 0.06 * clampf((p.y - 0.25) * 2.0, 0.0, 1.0), p.z * 1.04 + sin(p.x * 5.0 + sd) * 0.04))   # (its belly on the road)
 
 ## a city bus burnt out, 10.6 m long along z
 static func bus(k: ArtKit, R: RandomNumberGenerator) -> void:
@@ -552,7 +571,10 @@ static func bus(k: ArtKit, R: RandomNumberGenerator) -> void:
 		for q: Array in [[-L, -3.95], [-2.95, 2.0], [3.0, L]]: panel.call(q[0], q[1], 0.38, 0.95)   # (its wheels between these)
 		for i in 8: var z := -L + 0.06 + i * (2.0 * L - 0.12) / 7.0; panel.call(z - 0.06, z + 0.06, 1.4, 2.45)
 		for z: float in [-3.45, 2.5]:
-			k.paint(Color("141414"), 0.0, 0.9); k.at(Vector3(s * (W - 0.18), 0.46, z), Vector3(0, 0, PI / 2.0)); k.lathe(PackedVector2Array([Vector2(0.05, -0.05), Vector2(0.27, -0.12), Vector2(0.44, -0.14), Vector2(0.46, -0.1), Vector2(0.46, 0.1), Vector2(0.44, 0.14), Vector2(0.27, 0.12), Vector2(0.05, 0.05)]), 16); k.pop(); k.paint(Color("7a7f78"), 0.35, 0.55, CAR)
+			k.paint(Color("1b1918"), 0.0, 0.9); k.at(Vector3(s * (W - 0.18), 0.46, z), Vector3(0, 0, PI / 2.0)); k.lathe(PackedVector2Array([Vector2(0.27, -0.1), Vector2(0.3, -0.13), Vector2(0.42, -0.145), Vector2(0.46, -0.11), Vector2(0.46, 0.11), Vector2(0.42, 0.145), Vector2(0.3, 0.13), Vector2(0.27, 0.1)]), 20)
+			k.paint(Color("6a5648"), 0.3, 0.7, CAR); k.lathe(PackedVector2Array([Vector2(0.02, -0.1), Vector2(0.075, -0.1), Vector2(0.09, -0.05), Vector2(0.21, -0.03), Vector2(0.245, -0.1), Vector2(0.275, -0.115), Vector2(0.275, 0.115), Vector2(0.245, 0.1), Vector2(0.21, 0.03), Vector2(0.09, 0.05), Vector2(0.075, 0.1), Vector2(0.02, 0.1)]), 20)
+			for i in 8: var a := TAU * i / 8.0; k.at(Vector3(cos(a) * 0.15, 0, sin(a) * 0.15)); k.cyl(0.016, 0.016, 0.12, 6); k.pop()
+			k.pop(); k.paint(Color("0a0908"), 0.0, 1.0); k.slab(minf(s * (W - 0.44), s * (W - 0.4)), 0.36, z - 0.6, maxf(s * (W - 0.44), s * (W - 0.4)), 0.96, z + 0.6); k.slab(minf(s * (W - 0.4), x), 0.93, z - 0.6, maxf(s * (W - 0.4), x), 0.955, z + 0.6); k.paint(Color("7a7f78"), 0.35, 0.55, CAR)   # (a rusted rim, its bolts, the dark of the wheel's own box)
 	for q: Array in [[L, 1.0], [-L, -1.0]]:   # its two ends
 		var z: float = q[0]; var zi: float = z - float(q[1]) * 0.08
 		k.slab(-W, 0.4, minf(z, zi), W, 1.25, maxf(z, zi), true); k.slab(-W, 2.5, minf(z, zi), W, H - 0.08, maxf(z, zi), true)
