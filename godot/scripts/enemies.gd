@@ -102,6 +102,7 @@ var phone := false
 ## World.GFX_LEVELS' esh: 45 m from 높음 +1 up since 1.71.1, from 매우 높음 in the browser game's five)
 const ESH := [0.0, 28.0, 28.0, 45.0, 45.0, 45.0, 45.0, 45.0]
 var esh := 45.0
+var gfx := World.TOP   # that step itself (World.gfx_level, less World.gfx_under), for what draws less of itself down there (1.102.0: QueenArt.WEIGHT)
 var _far_meshes := {}
 var player: Player
 var cam: Camera3D

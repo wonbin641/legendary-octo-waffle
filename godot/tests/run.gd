@@ -33,7 +33,7 @@ var told := 0   # the checks told in this run (ok or FAIL)
 var final_mode := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -228,6 +228,7 @@ func _only(names: String) -> void:
 			"kfoes": await _kitchen_foes()   # (the kitchen's ten kinds)
 			"law": await _law()   # (stage 6's law)
 			"queen": _queen_bee()   # (stage 4-2's queen bee)
+			"saucer": _mite_saucer()   # (응애's saucer in 4-3: its rifle, its stars)
 			"vulcan": _vulcan()   # (the final chapter's Vulcan)
 			"an2": _an2()         # (the final chapter's AN-2)
 			"saetbyol": await _saetbyol()   # (its two drones)
@@ -5699,6 +5700,7 @@ func _ready() -> void:
 	_packs()   # (1.102.0: what the builds leave out, the models' files, and 5-1's fridge)
 	await _giant()   # (1.102.0: the giant of lightning and the film stage 5-2 begins with, in a bathroom of its own)
 	await _torn_pack()   # (1.102.0: a mode's package torn open on stage 5's briefing, and the shelf cleared meanwhile)
+	_mite_saucer()   # (1.102.0: 응애's saucer in 4-3, its laser rifle and its stars against the hall, in stages 4-3 of its own)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -19839,7 +19841,7 @@ func _queen_bee() -> void:
 	var fxn := Fx.new(); add_child(fxn); w.fx = fxn; g.fx = fxn; pr.fx = fxn; en.fx = fxn; var lt := Loot.new(); add_child(lt); lt.player = pl
 	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn; en.on_kill = gm.on_kill; pl.invuln = 1e9
 	_qb_model(); _qb_files(); _qb_who(gm, en, fxn); Snd.keep_log = true
-	_qb_draws(gm, en, cam); _qb_charge(gm, en, cam); _qb_honey(gm, en, cam); _qb_call(gm, en, cam); _qb_music(gm, en, cam); _qb_aim(gm, en, cam); _qb_down(gm, en, cam); _qb_gone(gm, en, cam); _qb_after(gm, en)
+	_qb_draws(gm, en, cam); _qb_charge(gm, en, cam); _qb_honey(gm, en, cam); _qb_call(gm, en, cam); _qb_music(gm, en, cam); _qb_aim(gm, en, cam); _qb_down(gm, en, cam); _qb_gone(gm, en, cam); _qb_after(gm, en); _qb_weight(gm, en, cam)
 	Snd.keep_log = false; Snd.played.clear()
 	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
 	reset_test_state()
@@ -20173,6 +20175,167 @@ func _qb_after(gm: Game, en: Enemies) -> void:
 			if leap > 0.3 or out or not kept: bad.push_back([s, a, snappedf(leap, 0.1), out, e.pos.snappedf(0.1)])
 	check(QUEEN_BEE + "a charge that ended at a wall, a console, a crate or the stairs (%d of 48, %d of them at the wall beside the door): she flies on from there, never more than her own way in a frame, in the room all the while, and is soon as far from its walls as she keeps (until then she was at the far side of what she had struck in a single frame, 134 times in 141, through the wall into the corridor or as much as 44 m along it)" % [ends, beside],
 		ends >= 30 and beside >= 4 and bad.is_empty(), [ends, beside, snappedf(most, 0.01), bad.slice(0, 5), bad.size()])
+
+## the lower the quality, the lighter she is (1.102.0, the owner's: "어 화질줄이면 가볍게해"), and all of her again as it is raised
+func _qb_weight(gm: Game, en: Enemies, cam: Camera3D) -> void:
+	var e := _qb_new(gm, en); var r: QueenArt.Rig = e.art; var keep := en.gfx; var of := []; var bad := []
+	var tris := func(m: Mesh) -> int: return (m.surface_get_arrays(0)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
+	var skin: Array = QueenArt._skin.map(tris); var fur: Array = QueenArt._fur.map(tris)
+	for step in [7, 6, 5, 4, 3, 2, 1, 0, -1, -2]:   # (최고 down to 낮음, and the two under it)
+		en.gfx = step; var row := []
+		for d: float in [3.0, 5.0, 9.0, 14.0, 20.0, 40.0]:
+			en.player.pos = e.pos - Vector3(d, 0, 0); cam.position = en.player.pos; r.lod = -1; _queen_drawn(e, cam); row.push_back(int(skin[r.lod]) + int(fur[r.lod]) * r.hairs)
+			if r.mi.mesh != QueenArt._skin[r.lod] or r.mm.mesh != QueenArt._fur[r.lod] or r.mm.visible_instance_count != r.hairs or r.hairs < 4 or float(r.fur.get_shader_parameter("layers")) != r.hairs or float(r.fur.get_shader_parameter("thin") if r.fur.get_shader_parameter("thin") != null else 0.0) != r.thin: bad.push_back([step, d, r.lod, r.hairs])
+			if not of.is_empty() and row[-1] > of[-1][row.size() - 1]: bad.push_back([step, d, "heavier than the step above", row[-1], of[-1][row.size() - 1]])
+		of.push_back(row)
+	var near_ := [of[0][0], of[5][0], of[6][0], of[7][0], of[8][0]]   # (3 m off: 최고, 높음, 보통, 낮음, under it)
+	# the game's own frames: the quality set lower in the middle of a fight, and raised again
+	var m := preload("res://main.tscn").instantiate(); var had: String = Store.settings.get("gfx", "auto"); add_child(m); m.set_process(false); var seen := []
+	for g: String in ["high", "low", "medium", "high"]:
+		m.world.gfx_mode = g; m.world.gfx_apply(World.TOP); m.state = "title"; m._process(0.001); seen.push_back(m.enemies.gfx)
+	m.world.gfx_mode = "auto"; m.world.gfx_apply(0); m.world.gfx_set_under(2); m._process(0.001); seen.push_back(m.enemies.gfx)
+	Store.settings.gfx = had; m.queue_free()
+	r.phone = true; en.gfx = 0; r.near(3.0); var ph := [r.lod, r.hairs]; r.phone = false; en.gfx = keep
+	check(QUEEN_BEE + "the lower the quality, the lighter she is: her triangles three metres off %d at 최고, %d at 높음, %d at 보통, %d at 낮음 and %d under it, never more at a step than at the one above from any distance, at least four layers of fur at each; the game tells her its step each frame, down and up again; a phone keeps its own" % near_,
+		bad.is_empty() and of[0] == of[1] and near_[1] < near_[0] * 0.85 and near_[2] < near_[0] * 0.25 and near_[3] < near_[0] * 0.15 and near_[4] < near_[3] * 0.6 and seen == [7, 0, 1, 7, -2] and ph == [1, 12], [bad.slice(0, 6), of, seen, ph])
+	_qb_hush()
+
+# ================= 1.102.0: 응애's saucer (4-3, its second phase): its laser rifle, and its stars against the hall =================
+const SAUCER := "응애's saucer (1.102.0): "
+func _mite_saucer() -> void:
+	reset_test_state(); seed(4343)
+	var w := World.new(); add_child(w); var cam := Camera3D.new(); cam.rotation_order = EULER_ORDER_YXZ; cam.fov = 74.0; add_child(cam)
+	var pl := Player.new(); var en := Enemies.new(); add_child(en); var pr := Proj.new(); add_child(pr); en.player = pl; en.proj = pr; en.cam = cam
+	var g := Guns.new(); g.player = pl; g.cam = cam; g.world = w; g.enemies = en; g.proj = pr; g.auto_reload = false; pr.player = pl; pr.world = w; pr.enemies = en
+	var fxn := Fx.new(); add_child(fxn); w.fx = fxn; g.fx = fxn; pr.fx = fxn; en.fx = fxn; var lt := Loot.new(); add_child(lt); lt.player = pl
+	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn; en.on_kill = gm.on_kill
+	_ms_stars(gm, cam); _ms_hold(gm, cam); _ms_shoots(gm, cam); _ms_ends(gm, cam)
+	Snd.keep_log = false; Snd.played.clear()
+	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
+	reset_test_state()
+
+## 응애 up in its saucer, alone in the hall with you, its next attack still to be told it
+func _ms_new(gm: Game) -> Enemies.Foe:
+	var en := gm.enemies; gm.begin(15); gm.world.ship.on_cut = Callable(); var e: Enemies.Foe = gm.boss
+	for o in en.list.duplicate(): if o != e: en.vanish(o)
+	e.sealed = false; e.awake = true; e.alert = true; e.lod = 0.0; gm.player.pos = Vector3(66.5, 0.0, -104.0); gm.player.vel = Vector3.ZERO; gm.player.invuln = 1e9; en.update(0.02, 0.0)
+	e.hp = e.max_hp * Mite.SPLIT; e.k.p2_due = true; e.k.mode = "blowup"; e.k.t = 0.0; e.k.boom_n = 0; en.cam.position = gm.player.pos + Vector3(0, Player.EYE, 0)
+	for i in 160:
+		en.update(1.0 / 30.0, i / 30.0)
+		if str(e.k.mode) == "fly": break
+	e.k.cd = 99.0; return e
+## a frame of the fight: you there, going by at v
+func _ms_step(gm: Game, cam: Camera3D, you: Vector3, v := Vector3.ZERO, dt := 1.0 / 30.0) -> void:
+	var P := gm.player; P.pos = you; P.vel = v; cam.position = you + Vector3(0, Player.EYE, 0); gm.enemies.update(dt, 0.0); gm.fx.update(dt); P.pos = you
+func _ms_put(gm: Game, e: Enemies.Foe, at: Vector3, you: Vector3) -> void:
+	e.pos = at; e.k.v = Vector3.ZERO; e.k.mode = "fly"; e.k.cd = 99.0; e.yaw = atan2(you.x - at.x, you.z - at.z); e.k.erase("aim"); gm.enemies.robots._mite().stars.clear()
+
+## no star of its goes through anything of the hall, at any frame rate (the owner's: "별 공격이 벽을 통과하지못하게 해"): it bursts there,
+## flat on it; until then one went a frame's way into a wall before it was gone, and at a low frame rate could strike you through cargo
+func _ms_stars(gm: Game, cam: Camera3D) -> void:
+	var e := _ms_new(gm); var M := gm.enemies.robots._mite(); var P := gm.player; var H: Array = Ship.ROOMS[2]; var bad := []; var n := 0; var burst := 0; var struck := 0; var rng := RandomNumberGenerator.new(); rng.seed = 909; Snd.keep_log = true; Snd.played.clear()
+	var in_it := func(p: Vector3) -> bool: return Phys.raycast_static(p, Vector3.UP, 0.001) and Phys.rh_n == Vector3.ZERO
+	var deep := func(p: Vector3) -> bool: return [Vector3.RIGHT, Vector3.LEFT, Vector3.UP, Vector3.DOWN, Vector3.FORWARD, Vector3.BACK].all(func(o: Vector3) -> bool: return in_it.call(p + o * 0.01))   # (a centimetre in on every side: not only on its face)
+	for fps: float in [60.0, 30.0, 20.0]:
+		for trial in 3:
+			var at := Vector3.ZERO; var you := Vector3.ZERO
+			for k in 200:
+				at = Vector3(rng.randf_range(H[0] + 4, H[2] - 4), rng.randf_range(-4.0, 14.0), rng.randf_range(H[1] + 4, H[3] - 4))
+				if M._inside(at, 3.6) and Phys.collide_at(at.x, at.y - 1.0, at.z, 3.4, 2.0) == null: break
+			for k in 400:   # (you: hard by cargo, a pillar or a wall)
+				you = Vector3(rng.randf_range(H[0] + 0.5, H[2] - 0.5), 0.0, rng.randf_range(H[1] + 0.5, H[3] - 0.5)); you.y = Phys.ground_at(you.x, 1.0, you.z, 0.3) + rng.randf_range(0.0, 2.0)
+				if Phys.collide_at(you.x, you.y, you.z, 0.4, 1.8) == null and Phys.collide_at(you.x, you.y, you.z, 0.9, 1.8) != null and at.distance_to(you) < 30.0: break
+			_ms_put(gm, e, at, you); P.pos = you; P.invuln = 0.0; M._star_wave(e, trial); M._spiral(e, trial * 0.4); var fly: Array = M.stars.duplicate(); n += fly.size()
+			for i in fly.size(): fly[i].id = i
+			for f in int(6.5 * fps):
+				if fly.is_empty(): break
+				var was := fly.map(func(s: Dictionary) -> Vector3: return s.p); P.hp = Player.MAX_HP; P.pos = you; P.vel = Vector3.ZERO; var s0 := M.splats.size(); M.tick(1.0 / fps); burst += maxi(0, M.splats.size() - s0)
+				var still := {}; var left := []; var saw := false
+				for s: Dictionary in M.stars: still[s.id] = true
+				for i in fly.size():
+					var s: Dictionary = fly[i]; var a: Vector3 = was[i]; var b: Vector3 = s.p; var l := a.distance_to(b); var on: bool = still.has(s.id)
+					if l > 1e-6 and Phys.raycast_static(a, (b - a) / l, l) and (on or l - Phys.rh_t > 0.02): bad.push_back([fps, "through a thing", a.snappedf(0.1), b.snappedf(0.1)])
+					if on: left.push_back(s); continue
+					if deep.call(b): bad.push_back([fps, "ended in a thing", b.snappedf(0.01)])
+					var c := you + Vector3(0, clampf(b.y - you.y, 0.2, 1.7), 0); saw = saw or (b.distance_to(c) < 1.2 and Phys.line_of_sight(b, c))
+				fly = left
+				if P.hp < Player.MAX_HP: struck += 1; if not saw: bad.push_back([fps, "struck you through a thing", you.snappedf(0.1)])
+	var pops: int = Snd.played.count("mite_star_wall"); Snd.keep_log = false
+	check(SAUCER + "its stars never go through the hall (%d of them, at 60, 30 and 20 frames a second, you hard by cargo, pillars and walls): each ends on the face of what it meets, none in it or past it, none strikes you from behind it; they burst there with a small sound" % n,
+		n >= 500 and bad.is_empty() and burst >= 100 and pops >= 5, [n, burst, struck, pops, bad.slice(0, 6), bad.size()])
+
+## its rifle in its hand, wherever you are about it: its right hand on the grip and the other on the wheel, the barrel out through the glass by its
+## joint, along the way to you; what your shots strike tips with it
+func _ms_hold(gm: Game, cam: Camera3D) -> void:
+	var en := gm.enemies; var e: Enemies.Foe = gm.boss; var S: Dictionary = e.k.art2; var g: Node3D = S.g; var L: Node3D = S.rifle; var M: Dictionary = S.mite; var bad := []; var worst := [0.0, 0.0, 0.0, 0.0, 0.0]; var lean := 0.0; var apart := 0.0; var at0: Array = Mite.saucer_parts(); var mid := Vector3(45.0, 7.0, -121.0); gm.player.invuln = 1e9
+	var in_glass := func(p: Vector3) -> float: return ((p - MiteArt.DOME_C) / MiteArt.DOME_R).length()
+	for d: Vector3 in [Vector3(0, 0, -16), Vector3(0, 9, -9), Vector3(0, -6, -10), Vector3(12, 4, -8), Vector3(-9, -3, -14), Vector3(3, 1, 6), Vector3(0, 13, -13)]:
+		_ms_put(gm, e, mid + d, mid)
+		for i in 60: e.pos = mid + d; e.k.v = Vector3.ZERO; _ms_step(gm, cam, mid)
+		var gx := g.global_transform; var lx := L.global_transform; var mz := lx * LaserArt.EXIT; var way := -lx.basis.z.normalized(); var off := way.angle_to((e.k.aim as Vector3) - mz); var aim_off := (e.k.aim as Vector3).distance_to(mid + Vector3(0, 1.0, 0))
+		var hand: Vector3 = (M.arms[1] as Node3D).global_transform * Vector3(MitePal.ARM, 0, 0); var grip := lx * (LaserArt.G_O + Vector3(0, -0.005, 0)); var other: Vector3 = (M.arms[0] as Node3D).global_transform * Vector3(MitePal.ARM, 0, 0); var wheel := gx * MiteArt.WHEEL_HAND
+		var j: Vector3 = (S.joint as Node3D).position; var bore := gx.affine_inverse() * mz; var bd := (gx.basis.inverse() * way).normalized(); var to_j := j - bore
+		var row := [off, hand.distance_to(grip), other.distance_to(wheel), absf(in_glass.call(j) - 1.0), (to_j - bd * to_j.dot(bd)).length()]
+		for i in 5: worst[i] = maxf(worst[i], row[i])
+		if off > 0.06 or aim_off > 0.05 or row[1] > 0.04 or row[2] > 0.05 or row[3] > 0.002 or row[4] > 0.03 or in_glass.call(bore) < 1.1: bad.push_back([d, row.map(func(x: float) -> float: return snappedf(x, 0.001)), snappedf(aim_off, 0.01), snappedf(in_glass.call(bore), 0.01)])
+		lean = maxf(lean, gx.basis.y.angle_to(Vector3.UP))
+		for i in at0.size(): apart = maxf(apart, en.part_centre(e, e.parts[i]).distance_to(gx * (at0[i].o as Vector3)))
+	check(SAUCER + "its laser rifle in its hand, wherever you are about it: pointed at you (%.3f rad off at the most), one hand on its grip and the other on the wheel, the barrel out through the glass by a joint that lies on it; it tips its nose at you above and below it (%.2f rad), and what your shots strike tips with it (%.3f m off what is drawn)" % [worst[0], lean, apart],
+		bad.is_empty() and lean > 0.6 and apart < 0.002, [bad, worst, lean, apart])
+
+## its attack with it: the pointer's beam first, then the bolts
+func _ms_shoots(gm: Game, cam: Camera3D) -> void:
+	var en := gm.enemies; var e: Enemies.Foe = gm.boss; var P := gm.player; var M := en.robots._mite(); var A: Dictionary = Mite.LASER; var all := int(A.bursts) * int(A.shots); var out := {}; var bad := []; var at := Vector3(45.0, 7.0, -125.0); P.invuln = 0.0; Snd.keep_log = true
+	for c: Array in [["still", at, at + Vector3(0, 3, -16), Vector3.ZERO, 60.0], ["still, 20 fps", at, at + Vector3(0, 3, -16), Vector3.ZERO, 20.0], ["going by", at, at + Vector3(0, 3, -16), Vector3(5, 0, 0), 60.0], ["behind cargo", Vector3(21.2, 0.0, -160.5), Vector3(44.0, 4.0, -160.5), Vector3.ZERO, 60.0]]:
+		var you: Vector3 = c[1]; var v: Vector3 = c[3]; var dt := 1.0 / float(c[4]); _ms_put(gm, e, c[2], you)
+		for i in int(1.2 / dt): e.pos = c[2]; you += v * dt * (1.0 if fmod(i * dt, 2.4) < 1.2 else -1.0); _ms_step(gm, cam, you, v, dt)
+		Snd.played.clear(); e.k.mode = "laser"; e.k.t = 0.0; e.k.n = 0; var b0 := gm.fx.bolts; var hits := 0; var harm := 0.0; var t := 0.0; var first := -1.0; var warned := 0; var side := -1.0
+		while str(e.k.mode) == "laser" and t < 6.0:
+			t += dt; e.pos = c[2]; e.k.v = Vector3.ZERO; P.hp = Player.MAX_HP; P.invuln = 0.0; var n0 := int(e.k.n)
+			if fmod(t, 2.4) < dt: side = -side
+			you += v * dt * side; P.pos = you; P.vel = v * side; cam.position = you + Vector3(0, Player.EYE, 0); en.update(dt, 0.0); P.pos = you
+			if first < 0.0 and int(e.k.n) > n0: first = t
+			var beam: Array = gm.fx._aims[0] if gm.fx._aims.size() == 1 else []
+			if first < 0.0 and not beam.is_empty(): warned += 1
+			if not beam.is_empty() and not Phys.line_of_sight(beam[0], (beam[0] as Vector3).lerp(beam[1], 0.98)): bad.push_back([c[0], "the beam goes through a thing"])
+			for q: Array in gm.fx._aims + gm.fx._bolts: if (q[1] as Vector3).distance_to(cam.position) < 0.9 and not bool(q[4]): bad.push_back([c[0], "a light right before your eyes"])
+			gm.fx.update(dt); if P.hp < Player.MAX_HP: hits += 1; harm += Player.MAX_HP - P.hp
+		out[c[0]] = [int(e.k.n), gm.fx.bolts - b0, hits, harm, snappedf(first, 0.01), warned]
+		if int(e.k.n) != all or gm.fx.bolts - b0 != all or absf(first - float(A.aim)) > dt + 1e-3 or absf(harm - hits * float(A.dmg)) > 0.01 and v == Vector3.ZERO and dt < 0.02 or warned < int(float(A.aim) / dt) - 2 or absf(t - Mite.bolt_time(all - 1) - float(A.rest)) > dt * 2.0: bad.push_back([c[0], out[c[0]], snappedf(t, 0.01)])
+	var o1: Array = out["still"]; var o2: Array = out["still, 20 fps"]; var o3: Array = out["going by"]; var o4: Array = out["behind cargo"]; P.invuln = 1e9
+	check(SAUCER + "it shoots its laser rifle at you: the pointer's green beam on you for a second first, as far as what stands in its way; then twelve bolts in three bursts, as many and as soon at 20 frames a second as at 60; keep still and most find you (%d, %d health of %d), keep going and they go by behind you (%d), stand behind cargo and none gets through (%d)" % [o1[2], roundi(o1[3]), roundi(Player.MAX_HP), o3[2], o4[2]],
+		bad.is_empty() and o1[2] >= 9 and o1[3] <= Player.MAX_HP * 0.2 and o2[3] >= 9 * float(A.dmg) and o3[2] <= 3 and o4[2] == 0, [out, bad])
+	# which of its four: the rifle first once it is up, then never the same twice running
+	e.k.mode = "rise"; e.k.t = 0.0; e.k.last = ""; e.k.erase("next"); var ways := []; var was := "rise"; at = Vector3(45.0, 7.0, -121.0)
+	for i in 30 * 60:
+		_ms_step(gm, cam, at); e.k.cd = minf(float(e.k.cd), 0.2); P.hp = Player.MAX_HP; var m := str(e.k.mode)
+		if m != was and m in ["stars", "spiral", "windup", "laser"]: ways.push_back(m)
+		was = m
+	var twice := 0
+	for i in range(1, ways.size()): twice += 1 if ways[i] == ways[i - 1] else 0
+	check(SAUCER + "its rifle is the first of its attacks once it is up, for you to see what it holds; then one of its four, never the same twice running (%d in a minute)" % ways.size(), ways.size() >= 12 and ways[0] == "laser" and twice == 0 and ["stars", "spiral", "windup", "laser"].all(func(x: String) -> bool: return ways.has(x)), [ways, twice])
+	Snd.keep_log = false; M.stars.clear()
+
+## its saucer broken, the rifle floats off out of its hands; spared, it comes to it as it comes to your side; finished, it goes with it (its chest has it)
+func _ms_ends(gm: Game, cam: Camera3D) -> void:
+	var out := []
+	for spare: bool in [false, true]:
+		var e := _ms_new(gm) if spare else (gm.boss as Enemies.Foe); var M := gm.enemies.robots._mite(); var at := Vector3(45.0, 7.0, -121.0); Store.save.mite = ""; gm.on_ask = func(_e) -> void: pass
+		_ms_put(gm, e, at + Vector3(0, 2, -12), at); _ms_step(gm, cam, at); e.k.mode = "laser"; e.k.t = 0.9; e.k.n = 0; _ms_step(gm, cam, at); var L: Node3D = e.k.art2.rifle
+		gm.enemies.damage(e, 1e6, e.pos, Vector3(0, 0, 1), false); for i in 33: _ms_step(gm, cam, at)
+		var free: Array = [is_instance_valid(L) and M.floaters.any(func(f: Dictionary) -> bool: return f.n == L), L.get_parent() != e.k.art2.g, (e.k.art3.arms as Array).all(func(a: Node3D) -> bool: return a.transform.basis.get_scale().is_equal_approx(Vector3.ONE) and absf(absf(a.position.x) - 0.52) < 0.01), gm.fx._aims.is_empty()]
+		for i in 80: _ms_step(gm, cam, at)
+		var asked := str(e.k.mode); gm.mite_answer(spare); var near_ := 9.0; var gone := -1
+		for i in 150:
+			var alive := is_instance_valid(L) and not L.is_queued_for_deletion(); var lx := L.global_transform if alive else Transform3D.IDENTITY; _ms_step(gm, cam, at)
+			if alive and gm.enemies.pal != null: near_ = minf(near_, lx.origin.distance_to(gm.enemies.pal.rifle.global_position))
+			if gone < 0 and (not is_instance_valid(L) or L.is_queued_for_deletion()): gone = i
+		out.push_back([spare, free, asked, gone, snappedf(near_, 0.01), gm.enemies.pal != null, M.floaters.any(func(f: Dictionary) -> bool: return f.n == null or not is_instance_valid(f.n) or f.n == L)])
+		if gm.enemies.pal != null: gm.enemies.pal.queue_free(); gm.enemies.pal = null
+	Store.save.mite = ""; gm.on_ask = Callable()
+	check(SAUCER + "its saucer broken in the middle of its aiming, the rifle floats off, its arms its own again to beg with, the beam gone; finished, the rifle goes as it does (its chest has it); spared, it flies back into its hands as it comes to your side",
+		out[0][1] == [true, true, true, true] and out[1][1] == out[0][1] and out[0][2] == "ask" and out[1][2] == "ask" and out[0][3] >= 0 and out[1][3] >= 0 and not out[0][5] and out[1][5] and out[1][4] < 0.4 and not out[0][6] and not out[1][6], out)
+
 
 # ---- the final chapter's towed Vulcan (1.102.0; VulcanArt, tools/vulcan): the model the owner asked for first ("일단  모형
 # 발칸을 최고화질 3D모델링으로만들어. 최대한 현실과 근접하게말이야."): its mesh and pictures, and how its parts move

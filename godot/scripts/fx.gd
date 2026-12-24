@@ -655,18 +655,35 @@ func _step_bursts(_dt: float, cam: Camera3D) -> void:
 const BOLT_LIFE := 0.2
 const BOLT_W := Vector2(0.06, 0.016)   # the glow's width and its core's (metres; never less than a few pixels)
 const BOLT_RUN := 0.06                 # the pulse's run from the muzzle to where it struck
-var _bolts: Array = []   # the bolts shown: [from, to, how old, whether it keeps to the muzzle]
+var _bolts: Array = []   # the bolts shown: [from, to, how old, whether it keeps to the muzzle, whether it found you]
 var bolts := 0           # (counted, for the checks)
 var burns := 0
 var bolt_eye := Vector3.INF   # where the laser rifle's muzzle is in your eye's own frame, while it is in your hands (main)
 var _cam_xf := Transform3D.IDENTITY
 ## a bolt from the muzzle (from) to where it struck (to); follow: yours, its start kept at the rifle's muzzle as the kick
 ## lifts your view (else it would be left hanging under it, a hand's breadth from your eye)
-func laser_bolt(from: Vector3, to: Vector3, follow := false) -> void:
+func laser_bolt(from: Vector3, to: Vector3, follow := false, found := false) -> void:
 	if from.distance_to(to) < 0.3: return
-	_bolts.push_back([from, to, 0.0, follow]); bolts += 1
-## the bolts this frame (with the rockets' fire, _step_bursts)
+	_bolts.push_back([from, to, 0.0, follow, found]); bolts += 1
+## 응애 aiming that rifle at you from its saucer (1.102.0, Mite._gun): the pointer's thin beam from the rifle (from) to where it
+## falls (to), and its dot there; k how strong (up to 1 as the shots come); glare (0 to 1) how much of it looks into your eye: a
+## star of green light at the rifle, seen from across the hall. Asked for again each frame it is on. found: whether it is you it
+## falls on: then no dot there, nor at the end of a bolt that finds you: within half a metre of your eyes it hid the hall behind it
+var _aims: Array = []
+func aim_beam(from: Vector3, to: Vector3, k: float, glare := 0.0, found := false) -> void: _aims.push_back([from, to, k, glare, found])
+## the bolts this frame (with the rockets' fire, _step_bursts), and the beam of a rifle aimed at you
 func _draw_bolts(dt: float) -> void:
+	for q: Array in _aims:
+		var a: Vector3 = q[0]; var z: Vector3 = q[1]; var k: float = q[2]; var gl: float = q[3]
+		_beam(0, a, z, maxf(0.02, _px(a, 2.2)), maxf(0.02, _px(z, 2.2)), Color(0.1, 0.86, 0.3, 0.85 * k), Color(0.1, 0.86, 0.3, 0.7 * k))
+		_beam(1, a, z, maxf(0.07, _px(a, 5.0)), maxf(0.05, _px(z, 5.0)), Color(0.18, 1.0, 0.34, 0.4 * k), Color(0.18, 1.0, 0.34, 0.3 * k))
+		_dot(1, a, maxf(0.3, _px(a, 14.0)) * (0.7 + 0.6 * k), Color(0.35, 1.0, 0.5, 0.8 * k))
+		if not bool(q[4]): _dot(1, z, maxf(0.24, _px(z, 9.0)), Color(0.6, 1.0, 0.7, 0.95 * k))
+		if gl > 0.01:
+			var g := a + (_eye - a).limit_length(0.55); var kk := gl * k; var f := Color(0.35, 1.0, 0.5, 0.85 * kk)   # (this side of the barrel's mouth)
+			_dot(1, g, maxf(3.0, _px(g, 90.0)) * (0.55 + 0.45 * kk), Color(0.2, 1.0, 0.4, 0.6 * kk)); _dot(1, g, maxf(0.85, _px(g, 26.0)) * (0.5 + 0.5 * kk), Color(0.85, 1.0, 0.9, kk))
+			for i in 4: var w := (_bx * cos(0.35 + i * PI / 2.0) + _by * sin(0.35 + i * PI / 2.0)) * maxf(2.5, _px(g, 72.0)) * kk * (1.0 if i % 2 == 0 else 0.6); _beam(1, g, g + w, maxf(0.16, _px(g, 6.0)), 0.0, f, Color(f, 0.0))
+	_aims.clear()
 	for i in range(_bolts.size() - 1, -1, -1):
 		var q: Array = _bolts[i]; q[2] = float(q[2]) + dt
 		if float(q[2]) >= BOLT_LIFE: _bolts.remove_at(i)
@@ -681,7 +698,7 @@ func _draw_bolts(dt: float) -> void:
 			var head := a.lerp(z, u); var tail := a.lerp(z, maxf(0.0, u - 0.3))
 			_strip(1, tail, head, maxf(BOLT_W.x * 2.0, _px(head, 12.0)), Color(0.3, 1.0, 0.45, 0.0), Color(0.75, 1.0, 0.8, 0.9))
 		_dot(1, a, maxf(0.16, _px(a, 22.0)) * (0.4 + 0.6 * k), Color(0.35, 1.0, 0.5, 0.75 * kk * k))
-		_dot(1, z, maxf(0.2, _px(z, 14.0)) * (0.5 + 0.5 * k), Color(0.6, 1.0, 0.7, 0.8 * kk))
+		if not bool(q[4]): _dot(1, z, maxf(0.2, _px(z, 14.0)) * (0.5 + 0.5 * k), Color(0.6, 1.0, 0.7, 0.8 * kk))
 ## where a bolt strikes (nrm: the way out of what it struck): it burns; a scorch on a wall or the floor (mark). lite: one of
 ## a burst's (응애's laser rifle, 1.54.0: eleven a second): the same fire with two fifths of the sparks, embers and smoke,
 ## and one light that moves on to the newest
@@ -809,7 +826,7 @@ func update(dt: float) -> void:
 		var lt: Array = _lights[i]; lt[1] -= dt; var e0: float = lt[2] if lt.size() > 2 else 6.0; var t0: float = lt[3] if lt.size() > 2 else 0.3
 		(lt[0] as OmniLight3D).light_energy = e0 * maxf(0.0, lt[1] / t0)
 		if lt[1] <= 0.0: lt[0].queue_free(); _lights.remove_at(i)
-	if not _tongues.is_empty() or not _bolts.is_empty() or (_burst_mix != null and (_burst_mix.visible or _burst_add.visible)) or (_star_l != null and (_puff_l.busy(_clock) or _spark_l.busy(_clock) or _star_l.busy(_clock) or _fire_l.busy(_clock))): _step_bursts(dt, cam)
+	if not _tongues.is_empty() or not _bolts.is_empty() or not _aims.is_empty() or (_burst_mix != null and (_burst_mix.visible or _burst_add.visible)) or (_star_l != null and (_puff_l.busy(_clock) or _spark_l.busy(_clock) or _star_l.busy(_clock) or _fire_l.busy(_clock))): _step_bursts(dt, cam)
 
 func clear() -> void:
 	for d in _debris: (d[0] as Node3D).queue_free()
@@ -817,7 +834,7 @@ func clear() -> void:
 	for t in _tracers: t[0].queue_free()
 	for l in _lights: l[0].queue_free()
 	_lights.clear(); _tracers.clear()
-	_tongues.clear(); _stars.fill(null); _bolts.clear()
+	_tongues.clear(); _stars.fill(null); _bolts.clear(); _aims.clear()
 	if warm_rocket != null: warm_rocket.visible = false; _warm_n = 0
 	_drop_unseen()
 	for l in [_puff_l, _spark_l, _star_l, _fire_l]:

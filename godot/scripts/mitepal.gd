@@ -358,11 +358,12 @@ func _hold() -> void:
 	_reach(M.arms[1], SHOULDER_R, grip); _reach(M.arms[0], SHOULDER_L, under)
 
 ## an arm from its shoulder to a point (in the model's frame): the arm along +x to its hand (ARM long), drawn out to reach
-static func _reach(arm: Node3D, at: Vector3, to: Vector3) -> void:
+## (at most `most` times as long)
+static func _reach(arm: Node3D, at: Vector3, to: Vector3, most := 1.8) -> void:
 	var d := to - at; var l := maxf(d.length(), 0.05); var x := d / l
 	var y0 := Vector3.UP if absf(x.y) < 0.95 else Vector3.FORWARD
 	var z := x.cross(y0).normalized(); var y := z.cross(x)
-	arm.transform = Transform3D(Basis(x * clampf(l / ARM, 0.8, 1.8), y, z), at)
+	arm.transform = Transform3D(Basis(x * clampf(l / ARM, 0.8, most), y, z), at)
 
 ## its rifle where it holds it, risen or dipped to whom it fights, kicked back a little by each bolt; its flash and the light on
 ## its module (LaserArt.pose; its trigger, glass and cases too small to see at its size, not drawn)

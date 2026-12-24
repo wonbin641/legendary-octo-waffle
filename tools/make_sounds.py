@@ -1900,6 +1900,18 @@ TOWER = {
         + [NO(9584 + i, 0.012, 'highpass', 5200 - 420 * i, 3300 - 260 * i, 1.0, 0.42 - 0.05 * i, 0.02 + 0.031 * i + 0.009 * (i * 3 % 4)) for i in range(7)],
 }
 SOUNDS.update(TOWER)
+
+
+# 응애's saucer (4-3, 1.102.0): its laser rifle aimed at you before it fires (its whine climbing, a beep that hurries as the
+# shots come: the first bolt at 1.0 s, Mite.LASER), and one of its stars bursting on a wall: a small glassy pop, three takes
+MITE_GUN = {
+    'mite_laser': lambda: [H('sine', 440, 2300, 1.0, 0.24, 0.0, 0.3, 0.02), H('sawtooth', 220, 1150, 1.0, 0.075, 0.0, 0.3, 0.02), H('sine', 880, 4600, 1.0, 0.05, 0.0, 0.5, 0.02), NO(9340, 1.0, 'bandpass', 1500, 6000, 3.0, 0.07)]
+        + [T('square', 1975, 1975, 0.034, 0.17 + 0.02 * k, d) for k, d in enumerate((0.0, 0.26, 0.47, 0.63, 0.75, 0.84, 0.91, 0.965))] + [T('sine', 3950, 3950, 0.03, 0.08, d) for d in (0.0, 0.26, 0.47, 0.63, 0.75, 0.84, 0.91, 0.965)],
+    **{'mite_star_wall' + ('' if i == 0 else '__%d' % i): (lambda k=k, i=i: [
+        T('sine', 1750 * k, 620 * k, 0.07, 0.34), NO(9350 + 3 * i, 0.055, 'bandpass', 3400 * k, 1500 * k, 1.1, 0.5), NO(9351 + 3 * i, 0.012, 'highpass', 6000, 4200, 0.8, 0.3),
+        struck(NOTE(93) * k, [(1.0, 1.0, 0.07), (2.76, 0.4, 0.03)], 0.24, 0.14, 0.004)]) for i, k in enumerate((1.0, 0.89, 1.12))},
+}
+SOUNDS.update(MITE_GUN)
 out_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'godot', 'sounds'); os.makedirs(out_dir, exist_ok=True)
 only = sys.argv[1:]
 for name in only:
