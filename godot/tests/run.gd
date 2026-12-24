@@ -23,7 +23,10 @@ extends Node
 ## drone: stage 4's 드론 A, its model, how it flies, how it comes down, its bursts and its sounds (1.100.0), half a minute;
 ## law: stage 6's law, one people to the end, and what finishing with the elf leaves (1.101.0), a minute or so;
 ## vulcan: the final chapter's Vulcan, its mesh, its pictures and how its parts move (1.102.0), a few seconds
-## giant: the giant of lightning, his model, and the film stage 5-2 begins with (1.102.0), half a minute)
+## giant: the giant of lightning, his model, and the film stage 5-2 begins with (1.102.0), half a minute;
+## headpop: a zombie's head bursting; rampart: stage 2-1's wall and its two hundred; colossus: stage 2-2's giant of the dead and
+## his ruins (1.102.0), half a minute to a minute and a half; endless: stage 2-N, its nine guns, its three gates and its waves without
+## an end ((다음 버전)), a minute or so)
 
 var fails := 0
 var told := 0   # the checks told in this run (ok or FAIL)
@@ -5004,7 +5007,8 @@ func _ready() -> void:
 	var cx_all := Codex.foes(); var cx_by := {}
 	for e in cx_all: cx_by[e.name] = e
 	var cx_fields := cx_all.all(func(e): return e.has("st") and e.has("hp") and e.has("speed") and e.has("arms") and e.has("dmg") and e.has("trait") and e.has("skill"))
-	final_check("the enemy book: every enemy of the stages, 77 cards (the browser game's eight stages' 35 and 4-2's drone bees since 1.29.0, then stage 5's toys, 6-1's elves, 6-A's and 6-B's demons), each with health, speed, arms, damage, traits and skills", cx_all.size() == 77 and cx_fields, cx_all.size())
+	# (2-1's one and 2-2's two since 1.102.0, 2-N's three since (다음 버전): 77 until then)
+	final_check("the enemy book: every enemy of the stages, 83 cards (the browser game's eight stages' 35 and 4-2's drone bees since 1.29.0, then stage 5's toys, 6-1's elves, 6-A's and 6-B's demons), each with health, speed, arms, damage, traits and skills", cx_all.size() == 83 and cx_fields, cx_all.size())
 	var cx_of := func(tag: String) -> Array: return cx_all.filter(func(e): return (e.st as Array).has(tag))
 	var cx_one6 := func(tag: String, nm: String) -> Dictionary:
 		for e in cx_of.call(tag):
@@ -5042,12 +5046,12 @@ func _ready() -> void:
 		and str(cx_by["CCTV 포탑"].dmg) == "한 발 4 · 1발씩, 1~1.6초마다", [cx_by["조직 두목"].dmg, cx_by["코끼리"].dmg, cx_by["CCTV 포탑"].dmg])
 	var cx_g := Codex.guns(); var cx_rk: Dictionary = cx_g[Weapons.ORDER.find("rocket")]; var cx_rkw := Custom.weapon("rocket")
 	var cx_dps := Codex.n(float(cx_rkw.dmg) / (float(cx_rkw.rate) + float(cx_rkw.reload)))
-	final_check("the gun book: a one-round magazine counts its reload in the DPS, and every gun shows DPS with the reload too", cx_g.size() == 9 and str(cx_rk.rows[2][1]) == cx_dps + " · 재장전 포함 " + cx_dps
-		and str(cx_g[0].rows[2][1]).contains(" · 재장전 포함 ") and cx_g[8].name == "근접 공격", [cx_rk.rows[2][1], cx_dps])
+	final_check("the gun book: a one-round magazine counts its reload in the DPS, and every gun shows DPS with the reload too", cx_g.size() == 12 and str(cx_rk.rows[2][1]) == cx_dps + " · 재장전 포함 " + cx_dps
+		and str(cx_g[0].rows[2][1]).contains(" · 재장전 포함 ") and cx_g[8].name == "근접 공격" and cx_g.slice(9).map(func(c): return c.name) == ["고정 기관총", "쌍열 기관총", "거치 기관총"], [cx_rk.rows[2][1], cx_dps])
 	var cx_own: Array = (Store.save.owned as Array).duplicate(); Store.save.owned = cx_own + ["laser"]; var cx_g2 := Codex.guns(); Store.save.owned = cx_own
 	var cx_lz: Array = cx_g2.filter(func(q): return q.name == "레이저 포인터 라이플")
 	final_check("응애's laser pointer rifle is in the gun book only once it is yours (1.54.0: what finishing 응애 brings is kept a secret till then), after the eight, marked as the chest's",
-		not cx_g.any(func(q): return q.name == "레이저 포인터 라이플") and cx_g2.size() == 10 and cx_lz.size() == 1 and str(cx_lz[0].tag).begins_with("영구 소유 (보물상자)") and cx_g2[8].name == "레이저 포인터 라이플",
+		not cx_g.any(func(q): return q.name == "레이저 포인터 라이플") and cx_g2.size() == 13 and cx_lz.size() == 1 and str(cx_lz[0].tag).begins_with("영구 소유 (보물상자)") and cx_g2[8].name == "레이저 포인터 라이플",
 		[cx_g2.size(), cx_lz])
 	var cx_keep: Dictionary = Store.save; var cx_dev: bool = Store.settings.dev; Store.settings.dev = false; Store.save = Store.save0()
 	var cx_fresh := Codex.ready() and cx_all.all(func(e): return Codex.seen(e.st)) and Codex.seen(["3", "3-2"]) and Codex.seen(["6-B"])
@@ -8048,10 +8052,12 @@ func _modes_apart() -> void:
 	for id in Weapons.LIST: big.custom[id] = {"sight": Custom.PARTS.sight.list[-1].id, "muzzle": Custom.PARTS.muzzle.list[-1].id, "under": Custom.PARTS.under.list[-1].id, "paint": Custom.PAINTS[-1].id}
 	big.raid = {"mat": {"heart": 99999, "shard": 99999, "sulfur": 99999}, "coins": 9999999, "relics": RaidLoot.RELICS.keys(), "looks": RaidLoot.LOOKS.keys(), "wear": RaidLoot.LOOKS.keys(), "boxes": 99,
 		"titles": RaidLoot.TITLES.keys(), "title": RaidLoot.TITLES.keys()[0], "cleared": RaidLoot.DIFF.keys(), "feats": RaidLoot.FEATS.keys() + RaidLoot.TITLES.keys(), "runs": 99999, "ward": "dwarf"}
+	big.runs = Store.runs_text(range(Store.REC_KEEP).map(func(i: int) -> Dictionary: return {"w": 999 - i, "c": 99, "k": 99999, "t": 99999, "s": 1799999999 + i}))
 	Store.save = Store.save0(); Store.replace_save(big.duplicate(true)); Store.set_mode("easy" if Store.mode() == "hard" else "hard"); Store.replace_save(big.duplicate(true))
 	var big_n: int = JSON.stringify(Store.stored()).to_utf8_buffer().size(); var big_bm: Dictionary = Store.by_mode(Store.save)
 	final_check("…both modes' progress full to the brim (every stage, gun, part, record and spoil) is still well under the 16 KB the account's server takes of a save",
-		big_n < 16384 * 0.75 and (big_bm.easy.cleared as Array).size() == Store.STAGE_ORDER.size() and (big_bm.hard.cleared as Array).size() == Store.STAGE_ORDER.size() and int(big_bm.hard.money) == 999999999, "%d bytes" % big_n)
+		big_n < 16384 * 0.75 and (big_bm.easy.cleared as Array).size() == Store.STAGE_ORDER.size() - 1 and (big_bm.hard.cleared as Array).size() == Store.STAGE_ORDER.size() - 1 and int(big_bm.hard.money) == 999999999
+		and [big_bm.easy, big_bm.hard].all(func(m): return Store.runs_read(m.get("runs")).size() == Store.REC_KEEP), "%d bytes" % big_n)   # (all but 2-N, which nobody clears: its runs, five to a mode, are in it ((다음 버전)))
 	Store.settings.autoFire = keep_af
 
 ## stage 5's things to throw (1.61.0, the owner's ask: the 콩알탄, the 탄산음료 캔 폭탄 and the 분필 가루 지우개 as models of the
@@ -11188,7 +11194,7 @@ func _steady() -> void:
 	pl.invuln = 0.0
 	var none_steady := (Weapons.LIST.values() + Weapons.EXTRA.values()).all(func(x): return not x.has("steady"))
 	final_check("1.77.1 (the owner's): every gun fires as often as its rate says at 144, 60, 30 and 20 frames a second, the trigger held or pressed as fast as it will take: over 40 of its waits it is never a frame behind (the pistol, the shotgun, the rifle, the submachine gun, the sniper rifle, the grenade launcher, the machine gun, the rocket launcher, 응애's laser rifle, the flamethrower)",
-		all_ok and ids.size() == 10 and none_steady, [late, every])
+		all_ok and ids.size() == 13 and none_steady, [late, every])   # (2-N's three in their mounts with them since (다음 버전): 10 until then)
 	# no time carried from before the trigger was pulled: one shot fired by hand waits its whole rate, every gun alike
 	g.reset(["rifle"]); g.trigger = true; g.update(1.0 / 60.0); g.trigger = false; var rf_cd := g.cooldown
 	g.reset(["smg"]); g.trigger = true; g.update(1.0 / 60.0); g.trigger = false; var sm_cd := g.cooldown
@@ -11213,7 +11219,7 @@ func _pal() -> void:
 	var tbl := {}
 	for st: int in Store.STAGE_ORDER: Store.save.mite = "spared"; tbl[st] = MitePal.joins(st)
 	Store.save.mite = "killed"; var j_killed := MitePal.joins(1); Store.save.mite = ""; var j_none := MitePal.joins(1)
-	var want_in := [1, 6, 5, 2, 21, 22, 3, 7, 8, 4, 14]; var tbl_ok := tbl.keys().all(func(st): return bool(tbl[st]) == want_in.has(st))
+	var want_in := [1, 6, 5, 2, 21, 22, 23, 3, 7, 8, 4, 14]; var tbl_ok := tbl.keys().all(func(st): return bool(tbl[st]) == want_in.has(st))
 	gm.begin(1); var none_made := en.pal == null
 	final_check("1.77.0 (the owner's): 응애, spared in 4-3, fights beside you in stages 1 to 4 (1, 1-1, 1-2, 2, 3, 3-1, 3-2, 4-1 and 4-2): not in 4-3 (it is the boss there), stage 5 or stage 6; nowhere when it was finished in 4-3 the last time, or not met yet",
 		tbl_ok and not j_killed and not j_none and none_made, [tbl, j_killed, j_none, none_made])
@@ -22016,15 +22022,16 @@ func _endless() -> void:
 	check("(다음 버전) and its belt: R changes it in 4.6 s with every step heard (the cover up, the empty can off, the full one on, the belt laid in, the cover down, the slide back and home), nothing fired meanwhile, and only what was missing taken from what it has over; let go of half way, nothing is changed; run dry it does not fire until a wave held brings it more; and all that while your own rifle's rounds are as they were",
 		belt[0][0] < 100 and belt[0][0] >= 88 and belt[0][1] == 400 and belt[1] == [belt[0][0], 400, true] and belt[2] == [400 - (100 - int(belt[0][0])), true] and steps_ == ["mg_cover", "mg_can_off", "mg_can_on", "mg_belt", "mg_shut", "mg_rack_back", "mg_rack"] and lost and dry and p1.ready() and [g.wstate.rifle.mag, g.wstate.rifle.reserve] == own2, [belt, steps_, lost, dry, own2])
 	# ---- what a round does: through the first and on into those behind it; and what the 12.7 mm fells stays down
-	var through := {}
-	for q: Array in [[1, 4], [5, 3], [7, 3]]:
-		var p: GunPosts.Post = at_gun.call(q[0]); var row: Array = h.mobs.slice(0, 5); var eye := cam.global_position; var hp0 := []
+	var through := {}; var fresh: Array = h.mobs.duplicate()
+	for q: Array in [[1, 4, 0], [5, 3, 5], [7, 3, 10]]:   # (five of them for each gun that no other has struck)
+		var p: GunPosts.Post = at_gun.call(q[0]); var row: Array = fresh.slice(q[2], q[2] + 5); var eye := cam.global_position
 		for i in 5:
-			var e: Enemies.Foe = row[i].e; e.hp = 1000.0; e.max_hp = 1000.0; e.yaw = p.yaw0; e.downed = false; e.alive = true; var c: Vector3 = e.parts[1].o * e.scale; var f := Vector3(-sin(p.yaw0), 0, -cos(p.yaw0)); e.pos = eye + f * (4.0 + i * 1.2) - Basis(Vector3.UP, e.yaw) * c; hp0.push_back(e.hp)
+			var e: Enemies.Foe = row[i].e; e.hp = 1000.0; e.max_hp = 1000.0; e.yaw = p.yaw0; e.downed = false; e.alive = true; var f := Vector3(-sin(p.yaw0), 0, -cos(p.yaw0))
+			e.pos = Vector3.ZERO; h._place(row[i]); e.zb.balls(); e.pos = eye + f * (4.0 + i * 1.2) - en.part_centre(e, e.parts[1]); h._place(row[i])   # (its chest on the line, wherever its bones have it)
 		g.cooldown = 0.0; g.fire(Vector3(-sin(p.yaw0), 0, -cos(p.yaw0))); var got := row.map(func(m) -> float: return 1000.0 - m.e.hp)
 		var fell_ := []; row[0].e.hp = 1.0; row[0].e.revived = false; g.cooldown = 0.0; g.fire(Vector3(-sin(p.yaw0), 0, -cos(p.yaw0))); fell_ = [row[0].e.alive, row[0].e.downed]
 		through[p.id] = [got.filter(func(x: float) -> bool: return x > 0.0).size(), got.slice(0, 4).map(func(x: float) -> float: return snappedf(x / maxf(got[0], 0.01), 0.01)), snappedf(got[0] / float(g.w().dmg), 0.01), fell_]
-		for m in row: m.e.pos = Vector3(0, 0, -108.0); m.e.hp = 100.0
+		for m in row: m.e.pos = Vector3(0, 0, -108.0); m.e.hp = 100.0; h._place(m)
 	check("(다음 버전) a round of the 12.7 mm goes through the first and on into up to three behind it (the twin guns' and the 7.62 mm into two), 15 % weaker for each and each struck once; and what the 12.7 mm fells is dead at once, where the 7.62 mm's gets up again like any other",
 		through.hmg[0] == 4 and through.hmg[1] == [1.0, 0.85, 0.72, 0.61] and through.hmg2[0] == 3 and through.gpmg[0] == 3 and through.hmg[3] == [false, false] and through.hmg2[3] == [false, false] and through.gpmg[3] == [true, true], through)
 	# ---- letting go of it any other way
@@ -22045,7 +22052,7 @@ func _endless() -> void:
 		for i in k: var m: Horde.Mob = got[i]; h._unseat(m); m.door = gi; m.seat = i; h.seats[gi][i] = m; m.st = Endless.DOOR; m.claw = 0.1 + 0.05 * i; var q: Vector2 = h._seat_at(m); m.e.pos = Vector3(q.x, 0, q.y); m.e.hp = 1e6; m.e.max_hp = 1e6
 		return got
 	var stood: int = h.out(); pl.pos = Vector3(-18.0, Rampart.DECK, -0.7); pl.vel = Vector3.ZERO; said.clear(); lines.clear(); Snd.played.clear(); h.rest_t = 0.02; run.call(0.1)
-	var begun := [h.n, h.resting, h.left(), said.duplicate(), Snd.played.has("wave_horn") and Snd.played.has("horde_roar"), h.mobs.all(func(m) -> bool: return m.st == Horde.RUN)]
+	var begun := [h.n, h.resting, h.left(), said.duplicate(), Snd.played.has("wave_horn") and Snd.played.has("horde_roar"), h.mobs.all(func(m) -> bool: return m.st == Horde.RUN or fresh.slice(0, 15).has(m))]   # (those shot at out there came at once)
 	far_off.call(); var eight: Array = at_gate.call(1, 8); var G1: Gates.Gate = gt.list[1]; var shut_ := Phys.raycast_static(Vector3(0, 1.4, 3.0), Vector3(0, 0, -1), 6.0); run.call(10.0)
 	var ten := 2400.0 - G1.hp; var told1 := [lines.duplicate(), Snd.played.count("gate_bell"), Snd.played.has("gate_bang")]; G1.hp = 1215.0; run.call(1.0); var told2 := [lines.duplicate(), Snd.played.count("gate_bell")]; said.clear(); G1.hp = 20.0; run.call(1.0)
 	var burst_ := [G1.open, gt.open_n(), said.duplicate(), Snd.played.has("gate_burst") and Snd.played.has("wall_siren"), Phys.raycast_static(Vector3(0, 1.4, 3.0), Vector3(0, 0, -1), 6.0)]; run.call(8.0)

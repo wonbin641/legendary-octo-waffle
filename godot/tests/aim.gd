@@ -1075,7 +1075,7 @@ func _fplus_check() -> void:
 ## pixels of it is no pixel of the sky's alone and is not judged): none may differ between the first two. And from 3-1's
 ## corner the hills across it stand in the picture's middle. The clock is stopped for each view
 const SKY_VIEWS := [[7, Vector3(-170, 1.7, -170)], [7, Vector3(0, 1.7, 20)], [13, Vector3(0, 9.7, 186)], [11, Vector3(66, 1.7, 66)], [1, Vector3(-55, 1.7, 55)],
-	[21, Vector3(36, 6.2, 1.9)], [22, Vector3(3, 1.7, 46), 1.3]]   # (2-1's own overcast sky, along the top of its wall; 2-2's storm, looking up from its street: lower down the wires and the bars over the ruins, thinner than a pixel, are fogged as they should be, 1.102.0)
+	[21, Vector3(36, 6.2, 1.9)], [22, Vector3(3, 1.7, 46), 1.3], [23, Vector3(-36, 6.2, 1.9)]]   # (2-1's own overcast sky, along the top of its wall, and the same at dusk in 2-N ((다음 버전)); 2-2's storm, looking up from its street: lower down the wires and the bars over the ruins, thinner than a pixel, are fogged as they should be, 1.102.0)
 func _sky_check() -> void:
 	main.command("gfx high"); var w: World = main.world; var seen := []; var over := {}; var last := 0
 	var shot := func() -> Image:
@@ -1113,7 +1113,7 @@ func _sky_check() -> void:
 				if d > 3: off += 1
 				worst = maxi(worst, d)
 		seen.push_back([Store.STAGE_TAG[q[0]], str(q[1]), snappedf(float(sky) / all, 0.01), snappedf(float(off) / maxi(sky, 1), 0.0001), worst])
-	check("1.99.1: the sky is behind everything, from the edge of a wide map as from its middle: none of it takes the fog, the shade or a shadow (3-1 from a corner and from its middle, 6-A, 6-2 and stage 1 from their edges, 2-1 from up on its wall, 2-2 looking up from its street), and from 3-1's corner the hills across it stand under it",
+	check("1.99.1: the sky is behind everything, from the edge of a wide map as from its middle: none of it takes the fog, the shade or a shadow (3-1 from a corner and from its middle, 6-A, 6-2 and stage 1 from their edges, 2-1 and 2-N from up on the wall, 2-2 looking up from its street), and from 3-1's corner the hills across it stand under it",
 		seen.size() == SKY_VIEWS.size() and seen.all(func(v): return float(v[2]) > 0.05 and float(v[3]) <= 0.0005) and float(over.get("across", 0.0)) > 0.6, [RenderingServer.get_current_rendering_method(), over, seen])
 	main.to_menu(); await _frames(2)
 

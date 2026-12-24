@@ -9,6 +9,9 @@ extends Node
 ## Last, falling: the fight stands still at once, as the browser game's (no walking, firing or chest in the second before
 ## the result), the view sinks, the continue screen counts its ten seconds (1.80.0), then the result sheet; and the coins: the
 ## continue screen as a player meets it, with the keys, the pad, the window away and none in hand.
+## 2-N, which has no end to win ((다음 버전)), is played by its own piece, "endless": from the board in, a gun on the wall taken, fired
+## and let go of, the first wave called, down the stairs to lie at a gun in the yard, and overrun: what it leaves in the record.
+## "view3 posts": 3인칭 at each of its nine guns, both heroes, over the gun's whole arc and while its belt is changed.
 ## Each fight is played in a copy of the game of its own (this scene again, with "-- --one=<piece>"; a few at once): a fight
 ## comes out the same whatever was played before it. In one game they did not: what the stages before had left (the stride,
 ## the textures painted once and kept, which take random numbers only the first time) shifted the seeded numbers, so a

@@ -5,7 +5,7 @@ extends Node
 ## box, and on the fire button in a fight. It needs a real window (a phone's size cannot be had headless):
 ## xvfb-run -a -s "-screen 0 2400x1080x24" godot --rendering-driver opengl3 --resolution 2400x1080 --path godot res://tests/touch.tscn
 ## (the 초기화면's checks alone, for a version that runs only the checks of what it changed (CLAUDE.md) and changed only it: ... res://tests/touch.tscn -- --only=title; 1.74.0's,
-## the skill game-detail-bar's on the phone: -- --only=skill, after the 초기화면's; 1.93.0's records: -- --only=records, after them too; 1.95.0's 3인칭 and the hero: -- --only=view3, the same; stage 6: -- --only=realm, the same; the elf's scope, stage 6's law: -- --only=law, the same)
+## the skill game-detail-bar's on the phone: -- --only=skill, after the 초기화면's; 1.93.0's records: -- --only=records, after them too; 1.95.0's 3인칭 and the hero: -- --only=view3, the same; stage 6: -- --only=realm, the same; the elf's scope, stage 6's law: -- --only=law, the same; 2-N's machine guns ((다음 버전)): -- --only=posts, the same)
 ## Its final checks (run 50 times or more and never failed: final_check, 1.90.0) are told only by the final test, which runs only when
 ## the owner says "최종 테스트 돌려" or with the full tests of a version whose middle number is a multiple of 30: the same command with res://tests/final/final_touch.tscn (final/README.md)
 
@@ -36,7 +36,7 @@ func _tell(name: String, ok: bool, info) -> void:
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): an error no check expected
 ## fails the run, as does a run that told no check, an --only that names no block of it, or a run that never ends
 var watch = preload("res://tests/watch.gd").new()
-const ONLY := ["title", "skill", "records", "view3", "realm", "law"]
+const ONLY := ["title", "skill", "records", "view3", "realm", "law", "posts"]
 const LIMIT_S := 900.0
 ## the run's own checks (watch.verdicts): not in the ledger
 func _harness(name: String, ok: bool, info = "") -> void:
@@ -181,12 +181,13 @@ func _ready() -> void:
 		oo_q == ["dlg", "old_out"] and oo_issues.is_empty() and oo_btns.all(func(r): return (r as Rect2).size.x >= 44.0 and (r as Rect2).size.y >= 44.0) and oo_kept == ["menu", 500, false],
 		[oo_q, oo_issues, oo_btns, oo_kept])
 	Store.save = oo_keep; Store.persist()
-	if "--only=title" in OS.get_cmdline_user_args() or "--only=skill" in OS.get_cmdline_user_args() or "--only=records" in OS.get_cmdline_user_args() or "--only=view3" in OS.get_cmdline_user_args() or "--only=realm" in OS.get_cmdline_user_args() or "--only=law" in OS.get_cmdline_user_args():   # (CLAUDE.md: a version that doesn't run the full tests runs the checks of what it changed: here the 초기화면's, or 1.74.0's or 1.93.0's after them)
+	if "--only=title" in OS.get_cmdline_user_args() or "--only=skill" in OS.get_cmdline_user_args() or "--only=records" in OS.get_cmdline_user_args() or "--only=view3" in OS.get_cmdline_user_args() or "--only=realm" in OS.get_cmdline_user_args() or "--only=law" in OS.get_cmdline_user_args() or "--only=posts" in OS.get_cmdline_user_args():   # (CLAUDE.md: a version that doesn't run the full tests runs the checks of what it changed: here the 초기화면's, or 1.74.0's or 1.93.0's after them)
 		if "--only=skill" in OS.get_cmdline_user_args(): await _skill_check()
 		if "--only=records" in OS.get_cmdline_user_args(): await _records_check()
 		if "--only=view3" in OS.get_cmdline_user_args(): await _view3_check()
 		if "--only=realm" in OS.get_cmdline_user_args(): await _realm_check()
 		if "--only=law" in OS.get_cmdline_user_args(): await _law_check(); await _forge_check()
+		if "--only=posts" in OS.get_cmdline_user_args(): await _posts_check()
 		main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 		_end(); return
 	# the weapon layout from the menu
@@ -402,6 +403,7 @@ func _ready() -> void:
 	await _view3_check()   # (1.95.0: 3인칭 and the hero, after them all)
 	await _law_check()   # (1.101.0: the elf's scope)
 	await _forge_check()   # (1.102.0: the dwarf's giant turret)
+	await _posts_check()   # ((다음 버전): 2-N's machine guns)
 	main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 	_end()
 
@@ -731,4 +733,40 @@ func _forge_check() -> void:
 	await _drag(Vector2(main.hud.size.x * 0.62, main.hud.size.y * 0.35), Vector2(90, 0)); await _frames(3); var turned := wrapf(P.yaw - yaw0, -PI, PI) < -0.05
 	check("the dwarf's giant turret on the phone: a button more in a fight once it is yours, a finger's size and clear of every other and the arrows; tapped at 64 % it says so and builds nothing, tapped full it sets the turret up; before the turret 근접 is 망치 and a tap of it gives the turret 300 of its health; a finger drawn over the screen still turns the view",
 		names == [false, true] and clash.is_empty() and sizes[0] >= 44.0 and sizes[1] == "근접" and did.slice(0, 2) == [false, "거대 룬 포탑 · 게이지 64%"] and did.slice(2) == [true, 0.0, "망치", 1300.0] and turned, [names, clash, sizes, did, turned])
+	main.picture.scene_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; main.to_menu(); Store.save = keep; Store.persist(); main.apply_settings(); await _frames(2)
+
+## 2-N's machine guns ((다음 버전), the owner's: "영내에 기관총 진지같은 것도 만들어서 엎드려서 쏠수있게해. 고정형 기관총 포대같은거 여러개
+## 설치해놔") by a finger: from where you start, the pill low in the middle takes hold of the gun on the wall; the fire button held
+## shoots it, not your rifle, and a finger drawn over the screen turns it; there are no arrows there; the same pill lets go and
+## the arrows answer again; the other pill calls the first wave; in the yard the pill lies you down behind a gun, and 점프 gets
+## you up. Every pill a finger's size, on the screen and clear of the round buttons, the arrows and one another
+func _posts_check() -> void:
+	var game_ := func(t: float) -> void:   # (so many seconds of the game's own time)
+		var t0: float = main.time
+		while main.time - t0 < t: await _frames(1)
+	main.to_menu(); await _frames(2); var keep: Dictionary = Store.save.duplicate(true); main.picture.scene_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	Store.save.owned = ["rifle"]; Store.save.loadout = ["rifle", "pistol", null, null, null, null, null]; main.command("touch"); main.command("start %d" % Store.ST_ENDLESS); await game_.call(0.8); await _tap(Vector2(450, 150)); await game_.call(0.3)
+	var P: Player = main.player; var G: Guns = main.guns; var gp: GunPosts = main.world.rampart.posts; var h: Endless = main.world.rampart.horde; var clash := []; var said := []; var pad: Rect2 = main._touch_rects().pad
+	h.rest_t = 60.0; var look := func() -> void:
+		var b: Dictionary = main._touch_buttons(); var pills: Dictionary = main._touch_pills(); clash.append_array(_apart(b)); said.push_back(pills.values().map(func(v: Array) -> String: return v[1]))
+		for k: String in pills:
+			var r: Rect2 = pills[k][0]
+			if r.size.y < 44.0 or not Rect2(Vector2.ZERO, main.hud.size).encloses(r): clash.push_back([k, r])
+			if main.on_foot() and pad.intersects(r): clash.push_back([k, "arrows"])
+			for n: String in b:
+				if r.grow(float(b[n][1])).has_point(b[n][0]): clash.push_back([k, n])
+			for n: String in pills:
+				if n != k and r.intersects(pills[n][0]): clash.push_back([k, n])
+	var post := func() -> void: await _tap((main._touch_pills().post[0] as Rect2).get_center())
+	var arrow := func() -> bool: await _press(pad.get_center() + Vector2(0, -52)); var j: bool = main.joy != Vector2.ZERO; await _lift(pad.get_center() + Vector2(0, -52)); return j
+	var shoot := func(sec: float) -> void: var at: Vector2 = main._touch_buttons().fire[0]; await _press(at); await game_.call(sec); await _lift(at)
+	look.call(); await post.call(); await game_.call(0.6); look.call(); var did := [gp.on == gp.list[1], G.cur]; var rounds := [int(G.wstate.rifle.mag), int(gp.list[1].st.mag)]
+	await shoot.call(0.6); var fired := [int(G.wstate.rifle.mag) == rounds[0], rounds[1] - int(gp.list[1].st.mag)]; var yaw0 := gp.list[1].yaw
+	await _drag(Vector2(main.hud.size.x * 0.62, main.hud.size.y * 0.35), Vector2(90, 0)); await game_.call(0.1); var turned := wrapf(gp.list[1].yaw - yaw0, -PI, PI); did.push_back(await arrow.call())
+	await post.call(); await game_.call(0.3); did.append_array([gp.on == null, G.cur, await arrow.call()]); P.vel = Vector3.ZERO; await _tap((main._touch_pills().wave[0] as Rect2).get_center()); await game_.call(0.1); did.append_array([h.rest_t <= 3.0 and h.rest_t > 2.0, main._touch_pills().has("wave")])
+	h.rest_t = 60.0; var g7: GunPosts.Post = gp.list[7]; P.pos = g7.spot(g7.yaw0) + Vector3(0, 0, 0.4); P.pos.y = 0.0; P.yaw = 0.0; await game_.call(0.1); look.call(); await post.call(); await game_.call(0.8); look.call(); var eye: float = main.cam.global_position.y; var m7 := int(g7.st.mag)
+	await shoot.call(0.6); did.append_array([gp.on == g7, m7 - int(g7.st.mag) >= 4]); await _tap(main._touch_buttons().jump[0]); await game_.call(0.8); did.append_array([gp.on == null, main.cam.global_position.y > 1.4])
+	check("2-N ((다음 버전)) on the phone: the pill low in the middle takes hold of the gun you start by, the fire button held shoots it and leaves your rifle's rounds alone, a finger over the screen turns it, no arrows meanwhile; the pill again lets go and the arrows answer; 첫 웨이브 시작 tapped calls it in 3 s; in the yard the pill lies you down behind a gun (your eyes under 0.7 m), it shoots, 점프 gets you up; every pill a finger's size and clear of everything",
+		clash.is_empty() and said == [["고정 기관총 잡기", "첫 웨이브 시작"], ["기관총 놓기", "첫 웨이브 시작"], ["엎드려서 기관총 잡기", "첫 웨이브 시작"], ["일어나기", "첫 웨이브 시작"]] and did == [true, "hmg", false, true, "rifle", true, true, false, true, true, true, true] and fired[0] and fired[1] >= 4 and turned < -0.05 and eye < 0.7,
+		[clash, said, did, fired, turned, eye])
 	main.picture.scene_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; main.to_menu(); Store.save = keep; Store.persist(); main.apply_settings(); await _frames(2)
