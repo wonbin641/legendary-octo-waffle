@@ -473,14 +473,6 @@ func ruins_shots() -> Array:
 		{"dur": 3.6, "from0": Vector3(-6.4, 0.9, 20.5), "from1": Vector3(-3.4, 1.5, 11.4), "at0": Vector3(0.4, 3.0, 2.0), "at1": Vector3(0.2, 2.7, 3.0), "sub": "언덕이 아닙니다 · 좀비 수백 마리가 한 덩어리로 뭉쳐 숨을 쉽니다"},
 		_home(2.6, 7.0, 2.6, "쏘거나 다가가면 깨어납니다 · 주변 좀비를 잡아먹으면 체력을 되찾습니다")]
 
-## 8 ((다음 버전)): from over Jeju up along the whole land; Seoul, where the colonel waits; and back to you, in the sea off Jeju
-func korea_shots() -> Array:
-	var s := Korea.at(127.02, 37.565); var h := Korea.at(126.533, 33.362)
-	return [
-		{"dur": 3.6, "from0": Vector3(h.x - 14.0, 17.0, h.y + 26.0), "from1": Vector3(-34.0, 34.0, 74.0), "at0": Vector3(h.x + 4.0, 3.0, h.y), "at1": Vector3(-6.0, 0.0, -30.0), "sub": "한라산에서 군사분계선까지 · 바다는 얕아서 걸어서 건널 수 있습니다"},
-		{"dur": 3.0, "from0": Vector3(s.x - 21.0, 12.0, s.y + 25.0), "from1": Vector3(s.x - 11.0, 8.0, s.y + 22.0), "at0": Vector3(s.x, 3.0, s.y), "at1": Vector3(s.x + 2.0, 3.5, s.y - 2.0), "sub": "병사 100명이 저마다의 고향을 지킵니다 · 서울에는 훈련대장 강태산 대령"},
-		_home(2.6, 9.0, 4.0, "훈련 시작 · 병사 100명을 모두 탈락시키세요")]
-
 ## a lord of stage 6 waking: a short look at him from between you and him, his name big at the bottom right; the fight holds
 ## still meanwhile, as at the ship's sealed doors
 const CARD_T := 2.2

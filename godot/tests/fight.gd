@@ -36,7 +36,7 @@ extends Node
 # or the poison had it, 40 to 70 s in, bitten and an antidote injected in every one of the ten: 5 at least. 2-2 (22, 1.102.0):
 # nothing there counts but the giant himself, whom this bot, with one rifle and no notion of getting out of his way, does not
 # bring down: that it wounds him, wakes him, hears him roar and is hurt by him is what is asked
-const MIN_KILLS := {1: 5, 6: 4, 5: 10, 2: 3, 21: 5, 22: 0, 3: 3, 7: 4, 8: 6, 4: 2, 14: 7, 9: 1, 10: 7, 16: 4, 17: 4, 19: 3, 20: 3, 25: 4}
+const MIN_KILLS := {1: 5, 6: 4, 5: 10, 2: 3, 21: 5, 22: 0, 3: 3, 7: 4, 8: 6, 4: 2, 14: 7, 9: 1, 10: 7, 16: 4, 17: 4, 19: 3, 20: 3}
 const MOMENTS := {2: ["infected", "antidote"], 21: ["infected", "antidote"], 22: ["card", "roar", "wound", "herd"], 3: ["cage"], 7: ["stampede"], 8: ["cage"], 14: ["card", "wind", "go", "charge heard"]}
 const SECONDS := {8: 200.0}   # 3-2 lets its animals out one at a time, the first ones tame: it takes longer to be bitten
 const SECONDS_ELSE := 80.0
@@ -107,7 +107,9 @@ func _ready() -> void:
 	Store.settings.dev = false; Store.settings.god = false
 	var w := one.split(" "); off = int(SEED_SHIFT.get(one, 0))
 	match w[0]:
-		"fight": _fight(int(w[1]))
+		"fight":
+			if int(w[1]) == Store.ST_KOREA: _war_run()
+			else: _fight(int(w[1]))
 		"third": _fight(int(w[1]), true)
 		"realm": _realm(w[1], w[2], float(w[3]))
 		"caldera": _caldera(w[1], w[2], float(w[3]))
@@ -268,9 +270,8 @@ func _fight(st: int, third := false) -> void:
 			{"seconds": snappedf(ticks * DT, 0.1), "walked": snappedf(walked, 0.1), "shots": shots, "hits": hits, "kills": kills, "hurt": hurt, "hp": snappedf(pl.hp, 1.0), "aim_error": snappedf(aim_err / maxi(aim_n, 1), 0.001), "ticks": ticks, "seen": seen3})
 		main.command("menu"); return
 	var want: Array = MOMENTS.get(st, [])
-	var safe: bool = Store.TEST_GOD_KOREA and st == Store.ST_KOREA   # (테스트용 무적 of stage 8, (다음 버전): while it is on nothing may hurt the bot there)
-	check("stage %s: the bot walks, aims, fires and kills (%d at least) through the game's own input, the enemies hurt it: its health, a bite or poison got through, which no invincibility lets (1.76.1, the bug notes' 51: it had looked again at the switch the test turned off)%s%s" % [tag, int(MIN_KILLS[st]), " (stage 8 for testing: nothing does, Store.TEST_GOD_KOREA)" if safe else "", (", and " + " · ".join(want)) if not want.is_empty() else ""],
-		walked > 1.0 and shots > 0 and hits > 0 and kills >= int(MIN_KILLS[st]) and hurt != safe and want.all(func(k): return moments.has(k)),
+	check("stage %s: the bot walks, aims, fires and kills (%d at least) through the game's own input, the enemies hurt it: its health, a bite or poison got through, which no invincibility lets (1.76.1, the bug notes' 51: it had looked again at the switch the test turned off)%s" % [tag, int(MIN_KILLS[st]), (", and " + " · ".join(want)) if not want.is_empty() else ""],
+		walked > 1.0 and shots > 0 and hits > 0 and kills >= int(MIN_KILLS[st]) and hurt and want.all(func(k): return moments.has(k)),
 		{"seconds": snappedf(ticks * DT, 0.1), "walked": snappedf(walked, 0.1), "shots": shots, "hits": hits, "kills": kills, "hurt": hurt, "hp": snappedf(pl.hp, 1.0),
 			"aim_error": snappedf(aim_err / maxi(aim_n, 1), 0.001), "ended": g.result if g.ended else "", "moments": moments.keys()})
 	if st == 2:
@@ -451,23 +452,40 @@ func _raid_keys() -> void:
 		on.all(func(q): return q), on)
 	main.command("menu")
 
-## stage 8's roster through the game's own keys ((다음 버전), KoreaUi): T with nobody in the sights leaves the fight as it is; with a
-## soldier in them it stops the fight on that soldier's story, and T, Esc or 닫기 goes back to it; from the pause Esc goes to the pause
+## stage 8 ((다음 버전)): begun from the menu's own word, the war goes on by itself; the desk's keys and the mouse through the game's own
+## input: a bomb put down where the mouse is pressed, the camera flown with W, the war stopped, the picture cleared; the pause holds it, and out to
+## the menu and into another stage nothing of it is left on
+func _war_run() -> void:
+	main.command("start 25"); var D: WarUi = main.war_ui; var W: War = D.war; main.tick(DT); var st := [main.state, main.ui.in_stage, W.units.size(), main.enemies.list.size()]; var t0 := W.time
+	for i in 600: main._process(DT)
+	check("stage 8 begins straight in the war, the desk up and nobody to shoot, and it goes on by the clock: units in the fight, the camera moving by itself", st == ["war", true, 200, 0] and D.visible and absf(W.time - t0 - 600.0 * DT) < 0.5 and W.standing(0) + W.standing(1) < 200 and D.wc.mode == "auto" and not main.hud.visible, [st, W.time - t0, W.standing(0), W.standing(1), D.wc.mode, main.hud.visible])
+	_tap(KEY_F); var p := D.wc.p; _key(KEY_W, true); for i in 30: main._process(DT)
+	_key(KEY_W, false); var flew := D.wc.p.distance_to(p); D.at_once = true; _tap(KEY_4); D.wc.p = Vector3(0, 45, 40); D.wc.pitch = -0.9; D.wc.yaw = 0.0; main._process(0.0001); var b := W.bombs
+	for down in [true, false]: var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.pressed = down; e.position = D._pic.size * 0.5; main._unhandled_input(e)
+	main._process(DT); check("F and W fly the camera, 4 and a press on the land set off the bomb there", flew > 1.0 and W.bombs == b + 1, [flew, W.bombs, b, D.tool])
+	_tap(KEY_SPACE); t0 = W.time; for i in 10: main._process(DT)
+	var stopped := W.time == t0; _tap(KEY_SPACE); _tap(KEY_4); _tap(KEY_H); var clean := D.frame == 1 and not D._bar.visible; _tap(KEY_H); _tap(KEY_H); _tap(KEY_ESCAPE); var stop := [main.state, main.ui.cur]; t0 = W.time; for i in 10: main._process(DT)
+	stop.append(W.time == t0); _tap(KEY_ESCAPE); stop.append_array([main.state, main.ui.cur]); _tap(KEY_M); stop.append(main.ui.cur); _tap(KEY_M); stop.append(main.state)
+	check("Space stops the war and lets it go, H clears the picture, Esc pauses with the war held and goes back to it, M opens the map and shuts it", stopped and clean and stop == ["paused", "pause", true, "war", "", "map", "war"], [stopped, clean, stop])
+	D.light("night"); main.command("menu"); var out := [main.state, D.visible, D.war == null]; main.command("start 1"); for i in 30: main._process(DT)
+	check("out to the menu the desk is gone, and stage 1 after it is a fight as ever", out == ["menu", false, true] and main.state == "playing" and main.enemies.list.size() == 100 and main.world.korea == null, [out, main.state, main.enemies.list.size()])
+	main.command("menu")
+
+## stage 8's roster through the game's own keys ((다음 버전), KoreaUi): T stops the war on whoever leads the unit in the middle of the picture,
+## and T, Esc or 닫기 goes back to it; from the pause Esc goes to the pause
 func _roster_keys() -> void:
-	main.command("start 25"); main.tick(DT); var K: KoreaUi = main.ui.korea_ui; var cam: Camera3D = main.cam; var e = main.enemies.list[30]
-	for f in main.enemies.list: f.pos.x += 500.0
-	_tap(KEY_T); var none := [main.state, main.ui.cur]; var got := []
+	main.command("start 25"); main.tick(DT); var K: KoreaUi = main.ui.korea_ui; var D: WarUi = main.war_ui; var W: War = D.war; var got := []; var u: War.Unit = W.units[130]
 	for k in [KEY_T, KEY_ESCAPE, KEY_NONE]:
-		var p := cam.global_position - cam.global_basis.z * 8.0; e.pos = Vector3(p.x, p.y - 1.2, p.z); var t: float = main.game.stats.time
-		_tap(KEY_T); got.append_array([main.state, main.ui.cur, is_same(Soldiers.all()[K.at], e.who)])
+		D.film("free"); D.wc.p = Vector3(u.p.x, W.ground(u.p.x, u.p.y) + 0.4, u.p.y + 6.0); D.wc.yaw = 0.0; D.wc.pitch = -0.06; var who := D.wc.aimed(); var t := W.time
+		_tap(KEY_T); got.append_array([main.state, main.ui.cur, who != null and K.side == who.side and K.at == who.who])
 		for i in 5: main._process(DT)   # (as the frames go: the pause is kept there)
-		got.push_back(main.game.stats.time == t)
+		got.push_back(W.time == t)
 		if k == KEY_NONE: K.close()
 		else: _tap(k)
 		got.append_array([main.state, main.ui.cur])
 	_tap(KEY_ESCAPE); K.open(); var from := [main.state, main.ui.cur]; _tap(KEY_ESCAPE); from.append_array([main.state, main.ui.cur])
-	check("T in stage 8 opens the roster on the soldier in the sights, the fight stopped under it, and T, Esc and the button go back to the fight; nobody in them, nothing; opened from the pause, Esc goes back to the pause",
-		none == ["playing", ""] and got == ["paused", "roster", true, true, "playing", "", "paused", "roster", true, true, "playing", "", "paused", "roster", true, true, "playing", ""] and from == ["paused", "roster", "paused", "pause"], [none, got, from])
+	check("T in stage 8 opens the roster on whoever leads the unit in the middle of the picture, the war stopped under it, and T, Esc and the button go back to the war; opened from the pause, Esc goes back to the pause",
+		got == ["paused", "roster", true, true, "war", "", "paused", "roster", true, true, "war", "", "paused", "roster", true, true, "war", ""] and from == ["paused", "roster", "paused", "pause"], [got, from])
 	main.command("menu")
 
 ## on your own in stage 6 through the game's own keys (단독 모드, stage 6's law, 1.101.0): the people picked, one of its

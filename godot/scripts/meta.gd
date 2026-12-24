@@ -26,7 +26,6 @@ static func spec(stage: int) -> Dictionary:
 		4, 14: return {"all": _all_but(["pistol", "jet", "shotgun"]), "any": []}   # (the ship's first two parts alike)
 		15: return {"all": _all_but(["pistol", "shotgun"]), "any": []}   # (4-3 as they were, and the jetpack: MUST, 1.57.0)
 		9, 17, 19, 20: return {"all": [], "any": []}   # (5-1's kitchen, 5-2's bathroom and 5-3's living room as the room: its own toy guns, 1.87.0, 1.89.0, 1.90.0; the yard's too till it went, 1.92.0)
-		25: return {"all": _all_but(["jet"]), "any": []}   # (stage 8, (다음 버전), the owner's: everything but the jetpack, the pistol too: eight guns, see missing)
 		# (stage 6, 6-1 too since 1.30.0: no gun won from a boss and no helmet, vest or jetpack is wanted there, its peoples' own weapons are)
 	return {"all": [], "any": []}
 
@@ -50,15 +49,11 @@ static func has(id: String) -> bool:
 	if ITEMS.has(id): return int(Store.save.items.get(id, 0)) > 0
 	return Store.save.loadout.has(id) and Store.gun_available(id)
 
-## what the stage's recommended kit still lacks (for an 'any' group: all its candidates). Stage 8 wants more guns than the layout
-## has places: as many as cannot go in need only be yours to carry, whichever they are ((다음 버전))
+## what the stage's recommended kit still lacks (for an 'any' group: all its candidates)
 static func missing(stage: int) -> Array:
 	var s := spec(stage); var out := []
-	var over: int = s.all.filter(func(id): return not ITEMS.has(id)).size() - Store.save.loadout.size()
 	for id in s.all:
-		if has(id): continue
-		if over > 0 and not ITEMS.has(id) and Store.gun_available(id): over -= 1; continue
-		out.push_back(id)
+		if not has(id): out.push_back(id)
 	for grp: Array in s.any:
 		if not grp.any(func(id): return has(id)): out.append_array(grp)
 	return out

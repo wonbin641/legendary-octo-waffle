@@ -5,7 +5,7 @@ extends Control
 
 const NIGHT := Color("0d1220"); const INK := Color("ece6d8"); const STEEL := Color("8f9bb0"); const SODIUM := Color("f2a33a")
 const ALARM := Color("ff5260"); const VITAL := Color("5ed6b0"); const LINE := Color(0.56, 0.61, 0.69, 0.35)
-const NOTE := {25: "전국 합동 모의전투 훈련 · 이름과 이야기를 가진 병사 100명 · 마지막은 훈련대장 강태산 대령", 22: "폭풍 속의 폐허 도시 · 좀비 수백 마리가 한 덩어리로 뭉친 16 m 거인 · 주변 좀비를 움켜쥐어 먹고 체력을 회복 · 온몸의 머리가 함께 울부짖으면 벽이나 차 바로 뒤로 · 빨간 상처를 맞혀 무릎 꿇리기 · 체력 1,000에 감염과 중독까지 · 해독약은 쓰러뜨린 좀비에게서", 21: "벌판과 5 m 방벽 · 좀비 200마리가 네 번에 나눠 몰려와 서로를 밟고 쌓아 올라옴 · 벽 위 난간과 튀어나온 초소 두 곳에서 막기 · 벽 안에 15마리가 들어오면 패배 · 50마리를 잡을 때마다 탄약 보급 · 체력 없이 감염과 중독만 · 벽 위 상자에 해독약", 1: "밀수 조직원 100명 · 총소리를 들으면 몰려옵니다", 6: "오토바이 헬멧 쓴 조직원 100명 · 헬멧은 헤드샷 한 번에 벗겨짐", 5: "단검 20 · 빨간 광선검 10 · 쌍광선검 · 야구방망이 · 자폭맨 · 저격 · 보스는 기관총 · 오른쪽 아래 구석에서 시작",
+const NOTE := {25: "최종장의 시네마틱을 찍는 전쟁 시뮬레이션 · 국군과 북한군 200개 부대 · 전차, 비행기, 미사일, 핵폭탄 · 무너지는 도시 · 자동 카메라와 자유 카메라", 22: "폭풍 속의 폐허 도시 · 좀비 수백 마리가 한 덩어리로 뭉친 16 m 거인 · 주변 좀비를 움켜쥐어 먹고 체력을 회복 · 온몸의 머리가 함께 울부짖으면 벽이나 차 바로 뒤로 · 빨간 상처를 맞혀 무릎 꿇리기 · 체력 1,000에 감염과 중독까지 · 해독약은 쓰러뜨린 좀비에게서", 21: "벌판과 5 m 방벽 · 좀비 200마리가 네 번에 나눠 몰려와 서로를 밟고 쌓아 올라옴 · 벽 위 난간과 튀어나온 초소 두 곳에서 막기 · 벽 안에 15마리가 들어오면 패배 · 50마리를 잡을 때마다 탄약 보급 · 체력 없이 감염과 중독만 · 벽 위 상자에 해독약", 1: "밀수 조직원 100명 · 총소리를 들으면 몰려옵니다", 6: "오토바이 헬멧 쓴 조직원 100명 · 헬멧은 헤드샷 한 번에 벗겨짐", 5: "단검 20 · 빨간 광선검 10 · 쌍광선검 · 야구방망이 · 자폭맨 · 저격 · 보스는 기관총 · 오른쪽 아래 구석에서 시작",
 	2: "불타는 오두막 마을 · 좀비 100마리 · 체력 없이 감염과 중독만 · 해독약 상자는 오두막 안에만", 7: "넓은 사파리 · 5분 뒤 동물 93마리가 가운데 감시탑으로 습격 · 탑 체력 10,000", 8: "우리를 하나씩 · 앞 우리 동물을 다 잡아야 원숭이 박사가 다음 우리를 엶 · 모든 우리 방탄유리",
 	9: "아이 방 전체가 싸움터 · 장난감 100개 · 플라스틱 군인, 액션 피규어, 태엽·RC 유닛, 조립 블록 피규어",
 	17: "부엌 전체가 싸움터 · 장난감 100개 · 가스레인지 불판, 냉장고 꼭대기, 아일랜드 식탁 밑 굴, 싱크대 · 바닥을 도는 로봇 청소기 · 토스터 발사대",
@@ -2131,6 +2131,7 @@ func open_dialog(kind: String) -> void:
 		"quit":   # (1.74.0, the skill's 9a: quitting asks, with 계속하기 the answer the first key gives)
 			dlg_head.text = "작전 포기"; dlg_title.text = "작전을 포기할까요?"; dlg_ok.text = "작전 포기"; dlg_cancel.text = "계속하기"
 			dlg_text.text = quit_text()
+			if game.stage == Store.ST_KOREA: dlg_head.text = "전쟁 끝내기"; dlg_title.text = "전쟁을 끝낼까요?"; dlg_ok.text = "끝내기"; dlg_text.text = "메인메뉴로 돌아갑니다. 지금 전쟁의 모습은 남지 않고, 찍어 둔 카메라 경로는 이 기기에 남습니다."
 		"old_out":   # (1.85.1, the owner's, asked again: a device signed out by an earlier version may hold an account's progress, Cloud.clean_up)
 			dlg_head.text = "로그아웃한 기기"; dlg_title.text = "처음부터 시작할까요?"; dlg_ok.text = "처음부터"; dlg_cancel.text = "그대로 두기"
 			dlg_text.text = "1.85.0까지는 로그아웃해도 계정의 진행 상황(깬 스테이지, 돈, 무기)이 이 기기에 그대로 남았습니다. 지금 이 기기의 진행 상황이 그렇게 남은 것이면 '처음부터'를 누르세요. 계정의 진행 상황은 계정에 그대로 있어 다시 로그인하면 돌아오고, 지금의 진행 상황은 이 기기에 따로 보관됩니다. 계정을 지운 뒤 이어 온 진행 상황처럼 이 기기의 것이면 '그대로 두기'를 누르세요. 고르면 다시 묻지 않습니다."
@@ -3045,6 +3046,8 @@ func _pick_mode(k: String) -> void:
 	Store.settings.toyMode = k; Store.persist_settings(); Snd.play("toy_rip"); _torn = k; open_brief(sel)
 
 func _brief_gear() -> void:
+	if sel == Store.ST_KOREA:   # (stage 8: nothing to fight with, a war to film)
+		br_gear.text = "이기고 지는 판이 아닙니다 · 무기, 코인, 기록과 상관없습니다" + ("" if is_touch else "\n" + WarUi.KEYS); br_gear.add_theme_color_override("font_color", SODIUM); br_go.disabled = false; return
 	if Store.realm(sel) != "":   # (stage 6: your people's own arms, not the layout; on your own too since 1.101.0)
 		var R: Dictionary = Races.R[Realm.picked_race()]
 		var blade := "망치" if Realm.picked_race() == "dwarf" else "단검"   # (a dwarf's is his rune hammer, 1.102.0)
@@ -3066,7 +3069,7 @@ func _brief_gear() -> void:
 
 func _deploy() -> void:
 	game.guns.reset(game.layout())   # what the shop and the layout changed since the briefing opened
-	if game.guns.none and game.rm == null: return
+	if game.guns.none and game.rm == null and sel != Store.ST_KOREA: return
 	game.deployed = true   # (from here on the rentals are used: they go back when the stage ends)
 	back_stack.clear(); show_screen(""); do_deploy.call()
 
@@ -3262,7 +3265,7 @@ func render_altar() -> void:
 			sg.trap_pick = [sg.trap_pick[1], int(i)]; sg._lay_traps())
 
 func open_map(touch: bool) -> void:
-	tac.setup(game.stage); mp_code.text = ("스테이지 %s · %s" % [Store.STAGE_TAG[game.stage], ToyMatch.SHORT[game.tm.key]]) if game.tm != null else ("스테이지 %s · %s" % [Store.STAGE_TAG[game.stage], game.rm.mode.mode_name()]) if game.rm != null else "스테이지 %s · %s %d / %d" % [Store.STAGE_TAG[game.stage], Game.felled(game.stage), game.kills, game.goal]
+	tac.setup(game.stage); mp_code.text = war_line.call() if game.stage == Store.ST_KOREA and war_line.is_valid() else ("스테이지 %s · %s" % [Store.STAGE_TAG[game.stage], ToyMatch.SHORT[game.tm.key]]) if game.tm != null else ("스테이지 %s · %s" % [Store.STAGE_TAG[game.stage], game.rm.mode.mode_name()]) if game.rm != null else "스테이지 %s · 처치 %d / %d" % [Store.STAGE_TAG[game.stage], game.kills, game.goal]
 	mp_hint.text = "게임 중 오른쪽 위 지도 버튼으로 다시 열 수 있습니다" if touch else (Pad.label(JOY_BUTTON_BACK, pad_ps) + "으로 열고 닫기" if pad else "M 키로 열고 닫기")
 	_legend(mp_leg_h, mp_leg_v, true); show_screen("map"); mp_map.queue_redraw()
 
@@ -3298,13 +3301,20 @@ func _build_pause() -> void:
 	var bm := btn("지도", "ghost", func() -> void: do_map.call("pause"))
 	# no 상점 here (1.76.0, the owner's: "게임 중간에 상점에 들어가서 살 수 없게해. 무기, 아이템, 총알 모두"): nothing is rented,
 	# bought or filled up in a fight; the shop is for the briefing, the result and the main menu (open_sub turns it away in a fight)
-	var b2 := btn("무기 편성", "ghost", func() -> void: open_sub("loadout")); var b3 := btn("작전 포기", "ghost", func() -> void: open_dialog("quit"))   # (asked first, 계속하기 the answer ready: 1.74.0)
+	var b2 := btn("무기 편성", "ghost", func() -> void: open_sub("loadout")); var b3 := btn("작전 포기", "ghost", func() -> void: open_dialog("quit")); pa_guns = b2; pa_quit = b3   # (asked first, 계속하기 the answer ready: 1.74.0)
 	for i in 4: s[2].add_child([b, bm, b2, b3][i]); s[2].move_child([b, bm, b2, b3][i], i)
 
+var pa_guns: Button; var pa_quit: Button
+var war_line: Callable   # stage 8's war in a line (WarUi.summary)
 func render_pause() -> void:
-	clear(pa_body); pa_body.add_child(lbl("일시정지", f_title, 48, INK))
+	clear(pa_body); pa_body.add_child(lbl("일시정지", f_title, 48, INK)); var war := game.stage == Store.ST_KOREA
+	pa_guns.visible = not war; pa_quit.text = "전쟁 끝내기" if war else "작전 포기"
+	if game.stage == Store.ST_KOREA:   # (stage 8: the war as it stands)
+		if war_line.is_valid(): pa_body.add_child(lbl(war_line.call(), f_bold, 14, INK, true))
+		if not is_touch: pa_body.add_child(lbl(WarUi.KEYS, f_body, 13, STEEL, true))
+		korea_ui.pause_row(pa_body); _settings_rows(pa_body, false); return
 	if pa_note_text != "": pa_body.add_child(lbl(pa_note_text, f_body, 13, SODIUM, true))
-	pa_body.add_child(lbl((game.tm.summary() + " · 처치 %d" % game.kills if game.tm != null else (game.rm.mode.pause_line() + " · 처치 %d" % game.kills if game.team_rm() != null else ((game.rm.mode.pause_line() + " · ") if game.lone() else "") + "%s %d / %d" % [Game.felled(game.stage), game.kills, game.goal])) + " · 가방 %s" % Store.won(Store.save.money), f_mono, 13, INK, true))
+	pa_body.add_child(lbl((game.tm.summary() + " · 처치 %d" % game.kills if game.tm != null else (game.rm.mode.pause_line() + " · 처치 %d" % game.kills if game.team_rm() != null else ((game.rm.mode.pause_line() + " · ") if game.lone() else "") + "처치 %d / %d" % [game.kills, game.goal])) + " · 가방 %s" % Store.won(Store.save.money), f_mono, 13, INK, true))
 	korea_ui.pause_row(pa_body)   # (stage 8's roster, (다음 버전))
 	if not guns.none: _gun_order(pa_body, render_pause)
 	_settings_rows(pa_body, false)
@@ -3438,7 +3448,6 @@ func show_result(kind: String) -> void:
 		var rd: ModeRaid = game.rm.mode
 		(ov.kills as Label).text = "파티 %d · 쓰러짐 %d%s" % [rd.score("us"), rd.deaths, (" · 등급 " + rd.rank) if rd.rank != "" else ""]
 	(ov.earn as Label).add_theme_color_override("font_color", ALARM if (not clear_ and st.earned > 0) else INK)
-	((ov.kills as Label).get_parent().get_child(0) as Label).text = Game.felled(game.stage)   # (stage 8: 탈락)
 	(ov.acc as Label).text = "%d%%" % (roundi(100.0 * st.hits / st.shots) if st.shots > 0 else 0); (ov.time as Label).text = Store.fmt_time(st.time)
 	# 1.74.0 (the skill's 6 and 9c): the numbers count up from nothing and land with a pop, a tick as they go; a time beaten has
 	# its own sound as they land; a fall says what to try next (fail_tip). (A clear's three stars, 1.74.0, are gone: the owner had
@@ -3493,7 +3502,7 @@ const GIANT_TIP := {"zombie": "물리면 5초 안에 해독약을 써야 합니�
 	"car": "거인이 차를 집어 들면 바닥에 붉은 원이 나타납니다 · 원 밖으로 달리세요",
 	"ring": "내리친 자리에서 물결이 퍼져 나옵니다 · 발밑에 닿기 직전에 뛰어넘으세요",
 	"stomp": "거인의 발밑에는 오래 머물지 마세요 · 발을 들면 그 자리를 벗어나세요"}
-const STAGE_TIP := {25: "병사들은 총소리를 들으면 몰려옵니다 · 엄폐물 뒤에서 한 무리씩 상대하세요",
+const STAGE_TIP := {25: "V 키를 누르면 카메라가 볼만한 장면을 스스로 찾아갑니다",
 	22: "거인이 좀비를 움켜쥐면 그 손이나 입을 쏘아 떨어뜨리세요 · 먹은 만큼 체력이 돌아옵니다",
 	21: "양쪽 초소에서는 벽 바로 밑이 보입니다 · 높이 쌓인 곳부터 아래쪽을 쏘아 무너뜨리세요", 1: "총소리를 들으면 조직원들이 몰려옵니다 · 엄폐물 뒤에서 장전하고, 한자리에 오래 서 있지 마세요",
 	6: "헬멧은 머리를 한 번 맞히면 벗겨집니다 · 벗겨진 머리를 다시 노리세요",

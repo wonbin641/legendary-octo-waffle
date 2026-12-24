@@ -417,7 +417,7 @@ func heat_bar(ci, s: Vector2, touch: bool, guns: Guns, t: float) -> void:
 ## the stage, kills and bag; the kill bar; then the safari's or the lab's clock, the bleeding and the boss, stacked under it
 func _topbox(ci, s: Vector2, c: Vector2, g: Game, f_mono: Font, f_bold: Font, f_title: Font, touch := false) -> float:
 	var done := g.kills + g.calm
-	var cells := [["스테이지", Store.STAGE_TAG[g.stage], SODIUM], [Game.felled(g.stage), "%d / %d" % [done, g.goal], INK], ["가방", Store.won(Store.save.money), INK]]
+	var cells := [["스테이지", Store.STAGE_TAG[g.stage], SODIUM], ["처치", "%d / %d" % [done, g.goal], INK], ["가방", Store.won(Store.save.money), INK]]
 	var big: Colossus = g.boss.big if g.boss != null else null
 	if big != null: cells[1] = ["거인에게 붙은 머리" if not touch else "붙은 머리", "%d / %d" % [big.left, ColossusArt.HEADS], INK]   # (2-2: one to kill, and he is under the box: how much of the pack is left on him instead)
 	if touch: cells.remove_at(0)   # (a touch screen, 1.65.0: the stage is on the banner and the pause; the box narrower)

@@ -11,15 +11,27 @@ extends RefCounted
 ##   lines   [what they say on seeing you, what they say when out]
 ## The order is the browser's; the first is the boss, 훈련대장 강태산 대령.
 
+## The North's hundred (data/soldiers_north.json, all made up too): the same, but no MBTI, kit or lines, and a story of a sentence or two.
+## In stage 8's war each of the two hundred leads a unit (War); before it, for a while, the South's were shot at one by one.
+
 const FILE := "res://data/soldiers.json"
+const FILE_N := "res://data/soldiers_north.json"
 static var _all: Array[Dictionary] = []
+static var _north: Array[Dictionary] = []
 
 ## the hundred, read once; [] (and an error in the log) if the file can't be read. Not to be changed: everyone gets the same ones
 static func all() -> Array[Dictionary]:
-	if _all.is_empty():
-		var j = JSON.parse_string(FileAccess.get_file_as_string(FILE))
-		if not j is Array: push_error("can't read " + FILE); return _all
-		for d: Dictionary in j:
-			d.age = int(d.age)   # (JSON has no whole numbers)
-			_all.push_back(d)
+	if _all.is_empty(): _all = _read(FILE)
 	return _all
+static func north() -> Array[Dictionary]:
+	if _north.is_empty(): _north = _read(FILE_N)
+	return _north
+## side 0 the South's, 1 the North's
+static func of(side: int) -> Array[Dictionary]: return north() if side else all()
+static func _read(file: String) -> Array[Dictionary]:
+	var o: Array[Dictionary] = []; var j = JSON.parse_string(FileAccess.get_file_as_string(file))
+	if not j is Array: push_error("can't read " + file); return o
+	for d: Dictionary in j:
+		d.age = int(d.age)   # (JSON has no whole numbers)
+		o.push_back(d)
+	return o

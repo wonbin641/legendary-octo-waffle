@@ -140,6 +140,7 @@ func _ready() -> void:
 	ui.do_menu = to_menu; ui.do_title = to_title; ui.do_again = func(stage: int) -> void:
 		state = "brief"; ui.in_stage = false; ui.open_brief(stage)
 	ui.on_settings = apply_settings; ui.do_map = open_map; ui.do_map_close = close_map; ui.do_altar_close = close_altar
+	war_ui = WarUi.new(); war_ui.ui = ui; war_ui.m = self; ui.war_line = war_ui.summary; hud.get_parent().add_child(war_ui)
 	hud.get_parent().add_child(ui); ui.build(); ui.tac.cam = cam
 	Cloud.idle = func() -> bool: return state == "menu" and (ui.cur == "menu" or ui.cur == "title" or ui.cur == "account" or ui.cur == "settings")   # (the account's newer progress comes down only here)
 	get_viewport().size_changed.connect(_on_resize); _on_resize()
@@ -778,7 +779,7 @@ func _reload_face(c: Vector2, r: float, name: String) -> void:
 func _set_state(s: String) -> void:
 	state = s
 	if s != "playing": _pad_let_go(); LivingFx.hush()   # (out of the fight: nothing the pad held stays held, 1.71.0; the living room's humming toys quiet, 1.90.0)
-	hud.visible = s == "playing" or s == "down" or s == "ask"; touch_ui.visible = s == "playing" and look_mode == "touch"   # (fallen: the screen as it was, the touch controls gone, as there. The continue's count: the HUD stepped back, the count alone over the dimmed world, and slid in again with a coin, 1.80.0)
+	hud.visible = s == "playing" or s == "down" or s == "ask"; touch_ui.visible = s == "playing" and look_mode == "touch"; war_ui_show(s)   # (fallen: the screen as it was, the touch controls gone, as there. The continue's count: the HUD stepped back, the count alone over the dimmed world, and slid in again with a coin, 1.80.0)
 	if s != "playing" and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	joy = Vector2.ZERO; joy_id = -1; look_id = -1; fire_id = -1; pad_sprint = false
 	set_meta("jump_id", -1); set_meta("down_id", -1); set_meta("alt_id", -1); btn_down.clear()   # (the jump and down buttons let go too: a finger lifted meanwhile never reaches them)
@@ -791,6 +792,8 @@ func _set_state(s: String) -> void:
 	if laser != null and s != "playing" and s != "paused": laser.visible = false; laser_body.visible = false; beam_dot.visible = false   # (the laser rifle's beam is drawn only as you fight: not left hanging where it was)
 	if s != "menu": cam_k = 1.0   # (back from a fight or a scene: the menu's camera is where it goes, at once)
 
+func war_ui_show(s: String) -> void: if war_ui != null: war_ui.visible = s == "war"
+
 ## the 메인메뉴 (the stage board), or with "title" the 초기화면 (1.68.0): out of whatever was on
 func to_menu(screen := "menu") -> void:
 	cut.end_film()   # (5-2's film left in the middle: its lights off the stage's before another is built)
@@ -798,6 +801,7 @@ func to_menu(screen := "menu") -> void:
 	if game.cont_on: game.give_up()   # (left from the continue screen, the error card's 메인 메뉴로: the fall stands, what the stage gave goes, 1.80.0)
 	ui.hide_cont(); _rise_t = 0.0
 	if not game.ended and game.stats.time > 0.0: game.forfeit()
+	if war_ui != null and war_ui.war != null: war_ui.leave(); world.relight({}); WarTown.mat().set_shader_parameter("night", 0.0)
 	game.return_rentals(); Store.money_lock = null; Store.ivory_lock = null; Store.own_lock = null
 	if Store.align(): Store.persist(); apply_settings()   # (a mode the account brought while a stage was on: its progress now, 1.70.0)
 	enemies.clear(); proj.clear(); loot.clear(); fx.clear(); player.jet_end()
@@ -827,13 +831,24 @@ func enter_play(intro := false) -> void:
 	if cu_light != null: cu_light.visible = false
 	guns.look_mode = look_mode; apply_settings(); hudd.reset(); reward.stop(); ui.in_stage = true
 	if world.ship != null: world.ship.on_cut = _boss_cut
-	if intro and world.toy == null and world.wood == null and world.plain == null and world.road == null and world.altar == null and world.rampart == null and world.ruins == null and world.korea == null:   # (the toy room has its own way in: you come down under a parachute; stage 6 begins where you stand)
+	if world.korea != null: _go_war(); return   # (stage 8: a war to watch and film, nobody's fight: (다음 버전))
+	if intro and world.toy == null and world.wood == null and world.plain == null and world.road == null and world.altar == null and world.rampart == null and world.ruins == null:   # (the toy room has its own way in: you come down under a parachute; stage 6 begins where you stand)
 		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_intro(game.stage, _go_play)
-	elif intro and (world.road != null or (world.altar != null and game.team_rm() == null) or world.rampart != null or world.ruins != null or world.korea != null):   # (6-A, 6-B on your own, 2-1's wall, 2-2's city and 8's map: a look over the place first)
-		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_tour(game.stage, cut.road_shots() if world.road != null else (cut.wall_shots() if world.rampart != null else (cut.ruins_shots() if world.ruins != null else (cut.korea_shots() if world.korea != null else cut.caldera_shots()))), _go_play)
+	elif intro and (world.road != null or (world.altar != null and game.team_rm() == null) or world.rampart != null or world.ruins != null):   # (6-A, 6-B on your own, 2-1's wall and 2-2's city: a look over the place first)
+		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_tour(game.stage, cut.road_shots() if world.road != null else (cut.wall_shots() if world.rampart != null else (cut.ruins_shots() if world.ruins != null else cut.caldera_shots())), _go_play)
 	elif intro and world.toy is ToyBathroom and game.tm == null:   # (1.102.0, the owner's: 5-2 on your own opens with the giant of lightning's film)
 		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_giant(_go_play)
 	else: _go_play()
+
+## stage 8 ((다음 버전), the owner's): the war, and the director's desk over it (WarUi). A state of its own, "war": none of the fight's
+## things go on in it (no HUD, no guns, no coins, no record), and the pause and its screens come back to it
+var war_ui: WarUi
+func _go_war() -> void:
+	_set_state("war"); war_ui.enter(world.korea.war)
+func _war_step(dt: float) -> void:
+	time += dt; var w := war_ui.wc; w.steady = calm_ui; war_ui.step(dt)
+	cam.transform = w.xform(); cam.fov = w.fov; Snd.listener = cam.global_position; Snd.listener_yaw = w.yaw; world.update_world(dt, time, w.focus.x, w.focus.z)
+func warring() -> bool: return ui != null and ui.in_stage and world.korea != null and war_ui != null and war_ui.war != null
 
 ## the fight starts (after the opening scene, or at once)
 func _go_play() -> void:
@@ -1031,18 +1046,18 @@ static func god_off() -> void:
 	Store.settings.god = false; Store.persist_settings()
 
 func pause_game(msg := "") -> void:
-	if state != "playing": return
+	if state != "playing" and state != "war": return
 	_set_state("paused"); ui.pa_note_text = msg; ui.back_stack.clear(); ui.show_screen("pause")
 
 ## the tactical map over the paused fight: from play (M, the touch map button) it goes back to play, from the pause back to the pause
 var map_from := ""
 func open_map(from: String) -> void:
-	if from == "play" and state != "playing": return
+	if from == "play" and state != "playing" and state != "war": return
 	if from == "pause" and state != "paused": return
 	map_from = from; guns.trigger = false
 	if hudd.hint_at == "map": hudd.hint_t = 0.0   # (the map found: its hint is done)
 	mark_seen("map")   # (...and not shown again at a stage's start, 1.74.0)
-	if state == "playing": _set_state("paused")
+	if state == "playing" or state == "war": _set_state("paused")
 	ui.back_stack.clear(); ui.open_map(look_mode == "touch")
 
 ## the rune altar, over the paused fight (a realm battle's preparation only)
@@ -1051,12 +1066,12 @@ func open_altar() -> void:
 	if not game.rm.mode.altar_ok(): hint(game.rm.mode.altar_why(), 1.6); return
 	guns.trigger = false; _set_state("paused"); ui.back_stack.clear(); ui.open_altar()
 
-## stage 8's roster over the paused fight, on the soldier in the sights ((다음 버전), KoreaUi); nobody in them: how to do it
+## stage 8's roster over the paused war, on whoever leads the unit nearest the middle of the picture ((다음 버전), KoreaUi)
 func open_roster() -> void:
-	if state != "playing": return
-	var i := ui.korea_ui.aimed(cam)
-	if i < 0: hint("병사를 조준하고 누르면 그 병사의 이야기가 나옵니다", 1.6); return
-	guns.trigger = false; _set_state("paused"); ui.back_stack.clear(); ui.korea_ui.at = i; ui.show_screen(KoreaUi.KEY)
+	if state != "war": return
+	var u: War.Unit = war_ui.wc.aimed(); _set_state("paused"); ui.back_stack.clear()
+	if u != null and u.who < 100: ui.korea_ui.side = u.side; ui.korea_ui.at = u.who
+	ui.show_screen(KoreaUi.KEY)
 
 func close_altar() -> void:
 	if ui.cur != "altar": return
@@ -1070,6 +1085,7 @@ func close_map() -> void:
 
 func resume_game() -> void:
 	if state != "paused": return
+	if warring(): ui.back_stack.clear(); ui.show_screen(""); apply_settings(); _set_state("war"); return
 	ui.back_stack.clear(); ui.show_screen(""); apply_settings(); _set_state("playing"); request_lock(); hudd.slide_in()   # (the HUD back in from its edges, as at the start: 1.74.0)
 
 func request_lock() -> void:
@@ -1098,6 +1114,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	if state == "cutscene":
 		if (e is InputEventKey and e.pressed and not e.echo and e.physical_keycode in [KEY_SPACE, KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_E]) or (e is InputEventMouseButton and e.pressed) or (e is InputEventScreenTouch and e.pressed): cut.press()
 		return
+	if state == "war": war_ui.input(e); return
 	if state == "ask":   # (4-3's question: 1 or Y let it go, 2 or N finish it; the buttons take the mouse and a finger)
 		if e is InputEventKey and e.pressed and not e.echo:
 			if e.physical_keycode in [KEY_1, KEY_KP_1, KEY_Y]: _answer(true)
@@ -1228,7 +1245,6 @@ func press_key(k: int) -> void:
 		elif k == KEY_X and enemies.turret != null: enemies.turret.press()   # (stages 1 to 5: 거대 룬 포탑, once yours, 1.102.0; a pad's right stick pressed too)
 		if k == KEY_T and guns.throws.on: guns.throw_start(Throws.SODA)   # (stage 5: the soda can)
 		elif k == KEY_T and enemies.pal != null: game.pal_toggle()   # (stages 1 to 4: 응애's mind, 협동 or 자율, 1.85.0; a pad's D-pad left too)
-		elif k == KEY_T and game.stage == Store.ST_KOREA: open_roster()   # (stage 8: who the soldier in the sights is, (다음 버전); a pad's D-pad left too)
 		if k == KEY_Z and guns.throws.on: guns.throw_start(Throws.CHALK)   # (...and the chalk eraser)
 		if k >= KEY_1 and k <= KEY_9: guns.switch_slot(k - KEY_1)
 		if k == KEY_ESCAPE or k == KEY_P: pause_game()
@@ -1268,6 +1284,7 @@ func _pad_input(e: InputEvent) -> void:
 	if not e.pressed: return   # (what is held, A up and B down in a jetpack's flight, is read with the keys)
 	_pad_turn(true)
 	match state:
+		"war": war_ui.pad(b)
 		"cutscene":
 			if b in [JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_START]: cut.press()
 		"cont":   # (the continue screen, 1.80.0: A or START a coin, B 포기)
@@ -1608,7 +1625,7 @@ func _process(delta: float) -> void:
 	var cpu0 := Time.get_ticks_usec()   # (the frame's own work, as the browser game's readout counts it)
 	_errors_check()
 	Music.update(minf(delta, 0.1), music_ctx(minf(delta, 0.1)))
-	if not is_touch and state == "playing": world.govern(delta)   # (the browser game's ladder runs while you play)
+	if not is_touch and (state == "playing" or state == "war"): world.govern(delta)   # (the browser game's ladder runs while you play)
 	enemies.esh = Enemies.ESH[world.gfx_level]; enemies.gfx = world.gfx_level - world.gfx_under   # (how far enemies still cast the moon's shadow, by the quality level; and the level itself)
 	var dt := minf(delta, 0.05)
 	if state == "playing":
@@ -1627,6 +1644,8 @@ func _process(delta: float) -> void:
 			if touch_ui.visible: touch_ui.queue_redraw()   # the pills come and go with what is happening
 	elif state == "cutscene":
 		_cut_step(dt)
+	elif state == "war":
+		if not hold: _war_step(dt)
 	elif state == "ask":
 		_ask_step(dt)
 	elif state == "cont":
@@ -1742,7 +1761,7 @@ static func phone_ratio(dpi: int) -> float: return clampf(dpi / 160.0, 1.0, 4.0)
 static func back_action(st: String, cur: String, has_back: bool) -> String:
 	match st:
 		"cutscene": return "skip"
-		"playing": return "pause"
+		"playing", "war": return "pause"
 		"cont": return "give_up"   # (the continue screen's 포기, as Esc: 1.80.0)
 		"paused":
 			if cur == "map": return "close_map"
@@ -1865,6 +1884,7 @@ func command(line: String) -> Dictionary:
 				if state == "playing":
 					tick(1.0 / 30.0)
 					if v3.k > 0.0: _pose_you(1.0 / 30.0)   # (from behind: the hero walks along)
+				elif state == "war": _war_step(1.0 / 30.0)
 				elif state == "cutscene": _cut_step(1.0 / 30.0); cut.tick_fade(1.0 / 30.0)
 		"killall":   # every enemy but the boss (or the boss too with 'boss')
 			for e in enemies.list.duplicate():

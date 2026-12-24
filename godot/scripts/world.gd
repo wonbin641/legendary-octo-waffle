@@ -75,8 +75,8 @@ const STAGE_STYLE := {
 		"water": [[0.012, 0.028, 0.052], [0.75, 0.58, 0.35]], "cone": 0.10, "pool": 0.75, "rough": 0.93, "stars": 0.82,
 		"post": {"threshold": 0.68, "knee": 0.18, "strength": 0.62, "vig": 0.52, "sat": 1.12, "split": 1.0, "curve": 0.18}, "ao": [0.92, 1.4, 48.0, 50.0, 0.85]},
 	# stage 8 ((다음 버전), the owner's: the map of Korea, Korea): noon of a clear day, a thin blue haze far out over the sea
-	25: {"day": true, "korea": true, "fog": [0.56, 0.70, 0.80], "density": 0.0036, "zenith": [0.13, 0.32, 0.62], "glow": [0.10, 0.10, 0.08], "hemi": ["d2e2f2", "8a8a68", 0.85], "moon": ["fff1da", 1.05], "exposure": 0.9,
-		"lamp": ["ffffff", 0.0], "seed": 815, "sunOff": [-36, 58, 26], "crates": 40},
+	25: {"day": true, "korea": true, "fog": [0.56, 0.70, 0.80], "density": 0.0036, "zenith": [0.10, 0.27, 0.60], "glow": [0.0, 0.0, 0.0], "hemi": ["d2e2f2", "8a8a68", 0.85], "moon": ["fff1da", 1.05], "exposure": 0.9,
+		"lamp": ["ffffff", 0.0], "seed": 815, "sunOff": [-36, 58, 26], "crates": 40, "shadowFar": 260.0, "meet": true},
 	# the village: deep blue night, a big moon, fires flickering orange
 	2: {"fog": [0.018, 0.024, 0.04], "density": 0.019, "zenith": [0.004, 0.007, 0.02], "glow": [0.07, 0.03, 0.008], "hemi": ["4c5c86", "1a1914", 0.42], "moon": ["c4d6ff", 0.62], "lamp": ["ff7a30", 2.6],
 		"seed": 23, "crates": 46, "fire": true, "sunOff": [-40, 49, -49]},
@@ -564,6 +564,7 @@ static func forget_textures(keep: String) -> void:
 func dispose() -> void:
 	if group: group.queue_free(); group = null
 	if rampart != null: rampart.horde = null   # (the wall and the horde before it held each other in memory for good: 1.103.0)
+	if korea != null and korea.war != null: korea.war.close()   # (stage 8's units and aeroplanes hold one another, (다음 버전))
 	Phys.clear(); crates.clear(); lamps.clear(); _air.clear(); blink = _backdrop_blink.duplicate(); crate_mm = null; crate_mmi = null; crate_xf = []; _crate_dirty = false; toy = null; LivingFx.cur = null; wood = null; plain = null; road = null; altar = null; village = null; rampart = null; ruins = null; korea = null; lab = null; safari = null; ship = null; fire_mats.clear()
 
 ## the stage's fog, its colour as shown (`fogc`) and its density: the fog layer over everything solid, Godot's own for what is
@@ -596,30 +597,16 @@ func thin_air(k: float, far := 0.0) -> void:
 	_thin = k; _set_fog(Vector3(style.fog[0], style.fog[1], style.fog[2]), float(style.density) * k)
 	if _ultra_on and ultra: ultra.water.set_shader_parameter("fog_density", float(style.density) * k)   # (the docks' sea has its own)
 
-func build_stage(stage: int) -> void:
-	dispose(); built = stage; hooks.clear()
-	var key := Store.map_of(stage)
-	var S: Dictionary = BROWSER_DOCKS[key] if browser_docks and BROWSER_DOCKS.has(key) else STAGE_STYLE[key]; style = S   # (4-2 and 4-3: 4-1's ship)
-	forget_textures(stage_kind(stage))
-	var U: bool = S.get("ultra", false); _ultra_on = U   # (1.82.0: stage 1 as the owner's file draws it, YardUltra; 1-1 and 1-2 too since 1.83.0)
-	var snow := YardUltra.snowy(S)   # (its mood: stage 1's snowy night, or 1-1's and 1-2's plain night, 1.85.0)
-	if snow and U and prints == null: prints = BootPrints.new(); add_child(prints)
-	if prints != null: prints.reset(snow and U)   # (1.85.0) stage 1's boot prints: none left from before, and none off its snow
-	RenderingServer.global_shader_parameter_set("yard_fog_shown", 1.0 if U else 0.0)   # see-through things fogged as three.js does (Gfx.sh_show_fog)
-	if U and ultra == null: ultra = YardUltra.new(self)
-	if ultra: ultra.root.visible = U
-	if grade: grade.tune(S)
-	var R := Rng.new(S.seed)
-	var G := Node3D.new(); G.name = "Stage"; add_child(G); group = G
+## the stage's light and air (a stage built, or lit again: relight)
+func _light(S: Dictionary, U: bool) -> void:
 	# light and air, as the browser game sets them for the stage
 	var e: float = S.get("exposure", 1.15); var fogc := Vector3(S.fog[0], S.fog[1], S.fog[2])
 	env.tonemap_exposure = Gfx.exposure(e); env.tonemap_white = Gfx.TONE_WHITE; Fx.exposure = e
-	sky_mat.set_shader_parameter("horizon", fogc)
+	sky_mat.set_shader_parameter("horizon", Gfx.scene_for(fogc, e) if S.get("meet", false) else fogc)   # (stage 8: the sky low down as the haze over the far sea is shown, no seam between them, (다음 버전))
 	sky_mat.set_shader_parameter("zenith", Vector3(S.zenith[0], S.zenith[1], S.zenith[2]))
 	sky_mat.set_shader_parameter("glow", Vector3(S.glow[0], S.glow[1], S.glow[2]))
 	dome.material_override = ultra.sky if U else sky_mat
 	if U: ultra.tune(S)
-	var fog_scene := Gfx.scene_for(fogc, e)   # three.js mixed the fog colour into the finished picture; this scene colour tone maps to it
 	_air_k = 0.0; _thin = 1.0; _set_fog(fogc, float(S.density))
 	var hs := Color(S.hemi[0]); var hg := Color(S.hemi[1]); var hi: float = S.hemi[2]
 	var room: bool = S.get("toy", false)
@@ -641,6 +628,28 @@ func build_stage(stage: int) -> void:
 		fill.light_color = lin(fc); fill.light_energy = S.fill[1]; fill.light_specular = 1.0; fill.look_at_from_position(Vector3(fo[0], fo[1], fo[2]), Vector3.ZERO, Vector3.UP)
 		_shade_set("fill_col", Vector3(fc.r, fc.g, fc.b) * float(S.fill[1])); _shade_set("fill_dir", Vector3(fo[0], fo[1], fo[2]).normalized())
 	else: _shade_set("fill_col", Vector3.ZERO)
+
+## the stage lit otherwise as it stands (stage 8's evening and night, (다음 버전)): what `over` has instead of the stage's own
+func relight(over: Dictionary) -> void:
+	var S: Dictionary = STAGE_STYLE[Store.map_of(built)].duplicate(); S.merge(over, true); style = S; _light(S, false); _shadow_off = S.get("sunOff", [-30, 50, -20]); sun_spr.visible = S.get("day", false)
+
+func build_stage(stage: int) -> void:
+	dispose(); built = stage; hooks.clear()
+	var key := Store.map_of(stage)
+	var S: Dictionary = BROWSER_DOCKS[key] if browser_docks and BROWSER_DOCKS.has(key) else STAGE_STYLE[key]; style = S   # (4-2 and 4-3: 4-1's ship)
+	forget_textures(stage_kind(stage))
+	var U: bool = S.get("ultra", false); _ultra_on = U   # (1.82.0: stage 1 as the owner's file draws it, YardUltra; 1-1 and 1-2 too since 1.83.0)
+	var snow := YardUltra.snowy(S)   # (its mood: stage 1's snowy night, or 1-1's and 1-2's plain night, 1.85.0)
+	if snow and U and prints == null: prints = BootPrints.new(); add_child(prints)
+	if prints != null: prints.reset(snow and U)   # (1.85.0) stage 1's boot prints: none left from before, and none off its snow
+	RenderingServer.global_shader_parameter_set("yard_fog_shown", 1.0 if U else 0.0)   # see-through things fogged as three.js does (Gfx.sh_show_fog)
+	if U and ultra == null: ultra = YardUltra.new(self)
+	if ultra: ultra.root.visible = U
+	if grade: grade.tune(S)
+	var R := Rng.new(S.seed)
+	var G := Node3D.new(); G.name = "Stage"; add_child(G); group = G
+	_light(S, U)
+	var e: float = S.get("exposure", 1.15); var fogc := Vector3(S.fog[0], S.fog[1], S.fog[2]); var fog_scene := Gfx.scene_for(fogc, e); var off: Array = S.get("sunOff", [-30, 50, -20])
 	_shadow_off = off; moon_shadow.place(start.x, start.z, off)
 	if Gfx.fplus:   # Forward+ lights a shadowed moon in the main pass, as three.js does: its own shadow, cast only by what casts there
 		moon.shadow_enabled = true; moon.shadow_caster_mask = 1 << (MoonShadow.CASTER - 1); shadow_layer.visible = false; moon_shadow.render_target_update_mode = SubViewport.UPDATE_DISABLED

@@ -32,9 +32,6 @@ const BURST := {"pistol": [1, 3, 0.32, 9.0, 1.1, 2.3], "deagle": [1, 1, 0.3, 45.
 const JACKETS := ["2b3440", "3d4a33", "4a3b30", "2e2e34", "5a5248", "283a4a", "47302e"]
 const SKIN := ["c99a7a", "a8775a", "e0b895", "7d5a44"]
 const KEEP_PAD := 0.14
-## stage 8's soldiers ((다음 버전)): a man of the yards in field dress, [the cloth, its dark blot, its light one, the trousers]; their skin
-const UNIFORM := [["5a6240", "39412a", "7f7a54", "474e34"], ["616746", "3d4430", "867f5a", "4d5338"], ["535c40", "343b28", "777450", "424a33"]]
-const TROOP_SKIN := ["d9ab86", "c99a7a", "e0b895"]
 const NEAR9 := [-1025, -1024, -1023, -1, 0, 1, 1023, 1024, 1025]   # a 10 m square's key and its eight neighbours'
 const FAR_SHOT := {"deagle": "far_deagle", "smg": "far_smg", "rifle": "far_rifle", "lmg": "far_rifle", "shotgun": "far_shotgun", "sniper": "far_sniper"}
 const ACT_R := {1: 55.0, 6: 55.0, 5: 55.0, 2: 45.0, 3: 95.0, 8: 95.0, 7: 95.0, 4: 55.0, 10: 75.0, 21: 60.0, 22: 60.0, 25: 55.0}   # (21: stage 2-1's, once over the wall: 1.102.0)
@@ -89,7 +86,6 @@ class Foe:
 	var art = null  # stage 3's rhino: its sculpted body (RhinoArt.Rig, 1.98.0), and its zebra (ZebraArt.Rig, 1.99.0) and its lions (LionArt.Rig, 1.103.0); the old pivots above are empty then, turned as ever
 	var was := Vector3.INF; var go := Vector3.ZERO   # an animal: where it was a frame ago, how fast it goes (its blood goes with it: Blood, 1.99.0)
 	var elder := false; var el = null   # stage 1's old man (1.100.0): whether he is one of the 24, and his sculpted body (ElderArt.Rig), or a light-saber man's of 1-2 (SaberArt.Rig, 1.102.0); the old pivots above are empty then, turned as ever
-	var who := {}   # stage 8 ((다음 버전)): which of the hundred soldiers it is (Soldiers.all's own, not to be changed); {} anywhere else
 	## its body has left the stage for good (sunk into the ground, or the next stage begins): it lets go of what holds on to it in turn, or
 	## neither would ever leave the memory (1.103.0; its sculpted body's Rig lets go of it in the same moment: LionArt.Rig.gone)
 	func gone() -> void: cage = {}; mob = null; herd = null
@@ -180,23 +176,17 @@ func _build(e: Foe) -> void:
 			{"o": Vector3(0, 0.95, 0), "r": 0.22, "mult": 0.9, "weak": false, "bomb": false}, {"o": Vector3(0, 0.48, 0), "r": 0.24, "mult": 0.7, "weak": false, "bomb": false}]
 		add_bar(e, BAR_GREEN if zombie else BAR_RED)
 		return
-	var cut := ""   # (what tells one soldier's meshes from another's)
-	var U: Array = []
-	if not e.who.is_empty():   # (stage 8: each looks the same every time, by the name)
-		var h := absi(str(e.who.name).hash()); U = UNIFORM[h % UNIFORM.size()]; body = U[0]; pants = U[3]; skin = TROOP_SKIN[(h / 7) % TROOP_SKIN.size()]; cut = "army" + str(e.who.sex) + ("chief" if e.who == Soldiers.all()[0] else "")
 	var leg := [[0.15, 0.9, 0.17, 0, -0.45, 0, pants], [0.16, 0.09, 0.27, 0, -0.88, 0.05, "161616"]]
-	e.leg_l = _part(e.g, Vector3(-0.11, 0.92, 0), "leg" + (pants if cut != "" else ""), leg); e.leg_r = _part(e.g, Vector3(0.11, 0.92, 0), "leg" + (pants if cut != "" else ""), leg)
+	e.leg_l = _part(e.g, Vector3(-0.11, 0.92, 0), "leg", leg); e.leg_r = _part(e.g, Vector3(0.11, 0.92, 0), "leg", leg)
 	var K := e.K; var up := [[0.44, 0.62, 0.26, 0, 0.36, 0, body], [0.22, 0.25, 0.24, 0, 0.8, 0.01, skin]]
-	if cut != "": up.append_array(_field_dress(U, str(e.who.sex) == "f", cut.ends_with("chief")))
-	elif not zombie: up.push_back([0.24, 0.08, 0.26, 0, 0.94, 0, pants])   # hair (a zombie has none: its eyes are added below)
+	if not zombie: up.push_back([0.24, 0.08, 0.26, 0, 0.94, 0, pants])   # hair (a zombie has none: its eyes are added below)
 	if K.get("vest", false): up.append_array([[0.42, 0.28, 0.07, 0, 0.42, 0.15, "5b4a2c"], [0.07, 0.22, 0.05, -0.13, 0.42, 0.2, "8a3a24"], [0.07, 0.22, 0.05, 0, 0.42, 0.2, "8a3a24"], [0.07, 0.22, 0.05, 0.13, 0.42, 0.2, "8a3a24"], [0.36, 0.02, 0.02, 0, 0.53, 0.21, "d8c040"]])
 	if K.get("tank", false): up.append_array([[0.13, 0.46, 0.13, -0.09, 0.42, -0.21, "8a2a1e"], [0.13, 0.46, 0.13, 0.09, 0.42, -0.21, "8a2a1e"], [0.03, 0.3, 0.03, 0.2, 0.3, -0.12, "2a2a2a"]])
 	if K.get("belt", false):
 		for i in 4: up.push_back([0.07, 0.08, 0.07, -0.15 + i * 0.1, 0.06, 0.15, "3d4430"])
 	if zombie: up.append_array([[0.035, 0.025, 0.01, -0.05, 0.82, 0.13, "fff0a0"], [0.035, 0.025, 0.01, 0.05, 0.82, 0.13, "fff0a0"]])   # pale eyes
-	e.upper = _part(e.g, Vector3(0, 0.92, 0), "up" + body + skin + e.kit + cut, up)
+	e.upper = _part(e.g, Vector3(0, 0.92, 0), "up" + body + skin + e.kit, up)
 	var arm := [[0.12, 0.62, 0.13, 0, -0.29, 0, body], [0.1, 0.1, 0.1, 0, -0.62, 0, skin]]
-	if cut != "": arm.append_array([[0.126, 0.13, 0.136, 0, -0.16, 0, U[1]], [0.126, 0.09, 0.136, 0, -0.42, 0, U[2]]])
 	e.arm_l = _part(e.upper, Vector3(-0.29, 0.6, 0), "arm" + body + skin, arm)
 	var gold: bool = K.get("gold", false)
 	e.arm_r = _part(e.upper, Vector3(0.29, 0.6, 0), "armg" + body + skin + e.kit, arm + ([] if zombie or gold else K.gun))
@@ -209,17 +199,6 @@ func _build(e: Foe) -> void:
 	# the bomb strapped to a bomber's chest: one bullet in it and it goes off
 	if K.get("vest", false): e.parts.insert(1, {"o": Vector3(0, 1.34, 0.18), "r": 0.2, "mult": 1.0, "weak": false, "bomb": true})
 	add_bar(e, BAR_GREEN if zombie else BAR_RED)
-
-## what a soldier of stage 8 wears over a man's trunk, from the waist up: the cloth's blots, a belt and braces, hair (a woman's to
-## the collar) and a field cap; the training colonel's cap is red with a gold badge, as an instructor's
-func _field_dress(U: Array, woman: bool, chief: bool) -> Array:
-	var web := "33362a"; var hair := "1d1815"; var cap: String = "8e2420" if chief else U[3]; var peak: String = "6d1a18" if chief else U[1]
-	var a := [[0.17, 0.13, 0.268, -0.1, 0.55, 0, U[1]], [0.14, 0.1, 0.268, 0.12, 0.42, 0, U[2]], [0.448, 0.1, 0.13, 0, 0.27, -0.03, U[1]], [0.12, 0.09, 0.268, -0.13, 0.36, 0, U[2]],
-		[0.452, 0.06, 0.272, 0, 0.08, 0, web], [0.05, 0.56, 0.276, -0.14, 0.38, 0, web], [0.05, 0.56, 0.276, 0.14, 0.38, 0, web], [0.1, 0.1, 0.05, -0.15, 0.13, 0.15, web], [0.1, 0.1, 0.05, 0.15, 0.13, 0.15, web],
-		[0.236, 0.07, 0.2, 0, 0.88, -0.03, hair], [0.25, 0.09, 0.27, 0, 0.955, 0.005, cap], [0.21, 0.02, 0.11, 0, 0.92, 0.18, peak]]
-	if woman: a.push_back([0.24, 0.2, 0.08, 0, 0.78, -0.12, hair])
-	if chief: a.append_array([[0.06, 0.05, 0.02, 0, 0.965, 0.142, "e2bb4a"], [0.09, 0.03, 0.02, 0.13, 0.6, 0.142, "e2bb4a"]])
-	return a
 
 ## the health bars' colours (HpBar): red, a zombie's green, an animal's amber (and a zombie's while it lies counting down)
 const BAR_RED := Color("ff5260"); const BAR_GREEN := Color("9be88f"); const BAR_AMBER := Color("f2a33a")
@@ -244,7 +223,7 @@ func spawn(type: String, x: float, z: float, opts := {}) -> Foe:
 	elif tk: toys.build(e, type, opts)
 	elif fk: folk.build(e, type, opts)
 	elif type == "giant": e.big = Colossus.new(); colossus = e.big; colossus.build(self, e)
-	else: e.elder = opts.get("elder", false); e.who = opts.get("who", {}); _build(e)
+	else: e.elder = opts.get("elder", false); _build(e)
 	e.g.tree_exiting.connect(e.gone)
 	if opts.get("helmet", false):   # a full-face motorcycle helmet: the first shot to the head knocks it off
 		e.helmet = true; e.helmet_node = _helmet(); e.upper.add_child(e.helmet_node)

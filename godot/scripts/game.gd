@@ -24,7 +24,7 @@ const STAGES := {
 	4: {"name": "우주선 복도", "enemy": "robot", "goal": 100, "unit": "대", "label": "로봇", "intro": "에어록에서 북쪽으로 곧게 가다 오른쪽으로 꺾이는 ┌자 복도 · 로봇 100대: CCTV 포탑, 순찰 로봇, 드론 떼, 바리케이드 뒤에 숨은 스파이더 마인 · 상자도 회복 물약도 없습니다 · 복도 끝 운전실 문 앞까지 가면 클리어(경비 로봇 넷이 문을 지킵니다) · 로봇을 모두 처치해도 클리어 · 문 너머 운전실은 4-2"},
 	14: {"name": "운전실", "enemy": "robot", "goal": 16, "unit": "대", "label": "로봇", "intro": "┌자 복도 끝 2층 운전실 · 여왕벌드론과의 결전 · 드론 A 10대가 여왕벌 둘레를 떼 지어 맴돌며 지키고 수컷벌 드론 5마리가 호위 · 창 돌진, 벌집에서 수컷벌 소환, 꿀 마시기 · 문을 열고 들어가면 잠김 · 계단은 문 쪽에서 안쪽으로 올라가고 계단 위에 상자 4개, 2층 회랑에 상자 3개 · 여왕벌을 쓰러뜨리면 호위도 함께 떨어지고 메인홀 열쇠를 얻으며 클리어 · 그때 왼쪽 계단 아래 벽의 문이 열려 메인홀로 가는 통로가 열림"},
 	15: {"name": "메인홀", "enemy": "robot", "goal": 1, "unit": "대", "label": "로봇", "intro": "운전실 왼쪽 계단 아래 문 너머 통로 끝, 유리 천장 너머로 우주가 보이는 메인홀 · 벌 유충에 기생해 벌들을 조종해 온 최종 보스 응애 · 1페이즈: 역피라미드 구덩이 속 거대 로봇(새끼 응애·등 가시 미사일은 총으로 부술 수 있음·다리로 바닥을 내려찍으면 바닥을 따라 퍼지는 충격파는 점프로 넘기) · 체력 30%에 로봇이 중력 유지 장치를 내려찍어 함께 터지며 무중력 · 2페이즈: 비행접시를 탄 응애의 레이저 라이플과 별 탄막(화물과 벽 뒤로 피하기) · 체력이 다하면 맨몸의 응애가 살려 달라고 빕니다"},
-	25: {"name": "대한민국 전도", "enemy": "thug", "goal": 100, "unit": "명", "label": "병사", "intro": "한라산에서 군사분계선까지 · 전국 합동 모의전투 훈련 · 저마다 이름과 이야기를 가진 병사 100명"},   # (stage 8, (다음 버전))
+	25: {"name": "한반도 전쟁", "enemy": "thug", "goal": 0, "unit": "부대", "label": "부대", "intro": "국군과 북한군 200개 부대가 한반도 전체에서 스스로 싸우는 전쟁 시뮬레이션 · 최종장의 시네마틱을 찍는 촬영장"},   # (stage 8, (다음 버전): War; nothing to win)
 }
 const BOSS := {
 	1: {"type": "thug", "name": "조직 두목", "josa": "이", "scale": 1.35, "hp": 1600, "dmgMul": 1.6},
@@ -37,7 +37,6 @@ const BOSS := {
 	5: {"type": "thug", "name": "무장 두목", "josa": "이", "scale": 1.4, "hp": 2600, "dmgMul": 1.0, "kit": "lmg"},
 	10: {"type": "archmage", "name": "대마법사", "josa": "가", "scale": 1.0, "hp": 6500, "dmgMul": 1.0},   # (stood by ElfWood on top of its tower)
 	16: {"type": "inquisitor", "name": "심연의 고문관", "josa": "이", "scale": 1.0, "hp": 8000, "dmgMul": 1.0},   # (stood by Caldera on the north gallery)
-	25: {"type": "thug", "name": "훈련대장 강태산 대령", "josa": "이", "scale": 1.35, "hp": 1600, "dmgMul": 1.6},   # (stage 8, (다음 버전): as strong as 1-1's)
 }
 
 var world: World; var player: Player; var enemies: Enemies; var guns: Guns; var proj: Proj; var loot: Loot; var fx: Fx
@@ -183,7 +182,7 @@ func begin(stage_: int) -> void:
 	if world.ruins != null: world.ruins.player = player; world.ruins.game = self; world.ruins.enemies = enemies; world.ruins.fx = fx
 	if world.safari != null: world.safari.player = player; world.safari.game = self; world.safari.enemies = enemies; world.safari.fx = fx
 	bonus_guns = []; replay = Store.save.best.has(tm.mode.record_key()) if tm != null else (Store.save.best.has(rm.mode.record_key()) if rm != null and not (lone() and stage == Store.ST_ALTAR) else Store.save.cleared.has(stage))   # (a team mode: once won, it pays no more)
-	Store.stage_here = stage; Store.replay_here = replay; Store.god_run = false   # (where 무적 works without developer mode, and whether it was on: 1.51.0)
+	Store.replay_here = replay; Store.god_run = false   # (where 무적 works without developer mode, and whether it was on: 1.51.0)
 	guns.reset(layout()); guns.stage = stage; enemies.stage = stage; enemies.down_hint = false; proj.stage = stage; guns.toy = Store.is_toy(stage)
 	guns.throws.on = Store.is_toy(stage) and (tm == null or tm.key != "freeze"); guns.throws.tm = tm; guns.throws.phone = enemies.phone   # (stage 5's things to throw: not at bedtime, which has its own soda cans)
 	stats = {"shots": 0, "hits": 0, "kills": 0, "heads": 0, "earned": 0, "time": 0.0}
@@ -225,7 +224,7 @@ func begin(stage_: int) -> void:
 		var c = open_spot(Phys.HALF - 6.0, Phys.HALF - 6.0)
 		if c != null: set_drop(c)
 	var B: Dictionary = BOSS.get(stage, {})
-	boss_msg = ("보스 " + B.name + B.josa + (" 10번 우리에 있습니다" if world.lab != null else (" 탑 꼭대기 천문대에 있습니다" if world.wood != null else (" 메인홀에 있습니다" if world.ship != null else (" 북쪽 감시 회랑에서 내려다봅니다" if world.altar != null else (" 네거리에 웅크리고 있습니다" if world.ruins != null else (" 서울에 있습니다" if world.korea != null else " 어딘가에 있습니다")))))) + (" · 다시 하기라 보상은 없습니다" if replay else " · " + Store.won(boss_pay(B)))) if not B.is_empty() else ""
+	boss_msg = ("보스 " + B.name + B.josa + (" 10번 우리에 있습니다" if world.lab != null else (" 탑 꼭대기 천문대에 있습니다" if world.wood != null else (" 메인홀에 있습니다" if world.ship != null else (" 북쪽 감시 회랑에서 내려다봅니다" if world.altar != null else (" 네거리에 웅크리고 있습니다" if world.ruins != null else " 어딘가에 있습니다"))))) + (" · 다시 하기라 보상은 없습니다" if replay else " · " + Store.won(boss_pay(B)))) if not B.is_empty() else ""
 	if B.get("type", "") == "mite": boss_msg = "보스 " + B.name + B.josa + " 메인홀에 있습니다"   # (4-3: what comes of finishing 응애 is not told before, the owner's, 1.41.0)
 	if Store.ship(stage) == "bridge":   # 4-2: the queen bee is what the stage is about (paying as a commander does: ten times a robot)
 		var bee: Dictionary = Robots.ROBOTS.gdrone; boss_msg = str(bee.name) + "이 운전실에 있습니다" + (" · 다시 하기라 보상은 없습니다" if replay else " · " + Store.won(int(bee.get("money", 1000)) * 10 * Store.PAY))
@@ -319,7 +318,7 @@ func populate() -> void:
 		elif (world.wood != null or world.plain != null or world.road != null or world.altar != null) and rm != null: rm.setup()   # (a team battle: the two sides, not the wood's own elves; 6-2's landmarks and you)
 		elif world.rampart != null: world.rampart.populate(put, SR)   # (stage 2-1: the two hundred out in the field)
 		elif world.ruins != null: world.ruins.populate(put, BOSS[stage])   # (stage 2-2: the giant at the crossing, the dead about him)
-		elif world.korea != null: world.korea.populate(put, SR, BOSS[stage])   # (stage 8: the hundred in their home towns)
+		elif world.korea != null: world.korea.muster()   # (stage 8: the two armies, War: nobody here is an enemy of yours)
 		elif world.lab != null: world.lab.populate(put, SR, BOSS[stage])
 		elif world.ship != null: world.ship.populate(put, SR, BOSS.get(stage, {}))
 		elif world.toy != null and tm != null: tm.mode.populate()   # (a team mode: the two sides, not the hundred toys)
@@ -562,9 +561,6 @@ func take_antidote() -> bool:
 	if antidotes >= 5: return false
 	antidotes += 1; Snd.play("pickup_hp"); _say(feed, ["해독약 획득 · %d개" % antidotes, 0]); return true
 
-## what is said of an enemy you bring down: stage 8 is an exercise, its soldiers are out of it, not killed ((다음 버전), the owner's)
-static func felled(st: int) -> String: return "탈락" if st == Store.ST_KOREA else "처치"
-
 func on_kill(e: Enemies.Foe, weak: bool) -> void:
 	if ended or e.extra: return
 	if enemies.turret != null and not e.self_det and not e.no_pay and not e.bee_fall and not bool(e.k.get("by_ally", false)): enemies.turret.felled()   # (yours: your turret's gauge)
@@ -586,8 +582,8 @@ func on_kill(e: Enemies.Foe, weak: bool) -> void:
 		_say(banner, ["상아 획득", "상점에서 " + Store.won(Meta.ivory_price()) + "에 팔 수 있습니다", 2.6])
 	if e.boss:
 		player.punch(-0.7); player.shake = maxf(player.shake, 0.22)   # (its fall a moment of its own: the view zooms in a little and jolts, time running on, 1.74.0)
-		_say(feed, ["보스 " + e.name + " " + felled(stage), pay, true])
-		_say(banner, ["보스 " + felled(stage) + (" · +" + Store.won(pay) if pay > 0 else ""), "보물상자가 떨어졌습니다", 3.0])
+		_say(feed, ["보스 " + e.name + " 처치", pay, true])
+		_say(banner, ["보스 처치" + (" · +" + Store.won(pay) if pay > 0 else ""), "보물상자가 떨어졌습니다", 3.0])
 		var cs := chest_spot(e)
 		loot.chest(cs.x, cs.z, cs.y, "laser" if e.type == "mite" else ""); boss = null   # (응애's: its laser rifle, 1.54.0)
 		if e.kong: enemies.animals.unwarn()
@@ -616,7 +612,6 @@ func on_kill(e: Enemies.Foe, weak: bool) -> void:
 	elif e.bee_fall: pass   # counted in one line above
 	elif e.self_det: _say(feed, ["스파이더 마인이 터졌습니다" if e.type == "mine" else "자폭맨이 터졌습니다", 0, true])
 	elif e.no_pay and e.animal: _say(feed, ["타고 있던 " + str(e.T.name) + ("이" if Animals.batchim(str(e.T.name)) else "가") + " 쓰러졌습니다", 0, true])
-	elif not e.who.is_empty(): _say(feed, [e.name + " " + felled(stage) + (" · 머리 명중" if weak else ""), pay, weak])   # (stage 8: each by name)
 	else: _say(feed, [(str(e.T.name) if (e.animal or e.folk or (e.toy and KitchenFoes.owns(e.type))) else STAGES[stage].label) + (" · 머리 명중" if weak else " 처치"), pay, weak])
 	if world.altar != null and goal > 0:   # (6-B) the rune chains beat faster as the demons fall; at half of them down the lava rises
 		world.altar.pulse = clampf(float(kills) / float(goal), 0.0, 1.0)

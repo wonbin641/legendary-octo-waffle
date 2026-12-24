@@ -82,7 +82,9 @@ static func guns() -> Array:
 static func foes() -> Array:
 	var T: Dictionary = Enemies.ETYPES.thug; var Z: Dictionary = Enemies.ETYPES.zombie; var A: Dictionary = Animals.ANIMALS; var R: Dictionary = Robots.ROBOTS; var KB: Dictionary = Animals.KONG.boss; var KM: Dictionary = Animals.KONG.minion
 	var SG: Dictionary = Safari.GORILLA; var K: Dictionary = Enemies.KITS
-	var B1: Dictionary = Game.BOSS[1]; var B5: Dictionary = Game.BOSS[5]; var B2: Dictionary = Game.BOSS[2]; var B3: Dictionary = Game.BOSS[3]; var B4: Dictionary = Game.BOSS[15]; var B8: Dictionary = Game.BOSS[Store.ST_KOREA]
+	var war := func(t: String, arms: String, what: String) -> Dictionary:
+		var W: Dictionary = War.KIND[t]; return {"st": ["8"], "name": W.name, "hp": n(W.hp), "speed": ms(W.v), "arms": arms, "dmg": ("비행기 한 대" if t == "sam" else "한 번 " + n(W.dmg)) + " · " + n(W.r) + " m · " + n(W.cd) + "초마다", "trait": what, "skill": "없음"}
+	var B1: Dictionary = Game.BOSS[1]; var B5: Dictionary = Game.BOSS[5]; var B2: Dictionary = Game.BOSS[2]; var B3: Dictionary = Game.BOSS[3]; var B4: Dictionary = Game.BOSS[15]
 	var thug := ms(T.speed); var slow := ms(float(T.speed) * 0.9)
 	var LAB := ["3", "3-2"]; var ALL3 := ["3", "3-1", "3-2"]
 	var BLEED := "출혈 (초당 " + num(Animals.BLEED_DPS) + ", 10초, 상처마다 쌓임)"
@@ -285,7 +287,12 @@ static func foes() -> Array:
 			"dmg": "창 " + num(IQ.lance) + " + " + HOT + " · 낙인 " + num(IQ.brand) + " (반경 " + num(IQ.brand_r) + " m, " + num(IQ.brand_fuse) + "초 뒤) · 부채 " + num(IQ.fan_dmg) + " × " + str(int(IQ.fan_n)) + "발 × " + str(int(IQ.fan_waves)) + "번 · 사슬 휘두르기 " + num(IQ.sweep_dmg) + " + 밀쳐냄 + " + HOT,
 			"trait": "보스 · 북쪽 회랑에서 내려다보다가 " + num(IQ.rouse) + " m 안으로 다가가거나 맞거나 용암 조석이 오면 깨어남 · 처치하면 보물상자",
 			"skill": "심판의 창 세 발 (각각 붉은 선 " + num(IQ.lance_aim) + "초) · 낙인 셋 · 임프 소환 (" + str(int(IQ.imps[0])) + "마리씩 " + num(IQ.call[0]) + "초마다; 돈과 처치 수 없음) · " + pct.call(IQ.p2) + ": 첨탑과 회랑의 횃대를 오가며 화염 부채 · " + pct.call(IQ.p3) + ": 용암을 불러 올리고 제단으로 내려와 " + num(IQ.rage) + "배 빨라지고, " + num(IQ.sweep_r) + " m 안이면 사슬 휘두르기", "pay": int(FK.inquisitor.money) * 20}),
-		# stage 8, the joint exercise ((다음 버전)): the hundred by name (Soldiers), 1-1's men in field dress, and the colonel
-		{"st": ["8"], "name": "훈련 병사", "hp": n(T.hp), "speed": thug, "arms": "권총", "dmg": "한 발 9 · 1~3발씩 끊어 쏨", "trait": str(Soldiers.all().size() - 1) + "명 · 저마다 이름과 계급이 있고 고향 둘레와 섬에 서 있음 · 보거나 총소리를 들으면 공격 · 훈련이라 쓰러지면 처치가 아니라 탈락 · 이야기는 병사 명부에", "skill": "없음", "pay": 1000},
-		{"st": ["8"], "boss": 1, "name": B8.name, "hp": n(B8.hp), "speed": slow, "arms": "권총", "dmg": "한 발 " + n(9 * float(B8.dmgMul)) + " · 4발 연사, 쉬는 시간이 짧음", "trait": "보스 · 서울에 있음 · 빨간 교관 모자 · 크고 단단함 · 보물상자", "skill": "4연발 사격", "pay": 20000},
+		# stage 8, the war ((다음 버전)): what fights it is a unit at a time (War.KIND), and in the air (WarAir.KIND)
+		war.call("inf", "소총 · 대전차 로켓", "여섯 명이 한 부대 · 도시를 차지함 · 약해지면 가까운 도시로 물러나 다시 모임"),
+		war.call("tank", "전차포", "세 대가 한 부대 · 도시를 차지함 · 철책을 밀고 지나감"),
+		war.call("spg", "곡사포", "두 대 · 전선 뒤에서 언덕 너머로 쏨"),
+		war.call("mlrs", "로켓 12발", "두 대 · 한꺼번에 쏟아붓고 오래 장전"),
+		war.call("sam", "대공 미사일", "한 대 · 비행기만 쏨"),
+		war.call("tel", "탄도 미사일", "한 대 · 한반도 어디든 닿음 · 핵탄두도 실음"),
+		{"st": ["8"], "name": "비행기", "hp": "2~9발", "speed": ms(WarAir.KIND.an2.v) + " ~ " + ms(WarAir.KIND.kf21.v), "arms": "미사일 · 기관포 · 폭탄", "dmg": "폭탄 6~14개", "trait": "국군 KF-21, F-15K, 폭격기 · 북한군 MiG-29, Su-25, IL-28, AN-2", "skill": "AN-2는 낙하산병을 내리고 폭격기는 핵폭탄을 떨어뜨림"},
 	]

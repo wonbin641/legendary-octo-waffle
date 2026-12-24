@@ -1,48 +1,78 @@
-extends Node3D
-## 스테이지 8의 땅을 눈으로 보는 장면(시험이 아님): 카메라 자리마다 하나씩, 그리고 작전 지도를 한 장에. 짓는 시간과 길 찾기·시야의 시간도 찍는다.
-##   godot --rendering-driver opengl3 --resolution 1280x720 --path godot res://tests/korea_show.tscn -- out=/tmp/korea shots=high,start
-## shots: high start seoul busan jeju mountain fence map (안 주면 모두), troops (병사 여섯과 훈련대장을 한 줄로). 창 없이(--headless) 켜면 그림 없이 시간만 잰다.
-const VIEWS := {"troops": [Vector3(-50, 2.0, -34.6), Vector3(-50, 1.2, -40), 50.0], "high": [Vector3(20, 120, 150), Vector3(-6, 0, 6), 60.0], "start": [], "seoul": [Vector3(-66, 7, -52), Vector3(-42, 2, -76), 65.0], "busan": [Vector3(20, 8, 52), Vector3(30, 1, 28), 65.0],
-	"jeju": [Vector3(-66, 7, 137), Vector3(-62, 1.5, 112), 65.0], "mountain": [Vector3(-12, 6, 34), Vector3(-20, 2.5, 14), 70.0], "fence": [Vector3(-14, 5, -92), Vector3(-24, 1, -108), 70.0]}
-class Sheet extends Control:
-	var tac: TacMap
-	func _draw() -> void: tac.draw(self, size)
+extends Node
+## 스테이지 8의 전쟁을 눈으로 보고 재는 장면(시험이 아님, (다음 버전)). 게임을 통째로 켜서 전쟁을 시작하고, 시키는 대로 하면서 그림을 한 장에 모은다.
+##   godot --rendering-driver vulkan --resolution 960x540 --path godot res://tests/korea_show.tscn -- out=/tmp/war plan=all seed=1 "do=t:20;auto;pic|cam:서울,20,12,0.6;nuke:서울,100,0;t:3;pic"
+## do: |나 ;로 나눈 차례. t:초(전쟁을 그만큼 돌림) auto, film:이름(WarCam의 모드) cam:도시 또는 x/z,떨어진 거리,높이,방향,화각
+##   nuke:도시,kt,공중(0/1) raze:도시 raid:도시,편 shell:도시,편 missile:도시,편 bomb:도시,kt,편(날아오는 핵) light:noon/dusk/night frame:0~2 page:strike/cam/scene tool:이름
+##   pause map roster brief menu key:키 이름 say(지금 어떤지 찍음) pic(그림)
+## 창 없이(--headless) 켜면 pic은 건너뛴다. sim=초: 20초마다 어떤지 찍으며 끝까지.
+var asked := false; var main; var pics: Array[Image] = []; var A := {"out": "user://war", "plan": "all", "seed": "1", "do": "", "sim": "0", "w": "960"}
 func _ready() -> void:
-	var A := {"out": "user://korea", "shots": "high,start,seoul,busan,jeju,mountain,fence,map"}
-	for q in OS.get_cmdline_user_args():
-		var k := q.split("="); if k.size() == 2: A[k[0]] = k[1]
-	var t0 := Time.get_ticks_msec(); Korea.survey(); var t1 := Time.get_ticks_msec()
-	var w := World.new(); add_child(w); var cam := Camera3D.new(); cam.far = World.FAR; add_child(cam); cam.make_current()
-	for l: int in [MoonShadow.ENCODE, AoView.LAYER, Gfx.STAND_IN]: cam.set_cull_mask_value(l, false)   # (as the game's camera)
-	var pics: Array[Image] = []; var fxn := Fx.new(); add_child(fxn); w.fx = fxn
-	var pl := Player.new(); var en := Enemies.new(); add_child(en); var pr := Proj.new(); add_child(pr); en.player = pl; en.proj = pr; en.cam = cam; en.fx = fxn; pr.player = pl; pr.world = w; pr.enemies = en; pr.fx = fxn
-	var g := Guns.new(); g.player = pl; g.cam = cam; g.world = w; g.enemies = en; g.proj = pr; g.fx = fxn; var lt := Loot.new(); add_child(lt); lt.player = pl
-	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn
-	var t2 := Time.get_ticks_msec(); gm.begin(Store.ST_KOREA); var t3 := Time.get_ticks_msec(); w.build_stage(Store.ST_KOREA); var t4 := Time.get_ticks_msec(); gm.begin(Store.ST_KOREA)
-	print("survey %d ms, begin %d ms, land built again %d ms; land boxes %d, all boxes %d, levels %d, blocks %d, crates %d, soldiers %d" % [t1 - t0, t3 - t2, t4 - t3, w.korea.terrain_n, Phys.colliders.size(), Array(Korea.LEVEL).max(), w.korea.buildings.size(), w.crates.size(), en.list.size()])
-	var u0 := Time.get_ticks_usec(); Phys.update_flow(pl.pos.x, pl.pos.z); var u1 := Time.get_ticks_usec(); var seen := 0; var n := 0; var u2 := Time.get_ticks_usec()
-	for e in en.list:
-		for f in en.list:
-			if n < 1000 and e != f and e.pos.distance_to(f.pos) < 55.0: n += 1; seen += 1 if Phys.line_of_sight(e.pos + Vector3(0, 1.6, 0), f.pos + Vector3(0, 1.4, 0)) else 0
-	var u3 := Time.get_ticks_usec(); var p := pl.pos
-	for i in 1000: var e: Enemies.Foe = en.list[i % 100]; Phys.move_xz(e.pos, 0.05, 0.05, e.R, e.H, 0.45); Phys.ground_at(e.pos.x, e.pos.y, e.pos.z, e.R)
-	var u4 := Time.get_ticks_usec(); print("flow %.1f ms; a look %.3f ms (%d of %d see each other); a step %.3f ms" % [(u1 - u0) / 1000.0, (u3 - u2) / 1000.0 / n, seen, n, (u4 - u3) / 1e6])
-	if DisplayServer.get_name() == "headless": get_tree().quit(); return
-	for s: String in str(A.shots).split(","):
-		if s == "map":
-			var ui := Sheet.new(); ui.tac = TacMap.new(); ui.tac.game = gm; ui.tac.f_mono = load("res://fonts/ibmplexmono_IBMPlexMono-SemiBold.ttf"); ui.tac.f_bold = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-Bold.ttf"); ui.tac.setup(Store.ST_KOREA); ui.size = get_viewport().get_visible_rect().size; add_child(ui)
-		else:
-			var v: Array = VIEWS[s] if s != "start" else [p + Vector3(0, Player.EYE, 0), p + Vector3(0, Player.EYE - 0.4, -10), 75.0]
-			cam.fov = v[2]; cam.look_at_from_position(v[0], v[1]); pl.pos = Vector3(v[0].x, 0, v[0].z)
-			if s == "troops":   # (the first six, four men and two women, and the colonel, side by side facing you)
-				var row: Array = en.list.filter(func(q): return q.who.sex == "m").slice(0, 5) + en.list.filter(func(q): return q.who.sex == "f").slice(0, 2)
-				for i in row.size(): row[i].pos = Vector3(-53.0 + i * 1.0, Korea.top(-53.0 + i, -40.0), -40.0); row[i].yaw = 0.35 * (i - 3); row[i].g.rotation.y = row[i].yaw
-			for e in en.list: e.g.visible = true; e.g.position = e.pos
-			w.update_world(0.016, 1.0, v[0].x + (v[1].x - v[0].x) * 0.5, v[0].z + (v[1].z - v[0].z) * 0.5)
-		w.ao.follow(cam, get_viewport().get_visible_rect().size)
-		for i in 4: await RenderingServer.frame_post_draw
-		var im := get_viewport().get_texture().get_image(); im.resize(960, 960 * im.get_height() / im.get_width(), Image.INTERPOLATE_LANCZOS); pics.push_back(im)
-	var pw := pics[0].get_width(); var ph := pics[0].get_height(); var sheet := Image.create(pw * mini(2, pics.size()), ph * ((pics.size() + 1) / 2), false, pics[0].get_format())
-	for i in pics.size(): sheet.blit_rect(pics[i], Rect2i(0, 0, pw, ph), Vector2i((i % 2) * pw, (i / 2) * ph))
-	sheet.save_jpg(str(A.out) + ".jpg", 0.85)
-	print("calls %d, triangles %d" % [Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)]); get_tree().quit()
+	for q in OS.get_cmdline_user_args(): if q.contains("="): A[q.get_slice("=", 0)] = q.substr(q.find("=") + 1)
+	main = load("res://main.tscn").instantiate(); add_child(main); main.hold = true; await get_tree().process_frame
+	var t0 := Time.get_ticks_msec(); main.command("start 25"); var ui: WarUi = main.war_ui; ui.restart(A.plan, int(A.seed)); print("begin %d ms, state %s, units %d, houses %d" % [Time.get_ticks_msec() - t0, main.state, ui.war.units.size(), ui.war.town.houses.size()])
+	if float(A.sim) > 0.0:
+		var worst := 0.0; var sum := 0.0; var n := 0
+		while ui.war.time < float(A.sim) and ui.war.over < 0:
+			for i in 600: var a := Time.get_ticks_usec(); ui.war.step(1.0 / 30.0); var d := (Time.get_ticks_usec() - a) / 1000.0; worst = maxf(worst, d); sum += d; n += 1
+			_say(); print("   a step %.2f ms, the worst %.2f" % [sum / n, worst]); worst = 0.0; sum = 0.0; n = 0
+	for s: String in str(A.do).replace("|", ";").split(";", false): await _do(s.strip_edges())
+	if not pics.is_empty(): _sheet()
+	get_tree().quit()
+func _place(s: String) -> Vector3:
+	if s.contains("/"): var x := s.split_floats("/"); return Vector3(x[0], maxf(0.1, Korea.top(x[0], x[1])), x[1])
+	var c := Korea.city(s); var p := Korea.at(c[1], c[2]); return Vector3(p.x, maxf(0.1, Korea.top(p.x, p.y)), p.y)
+func _say() -> void:
+	var w: War = main.war_ui.war; var k := {}
+	for u in w.units: if u.alive: k[u.kind + str(u.side)] = k.get(u.kind + str(u.side), 0) + 1
+	print("%5.0f s  units %d:%d  towns %d:%d  razed %d  downed %s  planes %d  shots %d  bits %d  fires %d  bombs %d  over %d  %s" % [w.time, w.standing(0), w.standing(1), w.held(0), w.held(1), w.razed, w.air.downed, w.air.planes.size(), w.shots.size(), w.town.bits.size(), w.fires.size(), w.bombs, w.over, k])
+func _do(s: String) -> void:
+	var c := s.get_slice(":", 0); var a := s.substr(c.length() + 1).split(","); var ui: WarUi = main.war_ui; var w: War = ui.war; var wc := ui.wc
+	match c:
+		"t": for i in roundi(float(a[0]) * 30.0): main._war_step(1.0 / 30.0)
+		"auto": ui.film("auto")
+		"film": ui.film(a[0])
+		"cam":
+			ui.film("free"); var p := _place(a[0]); var r := float(a[1]); var yaw := float(a[3]) if a.size() > 3 else 0.0; wc.p = p + Vector3(sin(yaw) * r, float(a[2]), cos(yaw) * r); var d := p + Vector3(0, 1, 0) - wc.p; wc.yaw = atan2(-d.x, -d.z); wc.pitch = atan2(d.y, Vector2(d.x, d.z).length())
+			if a.size() > 4: wc.LENS.size(); wc.lens = int(a[4]); wc.fov = WarCam.LENS[wc.lens][0]
+		"nuke": var p := _place(a[0]); w.order_nuke_now(Vector2(p.x, p.z), float(a[1]), a[2] == "1")
+		"bomb": var p := _place(a[0]); w.order_nuke(int(a[2]), Vector2(p.x, p.z), float(a[1]), false)
+		"raze": var p := _place(a[0]); print("razed ", w.order_raze(Vector2(p.x, p.z)))
+		"raid": var p := _place(a[0]); w.order_raid(int(a[1]), Vector2(p.x, p.z))
+		"shell": var p := _place(a[0]); w.order_barrage(int(a[1]), Vector2(p.x, p.z))
+		"missile": var p := _place(a[0]); w.order_missile(int(a[1]), Vector2(p.x, p.z))
+		"light": ui.light(a[0])
+		"frame": while ui.frame != int(a[0]): ui.framed()
+		"page": ui.turn_to(a[0])
+		"tool": ui.pick(a[0])
+		"pause": asked = true; main.pause_game()
+		"map": main.open_map("play")
+		"roster": main.open_roster()
+		"resume": main.resume_game()
+		"brief": main.command("brief 25")
+		"menu": main.to_menu(); main.command("select 25")
+		"thin": main.world._set_fog(Vector3(main.world.style.fog[0], main.world.style.fog[1], main.world.style.fog[2]), float(a[0]))
+		"at": ui.film("free"); wc.p = Vector3(float(a[0]), float(a[1]), float(a[2])); wc.yaw = float(a[3]); wc.pitch = float(a[4])
+		"wait": for i in int(a[0]): await get_tree().process_frame
+		"tris":
+			for q in main.world.group.find_children("*", "GeometryInstance3D", true, false):
+				var me: Mesh = q.multimesh.mesh if q is MultiMeshInstance3D else (q.mesh if q is MeshInstance3D else null)
+				if me == null: continue
+				var c0 := 0; var k: int = q.multimesh.instance_count if q is MultiMeshInstance3D else 1
+				for i in me.get_surface_count(): var ar := me.surface_get_arrays(i); c0 += (ar[Mesh.ARRAY_INDEX].size() if ar[Mesh.ARRAY_INDEX] != null else ar[Mesh.ARRAY_VERTEX].size()) / 3
+				if c0 * k > 15000: print("   tris %d x %d = %d %s" % [c0, k, c0 * k, q.get_path()])
+		"fps":
+			main.hold = false; var t0 := Time.get_ticks_usec(); for i in 120: await get_tree().process_frame
+			print("   fps %.0f, level %s, war step %.2f ms" % [120e6 / (Time.get_ticks_usec() - t0), main.world.gfx_level, w.step_ms]); main.hold = true
+		"size": get_window().size = Vector2i(int(a[0]), int(a[1])); await get_tree().process_frame; await get_tree().process_frame
+		"say": _say(); print("   cam ", wc.p.round(), " ", wc.mode, " ", wc.S.get("kind", ""), " ", wc.caption())
+		"pic":
+			if DisplayServer.get_name() == "headless": return
+			if main.state == "paused" and main.ui.cur == "pause" and not asked: main.resume_game()   # (another window in front)
+			if main.state == "war": main._war_step(0.0001)
+			for i in 4: await RenderingServer.frame_post_draw
+			var im := get_viewport().get_texture().get_image(); var W := int(A.w); im.resize(W, W * im.get_height() / im.get_width(), Image.INTERPOLATE_LANCZOS); im.convert(Image.FORMAT_RGB8); pics.push_back(im)
+			print("   pic %d: calls %d, triangles %d, step %.2f ms" % [pics.size(), Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME), w.step_ms if w != null else 0.0])
+func _sheet() -> void:
+	var pw := pics[0].get_width(); var ph := pics[0].get_height(); var cols := 1 if pics.size() == 1 else 2; var sheet := Image.create(pw * cols, ph * ceili(pics.size() / float(cols)), false, Image.FORMAT_RGB8)
+	for i in pics.size(): sheet.blit_rect(pics[i], Rect2i(0, 0, pw, ph), Vector2i((i % cols) * pw, (i / cols) * ph))
+	sheet.save_jpg(str(A.out) + ".jpg", 0.88)

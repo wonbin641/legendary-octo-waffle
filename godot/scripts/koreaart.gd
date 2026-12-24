@@ -8,6 +8,7 @@ const PLAIN := 0; const TOP := 1; const CUT := 2; const WALL := 3; const ROOF :=
 static var _mat: ShaderMaterial = null
 static var _sea: ShaderMaterial = null
 static var _flag: ShaderMaterial = null
+static var _flag2: ShaderMaterial = null   # (the North's)
 static var _land: Array = []        # the land's meshes, kept while the stage is played again (forget)
 static var _map: ImageTexture = null
 
@@ -44,6 +45,48 @@ void fragment() {
 	else if (pat == 5) { base *= 0.6 + 0.5 * texture(noise_tex, wp.xz * 0.9 + wp.y * 0.4).b + 0.3 * max(n.y, 0.0); spec = 0.1; }
 	else if (pat == 6) { base *= 0.72 + 0.5 * texture(noise_tex, vec2(u, wp.y) * 0.9 + wp.xz * 0.2).b; base *= 0.88 + 0.12 * smoothstep(0.02, 0.06, abs(fract(wp.y / 0.32) - 0.5)); }
 	ALBEDO = albedo_of(base); METALLIC = metal; ROUGHNESS = rough; SPECULAR = spec;
+	if (COLOR.a > 0.01) EMISSION = albedo_of(lin(COLOR.rgb) * COLOR.a * 3.0);   // (the fire behind a rocket, a tracer: ArtKit's glow)
+}
+"""
+## the land's: the same, and what the war does to it (WarField): who holds it, scorched earth, ash, the craters, the ring of dust a
+## great blast drives before it
+static var _ground: ShaderMaterial = null
+static func ground() -> ShaderMaterial:
+	if _ground == null:
+		var sh := Shader.new(); sh.code = (SOLID % Gfx.ALBEDO_GLSL).replace("void vertex() {", WAR_GLSL + WAR_FRAG + "void vertex() {\n\t{ vec3 q = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; VERTEX.y -= dug(q.xz); }\n\t").replace("	ALBEDO = albedo_of(base);", "	vec3 war_lit; base = war(base, n, war_lit);\n	ALBEDO = albedo_of(base); EMISSION = albedo_of(war_lit);").replace("if (COLOR.a > 0.01) EMISSION", "if (false) EMISSION")
+		_ground = ShaderMaterial.new(); _ground.shader = sh; _ground.set_shader_parameter("noise_tex", RaceArt.noise_tex())
+	return _ground
+const WAR_GLSL := """
+uniform sampler2D hold_tex : filter_linear, repeat_disable;   // red: whose it is (0 the South's, 1 the North's)
+uniform sampler2D burn_tex : filter_linear, repeat_disable;   // red: scorched; green: ash
+uniform float hold = 0.0;
+uniform vec4 craters[8]; uniform int crater_n = 0;            // x, z, radius, depth
+uniform vec4 rings[4];                                        // x, z, how far the blast has come, how strong
+uniform vec4 glows[4];                                        // x, z, radius, how hot the ground is
+float dug(vec2 p) {
+	float d = 0.0;
+	for (int i = 0; i < crater_n; i++) { float q = length(p - craters[i].xy) / craters[i].z; if (q < 1.7) d += craters[i].w * ((1.0 - smoothstep(0.0, 1.0, q)) - 0.35 * smoothstep(0.7, 1.05, q) * (1.0 - smoothstep(1.05, 1.7, q))); }
+	return d;
+}
+"""
+const WAR_FRAG := """
+vec3 war(vec3 base, vec3 n, out vec3 war_lit) {
+	war_lit = vec3(0.0);
+	vec2 uv = (wp.xz - vec2(-160.0, -336.0)) / vec2(320.0, 480.0);
+	vec4 b = texture(burn_tex, uv); float g = texture(noise_tex, wp.xz * 0.21).b; float g2 = texture(noise_tex, wp.xz * 0.9).b;
+	float s = smoothstep(0.25, 0.75, b.r + (g - 0.5) * 0.5 * step(0.02, b.r)); base = mix(base, vec3(0.018, 0.015, 0.012) * (0.6 + g2), s * 0.88);
+	base = mix(base, vec3(0.30, 0.29, 0.28) * (0.7 + 0.5 * g2), smoothstep(0.1, 0.9, b.g) * 0.75);
+	for (int i = 0; i < 4; i++) {
+		float d = length(wp.xz - glows[i].xy) / max(glows[i].z, 0.01);
+		if (glows[i].w > 0.0 && d < 1.0) war_lit += vec3(1.0, 0.27, 0.05) * glows[i].w * pow(1.0 - d, 1.5) * smoothstep(0.35, 0.75, g * 0.6 + g2 * 0.5 + 0.15) * 3.0;
+		if (rings[i].w > 0.0) { float r = length(wp.xz - rings[i].xy) - rings[i].z; float k = exp(-r * r / (0.5 + rings[i].z * 0.05)) + 0.35 * exp(min(r, 0.0) * 0.22) * step(r, 0.0); base = mix(base, vec3(0.62, 0.55, 0.45), clamp(k * rings[i].w * (0.6 + 0.6 * g2), 0.0, 0.9)); }
+	}
+	if (hold > 0.0) {
+		float h = texture(hold_tex, uv).r; float own = smoothstep(0.3, 0.7, texture(hold_tex, uv).g) * (1.0 - 0.85 * s); vec3 c = mix(vec3(0.05, 0.22, 0.75), vec3(0.75, 0.05, 0.04), smoothstep(0.44, 0.56, h));
+		float f = abs(h - 0.5); float w = max(fwidth(h) * 2.2, 0.012); base = mix(base, c, hold * own * (0.17 + 0.3 * smoothstep(0.24, 0.0, f)));
+		war_lit += mix(vec3(0.12, 0.45, 1.0), vec3(1.0, 0.16, 0.08), step(0.5, h)) * hold * own * smoothstep(w, w * 0.25, f) * 0.9;
+	}
+	return base;
 }
 """
 static func mat() -> ShaderMaterial:
@@ -63,7 +106,8 @@ varying vec3 wp;
 %s
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
-	vec2 uv = wp.xz / 288.0 + 0.5; vec4 s = texture(shore, uv);
+	if (length(VERTEX) > 600.0) discard;   // (short of the farthest the camera sees and of the sheet's own edge: either was a line along the horizon)
+	vec2 uv = (wp.xz - vec2(-160.0, -336.0)) / vec2(320.0, 480.0); vec4 s = texture(shore, uv);
 	if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) s = vec4(1.0, 0.0, 0.0, 1.0);
 	float d = s.r * 16.0; float far = length(VERTEX);
 	vec4 a = texture(noise_tex, wp.xz * 0.045 + vec2(TIME * 0.006, TIME * 0.004)); vec4 b = texture(noise_tex, wp.xz * 0.16 - vec2(TIME * 0.011, -TIME * 0.007)); vec4 c = texture(noise_tex, wp.xz * 0.61 + vec2(TIME * 0.02, TIME * 0.015));
@@ -83,6 +127,7 @@ const FLAG := """
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_disabled, fog_disabled;
 %s
+uniform float north = 0.0;
 vec2 turn(vec2 p, float a) { return vec2(cos(a) * p.x + sin(a) * p.y, -sin(a) * p.x + cos(a) * p.y); }
 float bars(vec2 p) { float y = abs(p.y); return step(abs(p.x), 6.0) * step(min(abs(y - 18.0), min(abs(y - 22.0), abs(y - 26.0))), 1.0); }
 void vertex() { float k = UV.x; vec3 w = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz; VERTEX.z += sin(k * 7.0 - TIME * 4.2 + w.x) * 0.1 * k; VERTEX.y -= 0.05 * k * k; }
@@ -97,30 +142,38 @@ void fragment() {
 		if (length(q - vec2(0.0, 6.0)) < 6.0) c = blue;
 		if (length(q - vec2(0.0, -6.0)) < 6.0) c = red;
 	}
+	if (north > 0.5) {
+		float y = abs(UV.y - 0.5) * 48.0; vec3 red = vec3(0.60, 0.02, 0.035);
+		c = y > 17.0 ? vec3(0.004, 0.055, 0.30) : (y > 15.3 ? vec3(0.9) : red);
+		vec2 s = (UV - vec2(0.333, 0.5)) * vec2(96.0, 48.0); float l = length(s);
+		if (l < 10.4) { c = vec3(0.9); float a = abs(mod(atan(s.x, -s.y) + 0.6283185, 1.2566371) - 0.6283185); if (-6.633 * l * sin(a) - 2.156 * (l * cos(a) - 9.6) > 0.0) c = red; }
+	}
 	ALBEDO = albedo_of(c); ROUGHNESS = 0.9;
 }
 """
 
 ## let go of what is kept, once a stage of another kind is built (World.forget_textures)
-static func forget() -> void: _land = []; _sea = null
+static func forget() -> void: _land = []; _sea = null; _ground = null; WarTown.forget(); WarNuke.forget(); WarArt.forget()
 
 # ---------------- the land ----------------
 static func _col(hex: String) -> Color: return Color(hex)
 ## each cell's colour (a screen colour), and in alpha how much of a field it is
 static func colours() -> PackedColorArray:
-	var N := Korea.N; var L := Korea.LEVEL; var out := PackedColorArray(); out.resize(N * N); var nz := FastNoiseLite.new(); nz.seed = 21; nz.frequency = 0.09
+	var N := Korea.NX; var M := Korea.NZ; var L := Korea.LEVEL; var out := PackedColorArray(); out.resize(N * M); var nz := FastNoiseLite.new(); nz.seed = 21; nz.frequency = 0.09
 	var sand := _col("d8c79a"); var plain := _col("8fa55a"); var wood := _col("4f7a3c"); var deep := _col("37602f"); var rock := _col("9a9384"); var grey := _col("83837f")
-	for j in range(1, N - 1):
+	for j in range(1, M - 1):
 		for i in range(1, N - 1):
 			var c := j * N + i; var l := L[c]
 			if l == 0: continue
 			var n := nz.get_noise_2d(i, j); var f := 0.0; var col: Color
-			if Korea.NORTH_OF[c] != 0: out[c] = Color(grey.lightened(n * 0.12 + l * 0.01), 0.0); continue
-			var by_sea := false
+			if Korea.AWAY[c] != 0: out[c] = Color(grey.lightened(n * 0.12 + l * 0.01), 0.0); continue
+			var no := Korea.NORTH_OF[c] != 0; var by_sea := false
 			for q: int in [c - 1, c + 1, c - N, c + N]: if L[q] == 0 and Korea.RIVER[q] == 0: by_sea = true
 			if l == 1:
 				col = sand if by_sea else plain.lerp(wood, clampf(n * 0.9, 0.0, 0.5)); f = 0.0 if by_sea else clampf(1.0 - n * 2.2, 0.0, 1.0)
 			else: col = plain.lerp(wood, clampf((l - 1) * 0.4 + n * 0.3, 0.0, 1.0)).lerp(deep, clampf((l - 4) * 0.2 + n * 0.3, 0.0, 1.0)).lerp(rock, clampf((l - 11) * 0.3 + n * 0.5, 0.0, 1.0) if l > 9 else 0.0)
+			if no: col = col.lerp(_col("8c8a52"), 0.26); f *= 0.8   # (the North a little drier and browner)
+			if l > 17: col = col.lerp(_col("f2f5f7"), clampf((l - 17) * 0.3 + n * 0.8, 0.0, 0.9))   # (snow on the highest)
 			out[c] = Color(col, f)
 	return out
 
@@ -129,13 +182,13 @@ static func colours() -> PackedColorArray:
 static func land(G: Node3D) -> void:
 	if _land.is_empty(): _land = _build_land()
 	for m: ArrayMesh in _land:
-		var mi := MeshInstance3D.new(); mi.mesh = m; mi.material_override = mat(); mi.name = "Land"; G.add_child(mi); MoonShadow.caster(mi)
+		var mi := MeshInstance3D.new(); mi.mesh = m; mi.material_override = ground(); mi.name = "Land"; G.add_child(mi); MoonShadow.caster(mi)
 
 const PX: Array[float] = [-0.5, 0.5, 0.5, -0.5]; const PZ: Array[float] = [-0.5, -0.5, 0.5, 0.5]
 static func _build_land() -> Array:
-	var N := Korea.N; var L := Korea.LEVEL; var H := Korea.HALF; var cols := colours(); var out := []; const Q := 32
+	var N := Korea.NX; var L := Korea.LEVEL; var cols := colours(); var out := []; const Q := 32
 	var earth := [_col("a98a62"), _col("b89a70"), _col("997c5a")]; var stone := _col("6f6e6b")
-	for cj in range(0, N, Q):
+	for cj in range(0, Korea.NZ, Q):
 		for ci in range(0, N, Q):
 			var vs := PackedVector3Array(); var ns := PackedVector3Array(); var cs := PackedColorArray(); var u1 := PackedVector2Array(); var u2 := PackedVector2Array(); var idx := PackedInt32Array()
 			for j in range(maxi(1, cj), cj + Q):
@@ -144,7 +197,7 @@ static func _build_land() -> Array:
 					var a0 := L[c[0]]; var a1 := L[c[1]]; var a2 := L[c[2]]; var a3 := L[c[3]]
 					var hi := maxi(maxi(a0, a1), maxi(a2, a3))
 					if hi == 0: continue
-					var lo := mini(mini(a0, a1), mini(a2, a3)); var x := i - H; var z := j - H
+					var lo := mini(mini(a0, a1), mini(a2, a3)); var x := i + Korea.X0; var z := j + Korea.Z0
 					for k in range(maxi(lo, 1), hi + 1):
 						var y := k * Korea.STEP; var b := vs.size(); var mids: Array[Vector3] = []; var outs: Array[bool] = []; var some := Color.WHITE
 						for e in 4:
@@ -160,7 +213,7 @@ static func _build_land() -> Array:
 						for q in mids.size():
 							if not outs[q]: continue
 							var p := mids[q]; var r := mids[(q + 1) % mids.size()]; var d := r - p; var nm := Vector3(d.z, 0.0, -d.x).normalized(); var v := vs.size()
-							var ec: Color = stone if Korea.NORTH_OF[c[0]] != 0 else earth[k % 3]
+							var ec: Color = stone if Korea.AWAY[c[0]] != 0 else earth[k % 3]
 							if k > 10: ec = ec.lerp(_col("8d8778"), minf(1.0, (k - 10) * 0.35))
 							var low := y - Korea.STEP
 							for w: Vector3 in [p, r, Vector3(r.x, low, r.z), Vector3(p.x, low, p.z)]: vs.push_back(w); ns.push_back(nm); cs.push_back(Color(ec, 0.0)); u1.push_back(Vector2(0.0, 0.95)); u2.push_back(Vector2(CUT, 0.0))
@@ -173,35 +226,26 @@ static func _build_land() -> Array:
 
 ## how far each cell of water is from the land (in cells, a corner 1.4), up to 16
 static func shore() -> PackedFloat32Array:
-	var N := Korea.N; var d := PackedFloat32Array(); d.resize(N * N)
-	for c in N * N: d[c] = 0.0 if Korea.LEVEL[c] > 0 else 99.0
-	for j in range(1, N):
+	var N := Korea.NX; var M := Korea.NZ; var d := PackedFloat32Array(); d.resize(N * M)
+	for c in N * M: d[c] = 0.0 if Korea.LEVEL[c] > 0 else 99.0
+	for j in range(1, M):
 		for i in range(1, N - 1): var c := j * N + i; d[c] = minf(minf(d[c], minf(d[c - 1], d[c - N]) + 1.0), minf(d[c - N - 1], d[c - N + 1]) + 1.41)
-	for j in range(N - 2, -1, -1):
+	for j in range(M - 2, -1, -1):
 		for i in range(N - 2, 0, -1): var c := j * N + i; d[c] = minf(minf(d[c], minf(d[c + 1], d[c + N]) + 1.0), minf(d[c + N + 1], d[c + N - 1]) + 1.41)
 	return d
 
 static func sea(G: Node3D) -> void:
 	if _sea == null:
-		var N := Korea.N; var d := shore(); var by := PackedByteArray(); by.resize(N * N * 2)
-		for c in N * N: by[c * 2] = clampi(int(d[c] / 16.0 * 255.0), 0, 255); by[c * 2 + 1] = 255 if Korea.RIVER[c] != 0 else 0
+		var n := Korea.NX * Korea.NZ; var d := shore(); var by := PackedByteArray(); by.resize(n * 2)
+		for c in n: by[c * 2] = clampi(int(d[c] / 16.0 * 255.0), 0, 255); by[c * 2 + 1] = 255 if Korea.RIVER[c] != 0 else 0
 		var sh := Shader.new(); sh.code = SEA % Gfx.ALBEDO_GLSL
-		_sea = ShaderMaterial.new(); _sea.shader = sh; _sea.set_shader_parameter("noise_tex", RaceArt.noise_tex()); _sea.set_shader_parameter("shore", ImageTexture.create_from_image(Image.create_from_data(N, N, false, Image.FORMAT_RG8, by)))
-	var pm := PlaneMesh.new(); pm.size = Vector2(1300, 1300); pm.subdivide_width = 7; pm.subdivide_depth = 7
-	var mi := MeshInstance3D.new(); mi.mesh = pm; mi.material_override = _sea; mi.position.y = WATER_Y; mi.name = "Sea"; G.add_child(mi)
+		_sea = ShaderMaterial.new(); _sea.shader = sh; _sea.set_shader_parameter("noise_tex", RaceArt.noise_tex()); _sea.set_shader_parameter("shore", ImageTexture.create_from_image(Image.create_from_data(Korea.NX, Korea.NZ, false, Image.FORMAT_RG8, by)))
+	var pm := PlaneMesh.new(); pm.size = Vector2(1500, 1500); pm.subdivide_width = 7; pm.subdivide_depth = 7
+	var mi := MeshInstance3D.new(); mi.mesh = pm; mi.material_override = _sea; mi.position = Vector3(0, WATER_Y, -96); mi.name = "Sea"; G.add_child(mi)
 
 # ---------------- what stands on it ----------------
 static func _put(k: ArtKit, K: Korea, name: String) -> void:
 	var mi := k.node(mat(), K.G, name); MoonShadow.caster(mi)
-
-const TINT := ["d9d4c8", "e3d9c6", "c4ced6", "d3c2b4", "c6cfbe", "dedbd0"]
-static func town(K: Korea) -> void:
-	var k := ArtKit.new(); var i := 0
-	for b: Array in K.buildings:
-		var x: float = b[0]; var z: float = b[1]; var y: float = b[2]; var w: float = float(b[3]) * 0.5; var h: float = b[4]; var d: float = float(b[5]) * 0.5; i += 1
-		k.paint(Color(TINT[i % 6]) if h < 3.4 else Color("9fb2c0").lerp(Color(TINT[i % 6]), 0.4), 0.0, 0.7, WALL); k.slab(x - w, y - 0.3, z - d, x + w, y + h, z + d)
-		k.paint(Color("8b8d8b"), 0.0, 0.9, ROOF); k.slab(x - w, y + h, z - d, x + w, y + h + 0.05, z + d); k.slab(x - w * 0.5, y + h, z - d * 0.6, x + w * 0.3, y + h + 0.3, z)
-	_put(k, K, "Towns")
 
 static func _stand(K: Korea, lon: float, lat: float) -> Vector3:
 	var p := Korea.at(lon, lat); var x := floorf(p.x) + 0.5; var z := floorf(p.y) + 0.5; return Vector3(x, Korea.top(x, z), z)
@@ -221,6 +265,7 @@ static func landmarks(K: Korea) -> void:
 	_at(k, P); k.paint(Color("e6e4dd"), 0.0, 0.6); _turned(k, [[0.42, 0.4], [0.32, 2.4], [0.27, 6.0], [0.3, 6.4]])
 	k.paint(Color("d5dade"), 0.2, 0.4); _turned(k, [[0.3, 6.2], [0.95, 6.55], [1.0, 6.9], [0.92, 7.1], [0.98, 7.4], [0.7, 7.9], [0.3, 8.1]], 32)
 	k.paint(Color("28506b"), 0.3, 0.2); _turned(k, [[1.01, 6.86], [1.01, 7.06]], 32); k.paint(Color("d43d34"), 0.1, 0.5); _turned(k, [[0.12, 8.0], [0.03, 12.0]], 10); k.paint(Color("f2f2f2")); _turned(k, [[0.14, 8.9], [0.11, 9.6]], 10); k.pop()
+	k = _mark(K, k, "N서울타워", P, 1.0, 11.0)
 	# 롯데월드타워
 	P = _stand(K, 127.20, 37.50); K.solid(P.x - 1.3, P.z - 1.3, P.x + 1.3, P.z + 1.3, P.y + 16.0, "metal")
 	_at(k, P); k.paint(Color("9fc0d6"), 0.35, 0.22); _turned(k, [[1.55, -0.6], [1.5, 1], [1.38, 5], [1.12, 10], [0.78, 14], [0.42, 16.4], [0.2, 17.2]], 32); k.paint(Color("e9f1f5"), 0.1, 0.5)
@@ -228,6 +273,7 @@ static func landmarks(K: Korea) -> void:
 		var h := i * 0.68; var q := lerpf(1.5, 1.38, h / 5.0) if h < 5.0 else (lerpf(1.38, 1.12, (h - 5.0) / 5.0) if h < 10.0 else (lerpf(1.12, 0.78, (h - 10.0) / 4.0) if h < 14.0 else lerpf(0.78, 0.42, (h - 14.0) / 2.4)))
 		_turned(k, [[q + 0.03, h - 0.03], [q + 0.03, h + 0.03]], 32)
 	k.pop()
+	k = _mark(K, k, "롯데월드타워", P, 1.5, 17.0)
 	# 숭례문
 	P = _stand(K, 126.93, 37.62); K.solid(P.x - 2.3, P.z - 1.0, P.x + 2.3, P.z + 1.0, P.y + 3.6)
 	k.paint(Color("a39a88"), 0.0, 0.9, STONE); _box(k, P, 4.6, 1.5, 2.0, 0, 0.4); k.paint(Color("241c16"), 0.0, 0.9); _box(k, P, 0.9, 0.9, 2.04, 0, 0.45)
@@ -237,14 +283,17 @@ static func landmarks(K: Korea) -> void:
 		for i in 6:
 			for s: float in [-1.0, 1.0]: _at(k, P, -w / 2 + i * w / 5, y - 0.35, s * d / 2); k.cyl(0.06, 0.06, 0.7, 8); k.pop()
 		k.paint(Color("2e6a5a"), 0.0, 0.7); _box(k, P, w - 0.2, 0.55, d - 0.2, 0, y); _roof(k, P + Vector3(0, y + 0.32, 0), w * 0.5 + 0.45, d * 0.5 + 0.45, w * 0.36)
+	k = _mark(K, k, "숭례문", P, 2.3, 3.6)
 	# 첨성대
 	P = _stand(K, 129.27, 35.78); K.solid(P.x - 0.9, P.z - 0.9, P.x + 0.9, P.z + 0.9, P.y + 3.4)
 	k.paint(Color("b8ae9a"), 0.0, 0.92, STONE); _box(k, P, 1.9, 0.5, 1.9, 0, 0.0); _at(k, P, 0, 0.25); _turned(k, [[0.85, 0], [0.84, 0.5], [0.76, 1.2], [0.6, 1.9], [0.5, 2.5], [0.49, 2.9]]); k.pop()
 	for s: float in [-0.42, 0.42]: _box(k, P, 1.1, 0.14, 0.18, 0, 3.2, s); _box(k, P, 0.18, 0.14, 1.1, s, 3.33, 0)
 	k.paint(Color("2a241d")); _box(k, P, 0.3, 0.3, 0.2, 0, 1.75, 0.62)
+	k = _mark(K, k, "첨성대", P, 0.9, 3.4)
 	# 한빛탑
 	P = _stand(K, 127.44, 36.42); K.solid(P.x - 0.9, P.z - 0.9, P.x + 0.9, P.z + 0.9, P.y + 5.0)
 	_at(k, P); k.paint(Color("eef1f2"), 0.0, 0.5); _turned(k, [[1.1, 0], [0.5, 1.5], [0.26, 4], [0.2, 5.5]]); k.paint(Color("7fb2cf"), 0.3, 0.25); _turned(k, [[0.2, 4.2], [0.8, 4.5], [0.8, 4.7], [0.2, 5.0]]); k.paint(Color("c9ced2"), 0.4, 0.4); _turned(k, [[0.1, 5.4], [0.02, 7.4]], 8); k.pop()
+	k = _mark(K, k, "한빛탑", P, 0.8, 7.0)
 	# 돌하르방
 	for q: Array in [[126.36, 33.44], [126.72, 33.46], [126.42, 33.26], [126.80, 33.36]]:
 		P = _stand(K, q[0], q[1])
@@ -253,6 +302,7 @@ static func landmarks(K: Korea) -> void:
 		k.ball(Vector3(0, 0.7, 0), Vector3(0.5, 0.95, 0.4), 14, 9); k.ball(Vector3(0, 1.75, 0), Vector3(0.42, 0.5, 0.4), 14, 9); k.paint(Color("474541"), 0.0, 0.95, STONE); _turned(k, [[0.55, 2.02], [0.5, 2.14], [0.4, 2.32], [0.28, 2.5], [0.0, 2.56]], 14)
 		k.paint(Color("67635c"), 0.0, 0.95, STONE); for s: float in [-0.18, 0.18]: k.ball(Vector3(s, 1.85, 0.36), Vector3(0.11, 0.1, 0.07), 8, 6)
 		k.ball(Vector3(0, 1.68, 0.4), Vector3(0.1, 0.18, 0.11), 8, 6); k.ball(Vector3(0.12, 1.08, 0.36), Vector3(0.34, 0.1, 0.12), 8, 5); k.ball(Vector3(-0.12, 0.74, 0.38), Vector3(0.34, 0.1, 0.12), 8, 5); k.pop()
+		k = _mark(K, k, "돌하르방", P, 0.5, 2.5)
 	# 광안대교: out in the water off Busan
 	P = Vector3(roundf(Korea.px(129.32)), 0.0, roundf(Korea.pz(35.02)))
 	k.paint(Color("d9dde0"), 0.1, 0.6); _box(k, P, 17.0, 0.14, 0.9, 0, 2.6)
@@ -264,17 +314,60 @@ static func landmarks(K: Korea) -> void:
 		for i in 32:
 			var x0 := -8.0 + i * 0.5; RampartArt.bar(k, P + Vector3(x0, hang.call(x0), q), P + Vector3(x0 + 0.5, hang.call(x0 + 0.5), q), 0.07)
 			if i % 2: RampartArt.bar(k, P + Vector3(x0, 2.6, q), P + Vector3(x0, hang.call(x0), q), 0.03, Vector3.RIGHT)
-	# the flags: on Hallasan, on Dokdo, in the middle of Seoul
-	for q: Array in [[126.533, 33.362, 4.0, 1.8], [131.82, 37.25, 4.0, 1.8], [127.06, 37.67, 6.5, 2.7]]:
+	k = _mark(K, k, "광안대교", P, 8.0, 5.6)
+	# 류경호텔: three wings that lean together, a cone on top
+	P = _stand(K, 125.60, 39.14); K.solid(P.x - 2.2, P.z - 2.2, P.x + 2.2, P.z + 2.2, 0.0)
+	for w in 3:
+		var a := TAU * w / 3.0 - PI * 0.5; var d := Vector3(cos(a), 0, sin(a)); var o := Vector3(-d.z, 0, d.x); var rings := []
+		for q: Array in [[0.0, 2.5, 0.55], [5.0, 1.5, 0.5], [9.5, 0.62, 0.42], [11.4, 0.3, 0.3]]:
+			var y: float = q[0] - 0.3; var c := P + Vector3(0, y, 0); rings.push_back(PackedVector3Array([c - d * 0.1 - o * float(q[2]), c + d * float(q[1]) - o * float(q[2]) * 0.6, c + d * float(q[1]) + o * float(q[2]) * 0.6, c - d * 0.1 + o * float(q[2])]))
+		k.paint(Color("8fa9b8"), 0.3, 0.25, WALL); k.grid(rings, true, false)
+	k.paint(Color("c5d2da"), 0.3, 0.3); _at(k, P); _turned(k, [[0.62, 10.6], [0.5, 11.6], [0.12, 13.2], [0.02, 13.8]]); k.pop(); k = _mark(K, k, "류경호텔", P, 2.2, 13.5)
+	# 주체사상탑
+	P = _stand(K, 125.90, 39.02); K.solid(P.x - 0.9, P.z - 0.9, P.x + 0.9, P.z + 0.9, 0.0)
+	k.paint(Color("d8d2c4"), 0.0, 0.8, STONE); _box(k, P, 1.9, 0.6, 1.9, 0, 0.1); _box(k, P, 1.2, 0.5, 1.2, 0, 0.6); _at(k, P); _turned(k, [[0.55, 0.8], [0.42, 6.6], [0.5, 6.8], [0.5, 7.0], [0.2, 7.1]], 4)
+	k.paint(Color("d8402c"), 0.1, 0.4, PLAIN, 0, 0.6); _turned(k, [[0.2, 7.0], [0.42, 7.5], [0.3, 8.1], [0.05, 8.9]], 14); k.pop(); k = _mark(K, k, "주체사상탑", P, 0.8, 8.8)
+	# 평양 개선문
+	P = _stand(K, 125.62, 38.97); K.solid(P.x - 1.6, P.z - 0.8, P.x + 1.6, P.z + 0.8, 0.0); k.paint(Color("d9d5ca"), 0.0, 0.85, STONE)
+	for x: float in [-1.05, 1.05]: _box(k, P, 0.9, 2.4, 1.1, x, 0.9)
+	_box(k, P, 3.0, 0.9, 1.1, 0, 2.5); _box(k, P, 2.5, 0.35, 0.95, 0, 3.1); _box(k, P, 2.0, 0.3, 0.8, 0, 3.4); k = _mark(K, k, "개선문", P, 1.5, 3.5)
+	# 능라도 경기장: sixteen petals
+	P = _stand(K, 125.86, 39.15); K.solid(P.x - 2.4, P.z - 2.4, P.x + 2.4, P.z + 2.4, 0.0); k.paint(Color("4f8a45"), 0.0, 0.9); _at(k, P); k.cyl(1.0, 1.0, 0.1, 24); k.pop()
+	for i in 16:
+		var a0 := TAU * i / 16.0; var rings := []
+		for q: Array in [[1.0, 0.15], [1.7, 1.0], [2.3, 1.25], [2.5, 0.7], [2.55, -0.2]]:
+			var row := PackedVector3Array()
+			for m in 5: var a := a0 + TAU / 16.0 * m / 4.0; row.push_back(P + Vector3(cos(a) * float(q[0]), float(q[1]) + 0.22 * sin(PI * m / 4.0) * (1.0 if float(q[1]) > 0.5 else 0.2), sin(a) * float(q[0])))
+			rings.push_back(row)
+		k.paint(Color("e6e4de") if i % 2 else Color("cfd6da"), 0.0, 0.5); k.grid(rings, false, true, [], PackedFloat32Array(), false, Vector3.UP)
+	k = _mark(K, k, "경기장", P, 2.3, 1.4)
+	# 영변: a reactor's dome and its cooling tower
+	P = _stand(K, 125.72, 39.84); K.solid(P.x - 2.0, P.z - 1.6, P.x + 2.0, P.z + 1.6, 0.0); k.paint(Color("d6d8d4"), 0.0, 0.7)
+	_at(k, P, -0.9); _turned(k, [[1.0, -0.3], [0.72, 1.4], [0.62, 2.4], [0.72, 3.1], [0.66, 3.1], [0.56, 2.4]]); k.pop(); _at(k, P, 1.1); _turned(k, [[0.75, -0.3], [0.75, 1.0], [0.65, 1.4], [0.4, 1.7], [0.0, 1.8]]); k.pop()
+	k = _mark(K, k, "영변 원자로", P, 1.8, 3.1)
+	# 천지, the lake on Paektu, in a ring of crags
+	P = Vector3(Korea.px(128.06), 0, Korea.pz(42.0)); P.y = Korea.top(P.x, P.z); K.solid(P.x - 3.0, P.z - 3.0, P.x + 3.0, P.z + 3.0, 0.0)
+	k.paint(Color("2f78b8"), 0.1, 0.12); _at(k, P); k.cyl(2.2, 2.2, 0.12, 28); k.pop()
+	for i in 22:
+		var a := TAU * i / 22.0; var h := 0.7 + 0.5 * absf(sin(i * 2.3)); k.paint(Color("8d867b").lerp(Color("f4f6f8"), 0.25 + 0.6 * absf(sin(i * 1.7))), 0.0, 0.95, STONE); _at(k, P + Vector3(cos(a) * 2.45, -0.3, sin(a) * 2.45), 0, 0, 0, Vector3(0.2 * sin(i), a, 0.2 * cos(i * 3.0))); k.cyl(0.62, 0.08, h + 0.3, 6, false, false); k.pop()
+	_put(k, K, "Chonji"); k = ArtKit.new()
+	# the flags: on Hallasan, on Dokdo, in the middle of Seoul; in Pyongyang, on Paektu
+	for q: Array in [[126.533, 33.362, 4.0, 1.8, 0], [131.82, 37.25, 4.0, 1.8, 0], [127.06, 37.67, 6.5, 2.7, 0], [125.78, 39.10, 6.5, 2.7, 1], [128.16, 41.88, 4.0, 1.8, 1]]:
 		P = _stand(K, q[0], q[1]); var h: float = q[2]; var w: float = q[3]
 		k.paint(Color("dfe3e6"), 0.5, 0.35); _at(k, P); k.cyl(0.05, 0.035, h, 10); k.paint(Color("e0b040"), 0.7, 0.3); k.ball(Vector3(0, h, 0), Vector3.ONE * 0.08, 8, 6); k.pop()
-		K.solid(P.x - 0.15, P.z - 0.15, P.x + 0.15, P.z + 0.15, P.y + h, "metal", 0.8); _raise(K, P + Vector3(w * 0.5 + 0.04, h - w / 3.0 - 0.1, 0), w)
-	_put(k, K, "Landmarks")
+		K.solid(P.x - 0.15, P.z - 0.15, P.x + 0.15, P.z + 0.15, P.y + h, "metal", 0.8); _raise(K, P + Vector3(w * 0.5 + 0.04, h - w / 3.0 - 0.1, 0), w, int(q[4]) == 1)
+	_put(k, K, "Poles")
 
-static func _raise(K: Korea, at: Vector3, w: float) -> void:
-	if _flag == null: var sh := Shader.new(); sh.code = FLAG % Gfx.ALBEDO_GLSL; _flag = ShaderMaterial.new(); _flag.shader = sh
-	var qm := PlaneMesh.new(); qm.orientation = PlaneMesh.FACE_Z; qm.size = Vector2(w, w * 2.0 / 3.0); qm.subdivide_width = 20
-	var mi := MeshInstance3D.new(); mi.mesh = qm; mi.material_override = _flag; mi.position = at; mi.name = "Flag"; K.G.add_child(mi)
+## a landmark done: a mesh of its own, so that it can come down (WarTown.hit): how far it reaches, how high; a new kit for the next
+static func _mark(K: Korea, k: ArtKit, name: String, P: Vector3, r: float, h: float) -> ArtKit:
+	if k.is_empty(): return k
+	var mi := k.node(mat(), K.G, "Mark"); MoonShadow.caster(mi); K.marks.push_back({"name": name, "node": mi, "at": P, "r": r, "h": h}); return ArtKit.new()
+
+static func _raise(K: Korea, at: Vector3, w: float, north := false) -> void:
+	if _flag == null:
+		var sh := Shader.new(); sh.code = FLAG % Gfx.ALBEDO_GLSL; _flag = ShaderMaterial.new(); _flag.shader = sh; _flag2 = ShaderMaterial.new(); _flag2.shader = sh; _flag2.set_shader_parameter("north", 1.0)
+	var qm := PlaneMesh.new(); qm.orientation = PlaneMesh.FACE_Z; qm.size = Vector2(w, w * (0.5 if north else 2.0 / 3.0)); qm.subdivide_width = 20
+	var mi := MeshInstance3D.new(); mi.mesh = qm; mi.material_override = _flag2 if north else _flag; mi.position = at; mi.name = "Flag"; K.G.add_child(mi)
 
 ## a hipped roof of dark tiles, its corners turned up: half as wide and deep as it is at the eaves, its ridge half as long as r
 static func _roof(k: ArtKit, P: Vector3, w: float, d: float, r: float) -> void:
@@ -291,62 +384,58 @@ static func _roof(k: ArtKit, P: Vector3, w: float, d: float, r: float) -> void:
 
 ## the fence on the land, and buoys on the water: along the line, and round the edge of the world
 static func fence(K: Korea) -> void:
-	var k := ArtKit.new(); var buoys := []; var l := Korea.border_line(); var left := 0.0; var last := Vector3.INF; var i := 0
+	var k := ArtKit.new(); var buoys := []; var l := Korea.border_line(); var left := 0.0; var last := Vector3.INF; var i := 0; var xf := []
+	k.paint(Color("6d7466"), 0.3, 0.6); k.slab(-0.05, -0.3, -0.05, 0.05, Korea.FENCE_H, 0.05); k.paint(Color("9aa19a"), 0.5, 0.5)
+	for h: float in [0.25, 0.5, 0.75, 1.0]: k.slab(0.0, h - 0.015, -0.015, 1.0, h + 0.015, 0.015, true)
 	for s in range(1, l.size()):
 		var a := l[s - 1]; var b := l[s]; var len := a.distance_to(b); var t := left
 		while t < len:
 			var p := a.lerp(b, t / len); t += 1.6; i += 1
-			if absf(p.x) > Korea.HALF: last = Vector3.INF; continue
-			var y := Korea.top(p.x, p.y); var P := Vector3(p.x, y, p.y)
-			if y < 0.1:
+			if absf(p.x) > 160.0: last = Vector3.INF; continue
+			var P := Vector3(p.x, Korea.top(p.x, p.y), p.y)
+			if P.y < 0.1:
 				last = Vector3.INF
 				if i % 3 == 0: buoys.push_back(Transform3D(Basis.IDENTITY, P))
 				continue
-			k.paint(Color("6d7466"), 0.3, 0.6); k.slab(P.x - 0.05, P.y - 0.3, P.z - 0.05, P.x + 0.05, P.y + Korea.FENCE_H, P.z + 0.05)
 			if last != Vector3.INF:
-				k.paint(Color("9aa19a"), 0.5, 0.5)
-				for h: float in [0.35, 0.75, 1.15, 1.55, 1.95, 2.25]: RampartArt.bar(k, last + Vector3(0, h, 0), P + Vector3(0, h, 0), 0.03)
+				var d := P - last; xf.push_back(Transform3D(Basis(d, Vector3.UP, Vector3(-d.z, 0, d.x).normalized()), last)); K.fence_at.push_back(Vector2(last.x + P.x, last.z + P.z) * 0.5)
 			last = P
 		left = t - len
-	_put(k, K, "Fence")
-	var e := -Korea.HALF + 4.0
-	while e < Korea.HALF:
-		for q: Vector2 in [Vector2(e, -Korea.HALF), Vector2(e, Korea.HALF), Vector2(-Korea.HALF, e), Vector2(Korea.HALF, e)]: buoys.push_back(Transform3D(Basis.IDENTITY, Vector3(q.x, 0, q.y)))
-		e += 8.0
+	K.fence = Gfx.multimesh(k.mesh(), xf); K.fence.material_override = mat(); K.fence.name = "Fence"; K.G.add_child(K.fence); MoonShadow.caster(K.fence)
 	var bk := ArtKit.new(); bk.paint(Color("ff6a1e"), 0.0, 0.5); bk.ball(Vector3(0, 0.22, 0), Vector3(0.32, 0.3, 0.32), 10, 7); bk.paint(Color("e8e8e8"), 0.2, 0.5); bk.cyl(0.04, 0.03, 1.1, 6)
 	var mm := Gfx.multimesh(bk.mesh(), buoys); mm.material_override = mat(); mm.name = "Buoys"; K.G.add_child(mm)
 
-const TREES := 1500
+const TREES := 2600
 static func woods(K: Korea) -> void:
 	var pk := ArtKit.new(); pk.paint(Color("6a4d34"), 0.0, 0.9); pk.cyl(0.08, 0.06, 0.45, 5)
 	for q: Array in [[0.3, 0.5, 0.8], [0.62, 0.38, 0.66], [0.98, 0.24, 0.56]]: pk.paint(Color("ffffff"), 0.0, 0.95, LEAF); pk.at(Vector3(0, q[0], 0)); pk.cyl(q[1], 0.01, q[2], 7); pk.pop()
 	var nz := FastNoiseLite.new(); nz.seed = 5; nz.frequency = 0.08; var xf := []; var cols := []; var leaf := ["3f7038", "4d7c3a", "356338", "5d8440", "447344"]
 	for t in TREES * 9:
 		if xf.size() >= TREES: break
-		var x := K.R.rng(-80, 60); var z := K.R.rng(-122, 128); var l := Korea.level(x, z)
-		if l < 2 or l > 13 or nz.get_noise_2d(x, z) < -0.05 or Korea.flat(x, z, 0.3) == 0 or not K.clear_of(x, z, 0.0): continue
+		var x := K.R.rng(-150, 85); var z := K.R.rng(-290, 128); var l := Korea.level(x, z)
+		if l < 2 or l > 14 or nz.get_noise_2d(x, z) < -0.05 or Korea.flat(x, z, 0.3) == 0 or not K.clear_of(x, z, 0.0): continue
 		var s := K.R.rng(0.6, 1.15); xf.push_back(Transform3D(Basis(Vector3.UP, K.R.rng(0, TAU)).scaled(Vector3(s, s, s)), Vector3(x, l * Korea.STEP - 0.03, z))); cols.push_back(Color(leaf[t % 5]))
 	var mm := Gfx.multimesh(pk.mesh(), xf, cols); mm.material_override = mat(); mm.name = "Woods"; K.G.add_child(mm); MoonShadow.caster(mm)
 
 # ---------------- names ----------------
 static func names(K: Korea) -> void:
 	var f: Font = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-Bold.ttf")
-	for q: Array in Korea.CITIES:
+	for q: Array in Korea.towns():
 		var c := Korea.at(q[1], q[2]); _name(K, f, q[0], Vector3(c.x, Korea.top(c.x, c.y) + maxf(3.4, float(q[4]) + 1.6), c.y), 1.5 if int(q[3]) > 4 else 1.05, Color("ffffff"))
 	for q: Array in Korea.PEAKS: var c := Korea.at(q[1], q[2]); _name(K, f, q[0], Vector3(c.x, Korea.top(c.x, c.y) + (5.2 if q[0].begins_with("한라") else 3.0), c.y), 0.9, Color("ffe2a0"))
 static func _name(K: Korea, f: Font, text: String, at: Vector3, tall: float, col: Color) -> void:
-	var l := Label3D.new(); l.font = f; l.text = text; l.font_size = 72; l.pixel_size = tall / 72.0; l.outline_size = 18; l.modulate = col; l.outline_modulate = Color("0d1c2c"); l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.position = at; l.name = "Name"; K.G.add_child(l)
+	var l := Label3D.new(); l.font = f; l.text = text; l.font_size = 72; l.pixel_size = tall / 72.0; l.outline_size = 18; l.modulate = col; l.outline_modulate = Color("0d1c2c"); l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.position = at; l.name = "Name"; K.G.add_child(l); K.name_tags.push_back(l)
 
 # ---------------- the map's picture ----------------
 ## the land from above, a dot a cell, lit from the north-west: under the tactical map
 static func picture() -> ImageTexture:
 	if _map != null: return _map
-	Korea.survey(); var N := Korea.N; var L := Korea.LEVEL; var cols := colours(); var d := shore(); var im := Image.create(N, N, false, Image.FORMAT_RGB8); var deep := Color("16283c"); var shoal := Color("2c5470")
-	for j in N:
+	Korea.survey(); var N := Korea.NX; var L := Korea.LEVEL; var cols := colours(); var d := shore(); var im := Image.create(N, Korea.NZ, false, Image.FORMAT_RGB8); var deep := Color("16283c"); var shoal := Color("2c5470")
+	for j in Korea.NZ:
 		for i in N:
 			var c := j * N + i
-			if L[c] == 0: im.set_pixel(i, j, (Color("3a6a8a") if Korea.RIVER[c] != 0 else shoal.lerp(deep, clampf(d[c] / 9.0, 0.0, 1.0))).darkened(0.35 if Korea.NORTH_OF[c] != 0 else 0.0)); continue
+			if L[c] == 0: im.set_pixel(i, j, (Color("3a6a8a") if Korea.RIVER[c] != 0 else shoal.lerp(deep, clampf(d[c] / 9.0, 0.0, 1.0)))); continue
 			var s := 0.0
-			if i > 0 and j > 0 and i < N - 1 and j < N - 1: s = float(L[c + 1] + L[c + N] - L[c - 1] - L[c - N]) * 0.07
+			if i > 0 and j > 0 and i < N - 1 and j < Korea.NZ - 1: s = float(L[c + 1] + L[c + N] - L[c - 1] - L[c - N]) * 0.07
 			var q := Color(cols[c], 1.0).darkened(0.42); im.set_pixel(i, j, q.lightened(s) if s > 0.0 else q.darkened(-s))
 	_map = ImageTexture.create_from_image(im); return _map
