@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/zebra_coat.webp-9672278b79838814767443e57a6f5
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.94
+compress/lossy_quality=0.9
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

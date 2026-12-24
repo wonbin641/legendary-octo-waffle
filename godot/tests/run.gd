@@ -33,7 +33,7 @@ var told := 0   # the checks told in this run (ok or FAIL)
 var final_mode := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "closing"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -228,6 +228,8 @@ func _only(names: String) -> void:
 			"kfoes": await _kitchen_foes()   # (the kitchen's ten kinds)
 			"law": await _law()   # (stage 6's law)
 			"queen": _queen_bee()   # (stage 4-2's queen bee)
+			"lion": _lion103()   # (stage 3's lion)
+			"closing": await _closing()   # (nothing left out of the picture is on no layer at all: the game closed on a computer; and a stage begun again leaves nothing of the last)
 			"saucer": _mite_saucer()   # (응애's saucer in 4-3: its rifle, its stars)
 			"vulcan": _vulcan()   # (the final chapter's Vulcan)
 			"an2": _an2()         # (the final chapter's AN-2)
@@ -5701,6 +5703,8 @@ func _ready() -> void:
 	await _giant()   # (1.102.0: the giant of lightning and the film stage 5-2 begins with, in a bathroom of its own)
 	await _torn_pack()   # (1.102.0: a mode's package torn open on stage 5's briefing, and the shelf cleared meanwhile)
 	_mite_saucer()   # (1.102.0: 응애's saucer in 4-3, its laser rifle and its stars against the hall, in stages 4-3 of its own)
+	_lion103()   # (1.103.0: stage 3's lion, sculpted, its roar after the owner's film)
+	await _closing()   # (1.103.0: what the engine forgot to part from the lamps, and stopped at as the game was closed in 4-2; and what a stage left in memory)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -11237,7 +11241,7 @@ func _pal() -> void:
 	var place := Vector3(1.6, 0, 6.0 + 1.3); var gy0 := Phys.ground_at(P.foot.x, P.foot.y + 0.3, P.foot.z, MitePal.R)
 	var casts := (P.M.g as Node3D).find_children("*", "GeometryInstance3D", true, false).filter(func(n): return (n as GeometryInstance3D).cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	var hands_on: Array = ["rhand", "rindex", "lhand"].filter(func(nm): return (P.rifle.get_node(nm) as Node3D).visible)
-	check("1.85.0 (the owner's): 응애 is made with the fight, whole (1000) and up, and says so once with its mind (AI 협동 at first); it stands on the ground at its place by you (1.6 m to your right, 1.3 m behind you), its middle 0.25 m over the ground, at 0.45 of its size in 4-3, its six legs its own, the laser pointer rifle in its hands (none of your hands on it), its round body alone casting a shadow",
+	final_check("1.85.0 (the owner's): 응애 is made with the fight, whole (1000) and up, and says so once with its mind (AI 협동 at first); it stands on the ground at its place by you (1.6 m to your right, 1.3 m behind you), its middle 0.25 m over the ground, at 0.45 of its size in 4-3, its six legs its own, the laser pointer rifle in its hands (none of your hands on it), its round body alone casting a shadow",
 		P != null and P.up and P.hp == 1000.0 and lines.count("응애가 함께 싸웁니다 · 체력 1,000 · AI 협동") == 1 and Vector2(P.foot.x - place.x, P.foot.z - place.z).length() < MitePal.NEAR + 0.05
 		and absf(P.foot.y - gy0) < 0.01 and absf(P.pos.y - P.foot.y - MitePal.FOOT) < 0.001 and absf((P.M.g as Node3D).scale.x - 0.45) < 0.01 and (P.M.legs as Array).size() == 6
 		and P.rifle.is_visible_in_tree() and hands_on.is_empty() and casts.size() == 1 and casts[0] == P.M.body,
@@ -11250,7 +11254,7 @@ func _pal() -> void:
 		if i == 60: leg_a = [(P.M.legs[0] as Node3D).rotation.y, (P.M.legs[1] as Node3D).rotation.y]; steps.push_back(P._amp)
 	var behind := Vector2(P.foot.x - (pl.pos.x + 1.6), P.foot.z - (pl.pos.z + 1.3)).length()
 	run.call(1.5); var settled := Vector2(P.foot.x - (pl.pos.x + 1.6), P.foot.z - (pl.pos.z + 1.3)).length()
-	check("it walks after you as you go (its legs stepping three and three: the front and back legs of a side with the middle one of the other), keeping up (at most 3 m from its place as you walk on), and stands at its place again once you stop; never nearer you than 1 m",
+	final_check("it walks after you as you go (its legs stepping three and three: the front and back legs of a side with the middle one of the other), keeping up (at most 3 m from its place as you walk on), and stands at its place again once you stop; never nearer you than 1 m",
 		float(steps[0]) > 0.5 and signf(leg_a[0]) != signf(leg_a[1]) and absf(leg_a[0]) > 0.05 and behind < 3.0 and settled < MitePal.NEAR + 0.05 and near_you >= MitePal.NEAR_YOU - 0.15 and P.homes == 0,
 		[steps, leg_a, behind, settled, near_you, P.homes])
 	# ---- 협동: whom it fires at: one after you, in its sight; not one that has not noticed you, nor one behind a wall
@@ -11259,7 +11263,7 @@ func _pal() -> void:
 	var wc: Vector3 = A.pos + (P.foot - A.pos).normalized() * 3.0   # (a wall 3 m in front of him, across its line to him)
 	var wall := Phys.add_collider(wc.x - 1.2, 0.0, wc.z - 1.2, wc.x + 1.2, 4.0, wc.z + 1.2, "concrete"); A.alert = true
 	n0 = P.fired; run.call(1.5); var walled_n := P.fired - n0; Phys.remove_collider(wall)
-	check("협동: it leaves alone one that has not noticed you, and one it cannot see (a wall between)", A.pos.is_finite() and calm_n == 0 and walled_n == 0, [A.pos, calm_n, walled_n])
+	final_check("협동: it leaves alone one that has not noticed you, and one it cannot see (a wall between)", A.pos.is_finite() and calm_n == 0 and walled_n == 0, [A.pos, calm_n, walled_n])
 	# ---- its aim: bursts of four bolts 0.09 s apart, a rest of 0.9 to 1.3 s; under half of them hit (45 % at 8 m and nearer, down
 	# to 15 % at 40 m), and it does less harm a second than its stars did (40 every 0.45 s: 89)
 	var tough_hp: float = A.hp; A.hp = 1e9; A.alert = true
@@ -11298,7 +11302,7 @@ func _pal() -> void:
 		if P._side_t > 0.0: stepped = true
 		if P.fired > nb and not P.clear(P.muzzle(), MitePal.aim_at(Bx)): shot_through = true
 		hold_n += P.fired - nb
-	check("never through you: with you in its line to him it holds its fire (not a bolt through you) and steps aside", not shot_through and stepped, [hold_n, shot_through, stepped])
+	final_check("never through you: with you in its line to him it holds its fire (not a bolt through you) and steps aside", not shot_through and stepped, [hold_n, shot_through, stepped])
 	Bx.alert = false; Bx.pos = Vector3(0, 0, 200); pl.pos = Vector3(0.0, mid_y, pl.pos.z); run.call(2.0)
 	# ---- 자율, switched in the fight (T; Game.pal_toggle): it goes after one who has not noticed you, keeping 8 to 16 m from him
 	lines.clear(); var Cx = foes[2]; Cx.alert = false; Cx.angry = false; Cx.hp = 1e9; Cx.pos = open_at.call(P.foot, 30.0, Vector2(-0.13, -1.0))   # (30 m off it, in its sight)
@@ -11319,7 +11323,7 @@ func _pal() -> void:
 	for v in ["free", "coop", "rogue", 3, null]:
 		Store.settings.palAi = v; Store.fix_settings(Store.settings0(false)); junk_ai.push_back(Store.settings.palAi)
 	Store.settings.palAi = "coop"
-	check("its mind among the settings: 협동 (coop) at first; 자율 (free) or 협동 kept, anything else read as 협동", str(Store.settings0(false).palAi) == "coop" and junk_ai == ["free", "coop", "coop", "coop", "coop"], junk_ai)
+	final_check("its mind among the settings: 협동 (coop) at first; 자율 (free) or 협동 kept, anything else read as 협동", str(Store.settings0(false).palAi) == "coop" and junk_ai == ["free", "coop", "coop", "coop", "coop"], junk_ai)
 	# ---- its mind in the pause menu, the 응애 AI row: while it fights beside you (a pick there switches it, as T does), and among the
 	# menu's settings once it is your friend (kept with the settings); no row before it is, nor in a fight it is not in
 	var pu := _ui(); add_child(pu); pu.game = gm; pu.in_stage = true
@@ -11347,7 +11351,7 @@ func _pal() -> void:
 	# ---- left behind (far off, stuck, on another floor), it is back by you, where you do not see it
 	P.foot = Vector3(pl.pos.x + 45.0, P.foot.y, pl.pos.z); run.call(0.1)
 	var back_d := Vector2(P.foot.x - pl.pos.x, P.foot.z - pl.pos.z).length()
-	check("left far behind (45 m), it is back by you at once (2 to 3 m off, on your floor), where you do not see it", P.homes == 1 and back_d > 1.0 and back_d < 3.0 and not P.seen() and absf(P.foot.y - pl.pos.y) < 0.6, [P.homes, back_d, P.seen(), P.foot.y, pl.pos.y])
+	final_check("left far behind (45 m), it is back by you at once (2 to 3 m off, on your floor), where you do not see it", P.homes == 1 and back_d > 1.0 and back_d < 3.0 and not P.seen() and absf(P.foot.y - pl.pos.y) < 0.6, [P.homes, back_d, P.seen(), P.foot.y, pl.pos.y])
 	A = foes[1]; A.alert = false; A.pos = Vector3(0, 0, 200)
 	# ---- what hurts it: the enemies' rounds and blasts (each as it hurts you); never yours
 	run.call(1.5)   # (back at its place by you)
@@ -11384,7 +11388,7 @@ func _pal() -> void:
 	A = null; B.alert = true; run.call(1.5)
 	var gone: bool = not P.up and not P.visible and not P.takes(P.pos) and P.fired == n0 and fell_face == "cry" and lines == ["응애가 쓰러졌습니다 · 다음 싸움에서 다시 함께합니다"]
 	gm.begin(1); var back: bool = en.pal != null and en.pal != P and en.pal.up and en.pal.hp == MitePal.HP and en.pal.visible
-	check("at nought it cries, topples over and is gone in a puff for the rest of the fight (no more bolts, nothing more hurts it), and says so; the next fight it is back, whole (1000)", gone and back, [gone, fell_face, lines, back])
+	final_check("at nought it cries, topples over and is gone in a puff for the rest of the fight (no more bolts, nothing more hurts it), and says so; the next fight it is back, whole (1000)", gone and back, [gone, fell_face, lines, back])
 	# ---- 4-3: spared, 응애 comes to your side (no hatch any more) and the ship is won without its chest; it fights on beside you after
 	Store.save.items.jet = 1; lines.clear(); said.clear(); seed(4303)
 	gm.begin(15); var sh: Ship = w.ship; var boss = gm.boss; var made_43 := en.pal == null
@@ -11411,7 +11415,7 @@ func _pal() -> void:
 		if not sh.zero_g: back_on = true; min_vy = minf(min_vy, pl.vel.y)
 		if gm.ended: break
 	var J: MitePal = en.pal
-	check("4-3 (1.77.0, the owner's): spared, 응애 thanks you (smiling now), waves, and comes to its place by you in 1.1 s (on the floor at your right, a little behind you, 1.85.0), shrinking to its size there and cheering: your friend from now on (no hatch opens; until 1.77.0 it got away through one); the emergency gravity comes back (you come down softly) and the ship is won without its chest or its pay",
+	final_check("4-3 (1.77.0, the owner's): spared, 응애 thanks you (smiling now), waves, and comes to its place by you in 1.1 s (on the floor at your right, a little behind you, 1.85.0), shrinking to its size there and cheering: your friend from now on (no hatch opens; until 1.77.0 it got away through one); the emergency gravity comes back (you come down softly) and the ship is won without its chest or its pay",
 		made_43 and asked == "ask" and smiled == ["thanks", true] and str(Store.save.mite) == "spared" and not opened and J != null and J.up and J.hp == MitePal.HP and not boss.alive and absf(t_join - (1.4 + Mite.JOIN_T)) < 0.2 and join_off < 0.3
 		and gm.ended and gm.result == "clear" and Store.save.cleared.has(15) and lt.pending() == null and int(Store.save.money) == money1 and gm.stats.earned == earned1 and not sh.zero_g
 		and back_on and not pl.zero_g and min_vy >= -7.01
@@ -11657,7 +11661,7 @@ func _coinshop() -> void:
 		var cents := floori(n * 100 / 3.0)   # (a dollar for three: a cent less where three do not go)
 		owners.push_back({"n": n, "krw": 500 * n, "usd": "%d.%02d" % [floori(cents / 100.0), cents % 100]})
 	var shown := [Ui.pack_price(Ui.COIN_PACKS[0], "KRW"), Ui.pack_price(Ui.COIN_PACKS[4], "KRW"), Ui.pack_price(Ui.COIN_PACKS[0], "USD"), Ui.pack_price(Ui.COIN_PACKS[1], "USD"), Ui.pack_price(Ui.COIN_PACKS[4], "USD")]
-	check("1.86.0 (the owner's B-76: \"코인하나는 원화 500원이고 3개에1달러야. 1개,3개,10개,30개,100개 이렇게 팔아\"): five packs of 1, 3, 10, 30 and 100 coins, 500 won a coin and a dollar for three (a cent less where three do not go: $0.33, $3.33, $33.33), the same on the server (server/src/shop.js), in the game and in these checks' server; shown 500원, 50,000원, $0.33, $1.00, $33.33",
+	final_check("1.86.0 (the owner's B-76: \"코인하나는 원화 500원이고 3개에1달러야. 1개,3개,10개,30개,100개 이렇게 팔아\"): five packs of 1, 3, 10, 30 and 100 coins, 500 won a coin and a dollar for three (a cent less where three do not go: $0.33, $3.33, $33.33), the same on the server (server/src/shop.js), in the game and in these checks' server; shown 500원, 50,000원, $0.33, $1.00, $33.33",
 		on_server == owners and Ui.COIN_PACKS == owners and Accounts.PACKS == owners and shown == ["500원", "50,000원", "$0.33", "$1.00", "$33.33"], [on_server, shown])
 	# ---- the coins bought in a save, brought into shape (Store.coin_fix): a player can edit the save
 	var fixed := Store.coin_fix({"d0": D, "use": {"aa": 1}, "buy": {o1: 10, "y7nothex": 5, o2: -3, o3: 2.9, "_": 4}, "tbuy": {}, "spent": {"aa": 2, "../x": 1, "bb": 0}, "tspent": "x"}, D)
@@ -11666,7 +11670,7 @@ func _coinshop() -> void:
 	var lots := {}
 	for i in 140: lots["y7%024x" % i] = 1
 	var folded := Store.coin_fix({"d0": D, "use": {}, "buy": lots}, D)
-	check("the coins bought in a save brought into shape: by orders' names alone (y7 and 24 hex digits, or _), whole numbers over none, none past 2^20 an order; those used of them by devices' names, as the coins used; a kind with none left out, so a record that bought nothing is as 1.80.0 wrote it; past 128 orders the rest added up under _, not one coin forgotten (140 orders, 140 coins)",
+	final_check("the coins bought in a save brought into shape: by orders' names alone (y7 and 24 hex digits, or _), whole numbers over none, none past 2^20 an order; those used of them by devices' names, as the coins used; a kind with none left out, so a record that bought nothing is as 1.80.0 wrote it; past 128 orders the rest added up under _, not one coin forgotten (140 orders, 140 coins)",
 		fixed == {"d0": D, "use": {"aa": 1}, "buy": {o1: 10, o3: 2, "_": 4}, "spent": {"aa": 2}} and capped == {"d0": D, "use": {}, "buy": {o1: 1 << 20}, "tbuy": {o2: 7}}
 		and old.keys() == ["d0", "use"] and (folded.buy as Dictionary).size() == Store.BUY_KEYS and int(folded.buy.get("_", 0)) == 13 and Store._sum(folded.buy) == 140, [fixed, capped, old, (folded.buy as Dictionary).size(), folded.buy.get("_")])
 	# ---- the count, and which coin a coin used is: a free one while there is one, then one bought in a test, then one bought
@@ -11683,13 +11687,13 @@ func _coinshop() -> void:
 	var want := ["use", "tspent", "tspent"]
 	for i in 8: want.push_back("spent")
 	want.push_back("none")
-	check("the coins in hand: the free ones (five and one a day, less those used: 1 left), what is left of those bought in a test (3 less 1: 2) and of those bought (10 less 2: 8), 11 in all, 10 of them bought; a coin used is a free one while there is one, then one bought in a test, then one bought, each counted by this device's name; with none left, none",
+	final_check("the coins in hand: the free ones (five and one a day, less those used: 1 left), what is left of those bought in a test (3 less 1: 2) and of those bought (10 less 2: 8), 11 in all, 10 of them bought; a coin used is a free one while there is one, then one bought in a test, then one bought, each counted by this device's name; with none left, none",
 		counts == [1, 2, 8, 11] and held == [11, 10] and spent_as == want and Store.coins() == 0, [counts, held, spent_as])
 	# ---- two records as one (Store.coin_merge): the coins bought the account's word, those used of them never forgotten
 	var dev := {"d0": D, "use": {"aa": 1}, "buy": {o1: 10, o2: 50}, "spent": {"aa": 3, "bb": 1}}   # (this device's: an order of 50 written in by hand)
 	var acc := {"d0": D + 2, "use": {"bb": 2}, "buy": {o1: 10}, "spent": {"aa": 1, "bb": 4}}   # (the account's)
 	var m1 := Store.coin_merge(dev, acc); var m2 := Store.coin_merge({"d0": D, "use": {}, "buy": {o1: 10}, "spent": {"aa": 2}}, {"d0": D, "use": {}}); var m3 := Store.coin_merge(dev, acc, true)
-	check("two records of one player's coins as one: the coins bought are the account's alone (an order written in on the device goes; an account with none, none), and of those used on each device the more (b_paid, the progress of another account or a guest laid in this one's place: its own count alone); a guest's record keeps none of it, and what the device itself has to say leaves out what was bought",
+	final_check("two records of one player's coins as one: the coins bought are the account's alone (an order written in on the device goes; an account with none, none), and of those used on each device the more (b_paid, the progress of another account or a guest laid in this one's place: its own count alone); a guest's record keeps none of it, and what the device itself has to say leaves out what was bought",
 		m1 == {"d0": D, "use": {"aa": 1, "bb": 2}, "buy": {o1: 10}, "spent": {"aa": 3, "bb": 4}} and m2 == {"d0": D, "use": {}, "spent": {"aa": 2}} and m3 == {"d0": D, "use": {"aa": 1, "bb": 2}, "buy": {o1: 10}, "spent": {"aa": 1, "bb": 4}}
 		and Store.coin_own(m1) == {"d0": D, "use": {"aa": 1, "bb": 2}} and Store.coin_mine(m1, D) == {"d0": D, "use": {"aa": 1, "bb": 2}, "spent": {"aa": 3, "bb": 4}}, [m1, m2, m3])
 	# ---- the shop and the account (Cloud with these checks' server, Accounts): whether it is open, an order, paid
@@ -11703,7 +11707,7 @@ func _coinshop() -> void:
 	var info_live: Dictionary = await C.shop_info()
 	srv.shop = "test"; var info_other: Dictionary = await C.shop_info(); srv.testers = ["coin_buyer"]; var info_test: Dictionary = await C.shop_info()
 	var sh := func(i: Dictionary) -> Array: return [i.get("ok"), i.get("open"), i.get("test"), i.get("why"), (i.get("packs", []) as Array).size()]
-	check("whether the shop is open, as the server says (its answer the five packs every time): without Toss Payments' keys shut to all, not yet (soon); once live, open to every player signed in (signed out: sign in, sign); with test keys open only to its testers (another player: not yet), and said to be a test",
+	final_check("whether the shop is open, as the server says (its answer the five packs every time): without Toss Payments' keys shut to all, not yet (soon); once live, open to every player signed in (signed out: sign in, sign); with test keys open only to its testers (another player: not yet), and said to be a test",
 		up.ok and sh.call(info_off) == [true, false, false, "soon", 5] and sh.call(info_out) == [true, false, false, "sign", 5] and sh.call(info_live) == [true, true, false, "", 5]
 		and sh.call(info_other) == [true, false, false, "soon", 5] and sh.call(info_test) == [true, true, true, "", 5], [up, sh.call(info_off), sh.call(info_out), sh.call(info_live), sh.call(info_other), sh.call(info_test)])
 	srv.shop = "off"; var r_shut: Dictionary = await C.order(o1, 10, "KRW")
@@ -11712,7 +11716,7 @@ func _coinshop() -> void:
 	var r_ok: Dictionary = await C.order(o1, 10, "KRW"); var r_again: Dictionary = await C.order(o1, 10, "KRW")
 	var names: Array = [K.new_order(), K.new_order()]; var ore := RegEx.new(); ore.compile("^y7[0-9a-f]{24}$")
 	var made := "주문을 만들지 못했습니다. 다시 눌러 주세요."
-	check("an order (Cloud.order): refused while the shop is shut (지금은 코인을 팔지 않습니다); a name not of the server's kind, a pack it does not sell or money other than won and dollars refused; made once (its name taken after: one order on the server, this account's, 10 coins in won); a new order's name y7 and 24 hex digits, never the same twice; paid on the server's own page",
+	final_check("an order (Cloud.order): refused while the shop is shut (지금은 코인을 팔지 않습니다); a name not of the server's kind, a pack it does not sell or money other than won and dollars refused; made once (its name taken after: one order on the server, this account's, 10 coins in won); a new order's name y7 and 24 hex digits, never the same twice; paid on the server's own page",
 		r_shut == {"ok": false, "error": "지금은 코인을 팔지 않습니다"} and r_name.get("error") == made and r_pack.get("error") == made and r_cur.get("error") == made and r_ok == {"ok": true} and r_again == {"ok": false, "error": made}
 		and srv.orders.size() == 1 and srv.orders.get(o1) == {"user": "coin_buyer", "n": 10, "cur": "KRW", "state": "new", "kept": 0, "mode": "live"}
 		and ore.search(names[0]) != null and ore.search(names[1]) != null and names[0] != names[1] and C.pay_url(o1) == "http://check/pay?o=" + o1, [r_shut, r_name, r_pack, r_cur, r_ok, r_again, srv.orders, names])
@@ -11722,14 +11726,14 @@ func _coinshop() -> void:
 	var st_paid: Dictionary = await C.order_state(o1)
 	var after_pay := [Store.coins(), Store.coins_bought(), Store.coin_fix(Store.save.coin, D).get("buy")]
 	var st_none: Dictionary = await C.order_state(o2)
-	check("an order looked at (Cloud.order_state): as it stands on the server (new, then paid), and once paid its coins in the device's record at once, as the account has them (5 free and 10 bought, 15); an order not there is not found",
+	final_check("an order looked at (Cloud.order_state): as it stands on the server (new, then paid), and once paid its coins in the device's record at once, as the account has them (5 free and 10 bought, 15); an order not there is not found",
 		st_new == {"ok": true, "state": "new", "n": 10} and st_paid == {"ok": true, "state": "paid", "n": 10} and n_before == 5 and after_pay == [15, 10, {o1: 10}] and events.has("coin")
 		and st_none == {"ok": false, "status": 404}, [st_new, st_paid, n_before, after_pay, events, st_none])
 	# ---- a save edited by hand: the coins bought are the server's word, whatever the device sends
 	var forged := Store.coin_fix(Store.save.coin, D); forged.buy = {o1: 10, o2: 500}; Store.save.coin = forged; Store.persist()
 	var forged_n := Store.coins(); C._process(9.0)
 	var acct_c := Store.coin_fix(srv.users["coin_buyer"].save.data.get("coin"), D)
-	check("a save edited by hand to hold coins never paid for (an order of 500 made up): they go to the server and come back as it has them, the account's 10 alone, here and on the account (15, not 515)",
+	final_check("a save edited by hand to hold coins never paid for (an order of 500 made up): they go to the server and come back as it has them, the account's 10 alone, here and on the account (15, not 515)",
 		forged_n == 515 and Store.coins() == 15 and Store.coin_fix(Store.save.coin, D).get("buy") == {o1: 10} and acct_c.get("buy") == {o1: 10} and not C.dirty, [forged_n, Store.coins(), Store.save.coin, acct_c])
 	# ---- coins used, then signing out and in: the coins bought are the account's, never the device's
 	for i in 6: Store.use_coin()
@@ -11749,7 +11753,7 @@ func _coinshop() -> void:
 	C._coin_merge({"coin": newer}, n_new); var after_new = Store.coin_fix(Store.save.coin, D).get("buy")
 	C._coin_merge({"coin": {"d0": D, "use": {}}}, n_old); var after_old = Store.coin_fix(Store.save.coin, D).get("buy")
 	C._coin_merge({"coin": had}, C._asked()); var put_back = Store.coin_fix(Store.save.coin, D).get("buy")
-	check("answers overtaken on their way: one that set out earlier and comes in later never takes back the coins a later one brought (30 more stay), and the next answer is the server's word again",
+	final_check("answers overtaken on their way: one that set out earlier and comes in later never takes back the coins a later one brought (30 more stay), and the next answer is the server's word again",
 		after_new == {o1: 10, o3: 30} and after_old == {o1: 10, o3: 30} and put_back == {o1: 10}, [after_new, after_old, put_back])
 	# ---- asked which progress, and signed out unanswered: the device's own progress stays, nothing the account bought
 	await C.sign_out()
@@ -11769,7 +11773,7 @@ func _coinshop() -> void:
 	var t_used := Store.coin_fix(Store.save.coin, D); var t_n := Store.coins()
 	srv.shop = "live"; await C.refresh()
 	var live_c := Store.coin_fix(Store.save.coin, D)
-	check("coins bought with the test keys (only the testers can): kept apart (tbuy, 3 more: 12), used before those bought with money (11), and gone when the shop goes live, those bought with money untouched (9)",
+	final_check("coins bought with the test keys (only the testers can): kept apart (tbuy, 3 more: 12), used before those bought with money (11), and gone when the shop goes live, those bought with money untouched (9)",
 		not C.asking() and r_t.ok and t_in == [12, 12, {o2: 3}, "test"] and t_used.get("tspent") == {"cc": 1} and t_used.get("spent") == {"cc": 1} and t_n == 11
 		and not live_c.has("tbuy") and live_c.get("buy") == {o1: 10} and Store.coins() == 9, [C.asking(), r_t, t_in, t_used, t_n, live_c, Store.coins()])
 	# ---- the shop's screen: the rail's eighth row, never in a fight; each way it can stand
@@ -11790,7 +11794,7 @@ func _coinshop() -> void:
 	var w_live := _cs_words(u); var p_live := _cs_packs(u)
 	var have := Store.coins(); var bought := Store.coins_bought()
 	var test_line := "시험 결제 중이에요 · 실제로 돈이 나가지 않아요"
-	check("the coin shop is the 메인메뉴 rail's eighth row (08 코인 상점, after the seven before it), never opened in a fight; it shows the coins in hand (코인 9개, of them bought) and the five packs priced in won; shut (no keys yet) it says so, and its packs cannot be bought; with the test keys a tester sees it is a test (실제로 돈이 나가지 않아요); live, none of that, and the packs can be bought",
+	final_check("the coin shop is the 메인메뉴 rail's eighth row (08 코인 상점, after the seven before it), never opened in a fight; it shows the coins in hand (코인 9개, of them bought) and the five packs priced in won; shut (no keys yet) it says so, and its packs cannot be bought; with the test keys a tester sees it is a test (실제로 돈이 나가지 않아요); live, none of that, and the packs can be bought",
 		rail_said == [9, "코인 상점", "08"] and fight_cur == "menu" and rail_cur == "coins" and have == 9
 		and w_off.has("코인 %d개" % have) and w_off.has("무료 %d개 · 산 코인 %d개" % [have - bought, bought]) and w_off.has("코인 판매를 준비하고 있어요. 무료 코인은 지금처럼 매일 1개씩 들어와요.")
 		and p_off == [[1, "500원", false], [3, "1,500원", false], [10, "5,000원", false], [30, "15,000원", false], [100, "50,000원", false]]
@@ -11801,14 +11805,14 @@ func _coinshop() -> void:
 	usd_b.pressed.emit(); var p_usd := _cs_packs(u); var cur_kept := str(Store.settings.get("shopCur", ""))
 	var krw_b: Button = u.cs_body.find_children("*", "Button", true, false).filter(func(b): return str(b.get_meta("cur", "")) == "KRW")[0]
 	krw_b.pressed.emit(); var p_krw := _cs_packs(u)
-	check("won or dollars, as the player chooses (원화, 달러: kept with the settings): in dollars $0.33, $1.00, $3.33, $10.00, $33.33; back in won as before",
+	final_check("won or dollars, as the player chooses (원화, 달러: kept with the settings): in dollars $0.33, $1.00, $3.33, $10.00, $33.33; back in won as before",
 		p_usd.map(func(p): return p[1]) == ["$0.33", "$1.00", "$3.33", "$10.00", "$33.33"] and cur_kept == "USD" and str(Store.settings.shopCur) == "KRW" and p_krw == p_live, [p_usd, cur_kept, p_krw])
 	# ---- a pack bought: its page opened in the same press, its order on the server, the game waiting for it
 	var n_links := links.size(); var n_orders := srv.orders.size()
 	var b10: Button = u.cs_body.find_children("*", "Button", true, false).filter(func(b): return int(b.get_meta("pack", 0)) == 10)[0]
 	b10.pressed.emit(); await get_tree().process_frame
 	var o_ui: String = u.cs_order; var w_wait := _cs_words(u)
-	check("a pack bought (10 coins, 5,000원): the server's payment page opens in the same press (/pay?o= and the order's name), the order goes to the server (10 coins in won, this account's); the shop waits for it, saying what it is (코인 10개 · 5,000원) and what to do, with the page again, an end to the waiting and the order's number",
+	final_check("a pack bought (10 coins, 5,000원): the server's payment page opens in the same press (/pay?o= and the order's name), the order goes to the server (10 coins in won, this account's); the shop waits for it, saying what it is (코인 10개 · 5,000원) and what to do, with the page again, an end to the waiting and the order's number",
 		links.size() == n_links + 1 and links[-1] == "http://check/pay?o=" + o_ui and srv.orders.size() == n_orders + 1 and srv.orders.get(o_ui, {}) == {"user": "coin_buyer", "n": 10, "cur": "KRW", "state": "new", "kept": 0, "mode": "live"}
 		and w_wait.has("코인 10개 · 5,000원") and w_wait.has("브라우저에 열린 결제 페이지에서 결제를 마쳐 주세요. 결제가 끝나면 코인이 바로 들어와요.") and w_wait.has("[결제 페이지 다시 열기]") and w_wait.has("[그만 기다리기]")
 		and w_wait.has("이 창을 닫아도 결제가 끝나면 코인이 들어와요. 주문번호 " + o_ui) and _cs_packs(u).is_empty(), [links, o_ui, srv.orders.get(o_ui), w_wait])
@@ -11824,7 +11828,7 @@ func _coinshop() -> void:
 	var was_n := Store.coins()
 	srv.pay(o_ui); u.coins_wake(); u.coins_tick(0.01)
 	var paid_now := [u.cs_order, u.note_on, u.note_lbl.text, Store.coins(), Store.coins_bought()]
-	check("the order waited for: looked at every 3 s (not after 1 s), at once as the game comes back to the front (its window, its tab), never in a fight, and again after it; its page opened again on asking; paid, the coins come in with a notice (코인 10개가 들어왔어요 · 지금 19개) and the shop is as before",
+	final_check("the order waited for: looked at every 3 s (not after 1 s), at once as the game comes back to the front (its window, its tab), never in a fight, and again after it; its page opened again on asking; paid, the coins come in with a notice (코인 10개가 들어왔어요 · 지금 19개) and the shop is as before",
 		[l1 - l0, l2 - l0, l3 - l0, l4 - l0] == [0, 1, 1, 2] and reopened and paid_now == ["", true, "코인 10개가 들어왔어요 · 지금 %d개" % (was_n + 10), was_n + 10, 19] and was_n == 9 and _cs_packs(u).size() == 5,
 		[l0, l1, l2, l3, l4, reopened, paid_now])
 	# ---- an order given up on: none paid within 30 minutes, 그만 기다리기, or the shop shut as it was sent
@@ -11839,7 +11843,7 @@ func _coinshop() -> void:
 	b10 = u.cs_body.find_children("*", "Button", true, false).filter(func(b): return int(b.get_meta("pack", 0)) == 10)[0]
 	b10.pressed.emit(); var refused := [u.cs_order, u.cs_msg.text, _cs_packs(u).size()]
 	srv.shop = "live"
-	check("an order given up on: none paid within 30 minutes, no longer waited for and the player told what was paid comes with the next sync; 그만 기다리기 ends the waiting at once; the shop shut as the order went, the player told so; each time the packs again",
+	final_check("an order given up on: none paid within 30 minutes, no longer waited for and the player told what was paid comes with the next sync; 그만 기다리기 ends the waiting at once; the shop shut as the order went, the player told so; each time the packs again",
 		o_late != "" and late == ["", "결제를 확인하지 못했어요. 결제했다면 다음에 계정과 맞출 때 코인이 들어와요.", "new"] and o_stop != "" and o_stop != o_late and stopped == ["", "", 5]
 		and refused == ["", "지금은 코인을 팔지 않습니다", 5], [late, stopped, refused])
 	# ---- at every size the touch rules name, as a test, waiting, and with the server not reached
@@ -11877,7 +11881,7 @@ func _coinshop() -> void:
 	login_b.pressed.emit(); var to_login := [u.cur, u.ac_mode]
 	C.base = ""; u.show_screen("menu"); u.open_coins(); await get_tree().process_frame; await get_tree().process_frame
 	var w_none := _cs_words(u); var p_none := _cs_packs(u); C.base = "http://check"
-	check("signed out: the shop says the coins bought are the account's and to sign in (로그인 opens the account's screen), its packs cannot be bought and shake when pressed; with no account to have (a page away from the official ones) it says coins are bought on the Windows game or the official web game, drawn once (five packs, not ten)",
+	final_check("signed out: the shop says the coins bought are the account's and to sign in (로그인 opens the account's screen), its packs cannot be bought and shake when pressed; with no account to have (a page away from the official ones) it says coins are bought on the Windows game or the official web game, drawn once (five packs, not ten)",
 		w_guest.has("산 코인은 계정에 들어가요. 코인을 사려면 로그인해 주세요.") and w_guest.has("[로그인]") and p_guest.size() == 5 and p_guest.all(func(p): return not p[2]) and shook
 		and to_login == ["account", "in"] and w_none.has("이 판에서는 코인을 살 수 없어요. 윈도우판이나 공식 웹판에서 살 수 있어요.") and p_none.size() == 5 and p_none.all(func(p): return not p[2]), [w_guest, p_guest, shook, to_login, w_none, p_none])
 	var bad_out := []
@@ -12378,7 +12382,7 @@ func _ultra() -> void:
 	var own_ok: bool = S6.get("ultra", false) and S5.get("ultra", false) and S6.mood == "night" and S5.mood == "night" and not YardUltra.snowy(S6) and not YardUltra.snowy(S5)
 	for k: String in ["seed", "crates", "singles", "empty"]: own_ok = own_ok and S6[k] == World.BROWSER_DOCKS[6][k] and S5[k] == World.BROWSER_DOCKS[5][k]
 	for k: String in ["fill", "fillOff", "post", "ao"]: own_ok = own_ok and S6[k] == S[k] and S5[k] == S[k]
-	check("1-1's and 1-2's styles are both the owner's file's plain mood 원본 밤 number for number (1.85.0, the owner's '일반'; 푸른 새벽 and 비 온 뒤 밤 from 1.83.0), and stage 1's its 눈 오는 밤 (read from the file: fog, sky, clouds, hemisphere, moon and lamp light, exposure, sea, the ground's roughness, the cones and pools of lamplight, the stars 0.82 and 0.42); each yard's own seed and numbers as before, the city's light, finishing pass and occlusion stage 1's (1.83.0)",
+	final_check("1-1's and 1-2's styles are both the owner's file's plain mood 원본 밤 number for number (1.85.0, the owner's '일반'; 푸른 새벽 and 비 온 뒤 밤 from 1.83.0), and stage 1's its 눈 오는 밤 (read from the file: fog, sky, clouds, hemisphere, moon and lamp light, exposure, sea, the ground's roughness, the cones and pools of lamplight, the stars 0.82 and 0.42); each yard's own seed and numbers as before, the city's light, finishing pass and occlusion stage 1's (1.83.0)",
 		moods_ok and own_ok, [fm.moods.map(func(M: Dictionary): return M.get("name", "")), fm.stars_rule, mine.call(S6), mine.call(S5)])
 	var lw := 0.0; var lw8 := 0.0
 	for d: float in [6.0, 8.0, 10.0, 12.0, 15.0, 20.0, 25.0, 30.0, 34.0]:
@@ -12502,10 +12506,10 @@ func _ultra() -> void:
 	var back1 := [not conts1b.is_empty() and conts1b.all(func(n: MultiMeshInstance3D): var r := n.multimesh.mesh.surface_get_material(1) as StandardMaterial3D; return r.albedo_color == World.lin(Color("e6effc")) and is_equal_approx(r.roughness, 0.88)),
 		u.stars.all(func(s: MeshInstance3D): return is_equal_approx(((s.material_override as ShaderMaterial).get_shader_parameter("col") as Color).a, 0.42)),
 		w._air.map(func(n: MeshInstance3D): return (n.mesh as ArrayMesh).surface_get_array_len(0)), ground1b.size() == 1 and (ground1b[0].material_override as StandardMaterial3D).albedo_texture == YardUltra.tex("snow_color.webp")]
-	check("1-1 and 1-2 (the owner's file's plain night, 1.85.0) draw as stage 1 does (1.83.0): its night round the yard, sky and ten lamp lights, the occlusion multiplied into what shows, each in its mood's light and air (the lamps' colour, the exposure, the fog, the sky's horizon and clouds, the sea, the stars at 0.82; stage 1's 0.42 again after them)",
+	final_check("1-1 and 1-2 (the owner's file's plain night, 1.85.0) draw as stage 1 does (1.83.0): its night round the yard, sky and ten lamp lights, the occlusion multiplied into what shows, each in its mood's light and air (the lamps' colour, the exposure, the fog, the sky's horizon and clouds, the sea, the stars at 0.82; stage 1's 0.42 again after them)",
 		look[6].night == [true, true, false, true, 1.0, true] and look[5].night == look[6].night and look[6].lamps == [YardUltra.LIGHTS, true] and look[5].lamps == look[6].lamps
 		and look[6].air == [true, true] and look[5].air == [true, true] and look[6].sky == [true, true, true, true] and look[5].sky == [true, true, true, true] and back1[1], [look, back1])
-	check("1-1 and 1-2 are made of the owner's file's things in its moods without snow (1.83.0): the wet asphalt (its picture 22 times across with its bump and roughness maps, rough 0.93 on the plain night (1.85.0), metalness 0.08), the walls and crates white, the barriers dedad2, bare roofs (white, 0.64), the cones and pools of lamplight in their moods' strength and colour, the mist's 340 motes and no snow; stage 1 its snow and its snowy roofs again after them",
+	final_check("1-1 and 1-2 are made of the owner's file's things in its moods without snow (1.83.0): the wet asphalt (its picture 22 times across with its bump and roughness maps, rough 0.93 on the plain night (1.85.0), metalness 0.08), the walls and crates white, the barriers dedad2, bare roofs (white, 0.64), the cones and pools of lamplight in their moods' strength and colour, the mist's 340 motes and no snow; stage 1 its snow and its snowy roofs again after them",
 		look[6].ground and look[5].ground and look[6].bare == [true, true, true, true] and look[5].bare == [true, true, true, true] and look[6].light == [true, true, true, true] and look[5].light == [true, true, true, true]
 		and look[6].drift == [1, ["Motes"], [340]] and look[5].drift == [1, ["Motes"], [340]] and back1[0] and back1[2] == [1100, 1500] and back1[3], [look, back1])
 	# the mist's motes: the file's own, from its generator
@@ -12594,7 +12598,7 @@ func _zombie184() -> void:
 				ws += c1[i * 4 + j]
 			if absf(ws - 1.0) > 1e-4: bad += 1
 		ch_v.push_back([(f >> Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) & Mesh.ARRAY_FORMAT_CUSTOM_MASK, (f >> Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT) & Mesh.ARRAY_FORMAT_CUSTOM_MASK, c0.size() == n_v * 4 and c1.size() == n_v * 4, bad])
-	check("1.84.0: its bones and their weights go to the renderer as floats, as the rest of the game's meshes (the web's renderer misread the bytes they were first kept in: the body stood stiff, torn into streaks down to its feet); every corner of the three meshes names bones 0 to 17, its weights summing to 1, and the shader reads them as they are",
+	final_check("1.84.0: its bones and their weights go to the renderer as floats, as the rest of the game's meshes (the web's renderer misread the bytes they were first kept in: the body stood stiff, torn into streaks down to its feet); every corner of the three meshes names bones 0 to 17, its weights summing to 1, and the shader reads them as they are",
 		ch_v.all(func(c): return c == [Mesh.ARRAY_CUSTOM_RGBA_FLOAT, Mesh.ARRAY_CUSTOM_RGBA_FLOAT, true, 0]) and ZombieArt.BODY_SHADER.contains("ivec4 b = ivec4(CUSTOM0 + 0.5) * 3;"), ch_v)
 	# ---- the giant at half health: it rages red as the browser game's, in its own shader
 	var bz = gm.boss; pl.pos = Vector3(bz.pos.x, 0, bz.pos.z + 12.0); bz.yaw = 0.0
@@ -12632,7 +12636,7 @@ func _zombie184() -> void:
 	var st_ok: bool = zs.all(func(e): return e.zb.stand != null and e.zb.stand.get_parent() == e.g and e.zb.stand.mesh == M[2] and e.zb.stand.material_override == e.zb.mat \
 		and e.zb.stand.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and e.zb.stand.custom_aabb == e.zb.mi.custom_aabb)
 	var ms_cam: int = w.moon_shadow.cam.cull_mask
-	check("1.84.0 (to keep its cost down): a zombie's moon shadow is cast by a stand-in, the plainest of its three meshes on the same bones (its material), near or far; the body casts none (on the web it is off the caster layer; on a computer its own casting is off and the stand-in is drawn for the shadow alone); the stand-in is on a layer only the moon's shadow camera sees, the main camera leaves it out; and it casts nothing when the zombie casts no shadow (far, a phone)",
+	final_check("1.84.0 (to keep its cost down): a zombie's moon shadow is cast by a stand-in, the plainest of its three meshes on the same bones (its material), near or far; the body casts none (on the web it is off the caster layer; on a computer its own casting is off and the stand-in is drawn for the shadow alone); the stand-in is on a layer only the moon's shadow camera sees, the main camera leaves it out; and it casts nothing when the zombie casts no shadow (far, a phone)",
 		st_ok and sh_v == [[0, true, true, false], [2, true, true, false]] and sh_off == [false, 0] and sh_on == [true, false]
 		and ms_cam & (1 << (Gfx.STAND_IN - 1)) != 0 and FileAccess.get_file_as_string("res://scripts/main.gd").contains("cam.set_cull_mask_value(Gfx.STAND_IN, false)")
 		and FileAccess.get_file_as_string("res://scripts/zombieart.gd").contains("r.mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; r.stand.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY"),
@@ -12865,7 +12869,7 @@ func _steps() -> void:
 	var fp_was := Gfx.fplus; Gfx.fplus = true
 	var m_fp := BootPrints.material(); var pool_fp := YardUltra.pool(Color("ffad54"), 0.8)
 	Gfx.fplus = false; var m_gl := BootPrints.material(); var pool_gl := YardUltra.pool(Color("ffad54"), 0.8); Gfx.fplus = fp_was
-	check("the boot prints are drawn after the pools of lamplight (the pools now first of the see-through things after the layers of shadow, fog, sky and backdrop) and before every other see-through thing; on a computer their own shader, written for the occlusion's multiply as the pools are, mixing in (not multiplying: yellow boots under the lamps); on the web a plain mix toward the cold dark",
+	final_check("the boot prints are drawn after the pools of lamplight (the pools now first of the see-through things after the layers of shadow, fog, sky and backdrop) and before every other see-through thing; on a computer their own shader, written for the occlusion's multiply as the pools are, mixing in (not multiplying: yellow boots under the lamps); on the web a plain mix toward the cold dark",
 		Gfx.PRIO_BACKDROP < Gfx.PRIO_POOL and Gfx.PRIO_POOL < Gfx.PRIO_PRINTS and Gfx.PRIO_PRINTS < 0 and pool_fp.render_priority == Gfx.PRIO_POOL and pool_gl.render_priority == Gfx.PRIO_POOL
 		and m_fp is ShaderMaterial and m_fp.render_priority == Gfx.PRIO_PRINTS and (m_fp as ShaderMaterial).get_shader_parameter("sh_ao") == 1.0
 		and BootPrints.PRINT_SHADER.contains("render_mode unshaded, blend_mix,") and BootPrints.PRINT_SHADER.contains("ALPHA = 1.0 - k;")
@@ -12876,7 +12880,7 @@ func _steps() -> void:
 	var made1 := [bp != null and bp.on and bp.visible and bp.marks.is_empty() and bp.get_parent() == w]
 	# walking from the start, straight on, then running: the prints as the feet come down
 	var walked := _steps_walk(w, bp, false, 180); var ran := _steps_walk(w, bp, true, 110)
-	check("walking on stage 1's snow leaves a print each time a foot comes down: twice to each step's sound (the other foot's halfway), one foot and then the other, 1.05 m apart walking and 1.3 m running (half the sound's 2.1 and 2.6), on the ground 11 cm either side of your way, the toe the way you face turned a little out (1.85.0, the owner's word)",
+	final_check("walking on stage 1's snow leaves a print each time a foot comes down: twice to each step's sound (the other foot's halfway), one foot and then the other, 1.05 m apart walking and 1.3 m running (half the sound's 2.1 and 2.6), on the ground 11 cm either side of your way, the toe the way you face turned a little out (1.85.0, the owner's word)",
 		made1[0] and walked[2] >= 8 and walked[2] == walked[1] and (walked[1] == 2 * walked[0] or walked[1] == 2 * walked[0] + 1) and (walked[3] as Array).is_empty() and walked[5]
 		and ran[2] >= 8 and ran[2] == ran[1] and (ran[1] == 2 * ran[0] or ran[1] == 2 * ran[0] + 1) and (ran[3] as Array).is_empty() and ran[5],
 		[made1, walked, ran])
@@ -12886,7 +12890,7 @@ func _steps() -> void:
 	var roof := Phys.add_collider(-2.0, 103.0, 1.0, 2.0, 103.4, 6.0, "metal"); var roofed := [bp.step(top + Vector3(0.0, 0.0, 3.0), 0.0), bp.step(top + Vector3(0.0, 0.0, 4.2), 0.0)]; Phys.remove_collider(roof)
 	var edge := [bp.step(Vector3(0.0, 100.0, -19.95), 0.0), bp.step(Vector3(0.0, 100.0, 19.95), 0.0)]   # (the toe past the deck's far edge, the heel past its near one)
 	bp.reset(true); var same := [bp.step(top, 0.0), bp.step(top, 0.0), bp.step(top, 0.0), bp.step(top, 0.0)]   # (feet that come down where they stand: against a wall)
-	check("no print where the snow takes none: under a roof (anything over you lower than 6 m), with its toe or heel over an edge, or on top of the last one of the same foot (pushing against a wall); on open snow one",
+	final_check("no print where the snow takes none: under a roof (anything over you lower than 6 m), with its toe or heel over an edge, or on top of the last one of the same foot (pushing against a wall); on open snow one",
 		open_ok and roofed == [false, false] and edge == [false, false] and same == [true, true, false, false], [open_ok, roofed, edge, same])
 	# 120 at most, the oldest gone first; whole for 40 s, filled over the next 20, then gone
 	bp.reset(true); var at_cap := []
@@ -12908,14 +12912,14 @@ func _steps() -> void:
 	bp.reset(true); var dq := Phys.add_collider(-20.0, 99.5, -20.0, 20.0, 100.0, 20.0, "concrete")
 	for i in 40: bp.step(Vector3(-15.0 + float(i % 12) * 2.5, 100.0, -15.0 + float(i / 12) * 2.5), 0.0)
 	bp._process(45.0); BootPrints.sole(); var r1 := randi(); Phys.remove_collider(dq)
-	check("the prints draw no random numbers (their small differences from their count): the fights' draws as they were", r0 == r1 and bp.marks.size() == 40, [r0, r1])
+	final_check("the prints draw no random numbers (their small differences from their count): the fights' draws as they were", r0 == r1 and bp.marks.size() == 40, [r0, r1])
 	# gone with the stage, and none off stage 1's snow: 1-2's and 1-1's plain night (no snow), stage 2
 	bp.reset(true); bp.step(Vector3(float(w.start.x), 0.0, float(w.start.z)), float(w.start.yaw)); var before := bp.marks.size()
 	var off := []
 	for st: int in [5, 6, 2]:
 		w.build_stage(st); off.append([st, bp.on, bp.visible, bp.marks.size(), bp.step(Vector3(float(w.start.x), 0.0, float(w.start.z)), 0.0), w.prints == bp])
 	w.build_stage(1); var back1 := [bp.on, bp.visible, bp.marks.size(), w.prints == bp]
-	check("a new stage takes the prints away, and there are none off stage 1's snow: on 1-1's and 1-2's plain night and on stage 2 none are made; back on stage 1 the snow takes them again, none left from before",
+	final_check("a new stage takes the prints away, and there are none off stage 1's snow: on 1-1's and 1-2's plain night and on stage 2 none are made; back on stage 1 the snow takes them again, none left from before",
 		before == 1 and off.all(func(o: Array) -> bool: return o.slice(1) == [false, false, 0, false, true]) and back1 == [true, true, 0, true], [before, off, back1])
 	w.queue_free(); reset_test_state()
 ## (for _steps) you walk (or run) straight on from the stage's start for so many 60ths of a second, each foot's print laid as
@@ -13219,7 +13223,7 @@ func _kitchen() -> void:
 				if int(G.lines) == 2 and "".join(fit[1]).contains("…"): grid_bad.push_back(["name", z[0], shown[i], fit])
 		if seen.size() != Store.STAGE_ORDER.size(): grid_bad.push_back(["missing", z[0], seen.size()])
 	mu.zoom = 1.0; mu.queue_free(); Store.save = keep_b; Store.settings = keep_s
-	check("the 작전 board with 5-1 under 5 (1.87.0): a fourth row then (6-2 and 6-3, 6-A and 6-B a row lower; five rows since 1.89.0), three columns at a time on two pages on a phone's and a tablet's enlarged, all six on a computer's; at each size every stage on a page, inside the board, none over another, each 44 points or more, the names whole where two lines fit",
+	final_check("the 작전 board with 5-1 under 5 (1.87.0): a fourth row then (6-2 and 6-3, 6-A and 6-B a row lower; five rows since 1.89.0), three columns at a time on two pages on a phone's and a tablet's enlarged, all six on a computer's; at each size every stage on a page, inside the board, none over another, each 44 points or more, the names whole where two lines fit",
 		grid_bad.is_empty(), grid_bad if not grid_bad.is_empty() else rows_h)
 	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
 	reset_test_state()
@@ -15676,7 +15680,7 @@ func _lf_seeds(C: Dictionary) -> void:
 		verb_of["%s %s" % [v[0], v[1]]] = int(verb_of.get("%s %s" % [v[0], v[1]], 0)) + 1
 		var off := absf(float(v[3]) / WaltzClock.BEAT - roundf(float(v[3]) / WaltzClock.BEAT))
 		if float(v[3]) - float(v[2]) < 0.75 * WaltzClock.BAR - LF_DT - 0.0001 or off > 0.0001: verb_bad.push_back(v)
-	check("the warnings in the room's own fight (L-18): every warning the toys showed in its first 600 frames (every toy called, you in the room's middle) at least 0.75 bar from its showing to its strike, the strike on a beat; every move they began struck at least 0.75 bar after, on a beat (the clock on play time: no music in the checks)",
+	final_check("the warnings in the room's own fight (L-18): every warning the toys showed in its first 600 frames (every toy called, you in the room's middle) at least 0.75 bar from its showing to its strike, the strike on a beat; every move they began struck at least 0.75 bar after, on a beat (the clock on play time: no music in the checks)",
 		tels.size() >= 6 and tel_bad.is_empty() and verbs.size() >= 6 and verb_bad.is_empty(), [tels.size(), tel_kinds.keys(), verbs.size(), verb_of, tel_bad.slice(0, 4), verb_bad.slice(0, 4)])
 	check("the looks' numbers from another seed (fx_rng) change nothing of the fight: 600 frames of it (every toy called, you standing in the room's middle and shooting the nearest), every toy where it was, its health and its state, every blow on you the same (L-33)",
 		runs[0] == runs[1] and int(info[0].hits) > 0 and int(info[0].moved) > 0 and int(info[0].hurt) > 0, [info, first])
@@ -16533,7 +16537,7 @@ func _rhino198() -> void:
 		gm.begin(st); var rs: Array = en.list.filter(func(e): return e.type == "rhino"); who[Store.STAGE_TAG[st]] = rs.size()
 		for e in en.list:
 			if e.type != "rhino":
-				if e.art != null and e.type != "zebra": odd.push_back([st, e.type, "a sculpted body"])   # (the zebras' are their own since 1.99.0)
+				if e.art != null and not e.type in ["zebra", "lionM"]: odd.push_back([st, e.type, "a sculpted body"])   # (the zebras' are their own since 1.99.0, the lions' since 1.103.0)
 				continue
 			var r = e.art
 			if r == null or r.mi.get_parent() != e.g or r.mi.material_override != r.mat or r.mat.shader != RhinoArt.shader() or not e.no_far or e.far != null or r.lab != (st != 7): odd.push_back([st, "its body"]); break
@@ -16566,24 +16570,27 @@ func _in_turn(land: Array, want: Array) -> bool:
 	for i in range(1, land.size()):
 		if land[i] != want[(want.find(land[i - 1]) + 1) % 4]: return false
 	return true
-## a zebra, or a rhino, through what a fight has it do, by each of STARTS: the most (m) a leg was short of its foot on the
+## a zebra, a rhino or a lion through what a fight has it do, by each of STARTS: the most (m) a leg was short of its foot on the
 ## ground, the share of the time one was by more than 3 cm, and what it was at then
-func _beast_ways(en: Enemies, zebra: bool) -> Array:
-	var top := 15.0 if zebra else 13.5; var mid := 3.5 if zebra else 4.0; var most := 0.0; var where := ""; var over := 0; var all := 0
+func _beast_ways(en: Enemies, kind: String) -> Array:
+	var top: float = {"zebra": 15.0, "rhino": 13.5, "lion": 14.0}[kind]; var mid: float = {"zebra": 3.5, "rhino": 4.0, "lion": 5.2}[kind]; var most := 0.0; var where := ""; var over := 0; var all := 0
 	var ways := [["setting off at a walk", 1.3, 0.0, 1.2], ["bolting", top, 0.0, 1.4], ["down to a trot", mid, 0.0, 1.0], ["turning at a trot", mid, 1.6, 1.2], ["stopping", 0.0, 0.0, 0.8], ["turning on the spot", 0.0, 2.4, 0.7],
 		["bolting from a stand", top, 0.0, 1.2], ["turning at a gallop", top, 1.2, 1.2], ["down to a walk", 1.3, 0.0, 1.4], ["stopping again", 0.0, 0.0, 0.8]]
 	for n: int in STARTS:
-		if zebra: ZebraArt._made = n
-		else: RhinoArt._made = n
-		var e := _zebra_new(en) if zebra else _rhino_new(en, Vector3(-30.0, 0, -60.0), 0.25); var r = e.art; var v := 0.0
-		var ends: Array = [ZebraArt.PAST, ZebraArt.PAST + ZebraArt.RIGHT, ZebraArt.HPAST, ZebraArt.HPAST + ZebraArt.RIGHT] if zebra else [RhinoArt.FFOOT, RhinoArt.FFOOT + RhinoArt.RIGHT, RhinoArt.HFOOT, RhinoArt.HFOOT + RhinoArt.RIGHT]
+		match kind:
+			"zebra": ZebraArt._made = n
+			"lion": LionArt._made = n
+			_: RhinoArt._made = n
+		var e := _zebra_new(en) if kind == "zebra" else (_lion_new(en) if kind == "lion" else _rhino_new(en, Vector3(-30.0, 0, -60.0), 0.25)); var r = e.art; var v := 0.0; var big: float = e.scale
+		var ends: Array = [ZebraArt.PAST, ZebraArt.PAST + ZebraArt.RIGHT, ZebraArt.HPAST, ZebraArt.HPAST + ZebraArt.RIGHT] if kind == "zebra" else ([LionArt.TOE, LionArt.TOE + LionArt.RIGHT, LionArt.HTOE, LionArt.HTOE + LionArt.RIGHT] if kind == "lion" else [RhinoArt.FFOOT, RhinoArt.FFOOT + RhinoArt.RIGHT, RhinoArt.HFOOT, RhinoArt.HFOOT + RhinoArt.RIGHT])
 		for l: Array in ways:
-			e.bs = ("flee" if float(l[1]) > 5.0 else "graze") if zebra else ("rush" if float(l[1]) > 6.0 else "seek")
+			if kind == "lion": _lion_as(e, l[1])
+			else: e.bs = ("flee" if float(l[1]) > 5.0 else "graze") if kind == "zebra" else ("rush" if float(l[1]) > 6.0 else "seek")
 			for i in roundi(float(l[3]) * 60.0):
 				v = move_toward(v, float(l[1]), 0.6); e.yaw += float(l[2]) / 60.0; _rhino_run(e, v, 1.0 / 60.0, func(_t: float) -> void: pass)
 				for f in 4:
 					if r.air[f] > 0.0: continue
-					var short: float = (r.g[ends[f]] as Transform3D).origin.distance_to(r.foot[f]); all += 1
+					var short: float = (r.g[ends[f]] as Transform3D).origin.distance_to(r.foot[f]) * big; all += 1
 					if short > 0.03: over += 1
 					if short > most: most = short; where = "%s, start %d" % [l[0], n]
 		_rhino_gone(en, e)
@@ -16668,7 +16675,7 @@ func _rhino_steps(en: Enemies) -> void:
 		bad.is_empty(), [bad, said])
 	check(RHINO + "its feet fall as they do in the films: walking, the hind foot and then the fore foot of one side, then the other's, never all in the air; at the charge a gallop, the right hind, the left hind, the right fore, the left fore, then all four in the air (a fifth of its stride or more)",
 		lost.is_empty(), [lost, fly])
-	var w := _beast_ways(en, false)
+	var w := _beast_ways(en, "rhino")
 	check(RHINO + "through a fight's changes of pace (1.99.0: setting off, charging, slowing, turning, pulling up; by eight different starts) no foot on the ground is left more than 9 cm short of by its leg, nor more than 3 cm for more than a hundredth of the time (before, up to 20 cm: a foot lifted out of its turn came down out of its turn again, and one left behind waited)",
 		float(w[0]) < 0.09 and float(w[1]) < 0.01, w)
 
@@ -17147,14 +17154,14 @@ func _zebra199() -> void:
 		gm.begin(st); var zs: Array = en.list.filter(func(e): return e.type == "zebra"); who[Store.STAGE_TAG[st]] = zs.size()
 		for e in en.list:
 			if e.type != "zebra":
-				if e.art != null and e.type != "rhino": odd.push_back([st, e.type, "a sculpted body"])
+				if e.art != null and not e.type in ["rhino", "lionM"]: odd.push_back([st, e.type, "a sculpted body"])   # (the lions' are their own since 1.103.0)
 				continue
 			var r = e.art
 			if not (r is ZebraArt.Rig) or r.hull.get_parent() != e.g or r.mi.material_override != r.mat or r.mat.shader != ZebraArt.shader() or not e.no_far or e.far != null or r.lab != (st != 7) or (r.tack != null and r.tack.visible): odd.push_back([st, "its body"]); break
 			if not (e.body as Node3D).find_children("*", "MeshInstance3D", true, false).is_empty() or not e.legs.is_empty(): odd.push_back([st, "some of the old body"]); break
 			if e.max_hp != 150.0 or e.R != 0.55 or e.H != 1.5 or e.foot != {"x0": -0.371726, "x1": 0.371726, "z0": -1.184722, "z1": 1.679817} or e.mass != 2.5: odd.push_back([st, "its numbers", e.max_hp, e.R, e.H, e.foot, e.mass]); break
 	var T: Dictionary = Animals.ANIMALS.zebra; var seat: Dictionary = Animals.SEAT.zebra
-	check(ZEBRA + "the owner's \"얼룩말 최고화질로 3D모델 만들어.\": every zebra of stages 3, 3-1 and 3-2 is one sculpted body of the owner's films on bones of its own (ZebraArt), none of the old boxes left and no baked mesh for far off; 150 strong, 3.5 and 15 m/s, its footprint, its weight and your seat on it as they were; no other animal but the rhino has one",
+	check(ZEBRA + "the owner's \"얼룩말 최고화질로 3D모델 만들어.\": every zebra of stages 3, 3-1 and 3-2 is one sculpted body of the owner's films on bones of its own (ZebraArt), none of the old boxes left and no baked mesh for far off; 150 strong, 3.5 and 15 m/s, its footprint, its weight and your seat on it as they were; no other animal but the rhino and, since 1.103.0, the lion has one",
 		who == {"3": 6, "3-2": 12, "3-1": 12} and odd.is_empty() and T.speed == 3.5 and T.run == 15.0 and seat.y == 1.62 and seat.z == -0.35 and seat.walk == 6.0 and seat.run == 12.5, [who, odd])
 	_zebra_ready(fxn, fxn._unseen.get_children() if fxn._unseen != null else [], bare, en.list.filter(func(e): return e.type == "zebra")[0].art)
 	# (from here in 3-1, out in the open: one zebra led about by hand)
@@ -17235,7 +17242,7 @@ func _zebra_steps(en: Enemies) -> void:
 		bad.is_empty(), [bad, said])
 	check(ZEBRA + "its feet fall as a zebra's do: walking as in the owner's film, the left hind, the left fore, the right hind, the right fore, never all in the air; trotting, the two across from each other together, with a moment in the air between; at the gallop the two hind feet, the two fore ones, then all four in the air",
 		lost.is_empty(), [lost, fly])
-	var w := _beast_ways(en, true)
+	var w := _beast_ways(en, "zebra")
 	check(ZEBRA + "through a fight's changes of pace (setting off, bolting, slowing, turning, pulling up; by eight different starts) no foot on the ground is left more than 8 cm short of by its leg, nor more than 3 cm for more than a hundredth of the time",
 		float(w[0]) < 0.08 and float(w[1]) < 0.01, w)
 
@@ -17442,7 +17449,7 @@ func _blood_most(S: Dictionary) -> void:
 	var en: Enemies = S.en; var said := []; var keep: bool = en.phone; var ok := true
 	for side: int in 2:
 		en.phone = side == 1; var q := Blood.new(en, S.fx); (S.fx as Fx).add_child(q); q.ready_made(); q.stage(false); var herd := []; var most := Vector2i.ZERO; var go := 0; var due := 0
-		for i in 6: herd.push_back(_blood_beast(en, ["lionM", "zebra", "buffalo"][i % 3], Vector3(-40.0 + 4.0 * i, 0, -60.0)))
+		for i in 6: herd.push_back(_blood_beast(en, ["tiger", "zebra", "buffalo"][i % 3], Vector3(-40.0 + 4.0 * i, 0, -60.0)))
 		(S.cam as Camera3D).global_position = Vector3(-24.0, 1.6, -60.0)
 		for i in 60:
 			for j in (70 if i == 0 else 8): var e: Enemies.Foe = herd[j % 6]; q.hit(e, en.part_centre(e, e.parts[1 + j % 2]) + Vector3(0.4, 0, 0), Vector3(-1, 0, 0), false, 60.0)
@@ -17539,6 +17546,311 @@ func _blood_wall(S: Dictionary) -> void:
 	check(BLOOD + "in the laboratory it is thrown on the wall behind one that is shot through, on its face, and none lies beyond it; asked between two frames, and what the fight last asked of Phys is left as it was",
 		none == 0 and wx > 53.5 and wx <= Phys.HALF and wall.size() >= 5 and on and behind == 0 and as_was, [none, wx, m.size(), wall.size(), on, behind, as_was])
 	_rhino_gone(en, e)
+# ---------------- 1.103.0: stage 3's lion, sculpted from the owner's photographs, its roar from the film (LionArt) ----------------
+## The owner's (C-19): "스테이지3의 사자이다. 최고화질3d 모델링으로 만들어. 동영상은 사자가 스킬인 포효를 쓰는 순간이다.", five photographs
+## and a film of ten seconds. Its files, that only its looks and its voice changed (what it is hit by, how fast and how strong it is,
+## the fights' random numbers), how it goes, stands, leaps and strikes, its roar in the film's time, and how it goes down. Alone too
+## ("-- --only=lion")
+const LION := "stage 3's lion (1.103.0): "
+const LION_FOOT := {"x0": -0.7915725, "x1": 0.7915725, "z0": -2.91, "z1": 2.3268}; const LION_MASS := 3.75   # (as in 1.102.0)
+const LION_PICS := [[2048, 2048, true], [1024, 1024, true], [2048, 1024, true], [1024, 512, true]]
+func _lion103() -> void:
+	reset_test_state(); seed(2030); var S := _beast_set(); var en: Enemies = S.en; var gm: Game = S.gm; var fxn: Fx = S.fx; var pl: Player = S.pl
+	_lion_mesh()
+	# ---- in all three stages of the kind; as strong, as fast and as big as they were
+	var who := {}; var odd := []
+	gm.begin(1); var bare := _bare(fxn); var W: World = gm.world; var over := {"1": W.shadow_mat.next_pass == W.shadow_fur}; var two := []
+	for st: int in [3, 8, 7]:
+		gm.begin(st); var ls: Array = en.list.filter(func(e): return e.type == "lionM"); who[Store.STAGE_TAG[st]] = ls.size(); over[Store.STAGE_TAG[st]] = W.shadow_mat.next_pass == W.shadow_fur
+		for k: String in ["shadow_map", "map_size", "flip", "lamp_range", "lamp_atten", "lamp_col", "moon_col", "moon_dir", "hemi_sky", "hemi_ground", "fill_col", "exposure"]:
+			if W.shadow_mat.get_shader_parameter(k) == null or W.shadow_mat.get_shader_parameter(k) != W.shadow_fur.get_shader_parameter(k): two.push_back([st, k])
+		for e in en.list:
+			if e.type != "lionM":
+				if e.art != null and not e.type in ["rhino", "zebra"]: odd.push_back([st, e.type, "a sculpted body"])
+				continue
+			var r = e.art
+			if not (r is LionArt.Rig) or r.hull.get_parent() != e.g or r.mi.material_override != r.mat or r.mat.shader != LionArt.shader() or r.hair.material_override != r.hmat or r.hmat.shader != LionArt.fur() or not r.mane or not e.no_far or e.far != null or r.lab != (st != 7): odd.push_back([st, "its body"]); break
+			if not (e.body as Node3D).find_children("*", "MeshInstance3D", true, false).is_empty() or not e.legs.is_empty(): odd.push_back([st, "some of the old body"]); break
+			if e.max_hp != 340.0 or e.scale != 1.5 or absf(e.R - 0.96) > 1e-6 or absf(e.H - 2.025) > 1e-6 or LION_FOOT.keys().any(func(k: String) -> bool: return absf(float(e.foot[k]) - float(LION_FOOT[k])) > 1e-6) or absf(e.mass - LION_MASS) > 1e-6: odd.push_back([st, "its numbers", e.max_hp, e.R, e.H, e.foot, e.mass]); break
+	var T: Dictionary = Animals.ANIMALS.lionM; var ball: Array = Animals._balls("lionM").map(func(b: Dictionary) -> Array: return [snappedf(b.r, 0.001), b.mult, b.weak])
+	check(LION + "the owner's \"스테이지3의 사자이다. 최고화질3d 모델링으로 만들어.\": every lion of stages 3, 3-1 and 3-2 is one sculpted male of the owner's photographs with his mane, on bones of his own (LionArt), none of the old boxes left and no baked mesh for far off; 340 strong, 3.5 and 15 m/s, his bite, his footprint, his weight and the balls the bullets meet as they were; no other animal but the rhino and the zebra has such a body",
+		who == {"3": 6, "3-2": 6, "3-1": 7} and odd.is_empty() and T.speed == 3.5 and T.run == 15.0 and T.dmg == 50.0 and T.reach == 2.1 and ball == [[0.281, 1.0, true], [0.432, 1.0, false], [0.432, 1.0, false], [0.378, 0.7, false]], [who, odd, ball])
+	var mark := "stencil_mode write, compare_always, %d;" % MoonShadow.FUR; var marked: Array = [LionArt.shader(), LionArt.fur(), RhinoArt.shader()].map(func(q: Shader) -> bool: return q.code.contains(mark))
+	check(LION + "a tree's shade falls across his back, as across the rhino's, and the occlusion that a computer's top quality lays between near things passes both by (it made two black holes of his eyes, an edge of soot round each tuft and black bands of the rhino's folds): their own mark (MoonShadow.FUR), and in these three stages alone the shadow layer's second pass over it, with the first one's numbers",
+		marked == [true, true, true] and over == {"1": false, "3": true, "3-2": true, "3-1": true} and two.is_empty() and W.shadow_fur.shader.code.contains("stencil_mode read, compare_equal, %d;" % MoonShadow.FUR) and W.shadow_mat.shader.code.contains("stencil_mode read, compare_greater, 2;")
+		and AoView.APPLY_SHADER.contains("stencil_mode read, compare_greater, 3;") and MoonShadow.FUR > 3 and MoonShadow.FUR != MoonShadow.HAND, [marked, over, two])
+	_lion_ready(fxn, fxn._unseen.get_children() if fxn._unseen != null else [], bare, en.list.filter(func(e): return e.type == "lionM")[0].art)
+	# (from here in 3-1, out in the open: one lion led about by hand)
+	for e in en.list.duplicate(): en.list.erase(e); e.g.queue_free(); e.bar.queue_free()
+	pl.invuln = 1e9; pl.pos = Vector3(0, 0, 60.0); Snd.keep_log = true
+	_lion_steps(en); LionArt._made = 0; _lion_ground(en, fxn); _lion_roars(en); _lion_strikes(en); _lion_far(en); _lion_heard(en); _lion_king(S); _lion_dies(en)
+	Snd.keep_log = false; Snd.played.clear(); _beast_free(S)
+
+## a lion of its own to be led about by hand: out in the open, 6 m off, as big as the stages'
+func _lion_new(en: Enemies, at := Vector3(-30.0, 0, -60.0), yaw := 0.25, kind := "lionM") -> Enemies.Foe:
+	var e: Enemies.Foe = en.spawn(kind, at.x, at.z, {"yaw": yaw, "scale": Lab.LION_SCALE} if kind == "lionM" else {"yaw": yaw}); e.fury = false; e.angry = false; e.caged = false; e.state = "wander"; e.bs = ""; e.dist = 6.0; e.pos = at; e.g.position = at
+	e.art.last = at; e.art._afresh(); e.art.next_yawn = 999.0; e.art.next_toss = 999.0; return e
+## what the fight has it at while it goes this fast (m/s)
+func _lion_as(e: Enemies.Foe, v: float) -> void: e.fury = v > 4.0; e.bs = "chase" if e.fury else ""
+
+## the three meshes of its body, the six of its hair and the four pictures (tools/lion makes them)
+func _lion_mesh() -> void:
+	var said := []; var bad := []; var P: Array = LionArt.PARENT
+	if P.size() != LionArt.NB or LionArt.REST.size() != LionArt.NB or range(LionArt.NB).any(func(b: int) -> bool: return int(P[b]) >= b): bad.push_back("a bone before the one it hangs from")
+	for k in 9:
+		var m: ArrayMesh = LionArt.meshes()[k] if k < 3 else LionArt.hairs(k < 6)[k % 3]
+		var a := m.surface_get_arrays(0); var f: int = m.surface_get_format(0); var c0: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]; var c1: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM1]; var n: int = (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+		var off := 0; var has := {}; var uv_off := 0; var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+		for i in n:
+			var s := 0.0
+			for j in 4:
+				var b := c0[i * 4 + j]; var q := c1[i * 4 + j]; s += q
+				if b != roundf(b) or b < 0.0 or b >= LionArt.NB or q < 0.0: off += 1
+				elif q > 0.0: has[int(b)] = true
+			if absf(s - 1.0) > 1e-3: off += 1
+			if uv[i].x < -0.001 or uv[i].x > 1.001 or uv[i].y < -0.001 or uv[i].y > 1.001: uv_off += 1
+		var float_v: bool = (f >> Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) & Mesh.ARRAY_FORMAT_CUSTOM_MASK == Mesh.ARRAY_CUSTOM_RGBA_FLOAT and (f >> Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT) & Mesh.ARRAY_FORMAT_CUSTOM_MASK == Mesh.ARRAY_CUSTOM_RGBA_FLOAT
+		var box := m.get_aabb(); var span := [snappedf(box.position.y, 0.001), snappedf(box.end.y, 0.01), snappedf(box.size.z, 0.01), snappedf(box.size.x, 0.01)]
+		if off > 0 or uv_off > 0 or not float_v or m.get_surface_count() != 1 or (k == 0 and has.size() != LionArt.NB): bad.push_back([k, off, uv_off, float_v, has.size()])
+		if k < 3 and (absf(box.position.y) > 0.006 or absf(box.end.y - 1.52) > 0.02 or absf(box.size.z - 2.41) > 0.04 or box.size.x < 0.5 or box.size.x > 0.58 or absf(box.get_center().x) > 0.01): bad.push_back([k, "its size", span])
+		said.push_back([(a[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3, n, span])
+	var pics := []
+	for q: String in ["coat", "bump", "mane", "strands"]: var t: Texture2D = load("res://art/lion/lion_%s.webp" % q); pics.push_back([t.get_width(), t.get_height(), t.get_image().has_mipmaps()])
+	check(LION + "its three meshes by distance: the near one of some 30,000 triangles and a mane of some 60,000 more, tuft by tuft, each next one a third of that or less, all on the same 52 bones (every corner on bones that are there, its weights 1 in all, kept as floats, which the web's renderer reads right), one surface each (two calls a lion); 1.52 m to its brow, 2.41 m from the tail's bend to the nose, its paws on the ground; a lioness's few tufts (the ears, the chin, the tail) a mesh of their own; its coat, how its hide leans, its mane and the strands four pictures, each with its smaller copies for far off",
+		bad.is_empty() and int(said[0][0]) > 28000 and int(said[0][0]) < 34000 and int(said[3][0]) > 50000 and int(said[3][0]) < 70000 and [[0, 1], [1, 2], [3, 4], [4, 5], [6, 7], [7, 8]].all(func(q: Array) -> bool: return int(said[q[1]][0]) * 2.9 < int(said[q[0]][0])) and int(said[6][0]) * 10 < int(said[3][0])
+		and pics == LION_PICS and LionArt.shader().code.contains("uniform vec4 bones[%d];" % (LionArt.NB * 3)) and LionArt.fur().code.contains("uniform vec4 bones[%d];" % (LionArt.NB * 3)), [bad, said, pics])
+
+## its feet, from the walk to the fastest a roar ever makes it: each stands where it came down, the legs reach them, in a cat's order
+func _lion_steps(en: Enemies) -> void:
+	var said := []; var bad := []; var LA := LionArt; var far: Array = LA.meshes()[2].surface_get_arrays(0); var lost := []; var fly := []
+	for v: float in [1.6, 5.2, 9.3, 14.0]:
+		for n: int in STARTS:
+			LA._made = n; var e := _lion_new(en); _lion_as(e, v); var r = e.art; var S := {"slip": 0.0, "gap": 0.0, "reach": 0.0, "lo": 0.0, "air": 0, "pair": 0, "n": 0, "odd": 0, "land": []}; var held: Array = [null, null, null, null]; var up := [0.0, 0.0, 0.0, 0.0]; var i0 := [0]; var first := n == STARTS[0]
+			_rhino_run(e, v, 1.5, func(_t: float) -> void: pass)   # (into its stride)
+			if first: S.lo = 9.0
+			var each := func(_t: float) -> void:
+				S.n += 1; i0[0] += 1; var n_air := 0
+				for i in 4:
+					var ft: int = (LA.TOE if i < 2 else LA.HTOE) + LA.RIGHT * (i % 2); var short: float = (r.g[ft] as Transform3D).origin.distance_to(r.foot[i]) * r.size * e.scale; var k_s := "gap" if r.air[i] <= 0.0 else "reach"
+					S[k_s] = maxf(S[k_s], short)
+					if r.air[i] > 0.0: n_air += 1; held[i] = null; up[i] = r.air[i]; continue
+					if float(up[i]) > 0.0: S.land.push_back(i); up[i] = 0.0
+					var toe: Vector3 = r._to_world((r.g[ft] as Transform3D).origin)   # (the ball it stands on and rolls over)
+					if held[i] == null: held[i] = toe
+					S.slip = maxf(S.slip, Vector2(toe.x - held[i].x, toe.z - held[i].z).length())
+				if n_air == 4: S.air += 1
+				if (r.air[0] > 0.0) == (r.air[3] > 0.0) and (r.air[1] > 0.0) == (r.air[2] > 0.0): S.pair += 1   # (the two feet across from each other up and down together)
+				for b in LA.NB:
+					var x: Transform3D = r.g[b]
+					if not x.origin.is_finite() or absf(x.basis.determinant() - 1.0) > 0.002: S.odd += 1
+				if first and i0[0] % 6 == 0: S.lo = minf(S.lo, _rhino_span(r, far).x * r.size * e.scale)
+			_rhino_run(e, v, 4.0 if v < 2.0 else 2.6, each)
+			var told := "slip %.1f cm, short %.1f cm (%.1f in the air), lowest %.1f cm" % [S.slip * 100.0, S.gap * 100.0, S.reach * 100.0, S.lo * 100.0]; var air := snappedf(float(S.air) / S.n, 0.01); var two := snappedf(float(S.pair) / S.n, 0.01)
+			if S.slip > 0.03 or S.gap > 0.05 or S.reach > 0.17 or S.lo < -0.035 or S.lo > 0.03 or S.odd > 0: bad.push_back([v, n, told, S.odd])
+			var right := true
+			if v < 2.0: right = _in_turn(S.land, [2, 0, 3, 1]) and air == 0.0 and two < 0.6
+			elif v < 6.0: right = two > 0.75 and air < 0.3
+			else: right = _in_turn(S.land, [3, 2, 1, 0]) and air > (0.07 if v > 12.0 else 0.01) and air < 0.4
+			if not right: lost.push_back([v, n, S.land, air, two])
+			if first: said.push_back([v, told]); fly.push_back([air, two])
+			_rhino_gone(en, e)
+	check(LION + "going: its paws stand where they come down (each within 3 cm of its print till the foot lifts), the legs reach them (never more than 5 cm short), and no part of it is in the ground, from a walk of 1.6 m/s through the trot to the 14 it runs at after five roars",
+		bad.is_empty(), [bad, said])
+	check(LION + "its feet fall as a cat's do: walking the left hind, the left fore, the right hind, the right fore, never all in the air; trotting, the two across from each other together; and from the speed it comes at you with (9.3 m/s) on at the gallop: one hind foot and the other, one fore foot and the other, and a moment with all four in the air",
+		lost.is_empty(), [lost, fly])
+	var w := _beast_ways(en, "lion")
+	check(LION + "through a fight's changes of pace (setting off, bolting, slowing, turning, pulling up; by eight different starts) no foot on the ground is left more than 8 cm short of by its leg, nor more than 3 cm for more than a hundredth of the time",
+		float(w[0]) < 0.08 and float(w[1]) < 0.01, w)
+
+## standing about, looking up, half asleep, low in the grass, its teeth bared, its jaws open at you, on its elbows, thrown back:
+## nothing of it in the ground and its bones whole; the ball for its head goes where the head is, a wound stays on the hide it went
+## into; nothing from the fights' numbers
+func _lion_ground(en: Enemies, fxn: Fx) -> void:
+	var far: Array = LionArt.meshes()[2].surface_get_arrays(0); var said := {}; var bad := []; var LA := LionArt; var ball := 0.0; var at := {}; var chin := {}; var jaw := {}
+	var e := _lion_new(en); var r = e.art; seed(4242); var want := randi(); seed(4242)
+	for k: String in ["stand", "alert", "doze", "stalk", "snarl", "gape", "snap", "kneel", "flinch"]:
+		e.kneel_t = 9.0 if k == "kneel" else 0.0; e.hold_t = 9.0 if k == "flinch" else 0.0; e.fury = k in ["snarl", "gape", "snap"]; e.bs = k if k in ["gape", "snap"] else ("chase" if e.fury else ""); e.bt = 0.3; var lo := 9.0; var off := 0
+		for i in 200:
+			if k in ["stand", "alert", "doze", "stalk"]: r.idle = k; r.idle_t = 9.0; r.was_bs = e.bs; r.was_st = e.state
+			e.dist = 9.0; r.sync(1.0 / 60.0, _rhino_eye(e)); ball = maxf(ball, (e.parts[0].o as Vector3).distance_to((r.g[LA.HEAD] * (LA.SKULL - (LA.REST[LA.HEAD] as Vector3))) * r.size + Vector3(0, 0, LA.OFF)))
+			if i % 10 == 9: lo = minf(lo, _rhino_span(r, far).x)
+			for b in LA.NB:
+				if not (r.g[b] as Transform3D).origin.is_finite(): off += 1
+		chin[k] = snappedf((r.g[LA.HEAD] * (LA.CHIN - (LA.REST[LA.HEAD] as Vector3))).y, 0.01); at[k] = snappedf((e.parts[0].o as Vector3).y, 0.01); jaw[k] = roundi(rad_to_deg(r.gape)); said[k] = snappedf(lo, 0.001)
+		if lo < -0.035 or lo > 0.03 or off > 0 or r.mode != k: bad.push_back([k, r.mode, lo, off])
+	e.kneel_t = 0.0; e.hold_t = 0.0; e.fury = false; e.bs = ""
+	for i in 200: r.idle = "doze"; r.idle_t = 9.0; r.was_bs = e.bs; r.was_st = e.state; r.sync(1.0 / 60.0, _rhino_eye(e))
+	# a shot into its flank, from its left: the wound on the ribs, wherever they are
+	var side := Vector3(cos(e.yaw), 0, -sin(e.yaw)); var hd: Transform3D = r.g[LA.BACK]; var aim: Vector3 = r._to_world(hd * (Vector3(0.0, 0.92, 0.15) - (LA.REST[LA.BACK] as Vector3))); var on: Vector3 = r.hit(aim + side * 0.9, -side, false, 30.0, fxn)
+	var w: Vector4 = r.wound.at[0]; var there := Vector3(w.x, w.y, w.z)
+	r.hit(e.pos + Vector3(0, 1.9, 0) + side * 0.5, -side, true, 30.0, fxn); _rhino_run(e, 12.0, 1.0, func(_t: float) -> void: pass); var now := randi()
+	check(LION + "standing, looking up, half asleep, low in the grass, its teeth bared, its jaws open at you and shut on you, down on its elbows before another's roar and thrown back it stands on the ground, no part of it under it; and the ball the bullets meet for its head is wherever its head is, low as it stalks, down as it kneels",
+		bad.is_empty() and ball < 0.001 and at.stalk < at.stand - 0.2 and at.kneel < at.stand - 0.3 and at.alert > at.stand + 0.06 and chin.kneel > 0.03 and jaw.gape > 34 and jaw.snap < 12 and jaw.snarl > 8 and jaw.stand < 3, [bad, said, at, chin, jaw, ball])
+	check(LION + "a wound is where the shot's line meets its hide and stays there: one in the ribs lies on the ribs at rest, and the blood leaves it there",
+		there.distance_to(Vector3(0.2, 0.92, 0.15)) < 0.08 and on.distance_to(aim) < 0.42 and r.wound.n == 2, [there, on.distance_to(aim), r.wound.n])
+	check(LION + "how it moves, looks about, starts at a hit, raises the dust and is heard draws nothing from the fight's random numbers: the same fight, shot for shot, as before it had them", now == want, [want, now])
+	_rhino_gone(en, e)
+
+## the roar, held against the owner's film (measured frame by frame: its clock less the first 1.1 s, before the lips part)
+func _lion_roars(en: Enemies) -> void:
+	var LA := LionArt; var e := _lion_new(en); var r = e.art; var far: Array = LA.meshes()[2].surface_get_arrays(0); var lo := 9.0
+	for i in 300:
+		r.sync(1.0 / 60.0, _rhino_eye(e))
+		if i > 60 and range(4).all(func(f: int) -> bool: return r.air[f] <= 0.0): break
+	var feet: Array = r.foot.duplicate(); var row := []; var stood := 0.0; e.bs = "roar"; e.bt = Animals.ROAR_T
+	for i in 228:
+		e.bt -= 1.0 / 60.0
+		if e.bt <= 0.0: e.bs = ""
+		r.sync(1.0 / 60.0, _rhino_eye(e)); var z: Vector3 = (r.g[LA.HEAD] as Transform3D).basis.z
+		row.push_back({"t": (i + 1) / 60.0 - 0.1, "jaw": rad_to_deg(r.gape), "lid": maxf(r.act[5], 0.0), "round": rad_to_deg(atan2(z.x, z.z)), "up": rad_to_deg(asin(clampf(z.y, -1.0, 1.0))), "high": (r.g[LA.HEAD] as Transform3D).origin.y, "loud": r.loud})
+		if i % 6 == 0: lo = minf(lo, _rhino_span(r, far).x)
+		if e.bs == "roar": for f in 4: stood = maxf(stood, (r.foot[f] as Vector3).distance_to(feet[f]))
+	var at := func(t: float, k: String) -> float: return row[clampi(roundi((t + 0.1) * 60.0) - 1, 0, row.size() - 1)][k]   # (it draws breath for the first 0.1 s)
+	var widest: Dictionary = row.reduce(func(a: Dictionary, b: Dictionary) -> Dictionary: return b if float(b.jaw) > float(a.jaw) + 0.2 else a); var highest: Dictionary = row.reduce(func(a: Dictionary, b: Dictionary) -> Dictionary: return b if float(b.high) > float(a.high) + 0.001 else a)
+	var side_: float = signf(at.call(2.2, "round")) * r.roar_side
+	var told := {"jaw": [0.05, 0.4, 0.8, 1.5, 2.2, 2.6, 2.95].map(func(t: float) -> int: return roundi(at.call(t, "jaw"))), "widest": [snappedf(widest.t, 0.01), roundi(widest.jaw)], "highest": snappedf(highest.t, 0.01), "round": [1.0, 1.5, 2.2, 2.9].map(func(t: float) -> int: return roundi(absf(at.call(t, "round")))), "up": [0.05, 0.8, 2.2].map(func(t: float) -> int: return roundi(at.call(t, "up"))), "lid": [0.2, 0.8, 2.5, 3.4].map(func(t: float) -> float: return snappedf(at.call(t, "lid"), 0.01)), "stood": snappedf(stood, 0.01), "low": snappedf(lo, 0.001)}
+	check(LION + "the owner's \"동영상은 사자가 스킬인 포효를 쓰는 순간이다.\": its roar goes by the film: the lips part at once, the mouth is half open 0.4 s on and wide, its teeth bare and its eyes shut, by 0.8 s; then the head goes up and round to its left (over 40 degrees), widest and highest between 1.7 and 2.4 s, shut again before 3 s; standing with its four feet where they were, no part of it in the ground",
+		at.call(0.05, "jaw") < 12.0 and at.call(0.4, "jaw") > 14.0 and at.call(0.4, "jaw") < 34.0 and at.call(0.8, "jaw") > 38.0 and widest.t > 1.6 and widest.t < 2.45 and widest.jaw > 48.0 and highest.t > 1.6 and highest.t < 2.5 and at.call(2.95, "jaw") < 9.0
+		and at.call(0.8, "lid") > 0.9 and at.call(2.5, "lid") > 0.95 and at.call(3.4, "lid") < 0.6 and side_ > 0.0 and absf(at.call(2.2, "round")) > 40.0 and absf(at.call(0.8, "round")) < 16.0 and at.call(2.2, "up") > at.call(0.05, "up") + 25.0 and stood < 0.01 and lo > -0.035, told)
+	# the voice, from 0.4 s into the fight's roar (0.3 s after the lips part, as in the film): as loud as its mouth says, from moment to moment
+	var wrong := []
+	for k in 2:
+		var pcm := _da_wav("lion_roar" if k == 0 else "lion_roar__1"); var sr := 44100; var env := []; var top := 0.0
+		for q in pcm.size() / 2205:
+			var s := 0.0; var n := 0
+			for i in range(int(q * 0.05 * sr), int((q + 1) * 0.05 * sr), 7):
+				if i < pcm.size(): s += pcm[i] * pcm[i]; n += 1
+			env.push_back(sqrt(s / maxf(n, 1))); top = maxf(top, env[-1])
+		var gone := 0.0
+		for q in env.size(): if float(env[q]) > top * 0.1: gone = (q + 1) * 0.05
+		for q in env.size():
+			var t: float = Animals.ROAR_LEAD - 0.1 + (q + 0.5) * 0.05; var open: float = at.call(t, "jaw"); var ld: float = at.call(t, "loud")
+			if float(env[q]) > top * 0.35 and (open < 14.0 or ld < 0.2): wrong.push_back([k, snappedf(t, 0.01), "heard with its mouth shut", roundi(open), snappedf(ld, 0.01)])
+		if gone < 2.3 or gone > 3.3 or top < 0.15: wrong.push_back([k, "how long, how loud", gone, top])
+	check(LION + "its voice comes out of its open mouth: wherever the roar is loud the jaws are open and its body shakes with it, both takes; it is over when the mouth has shut", wrong.is_empty(), wrong)
+	_rhino_gone(en, e)
+
+## leaping (a lesser lion, in the wild way of fighting) and striking: off its hind legs, its forepaws before it, the hind ones drawn
+## in, down on all four; a blow of its paw, claws out before its chest, and back under it
+func _lion_strikes(en: Enemies) -> void:
+	var LA := LionArt; var far: Array = LA.meshes()[2].surface_get_arrays(0); var e := _lion_new(en, Vector3(-30.0, 0, -60.0), 0.0, "lion"); var r = e.art; e.angry = true; e.state = "chase"; _rhino_run(e, 9.0, 0.8, func(_t: float) -> void: pass)
+	var up := {"out": 0.0, "behind": 0.0, "in": -9.0, "low": 9.0, "mode": ""}; e.airborne = true; e.vy = 4.6; var t := 0.0
+	while e.airborne and t < 2.0:
+		t += 1.0 / 60.0; e.vy -= 16.0 / 60.0; e.pos.y = maxf(0.0, e.pos.y + e.vy / 60.0); e.pos.z += 12.0 / 60.0
+		if e.pos.y <= 0.0 and e.vy < 0.0: e.airborne = false
+		e.g.position = e.pos; r.sync(1.0 / 60.0, _rhino_eye(e)); if e.airborne: up.out = maxf(up.out, minf((r.g[LA.TOE] as Transform3D).origin.z, (r.g[LA.TOE + LA.RIGHT] as Transform3D).origin.z)); up.behind = minf(up.behind, (r.g[LA.HTOE] as Transform3D).origin.z); up.in = maxf(up.in, (r.g[LA.HTOE] as Transform3D).origin.z); up.mode = r.mode
+		if e.airborne: up.low = minf(up.low, _rhino_span(r, far).x * r.size + e.pos.y)
+	for i in 30: e.pos.z += 6.0 / 60.0; r.sync(1.0 / 60.0, _rhino_eye(e))
+	var down := range(4).all(func(i: int) -> bool: return absf((r.foot[i] as Vector3).y - float(LA.BALL[i / 2])) < 0.35); var lo: float = _rhino_span(r, far).x
+	e.fury = false; e.angry = false; e.state = "wander"; for i in 90: r.sync(1.0 / 60.0, _rhino_eye(e))
+	var rest: Array = r.foot.duplicate(); var high := 0.0; var fore := 0.0; var others := 0.0; var took := 0; e.angry = true; e.windup = 0.22; r.sync(1.0 / 60.0, _rhino_eye(e)); var leg: int = r.swat_leg; var begun: bool = r.swat >= 0.0
+	while r.swat >= 0.0 and took < 90:
+		took += 1; r.sync(1.0 / 60.0, _rhino_eye(e)); high = maxf(high, (r.g[LA.TOE + LA.RIGHT * leg] as Transform3D).origin.y); fore = maxf(fore, (r.g[LA.TOE + LA.RIGHT * leg] as Transform3D).origin.z)
+		for i in 4: if i != leg: others = maxf(others, (r.foot[i] as Vector3).distance_to(rest[i]))
+	var back: float = (r.foot[leg] as Vector3).y; e.windup = 0.0
+	check(LION + "a leap: its forepaws out before its nose, its hind legs stretched behind it and then drawn in under it, no part of it lower than the ground; and down on all four feet again",
+		up.mode == "leap" and up.out > 1.0 and up.behind < -0.95 and up.in > -0.3 and up.low > -0.05 and down and lo > -0.035 and r.leapt == 0.0, [up, down, snappedf(lo, 0.001), snappedf(t, 0.01)])
+	check(LION + "a blow of its paw in half a second: lifted before its chest and out ahead of it, the other three feet standing, and set down again",
+		begun and leg < 2 and high > 0.7 and fore > 0.95 and took >= 30 and took <= 36 and others < 0.02 and absf(back - float(LA.BALL[0])) < 0.01, [begun, leg, snappedf(high, 0.01), snappedf(fore, 0.01), took, snappedf(others, 0.001), snappedf(back, 0.001)])
+	_rhino_gone(en, e)
+
+## drawn by distance, its shadow, the shade under it, a hit's glow; a lioness
+func _lion_far(en: Enemies) -> void:
+	var e := _lion_new(en); var r = e.art; var M := LionArt.meshes(); var H := LionArt.hairs(true); var got := []; var k: float = e.scale
+	for d: float in [7.8 * k, 8.2 * k, 26.5 * k]:
+		e.dist = d
+		for i in 6: r.sync(1.0 / 60.0, _rhino_eye(e))
+		got.push_back([r.lod, r.mi.mesh == M[r.lod], r.hair.mesh == H[r.lod], r.stand.mesh == M[1 if r.lod == 0 else 2], r.stand2.mesh == H[2], r.under.visible])
+	e.dist = 5.0; en.cast_shadow(e, true); r.sync(1.0 / 60.0, _rhino_eye(e)); var sh := [r.stand.visible, r.stand2.visible, r.mi.layers, r.hair.layers, r.under.layers]; en.cast_shadow(e, false); r.sync(1.0 / 60.0, _rhino_eye(e)); sh.append_array([r.stand.visible, r.stand2.visible])
+	en._glow(e, "flash"); var gl := [float(r.mat.get_shader_parameter("flash")) > 0.5, float(r.hmat.get_shader_parameter("flash")) > 0.5]; en._glow(e, ""); gl.append_array([float(r.mat.get_shader_parameter("flash")), float(r.hmat.get_shader_parameter("flash"))])
+	r.phone = true
+	for i in 4: r.sync(1.0 / 60.0, _rhino_eye(e))
+	var ph := [r.lod, r.mi.mesh == M[1], r.hair.mesh == H[1]]; r.phone = false; r.sync(1.0 / 60.0, _rhino_eye(e)); ph.push_back(r.lod); var same: bool = r.mat.get_shader_parameter("bones") == r.hmat.get_shader_parameter("bones")
+	check(LION + "drawn by distance: the finest meshes within 8 m (for one of its size: 12), the middle ones to 26 m (39), the plainest beyond, its mane on the very bones of its body; the shade under it only as near as it can be told; its shadow cast by plainer meshes in the same pose (by nothing else of it), and only when the quality gives the animals shadows; a hit's glow in its own shaders; on a phone never the finest",
+		got == [[0, true, true, true, true, true], [1, true, true, true, true, true], [2, true, true, true, true, false]] and sh == [true, true, 1, 1, 1, false, false] and gl == [true, true, 0.0, 0.0] and r.mi.material_overlay == null and ph == [1, true, true, 0] and same, [got, sh, gl, ph, same])
+	_rhino_gone(en, e); var kinds := {}; var size := []
+	for i in 12:
+		var l := _lion_new(en, Vector3(-30.0, 0, -60.0), 0.25, "lion"); l.art.sync(1.0 / 60.0, _rhino_eye(l)); var m: bool = l.art.mane; kinds[m] = int(kinds.get(m, 0)) + 1
+		if l.art.hair.mesh != LionArt.hairs(m)[0]: kinds["wrong"] = 1
+		if not m: size.push_back(snappedf(l.art.size, 0.01))
+		_rhino_gone(en, l)
+	check(LION + "the lesser lions the game knows (none in the stages now): some males, some lionesses, without a mane and a tenth smaller", kinds.has(true) and kinds.has(false) and not kinds.has("wrong") and size.all(func(s: float) -> bool: return s > 0.87 and s < 0.94), [kinds, size])
+
+## made ready as the stage begins (un: what Fx draws unseen just after Game.begin; bare: nothing of it in a stage without animals)
+func _lion_ready(fxn: Fx, un: Array, bare: bool, one: LionArt.Rig) -> void:
+	var M: Array = LionArt.meshes() + LionArt.hairs(true) + LionArt.hairs(false) + [LionArt._patch]; var names := ["near", "middle", "far", "mane", "middle mane", "far mane", "tufts", "middle tufts", "far tufts", "shade"]; var said := func(l: Array) -> Array:
+		var o := []
+		for m: MeshInstance3D in l:
+			if M.has(m.mesh): o.push_back([names[M.find(m.mesh)], m.layers != 1])   # (what it is; whether for the shadow)
+		return o
+	var one_set := [["near", false], ["mane", false], ["middle", false], ["middle mane", false], ["far", false], ["far mane", false], ["middle", true], ["far mane", true], ["far", true], ["far mane", true], ["shade", false]]
+	var got: Array = said.call(un); var small: bool = un.all(func(m: MeshInstance3D): return m.scale.x < 0.0011); one.phone = true; var tn := LionArt.warm(one); var ph: Array = said.call(tn); one.phone = false
+	for m: MeshInstance3D in tn: m.free()
+	var ph_set := [["middle", false], ["middle mane", false], ["far", false], ["far mane", false], ["shade", false]]
+	check(LION + "made ready as its stage begins, so the game does not stop at the first sight of one: its body and its mane at each distance, what casts its shadow and the shade under it, drawn too small to see for the first frames, lit and unlit (a phone: only what it draws); nothing in a stage without animals",
+		got == one_set + one_set and small and bare and ph == ph_set + ph_set, [got, small, bare, ph])
+
+## heard: a voice of its own (tools/make_lion_sounds.py), its mouth going with it; its paws never at a shot's cost
+func _lion_heard(en: Enemies) -> void:
+	var n := ["lion_roar", "lion_call", "lion_growl", "lion_snap", "lion_huff", "lion_step", "lion_fall"].map(func(q: String) -> int: return Snd.takes(q).size())
+	var e := _lion_new(en); var r = e.art; var list: Array = Snd._players; var tg: Enemies.Foe = en.spawn("tiger", -20.0, -60.0, {}); var mouth := {}; var name_ := []
+	for how: String in ["call", "growl", "snap"]:
+		Snd.played.clear(); Animals.cry(e, how); name_.append_array(Snd.played.duplicate()); var wide := 0.0
+		for i in 90: r.sync(1.0 / 60.0, _rhino_eye(e)); wide = maxf(wide, r.gape)
+		mouth[how] = roundi(rad_to_deg(wide))
+	Snd.played.clear(); Animals.cry(tg); name_.append_array(Snd.played.duplicate()); _rhino_gone(en, tg)
+	for p: AudioStreamPlayer in list: p.stop()
+	LionArt._step_at = 0.0; Snd.played.clear(); LionArt.tread("lion_step", 1.0, e.pos); LionArt.tread("lion_step", 1.0, e.pos); var once := Snd.played.count("lion_step")
+	for p: AudioStreamPlayer in list: p.stop()
+	var keep: float = Snd.volume; Snd.volume = 0.0001
+	for i in 7: var p7: AudioStreamPlayer = list[i]; p7.stream = Snd.takes("roar_grunt")[0]; p7.play()   # (seven of the twelve taken)
+	LionArt._step_at = 0.0; LionArt._hum_at = 0.0; Snd.played.clear(); var left := Snd.spare(); LionArt.tread("lion_step", 1.0, e.pos); LionArt.murmur("lion_huff", 1.0, e.pos); var crowded := Snd.played.size()
+	for p: AudioStreamPlayer in list: p.stop()
+	Snd.volume = keep
+	check(LION + "heard: a voice of its own, not the old one it had with the tiger and the cheetah: its roar in two takes, a call (its mouth open with it), a growl and a bite's snarl (its teeth bared), its huff, its paws and its fall; however many run, no two paws closer than the ear parts them, and neither a paw nor a huff while fewer than half the voices are free, so they never cut a shot's sound short",
+		n == [2, 2, 3, 3, 2, 4, 1] and name_ == ["lion_call", "lion_growl", "lion_snap", "roar_cat"] and mouth.call > 18 and mouth.growl > 6 and mouth.snap > 5 and once == 1 and left < 6 and crowded == 0, [n, name_, mouth, once, left, crowded])
+	_rhino_gone(en, e)
+
+## its roar in the fight: as long as the film's, however quick it has become; the ground trembles under you while it is loud, less the
+## further off you stand; cut short when it is shot down
+func _lion_king(S: Dictionary) -> void:
+	var en: Enemies = S.en; var pl: Player = S.pl; var cam: Camera3D = S.cam; var an: Animals = en.animals; var said := []; var list: Array = Snd._players
+	for q: Array in [[9.0, 1.0], [9.0, 1.5], [24.0, 1.0]]:   # (how far off you stand, how quick it has become)
+		var e := _lion_new(en, Vector3(-30.0, 0, -60.0), 0.0); e.fury = true; e.angry = true; e.bs = "chase"; e.buff = q[1]; e.attack_t = 9.0; e.roar_cd = 0.0; an.roar_cd = 0.0; e.awake = true; e.alert = true; e.los = true; e.max_hp = 9000.0; e.hp = 9000.0
+		pl.pos = Vector3(-30.0, 0, -60.0 + q[0]); pl.vel = Vector3.ZERO; pl.shake = 0.0; var t := 0.0; var from := -1.0; var heard := -1.0; var to := -1.0; var shook := 0.0; var after := 0.0; Snd.played.clear()
+		while t < 5.0 and to < 0.0:
+			t += 1.0 / 60.0; pl.shake = 0.0; var eye := pl.pos + Vector3(0, 1.62, 0); cam.global_transform = Transform3D(Basis.looking_at(e.pos + Vector3(0, 1, 0) - eye), eye); en.update(1.0 / 60.0, t)
+			if from < 0.0 and e.bs == "roar": from = t
+			if from >= 0.0 and heard < 0.0 and Snd.played.has("lion_roar"): heard = t
+			if heard >= 0.0 and t > heard + 0.3 and t < heard + 1.0: shook = maxf(shook, pl.shake)
+			if from >= 0.0 and e.bs != "roar": to = t; after = pl.shake
+		said.push_back([snappedf(to - from, 0.01), snappedf(heard - from, 0.01), Snd.played.count("lion_roar"), snappedf(shook, 0.01), snappedf(after, 0.01)]); _rhino_gone(en, e)
+		for p: AudioStreamPlayer in list: p.stop()
+	# shot down in the middle of it
+	var d := _lion_new(en, Vector3(-30.0, 0, -60.0), 0.0); d.fury = true; d.bs = "roar"; d.bt = Animals.ROAR_T; _rhino_run(d, 0.0, 1.0, func(_t: float) -> void: pass); var vol: float = Snd.volume; Snd.volume = 0.0001; Snd._frame_of.clear(); Snd.play("lion_roar", 1.0, d.pos); var on := func() -> int: return list.filter(func(p: AudioStreamPlayer) -> bool: return p.playing and p.stream != null and p.stream.resource_path.get_file().begins_with("lion_roar")).size()   # (all of this is one frame: the roars before it are not counted against it)
+	var before: int = on.call(); en.damage(d, 1e6, d.pos + Vector3(0, 1, 0), Vector3(1, 0, 0), false); en.update_dying(1.0 / 60.0); var left: int = on.call(); Snd.volume = vol
+	while not en.dying.is_empty(): en.update_dying(0.5)
+	pl.pos = Vector3(0, 0, 60.0); pl.vel = Vector3.ZERO; pl.shake = 0.0; en.animals.bleed_stop()
+	check(LION + "its roar in the fight takes the film's time (2.6 s till it comes on, its head still coming round), however quick a roar has made it, its voice 0.4 s into it, once; the ground trembles under you while it is loud, less the further off you stand, and no longer; shot down in the middle of it, it falls silent",
+		said.all(func(q: Array) -> bool: return absf(float(q[0]) - 2.6) < 0.04 and absf(float(q[1]) - 0.4) < 0.04 and q[2] == 1 and float(q[4]) < 0.03) and float(said[0][3]) > 0.2 and float(said[2][3]) < float(said[0][3]) * 0.5 and before == 1 and left == 0, [said, before, left])
+
+## shot down: over on its side, away from the shot, and gone
+func _lion_dies(en: Enemies) -> void:
+	var said := []; var bad := []; var far: Array = LionArt.meshes()[2].surface_get_arrays(0)
+	for q: Array in [[0.0, Vector3(1, 0, 0)], [12.0, Vector3(-1, 0, 0)], [-1.0, Vector3(1, 0, 0)]]:   # (standing, hit from its right; at the gallop, from its left; in the middle of its roar)
+		var e := _lion_new(en, Vector3(-30.0, 0, -60.0), 0.0); var r = e.art; _lion_as(e, q[0])
+		if q[0] < 0.0: e.fury = true; e.bs = "roar"; e.bt = Animals.ROAR_T
+		_rhino_run(e, maxf(q[0], 0.0), 1.0 if q[0] >= 0.0 else 2.0, func(_t: float) -> void: pass); Snd.played.clear()
+		var z0: float = e.pos.z; en.damage(e, 9999.0, e.pos + Vector3(0, 1, 0), q[1], false); var t := 0.0; var lay := Vector2.ZERO; var up := 9.0; var way := 0.0; var low := 9.0
+		while en.dying.has(e) and t < 9.0:
+			t += 1.0 / 60.0; en.update_dying(1.0 / 60.0)
+			if t < 2.0 and int(t * 60.0) % 4 == 0: low = minf(low, _rhino_span(r, far).x)
+			if absf(t - 2.0) < 0.009: lay = _rhino_span(r, far); up = absf((r.g[LionArt.CHEST] as Transform3D).basis.y.y); way = (r.g[LionArt.CHEST] as Transform3D).basis.y.x
+		said.push_back({"gone": snappedf(t, 0.01), "low": snappedf(lay.x, 0.01), "lowest": snappedf(low, 0.01), "high": snappedf(lay.y, 0.01), "upright": snappedf(up, 0.01), "its back to": snappedf(way, 0.01), "slid": snappedf(e.pos.z - z0, 0.1)})
+		if e.alive or absf(t - 4.8) > 0.1 or up > 0.2 or lay.x < -0.05 or lay.x > 0.05 or low < -0.04 or lay.y < 0.35 or lay.y > 0.85 or signf(way) != signf((q[1] as Vector3).x) or Snd.played.count("lion_fall") != 1: bad.push_back(q)
+	check(LION + "shot down it goes over on its side, away from the shot (at the gallop it slides on first), its fall heard once, and lies on the ground till it sinks and is gone, 4.8 s on; nothing left of it. Going down no part of it goes through the ground, its head neither when it was roaring",
+		bad.is_empty() and float(said[1].slid) > 1.5 and absf(float(said[0].slid)) < 0.3 and en.dying.is_empty(), [bad, said])
+
 # ---------------- 1.100.0: stage 4's 드론 A, modelled from the owner's pictures and film (DroneArt, DroneBoom) ----------------
 ## The owner's (C-ㄱ-1): "이 드론A의 3D모델링을 만들어. 최고화질로. 윙윙거리는 소리와 폭파되는 모션과 사운드, 이펙트도 만들어." Its files,
 ## where it flies, that only its looks and its sounds changed (what it is hit by, what it shoots, the fights' random numbers), how it
@@ -21910,3 +22222,61 @@ func _torn_pack() -> void:
 	check("stage 5's briefing: the package picked tears open (half a second), and the shelf made anew in the middle of it leaves nothing pulling at a package that is gone; the new one lies there open",
 		part > 0.02 and part < 0.98 and again.is_empty() and not is_instance_valid(pack) and watch.engine_n + watch.script_n == bad0, [part, again.size(), is_instance_valid(pack), watch.engine_n - bad0, watch.heard])
 	Store.settings.toyMode = mode0; ru.queue_free(); await get_tree().process_frame
+
+# ---------------- 1.103.0: the game closed on a computer ----------------
+## Found by the helper session of stage 1 (C-ㅁ): the Windows version closed in stage 4-2 stopped in the engine, and after stages 2, 3,
+## 3-2 and 4-1 the engine said "BUG, indexing did not unpair geometries from light". What stands in for a body in its shadow was taken
+## off every render layer while it cast none; the lamps then go on holding it (Forward+ only). So were the first person's hands in
+## 3인칭 (14 of them held in stage 1), and could be a body left out of that picture. Alone too ("-- --only=closing")
+func _closing() -> void:
+	reset_test_state(); seed(1030); var S := _beast_set(); var en: Enemies = S.en; var gm: Game = S.gm; var was := Gfx.fplus
+	var own := 1 << (Gfx.STAND_IN - 1); var cast := 1 << (MoonShadow.CASTER - 1); var seen := {}; var bad := []
+	for st: int in [2, 3, 14, 1, 5]:
+		gm.begin(st)
+		for e in en.list:
+			var r = e.zb if e.zb != null else (e.art if e.art != null else e.el); if r == null: continue
+			var who: String = "saber" if r is SaberArt.Rig else ("queen" if r is QueenArt.Rig else e.type)
+			if seen.has(who): continue
+			seen[who] = st; r.tick = 9
+			var L: Array = (r.stand if r.stand is Array else [r.stand]) + ([r.stand2] if "stand2" in r else [])
+			for pc: bool in [true, false]:
+				Gfx.fplus = pc
+				for on: bool in [true, false, true]:
+					en.cast_shadow(e, on); var want := (own | (cast if on else 0)) if pc else (own if on else 0)
+					for q in L: if q.layers != want or q.visible != on: bad.push_back([st, e.type, "a computer" if pc else "the web", on, q.layers, q.visible])
+	# ---- 3인칭: the first person's hands put away, and a body before the camera, and both back as they were
+	var hand := MeshInstance3D.new(); hand.layers = 1 << (Gfx.IN_HAND - 1); var v := View3.new(); v._hands = [hand]; var body := MeshInstance3D.new(); var way := []
+	for pc: bool in [true, false]:
+		Gfx.fplus = pc; body.layers = 1 | cast; var bare := MeshInstance3D.new(); var row := []
+		v._show_hands(false); row.push_back(hand.layers); v._show_hands(true); row.push_back(hand.layers)
+		for n: MeshInstance3D in [body, bare]: View3._seen(n, false); row.push_back(n.layers); View3._seen(n, true); row.push_back(n.layers)
+		way.push_back(row); bare.free()
+	Gfx.fplus = was; hand.free(); body.free(); v.free(); var ih := 1 << (Gfx.IN_HAND - 1); var lamps: Array = S.w.lights.map(func(l: Light3D) -> bool: return l.light_cull_mask & own != 0)
+	check("the game closed on a computer (1.103.0; till then the engine stopped there in stage 4-2, and complained after stages 2, 3, 3-2 and 4-1 and in 3인칭): whatever is left out of the picture by its layers stays on one the lamps know and no camera sees: every kind of body's stand-in that casts no shadow just now, the first person's hands in 3인칭, a body before that camera; on the web, where nothing went wrong, on none, as before",
+		seen == {"zombie": 2, "zebra": 3, "rhino": 3, "lionM": 3, "queen": 14, "droneA": 14, "thug": 1, "saber": 5} and bad.is_empty() and way == [[own, ih, cast | own, 1 | cast, own, 1], [0, ih, cast, 1 | cast, 0, 1]] and lamps.size() > 0 and lamps.all(func(q: bool) -> bool: return q)
+		and AoView.SOLID & own == 0 and FileAccess.get_file_as_string("res://scripts/main.gd").contains("cam.set_cull_mask_value(Gfx.STAND_IN, false)"), [seen, bad.slice(0, 6), way, lamps.size()])
+	# ---- a stage begun after another: nothing of the last is left in memory
+	var were := {}; var left := {}; var stages := [2, 3, 7, 8, 21, 22, Store.ST_ELF, Store.ST_PLAIN, Store.ST_ROAD, Store.ST_ALTAR]
+	for i in stages.size() + 1:
+		gm.begin(stages[i] if i < stages.size() else 1)
+		for f in 3: await get_tree().process_frame
+		if i > 0:
+			var last := {}
+			for q: Array in were[stages[i - 1]]: if (q[1] as WeakRef).get_ref() != null: last[q[0]] = int(last.get(q[0], 0)) + 1
+			if not last.is_empty(): left[stages[i - 1]] = last
+		if i < stages.size(): were[stages[i]] = _whose(gm, en, S.w)
+	var many := stages.map(func(st: int) -> int: return were[st].size())
+	check("a stage begun again leaves nothing of the one before in memory (1.103.0; till then every enemy of 2, 2-1, 3, 3-1 and 3-2, the giant of 2-2, and stage 6's battles with their maps stayed for good, 2 to 8 MB each time): the enemies, their sculpted bodies, the cages', the horde and its wall, the giant, a battle's mode, its map and its people", left.is_empty() and many.min() >= 3 and many[0] >= 200 and many[1] >= 60 and many[4] >= 600 and many[6] > 60, [left, many])
+	_beast_free(S)
+## what a stage has made that is counted by who holds it, each [what it is, a weak hold on it]: the enemies and their bodies, the horde and the giant, a
+## battle of stage 6 with its parts and its fighters, and the stage's own map
+func _whose(gm: Game, en: Enemies, w: World) -> Array:
+	var a := []
+	for e in en.list:
+		a.push_back([e.type, weakref(e)])
+		for r in [e.zb, e.art, e.el, e.mob, e.big]: if r != null: a.push_back([e.type + "'s", weakref(r)])
+	for q in [["horde", en.horde], ["lab", w.lab], ["safari", w.safari], ["wood", w.wood], ["plain", w.plain], ["road", w.road], ["altar", w.altar], ["rampart", w.rampart], ["ruins", w.ruins], ["battle", gm.rm]]: if q[1] != null: a.push_back([q[0], weakref(q[1])])
+	if gm.rm != null:
+		for q in [gm.rm.mode, gm.rm.kit, gm.rm.ai, gm.rm.look]: a.push_back(["battle's", weakref(q)])
+		for f in gm.rm.all: a.push_back(["fighter", weakref(f)])
+	return a

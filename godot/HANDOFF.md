@@ -272,6 +272,7 @@ counts_1_97_0: {run: 402, aim: 47, touch: 19, web_sound: 48, final_run: 1335}   
 counts_1_98_0: {run: 417, aim: 47, touch: 19, web_sound: 48, final_run: 1335}   # 스테이지 3 의 코뿔소 run 14 (rhino) 와 하늘 run 1 (sky) 더함; 관련 묶음만 돌림 (417 은 셈으로 낸 수)
 counts_1_99_0: {run: 410, aim: 47, touch: 19, web_sound: 48, final_run: 1364}   # 스테이지 3 의 얼룩말 run 13 (zebra), 동물의 피 run 9 (blood), 코뿔소의 걸음 run 1 (rhino) 더함, 예전 얼룩말의 모양을 보던 최종 1 지움, 50번을 채운 30 (1.77.1 의 화염방사기 1, 1.78.0 의 4-1, 1.80.0 의 코인 등) 을 최종으로 옮김; run 은 통째로 돌림 (410, 12월 23일)
 counts_1_99_1: {run: 410, aim: 48, touch: 19, web_sound: 48, final_run: 1366}   # 하늘과 3-1 의 먼 산 run 2 (sky) · aim 1 (sky; vulkan 으로도 따로) 더함, run 2 (roomlook 1, coin 1) 를 최종으로 옮김; run 과 aim 을 통째로 돌림 (aim 719 s, LIMIT_S 900)
+counts_1_103_0: {run: 608, aim: 56, touch: 26, fight: 71, web_sound: 56, final_run: 1488, final_fight: 3}   # 관련 시험만: 스테이지 3 의 사자 run 19 (lion) 과 끌 때의 층·다시 시작할 때의 메모리 run 2 (closing) 더함, 50번을 채운 run 36 (코인 상점 16, 동료 응애 8, 발자국 5, 1-1·1-2 의 모습 3, 좀비 2, 거실 예고 1, 작전 판 1) 과 fight 1 (keys) 을 최종으로; run 과 fight 는 통째로 (여러 번), aim 은 sky·drone·queen, 웹 시험 둘을 돌림. 마지막 run 뒤에 50번을 채운 fight 2곳 (6-B 소환전 fight.gd:390, 6-A fight.gd:415) 은 다음 버전에 옮김 (FINAL_PIECES 에 그 판의 이름도)
 counts_1_102_0: {run: 623, aim: 56, touch: 26, fight: 72, web_sound: 56, final_run: 1452, final_touch: 20, final_aim: 9, final_fight: 2}   # 관련 시험만의 차례지만 보조 세션 여섯을 합쳐 모두 돌림 (최종만 안 돌림). 더한 묶음: queen, saucer, saber, vulcan, an2, saetbyol, headpop, rampart, colossus, giant, packs, torn; law 는 55; 50번을 채운 run 36곳을 최종으로
 counts_1_101_0: {run: 486, aim: 53, touch: 25, fight: 64, final_run: 1416, final_touch: 20, final_fight: 2}   # 관련 시험만이지만 두 브랜치가 거의 모든 곳을 건드려 run·fight·aim·touch 를 통째로 돌림. 주방 적 run 55 (kfoes; 합치며 더한 바람걸음 2 까지), 스테이지 6 의 법칙 run 39 (law) + 다시 쓴 12 · aim 3 · fight 의 lonekeys·law 더함, 50번을 채운 run 21 (zombie 13, accounts 5, living 3) 과 fight 2 (flame, sling) 를 최종으로 옮기고 fight 의 최종 모드를 만듦
 counts_1_100_1: {run: 400, final_run: 1409}   # 관련 시험만 (바로 전 1.100.0 이 대규모): run 통째 (설치 파일의 주소 검사 1 더함, 50번을 채운 거실 적 1 과 ultra 6 을 최종으로 옮김) · web_myzak 18 · 스모크
@@ -294,6 +295,7 @@ by_area:
   queen: ["run.tscn -- --only=queen (20; 1.102.0; 4-2 의 여왕벌드론)", "aim.tscn -- --only=queen 을 opengl3 와 vulkan 둘 다로", 'fight 4', 'fight 14', "드론 A 와 함께 쓰는 것이면 --only=drone,queen", "소리·음악이면 node godot/tests/web_sound.js", "모양을 바꾸면 tools/queen/build.sh"]
   saucer: ["run.tscn -- --only=saucer (5, 30 s; 1.102.0; 4-3 응애의 비행접시·별·레이저 라이플)", "응애의 얼굴·몸을 바꾸면 --only=pal 도"]
   torn: ["run.tscn -- --only=torn (1; 1.102.0; 스테이지 5 브리핑의 뜯긴 포장)"]
+  closing: ["run.tscn -- --only=closing (2; 1.103.0; 그림자용 메시와 3인칭에서 감추는 것이 Forward+ 에서 layers 0 이 되지 않는지: Gfx.stand_layers; 스테이지를 다시 시작하면 앞 판의 적·몸·떼·거인·스테이지 6 의 싸움과 맵이 메모리에서 사라지는지, 열 스테이지: Foe.gone, World.dispose, Realm.clear; BUGS.md 의 1.103.0)"]
   saber: ["run.tscn -- --only=saber (22; 1.102.0; 1-2 의 광선검 조직원)", 'fight 5', "할아버지와 함께 쓰는 것이면 --only=saber,elder", "모양·칠·몸짓을 바꾸면 tools/saber/build.sh (주인의 그림 셋 등 필요)"]
   headpop: ["run.tscn -- --only=headpop,zombie (10 + ; 1.102.0)", 'fight 2']
   rampart: ["run.tscn -- --only=rampart (23, 30 s; 1.102.0; 2-1)", 'fight 21', "벽·초소의 모양이면 'view3 camera'", "수를 바꾸면 ui.gd NOTE[21] 과 codex.gd 도"]
@@ -307,10 +309,11 @@ by_area:
   march_music: "검사는 run.gd _music() (6403줄부터, Main.music_for 와 Music 상태) — 전용 --only 묶음 없음 → run.tscn 전체 (3 min) 또는 _only 에 묶음을 새로; node godot/tests/web_sound.js 도"
   screen_text: "run.tscn -- --only=font; 스테이지 5 손글씨 글꼴에 없는 글자면 tools/make_toy_font.py"
   always: "build/linux/Yarr07.x86_64 --headless -- --smoke → 'smoke: ok' (스테이지마다 2초씩; 내놓는 판을 export 한 뒤)"
-only_groups: [accounts, font, ladder, toyroom, skill, toyorder, noshop, steady, pal, coin, coinshop, coinlog, records, roomlook, ultra, zombie, replay, steps, kitchen, kfoes, bath, living, lscreens, lmusic, lfoes, zmusic, smusic, view3, rhino, sky, zebra, blood, drone, elder, release, law, queen, saucer, vulcan, an2, saetbyol, saber, headpop, rampart, colossus, packs, giant, torn]   # noshop 은 1.93.0 부터 최종 시험에만: final.tscn -- --only=noshop; records 와 view3 는 run·touch·aim 에 (1.93.0, 1.95.0); sky 와 drone 은 run 과 aim 에 (1.99.1, 1.100.0; aim 의 것은 opengl3 와 vulkan 둘 다로)
+only_groups: [accounts, font, ladder, toyroom, skill, toyorder, noshop, steady, pal, coin, coinshop, coinlog, records, roomlook, ultra, zombie, replay, steps, kitchen, kfoes, bath, living, lscreens, lmusic, lfoes, zmusic, smusic, view3, rhino, sky, zebra, lion, blood, drone, elder, release, law, queen, saucer, vulcan, an2, saetbyol, saber, headpop, rampart, colossus, packs, giant, torn, closing]   # noshop 은 1.93.0 부터 최종 시험에만: final.tscn -- --only=noshop; records 와 view3 는 run·touch·aim 에 (1.93.0, 1.95.0); sky 와 drone 은 run 과 aim 에 (1.99.1, 1.100.0; aim 의 것은 opengl3 와 vulkan 둘 다로)
 glare_one_room: "aim.tscn -- --only=toy|fplus --room=kitchen|bath|living (1.97.0; fplus 는 방마다 2분쯤, 셋 모두면 10분 넘게); 연기만은 fplus --room=smoke (1.99.1)"
 glare_rule: "거의 흰 픽셀 (밝기 > 0.92) 화면 3% 미만, 두 렌더러 모두; 평균 밝기 하한 MEAN_*; 칠·플라스틱은 *Art.WHITE_CAP / RoomKit.cap"
 times_min: {run_full: 6, final: 4, aim_full: 13, touch_full: 7, web_sound: 6, living_bots: 7}   # 1.100.0 에 다른 시험과 나란히 돌려 잰 것 (final 은 1.90.0)
+sizes_1_103_0: {setup_exe: 112956570, index_pck: 91509244, myzak_zip: 97673082, artifact_MiB: 93.4}   # 마이작 ZIP 의 한도 100 MB 까지 2.3 MB 남음: 다음에 큰 모델을 더하려면 그림을 줄이거나 웹판의 묶음을 나눌 것 (README '묶음의 크기')
 sizes_1_102_0: {setup_exe: 111611715, index_pck: 90014744, myzak_zip: 96329619, artifact_MiB: 92.1}   # 크기를 줄인 길은 README '묶음의 크기'
 sizes_1_101_0: {setup_exe: 81660197, index_pck: 59591500, myzak_zip: 66322535, artifact_MiB: 63.5}   # 1.100.1 은 80601728, 58335808, 65233229, 62.4; 1.100.0 은 80602124 (릴리스의 것), 58335776, 65233274; 1.99.1 은 71280373, 48652700, 55789761
 sizes_limit: "GitHub 은 파일 하나가 100 MiB(104,857,600) 를 넘으면 push 를 거절함; 아티팩트는 한 번에 64 MiB 까지 (넘으면 바뀌지 않은 engine.wasm 을 빼거나 두 번에 나눠 올림); 마이작 ZIP 은 100 MB. 1.102.0 에 보조 세션 여섯을 모두 합침: 모델·구운 빛의 .res 를 한 덩어리로 묶고 (tools/pack_res.sh, 모델을 만들거나 빛을 구운 뒤 돌림) 최종장의 모델과 소리 (art/vulcan, art/an2, art/saetbyol, sounds/s4_*; 25 MB 쯤) 는 쓰는 스테이지가 없어 내보내지 않음 (export_presets.cfg 네 설정의 exclude_filter; run.gd _packs 가 봄). 최종장의 스테이지를 만들면 그 줄에서 빼야 하고, 그때 마이작 ZIP 이 100 MB 를 넘으니 그림을 줄이거나 최종장을 따로 받게 나눔. 아껴 둔 것: 큰 그림 열 장의 lossy_quality 0.94 → 0.90 이면 3 MB 쯤. 저장소 전체는 5.2 GB (12월 23일, gh api repos/… .size; GitHub 의 권장은 5 GB 아래, 많아야 10 GB). 설치 파일과 마이작 ZIP 은 1.100.1 부터 저장소에 넣지 않으므로 (아래 releases) 내놓을 때마다 웹판(index.pck)만큼, 60 MB 쯤만 늘어남. Setup.exe 는 릴리스에 있으니 100 MiB 를 넘어도 됨 (릴리스의 파일은 2 GiB 까지); 이제 먼저 차는 것은 index.pck (push 의 100 MiB) 와 마이작 ZIP (100 MB)"
@@ -390,7 +393,7 @@ skills: ["game-detail-bar (SKILL.md 59 KB, 무거움)", "game-asset-pipeline"]
   what: "C-9 로 한 일: 스테이지 3·3-1·3-2 의 얼룩말을 주인의 영상 둘대로 깎은 모델로 (걷기~갤럽, 풀 뜯기, 안장), 모든 동물이 맞으면 피가 튐 (README '스테이지 3의 얼룩말', '동물의 피')"
   state: done
   code: {pose_and_draw: zebraart.gd, blood: blood.gd, hooks: "animals.gd _zebra_build · HITS.zebra, enemies.gd damage()·kill()·Foe.was/go, fx.gd blood·blood_ready·sparks/puff(…, seen), game.gd begin(), guns.gd beast_hit, view3.gd·hero.gd (등자)", make: tools/zebra/}
-  next: "다른 동물(물소·하마·치타·호랑이·사자·기린·코끼리·고릴라)은 예전의 상자 모습 → 코뿔소와 얼룩말만 튐; 주인이 사진·영상을 주면 같은 길로 (tools/zebra 의 차례, Rig 의 걸음과 자세). 피를 끄는 설정은 없음 (주인이 말한 적 없음)"
+  next: "다른 동물(물소·하마·치타·호랑이·기린·코끼리·고릴라)은 예전의 상자 모습 → 코뿔소와 얼룩말과 사자(1.103.0)만 튐; 주인이 사진·영상을 주면 같은 길로 (tools/zebra 의 차례, Rig 의 걸음과 자세). 피를 끄는 설정은 없음 (주인이 말한 적 없음)"
 - id: drone_and_elder_1_100_0
   what: "C-13 (주인의 말 \"둘 다 합쳐서 내놔\") 으로 한 일: C-ㄱ 의 드론 A (4-1 의 36대, 4-2 의 호위 10대; 모습·윙윙 소리·터지는 모션) 와 C-ㅁ 의 할아버지 조직원 (스테이지 1 의 100명 가운데 24명) 을 합침 (README '드론 A', '할아버지 조직원')"
   state: done
@@ -415,7 +418,17 @@ skills: ["game-detail-bar (SKILL.md 59 KB, 무거움)", "game-asset-pipeline"]
   met: "만난 곳: 2-2 의 시체 거인이 드워프의 포탑을 아무 일 없이 뚫고 지나가던 것 → 주먹·발·팔·돌진·던진 차가 나와 같은 만큼 다치게 함 (Colossus._pal·_tower_struck). 2-1 에서는 포탑이 벽 난간에 42% 크기로 섬. 방 넷의 빛을 다시 구움 (5-1 냉장고의 앞 가운데 벌어진 줄을 고친 RoomKit.cushion 때문)"
   known_weak: ["모두 사람이 해 보지 않음 (봇과 자동 조작), 소리는 사람 귀로 못 들어 봄", "드워프의 보상이 있으면 스테이지 2 에서 거의 지지 않음 (감염·중독 면역)", "2-2 는 코인 없이 봇 열둘 가운데 둘만 이김", "1-2 의 광선검 열다섯이 한꺼번에 나오면 칼 든 조직원의 1.8~1.9배, 여왕벌은 4 m 앞에서 가장 높은 화질일 때 한 프레임 159 → 484 ms (이 컨테이너; 화질을 낮추면 가벼운 여왕벌이 나옴)", "최종 검사 열 곳 넘게 바뀜: 최종 시험을 권함"]
   owner_decides: "1-2 칼빛 (빨강 한 자루 / 파랑 두 자루 그대로?), 샛별-4 의 날개 길이 28.4 m (그림) 또는 35 m 쯤 (분석), 샛별-9 의 소리, 2-2 보스의 음악, 5-2 거인의 싸움, 오크·악마의 보상"
-  next: "사자 (C-19 의 뒷부분) 가 1.103.0"
+  next: "사자 (C-19 의 뒷부분) 는 1.103.0 에 함 (아래)"
+- id: lion_1_103_0
+  what: "C-19 의 뒷부분 (주인의 말 \"2. 스테이지3의 사자이다. 최고화질3d 모델링으로 만들어.  동영상은 사자가 스킬인 포효를 쓰는 순간이다.\") 으로 한 일: 스테이지 3·3-1·3-2 의 모든 숫사자를 주인의 사진 다섯 장대로 깎은 모델로, 포효의 몸짓과 소리는 동영상대로 (README '스테이지 3의 사자')"
+  state: done
+  code: {pose_and_draw: lionart.gd, hooks: "animals.gd _art_build · HITS · cry · king_roar · _biter (포효 1.4 → 2.6 s), game.gd (warm), cutscene.gd·safari.gd (cry)", sounds: "tools/make_lion_sounds.py → sounds/lion_*.wav 17개", make: "tools/lion/ (build.sh 4분쯤; 주인의 사진은 저장소에 없음)"}
+  known_weak: ["가까이서 무거움: 사자 하나가 고운 메시로 9만 4천 삼각형 (그래서 12 m 안에서만 씀)", "소리는 사람 귀로 못 들어 봄", "갈기는 아주 가까이서 보면 사진의 가는 털보다 굵은 묶음으로 보임 (묶음 하나가 삼각형 여덟에서 열둘)"]
+  shade: "MoonShadow.FUR (5): 스테이지의 그늘은 받고 AO 는 비켜 감 (사자의 몸과 털, 코뿔소). 웹판은 World.shadow_fur 가 그늘 층의 둘째 번 그리기 (style 의 ride 인 3·3-1·3-2 만). 그늘 층의 값은 World._shade_set 으로 넣어야 둘에 다 들어감. 얼룩말은 예전 그대로 (AO 받음)"
+  met: "사자를 넣다가 찾은 예전 버그 셋도 고침 (BUGS.md 의 1.103.0): 끌 때 엔진이 멈추던 것 (Gfx.stand_layers), 다시 시작할 때마다 앞 판이 메모리에 남던 것 (Foe.gone, World.dispose, Realm.clear), 가장 좋은 화질에서 코뿔소의 접힌 살이 검은 띠가 되던 것 (위의 shade). 검사 --only=closing, lion"
+  left_out: "1.102.0 뒤에 올라온 보조 세션들의 새 일은 합치지 않음 (12월 24일 09:57 UTC 에 봄): C-ㄷ stage6-race 9513062 (엘프의 바람걸음을 Q 로 쓰는 스킬로, 오크의 보상 피의 갈증·전쟁의 포효), C-ㅁ stage1 d5f5fb6 (스테이지 1·1-1·1-2 의 모든 사람을 깎은 몸으로), C-ㅂ claude/focused-cannon-ue6a4b c70e58f (2-N, 하는 중), C-ㄴ stage-final 1410821 (신궁, 하는 중)"
+  when_merging: ["C-ㄷ: 바람걸음 때 동물이 나를 못 보는 것 (Foe.eyes·gaze, WindWalk) 을 lionart.gd 에도 넣음 (_mind 에 주는 cam.origin 과 near 두 곳: 그 브랜치가 zebraart.gd 에 한 것 그대로), 포효는 animals.gd 에 이미 있음", "C-ㅁ: 그 브랜치의 BUGS.md 에 '남은 문제' 로 있는 둘 (메모리에 남음, 끌 때의 엔진 경고) 은 여기서 고쳤으니 지움; 할아버지·광선검의 shade() 는 같은 뜻을 풀어 쓴 것이라 그쪽 것을 받음", "새 스테이지나 새 몸은 --only=closing 의 목록에 더함"]
+  next: "주인이 악마의 보상, C-ㄹ 의 5-2 거인 싸움 규칙, 2-2 보스의 음악을 정하면 그것부터. C-ㄷ·C-ㅁ 은 주인이 합치라고 하면 다음 버전에"
 - id: readme_phase_wording
   what: "README:73 '주방처럼 2단계(BathArt, 모습 100%)까지 했습니다' 와 :65 / :80 '2단계의 방법' ↔ B-87 답 '넷 다 1단계'"
   state: "주인에게 고칠지 물었음 (B-87 끝), 답 없음 → 답이 오면 고침"
