@@ -62,7 +62,7 @@ void light() {
 	float a = ROUGHNESS * ROUGHNESS; float a2 = a * a; float q1 = nh * nh * (a2 - 1.0) + 1.0; float g1 = a2 / (PI * q1 * q1); float b = min(a * 2.6, 1.0); float b2 = b * b; float q2 = nh * nh * (b2 - 1.0) + 1.0; float g2 = b2 / (PI * q2 * q2);
 	float u = clamp(1.0 - vh, 0.0, 1.0);   // (never a hair under nought: a power of that is no number, and he came out speckled black)
 	float f = wet_.w + (1.0 - wet_.w) * u * u * u * u * u; float k = (a + 1.0) * 0.5; k = k * k * 0.5; float vis = 0.25 / ((nv * (1.0 - k) + k) * (l * (1.0 - k) + k));
-	SPECULAR_LIGHT += (g1 * 0.55 + g2 * 0.45) * vis * f * l * at * LIGHT_COLOR * SPECULAR_AMOUNT;
+	SPECULAR_LIGHT += (g1 * 0.55 + g2 * 0.45) * vis * f * l * at * mix(hollow_, 1.0, smoothstep(0.10, 0.50, nv)) * LIGHT_COLOR * SPECULAR_AMOUNT;
 }
 """
 const SKIN := """
@@ -79,7 +79,7 @@ uniform vec3 rim = vec3(0.10, 0.12, 0.15);   // the light from behind that edges
 uniform float flash = 0.0;         // lit up by his own lightning (or a hit)
 uniform vec3 flash_col = vec3(1.0, 0.80, 0.42);
 uniform vec4 air = vec4(0.0);      // what lies between him and the eye (light; how thick a metre of it), in the open
-varying vec4 wet_;
+varying vec4 wet_; varying float hollow_;   // (hollow_: how much of what grazes him gets to the point at all)
 %s
 void fragment() {
 	vec3 k = texture(bump_tex, UV).rgb; vec2 s = k.rg * 2.0 - 1.0; vec3 base = lin(texture(skin_tex, UV).rgb); float inside = COLOR.g;
@@ -96,7 +96,7 @@ void fragment() {
 	float ao = COLOR.r; float nv = clamp(dot(n, VIEW), 0.0, 1.0);
 	base *= mix(vec3(1.0), vec3(0.86, 0.72, 0.66), (1.0 - ao) * 0.6 * skin); base = mix(base, base * vec3(0.55, 0.30, 0.28), inside);
 	ROUGHNESS = mix(mix(mix(0.60, 0.36, k.b), 0.20, inside), 0.86, cloth); AO = ao * mix(1.0, 0.45, inside); AO_LIGHT_AFFECT = 0.30; SPECULAR = 0.42;
-	wet_ = vec4(mix(vec3(0.25, 0.13, 0.10), vec3(0.04), cloth), mix(0.030, 0.045, cloth)); BACKLIGHT = vec3(0.42, 0.085, 0.040) * COLOR.b * skin * base * 2.0;
+	hollow_ = smoothstep(0.62, 0.95, COLOR.a); wet_ = vec4(mix(vec3(0.25, 0.13, 0.10), vec3(0.04), cloth), mix(0.030, 0.045, cloth)); BACKLIGHT = vec3(0.42, 0.085, 0.040) * COLOR.b * skin * base * 2.0;
 	float edge = pow(1.0 - far_, 3.0) * (0.55 + 0.45 * wn_.y) * smoothstep(0.25, 0.95, ao) * smoothstep(0.74, 0.98, COLOR.a); float hz = air.w > 0.0 ? 1.0 - exp(-max(length(VERTEX) - 14.0, 0.0) * air.w) : 0.0;
 	ALBEDO = albedo_of(base * (1.0 - hz)); BACKLIGHT *= 1.0 - hz; wet_.w *= 1.0 - hz; EMISSION = albedo_of((rim * edge * mix(1.0, 0.35, cloth) + flash_col * flash * (0.10 * base + 0.9 * base * pow(1.0 - nv, 1.6))) * (1.0 - hz) + air.rgb * hz);
 }
@@ -107,10 +107,10 @@ render_mode cull_back, fog_disabled;
 %s
 uniform float glow = 0.0;          // his eyes lit from within
 uniform vec4 air = vec4(0.0);
-varying vec4 wet_;
+varying vec4 wet_; varying float hollow_;   // (hollow_: how much of what grazes him gets to the point at all)
 %s
 void fragment() {
-	vec3 base = COLOR.rgb; float kind = COLOR.a; wet_ = vec4(vec3(0.22, 0.09, 0.06), 0.04); ROUGHNESS = 0.24; SPECULAR = 0.5; vec3 em = vec3(0.0);
+	vec3 base = COLOR.rgb; float kind = COLOR.a; hollow_ = 1.0; wet_ = vec4(vec3(0.22, 0.09, 0.06), 0.04); ROUGHNESS = 0.24; SPECULAR = 0.5; vec3 em = vec3(0.0);
 	if (kind > 0.75) {   // an eye: how far from the middle of the pupil
 		float a = UV.x * 3.14159; float w = UV.y * 6.28318; float ir = 1.0 - smoothstep(0.43, 0.46, a); float pu = 1.0 - smoothstep(0.15, 0.175, a);
 		float ray = 0.6 + 0.4 * sin(w * 23.0 + sin(w * 7.0) * 2.0) * sin(w * 41.0 + a * 30.0); vec3 iris = mix(vec3(0.050, 0.044, 0.040), vec3(0.17, 0.15, 0.13), ray * smoothstep(0.42, 0.20, a)); iris *= 1.0 - 0.7 * smoothstep(0.36, 0.45, a);
