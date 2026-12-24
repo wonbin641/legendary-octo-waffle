@@ -21945,8 +21945,8 @@ func _singung() -> void:
 	var pics := {}
 	for q: String in ["singung_mask", "singung_label", "singung_ground", "gunner_mask", "gunner_skin", "helper_mask", "helper_skin", "camo", "cloth"]:
 		var t: Texture2D = load(SA.DIR + q + ".webp"); var im := t.get_image(); pics[q] = [t.get_width(), t.get_height(), im.has_mipmaps()]; kb += FileAccess.open(SA.DIR + q + ".webp", FileAccess.READ).get_length() / 1000
-	check(SINGUNG + "their pictures: the shade, wear and dirt of the launcher and of each man's clothes 2048 pixels square, each man's skin 1536, the camouflage and weave they share, all of them shrinking without shimmering; the whole of it, meshes too, less than 24 MB",
-		["singung_mask", "gunner_mask", "helper_mask"].all(func(q: String) -> bool: return pics[q] == [2048, 2048, true]) and ["gunner_skin", "helper_skin"].all(func(q: String) -> bool: return pics[q][0] >= 1024 and pics[q][2]) and pics.values().all(func(q: Array) -> bool: return q[2]) and kb < 24000, [pics, kb])
+	check(SINGUNG + "their pictures: the shade, wear and dirt of the launcher and of each man's clothes 2048 pixels square, each man's skin 1536, the camouflage and weave they share, all of them shrinking without shimmering; the whole of it, meshes too, less than 17 MB",
+		["singung_mask", "gunner_mask", "helper_mask"].all(func(q: String) -> bool: return pics[q] == [2048, 2048, true]) and ["gunner_skin", "helper_skin"].all(func(q: String) -> bool: return pics[q][0] >= 1024 and pics[q][2]) and pics.values().all(func(q: Array) -> bool: return q[2]) and kb < 17000, [pics, kb])
 	# ---- the launcher's parts where its maker's own rig put them (tools/singung/rig.py)
 	var r := SA.make(root); var far := []
 	for q: Dictionary in all.singung.get_meta("ref"):

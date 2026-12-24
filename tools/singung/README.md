@@ -20,7 +20,7 @@ mkdir -p build/singung/cc0 && curl -L -o build/singung/cc0.zip https://files.mak
 PY=$PWD/build/vulcan/venv/bin/python GODOT=godot ./tools/singung/build.sh
 ```
 
-네 코어에서 10분쯤 걸립니다. 뒤의 것만 다시 하려면 어디부터인지 적습니다: `./tools/singung/build.sh people`(`pose` `cut` `wear` `moves` `people` `gun` `pictures` `game`). 바탕 자료의 자리는 `SINGUNG_MH`와 `SINGUNG_CC0`, 중간 결과의 자리는 `SINGUNG_WORK`로 바꿉니다.
+네 코어에서 9분쯤 걸립니다. 뒤의 것만 다시 하려면 어디부터인지 적습니다: `./tools/singung/build.sh people`(`pose` `cut` `wear` `moves` `people` `gun` `pictures` `game`). 바탕 자료의 자리는 `SINGUNG_MH`와 `SINGUNG_CC0`, 중간 결과의 자리는 `SINGUNG_WORK`로 바꿉니다.
 
 ## 차례
 
@@ -34,7 +34,7 @@ PY=$PWD/build/vulcan/venv/bin/python GODOT=godot ./tools/singung/build.sh
 | people | `gear.py` `skin.py` `flat.py` `people.py` `camo.py` | 조끼와 주머니, 방탄모, 턱끈, 안경, 장갑, 시계, 군화, 무전기, 쌍안경 / 얼굴과 손 / 옷감을 이음매를 따라 나눠 늘어나지 않게 펼치기 / 보이지 않는 삼각형 걷기, 그늘 굽기, 옷과 살의 그림 칠하기, 뼈 43개에 묶기 / 디지털 무늬와 천의 결 |
 | gun | `launcher.py` `labels.py` `dirt.py` `build.py` | 신궁의 조각 / 글씨 / 때와 닳은 칠 / 발칸의 굽는 도구로 메시와 그림까지 |
 | pictures | `pictures.py` | 그림들을 webp로, 땅에 드리우는 그늘 한 장도. 옷의 그림은 값을 네 단계씩 묶고 손실 없이 담습니다(손실 압축은 펼친 조각의 가장자리마다 옆 조각의 값이 번짐). 살의 그림은 게임에 넣을 때 손실 압축(0.95) |
-| game | `pack.gd` `crewpack.gd` | 메시를 Godot의 `.res`로(뼈, 재질의 이름, 몸짓의 표, 만드는 도구가 셈한 자세도 그 안에) |
+| game | `pack.gd` `crewpack.gd` | 메시를 Godot의 `.res`로(뼈, 재질의 이름, 몸짓의 표, 만드는 도구가 셈한 자세도 그 안에), 끝으로 `tools/pack_res.sh`로 내용은 그대로 두고 더 작게 묶음 |
 
 ## 옷을 그리는 법
 
