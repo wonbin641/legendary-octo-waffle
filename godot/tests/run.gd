@@ -12252,8 +12252,8 @@ func _records() -> void:
 		var pc: ModePlain = Realm.create("plain", true).mode; pc.mine = r; named.call(Store.ST_ALTAR, pc.record_key(), "건물 소환전 · " + str(Races.R[r].name))
 	for k: String in RaidLoot.DIFF_ORDER:
 		var rd: ModeRaid = Realm.create("raid").mode; rd.diff = k; named.call(Store.ST_ROAD, rd.record_key(), str(RaidLoot.DIFF[k].name))
-	check("every way to clear a stage has its records under its own name: stage 5's and 6-1's modes, 6-2's four peoples, 6-A's three difficulties, 6-B's battles (36 lists; 1.102.0: 2-1's and 2-2's too); coins in them only on the stages you clear on your own (17: not 6-1's, whose warriors are its lives)",
-		keys_bad.is_empty() and all_keys.size() == 36 and with_coins == ["t1", "t6", "t5", "t2", "t21", "t22", "t3", "t7", "t8", "t4", "t14", "t15", "t9", "t17", "t19", "t20", "t16"], [keys_bad, all_keys.size(), with_coins])
+	check("every way to clear a stage has its records under its own name: stage 5's and 6-1's modes, 6-2's four peoples, 6-A's three difficulties, 6-B's battles (37 lists; 1.102.0: 2-1's and 2-2's too, (다음 버전): 최종장1's); coins in them only on the stages you clear on your own (18: not 6-1's, whose warriors are its lives)",
+		keys_bad.is_empty() and all_keys.size() == 37 and with_coins == ["t1", "t6", "t5", "t2", "t21", "t22", "t3", "t7", "t8", "t4", "t14", "t15", "t9", "t17", "t19", "t20", "t16", "t23"], [keys_bad, all_keys.size(), with_coins])
 	# ---- the server takes 16 KB of a save: both modes' progress full, every list of records full and the coins' record as full as it gets
 	var guns: Array = Weapons.LIST.keys().filter(func(id): return id != "pistol")
 	var big: Dictionary = Store.save0(); big.money = 999999999; big.cleared = Array(Store.STAGE_ORDER).duplicate(); big.owned = guns.duplicate(); big.rented = guns.duplicate(); big.loadout = ["pistol"] + guns.slice(0, 6); big.items = {"helmet": 1, "vest": 10, "jet": 1, "ivory": 63}; big.mite = "spared"
@@ -12269,8 +12269,8 @@ func _records() -> void:
 	for i in 16: cn.use["%012x" % (i + 0xabcdef000)] = 999; cn.spent["%012x" % (i + 0xabcdef000)] = 99
 	for i in 64: cn.buy["y7%024x" % (i + 0xabcdef)] = 100
 	Store.save.coin = cn; Store.fix_save(); var big_rec: int = JSON.stringify(Store.save.rec).length(); var big_n: int = JSON.stringify(Store.stored()).to_utf8_buffer().size()
-	check("…and all of it goes in the 16 KB the account's server takes of a save: both modes with every stage, gun, part and spoil, five records in each of their 36 lists, 100 coins used, 16 devices and 64 orders",
-		big_n < 16384 and (Store.save.law.won as Array).size() == 4 and (Store.save.rec as Dictionary).size() == 36 and str(Store.save.rec.t16pelf).count(";") == 4 and (Store.save.coin.log as Array).size() == 100, "%d bytes, a mode's records %d" % [big_n, big_rec])
+	check("…and all of it goes in the 16 KB the account's server takes of a save: both modes with every stage, gun, part and spoil, five records in each of their 37 lists, 100 coins used, 16 devices and 64 orders",
+		big_n < 16384 and (Store.save.law.won as Array).size() == 4 and (Store.save.rec as Dictionary).size() == 37 and str(Store.save.rec.t16pelf).count(";") == 4 and (Store.save.coin.log as Array).size() == 100, "%d bytes, a mode's records %d" % [big_n, big_rec])
 	await _records_screens(gm)
 	cam.queue_free(); w.queue_free(); en.queue_free(); pr.queue_free(); fxn.queue_free(); lt.queue_free()
 	Store.clock = Callable(); reset_test_state()
@@ -22706,6 +22706,13 @@ func _ab_seat() -> void:
 	var far := _ab_alone(m).send("an2", 0.0); far.at = AirbaseArt.A(0, -1) * (Flak.V * Flak.LIFE + 40.0) + Vector3(0, 60, 0); far.vel = Vector3.ZERO; pl.yaw = atan2(-far.at.x, -far.at.z); pl.pitch = 0.03; s.update(1.0 / 60.0)
 	check(AB + "a crosshair held right on the yellow mark hits: at least eight rounds of ten strike a drone or a missile flying across at its fastest, near or far, thirty steps a second or sixty (the gun hung a sixteenth of a second behind the eye, and every one passed behind them); past the rounds' reach there is no mark",
 		worst >= 0.8 and s.lead_on == null, [aim, s.lead_on != null])
+	# the aim help: whose, and what it does for a crosshair a little off the mark
+	var help := {}; var was := g.look_mode
+	for q: Array in [["hard", "drag"], ["hard", "touch"], ["easy", "drag"]]:
+		ab.raid.hard = q[0] == "hard"; ab.raid.mode_now(); g.look_mode = q[1]; help[q[0] + " " + q[1]] = [s.on_help(), snappedf(_ab_across(m, "dart", 350.0, 1.0 / 60.0, 0.02), 0.01), snappedf(_ab_across(m, "dart", 350.0, 1.0 / 60.0, 0.06), 0.01)]
+	ab.raid.hard = true; ab.raid.mode_now(); g.look_mode = was
+	check(AB + "the aim help: a finger's crosshair a little off the mark (0.02 radians) still hits, in 하드모드 too, as with every other gun, and anybody's in 이지모드; a mouse's in 하드모드 is its own; nobody's from far off it (0.06)",
+		help["hard drag"][0] == false and help["hard drag"][1] <= 0.1 and help["hard touch"][0] and help["hard touch"][1] >= 0.8 and help["easy drag"][0] and help["easy drag"][1] >= 0.8 and help.values().all(func(q: Array) -> bool: return q[2] <= 0.1), help)
 	# through its sight
 	_ab_alone(m); _ab_run(m, 0.1); g.ads_held = true; _ab_run(m, 0.6); var lens := [cam.fov, pl.sens_mul]; g.ads_held = false; _ab_run(m, 0.6); lens.append_array([cam.fov, pl.sens_mul]); var cover: Array = []
 	for z: bool in [false, true]:
@@ -22715,12 +22722,12 @@ func _ab_seat() -> void:
 		absf(lens[2] / lens[0] - Flak.ZOOM) < 0.05 and lens[1] < 0.5 and lens[3] > 0.95 and cover[0][1] < 0.03 and cover[1][1] < 0.03 and cover[0][0] < 0.33 and cover[0][0] > 0.10 and cover[0][2] > 0.3, [lens, cover])
 	await get_tree().process_frame
 ## the share of rounds that hit one of kind k flying across at d metres, at its fastest, by somebody whose crosshair is on the mark as the last
-## picture showed it. (The game's own order: your eye, the gun, what flies, the rounds)
-func _ab_across(m: Node, k: String, d: float, dt: float) -> float:
+## picture showed it, or `off` radians beside it. (The game's own order: your eye, the gun, what flies, the rounds)
+func _ab_across(m: Node, k: String, d: float, dt: float, off := 0.0) -> float:
 	var r := _ab_alone(m); var pl: Player = m.player; var s: Flak = pl.seat; var g: Guns = m.guns; var f: AirRaid.Flyer = r.send(k if k != "msl" else "dart", 0.0); var K: Dictionary = AirRaid.KINDS[k]; f.K = K; f.r = K.r; f.hp = 1e9
 	f.vel = AirbaseArt.A(1, 0) * float(K.get("dive", K.v)); f.at = AirbaseArt.A(0, -1) * d + Vector3(0, 17.0 + d * 0.15, 0) - f.vel * 1.5; var h0 := g.hits; var n0 := g.shots
 	for i in roundi(3.4 / dt):
-		var to: Vector3 = (s.lead if s.lead.is_finite() else f.at) - s.eye(); pl.yaw = atan2(-to.x, -to.z); pl.pitch = asin(clampf(to.normalized().y, -1.0, 1.0)); s.hold(pl, dt, null, 0.0); f.at += f.vel * dt; g.trigger = i * dt >= 0.9 and i * dt < 2.1; s.update(dt)
+		var to: Vector3 = (s.lead if s.lead.is_finite() else f.at) - s.eye(); pl.yaw = atan2(-to.x, -to.z) + off; pl.pitch = asin(clampf(to.normalized().y, -1.0, 1.0)); s.hold(pl, dt, null, 0.0); f.at += f.vel * dt; g.trigger = i * dt >= 0.9 and i * dt < 2.1; s.update(dt)
 	g.trigger = false; return float(g.hits - h0) / maxi(1, g.shots - n0)
 
 # ---------------- each of them ----------------
@@ -22969,8 +22976,8 @@ func _ab_pack() -> void:
 	# another stage: at once. The final chapter: what is its own read in first, a little of it every frame, and then the stage
 	var other := P.asks(3, next); var asks := P.asks(23, next); var sheet := [u.cur, P.state == FinalPack.READING, (P.line as Label).text]; var n := 0; var shares := []
 	while P.state == FinalPack.READING and n < 4000: n += 1; shares.push_back(P.share()); await get_tree().process_frame
-	var up := range(1, shares.size()).all(func(i: int) -> bool: return shares[i] >= shares[i - 1]); var files := FinalPack.files(); var again := P.asks(23, next); var held := FinalPack.kept.size(); P.asks(3, next); var let := [FinalPack.ready, FinalPack.kept.size()]
-	check(AB + "its models and sounds are read in before it is built, a little in every frame behind a window that says how far it is, once: begun again it is there at once; any other stage lets go of them", not other and asks and sheet[0] == "getting" and sheet[1] and went[0] == 1 and n > 2 and up and shares[-2] > shares[0] and not again and held == files.size() and files.size() > 90 and let == [false, 0], [sheet, went, n, up, files.size(), held, let])
+	var up := range(1, shares.size()).all(func(i: int) -> bool: return shares[i] >= shares[i - 1]); var files := FinalPack.files(); var again := P.asks(23, next); var held := FinalPack.kept.size(); AirbaseArt.tex("sea"); RaidArt.dart(); P.asks(3, next); var let := [FinalPack.ready, FinalPack.kept.size(), AirbaseArt._m.size() + RaidArt._m.size() + JetArt._m.size()]
+	check(AB + "its models and sounds are read in before it is built, a little in every frame behind a window that says how far it is, once: begun again it is there at once; any other stage lets go of them, and of what was made of them", not other and asks and sheet[0] == "getting" and sheet[1] and went[0] == 1 and n > 2 and up and shares[-2] > shares[0] and not again and held == files.size() and files.size() > 90 and let == [false, 0, 0], [sheet, went, n, up, files.size(), held, let])
 	# given up on the way: nothing begins
 	u.back_stack.clear(); u.show_screen("menu"); P.asks(23, next); await get_tree().process_frame; P.stop.pressed.emit(); 
 	for i in 12: await get_tree().process_frame

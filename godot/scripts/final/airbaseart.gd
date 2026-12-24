@@ -204,8 +204,7 @@ void fragment() {
 	if (rd > 0.0) { vec3 rc = lin(vec3(0.34, 0.34, 0.335)) * (0.82 + 0.36 * b.b + (d.b - 0.5) * 0.2 * nk); rc = mix(rc, lin(vec3(0.75, 0.75, 0.72)), cov(v - 66.0, 0.07) * step(4.0, abs(u + 8.0)) * 0.7); pc = mix(pc, rc, rd * (1.0 - pave)); pave = max(pave, rd); }
 	float yard = edge(min(min(v + 66.0 + 6.0 * b.b, -3.0 - v), min(325.0 - abs(u), abs(u) - 62.0)), 0.8); vec3 yc = lin(vec3(0.53, 0.52, 0.485)) * (0.8 + 0.4 * b.b) * (0.86 + 0.28 * c.b);
 	pc = mix(pc, yc, yard * (1.0 - pave)); pave = max(pave, yard);
-	float crack = smoothstep(0.60, 0.70, texture(noise_tex, q * 0.31 + 0.2).a * 0.4 + b.b * 0.6) * 0.0;
-	col = mix(col, pc, pave * (1.0 - crack)); h = mix(h, (d.b - 0.5) * 0.004 + (c.b - 0.5) * 0.004, pave); rough = mix(rough, 0.86, pave); spec = mix(spec, 0.35, pave);
+	col = mix(col, pc, pave); h = mix(h, (d.b - 0.5) * 0.004 + (c.b - 0.5) * 0.004, pave); rough = mix(rough, 0.86, pave); spec = mix(spec, 0.35, pave);
 	// ---- the beach and its dune
 	float sd = v - shore(u);
 	if (sd < 70.0) {

@@ -26,6 +26,7 @@ const WAVES := [
 	{"name": "5파 · 총공세", "sub": "높이 뜬 샛별-4가 공격을 이끕니다 · 신궁과 함께 떨어뜨리세요", "list": [[0.0, "s4", 1, 0.0, 15.0, 0.0], [7.0, "dart", 5, 1.2, 0.0, 80.0], [18.0, "an2", 1, 0.0, 0.0, 0.0], [22.0, "cross", 5, 1.0, -40.0, 60.0], [34.0, "hexa", 4, 1.2, 20.0, 90.0], [42.0, "dart", 6, 0.9, 0.0, 120.0], [54.0, "s9", 1, 0.0, -30.0, 0.0], [60.0, "cross", 6, 0.8, 30.0, 90.0], [72.0, "dart", 6, 0.7, 0.0, 140.0]]}]
 const MEN := 6; const STRAFE := 18.0      # the men aboard each AN-2; what one round of its side guns costs you
 const LED := 1.35; const OVER_T := [3.4, 4.2]      # how much harder all strike while the 샛별-4 is up; how often a six-armed one lets a bomblet go (하드모드, 이지모드)
+const HELP := 0.034      # how near its mark (radians) the gun finds the rest of the way itself, where it helps
 const REST := 5.0; const CREW_T := 15.0; const CREW_DMG := 45.0; const GUARD := 100.0
 const WIND := Vector3(1.6, 0.0, 1.1)
 const ROUND := 760.0      # how far out the 샛별-4 goes round: with its height just inside the gun's reach, the Singung's an easy one
@@ -95,7 +96,7 @@ func _put_back(f: Flyer) -> void:
 func begin(g) -> void:
 	game = g; player = g.player; guns = g.guns; seat.player = player; seat.guns = guns; seat.game = g; clear(); R.seed = 2307; on = true; over = false; t = 0.0; wave = 0; wt = -3.0; rest = 0.0; _next = 0; _planes = 0; _queue.clear(); guard = GUARD; passed = 0; sent = 0; downed = {}; crew_t = 4.0; said = {}
 	hard = Store.mode() == "hard"; mode_now(); seat.reset(); voice.begin(); ab.crew.aiming = true; ab.crew.load_up(true)
-func mode_now() -> void: wide = 1.15 if hard else 1.4; pace = 0.8 if hard else 0.95; blow = 1.0 if hard else 0.85; help = 0.0 if hard else 0.034
+func mode_now() -> void: wide = 1.15 if hard else 1.4; pace = 0.8 if hard else 0.95; blow = 1.0 if hard else 0.85; help = 0.0 if hard else HELP
 func clear() -> void:
 	for f in list: _put_back(f)
 	list.clear(); drops.clear(); crew_on = null; shot_to = null

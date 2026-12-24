@@ -79,8 +79,8 @@ func hold(p: Player, dt: float, cam: Camera3D, time: float) -> void:
 	var e := eye(); p.pos = e - Vector3(0, Player.EYE, 0); if cam == null: return
 	var sh := p.shake; p.shake *= exp(-dt * 7); p.feel_v = p.feel(dt, time, sh); p._feel_due = true
 	cam.position = e; p._turn(cam, p.pitch + p.recoil_pitch * 0.5, p.yaw, 0.0)
-func on_help() -> bool: return raid != null and raid.help > 0.0
-func help() -> float: return raid.help * lerpf(1.0, 0.45, zoom)
+func on_help() -> bool: return raid != null and help() > 0.0
+func help() -> float: return (raid.help if raid.help > 0.0 else (AirRaid.HELP if guns != null and guns.look_mode == "touch" else 0.0)) * lerpf(1.0, 0.45, zoom)      # (a finger's aim is helped in 하드모드 too, as with every other gun: Guns.fire)
 func near() -> float: return (lead - eye()).normalized().angle_to(dir(player.yaw, player.pitch))
 
 func update(dt: float) -> void:
