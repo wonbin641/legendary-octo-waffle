@@ -533,7 +533,7 @@ func end_film() -> void:
 ## a press while a scene is on: it is skipped. (The film's first moments, black while it is built, take none: the press that sent you out,
 ## made twice, would skip it unseen)
 func press() -> void:
-	if kind() == "giant" and float(C.t) < 0.7: return
+	if kind() in ["giant", "duel"] and float(C.t) < 0.7: return
 	skip()
 
 # ---------------- every frame, and the end ----------------

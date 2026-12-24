@@ -804,6 +804,7 @@ func _set_state(s: String) -> void:
 func to_menu(screen := "menu") -> void:
 	cut.end_film()   # (5-2's film left in the middle: its lights off the stage's before another is built)
 	if game.tm != null: game.tm.clear()
+	if game.duel != null: game.duel.clear(); game.duel = null   # (1-3 left in the middle: no mark of his next blow stays on the ground behind the menu, (다음 버전))
 	if game.cont_on: game.give_up()   # (left from the continue screen, the error card's 메인 메뉴로: the fall stands, what the stage gave goes, 1.80.0)
 	ui.hide_cont(); _rise_t = 0.0
 	if not game.ended and game.stats.time > 0.0: game.forfeit()

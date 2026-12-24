@@ -77,8 +77,8 @@ func _harness(name: String, ok: bool, info = "") -> void:
 # stage 6-1, the elves' Silverwood, on your own as the elf (단독 모드, stage 6's law, 1.101.0; the swap mode till then), 16: 6-B so; 17: 5-1, the kitchen, 1.87.0; 19: 5-2, the bathroom, 1.89.0; 20: 5-3, the living room, 1.90.0), 6-1's two team battles, 6-B's three on the caldera (its summon battle
 # twice), 6-2 twice, 6-A's raid and its keys, 6-1's battle keys, the keys on your own there (6-1's swap keys until stage 6's law), the toy flamethrower, the toy slingshot's
 # shot, the ruler's swing, falling, the coins' continue screen, stage 6's law from its oath to the elf's scope, what the dwarf's run leaves, and the film 5-2 begins with (1.102.0)
-const PIECES := ["fight 1", "fight 6", "fight 5", "fight 2", "fight 21", "fight 22", "fight 3", "fight 7", "fight 8", "fight 4", "fight 14", "fight 9", "fight 10", "fight 16", "fight 17", "fight 19", "fight 20",
-	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "cplain elf 700 end", "cplain dwarf 260 part", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "lonekeys", "third 1", "third 2", "third 4", "third 9", "view3 camera", "view3 hands", "view3 keys", "view3 places", "flame", "sling", "ruler", "death", "coin", "sink", "law", "forge", "giant"]
+const PIECES := ["fight 1", "fight 6", "fight 5", "fight 24", "duelkeys", "fight 2", "fight 21", "fight 22", "fight 3", "fight 7", "fight 8", "fight 4", "fight 14", "fight 9", "fight 10", "fight 16", "fight 17", "fight 19", "fight 20",
+	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "cplain elf 700 end", "cplain dwarf 260 part", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "lonekeys", "third 1", "third 2", "third 4", "third 9", "third 24", "view3 camera", "view3 hands", "view3 keys", "view3 places", "flame", "sling", "ruler", "death", "coin", "sink", "law", "forge", "giant"]
 const FINAL_PIECES := ["flame", "sling"]   # those with a final check in them (final_check): all that the final test plays
 # a piece's seed, where it is not the usual one (7000 + the stage; 7300 + the mode; 7400 + the people) but that plus this.
 # Each piece is the same fight on every run and every computer, but how well the bot does is luck: measured over ten seeds,
@@ -107,8 +107,11 @@ func _ready() -> void:
 	Store.settings.dev = false; Store.settings.god = false
 	var w := one.split(" "); off = int(SEED_SHIFT.get(one, 0))
 	match w[0]:
+		"fight" when w[1] == "24": _duel_fight()
+		"third" when w[1] == "24": _duel_fight(true)
 		"fight": _fight(int(w[1]))
 		"third": _fight(int(w[1]), true)
+		"duelkeys": _duel_keys()
 		"realm": _realm(w[1], w[2], float(w[3]))
 		"caldera": _caldera(w[1], w[2], float(w[3]))
 		"plain": _plain(w[1], float(w[2]), w[3] == "end")
@@ -996,10 +999,10 @@ func _v3_keys() -> void:
 		against == [true, 0.0, true, true, 0.0] and before and scoped == [false, true, 0.0] and after and near_in[0] and float(near_in[1]) < View3.HIP.z - 0.8 and v.dist > View3.HIP.z - 0.05, [against, before, scoped, after, near_in, snappedf(v.dist, 0.01)])
 	# ---- somebody between the camera and you ----
 	var e = main.enemies.list[2]; var B: Basis = v.cam.basis; e.pos = pl.pos + Vector3(B.z.x, 0, B.z.z).normalized() * 1.1 + Vector3(B.x.x, 0, B.x.z).normalized() * 0.15; e.g.position = e.pos; _frames(1)
-	var ns: Array = e.g.find_children("*", "VisualInstance3D", true, false); var gone_ := [v._hid.has(e.g), ns.filter(func(x) -> bool: return x.get_layer_mask_value(1)).size(), ns.size() > 3]
+	var ns: Array = e.g.find_children("*", "VisualInstance3D", true, false); var gone_ := [v._hid.has(e.g), ns.filter(func(x) -> bool: return x.get_layer_mask_value(1)).size(), ns.size() >= 2]   # (his body and what is in his hand: more pieces than that till the men of stage 1 were all made whole, (다음 버전))
 	var o: Vector3 = e.pos + Vector3(0, 1.0, 0) + B.x * 3.0; var r = main.enemies.raycast(o, (e.pos + Vector3(0, 1.0, 0) - o).normalized(), 10.0); var hit_: bool = r != null and r.enemy == e
 	e.pos = pl.pos - Vector3(B.z.x, 0, B.z.z).normalized() * 6.0; e.g.position = e.pos; _frames(1); var there := [v._hid.is_empty(), ns.any(func(x) -> bool: return x.get_layer_mask_value(1))]
-	check("somebody between the camera and you is left out of the picture as long as it stands there, though it is hit as ever; in the picture again once it does not", gone_ == [true, 0, true] and hit_ and there == [true, true], [gone_, hit_, there])
+	check("somebody between the camera and you is left out of the picture as long as it stands there, though it is hit as ever; in the picture again once it does not", gone_ == [true, 0, true] and hit_ and there == [true, true], [gone_, ns.size(), hit_, there])
 	# ---- fallen, up again with a coin, fallen for good ----
 	_alone(); Store.settings.god = false; Store.settings.dev = false; Store.save.coin = {"d0": Store.today(), "use": {}}; Store.fix_save(); _stand(Vector3(0, 0, 60), 0.0, 0.0); _frames(20); var stood: float = v.cam.position.y - pl.pos.y
 	pl.hp = 0.0; _frames(1); var st0: String = main.state; var low := 9.0
@@ -1194,3 +1197,120 @@ func _giant_film() -> void:
 		begun == ["cutscene", "giant", true] and kept == "cutscene" and midway == [true, "거인은 장난감 방을 만들고, 그 안에서 혼자 놀았습니다", false] and same and there and after == ["playing", "", "playing", 100, true, "playing", true] and plain.slice(0, 4) == [true, true, true, true] and plain[9] == 100
 		and gone == [true, "menu", false, true, true, true] and kitchen == ["playing", true, "kitchen"], [begun, kept, midway, same, there, after, gone, kitchen, plain])
 	main.command("menu")
+
+# ---- 1-3's duel ((다음 버전), the owner's: "보스가 정정당당하게 검으로 싸우자고해서 1-1에서얻은 광선검을 한손에 들고 싸운다") ----
+const TICK := 1.0 / 60.0
+var _right := false
+func _guard(on: bool) -> void:
+	if on == _right: return
+	_right = on; var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_RIGHT; e.pressed = on; main._unhandled_input(e)
+func _walk(f: int, r: int) -> void: _key(KEY_W, f > 0); _key(KEY_S, f < 0); _key(KEY_D, r > 0); _key(KEY_A, r < 0)
+## one step of a duellist who does as he is told, a fifth to a third of a second after it shows: the guard up while it is yellow, out of the
+## way of what is red with a step (from the ring straight back), cuts while he is open, a cut now and then between. M: his mind; at 60 steps a second
+func _duel_bot(M: Dictionary, third := false) -> void:
+	var pl = main.player; var d = main.game.duel; var e = d.e; var m: Dictionary = d.mark; var has: bool = not m.is_empty(); var R: RandomNumberGenerator = M.R
+	M.seen = M.seen + TICK if has else 0.0; M.stay = maxf(0.0, M.stay - TICK); M.poke -= TICK
+	if has and not M.had: M.lag = R.randf_range(0.20, 0.34); M.pick = 1 if R.randf() < 0.5 else -1
+	M.had = has; M.n += 1
+	if M.n % 2 == 0:
+		var to: Vector3 = d.his_chest() - main.cam.global_position; var a := Vector2(atan2(-to.x, -to.z), asin(clampf(to.y / maxf(to.length(), 0.001), -1.0, 1.0)))
+		if third and main.v3.aim_from(d.his_chest()).is_finite(): a = main.v3.aim_from(d.his_chest())
+		_turn(pl, clampf(wrapf(a.x - pl.yaw, -PI, PI), -0.17, 0.17), clampf(a.y - pl.pitch, -0.05, 0.05))
+	var f := 1 if d.gap > 2.35 else -1 if d.gap < 1.9 else 0; var r := 0; var react: bool = has and M.seen > M.lag and bool(m.me); var cut := false
+	if react and not bool(m.red): _guard(true); M.stay = 0.12
+	elif M.stay <= 0.0: _guard(false)
+	if react and bool(m.red):
+		if m.shape == "ring": f = -1
+		elif float(m.left) < 0.21: f = 0; r = M.pick; _tap(KEY_SPACE)
+	if not has and d.mode == "move" and d.move == "whirl": f = -1
+	if not has and d.gap < 2.7 and not _right:
+		if d.open or d.mode in ["rest", "reel"]: cut = true
+		elif M.poke <= 0.0: cut = true; M.poke = R.randf_range(0.5, 1.6)
+	_walk(f, r); _fire(cut)
+func _duel_mind(sd: int) -> Dictionary: var R := RandomNumberGenerator.new(); R.seed = sd; return {"R": R, "seen": 0.0, "stay": 0.0, "poke": 0.0, "lag": 0.26, "pick": 1, "had": false, "n": 0}
+
+## from the 메인메뉴 as a player goes there: his words, the duel, the chest, the result sheet; and (third) the whole of it from behind
+func _duel_fight(third := false) -> void:
+	seed(7024 + off); Store.save.cleared = [1, 6, 5]; Store.fix_save(); Store.persist(); _third(third)
+	main.to_menu(); var ui = main.ui; ui.show_screen("menu"); ui.sel = 24; ui.refresh_menu(); ui.start_now(24); var g = main.game; var d = g.duel; d.rng.seed = 24 + off; var pl = main.player
+	# ---- he speaks ----
+	var begun := [main.state, main.cut.kind(), d.el.out, g.enemies.list.size()]; var said := []; var at_you := 9.0; var lit := -1.0; var t := 0.0
+	while main.state == "cutscene" and t < 20.0:
+		main._process(TICK); t += TICK; var w: String = main.cut.say.text if main.cut.say != null and main.cut.say.visible else ""
+		if w != "" and (said.is_empty() or said.back() != w): said.push_back(w)
+		if w == "정정당당하게, 검으로 싸우자!": at_you = minf(at_you, wrapf(atan2(pl.pos.x - d.e.pos.x, pl.pos.z - d.e.pos.z) - d.e.yaw, -PI, PI))
+		if lit < 0.0 and d.el.out > 0.05: lit = snappedf(t, 0.1)
+	check("stage 1-3%s, from the 메인메뉴: he is alone there with his blades unlit, says \"총은 내려놔라.\" and \"정정당당하게, 검으로 싸우자!\", lights both, and the duel begins ((다음 버전), the owner's: \"보스가 정정당당하게 검으로 싸우자고해서\")" % (" in 3인칭" if third else ""),
+		begun == ["cutscene", "duel", 0.0, 1] and said == ["총은 내려놔라.", "정정당당하게, 검으로 싸우자!"] and absf(at_you) < 0.05 and lit > 5.0 and lit < t and t > 8.0 and t < 11.0 and main.state == "playing", [begun, said, snappedf(at_you, 0.01), lit, snappedf(t, 0.1), main.state])
+	# ---- you fight ----
+	var M := _duel_mind(24 + off); var hp0: float = pl.hp; var seen3 := {"behind": 0, "walls": 0, "red": 0, "hands": 0.0, "under": 0.0, "slid": 0.0}; var foot := [null, null]; var u := 0.0; var out := {"in": 0, "guns": 0, "n": 0}; var moves := {}; var shots0: int = main.proj.list.size()
+	while main.state == "playing" and d.e.alive and u < 100.0:
+		_duel_bot(M, third); main._process(TICK); u += TICK; out.n += 1
+		out["in"] += 0 if DuelRing.kept(pl.pos, 0.3).distance_to(pl.pos) < 0.02 else 1; out.guns = maxi(out.guns, main.proj.list.size() - shots0)
+		if d.mode == "move": moves[d.move] = true
+		if third: _seen_from_behind(seen3, foot)
+	_let_go(); _guard(false); var T: Dictionary = d.tally.duplicate(); var won := [not d.e.alive, snappedf(u, 0.1), pl.hp]; var c = null; var w8 := 0.0
+	# ---- his chest ----
+	while main.state == "playing" and not g.ended and w8 < 12.0:
+		c = g.loot.pending()
+		if c != null and c.g.visible: var want := atan2(-(c.g.position.x - pl.pos.x), -(c.g.position.z - pl.pos.z)); _turn(pl, clampf(wrapf(want - pl.yaw, -PI, PI), -0.1, 0.1), -pl.pitch * 0.05); _walk(1 if absf(wrapf(want - pl.yaw, -PI, PI)) < 0.5 else 0, 0)
+		main._process(TICK); w8 += TICK
+	_let_go(); var ended := [g.result, Store.save.cleared.has(24)]
+	for i in 1800:   # (the helicopter takes you away, then the sheet)
+		main._process(TICK)
+		if main.state == "gameover" and ui.cur == "over": break
+	ended.append_array([ui.cur, ui.ov.next.visible, ui.ov.next.text, g.stats.get("earned", 0) if g.stats.has("earned") else int(Store.save.money)])
+	check("stage 1-3%s: a duellist who answers the signs (the mouse turns, cuts and guards, W A S D walk, Space steps aside) beats him with the light-saber alone, his health of 5,000 with no more than 90 s of it; nothing is ever fired, neither leaves the ring; his chest is walked to and opened, the stage is cleared and 2 is next" % (" in 3인칭" if third else ""),
+		won[0] and u < 90.0 and int(T.cuts) > 15 and int(T.guard) + int(T.parry) >= 3 and int(T.step) >= 2 and moves.size() >= 3 and out["in"] == 0 and out.guns == 0 and w8 < 10.0 and ended.slice(0, 4) == ["clear", true, "over", true] and str(ended[4]).contains("2"), [won, T, moves.keys(), out, snappedf(w8, 0.1), ended])
+	if third:
+		check("stage 1-3 in 3인칭: all the while the camera is in no wall, each foot the hero puts down stays where it stands, none of its joints goes under the floor, and its hand stays on the light-saber",
+			seen3.behind > out.n * 0.9 and seen3.walls == 0 and seen3.slid < 0.001 and seen3.under > -0.03 and seen3.hands < 0.03 and seen3.hands > 0.0, [seen3, out.n])
+		_third(false)
+	main.command("menu")
+
+## every key, button and pull of it as a player's hand gives them; what does nothing there; a coin; leaving
+func _pull(ax: JoyAxis, v: float) -> void: var e := InputEventJoypadMotion.new(); e.device = 0; e.axis = ax; e.axis_value = v; main._unhandled_input(e)
+func _mouse(b: MouseButton, down: bool) -> void: var e := InputEventMouseButton.new(); e.button_index = b; e.pressed = down; e.factor = 1.0; main._unhandled_input(e)
+func _duel_keys() -> void:
+	Store.save.cleared = [1, 6, 5]; Store.save.owned = Weapons.ORDER.duplicate(); Store.save.mite = "spared"; Store.fix_save(); main.command("start 24 intro"); var g = main.game; var d = g.duel; var pl = main.player; var gn = main.guns; var hud = main.hudd
+	_frames(6, TICK); _tap(KEY_SPACE); var kept: String = main.state; _frames(60, TICK); _tap(KEY_SPACE); _frames(2, TICK); var skip := [kept, main.state, d.el.out > 0.9, d.said]
+	check("1-3's opening is skipped by a key, a click or a tap, though not by the press that sent you out: his blades are lit, and what he had to say stands under his name instead ((다음 버전))", skip == ["cutscene", "playing", true, Duel.SAYS.start], skip)
+	# (he does nothing for the while: only your hands are looked at)
+	var still := func(n: int, at := 5.0) -> void:
+		for i in n:
+			d._calm(9.0); d.e.pos = Vector3(0, 0, -6); pl.hp = 1000.0
+			if at > 0.0: pl.pos = Vector3(0, 0, -6.0 + at); pl.vel = Vector3.ZERO
+			main._process(TICK)
+	var feed := []; var fs: Callable = g.feed; g.feed = func(s: String, a = 0, b = false) -> void: feed.push_back(s); if fs.is_valid(): fs.call(s, a, b)
+	still.call(40); var was := [gn.cur, gn.none, g.layout().filter(func(x): return x != null).size()]; var n0: int = d.tally.cuts; var odd := []; var told := 0
+	for k: Key in [KEY_R, KEY_F, KEY_G, KEY_X, KEY_Z, KEY_1, KEY_2, KEY_3, KEY_7, KEY_9]:
+		d._no = -9999; hud.hint_text = ""; hud.hint_t = 0.0; _tap(k); still.call(6)
+		if hud.hint_text == "이 결투에서는 광선검만 쓸 수 있습니다": told += 1
+		if gn.reload_t > 0.0 or gn.throws.kind != "" or [gn.cur, gn.none, 0] != was or not main.proj.list.is_empty() or d.tally.cuts != n0 or main.enemies.turret != null or pl.jet_on or g.inject_on: odd.push_back(OS.get_keycode_string(k))
+	_mouse(MOUSE_BUTTON_WHEEL_UP, true); _mouse(MOUSE_BUTTON_WHEEL_DOWN, true); _tap(KEY_SPACE); _tap(KEY_SPACE); still.call(30); if gn.cur != was[0] or pl.jet_on or pl.pos.y > 0.01: odd.push_back("the wheel, or Space twice")
+	check("in 1-3 nothing but the light-saber (\"주인공은 광선검밖에 못씀\"): reloading, the flask, the turret, what is thrown, the guns' numbers, the wheel and the jetpack do nothing, and the screen says why", odd.is_empty() and told == 10 and was[1] and was[2] == 0, [odd, told, was])
+	# ---- the mouse and the keys ----
+	still.call(60); var got := {}; var cuts := func() -> int: return int(d.tally.cuts)
+	n0 = cuts.call(); _tap(KEY_V); still.call(50); got["V"] = cuts.call() - n0; n0 = cuts.call(); _fire(true); _fire(false); still.call(50); got["a click"] = cuts.call() - n0; n0 = cuts.call(); _mouse(MOUSE_BUTTON_XBUTTON1, true); _mouse(MOUSE_BUTTON_XBUTTON1, false); still.call(50); got["the back button"] = cuts.call() - n0
+	n0 = cuts.call(); _fire(true); still.call(84); _fire(false); still.call(60); got["held 1.4 s"] = cuts.call() - n0
+	Store.settings.adsToggle = true; _guard(true); still.call(12); var up: Array = [d.guard]; still.call(40); up.push_back(d.guard); _guard(false); still.call(4); up.push_back(d.guard); Store.settings.adsToggle = false
+	var p0: Vector3 = pl.pos; _key(KEY_D, true); _frames(3, TICK); _tap(KEY_SPACE); var top := 0.0
+	for i in 26: d._calm(9.0); _frames(1, TICK); top = maxf(top, pl.pos.y)
+	_key(KEY_D, false); var off_: Vector3 = pl.pos - p0; _tap(KEY_T); var pal: bool = feed.has("응애는 지켜만 봅니다 · 둘만의 결투라 끼어들지 않습니다")
+	_tap(KEY_H); _frames(24, TICK); var seen: Array = [main.v3.k > 0.9]; _tap(KEY_H); _frames(24, TICK); seen.push_back(main.v3.k < 0.1); still.call(4); var hand := [main.my_saber().root.visible, main.my_saber().air.visible, gn.root.visible if "root" in gn else null]
+	check("1-3 by mouse and keys: a click, V and the mouse's back button cut once, the button held goes on cutting; the right button is held for the guard (\"조준 전환\" or not) and let go; Space with D is a quick step to the right, on the ground; T has 응애 say that it only watches; H goes behind you and back",
+		got == {"V": 1, "a click": 1, "the back button": 1, "held 1.4 s": 4} and up == [true, true, false] and off_.length() > 2.2 and off_.x > 2.0 and absf(off_.z) < 0.9 and top < 0.02 and pal and seen == [true, true] and hand[0] and hand[1], [got, up, off_, top, pal, seen, hand])
+	# ---- a pad ----
+	n0 = cuts.call(); _pull(JOY_AXIS_TRIGGER_RIGHT, 1.0); still.call(4); _pull(JOY_AXIS_TRIGGER_RIGHT, 0.0); still.call(50); var pad: Array = [main.pad_on, cuts.call() - n0]; _pull(JOY_AXIS_TRIGGER_LEFT, 1.0); still.call(12); pad.push_back(d.guard); _pull(JOY_AXIS_TRIGGER_LEFT, 0.0); still.call(4); pad.push_back(d.guard)
+	still.call(40); d.step_t = 9.0; _pad_tap(JOY_BUTTON_A); _frames(3, TICK); pad.push_back(d.step_t < 0.1); still.call(40); _pad_tap(JOY_BUTTON_RIGHT_SHOULDER); _pad_tap(JOY_BUTTON_LEFT_SHOULDER); still.call(4); pad.push_back(gn.cur == was[0]); _pad_tap(JOY_BUTTON_START); pad.push_back(main.state); _pad_tap(JOY_BUTTON_START); pad.push_back(main.state)
+	check("...by a pad: RT cuts, LT held is the guard, A the step, the shoulders change no gun, START pauses", pad == [true, 1, true, false, true, true, "paused", "playing"], pad)
+	# ---- fallen: a coin, and none ----
+	Store.save.coin = {"d0": Store.today(), "use": {}}; Store.fix_save(); _pad_tap(JOY_BUTTON_X); still.call(4); d.e.hp = 2000.0; d.angry = true; d.blow = "rush"; pl.hp = 0.0; _frames(40, TICK); var c0: int = Store.coins(); var fell: String = main.state; _tap(KEY_SPACE); var stood: Array = [main.state, Store.coins() - c0, pl.hp, d.e.hp]; var nearest := 99.0; var struck := 0.0
+	for i in 110: _frames(1, TICK); nearest = minf(nearest, d.gap); struck = maxf(struck, 1000.0 - pl.hp)
+	check("fallen in 1-3, a coin has you up where you fell with him as hurt as he was; he says so, and does nothing to you for nearly two seconds", fell == "cont" and stood == ["playing", -1, 1000.0, 2000.0] and d.said == Duel.SAYS.again and struck == 0.0 and nearest > 1.4, [fell, stood, d.said, struck, nearest])
+	pl.hp = 0.0; d.blow = "rush"; _frames(40, TICK); _tap(KEY_ESCAPE); _frames(120, TICK); var sheet := [main.state, main.ui.cur, main.ui.ov.tip.text]
+	check("given up, the sheet has the line for the blow that felled you", sheet[0] == "gameover" and sheet[1] == "over" and str(sheet[2]).contains(Ui.DUEL_TIP.rush), sheet)
+	# ---- and after it a gun is a gun again ----
+	main.command("menu"); main.command("start 24"); d = g.duel; _frames(4, TICK); d._begin("cross"); _frames(20, TICK); var mark = d.marks; var shown: bool = mark.sheet.is_visible_in_tree(); main.command("menu"); var gone: Array = [shown, gn.duel == null and g.duel == null, main.my_saber().root.is_visible_in_tree(), not is_instance_valid(mark) or mark.is_queued_for_deletion()]; main.command("start 6"); _frames(30, TICK); var mag := int(gn.st().mag); _fire(true); _frames(6, TICK); _fire(false); _frames(6, TICK); gone.append_array([int(gn.st().mag) < mag, g.duel == null, main.my_saber().root.visible])
+	check("left in the middle of a blow, nothing of it stays, not the mark on the ground behind the menu either; in the next stage the guns are in your hands and fire", gone == [true, true, false, true, true, true, false], gone)
+	main.command("menu"); Store.save.mite = ""
