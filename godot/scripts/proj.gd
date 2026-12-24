@@ -239,8 +239,11 @@ func _explode(p: Dictionary) -> void:
 func update(dt: float) -> void:
 	clock += dt
 	if enemies != null and enemies.whisper != null: enemies.whisper.sweep(dt)   # (what would come into the ball round you is turned before it moves)
+	var halt: Whisper = enemies.whisper if enemies != null and enemies.whisper != null and enemies.whisper.halts() else null
 	for i in range(list.size() - 1, -1, -1):
-		var p: Dictionary = list[i]; p.life -= dt; var dead := false
+		var p: Dictionary = list[i]
+		if halt != null and Whisper.side_of(p) == "them": _hangs(p, halt, dt); continue
+		p.life -= dt; var dead := false
 		if p.kind == "rocket":
 			p.age += dt; p.speed = minf(58.0, p.speed + 70.0 * dt)
 			var rd: Vector3 = (p.vel as Vector3).normalized(); var t = p.target
@@ -396,6 +399,13 @@ func update(dt: float) -> void:
 			if p.has("trail"): _fly(p, dt, dead)   # (the bouncy ball spinning as it goes, its rainbow behind it)
 		if dead or p.life <= 0.0: _drop(p); list.remove_at(i)
 	if not rainbows.is_empty(): _rainbows()
+
+## 시간정지 ((다음 버전), Whisper.still): one of theirs while it lasts. It hangs where it is, or has just been fired and comes to rest before the
+## muzzle; nothing else about it goes on: its fuse, its fall, whom it is after
+func _hangs(p: Dictionary, w: Whisper, dt: float) -> void:
+	var was: Vector3 = p.pos; p.pos = w.still(p, was, p.vel, dt); var m: MeshInstance3D = p.m; m.position = p.pos
+	if p.kind == "pod": p.src = (p.src as Vector3) + (p.pos as Vector3) - was   # (its arc goes on from there)
+	elif p.has("off"): m.position += (p.off as Vector3) * maxf(0.0, 1.0 - (p.pos as Vector3).distance_to(p.src) / SEEN_ON)
 
 func _drop(p: Dictionary) -> void:
 	(p.m as MeshInstance3D).queue_free()

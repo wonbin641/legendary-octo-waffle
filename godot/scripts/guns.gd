@@ -144,7 +144,7 @@ static func reach_mul(W: Dictionary, t: float, glass := false) -> float:   # (gl
 func current_spread() -> float:
 	var W := w(); var mv := clampf(player.speed_xz / 6.0, 0.0, 1.4)
 	var s: float = lerpf(W.spread, W.adsSpread, ads) + bloom + W.moveSpread * mv * (1.0 - ads * 0.6)
-	if not player.grounded and not player.wings: s += 0.03   # (on wings of your own you are always in the air, and steady there)
+	if not player.grounded and not player.glide: s += 0.03   # (let down by the demon's wings you are as steady as on your feet, (다음 버전))
 	return s / glass()   # (through the elf's scope: on the screen what it is to the bare eye)
 
 ## the rocket's lock: the enemy it may lock on to (Enemies.lockable) nearest the middle of the screen, within about 10 degrees,
@@ -242,7 +242,7 @@ func _cs_aim(e) -> Vector2:
 ## touch: a crate within the jab's reach and not behind you, while you are not busy with anything else, is jabbed by itself
 func _auto_crate() -> void:
 	if not auto_jab or melee_on or melee_cd > 0.0 or none or busy > 0.0 or reload_t > 0.0 or switch_t > 0.0 or trigger or ads_held or ads > 0.05 or throws.busy(): return
-	if (not player.grounded and not player.wings) or player.jet_on: return
+	if not player.grounded or player.jet_on: return
 	var o := cam.global_position; var fx_ := -sin(player.yaw); var fz := -cos(player.yaw); var best = null; var bd := Weapons.MELEE_REACH
 	for c in world.crates:
 		if c.dead or c.get("wall", false): continue   # crates only, not a brick figure's wall

@@ -35,7 +35,7 @@ enum { COME, RUN, BAIT, HUNT, HAND, MOUTH, FLY, LIE }
 ## one of the dead round him
 class Dead:
 	var e: Enemies.Foe; var of: Colossus; var st := COME; var t := 0.0; var wild := true; var way := 1.0; var r := 8.0; var sp := 4.6
-	var to := Vector3.ZERO; var v := Vector3.ZERO; var spin := Vector3.ZERO; var slot := 0; var off := Vector3.ZERO; var stuck := 0.0; var path := PackedVector2Array(); var at := 0; var moan := 0.0; var cry := 0.0; var hit := false; var back := false; var grown := 1.0; var std: Array = []   # (std: where a shot meets it as it stands: Enemies._build's parts)
+	var to := Vector3.ZERO; var v := Vector3.ZERO; var spin := Vector3.ZERO; var slot := 0; var off := Vector3.ZERO; var stuck := 0.0; var path := PackedVector2Array(); var at := 0; var moan := 0.0; var cry := 0.0; var hit := false; var back := false; var stop = null; var grown := 1.0; var std: Array = []   # (std: where a shot meets it as it stands: Enemies._build's parts)
 	func held() -> bool: return st == HAND or st == MOUTH or st == FLY
 
 var en: Enemies; var e: Enemies.Foe; var game = null; var player: Player; var fx: Fx; var ruins: Ruins = null
@@ -606,9 +606,11 @@ func _let_go() -> void:   # (whatever he had in his hand falls where he is)
 	if held_car.node != null: fly.push_back({"node": held_car.node, "v": Vector3(0, 0.5, 0) + Basis(Vector3.UP, rig.yaw).z * 2.0, "g": 13.0, "w": Vector3(1.5, 0.4, 1.0), "kind": held_car.kind, "thing": held_car.thing, "t": 0.0, "hit": true, "to": rig.pos})
 	held_car = null
 func _flights(dt: float) -> void:
+	var halt := _halt()
 	for i in range(fly.size() - 1, -1, -1):
 		var f: Dictionary = fly[i]; var nd: Node3D = f.node
 		if not is_instance_valid(nd): fly.remove_at(i); continue
+		if halt != null and not f.hit: nd.global_position = halt.still(f, nd.global_position, f.v, dt); continue
 		f.t += dt; var p := nd.global_position; (f.v as Vector3); f.v = (f.v as Vector3) - Vector3(0, float(f.g) * dt, 0); var q: Vector3 = p + (f.v as Vector3) * dt; var w: Vector3 = f.w
 		if w.length() > 0.01: nd.global_basis = Basis(w.normalized(), w.length() * dt) * nd.global_basis
 		var land := false; var d := q - p; var l := d.length()
@@ -619,6 +621,8 @@ func _flights(dt: float) -> void:
 		nd.global_position = q
 		if fx and int(f.t * 30.0) != int((f.t - dt) * 30.0): fx.dust(q, Vector3.ZERO, 0.8, 0.5, 1.5, Color(0.2, 0.2, 0.2, 0.3), R.randf() * TAU)
 		if land: _crash(f, q); fly.remove_at(i)
+## 시간정지 ((다음 버전), Whisper): what he has thrown at you hangs in the air while it lasts
+func _halt() -> Whisper: return en.whisper if en.whisper != null and en.whisper.halts() else null
 func _crash(f: Dictionary, at: Vector3) -> void:
 	var car: bool = f.kind == "car"; var nd: MeshInstance3D = f.node; var gy := Phys.ground_at(at.x, at.y + 0.3, at.z, 0.4); en.animals.unwarn()
 	if player != null and not f.hit:
@@ -849,7 +853,7 @@ func lost(d: Dead, dir) -> void:
 func _gone(d: Dead) -> void:
 	herd.erase(d); var f := d.e; f.herd = null; f.alive = false; en.list.erase(f); en.dying.erase(f); en.downs.erase(f); f.g.queue_free(); f.bar.queue_free()
 func _fling(d: Dead, v: Vector3) -> void:
-	d.grown = HELD if d.st == HAND else 1.0; _wild(d, FLY); d.v = v; d.t = 0.0; d.hit = true; d.back = false; d.spin = Vector3(R.randf_range(-5, 5), R.randf_range(-3, 3), R.randf_range(-5, 5)); d.e.zb.turn(ZombieArt.FLAIL if d.e.alive else ZombieArt.LIE, 0.15)
+	d.grown = HELD if d.st == HAND else 1.0; _wild(d, FLY); d.v = v; d.t = 0.0; d.hit = true; d.back = false; d.stop = null; d.spin = Vector3(R.randf_range(-5, 5), R.randf_range(-3, 3), R.randf_range(-5, 5)); d.e.zb.turn(ZombieArt.FLAIL if d.e.alive else ZombieArt.LIE, 0.15)
 func hunters() -> int:
 	var c := 0
 	for d in herd:
@@ -947,6 +951,7 @@ func _run(d: Dead, dt: float) -> void:
 ## one in the air: thrown, dropped or knocked there
 func _air(d: Dead, dt: float) -> void:
 	if d.back: _home(d)
+	if not d.hit and _halt() != null: d.e.pos = _halt().still(d, d.e.g.global_position, d.v, dt); d.e.g.global_position = d.e.pos; return
 	var f := d.e; d.t += dt; d.v.y -= 14.0 * dt; var p := f.g.global_position; var v := d.v * dt; var l := v.length(); var q := p + v; var mid := p + f.g.global_basis.y * 0.9
 	if l > 0.0001 and Phys.raycast_static(mid, v / l, l + 0.3): d.v = Vector3(-d.v.x * 0.2, minf(d.v.y, 0.0), -d.v.z * 0.2); q = p
 	if d.back: q.y = maxf(q.y, Phys.ground_at(q.x, q.y + 0.6, q.z, 0.3) + 0.3)   # (on his way back he skims the ground, he does not lie down on it)

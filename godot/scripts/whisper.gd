@@ -1,21 +1,26 @@
 class_name Whisper
 extends Node3D
 ## 악마의 속삭임: 關係逆轉, the active skill that stage 6 finished as the demon leaves the 주인공 ((다음 버전), Law.REWARD.demon). The owner's,
-## C-ㄷ-8, of which they are choosing between two ways, "밸런스때문에 고민중": "하나는 악마가 5초간 360도 구를만들어 자신을 감싸는 배리어를 만들고
+## C-ㄷ-8, of which they are choosing between the ways, "밸런스때문에 고민중": "하나는 악마가 5초간 360도 구를만들어 자신을 감싸는 배리어를 만들고
 ## 자신에게 오는 모든 투사체들을 쏜 물체에게로 돌려주는거야. 두번째 방식은 스킬을 쓴 순간 전 맵에 있는 모든 투사체들이 다시 자신을 발사한 존재에게
-## 돌아가서 데미지를 주는거임. 두 방식 각각 토글식으로 만들어봐". Both are here, one of them on at a time (way: Store.settings.whisper, "ball" or "all";
-## the settings, the pause menu, J in the fight):
+## 돌아가서 데미지를 주는거임. 두 방식 각각 토글식으로 만들어봐"; and a third since C-ㄷ-10: "액티브의 두방식은 그대로 놔두고,하나더 추가해봐. 시간정지.
+## 모든 적의 투사체를 멈춘다. 5초간. 그때 적이 발사해도 1m를 못가고 멈춤. 쿨타임은 30초". All three are here, one of them on at a time (way:
+## Store.settings.whisper, "ball", "all" or "stop"; the settings, the pause menu, J in the fight):
 ## - "ball": for 5 s a ball of 2 m stands round you, whichever way you turn, and whatever flies at you goes back from it to whoever
 ##   shot it (sweep). What bursts is caught before its blast can reach you. A blow, a fire, a blast that went off elsewhere and
 ##   whatever else does not fly come through; your own shots go out through it as ever;
 ## - "all": the moment you say it everything that flies, anywhere on the map, stands still, and as the wave from you passes it goes
-##   back to whoever sent it: theirs to them, your side's to your side, your own rocket to you (the owner's words: 모든, 전 맵).
+##   back to whoever sent it: theirs to them, your side's to your side, your own rocket to you (the owner's words: 모든, 전 맵);
+## - "stop", 時間停止: for 5 s everything of theirs that flies, anywhere on the map, hangs where it is, and what they fire meanwhile comes
+##   to rest within a metre of the muzzle (still). What hangs harms no one, burns no fuse, finds nobody; then it all goes on as it was
+##   going. They themselves do not stop, nor does anything of yours or your side's.
 ## What goes back (turned) is out of the lists it flew in and is Whisper's: it finds its shooter wherever he has gone, through walls
 ## too, no slower than OUT, and does him what it would have done you (yours, as a shot of yours: Enemies.yours), a thing that
 ## bursts to those by him as well. If he has fallen meanwhile it goes to where he stood, and is gone.
 ## What flies (in the air: _gather): everything in Proj.list, the drone bees' arrows, 응애's spikes and stars (and its rifle's bolts
 ## meet the ball: ray), what 2-2's giant throws, the kitchen's and the living room's toys' shots, the rush's foam missiles, the
-## freeze's soda cans. A sword, a flame, a jet of water, a charge do not.
+## freeze's soda cans. A sword, a flame, a jet of water, a charge do not. Each of these stays in its own list while time is stopped: where
+## it would have moved it asks here first (halts, still).
 ## Held by Enemies (whisper): made by Game.begin, gone with the fight.
 
 const OUT := 26.0            # none goes back slower than this (m/s)
@@ -27,16 +32,21 @@ const LONGEST := 7.0         # (one that has not found him by then is let go)
 const MAX := 520
 const SND := 0.055           # (a shotgun's balls are turned with one sound)
 const VIOLET := [0.78, 0.45, 1.0]
-const WAYS := {"ball": ["방식 1", "구체 배리어"], "all": ["방식 2", "전체 되돌리기"]}
+const WAYS := {"ball": ["방식 1", "구체 배리어"], "all": ["방식 2", "전체 되돌리기"], "stop": ["방식 3", "시간정지"]}
+const REST := 11.0           # (시간정지: how fast one just fired comes to rest: most of its way in a fifth of a second)
+const CLEAR := 0.62          # ...and how near your body's middle line it may come to rest (m)
 
 var game: Game; var en: Enemies; var you: Player; var fx: Fx; var art: WhisperArt
-var on := false                     # the ball is up
+var on := false                     # the ball is up, or time stands still
+var what := "ball"                  # which of the two (the way as it was used: another may be picked in the pause menu meanwhile)
 var left := 0.0                     # how long yet
 var cd := 0.0                       # then: how long till it is ready again
 var turned: Array = []              # what is on its way back
 var n := 0                          # how many this use has turned
 var since := 99.0                   # how long ago it was used (the letters on the glass: Hud)
 var used := 0; var total := 0; var dealt := 0.0; var fell := 0   # (for the checks and the bots: uses, shots turned, the health they took, whom they felled)
+var hung: Array = []                # (시간정지) 응애's rifle's bolts, hanging where they were fired: [whose, where from, which way, where]
+var _held: Array = []               # ...and all that hangs as this step left it: [where, which way it goes] (to be drawn)
 var _up := 0.0; var _snd_t := 0.0; var _whole := 1.0
 
 static func K() -> Dictionary: return Law.REWARD.demon.active
@@ -45,32 +55,43 @@ static func make(g: Game) -> Whisper:
 	var w := Whisper.new(); w.name = "Whisper"; w.game = g; w.en = g.enemies; w.you = g.player; w.fx = g.fx
 	g.enemies.add_child(w); w.art = WhisperArt.new(); w.add_child(w.art); return w
 
-## which of the two it is now, and the other one taken
-static func way() -> String: return "all" if str(Store.settings.get("whisper", "ball")) == "all" else "ball"
-static func pick(w: String) -> void: Store.settings.whisper = "all" if w == "all" else "ball"; Store.persist_settings()
+## which of the three it is now, one of them taken, and the next one's turn (J: not while one is at work)
+static func way() -> String: var w := str(Store.settings.get("whisper", "ball")); return w if WAYS.has(w) else "ball"
+static func pick(w: String) -> void: Store.settings.whisper = w if WAYS.has(w) else "ball"; Store.persist_settings()
 static func way_line(w := "") -> String: var q: Array = WAYS[w if w != "" else way()]; return "%s · %s" % [q[0], q[1]]
-## the two ways in words (the settings, the pause menu)
-static func note() -> String:
-	return "방식 1: %d초 동안 구체가 온몸을 감싸고, 날아오는 투사체를 쏜 적에게 돌려보냅니다 · 방식 2: 쓰는 순간 전 맵에 떠 있는 투사체가 모두 쏜 이에게 돌아가 피해를 줍니다 (내가 쏜 것과 아군이 쏜 것도)" % roundi(float(K().t))
-## J: the other way (not while the ball is up)
+## a way in words (the settings, the pause menu)
+static func note(w := "") -> String:
+	match w if w != "" else way():
+		"all": return "방식 2: 쓰는 순간 전 맵에 떠 있는 투사체가 모두 쏜 이에게 돌아가 피해를 줍니다 (내가 쏜 것과 아군이 쏜 것도) · 쿨타임 %d초" % roundi(float(K().all_cd))
+		"stop": return "방식 3: %d초 동안 적의 투사체가 모두 그 자리에 멈추고, 그동안 쏜 것도 1 m를 못 가고 멈춥니다. 끝나면 다시 날아갑니다 · 쿨타임 %d초" % [roundi(float(K().stop_t)), roundi(float(K().stop_cd))]
+	return "방식 1: %d초 동안 구체가 온몸을 감싸고, 날아오는 투사체를 쏜 적에게 돌려보냅니다 · 쿨타임 %d초" % [roundi(float(K().t)), roundi(float(K().cd))]
 func other() -> bool:
 	if on: game.say_hint("악마의 속삭임 · 끝난 뒤에 바꿀 수 있습니다", 1.0); return false
-	pick("ball" if way() == "all" else "all"); Snd.play("wh_beat", 0.6); game.say_feed("악마의 속삭임 " + way_line()); return true
+	var ws := WAYS.keys(); pick(ws[(ws.find(way()) + 1) % ws.size()]); Snd.play("wh_beat", 0.6); game.say_feed("악마의 속삭임 " + way_line()); return true
+
+## the ball is up; time stands still (for theirs)
+func balled() -> bool: return on and what == "ball"
+func halts() -> bool: return on and what == "stop"
+## how it is called while it is at work, and the four letters that say it
+func called() -> String: return "시간정지" if halts() else "악마의 속삭임"
+func letters() -> String: return WhisperArt.STILL if what == "stop" else WhisperArt.LETTERS
 
 func ready() -> bool: return not on and cd <= 0.0
 func says() -> String: return "준비" if ready() else ("%d초" % ceili(left) if on else WindWalk.clock(cd))
-func share() -> float: return left / float(K().t) if on else 1.0 - cd / maxf(_whole, 0.01)
+func share() -> float: return left / float(K().stop_t if what == "stop" else K().t) if on else 1.0 - cd / maxf(_whole, 0.01)
 func how() -> String: return str(game.skill_how.call("whisper")) if game.skill_how.is_valid() else "Q 키로"
 
 # ---------------- using it ----------------
 func press() -> bool:
 	if game.ended or you.hp <= 0.0 or you.out or you.held or you.stun_t > 0.0 or you.toss_on or (you.chute and not (en.wings != null and en.wings.drop)): return false
-	if on: game.say_hint("악마의 속삭임 · %d초 남음" % ceili(left), 1.0); return false
+	if on: game.say_hint("%s · %d초 남음" % [called(), ceili(left)], 1.0); return false
 	if cd > 0.0: game.say_hint("악마의 속삭임 · %s 뒤에 다시 쓸 수 있습니다" % WindWalk.clock(cd), 1.0); Snd.play("empty", 0.5); return false
 	if way() == "all" and not _flies(): game.say_hint("지금 날아다니는 투사체가 없습니다", 1.2); Snd.play("empty", 0.5); return false   # (nothing to say it to: it is not used up)
-	n = 0; used += 1; since = 0.0; you.punch(0.3); Snd.buzz(160)
-	if way() == "all": _say_all()
-	else: on = true; left = float(K().t); _up = 0.0; Snd.play("wh_ball", 1.0); game.say_feed("악마의 속삭임: 關係逆轉 · %d초 동안 돌려보냅니다" % roundi(left))
+	n = 0; used += 1; since = 0.0; what = way(); you.punch(0.3); Snd.buzz(160)
+	match what:
+		"all": _say_all()
+		"stop": _say_stop()
+		_: on = true; left = float(K().t); _up = 0.0; Snd.play("wh_ball", 1.0); game.say_feed("악마의 속삭임: 關係逆轉 · %d초 동안 돌려보냅니다" % roundi(left))
 	return true
 
 func _say_all() -> void:
@@ -78,14 +99,29 @@ func _say_all() -> void:
 	var got := _gather(true, 0.0); art.wave_from(_mid()); n = got
 	game.say_feed("악마의 속삭임: 關係逆轉 · %d개를 돌려보냅니다" % got)
 
+## 시간정지: from this moment (and all that is in the air already stands at once, however fast)
+func _say_stop() -> void:
+	on = true; left = float(K().stop_t); _up = 0.0; hung.clear(); var L := theirs(); var D := float(K().stop_d)
+	for q: Array in L: q[0]["stop"] = D
+	n = L.size(); total += n; Snd.play("wh_stop", 1.0); you.shake = maxf(you.shake, 0.3); art.wave_from(_mid())
+	game.say_feed("악마의 속삭임: 時間停止 · %d초 동안 적의 투사체가 멈춥니다" % roundi(left) + (" (%d개)" % n if n > 0 else ""))
+
 func _rest(t: float) -> void: cd = t; _whole = t
 func _end() -> void:
-	on = false; left = 0.0; _rest(float(K().cd))
-	if you.hp > 0.0 and not game.ended: Snd.play("wh_end", 0.9); game.say_feed("악마의 속삭임 끝 · %d개를 돌려보냈습니다" % n)
+	var still_ := what == "stop"; on = false; left = 0.0; _rest(float(K().stop_cd if still_ else K().cd)); var alive := you.hp > 0.0 and not game.ended
+	if still_:
+		_held.clear(); var B := hung; hung = []
+		if alive: Snd.play("wh_go", 1.0); game.say_feed("시간정지 끝 · 멈췄던 투사체가 다시 날아갑니다")
+		var M := en.robots.mite
+		if M != null and not game.ended:
+			for b: Array in B:
+				if (b[0] as Enemies.Foe).alive: M.go(b[0], b[3], b[2])
+		return
+	if alive: Snd.play("wh_end", 0.9); game.say_feed("악마의 속삭임 끝 · %d개를 돌려보냈습니다" % n)
 
 ## the fight is over with, or another begins (Enemies.clear)
 func leave() -> void:
-	on = false
+	on = false; hung.clear(); _held.clear()
 	for q: Dictionary in turned: _drop(q)
 	turned.clear()
 
@@ -96,7 +132,7 @@ func update(dt: float) -> void:
 		if on:
 			var was := left; left -= dt
 			if left <= 0.0 or game.ended or you.hp <= 0.0: _end()
-			elif floorf(left) < floorf(was) and left > 0.3: Snd.play("wh_beat", 0.45)
+			elif (ceilf(left) < ceilf(was) if what == "stop" else floorf(left) < floorf(was)) and left > 0.3: Snd.play("wh_tick" if what == "stop" else "wh_beat", 0.55 if what == "stop" else 0.45)
 		elif cd > 0.0:
 			cd = maxf(0.0, cd - dt)
 			if cd <= 0.0 and not game.ended: Snd.play("wh_ready", 0.8); game.say_feed("악마의 속삭임 준비 완료 · " + how())
@@ -106,15 +142,20 @@ func update(dt: float) -> void:
 func _mid() -> Vector3: return you.pos + Vector3(0.0, Player.HEIGHT * 0.5, 0.0)
 
 func _show(dt: float) -> void:
-	_up = move_toward(_up, 1.0 if on else 0.0, dt / (0.22 if on else 0.3)); var k := 0.0
-	if on or _up > 0.0:
-		k = 1.0 if on else _up
-		if on and left < 1.6 and not bool(Store.settings.get("flashLess", false)): k *= 0.62 + 0.38 * cos((1.6 - left) * TAU * 2.0)   # (about to go: it beats)
+	_up = move_toward(_up, 1.0 if balled() else 0.0, dt / (0.22 if on else 0.3)); var k := 0.0; var up_ := balled()
+	if up_ or _up > 0.0:
+		k = 1.0 if up_ else _up
+		if up_ and left < 1.6 and not bool(Store.settings.get("flashLess", false)): k *= 0.62 + 0.38 * cos((1.6 - left) * TAU * 2.0)   # (about to go: it beats)
 	var eye: Vector3 = en.cam.global_position if en.cam != null else _mid()
-	art.place(_mid(), float(K().r) * (1.0 if on else 1.0 + 0.25 * (1.0 - _up)), _up if on else 1.0, k, eye, dt); art.step(dt, bool(Store.settings.get("flashLess", false)))
+	art.place(_mid(), float(K().r) * (1.0 if up_ else 1.0 + 0.25 * (1.0 - _up)), _up if up_ else 1.0, k, eye, dt); art.step(dt, bool(Store.settings.get("flashLess", false)))
 	var L: Array = []
 	for q: Dictionary in turned: L.push_back([q.tail, q.p, q.w if float(q.wait) <= 0.0 else float(q.w) * 1.7, 1.0])
-	art.streaks(L)
+	for b: Array in hung: _held.push_back([b[3], (b[2] as Vector3) * 90.0])
+	var dim := WhisperArt.many(_held.size())
+	for h: Array in _held:   # (behind each that hangs, the streak it was stopped in)
+		var v: Vector3 = h[1]; var l := v.length()
+		if l > 1.0: L.push_back([(h[0] as Vector3) - v * (minf(l * 0.035, 1.1) / l), h[0], 0.05, 0.75 * dim])
+	art.streaks(L); art.hang(_held, share() if halts() else 0.0); _held.clear()
 
 # ---------------- what flies ----------------
 ## whose a thing of Proj's is: "them", "us" (your side's toys), "you", "" (it does not fly)
@@ -147,7 +188,49 @@ func _comes(p: Vector3, v: Vector3, r: float, c: Vector3, dt: float) -> bool:
 ## once before anything of theirs moves in a step and once before Proj's does (Enemies.update, Proj.update): what is about to come
 ## into the ball is turned there, so that nothing goes through it between two frames
 func sweep(dt: float) -> void:
-	if on: _gather(false, dt)
+	if balled(): _gather(false, dt)
+
+# ---------------- 時間停止 ----------------
+## all of theirs that flies now: [it, as its own list has it, where it is, which way it goes]
+func theirs() -> Array:
+	var L := []; var rb := en.robots; var C := en.colossus
+	for p: Dictionary in en.proj.list:
+		if side_of(p) == "them": L.push_back([p, p.pos, p.vel])
+	if rb.bees != null:
+		for a: Dictionary in rb.bees.arrows:
+			if not bool(a.stuck): L.push_back([a, a.p, a.v])
+	if rb.mite != null:
+		for q: Dictionary in rb.mite.spikes + rb.mite.stars: L.push_back([q, q.p, q.v])
+	if C != null:
+		for f: Dictionary in C.fly:
+			if not bool(f.hit) and is_instance_valid(f.node): L.push_back([f, (f.node as Node3D).global_position, f.v])
+		for d: Colossus.Dead in C.herd:
+			if d.st == Colossus.FLY and not d.hit: L.push_back([d, d.e.pos, d.v])
+	for q: Dictionary in KitchenShots.list + LivingShots.list: L.push_back([q, q.p, q.v])
+	if game.tm != null and game.tm.key in ["rush", "freeze"]:
+		for m: Dictionary in game.tm.mode.flying:
+			if str(m.team) == "them" and float(m.get("t", 0.0)) >= 0.0 and str(m.get("what", "")) != "gate": L.push_back([m, (m.node as Node3D).position, m.get("vel", Vector3.ZERO)])
+	return L
+## one of theirs that is at p and would go on at v in this step, while time stands still: where it is then. What was in the air as it was
+## said does not stir; what is fired meanwhile runs out within stop_d of where it was fired, or before a wall or you. Whoever calls it does
+## nothing else with it: it grows no older, falls no faster, touches no one. (it: a dictionary, or one of the giant's dead: `stop`, how far it has gone since)
+func still(q, p: Vector3, v: Vector3, dt: float) -> Vector3:
+	var D := float(K().stop_d); var was = q.get("stop"); var gone := float(was) if was != null else 0.0
+	if was == null: n += 1; total += 1
+	if gone < D - 0.004:
+		var l := v.length(); var d := v / l if l > 0.01 else Vector3.ZERO; var go := minf(l * dt, (D - gone) * (1.0 - exp(-dt * REST)))
+		if go > 0.0 and Phys.raycast_static(p, d, go + 0.15) and Phys.rh_t > 0.0: go = clampf(Phys.rh_t - 0.15, 0.0, go); gone = D   # (0: still within whoever shot it, a robot's pod)
+		var to := p + d * go; var on_you := Vector3(you.pos.x, clampf(to.y, you.pos.y + 0.1, you.pos.y + Player.HEIGHT), you.pos.z)
+		if to.distance_to(on_you) < CLEAR and to.distance_to(on_you) < p.distance_to(on_you): gone = D
+		else: p = to; gone += go
+	q["stop"] = gone
+	if _held.size() < MAX: _held.push_back([p, v])
+	return p
+## a bolt of light out of 응애's rifle, which would be there the moment it is fired (Mite._bolt): it stands before the muzzle, and goes on from there (Mite.go)
+func hang(e: Enemies.Foe, from: Vector3, d: Vector3) -> void:
+	var far := float(K().stop_d); n += 1; total += 1
+	if Phys.raycast_static(from, d, far + 0.1): far = maxf(0.0, Phys.rh_t - 0.1)
+	hung.push_back([e, from, d, from + d * far])
 
 ## each thing that flies (all: anywhere, whoever's; else what comes at the ball, theirs only) taken out of where it flew and sent back.
 ## How many

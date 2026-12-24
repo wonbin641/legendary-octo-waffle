@@ -638,7 +638,7 @@ static func zoom_buttons_for(s: Vector2, ins: Array) -> Dictionary:   # (one ove
 	return {"zin": [Vector2(x, s.y / 2.0 - off), 24.0, "+"], "zout": [Vector2(x, s.y / 2.0 + off), 24.0, "-"]}
 func _touch_buttons_all() -> Dictionary:
 	var tw: HeroTower = enemies.turret if game.rm == null else null
-	var b := touch_buttons_for(hud.size, safe_in, player.jet_on or player.wings, game.rm != null, game.rm != null and game.rm.mode is ModeRaid and (game.rm.mode as ModeRaid).watching(), guns.throws.on, tw != null, my_skills())
+	var b := touch_buttons_for(hud.size, safe_in, player.jet_on or (player.wings and not player.grounded), game.rm != null, game.rm != null and game.rm.mode is ModeRaid and (game.rm.mode as ModeRaid).watching(), guns.throws.on, tw != null, my_skills())
 	if tw != null and tw.within(): b.melee[2] = "망치"   # (before your own giant turret the jab is the rune hammer, 1.102.0)
 	if guns.throws.on:   # (stage 5's things to throw: how many of each you have)
 		for k: String in Throws.KINDS: b[k][2] = "%s %d" % [Throws.NAME[k], int(guns.throws.left[k])]
@@ -1244,7 +1244,7 @@ func press_key(k: int) -> void:
 		elif k == KEY_X and enemies.turret != null: enemies.turret.press()   # (stages 1 to 5: 거대 룬 포탑, once yours, 1.102.0; a pad's right stick pressed too)
 		for sk: String in my_skills():   # (바람걸음, 전쟁의 포효, or 악마의 속삭임 and the wings, once yours, (다음 버전))
 			if k == skill_key(sk): use_skill(sk)
-		if k == KEY_J and enemies.whisper != null: enemies.whisper.other()   # (the other one of its two ways, for the owner to lay them side by side)
+		if k == KEY_J and enemies.whisper != null: enemies.whisper.other()   # (the next of its three ways, for the owner to lay them side by side)
 		if k == KEY_T and guns.throws.on: guns.throw_start(Throws.SODA)   # (stage 5: the soda can)
 		elif k == KEY_T and enemies.pal != null: game.pal_toggle()   # (stages 1 to 4: 응애's mind, 협동 or 자율, 1.85.0; a pad's D-pad left too)
 		if k == KEY_Z and guns.throws.on: guns.throw_start(Throws.CHALK)   # (...and the chalk eraser)
@@ -1276,7 +1276,7 @@ func skill_pad(k: String) -> int:
 ## fire and aim as the mouse's buttons (pulled past Pad.PULL, let go under Pad.LET); the left stick's press sprints; the sticks
 ## themselves are read with the keys (_read_keys). Its first press in a fight shuts the stage's banner as a key's does, a stick
 ## pushed past half way too. In the menus Godot's ui actions have the D-pad, the left stick and A; B is Esc, 보기 the map
-const PAD_HOLD := 0.18; var _pad_b := -1.0   # (since when B is held on the demon's wings, (다음 버전); -1: it is not)
+const PAD_HOLD := 0.18; var _pad_b := -1.0   # (since when B is held in the air on the demon's wings, (다음 버전); -1: it is not)
 func _pad_input(e: InputEvent) -> void:
 	if e.device != pad_dev: pad_dev = e.device; pad_ps = Pad.is_ps(pad_dev)
 	if e is InputEventJoypadMotion:
@@ -1298,7 +1298,7 @@ func _pad_input(e: InputEvent) -> void:
 		return
 	var b: int = (e as InputEventJoypadButton).button_index
 	if not e.pressed:   # (what is held, A up and B down in the air, is read with the keys)
-		if b == JOY_BUTTON_B and _pad_b >= 0.0:   # (on wings of your own a quick press of B is the jab all the same, once it is let go)
+		if b == JOY_BUTTON_B and _pad_b >= 0.0:   # (in the air on wings of your own a quick press of B is the jab all the same, once it is let go)
 			var quick := time - _pad_b < PAD_HOLD; _pad_b = -1.0
 			if quick and state == "playing": press_key(KEY_V)
 		return
@@ -1319,7 +1319,7 @@ func _pad_input(e: InputEvent) -> void:
 					else: guns.cycle(to)
 					return
 				if b == JOY_BUTTON_B and (player.jet_on or player.zero_g): return   # (the way down while you fly: held)
-				if b == JOY_BUTTON_B and player.wings: _pad_b = time; return   # (on wings of your own: held the way down, let go at once the jab)
+				if b == JOY_BUTTON_B and player.wings and not player.grounded: _pad_b = time; return   # (in the air on wings of your own: held, they shut and you drop; let go at once, the jab)
 				if b == JOY_BUTTON_DPAD_RIGHT and enemies.animals.m != null: press_key(KEY_X); return   # (riding: get off)
 				if b == JOY_BUTTON_RIGHT_STICK and enemies.turret != null: enemies.turret.press(); return   # (거대 룬 포탑, once yours: the jab stays on B, 1.102.0)
 				for sk: String in my_skills():

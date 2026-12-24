@@ -148,8 +148,11 @@ static func jet(t: ToyFoes, at: Vector3, d: Vector3, far: float, half: float) ->
 # ---------------- each frame ----------------
 static func tick(t: ToyFoes, dt: float) -> void:
 	if hose != null: hose.eye = t.player.pos + Vector3(0.0, Player.EYE, 0.0); hose.update(dt)
+	var halt: Whisper = t.en.whisper if t.en.whisper != null and t.en.whisper.halts() else null
 	for i in range(list.size() - 1, -1, -1):
-		var s: Dictionary = list[i]; s.t = float(s.t) + dt
+		var s: Dictionary = list[i]
+		if halt != null: s.p = halt.still(s, s.p, s.v, dt); _place(s); continue   # (시간정지, (다음 버전))
+		s.t = float(s.t) + dt
 		if _step(t, s, dt): _give(str(s.key), s.n); list.remove_at(i)
 		else: _place(s)
 

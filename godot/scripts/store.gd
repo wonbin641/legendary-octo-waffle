@@ -110,7 +110,7 @@ func load_save() -> void:
 ## an easy payment) or "USD" (dollars: PayPal), "" till chosen (then won on a Korean device, dollars elsewhere: Ui.shop_cur).
 ## view3 (1.95.0, the owner's): 3인칭, the fight seen from behind you (View3), off to begin with; hero: whose body that is, the
 ## "man"'s or the "woman"'s (HeroArt.KINDS). tryRace ((다음 버전)): developer mode's, the people whose reward is tried (Law.tried);
-## wings: whether 악마의 날개 are switched on (Wings), whisper: which of 악마의 속삭임's two ways it goes, "ball" or "all" (Whisper)
+## wings: whether 악마의 날개 are switched on (Wings), whisper: which of 악마의 속삭임's three ways it goes, "ball", "all" or "stop" (Whisper)
 static func settings0(touch: bool) -> Dictionary:
 	return {"sens": 1.0, "vol": 0.7, "music": 0.7, "autoFire": touch, "easyAuto": true, "easyCorpse": true, "gfx": "auto", "fps": false, "dev": false, "god": false, "cross": "cross", "crossColor": "ece6d8", "adsColor": "ff4b3a", "mailTo": "", "hpNum": "all",
 		"sfx": 1.0, "shake": 1.0, "flashLess": false, "motionLess": false, "adsToggle": false, "runToggle": false, "full": false, "seen": {},
@@ -126,7 +126,7 @@ const WEB_CALM := "(function(){try{return !!(window.matchMedia && matchMedia('(p
 ## what a setting may be: a number's range, a choice's names (Ui.GFX, Ui.CROSS and Ui.HP_NUM have them, the checks keep them
 ## in step); a switch is true or false, a colour six hex digits
 const RANGES := {"sens": [0.2, 3.0], "vol": [0.0, 1.0], "music": [0.0, 1.0], "sfx": [0.0, 1.0], "shake": [0.0, 1.0]}
-const CHOICES := {"gfx": ["auto", "fast", "low", "medium", "good", "great", "high"], "cross": ["cross", "circle", "big", "dot"], "hpNum": ["all", "boss", "off"], "palAi": ["coop", "free"], "shopCur": ["", "KRW", "USD"], "hero": ["man", "woman"], "whisper": ["ball", "all"]}
+const CHOICES := {"gfx": ["auto", "fast", "low", "medium", "good", "great", "high"], "cross": ["cross", "circle", "big", "dot"], "hpNum": ["all", "boss", "off"], "palAi": ["coop", "free"], "shopCur": ["", "KRW", "USD"], "hero": ["man", "woman"], "whisper": ["ball", "all", "stop"]}
 ## the settings as they were read brought into shape (a file edited by hand, an older version's, another device's): anything
 ## out of its range or not what it may be is what a new player starts with (d0), never left to break the game later
 func fix_settings(d0: Dictionary) -> void:

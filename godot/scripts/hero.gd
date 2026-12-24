@@ -126,17 +126,17 @@ func make_canopy() -> void:
 	if canopy != null: return
 	canopy = MeshInstance3D.new(); canopy.name = "HeroChute"; canopy.mesh = FigureArt.part("chute", 0, CHUTE_TINT); canopy.material_override = ToyBot.mat(); canopy.visible = false; add_child(canopy)
 
-## 악마의 날개 on its back ((다음 버전), Wings, WingArt), or none: how far they are spread, how many beats they have made, and
-## how far round the crosshair is to be kept clear of them (WingArt.look), as its driver says each frame
+## 악마의 날개 on its back ((다음 버전), Wings, WingArt), or none: how far they are spread, how many beats they have made, how still they
+## are held, and how far round the crosshair is to be kept clear of them (WingArt.look), as its driver says each frame
 var wings: WingArt = null
-var wing_open := 0.0; var wing_beat := 0.0; var wing_hole := 0.0
+var wing_open := 0.0; var wing_beat := 0.0; var wing_calm := 0.0; var wing_hole := 0.0
 func wear_wings(on_: bool) -> void:
 	if on_ and wings == null: wings = WingArt.new(); add_child(wings)
 	elif not on_ and wings != null: wings.queue_free(); wings = null
 func _wing(dt: float) -> void:
 	if wings == null: return
 	wings.visible = fade > 0.02; wings.look(fade, wing_hole, _room)
-	wings.pose(Transform3D(G[CHEST], P[CHEST]), wing_open, wing_beat, clampf(vel.y / 5.0, -1.0, 1.0), Vector2(vel.x, vel.z).length(), dt)
+	wings.pose(Transform3D(G[CHEST], P[CHEST]), wing_open, wing_beat, clampf(vel.y / 5.0, -1.0, 2.0), Vector2(vel.x, vel.z).length(), dt, wing_calm)
 
 ## a speck before the eye with every part of it drawn: the first frame it is seen in finds its shaders ready (View3.pick)
 func speck(eye: Transform3D) -> void:

@@ -1436,10 +1436,11 @@ func _cloak_check() -> void:
 		seen.values().all(func(q): return q[3] > 900 and q[1] < q[0] * 0.55 and q[1] > q[0] * 0.03 and absf(q[2] / q[0] - 1.0) < 0.15), seen)
 	board.queue_free(); main.v3.choose(third, "man"); _draws(true); main.to_menu(); Store.save = keep; Store.persist(); main.command("gfx " + gfx); main.apply_settings(); await _frames(2)
 
-## 악마의 속삭임's ball and 악마의 날개 ((다음 버전), the demon's, C-ㄷ-8; WhisperArt, WingArt) as this renderer draws them. From within, the
-## ball up, there is a violet veil at the edges of the picture and next to nothing in the middle of it, where you aim; from behind the
-## 주인공's wings stand to both sides of him and leave the place round the crosshair clear, and the ball is about him, he seen in it;
-## it over, nothing of it is left
+## 악마의 속삭임's ball and 악마의 날개 ((다음 버전), the demon's, C-ㄷ-8, C-ㄷ-10; WhisperArt, WingArt) as this renderer draws them. Let down
+## slowly by the wings, their ends are seen at both edges of the picture and nowhere near where you aim, not at all while you do; from
+## behind they stand to both sides of him and leave the place round the crosshair clear. The ball up, there is from within a violet veil at
+## the edges and next to nothing in the middle, and from behind it is about him, he seen in it; it over, nothing of it is left. With time
+## stopped each shot that hangs has its dial and its streak, and once it goes on they are gone
 func _ball_check() -> void:
 	var P: Player = main.player; var keep: Dictionary = Store.save.duplicate(true); var gfx := str(Store.settings.gfx); var third: bool = Store.settings.view3; var set0 := [Store.settings.get("wings", true), Store.settings.get("whisper", "ball")]; main.command("gfx low"); _draws(false)
 	Store.save.law = Law.blank(); Store.save.law.won = ["demon"]; Store.save.loadout = ["pistol", null, null, null, null, null, null]; Store.settings.wings = true; Store.settings.whisper = "ball"
@@ -1458,9 +1459,11 @@ func _ball_check() -> void:
 		return sum / maxf(1.0, mask.size())
 	var mid := Rect2(0.47, 0.45, 0.06, 0.1); var w: Whisper = main.enemies.whisper; var seen := {}
 	for behind: bool in [false, true]:
-		main.v3.choose(behind, "man"); await _game(0.8); var row := []
+		main.v3.choose(behind, "man"); await _game(0.8); var row := []; var air := []
+		P.pos = Vector3(0.0, 9.0, 6.0); P.vel = Vector3.ZERO; P.grounded = false; await _game(0.9); var wg: Array = await _with_and_without(main.v3.hero.wings if behind else main.v3.ends); air = [P.glide, _other(wg, Rect2(0.1, 0.1, 0.8, 0.8)), _other(wg, mid), _other(wg, Rect2(0.0, 0.0, 0.2, 1.0)), _other(wg, Rect2(0.8, 0.0, 0.2, 1.0)), _other(wg, Rect2(0.3, 0.0, 0.4, 1.0))]
+		if not behind: P.pos.y = 9.0; _mouse_at(MOUSE_BUTTON_RIGHT, true); await _game(0.8); wg = await _with_and_without(main.v3.ends); air.append_array([P.glide, main.guns.ads > 0.95, _other(wg, Rect2(0.0, 0.0, 1.0, 1.0))]); _mouse_at(MOUSE_BUTTON_RIGHT, false)
+		P.pos = Vector3(0.0, 0.0, 6.0); P.vel = Vector3.ZERO; P.grounded = true; await _game(0.9); seen["the wings from behind" if behind else "their ends"] = air
 		if behind:
-			var wg: Array = await _with_and_without(main.v3.hero.wings); row.push_back([_other(wg, Rect2(0.1, 0.1, 0.8, 0.8)), _other(wg, mid)])
 			var bare: Array = await _with_and_without(main.v3.hero); var a: Image = bare[0]; var b: Image = bare[1]
 			for y in range(0, a.get_height(), 3):
 				for x in range(0, a.get_width(), 3): if absf(a.get_pixel(x, y).r - b.get_pixel(x, y).r) + absf(a.get_pixel(x, y).g - b.get_pixel(x, y).g) + absf(a.get_pixel(x, y).b - b.get_pixel(x, y).b) > 0.3: mask.push_back(Vector2i(x, y))
@@ -1474,11 +1477,18 @@ func _ball_check() -> void:
 	for i in 12: main.proj.bullet(Vector3(-5.5 + i, 1.2 + 0.25 * (i % 4), -3.0), Vector3(-5.5 + i, 1.2 + 0.25 * (i % 4), 40.0), 3.0, 9.0, 0.0)
 	main.proj.by = null; w.press(); await _game(0.12); var wv: Array = await _with_and_without(w.art.wave); await _game(0.33); var back := w.turned.size(); var tr: Array = await _with_and_without(w.art.trails)
 	seen["the wave, the streaks"] = [_other(wv, Rect2(0.0, 0.0, 1.0, 1.0)), back, _other(tr, Rect2(0.2, 0.3, 0.6, 0.35))]
-	var A: Array = seen["from within"]; var B: Array = seen["from behind"]
-	check("악마의 속삭임's ball and 악마의 날개 as they are drawn: from within, the ball up, a violet veil at the edges of the picture and nothing of it in the middle, where you aim; from behind the 주인공's wings to both sides of him, the place round the crosshair clear of them, and the ball about him, he plain to see in it, the crosshair clear of that too; over, nothing of it is left. The second way: its wave over the whole picture, and a streak behind each of the twelve shots on their way back",
+	Store.settings.whisper = "stop"; w.leave(); main.proj.clear(); await _game(0.9); w.cd = 0.0; main.proj.by = him   # (way 3: twelve of one of theirs in full flight, across the view, stopped)
+	for i in 12: main.proj.bullet(Vector3(-5.5 + i, 1.2 + 0.25 * (i % 4), -3.0), Vector3(24.5 + i, 1.2 + 0.25 * (i % 4), 5.0), 40.0, 9.0, 0.0)
+	main.proj.by = null; w.press(); await _game(1.2); var dl: Array = await _with_and_without(w.art.dials); var sk: Array = await _with_and_without(w.art.trails); var hangs := [w.halts(), w.n, main.proj.list.size(), _other(dl, Rect2(0.1, 0.3, 0.8, 0.4)), far.call(dl, Rect2(0.1, 0.3, 0.8, 0.4))[1], _other(sk, Rect2(0.1, 0.3, 0.8, 0.4))]
+	w.left = 0.01; await _game(0.4); dl = await _with_and_without(w.art.dials); sk = await _with_and_without(w.art.trails); hangs.append_array([w.on, _other(dl, Rect2(0.0, 0.0, 1.0, 1.0)), _other(sk, Rect2(0.0, 0.0, 1.0, 1.0))]); seen["time stopped"] = hangs
+	var A: Array = seen["from within"]; var B: Array = seen["from behind"]; var E: Array = seen["their ends"]; var G_: Array = seen["the wings from behind"]; var S_: Array = seen["time stopped"]
+	check("악마의 날개 as they are drawn: let down slowly by them you see their ends at both edges of the picture, nothing of them in the middle two fifths of it, and none of them at all while you aim; from behind the 주인공's stand to both sides of him, the place round the crosshair clear of them",
+		E[0] and E[3] > 0.02 and E[4] > 0.02 and E[2] == 0.0 and E[5] < 0.002 and E[6] and E[7] and E[8] < 0.001 and G_[0] and G_[1] > 0.05 and G_[2] < 0.02, [E, G_])
+	check("악마의 속삭임's ball as it is drawn: from within a violet veil at the edges of the picture and nothing of it in the middle, where you aim; from behind it is about him, he plain to see in it, the crosshair clear of that too; over, nothing of it is left. The second way: its wave over the whole picture, and a streak behind each of the twelve shots on their way back. The third: a violet dial and a streak at each of twelve that hang in the air, and none of either once time goes on",
 		A[0] and A[1][0] > 0.03 and A[1][0] < 0.45 and A[1][1] > 0.02 and A[2][0] > 0.03 and A[2][1] > 0.02 and A[3][0] < 0.02 and A[4] > 0.3 and not A[5] and A[6] < 0.002
-		and B[0][0] > 0.05 and B[0][1] < 0.02 and B[1] and B[3][0] > 0.1 and B[3][1] > 0.05 and B[4][0] < 0.05 and B[5] > 0.25 and B[6][0] > 900 and B[6][1] > 0.4 and not B[7] and B[8] < 0.002
-		and seen["the wave, the streaks"][0] > 0.2 and seen["the wave, the streaks"][1] == 12 and seen["the wave, the streaks"][2] > 0.004, seen)
+		and B[0] and B[2][0] > 0.1 and B[2][1] > 0.05 and B[3][0] < 0.05 and B[4] > 0.25 and B[5][0] > 900 and B[5][1] > 0.4 and not B[6] and B[7] < 0.002
+		and seen["the wave, the streaks"][0] > 0.2 and seen["the wave, the streaks"][1] == 12 and seen["the wave, the streaks"][2] > 0.004
+		and S_[0] and S_[1] >= 12 and S_[2] == S_[1] and S_[3] > 0.004 and S_[4] > 0.0 and S_[5] > 0.001 and not S_[6] and S_[7] == 0.0 and S_[8] < 0.001, seen)
 	main.v3.choose(third, "man"); _draws(true); main.to_menu(); Store.save = keep; Store.settings.wings = set0[0]; Store.settings.whisper = set0[1]; Store.persist(); main.command("gfx " + gfx); main.apply_settings(); await _frames(2)
 
 ## the picture with something in it, and without (the HUD off it, the fight held still)

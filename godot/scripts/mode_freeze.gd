@@ -353,8 +353,11 @@ func _cans(dt: float) -> void:
 		if dd.length() > 26.0: continue
 		var tt := clampf(dd.length() / 14.0, 0.5, 1.8)
 		_can(from, Vector3(dd.x / tt, (to.y - from.y + 0.5 * 15.0 * tt * tt) / tt, dd.y / tt), u.k.team, u)
+	var halt: Whisper = m.game.enemies.whisper if m.game.enemies.whisper != null and m.game.enemies.whisper.halts() else null
 	for i in range(flying.size() - 1, -1, -1):
-		var q: Dictionary = flying[i]; q.vel.y -= 15.0 * dt; var np: Vector3 = q.pos + q.vel * dt
+		var q: Dictionary = flying[i]
+		if halt != null and str(q.team) == "them": q.pos = halt.still(q, q.pos, q.vel, dt); (q.node as Node3D).position = q.pos; continue   # (시간정지, (다음 버전))
+		q.vel.y -= 15.0 * dt; var np: Vector3 = q.pos + q.vel * dt
 		var hit: bool = np.y <= Phys.ground_at(np.x, q.pos.y, np.z, 0.1) + 0.05 or Phys.collide_at(np.x, np.y, np.z, 0.15, 0.3) != null
 		q.pos = np; (q.node as Node3D).position = np; (q.node as Node3D).rotation.x += dt * 12.0
 		if hit or np.y < -2.0:

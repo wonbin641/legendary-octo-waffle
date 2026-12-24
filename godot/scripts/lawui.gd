@@ -102,7 +102,7 @@ func _reward(r: String, head := "") -> Control:
 ## a gift's words for the screen in hand: a mouse's wheel or the two buttons a finger has for it (Main.zoom_buttons_for); the
 ## keys, the touch screen's own buttons or a pad's (id: whose words they are, a skill's own button being named for it: Hud.SKILL)
 func _turned(t: String, id := "") -> String:
-	if id == "wings": t = t.replace("Space 위로, C 아래로", "점프 버튼 위로, 내려가기 버튼 아래로" if ui.is_touch else ("%s 위로, %s 누르고 있기 아래로" % (["×", "○"] if ui.pad_ps else ["A", "B"]) if ui.pad else "Space 위로, C 아래로"))
+	if id == "wings": t = t.replace("C 키를", "내려가기 버튼을" if ui.is_touch else ("○ 버튼을" if ui.pad_ps else "B 버튼을") if ui.pad else "C 키를")
 	if ui.is_touch:
 		var b := str(Hud.SKILL[id][2]) + " 버튼으로" if Hud.SKILL.has(id) else ""
 		return t.replace("마우스 휠로", "+ - 버튼으로").replace("X 키로", "포탑 버튼으로").replace("V 키는", "근접 버튼은").replace("Q 키로", b).replace("B 키로", b)
@@ -212,8 +212,8 @@ static func gift_line(g: Dictionary) -> String:
 	var say := [str(g.name)]
 	if str(g.get("id", "")) == "wind": say.push_back("Q 키로 %d초 투명" % roundi(float(g.t)))
 	if str(g.get("id", "")) == "cry": say.push_back("B 키로 모든 아군 %d초 사기 · 공격 속도 +%d%%" % [roundi(float(g.t)), roundi((float(g.rate) - 1.0) * 100.0)])
-	if str(g.get("id", "")) == "whisper": say.push_back("Q 키로 투사체를 쏜 적에게 되돌리기 · " + Whisper.way_line())
-	if str(g.get("id", "")) == "wings": say.push_back("늘 날아다님 · Space 위로, C 아래로 · B 키로 끄고 켜기")
+	if str(g.get("id", "")) == "whisper": say.push_back(("Q 키로 %d초 동안 적의 투사체 멈추기 · " % roundi(float(g.stop_t)) if Whisper.way() == "stop" else "Q 키로 투사체를 쏜 적에게 되돌리기 · ") + Whisper.way_line())
+	if str(g.get("id", "")) == "wings": say.push_back(Wings.high() + " · 높은 곳에서 떨어지면 저절로 펴져 천천히 내려옴 · B 키로 끄고 켜기")
 	if g.has("steal"): say.push_back("%d m 안의 적에게서 체력 흡수 (가까울수록 많이, 최대 %d%%)" % [roundi(float(g.far)), roundi(float(g.steal) * 100.0)])
 	if g.has("speed"): say.push_back("이동 속도 +%d%%" % roundi((float(g.speed) - 1.0) * 100.0))
 	if g.has("dodge"): say.push_back("회피율 %d%%" % roundi(float(g.dodge) * 100.0))
@@ -258,7 +258,7 @@ func keys_line(into: Container) -> void:
 	if Law.has_active("wind"): say.push_back("바람걸음 · 투명 버튼 (끝나고 3분 뒤 다시)" if ui.is_touch else "바람걸음 Q (마우스를 끌어 둘러보는 창에서는 N) · 패드 십자 ↓")
 	if Law.has_active("cry"): say.push_back("전쟁의 포효 · 포효 버튼 (스테이지마다 한 번)" if ui.is_touch else "전쟁의 포효 B · 패드 십자 → (스테이지 5는 ↑)")
 	if Law.has_active("whisper"): say.push_back("악마의 속삭임 · 속삭임 버튼 (방식은 아래 설정에서)" if ui.is_touch else "악마의 속삭임 Q (마우스를 끌어 둘러보는 창에서는 N) · 방식 바꾸기 J · 패드 십자 ↓")
-	if Law.has_passive("wings"): say.push_back("악마의 날개 · 점프 버튼 위로 · 내려가기 버튼 아래로 · 날개 버튼 끄고 켜기" if ui.is_touch else "악마의 날개 Space 위로 C 아래로 · B 끄고 켜기 · 패드 %s 위로 %s 누르고 있기 아래로 십자 → (스테이지 5는 ↑) 끄고 켜기" % (["×", "○"] if ui.pad_ps else ["A", "B"]))
+	if Law.has_passive("wings"): say.push_back("악마의 날개 · %s · 내려가기 버튼 빨리 내려가기 · 날개 버튼 끄고 켜기" % Wings.high() if ui.is_touch else "악마의 날개 %s · C 누르고 있기 빨리 내려가기 · B 끄고 켜기 · 패드 %s 누르고 있기 빨리 내려가기 십자 → (스테이지 5는 ↑) 끄고 켜기" % [Wings.high(), "○" if ui.pad_ps else "B"])
 	if not say.is_empty(): into.add_child(ui.lbl("스테이지 1~5의 스킬 · " + " · ".join(say), ui.f_body, 13, Ui.INK, true))
 	if Law.has_active("tower"):
 		into.add_child(ui.lbl("거대 룬 포탑 · 게이지가 가득 차면 포탑 버튼 세우기 · 포탑 앞에서 근접 버튼 망치질" if ui.is_touch else

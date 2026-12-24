@@ -125,9 +125,9 @@ func _edge(w) -> float:
 func _skill_line() -> String:
 	for k: String in SKILL:   # (never more than one people's: Law)
 		var w = _skill(k)
-		if w != null and w.on and w.left > 0.0: return "%s %d초" % [SKILL[k][0], ceili(w.left)]
+		if w != null and w.on and w.left > 0.0: return "%s %d초" % [SKILL[k][0] if k != "whisper" else w.called(), ceili(w.left)]
 	return ""
-## 關係逆轉 ((다음 버전), Whisper): as it is said the four letters come down on the view one after another as a brush's, over the
+## 關係逆轉, or 時間停止 ((다음 버전), Whisper): as it is said the four letters come down on the view one after another as a brush's, over the
 ## crosshair in the view's upper third, stand, and go; under every piece of the glass. 움직임 줄이기: all four at once, only coming and going
 const SAID := {"each": 0.09, "down": 0.13, "stay": 1.05, "out": 0.4}
 var _said_y := 0.0; var _said_n := 0   # (where they stand: under the box at the top as it was when they were said; for which time of its use)
@@ -136,10 +136,11 @@ func _said(ci, s: Vector2) -> void:
 	if w == null or w.since > float(SAID.stay) + float(SAID.out): return
 	if _said_n != w.used or w.since < 0.02: _said_n = w.used; _said_y = maxf(maxf(s.y * 0.172, 92.0) if Store.is_toy(m.game.stage) else s.y * 0.076, top_y + 2.0)   # (the toy room: under its clock)
 	var t: float = w.since; var f: Font = WhisperArt.brush(); var fs := int(clampf(s.y * 0.14, 46.0, 160.0)); var step := fs * 1.06; var out := clampf(1.0 - (t - float(SAID.stay)) / float(SAID.out), 0.0, 1.0)
-	for i in WhisperArt.LETTERS.length():
+	var say: String = w.letters()
+	for i in say.length():
 		var u := clampf((t - (0.0 if calm() else i * float(SAID.each))) / float(SAID.down), 0.0, 1.0)
 		if u <= 0.0: continue
-		var k := 1.0 if calm() else 1.0 + 0.8 * pow(1.0 - u, 2.0); var a := u * out; var ch := WhisperArt.LETTERS[i]; var at := Vector2(s.x * 0.5 + (i - 1.5) * step, _said_y + fs * 0.5)
+		var k := 1.0 if calm() else 1.0 + 0.8 * pow(1.0 - u, 2.0); var a := u * out; var ch := say[i]; var at := Vector2(s.x * 0.5 + (i - 1.5) * step, _said_y + fs * 0.5)
 		ci.draw_set_transform(at, 0.0, Vector2(k, k)); var p := Vector2(-f.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x * 0.5, f.get_ascent(fs) - (f.get_ascent(fs) + f.get_descent(fs)) * 0.5)
 		ci.draw_string_outline(f, p, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, maxi(6, fs / 7), Color(0.12, 0.02, 0.24, 0.62 * a)); ci.draw_string(f, p, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.9, 0.78, 1.0, a))
 	ci.draw_set_transform(Vector2.ZERO)

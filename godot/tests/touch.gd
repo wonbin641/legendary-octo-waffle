@@ -734,9 +734,10 @@ func _forge_check() -> void:
 		names == [false, true] and clash.is_empty() and sizes[0] >= 44.0 and sizes[1] == "근접" and did.slice(0, 2) == [false, "거대 룬 포탑 · 게이지 64%"] and did.slice(2) == [true, 0.0, "망치", 1300.0] and turned, [names, clash, sizes, did, turned])
 	main.picture.scene_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; main.to_menu(); Store.save = keep; Store.persist(); main.apply_settings(); await _frames(2)
 
-## 악마의 날개 and 악마의 속삭임 ((다음 버전), the demon's, C-ㄷ-8; Wings, Whisper) by a finger: their two buttons and 내려가기, a finger's
-## size and clear of everything, in stage 1 and among stage 5's things to throw; held, jump carries you up and 내려가기 down; the
-## wings' button switches them off and on; the whisper's puts the ball up, and says how long it has yet
+## 악마의 날개 and 악마의 속삭임 ((다음 버전), the demon's, C-ㄷ-8, C-ㄷ-10; Wings, Whisper) by a finger: their two buttons, and 내려가기 while you are
+## in the air, a finger's size and clear of everything, in stage 1 and among stage 5's things to throw; a tap of jump throws you five
+## metres up, another there ten, 내려가기 held brings you down at once; the wings' button switches them off and on; the whisper's puts
+## the ball up, and says how long it has yet, or stops time
 func _demon_check() -> void:
 	var game_ := func(t: float) -> void:   # (so many seconds of the game's own time)
 		var t0: float = main.time
@@ -748,17 +749,20 @@ func _demon_check() -> void:
 		if st == 9: P.chute = false; en.wings.drop = false; P.pos = Vector3(0.0, 0.0, 20.0)
 		else: P.pos = Vector3(0.0, 0.0, 6.0)
 		for e in en.list: e.pos = Vector3(500.0, 0.0, 500.0); e.alert = false
-		P.vel = Vector3.ZERO; P.yaw = 0.0; P.pitch = 0.0; await game_.call(0.8); var b: Dictionary = main._touch_buttons(); clash.append_array(_apart(b))
-		for k: String in ["whisper", "wings", "down"]: names.push_back([b.has(k) and float(b[k][1]) * 2.0 >= 44.0, b[k][2] if b.has(k) else ""])
+		P.vel = Vector3.ZERO; P.yaw = 0.0; P.pitch = 0.0; await game_.call(0.8); var row := [P.grounded, main._touch_buttons().has("down")]; await _tap(main._touch_buttons().jump[0]); await game_.call(0.4); var b: Dictionary = main._touch_buttons(); clash.append_array(_apart(b))
+		for k: String in ["whisper", "wings", "down"]: row.append_array([b.has(k) and float(b[k][1]) * 2.0 >= 44.0, b[k][2] if b.has(k) else ""])
+		names.push_back(row); P.pos.y = 0.0; P.vel = Vector3.ZERO; await game_.call(0.4)
 	var high := func() -> float: return P.pos.y - Phys.ground_at(P.pos.x, P.pos.y, P.pos.z, Player.R)
 	var at := func(k: String) -> Vector2: return main._touch_buttons()[k][0]
-	did.push_back(absf(high.call() - 0.45) < 0.1); await _press(at.call("jump")); await game_.call(0.7); await _lift(at.call("jump")); await game_.call(0.5); var up: float = high.call(); did.push_back(up > 2.0)
-	await _press(at.call("down")); await game_.call(0.25); await _lift(at.call("down")); await game_.call(0.4); var low: float = high.call(); did.push_back(low < up - 0.6 and low > 0.3)
-	await _tap(at.call("wings")); await game_.call(1.2); did.append_array([en.wings.on, P.grounded, main._touch_buttons().has("down")]); await _tap(at.call("wings")); await game_.call(0.8); did.append_array([en.wings.on, P.wings, not P.grounded])
+	var lands := func() -> void: for i in 60: if not P.grounded: await game_.call(0.1)
+	var jump: Vector2 = at.call("jump"); await _tap(jump); await game_.call(0.55); var one: float = high.call(); await _tap(jump); await game_.call(0.6); var two: float = high.call(); did.append_array([one > 4.0 and one < 5.2, two > 8.0 and two < 10.8]); await game_.call(0.4); did.push_back(P.glide)
+	two = high.call(); await _press(at.call("down")); await game_.call(0.5); var low: float = high.call(); await _lift(at.call("down")); did.push_back(low < two - 1.8); await lands.call(); await game_.call(0.1); did.append_array([P.grounded, main._touch_buttons().has("down")])
+	await _tap(at.call("wings")); await game_.call(0.3); did.push_back(en.wings.on); await _tap(jump); await game_.call(0.25); did.push_back(high.call() > 0.4 and high.call() < 1.3); await game_.call(0.8); await _tap(at.call("wings")); await game_.call(0.3); did.append_array([en.wings.on, P.wings])
 	var w: Whisper = en.whisper; await _tap(at.call("whisper")); await game_.call(0.2); did.append_array([w.on, main.hudd.feed.any(func(f): return str(f[0]).begins_with("악마의 속삭임: 關係逆轉"))]); await _tap(at.call("whisper")); await game_.call(0.1); did.append_array([w.on, main.hudd.hint_text])
+	w.leave(); w.cd = 0.0; Whisper.pick("stop"); await _tap(at.call("whisper")); await game_.call(0.2); did.append_array([w.halts(), main.hudd.feed.any(func(f): return str(f[0]).begins_with("악마의 속삭임: 時間停止"))])
 	var yaw0: float = P.yaw; await _drag(Vector2(main.hud.size.x * 0.62, main.hud.size.y * 0.35), Vector2(90, 0)); await _frames(3); did.push_back(wrapf(P.yaw - yaw0, -PI, PI) < -0.05)
-	check("악마의 날개 and 악마의 속삭임 on the phone: once they are yours a button each, 날개 and 속삭임, and 내려가기 with them, a finger's size and clear of every other and the arrows, among stage 5's things to throw too; held, jump carries you up and 내려가기 down; the wings' button sets you on your feet, 내려가기 gone with it, and has you up again; the whisper's puts the ball up, and says how long it has yet; a finger drawn over the screen still turns the view",
-		names == [[true, "속삭임"], [true, "날개"], [true, "내려가기"], [true, "속삭임"], [true, "날개"], [true, "내려가기"]] and clash.is_empty() and did == [true, true, true, false, true, false, true, true, true, true, true, true, "악마의 속삭임 · 5초 남음", true], [names, clash, did, up, low])
+	check("악마의 날개 and 악마의 속삭임 on the phone: once they are yours a button each, 날개 and 속삭임, and 내려가기 with them while you are in the air, a finger's size and clear of every other and the arrows, among stage 5's things to throw too; a tap of jump throws you five metres up and another ten, then you come slowly down; 내려가기 held brings you down at once, gone again on the ground; the wings' button off, you jump as anybody, and on again; the whisper's puts the ball up, and says how long it has yet, or stops time; a finger drawn over the screen still turns the view",
+		names == [[true, false, true, "속삭임", true, "날개", true, "내려가기"], [true, false, true, "속삭임", true, "날개", true, "내려가기"]] and clash.is_empty() and did == [true, true, true, true, true, false, false, true, true, true, true, true, true, "악마의 속삭임 · 5초 남음", true, true, true], [names, clash, did, one, two, low])
 	main.picture.scene_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; main.to_menu(); Store.save = keep; Store.settings.wings = set0[0]; Store.settings.whisper = set0[1]; Store.persist(); main.apply_settings(); await _frames(2)
 
 ## 바람걸음 or 전쟁의 포효 ((다음 버전), the elf's and the orc's, each in a game of its own; WindWalk, WarCry) by a finger: a button for it

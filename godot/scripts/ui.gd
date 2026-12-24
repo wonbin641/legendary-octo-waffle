@@ -182,6 +182,7 @@ func layout() -> void:
 	_layout_maps(); _layout_ask(); _layout_cont()
 	if cur == "over" and ov.has("recs") and ov_most != _over_most(): _over_recs(false)   # (the screen turned or the window sized: as many of the records as it has room for, 1.93.0)
 	_layout_over(); _layout_hero(); law_ui.layout()
+	for q in rows3: if is_instance_valid(q): (q as BoxContainer).vertical = size.x < ROW3
 	for key in screens: _size_panel(screens[key])
 	_layout_menu(); _layout_title(); _place_note()
 	if shop_list != null and cur == "shop" and _shop_cols_drawn != shop_cols(): render_shop()   # (the window widened or narrowed past SHOP_WIDE: its rows one or two to a line again)
@@ -1956,17 +1957,20 @@ func _pal_row(into: VBoxContainer) -> void:
 	var how := "" if is_touch else (" · 싸우는 중에 " + (Pad.label(JOY_BUTTON_DPAD_LEFT, pad_ps) + "으로" if pad else "T 키로") + "도 바꿈")
 	into.add_child(lbl("협동: 곁에서 따라오며 나를 노리는 적만 쏩니다(내가 맞힌 적부터) · 자율: 혼자 다니며 눈에 띄는 적을 먼저 쏩니다" + how, f_body, 12, STEEL, true))
 
-## the demon's two ((다음 버전), the owner's, C-ㄷ-8: "두 방식 각각 토글식으로 만들어봐", "끌 수도 있고"): which of its two ways 악마의 속삭임 has,
-## and the wings out or in; among the settings once they are yours, in the pause menu of a fight they are there in
+## the demon's two ((다음 버전), the owner's, C-ㄷ-8, C-ㄷ-10: "두 방식 각각 토글식으로 만들어봐", "하나더 추가해봐", "끌 수도 있고"): which of its three
+## ways 악마의 속삭임 has, the one that is on told under them, and the wings out or in; among the settings once they are yours, in the pause menu
+## of a fight they are there in
 func _demon_rows(into: VBoxContainer) -> void:
 	var en: Enemies = game.enemies if in_stage and game != null else null; var w: Wings = en.wings if en != null else null
 	if en.whisper != null if en != null else Law.has_active("whisper"):
-		_two_row(into, "악마의 속삭임", Whisper.WAYS.keys().map(func(k): return [k, "%s · %s" % [Whisper.WAYS[k][0], str(Whisper.WAYS[k][1]).get_slice(" ", 0)]]), Whisper.way(), func(v) -> void: Whisper.pick(str(v)))
-		into.add_child(lbl(Whisper.note() + ("" if is_touch or pad else " · 싸우는 중에 J 키로도 바꿈"), f_body, 12, STEEL, true))
+		var how := "" if is_touch or pad else " · 싸우는 중에 J 키로도 바꿈"; var told := lbl(Whisper.note() + how, f_body, 12, STEEL, true); told.set_meta("whisper_note", true)
+		_two_row(into, "악마의 속삭임", Whisper.WAYS.keys().map(func(k): return [k, "%s · %s" % [Whisper.WAYS[k][0], str(Whisper.WAYS[k][1]).get_slice(" ", 0)]]), Whisper.way(), func(v) -> void: Whisper.pick(str(v)); told.text = Whisper.note() + how)
+		into.add_child(told)
 	if w != null if en != null else Law.has_passive("wings"):
 		_two_row(into, "악마의 날개", [[true, "켜기"], [false, "끄기"]], bool(Store.settings.get("wings", true)), func(v) -> void:
 			if w != null and w.on != bool(v): w.press()
 			else: Store.settings.wings = bool(v); Store.persist_settings())
+		into.add_child(lbl(Wings.high() + " · 높은 곳에서 떨어지면 저절로 펴져 천천히 내려옵니다", f_body, 12, STEEL, true))
 
 ## 시점 and 주인공 (1.95.0, the owner's: "3인칭으로도 바꿀수있게하고, 주인공 … 3d 모델도 남자,여자 2개"): two buttons each, the
 ## one that is on in the amber (_seg_look); in the settings, the pause menu and on the 주인공 screen (render_hero)
@@ -1986,9 +1990,13 @@ func set_hero(kd: String) -> void:
 	Store.settings.hero = kd; Store.persist_settings(); on_settings.call()
 	if hero_pic != null: hero_pic.choose(kd)
 
-## a row of two buttons under one name: `now` is on. Pressed, that one is
+const ROW3 := 480.0         # (three to choose from, 악마의 속삭임's ((다음 버전)): on a screen narrower than this, a phone held upright, they stand under its name)
+var rows3: Array = []
+## a row of two buttons, or three, beside one name: `now` is on. Pressed, that one is
 func _two_row(into: Container, name: String, items: Array, now, cb: Callable) -> Control:
-	var r := hbox(8); r.set_meta("two", name); into.add_child(r); var l := lbl(name, f_body, 14, INK); l.custom_minimum_size = Vector2(96, 0); r.add_child(l); var bs: Array = []
+	var r := hbox(8); r.set_meta("two", name); var l := lbl(name, f_body, 14, INK); l.custom_minimum_size = Vector2(96, 0); var bs: Array = []
+	if items.size() > 2: var line := BoxContainer.new(); line.add_theme_constant_override("separation", 8); line.vertical = size.x < ROW3; into.add_child(line); line.add_child(l); line.add_child(r); r.size_flags_horizontal = Control.SIZE_EXPAND_FILL; rows3 = rows3.filter(func(q): return is_instance_valid(q)); rows3.push_back(line)
+	else: into.add_child(r); r.add_child(l)
 	for it: Array in items:
 		var b := btn(str(it[1]), "ghost"); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.set_meta("is", it[0]); r.add_child(b); bs.push_back(b); _seg_look(b, it[0] == now)
 		b.pressed.connect(func() -> void:

@@ -1008,8 +1008,11 @@ func _launch_fist(team: String, i: int, to: Vector3, what: String) -> void:
 
 ## what is in the air: missiles on their arcs, fists out and back
 func _shots(dt: float) -> void:
+	var halt: Whisper = m.game.enemies.whisper if m.game.enemies.whisper != null and m.game.enemies.whisper.halts() else null
 	for i in range(flying.size() - 1, -1, -1):
-		var q: Dictionary = flying[i]; q.t = float(q.t) + dt; var n: Node3D = q.node
+		var q: Dictionary = flying[i]; var n: Node3D = q.node
+		if halt != null and str(q.team) == "them" and float(q.t) + dt >= 0.0 and str(q.get("what", "")) != "gate": q.t = maxf(0.0, float(q.t)); _hangs(q, halt, dt); continue   # (one that waited in its pod leaves it now, and goes no further than another)
+		q.t = float(q.t) + dt
 		if str(q.kind) == "missile":
 			if float(q.t) < 0.0: continue
 			n.visible = true
@@ -1038,6 +1041,14 @@ func _shots(dt: float) -> void:
 			if f3 >= 1.0:
 				if q.has("home") and phase == "play": hurt(str(q.team), "robot", float(FIST.dmg), hand.global_position)   # (sent back by 악마의 속삭임: it comes home as a blow, (다음 버전))
 				n.queue_free(); flying.remove_at(i); hand.visible = true; Snd.play("clank", 1.0, hand.global_position)
+
+## 시간정지 ((다음 버전), Whisper.still): one of theirs while it lasts; one just fired comes to rest before its pod or its wrist, and its way goes on from there
+func _hangs(q: Dictionary, w: Whisper, dt: float) -> void:
+	var n: Node3D = q.node; var fist := str(q.kind) == "fist"; var a: Vector3 = q.from; var b: Vector3 = q.to; n.visible = true
+	var v := (b - a) / float(FIST.out) if fist else (b - a) / float(q.dur) + Vector3(0.0, PI * float(q.h) / float(q.dur), 0.0)
+	var was := n.position; n.position = w.still(q, was, v, dt)
+	if n.position == was: return
+	q.from = a + n.position - was; var d := v.normalized(); n.look_at(n.position + d, Vector3.UP if absf(d.y) < 0.99 else Vector3.RIGHT); n.rotate_object_local(Vector3.RIGHT, PI / 2.0 if fist else -PI / 2.0)
 
 func _fist_hit(q: Dictionary) -> void:
 	var team := str(q.team); var at: Vector3 = q.to

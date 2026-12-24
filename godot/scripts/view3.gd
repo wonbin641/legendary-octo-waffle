@@ -275,6 +275,7 @@ func pick() -> void:
 	if use != up_now:
 		up_now = use; var c: Camera3D = cam if use else m.cam; m.vcam = c; m.enemies.vcam = c; c.make_current(); m.picture.follow = c
 		m.world.ao.cam.set_cull_mask_value(MoonShadow.CASTER, not use)   # (nor is a body left out of the picture in its occlusion)
+	if ends != null and ends.visible and (use or not st in ["playing", "paused", "ask"]): ends.visible = false; ends._set = false
 	if not use:
 		_show_hands(true)
 		if hero != null:
@@ -397,6 +398,7 @@ func _toy_left(T: Node3D, id: String, rl: float):
 # =====================================================================================================================
 ## the hero moved to where you are and what you do: after the weapon has been posed (Main._pose_gun)
 func body(dt: float) -> void:
+	_wing_ends(dt)
 	if not up_now or hero == null: return
 	var pl: Player = m.player; var g: Guns = m.guns; var h := hero; var st: String = m.state; var rm = m.game.rm
 	h.visible = rm == null
@@ -410,7 +412,7 @@ func body(dt: float) -> void:
 	h.vel = Vector3.ZERO if st != "playing" else Vector3(by.x, pl.vel.y, by.y) if pl.grounded and sp < 20.0 else pl.vel
 	h.ground = pl.grounded; h.sprint = pl.sprint_blend * (clampf(sp / maxf(1.0, pl.speed_xz), 0.0, 1.0) if pl.grounded else 1.0); h.ads = a; h.dip = pl.land_dip; h.stun = clampf(pl.stun_t, 0.0, 1.0)
 	var mt = pl.rider.m if pl.rider != null else null; var fallen_: bool = st in ["down", "cont", "gameover"] or pl.out
-	h.how = "down" if fallen_ else "ride" if mt != null else "held" if pl.held else "chute" if gliding() else "float" if (pl.zero_g or pl.chute or ((pl.jet_on or pl.wings) and not pl.grounded)) else "feet"
+	h.how = "down" if fallen_ else "ride" if mt != null else "held" if pl.held else "chute" if gliding() else "float" if (pl.zero_g or pl.chute or pl.glide or (pl.jet_on and not pl.grounded)) else "feet"
 	if mt != null:
 		h.saddle = pl.pos + Vector3(0, 0.79, 0); h.saddle_yaw = float(mt.yaw) + PI; h.saddle_w = float({"zebra": 0.27, "giraffe": 0.33, "elephant": 0.62}.get(mt.type, 0.35)); h.ground = true; h.irons.clear()
 		if mt.art != null: h.saddle = mt.art.rider(ZebraArt.SIT); h.irons.append_array([mt.art.rider(ZebraArt.STIRRUP), mt.art.rider(ZebraArt.STIRRUP * Vector3(-1, 1, 1))])   # (in its saddle, a foot in each stirrup)
@@ -427,10 +429,30 @@ func body(dt: float) -> void:
 	h.guard = lerpf(h.guard, 0.0 if g.none else 1.0, 1.0 - exp(-dt * 8.0))
 	h.jolt = Vector3(-g.kick_z * 0.35 - clampf(0.25 - pl.since_hurt, 0.0, 0.25) * 0.5, 0.0, 0.0)
 	var wg: Wings = m.enemies.wings; h.wear_wings(wg != null and (wg.on or wg.open > 0.0))   # (the demon's, (다음 버전))
-	if wg != null: h.wing_open = wg.open * (1.0 - 0.4 * a); h.wing_beat = wg.beat; h.wing_hole = 0.0 if fallen_ else lerpf(0.17, 0.32, a)   # (aiming: drawn in, and more of the picture's middle clear of them)
+	if wg != null: h.wing_open = wg.open * (1.0 - 0.4 * a); h.wing_beat = wg.beat; h.wing_calm = wg.calm; h.wing_hole = 0.0 if fallen_ else lerpf(0.17, 0.32, a)   # (aiming: drawn in, and more of the picture's middle clear of them)
 	h.step(dt)
 
 func world_room() -> bool: return m.world.toy != null
+
+## 악마의 날개 as you see your own out of your own eyes ((다음 버전), Wings.near): their ends come round to the two sides of the picture,
+## however wide it is: down past you in the beat that throws you up, and held there while they hold a fall; never in its middle, and
+## out of it as you aim. (Bigger than the hero's and further behind you, or you would see them edge on)
+const ENDS := {"size": 1.6, "at": Vector3(0.0, -0.22, 0.35), "beat": 0.7, "held": 0.8, "out": 1.3}   # (the longest finger's end: this share of the way out to the picture's side)
+var ends: WingArt = null
+var _ends_x := 1.3
+func _wing_ends(dt: float) -> void:
+	var wg: Wings = m.enemies.wings; var eye: Camera3D = m.cam
+	if wg == null or up_now or wg.near <= 0.0 and _ends_x > float(ENDS.out) - 0.02:
+		if ends != null: ends.visible = false; ends._set = false
+		_ends_x = float(ENDS.out); return
+	if ends == null:
+		ends = WingArt.new(); ends.name = "WingEnds"; ends.soft = 24.0; ends.layers = 1 << (Gfx.IN_HAND - 1); ends.mat.render_priority = Gfx.PRIO_HAND
+		ends.behind = (ENDS.at as Vector3).z / float(ENDS.size); ends.custom_aabb = AABB(Vector3(-1.8, -1.8, -1.8), Vector3(3.6, 3.6, 3.6)); add_child(ends)
+	var to := lerpf(float(ENDS.out), float(ENDS.beat) if wg.beats() else float(ENDS.held) if wg.calm > 0.0 else 1.12, wg.near) + 0.6 * aiming()
+	_ends_x = to if wg.beats() else lerpf(_ends_x, to, 1.0 - exp(-dt * 9.0))
+	ends.visible = true; ends.look(1.0, 0.42, world_room()); ends.across = tan(deg_to_rad(eye.fov) * 0.5) * m.hud.size.x / maxf(1.0, m.hud.size.y) * _ends_x
+	ends.pose(Transform3D(eye.global_basis, Vector3.ZERO), 1.0 if wg.beats() else wg.open, wg.beat, clampf(m.player.vel.y / 5.0, -1.0, 1.4), 0.0, dt, wg.calm)
+	ends.transform = Transform3D(ends.transform.basis * Basis.from_scale(Vector3.ONE * float(ENDS.size)), eye.global_position + eye.global_basis * (ENDS.at as Vector3))
 
 ## how near the camera is to the hero's head and chest
 func _near() -> float:

@@ -1265,7 +1265,7 @@ func ride_ok(e: Enemies.Foe) -> bool:
 ## what you could get onto right now: in reach, roughly in front of you; the closest to where you look wins
 func ride_find() -> Enemies.Foe:
 	if not world.style.get("ride", false) or game.ended or player.stun_t > 0.0 or player.toss_on or player.fear_t > 0.0 or player.jet_on: return null
-	if m == null and not player.grounded and not (player.wings and player.pos.y - Phys.ground_at(player.pos.x, player.pos.y, player.pos.z, Player.R) < 1.2): return null   # (on wings: from low over the ground)
+	if m == null and not player.grounded: return null
 	var fx_ := -sin(player.yaw); var fz := -cos(player.yaw); var from := m.R if m != null else Player.R
 	var best: Enemies.Foe = null; var bs := INF
 	for e in en.list:

@@ -1,16 +1,18 @@
 class_name WhisperArt
 extends Node3D
-## What 악마의 속삭임: 關係逆轉 looks like ((다음 버전), Whisper). In the demons' violet:
+## What 악마의 속삭임 looks like ((다음 버전), Whisper): 關係逆轉 its first two ways, 時間停止 its third. In the demons' violet:
 ## - the ball (way 1): a thin film all round you, faint threads of light flowing over it, bright only at its rim, so from inside
 ##   you see the fight through it; where a shot is turned a ripple runs out from the place; the four letters 關係逆轉 go round it at
 ##   your waist, over and over (from inside they read from inside), against the way the threads flow. It closes round you from the
 ##   floor up, and in its last seconds it thins and beats;
 ## - the wave (way 2): a shell of the same light that leaves you and passes through the whole map;
-## - what has been turned (either way): a violet streak behind each, and a glow about it, all of them one mesh (streaks).
+## - what has been turned (either way): a violet streak behind each, and a glow about it, all of them one mesh (streaks);
+## - what hangs while time stands still (way 3): round each a dial's thin ring, as much of it bright as there is time left, and the
+##   streak of the flight it was stopped in behind it (hang).
 ## Nothing is worked out here: Whisper says where everything is.
 
 const COL := Color("b04dff"); const PALE := Color("e2bdff")
-const LETTERS := "關係逆轉"
+const LETTERS := "關係逆轉"; const STILL := "時間停止"
 const RIPPLES := 8          # how many can be seen at once (the oldest goes)
 const RIPPLE_T := 0.55      # how long one takes
 const AT_WAIST := 0.02      # the letters' height over the ball's middle (a share of its radius)
@@ -21,6 +23,7 @@ const STREAKS := 480        # as many at most as are drawn
 var ball := MeshInstance3D.new(); var ball_m := ShaderMaterial.new(); var ring := Node3D.new(); var signs: Array[Label3D] = []
 var wave := MeshInstance3D.new(); var wave_m := ShaderMaterial.new(); var wave_t := -1.0
 var trails := MultiMeshInstance3D.new(); var rip := PackedVector4Array(); var rip_i := 0
+var dials := MultiMeshInstance3D.new(); var dial_m := ShaderMaterial.new()
 var turn := 0.0; var clock := 0.0; var inside := true
 
 func _init() -> void:
@@ -31,7 +34,9 @@ func _init() -> void:
 	wave_m.shader = _shader("wave", WAVE); wave.mesh = s; wave.material_override = wave_m
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = _ribbon(); mm.instance_count = STREAKS; mm.visible_instance_count = 0
 	trails.multimesh = mm; var tm := ShaderMaterial.new(); tm.shader = _shader("trail", TRAIL); trails.material_override = tm; trails.custom_aabb = AABB(Vector3(-400, -100, -400), Vector3(800, 400, 800))
-	for n: GeometryInstance3D in [ball, wave, trails]: n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.visible = false; add_child(n)
+	var md := MultiMesh.new(); md.transform_format = MultiMesh.TRANSFORM_3D; md.use_custom_data = true; md.mesh = _card(); md.instance_count = STREAKS; md.visible_instance_count = 0
+	dials.multimesh = md; dial_m.shader = _shader("dial", DIAL); dials.material_override = dial_m; dials.custom_aabb = trails.custom_aabb
+	for n: GeometryInstance3D in [ball, wave, trails, dials]: n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.visible = false; add_child(n)
 	add_child(ring); ring.visible = false
 	for i in LETTERS.length() * ROUNDS:
 		var l := Label3D.new(); l.text = LETTERS[i % LETTERS.length()]; l.font = brush(); l.font_size = 96; l.pixel_size = 0.0036; l.outline_size = 22; l.outline_modulate = Color(0.3, 0.04, 0.62); l.outline_render_priority = 1; l.shaded = false; l.double_sided = false; l.modulate = PALE; l.fixed_size = false
@@ -82,6 +87,23 @@ func streaks(list: Array) -> void:
 	for i in n:
 		var q: Array = list[i]; var a: Vector3 = q[0]; var b: Vector3 = q[1]
 		mm.set_instance_transform(i, Transform3D(Basis(b - a, Vector3(float(q[2]), 0, 0), Vector3(0, 0, 1)), a)); mm.set_instance_custom_data(i, Color(float(q[2]), float(q[3]), 0.0, 0.0))
+
+# ---------------- what hangs in the air ----------------
+const DIAL_R := 0.2         # a dial's half width (m; far off it is drawn wider, as the streaks)
+## how strongly each is drawn when there are n (hundreds of stars at once: fainter, or they are one white cloud)
+static func many(n: int) -> float: return clampf(sqrt(40.0 / maxf(n, 1.0)), 0.3, 1.0)
+## a dial round each of list ([where, ...]); rest: how much of the time is left (1 .. 0)
+func hang(list: Array, rest: float) -> void:
+	var mm := dials.multimesh; var n := mini(list.size(), STREAKS); dials.visible = n > 0; mm.visible_instance_count = n
+	if n == 0: return
+	dial_m.set_shader_parameter("rest", clampf(rest, 0.0, 1.0)); var k := Color(DIAL_R, many(n), 0.0, 0.0)
+	for i in n: mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, list[i][0])); mm.set_instance_custom_data(i, k)
+static var _sq: ArrayMesh = null
+static func _card() -> ArrayMesh:
+	if _sq == null:
+		var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(-1, -1, 0), Vector3(1, -1, 0), Vector3(-1, 1, 0), Vector3(1, 1, 0)]); arr[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 1, 3, 2])
+		_sq = ArrayMesh.new(); _sq.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return _sq
 
 ## a strip of two sides: x along the streak (0 the tail .. 1 the head, a little over for its glow), y across
 static var _rib: ArrayMesh = null
@@ -155,6 +177,23 @@ void fragment() {
 	float across = 1.0 - abs(u.y); float body = across * across; float along = pow(clamp(u.x, 0.0, 1.0), 1.6) * smoothstep(1.0, 0.9, u.x);
 	float a = min(bright * along * (0.85 * body + 0.7 * pow(across, 4.0)), 0.96); vec3 col = mix(vec3(0.42, 0.05, 0.95), vec3(0.97, 0.9, 1.0), pow(across, 4.0) * u.x * u.x);
 	if (a < 0.003) discard;
+$OUT
+}
+"""
+const DIAL := """
+uniform float rest = 1.0;   // how much of the time is left
+varying vec2 u; varying float bright;
+void vertex() {
+	vec3 p = MODEL_MATRIX[3].xyz; vec3 eye = INV_VIEW_MATRIX[3].xyz; float w = INSTANCE_CUSTOM.x * max(1.0, distance(p, eye) / 9.0);   // (its face to you)
+	u = VERTEX.xy; bright = INSTANCE_CUSTOM.y; POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(p + (INV_VIEW_MATRIX[0].xyz * VERTEX.x + INV_VIEW_MATRIX[1].xyz * VERTEX.y) * w, 1.0);
+}
+void fragment() {
+	float r = length(u); float soft = fwidth(u.x) * 1.4; float ring = 1.0 - smoothstep(0.045, 0.06 + soft, abs(r - 0.84));
+	float turn = atan(u.x, u.y) / 6.2831853; turn += turn < 0.0 ? 1.0 : 0.0; float lit = turn < rest ? 1.0 : 0.22;   // (from the top, clockwise)
+	vec2 way = vec2(sin(rest * 6.2831853), cos(rest * 6.2831853)); float along = dot(u, way); float off = abs(u.x * way.y - u.y * way.x);
+	float hand = step(0.0, along) * (1.0 - smoothstep(0.03, 0.045 + soft, off)) * (1.0 - smoothstep(0.6, 0.66, along)); float glow = 0.2 * smoothstep(1.0, 0.5, r);
+	float a = min(bright * (ring * lit * 0.95 + hand * 0.6 + glow), 0.95); vec3 col = mix(vec3(0.55, 0.2, 1.0), vec3(0.95, 0.86, 1.0), clamp(ring * lit + 0.6 * hand, 0.0, 1.0));
+	if (a < 0.004) discard;
 $OUT
 }
 """

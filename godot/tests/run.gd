@@ -270,8 +270,8 @@ func _hand_font(hand: Font) -> void:
 	WhisperArt.lettered(); var lines: Array = [load("res://fonts/ibmplexsanskr_IBMPlexSansKR-Regular.ttf"), load("res://fonts/ibmplexsanskr_IBMPlexSansKR-SemiBold.ttf"), hand]
 	for c: String in want:
 		for q: Font in small + lines: if not q.has_char(c.unicode_at(0)): lack.push_back([c, q.get_font_name()])
-	check("關係逆轉, and whatever other Hanja the scripts have: in both of the small fonts made for them, a printed one that the body's two and the hand fall back to in a line of text, and a brush's",
-		lack.is_empty() and WhisperArt.LETTERS == "關係逆轉" and WhisperArt.LETTERS.split("").size() == 4 and Array(WhisperArt.LETTERS.split("")).all(func(c: String) -> bool: return want.has(c)) and WhisperArt.brush() == small[1] and small.all(func(q: Font) -> bool: return not q.has_char("가".unicode_at(0))), [want.keys(), lack])
+	check("關係逆轉 and 時間停止 (C-ㄷ-10), and whatever other Hanja the scripts have: in both of the small fonts made for them, a printed one that the body's two and the hand fall back to in a line of text, and a brush's",
+		lack.is_empty() and WhisperArt.LETTERS == "關係逆轉" and WhisperArt.STILL == "時間停止" and WhisperArt.LETTERS.split("").size() == 4 and Array((WhisperArt.LETTERS + WhisperArt.STILL).split("")).all(func(c: String) -> bool: return want.has(c)) and WhisperArt.brush() == small[1] and small.all(func(q: Font) -> bool: return not q.has_char("가".unicode_at(0))), [want.keys(), lack])
 	check("the hand (Jua, cut down to the game's own letters by tools/make_toy_font.py) has every Korean letter the scripts use; what it has not (the middle dot) the body font draws",
 		missing.is_empty() and ff.has_char("가".unicode_at(0)) and not ff.has_char("·".unicode_at(0)) and (hand as FontFile).fallbacks.size() == 1, "".join(missing.keys()))
 
@@ -19395,7 +19395,7 @@ func _law() -> void:
 	_law_fields(gm); _law_deck(gm, en); _law_lone(gm, pl, w, cam); _law_party(gm, pl, w, cam); _law_gift(gm, pl, en, pr, cam); _law_scope(gm, pl, en, pr, w, cam); _law_near(gm, pl, en, cam); _law_lens(gm, pl, en, cam); await _law_screens(gm)
 	_law_ward(gm, pl, en, w, cam); _law_turret(gm, pl, en, pr, cam); _law_turret2(gm, pl, en, w, cam); _law_forge(gm, pl, en, cam)   # (1.102.0: the dwarf's reward, and his turret and hammer in stage 6)
 	_law_unseen(gm, pl, en, pr, w, cam); _law_thirst(gm, pl, en, pr, w, cam); _law_cry(gm, pl, en, pr, w, cam); _law_allies(gm, pl, en, pr, w, cam); _law_skills(gm, pl, en, w, cam); _law_fresh(gm, pl, en, pr, w, cam); _law_huge(gm, pl, en, pr, w, cam)   # (...the elf's skill, and what the orc leaves)
-	_law_wings(gm, pl, en, w, cam); _law_whisper(gm, pl, en, pr, w, cam); _law_whisper2(gm, pl, en, pr, w, cam)   # (...and the demon's two)
+	_law_wings(gm, pl, en, w, cam); _law_whisper(gm, pl, en, pr, w, cam); _law_whisper2(gm, pl, en, pr, w, cam); _law_whisper3(gm, pl, en, pr, w, cam); _law_whisper4(gm, pl, en, pr, w, cam)   # (...and the demon's two)
 	await _law_gone(gm, pl, en, pr, w, cam)
 	gm.begin(1)
 	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
@@ -19405,7 +19405,7 @@ func _law() -> void:
 ## turned back on their way, leaves nothing of the last in memory: neither the skill nor those it had to do with
 func _law_gone(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: Camera3D) -> void:
 	var left := {}; var many := []; var going := []
-	for q: Array in [["elf", 1, ""], ["dwarf", 1, ""], ["orc", 3, ""], ["demon", 1, "ball"], ["demon", 1, "all"], ["demon", 22, "ball"], ["demon", 9, "all"]]:
+	for q: Array in [["elf", 1, ""], ["dwarf", 1, ""], ["orc", 3, ""], ["demon", 1, "ball"], ["demon", 1, "all"], ["demon", 22, "ball"], ["demon", 9, "all"], ["demon", 1, "stop"], ["demon", 22, "stop"], ["demon", 9, "stop"]]:
 		Store.save = Store.save0(); Store.save.cleared = Array(Store.playable()); Store.fix_save(); Store.settings.god = false; Store.settings.toyMode = "sweep"; Store.settings.wings = true; Store.save.law = Law.fix({"race": q[0], "done": Law.stages()})
 		if q[2] != "": Whisper.pick(q[2])
 		gm.begin(q[1]); pl.chute = false; if q[1] == 9: pl.reset(0.0, 40.0, 0.0)
@@ -19416,7 +19416,7 @@ func _law_gone(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: Camer
 		for i in near.size(): pr.by = near[i]; pr.bullet(pl.pos + Vector3((i - 2.5) * 0.4, 1.2, -6.0), pl.pos + Vector3(0, 1.2, 0), 40.0, 3.0, 0.0); pr.by = null
 		_law_steps(gm, pl, en, pr, cam, 0.06)
 		if q[2] == "all": ok = it.press()
-		_law_steps(gm, pl, en, pr, cam, 0.08); going.push_back([ok, (it as Whisper).turned.size() if it is Whisper else 0]); var were := _whose(gm, en, w) + [["skill", weakref(it)]]
+		_law_steps(gm, pl, en, pr, cam, 0.08); going.push_back([ok, ((it as Whisper).turned.size() if q[2] != "stop" else (it as Whisper).theirs().size()) if it is Whisper else 0]); var were := _whose(gm, en, w) + [["skill", weakref(it)]]
 		if en.wings != null: were.push_back(["wings", weakref(en.wings)])
 		if en.wind != null: were.push_back(["ghost", weakref(en.wind.ghost)])
 		it = null; near = []; Store.save.law = Store.save0().law; gm.begin(1)
@@ -19425,7 +19425,7 @@ func _law_gone(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: Camer
 		for h: Array in were: if (h[1] as WeakRef).get_ref() != null: last[h[0]] = int(last.get(h[0], 0)) + 1
 		if not last.is_empty(): left["%s in %d %s" % q] = last
 		many.push_back(were.size())
-	check("a stage begun again in the middle of a skill stage 6 left you leaves nothing of it in memory (1.103.0's rule): not the skill, nor its turret or its walker's ghost, nor anybody whose shot was on its way to you or back to him", left.is_empty() and many.min() >= 5 and many[0] > 100 and going.all(func(g: Array) -> bool: return g[0]) and going.slice(3).all(func(g: Array) -> bool: return g[1] > 0), [left, many, going])
+	check("a stage begun again in the middle of a skill stage 6 left you leaves nothing of it in memory (1.103.0's rule): not the skill, nor its turret or its walker's ghost, nor anybody whose shot was on its way to you, or back to him, or hung in the air", left.is_empty() and many.min() >= 5 and many[0] > 100 and going.all(func(g: Array) -> bool: return g[0]) and going.slice(3).all(func(g: Array) -> bool: return g[1] > 0), [left, many, going])
 
 func _law_rules() -> void:
 	Store.save = Store.save0(); Store.fix_save(); Store.settings.realmRace = "orc"
@@ -20420,17 +20420,19 @@ func _law_skills(gm: Game, pl: Player, en: Enemies, w: World, cam: Camera3D) -> 
 	# ---- the demon's two (C-ㄷ-8): which of its ways the skill has, by it; the wings' switch as it stands; the four letters over the view as it is said, and gone
 	Store.save.law.won = ["demon"]; Store.settings.wings = true; Whisper.pick("ball"); gm.begin(1); pl.reset(LAW_AT.x, LAW_AT.z, 0.0); pl.pos = LAW_AT; pl.hp = 1000.0; var H := en.whisper; var two: Array = both.call(); var hush := []
 	var sees := func(touch: bool, since: float) -> int:   # (how many of the four letters stand in the view so long after)
-		var rc := DrawRec.new(); rc.size = Vector2(915, 412) if touch else Vector2(1280, 720); hm.look_mode = "touch" if touch else "lock"; H.since = since; hu.draw(rc); return Array(WhisperArt.LETTERS.split("")).filter(func(c: String) -> bool: return rc.texts.any(func(q): return q[0] == c and q[1] == WhisperArt.brush() and (q[3] as Color).a > 0.5)).size()
+		var rc := DrawRec.new(); rc.size = Vector2(915, 412) if touch else Vector2(1280, 720); hm.look_mode = "touch" if touch else "lock"; H.since = since; hu.draw(rc); return Array(H.letters().split("")).filter(func(c: String) -> bool: return rc.texts.any(func(q): return q[0] == c and q[1] == WhisperArt.brush() and (q[3] as Color).a > 0.5)).size()
 	var said := [sees.call(false, H.since)]; H.press(); H.left = 3.3
 	for since: float in [0.05, 0.2, 0.7, 2.0]: said.append_array([sees.call(false, since), sees.call(true, since)])
 	hm.calm_ui = true; said.append_array([sees.call(false, 0.14)]); hm.calm_ui = false; H.since = 0.7; two.append_array(both.call()); H.since = 9.0; two.append_array(both.call())
 	for i in 40: hu.update(1.0 / 60.0)
 	hush.push_back(hu.hush_a); H._end(); two.append_array(both.call())
 	for i in 40: hu.update(1.0 / 60.0)
-	hush.push_back(hu.hush_a); H.cd = 0.0; Whisper.pick("all"); en.wings.press(); two.append_array(both.call()); en.wings.press(); Whisper.pick("ball")
-	check("...and the demon's two: the skill with which of its ways it has now and by which key, how long it has yet while the ball is up, by the crosshair once the letters have left the place, then how long till it is back; the wings' switch as it stands; the four letters 關係逆轉 written over the view one after another as it is said and gone within two seconds (움직임 줄이기: all at once); on a phone the buttons say the rest",
-		two == ["악마의 속삭임 (방식 1) 준비 · Q!, 악마의 날개 켜짐 · B", "", "악마의 속삭임 (방식 1) 4초, 악마의 날개 켜짐 · B", "", "악마의 날개 켜짐 · B | 악마의 속삭임 4초", "", "악마의 속삭임 (방식 1) 40초, 악마의 날개 켜짐 · B", "", "악마의 속삭임 (방식 2) 준비 · Q!, 악마의 날개 꺼짐 · B", ""]
-		and hush == [1.0, 0.0] and said == [0, 0, 0, 2, 2, 4, 4, 0, 0, 4] and en.cry == null and en.wind == null, [two, hush, said])
+	hush.push_back(hu.hush_a); H.cd = 0.0; Whisper.pick("all"); en.wings.press(); two.append_array(both.call()); en.wings.press()
+	Whisper.pick("stop"); two.append_array(both.call()); H.press(); H.left = 3.3; said.append_array([H.letters(), sees.call(false, 0.7), sees.call(true, 0.7), sees.call(false, 2.0)]); H.since = 9.0; two.append_array(both.call()); H._end(); two.append_array(both.call()); H.cd = 0.0; Whisper.pick("ball")
+	check("...and the demon's two: the skill with which of its ways it has now and by which key, how long it has yet while the ball is up, by the crosshair once the letters have left the place, then how long till it is back; the wings' switch as it stands; the four letters 關係逆轉 written over the view one after another as it is said and gone within two seconds (움직임 줄이기: all at once), or 時間停止 for the third, which is called by its own name while it is on; on a phone the buttons say the rest",
+		two == ["악마의 속삭임 (방식 1) 준비 · Q!, 악마의 날개 켜짐 · B", "", "악마의 속삭임 (방식 1) 4초, 악마의 날개 켜짐 · B", "", "악마의 날개 켜짐 · B | 악마의 속삭임 4초", "", "악마의 속삭임 (방식 1) 40초, 악마의 날개 켜짐 · B", "", "악마의 속삭임 (방식 2) 준비 · Q!, 악마의 날개 꺼짐 · B", "",
+			"악마의 속삭임 (방식 3) 준비 · Q!, 악마의 날개 켜짐 · B", "", "악마의 날개 켜짐 · B | 시간정지 4초", "", "악마의 속삭임 (방식 3) 30초, 악마의 날개 켜짐 · B", ""]
+		and hush == [1.0, 0.0] and said == [0, 0, 0, 2, 2, 4, 4, 0, 0, 4, "時間停止", 4, 4, 0] and en.cry == null and en.wind == null, [two, hush, said])
 	# ---- a finger's: 투명, 포효, or 속삭임 and 날개, with everything else there may be
 	var M = load("res://scripts/main.gd"); var bad := []; var n_ := 0
 	for q: Array in [[Vector2(915, 412), [0.0, 0.0, 0.0, 0.0]], [Vector2(780, 360), [0.0, 0.0, 0.0, 0.0]], [Vector2(740, 320), [0.0, 0.0, 0.0, 0.0]], [Vector2(915, 572), [0.0, 0.0, 0.0, 0.0]], [Vector2(412, 915), [0.0, 0.0, 0.0, 0.0]], [Vector2(915, 412), [32.0, 0.0, 24.0, 0.0]], [Vector2(780, 360), [32.0, 0.0, 24.0, 0.0]], [Vector2(740, 320), [32.0, 0.0, 24.0, 0.0]]]:
@@ -20452,8 +20454,8 @@ func _law_skills(gm: Game, pl: Player, en: Enemies, w: World, cam: Camera3D) -> 
 					for k: String in b: if k != me and p.distance_to(b[k][0]) < r + float(b[k][1]) + 4.0: bad.push_back([q, more, me, k, p.distance_to(b[k][0]) - r - float(b[k][1])])
 					for k: String in rr: if p.clamp((rr[k] as Rect2).position, (rr[k] as Rect2).end).distance_to(p) < r: bad.push_back([q, more, me, k])
 					if hm.f_bold.get_string_size(str(b[me][2]), HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x > r * 1.6: bad.push_back([q, me, "its word"])
-	var heard := ["ww_on", "ww_off", "ww_ready", "wc_roar", "wc_end", "dr_sip", "dw_flap", "dw_flap__1", "dw_flap__2", "dw_open", "dw_fold", "wh_ball", "wh_beat", "wh_turn", "wh_turn__1", "wh_turn__2", "wh_all", "wh_end", "wh_ready"].map(func(k): var st = load("res://sounds/%s.wav" % k); return st is AudioStreamWAV and (st as AudioStreamWAV).get_length() > 0.2)
-	check("...a button of its own for a finger, 투명 or 포효, or the demon's 속삭임 and 날개: 50 across and more, at every size of phone and tablet, beside a camera hole, clear of everything else there may be, none of which moved for it; and the skills' nineteen sounds are there", bad.is_empty() and n_ == 96 and heard.size() == 19 and heard.all(func(q): return q), [bad.slice(0, 12), n_, heard])
+	var heard := ["ww_on", "ww_off", "ww_ready", "wc_roar", "wc_end", "dr_sip", "dw_flap", "dw_flap__1", "dw_flap__2", "dw_open", "dw_fold", "dw_leap", "wh_ball", "wh_beat", "wh_turn", "wh_turn__1", "wh_turn__2", "wh_all", "wh_end", "wh_ready", "wh_stop", "wh_tick", "wh_go"].map(func(k): var st = load("res://sounds/%s.wav" % k); return st is AudioStreamWAV and (st as AudioStreamWAV).get_length() > 0.2)
+	check("...a button of its own for a finger, 투명 or 포효, or the demon's 속삭임 and 날개: 50 across and more, at every size of phone and tablet, beside a camera hole, clear of everything else there may be, none of which moved for it; and the skills' twenty-three sounds are there", bad.is_empty() and n_ == 96 and heard.size() == 23 and heard.all(func(q): return q), [bad.slice(0, 12), n_, heard])
 	Store.save.law.won = []; gm.begin(1)
 
 ## the three skills against 1.102.0's new foes ((다음 버전), C-ㄷ-6): the horde at 2-1's wall, 응애's laser rifle, and the heads, eyes and pistols of
@@ -20646,8 +20648,9 @@ func _law_huge(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: Camer
 		hold["none"].slice(0, 5) == [true, true, 0.6, true, true] and hold["none"][6] and hold["none"][7] and hold["ward"].slice(0, 5) == [true, true, 1.0, true, true] and hold["cry"] == [true, false, 1.0, true, false, 1.0, true, false, 1.0], hold)
 	Store.save.law.won = []; gm.begin(1)
 
-## 악마의 날개, what the demon's run leaves the 주인공 to have always ((다음 버전), C-ㄷ-8; the owner's: "악마는 패시브 스킬은 상시 날아다니는거야. 끌
-## 수도 있고"; Wings, Player._wing_want)
+## 악마의 날개, what the demon's run leaves the 주인공 to have always ((다음 버전), the owner's, C-ㄷ-10: "패시브 스킬이고 점프하면 기존보다 몇배의 높이로 점프한다.한4~5m정도.
+## 그리고 이단점프가 가능하다. 이단점프하면 10m는 올라가겠지. 높은곳에서 떨어져도 자동으로 날개가 펴져서 서서히 내려온다"; and C-ㄷ-8's "끌 수도 있고"; Wings,
+## Player._leap and ._spreads)
 func _law_wings(gm: Game, pl: Player, en: Enemies, w: World, cam: Camera3D) -> void:
 	Store.save = Store.save0(); Store.save.cleared = Array(Store.playable()); Store.fix_save(); Store.settings.god = false; Store.settings.realmMode = "solo"; Store.settings.toyMode = "sweep"; Store.settings.wings = true; var dt := 1.0 / 60.0; var AT := LAW_AT; Law.swear("orc")
 	pl.move_mul = 1.0; pl.ads_slow = 1.0; pl.slow_mul = 1.0; pl.carry_mul = 1.0   # (your own pace: not the last gun's of the checks before)
@@ -20657,67 +20660,94 @@ func _law_wings(gm: Game, pl: Player, en: Enemies, w: World, cam: Camera3D) -> v
 	for s: int in some: gm.begin(s); have.push_back(en.wings != null and en.wings.on)
 	gm.begin(10); have.push_back(en.wings == null and not pl.wings)
 	var fed := []; gm.feed = func(t: String, _n = 0, _b = false) -> void: fed.push_back(t)
-	var start := func(s := 1, at := AT) -> void: gm.begin(s); pl.reset(at.x, at.z, 0.0); pl.pos = at; pl.hp = 1000.0; fed.clear(); Snd.touch = false
-	var fly := func(secs: float, up := false, down := false, ahead := 0.0) -> void:
-		pl.in_up = up; pl.in_down = down; pl.in_f = ahead
-		for i in roundi(secs / dt): pl.update(dt, cam, 0.0); en.wings.update(dt)
-		pl.in_up = false; pl.in_down = false; pl.in_f = 0.0
+	var start := func(s := 1, at := AT) -> void: gm.begin(s); pl.reset(at.x, at.z, 0.0); pl.pos = at; pl.hp = 1000.0; fed.clear(); Snd.touch = false; en.wings._out()
 	var over := func() -> float: return snappedf(pl.pos.y - Phys.ground_at(pl.pos.x, pl.pos.y, pl.pos.z, Player.R), 0.01)
-	# ---- from the first moment, and with nothing held: just over the floor; up, there it stays; down, to your feet and walking; up again
-	start.call(); var W := en.wings; fly.call(2.0); var hover := [pl.wings, pl.grounded, over.call(), W.open, fed.duplicate()]
-	Snd.keep_log = true; Snd.played.clear(); fly.call(1.0, true); var rose: float = over.call(); fly.call(4.0); var stays: float = over.call(); var beats := Snd.played.count("dw_flap"); Snd.keep_log = false
-	var go := func(secs: float) -> float: var a := pl.pos; fly.call(secs, false, false, 1.0); return snappedf(Vector2(pl.pos.x - a.x, pl.pos.z - a.z).length() / secs, 0.1)
-	fly.call(0.6, false, false, 1.0); var air_v: float = go.call(0.5); fly.call(0.6); pl.pos = AT + Vector3(0, 3.0, 0); pl.vel = Vector3.ZERO; fly.call(3.0, false, true); var foot := [over.call(), pl.grounded, pl.perch]; fly.call(0.6, false, false, 1.0); foot.append_array([go.call(0.5), pl.grounded]); fly.call(0.4); foot.push_back(W.open); fly.call(0.4, true); fly.call(1.5); foot.append_array([pl.perch, over.call() > 0.4])
-	pl.pos.y = 29.0; fly.call(3.0, true); var top := pl.pos.y; var g := gm.guns; g.reset(["rifle"]); g.cur = "rifle"; var sp := [g.current_spread()]; pl.wings = false; pl.grounded = true; sp.push_back(g.current_spread()); pl.grounded = false; sp.push_back(g.current_spread()); fly.call(0.1)
-	check("악마의 날개, once the demon's run is won: in stages 1 to 5 you fly from the first moment (not in 6, nor without it), and are told how; nothing held, half a metre over the floor; jump carries you up, five metres a second, and there you stay, beating softly; 내려가기 down again, onto your feet, walking, the wings folded, until you rise again; as fast through the air as on foot, no higher than thirty metres, your aim as steady as on the ground",
-		have.all(func(q): return q) and have.size() == 17 and hover.slice(0, 2) == [true, false] and absf(hover[2] - 0.45) < 0.03 and hover.slice(3) == [1.0, ["악마의 날개 켜짐 · Space 위로 · C 아래로"]] and rose > 4.0 and rose < 5.5 and absf(stays - rose) < 1.0 and beats >= 4 and beats <= 8 and absf(air_v - 5.4) < 0.3
-		and foot[0] == 0.0 and foot[1] and foot[2] and absf(foot[3] - 5.4) < 0.2 and foot[4] and foot[5] == 0.0 and not foot[6] and foot[7] and top <= 30.2 and top > 29.5 and sp[0] == sp[1] and sp[2] > sp[1], [have, hover, rose, stays, beats, air_v, foot, top, sp])
-	# ---- the switch: off, and you fall and walk as anybody; so it stays, the next stage too; on again
-	start.call(); W = en.wings; fly.call(1.0, true); fed.clear(); var sw := [W.press(), W.on, Store.settings.wings]; fly.call(2.0); sw.append_array([over.call(), pl.grounded, pl.wings, W.says(), fed.duplicate()]); pl.jump_buf = 0.1; fly.call(0.2); sw.push_back(pl.vel.y < 0.0 or over.call() > 0.3); fly.call(1.0); sw.push_back(over.call())
-	start.call(); fly.call(1.0); sw.append_array([en.wings.on, pl.wings, over.call(), fed.duplicate()]); fed.clear(); en.wings.press(); fly.call(1.5); sw.append_array([pl.wings, over.call(), Store.settings.wings, fed.duplicate()])
-	check("...and to be switched off (\"끌 수도 있고\"): down you fall and are on your feet as anybody, jumping and all; off it stays in the next stage, which says so and how to have it on again; and on again, up you are",
-		sw.slice(0, 7) == [true, false, false, 0.0, true, false, "꺼짐"] and str(sw[7]).contains("악마의 날개 꺼짐 · B 키로 다시 켜기") and sw[8] and sw[9] == 0.0 and sw.slice(10, 13) == [false, false, 0.0] and str(sw[13]).contains("악마의 날개 꺼짐") and sw[14] and absf(sw[15] - 0.45) < 0.03 and sw[16] and str(sw[17]).contains("악마의 날개 켜짐"), sw)
+	# (so many seconds: jump pressed at those moments, 내려가기 held, W; what `each` sees after each step; at another frame rate)
+	var go := func(secs: float, jumps := [], down := false, ahead := 0.0, each := Callable(), step := 1.0 / 60.0) -> void:
+		pl.in_down = down; pl.in_f = ahead
+		for i in roundi(secs / step):
+			for t: float in jumps: if roundi(t / step) == i: pl.jump_buf = 0.15
+			pl.update(step, cam, 0.0); en.wings.update(step)
+			if each.is_valid(): each.call()
+		pl.in_down = false; pl.in_f = 0.0
+	# ---- on your feet till you jump; how high one goes, and two, at any frame rate; a third press does nothing more
+	start.call(); var W := en.wings; go.call(1.0); var stands := [pl.wings, pl.grounded, over.call(), W.open, fed.duplicate()]; var highs := []; var top := [0.0]; var up_ := func() -> void: top[0] = maxf(top[0], pl.pos.y - AT.y)
+	for fps: float in [30.0, 60.0, 144.0]:
+		for q: Array in [[0.1], [0.1, 0.825], [0.1, 0.62], [0.1, 1.05], [0.1, 0.825, 1.3, 1.6]]: start.call(); top[0] = 0.0; go.call(3.0, q, false, 0.0, up_, 1.0 / fps); highs.push_back(snappedf(top[0], 0.01))
+	Snd.keep_log = true; Snd.played.clear(); start.call(); go.call(0.1); var l0 := pl.leaps; go.call(1.2, [0.0, 0.7]); var beats := [pl.leaps - l0, Snd.played.count("dw_leap"), Snd.played.count("dw_open")]; go.call(5.2); beats.append_array([Snd.played.count("dw_open"), Snd.played.count("dw_flap"), pl.grounded]); Snd.keep_log = false
+	Store.settings.wings = false; start.call(); top[0] = 0.0; go.call(1.5, [0.1, 0.5], false, 0.0, up_); var foot: float = snappedf(top[0], 0.01); Store.settings.wings = true
+	check("악마의 날개, once the demon's run is won ((다음 버전), C-ㄷ-10): in stages 1 to 5 (not in 6, nor without it), and you are told how: you stand and walk as anybody, a jump takes you five metres up (on foot 1.1), one more in the air to ten and over, struck a fifth of a second before the top or after it as well, at any frame rate; a third press takes you no further; each is one great beat with its sound",
+		have.all(func(q): return q) and have.size() == 17 and stands == [true, true, 0.0, 0.0, ["악마의 날개 켜짐 · 점프 5 m · 공중에서 한 번 더 10 m · C 빨리 내려가기"]]
+		and range(15).all(func(n): return absf(highs[n] - 5.0) < 0.05 if n % 5 == 0 else highs[n] >= 10.0 and highs[n] <= 10.6) and [4, 9, 14].all(func(n): return absf(highs[n] - highs[n - 3]) < 0.02) and absf(foot - 1.09) < 0.05 and beats.slice(0, 4) == [2, 2, 0, 1] and beats[4] >= 1 and beats[4] <= 3 and beats[5], [have, stands, highs, foot, beats])
+	# ---- the fall: from high they open by themselves and let you down; from under two metres they do not; 내려가기 held shuts them, let go of they brake; steered as on foot, the aim as steady
+	var falls := {}; for q: Array in [["5", 0.0, [0.0], 0.0], ["10", 0.0, [0.0, 0.725], 0.0], ["30", 30.0, [], 0.0], ["2.5", 2.5, [], 0.0], ["1.6", 1.6, [], 0.0], ["held", 30.0, [], 9.0], ["late", 30.0, [], 0.8]]:
+		start.call(); if q[1] > 0.0: pl.pos.y = AT.y + q[1]; pl.grounded = false
+		var saw := [0.0, 0.0, 0.0]; var watch := func() -> void: saw[0] = minf(saw[0], pl.vel.y); saw[1] += dt * float(pl.glide); saw[2] += dt * float(not pl.grounded)
+		if q[3] > 0.0: go.call(q[3], [], true, 0.0, watch); go.call(0.7, [], false, 0.0, watch); saw.push_back(pl.vel.y)
+		go.call(13.0, q[2], false, 0.0, watch); falls[q[0]] = saw.map(func(v): return snappedf(v, 0.01)) + [pl.grounded, W.open]
+	start.call(); pl.pos.y = AT.y + 20.0; pl.grounded = false; go.call(1.0, [], false, 1.0); var a0 := pl.pos; go.call(1.0, [], false, 1.0); var air_v := snappedf(Vector2(pl.pos.x - a0.x, pl.pos.z - a0.z).length(), 0.1); var g := gm.guns; g.reset(["rifle"]); g.cur = "rifle"; pl.speed_xz = 0.0
+	var sp := [pl.glide, g.current_spread()]; pl.glide = false; sp.push_back(g.current_spread()); pl.grounded = true; sp.push_back(g.current_spread()); pl.grounded = false
+	check("...falling from high the wings open by themselves and let you slowly down, two and a half metres a second and never faster (from thirty metres, from a jump's top, from ten; under two metres they stay shut), till you stand; 내려가기 held they are shut and you drop as anybody, let go of they catch you; steered through the air as fast as on foot, your aim as steady as standing",
+		["5", "10", "30", "2.5"].all(func(k): return absf(falls[k][0] + 2.5) < 0.02) and absf(falls["30"][2] - 12.0) < 0.2 and absf(falls["5"][1] - 2.0) < 0.15 and absf(falls["10"][1] - 4.2) < 0.25 and falls["2.5"][1] > 0.8 and falls["1.6"][1] == 0.0 and falls["1.6"][0] < -7.0 and falls["held"][0] < -30.0 and falls["held"][1] == 0.0
+		and falls["late"][0] < -14.5 and absf(falls["late"][3] + 2.5) < 0.15 and falls["late"][1] > 8.0 and falls.values().all(func(q): return q[-2] and q[-1] == 0.0) and absf(air_v - 5.4) < 0.15 and sp[0] and sp[1] == sp[3] and sp[2] > sp[3], [falls, air_v, sp])
+	# ---- the switch: off, a jump and a fall are anybody's; so it stays, the next stage too; on again in the middle of a fall, they catch you
+	start.call(); W = en.wings; fed.clear(); var sw := [W.press(), W.on, Store.settings.wings, W.says(), fed.duplicate()]; top[0] = 0.0; go.call(1.4, [0.0, 0.4], false, 0.0, up_); sw.push_back(snappedf(top[0], 0.1)); pl.pos.y = AT.y + 12.0; pl.grounded = false; go.call(0.8); sw.append_array([pl.vel.y < -14.0, pl.glide])
+	start.call(); go.call(0.1); sw.append_array([en.wings.on, pl.wings, fed.duplicate()]); fed.clear(); pl.pos.y = AT.y + 12.0; pl.grounded = false; go.call(0.5); en.wings.press(); go.call(0.7); sw.append_array([pl.glide, absf(pl.vel.y + 2.5) < 0.15, Store.settings.wings, fed.duplicate()])
+	check("...and to be switched off (\"끌 수도 있고\"): you jump and fall as anybody; off it stays in the next stage, which says so and how to have it on again; and on again in the middle of a fall, they catch you",
+		sw.slice(0, 4) == [true, false, false, "꺼짐"] and str(sw[4]).contains("악마의 날개 꺼짐 · B 키로 다시 켜기") and sw.slice(5, 10) == [1.1, true, false, false, false] and str(sw[10]).contains("악마의 날개 꺼짐") and sw.slice(11, 14) == [true, true, true] and str(sw[14]).contains("악마의 날개 켜짐"), sw)
 	# ---- folded by themselves: held, thrown, fallen, with a beast under you; nobody's switch then. Fallen in the air you come down; won, too
-	start.call(); W = en.wings; fly.call(1.0, true); var shut := []
+	start.call(); W = en.wings; pl.pos.y = AT.y + 8.0; pl.grounded = false; go.call(0.3); var shut := []
 	for k: String in ["held", "toss_on", "out", "chute", "hp"]:
 		var was = pl.get(k); pl.set(k, 0.0 if k == "hp" else true); shut.push_back(W.can()); pl.set(k, was)
-	en.animals.m = en.list[0]; shut.push_back(W.can()); en.animals.m = null; shut.push_back(W.can()); pl.hp = 0.0; shut.push_back(W.press()); var high: float = over.call()
+	en.animals.m = en.list[0]; shut.push_back(W.can()); en.animals.m = null; shut.push_back(W.can()); pl.hp = 0.0; shut.push_back(W.press()); var high: float = over.call(); shut.push_back(pl.glide)
 	for i in 150: W.falls(dt)
-	shut.append_array([high > 3.0, over.call(), pl.wings]); pl.hp = 500.0; fly.call(1.5); shut.append_array([pl.wings, over.call()]); fly.call(1.0, true); gm.ended = true; gm.result = "clear"; fly.call(2.5); shut.append_array([over.call(), pl.wings]); gm.ended = false; gm.result = ""; gm.begin(1); shut.append_array([pl.home, pl.perch])
-	check("...they fold by themselves while something holds you, throws you or carries you, under a parachute and once you have fallen: shot out of the air you come down to the ground, and up again with a coin you fly; the stage won, they set you down on the ground, where the way out finds you", shut.slice(0, 12) == [false, false, false, false, false, false, true, false, true, 0.0, false, true] and absf(shut[12] - 0.45) < 0.03 and shut.slice(13) == [0.0, true, false, false], shut)
-	# ---- a way through that is too low for you as you fly at it: under it, by themselves. A step up: over it
-	start.call(); fly.call(1.0); var z := AT.z - 5.0; var lintel := Phys.add_collider(AT.x - 6.0, 2.05, z - 0.4, AT.x + 6.0, 6.0, z); fly.call(2.0, false, false, 1.0); var through := [pl.pos.z < z - 1.0]; Phys.colliders.erase(lintel)
-	for c in Phys.cells: c.erase(lintel)
-	start.call(); var step_ := Phys.add_collider(AT.x - 6.0, 0.0, z - 3.0, AT.x + 6.0, 0.8, z); fly.call(1.0); fly.call(1.2, false, false, 1.0); fly.call(0.8); through.append_array([pl.pos.z < z - 0.3, snappedf(pl.pos.y, 0.1)]); Phys.colliders.erase(step_)
-	for c in Phys.cells: c.erase(step_)
-	# ---- stage 5: down on them where a parachute would let you down, flying once the floor is near, or at a press of jump; switched off, the parachute. 4-3 without gravity: every way at will
-	start.call(9, Vector3(0, 0, 56.0)); gm.begin(9); W = en.wings; var y0 := pl.pos.y; fly.call(1.0); var glide := [pl.chute, W.drop, snappedf(pl.vel.y, 0.1), W.open > 0.9]; for i in 1500: if W.drop: fly.call(dt)
-	fly.call(2.0); glide.append_array([pl.chute, y0 > 20.0, over.call(), pl.wings]); gm.begin(9); W = en.wings; fly.call(0.5); fly.call(0.2, true); glide.append_array([W.drop, pl.chute, pl.wings]); Store.settings.wings = false; gm.begin(9); fly.call(0.5); glide.append_array([pl.chute, pl.wings, en.wings.drop]); Store.settings.wings = true
-	start.call(15, Vector3(50.0, 0.0, -110.0)); pl.pos.y = 6.0; pl.zero_g = true; pl.pitch = 0.0; fly.call(1.5); var float_ := [snappedf(pl.vel.length(), 0.1)]; fly.call(0.8, true); float_.push_back(pl.vel.y > 2.0); fly.call(2.5); float_.push_back(pl.vel.length() < 0.4); fly.call(0.8, false, false, 1.0); float_.push_back(Vector2(pl.vel.x, pl.vel.z).length() > 2.0); pl.zero_g = false
-	check("...a way too low for you as you fly at it is flown under, a step too high for your feet (0.8 m) flown over; into stage 5's room you come down gliding on them, no faster than by the parachute, and fly once the floor is near or at a press of jump (switched off, it is the parachute); without gravity (4-3) they take you every way you like and hold you still",
-		through.slice(0, 2) == [true, true] and absf(through[2] - 1.25) < 0.08 and glide.slice(0, 6) == [true, true, -7.0, true, false, true] and glide[6] > 0.4 and glide[6] < 1.6 and glide.slice(7) == [true, false, false, true, true, false, false] and float_ == [0.0, true, true, true], [through, glide, float_])
-	# ---- a head against a ceiling: held up against the ship's and steered about, on the wings, by the jetpack and without gravity. (The rounding put your head
+	shut.append_array([high > 6.0, over.call(), pl.wings]); pl.hp = 500.0; go.call(0.2); shut.push_back(pl.wings); pl.pos.y = AT.y + 9.0; pl.grounded = false; go.call(0.2); gm.ended = true; gm.result = "clear"; go.call(2.2); shut.append_array([over.call(), pl.wings]); gm.ended = false; gm.result = ""; gm.begin(1); shut.push_back(pl.home)
+	check("...they fold by themselves while something holds you, throws you or carries you, under a parachute and once you have fallen: shot out of the air you come down to the ground, and up again with a coin they are yours; the stage won, they set you down at once, gliding only the last of it, where the way out finds you",
+		shut == [false, false, false, false, false, false, true, false, true, true, 0.0, false, true, 0.0, true, false], shut)
+	# ---- the jetpack with them: both jumps first, then two presses more; without them two presses as ever. Without gravity (4-3): a harder kick off what you touch, and one beat in the middle of the air
+	var jets := []
+	for on: bool in [true, false]:
+		Store.save.items.jet = 1; Store.settings.wings = on; start.call(); go.call(0.1); var lit := []
+		for t: float in [0.0, 0.2, 0.4, 0.6]: pl.jump_buf = 0.15; pl.jet_tap(100.0 + t); go.call(0.2); lit.push_back(pl.jet_on)
+		jets.push_back(lit); pl.jet_on = false; Snd.jet(0.0)
+	Store.save.items.jet = 0; Store.settings.wings = true
+	gm.begin(15); pl.reset(50.0, -110.0, 0.0); pl.pos = Vector3(50.0, 8.0, -110.0); pl.zero_g = true; pl.grounded = false; pl.pitch = 0.0; go.call(0.1); var float_ := []
+	var shove := func(touch: bool) -> float: pl.vel = Vector3.ZERO; pl.touch_t = 0.1 if touch else 9.0; pl.touch_n = Vector3(0, 0, 1); pl.jump_buf = 0.15; go.call(dt); return snappedf(pl.vel.length(), 0.1)
+	pl.air_n = 0; float_.push_back(shove.call(false)); float_.push_back(shove.call(false)); float_.push_back(shove.call(true)); pl.air_n = 1; pl.touch_t = 0.0; go.call(dt * 2.0); pl.touch_t = 9.0; float_.push_back(shove.call(false)); float_.push_back(pl.glide)
+	en.wings.press(); go.call(dt); pl.air_n = 0; float_.push_back(shove.call(false)); float_.push_back(shove.call(true)); en.wings.press(); pl.zero_g = false
+	check("...with the jetpack bought, the first two presses are the wings' and two more light it (switched off, two, as ever); without gravity (4-3) they do not fly you about: a kick off what you touch is twice as hard with them, and once in the middle of the air a beat sends you the way you look, until you touch something again",
+		jets == [[false, false, false, true], [false, true, true, true]] and absf(float_[0] - 10.4) < 0.3 and float_[1] == 0.0 and absf(float_[2] - 10.4) < 0.3 and absf(float_[3] - 10.4) < 0.3 and not float_[4] and float_[5] == 0.0 and absf(float_[6] - 5.0) < 0.2, [jets, float_])
+	# ---- stage 5: down on them where a parachute would let you down, as fast, caught once the floor is near, or at a press of jump; switched off, the parachute
+	gm.begin(9); W = en.wings; var y0 := pl.pos.y; go.call(1.0); var glide := [pl.chute, W.drop, snappedf(pl.vel.y, 0.1), W.open > 0.9]; for i in 1500: if W.drop: go.call(dt)
+	glide.append_array([pl.chute, y0 > 20.0, absf(over.call() - Wings.FLOOR) < 0.2]); go.call(0.5); glide.append_array([pl.glide, absf(pl.vel.y + 2.5) < 0.2]); go.call(1.0); glide.push_back(pl.grounded)
+	gm.begin(9); W = en.wings; go.call(0.5); var y1 := pl.pos.y; pl.in_up = true; go.call(0.05, [0.0]); pl.in_up = false; go.call(0.6); glide.append_array([W.drop, pl.chute, pl.wings, pl.pos.y > y1 + 3.0]); Store.settings.wings = false; gm.begin(9); go.call(0.5); glide.append_array([pl.chute, pl.wings, en.wings.drop]); Store.settings.wings = true
+	check("...into stage 5's room you come down on them, no faster than by the parachute, and are caught once the floor is near; a press of jump ends that and beats you up again (switched off, it is the parachute)", glide == [true, true, -7.0, true, false, true, true, true, true, true, false, false, true, true, true, false, false], glide)
+	# ---- a head against a ceiling: leaping up against the ship's and steered about, on the wings, by the jetpack and without gravity. (The rounding put your head
 	# just inside the ceiling's box, and the next step threw you out through the walls, over the ship's roof; the jetpack did it too, in the released 1.103.0)
 	var roofs := []; var turns := RandomNumberGenerator.new(); turns.seed = 9
 	for q: Array in [[4, "wings"], [4, "jet"], [15, "wings"], [15, "jet"], [15, "float"]]:
 		gm.begin(q[0]); var from := pl.pos if q[0] == 4 else Vector3(71.5, 8.0, -65.0); var leap := 0.0; var head := 0.0; var by_jet: bool = q[1] == "jet"
 		for i in 1200:
-			if i % 240 == 0: pl.pos = from; pl.vel = Vector3.ZERO; pl.stun_t = 0.0; pl.perch = false; pl.zero_g = q[1] == "float"; pl.wings = not by_jet; pl.jet_on = by_jet; pl.jet_t = 10.0
+			if i % 240 == 0: pl.pos = from; pl.vel = Vector3.ZERO; pl.stun_t = 0.0; pl.zero_g = q[1] == "float"; pl.wings = not by_jet; pl.jet_on = by_jet; pl.jet_t = 10.0
 			if i % 40 == 0: pl.yaw = turns.randf() * TAU
-			var was := pl.pos; pl.in_up = i % 240 < 200; pl.in_f = 1.0; pl.update(dt, cam, 0.0); head = maxf(head, pl.pos.y + Player.HEIGHT)
+			if not by_jet and i % 30 == 0: pl.jump_buf = 0.15
+			if q[1] == "float": pl.pitch = 0.9; pl.air_n = 0
+			var was := pl.pos; pl.in_up = by_jet and i % 240 < 200; pl.in_f = 1.0; pl.update(dt, cam, 0.0); head = maxf(head, pl.pos.y + Player.HEIGHT)
 			if i % 240 > 0: leap = maxf(leap, Vector2(pl.pos.x - was.x, pl.pos.z - was.z).length())
-		pl.in_up = false; pl.in_f = 0.0; pl.zero_g = false; pl.jet_on = false; roofs.push_back([snappedf(leap, 0.01), snappedf(head, 0.01)])
-	check("...up against the ship's ceilings, steered about on the wings, by the jetpack or without gravity, you stay in the ship: no step of yours is a leap, your head never over the ceiling (6 m in 4-1's corridor, 16 m in 4-3's control room)",
+		pl.in_up = false; pl.in_f = 0.0; pl.pitch = 0.0; pl.zero_g = false; pl.jet_on = false; roofs.push_back([snappedf(leap, 0.01), snappedf(head, 0.01)])
+	check("...up against the ship's ceilings, steered about on the wings, by the jetpack or without gravity, you stay in the ship: no step of yours is a leap through a wall, your head never over the ceiling (6 m in 4-1's corridor, 16 m in 4-3's control room)",
 		roofs.all(func(q): return q[0] < 0.4) and roofs.map(func(q): return q[1]) == [6.0, 6.0, 16.0, 16.0, 16.0], roofs)
-	# ---- 2-1: over the rail, out of the reach of those who hang at its edge. (They asked only that you were up there, however high)
-	gm.begin(21); var Z := en.horde; var M: Horde.Mob = Z.mobs[0]; var bites := [0]; var snaps := []; var bitten := en.on_bite
+	# ---- 2-1: from the yard up over the rail onto the wall in two beats, and nobody over it, however high; out of the reach of those who hang at its edge. (They asked only that you were up there, however high)
+	gm.begin(21); en.wings._out(); var Z := en.horde; var wall := []; pl.reset(5.0, 8.5, 0.0); en.wings._out(); go.call(0.2); wall.append_array([pl.grounded, over.call(), pl.pos.y]); go.call(1.6, [0.0, 0.6], false, 1.0); go.call(3.0); wall.append_array([pl.grounded, snappedf(pl.pos.y, 0.1), Rampart.on_deck(pl.pos)])
+	go.call(6.6, [0.0, 0.7], false, 1.0, func() -> void: wall[-1] = wall[-1] and pl.pos.z > Rampart.THICK); wall.append_array([pl.grounded, snappedf(pl.pos.y, 0.1)])
+	var M: Horde.Mob = Z.mobs[0]; var bites := [0]; var snaps := []; var bitten := en.on_bite
 	en.on_bite = func(_e) -> void: bites[0] += 1
-	for up: float in [0.0, 0.45, 1.1, 1.6, 8.0]:
+	for up: float in [0.0, 0.45, 1.1, 1.6, 5.0]:
 		bites[0] = 0; M.hx = 0.0; M.t = 0.0; M.d = 99.0; M.lunge = 0.0; M.e.attack_cd = 0.0; M.e.pos = Vector3(0.0, Horde.HANG_Y, -0.47); pl.pos = Vector3(0.0, Rampart.DECK + up, 1.0)
 		for i in 240: Z._hanging(M, dt)
 		snaps.push_back(bites[0])
 	en.on_bite = bitten
-	check("...one hanging at the edge of 2-1's wall snaps at you as you stand at the rail, hover there or jump (1.1 m), three times in four seconds; a metre and a half up on the wings its hands do not reach you", snaps == [3, 3, 3, 0, 0], snaps)
+	check("...2-1: a jump and one more in the air take you from the yard up onto the wall (4.5 m, and the rail along it) without the stairs, but nobody out over it; one hanging at its edge snaps at you as you stand at the rail or jump on foot (1.1 m), three times in four seconds; a metre and a half up its hands do not reach you", wall == [true, 0.0, 0.0, true, 4.5, true, true, 4.5] and snaps == [3, 3, 3, 0, 0], [wall, snaps])
 	gm.feed = Callable(); Store.save.law.won = []; Store.settings.toyMode = "sweep"; gm.begin(1)
 
 ## 악마의 속삭임: 關係逆轉, what the demon's run leaves to use ((다음 버전), C-ㄷ-8; the owner's, to be chosen between: "하나는 악마가 5초간 360도 구를만들어
@@ -20737,10 +20767,10 @@ func _law_whisper(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: Ca
 			else: en.vanish(q)
 		got.pos = AT + Vector3(0.0, 0.0, -14.0); got.hp = 5000.0; got.max_hp = 5000.0; got.awake = false; got.lod = 9.0; got.fire_t = 99.0; return got
 	var shot := func(by: Enemies.Foe, dmg := 11.0) -> void: pr.by = by; pr.bullet(pr.rocket_centre(by), pl.pos + Vector3(0.0, 1.1, 0.0), 80.0, dmg, 0.0); pr.by = null
-	# ---- the two ways, one of them on at a time, kept; the other taken (J), not while the ball is up
+	# ---- the ways (three since C-ㄷ-10), one of them on at a time, kept; the next taken (J), not while the ball is up
 	var e: Enemies.Foe = one.call(); var W := en.whisper; var fed := []; gm.feed = func(t: String, _n = 0, _b = false) -> void: fed.push_back(t)
 	var hints := []; gm.hint = func(t: String, _s: float) -> void: hints.push_back(t)
-	var ways := [Whisper.way(), Store.settings0(false).whisper]; W.other(); ways.append_array([Whisper.way(), Store.settings.whisper, fed[-1]]); W.other(); ways.append_array([Whisper.way(), fed[-1]]); Whisper.pick("what is this"); ways.push_back(Whisper.way()); var K := Whisper.K()
+	var ways := [Whisper.way(), Store.settings0(false).whisper]; W.other(); ways.append_array([Whisper.way(), Store.settings.whisper, fed[-1]]); W.other(); ways.append_array([Whisper.way(), fed[-1]]); W.other(); ways.append_array([Whisper.way(), fed[-1]]); Whisper.pick("what is this"); ways.push_back(Whisper.way()); var K := Whisper.K()
 	# ---- 방식 1's five seconds, and forty from their end; its time stands still while you lie fallen
 	var no := []
 	for k: String in ["hp", "out", "held", "chute", "stun_t", "toss_on"]:
@@ -20750,8 +20780,8 @@ func _law_whisper(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: Ca
 	W.update(1.0); gm.ended = true; gm.result = "dead"; W.update(9.0); off.append_array([W.on, W.left]); gm.ended = false; gm.result = ""; W.update(9.0); W.cd = 5.0; gm.begin(1); off.append_array([en.whisper != W, en.whisper.ready()])
 	# ---- 방식 2: with nothing in the air there is nothing to say it to, and it is not used up; else forty seconds from the moment
 	e = one.call(); W = en.whisper; Whisper.pick("all"); hints.clear(); var all_ := [W.press(), W.ready(), hints.duplicate()]; shot.call(e); all_.append_array([W.press(), W.on, W.cd, W.n, W.press()]); W.leave(); pr.clear()
-	check("악마의 속삭임: 關係逆轉, once the demon's run is won, is a skill to use in stages 1 to 5, not in 6, in one of its two ways at a time (\"두 방식 각각 토글식으로\"): the first until the other is taken, which is kept and said, and not while the first is on; 방식 1: five seconds, then forty counted from their end; 방식 2: at once, then forty, but not used up where nothing flies; neither while you are down, held, thrown, stunned or under a parachute; its time stands still while you lie fallen; a new fight has it ready",
-		have.all(func(q): return q) and have.size() == 17 and ways == ["ball", "ball", "all", "all", "악마의 속삭임 방식 2 · 전체 되돌리기", "ball", "악마의 속삭임 방식 1 · 구체 배리어", "ball"] and K.t == 5.0 and K.cd == 40.0 and K.all_cd == 40.0 and no == [false, false, false, false, false, false]
+	check("악마의 속삭임: 關係逆轉, once the demon's run is won, is a skill to use in stages 1 to 5, not in 6, in one of its ways at a time (\"두 방식 각각 토글식으로\", and a third, \"하나더 추가해봐\", C-ㄷ-10): the first until another is taken, which is kept and said, one after another by the same key, and not while the first is on; 방식 1: five seconds, then forty counted from their end; 방식 2: at once, then forty, but not used up where nothing flies; neither while you are down, held, thrown, stunned or under a parachute; its time stands still while you lie fallen; a new fight has it ready",
+		have.all(func(q): return q) and have.size() == 17 and ways == ["ball", "ball", "all", "all", "악마의 속삭임 방식 2 · 전체 되돌리기", "stop", "악마의 속삭임 방식 3 · 시간정지", "ball", "악마의 속삭임 방식 1 · 구체 배리어", "ball"] and K.t == 5.0 and K.cd == 40.0 and K.all_cd == 40.0 and no == [false, false, false, false, false, false]
 		and on == [true, true, 5.0, false, false, true, 0.1] and off == [false, 40.0, false, false, false, true, true, true, true, 4.0, true, true] and all_ == [false, true, ["지금 날아다니는 투사체가 없습니다"], true, false, 40.0, 1, false], [have, ways, no, on, off, all_])
 	# ---- each thing the gang shoots or throws: without it you are hurt; with either way none of it is yours, and he who shot it has the harm it would have done you
 	var kinds := {"bullet": func(e): shot.call(e), "a sniper's": func(e): pr.by = e; pr.bullet(pr.rocket_centre(e), pl.pos + Vector3(0, 1.1, 0), 160.0, 140.0, 0.0); pr.by = null,
@@ -20932,6 +20962,156 @@ func _law_whisper2(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: C
 	check("...a zombie bites through the ball, for he throws nothing, and with nothing in the air in stage 2 방식 2 is not used up; hundreds of shots at once are held to 520, and nothing of it outlasts the fight", idle == [true, 6, false, true, 520, 0, 0, true], idle)
 	Whisper.pick("ball"); Store.settings.wings = true; Store.settings.toyMode = "sweep"; Store.save.law.won = []; gm.begin(1)
 
+## 시간정지, the third way ((다음 버전), the owner's, C-ㄷ-10: "시간정지. 모든 적의 투사체를 멈춘다. 5초간. 그때 적이 발사해도 1m를 못가고 멈춤. 쿨타임은
+## 30초"): what make sends at you, with time stopped while it is in the air (late false) or as it is sent (late true): [how far any of it went
+## while time stood still, your harm meanwhile, your harm once it went on, how many it stopped, whether they were all there to the end]
+func _law_still(gm: Game, pl: Player, en: Enemies, pr: Proj, cam: Camera3D, make: Callable, late: bool, secs := 3.0, wait := 0.15, each := Callable(), hold := 1.2) -> Array:
+	var W := en.whisper; W.leave(); W.cd = 0.0; Whisper.pick("stop"); pl.hp = pl.max_hp; pl.invuln = 0.0; var n0 := W.total; var most := [0.0]; var harm := [0.0, 0.0]; var also := func() -> void: if each.is_valid(): each.call()
+	var where := func() -> Array: return W.theirs().map(func(q: Array) -> Vector3: return q[1]) + W.hung.map(func(b: Array) -> Vector3: return b[3])
+	if late: W.press(); _law_steps(gm, pl, en, pr, cam, 0.1, also)
+	make.call()
+	if not late: _law_steps(gm, pl, en, pr, cam, wait, also); W.press()
+	var first: Array = W.theirs().map(func(q: Array) -> Vector3: return q[1]) + W.hung.map(func(b: Array) -> Vector3: return b[1]); var all := [not first.is_empty()]; W.left = hold; pl.hp = pl.max_hp
+	_law_steps(gm, pl, en, pr, cam, hold - 0.05, func() -> void:
+		also.call(); harm[0] += pl.max_hp - pl.hp; pl.hp = pl.max_hp; var now: Array = where.call(); all[0] = all[0] and now.size() == first.size() and W.halts()
+		for i in mini(now.size(), first.size()): most[0] = maxf(most[0], (now[i] as Vector3).distance_to(first[i])))
+	_law_steps(gm, pl, en, pr, cam, secs, func() -> void: also.call(); harm[1] += pl.max_hp - pl.hp; pl.hp = pl.max_hp)
+	return [snappedf(most[0], 0.01), snappedf(harm[0], 0.1), snappedf(harm[1], 0.1), W.total - n0, all[0] and not W.on]
+## ...over everything of theirs that flies in stages 1 to 5
+func _law_whisper3(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: Camera3D) -> void:
+	Store.save = Store.save0(); Store.save.cleared = Array(Store.playable()); Store.fix_save(); Store.settings.god = false; Store.settings.realmMode = "solo"; Store.settings.toyMode = "sweep"; Store.settings.wings = false; Law.swear("orc"); Store.save.law.won = ["demon"]; const DT := 1.0 / 60.0
+	en.on_bite = gm.bitten; en.on_poison = gm.poison; en.on_stun = gm.stun
+	var you := func() -> Vector3: return pl.pos + Vector3(0.0, 1.1, 0.0)
+	var at_ := func(e: Enemies.Foe) -> Vector3: return pr.rocket_centre(e)
+	var one := func(s: int, type: String, d: float) -> Enemies.Foe:
+		seed(1700 + s); gm.begin(s); pl.held = false; pl.chute = false; pl.zero_g = false; pl.stun_t = 0.0; pl.hp = pl.max_hp; var it: Enemies.Foe = null
+		for q: Enemies.Foe in en.list.duplicate():
+			if it == null and q.alive and not q.boss and q.type == type: it = q
+			else: en.vanish(q)
+		if it == null: it = en.spawn(type, 0.0, 0.0)
+		var at := _law_room(pl, d); pl.pos = at[0]; pl.yaw = 0.0; it.pos = at[1]; it.hp = 5000.0; it.max_hp = 5000.0; it.awake = false; it.lod = 9.0; it.speed = 0.0; it.fire_t = 1e9; it.vel = Vector3.ZERO; return it
+	var got := {}; var both := func(name_: String, foe: Callable, make: Callable, secs := 3.0, wait := 0.15) -> void:
+		var row := []
+		for late: bool in [false, true]: var e: Enemies.Foe = foe.call(); row.append(_law_still(gm, pl, en, pr, cam, make.bind(e), late, secs, wait))
+		got[name_] = row
+	var gun := func() -> Enemies.Foe: return one.call(1, "thug", 14.0)
+	both.call("1 bullet", gun, func(e): pr.by = e; pr.bullet(at_.call(e), you.call(), 60.0, 11.0, 0.0); pr.by = null)
+	both.call("1 grenade", gun, func(e): pr.by = e; pr.egrenade(at_.call(e), pl.pos + Vector3(0, 0.2, 0), "gl"); pr.by = null)
+	both.call("1 thrown", gun, func(e): pr.by = e; pr.egrenade(at_.call(e), pl.pos + Vector3(0.6, 0.2, 0), "nade"); pr.by = null, 3.6)
+	var bee := func() -> Enemies.Foe: return one.call(14, "mbee", 12.0)
+	both.call("4-2 arrow", bee, func(e): en.robots.bees.shoot(at_.call(e), (you.call() - at_.call(e)).normalized() * 46.0, 35.0, e), 3.0, 0.1)
+	var toy := func() -> Enemies.Foe: return one.call(9, "soldier", 12.0)
+	both.call("5 dart", toy, func(e): pr.by = e; pr.bullet(at_.call(e), you.call(), 62.0, 9.0, 0.0, "them", "blaster"); pr.by = null, 3.0, 0.1)
+	both.call("5 grenade", toy, func(e): pr.by = e; pr.toy_nade(at_.call(e), pl.pos + Vector3(0.5, 0, 0), Color("5fbf8f"), 60.0, 3.5); pr.by = null, 3.6)
+	both.call("5 missile", toy, func(e): pr.by = e; pr.toy_missile(at_.call(e), Vector3.UP, pl.pos, 45.0, 3.0, Vector3.ZERO, "them", pl); pr.by = null, 4.0, 0.5)
+	var cook := func() -> Enemies.Foe: return one.call(17, "candybox", 9.0)
+	for k: String in KitchenShots.KINDS: both.call("5-1 " + k, cook, func(e): KitchenShots.fire(k, e, at_.call(e), KitchenShots.lob(at_.call(e), you.call(), at_.call(e).distance_to(you.call()) / 14.0, float(KitchenShots.KINDS[k].g))))
+	var frog := func() -> Enemies.Foe: return one.call(20, "nutcracker", 9.0)
+	both.call("5-3 cork", frog, func(e): LivingShots.fire("cork", e, at_.call(e), (you.call() - at_.call(e)).normalized() * 28.0, {"range": 30.0}))
+	both.call("5-3 ball", frog, func(e): LivingShots.fire("ball", e, at_.call(e), KitchenShots.lob(at_.call(e), you.call(), 1.0, 16.0)))
+	both.call("5-3 bubble", frog, func(e): LivingShots.fire("bubble", e, you.call() + (at_.call(e) - you.call()).normalized() * 4.0, (you.call() - at_.call(e)).normalized() * 6.0), 3.6)
+	both.call("5-3 flower", frog, func(e): LivingShots.fire("flower", e, at_.call(e) + (you.call() - at_.call(e)).normalized() * (e.R + 0.5), (you.call() - at_.call(e)).normalized() * 12.0, {"curve": 0.0}))
+	var mite := func() -> Enemies.Foe: var e := _ms_new(gm); var at := Vector3(45.0, 7.0, -125.0); pl.zero_g = false; pl.pos = at; pl.held = false; pl.chute = false; pl.stun_t = 0.0; _ms_put(gm, e, at + Vector3(0, 3, -16), at); e.hp = 20000.0; e.k.mode = "fly"; e.k.cd = 99.0; return e
+	both.call("4-3 spike", mite, func(e): en.robots._mite().spikes.push_back({"p": at_.call(e), "v": (you.call() - at_.call(e)).normalized() * 17.0, "life": 6.0, "hold": 0.0, "sees": true, "see_t": 0.0}), 3.4, 0.3)
+	both.call("4-3 stars", mite, func(e): for i in 10: en.robots._mite().stars.push_back({"p": at_.call(e) + Vector3(0.02 * i, 0, 0), "v": (you.call() - at_.call(e)).normalized() * 14.0, "life": 6.0, "c": Color.WHITE}), 3.0, 0.3)
+	both.call("4-3 laser", mite, func(e): en.robots._mite()._bolt(e, at_.call(e), (you.call() - at_.call(e)).normalized()))
+	var bad := {}
+	for k: String in got:
+		var a: Array = got[k][0]; var b: Array = got[k][1]; var ok_a: bool = k == "4-3 laser" or (a[0] <= 0.02 and a[1] == 0.0 and a[2] > 0.0 and a[3] >= 1 and a[4])
+		if not (ok_a and b[0] > 0.05 and b[0] < 1.0 and b[1] == 0.0 and b[2] > 0.0 and b[3] >= 1 and b[4]): bad[k] = got[k]
+	check("악마의 속삭임, 방식 3 · 시간정지 ((다음 버전), C-ㄷ-10: \"모든 적의 투사체를 멈춘다. 5초간. 그때 적이 발사해도 1m를 못가고 멈춤\"): what is in the air as it is said stops where it is, and what they fire meanwhile stops before it has gone a metre: rounds, grenades, what they throw, 4-2's arrows, stage 5's darts, grenades and missiles, everything the toys of 5-1 and 5-3 shoot and throw, 응애's spikes, stars and laser rifle; nothing of it harms you meanwhile, all of it is still there, and afterwards it flies on and harms you as it would have",
+		bad.is_empty() and got.size() == 14 + KitchenShots.KINDS.size() and got["1 bullet"][0][2] == 11.0 and got["4-2 arrow"][0][2] == 35.0 and got["4-3 stars"][0].slice(2) == [120.0, 10, true], [got.size(), bad if not bad.is_empty() else got])
+	Whisper.pick("ball"); Store.settings.wings = true; Store.settings.toyMode = "sweep"; Store.save.law.won = []; gm.begin(1)
+
+## ...2-2's giant and stage 5's team battles; what does not stop; its five seconds, its thirty, its words and sounds
+func _law_whisper4(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: Camera3D) -> void:
+	Store.save = Store.save0(); Store.save.cleared = Array(Store.playable()); Store.fix_save(); Store.settings.god = false; Store.settings.realmMode = "solo"; Store.settings.toyMode = "sweep"; Store.settings.wings = false; Law.swear("orc"); Store.save.law.won = ["demon"]; const DT := 1.0 / 60.0
+	en.on_bite = gm.bitten; en.on_poison = gm.poison; en.on_stun = gm.stun; Whisper.pick("stop")
+	# ---- 2-2's giant: the car he throws and the three dead he tears off himself, in the air as it is said, and thrown while time stands still: [how far, your harm meanwhile, afterwards, how many stood still]
+	var huge := {}
+	for act: String in ["throw", "tear"]:
+		var row := []
+		for late: bool in [false, true]:
+			seed(2202); gm.begin(Store.ST_GIANT); var C: Colossus = en.colossus; C.mode = "fight"; C.rig.place(Vector3(0, 0, -6.0), 0.0); C.rig.play("", false, 1.0, 0.01); C.e.alert = true; C.e.awake = true; C.wait = 1e9; C.next = ""; C.spawn_t = 1e9
+			for k: String in ["roar", "name", "eat", "slam", "throw", "charge", "stomp", "tear", "sweep"]: C.told[k] = true
+			pl.reset(0.0, 14.0, 0.0); pl.pos.y = Phys.ground_at(0.0, 2.0, 14.0, 0.4); pl.hp = pl.max_hp; pl.held = false; pl.chute = false; pl.stun_t = 0.0; gm.infected = false; var at := pl.pos; var W := en.whisper; if act == "tear": for i in 3: C._one(Vector3(-2.0 + 2.0 * i, 0, -12.0), true)
+			if late: W.press(); W.left = 99.0
+			C._begin(act); var need := 1 if act == "throw" else 3; var harm := [0.0, 0.0]; var T := 0.0; var from := {}; var far := 0.0; var stood := 0; var went := -1.0
+			for i in roundi(11.0 / DT):
+				C.wait = 1e9; C.next = ""; T += DT; pl.invuln = 0.0; pl.vel = Vector3.ZERO; pl.pos = at; pl.launched = false; cam.position = at + Vector3(0.0, Player.EYE, 0.0); en.update(DT, T); pr.update(DT); W.update(DT); w.ruins.update(DT); gm.fx.update(DT); harm[1 if went >= 0.0 else 0] += pl.max_hp - pl.hp; pl.hp = pl.max_hp; gm.infected = false
+				var L := W.theirs()
+				if not W.on and went < 0.0 and L.size() >= need: W.press(); W.left = 99.0
+				if W.on:
+					for q: Array in L:
+						var id := str((q[0] as Object).get_instance_id()) if q[0] is Colossus.Dead else "car"
+						if not from.has(id): from[id] = q[1]
+						far = maxf(far, (q[1] as Vector3).distance_to(from[id]))
+					if L.size() >= need: stood += 1
+					if stood >= 90: W.left = 0.0; went = T
+			row.append_array([snappedf(far, 0.01), roundi(harm[0]), roundi(harm[1]), W.total])
+		huge[act] = row
+	check("...2-2's giant: the car he throws and the three dead he tears off himself hang where they are too, or stop within a metre of his hand; you are not touched till time goes on, and then they come",
+		["throw", "tear"].all(func(k: String) -> bool: var q: Array = huge[k]; var n := 1 if k == "throw" else 3; return q[0] <= 0.02 and q[1] == 0 and q[2] > 0 and q[3] == n and q[4] > 0.05 and q[4] < 1.0 and q[5] == 0 and q[6] > 0 and q[7] == n), huge)
+	# ---- stage 5's team battles: the red robot's missile and rocket fist, their can of soda; not your own side's, nor the fist that opens their own gate as the battle starts
+	var team := {}; Store.settings.toyMode = "rush"; var alone := func() -> void:
+		for u in gm.tm.units("them").duplicate(): en.vanish(u)
+		for u in gm.tm.allies.duplicate(): gm.tm.allies.erase(u); u.g.queue_free()
+	for late: bool in [false, true]:   # (their robot out of its fortress, before you: its own salvo of six, one after another, and its fist)
+		gm.begin(9); pl.chute = false; pl.held = false; pl.pos = Vector3(20.0, 0.0, 20.0); var M: ModeRush = gm.tm.mode; M.phase = "play"; alone.call(); var W := en.whisper; var fly := func() -> void: M._shots(DT)
+		for t: String in ["them", "us"]: var r: Dictionary = M.robots[t]; r.state = "fight"; r.pos = Vector3(0, 0, -14.0 if t == "them" else 14.0); M._place(t)
+		var h0 := float(M.robots.us.hp); if late: W.press(); W.left = 2.6; _law_steps(gm, pl, en, pr, cam, 0.1, fly)
+		for t: String in ["them", "us"]: var r: Dictionary = M.robots[t]; r.missile_cd = 0.0; M._fire_missiles(t, r, DT)
+		M._launch_fist("them", 0, (M.robots.us.pos as Vector3) + Vector3(0, 5, 0), "robot"); M._launch_fist("them", 1, Vector3(0, 2.4, -44.0), "gate")
+		if not late: _law_steps(gm, pl, en, pr, cam, 0.2, fly); W.press(); W.left = 2.6
+		var mine: Array = M.flying.filter(func(q): return str(q.team) == "them" and str(q.get("what", "")) != "gate"); var from: Array = mine.map(func(q): return (q.node as Node3D).position); var up: Array = mine.map(func(q): return float(q.t) >= 0.0); var far := [0.0, 0.0]
+		_law_steps(gm, pl, en, pr, cam, 2.4, func() -> void:
+			fly.call()
+			for i in mine.size(): far[1 if late or not up[i] else 0] = maxf(far[1 if late or not up[i] else 0], ((mine[i].node as Node3D).position).distance_to(from[i])))
+		var row := [W.on, snappedf(far[0], 0.01), snappedf(far[1], 0.01), h0 - float(M.robots.us.hp), M.flying.size(), up.count(true), W.total]   # (your own side's six have hit, the gate's fist is back on its wrist: theirs are left)
+		_law_steps(gm, pl, en, pr, cam, 3.4, fly); row.append_array([W.on, h0 - float(M.robots.us.hp), M.flying.size(), float(M.robots.them.hp) < float(M.robots.them.max_hp) if (M.robots.them as Dictionary).has("max_hp") else true]); team["rush late" if late else "rush"] = row
+	Store.settings.toyMode = "freeze"
+	for side: String in ["them", "us"]:
+		gm.begin(9); pl.chute = false; pl.held = false; pl.pos = Vector3(-20.0, 0.0, 40.0); var F: ModeFreeze = gm.tm.mode; alone.call(); var W := en.whisper; W.press(); W.left = 2.0; var cans := func() -> void: F._cans(DT)
+		var from2 := pl.pos + Vector3(0, 1.6, -13.0); F._can(from2, Vector3(0, 6.5, 12.4), side, null); _law_steps(gm, pl, en, pr, cam, 1.8, cans); var row := [F.flying.size(), F.puddles.size(), F.flying.size() == 1 and (F.flying[0].pos as Vector3).distance_to(from2) < 1.0]; _law_steps(gm, pl, en, pr, cam, 2.4, cans); row.append_array([F.flying.size(), F.puddles.size()]); team["can " + side] = row
+	check("...and in stage 5's team battles: the red robot's missile and rocket fist, their can of soda, in the air or fired meanwhile; your own side's missile and can fly on, and so does the fist that breaks a gate open",
+		team["rush"] == [true, 0.0, team["rush"][2], 0.0, 7, team["rush"][5], 7, false, 3200.0, 0, true] and team["rush"][5] >= 2 and team["rush"][2] > 0.05 and team["rush"][2] < 1.0 and team["rush late"] == [true, 0.0, team["rush late"][2], 0.0, 7, team["rush late"][5], 7, false, 3200.0, 0, true] and team["rush late"][2] > 0.05 and team["rush late"][2] < 1.0 and team["can them"] == [1, 0, true, 0, 1] and team["can us"] == [0, 1, false, 0, 1], team)
+	# ---- what does not stop: they themselves and their blows; your own rocket and grenade; your side's toy's dart; a blast gone off already. One that hangs harms nobody who walks into it
+	var free_ := {}; Store.settings.toyMode = "sweep"; seed(1701); gm.begin(1); pl.reset(LAW_AT.x, LAW_AT.z, 0.0); pl.pos = LAW_AT; pl.hp = pl.max_hp; var e: Enemies.Foe = null
+	for q in en.list.duplicate():
+		if e == null and q.type == "thug" and not q.boss: e = q
+		else: en.vanish(q)
+	e.pos = LAW_AT + Vector3(0, 0, -14.0); e.hp = 5000.0; e.max_hp = 5000.0; e.awake = false; e.lod = 9.0; e.fire_t = 1e9; var V := en.whisper; var K := Whisper.K()
+	V.press(); V.left = 60.0; var mark := pr.hitmark; pr.hitmark = func(_fell: bool, _head: bool) -> void: pass
+	pr.rocket(pl.pos + Vector3(0, 1.5, -0.6), Vector3.FORWARD, Weapons.LIST.rocket, null); _law_steps(gm, pl, en, pr, cam, 1.4); free_["your rocket"] = [5000.0 - e.hp > 300.0, V.total]; e.hp = 5000.0
+	pr.grenade(pl.pos + Vector3(0, 1.5, -0.6), Vector3.FORWARD, Weapons.LIST.gl); _law_steps(gm, pl, en, pr, cam, 1.4); free_["your grenade"] = [5000.0 - e.hp > 100.0, V.total]; e.hp = 5000.0; pr.hitmark = mark
+	pr.by = null; pr.bullet(pl.pos + Vector3(0, 1.4, -2.0), e.pos + Vector3(0, 1.1, 0), 62.0, 9.0, 0.0, "us", "blaster"); _law_steps(gm, pl, en, pr, cam, 1.0); free_["your side's"] = [pr.list.size(), V.total]
+	pl.invuln = 0.0; pl.hp = pl.max_hp; pl.hurt(30.0, e.pos); free_["a blow"] = pl.max_hp - pl.hp; pl.hp = pl.max_hp; pl.invuln = 0.0; pr.blast(pl.pos + Vector3(2.4, 0.2, 0), 4.0, 100.0, true); _law_steps(gm, pl, en, pr, cam, 0.1); free_["a blast"] = pl.hp < pl.max_hp; pl.hp = pl.max_hp
+	pr.by = e; pr.bullet(e.pos + Vector3(0, 1.1, 3.0), pl.pos + Vector3(0, 1.1, 0), 80.0, 11.0, 0.0); pr.egrenade(e.pos + Vector3(0, 1.1, 3.0), pl.pos + Vector3(0, 0.2, 0), "nade"); pr.by = null; _law_steps(gm, pl, en, pr, cam, 0.6); var hangs: Vector3 = pr.list[0].pos if not pr.list.is_empty() else Vector3.INF; pl.pos = Vector3(hangs.x, LAW_AT.y, hangs.z); _law_steps(gm, pl, en, pr, cam, 4.0); free_["into it"] = [pr.list.size(), pl.max_hp - pl.hp]
+	# (they go about their business: one of them walks to you, and fires)
+	pr.clear(); pl.pos = LAW_AT; e.awake = true; e.alert = true; e.lod = 0.0; e.fire_t = 0.0; var p0 := e.pos; var shots := V.total; for i in 240: pl.vel = Vector3.ZERO; pl.pos = LAW_AT; en.update(DT, i * DT); pr.update(DT); V.update(DT)
+	free_["they go on"] = [e.pos.distance_to(p0) > 0.5 or V.total > shots, pl.max_hp - pl.hp]
+	check("...it is their projectiles that stop, nothing else (\"모든 적의 투사체를 멈춘다\"): they themselves go on; a blow and a blast beside you do their harm; your own rocket and grenade and your side's darts fly as ever; and what hangs in the air harms nobody who walks into it, nor burns its fuse",
+		free_ == {"your rocket": [true, 0], "your grenade": [true, 0], "your side's": [0, 0], "a blow": 30.0, "a blast": true, "into it": [2, 0.0], "they go on": [true, 0.0]}, free_)
+	# ---- five seconds, then thirty from their end; nothing need be in the air; not a second time, nor another way, while it lasts; its time waits while you lie fallen; said, heard; a new fight has it ready and nothing hanging
+	var fed := []; var hints := []; gm.feed = func(t: String, _n = 0, _b = false) -> void: fed.push_back(t)
+	gm.hint = func(t: String, _s: float) -> void: hints.push_back(t)
+	gm.begin(1); pl.reset(LAW_AT.x, LAW_AT.z, 0.0); pl.hp = pl.max_hp; for q in en.list.duplicate(): en.vanish(q)
+	var U := en.whisper; var log_ := Snd.keep_log; Snd.keep_log = true; fed.clear(); Snd.played.clear(); var run := [U.ready(), U.press(), U.halts(), U.balled(), U.left, U.called(), U.letters(), fed.duplicate(), U.press(), hints.duplicate(), U.other(), Whisper.way()]; hints.clear()
+	for i in 294: U.update(DT)
+	run.append_array([U.on, Snd.played.count("wh_tick")]); fed.clear(); for i in 8: U.update(DT)
+	run.append_array([U.on, snappedf(U.cd, 0.1), U.press(), fed.duplicate(), Snd.played.count("wh_stop"), Snd.played.count("wh_go")]); fed.clear(); U.update(29.7); run.append_array([U.ready(), fed.size()]); U.update(0.4); run.append_array([U.ready(), fed.size() == 1 and str(fed[0]).begins_with("악마의 속삭임 준비 완료"), Snd.played.count("wh_ready")])
+	pr.bullet(pl.pos + Vector3(0, 9, -20), pl.pos + Vector3(0, 1.1, 0), 60.0, 11.0, 0.0); fed.clear(); U.press(); run.append_array([U.n, fed.duplicate()]); gm.ended = true; gm.result = "dead"; U.update(9.0); run.append_array([U.on, U.left]); gm.ended = false; gm.result = ""; gm.begin(1); run.append_array([en.whisper != U, en.whisper.ready(), pr.list.size()]); Snd.keep_log = log_
+	check("...\"5초간\", \"쿨타임은 30초\": five seconds and then thirty counted from their end; with nothing in the air too; no second time nor another way while it lasts; said and heard as it begins, ticks and ends; its time stands still while you lie fallen; a new fight has it ready",
+		run == [true, true, true, false, 5.0, "시간정지", "時間停止", ["악마의 속삭임: 時間停止 · 5초 동안 적의 투사체가 멈춥니다"], false, ["시간정지 · 5초 남음"], false, "stop", true, 4, false, 30.0, false, ["시간정지 끝 · 멈췄던 투사체가 다시 날아갑니다"], 1, 1, false, 0, true, true, 1, 1, ["악마의 속삭임: 時間停止 · 5초 동안 적의 투사체가 멈춥니다 (1개)"], true, 5.0, true, true, 0] and K.stop_t == 5.0 and K.stop_cd == 30.0 and K.stop_d < 1.0, run)
+	# ---- hundreds at once hang where they are, and go on
+	gm.begin(1); pl.pos = LAW_AT; for q in en.list.duplicate(): en.vanish(q)
+	for i in 700: pr.bullet(LAW_AT + Vector3(sin(i * 0.7) * 30.0, 40.0 + (i % 9), cos(i * 0.7) * 30.0), LAW_AT + Vector3(0, 90, 0), 5.0, 1.0, 0.0)
+	var many := en.whisper; many.press(); var was: Array = pr.list.map(func(p: Dictionary) -> Vector3: return p.pos); for i in 60: pr.update(DT); many.update(DT)
+	var stood_: bool = pr.list.size() == 700 and range(700).all(func(i: int) -> bool: return (pr.list[i].pos as Vector3) == was[i]); many.left = 0.0; many.update(DT); for i in 6: pr.update(DT); many.update(DT)
+	var lots := [many.n, stood_, pr.list.size(), (pr.list[0].pos as Vector3).distance_to(was[0]) > 0.3]; gm.begin(1); lots.append_array([pr.list.size(), en.whisper.hung.size()])
+	check("...seven hundred shots at once hang where they are, every one, and go on again; nothing of it outlasts the fight", lots == [700, true, 700, true, 0, 0], lots)
+	gm.feed = Callable(); gm.hint = Callable(); Whisper.pick("ball"); Store.settings.wings = true; Store.settings.toyMode = "sweep"; Store.save.law.won = []; gm.begin(1)
+
 ## an open straight of so many metres in the stage there is, with room over it: [where you stand, where he does (to -z of you)]
 func _law_room(pl: Player, d: float, about := Vector3.INF) -> Array:
 	var rng := RandomNumberGenerator.new(); rng.seed = 77; var o := about if about != Vector3.INF else pl.pos
@@ -20961,10 +21141,11 @@ func _law_screens(gm: Game) -> void:
 	u.dlg_cancel.pressed.emit(); once.append_array([u.cur, Law.race(), out.duplicate()]); L.go.pressed.emit(); u.dlg_ok.pressed.emit(); var went := [Law.race(), out.duplicate(), u.cur]; out.clear()
 	check("before the first sortie of stage 6 the oath's screen (the other stages start as ever): the four peoples to look at, what each is and what finishing with it leaves the 주인공, one of them to swear to; gone back from, nothing is begun and nobody is sworn to; the button asks first, for it is for the whole game ((다음 버전), C-ㄷ-8: \"처음선택한 종족으로 끝까지 가는거야\"): no, and nobody is; yes, and the sortie it held back goes on",
 		other == ["", [1, "go"]] and held == ["oath", [], "엘프로 시작", true, ""] and looked == ["dwarf", "dwarf", "드워프로 시작", ""] and turned == ["menu", [], ""] and once == ["dlg", "엘프로 시작할까요?", true, "엘프로 시작", "더 생각하기", "", "oath", "", []] and went == ["elf", [10, "go"], ""] and note0.contains("법칙 · 출동 전에 네 종족 중 하나를 고르고, 그 종족으로 끝까지 갑니다 (한 번만 고름)"), [other, held, looked, turned, once, went, note0])
-	check("what the oath's screen says the elf leaves is what the owner set ((다음 버전), C-ㄷ-6: a skill to use, 20 seconds unseen, 30 % faster, half slipped, no sound of your feet or your guns, your body still to be hit, three minutes from its end; and the scope: on one gun, never changed, the mouse's wheel), what the dwarf does (1.102.0, C-ㄷ-4: his ultimate, three people tall, the hammer, the shield of 200 after five seconds, no ailment) and what the orc does (C-ㄷ-6: the roar for all of your side, 30 seconds of no stagger, no throw and no recoil, half as fast again, 50 health a second, once a stage; health out of the foes within 10 m, all of it close by, a tenth at 10 m, no more than they had), and the demon (C-ㄷ-8: always flying, to be switched off; 關係逆轉, both its ways, one of them chosen in the settings)",
+	check("what the oath's screen says the elf leaves is what the owner set ((다음 버전), C-ㄷ-6: a skill to use, 20 seconds unseen, 30 % faster, half slipped, no sound of your feet or your guns, your body still to be hit, three minutes from its end; and the scope: on one gun, never changed, the mouse's wheel), what the dwarf does (1.102.0, C-ㄷ-4: his ultimate, three people tall, the hammer, the shield of 200 after five seconds, no ailment) and what the orc does (C-ㄷ-6: the roar for all of your side, 30 seconds of no stagger, no throw and no recoil, half as fast again, 50 health a second, once a stage; health out of the foes within 10 m, all of it close by, a tenth at 10 m, no more than they had), and the demon (C-ㄷ-8 and C-ㄷ-10: a jump of 5 m and 10 with a second, the wings opening by themselves on the way down, to be switched off; 關係逆轉 in its three ways, one of them chosen in the settings: five seconds and forty, at once and forty, all of theirs stopped for five and thirty)",
 		["액티브 스킬", "바람걸음", "Q 키로 20초 동안 투명해져", "이동 속도 +30%", "회피율 50%", "발소리와 총소리 없음", "몸은 그대로라", "맞을 수 있습니다", "끝나고 3분 뒤에", "천리안 조준경", "마우스 휠로 확대", "총 하나에만", "바꾸거나 뗄 수 없습니다"].all(func(t): return elf_says.contains(t))
 		and ["액티브 스킬", "전쟁의 포효", "B 키로 크게 포효해", "모든 아군", "30초 동안 슈퍼아머", "경직과 밀림, 총기 반동 없음", "공격 속도 +50%", "초당 체력 50 회복", "스테이지마다 한 번만", "패시브", "피의 갈증", "반경 10 m", "100%", "10 m에서는 10%", "실제로 잃은 체력까지만"].all(func(t): return orc_says.contains(t)) and not orc_says.contains("조준경")
-		and ["액티브 스킬", "악마의 속삭임: 關係逆轉", "Q 키로 투사체를 쏜 적에게 돌려보냅니다", "방식 1: 5초 동안 구체가 온몸을 감싸고", "방식 2: 쓰는 순간 전 맵에 떠 있는 투사체가 모두 쏜 이에게", "방식은 설정에서", "40초마다", "패시브", "악마의 날개", "늘 날아다닙니다", "Space 위로, C 아래로", "B 키로 끄고 켤 수 있습니다"].all(func(t): return demon_says.contains(t))
+		and ["액티브 스킬", "악마의 속삭임: 關係逆轉", "Q 키로 씁니다", "방식 1: 5초 동안 구체가 온몸을 감싸고", "방식 2: 쓰는 순간 전 맵에 떠 있는 투사체가 모두 쏜 이에게", "방식 3(시간정지): 5초 동안 적의 투사체가 모두 멈추고, 그동안 쏜 것도 1 m를 못 감", "방식은 설정에서", "쿨타임 40초, 시간정지는 30초", "패시브", "악마의 날개",
+			"점프하면 %d m까지 뛰어오르고, 공중에서 한 번 더 뛰면 %d m까지" % [roundi(float(Player.WING.leap)), floori(float(Player.WING.leap) + float(Player.WING.again))], "날개가 저절로 펴져 천천히 내려옵니다", "B 키로 끄고 켤 수 있습니다"].all(func(t): return demon_says.contains(t))
 		and ["액티브 스킬", "거대 룬 포탑", "사람 키 3배", "X 키로", "망치", "포탑의 체력이 회복", "룬 갑주", "5초 동안 맞지 않으면 방어막 200", "기절, 화상, 출혈"].all(func(t): return dwarf_says.contains(t)) and not dwarf_says.contains("조준경"), [elf_says, dwarf_says, orc_says, demon_says])
 	# ---- on the way: the briefing's people shut but for the one sworn to; the main menu's line; nobody else to be had any more
 	Law.win(10, "elf"); u.show_screen("menu"); u.sel = 11; u.refresh_menu(); var note1: String = u.d_note.text; var briefs := {}
@@ -21024,7 +21205,7 @@ func _law_screens(gm: Game) -> void:
 		and E5[1].contains("바람걸음 Q") and E5[1].contains("마우스 휠 또는") and not E5[1].contains("전쟁의 포효") and O5[1].contains("전쟁의 포효 B") and not O5[1].contains("바람걸음") and not O5[1].contains("마우스 휠 또는") and E5[2].contains("투명 버튼 (끝나고 3분 뒤 다시)") and O5[2].contains("포효 버튼 (스테이지마다 한 번)") and E5[3].contains("투명 버튼으로") and O5[3].contains("포효 버튼으로") and not (E5[3] + O5[3]).contains("키로")
 		and nums.keys() == ["elf 바람걸음", "orc 전쟁의 포효"] and ["20초", "3분", "+%d%%" % roundi((float(WindWalk.K().speed) - 1.0) * 100.0), "%d%%" % roundi(float(WindWalk.K().dodge) * 100.0)].all(func(t): return str(nums.get("elf 바람걸음", "")).contains(t)) and ["%d초" % int(WarCry.K().t), "한 번", "+%d%%" % roundi((float(WarCry.K().rate) - 1.0) * 100.0), "초당 %d" % int(WarCry.K().heal)].all(func(t): return str(nums.get("orc 전쟁의 포효", "")).contains(t)),
 		[bare_, roared, roared_says, has, nums])
-	# ---- the demon's ((다음 버전), C-ㄷ-8: "두 방식 각각 토글식으로 만들어봐", "끌 수도 있고"): the two ways to choose between and the wings' switch, in the settings and in a fight's pause menu
+	# ---- the demon's ((다음 버전), C-ㄷ-8, C-ㄷ-10: "두 방식 각각 토글식으로 만들어봐", "하나더 추가해봐", "끌 수도 있고"): the three ways to choose between, the one taken told under them, and the wings' switch, in the settings and in a fight's pause menu
 	var switches := func(in_: Control) -> Dictionary:   # (each of the two rows there: its buttons' words, and which of them is on)
 		var out_ := {}
 		for q in in_.find_children("*", "HBoxContainer", true, false):
@@ -21035,19 +21216,23 @@ func _law_screens(gm: Game) -> void:
 	Store.save.law = Law.blank(); u.back_stack.clear(); u.show_screen("menu"); u.open_sub("settings"); var sw := [switches.call(u.set_body).size()]; u.back(); sw.push_back(Codex.guns().any(func(c): return str(c.name).begins_with("악마의")))
 	Store.save.law.won = ["demon"]; gm.begin(16); gm.stats.law = {"race": "demon", "done": 4, "of": 4, "end": true}; u.show_result("clear"); await get_tree().process_frame; var whispered := [u.cur, L.b_pic.visible, L.b_pic.what, L.b_go.visible]; var whispered_says := _words(L.b_body); L.b_no.pressed.emit(); whispered.append_array([u.cur, L.said.text])
 	u.back_stack.clear(); u.show_screen("menu"); u.open_sub("hero"); var rows7: Array = hero_rows.call(); u.back(); u.open_sub("settings"); var keys7 := _words(u.set_body); sw.push_back(switches.call(u.set_body)); press_.call(u.set_body, "방식 2 · 전체"); press_.call(u.set_body, "끄기"); sw.append_array([switches.call(u.set_body), Whisper.way(), Store.settings.wings]); u.render_settings(); sw.push_back(switches.call(u.set_body))
+	var told := func(in_: Control) -> String: return "".join(in_.find_children("*", "Label", true, false).filter(func(q): return q.has_meta("whisper_note") and not q.is_queued_for_deletion()).map(func(q): return (q as Label).text))
+	var tells := [told.call(u.set_body)]; press_.call(u.set_body, "방식 3 · 시간정지"); tells.append_array([told.call(u.set_body), Whisper.way(), switches.call(u.set_body)["악마의 속삭임"]]); u.back(); u.open_sub("hero"); tells.push_back(str((hero_rows.call() as Array)[0])); u.back(); u.open_sub("settings"); press_.call(u.set_body, "방식 2 · 전체"); tells.push_back(Whisper.way())
 	u.is_touch = true; u.render_settings(); var keys8 := _words(u.set_body); var hand7 := L._turned(str(Law.REWARD.demon.active.text), "whisper") + L._turned(str(Law.REWARD.demon.passive.text), "wings"); u.is_touch = false; u.pad = true; var pad7 := L._turned(str(Law.REWARD.demon.active.text), "whisper") + L._turned(str(Law.REWARD.demon.passive.text), "wings"); u.pad = false; u.back()
 	gm.begin(1); u.in_stage = true; u.show_screen("pause"); await get_tree().process_frame; var pz: Control = u.screens["pause"]; sw.append_array([switches.call(pz), gm.enemies.wings.on]); press_.call(pz, "방식 1 · 구체"); press_.call(pz, "켜기"); sw.append_array([switches.call(pz), Whisper.way(), gm.enemies.wings.on, Store.settings.wings])
 	gm.begin(10); u.show_screen("pause"); await get_tree().process_frame; sw.push_back(switches.call(pz).size()); u.in_stage = false; u.cur = ""; gm.begin(1); u.back_stack.clear(); u.show_screen("menu")
-	var on1 := {"악마의 속삭임": ["방식 1 · 구체 *", "방식 2 · 전체"], "악마의 날개": ["켜기 *", "끄기"]}; var on2 := {"악마의 속삭임": ["방식 1 · 구체", "방식 2 · 전체 *"], "악마의 날개": ["켜기", "끄기 *"]}
+	var on1 := {"악마의 속삭임": ["방식 1 · 구체 *", "방식 2 · 전체", "방식 3 · 시간정지"], "악마의 날개": ["켜기 *", "끄기"]}; var on2 := {"악마의 속삭임": ["방식 1 · 구체", "방식 2 · 전체 *", "방식 3 · 시간정지"], "악마의 날개": ["켜기", "끄기 *"]}
 	var cards := {}; for c: Dictionary in Codex.guns(): if str(c.name).begins_with("악마의"): cards[c.name] = ", ".join((c.rows as Array).map(func(q): return "%s %s" % [q[0], q[1]])) + " " + str(c.note)
-	check("the demon's run finished: in the ball with its letters, floating, over what it leaves; two rows on the 주인공 screen, their keys in the settings (a finger's buttons on a touch screen, a pad's), the codex their numbers; the two ways of the skill to choose between and the wings to switch off, by two buttons each, in the settings and in a fight's pause menu, there at once and kept (not before it is yours, nor in stage 6)",
-		whispered == ["boon", true, "whisper", false, "over", "악마로 스테이지 6을 끝까지 깼습니다"] and ["완주", "악마의 속삭임: 關係逆轉", "악마의 날개", "늘 날아다닙니다"].all(func(t): return whispered_says.contains(t)) and not whispered_says.contains("조준경")
+	check("the demon's run finished: in the ball with its letters, floating, over what it leaves; two rows on the 주인공 screen, their keys in the settings (a finger's buttons on a touch screen, a pad's), the codex their numbers; the three ways of the skill to choose between, by a button each and the one taken told under them at once, and the wings to switch off, in the settings and in a fight's pause menu, there at once and kept (not before it is yours, nor in stage 6)",
+		whispered == ["boon", true, "whisper", false, "over", "악마로 스테이지 6을 끝까지 깼습니다"] and ["완주", "악마의 속삭임: 關係逆轉", "시간정지", "악마의 날개", "점프하면 5 m까지"].all(func(t): return whispered_says.contains(t)) and not whispered_says.contains("조준경")
 		and sw == [0, false, on1, on2, "all", false, on2, on2, false, on1, "ball", true, true, 0]
-		and rows7.size() == 2 and str(rows7[0]).contains("액티브 스킬") and str(rows7[0]).contains("악마의 속삭임: 關係逆轉 · Q 키로 투사체를 쏜 적에게 되돌리기 · 방식 1 · 구체 배리어") and str(rows7[1]).contains("패시브") and str(rows7[1]).contains("악마의 날개 · 늘 날아다님 · Space 위로, C 아래로 · B 키로 끄고 켜기")
-		and keys7.contains("악마의 속삭임 Q") and keys7.contains("방식 바꾸기 J") and keys7.contains("악마의 날개 Space 위로 C 아래로 · B 끄고 켜기") and not keys7.contains("바람걸음") and keys8.contains("악마의 속삭임 · 속삭임 버튼") and keys8.contains("점프 버튼 위로 · 내려가기 버튼 아래로 · 날개 버튼 끄고 켜기") and not keys8.contains("J 키")
-		and hand7.contains("속삭임 버튼으로 투사체를") and hand7.contains("점프 버튼 위로, 내려가기 버튼 아래로") and hand7.contains("날개 버튼으로 끄고") and not hand7.contains("키로") and pad7.contains("십자 아래로 투사체를") and pad7.contains("A 위로, B 누르고 있기 아래로") and pad7.contains("십자 오른쪽(스테이지 5는 위)으로 끄고") and not pad7.contains("키로")
-		and cards.keys() == ["악마의 속삭임: 關係逆轉", "악마의 날개"] and ["%d초" % int(Whisper.K().t), "반경 %d m" % int(Whisper.K().r), "%d초" % int(Whisper.K().cd), "전 맵의 투사체를 모두", "J 키로도", "내가 쏜 로켓과 아군이 쏜 것도", "투사체를 쏘지 않습니다"].all(func(t): return str(cards.get("악마의 속삭임: 關係逆轉", "")).contains(t)) and ["초속 %d m" % int(Player.WING.rise), "%d m까지" % int(Player.WING.top), "낙하산 대신"].all(func(t): return str(cards.get("악마의 날개", "")).contains(t)),
-		[whispered, whispered_says, sw, rows7, keys7.contains("방식 바꾸기 J"), hand7, pad7, cards])
+		and rows7.size() == 2 and str(rows7[0]).contains("액티브 스킬") and str(rows7[0]).contains("악마의 속삭임: 關係逆轉 · Q 키로 투사체를 쏜 적에게 되돌리기 · 방식 1 · 구체 배리어") and str(rows7[1]).contains("패시브") and str(rows7[1]).contains("악마의 날개 · 점프 5 m · 공중에서 한 번 더 10 m · 높은 곳에서 떨어지면 저절로 펴져 천천히 내려옴 · B 키로 끄고 켜기")
+		and tells.size() == 6 and str(tells[0]).begins_with("방식 2: ") and str(tells[1]).begins_with("방식 3: 5초 동안 적의 투사체가 모두 그 자리에 멈추고, 그동안 쏜 것도 1 m를 못 가고 멈춥니다") and str(tells[1]).contains("쿨타임 30초") and str(tells[1]).ends_with("J 키로도 바꿈") and tells[2] == "stop" and tells[3] == ["방식 1 · 구체", "방식 2 · 전체", "방식 3 · 시간정지 *"] and str(tells[4]).contains("악마의 속삭임: 關係逆轉 · Q 키로 5초 동안 적의 투사체 멈추기 · 방식 3 · 시간정지") and tells[5] == "all"
+		and keys7.contains("악마의 속삭임 Q") and keys7.contains("방식 바꾸기 J") and keys7.contains("악마의 날개 점프 5 m · 공중에서 한 번 더 10 m · C 누르고 있기 빨리 내려가기 · B 끄고 켜기") and not keys7.contains("바람걸음") and keys8.contains("악마의 속삭임 · 속삭임 버튼") and keys8.contains("악마의 날개 · 점프 5 m · 공중에서 한 번 더 10 m · 내려가기 버튼 빨리 내려가기 · 날개 버튼 끄고 켜기") and not keys8.contains("J 키")
+		and hand7.contains("속삭임 버튼으로 씁니다") and hand7.contains("내려가기 버튼을 누르고 있으면 빨리 내려갑니다") and hand7.contains("날개 버튼으로 끄고") and not hand7.contains("키로") and not hand7.contains("C 키") and pad7.contains("십자 아래로 씁니다") and pad7.contains("B 버튼을 누르고 있으면 빨리 내려갑니다") and pad7.contains("십자 오른쪽(스테이지 5는 위)으로 끄고") and not pad7.contains("키로")
+		and cards.keys() == ["악마의 속삭임: 關係逆轉", "악마의 날개"] and ["%d초" % int(Whisper.K().t), "반경 %d m" % int(Whisper.K().r), "%d초" % int(Whisper.K().cd), "전 맵의 투사체를 모두", "J 키로도", "내가 쏜 로켓과 아군이 쏜 것도", "투사체를 쏘지 않습니다", "방식 3 시간정지 · %d초 · 전 맵의 적 투사체가 멈춤 · 그동안 쏜 것도 1 m를 못 감" % int(Whisper.K().stop_t), "방식 3 %d초" % int(Whisper.K().stop_cd), "멈춘 투사체는 닿아도 다치지 않고"].all(func(t): return str(cards.get("악마의 속삭임: 關係逆轉", "")).contains(t))
+		and ["점프 %d m" % int(Player.WING.leap), "이단 점프 공중에서 한 번 더 · %d m까지" % int(float(Player.WING.leap) + float(Player.WING.again)), "%d m보다 높은 데서 떨어지면 저절로 · 초속 2.5 m" % int(Player.WING.open), "C 키를 누르고 있는 동안", "낙하산 대신", "이단 점프까지 쓴 뒤에"].all(func(t): return str(cards.get("악마의 날개", "")).contains(t)),
+		[whispered, whispered_says, sw, rows7, tells, keys7, keys8, hand7, pad7, cards])
 	# ---- the scope set on its gun, in 총기 커스텀
 	var set_on := func() -> Array: return u.cu_body.find_children("*", "Button", true, false).filter(func(b): return b.has_meta("mount"))
 	var sight_of := func() -> Array: return u.cu_body.find_children("*", "OptionButton", true, false).map(func(o): return (o as OptionButton).item_count)

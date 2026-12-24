@@ -28,9 +28,10 @@ extends RefCounted
 ## 있음" (WindWalk; until then it was with you always, 10 % and 50 %), and the orc's two: "오크 패시브스킬. 자신의 반경 10M내에서 생명력
 ## 흡수함. 자신과 근접한 적에게는 100퍼센트. 10미터에서는 10퍼센트. 가까울수록 흡수율 높아짐. 상대가 받은데미지(자신이 가한데미지 아님. …)"
 ## (steal, Enemies.drain) and "액티브스킬:전쟁의 포효. 크게 포효하여 모든 아군들이 사기를 얻는다. 30초간 슈퍼아머(경직,밀림없음.총기
-## 반동없음.)공격속도50%증가.초당 체력 50 회복. 스테이지당 한번만쓸수있음" (WarCry). And the demon's two ((다음 버전), the owner's, C-ㄷ-8):
-## "악마는 패시브 스킬은 상시 날아다니는거야. 끌 수도 있고" (Wings) and "액티브스킬의 이름은 악마의 속삭임:관계역전(한자로표기)" (Whisper), of
-## which the owner is choosing between two ways, "밸런스때문에 고민중": both are made, one of them on at a time (Store.settings.whisper).
+## 반동없음.)공격속도50%증가.초당 체력 50 회복. 스테이지당 한번만쓸수있음" (WarCry). And the demon's two ((다음 버전), the owner's, C-ㄷ-8 and
+## C-ㄷ-10): "점프하면 기존보다 몇배의 높이로 점프한다.한4~5m정도. 그리고 이단점프가 가능하다. 이단점프하면 10m는 올라가겠지. 높은곳에서 떨어져도 자동으로
+## 날개가 펴져서 서서히 내려온다" (Wings; its numbers are Player.WING; "끌 수도 있고") and "액티브스킬의 이름은 악마의 속삭임:관계역전(한자로표기)"
+## (Whisper), of which the owner is choosing between three ways, "밸런스때문에 고민중": all are made, one of them on at a time (Store.settings.whisper).
 ## (A people not in here would be played and finished all the same, and have its reward from the day it is written in here: won keeps it)
 const REWARD := {
 	"elf": {
@@ -42,8 +43,9 @@ const REWARD := {
 		"passive": {"name": "룬 갑주", "ward": 200.0, "ward_t": 5.0, "immune": true, "text": "5초 동안 맞지 않으면 방어막 200 생성 · 기절, 화상, 출혈 같은 상태 이상에 걸리지 않음"},
 	},
 	"demon": {
-		"active": {"id": "whisper", "name": "악마의 속삭임: 關係逆轉", "t": 5.0, "r": 2.0, "cd": 40.0, "all_cd": 40.0, "text": "Q 키로 투사체를 쏜 적에게 돌려보냅니다 · 방식 1: 5초 동안 구체가 온몸을 감싸고, 날아오는 투사체를 돌려보냄 · 방식 2: 쓰는 순간 전 맵에 떠 있는 투사체가 모두 쏜 이에게 돌아가 피해를 줌 · 방식은 설정에서 고릅니다 · 40초마다 쓸 수 있습니다"},
-		"passive": {"id": "wings", "name": "악마의 날개", "text": "늘 날아다닙니다 · Space 위로, C 아래로, 가만히 있으면 그 자리에 떠 있음 · B 키로 끄고 켤 수 있습니다"},
+		"active": {"id": "whisper", "name": "악마의 속삭임: 關係逆轉", "t": 5.0, "r": 2.0, "cd": 40.0, "all_cd": 40.0, "stop_t": 5.0, "stop_d": 0.7, "stop_cd": 30.0,
+			"text": "Q 키로 씁니다 · 방식 1: 5초 동안 구체가 온몸을 감싸고, 날아오는 투사체를 쏜 적에게 돌려보냄 · 방식 2: 쓰는 순간 전 맵에 떠 있는 투사체가 모두 쏜 이에게 돌아가 피해를 줌 · 방식 3(시간정지): 5초 동안 적의 투사체가 모두 멈추고, 그동안 쏜 것도 1 m를 못 감 · 방식은 설정에서 고릅니다 · 쿨타임 40초, 시간정지는 30초"},
+		"passive": {"id": "wings", "name": "악마의 날개", "text": "점프하면 5 m까지 뛰어오르고, 공중에서 한 번 더 뛰면 10 m까지 올라갑니다 · 높은 곳에서 떨어지면 날개가 저절로 펴져 천천히 내려옵니다 · C 키를 누르고 있으면 빨리 내려갑니다 · B 키로 끄고 켤 수 있습니다"},
 	},
 	"orc": {
 		"active": {"id": "cry", "name": "전쟁의 포효", "t": 30.0, "rate": 1.5, "heal": 50.0, "text": "B 키로 크게 포효해 모든 아군의 사기를 올립니다 · 30초 동안 슈퍼아머(경직과 밀림, 총기 반동 없음) · 공격 속도 +50% · 초당 체력 50 회복 · 스테이지마다 한 번만 쓸 수 있습니다"},

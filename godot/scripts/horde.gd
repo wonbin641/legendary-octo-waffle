@@ -25,7 +25,7 @@ const LV := 0.78           # how much higher one stands for each body under it
 const UP := 1.08           # how high a step up it climbs at once
 const GRAB_Y := 2.86       # its feet so high at the wall, its hands reach the edge
 const HANG_Y := 3.02       # where its feet are as it hangs there
-const REACH_Y := 5.9       # ...and how high its hands get as it snaps at you over the rail: whoever flies higher (the demon's wings, (다음 버전)) is out of its reach; on foot nobody is (a jump off the step: 5.6)
+const REACH_Y := 5.9       # ...and how high its hands get as it snaps at you over the rail: whoever leaps higher (on the demon's wings, (다음 버전)) is out of its reach; on foot nobody is (a jump off the step: 5.6)
 const IN_Z := Rampart.THICK + 0.38   # where it stands once over: clear of the wall by a body's half (one still in it by a hair, and the first sideways step throws it to the wall's far end: Phys.move_xz)
 const DX := [0, -1, 1, -1, 1]; const DR := [1, 1, 1, 0, 0]
 ## the waves: when (s; or as soon as fewer than EARLY of those before it are left), how many, and to which places along the wall

@@ -22,24 +22,29 @@ const INK := Vector3(0.022, 0.016, 0.019); const SKIN := Vector3(0.082, 0.008, 0
 
 var mat: ShaderMaterial
 var rows := PackedVector4Array()
-var spread := 0.0; var _b := Basis.IDENTITY; var _set := false
+var spread := 0.0; var soft := 11.0; var _b := Basis.IDENTITY; var _set := false   # (how far open; how closely they follow the chest's turns)
+var across := 0.0; var behind := 0.0         # (your own out of your own eyes, View3.ends: brought round forward till the longest finger's end is seen so far to the side, the tangent of its angle, their roots so far behind the eye; 0: the hero's, as the beat has them)
 
 func _init() -> void:
 	name = "HeroWings"; rows.resize(NB * 3); mesh = shape(); mat = ShaderMaterial.new(); mat.shader = shader(); material_override = mat
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; custom_aabb = AABB(Vector3(-1.6, -1.4, -1.0), Vector3(3.2, 2.8, 2.0))
 
 ## where they are now. chest: the chest in the hero's space; open: 0 folded .. 1 spread; beat: how many beats so far; rise: -1
-## sinking .. 1 rising; go: how fast ahead (m/s)
-func pose(chest: Transform3D, open: float, beat: float, rise: float, go: float, dt: float) -> void:
-	var b := chest.basis.orthonormalized(); _b = b if not _set else Basis(_b.get_rotation_quaternion().slerp(b.get_rotation_quaternion(), 1.0 - exp(-dt * 11.0))); _set = true   # (they follow the chest's turns softly: it turns with the weapon)
+## sinking .. 1 rising (2: thrown up by them); go: how fast ahead (m/s); calm: 0 beating .. 1 held spread, holding a fall: a little
+## raised, their tips highest, hardly stirring
+func pose(chest: Transform3D, open: float, beat: float, rise: float, go: float, dt: float, calm := 0.0) -> void:
+	var b := chest.basis.orthonormalized(); _b = b if not _set else Basis(_b.get_rotation_quaternion().slerp(b.get_rotation_quaternion(), 1.0 - exp(-dt * soft))); _set = true   # (they follow the chest's turns softly: it turns with the weapon)
 	transform = Transform3D(_b, chest.origin); spread = open
 	var o := smoothstep(0.0, 1.0, open); var f := 1.0 - o; var ph := beat * TAU; var fast := clampf(go / 8.0, 0.0, 1.0)
-	var amp := (0.36 + 0.2 * maxf(0.0, rise) - 0.12 * maxf(0.0, -rise) - 0.12 * fast) * o; var up := cos(ph)   # (1 at the top of a beat; down from 0 to a half of it)
-	var goes_up := maxf(0.0, -sin(ph)) * o   # (on the way up again: the fingers drawn in)
-	var lift := (-0.1 + 0.22 * maxf(0.0, -rise) + 0.1 * fast) * o + amp * up; var sweep := (-0.1 + 0.22 * sin(ph) * (1.0 - 0.5 * fast) - 0.18 * fast) * o - 0.55 * f
-	var whole := Basis(Vector3.UP, sweep) * Basis(Vector3.BACK, lift)
+	var amp := (0.36 + 0.2 * maxf(0.0, rise) - 0.12 * maxf(0.0, -rise) - 0.12 * fast) * o * (1.0 - 0.72 * calm); var up := cos(ph)   # (1 at the top of a beat; down from 0 to a half of it)
+	var goes_up := maxf(0.0, -sin(ph)) * o * (1.0 - 0.85 * calm)   # (on the way up again: the fingers drawn in)
+	var lift := (-0.1 + 0.22 * maxf(0.0, -rise) + 0.1 * fast + 0.16 * calm) * o + amp * up; var sweep := (-0.1 + 0.22 * sin(ph) * (1.0 - 0.5 * fast) * (1.0 - 0.72 * calm) - 0.18 * fast) * o - 0.55 * f
 	var turn := [FOLD[0] * f, FOLD[1] * f, 0.0, 0.0, 0.0, 0.0]; turn[1] = float(turn[1]) - 0.22 * goes_up + 0.16 * amp * up
-	for i in 4: turn[2 + i] = float(FOLD[2 + i]) * f - (0.34 - 0.1 * i) * goes_up - amp * (0.55 - 0.09 * i) * sin(ph + 0.5) * 0.9
+	for i in 4: turn[2 + i] = float(FOLD[2 + i]) * f - (0.34 - 0.1 * i) * goes_up - amp * (0.55 - 0.09 * i) * sin(ph + 0.5) * 0.9 + 0.1 * calm * o
+	if across > 0.0:
+		var a: Vector3 = Basis(Vector3.BACK, lift) * (Basis(Vector3.BACK, float(turn[0])) * ELBOW + Basis(Vector3.BACK, float(turn[1])) * (WRIST - ELBOW) + Basis(Vector3.BACK, float(turn[2])) * ((TIPS[0] as Vector3) - WRIST))
+		sweep = acos(clampf(-(across * (ROOT.z + behind) + ROOT.x) / (Vector2(a.x, a.z).length() * sqrt(1.0 + across * across)), -1.0, 1.0)) - atan(across) - atan2(-a.z, a.x)
+	var whole := Basis(Vector3.UP, sweep) * Basis(Vector3.BACK, lift)
 	_row(BODY, Basis.IDENTITY, Vector3.ZERO, Vector3.ZERO)
 	var A := whole * Basis(Vector3.BACK, float(turn[0])); _row(ARM, A, Vector3.ZERO, Vector3.ZERO); var el := A * ELBOW
 	var F := whole * Basis(Vector3.BACK, float(turn[1])); _row(FORE, F, el, ELBOW); var wr := el + F * (WRIST - ELBOW)
