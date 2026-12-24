@@ -51,7 +51,7 @@ static func shade_mesh() -> ArrayMesh: return load(DIR + "an2_shade.res")
 
 static func shader() -> Shader:
 	# (its own corners are shaded in its picture, as the Vulcan's: on the computer the game's occlusion leaves it be, on the web its shade is eased)
-	if _shader == null: _shader = Shader.new(); _shader.code = BODY_SHADER % ["stencil_mode write, compare_always, %d;" % MoonShadow.HAND if Gfx.fplus else "", Gfx.ALBEDO_GLSL]
+	if _shader == null: _shader = Shader.new(); _shader.code = BODY_SHADER % ["stencil_mode write, compare_always, %d;" % MoonShadow.HAND if Gfx.fplus else "", Gfx.ALBEDO_GLSL + AirbaseArt.HAZE_GLSL]
 	return _shader
 
 ## the sky and the ground as a thing shows them back, no matter which renderer (its panes and its body both): needs horizon, zenith, ground and grain_tex
@@ -230,7 +230,7 @@ void fragment() {
 	float so = clamp(pow(nv + shade, exp2(-16.0 * rough - 1.0)) - 1.0 + shade, 0.0, 1.0);
 	emis += rad * (f0 * ab.x + ab.y * clamp(50.0 * f0.g, 0.0, 1.0)) * so;
 	emis += base * (1.0 - metal) * ground * clamp(0.5 - 0.5 * wn.y, 0.0, 1.0) * shade;   // (what the ground gives back to its underside: the game's own light from round about is the same from above and below)
-	ALBEDO = albedo_of(base); METALLIC = metal; ROUGHNESS = rough; SPECULAR = spec; AO = shade; AO_LIGHT_AFFECT = 0.0; EMISSION = albedo_of(emis);
+	ALBEDO = albedo_of(base); METALLIC = metal; ROUGHNESS = rough; SPECULAR = spec; AO = shade; AO_LIGHT_AFFECT = 0.0; EMISSION = albedo_of(emis); HAZE
 }
 """ + VulcanArt.LIGHT_GLSL
 

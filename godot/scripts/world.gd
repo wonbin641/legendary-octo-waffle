@@ -574,7 +574,7 @@ func dispose() -> void:
 ## see-through, and the globals Forward+'s see-through layers read
 func _set_fog(fogc: Vector3, density: float) -> void:
 	var e: float = style.get("exposure", 1.15); var fog_scene := Gfx.scene_for(fogc, e)   # (three.js mixed the fog colour into the finished picture; this scene colour tone maps to it)
-	fog_mat.set_shader_parameter("col", Gfx.albedo_of(fog_scene)); fog_mat.set_shader_parameter("density", density)
+	fog_mat.set_shader_parameter("col", Gfx.albedo_of(fog_scene)); fog_mat.set_shader_parameter("density", 0.0 if Gfx.fplus and style.get("airbase", false) else density)   # (the final chapter's things mix it in themselves there: AirbaseArt.HAZE_GLSL)
 	fog_mat.set_shader_parameter("disp", fogc); fog_mat.set_shader_parameter("exposure", Gfx.exposure(e))   # (Forward+: mixed as shown)
 	env.fog_light_color = Color(fog_scene.x, fog_scene.y, fog_scene.z).linear_to_srgb(); env.fog_depth_end = sqrt(3.0) / density
 	Gfx.set_view_globals(Gfx.exposure(e), Gfx.TONE_WHITE, density, fogc, fog_scene, env.fog_depth_end)   # (Forward+'s see-through layers)

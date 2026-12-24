@@ -26,6 +26,7 @@ const WAVES := [
 	{"name": "5파 · 총공세", "sub": "높이 뜬 샛별-4가 공격을 이끕니다 · 신궁과 함께 떨어뜨리세요", "list": [[0.0, "s4", 1, 0.0, 15.0, 0.0], [7.0, "dart", 5, 1.2, 0.0, 80.0], [18.0, "an2", 1, 0.0, 0.0, 0.0], [22.0, "cross", 5, 1.0, -40.0, 60.0], [34.0, "hexa", 4, 1.2, 20.0, 90.0], [42.0, "dart", 6, 0.9, 0.0, 120.0], [54.0, "s9", 1, 0.0, -30.0, 0.0], [60.0, "cross", 6, 0.8, 30.0, 90.0], [72.0, "dart", 6, 0.7, 0.0, 140.0]]}]
 const MEN := 6; const STRAFE := 18.0      # the men aboard each AN-2; what one round of its side guns costs you
 const LED := 1.35; const OVER_T := [3.4, 4.2]      # how much harder all strike while the 샛별-4 is up; how often a six-armed one lets a bomblet go (하드모드, 이지모드)
+const RICH := 0.6        # how full the explosions of what gets through are (AirBoom.bomb): many come, a hundred metres off
 const HELP := 0.034      # how near its mark (radians) the gun finds the rest of the way itself, where it helps
 const REST := 5.0; const CREW_T := 15.0; const CREW_DMG := 45.0; const GUARD := 100.0
 const WIND := Vector3(1.6, 0.0, 1.1)
@@ -113,7 +114,7 @@ func warm() -> Array:
 		for m: MeshInstance3D in [r.mi, r.stand, r.whirl] + ([r.panes] if k == "an2" else []): what.push_back([m.mesh, m, m.layers])
 	what.append_array([[SaetbyolArt.round_mesh(), spares.s9[0].mi, spares.s9[0].mi.layers], [SingungArt.round_mesh(), ab.crew.mi, ab.crew.mi.layers]]); out = RhinoArt.tiny(what)
 	for k: String in crowds:      # (the swarms: one of each, too small to see)
-		var c: RaidArt.Crowd = crowds[k]; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = c.mm.use_custom_data; mm.mesh = c.mm.mesh; mm.instance_count = 1; mm.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3.ZERO))
+		var c: RaidArt.Crowd = crowds[k]; var mm := RaidArt.many(c.mm.mesh, 1, c.mm.use_custom_data); mm.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3.ZERO))
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = c.mi.material_override; mi.layers = c.mi.layers; mi.custom_aabb = AABB(Vector3.ONE * -3000.0, Vector3.ONE * 6000.0); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; out.push_back(mi)
 	return out
 
@@ -203,8 +204,8 @@ func _dart(f: Flyer, dt: float) -> void:
 ## it got through: what it struck, and what that costs
 func _landed(f: Flyer) -> void:
 	f.live = false; f.gone = true; if f.counts: passed += 1
-	if f.at_you: ab.boom.bomb(f.at + (f.at - seat.eye()).normalized() * 3.0, 0.55); _you(float(f.K.dmg), f.at)
-	else: ab.boom.bomb(f.at, 1.0)
+	if f.at_you: ab.boom.burst(f.at + (f.at - seat.eye()).normalized() * 3.0, f.vel * 0.1, 1.15, AirbaseArt.HILL); _you(float(f.K.dmg), f.at)      # (in the air before you: no earth, no pillar of smoke to stand before your eyes)
+	else: ab.boom.bomb(f.at, 1.0, 0.0, 1.0, RICH)
 	_cost(float(f.K.guard), f.at, float(f.K.asset)); voice.far("f1_boom", 1.0, f.at); player.shake = maxf(player.shake, clampf(60.0 / maxf(20.0, f.at.distance_to(player.pos)), 0.05, 0.5))
 func _cost(n: float, p: Vector3, asset: float) -> void:
 	var up := list.any(func(o: Flyer) -> bool: return o.kind == "s4" and o.live); var k := blow * (LED if up else 1.0); guard = maxf(0.0, guard - n * k); alarm = 1.0; var a = ab.harm(p, asset * k, 6.0)
@@ -235,7 +236,7 @@ func _bomblets(dt: float) -> void:
 		d.vel.y -= 9.8 * dt; d.at += d.vel * dt; var roof: float = AirbaseArt.lay(d.at.x, d.at.z)
 		for a: Dictionary in ab.assets: if not a.down and Vector2(d.at.x - a.at.x, d.at.z - a.at.z).length() < float(a.r): roof = maxf(roof, float(a.h) * 0.8)
 		if d.at.y <= roof + 0.2:
-			drops.erase(d); ab.boom.bomb(d.at, 0.5); voice.far("f1_boom", 0.55, d.at); if d.you: if d.at.distance_to(seat.eye()) < 9.0: _you(float(d.K.dmg), d.at)
+			drops.erase(d); ab.boom.bomb(d.at, 0.5, 0.0, 1.0, RICH); voice.far("f1_boom", 0.55, d.at); if d.you: if d.at.distance_to(seat.eye()) < 9.0: _you(float(d.K.dmg), d.at)
 			_cost(float(d.K.guard), d.at, float(d.K.asset))
 
 ## the AN-2: along the field, two men out at each of three places, round again behind the hills, till it is shot down

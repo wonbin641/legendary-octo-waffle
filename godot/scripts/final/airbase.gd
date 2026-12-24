@@ -314,7 +314,7 @@ func harm(p: Vector3, dmg: float, reach := 0.0) -> Variant:
 	for a: Dictionary in assets:
 		if a.down or Vector2(p.x - a.at.x, p.z - a.at.z).length() > float(a.r) + reach: continue
 		a.hp = maxf(0.0, a.hp - dmg); a.hurt = 1.0; hit = a
-		if a.hp <= 0.0: _fell(a, true, a.k, 1.7); boom.bomb(a.at + Vector3(0, 2, 0), 1.7)
+		if a.hp <= 0.0: _fell(a, true, a.k, 1.15); boom.bomb(a.at + Vector3(0, 2, 0), 1.7)
 		break
 	return hit
 ## how much of the base still stands (0..1)
