@@ -53,6 +53,13 @@ func _end() -> void:
 	ledger.save(final_mode); print("ALL OK" if fails == 0 else "%d FAILED" % fails)
 	get_tree().quit(1 if fails > 0 else 0)
 
+## what lies behind the menus and round the fight is drawn one frame in thirty here (tests/unseen.gd, 1.102.0): no check of
+## this test looks at a picture (aim.tscn's do), and with every one drawn the test did not get through in its LIMIT_S on a
+## slow machine. An error in drawing the world is still heard
+var unseen = preload("res://tests/unseen.gd").new()
+var _nth := 0
+func _process(_dt: float) -> void: _nth += 1; unseen.draw(main, _nth % 30 == 1)
+
 func _frames(n := 2) -> void:
 	for i in n: await get_tree().process_frame
 func _press(p: Vector2) -> void:
@@ -179,7 +186,7 @@ func _ready() -> void:
 		if "--only=records" in OS.get_cmdline_user_args(): await _records_check()
 		if "--only=view3" in OS.get_cmdline_user_args(): await _view3_check()
 		if "--only=realm" in OS.get_cmdline_user_args(): await _realm_check()
-		if "--only=law" in OS.get_cmdline_user_args(): await _law_check()
+		if "--only=law" in OS.get_cmdline_user_args(): await _law_check(); await _forge_check()
 		main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 		_end(); return
 	# the weapon layout from the menu
@@ -394,6 +401,7 @@ func _ready() -> void:
 	await _records_check()   # (1.93.0: last, so no check before it sees anything else)
 	await _view3_check()   # (1.95.0: 3인칭 and the hero, after them all)
 	await _law_check()   # (1.101.0: the elf's scope)
+	await _forge_check()   # (1.102.0: the dwarf's giant turret)
 	main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 	_end()
 
@@ -700,4 +708,27 @@ func _law_check() -> void:
 	await _tap(main._touch_buttons().ads[0]); await game_.call(0.7); var after: Array = [lens.on, main._touch_buttons().keys() == before]
 	check("...in a fight 조준 tapped looks through it, and ＋ and － are there beside the arrows (a finger's size, on the screen and clear of every other button and the arrows): a tap a notch in or out, held on it goes on till it is lifted; gone once 조준 is tapped again",
 		with == ["zin", "zout"] and clash.is_empty() and look == [true, "×4.0", true, "×5.0", "×4.0", true, true, "rifle"] and after == [false, true], [with, clash, look, held, after])
+	main.picture.scene_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; main.to_menu(); Store.save = keep; Store.persist(); main.apply_settings(); await _frames(2)
+
+## 거대 룬 포탑 (1.102.0, the dwarf's; HeroTower) by a finger: with stage 6 finished as the dwarf there is a button more in a fight,
+## a finger's size and clear of everything; tapped before its gauge is full it says how far it is and builds nothing, tapped
+## full it sets the turret up; before the turret 근접 is 망치, and a tap of it mends; the view still turns under a finger there
+func _forge_check() -> void:
+	var game_ := func(t: float) -> void:   # (so many seconds of the game's own time)
+		var t0: float = main.time
+		while main.time - t0 < t: await _frames(1)
+	main.to_menu(); await _frames(2); var keep: Dictionary = Store.save.duplicate(true); main.picture.scene_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	var names := []; var clash := []; var sizes := []
+	for won: Array in [[], ["dwarf"]]:
+		Store.save.law = Law.blank(); Store.save.law.won = won; Store.save.loadout = ["pistol", null, null, null, null, null, null]; main.command("touch"); main.command("start 1"); main.player.invuln = 1e9; await game_.call(0.8); await _tap(Vector2(450, 200)); await game_.call(0.3)
+		var b: Dictionary = main._touch_buttons(); names.push_back(b.has("turret")); clash.append_array(_apart(b))
+		if b.has("turret"): sizes.push_back(float(b.turret[1]) * 2.0); sizes.push_back(b.melee[2])
+	for e in main.enemies.list: e.pos = Vector3(500.0, 0.0, 500.0); e.alert = false
+	var P: Player = main.player; P.pos = Vector3(0.0, 0.0, 6.0); P.yaw = 0.0; P.pitch = 0.0; var tw: HeroTower = main.enemies.turret; tw.gauge = 640.0; var at: Vector2 = main._touch_buttons().turret[0]
+	await _tap(at); await game_.call(0.1); var did := [tw.up(), main.hudd.hint_text]; tw.gauge = HeroTower.full(); await _tap(at); await game_.call(0.8); did.append_array([tw.up(), tw.gauge])
+	if tw.up(): P.pos = tw.body.pos + Vector3(0.0, 0.0, TurretArt.HALF * tw.body.k + 0.8); P.yaw = 0.0; tw.hp = 1000.0; await game_.call(0.1)
+	var by: Dictionary = main._touch_buttons(); clash.append_array(_apart(by)); did.push_back(by.melee[2]); await _tap(by.melee[0]); await game_.call(0.4); did.push_back(tw.hp); var yaw0: float = P.yaw
+	await _drag(Vector2(main.hud.size.x * 0.62, main.hud.size.y * 0.35), Vector2(90, 0)); await _frames(3); var turned := wrapf(P.yaw - yaw0, -PI, PI) < -0.05
+	check("the dwarf's giant turret on the phone: a button more in a fight once it is yours, a finger's size and clear of every other and the arrows; tapped at 64 % it says so and builds nothing, tapped full it sets the turret up; before the turret 근접 is 망치 and a tap of it gives the turret 300 of its health; a finger drawn over the screen still turns the view",
+		names == [false, true] and clash.is_empty() and sizes[0] >= 44.0 and sizes[1] == "근접" and did.slice(0, 2) == [false, "거대 룬 포탑 · 게이지 64%"] and did.slice(2) == [true, 0.0, "망치", 1300.0] and turned, [names, clash, sizes, did, turned])
 	main.picture.scene_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; main.to_menu(); Store.save = keep; Store.persist(); main.apply_settings(); await _frames(2)

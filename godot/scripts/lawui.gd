@@ -87,14 +87,17 @@ func _reward(r: String, head := "") -> Control:
 	v.add_child(ui.lbl(head if head != "" else "%s 끝까지 깨면 · 주인공에게 남는 것%s" % [nm, " (받음)" if had else ""], ui.f_mono, 11, Ui.VITAL if had else Ui.STEEL, true))
 	var Q: Dictionary = Law.REWARD.get(r, {})
 	if Q.is_empty(): v.add_child(ui.lbl("보상은 아직 준비 중입니다 · 먼저 깨 두면 보상이 정해지는 날 바로 받습니다", ui.f_body, 13, Ui.INK, true)); return p
-	for q: Array in [["패시브", Q.get("passive", {})], ["총기 파츠", Q.get("part", {})]]:
+	for q: Array in [["액티브 스킬", Q.get("active", {})], ["패시브", Q.get("passive", {})], ["총기 파츠", Q.get("part", {})]]:
 		var g: Dictionary = q[1]
 		if g.is_empty(): continue
 		var row := ui.hbox(8); v.add_child(row); row.add_child(ui.lbl(str(g.name), ui.f_bold, 15, GIFT)); var k := ui.lbl(str(q[0]), ui.f_mono, 11, Ui.STEEL); k.size_flags_vertical = Control.SIZE_SHRINK_CENTER; row.add_child(k)
 		v.add_child(ui.lbl(_turned(str(g.text)), ui.f_body, 12, Ui.INK, true))
 	return p
-## the scope's words for the screen in hand: a mouse's wheel, or the two buttons a finger has for it (Main.zoom_buttons_for)
-func _turned(t: String) -> String: return t.replace("마우스 휠로", "+ - 버튼으로") if ui.is_touch else t
+## a gift's words for the screen in hand: a mouse's wheel or the two buttons a finger has for it (Main.zoom_buttons_for); the
+## keys, the touch screen's own buttons or a pad's
+func _turned(t: String) -> String:
+	if ui.is_touch: return t.replace("마우스 휠로", "+ - 버튼으로").replace("X 키로", "포탑 버튼으로").replace("V 키는", "근접 버튼은")
+	return t.replace("X 키로", "오른쪽 스틱을 눌러").replace("V 키는", Pad.label(JOY_BUTTON_B, ui.pad_ps) + "은") if ui.pad else t
 const NIGHT_UP := Color("16203a"); const GIFT := Color("7be3cf")   # (the card's ground; a gift's name, in the elves' light)
 
 ## how far the run is: each stage of 6 and whether it is won
@@ -150,14 +153,15 @@ func boon(r: String) -> void:
 	b_race = r; ui.open_sub("boon"); Snd.play("reward_fanfare")
 
 func render_boon() -> void:
-	ui.clear(b_body); var nm := str(Races.R[b_race].name); var free := Law.has_part("farscope") and Law.scope_gun() == ""
+	ui.clear(b_body); var nm := str(Races.R[b_race].name); var free := (Law.REWARD.get(b_race, {}) as Dictionary).has("part") and Law.has_part("farscope") and Law.scope_gun() == ""   # (the run that leaves the scope, and the scope on no gun yet)
 	b_body.add_child(ui.lbl("완주", ui.f_title, 20, Ui.VITAL))
 	b_body.add_child(ui.lbl("%s 스테이지 6을 끝까지 깼습니다" % Races.josa(nm, "으로"), ui.f_title, 22 if ui.size.y < 520.0 or ui.size.x < 560.0 else 30, Ui.INK, true))
 	b_body.add_child(_reward(b_race, "주인공에게 남은 것"))
 	b_body.add_child(ui.lbl(("조준경은 메인 메뉴의 총기 커스텀에서 총 하나를 골라 답니다 · 한 번 달면 옮길 수 없으니 천천히 고르세요\n" if free else "") + "이제 종족을 다시 골라 스테이지 6을 처음부터 깰 수 있습니다", ui.f_body, 13, Ui.INK, true))
 	b_go.visible = free; (b_go if free else b_no).set_meta("first", true); (b_no if free else b_go).remove_meta("first")
-	b_pic.visible = not ((Law.REWARD.get(b_race, {}) as Dictionary).get("part", {}) as Dictionary).is_empty(); b_pic.calm = Ui.calm; layout()
-	if b_pic.visible: b_pic.open()
+	var Q: Dictionary = Law.REWARD.get(b_race, {}); var shows := str((Q.get("part", Q.get("active", {})) as Dictionary).get("id", ""))   # (the scope, or the giant turret, turning over the words)
+	b_pic.visible = FarStage.OF.has(shows); b_pic.calm = Ui.calm; layout()
+	if b_pic.visible: b_pic.open(shows)
 	else: b_pic.close()
 
 ## to the guns: by way of the 메인메뉴, where that screen belongs (the gun turning beside it)
@@ -181,14 +185,30 @@ func menu_line() -> String:
 	if Law.race() == "": return "법칙 · " + ("완주 %s · " % ", ".join(w) if not w.is_empty() else "") + "출동 전에 네 종족 중 하나를 골라 그 종족으로만 스테이지 6을 끝까지 깹니다"
 	return "법칙 · " + Law.line()
 
-## the 주인공 screen's: what the finished runs left them (the passives of Law.REWARD), a row each under its own two; none, nothing
-static func gifts() -> Array: return Law.won().map(func(r): return (Law.REWARD.get(r, {}) as Dictionary).get("passive", {})).filter(func(p): return not (p as Dictionary).is_empty())
+## the 주인공 screen's: what the finished runs left them (the passives and the active skills of Law.REWARD: [what kind, the gift]), a
+## row each under its own two; none, nothing
+static func gifts() -> Array:
+	var out := []
+	for r: String in Law.won():
+		var Q: Dictionary = Law.REWARD.get(r, {})
+		for k: Array in [["active", "액티브 스킬"], ["passive", "패시브"]]:
+			if Q.has(k[0]): out.push_back([k[1], Q[k[0]]])
+	return out
 const GIFT_ROW := 34.0   # (what a row takes of the picture's height over it)
 func gift_rows(into: Container) -> void:
-	for p: Dictionary in gifts():
-		var r := ui.hbox(8); r.set_meta("gift", str(p.name)); into.add_child(r)
-		var l := ui.lbl("패시브", ui.f_body, 14, Ui.INK); l.custom_minimum_size = Vector2(96, 0); r.add_child(l)
-		var t := ui.lbl("%s · 이동 속도 +%d%% · 회피율 %d%%" % [p.name, roundi((float(p.speed) - 1.0) * 100.0), roundi(float(p.dodge) * 100.0)], ui.f_bold, 14, GIFT, true); t.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(t)
+	for q: Array in gifts():
+		var r := ui.hbox(8); r.set_meta("gift", str(q[1].name)); into.add_child(r)
+		var l := ui.lbl(str(q[0]), ui.f_body, 14, Ui.INK); l.custom_minimum_size = Vector2(96, 0); r.add_child(l)
+		var t := ui.lbl(_turned(gift_line(q[1])), ui.f_bold, 14, GIFT, true); t.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(t)
+## a gift in one line, from its numbers
+static func gift_line(g: Dictionary) -> String:
+	var say := [str(g.name)]
+	if g.has("speed"): say.push_back("이동 속도 +%d%%" % roundi((float(g.speed) - 1.0) * 100.0))
+	if g.has("dodge"): say.push_back("회피율 %d%%" % roundi(float(g.dodge) * 100.0))
+	if g.has("ward"): say.push_back("%d초 동안 안 맞으면 방어막 %d" % [roundi(float(g.ward_t)), roundi(float(g.ward))])
+	if bool(g.get("immune", false)): say.push_back("상태 이상 면역")
+	if str(g.get("id", "")) == "tower": say.push_back("게이지가 가득 차면 X 키로 세우기")
+	return " · ".join(say)
 
 ## the customise screen's (Ui.render_custom) guns to fit out: the eight, and the laser rifle, which takes nothing else, while
 ## 천리안 조준경 may still go on it or once it sits on it
@@ -220,8 +240,11 @@ func _mount(gun: String) -> void:
 func scope_slot(col: Container) -> void:
 	var l := ui.lbl(str(Law.REWARD.elf.part.name), ui.f_bold, 14, GIFT); l.set_meta("scope", ui.cu_gun); col.add_child(l)
 	col.add_child(ui.lbl(_turned("사거리와 배율에 끝이 없음 · 조준 중 마우스 휠로 확대 · 떼거나 바꿀 수 없습니다"), ui.f_body, 12, Ui.STEEL, true))
-## the settings' list of keys: the scope's own, once it is yours
+## the settings' list of keys: the turret's and the scope's own, once they are yours
 func keys_line(into: Container) -> void:
+	if Law.has_active("tower"):
+		into.add_child(ui.lbl("거대 룬 포탑 · 게이지가 가득 차면 포탑 버튼 세우기 · 포탑 앞에서 근접 버튼 망치질" if ui.is_touch else
+			"거대 룬 포탑 · 게이지가 가득 차면 X 세우기 · 포탑 앞에서 V 망치질 · 패드 오른쪽 스틱 누르기 세우기 %s 망치질" % ("○" if ui.pad_ps else "B"), ui.f_body, 13, Ui.INK, true))
 	if not Law.has_part("farscope"): return
 	into.add_child(ui.lbl("천리안 조준경으로 보는 중 · + - 버튼 확대·축소 (누르고 있으면 계속)" if ui.is_touch else
 		"천리안 조준경으로 보는 중 · 마우스 휠 또는 + - 확대·축소 · 휠 누르기 ×4로 되돌리기 · 패드 %s 확대 %s 축소" % (["R1", "L1"] if ui.pad_ps else ["RB", "LB"]), ui.f_body, 13, Ui.INK, true))

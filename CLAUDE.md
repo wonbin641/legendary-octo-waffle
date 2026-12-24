@@ -16,7 +16,7 @@
 - 세션 B가 넘긴 인계 요약은 `godot/HANDOFF.md`(1.92.0, 12월 22일, 주인의 말 B-88)입니다. 스테이지 5 방들, 음악·효과음을 만드는 길, 시험과 내놓기, 남은 일이 기계용 형식으로 있습니다. 스테이지 다듬기나 BGM 작업 전에 읽고, 코드와 다르면 코드를 믿고 그 파일을 고칩니다.
 - 계정 서버는 `server/`(Cloudflare Workers + D1). 비밀값과 서명 키는 저장소에 없고 환경 변수로만 건넵니다.
 
-## 용어 (이 판의 주인이 정함, 1.68.0; 1.70.0과 1.76.0과 1.80.0과 1.86.0과 1.91.0과 1.93.0과 1.95.0과 1.101.0에 더함)
+## 용어 (이 판의 주인이 정함, 1.68.0; 1.70.0과 1.76.0과 1.80.0과 1.86.0과 1.91.0과 1.93.0과 1.95.0과 1.101.0과 1.102.0에 더함)
 
 - **이지 버전**(이지모드): 안드로이드 앱에 있던 **자동 사격**과 **좀비 시체 자동 사격**을 켠 판. 하드모드는 둘 다 끈 판입니다. 휴대폰·PC·웹 어디서든 고를 수 있습니다.
   - 웹판·윈도우판(안드로이드 앱과 태블릿이 아닌 곳): 이지모드의 자동 사격은 끌 수 없고 좀비 시체 자동 사격은 끌 수 있습니다. 하드모드에서는 둘 다 절대 쓸 수 없습니다(1.70.0).
@@ -40,7 +40,8 @@
   - 스테이지 6에 처음 출동할 때 엘프·드워프·오크·악마 중 하나를 고르고, 만들어진 스테이지(6-1, 6-2, 6-A, 6-B; 6-3은 만들면 더해짐)를 그 종족으로만 끝까지 깹니다. 싸우는 도중에 다른 종족으로 바꾸는 것(6-1의 교대 모드, 6-A의 Tab)은 없앴고, 6-1과 6-B를 혼자 하는 것은 **단독 모드**(고른 종족의 전사들이 차례로 싸움)입니다.
   - 도중에 종족을 바꾸면 진행이 사라지고 처음부터입니다. 끝까지 깨면 보상을 받고 종족을 다시 고릅니다.
   - 엘프의 보상은 패시브 **바람걸음**(총을 든 주인공의 이동 속도 +10%, 회피 50%)과 총기 파츠 **천리안 조준경**(총 하나에만 달고, 한 번 달면 떼거나 옮길 수 없음; 들여다보는 동안 사거리와 배율에 끝이 없고 마우스 휠로 확대)입니다.
-  - 보상은 "일단" 엘프만 정해져 있습니다. 나머지 셋은 주인이 정하면 `godot/scripts/law.gd`의 `REWARD`에 적습니다(먼저 깬 사람은 그날 받음).
+  - 드워프의 보상(1.102.0, C-ㄷ-4): 주인의 말 "드워프 보상은 액티브 스킬은 지금 드워프의 궁극기와 같아. 포탑을 건설하고, 드워프에게 망치도 주고 망치로 포탑을 때리면 포탑체력이 회복돼. 패시브는 5초간 안맞으면 방어막 200이 생성돼. 그리고 상태이상을 안당해. 기절, 화상, 출혈 등등. 포탑은 첨부파일을 참고해서 만들어. 이 포탑은 거대포탑이고 사람키의 3배이다." 액티브 스킬 **거대 룬 포탑**(스테이지 1~5에서 X; 게이지와 수치는 스테이지 6의 드워프 비기 그대로), 포탑 앞에서 V가 되는 **룬 망치**(한 번에 포탑 체력 15%), 패시브 **룬 갑주**(5초 동안 안 맞으면 방어막 200, 상태 이상 면역)입니다. 스테이지 6의 드워프도 같은 포탑(높이 5.4 m)과 망치를 씁니다.
+  - 오크와 악마의 보상은 아직 정해지지 않았습니다. 주인이 정하면 `godot/scripts/law.gd`의 `REWARD`에 적습니다(먼저 깬 사람은 그날 받음).
   - 저장의 `law`이고 모드마다 따로입니다. 자세한 것은 `godot/README.md`의 "스테이지 6의 법칙".
 
 ## 건드리지 않는 것
@@ -90,7 +91,7 @@
 - 사용자가 요청한 동작으로 바뀐 경우에만 기대값을 고칠 수 있습니다. 그때는 보고서에 적습니다.
 - 새 기능에는 시험을 더합니다(보통 `godot/tests/run.gd`).
 - **최종 시험 (이 판의 주인이 정함, 1.74.0 뒤; 앞으로도 계속 적용하는 규칙)**: 50번 넘게 돌고 한 번도 실패하지 않은 시험은 `godot/tests/final/`의 최종 시험으로 옮깁니다. 한 번 옮기고 끝나는 것이 아니라 시험이 50번을 채울 때마다 옮깁니다. 최종 시험은 주인이 "최종 테스트 돌려"라고 할 때와, 중간 숫자가 30의 배수인 버전에서 대규모 시험을 돌릴 때(아래 "어떤 시험을 돌릴지") 돌리고, 그 밖에는 돌리지 않습니다.
-  - 돌리기: `godot --headless --path godot res://tests/final/final.tscn` (1,416개, 4분쯤), 조준 시험의 최종 시험 `xvfb-run ... res://tests/final/final_aim.tscn` (9개, 진짜 창 필요), 손가락 시험의 최종 시험 `xvfb-run ... res://tests/final/final_touch.tscn` (20개, 2400 × 1080 창; 1.90.0), 자동 플레이의 최종 시험 `godot --headless --path godot res://tests/final/final_fight.tscn` (2개, 몇 초; 1.101.0). 무엇을 옮겼고 어떻게 셌는지는 `godot/tests/final/README.md`.
+  - 돌리기: `godot --headless --path godot res://tests/final/final.tscn` (1,452개, 4분쯤), 조준 시험의 최종 시험 `xvfb-run ... res://tests/final/final_aim.tscn` (9개, 진짜 창 필요), 손가락 시험의 최종 시험 `xvfb-run ... res://tests/final/final_touch.tscn` (20개, 2400 × 1080 창; 1.90.0), 자동 플레이의 최종 시험 `godot --headless --path godot res://tests/final/final_fight.tscn` (2개, 몇 초; 1.101.0). 무엇을 옮겼고 어떻게 셌는지는 `godot/tests/final/README.md`.
   - 세기: 모든 시험이 끝날 때 검사마다 돈 횟수와 실패를 `godot/tests/final/ledger.json`에 적습니다(`tests/ledger.gd`, `tests/ledger.js`). 시험을 돌려 바뀐 이 파일은 그 작업의 커밋에 함께 넣습니다(메인 세션만).
   - 옮기기: 평소 시험 끝에 `N checks have run 50 times or more and never failed`가 나오면 `python3 tools/final_tests.py`로 보고, `python3 tools/final_tests.py move`로 옮기고, 평소 시험을 다시 돌려 통과를 확인한 뒤 보고서에 적습니다. 최종 시험에서 실패한 최종 검사는 규칙대로 평소 시험으로 되돌립니다(`back`). `run` 말고 다른 시험에서 처음으로 옮길 검사가 생기면 그 시험에도 최종 모드를 만듭니다(`godot/tests/final/README.md`의 "옮기기"). 지금 최종 모드가 있는 시험은 `run`, `aim`, `touch`(1.90.0), `fight`(1.101.0)입니다.
   - 아래의 "대규모 시험"(모든 시험)과 주요 명령은 평소 시험입니다. `run.tscn`은 평소 검사(`check`)만 알리고, 최종 검사(`final_check`)와 그것에만 필요한 준비(`if final_mode:` 아래, `final.gd`의 함수)는 건너뜁니다. `aim.tscn`과 `touch.tscn`, `fight.tscn`도 최종 검사는 알리지 않습니다(그 일은 평소에도 함).
@@ -116,30 +117,40 @@
     - 5-1·5-2·5-3의 눈부심은 방 하나만 볼 수 있습니다: `--only=toy`나 `--only=fplus` 뒤에 `--room=kitchen`(`bath`, `living`)(1.97.0; Forward+는 이 컨테이너에서 방마다 2분쯤).
     - 스테이지 5-1 주방: `run.tscn -- --only=kitchen,kfoes`(`kfoes`는 적 열 종, 1.101.0; 적만 바꾸면 그것만), `fight.tscn -- --one="fight 17"`, 싱크대의 물과 씨리얼은 `fight.tscn -- --one="sink"`(1.97.0), `aim.tscn -- --only=toy`와 `--only=fplus`(둘 다 주방의 눈부심; 1.87.0). 주방의 모양을 바꾸면 빛을 다시 굽습니다(`room_light_bake.tscn -- --kitchen`).
     - 스테이지 5-2 욕실(1.92.0까지 5-3; 5-2였던 마당은 1.92.0에 지움): `run.tscn -- --only=bath`, `fight.tscn -- --one="fight 19"`, `aim.tscn -- --only=toy`와 `--only=fplus`(둘 다 욕실의 눈부심; 1.89.0). 욕실의 모양을 바꾸면 빛을 다시 굽습니다(`room_light_bake.tscn -- --bathroom`; 색만 바꾸면 굽지 않아도 됨). 작전 판의 칸을 바꾸면 `--only=bath,kitchen`(다섯 줄의 판을 다섯 크기로 봄).
+    - 스테이지 5-2의 보스 "전격의 거인"과 그 컷씬(1.102.0; 모델·몸짓·두 무대·소리·대사, `scripts/giant/`, `cutscene.gd`의 `start_giant`): `run.tscn -- --only=giant`, `fight.tscn -- --one="giant"`(메인메뉴에서 출동해 컷씬을 보고 건너뛰기). 대사를 바꾸면 `--only=font`도, 소리를 바꾸면 `node godot/tests/web_sound.js`도. 스테이지 5의 방(`toyroom.gd`, `roomart.gd`)의 모양을 바꾸면 컷씬의 방도 바뀌니 `--only=giant`도 돌립니다. 모양이나 칠을 바꾸면 `tools/giant/build.sh`로(주인의 그림 넷이 있어야 함, `tools/giant/README.md`), 소리는 `python3 tools/make_giant_sounds.py`로 다시 만듭니다.
     - 스테이지 5-3 거실(1.92.0까지 5-4): `run.tscn -- --only=living`(곳·적·화면·음악 모두; 화면만 `--only=lscreens`, 음악만 `--only=lmusic`, 적만 `--only=lfoes`), `fight.tscn -- --one="fight 20"`, 균형 봇 셋 `living_bots.tscn`(3분쯤; 적의 수치·배치를 바꾸면), `aim.tscn -- --only=toy`와 `--only=fplus`(둘 다 거실의 눈부심; 1.90.0). 거실의 모양을 바꾸면 빛을 다시 굽습니다(`room_light_bake.tscn -- --living`; 색만 바꾸면 굽지 않아도 됨). 음악을 바꾸면 `python3 tools/check_living_music.py`와 `node godot/tests/web_sound.js`.
     - 스테이지 2의 음악(1.94.0): `run.tscn -- --only=zmusic`, `fight.tscn -- --one="fight 2"`, `node godot/tests/web_sound.js`. 음악을 다시 만들면 `python3 tools/check_village_music.py`도.
     - 스테이지 3·3-1·3-2의 음악(1.96.0): `run.tscn -- --only=smusic`, `fight.tscn`의 `-- --one="fight 3"`·`"fight 7"`·`"fight 8"`, `node godot/tests/web_sound.js`. 음악을 다시 만들면 `python3 tools/check_savanna_music.py`도. 여러 음악이 함께 쓰는 것(`music.gd`의 `_begin`, 웹의 준비와 놓아주기)을 바꾸면 `--only=smusic,zmusic,lmusic`(1.96.0).
     - 스테이지 1의 할아버지 조직원 24명(1.100.0; 모습·몸짓·쏘기·쓰러지기, `elderart.gd`): `run.tscn -- --only=elder`, `fight.tscn`의 `-- --one="fight 1"`·`"third 1"`. 모양이나 칠을 바꾸면 `tools/elder/build.sh`로 다시 만듭니다(주인의 그림 셋과 MakeHuman의 자료가 있어야 함, `tools/elder/README.md`).
-    - 스테이지 1-2의 광선검 조직원 15명((다음 버전); 한 자루 10명과 두 자루 5명의 모습·몸짓·베기·칼빛·쓰러지기, `saberart.gd`): `run.tscn -- --only=saber`, `fight.tscn -- --one="fight 5"`. 할아버지와 함께 쓰는 것(`ElderArt`의 뼈 셈, `Enemies`의 `e.el`)을 바꾸면 `--only=saber,elder`. 모양이나 칠이나 몸짓을 바꾸면 `tools/saber/build.sh`로 다시 만듭니다(주인의 그림 셋, MakeHuman의 자료, CMU의 움직임 기록이 있어야 함, `tools/saber/README.md`).
+    - 스테이지 1-2의 광선검 조직원 15명(1.102.0; 한 자루 10명과 두 자루 5명의 모습·몸짓·베기·칼빛·쓰러지기, `saberart.gd`): `run.tscn -- --only=saber`, `fight.tscn -- --one="fight 5"`. 할아버지와 함께 쓰는 것(`ElderArt`의 뼈 셈, `Enemies`의 `e.el`)을 바꾸면 `--only=saber,elder`. 모양이나 칠이나 몸짓을 바꾸면 `tools/saber/build.sh`로 다시 만듭니다(주인의 그림 셋, MakeHuman의 자료, CMU의 움직임 기록이 있어야 함, `tools/saber/README.md`).
     - 스테이지 3·3-1·3-2의 코뿔소(1.98.0; 모습·몸짓·먼지·소리·맞는 공, `rhinoart.gd`): `run.tscn -- --only=rhino`, `fight.tscn`의 `-- --one="fight 3"`·`"fight 7"`·`"fight 8"`. 소리를 바꾸면 `node godot/tests/web_sound.js`도. 모양이나 피부를 바꾸면 `tools/rhino/build.sh`로 다시 만듭니다(주인의 사진 다섯 장이 있어야 함, `tools/rhino/README.md`).
     - 스테이지 3·3-1·3-2의 얼룩말(1.99.0; 모습·걸음·몸짓·안장·소리·맞는 공, `zebraart.gd`): `run.tscn -- --only=zebra`, `fight.tscn`의 `-- --one="fight 3"`·`"fight 7"`·`"fight 8"`, 타는 모습을 바꾸면 `"view3 places"`도. 코뿔소와 함께 쓰는 것(`RhinoArt`의 셰이더 조각, 그늘, `tiny`)을 바꾸면 `--only=rhino,zebra,blood`. 모양이나 줄무늬를 바꾸면 `tools/zebra/build.sh`로 다시 만듭니다(주인의 영상 둘이 있어야 함, `tools/zebra/README.md`).
     - 동물의 피(1.99.0; `blood.gd`, `fx.gd`의 `blood`): `run.tscn -- --only=blood`, 위의 스테이지 3 싸움 셋. 소리를 바꾸면 `node godot/tests/web_sound.js`도.
+    - 스테이지 2 좀비의 머리가 터지는 연출(1.102.0; `Enemies._behead`, `ZombieArt.Rig.pop`, `headpop.gd`): `run.tscn -- --only=headpop,zombie`, `fight.tscn -- --one="fight 2"`.
+    - 스테이지 2-1 방벽(1.102.0; `rampart.gd`, `rampartart.gd`, `horde.gd`): `run.tscn -- --only=rampart`(30초쯤), `fight.tscn -- --one="fight 21"`. 좀비의 수·체력·떼의 시각(`Horde.WAVES`, `HP`, `BREACH`)을 바꾸면 브리핑과 도감의 숫자(`ui.gd`의 `NOTE[21]`, `codex.gd`)도 고칩니다(시험이 견줌). 벽 위나 초소의 모양·막이를 바꾸면 `fight.tscn -- --one="view3 camera"`(3인칭의 카메라)도. 소리를 바꾸면 `node godot/tests/web_sound.js`도.
+    - 스테이지 2-2 시체 거인(1.102.0; `colossus.gd`, `colossusrig.gd`, `colossusart.gd`, `ruins.gd`, `ruinsart.gd`): `run.tscn -- --only=colossus`(1분 30초쯤), `fight.tscn -- --one="fight 22"`. 벽·차·건물을 옮기면 숨을 곳과 거인이 갈 수 있는 곳을 `--only=colossus`가 다시 잽니다. 재질·안개·비·불의 셰이더를 바꾸면 `--only=sky`(아래)를 두 렌더러로. 소리를 바꾸면 `node godot/tests/web_sound.js`도. 모양이나 칠을 바꾸면 `tools/colossus/build.sh`로 다시 만듭니다(그림 없이도 됨, `tools/colossus/README.md`).
     - 하늘(돔의 크기와 자리, `world.gd`의 `SKY_K`; 1.98.0)과 안개·그늘·반투명한 것의 셰이더(`gfx.gd`의 `FOG_SHADER`·`SHOWN_GLSL`·`SKY_BACK`, `aoview.gd`), 카메라가 보는 거리(`World.FAR`): `run.tscn -- --only=sky`와 `aim.tscn -- --only=sky`를 두 렌더러로(`opengl3`, `vulkan`; 1.99.1). 대규모 시험에서도 `vulkan`의 `--only=sky`를 `--only=fplus`와 따로 돌립니다. Forward+의 연기만 볼 때는 `--only=fplus --room=smoke`(1.99.1).
     - 스테이지 4의 드론 A(1.100.0; 모습·비행 몸짓·떨어지고 터지는 모션·이펙트·소리, `droneart.gd`·`droneboom.gd`): `run.tscn -- --only=drone`, `aim.tscn -- --only=drone`(두 렌더러 다: opengl3와 vulkan), `fight.tscn -- --one="fight 4"`. 소리를 바꾸면 `node godot/tests/web_sound.js`도. 모양이나 칠을 바꾸면 `tools/drone/build.sh`로 다시 만듭니다(사진 없이도 됨, `tools/drone/README.md`).
-    - 스테이지 6의 법칙(종족 고르기, 진행, 단독 모드, 6-A의 관전, 완주와 보상: `law.gd`, `lawui.gd`, `mode_lone.gd`): `run.tscn -- --only=law`, `fight.tscn`의 `-- --one="lonekeys"`·`"raidkeys"`·`"fight 10"`·`"fight 16"`·`"law"`, `touch.tscn -- --only=realm`(1.101.0). 엘프의 천리안 조준경(`farscope.gd`, `farart.gd`, `farstage.gd`)을 바꾸면 `run.tscn -- --only=law`, `fight.tscn -- --one=law`, `aim.tscn -- --only=law`(호환 렌더러)와 `--rendering-driver vulkan … aim.tscn -- --only=law --fplus`(Forward+), `touch.tscn -- --only=law`. 저장의 `law`를 바꾸면 `accounts,records`와 `(cd server && GODOT=... node test/game.test.mjs)`도.
+    - 스테이지 4-2의 여왕벌드론(1.102.0; 모습·표정·비행 몸짓·두 스킬의 모션과 이펙트·소리·스킬 BGM·쓰러지기, `queenart.gd`·`queenfx.gd`·`queenmusic.gd`): `run.tscn -- --only=queen`, `aim.tscn -- --only=queen`(두 렌더러 다: opengl3와 vulkan), `fight.tscn`의 `-- --one="fight 4"`·`"fight 14"`. 드론 A와 함께 쓰는 것(`DroneArt.HALL_GLSL`, `DroneBoom`의 셰이더, `Robots._hum`)을 바꾸면 `--only=drone,queen`. 소리나 음악을 바꾸면 `node godot/tests/web_sound.js`도(소리는 `tools/make_queen_sounds.py`, 음악은 `tools/make_queen_music.py`로 다시 만듦). 모양을 바꾸면 `tools/queen/build.sh`로 다시 만듭니다(그림 없이도 됨, `tools/queen/README.md`).
+    - 스테이지 4-3 응애의 2페이즈(1.102.0; 비행접시·별·레이저 라이플·끝: `mite.gd`, `miteart.gd`): `run.tscn -- --only=saucer`(30초쯤). 응애의 얼굴이나 몸을 바꾸면 동료 응애의 `--only=pal`도. 1페이즈의 거대 로봇, 별 탄막의 모양, 돌진, 무중력, 질문은 최종 검사가 봅니다.
+    - 스테이지 6의 법칙(종족 고르기, 진행, 단독 모드, 6-A의 관전, 완주와 보상: `law.gd`, `lawui.gd`, `mode_lone.gd`): `run.tscn -- --only=law`, `fight.tscn`의 `-- --one="lonekeys"`·`"raidkeys"`·`"fight 10"`·`"fight 16"`·`"law"`, `touch.tscn -- --only=realm`(1.101.0). 드워프의 거대 룬 포탑·망치·방어막·면역(1.102.0; `herotower.gd`, `runetower.gd`, `turretart.gd`, `player.gd`의 `ward`와 `immune`)을 바꾸면 `run.tscn -- --only=law`, `fight.tscn`의 `-- --one="forge"`와 스테이지 1~5의 싸움(`"fight 1"`~`"fight 20"`), `aim.tscn -- --only=law`(두 렌더러), `touch.tscn -- --only=law`; 스테이지 6의 것이면 `"raidkeys"`·`"fight 10"`·`"fight 16"`과 드워프로 하는 팀전(`"caldera siege dwarf 260"` 등)도(1.102.0). 엘프의 천리안 조준경(`farscope.gd`, `farart.gd`, `farstage.gd`)을 바꾸면 `run.tscn -- --only=law`, `fight.tscn -- --one=law`, `aim.tscn -- --only=law`(호환 렌더러)와 `--rendering-driver vulkan … aim.tscn -- --only=law --fplus`(Forward+), `touch.tscn -- --only=law`. 저장의 `law`를 바꾸면 `accounts,records`와 `(cd server && GODOT=... node test/game.test.mjs)`도.
+    - 최종장의 모형 발칸(1.102.0; 모습과 움직이는 부위, `vulcanart.gd`): `run.tscn -- --only=vulcan`. 눈으로 볼 때는 `vulcan_show.tscn`(쓰는 법은 그 스크립트의 첫머리). 모양·때·글씨를 바꾸면 `tools/vulcan/build.sh`로 다시 만듭니다(`tools/vulcan/README.md`; 색만 바꾸면 만들지 않아도 됨).
+    - 최종장 1의 적 복엽기 AN-2(1.102.0; 모습과 움직이는 부위, `an2art.gd`): `run.tscn -- --only=an2`. 눈으로 볼 때는 `an2_show.tscn`(쓰는 법은 그 스크립트의 첫머리). 모양·무늬·때·글씨를 바꾸면 `tools/an2/build.sh`로 다시 만듭니다(`tools/an2/README.md`; 색만 바꾸면 만들지 않아도 됨). 발칸과 함께 쓰는 것(`VulcanArt.LIGHT_GLSL`, 결 그림, `vulcan_show.gd`, `tools/vulcan/`의 `kit.py`·`mesh.py`·`bake.py`·`noise.py`·`build.py`)을 바꾸면 `--only=vulcan,an2,saetbyol`(드론 둘도 씀).
+    - 최종장의 드론 샛별-4와 샛별-9(1.102.0; 모습과 움직이는 부위, 샛별-9의 미사일 여덟 발, 샛별-4가 나는 소리, `saetbyolart.gd`·`jetvoice.gd`): `run.tscn -- --only=saetbyol`. 눈으로 볼 때는 `saetbyol_show.tscn`(쓰는 법은 그 스크립트의 첫머리). 모양·때·이음매·글씨를 바꾸면 `tools/saetbyol/build.sh`로, 소리를 바꾸면 `tools/saetbyol/sound.py`로 다시 만듭니다(그림 없이도 됨, `tools/saetbyol/README.md`; 색만 바꾸면 만들지 않아도 됨). 이 소리를 쓰는 스테이지가 생기면 `node godot/tests/web_sound.js`도. `Snd.hum`을 바꾸면 `--only=drone,saetbyol`.
     - 3인칭과 주인공(카메라, 두 모델과 몸짓, 손에 든 무기의 자리, 주인공 화면): `run.tscn -- --only=view3`, `fight.tscn`의 `-- --one="view3 camera"`·`"view3 hands"`·`"view3 keys"`·`"view3 places"`와 봇이 3인칭으로 싸우는 `"third 1"`·`"third 2"`·`"third 4"`·`"third 9"`, `aim.tscn -- --only=view3`, `touch.tscn -- --only=view3`(1.95.0). 총이나 장난감 총의 모양·재장전을 바꾸면 `"view3 hands"`(손이 총에 붙어 있는지)도 돌립니다.
-    - 스테이지 1·1-1·1-2의 모습과 발자국: `run.tscn -- --only=ultra,steps`(1.85.0). 동료 응애: `run.tscn -- --only=pal`. 결과 화면의 작은 줄: `--only=replay`.
-    - 총·조준·사격·게임패드: `aim.tscn`. 터치 화면: `touch.tscn`.
+    - 스테이지 1·1-1·1-2의 모습과 발자국: `run.tscn -- --only=ultra,steps`(1.85.0). 동료 응애: `run.tscn -- --only=pal`. 결과 화면의 작은 줄: `--only=replay`. 스테이지 5 브리핑의 뜯긴 포장: `--only=torn`(1.102.0).
+    - 총·조준·사격·게임패드: `aim.tscn`(스테이지 1의 총·열·체력 막대·레이저만은 `--only=guns`, 1.102.0). 터치 화면: `touch.tscn`.
     - 웹 페이지·마이작 묶음: `node godot/tests/web_sound.js`, `node godot/tests/web_myzak.js`.
+    - 모델과 구운 빛의 파일, 내보내기에서 빼는 것(1.102.0; `tools/pack_res.sh`, `export_presets.cfg`의 `exclude_filter`): `run.tscn -- --only=packs`(몇 초). 모델을 새로 만들거나 빛을 다시 굽거나 그런 브랜치를 합치면 `./tools/pack_res.sh`를 돌리고 커밋합니다. 최종장의 모델(발칸, AN-2, 샛별)은 쓰는 스테이지가 없어 내보내지 않으니, 스테이지가 쓰기 시작하면 네 설정의 `exclude_filter`에서 뺍니다(`godot/README.md`의 "묶음의 크기").
     - 설치 파일과 마이작 ZIP을 받는 주소(메뉴의 링크, 옛 주소의 쪽): `run.tscn -- --only=release`(1.100.1). 만드는 스크립트를 바꾸면 새 폴더에서도 같은 파일이 나오는지 봅니다(`godot/README.md`의 "릴리스").
     - 관련된 묶음에 선택지가 없으면 그 시험을 통째로 돌리거나 선택지를 더합니다.
   - 돌린 시험과 건너뛴 시험, 그리고 그렇게 고른 까닭(중간 숫자, 바로 전 버전이 대규모 시험을 돌렸는지)을 보고서의 "확인한 것"에 적습니다.
 - 주요 명령(자세한 목록은 `godot/README.md`의 "만들기와 시험"):
-  - `godot --headless --path godot res://tests/run.tscn` (평소 시험 486개, 7분쯤)
+  - `godot --headless --path godot res://tests/run.tscn` (평소 시험 623개, 9분쯤)
   - `godot --headless --path godot res://tests/fight.tscn` (자동 플레이; 한 판만은 `-- --one="fight 5"`)
   - `xvfb-run ... res://tests/touch.tscn`, `res://tests/aim.tscn` (진짜 창 필요)
   - `node godot/tests/web_sound.js`, `(cd server && npm test)`
-  - 최종 시험 `godot --headless --path godot res://tests/final/final.tscn` (1,416개, 4분쯤), `xvfb-run ... res://tests/final/final_aim.tscn` (9개), `xvfb-run ... res://tests/final/final_touch.tscn` (20개, 1.90.0), `godot --headless --path godot res://tests/final/final_fight.tscn` (2개, 1.101.0): 주인이 "최종 테스트 돌려"라고 할 때와, 중간 숫자가 30의 배수인 버전의 대규모 시험에서만
+  - 최종 시험 `godot --headless --path godot res://tests/final/final.tscn` (1,452개, 4분쯤), `xvfb-run ... res://tests/final/final_aim.tscn` (9개), `xvfb-run ... res://tests/final/final_touch.tscn` (20개, 1.90.0), `godot --headless --path godot res://tests/final/final_fight.tscn` (2개, 1.101.0): 주인이 "최종 테스트 돌려"라고 할 때와, 중간 숫자가 30의 배수인 버전의 대규모 시험에서만
 
 ## 스킬과 터치 UI 규칙 (이 판의 주인이 정함, 1.71.0; 1.74.0 뒤에 더함)
 
@@ -172,8 +183,10 @@
     | B | 스테이지5 기차 경로 변경 | session_01Kp9ZNhnbGpidhnYuQazbVY | 12월 6일 ~ 12월 22일 |
     | C | 야르07 세번째 세션(완성도 높이기) | session_01Kp9ZNga79SaHbShc4kcPTK | 12월 22일부터 |
     | C-ㄱ (보조) | 드론A 3D 모델 및 폭파 이펙트 | session_01Kp9ZNfsuShovsmupeKmxwa | 12월 23일부터(스테이지 4) |
+    | C-ㄴ (보조) | KM167A3 발칸포 3D 모델 | session_01Kp9ZNg1SP5oJzwkzksveti | 12월 23일부터(스테이지 최종장) |
     | C-ㄷ | 스테이지6 종족 법칙 | session_01Kp9ZNeseXvMs4QfnjGjxBn | 12월 23일부터 |
     | C-ㅁ | 스테이지 1 야쿠자 할아버지화 | session_01Kp9ZNdHf74jDLKMj9L6gSf | 12월 23일부터 |
+    | C-ㅂ | 스테이지 2 좀비 게임플레이 | session_01Kp9ZNeo6SS2yJDfdnbezJo | 12월 23일부터 |
     | ㄱ (메타) | GitHub 저장소 점검 | session_01Kp9ZNfzusaBeXQe3GAG6xP | 12월 2일부터(메타 세션은 12월 23일부터) |
     | C-ㄹ | 스테이지 5-1 주방 적 아이디어 | session_01Kp9ZNePqTb2iDNJ8rCkhLJ | 12월 23일부터 |
 

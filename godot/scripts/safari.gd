@@ -429,7 +429,8 @@ func collapse() -> void:
 		fx.chunks(Vector3(outer.position.x, 3, outer.position.z), 18, 0.3, "wood")
 	player.shake = maxf(player.shake, 0.7); Snd.buzz(260)
 	if was:
-		player.grounded = false; player.vel.y = 2.5; player.vel.x += fall_dir * 2.0; player.stun_t = maxf(player.stun_t, 1.0)
+		player.grounded = false; player.vel.y = 2.5; player.vel.x += fall_dir * 2.0
+		if not player.resists("기절"): player.stun_t = maxf(player.stun_t, 1.0)
 		game.say_banner("감시탑이 무너졌습니다", "땅으로 떨어졌습니다 · 이제 동물들이 나를 노립니다", 3.0)
 	else: game.say_banner("감시탑이 무너졌습니다", "이제 숨을 곳이 없습니다", 2.6)
 	game.say_feed("감시탑 붕괴")

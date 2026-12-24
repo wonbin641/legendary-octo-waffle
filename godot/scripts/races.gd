@@ -12,7 +12,7 @@ const R := {
 	"elf": {"name": "엘프", "role": "기동형 정찰·저격수", "hp": 175.0, "speed": 6.2, "r": 0.3, "h": 1.72, "eye": 1.58, "head": 0.27, "elem": "arcane",
 		"weapon": "비전 연발 석궁", "passive": "비전 감각", "skill": "바람 걸음 도약", "ult": "별빛 유성우", "range": "25~50 m", "col": "63d8c2", "sight": 70.0},
 	"dwarf": {"name": "드워프", "role": "중장갑 거점 수호자", "hp": 225.0, "speed": 5.3, "r": 0.4, "h": 1.3, "eye": 1.16, "head": 0.2, "elem": "physical",
-		"weapon": "룬 증기 산탄포", "passive": "룬 대장장이의 맷집", "skill": "증기 추진 돌진", "ult": "고대 룬 파수탑", "range": "0~10 m", "col": "d99a4a", "sight": 45.0},
+		"weapon": "룬 증기 산탄포", "passive": "룬 대장장이의 맷집", "skill": "증기 추진 돌진", "ult": "거대 룬 포탑", "range": "0~10 m", "col": "d99a4a", "sight": 45.0},
 	"orc": {"name": "오크", "role": "광전사 돌격대장", "hp": 275.0, "speed": 5.7, "r": 0.5, "h": 2.1, "eye": 1.88, "head": 0.36, "elem": "physical",
 		"weapon": "피의 룬 대검 · 사슬 도끼", "passive": "피의 갈증", "skill": "야수의 도약", "ult": "피의 광폭화", "range": "0~6 m", "col": "7fae4a", "sight": 45.0},
 	"demon": {"name": "악마", "role": "과열 제어형 화력가", "hp": 200.0, "speed": 5.8, "r": 0.38, "h": 1.86, "eye": 1.7, "head": 0.3, "elem": "fire",
@@ -40,6 +40,10 @@ const WEAPON := {"elf": XBOW, "dwarf": CANNON, "orc": SWORD, "demon": STAFF}
 
 # ---------------- what everyone carries ----------------
 const DAGGER := {"dmg": 45.0, "reach": 2.5, "arc": 0.8, "cd": 0.7, "execute": 40.0, "parry": 0.4, "parry_cd": 10.0, "parry_r": 1.9}
+## the dwarf's rune hammer (1.102.0, C-ㄷ-4, the owner's: "드워프에게 망치도 주고 망치로 포탑을 때리면 포탑체력이 회복돼"): V
+## in his hands. It strikes as the others' dagger does (DAGGER's numbers); a stroke on his own side's giant turret mends it by
+## `mend` of its whole health
+const HAMMER := {"mend": 0.15}
 const BOMBS := ["oil", "gravity", "smoke"]
 const BOMB := {
 	"oil": {"name": "기름 & 점화 플라스크", "r": 4.0, "t": 10.0, "slow": 0.75, "fire": 45.0, "fire_t": 5.0, "text": "기름이 발을 늦춥니다 · 불씨나 증기 탄환이 닿으면 5초 동안 초당 45의 불바다"},
@@ -67,7 +71,7 @@ const KIN := {"steal": 0.15, "speed": 1.12}                                     
 const GAUGE := {"max": 1000.0, "sec": 5.0, "dmg": 1.0, "object": 0.3, "heal": 0.8, "kill": 100.0, "assist": 50.0, "capture": 12.0, "bomb": 150.0}
 const ULT := {
 	"elf": {"name": "별빛 유성우: 비전 화살비", "range": 45.0, "r": 9.0, "warn": 0.8, "t": 3.0, "arrows": 24, "dmg": 22.0, "mark": 4.0},
-	"dwarf": {"name": "고대 룬 파수탑 & 증기 방벽", "hp": 450.0, "r": 6.0, "t": 12.0, "bolt": 28.0, "every": 0.6, "shield": 15.0, "cap": 50.0, "cut": 0.8, "slow": 0.8, "burn": 10.0, "reach": 26.0},
+	"dwarf": {"name": "거대 룬 포탑 & 증기 방벽", "hp": 450.0, "r": 6.0, "t": 12.0, "bolt": 28.0, "every": 0.6, "shield": 15.0, "cap": 50.0, "cut": 0.8, "slow": 0.8, "burn": 10.0, "reach": 26.0},
 	"orc": {"name": "전쟁군주의 피의 광폭화", "cast": 0.6, "hp": 125.0, "t": 9.0, "haste": 1.35, "wave": 45.0, "leap_cd": 3.5, "more": 2.5, "more_n": 2},
 	"demon": {"name": "심연의 지옥불 영역: 연옥의 화로", "r": 10.0, "t": 8.0, "heat": 90.0, "burn": 25.0, "heal_cut": 0.5, "steal": 0.2},
 }
@@ -79,10 +83,10 @@ const DUCK := {"db": -6.0, "t": 1.5}
 ## bombs, the places, the siege's bomb); a burn's ticks by what set him alight (Realm.Fighter.burn_src)
 const BLOW := {
 	"arrow": "비전 연발 석궁", "big": "차징 사격", "star": "별빛 유성우",
-	"cannon": "룬 증기 산탄포", "vent": "산탄포 증기 배출", "gren": "연금술 유탄", "gren_boom": "연금술 유탄 폭발", "steam": "증기 추진 돌진", "slam": "증기 파동 벽 충돌", "bolt": "룬 파수탑 포격",
+	"cannon": "룬 증기 산탄포", "vent": "산탄포 증기 배출", "gren": "연금술 유탄", "gren_boom": "연금술 유탄 폭발", "steam": "증기 추진 돌진", "slam": "증기 파동 벽 충돌", "bolt": "거대 룬 포탑 포격",
 	"sword1": "피의 룬 대검 1타", "sword2": "피의 룬 대검 2타", "sword3": "피의 룬 대검 3타", "wave": "대검 검기", "axe": "사슬 도끼",
 	"ember": "지옥불 불씨", "beam": "흡수 광선", "burst": "과부하 폭렬 불씨", "furnace": "연옥의 화로", "hot": "지옥불 화상",
-	"dagger": "룬 단검", "gravity": "중력 붕괴 구체", "oil": "기름 불바다", "amp": "비전 증폭 진 파편",
+	"dagger": "룬 단검", "hammer": "룬 망치", "gravity": "중력 붕괴 구체", "oil": "기름 불바다", "amp": "비전 증폭 진 파편",
 	"bomb": "파괴의 연금술 폭탄", "lava": "용암", "briar": "흡혈 가시 덩굴", "cactus": "유리화 수정 선인장",
 }
 ## the rows the recap adds blows up in: the great sword's three blows are one weapon's (each named on its own as the last)
@@ -95,7 +99,7 @@ static func blow(src: String, o := {}, burn := "", amp := "", weapon := "") -> A
 	var k := burn if src == "burn" else src
 	var name := str(BLOW.get(k, "화상" if src == "burn" else (weapon if weapon != "" else "공격")))
 	if k == "steam" and bool(o.get("dot", false)): name = "증기 방벽"
-	elif k == "dagger" and bool(o.get("execute", false)): name = "룬 단검 처형"
+	elif (k == "dagger" or k == "hammer") and bool(o.get("execute", false)): name += " 처형"
 	elif k == "amp" and amp != "": name = amp + " 파편"
 	return [name, str(BLOW_ROW.get(k, name))]
 
