@@ -154,7 +154,7 @@ func _ready() -> void:
 
 ## a check of a built copy of the game (... --headless -- --smoke): every stage started and played two seconds, then out
 func _smoke() -> void:
-	for st in ["1", "6", "5", "2", "21", "22", "3", "8", "7", "4", "14", "15", "9", "17", "19", "20", "10", "16"]:   # (16: 6-B, the caldera alone with your guns; 17: 5-1, the kitchen; 19: 5-2, the bathroom; 20: 5-3, the living room; 1.92.0: the yard, 18, gone; 21: 2-1, the wall, 1.102.0)
+	for st in ["1", "6", "5", "2", "21", "22", "23", "3", "8", "7", "4", "14", "15", "9", "17", "19", "20", "10", "16"]:   # (16: 6-B, the caldera alone with your guns; 17: 5-1, the kitchen; 19: 5-2, the bathroom; 20: 5-3, the living room; 1.92.0: the yard, 18, gone; 21: 2-1, the wall, 1.102.0; 23: 2-N, the wall without end, (다음 버전))
 		command("start " + st); command("sim 2")
 		print("smoke: stage %s %s, %d enemies" % [Store.STAGE_TAG.get(int(st), st), state, enemies.list.size()])
 	var was := ToyMatch.picked()
@@ -877,7 +877,7 @@ func enter_play(intro := false) -> void:
 	if intro and world.toy == null and world.wood == null and world.plain == null and world.road == null and world.altar == null and world.rampart == null and world.ruins == null:   # (the toy room has its own way in: you come down under a parachute; stage 6 begins where you stand)
 		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_intro(game.stage, _go_play)
 	elif intro and (world.road != null or (world.altar != null and game.team_rm() == null) or world.rampart != null or world.ruins != null):   # (6-A, 6-B on your own, 2-1's wall and 2-2's city: a look over the place first)
-		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_tour(game.stage, cut.road_shots() if world.road != null else (cut.wall_shots() if world.rampart != null else (cut.ruins_shots() if world.ruins != null else cut.caldera_shots())), _go_play)
+		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_tour(game.stage, cut.road_shots() if world.road != null else (cut.endless_shots("화면의 버튼으로" if look_mode == "touch" else press_by("ride")) if world.rampart != null and world.rampart.more else cut.wall_shots() if world.rampart != null else (cut.ruins_shots() if world.ruins != null else cut.caldera_shots())), _go_play)
 	elif intro and world.toy is ToyBathroom and game.tm == null:   # (1.102.0, the owner's: 5-2 on your own opens with the giant of lightning's film)
 		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_giant(_go_play)
 	else: _go_play()
@@ -1545,7 +1545,7 @@ static func yard_for(st: String, sel: int, stage: int, toy: bool, ended: bool):
 ## stage 2's music (scripts/music.gd's village set, 1.94.0, the owner's guide): made ready in the briefing; the cabins' night and
 ## the horde while you play, told how near they are (_village_music); gone as the stage is won or lost. null: not stage 2's to say
 static func village_for(st: String, sel: int, stage: int, toy: bool, ended: bool):
-	if st == "brief": return {"warm": "village"} if Store.undead(sel) else null   # (2-1's too, 1.102.0: the same horde, by day)
+	if st == "brief": return {"warm": "village"} if Store.undead(sel) else null   # (2-1's too, 1.102.0: the same horde, by day; and 2-N's)
 	if not Store.undead(stage) or toy or not (st == "playing" or st == "paused" or st == "down" or st == "cutscene"): return null
 	if ended: return {}
 	return {"what": "village", "paused": st == "paused"}

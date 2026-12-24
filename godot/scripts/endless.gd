@@ -18,6 +18,8 @@ const REFILL := 0.5               # of every gun's full reserve, at each rest
 const CURES := 3                  # the most antidotes you carry
 const PAY := 0.25                 # of what one of 2-1's pays: there is no end to them
 const PLAIN := 0; const FAST := 1; const BIG := 2
+const TOUGH := [1.0, 0.55, 6.0]; const QUICK := [1.0, 1.32, 0.80]   # (each kind's health and pace beside a plain one's)
+const BIG_BLOW := 7.0; const BIG_FALL := 260.0                        # how much harder a big one beats on a gate; a hit so hard knocks it over
 
 ## what the nth wave is: how many, their health and pace (times 2-1's), what part of them makes for the gates, how many
 ## sprinters and how many big ones
@@ -66,8 +68,8 @@ func _plan(k: int) -> void:
 ## one more of them, out behind the low wall: waiting there in a rest, on its way at once in a fight
 func _make(q: Array) -> Mob:
 	var kind: int = q[0]; var at := _beside(clampf((q[4] as Vector2).x + R.randfn(0.0, 3.2), -72.0, 72.0), (q[4] as Vector2).y + R.randfn(0.0, 2.6)); at.y = clampf(at.y, -115.0, -97.6)
-	var e := en.spawn("zombie", at.x, at.y, {"hp": HP * float(now.hp) * [1.0, 0.55, 6.0][kind], "yaw": R.randf_range(-0.5, 0.5), "scale": 1.24 if kind == BIG else (0.97 if kind == FAST else 1.0)})
-	var m := _take(e, n, q[1], q[3]); m.door = q[2]; m.kind = kind; m.sp *= float(now.pace) * [1.0, 1.32, 0.80][kind]; m.delay = R.randf() * (5.0 + float(now.count) * 0.085) * (0.45 if kind == FAST else 1.0); e.sid = made; made += 1
+	var e := en.spawn("zombie", at.x, at.y, {"hp": HP * float(now.hp) * TOUGH[kind], "yaw": R.randf_range(-0.5, 0.5), "scale": 1.24 if kind == BIG else (0.97 if kind == FAST else 1.0)})
+	var m := _take(e, n, q[1], q[3]); m.door = q[2]; m.kind = kind; m.sp *= float(now.pace) * QUICK[kind]; m.delay = R.randf() * (5.0 + float(now.count) * 0.085) * (0.45 if kind == FAST else 1.0); e.sid = made; made += 1
 	if won < Store.runs_best(): e.k["held"] = true   # (of a wave you have held before: it pays nothing, Game.on_kill)
 	if kind == BIG: e.zb.dress(R.randi() % 2, R.randi() % ZombieArt.TROUSERS.size(), 0.62, ZombieArt.DAY_SKIN * 0.78); m.pace *= 1.15
 	if not resting: _go(m); m.think = R.randf() * 2.5
@@ -88,6 +90,11 @@ func _waves() -> void:
 	if not todo.is_empty() and mobs.size() + over.size() < ALIVE: _make(todo.pop_back())
 	var k := left(); few_t = few_t + dt if k <= LAST else 0.0
 	if k == 0 or few_t > LINGER: _held()
+
+## how it stands, for stage 2's music (Main._village_music): the night's while there is a rest, the horde's in a wave, and the
+## worst of it with them hanging from the wall, ten in the yard, or any there through a gate burst open
+func near_you() -> Dictionary:
+	var r := super(); var k := inside(); r.worst = not resting and (int(r.hung) >= 4 or k >= INSIDE / 3 or (k > 0 and gates.open_n() > 0)); return r
 
 ## how much of the wave is down, and of a rest is left (the HUD's track); how many of it are left: not yet come, out there, and in here
 func done() -> float: return 0.0 if resting or now.is_empty() else clampf(1.0 - float(left()) / float(now.count), 0.0, 1.0)
@@ -195,7 +202,7 @@ func _beating(m: Mob, dt: float) -> void:
 	var j := sin(clock * m.fr * 1.6 + m.ph); m.pitch = lerpf(m.pitch, 0.12 + 0.05 * j, k); m.roll = lerpf(m.roll, 0.05 * sin(clock * m.fr + m.ph), k); m.yaw = lerp_angle(m.yaw, m.twist * 0.5, k); _place(m); m.claw -= dt
 	if m.claw <= 0.0:
 		m.claw = R.randf_range(0.5, 0.95); var r := m.seat / 4
-		if r < 2: gates.hit(m.door, BLOW * (1.0 if r == 0 else 0.35) * (7.0 if m.kind == BIG else 1.0), e.pos); _tell(g)
+		if r < 2: gates.hit(m.door, BLOW * (1.0 if r == 0 else 0.35) * (BIG_BLOW if m.kind == BIG else 1.0), e.pos); _tell(g)
 ## a gate being beaten on is said twice: at the first blows, and once it is half through (the third time it is open, _burst). A
 ## bell rings by it both times: they cannot be seen at it from the step
 func _tell(g: Gates.Gate) -> void:
@@ -228,8 +235,8 @@ func _falling(m: Mob, dt: float) -> void:
 func on_hit(e: Enemies.Foe, dmg: float, dir: Vector3) -> void:
 	var m: Mob = e.mob
 	if m.kind == BIG and m.st != WAIT:   # (a big one is only slowed, unless it is a blast or a rocket)
-		m.slow = maxf(m.slow, clampf(dmg / 260.0, 0.08, 0.7))
-		if dmg >= 260.0: tumble(m, Vector3(0, 1.2, 0) + dir * 2.5)
+		m.slow = maxf(m.slow, clampf(dmg / BIG_FALL, 0.08, 0.7))
+		if dmg >= BIG_FALL: tumble(m, Vector3(0, 1.2, 0) + dir * 2.5)
 		return
 	if m.st == DOOR or m.st == PASS:
 		m.grip -= dmg / 160.0

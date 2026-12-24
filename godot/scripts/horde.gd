@@ -139,7 +139,7 @@ func near_you() -> Dictionary:
 		if m.st == RUN: d = minf(d, -m.e.pos.z * 0.5)
 		elif m.st == GRAB or m.st == HAUL: hung += 1
 		else: at += 1
-	return {"close": at / 6 + hung * 2 + k * 2, "dist": minf(d, 4.0 if at + k > 0 else INF), "worst": hung >= 4 or k >= BREACH / 2}
+	return {"close": at / 6 + hung * 2 + k * 2, "dist": minf(d, 4.0 if at + k > 0 else INF), "worst": hung >= 4 or k >= BREACH / 2, "hung": hung}
 
 # ---------------- each frame ----------------
 func tick(dt: float) -> void:

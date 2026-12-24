@@ -465,6 +465,15 @@ func wall_shots() -> Array:
 		{"dur": 3.0, "from0": Vector3(-35.0, 1.5, -8.5), "from1": Vector3(-25.0, 1.9, -7.0), "at0": Vector3(-8.0, 3.4, -0.4), "at1": Vector3(4.0, 3.8, -0.2), "sub": "높이 5m 콘크리트 방벽 · 서로를 밟고 쌓아 올라옵니다"},
 		_home(2.6, 9.0, 4.0, "벽 위에서 막으세요 · 벽 안에 %d마리가 들어오면 방벽이 무너집니다" % Horde.BREACH)]
 
+## 2-N ((다음 버전)): the first wave out at dusk; the guns up on the wall; the yard behind it, its nests and its twin guns before
+## the three gates; and down to you. how: what takes hold of a gun here ("E 키로")
+func endless_shots(how: String) -> Array:
+	return [
+		{"dur": 3.0, "from0": Vector3(13.0, 6.0, -119.0), "from1": Vector3(7.0, 4.4, -113.5), "at0": Vector3(6.0, 1.2, -96.0), "at1": Vector3(0.0, 3.6, -40.0), "sub": "웨이브마다 더 많은 좀비가 끝없이 몰려옵니다"},
+		{"dur": 3.0, "from0": Vector3(-23.6, 7.0, 4.4), "from1": Vector3(-21.6, 6.5, 2.7), "at0": Vector3(-17.0, 5.2, -3.4), "at1": Vector3(-14.0, 5.0, -4.6), "sub": "방벽 위와 양쪽 초소에 고정 기관총 다섯 자루 · 가까이에서 %s 잡습니다" % how},
+		{"dur": 3.4, "from0": Vector3(-7.5, 3.4, 26.5), "from1": Vector3(-3.4, 2.5, 24.4), "at0": Vector3(2.0, 0.9, 13.0), "at1": Vector3(3.4, 1.3, 8.0), "sub": "마당에는 쌍열 포대와 엎드려 쏘는 진지 세 곳 · 관문이 부서지면 여기서 막습니다"},
+		_home(2.6, 9.0, 4.0, "벽 안에 살아 있는 좀비가 %d마리가 되면 끝 · 몇 웨이브까지 버틸 수 있을까요?" % Endless.INSIDE)]
+
 ## 2-2 (1.102.0): over the dead city in its storm; low along the avenue to the hill that lies across it, which is them, and
 ## breathes; and back to you at the army's last line
 func ruins_shots() -> Array:

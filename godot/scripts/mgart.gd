@@ -628,21 +628,24 @@ static func elbow(kind: String, right: bool) -> Vector3:
 ## an arm from the wrist w back to its elbow
 static func _lay(nd: Node3D, w: Vector3, e: Vector3) -> void:
 	var z := (e - w).normalized(); var x := Vector3.UP.cross(z).normalized(); nd.transform = Transform3D(Basis(x, z.cross(x), z), w)
+## what a hand does as the belt is changed (ch: change's; the left the cover, the can and the belt, the right the slide; at the
+## twin each its own gun's, both): [where, how far it is from its grip to there (0 to 1), whether it pulls the slide]
+static func at_work(r: Rig, ch: Dictionary, k: float, right: bool) -> Array:
+	if k < 0.0: return [Vector3.ZERO, 0.0, false]
+	var L := r.kind == "light"; var T := r.kind == "twin"; var gx := r.g[(1 if right else 0) if T else 0].transform; var hand: Vector3 = ch.get("hand", Vector3.INF); var pull: Vector3 = ch.get("pull", Vector3.INF)
+	if (T or right) and pull.is_finite(): return [gx * pull, minf(float(ch.pto), 1.0 - float(ch.pback)), true]
+	if right and not T: return [Vector3.ZERO, 0.0, false]
+	if hand.is_finite(): return [gx * hand, 1.0, false]
+	var lid := gx * (Vector3(0, 0.112, 0.668) if L else Vector3(0, 0.156, 0.268))
+	return [lid, float(ch.to), false] if k < 0.07 else [lid, 1.0 - float(ch.back), false] if k >= SHUT and k < 0.79 else [Vector3.ZERO, 0.0, false]
 static func _hands(r: Rig, ch: Dictionary, k: float, you: bool) -> void:
 	if r.hands.is_empty(): return
 	for h in r.hands: h.visible = false
 	if not you or not r.manned: return
-	var L := r.kind == "light"; var T := r.kind == "twin"
+	var L := r.kind == "light"
 	for right: bool in [true, false]:
 		var sx := 1.0 if right else -1.0; var g0 := grip(r.kind, right); var fistn := r.hands[0 if right else 2]; var armn := r.hands[1 if right else 3]; var el := elbow(r.kind, right)
-		# what this hand does in a belt change: the left the cover, the can and the belt; the right the slide. At the twin each its own gun's, both
-		var gi := (1 if right else 0) if T else 0; var gx := r.g[gi].transform; var hand: Vector3 = ch.get("hand", Vector3.INF); var pull: Vector3 = ch.get("pull", Vector3.INF)
-		var works := k >= 0.0 and (T or not right) and hand.is_finite(); var pulls := k >= 0.0 and (T or right) and pull.is_finite()
-		var u := 0.0; var to := Vector3.ZERO
-		if works: to = gx * hand; u = 1.0
-		elif k >= 0.0 and (T or not right) and k < 0.07: to = gx * (Vector3(0, 0.112, 0.668) if L else Vector3(0, 0.156, 0.268)); u = float(ch.to)
-		elif k >= SHUT and (T or not right) and not pulls and k < 0.79: to = gx * (Vector3(0, 0.112, 0.668) if L else Vector3(0, 0.156, 0.268)); u = 1.0 - float(ch.back)
-		if pulls: to = gx * pull; u = minf(float(ch.pto), 1.0 - float(ch.pback))
+		var wk := at_work(r, ch, k, right); var to: Vector3 = wk[0]; var u: float = wk[1]; var pulls: bool = wk[2]
 		if u <= 0.02:
 			fistn.visible = true
 			if L and right: fistn.transform = Transform3D(Basis.IDENTITY, P_GRIP - LaserArt.G_O); continue   # (its forearm is its own)
