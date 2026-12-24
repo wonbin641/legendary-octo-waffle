@@ -33,7 +33,7 @@ var told := 0   # the checks told in this run (ok or FAIL)
 var final_mode := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "endless"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -239,6 +239,7 @@ func _only(names: String) -> void:
 			"packs": _packs()   # (what the builds leave out, and the models' files)
 			"giant": await _giant()   # (the giant of lightning and 5-2's film)
 			"torn": await _torn_pack()   # (a mode's package torn open on stage 5's briefing)
+			"endless": await _endless()   # (stage 2-N: the endless waves, the guns that stay where they are)
 	if told == 0 and not final_mode: print("nothing told: the checks of these blocks are all the final test's now (noshop's since 1.93.0): res://tests/final/final.tscn -- --only=" + names)
 	_finish()
 
@@ -637,14 +638,14 @@ func _ready() -> void:
 	Store.save.cleared = [13]; ul_6.push_back(Store.stage_open(16)); ul_6n.push_back(Store.next_stages(13)); Store.save.cleared = []
 	Store.save.cleared = [4]; var ul_4 := [Store.stage_open(14), Store.stage_open(15)]; Store.save.cleared = [4, 14]; ul_4.push_back(Store.stage_open(15)); var ul_4n := [Store.next_stages(4), Store.next_stages(14), Store.next_stages(15)]; Store.save.cleared = []
 	final_check("the five main stages (1 to 5) and stage 6's first place (6-1) are open from the start; a side stage opens when the one before it is cleared (1-1 after 1, 1-2 after 1-1, 3-1 after 3, 3-2 after 3-1), and a stage once cleared stays open",
-		Store.STAGE_ORDER.size() == 21 and Store.playable().size() == 20 and ul_open == [1, 2, 3, 4, 9, 10] and ul_1 == [true, false, true] and ul_3 == [true, false, true] and ul_kept == [true, true, false, false] and not Store.stage_open(17), [ul_open, ul_1, ul_3, ul_kept])
+		Store.STAGE_ORDER.size() == 22 and Store.playable().size() == 21 and ul_open == [1, 2, 3, 4, 9, 10] and ul_1 == [true, false, true] and ul_3 == [true, false, true] and ul_kept == [true, true, false, false] and not Store.stage_open(17), [ul_open, ul_1, ul_3, ul_kept])
 	final_check("stage 4 is three parts on the one ship (4-1 the corridor, 4-2 the bridge, 4-3 the main hall): 4-1 is open as a main stage is (it keeps stage 4's own number: a stage 4 cleared before is 4-1's), 4-2 opens once 4-1 is cleared, 4-3 once 4-2 is; after 4-3 comes stage 5",
 		[4, 14, 15].map(func(s4): return Store.STAGE_TAG[s4]) == ["4-1", "4-2", "4-3"] and [4, 14, 15].map(func(s4): return Store.ship(s4)) == ["corr", "bridge", "hall"] and [4, 14, 15].all(func(s4): return Store.map_of(s4) == 4)
 		and Store.map_of(9) == 9 and Store.ship(9) == "" and not Store.NEEDS.has(4) and Store.NEEDS[14] == 4 and Store.NEEDS[15] == 14 and ul_4 == [true, false, true] and ul_4n == [[14], [15], [9]]
-		and Store.STAGE_ORDER.slice(9, 12) == [4, 14, 15] and Game.STAGES[14].enemy == "robot" and Game.STAGES[15].enemy == "robot" and Game.BOSS.has(15) and not Game.BOSS.has(4) and not Game.BOSS.has(14), [ul_4, ul_4n])
+		and Store.STAGE_ORDER.slice(10, 13) == [4, 14, 15] and Game.STAGES[14].enemy == "robot" and Game.STAGES[15].enemy == "robot" and Game.BOSS.has(15) and not Game.BOSS.has(4) and not Game.BOSS.has(14), [ul_4, ul_4n])
 	final_check("stage 6 is the peoples' places (6-1 the elves' wood, 6-2 the plain where all four peoples meet, 6-3 the orcs', and the demons' two: 6-A the road to the fallen tower, 6-B the obsidian altar): 6-2 opens once 6-1 is cleared, 6-A once 6-2 is, 6-B once 6-A is; 6-3, not made yet, is named on the board and does not open",
 		[10, 11, 12, 13, 16].map(func(s6): return Store.STAGE_TAG[s6]) == ["6-1", "6-2", "6-3", "6-A", "6-B"] and [10, 11, 12, 13, 16].map(func(s6): return Store.realm(s6)) == ["elf", "plain", "orc", "demon", "demon"] and Store.realm(9) == ""
-		and Store.ST_ROAD == 13 and Store.ST_ALTAR == 16 and Store.STAGE_ORDER.slice(16) == [10, 11, 12, 13, 16]
+		and Store.ST_ROAD == 13 and Store.ST_ALTAR == 16 and Store.STAGE_ORDER.slice(17) == [10, 11, 12, 13, 16]
 		and not Store.NEEDS.has(10) and Store.NEEDS[11] == 10 and Store.NEEDS[12] == 11 and Store.NEEDS[13] == 11 and Store.NEEDS[16] == 13 and Store.SOON == [12]
 		and ul_6 == [true, true, false, false, false, true, false, true] and ul_6n == [[10], [11], [13], [16]]
 		and Game.STAGES[10].enemy == "elf" and Game.STAGES[11].enemy == "realm" and Game.STAGES[12].enemy == "orc" and Game.STAGES[13].enemy == "demon" and Game.STAGES[16].enemy == "demon", [ul_6, ul_6n])
@@ -5701,6 +5702,7 @@ func _ready() -> void:
 	await _giant()   # (1.102.0: the giant of lightning and the film stage 5-2 begins with, in a bathroom of its own)
 	await _torn_pack()   # (1.102.0: a mode's package torn open on stage 5's briefing, and the shelf cleared meanwhile)
 	_mite_saucer()   # (1.102.0: 응애's saucer in 4-3, its laser rifle and its stars against the hall, in stages 4-3 of its own)
+	await _endless()   # ((다음 버전): stage 2-N, the dead without end, the guns that stay where they are and the gates, on a wall of its own)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -12223,7 +12225,7 @@ func _records() -> void:
 		Cloud.same(d_sure, d_dark) and Cloud.same(d_old, d_dark) and Cloud.same(d_far, d_far2) and not Cloud.same(d_sure, d_new) and not Cloud.same(d_sure, d_far), [Store.by_mode(d_sure).hard.rec, Store.by_mode(d_dark).hard.rec, Store.by_mode(d_new).hard.rec])
 	# ---- the names: every mode's own key is in its stage's list, under its name; coins where the game lets you go on with one
 	var keys_bad: Array = []; var all_keys: Array = []; var with_coins: Array = []
-	for s: int in Store.playable():
+	for s: int in Store.clearable():   # ((다음 버전): not 2-N, which has no end to come first at: its runs are a list of their own, _endless)
 		for k: Array in Ui.rec_keys(s):
 			if all_keys.has(k[0]) or not Store._rec_key(k[0]): keys_bad.push_back(k)
 			all_keys.push_back(k[0])
@@ -12249,14 +12251,15 @@ func _records() -> void:
 		"titles": RaidLoot.TITLES.keys(), "title": RaidLoot.TITLES.keys()[0], "cleared": RaidLoot.DIFF.keys(), "feats": RaidLoot.FEATS.keys() + RaidLoot.TITLES.keys(), "runs": 99999, "ward": "dwarf"}
 	for k: String in all_keys: big.rec[k] = ";".join(PackedStringArray(range(5).map(func(i): return "%d,%d,%d" % [10 + i, 5990 + i, 3650 + i]))); big.best[k] = 5990   # (ten coins and more, over an hour and a half, ten years on)
 	for k: String in RaidLoot.DIFF_ORDER: big.best[RaidLoot.rank_key(k)] = 4
+	big.runs = Store.runs_text(range(5).map(func(i: int) -> Dictionary: return {"w": 40 - i, "c": 10 + i, "k": 9000 + i, "t": 9000 + i, "s": 1797346800 + i}))   # ((다음 버전): 2-N's five longest)
 	Store.save = Store.save0(); Store.replace_save(big.duplicate(true)); Store.set_mode("easy" if Store.mode() == "hard" else "hard"); Store.replace_save(big.duplicate(true))
 	var cn := {"d0": E, "use": {}, "spent": {}, "buy": {}, "log": [], "t0": 0}
 	for i in 100: (cn.log as Array).push_back([1797346800000 + i * 1000, 15, "bh"])
 	for i in 16: cn.use["%012x" % (i + 0xabcdef000)] = 999; cn.spent["%012x" % (i + 0xabcdef000)] = 99
 	for i in 64: cn.buy["y7%024x" % (i + 0xabcdef)] = 100
 	Store.save.coin = cn; Store.fix_save(); var big_rec: int = JSON.stringify(Store.save.rec).length(); var big_n: int = JSON.stringify(Store.stored()).to_utf8_buffer().size()
-	check("…and all of it goes in the 16 KB the account's server takes of a save: both modes with every stage, gun, part and spoil, five records in each of their 36 lists, 100 coins used, 16 devices and 64 orders",
-		big_n < 16384 and (Store.save.law.won as Array).size() == 4 and (Store.save.rec as Dictionary).size() == 36 and str(Store.save.rec.t16pelf).count(";") == 4 and (Store.save.coin.log as Array).size() == 100, "%d bytes, a mode's records %d" % [big_n, big_rec])
+	check("…and all of it goes in the 16 KB the account's server takes of a save: both modes with every stage, gun, part and spoil, five records in each of their 36 lists, 2-N's five longest runs, 100 coins used, 16 devices and 64 orders",
+		big_n < 16384 and str(Store.save.runs) == str(big.runs) and str(big.runs).count(";") == 4 and (Store.save.law.won as Array).size() == 4 and (Store.save.rec as Dictionary).size() == 36 and str(Store.save.rec.t16pelf).count(";") == 4 and (Store.save.coin.log as Array).size() == 100, "%d bytes, a mode's records %d" % [big_n, big_rec])
 	await _records_screens(gm)
 	cam.queue_free(); w.queue_free(); en.queue_free(); pr.queue_free(); fxn.queue_free(); lt.queue_free()
 	Store.clock = Callable(); reset_test_state()
@@ -13493,7 +13496,7 @@ func _bath() -> void:
 				if int(G.lines) == 2 and "".join(fit[1]).contains("…"): grid_bad.push_back(["name", z[0], shown[i], fit])
 			for t: Array in Ui.TRACKS:
 				if not shown.has(t[0]) or not shown.has(t[1]): continue
-				var pts := Ui.track_pts(mu._node_pos(t[0]), mu._node_pos(t[1]))
+				var pts: PackedVector2Array = mu.track_way(t[0], t[1])
 				if pts.size() > 2: bent += 1
 				for s9 in shown:
 					if s9 == t[0] or s9 == t[1]: continue
@@ -21910,3 +21913,287 @@ func _torn_pack() -> void:
 	check("stage 5's briefing: the package picked tears open (half a second), and the shelf made anew in the middle of it leaves nothing pulling at a package that is gone; the new one lies there open",
 		part > 0.02 and part < 0.98 and again.is_empty() and not is_instance_valid(pack) and watch.engine_n + watch.script_n == bad0, [part, again.size(), is_instance_valid(pack), watch.engine_n - bad0, watch.heard])
 	Store.settings.toyMode = mode0; ru.queue_free(); await get_tree().process_frame
+
+# ---------------- stage 2-N ((다음 버전), the owner's: "2-N좀비 무한웨이브 만들어. 2-1의 맵을 기반으로 영내에 기관총 진지같은 것도
+# 만들어서 엎드려서 쏠수있게해. 고정형 기관총 포대같은거 여러개 설치해놔") ----------------
+## 2-1's wall at dusk and the dead without end (Endless): its nine guns (GunPosts: taken hold of, shot, let go), its three gates
+## (Gates), the waves and what a rest between them brings, how it ends, and what of it is kept; then its screens. The whole of it
+## played through the keys, and the guns seen from behind you, are fight.tscn's ("endless", "view3 posts")
+func _endless() -> void:
+	reset_test_state(); seed(2300)
+	var w := World.new(); add_child(w)
+	var cam := Camera3D.new(); cam.rotation_order = EULER_ORDER_YXZ; add_child(cam); cam.make_current()
+	var pl := Player.new(); var en := Enemies.new(); add_child(en); var pr := Proj.new(); add_child(pr); en.player = pl; en.proj = pr; en.cam = cam
+	var g := Guns.new(); g.player = pl; g.cam = cam; g.world = w; g.enemies = en; g.proj = pr; g.auto_reload = false; g.calm = true
+	pr.player = pl; pr.world = w; pr.enemies = en
+	var fxn := Fx.new(); add_child(fxn); w.fx = fxn; g.fx = fxn; pr.fx = fxn; en.fx = fxn; var lt := Loot.new(); add_child(lt); lt.player = pl
+	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn; en.on_kill = gm.on_kill; gm.flow_budget = -1
+	var said: Array = []; var lines: Array = []; en.banner = func(a: String, b: String, _s: float) -> void: said.push_back(a + " / " + b)
+	gm.banner = en.banner; g.banner = en.banner; gm.feed = func(a: String, _a = 0, _b = false) -> void: lines.push_back(a)
+	var downs := [0, ""]; gm.on_down = func(k: String) -> void: downs[0] += 1; downs[1] = k
+	const ST := Store.ST_ENDLESS; const DT := 1.0 / 30.0; var S: Dictionary = Game.STAGES[ST]; var t := [0.0]
+	var run := func(sec: float) -> void:   # (the game's own steps, in their order)
+		for i in maxi(1, roundi(sec / DT)): t[0] += DT; pl.update(DT, cam, t[0]); g.update(DT); en.update(DT, t[0]); en.update_dying(DT); gm.update(DT)
+	var far_off := func() -> void:   # (nobody about: those there are, out of the way and kept there)
+		for m in en.horde.mobs: m.st = Horde.WAIT; m.e.pos = Vector3(m.e.pos.x, 0.0, -108.0)
+	# ---- the stage itself: where it is on the board, what opens it, what it opens and what it is left out of
+	Store.settings.dev = false; Store.save.cleared = [2]; var shut := Store.stage_open(ST); Store.save.cleared = [2, 21]; var open_ := Store.stage_open(ST)
+	Store.save.cleared = [2, 21, 22, 23]; Store.save.best = {"t2": 300, "t21": 400}; Store.fix_save(); var kept: Array = Store.save.cleared; Store.save = Store.save0(); Store.save.owned = ["rifle"]; Store.save.loadout = ["rifle", "pistol", null, null, null, null, null]; Store.fix_save()
+	gm.begin(ST); var h: Endless = en.horde; var gp: GunPosts = w.rampart.posts; var gt: Gates = w.rampart.gates; var there := h.mobs.map(func(m): return m.e.pos)
+	check("(다음 버전) (the owner's: \"2-N좀비 무한웨이브 만들어. 2-1의 맵을 기반으로 …\"): 2-N stands after 2-2 on the board and opens once 2-1 is cleared, on 2-1's own wall of 5 m; it opens nothing, and is never itself cleared (left out of the stages counted as cleared); no goal and no boss: the first wave's thirty stand out beyond the low wall from the start, and you have fourteen seconds",
+		Store.STAGE_TAG[ST] == "2-N" and Store.STAGE_ORDER.find(ST) == Store.STAGE_ORDER.find(Store.ST_GIANT) + 1 and not shut and open_ and kept == [2, 21, 22] and Store.next_stages(ST) == [] and Store.playable().has(ST) and not Store.clearable().has(ST) and Store.clearable().size() == Store.playable().size() - 1
+		and Store.undead(ST) and S.enemy == "zombie" and int(S.goal) == 0 and gm.goal == 0 and gm.boss == null and w.rampart != null and w.rampart.more and Rampart.TOP == 5.0 and h.resting and h.n == 0 and absf(h.rest_t - 14.0) < 1e-6 and h.mobs.size() == 30 and en.list.size() == 30
+		and there.all(func(p: Vector3) -> bool: return p.z < -96.0 and Phys.collide_at(p.x, 0.05, p.z, 0.3, 1.6) == null) and h.mobs.all(func(m) -> bool: return m.st == Horde.WAIT), [shut, open_, kept, gm.goal, h.rest_t, h.mobs.size()])
+	# ---- the waves' numbers: more, tougher and faster each time, without end; the gates from the second, sprinters from the fourth, big ones from the sixth
+	var P: Array = range(1, 61).map(func(k: int) -> Dictionary: return Endless.plan(k)); var grow := true
+	for i in range(1, 60):
+		for key: String in ["hp", "pace", "door", "fast"]: grow = grow and float(P[i][key]) >= float(P[i - 1][key])
+		grow = grow and (int(P[i].count) > int(P[i - 1].count) or int(P[i - 1].n) % 5 == 0 or int(P[i].count) == 240)
+	var far_w := Endless.plan(100000)
+	check("(다음 버전) the waves: 30, 40, 50, 60, 88 (each fifth a quarter more), 80 …, each tougher (4 % more health a wave) and faster than the last; some make for the gates from the second on, sprinters come from the fourth, big ones from the sixth; up to a ceiling (240 at once, 280 each fifth, three times the health), so there is always a next one that can be stood up to",
+		P.slice(0, 10).map(func(q) -> int: return q.count) == [30, 40, 50, 60, 88, 80, 90, 100, 110, 150] and grow and P[0].hp == 1.0 and absf(float(P[1].hp) - 1.04) < 1e-6 and P[0].door == 0.0 and P[1].door > 0.0 and P[2].fast == 0.0 and P[3].fast > 0.0 and P[4].big == 0 and P[5].big == 1
+		and far_w.count == 280 and Endless.plan(100001).count == 240 and far_w.hp == 3.0 and absf(float(far_w.pace) - 1.35) < 1e-6 and far_w.big == 14, [P.slice(0, 12).map(func(q) -> Array: return [q.count, snappedf(q.hp, 0.01), snappedf(q.pace, 0.01), snappedf(q.door, 0.01), snappedf(q.fast, 0.01), q.big]), grow, far_w])
+	# ---- the guns: where they stand; you can walk to every one of them
+	Store.settings.dev = true; Store.settings.god = true; Snd.keep_log = true; h.rest_t = 1e9; far_off.call()
+	var L: Array = gp.list; var kinds := L.map(func(p) -> String: return p.kind); var in_yard := L.filter(func(p) -> bool: return p.pin.y < 2.0); var walked: Array = []; var lost_ := []
+	pl.reset(w.start.x, w.start.z, w.start.yaw); pl.pos.y = Rampart.DECK; pl.invuln = 1e9
+	for p in L:   # (the way the walking grid shows, as the dead find you by it, run along it from the one before)
+		var to: Vector3 = p.spot(p.yaw0) + Vector3(sin(p.yaw0), 0, cos(p.yaw0)) * (0.9 if p.prone() else 0.2); to.y = 0.0; var steps := 0; var out_ := Vector3(pl.pos)
+		Phys.update_flow(to.x, to.z)
+		while gp.near() != p and steps < 60 * 40:
+			var q := Rampart.flow_at(pl.pos); var d := Phys.flow_dir(q.x, q.y); var dd := Vector2(to.x - pl.pos.x, to.z - pl.pos.z)
+			if d == Vector2.ZERO or (dd.length() < 1.5 and Rampart.straight(pl.pos, p.spot(p.yaw0))): d = dd.normalized()
+			pl.yaw = atan2(-d.x, -d.y); pl.in_f = 1.0; pl.in_run = true; pl.update(1.0 / 60.0, cam, 0.0); steps += 1
+		pl.in_f = 0.0; pl.in_run = false; walked.push_back([p.where, snappedf(steps / 60.0, 0.1)])
+		if gp.near() != p: lost_.push_back([p.where, pl.pos, out_])
+	check("(다음 버전) (the owner's: \"영내에 기관총 진지같은 것도 만들어서 엎드려서 쏠수있게해. 고정형 기관총 포대같은거 여러개 설치해놔\"): nine guns that stay where they are: three on the step up on the wall and one in each of the two nests hung on it, a twin one in the yard, and three nests in the yard to lie down in, each before one of the three gates; and you can walk to every one of them from where you start",
+		kinds == ["heavy", "heavy", "heavy", "heavy", "heavy", "twin", "light", "light", "light"] and in_yard.size() == 4 and in_yard.all(func(p) -> bool: return p.pin.z > Rampart.DECK_Z + 4.0 and p.pin.z < Rampart.YARD_Z and absf(p.pin.x) < Rampart.YARD_X) and L.filter(func(p) -> bool: return p.prone()) == L.slice(6)
+		and range(3).all(func(i: int) -> bool: var p = L[6 + i]; var d := Vector2(Rampart.DOORS[i] - p.pin.x, 0.2 - p.pin.z).normalized(); return d.dot(Vector2(-sin(p.yaw0), -cos(p.yaw0))) > 0.999) and lost_.is_empty(), [walked, lost_])
+	# ---- taken hold of, each of them: your eye at its sights (low over the ground where you lie), your look within its arc, nothing of what stands round it in the way; and off it, on your feet where you were
+	var bad := []; var eyes := {}; var arcs := []
+	for p in L:
+		pl.pos = p.spot(p.yaw0); pl.pos.y = Phys.ground_at(pl.pos.x, p.level() + 0.4, pl.pos.z, 0.3); pl.vel = Vector3.ZERO; pl.grounded = true; pl.yaw = p.yaw0 + 0.2; pl.pitch = 0.0; run.call(0.1); var own_: Dictionary = g.wstate.rifle; var had := [g.cur, own_.mag, own_.reserve]
+		if gp.near() != p or not gp.press() or gp.on != p or pl.post != gp or g.post != gp or g.cur != p.id or g.st() != p.st: bad.push_back([p.where, "not taken", gp.near()]); continue
+		run.call(1.0); eyes[p.where] = snappedf(cam.global_position.y - p.level(), 0.01); var lim: float = p.arc if is_finite(p.arc) else PI
+		if absf(gp.hold_k() - 1.0) > 1e-6 or not p.rig.root.visible: bad.push_back([p.where, "hold", gp.hold_k()])
+		for yi in 9:
+			var off := lerpf(-lim, lim, yi / 8.0)
+			for pi in 5:
+				pl.yaw = p.yaw0 + off; pl.pitch = lerpf(p.low(off), p.hi, pi / 4.0); run.call(DT * 2.0); var o := cam.global_position; var d := -cam.global_basis.z
+				if Phys.raycast_static(o, d, 2.5) or Phys.raycast_static(gp.muzzle(), d, 1.5): bad.push_back([p.where, "in the way", snappedf(off, 0.01), snappedf(pl.pitch, 0.01), snappedf(Phys.rh_t, 0.01)])
+				if p.rig.root.global_position.distance_to(p.pin) > 1e-3 or pl.pos.distance_to(p.spot(pl.yaw)) > 1e-3: bad.push_back([p.where, "moved"])
+		var far_y := []
+		for s: float in [-1.0, 1.0]: pl.yaw = p.yaw0 + s * 2.9; pl.pitch = s * 1.4; run.call(DT * 2.0); far_y.push_back(snappedf(absf(wrapf(pl.yaw - p.yaw0, -PI, PI)), 0.01)); far_y.push_back(snappedf(pl.pitch, 0.01))
+		arcs.push_back(far_y)
+		if (is_finite(p.arc) and (absf(far_y[0] - p.arc) > 0.011 or absf(far_y[2] - p.arc) > 0.011)) or (not is_finite(p.arc) and far_y[0] < 2.8) or absf(far_y[3] - p.hi) > 0.011 or far_y[1] < p.lo - 0.011: bad.push_back([p.where, "arc", far_y])
+		pl.in_f = 1.0; pl.in_s = 1.0; run.call(0.5); pl.in_f = 0.0; pl.in_s = 0.0   # (the walking keys do nothing at it)
+		if gp.on != p or pl.pos.distance_to(p.spot(pl.yaw)) > 1e-3: bad.push_back([p.where, "walked off"])
+		var at := Vector3(pl.pos); gp.press(); run.call(0.6); var off_ := 0.0; var up_ := Vector3(pl.pos); var ey := cam.global_position.y - pl.pos.y - pl.eye; var gr := pl.grounded
+		for i in 8:   # (and from there you can walk off)
+			pl.yaw = i * PI / 4.0; pl.in_f = 1.0
+			for j in 15: pl.update(DT, cam, 0.0)
+			pl.in_f = 0.0; off_ = maxf(off_, pl.pos.distance_to(up_)); pl.pos = up_; pl.vel = Vector3.ZERO
+		if gp.on != null or pl.post != null or g.post != null or [g.cur, g.wstate.rifle.mag, g.wstate.rifle.reserve] != had or up_.distance_to(at) > 0.05 or not gr or off_ < 1.0 or absf(ey) > 0.05: bad.push_back([p.where, "not let go", g.cur, up_, at, off_, ey])
+	check("(다음 버전) at every one of the nine: E takes hold of it from where you stand by it, your eye goes to its sights (0.6 m or less over the ground at the three you lie down at, 1.3 m and more standing), and what you see turns within its arc and no farther (the twin guns' all round); over the whole of it nothing of what stands round the gun is in the way of your eye nor its muzzle; the walking keys do nothing there; E again and you are on your feet where you were, your own gun in your hands with the rounds it had",
+		bad.is_empty() and L.all(func(p) -> bool: return float(eyes[p.where]) <= 0.6 if p.prone() else float(eyes[p.where]) >= 1.3), [bad.slice(0, 6), bad.size(), eyes, arcs])
+	# ---- their rounds and their heat: each its own, by the machine gun's rules; what you carry waits as you left it
+	var hints := []; g.hint = func(a: String, _s: float) -> void: hints.push_back(a)
+	var at_gun := func(i: int) -> GunPosts.Post:
+		if gp.on != null: gp.leave()
+		var p: GunPosts.Post = L[i]; pl.pos = p.spot(p.yaw0); pl.pos.y = maxf(0.0, p.level()); pl.yaw = p.yaw0; pl.pitch = 0.0; pl.vel = Vector3.ZERO; pl.grounded = true; g.trigger = false; gp.take(p); run.call(1.0); return p
+	g.reset(["rifle", "pistol"]); gp.fill(); gp.cold(); var jams := {}
+	for q: Array in [[1, 5.0], [5, 5.0], [7, 4.5]]:
+		var p: GunPosts.Post = at_gun.call(q[0]); p.st.mag = 1000; pl.pitch = p.hi; said.clear(); var s0: int = g.shots; var n := 0; g.trigger = true
+		while not p.st.hot and n < 900: run.call(DT); n += 1
+		var till: int = g.shots - s0; run.call(1.0); var more_: int = g.shots - s0 - till; g.trigger = false; var left_ := snappedf(g.jam_left(), 0.1); gp.leave(); run.call(float(q[1]) - 1.4); var still: bool = p.st.hot; run.call(0.8)
+		jams[p.id] = [till, more_, left_, still, p.st.hot, snappedf(p.st.heat, 0.01), said.any(func(x: String) -> bool: return x.begins_with("기관총 과열 / %d초 동안" % roundi(q[1]))), p.st.mag == 1000 - till]
+	check("(다음 버전) held on, a gun of 2-N's jams from the heat: the one on the wall after 63 shots (seven seconds of it), the twin one after 125, the ones you lie down at after 143; nothing comes out of it for its five seconds (four and a half), which pass while you are at another one or on your feet too, and then it is cold",
+		str(jams) == str({"hmg": [63, 0, 4.0, true, false, 0.0, true, true], "hmg2": [125, 0, 4.0, true, false, 0.0, true, true], "gpmg": [143, 0, 3.5, true, false, 0.0, true, true]}), jams)
+	gp.fill(); gp.cold(); var own2 := [g.wstate.rifle.mag, g.wstate.rifle.reserve]; var p1: GunPosts.Post = at_gun.call(1); pl.pitch = p1.hi; Snd.played.clear(); var belt := []
+	g.trigger = true; run.call(1.2); var shot_n: int = g.shots; g.trigger = false; run.call(0.5); belt.push_back([p1.st.mag, p1.st.reserve]); g.want_reload(); g.trigger = true; run.call(4.2); belt.push_back([p1.st.mag, p1.st.reserve, g.shots == shot_n]); run.call(0.5); g.trigger = false; belt.push_back([p1.st.reserve, p1.st.mag >= 96])
+	var steps_ := Snd.played.filter(func(x: String) -> bool: return x.begins_with("mg_")); g.want_reload(); run.call(1.5); var half_: int = p1.st.mag; gp.leave(); run.call(4.0); var lost: bool = p1.st.mag == half_ and p1.st.reserve == belt[2][0]
+	p1.st.mag = 0; p1.st.reserve = 0; at_gun.call(1); var dry: bool = not p1.ready(); shot_n = g.shots; g.trigger = true; run.call(0.5); g.trigger = false; dry = dry and g.shots == shot_n; gp.leave(); gp.fill()
+	check("(다음 버전) and its belt: R changes it in 4.6 s with every step heard (the cover up, the empty can off, the full one on, the belt laid in, the cover down, the slide back and home), nothing fired meanwhile, and only what was missing taken from what it has over; let go of half way, nothing is changed; run dry it does not fire until a wave held brings it more; and all that while your own rifle's rounds are as they were",
+		belt[0][0] < 100 and belt[0][0] >= 88 and belt[0][1] == 400 and belt[1] == [belt[0][0], 400, true] and belt[2] == [400 - (100 - int(belt[0][0])), true] and steps_ == ["mg_cover", "mg_can_off", "mg_can_on", "mg_belt", "mg_shut", "mg_rack_back", "mg_rack"] and lost and dry and p1.ready() and [g.wstate.rifle.mag, g.wstate.rifle.reserve] == own2, [belt, steps_, lost, dry, own2])
+	# ---- what a round does: through the first and on into those behind it; and what the 12.7 mm fells stays down
+	var through := {}
+	for q: Array in [[1, 4], [5, 3], [7, 3]]:
+		var p: GunPosts.Post = at_gun.call(q[0]); var row: Array = h.mobs.slice(0, 5); var eye := cam.global_position; var hp0 := []
+		for i in 5:
+			var e: Enemies.Foe = row[i].e; e.hp = 1000.0; e.max_hp = 1000.0; e.yaw = p.yaw0; e.downed = false; e.alive = true; var c: Vector3 = e.parts[1].o * e.scale; var f := Vector3(-sin(p.yaw0), 0, -cos(p.yaw0)); e.pos = eye + f * (4.0 + i * 1.2) - Basis(Vector3.UP, e.yaw) * c; hp0.push_back(e.hp)
+		g.cooldown = 0.0; g.fire(Vector3(-sin(p.yaw0), 0, -cos(p.yaw0))); var got := row.map(func(m) -> float: return 1000.0 - m.e.hp)
+		var fell_ := []; row[0].e.hp = 1.0; row[0].e.revived = false; g.cooldown = 0.0; g.fire(Vector3(-sin(p.yaw0), 0, -cos(p.yaw0))); fell_ = [row[0].e.alive, row[0].e.downed]
+		through[p.id] = [got.filter(func(x: float) -> bool: return x > 0.0).size(), got.slice(0, 4).map(func(x: float) -> float: return snappedf(x / maxf(got[0], 0.01), 0.01)), snappedf(got[0] / float(g.w().dmg), 0.01), fell_]
+		for m in row: m.e.pos = Vector3(0, 0, -108.0); m.e.hp = 100.0
+	check("(다음 버전) a round of the 12.7 mm goes through the first and on into up to three behind it (the twin guns' and the 7.62 mm into two), 15 % weaker for each and each struck once; and what the 12.7 mm fells is dead at once, where the 7.62 mm's gets up again like any other",
+		through.hmg[0] == 4 and through.hmg[1] == [1.0, 0.85, 0.72, 0.61] and through.hmg2[0] == 3 and through.gpmg[0] == 3 and through.hmg[3] == [false, false] and through.hmg2[3] == [false, false] and through.gpmg[3] == [true, true], through)
+	# ---- letting go of it any other way
+	var offs := {}; g.reset(["rifle", "pistol"]); gp.fill(); gp.cold()
+	at_gun.call(7); pl.jump_buf = 0.1; run.call(0.3); offs["jump"] = [gp.on == null, g.cur]
+	at_gun.call(7); g.cycle(1); run.call(0.2); offs["wheel"] = [gp.on != null, g.cur]; g.switch_slot(1); run.call(0.6); offs["slot"] = [gp.on == null, g.cur]; g.switch_slot(0); run.call(0.6)
+	at_gun.call(7); g.melee_start(); offs["jab"] = [gp.on == null, g.melee_on]; run.call(1.0)
+	at_gun.call(6); gm.antidotes = 2; gm.infected = true; gm.infect_t = 5.0; gm.use_antidote(); offs["antidote"] = [gp.on == null, gm.inject_on, gm.antidotes]; run.call(1.6)
+	Store.settings.god = false; pl.invuln = 0.0; gm.safe_t = 0.0; var p8: GunPosts.Post = at_gun.call(8); Snd.played.clear(); var biter: Enemies.Foe = h.mobs[0].e; biter.pos = pl.pos + Vector3(0.8, 0, 0.8); var was_at := Vector3(pl.pos); gm.bitten(biter); offs["bitten"] = [gp.on == null, gm.infected, Snd.played.has("mg_off")]; run.call(0.3); offs.bitten.push_back(pl.pos.distance_to(was_at) > 0.4)
+	gm.infected = false; gm.infect_t = 0.0; biter.pos = Vector3(0, 0, -108.0); Store.settings.god = true; pl.invuln = 1e9; pl.pos = Vector3(0.0, 0.0, 9.0); var none_near := gp.near() == null and not gp.press(); pl.pos = p8.spot(p8.yaw0); pl.grounded = false; pl.vel.y = 3.0; gp.press(); var not_air := gp.on == null
+	check("(다음 버전) a jump lets go of the gun, so does a slot's number (that gun comes up), a jab, an antidote (both hands for it) and a bite (thrown off it, bitten as ever); the wheel does nothing there; and it is taken hold of only from beside it, with your feet on the ground",
+		offs.jump == [true, "rifle"] and offs.wheel == [true, "gpmg"] and offs.slot == [true, "pistol"] and offs.jab == [true, true] and offs.antidote == [true, true, 1] and offs.bitten == [true, true, false, true] and none_near and not_air, [offs, none_near, not_air])
+	pl.vel = Vector3.ZERO; pl.grounded = true
+	# ---- the first wave comes; a gate beaten on, told, burst, and those who come through it
+	var some := func(k: int) -> Array: return h.mobs.filter(func(m) -> bool: return m.e.alive).slice(0, k)
+	var at_gate := func(gi: int, k: int) -> Array:   # (k of them before a gate, in their places, the front row first)
+		var got: Array = some.call(k)
+		for i in k: var m: Horde.Mob = got[i]; h._unseat(m); m.door = gi; m.seat = i; h.seats[gi][i] = m; m.st = Endless.DOOR; m.claw = 0.1 + 0.05 * i; var q: Vector2 = h._seat_at(m); m.e.pos = Vector3(q.x, 0, q.y); m.e.hp = 1e6; m.e.max_hp = 1e6
+		return got
+	var stood: int = h.out(); pl.pos = Vector3(-18.0, Rampart.DECK, -0.7); pl.vel = Vector3.ZERO; said.clear(); lines.clear(); Snd.played.clear(); h.rest_t = 0.02; run.call(0.1)
+	var begun := [h.n, h.resting, h.left(), said.duplicate(), Snd.played.has("wave_horn") and Snd.played.has("horde_roar"), h.mobs.all(func(m) -> bool: return m.st == Horde.RUN)]
+	far_off.call(); var eight: Array = at_gate.call(1, 8); var G1: Gates.Gate = gt.list[1]; var shut_ := Phys.raycast_static(Vector3(0, 1.4, 3.0), Vector3(0, 0, -1), 6.0); run.call(10.0)
+	var ten := 2400.0 - G1.hp; var told1 := [lines.duplicate(), Snd.played.count("gate_bell"), Snd.played.has("gate_bang")]; G1.hp = 1215.0; run.call(1.0); var told2 := [lines.duplicate(), Snd.played.count("gate_bell")]; said.clear(); G1.hp = 20.0; run.call(1.0)
+	var burst_ := [G1.open, gt.open_n(), said.duplicate(), Snd.played.has("gate_burst") and Snd.played.has("wall_siren"), Phys.raycast_static(Vector3(0, 1.4, 3.0), Vector3(0, 0, -1), 6.0)]; run.call(8.0)
+	var in_ := [h.inside(), eight.all(func(m) -> bool: return m.e.mob == null and m.e.alive), h.near_you().worst]; var came := 0.0; var close := func() -> bool: return eight.any(func(m) -> bool: return m.e.pos.distance_to(pl.pos) < 1.8)
+	while came < 45.0 and not close.call(): run.call(0.2); came += 0.2
+	check("(다음 버전) fourteen seconds on, the first wave: \"웨이브 1 · 좀비 30마리\", the horn and their howl. Eight of them at a gate have beaten a quarter to a third of it down in ten seconds, told on the left with a bell by it at the first blows and again when it is half through; then it bursts (its banner, the siren), nothing stands in the way through any more, and they run on into the yard and come up the stairs to you, in the nest hung on the wall too (until then they stood under it for good, in 2-1 as well)",
+		begun[0] == 1 and not begun[1] and begun[2] == stood and stood == 28 and begun[3] == ["웨이브 1 / 좀비 30마리"] and begun[4] and begun[5] and shut_ and ten > 550.0 and ten < 850.0 and told1 == [["중앙 관문을 좀비가 두드립니다"], 1, true] and told2 == [["중앙 관문을 좀비가 두드립니다", "중앙 관문이 절반 부서졌습니다"], 2]
+		and burst_[0] and burst_[1] == 1 and burst_[2] == ["중앙 관문이 뚫렸습니다 / 좀비가 마당으로 들어옵니다 · 진지의 기관총으로 막으세요"] and burst_[3] and not burst_[4] and in_[0] == 8 and in_[1] and in_[2] and came < 45.0, [begun, ten, told1, told2, burst_, in_, came])
+	# ---- a wave held, and what the rest after it brings
+	for i in 8: en.damage(eight[i].e, 1e9, eight[i].e.pos, Vector3.FORWARD, true)
+	Store.save.money = 5000; Store.money_lock = 5000; gm.stats.earned = 0; var alive_: Array = some.call(99); var pays := []
+	for i in alive_.size() - 3:
+		var had_m: int = Store.save.money; alive_[i].e.revived = true; en.damage(alive_[i].e, 1e9, alive_[i].e.pos, Vector3.FORWARD, i % 2 == 0); pays.push_back(int(Store.save.money) - had_m)
+	for p in L: p.st.mag = 3; p.st.reserve = 5
+	gp.on = null; g.wstate.rifle.reserve = 0; gm.antidotes = 2; run.call(1.0); var not_yet: bool = h.resting; h.mobs.map(func(m) -> void: m.e.hp = 1e6); said.clear(); Snd.played.clear(); run.call(6.0); var earned: int = Store.save.money
+	var held_ := [h.won, h.resting, said.duplicate(), Snd.played.has("wave_clear") and Snd.played.has("pickup_ammo"), gm.antidotes, g.wstate.rifle.reserve, L.all(func(p) -> bool: var W: Dictionary = Weapons.EXTRA[p.id]; return p.st.mag == W.mag and p.st.reserve == W.reserve), Store.money_lock == earned, h.can_call()]
+	run.call(4.0); var mended := [gt.open_n(), G1.hp, Phys.raycast_static(Vector3(0, 1.4, 3.0), Vector3(0, 0, -1), 6.0), Snd.played.has("gate_shut")]; run.call(2.5)
+	var ready_ := [h.now.count, h.todo.size(), some.call(999).filter(func(m) -> bool: return m.wave == 1).size(), h.dead.n if "n" in h.dead else -1, h.mound.count(0.0) == h.mound.size(), h.can_call()]
+	check("(다음 버전) with three left of it for six seconds the wave is held (they do not hold the next one up): \"웨이브 1 방어 성공\", every one of the nine guns full again, half of what your own guns can carry, an antidote (three at the most), the wire and the gates mended, the field's dead sunk into the ground, and the next forty standing out beyond the low wall; what it paid is yours from there on",
+		not not_yet and held_ == [1, true, ["웨이브 1 방어 성공 / 탄약 보급 · 해독약 +1 · 철조망과 관문 수리 · 20초 뒤 다음 웨이브"], true, 3, ceili(Custom.weapon("rifle").reserve * 0.5), true, true, false] and mended == [0, 2400.0, true, true] and ready_[0] == 40 and ready_[1] == 0 and ready_[4] and ready_[5], [not_yet, held_, mended, ready_])
+	var full_pay := roundi(1000 * 0.25) * Store.PAY; var head_pay := roundi(1000 * 1.5 * 0.25) * Store.PAY
+	check("(다음 버전) one of 2-N's pays a quarter of what one of 2-1's does (there is no end to them): 500원 that had been down once, half as much again to the head", pays.size() == 17 and pays.count(head_pay) == 9 and pays.count(full_pay) == 8 and gm.stats.earned == earned - 5000 and gm.stats.kept == gm.stats.earned, [pays, head_pay, full_pay, gm.stats])
+	# ---- the next wave called early; the count to it; what it says of itself; and ammunition for every fifty, in a wave
+	said.clear(); Snd.played.clear(); var rest0: float = h.rest_t; h.call_now(); var called := [rest0 > 10.0, h.rest_t, h.can_call()]; run.call(3.2); var ticks := Snd.played.count("wave_tick"); var two := [h.n, h.resting, said.duplicate(), h.left()]
+	said.clear(); far_off.call(); var worded := []
+	for k: int in [4, 5, 6, 7]: h.n = k - 1; h.now = Endless.plan(k); h._begin(); worded.push_back(said[-1])
+	far_off.call(); h.n = 2; h.wave = 2; h.now = Endless.plan(2); said.clear(); h.given = 0; g.wstate.rifle.reserve = 0; gm.kills = 49; h._supply(); var res_ := [g.wstate.rifle.reserve]; gm.kills = 50; h._supply(); res_.push_back(g.wstate.rifle.reserve); h.resting = true; gm.kills = 100; h._supply(); res_.push_back(g.wstate.rifle.reserve); h.resting = false; h._supply(); res_.push_back(g.wstate.rifle.reserve)
+	var third := ceili(float(Custom.weapon("rifle").reserve) / 3.0)
+	check("(다음 버전) in a rest the next wave can be called at once (N, the pad's right, the pill): three seconds of ticks and it comes; it says what is new in it: the gates from the second, sprinters in the fourth, a large attack each fifth, the big ones who break the gates in the sixth; and every fifty of them down in a wave bring a third of what your own guns can carry",
+		called == [true, 3.0, false] and ticks == 3 and two == [2, false, ["웨이브 2 / 좀비 40마리 · 관문으로도 몰려옵니다"], 43]
+		and worded == ["웨이브 4 / 좀비 60마리 · 질주하는 좀비가 섞였습니다", "웨이브 5 / 좀비 88마리 · 대규모 습격", "웨이브 6 / 좀비 80마리 · 덩치 좀비가 관문을 부숩니다", "웨이브 7 / 좀비 90마리"] and res_[0] == 0 and absi(int(res_[1]) - third) <= 1 and res_[2] == res_[1] and absi(int(res_[3]) - third * 2) <= 2, [called, ticks, two, worded, res_, third])
+	# ---- how it ends: thirty of them alive behind the wall; a coin has you up again with ten more to go; and what is yours of it then
+	Store.settings.god = false; Store.settings.dev = false; Store.save.coin = {"d0": Store.today(), "use": {}}; pl.pos = Vector3(30.0, Rampart.DECK, 1.6); pl.vel = Vector3.ZERO; gm.infected = false; gm.poison_t = 0.0; gm.safe_t = 0.0; pl.invuln = 1e9; said.clear(); Snd.played.clear(); lines.clear(); h.warned = 0; h.limit = Endless.INSIDE
+	var pool_ := h.mobs.filter(func(m) -> bool: return m.e.alive); var put_in := func(k: int) -> void:
+		for i in k: var m = pool_.pop_back(); h.mobs.erase(m); m.e.pos = Vector3(-36.0 + 0.6 * (i % 6), 0.0, 24.0); h._own(m); m.e.awake = false; m.e.hp = 1e6
+	put_in.call(19); run.call(0.5); var quiet_ := said.size(); put_in.call(1); run.call(0.5); put_in.call(5); run.call(0.5); put_in.call(4); run.call(0.5); var before := [gm.ended, h.inside(), said.duplicate(), Snd.played.count("wall_siren")]
+	at_gun.call(2); for p in L: p.st.mag = 1; p.st.heat = 0.9
+	gm.kills = 63; Store.save.money = Store.money_lock + 4000; gm.stats.earned = gm.stats.kept + 4000; var bank: int = Store.money_lock; put_in.call(1); run.call(0.5)
+	var fell_1 := [gm.ended, gm.cont_on, gm.cont_why, downs.duplicate(), gp.on == null, Store.save.money == bank + 4000]; var had_c := Store.coins(); var up_ := gm.use_coin(); run.call(1.0)
+	var again_ := [up_, Store.coins() == had_c - 1, gm.ended, h.limit, L.all(func(p) -> bool: return p.st.mag == int(Weapons.EXTRA[p.id].mag) and p.st.heat <= 0.0), gm.conts]; put_in.call(9); run.call(0.5); again_.push_back(gm.ended); put_in.call(1); run.call(0.5); again_.push_back(gm.ended and gm.cont_on); gm.give_up()
+	var runs_: Array = Store.runs(); var over_ := [Store.save.money == bank, gm.stats.waves, gm.stats.kept, runs_.size(), runs_[0].w if not runs_.is_empty() else -1, runs_[0].c if not runs_.is_empty() else -1, gm.stats.rank, gm.stats.record]
+	check("(다음 버전) it is over with thirty of them alive behind the wall (told at twenty and at twenty-five, with the siren): off the gun you were at, and the continue screen; a coin has you up again, every one of the nine guns full and cold, till ten more are in; then, given up, what the waves you held paid stays yours and what came after them is lost, and the wave you held is kept among your runs",
+		quiet_ == 0 and before == [false, 29, ["벽 안에 좀비 20마리 / 30마리가 되면 방벽이 무너집니다 · 들어온 좀비부터 잡으세요", "벽 안에 좀비 25마리 / 30마리가 되면 방벽이 무너집니다 · 들어온 좀비부터 잡으세요"], 2] and fell_1 == [true, true, "breach", [1, "breach"], true, true]
+		and again_ == [true, true, false, 40, true, 1, false, true] and over_ == [true, 1, gm.stats.kept, 1, 1, 0, 0, false] and int(gm.stats.kept) > 0, [quiet_, before, fell_1, again_, over_, runs_])
+	# ---- what is kept: the most waves, then the fewest coins, then the most killed; five of them, each mode its own
+	Store.save.runs = ""; var order_ := []; var put_ := func(wv: int, c: int, k: int, s: int) -> int: return Store.run_put({"w": wv, "c": c, "k": k, "t": 100, "s": s})
+	for q: Array in [[5, 0, 200, 10], [7, 3, 300, 11], [7, 1, 290, 12], [7, 1, 310, 13], [2, 0, 60, 14], [1, 0, 20, 15], [5, 0, 200, 9], [9, 2, 500, 16]]: order_.push_back(put_.call(q[0], q[1], q[2], q[3]))
+	var kept_ := Store.runs().map(func(e: Dictionary) -> Array: return [e.w, e.c, e.k, e.s]); var on_ := [put_.call(10, 2, 560, 16), Store.runs_best(), Store.runs().size()]; var text_ := str(Store.save.runs)
+	Store.save.runs = text_ + ";x,1,2;;3,4;-1,0,0,0,0"; var clean := Store.runs_text(Store.runs()) == text_; Store.save.runs = 17; var odd := Store.runs(); Store.save.runs = text_
+	Store.replace_save({"money": 5}); var code_keeps := str(Store.save.runs) == text_; Store.replace_save({}); var wiped := str(Store.save.runs) == ""
+	check("(다음 버전) of 2-N the best five runs of each mode are kept: the most waves first, as many the fewest coins, and then the most killed; a run going on is the same one all along; a save code loaded leaves them as they are and the progress wiped takes them too; a broken line of them costs that line only",
+		order_ == [0, 0, 0, 0, 4, -1, 3, 0] and kept_ == [[9, 2, 500, 16], [7, 1, 310, 13], [7, 1, 290, 12], [7, 3, 300, 11], [5, 0, 200, 9]] and on_ == [0, 10, 5] and clean and odd.is_empty() and code_keeps and wiped, [order_, kept_, on_, text_, clean, code_keeps, wiped])
+	# ---- its screens: the box at the top in a rest and in a wave, the plate of the wall with the gates in it, on a computer and on phones
+	Store.settings.dev = true; Store.settings.god = true; Store.save = Store.save0(); Store.save.owned = ["rifle"]; Store.save.loadout = ["rifle", "pistol", null, null, null, null, null]; Store.save.cleared = [2, 21]; Store.save.runs = "9,2,500,900,1798000000;7,1,310,700,1797900000"; Store.fix_save()
+	gm.begin(ST); h = en.horde; gp = w.rampart.posts; gt = w.rampart.gates; L = gp.list
+	var M := HudMain.new(); M.game = gm; M.player = pl; M.guns = g; M.enemies = en; M.world = w; M.cam = cam; M.f_title = load("res://fonts/blackhansans_BlackHanSans-Regular.ttf"); M.f_body = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-Regular.ttf"); M.f_bold = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-SemiBold.ttf"); M.f_mono = load("res://fonts/ibmplexmono_IBMPlexMono-SemiBold.ttf")
+	var hud := Hud.new(); hud.m = M; var MainGd = load("res://scripts/main.gd"); var top_ := func(s: Vector2, touch: bool) -> DrawRec: var r := DrawRec.new(); r.size = s; hud._topbox(r, s, s / 2.0, gm, M.f_mono, M.f_bold, M.f_title, touch); return r
+	var says := func(r: DrawRec) -> Array: return r.texts.map(func(q): return q[0])
+	h.rest_t = 13.4; var hd1: Array = says.call(top_.call(Vector2(1280, 720), false)); h.now = Endless.plan(3); h.n = 3; h.won = 2; h.resting = false; far_off.call(); gt.list[0].hp = 900.0; gt.list[2].open = true; gt.list[2].hp = 0.0
+	var pc_r: DrawRec = top_.call(Vector2(1280, 720), false); var hd2: Array = says.call(pc_r); h.resting = true; h.rest_t = 2.2; var hd3: Array = says.call(top_.call(Vector2(1280, 720), false)); h.resting = false; var amiss := []; var plates := []
+	for q: Array in [[Vector2(915, 412), 0.0, 0.0], [Vector2(780, 360), 0.0, 0.0], [Vector2(780, 360), 32.0, 24.0], [Vector2(740, 320), 0.0, 0.0]]:
+		var s: Vector2 = q[0]; var ins := [q[1], 0.0, q[2], 0.0]; M.safe_in = ins; hud.banner_a = 0.0; hud.banner_big = "웨이브 12 방어 성공"
+		for rest_: bool in [false, true]:
+			h.resting = rest_; var rec: DrawRec = top_.call(s, true); var box: Rect2 = rec.rects[0][0]; var at_ := rec.rects.map(func(r): return r[0]).filter(func(r: Rect2) -> bool: return absf(r.position.y - box.end.y - 3.0) < 0.1 and r.size.x > 100.0); var plate: Rect2 = at_[0] if not at_.is_empty() else Rect2(); plates.push_back(plate.size)
+			var touch: Array = (MainGd.touch_rects_for(s, ins) as Dictionary).values() + [Hud.vitals_rect(ins)]; var bt: Dictionary = MainGd.touch_buttons_for(s, ins, false)
+			for k in bt: touch.push_back(Rect2(bt[k][0] - Vector2.ONE * float(bt[k][1]), Vector2.ONE * float(bt[k][1]) * 2.0))
+			if plate.size == Vector2.ZERO or touch.any(func(r: Rect2) -> bool: return r.grow(4.0).intersects(plate) or r.grow(4.0).intersects(box)) or rec.texts.any(func(t_): return int(t_[2]) < 11): amiss.push_back([s, rest_, box, plate, rec.texts])
+			hud.banner_a = 1.0; var up := DrawRec.new(); up.size = s; var bb := Hud.banner_box(s, true, hud._topbox(up, s, s / 2.0, gm, M.f_mono, M.f_bold, M.f_title, true)); hud.banner_a = 0.0
+			if bb.x + bb.y * 1.15 + 6.0 + 16.0 > s.y / 2.0 - 20.0: amiss.push_back([s, "the banner", bb])
+	h.resting = false
+	check("(다음 버전) the box at the top: in a rest how many waves you have held (before the first, the most you ever did) and the seconds to the next; in a wave which it is and how many are left; under it those inside of the thirty, how high they stand at the wall, and the three gates, each as far as it still holds or 뚫림; on phones one row of it, clear of every button, a banner still above the crosshair",
+		hd1.slice(0, 8) == ["스테이지", "2-N", "최고 웨이브", "9", "첫 웨이브까지", "14초", "가방", Store.won(Store.save.money)] and hd2.slice(2, 6) == ["웨이브", "3", "남은 좀비", str(h.left())] and hd3.slice(2, 6) == ["막은 웨이브", "2", "다음 웨이브", "3초"]
+		and ["벽 안", "0 / 30", "벽 앞 높이", "서문", "중문", "동문", "뚫림"].all(func(q: String) -> bool: return hd2.has(q)) and hd2.count("뚫림") == 1 and amiss.is_empty() and plates.size() == 8, [hd1, hd2, hd3, amiss, plates])
+	# ---- the map: the three gates and the nine guns on it, each its mark
+	var tm := TacMap.new(); tm.game = gm; tm.cam = cam; tm.f_mono = M.f_mono; tm.f_bold = M.f_bold; var rc := MapRec.new(); tm.setup(ST); tm.draw(rc, Vector2(600, 600)); var frame := Rect2(-1, -1, 602, 602); var off_ := rc.rects.filter(func(q): return not frame.encloses(q[0])).size(); var barrels := rc.lines.filter(func(q): return (q[2] as Color).is_equal_approx(TacMap.GUN_C)).size(); var leg: Array = tm.legend(true).map(func(q): return q[1])
+	check("(다음 버전) the map: each of the three gates with how much of it is left, the nine guns where they stand, each pointing as it does (two barrels in the yard's, a bar behind those you lie at), and all of that in its legend; nothing past its edge",
+		["서문 38%", "중문 100%", "동문 뚫림"].all(func(q: String) -> bool: return rc.texts.has(q)) and barrels == 10 + 3 and leg.has("고정 기관총 포대 · 서서 쏨") and leg.has("기관총 진지 · 엎드려서 쏨") and leg.has("관문 · 남은 내구도") and off_ == 0, [rc.texts, barrels, leg, off_])
+	# ---- the opening, and what is said of it in the menu and the book
+	gm.begin(ST); h = en.horde; var ct := Cut.new(); add_child(ct); ct.cam = cam; ct.player = pl; ct.game = gm; ct.world = w; ct.enemies = en; ct.fx = fxn; var c_ov := Control.new(); c_ov.size = Vector2(1280, 720); add_child(c_ov); ct.build_overlay(c_ov, ThemeDB.fallback_font, ThemeDB.fallback_font)
+	var shots: Array = ct.endless_shots("E 키로"); var done := [0]; var c_dur := 0.0; var c_in := 0; var eye_ := pl.pos + Vector3(0, pl.eye, 0)
+	for q: Dictionary in shots: c_dur += float(q.dur)
+	ct.start_tour(ST, shots, func() -> void: done[0] += 1)
+	for i in 540:
+		ct.update(DT)
+		if not ct.active(): break
+		if Phys.collide_at(cam.global_position.x, cam.global_position.y - 0.25, cam.global_position.z, 0.2, 0.5) != null: c_in += 1
+	var subs := shots.map(func(q): return str(q.sub)); ct.queue_free(); c_ov.queue_free()
+	check("(다음 버전) it opens with a look over it: the dead out in the field, the guns up on the wall, those in the yard, then down to your eyes, in twelve seconds; the camera in no wall, and its lines with the numbers the fight has",
+		done[0] == 1 and shots.size() == 4 and absf(c_dur - 12.0) < 0.01 and c_in == 0 and cam.global_position.distance_to(eye_) < 0.02 and str(subs[1]).contains("고정 기관총 다섯 자루") and str(subs[1]).contains("E 키로 잡습니다") and str(subs[2]).contains("엎드려 쏘는 진지 세 곳") and str(subs[3]).contains("%d마리" % Endless.INSIDE), [done, c_dur, c_in, cam.global_position, eye_, subs])
+	var note: String = Ui.NOTE[ST]; var cards_: Array = Codex.foes().filter(func(q): return q.get("st", []) == ["2-N"]); var guns_: Array = Codex.guns().filter(func(q): return str(q.get("tag", "")).begins_with("스테이지 2-N")); var txt := str(cards_); var gtxt := guns_.map(func(q) -> String: return str(q))
+	check("(다음 버전) what the menu and the book say of it is so: six guns that stand and three to lie down at, three gates, thirty inside and it is over, antidotes and rounds between the waves; the book has a button for 2-N with its three kinds (84 health and 4 % more a wave; sprinters; big ones) and its three guns, their numbers the fight's",
+		["6곳", "3곳", "관문 셋", "30마리", "해독약"].all(func(q): return note.contains(q)) and str(S.intro).contains("6곳") and str(S.intro).contains("3곳") and cards_.size() == 3 and str(cards_[0].hp) == "84 · 웨이브마다 +4%" and str(cards_[1].hp).begins_with("46") and str(cards_[2].hp).begins_with("504") and txt.contains("30마리") and Codex.CHIPS.has(["2-N", "2-N"])
+		and guns_.size() == 3 and str(gtxt[0]).contains("쉬지 않고 63발") and str(gtxt[1]).contains("쉬지 않고 125발") and str(gtxt[2]).contains("쉬지 않고 143발") and str(gtxt[0]).contains("뒤에 있는 3마리까지") and str(gtxt[2]).contains("뒤에 있는 2마리까지"), [note, S.intro, txt, gtxt])
+	# ---- the 메인메뉴's cell and the sheet it opens; a fall's result: at every size the touch rules name
+	Store.clock = func() -> float: return 1798107140.0
+	Store.save.runs = "9,2,500,900,1798000000;7,1,310,700,1797900000;7,3,300,650,1797800000;5,0,200,500,1797700000;2,0,71,200,1797600000"; Store.fix_save()
+	var u := _ui(); u.game = gm; u.guns = gm.guns; u.on_settings = func() -> void: pass
+	add_child(u); u.build(); u.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT); u.size = Vector2(1280, 720); u.safe = [0.0, 0.0, 0.0, 0.0]; u.is_touch = false
+	u.show_screen("menu"); u.sel = ST; u.refresh_menu(); var cell_ := [u.d_best.text, u.d_rec.disabled, u._status(ST)]; u.d_rec.pressed.emit(); var rows_ := _rec_said(u.rc_body); var rule_: String = (u.rc_body.find_children("*", "Label", true, false)[3] as Label).text; u.back()
+	var fell_ := func(held: int, coins: int, kills_: int, kept__: int, earned__: int) -> void:
+		gm.stage = ST; gm.conts = coins; gm.replay = false; gm.kills = kills_; gm.run = {}; gm.stats = {"shots": 900, "hits": 610, "kills": kills_, "heads": 40, "earned": earned__, "time": 640.0, "coins": coins}
+		if held > 0: gm.ended = false; Store.money_lock = 0; gm.stats.earned = kept__; gm.wave_held(held); gm.stats.earned = earned__; gm.ended = true; gm._run_end()
+		u.show_result("breach")
+	var kept_runs := str(Store.save.runs); fell_.call(10, 1, 520, 90000, 120000); u.settle_motion(); var sh1 := [(u.ov.stamp as Label).text, (u.ov.title as Label).text, (u.ov.earn as Label).text, _rec_said(u.ov.recs), str(u.ov.best_head), (u.ov.next as Button).visible, (u.ov.tip as Label).text != ""]
+	Store.save.runs = kept_runs; fell_.call(1, 0, 33, 3000, 3000); var sh2 := [(u.ov.stamp as Label).text, (u.ov.title as Label).text, _rec_said(u.ov.recs), str(u.ov.best_head)]; Store.save.runs = kept_runs; fell_.call(0, 0, 9, 0, 2000); var sh3 := [(u.ov.title as Label).text, _rec_said(u.ov.recs)[-1], str(u.ov.best_head)]
+	check("(다음 버전) 2-N in the 메인메뉴: the most waves you have held, on the board and in its cell with the coins they took; pressed, the best five runs; and a fall's result sheet says how far you held (새 기록 when it is the most), what you keep of the money and what you lost, and where the run stands among the five",
+		cell_ == ["웨이브 9 · 코인 2개", false, ["open", "최고 웨이브 9"]] and rule_ == Ui.RUN_RULE and rows_.size() == 5 and str(rows_[0]).begins_with("1위 | 웨이브 9 | 2개 | 500마리 | ") and str(rows_[1]).begins_with("2위 | 웨이브 7 | 1개") and str(rows_[2]).begins_with("3위 | 웨이브 7 | 3개")
+		and sh1.slice(0, 3) == ["새 기록", "웨이브 10까지 막았습니다", Store.won(90000)] and sh1[3][0] == "1위 | 웨이브 10 | 1개 | 520마리 | 이번 · 새 기록 *" and str(sh1[4]).contains(Store.won(90000) + "을 챙겼습니다") and str(sh1[4]).contains(Store.won(30000) + "은 잃었습니다") and not sh1[5] and sh1[6]
+		and sh2.slice(0, 2) == ["방벽 붕괴", "웨이브 1까지 막았습니다"] and str(sh2[2][-1]).ends_with("이번 · 5위 밖 *") and sh2[2].size() == 6 and not str(sh2[3]).contains("잃었습니다") and sh3[0] == "첫 웨이브에서 무너졌습니다" and str(sh3[1]).ends_with("이번 *"), [cell_, rule_, rows_, sh1, sh2, sh3])
+	var bad_at := []
+	for z: Array in [[Vector2(915, 412), [0.0, 0.0, 0.0, 0.0], true, 1.0], [Vector2(780, 360), [0.0, 0.0, 0.0, 0.0], true, 1.0], [Vector2(740, 320), [0.0, 0.0, 0.0, 0.0], true, 1.0], [Vector2(915, 572), [0.0, 0.0, 0.0, 0.0], true, 1.4], [Vector2(1280, 720), [0.0, 0.0, 0.0, 0.0], false, 1.0], [Vector2(915, 412), [32.0, 0.0, 24.0, 0.0], true, 1.0]]:
+		u.size = z[0]; u.safe = z[1]; u.is_touch = z[2]; u.zoom = z[3]; u.layout(); Store.save.runs = kept_runs
+		for what: String in ["menu", "records", "over", "brief"]:
+			if what == "brief" and float(z[1][0]) > 0.0: continue   # (every stage's briefing alike has its button 8 pixels into a camera hole's side: not 2-N's own)
+			if what == "over": fell_.call(10, 1, 520, 90000, 120000)
+			else:
+				u.show_screen("menu"); u.sel = ST; u.refresh_menu()
+				if what == "records": u.open_records()
+				elif what == "brief": u.open_brief(ST)
+			await get_tree().process_frame; await get_tree().process_frame; var a := _cs_look(u, z[0], z[1], what)
+			for n in u.screens[what].find_children("*", "Label", true, false):
+				var l := n as Label
+				if l.is_visible_in_tree() and l.text != "" and l.get_theme_font_size("font_size") < 11: a.push_back("small " + u._who(l))
+			if what == "menu" and u._tw(u.f_bold, u.d_best.text, u.d_best.get_theme_font_size("font_size")) > u.d_best.size.x + 1.0: a.push_back("the cell cut")
+			if not a.is_empty(): bad_at.push_back([z[0], z[1], what, a])
+			if u.cur != "menu" and what != "over": u.back()
+	check("(다음 버전) and those screens at every size the touch rules name: nothing off them, squeezed, over another or under 11 pixels", bad_at.is_empty(), bad_at.slice(0, 6))
+	u.free(); Store.clock = Callable()
+	# ---- those who are in find you wherever you stand, here and in 2-1 (in 1.102.0 those down in the yard never came up to you in a nest, at the step's inner edge or into the yard's corners)
+	Store.save.cleared = [2, 21]; Store.settings.dev = true; Store.settings.god = true; var never := []; var ways := 0; var longest := 0.0
+	for st_: int in [Store.ST_WALL, ST]:
+		gm.begin(st_); pl.invuln = 1e9; var hd: Horde = en.horde; hd.clock = -1e9
+		if hd is Endless: (hd as Endless).rest_t = 1e9
+		var two_: Array = []
+		for i in 2: var m: Horde.Mob = hd.mobs[0]; m.e.pos = Vector3(0, 0, 12.0); hd._own(m); m.e.hp = 1e6; hd.mobs.erase(m); two_.push_back(m.e)
+		for m in hd.mobs: m.st = Horde.WAIT; m.e.pos = Vector3(0, 0, -108.0)
+		for spot: Vector3 in [Vector3(-18.9, 4.5, -0.7), Vector3(18.9, 4.5, -0.7), Vector3(-27.0, 4.5, 3.4), Vector3(-36.0, 4.5, 1.0), Vector3(36.0, 4.5, 2.2), Vector3(-38.5, 0.0, 2.5), Vector3(38.5, 0.0, 2.5), Vector3(-34.0, 0.0, 20.0)]:
+			if Phys.collide_at(spot.x, spot.y + 0.05, spot.z, 0.3, 1.6) != null: never.push_back([st_, spot, "no room"]); continue
+			var from := [Vector3(26.0 if spot.x < 0.0 else -26.0, 0.0, 12.0), Vector3(4.0, 4.5, 1.5)]; var at := {}; var sec := 0.0
+			for i in 2: var e: Enemies.Foe = two_[i]; e.pos = from[i]; e.vel = Vector3.ZERO; e.awake = true; e.alert = true; e.state = "move"; e.los = false; e.los_t = 0.0; e.way_t = 0.0; e.hp = 1e6
+			while sec < 50.0 and at.size() < 2:
+				pl.pos = spot; pl.vel = Vector3.ZERO; run.call(DT); sec += DT; gm.infected = false
+				for i in 2:
+					var e: Enemies.Foe = two_[i]
+					if not at.has(i) and Vector2(e.pos.x - spot.x, e.pos.z - spot.z).length() < 1.8 and absf(e.pos.y - spot.y) < 1.5: at[i] = sec; e.awake = false; e.pos = Vector3(i * 2.0, 0.0, -100.0)
+			ways += 2; longest = maxf(longest, sec)
+			if at.size() < 2: never.push_back([st_, spot, at, two_.map(func(e) -> Vector3: return e.pos.snappedf(0.1))])
+	check("(다음 버전) in 2-1 and in 2-N alike those who are in the yard or up on the step find their way to you wherever you stand: in a nest hung on the wall, at the step's inner edge and its ends, in the yard's corners", never.is_empty() and ways == 32 and longest < 50.0, [never, ways, snappedf(longest, 0.1)])
+	Snd.keep_log = false; en.queue_free(); pr.queue_free(); w.queue_free(); cam.queue_free(); fxn.queue_free(); lt.queue_free()
+	for i in 4: await get_tree().process_frame
+	reset_test_state()

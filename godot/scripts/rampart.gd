@@ -96,16 +96,29 @@ func walkable(x: float, z: float) -> bool:
 		for n: float in NESTS:
 			if absf(x - n) < NEST_W and z > NEST_Z: return true
 		return false
-	if more:   # (2-N: the foot of each corner gate, clear of the step's end over it; round the guns' posts)
-		if absf(x) > END and absf(x) < YARD_X: return z < YARD_Z
-		if absf(x) > END - 1.0 and z < DECK_Z: return false
-		if posts != null and posts.in_way(x, z): return false
+	if absf(x) > END and absf(x) < YARD_X: return z < YARD_Z   # (the yard's corners past the step's ends, 2-N's corner gates in them; clear of its end over them)
+	if absf(x) > END - 1.0 and z < DECK_Z: return false
+	if posts != null and posts.in_way(x, z): return false   # (2-N: round the guns' posts)
 	if z < 3.0: return absf(x) < END
 	var st := stair_at(x, z)
 	if z < DECK_Z: return st == 2
 	if z < 7.0 and st == 0 and absf(x) < 17.0 and absf(x) > 8.0: return false   # (under a stair, and past its landing's end: a rail there, and the yard far below it)
 	if st > 0: return z < 6.0
 	return absf(x) < YARD_X and z < YARD_Z
+
+## a place inside the wall as that grid is to be asked about it, yours (the way to you starts there) and theirs ((다음 버전)): along
+## the step's inner edge and at its ends its cells are shut and the yard's, 4.5 m down, lie right beside them, so whoever was down
+## there came to stand under you; from the step itself instead
+static func flow_at(p: Vector3) -> Vector2:
+	if p.y > 3.5 and p.z < DECK_Z + 0.6 and absf(p.x) < END + 0.6 and stair_at(p.x, maxf(p.z, 3.1)) == 0: return Vector2(clampf(p.x, -END + 1.1, END - 1.1), minf(p.z, 2.9))
+	return Vector2(p.x, p.z)
+
+## whether one of them at a may leave that way and go straight for you at b: from your own height only, and not through the rail
+## along the step (but where a stair's landing comes in)
+static func straight(a: Vector3, b: Vector3) -> bool:
+	if absf(a.y - b.y) >= 0.3: return false
+	if a.y < 3.5 or (a.z < DECK_Z) == (b.z < DECK_Z): return true
+	var x := lerpf(a.x, b.x, (DECK_Z - a.z) / (b.z - a.z)); return stair_at(x - 0.4, 5.0) == 2 and stair_at(x + 0.4, 5.0) == 2
 
 ## which part of a stair a place is over (its landing's square goes on over the step's edge): 0 none, 1 its steps, 2 its landing
 static func stair_at(x: float, z: float) -> int:
@@ -198,7 +211,8 @@ func _wall() -> void:
 		var c := Phys.add_collider(q[0], 0, 0, q[1], q[2], THICK, "concrete")
 		if q[2] < TOP: c.step = true
 		else: bars(q[0], TOP, 0.0, q[1], AIR, THICK)
-	for q: Array in foot: Phys.add_collider(q[0], 0, -0.72, q[1], 0.24, 0, "concrete"); Phys.add_collider(q[0], 0.24, -0.44, q[1], 0.92, 0, "concrete")
+	for q: Array in foot:   # (step: off the walking grid. It is far under the step up there, where its cells cut the nests off: whoever had got in and was after you in one stood in the yard below for good, (다음 버전))
+		Phys.add_collider(q[0], 0, -0.72, q[1], 0.24, 0, "concrete").step = true; Phys.add_collider(q[0], 0.24, -0.44, q[1], 0.92, 0, "concrete").step = true
 	for b: float in braces:   # (a brace: for shots, in four pieces down its slope)
 		for j in 4: Phys.add_collider(b - 0.1, 0.2 + j * 0.77, -2.75 + j * 0.525, b + 0.1, 0.97 + j * 0.77, -2.15 + j * 0.525, "metal")
 	Phys.add_collider(-YARD_X, 3.21, -0.57, YARD_X, 3.51, -0.35, "metal")

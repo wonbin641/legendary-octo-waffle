@@ -1353,7 +1353,7 @@ func _pad_let_go() -> void:
 const PRESS_KEY := {"wave": "N", "reload": "R", "map": "M", "ride": "E", "off": "X", "throw": "G", "pal": "T", "turret": "X", "melee": "V"}
 const PRESS_PAD := {"wave": JOY_BUTTON_DPAD_RIGHT, "reload": JOY_BUTTON_X, "map": JOY_BUTTON_BACK, "ride": JOY_BUTTON_DPAD_UP, "off": JOY_BUTTON_DPAD_RIGHT, "throw": JOY_BUTTON_Y, "pal": JOY_BUTTON_DPAD_LEFT, "turret": JOY_BUTTON_RIGHT_STICK, "melee": JOY_BUTTON_B}
 func press_by(act: String) -> String:
-	return Pad.label(PRESS_PAD[act], pad_ps) + "으로" if pad_on else str(PRESS_KEY[act]) + " 키로"
+	return Pad.label(PRESS_PAD[act], pad_ps) + "으로" if pad_on else ("G" if act == "ride" and look_mode == "drag" else str(PRESS_KEY[act])) + " 키로"   # (E turns you where the mouse cannot be locked: a page within a page; G does it there, (다음 버전))
 
 ## a computer whose main pointer is a mouse or a touchpad (1.71.0, the owner's: a device used mostly with a mouse is a computer) whose touch
 ## screen a finger turned the fight to touch: a key or the mouse's button gives it back its own look, the pointer lock asked

@@ -70,7 +70,7 @@ func _make(q: Array) -> Mob:
 	var kind: int = q[0]; var at := _beside(clampf((q[4] as Vector2).x + R.randfn(0.0, 3.2), -72.0, 72.0), (q[4] as Vector2).y + R.randfn(0.0, 2.6)); at.y = clampf(at.y, -115.0, -97.6)
 	var e := en.spawn("zombie", at.x, at.y, {"hp": HP * float(now.hp) * TOUGH[kind], "yaw": R.randf_range(-0.5, 0.5), "scale": 1.24 if kind == BIG else (0.97 if kind == FAST else 1.0)})
 	var m := _take(e, n, q[1], q[3]); m.door = q[2]; m.kind = kind; m.sp *= float(now.pace) * QUICK[kind]; m.delay = R.randf() * (5.0 + float(now.count) * 0.085) * (0.45 if kind == FAST else 1.0); e.sid = made; made += 1
-	if won < Store.runs_best(): e.k["held"] = true   # (of a wave you have held before: it pays nothing, Game.on_kill)
+	if won < Store.runs_best(): e.k["old_wave"] = true   # (of a wave you have held before: it pays nothing, Game.on_kill)
 	if kind == BIG: e.zb.dress(R.randi() % 2, R.randi() % ZombieArt.TROUSERS.size(), 0.62, ZombieArt.DAY_SKIN * 0.78); m.pace *= 1.15
 	if not resting: _go(m); m.think = R.randf() * 2.5
 	return m
@@ -126,7 +126,7 @@ func _held() -> void:
 ## the rest cut short: the next wave now (you call it yourself)
 func can_call() -> bool: return resting and rest_t > 3.0 and _sink < 0.0 and todo.is_empty() and game != null and not game.ended
 func call_now() -> void:
-	if can_call(): rest_t = 3.0
+	if can_call(): rest_t = 3.0; Snd.play("wave_tick", 1.0)
 
 ## the dead of the wave, the field's and the wall's, sink into the ground, and the heaps with them
 func _sinking(dt: float) -> void:

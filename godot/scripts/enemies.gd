@@ -77,6 +77,7 @@ class Foe:
 	var fuse := 0.0; var beep2 := false; var flame_on := 0.0; var flame_acc := 0.0; var flame_snd := 0.0; var aim_t := 0.0; var laser: MeshInstance3D = null   # a flying thing; a head that takes more than the gun's usual headshot (0: the usual)
 	var body_meshes: Array = []; var body_known := false   # the meshes of its body (a hit's glow goes on them), found once
 	var far: MeshInstance3D = null; var is_far := false; var no_far := false; var casts := -1   # far away: one baked mesh (see bake_far); the moon's shadow (-1 not yet set)
+	var way_t := 0.0; var side_t := 0.0   # (2-1 and 2-N, (다음 버전)) a zombie inside the wall goes by the walking grid for so long yet, and steps aside: something stood in its way (_zombie)
 	var hold_t := 0.0; var hold0 := 0.0; var held_big := false   # a coin's burst (1.80.0): thrown back reeling, or (a boss) held still, this long more (of hold0)
 	var hit_part := {}; var hit_at := -1   # (1.90.0) the part the last ray met, and in which frame ({} or another frame's: the body, as a splash's, a fire's, a bleed's): LivingFoes.took reads it, damage() clears it
 	var zb = null   # stage 2's zombie: its sculpted body (ZombieArt.Rig, 1.84.0); its five pivots above are empty then, posed as ever, and the body follows them
@@ -529,8 +530,10 @@ func _zombie_skill(e: Foe, dt: float, dist: float, to: Vector2) -> bool:
 ## a zombie that is after you: shamble straight for the player once close, otherwise follow the flow field; claw and bite at arm's length
 func _zombie(e: Foe, dt: float, dist: float, to: Vector2, face_yaw: float) -> void:
 	var mvx: float; var mvz: float
-	var fd := Phys.flow_dir(e.pos.x, e.pos.z)
-	if dist < 9.0 and e.los: mvx = to.x / dist; mvz = to.y / dist
+	var fa := Vector2(e.pos.x, e.pos.z) if horde == null else Rampart.flow_at(e.pos); var fd := Phys.flow_dir(fa.x, fa.y); var near := dist < 9.0
+	# (at the wall of 2-1 and 2-N, up on its step or down in its yard: straight for you only where it can (Rampart.straight), and by the grid's way for a while when something stands in its own, a gun or a crate, (다음 버전))
+	if horde != null: e.way_t = maxf(0.0, e.way_t - dt); near = near and ((e.way_t <= 0.0 and Rampart.straight(e.pos, player.pos)) or fd == Vector2.ZERO)
+	if near and e.los: mvx = to.x / dist; mvz = to.y / dist
 	elif fd != Vector2.ZERO: mvx = fd.x; mvz = fd.y
 	else: mvx = to.x / dist; mvz = to.y / dist
 	var sp := e.speed; e.attack_cd -= dt; var sd := stop_dist(e); var level := absf(player.pos.y - e.pos.y) < 1.6 * e.scale
@@ -542,9 +545,13 @@ func _zombie(e: Foe, dt: float, dist: float, to: Vector2, face_yaw: float) -> vo
 	elif dist < maxf(1.35, sd + 0.25) and e.attack_cd <= 0.0 and level: e.state = "lunge"; e.state_t = 0.35; e.attack_cd = 1.4
 	if dist < sd + 0.05 and e.state != "lunge": sp = 0.0   # pressed against you: stop pushing, just claw
 	mvx *= sp; mvz *= sp
-	_turn_toward(e, face_yaw if dist < 9.0 else atan2(mvx, mvz), 3.5, dt)
+	_turn_toward(e, face_yaw if near or dist < 2.0 else atan2(mvx, mvz), 3.5, dt)
 	e.vel *= exp(-dt * 5.0)
-	_ground_move(e, mvx + e.vel.x, mvz + e.vel.z, dt)
+	if horde != null and e.side_t > 0.0: e.side_t -= dt; var q := mvx; mvx = -mvz * e.strafe; mvz = q * e.strafe
+	var was := e.pos; _ground_move(e, mvx + e.vel.x, mvz + e.vel.z, dt)
+	if horde != null and sp > 0.0 and Vector2(e.pos.x - was.x, e.pos.z - was.z).length() < sp * dt * 0.4:   # (stopped by something: by the grid's way from here; and on that already, caught on a corner: a step to one side)
+		if near: e.way_t = horde.R.randf_range(1.2, 3.6)
+		elif e.side_t <= 0.0: e.side_t = 0.4; e.strafe = 1.0 if horde.R.randf() < 0.5 else -1.0
 	_animate(e, sp, dt, false)
 	if e.state == "lunge": e.arm_l.rotation.x = -1.75; e.arm_r.rotation.x = -1.8; e.upper.rotation.x = 0.45
 	e.moan_t -= dt

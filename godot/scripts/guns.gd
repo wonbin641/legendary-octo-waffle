@@ -434,7 +434,7 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 				else:
 					enemies.cause = cur if toy else ""; enemies.yours = true; enemies.sure = W.get("sure", false)   # (stage 5: what the toy in hand leaves on what it hits)
 					if enemies.damage(eh.enemy, dmg, at, d, eh.weak): killed = true
-					if W.has("pierce") and _pierce(o, d, eh.t, s_t, W): killed = true
+					if W.has("pierce") and _pierce(o, d, eh.t, s_t, W, eh.enemy): killed = true
 					enemies.cause = ""; enemies.yours = false; enemies.sure = false
 				if (W.get("flame", false) or amp > 1.0) and eh.enemy.alive: enemies.ignite(eh.enemy)   # and sets it alight: it burns on for a while
 				hit_any = true
@@ -478,15 +478,16 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 	if auto_reload and s.mag == 0 and s.reserve > 0: _auto_reload_t = 0.26; _auto_reload_for = cur
 	if not calm: player.shake = maxf(player.shake, shot_shake(cur, W, toy))
 
-## a round of 2-N's guns goes on through the one it struck (t metres off) into those behind, a little weaker for each: whether it
-## felled one of them
-func _pierce(o: Vector3, d: Vector3, t: float, most: float, W: Dictionary) -> bool:
-	var felled := false; var dmg: float = W.dmg
-	for i in int(W.pierce):
-		t += 0.6; dmg *= 0.85
-		var eh = enemies.raycast(o + d * t, d, most - t)
+## a round of 2-N's guns goes on through the one it struck (first, t metres off) into those behind, a little weaker for each, and
+## strikes each once (its arm, then its chest behind it): whether it felled one of them
+func _pierce(o: Vector3, d: Vector3, t: float, most: float, W: Dictionary, first: Enemies.Foe) -> bool:
+	var felled := false; var dmg: float = W.dmg; var struck := [first]
+	while struck.size() <= int(W.pierce):
+		t += 0.6; var eh = enemies.raycast(o + d * t, d, most - t)
 		if eh == null: break
 		t += float(eh.t)
+		if struck.has(eh.enemy): continue
+		struck.push_back(eh.enemy); dmg *= 0.85
 		if enemies.damage(eh.enemy, dmg * (float(W.head) if eh.weak else float(eh.mult)), o + d * t, d, eh.weak): felled = true
 	return felled
 

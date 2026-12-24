@@ -25,8 +25,13 @@ class Post:
 	var rig: MgArt.Rig = null; var yaw := 0.0; var pitch := 0.0; var n := 0   # (which way it points, over the ground; how many it has fired in all)
 	var st := {"mag": 100, "reserve": 300, "heat": 0.0, "hot": false, "hot_t": 0.0, "cool_t": 0.0, "smoke_t": 0.0}
 	func prone() -> bool: return kind == "light"
-	## how far down it points at a yaw off its own: at the wall not so far to the side, over the bags
-	func low(off: float) -> float: return lerpf(lo, -0.30, smoothstep(0.45, 0.80, absf(off))) if id == "hmg" and pin.z > 0.0 else lo
+	## how far down it points at a yaw off its own: less to the side, over the bags on the wall and round the nests in the yard, and
+	## past the floor of a nest hung on it
+	func low(off: float) -> float:
+		var k := absf(off)
+		if id == "gpmg": return lerpf(lo, 0.08, smoothstep(0.70, 0.90, k))
+		if id == "hmg": return lerpf(lo, -0.30, smoothstep(0.45, 0.80, k)) if pin.z > 0.0 else lerpf(lo, -0.62, smoothstep(0.95, 1.20, k))
+		return lo
 	func aim_of(y: float, p: float) -> Transform3D: return Transform3D(Basis.from_euler(Vector3(p, y, 0)), pin)
 	func level() -> float: return pin.y - rig.H
 	## where you are at it: your feet, or as you lie your middle
@@ -47,7 +52,7 @@ func build(w: Rampart) -> void:
 	for i in 2: _add("heavy", "hmg", Vector3(Rampart.NESTS[i], Rampart.DECK + H, Rampart.NEST_Z + 0.52), 0.0, 1.74, -0.80, 0.44, ["서쪽 초소", "동쪽 초소"][i])
 	_add("twin", "hmg2", PIT + Vector3(0, H_TWIN, 0), 0.0, INF, -0.16, 0.90, "마당 포대")
 	for q: Array in [[-23.5, 14.2, -38.5, 1.0, "서쪽 진지"], [0.0, 20.0, 0.0, 0.0, "중앙 진지"], [23.5, 14.2, 38.5, 1.0, "동쪽 진지"]]:
-		_add("light", "gpmg", Vector3(q[0], DAIS + MgArt.P_FOOT, q[1]), atan2(float(q[0]) - float(q[2]), float(q[1]) - float(q[3])), 0.96, -0.08, 0.27, q[4])
+		_add("light", "gpmg", Vector3(q[0], DAIS + MgArt.P_FOOT, q[1]), atan2(float(q[0]) - float(q[2]), float(q[1]) - float(q[3])), 0.96, -0.03, 0.27, q[4])
 	for p in list:
 		match p.kind:
 			"heavy": _stand(p)

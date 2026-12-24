@@ -229,7 +229,7 @@ func begin(stage_: int) -> void:
 		var bee: Dictionary = Robots.ROBOTS.gdrone; boss_msg = str(bee.name) + "이 운전실에 있습니다" + (" · 다시 하기라 보상은 없습니다" if replay else " · " + Store.won(int(bee.get("money", 1000)) * 10 * Store.PAY))
 	if tm != null: boss_msg = tm.mode.brief_line() + (" · 다시 하기라 보상은 없습니다" if replay else "")
 	if team_rm() != null: boss_msg = rm.mode.brief_line() + ((" · 다시 하기라 돈은 없고, 토벌 보상은 그대로" if rm.mode is ModeRaid else " · 다시 하기라 보상은 없습니다") if replay else "")   # (6-A's spoils come with every win)
-	Phys.update_flow(player.pos.x, player.pos.z); flow_t = 0.3
+	var wf := _flow_at(); Phys.update_flow(wf.x, wf.y); flow_t = 0.3
 
 ## stage 6 needs nothing the earlier stages gave (the owner's wish, 1.30.0): its battles are the peoples' own, 6-B on your
 ## own too since the law (1.101.0)
@@ -418,7 +418,7 @@ func update(dt: float) -> void:
 	# all at once, as there; a slow one over a few frames, the enemies keeping the last way meanwhile), the next once it is done
 	if world.toy == null and world.wood == null and world.plain == null and world.road == null and world.altar == null:   # (stage 5's toys and stage 6's peoples find their own ways: nobody there reads this search)
 		flow_t -= dt
-		if flow_t <= 0.0 and not Phys.flow_busy: flow_t = 0.3; Phys.flow_start(player.pos.x, player.pos.z)
+		if flow_t <= 0.0 and not Phys.flow_busy: flow_t = 0.3; var wf := _flow_at(); Phys.flow_start(wf.x, wf.y)
 		if Phys.flow_busy: Phys.flow_step(flow_budget)
 	if lone() and rm.me != null: stats.shots = rm.me.atk; stats.hits = rm.me.atk_hits   # (your people's attacks, and those that struck one of theirs)
 	else: stats.shots = guns.shots; stats.hits = guns.hits
@@ -456,6 +456,9 @@ func update(dt: float) -> void:
 	if not ended and poison_t > 0.0 and not inject_on:
 		poison_t = maxf(0.0, poison_t - dt)
 		if poison_t <= 0.0: over("poison")
+
+## where the walking grid's search starts: you (2-1's and 2-N's wall: Rampart.flow_at)
+func _flow_at() -> Vector2: return Rampart.flow_at(player.pos) if world.rampart != null else Vector2(player.pos.x, player.pos.z)
 
 ## the wait before the result sheet: counted in the fight's frame, and once you have fallen in main's (the fight stands still)
 func result_tick(dt: float) -> void:
@@ -573,7 +576,7 @@ func on_kill(e: Enemies.Foe, weak: bool) -> void:
 	# a kill with a shot to the head pays 1.5 times; a boss twenty times; a stage you have already cleared pays nothing
 	# so does a zombie finished off before it ever got back up (the two multiply)
 	var fresh := e.type == "zombie" and not e.revived
-	var pay := 0 if (replay or e.self_det or e.no_pay or e.k.get("held", false)) else roundi((base * 20 if e.boss else (base * 10 if e.T.get("mid", false) else base)) * (1.5 if weak else 1.0) * (1.5 if fresh else 1.0) * (Endless.PAY if stage == Store.ST_ENDLESS else 1.0)) * Store.PAY
+	var pay := 0 if (replay or e.self_det or e.no_pay or e.k.get("old_wave", false)) else roundi((base * 20 if e.boss else (base * 10 if e.T.get("mid", false) else base)) * (1.5 if weak else 1.0) * (1.5 if fresh else 1.0) * (Endless.PAY if stage == Store.ST_ENDLESS else 1.0)) * Store.PAY
 	Store.save.money += pay; stats.earned += pay; Store.persist()
 	Snd.play("kill")
 	if pay > 0: Snd.play("coin"); _say(on_pay, [pay])

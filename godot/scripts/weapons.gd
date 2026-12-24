@@ -63,13 +63,13 @@ const EXTRA := {
 		"spread": 0.24, "adsSpread": 0.18, "moveSpread": 0.0, "pellets": 8, "recoil": 0.0, "kick": 0.004, "range": 15.0, "adsFov": 66, "sound": "flame", "flash": 0, "head": 1, "bloom": 0, "adsSpeed": 7, "ammoCost": 0, "moveMul": 0.95, "flame": true},
 	# (다음 버전) the guns of stage 2-N that stay where they are put (GunPosts; MgArt their shapes): shot only there. heat_shot, cool: how
 	# many degrees a shot, how many a second; jam: s; pierce: so many more behind the first; sure: what it fells does not get up
-	"hmg": {"name": "고정 기관총", "model": "HB-50", "short": "고정 기관총", "tab": "포대", "cls": "12.7mm 고정 기관총", "price": 0, "real": 0, "dmg": 95, "rate": 1.0 / 9.0, "auto": true, "mag": 100, "reserve": 400, "reload": 4.6,
+	"hmg": {"name": "고정 기관총", "model": "HB-50", "short": "고정 기관총", "tab": "포대", "cls": "12.7mm 고정 기관총", "price": 0, "real": 0, "dmg": 125, "rate": 1.0 / 9.0, "auto": true, "mag": 100, "reserve": 400, "reload": 4.6,
 		"spread": 0.012, "adsSpread": 0.0035, "moveSpread": 0.0, "pellets": 1, "recoil": 0.0055, "kick": 0.0, "range": 220.0, "adsFov": 54, "sound": "hmg", "flash": 5.0, "head": 2.5, "bloom": 0.0012, "adsSpeed": 5.0, "ammoCost": 0, "moveMul": 1.0,
 		"heat": true, "heat_shot": 1.6, "cool": 24.0, "jam": 5.0, "pierce": 3, "sure": true},
-	"hmg2": {"name": "쌍열 기관총", "model": "HB-50 × 2", "short": "쌍열 기관총", "tab": "포대", "cls": "12.7mm 쌍열 기관총", "price": 0, "real": 0, "dmg": 80, "rate": 1.0 / 15.0, "auto": true, "mag": 200, "reserve": 600, "reload": 5.8,
+	"hmg2": {"name": "쌍열 기관총", "model": "HB-50 × 2", "short": "쌍열 기관총", "tab": "포대", "cls": "12.7mm 쌍열 기관총", "price": 0, "real": 0, "dmg": 100, "rate": 1.0 / 15.0, "auto": true, "mag": 200, "reserve": 600, "reload": 5.8,
 		"spread": 0.016, "adsSpread": 0.005, "moveSpread": 0.0, "pellets": 1, "recoil": 0.0045, "kick": 0.0, "range": 220.0, "adsFov": 56, "sound": "hmg2", "flash": 4.6, "head": 2.5, "bloom": 0.0010, "adsSpeed": 4.5, "ammoCost": 0, "moveMul": 1.0,
 		"heat": true, "heat_shot": 0.8, "cool": 24.0, "jam": 5.0, "pierce": 2, "sure": true},
-	"gpmg": {"name": "거치 기관총", "model": "GP-60", "short": "거치 기관총", "tab": "포대", "cls": "7.62mm 다목적 기관총", "price": 0, "real": 0, "dmg": 62, "rate": 1.0 / 13.0, "auto": true, "mag": 200, "reserve": 800, "reload": 4.4,
+	"gpmg": {"name": "거치 기관총", "model": "GP-60", "short": "거치 기관총", "tab": "포대", "cls": "7.62mm 다목적 기관총", "price": 0, "real": 0, "dmg": 72, "rate": 1.0 / 13.0, "auto": true, "mag": 200, "reserve": 800, "reload": 4.4,
 		"spread": 0.012, "adsSpread": 0.0032, "moveSpread": 0.0, "pellets": 1, "recoil": 0.0035, "kick": 0.0, "range": 200.0, "adsFov": 52, "sound": "gpmg", "flash": 3.6, "head": 2, "bloom": 0.0008, "adsSpeed": 6.0, "ammoCost": 0, "moveMul": 1.0,
 		"heat": true, "heat_shot": 0.7, "cool": 28.0, "jam": 4.5, "pierce": 2},
 }

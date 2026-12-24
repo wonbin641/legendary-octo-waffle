@@ -77,8 +77,8 @@ func _harness(name: String, ok: bool, info = "") -> void:
 # stage 6-1, the elves' Silverwood, on your own as the elf (단독 모드, stage 6's law, 1.101.0; the swap mode till then), 16: 6-B so; 17: 5-1, the kitchen, 1.87.0; 19: 5-2, the bathroom, 1.89.0; 20: 5-3, the living room, 1.90.0), 6-1's two team battles, 6-B's three on the caldera (its summon battle
 # twice), 6-2 twice, 6-A's raid and its keys, 6-1's battle keys, the keys on your own there (6-1's swap keys until stage 6's law), the toy flamethrower, the toy slingshot's
 # shot, the ruler's swing, falling, the coins' continue screen, stage 6's law from its oath to the elf's scope, what the dwarf's run leaves, and the film 5-2 begins with (1.102.0)
-const PIECES := ["fight 1", "fight 6", "fight 5", "fight 2", "fight 21", "fight 22", "fight 3", "fight 7", "fight 8", "fight 4", "fight 14", "fight 9", "fight 10", "fight 16", "fight 17", "fight 19", "fight 20",
-	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "cplain elf 700 end", "cplain dwarf 260 part", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "lonekeys", "third 1", "third 2", "third 4", "third 9", "view3 camera", "view3 hands", "view3 keys", "view3 places", "flame", "sling", "ruler", "death", "coin", "sink", "law", "forge", "giant"]
+const PIECES := ["fight 1", "fight 6", "fight 5", "fight 2", "fight 21", "fight 22", "endless", "fight 3", "fight 7", "fight 8", "fight 4", "fight 14", "fight 9", "fight 10", "fight 16", "fight 17", "fight 19", "fight 20",
+	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "cplain elf 700 end", "cplain dwarf 260 part", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "lonekeys", "third 1", "third 2", "third 4", "third 9", "view3 camera", "view3 hands", "view3 keys", "view3 places", "view3 posts", "flame", "sling", "ruler", "death", "coin", "sink", "law", "forge", "giant"]
 const FINAL_PIECES := ["flame", "sling"]   # those with a final check in them (final_check): all that the final test plays
 # a piece's seed, where it is not the usual one (7000 + the stage; 7300 + the mode; 7400 + the people) but that plus this.
 # Each piece is the same fight on every run and every computer, but how well the bot does is luck: measured over ten seeds,
@@ -127,6 +127,7 @@ func _ready() -> void:
 		"law": _law_run()
 		"forge": _forge_run()
 		"giant": _giant_film()
+		"endless": _endless_run()
 		_: _tell("a piece called " + one, false)
 	var v: Array = watch.verdicts(told + left)
 	_harness("the piece \"%s\" heard no script error and no engine error that a check did not expect, and told its checks" % one, v[0][1] and v[1][1], "%s; %d checks told%s" % [watch.said(), told, ", %d left to the final test" % left if left > 0 else ""])
@@ -776,6 +777,7 @@ func _view3(what: String) -> void:
 		"hands": _v3_hands()
 		"keys": _v3_keys()
 		"places": _v3_places()
+		"posts": _v3_posts()
 
 ## down on the ground (stage 5's rooms let you in under a parachute)
 func _landed() -> void:
@@ -1193,4 +1195,118 @@ func _giant_film() -> void:
 	check("5-2 from the 메인메뉴 begins with the film of the giant of lightning, in the game itself: the press that sent you out, made again at once, leaves it on; a key later, or a click, ends it, and the fight begins as it does without it: the bathroom lit and in sight, its hundred toys where they always stand, moving; left for the 메인메뉴 half way nothing of it stays, and the next stage has its own room",
 		begun == ["cutscene", "giant", true] and kept == "cutscene" and midway == [true, "거인은 장난감 방을 만들고, 그 안에서 혼자 놀았습니다", false] and same and there and after == ["playing", "", "playing", 100, true, "playing", true] and plain.slice(0, 4) == [true, true, true, true] and plain[9] == 100
 		and gone == [true, "menu", false, true, true, true] and kitchen == ["playing", true, "kitchen"], [begun, kept, midway, same, there, after, gone, kitchen, plain])
+	main.command("menu")
+
+## 2-N ((다음 버전), the owner's: "2-N좀비 무한웨이브 만들어. … 기관총 진지같은 것도 만들어서 엎드려서 쏠수있게해"), played by its keys: E takes
+## hold of the gun you stand by and lets go of it, N calls the wave, the mouse turns it and fires, R changes its belt. The first
+## wave held from the wall, from whichever of the three standing guns sees the most of them; in the rest down the stairs to a gun
+## you lie down at; then the second wave with nobody holding it, and what is kept of it all
+func _e() -> void:   # (E as with the mouse locked, which there is no window for here: else it turns you, and G is the key)
+	var lm: String = main.look_mode; main.look_mode = "lock"; _tap(KEY_E); main.look_mode = lm
+func _to_gun(p: GunPosts.Post, most: float) -> float:   # (on foot, by the walking grid: the mouse turns you the way it goes, W held)
+	var pl = main.player; var gp: GunPosts = main.world.rampart.posts; var to: Vector3 = p.spot(p.yaw0) + Vector3(sin(p.yaw0), 0, cos(p.yaw0)) * (0.9 if p.prone() else 0.2); var t := 0.0
+	while gp.near() != p and t < most and main.state == "playing":
+		Phys.update_flow(to.x, to.z); var q := Rampart.flow_at(pl.pos); var d: Vector2 = Phys.flow_dir(q.x, q.y); var dd := Vector2(to.x - pl.pos.x, to.z - pl.pos.z); Phys.update_flow(pl.pos.x, pl.pos.z)
+		if d == Vector2.ZERO or (dd.length() < 1.5 and Rampart.straight(pl.pos, p.spot(p.yaw0))): d = dd.normalized()
+		_turn(pl, wrapf(atan2(-d.x, -d.y) - pl.yaw, -PI, PI), -pl.pitch); _key(KEY_W, true); main.tick(DT); _heard(); t += DT
+	_key(KEY_W, false); main.tick(DT); return t
+var _songs := []
+func _heard() -> void:   # (stage 2's music, as the frame after it would)
+	Music.update(DT, main.music_ctx(DT), DT); var so := "%s %s" % [Music.z_state, Music.z_set]
+	if _songs.is_empty() or _songs.back() != so: _songs.push_back(so)
+func _endless_run() -> void:
+	seed(7023 + off); Store.save.cleared = [2, 21]; Store.save.coin = {"d0": Store.today(), "use": {}}; Store.fix_save(); main.command("start 23"); main.game.flow_budget = -1
+	if main.state == "cutscene": main.cut.skip()
+	var pl = main.player; var g = main.game; var gp: GunPosts = main.world.rampart.posts; var h: Endless = main.world.rampart.horde; var m0 := int(Store.save.money)
+	for i in 3: main.tick(DT); _heard()
+	# ---- up on the wall: hold of the middle gun, the wave called ----
+	var there := _to_gun(gp.list[1], 12.0); var lm0: String = main.look_mode; var hint0 := []
+	for lm: String in ["lock", "drag"]: main.look_mode = lm; hint0.push_back(main._post_hint())
+	main.look_mode = lm0; _e(); main.tick(DT); main.look_mode = "lock"; var on1 := [there < 12.0, hint0, gp.on == gp.list[1], main.guns.cur, main._post_hint()]; main.look_mode = lm0
+	_tap(KEY_N); var called := h.rest_t; var blind := 0.0; var t := 0.0; var used := {}; var own_shots := 0; var hot := false; var tgt = null
+	while h.won < 1 and t < 260.0 and main.state == "playing":
+		var post: GunPosts.Post = gp.on; var eye: Vector3 = main.cam.global_position; var best := INF
+		if tgt == null or not tgt.alive or not Phys.line_of_sight(eye, _aim_at(tgt)): tgt = null
+		if roundi(t / DT) % 4 == 0 or tgt == null:   # (who to shoot: the nearest in sight the gun can be turned on; any of those who are in, first)
+			tgt = null
+			for e in main.enemies.list:
+				if not e.alive or (e.mob != null and e.mob.st == Horde.WAIT): continue
+				var to: Vector3 = _aim_at(e) - eye; var l := to.length() - (40.0 if e.mob == null else 0.0)
+				if l > best or to.length() > 90.0: continue
+				if post != null:
+					var y := wrapf(atan2(-to.x, -to.z) - post.yaw0, -PI, PI); var p := asin(clampf(to.y / maxf(to.length(), 0.01), -1.0, 1.0))
+					if (is_finite(post.arc) and absf(y) > post.arc) or p > post.hi or p < post.low(y): continue
+				if Phys.line_of_sight(eye, _aim_at(e)): tgt = e; best = l
+		var close: bool = h.over.any(func(e) -> bool: return e.alive and e.pos.distance_to(pl.pos) < 4.0)
+		if post != null and close: _fire(false); _e()   # (one of them at your back: off it, and at him with your own)
+		if post == null and not close and tgt == null or blind > 3.0:   # (nobody to be seen from here: to the gun over most of them)
+			blind = 0.0; _fire(false); if gp.on != null: _e()
+			var west: int = h.zn[0] + h.zn[1]; var east: int = h.zn[2] + h.zn[3]; var next := 1 if west + east == 0 else (3 if west >= east else 4)
+			if post != null and post.i == next: next = 1 if next != 1 else 3
+			t += _to_gun(gp.list[next], 14.0); _e(); main.tick(DT); t += DT; continue
+		blind = blind + DT if tgt == null else 0.0
+		var st: Dictionary = main.guns.st(); hot = float(st.heat) > 0.85 or (hot and float(st.heat) > 0.4) if post != null else false
+		if tgt != null:
+			var to: Vector3 = _aim_at(tgt) - eye; var dy := wrapf(atan2(-to.x, -to.z) - pl.yaw, -PI, PI); var dp: float = asin(clampf(to.y / maxf(to.length(), 0.001), -1.0, 1.0)) - pl.pitch; _turn(pl, dy, dp)
+			_fire(Vector2(dy, dp).length() < clampf(0.8 * float(tgt.R) / maxf(to.length(), 0.5), 0.01, 0.07) and not hot)
+		else: _fire(false)
+		if int(st.mag) == 0: _tap(KEY_R)
+		if (g.infected or g.poison_t > 0.0) and g.antidotes > 0 and not g.inject_on: _tap(KEY_F)
+		var s0: int = main.guns.shots; main.tick(DT); _heard(); t += DT
+		if post != null: used[post.i] = int(used.get(post.i, 0)) + main.guns.shots - s0
+		else: own_shots += main.guns.shots - s0
+	_let_go(); var held := [h.won, snappedf(t, 0.1), g.kills, used, own_shots, int(Store.save.money) - m0, Store.runs().size(), main.state]
+	check("2-N ((다음 버전)): the bot walks to the gun on the wall and is told of its key, takes hold of it with E, calls the first wave with N, and with the mouse turned and held on them holds it, thirty of them, from the guns that stand up there; what they paid is in the bag and the run among those kept",
+		on1 == [true, ["E 키로 고정 기관총 잡기", "G 키로 고정 기관총 잡기"], true, "hmg", "E 키로 기관총 놓기"] and absf(called - 3.0) < 0.01 and h.won == 1 and g.kills >= 27 and used.values().reduce(func(a, b): return a + b, 0) > 30 and int(Store.save.money) > m0 and Store.runs().size() == 1 and int(Store.runs()[0].w) == 1, [on1, called, held])
+	# ---- the rest: down the stairs, and lying down at a gun in the yard ----
+	if gp.on != null: _e()
+	var way := _to_gun(gp.list[7], 19.0); var hint1: String = main._post_hint(); _e(); var rest_at := h.rest_t
+	for i in 30: main.tick(DT); _heard()
+	var lies := [way < 19.0, hint1, gp.on == gp.list[7], snappedf(main.cam.global_position.y, 0.01), pl.post != null]; var s1: int = main.guns.shots; _fire(true)
+	for i in 30: main.tick(DT); _heard()
+	_fire(false); var shot_: int = main.guns.shots - s1; var left_ := int(main.guns.st().mag); _tap(KEY_R); main.tick(DT); var belt: bool = main.guns.reload_t > 0.0
+	for i in 140: main.tick(DT); _heard()
+	var full_ := int(main.guns.st().mag); _e()
+	for i in 24: main.tick(DT); _heard()
+	var up_ := [gp.on == null, snappedf(main.cam.global_position.y, 0.01), main.guns.cur]
+	check("2-N ((다음 버전), the owner's \"엎드려서 쏠수있게해\"): in the rest it goes down the stairs to the gun in the yard on foot, before the next wave comes; E, and it lies down behind it (its eye 45 cm over the ground), fires it, changes its belt with R; E again, and it stands with its own gun in hand",
+		lies[0] and str(lies[1]).ends_with("엎드려서 기관총 잡기") and lies[2] and lies[3] < 0.6 and lies[3] > 0.3 and lies[4] and shot_ >= 10 and shot_ <= 14 and left_ == 200 - shot_ and belt and full_ == 200 and up_[0] and up_[1] > 1.4 and up_[2] == "rifle", [lies, snappedf(way, 0.1), snappedf(rest_at, 0.1), shot_, left_, belt, full_, up_])
+	# ---- nobody holds the next one ----
+	t = 0.0; _tap(KEY_N); var kept_m: int = Store.money_lock
+	while main.state == "playing" and t < 300.0: main.tick(DT); _heard(); t += DT
+	var fell := [main.state, g.cont_why, h.n, snappedf(t, 0.1), h.inside(), main.world.rampart.gates.open_n()]
+	for i in 18: main._process(DT)
+	_tap(KEY_ESCAPE)
+	for i in 40: main._process(DT)
+	var sheet := [main.state, main.ui.cur, (main.ui.ov.title as Label).text, int(Store.save.money) == kept_m, Store.runs().size(), int(Store.runs()[0].w) if not Store.runs().is_empty() else -1]
+	check("2-N ((다음 버전)): with nobody holding it the second wave gets you, over the wall or through a gate; given up, the result sheet says how far you held, the money the first wave paid stays, and the run is kept", fell[0] == "cont" and fell[1] in ["zombie", "poison", "breach"] and fell[2] == 2 and sheet == ["gameover", "over", "웨이브 1까지 막았습니다", true, 1, 1], [fell, sheet])
+	main.command("menu")
+	for i in 75: Music.update(DT, main.music_ctx(DT), DT)
+	check("2-N ((다음 버전)): stage 2's music goes by how it stands: the night's before the first wave and in the rest, the horde's in a wave, the worst of it as you are bitten or they are in; gone in the menu", _songs[0] == "idle z" and _songs.has("hunt zh") and _songs.has("breach zh") and _songs.slice(1).has("idle z") and not Music.z_on and Music.what == "", [_songs, Music.what])
+
+## 2-N's nine guns seen from behind ((다음 버전)): him at one, her at the next, over the whole of each one's arc and up and down
+func _v3_posts() -> void:
+	Store.save.cleared = [2, 21]; Store.fix_save(); var bad: Array = []; var said: Array = []; var n := 0; var worst := 0.0; var roofs: Array = []
+	main.command("start 23"); _alone(); _third(true)
+	if main.state == "cutscene": main.cut.skip()
+	_frames(6); var gp: GunPosts = main.world.rampart.posts; var h: Endless = main.world.rampart.horde; var pl = main.player; h.rest_t = 1e9; pl.invuln = 1e9
+	for p: GunPosts.Post in gp.list:
+		if gp.on != null: gp.leave()
+		_third(true, "man" if p.i % 2 == 0 else "woman"); var v = main.v3; _stand(p.spot(p.yaw0), p.yaw0, 0.0); _frames(8); gp.take(p); _frames(40); var hero: Hero = v.hero; var arc: float = p.arc if is_finite(p.arc) else PI; var gap := 0.0; var how := hero.how
+		for yi in 5:
+			var y := lerpf(-arc, arc, yi / 4.0)
+			for pi in 3:
+				for i in (30 if pi == 0 else 14): pl.yaw = p.yaw0 + y; pl.pitch = lerpf(p.low(y), p.hi, pi / 2.0); _frames(1)
+				n += 1; var at := [p.i, snappedf(y, 0.01), snappedf(pl.pitch, 0.01)]
+				if v.k < 1.0 or not v.up_now: bad.push_back([at, "your own eye's picture"])
+				elif _cam_in_wall(v.cam): bad.push_back([at, "the camera in something"])
+				for k in 2:
+					if hero.grips[k] == null: bad.push_back([at, "a hand off it"])
+					else: gap = maxf(gap, hero.palm(k).origin.distance_to(hero.grips[k][0]))
+		roofs.push_back(main.world.rampart.roofs.map(func(r) -> float: return snappedf(r.cut, 0.01))); worst = maxf(worst, gap); said.push_back([p.i, how, snappedf(gap, 0.001)])
+		if (how == "prone") != p.prone(): bad.push_back([p.i, how])
+		_e(); _frames(30)
+		if gp.on != null or hero.how != "feet" or main.guns.cur != "rifle": bad.push_back([p.i, "not up again", hero.how, main.guns.cur])
+	check("2-N in 3인칭 ((다음 버전)): the hero, him and her, stands at the six guns that stand and lies behind the three on the ground, both palms on it (1 cm at most out) however it is turned; always seen from behind, the camera in nothing; the roof of a nest hung on the wall is left out of the picture while you are at the gun in it, and only then; E, and it is on its feet again",
+		n == 135 and bad.is_empty() and worst < 0.01 and range(9).all(func(i: int) -> bool: return roofs[i] == [1.0 if i == 3 else 0.0, 1.0 if i == 4 else 0.0]), [bad.slice(0, 6), said, roofs])
 	main.command("menu")
