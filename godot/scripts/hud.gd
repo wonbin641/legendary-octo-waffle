@@ -348,7 +348,7 @@ func draw(ci) -> void:
 			var b2 := banner_box(s, touch and g.rm == null, top_y)
 			_t(ci, f_title, banner_big, c.x, b2.x, int(b2.y), bc, "center"); _t(ci, f_mono, banner_small, c.x, b2.x + b2.y * 1.15 + 6, 13, sc2, "center")
 	var stt := _status(pl, g, touch); _lined = stt != "" and stt == _skill_line()
-	if toy_on and _lined and _skill("whisper") != null and _skill("whisper").since < float(SAID.stay): stt = ""; _lined = false   # (the four letters stand where its line does)
+	if _lined and _skill("whisper") != null and _skill("whisper").since < float(SAID.stay) + float(SAID.out) * 0.6: stt = ""; _lined = false   # (the four letters stand where its line does, on a low screen or with the boss's bar over them: its chip says how long meanwhile)
 	if stt != "" and toy_on:
 		if g.tm != null and (pl.out or stt == "움직이지 마세요!"): toy.words(ci, stt, c.x, s.y * 0.36, int(clampf(s.x * 0.05, 24, 40)), ToyKit.RED if stt == "움직이지 마세요!" else ToyKit.INK)
 		else: toy.words(ci, stt, c.x, status_y(s, touch), int(clampf(s.x * 0.036, 15, 20)), ToyKit.INK)

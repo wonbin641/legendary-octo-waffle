@@ -105,7 +105,7 @@ func _ready() -> void:
 	if only == "view3": await _view3_check()
 	if only == "sky": await _sky_check()   # (to be run with both renderers: the full run, opengl3, has it too, but the flaw it was made for was Forward+'s)
 	if only == "drone": await _drone_check()
-	if only == "law": await _law_check(); await _forge_check(); await _cloak_check()
+	if only == "law": await _law_check(); await _forge_check(); await _cloak_check(); await _ball_check()
 	if only == "queen": await _queen_check()
 	if only == "fplus":   # (Forward+ only: the full run's driver, opengl3, draws with the compatibility renderer; 5-1's kitchen's glare as the computer draws it, 1.87.0, 5-2's bathroom's, 1.89.0, and 5-3's living room's and its television's light, 1.90.0)
 		if room in ["", "smoke"]: await _fplus_check()   # (--room=smoke: this one alone, 1.99.1; the whole block takes 13 minutes here)
@@ -1435,6 +1435,51 @@ func _cloak_check() -> void:
 	check("바람걸음 as it is drawn on you, before a board of red and white squares: the pistol in your hands, and from behind the hero, solid before it; while it is on the squares show through them, their edges still there to be seen; over, as solid as before",
 		seen.values().all(func(q): return q[3] > 900 and q[1] < q[0] * 0.55 and q[1] > q[0] * 0.03 and absf(q[2] / q[0] - 1.0) < 0.15), seen)
 	board.queue_free(); main.v3.choose(third, "man"); _draws(true); main.to_menu(); Store.save = keep; Store.persist(); main.command("gfx " + gfx); main.apply_settings(); await _frames(2)
+
+## 악마의 속삭임's ball and 악마의 날개 ((다음 버전), the demon's, C-ㄷ-8; WhisperArt, WingArt) as this renderer draws them. From within, the
+## ball up, there is a violet veil at the edges of the picture and next to nothing in the middle of it, where you aim; from behind the
+## 주인공's wings stand to both sides of him and leave the place round the crosshair clear, and the ball is about him, he seen in it;
+## it over, nothing of it is left
+func _ball_check() -> void:
+	var P: Player = main.player; var keep: Dictionary = Store.save.duplicate(true); var gfx := str(Store.settings.gfx); var third: bool = Store.settings.view3; var set0 := [Store.settings.get("wings", true), Store.settings.get("whisper", "ball")]; main.command("gfx low"); _draws(false)
+	Store.save.law = Law.blank(); Store.save.law.won = ["demon"]; Store.save.loadout = ["pistol", null, null, null, null, null, null]; Store.settings.wings = true; Store.settings.whisper = "ball"
+	main.command("start 1"); await _game(0.9); P.invuln = 1e9; main.v3.choose(false, "man"); await _game(0.3)
+	for e in main.enemies.list: e.pos = Vector3(500.0, 0.0, 500.0); e.alert = false
+	P.pos = Vector3(0.0, 0.0, 6.0); P.yaw = 0.0; P.pitch = 0.0; await _game(0.6)
+	var far := func(two: Array, part: Rect2) -> Array:   # (how far the picture with it is from the one without there, 0 to 3; and how much more violet it is: red and blue over green)
+		var a: Image = two[0]; var b: Image = two[1]; var W := a.get_width(); var H := a.get_height(); var n := 0; var sum := 0.0; var hue := 0.0
+		for y in range(int(part.position.y * H), int(part.end.y * H), 3):
+			for x in range(int(part.position.x * W), int(part.end.x * W), 3):
+				var p := a.get_pixel(x, y); var q := b.get_pixel(x, y); n += 1; sum += absf(p.r - q.r) + absf(p.g - q.g) + absf(p.b - q.b); hue += (p.r + p.b) * 0.5 - p.g - ((q.r + q.b) * 0.5 - q.g)
+		return [snappedf(sum / maxf(1.0, n), 0.001), snappedf(hue / maxf(1.0, n), 0.001)]
+	var mask: Array[Vector2i] = []; var plain := 0.0; var apart := func(two: Array) -> float:   # (how far the two are from each other over the places he covers)
+		var sum := 0.0
+		for q in mask: var p: Color = (two[0] as Image).get_pixelv(q); var o: Color = (two[1] as Image).get_pixelv(q); sum += absf(p.r - o.r) + absf(p.g - o.g) + absf(p.b - o.b)
+		return sum / maxf(1.0, mask.size())
+	var mid := Rect2(0.47, 0.45, 0.06, 0.1); var w: Whisper = main.enemies.whisper; var seen := {}
+	for behind: bool in [false, true]:
+		main.v3.choose(behind, "man"); await _game(0.8); var row := []
+		if behind:
+			var wg: Array = await _with_and_without(main.v3.hero.wings); row.push_back([_other(wg, Rect2(0.1, 0.1, 0.8, 0.8)), _other(wg, mid)])
+			var bare: Array = await _with_and_without(main.v3.hero); var a: Image = bare[0]; var b: Image = bare[1]
+			for y in range(0, a.get_height(), 3):
+				for x in range(0, a.get_width(), 3): if absf(a.get_pixel(x, y).r - b.get_pixel(x, y).r) + absf(a.get_pixel(x, y).g - b.get_pixel(x, y).g) + absf(a.get_pixel(x, y).b - b.get_pixel(x, y).b) > 0.3: mask.push_back(Vector2i(x, y))
+			plain = apart.call(bare)
+		w.cd = 0.0; w.press(); await _game(0.7); var two: Array = await _with_and_without(w.art); row.append_array([w.on, far.call(two, Rect2(0.0, 0.0, 1.0, 0.16)), far.call(two, Rect2(0.0, 0.2, 0.14, 0.6)), far.call(two, mid), _other(two, Rect2(0.0, 0.0, 1.0, 1.0))])
+		if behind:   # (where he was in the picture, now that the ball is about him: with him and without, against the same with no ball)
+			var him: Array = await _with_and_without(main.v3.hero); row.push_back([mask.size(), snappedf(apart.call(him) / maxf(0.001, plain), 0.01)])
+		w.left = 0.01; await _game(0.9); two = await _with_and_without(w.art); row.append_array([w.on, _other(two, Rect2(0.0, 0.0, 1.0, 1.0))]); seen["from behind" if behind else "from within"] = row
+	main.v3.choose(false, "man"); Store.settings.whisper = "all"; await _game(0.6); w.cd = 0.0; var him: Enemies.Foe = main.enemies.list[0]; him.pos = Vector3(0.0, 0.0, -12.0)   # (way 2: twelve shots of one of theirs held in the air before you, the wave going out over them and they back along it)
+	main.proj.by = him
+	for i in 12: main.proj.bullet(Vector3(-5.5 + i, 1.2 + 0.25 * (i % 4), -3.0), Vector3(-5.5 + i, 1.2 + 0.25 * (i % 4), 40.0), 3.0, 9.0, 0.0)
+	main.proj.by = null; w.press(); await _game(0.12); var wv: Array = await _with_and_without(w.art.wave); await _game(0.33); var back := w.turned.size(); var tr: Array = await _with_and_without(w.art.trails)
+	seen["the wave, the streaks"] = [_other(wv, Rect2(0.0, 0.0, 1.0, 1.0)), back, _other(tr, Rect2(0.2, 0.3, 0.6, 0.35))]
+	var A: Array = seen["from within"]; var B: Array = seen["from behind"]
+	check("악마의 속삭임's ball and 악마의 날개 as they are drawn: from within, the ball up, a violet veil at the edges of the picture and nothing of it in the middle, where you aim; from behind the 주인공's wings to both sides of him, the place round the crosshair clear of them, and the ball about him, he plain to see in it, the crosshair clear of that too; over, nothing of it is left. The second way: its wave over the whole picture, and a streak behind each of the twelve shots on their way back",
+		A[0] and A[1][0] > 0.03 and A[1][0] < 0.45 and A[1][1] > 0.02 and A[2][0] > 0.03 and A[2][1] > 0.02 and A[3][0] < 0.02 and A[4] > 0.3 and not A[5] and A[6] < 0.002
+		and B[0][0] > 0.05 and B[0][1] < 0.02 and B[1] and B[3][0] > 0.1 and B[3][1] > 0.05 and B[4][0] < 0.05 and B[5] > 0.25 and B[6][0] > 900 and B[6][1] > 0.4 and not B[7] and B[8] < 0.002
+		and seen["the wave, the streaks"][0] > 0.2 and seen["the wave, the streaks"][1] == 12 and seen["the wave, the streaks"][2] > 0.004, seen)
+	main.v3.choose(third, "man"); _draws(true); main.to_menu(); Store.save = keep; Store.settings.wings = set0[0]; Store.settings.whisper = set0[1]; Store.persist(); main.command("gfx " + gfx); main.apply_settings(); await _frames(2)
 
 ## the picture with something in it, and without (the HUD off it, the fight held still)
 func _with_and_without(n: Node3D) -> Array:

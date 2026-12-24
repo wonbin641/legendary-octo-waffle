@@ -70,18 +70,18 @@ func press() -> bool:
 	if way() == "all" and not _flies(): game.say_hint("지금 날아다니는 투사체가 없습니다", 1.2); Snd.play("empty", 0.5); return false   # (nothing to say it to: it is not used up)
 	n = 0; used += 1; since = 0.0; you.punch(0.3); Snd.buzz(160)
 	if way() == "all": _say_all()
-	else: on = true; left = float(K().t); _up = 0.0; Snd.play("wh_ball", 1.0); game.say_feed("악마의 속삭임: 關係逆轉 · %d초 동안 날아오는 것을 쏜 적에게 돌려보냅니다" % roundi(left))
+	else: on = true; left = float(K().t); _up = 0.0; Snd.play("wh_ball", 1.0); game.say_feed("악마의 속삭임: 關係逆轉 · %d초 동안 돌려보냅니다" % roundi(left))
 	return true
 
 func _say_all() -> void:
 	_rest(float(K().all_cd)); Snd.play("wh_all", 1.0); you.shake = maxf(you.shake, 0.35)
 	var got := _gather(true, 0.0); art.wave_from(_mid()); n = got
-	game.say_feed("악마의 속삭임: 關係逆轉 · 날아다니던 %d개가 쏜 이에게 돌아갑니다" % got)
+	game.say_feed("악마의 속삭임: 關係逆轉 · %d개를 돌려보냅니다" % got)
 
 func _rest(t: float) -> void: cd = t; _whole = t
 func _end() -> void:
 	on = false; left = 0.0; _rest(float(K().cd))
-	if you.hp > 0.0 and not game.ended: Snd.play("wh_end", 0.9); game.say_feed("악마의 속삭임이 끝났습니다 · %d개를 돌려보냈습니다" % n)
+	if you.hp > 0.0 and not game.ended: Snd.play("wh_end", 0.9); game.say_feed("악마의 속삭임 끝 · %d개를 돌려보냈습니다" % n)
 
 ## the fight is over with, or another begins (Enemies.clear)
 func leave() -> void:

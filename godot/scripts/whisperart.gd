@@ -57,7 +57,7 @@ func place(c: Vector3, r: float, up: float, k: float, eye: Vector3, dt: float) -
 	for i in RIPPLES: var q := rip[i]; q.w += dt / RIPPLE_T; rip[i] = q
 	if not on: return
 	ball.position = c; ball.scale = Vector3.ONE * r; inside = eye.distance_to(c) < r * 1.02
-	ball_m.set_shader_parameter("k", k); ball_m.set_shader_parameter("up", up); ball_m.set_shader_parameter("t", clock); ball_m.set_shader_parameter("rip", rip); ball_m.set_shader_parameter("inside", 1.0 if inside else 0.0)
+	ball_m.set_shader_parameter("k", k); ball_m.set_shader_parameter("up", up); ball_m.set_shader_parameter("clock", clock); ball_m.set_shader_parameter("rip", rip); ball_m.set_shader_parameter("inside", 1.0 if inside else 0.0)
 	ring.position = c + Vector3(0.0, r * AT_WAIST, 0.0); var n := signs.size(); var rr := r * (0.985 if inside else 1.02); var shown := smoothstep(0.45, 0.8, up) * k
 	for i in n:   # (each upright, its face to you: outward when seen from without, inward from within, so that they read 關係逆轉 from left to right either way)
 		var a := turn + (TAU * i / n) * (-1.0 if inside else 1.0); var out := Vector3(sin(a), 0.0, cos(a)); var l := signs[i]
@@ -73,7 +73,7 @@ func step(dt: float, soft: bool) -> void:
 	if wave_t < 0.0: return
 	wave_t += dt; var u := wave_t / WAVE_T
 	if u >= 1.0: wave_t = -1.0; wave.visible = false; return
-	wave.scale = Vector3.ONE * lerpf(0.6, WAVE_R, u * u * (3.0 - 2.0 * u) * 0.35 + 0.65 * u); wave_m.set_shader_parameter("k", (1.0 - u) * (0.45 if soft else 1.0)); wave_m.set_shader_parameter("t", clock)
+	wave.scale = Vector3.ONE * lerpf(0.6, WAVE_R, u * u * (3.0 - 2.0 * u) * 0.35 + 0.65 * u); wave_m.set_shader_parameter("k", (1.0 - u) * (0.45 if soft else 1.0))
 
 # ---------------- what has been turned ----------------
 ## a streak for each: [from (its tail), to (its head), how wide, how bright]
@@ -95,7 +95,8 @@ static func _ribbon() -> ArrayMesh:
 
 # ---------------- the shaders ----------------
 static var _shaders := {}
-## each mixed into the picture as it is shown, on either renderer (Gfx.SHOWN_GLSL): not added, which over snow and the toy rooms' bright floors was only white
+## each mixed into the picture as it is shown, on either renderer (Gfx.SHOWN_GLSL): not added, which over snow and the toy rooms' bright floors was only white.
+## (No uniform of theirs may have the name of a thing of that part's own, t or s or c: on Forward+ it is read there too, and nothing is drawn)
 static func _shader(key: String, body: String) -> Shader:
 	if not _shaders.has(key): var sh := Shader.new(); sh.code = HEAD + Gfx.SHOWN_GLSL + body.replace("$OUT", OUT); _shaders[key] = sh
 	return _shaders[key]
@@ -108,7 +109,7 @@ const OUT := """
 #endif
 """
 const BALL := """
-uniform float k = 0.0; uniform float up = 1.0; uniform float t = 0.0; uniform float inside = 1.0;
+uniform float k = 0.0; uniform float up = 1.0; uniform float clock = 0.0; uniform float inside = 1.0;
 uniform vec4 rip[8];
 varying vec3 at;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23))) * 437.58); }
@@ -117,8 +118,8 @@ void vertex() { at = VERTEX; }
 void fragment() {
 	vec3 d = normalize(at); float nv = abs(dot(normalize(NORMAL), VIEW)); float rim = pow(1.0 - nv, 2.4);
 	float lon = atan(d.x, d.z); float lat = asin(clamp(d.y, -1.0, 1.0)); float s1 = sin(lon); float c1 = cos(lon);
-	float w = noise(vec2(s1, c1) * 2.2 + vec2(lat * 2.0, t * 0.25)) + 0.5 * noise(vec2(c1, s1) * 4.6 + vec2(t * 0.4, lat * 3.4));   // (threads: where a slow noise crosses a line)
-	float thread = 1.0 - smoothstep(0.0, 0.055, abs(fract(w * 3.0 + t * 0.12) - 0.5));
+	float w = noise(vec2(s1, c1) * 2.2 + vec2(lat * 2.0, clock * 0.25)) + 0.5 * noise(vec2(c1, s1) * 4.6 + vec2(clock * 0.4, lat * 3.4));   // (threads: where a slow noise crosses a line)
+	float thread = 1.0 - smoothstep(0.0, 0.055, abs(fract(w * 3.0 + clock * 0.12) - 0.5));
 	float ring = 0.0;   // the ripples, out from where something was turned
 	for (int i = 0; i < 8; i++) { float u = rip[i].w; if (u >= 1.0) continue; float g = acos(clamp(dot(d, rip[i].xyz), -1.0, 1.0)); float b = g - u * 1.9; ring += (1.0 - u) * exp(-b * b * 55.0) + (1.0 - u) * (1.0 - u) * exp(-g * g * 26.0); }
 	float edge = up * 2.3 - 1.15; float there = 1.0 - smoothstep(edge - 0.02, edge + 0.02, d.y); float seam = exp(-pow((d.y - edge) * 9.0, 2.0)) * step(up, 0.999);
@@ -132,7 +133,7 @@ $OUT
 }
 """
 const WAVE := """
-uniform float k = 0.0; uniform float t = 0.0;
+uniform float k = 0.0;
 varying vec3 at;
 void vertex() { at = VERTEX; }
 void fragment() {

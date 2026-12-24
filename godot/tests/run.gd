@@ -19396,9 +19396,36 @@ func _law() -> void:
 	_law_ward(gm, pl, en, w, cam); _law_turret(gm, pl, en, pr, cam); _law_turret2(gm, pl, en, w, cam); _law_forge(gm, pl, en, cam)   # (1.102.0: the dwarf's reward, and his turret and hammer in stage 6)
 	_law_unseen(gm, pl, en, pr, w, cam); _law_thirst(gm, pl, en, pr, w, cam); _law_cry(gm, pl, en, pr, w, cam); _law_allies(gm, pl, en, pr, w, cam); _law_skills(gm, pl, en, w, cam); _law_fresh(gm, pl, en, pr, w, cam); _law_huge(gm, pl, en, pr, w, cam)   # (...the elf's skill, and what the orc leaves)
 	_law_wings(gm, pl, en, w, cam); _law_whisper(gm, pl, en, pr, w, cam); _law_whisper2(gm, pl, en, pr, w, cam)   # (...and the demon's two)
+	await _law_gone(gm, pl, en, pr, w, cam)
 	gm.begin(1)
 	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
 	reset_test_state()
+
+## 1.103.0's rule (_closing) for what stage 6 leaves you ((다음 버전)): a stage begun again in the middle of a skill, with shots, missiles and what was
+## turned back on their way, leaves nothing of the last in memory: neither the skill nor those it had to do with
+func _law_gone(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: Camera3D) -> void:
+	var left := {}; var many := []; var going := []
+	for q: Array in [["elf", 1, ""], ["dwarf", 1, ""], ["orc", 3, ""], ["demon", 1, "ball"], ["demon", 1, "all"], ["demon", 22, "ball"], ["demon", 9, "all"]]:
+		Store.save = Store.save0(); Store.save.cleared = Array(Store.playable()); Store.fix_save(); Store.settings.god = false; Store.settings.toyMode = "sweep"; Store.settings.wings = true; Store.save.law = Law.fix({"race": q[0], "done": Law.stages()})
+		if q[2] != "": Whisper.pick(q[2])
+		gm.begin(q[1]); pl.chute = false; if q[1] == 9: pl.reset(0.0, 40.0, 0.0)
+		pl.hp = 1000.0; var it: Node = {"elf": en.wind, "dwarf": en.turret, "orc": en.cry, "demon": en.whisper}[q[0]]; var near := en.list.filter(func(e: Enemies.Foe) -> bool: return e.alive and (e.type != "giant" or q[1] == 22)).slice(0, 6)
+		for i in near.size(): var e: Enemies.Foe = near[i]; e.pos = pl.pos + Vector3((i - 2.5) * 2.0, 0.0, -11.0 if q[1] != 22 else -30.0); e.alert = true; e.awake = true; e.angry = true
+		if q[0] == "dwarf": (it as HeroTower).gauge = (it as HeroTower).full()
+		var ok: bool = it.press() if q[2] != "all" else true
+		for i in near.size(): pr.by = near[i]; pr.bullet(pl.pos + Vector3((i - 2.5) * 0.4, 1.2, -6.0), pl.pos + Vector3(0, 1.2, 0), 40.0, 3.0, 0.0); pr.by = null
+		_law_steps(gm, pl, en, pr, cam, 0.06)
+		if q[2] == "all": ok = it.press()
+		_law_steps(gm, pl, en, pr, cam, 0.08); going.push_back([ok, (it as Whisper).turned.size() if it is Whisper else 0]); var were := _whose(gm, en, w) + [["skill", weakref(it)]]
+		if en.wings != null: were.push_back(["wings", weakref(en.wings)])
+		if en.wind != null: were.push_back(["ghost", weakref(en.wind.ghost)])
+		it = null; near = []; Store.save.law = Store.save0().law; gm.begin(1)
+		for f in 3: await get_tree().process_frame
+		var last := {}
+		for h: Array in were: if (h[1] as WeakRef).get_ref() != null: last[h[0]] = int(last.get(h[0], 0)) + 1
+		if not last.is_empty(): left["%s in %d %s" % q] = last
+		many.push_back(were.size())
+	check("a stage begun again in the middle of a skill stage 6 left you leaves nothing of it in memory (1.103.0's rule): not the skill, nor its turret or its walker's ghost, nor anybody whose shot was on its way to you or back to him", left.is_empty() and many.min() >= 5 and many[0] > 100 and going.all(func(g: Array) -> bool: return g[0]) and going.slice(3).all(func(g: Array) -> bool: return g[1] > 0), [left, many, going])
 
 func _law_rules() -> void:
 	Store.save = Store.save0(); Store.fix_save(); Store.settings.realmRace = "orc"
@@ -20396,13 +20423,13 @@ func _law_skills(gm: Game, pl: Player, en: Enemies, w: World, cam: Camera3D) -> 
 		var rc := DrawRec.new(); rc.size = Vector2(915, 412) if touch else Vector2(1280, 720); hm.look_mode = "touch" if touch else "lock"; H.since = since; hu.draw(rc); return Array(WhisperArt.LETTERS.split("")).filter(func(c: String) -> bool: return rc.texts.any(func(q): return q[0] == c and q[1] == WhisperArt.brush() and (q[3] as Color).a > 0.5)).size()
 	var said := [sees.call(false, H.since)]; H.press(); H.left = 3.3
 	for since: float in [0.05, 0.2, 0.7, 2.0]: said.append_array([sees.call(false, since), sees.call(true, since)])
-	hm.calm_ui = true; said.append_array([sees.call(false, 0.14)]); hm.calm_ui = false; H.since = 9.0; two.append_array(both.call())
+	hm.calm_ui = true; said.append_array([sees.call(false, 0.14)]); hm.calm_ui = false; H.since = 0.7; two.append_array(both.call()); H.since = 9.0; two.append_array(both.call())
 	for i in 40: hu.update(1.0 / 60.0)
 	hush.push_back(hu.hush_a); H._end(); two.append_array(both.call())
 	for i in 40: hu.update(1.0 / 60.0)
 	hush.push_back(hu.hush_a); H.cd = 0.0; Whisper.pick("all"); en.wings.press(); two.append_array(both.call()); en.wings.press(); Whisper.pick("ball")
-	check("...and the demon's two: the skill with which of its ways it has now and by which key, how long it has yet while the ball is up, then how long till it is back; the wings' switch as it stands; the four letters 關係逆轉 written over the view one after another as it is said and gone within two seconds (움직임 줄이기: all at once); on a phone the buttons say the rest",
-		two == ["악마의 속삭임 (방식 1) 준비 · Q!, 악마의 날개 켜짐 · B", "", "악마의 날개 켜짐 · B | 악마의 속삭임 4초", "", "악마의 속삭임 (방식 1) 40초, 악마의 날개 켜짐 · B", "", "악마의 속삭임 (방식 2) 준비 · Q!, 악마의 날개 꺼짐 · B", ""]
+	check("...and the demon's two: the skill with which of its ways it has now and by which key, how long it has yet while the ball is up, by the crosshair once the letters have left the place, then how long till it is back; the wings' switch as it stands; the four letters 關係逆轉 written over the view one after another as it is said and gone within two seconds (움직임 줄이기: all at once); on a phone the buttons say the rest",
+		two == ["악마의 속삭임 (방식 1) 준비 · Q!, 악마의 날개 켜짐 · B", "", "악마의 속삭임 (방식 1) 4초, 악마의 날개 켜짐 · B", "", "악마의 날개 켜짐 · B | 악마의 속삭임 4초", "", "악마의 속삭임 (방식 1) 40초, 악마의 날개 켜짐 · B", "", "악마의 속삭임 (방식 2) 준비 · Q!, 악마의 날개 꺼짐 · B", ""]
 		and hush == [1.0, 0.0] and said == [0, 0, 0, 2, 2, 4, 4, 0, 0, 4] and en.cry == null and en.wind == null, [two, hush, said])
 	# ---- a finger's: 투명, 포효, or 속삭임 and 날개, with everything else there may be
 	var M = load("res://scripts/main.gd"); var bad := []; var n_ := 0
@@ -20493,19 +20520,19 @@ func _law_fresh(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: Came
 	_qb_hush()
 	check("...and before the men with the light sabres (1-2) and the queen's dash (4-2, 1.102.0): they cut and she charges at where they last knew of you, eight metres off you, and nothing of it is yours; stood there still, it all is",
 		cuts["seen"] == [4, true, 4, int(Bees.QUEEN.dash_dmg), true, true] and cuts["aside"] == [4, false, 0, 0, false, false] and cuts["there"] == cuts["seen"], cuts)
-	# ---- where their heads turn: the old men's (and their pistols), the sabres', the zombies', the rhinos', the drones', the queen's; each as it is drawn
+	# ---- where their heads turn: the old men's (and their pistols), the sabres', the zombies', the rhinos', the lions', the drones', the queen's; each as it is drawn
 	var turned := {}
-	for c: Array in [[1, "gunner"], [5, "saber"], [2, "zombie"], [3, "rhino"], [4, "drone"], [14, "queen"]]:
+	for c: Array in [[1, "gunner"], [5, "saber"], [2, "zombie"], [3, "rhino"], [3, "lion"], [4, "drone"], [14, "queen"]]:
 		var row := []
 		for unseen_: bool in [false, true]:
 			_law_six(gm, pl, en, w, 1, true, 6.0); seed(52); gm.begin(int(c[0])); pl.held = false; pl.chute = false; pl.stun_t = 0.0; var e: Enemies.Foe = null
 			for q: Enemies.Foe in en.list.duplicate():
-				var it: bool = {"gunner": q.el is ElderArt.Rig, "saber": q.el is SaberArt.Rig, "zombie": q.zb != null and not q.boss, "rhino": q.type == "rhino", "drone": q.art is DroneArt.Rig, "queen": q.art is QueenArt.Rig}[str(c[1])]
+				var it: bool = {"gunner": q.el is ElderArt.Rig, "saber": q.el is SaberArt.Rig, "zombie": q.zb != null and not q.boss, "rhino": q.type == "rhino", "lion": q.art is LionArt.Rig, "drone": q.art is DroneArt.Rig, "queen": q.art is QueenArt.Rig}[str(c[1])]
 				if e == null and it and q.alive: e = q
 				else: en.vanish(q)
 			if e == null: row.push_back("none"); continue
 			pl.pos = Vector3(e.pos.x, e.pos.y if not e.fly else e.pos.y - 1.5, e.pos.z + 7.0); e.alert = true; e.awake = true; e.g.visible = true; e.caged = false; e.yaw = 0.0; e.lod = 9.0; e.dist = 7.0; e.lens = 1.0; e.g.position = e.pos; e.g.rotation.y = 0.0
-			if c[1] == "rhino": e.fury = true; e.bs = "seek"; e.charge_cd = 9.0
+			if c[1] in ["rhino", "lion"]: e.fury = true; e.bs = "seek"; e.charge_cd = 9.0
 			# (nobody's turn goes by: only what is drawn of him, as he stands; you a step to his left, then to his right)
 			if unseen_: en.wind.on = true; e.gone_at = pl.pos + Vector3(-6.0, 0.0, 0.0)
 			var looks := []
@@ -20519,7 +20546,7 @@ func _law_fresh(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: Came
 				looks.push_back(snappedf(_law_look(e), 0.01))
 			en.wind.on = false; row.append_array(looks)
 		turned[c[1]] = row
-	check("...no head, no eye and no pistol of theirs turns after you meanwhile, as they are drawn (the old men, the sabres, the zombies, the rhinos, the drones and the queen): from your one side to your other each of them turns with you, and with it on none does",
+	check("...no head, no eye and no pistol of theirs turns after you meanwhile, as they are drawn (the old men, the sabres, the zombies, the rhinos, the lions, the drones and the queen): from your one side to your other each of them turns with you, and with it on none does",
 		turned.values().all(func(q: Array) -> bool: return q.size() == 4 and q[1] is float and absf(q[1] - q[0]) > 0.3 and absf(q[3] - q[2]) < 0.06), turned)
 	Store.save.law.won = []; gm.begin(1)
 
@@ -20530,6 +20557,7 @@ func _law_look(e: Enemies.Foe) -> float:
 	if e.zb != null: return (e.zb as ZombieArt.Rig).look
 	if e.art is DroneArt.Rig: return (e.art as DroneArt.Rig).gaze.x
 	if e.art is QueenArt.Rig: return deg_to_rad((e.art as QueenArt.Rig).turn.x)
+	if e.art is LionArt.Rig: return (e.art as LionArt.Rig).look
 	return (e.art as RhinoArt.Rig).look
 
 ## ...and against 2-2's giant and the dead about him (1.102.0; its health is a thousand there, and its rules stage 2's)
@@ -20622,6 +20650,7 @@ func _law_huge(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: Camer
 ## 수도 있고"; Wings, Player._wing_want)
 func _law_wings(gm: Game, pl: Player, en: Enemies, w: World, cam: Camera3D) -> void:
 	Store.save = Store.save0(); Store.save.cleared = Array(Store.playable()); Store.fix_save(); Store.settings.god = false; Store.settings.realmMode = "solo"; Store.settings.toyMode = "sweep"; Store.settings.wings = true; var dt := 1.0 / 60.0; var AT := LAW_AT; Law.swear("orc")
+	pl.move_mul = 1.0; pl.ads_slow = 1.0; pl.slow_mul = 1.0; pl.carry_mul = 1.0   # (your own pace: not the last gun's of the checks before)
 	var have := []; var some := [1, 2, 21, 22, 3, 4, 15, 17]
 	for s: int in some: gm.begin(s); have.push_back(en.wings == null and not pl.wings)
 	Store.save.law.won = ["demon"]
@@ -20680,6 +20709,15 @@ func _law_wings(gm: Game, pl: Player, en: Enemies, w: World, cam: Camera3D) -> v
 		pl.in_up = false; pl.in_f = 0.0; pl.zero_g = false; pl.jet_on = false; roofs.push_back([snappedf(leap, 0.01), snappedf(head, 0.01)])
 	check("...up against the ship's ceilings, steered about on the wings, by the jetpack or without gravity, you stay in the ship: no step of yours is a leap, your head never over the ceiling (6 m in 4-1's corridor, 16 m in 4-3's control room)",
 		roofs.all(func(q): return q[0] < 0.4) and roofs.map(func(q): return q[1]) == [6.0, 6.0, 16.0, 16.0, 16.0], roofs)
+	# ---- 2-1: over the rail, out of the reach of those who hang at its edge. (They asked only that you were up there, however high)
+	gm.begin(21); var Z := en.horde; var M: Horde.Mob = Z.mobs[0]; var bites := [0]; var snaps := []; var bitten := en.on_bite
+	en.on_bite = func(_e) -> void: bites[0] += 1
+	for up: float in [0.0, 0.45, 1.1, 1.6, 8.0]:
+		bites[0] = 0; M.hx = 0.0; M.t = 0.0; M.d = 99.0; M.lunge = 0.0; M.e.attack_cd = 0.0; M.e.pos = Vector3(0.0, Horde.HANG_Y, -0.47); pl.pos = Vector3(0.0, Rampart.DECK + up, 1.0)
+		for i in 240: Z._hanging(M, dt)
+		snaps.push_back(bites[0])
+	en.on_bite = bitten
+	check("...one hanging at the edge of 2-1's wall snaps at you as you stand at the rail, hover there or jump (1.1 m), three times in four seconds; a metre and a half up on the wings its hands do not reach you", snaps == [3, 3, 3, 0, 0], snaps)
 	gm.feed = Callable(); Store.save.law.won = []; Store.settings.toyMode = "sweep"; gm.begin(1)
 
 ## 악마의 속삭임: 關係逆轉, what the demon's run leaves to use ((다음 버전), C-ㄷ-8; the owner's, to be chosen between: "하나는 악마가 5초간 360도 구를만들어
