@@ -22928,6 +22928,7 @@ func _pb_shows(S: Dictionary) -> void:
 			if r.row[PatrolArt.HOT] > 0.2: smoke[0] += 1
 			var own := r.body.global_transform.affine_inverse() * _pb_foot(r, 1)   # (the side kick's foot in the robot's own axes; and the trails' picture as the frame about to be drawn has it)
 			for k: float in [2.86, 3.02, 3.10, 3.20]: if t >= k and not sweep.has(k): sweep[k] = own.snappedf(0.01)
+			for k: float in [2.0, 2.05, 2.1]: if t >= k and not sweep.has(k): sweep[k] = snappedf((r.M[PatrolArt.THIGH] * PatrolArt.hip0[0]).distance_to(r.M[PatrolArt.FOOT] * PatrolArt.ankle0[0]) / (PatrolArt.L1 + PatrolArt.L2), 0.001)   # (how straight the leg that kicked first is on its way down)
 			fx._process(1.0 / 60.0)
 			for i in fx.trails.size():
 				var tr = fx.trails[i]; if tr.by != r or tr.fed != fx.now or not fx.tq.visible or fx.info[i].x < 2.0: continue
@@ -22941,6 +22942,7 @@ func _pb_shows(S: Dictionary) -> void:
 	check(PATROL + "the flying kick: the trail after the foot that leads, the great burst as it strikes with its two rings, then the ring that runs out over the floor and the dust as it comes down on three points (0.72 s), its eyes flaring up and steam off its neck as it stays down",
 		f[1] == [0] and when.call(f[0], "burst").size() == 1 and when.call(f[0], "burst")[0] > 0.2 and when.call(f[0], "burst")[0] < 0.47 and f[0].any(func(q: Array) -> bool: return q[0] == "ring" and q[1] == 2) and when.call(f[0], "land").size() == 1 and absf(when.call(f[0], "land")[0] - 0.73) < 0.03 and f[3] > 20 and f[4] > 1.8, f)
 	var sw: Dictionary = log_["combo feet"][0]; var gaps := [log_["combo feet"][1], log_["leap feet"][1]]
+	check(PATROL + "the leg of the front kick comes down straight, as on the film, its knee giving only as the foot lands (from hip to ankle %.1f, %.1f and %.1f%% of its length on the way)" % [sw[2.0] * 100.0, sw[2.05] * 100.0, sw[2.1] * 100.0], minf(sw[2.0], minf(sw[2.05], sw[2.1])) > 0.965, sw)
 	check(PATROL + "the side kick sweeps up as on the film, low over the floor and round to you, not knee first: its foot %.2f m up and %.2f m ahead 0.18 s before it lands, %.2f m up and %.2f m ahead as it does; and a strand begins at the foot as it is drawn that very frame, however fast (up to %.2f m a frame)" % [sw[3.02].y, sw[3.02].z, sw[3.20].y, sw[3.20].z, maxf(gaps[0][1], gaps[1][1])],
 		sw[2.86].z < 0.0 and sw[3.02].y < 0.55 and sw[3.02].z > 0.35 and sw[3.10].y < sw[3.20].y - 0.25 and sw[3.10].z > 0.60 and sw[3.20].y > 1.15 and sw[3.20].z > 0.85 and gaps.all(func(q: Array) -> bool: return q[2] > 15 and q[0] < 0.002 and q[1] > 0.06), [sw, gaps])
 	# ---- fewer of them as the quality goes down
