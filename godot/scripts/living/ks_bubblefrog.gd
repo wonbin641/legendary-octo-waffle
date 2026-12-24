@@ -736,7 +736,7 @@ static func _giants_step(t: ToyFoes, dt: float) -> void:
 		var out := float(g.hp) <= 0.0 or float(g.t) > 7.0 or float(g.d) > 34.0 or not e.alive or e.g == null or not is_instance_valid(e.g)
 		if not out and LivingShots._wall(p0, p1, r * 0.7): out = true
 		if not out and p != null and _touch(p, p1, r):
-			if LivingFoes.trap.is_empty() and p.hp > 0.0 and not p.held and not p.out and p.invuln <= 0.0 and not p.slip(p1):   # (slipped: it bursts beside you)
+			if LivingFoes.trap.is_empty() and p.hp > 0.0 and not p.held and not p.out and p.invuln <= 0.0 and not p.slip(p1) and not p.resists("거품"):   # (slipped, or 룬 갑주 on: it bursts beside you)
 				_catch(t, g); _giants.remove_at(i); _part_off(e); continue
 			out = true
 		if out: _pop_giant(t, g); _giants.remove_at(i); _part_off(e); continue

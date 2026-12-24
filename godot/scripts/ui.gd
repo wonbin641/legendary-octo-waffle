@@ -3041,10 +3041,11 @@ func _pick_mode(k: String) -> void:
 func _brief_gear() -> void:
 	if Store.realm(sel) != "":   # (stage 6: your people's own arms, not the layout; on your own too since 1.101.0)
 		var R: Dictionary = Races.R[Realm.picked_race()]
-		br_gear.text = "%s · %s · 룬 단검 · 연금술 폭탄\n좌클릭 공격 · 우클릭 특수 · Shift 이동기 · Q(또는 G) 폭탄 · V 단검 · F 튕겨내기 · X 비전 비기 · B 룬 제단(%s)" % [str(R.name), str(R.weapon), "준비 시간이나 우리 건물 곁" if sel == Store.ST_PLAIN else ("캠프와 탑 꼭대기의 제단 곁" if sel == Store.ST_ROAD else "준비 시간")]
+		var blade := "망치" if Realm.picked_race() == "dwarf" else "단검"   # (a dwarf's is his rune hammer, (다음 버전))
+		br_gear.text = "%s · %s · 룬 %s · 연금술 폭탄\n좌클릭 공격 · 우클릭 특수 · Shift 이동기 · Q(또는 G) 폭탄 · V %s · F 튕겨내기 · X 비전 비기 · B 룬 제단(%s)" % [str(R.name), str(R.weapon), blade, blade, "준비 시간이나 우리 건물 곁" if sel == Store.ST_PLAIN else ("캠프와 탑 꼭대기의 제단 곁" if sel == Store.ST_ROAD else "준비 시간")]
 		if sel == Store.ST_ROAD: br_gear.text = "%s 출전 · 나머지 세 종족은 인공지능 동료\n" % Races.josa(str(R.name), "으로") + br_gear.text.get_slice("\n", 1)
 		if (sel == Store.ST_ELF and Realm.picked() == "solo") or (sel == Store.ST_ALTAR and Realm.picked_altar() == "solo"):   # (on your own: no altar to cut runes at)
-			br_gear.text = "%s 출전 · %s · 전장에는 나 혼자\n좌클릭 공격 · 우클릭 특수 · Shift 이동기 · Q(또는 G) 폭탄 · V 단검 · F 튕겨내기 · X 비전 비기" % [Races.josa(str(R.name), "으로"), str(R.weapon)]
+			br_gear.text = "%s 출전 · %s · 전장에는 나 혼자\n좌클릭 공격 · 우클릭 특수 · Shift 이동기 · Q(또는 G) 폭탄 · V %s · F 튕겨내기 · X 비전 비기" % [Races.josa(str(R.name), "으로"), str(R.weapon), blade]
 		br_gear.add_theme_color_override("font_color", SODIUM); br_go.disabled = false; return
 	if Store.is_toy(sel):   # (first: the toy room's nine toy guns are not the layout, and its flamethrower is no gun of Weapons.LIST; 5-1's kitchen the same, sweep only)
 		var k := ToyMatch.picked() if ToyMatch.offered(sel) else "sweep"

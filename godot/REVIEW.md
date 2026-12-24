@@ -64,7 +64,7 @@
 10. **스테이지 5: 장난감 총 모델 2**: `laserart.gd`(레이저 포인터 라이플), `gatlingart.gd`(고무줄 개틀링건), `bottleart.gd`(병로켓 발사기), `torchart.gd`(장난감 화염방사기)
 11. **스테이지 5: 팀전과 싸울 때의 화면**: `match.gd`(팀전 뼈대), `toymode.gd`(모드의 바탕), `mode_rush.gd`, `mode_escort.gd`, `mode_freeze.gd`, `toyhud.gd`·`toykit.gd`(스테이지 5의 HUD와 그 조각)
 12. **스테이지 6: 네 종족의 팀전**: `realm.gd`(판의 진행), `realmmode.gd`(모드의 바탕), `races.gd`(네 종족의 수치), `realmkit.gd`(무기·Shift·룬 단검·연금 폭탄·궁극기), `realmai.gd`(나머지 아홉),
-    `realmlook.gd`(보이는 것), `realmhud.gd`, `law.gd`·`lawui.gd`·`racestage.gd`(스테이지 6의 법칙: 고른 종족 하나로 끝까지, 그 화면들과 보상; 1.101.0), `farscope.gd`·`farart.gd`·`farstage.gd`(엘프 보상 천리안 조준경: 배율과 사거리·렌즈 화면, 모델, 완주 화면의 그림; 1.101.0), `mode_lone.gd`(6-1과 6-B의 단독 모드), `mode_sanctum.gd`(성소 각인전), `mode_siege.gd`(비전 핵 공성전), `mode_plain.gd`(6-2 네 깃발 평원)
+    `realmlook.gd`(보이는 것), `realmhud.gd`, `law.gd`·`lawui.gd`·`racestage.gd`(스테이지 6의 법칙: 고른 종족 하나로 끝까지, 그 화면들과 보상; 1.101.0), `farscope.gd`·`farart.gd`·`farstage.gd`(엘프 보상 천리안 조준경: 배율과 사거리·렌즈 화면, 모델, 완주 화면의 그림; 1.101.0), `turretart.gd`·`runetower.gd`·`herotower.gd`(드워프의 거대 룬 포탑: 모델과 움직임, 설 자리와 막는 것, 드워프로 완주한 주인공이 스테이지 1~5에서 세우는 것; (다음 버전)), `mode_lone.gd`(6-1과 6-B의 단독 모드), `mode_sanctum.gd`(성소 각인전), `mode_siege.gd`(비전 핵 공성전), `mode_plain.gd`(6-2 네 깃발 평원)
 13. **스테이지 6: 종족의 모습과 6-1·6-2**: `raceart.gd`(네 종족의 모습), `folk.gd`(6-1에서 싸우는 엘프), `elfwood.gd`(6-1 은빛 경계림과 대마법사의 탑), `plain.gd`(6-2 네 깃발 평원)
 14. **스테이지 6: 악마의 땅 6-A·6-B**: `demonroad.gd`·`fiends.gd`·`mode_raid.gd`·`raidloot.gd`(6-A 타락한 마탑의 진격로, 그곳의 악마, 토벌전과 전리품), `caldera.gd`·`calderafield.gd`·`hellfolk.gd`(6-B 심연의 흑요석 제단,
     그곳의 팀전, 혼자 싸울 때의 악마), `mode_plain_caldera.gd`·`mode_sanctum_caldera.gd`·`mode_siege_caldera.gd`(칼데라판 모드)

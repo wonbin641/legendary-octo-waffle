@@ -15,6 +15,9 @@ var rigs := {}             # race -> its moving parts (RaceArt's: the crescents,
 var _rt := {}              # the moving parts' own clocks (a shot's pulse, the arrow laid again)
 var dagger: Node3D = null
 var daggers := {}          # race -> the rune dagger in its people's hand (RaceArt.dagger)
+var hammer := {}           # the dwarf's rune hammer in his left hand (RaceArt.hammer), and how long its stroke has been going ((다음 버전))
+var _ham_t := 9.0; var _ham_on := false
+var _gone: Array = []      # the giant turrets folding away or lying broken (TurretArt.Rig), until they are done
 var bombs_held := {}       # kind -> the bomb your left hand throws (RaceArt.bomb), made when first thrown
 var gauge: MeshInstance3D = null   # the furnace cannon's pressure gauge (its skin's: lava-lit while it loads)
 var orbit: Node3D = null      # the obsidian staff's shards, round its top above 80% heat (its skin's)
@@ -38,7 +41,7 @@ func clear() -> void:
 	if root != null and is_instance_valid(root): root.queue_free()
 	root = null
 	if view != null and is_instance_valid(view): view.queue_free()
-	view = null; models.clear(); shield_nodes.clear(); _ghosts.clear()
+	view = null; models.clear(); shield_nodes.clear(); _ghosts.clear(); _gone.clear(); hammer = {}
 
 func _unlit(key: String, col: Color, add := false) -> Material:
 	if not _mats.has(key):
@@ -75,6 +78,10 @@ func build(f: Realm.Fighter) -> void:
 		var wa: Vector3 = B.wing_at
 		b.wing_r = _bpart(b.upper, Vector3(wa.x, wa.y, wa.z), B.wing, m); b.wing_l = _bpart(b.upper, Vector3(-wa.x, wa.y, wa.z), B.wing_l, m)
 		b.tail = _bpart(b.upper, B.tail_at, B.tail, m)
+	if f.race == "dwarf":   # (his rune hammer: at his belt, and in his left fist while he strikes with it, (다음 버전))
+		var hm := RaceArt.built("hm_body", func(k: ArtKit) -> void: RaceArt.hammer_body(k), 0.62)
+		b.ham_belt = _mi(hm, m, b.upper); b.ham_belt.position = Vector3(-0.275, -0.27, -0.03); b.ham_belt.rotation = Vector3(0.12, 0.0, 0.1)
+		b.ham = _mi(hm, m, b.arm_l); b.ham.transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.UP, PI), Vector3(0, -0.41, 0.02)); b.ham.scale = Vector3.ONE * 1.12; b.ham.visible = false
 	var bar := HpBar.new(HpBar.OURS if f.team == "us" else Enemies.BAR_RED, true); _root().add_child(bar)   # (ours blue, theirs red; the thin white bar over it his shield)
 	b.bar = bar
 	f.body = b
@@ -115,7 +122,11 @@ func _place(f: Realm.Fighter, dt: float) -> void:
 		"demon":
 			ar = -1.25 - pitch * 0.6; al = -1.5 if f.beam_on else -0.4
 			if f.seal_t > 0.0: ar = -0.5
-	if f.dag_t > float(Races.DAGGER.cd) - 0.22: al = -1.9
+	if b.has("ham"):   # (the hammer: up over his shoulder, down on what is before him)
+		var since := float(Races.DAGGER.cd) - f.dag_t; var strikes := f.dag_t > 0.0 and since < HAM_T
+		(b.ham as Node3D).visible = strikes; (b.ham_belt as Node3D).visible = not strikes
+		if strikes: al = lerpf(-2.9, -1.05, smoothstep(0.0, HAM_HIT, since)) if since < HAM_HIT else lerpf(-1.05, -1.3, clampf((since - HAM_HIT) / 0.2, 0.0, 1.0))
+	elif f.dag_t > float(Races.DAGGER.cd) - 0.22: al = -1.9
 	if f.parry_t > 0.0: al = -2.1
 	if f.stun_t > 0.05: ar = -0.3; al = -0.3
 	(b.arm_r as Node3D).rotation.x = ar; (b.arm_l as Node3D).rotation.x = al
@@ -171,6 +182,26 @@ func _view() -> void:
 	for r: String in Races.ORDER:   # the rune dagger, in each people's own left hand
 		var dg: Dictionary = RaceArt.dagger(r); view.add_child(dg.root); (dg.root as Node3D).visible = false; daggers[r] = dg
 	dagger = (daggers.elf as Dictionary).root
+	hammer = RaceArt.hammer(); view.add_child(hammer.root); (hammer.root as Node3D).visible = false
+
+## the hammer's stroke in your left hand ((다음 버전)): from over your shoulder down onto what is before you, a jolt as it lands,
+## and away down out of sight. Seconds from the key; it strikes at HAM_HIT (its sound's own knock is there too). Each: when,
+## your fist, its turn. right: the same stroke in the right hand (the 주인공's, Main._pose_gun)
+const HAM_T := 0.44; const HAM_HIT := 0.09
+const HAM_KEYS := [
+	[0.0, Vector3(-0.16, 0.0, -0.3), Vector3(0.75, 0.0, 0.18)],
+	[0.03, Vector3(-0.14, 0.03, -0.32), Vector3(0.45, 0.0, 0.12)],
+	[0.09, Vector3(-0.085, -0.155, -0.43), Vector3(-1.12, 0.05, -0.02)],
+	[0.125, Vector3(-0.09, -0.135, -0.405), Vector3(-0.86, 0.05, 0.0)],
+	[0.19, Vector3(-0.095, -0.15, -0.415), Vector3(-0.98, 0.06, 0.02)],
+	[0.44, Vector3(-0.24, -0.46, -0.3), Vector3(-0.35, 0.1, 0.25)]]
+static func hammer_pose(t: float, right := false) -> Array:
+	var i := 0
+	while i < HAM_KEYS.size() - 2 and t > float(HAM_KEYS[i + 1][0]): i += 1
+	var a: Array = HAM_KEYS[i]; var b: Array = HAM_KEYS[i + 1]; var u := clampf((t - float(a[0])) / (float(b[0]) - float(a[0])), 0.0, 1.0)
+	u = u * u if i == 1 else smoothstep(0.0, 1.0, u)   # (faster and faster down, until it lands)
+	var p := (a[1] as Vector3).lerp(b[1], u); var r := (a[2] as Vector3).lerp(b[2], u)
+	return [p * Vector3(-1, 1, 1), r * Vector3(1, -1, -1)] if right else [p, r]
 
 func _hands(dt: float) -> void:
 	_view()
@@ -180,7 +211,7 @@ func _hands(dt: float) -> void:
 	for r: String in models: (models[r] as Node3D).visible = on and r == f.race
 	kick = maxf(0.0, kick - dt * 6.0)
 	if swing_t > 0.0 and rm.stop_t <= 0.0: swing_t = maxf(0.0, swing_t - dt)
-	if not on: dagger.visible = false; charm.visible = false; return
+	if not on: dagger.visible = false; charm.visible = false; (hammer.root as Node3D).visible = false; return
 	var n: Node3D = models[f.race]; var t := rm.clock
 	var mv := clampf(rm.player.speed_xz / 5.0, 0.0, 1.3) * (1.0 if rm.player.grounded else 0.2)
 	var bob := -absf(cos(rm.player.step_phase)) * 0.012 * mv
@@ -205,7 +236,10 @@ func _hands(dt: float) -> void:
 	# the dagger in your left hand: a cut across, reversed; or the parry, its flat set before you and the rune hexagon out
 	for r: String in daggers: if r != f.race: ((daggers[r] as Dictionary).root as Node3D).visible = false
 	var dg: Dictionary = daggers[f.race]; dagger = dg.root
-	var cut := f.dag_t > float(Races.DAGGER.cd) - 0.25
+	_ham_t += dt; _ham_on = f.race == "dwarf" and _ham_t < HAM_T and f.parry_t <= 0.0   # (a dwarf strikes with his hammer; his parry is the dagger's still)
+	var hn: Node3D = hammer.root; hn.visible = _ham_on
+	if _ham_on: var hp := hammer_pose(_ham_t); hn.position = hp[0]; hn.rotation = hp[1]; hn.position.x *= lerpf(0.75, 1.0, hip); RaceArt.hammer_arm(hammer, hn.transform)
+	var cut := f.race != "dwarf" and f.dag_t > float(Races.DAGGER.cd) - 0.25
 	dagger.visible = cut or f.parry_t > 0.0
 	var shield: Node3D = dg.shield; shield.visible = false
 	if cut:
@@ -226,7 +260,7 @@ func _hands(dt: float) -> void:
 		bn.visible = u < 0.7; bn.position = Vector3(-0.2, -0.26, -0.3).lerp(Vector3(-0.06, -0.02, -0.62), u) + Vector3(0, sin(u * PI) * 0.08, 0); bn.rotation = Vector3(u * 6.0, u * 3.0, 0)
 	_bombs_turn(dt)
 	# your left hand off the weapon while it holds the dagger or throws
-	var rig: Dictionary = rigs.get(f.race, {}); var busy := dagger.visible or thrown
+	var rig: Dictionary = rigs.get(f.race, {}); var busy := dagger.visible or thrown or _ham_on
 	if rig.has("lhand") and f.race != "demon": (rig.lhand as Node3D).visible = not busy
 	if f.race == "orc": (rig.axe as Node3D).visible = not busy; (rig.chain as Node3D).visible = not busy
 
@@ -457,10 +491,15 @@ func shot(s: Dictionary) -> Dictionary:
 	elif s.kind == "axe" and not s.has("size"):   # (the chain axe, spinning out)
 		m = Node3D.new(); _root().add_child(m)
 		var ax := MeshInstance3D.new(); ax.mesh = RaceArt.built("or_axe", func(k: ArtKit) -> void: RaceArt.axe_body(k, RaceArt.pal("orc"))); ax.material_override = _axe_mat(); ax.position = Vector3(0, -0.18, 0); ax.scale = Vector3.ONE * 1.5; m.add_child(ax)
+	elif s.has("tower"):   # (a giant turret's missile, (다음 버전): its own, out of the mouth whose turn it is)
+		m = TurretArt.shell(); _root().add_child(m); m.scale = Vector3.ONE * float((s.tower as Dictionary).get("k", 1.0))
+		var tr: TurretArt.Rig = (s.tower as Dictionary).get("rig")
+		if tr != null: s.vis = tr.fire() - (s.pos as Vector3); s.vis_t = 0.3
 	else: m = _mi(_box("shot_" + str(s.kind), size), _unlit("shot_" + key, col, s.kind != "axe" and s.kind != "flask" and s.kind != "gren"))
 	m.position = s.pos; s.node = m; s.age = 0.0
 	var by: Realm.Fighter = s.by
-	if by != null and by.me and s.kind != "wave": s.vis = view_muzzle(by) - (s.pos as Vector3)   # (yours: drawn from your weapon's mouth, closing on the line you aim along)
+	if s.has("tower"): pass
+	elif by != null and by.me and s.kind != "wave": s.vis = view_muzzle(by) - (s.pos as Vector3)   # (yours: drawn from your weapon's mouth, closing on the line you aim along)
 	return s
 
 var _axe_m: ShaderMaterial = null
@@ -469,7 +508,9 @@ func _axe_mat() -> ShaderMaterial:
 	return _axe_m
 
 func shot_gone(s: Dictionary) -> void:
-	if s.has("node") and is_instance_valid(s.node): (s.node as Node).queue_free()
+	if s.has("node") and is_instance_valid(s.node):
+		if s.has("tower") and float(s.life) > 0.0: TurretArt.burst(rm.fx, (s.node as Node3D).position, float((s.tower as Dictionary).get("k", 1.0)))
+		(s.node as Node).queue_free()
 	s.erase("node")
 
 func shot_turned(_s: Dictionary) -> void: pass
@@ -479,9 +520,11 @@ func _shots(_dt: float) -> void:
 		if not s.has("node") or not is_instance_valid(s.node): continue
 		var n: Node3D = s.node; var p: Vector3 = s.pos; var v: Vector3 = s.vel
 		s.age = float(s.get("age", 0.0)) + _dt
-		n.position = p + (s.vis as Vector3) * maxf(0.0, 1.0 - float(s.age) / 0.14) if s.has("vis") else p
+		var seen := p + (s.vis as Vector3) * maxf(0.0, 1.0 - float(s.age) / float(s.get("vis_t", 0.14))) if s.has("vis") else p
+		n.position = seen
 		if v.length() > 0.1 and absf(v.normalized().y) < 0.99: n.look_at(p + v, Vector3.UP)
 		if s.kind == "axe": n.rotate_object_local(Vector3.RIGHT, rm.clock * 18.0)
+		if s.has("tower"): TurretArt.trail(rm.fx, seen, v); continue
 		if rm.fx != null and randf() < 0.5:
 			match s.kind:
 				"big": rm.fx.glow(p, Vector3.ZERO, 0.25, 0.12, 0.02, Color(0.7, 0.55, 1.0, 0.7))
@@ -579,21 +622,52 @@ func thing(th: Dictionary) -> Dictionary:
 	if rm.en == null or th.has("node"): return th
 	var en := rm.en
 	match th.kind:
-		"turret":
-			var g := Node3D.new(); _root().add_child(g); g.position = th.pos
-			en._part(g, Vector3.ZERO, "rm_turret", [[1.2, 0.25, 1.2, 0, 0.125, 0, "8a6a2a"], [0.7, 0.9, 0.7, 0, 0.7, 0, "b07a2e"], [0.9, 0.12, 0.9, 0, 1.2, 0, "d6a43a"], [0.22, 0.22, 0.9, 0, 1.42, 0.3, "6a7280"], [0.34, 0.34, 0.34, 0, 1.42, 0, "8ff7ea"]])
-			th.node = g
+		"turret":   # (the giant one, (다음 버전): TurretArt's, its health over it)
+			var rig := TurretArt.make(str(th.team), float(th.get("k", 1.0)), rm.fx); _root().add_child(rig.root); rig.place(th.pos, float(th.get("yaw", 0.0)))
+			th.rig = rig; th.node = rig.root
+			var bar := HpBar.new(HpBar.OURS if th.team == "us" else Enemies.BAR_RED); bar.base = 1.7; bar.position = (th.pos as Vector3) + Vector3(0, float(th.h) + 0.4, 0); _root().add_child(bar); th.bar = bar
 		"trap": pass   # (the mode draws its circle)
 	return th
 
 func thing_gone(th: Dictionary) -> void:
 	if th.get("keep", false): return
+	if th.has("bar") and is_instance_valid(th.bar): (th.bar as Node).queue_free()
+	th.erase("bar")
+	if th.has("rig"):   # (a giant turret: folded away when its time is up, blown apart when they broke it)
+		var rig: TurretArt.Rig = th.rig
+		if is_instance_valid(rig.root):
+			if th.get("over", false): rig.fold()
+			else: rig.ruin()
+			_gone.push_back(rig); Snd.play("tw_fold" if th.get("over", false) else "tw_fall", 0.8, th.pos)
+			if not th.get("over", false) and rm.player != null and rm.player.pos.distance_to(th.pos) < 16.0: rm.player.shake = maxf(rm.player.shake, 0.4)
+		th.erase("rig"); th.erase("node"); return
 	if th.has("node") and is_instance_valid(th.node):
 		if rm.fx != null: rm.fx.chunks((th.pos as Vector3) + Vector3(0, 0.8, 0), 8, 0.14, "metal"); rm.fx.puff((th.pos as Vector3) + Vector3(0, 1.0, 0), 6, 0.9, 0.6)
 		(th.node as Node).queue_free()
 	th.erase("node")
 
+## the giant turrets each frame: turned to what they shoot at, their lights by their health, the bar over them once hurt
+func _turrets(dt: float) -> void:
+	for th: Dictionary in rm.kit.things:
+		if not th.has("rig") or not is_instance_valid((th.rig as TurretArt.Rig).root): continue
+		var rig: TurretArt.Rig = th.rig; var h := float(th.hp) / float(th.max)
+		rig.state(h)
+		if th.get("aim") != null: rig.aim(th.aim)
+		rig.update(dt)
+		var bar: HpBar = th.bar; bar.visible = h < 0.999; bar.set_frac(h)
+	for i in range(_gone.size() - 1, -1, -1):
+		var rig: TurretArt.Rig = _gone[i]
+		if not is_instance_valid(rig.root): _gone.remove_at(i); continue
+		rig.update(dt)
+		if rig.done: _gone.remove_at(i)
+
+## a stroke of the hammer on it: sparks off the plate it struck, runes of light running up it, and the number it got back
+func mended(th: Dictionary, at: Vector3, back: float) -> void:
+	if th.has("rig") and back > 0.0: (th.rig as TurretArt.Rig).mended()
+	TurretArt.mend(rm.fx, th.pos, float(th.get("k", 1.0)), at, back)
+
 func thing_hit(th: Dictionary, elem: String, at: Vector3) -> void:
+	if th.has("rig"): (th.rig as TurretArt.Rig).struck(at)
 	if rm.fx == null: return
 	var c: Color = ELEM_COL[elem]
 	if float(th.get("shield", 0.0)) > 0.0:
@@ -690,6 +764,7 @@ func steam(at: Vector3, r: float, by: Realm.Fighter = null) -> void:
 	if furnace: rm.fx.sparks(at + Vector3(0, 0.4, 0), 8, [1.0, 0.55, 0.15], 3.5)
 
 func swing(f: Realm.Fighter, kind: String, i: int) -> void:
+	if f.me and kind == "hammer": _ham_t = 0.0
 	if f.me: swing_kind = kind; swing_i = i; swing_len = 0.32; swing_t = 0.32
 
 ## the eclipse core's overload starting (on) or ending: a dark burst of fire about the staff; yours, a red edge on the view
@@ -863,7 +938,7 @@ func update(dt: float) -> void:
 	for f: Realm.Fighter in rm.all:
 		if f.me: _mine(f, dt)
 		elif not rm.mode.place(f, dt): _place(f, dt)   # (6-A's demons: the mode draws its own)
-	_shots(dt); _fields(dt); _hands(dt)
+	_shots(dt); _fields(dt); _hands(dt); _turrets(dt)
 	for i in range(_ghosts.size() - 1, -1, -1):
 		var q: Dictionary = _ghosts[i]; q.t = float(q.t) - dt
 		if not is_instance_valid(q.n): _ghosts.remove_at(i); continue

@@ -74,7 +74,7 @@ var _low := 0.0                # fallen: how far the view has come down, and how
 var _dip := 0.0; var _swing := 0.0; var _lie_way := 0.0   # (...how far round it has gone to where there is room for it, and where that is)
 var _pull := 0.0               # how much nearer the chest than its place the weapon is held, for both hands to reach it (her arms are shorter than his; looking steeply up; a long toy)
 const PULL := 0.2
-const OFF_IT := ["carry", "throw", "syringe", "arm", "ruler"]   # what a hand may hold that is not the weapon
+const OFF_IT := ["carry", "throw", "syringe", "arm", "ruler", "hammer"]   # what a hand may hold that is not the weapon
 var _held := Transform3D(); var _holding := false   # fallen: the weapon as it lies in the hand
 var _tight := false; var _tight_t := 0.0   # no room behind you (_cramped), and how long it has been the other way
 var _left := false             # a scene was played since the fight (the helicopter out: nobody stands there after it)
@@ -97,7 +97,7 @@ func setup(main) -> void:
 		var g: Node3D = all[id]
 		for nm: String in ["rhand", "rindex", "rthumb", "rarm", "lhand", "lforearm", "pinch"]:
 			if g.has_node(nm): _rest[id + "/" + nm] = (g.get_node(nm) as Node3D).transform; _note(g.get_node(nm))
-	for nm: String in ["hand", "arm"]: _note(m.ruler.get_node(nm))
+	for nm: String in ["hand", "arm"]: _note(m.ruler.get_node(nm)); _note((m.hammer.root as Node3D).get_node(nm))
 	for kd: String in m.throw_models:
 		for nm: String in ["hold", "open", "arm"]: _note((m.throw_models[kd] as Node3D).get_node(nm))
 	_note(m.needle_arm)
@@ -365,6 +365,8 @@ func grips() -> Array:
 				if out[0] == null: out[0] = _toy_left(T, id, rl)
 	if m.ruler.visible:   # stage 5's jab: the ruler in your fist
 		var R: Transform3D = m.ruler.global_transform; var w: Array = _way_of("r", R.basis); out[1] = [R * Vector3(-0.004, 0.012, -0.003), w[0], w[1], "ruler"]
+	if (m.hammer.root as Node3D).visible:   # the rune hammer before your giant turret ((다음 버전)): its haft in your fist
+		var Hm: Transform3D = (m.hammer.root as Node3D).global_transform; var wh: Array = _way_of("r", Hm.basis); out[1] = [Hm * Vector3(-0.002, 0.0, 0.0), wh[0], wh[1], "hammer"]
 	for kd: String in m.throw_models:
 		var t: Node3D = m.throw_models[kd]
 		if not t.visible: continue

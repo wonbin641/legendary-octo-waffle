@@ -266,13 +266,14 @@ static func pal(race: String, skinned := false) -> Dictionary:
 ## a hand closed round a grip whose axis is the frame's y (the grip `r` round, at the origin): the back of the hand to +x,
 ## the fingers round the front (-z) and over to -x, the thumb round the back (+z). side -1: a left hand (mirrored).
 ## look: "glove" (the elf's), "gaunt" (the dwarf's bronze), "orc", "demon"; P: its colours; arm: the way the forearm goes
+## (arm ZERO: the fist alone, no forearm, (다음 버전): its forearm is a piece of its own, forearm(), turned as the wrist is)
 static func hand(k: ArtKit, P: Dictionary, r: float, side: float, look: String, arm := Vector3(0.25, -0.35, 1.0), open := 0.0) -> void:
-	var fat := 1.0; var c1: Color; var c2: Color; var skin_pat := ArtKit.LEATHER; var m1 := 0.0; var r1 := 0.75
+	var fat: float = HAND_FAT[look]; var c1: Color; var c2: Color; var skin_pat := ArtKit.LEATHER; var m1 := 0.0; var r1 := 0.75
 	match look:
 		"glove": c1 = P.glove; c2 = P.glove2
-		"gaunt": c1 = P.gaunt; c2 = P.gaunt2; m1 = 1.0; r1 = 0.4; skin_pat = ArtKit.WORN; fat = 1.15
-		"orc": c1 = P.skin; c2 = P.skin2; skin_pat = ArtKit.SKIN; r1 = 0.62; fat = 1.3
-		"demon": c1 = P.skin; c2 = P.skin2; skin_pat = ArtKit.SKIN; r1 = 0.5; fat = 1.0
+		"gaunt": c1 = P.gaunt; c2 = P.gaunt2; m1 = 1.0; r1 = 0.4; skin_pat = ArtKit.WORN
+		"orc": c1 = P.skin; c2 = P.skin2; skin_pat = ArtKit.SKIN; r1 = 0.62
+		"demon": c1 = P.skin; c2 = P.skin2; skin_pat = ArtKit.SKIN; r1 = 0.5
 	k.push(Transform3D(Basis.from_scale(Vector3(side, 1.0, 1.0)), Vector3.ZERO))
 	# the fingers: index on top, little finger below, each in three bones round the grip
 	var lens := [[0.042, 0.026, 0.021], [0.046, 0.029, 0.022], [0.043, 0.027, 0.021], [0.034, 0.021, 0.018]]
@@ -317,8 +318,20 @@ static func hand(k: ArtKit, P: Dictionary, r: float, side: float, look: String, 
 	if look == "demon":
 		var tt: Vector3 = tpath[tpath.size() - 1]; var dd: Vector3 = (tpath[tpath.size() - 1] - tpath[tpath.size() - 2]).normalized()
 		k.paint(P.claw, 0.3, 0.15); k.tube(PackedVector3Array([tt, tt + dd * 0.016]), PackedFloat32Array([0.005, 0.0006]), 6)
-	# the wrist and the forearm, going off out of sight
-	var w0 := Vector3(r + 0.016 * fat, -0.032, 0.03); var ad := arm.normalized()
+	if arm != Vector3.ZERO: forearm(k, P, look, wrist(r, look), arm)
+	k.pop()
+
+const HAND_FAT := {"glove": 1.0, "gaunt": 1.15, "orc": 1.3, "demon": 1.0}
+## where a hand's wrist is, its grip `r` round (a right hand's; a left one's the other way across)
+static func wrist(r: float, look: String) -> Vector3: return Vector3(r + 0.016 * float(HAND_FAT[look]), -0.032, 0.03)
+## the wrist and the forearm, going off out of sight: from w0 along `arm`, in its people's own sleeve
+static func forearm(k: ArtKit, P: Dictionary, look: String, w0: Vector3, arm: Vector3) -> void:
+	var fat: float = HAND_FAT[look]; var ad := arm.normalized(); var c1: Color; var skin_pat := ArtKit.LEATHER; var m1 := 0.0; var r1 := 0.75
+	match look:
+		"glove": c1 = P.glove
+		"gaunt": c1 = P.gaunt; m1 = 1.0; r1 = 0.4; skin_pat = ArtKit.WORN
+		"orc": c1 = P.skin; skin_pat = ArtKit.SKIN; r1 = 0.62
+		"demon": c1 = P.skin; skin_pat = ArtKit.SKIN; r1 = 0.5
 	var apath := PackedVector3Array([w0, w0 + ad * 0.06, w0 + ad * 0.16, w0 + ad * 0.34])
 	var ar := PackedFloat32Array([0.024 * fat, 0.027 * fat, 0.032 * fat, 0.036 * fat])
 	k.paint(c1, m1, r1, skin_pat); k.tube(apath, ar, 10)
@@ -342,7 +355,6 @@ static func hand(k: ArtKit, P: Dictionary, r: float, side: float, look: String, 
 			for j in 3:
 				var o := Vector3(cos(j * 1.6 + 0.8), sin(j * 1.6 + 0.8), 0) * 0.033
 				k.toward(w0 + ad * (0.1 + j * 0.04), ad); k.tube(PackedVector3Array([o, o * 1.8 + Vector3(0, 0, 0.02)]), PackedFloat32Array([0.007, 0.0008]), 6); k.pop()
-	k.pop()
 
 # ---------------- helpers for the weapons ----------------
 ## an outline drawn side-on (each point (z, y): z back toward you, y up) made a slab `t` thick across x
@@ -935,6 +947,59 @@ static func dagger(race: String) -> Dictionary:
 		var ring2 := ArtKit.circle(6, 0.07, PI / 6.0); ring2.push_back(ring2[0]); k.relief(ring2, 0.0025, 0.0))
 	edge.material_override = hm.material_override; edge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; sh.add_child(edge)
 	return {"root": root, "mat": m, "shield": sh, "shield_mat": hm.material_override}
+
+## the dwarf's rune hammer ((다음 버전), C-ㄷ-4, the owner's): what mends his giant turret, and strikes as the dagger does. A
+## square iron head bound in bronze, an eight-sided striking face at either end, runes glowing amber down its sides, set on
+## an ash haft with iron straps, its grip wound in leather, a brass knob at its foot. Its frame: your fist's (its middle at 0),
+## the haft up (+y), the face that strikes forward (-z)
+const HAM_Y := 0.27                # how far up from the fist its head's middle is
+static func hammer_body(k: ArtKit) -> void:
+	var P := pal("dwarf")
+	# the haft: ash, a little oval, thicker into the head; its end wedged through the top
+	k.paint(P.wood, 0.0, 0.55, ArtKit.WOOD)
+	k.sweep(PackedVector3Array([Vector3(0, -0.13, 0), Vector3(0, -0.02, 0), Vector3(0, 0.1, 0), Vector3(0, HAM_Y + 0.052, 0)]), ArtKit.circle(k.sides(10), 0.0135), [Vector2(1.05, 1.2), Vector2(0.95, 1.1), Vector2(0.95, 1.15), Vector2(1.15, 1.45)], Vector3(0, 0, 1))
+	k.paint(P.leather, 0.0, 0.8, ArtKit.LEATHER)   # (the grip: leather wound round it)
+	for i in 9: k.at(Vector3(0, -0.055 + i * 0.0145, 0), Vector3(0.16, 0, 0.05)); k.torus(0.0145, 0.0052, 12, 5); k.pop()
+	k.paint(P.brass, 1.0, 0.26, ArtKit.WORN); k.at(Vector3(0, -0.145, 0)); k.lathe(PackedVector2Array([Vector2(0.0, -0.022), Vector2(0.012, -0.019), Vector2(0.02, -0.006), Vector2(0.019, 0.006), Vector2(0.0155, 0.016), Vector2(0.017, 0.022), Vector2(0.0, 0.024)]), 12); k.pop()
+	# the head: an iron block, bronze bands round it, a stepped neck to each striking face
+	k.at(Vector3(0, HAM_Y, 0))
+	k.paint(P.iron, 0.9, 0.46, ArtKit.IRON); k.rbox(Vector3(0.086, 0.088, 0.112), Vector3.ZERO, 0.009, 2)
+	for sz: float in [1.0, -1.0]:
+		k.push(Transform3D(Basis(Vector3.UP, 0.0 if sz < 0.0 else PI), Vector3.ZERO)); k.push(Transform3D(Basis(Vector3.RIGHT, -PI / 2.0), Vector3.ZERO))   # (up: out along this end)
+		k.paint(P.bronze, 1.0, 0.33, ArtKit.WORN); k.lathe(PackedVector2Array([Vector2(0.056, 0.05), Vector2(0.056, 0.066), Vector2(0.044, 0.072)]), 8, PI / 8.0, PI / 8.0 + TAU, false)
+		k.paint(P.iron2, 0.9, 0.42, ArtKit.IRON); k.lathe(PackedVector2Array([Vector2(0.041, 0.07), Vector2(0.041, 0.082), Vector2(0.052, 0.094), Vector2(0.055, 0.1), Vector2(0.055, 0.122)]), 8, PI / 8.0, PI / 8.0 + TAU, false)
+		k.paint(P.edge if P.has("edge") else Color("8d9197"), 1.0, 0.24, ArtKit.WORN); k.lathe(PackedVector2Array([Vector2(0.055, 0.122), Vector2(0.049, 0.129), Vector2(0.0, 0.1305)]), 8, PI / 8.0, PI / 8.0 + TAU, false)   # (the face, bright with use)
+		k.pop(); k.pop()
+		k.paint(P.bronze, 1.0, 0.32, ArtKit.WORN); k.rbox(Vector3(0.094, 0.096, 0.012), Vector3(0, 0, sz * 0.044), 0.003, 1)
+	k.paint(P.brass, 1.0, 0.28, ArtKit.WORN); k.rbox(Vector3(0.04, 0.01, 0.05), Vector3(0, 0.049, 0), 0.003, 1); k.rbox(Vector3(0.036, 0.018, 0.046), Vector3(0, -0.05, 0), 0.004, 1)
+	for sx: float in [1.0, -1.0]:   # its sides: a sunk plate, the runes in it, a rivet at each corner
+		k.paint(P.iron2, 0.8, 0.6, ArtKit.IRON); k.rbox(Vector3(0.004, 0.056, 0.066), Vector3(sx * 0.043, 0, 0), 0.0015, 1)
+		k.paint(P.glow, 0.0, 0.4, ArtKit.PLAIN, 5, 1.0); k.toward(Vector3(sx * 0.0456, 0.0, 0.0), Vector3(-sx, 0, 0)); k.rune(141 if sx > 0.0 else 147, 0.042, 0.0055, 0.0); k.pop()
+		k.paint(P.brass, 1.0, 0.3, ArtKit.WORN)
+		for q: Vector2 in [Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1)]: k.dome(Vector3(sx * 0.045, q.y * 0.022, q.x * 0.028), Vector3(sx, 0, 0), 0.0036)
+		k.paint(P.iron2, 0.9, 0.45, ArtKit.IRON); k.rbox(Vector3(0.0035, 0.1, 0.017), Vector3(sx * 0.0165, -0.094, 0), 0.0012, 1)   # (a strap down the haft)
+		k.paint(P.brass, 1.0, 0.3, ArtKit.WORN)
+		for y: float in [-0.075, -0.125]: k.dome(Vector3(sx * 0.018, y, 0), Vector3(sx, 0, 0), 0.0034)
+	k.pop()
+
+## it in a fist: the dwarf's left (his gauntlet round it), or with `hero` the 주인공's right, in their own glove and sleeve (what
+## stage 6 finished as the dwarf leaves them: Guns.melee_start). The forearm goes off to the elbow however the wrist is turned
+## (hammer_arm, each frame of a stroke; at: where the fist is, as you see it)
+static func hammer(hero := false) -> Dictionary:
+	var P := pal("dwarf"); var m := mat(true, {5: [Color(P.glow), 2.2]}); var root := Node3D.new(); root.name = "Hammer"
+	piece(root, "hm_view", func(k: ArtKit) -> void: hammer_body(k), m)
+	if hero:
+		var G := {"glove": CapArt.C_GLOVE, "glove2": CapArt.C_GLOVE.lightened(0.08)}
+		piece(root, "hm_hand_r", func(k: ArtKit) -> void: hand(k, G, 0.0165, 1.0, "glove", Vector3.ZERO), m, Vector3.ZERO, "hand")
+		return {"root": root, "mat": m, "arm": piece(root, "hm_arm_r", func(k: ArtKit) -> void: RulerArt.forearm(k), WaterArt.mat(), wrist(0.0165, "glove"), "arm"), "elbow": ELBOW_L * Vector3(-1, 1, 1)}
+	piece(root, "hm_hand", func(k: ArtKit) -> void: hand(k, P, 0.0165, -1.0, "gaunt", Vector3.ZERO), m)
+	var w := wrist(0.0165, "gaunt"); w.x = -w.x
+	var arm := piece(root, "hm_arm", func(k: ArtKit) -> void: forearm(k, P, "gaunt", Vector3.ZERO, Vector3.FORWARD), m, w)
+	return {"root": root, "mat": m, "arm": arm, "elbow": ELBOW_L}
+const ELBOW_L := Vector3(-0.4, -0.52, 0.02)   # where your left elbow is, as you see it
+static func hammer_arm(rig: Dictionary, at: Transform3D) -> void:
+	var arm: Node3D = rig.arm; var d := at.basis.orthonormalized().inverse() * ((rig.elbow as Vector3) - at * arm.position).normalized()
+	arm.basis = Basis.looking_at(d, Vector3.UP if absf(d.y) < 0.95 else Vector3.RIGHT)
 
 ## an alchemy bomb, to hold or to throw: "oil" (a round amber flask, black oil sloshing in it, a lit wick in its neck),
 ## "gravity" (three bronze gyroscope rings round a small violet black hole), "smoke" (a hexagonal crystal capsule of

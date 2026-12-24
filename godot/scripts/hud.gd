@@ -44,7 +44,7 @@ func reset() -> void:
 	feed.clear(); pops.clear(); hit_t = 0.0; hurt_t = 0.0; hint_t = 0.0; banner_t = 0.0; banner_a = 0.0; ghost = 1.0; toy.reset(); heal_t = 0.0; _hp_f = 1.0
 	banner_quit = false; banner_out = 0.35; seg_n = 0; seg_t = 0.0
 	for A in arcs: A[0] = 0.0
-	slip_t = 0.0
+	slip_t = 0.0; resist_t = 0.0; ward_hit_t = 0.0; ward_up_t = 0.0
 
 # ---------------- what the game tells it ----------------
 func hurt(dmg: float, from) -> void:
@@ -67,6 +67,43 @@ func _slipped(ci, c: Vector2, pl: Player, toy_on: bool) -> void:
 	var x: float = c.x + (_w(m.f_bold, "회피", 14) * 0.5 + 10.0 if m.v3.up_now else 0.0)   # (3인칭: off the hero, as the hint over it)
 	if toy_on: toy.words(ci, "회피", x, y, 15)
 	else: _t(ci, m.f_bold, "회피", x, y, 14, Color(LawUi.GIFT, a), "center")
+
+## what would have taken hold of you and does not (룬 갑주, Player.resists, (다음 버전)): its name and "면역" a line under the slip's word,
+## for a second. true: it is to be heard as well (once, not over and over while you stand in it)
+const RESIST := 1.0
+var resist_t := 0.0; var resist_word := ""
+func resist(what: String) -> bool:
+	var loud := resist_t <= 0.0 or resist_word != what; resist_t = RESIST; resist_word = what; return loud
+func _resisted(ci, c: Vector2, toy_on: bool) -> void:
+	if resist_t <= 0.0: return
+	var word := resist_word + " 면역"; var y := c.y + 99.0; var x: float = c.x + (_w(m.f_bold, word, 14) * 0.5 + 10.0 if m.v3.up_now else 0.0)
+	if toy_on: toy.words(ci, word, x, y, 15)
+	else: _t(ci, m.f_bold, word, x, y, 14, Color(WARD, clampf(resist_t / 0.3, 0.0, 1.0)), "center")
+
+## 룬 갑주's shield ((다음 버전), Player.ward): a thin strip over the health bar, full while all of its 200 is there, and between
+## fights filling faintly as the five seconds without a blow go by; how much of it is left stands beside the health's number.
+## A blow it takes shows as a pale arc towards where it came from in place of the red one, broader as it breaks
+const WARD := Color("a9d8ff")
+var ward_hit_t := 0.0; var ward_at := Vector3.ZERO; var ward_broke := false; var ward_up_t := 0.0
+## what the shield did (Player.on_ward). true: it is to be heard as well (a machine gun's rounds are no drum roll)
+func ward(what: String, from: Vector3) -> bool:
+	if what == "up": ward_up_t = 0.5; return true
+	var loud := ward_hit_t < SLIP - SLIP_SND or what == "gone"; ward_hit_t = SLIP; ward_at = from; ward_broke = what == "gone"; return loud
+## how much of it there is, and how near the next one is while it is not whole (0 to 1 both)
+static func ward_f(pl: Player) -> Vector2:
+	var full := pl.ward_max()
+	if full <= 0.0: return Vector2.ZERO
+	return Vector2(clampf(pl.ward / full, 0.0, 1.0), clampf(pl.ward_t / Law.ward_t(), 0.0, 1.0) if pl.ward < full else 0.0)
+func ward_strip(ci, r: Rect2, pl: Player) -> void:
+	var f := ward_f(pl); ci.draw_rect(r, Color(INK, 0.12))
+	if f.y > 0.0: ci.draw_rect(Rect2(r.position, Vector2(r.size.x * f.y, r.size.y)), Color(WARD, 0.3))
+	if f.x > 0.0: ci.draw_rect(Rect2(r.position, Vector2(r.size.x * f.x, r.size.y)), WARD.lerp(Color.WHITE, clampf(ward_up_t / 0.5, 0.0, 1.0) * 0.6))
+func _warded(ci, c: Vector2, pl: Player) -> void:
+	if ward_hit_t <= 0.0: return
+	var d := Vector2(ward_at.x - pl.pos.x, ward_at.z - pl.pos.z)
+	if d.length() < 0.2: return
+	var a := clampf(ward_hit_t / SLIP * 1.7, 0.0, 1.0); var rot := atan2(d.x * cos(pl.yaw) - d.y * sin(pl.yaw), -d.x * sin(pl.yaw) - d.y * cos(pl.yaw)); var w := 0.8 if ward_broke else 0.55
+	for q: Array in [[9.0 if ward_broke else 6.0, 0.28], [3.0, 0.95]]: ci.draw_arc(c, 68.0, -PI * 0.5 - w + rot, -PI * 0.5 + w + rot, 22, Color(WARD, a * float(q[1])), float(q[0]))
 
 func hitmark(kill: bool, head: bool) -> void:
 	hit_t = 0.35 if kill else (0.26 if head else 0.16); hit_kill = kill; hit_head = head
@@ -98,7 +135,7 @@ static func slide_k(t: float) -> float:
 func hint(text: String, sec := 1.6, at := "") -> void: hint_text = text; hint_t = sec; hint_at = at
 
 func update(dt: float) -> void:
-	hit_t = maxf(0.0, hit_t - dt); hurt_t = maxf(0.0, hurt_t - dt); slip_t = maxf(0.0, slip_t - dt)
+	hit_t = maxf(0.0, hit_t - dt); hurt_t = maxf(0.0, hurt_t - dt); slip_t = maxf(0.0, slip_t - dt); resist_t = maxf(0.0, resist_t - dt); ward_hit_t = maxf(0.0, ward_hit_t - dt); ward_up_t = maxf(0.0, ward_up_t - dt)
 	for A in arcs: A[0] = maxf(0.0, A[0] - dt)
 	for i in range(pops.size() - 1, -1, -1):
 		pops[i][1] += dt
@@ -222,7 +259,7 @@ func draw(ci) -> void:
 	if g.tm != null and g.tm.key == "freeze" and str(g.tm.mode.phase) in ["open", "look"]: _glow(ci, "watch", 0.6 + 0.4 * sin(t * 5.0))
 	if g.stage == Store.ST_TOY_LIVING and LivingFoes.blind > 0.0: _blind(ci, s)   # (5-3: a ballerina's mirror in your eyes)
 	_scope_and_cross(ci, s, c, W, guns, pl)
-	_dmgdir(ci, c, pl); _slipped(ci, c, pl, toy_on)
+	_dmgdir(ci, c, pl); _warded(ci, c, pl); _slipped(ci, c, pl, toy_on); _resisted(ci, c, toy_on)
 	if g.tm != null: _friends(ci, g)
 	_targets(ci, c, g, pl)
 	_dangers(ci, c, pl)
@@ -292,8 +329,11 @@ func draw(ci) -> void:
 		var y0 := iy - 34.0
 		var lw := _t(ci, f_mono, "해독약", vx, y0 + 18, 10, STEEL); var nw := _t(ci, f_mono, str(g.antidotes), vx + lw + 8, y0, 34, Color("9be88f")); _t(ci, f_mono, "개", vx + lw + nw + 16, y0 + 18, 10, STEEL)
 	else:
-		var by := iy - 8.0; var y0 := by - 6.0 - 34.0
-		var hw := _t(ci, f_mono, str(ceili(pl.hp)), vx, y0, 34, INK); _t(ci, f_mono, "체력", vx + hw + 10, y0 + 18, 10, STEEL)
+		var by := iy - 8.0; var y0 := by - 6.0 - 34.0 - (4.0 if pl.ward_max() > 0.0 else 0.0)   # (a little higher over the shield's strip)
+		var hw := _t(ci, f_mono, str(ceili(pl.hp)), vx, y0, 34, INK); var hl := _t(ci, f_mono, "체력", vx + hw + 10, y0 + 18, 10, STEEL)
+		if pl.ward_max() > 0.0:   # (룬 갑주's shield, (다음 버전))
+			var wx := vx + hw + 10 + hl + 14; ward_strip(ci, Rect2(vx, by - 5, vw, 3), pl)
+			if pl.ward > 0.0: var wn2 := _t(ci, f_mono, "+%d" % ceili(pl.ward), wx, y0 + 10, 20, WARD); _t(ci, f_mono, "방어막", wx + wn2 + 6, y0 + 18, 10, STEEL)
 		ci.draw_rect(Rect2(vx, by, vw, 8), Color(233 / 255.0, 228 / 255.0, 216 / 255.0, 0.12))
 		ci.draw_rect(Rect2(vx, by, vw * ghost, 8), Color(1, 82 / 255.0, 96 / 255.0, 0.55))
 		ci.draw_rect(Rect2(vx, by, vw * pct / 100.0, 8), bar_color(pct / 100.0, t, heal_t)); ci.draw_rect(Rect2(vx, by, vw, 8), LINE, false, 1.0)
@@ -521,6 +561,9 @@ func _vitals_touch(ci, g: Game, pl: Player, pct: float) -> float:
 		_t(ci, f_bold, "상자를 부수면 나옵니다" if g.antidotes == 0 else "감염되면 쓰세요", x0, r.position.y + 28, 11, STEEL, "left", false)
 	else:
 		var hw := _t(ci, f_mono, str(ceili(pl.hp)), x0, r.position.y + 3, 20, INK, "left", false); _t(ci, f_mono, "체력", x0 + hw + 6, r.position.y + 12, 11, STEEL, "left", false)
+		if pl.ward_max() > 0.0:   # (룬 갑주's shield, (다음 버전))
+			ward_strip(ci, Rect2(x0, r.position.y + 27, 128, 3), pl)
+			if pl.ward > 0.0: _t(ci, f_mono, "+%d" % ceili(pl.ward), r.end.x - 10.0, r.position.y + 8, 14, WARD, "right", false)
 		_cells(ci, Rect2(x0, r.position.y + 31, 128, 8), pct / 100.0, ghost, bar_color(pct / 100.0, m.time, heal_t))
 	var x := r.position.x; var y := r.end.y + 6.0; var right := r.position.x + 240.0; var any := false
 	for it: Array in _items(true, g):
@@ -560,6 +603,9 @@ func _map_tip(ci, s: Vector2, text: String) -> void:
 func _items(touch: bool, g: Game = null) -> Array:
 	var it: Dictionary = Store.save.items; var chips := []
 	if Store.god(): chips.push_back(["무적 · 개발자 모드" if Store.settings.dev else "무적 · 기록·보상 없음", "jet"])   # (1.51.0: on a replay without developer mode too)
+	var tw: HeroTower = m.enemies.turret if (m != null and m.get("enemies") != null) else null   # (거대 룬 포탑, once yours, (다음 버전): how near it is, or how it stands. A touch screen's button says the first)
+	if tw != null and tw.up(): chips.push_back([("포탑 체력 %d%%" % ceili(tw.health() * 100.0)) if touch else "룬 포탑 %d초 · 체력 %d%%" % [ceili(tw.left), ceili(tw.health() * 100.0)], "low" if tw.health() <= 0.3 else ""])
+	elif tw != null and not touch: chips.push_back(["룬 포탑 준비 · " + m.press_by("turret").trim_suffix(" 키로").trim_suffix("으로") if tw.ready() else "룬 포탑 %d%%" % tw.pct(), "jet" if tw.ready() else ""])
 	if g != null and g.has_flask(): chips.push_back([("연금술 폭탄 준비" if touch else "연금술 폭탄 · G") if g.flask_cd <= 0.0 else "연금술 폭탄 %d초" % ceili(g.flask_cd), "jet" if g.flask_cd <= 0.0 else ""])
 	if int(it.helmet) > 0: chips.push_back(["헬멧", ""])
 	if int(it.vest) > 0: chips.push_back(["조끼 %d/10" % int(it.vest), "low" if int(it.vest) <= 3 else ""])

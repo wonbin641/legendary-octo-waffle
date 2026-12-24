@@ -579,7 +579,9 @@ func update(dt: float, p: Player) -> void:
 	p.slow_mul = 1.0; _tack_t -= dt
 	for t in tacks:
 		if absf(p.pos.y - float(t.get("y", 0.0))) < 0.4 and Vector2(p.pos.x - t.x, p.pos.z - t.z).length() < t.r:
-			p.slow_mul = 0.55
+			if p.immune():   # (룬 갑주, (다음 버전): nothing underfoot slows you, and what is hot does not burn you; bristles still prick)
+				if t.kind == "hot": continue
+			else: p.slow_mul = 0.55
 			if _tack_t <= 0.0:
 				var at := Vector3(t.x, float(t.get("y", 0.0)), t.z); _tack_t = 0.5; p.hurt(20.0, at, "fire")
 				if t.kind == "hot": Snd.toy("toy_can_hiss", 0.6, at, 0.75)

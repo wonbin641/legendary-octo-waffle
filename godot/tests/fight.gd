@@ -69,9 +69,9 @@ func _harness(name: String, ok: bool, info = "") -> void:
 # the pieces, each played in a game of its own: a fight in each stage (9: stage 5, the toy room, in its first mode; 10:
 # stage 6-1, the elves' Silverwood, on your own as the elf (단독 모드, stage 6's law, 1.101.0; the swap mode till then), 16: 6-B so; 17: 5-1, the kitchen, 1.87.0; 19: 5-2, the bathroom, 1.89.0; 20: 5-3, the living room, 1.90.0), 6-1's two team battles, 6-B's three on the caldera (its summon battle
 # twice), 6-2 twice, 6-A's raid and its keys, 6-1's battle keys, the keys on your own there (6-1's swap keys until stage 6's law), the toy flamethrower, the toy slingshot's
-# shot, the ruler's swing, falling, the coins' continue screen, stage 6's law from its oath to the elf's scope
+# shot, the ruler's swing, falling, the coins' continue screen, stage 6's law from its oath to the elf's scope, and what the dwarf's run leaves ((다음 버전))
 const PIECES := ["fight 1", "fight 6", "fight 5", "fight 2", "fight 3", "fight 7", "fight 8", "fight 4", "fight 9", "fight 10", "fight 16", "fight 17", "fight 19", "fight 20",
-	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "cplain elf 700 end", "cplain dwarf 260 part", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "lonekeys", "third 1", "third 2", "third 4", "third 9", "view3 camera", "view3 hands", "view3 keys", "view3 places", "flame", "sling", "ruler", "death", "coin", "sink", "law"]
+	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "cplain elf 700 end", "cplain dwarf 260 part", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "lonekeys", "third 1", "third 2", "third 4", "third 9", "view3 camera", "view3 hands", "view3 keys", "view3 places", "flame", "sling", "ruler", "death", "coin", "sink", "law", "forge"]
 const FINAL_PIECES := ["flame", "sling"]   # those with a final check in them (final_check): all that the final test plays
 # a piece's seed, where it is not the usual one (7000 + the stage; 7300 + the mode; 7400 + the people) but that plus this.
 # Each piece is the same fight on every run and every computer, but how well the bot does is luck: measured over ten seeds,
@@ -118,6 +118,7 @@ func _ready() -> void:
 		"view3": _view3(w[1])
 		"sink": _sink()
 		"law": _law_run()
+		"forge": _forge_run()
 		_: _tell("a piece called " + one, false)
 	var v: Array = watch.verdicts(told + left)
 	_harness("the piece \"%s\" heard no script error and no engine error that a check did not expect, and told its checks" % one, v[0][1] and v[1][1], "%s; %d checks told%s" % [watch.said(), told, ", %d left to the final test" % left if left > 0 else ""])
@@ -1079,3 +1080,58 @@ func _law_run() -> void:
 	click.call(MOUSE_BUTTON_RIGHT, true); hold.call(20); G.lens.ask(3000.0); hold.call(40); var deep := [FarScope.say(G.lens.now), cam.projection == Camera3D.PROJECTION_FRUSTUM]; _tap(KEY_ESCAPE); deep.push_back(main.state); main.to_menu(); deep.append(bare.call()); click.call(MOUSE_BUTTON_RIGHT, false)
 	check("...the wheel's press goes back to ×4, + and - turn it as the wheel does, and a pad's shoulders; from behind the hero you look through it with your own eyes and are behind him again after; let go of, the camera is as it was, and the wheel changes guns again; left for the 메인메뉴 from the middle of a look at ×3,000, nothing of it is left on",
 		turned == ["×4.0", "×5.0", "×4.0", "×5.0", "×4.0", "rifle"] and behind == [true, true, false, false, true, true] and after == before and other == "pistol" and G.cur == "rifle" and deep == ["×3,000", true, "paused", before], [turned, behind, after, other, G.cur, deep])
+
+## what stage 6 finished as the dwarf leaves the 주인공 ((다음 버전), the owner's, C-ㄷ-4), as a player meets it: the run's last stage
+## won, its sheet; then stage 1 with real keys: X before the gauge is full says how full it is, full it builds the giant turret
+## (HeroTower) where you look; W up to it is stopped by it; V before it is the rune hammer (the gun down meanwhile, in 1인칭 and in
+## 3인칭, his palm on its haft); a pad's right stick sets up the next one; its missiles fell whoever comes near, for your purse;
+## five seconds without a blow and the shield is there, and takes the next; fallen beside it and up again with a coin, both are
+## as they were; for the 메인메뉴 from the middle of a stroke, nothing of it is left
+func _forge_run() -> void:
+	var ui = main.ui; var L: LawUi = ui.law_ui; var G = main.guns; var pl = main.player; var en = main.enemies
+	Store.save.cleared = Array(Store.playable()); Store.fix_save(); Store.settings.altarMode = "solo"; Law.swear("dwarf"); main.to_menu()
+	for s: int in [10, 11, 13]: Law.win(s, "dwarf")
+	var go := func(s: int) -> void:
+		ui.show_screen("menu"); ui.sel = s; ui.refresh_menu(); ui.start_now(s)
+		if main.state == "cutscene": main.cut.skip()
+		main.look_mode = "drag"; G.look_mode = "drag"; _frames(3)   # (no window to lock the mouse in)
+	go.call(16); var none: bool = en.turret == null; main.game.finish()
+	for i in 120:
+		if main.state == "gameover": break
+		main.tick(DT)
+	var end := [none, ui.cur, L.said.text if L.said != null else "", L.b_pic.what, Law.has_active("tower"), Law.ward()]; L.b_no.pressed.emit(); end.push_back(ui.cur)
+	# ---- X, W, V
+	(Store.save.cleared as Array).erase(1); go.call(1); _alone(); var tw: HeroTower = en.turret; var way := _open_way(); _stand(way[0], way[1], 0.0); _frames(2); var boxes: int = Phys.colliders.size()
+	_tap(KEY_X); var early := [tw.up(), str(main.hudd.hint_text).begins_with("거대 룬 포탑 · 게이지 ")]; main.hudd.hint_t = 0.0; tw.gauge = HeroTower.full() - 0.01; Snd.keep_log = true; Snd.played.clear(); _frames(2); early.append_array([tw.ready(), Snd.played.has("rm_ult_ready")]); Snd.keep_log = false
+	_tap(KEY_X); _frames(1); var built := [tw.up(), Phys.colliders.size() - boxes, tw.body.top() if tw.up() else 0.0, tw.gauge, pl.pos.distance_to(tw.body.pos) if tw.up() else 0.0]
+	_key(KEY_W, true); _frames(75); _key(KEY_W, false); _frames(8); var side := Vector2(absf(pl.pos.x - tw.body.pos.x), absf(pl.pos.z - tw.body.pos.z)); var stopped := [tw.up(), maxf(side.x, side.y) - TurretArt.HALF, tw.within()]
+	var seen := func() -> Array: return [(main.hammer.root as Node3D).visible, (main.gun_models[G.cur] as Node3D).visible, G.melee_on and G.ham]
+	tw.hp = 1000.0; var says := [main.key_hint()]; var stroke := [seen.call()]; _tap(KEY_V); _frames(2); stroke.push_back(seen.call()); _frames(24); stroke.push_back(seen.call()); stroke.push_back(tw.hp); says.push_back(main.key_hint()); tw.hp = tw.most(); says.push_back(main.key_hint())
+	check("what the dwarf's run leaves, in the game itself: the fourth stage won as the dwarf brings the giant turret and the shield; in stage 1 X says how full the gauge is until it is full, and then builds the turret before you, 5.4 m and as solid as a wall: walking on, you stop at its foot; there the hint under the crosshair names the hammer while it is hurt, and V swings it, the gun out of the way for that long: 300 of its health back",
+		end == [true, "boon", "드워프로 스테이지 6을 끝까지 깼습니다", "tower", true, 200.0, "over"] and early == [false, true, true, true] and built[0] and built[1] == 1 and is_equal_approx(built[2], 5.4) and built[3] == 0.0 and built[4] > 2.0 and built[4] < 5.0
+		and stopped[0] and float(stopped[1]) > Player.R - 0.02 and float(stopped[1]) < Player.R + 0.06 and stopped[2] and says == ["V 키로 망치질 · 포탑 체력 +15%", "V 키로 망치질 · 포탑 체력 +15%", ""] and stroke == [[false, true, false], [true, false, true], [false, true, false], 1300.0], [end, early, built, stopped, says, stroke])
+	# ---- from behind; the pad
+	tw.hp = 1000.0; tw.left = 9.0; _tap(KEY_H); _frames(16); var palm := 0.0; var in_hand := 0; _tap(KEY_V)
+	for i in 14:
+		_frames(1)
+		if not (main.hammer.root as Node3D).visible or float(main.v3.hero._swap[1]) > 0.0: continue
+		in_hand += 1 if str(main.v3.hero.grips[1][3]) == "hammer" else 0; palm = maxf(palm, main.v3.hero.palm(1).origin.distance_to(main.v3.hero.grips[1][0]))
+	_frames(20); var behind := [main.v3.up_now, tw.hp, in_hand > 4, str(main.v3.hero.grips[1][3]) != "hammer"]; _tap(KEY_H); _frames(16)
+	tw.left = 0.01; _frames(3); var over := [tw.up(), Phys.colliders.size() - boxes]; tw.gauge = HeroTower.full(); _stand(way[0], way[1], 0.0); _pad_tap(JOY_BUTTON_RIGHT_STICK); _frames(1); over.append_array([tw.up(), Phys.colliders.size() - boxes])
+	# ---- who comes near; the shield; a coin
+	var e = null; var g = main.game; var paid: int = g.stats.earned; var heads: int = g.stats.heads; var kills: int = g.kills
+	for q in en.list:
+		if e == null and q.alive and not q.boss and not q.fly: e = q
+	e.pos = tw.body.pos + Vector3(-sin(way[1]), 0, -cos(way[1])) * 9.0; e.pos.y = Phys.ground_at(e.pos.x, e.pos.y + 1.0, e.pos.z, 0.3); e.hp = 50.0
+	for i in 90:
+		if not e.alive: break
+		_frames(1)
+	var fell := [e.alive, g.kills - kills, int(g.stats.earned) > paid, int(g.stats.heads) - heads]
+	_alone(); Store.settings.god = false; Store.settings.dev = false; pl.ward = 0.0; pl.ward_t = 0.0; Store.save.items.helmet = 0; Store.save.items.vest = 0; tw.left = 12.0; _stand(way[0] - Vector3(-sin(way[1]), 0, -cos(way[1])) * 6.0, way[1], 0.0); _frames(145); var ward := [pl.ward]; _frames(10); ward.push_back(pl.ward)
+	pl.hurt(150.0, pl.pos + Vector3(0, 1.0, 5.0)); ward.append_array([pl.ward, pl.hp]); pl.hurt(150.0, pl.pos + Vector3(0, 1.0, 5.0)); ward.append_array([pl.ward, pl.hp])
+	tw.left = 9.0; tw.hp = 1500.0; Store.save.coin = {"d0": Store.today(), "use": {}}; Store.fix_save(); pl.hp = 0.0; _frames(60); var coin := [main.state, tw.up(), absf(tw.left - 9.0) < 0.1]; _tap(KEY_SPACE); _frames(2); coin.append_array([main.state, tw.up(), tw.hp, pl.hp])
+	_stand(tw.body.pos + Vector3(sin(way[1]), 0, cos(way[1])) * (TurretArt.HALF * 1.45 + 0.6), way[1], 0.0); _tap(KEY_V); _frames(2); var mid: bool = (main.hammer.root as Node3D).visible; main.to_menu(); _frames(2)
+	var left_ := [mid, en.turret == null, en.tower == null, (main.hammer.root as Node3D).visible, Phys.colliders.filter(func(b): return b.ref is Dictionary and (b.ref as Dictionary).has("tower")).size(), pl.cover.is_valid()]
+	check("...from behind the hero has the hammer in his fist for the stroke and the gun after it; its time over, the turret is gone from the way; a pad's right stick pressed sets up the next; a gunman nine metres off falls to its missiles and is yours, no head shot; five seconds without a blow and the shield of 200 is there, one blow takes 150 of it, the next what is left and the rest from your health; a coin beside the turret leaves it as it stood; for the 메인메뉴 in the middle of a stroke, nothing of it stays",
+		behind == [true, 1300.0, true, true] and palm < 0.03 and over == [false, 0, true, 1] and fell == [false, 1, true, 0] and ward[0] == 0.0 and ward[1] == 200.0 and ward[2] == 50.0 and ward[3] == 1000.0 and ward[4] == 0.0 and is_equal_approx(float(ward[5]), 900.0)
+		and coin == ["cont", true, true, "playing", true, 1500.0, 1000.0] and left_ == [true, true, true, false, 0, false], [behind, snappedf(palm, 0.001), over, fell, ward, coin, left_])

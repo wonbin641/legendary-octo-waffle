@@ -210,6 +210,7 @@ func update(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float
 	if not e.alert:
 		if (seen and dist < float(e.T.sight)) or dist < 7.0: _wake(e)
 		else: _idle(e, dt); return
+	if fk.en.tower != null and fk._choose(e, dt, dist, seen): var q := fk._to_tower(e.pos); dist = q[0]; to = q[1]; face_yaw = q[2]; seen = true   # ((다음 버전): it goes for your turret)
 	match e.type:
 		"dm_imp": _imp(e, dt, dist, to, face_yaw, seen)
 		"dm_guard": _guard(e, dt, dist, to, face_yaw, seen)
@@ -253,10 +254,12 @@ func _hover(e: Enemies.Foe, dt: float, want: Vector3, sp: float) -> void:
 
 func _chest() -> Vector3: return fk._chest()
 func _shove(from: Vector3, k: float, up := 3.0) -> void:
+	if fk.mark != null: return   # (a blow on your turret throws nobody back)
 	var p := fk.player; var d := Vector3(p.pos.x - from.x, 0, p.pos.z - from.z)
 	if d.length() < 0.01: d = Vector3(0, 0, 1)
 	d = d.normalized(); p.launch(Vector3(d.x * k, up, d.z * k))
 func _burn(t: float) -> void:
+	if fk.mark != null: return
 	if fk.game != null and fk.game.has_method("set_burn"): fk.game.set_burn(t)
 
 ## an imp: about its post till it sees you, then darting round you at a few metres up, fire bolts two at a time
@@ -284,7 +287,7 @@ func _bolt(e: Enemies.Foe, speed: float, dmg: float, spread: float) -> void:
 ## a guard: the halberd's sweep when you are near (it steps in to you, but not far from its post); a spear thrown from afar
 func _guard(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float, seen: bool) -> void:
 	var k := e.k; fk.en._turn_toward(e, face_yaw, 7.0, dt)
-	k.cd = float(k.cd) - dt; k.cd2 = float(k.cd2) - dt; var dy := absf(fk.player.pos.y - e.pos.y)
+	k.cd = float(k.cd) - dt; k.cd2 = float(k.cd2) - dt; var dy := absf(fk._foot() - e.pos.y)
 	if float(k.wind) > 0.0:   # a blow on its way: the halberd up, then down
 		k.wind = float(k.wind) - dt; fk.en._ground_move(e, 0.0, 0.0, dt)
 		e.arm_r.rotation = Vector3(-2.6 + (1.0 - float(k.wind) / float(HALBERD.wind)) * 2.3, 0, -0.3)
@@ -318,7 +321,7 @@ func _adept(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float
 	if float(k.blink) <= 0.0 and dist < 7.0 and not bool(k.perch): k.blink = randf_range(6.0, 8.0); _flame_step(e, to / maxf(dist, 0.001)); return
 	var sp := fk._hold(e, dt, dist, to, 1.6)
 	if seen and dist < float(EMBER.range):
-		if float(k.cd) <= 0.0 and dist < float(SEAL.range):
+		if float(k.cd) <= 0.0 and dist < float(SEAL.range) and fk.mark == null:
 			k.cd = randf_range(SEAL.cd[0], SEAL.cd[1])
 			fk._rune(fk.player.pos, float(SEAL.r), float(SEAL.fuse), float(SEAL.dmg) * e.dmg_mul, {"col": C_SEAL, "burn": float(SEAL.burn), "snd": "rd_seal"})
 		elif float(k.cd2) <= 0.0:
@@ -367,7 +370,7 @@ func _aim_line(e: Enemies.Foe, a: Vector3, b: Vector3, f: float) -> void:
 ## a warden: in to you (not far from its post); its hook from afar (a line on you first) drags you in; the mace's slam
 func _warden(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float, seen: bool) -> void:
 	var k := e.k; fk.en._turn_toward(e, face_yaw, 5.0, dt)
-	k.cd = float(k.cd) - dt; k.cd2 = float(k.cd2) - dt; var dy := absf(fk.player.pos.y - e.pos.y)
+	k.cd = float(k.cd) - dt; k.cd2 = float(k.cd2) - dt; var dy := absf(fk._foot() - e.pos.y)
 	if float(k.wind) > 0.0:
 		k.wind = float(k.wind) - dt; fk.en._ground_move(e, 0.0, 0.0, dt)
 		if str(k.get("blow", "")) == "slam":
@@ -399,7 +402,8 @@ func _slam(e: Enemies.Foe) -> void:
 	var p := fk.player; Snd.play("rd_slam", 1.0, e.pos)
 	if fk.fx != null:
 		for i in 18: var a := i * TAU / 18.0; fk.fx.glow(e.pos + Vector3(cos(a) * 1.5, 0.2, sin(a) * 1.5), Vector3(cos(a) * 6.0, randf_range(0.5, 2.0), sin(a) * 6.0), 0.5, 0.5, 0.05, Color(1.0, 0.45, 0.1, 0.9), 0.0, 3.0)
-	p.shake = maxf(p.shake, 0.5)
+	p.shake = maxf(p.shake, 0.5); fk.mark = null   # (all in it, whichever it came for)
+	if fk.en.tower != null: fk.en.tower.blast(e.pos, float(SLAM.r), float(SLAM.dmg) * e.dmg_mul, float(SLAM.r))
 	if Vector2(p.pos.x - e.pos.x, p.pos.z - e.pos.z).length() < float(SLAM.r) and absf(p.pos.y - e.pos.y) < 1.8:
 		fk._hurt("slam", float(SLAM.dmg) * e.dmg_mul, e.pos, "body"); _shove(e.pos, float(SLAM.shove), 4.0)
 
@@ -442,7 +446,7 @@ func _inquisitor(e: Enemies.Foe, dt: float, dist: float, _to: Vector2, face_yaw:
 		fk.en._ground_move(e, mv.x, mv.y, dt)
 		if e.pos.y < c.y - 0.5: e.pos = c   # (never down in the lava)
 	else: fk.en._ground_move(e, 0.0, 0.0, dt)
-	var near: bool = seen or (dist < 30.0 and absf(fk.player.pos.y - e.pos.y) < 8.0)
+	var near: bool = seen or (dist < 30.0 and absf(fk._foot() - e.pos.y) < 8.0)
 	if int(k.burst) > 0:   # a run of lances (each its own red line first) or the fan's waves
 		k.burst_t = float(k.burst_t) - dt * quick
 		if float(k.burst_t) <= 0.0:

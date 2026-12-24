@@ -319,6 +319,8 @@ func tick(dt: float) -> void:
 			if player.slip(p): a["past"] = true   # (slipped: it flies on past you)
 			else: player.hurt(float(a.dmg), p, "body", true); Snd.play("hit", 0.8, player.pos); arrows.remove_at(i); continue
 		if not a.whiz and c < 2.2: a.whiz = true; Snd.play("whiz", 0.8, p)
+		var tw := R.en.tower.ray(p, dir, L) if R.en.tower != null else -1.0
+		if tw >= 0.0: R.en.tower.hurt(float(a.dmg), p + dir * tw, p); arrows.remove_at(i); continue   # (into your giant turret, (다음 버전))
 		if Phys.raycast_static(p, dir, L):   # into a wall or the floor: it stays there, quivering, a few seconds
 			var lo := 0.0; var hi := L
 			for j in 5:
