@@ -94,6 +94,28 @@ CUTS = {
 def cut(q, y0, knots, c=.35, h=.45):
     a = int(max(0, knots[0][1] - .1) * q['fps']); b = int((knots[-1][1] + .1) * q['fps']); ix = q['ix']; feet = (q['P'][a:b, ix['LeftFoot']] + q['P'][a:b, ix['RightFoot']]) / 2; root = np.r_[feet.mean(0)[0], np.percentile(q['P'][:, [ix['LeftFoot'], ix['RightFoot']], 1], 10) - r['ftL'][1], feet.mean(0)[2]]; p = {**q, 'R': q['R'][a:b], 'P': gf(q['P'][a:b], 1.2, axis=0)}
     o = body(p, y0, root); blade(o, p, y0); ease(o, c, h); bent = grip(o); src = np.arange(a, b) / q['fps']; x = [k[0] for k in knots]; n0, n1 = int(np.floor(x[0] * FPS)), int(np.ceil(x[-1] * FPS)); tau = np.arange(n0, n1 + 1) / FPS; t = Pch(x, [k[1] for k in knots])(np.clip(tau, x[0], x[-1])); return tau, pack(o, t, src), bent
+# ---- what the men with other weapons do ((다음 버전), ArmsArt): a baseball swing, two thrusts with a knife (a boxer's straight right,
+# lower), a grenade thrown overarm. Seconds from the blow (or from when it leaves the hand), and the recording's own ----
+OTHERS = {'swing': ('124_07', -42, ((-.78, 2.26), (-.42, 2.50), (0, 2.90), (.40, 3.28)), .35, .45), 'stab1': ('143_23', -84, ((-.36, 5.40), (-.192, 5.56), (0, 5.79), (.10, 5.885), (.32, 6.08)), 0., 1.),
+          'stab2': ('143_23', -84, ((-.36, 2.25), (-.192, 2.42), (0, 2.62), (.10, 2.72), (.32, 2.93)), 0., 1.), 'throw': ('141_11', -92, ((-.62, 3.84), (0, 4.42), (.50, 4.88)), .30, .5)}
+# the bat's way through its swing (his own space: seconds, degrees to his left of straight ahead, up): it lies back over his right shoulder, comes round flat behind his hands, ends over the left one
+BAT = np.array([(-.78, -160, 52), (-.42, -165, 46), (-.22, -152, 34), (-.13, -128, 14), (-.065, -78, 2), (-.03, -36, 0), (0, 2, 2), (.035, 46, 5), (.08, 92, 12), (.15, 140, 26), (.25, 166, 40), (.40, 172, 48)], float)
+def other(k):
+    nm, y, knots, c, h = OTHERS[k]; q = take(nm); y0 = np.radians(y); fps = q['fps']; a = int(max(0, knots[0][1] - .1) * fps); b = int((knots[-1][1] + .1) * fps); ix = q['ix']; feet = (q['P'][a:b, ix['LeftFoot']] + q['P'][a:b, ix['RightFoot']]) / 2; root = np.r_[feet.mean(0)[0], np.percentile(q['P'][:, [ix['LeftFoot'], ix['RightFoot']], 1], 10) - r['ftL'][1], feet.mean(0)[2]]
+    o = body({**q, 'R': q['R'][a:b], 'P': gf(q['P'][a:b], 1.2, axis=0)}, y0, root); src = np.arange(a, b) / fps; x = [e[0] for e in knots]; on = Pch([e[1] for e in knots], x)(np.clip(src, knots[0][1], knots[-1][1])); o['d'] = np.tile(V3(0, 0, 1), (b - a, 1)); bent = {'R': [0], 'L': [0]}      # (on: each of its frames, in seconds from the blow)
+    if k == 'swing':
+        ya, up = (np.radians(Pch(BAT[:, 0], BAT[:, i])(on)) for i in (1, 2)); o['d'] = mv(T_(o['Gc']), np.stack([np.sin(ya) * np.cos(up), np.sin(up), np.cos(ya) * np.cos(up)], 1)); ease(o, c, h); bent = grip(o)
+    else:
+        ease(o, c, h, share=1.0); sh = (r['clavR'] - r['chest']) + mv(o['CR'], r['uaR'] - r['clavR']); G = o['Gc']; own = lambda v: mv(G, v); inn = lambda v: mv(T_(G), v)
+        if k == 'throw':
+            f = o['fR']; w = np.interp(on, (-.62, -.30, -.12, 0, .10, .5), (0, .2, .62, 1, 1, .8)); p0 = own(inn(V3(.25, .1, -1.)[None] * np.ones((b - a, 1)))); p = u(p0 * (1 - w)[:, None] + V3(.05, -.25, 1.) * w[:, None]); p = inn(p); p = u(p - f * (p * f).sum(1, keepdims=True)); cock = np.radians(np.interp(on, (-.62, -.32, -.10, 0, .10, .5), (-12, 10, 38, 6, -34, -14)))   # (his palm: to him, then the way he throws; his wrist bent back, then over)
+            kn = f * np.cos(cock)[:, None] - p * np.sin(cock)[:, None]; pa = p * np.cos(cock)[:, None] + f * np.sin(cock)[:, None]; o['hR'] = axes(kn, pa) @ T_(axes(HAND['R'][0], HAND['R'][1]))
+        else:      # (the fist lower, at the chest; the blade out of its thumb's side, on along the arm as far as a wrist goes)
+            low = np.radians(np.interp(on, (-.36, -.192, 0, .1, .32), (4, 8, 17, 14, 4))); J = T_(G) @ rot('X', low) @ G
+            o['wR'] = sh + mv(J, o['wR'] - sh); o['pR'] = u(mv(J, o['pR']) + inn(V3(-.5, -.25, 0)[None] * np.ones((b - a, 1)))); f = u(mv(J, o['fR'])); up = inn(np.tile(u(V3(.10, 1., -.15)), (b - a, 1))); t = u(up - f * (up * f).sum(1, keepdims=True)); an = np.radians(np.interp(on, (-.36, -.192, -.04, .1, .32), (58, 52, 36, 40, 58))); d = f * np.cos(an)[:, None] + t * np.sin(an)[:, None]
+            o['hR'] = hold('R', d, f * np.sin(an)[:, None] - t * np.cos(an)[:, None])
+        n = np.linalg.norm(o['wR'] - sh, axis=1, keepdims=True); o['wR'] = sh + (o['wR'] - sh) * np.minimum(1, .975 * ARM / n)
+    n0, n1 = int(np.floor(x[0] * FPS)), int(np.ceil(x[-1] * FPS)); tau = np.arange(n0, n1 + 1) / FPS; t = Pch(x, [e[1] for e in knots])(np.clip(tau, x[0], x[-1])); return tau, pack(o, t, src), bent
 # ---- running ----
 def swap(A):
     """the same moments, his left and right changed over"""
@@ -140,8 +162,8 @@ STANCES = {   # (idle: as film B ends, the blade upright by his right side; as f
 def main():
     q = take('02_07', True); T, D = {}, []; n = 0
     def add(k, A, *more): nonlocal n; T[k] = [n, len(A), *more]; D.append(A.ravel()); n += A.size
-    for k, (y, kn) in CUTS.items():
-        tau, A, bent = cut(q, np.radians(y), kn); add(k, A, round(float(tau[0]), 4)); G = Q.from_quat(A[:, GC:GC + 4]).as_matrix(); i = int(round(-tau[0] * FPS)); up = np.degrees(np.arccos(G[:, 1, 1])); at = lambda v: '%4.0f %4.0f %4.0f %4.0f' % tuple(v[[0, int(i - .27 * FPS), i, len(A) - 1]]); R, L = reach(A)
+    for k in [*CUTS, *OTHERS]:
+        tau, A, bent = cut(q, np.radians(CUTS[k][0]), CUTS[k][1]) if k in CUTS else other(k); add(k, A, round(float(tau[0]), 4)); G = Q.from_quat(A[:, GC:GC + 4]).as_matrix(); i = int(round(-tau[0] * FPS)); up = np.degrees(np.arccos(G[:, 1, 1])); at = lambda v: '%4.0f %4.0f %4.0f %4.0f' % tuple(v[[0, int(i - .27 * FPS), i, len(A) - 1]]); R, L = reach(A)
         print('%-6s %d frames from %.2f s | wrists bent %s %s | chest turned %s, leaning %s | hips %s | arms %.2f %.2f' % (k, len(A), tau[0], *(np.round(np.percentile(bent[s], [50, 95])) for s in 'RL'), at(np.degrees(turn_of(G))), at(up), at(np.degrees(turn_of(Q.from_quat(A[:, GH:GH + 4]).as_matrix()))), R.max(), L.max()))
     for k, A in STANCES.items(): add(k, A); print('%-6s arms %.2f %.2f' % (k, *(x[0] for x in reach(A))))
     for k, a in {'run': ('78_06', .27, .31, .20, .86), 'jog': ('35_17', .26, .38, .10, 1.32)}.items(): A, st, off = run(*a); add(k, A, round(float(st), 4), round(float(off), 3))

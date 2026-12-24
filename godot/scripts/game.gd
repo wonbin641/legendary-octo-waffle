@@ -23,9 +23,12 @@ const STAGES := {
 	14: {"name": "운전실", "enemy": "robot", "goal": 16, "unit": "대", "label": "로봇", "intro": "┌자 복도 끝 2층 운전실 · 여왕벌드론과의 결전 · 드론 A 10대가 여왕벌 둘레를 떼 지어 맴돌며 지키고 수컷벌 드론 5마리가 호위 · 창 돌진, 벌집에서 수컷벌 소환, 꿀 마시기 · 문을 열고 들어가면 잠김 · 계단은 문 쪽에서 안쪽으로 올라가고 계단 위에 상자 4개, 2층 회랑에 상자 3개 · 여왕벌을 쓰러뜨리면 호위도 함께 떨어지고 메인홀 열쇠를 얻으며 클리어 · 그때 왼쪽 계단 아래 벽의 문이 열려 메인홀로 가는 통로가 열림"},
 	15: {"name": "메인홀", "enemy": "robot", "goal": 1, "unit": "대", "label": "로봇", "intro": "운전실 왼쪽 계단 아래 문 너머 통로 끝, 유리 천장 너머로 우주가 보이는 메인홀 · 벌 유충에 기생해 벌들을 조종해 온 최종 보스 응애 · 1페이즈: 역피라미드 구덩이 속 거대 로봇(새끼 응애·등 가시 미사일은 총으로 부술 수 있음·다리로 바닥을 내려찍으면 바닥을 따라 퍼지는 충격파는 점프로 넘기) · 체력 30%에 로봇이 중력 유지 장치를 내려찍어 함께 터지며 무중력 · 2페이즈: 비행접시를 탄 응애의 별 탄막 · 체력이 다하면 맨몸의 응애가 살려 달라고 빕니다"},
 }
+## whose body the men of the yard's three stages have ((다음 버전), the owner's: all hundred of stage 1 the old man of his
+## pictures, 24 of them since 1.100.0; 1-1's men too; every one of 1-2's the light-saber man of his films, whatever he carries)
+const MEN := {1: "elder", 6: "elder", 5: "saber"}
 const BOSS := {
 	1: {"type": "thug", "name": "조직 두목", "josa": "이", "scale": 1.35, "hp": 1600, "dmgMul": 1.6},
-	6: {"type": "thug", "name": "헬멧 두목", "josa": "이", "scale": 1.35, "hp": 1600, "dmgMul": 1.6, "helmet": true},
+	6: {"type": "thug", "name": "헬멧 두목", "josa": "이", "scale": 1.11, "hp": 1600, "dmgMul": 1.0, "helmet": true, "look": "saber", "kit": "saber"},   # ((다음 버전), the owner's: the man with one light-saber, about 2 m tall; one cut of it is the 300 every light-saber's is)
 	2: {"type": "zombie", "name": "거대 좀비", "josa": "가", "scale": 1.7, "hp": 2200, "dmgMul": 1.0},
 	3: {"type": "gorilla", "name": "거대 로랜드고릴라", "josa": "가", "scale": 3.0, "hp": 5200, "dmgMul": 1.0, "kong": true},
 	8: {"type": "gorilla", "name": "거대 로랜드고릴라", "josa": "가", "scale": 3.0, "hp": 5200, "dmgMul": 1.0, "kong": true},
@@ -197,7 +200,7 @@ func begin(stage_: int) -> void:
 	if world.toy != null: fx.warm()   # (the bottle rockets' smoke, sparks and peonies: their layers and shaders made ready now, not at the first rocket)
 	var tiny: Array = []; var kinds := {}
 	for e in enemies.list:
-		if e.el != null and not kinds.has("el" + e.kit): kinds["el" + e.kit] = true; tiny.append_array(ElderArt.warm(e.el) if e.elder else SaberArt.warm(e.el))   # (stage 1's old man's shaders and meshes made ready now, not at the first sight of him, 1.100.0; and 1-2's light-saber men's, (다음 버전))
+		if e.el != null and not kinds.has("el" + e.kit): kinds["el" + e.kit] = true; tiny.append_array(ElderArt.warm(e.el) if e.look == "elder" else SaberArt.warm(e.el))   # (stage 1's old man's shaders and meshes made ready now, not at the first sight of him, 1.100.0; and 1-2's light-saber men's, (다음 버전))
 		if e.art == null or kinds.has(e.type): continue
 		kinds[e.type] = true   # (the rhinos' and the zebras' shaders and meshes made ready now, not at the first sight of one, 1.98.0, 1.99.0; stage 4's drones' likewise, and their bursts', 1.100.0)
 		if e.type == "droneA": tiny.append_array(DroneArt.warm(e.art)); enemies.robots.boom().warm(e.pos)
@@ -290,7 +293,7 @@ func populate() -> void:
 	var put := func(type: String, p, opts: Dictionary):
 		if p != null and n[0] < cap:
 			var o := {"yaw": SR.rng(0, TAU), "y": p.get("y", 0.0)}; o.merge(opts, true)
-			if stage == 1 and ElderArt.is_him(n[0]): o.elder = true   # (1.100.0, the owner's: 24 of the yard's hundred men are the old man in his pictures)
+			if MEN.has(stage) and not o.has("look"): o.look = MEN[stage]
 			var e := enemies.spawn(type, p.x, p.z, o); e.sid = n[0]; n[0] += 1; return e
 		return null
 	if world.lab != null or world.safari != null or world.ship != null or world.toy != null or world.wood != null or world.plain != null or world.road != null or world.altar != null:
@@ -357,7 +360,7 @@ func _populate_armed(SR: World.Rng, ok: Callable, find: Callable, put: Callable,
 	var bo := B.duplicate(); bo.boss = true
 	if put_n.call(bp, bo): inner[0] += 1
 	var kits := []
-	for r in [["sniper", 5], ["deagle", 9], ["bomber", 10], ["flame", 3], ["rifle", 12], ["dagger", 20], ["saber", 10], ["saber2", 5], ["nade", 10], ["bat", 15]]:
+	for r in [["sniper", 5], ["deagle", 9], ["bomber", 10], ["flame", 3], ["rifle", 12], ["dagger", 20], ["saber2", 15], ["nade", 10], ["bat", 15]]:
 		for i in r[1]: kits.push_back(r[0])
 	for i in range(kits.size() - 1, 0, -1): var j := int(floor(SR.next() * (i + 1))); var t = kits[i]; kits[i] = kits[j]; kits[j] = t
 	# the snipers on stacks in the middle, looking out over the rest

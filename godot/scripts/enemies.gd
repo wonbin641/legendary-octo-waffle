@@ -79,7 +79,7 @@ class Foe:
 	var zb = null   # stage 2's zombie: its sculpted body (ZombieArt.Rig, 1.84.0); its five pivots above are empty then, posed as ever, and the body follows them
 	var art = null  # stage 3's rhino: its sculpted body (RhinoArt.Rig, 1.98.0), and its zebra (ZebraArt.Rig, 1.99.0); the old pivots above are empty then, turned as ever
 	var was := Vector3.INF; var go := Vector3.ZERO   # an animal: where it was a frame ago, how fast it goes (its blood goes with it: Blood, 1.99.0)
-	var elder := false; var el = null   # stage 1's old man (1.100.0): whether he is one of the 24, and his sculpted body (ElderArt.Rig), or a light-saber man's of 1-2 (SaberArt.Rig, (다음 버전)); the old pivots above are empty then, turned as ever
+	var look := ""; var el = null   # whose sculpted body he has, and that body: "elder" the old man's (ElderArt.Rig: stage 1, 1.100.0), "saber" the light-saber man's (SaberArt.Rig: 1-2, (다음 버전)), "" a man of boxes; the old pivots above are empty then, turned as ever
 
 var list: Array[Foe] = []
 var dying: Array[Foe] = []
@@ -147,19 +147,21 @@ func _pivot(parent: Node3D, at: Vector3) -> Node3D:
 	return n
 
 ## one person: legs, a torso with the head, two arms (the gun in the right hand)
+const BOMB := {"o": Vector3(0, 1.34, 0.18), "r": 0.2, "mult": 1.0, "weak": false, "bomb": true}
 func _build(e: Foe) -> void:
 	var zombie := e.type == "zombie"
 	var rag_i := randi() % (RAGS.size() if zombie else JACKETS.size()); var rot_i := randi() % (ROT.size() if zombie else SKIN.size())   # (the same two draws as ever, in the same order)
 	var body: String = RAGS[rag_i] if zombie else JACKETS[rag_i]; var skin: String = ROT[rot_i] if zombie else SKIN[rot_i]; var pants := "2c2c2a" if zombie else "22252b"
 	e.g = Node3D.new(); e.g.rotation_order = EULER_ORDER_YXZ; add_child(e.g)
-	if zombie or e.elder or e.K.get("blade", false):   # stage 2 (1.84.0, the owner's pictures), stage 1's old man (1.100.0) and 1-2's light-saber men ((다음 버전), theirs too): one sculpted body, skinned (ZombieArt, ElderArt, SaberArt); the old body's pivots kept, empty, for its moves
+	if zombie or e.look != "":   # stage 2 (1.84.0, the owner's pictures), stage 1's old man (1.100.0) and 1-2's light-saber men ((다음 버전), theirs too): one sculpted body, skinned (ZombieArt, ElderArt, SaberArt); the old body's pivots kept, empty, for its moves
 		e.leg_l = _pivot(e.g, Vector3(-0.11, 0.92, 0)); e.leg_r = _pivot(e.g, Vector3(0.11, 0.92, 0)); e.upper = _pivot(e.g, Vector3(0, 0.92, 0))
 		e.arm_l = _pivot(e.upper, Vector3(-0.29, 0.6, 0)); e.arm_r = _pivot(e.upper, Vector3(0.29, 0.6, 0))
 		if zombie: e.zb = ZombieArt.make(e, e.g, rag_i, rot_i)
-		else: e.el = ElderArt.make(e, e.g, fx) if e.elder else SaberArt.make(e, e.g, fx); e.el.phone = phone
+		else: e.el = ElderArt.make(e, e.g, fx) if e.look == "elder" else SaberArt.make(e, e.g, fx); e.el.phone = phone
 		e.no_far = true   # (its own three meshes by distance: no baked one)
 		e.parts = [{"o": Vector3(0, 1.72, 0.01), "r": 0.15, "mult": 1.0, "weak": true, "bomb": false}, {"o": Vector3(0, 1.3, 0), "r": 0.3, "mult": 1.0, "weak": false, "bomb": false},
 			{"o": Vector3(0, 0.95, 0), "r": 0.22, "mult": 0.9, "weak": false, "bomb": false}, {"o": Vector3(0, 0.48, 0), "r": 0.24, "mult": 0.7, "weak": false, "bomb": false}]
+		if e.K.get("vest", false): e.parts.insert(1, BOMB.duplicate())
 		add_bar(e, BAR_GREEN if zombie else BAR_RED)
 		return
 	var leg := [[0.15, 0.9, 0.17, 0, -0.45, 0, pants], [0.16, 0.09, 0.27, 0, -0.88, 0.05, "161616"]]
@@ -183,7 +185,7 @@ func _build(e: Foe) -> void:
 	e.parts = [{"o": Vector3(0, 1.72, 0.01), "r": 0.15, "mult": 1.0, "weak": true, "bomb": false}, {"o": Vector3(0, 1.3, 0), "r": 0.3, "mult": 1.0, "weak": false, "bomb": false},
 		{"o": Vector3(0, 0.95, 0), "r": 0.22, "mult": 0.9, "weak": false, "bomb": false}, {"o": Vector3(0, 0.48, 0), "r": 0.24, "mult": 0.7, "weak": false, "bomb": false}]
 	# the bomb strapped to a bomber's chest: one bullet in it and it goes off
-	if K.get("vest", false): e.parts.insert(1, {"o": Vector3(0, 1.34, 0.18), "r": 0.2, "mult": 1.0, "weak": false, "bomb": true})
+	if K.get("vest", false): e.parts.insert(1, BOMB.duplicate())
 	add_bar(e, BAR_GREEN if zombie else BAR_RED)
 
 ## the health bars' colours (HpBar): red, a zombie's green, an animal's amber (and a zombie's while it lies counting down)
@@ -208,7 +210,7 @@ func spawn(type: String, x: float, z: float, opts := {}) -> Foe:
 	elif bot: robots.build(e, type)
 	elif tk: toys.build(e, type, opts)
 	elif fk: folk.build(e, type, opts)
-	else: e.elder = opts.get("elder", false); _build(e)
+	else: e.look = "" if type == "zombie" else str(opts.get("look", "saber" if e.K.get("blade", false) else "")); _build(e)   # (a light-saber is his alone)
 	if opts.get("helmet", false):   # a full-face motorcycle helmet: the first shot to the head knocks it off
 		e.helmet = true; e.helmet_node = _helmet(); e.upper.add_child(e.helmet_node)
 	if not tk:   # as the browser game builds them: the baked mesh for far away (helmet and all), the moon's shadow as its build sets it
@@ -863,9 +865,9 @@ func _fight(e: Foe, dt: float, dist: float) -> bool:
 			return false
 		"flame":
 			if e.flame_on > 0.0:
-				e.flame_on -= dt; var mz := muzzle_of(e); var fx_ := sin(e.yaw); var fz := cos(e.yaw)
+				e.flame_on -= dt; var mz := muzzle_of(e); var fx_ := sin(e.yaw); var fz := cos(e.yaw); var from: Vector3 = e.el.muzzle() if e.el != null else mz
 				if fx:
-					for k in 3: fx.glow(mz, Vector3(fx_ * randf_range(8, 11) + randf_range(-1, 1), randf_range(-0.3, 0.8), fz * randf_range(8, 11) + randf_range(-1, 1)), randf_range(0.45, 0.7), 0.15, randf_range(0.9, 1.4), FLAME_COLS[int(randf() * FLAME_COLS.size()) % FLAME_COLS.size()], -2.0, 2.2)
+					for k in 3: fx.glow(from, Vector3(fx_ * randf_range(8, 11) + randf_range(-1, 1), randf_range(-0.3, 0.8), fz * randf_range(8, 11) + randf_range(-1, 1)), randf_range(0.45, 0.7), 0.15, randf_range(0.9, 1.4), FLAME_COLS[int(randf() * FLAME_COLS.size()) % FLAME_COLS.size()], -2.0, 2.2)
 				# you are in the cone: inside 9.5 m and within about 20 degrees of where the nozzle points
 				var c := ((player.pos.x - e.pos.x) * fx_ + (player.pos.z - e.pos.z) * fz) / maxf(dist, 0.001)
 				if dist < 9.5 and c > 0.94 and dy < 2.2:
@@ -884,9 +886,11 @@ func _fight(e: Foe, dt: float, dist: float) -> bool:
 				var lm := Gfx.unlit(Color(1, 0.16, 0.16, 0.75), false); lm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; lm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; e.laser.material_override = Gfx.see_through(lm); e.laser.visible = false; add_child(e.laser)
 			if e.aim_t > 0.0:
 				e.aim_t -= dt; var mz := muzzle_of(e); var aim := Vector3(player.pos.x + player.vel.x * dist / 400.0, player.pos.y + 1.58, player.pos.z + player.vel.z * dist / 400.0)   # snipers go for the head
-				var L := mz.distance_to(aim)
-				if L > 0.5: e.laser.look_at_from_position((mz + aim) / 2, aim, Vector3.UP); e.laser.scale = Vector3(1, 1, L); e.laser.visible = true
-				if e.aim_t <= 0.0: e.laser.visible = false; proj.bullet(mz, aim, 160.0, 140.0 * m, 0.05 + player.speed_xz * 0.12); Snd.play("far_sniper", 1.2, mz); e.fire_t = randf_range(2.4, 3.4)
+				var from: Vector3 = e.el.muzzle() if e.el != null else mz; var L := from.distance_to(aim)   # (from: where it is seen to begin)
+				if L > 0.5: e.laser.look_at_from_position((from + aim) / 2, aim, Vector3.UP); e.laser.scale = Vector3(1, 1, L); e.laser.visible = true
+				if e.aim_t <= 0.0:
+					e.laser.visible = false; proj.bullet(mz, aim, 160.0, 140.0 * m, 0.05 + player.speed_xz * 0.12, "them", "", from if e.el != null else null); Snd.play("far_sniper", 1.2, mz); e.fire_t = randf_range(2.4, 3.4)
+					if e.el != null: e.el.shot()
 				return true
 			if e.fire_t <= 0.0: e.aim_t = 1.3
 			return false
@@ -895,7 +899,8 @@ func _fight(e: Foe, dt: float, dist: float) -> bool:
 				var mz := muzzle_of(e); var lead := 60.0 if kit == "gl" else 45.0
 				var aim := Vector3(player.pos.x + player.vel.x * dist / lead, player.pos.y + 0.3, player.pos.z + player.vel.z * dist / lead)
 				if kit == "nade": e.arm_r.rotation = Vector3(-2.8, 0, 0); mz.y += 0.4
-				proj.egrenade(mz, aim, kit); e.fire_t = randf_range(2.6, 3.6) if kit == "gl" else randf_range(2.4, 3.6)
+				proj.egrenade(mz, aim, kit, e.el.muzzle() if e.el != null else null); e.fire_t = randf_range(2.6, 3.6) if kit == "gl" else randf_range(2.4, 3.6)
+				if e.el != null: e.el.shot()   # (out of his hand)
 			return false
 	# guns that fire bullets
 	var G: Array = BURST.get(kit, BURST.pistol)
@@ -1167,17 +1172,30 @@ func update(dt: float, _time: float) -> void:
 	if robots.world != null: robots.tick(dt)
 	if toys.world != null: toys.tick(dt)
 	if folk.world != null: folk.tick(dt)
-	var cxf := _cam_xf()
+	var cxf := _cam_xf(); var pic := _picture()
 	for e in list:   # stage 2's zombies: their bones to the pose just set (ZombieArt: near every frame, further off less often)
 		if e.zb != null and e.g.visible: e.zb.sync(dt, cxf)
 		if e.art != null and e.g.visible: e.art.phone = phone; e.art.sync(dt, cxf)   # (and the rhinos' to where they go and what they are at, 1.98.0)
 		if e.animal: e.go = (e.pos - e.was) / dt if dt > 0.0 and e.was.distance_squared_to(e.pos) < 1.0 else Vector3.ZERO; e.was = e.pos
-		if e.el != null and e.g.visible: e.el.phone = phone; e.el.sync(dt, cxf)   # (and stage 1's old men's)
+		if e.el != null and e.g.visible: e.el.phone = phone; e.el.sync(dt, cxf, in_picture(e, pic))   # (and the yard's sculpted men's: only of those who can be seen)
 	update_dying(dt)
 
 ## the camera the picture is drawn from: your eye, or in 3인칭 the one behind you (View3.pick, 1.95.0)
 var vcam: Camera3D = null
 func seer() -> Camera3D: return vcam if vcam != null and is_instance_valid(vcam) else cam
+
+## what the picture takes in: [the world as its camera sees it, the sine and the cosine of the way to its right edge and to its top one]
+func _picture() -> Array:
+	var c := seer()
+	if c == null or not c.is_inside_tree() or c.projection != Camera3D.PROJECTION_PERSPECTIVE: return []
+	var z := c.get_viewport().get_visible_rect().size; var t := tan(deg_to_rad(c.fov) * 0.5); var wide := z.x / maxf(z.y, 1.0)
+	var v := Vector2(t * wide, t) if c.keep_aspect == Camera3D.KEEP_HEIGHT else Vector2(t, t / maxf(wide, 0.01)); var a := atan(v.x); var b := atan(v.y)
+	return [c.global_transform.affine_inverse(), sin(a), cos(a), sin(b), cos(b)]
+## whether any of him can be in the picture, or of the shadow he throws (which lies a few metres off)
+static func in_picture(e: Foe, pic: Array) -> bool:
+	if pic.is_empty(): return true
+	var p: Vector3 = (pic[0] as Transform3D) * Vector3(e.pos.x, e.pos.y + e.H * 0.5, e.pos.z); var r: float = e.H * 0.8 + (2.6 if e.casts == 1 else 0.3)
+	return p.z < r and absf(p.x) * float(pic[2]) + p.z * float(pic[1]) < r and absf(p.y) * float(pic[4]) + p.z * float(pic[3]) < r
 
 ## where you look from: a zombie turns its head to it, and its bones wait while it is behind you
 func _cam_xf() -> Transform3D:

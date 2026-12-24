@@ -101,7 +101,8 @@ func _bullet_mat() -> Material:
 	return _bmat
 
 ## enemy grenades: 'gl' rounds burst on impact, thrown 'nade's bounce and go off after a fuse
-func egrenade(from: Vector3, target: Vector3, mode: String) -> void:
+## (seen_at: where it is seen to leave him, when that is not where it is reckoned from, as `bullet`'s: his hand)
+func egrenade(from: Vector3, target: Vector3, mode: String, seen_at = null) -> void:
 	var dx := target.x - from.x; var dz := target.z - from.z; var d := sqrt(dx * dx + dz * dz); var T := 0.55 + d / 30.0 if mode == "gl" else 0.8 + d / 20.0
 	list.push_back({"kind": "egren", "mode": mode, "pos": from, "src": from, "vel": Vector3(dx / T, (target.y - from.y + 0.5 * 9.8 * T * T) / T, dz / T), "life": 6.0 if mode == "gl" else 2.7, "fuse": 2.6, "beeps": 0,
 		"m": _mesh(Vector3.ONE * (0.07 if mode == "gl" else 0.09), "4a5236")})

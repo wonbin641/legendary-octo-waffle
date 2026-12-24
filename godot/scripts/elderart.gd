@@ -70,6 +70,8 @@ shader_type spatial;
 render_mode cull_back, diffuse_burley, specular_schlick_ggx, fog_disabled%s;
 stencil_mode write, compare_always, 2;   // (people take no moon shadow: MoonShadow.UNSHADOWED, as the other men's material)
 uniform vec4 bones[129];       // each bone's move from where it lies at rest, three rows of a matrix each
+uniform vec4 was[129];         // ... and in the pose before; he is so far on from that one to this (ManRig)
+uniform float mixed = 1.0;
 uniform sampler2D skin_tex : filter_linear_mipmap_anisotropic, repeat_disable;   // his colours
 uniform sampler2D bump_tex : filter_linear_mipmap_anisotropic, repeat_disable;   // how the surface leans (r, g), and the shade down in its folds (b)
 uniform vec3 tint = vec3(1.0);
@@ -86,6 +88,13 @@ void vertex() {
 	if (w.y > 0.0) { r0 += bones[b.y] * w.y; r1 += bones[b.y + 1] * w.y; r2 += bones[b.y + 2] * w.y; }
 	if (w.z > 0.0) { r0 += bones[b.z] * w.z; r1 += bones[b.z + 1] * w.z; r2 += bones[b.z + 2] * w.z; }
 	if (w.w > 0.0) { r0 += bones[b.w] * w.w; r1 += bones[b.w + 1] * w.w; r2 += bones[b.w + 2] * w.w; }
+	if (mixed < 1.0) {
+		vec4 q0 = was[b.x] * w.x; vec4 q1 = was[b.x + 1] * w.x; vec4 q2 = was[b.x + 2] * w.x;
+		if (w.y > 0.0) { q0 += was[b.y] * w.y; q1 += was[b.y + 1] * w.y; q2 += was[b.y + 2] * w.y; }
+		if (w.z > 0.0) { q0 += was[b.z] * w.z; q1 += was[b.z + 1] * w.z; q2 += was[b.z + 2] * w.z; }
+		if (w.w > 0.0) { q0 += was[b.w] * w.w; q1 += was[b.w + 1] * w.w; q2 += was[b.w + 2] * w.w; }
+		r0 = mix(q0, r0, mixed); r1 = mix(q1, r1, mixed); r2 = mix(q2, r2, mixed);
+	}
 	VERTEX = vec3(dot(r0, v), dot(r1, v), dot(r2, v));
 	NORMAL = normalize(vec3(dot(r0.xyz, n), dot(r1.xyz, n), dot(r2.xyz, n)));
 	TANGENT = normalize(vec3(dot(r0.xyz, t), dot(r1.xyz, t), dot(r2.xyz, t)));
@@ -172,13 +181,13 @@ const SK := [150.0, 130.0, 130.0, 210.0, 190.0, 210.0, 320.0, 70.0, 70.0, 120.0,
 const SD := [13.0, 12.0, 12.0, 15.0, 14.0, 15.0, 24.0, 6.0, 6.0, 9.0, 5.5, 5.0]
 const S_BACK := 0; const S_TURN := 1; const S_ROLL := 2; const S_NOD := 3; const S_HTURN := 4; const S_KICK := 5; const S_PUSH := 6; const S_SLV := 7; const S_SLVX := 8; const S_SKIRT := 9; const S_BOW := 10; const S_KNOT := 11
 
-class Rig:
+class Rig extends ManRig:
 	const SMOKE := Color(0.66, 0.71, 0.77)   # (as it is seen, by the film)
-	var e = null; var fx = null   # (his Enemies.Foe)
-	var mi: MeshInstance3D; var mat: ShaderMaterial; var stand: MeshInstance3D = null; var lens: MeshInstance3D = null
+	var fx = null
+	var mi: MeshInstance3D; var stand: MeshInstance3D = null; var lens: MeshInstance3D = null
 	var rng := RandomNumberGenerator.new()   # his own: how he looks never draws on the fights' numbers
 	var _off := ElderArt._off; var _len := ElderArt._len; var _fr := ElderArt._fr; var _arm0 := ElderArt._arm0   # (one table for all of them)
-	var lod := -1; var tick := 0; var acc := 0.0; var clock := 0.0; var fresh := true; var phone := false; var nearer := 1.0
+	var lod := -1; var tick := 0; var clock := 0.0; var phone := false; var nearer := 1.0
 	var P := PackedVector3Array(); var G: Array[Basis] = []; var rows := PackedVector4Array()   # (each bone: where it is, how it is turned from rest)
 	var sx := PackedFloat32Array(); var sv := PackedFloat32Array()
 	# how he goes
@@ -197,7 +206,7 @@ class Rig:
 		P.resize(NB); rows.resize(NB * 3); sx.resize(SK.size()); sv.resize(SK.size())
 		for b in NB: G.push_back(Basis.IDENTITY); P[b] = REST[b]
 		clock = rng.randf() * 20.0; ph = rng.randf(); gaze_t = rng.randf_range(0.5, 4.0); last = e.pos; stood = e.yaw
-		_afresh(); _pose(0.016, Vector3.ZERO, false); _skin()
+		_afresh(); _pose(0.016, Vector3.ZERO, false); _skin(0.0); fresh = true; acc = rng.randf() * 0.1
 
 	## his body is taken away: the man and it let go of each other (each held the other in memory for good)
 	func gone() -> void: e = null
@@ -223,18 +232,17 @@ class Rig:
 		var f := kind == "flash"
 		if f != flash_on: flash_on = f; mat.set_shader_parameter("flash", 1.0 if f else 0.0)
 
-	## each frame he is drawn (Enemies.update): his mesh by distance, and his bones (every frame up close, every other further
-	## off, every third far off; not while he is well behind you)
-	func sync(dt: float, cam: Transform3D) -> void:
-		tick += 1; acc += dt; clock += dt; var to: Vector3 = (e.pos as Vector3) - cam.origin
+	## each frame he is drawn (Enemies.update): his mesh by distance, and his bones when it is time for them (ManRig.due).
+	## seen: whether any of him can be in the picture (Enemies.in_picture)
+	func sync(dt: float, cam: Transform3D, seen := true) -> void:
+		tick += 1; clock += dt; var to: Vector3 = (e.pos as Vector3) - cam.origin
 		nearer = ElderArt.lens_k(e.g)
 		if nearer < 1.0 and to.dot(-cam.basis.z) < 0.9 * to.length(): nearer = 1.0   # (only whom the scope is on)
 		if e.lens < 1.0: nearer = e.lens   # (in the elf's scope, as near as it brings him: Enemies.lensed, 1.101.0)
-		shade(); _mesh(); _bits(dt)
-		if tick % (band() + 1) != 0: return
-		if to.dot(-cam.basis.z) < -4.0 and not fresh: return   # (behind you: he waits)
-		var real := acc; acc = 0.0; var st := minf(real, 0.1); fresh = false
-		_feet(st, real); _hands(st); _springs(st); _pose(st, cam.origin, true); _skin()
+		shade(); _bits(dt)
+		if not due(dt, seen): return
+		var real := acc; acc = 0.0; var st := minf(real, 0.1)
+		_mesh(); _feet(st, real); _hands(st); _springs(st); _pose(st, cam.origin, true); _skin(real)
 
 	func _mesh() -> void:
 		var lw := want_lod()
@@ -265,7 +273,11 @@ class Rig:
 
 	func _feet(dt: float, real: float) -> void:
 		var pos: Vector3 = e.pos; var yaw: float = e.yaw; var sc: float = e.scale; var d := pos - last; last = pos
-		if not put or d.length_squared() > 2.25 or real > 0.5: put = true; _afresh(); return   # (just put down, moved in one go, or unseen a while)
+		if not put or d.length_squared() > 2.25 or real > 0.5:   # (just put down, moved in one go, or unseen a while)
+			put = true; _afresh()
+			if Vector2(going.x, going.z).length() < 0.5 * sc: return
+			vel = Vector3(going.x, 0.0, going.z); d = vel * real; moving = true; run_k = clampf((vel.length() / sc - 0.4) / 2.6, 0.0, 1.0); ph = rng.randf()   # (come upon at a run: in the middle of a stride)
+			for i in 2: on[i] = false; from[i] = Vector3.ZERO; ftilt[i] = 0.3; fturn[i] = yaw
 		was_vel = vel; vel = vel.lerp(Vector3(d.x, 0.0, d.z) / maxf(real, 0.001), 1.0 - exp(-dt * 13.0)); var s := vel.length() / sc
 		moving = s > (0.28 if moving else 0.5); run_k = lerpf(run_k, clampf((s - 0.4) / 2.6, 0.0, 1.0) if moving else 0.0, 1.0 - exp(-dt * 8.0))
 		if moving:
@@ -432,14 +444,14 @@ class Rig:
 		var a := u * (1.0 - k); return Basis(u * a.x + Vector3(k, 0, 0), u * a.y + Vector3(0, k, 0), u * a.z + Vector3(0, 0, k))
 
 	## the bones out to the shader, and what is drawn beside him
-	func _skin() -> void:
+	func _skin(real: float) -> void:
 		for b in NB:
 			var bs := G[b]
 			var q: int = SLEEVE.get(b, -1)
 			if q >= 0 and slim[q] < 0.999: bs = bs * _narrow(_arm0[q / 3 * 2 + (0 if q % 3 == 0 else 1)], slim[q])
 			var X := bs.x; var Y := bs.y; var Z := bs.z; var o := P[b] - bs * (REST[b] as Vector3); var k := b * 3
 			rows[k] = Vector4(X.x, Y.x, Z.x, o.x); rows[k + 1] = Vector4(X.y, Y.y, Z.y, o.y); rows[k + 2] = Vector4(X.z, Y.z, Z.z, o.z)
-		mat.set_shader_parameter("bones", rows)
+		send(rows, real)
 		if lens.visible: lens.transform = Transform3D(G[B_HEAD], P[B_HEAD] - G[B_HEAD] * (REST[B_HEAD] as Vector3))
 
 	# ---- his shot ----
@@ -510,13 +522,13 @@ class Rig:
 	## he goes down (Enemies.update_dying, each frame): shot from the front his knees give and he goes over backwards; from
 	## behind, down on his knees and on to his face; the pistol slips from his hand. He lies there till he sinks
 	func fall(dt: float) -> void:
-		clock += dt; tick += 1; shade(); _mesh(); _bits(dt)
+		clock += dt; tick += 1; shade(); _mesh(); _bits(dt); every = 0.0
 		if fell < 0.0:
 			fell = 0.0; way = e.fall_dir; p0 = P.duplicate(); g0.clear(); loose = false
 			for b in NB: g0.push_back(G[b].get_rotation_quaternion())
 			over = clampf(struck.x * 1.2, -1.0, 1.0) * 0.5 + rng.randf_range(-0.3, 0.3)
 		if fell > 1.5: return
-		fell += dt; _springs(minf(dt, 0.05)); _lie(fell); _skin()
+		fell += dt; _springs(minf(dt, 0.05)); _lie(fell); _skin(0.0)
 
 	## where he is t seconds into his fall
 	func _lie(t: float) -> void:
