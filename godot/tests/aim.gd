@@ -1423,7 +1423,17 @@ func _ship_check() -> void:
 	main.command("gfx low"); for i in 3: main.world.ship._look()
 	var low: Image = await look.call(Vector3(-41.75, 1.62, 22.6), Vector3(-41.75, 1.9, 0.0)); out.low = tell.call(low); var part := _mean(a, low, all).snappedf(0.001); main.command("gfx good")
 	await stand.call(14); a = await look.call(Vector3(60.5, 1.62, -65.0), Vector3(89.0, 5.0, -65.0)); out.control = tell.call(a); var world_ := _share(a, Rect2(0.3, 0.2, 0.4, 0.4), blue); a = await look.call(Vector3(71.5, 1.62, -87.5), Vector3(71.5, 2.0, -99.5)); out.passage = tell.call(a)
-	await stand.call(15); a = await look.call(Vector3(71.5, 1.62, -102.5), Vector3(66.5, 4.0, -150.0)); out.hall = tell.call(a); var sh: Ship = main.world.ship; sh.break_gravity(); main.player.zero_g = false
+	await stand.call(15); a = await look.call(Vector3(71.5, 1.62, -102.5), Vector3(66.5, 4.0, -150.0)); out.hall = tell.call(a); var sh: Ship = main.world.ship
+	# 응애's saucer over the hall, looked down on: its white hull, part by part of it (what is not there without it, and is pale)
+	var disc := Node3D.new(); main.world.add_child(disc); MiteArt.saucer(disc); disc.position = Vector3(54.0, 9.0, -133.0); disc.visible = false; var hull := []
+	for from: Vector3 in [Vector3(1.5, 6.5, 5.5), Vector3(5.0, 2.6, 7.5)]:
+		var bare: Image = await look.call(disc.position + from, disc.position + Vector3(0, 0.6, 0)); disc.visible = true; var with_: Image = await look.call(disc.position + from, disc.position + Vector3(0, 0.6, 0)); disc.visible = false; var n := 0; var burnt := 0; var tone := 0.0
+		for y in range(0, with_.get_height(), 3):
+			for x in range(0, with_.get_width(), 3):
+				var c := with_.get_pixel(x, y); var b := bare.get_pixel(x, y); var hi := maxf(c.r, maxf(c.g, c.b)); var lo := minf(c.r, minf(c.g, c.b))
+				if lo > 0.4 and hi - lo < 0.24 and absf(c.r - b.r) + absf(c.g - b.g) + absf(c.b - b.b) > 0.15: n += 1; tone += (hi + lo) * 0.5; burnt += 1 if lo > 0.97 else 0
+		hull.push_back([n, snappedf(tone / maxf(n, 1.0), 0.001), snappedf(burnt / maxf(n, 1.0), 0.001)])
+	disc.queue_free(); sh.break_gravity(); main.player.zero_g = false
 	for i in 300: sh.update(1.0 / 30.0, 1.0 + i / 30.0)
 	sh.update(0.0, TAU * 0.75 / 5.5); var gone: Image = await look.call(Vector3(71.5, 1.62, -102.5), Vector3(66.5, 4.0, -150.0)); out.wrecked = tell.call(gone); sh.update(0.0, TAU * 0.25 / 5.5); var red: Image = await look.call(Vector3(71.5, 1.62, -102.5), Vector3(66.5, 4.0, -150.0)); out.alarm = tell.call(red); var beat := _mean(red, gone, all).snappedf(0.001)
 	var ok := true
@@ -1432,6 +1442,7 @@ func _ship_check() -> void:
 		ok and lock[0] > 0.015 and lock[1] > 0.25 and lock[2] < 0.6 and sky > 0.6 and stars > 12 and world_ > 0.03, [out, lock, sky, stars, world_])
 	check("...a flash by its wall lights it up; at 낮음 the same corridor, as bright and as warm; the gravity device wrecked, the hall is dimmer, and goes red with each turn of the warning lights; what is said under the crosshair is amber on a dark plate, not on the gold",
 		read[0] > 0.5 and read[1] > 0.55 and read[2] > 0.06 and flash.x > 0.05 and absf(part.x) < 0.04 and absf(part.y) < 0.04 and absf(part.z) < 0.04 and out.wrecked[0] < out.hall[0] * 0.9 and beat.x > 0.025 and beat.x > beat.y * 2.0 and beat.x > beat.z * 2.0, [read, flash, part, out.hall, out.wrecked, out.alarm, beat])
+	check("4-3 ((다음 버전), the owner's \"비행접시 흰 몸통도 번지지 않게 고쳐\"): the saucer's white hull keeps its shape in the hall's lamplight, light and shade on it, only its highlight burnt out", hull.all(func(q: Array) -> bool: return q[0] > 1500 and q[1] > 0.6 and q[1] < 0.88 and q[2] < 0.12), hull)
 	main.command("gfx " + gfx); main.apply_settings(); main.hud.visible = hud_; main.set_process(true); main.view.visible = true; main.ui.visible = true; main.to_menu(); await _frames(2)
 
 ## how much brighter part of picture a is than b, on the whole (each colour); with a third picture, only where b is another than that (what stands before it)
