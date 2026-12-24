@@ -9,7 +9,7 @@ H, W = form.HULLS, form.WINGS
 Z = lambda d: NOSE - d
 D = lambda px: (px - 88) / 134.6                                 # 옆 그림의 px를 기수 끝에서의 거리로
 Y = lambda py: (690 - py) / 134.6
-X = lambda x: (x - 0.70) / 0.99951                               # 가운데에서의 거리를 날개를 따라 간 길이로
+X = lambda x: float(F.far((x - 0.70) / 0.99951))                 # 그림에서 잰 가운데에서의 거리를 넓힌 날개를 따라 간 길이로
 ROOT = 2.175                                                     # 날개 뿌리의 코드
 
 

@@ -14,7 +14,7 @@ NAMES = ['wing_l', 'wing_r', 'ail_l', 'ail_r', 'flap_l', 'flap_r', 'spoil_l', 's
          'nleg', 'nfork', 'nwheel', 'nbrace', 'nrod', 'ndoor_l', 'ndoor_r',
          'mleg_l', 'mleg_r', 'mwheel_l', 'mwheel_r', 'mbrace_l', 'mbrace_r', 'mrod_l', 'mrod_r', 'mdoor_l', 'mdoor_r', 'mfold_l', 'mfold_r', 'odoor_l', 'odoor_r']
 LIMBER = 8
-BEND = (3.0, 14.2)
+BEND = (3.0, form.SHAPE.SPAN / 2)
 FOLD = 90.0                                                   # 큰 다리가 접히는 각
 OPEN = dict(ndoor=78.0, mdoor=82.0, mfold=-164.0, odoor=-118.0)          # 문짝이 열리는 각(왼쪽)
 _A = {}
@@ -33,9 +33,9 @@ def _axis():
         return p, unit(q - p)
     W, T = WINGS['wing'], WINGS['tail']
     A['ail_l'] = hinge(W, HINGE['wing'] + 0.030, *form.SHAPE.AIL)
-    A['flap_l'] = hinge(W, 0.715, 2.60, 6.48, -1)
+    A['flap_l'] = hinge(W, 0.715, 2.60, form.SHAPE.FLAPS[1][1], -1)
     A['flap_l'] = (A['flap_l'][0] + [0, -0.035, 0], A['flap_l'][1])
-    A['spoil_l'] = hinge(W, form.SHAPE.SPOIL[0], 2.04, 6.48, 1)
+    A['spoil_l'] = hinge(W, form.SHAPE.SPOIL[0], 2.04, form.SHAPE.FLAPS[1][1], 1)
     A['rud_l'] = hinge(T, HINGE['tail'] + 0.030, 0.3, 3.66)
     zf, yf, _ = form.SHAPE.FAN
     A['fan'] = (np.array([0, yf, zf]), z)

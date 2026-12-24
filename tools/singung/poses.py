@@ -279,9 +279,8 @@ def radio(gun, ps=None):
         e, fw, up = ps.eye(G, '.L')
         o += [(fw - unit([-0.16, 0.14, 1.0])) * 0.6, (up - unit([0.03, 1.0, -0.13])) * 0.3]
         # 왼손의 무전기: 입 앞, 위쪽이 귀 쪽으로 누움
-        mouth = ps.at(G, 'head', m.V[MOUTH].mean(0))
         R = G[m.i['head']][:3, :3]
-        c = mouth + R @ np.array([0.040, -0.030, 0.062])
+        c = ps.at(G, 'head', m.V[LIPS].mean(0)) + R @ np.array(TALK)
         o += grip(ps, G, '.L', c, R @ unit([0.52, 0.80, -0.10]), R @ unit([-0.55, 0.25, -0.75]), 0.22)
         el, sh = ps.at(G, 'lowerarm01.L'), ps.at(G, 'upperarm01.L')
         o.append((el - (sh + [0.095, -0.235, 0.130])) * 0.8)
@@ -328,18 +327,17 @@ def look(ps=None, start=None):
     return ps, p, r
 
 
-def _mouth():
-    """입술 가운데의 점들(바탕 메시의 번호)."""
+def _lips():
+    """입술 앞의 점들(바탕 메시의 번호)."""
     V = man.shape(man.LOOK['helper'])
-    j = man.skeleton()[0]['joints']
-    F, G = man.read()[2], man.read()[4]
+    y = V[np.unique(man.read()[2][man.read()[4]['joint-mouth']])].mean(0)[1]
     b = V[:man.NB]
-    e = V[np.unique(F[G['joint-mouth']])].mean(0) if 'joint-mouth' in G else None
-    k = np.abs(b[:, 0]) < 0.012
-    return np.nonzero(k & (np.linalg.norm(b - e, axis=1) < 0.03))[0] if e is not None else np.nonzero(k)[0][:1]
+    k = (np.abs(b[:, 0]) < 0.010) & (np.abs(b[:, 1] - y) < 0.010)
+    return np.nonzero(k & (b[:, 2] > b[k, 2].max() - 0.005))[0]
 
 
-MOUTH = _mouth()
+LIPS = _lips()
+TALK = (0.037, -0.025, 0.031)                # 입술 앞에서 무전기의 가운데까지(머리의 틀에서): 마스크에서 6 mm쯤 뜨고 손가락도 얼굴에 닿지 않음
 
 
 def path(name):

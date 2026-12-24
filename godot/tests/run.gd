@@ -20612,10 +20612,10 @@ func _saetbyol() -> void:
 	var names := [all[0].get_meta("names"), all[2].get_meta("names")]; var mats := [all[0].get_meta("mats"), all[2].get_meta("mats")]
 	for i in 2: for q: String in mats[i]: if not SA.MATS.has(q): bad.push_back("no stuff " + q)
 	var many := func(f: String, lo: int, hi: int) -> bool: var t: Array = said[f].tri; return int(t[0]) > lo and int(t[0]) < hi and t.size() >= 6 and int(t[1]) < int(t[0]) * 0.65 and int(t[-1]) < int(t[0]) * 0.11
-	check(SAETBYOL + "their meshes of more than 200,000 triangles each in one surface (one call), five lighter ones by distance in each (the last a tenth of it or less), a missile by itself, and the light ones that cast their shadows; every corner on one of its bones and of one of the stuffs in MATS, the shaders' tables as long; the first 28.4 m across its wings and 13.9 m long, the second 20.8 and 11.1, a missile 1.8",
+	check(SAETBYOL + "their meshes of more than 200,000 triangles each in one surface (one call), five lighter ones by distance in each (the last a tenth of it or less), a missile by itself, and the light ones that cast their shadows; every corner on one of its bones and of one of the stuffs in MATS, the shaders' tables as long; the first 35 m across its wings (the owner's '넓혀.', (다음 버전)) and 13.9 m long, the second 20.8 and 11.1, a missile 1.8",
 		bad.is_empty() and many.call("s4", 200000, 330000) and many.call("s9", 200000, 330000) and int(said.s9_round.tri[0]) > 3500 and said.s4_shade.tri[0] < 15000 and said.s9_shade.tri[0] < 15000 and said.s9_round_shade.tri[0] < 1000 and said.s4.bones == names[0].size() and said.s9.bones == names[1].size()
 		and SA.BODY_SHADER.contains("uniform vec4 mat_a[%d];" % SA.NMAT) and SA.BODY_SHADER.contains("uniform vec4 mark_c[%d];" % SA.NMARK) and SA.BONES_GLSL.contains("uniform vec4 bones[%d];" % (SA.NBONE * 3)) and mats[0].size() <= SA.NMAT and mats[1].size() <= SA.NMAT
-		and (said.s4.size as Vector3).distance_to(Vector3(28.4, 4.73, 13.86)) < 0.1 and (said.s9.size as Vector3).distance_to(Vector3(20.82, 4.03, 11.14)) < 0.1 and absf(said.s9_round.size.z - 1.78) < 0.05 and maxf(said.s9_round.size.x, said.s9_round.size.y) < 0.36, [bad, said, mats[0].size(), mats[1].size()])
+		and (said.s4.size as Vector3).distance_to(Vector3(35.0, 4.73, 13.86)) < 0.1 and (said.s9.size as Vector3).distance_to(Vector3(20.82, 4.03, 11.14)) < 0.1 and absf(said.s9_round.size.z - 1.78) < 0.05 and maxf(said.s9_round.size.x, said.s9_round.size.y) < 0.36, [bad, said, mats[0].size(), mats[1].size()])
 	# ---- their pictures, and the charts their skins are drawn from: whole numbers, never mixed with their neighbours; and the markings, each to be read from outside, the right way up
 	var pics := []; var lost := 0; var kinds := {}; var read := []; var askew := []; var flags := []
 	for q: String in ["s4_mask", "s4_lines", "s9_mask", "s9_lines", "mark"]:
@@ -20713,14 +20713,14 @@ func _saetbyol() -> void:
 	check(SAETBYOL + "the second's camera looks round to its left and down; a propeller or fan too fast to be seen turns into a disc; the wings' tips rise by what is asked and the missiles with the wing; and they are drawn as the Vulcan is: a body that casts nothing, the light mesh that casts its shadow (the engine's own on the computer, in the layer of the game's own shadow picture on the web), the game's occlusion not darkening their corners twice",
 		e0.dot(Vector3.BACK) > 0.98 and e1.dot(Vector3.RIGHT) > 0.98 and e2.y < -0.55 and absf(tip - 0.35) < 0.01 and disc == [false, true, 1.0, 1.0, true] and draw == [way, way, web, web], [e0, e1, e2, tip, disc, draw])
 	root.free()
-	# ---- what is heard of the first: its three loops, each going round without a seam
-	var loops := []; var seams := []
-	for q: String in JetVoice.LOOPS:
+	# ---- what is heard of them (and of the AN-2, (다음 버전)): three loops to each, each going round without a seam
+	var loops := []; var seams := []; var three := []; for q: Dictionary in JetVoice.KINDS.values(): three.append_array(q.loops)
+	for q: String in three:
 		var w := (Snd._round(q) as Array)[0] as AudioStreamWAV; var f := FileAccess.get_file_as_bytes("res://sounds/%s.wav" % q); var o := 12; while f.slice(o, o + 4).get_string_from_ascii() != "data": o += 8 + f.decode_u32(o + 4)
 		var d := f.slice(o + 8, o + 8 + f.decode_u32(o + 4)); var n := d.size() / 2; var peak := 0; var jump := absi(d.decode_s16(0) - d.decode_s16((n - 1) * 2)); var step := 0; var sum := 0.0
 		for i in range(0, n - 1): var v := d.decode_s16(i * 2); peak = maxi(peak, absi(v)); sum += float(v) * v; if i % 7 == 0: step = maxi(step, absi(d.decode_s16(i * 2 + 2) - v))
 		loops.push_back([q, snappedf(w.get_length(), 0.1), w.mix_rate, w.loop_mode, w.loop_end, n, snappedf(linear_to_db(sqrt(sum / n) / 32768.0), 0.1), peak]); seams.push_back(jump <= step)
-	check(SAETBYOL + "the first's engine is three loops of five to eight seconds (the whine of its fan, the roar of its exhaust, the low of it from far off), each going round and round without a click, none of them cut off at its loudest", loops.all(func(q: Array) -> bool: return q[1] >= 4.9 and q[1] <= 8.1 and q[3] == AudioStreamWAV.LOOP_FORWARD and q[4] == q[5] - 1 and q[6] > -27.0 and q[6] < -18.0 and q[7] < 30000) and seams.all(func(b: bool) -> bool: return b), [loops, seams])
+	check(SAETBYOL + "the first's engine is three loops of five to nine seconds (the whine of its fan, the roar of its exhaust, the low of it from far off), and so are the second's and the AN-2's (its engine, its propeller, the low of it), each going round and round without a click, none of them cut off at its loudest", loops.size() == 9 and loops.all(func(q: Array) -> bool: return q[1] >= 4.9 and q[1] <= 8.6 and q[3] == AudioStreamWAV.LOOP_FORWARD and q[4] == q[5] - 1 and q[6] > -27.0 and q[6] < -18.0 and q[7] < 30000) and seams.all(func(b: bool) -> bool: return b), [loops, seams])
 	# ---- as it goes over at 160 m/s and 130 m up, told at uneven frames: when, from where, how high, how much of each
 	var v := JetVoice.new(0); var rng := RandomNumberGenerator.new(); rng.seed = 5; var t := 0.0; var ear := Vector3(40, 1.7, 0); var heard := []; var tremble := 0.0; var late := 0.0; var came := 0.0
 	while t < 15.0:
@@ -20739,6 +20739,16 @@ func _saetbyol() -> void:
 	for i in 90: await get_tree().process_frame; if not Snd._hums.any(func(h: Variant) -> bool: return h.p.playing): break
 	var quiet := Snd._hums.map(func(h: Variant) -> bool: return h.p.playing); Snd.volume = vol[0]; Snd.sfx = vol[1]; Snd.listener = vol[2]; Snd.listener_yaw = vol[3]
 	check(SAETBYOL + "it is played on three of the four voices the game keeps for what hums as it flies, from the one it is given on, each from the side it is on; and once it is not told of any more it falls silent by itself", on.slice(1) == [["s4_whine", true, true, true], ["s4_roar", true, true, true], ["s4_far", on[3][1], true, on[3][3]]] and on[0][0] == "" and quiet == [false, false, false, false], [on, quiet])
+	# ---- what a propeller drives ((다음 버전), the owner's "넣어."): the second's, as it goes by 60 m off at 75 m/s, and the AN-2's
+	v = JetVoice.new(1, "s9"); var side := []
+	for i in 400: var z := 75.0 * (i / 30.0 - 6.0); v.tell(1.0 / 30.0, Vector3(60, 20, z), Vector3.BACK, 0.9); var h := v.hear(Vector3.ZERO); if i > 60: side.push_back([z, h.pitch, h.mix, h.loud])
+	var by := side.reduce(func(x: Array, y: Array) -> Array: return y if y[2].y * y[3] > x[2].y * x[3] else x) as Array; var MP := JetVoice.mix_prop; var down := [JetVoice.new(0, "s9"), JetVoice.new(0, "a2"), JetVoice.new(0)].map(func(q: JetVoice) -> float: q.tell(0.1, Vector3(0, 10, 0), Vector3.BACK, 0.0); q.tell(0.1, Vector3(0, 10, 0), Vector3.BACK, 0.0); return q.hear(Vector3.ZERO).pitch)
+	Snd.volume = 0.7; Snd.sfx = 1.0; Snd.listener = Vector3.ZERO; v = JetVoice.new(1, "s9"); for i in 12: v.fly(1.0 / 60.0, Transform3D(Basis.IDENTITY, Vector3(-30, 60, 10)), 1.0); await get_tree().process_frame
+	var turned := Snd._hums.map(func(h: Variant) -> String: return h.name if h.p.playing else ""); Snd.volume = vol[0]; Snd.sfx = vol[1]; Snd.listener = vol[2]
+	for i in 90: await get_tree().process_frame; if not Snd._hums.any(func(h: Variant) -> bool: return h.p.playing): break
+	check(SAETBYOL + "the second is heard by a propeller's buzz, its engine's whine and the low of it from far off, on voices of the same four: high as it comes and low as it goes, its buzz loudest abeam and least from before it, where the whine is; its note winds down with its engine (and the AN-2's), a jet's hardly",
+		absf(by[0]) < 45.0 and side[0][1] > 1.1 and side[-1][1] < 0.85 and MP.call(0.0, 60.0, 0.9).y > MP.call(1.0, 60.0, 0.9).y * 2.5 and MP.call(1.0, 60.0, 0.9).x > MP.call(-1.0, 60.0, 0.9).x * 3.0 and MP.call(0.0, 1500.0, 0.9).z > MP.call(0.0, 1500.0, 0.9).y * 3.0 and MP.call(0.0, 60.0, 0.0).y == 0.0
+		and absf(down[0] - 0.45) < 0.01 and absf(down[1] - 0.40) < 0.01 and absf(down[2] - 0.86) < 0.01 and turned == ["", "s9_whine", "s9_buzz", "s9_far"], [by, side[0], side[-1], down, turned])
 
 # ---------------- 1.102.0: stage 1-2's light-saber men, one man with one blade or two, from the owner's pictures and films (SaberArt) ----------------
 const SABER := "stage 1-2's light-saber men (1.102.0): "
@@ -21706,7 +21716,7 @@ func _colossus() -> void:
 ## stage shows yet. Here all of it is there, in the builds none of it, so nothing else in the game may ask for it: the day a stage
 ## does, its line comes off the filter (all four of them) and this check is told so by OWN
 func _packs() -> void:
-	const OWN := {"art/vulcan/*": ["VulcanArt", "vulcanart"], "art/an2/*": ["An2Art", "an2art"], "art/saetbyol/*": ["SaetbyolArt", "saetbyolart"], "art/singung/*": ["(SingungArt|SoldierArt)", "singungart", "soldierart"], "sounds/s4_*": ["JetVoice", "jetvoice"]}   # (who asks for each, and the scripts whose own it is)
+	const OWN := {"art/vulcan/*": ["VulcanArt", "vulcanart"], "art/an2/*": ["An2Art", "an2art"], "art/saetbyol/*": ["SaetbyolArt", "saetbyolart"], "art/singung/*": ["(SingungArt|SoldierArt)", "singungart", "soldierart"], "sounds/s4_*": ["JetVoice", "jetvoice"], "sounds/s9_*": ["JetVoice", "jetvoice"], "sounds/a2_*": ["JetVoice", "jetvoice"]}   # (who asks for each, and the scripts whose own it is)
 	var cfg := ConfigFile.new(); cfg.load("res://export_presets.cfg"); var filters := []
 	for sec in cfg.get_sections(): if cfg.has_section_key(sec, "exclude_filter"): filters.push_back(cfg.get_value(sec, "exclude_filter"))
 	var left_out := Array(str(filters[0]).split(", ")).filter(func(q: String) -> bool: return q != "tests/*" and q != "*.txt")
@@ -21947,6 +21957,34 @@ func _singung() -> void:
 		var t: Texture2D = load(SA.DIR + q + ".webp"); var im := t.get_image(); pics[q] = [t.get_width(), t.get_height(), im.has_mipmaps()]; kb += FileAccess.open(SA.DIR + q + ".webp", FileAccess.READ).get_length() / 1000
 	check(SINGUNG + "their pictures: the shade, wear and dirt of the launcher and of each man's clothes 2048 pixels square, each man's skin 1536, the camouflage and weave they share, all of them shrinking without shimmering; the whole of it, meshes too, less than 17 MB",
 		["singung_mask", "gunner_mask", "helper_mask"].all(func(q: String) -> bool: return pics[q] == [2048, 2048, true]) and ["gunner_skin", "helper_skin"].all(func(q: String) -> bool: return pics[q][0] >= 1024 and pics[q][2]) and pics.values().all(func(q: Array) -> bool: return q[2]) and kb < 17000, [pics, kb])
+	# ---- the white masks of the owner's pictures (다음 버전: "씌워"); and no two places of a man on one spot of his pictures (the mate's mask was folded over itself there at first: his chin came out black)
+	var worn := {}
+	for who: String in ["gunner", "helper"]:
+		var a: Array = arrays[who]; var ms: PackedStringArray = all[who].get_meta("mats"); var im := ms.find("mask"); var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]; var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		var c0: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]; var c1: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM1]; var names: PackedStringArray = all[who].get_meta("bones"); var jaw := names.find("jaw"); var eye: Vector3 = all[who].get_meta("joint")[names.find("eye.L")]
+		var at := {}; var twice := 0; var lo := Vector3.INF; var hi := -Vector3.INF; var n := 0; var low := Vector2.ZERO; var top := Vector2.ZERO
+		for i in range(0, ix.size(), 3):
+			var u := (uv[ix[i]] + uv[ix[i + 1]] + uv[ix[i + 2]]) / 3.0
+			if u.x < 0.0: continue
+			var kind: float = MA.MATS[ms[int(c0[ix[i] * 4]) >> 6]][5]; var key := int(u.x * 1024.0) + int(u.y * 1024.0) * 1024 + (1 << 20 if kind == MA.SKIN or kind == MA.EYE else 0); var c := (vs[ix[i]] + vs[ix[i + 1]] + vs[ix[i + 2]]) / 3.0
+			if not at.has(key): at[key] = c
+			elif (at[key] as Vector3).distance_to(c) > 0.012: twice += 1
+		for i in vs.size():
+			if int(c0[i * 4]) >> 6 != im: continue
+			var v := vs[i] - eye; n += 1; lo = lo.min(v); hi = hi.max(v); var j := 0.0
+			for q in 4: if (int(c0[i * 4]) & 63 if q == 0 else int(c0[i * 4 + q])) == jaw: j += c1[i * 4 + q]
+			if v.y < -0.095: low += Vector2(j, 1.0)
+			if v.y > -0.045 and v.z > 0.0: top += Vector2(j, 1.0)
+		worn[who] = {"corners": n, "from": lo.snapped(Vector3.ONE * 0.001), "to": hi.snapped(Vector3.ONE * 0.001), "with the jaw": [snappedf(low.x / maxf(low.y, 1.0), 0.01), snappedf(top.x / maxf(top.y, 1.0), 0.01)], "two on one spot": twice}
+	check(SINGUNG + "both wear a white mask as in the owner's pictures: from under the eyes to under the chin and from cheek to cheek, looped behind the ears, its lower half going with the jaw when he talks and its upper hem not; and nowhere do two places of a man (12 mm apart or more) lie on one spot of his pictures", worn.values().all(func(w: Dictionary) -> bool:
+		return w.corners > 2000 and w.to.y < 0.012 and w.from.y < -0.11 and w["with the jaw"][0] > 0.6 and w["with the jaw"][1] < 0.1 and w["two on one spot"] < 20), worn)
+	# ---- the four glasses of the mate's binoculars look out of it (one of the front two faced inwards till then: one saw through it into the tube, and his hand behind)
+	var ga: Array = arrays.helper; var gm: int = (all.helper.get_meta("mats") as PackedStringArray).find("lens"); var gv: PackedVector3Array = ga[Mesh.ARRAY_VERTEX]; var gx: PackedInt32Array = ga[Mesh.ARRAY_INDEX]; var g0: PackedFloat32Array = ga[Mesh.ARRAY_CUSTOM0]; var panes: Array = []; var mid := Vector3.ZERO
+	for i in range(0, gx.size(), 3):
+		if int(g0[gx[i] * 4]) >> 6 != gm: continue
+		var p := gv[gx[i]]; var q := gv[gx[i + 1]]; var t := gv[gx[i + 2]]; panes.push_back([(p + q + t) / 3.0, (t - p).cross(q - p).normalized()]); mid += (p + q + t) / 3.0   # (clockwise is the side that is seen)
+	mid /= maxf(1.0, panes.size()); var outs := panes.map(func(g: Array) -> float: return (g[1] as Vector3).dot(g[0] - mid))
+	check(SINGUNG + "the four glasses of the mate's binoculars, two before and two at the eyes, look out of it, so that nobody sees into its tubes", outs.size() > 200 and outs.all(func(k: float) -> bool: return k > 0.03), [outs.size(), outs.min() if not outs.is_empty() else 0.0, outs.filter(func(k: float) -> bool: return k <= 0.03).size()])
 	# ---- the launcher's parts where its maker's own rig put them (tools/singung/rig.py)
 	var r := SA.make(root); var far := []
 	for q: Dictionary in all.singung.get_meta("ref"):
