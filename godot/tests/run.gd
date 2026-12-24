@@ -22304,6 +22304,7 @@ func _korea() -> void:
 	await _korea_map()
 	await _korea_fight()
 	await _korea_roster()
+	await _korea_book()
 
 ## stage 8's land ((다음 버전), korea.gd): its lie, the hundred in their home towns, that everybody can walk to you and you to
 ## every island, the line nobody crosses, and the tactical map's names
@@ -22458,3 +22459,34 @@ func _korea_roster() -> void:
 			if not a.is_empty(): bad.push_back([z[0], z[2], key, a])
 	check("the roster, and the menu, the briefing and the pause with the way to it, at every size the touch rules name, a phone held upright and beside a camera hole: nothing off the screen, over another, squeezed or under 44 points, the picked name in sight", bad.is_empty() and looks == 35, [bad, looks])
 	u.free(); _beast_free(S); await get_tree().process_frame
+
+## stage 8 in the enemy book and its recommended kit ((다음 버전)): the cards say what the soldiers are; everything but the jetpack is
+## recommended (the owner's), and with eight guns for seven places it can still be had
+func _korea_book() -> void:
+	reset_test_state(); seed(818); var ST := Store.ST_KOREA; var S := _beast_set(); var en: Enemies = S.en; var gm: Game = S.gm; gm.begin(ST)
+	var cards: Array = Codex.foes().filter(func(c): return (c.st as Array).has("8")); var man: Enemies.Foe = en.list.filter(func(e): return not e.boss)[0]; var chief: Enemies.Foe = gm.boss; var B: Array = Enemies.BURST.pistol
+	check("the enemy book has stage 8's two, the soldiers and the colonel, and a button for them: how many, their health, what a shot does and what they pay as in the fight, and that they are 탈락",
+		Codex.CHIPS.has(["8", "8"]) and cards.size() == 2 and str(cards[0].hp) == Codex.n(man.hp) and str(cards[0].trait).begins_with("%d명" % (en.list.size() - 1)) and str(cards[0].trait).contains("탈락") and str(cards[0].dmg) == "한 발 %s · %d~%d발씩 끊어 쏨" % [Codex.n(B[3]), B[0], B[1]]
+		and int(cards[1].boss) == 1 and cards[1].name == chief.name and str(cards[1].hp) == Codex.n(chief.hp) and str(cards[1].dmg).begins_with("한 발 %s ·" % Codex.n(float(B[3]) * chief.dmg_mul)) and int(cards[1].pay) * Store.PAY == Game.boss_pay(Game.BOSS[ST]), cards)
+	# ---- the kit
+	var keep: Dictionary = Store.save; var dev: bool = Store.settings.dev; Store.settings.dev = false; Store.save = Store.save0()
+	var guns8 := ["pistol", "shotgun", "rifle", "smg", "sniper", "gl", "lmg", "rocket"]; var all8: Array = Meta.spec(ST).all; var fresh := Meta.missing(ST)
+	Store.save.items.helmet = 1; Store.save.items.vest = 10; Store.save.owned = guns8.slice(1); Store.save.loadout = guns8.slice(0, 7); var no_rocket := Meta.missing(ST)   # (all of them yours, one left out of the seven places)
+	Store.save.loadout = guns8.slice(1); var no_pistol := Meta.missing(ST)
+	Store.save.loadout = guns8.slice(0, 6) + [null]; var hole := Meta.missing(ST)   # (a place left empty: one more could go in)
+	Store.save.loadout = guns8.slice(0, 7); Store.save.owned = guns8.slice(1, 7); var not_yours := Meta.missing(ST)
+	Store.save.owned = guns8.slice(1); Store.save.items.vest = 0; var no_vest := Meta.missing(ST); Store.save.items.vest = 10; Store.save.loadout = guns8.slice(0, 7); var lab := Meta.missing(3)   # (3 wants fewer than seven: the rocket must be in, as always)
+	check("stage 8's recommended kit is everything but the jetpack; the layout has seven places for its eight guns, so whichever one is left out need only be yours; an empty place, a gun not yours or an item short still counts, and other stages count as they did",
+		all8 == guns8 + ["helmet", "vest"] and Meta.spec(ST).any.is_empty() and Meta.must(ST).is_empty() and fresh == guns8.slice(1) + ["helmet", "vest"] and no_rocket.is_empty() and no_pistol.is_empty() and hole == ["rocket"] and not_yours == ["rocket"] and no_vest == ["vest"] and lab == ["rocket"], [all8, fresh, no_rocket, no_pistol, hole, not_yours, no_vest, lab])
+	# ---- the book's page, and the menu with the longest list of what is missing
+	Store.save = Store.save0(); var u := _ui(); u.game = gm; u.guns = S.g; add_child(u); u._build_menu(); u._build_codex(); u.cx_tab = "enemy"; var bad := []
+	for z: Array in [[Vector2(915, 412), true], [Vector2(780, 360), true], [Vector2(740, 320), true], [Vector2(1280, 800), true], [Vector2(1280, 720), false]]:
+		u.size = z[0]; u.is_touch = z[1]; u.sel = ST; u.cx_st = "8"
+		for key: String in ["codex", "menu"]:
+			u.back_stack.clear(); u.show_screen(key); u.layout(); for i in 3: await get_tree().process_frame
+			var a := _cs_look(u, z[0], [0.0, 0.0, 0.0, 0.0], key)
+			if key == "codex" and not (_words(u.cx_list).contains("훈련 병사") and _words(u.cx_list).contains("훈련대장 강태산 대령")): a.push_back("cards")
+			if key == "menu" and not (u.spec_full.contains("유도로켓발사기") and not u.spec_full.contains("제트백팩")): a.push_back(u.spec_full)
+			if not a.is_empty(): bad.push_back([z[0], key, a])
+	check("the book open at stage 8 and the menu with its kit, on three phones, a tablet and a computer: nothing off the screen, over another or squeezed", bad.is_empty(), bad)
+	u.free(); Store.save = keep; Store.settings.dev = dev; _beast_free(S); await get_tree().process_frame
