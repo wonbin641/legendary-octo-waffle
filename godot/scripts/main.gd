@@ -90,14 +90,14 @@ func _ready() -> void:
 	grade = Grade.new(); add_child(grade); grade.attach(picture.scene_vp); world.grade = grade
 	cam = Camera3D.new(); cam.near = 0.05; cam.far = World.FAR; cam.fov = BASE_FOV; cam.rotation_order = EULER_ORDER_YXZ; add_child(cam); cam.make_current()
 	picture.follow = cam; vcam = cam
-	cam.set_cull_mask_value(MoonShadow.ENCODE, false); cam.set_cull_mask_value(AoView.LAYER, false)   # those quads are for their own cameras only
+	cam.set_cull_mask_value(MoonShadow.ENCODE, false); cam.set_cull_mask_value(AoView.LAYER, false); cam.set_cull_mask_value(TameLine.LAYER, false)   # those quads are for their own cameras only
 	cam.set_cull_mask_value(Gfx.STAND_IN, false)   # (and the zombies' stand-ins for the moon's shadow picture: ZombieArt)
 	world.use_ao = not is_touch   # the browser game's occlusion: computers at its top quality levels, never phones
 	world.on_level = _on_level; world.on_under = func(_u: int) -> void: _on_level(World.GFX_LEVELS[world.gfx_level])
 	if not is_touch:   # the computer's quality ladder, as the browser game's Gfx.init
 		world.gfx_soft = gpu_soft(gpu_name); world.gfx_mode = str(Store.settings.gfx); world.gfx_init(Store.level_saved(), Store.cap_saved())
 	fx = Fx.new(); add_child(fx); world.fx = fx
-	proj = Proj.new(); add_child(proj); enemies = Enemies.new(); add_child(enemies); loot = Loot.new(); add_child(loot)
+	proj = Proj.new(); add_child(proj); enemies = Enemies.new(); add_child(enemies); world.tame.en = enemies; loot = Loot.new(); add_child(loot)
 	world.caster_roots = [enemies, loot]   # people, animals, robots and what they drop cast the moon's shadow, as there
 	guns = Guns.new(); game = Game.new()
 	guns.player = player; guns.cam = cam; guns.world = world; guns.enemies = enemies; guns.fx = fx; guns.proj = proj

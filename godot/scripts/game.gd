@@ -219,6 +219,7 @@ func begin(stage_: int) -> void:
 	if enemies.list.any(func(e: Enemies.Foe) -> bool: return Blood.of(e)):   # (1.99.0: and their blood, not at the first shot)
 		var b := fx.blood_ready(enemies); b.stage(world.lab != null, Safari.WATER if world.safari != null else null); tiny.append_array(b.warm())
 	tiny.append_array(GiantBoss.warm())   # (5-2's giant: his ash, his lightning's marks, the water, (다음 버전))
+	tiny.append_array(world.tame.warm())   # (the green line round a tamed animal, not as you first get on one, 1.104.0)
 	if not tiny.is_empty(): fx.unseen(tiny)
 	if world.village != null: world.village.drop_ghosts()   # (stage 2: the crates out in the village only kept the zombies where the browser game puts them)
 	if stage == Store.ST_ARMED:
