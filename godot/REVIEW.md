@@ -19,7 +19,7 @@
 - **웹판, 다운로드판(Windows), 앱판(Android)은 코드가 하나입니다.** 셋 다 `godot/`의 같은 GDScript를 Godot의 내보내기
   설정(`godot/export_presets.cfg`)만 바꿔 만듭니다. 버전마다 다른 것은 렌더러, 빌드 스크립트, 그리고
   `OS.has_feature(...)`와 `Gfx.fplus`로 갈리는 몇 군데뿐입니다(아래 표).
-- 크기(1.101.0): GDScript 196개 파일 약 102,600줄(7.7 MB), 시험 약 26,400줄(그중 `tests/run.gd`가 19,400줄, 최종 시험 `tests/final/final.gd`가 3,000줄). 한 번에 다 넣기
+- 크기(1.102.0): GDScript 226개 파일 약 114,900줄(8.8 MB), 시험 약 29,600줄(그중 `tests/run.gd`가 21,900줄, 최종 시험 `tests/final/final.gd`가 3,000줄). 한 번에 다 넣기
   어려우면 아래 묶음 0~23을 차례로 봅니다.
 
 ## 세 버전
