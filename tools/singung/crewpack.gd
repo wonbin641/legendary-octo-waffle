@@ -36,7 +36,12 @@ func one(p: String) -> void:
 	m.set_meta("bones", PackedStringArray(info.bones)); m.set_meta("up", PackedInt32Array(info.up)); m.set_meta("mats", PackedStringArray(info.mats)); m.set_meta("tile", PackedFloat32Array(info.tile)); m.set_meta("bind", PackedFloat32Array(info.bind))
 	var jt := PackedVector3Array(); for q: Array in info.joint: jt.push_back(Vector3(q[0], q[1], q[2]))
 	m.set_meta("joint", jt); var mv := {}
-	for k: String in info.moves: mv[k] = {"shape": PackedInt32Array(info.moves[k].shape), "data": PackedFloat32Array(info.moves[k].data)}
+	for k: String in info.moves:   # (moves.py: the poses, three rows of a matrix a bone; and what they go by)
+		var d := PackedFloat32Array(info.moves[k].data)
+		if (info.moves[k].shape as Array).size() < 4: mv[k] = d; continue
+		var v := PackedVector4Array(); v.resize(d.size() / 4)
+		for i in v.size(): v[i] = Vector4(d[i * 4], d[i * 4 + 1], d[i * 4 + 2], d[i * 4 + 3])
+		mv[k] = v
 	m.set_meta("moves", mv)
 	save(m, "res://art/singung/%s.res" % who); save(sm, "res://art/singung/%s_shade.res" % who)
 

@@ -15,7 +15,7 @@ W, H, PAD, SS = 1024, 1024, 8, 3
 OFF = 0.0009
 # 이름: (가로 m, 세로 m, mm마다 픽셀)
 SIZE = dict(red=(0.066, 0.046, 6.0), arrow=(0.150, 0.026, 3.4), slot=(0.026, 0.040, 5.4), data=(0.050, 0.030, 7.6), care=(0.044, 0.016, 7.6), tube=(0.215, 0.017, 4.4), heavy=(0.052, 0.034, 5.8),
-            crate=(0.250, 0.105, 2.0), upright=(0.075, 0.075, 2.4), lot=(0.110, 0.012, 4.4), rear=(0.120, 0.020, 4.0))
+            crate=(0.250, 0.105, 2.0), upright=(0.075, 0.075, 2.4), lot=(0.110, 0.012, 4.4), rear=(0.120, 0.020, 4.0), arrowL=(0.150, 0.026, 3.4), rearL=(0.120, 0.020, 4.0))
 WHITE, YELLOW, INK, RED = (222, 222, 210, 255), (214, 178, 62, 255), (22, 23, 22, 255), (138, 28, 22, 255)
 
 
@@ -68,8 +68,8 @@ def draw(path):
     p.box(5, 15.0, 61, 15.5, WHITE)
     for i, t in enumerate(('발사관 뒤에 서지 마시오', '돌릴 때 손이 끼지 않게', 'KEEP CLEAR OF THE REAR')):
         p.text(33, 21.0 + 8.0 * i, t, 4.0 if i < 2 else 3.4, WHITE, 'semi')
-    p = Pen(im, 'arrow')
-    p.poly([(148, 13), (128, 4.5), (128, 10.6), (34, 10.6), (22, 3.0), (15, 3.0), (21, 13), (15, 23.0), (22, 23.0), (34, 15.4), (128, 15.4), (128, 21.5)], WHITE)
+    for n, f in (('arrow', lambda x: x), ('arrowL', lambda x: 150 - x)):       # (왼쪽 옆에 붙는 것은 앞이 글의 왼쪽)
+        Pen(im, n).poly([(f(x), y) for x, y in ((148, 13), (128, 4.5), (128, 10.6), (34, 10.6), (22, 3.0), (15, 3.0), (21, 13), (15, 23.0), (22, 23.0), (34, 15.4), (128, 15.4), (128, 21.5))], WHITE)
     p = Pen(im, 'slot')
     p.box(0.4, 0.4, 25.6, 39.6, (16, 17, 16, 255), WHITE, 0.7, 2.0)
     p.box(6.0, 5.0, 20.0, 25.0, (54, 60, 50, 255), WHITE, 0.5, 6.5)
@@ -83,7 +83,7 @@ def draw(path):
         p.text(3, 12.2 + 4.6 * i, a, 2.5, INK, 'semi', 'lm')
         p.text(13, 12.2 + 4.6 * i, b_, 2.5, INK, 'reg', 'lm')
     for i, wd in enumerate((.5, .3, .8, .3, .5, .9, .3, .4, .7, .3, .5, .3, .8, .4)):
-        p.box(35.5 + i * 0.86, 21.5, 35.5 + i * 0.86 + wd * 0.7, 27.0, INK)
+        p.box(37.0 + i * 0.76, 20.6, 37.0 + i * 0.76 + wd * 0.62, 27.0, INK)
     p = Pen(im, 'care')
     p.box(0.2, 0.2, 43.8, 15.8, YELLOW, None, r=1.0)
     p.box(1.0, 1.0, 43.0, 15.0, None, INK, 0.3, 0.6)
@@ -114,8 +114,8 @@ def draw(path):
     p.box(6, 60, 69, 65, WHITE)
     p = Pen(im, 'lot')
     p.text(2, 6.2, 'LOT 07-11  ·  검사 필  ·  2인 1조', 5.4, WHITE, 'semi', 'lm')
-    p = Pen(im, 'rear')
-    p.text(60, 10.2, '◀ 뒤쪽 위험 REAR', 9.6, WHITE)
+    Pen(im, 'rear').text(60, 10.2, '◀ 뒤쪽 위험 REAR', 9.6, WHITE)
+    Pen(im, 'rearL').text(60, 10.2, 'REAR 뒤쪽 위험 ▶', 9.6, WHITE)
     im = im.resize((W, H), Image.LANCZOS)
     a = np.asarray(im).astype(np.float32) / 255
     # 빈 곳의 색은 가장 가까운 글씨의 색으로(멀리서 볼 때 가장자리가 검게 번지지 않게), 글씨는 군데군데 옅게 벗겨짐
@@ -167,9 +167,9 @@ def build(b):
     ax = np.array([TX, TY, 0.0])
     # 발사관: 오른쪽 옆(글의 오른쪽이 앞)과 왼쪽 옆(글의 오른쪽이 뒤)
     for s in (1, -1):
-        along(b, 'arrow', ax, 6, -0.655, R, 'tube', s)
+        along(b, 'arrow' if s > 0 else 'arrowL', ax, 6, -0.655, R, 'tube', s)
         along(b, 'tube', ax, -16, 0.345 if s > 0 else 0.350, R, 'tube', s, 0.86)
-        along(b, 'rear', ax, -10, -0.445, R, 'tube', s, 0.9)
+        along(b, 'rear' if s > 0 else 'rearL', ax, -10, -0.445, R, 'tube', s, 0.9)
     for i in range(3):                       # 관 가운데의 네모난 점검창 셋
         along(b, 'slot', ax, 30, -0.195 - 0.034 * i, R, 'tube', -1)
     # 조준기 왼쪽 옆면

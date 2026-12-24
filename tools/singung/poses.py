@@ -140,7 +140,8 @@ def bottom(ps, G):
     return np.array([q[:, 0].mean(), y, (q[:, 2].min() + q[:, 2].max()) / 2])
 
 
-def aim(elev=E0, start=None, ps=None):
+def aim(elev=E0, start=None, ps=None, palms=None):
+    """안장에 앉아 겨눔. palms: 두 손바닥이 보는 쪽(발사관의 틀에서; 주면 손이 손잡이를 돌지 않고 그대로 쥠)."""
     ps = ps or Poser('gunner')
     m = ps.m
     S = form.SEAT
@@ -171,7 +172,10 @@ def aim(elev=E0, start=None, ps=None):
         o += [(G[k][:3, :3] @ np.array([1.0, 0, 0]) - unit([1, 0, 0.0])) * 0.25, (G[k][:3, :3] @ np.array([0, 1.0, 0]) - [0, np.cos(PELVIS), -np.sin(PELVIS)]) * 0.55]
         q, f, u = ps.eye(G, '.R')
         o += [(q - (eye - look * 0.0165)) * 14, (f - unit(look + np.array([-0.02, 0.0, 0]))) * 0.55, (u @ unit([1.0, 0.0, 0.0]) + 0.05) * 0.4]
-        o += grip(ps, G, '.L', gl, ax, (-1.0, 0.05, 0.25)) + grip(ps, G, '.R', gr, ax, (1.0, 0.05, 0.25))
+        if palms is None:
+            o += grip(ps, G, '.L', gl, ax, (-1.0, 0.05, 0.25)) + grip(ps, G, '.R', gr, ax, (1.0, 0.05, 0.25))
+        else:
+            o += grip(ps, G, '.L', gl, ax, R @ palms['.L'], 0.8) + grip(ps, G, '.R', gr, ax, R @ palms['.R'], 0.8)
         for e, sx in (('.L', 1), ('.R', -1)):
             a = ps.at(G, 'foot' + e)
             o.append((a - (FEET[e] + [0, m.H[m.i['foot' + e]][1] + SOLE, 0])) * 9)
@@ -219,23 +223,27 @@ def shoulder(gun):
     return a * 0.66 + b * 0.34 + np.array([0.004, 0.060, -0.040])
 
 
-def legs(ps, G, feet, yaws, knee=0.4):
-    m = ps.m
-    o = []
-    for e, sx in (('.L', 1), ('.R', -1)):
+def legs(ps, G, feet, yaws, bend):
+    """딛고 선 두 다리. 무릎은 발끝이 향한 쪽으로만 굽음(bend: 엉덩이와 발목을 이은 줄에서 앞으로 나온 만큼)."""
+    m, o = ps.m, []
+    for e in ('.L', '.R'):
         a = ps.at(G, 'foot' + e)
         o.append((a - (feet[e] + np.array([0, m.H[m.i['foot' + e]][1] + SOLE, 0]))) * 9)
         k = m.i['foot' + e]
-        o += [(G[k][:3, :3] @ np.array([0, 1.0, 0]) - [0, 1, 0]) * 0.8, (G[k][:3, :3] @ np.array([0, 0, 1.0]) - [np.sin(yaws[e]), 0, np.cos(yaws[e])]) * 0.3]
-        h, kn = ps.at(G, 'upperleg02' + e), ps.at(G, 'lowerleg01' + e)
-        d = np.array([np.sin(yaws[e]), 0, np.cos(yaws[e])])
-        o.append(((kn - (h + a) / 2) @ d - 0.030) * knee)
+        d, s = np.array([np.sin(yaws[e]), 0, np.cos(yaws[e])]), np.array([np.cos(yaws[e]), 0, -np.sin(yaws[e])])
+        o += [(G[k][:3, :3] @ np.array([0, 1.0, 0]) - [0, 1, 0]) * 0.8, (G[k][:3, :3] @ np.array([0, 0, 1.0]) - d) * 0.6]
+        h, kn = ps.at(G, 'upperleg01' + e), ps.at(G, 'lowerleg01' + e)
+        H = ps.h[e]
+        r0 = H['lowerleg01'] - (H['upperleg01'] + H['foot']) / 2        # (쉬는 자세의 무릎도 줄에서 조금 벗어나 있음)
+        r = kn - (h + a) / 2
+        o += [[(r @ d - bend[e]) * 3.0, (r @ s - r0[0]) * 6.0], (G[m.i['lowerleg01' + e]][:3, :3] @ np.array([1.0, 0, 0]) - s) * 0.35]
     return o
 
 
 YAW = -0.16                                  # 몸이 향한 쪽(살짝 오른쪽: 사수와 하늘을 함께 봄)
 HFEET = {'.L': STAND + [0.150, 0, 0.060], '.R': STAND + [-0.125, 0, -0.045]}
-HYAW = {'.L': 0.26 + YAW, '.R': -0.30 + YAW}
+HYAW = {'.L': 0.24 + YAW, '.R': -0.20 + YAW}
+BEND = {'.L': 0.040, '.R': 0.022}             # 오른다리에 몸을 싣고 왼다리는 조금 풀어 둠
 
 
 def stand(ps, G, back=0.0):
@@ -243,7 +251,7 @@ def stand(ps, G, back=0.0):
     k = m.i['root']
     f = np.array([np.sin(YAW), 0, np.cos(YAW)])
     c = ps.at(G, 'root')
-    return [(c - (STAND + [0.012, m.H[m.i['root']][1] - 0.012 + SOLE, -0.055])) * [4, 9, 4], (G[k][:3, :3] @ np.array([0, 0, 1.0]) - f) * 0.5] + legs(ps, G, HFEET, HYAW)
+    return [(c - (STAND + [-0.004, m.H[m.i['root']][1] - 0.007 + SOLE, -0.045])) * [4, 9, 4], (G[k][:3, :3] @ np.array([0, 0, 1.0]) - f) * 0.5] + legs(ps, G, HFEET, HYAW, BEND)
 
 
 def radio(gun, ps=None):

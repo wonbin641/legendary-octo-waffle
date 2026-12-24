@@ -2,7 +2,6 @@
 import numpy as np
 import rig
 from form import *
-from launcher import AXIS, SPARES, CRATE
 from noise import NZ, ball, sm, streaks
 
 
@@ -37,7 +36,7 @@ def hand(P, N, bone, mat, MATS):
     b = lambda n: bone == rig.IDX[n]
     seat = b('turn') & (np.hypot(P[:, 0] - SEAT[0], P[:, 2] - SEAT[2]) < 0.24) & (np.abs(P[:, 1] - SEAT[1]) < 0.05)
     h = np.where(seat, 0.45 * sm(0.2, 0.9, N[:, 1]) * (0.3 + 0.7 * n2) * sm(0.35, 0.75, n1), 0)
-    r = np.hypot(P[:, 0] - AXIS[0], P[:, 1] - AXIS[1])
+    r = np.hypot(P[:, 0] - TX, P[:, 1] - TY)
     pipe = b('tube') & (r < 0.075)
     ends = np.maximum(sm(0.60, 0.74, P[:, 2]), sm(-0.72, -0.84, P[:, 2]))
     h = np.where(pipe, np.maximum(h, (0.16 + 0.34 * ends) * n2 * sm(0.4, 0.75, n1)), h)
