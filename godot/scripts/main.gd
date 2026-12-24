@@ -793,6 +793,7 @@ func _set_state(s: String) -> void:
 
 ## the 메인메뉴 (the stage board), or with "title" the 초기화면 (1.68.0): out of whatever was on
 func to_menu(screen := "menu") -> void:
+	cut.end_film()   # (5-2's film left in the middle: its lights off the stage's before another is built)
 	if game.tm != null: game.tm.clear()
 	if game.cont_on: game.give_up()   # (left from the continue screen, the error card's 메인 메뉴로: the fall stands, what the stage gave goes, 1.80.0)
 	ui.hide_cont(); _rise_t = 0.0
@@ -830,6 +831,8 @@ func enter_play(intro := false) -> void:
 		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_intro(game.stage, _go_play)
 	elif intro and (world.road != null or (world.altar != null and game.team_rm() == null)):   # (6-A, and 6-B on your own: a look over the place first)
 		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_tour(game.stage, cut.road_shots() if world.road != null else cut.caldera_shots(), _go_play)
+	elif intro and world.toy is ToyBathroom and game.tm == null:   # ((다음 버전), the owner's: 5-2 on your own opens with the giant of lightning's film)
+		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_giant(_go_play)
 	else: _go_play()
 
 ## the fight starts (after the opening scene, or at once)
@@ -1085,7 +1088,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	# a computer's touch screen turned the fight to touch: a key, or the mouse's button (not the one a finger also came as), turns it back
 	if look_mode == "touch" and not touch_start and state == "playing" and ((e is InputEventKey and e.pressed and not e.echo) or (e is InputEventMouseButton and e.pressed and Engine.get_process_frames() != _touch_frame)): _to_desk()
 	if state == "cutscene":
-		if (e is InputEventKey and e.pressed and not e.echo and e.physical_keycode in [KEY_SPACE, KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_E]) or (e is InputEventMouseButton and e.pressed) or (e is InputEventScreenTouch and e.pressed): cut.skip()
+		if (e is InputEventKey and e.pressed and not e.echo and e.physical_keycode in [KEY_SPACE, KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_E]) or (e is InputEventMouseButton and e.pressed) or (e is InputEventScreenTouch and e.pressed): cut.press()
 		return
 	if state == "ask":   # (4-3's question: 1 or Y let it go, 2 or N finish it; the buttons take the mouse and a finger)
 		if e is InputEventKey and e.pressed and not e.echo:
@@ -1256,7 +1259,7 @@ func _pad_input(e: InputEvent) -> void:
 	_pad_turn(true)
 	match state:
 		"cutscene":
-			if b in [JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_START]: cut.skip()
+			if b in [JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_START]: cut.press()
 		"cont":   # (the continue screen, 1.80.0: A or START a coin, B 포기)
 			if b == JOY_BUTTON_A or b == JOY_BUTTON_START: cont_use()
 			elif b == JOY_BUTTON_B: cont_give_up()
@@ -1742,7 +1745,7 @@ static func back_action(st: String, cur: String, has_back: bool) -> String:
 func _back() -> void:
 	if ui == null: return
 	match back_action(state, ui.cur, not ui.back_stack.is_empty()):
-		"skip": cut.skip()
+		"skip": cut.press()
 		"pause": pause_game()
 		"give_up": cont_give_up()
 		"close_map": close_map()
@@ -1779,7 +1782,7 @@ func command(line: String) -> Dictionary:
 	var a := line.split(" ")
 	match a[0]:
 		"start":   # straight into a stage, mouse aim without the pointer lock
-			ui.sel = int(a[1]) if a.size() > 1 else 1; state = "brief"; ui.open_brief(ui.sel); ui._deploy(); ever_locked = false; lock_wait = -1.0
+			cut.end_film(); ui.sel = int(a[1]) if a.size() > 1 else 1; state = "brief"; ui.open_brief(ui.sel); ui._deploy(); ever_locked = false; lock_wait = -1.0
 			if not (a.size() > 2 and a[2] == "intro"): cut.skip(); cut.set_fade(0.0, 0.0)
 			if look_mode == "lock": look_mode = "drag"; guns.look_mode = "drag"
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

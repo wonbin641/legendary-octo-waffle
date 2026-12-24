@@ -28,3 +28,5 @@
 !art/saetbyol/*.import
 # ((다음 버전)) and stage 1-2's light-saber men's two
 !art/saber/*.import
+# (다음 버전) and the seven of 5-2's giant of lightning
+!art/giant/*.import
