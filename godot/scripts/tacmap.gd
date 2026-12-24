@@ -42,7 +42,7 @@ const KINDS := {
 	# (1.101.0) the kitchen's ten, none of the four either
 	17: [["fruit", "ff9a4a", "찍찍이 과일"], ["candybox", "ff6fc0", "사탕통 병정"], ["hangul", "ffd23a", "한글 자석"], ["mugsaucer", "6fa8ff", "설거지 비행접시"], ["panegg", "fff1c0", "달걀 기사"],
 		["gummy", "8be04e", "젤리 곰"], ["pepper", "c08f62", "재채기 후추통"], ["icepenguin", "62f0ea", "얼음 펭귄"], ["dipbird", "b98bff", "물 먹는 새"], ["cooker", "ff5260", "압력밥솥 대왕"]],
-	19: [["giant", "ff2d3d", "보스 · 전격의 거인"]],   # ((다음 버전): he alone; till then the toy room's four kinds)
+	19: [["blitz", "ff2d3d", "보스 · 전격의 거인"]],   # ((다음 버전): he alone; till then the toy room's four kinds)
 	# (1.90.0) the living room's nine, none of the four above: their body colours from the guide, a little lighter on the dark map
 	20: [["tumbler", "f07a1e", "오뚝이"], ["jackbox", "f2c230", "깜짝 상자"], ["spintop", "3ec7c0", "배틀 팽이"], ["origami", "9fd3f0", "종이학"], ["nutcracker", "4f7ff0", "호두까기 인형"],
 		["marionette", "c08a5a", "꼭두각시 곡예사"], ["ballerina", "f3a6c0", "오르골 발레리나"], ["bubblefrog", "a6e22e", "비눗방울 개구리"], ["matryoshka", "ff5260", "마트료시카 대모"]],
@@ -896,7 +896,7 @@ func legend(live: bool) -> Array:
 		out.push_back(["cr", "나무 상자", Color("a7804e"), ""])
 		return out
 	var pins := stage in [Store.ST_TOY_LIVING, Store.ST_TOY_KITCHEN]   # (5-3's nine: each its own pin, as on the map, 1.90.0; 5-1's ten, 1.101.0)
-	for kd: Array in _kinds(): out.push_back(["pin" if pins else ("bo" if kd[0] == "giant" else "en"), kd[2], Color(str(kd[1])), str(kd[0]) if pins else ""])
+	for kd: Array in _kinds(): out.push_back(["pin" if pins else ("bo" if kd[0] == "blitz" else "en"), kd[2], Color(str(kd[1])), str(kd[0]) if pins else ""])
 	if not toy_track().is_empty() and stage == Store.ST_TOY_LIVING: out.push_back(["ship", "장난감 비행선 · 올라타면 함께 돎", Color(str(THEME[stage].wall)), ""])
 	elif not toy_track().is_empty() and stage == Store.ST_TOY_KITCHEN: out.push_back(["en", "로봇 청소기 · 올라타면 함께 돎", VACUUM, ""])
 	elif not toy_track().is_empty() and stage == Store.ST_TOY_BATH: out.push_back(["cr", "목욕 스펀지 · 물에 전기가 흐르면 이 위로", SPONGE, ""]); out.push_back(["en", "고무 오리 보트 · 올라타면 함께 돎", DUCK, ""])

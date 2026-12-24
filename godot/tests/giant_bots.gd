@@ -172,11 +172,13 @@ func _key(code: Key, down: bool) -> void:
 	keys[code] = down; var e := InputEventKey.new(); e.physical_keycode = code; e.keycode = code; e.pressed = down; Input.parse_input_event(e); Input.flush_buffered_events()
 ## he has fallen: along the walking grid to his chest, and so out of the stage
 func _chest(secs: float) -> bool:
-	var g: Game = main.game; _fire(false); var last := pl.pos
+	var g: Game = main.game; _fire(false); var last := pl.pos; var card := []
 	for i in int(secs / DT):
 		if g.ended or main.state != "playing": break
 		var way := Vector3.ZERO
+		if main.reward.on() and card.is_empty(): main.hudd.update(DT); card = [main.card_ui.get_index() > main.hud.get_index(), main.hudd.toy.nodes.size(), main.hudd.toy.nodes.values().all(func(n: Control) -> bool: return main.hud.is_ancestor_of(n))]   # (the new gun's card: over the clock and the boards, which are pieces of the HUD of their own)
 		if not main.loot.chests.is_empty():
 			var c: Dictionary = main.loot.chests[0]; var at := Vector3(c.x, 0, c.z); Phys.update_flow(at.x, at.z); var f := Phys.flow_dir(pl.pos.x, pl.pos.z); way = at - pl.pos if f == Vector2.ZERO or at.distance_to(pl.pos) < 3.0 else Vector3(f.x, 0, f.y); Phys.update_flow(pl.pos.x, pl.pos.z)
 		_go(way, true); stuck = stuck + DT if pl.pos.distance_to(last) < 0.04 and _walks() else 0.0; last = pl.pos; main.tick(DT)
+	if card.size() < 3 or not card[0] or int(card[1]) < 6 or not card[2]: print("the new gun's card does not lie over the HUD's pieces: ", card); return false
 	return g.ended and g.result == "clear"

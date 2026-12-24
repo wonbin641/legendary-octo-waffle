@@ -201,7 +201,7 @@ static func foes() -> Array:
 			"trait": "중간보스 · 아일랜드 식탁 위에서 잠듦 · 적 " + str(KkCooker.WAKE_KILLS) + "개를 쓰러뜨리거나, 맞히거나, " + num(KkCooker.WAKE_R) + " m 안에 들어가면 깨어남 · 뚜껑이 닫혀 있으면 ×" + num(KkCooker.SHUT) + ", 열리면 속 " + km.call("cooker", "core"),
 			"skill": "맞을수록 압력이 참 (배의 압력계) · 반을 넘어 추가 딸랑거리면 물총 " + str(ceili(float(KkCooker.NEED[0]) / 9.0)) + "~" + str(ceili(float(KkCooker.NEED[-1]) / 9.0)) + "발에 뚜껑이 " + num(KkCooker.OPEN) + "초 열림 · 가득 차면 사방으로 김을 뿜음 · 체력이 " + str(roundi(KkCooker.ANGRY * 100.0)) + "% 아래면 더 빨라짐"}),
 		# stage 5-2: the giant of lightning, its boss, alone ((다음 버전), the owner's; until then the room's hundred were the first four of stage 5's)
-		toy.call("giant", {"st": ["5-2"], "boss": 1, "pay": int(TY.giant.money) * 20, "hp": "팔 " + n(GP[0]) + "씩 · 다리 " + n(GP[2]) + "씩 · 몸통 " + n(GP[4]) + " · 머리 " + n(GP[5]),
+		toy.call("blitz", {"st": ["5-2"], "boss": 1, "pay": int(TY.blitz.money) * 20, "hp": "팔 " + n(GP[0]) + "씩 · 다리 " + n(GP[2]) + "씩 · 몸통 " + n(GP[4]) + " · 머리 " + n(GP[5]),
 			"speed": "걸음 " + num(snappedf(GiantMind.STRIDE / GiantMind.STEP_T, 0.1)) + " m/s · 무릎 꿇으면 " + num(snappedf(GiantMind.KNEE_STRIDE / GiantMind.KNEE_T, 0.1)) + " m/s", "arms": "주먹 · 휩쓸기 · 발 구르기 · 번개 창 · 낙뢰 · 전격전 · 감전",
 			"dmg": "주먹·발 " + num(GD.slam) + " · 휩쓸기 " + num(GD.sweep) + " · 전격전 " + num(GD.dash) + " · 바닥에 퍼지는 전격 " + num(GD.ring) + " (뛰면 피함) · 낙뢰와 번개 창 " + num(GD.strike) + " · 감전 " + num(GiantStorm.TICK) + "초마다 " + num(GD.flood),
 			"trait": "5-2의 보스 · 키 " + num(GiantBoss.TALL) + " m · 부위마다 체력이 따로 · 체력이 " + pct.call(GiantBoss.HALF) + "가 되면 팔은 팔꿈치 아래, 다리는 무릎 아래가 사라지고 내 모든 총의 탄약이 가득 참 · 다 깎인 팔다리를 맞히면 " + pct.call(GiantBoss.PAST) + "가 몸통으로 감 · 머리 ×" + num(GiantBoss.SURE) + " · 몸통이나 머리가 0이 되면 쓰러짐",

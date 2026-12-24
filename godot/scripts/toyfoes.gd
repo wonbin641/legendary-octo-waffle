@@ -52,14 +52,14 @@ const TOYS := {
 	"dipbird": {"name": "물 먹는 새", "hp": 520, "speed": 0.0, "r": 1.0, "h": 4.4, "money": 3000, "sight": 46.0, "mass": 6.0},
 	"cooker": {"name": "압력밥솥 대왕", "hp": 3600, "speed": 2.4, "r": 2.7, "h": 6.0, "money": 1500, "sight": 18.0, "mid": true, "mass": 20.0},
 	# ((다음 버전), the owner's) 5-2's bathroom's one: the giant of lightning, its boss (GiantBoss, scripts/giant/; his six healths are GiantBoss.HP)
-	"giant": {"name": "전격의 거인", "hp": 12000, "speed": 6.0, "r": 4.0, "h": 43.4, "money": 6000, "sight": 200.0, "mass": 900.0},
+	"blitz": {"name": "전격의 거인", "hp": 12000, "speed": 6.0, "r": 4.0, "h": 43.4, "money": 6000, "sight": 200.0, "mass": 900.0},
 }
 const FEET := {"soldier": [-0.4, 0.4, -0.2, 0.52], "figure": [-0.42, 0.42, -0.3, 0.52], "rc": [-0.56, 0.56, -0.66, 0.66], "brick": [-0.42, 0.42, -0.22, 0.5],
 	"tumbler": [-1.1, 1.1, -1.1, 1.1], "jackbox": [-1.2, 1.2, -1.2, 1.2], "spintop": [-0.3, 0.3, -0.3, 0.3], "origami": [-0.2, 0.2, -0.2, 0.2],
 	"nutcracker": [-0.55, 0.55, -0.4, 0.6], "marionette": [-0.3, 0.3, -0.3, 0.3], "ballerina": [-1.4, 1.4, -1.0, 1.0],
 	"bubblefrog": [-0.8, 0.8, -1.1, 1.1], "matryoshka": [-3.0, 3.0, -3.0, 3.0],
 	"fruit": [-0.5, 0.5, -0.5, 0.5], "candybox": [-0.42, 0.42, -0.34, 0.5], "hangul": [-0.3, 0.3, -0.3, 0.3], "mugsaucer": [-0.4, 0.4, -0.4, 0.4], "panegg": [-0.6, 0.6, -0.5, 0.9],
-	"gummy": [-0.8, 0.8, -0.6, 0.7], "pepper": [-0.55, 0.55, -0.55, 0.55], "icepenguin": [-0.45, 0.45, -0.4, 0.5], "dipbird": [-1.0, 1.0, -0.8, 1.2], "cooker": [-2.5, 2.5, -2.5, 3.0], "giant": [-4.0, 4.0, -4.0, 4.0]}   # (the king's in front past the gauge on its belly: right up against it your eye was in the gauge)
+	"gummy": [-0.8, 0.8, -0.6, 0.7], "pepper": [-0.55, 0.55, -0.55, 0.55], "icepenguin": [-0.45, 0.45, -0.4, 0.5], "dipbird": [-1.0, 1.0, -0.8, 1.2], "cooker": [-2.5, 2.5, -2.5, 3.0], "blitz": [-4.0, 4.0, -4.0, 4.0]}   # (the king's in front past the gauge on its belly: right up against it your eye was in the gauge)
 const CAMO_AFTER := 2.0      # seconds a soldier must keep still before it fades
 const CAMO_ALPHA := 0.0       # ...out of sight for a second, back for a second, while it keeps still
 const CAMO_BLINK := 1.0
@@ -455,7 +455,7 @@ func _fade(e: Enemies.Foe, want: float, dt: float) -> void:
 func gone(e: Enemies.Foe) -> bool: return e.type == "soldier" and bool(e.k.get("gone", false))
 ## no health bar over it: a soldier gone in its blink, and 5-3's matryoshka (1.90.0: her health is the HUD's, as a middle boss;
 ## a bar over the real doll would give her shell game away)
-func barless(e: Enemies.Foe) -> bool: return gone(e) or e.type in ["matryoshka", "cooker", "giant"]   # (1.101.0: nor over the pressure cooker, whose health is the HUD's too; nor over the giant, who has six)
+func barless(e: Enemies.Foe) -> bool: return gone(e) or e.type in ["matryoshka", "cooker", "blitz"]   # (1.101.0: nor over the pressure cooker, whose health is the HUD's too; nor over the giant, who has six)
 
 # ---------------- far off, and the sun's shadow ----------------
 ## Far off a toy is drawn as one mesh, its parts merged as they stood (made with the toy, and again when what is on it

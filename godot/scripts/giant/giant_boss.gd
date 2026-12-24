@@ -38,13 +38,13 @@ var lit := {}; var inner := false            # (where he is alight: the part, ho
 var _hurt_at := -9.0; var _steam := 0.0; var _glare := 0.0; var _boxed := Vector3.INF; var _smoke := 0.0
 
 # ---------------- the hooks (ToyFoes, Enemies, ToyBreak) ----------------
-static func owns(type: String) -> bool: return type == "giant"
+static func owns(type: String) -> bool: return type == "blitz"   # (his kind among the toys: ToyFoes.TOYS. "giant" is 2-2's: Colossus)
 static func on(f: Enemies.Foe) -> bool: return me != null and me.e == f
 static func build(t: ToyFoes, f: Enemies.Foe, opts: Dictionary) -> void:
 	if me != null: clear()
 	f.toy = true; f.giant = true; f.alert = true; f.g = Node3D.new(); t.en.add_child(f.g); me = GiantBoss.new(); me._made(t, f, opts); t.en.add_bar(f, Enemies.BAR_RED)
 ## 5-2 on your own: he, alone in the middle of the room, and the sponges
-static func populate(_t: ToyFoes, put: Callable) -> void: var o: Dictionary = Game.BOSS[Store.ST_TOY_BATH].duplicate(); o.boss = true; o.yaw = 0.0; put.call("giant", {"x": START.x, "z": START.z, "y": 0.0}, o)
+static func populate(_t: ToyFoes, put: Callable) -> void: var o: Dictionary = Game.BOSS[Store.ST_TOY_BATH].duplicate(); o.boss = true; o.yaw = 0.0; put.call("blitz", {"x": START.x, "z": START.z, "y": 0.0}, o)
 const START := Vector3(4, 0, 8)
 ## what is drawn only later on, once behind the loading card and too small to see: him going to ash, the marks, the shocks, the water
 static func warm() -> Array:

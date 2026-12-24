@@ -39,6 +39,7 @@ var gun_smoke: GunSmoke   # the smoke about the gun in your hands (the machine g
 var hud: Control; var touch_ui: Control; var fps_label: Label
 var hudd: Hud   # the fight's screen (scripts/hud.gd)
 var reward: Reward   # a boss's chest's new gun, shown big over it (scripts/reward.gd)
+var card_ui: Control   # ...what it is drawn on: over everything of the fight's screen, stage 5's clock and boards too, which are pieces of their own on the HUD ((다음 버전))
 var heat_k := -1.0
 var cu_ang := 0.6
 var cu_light: OmniLight3D = null   # the menu scene is dark: the gun being fitted out gets a lamp of its own
@@ -496,6 +497,7 @@ func _build_hud() -> void:
 	hud = Control.new(); hud.set_anchors_preset(Control.PRESET_FULL_RECT); hud.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(hud); hud.draw.connect(_draw_hud)
 	hudd = Hud.new(); hudd.m = self
 	reward = Reward.new(); reward.m = self; add_child(reward)
+	card_ui = Control.new(); card_ui.set_anchors_preset(Control.PRESET_FULL_RECT); card_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(card_ui); card_ui.draw.connect(func() -> void: if reward.on(): reward.draw(card_ui)); hud.visibility_changed.connect(func() -> void: card_ui.visible = hud.visible)
 	touch_ui = Control.new(); touch_ui.set_anchors_preset(Control.PRESET_FULL_RECT); touch_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE; touch_ui.visible = false; root.add_child(touch_ui); touch_ui.draw.connect(_draw_touch)
 	# the browser game's FPS readout (#perf): bottom left on a dark plate with a green edge, four lines
 	perf_box = PanelContainer.new(); var pst := StyleBoxFlat.new(); pst.bg_color = Color(8 / 255.0, 12 / 255.0, 22 / 255.0, 0.78)
@@ -566,9 +568,7 @@ static func perf_format(fps: float, ms: float, worst_ms: float, cpu_ms: float, p
 	t += "드로우콜 %d · 삼각형 %dk\n" % [calls, roundi(tris / 1000.0)]
 	return t + "GPU " + gpu_short(gpu) + (" · 그래픽 가속 꺼짐: CPU로 그리는 중" if gpu_soft(gpu) else "")
 
-func _draw_hud() -> void:
-	hudd.draw(hud)
-	if reward.on(): reward.draw(hud)   # a boss's chest's new gun: its card over everything of the fight's screen
+func _draw_hud() -> void: hudd.draw(hud)
 
 ## what the keys would do now, for the hint under the crosshair: get on, change over, get off
 func key_hint() -> String:
@@ -1589,7 +1589,7 @@ func _process(delta: float) -> void:
 			elif ever_locked and lock_wait < 0.0: pause_game()  # Esc let the pointer go
 		if state == "playing" and not hold:
 			tick(dt); _pose_you(dt); Snd.listener = cam.global_position; Snd.listener_yaw = vcam.rotation.y
-			hudd.update(dt); reward.update(dt); hud.queue_redraw()
+			hudd.update(dt); reward.update(dt); hud.queue_redraw(); card_ui.queue_redraw()
 			if touch_ui.visible: touch_ui.queue_redraw()   # the pills come and go with what is happening
 	elif state == "cutscene":
 		_cut_step(dt)

@@ -13137,7 +13137,7 @@ func _bath() -> void:
 	# open floor in the middle, far from where you come down; what he is and does is _giant_fight's
 	var him: Enemies.Foe = en.list[0]
 	check("the giant of lightning is there alone ((다음 버전), the owner's: the boss fight begins once the film is over; till then the guide's hundred toys): one on the list, the stage's boss, its goal; he stands on the open floor in the middle of the room, his feet on nothing, 50 m from where you come down",
-		en.list.size() == 1 and him.type == "giant" and him.boss and him.alive and him.pos.y == 0.0 and Vector2(him.pos.x, him.pos.z - 58.0).length() > 45.0 and GiantWay.stand_ok(him.pos, 0.0) and gm.boss == him, [en.list.map(func(e): return [e.type, e.boss, e.pos])])
+		en.list.size() == 1 and him.type == "blitz" and him.boss and him.alive and him.pos.y == 0.0 and Vector2(him.pos.x, him.pos.z - 58.0).length() > 45.0 and GiantWay.stand_ok(him.pos, 0.0) and gm.boss == him, [en.list.map(func(e): return [e.type, e.boss, e.pos])])
 	# ---- its potion boxes: on its levels, none in the duck's way, in the hot water, on the bristles, on the drain or the pump or where you come down
 	var crate_bad: Array = []; var crate_lv := {}
 	for cr: Dictionary in w.crates:
@@ -16848,7 +16848,7 @@ func _v3_sight(en: Enemies) -> void:
 			differ += 1
 			if first.is_empty(): first = [o, d, a, b, r.enemy.type if r != null else ""]
 	check("3인칭: what the crosshair lies on is found (Enemies.sight, every frame) just where a shot's own ray would meet it, on every kind of enemy there is (1,500 rays, the great mite's legs and the living room's toys among them), and nobody is marked as hit by it",
-		differ == 0 and marked == 0 and hits > 600 and types.size() == 45, [types.size(), hits, differ, marked, first])   # (1.101.0: 45 kinds, 5-1's ten among them; 35 before it)
+		differ == 0 and marked == 0 and hits > 600 and types.size() == 46, [types.size(), hits, differ, marked, first])   # ((다음 버전): 46 kinds, 5-2's giant of lightning among them, his limbs ten metres long; 1.101.0: 45, 5-1's ten among them; 35 before it)
 
 func _v3_sums() -> void:
 	# the view turned so that a place comes under the middle of the picture taken from beside and over the shoulder
@@ -19583,7 +19583,7 @@ func _gb_sponges(dry: GiantDry) -> PackedVector3Array:
 ## with nothing in mind till a check gives him something to do; or as he waits for you (waiting)
 func _gb_new(C: Dictionary, at := Vector3(4, 0, 30), him := GiantBoss.START, waiting := false) -> GiantBoss:
 	var en: Enemies = C.en; var gm: Game = C.gm; en.clear(); en.cause = ""; en.blast = false; (C.pr as Proj).clear(); (C.lt as Loot).clear(); var o: Dictionary = Game.BOSS[19].duplicate(); o.boss = true; o.y = 0.0; o.yaw = 0.0
-	en.spawn("giant", GiantBoss.START.x, GiantBoss.START.z, o); var b := GiantBoss.me; b.e.lod = 0.0; b.e.awake = true; gm.boss = b.e; gm.ended = false; gm.result = ""; gm.kills = 0; (C.said as Array).clear(); C.still = true
+	en.spawn("blitz", GiantBoss.START.x, GiantBoss.START.z, o); var b := GiantBoss.me; b.e.lod = 0.0; b.e.awake = true; gm.boss = b.e; gm.ended = false; gm.result = ""; gm.kills = 0; (C.said as Array).clear(); C.still = true
 	b.mind.stand_at(him, atan2(at.x - him.x, at.z - him.z)); b.mv.step(0.0); b._place(0.0); _kf_you(C, at, Vector3(him.x, 22.0, him.z))
 	if not waiting: b.mind.stage = 2; _gb_go(C, 0.2)
 	return b
@@ -19621,7 +19621,7 @@ func _gb_waits(C: Dictionary) -> void:
 	pl.chute = false; C.at = Vector3(0, 0, 58); var t1 := _gb_go(C, 3.0, func() -> bool: return b.mind.stage == 1); var bar := GiantBoss.bar_ctx(); var roar := str(b.mind.act.get("nm", "")); var t2 := _gb_go(C, 4.0, func() -> bool: return b.mind.stage == 2); var t3 := _gb_go(C, 5.0, func() -> bool: return b.e.pos.distance_to(at0) > 2.0 or not b.mind.act.is_empty()); var opens := str(b.mind.act.get("nm", ""))
 	var hp: Array = b.full.duplicate(); var word := gm.boss_msg; b = _gb_new(C, Vector3(0, 0, 58), GiantBoss.START, true); C.still = false; pl.chute = true; _gb_hit(C, "shin", 0, 10.0); pl.chute = true; var woke := _gb_go(C, 0.1, func() -> bool: return b.mind.stage == 1); pl.chute = false
 	check("the giant of lightning, the boss of 5-2 ((다음 버전), the owner's \"다리2개, 팔2개,몸통,머리 이렇게 각각 체력을 설정하고\"): each arm and each leg 7,000, his body 12,000, his head 7,000; while you come down on your parachute he stands and breathes, nothing told, no bar; two thirds of a second after your feet are on the floor he roars, who he is is told and his bar is there, two seconds later he comes for you, and the first thing he does is his charge, all across the room to where you came down (전격전: what he is named for); shot at before that, he roars at once",
-		hp == [7000.0, 7000.0, 7000.0, 7000.0, 12000.0, 7000.0] and up == [0, true, 0, true, 0] and t1 > 0.6 and t1 < 0.9 and roar == "roar" and met == ["giant", "giant"] and bar.get("hp", []) == [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] and t2 > 1.8 and t2 < 2.6 and t3 > 0.9 and t3 < 1.6 and opens == "dash" and woke > 0.0 and word.contains("전격의 거인") and word.contains(Store.won(240000)), [hp, up, t1, roar, met, bar, t2, t3, opens, woke, word])
+		hp == [7000.0, 7000.0, 7000.0, 7000.0, 12000.0, 7000.0] and up == [0, true, 0, true, 0] and t1 > 0.6 and t1 < 0.9 and roar == "roar" and met == ["blitz", "blitz"] and bar.get("hp", []) == [1.0, 1.0, 1.0, 1.0, 1.0, 1.0] and t2 > 1.8 and t2 < 2.6 and t3 > 0.9 and t3 < 1.6 and opens == "dash" and woke > 0.0 and word.contains("전격의 거인") and word.contains(Store.won(240000)), [hp, up, t1, roar, met, bar, t2, t3, opens, woke, word])
 	en.first_met = Callable()
 
 ## his six healths, and where the shots meet him
@@ -19908,7 +19908,7 @@ func _gb_sounds(_C: Dictionary) -> void:
 func _gb_screens(C: Dictionary) -> void:
 	var gm: Game = C.gm; var mn = load("res://scripts/main.gd"); var keep_set: Dictionary = Store.settings.duplicate(true); var card: Array = Codex.foes().filter(func(c: Dictionary) -> bool: return (c.st as Array).has("5-2")); var cd: Dictionary = card[0] if card.size() == 1 else {}
 	var nums: bool = [7000, 12000].all(func(n: int) -> bool: return str(cd.get("hp", "")).contains(Codex.n(n))) and ["speed", "arms", "dmg", "trait", "skill"].all(func(k: String) -> bool: return str(cd.get(k, "")).strip_edges() != "")
-	Store.settings = Store.settings0(false); var fe := Enemies.Foe.new(); fe.type = "giant"; var once := [mn.first_met_line(fe, true), mn.first_met_line(fe, false), mn.first_met_line(fe, false)]; var long: Array = ([GiantSays.FIRST] + GiantSays.TEACH.values() + range(4).map(func(i: int) -> String: return GiantSays.gone(i)) + range(4).map(func(i: int) -> String: return GiantSays.spent(i))).filter(func(s: String) -> bool: return s.length() > 40)
+	Store.settings = Store.settings0(false); var fe := Enemies.Foe.new(); fe.type = "blitz"; var once := [mn.first_met_line(fe, true), mn.first_met_line(fe, false), mn.first_met_line(fe, false)]; var long: Array = ([GiantSays.FIRST] + GiantSays.TEACH.values() + range(4).map(func(i: int) -> String: return GiantSays.gone(i)) + range(4).map(func(i: int) -> String: return GiantSays.spent(i))).filter(func(s: String) -> bool: return s.length() > 40)
 	(C.said as Array).clear(); for i in 2: for nm: String in GiantSays.OF: GiantSays.blow(gm, nm)
 	var told: Array = (C.said as Array).duplicate(); Store.settings = keep_set.duplicate(true); var blows_said := {}; for v: String in GiantSays.OF.values(): blows_said[GiantSays.TEACH[v]] = true
 	check("the giant in the enemy book and in the game's words ((다음 버전)): one card, alone on the \"5-2\" page, the stage's boss, with his six healths and what a kill of him pays; who he is told once in a line, never in a team match; each of his blows once, the first time you see it, 40 letters at most",
@@ -19926,7 +19926,7 @@ func _gb_screens(C: Dictionary) -> void:
 					if not Rect2(Vector2.ZERO, z[0]).encloses(bx) or bx.intersects(pad) or bt.values().any(func(q: Array) -> bool: return (q[0] as Vector2).distance_to((q[0] as Vector2).clamp(bx.position, bx.end)) < float(q[1])): row_bad.push_back([z[0], behind, r, bx])
 	check("...on a touch screen each of those lines stands whole between the arrows and the round buttons, in four rows at most, at the phones' sizes, a tablet's, held upright, with a camera hole", row_bad.is_empty() and most <= 4, [row_bad.slice(0, 5), most])
 	# ---- his bar: where it lies at the five sizes and with a camera hole
-	var bad: Array = []; var seen := {}; var says: Array = [str(ToyFoes.TOYS.giant.name)]; for i in 6: says.push_back("%s 100%%" % GiantBoss.NAMES[i] + (" · 팔로 막는 중" if i < 2 else ""))
+	var bad: Array = []; var seen := {}; var says: Array = [str(ToyFoes.TOYS.blitz.name)]; for i in 6: says.push_back("%s 100%%" % GiantBoss.NAMES[i] + (" · 팔로 막는 중" if i < 2 else ""))
 	for z: Array in [[Vector2(915, 412), true], [Vector2(780, 360), true], [Vector2(740, 320), true], [Vector2(915, 572), true], [Vector2(1280, 720), false]]:
 		var sz: Vector2 = z[0]; var touch: bool = z[1]
 		for ins: Array in ([[0.0, 0.0, 0.0, 0.0], [32.0, 0.0, 24.0, 0.0]] if touch else [ToyHud.NONE]):

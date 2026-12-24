@@ -53,7 +53,7 @@ func tick(c: Dictionary, dt: float) -> void:
 ## the line over the two bars: his name; while a part of him is being shot at, that part and how much it has left
 func says() -> String:
 	if part >= 0 and part_t < SEEN and not dead: return "%s %d%%" % [GiantBoss.NAMES[part], ceili(hp[part] * 100.0)] + (" · 팔로 막는 중" if held and part <= 1 else "")
-	return str(ToyFoes.TOYS.giant.name)
+	return str(ToyFoes.TOYS.blitz.name)
 ## what a bar says at its right end: 0 his body's, 1 his head's
 func sign_of(i: int) -> String: return "빈틈" if open else ("막힘" if held and not (i == 1 and bare) else "")
 ## what it shows, so it is drawn again only when that changes

@@ -32,7 +32,7 @@ const BOSS := {
 	15: {"type": "mite", "name": "응애", "josa": "가", "scale": 1.0, "hp": 27000, "dmgMul": 1.0},   # (4-3: in the ship's main hall, 1.39.0; three times its health since 1.40.0, the owner's)
 	5: {"type": "thug", "name": "무장 두목", "josa": "이", "scale": 1.4, "hp": 2600, "dmgMul": 1.0, "kit": "lmg"},
 	10: {"type": "archmage", "name": "대마법사", "josa": "가", "scale": 1.0, "hp": 6500, "dmgMul": 1.0},   # (stood by ElfWood on top of its tower)
-	19: {"type": "giant", "name": "전격의 거인", "josa": "이", "scale": 1.0, "hp": 12000, "dmgMul": 1.0},   # (5-2, (다음 버전), the owner's: his arms, his legs, his body and his head each with its own health, GiantBoss)
+	19: {"type": "blitz", "name": "전격의 거인", "josa": "이", "scale": 1.0, "hp": 12000, "dmgMul": 1.0},   # (5-2, (다음 버전), the owner's: his arms, his legs, his body and his head each with its own health, GiantBoss)
 	16: {"type": "inquisitor", "name": "심연의 고문관", "josa": "이", "scale": 1.0, "hp": 8000, "dmgMul": 1.0},   # (stood by Caldera on the north gallery)
 }
 
@@ -213,7 +213,7 @@ func begin(stage_: int) -> void:
 		if c != null: set_drop(c)
 	var B: Dictionary = BOSS.get(stage, {})
 	boss_msg = ("보스 " + B.name + B.josa + (" 10번 우리에 있습니다" if world.lab != null else (" 탑 꼭대기 천문대에 있습니다" if world.wood != null else (" 메인홀에 있습니다" if world.ship != null else (" 북쪽 감시 회랑에서 내려다봅니다" if world.altar != null else " 어딘가에 있습니다")))) + (" · 다시 하기라 보상은 없습니다" if replay else " · " + Store.won(boss_pay(B)))) if not B.is_empty() else ""
-	if B.get("type", "") == "giant": boss_msg = "보스 " + B.name + B.josa + " 기다리고 있습니다" + (" · 다시 하기라 보상은 없습니다" if replay else " · " + Store.won(boss_pay(B)))   # (5-2, (다음 버전))
+	if B.get("type", "") == "blitz": boss_msg = "보스 " + B.name + B.josa + " 기다리고 있습니다" + (" · 다시 하기라 보상은 없습니다" if replay else " · " + Store.won(boss_pay(B)))   # (5-2, (다음 버전))
 	if B.get("type", "") == "mite": boss_msg = "보스 " + B.name + B.josa + " 메인홀에 있습니다"   # (4-3: what comes of finishing 응애 is not told before, the owner's, 1.41.0)
 	if Store.ship(stage) == "bridge":   # 4-2: the queen bee is what the stage is about (paying as a commander does: ten times a robot)
 		var bee: Dictionary = Robots.ROBOTS.gdrone; boss_msg = str(bee.name) + "이 운전실에 있습니다" + (" · 다시 하기라 보상은 없습니다" if replay else " · " + Store.won(int(bee.get("money", 1000)) * 10 * Store.PAY))
