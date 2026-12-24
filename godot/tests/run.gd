@@ -22758,6 +22758,7 @@ func _tame104() -> void:
 	_tame_when(S, T)
 	_tame_box(S)
 	await _tame_after(S, T)
+	_tame_joined(S)
 	T.en = null; _beast_free(S)
 
 ## an animal of a stage's put before the camera; the meshes of one that are on the line's layer; the line's own time gone on
@@ -22861,6 +22862,32 @@ func _tame_box(S: Dictionary) -> void:
 		most[kind] = [snappedf(over, 0.001), snappedf(far, 0.001)]
 	check(TAME + "it works on no more of the picture than the animal can be in, and the whole animal is always in that part, however it goes and from wherever you look, through a scope too",
 		looks == 24 * 6 * 3 and out.is_empty() and most.values().all(func(l: Array) -> bool: return l[1] > 0.0 and l[1] < 0.12), [looks, out.slice(-3), most])
+
+## the two that are still built of boxes and balls: is each leg's top inside a part of the body, all through the stride? parts: the
+## body's; [legs joined, legs looked at]. (the balls are drawn with ten sides: a little inside the round ones)
+func _tame_hung(e: Enemies.Foe, parts: Array, an: Animals, walks: Array, sp: float) -> Array:
+	var balls := parts.filter(func(p: Array) -> bool: return p[9]); var ok := 0; var n := 0
+	for w: float in walks:
+		e.walk = w; an._gait(e, sp, 0.0)
+		for leg: Node3D in e.legs:
+			var half: Vector3 = (leg.get_child(0) as MeshInstance3D).mesh.get_aabb().size * 0.5; var ins := true
+			for o: Vector3 in [Vector3.ZERO, Vector3(half.x * 0.95, 0, 0), Vector3(-half.x * 0.95, 0, 0), Vector3(0, 0, half.z * 0.9), Vector3(0, 0, -half.z * 0.9)]:
+				var q: Vector3 = e.body.transform.affine_inverse() * (leg.transform * o)
+				if not balls.any(func(p: Array) -> bool:
+					var B := Basis.IDENTITY
+					if p[7] != null: B = Basis(Vector3.BACK, p[7][2]) * Basis(Vector3.UP, p[7][1]) * Basis(Vector3.RIGHT, p[7][0])
+					return ((B.inverse() * (q - Vector3(p[3], p[4], p[5]))) / Vector3(p[0], p[1], p[2])).length() < 0.465): ins = false
+			n += 1; ok += 1 if ins else 0
+	return [ok, n]
+func _tame_joined(S: Dictionary) -> void:
+	var en: Enemies = S.en; (S.gm as Game).begin(7); var said := {}; var bad := []; var walks := range(16).map(func(i: int) -> float: return i * TAU / 16.0)
+	for kind: String in ["giraffe", "elephant"]:
+		var e := _tame_put(S, kind); var P: Array = Animals.quad_spec(kind).P; var got := []
+		for sp: float in [0.0, 2.5, 12.0]: got.push_back(_tame_hung(e, P, en.animals, walks, sp))
+		var before := _tame_hung(e, P.slice(0, -4), en.animals, [0.0], 0.0); said[kind] = [got, before]; en.animals._gait(e, 0.0, 0.0)
+		if got.any(func(q: Array) -> bool: return q[0] != q[1] or q[1] != 64) or before != [0, 4]: bad.push_back(kind)
+	check(TAME + "it goes round one animal, not round pieces of one: the giraffe's and the elephant's legs reach into their shoulders and haunches, standing and all through a stride at a walk and at a run (the browser game's legs hung free under the body, 1.104.1)",
+		bad.is_empty(), [bad, said])
 
 ## made ready as the stage begins, seen by its own camera alone, and gone with the stage
 func _tame_after(S: Dictionary, T: TameLine) -> void:

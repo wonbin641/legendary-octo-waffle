@@ -1,4 +1,4 @@
-# HANDOFF · 세션 B → C · 1.92.0 · 2026-12-22 (KST) · 1.93.0 ~ 1.104.0 (세션 C) 에서 고친 줄에는 그 번호를 적음
+# HANDOFF · 세션 B → C · 1.92.0 · 2026-12-22 (KST) · 1.93.0 ~ 1.104.1 (세션 C) 에서 고친 줄에는 그 번호를 적음
 
 <!-- 기계용 인계 요약. 주인: "인간의 언어를 쓰지 않아도 좋아" (B-88).
      우선순위: CLAUDE.md > 이 파일 > README·AUDIO·REVIEW. 숫자와 이름은 1.92.0 코드에서 확인한 것.
@@ -7,9 +7,9 @@
 ## 0 · meta
 
 ```yaml
-version: 1.104.0                 # godot/export_presets.cfg (version/name, file_version, product_version "1.104.0.0"), godot/project.godot (config/version); 이 파일을 쓴 때는 1.92.0
+version: 1.104.1                 # godot/export_presets.cfg (version/name, file_version, product_version "1.104.1.0"), godot/project.godot (config/version); 이 파일을 쓴 때는 1.92.0
 bump: {feature: minor, fix: patch}
-head: "main == demon-maps (b1572b0 다음의 이 파일 커밋)"
+head: "main == demon-maps (0c3e0eb 다음의 이 파일 커밋)"
 session_from:
   letter: B
   id: session_01Kp9ZNhnbGpidhnYuQazbVY
@@ -29,7 +29,7 @@ live:
     title: "Yarr 07 Godot"
     slug: 91540e1a-2863-4929-bd3d-66d61eaccad8
     read: public                 # 올릴 때 shared_live=public, artifact_title="Yarr 07 Godot"
-    version_at_handoff: 1798124986-b1c4   # 1.104.0 (1.103.0 은 1798111407-2da3, 1.102.0 은 1798092828-453d, 1.101.0 은 1798052607-3446, 1.100.1 은 1798047500-aeac, 1.100.0 은 1798045340-f358, 1.99.1 은 1798040496-2190, 1.99.0 은 1798027994-c0e8, 1.98.0 은 1798013473-fed2, 1.97.0 은 1797991535-0e0b, 1.96.0 은 1797966784-d6d2, 1.95.1 은 1797960636-e68d, 1.95.0 은 1797958895-a323, 1.94.0 은 1797942702-9f19, 1.93.0 은 1797937718-b18f, B 가 넘길 때는 1797913328-8f05, 1.92.0); 올리기 전 list_files 로 지금 판 확인
+    version_at_handoff: 1798126245-9fb6   # 1.104.1 (1.104.0 은 1798124986-b1c4, 1.103.0 은 1798111407-2da3, 1.102.0 은 1798092828-453d, 1.101.0 은 1798052607-3446, 1.100.1 은 1798047500-aeac, 1.100.0 은 1798045340-f358, 1.99.1 은 1798040496-2190, 1.99.0 은 1798027994-c0e8, 1.98.0 은 1798013473-fed2, 1.97.0 은 1797991535-0e0b, 1.96.0 은 1797966784-d6d2, 1.95.1 은 1797960636-e68d, 1.95.0 은 1797958895-a323, 1.94.0 은 1797942702-9f19, 1.93.0 은 1797937718-b18f, B 가 넘길 때는 1797913328-8f05, 1.92.0); 올리기 전 list_files 로 지금 판 확인
     url: https://claude.ai/artifact/JwrYiMwk3xpzqHehckcnXq
   apk: "1.81.0 에서 멈춤 (PC 전용 정책; 지우지 않음)"
 ```
@@ -260,7 +260,7 @@ version_rule:                     # CLAUDE.md '어떤 시험을 돌릴지'
   "1.100.0": "대규모 (평소 시험 모두, 웹·계정까지) — 바로 전 판이 대규모였으면 관련만"
   "1.120.0": "대규모 + 최종 (final.tscn, final_aim.tscn, final_touch.tscn, final_fight.tscn)"
   owner_says: "'최종 테스트 돌려' 이면 언제든"
-  last_large: 1.100.0               # 1.91.0 ~ 1.99.1 은 관련 시험만; 1.100.0 이 대규모; 1.100.1 ~ 1.104.0 은 관련만
+  last_large: 1.100.0               # 1.91.0 ~ 1.99.1 은 관련 시험만; 1.100.0 이 대규모; 1.100.1 ~ 1.104.1 은 관련만
 recommend_final: "1.92.0 이 최종 검사 둘의 기대값을 바꿈 (run.gd:600 스테이지 19 / 할 수 있는 18, :607 STAGE_ORDER.slice(14) == [10,11,12,13,16]); 최종 시험에서는 아직 안 돌림 (1.93.0 ~ 1.99.0 도 관련 시험만; 1.99.0 은 얼룩말의 최종 검사 하나를 지우고 둘의 읽는 곳을 바꿈; 1.100.0 은 대규모지만 30의 배수가 아니라 최종은 안 돌림). 1.93.0 의 6줄, 1.95.0 의 31줄, 1.96.0 의 2줄, 1.99.0 의 30줄, 1.99.1 의 2줄, 1.100.0 의 36줄, 1.100.1 의 7줄, 1.101.0 의 21줄, 1.102.0 의 36줄, 1.103.0 의 36줄과 자동 플레이의 1줄, 1.104.0 의 자동 플레이 3줄은 최종 시험으로 옮긴 뒤 아직 거기서 안 돌았음. 1.101.0 은 스테이지 6 의 법칙으로 최종 검사 18곳 (run 14, touch 4) 을 평소 검사로 다시 쓰고, 그 밖의 스테이지 6 최종 검사와 적 도감의 장수 (67 → 77) 의 기대값을 바꿈 (godot/tests/final/README.md '1.101.0'). 주인은 1.100.0 전에 돌릴지 묻자 \"나중에\"라고 했음 (C-11): 다음은 1.120.0, 또는 주인이 말할 때"
 counts_1_92_0: {run: 366, aim: 42, aim_fplus: 5, touch: 15, web_sound: 33, final_run: 1296, final_aim: 9, final_touch: 24}
 counts_1_93_0: {run: 375, aim: 44, touch: 17, final_run: 1302}   # 기록과 순위 run 15 · aim 2 · touch 2 더함, run 6 을 최종으로
@@ -272,6 +272,7 @@ counts_1_97_0: {run: 402, aim: 47, touch: 19, web_sound: 48, final_run: 1335}   
 counts_1_98_0: {run: 417, aim: 47, touch: 19, web_sound: 48, final_run: 1335}   # 스테이지 3 의 코뿔소 run 14 (rhino) 와 하늘 run 1 (sky) 더함; 관련 묶음만 돌림 (417 은 셈으로 낸 수)
 counts_1_99_0: {run: 410, aim: 47, touch: 19, web_sound: 48, final_run: 1364}   # 스테이지 3 의 얼룩말 run 13 (zebra), 동물의 피 run 9 (blood), 코뿔소의 걸음 run 1 (rhino) 더함, 예전 얼룩말의 모양을 보던 최종 1 지움, 50번을 채운 30 (1.77.1 의 화염방사기 1, 1.78.0 의 4-1, 1.80.0 의 코인 등) 을 최종으로 옮김; run 은 통째로 돌림 (410, 12월 23일)
 counts_1_99_1: {run: 410, aim: 48, touch: 19, web_sound: 48, final_run: 1366}   # 하늘과 3-1 의 먼 산 run 2 (sky) · aim 1 (sky; vulkan 으로도 따로) 더함, run 2 (roomlook 1, coin 1) 를 최종으로 옮김; run 과 aim 을 통째로 돌림 (aim 719 s, LIMIT_S 900)
+counts_1_104_1: {run: 613, aim: 58, touch: 26, fight: 68, web_sound: 56, final_run: 1488, final_fight: 6}   # 관련 시험만: 기린·코끼리의 다리가 몸에 이어지는지 run 1 (tame) 더함; run 은 tame·blood·view3, fight 는 3·7·8·view3 places, aim 은 tame (두 렌더러)
 counts_1_104_0: {run: 612, aim: 58, touch: 26, fight: 68, web_sound: 56, final_run: 1488, final_fight: 6}   # 관련 시험만: 길들인 동물의 초록 테두리 run 4 · aim 2 (tame) 더함, 50번을 채운 fight 2곳·3줄 (6-B 의 건물 소환전 둘, 6-A) 을 최종으로 (FINAL_PIECES 에 판 셋); run 은 tame·zebra·lion·rhino·blood·closing·sky·view3, fight 는 3·7·8·view3 places 와 옮긴 셋, aim 은 tame·sky 를 두 렌더러로 돌림 (612·58·68 은 셈으로 낸 수)
 counts_1_103_0: {run: 608, aim: 56, touch: 26, fight: 71, web_sound: 56, final_run: 1488, final_fight: 3}   # 관련 시험만: 스테이지 3 의 사자 run 19 (lion) 과 끌 때의 층·다시 시작할 때의 메모리 run 2 (closing) 더함, 50번을 채운 run 36 (코인 상점 16, 동료 응애 8, 발자국 5, 1-1·1-2 의 모습 3, 좀비 2, 거실 예고 1, 작전 판 1) 과 fight 1 (keys) 을 최종으로; run 과 fight 는 통째로 (여러 번), aim 은 sky·drone·queen, 웹 시험 둘을 돌림. 마지막 run 뒤에 50번을 채운 fight 2곳 (6-B 소환전 fight.gd:390, 6-A fight.gd:415) 은 다음 버전에 옮김 (FINAL_PIECES 에 그 판의 이름도)
 counts_1_102_0: {run: 623, aim: 56, touch: 26, fight: 72, web_sound: 56, final_run: 1452, final_touch: 20, final_aim: 9, final_fight: 2}   # 관련 시험만의 차례지만 보조 세션 여섯을 합쳐 모두 돌림 (최종만 안 돌림). 더한 묶음: queen, saucer, saber, vulcan, an2, saetbyol, headpop, rampart, colossus, giant, packs, torn; law 는 55; 50번을 채운 run 36곳을 최종으로
@@ -288,7 +289,7 @@ by_area:
   savanna_music: ["run.tscn -- --only=smusic (22, 14 s; 1.96.0; 모든 음악의 층이 함께 시작하는지도)", 'fight 3', 'fight 7', 'fight 8', "node godot/tests/web_sound.js", "음악을 다시 만들면 python3 tools/check_savanna_music.py", "music.gd 의 _begin·_warm_set·_let_go 를 바꾸면 --only=smusic,zmusic,lmusic"]
   rhino: ["run.tscn -- --only=rhino (15, 20 s; 1.98.0)", 'fight 3', 'fight 7', 'fight 8', "소리를 바꾸면 node godot/tests/web_sound.js", "모양·피부를 바꾸면 tools/rhino/build.sh (주인의 사진 다섯 장 필요)"]
   zebra: ["run.tscn -- --only=zebra (13, 20 s; 1.99.0)", 'fight 3', 'fight 7', 'fight 8', "타는 모습이면 fight 'view3 places'", "소리를 바꾸면 node godot/tests/web_sound.js", "모양·줄무늬를 바꾸면 tools/zebra/build.sh (주인의 영상 둘 필요)"]
-  tame: ["run.tscn -- --only=tame (4, 15 s; 1.104.0; 길들인 동물의 초록 테두리)", "aim.tscn -- --only=tame 을 opengl3 와 vulkan 둘 다로 (2, 52 s 와 107 s)", 'fight 3', 'fight 7', 'fight 8', "타는 것을 바꾸면 fight 'view3 places'", "탈 수 있는 동물의 몸 (메시의 body 표시, 안장 ZebraTack), 카메라의 층, Gfx.PRIO_* 를 바꿀 때도"]
+  tame: ["run.tscn -- --only=tame (5, 15 s; 1.104.0, 1.104.1; 길들인 동물의 초록 테두리, 기린·코끼리의 다리가 몸에 이어지는지)", "aim.tscn -- --only=tame 을 opengl3 와 vulkan 둘 다로 (2, 52 s 와 107 s)", 'fight 3', 'fight 7', 'fight 8', "타는 것을 바꾸면 fight 'view3 places'", "탈 수 있는 동물의 몸 (메시의 body 표시, 안장 ZebraTack), 카메라의 층, Gfx.PRIO_* 를 바꿀 때도"]
   blood: ["run.tscn -- --only=blood (9, 20 s; 1.99.0)", 'fight 3', 'fight 7', 'fight 8']
   sky: ["run.tscn -- --only=sky (3, 15 s; 1.98.0, 1.99.1)", "aim.tscn -- --only=sky 를 opengl3 와 vulkan 둘 다로 (1, 2~3 min; 1.99.1)", "안개·그늘·반투명한 것의 셰이더 (gfx.gd FOG_SHADER·SHOWN_GLSL·SKY_BACK, aoview.gd) 나 World.FAR 를 바꿀 때도", "Forward+ 의 연기만: aim.tscn -- --only=fplus --room=smoke"]
   drone: ["run.tscn -- --only=drone (18, 25 s; 1.100.0; 스테이지 4-1·4-2 의 드론 A)", "aim.tscn -- --only=drone 을 opengl3 와 vulkan 둘 다로 (2, 20~50 s)", 'fight 4', "소리를 바꾸면 node godot/tests/web_sound.js", "모양·칠을 바꾸면 tools/drone/build.sh (사진 없이도 됨)"]
@@ -426,6 +427,7 @@ skills: ["game-detail-bar (SKILL.md 59 KB, 무거움)", "game-asset-pipeline"]
   state: done
   code: {all: "tameline.gd (TameLine: World 의 자식, Picture 보다 먼저 만듦)", hooks: "world.gd (tame, stage, clear), main.gd (카메라가 층 14 를 뺌, tame.en), game.gd (warm), gfx.gd (PRIO_LINE 125)"}
   layer: "렌더 층 14 = TameLine.LAYER (길들인 동물의 메시가 자기 층에 더해 가짐; 게임 세계를 보는 카메라는 모두 이 층을 뺌: 새 카메라를 만들면 main.cam 의 cull_mask 를 베끼거나 set_cull_mask_value(TameLine.LAYER, false)). 쓰는 층: 1 세계, 11 MoonShadow.CASTER, 12 LAMPLESS, 14 여기, 15 C-ㄱ 의 BAKED (안 합침), 16 STAND_IN, 17 AoView, 18 IN_HAND, 19 MAIN_ONLY, 20 MoonShadow.ENCODE"
+  then: "1.104.1: 기린·코끼리 (브라우저판의 상자 모델) 의 다리가 몸에서 떨어져 선이 조각마다 둘러지던 것을 어깨·엉덩이 공으로 이음 (animals.gd quad_spec; HITS 는 그대로)"
   choices: ["가린 것 너머로는 안 보임", "타고 있는 동물에는 없음 (조준을 가림), 처음 탄 순간에만 1초쯤 반짝임", "화면에 길들인 동물이 없으면 아무것도 더 그리지 않음"]
   gotchas: ["호환 렌더러의 PROJECTION_MATRIX[1][1] 은 음수 (위아래를 뒤집어 그림): abs()", "Gfx.SHOWN_GLSL 안의 이름 (far_m …) 과 겹치는 uniform 은 Forward+ 에서만 'Redefinition'", "밝은 순 초록은 톤 매핑 (ACES) 에서 연두가 됨: (0.27, 0.785, 0.2) 가 거의 끝"]
   known_weak: ["사람 손으로 해 보지 못함 (자동 조작과 그림으로 봄)", "소프트웨어 렌더러에서만 잼: 길들인 셋이 앞에 보일 때 한 프레임이 웹 렌더러 +0.6 %, Forward+ +11 % (거친 값; README 의 성능)"]
