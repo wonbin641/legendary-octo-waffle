@@ -24,7 +24,7 @@ float h1(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453)
 float vn(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h1(i), h1(i + vec2(1.0, 0.0)), f.x), mix(h1(i + vec2(0.0, 1.0)), h1(i + vec2(1.0, 1.0)), f.x), f.y); }
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; tag = h1(MODEL_MATRIX[3].xz); }
 void fragment() {
-	float kind = floor(COLOR.a * 8.0 + 0.5); vec3 c = pow(COLOR.rgb, vec3(2.2)); float rough = 0.9; vec3 em = vec3(0.0); vec2 u = UV; float px = max(length(fwidth(u)), 0.0001); float sp = 0.25;
+	float kind = floor(COLOR.a * 8.0 + 0.5); vec3 c = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2)); float rough = 0.9; vec3 em = vec3(0.0); vec2 u = UV; float px = max(length(fwidth(u)), 0.0001); float sp = 0.25;
 	if (kind < 1.5) { c *= 0.80 + 0.34 * vn(u * 1.3) * vn(u * 5.0 + 3.0) + 0.10 * vn(u * 0.4 + 9.0); c = mix(c, c * vec3(0.62, 0.55, 0.47), smoothstep(1.6, 0.0, wp.y) * 0.55); }   // plaster, dirty at its foot
 	else if (kind < 2.5) { c *= 0.66 + 0.5 * vn(vec2(u.x * 9.0, u.y * 0.9)); }   // timber
 	else if (kind < 3.5) {   // tiles, in rows, each its own red

@@ -59,8 +59,9 @@ void light() {
 	float nl = dot(NORMAL, LIGHT); float l = clamp(nl, 0.0, 1.0); float at = ATTENUATION; vec3 d = pow(vec3(l), vec3(1.0) - wet_.xyz) * smoothstep(0.0, soft_, l);
 	DIFFUSE_LIGHT += d * at * LIGHT_COLOR / PI;
 	vec3 h = normalize(VIEW + LIGHT); float nh = max(dot(NORMAL, h), 0.0); float vh = max(dot(VIEW, h), 0.0); float nv = max(dot(NORMAL, VIEW), 0.06);
-	float a = ROUGHNESS * ROUGHNESS; float a2 = a * a; float g1 = a2 / (PI * pow(nh * nh * (a2 - 1.0) + 1.0, 2.0)); float b = min(a * 2.6, 1.0); float b2 = b * b; float g2 = b2 / (PI * pow(nh * nh * (b2 - 1.0) + 1.0, 2.0));
-	float f = wet_.w + (1.0 - wet_.w) * pow(1.0 - vh, 5.0); float k = (a + 1.0) * 0.5; k = k * k * 0.5; float vis = 0.25 / ((nv * (1.0 - k) + k) * (l * (1.0 - k) + k));
+	float a = ROUGHNESS * ROUGHNESS; float a2 = a * a; float q1 = nh * nh * (a2 - 1.0) + 1.0; float g1 = a2 / (PI * q1 * q1); float b = min(a * 2.6, 1.0); float b2 = b * b; float q2 = nh * nh * (b2 - 1.0) + 1.0; float g2 = b2 / (PI * q2 * q2);
+	float u = clamp(1.0 - vh, 0.0, 1.0);   // (never a hair under nought: a power of that is no number, and he came out speckled black)
+	float f = wet_.w + (1.0 - wet_.w) * u * u * u * u * u; float k = (a + 1.0) * 0.5; k = k * k * 0.5; float vis = 0.25 / ((nv * (1.0 - k) + k) * (l * (1.0 - k) + k));
 	SPECULAR_LIGHT += (g1 * 0.55 + g2 * 0.45) * vis * f * l * at * LIGHT_COLOR * SPECULAR_AMOUNT;
 }
 """
@@ -137,7 +138,7 @@ static func make(parent: Node3D) -> Rig:
 	r.setup(); return r
 
 class Rig:
-	var root: Node3D; var mats: Array[ShaderMaterial] = []; var mis: Array[MeshInstance3D] = []; var lod := -1
+	var root: Node3D; var mats: Array[ShaderMaterial] = []; var mis: Array[MeshInstance3D] = []; var lod := -1; var least := 0   # (least: no finer than this one, a phone's)
 	var pose := GiantPose.new(); var looks := PackedFloat32Array([0, 0, 0, 0, 0, 0]); var mix_ := PackedFloat32Array(); var rows := PackedVector4Array()
 	var glow := 0.0; var flash := 0.0; var still := false   # (still: no breathing, for a picture)
 	var clock := 0.0; var breath := 1.0
@@ -149,7 +150,7 @@ class Rig:
 	## once a frame, when the pose is set: the mesh for the distance, and the bones to the shader
 	func frame(dt: float, eye := Vector3.INF) -> void:
 		clock += dt; pose.solve()
-		if eye != Vector3.INF: var d := eye.distance_to(root.global_transform * pose.P[B_CHEST]); show_lod(0 if d < NEAR_R else 1 if d < MID_R else 2)
+		if eye != Vector3.INF: var d := eye.distance_to(root.global_transform * pose.P[B_CHEST]); show_lod(maxi(least, 0 if d < NEAR_R else 1 if d < MID_R else 2))
 		upload()
 	func upload() -> void:
 		var P := pose.P; var G := pose.G; mix_ = looks.duplicate(); mix_.append_array(pose.flex())
