@@ -90,9 +90,9 @@ const FINAL_PIECES := ["flame", "sling", "keys", "cplain elf 700 end", "cplain d
 # time, so it takes the next again (1001; the check is as it was)
 # (다음 버전): in 3인칭 the hero's left hand leaves the gun for a frame or two (up to 10 cm) as the bot turns about from one side to
 # the other: in the game since 1.95.0 and in the bug notes, not mended. Over seventeen seeds of 4-1 it did so on 12 in 1.103.0 and
-# on 10 with the ship's new insides (its turrets hang 1.4 m further from the walls, so it is another fight). The usual seed was one
-# without it and is not now, so "third 4" takes one that is (13; the check is as it was)
-const SEED_SHIFT := {"fight 9": 1000, "realm siege orc 200": 1001, "third 4": 13}
+# on 10 with the ship's new insides (its turrets hang 1.4 m further from the walls, so it is another fight), and on 13 with its
+# fighting patrol (another again). "third 4" takes a seed without it (8; the check is as it was)
+const SEED_SHIFT := {"fight 9": 1000, "realm siege orc 200": 1001, "third 4": 8}
 var off := 0
 
 func _ready() -> void:

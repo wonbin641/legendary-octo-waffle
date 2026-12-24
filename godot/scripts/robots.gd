@@ -1,13 +1,13 @@
 class_name Robots
 extends RefCounted
-## The ship's crew (stage 4): CCTV turrets on the ceiling, patrol bots with glow batons, little quad drones, spider mines hidden in the
+## The ship's crew (stage 4): CCTV turrets on the ceiling, fighting patrol robots, little quad drones, spider mines hidden in the
 ## floor, the queen bee drone and her archer drone bees on the bridge (Bees, 1.29.0), and in the main hall 응애 and its young (Mite,
 ## 1.39.0: until then a three-shell boss drone); homing rockets, the mines' blasts. Ported from src/07e_robots.js and src/07h_shipbots.js.
 
 # shot: [min burst, max burst, seconds between bolts, damage, min pause, max pause]
 const ROBOTS := {
 	"cctv": {"name": "CCTV 포탑", "hp": 45, "speed": 0.0, "r": 0.3, "h": 0.45, "money": 500, "mode": "cctv", "sight": 30.0, "range": 32.0, "shot": [1, 1, 0.1, 4.0, 1.0, 1.6]},
-	"patrol": {"name": "순찰 로봇", "hp": 160, "speed": 1.6, "r": 0.4, "h": 1.95, "money": 1000, "mode": "patrol", "sight": 26.0, "dmg": 60.0},
+	"patrol": {"name": "격투 순찰 로봇", "hp": 160, "speed": 1.6, "r": 0.4, "h": 1.95, "money": 1000, "mode": "patrol", "sight": 26.0, "punch": 15.0, "front": 70.0, "side": 105.0, "fly": 45.0},
 	"droneA": {"name": "드론", "hp": 1, "speed": 5.5, "r": 0.45, "h": 0.35, "money": 800, "mode": "droneA", "sight": 36.0, "range": 40.0, "shot": [2, 3, 0.16, 5.0, 1.1, 1.9]},
 	"mine": {"name": "스파이더 마인", "hp": 1, "speed": 8.5, "r": 0.35, "h": 0.32, "money": 500, "mode": "mine", "sight": 7.5, "dmg": 100.0},
 	"gdrone": {"name": "여왕벌드론", "hp": 5000, "speed": 4.2, "r": 1.3, "h": 1.6, "money": 1500, "mode": "gdrone", "sight": 34.0, "range": 42.0, "mid": true},
@@ -16,7 +16,7 @@ const ROBOTS := {
 	"babymite": {"name": "새끼 응애", "hp": 45, "speed": 6.6, "r": 0.5, "h": 0.6, "money": 0, "mode": "babymite", "sight": 60.0, "dmg": 18.0},
 }
 # the outline of each from above at scale 1 (x0, x1, z0, z1), measured in the browser game
-const FEET := {"mite": [-5.2, 5.2, -4.4, 5.2], "babymite": [-0.6, 0.6, -0.5, 0.6], "gdrone": [-1.1, 1.1, -0.7, 0.45], "mbee": [-0.75, 0.75, -1.1, 0.75], "cctv": [-0.18, 0.18, -0.21, 0.52], "patrol": [-0.49, 0.49, -0.22, 0.52],
+const FEET := {"mite": [-5.2, 5.2, -4.4, 5.2], "babymite": [-0.6, 0.6, -0.5, 0.6], "gdrone": [-1.1, 1.1, -0.7, 0.45], "mbee": [-0.75, 0.75, -1.1, 0.75], "cctv": [-0.18, 0.18, -0.21, 0.52], "patrol": [-0.42, 0.42, -0.45, 0.52],
 	"droneA": [-0.56, 0.56, -0.56, 0.56], "mine": [-0.553432, 0.553432, -0.610434, 0.610434]}
 const MAX_ROCKETS := 220
 
@@ -50,6 +50,11 @@ var near := 1.0   # (how much nearer than it is a drone looks through the sight 
 func boom() -> DroneBoom:
 	if _boom == null or not is_instance_valid(_boom): _boom = DroneBoom.new(); _boom.lights = 1 if en.phone else DroneBoom.LIGHTS; en.add_child(_boom)
 	return _boom
+## what shows round the fighting robots' kicks (PatrolFx, (다음 버전)), made when the first is needed
+var _kicks: PatrolFx = null
+func kicks() -> PatrolFx:
+	if _kicks == null or not is_instance_valid(_kicks): _kicks = PatrolFx.new(); _kicks.level(en.gfx, en.phone); en.add_child(_kicks)
+	return _kicks
 
 ## what is heard of the drones (1.100.0): the Snd.HUM loudest where you stand, each on a voice of its own for as long as it is one
 ## of them (who they are, ten times a second), the ones coming down before the rest
@@ -79,7 +84,8 @@ func _hum(dt: float) -> void:
 
 func clear() -> void:
 	if _boom != null and is_instance_valid(_boom): _boom.clear()
-	_hum_of.clear()
+	if _kicks != null and is_instance_valid(_kicks): _kicks.clear()
+	_hum_of.clear(); leap_wait = 0.0
 	rockets.clear(); blasts.clear()
 	if bees != null: bees.clear()
 	if mite != null: mite.clear()
@@ -130,23 +136,8 @@ func build(e: Enemies.Foe, type: String) -> void:
 			_add(e.head, _bx(0.06, 0.06, 0.02), _basic("ff2a2a"), Vector3(0, 0, 0.225))
 			e.muzzle = Vector3(0, -0.105, 0.3); e.eye_h = 0.0; e.fly = true; e.bar_y = -0.45
 			e.parts = [_part(Vector3(0, 0, 0.04), 0.21), _part(Vector3(0, 0, 0.21), 0.075, true)]
-		"patrol":   # a security robot in white with orange bands, a yellow visor, and a long glow baton in its right hand
-			var c1 := "d8dce4"; var c2 := "5a6170"; var c3 := "2a2f3a"; var band := "e8902a"
-			for sx: float in [-1.0, 1.0]:
-				var leg := _grp(e.g, Vector3(sx * 0.14, 0.95, 0)); _kmesh(leg, "s_pleg", [[0.18, 0.92, 0.2, 0, -0.46, 0, c2], [0.22, 0.12, 0.34, 0, -0.9, 0.06, c3], [0.2, 0.07, 0.22, 0, -0.42, 0.02, band]])
-				if sx < 0: e.leg_l = leg
-				else: e.leg_r = leg
-			e.upper = _grp(e.g, Vector3(0, 0.95, 0))
-			_kmesh(e.upper, "s_pupper", [[0.52, 0.6, 0.32, 0, 0.36, 0, c1], [0.54, 0.08, 0.34, 0, 0.5, 0, band], [0.2, 0.14, 0.3, -0.34, 0.66, 0, c2], [0.2, 0.14, 0.3, 0.34, 0.66, 0, c2],
-				[0.12, 0.08, 0.12, 0, 0.71, 0, c3], [0.3, 0.26, 0.3, 0, 0.87, 0, c1], [0.32, 0.05, 0.32, 0, 1.0, 0, band], [0.03, 0.22, 0.03, 0.1, 1.08, -0.05, c3]])
-			_add(e.upper, _bx(0.24, 0.06, 0.02), _basic("ffd23a"), Vector3(0, 0.88, 0.155))
-			e.arm_l = _grp(e.upper, Vector3(-0.34, 0.6, 0)); _kmesh(e.arm_l, "s_parm", [[0.13, 0.6, 0.15, 0, -0.29, 0, c2], [0.12, 0.12, 0.12, 0, -0.62, 0, c3]])
-			e.arm_r = _grp(e.upper, Vector3(0.34, 0.6, 0)); _kmesh(e.arm_r, "s_parm_r", [[0.13, 0.6, 0.15, 0, -0.29, 0, c2], [0.12, 0.12, 0.12, 0, -0.62, 0, c3], [0.05, 0.16, 0.05, 0, -0.74, 0.03, "2a2a2a"]])
-			_add(e.arm_r, BotLook.cyl(0.035, 0.035, 0.66, 8), _basic("d8ff7a"), Vector3(0, -1.14, 0.03))
-			if not _mats.has("baton_glow"): _mats.baton_glow = _see("8aff3a", 0.38, true)
-			_add(e.arm_r, BotLook.cyl(0.085, 0.085, 0.72, 8), _mats.baton_glow, Vector3(0, -1.14, 0.03))
-			e.parts = [_part(Vector3(0, 1.81, 0), 0.17, true), _part(Vector3(0, 1.33, 0), 0.33), {"o": Vector3(0, 0.98, 0), "r": 0.25, "mult": 0.9, "weak": false, "bomb": false}, {"o": Vector3(0, 0.5, 0), "r": 0.26, "mult": 0.7, "weak": false, "bomb": false}]
-			e.eye_h = 1.82
+		"patrol":   # a robot built like a man that boxes and kicks ((다음 버전), the owner's pictures and film): its body, how it stands, strikes and falls are PatrolArt's
+			e.eye_h = 1.82; e.no_far = true; e.parts = PatrolArt.parts(); e.k.merge({"mode": "", "t": 0.0, "n": 0, "rest": 0.0, "fly": 0.0, "v": 0.0, "look_t": 0.0, "went": Vector3.ZERO}); e.art = PatrolArt.make(e, e.g, self); e.art.phone = en.phone
 		"droneA":   # a quadcopter with two propellers on each arm (1.100.0, the owner's pictures and film): its body, how it leans, its blades and how it
 			# comes down are DroneArt's; the four pivots the old propellers hung on are kept, empty, and turned as ever
 			e.k.rotors = []
@@ -196,11 +187,6 @@ func fire(e: Enemies.Foe, dt: float, dist: float) -> bool:
 	if e.fire_t <= 0.0: e.burst = randi_range(S[0], S[1]); e.burst_t = 0.0; e.fire_t = rnd(S[4], S[5]); e.at_pal = en.pal != null and en.pal.lure(e)
 	return false
 
-func _walk(e: Enemies.Foe, sp: float, dt: float) -> void:
-	e.walk += dt * sp * 2.4; var s := sin(e.walk) * minf(1.0, sp / 2.0) * 0.55
-	e.leg_l.rotation.x = s; e.leg_r.rotation.x = -s; e.arm_r.rotation = Vector3(-s * 0.6, 0, 0); e.arm_l.rotation = Vector3(s * 0.6, 0, 0)
-	e.flinch = maxf(0.0, e.flinch - dt * 5.0); e.upper.rotation.x = -e.flinch * 0.2
-
 func update(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float) -> void:
 	e.k.spin += dt
 	match e.type:
@@ -226,34 +212,116 @@ func _cctv(e: Enemies.Foe, dt: float, dist: float, face_yaw: float) -> void:
 		e.yaw += sin(e.k.spin * 0.5 + e.k.seed) * dt * 0.6; e.head.rotation.x = lerpf(e.head.rotation.x, 0.45, 1.0 - exp(-dt))
 		if e.alert: e.react = maxf(e.react, 0.4)
 
-# ---------------- patrol bot: walks its beat; seen, it runs you down and swings the baton (60) ----------------
+# ---------------- 격투 순찰 로봇: walks its beat; seen, it runs you down and fights ----------------
+## ((다음 버전), the owner's: "영상 마지막의 날라차기는 이 로봇이 주인공과 멀리 떨어져있으면 달려와서 하는 공격이고 다른 동작은 복싱의
+## 원투원 에다가 앞차기 옆차기인데 이게 하나의 연계기이다. 가까이 있으면 쓰는 스킬로 … 데미지는 약하지만 발차기의 데미지는 세고
+## 옆차기가 가장 데미지가 세다. 날라차기는 주인공이 약간 뒤로 밀려나지만 데미지는 중간수준이다.") Far from you: a run-up and a flying
+## kick, which throws you back a little. Near you: one string of blows, one-two-one, a front kick, a side kick. Its poses in time
+## are PatrolArt's COMBO and FLYING; here is where it goes meanwhile and whom it strikes when.
+## the string's blows: when each lands (s), how near you have to be then (m), how far to a side of where it faces (radians), which of its T's damages
+const BLOWS := [[0.17, 1.70, 0.65, "punch"], [0.48, 1.75, 0.65, "punch"], [0.84, 1.75, 0.65, "punch"], [1.60, 1.95, 0.55, "front"], [3.20, 2.05, 0.50, "side"]]
+## how near you it wants to be from each moment of it on, how fast it goes to be there, and how fast it turns to you
+const REACH := [[0.0, 1.20, 3.6, 6.0], [0.95, 1.38, 4.4, 5.0], [1.42, 1.38, 1.2, 3.0], [1.58, 1.38, 0.0, 0.6], [1.95, 1.5, 1.4, 3.0], [2.35, 1.45, 4.6, 6.0], [3.0, 1.45, 1.6, 3.0], [3.18, 1.45, 0.0, 0.5], [3.72, 1.7, 1.4, 4.0]]
+const LINKS := [1.0, 2.45]     # where it breaks the string off if you are further off than LINK_R by then
+const LINK_R := 3.4
+const COMBO_T := 4.3
+## what is heard of either, and when (tools/make_patrol_sounds.py, after the owner's film: a punch's own crack is 0.06 s into its sound)
+const HEARD := {"combo": [[0.11, "patrol_jab"], [0.42, "patrol_jab"], [0.78, "patrol_jab"], [1.26, "patrol_wind"], [1.60, "patrol_kick"], [2.25, "patrol_stomp"], [2.77, "patrol_turn"], [3.20, "patrol_side"], [4.02, "patrol_stomp"]], "leap": [[0.0, "patrol_leap"], [0.72, "patrol_land"]]}
+## the flying kick: from how far off, how fast it runs up, from how near it leaps, when in the leap it strikes, lands and is on its feet again
+const FLY := {"from": 5.2, "to": 15.0, "run": 7.4, "leap": 3.9, "a": 0.24, "b": 0.46, "down": 0.72, "end": 1.9, "reach": 1.55, "push": 12.0, "air": 0.30}   # (air: when its foot cracks the air if it has not met you by then)
+var leap_wait := 0.0   # (they do not all come flying at once: how long till the next one may)
+
 func _patrol(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float) -> void:
-	var T := e.T; var k := e.k
+	var T := e.T; var k := e.k; e.flinch = maxf(0.0, e.flinch - dt * 5.0)
 	if not e.alert and e.los and dist < T.sight:
 		var a := face_yaw - e.yaw; a = atan2(sin(a), cos(a))
-		if absf(a) < 1.3 or dist < 6.0: en.alarm(e); call_near(e, 16.0); Snd.play("zap_turret", 1.0, e.pos)
+		if absf(a) < 1.3 or dist < 6.0: en.alarm(e); call_near(e, 16.0); Snd.play("patrol_ready", 1.0, e.pos + Vector3(0, 1.6, 0), true)
 	if not e.alert:
-		var sp := 0.0
 		if k.has("wp"):
 			var w: Vector2 = k.wp[k.wi]; var dx := w.x - e.pos.x; var dz := w.y - e.pos.z; var l := sqrt(dx * dx + dz * dz)
 			if k.waitT > 0.0: k.waitT -= dt; _turn(e, e.yaw + sin(k.waitT * 2.2) * 0.6, 1.4, dt)
 			elif l < 0.6: k.wi = 1 - int(k.wi); k.waitT = rnd(1.2, 2.4)
-			else: sp = T.speed; _turn(e, atan2(dx, dz), 3.0, dt); en._ground_move(e, dx / l * sp, dz / l * sp, dt)
-		_walk(e, sp, dt); e.arm_r.rotation = Vector3(-0.35 - sin(e.walk) * 0.1, 0, -0.1)
+			else: _turn(e, atan2(dx, dz), 3.0, dt); en._ground_move(e, dx / l * T.speed, dz / l * T.speed, dt)
 		return
-	var sd := en.stop_dist(e); var d := _dir(e, dist, to, 22.0)
-	e.swing_cd -= dt; var sp2 := 5.8 if dist > sd + 0.15 else 0.0
-	if e.swing_t > 0.0:
-		e.swing_t -= dt; sp2 *= 0.3; var u := 1.0 - e.swing_t / 0.5
-		e.arm_r.rotation = Vector3(-0.6 - u * 4.6 if u < 0.5 else -2.9 + (u - 0.5) * 4.4, 0, -0.15)   # up over its head, then down hard
-		if not e.hit_done and u >= 0.62:
-			e.hit_done = true; Snd.play("swoosh", 1.0, e.pos)
-			if dist < sd + 1.2 and absf(player.pos.y - e.pos.y) < 1.8 and not player.slip(e.pos): player.hurt(T.dmg * e.dmg_mul, e.pos, "body", true); Snd.play("bat_hit", 1.0, e.pos); player.vel.x += to.x / dist * 4.0; player.vel.z += to.y / dist * 4.0
-	elif dist < sd + 0.8 and e.swing_cd <= 0.0: e.swing_t = 0.5; e.swing_cd = 1.15; e.hit_done = false
-	_turn(e, face_yaw if dist < 10.0 else atan2(d.x, d.y), 7.0, dt)
-	e.vel *= exp(-dt * 6.0); en._ground_move(e, d.x * sp2 + e.vel.x, d.y * sp2 + e.vel.z, dt)
-	var keep := e.arm_r.rotation; _walk(e, sp2, dt)
-	e.arm_r.rotation = keep if e.swing_t > 0.0 else Vector3(-0.95, 0, -0.15)   # baton up and ready
+	k.rest = maxf(0.0, float(k.rest) - dt); k.fly = maxf(0.0, float(k.fly) - dt); e.swing_t = 0.0 if k.mode == "" else 1.0   # (swing_t: it is at something: who goes for your turret instead is thought over only between, HeroTower.busy)
+	match k.mode:
+		"combo": _string(e, dt, dist, to, face_yaw)
+		"dash": _run_up(e, dt, dist, to, face_yaw)
+		"leap": _leap(e, dt, dist, to)
+		_: _close_in(e, dt, dist, to, face_yaw)
+
+## between its blows: after you, and round you with its fists up once it is near
+func _close_in(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float) -> void:
+	var k := e.k; var level := absf(player.pos.y - e.pos.y) < 1.4
+	if dist < 1.75 and level and e.los and float(k.rest) <= 0.0: _begin(e, "combo"); _string(e, dt, dist, to, face_yaw); return
+	k.look_t = float(k.look_t) - dt
+	if float(k.fly) <= 0.0 and leap_wait <= 0.0 and float(k.look_t) <= 0.0 and dist > FLY.from and dist < FLY.to and level and e.los:
+		k.look_t = 0.2
+		if _open_way(e, to, dist): _begin(e, "dash"); k.v = maxf(float(k.v), 3.0); leap_wait = 1.1; _run_up(e, dt, dist, to, face_yaw); return
+	var d := _dir(e, dist, to, 22.0); var near_by := dist < 3.2 and level and e.los; var want := 1.9 if float(k.rest) > 0.0 else 1.2; var v := 5.8
+	if near_by: v = clampf((dist - want) * 5.0, -1.6, 5.8)
+	k.v = move_toward(float(k.v), v, 22.0 * dt); var go := d * float(k.v)
+	if near_by:   # round you, one way a while and then the other
+		e.strafe_t -= dt
+		if e.strafe_t <= 0.0: e.strafe *= -1.0; e.strafe_t = rnd(1.1, 2.4)
+		go += Vector2(-to.y, to.x) / dist * e.strafe * 0.75
+	_turn(e, face_yaw if near_by or (dist < 10.0 and e.los) else atan2(d.x, d.y), 7.0, dt); _go(e, go, dt)
+
+func _begin(e: Enemies.Foe, what: String) -> void: e.k.mode = what; e.k.t = 0.0; e.k.n = 0; e.swing_t = 1.0
+## it leaves off what it is at (thrown back by a coin's burst: Enemies.coin_push)
+func leave_off(e: Enemies.Foe) -> void: e.k.mode = ""; e.k.rest = 0.4; e.k.v = 0.0; e.swing_t = 0.0
+func _go(e: Enemies.Foe, v: Vector2, dt: float) -> bool: e.vel *= exp(-dt * 6.0); return en._ground_move(e, v.x + e.vel.x, v.y + e.vel.z, dt)
+## whether nothing it would run into, or down, is between it and you
+func _open_way(e: Enemies.Foe, to: Vector2, dist: float) -> bool:
+	var u := to / dist; var side := Vector2(-u.y, u.x) * 0.38
+	for s: float in [-1.0, 0.0, 1.0]:
+		var o := e.pos + Vector3(side.x * s, 0.5, side.y * s)
+		if Phys.raycast_static(o, Vector3(u.x, 0.0, u.y), dist - 0.6): return false
+	for i in int(dist):
+		if absf(Phys.ground_at(e.pos.x + u.x * i, e.pos.y + 0.5, e.pos.z + u.y * i, 0.2) - e.pos.y) > 0.5: return false
+	return true
+## it strikes: true if it struck you
+func _blow(e: Enemies.Foe, dist: float, to: Vector2, reach: float, wide: float, dmg: float) -> bool:
+	if dist > reach or not e.los or absf(player.pos.y - e.pos.y) > 1.8 or absf(angle_difference(e.yaw, atan2(to.x, to.y))) > wide or player.slip(e.pos): return false
+	player.hurt(dmg * e.dmg_mul, e.pos, "body", true); return true
+
+## what is heard between was and t of what it is at
+func _heard(e: Enemies.Foe, was: float, t: float) -> void:
+	for q: Array in HEARD.get(e.k.mode, []): if (was < q[0] or (was == 0.0 and q[0] == 0.0)) and t >= q[0]: Snd.play(q[1], 1.0, e.pos + Vector3(0, 1.0, 0), true)
+
+## one string of blows, near you: one, two, one, the front kick, the side kick. It keeps after you through it, but not as fast as you
+## run, and its feet are on the floor while its leg is out
+func _string(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float) -> void:
+	var k := e.k; var was: float = k.t; k.t = was + dt; var t: float = k.t; var q: Array = REACH[0]
+	for r: Array in REACH:
+		if t >= r[0]: q = r
+	_heard(e, was, t)
+	k.v = move_toward(float(k.v), clampf((dist - float(q[1])) * 7.0, -1.5, float(q[2])) if float(q[2]) > 0.0 else 0.0, 26.0 * dt); _turn(e, face_yaw, q[3], dt); _go(e, to / dist * float(k.v), dt)
+	while int(k.n) < BLOWS.size() and t >= float(BLOWS[int(k.n)][0]):
+		var b: Array = BLOWS[int(k.n)]; k.n = int(k.n) + 1
+		if _blow(e, dist, to, b[1], b[2], e.T[b[3]]): Snd.play("bat_hit", 0.4 if b[3] == "punch" else 0.45, player.pos, true); e.art.struck(b[3])
+	for l: float in LINKS:
+		if was < l and t >= l and (dist > LINK_R or not e.los): k.mode = ""; k.rest = 0.3; return
+	if t >= COMBO_T: k.mode = ""; k.rest = rnd(0.7, 1.2)
+
+## the run-up to its flying kick, and the leap
+func _run_up(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float) -> void:
+	var k := e.k; k.t = float(k.t) + dt; k.v = move_toward(float(k.v), FLY.run, 13.0 * dt); _turn(e, face_yaw, 7.0, dt); var u := to / dist; var stuck := _go(e, u * float(k.v), dt)
+	if float(k.t) > 2.8 or dist > float(FLY.to) + 2.5 or not e.los or (stuck and float(k.t) > 0.3) or absf(player.pos.y - e.pos.y) > 1.6: k.mode = ""; k.fly = 1.5; return
+	var away := player.vel.x * u.x + player.vel.z * u.y; var meet := dist + away * 0.30
+	if meet > float(FLY.leap): return
+	var at := Vector2(to.x + player.vel.x * 0.15, to.y + player.vel.z * 0.15); var v := clampf((meet - 1.25) / 0.30, 4.0, 9.5); at = at.normalized() * v
+	_begin(e, "leap"); k.went = Vector3(at.x, 0.0, at.y); e.yaw = atan2(at.x, at.y)
+func _leap(e: Enemies.Foe, dt: float, dist: float, to: Vector2) -> void:
+	var k := e.k; var was: float = k.t; k.t = was + dt; var t: float = k.t; var v: Vector3 = k.went
+	if t > FLY.b: v *= exp(-dt * 7.0); k.went = v
+	_go(e, Vector2(v.x, v.z), dt)
+	if int(k.n) == 0 and t >= FLY.a and t <= FLY.b and _blow(e, dist, to, FLY.reach, 0.9, e.T.fly):
+		k.n = 1; e.art.struck("fly"); Snd.play("bat_hit", 0.4, player.pos, true); Snd.play("patrol_fly" if was < FLY.air else "patrol_kick", 1.0, e.pos + Vector3(0, 1.0, 0), true)
+		k.went = v * 0.2; var l := maxf(dist, 0.001); player.vel.x += to.x / l * float(FLY.push); player.vel.z += to.y / l * float(FLY.push)
+	if int(k.n) == 0 and was < FLY.air and t >= FLY.air: Snd.play("patrol_fly", 0.75, e.pos + Vector3(0, 1.0, 0), true)
+	_heard(e, was, t)
+	if t >= FLY.end: k.mode = ""; k.v = 0.0; k.rest = rnd(0.15, 0.4); k.fly = rnd(6.0, 9.0)
 
 # ---------------- drone A: drifts about; once it has seen you it hangs over you, slides about and shoots small bolts ----------------
 func _drone(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float) -> void:
@@ -408,9 +476,11 @@ func _rocket_blast(c: Vector3, dmg: float, loud: bool) -> void:
 	if en.tower != null: en.tower.blast(c, 3.0, dmg, 1.2, 0.3)
 
 func tick(dt: float) -> void:
+	leap_wait = maxf(0.0, leap_wait - dt)
 	if bees != null: bees.tick(dt)
 	if mite != null: mite.tick(dt)
 	if _boom != null and is_instance_valid(_boom): _boom.step(dt)
+	if _kicks != null and is_instance_valid(_kicks): _kicks.level(en.gfx, en.phone); _kicks.step(dt)
 	_hum(dt)
 	near = tan(deg_to_rad(en.cam.fov) * 0.5) / tan(deg_to_rad(74.0) * 0.5) if en.cam != null else 1.0   # (74: the view from the hip, main.gd BASE_FOV)
 	for i in range(blasts.size() - 1, -1, -1):

@@ -40,7 +40,7 @@ func _tell(name: String, ok: bool, info) -> void:
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1 and G-3): an error no check
 ## expected fails the run, as does a run that told no check (an --only that names no block of it) or one that never ends
 var watch = preload("res://tests/watch.gd").new()
-const ONLY := ["title", "guns", "input", "shop", "skill", "fplus", "toy", "records", "view3", "sky", "drone", "law", "queen", "tame", "ship"]
+const ONLY := ["title", "guns", "input", "shop", "skill", "fplus", "toy", "records", "view3", "sky", "drone", "law", "queen", "tame", "ship", "patrol"]
 const LIMIT_S := 900.0
 ## the run's own checks (watch.verdicts): told in both modes, not in the ledger
 func _harness(name: String, ok: bool, info = "") -> void:
@@ -109,6 +109,7 @@ func _ready() -> void:
 	if only == "queen": await _queen_check()
 	if only == "tame": await _tame_check()
 	if only == "ship": await _ship_check()
+	if only == "patrol": await _patrol_check()
 	if only == "fplus":   # (Forward+ only: the full run's driver, opengl3, draws with the compatibility renderer; 5-1's kitchen's glare as the computer draws it, 1.87.0, 5-2's bathroom's, 1.89.0, and 5-3's living room's and its television's light, 1.90.0)
 		if room in ["", "smoke"]: await _fplus_check()   # (--room=smoke: this one alone, 1.99.1; the whole block takes 13 minutes here)
 		await _rooms_glare(room)
@@ -1444,6 +1445,66 @@ func _ship_check() -> void:
 		read[0] > 0.5 and read[1] > 0.55 and read[2] > 0.06 and flash.x > 0.05 and absf(part.x) < 0.04 and absf(part.y) < 0.04 and absf(part.z) < 0.04 and out.wrecked[0] < out.hall[0] * 0.9 and beat.x > 0.025 and beat.x > beat.y * 2.0 and beat.x > beat.z * 2.0, [read, flash, part, out.hall, out.wrecked, out.alarm, beat])
 	check("4-3 ((다음 버전), the owner's \"비행접시 흰 몸통도 번지지 않게 고쳐\"): the saucer's white hull keeps its shape in the hall's lamplight, light and shade on it, only its highlight burnt out", hull.all(func(q: Array) -> bool: return q[0] > 1500 and q[1] > 0.6 and q[1] < 0.88 and q[2] < 0.12), hull)
 	main.command("gfx " + gfx); main.apply_settings(); main.hud.visible = hud_; main.set_process(true); main.view.visible = true; main.ui.visible = true; main.to_menu(); await _frames(2)
+
+## (다음 버전) stage 4's 격투 순찰 로봇 as it is drawn, in the whole game, by the renderer it is run with (the owner's: "사진을 최고화질로 3D모델로 만들고 동영상처럼
+## 이펙트가 나게 해"): itself before you in 4-1's corridor, white shells over dark joints and two blue lights for eyes, nothing of it burnt out; a bullet's mark on it; the gold its kicking foot
+## draws, the burst of its front and its side kick and of its flying one with their light on the floor, the dust it stamps up; at 낮음 the same robot in the same place; shot down it lies there
+## with its eyes out, and five seconds on nothing of it is left
+func _patrol_check() -> void:
+	var gfx := str(Store.settings.gfx); main.command("gfx good"); main.command("start 4"); await _frames(4); main.set_process(false); main.view.visible = false; main.ui.visible = false; var hud_: bool = main.hud.visible; main.hud.visible = false
+	var en = main.enemies; var cam: Camera3D = main.cam; var e = null; var DT := 1.0 / 60.0; var told_: Callable = en.on_kill; en.on_kill = Callable()
+	for q in en.list:
+		if q.type == "patrol" and e == null: e = q
+		q.g.visible = q == e; q.bar.visible = false
+	var at := Vector3(-41.75, 0.0, 8.0); e.pos = at; e.yaw = 0.0; e.alert = true; e.los = true; e.dist = 3.0; e.lod = 99.0; e.g.position = at; e.g.rotation = Vector3.ZERO; var r = e.art; var fx = en.robots.kicks()
+	var pic := func() -> Image: await _frames(3); return _picture()
+	var lead := func(mode: String, from: float, to: float) -> void:   # (its clock led on by hand from one moment of what it is at to another)
+		var t := from
+		while t < to - 0.001: t += DT; e.k.mode = mode; e.k.t = t; e.k.n = 9; r.sync(DT, cam.global_transform); en.robots.tick(DT); main.fx.update(DT)
+	var with_and_without := func(n: Node3D) -> Array: var a: Image = await pic.call(); n.visible = false; var b: Image = await pic.call(); n.visible = true; return [a, b]
+	var stand := func(o: Vector3, to: Vector3, fov: float) -> void: cam.fov = fov; cam.position = at + o; cam.look_at(at + to)
+	var all := Rect2(0, 0, 1, 1); var W := get_viewport().get_visible_rect().size
+	# what of the picture is the robot (not there without it), and of what colours: pale shells, dark joints, burnt out
+	var tell := func(a: Image, none: Image) -> Array:
+		var n := 0; var pale := 0; var dark := 0; var burnt := 0; var tone := Vector3.ZERO
+		for y in range(0, a.get_height(), 2):
+			for x in range(0, a.get_width(), 2):
+				var c := a.get_pixel(x, y); var b := none.get_pixel(x, y)
+				if absf(c.r - b.r) + absf(c.g - b.g) + absf(c.b - b.b) <= 0.06: continue
+				var hi := maxf(c.r, maxf(c.g, c.b)); var lo := minf(c.r, minf(c.g, c.b)); n += 1; pale += 1 if lo > 0.42 and hi - lo < 0.25 else 0; dark += 1 if hi < 0.22 else 0; burnt += 1 if lo > 0.97 else 0; tone += Vector3(c.r, c.g, c.b)
+		var m := maxf(n, 1.0); return [n, snappedf(pale / m, 0.001), snappedf(dark / m, 0.001), snappedf(burnt / m, 0.001), (tone / m).snappedf(0.001)]
+	var blue := func(c: Color) -> bool: return c.b > 0.6 and c.b > c.r * 1.25 and c.b >= c.g
+	var gold := func(c: Color) -> bool: return c.r > 0.85 and c.g > 0.5 and c.b < c.r * 0.85
+	var eyes := func() -> Rect2: var p := cam.unproject_position(r.body.global_transform * (r.M[PatrolArt.HEAD] * Vector3(0, 1.845, 0.09))) / W; return Rect2(p - Vector2(0.035, 0.04), Vector2(0.07, 0.08))
+	# ---- itself, its fists up
+	stand.call(Vector3(0.25, 1.45, 2.5), Vector3(0, 1.02, 0), 50.0); lead.call("", 0.0, 1.2); var whole: Image = await pic.call(); r.mi.visible = false; var none: Image = await pic.call(); r.mi.visible = true
+	var look: Array = tell.call(whole, none); var eye: float = _share(whole, eyes.call(), blue)
+	# ---- a bullet's mark on its chest (the flash of the hit gone by, the clock held)
+	var chest: Vector3 = r.body.global_transform * (r.M[PatrolArt.CHEST] * Vector3(0.05, 1.44, 0.16)); var spot := cam.unproject_position(chest) / W; var near := Rect2(spot - Vector2(0.012, 0.02), Vector2(0.024, 0.04))
+	for k in 3: r.wound_f = -1; e.hit_at = Engine.get_process_frames(); r.hit(chest + Vector3(0, 0.012 * (k - 1), 0) - (chest - cam.position).normalized() * 0.1, (chest - cam.position).normalized(), false, 0.0, null)
+	var shot: Image = await pic.call(); var mark := _mean(shot, whole, near).snappedf(0.001)
+	# ---- 낮음: the same robot from the same place
+	main.command("gfx low"); lead.call("", 1.2, 1.25); var low: Image = await pic.call(); r.mi.visible = false; var low0: Image = await pic.call(); r.mi.visible = true; var plain: Array = tell.call(low, low0); var plain_eye: float = _share(low, eyes.call(), blue); main.command("gfx good")
+	# ---- its kicks, from the side; and by another light, the floor before it
+	var L := {}; stand.call(Vector3(2.9, 1.25, 1.1), Vector3(0, 1.0, 0.75), 58.0); var floor_ := Rect2(0.2, 0.8, 0.5, 0.18)
+	lead.call("combo", 1.0, 1.60); var a: Array = await with_and_without.call(fx); L.trail = [_apart(a[0], a[1], all), snappedf(_share(a[0], all, gold) - _share(a[1], all, gold), 0.0001)]
+	lead.call("combo", 1.60, 1.70); a = await with_and_without.call(fx); L.front = [_apart(a[0], a[1], all), snappedf(_share(a[0], all, gold) - _share(a[1], all, gold), 0.0001)]
+	lead.call("combo", 1.70, 2.42); a = await with_and_without.call(fx.dq); L.dust = _apart(a[0], a[1], all)
+	lead.call("combo", 2.42, 3.24); a = await with_and_without.call(fx); L.side = [_apart(a[0], a[1], all), snappedf(_share(a[0], all, gold) - _share(a[1], all, gold), 0.0001), _mean(a[0], a[1], floor_).snappedf(0.001)]
+	lead.call("combo", 3.24, 4.2); lead.call("", 0.0, 2.0); lead.call("leap", 0.0, 0.34); a = await with_and_without.call(fx); L.fly = [_apart(a[0], a[1], all), snappedf(_share(a[0], all, gold) - _share(a[1], all, gold), 0.0001), _mean(a[0], a[1], floor_).snappedf(0.001)]
+	lead.call("leap", 0.34, 1.9); lead.call("", 0.0, 2.5); var after: Array = await with_and_without.call(fx); L.after = _apart(after[0], after[1], all)
+	# ---- shot down
+	stand.call(Vector3(0.25, 1.45, 2.5), Vector3(0, 0.75, -0.2), 62.0); e.g.visible = false; var bare: Image = await pic.call(); e.g.visible = true; var up: Array = tell.call(await pic.call(), bare)
+	e.k.mode = ""; en.damage(e, 1e7, at + Vector3(0, 1.3, 0.2), Vector3(0, 0, -1), false); var t2 := 0.0; var down := []
+	for until: float in [2.4, 5.2]:
+		while t2 < until: t2 += DT; en.update_dying(DT); en.robots.tick(DT); main.fx.update(DT)
+		var p: Image = await pic.call(); down.push_back(tell.call(p, bare)); if until < 5.0: down.push_back(_share(p, all, blue)); down.push_back(_apart(p, bare, Rect2(0.0, 0.0, 1.0, 0.42)))
+	check("stage 4's fighting patrol robot ((다음 버전)) as it is drawn (%s): it stands before you with its fists up, white shells over dark joints, its two eyes alight blue, nothing of it burnt out; a bullet leaves a dark mark on its chest; at 낮음 the same robot from the same place, as big and as bright" % RenderingServer.get_current_rendering_method(),
+		look[0] > 9000 and look[1] > 0.12 and look[2] > 0.15 and look[3] < 0.015 and eye > 0.004 and mark.x < -0.04 and mark.y < -0.04 and absf(float(plain[0]) / float(look[0]) - 1.0) < 0.12 and (plain[4] - look[4] as Vector3).length() < 0.08 and plain[3] < 0.015 and plain_eye > 0.003, [look, eye, mark, plain, plain_eye])
+	check("...its kicks as in the owner's film: gold strands after its foot, a burst of sparks at the top of the front kick, a bigger one with a flash on the floor for the side kick and the flying one, dust as its foot stamps down; all gone two seconds after; shot down it lies on the floor, its eyes out, and five seconds on nothing of it is left",
+		L.trail[0] > 0.004 and L.trail[1] > 0.0008 and L.front[0] > 0.008 and L.front[1] > 0.0015 and L.dust > 0.004 and L.side[0] > 0.02 and L.side[1] > 0.003 and (L.side[2] as Vector3).x > 0.01 and L.fly[0] > 0.02 and L.fly[1] > 0.003 and (L.fly[2] as Vector3).x > 0.01 and L.after < 0.002
+		and up[0] > 6000 and down[0][0] > 1500 and down[1] < 0.0005 and down[2] < 0.01 and down[3][0] < 200, [L, up, down])
+	en.on_kill = told_; main.command("gfx " + gfx); main.apply_settings(); main.hud.visible = hud_; main.set_process(true); main.view.visible = true; main.ui.visible = true; main.to_menu(); await _frames(2)
 
 ## how much brighter part of picture a is than b, on the whole (each colour); with a third picture, only where b is another than that (what stands before it)
 func _mean(a: Image, b: Image, part: Rect2, but: Image = null) -> Vector3:

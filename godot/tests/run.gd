@@ -33,7 +33,7 @@ var told := 0   # the checks told in this run (ok or FAIL)
 var final_mode := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "closing", "tame", "ship"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "closing", "tame", "ship", "patrol"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -243,6 +243,7 @@ func _only(names: String) -> void:
 			"torn": await _torn_pack()   # (a mode's package torn open on stage 5's briefing)
 			"tame": await _tame104()   # (the green line round the animals you have tamed)
 			"ship": _ship_look()   # (stage 4's ship: the owner's corridor all through it)
+			"patrol": _patrol_bot()   # (stage 4's fighting patrol robot)
 	if told == 0 and not final_mode: print("nothing told: the checks of these blocks are all the final test's now (noshop's since 1.93.0): res://tests/final/final.tscn -- --only=" + names)
 	_finish()
 
@@ -5370,10 +5371,10 @@ func _ready() -> void:
 	if not q4_t.has("gdrone"): q4_t.gdrone = en.spawn("gdrone", Ship.BEE_AT.x, Ship.BEE_AT.z, {"y": Ship.BEE_AT.y, "scale": 1.25, "yaw": -PI / 2})
 	if not q4_t.has("mite"): var q4_bo: Dictionary = Game.BOSS[15].duplicate(); q4_bo.merge({"boss": true, "yaw": 0.0, "y": Ship.BOSS_AT.y}, true); q4_t.mite = en.spawn("mite", Ship.BOSS_AT.x, Ship.BOSS_AT.z, q4_bo)
 	var q4_body := 0; var q4_kit_ok := true
-	for q4_n in (q4_t.patrol.g as Node3D).find_children("*", "MeshInstance3D", true, false):
-		if q4_n == q4_t.patrol.far: continue   # (the whole baked for far away, which D10 checks below)
+	for q4_n in (q4_t.cctv.g as Node3D).find_children("*", "MeshInstance3D", true, false):   # (the camera's: the patrol has a body of its own since (다음 버전), _patrol_bot)
+		if q4_n == q4_t.cctv.far: continue   # (the whole baked for far away, which D10 checks below)
 		if q4_n.has_meta("body"): q4_body += 1; var q4_m := (q4_n as MeshInstance3D).material_override as StandardMaterial3D; q4_kit_ok = q4_kit_ok and is_equal_approx(q4_m.roughness, 0.42) and is_equal_approx(q4_m.metallic, 0.55)
-	final_check("4: the robots' plating as the browser game's (roughness 0.42, metalness 0.55), and it shows the hit flash", q4_body == 5 and q4_kit_ok, q4_body)
+	final_check("4: the robots' plating as the browser game's (roughness 0.42, metalness 0.55), and it shows the hit flash", q4_body == 2 and q4_kit_ok, q4_body)   # (the camera's two; the old patrol had five)
 	var q4_d = q4_t.droneA; var q4_ro: Node3D = q4_d.k.rotors[0]; var q4_ry := q4_ro.rotation.y; en.robots.update(q4_d, 0.1, 80.0, Vector2(1, 0), 0.0)
 	var q4_m2 = q4_t.mine; en.robots.update(q4_m2, 0.1, 80.0, Vector2(1, 0), 0.0)
 	final_check("4: the little drone's four propellers turn (and it flies level when it has not seen you); the spider mine's six legs lie folded while it is buried",
@@ -5426,8 +5427,8 @@ func _ready() -> void:
 		[sd_metal, sd_mite])
 	if final_mode:
 		# ---------------- D10: far away one baked mesh (the browser game's bakeFar and setFar); the moon's shadow as there ----------------
-		final_check("D10: the ship's crew is drawn baked far away, all but 응애 (its parts move each frame) and the queen bee (she has meshes of her own by distance, 1.102.0), the bake drawn with the plating's material",
-			q4_bs.far == null and q4_bs.no_far and q4_t.patrol.far != null and q4_t.patrol.far.material_override == en.robots._kit() and q4_t.cctv.far != null and q4_t.gdrone.far == null and q4_t.gdrone.no_far and q4_t.mine.far != null)
+		final_check("D10: the ship's crew is drawn baked far away, all but 응애 (its parts move each frame), the queen bee and the patrol (they have meshes of their own by distance, 1.102.0 and (다음 버전)), the bake drawn with the plating's material",
+			q4_bs.far == null and q4_bs.no_far and q4_t.patrol.far == null and q4_t.patrol.no_far and q4_t.cctv.far != null and q4_t.cctv.far.material_override == en.robots._kit() and q4_t.gdrone.far == null and q4_t.gdrone.no_far and q4_t.mine.far != null)
 	gm.begin(1); en.phone = false; en.esh = 45.0
 	var d10_px := pl.pos.x; var d10_pz := pl.pos.z
 	var d10_a: Enemies.Foe = en.spawn("thug", d10_px + 27.0, d10_pz, {"kit": "pistol"})
@@ -5638,6 +5639,7 @@ func _ready() -> void:
 	await _closing()   # (1.103.0: what the engine forgot to part from the lamps, and stopped at as the game was closed in 4-2; and what a stage left in memory)
 	await _tame104()   # (1.104.0: the green line round the animals you have tamed: whose, when, round what)
 	_ship_look()   # ((다음 버전): the spaceship's insides in the owner's corridor's manner, in all three parts of it)
+	_patrol_bot()   # ((다음 버전): stage 4's 격투 순찰 로봇, in stages 4-1 to 4-3 of its own)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -17890,7 +17892,7 @@ func _da_crew(gm: Game, en: Enemies, fxn: Fx) -> void:
 		if st == 4: ready_ = _da_ready(en, fxn)
 		for e in en.list:
 			if e.type != "droneA":
-				if e.art != null and e.type != "gdrone": odd.push_back([st, e.type, "a drone's body"])   # (the queen's is her own since 1.102.0: _queen_bee)
+				if e.art is DroneArt.Rig: odd.push_back([st, e.type, "a drone's body"])   # (the queen's is her own since 1.102.0, the patrol's since (다음 버전): _queen_bee, _patrol_bot)
 				continue
 			var r = e.art
 			if not (r is DroneArt.Rig) or r.mi.material_override != r.mat or r.mat.shader != DroneArt.shader() or r.dmat.shader != DroneArt.blur_shader() or not e.no_far or e.far != null: odd.push_back([st, "its body"]); break
@@ -17910,7 +17912,7 @@ func _da_crew(gm: Game, en: Enemies, fxn: Fx) -> void:
 	check(DRONE + "a burst's fire, smoke, sparks and scorch and the propellers' blur are drawn for your eyes alone, not over again in the moon's shadow picture (where each spark was thirty metres wide) or the occlusion's",
 		quads.size() == DroneBoom.POOL * 2 + 2 and quads.all(func(n: MeshInstance3D) -> bool: return n.layers == eyes), quads.map(func(n: MeshInstance3D) -> int: return n.layers))
 func _da_ready(en: Enemies, fxn: Fx) -> Array:
-	var M := DroneArt.meshes(); var one: DroneArt.Rig = en.list.filter(func(e): return e.type == "droneA")[0].art; var like := func(l: Array) -> Array: return l.map(func(m: MeshInstance3D): return [M.find(m.mesh) if m.mesh != DroneArt.discs() else 9, m.scale.x < 0.0011, m.extra_cull_margin > 0.0])
+	var M := DroneArt.meshes(); var one: DroneArt.Rig = en.list.filter(func(e): return e.type == "droneA")[0].art; var like := func(l: Array) -> Array: return l.filter(func(m: MeshInstance3D) -> bool: return m.mesh in M or m.mesh == DroneArt.discs()).map(func(m: MeshInstance3D): return [M.find(m.mesh) if m.mesh != DroneArt.discs() else 9, m.scale.x < 0.0011, m.extra_cull_margin > 0.0])   # (the patrol makes its own ready beside it since (다음 버전))
 	var full := []; var small := []
 	for lit in [true, false]:
 		for k in [0, 1, 2, 3, 3, 9]: full.push_back([k, true, lit])
@@ -22164,7 +22166,7 @@ func _torn_pack() -> void:
 func _closing() -> void:
 	reset_test_state(); seed(1030); var S := _beast_set(); var en: Enemies = S.en; var gm: Game = S.gm; var was := Gfx.fplus
 	var own := 1 << (Gfx.STAND_IN - 1); var cast := 1 << (MoonShadow.CASTER - 1); var seen := {}; var bad := []
-	for st: int in [2, 3, 14, 1, 5]:
+	for st: int in [2, 3, 14, 1, 5, 4]:
 		gm.begin(st)
 		for e in en.list:
 			var r = e.zb if e.zb != null else (e.art if e.art != null else e.el); if r == null: continue
@@ -22186,10 +22188,10 @@ func _closing() -> void:
 		way.push_back(row); bare.free()
 	Gfx.fplus = was; hand.free(); body.free(); v.free(); var ih := 1 << (Gfx.IN_HAND - 1); var lamps: Array = S.w.lights.map(func(l: Light3D) -> bool: return l.light_cull_mask & own != 0)
 	check("the game closed on a computer (1.103.0; till then the engine stopped there in stage 4-2, and complained after stages 2, 3, 3-2 and 4-1 and in 3인칭): whatever is left out of the picture by its layers stays on one the lamps know and no camera sees: every kind of body's stand-in that casts no shadow just now, the first person's hands in 3인칭, a body before that camera; on the web, where nothing went wrong, on none, as before",
-		seen == {"zombie": 2, "zebra": 3, "rhino": 3, "lionM": 3, "queen": 14, "droneA": 14, "thug": 1, "saber": 5} and bad.is_empty() and way == [[own, ih, cast | own, 1 | cast, own, 1], [0, ih, cast, 1 | cast, 0, 1]] and lamps.size() > 0 and lamps.all(func(q: bool) -> bool: return q)
+		seen == {"zombie": 2, "zebra": 3, "rhino": 3, "lionM": 3, "queen": 14, "droneA": 14, "thug": 1, "saber": 5, "patrol": 4} and bad.is_empty() and way == [[own, ih, cast | own, 1 | cast, own, 1], [0, ih, cast, 1 | cast, 0, 1]] and lamps.size() > 0 and lamps.all(func(q: bool) -> bool: return q)
 		and AoView.SOLID & own == 0 and FileAccess.get_file_as_string("res://scripts/main.gd").contains("cam.set_cull_mask_value(Gfx.STAND_IN, false)"), [seen, bad.slice(0, 6), way, lamps.size()])
 	# ---- a stage begun after another: nothing of the last is left in memory
-	var were := {}; var left := {}; var stages := [2, 3, 7, 8, 21, 22, Store.ST_ELF, Store.ST_PLAIN, Store.ST_ROAD, Store.ST_ALTAR]
+	var were := {}; var left := {}; var stages := [2, 3, 7, 8, 21, 22, Store.ST_ELF, Store.ST_PLAIN, Store.ST_ROAD, Store.ST_ALTAR, 4, 15]   # (4-1 and 4-3 since (다음 버전))
 	for i in stages.size() + 1:
 		gm.begin(stages[i] if i < stages.size() else 1)
 		for f in 3: await get_tree().process_frame
@@ -22199,7 +22201,7 @@ func _closing() -> void:
 			if not last.is_empty(): left[stages[i - 1]] = last
 		if i < stages.size(): were[stages[i]] = _whose(gm, en, S.w)
 	var many := stages.map(func(st: int) -> int: return were[st].size())
-	check("a stage begun again leaves nothing of the one before in memory (1.103.0; till then every enemy of 2, 2-1, 3, 3-1 and 3-2, the giant of 2-2, and stage 6's battles with their maps stayed for good, 2 to 8 MB each time): the enemies, their sculpted bodies, the cages', the horde and its wall, the giant, a battle's mode, its map and its people", left.is_empty() and many.min() >= 3 and many[0] >= 200 and many[1] >= 60 and many[4] >= 600 and many[6] > 60, [left, many])
+	check("a stage begun again leaves nothing of the one before in memory (1.103.0; till then every enemy of 2, 2-1, 3, 3-1 and 3-2, the giant of 2-2, and stage 6's battles with their maps stayed for good, 2 to 8 MB each time): the enemies, their sculpted bodies, the cages', the horde and its wall, the giant, a battle's mode, its map and its people; 4-1 and 4-3 with their robots ((다음 버전))", left.is_empty() and many.min() >= 3 and many[0] >= 200 and many[1] >= 60 and many[4] >= 600 and many[6] > 60 and many[10] >= 150 and many[11] >= 37, [left, many])
 	_beast_free(S)
 ## what a stage has made that is counted by who holds it, each [what it is, a weak hold on it]: the enemies and their bodies, the horde and the giant, a
 ## battle of stage 6 with its parts and its fighters, and the stage's own map
@@ -22673,3 +22675,382 @@ func _sl_let_go(gm: Game) -> void:
 	gm.begin(14); var had := [ShipArt._mats.size(), ShipArt._tx.size(), ShipArt._res.size(), ShipArt._skins.size()]; var tx: Resource = ShipArt._tx.mats; gm.begin(15); var same := is_same(ShipArt._tx.get("mats"), tx) and ShipArt._skins.size() == int(had[3]) - 4; tx = null
 	gm.begin(2); check(SHIP_LOOK + "its pictures and meshes are kept while you go from one of its parts to the next, and let go of once you are elsewhere",
 		had.all(func(n: int) -> bool: return n > 0) and same and ShipArt._mats.is_empty() and ShipArt._tx.is_empty() and ShipArt._res.is_empty() and ShipArt._skins.is_empty() and ShipArt._faces.is_empty() and Ship._tx.is_empty(), [had, same]); _sl_tm.clear()
+
+# ---------------- (다음 버전): stage 4's 격투 순찰 로봇 ----------------
+## The owner, with two sheets of pictures and a film: "순찰로봇을 이렇게 바꿔. 사진을 최고화질로 3D모델로 만들고 동영상처럼 이펙트가 나게
+## 해. 이제 이름은 격투 순찰 로봇이다. 영상 마지막의 날라차기는 이 로봇이 주인공과 멀리 떨어져있으면 달려와서 하는 공격이고 다른 동작은
+## 복싱의 원투원 에다가 앞차기 옆차기인데 이게 하나의 연계기이다. 가까이 있으면 쓰는 스킬로 펀치의 데미지는 약하지만 발차기의 데미지는 세고
+## 옆차기가 가장 데미지가 세다. 날라차기는 주인공이 약간 뒤로 밀려나지만 데미지는 중간수준이다." Its model, its name, its two attacks frame
+## by frame as the game runs them, its feet on the floor, what shows and what is heard when, how it goes down, how light it is as the
+## quality goes down. What it looks like is seen in a window, by both renderers (aim.tscn -- --only=patrol). Alone too ("-- --only=patrol")
+const PATROL := "stage 4's fighting patrol robot ((다음 버전)): "
+func _patrol_bot() -> void:
+	reset_test_state(); seed(4110); var S := _beast_set(); var pl: Player = S.pl; S.cam.fov = 74.0; S.t = 0.0; S.log = []; pl.invuln = 1e9
+	_pb_model(); _pb_files(); _pb_crew(S)
+	S.gm.begin(4); S.en.clear(); pl.on_hurt = func(dmg: float, from: Vector3) -> void: S.log.push_back([S.t, dmg, from])
+	_pb_string(S); _pb_breaks(S); _pb_flying(S); _pb_turns(S); _pb_feet(S); _pb_balls(S); _pb_shows(S); _pb_heard(S); _pb_draws(S); _pb_falls(S); _pb_coin(S); _pb_lighter(S)
+	pl.on_hurt = Callable(); _beast_free(S)
+
+## one of them alone in 4-1's west leg (or where at says), awake and minding you, who stand d metres before it and look back at it, whole
+func _pb_new(S: Dictionary, d: float, at := Vector3(-41.75, 0, -6.0), yaw := 0.0) -> Enemies.Foe:
+	var pl: Player = S.pl; S.en.clear(); S.log.clear(); pl.reset(at.x + sin(yaw) * d, at.z + cos(yaw) * d, yaw); pl.invuln = 0.0; pl.hp = Player.MAX_HP; pl.in_f = 0.0; pl.in_s = 0.0; pl.in_run = false
+	return _pb_more(S, at, yaw)
+func _pb_more(S: Dictionary, at: Vector3, yaw := 0.0) -> Enemies.Foe:
+	var e: Enemies.Foe = S.en.spawn("patrol", at.x, at.z, {"yaw": yaw, "y": at.y}); e.awake = true; e.alert = true; e.los = true; e.g.visible = true; e.dist = Vector2(S.pl.pos.x - at.x, S.pl.pos.z - at.z).length(); e.k.fly = 0.0; return e
+## the game's frames for sec seconds (you, then them): you stand, or go by the keys (x ahead, y to your right, z: running); each is called after every one, and ends it by answering true
+func _pb_run(S: Dictionary, sec: float, each := Callable(), keys := Vector3.ZERO) -> void:
+	var pl: Player = S.pl
+	for i in roundi(sec * 60.0):
+		S.t += 1.0 / 60.0; pl.in_f = keys.x; pl.in_s = keys.y; pl.in_run = keys.z > 0.0; pl.update(1.0 / 60.0, S.cam, S.t); S.en.update(1.0 / 60.0, S.t); S.en.update_dying(1.0 / 60.0)
+		if each.is_valid() and each.call() == true: return
+## where a place in its own axes is in the world, by its bones as they are
+func _pb_wrist(r: PatrolArt.Rig, i: int) -> Vector3: return r.body.global_transform * (r.M[PatrolArt.HAND + i * PatrolArt.SIDE] * PatrolArt.wri0[i])
+func _pb_foot(r: PatrolArt.Rig, i: int) -> Vector3: return (r.heel(i) + r.toes(i)) * 0.5
+
+## the five meshes and the three pictures (tools/patrol)
+func _pb_model() -> void:
+	var said := []; var bad := []; var lv := 0
+	for m: ArrayMesh in PatrolArt.meshes():
+		var a := m.surface_get_arrays(0); var c: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]; var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var n := {}; var out := 0
+		for i in vs.size():
+			var b := int(c[i * 4] + 0.5); n[b] = n.get(b, 0) + 1
+			if b < 0 or b >= PatrolArt.NB or c[i * 4 + 1] < 0.0 or c[i * 4 + 1] > PatrolArt.NB or c[i * 4 + 2] < 0.0 or c[i * 4 + 2] > 1.0: out += 1
+		var bx := m.get_aabb(); said.push_back([(a[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3, vs.size(), n.size(), snappedf(bx.end.y, 0.01), snappedf(bx.size.x, 0.01)])
+		if m.get_surface_count() != 1 or out > 0 or n.size() < 19 or not m.surface_get_format(0) & Mesh.ARRAY_FORMAT_TANGENT or absf(bx.end.y - 1.95) > 0.02 or absf(bx.position.y) > 0.01 or absf(bx.get_center().x) > 0.01: bad.push_back([lv, out, n, bx])
+		lv += 1
+	var pics := ["col", "nrm", "mat"].map(func(n: String) -> Array: var t: Texture2D = load("res://art/patrol/patrol_%s.webp" % n); return [t.get_width(), t.get_height(), t.get_image().has_mipmaps()])
+	check(PATROL + "the owner's \"사진을 최고화질로 3D모델로\": its model in five meshes by distance (%d, %d, %d, %d and %d triangles), one surface each, 1.95 m tall as the robot was, every point told which of its bones it goes with; its paint and its surface 2048 across, what is metal, worn or alight 1024, all with mipmaps" % said.map(func(q): return q[0]),
+		bad.is_empty() and int(said[0][0]) > 75000 and int(said[1][0]) < 32000 and int(said[2][0]) < 12000 and int(said[3][0]) < 9500 and int(said[4][0]) < 2200 and int(said[3][1]) * 2 < int(said[2][1]) and pics == [[2048, 2048, true], [2048, 2048, true], [1024, 1024, true]], [said, pics, bad])
+
+func _pb_files() -> void:
+	var got := _sound_files({"patrol_die": [2, 1.35], "patrol_fall": [3, 0.95], "patrol_fly": [2, 1.7], "patrol_jab": [4, 0.42], "patrol_kick": [3, 0.95], "patrol_land": [2, 1.9], "patrol_leap": [2, 0.62], "patrol_ready": [2, 0.62], "patrol_side": [2, 1.4], "patrol_step": [4, 0.26], "patrol_stomp": [2, 0.72], "patrol_turn": [2, 0.66], "patrol_wind": [2, 0.52]}, [], 0.004)
+	check(PATROL + "sounds of its own after the film's: a punch in four takes, the front kick in three with the leg's wind before it, the turn and the side kick, the leap, the flying kick and the landing, a foot put down, its steps, its waking, its end and its fall; one channel at 44.1 kHz, each from silence to silence, none louder than 0.4 (they strike a step from you), no two takes alike",
+		got[0].is_empty() and (got[1] as Dictionary).values().max() <= 0.4, got)
+
+## in 4-1 and 4-3 and nowhere else, called what the owner calls it wherever it is named; made ready as its stage begins
+func _pb_crew(S: Dictionary) -> void:
+	var en: Enemies = S.en; var gm: Game = S.gm; var fxn: Fx = S.fx; gm.begin(1); var bare: bool = _bare(fxn) and en.robots._kicks == null; var who := {}; var odd := []; var ready_ := []
+	for st: int in [4, 14, 15]:
+		gm.begin(st); who[Store.STAGE_TAG[st]] = en.list.filter(func(e): return e.type == "patrol").size()
+		if st == 4: ready_ = _pb_ready(S)
+		for e in en.list:
+			if e.type != "patrol":
+				if e.art is PatrolArt.Rig: odd.push_back([st, e.type, "its body"])
+				continue
+			var r = e.art
+			if not (r is PatrolArt.Rig) or r.mi.material_override != r.mat or r.mat.shader != PatrolArt.shader() or r.stand.mesh != PatrolArt.meshes()[4] or not e.no_far or e.far != null: odd.push_back([st, "its body"]); break
+			if (e.g as Node3D).find_children("*", "MeshInstance3D", true, false) != [r.mi, r.stand]: odd.push_back([st, "some of the old body"]); break
+			if e.max_hp != 160.0 or e.R != 0.4 or e.H != 1.95 or e.fly or e.parts.size() != 7 or not e.parts[0].weak or e.parts.slice(1).any(func(p): return p.weak): odd.push_back([st, "its numbers"]); break
+	var T: Dictionary = Robots.ROBOTS.patrol; var old := []; var named := 0; var dir := DirAccess.get_files_at("res://scripts")
+	for f in dir:
+		if not f.ends_with(".gd"): continue
+		var txt := FileAccess.get_file_as_string("res://scripts/" + f); var all := txt.count("순찰 로봇") + txt.count("순찰로봇"); var own := txt.count("격투 순찰 로봇"); named += own
+		if f != "patrolart.gd" and all != own: old.push_back([f, all, own])
+	check(PATROL + "the eighteen of 4-1 and the eight of 4-3's hall are this one model, no other of the ship's robots is, none of the old boxes is left and there is no baked mesh for far off; as strong, as tall and as broad as it was, its walk and its ₩1,000 too (160, 1.95 m, 0.4 m, 1.6 m/s)",
+		who == {"4-1": 18, "4-2": 0, "4-3": 8} and odd.is_empty() and T.hp == 160 and T.speed == 1.6 and T.money == 1000 and T.sight == 26.0 and not T.has("dmg"), [who, odd])
+	check(PATROL + "\"이제 이름은 격투 순찰 로봇이다\": so it is called wherever the game names it (the codex, the map's list, the stage's briefing and its first words), nowhere the old name",
+		T.name == "격투 순찰 로봇" and old.is_empty() and named >= 5 and str(Game.STAGES[4].intro).contains("격투 순찰 로봇") and str(Ui.NOTE[4]).contains("격투 순찰 로봇"), [T.name, old, named])
+	check(PATROL + "made ready as its stage begins, so the game does not stop at the first sight of one or at its first kick: its five meshes and its shadow's drawn too small to see for the first frames, lit and unlit, with its sparks, dust, rings, trails and their lights; then all gone (a phone: only what it draws); not in a stage without it",
+		bare and ready_ == [true, true, true, true, true], [bare, ready_])
+func _pb_ready(S: Dictionary) -> Array:
+	var en: Enemies = S.en; var fxn: Fx = S.fx; var M := PatrolArt.meshes(); var one: PatrolArt.Rig = en.list.filter(func(e): return e.type == "patrol")[0].art; var fx := en.robots.kicks()
+	var like := func(l: Array) -> Array: return l.filter(func(m: MeshInstance3D) -> bool: return m.mesh in M).map(func(m: MeshInstance3D) -> Array: return [M.find(m.mesh), m.scale.x < 0.0011, m.extra_cull_margin > 0.0])
+	var full := []; var small := []
+	for lit in [true, false]:
+		for k in [0, 1, 2, 3, 4, 4]: full.push_back([k, true, lit])
+		for k in [3, 4]: small.push_back([k, true, lit])
+	var got: Array = like.call(fxn._unseen.get_children()); var quads := [fx.sq, fx.dq, fx.mq, fx.tq]; var up := []
+	for i in 8:
+		fxn.update(1.0 / 60.0); fx.step(1.0 / 60.0); up.push_back(quads.all(func(q: MeshInstance3D) -> bool: return q.visible) and fx.lamps.all(func(l: OmniLight3D) -> bool: return l.visible))
+	var after := not quads.any(func(q: MeshInstance3D) -> bool: return q.visible) and not fx.lamps.any(func(l: OmniLight3D) -> bool: return l.visible) and fxn._unseen == null
+	one.phone = true; var ph: Array = PatrolArt.warm(one); var few := ph.map(func(q) -> int: return M.find(q.mesh if q is MeshInstance3D else q[0])); one.phone = false
+	for q in ph: if q is Node: q.free()
+	return [got == full, up[0] and up[1], after, few.all(func(k: int) -> bool: return k >= 3), fx.bursts == 0 and fx.lands == 0]
+
+## near you: one string of blows, one-two-one, the front kick, the side kick
+func _pb_string(S: Dictionary) -> void:
+	var said := []; var bad := []; var T: Dictionary = Robots.ROBOTS.patrol; var B := Robots.BLOWS
+	for d: float in [1.3, 1.9]:
+		for yaw: float in [0.0, PI, 0.5]:
+			var e := _pb_new(S, d, Vector3(-41.75, 0, -6.0), yaw); var r: PatrolArt.Rig = e.art; var pl: Player = S.pl; var k := e.k; var got := []; var modes := {}; var at0 := [-1.0]; var limb := []
+			_pb_run(S, 6.0, func() -> bool:
+				modes[k.mode] = true
+				if at0[0] < 0.0 and k.mode == "combo": at0[0] = S.t - float(k.t)
+				while got.size() < S.log.size():   # (struck: when, how hard; how near you what struck you with is, and how much nearer than its other three limbs)
+					var q: Array = S.log[got.size()]; var i := got.size(); got.push_back([snappedf(float(q[0]) - at0[0], 0.001), q[1]])
+					if i < 5:
+						var ends := [_pb_wrist(r, 0), _pb_wrist(r, 1), _pb_foot(r, 0), _pb_foot(r, 1)].map(func(p: Vector3) -> float: return Vector2(p.x - pl.pos.x, p.z - pl.pos.z).length()); var which: int = [0, 1, 0, 2, 3][i]; var up: float = [_pb_wrist(r, 0), _pb_wrist(r, 1), _pb_foot(r, 0), _pb_foot(r, 1)][which].y; var own: float = ends[which]; ends.remove_at(which); limb.push_back([snappedf(own, 0.01), snappedf(float(ends.min()) - own, 0.01), snappedf(up, 0.01)])
+				return at0[0] >= 0.0 and k.mode == "")
+			var took: float = S.t - at0[0]; said.push_back([got, limb, snappedf(took, 0.01)])
+			if modes.keys().filter(func(m): return m != "") != ["combo"] or got.size() != 5 or absf(took - Robots.COMBO_T) > 0.03 or pl.hp != Player.MAX_HP - 220.0: bad.push_back(["string", d, yaw, modes, pl.hp]); continue
+			for i in 5:
+				if absf(got[i][0] - float(B[i][0])) > 0.018 or got[i][1] != T[B[i][3]]: bad.push_back(["blow", d, yaw, i, got[i]])
+				if limb[i][0] > 0.62 or limb[i][1] < 0.12 or limb[i][2] < 0.75 or limb[i][2] > 1.75: bad.push_back(["reach", d, yaw, i, limb[i]])
+	check(PATROL + "\"복싱의 원투원 에다가 앞차기 옆차기인데 이게 하나의 연계기\", near you: one, two, one with its left and its right, the front kick with its left foot, the turning side kick with its right, all in one string of 4.3 s and always in that order, each hurting you as that fist or foot is at you (0.17, 0.48, 0.84, 1.60 and 3.20 s into it)",
+		bad.is_empty(), [bad.slice(0, 4), said[0]])
+	check(PATROL + "\"펀치의 데미지는 약하지만 발차기의 데미지는 세고 옆차기가 가장 데미지가 세다. 날라차기는 … 데미지는 중간수준이다\": 15 a punch, 45 the flying kick, 70 the front kick, 105 the side kick of your 1,000 (220 a whole string; the old one's glow baton took 60)",
+		[T.punch, T.fly, T.front, T.side] == [15.0, 45.0, 70.0, 105.0], [T.punch, T.fly, T.front, T.side])
+
+## broken off when you get away, no blow through a wall, behind it or over your head, and it does not hurry back at once
+func _pb_breaks(S: Dictionary) -> void:
+	var pl: Player = S.pl; var en: Enemies = S.en; var out := {}
+	for keys: Vector3 in [Vector3(-1, 0, 0), Vector3(1, 0, 1)]:   # (walking backward from it; turned and running)
+		var e := _pb_new(S, 1.5); var k := e.k; var ended := [-1.0]
+		if keys.z > 0.0: pl.yaw = PI
+		_pb_run(S, 4.0, func() -> bool:
+			if k.mode == "combo": ended[0] = float(k.t)
+			return ended[0] >= 0.0 and k.mode != "combo", keys)
+		out["back" if keys.z == 0.0 else "run"] = [snappedf(ended[0], 0.01), S.log.map(func(q: Array) -> float: return q[1]), snappedf(e.dist, 0.1)]
+	# a wall of the corridor between you: it knows of you and stands a step and a half away
+	var w := _pb_new(S, 1.7, Vector3(-37.45, 0, -10.0), PI / 2); w.los = false; _pb_run(S, 3.0); out["wall"] = [S.log.size(), w.k.mode]
+	# by itself: whom it can strike
+	var e2 := _pb_new(S, 1.5); var R := en.robots; var hit := func(dist: float, to: Vector2) -> bool: return R._blow(e2, dist, to, 1.70, 0.65, 15.0)
+	var can := [hit.call(1.5, Vector2(0, 1.5)), hit.call(1.5, Vector2(0.8, 1.27)), hit.call(1.5, Vector2(1.2, 0.9)), hit.call(1.5, Vector2(0, -1.5)), hit.call(1.75, Vector2(0, 1.75))]
+	pl.pos.y = 1.9; can.push_back(hit.call(1.5, Vector2(0, 1.5))); pl.pos.y = 0.0; e2.los = false; can.push_back(hit.call(1.5, Vector2(0, 1.5))); en.clear()
+	check(PATROL + "the string is broken off when you get away from it (further than 3.4 m when the punches or the front kick are done), and it strikes only what stands before it within its reach: not behind it, not two metres over it, not through a wall",
+		out.back[0] > 0.9 and out.back[0] < 3.2 and (out.back[1] as Array).size() < 5 and out.run[0] > 0.9 and out.run[0] < 1.1 and (out.run[1] as Array).size() <= 2 and out.wall[0] == 0 and can == [true, true, false, false, false, false, false], [out, can])
+
+## far from you: the run-up and the flying kick
+func _pb_flying(S: Dictionary) -> void:
+	var pl: Player = S.pl; var en: Enemies = S.en; var F := Robots.FLY; var bad := []; var said := []
+	for d: float in [6.0, 9.0, 13.0]:
+		var e := _pb_new(S, d); var k := e.k; var from := pl.pos; var seen := []; var top := [0.0]; var high := [0.0]; var up := [INF]; var r: PatrolArt.Rig = e.art; var t0: float = S.t; var leapt := [-1.0]; var at := [-1.0, 0.0]
+		_pb_run(S, 6.0, func() -> bool:
+			if seen.is_empty() or seen[-1] != k.mode: seen.push_back(k.mode)
+			if k.mode == "dash": top[0] = maxf(top[0], float(k.v))
+			if k.mode == "leap":
+				if leapt[0] < 0.0: leapt[0] = e.dist
+				high[0] = maxf(high[0], minf(r.heel(0).y, r.heel(1).y))
+				if S.log.size() > 0 and at[0] < 0.0: at[0] = float(k.t); var f := _pb_foot(r, 0); at[1] = Vector2(f.x - pl.pos.x, f.z - pl.pos.z).length()
+			return k.mode == "" and seen.has("leap"))
+		var back := (pl.pos - from).length(); said.push_back([seen, S.log.map(func(q: Array) -> float: return q[1]), snappedf(top[0], 0.1), snappedf(high[0], 0.01), snappedf(at[0], 0.01), snappedf(at[1], 0.01), snappedf(back, 0.01), snappedf(S.t - t0, 0.01), snappedf(e.dist, 0.1), k.fly])
+		if seen.slice(-3) != ["dash", "leap", ""] or S.log.size() != 1 or S.log[0][1] != 45.0 or top[0] < 5.0 or high[0] < 0.25 or at[0] < F.a - 0.01 or at[0] > F.b + 0.01 or at[1] > 0.75 or back < 0.7 or back > 1.6 or pl.pos.z < from.z or float(k.fly) < 6.0: bad.push_back(said[-1])
+	check(PATROL + "\"날라차기는 이 로봇이 주인공과 멀리 떨어져있으면 달려와서 하는 공격\", \"주인공이 약간 뒤로 밀려나지만\": from 6, 9 and 13 m it runs up to you, leaps with both feet off the floor and strikes you once with its left foot (45), and you go back about a metre; the next one no sooner than six seconds later",
+		bad.is_empty(), [bad, said])
+	# ---- how you get out of its way, and when it does not come flying
+	var miss := []
+	for side: float in [1.0, -1.0]:
+		var e := _pb_new(S, 9.0); var k := e.k; var went := [false]
+		_pb_run(S, 4.0, func() -> bool: return k.mode == "leap"); var from := pl.pos; _pb_run(S, 1.4, func() -> bool: went[0] = went[0] or k.mode == "leap"; return k.mode == "", Vector3(0, side, 1)); miss.push_back([went[0], S.log.size(), snappedf((pl.pos - from).length(), 0.1)])
+	var near := _pb_new(S, 4.0); var modes := {}; _pb_run(S, 1.5, func() -> bool: modes[near.k.mode] = true; return false)
+	var e3 := _pb_new(S, 9.0, Vector3(-38.7, 0, 4.5), PI); var bar: bool = en.robots._open_way(e3, Vector2(0, -9), 9.0); pl.pos = Vector3(-41.75, 0, -4.5); var clear_: bool = en.robots._open_way(e3, Vector2(-3.05, 0.0), 3.05)
+	check(PATROL + "slip aside as it leaps and it goes past you; from four metres it walks up and boxes, no flying; nor does it run at a barricade between you",
+		miss.all(func(q: Array) -> bool: return q[0] and q[1] == 0) and not modes.has("dash") and not modes.has("leap") and modes.has("combo") and not bar and clear_, [miss, modes, bar, clear_])
+
+## not all of them at once: four at nine metres, and one that walks its beat until it sees you
+func _pb_turns(S: Dictionary) -> void:
+	var pl: Player = S.pl; var en: Enemies = S.en; _pb_new(S, 14.0); for x: float in [-43.0, -40.5]: _pb_more(S, Vector3(x, 0, -6.0))
+	pl.hp = 1e6; var at := []; var was := {}; _pb_run(S, 9.0, func() -> bool:
+		for e in en.list:
+			if e.k.mode == "dash" and was.get(e, "") != "dash": at.push_back(S.t)
+			was[e] = e.k.mode
+		return false)
+	var gaps := range(1, at.size()).map(func(i: int) -> float: return snappedf(at[i] - at[i - 1], 0.01))
+	# ---- its beat, and its waking
+	en.clear(); pl.reset(-41.75, 40.0, 0.0); pl.invuln = 1e9; var b: Enemies.Foe = en.spawn("patrol", -41.75, -10.0, {"yaw": PI}); b.k.wp = [Vector2(-41.75, -6.0), Vector2(-41.75, -14.0)]; b.k.wi = 1; b.k.waitT = 0.0; b.awake = true; var other: Enemies.Foe = en.spawn("patrol", -43.0, -22.0, {"yaw": PI}); other.awake = true; var past: Enemies.Foe = en.spawn("patrol", -43.0, -40.0, {"yaw": PI}); past.awake = true
+	var ends := [INF, -INF]; var fast := [0.0]; var last := [b.pos]; Snd.keep_log = true; Snd.played.clear()
+	_pb_run(S, 14.0, func() -> bool: ends[0] = minf(ends[0], b.pos.z); ends[1] = maxf(ends[1], b.pos.z); fast[0] = maxf(fast[0], (b.pos - (last[0] as Vector3)).length() * 60.0); last[0] = b.pos; return false)
+	var beat := [snappedf(ends[0], 0.1), snappedf(ends[1], 0.1), snappedf(fast[0], 0.01), b.alert, Snd.played.count("patrol_ready")]
+	pl.reset(-41.75, b.pos.z + 12.0, 0.0); b.yaw = 0.0; b.los_t = 0.0; b.lod = 0.0; _pb_run(S, 0.7); var woke := [b.alert, other.alert, past.alert, Snd.played.count("patrol_ready")]; Snd.keep_log = false; Snd.played.clear(); en.clear()
+	check(PATROL + "three of them never run up together: each a second or more after the one before; before they have seen you they walk their beats to and fro at 1.6 m/s, and the first to see you wakes, with a sound, and calls those within 16 m",
+		at.size() >= 2 and gaps.min() >= 1.05 and beat[0] < -13.2 and beat[1] > -6.8 and beat[2] < 1.65 and beat[2] > 1.4 and not beat[3] and beat[4] == 0 and woke[0] and woke[1] and not woke[2] and woke[3] >= 1, [at.size(), gaps, beat, woke])
+
+## its feet: where one comes down it stays, on the floor, whatever the rest of it does
+func _pb_feet(S: Dictionary) -> void:
+	var pl: Player = S.pl; var en: Enemies = S.en; var said := {}; var bad := []; var g := en.gfx; en.gfx = 7
+	for what: String in ["walk", "run", "combo", "leap", "guard"]:
+		var e: Enemies.Foe; var slid := [0.0, 0]; var low := [INF]; var over := [0.0]; var on := [0, 0]; var was := [null, null]; S.cam.fov = 12.0   # (through a sight: posed every frame, however far off)
+		if what == "walk":
+			en.clear(); S.log.clear(); pl.reset(-41.75, 3.0, 0.0); e = en.spawn("patrol", -41.75, -4.0, {"yaw": PI}); e.k.wp = [Vector2(-41.75, 0.0), Vector2(-41.75, -30.0)]; e.k.wi = 1; e.k.waitT = 0.0; e.awake = true; e.los_t = 99.0; e.los = false
+		else: e = _pb_new(S, {"run": 26.0, "combo": 1.7, "leap": 9.0, "guard": 2.6}[what])
+		pl.invuln = 1e9; var r: PatrolArt.Rig = e.art; r.tick = 9
+		if what == "run": e.k.fly = 99.0
+		if what == "guard": e.k.rest = 99.0
+		if what in ["walk", "run", "guard"]: _pb_run(S, 0.9)
+		_pb_run(S, 5.0 if what != "run" else 2.0, func() -> bool:
+			if what == "walk": pl.pos.z = e.pos.z + 7.0   # (behind it, not seen: no further off, or it would be posed less often)
+			if what in ["combo", "leap"] and e.k.mode != what: was[0] = null; was[1] = null; return e.k.mode == "" and int(on[0]) > 40
+			for i in 2:
+				var y := minf(r.heel(i).y, r.toes(i).y); low[0] = minf(low[0], y)
+				if not r.held[i] or r.go_t[i] >= 0.0: was[i] = null; continue   # (in the air, or stepping over)
+				over[0] = maxf(over[0], y); on[i] += 1; var ball: Vector3 = r.body.global_transform * (r.M[PatrolArt.FOOT + i * PatrolArt.SIDE] * PatrolArt.toe0[i])
+				if was[i] != null:
+					var v := Vector2(ball.x - (was[i] as Vector3).x, ball.z - (was[i] as Vector3).z).length() * 60.0; slid[0] = maxf(slid[0], v); slid[1] += 1 if v > 0.5 else 0
+				was[i] = ball
+			return false)
+		said[what] = [snappedf(slid[0], 0.01), slid[1], snappedf(low[0], 0.001), snappedf(over[0], 0.001), on.duplicate()]
+		if slid[1] > 6 or slid[0] > 2.0 or low[0] < -0.03 or over[0] > 0.05 or on[0] < 10 or on[1] < 10: bad.push_back([what, said[what]])
+	S.cam.fov = 74.0; en.gfx = g
+	check(PATROL + "it stands on its feet: walking, running at you, boxing, kicking and landing, a foot that is down is on the floor (within 5 cm) and stays where it came down while its body goes on over it, none goes into the floor (3 cm)", bad.is_empty(), [bad, said])
+
+## where the bullets meet it: as big a target as before, its head its weak spot, all of it going with its body as it fights
+func _pb_balls(S: Dictionary) -> void:
+	var en: Enemies = S.en; var e := _pb_new(S, 6.0, Vector3(-41.75, 0, 0.0), 0.0); S.pl.invuln = 1e9; var r: PatrolArt.Rig = e.art; r.tick = 9; e.alert = false; for i in 8: r.sync(1.0 / 60.0, S.cam.global_transform)
+	var now: Array = e.parts; var old := [{"o": Vector3(0, 1.81, 0), "r": 0.17, "mult": 1.0, "weak": true}, {"o": Vector3(0, 1.33, 0), "r": 0.33, "mult": 1.0, "weak": false}, {"o": Vector3(0, 0.98, 0), "r": 0.25, "mult": 0.9, "weak": false}, {"o": Vector3(0, 0.5, 0), "r": 0.26, "mult": 0.7, "weak": false}]
+	var sum := [[0, 0], [0, 0]]; var step := 0.02
+	for az: float in [0.0, 0.6, 1.4]:
+		var d := Vector3(-sin(az), 0, -cos(az)); var side := d.cross(Vector3.UP)
+		for k in 2:
+			e.parts = old if k == 0 else now
+			for i in 105: for j in 60:
+				var h = en.raycast(e.pos + side * ((j - 29.5) * step) + Vector3(0, i * step + 0.01, 0) - d * 5.0, d, 20.0)
+				if h != null: sum[k][0] += 1; if h.weak: sum[k][1] += 1
+	e.parts = now; var A := sum.map(func(q: Array) -> Array: return q.map(func(n: int) -> float: return snappedf(n * step * step / 3.0, 0.001)))
+	# ---- the mark a bullet leaves: on its skin, on the side it came from, as high as it was aimed
+	var marks := []; var mk := r.mat
+	for q: Array in [[0.0, 0.06, 1.42], [PI, 0.06, 1.5], [PI / 2, 0.0, 1.36], [0.0, 0.0, 1.86], [0.0, 0.13, 0.4]]:   # (its waist is open between its struts: a shot from behind goes through there and meets its front from inside)
+		var d := Vector3(-sin(q[0]), 0, -cos(q[0])); var o: Vector3 = e.pos + d.cross(Vector3.UP) * float(q[1]) + Vector3(0, q[2], 0) - d * 5.0; var h = en.raycast(o, d, 20.0); var n := r.wound_n; r.wound_f = -1
+		if h != null: en.damage(e, 0.1, o + d * float(h.t), d, h.weak)
+		var m: Vector4 = (mk.get_shader_parameter("wounds") as PackedVector4Array)[n % 6]; marks.push_back([r.wound_n - n, snappedf(Vector3(m.x, m.y, m.z).dot(-d), 0.01), snappedf(m.y - q[2], 0.01), m.w > 0.01])
+	# ---- and as it moves: a shot at where its head, its chest and its kicking foot's shin are seen
+	var f := _pb_new(S, 1.7); S.pl.invuln = 1e9; r = f.art; var got := {}; var at := func(p: Vector3) -> Array: var d := Vector3(1, 0, 0); var h = en.raycast(p - d * 4.0, d, 9.0); return [-1, false] if h == null else [f.parts.find(h.part), h.weak]
+	_pb_run(S, 4.6, func() -> bool:
+		var t: float = f.k.t
+		if f.k.mode != "combo": return false
+		for q: Array in [["guard", 0.05], ["front", 1.60], ["side", 3.20]]:
+			if not got.has(q[0]) and t >= q[1]: got[q[0]] = [at.call(r.body.global_transform * (r.M[PatrolArt.HEAD] * Vector3(0, 1.83, 0.02))), at.call(r.body.global_transform * (r.M[PatrolArt.CHEST] * Vector3(0, 1.42, 0))), at.call(r.body.global_transform * (r.M[PatrolArt.SHIN + (PatrolArt.SIDE if q[0] == "side" else 0)] * ((PatrolArt.knee0[1 if q[0] == "side" else 0] + PatrolArt.ankle0[1 if q[0] == "side" else 0]) * 0.5)))]
+		return false)
+	check(PATROL + "as big a target as the old robot was (%.2f m² then, %.2f now; its head %.3f and %.3f), its head still its weak spot; and what the bullets meet goes with its body: at the top of the front kick and of the side kick a shot at its head, its chest or the leg that is out hits just that" % [A[0][0], A[1][0], A[0][1], A[1][1]],
+		absf(float(A[1][0]) / float(A[0][0]) - 1.0) < 0.08 and absf(float(A[1][1]) / float(A[0][1]) - 1.0) < 0.12 and got.size() == 3 and got.values().all(func(q: Array) -> bool: return q[0] == [0, true] and q[1][0] == 1) and got.front[2][0] == 5 and got.side[2][0] == 6, [A, got])
+	check(PATROL + "a bullet leaves its mark on the robot's skin where it met it: on the side it came from (its chest's front, its back, its shoulder, its face, a shin), as high as it was aimed (within 4 cm)", marks.all(func(q: Array) -> bool: return q[0] == 1 and q[1] > 0.03 and absf(q[2]) < 0.04 and q[3]), marks)
+
+## what shows as it fights: the film's, each at its moment
+func _pb_shows(S: Dictionary) -> void:
+	var en: Enemies = S.en; var log_ := {}; var fx := en.robots.kicks(); en.gfx = 6; fx.level(6, false); var share0 := fx.share; fx.clear()
+	for what: String in ["combo", "leap"]:
+		var e := _pb_new(S, 1.7 if what == "combo" else 9.0); S.pl.invuln = 0.0; var r: PatrolArt.Rig = e.art; r.tick = 9; var had := [fx.bursts, fx.rings, fx.lands]; var l := []; var drawn := {}; var smoke := [0]; var hot := [0.0]
+		_pb_run(S, 7.0, func() -> bool:
+			if e.k.mode != what: return not l.is_empty() and e.k.mode == "" and float(e.k.rest) > 0.0
+			var now := [fx.bursts, fx.rings, fx.lands]; var t: float = e.k.t
+			for i in 3: if now[i] != had[i]: l.push_back([["burst", "ring", "land"][i], now[i] - had[i], snappedf(t, 0.01)]); had[i] = now[i]
+			hot[0] = maxf(hot[0], r.row[PatrolArt.EYES])
+			for tr in fx.trails: if tr.by == r and tr.fed == fx.now or (tr.by == r and fx.now - tr.fed < 0.02): var q: Array = drawn.get(tr.side, [t, t]); drawn[tr.side] = [q[0], t]
+			if r.row[PatrolArt.HOT] > 0.2: smoke[0] += 1
+			return false)
+		log_[what] = [l, drawn.keys(), drawn.values().map(func(q: Array) -> Array: return q.map(func(v: float) -> float: return snappedf(v, 0.01))), smoke[0], snappedf(hot[0], 0.01)]
+	var c: Array = log_.combo; var f: Array = log_.leap; var when := func(l: Array, n: String) -> Array: return l.filter(func(q: Array) -> bool: return q[0] == n).map(func(q: Array) -> float: return q[2])
+	check(PATROL + "\"동영상처럼 이펙트가 나게 해\", the string: golden trails after the left foot from its lifting to the front kick's top and after the right through the side kick, a ring of shaken air as the front kick lands (1.6 s), a burst of sparks as the turning leg swings and one with its ring as the side kick lands (3.2 s)",
+		c[1].has(0) and c[1].has(1) and when.call(c[0], "burst").size() == 2 and absf(when.call(c[0], "burst")[1] - 3.20) < 0.04 and when.call(c[0], "ring").any(func(t: float) -> bool: return absf(t - 1.60) < 0.04) and when.call(c[0], "ring").any(func(t: float) -> bool: return absf(t - 3.20) < 0.04) and when.call(c[0], "land").is_empty(), c)
+	check(PATROL + "the flying kick: the trail after the foot that leads, the great burst as it strikes with its two rings, then the ring that runs out over the floor and the dust as it comes down on three points (0.72 s), its eyes flaring up and steam off its neck as it stays down",
+		f[1] == [0] and when.call(f[0], "burst").size() == 1 and when.call(f[0], "burst")[0] > 0.2 and when.call(f[0], "burst")[0] < 0.47 and f[0].any(func(q: Array) -> bool: return q[0] == "ring" and q[1] == 2) and when.call(f[0], "land").size() == 1 and absf(when.call(f[0], "land")[0] - 0.73) < 0.03 and f[3] > 20 and f[4] > 1.8, f)
+	# ---- fewer of them as the quality goes down
+	var n := {}
+	for g: int in [-1, 0, 1, 2, 7]:
+		fx.level(g, false); fx.clear(); fx.sn = 0; fx.dn = 0; fx.burst(Vector3(0, 1, 0), Vector3(0, 0, 1), 1.0); var sp := fx.sn; fx.land(Vector3.ZERO); n[g] = [sp, fx.dn, Array(fx.lamp_e).max() > 0.0, fx.bright]
+	fx.level(7, true); var ph := fx.share; fx.level(en.gfx, false); fx.clear(); en.clear()
+	check(PATROL + "and lighter as the quality is turned down: half the sparks and the dust at 낮음, no lamps of their own there and plainer smoke, three quarters at 보통, all of it from 높음 up; a phone as below 낮음",
+		share0 == 1.0 and n[0][0] < n[2][0] * 0.55 and n[1][0] < n[2][0] * 0.8 and n[2] == n[7] and n[0][1] < n[2][1] * 0.6 and not n[0][2] and not n[0][3] and n[1][2] and n[1][3] and n[-1][0] < n[0][0] and ph == 0.4, [n, ph])
+
+## what is heard, and when
+func _pb_heard(S: Dictionary) -> void:
+	var en: Enemies = S.en; var out := {}; Snd.keep_log = true; Snd.listener = Vector3(-41.75, 1.6, -4.0)
+	for what: String in ["combo", "leap", "miss"]:
+		var e := _pb_new(S, 1.7 if what == "combo" else 9.0); var l := []; var n := [0]; Snd.played.clear()
+		if what == "miss": S.pl.invuln = 1e9
+		_pb_run(S, 7.0, func() -> bool:
+			Snd.step(1.0 / 60.0) if Snd.has_method("step") else null
+			if e.k.mode in ["combo", "leap"]:
+				for q: String in Snd.played.slice(n[0]): if q != "patrol_step": l.push_back([q.trim_prefix("patrol_"), snappedf(float(e.k.t), 0.02)])
+			n[0] = Snd.played.size(); return e.k.mode == "" and not l.is_empty())
+		out[what] = l
+	Snd.keep_log = false; Snd.played.clear(); en.clear(); var names := func(l: Array) -> Array: return l.map(func(q: Array) -> String: return q[0])
+	check(PATROL + "the string is heard as the film's: a crack at each punch, the leg's wind before the front kick, its boom, the foot stamped down, the turn, the side kick's boom, the foot down again; a blow that strikes you is heard on you as well; each at its moment",
+		names.call(out.combo) == ["jab", "bat_hit", "jab", "bat_hit", "jab", "bat_hit", "wind", "kick", "bat_hit", "stomp", "turn", "side", "bat_hit", "stomp"], out.combo)
+	check(PATROL + "the flying kick: the leap, the kick with its long boom as it strikes you and the landing after it",
+		names.call(out.leap).slice(0, 1) == ["leap"] and names.call(out.leap).has("fly") and names.call(out.leap).has("bat_hit") and names.call(out.leap)[-1] == "land" and out.leap[-1][1] > 0.70 and out.leap[-1][1] < 0.76, out.leap)
+
+## the fights' random numbers: how it stands, fights, shows, sounds and falls draws on numbers of its own
+func _pb_draws(S: Dictionary) -> void:
+	var en: Enemies = S.en; var bad := []; var fx := en.robots.kicks()
+	for what: String in ["walk", "run", "combo", "leap"]:
+		var e := _pb_new(S, 6.0); var r: PatrolArt.Rig = e.art; seed(77); var a := randi(); seed(77)
+		if what in ["combo", "leap"]: e.k.mode = what
+		for i in 150:
+			if what in ["combo", "leap"]: e.k.t = i / 60.0; en.robots._heard(e, (i - 1) / 60.0, i / 60.0)
+			else: e.alert = what == "run"; e.pos.z += (1.6 if what == "walk" else 6.0) / 60.0; e.g.position = e.pos
+			r.sync(1.0 / 60.0, S.cam.global_transform); fx.step(1.0 / 60.0)
+		r.struck("punch"); r.struck("front"); r.struck("fly"); r.hit(e.pos + Vector3(0, 1.4, 0), Vector3(0, 0, -1), false, 34.0, null)
+		if randi() != a: bad.push_back(what)
+	for how: String in ["shot", "head", "blast"]:
+		var e := _pb_new(S, 6.0); seed(78); var a := randi(); seed(78); en.blast = how == "blast"; e.art.die(how == "head", Vector3(0, 0, -1)); en.blast = false; e.dead_t = 0.0
+		for i in 290: e.dead_t += 1.0 / 60.0; e.art.fall(1.0 / 60.0, S.cam.global_transform); fx.step(1.0 / 60.0)
+		if randi() != a: bad.push_back(how)
+	en.clear(); check(PATROL + "how it walks, runs, boxes, kicks, shows, sounds, is thrown about by a hit and falls draws nothing from the fights' random numbers", bad.is_empty(), bad)
+
+## shot down: how it goes, and where it lies
+func _pb_falls(S: Dictionary) -> void:
+	var en: Enemies = S.en; var gm: Game = S.gm; var pl: Player = S.pl; var bad := []; var said := {}; var n := 0; var told_: Callable = en.on_kill; en.on_kill = gm.on_kill; Snd.keep_log = true
+	var where := [Vector3(-41.75, 0, 0.0), Vector3(-45.9, 0, -20.0), Vector3(-37.6, 0, -31.0), Vector3(-43.6, 0, -11.0)]   # (in the open, by the left wall, by the right one, beside a barricade)
+	for way: String in ["shot", "head", "blast", "combo", "leap"]:
+		for k in 6:
+			var at: Vector3 = where[k % 4]; var e := _pb_new(S, 1.7 if way != "leap" else 8.5, at, 0.4 + k * 1.05 if way != "leap" else 0.0); var r: PatrolArt.Rig = e.art; r.rng.seed = 7000 + n; n += 1; pl.invuln = 1e9
+			if way in ["combo", "leap"]: var to: float = 0.3 + 0.62 * k if way == "combo" else 0.1 + 0.1 * k; _pb_run(S, 6.0, func() -> bool: return e.k.mode == way and float(e.k.t) >= to)
+			else: _pb_run(S, 0.1 + 0.1 * k)
+			var room: Array = Ship.room_at(e.pos.x, e.pos.z); var kills := gm.kills; Snd.played.clear(); S.log.clear(); pl.invuln = 0.0; pl.hp = Player.MAX_HP; pl.vel = Vector3.ZERO; var p := e.pos; var d := Vector3(sin(k * 1.3), 0.05, cos(k * 1.3)).normalized(); r.tick = maxi(r.tick, 9)
+			match way:
+				"blast": en.splash(p + Vector3(0.5 if p.x < -41.0 else -0.5, 0.3, 0.4), 1.2, 900.0)
+				"head": en.damage(e, 900.0, r.body.global_transform * (r.M[PatrolArt.HEAD] * Vector3(0, 1.82, 0.1)), d, true)
+				_: en.damage(e, 900.0, p + Vector3(0, 1.35, 0), d, false)
+			var s := {"how": r.how, "counted": not e.alive and gm.kills == kills + 1 and en.dying.has(e) and not en.list.has(e)}; var t := 0.0; var out := 0; var top := 0.0; var worst := 0.0; var moved := 0.0; var lay := PackedVector3Array()
+			while en.dying.has(e) and t < 6.0:
+				t += 1.0 / 60.0; en.update_dying(1.0 / 60.0); en.robots.tick(1.0 / 60.0)
+				if t < 3.1:
+					for i in r.rag.p.size():
+						var q: Vector3 = r.at0 + r.rag.p[i]; top = maxf(top, q.y); worst = minf(worst, q.y - float(PatrolArt.Rag.ROUND[i]))
+						if q.x < float(room[0]) - 0.02 or q.x > float(room[2]) + 0.02 or q.z < float(room[1]) - 0.02 or q.z > float(room[3]) + 0.02: out += 1
+				if absf(t - 2.6) < 0.009: lay = r.rag.p.duplicate()
+				if absf(t - 3.1) < 0.009:
+					for i in lay.size(): moved = maxf(moved, lay[i].distance_to(r.rag.p[i]))
+					var hs := range(r.rag.p.size()).map(func(i: int) -> float: return r.at0.y + r.rag.p[i].y); hs.sort(); s.high = snappedf(hs[-1], 0.01); s.mid = snappedf(hs[8], 0.01)
+			s.gone = snappedf(t, 0.01); s.top = snappedf(top, 0.01); s.under = snappedf(worst, 0.003); s.moved = snappedf(moved, 0.01); s.out = out; s.die = Snd.played.count("patrol_die"); s.falls = Snd.played.count("patrol_fall"); s.old = Snd.played.count("thud") + Snd.played.count("robot_die"); s.you = [pl.hp, S.log.size()]
+			said[way] = said.get(way, []) + [[s.how, s.get("high", -1.0), s.top, s.falls, s.moved]]
+			if not s.counted or s.how != {"shot": "shot", "head": "head", "blast": "blown", "combo": "shot", "leap": "shot"}[way] or s.gone < 4.7 or s.gone > 4.9 or s.die != 1 or s.falls < 1 or s.falls > 3 or float(s.get("high", 9.0)) > (1.5 if way == "blast" and k % 4 == 3 else 0.75) or float(s.get("mid", 9.0)) > (1.2 if way == "blast" and k % 4 == 3 else 0.30) or s.under < -0.03 or s.moved > (0.15 if way == "blast" and k % 4 == 3 else 0.05) or out > 0 or s.top > float(room[4]) or pl.hp != Player.MAX_HP: bad.push_back([way, k, s])
+	check(PATROL + "shot down it falls as it was going, its joints giving, thrown the way the shot went (a blast throws it over): thirty of them, standing, boxing and kicking, in the open, by the walls and beside a barricade; each kill counts at the shot, is heard once and comes down with one to three knocks, lies on the floor a moment later, still, no limb through the floor or a wall, and is gone at 4.8 s; none of it hurts you",
+		bad.is_empty() and n == 30, [bad.slice(0, 3), said])
+	# ---- nothing of it left in memory, nor in the next stage
+	var e3 := _pb_new(S, 4.0); var ref: WeakRef = weakref(e3); var ref_art: WeakRef = weakref(e3.art); en.damage(e3, 900.0, e3.pos + Vector3(0, 1.3, 0), Vector3(0, 0, -1), false); for i in 40: en.update_dying(1.0 / 60.0); en.robots.tick(1.0 / 60.0)
+	var fx := en.robots.kicks(); var had := fx.d_until > fx.now; e3 = null; en.struck = null; gm.begin(4); for i in 6: en.robots.tick(1.0 / 60.0)
+	var clean := fx.d_until < 0.0 and not fx.trails.any(func(t): return t.by != null) and ref.get_ref() == null and ref_art.get_ref() == null
+	check(PATROL + "a new stage begun with one still falling: nothing of it left, not its smoke, nor itself in memory", had and clean, [had, clean, ref.get_ref() == null, ref_art.get_ref() == null, fx.d_until])
+	Snd.keep_log = false; Snd.played.clear(); en.clear(); en.on_kill = told_
+
+## a coin's burst throws it back whatever it is at, and it begins anew
+func _pb_coin(S: Dictionary) -> void:
+	var en: Enemies = S.en; var pl: Player = S.pl; var out := []
+	for what: String in ["combo", "dash"]:
+		var e := _pb_new(S, 1.7 if what == "combo" else 4.6); var k := e.k; var from := 0.0
+		if what == "combo": _pb_run(S, 2.0, func() -> bool: return k.mode == "combo" and float(k.t) > 1.4)
+		else: en.robots._begin(e, "dash"); k.v = 6.0; _pb_run(S, 0.05)
+		var was: String = k.mode; S.log.clear(); pl.hp = Player.MAX_HP; from = e.dist; var d0 := Vector2(e.pos.x - pl.pos.x, e.pos.z - pl.pos.z).length(); var n: Array = en.coin_push(pl.pos, Game.CONT_PUSH, Game.CONT_REEL, Game.CONT_STUN); var then: String = k.mode; _pb_run(S, 0.2); var acts: String = e.art.act; _pb_run(S, 0.3); var d1 := Vector2(e.pos.x - pl.pos.x, e.pos.z - pl.pos.z).length()
+		out.push_back([was, n[0], then, acts, snappedf(d1 - d0, 0.1), S.log.size(), from > 0.0])
+	en.clear(); check(PATROL + "a coin's burst in the middle of its string or its run-up throws it back, reeling, and the blow it was at never lands",
+		out.size() == 2 and out[0][0] == "combo" and out[1][0] == "dash" and out.all(func(q: Array) -> bool: return q[1] == 1 and q[2] == "" and q[3] == "reel" and q[4] > 0.5 and q[5] == 0), out)
+
+## its mesh by how big it looks and by the computer's quality; posed as often as it is worth it; its shadow
+func _pb_lighter(S: Dictionary) -> void:
+	var en: Enemies = S.en; var R := en.robots; var e := _pb_new(S, 6.0); var r: PatrolArt.Rig = e.art; var got := {}; var was := en.gfx; S.cam.fov = 74.0; R.tick(1.0 / 60.0); var M := PatrolArt.meshes()
+	for g: int in [-1, 0, 1, 2, 4, 6, 7]:
+		en.gfx = g; var l := []
+		for d: float in [1.5, 6.0, 15.0, 30.0, 50.0]: e.dist = d; r.lod = 9; l.push_back(r.want_lod())
+		got[g] = l
+	en.gfx = 7; S.cam.fov = 18.0; R.tick(1.0 / 60.0); e.dist = 30.0; r.lod = 9; var scoped := r.want_lod(); S.cam.fov = 74.0; R.tick(1.0 / 60.0); r.phone = true; e.dist = 1.5; var ph := r.want_lod(); r.phone = false
+	var turns := []
+	for line: float in PatrolArt.LOD_R:   # (a hair past a line it keeps the one it has)
+		for from: float in [0.9, 1.15]:
+			e.dist = line * from; r.tick = 9; r.sync(1.0 / 60.0, S.cam.global_transform); var w := r.lod; var n := 0
+			for i in 12: e.dist = line * (1.01 + 0.03 * (i % 2)); r.sync(1.0 / 60.0, S.cam.global_transform); n += 1 if r.lod != w else 0; w = r.lod
+			turns.push_back(n)
+	check(PATROL + "the finest mesh within 4 m, the next ones past 4, 10, 22 and 40, the finer through a sight, none by turns on a line; and lighter as the quality is turned down: at 높음 and 보통 the second is the finest, at 낮음 and on a phone the fourth, and each gives way to the next one nearer to you",
+		got[7] == [0, 1, 2, 3, 4] and got[6] == got[7] and got[4] == [0, 2, 3, 4, 4] and got[2] == [1, 1, 2, 3, 4] and got[1] == [1, 2, 3, 4, 4] and got[0] == [3, 3, 3, 4, 4] and got[-1] == [3, 3, 4, 4, 4] and scoped <= 2 and ph == 3 and turns.max() == 0, [got, scoped, ph, turns])
+	# ---- how often its bones are put: up close every frame, further off, behind you or behind a wall less often (its fight goes on all the same: that is Robots')
+	var often := {}; var eye := Transform3D(Basis.IDENTITY, e.pos + Vector3(0, 1.6, 5.0))
+	for q: Array in [["near", 3.0, true, eye], ["far", 30.0, true, eye], ["behind you", 3.0, true, eye.rotated_local(Vector3.UP, PI)], ["behind a wall", 12.0, false, eye]]:
+		e.dist = q[1]; e.los = q[2]; r.lod = r.want_lod(); r.tick = 60; var n := 0; var last := r.clock
+		for i in 60:
+			r.sync(1.0 / 60.0, q[3]); if r.clock != last: n += 1; last = r.clock
+		often[q[0]] = n
+	e.dist = 3.0; e.los = true; var sh := []
+	for on: bool in [true, false]: en.cast_shadow(e, on); r.sync(1.0 / 60.0, eye); sh.push_back([r.stand.visible, r.mi.get_layer_mask_value(MoonShadow.CASTER), M.find(r.stand.mesh)])
+	en.gfx = was; en.clear()
+	check(PATROL + "posed every frame up close, a third as often at thirty metres and a sixth behind your back or a wall; its shadow is cast by its lightest mesh, near you only",
+		often == {"near": 60, "far": 20, "behind you": 10, "behind a wall": 10} and sh == [[true, false, 4], [false, false, 4]], [often, sh])
