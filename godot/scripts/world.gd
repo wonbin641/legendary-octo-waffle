@@ -156,6 +156,7 @@ var grade: Grade = null   # the computer's finishing pass, tuned per stage
 var picture: Picture = null   # the 3D picture of its own (main makes it)
 var moon_shadow: MoonShadow          # the moon's shadow picture (see MoonShadow)
 var shadow_mat: ShaderMaterial       # and the layer that lays it over the frame
+var tame: TameLine                   # (1.104.0) the green line round the animals you have tamed: 3, 3-1, 3-2
 var shadow_fur: ShaderMaterial       # (1.103.0) its second pass, over the lion and the rhino (MoonShadow.FUR), where there are any
 var shadow_layer: MeshInstance3D
 var ao: AoView                       # the computer's ambient occlusion (see AoView), and its layer
@@ -260,6 +261,7 @@ func _ready() -> void:
 	var aq := QuadMesh.new(); aq.size = Vector2(2, 2)
 	ao_layer = MeshInstance3D.new(); ao_layer.name = "AoLayer"; ao_layer.mesh = aq; ao_layer.material_override = ao_mat
 	ao_layer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ao_layer.extra_cull_margin = 16384.0; add_child(ao_layer)
+	tame = TameLine.new(); add_child(tame); tame.setup(self)   # (1.104.0: the green line round the animals you have tamed)
 	# the full-screen layers and the sky are for the main camera only (the shadow and occlusion cameras would run them too)
 	for n: VisualInstance3D in [shadow_layer, fog_layer, ao_layer, dome]: n.layers = 1 << (Gfx.MAIN_ONLY - 1)
 	# the lamps: three.js point lights reaching 30 m with (1 - d/30)^2; Godot's falloff fitted to it from 6 to 30 m (within 0.035, 0.012 past 8 m).
@@ -564,6 +566,7 @@ static func forget_textures(keep: String) -> void:
 func dispose() -> void:
 	if group: group.queue_free(); group = null
 	if airbase != null: airbase.gone()   # (the base, the seat and the raid know one another: let go of here, (다음 버전))
+	tame.clear()
 	if rampart != null: rampart.horde = null   # (the wall and the horde before it held each other in memory for good: 1.103.0)
 	Phys.clear(); crates.clear(); lamps.clear(); _air.clear(); blink = _backdrop_blink.duplicate(); crate_mm = null; crate_mmi = null; crate_xf = []; _crate_dirty = false; toy = null; LivingFx.cur = null; wood = null; plain = null; road = null; altar = null; village = null; rampart = null; ruins = null; airbase = null; lab = null; safari = null; ship = null; fire_mats.clear()
 
@@ -647,6 +650,7 @@ func build_stage(stage: int) -> void:
 		moon.shadow_enabled = true; moon.shadow_caster_mask = 1 << (MoonShadow.CASTER - 1); shadow_layer.visible = false; moon_shadow.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	else: moon.shadow_enabled = false; shadow_layer.visible = true; moon_shadow.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	shadow_mat.next_pass = shadow_fur if S.get("ride", false) else null   # (the stages with animals: 3, 3-1, 3-2)
+	tame.stage(S.get("ride", false), Gfx.exposure(e))
 	_ao_strength = ao.tune(S); ao_mat.set_shader_parameter("strength", _ao_strength); ao_mat.set_shader_parameter("exposure", Gfx.exposure(e)); set_ao(use_ao)
 	ao_mat.set_shader_parameter("shown_mul", 1.0 if U else 0.0)   # (stage 1: multiplied into what shows, as the owner's file does)
 	_lamp_n = YardUltra.LIGHTS if U else 6; _lamp_fit = YardUltra.LAMP if U else [LAMP_K, LAMP_RANGE, LAMP_ATTEN]
