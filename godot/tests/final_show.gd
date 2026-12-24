@@ -1,0 +1,40 @@
+extends Node
+## 최종장1 ((다음 버전)) to be looked at, in the game itself (its picture, haze and shade). Not a test. A real window:
+## xvfb-run -a -s "-screen 0 1600x900x24" godot --rendering-driver vulkan --resolution 1600x900 --path godot res://tests/final_show.tscn -- --out=<dir> --cams=seat,left
+## --cam=x,y,z,x,y,z,fov  --strike=0..1 (how far the bombing has got) --down=tower,fuel (what is destroyed) --nogun (the gun not drawn) --time
+const VIEWS := {
+	"seat": [0.0, 17.6, 1.2, 0.0, 17.6, -100.0, 70], "left": [0.0, 17.6, 1.2, -100.0, 18.0, -30.0, 70], "right": [0.0, 17.6, 1.2, 100.0, 18.0, -10.0, 70], "back": [0.0, 17.6, 1.2, 0.0, 17.0, 100.0, 70], "up": [0.0, 17.6, 1.2, 40.0, 60.0, -80.0, 70],
+	"over": [-60.0, 95.0, 150.0, 30.0, 0.0, -120.0, 60], "run": [-420.0, 24.0, -330.0, 100.0, 4.0, -150.0, 50], "hill": [30.0, 24.0, 34.0, -4.0, 14.0, -8.0, 55], "coast": [260.0, 60.0, -470.0, -60.0, 0.0, -120.0, 55]}
+var args := {}; var main
+
+func _ready() -> void:
+	for a: String in OS.get_cmdline_user_args():
+		var k := a.trim_prefix("--").split("=", true, 1); args[k[0]] = k[1] if k.size() > 1 else "1"
+	main = load("res://main.tscn").instantiate(); add_child(main); _go.call_deferred()
+
+func _go() -> void:
+	var out: String = args.get("out", "."); DirAccess.make_dir_recursive_absolute(out); await get_tree().process_frame
+	var t0 := Time.get_ticks_msec(); main.world.build_stage(23); var t1 := Time.get_ticks_msec(); var ab: Airbase = main.world.airbase
+	if not args.has("nogun"): ab.man()
+	print("built in %d ms, manned in %d" % [t1 - t0, Time.get_ticks_msec() - t1])
+	main.set_process(false); main.set_physics_process(false); (main.hud as CanvasItem).visible = false
+	if main.ui is CanvasItem: main.ui.visible = false
+	for c: Node in main.get_children(): if c is CanvasLayer and c != main.picture: c.visible = c.get("scene_vp") != null
+	if args.has("strike"): ab.strike(float(args.strike))
+	for k: String in (args.get("down", "") as String).split(",", false):
+		for a: Dictionary in ab.assets: if a.k == k: ab.harm(a.at, 1000.0)
+	if args.has("since"): for i in int(float(args.since) / 0.05): ab.boom.step(0.05)
+	for q: String in (args.get("bomb", "") as String).split(";", false): var v := q.split_floats(","); ab.boom.bomb(Vector3(v[0], v[1], v[2]), v[3] if v.size() > 3 else 1.0)
+	for q: String in (args.get("burst", "") as String).split(";", false): var v := q.split_floats(","); ab.boom.burst(Vector3(v[0], v[1], v[2]), Vector3(-20, 0, 0), v[3] if v.size() > 3 else 1.0)
+	if args.has("after"): for i in int(float(args.after) / 0.02): ab.boom.step(0.02)
+	var cam: Camera3D = main.cam; cam.far = 3000.0; var list: Array = []
+	if args.has("cam"): list.push_back(["cam", Array((args.cam as String).split_floats(","))])
+	for n: String in (args.get("cams", "" if args.has("cam") else "seat") as String).split(",", false): list.push_back([n, VIEWS[n]])
+	for c: Array in list:
+		var v: Array = c[1]; cam.fov = v[6]; cam.look_at_from_position(Vector3(v[0], v[1], v[2]), Vector3(v[3], v[4], v[5])); main.player.pos = cam.position
+		for i in 3:
+			main.world.update_world(0.016, 1.0 + i * 0.016, cam.position.x, cam.position.z)
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		var f := "%s/%s.png" % [out, c[0]]; get_viewport().get_texture().get_image().save_png(f); print("saved ", f, " draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " tris ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
+	get_tree().quit()

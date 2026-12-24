@@ -86,6 +86,10 @@ const STAGE_STYLE := {
 	# grey sky and the fires), the towers gone in the haze, rain, lightning
 	22: {"day": true, "ruins": true, "fire": true, "fog": [0.225, 0.268, 0.282], "density": 0.0118, "horizon": [0.225, 0.268, 0.282], "zenith": [0.03, 0.04, 0.05], "glow": [0.1, 0.1, 0.08], "hemi": ["93a5b2", "37342f", 0.85], "moon": ["c3d6de", 0.8], "exposure": 1.1,
 		"lamp": ["ff8a3c", 1.9], "seed": 227, "sunOff": [-34, 42, -60]},
+	# 최종장1, the air base by the sea ((다음 버전), the owner's): early morning, the sun low over the water at your right, a thin
+	# haze that takes what is a kilometre off by half; seen as far as three (far)
+	23: {"day": true, "airbase": true, "fog": [0.705, 0.760, 0.812], "density": 0.00080, "horizon": [0.60, 0.68, 0.74], "zenith": [0.13, 0.25, 0.46], "glow": [0.10, 0.08, 0.05], "hemi": ["bcd3ee", "6d6852", 0.92], "moon": ["ffe2bb", 2.05], "exposure": 0.95,
+		"lamp": ["ffffff", 0.0], "seed": 231, "sunOff": [80.66, 40.67, -42.89], "shadowFar": 120.0, "far": 3000.0},
 	# inside the spaceship: dark plating, cold blue-white light
 	4: {"indoor": true, "ship": true, "fog": [0.012, 0.016, 0.026], "density": 0.011, "zenith": [0.004, 0.006, 0.012], "glow": [0.02, 0.03, 0.05], "hemi": ["8aa0d0", "34363e", 0.85], "moon": ["e2ecff", 0.75], "lamp": ["9fd4ff", 1.5],
 		"seed": 61, "crates": 24, "sunOff": [-18, 70, 22], "exposure": 1.12},
@@ -185,6 +189,7 @@ const TOY_FPLUS_SUN := 3.0   # (the toy room's sun on Forward+: see build_stage)
 var village: Village = null
 var rampart: Rampart = null   # stage 2-1's wall (1.102.0)
 var ruins: Ruins = null       # stage 2-2's ruined city (1.102.0)
+var airbase: Airbase = null   # 최종장1's air base ((다음 버전))
 var lab: Lab = null
 var ship: Ship = null
 var safari: Safari = null
@@ -538,6 +543,7 @@ static func stage_kind(stage: int) -> String:
 	if S.get("altar", false): return "altar"
 	if S.get("rampart", false): return "rampart"
 	if S.get("ruins", false): return "ruins"
+	if S.get("airbase", false): return "airbase"
 	return "village" if stage == 2 else "docks"
 
 ## the painted textures the other kinds keep are let go once a stage of another kind is built (the one played again, as after
@@ -551,7 +557,7 @@ static func forget_textures(keep: String) -> void:
 
 func dispose() -> void:
 	if group: group.queue_free(); group = null
-	Phys.clear(); crates.clear(); lamps.clear(); _air.clear(); blink = _backdrop_blink.duplicate(); crate_mm = null; crate_mmi = null; crate_xf = []; _crate_dirty = false; toy = null; LivingFx.cur = null; wood = null; plain = null; road = null; altar = null; village = null; rampart = null; ruins = null; lab = null; safari = null; ship = null; fire_mats.clear()
+	Phys.clear(); crates.clear(); lamps.clear(); _air.clear(); blink = _backdrop_blink.duplicate(); crate_mm = null; crate_mmi = null; crate_xf = []; _crate_dirty = false; toy = null; LivingFx.cur = null; wood = null; plain = null; road = null; altar = null; village = null; rampart = null; ruins = null; airbase = null; lab = null; safari = null; ship = null; fire_mats.clear()
 
 ## the stage's fog, its colour as shown (`fogc`) and its density: the fog layer over everything solid, Godot's own for what is
 ## see-through, and the globals Forward+'s see-through layers read
@@ -683,6 +689,8 @@ func build_stage(stage: int) -> void:
 		dome.material_override = RampartArt.sky(S); sun_spr.visible = false; rampart = Rampart.new(); rampart.build(self, G, S); return
 	if S.get("ruins", false):   # (2-2: the storm over the city, no sun in it either)
 		dome.material_override = RuinsArt.sky(S); sun_spr.visible = false; ruins = Ruins.new(); ruins.build(self, G, S); return
+	if S.get("airbase", false):   # (최종장1: the painted morning, the sun in it)
+		dome.material_override = AirbaseArt.sky(S); sun_spr.visible = false; airbase = Airbase.new(); airbase.build(self, G, S); return
 	Phys.set_world_size(66.0); Phys.set_nav(140, 1.0)
 	if stage == 2: village = Village.new(); village.build(self, G, S, R); return
 
