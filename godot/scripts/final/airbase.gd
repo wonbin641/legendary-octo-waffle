@@ -25,6 +25,7 @@ const BOMBS := [
 	[0.26, -262.0, -40.0, 1.5], [0.29, -60.0, -211.0, 1.1], [0.31, -186.0, -34.0, 1.5], [0.33, -12.0, -206.0, 1.0], [0.36, 36.0, -213.0, 1.1], [0.39, 84.0, -207.0, 1.0], [0.42, 132.0, -212.0, 1.0], [0.45, -152.0, -112.0, 0.9],
 	[0.47, 180.0, -204.0, 1.1], [0.50, -100.0, -118.0, 0.9], [0.52, 228.0, -211.0, 1.0], [0.55, 206.0, -38.0, 1.5], [0.57, 60.0, -148.0, 0.9], [0.60, 98.0, -116.0, 0.9], [0.63, 282.0, -32.0, 1.5], [0.66, 152.0, -112.0, 0.9],
 	[0.70, -20.0, -140.0, 1.0], [0.74, 24.0, -108.0, 1.0], [0.79, -34.0, -92.0, 1.0], [0.84, 330.0, 40.0, 1.0], [0.88, -300.0, 70.0, 1.0], [0.93, 14.0, -66.0, 1.2]]
+const JET_V := -108.0
 const JETS := [[-127.0, 0.35], [-101.0, 0.0], [-75.0, 0.0], [75.0, 0.0], [101.0, 0.55], [127.0, 0.0], [153.0, 0.62], [-153.0, 0.44]]      # the parked ones, along the apron: where, and when in the bombing each is hit (0: it stays whole)
 const RING := 4.5; const BAG_ROWS := 4; const GAP := -2.375          # the sandbags round the gun: how far, how many high; the way out of them, toward the Singung's ledge (an angle)
 
@@ -56,7 +57,7 @@ func build(w: World, group: Node3D, S: Dictionary) -> void:
 	Phys.index_colliders(); Phys.nav_mask = func(_x: float, _z: float) -> bool: return true; Phys.build_nav()
 	w.start = {"x": 0.0, "z": 0.0, "yaw": 0.0, "y": top()}; w.spawns.clear()
 
-static func _show(mi: MeshInstance3D, on: bool) -> void: if mi != null: mi.visible = on
+static func _show(mi, on: bool) -> void: if mi != null: mi.visible = on
 
 # ---------------- the ground, the sea ----------------
 func _ground() -> void:
@@ -135,12 +136,17 @@ func _buildings() -> void:
 	for n: String in kits: _node(kits[n], "Base_" + n)
 	kits.clear()
 	# the jets on the apron
-	var jw := JetArt.friend(); var jr := JetArt.wreck()
+	var jw := JetNear.plain(); var jr := JetArt.wreck(); var glass := JetNear.glass(); var lie := PackedVector2Array()      # (where each stands and how it is turned, for the ground's shader)
 	for j: Array in JETS:
-		var at := AirbaseArt.A(j[0], -108.0); var tf := Transform3D(Basis(Vector3.UP, PI - AirbaseArt.TURN + R.randf_range(-0.05, 0.05)), at); var e := {"at": at, "t": j[1], "down": false}
+		var at := AirbaseArt.A(j[0], JET_V); var turn := R.randf_range(-0.05, 0.05); var tf := Transform3D(Basis(Vector3.UP, PI - AirbaseArt.TURN + turn), at); lie.push_back(Vector2(j[0], turn)); var e := {"at": at, "t": j[1], "down": false}
 		for q: Array in [["whole", jw], ["ruin", jr]]:
 			var mi := MeshInstance3D.new(); mi.mesh = q[1]; mi.material_override = AirbaseArt.solid(true); mi.transform = tf; mi.name = "Jet_" + q[0]; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visible = q[0] == "whole"; G.add_child(mi); e[q[0]] = mi
+		# from near by (the film; never from the gunner's seat) the one with everything on it
+		var near := MeshInstance3D.new(); near.mesh = JetNear.mesh(); near.material_override = AirbaseArt.solid(true); near.transform = tf; near.name = "Jet_near"; near.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; G.add_child(near); e.near = near; e.whole.visibility_range_begin = JetNear.FAR; e.whole.custom_aabb = JetNear.BOX; near.visibility_range_end = JetNear.FAR; near.custom_aabb = JetNear.BOX
+		for q: Array in [[JetNear.number(jets.size()), near.material_override, "Number"], [JetNear.dome(), glass, "Dome"]]:
+			var mi := MeshInstance3D.new(); mi.mesh = q[0]; mi.material_override = q[1]; mi.name = q[2]; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = JetNear.FAR; mi.custom_aabb = JetNear.BOX; near.add_child(mi)
 		jets.push_back(e)
+	ground_mat.set_shader_parameter("jet_tex", JetNear.shade()); ground_mat.set_shader_parameter("jet_box", Vector4(JetNear.SHADE[0], JetNear.SHADE[1], JetNear.SHADE[2], JetNear.SHADE[3])); ground_mat.set_shader_parameter("jets", lie); ground_mat.set_shader_parameter("jet_v", JET_V)
 ## when in the first bombing the bomb that falls nearest (u, v) does
 func _when(u: float, v: float, within: float) -> float:
 	var best := within; var w := 1.0
@@ -266,7 +272,6 @@ func _pictures() -> void:
 	for h: Array in HANGARS: boxes.push_back([h[0], h[1], 52.0, 44.0, 12.5])
 	for u: float in [66.0, 142.0]: boxes.push_back([u, -46.0, 21.0, 32.0, 9.0])
 	for b: Array in [[-210.0, 96.0, 34, 10], [-210.0, 122.0, 34, 10], [-150.0, 178.0, 34, 10], [160.0, 96.0, 34, 10], [206.0, 150.0, 10, 34], [-20.0, 196.0, 34, 10], [92.0, 196.0, 34, 10]]: boxes.push_back([b[0], b[1], b[2], b[3], 8.4])
-	for j: Array in JETS: boxes.append_array([[j[0], -108.0, 1.6, 13.0, 2.2, 0.6], [j[0], -107.0, 8.0, 3.0, 1.4, 1.1], [j[0], -102.5, 0.5, 2.5, 3.8, 1.6]])
 	var s := AirbaseArt.uv(AirbaseArt.SUN) * -1.0 / AirbaseArt.SUN.y      # how far the shade goes for each metre up
 	for b: Array in boxes: _throw(b, s)
 	for q: Array in _tree_at:
@@ -305,7 +310,7 @@ func strike(k: float, since := 0.0) -> void:
 ## something falls to its ruin and burns from then on (or stands again, for a film played from its beginning)
 func _fell(e: Dictionary, on: bool, key: String, big: float, since := 0.0) -> void:
 	if e.down == on: return
-	e.down = on; _show(e.whole, not on); _show(e.ruin, on)
+	e.down = on; _show(e.whole, not on); _show(e.get("near"), not on); _show(e.ruin, on)
 	if on: boom.burn(key, e.at + Vector3(0, 1.0, 0), big, since)
 	else: boom.quench(key)
 ## harm done near a place: what stands there loses it (returns the asset it fell on, or null)

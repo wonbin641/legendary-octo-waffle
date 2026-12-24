@@ -14,7 +14,7 @@ const HIT := 21.0                      # the one that throws you down
 const SUB := "남북전쟁의 첫 아침 · 07시 05분"
 static func length() -> float: return CUTS[-1]
 ## what is said (the bar under the picture; {} is the hero): when, who, what
-const SAID := [[4.5, "감시병", "동쪽 하늘에 미식별 항적 다수! 전부 이쪽으로 옵니다!"], [8.5, "기지 방송", "공습경보! 실제 상황이다! 전 장병은 대피하라!"], [22.5, "소대장", "사수가 쓰러졌다! {} 일병!"], [24.8, "소대장", "네가 발칸을 잡아!"], [27.0, "감시병", "드론 떼가 온다!"]]
+const SAID := [[4.5, "감시병", "동해 상공에 미식별 항적 다수! 전부 이쪽으로 옵니다!"], [8.5, "기지 방송", "공습경보! 실제 상황이다! 전 장병은 대피하라!"], [22.5, "소대장", "사수가 쓰러졌다! {} 일병!"], [24.8, "소대장", "네가 발칸을 잡아!"], [27.0, "감시병", "드론 떼가 온다!"]]
 
 ## the shots: from a to b; the camera's eye, what it looks at and its lens, keyed in the film's seconds (GiantMoves.weigh). in: whose
 ## measure they are in: "base" (u, height, v of the base: AirbaseArt.A), "crew" (the Singung's own), "you" (the world's). hand: how

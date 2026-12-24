@@ -63,7 +63,7 @@ static func files() -> PackedStringArray:
 			if f.begins_with(start) and f.get_extension() in ["res", "webp", "wav", "ogg"]: out[d + "/" + f] = true
 	var l := PackedStringArray(out.keys()); l.sort(); return l
 ## another stage begun: nothing of it is held any longer
-static func let_go() -> void: kept.clear(); ready = false; AirbaseArt.forget(); RaidArt.forget(); JetArt.forget()
+static func let_go() -> void: kept.clear(); ready = false; AirbaseArt.forget(); RaidArt.forget(); JetArt.forget(); JetNear.forget()
 
 ## whether the way into this stage waits for the pack: true: the window is up, and goes on with `next` once all is there
 func asks(s: int, next: Callable) -> bool:

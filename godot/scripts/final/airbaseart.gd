@@ -8,7 +8,7 @@ class_name AirbaseArt
 ## at the middle of both. A(u, v) says where that is in the world (x right, -z out to sea).
 
 const DIR := "res://art/airbase/"
-const PLAIN := 0; const CONC := 1; const STEEL := 2; const CORR := 3; const PANE := 4; const CANVAS := 5; const SACK := 6; const TURF := 7; const CHAR := 8; const GLASS := 9; const PLANK := 10
+const PLAIN := 0; const CONC := 1; const STEEL := 2; const CORR := 3; const PANE := 4; const CANVAS := 5; const SACK := 6; const TURF := 7; const CHAR := 8; const GLASS := 9; const PLANK := 10; const SKIN := 11; const MARK := 12
 const TURN := 0.22
 const HILL := 15.0; const TOP_R := 8.5; const FOOT_R := 42.0      # the hill: how high, how wide its flat top, how far its foot
 const PAD := 0.5; const PAD_R := 3.3                              # ...the pad of earth and planks the gun stands on, over it
@@ -134,6 +134,7 @@ render_mode diffuse_burley, specular_schlick_ggx;
 uniform sampler2D noise_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D scar_tex : filter_linear_mipmap, repeat_disable, hint_default_black;
 uniform sampler2D shade_tex : filter_linear_mipmap, repeat_disable, hint_default_black;
+uniform sampler2D jet_tex : filter_linear_mipmap, repeat_disable, hint_default_black; uniform vec4 jet_box = vec4(0.0, 0.0, 1.0, 1.0); uniform vec2 jets[8]; uniform float jet_v = 1e6;
 uniform vec4 scar_box; uniform float now = 0.0; uniform vec2 turn;
 varying vec3 wp;
 %s
@@ -243,6 +244,12 @@ void fragment() {
 		h += (c.b - 0.5) * 0.3 * max(earth, burnt); rough = mix(rough, 0.97, max(earth, burnt));
 	}
 	float shd = (sc.x > 0.0 && sc.y > 0.0 && sc.x < 1.0 && sc.y < 1.0) ? texture(shade_tex, sc).r : 0.0;
+	vec2 jgx = dFdx(q) / jet_box.zw; vec2 jgy = dFdy(q) / jet_box.zw;       // the parked aeroplanes', each in its own shape (JetNear.shade; jets: along the apron at jet_v, and turned by how much)
+	if (abs(q.y - jet_v) < 15.0) for (int i = 0; i < 8; i++) {
+		vec2 d = vec2(q.x - jets[i].x, q.y - jet_v); if (abs(d.x) > 11.0) continue;
+		float jc = cos(jets[i].y); float js = sin(jets[i].y); vec2 t = (vec2(js * d.y - jc * d.x, -js * d.x - jc * d.y) - jet_box.xy) / jet_box.zw;
+		if (t.x > 0.0 && t.y > 0.0 && t.x < 1.0 && t.y < 1.0) { vec2 o = vec2(0.04, 0.0) / jet_box.zw; vec2 r = vec2(0.0, 0.04) / jet_box.zw; shd = max(shd, 0.23 * (textureGrad(jet_tex, t + o, jgx, jgy).r + textureGrad(jet_tex, t - o, jgx, jgy).r + textureGrad(jet_tex, t + r, jgx, jgy).r + textureGrad(jet_tex, t - r, jgx, jgy).r)); }
+	}
 	col *= 1.0 - 0.60 * shd;
 	NORMAL = bumped(NORMAL, VERTEX, h, max(nk, 0.25 * mk));
 	ALBEDO = albedo_of(col); ROUGHNESS = rough; SPECULAR = spec; HAZE
@@ -350,6 +357,25 @@ void fragment() {
 		if (own < 0.5) em = mix(lin(lo), lin(hi), clamp(r.y * 1.8, 0.0, 1.0)) * (fr + 0.12); rough = 0.07; spec = 0.6;
 	} else if (pat == 10) {  // boards lying along z: their grain, worn grey, muddy
 		float bd = floor(wp.x * 2.0 + 0.5); vec4 g = texture(noise_tex, vec2(wp.x * 2.6 + bd * 0.37, wp.z * 0.16 + bd * 0.71)); vec4 g2 = texture(noise_tex, vec2(wp.x * 9.0, wp.z * 0.5 + bd)); base *= 0.66 + 0.40 * g.b + 0.26 * g2.b; base = mix(base, lin(vec3(0.47, 0.40, 0.30)), smoothstep(0.50, 0.72, c.b * 0.5 + b.b * 0.5) * 0.6); h += (g2.b - 0.5) * 0.003; spec = 0.15;
+	} else if (pat == 11) {  // an aeroplane's skin (grp: 0 its body, 1 a wing, 2 its fin, 3 a tailplane): two greys in soft patches, the joints of its panels, what has run back from them, soot behind
+		vec3 q = wp; float x = abs(q.x); float y = q.y - 1.62; int part = int(grp + 0.5); bool body = part == 0; bool fin = part == 2; bool tail = part == 3; float across = body || fin ? y : x;
+		float pz = (q.z + float(part) * 2.3) * 1.35; float pa = across * 1.6 + float(part) * 1.9; float pt = sin(pz * 1.02 + 1.35 * sin(pa * 1.9 + 0.7)) + sin(pa * 2.2 + 1.7 * sin(pz * 0.68 + 2.0)) + 0.45 * sin(pz * 2.3 - pa * 1.6); base = mix(base, base * vec3(0.60, 0.64, 0.69), smoothstep(-0.07, 0.07, pt + 0.12) * (fin ? 1.0 : smoothstep(-0.75, -0.30, n.y)));
+		float j = 0.0; float fine = 0.0030;
+		if (body) { j = max(cov(every(q.z + 0.30, 1.30), fine), max(cov(y - 0.285, fine), cov(y + 0.285, fine)) * step(q.z, 5.1)); j = max(j, cov(every(q.z + 0.95, 1.30), fine) * step(abs(y), 0.285) * 0.8); j = max(j, cov(q.x, fine) * step(0.5, n.y) * step(q.z, 0.0)); }
+		else {
+			float s = fin ? clamp((y - 0.55) / 1.90, 0.0, 1.0) : (tail ? clamp((x - 0.74) / 1.41, 0.0, 1.0) : clamp((x - 0.80) / 3.20, 0.0, 1.0)); vec4 w = fin ? vec4(-2.70, -5.05, 3.30, 1.15) : (tail ? vec4(-4.55, -5.90, 1.95, 0.80) : vec4(1.05, -0.75, 3.45, 0.95));
+			float d = mix(w.x, w.y, s) - q.z; float ch = mix(w.z, w.w, s); float hinge = tail ? 9.0 : 0.735; j = max(cov(d - hinge * ch, 0.0075), cov(d - 0.135 * ch, 0.0045) * (part == 1 ? 1.0 : 0.0)); j = max(j, cov(every(across - (fin ? 0.55 : 0.80), fin ? 0.475 : 0.64), fine) * step(d, hinge * ch) * 0.9); j = max(j, cov(d - 0.42 * ch, fine) * 0.7);
+		}
+		float back = smoothstep(0.50, 0.78, texture(noise_tex, vec2(q.z * 0.045, across * 1.7 + 0.2)).b * 0.6 + texture(noise_tex, vec2(q.z * 0.16 + 0.5, across * 5.1)).b * 0.4); base *= (0.93 + 0.09 * a.b + 0.06 * b.b) * (1.0 - 0.20 * back); base *= 1.0 - 0.60 * j; h -= j * 0.0022;
+		if (body) { base = mix(base, base * vec3(0.40, 0.37, 0.34), smoothstep(-4.9, -6.4, q.z) * 0.85); base = mix(base, base * vec3(0.55, 0.52, 0.48), smoothstep(0.55, 0.74, b.b * 0.6 + c.b * 0.4) * smoothstep(-0.25, -0.50, y) * 0.6); }
+		rough = clamp(0.40 + 0.18 * b.b + 0.14 * back, 0.0, 1.0); metal = 0.12; spec = 0.45;
+	} else if (pat == 12) {  // the air force's mark (UV: across and up from its middle, in its disc's radius)
+		vec2 q = UV; float r = length(q); float w = fwidth(r) + 1e-4; metal = 0.0; rough = 0.55; vec3 blue = lin(vec3(0.125, 0.235, 0.455)); vec3 red = lin(vec3(0.745, 0.165, 0.160)); vec3 white = lin(vec3(0.905, 0.905, 0.885));
+		if (r <= 1.0) {
+			vec2 t = mat2(vec2(0.832, 0.555), vec2(-0.555, 0.832)) * q / 0.66; float up = max(t.y, 0.5 - length(t - vec2(-0.5, 0.0))); up = min(up, length(t - vec2(0.5, 0.0)) - 0.5); float e = fwidth(t.y) + 1e-4;
+			base = mix(mix(blue, red, smoothstep(-e, e, up)), white, smoothstep(0.66 - w, 0.66 + w, r)); base = mix(base, blue, smoothstep(0.88 - w, 0.88 + w, r));
+		} else { float e = fwidth(q.y) + 1e-4; float o = max(abs(q.y) - 0.225, abs(q.x) - 1.875); base = mix(white, blue, smoothstep(-e, e, o)); base = mix(red, base, smoothstep(0.075 - e, 0.075 + e, abs(q.y))); base = mix(base, blue, smoothstep(1.875 - e, 1.875 + e, abs(q.x))); }
+		base *= 0.90 + 0.10 * b.b;
 	} else { base *= 0.90 + 0.12 * a.b + 0.10 * b.b + (c.b - 0.5) * 0.10 * nk; base = mix(base, base * 0.68, run * 0.35 * (1.0 - own)); }
 	base *= 0.72 + 0.28 * smoothstep(-0.05, 0.5, n.y + 0.6);
 	if (own < 0.5) base *= 1.0 - 0.35 * exp(-max(wp.y, 0.0) * 1.3) * side * step(wp.y, 9.0);       // (what is near the ground gets less of the sky)

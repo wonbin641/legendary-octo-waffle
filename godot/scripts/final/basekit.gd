@@ -1,7 +1,7 @@
 class_name BaseKit
 ## What stands on the air base of 최종장1 ((다음 버전)), each built into an ArtKit in its own frame (x along the runway, -z
 ## toward it, its foot at 0), whole and as the bombs leave it: the control tower, hangars, shelters for one jet each, the
-## radar in its dome, fuel tanks, the store of ammunition, offices, masts, parked jets, the sandbags. AirbaseArt.solid() is
+## radar in its dome, fuel tanks, the store of ammunition, offices, masts, the sandbags. AirbaseArt.solid() is
 ## what they wear. By eye from what such places look like; nothing measured from a real one.
 
 const C := AirbaseArt.CONC; const ST := AirbaseArt.STEEL; const CR := AirbaseArt.CORR; const PN := AirbaseArt.PANE; const P := AirbaseArt.PLAIN; const TF := AirbaseArt.TURF; const CH := AirbaseArt.CHAR; const GL := AirbaseArt.GLASS
