@@ -113,8 +113,14 @@ func _box(H: Hud, ci, r: Rect2, raid: AirRaid, g: Game, touch: bool) -> float:
 	var bar := Rect2(x + lw + 8.0, ly + 3.0, w - lw - nw - 18.0, 9.0); var dt: float = clampf(m.time - _seen, 0.0, 0.1); _seen = m.time; guard_f = f if f > guard_f else move_toward(guard_f, f, 0.24 * dt); ci.draw_rect(bar, Color(Hud.INK, 0.14)); ci.draw_rect(Rect2(bar.position, Vector2(bar.size.x * guard_f, bar.size.y)), Color(Hud.ALARM, 0.55)); ci.draw_rect(Rect2(bar.position, Vector2(bar.size.x * f, bar.size.y)), Hud.life_color(f)); ci.draw_rect(bar, Hud.LINE, false, 1.0)
 	var n := AirRaid.WAVES.size(); var cw := (w - 4.0 * (n - 1)) / n      # the five waves as five cells along the bottom
 	for i in n: ci.draw_rect(Rect2(x + i * (cw + 4.0), r.end.y - 9.0, cw, 3.0), Hud.SODIUM if i < raid.wave else (Color(Hud.SODIUM, 0.35 + 0.35 * sin(m.time * 4.0) * (0.0 if H.calm() else 1.0) + 0.15) if i == raid.wave else Color(Hud.INK, 0.18)))
-	for p: Array in H.pops: var k: float = p[1] / 1.2; H._t(ci, m.f_mono, p[0], r.end.x - 4.0, r.end.y + 6.0 + 24.0 * k, 13, Color(Hud.SODIUM, 1.0 - k), "right")
+	for q: Array in pops_at(H.pops): H._t(ci, m.f_mono, q[0], r.end.x - 4.0, r.end.y + 6.0 + q[1], 13, Color(Hud.SODIUM, q[2]), "right")
 	return r.end.y + 4.0
+## the money dropping out under the box: [text, how far down, how clear] of each. Two drones brought down within half a second: the
+## later one's on top, the earlier at least a line under it (here they come quicker than anywhere else in the game)
+static func pops_at(pops: Array) -> Array:
+	var o := []; var y := -1e9
+	for i in range(pops.size() - 1, -1, -1): var k: float = pops[i][1] / 1.2; y = maxf(24.0 * k, y + 15.0); o.push_back([pops[i][0], y, 1.0 - k])
+	return o
 
 func _heat(H: Hud, ci, r: Rect2, seat: Flak, t: float) -> void:
 	if seat.heat < 0.02 and not seat.hot: return

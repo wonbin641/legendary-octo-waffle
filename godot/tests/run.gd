@@ -22950,6 +22950,9 @@ func _ab_screens() -> void:
 	m.safe_in = kept; m.look_mode = look
 	check(AB + "what the seat's screen holds has room on every screen: the base's box, the radar, your health, the pause and the four round buttons apart from one another, from the crosshair and from a camera hole, on a computer and on phones from 915 by 412 down to 740 by 320; the buttons 44 or more across, no letter under 11 on a phone, and no key's name there",
 		bad.is_empty() and small.is_empty(), [bad.slice(0, 8), small.slice(0, 8), bad.size(), small.size()])
+	var tell := FinalHud.pops_at([["+18,000원", 0.6], ["+1,800원", 0.1], ["+2,200원", 0.0], ["+800원", 0.0]])
+	check(AB + "the money of what falls within the same second is told one line under the other, the latest on top (two drones at once were two numbers on one spot, neither to be read)",
+		tell.map(func(q: Array) -> String: return q[0]) == ["+800원", "+2,200원", "+1,800원", "+18,000원"] and range(1, 4).all(func(i: int) -> bool: return tell[i][1] - tell[i - 1][1] >= 15.0) and tell[0][1] == 0.0 and tell[3][2] < 0.6, tell)
 	# the keys; what a phone's four buttons do
 	r = _ab_alone(m); var s: Flak = m.player.seat; s.belt = 300; var keys := [m.seat_key(KEY_R), s.reload_t > 0.0, m.seat_key(KEY_F), m.seat_key(KEY_SPACE), m.seat_key(KEY_1), m.seat_key(KEY_ESCAPE), m.guns.none]
 	s.reload_t = 0.0; r.send("an2", 0.0).at = AirbaseArt.A(-400.0, -190.0, 78.0); m.guns.melee_start(); m.guns.cycle(1); var idle: bool = m.guns.none and not m.guns.melee_on; var did := {}
