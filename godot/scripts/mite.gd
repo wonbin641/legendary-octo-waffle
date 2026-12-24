@@ -509,7 +509,7 @@ func _blowup(e: Enemies.Foe, dt: float) -> void:
 		var S := MiteArt.saucer(e.g); k.art2 = S; MiteArt.face(S.mite, "angry")
 		_set_form(e, "saucer"); e.pos = c + Vector3(0, 1.0, 0); k.v = Vector3(0, 2.5, 0); k.mode = "rise"; k.t = 0.0; k.p2_due = false
 		var how := ("제트백팩으로 어느 쪽으로든 날 수 있습니다" if (R.player != null and R.player.jet_on) else ("제트백팩 · 점프를 두 번 누르면 어느 쪽으로든 날 수 있습니다" if Meta.has("jet") else Player.zg_hint()))   # (1.57.0)
-		R.game.say_banner("응애 · 2페이즈", "레이저 라이플을 든 응애가 비행접시로 날아오릅니다 · 무중력에서 싸웁니다 · " + how, 3.4)
+		R.game.say_banner("응애 · 2페이즈", "레이저 라이플을 든 응애 · 무중력에서 싸웁니다 · " + how, 3.4)   # (one line of 13 px, not cut: a phone lying down is 740 px wide or so)
 		Snd.play("mite_saucer", 1.0, e.pos)
 
 ## the robot in pieces, floating out from where it burst: its shell's plates, its legs, its spikes
@@ -698,11 +698,11 @@ func _gun(e: Enemies.Foe, dt: float) -> void:
 	way = way.slerp(want, minf(1.0, 0.05 / maxf(way.angle_to(want), 1e-4)))   # (at what it points at, unless that is past how far it turns)
 	while int(k.n) < int(LASER.bursts) * int(LASER.shots) and float(k.t) >= bolt_time(int(k.n)): k.n = int(k.n) + 1; _bolt(e, mz, way)
 	if R.fx == null: return
-	var t := float(k.t); var u := minf(1.0, t / float(LASER.aim)); var at := gun * LaserArt.BEAM_AT; var end := _light(mz, way)
+	var t := float(k.t); var u := minf(1.0, t / float(LASER.aim)); var at := gun * LaserArt.BEAM_AT; var end := _light(mz, way); var on_you := lit_you
 	var eye: Vector3 = R.en.cam.global_position if R.en.cam != null else you; var blink := 1.0 if u < 0.6 or u >= 1.0 or fmod(t, 0.09) < 0.055 or bool(Store.settings.get("flashLess", false)) else 0.35   # (blinking just before it fires; 번쩍임 줄이기: only brightening)
 	var ray := end - at
-	if Phys.raycast_static(at, ray.normalized(), ray.length() - 0.02): end = at + ray.normalized() * Phys.rh_t   # (it leaves the rifle a little to a side of the barrel: a corner may stand in its way alone)
-	R.fx.aim_beam(at, end, (0.35 + 0.65 * u) * blink, 1.0 - smoothstep(0.02, 0.12, way.angle_to(eye - at)))
+	if Phys.raycast_static(at, ray.normalized(), ray.length() - 0.02): end = at + ray.normalized() * Phys.rh_t; on_you = false   # (it leaves the rifle a little to a side of the barrel: a corner may stand in its way alone)
+	R.fx.aim_beam(at, end, (0.35 + 0.65 * u) * blink, 1.0 - smoothstep(0.02, 0.12, way.angle_to(eye - at)), on_you)
 var lit_n := Vector3.ZERO; var lit_you := false   # (_light: the way out of what of the hall it falls on, or whether it falls on you)
 ## how far the rifle's light goes from o along d: to what of the hall stands in its way, or to you before it
 func _light(o: Vector3, d: Vector3) -> Vector3:
@@ -711,7 +711,7 @@ func _light(o: Vector3, d: Vector3) -> Vector3:
 	var P: Vector3 = R.player.pos; var h := Enemies.ray_capsule(o, d, P + Vector3(0, 0.2, 0), P + Vector3(0, Player.HEIGHT, 0), Player.R + float(LASER.r))
 	if h >= 0.0 and h < t: t = h; lit_n = Vector3.ZERO; lit_you = true
 	return o + d * t
-## one bolt: it burns where it falls, you or the hall
+## one bolt: it hurts you, or burns where it falls on the hall
 func _bolt(e: Enemies.Foe, mz: Vector3, way: Vector3) -> void:
 	var k := e.k; var P = R.player; k.since = 0.0; k.kick = 1.0; Snd.play("shot_laser", 0.8, mz)
 	var d := (way + Vector3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)) * float(LASER.spread)).normalized(); var at := _light(mz, d); var hit := lit_you
@@ -721,9 +721,8 @@ func _bolt(e: Enemies.Foe, mz: Vector3, way: Vector3) -> void:
 	if hit: P.hurt(float(LASER.dmg), mz, "body", true)
 	if hit or lit_n != Vector3.ZERO: Snd.play("laser_hit", 0.8 if hit else 0.4, at)
 	if R.fx == null: return
-	R.fx.laser_bolt(mz, at)
-	if hit: R.fx.burn(at, -d, false, true)
-	elif lit_n != Vector3.ZERO: R.fx.burn(at, lit_n, true, true)
+	R.fx.laser_bolt(mz, at, false, hit)
+	if lit_n != Vector3.ZERO: R.fx.burn(at, lit_n, true, true)   # (nothing burns, sparks or shines where one finds you: half a metre from your eyes it hid the hall)
 
 ## the star barrage (1.57.0, the owner's: a big spiral; until then a star of 60 stars, its five arms and outline, 0.3 wide): a flat
 ## spiral of stars aimed at you, its arms wound a turn and a quarter from its middle out to a rim twice as wide as the star's was,

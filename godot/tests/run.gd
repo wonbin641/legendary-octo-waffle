@@ -19894,6 +19894,7 @@ func _ms_shoots(gm: Game, cam: Camera3D) -> void:
 			var beam: Array = gm.fx._aims[0] if gm.fx._aims.size() == 1 else []
 			if first < 0.0 and not beam.is_empty(): warned += 1
 			if not beam.is_empty() and not Phys.line_of_sight(beam[0], (beam[0] as Vector3).lerp(beam[1], 0.98)): bad.push_back([c[0], "the beam goes through a thing"])
+			for q: Array in gm.fx._aims + gm.fx._bolts: if (q[1] as Vector3).distance_to(cam.position) < 0.9 and not bool(q[4]): bad.push_back([c[0], "a light right before your eyes"])
 			gm.fx.update(dt); if P.hp < Player.MAX_HP: hits += 1; harm += Player.MAX_HP - P.hp
 		out[c[0]] = [int(e.k.n), gm.fx.bolts - b0, hits, harm, snappedf(first, 0.01), warned]
 		if int(e.k.n) != all or gm.fx.bolts - b0 != all or absf(first - float(A.aim)) > dt + 1e-3 or absf(harm - hits * float(A.dmg)) > 0.01 and v == Vector3.ZERO and dt < 0.02 or warned < int(float(A.aim) / dt) - 2 or absf(t - Mite.bolt_time(all - 1) - float(A.rest)) > dt * 2.0: bad.push_back([c[0], out[c[0]], snappedf(t, 0.01)])
