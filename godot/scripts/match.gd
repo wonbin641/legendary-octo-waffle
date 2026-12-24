@@ -393,6 +393,7 @@ func _move(u: Enemies.Foe, vx: float, vz: float, dt: float) -> bool:
 func unit(u: Enemies.Foe, dt: float) -> void:
 	var k := u.k
 	if bool(k.get("gone", false)): return
+	if proj != null: proj.by = u
 	if spirit(u) > 1.0: u.vel = Vector3.ZERO   # (whatever would shove him does not)
 	if k.has("bot"): _bot_unit(u, dt); return
 	var held := mode.hold(u)
@@ -678,6 +679,7 @@ func update(dt: float) -> void:
 			a.lod = 0.4; a.dist = Vector2(player.pos.x - a.pos.x, player.pos.z - a.pos.z).length(); toys.lod(a, en.phone, en.esh)
 		unit(a, dt); place(a)
 		if a.alive and not bool(a.k.get("gone", false)) and en.animals.m == null: en._keep_out(a)
+	if proj != null: proj.by = null
 	while not _bursts.is_empty(): toys.rc_burst(_bursts.pop_front())   # (ours that fell this turn: out here, not in the middle of the enemies' own turn)
 	_part_allies()
 	mode.update(dt)

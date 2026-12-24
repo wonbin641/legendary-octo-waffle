@@ -68,6 +68,7 @@ func _ready() -> void:
 	f_title = load("res://fonts/blackhansans_BlackHanSans-Regular.ttf"); f_body = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-Regular.ttf")
 	f_bold = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-SemiBold.ttf"); f_mono = load("res://fonts/ibmplexmono_IBMPlexMono-SemiBold.ttf")
 	f_mono.fallbacks = [f_bold]; f_title.fallbacks = [f_bold]  # the mono and title fonts have gaps; the body font fills them
+	WhisperArt.lettered()   # (and the four Hanja of the demon's skill, which none of them has)
 	Input.joy_connection_changed.connect(_pad_link); Pad.ui_actions()   # (a pad gone mid-fight: what it held let go, the fight paused; A and B in the menus)
 	ThemeDB.fallback_font = f_body   # (whatever names no font of its own, a drop-down's list, a tooltip: on the web, with no system fonts behind Godot's own, its Korean came out as boxes)
 	if OS.has_feature("web"):
@@ -1243,6 +1244,7 @@ func press_key(k: int) -> void:
 		elif k == KEY_X and enemies.turret != null: enemies.turret.press()   # (stages 1 to 5: 거대 룬 포탑, once yours, 1.102.0; a pad's right stick pressed too)
 		for sk: String in my_skills():   # (바람걸음, 전쟁의 포효, or 악마의 속삭임 and the wings, once yours, (다음 버전))
 			if k == skill_key(sk): use_skill(sk)
+		if k == KEY_J and enemies.whisper != null: enemies.whisper.other()   # (the other one of its two ways, for the owner to lay them side by side)
 		if k == KEY_T and guns.throws.on: guns.throw_start(Throws.SODA)   # (stage 5: the soda can)
 		elif k == KEY_T and enemies.pal != null: game.pal_toggle()   # (stages 1 to 4: 응애's mind, 협동 or 자율, 1.85.0; a pad's D-pad left too)
 		if k == KEY_Z and guns.throws.on: guns.throw_start(Throws.CHALK)   # (...and the chalk eraser)

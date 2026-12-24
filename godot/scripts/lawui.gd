@@ -97,12 +97,15 @@ func _reward(r: String, head := "") -> Control:
 		var g: Dictionary = q[1]
 		if g.is_empty(): continue
 		var row := ui.hbox(8); v.add_child(row); row.add_child(ui.lbl(str(g.name), ui.f_bold, 15, GIFT)); var k := ui.lbl(str(q[0]), ui.f_mono, 11, Ui.STEEL); k.size_flags_vertical = Control.SIZE_SHRINK_CENTER; row.add_child(k)
-		v.add_child(ui.lbl(_turned(str(g.text)), ui.f_body, 12, Ui.INK, true))
+		v.add_child(ui.lbl(_turned(str(g.text), str(g.get("id", ""))), ui.f_body, 12, Ui.INK, true))
 	return p
 ## a gift's words for the screen in hand: a mouse's wheel or the two buttons a finger has for it (Main.zoom_buttons_for); the
-## keys, the touch screen's own buttons or a pad's
-func _turned(t: String) -> String:
-	if ui.is_touch: return t.replace("마우스 휠로", "+ - 버튼으로").replace("X 키로", "포탑 버튼으로").replace("V 키는", "근접 버튼은").replace("Q 키로", "투명 버튼으로").replace("B 키로", "포효 버튼으로")
+## keys, the touch screen's own buttons or a pad's (id: whose words they are, a skill's own button being named for it: Hud.SKILL)
+func _turned(t: String, id := "") -> String:
+	if id == "wings": t = t.replace("Space 위로, C 아래로", "점프 버튼 위로, 내려가기 버튼 아래로" if ui.is_touch else ("%s 위로, %s 누르고 있기 아래로" % (["×", "○"] if ui.pad_ps else ["A", "B"]) if ui.pad else "Space 위로, C 아래로"))
+	if ui.is_touch:
+		var b := str(Hud.SKILL[id][2]) + " 버튼으로" if Hud.SKILL.has(id) else ""
+		return t.replace("마우스 휠로", "+ - 버튼으로").replace("X 키로", "포탑 버튼으로").replace("V 키는", "근접 버튼은").replace("Q 키로", b).replace("B 키로", b)
 	return t.replace("X 키로", "오른쪽 스틱을 눌러").replace("V 키는", Pad.label(JOY_BUTTON_B, ui.pad_ps) + "은").replace("Q 키로", "십자 아래로").replace("B 키로", "십자 오른쪽(스테이지 5는 위)으로") if ui.pad else t
 const NIGHT_UP := Color("16203a"); const GIFT := Color("7be3cf")   # (the card's ground; a gift's name, in the elves' light)
 
@@ -203,12 +206,14 @@ func gift_rows(into: Container) -> void:
 	for q: Array in gifts():
 		var r := ui.hbox(8); r.set_meta("gift", str(q[1].name)); into.add_child(r)
 		var l := ui.lbl(str(q[0]), ui.f_body, 14, Ui.INK); l.custom_minimum_size = Vector2(96, 0); r.add_child(l)
-		var t := ui.lbl(_turned(gift_line(q[1])), ui.f_bold, 14, GIFT, true); t.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(t)
+		var t := ui.lbl(_turned(gift_line(q[1]), str(q[1].get("id", ""))), ui.f_bold, 14, GIFT, true); t.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(t)
 ## a gift in one line, from its numbers
 static func gift_line(g: Dictionary) -> String:
 	var say := [str(g.name)]
 	if str(g.get("id", "")) == "wind": say.push_back("Q 키로 %d초 투명" % roundi(float(g.t)))
 	if str(g.get("id", "")) == "cry": say.push_back("B 키로 모든 아군 %d초 사기 · 공격 속도 +%d%%" % [roundi(float(g.t)), roundi((float(g.rate) - 1.0) * 100.0)])
+	if str(g.get("id", "")) == "whisper": say.push_back("Q 키로 투사체를 쏜 적에게 되돌리기 · " + Whisper.way_line())
+	if str(g.get("id", "")) == "wings": say.push_back("늘 날아다님 · Space 위로, C 아래로 · B 키로 끄고 켜기")
 	if g.has("steal"): say.push_back("%d m 안의 적에게서 체력 흡수 (가까울수록 많이, 최대 %d%%)" % [roundi(float(g.far)), roundi(float(g.steal) * 100.0)])
 	if g.has("speed"): say.push_back("이동 속도 +%d%%" % roundi((float(g.speed) - 1.0) * 100.0))
 	if g.has("dodge"): say.push_back("회피율 %d%%" % roundi(float(g.dodge) * 100.0))
@@ -252,6 +257,8 @@ func keys_line(into: Container) -> void:
 	var say := []
 	if Law.has_active("wind"): say.push_back("바람걸음 · 투명 버튼 (끝나고 3분 뒤 다시)" if ui.is_touch else "바람걸음 Q (마우스를 끌어 둘러보는 창에서는 N) · 패드 십자 ↓")
 	if Law.has_active("cry"): say.push_back("전쟁의 포효 · 포효 버튼 (스테이지마다 한 번)" if ui.is_touch else "전쟁의 포효 B · 패드 십자 → (스테이지 5는 ↑)")
+	if Law.has_active("whisper"): say.push_back("악마의 속삭임 · 속삭임 버튼 (방식은 아래 설정에서)" if ui.is_touch else "악마의 속삭임 Q (마우스를 끌어 둘러보는 창에서는 N) · 방식 바꾸기 J · 패드 십자 ↓")
+	if Law.has_passive("wings"): say.push_back("악마의 날개 · 점프 버튼 위로 · 내려가기 버튼 아래로 · 날개 버튼 끄고 켜기" if ui.is_touch else "악마의 날개 Space 위로 C 아래로 · B 끄고 켜기 · 패드 %s 위로 %s 누르고 있기 아래로 십자 → (스테이지 5는 ↑) 끄고 켜기" % (["×", "○"] if ui.pad_ps else ["A", "B"]))
 	if not say.is_empty(): into.add_child(ui.lbl("스테이지 1~5의 스킬 · " + " · ".join(say), ui.f_body, 13, Ui.INK, true))
 	if Law.has_active("tower"):
 		into.add_child(ui.lbl("거대 룬 포탑 · 게이지가 가득 차면 포탑 버튼 세우기 · 포탑 앞에서 근접 버튼 망치질" if ui.is_touch else

@@ -1909,7 +1909,7 @@ func _settings_rows(into: VBoxContainer, _full: bool) -> void:
 		if Store.mode() == "easy": var cr0 := hbox(16); cr0.set_meta("easy_row", true); into.add_child(cr0); cr0.add_child(_check("좀비 시체 자동 사격", "easyCorpse", true))
 		into.add_child(lbl("이지모드: 자동 사격(조준선에 적이나 12 m 안의 나무 상자가 오면 저절로 쏨)은 늘 켜져 있고, 좀비 시체 자동 사격(스테이지 2: 서 있는 좀비를 쓰러뜨리면 조준이 저절로 그 시신으로 가서 한 발 쏘고 원래 보던 곳으로 돌아옴)은 끌 수 있습니다. 하드모드: 둘 다 쓸 수 없습니다. 진행 상황(기록, 클리어, 가방의 돈, 무기)은 모드마다 따로입니다."
 			+ ("" if not in_stage else " 모드는 초기화면에서 바꿉니다."), f_body, 12, STEEL, true))
-	_pal_row(into); _view_rows(into)
+	_pal_row(into); _demon_rows(into); _view_rows(into)
 	if not is_touch:
 		var gr := hbox(10); into.add_child(gr); var gl := lbl("그래픽", f_body, 14, INK); gl.custom_minimum_size = Vector2(96, 0); gr.add_child(gl)
 		var gi := 0
@@ -1955,6 +1955,18 @@ func _pal_row(into: VBoxContainer) -> void:
 		else: Store.settings.palAi = PAL_AI[j][0]; Store.persist_settings()))
 	var how := "" if is_touch else (" · 싸우는 중에 " + (Pad.label(JOY_BUTTON_DPAD_LEFT, pad_ps) + "으로" if pad else "T 키로") + "도 바꿈")
 	into.add_child(lbl("협동: 곁에서 따라오며 나를 노리는 적만 쏩니다(내가 맞힌 적부터) · 자율: 혼자 다니며 눈에 띄는 적을 먼저 쏩니다" + how, f_body, 12, STEEL, true))
+
+## the demon's two ((다음 버전), the owner's, C-ㄷ-8: "두 방식 각각 토글식으로 만들어봐", "끌 수도 있고"): which of its two ways 악마의 속삭임 has,
+## and the wings out or in; among the settings once they are yours, in the pause menu of a fight they are there in
+func _demon_rows(into: VBoxContainer) -> void:
+	var en: Enemies = game.enemies if in_stage and game != null else null; var w: Wings = en.wings if en != null else null
+	if en.whisper != null if en != null else Law.has_active("whisper"):
+		_two_row(into, "악마의 속삭임", Whisper.WAYS.keys().map(func(k): return [k, " · ".join(Whisper.WAYS[k])]), Whisper.way(), func(v) -> void: Whisper.pick(str(v)))
+		into.add_child(lbl(Whisper.note() + ("" if is_touch or pad else " · 싸우는 중에 J 키로도 바꿈"), f_body, 12, STEEL, true))
+	if w != null if en != null else Law.has_passive("wings"):
+		_two_row(into, "악마의 날개", [[true, "켜기"], [false, "끄기"]], bool(Store.settings.get("wings", true)), func(v) -> void:
+			if w != null and w.on != bool(v): w.press()
+			else: Store.settings.wings = bool(v); Store.persist_settings())
 
 ## 시점 and 주인공 (1.95.0, the owner's: "3인칭으로도 바꿀수있게하고, 주인공 … 3d 모델도 남자,여자 2개"): two buttons each, the
 ## one that is on in the amber (_seg_look); in the settings, the pause menu and on the 주인공 screen (render_hero)

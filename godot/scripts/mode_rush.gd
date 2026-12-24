@@ -1035,7 +1035,9 @@ func _shots(dt: float) -> void:
 		else:
 			var f3 := clampf(float(q.t) / float(FIST.back), 0.0, 1.0); var b3: Vector3 = q.to
 			n.position = b3.lerp(hand.global_position, f3 * f3)
-			if f3 >= 1.0: n.queue_free(); flying.remove_at(i); hand.visible = true; Snd.play("clank", 1.0, hand.global_position)
+			if f3 >= 1.0:
+				if q.has("home") and phase == "play": hurt(str(q.team), "robot", float(FIST.dmg), hand.global_position)   # (sent back by 악마의 속삭임: it comes home as a blow, (다음 버전))
+				n.queue_free(); flying.remove_at(i); hand.visible = true; Snd.play("clank", 1.0, hand.global_position)
 
 func _fist_hit(q: Dictionary) -> void:
 	var team := str(q.team); var at: Vector3 = q.to

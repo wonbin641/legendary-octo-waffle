@@ -204,7 +204,8 @@ func begin(stage_: int) -> void:
 	if HeroTower.joins(self): enemies.turret = HeroTower.make(self)   # (your giant turret: what stage 6 finished as the dwarf left you, 1.102.0)
 	if WindWalk.joins(self): enemies.wind = WindWalk.make(self)   # (and the elf's unseen walk, the orc's cry of war)
 	if WarCry.joins(self): enemies.cry = WarCry.make(self)
-	if Wings.joins(self): enemies.wings = Wings.make(self)   # (or the demon's wings)
+	if Wings.joins(self): enemies.wings = Wings.make(self)   # (or the demon's wings, and what turns their shots back)
+	if Whisper.joins(self): enemies.whisper = Whisper.make(self)
 	if world.toy != null: enemies.toys.warm()   # (the wind-up robots' poses and faces made now, not at the first sight of each)
 	if Store.undead(stage): fx.heads_ready()   # (the heads' bursting: its pieces, its splats and their shaders made ready now, not at the first shot to a head, 1.102.0)
 	if world.toy != null: fx.warm()   # (the bottle rockets' smoke, sparks and peonies: their layers and shaders made ready now, not at the first rocket)
@@ -444,6 +445,7 @@ func update(dt: float) -> void:
 	if enemies.wind != null: enemies.wind.update(dt)
 	if enemies.cry != null: enemies.cry.update(dt)
 	if enemies.wings != null: enemies.wings.update(dt)
+	if enemies.whisper != null: enemies.whisper.update(dt)
 	enemies.animals.bleed_update(dt); enemies.animals.roar_cd -= dt
 	# the needle: lower the gun, in it goes, and at 0.82 s the antidote takes
 	if inject_on:

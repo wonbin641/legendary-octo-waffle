@@ -4,19 +4,22 @@ extends Control
 ## little world of its own as the oath's peoples are (RaceStage), rays of the elves' green light wheeling behind it and motes
 ## of it rising past. Drawn over sideways (a mouse or a finger) it turns round. Drawn only while the sheet is open.
 ## Or (1.102.0) the dwarves' giant turret (TurretArt) in its amber light, building itself up as the sheet comes, or ((다음 버전))
-## an orc (RaceArt) in embers, roaring (what)
+## an orc (RaceArt) in embers, roaring, or a demon on its wings in the ball of 악마의 속삭임 (WhisperArt), what flies at it going
+## back where it came from (what)
 
 const FOV := 18.0
 ## each: the metres of it that have to be in the picture, up and across; its light, the dark behind it, how it leans to you
 const OF := {"farscope": {"tall": 0.102, "wide": 0.215, "light": Color("5fd9b4"), "ground": Color("08110f"), "lean": 0.2, "way": PI * 0.5},
 	"tower": {"tall": 6.1, "wide": 5.0, "light": Color("f0b050"), "ground": Color("120c07"), "lean": 0.1, "way": 0.0},
-	"cry": {"tall": 2.95, "wide": 3.3, "light": Color("ff7a3a"), "ground": Color("140906"), "lean": 0.06, "way": 0.0}}
+	"cry": {"tall": 2.95, "wide": 3.3, "light": Color("ff7a3a"), "ground": Color("140906"), "lean": 0.06, "way": 0.0},
+	"whisper": {"tall": 3.15, "wide": 3.6, "light": Color("a45cff"), "ground": Color("0d0716"), "lean": 0.05, "way": 0.0}}
 const DRAG := 0.011
 const RAYS := 11; const MOTES := 16
 
 var calm := false               # 움직임 줄이기: it alone turns, slowly; the light stands still
 var what := "farscope"           # which of them
-var vp: SubViewport; var cam: Camera3D; var it: Node3D; var rig: TurretArt.Rig = null; var orc := {}
+var vp: SubViewport; var cam: Camera3D; var it: Node3D; var rig: TurretArt.Rig = null; var man := {}   # (man: the orc or the demon, its parts)
+var ball: WhisperArt = null; var _shots: Array = []
 var turn := 0.0; var spin := 0.0
 var _hold := false; var _t := 0.0; var _glow: GradientTexture2D; var _rim: DirectionalLight3D
 
@@ -38,8 +41,12 @@ func _make() -> void:
 
 func _put() -> void:
 	for n in it.get_children(): n.queue_free()
-	rig = null; orc = {}; _rim.light_color = Color("ffb07a") if what == "cry" else Color("8ff0d0")   # (the elves' green from behind; the embers' for the orc)
-	if what == "cry": _orc(); cam.near = 0.3; cam.far = 30.0
+	rig = null; man = {}; _rim.light_color = Color({"cry": "ffb07a", "whisper": "c08cff"}.get(what, "8ff0d0"))   # (the elves' green from behind; the embers' for the orc, the ball's for the demon)
+	if ball != null: ball.queue_free(); ball = null
+	if what in ["cry", "whisper"]:
+		if what == "cry": _orc()
+		else: _demon()
+		cam.near = 0.3; cam.far = 30.0
 	elif what == "tower": rig = TurretArt.make("us"); it.add_child(rig.root); rig.root.position.y = -TurretArt.H * 0.5; cam.near = 0.5; cam.far = 60.0
 	else: it.add_child(FarArt.build("show", 0.006, 0.07, -0.062, 0.0145, -0.023, [[0.0, 0.021]])); cam.near = 0.02; cam.far = 4.0
 
@@ -48,24 +55,52 @@ func _put() -> void:
 const ROAR := 4.2
 func _orc() -> void:
 	var B: Dictionary = RaceArt.body("orc", "us"); var m := RaceArt.body_mat(); var g := Node3D.new(); g.position.y = -1.33; it.add_child(g)
-	for q: Array in [[0.98, 0.1, -0.07, Color("0b0706"), 0.0], [1.02, 0.018, -0.006, Color("ff4a10"), 0.85]]:
+	_slab(g, Color("0b0706"), Color("ff4a10")); _body(g, B, m)
+func _slab(g: Node3D, stone: Color, edge: Color) -> void:
+	for q: Array in [[0.98, 0.1, -0.07, stone, 0.0], [1.02, 0.018, -0.006, edge, 0.85]]:
 		var s := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.top_radius = q[0]; cy.bottom_radius = float(q[0]) * (1.06 if q[4] == 0.0 else 1.0); cy.height = q[1]; cy.radial_segments = 40; s.mesh = cy; s.position.y = q[2]; g.add_child(s)
 		var sm := StandardMaterial3D.new(); sm.albedo_color = q[3]; sm.roughness = 0.85; s.material_override = sm
 		if q[4] > 0.0: sm.emission_enabled = true; sm.emission = q[3]; sm.emission_energy_multiplier = q[4]; cy.top_radius = 1.03; s.position.y = -0.035
-	var hip: float = B.hip; var sho: Vector2 = B.sho; orc = {"g": g}
-	for q: Array in [["leg_l", Vector3(-float(B.leg_x), hip, 0), B.leg], ["leg_r", Vector3(float(B.leg_x), hip, 0), B.leg], ["upper", Vector3(0, hip, 0), B.up]]: orc[q[0]] = RaceStage._part(g, q[1], q[2], m)
-	for q: Array in [["arm_l", Vector3(-sho.x, sho.y, 0), B.al], ["arm_r", Vector3(sho.x, sho.y, 0), B.ar]]: orc[q[0]] = RaceStage._part(orc.upper, q[1], q[2], m)
+func _body(g: Node3D, B: Dictionary, m: Material) -> void:
+	var hip: float = B.hip; var sho: Vector2 = B.sho; man = {"g": g}
+	for q: Array in [["leg_l", Vector3(-float(B.leg_x), hip, 0), B.leg], ["leg_r", Vector3(float(B.leg_x), hip, 0), B.leg], ["upper", Vector3(0, hip, 0), B.up]]: man[q[0]] = RaceStage._part(g, q[1], q[2], m)
+	for q: Array in [["arm_l", Vector3(-sho.x, sho.y, 0), B.al], ["arm_r", Vector3(sho.x, sho.y, 0), B.ar]]: man[q[0]] = RaceStage._part(man.upper, q[1], q[2], m)
 func _roar() -> void:
 	var u := fposmod(_t, ROAR); var k := 1.0 if calm else smoothstep(0.0, 0.35, u) * (1.0 - smoothstep(2.3, 3.0, u)); var sh := 0.0 if calm else k * 0.018 * sin(_t * 47.0)   # (움직임 줄이기: held in it)
-	(orc.upper as Node3D).rotation = Vector3(-0.3 * k + 0.05 + sh, 0.0, sh); (orc.arm_l as Node3D).rotation = Vector3(-0.35 + 0.15 * k, 0.0, -0.85 * k - 0.1); (orc.arm_r as Node3D).rotation = Vector3(-0.55 + 0.4 * k, 0.0, 2.08 * k + 0.08)
-	(orc.leg_l as Node3D).rotation = Vector3(0.1 * k, 0.0, -0.2); (orc.leg_r as Node3D).rotation = Vector3(-0.12 * k, 0.0, 0.2)
+	(man.upper as Node3D).rotation = Vector3(-0.3 * k + 0.05 + sh, 0.0, sh); (man.arm_l as Node3D).rotation = Vector3(-0.35 + 0.15 * k, 0.0, -0.85 * k - 0.1); (man.arm_r as Node3D).rotation = Vector3(-0.55 + 0.4 * k, 0.0, 2.08 * k + 0.08)
+	(man.leg_l as Node3D).rotation = Vector3(0.1 * k, 0.0, -0.2); (man.leg_r as Node3D).rotation = Vector3(-0.12 * k, 0.0, 0.2)
+
+## a demon of the battles' ((다음 버전)) over a slab of its own, off the ground on its beating wings, the ball of 악마의 속삭임 closed about it
+## with its letters going round: what flies at it from out of the dark goes back there
+const BALL_R := 1.42; const SHOTS := 6; const SHOT_T := 1.5
+func _demon() -> void:
+	var B: Dictionary = RaceArt.body("demon", "us"); var m := RaceArt.body_mat(); var g := Node3D.new(); it.add_child(g); _slab(g, Color("0a0610"), Color("8a3cff")); g.position.y = -1.42
+	var up := Node3D.new(); g.add_child(up); _body(up, B, m); man.g = up; var wa: Vector3 = B.wing_at
+	man.wing_r = RaceStage._part(man.upper, wa, B.wing, m); man.wing_l = RaceStage._part(man.upper, Vector3(-wa.x, wa.y, wa.z), B.wing_l, m); man.tail = RaceStage._part(man.upper, B.tail_at, B.tail, m)
+	ball = WhisperArt.new(); vp.add_child(ball); _shots.clear()
+	for i in SHOTS: _shots.push_back({"t": -0.5 - i * SHOT_T / SHOTS, "a": i * 2.4, "in": true})
+func _hover(dt: float) -> void:
+	var bob := 0.0 if calm else sin(_t * 2.2); var fl := 0.0 if calm else sin(_t * 4.4); (man.g as Node3D).position.y = 0.3 + 0.05 * bob
+	(man.upper as Node3D).rotation = Vector3(0.05, 0.0, 0.0); (man.arm_l as Node3D).rotation = Vector3(-0.5 - 0.05 * bob, 0.0, -0.75); (man.arm_r as Node3D).rotation = Vector3(-0.65 + 0.05 * bob, 0.0, 0.7)   # (its arms open to them)
+	(man.leg_l as Node3D).rotation = Vector3(0.32, 0.0, -0.08); (man.leg_r as Node3D).rotation = Vector3(0.12 + 0.05 * bob, 0.0, 0.08)
+	(man.wing_r as Node3D).rotation = Vector3(0.0, 0.12 - 0.34 * fl, 0.22 + 0.18 * fl); (man.wing_l as Node3D).rotation = Vector3(0.0, -0.12 + 0.34 * fl, -0.22 - 0.18 * fl); (man.tail as Node3D).rotation = Vector3(0.25, 0.0 if calm else 0.3 * sin(_t * 1.3), 0.0)
+	var c := Vector3(0.0, 0.02, 0.0); var L: Array = []
+	for q: Dictionary in ([] if calm else _shots):
+		q.t = float(q.t) + dt; var u := float(q.t) / SHOT_T
+		if u >= 1.0: q.t = float(q.t) - SHOT_T * 1.4; q.a = float(q.a) + 1.7; q["in"] = true; continue
+		if u < 0.0: continue
+		var a := float(q.a); var out := Vector3(cos(a), 0.55 * sin(a * 1.7), 0.35 + 0.3 * sin(a)).normalized(); var away := (out + Vector3(0.0, 0.5 * cos(a * 2.3), 0.0)).normalized(); var rim := c + out * BALL_R; var h := u * 2.0   # (in for the first half of its time, out again for the other)
+		if h >= 1.0 and bool(q["in"]): q["in"] = false; ball.ripple(c, rim)
+		if h < 1.0: L.push_back([rim + out * (1.0 - h) * 4.2 + out * 0.35, rim + out * (1.0 - h) * 4.2, 0.03, 0.55])
+		else: L.push_back([rim + away * maxf(0.0, h - 1.35) * 4.6, rim + away * (h - 1.0) * 4.6, 0.055, 1.0])
+	ball.place(c, BALL_R, 1.0 if calm else clampf(_t / 0.5, 0.0, 1.0), 1.0, cam.global_position, 0.0 if calm else dt); ball.streaks(L)
 
 func open(of := "farscope") -> void:
 	var other := of != what; what = of
 	if vp == null: _make()
 	elif other or what == "tower": _put()   # (the turret builds itself up anew each time)
-	turn = -0.6 if orc.is_empty() else 0.0; spin = 0.0; _hold = false
-	if not orc.is_empty(): _t = 0.0; _roar()
+	turn = -0.6 if man.is_empty() else 0.0; spin = 0.0; _hold = false
+	if not man.is_empty(): _t = 0.0; _moves(0.0)
 	set_process(true); vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; _fit(); _pose()
 func close() -> void:
 	set_process(false)
@@ -80,11 +115,14 @@ func _fit() -> void:
 func _process(dt: float) -> void:
 	if not is_visible_in_tree(): return
 	dt = minf(dt, 0.05); _t += dt
-	if not _hold: turn += (spin + (0.0 if not orc.is_empty() else (0.25 if calm else 0.55))) * dt; spin *= exp(-dt * 2.5)   # (the orc faces you, and only sways)
+	if not _hold: turn += (spin + (0.0 if not man.is_empty() else (0.25 if calm else 0.55))) * dt; spin *= exp(-dt * 2.5)   # (the orc and the demon face you, and only sway)
 	if rig != null: rig.update(dt)
-	if not orc.is_empty(): _roar()
+	if not man.is_empty(): _moves(dt)
 	_pose(); queue_redraw()
-func _pose() -> void: it.rotation = Vector3(float(OF[what].lean), turn + float(OF[what].way) + (0.3 * sin(_t * 0.45) if not orc.is_empty() and not calm else 0.0), 0.0)
+func _moves(dt: float) -> void:
+	if what == "cry": _roar()
+	else: _hover(dt)
+func _pose() -> void: it.rotation = Vector3(float(OF[what].lean), turn + float(OF[what].way) + (0.3 * sin(_t * 0.45) if not man.is_empty() and not calm else 0.0), 0.0)
 
 func _draw() -> void:
 	var s := size; var c := s * 0.5; var tm := 0.0 if calm else _t; var LIGHT: Color = OF[what].light; var mote := LIGHT.lerp(Color.WHITE, 0.45); draw_rect(Rect2(Vector2.ZERO, s), OF[what].ground as Color)

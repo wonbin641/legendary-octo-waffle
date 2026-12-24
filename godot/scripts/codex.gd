@@ -86,6 +86,16 @@ static func guns() -> Array:
 		out.push_back({"name": str(Y.name), "sub": "액티브 스킬 · B 키", "tag": "오크로 완주한 보상", "own": true,
 			"rows": [["지속 시간", num(Y.t) + "초"], ["횟수", "스테이지마다 한 번"], ["공격 속도", "+%d%%" % roundi((float(Y.rate) - 1.0) * 100.0)], ["체력 회복", "초당 " + num(Y.heal)], ["슈퍼아머", "경직과 밀림, 총기 반동 없음"], ["받는 아군", "나 · 응애 · 타고 있는 동물 · 팀 모드의 장난감 동료"]],
 			"note": "포효는 %s m 안의 적에게 들립니다. 코인으로 이어해도 다시 쓸 수는 없습니다." % num(WarCry.HEARD)})
+	if Law.has_active("whisper"):   # (...and as the demon: Whisper, both its ways, and Wings)
+		var H := Whisper.K()
+		out.push_back({"name": str(H.name), "sub": "액티브 스킬 · Q 키", "tag": "악마로 완주한 보상", "own": true,
+			"rows": [["방식 1", "구체 배리어 · %s초 · 반경 %s m · 날아오는 투사체를 쏜 적에게" % [num(H.t), num(H.r)]], ["방식 2", "전체 되돌리기 · 쓰는 순간 전 맵의 투사체를 모두 쏜 이에게"], ["쿨타임", "%s초 (방식 1은 끝난 뒤부터)" % num(H.cd) if is_equal_approx(float(H.cd), float(H.all_cd)) else "방식 1 끝난 뒤 %s초 · 방식 2 %s초" % [num(H.cd), num(H.all_cd)]],
+				["피해", "그 투사체가 가진 피해 그대로 · 터지는 것은 둘레의 적에게도"], ["못 돌려보냄", "근접 공격 · 불 · 물줄기 · 이미 터진 폭발"]],
+			"note": "방식은 설정과 일시정지 화면에서, 싸우는 중에는 J 키로도 바꿉니다. 방식 2는 내가 쏜 로켓과 아군이 쏜 것도 쏜 이에게 돌려보냅니다. 좀비와 동물(스테이지 2, 2-1, 3, 3-1, 3-2)은 투사체를 쏘지 않습니다."})
+	if Law.has_passive("wings"):
+		out.push_back({"name": str(Law.REWARD.demon.passive.name), "sub": "패시브 스킬 · B 키로 끄고 켬", "tag": "악마로 완주한 보상", "own": true,
+			"rows": [["비행", "늘 · 가만히 있으면 그 자리에 떠 있음"], ["위아래", "Space 위로 · C 아래로 · 초속 %s m" % num(Player.WING.rise)], ["높이", "바닥에서 %s m까지" % num(Player.WING.top)]],
+			"note": "땅까지 내려오면 발로 걷고, 다시 떠오르면 납니다. 탈것을 타거나 붙잡히면 접힙니다. 스테이지 5에는 낙하산 대신 날개로 내려앉습니다."})
 	return out
 
 # ---------------- enemies ----------------

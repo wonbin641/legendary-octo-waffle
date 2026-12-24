@@ -23,7 +23,7 @@ var drop := false         # coming down into stage 5's room on them
 var beat := 0.0           # how many beats so far (its part: where in one)
 var open := 0.0           # how far they are spread, 0 folded .. 1
 var used := 0             # (for the checks: how often the switch was pressed)
-var _home := false        # the stage is won: down to the ground with you
+var _told := false        # how to fly was said, as the stage began
 
 static func K() -> Dictionary: return Law.REWARD.demon.passive
 ## whether you have them in this stage: yours, and not in stage 6, where you are one of the peoples yourself
@@ -69,6 +69,7 @@ func falls(dt: float) -> void:
 	if you.pos.y <= g: you.vel.y = 0.0; Snd.play("land", 0.7)
 
 func update(dt: float) -> void:
+	if not _told: _told = true; game.say_feed("악마의 날개 켜짐 · " + keys() if on else "악마의 날개 꺼짐 · %s 다시 켜기" % how())
 	if you.chute and on:
 		var h := you.pos.y - Phys.ground_at(you.pos.x, you.pos.y, you.pos.z, Player.R)
 		if not drop or h < FLOOR or you.in_up or you.in_down: you.chute = false; drop = false   # (without gravity's hall letting you down again, 4-3: no need of that on wings)

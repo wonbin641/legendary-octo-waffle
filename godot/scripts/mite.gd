@@ -718,6 +718,10 @@ func _bolt(e: Enemies.Foe, mz: Vector3, way: Vector3) -> void:
 	if hit and P.slip(mz):   # (slipped: it goes on past you)
 		hit = false; lit_n = Vector3.ZERO; at = mz + d * float(LASER.reach)
 		if Phys.raycast_static(mz, d, float(LASER.reach)): at = mz + d * Phys.rh_t; lit_n = Phys.rh_n
+	if hit and R.en.whisper != null and R.en.whisper.on:   # (악마의 속삭임: it goes back from the ball round you, (다음 버전))
+		at = R.en.whisper.ray(e, mz, at, float(LASER.dmg))
+		if R.fx != null: R.fx.laser_bolt(mz, at, false, true)
+		return
 	if hit: P.hurt(float(LASER.dmg), mz, "body", true)
 	if hit or lit_n != Vector3.ZERO: Snd.play("laser_hit", 0.8 if hit else 0.4, at)
 	if R.fx == null: return

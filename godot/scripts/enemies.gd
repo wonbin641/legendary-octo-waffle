@@ -116,6 +116,7 @@ var turret: HeroTower = null   # the 주인공's own, stages 1 to 5 (1.102.0, La
 var wind: WindWalk = null   # the elf's walk, unseen, and the orc's cry, likewise the 주인공's own ((다음 버전), Law.REWARD): made and gone as that, never more than one people's
 var cry: WarCry = null
 var wings: Wings = null   # (the demon's: you fly)
+var whisper: Whisper = null   # (...and what is shot at you goes back)
 var horde: Horde = null    # stage 2-1's two hundred at the wall (1.102.0): made by Rampart.populate, gone with the fight (clear)
 var colossus: Colossus = null   # stage 2-2's giant (1.102.0): made by spawn, gone with the fight (clear)
 ## whether nobody of theirs can see you now (바람걸음): what looks for you, follows you or homes on you by sight then does not
@@ -851,6 +852,7 @@ func clear() -> void:
 	if pal != null and is_instance_valid(pal): pal.queue_free()
 	if turret != null and is_instance_valid(turret): turret.leave(); turret.queue_free()
 	if wings != null and is_instance_valid(wings): wings.leave(); wings.queue_free()
+	if whisper != null and is_instance_valid(whisper): whisper.leave(); whisper.queue_free()
 	if wind != null and is_instance_valid(wind): wind.leave(); wind.queue_free()
 	if cry != null and is_instance_valid(cry): cry.leave(); cry.queue_free()
 	pal = null; tower = null; turret = null; wind = null; cry = null; wings = null; horde = null
@@ -1146,6 +1148,7 @@ func _burns(dt: float) -> void:
 
 func update(dt: float, _time: float) -> void:
 	_burns(dt)
+	if whisper != null: whisper.sweep(dt)
 	var steady := [player.vel, player.grounded, player.launched, player.zero_g] if player.firm else []   # (전쟁의 포효: no shove of theirs moves you, below)
 	var eye_cam := cam.global_position if cam else Vector3(player.pos.x, player.pos.y + Player.EYE, player.pos.z)
 	var vis := sight_r()
@@ -1181,6 +1184,7 @@ func update(dt: float, _time: float) -> void:
 		if e.hold_t > 0.0: _held(e, dt); continue   # (a coin's burst: thrown back, or a boss held still, its mind off meanwhile, 1.80.0)
 		if e.herd != null and e.herd.wild: continue   # (one of the dead round the giant: Colossus._flock, 1.102.0)
 		if not e.awake: continue
+		if proj != null: proj.by = e   # (what is launched in his turn is his: Whisper)
 		if e.toy and toys.tm != null and e.k.has("team"):   # stage 5's team modes: the match moves its toys
 			toys.tm.unit(e, dt)
 			if e.alive: toys.tm.place(e)
@@ -1290,6 +1294,7 @@ func update(dt: float, _time: float) -> void:
 		if e.hp < e.max_hp:
 			e.bar.visible = e.g.visible; e.bar.position = Vector3(e.pos.x, e.pos.y + e.H + 0.4 * e.scale, e.pos.z)
 			e.bar.set_frac(e.hp / e.max_hp)
+	if proj != null: proj.by = null
 	if lured: turret.back()
 	if ww != null: ww.back()
 	if horde != null: horde.tick(dt)

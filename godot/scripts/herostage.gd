@@ -60,7 +60,7 @@ func close() -> void:
 
 func _stand(kd: String) -> void:
 	if men.has(kd): return
-	var h := Hero.new(kd); h.guard = 0.0; h.under_k = 0.8; vp.add_child(h); men[kd] = h; _place(kd, true)
+	var h := Hero.new(kd); h.guard = 0.0; h.under_k = 0.8; vp.add_child(h); men[kd] = h; h.wear_wings(Law.has_passive("wings")); _place(kd, true)
 
 func _put() -> void:
 	for kd: String in men: _place(kd, true)
@@ -103,6 +103,8 @@ func _process(dt: float) -> void:
 			_salute[kd] = float(_salute[kd]) + dt; var u: float = _salute[kd]
 			if u > 0.55 and u < 1.9: h.grips[1] = salute(h)
 			if u > 2.6: _salute.erase(kd)
+		if h.wings != null:   # (악마의 날개, once they are yours ((다음 버전)): folded on the back, spread as the one picked salutes)
+			var out: bool = _salute.has(kd) and float(_salute[kd]) < 1.9; h.wing_open = (1.0 if out else 0.0) if calm else move_toward(h.wing_open, 1.0 if out else 0.0, dt / 0.35); h.wing_beat += 0.0 if calm else dt * 0.8 * h.wing_open
 		h.step(dt)
 		var l: float = move_toward(float((spots[kd] as SpotLight3D).light_energy) / 5.0, 1.0 if on else 0.0, dt / 0.3); (spots[kd] as SpotLight3D).light_energy = l * 5.0
 		var r: Array = rings[kd]; (r[0] as StandardMaterial3D).emission_energy_multiplier = l * 0.92; (r[1] as Node3D).position.z = h.at.z; (r[2] as Node3D).position.z = h.at.z

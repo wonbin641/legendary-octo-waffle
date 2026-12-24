@@ -45,7 +45,7 @@ func reset() -> void:
 	feed.clear(); pops.clear(); hit_t = 0.0; hurt_t = 0.0; hint_t = 0.0; banner_t = 0.0; banner_a = 0.0; ghost = 1.0; toy.reset(); heal_t = 0.0; _hp_f = 1.0
 	banner_quit = false; banner_out = 0.35; seg_n = 0; seg_t = 0.0
 	for A in arcs: A[0] = 0.0
-	slip_t = 0.0; resist_t = 0.0; ward_hit_t = 0.0; ward_up_t = 0.0; veil_a = 0.0; heart_a = 0.0; sip = 0.0
+	slip_t = 0.0; resist_t = 0.0; ward_hit_t = 0.0; ward_up_t = 0.0; veil_a = 0.0; heart_a = 0.0; hush_a = 0.0; sip = 0.0
 
 # ---------------- what the game tells it ----------------
 func hurt(dmg: float, from) -> void:
@@ -117,7 +117,7 @@ func _warded(ci, c: Vector2, pl: Player) -> void:
 const SKILL := {"wind": ["바람걸음", Color("7be3cf"), "투명"], "cry": ["전쟁의 포효", Color("a8d06a"), "포효"],
 	"whisper": ["악마의 속삭임", Color("c77dff"), "속삭임"], "wings": ["악마의 날개", Color("e8647c"), "날개"]}   # (each skill's name, its colour, the word on its button: a long name does not fit one)
 const SKILL_LAST := 3.0
-var veil_a := 0.0; var heart_a := 0.0; var _lined := false   # (the line by the crosshair is theirs now: their chips need not say it again)
+var veil_a := 0.0; var heart_a := 0.0; var hush_a := 0.0; var _lined := false   # (the line by the crosshair is theirs now: their chips need not say it again)
 func _skill(k: String): return m.enemies.get(k) if (m != null and m.get("enemies") != null) else null   # (null: not yours, or no fight)
 func _edge(w) -> float:
 	if w == null or not w.on: return 0.0
@@ -127,6 +127,22 @@ func _skill_line() -> String:
 		var w = _skill(k)
 		if w != null and w.on and w.left > 0.0: return "%s %d초" % [SKILL[k][0], ceili(w.left)]
 	return ""
+## 關係逆轉 ((다음 버전), Whisper): as it is said the four letters come down on the view one after another as a brush's, over the
+## crosshair in the view's upper third, stand, and go; under every piece of the glass. 움직임 줄이기: all four at once, only coming and going
+const SAID := {"each": 0.09, "down": 0.13, "stay": 1.05, "out": 0.4}
+var _said_y := 0.0; var _said_n := 0   # (where they stand: under the box at the top as it was when they were said; for which time of its use)
+func _said(ci, s: Vector2) -> void:
+	var w = _skill("whisper")
+	if w == null or w.since > float(SAID.stay) + float(SAID.out): return
+	if _said_n != w.used or w.since < 0.02: _said_n = w.used; _said_y = maxf(maxf(s.y * 0.172, 92.0) if Store.is_toy(m.game.stage) else s.y * 0.076, top_y + 2.0)   # (the toy room: under its clock)
+	var t: float = w.since; var f: Font = WhisperArt.brush(); var fs := int(clampf(s.y * 0.14, 46.0, 160.0)); var step := fs * 1.06; var out := clampf(1.0 - (t - float(SAID.stay)) / float(SAID.out), 0.0, 1.0)
+	for i in WhisperArt.LETTERS.length():
+		var u := clampf((t - (0.0 if calm() else i * float(SAID.each))) / float(SAID.down), 0.0, 1.0)
+		if u <= 0.0: continue
+		var k := 1.0 if calm() else 1.0 + 0.8 * pow(1.0 - u, 2.0); var a := u * out; var ch := WhisperArt.LETTERS[i]; var at := Vector2(s.x * 0.5 + (i - 1.5) * step, _said_y + fs * 0.5)
+		ci.draw_set_transform(at, 0.0, Vector2(k, k)); var p := Vector2(-f.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x * 0.5, f.get_ascent(fs) - (f.get_ascent(fs) + f.get_descent(fs)) * 0.5)
+		ci.draw_string_outline(f, p, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, maxi(6, fs / 7), Color(0.12, 0.02, 0.24, 0.62 * a)); ci.draw_string(f, p, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.9, 0.78, 1.0, a))
+	ci.draw_set_transform(Vector2.ZERO)
 ## the key of it for its chip (" · Q"), nothing while the pad has no button free for it
 func _skill_key(k: String) -> String: var t: String = m.press_by(k).trim_suffix(" 키로").trim_suffix("으로"); return "" if t.contains(" 뒤 ") else " · " + t
 
@@ -173,7 +189,7 @@ func hint(text: String, sec := 1.6, at := "") -> void: hint_text = text; hint_t 
 
 func update(dt: float) -> void:
 	hit_t = maxf(0.0, hit_t - dt); hurt_t = maxf(0.0, hurt_t - dt); slip_t = maxf(0.0, slip_t - dt); resist_t = maxf(0.0, resist_t - dt); ward_hit_t = maxf(0.0, ward_hit_t - dt); ward_up_t = maxf(0.0, ward_up_t - dt)
-	veil_a = move_toward(veil_a, _edge(_skill("wind")), dt / 0.25); heart_a = move_toward(heart_a, _edge(_skill("cry")), dt / 0.25); _sips(dt)
+	veil_a = move_toward(veil_a, _edge(_skill("wind")), dt / 0.25); heart_a = move_toward(heart_a, _edge(_skill("cry")), dt / 0.25); hush_a = move_toward(hush_a, _edge(_skill("whisper")), dt / 0.25); _sips(dt)
 	for A in arcs: A[0] = maxf(0.0, A[0] - dt)
 	for i in range(pops.size() - 1, -1, -1):
 		pops[i][1] += dt
@@ -234,6 +250,7 @@ const GLOW_STOPS := {
 	"burn": [[0.0, Color(1, 110 / 255.0, 20 / 255.0, 0)], [0.5, Color(1, 110 / 255.0, 20 / 255.0, 0)], [1.0, Color(1, 90 / 255.0, 10 / 255.0, 0.5)]],
 	"veil": [[0.0, Color(0.42, 0.9, 0.82, 0)], [0.5, Color(0.42, 0.9, 0.82, 0.03)], [1.0, Color(0.36, 0.82, 0.78, 0.32)]],
 	"heart": [[0.0, Color(1, 0.62, 0.3, 0)], [0.6, Color(1, 0.62, 0.3, 0)], [1.0, Color(1, 0.56, 0.24, 0.3)]],
+	"hush": [[0.0, Color(0.6, 0.3, 1, 0)], [0.6, Color(0.6, 0.3, 1, 0)], [1.0, Color(0.5, 0.18, 0.95, 0.4)]],
 }
 
 ## a radial glow over the whole view, as the browser's "radial-gradient(ellipse at center, ...)", from its stops in GLOW_STOPS
@@ -287,7 +304,7 @@ func draw(ci) -> void:
 	if g.rm == null: realm.veil_off()   # (a realm battle's black-and-white over: never over another stage's view)
 	# ---- over the view ----
 	_wind(ci, s, c)
-	_glow(ci, "veil", veil_a); _glow(ci, "heart", heart_a)
+	_glow(ci, "veil", veil_a); _glow(ci, "heart", heart_a); _glow(ci, "hush", hush_a); _said(ci, s)
 	_glow(ci, "hurt", hurt_t * 2.2 * flash_k)
 	if not Store.bodiless(g.stage) and pct < 35.0 and not (g.rm != null and pl.out): _glow(ci, "low", (0.55 + sin(t * 6.0) * 0.25 * flash_k) * (1.0 - pct / 35.0) + 0.2)
 	var inf := g.infected; var poi := g.poison_t > 0.0; var T := 0.0
@@ -331,6 +348,7 @@ func draw(ci) -> void:
 			var b2 := banner_box(s, touch and g.rm == null, top_y)
 			_t(ci, f_title, banner_big, c.x, b2.x, int(b2.y), bc, "center"); _t(ci, f_mono, banner_small, c.x, b2.x + b2.y * 1.15 + 6, 13, sc2, "center")
 	var stt := _status(pl, g, touch); _lined = stt != "" and stt == _skill_line()
+	if toy_on and _lined and _skill("whisper") != null and _skill("whisper").since < float(SAID.stay): stt = ""; _lined = false   # (the four letters stand where its line does)
 	if stt != "" and toy_on:
 		if g.tm != null and (pl.out or stt == "움직이지 마세요!"): toy.words(ci, stt, c.x, s.y * 0.36, int(clampf(s.x * 0.05, 24, 40)), ToyKit.RED if stt == "움직이지 마세요!" else ToyKit.INK)
 		else: toy.words(ci, stt, c.x, status_y(s, touch), int(clampf(s.x * 0.036, 15, 20)), ToyKit.INK)
@@ -713,7 +731,7 @@ func _items(touch: bool, g: Game = null) -> Array:
 	elif tw != null and not touch: chips.push_back(["룬 포탑 준비 · " + m.press_by("turret").trim_suffix(" 키로").trim_suffix("으로") if tw.ready() else "룬 포탑 %d%%" % tw.pct(), "jet" if tw.ready() else ""])
 	for k: String in ([] if touch else SKILL.keys()):   # (바람걸음 or 전쟁의 포효, (다음 버전): the same; the cry's gone once cried and over. Its button says it on a touch screen)
 		var w = _skill(k)
-		if w != null and not (w.on and w.left > 0.0 and _lined) and not (k == "cry" and w.spent and not w.on): chips.push_back(["%s %s" % [SKILL[k][0], w.says()] + (_skill_key(k) if w.ready() else ""), "jet" if w.ready() and k != "wings" else ""])
+		if w != null and not (w.on and w.left > 0.0 and _lined) and not (k == "cry" and w.spent and not w.on): chips.push_back(["%s %s" % [SKILL[k][0] + (" (%s)" % Whisper.WAYS[Whisper.way()][0] if k == "whisper" else ""), w.says()] + (_skill_key(k) if w.ready() else ""), "jet" if w.ready() and k != "wings" else ""])
 	if g != null and g.has_flask(): chips.push_back([("연금술 폭탄 준비" if touch else "연금술 폭탄 · G") if g.flask_cd <= 0.0 else "연금술 폭탄 %d초" % ceili(g.flask_cd), "jet" if g.flask_cd <= 0.0 else ""])
 	if g != null and Store.undead(g.stage) and not Store.bodiless(g.stage): chips.push_back(["해독약 %d개" % g.antidotes, "low" if g.antidotes == 0 else ""])   # (2-2, 1.102.0: your health, and what is for the bites)
 	if int(it.helmet) > 0: chips.push_back(["헬멧", ""])

@@ -11,6 +11,7 @@ var hitmark: Callable = Callable()
 var tm = null   # stage 5's team modes: the ToyMatch (whose toys the enemies' rounds and ours can hit)
 var on_wet: Callable = Callable()   # (stage 5: a toy's water gun has hit you: water on the glass)
 var list: Array = []
+var by = null   # whose turn it is: what is launched now is his (a Foe; Enemies.update, ToyMatch.unit), kept with it as `by` ((다음 버전), Whisper sends it back to him)
 
 func _mesh(scale_: Vector3, color: String) -> MeshInstance3D:
 	var m := MeshInstance3D.new(); var s := SphereMesh.new(); s.radius = 1.0; s.height = 2.0; s.radial_segments = 8; s.rings = 6; m.mesh = s
@@ -65,7 +66,7 @@ func bullet(from: Vector3, target: Vector3, speed: float, dmg: float, spread_r: 
 	var m := MeshInstance3D.new(); m.mesh = _bullet_box; m.material_override = _ally_mat() if team == "us" else _bullet_mat(); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m)
 	if gun == "blaster": m.mesh = _bolt_mesh(); m.material_override = _bolt_mat(team == "us")   # (a wind-up robot's: a green bolt of light, the film's; one of ours, blue)
 	m.look_at_from_position(from, from + v, Vector3.UP if absf(v.normalized().y) < 0.99 else Vector3.RIGHT)
-	list.push_back({"kind": "bullet", "pos": from, "src": from, "vel": v, "dmg": dmg, "life": 2.0, "whiz": false, "m": m, "team": team, "gun": gun})
+	list.push_back({"kind": "bullet", "pos": from, "src": from, "vel": v, "dmg": dmg, "life": 2.0, "whiz": false, "m": m, "team": team, "gun": gun, "by": by})
 	if seen_at != null: list[-1].off = (seen_at as Vector3) - from; m.position = seen_at
 	if fx and not Store.is_toy(stage): fx.glow(from if seen_at == null else seen_at, Vector3.ZERO, 0.08, 0.45, 0.1, Color(1, 0.8, 0.5, 0.9))   # the flash at his muzzle
 
@@ -103,7 +104,7 @@ func _bullet_mat() -> Material:
 ## enemy grenades: 'gl' rounds burst on impact, thrown 'nade's bounce and go off after a fuse
 func egrenade(from: Vector3, target: Vector3, mode: String) -> void:
 	var dx := target.x - from.x; var dz := target.z - from.z; var d := sqrt(dx * dx + dz * dz); var T := 0.55 + d / 30.0 if mode == "gl" else 0.8 + d / 20.0
-	list.push_back({"kind": "egren", "mode": mode, "pos": from, "src": from, "vel": Vector3(dx / T, (target.y - from.y + 0.5 * 9.8 * T * T) / T, dz / T), "life": 6.0 if mode == "gl" else 2.7, "fuse": 2.6, "beeps": 0,
+	list.push_back({"kind": "egren", "mode": mode, "pos": from, "src": from, "vel": Vector3(dx / T, (target.y - from.y + 0.5 * 9.8 * T * T) / T, dz / T), "life": 6.0 if mode == "gl" else 2.7, "fuse": 2.6, "beeps": 0, "by": by,
 		"m": _mesh(Vector3.ONE * (0.07 if mode == "gl" else 0.09), "4a5236")})
 	Snd.play("thump", 1.0, from)
 
@@ -119,7 +120,7 @@ func toy_nade(from: Vector3, target: Vector3, col: Color, dmg: float, radius: fl
 	var key := col.to_html(false)
 	if mat == null and not _nade_mats.has(key): _nade_mats[key] = Gfx.std(Color(col, 1.0), 0.45)
 	var m := MeshInstance3D.new(); m.mesh = mesh if mesh != null else ToyArt.part("grenade", 1); m.material_override = mat if mat != null else _nade_mats[key]; m.position = from; add_child(m)
-	list.push_back({"kind": "egren", "mode": "toy", "pos": from, "src": from, "vel": Vector3(dx / T, (target.y - from.y + 0.5 * 9.8 * T * T) / T, dz / T), "life": TOY_FUSE + 0.5, "fuse": TOY_FUSE, "beeps": 0,
+	list.push_back({"kind": "egren", "mode": "toy", "pos": from, "src": from, "vel": Vector3(dx / T, (target.y - from.y + 0.5 * 9.8 * T * T) / T, dz / T), "life": TOY_FUSE + 0.5, "fuse": TOY_FUSE, "beeps": 0, "by": by,
 		"dmg": dmg, "radius": radius, "m": m, "team": team})
 	Snd.play("swoosh", 0.6, from)
 
@@ -150,7 +151,7 @@ func toy_missile(from: Vector3, up: Vector3, target: Vector3, dmg: float, radius
 	m.look_at_from_position(from, from - up, Vector3.UP if absf(up.y) < 0.99 else Vector3.RIGHT)
 	var d := Vector2(target.x - from.x, target.z - from.z).length(); var h := 2.5 + d * 0.2   # (how high its arc goes over where it left: 16 m off, 5.7 m)
 	list.push_back({"kind": "pod", "pos": from, "src": from, "vel": up * 9.0, "up": up.normalized() * h, "h": h, "target": target, "off": off, "T": 0.75 + d / 15.0,
-		"dmg": dmg, "radius": radius, "life": 6.0, "age": 0.0, "m": m, "team": team, "chase": chase})
+		"dmg": dmg, "radius": radius, "life": 6.0, "age": 0.0, "m": m, "team": team, "chase": chase, "by": by})
 
 ## where a missile is along its arc (u 0..1: out of its pod, up, over, down onto where it is going)
 static func pod_at(p: Dictionary, u: float) -> Vector3:
@@ -237,6 +238,7 @@ func _explode(p: Dictionary) -> void:
 
 func update(dt: float) -> void:
 	clock += dt
+	if enemies != null and enemies.whisper != null: enemies.whisper.sweep(dt)   # (what would come into the ball round you is turned before it moves)
 	for i in range(list.size() - 1, -1, -1):
 		var p: Dictionary = list[i]; p.life -= dt; var dead := false
 		if p.kind == "rocket":
@@ -400,7 +402,15 @@ func _drop(p: Dictionary) -> void:
 	if p.has("ring"): (p.ring as Node3D).queue_free()   # (a grenade's ring goes with it)
 	if p.has("trail"): p.trail.live = false   # (its rainbow left to fade where it went: _rainbows)
 
+## one of them taken out of the air as it flies, its mesh handed over: what else hung on it goes (Whisper)
+func take(p: Dictionary) -> MeshInstance3D:
+	list.erase(p)
+	if p.has("ring"): (p.ring as Node3D).queue_free(); p.erase("ring")
+	if p.has("trail"): p.trail.live = false
+	return p.m
+
 func clear() -> void:
+	by = null
 	for p in list: _drop(p)
 	list.clear()
 	for t in rainbows: (t.node as MeshInstance3D).queue_free()

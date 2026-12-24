@@ -337,9 +337,9 @@ func throw_can() -> bool:
 	if phase == "look" and phase_t > GRACE and not _is_caught(m.player): _catch(m.player)   # (throwing is moving; once on the hand's line, once: each can put you on it again, 1.76.1, the review's C-6)
 	return true
 
-func _can(from: Vector3, vel: Vector3, team: String) -> void:
+func _can(from: Vector3, vel: Vector3, team: String, by = null) -> void:
 	var n := MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = 0.22; c.bottom_radius = 0.22; c.height = 0.6; n.mesh = c; n.material_override = Gfx.std(Color("e63946"), 0.3, 0.6); n.position = from; room.G.add_child(n)
-	flying.push_back({"node": n, "pos": from, "vel": vel, "team": team}); Snd.play("swing", 1.0, from)
+	flying.push_back({"node": n, "pos": from, "vel": vel, "team": team, "by": by}); Snd.play("swing", 1.0, from)
 
 func _cans(dt: float) -> void:
 	# an AI that was told to throw one this visit does, at the nearest enemy it can see
@@ -352,7 +352,7 @@ func _cans(dt: float) -> void:
 		var to: Vector3 = m.feet(tg); var from: Vector3 = u.pos + Vector3(0, 1.6, 0); var dd := Vector2(to.x - from.x, to.z - from.z)
 		if dd.length() > 26.0: continue
 		var tt := clampf(dd.length() / 14.0, 0.5, 1.8)
-		_can(from, Vector3(dd.x / tt, (to.y - from.y + 0.5 * 15.0 * tt * tt) / tt, dd.y / tt), u.k.team)
+		_can(from, Vector3(dd.x / tt, (to.y - from.y + 0.5 * 15.0 * tt * tt) / tt, dd.y / tt), u.k.team, u)
 	for i in range(flying.size() - 1, -1, -1):
 		var q: Dictionary = flying[i]; q.vel.y -= 15.0 * dt; var np: Vector3 = q.pos + q.vel * dt
 		var hit: bool = np.y <= Phys.ground_at(np.x, q.pos.y, np.z, 0.1) + 0.05 or Phys.collide_at(np.x, np.y, np.z, 0.15, 0.3) != null

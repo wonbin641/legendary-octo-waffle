@@ -35,7 +35,7 @@ enum { COME, RUN, BAIT, HUNT, HAND, MOUTH, FLY, LIE }
 ## one of the dead round him
 class Dead:
 	var e: Enemies.Foe; var of: Colossus; var st := COME; var t := 0.0; var wild := true; var way := 1.0; var r := 8.0; var sp := 4.6
-	var to := Vector3.ZERO; var v := Vector3.ZERO; var spin := Vector3.ZERO; var slot := 0; var off := Vector3.ZERO; var stuck := 0.0; var path := PackedVector2Array(); var at := 0; var moan := 0.0; var cry := 0.0; var hit := false; var grown := 1.0; var std: Array = []   # (std: where a shot meets it as it stands: Enemies._build's parts)
+	var to := Vector3.ZERO; var v := Vector3.ZERO; var spin := Vector3.ZERO; var slot := 0; var off := Vector3.ZERO; var stuck := 0.0; var path := PackedVector2Array(); var at := 0; var moan := 0.0; var cry := 0.0; var hit := false; var back := false; var grown := 1.0; var std: Array = []   # (std: where a shot meets it as it stands: Enemies._build's parts)
 	func held() -> bool: return st == HAND or st == MOUTH or st == FLY
 
 var en: Enemies; var e: Enemies.Foe; var game = null; var player: Player; var fx: Fx; var ruins: Ruins = null
@@ -848,7 +848,7 @@ func lost(d: Dead, dir) -> void:
 func _gone(d: Dead) -> void:
 	herd.erase(d); var f := d.e; f.herd = null; f.alive = false; en.list.erase(f); en.dying.erase(f); en.downs.erase(f); f.g.queue_free(); f.bar.queue_free()
 func _fling(d: Dead, v: Vector3) -> void:
-	d.grown = HELD if d.st == HAND else 1.0; _wild(d, FLY); d.v = v; d.t = 0.0; d.hit = true; d.spin = Vector3(R.randf_range(-5, 5), R.randf_range(-3, 3), R.randf_range(-5, 5)); d.e.zb.turn(ZombieArt.FLAIL if d.e.alive else ZombieArt.LIE, 0.15)
+	d.grown = HELD if d.st == HAND else 1.0; _wild(d, FLY); d.v = v; d.t = 0.0; d.hit = true; d.back = false; d.spin = Vector3(R.randf_range(-5, 5), R.randf_range(-3, 3), R.randf_range(-5, 5)); d.e.zb.turn(ZombieArt.FLAIL if d.e.alive else ZombieArt.LIE, 0.15)
 func hunters() -> int:
 	var c := 0
 	for d in herd:
@@ -945,6 +945,7 @@ func _run(d: Dead, dt: float) -> void:
 	if f.hp < f.max_hp: f.bar.visible = f.g.visible; f.bar.position = f.pos + Vector3(0, f.H + 0.4, 0); f.bar.set_frac(f.hp / f.max_hp)
 ## one in the air: thrown, dropped or knocked there
 func _air(d: Dead, dt: float) -> void:
+	if d.back: _home(d)
 	var f := d.e; d.t += dt; d.v.y -= 14.0 * dt; var p := f.g.global_position; var v := d.v * dt; var l := v.length(); var q := p + v; var mid := p + f.g.global_basis.y * 0.9
 	if l > 0.0001 and Phys.raycast_static(mid, v / l, l + 0.3): d.v = Vector3(-d.v.x * 0.2, minf(d.v.y, 0.0), -d.v.z * 0.2); q = p
 	if player != null and not d.hit and f.alive and (player.pos + Vector3(0, 0.9, 0)).distance_to(q + f.g.global_basis.y * 0.9) < 1.25: d.hit = true; _hit_you(TORN, p, 5.0, 3.0, "torn")
@@ -953,6 +954,15 @@ func _air(d: Dead, dt: float) -> void:
 	f.pos = Vector3(clampf(q.x, -Phys.HALF + 1.0, Phys.HALF - 1.0), gy, clampf(q.z, -Phys.HALF + 1.0, Phys.HALF - 1.0)); f.yaw = atan2(d.v.x, d.v.z); f.fall_dir = 1.0; f.g.global_transform = Transform3D(Basis.from_euler(Vector3(1.45, f.yaw, 0), EULER_ORDER_YXZ).scaled_local(Vector3.ONE * f.scale), f.pos); f.vy = 0.0; Snd.play("thud", 0.9, f.pos, true); _dust_round(f.pos, 0.7, 3)
 	d.st = LIE; d.t = R.randf_range(0.7, 1.4); f.zb.turn(ZombieArt.LIE, 0.15)
 	if not f.alive: herd.erase(d); f.herd = null; f.dead_t = 0.5; d.wild = false
+
+## one he threw at you, sent back at him (악마의 속삭임, (다음 버전)): straight to him, and into him as hard as he would have struck you
+func _home(d: Dead) -> void:
+	var p := d.e.pos + Vector3(0, 0.9, 0); var q := near(p); var to: Vector3 = (q[1] as Vector3) - p
+	if float(q[0]) > 0.9 and d.t < 3.0: d.v = to.normalized() * 28.0; return
+	d.back = false; d.v = -to.normalized() * 3.0 + Vector3(0, 2.0, 0)
+	if float(q[0]) > 0.9: return   # (a wall in his way: he drops there)
+	d.t = 0.0; Snd.play("cl_hurt", 0.7, p, true)
+	if en.whisper != null: en.whisper._pay(e, TORN, q[1], to.normalized(), true)
 
 # ---------------- his feet, and you ----------------
 func _stepped(i: int, at: Vector3, hard: float) -> void:
