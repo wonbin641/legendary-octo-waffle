@@ -1243,7 +1243,7 @@ func _view3_check() -> void:
 	var beside: Array = []
 	for kd: String in HeroArt.KINDS:
 		Store.settings.hero = kd; Store.settings.view3 = true; main.apply_settings()
-		main.command("start 9"); await _frames(4); pl.invuln = 1e9; await _until(func() -> bool: return pl.grounded and not pl.chute, 20.0); await _wait(0.5); main.game.stats.time = 200.0; main.game.finish(); main.game._result_t = 0.05
+		main.command("start 9"); await _frames(4); pl.invuln = 1e9; await _until(func() -> bool: return pl.grounded and not pl.chute, 20.0); await _wait(0.5); main.enemies.clear(); main.game.stats.time = 200.0; main.game.finish(); main.game._result_t = 0.05   # (cleared with nobody left, as the game has it: with the hundred still about, a robot stood before the camera once in a dozen times, (다음 버전))
 		await _until(func() -> bool: return main.state == "gameover", 12.0); await _wait(2.4)
 		var sheet: Rect2 = (ui.screens.over.get_meta("panel") as Control).get_global_rect(); var h: Hero = v.hero; var is_: Array = [main.state, main.game.result, main.vcam == v.cam, h.kind]
 		var head := v.cam.unproject_position(h.at + Vector3(0, 1.8, 0)); var feet := v.cam.unproject_position(h.at); main.set_process(false); await _frames(2)
