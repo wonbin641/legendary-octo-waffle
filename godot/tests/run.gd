@@ -20355,6 +20355,19 @@ func _law_wings(gm: Game, pl: Player, en: Enemies, w: World, cam: Camera3D) -> v
 	start.call(15, Vector3(50.0, 0.0, -110.0)); pl.pos.y = 6.0; pl.zero_g = true; pl.pitch = 0.0; fly.call(1.5); var float_ := [snappedf(pl.vel.length(), 0.1)]; fly.call(0.8, true); float_.push_back(pl.vel.y > 2.0); fly.call(2.5); float_.push_back(pl.vel.length() < 0.4); fly.call(0.8, false, false, 1.0); float_.push_back(Vector2(pl.vel.x, pl.vel.z).length() > 2.0); pl.zero_g = false
 	check("...a way too low for you as you fly at it is flown under, a step too high for your feet (0.8 m) flown over; into stage 5's room you come down gliding on them, no faster than by the parachute, and fly once the floor is near or at a press of jump (switched off, it is the parachute); without gravity (4-3) they take you every way you like and hold you still",
 		through.slice(0, 2) == [true, true] and absf(through[2] - 1.25) < 0.08 and glide.slice(0, 6) == [true, true, -7.0, true, false, true] and glide[6] > 0.4 and glide[6] < 1.6 and glide.slice(7) == [true, false, false, true, true, false, false] and float_ == [0.0, true, true, true], [through, glide, float_])
+	# ---- a head against a ceiling: held up against the ship's and steered about, on the wings, by the jetpack and without gravity. (The rounding put your head
+	# just inside the ceiling's box, and the next step threw you out through the walls, over the ship's roof; the jetpack did it too, in the released 1.103.0)
+	var roofs := []; var turns := RandomNumberGenerator.new(); turns.seed = 9
+	for q: Array in [[4, "wings"], [4, "jet"], [15, "wings"], [15, "jet"], [15, "float"]]:
+		gm.begin(q[0]); var from := pl.pos if q[0] == 4 else Vector3(71.5, 8.0, -65.0); var leap := 0.0; var head := 0.0; var by_jet: bool = q[1] == "jet"
+		for i in 1200:
+			if i % 240 == 0: pl.pos = from; pl.vel = Vector3.ZERO; pl.stun_t = 0.0; pl.perch = false; pl.zero_g = q[1] == "float"; pl.wings = not by_jet; pl.jet_on = by_jet; pl.jet_t = 10.0
+			if i % 40 == 0: pl.yaw = turns.randf() * TAU
+			var was := pl.pos; pl.in_up = i % 240 < 200; pl.in_f = 1.0; pl.update(dt, cam, 0.0); head = maxf(head, pl.pos.y + Player.HEIGHT)
+			if i % 240 > 0: leap = maxf(leap, Vector2(pl.pos.x - was.x, pl.pos.z - was.z).length())
+		pl.in_up = false; pl.in_f = 0.0; pl.zero_g = false; pl.jet_on = false; roofs.push_back([snappedf(leap, 0.01), snappedf(head, 0.01)])
+	check("...up against the ship's ceilings, steered about on the wings, by the jetpack or without gravity, you stay in the ship: no step of yours is a leap, your head never over the ceiling (6 m in 4-1's corridor, 16 m in 4-3's control room)",
+		roofs.all(func(q): return q[0] < 0.4) and roofs.map(func(q): return q[1]) == [6.0, 6.0, 16.0, 16.0, 16.0], roofs)
 	gm.feed = Callable(); Store.save.law.won = []; Store.settings.toyMode = "sweep"; gm.begin(1)
 
 ## 악마의 속삭임: 關係逆轉, what the demon's run leaves to use ((다음 버전), C-ㄷ-8; the owner's, to be chosen between: "하나는 악마가 5초간 360도 구를만들어

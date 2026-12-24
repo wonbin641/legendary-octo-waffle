@@ -93,12 +93,15 @@ func occupied(minx: float, minz: float, maxx: float, maxz: float, m: float) -> b
 ## collision, the next step along the side was blocked by that box, and move_xz's push back out of it went to the box's far
 ## end: a toy car crawling along the toy room's south wall was thrown to the room's north-west corner in one step.
 ## (the float rounding is at most 8 millionths of a metre this side of 256 m, the largest world being 178)
+## A head against a ceiling is the same ((다음 버전)): held at the ceiling less its height, a body came out of the rounding just inside the
+## ceiling's box, and its next step was pushed out of that box's far side. In the ship (4-1 to 4-3) that threw you through the walls,
+## out over its roof: on the demon's wings, and until then with the jetpack
 const TOUCH := 1e-5
 
 ## (this and ground_at and ceil_at walk the index's cells themselves, in query_near's order, rather than gather a list first)
 func collide_at(x: float, y: float, z: float, r: float, h: float) -> Box:
 	qstamp += 1; var st := qstamp
-	var x0 := x - r + TOUCH; var x1 := x + r - TOUCH; var z0 := z - r + TOUCH; var z1 := z + r - TOUCH; var top := y + h
+	var x0 := x - r + TOUCH; var x1 := x + r - TOUCH; var z0 := z - r + TOUCH; var z1 := z + r - TOUCH; var top := y + h - TOUCH
 	for i in range(_ci(x0), _ci(x1) + 1):
 		for j in range(_ci(z0), _ci(z1) + 1):
 			for b: Box in cells[j * SPN + i]:
