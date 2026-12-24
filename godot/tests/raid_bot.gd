@@ -8,7 +8,7 @@ const GunCover := preload("res://tests/gun_cover.gd")
 ## --touch: a phone's controls). --screens --out=<folder>: the board with the stage picked, its briefing, its pages of the codex, the
 ## pause and both ends, a picture of each (and what Ui.audit finds). --cover: how much of the screen the gun takes, in numbers.
 ## --movie [--secs=<s>] [--nofilm] with Godot's own --write-movie <dir>/x.png --fixed-fps 30: the opening film and so much of the fight, a picture and
-## its sound for every frame. Printed: every wave's end, and how it came out.
+## its sound for every frame. --gfx=high: at that picture quality. Printed: every wave's end, and how it came out.
 var args := {}; var main; var R := RandomNumberGenerator.new()
 
 func _ready() -> void:
@@ -18,6 +18,7 @@ func _ready() -> void:
 
 func _go() -> void:
 	var mode := str(args.get("mode", "easy")); if mode != Store.mode(): Store.set_mode(mode)
+	if args.has("gfx"): Store.settings.gfx = str(args.gfx); main.apply_settings()
 	if args.has("touch"): main.look_mode = "touch"; main.is_touch = true; main.ui.is_touch = true; main.guns.look_mode = "touch"; main.apply_settings(); main._zoom_touch()
 	seed(int(args.get("seed", "1"))); R.seed = int(args.get("seed", "1")); var t0 := Time.get_ticks_msec(); main.command("start 23 intro" if args.has("movie") else "start 23"); print("built in %d ms, state %s" % [Time.get_ticks_msec() - t0, main.state])
 	var raid: AirRaid = main.world.airbase.raid; var seat := raid.seat; var pl: Player = main.player; var g: Game = main.game; var guns: Guns = main.guns; var skill := float(args.get("skill", "0.7")); raid.R.seed = 2307 + int(args.get("seed", "1"))
@@ -26,7 +27,7 @@ func _go() -> void:
 	if args.has("screens"): await _screens(); get_tree().quit(); return
 	if args.has("cover"): _cover(); get_tree().quit(); return
 	const DT := 1.0 / 30.0; var last := -1; var target = null; var react := 0.0; var notice := 0.0; var off := Vector2.ZERO; var was := Vector2.ZERO; var was_on = null; var rate := Vector2.ZERO; var worst := 0.0; var work := 0.0; var n := 0; var t1 := Time.get_ticks_msec(); var shots0 := 0
-	var film := args.has("movie"); if film: main.world.airbase.gun.root.visible = not args.has("nogun")
+	var film := args.has("movie"); var told := 0; if film: main.world.airbase.gun.root.visible = not args.has("nogun")
 	while film and not args.has("nofilm") and main.state == "cutscene": main._process(DT); await get_tree().process_frame
 	if main.state != "playing": main.cut.finish() if main.state == "cutscene" else main._go_play()
 	var shots: Array = str(args.get("shots", "")).split(",", false); if args.has("touch"): main.touch_ui.visible = true
@@ -61,6 +62,7 @@ func _go() -> void:
 			if (target.heavy or raid.pointed() != null) and raid.can_call(): raid.call_crew()
 		guns.trigger = fire; guns.ads_held = args.has("zoom"); var q := Time.get_ticks_usec(); main._process(DT) if film else main.tick(DT); var ms := (Time.get_ticks_usec() - q) / 1000.0; worst = maxf(worst, ms); work += ms; n += 1
 		if not film: main.hudd.update(DT)      # (what the screen says goes by its own clock)
+		if film and g.kills != told: told = g.kills; print("at %.1f s kill %d: %s" % [g.stats.time, told, str(raid.downed)])
 		if film or n % 400 == 0: await get_tree().process_frame
 	print("END %s mode %s skill %.2f: %.0f s, wave %d, kills %d/%d, passed %d, guard %.0f, hp %.0f, earned %d, shots %d hits %d | downed %s | %.2f ms a tick, %.1f worst" % [g.result if g.result != "" else "(still on)", mode, skill, g.stats.time, raid.wave, g.kills, g.goal, raid.passed, raid.guard, pl.hp, g.stats.earned, guns.shots, guns.hits, str(raid.downed), work / maxi(1, n), worst])
 	get_tree().quit()
