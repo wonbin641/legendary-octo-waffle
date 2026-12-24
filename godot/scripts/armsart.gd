@@ -82,7 +82,7 @@ const HOLD := {
 		"st": [[Vector3(0, 0.925, -0.01), Vector3.ZERO, Vector3(3, -10, 0), [Vector3(-0.213, 1.056, 0.08), Vector3(0.515, -0.251, 0.82), Vector3(-0.038, 0.87, 0.492)], Vector3(-0.621, -0.498, -0.605), Vector3(0.511, -0.755, -0.41), null, [0, 0, 8, 0]],
 			[Vector3(0, 0.89, 0.0), Vector3(0, -10, 0), Vector3(9, -26, 0), [Vector3(-0.205, 1.12, 0.09), Vector3(0.119, 0.026, 0.993), Vector3(-0.005, 1, 0)], Vector3(-0.053, 0.565, -0.823), Vector3(0.693, -0.574, -0.436), null, [2, 0, 10, 0]],
 			[Vector3(0, 0.9, 0), Vector3.ZERO, Vector3(5, -10, 0), [Vector3(-0.196, 1.105, 0.103), Vector3(0.439, 0.103, 0.893), Vector3(-0.165, 0.966, -0.198)], Vector3(-0.267, -0.213, -0.94), Vector3(0.263, -0.924, -0.278), null, [2, 0, 10, 0]]]},
-	"bat": {"of": "bat", "open": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "flat": Vector3.ZERO, "ends": [Vector3(0, -0.16, 0), Vector3(0, 0.68, 0)], "blow": 0.4125, "late": 0.1375, "wind": 0.36, "cuts": ["swing"],
+	"bat": {"of": "bat", "open": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "flat": Vector3.ZERO, "ends": [Vector3(0, -0.16, 0), Vector3(0, 0.68, 0)], "blow": 0.4575, "late": 0.0925, "wind": 0.36, "cuts": ["swing"],
 		"st": [[Vector3(0, 0.925, -0.01), Vector3.ZERO, Vector3(0, -4, 0), [Vector3(-0.252, 1.33, 0.177), Vector3(0.079, 0.78, -0.62), Vector3(-0.102, 0.625, 0.774)], Vector3(0.078, -0.909, -0.41), Vector3(0.232, 0.633, -0.739), [Vector3(0.3, 0.838, 0.08), Vector3(-0.343, 0.31, 0.887), Vector3(0.076, -0.932, 0.355)], [0, 0, 0, 0]],
 			[Vector3(0, 0.89, 0.0), Vector3(0, -22, 0), Vector3(8, -34, 0), [Vector3(-0.234, 1.373, 0.13), Vector3(0.049, 0.85, -0.525), Vector3(0.13, 0.516, 0.847)], Vector3(-0.501, -0.844, -0.194), Vector3(-0.238, -0.97, 0.051), [Vector3(-0.239, 1.29, 0.181), Vector3(0.049, 0.85, -0.525), Vector3(-0.955, 0.193, 0.224)], [-6, 6, 14, 2]],
 			[Vector3(0, 0.9, 0), Vector3.ZERO, Vector3(3, -10, 0), [Vector3(-0.195, 1.263, 0.236), Vector3(-0.191, 0.883, -0.428), Vector3(-0.023, 0.432, 0.901)], Vector3(0.011, -0.776, -0.631), Vector3(0.319, -0.946, 0.055), [Vector3(-0.177, 1.177, 0.277), Vector3(-0.191, 0.883, -0.428), Vector3(-0.869, 0.051, 0.493)], [2, 2, 10, 0]]]},
@@ -161,6 +161,7 @@ class Rig extends SaberArt.Rig:
 		return l + ([[tube.mesh, tube, L]] if tube != null else [])
 	func glow(kind: String) -> void:
 		super(kind)
+		if e.kit == "deagle": hmat.set_shader_parameter("flash", 0.0)   # (a hit lights him, not the gold in his hands, as ever)
 		if tmat != null: tmat.set_shader_parameter("flash", 1.0 if flash_on else 0.0)
 
 	func _mesh() -> void:
@@ -263,10 +264,10 @@ class Rig extends SaberArt.Rig:
 			for h in hilts: h.visible = false
 			return
 		var k: Array = H.get("kick", [0.0, 0.0, 0.0]); sv[S_KICK] += k[0]; sv[S_RISE] += k[1] * rng.randf_range(0.8, 1.2); sv[S_BACK] += k[2]; sv[S_TURN] -= k[2] * 0.5
-		if fx == null or not e.g.visible or e.dist > 60.0: return
+		if fx == null or not e.g.visible or _away() > 60.0: return
 		var m := muzzle(); var d: Vector3 = -((e.g as Node3D).transform.basis * hilts[0].transform.basis.z).normalized(); var s: float = float(e.scale) * (1.5 if kit in ["sniper", "deagle"] else 1.0)
 		fx.glow(m + d * 0.05 * s, d * 1.2, 0.05, 0.20 * s, 0.30 * s, Color(1.0, 0.92, 0.68, 0.95)); fx.glow(m + d * 0.16 * s, d * 2.4, 0.06, 0.13 * s, 0.24 * s, Color(1.0, 0.66, 0.26, 0.85))
-		if e.dist < 26.0 and not phone: fx._bit(m + d * 0.12 * s, Color(0.62, 0.62, 0.64, 0.16), rng.randf_range(0.5, 0.9), d * 1.1 + Vector3(0, 0.35, 0), 0.04, 0.16, 0.0, false, 2.0)
+		if _away() < 26.0 and not phone: fx._bit(m + d * 0.12 * s, Color(0.62, 0.62, 0.64, 0.16), rng.randf_range(0.5, 0.9), d * 1.1 + Vector3(0, 0.35, 0), 0.04, 0.16, 0.0, false, 2.0)
 
 	# ---- as he falls ----
 	## it slips from his hands: a little way through the air, down on the ground, there on its side

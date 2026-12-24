@@ -1,10 +1,11 @@
 class_name ElderArt
 extends ElderBones
-## Stage 1's old man (1.100.0, the owner's: 24 of its hundred men are to be him; their words are in the README; with four pictures of him,
-## from the front, the side, behind and above, and a film of him raising a pistol and firing it): grey hair combed back, a
+## The old man of stage 1 and 1-1 (1.100.0, the owner's, 24 of stage 1's hundred men then; all hundred, and 1-1's 99, since
+## (다음 버전); their words are in the README; with four pictures of him, from the front, the side, behind and above, and a
+## film of him raising a pistol and firing it): grey hair combed back, a
 ## twisted white and navy cloth round his head, thin gold glasses, a dark brown festival coat (a hanten) with its cream
-## stripes, crests and lettering, navy shorts, bare legs and white split-toed boots, a big steel pistol in his hand. He is
-## 24 of the hundred men in the yard (is_him). His shape is measured from the pictures and what he wears is painted from
+## stripes, crests and lettering, navy shorts, bare legs and white split-toed boots, a big steel pistol in his hand. Whose
+## body he is, Game says (MEN). His shape is measured from the pictures and what he wears is painted from
 ## them; his face is an old man's of our own (tools/elder makes the three meshes and the two pictures in art/elder).
 ## One skinned mesh a man, by distance one of three; 43 bones posed here and given to the shader in a uniform (no Skeleton3D).
 ## How he moves: his feet stand where they stand (each print kept in the world until that foot lifts, the legs bent to them);
@@ -15,10 +16,6 @@ extends ElderBones
 ## other man's there (Enemies), and nothing here draws on the fights' random numbers.
 
 const NEAR_R := 11.0; const MID_R := 27.0; const LENS_R := 8.0; const FIRE_R := 45.0   # (metres: the finest mesh, the middle one, his glasses' lenses, his shot's own fire)
-const HOW_MANY := 24
-## whether the sid-th man put down in stage 1 is him: 24 of the 99 who are not the boss (0), as evenly through them as can
-## be: one of him at 24 of the yard's 33 guard posts, never two at one (Game.populate)
-static func is_him(sid: int) -> bool: return sid > 0 and sid * HOW_MANY % 99 < HOW_MANY
 
 static var _meshes: Array = []; static var _lens: Mesh = null; static var _lens_mat: Material = null; static var _case: Mesh = null; static var _case_mat: Material = null
 static var _shader: Shader = null; static var _made := 0
@@ -214,12 +211,10 @@ class Rig extends ManRig:
 
 	## how near he is seen, 0 (close) to 2: by his distance, and through a scope by how near that makes him look
 	func band() -> int:
-		var s: float = e.scale; var d: float = e.dist * nearer
+		var s: float = e.scale; var d: float = far_off() * nearer
 		return 0 if d < NEAR_R * s else (1 if d < MID_R * s else 2)
 	func want_lod() -> int: return maxi(band(), 1 if phone else 0)
 	func _skull() -> Array: return [Vector3(0.0, 1.692, 0.008), [B_HEAD], [B_KNOT]]
-	## how far off he looks, for what is only drawn from near by: as far as he is, or in the elf's scope as much nearer as it brings him
-	func _away() -> float: return e.dist * e.lens
 
 	## what casts his shadow: the stand-in while he casts at all (Enemies.cast_shadow), nothing else of him (as ZombieArt.Rig.shade)
 	func shade() -> void:
@@ -529,9 +524,9 @@ class Rig extends ManRig:
 	## he goes down (Enemies.update_dying, each frame): shot from the front his knees give and he goes over backwards; from
 	## behind, down on his knees and on to his face; the pistol slips from his hand. He lies there till he sinks
 	func fall(dt: float) -> void:
-		clock += dt; tick += 1; shade(); _mesh(); _bits(dt); every = 0.0
+		clock += dt; tick += 1; shade(); _mesh(); _bits(dt); lag = 0.0
 		if fell < 0.0:
-			fell = 0.0; way = e.fall_dir; p0 = P.duplicate(); g0.clear(); loose = false
+			_never_seen(); fell = 0.0; way = e.fall_dir; p0 = P.duplicate(); g0.clear(); loose = false
 			for b in NB: g0.push_back(G[b].get_rotation_quaternion())
 			over = clampf(struck.x * 1.2, -1.0, 1.0) * 0.5 + rng.randf_range(-0.3, 0.3)
 		if fell > 1.5: return

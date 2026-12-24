@@ -892,7 +892,7 @@ static func first_met_line(e: Enemies.Foe, team: bool) -> String:
 	if KitchenFoes.owns(e.type):   # (1.101.0) the kitchen's ten, the same
 		if team or not KitchenFoes.FIRST_MET.has(e.type) or seen("foe_" + e.type): return ""
 		mark_seen("foe_" + e.type); return "처음 보는 적 · " + str(KitchenFoes.FIRST_MET[e.type])
-	var key: String = "helmet" if e.helmet else e.kit
+	var key: String = "helmet" if e.helmet and not (FIRST_MET.has(e.kit) and seen("foe_helmet")) else e.kit   # (1-1's boss: the helmet if you know none yet, else the light-saber in his hand, (다음 버전))
 	if not FIRST_MET.has(key) or team or seen("foe_" + key): return ""
 	mark_seen("foe_" + key); return "처음 보는 적 · " + str(FIRST_MET[key])
 

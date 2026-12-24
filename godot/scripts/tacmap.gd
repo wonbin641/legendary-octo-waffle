@@ -31,7 +31,7 @@ const THEME := {
 ## what each dot colour means, per stage; the legend under the map is built from the same table
 const KINDS := {
 	1: [["thug", "ff5260", "조직원"]],
-	5: [["thug", "ff5260", "총 · 수류탄 · 화염"], ["dagger", "ff9a3a", "단검"], ["saber", "ff5ad8", "빨간 광선검"], ["saber2", "4f8cff", "파란 쌍광선검"], ["bat", "cfd4dc", "야구방망이"], ["bomber", "ffd23a", "자폭맨"]],
+	5: [["thug", "ff5260", "총 · 수류탄 · 화염"], ["dagger", "ff9a3a", "단검"], ["saber2", "4f8cff", "파란 쌍광선검"], ["bat", "cfd4dc", "야구방망이"], ["bomber", "ffd23a", "자폭맨"]],
 	2: [["zombie", "9be88f", "좀비"]],
 	4: [["cctv", "ffd23a", "CCTV 포탑"], ["patrol", "b8ff4a", "순찰 로봇"], ["droneA", "c58bff", "드론"], ["mine", "ff5a3a", "스파이더 마인 (움직일 때만)"], ["mbee", "ff7ad9", "수컷벌 드론 · 화살"], ["midboss", "ffb020", "여왕벌드론 · 4-2의 상대"]],
 	6: [["thug", "ff5260", "오토바이 헬멧 조직원"]],
@@ -119,7 +119,7 @@ static func enemy_color(e: Enemies.Foe) -> Color:
 	if e.robot: return C.get(MAP_KIND.get(e.type, ""), Color("8ec8ff"))
 	if e.toy and e.type == "rc" and e.k.has("team"): return Color("c77dff")   # (a team mode's robot of theirs: not in the blue of ours)
 	if e.toy or e.folk: return C.get(e.type, Color("ff5260"))
-	if e.kit in MELEE_KITS: return C[e.kit]
+	if e.kit in MELEE_KITS: return C.get(e.kit, Color("ff5260"))   # (one light-saber alone: 1-1's boss, as its other men, (다음 버전))
 	return C.get(e.type, Color("ff5260"))
 
 ## the square the map takes inside a control: centred across, at the top

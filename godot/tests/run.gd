@@ -31,7 +31,7 @@ var told := 0   # the checks told in this run (ok or FAIL)
 var final_mode := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "saber", "release", "kfoes", "law"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "saber", "men", "release", "kfoes", "law"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -217,8 +217,9 @@ func _only(names: String) -> void:
 			"zebra": _zebra199()   # (stage 3's zebra)
 			"blood": _blood199()   # (what the animals bleed)
 			"drone": await _drone_a()   # (stage 4's 드론 A)
-			"elder": await _elder()   # (stage 1's old man)
-			"saber": await _saber()   # (stage 1-2's light-saber men)
+			"elder": await _elder()   # (stage 1's old man, and 1-1's)
+			"saber": await _saber()   # (the light-saber man: 1-2's men, 1-1's boss)
+			"men": _men()   # (what the yard's sculpted men hold and wear, their helmets, how their poses are shared out)
 			"release": _release_links()   # (where the installer and the myzak ZIP are)
 			"kfoes": await _kitchen_foes()   # (the kitchen's ten kinds)
 			"law": await _law()   # (stage 6's law)
@@ -2441,9 +2442,8 @@ func _ready() -> void:
 	if final_mode:
 		# 1-1: the helmet takes the first shot to the head
 		gm.begin(6); var hm = en.list[3]; var hd9: Vector3 = en.part_centre(hm, hm.parts[0])
-		var hm_mi: MeshInstance3D = (hm.helmet_node as Node3D).get_child(0); var hm_mat: StandardMaterial3D = hm_mi.material_override
-		final_check("1-1: the helmet is the browser game's MotoHelmet: its fourteen boxes, glossy (roughness 0.18, metalness 0.35)",
-			(hm_mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() == 14 * 24 and absf(hm_mat.roughness - 0.18) < 1e-6 and absf(hm_mat.metallic - 0.35) < 1e-6)
+		final_check("1-1: the helmet is a full-face one made for a sculpted head, on his ((다음 버전), with the men themselves; until then the browser game's MotoHelmet, fourteen boxes)",
+			hm.helmet_node is MeshInstance3D and hm.helmet_node == hm.el.hat and hm.helmet_node.mesh == ArmsArt.mesh("helmet") and hm.helmet_node.material_override == ArmsArt.hat_mat() and hm.helmet_node.get_parent() == hm.g)
 		var k9 := en.damage(hm, 85, hd9, Vector3(0, 0, -1), true)
 		final_check("1-1: the first shot to the head only knocks the helmet off", not k9 and hm.alive and hm.hp == 100.0 and not hm.helmet and en.flying.size() == 1)
 		en.damage(hm, 85, hd9, Vector3(0, 0, -1), true); final_check("1-1: after that the head is hit as usual", hm.hp == 15.0)
@@ -2451,28 +2451,22 @@ func _ready() -> void:
 	# 1-2: who is there
 	gm.begin(5); var count := {}
 	for e9 in en.list: count[e9.kit] = int(count.get(e9.kit, 0)) + 1
-	final_check("1-2: 5 snipers, 9 desert eagles, 10 bombers, 3 flamethrowers, 12 rifles, 20 knives, 10 + 5 lightsabers, 10 grenadiers, 15 bats, a machine-gun boss",
-		count == {"sniper": 5, "deagle": 9, "bomber": 10, "flame": 3, "rifle": 12, "dagger": 20, "saber": 10, "saber2": 5, "nade": 10, "bat": 15, "lmg": 1} and gm.boss.kit == "lmg" and gm.boss.max_hp == 2600.0, count)
+	final_check("1-2: 5 snipers, 9 desert eagles, 10 bombers, 3 flamethrowers, 12 rifles, 20 knives, 15 with a lightsaber in each hand ((다음 버전), the owner's; until then 10 with one and 5 with two), 10 grenadiers, 15 bats, a machine-gun boss",
+		count == {"sniper": 5, "deagle": 9, "bomber": 10, "flame": 3, "rifle": 12, "dagger": 20, "saber2": 15, "nade": 10, "bat": 15, "lmg": 1} and gm.boss.kit == "lmg" and gm.boss.max_hp == 2600.0, count)
 	var sn = en.list.filter(func(e8): return e8.kit == "sniper")
 	final_check("1-2: the snipers stand up on container stacks", sn.all(func(e8): return e8.pos.y > 2.0))
 	# 1-2's looks, as the browser game's build: the gold desert eagle in gold metal apart from the arm, the lightsabers' blades in a halo, the vest's red light
-	var vcount9 := func(n: Node3D) -> int: return ((n.get_child(0) as MeshInstance3D).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
-	var dg9 = en.list.filter(func(e8): return e8.kit == "deagle")[0]
-	var gold9: Array = dg9.arm_r.get_children().filter(func(ch9): return ch9 is MeshInstance3D and ch9.material_override is StandardMaterial3D and ch9.material_override.metallic > 0.5)
-	var gmat9: StandardMaterial3D = gold9[0].material_override if gold9.size() == 1 else null
-	final_check("1-2: the gold desert eagle is gold metal, not a tint (e2b23c, roughness 0.22, metalness 0.9, a 4a3300 glow at 0.55), apart from the arm's boxes",
-		gmat9 != null and gmat9.albedo_color.is_equal_approx(World.lin("e2b23c")) and absf(gmat9.roughness - 0.22) < 1e-6 and absf(gmat9.metallic - 0.9) < 1e-6 and gmat9.emission_enabled
-		and gmat9.emission.is_equal_approx(World.lin("4a3300")) and absf(gmat9.emission_energy_multiplier - 0.55) < 1e-6 and vcount9.call(dg9.arm_r) == 2 * 24 and not gmat9.vertex_color_use_as_albedo)
-	# (the two men with lightsabers are SaberArt's since (다음 버전), from the owner's pictures and films: their blades are drawn by their own shader, not as boxes)
-	var blade9 := func(kit9: String) -> Array: var r9 = en.list.filter(func(e8): return e8.kit == kit9)[0].el; return [r9 is SaberArt.Rig, r9.two, r9.hilts.size(), r9.bmat.get_shader_parameter("hue"), r9.blade.material_override == r9.bmat, r9.blade.cast_shadow]
-	final_check("1-2: a lightsaber is a blade of light in a halo of its own: the man with one has a red one, the man with two two blue ones ((다음 버전), the owner's films; until then a thin blue box, and two red ones)",
-		blade9.call("saber") == [true, false, 1, SaberArt.HUE[0], true, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF] and blade9.call("saber2") == [true, true, 2, SaberArt.HUE[1], true, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF]
-		and SaberArt.HUE[0].x > SaberArt.HUE[0].z * 4.0 and SaberArt.HUE[1].z > SaberArt.HUE[1].x * 4.0, [blade9.call("saber"), blade9.call("saber2")])
+	var dg9 = en.list.filter(func(e8): return e8.kit == "deagle")[0]; var gmat9: ShaderMaterial = dg9.el.hmat; var gold9: Color = gmat9.get_shader_parameter("paint")
+	final_check("1-2: the gold desert eagle is gold metal, not a tint ((다음 버전): the player's own D-50, plated; until then two boxes, e2b23c, roughness 0.22, metalness 0.9)",
+		dg9.el.hilts[0].mesh == ArmsArt.mesh("deagle") and dg9.el.hilts[0].material_override == gmat9 and gmat9.shader == ArmsArt.mat().shader and gmat9.get_shader_parameter("paint_on") == 1.0 and gmat9.get_shader_parameter("paint_metal") > 0.9 and gold9.r > gold9.b * 3.0, gold9)
+	# (the men with lightsabers are SaberArt's since (다음 버전), from the owner's pictures and films: their blades are drawn by their own shader, not as boxes; the one with a single red blade is 1-1's boss: _saber_who)
+	var r9 = en.list.filter(func(e8): return e8.kit == "saber2")[0].el; var blade9 := [r9 is SaberArt.Rig, r9.two, r9.hilts.size(), r9.bmat.get_shader_parameter("hue"), r9.blade.material_override == r9.bmat, r9.blade.cast_shadow]
+	final_check("1-2: a lightsaber is a blade of light in a halo of its own: two blue ones, one in each hand ((다음 버전), the owner's films; until then thin boxes)",
+		blade9 == [true, true, 2, SaberArt.HUE[1], true, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF] and SaberArt.HUE[1].z > SaberArt.HUE[1].x * 4.0, blade9)
 	var vb9 = en.list.filter(func(e8): return e8.kit == "bomber")[0]
 	final_check("1-2: a bomber's vest light is the browser game's red (ff2a1a)", (vb9.vest_light.material_override as StandardMaterial3D).albedo_color.is_equal_approx(World.lin("ff2a1a")))
-	en._glow(dg9, "flash"); var fl9: StandardMaterial3D = (dg9.arm_r.get_child(0) as MeshInstance3D).material_overlay
-	final_check("1-2: a hit's flash (the browser game's 0.6, 0.35, 0.2 glow) lights the body, not the gold gun",
-		fl9 != null and fl9.albedo_color.is_equal_approx(World.lin(Color(0.6, 0.35, 0.2))) and gold9[0].material_overlay == null and (dg9.upper.get_child(0) as MeshInstance3D).material_overlay == fl9)
+	en._glow(dg9, "flash"); var fl9 := [dg9.el.mat.get_shader_parameter("flash"), gmat9.get_shader_parameter("flash"), dg9.el.mi.material_overlay, dg9.el.hilts[0].material_overlay]
+	final_check("1-2: a hit's flash (the browser game's 0.6, 0.35, 0.2 glow) lights the body, not the gold gun", fl9 == [1.0, 0.0, null, null] and SaberArt._shader("body").code.contains("vec3(0.6, 0.35, 0.2)"), fl9)
 	en._glow(dg9, "")
 	# a bomber's vest: shot in the bomb it goes off at once and the kill pays; reaching you he blows himself up and pays nothing
 	var bm9 = en.list.filter(func(e8): return e8.kit == "bomber"); var b1 = bm9[0]; var m0: int = Store.save.money; pl.invuln = 1e9
@@ -2524,14 +2518,14 @@ func _ready() -> void:
 		s10_first == [true, true] and s10_lost.size() == 3 and s10_lost[0] == "move" and (float(s10_lost[1]) == 0.0 or is_equal_approx(float(s10_lost[1]), 1.3)) and not s10_lost[2] and s10_shot and s10_lit >= 36, [s10_at, s10_first, s10_lost, s10_shot, s10_lit])   # (his aim: none left, or the whole 1.3 s begun afresh as he turned away, never what was left of the last)
 	pl.invuln = 0.0
 	# a lightsaber and a bat hit hard and aim at the head; a helmet you wear stops one such blow
-	var sb9 = en.list.filter(func(e8): return e8.kit == "saber")[0]; Store.save.items.helmet = 1
+	var sb9 = en.list.filter(func(e8): return e8.kit == "saber2")[0]; Store.save.items.helmet = 1   # ((다음 버전): nobody there has one blade alone any more; two cut twice as often)
 	pl.reset(sb9.pos.x + 1.0, sb9.pos.z, 0.0); pl.pos.y = sb9.pos.y; pl.hp = 1000.0; pl.invuln = 0.0; pl.update(0.0, cam, 0.0); en.alarm(sb9); sb9.state = "engage"; sb9.react = 0.0
 	sb9.lod = 0.0   # (he wakes as anyone near you does, at his next look round: the sniper's check just before put everyone but its sniper to sleep, him too, and from 1.76.1 till 1.77.1 he slept through this one and never swung)
 	for e8 in en.list:
 		if e8 != sb9: e8.awake = false; e8.lod = 99.0; e8.alert = false
 	for i in 20: en.update(1.0 / 30.0, 0.0)
 	check("1-2: your motorcycle helmet takes the first lightsaber cut", pl.hp == 1000.0 and int(Store.save.items.helmet) == 0, pl.hp)
-	for i in 50: en.update(1.0 / 30.0, 0.0)
+	for i in 25: en.update(1.0 / 30.0, 0.0)
 	check("1-2: the next cut is 300", pl.hp == 700.0 or pl.hp == 400.0, pl.hp)
 	if final_mode:
 		# a grenade thrown by a grenadier: it bounces, beeps and bursts
@@ -5660,11 +5654,12 @@ func _ready() -> void:
 	_blood199()   # (1.99.0: what the animals bleed when they are hit)
 	_sky_back()   # (1.99.1: the sky behind everything, and 3-1's hills)
 	await _drone_a()   # (1.100.0: stage 4's 드론 A, in stages 4-1 and 4-2 of its own)
-	await _elder()   # (1.100.0: stage 1's old man, 24 of the hundred, in a stage 1 of its own)
+	await _elder()   # (1.100.0: stage 1's old man, in a stage 1 of its own)
 	_release_links()   # (1.100.1: the installer and the myzak ZIP on GitHub's releases)
 	await _kitchen_foes()   # (1.101.0: stage 5-1's ten kinds, each one's own rule, in a kitchen of its own)
 	await _law()   # (1.101.0: stage 6's law, one people to the end; its rules, its battles, its screens, on a docks of its own)
-	await _saber()   # ((다음 버전): stage 1-2's light-saber men, in a stage 1-2 of its own)
+	await _saber()   # ((다음 버전): the light-saber man, in a stage 1-2 of its own)
+	_men()   # ((다음 버전): what the yard's sculpted men hold and wear, their helmets, how their poses are shared out)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -17723,7 +17718,7 @@ func _da_heard(gm: Game, en: Enemies) -> void:
 		walled < open_ * 0.5 and walled > open_ * 0.3 and pit[0] > pit[1] + 0.03 and wail == "drone_wail" and heard.has("drone_hit") and next_.has(4) and not next_.has(1) and spare_ == 4, [open_, walled, pit, wail, heard, next_, spare_])
 	check(DRONE + "the hums stop in a moment once the fight does (nothing has to stop them), with the sound turned off, and with a new stage; and are there again when it goes on", hush == [false, false, false, false] and again == [true, true, true, true] and mute == [false, false, false, false] and back == [true, true, true, true] and none_ and on.call() == [false, false, false, false], [hush, again, mute, back, none_, on.call()])
 
-# ---------------- 1.100.0: stage 1's old man, 24 of the yard's hundred men, from the owner's pictures and film (ElderArt) ----------------
+# ---------------- 1.100.0: stage 1's old man, from the owner's pictures and film (ElderArt); (다음 버전): the whole of stage 1 and 1-1's 99 men ----------------
 const ELDER := "stage 1's old man (1.100.0): "
 func _elder() -> void:
 	reset_test_state(); seed(2400)
@@ -17733,25 +17728,26 @@ func _elder() -> void:
 	var fxn := Fx.new(); add_child(fxn); w.fx = fxn; g.fx = fxn; pr.fx = fxn; en.fx = fxn; var lt := Loot.new(); add_child(lt); lt.player = pl
 	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn; en.on_kill = gm.on_kill
 	_elder_mesh()
-	var others := {}
-	for st: int in [2, 6, 5]: gm.begin(st); others[Store.STAGE_TAG[st]] = en.list.filter(func(e): return e.el is ElderArt.Rig or e.elder).size()   # (1-2's light-saber men have a body of this kind as well: SaberArt)
-	gm.begin(1); _elder_who(en, others); _elder_warm(fxn, en.list.filter(func(e): return e.el != null)[0].el)
+	_elder_who(gm, en); gm.begin(1); _elder_warm(fxn, en.list.filter(func(e): return e.el != null)[0].el)
 	# (from here one of him taken about by hand, out in the open)
 	for e in en.list.duplicate(): en.list.erase(e); e.g.queue_free(); e.bar.queue_free()
-	pl.invuln = 1e9; pl.pos = Vector3(0, 0, 60.0); _elder_same(en, pr, pl, fxn); _elder_steps(en); _elder_hands(en); _elder_shot(en, fxn); _elder_far(en, w, cam); _elder_dies(en, fxn, gm)
+	pl.invuln = 1e9; pl.pos = Vector3(0, 0, 60.0); _elder_same(en, pr, pl, fxn); _elder_steps(en); _elder_off_from(en); _elder_hands(en); _elder_shot(en, fxn); _elder_far(en, w, cam); _elder_dies(en, fxn, gm)
 	await _elder_gone(gm, en)
 	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
 	reset_test_state()
 
 ## one of him of its own, facing +z, awake, to be led about by hand
 func _elder_new(en: Enemies, at := Vector3.ZERO, yaw := 0.0) -> Enemies.Foe:
-	var e: Enemies.Foe = en.spawn("thug", at.x, at.z, {"yaw": yaw, "elder": true}); e.pos = at; e.g.position = at; e.dist = 6.0; return e
+	var e: Enemies.Foe = en.spawn("thug", at.x, at.z, {"yaw": yaw, "look": "elder"}); e.pos = at; e.g.position = at; e.dist = 6.0; e.awake = true; return e
 func _elder_eye(e: Enemies.Foe, off := 0.0, far := 6.0) -> Transform3D:   # (where you look from: before him, `off` round to his left)
 	var at: Vector3 = e.pos + Vector3(sin(e.yaw + off), 0, cos(e.yaw + off)) * far + Vector3(0, 1.62, 0); return Transform3D(Basis.looking_at(e.pos + Vector3(0, 1.62, 0) - at), at)
 func _elder_run(e: Enemies.Foe, v: float, way: float, sec: float, each := Callable()) -> void:
 	for i in roundi(sec * 60.0):
-		e.pos += Vector3(sin(e.yaw + way), 0, cos(e.yaw + way)) * v / 60.0; (e.g.get_parent() as Enemies)._animate(e, v, 1.0 / 60.0, e.state == "engage"); e.el.sync(1.0 / 60.0, _elder_eye(e))
+		ManRig.tally(); e.pos += Vector3(sin(e.yaw + way), 0, cos(e.yaw + way)) * v / 60.0; (e.g.get_parent() as Enemies)._animate(e, v, 1.0 / 60.0, e.state == "engage"); e.el.sync(1.0 / 60.0, _elder_eye(e))
 		if each.is_valid(): each.call()
+## a third of a second of frames, nobody moving (far off he is posed, and his mesh chosen, ten times a second: ManRig)
+func _men_wait(r, eye: Transform3D) -> void:
+	for i in 20: ManRig.tally(); r.sync(1.0 / 60.0, eye)
 func _elder_off(en: Enemies, e: Enemies.Foe) -> void: en.list.erase(e); en.dying.erase(e); e.g.queue_free(); e.bar.queue_free()
 ## a point of a bone's, given where it is at rest, as it is now (his own frame)
 func _elder_at(r, b: int, p: Vector3) -> Vector3: return (r.P[b] as Vector3) + (r.G[b] as Basis) * (p - (ElderArt.REST[b] as Vector3))
@@ -17790,23 +17786,22 @@ func _elder_mesh() -> void:
 	check(ELDER + "his three meshes by distance: the near one of some 23,000 triangles, the next a third of it, the last under half of that, all on the same 43 bones (every corner on bones that are there, its weights 1 in all, kept as floats, which the web's renderer reads right), one surface each (one call a man), standing on the ground at a person's height; two pictures of 2048 across; the shader takes three rows a bone",
 		bad.is_empty() and M.size() == 3 and int(said[0][0]) > 20000 and int(said[0][0]) < 24000 and int(said[1][0]) * 3 < int(said[0][0]) and int(said[2][0]) * 2 < int(said[1][0]) and pics == [[2048, 2048, true], [2048, 2048, true]] and ElderArt.BODY_SHADER.contains("uniform vec4 bones[%d];" % (ElderArt.NB * 3)), [bad, said, pics])
 
-## who he is: 24 of the hundred, in stage 1 alone, and as strong, as fast and as big as the rest
-func _elder_who(en: Enemies, others: Dictionary) -> void:
-	var him: Array = en.list.filter(func(e): return e.el != null); var rest: Array = en.list.filter(func(e): return e.el == null and not e.boss); var quarters := [0, 0, 0, 0]; var odd := []; var boss: Array = en.list.filter(func(e): return e.boss)
-	var same := func(e) -> Array: return [e.type, e.name, e.kit, e.max_hp, e.hp, e.R, e.H, e.scale, e.mass, e.foot, e.foot_r, e.muzzle, e.parts, e.dmg_mul, e.T, e.K, e.helmet]
-	var like: Array = same.call(rest[0]); var posts := {}
-	for e in him:
-		quarters[(e.sid - 1) / 25] += 1
-		if same.call(e) != like: odd.push_back([e.sid, "his numbers"])
-		if not ElderArt.is_him(e.sid) or not e.elder or e.el.mi.get_parent() != e.g or e.el.mi.material_override != e.el.mat or e.el.mat.shader != ElderArt.shader() or not e.no_far or e.far != null: odd.push_back([e.sid, "his body"])
-		for piv: Node3D in [e.upper, e.leg_l, e.leg_r, e.arm_l, e.arm_r]:
-			if not piv.find_children("*", "MeshInstance3D", true, false).is_empty(): odd.push_back([e.sid, "some of the old body"]); break
-		for o in him:
-			if o != e and (o.pos as Vector3).distance_to(e.pos) < 5.0: odd.push_back([e.sid, "two of him together"])
-	for e in rest:
-		if ElderArt.is_him(e.sid) or e.elder or same.call(e) != like or e.upper.find_children("*", "MeshInstance3D", true, false).is_empty(): odd.push_back([e.sid, "another man"])
-	check(ELDER + "the owner's \"백명의 야쿠자중 24명을 이 할아버지모습으로 만들어.\": 24 of stage 1's hundred men are him, the same ones each time, six or so in every 25, never two of him together, never the boss; one sculpted body each (ElderArt), nothing of the old one under its pivots; health, speed, size, weight, pistol, what the bullets meet and where his own set off from are the others'; none of him in stages 2, 1-1 and 1-2",
-		en.list.size() == 100 and him.size() == ElderArt.HOW_MANY and him.size() == 24 and rest.size() == 75 and quarters.min() >= 5 and quarters.max() <= 7 and boss.size() == 1 and boss[0].el == null and odd.is_empty() and others == {"2": 0, "1-1": 0, "1-2": 0}, [him.size(), quarters, odd, others])
+## who he is: every man of stage 1 and its boss, and 1-1's 99 men; each as strong, as fast and as big as the man of boxes he was
+func _elder_who(gm: Game, en: Enemies) -> void:
+	var odd := []; var said := []; var others := {}; var tall := []
+	var same := func(e) -> Array: return [e.type, e.name, e.kit, e.max_hp, e.hp, e.R, e.H, e.scale, e.mass, e.foot, e.foot_r, e.muzzle, e.parts, e.dmg_mul, e.T, e.K]
+	for st: int in [1, 6]:
+		gm.begin(st); var men: Array = en.list.filter(func(e): return not e.boss); var B: Array = en.list.filter(func(e): return e.boss); var plain := en.spawn("thug", 0.0, 0.0, {"look": ""}); var like: Array = same.call(plain); _elder_off(en, plain)
+		for e in men + (B if st == 1 else []):
+			if not e.boss and (same.call(e) != like or e.helmet != (st == 6)): odd.push_back([st, e.sid, "his numbers"])
+			if not e.el is ElderArt.Rig or e.look != "elder" or e.el.mi.get_parent() != e.g or e.el.mi.material_override != e.el.mat or e.el.mat.shader != ElderArt.shader() or not e.no_far or e.far != null: odd.push_back([st, e.sid, "his body"]); continue
+			for piv: Node3D in [e.upper, e.leg_l, e.leg_r, e.arm_l, e.arm_r]:
+				if not piv.find_children("*", "MeshInstance3D", true, false).is_empty(): odd.push_back([st, e.sid, "some of the old body"]); break
+		var b = B[0]; var top: float = (_elder_span(b.el) if st == 1 else _saber_span(b.el)).y * b.scale; tall.push_back(snappedf(top, 0.01)); said.push_back([men.size(), B.size(), b.name, b.scale, b.max_hp, b.dmg_mul, b.kit, b.helmet, b.look])
+	for st: int in [2, 5]: gm.begin(st); others[Store.STAGE_TAG[st]] = en.list.filter(func(e): return e.el is ElderArt.Rig).size()
+	check(ELDER + "((다음 버전), the owner's \"스테이지1은 그냥 24마리있는 그 남자를 99명으로 늘리고 보스1명도 얘를 크기를 키워서 만들어. 그리고1-1일반 적 까지도 다  그남자로 만들고\") all 99 of stage 1's men are him and so is their boss, 1.35 times as big as before and as strong; all 99 of 1-1's too, each with his helmet; one sculpted body each (ElderArt), nothing of the men of boxes under its pivots; health, speed, size, weight, pistol, what the bullets meet and where his own set off from are what theirs were; none of him in stages 2 and 1-2",
+		odd.is_empty() and said == [[99, 1, "조직 두목", 1.35, 1600.0, 1.6, "pistol", false, "elder"], [99, 1, "헬멧 두목", 1.11, 1600.0, 1.0, "saber", true, "saber"]] and tall[0] > 2.35 and tall[0] < 2.6 and others == {"2": 0, "1-2": 0}, [odd.slice(0, 6), said, tall, others])
+	check(ELDER + "((다음 버전), the owner's \"1-1보스를 한손에광선검 든 그 남자를 크기를 키워서 만들어. 그데 지금1-1보스보단 좀 작게. 키2M정도되게.\") 1-1's boss is the man with one light-saber, two metres tall (it was 1.35 times a man, 2.4 m)", tall[1] > 1.93 and tall[1] < 2.07 and said[1][3] < 1.35, [tall, said[1]])
 
 ## made ready as the stage begins
 func _elder_warm(fxn: Fx, one) -> void:
@@ -17823,7 +17818,7 @@ func _elder_warm(fxn: Fx, one) -> void:
 func _elder_same(en: Enemies, pr: Proj, pl: Player, fxn: Fx) -> void:
 	var made := []; var shot := []; var seen := []
 	for him: bool in [false, true]:
-		seed(77); var e: Enemies.Foe = en.spawn("thug", 3.0, -4.0, {"elder": him}); made.push_back([e.speed, e.yaw, e.lod, e.los_t, e.fire_t, e.strafe, e.strafe_t, e.walk, randi()])
+		seed(77); var e: Enemies.Foe = en.spawn("thug", 3.0, -4.0, {"look": "elder" if him else ""}); made.push_back([e.speed, e.yaw, e.lod, e.los_t, e.fire_t, e.strafe, e.strafe_t, e.walk, randi()])
 		e.pos = Vector3(3.0, 0.0, -4.0); e.yaw = 0.7; e.alert = true; e.state = "engage"; e.burst = 1; e.burst_t = 0.0; pl.pos = Vector3(12.0, 0.0, 7.0); e.dist = 14.0
 		if him: _elder_run(e, 0.0, 0.0, 0.8)
 		seed(78); pr.clear(); en._fight(e, 1.0 / 60.0, 14.0); var b: Dictionary = pr.list[-1]; shot.push_back([b.pos, b.src, b.vel, b.dmg, b.life, b.team, e.burst, e.burst_t, randi()])
@@ -17876,6 +17871,16 @@ func _elder_steps(en: Enemies) -> void:
 	_elder_run(e, 0.0, 0.0, 1.0); var d0: float = absf(wrapf(r.turned[0] - e.yaw, -PI, PI)); turned.push_back(d0 < 0.6 and r.on[0] and r.on[1])
 	check(ELDER + "standing, his feet stay where they are as he turns a little, and step round after him when he turns far", turned == [true, true], [turned, d0]); _elder_off(en, e)
 
+## setting off from standing, each way, slowly and at once at full speed: his hips stay up ((다음 버전): half the time he sank 30 cm over the foot he had left behind)
+func _elder_off_from(en: Enemies) -> void:
+	var low := []; var odd := []
+	for q: Array in [[4.4, 0.0], [3.0, 0.0], [1.6, 0.0], [3.4, 0.6], [2.2, PI * 0.5], [1.8, -PI * 0.5], [1.8, PI]]:
+		for k in 3:
+			var e := _elder_new(en, Vector3(-6.0, 0, -6.0), 0.3); var r = e.el; e.alert = true; e.state = "engage" if k == 1 else "move"; r.rng.seed = k * 7 + 1; _elder_run(e, 0.0, 0.0, 0.7 + 0.1 * k); var L := [9.0]
+			_elder_run(e, q[0], q[1], 1.2, func() -> void: L[0] = minf(L[0], (r.P[ElderArt.B_HIPS] as Vector3).y)); var G := [9.0]; _elder_run(e, q[0], q[1], 1.2, func() -> void: G[0] = minf(G[0], (r.P[ElderArt.B_HIPS] as Vector3).y)); low.push_back([snappedf(L[0], 0.01), snappedf(G[0], 0.01)]); _elder_off(en, e)
+			if L[0] < 0.66 or L[0] < G[0] - 0.09: odd.push_back([q, k, low[-1]])
+	check(ELDER + "((다음 버전)) he sets off with the foot that is behind him and takes quick steps till both are under him: whichever way he goes, his hips (0.93 m up as he stands) sink no more than 9 cm lower than they go anyway once he is under way, never below 0.66 m (half the time he sank to 0.62 before)", odd.is_empty(), low)
+
 ## the pistol: by his thigh, up into both hands and at you before he can fire, and down again
 func _elder_hands(en: Enemies) -> void:
 	var EA := ElderArt; var e := _elder_new(en, Vector3(-6.0, 0, -6.0), 0.4); var r = e.el; e.alert = false; e.state = "move"; _elder_run(e, 0.0, 0.0, 1.2); var hang := [snappedf(r.bore().y, 0.01), snappedf(r._own(r.muzzle()).y, 0.01), snappedf(r._own(r.muzzle()).x, 0.01)]
@@ -17920,16 +17925,16 @@ func _elder_shot(en: Enemies, fxn: Fx) -> void:
 ## by distance, through a scope, on a phone; and what casts his shadow
 func _elder_far(en: Enemies, w: World, cam: Camera3D) -> void:
 	var M := ElderArt.meshes(); var e := _elder_new(en, Vector3(-6.0, 0, -6.0), 0.4); var r = e.el; var lods := []; cam.make_current(); cam.fov = 74.0; ElderArt._k_frame = -1
-	for d: float in [5.0, 10.0, 18.0, 40.0]: e.dist = d; for i in 4: r.sync(1.0 / 60.0, _elder_eye(e)); if i == 3: lods.push_back([r.lod, r.mi.mesh == M[r.lod], r.lens.visible])
+	for d: float in [5.0, 10.0, 18.0, 40.0]: e.dist = d; _saber_you(en, e, d); _men_wait(r, _elder_eye(e)); lods.push_back([r.lod, r.mi.mesh == M[r.lod], r.lens.visible])
 	cam.fov = 16.0; ElderArt._k_frame = -1; var scope := []
-	for d: float in [40.0, 90.0, 170.0]: e.dist = d; r.sync(1.0 / 60.0, _elder_eye(e)); scope.push_back(r.lod)
-	var aside := _elder_eye(e); aside.basis = aside.basis.rotated(Vector3.UP, 1.2); e.dist = 40.0; r.sync(1.0 / 60.0, aside); scope.push_back(r.lod); cam.fov = 74.0; ElderArt._k_frame = -1
-	r.phone = true; e.dist = 5.0; r.sync(1.0 / 60.0, _elder_eye(e)); var ph := [r.lod, r.lens.visible]; r.phone = false
+	for d: float in [40.0, 90.0, 170.0]: e.dist = d; _saber_you(en, e, d); _men_wait(r, _elder_eye(e)); scope.push_back(r.lod)
+	var aside := _elder_eye(e); aside.basis = aside.basis.rotated(Vector3.UP, 1.2); e.dist = 40.0; _saber_you(en, e, 40.0); _men_wait(r, aside); scope.push_back(r.lod); cam.fov = 74.0; ElderArt._k_frame = -1
+	r.phone = true; e.dist = 5.0; _saber_you(en, e, 5.0); _men_wait(r, _elder_eye(e)); var ph := [r.lod, r.lens.visible]; r.phone = false
 	check(ELDER + "drawn by distance: the finest mesh within 11 m, the middle one to 27 m, the plainest beyond, his glasses' lenses within 8 m; whom the sniper's scope is on by how near it brings him (at 40 m the finest), nobody else; on a phone never the finest, and no lenses",
 		lods == [[0, true, true], [0, true, false], [1, true, false], [2, true, false]] and scope == [0, 1, 2, 2] and ph == [1, false], [lods, scope, ph])
 	var sh := []
 	for d: float in [5.0, 40.0]:
-		e.dist = d
+		e.dist = d; _saber_you(en, e, d)
 		for i in 2: r.sync(1.0 / 60.0, _elder_eye(e))
 		en.cast_shadow(e, true); sh.push_back([r.stand.visible, r.stand.layers == 1 << (Gfx.STAND_IN - 1), r.stand.mesh == M[2], r.stand.material_override == r.mat, r.mi.get_layer_mask_value(MoonShadow.CASTER), r.lens.get_layer_mask_value(MoonShadow.CASTER)])
 	en.cast_shadow(e, false); sh.push_back([r.stand.visible, r.stand.layers])
@@ -17955,7 +17960,7 @@ func _elder_gone(gm: Game, en: Enemies) -> void:
 	gm.begin(1); var refs := en.list.filter(func(e): return e.el != null).map(func(e): return [weakref(e), weakref(e.el), weakref(e.el.mat)]); gm.begin(1)
 	for i in 3: await get_tree().process_frame
 	var left: int = refs.filter(func(q: Array) -> bool: return q.any(func(x: WeakRef) -> bool: return x.get_ref() != null)).size()
-	check(ELDER + "the stage begun again, the 24 of before are gone from memory, body and all", refs.size() == 24 and left == 0, [refs.size(), left])
+	check(ELDER + "the stage begun again, the 100 of before are gone from memory, body and all", refs.size() == 100 and left == 0, [refs.size(), left])
 
 # ---------------- the installer and the myzak ZIP on GitHub's releases (1.100.1) ----------------
 ## The owner's word after 1.100.0: the two files go to GitHub's releases in place of the repository. The menu's link and the pages at
@@ -19235,7 +19240,7 @@ func _law_near(gm: Game, pl: Player, en: Enemies, cam: Camera3D) -> void:
 		for r in [e.zb, e.art, e.el]:
 			if r != null: return r.lod
 		return 1 if e.is_far else 0
-	var kinds := {1: {"old man": func(e): return e.el != null, "any other": func(e): return e.el == null and e.far != null}, 2: {"zombie": func(e): return e.zb != null}, 4: {"drone": func(e): return e.art is DroneArt.Rig},
+	var kinds := {1: {"old man": func(e): return e.el != null}, 5: {"light-saber man": func(e): return e.kit == "saber2"}, 2: {"zombie": func(e): return e.zb != null}, 4: {"drone": func(e): return e.art is DroneArt.Rig},
 		3: {"rhino": func(e): return e.art is RhinoArt.Rig, "zebra": func(e): return e.art is ZebraArt.Rig, "another beast": func(e): return e.art == null and e.far != null}}
 	for st: int in kinds:
 		gm.begin(st); g.reset(["rifle"]); pl.invuln = 1e9; pl.pos = Vector3(0.0, 60.0, 0.0); pl.speed_xz = 0.0; cam.position = Vector3(0.0, 61.7, 0.0); var all := []; var names: Array = kinds[st].keys()
@@ -19254,7 +19259,7 @@ func _law_near(gm: Game, pl: Player, en: Enemies, cam: Camera3D) -> void:
 			var after: Array = hold.call(false, 0.8)
 			if after != bare: odd.push_back([names[k], "let go of", bare, after])
 	g.ads_held = false; gm.begin(1)
-	check("...whoever is in its glass is drawn as finely as if they stood where it brings them, 140 m off at ×60, whatever they are: stage 1's old man and any other of the gang, a zombie, a rhino, a zebra, another beast, a drone (their finest body, where the bare eye has their plainest or none at all); nobody beside it, and all as before once it is let go of",
+	check("...whoever is in its glass is drawn as finely as if they stood where it brings them, 140 m off at ×60, whatever they are: stage 1's old man, 1-2's light-saber man, a zombie, a rhino, a zebra, another beast, a drone (their finest body, where the bare eye has their plainest or none at all); nobody beside it, and all as before once it is let go of",
 		got.size() == 7 and odd.is_empty(), [got, odd])
 
 ## what is seen of it over the fight (FarScope.draw), the two buttons a finger turns it with, and the sounds it makes
@@ -19383,14 +19388,12 @@ func _law_screens(gm: Game) -> void:
 		bad.is_empty() and looks.size() == 17 * 7, [bad, looks.size()])
 	u.free(); await get_tree().process_frame
 
-# ---------------- (다음 버전): stage 1-2's light-saber men, one man with one blade or two, from the owner's pictures and films (SaberArt) ----------------
-const SABER := "stage 1-2's light-saber men ((다음 버전)): "
+# ---------------- (다음 버전): the light-saber man, from the owner's pictures and films (SaberArt): 1-2's fifteen with two blades, 1-1's boss with one, and the body of every man of 1-2 (ArmsArt: the other weapons) ----------------
+const SABER := "the light-saber man ((다음 버전)): "
 func _saber() -> void:
 	reset_test_state(); seed(2500); var S := _beast_set(); var en: Enemies = S.en; var gm: Game = S.gm; var pl: Player = S.pl
 	_saber_mesh(); _saber_moves()
-	var others := {}
-	for st: int in [1, 6, 2]: gm.begin(st); others[Store.STAGE_TAG[st]] = en.list.filter(func(e): return e.el is SaberArt.Rig).size()
-	gm.begin(5); _saber_who(en, others); _saber_told(); _saber_warm(S.fx, en)
+	_saber_who(gm, en); _saber_told(); _saber_warm(gm, S.fx, en)
 	# (from here one of him at a time, out in the open)
 	for e in en.list.duplicate(): en.list.erase(e); e.g.queue_free(); e.bar.queue_free()
 	pl.invuln = 1e9; _saber_same(en, S.fx); _saber_fight(S); _saber_steps(en); _saber_lit(en); _saber_struck(en); _saber_far(en, S.cam); _saber_dies(en, gm)
@@ -19398,11 +19401,11 @@ func _saber() -> void:
 
 ## one of him of its own, facing `yaw`, to be led about by hand; you stand `off` metres before him
 func _saber_new(en: Enemies, kit: String, at := Vector3(-6.0, 0, -6.0), yaw := 0.4) -> Enemies.Foe:
-	var e: Enemies.Foe = en.spawn("thug", at.x, at.z, {"yaw": yaw, "kit": kit}); e.pos = at; e.g.position = at; e.dist = 6.0; e.el.rng.seed = 7; _saber_you(en, e, 6.0); return e
+	var e: Enemies.Foe = en.spawn("thug", at.x, at.z, {"yaw": yaw, "kit": kit, "look": "saber"}); e.pos = at; e.g.position = at; e.dist = 5.0; e.awake = true; e.el.rng.seed = 7; _saber_you(en, e, 6.0); return e
 func _saber_you(en: Enemies, e: Enemies.Foe, off: float) -> void: en.player.pos = e.pos + Vector3(sin(e.yaw), 0, cos(e.yaw)) * off
 func _saber_run(en: Enemies, e: Enemies.Foe, v: float, way: float, sec: float, off := 6.0, each := Callable()) -> void:
 	for i in roundi(sec * 60.0):
-		e.pos += Vector3(sin(e.yaw + way), 0, cos(e.yaw + way)) * v / 60.0; en._animate(e, v, 1.0 / 60.0, e.state == "engage"); e.g.position = e.pos; _saber_you(en, e, off); e.el.sync(1.0 / 60.0, _elder_eye(e))
+		ManRig.tally(); e.pos += Vector3(sin(e.yaw + way), 0, cos(e.yaw + way)) * v / 60.0; en._animate(e, v, 1.0 / 60.0, e.state == "engage"); e.g.position = e.pos; _saber_you(en, e, off); e.el.sync(1.0 / 60.0, _elder_eye(e))
 		if each.is_valid(): each.call()
 ## the lowest and the highest of him as he is now (the third mesh, its corners moved by the bones as the shader does)
 func _saber_span(r) -> Vector2:
@@ -19423,11 +19426,17 @@ func _saber_odd(r) -> int:
 	return n
 ## his head's middle as it is now (his own space), and his joints in the world: what should go evenly
 func _saber_head(r) -> Vector3: return r.P[SaberArt.B_HEAD] + (r.G[SaberArt.B_HEAD] as Basis) * (Vector3(0.0, 1.70, 0.02) - (SaberArt.REST[SaberArt.B_HEAD] as Vector3))
+## where a point of one of his bones (p, as at rest) is drawn, his own space: from one pose to the next the shader takes him on (ManRig)
+func _men_shown(r, b: int, p: Vector3) -> Vector3:
+	var to: PackedVector4Array = r.mat.get_shader_parameter("bones"); var fro = r.mat.get_shader_parameter("was"); var k: float = r.mixed if fro != null else 1.0; var v := Vector4(p.x, p.y, p.z, 1.0); var o := Vector3.ZERO
+	for i in 3: o[i] = to[b * 3 + i].dot(v) if k >= 1.0 else lerpf(fro[b * 3 + i].dot(v), to[b * 3 + i].dot(v), k)
+	return o
 func _saber_joints(e: Enemies.Foe) -> Dictionary:
-	var r = e.el; var A := SaberArt; var W := Transform3D(Basis(Vector3.UP, e.yaw), e.pos); var now := {"head": W * _saber_head(r), "hips": W * (r.P[A.B_HIPS] as Vector3), "chest": W * (r.P[A.B_CHEST] as Vector3)}
+	var r = e.el; var A := SaberArt; var W := Transform3D(Basis(Vector3.UP, e.yaw), e.pos); var shown := func(b: int, p: Vector3) -> Vector3: return W * _men_shown(r, b, p)
+	var now := {"head": shown.call(A.B_HEAD, Vector3(0.0, 1.70, 0.02)), "hips": shown.call(A.B_HIPS, A.REST[A.B_HIPS]), "chest": shown.call(A.B_CHEST, A.REST[A.B_CHEST])}
 	for q: Array in [["hands", A.B_HANDL, A.B_HANDR], ["elbows", A.B_FAL, A.B_FAR], ["knees", A.B_SHL, A.B_SHR], ["feet", A.B_FTL, A.B_FTR]]:
-		for i in 2: now["%s %d" % [q[0], i]] = W * (r.P[q[1 + i]] as Vector3)
-	for i in r.hilts.size(): now["blades %d" % i] = r.hm[i][0]
+		for i in 2: now["%s %d" % [q[0], i]] = shown.call(q[1 + i], A.REST[q[1 + i]])
+	for i in r.hilts.size(): now["blades %d" % i] = W * ((r.hilts[i] as Node3D).transform * Vector3(0.0, A.MOUTH[1 if r.two else 0], 0.0))
 	return now
 
 ## the four meshes, the hilts and the two pictures (tools/saber makes them)
@@ -19470,52 +19479,79 @@ func _saber_moves() -> void:
 	check(SABER + "his moves are all there and whole: five cuts, each raised over half a second and more before it lands and gone through a third of one after it, a way to stand and a guard for one blade and for two, a jog and a run; and the 120 numbers his sleeves hang by, learnt from cloth",
 		bad.is_empty() and ends.size() == 5 and ends.values().all(func(q: Array) -> bool: return q[0] <= -0.55 and q[1] >= 0.3) and ["idle1", "guard1", "run1", "idle2", "guard2", "run2", "run", "jog"].all(func(k: String) -> bool: return t.has(k)) and SaberArt._hang.size() == 120, [bad.slice(0, 5), t.keys(), ends, SaberArt._hang.size()])
 
-func _saber_who(en: Enemies, others: Dictionary) -> void:
-	var one: Array = en.list.filter(func(e): return e.kit == "saber"); var two: Array = en.list.filter(func(e): return e.kit == "saber2"); var him: Array = one + two; var rest: Array = en.list.filter(func(e): return not him.has(e)); var odd := []; var like: Array = rest.filter(func(e): return e.kit == "dagger")
-	for e in him:
-		var r = e.el; var n := 2 if e.kit == "saber2" else 1
-		if not r is SaberArt.Rig or r.two != (n == 2) or r.hilts.size() != n or r.mi.get_parent() != e.g or r.mi.material_override != r.mat or r.mat.shader != SaberArt._shader("body") or not e.no_far or e.far != null: odd.push_back([e.sid, "his body"]); continue
-		if r.bmat.get_shader_parameter("hue") != SaberArt.HUE[n - 1] or r.mat.get_shader_parameter("light") != SaberArt.LIGHT[n - 1] or r.hilts.any(func(h: MeshInstance3D) -> bool: return h.mesh != SaberArt._hilts[n - 1][0] and h.mesh != SaberArt._hilts[n - 1][1]): odd.push_back([e.sid, "his blade"])
+## who he is: 1-2's hundred, each with the weapon he had, but the ten with one blade, who have two now; and 1-1's boss
+func _saber_who(gm: Game, en: Enemies) -> void:
+	var want := {"sniper": 5, "deagle": 9, "bomber": 10, "flame": 3, "rifle": 12, "dagger": 20, "saber2": 15, "nade": 10, "bat": 15}; var others := {}; var odd := []; var count := {}; var tall := {}
+	var same := func(e) -> Array: return [e.type, e.name, e.kit, e.max_hp, e.hp, e.R, e.H, e.scale, e.mass, e.foot, e.foot_r, e.muzzle, e.parts, e.dmg_mul, e.helmet, e.eye_h, e.T, e.K, en.stop_dist(e)]
+	for st: int in [1, 2, 6]: gm.begin(st); others[Store.STAGE_TAG[st]] = en.list.filter(func(e): return e.el is SaberArt.Rig).map(func(e): return [e.boss, e.kit, e.el is ArmsArt.Rig, e.el.two, e.el.bmat.get_shader_parameter("hue") == SaberArt.HUE[0]])
+	gm.begin(5); var men: Array = en.list.filter(func(e): return not e.boss); var B: Array = en.list.filter(func(e): return e.boss); var like := {}
+	for k: String in want: var p := en.spawn("thug", 0.0, 0.0, {"kit": k, "look": ""}); like[k] = same.call(p); _elder_off(en, p)
+	for e in men + B:
+		var r = e.el
+		if not e.boss: count[e.kit] = int(count.get(e.kit, 0)) + 1
+		if not r is SaberArt.Rig or e.look != "saber" or r.mi.get_parent() != e.g or r.mi.material_override != r.mat or r.mat.shader != SaberArt._shader("body") or not e.no_far or e.far != null: odd.push_back([e.sid, e.kit, "his body"]); continue
 		for piv: Node3D in [e.upper, e.leg_l, e.leg_r, e.arm_l, e.arm_r]:
-			if not piv.find_children("*", "MeshInstance3D", true, false).is_empty(): odd.push_back([e.sid, "some of the old body"]); break
-	for e in rest:
-		if e.el != null or e.upper.find_children("*", "MeshInstance3D", true, false).is_empty(): odd.push_back([e.sid, "another man"])
-	check(SABER + "in 1-2 the ten with one lightsaber (a red blade) and the five with two (blue ones) are him, whole, with nothing left of the men of boxes they were; the other 85 there are as they were, and he is in no other stage of the harbour or the city",
-		one.size() == 10 and two.size() == 5 and rest.size() == 85 and odd.is_empty() and others.size() == 3 and others.values().all(func(n: int) -> bool: return n == 0), [one.size(), two.size(), rest.size(), odd.slice(0, 5), others])
-	var same := func(e) -> String: return str([e.type, e.name, e.max_hp, e.hp, e.R, e.H, e.scale, e.mass, e.foot, e.foot_r, e.parts, e.dmg_mul, e.helmet, e.eye_h, en.stop_dist(e)])
-	check(SABER + "to the fight he is the man he was: his health, his size, his weight, how near he comes and the balls the bullets meet are those of the man with a knife beside him", same.call(one[0]) == same.call(like[0]) and same.call(two[0]) == same.call(like[0]), same.call(one[0]))
+			if not piv.find_children("*", "MeshInstance3D", true, false).is_empty(): odd.push_back([e.sid, e.kit, "some of the old body"]); break
+		if not e.boss and same.call(e) != like[e.kit]: odd.push_back([e.sid, e.kit, "his numbers"])
+		if e.kit == "saber2":
+			if r is ArmsArt.Rig or not r.two or r.hilts.size() != 2 or r.bmat.get_shader_parameter("hue") != SaberArt.HUE[1] or r.mat.get_shader_parameter("light") != SaberArt.LIGHT[1] or r.hilts.any(func(h: MeshInstance3D) -> bool: return h.mesh != SaberArt._hilts[1][0] and h.mesh != SaberArt._hilts[1][1]): odd.push_back([e.sid, e.kit, "his blades"])
+			continue
+		var H: Dictionary = ArmsArt.HOLD[e.kit]   # (his own weapon in his hand, and what he wears)
+		if not r is ArmsArt.Rig or r.kit != e.kit or r.hilts.map(func(h: MeshInstance3D) -> Mesh: return h.mesh) != ([] if H.of == "" else [ArmsArt.mesh(H.of)]) or r.worn.map(func(q: Array) -> Mesh: return (q[0] as MeshInstance3D).mesh) != H.get("on", []).map(func(q: Array) -> Mesh: return ArmsArt.mesh(q[0])): odd.push_back([e.sid, e.kit, "his weapon"])
+	var b = B[0]; tall = {"boss": snappedf(_saber_span(b.el).y * b.scale, 0.01), "a man": snappedf(_saber_span(men.filter(func(e): return e.kit == "rifle")[0].el).y, 0.01)}
+	check(SABER + "((다음 버전), the owner's \"1-2엔 한손광선검은 빼고 양손광선검으로 대체해. 그리고 적들다 모델링을 양손광선검든 남자로 바꾸고\") all 99 men of 1-2 are him, whole, with nothing left of the men of boxes they were; the ten with one light-saber have two as the five had, blue ones, and each of the others has his own weapon in his hands (rifle, long rifle, gold pistol, flamethrower with its tanks, bat, knife, grenades with their pouch) or on him (the vest)",
+		men.size() == 99 and count == want and odd.is_empty(), [men.size(), count, odd.slice(0, 6)])
+	check(SABER + "((다음 버전), the owner's \"보스도 크기와 무기는 그대로지만 모델은 양손광선검든 남자로해\") and so is its boss, 1.4 times as big and with the machine gun as before",
+		B.size() == 1 and [b.name, b.kit, b.scale, b.max_hp, b.dmg_mul] == ["무장 두목", "lmg", 1.4, 2600.0, 1.0] and b.el is ArmsArt.Rig and b.el.hilts[0].mesh == ArmsArt.mesh("lmg") and tall.boss > 2.35 and tall.boss < 2.75, [tall, b.name, b.kit, b.scale, b.max_hp, b.dmg_mul])
+	check(SABER + "to the fight each is the man he was: his health, his size, his weight, how near he comes, where his shots are reckoned from and the balls the bullets meet are those of the man of boxes with the same weapon; and he is nowhere else in the harbour or the city but as 1-1's boss, with one red blade",
+		odd.is_empty() and others == {"1": [], "2": [], "1-1": [[true, "saber", false, false, true]]}, [odd.slice(0, 4), others])
 
 func _saber_told() -> void:
-	var foes: Array = Codex.foes().filter(func(q): return q.has("arms") and str(q.arms).contains("광선검")).map(func(q): return [q.name, q.arms, q.dmg]); var dots := {}
+	var foes: Array = Codex.foes().filter(func(q): return q.has("arms") and str(q.arms).contains("광선검")).map(func(q): return [q.st, q.name, q.arms, q.dmg, q.trait]); var dots := {}
 	for q: Array in TacMap.KINDS[5]: dots[q[0]] = [q[2], Color(str(q[1]))]
-	var red: Color = dots.saber[1]; var blue: Color = dots.saber2[1]
-	check(SABER + "the codex, the tactical map, the stage's opening words and its note tell the colours of the blades you see: one red, two blue (on the map one is pink: red is the gunmen's there)",
-		foes.size() == 2 and foes[0].slice(0, 2) == ["광선검", "빨간 광선검"] and foes[1].slice(0, 2) == ["쌍광선검", "파란 광선검 두 자루"] and str(foes[0][2]).begins_with("베기 300") and str(foes[1][2]).begins_with("베기 300") and dots.saber[0] == "빨간 광선검" and dots.saber2[0] == "파란 쌍광선검" and red.r > red.b and blue.b > blue.r * 2.0
-		and str(Game.STAGES[5].intro).contains("빨간 광선검 10 · 쌍광선검 5") and str(Ui.NOTE[5]).contains("빨간 광선검 10 · 쌍광선검"), [foes, dots.saber, dots.saber2])
+	var blue: Color = dots.saber2[1]
+	check(SABER + "the codex, the tactical map, the stages' opening words and their notes tell of the men there are: 1-1's boss with one red blade, 2 m tall, 1-2's fifteen with two blue ones, nobody with one alone in 1-2",
+		foes == [[["1-1"], "헬멧 두목", "빨간 광선검 · 오토바이 헬멧", "베기 300 · 1.25초마다", "보스 · 키 2 m · 헬멧이 첫 헤드샷을 막음 · 보물상자"], [["1-2"], "쌍광선검", "파란 광선검 두 자루", "베기 300 · 양손 번갈아 0.62초마다", "15명"]] and dots.saber2[0] == "파란 쌍광선검" and not dots.has("saber") and blue.b > blue.r * 2.0
+		and str(Game.STAGES[5].intro).contains("쌍광선검 15") and str(Ui.NOTE[5]).contains("쌍광선검 15") and str(Game.STAGES[6].intro).ends_with("보스는 광선검") and str(Ui.NOTE[6]).ends_with("보스는 광선검") and not (str(Game.STAGES[5].intro) + str(Ui.NOTE[5])).contains("빨간"), [foes, dots.keys()])
+	# the first of each kind you meet: 1-1's boss is told of as a man with a light-saber once you know what a helmet does
+	var mn = load("res://scripts/main.gd"); var was: Dictionary = (Store.settings.get("seen", {}) as Dictionary).duplicate(); Store.settings.seen = {}; var f := Enemies.Foe.new(); f.type = "thug"; f.kit = "saber"; f.helmet = true; var p := Enemies.Foe.new(); p.type = "thug"; p.kit = "pistol"; p.helmet = true
+	var met := [mn.first_met_line(f, false), mn.first_met_line(f, false), mn.first_met_line(f, false), mn.first_met_line(p, false)]; Store.settings.seen = was
+	check(SABER + "met for the first time, 1-1's boss is told of by his helmet if you have seen none yet, and then by his light-saber; the men with him by their helmets alone",
+		met == ["처음 보는 적 · " + str(mn.FIRST_MET.helmet), "처음 보는 적 · " + str(mn.FIRST_MET.saber), "", ""], met)
 
-## what the stage draws unseen as it opens, so that nothing of him is made ready in the fight (Fx.unseen)
-func _saber_warm(fxn: Fx, en: Enemies) -> void:
-	var M := SaberArt.meshes(); var un: Array = fxn._unseen.get_children() if fxn._unseen != null else []; var r = en.list.filter(func(e): return e.kit == "saber2")[0].el; var bit := 1 << ((MoonShadow.CASTER if Gfx.fplus else Gfx.STAND_IN) - 1)
-	var lack := func(l: Array) -> Array:
-		var no := []; var has := func(m: Mesh, b: int) -> bool: return l.any(func(n: MeshInstance3D) -> bool: return n.mesh == m and (b == 0 or n.layers == b) and n.scale.x < 0.0011)
-		for k in 4:
-			if not has.call(M[k], r.mi.layers): no.push_back("mesh %d" % k)
-		if not has.call(M[3], bit): no.push_back("his shadow's")
-		for k in 2:
+## what the stages draw unseen as they open, so that nothing of him is made ready in the fight (Fx.unseen)
+func _saber_warm(gm: Game, fxn: Fx, en: Enemies) -> void:
+	var M := SaberArt.meshes(); var bit := 1 << ((MoonShadow.CASTER if Gfx.fplus else Gfx.STAND_IN) - 1); var no := {}; var few := {}
+	var lack := func(l: Array, r, k: int) -> Array:   # (k: whose hilts, the red one's 0, the blue ones' 1; -1: another weapon's man)
+		var out := []; var has := func(m: Mesh, b: int) -> bool: return l.any(func(n: MeshInstance3D) -> bool: return n.mesh == m and (b == 0 or n.layers == b) and n.scale.x < 0.0011)
+		for i in 4:
+			if not has.call(M[i], r.mi.layers): out.push_back("mesh %d" % i)
+		if not has.call(M[3], bit): out.push_back("his shadow's")
+		if k >= 0:
 			for j in 2:
-				if not has.call(SaberArt._hilts[k][j], 0): no.push_back("hilt %d %d" % [k, j])
-		for q: Array in [["blade", SaberArt._blade], ["fan", SaberArt._fan], ["pool", SaberArt._pool]]:
-			if not has.call(q[1], 0): no.push_back(q[0])
-		return no
-	r.phone = true; var few := SaberArt.warm(r); r.phone = false; var ph: Array = lack.call(few)
-	for m: MeshInstance3D in few: m.free()
-	check(SABER + "every mesh of his, his hilts, his blade, the light it leaves behind and the light on the ground are drawn once, unseen, as the stage opens; on a phone all but the finest mesh, the shadow's and the ground's light, which it never draws",
-		(lack.call(un) as Array).is_empty() and ph == ["mesh 0", "his shadow's", "hilt 0 0", "hilt 0 1", "pool"], [un.size(), lack.call(un), ph])
+				if not has.call(SaberArt._hilts[k][j], 0): out.push_back("hilt %d" % j)
+			for q: Array in [["blade", SaberArt._blade], ["fan", SaberArt._fan], ["pool", SaberArt._pool]]:
+				if not has.call(q[1], 0): out.push_back(q[0])
+		else:
+			for q: Array in r.things(0):
+				if not has.call(q[0], 0): out.push_back("his " + r.kit)
+		if r.hat != null and not has.call(ArmsArt.mesh("helmet"), 0): out.push_back("helmet")
+		return out
+	for st: int in [6, 5]:
+		gm.begin(st); var un: Array = fxn._unseen.get_children() if fxn._unseen != null else []; var seen := {}
+		for e in en.list:
+			if not e.el is SaberArt.Rig or seen.has(e.kit): continue
+			seen[e.kit] = true; var k: int = {"saber": 0, "saber2": 1}.get(e.kit, -1); no["%s %s" % [Store.STAGE_TAG[st], e.kit]] = lack.call(un, e.el, k)
+			if k < 0: continue
+			e.el.phone = true; var ph := SaberArt.warm(e.el); e.el.phone = false; few[e.kit] = lack.call(ph, e.el, k)
+			for m: MeshInstance3D in ph: m.free()
+	check(SABER + "every mesh of his, his hilts, his blade, the light it leaves behind and the light on the ground, the weapon each has instead and what he wears are drawn once, unseen, as 1-1 (its boss) and 1-2 (the ten kinds of men, the boss) open; on a phone all but the finest mesh, the shadow's and the ground's light, which it never draws",
+		no.size() == 11 and no.values().all(func(l: Array) -> bool: return l.is_empty()) and few == {"saber": ["mesh 0", "his shadow's", "pool"], "saber2": ["mesh 0", "his shadow's", "pool"]}, [no, few])
 
 func _saber_same(en: Enemies, fxn: Fx) -> void:
 	var made := []
 	for k: String in ["dagger", "saber", "saber2"]:
-		seed(77); var e: Enemies.Foe = en.spawn("thug", 3.0, -4.0, {"kit": k}); made.push_back([e.yaw, e.lod, e.los_t, e.fire_t, e.strafe, e.strafe_t, e.walk, randi()]); made.push_back(is_equal_approx(e.speed, maxf(e.speed, float(e.K.run) * 0.9))); _elder_off(en, e)
+		seed(77); var e: Enemies.Foe = en.spawn("thug", 3.0, -4.0, {"kit": k, "look": "" if k == "dagger" else "saber"}); made.push_back([e.yaw, e.lod, e.los_t, e.fire_t, e.strafe, e.strafe_t, e.walk, randi()]); made.push_back(is_equal_approx(e.speed, maxf(e.speed, float(e.K.run) * 0.9))); _elder_off(en, e)
 	var own := []
 	for k: String in ["saber", "saber2"]:   # (all he does: a run, a cut, two hits, a fall)
 		var e := _saber_new(en, k); var r = e.el; e.alert = true; e.state = "engage"; seed(4242); var r0 := randi(); seed(4242); _saber_run(en, e, 4.3, 0.0, 0.8, 3.0); e.swing_t = 0.28
@@ -19530,7 +19566,7 @@ func _saber_same(en: Enemies, fxn: Fx) -> void:
 func _saber_watch(S: Dictionary, kit: String, about: bool) -> Dictionary:
 	var en: Enemies = S.en; var pl: Player = S.pl; var cam: Camera3D = S.cam; var A := SaberArt; Store.save.items.helmet = 0; seed(31)
 	var e := _saber_new(en, kit, Vector3(0, 0, -5.6), 0.0); var r = e.el; pl.pos = Vector3(0, 0, 3.4); pl.invuln = 0.0; pl.hp = 1e6; en.alarm(e); e.lod = 0.0; cam.rotation = Vector3.ZERO
-	var m := {"starts": [], "blows": [], "jump": {}, "odd": 0, "head": 0.0, "grip": 0.0}; var was := []; var t := 0.0; var up := [0.0, 0.0]; var path := 0.0; var tip := Vector3.INF; var gone := []
+	var m := {"starts": [], "blows": [], "jump": {}, "off": {}, "odd": 0, "head": 0.0, "grip": 0.0}; var was := []; var t := 0.0; var up := [0.0, 0.0]; var path := 0.0; var tip := Vector3.INF; var gone := []
 	for i in 60 * 9:
 		if about: pl.pos += Vector3(sin(t * 1.3 + 1.0) * 2.2, 0.0, cos(t * 0.9) * 1.6) / 60.0
 		var eye := pl.pos + Vector3(0, Player.EYE, 0); cam.global_transform = Transform3D(Basis.looking_at(e.pos + Vector3(0, 1.4, 0) - eye), eye)
@@ -19545,7 +19581,7 @@ func _saber_watch(S: Dictionary, kit: String, about: bool) -> Dictionary:
 		if was.size() > 3: was.pop_front()
 		if i > 12:   # (each step of his against the one before it, cm: 0 as he goes evenly)
 			for n: String in was[2]:
-				var j: float = ((was[2][n] - was[1][n]) - (was[1][n] - was[0][n])).length() * 100.0; var k := n.get_slice(" ", 0); m.jump[k] = maxf(m.jump.get(k, 0.0), snappedf(j, 0.1))
+				var j: float = ((was[2][n] - was[1][n]) - (was[1][n] - was[0][n])).length() * 100.0; var k := n.get_slice(" ", 0); var into: Dictionary = m.jump if r.far < 5.0 else m.off; into[k] = maxf(into.get(k, 0.0), snappedf(j, 0.1))
 		m.odd += _saber_odd(r); var off := _saber_head(r).distance_to(Vector3(0, 1.72, 0.01)); gone.push_back(off); m.head = maxf(m.head, snappedf(off, 0.001))
 		if kit == "saber" and r.al > 0.98: m.grip = maxf(m.grip, (r.P[A.B_HANDL] + (r.G[A.B_HANDL] as Basis) * (A._hilt0[1].origin as Vector3)).distance_to(r.hx[0].origin + r.hx[0].basis.y * A.LOW))
 	gone.sort(); m.head_half = snappedf(gone[gone.size() / 2], 0.001); _elder_off(en, e); return m
@@ -19557,10 +19593,11 @@ func _saber_fight(S: Dictionary) -> void:
 		check(SABER + "in the game's own fight %s cuts as he did, 300 of your health every %.2f s; now each cut is up in time (raised a quarter of a second or more before it falls), and as you lose it the blade is on you, its tip come a metre and more" % [one, gap],
 			T.size() >= (6 if kit == "saber" else 11) and even and B.size() >= T.size() - 1 and B.all(func(q: Array) -> bool: return q[0] == 300.0 and absf(q[1]) < 0.035 and q[2] < 0.35 and q[3] > 1.0) and T.all(func(q: Array) -> bool: return q[1] >= 0.25), [T, B])
 		var w := _saber_watch(S, kit, true)
-		for q: Array in [["you stand still", m, {"head": 5.0, "hips": 5.0, "chest": 5.0, "hands": 9.0, "elbows": 8.0, "knees": 13.0, "feet": 13.0, "blades": 9.0}], ["you walk about before him", w, {"head": 7.0, "hips": 7.0, "chest": 7.0, "hands": 10.0, "elbows": 9.0, "knees": 24.0, "feet": 20.0, "blades": 11.0}]]:
-			var j: Dictionary = q[1].jump; var most: Dictionary = q[2]
-			check(SABER + "%s runs, stops, turns and cuts evenly while %s: from one frame to the next no part of him changes its step by more than %s cm (the man who fights starts and stops dead, 7 cm a frame), no bone of him is odd, his head stays by the ball that bullets meet" % [one, q[0], most],
-				most.keys().all(func(n: String) -> bool: return j[n] < most[n]) and q[1].odd == 0 and q[1].head < 0.30 and q[1].head_half < 0.17 and q[1].grip < 0.01, [j, q[1].head, q[1].head_half, q[1].grip])
+		var far_most := {"head": 9.0, "hips": 8.0, "chest": 8.0, "hands": 12.0, "elbows": 12.0, "knees": 16.0, "feet": 23.0, "blades": 12.0}
+		for q: Array in [["you stand still", m, {"head": 5.0, "hips": 5.0, "chest": 5.0, "hands": 9.0, "elbows": 8.0, "knees": 13.0, "feet": 13.0, "blades": 9.0}], ["you walk about before him", w, {"head": 7.0, "hips": 7.0, "chest": 7.0, "hands": 10.0, "elbows": 9.0, "knees": 15.0, "feet": 13.0, "blades": 11.0}]]:
+			var j: Dictionary = q[1].jump; var most: Dictionary = q[2]; var o: Dictionary = q[1].off
+			check(SABER + "%s runs, stops, turns and cuts evenly while %s: from one frame to the next no part of him changes its step by more than %s cm within 5 m of you, nor by more than %s farther off, where he is posed twenty times a second and taken on in between, and starts to run as dead as the man who fights does (7 cm a frame); no bone of him is odd, his head stays by the ball that bullets meet" % [one, q[0], most, far_most],
+				most.keys().all(func(n: String) -> bool: return j[n] < most[n] and o.get(n, 0.0) < far_most[n]) and q[1].odd == 0 and q[1].head < 0.30 and q[1].head_half < 0.17 and q[1].grip < 0.01, [j, o, q[1].head, q[1].head_half, q[1].grip])
 
 ## his feet: where they come down they stay, whichever way he goes, and the legs reach them
 func _saber_steps(en: Enemies) -> void:
@@ -19622,18 +19659,18 @@ func _saber_struck(en: Enemies) -> void:
 func _saber_far(en: Enemies, cam: Camera3D) -> void:
 	var M := SaberArt.meshes(); var e := _saber_new(en, "saber2"); var r = e.el; var lods := []; cam.make_current(); cam.fov = 74.0; ElderArt._k_frame = -1
 	for d: float in [4.0, 10.0, 25.0, 60.0]:
-		e.dist = d
-		for i in 6: r.sync(1.0 / 60.0, _elder_eye(e))
+		e.dist = d; _saber_you(en, e, d)
+		_men_wait(r, _elder_eye(e))
 		lods.push_back([r.lod, r.mi.mesh == M[r.lod], r.hilts.all(func(h: MeshInstance3D) -> bool: return h.mesh == SaberArt._hilts[1][0 if r.lod == 0 else 1]), r.pool.visible])
 	cam.fov = 16.0; ElderArt._k_frame = -1; var scope := []
-	for d: float in [20.0, 60.0, 120.0, 190.0]: e.dist = d; r.sync(1.0 / 60.0, _elder_eye(e)); scope.push_back(r.lod)
-	var aside := _elder_eye(e); aside.basis = aside.basis.rotated(Vector3.UP, 1.2); e.dist = 60.0; r.sync(1.0 / 60.0, aside); scope.push_back(r.lod); cam.fov = 74.0; ElderArt._k_frame = -1
-	r.phone = true; e.dist = 4.0; r.sync(1.0 / 60.0, _elder_eye(e)); var ph := [r.lod, r.pool.visible]; r.phone = false
+	for d: float in [20.0, 60.0, 120.0, 190.0]: e.dist = d; _saber_you(en, e, d); _men_wait(r, _elder_eye(e)); scope.push_back(r.lod)
+	var aside := _elder_eye(e); aside.basis = aside.basis.rotated(Vector3.UP, 1.2); e.dist = 60.0; _saber_you(en, e, 60.0); _men_wait(r, aside); scope.push_back(r.lod); cam.fov = 74.0; ElderArt._k_frame = -1
+	r.phone = true; e.dist = 4.0; _saber_you(en, e, 4.0); _men_wait(r, _elder_eye(e)); var ph := [r.lod, r.pool.visible]; r.phone = false
 	check(SABER + "he is drawn finely near you and plainly far off (within 5.5, 15, 34 m and beyond), finer again through a scope that is on him, never the finest on a phone",
 		lods == [[0, true, true, true], [1, true, true, true], [2, true, true, false], [3, true, true, false]] and scope == [0, 1, 2, 3, 3] and ph == [1, false], [lods, scope, ph])
 	var sh := []; var bit := MoonShadow.CASTER if Gfx.fplus else Gfx.STAND_IN
 	for d: float in [4.0, 40.0]:
-		e.dist = d
+		e.dist = d; _saber_you(en, e, d)
 		for i in 2: r.sync(1.0 / 60.0, _elder_eye(e))
 		en.cast_shadow(e, true); sh.push_back([r.stand.visible, r.stand.layers == 1 << (bit - 1), r.stand.mesh == M[3], r.stand.material_override == r.mat, ([r.mi, r.blade, r.fan, r.pool] + r.hilts).filter(func(n: MeshInstance3D) -> bool: return n.get_layer_mask_value(MoonShadow.CASTER)).size()])
 	en.cast_shadow(e, false); sh.push_back(r.stand.visible)
@@ -19664,4 +19701,185 @@ func _saber_gone(gm: Game, en: Enemies) -> void:
 	gm.begin(5); var refs := en.list.filter(func(e): return e.el != null).map(func(e): return [weakref(e), weakref(e.el), weakref(e.el.mat), weakref(e.el.fan)]); gm.begin(5)
 	for i in 3: await get_tree().process_frame
 	var left: int = refs.filter(func(q: Array) -> bool: return q.any(func(x: WeakRef) -> bool: return x.get_ref() != null)).size()
-	check(SABER + "the stage begun again, the 15 of before are gone from memory, body, blades and all", refs.size() == 15 and left == 0, [refs.size(), left])
+	check(SABER + "the stage begun again, the 100 of before are gone from memory, body, blades and all", refs.size() == 100 and left == 0, [refs.size(), left])
+
+
+# ---------------- (다음 버전): the yard's sculpted men: what they hold and wear (ArmsArt), their helmets, and how their poses are shared out (ManRig) ----------------
+const YARD := "the yard's sculpted men ((다음 버전)): "
+const ARMS := ["rifle", "sniper", "deagle", "lmg", "flame", "bat", "dagger", "nade", "bomber"]
+func _men() -> void:
+	reset_test_state(); seed(2600); var S := _beast_set(); var en: Enemies = S.en; S.cam.make_current()
+	_men_many(S); S.gm.begin(5)
+	for e in en.list.duplicate(): en.list.erase(e); e.g.queue_free(); e.bar.queue_free()   # (from here one of them at a time)
+	S.pl.invuln = 1e9; _men_hold(en); _men_fire(S); _men_fall(en); _men_hats(S); _beast_free(S)
+
+## the middle of a hand's fist (0 the right one, 1 the left), and how far that hand is bent from its forearm (degrees; the pose he is made in: straight)
+func _men_fist(r, h: int) -> Vector3:
+	var b: int = SaberArt.B_HANDR if h == 0 else SaberArt.B_HANDL; return (r.P[b] as Vector3) + (r.G[b] as Basis) * (SaberArt._hilt0[h].origin as Vector3)
+func _men_wrist(r, h: int) -> float:
+	var A := SaberArt; var fa: int = A.B_FAR if h == 0 else A.B_FAL; var ha: int = A.B_HANDR if h == 0 else A.B_HANDL; var lies: Vector3 = ((A.REST[ha] as Vector3) - (A.REST[fa] as Vector3)).normalized()
+	return rad_to_deg(lies.angle_to((r.G[fa] as Basis).transposed() * (r.G[ha] as Basis) * lies))
+
+## each weapon in his hands: waiting, on his guard, at a run
+func _men_hold(en: Enemies) -> void:
+	var said := {}; var odd := []
+	for k: String in ARMS:
+		var e := _saber_new(en, k); var r = e.el; var H: Dictionary = r.H; var l := []; e.los = true; e.fire_t = 9.0; e.swing_cd = 9.0
+		for st in 3:
+			e.alert = st > 0; e.state = "engage" if st == 1 else "move"; var m := {"grip": 0.0, "wrist": 0.0, "odd": 0, "low": 9.0, "aim": 0.0}; var n := [0]; _saber_run(en, e, 4.4 if st == 2 else 0.0, 0.0, 1.2, 9.0)
+			_saber_run(en, e, 4.4 if st == 2 else 0.0, 0.0, 0.8, 9.0, func() -> void:
+				if H.has("at"):   # (a gun: the right hand always on it, the left one too, but on a pistol only as he aims)
+					for h in 2:
+						if h == 0 or not H.get("one", false) or st == 1: m.grip = maxf(m.grip, _men_fist(r, h).distance_to(r.hx[0] * (H.at[h][0] as Vector3)))
+					if st == 1: m.aim = maxf(m.aim, rad_to_deg((-(r.hx[0] as Transform3D).basis.z).angle_to(r.mark - (r.hx[0] as Transform3D) * (H.mz as Vector3))))
+				elif H.of != "": m.grip = maxf(m.grip, _men_fist(r, 0).distance_to(r.hx[0].origin))
+				if k == "bat" and st == 1: m.grip = maxf(m.grip, _men_fist(r, 1).distance_to(r.hx[0].origin + r.hx[0].basis.y * SaberArt.LOW))
+				for h in 2: m.wrist = maxf(m.wrist, _men_wrist(r, h))
+				m.odd += _saber_odd(r); n[0] += 1
+				if n[0] % 8 == 0: m.low = minf(m.low, _saber_span(r).x))
+			l.push_back([snappedf(m.grip * 1000.0, 0.1), snappedf(m.aim, 0.1), roundi(m.wrist), snappedf(m.low * 100.0, 0.1)])
+			if m.grip > 0.012 or m.aim > 2.0 or m.wrist > 72.0 or m.odd > 0 or m.low < -0.03 or m.low > 0.02: odd.push_back([k, ["waiting", "on his guard", "running"][st], m])
+		said[k] = l; _elder_off(en, e)
+	check(YARD + "whatever he has, waiting, on his guard and running, his hands are closed on it where its grip and its fore end are (within 12 mm; on the gold pistol the left one only as he aims, on the bat too), no wrist is bent past 72 degrees, no bone of him is odd and his feet are on the ground; on his guard a gun points at you, within two degrees",
+		odd.is_empty(), [odd, said])
+
+## the game's own fight with each of them, frame by frame: his shots leave the gun in his hands, his blows land as the bat or the knife is on you, a grenade leaves the hand that throws it
+func _men_fire(S: Dictionary) -> void:
+	var en: Enemies = S.en; var pl: Player = S.pl; var pr: Proj = S.pr; var said := {}; var ok := {}; Store.save.items.helmet = 0
+	for k: String in ARMS:
+		var m := _men_bout(S, k, "saber"); var box := _men_bout(S, k, ""); var same: bool = m.fought == box.fought; m.fought = m.fought.size(); m.same = same; said[k] = m; var fine: bool = m.odd == 0 and same
+		match k:
+			"rifle", "deagle", "lmg": fine = fine and m.shots >= (2 if k == "deagle" else 3) and m.off < 0.05
+			"sniper": fine = fine and m.shots >= 1 and m.off < 0.05 and m.laser > 0.0 and m.laser < 0.05
+			"nade": fine = fine and m.shots >= 2 and m.off < 0.12 and m.hand and m.empty > 15 and m.back
+			"bat", "dagger": fine = fine and m.blows.size() >= 2 and m.blows.all(func(q: Array) -> bool: return q[0] == (150.0 if k == "bat" else 70.0) and q[1] < (0.35 if k == "bat" else 0.5))
+			"bomber": fine = fine and m.arms > 1.7
+		ok[k] = fine
+	check(YARD + "in the game's own fight every shot is seen to leave the muzzle of the gun in his hands (the long rifle's laser too); the bat is on you and the knife's point at your chest as you lose the 150 or the 70; a grenade is thrown out of his hand, a grenade like the one he held, and in a moment he has taken the next; the bomber's arms are up over his head as his vest counts down; and with each weapon the fight is the box man's own to the last digit, frame by frame: where he goes, every shot's start, way and hurt, all you lose",
+		ok.values().all(func(b: bool) -> bool: return b), [ok, said])
+	pr.clear(); pl.invuln = 1e9
+## he comes at you with this weapon and fights you for some seconds: what the fight does (fought: every frame's numbers), and what is seen of it
+func _men_bout(S: Dictionary, k: String, look: String) -> Dictionary:
+	var en: Enemies = S.en; var pl: Player = S.pl; var pr: Proj = S.pr; var cam: Camera3D = S.cam; var melee: bool = Enemies.KITS[k].get("melee", false); var known := {}; var t := 0.0
+	var m := {"fought": [], "shots": 0, "off": 0.0, "blows": [], "hand": false, "empty": 0, "back": false, "arms": 0.0, "laser": 0.0, "odd": 0}
+	seed(61); pr.clear(); var e: Enemies.Foe = en.spawn("thug", 0.0, -5.6, {"yaw": 0.0, "kit": k, "look": look}); var r = e.el; e.pos = Vector3(0, 0, -5.6); e.g.position = e.pos; e.dist = 9.0; seed(61)
+	pl.pos = Vector3(0, 0, -1.2 if melee else 3.4); pl.vel = Vector3.ZERO; pl.speed_xz = 0.0; pl.invuln = 0.0; pl.hp = 1e6; en.alarm(e); e.lod = 0.0; if r != null: r.rng.seed = 7
+	for i in 60 * (9 if k == "nade" else 5):
+		var eye := pl.pos + Vector3(0, Player.EYE, 0); cam.global_transform = Transform3D(Basis.looking_at(e.pos + Vector3(0, 1.4, 0) - eye), eye); var hp0: float = pl.hp; var at0: Vector3 = r.muzzle() if r != null and k != "bomber" else Vector3.ZERO; pl.pos = Vector3(0, 0, pl.pos.z)
+		en.update(1.0 / 60.0, t); t += 1.0 / 60.0; var row := [e.pos, e.yaw, e.state, e.swing_t, e.swing_cd, e.fuse, pl.hp, pr.list.size()]
+		for p: Dictionary in pr.list:
+			if known.has(p.m): continue
+			known[p.m] = true; m.shots += 1; m.off = maxf(m.off, (p.m as Node3D).position.distance_to(at0)); row.append_array([p.src, p.vel, p.get("dmg", 0.0)])
+			if k == "nade" and r != null: m.hand = (p.m as MeshInstance3D).mesh == ArmsArt.mesh("grenade")
+		m.fought.push_back(row)
+		if not e.alive: break
+		if r != null: _men_seen(m, S, e, k, at0, hp0 - pl.hp)
+		pr.update(1.0 / 60.0)
+	if e.alive: _elder_off(en, e)
+	en.clear(); return m
+func _men_seen(m: Dictionary, S: Dictionary, e: Enemies.Foe, k: String, at0: Vector3, lost: float) -> void:
+	var r = e.el; var pl: Player = S.pl; m.odd += _saber_odd(r)
+	if k == "sniper" and e.laser != null and e.laser.visible: m.laser = maxf(m.laser, (e.laser.global_transform * Vector3(0, 0, 0.5)).distance_to(at0))
+	if k in ["bat", "dagger"] and lost > 1.0:   # (how far what he holds is from the line down the middle of you as you lose your health)
+		var T: Transform3D = e.g.global_transform * (r.hx[0] as Transform3D); var q := Geometry3D.get_closest_points_between_segments(T.origin, T * (r.H.ends[1] as Vector3), pl.pos + Vector3(0, 0.8, 0), pl.pos + Vector3(0, 1.62, 0)); m.blows.push_back([lost, snappedf(q[0].distance_to(q[1]), 0.01)])
+	if k == "nade":
+		if not r.hilts[0].visible: m.empty += 1
+		elif m.shots > 0: m.back = true
+	if k == "bomber" and e.fuse > 0.0: m.arms = maxf(m.arms, minf((r.P[SaberArt.B_HANDL] as Vector3).y, (r.P[SaberArt.B_HANDR] as Vector3).y))
+
+## killed, each lets go of what he has: it drops, comes to rest on the ground on its side, not far from him
+func _men_fall(en: Enemies) -> void:
+	var said := []; var odd := []
+	for k: String in ARMS:
+		for way: float in [-1.0, 1.0]:
+			var e := _saber_new(en, k); var r = e.el; e.alert = true; e.state = "engage"; e.fire_t = 9.0; e.swing_cd = 99.0; _saber_run(en, e, 0.0, 0.0, 1.0, 9.0)
+			en.damage(e, 500.0, e.pos + Vector3(0, 1.0, 0), Basis(Vector3.UP, e.yaw) * Vector3(0, 0, way), false); var m := {"t": 0.0, "odd": 0, "low": 9.0}
+			while en.dying.has(e) and m.t < 5.0:
+				en.update_dying(1.0 / 60.0); m.t += 1.0 / 60.0
+				if m.t < 2.5: m.odd += _saber_odd(r)
+				if m.t < 2.5 and int(m.t * 60.0) % 6 == 0: m.low = minf(m.low, _saber_span(r).x)
+			var fine: bool = m.odd == 0 and m.low > -0.13 and m.t > 3.0 and m.t < 4.0
+			if r.H.of != "":
+				var T: Transform3D = r.hx[0]; var lo := 9.0; var fl: Vector3 = r.H.flat
+				for q: Vector3 in r.H.ends: lo = minf(lo, (T * q).y)
+				m.lies = [snappedf(lo, 0.001), snappedf(absf((T.basis * fl).y) if fl != Vector3.ZERO else absf(T.basis.y.y), 0.01), snappedf(Vector2(T.origin.x, T.origin.z).length(), 0.01)]
+				fine = fine and absf(lo - 0.022) < 0.012 and (m.lies[1] > 0.97 if fl != Vector3.ZERO else m.lies[1] < 0.2) and m.lies[2] < 3.0
+			for q: Array in r.worn: fine = fine and (q[0] as Node3D).position.distance_to((r.P[q[1]] as Vector3) - (r.G[q[1]] as Basis) * (SaberArt.REST[q[1]] as Vector3)) < 0.001   # (the vest, the pouch, the tanks: on him to the last)
+			said.push_back([k, way, m])
+			if not fine: odd.push_back([k, way, m])
+	check(YARD + "killed, forwards or backwards, each lets go of his weapon: it lies on the ground on its side by the time he does, within three metres of him; what he wears stays on him; no bone of him is odd, and he is gone as the others are", odd.is_empty(), odd if not odd.is_empty() else said.slice(0, 3))
+
+## stage 1-1's helmets: on his head, which is drawn in under it; the first shot to the head knocks it off
+func _men_hats(S: Dictionary) -> void:
+	var en: Enemies = S.en; var V: PackedVector3Array = ArmsArt.mesh("helmet").surface_get_arrays(0)[Mesh.ARRAY_VERTEX]; var said := []; var ok := true
+	var size := func(r, b: int) -> float: var R: PackedVector4Array = r.mat.get_shader_parameter("bones"); return Vector3(R[b * 3].x, R[b * 3 + 1].x, R[b * 3 + 2].x).length()
+	for q: Array in [["pistol", "elder", 1.0], ["saber", "saber", 1.11]]:
+		var e: Enemies.Foe = en.spawn("thug", -6.0, -6.0, {"yaw": 0.3, "kit": q[0], "look": q[1], "scale": q[2], "helmet": true, "hp": 1600}); var r = e.el; e.dist = 5.0; e.awake = true; e.alert = true; e.state = "move"; var hat: MeshInstance3D = r.hat; var skull: Array = r._skull(); var hb: int = skull[1][0]; var off := [0.0]
+		_elder_run(e, 3.0, 0.0, 1.5, func() -> void: off[0] = maxf(off[0], hat.position.distance_to(_men_shown(r, hb, skull[0]))))
+		var on := [e.helmet_node == hat, hat.get_parent() == e.g, hat.mesh == ArmsArt.mesh("helmet"), is_equal_approx(size.call(r, hb), ManRig.IN_HAT), (skull[2] as Array).all(func(b: int) -> bool: return size.call(r, b) < 0.01), q[1] != "elder" or not r.lens.visible]
+		var hp0: float = e.hp; var before := hat.global_transform; en.damage(e, 60.0, e.pos + Vector3(0, 1.7, 0), Basis(Vector3.UP, e.yaw) * Vector3(0, 0, -1), true)
+		var off_ := [e.hp == hp0, not e.helmet, e.helmet_node == null, r.hat == null, hat.get_parent() == en, hat.global_transform.origin.distance_to(before.origin) < 0.001, en.flying.size() == 1 and en.flying[0][0] == hat]; _elder_run(e, 0.0, 0.0, 0.1); off_.push_back(is_equal_approx(size.call(r, hb), 1.0)); off_.push_back(q[1] != "elder" or r.lens.visible)
+		en.damage(e, 60.0, e.pos + Vector3(0, 1.7, 0), Basis(Vector3.UP, e.yaw) * Vector3(0, 0, -1), true); off_.push_back(e.hp == hp0 - 60.0)
+		var lowest := func() -> float:
+			var y := INF
+			for i in range(0, V.size(), 3): y = minf(y, (hat.transform * V[i]).y)
+			return y
+		var way := []; var t := 0.0; var high := 0.0; var step := 0.0
+		while not en.flying.is_empty() and t < 6.0:
+			var p0 := hat.position; en.update_dying(1.0 / 60.0); t += 1.0 / 60.0
+			if en.flying.is_empty(): break
+			high = maxf(high, hat.position.y)
+			if absf(t - 3.2) < 0.009: step = hat.position.distance_to(p0) * 60.0
+			if absf(t - 1.0) < 0.009 or absf(t - 2.0) < 0.009 or absf(t - 3.2) < 0.009: way.push_back(snappedf(lowest.call(), 0.001))
+			if t > 3.95 and way.size() < 4: way.push_back(snappedf(hat.position.y, 0.01))
+		said.push_back([q[1], snappedf(off[0], 0.0001), on, off_, way, snappedf(high, 0.01), snappedf(step, 0.01), snappedf(t, 0.01)])
+		ok = ok and off[0] < 0.002 and not on.has(false) and not off_.has(false) and way.size() == 4 and absf(way[2]) < 0.03 and way[1] > -0.03 and way[3] < 0.12 and high > 1.9 and step < 0.6 and t > 3.9 and t < 4.1; _elder_off(en, e)
+	check(YARD + "stage 1-1's helmet sits on his head wherever that goes, his head drawn in under it, no hair, knot or glasses through the shell; the first shot to it hurts nothing but sends it off from where it sat, his head as it is again; it goes up, comes down, rolls and lies on the ground, on whichever side it has down, and sinks away after four seconds; the next shot to his head hurts",
+		ok, said)
+
+## a hundred of them at once: whose turn it is to be posed, and how evenly he goes in between
+func _men_many(S: Dictionary) -> void:
+	var en: Enemies = S.en; var gm: Game = S.gm; var pl: Player = S.pl; var cam: Camera3D = S.cam; var pr: Proj = S.pr; var said := {}; var ok := true; var F := 160
+	for st: int in [1, 5]:
+		seed(3); gm.begin(st); pl.invuln = 1e9; pl.pos = Vector3(0, 0, 6.0); pl.pos.y = Phys.ground_at(0.0, 3.0, 6.0, 0.3); Phys.update_flow(pl.pos.x, pl.pos.z); var i := 0; var W := {}; var by := {}
+		for e in en.list: var d := 1.2 + i * 0.12 if i < 12 else 27.0 * sqrt(i / 99.0) + 3.0; var a := i * 2.399963; e.pos = Vector3(pl.pos.x + cos(a) * d, 0, pl.pos.z + sin(a) * d); e.g.position = e.pos; en.alarm(e); i += 1
+		var m := {"most": 0, "sum": 0, "near": 0, "late": 0, "same": 0, "way": 0, "apart": []}
+		for f in F:
+			cam.fov = 74.0; cam.global_position = pl.pos + Vector3(0, Player.EYE, 0); cam.rotation = Vector3(0, f * 0.4 / 60.0, 0); pl.yaw = cam.rotation.y; en.update(1.0 / 60.0, f / 60.0); pl.hp = 1000.0; pr.clear(); var pic := en._picture()
+			if f > 40: m.most = maxi(m.most, ManRig.done); m.sum += ManRig.done
+			for e in en.list:
+				if not e.alive or not e.g.visible or not Enemies.in_picture(e, pic): W.erase(e); continue
+				var r = e.el; var B: PackedVector4Array = r.mat.get_shader_parameter("bones"); var A = r.mat.get_shader_parameter("was"); var k: float = r.mixed; var X: Transform3D = e.g.global_transform; var at := Vector3.ZERO
+				by[e] = by.get(e, 0) + 1 if e.awake and e.dist < ManRig.by * 0.9 * e.scale else 0
+				if by[e] > 45: m.near += 1; m.late += 0 if r.acc == 0.0 and k == 1.0 else 1   # (three quarters of a second beside you: up to the present by then)
+				if k < 1.0: m.way += 1; m.same += 1 if A == B else 0
+				for ax in 3:
+					var q: float = B[ax].dot(Vector4(0.0, 0.95, 0.0, 1.0))   # (his hips, as they are shown)
+					at[ax] = q if k >= 1.0 or A == null else lerpf(A[ax].dot(Vector4(0.0, 0.95, 0.0, 1.0)), q, k)
+				at = X * at; var h: Array = W.get(e, []); h.push_back(at)
+				if h.size() > 3: h.pop_front()
+				W[e] = h
+				if h.size() == 3 and f > 40 and r.band() > 0: m.apart.push_back((h[2] - h[1] - (h[1] - h[0])).length() * 100.0)
+		m.apart.sort(); var n: int = m.apart.size(); m.apart = [n, snappedf(m.apart[n / 2], 0.01), snappedf(m.apart[int(n * 0.99)], 0.1), snappedf(m.apart[-1], 0.1)]; m.sum = snappedf(m.sum / float(F - 41), 0.1); said[Store.STAGE_TAG[st]] = m
+		ok = ok and m.most <= ManRig.MOST * 2 and m.sum < ManRig.MOST * 1.2 and m.near > 200 and m.late == 0 and m.way > 2000 and m.same == 0 and m.apart[1] < 1.0 and m.apart[2] < 7.0
+	check(YARD + "a hundred of them round you, all awake: no more than about sixteen are posed anew in a frame (twice that at the very most), those beside you (within three metres, or the eight nearest of them) in every frame; the rest wait their turns, and between two poses the shader takes each on from the one to the other, so that he goes evenly (his hips' step changes by less than a centimetre from frame to frame, by less than seven in all but one frame of a hundred, which is what the fight's own start and stop make it)",
+		ok, said)
+	# one who has been running where you did not look: you turn to him, and he is running
+	var bad := []; var frames := 0; var leap := {"hand": 0.0, "foot": 0.0}
+	for q: Array in [[1, "pistol"], [5, "dagger"], [5, "rifle"]]:
+		gm.begin(q[0]); var e = en.list.filter(func(x): return x.kit == q[1] and not x.boss)[0]; var r = e.el; pl.invuln = 1e9
+		for x in en.list.duplicate():
+			if x != e: _elder_off(en, x)
+		for k in 4:
+			seed(k); r.rng.seed = k; e.pos = Vector3(0, 0, -11.0); e.yaw = 0.0; e.g.position = e.pos; e.g.rotation = Vector3.ZERO; e.state = "move"; e.alert = true; e.awake = true; pl.pos = Vector3(0, 0, 9); en.alarm(e); e.swing_cd = 9.0; Phys.update_flow(pl.pos.x, pl.pos.z)
+			cam.global_position = pl.pos + Vector3(0, Player.EYE, 0); cam.rotation = Vector3(0, PI, 0)
+			for i in 70 + k * 9: en.update(1.0 / 60.0, i / 60.0)
+			cam.rotation = Vector3.ZERO; var A = ElderArt if q[0] == 1 else SaberArt; var limbs := {"hand": A.B_HANDR, "foot": A.B_FTR}; var at := {}
+			for i in 10:
+				var p0: Vector3 = e.pos; en.update(1.0 / 60.0, 3.0 + i / 60.0); var v: float = (e.pos - p0).length() * 60.0; frames += 1
+				for n: String in limbs:
+					var p := _men_shown(r, limbs[n], A.REST[limbs[n]])
+					if i > 0: leap[n] = maxf(leap[n], snappedf(p.distance_to(at[n]), 0.001))
+					at[n] = p
+				if v > 2.0 and (not r.moving or r.run_k < 0.5): bad.push_back([q, k, i, snappedf(v, 0.1), r.moving, snappedf(r.run_k, 0.01)])
+	check(YARD + "one who has been running where you did not look is running as you turn to him, from the first frame on, and goes on from there: no hand or foot of his is seen to leap back to where it was when you last saw him", bad.is_empty() and frames == 120 and leap.hand < 0.12 and leap.foot < 0.2, [bad.slice(0, 6), leap]); pr.clear(); pl.invuln = 0.0

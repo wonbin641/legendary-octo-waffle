@@ -1,8 +1,8 @@
 class_name SaberArt
 extends SaberBones
-## Stage 1-2's light-saber men ((다음 버전), the owner's; their words are in the README; with three pictures of him, from the
-## front, behind and the side, and two films of him fighting): one man with a single red blade held in both hands (the kit
-## "saber"), and the same man with a blue one in each (the kit "saber2"). A light grey linen festival coat (a hanten) with black lettering
+## The light-saber man ((다음 버전), the owner's; their words are in the README; with three pictures of him, from the
+## front, behind and the side, and two films of him fighting): with a single red blade held in both hands he is 1-1's boss (the
+## kit "saber"), with a blue one in each hand fifteen of 1-2's men (the kit "saber2"). A light grey linen festival coat (a hanten) with black lettering
 ## and squares, a pink sash, light shorts, bare legs, white split-toed boots. His shape and what he wears are measured from the
 ## pictures; his face is a man's of our own (tools/saber makes the four meshes, the hilts and the two pictures in art/saber).
 ## One skinned mesh a man, by distance one of four; 60 bones posed here and given to the shader in a uniform (no Skeleton3D).
@@ -402,7 +402,7 @@ class Rig extends ManRig:
 
 	## how near he is seen, 0 (close) to 3: by his distance, and through a scope by how near that makes him look
 	func band() -> int:
-		var d: float = e.dist * nearer / float(e.scale)
+		var d: float = far_off() * nearer / float(e.scale)
 		for i in 3:
 			if d < BANDS[i]: return i
 		return 3
@@ -429,6 +429,7 @@ class Rig extends ManRig:
 		far = Vector2(you.pos.x - e.pos.x, you.pos.z - e.pos.z).length()   # (as the fight measures it: e.dist is looked at only now and then, too seldom to see you come)
 		nearer = ElderArt.lens_k(e.g)
 		if nearer < 1.0 and to.dot(-cam.basis.z) < 0.9 * to.length(): nearer = 1.0   # (only whom the scope is on)
+		if e.lens < 1.0: nearer = e.lens   # (in the elf's scope, as near as it brings him: Enemies.lensed, 1.101.0)
 		shade()
 		if not due(dt, seen): return
 		var real := acc; acc = 0.0; var st := minf(real, 0.1)
@@ -441,7 +442,7 @@ class Rig extends ManRig:
 		if hl != hlod:
 			hlod = hl
 			for h in hilts: h.mesh = SaberArt._hilts[1 if two else 0][hl]
-		var p: bool = lit > 0.02 and not phone and e.dist < 24.0
+		var p: bool = lit > 0.02 and not phone and _away() < 24.0
 		if pool.visible != p: pool.visible = p
 
 	func _springs(dt: float) -> void:
@@ -903,9 +904,9 @@ class Rig extends ManRig:
 	## he goes down (Enemies.update_dying, each frame): struck from the front his knees give and he goes over backwards; from
 	## behind, down on his knees and on to his face; his blades go out, their hilts slip from his hands. He lies there till he sinks
 	func fall(dt: float) -> void:
-		clock += dt; tick += 1; shade(); _mesh(); every = 0.0
+		clock += dt; tick += 1; shade(); _mesh(); lag = 0.0
 		if fell < 0.0:
-			fell = 0.0; way = e.fall_dir; p0 = P.duplicate(); g0.clear(); loose = false; cut[0].on = false; cut[1].on = false
+			_never_seen(); fell = 0.0; way = e.fall_dir; p0 = P.duplicate(); g0.clear(); loose = false; cut[0].on = false; cut[1].on = false
 			for b in NB: g0.push_back(G[b].get_rotation_quaternion())
 			over = clampf(struck.x * 1.2, -1.0, 1.0) * 0.5 + rng.randf_range(-0.3, 0.3)
 		if fell > 2.0: return
@@ -917,7 +918,7 @@ class Rig extends ManRig:
 		var bk := way < 0.0; var T := 0.62 if bk else 0.74; var u := clampf(t / T, 0.0, 1.0); var dn := u * u * (1.6 - 0.6 * u); var end := clampf((t - T) / 0.3, 0.0, 1.0); var jar := 0.035 * sin(PI * end) * (1.0 - end)
 		if u >= 1.0 and not thud:
 			thud = true
-			if fx != null and e.dist < 40.0:
+			if fx != null and _away() < 40.0:
 				for j in (3 if phone else 8): fx.dust(_world(Vector3(rng.randf_range(-0.4, 0.4), 0.05, way * rng.randf_range(0.0, 1.1))), Vector3(rng.randf_range(-0.9, 0.9), rng.randf_range(0.15, 0.6), rng.randf_range(-0.9, 0.9)), rng.randf_range(0.5, 0.9), 0.15, rng.randf_range(0.4, 0.7), Color(0.74, 0.77, 0.82, 0.22), rng.randf() * TAU)
 		var h0 := p0[B_HIPS]; var kn := smoothstep(0.0, 0.42, t); var hp: Vector3; var lean := 0.0
 		if bk: hp = Vector3(h0.x + over * 0.10 * dn, lerpf(h0.y, 0.150, dn) + jar, h0.z - 0.50 * smoothstep(0.0, 1.0, u)); lean = -1.50 * smoothstep(0.10, 1.0, u)

@@ -105,11 +105,11 @@ static func foes() -> Array:
 	var demon := func(t: String, o: Dictionary) -> Dictionary:
 		var e := {"st": ["6-B"], "name": FK[t].name, "hp": n(FK[t].hp), "speed": ms(FK[t].speed), "pay": FK[t].money}; e.merge(o, true); return e
 	return [
-		# stage 1 and 1-1: men with pistols
+		# stage 1 and 1-1: men with pistols; 1-1's boss has a light-saber ((다음 버전), the owner's)
 		{"st": ["1"], "name": T.name, "hp": n(T.hp), "speed": thug, "arms": "권총", "dmg": "한 발 9 · 1~3발씩 끊어 쏨", "trait": "부두 곳곳에 미리 자리 잡고 있음 · 보거나 총소리를 들으면 공격", "skill": "없음", "pay": 1000},
 		{"st": ["1"], "boss": 1, "name": B1.name, "hp": n(B1.hp), "speed": slow, "arms": "권총", "dmg": "한 발 " + n(9 * float(B1.dmgMul)) + " · 4발 연사, 쉬는 시간이 짧음", "trait": "보스 · 크고 단단함 · 처치하면 보물상자 (총을 영구 소유)", "skill": "4연발 사격", "pay": 20000},
 		{"st": ["1-1"], "name": "헬멧 " + str(T.name), "hp": n(T.hp), "speed": thug, "arms": "권총 · 오토바이 헬멧", "dmg": "한 발 9 · 1~3발씩", "trait": "검은 풀페이스 헬멧이 첫 헤드샷을 한 번 막고 벗겨짐", "skill": "없음", "pay": 1000},
-		{"st": ["1-1"], "boss": 1, "name": Game.BOSS[6].name, "hp": n(Game.BOSS[6].hp), "speed": slow, "arms": "권총 · 오토바이 헬멧", "dmg": "한 발 " + n(9 * float(Game.BOSS[6].dmgMul)) + " · 4발 연사", "trait": "보스 · 헬멧이 첫 헤드샷을 막음 · 보물상자", "skill": "4연발 사격", "pay": 20000},
+		{"st": ["1-1"], "boss": 1, "name": Game.BOSS[6].name, "hp": n(Game.BOSS[6].hp), "speed": "달리기 " + ms(K.saber.run), "arms": "빨간 광선검 · 오토바이 헬멧", "dmg": "베기 " + n(300 * float(Game.BOSS[6].dmgMul)) + " · 1.25초마다", "trait": "보스 · 키 2 m · 헬멧이 첫 헤드샷을 막음 · 보물상자", "skill": "없음", "pay": 20000},
 		# stage 1-2: ten kits and the machine-gun boss
 		{"st": ["1-2"], "name": "저격수", "hp": n(T.hp), "speed": "제자리 (컨테이너 위)", "arms": "저격총", "dmg": "한 발 140 · 머리를 노림", "trait": "가운데 높은 컨테이너 위에 5명", "skill": "빨간 레이저로 1.3초 조준한 뒤 사격", "pay": 1000},
 		{"st": ["1-2"], "name": "황금 " + str(K.deagle.name), "hp": n(T.hp), "speed": thug, "arms": "황금 데저트 이글", "dmg": "한 발 45 · 정확함", "trait": "9명 · 한 발씩 묵직하게", "skill": "없음", "pay": 1000},
@@ -117,8 +117,7 @@ static func foes() -> Array:
 		{"st": ["1-2"], "name": K.flame.name, "hp": n(T.hp), "speed": thug, "arms": "화염방사기", "dmg": "초당 75 (9.5 m 원뿔) · 방탄조끼로 못 막음", "trait": "3명", "skill": "1.6~2.4초씩 불을 뿜음", "pay": 1000},
 		{"st": ["1-2"], "name": K.rifle.name, "hp": n(T.hp), "speed": thug, "arms": "돌격소총", "dmg": "한 발 11 · 3~5발 점사", "trait": "12명 · 8~22 m 거리를 유지", "skill": "없음", "pay": 1000},
 		{"st": ["1-2"], "name": K.dagger.name, "hp": n(T.hp), "speed": "달리기 " + ms(K.dagger.run), "arms": "단검", "dmg": "찌르기 70 · 초당 약 2번", "trait": "20명 · 곧장 달려듦", "skill": "없음", "pay": 1000},
-		{"st": ["1-2"], "name": K.saber.name, "hp": n(T.hp), "speed": "달리기 " + ms(K.saber.run), "arms": "빨간 광선검", "dmg": "베기 300 · 1.25초마다", "trait": "10명", "skill": "없음", "pay": 1000},
-		{"st": ["1-2"], "name": K.saber2.name, "hp": n(T.hp), "speed": "달리기 " + ms(K.saber2.run), "arms": "파란 광선검 두 자루", "dmg": "베기 300 · 양손 번갈아 0.62초마다", "trait": "5명", "skill": "없음", "pay": 1000},
+		{"st": ["1-2"], "name": K.saber2.name, "hp": n(T.hp), "speed": "달리기 " + ms(K.saber2.run), "arms": "파란 광선검 두 자루", "dmg": "베기 300 · 양손 번갈아 0.62초마다", "trait": "15명", "skill": "없음", "pay": 1000},
 		{"st": ["1-2"], "name": str(K.nade.name) + "병", "hp": n(T.hp), "speed": thug, "arms": "수류탄", "dmg": "폭발 100 (반경 5.5 m)", "trait": "10명 · 9~20 m 거리를 유지", "skill": "삑삑 소리가 나는 수류탄을 2.4~3.6초마다 던짐", "pay": 1000},
 		{"st": ["1-2"], "name": K.bat.name, "hp": n(T.hp), "speed": "달리기 " + ms(K.bat.run), "arms": "알루미늄 방망이", "dmg": "머리 높이 휘두르기 150 + 밀쳐냄", "trait": "15명", "skill": "없음", "pay": 1000},
 		{"st": ["1-2"], "boss": 1, "name": B5.name, "hp": n(B5.hp), "speed": slow, "arms": "기관총", "dmg": "한 발 10 · 12~18발 연사", "trait": "보스 · 처치하면 보물상자", "skill": "긴 연사", "pay": 20000},
