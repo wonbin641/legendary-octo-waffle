@@ -16,7 +16,7 @@
 - 세션 B가 넘긴 인계 요약은 `godot/HANDOFF.md`(1.92.0, 12월 22일, 주인의 말 B-88)입니다. 스테이지 5 방들, 음악·효과음을 만드는 길, 시험과 내놓기, 남은 일이 기계용 형식으로 있습니다. 스테이지 다듬기나 BGM 작업 전에 읽고, 코드와 다르면 코드를 믿고 그 파일을 고칩니다.
 - 계정 서버는 `server/`(Cloudflare Workers + D1). 비밀값과 서명 키는 저장소에 없고 환경 변수로만 건넵니다.
 
-## 용어 (이 판의 주인이 정함, 1.68.0; 1.70.0과 1.76.0과 1.80.0과 1.86.0과 1.91.0과 1.93.0과 1.95.0과 1.101.0과 1.102.0에 더함)
+## 용어 (이 판의 주인이 정함, 1.68.0; 1.70.0과 1.76.0과 1.80.0과 1.86.0과 1.91.0과 1.93.0과 1.95.0과 1.101.0과 1.102.0과 (다음 버전)에 더함)
 
 - **이지 버전**(이지모드): 안드로이드 앱에 있던 **자동 사격**과 **좀비 시체 자동 사격**을 켠 판. 하드모드는 둘 다 끈 판입니다. 휴대폰·PC·웹 어디서든 고를 수 있습니다.
   - 웹판·윈도우판(안드로이드 앱과 태블릿이 아닌 곳): 이지모드의 자동 사격은 끌 수 없고 좀비 시체 자동 사격은 끌 수 있습니다. 하드모드에서는 둘 다 절대 쓸 수 없습니다(1.70.0).
@@ -43,6 +43,8 @@
   - 드워프의 보상(1.102.0, C-ㄷ-4): 주인의 말 "드워프 보상은 액티브 스킬은 지금 드워프의 궁극기와 같아. 포탑을 건설하고, 드워프에게 망치도 주고 망치로 포탑을 때리면 포탑체력이 회복돼. 패시브는 5초간 안맞으면 방어막 200이 생성돼. 그리고 상태이상을 안당해. 기절, 화상, 출혈 등등. 포탑은 첨부파일을 참고해서 만들어. 이 포탑은 거대포탑이고 사람키의 3배이다." 액티브 스킬 **거대 룬 포탑**(스테이지 1~5에서 X; 게이지와 수치는 스테이지 6의 드워프 비기 그대로), 포탑 앞에서 V가 되는 **룬 망치**(한 번에 포탑 체력 15%), 패시브 **룬 갑주**(5초 동안 안 맞으면 방어막 200, 상태 이상 면역)입니다. 스테이지 6의 드워프도 같은 포탑(높이 5.4 m)과 망치를 씁니다.
   - 오크와 악마의 보상은 아직 정해지지 않았습니다. 주인이 정하면 `godot/scripts/law.gd`의 `REWARD`에 적습니다(먼저 깬 사람은 그날 받음).
   - 저장의 `law`이고 모드마다 따로입니다. 자세한 것은 `godot/README.md`의 "스테이지 6의 법칙".
+- **작아지는 약**과 **돌아오는 약** (이 판의 주인이 정함, (다음 버전), C-ㄹ-11): 주인의 말 "5-2를 클리어한후 욕실 벽면의 거대한 문이 열리면서 거인의 약 보관소가 드러나는데 거인은 사실 작아지는 약을 먹고 그 장난감집같은 곳에서 지내고 놀기도 했던 것이였다. 그 보관소를 발견해서 주인공은 이제 아이템을 사용하면 키가 10분의1로 작아지고 돌아오는 약을 사용하면 다시 돌아온다. 대신 변신하는 시간5초가 걸리고 체력은 변하지 않는다. 피격판정만 작아질 뿐이다."
+  - 5-2를 깨면(모드마다 따로) 스테이지 1~5에서 B 키로 마십니다. 한 번 변신하는 데 5초이고, 맞는 몸과 눈높이만 10분의 1이 되며 체력·속도·점프·총은 그대로입니다. 저장에 새 칸은 없습니다(`cleared`에 5-2가 있으면 가진 것). 자세한 것은 `godot/README.md`의 "작아지는 약과 돌아오는 약".
 
 ## 건드리지 않는 것
 
@@ -119,6 +121,8 @@
     - 스테이지 5-2 욕실(1.92.0까지 5-3; 5-2였던 마당은 1.92.0에 지움): `run.tscn -- --only=bath`, `fight.tscn -- --one="fight 19"`, `aim.tscn -- --only=toy`와 `--only=fplus`(둘 다 욕실의 눈부심; 1.89.0). 욕실의 모양을 바꾸면 빛을 다시 굽습니다(`room_light_bake.tscn -- --bathroom`; 색만 바꾸면 굽지 않아도 됨). 상자나 높이를 바꾸면 거인이 걷는 길도 바뀌니 `--only=gfight`도((다음 버전)). 작전 판의 칸을 바꾸면 `--only=bath,kitchen`(다섯 줄의 판을 다섯 크기로 봄).
     - 스테이지 5-2의 보스 "전격의 거인"과 그 컷씬(1.102.0; 모델·몸짓·두 무대·소리·대사, `scripts/giant/`, `cutscene.gd`의 `start_giant`): `run.tscn -- --only=giant`, `fight.tscn -- --one="giant"`(메인메뉴에서 출동해 컷씬을 보고 건너뛰기). 대사를 바꾸면 `--only=font`도, 소리를 바꾸면 `node godot/tests/web_sound.js`도. 스테이지 5의 방(`toyroom.gd`, `roomart.gd`)의 모양을 바꾸면 컷씬의 방도 바뀌니 `--only=giant`도 돌립니다. 모양이나 칠을 바꾸면 `tools/giant/build.sh`로(주인의 그림 넷이 있어야 함, `tools/giant/README.md`), 소리는 `python3 tools/make_giant_sounds.py`로 다시 만듭니다.
     - 스테이지 5-2의 보스전((다음 버전); 여섯 체력, X자 막기, 사라지는 팔다리, 전격전, 감전과 목욕 스펀지, 부위 체력 화면, 곡: `scripts/giant/`의 `giant_boss.gd`·`giant_mind.gd`·`giant_blows.gd`·`giant_storm.gd`·`giant_way.gd`·`giant_dry.gd`·`giant_bar.gd`·`giant_says.gd`·`giant_song.gd`): `run.tscn -- --only=gfight`(1분 30초쯤; 일부만 `--part=waits,six,…`), `fight.tscn -- --one="fight 19"`. 그의 수치를 바꾸면 균형 봇 셋 `giant_bots.tscn`(2분쯤)도. 자세나 팔다리를 지우는 것(`giant_pose.gd`, `giant_art.gd`)을 바꾸면 `--only=giant,gfight`. 소리는 `python3 tools/make_giant_fight_sounds.py`, 곡은 `python3 tools/make_giant_song.py`로 다시 만들고 `node godot/tests/web_sound.js`도 돌립니다. 보스의 종류 이름은 `blitz`입니다(`giant`는 2-2의 시체 거인).
+    - 스테이지 5-2를 깬 뒤의 컷씬과 거인의 약 보관소((다음 버전); 문·보관소·장난감 집·두 약을 마시는 거인: `scripts/giant/`의 `giant_secret.gd`·`giant_door.gd`·`giant_vault.gd`·`giant_den.gd`, `cutscene.gd`의 `start_secret`): `run.tscn -- --only=secret`(10초쯤), `fight.tscn -- --one="secret"`(거인을 쓰러뜨리고 상자를 열어 보고 건너뛰기). 자막을 바꾸면 `--only=font`도, 소리는 `python3 tools/make_secret_sounds.py`로 다시 만들고 `node godot/tests/web_sound.js`도. 욕실의 남쪽 벽이나 문(`bath_art.gd`)을 바꾸면 `--only=bath,secret`.
+    - 작아지는 약과 돌아오는 약((다음 버전); `potion.gd`, 모습 `potion_art.gd`·`potion_fx.gd`, 몸의 크기 `Player.size`·`HEIGHT`·`EYE`·`R`·`_walk`·`room`): `run.tscn -- --only=potion`(20초쯤), `fight.tscn -- --one="potion"`, `touch.tscn -- --only=potion`. 주인공의 몸 크기나 눈높이를 쓰는 코드를 바꾸면(이동, 맞는 자리, 카메라의 앞면) 이것도 돌립니다: 몸 크기는 `Player.HEIGHT`·`EYE`·`R`를 묻고, 1.7이나 0.36을 적어 넣지 않습니다. 소리는 `python3 tools/make_potion_sounds.py`, 연기의 그림은 `python3 tools/potion/smoke.py`로 다시 만듭니다.
     - 스테이지 5-3 거실(1.92.0까지 5-4): `run.tscn -- --only=living`(곳·적·화면·음악 모두; 화면만 `--only=lscreens`, 음악만 `--only=lmusic`, 적만 `--only=lfoes`), `fight.tscn -- --one="fight 20"`, 균형 봇 셋 `living_bots.tscn`(3분쯤; 적의 수치·배치를 바꾸면), `aim.tscn -- --only=toy`와 `--only=fplus`(둘 다 거실의 눈부심; 1.90.0). 거실의 모양을 바꾸면 빛을 다시 굽습니다(`room_light_bake.tscn -- --living`; 색만 바꾸면 굽지 않아도 됨). 음악을 바꾸면 `python3 tools/check_living_music.py`와 `node godot/tests/web_sound.js`.
     - 스테이지 2의 음악(1.94.0): `run.tscn -- --only=zmusic`, `fight.tscn -- --one="fight 2"`, `node godot/tests/web_sound.js`. 음악을 다시 만들면 `python3 tools/check_village_music.py`도.
     - 스테이지 3·3-1·3-2의 음악(1.96.0): `run.tscn -- --only=smusic`, `fight.tscn`의 `-- --one="fight 3"`·`"fight 7"`·`"fight 8"`, `node godot/tests/web_sound.js`. 음악을 다시 만들면 `python3 tools/check_savanna_music.py`도. 여러 음악이 함께 쓰는 것(`music.gd`의 `_begin`, 웹의 준비와 놓아주기)을 바꾸면 `--only=smusic,zmusic,lmusic`(1.96.0).
