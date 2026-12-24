@@ -422,7 +422,7 @@ func tick(dt: float) -> void:
 		var Rk: Dictionary = rockets[i]; Rk.life -= dt
 		var p: Vector3 = Rk.p; var d := target - p; var dl := maxf(d.length(), 0.001); d /= dl
 		Rk.see_t -= dt
-		if Rk.see_t <= 0.0: Rk.see_t = 0.15; Rk.sees = Phys.line_of_sight(p, target)
+		if Rk.see_t <= 0.0: Rk.see_t = 0.15; Rk.sees = not en.unseen() and Phys.line_of_sight(p, target)   # (바람걸음: nothing to follow, it flies straight on)
 		var v: Vector3 = Rk.v; var sp := v.length(); var vn := v / sp
 		if Rk.sees: vn = vn.lerp(d, minf(1.0, 1.5 * dt)).normalized()
 		Rk.v = vn * sp; var step := sp * dt; var hit := Phys.raycast_static(p, vn, step); var go := Phys.rh_t if hit else step

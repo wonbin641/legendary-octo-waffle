@@ -44,7 +44,7 @@ func reset() -> void:
 	feed.clear(); pops.clear(); hit_t = 0.0; hurt_t = 0.0; hint_t = 0.0; banner_t = 0.0; banner_a = 0.0; ghost = 1.0; toy.reset(); heal_t = 0.0; _hp_f = 1.0
 	banner_quit = false; banner_out = 0.35; seg_n = 0; seg_t = 0.0
 	for A in arcs: A[0] = 0.0
-	slip_t = 0.0; resist_t = 0.0; ward_hit_t = 0.0; ward_up_t = 0.0
+	slip_t = 0.0; resist_t = 0.0; ward_hit_t = 0.0; ward_up_t = 0.0; veil_a = 0.0; heart_a = 0.0; sip = 0.0
 
 # ---------------- what the game tells it ----------------
 func hurt(dmg: float, from) -> void:
@@ -76,7 +76,11 @@ func resist(what: String) -> bool:
 	var loud := resist_t <= 0.0 or resist_word != what; resist_t = RESIST; resist_word = what; return loud
 func _resisted(ci, c: Vector2, toy_on: bool) -> void:
 	if resist_t <= 0.0: return
-	var word := resist_word + " 면역"; var y := c.y + 99.0; var x: float = c.x + (_w(m.f_bold, word, 14) * 0.5 + 10.0 if m.v3.up_now else 0.0)
+	var word := resist_word + " 면역"; var y := c.y + 99.0; var half := _w(m.f_bold, word, 15) * 0.5; var x: float = c.x + (half + 10.0 if m.v3.up_now else 0.0)
+	if m.v3.up_now and m.look_mode == "touch":   # (and on a low phone back from the buttons that stand there)
+		for b: Array in m._touch_buttons().values():
+			var at: Vector2 = b[0]; var r := float(b[1])
+			if at.x > c.x and at.y - r < y + 20.0 and at.y + r > y: x = minf(x, at.x - r - 4.0 - half)
 	if toy_on: toy.words(ci, word, x, y, 15)
 	else: _t(ci, m.f_bold, word, x, y, 14, Color(WARD, clampf(resist_t / 0.3, 0.0, 1.0)), "center")
 
@@ -104,6 +108,35 @@ func _warded(ci, c: Vector2, pl: Player) -> void:
 	if d.length() < 0.2: return
 	var a := clampf(ward_hit_t / SLIP * 1.7, 0.0, 1.0); var rot := atan2(d.x * cos(pl.yaw) - d.y * sin(pl.yaw), -d.x * sin(pl.yaw) - d.y * cos(pl.yaw)); var w := 0.8 if ward_broke else 0.55
 	for q: Array in [[9.0 if ward_broke else 6.0, 0.28], [3.0, 0.95]]: ci.draw_arc(c, 68.0, -PI * 0.5 - w + rot, -PI * 0.5 + w + rot, 22, Color(WARD, a * float(q[1])), float(q[0]))
+
+## 바람걸음 and 전쟁의 포효 while they are on ((다음 버전), WindWalk, WarCry): the edges of the view cool and pale, or warm with embers,
+## coming and going once a second in their last three; and how long they have yet, by the crosshair (_status; a touch screen's
+## buttons say it themselves, Main._skill_face)
+const WIND := Color("7be3cf"); const CRY := Color("a8d06a"); const SKILL_LAST := 3.0
+var veil_a := 0.0; var heart_a := 0.0; var _lined := false   # (the line by the crosshair is theirs now: their chips need not say it again)
+func _skill(k: String): return m.enemies.get(k) if (m != null and m.get("enemies") != null) else null   # (null: not yours, or no fight)
+func _edge(w) -> float:
+	if w == null or not w.on: return 0.0
+	return 1.0 if w.left > SKILL_LAST or calm() else 0.6 + 0.4 * cos((SKILL_LAST - w.left) * TAU)
+func _skill_line() -> String:
+	var say := []; var w: WindWalk = _skill("wind"); var y: WarCry = _skill("cry")
+	if w != null and w.on: say.push_back("바람걸음 %d초" % ceili(w.left))
+	if y != null and y.on: say.push_back("전쟁의 포효 %d초" % ceili(y.left))
+	return " · ".join(say)
+## the key of it for its chip (" · Q"), nothing while the pad has no button free for it
+func _skill_key(k: String) -> String: var t: String = m.press_by(k).trim_suffix(" 키로").trim_suffix("으로"); return "" if t.contains(" 뒤 ") else " · " + t
+
+## 피의 갈증 ((다음 버전), Enemies.drain): health drawn into you out of whom you hurt, seen as red motes from him to you (a shotgun's
+## balls and a machine gun's rounds together, not one by one) and softly heard. The health bar's own glow says how it grew
+const SIP := 0.07; const SIP_SND := 0.2
+var sip := 0.0; var sip_from := Vector3.ZERO; var sip_t := 0.0; var sip_snd := 0.0
+func drained(got: float, from: Vector3) -> void: sip += got; sip_from = from
+func _sips(dt: float) -> void:
+	sip_t = maxf(0.0, sip_t - dt); sip_snd = maxf(0.0, sip_snd - dt)
+	if sip < 0.5 or sip_t > 0.0: return
+	if m.get("fx") != null: m.fx.sip(sip_from, m.player.pos + Vector3(0.0, 1.05, 0.0), clampi(2 + roundi(sip / 25.0), 3, 9))
+	if sip_snd <= 0.0: sip_snd = SIP_SND; Snd.play("dr_sip", clampf(0.3 + sip / 260.0, 0.3, 0.7), null, true)
+	sip = 0.0; sip_t = SIP
 
 func hitmark(kill: bool, head: bool) -> void:
 	hit_t = 0.35 if kill else (0.26 if head else 0.16); hit_kill = kill; hit_head = head
@@ -136,6 +169,7 @@ func hint(text: String, sec := 1.6, at := "") -> void: hint_text = text; hint_t 
 
 func update(dt: float) -> void:
 	hit_t = maxf(0.0, hit_t - dt); hurt_t = maxf(0.0, hurt_t - dt); slip_t = maxf(0.0, slip_t - dt); resist_t = maxf(0.0, resist_t - dt); ward_hit_t = maxf(0.0, ward_hit_t - dt); ward_up_t = maxf(0.0, ward_up_t - dt)
+	veil_a = move_toward(veil_a, _edge(_skill("wind")), dt / 0.25); heart_a = move_toward(heart_a, _edge(_skill("cry")), dt / 0.25); _sips(dt)
 	for A in arcs: A[0] = maxf(0.0, A[0] - dt)
 	for i in range(pops.size() - 1, -1, -1):
 		pops[i][1] += dt
@@ -194,6 +228,8 @@ const GLOW_STOPS := {
 	"watch": [[0.0, Color(1, 0.85, 0.5, 0)], [0.6, Color(1, 0.85, 0.5, 0.0)], [1.0, Color(1, 0.75, 0.35, 0.4)]],
 	"wind": [[0.0, Color(70 / 255.0, 1, 150 / 255.0, 0)], [0.5, Color(70 / 255.0, 1, 150 / 255.0, 0)], [1.0, Color(70 / 255.0, 1, 150 / 255.0, 0.24)]],
 	"burn": [[0.0, Color(1, 110 / 255.0, 20 / 255.0, 0)], [0.5, Color(1, 110 / 255.0, 20 / 255.0, 0)], [1.0, Color(1, 90 / 255.0, 10 / 255.0, 0.5)]],
+	"veil": [[0.0, Color(0.42, 0.9, 0.82, 0)], [0.5, Color(0.42, 0.9, 0.82, 0.03)], [1.0, Color(0.36, 0.82, 0.78, 0.32)]],
+	"heart": [[0.0, Color(1, 0.62, 0.3, 0)], [0.6, Color(1, 0.62, 0.3, 0)], [1.0, Color(1, 0.56, 0.24, 0.3)]],
 }
 
 ## a radial glow over the whole view, as the browser's "radial-gradient(ellipse at center, ...)", from its stops in GLOW_STOPS
@@ -247,6 +283,7 @@ func draw(ci) -> void:
 	if g.rm == null: realm.veil_off()   # (a realm battle's black-and-white over: never over another stage's view)
 	# ---- over the view ----
 	_wind(ci, s, c)
+	_glow(ci, "veil", veil_a); _glow(ci, "heart", heart_a)
 	_glow(ci, "hurt", hurt_t * 2.2 * flash_k)
 	if g.stage != 2 and pct < 35.0 and not (g.rm != null and pl.out): _glow(ci, "low", (0.55 + sin(t * 6.0) * 0.25 * flash_k) * (1.0 - pct / 35.0) + 0.2)
 	var inf := g.infected; var poi := g.poison_t > 0.0; var T := 0.0
@@ -289,7 +326,7 @@ func draw(ci) -> void:
 		else:
 			var b2 := banner_box(s, touch and g.rm == null, top_y)
 			_t(ci, f_title, banner_big, c.x, b2.x, int(b2.y), bc, "center"); _t(ci, f_mono, banner_small, c.x, b2.x + b2.y * 1.15 + 6, 13, sc2, "center")
-	var stt := _status(pl, g, touch)
+	var stt := _status(pl, g, touch); _lined = stt != "" and stt == _skill_line()
 	if stt != "" and toy_on:
 		if g.tm != null and (pl.out or stt == "움직이지 마세요!"): toy.words(ci, stt, c.x, s.y * 0.36, int(clampf(s.x * 0.05, 24, 40)), ToyKit.RED if stt == "움직이지 마세요!" else ToyKit.INK)
 		else: toy.words(ci, stt, c.x, status_y(s, touch), int(clampf(s.x * 0.036, 15, 20)), ToyKit.INK)
@@ -606,6 +643,9 @@ func _items(touch: bool, g: Game = null) -> Array:
 	var tw: HeroTower = m.enemies.turret if (m != null and m.get("enemies") != null) else null   # (거대 룬 포탑, once yours, (다음 버전): how near it is, or how it stands. A touch screen's button says the first)
 	if tw != null and tw.up(): chips.push_back([("포탑 체력 %d%%" % ceili(tw.health() * 100.0)) if touch else "룬 포탑 %d초 · 체력 %d%%" % [ceili(tw.left), ceili(tw.health() * 100.0)], "low" if tw.health() <= 0.3 else ""])
 	elif tw != null and not touch: chips.push_back(["룬 포탑 준비 · " + m.press_by("turret").trim_suffix(" 키로").trim_suffix("으로") if tw.ready() else "룬 포탑 %d%%" % tw.pct(), "jet" if tw.ready() else ""])
+	var wd: WindWalk = _skill("wind"); var wc: WarCry = _skill("cry")   # (바람걸음 and 전쟁의 포효, (다음 버전): the same; the cry's gone once cried and over. Their buttons say it on a touch screen)
+	if wd != null and not touch and not (wd.on and _lined): chips.push_back(["바람걸음 준비" + _skill_key("wind") if wd.ready() else "바람걸음 " + ("%d초" % ceili(wd.left) if wd.on else WindWalk.clock(wd.cd)), "jet" if wd.ready() else ""])
+	if wc != null and not touch and (wc.ready() or (wc.on and not _lined)): chips.push_back(["전쟁의 포효 준비" + _skill_key("cry") if wc.ready() else "전쟁의 포효 %d초" % ceili(wc.left), "jet" if wc.ready() else ""])
 	if g != null and g.has_flask(): chips.push_back([("연금술 폭탄 준비" if touch else "연금술 폭탄 · G") if g.flask_cd <= 0.0 else "연금술 폭탄 %d초" % ceili(g.flask_cd), "jet" if g.flask_cd <= 0.0 else ""])
 	if int(it.helmet) > 0: chips.push_back(["헬멧", ""])
 	if int(it.vest) > 0: chips.push_back(["조끼 %d/10" % int(it.vest), "low" if int(it.vest) <= 3 else ""])
@@ -641,7 +681,7 @@ func _status(pl: Player, g: Game, touch: bool) -> String:
 		var sp := "%.1f m/s" % pl.vel.length()
 		return "무중력 · 총 반동으로 이동 · " + sp + (" · 벽에 닿으면 점프로 박차기" if pl.touch_t < 0.3 else "")
 	if g.tm != null and not g.ended: return g.tm.mode.status()
-	return ""
+	return "" if touch else _skill_line()
 
 ## where hits came from: a red arc round the crosshair, turned towards it, fading over a second
 func _dmgdir(ci, c: Vector2, pl: Player) -> void:
@@ -683,7 +723,7 @@ func _targets(ci, c: Vector2, g: Game, pl: Player) -> void:
 ## to come (Tele, 1.74.0: a man's first shot came out of nowhere). Not over the far away (past 45 m) nor behind the lens
 const NOTICE_FAR := 45.0
 func _noticed(ci) -> void:
-	if m.enemies == null or m.vcam == null: return
+	if m.enemies == null or m.vcam == null or m.enemies.unseen(): return   # (바람걸음: nobody has seen you)
 	var cam: Camera3D = m.vcam; var room := Rect2(Vector2.ZERO, ci.size)
 	for e: Enemies.Foe in m.enemies.list:
 		if not e.alive or e.seen_t <= 0.0 or e.dist > NOTICE_FAR or not e.g.visible: continue

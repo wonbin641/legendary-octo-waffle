@@ -92,7 +92,7 @@ func set_kind(k: String) -> void:
 	if k == kind: return
 	kind = k; L = HeroArt.LOOKS[k]; R = HeroArt.rest(k); fade = 1.0; _room = false; _blink = 0.0
 	mat = HeroArt.material(k); cast = HeroArt.material(k); mi.visible = true
-	mi.mesh = HeroArt.mesh(k); mi.material_override = mat; stand.mesh = HeroArt.mesh(k, true); stand.material_override = cast
+	mi.mesh = HeroArt.mesh(k); mi.material_override = cloak if cloak != null else mat; stand.mesh = HeroArt.mesh(k, true); stand.material_override = cast
 	_axes = []
 	for sx: float in [-1.0, 1.0]:
 		var ha := HeroArt.HA_L if sx < 0.0 else HeroArt.HA_R; var D := ((R[ha] as Vector3) - (R[ha - 1] as Vector3)).normalized()
@@ -177,6 +177,13 @@ func _ground_under(p: Vector3) -> float:
 func set_fade(f: float) -> void:
 	if absf(f - fade) < 0.004 and not (f == 1.0 and fade != 1.0) and not (f == 0.0 and fade != 0.0): return
 	fade = f; mat.set_shader_parameter("fade", f); mi.visible = f > 0.0
+	if cloak != null: cloak.set_shader_parameter("there", f)
+
+## 바람걸음's glass over it ((다음 버전), Cloak), its own look given back with null
+var cloak: ShaderMaterial = null
+func wrap(m: ShaderMaterial) -> void:
+	cloak = m; mi.material_override = m if m != null else mat
+	if m != null: m.set_shader_parameter("bones", rows); m.set_shader_parameter("there", fade)
 
 # =====================================================================================================================
 # sums
@@ -553,3 +560,4 @@ func _skin() -> void:
 		var bs := G[b]; var o := P[b] - bs * (R[b] as Vector3); var k := b * 3
 		rows[k] = Vector4(bs.x.x, bs.y.x, bs.z.x, o.x); rows[k + 1] = Vector4(bs.x.y, bs.y.y, bs.z.y, o.y); rows[k + 2] = Vector4(bs.x.z, bs.y.z, bs.z.z, o.z)
 	mat.set_shader_parameter("bones", rows); cast.set_shader_parameter("bones", rows)
+	if cloak != null: cloak.set_shader_parameter("bones", rows)

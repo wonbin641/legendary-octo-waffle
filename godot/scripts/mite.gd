@@ -483,7 +483,7 @@ func _blowup(e: Enemies.Foe, dt: float) -> void:
 		if R.fx: R.fx.explode(p, false); R.fx.sparks(p, 8, [1.0, 0.6, 0.3], 6.0)
 		Snd.play("boom_small", 0.8, p)
 	if t >= 0.5 and R.world.ship != null and not R.world.ship.gravity_broken:
-		R.world.ship.break_gravity(); R.player.vel.y = maxf(R.player.vel.y, 1.1); rings.clear(); _draw_rings()   # (no floor to shake any more)
+		R.en.here(); R.world.ship.break_gravity(); R.player.vel.y = maxf(R.player.vel.y, 1.1); rings.clear(); _draw_rings()   # (no floor to shake any more)
 	if t >= 1.25:   # the robot bursts: its pieces float off; its young and the hall's robots break down as the gravity goes
 		if R.fx: R.fx.explode(c, true); R.fx.explode(c + Vector3(2, 1, 0), true); R.fx.explode(c + Vector3(-2, -1, 1), true); R.fx.chunks(c, 30, 0.45, "metal")
 		Snd.play("boom", 1.0, c); R.player.shake = maxf(R.player.shake, 0.9)
@@ -762,7 +762,7 @@ func tick(dt: float) -> void:
 		if float(s.hold) > 0.0: v = v.lerp(v.normalized() * float(SPIKE.speed), 1.0 - exp(-dt * 2.0))
 		else:
 			s.see_t = float(s.see_t) - dt
-			if float(s.see_t) <= 0.0: s.see_t = 0.15; s.sees = Phys.line_of_sight(p, target)
+			if float(s.see_t) <= 0.0: s.see_t = 0.15; s.sees = not R.en.unseen() and Phys.line_of_sight(p, target)
 			var sp := maxf(v.length(), float(SPIKE.speed)); var vn := v / maxf(v.length(), 0.001)
 			if s.sees:
 				var want := (target - p).normalized(); var ang := vn.angle_to(want); var mx := float(SPIKE.turn) * dt

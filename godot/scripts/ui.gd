@@ -2018,6 +2018,7 @@ func _layout_hero() -> void:
 	var two: bool = size.y < 520.0 and size.x >= 640.0; hero_cols.vertical = not two; hero_cols.add_theme_constant_override("separation", 18 if two else 10)
 	((screens["hero"] as Control).get_meta("panel") as Control).set_meta("max_w", HERO_W2 if two else HERO_W)
 	hero_pic.custom_minimum_size = Vector2(0, clampf(size.y - 138.0, 150.0, 420.0) if two else clampf(minf(size.y - 296.0 - LawUi.GIFT_ROW * LawUi.gifts().size(), size.x * 1.1), 170.0, 620.0)); hero_pic.size_flags_stretch_ratio = 1.15 if two else 1.0
+	hero_pic.size_flags_vertical = Control.SIZE_SHRINK_BEGIN   # (beside a long column of what stage 6's law left them it keeps its height: stretched along, the two stood below the screen's edge, (다음 버전))
 	_size_panel(screens["hero"])
 
 ## 1.74.0 (the skill game-detail-bar's 9d and 10): how much the view shakes, the flashes and the motion toned down, and on a computer

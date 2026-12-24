@@ -69,9 +69,9 @@ func _harness(name: String, ok: bool, info = "") -> void:
 # the pieces, each played in a game of its own: a fight in each stage (9: stage 5, the toy room, in its first mode; 10:
 # stage 6-1, the elves' Silverwood, on your own as the elf (단독 모드, stage 6's law, 1.101.0; the swap mode till then), 16: 6-B so; 17: 5-1, the kitchen, 1.87.0; 19: 5-2, the bathroom, 1.89.0; 20: 5-3, the living room, 1.90.0), 6-1's two team battles, 6-B's three on the caldera (its summon battle
 # twice), 6-2 twice, 6-A's raid and its keys, 6-1's battle keys, the keys on your own there (6-1's swap keys until stage 6's law), the toy flamethrower, the toy slingshot's
-# shot, the ruler's swing, falling, the coins' continue screen, stage 6's law from its oath to the elf's scope, and what the dwarf's run leaves ((다음 버전))
+# shot, the ruler's swing, falling, the coins' continue screen, stage 6's law from its oath to the elf's scope, and what the dwarf's run leaves, and the elf's and the orc's skills ((다음 버전))
 const PIECES := ["fight 1", "fight 6", "fight 5", "fight 2", "fight 3", "fight 7", "fight 8", "fight 4", "fight 9", "fight 10", "fight 16", "fight 17", "fight 19", "fight 20",
-	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "cplain elf 700 end", "cplain dwarf 260 part", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "lonekeys", "third 1", "third 2", "third 4", "third 9", "view3 camera", "view3 hands", "view3 keys", "view3 places", "flame", "sling", "ruler", "death", "coin", "sink", "law", "forge"]
+	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "cplain elf 700 end", "cplain dwarf 260 part", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "lonekeys", "third 1", "third 2", "third 4", "third 9", "view3 camera", "view3 hands", "view3 keys", "view3 places", "flame", "sling", "ruler", "death", "coin", "sink", "law", "forge", "skills"]
 const FINAL_PIECES := ["flame", "sling"]   # those with a final check in them (final_check): all that the final test plays
 # a piece's seed, where it is not the usual one (7000 + the stage; 7300 + the mode; 7400 + the people) but that plus this.
 # Each piece is the same fight on every run and every computer, but how well the bot does is luck: measured over ten seeds,
@@ -119,6 +119,7 @@ func _ready() -> void:
 		"sink": _sink()
 		"law": _law_run()
 		"forge": _forge_run()
+		"skills": _skills_run()
 		_: _tell("a piece called " + one, false)
 	var v: Array = watch.verdicts(told + left)
 	_harness("the piece \"%s\" heard no script error and no engine error that a check did not expect, and told its checks" % one, v[0][1] and v[1][1], "%s; %d checks told%s" % [watch.said(), told, ", %d left to the final test" % left if left > 0 else ""])
@@ -1135,3 +1136,62 @@ func _forge_run() -> void:
 	check("...from behind the hero has the hammer in his fist for the stroke and the gun after it; its time over, the turret is gone from the way; a pad's right stick pressed sets up the next; a gunman nine metres off falls to its missiles and is yours, no head shot; five seconds without a blow and the shield of 200 is there, one blow takes 150 of it, the next what is left and the rest from your health; a coin beside the turret leaves it as it stood; for the 메인메뉴 in the middle of a stroke, nothing of it stays",
 		behind == [true, 1300.0, true, true] and palm < 0.03 and over == [false, 0, true, 1] and fell == [false, 1, true, 0] and ward[0] == 0.0 and ward[1] == 200.0 and ward[2] == 50.0 and ward[3] == 1000.0 and ward[4] == 0.0 and is_equal_approx(float(ward[5]), 900.0)
 		and coin == ["cont", true, true, "playing", true, 1500.0, 1000.0] and left_ == [true, true, true, false, 0, false], [behind, snappedf(palm, 0.001), over, fell, ward, coin, left_])
+
+## what the elf's run and the orc's leave the 주인공 to use ((다음 버전), the owner's, C-ㄷ-6), as a player meets it: the orc's last
+## stage won, his sheet; then stage 1 with real keys: 바람걸음 by Q (by N here, where Q and E turn you), and he who would see you
+## does not, your steps and your shots make no sound, and what you hold is glass (in 3인칭 the hero himself), till it is over; health
+## drawn out of him you shoot close by; 전쟁의 포효 by B, once: the rifle half as fast again and not kicking, fifty health a second;
+## a pad's cross for both, another arm of it in stage 5; fallen under them and up again with a coin, they go on; for the 메인메뉴
+## from the middle of them, nothing of either is left
+func _skills_run() -> void:
+	var ui = main.ui; var L: LawUi = ui.law_ui; var G = main.guns; var pl = main.player; var en = main.enemies
+	Store.save.cleared = Array(Store.playable()); Store.fix_save(); Store.settings.altarMode = "solo"; Law.swear("orc"); main.to_menu()
+	for s: int in [10, 11, 13]: Law.win(s, "orc")
+	var go := func(s: int) -> void:
+		ui.show_screen("menu"); ui.sel = s; ui.refresh_menu(); ui.start_now(s)
+		if main.state == "cutscene": main.cut.skip()
+		main.look_mode = "drag"; G.look_mode = "drag"; pl.chute = false; _frames(3)   # (no window to lock the mouse in)
+	go.call(16); var end := [en.cry == null and en.wind == null]; main.game.finish()
+	for i in 120:
+		if main.state == "gameover": break
+		main.tick(DT)
+	end.append_array([ui.cur, L.said.text if L.said != null else "", L.b_pic.what, Law.has_active("cry"), Law.steals()]); L.b_no.pressed.emit(); end.push_back(ui.cur); Law._now().won = ["elf", "orc"]
+	# ---- unseen: his eyes, their ears, your own
+	(Store.save.cleared as Array).erase(1); go.call(1); _alone(); var way := _open_way(); var ahead := Vector3(-sin(way[1]), 0, -cos(way[1])); G.switch_to("rifle"); _frames(40)
+	var keys_ := [main.skill_key("wind") == KEY_N, main.press_by("cry")]; main.look_mode = "lock"; keys_.append_array([main.skill_key("wind") == KEY_Q, main.press_by("wind")]); main.look_mode = "drag"
+	var walk := func() -> Array:   # (two seconds straight on, then three shots: how fast, and what there was to hear of it)
+		_stand(way[0], way[1], 0.0); Snd.keep_log = true; Snd.played.clear(); _key(KEY_W, true); _frames(roundi(2.0 / DT)); _key(KEY_W, false); var far_: float = pl.pos.distance_to(way[0]); _frames(4); var steps: int = Snd.played.count("step")
+		for i in 3: _fire(true); _frames(1); _fire(false); _frames(12)
+		var shots: int = Snd.played.filter(func(n): return str(n).begins_with("shot_")).size(); Snd.keep_log = false; return [steps, shots, far_]
+	var mats := func() -> Array: return main.view_lens.find_children("*", "MeshInstance3D", true, false).map(func(m): return [m, m.material_override])
+	var glass := func() -> int: return mats.call().filter(func(q): return main.cloak.glass != null and q[1] == main.cloak.glass).size()
+	var own: Array = mats.call(); var loud: Array = walk.call(); _tap(KEY_N); _frames(roundi(0.6 / DT)); var on := [en.wind.on, en.unseen(), glass.call() > 5, main.hudd._skill_line().begins_with("바람걸음 ")]; var hushed: Array = walk.call()
+	_tap(KEY_H); _frames(16); on.append_array([main.v3.up_now, main.v3.hero != null and main.v3.hero.cloak == main.cloak.skin])
+	var e = null
+	for q in en.list:
+		if e == null and q.alive and not q.boss and not q.fly and not q.helmet: e = q
+	Store.settings.god = false; Store.settings.dev = false; var looks := func(secs: float) -> bool:   # (twelve metres before you, his face to you: does he make you out)
+		e.pos = way[0] + ahead * 12.0; e.pos.y = Phys.ground_at(e.pos.x, e.pos.y + 1.0, e.pos.z, 0.3); e.yaw = way[1] + PI; e.alert = false; e.g.visible = true; _stand(way[0], way[1], 0.0)
+		for i in roundi(secs / DT):
+			_frames(1)
+			if e.alert: return true
+		return false
+	e.yaw = way[1]; var seen := [looks.call(4.0)]; en.wind.left = 0.01; _frames(roundi(0.5 / DT)); seen.append_array([en.wind.on, absf(en.wind.cd - 180.0) < 1.0, main.v3.hero.cloak == null]); _tap(KEY_H); _frames(16); seen.push_back(looks.call(4.0)); _tap(KEY_N); seen.push_back(en.wind.on)
+	var again: Array = mats.call(); seen.push_back(glass.call() == 0 and range(mini(own.size(), again.size())).all(func(i): return own[i][0] != again[i][0] or own[i][1] == again[i][1]))
+	check("what the elf's and the orc's runs leave to use, in the game itself: the last stage won as the orc brings his sheet; in stage 1 the key of 바람걸음 (Q; N where Q turns you): three tenths faster on your feet, no step of yours and no shot to be heard, what you hold turned to glass and in 3인칭 the hero himself; he who stands twelve metres before you does not see you, and once it is over he does, everything of yours looks as it did, and it is three minutes till the next",
+		end == [true, "boon", "오크로 스테이지 6을 끝까지 깼습니다", "cry", true, true, "over"] and keys_ == [true, "B 키로", true, "Q 키로"] and loud[0] > 3 and loud[1] >= 3 and hushed[0] == 0 and hushed[1] == 0 and absf(hushed[2] / loud[2] - 1.3) < 0.03
+		and on == [true, true, true, true, true, true] and seen == [false, false, true, true, true, false, true], [end, keys_, loud, hushed, on, seen, own.size()])
+	# ---- his health yours; the roar
+	_alone(); Store.settings.god = false; Store.settings.dev = false; Store.save.items.helmet = 0; Store.save.items.vest = 0; _stand(way[0], way[1], 0.0); e.pos = way[0] + ahead * (e.R + pl.R + 1.0); e.hp = 5000.0; e.max_hp = 5000.0; pl.hp = 300.0; _fire(true); _frames(1); _fire(false); var drew := [5000.0 - e.hp, pl.hp - 300.0]; e.pos = Vector3(500.0, 0.0, 500.0)
+	var burst := func() -> Array:   # (a second of the rifle, the trigger held)
+		G.wstate.rifle.mag = 30; G.reload_t = 0.0; G.cooldown = 0.0; _stand(way[0], way[1], 0.0); pl.recoil_pitch = 0.0; var n0: int = G.shots; _fire(true); _frames(roundi(1.0 / DT)); _fire(false); var up: float = pl.pitch; _frames(6); return [G.shots - n0, up]
+	var tame: Array = burst.call(); pl.hp = 300.0; _tap(KEY_B); var cried := [en.cry.on, str(main.hudd.feed[0][0]) if not main.hudd.feed.is_empty() else "", pl.firm]; var wild: Array = burst.call(); _frames(roundi(1.0 / DT)); cried.push_back(absf(pl.hp - 300.0 - 50.0 * (30.0 - en.cry.left)) < 3.0 and pl.hp > 390.0)
+	Store.save.coin = {"d0": Store.today(), "use": {}}; Store.fix_save(); en.wind.cd = 0.0; _tap(KEY_N); var w0: float = en.wind.left; var c0: float = en.cry.left; pl.hp = 0.0; _frames(60); var coin := [main.state, absf(en.wind.left - w0) < 0.1, absf(en.cry.left - c0) < 0.1]; _tap(KEY_SPACE); _frames(2); coin.append_array([main.state, en.wind.on and en.cry.on, pl.firm, pl.swift, pl.hp])
+	en.cry.left = 0.01; _frames(3); _tap(KEY_B); cried.append_array([en.cry.on, pl.firm, str(main.hudd.hint_text)])
+	check("...shot from a step away, what he loses is yours; B is the roar: thirty seconds, said so, the rifle half as fast again and its muzzle where you hold it, fifty health a second; fallen under both and up again with a coin, both go on from where they were; the roar over, B says it is once a stage",
+		drew[0] > 20.0 and is_equal_approx(drew[0], drew[1]) and absf(float(wild[0]) / float(tame[0]) - 1.5) < 0.16 and tame[1] > 0.02 and wild[1] == 0.0 and cried == [true, "전쟁의 포효 · 30초 동안 모든 아군 사기 상승", true, true, false, false, "전쟁의 포효는 스테이지마다 한 번만 쓸 수 있습니다"]
+		and coin == ["cont", true, true, "playing", true, true, 1.3, 1000.0], [drew, tame, wild, cried, coin])
+	# ---- a pad's cross; and off to the 메인메뉴 from the middle of it
+	go.call(1); _alone(); _pad_tap(JOY_BUTTON_DPAD_DOWN); _pad_tap(JOY_BUTTON_DPAD_RIGHT); _frames(12); var pad := [en.wind.on, en.cry.on, main.press_by("wind"), main.press_by("cry")]; var gone := [Snd.hush, glass.call() > 5]; main.to_menu(); _frames(2)
+	gone.append_array([Snd.hush, glass.call(), en.wind == null, en.cry == null, pl.swift, pl.firm, pl.haste]); go.call(9); _alone(); _pad_tap(JOY_BUTTON_DPAD_UP); _frames(2); pad.append_array([en.cry.on, en.wind.on]); main.to_menu()
+	check("...a pad's cross: down for 바람걸음 and right for the roar, up for it in stage 5, where the right is the chalk eraser; left for the 메인메뉴 from the middle of both, nothing of either stays: your sounds, your gun's look, your feet", pad.slice(0, 2) == [true, true] and str(pad[2]).contains("으로") and str(pad[3]).contains("으로") and pad.slice(4) == [true, false] and gone == [true, true, false, 0, true, true, 1.0, false, 1.0], [pad, gone])

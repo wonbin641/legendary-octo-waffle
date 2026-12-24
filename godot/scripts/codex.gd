@@ -76,6 +76,16 @@ static func guns() -> Array:
 				["사거리", num(U.reach) + " m"], ["서 있는 시간", num(U.t) + "초"], ["증기 방벽", "반경 " + num(U.r) + " m · 안의 적 이동 -%d%% · 밖에서 오는 피해 -%d%% · 방어막 초당 %d" % [roundi((1.0 - float(U.slow)) * 100.0), roundi((1.0 - float(U.cut)) * 100.0), roundi(float(U.shield) * K)]],
 				["게이지", "처치 하나에 %d%% · 준 피해 %s마다 1%% · 가만히 있어도 %s초마다 1%%" % [roundi(float(G.kill) / float(G.max) * 100.0), n(float(G.max) * 0.01 * K / float(G.dmg)), num(float(G.max) * 0.01 / float(G.sec))]]],
 			"note": "드워프의 궁극기를 그대로 씁니다. 스테이지 1부터 5까지 싸우면 게이지가 차고, 적은 포탑도 노립니다."})
+	if Law.has_active("wind"):    # (...as the elf: WindWalk, (다음 버전))
+		var W := WindWalk.K()
+		out.push_back({"name": str(W.name), "sub": "액티브 스킬 · Q 키", "tag": "엘프로 완주한 보상", "own": true,
+			"rows": [["지속 시간", num(W.t) + "초"], ["쿨타임", "%s분 (끝난 뒤부터)" % num(float(W.cd) / 60.0)], ["이동 속도", "+%d%%" % roundi((float(W.speed) - 1.0) * 100.0)], ["회피율", "%d%%" % roundi(float(W.dodge) * 100.0)], ["소리", "발소리와 총소리 없음"]],
+			"note": "적이 알아보지 못합니다. 쫓던 적은 마지막으로 본 자리를 쏘고 그 둘레를 찾아다닙니다. 몸은 그대로라 그 총알과 폭발에 맞을 수 있고, 총에 맞은 적은 총알이 온 쪽을 대강 압니다."})
+	if Law.has_active("cry"):     # (...and as the orc: WarCry)
+		var Y := WarCry.K()
+		out.push_back({"name": str(Y.name), "sub": "액티브 스킬 · B 키", "tag": "오크로 완주한 보상", "own": true,
+			"rows": [["지속 시간", num(Y.t) + "초"], ["횟수", "스테이지마다 한 번"], ["공격 속도", "+%d%%" % roundi((float(Y.rate) - 1.0) * 100.0)], ["체력 회복", "초당 " + num(Y.heal)], ["슈퍼아머", "경직과 밀림, 총기 반동 없음"], ["받는 아군", "나 · 응애 · 거대 룬 포탑 · 타고 있는 동물 · 팀 모드의 장난감 동료"]],
+			"note": "포효는 %s m 안의 적에게 들립니다. 코인으로 이어해도 다시 쓸 수는 없습니다." % num(WarCry.HEARD)})
 	return out
 
 # ---------------- enemies ----------------

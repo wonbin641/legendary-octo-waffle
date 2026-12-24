@@ -270,7 +270,8 @@ func update(dt: float) -> void:
 			if p.life <= 0.0: blast(p.pos, 7.0, 300.0, true); dead = true
 		elif p.kind == "pod":   # a wind-up robot's missile: along its arc; where it comes down follows you (or whom it is after) a little
 			p.age += dt; var ch = p.chase; var team: String = p.team
-			if ch is Player: p.target = (p.target as Vector3).move_toward(player.pos + (p.off as Vector3), POD_FOLLOW * dt)
+			if ch is Player:
+				if not enemies.unseen(): p.target = (p.target as Vector3).move_toward(player.pos + (p.off as Vector3), POD_FOLLOW * dt)   # (바람걸음: it comes down where you were)
 			elif ch != null and is_instance_valid(ch.g) and ch.alive: p.target = (p.target as Vector3).move_toward((ch.pos as Vector3) + (p.off as Vector3), POD_FOLLOW * dt)
 			var u := pow(clampf(p.age / float(p.T), 0.0, 1.0), 1.25); var was: Vector3 = p.pos; var now := pod_at(p, u)
 			var steps := maxi(2, ceili(was.distance_to(now) / 0.3))

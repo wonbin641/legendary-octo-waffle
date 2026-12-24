@@ -140,8 +140,8 @@ static func jet(t: ToyFoes, at: Vector3, d: Vector3, far: float, half: float) ->
 	if Phys.raycast_static(at, d, far): l = Phys.rh_t; n = Phys.rh_n
 	var tw := t.en.tower.ray(at, d, l) if t.en.tower != null and not (t.player is HeroTower.Stand) else -1.0
 	if tw >= 0.0: l = tw; n = -d   # (your giant turret stands in its way, (다음 버전))
-	var pl := t.player; var on := false; var c := pl.pos + Vector3(0.0, Player.HEIGHT * 0.5, 0.0); var u := clampf((c - at).dot(d), 0.0, l); var q := at + d * u
-	if pl.hp > 0.0 and Vector2(q.x - c.x, q.z - c.z).length() < Player.R + half and absf(q.y - c.y) < Player.HEIGHT * 0.5 + half: on = true; l = u; n = -d
+	var pl := t.en.body(); var on := false; var c := pl.pos + Vector3(0.0, Player.HEIGHT * 0.5, 0.0); var u := clampf((c - at).dot(d), 0.0, l); var q := at + d * u
+	if pl.hp > 0.0 and Vector2(q.x - c.x, q.z - c.z).length() < Player.R + half and absf(q.y - c.y) < Player.HEIGHT * 0.5 + half: on = true; l = u; n = -d; t.en.here()   # (you it strikes, seen or not: WindWalk)
 	if hose == null: hose = Hose.new()
 	hose.root = t.fx; hose.launch(at, at + d * l, n, not on and n != Vector3.ZERO, true, false, true); return on
 

@@ -508,7 +508,7 @@ func _plan() -> void:
 					if d < bd: bd = d; best = u
 				if best != null: best.k.job = "run"; best.k.bat = b; runners.push_back(best)
 		var theirs: Array = m.units(_other(team)).filter(func(u): return u.k.carrying != null)
-		if team == "them" and carry != null and m.player_in(): theirs.push_back(m.player)
+		if team == "them" and carry != null and m.after(m.player): theirs.push_back(m.player)
 		for c in theirs:
 			var free_u: Array = mine.filter(func(u): return u.k.job in ["push", "guard", "smash"])
 			free_u.sort_custom(func(a, b2): return a.pos.distance_to(m.feet(c)) < b2.pos.distance_to(m.feet(c)))
@@ -529,8 +529,8 @@ func goal(u: Enemies.Foe) -> Dictionary:
 			if b == null: return {}
 			return {"at": b.land if b.state == "fall" else b.pos, "near": 1.0, "hurry": true}
 		"hunt":
-			if not m.alive(u.k.prey): return {"at": PUSH[team][idx % 6], "near": 2.0}
-			return {"at": m.feet(u.k.prey), "near": 9.0}
+			if not m.after(u.k.prey): return {"at": PUSH[team][idx % 6], "near": 2.0}
+			return {"at": m.taken(u.k.prey), "near": 9.0}
 		"escort":
 			if not m.alive(u.k.buddy): return {"at": PUSH[team][idx % 6], "near": 2.0}
 			var bp: Vector3 = m.feet(u.k.buddy); var side := Vector3(3.0 if idx % 2 else -3.0, 0, 2.5 if team == "us" else -2.5)
@@ -550,8 +550,8 @@ func _bot_goal(u: Enemies.Foe, team: String, idx: int) -> Dictionary:
 		if c.k.carrying == null or c.pos.y > 0.5: continue
 		var d: float = u.pos.distance_to(c.pos)
 		if d < bd: bd = d; best = c
-	if team == "them" and carry != null and m.player_in() and m.player.pos.y < 0.5 and u.pos.distance_to(m.player.pos) < bd: best = m.player
-	if best != null: return {"at": m.feet(best), "near": 2.0}
+	if team == "them" and carry != null and m.after(m.player) and m.player.pos.y < 0.5 and u.pos.distance_to(m.player.pos) < bd: best = m.player
+	if best != null: return {"at": m.taken(best), "near": 2.0}
 	u.k.look = Vector3(0, 0, 0)
 	if _awake(team): return {"at": BOT_SIEGE[_other(team)][idx % 2], "near": 2.5}
 	return {"at": BOT_POST[team][idx % 2], "near": 2.5}
@@ -857,11 +857,11 @@ func _fighting(team: String, r: Dictionary, dt: float, live: bool) -> void:
 			if u != null: r.aim = u; r.aim_kind = "unit"
 			elif not bool(forts[foe].down): r.aim = _fort_mark(foe); r.aim_kind = "fort"   # (nobody about: their fortress's front wall)
 	var aim = r.aim
-	if str(r.aim_kind) == "unit" and not m.alive(aim): aim = null; r.aim = null; r.aim_kind = ""; r.aim_t = 0.0
+	if str(r.aim_kind) == "unit" and not m.after(aim): aim = null; r.aim = null; r.aim_kind = ""; r.aim_t = 0.0
 	var at = null
 	if str(r.aim_kind) == "robot": at = (fr.pos as Vector3) + Vector3(0, 6.0, 0)
 	elif str(r.aim_kind) == "fort": at = aim
-	elif aim != null: at = m.feet(aim) + Vector3(0, 1.0, 0)
+	elif aim != null: at = m.taken(aim) + Vector3(0, 1.0, 0)
 	var face: Vector3 = at if at != null else Vector3(0, 0, GATE_Z[foe])
 	var want := atan2(face.x - float(r.pos.x), face.z - float(r.pos.z)); var y0 := float(r.yaw)
 	if float(r.charge) < 0.0: r.yaw = rotate_toward(y0, want, 1.2 * dt)   # (it holds still while it fires)
@@ -878,6 +878,7 @@ func _fighting(team: String, r: Dictionary, dt: float, live: bool) -> void:
 func _nearest_foe(team: String, from: Vector3, sight: float):
 	var cands: Array = []
 	for u in _foes(team):
+		if not m.after(u): continue   # (바람걸음: you it does not see)
 		var d: float = from.distance_to(m.feet(u))
 		if d < sight: cands.push_back([d, u])
 	cands.sort_custom(func(qa: Array, qb: Array) -> bool: return float(qa[0]) < float(qb[0]))
@@ -1065,6 +1066,7 @@ func _try_stamp(team: String, r: Dictionary, dt: float) -> void:
 	if float(r.stamp_cd) > 0.0 or float(r.stamp_t) >= 0.0 or float(r.charge) >= 0.0: return
 	var me: Vector3 = r.pos
 	for u in _foes(team):
+		if not m.after(u): continue
 		var p: Vector3 = m.feet(u)
 		if Vector2(p.x - me.x, p.z - me.z).length() < float(STAMP.r) and absf(p.y - me.y) < 3.0:
 			r.stamp_t = 0.0; r.stamp_leg = (int(r.stamp_leg) + 1) % 2; Snd.play("mite_step", 0.8, me); return
@@ -1092,7 +1094,9 @@ func _stomp(team: String, r: Dictionary) -> void:
 		var dir := away / maxf(d, 0.01)
 		if u is Player:
 			if p.y - me.y > 0.8: continue   # (in the air: it passes under you)
-			if not m.player_in() or not m.player.slip(me): _hit_unit(team, u, float(STAMP.dmg), me, true); m.player.launch(dir * 9.0 + Vector3(0, 6.5, 0))
+			if not m.player_in() or not m.player.slip(me):
+				_hit_unit(team, u, float(STAMP.dmg), me, true)
+				if not m.player.firm: m.player.launch(dir * 9.0 + Vector3(0, 6.5, 0))
 		else: _hit_unit(team, u, float(STAMP.dmg), me); u.vel += dir * 7.0
 	var pd := Vector2(m.player.pos.x - me.x, m.player.pos.z - me.z).length(); m.player.shake = maxf(m.player.shake, clampf(0.7 - pd * 0.02, 0.0, 0.7))
 

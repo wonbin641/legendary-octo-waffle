@@ -246,12 +246,12 @@ static func _punch(_t: ToyFoes, e: Enemies.Foe) -> void:
 	var d := Vector3(aim.x - from.x, 0.0, aim.z - from.z)
 	if d.length() < 0.1: return
 	d = d.normalized(); var to := from + d * POP_REACH
-	var pp := LivingFoes.tf.player.pos
+	var pp := LivingFoes.tf.en.body().pos
 	var seg := Geometry3D.get_closest_point_to_segment(Vector3(pp.x, from.y, pp.z), from, to)
 	var off := Vector2(pp.x - seg.x, pp.z - seg.z).length()
 	LivingFx.sfx_near("toy_jack_punch", seg, 0.9, 0.05)
 	if off < 0.85 + Player.R and pp.y < from.y + 1.5 and pp.y + Player.HEIGHT > e.pos.y + 0.5:
-		LivingFoes.hit_you(e, PUNCH, e.pos, PUNCH_KB); LivingFoes.thud(pp, 0.15, 3.0)
+		LivingFoes.tf.en.here(); LivingFoes.hit_you(e, PUNCH, e.pos, PUNCH_KB); LivingFoes.thud(pp, 0.15, 3.0)
 
 ## its springs: the coil's length (a bouncy pop), the lid, the box's jolt at each note, the jester's sway
 static func _springs(e: Enemies.Foe, dt: float) -> void:

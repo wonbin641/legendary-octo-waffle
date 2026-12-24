@@ -1900,6 +1900,45 @@ TOWER = {
         + [NO(9584 + i, 0.012, 'highpass', 5200 - 420 * i, 3300 - 260 * i, 1.0, 0.42 - 0.05 * i, 0.02 + 0.031 * i + 0.009 * (i * 3 % 4)) for i in range(7)],
 }
 SOUNDS.update(TOWER)
+# what the elf and the orc leave the 주인공 (WindWalk, WarCry, Enemies.drain; (다음 버전), C-ㄷ-6). 바람걸음: a gust that climbs and
+# closes over you, three glassy notes going up in it; the same let go (the gust running off, the notes coming down); and ready
+# again, two soft notes of a leaf flute. 전쟁의 포효: one great throat with two more behind it, its mouth opening from "o" to "a", growling
+# 27 times a second, the breath tearing in it, a war drum under its start; what stands about throws it back a quarter of a
+# second later. Its end: the breath let out over one more stroke of the drum. 피의 갈증: a short low draw, soft: it comes up to five
+# times a second
+def roar_f(base, t):
+    """the roar's pitch: up by a half in a third of a second, held, sinking away as the breath goes"""
+    u = min(1.0, t / 0.34); w = min(1.0, max(0.0, (t - 1.05) / 0.85))
+    return base * (1.0 + 0.6 * u * u * (3 - 2 * u) - 0.74 * w ** 1.3) * (1.0 + 0.012 * math.sin(2 * math.pi * 6.1 * t) + 0.02 * math.sin(2 * math.pi * 23.0 * t))
+def roar_a(t, g):
+    """...its loudness, with the growl in it"""
+    return g * min(1.0, t / 0.07) * (1.0 if t < 1.15 else math.exp(-(t - 1.15) / 0.3)) * min(1.0, max(0.0, 1.95 - t) / 0.2) * (1.0 - 0.4 * (0.5 - 0.5 * math.cos(2 * math.pi * 27.0 * t)))
+def roar_v(t):
+    """...and its mouth"""
+    o = min(1.0, t / 0.4) * (1.0 - 0.7 * min(1.0, max(0.0, (t - 1.2) / 0.6))); m = lambda x, y: x + (y - x) * o
+    return [(m(420, 760), 130.0, 1.0), (m(800, 1210), 170.0, m(0.5, 0.8)), (m(2350, 2650), 320.0, m(0.08, 0.22))]
+def roar(base, g, d, top=5200.0): return voice(1.95, lambda t: roar_f(base, t), lambda t: roar_a(t, g), roar_v, d, 0.55, top)
+def flute(seed, m, dur, g, d):
+    """a leaf flute's note: nearly a pure tone, breath round it"""
+    a = fade(dur, 0.045, dur * 0.4, 0.02, 0.08)
+    return [sung(dur, lambda t: NOTE(m) * (1.0 + 0.004 * math.sin(2 * math.pi * 5.2 * t) * min(1.0, t / 0.2)), lambda t: g * a(t), ((1.0, 1.0), (2.0, 0.16), (3.0, 0.05)), d),
+            swept(seed, dur, 'bandpass', 5.0, lambda t: NOTE(m) * 2.0, lambda t: 0.5 * g * a(t), d)]
+GLASS = [(1.0, 1.0, 0.2), (2.0, 0.1, 0.12), (2.76, 0.12, 0.05)]
+BOONS = {
+    'ww_on': lambda: [swept(9600, 1.0, 'bandpass', 0.9, lambda t: 420 + 2300 * min(1.0, t / 0.42) ** 1.6 - 1500 * max(0.0, t - 0.42), lambda t: 1.15 * min(1.0, t / 0.3) ** 1.5 * math.exp(-max(0.0, t - 0.38) / 0.17) * min(1.0, (1.0 - t) / 0.2)),
+        swept(9601, 0.9, 'highpass', 0.7, lambda t: 3800 + 2400 * t, lambda t: 0.16 * math.sin(math.pi * min(1.0, t / 0.9)) ** 2), T('sine', 96, 62, 0.4, 0.4, 0.3)]
+        + [struck(NOTE(m), GLASS, 0.75, g, d) for m, g, d in ((79, 0.13, 0.16), (83, 0.13, 0.26), (90, 0.12, 0.36))],
+    'ww_off': lambda: [swept(9610, 0.7, 'bandpass', 0.9, lambda t: 2400 * math.exp(-t / 0.26) + 360, lambda t: 0.95 * min(1.0, t / 0.05) * math.exp(-t / 0.19) * min(1.0, (0.7 - t) / 0.15)),
+        swept(9611, 0.4, 'highpass', 0.7, lambda t: 5200 - 3000 * t, lambda t: 0.12 * math.sin(math.pi * min(1.0, t / 0.4)))] + [struck(NOTE(m), GLASS, 0.6, g, d) for m, g, d in ((90, 0.11, 0.0), (83, 0.11, 0.09), (78, 0.12, 0.18))],
+    'ww_ready': lambda: flute(9620, 76, 0.3, 0.3, 0.0) + flute(9622, 83, 0.55, 0.3, 0.17),
+    'wc_roar': lambda: [roar(92.0, 0.95, 0.0), roar(68.5, 0.5, 0.03, 3600.0), roar(124.0, 0.32, 0.055), roar(92.0, 0.2, 0.25, 1500.0), roar(68.5, 0.1, 0.49, 900.0),
+        swept(9630, 1.95, 'bandpass', 1.3, lambda t: roar_v(t)[1][0], lambda t: 0.62 * roar_a(t, 1.0)), swept(9631, 1.95, 'highpass', 0.7, lambda t: 2900.0, lambda t: 0.1 * roar_a(t, 1.0)),
+        T('sine', 96, 37, 0.62, 1.5), NO(9632, 0.08, 'lowpass', 620, 150, 0.8, 1.6), T('sine', 84, 35, 0.6, 0.8, 0.31), NO(9633, 0.07, 'lowpass', 520, 140, 0.8, 0.9, 0.31)],
+    'wc_end': lambda: [swept(9640, 0.7, 'bandpass', 0.9, lambda t: 1050 - 800 * t, lambda t: 0.6 * min(1.0, t / 0.09) * math.exp(-t / 0.22) * min(1.0, (0.7 - t) / 0.2)), T('sine', 80, 38, 0.5, 0.8, 0.02), NO(9641, 0.06, 'lowpass', 460, 130, 0.8, 0.7, 0.02)],
+    'dr_sip': lambda: [sung(0.24, lambda t: 150 + 1000 * t, lambda t: 0.4 * min(1.0, t / 0.05) * min(1.0, max(0.0, 0.24 - t) / 0.12), ((1.0, 1.0), (2.0, 0.3), (3.0, 0.1))),
+        swept(9650, 0.24, 'bandpass', 1.6, lambda t: 480 + 4300 * t, lambda t: 0.5 * math.sin(math.pi * min(1.0, t / 0.24)) ** 1.5)],
+}
+SOUNDS.update(BOONS)
 out_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'godot', 'sounds'); os.makedirs(out_dir, exist_ok=True)
 only = sys.argv[1:]
 for name in only:

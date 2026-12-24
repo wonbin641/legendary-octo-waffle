@@ -403,7 +403,8 @@ func body(dt: float) -> void:
 	if rm != null: rm.look.third = k if near > 0.62 else 0.0; _show_hands(true); return   # (stage 6: your people's own body, as the others')
 	h.set_fade(clampf((near - 0.36) / 0.34, 0.0, 1.0)); _show_hands(h.fade < 0.5)
 	var toy: bool = Store.is_toy(m.game.stage); var H: Array = _hold(g.cur, toy); var a := aiming()
-	h.shadow(m.enemies.esh > 0.0 and not m.enemies.phone, world_room()); h.at = pl.pos; h.yaw = _view.y + par_s.x; h.pitch = clampf(_view.x + par_s.y, -1.45, 1.45)
+	h.shadow(m.enemies.esh > 0.0 and not m.enemies.phone and h.cloak == null, world_room()); h.at = pl.pos   # (under 바람걸음 you cast none: Cloak)
+	h.yaw = _view.y + par_s.x; h.pitch = clampf(_view.x + par_s.y, -1.45, 1.45)
 	var gone := pl.pos - _was_pos; _was_pos = pl.pos; var by := Vector2(gone.x, gone.z) / maxf(dt, 0.001); var sp := by.length()   # (its feet go as far as you do: against a wall it does not run on the spot)
 	h.vel = Vector3.ZERO if st != "playing" else Vector3(by.x, pl.vel.y, by.y) if pl.grounded and sp < 20.0 else pl.vel
 	h.ground = pl.grounded; h.sprint = pl.sprint_blend * (clampf(sp / maxf(1.0, pl.speed_xz), 0.0, 1.0) if pl.grounded else 1.0); h.ads = a; h.dip = pl.land_dip; h.stun = clampf(pl.stun_t, 0.0, 1.0)

@@ -42,7 +42,7 @@ const KICK_DIP := 1.2   # a blow from in front: the view dips (metres for each r
 ## hit from a point: the view pushed away from it, harder the harder the blow (dmg)
 func hit_kick(from: Vector3, dmg: float) -> void:
 	var d := Vector3(from.x - pos.x, 0.0, from.z - pos.z)
-	if d.length() < 0.05 or calm_k <= 0.0: return
+	if d.length() < 0.05 or calm_k <= 0.0 or firm: return
 	d = d.normalized(); var right := Vector3(cos(yaw), 0.0, -sin(yaw)); var fwd := Vector3(-sin(yaw), 0.0, -cos(yaw))
 	var k := clampf(0.35 + dmg / 40.0, 0.35, 1.0) * calm_k
 	kick_v += Vector3(fwd.dot(d) * 0.3, 0.0, right.dot(d) * 0.8) * k
@@ -164,17 +164,18 @@ var jet_last_tap := -9.0
 var in_up := false
 var in_down := false
 
-## (1.101.0, the owner's: "주인공이속10프로 회피율50프로") 바람걸음, what stage 6 finished as the elf leaves the 주인공 (Law.REWARD): a
-## tenth faster on their feet (update), and of what is thrown at them half is slipped: one throw of the coin to each attack
-## (a round, a cut, a bite, a charge, a blast of theirs) as it lands, and a slipped one does nothing at all: no harm, none of
-## what comes with it (a wound, a stun, a shove, a poison), the helmet and the vest unspent. Not for what is nobody's attack: a
-## fall, what burns or lies underfoot, a trap stepped on, your own blasts (hurt's zones and its `sure`). Nothing is drawn from the
-## game's random numbers unless it is yours, so every other fight goes as it always has. true: slipped
+## (1.101.0, the owner's: "회피율50프로"; (다음 버전): only while 바람걸음 is on, "이속30프로 증가, 회피율 50프로") 바람걸음, the active skill
+## that stage 6 finished as the elf leaves the 주인공 (Law.REWARD, WindWalk, which sets these two): faster on their feet (swift,
+## update), and of what is thrown at them half is slipped (dodge): one throw of the coin to each attack (a round, a cut, a bite,
+## a charge, a blast of theirs) as it lands, and a slipped one does nothing at all: no harm, none of what comes with it (a wound, a
+## stun, a shove, a poison), the helmet and the vest unspent. Not for what is nobody's attack: a fall, what burns or lies
+## underfoot, a trap stepped on, your own blasts (hurt's zones and its `sure`). Nothing is drawn from the game's random numbers
+## unless it is on, so every other fight goes as it always has. true: slipped
+var swift := 1.0; var dodge := 0.0
 var on_slip: Callable = Callable()   # (from): seen and heard (Main)
 func slip(from: Vector3) -> bool:
 	if realm or invuln > 0.0 or hp <= 0.0 or Store.god(): return false
-	var k := Law.dodge()
-	if k <= 0.0 or randf() >= k: return false
+	if dodge <= 0.0 or randf() >= dodge: return false
 	slip_lean()
 	if on_slip.is_valid(): on_slip.call(from)
 	return true
@@ -191,10 +192,15 @@ var ward := 0.0; var ward_t := 0.0   # what is left of it; how long since the la
 var on_ward: Callable = Callable()   # (what: "up" it is there again, "hit" it held a blow, "gone" broken by one; from): seen and heard (Main)
 func ward_max() -> float: return 0.0 if realm or no_hp else Law.ward()
 func immune() -> bool: return not realm and Law.immune()
+## ((다음 버전), the owner's, C-ㄷ-6: "슈퍼아머(경직,밀림없음.총기 반동없음.)공격속도50%증가") 전쟁의 포효, the orc's active skill, while it
+## lasts (WarCry sets these two). firm: nothing staggers you, throws you or carries you off (FIRM; a shove: Enemies.update, which
+## gives you your own way back), and your guns do not kick (Guns); what strikes you still hurts. haste: how much faster you attack
+var firm := false; var haste := 1.0
+const FIRM := ["기절", "공포", "거품"]
 ## something of theirs would take hold of you now (what: its name, for the word on the screen): true when it does not
 var on_resist: Callable = Callable()   # (what): Main
 func resists(what: String) -> bool:
-	if not immune(): return false
+	if not immune() and not (firm and FIRM.has(what)): return false
 	if on_resist.is_valid(): on_resist.call(what)
 	return true
 ## what your giant turret's wall of steam takes off a blow from outside it while you are inside (HeroTower.cover, (다음 버전)): (how much, from where) -> what is left
@@ -211,7 +217,8 @@ func _ward_step(dt: float) -> void:
 func _ward_take(dmg: float, from: Vector3) -> float:
 	ward_t = 0.0
 	if ward <= 0.0: return dmg
-	var took := minf(ward, dmg); ward -= took; shake = maxf(shake, 0.05 + took * 0.002)
+	var took := minf(ward, dmg); ward -= took
+	if not firm: shake = maxf(shake, 0.05 + took * 0.002)
 	if ward < 0.5: ward = 0.0
 	if on_ward.is_valid(): on_ward.call("hit" if ward > 0.0 else "gone", from)
 	return dmg - took
@@ -243,7 +250,8 @@ func hurt(dmg: float, from: Vector3, zone := "body", sure := false) -> void:
 	if zone == "body" and int(items.vest) > 0:
 		dmg *= 0.5; items.vest = int(items.vest) - 1; Store.persist(); Snd.play("metal", 1.0, Snd.listener)   # (at the camera, as there: through the panner)
 		if int(items.vest) == 0 and say.is_valid(): say.call("방탄조끼가 다 닳았습니다")
-	dmg = maxf(1.0, roundf(dmg)); hp = maxf(0.0, hp - dmg); since_hurt = 0.0; shake = maxf(shake, 0.1 + dmg * 0.008)
+	dmg = maxf(1.0, roundf(dmg)); hp = maxf(0.0, hp - dmg); since_hurt = 0.0
+	if not firm: shake = maxf(shake, 0.1 + dmg * 0.008)
 	if on_hurt.is_valid(): on_hurt.call(dmg, from)
 
 ## thrown through the air: the given velocity, and no steering until you come down
@@ -273,6 +281,7 @@ func reset(x: float, z: float, yaw_: float) -> void:
 	jump_buf = 0.0; sprint_lock = 0.0; shake = 0.0; land_dip = 0.0; recoil_pitch = 0.0; look_dx = 0.0; look_dy = 0.0; kick = Vector3.ZERO; kick_v = Vector3.ZERO; fov_kick = 0.0; fov_v = 0.0; feel_v = Vector3.ZERO; _feel_due = false
 	jump_mul = 1.0; slow_mul = 1.0; grip = 1.0; launched = false; chute = false; since_zip = 9.0
 	hp = max_hp; ward = 0.0; ward_t = 0.0; air_n = 0; dash_t = 0.0; _dash_done = false; invuln = 0.0; stun_t = 0.0; fear_t = 0.0; toss_on = false; ads = 0.0; jet_on = false; jet_t = 0.0; jet_last_tap = -9.0; Snd.jet(0.0)
+	swift = 1.0; dodge = 0.0; firm = false; haste = 1.0
 	out = false; carry_mul = 1.0; held = false; zero_g = false; grav_k = 1.0; touch_t = 9.0
 	step_phase = 0.0; step_dist = 0.0; sprint_blend = 0.0   # (the stride starts afresh: the first step's sound comes as far in as on a first start)
 
@@ -311,7 +320,7 @@ func update(dt: float, cam: Camera3D, time: float) -> void:
 	if m > 1.0: f /= m; sd /= m
 	sprint_lock = maxf(0.0, sprint_lock - dt)
 	sprinting = in_run and f > 0.3 and sprint_lock <= 0.0 and not no_sprint
-	var speed := (8.2 if sprinting else 5.4) * move_mul * ads_slow * slow_mul * carry_mul * (1.0 if realm else Law.speed_mul())   # (바람걸음: Law.REWARD)
+	var speed := (8.2 if sprinting else 5.4) * move_mul * ads_slow * slow_mul * carry_mul * swift   # (swift: 바람걸음's)
 	var sy := sin(yaw); var cy := cos(yaw)
 	var tx := (-sy * f + cy * sd) * speed; var tz := (-cy * f - sy * sd) * speed
 	if fear_t > 0.0 and not stunned and not toss_on: tx = fear_x * 8.2; tz = fear_z * 8.2; jump_buf = 0.0
@@ -388,13 +397,13 @@ func _float(dt: float, cam: Camera3D, time: float) -> void:
 		var ud := (1.0 if (in_up and not in_down) else (-1.0 if (in_down and not in_up) else 0.0)) if free else 0.0
 		var want := fwd * f + Vector3(cos(yaw), 0.0, -sin(yaw)) * sd + Vector3.UP * ud
 		if want.length() > 1.0: want = want.normalized()
-		var tgt := want * float(JET_ZG.top) * (float(JET_ZG.boost) if in_run and free else 1.0); var push := clampf((tgt - vel).length() / float(JET_ZG.top), 0.0, 1.0)
+		var tgt := want * float(JET_ZG.top) * (float(JET_ZG.boost) if in_run and free else 1.0) * swift; var push := clampf((tgt - vel).length() / float(JET_ZG.top), 0.0, 1.0)
 		vel += (tgt - vel) * (1.0 - exp(-dt * float(JET_ZG.acc)))
 		Snd.jet(0.15 + 0.15 * want.length() + 0.55 * push, dt); jump_buf = 0.0   # (as hard as it pushes; jump is up here, not a kick)
 	else: vel *= exp(-dt * float(ZG.drag))
 	if jump_buf > 0.0 and touch_t < 0.3 and not stunned and not out:   # kicking off what you touch, the way you look (or away from it)
 		var d := fwd if fwd.dot(touch_n) > 0.15 else (touch_n + fwd * 0.5).normalized()
-		vel = d * float(ZG.kick) + vel * 0.2; jump_buf = 0.0; touch_t = 9.0; Snd.play("zg_kick")
+		vel = d * float(ZG.kick) + vel * 0.2; jump_buf = 0.0; touch_t = 9.0; Snd.mine("zg_kick")
 	jump_buf -= dt; touch_t += dt
 	var r1: Array = Phys.move_xz(pos, vel.x * dt, 0.0, R, HEIGHT, 0.0); pos = r1[0]
 	if r1[1]: touch_n = Vector3(-signf(vel.x), 0, 0); vel.x *= -float(ZG.bounce); touch_t = 0.0

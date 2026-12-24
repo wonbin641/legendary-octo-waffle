@@ -96,8 +96,8 @@ func _reward(r: String, head := "") -> Control:
 ## a gift's words for the screen in hand: a mouse's wheel or the two buttons a finger has for it (Main.zoom_buttons_for); the
 ## keys, the touch screen's own buttons or a pad's
 func _turned(t: String) -> String:
-	if ui.is_touch: return t.replace("마우스 휠로", "+ - 버튼으로").replace("X 키로", "포탑 버튼으로").replace("V 키는", "근접 버튼은")
-	return t.replace("X 키로", "오른쪽 스틱을 눌러").replace("V 키는", Pad.label(JOY_BUTTON_B, ui.pad_ps) + "은") if ui.pad else t
+	if ui.is_touch: return t.replace("마우스 휠로", "+ - 버튼으로").replace("X 키로", "포탑 버튼으로").replace("V 키는", "근접 버튼은").replace("Q 키로", "투명 버튼으로").replace("B 키로", "포효 버튼으로")
+	return t.replace("X 키로", "오른쪽 스틱을 눌러").replace("V 키는", Pad.label(JOY_BUTTON_B, ui.pad_ps) + "은").replace("Q 키로", "십자 아래로").replace("B 키로", "십자 오른쪽(스테이지 5는 위)으로") if ui.pad else t
 const NIGHT_UP := Color("16203a"); const GIFT := Color("7be3cf")   # (the card's ground; a gift's name, in the elves' light)
 
 ## how far the run is: each stage of 6 and whether it is won
@@ -136,7 +136,7 @@ func layout() -> void:
 	(root.get_meta("panel") as Control).set_meta("max_w", minf(W2 if two else W, s.x - 16.0 - 2.0 * maxf(float(ui.safe[0]), float(ui.safe[2]))))   # (clear of a camera hole on either side)
 	var low := s.y < 520.0 and s.x >= 640.0; b_cols.vertical = not low; b_cols.add_theme_constant_override("separation", 14)   # (the boon: its picture over its words, beside them on a low screen)
 	(b_root.get_meta("panel") as Control).set_meta("max_w", minf(900.0 if low else 620.0, s.x - 16.0 - 2.0 * maxf(float(ui.safe[0]), float(ui.safe[2]))))
-	b_pic.custom_minimum_size = Vector2(0, clampf(s.y - 160.0, 120.0, 260.0) if low else clampf(s.y - 480.0, 130.0, 250.0)); b_pic.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; b_body.size_flags_stretch_ratio = 1.5 if low else 1.0; ui._size_panel(b_root)
+	b_pic.custom_minimum_size = Vector2(0, clampf(s.y - 160.0, 120.0, 260.0) if low else clampf(s.y - 512.0, 130.0, 250.0)); b_pic.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; b_body.size_flags_stretch_ratio = 1.5 if low else 1.0; ui._size_panel(b_root)
 	pic.custom_minimum_size = Vector2(0, clampf(minf(s.y - 192.0, minf(s.x - 16.0, W2) * 0.42), 120.0, 440.0) if two else clampf(minf(s.y - 470.0, s.x * 0.62), 170.0, 460.0)); left.size_flags_stretch_ratio = 1.15 if two else 1.0
 	ui._size_panel(root)
 
@@ -203,6 +203,9 @@ func gift_rows(into: Container) -> void:
 ## a gift in one line, from its numbers
 static func gift_line(g: Dictionary) -> String:
 	var say := [str(g.name)]
+	if str(g.get("id", "")) == "wind": say.push_back("Q 키로 %d초 투명" % roundi(float(g.t)))
+	if str(g.get("id", "")) == "cry": say.push_back("B 키로 모든 아군 %d초 사기 · 공격 속도 +%d%%" % [roundi(float(g.t)), roundi((float(g.rate) - 1.0) * 100.0)])
+	if g.has("steal"): say.push_back("%d m 안의 적에게서 체력 흡수 (가까울수록 많이, 최대 %d%%)" % [roundi(float(g.far)), roundi(float(g.steal) * 100.0)])
 	if g.has("speed"): say.push_back("이동 속도 +%d%%" % roundi((float(g.speed) - 1.0) * 100.0))
 	if g.has("dodge"): say.push_back("회피율 %d%%" % roundi(float(g.dodge) * 100.0))
 	if g.has("ward"): say.push_back("%d초 동안 안 맞으면 방어막 %d" % [roundi(float(g.ward_t)), roundi(float(g.ward))])
@@ -240,8 +243,12 @@ func _mount(gun: String) -> void:
 func scope_slot(col: Container) -> void:
 	var l := ui.lbl(str(Law.REWARD.elf.part.name), ui.f_bold, 14, GIFT); l.set_meta("scope", ui.cu_gun); col.add_child(l)
 	col.add_child(ui.lbl(_turned("사거리와 배율에 끝이 없음 · 조준 중 마우스 휠로 확대 · 떼거나 바꿀 수 없습니다"), ui.f_body, 12, Ui.STEEL, true))
-## the settings' list of keys: the turret's and the scope's own, once they are yours
+## the settings' list of keys: the two skills', the turret's and the scope's own, once they are yours
 func keys_line(into: Container) -> void:
+	var say := []
+	if Law.has_active("wind"): say.push_back("바람걸음 · 투명 버튼 (끝나고 3분 뒤 다시)" if ui.is_touch else "바람걸음 Q (마우스를 끌어 둘러보는 창에서는 N) · 패드 십자 ↓")
+	if Law.has_active("cry"): say.push_back("전쟁의 포효 · 포효 버튼 (스테이지마다 한 번)" if ui.is_touch else "전쟁의 포효 B · 패드 십자 → (스테이지 5는 ↑)")
+	if not say.is_empty(): into.add_child(ui.lbl("스테이지 1~5의 스킬 · " + " · ".join(say), ui.f_body, 13, Ui.INK, true))
 	if Law.has_active("tower"):
 		into.add_child(ui.lbl("거대 룬 포탑 · 게이지가 가득 차면 포탑 버튼 세우기 · 포탑 앞에서 근접 버튼 망치질" if ui.is_touch else
 			"거대 룬 포탑 · 게이지가 가득 차면 X 세우기 · 포탑 앞에서 V 망치질 · 패드 오른쪽 스틱 누르기 세우기 %s 망치질" % ("○" if ui.pad_ps else "B"), ui.f_body, 13, Ui.INK, true))

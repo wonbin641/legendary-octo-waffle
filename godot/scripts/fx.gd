@@ -153,6 +153,12 @@ static func shown(c: Color) -> Color:
 func glow(at: Vector3, vel: Vector3, life: float, s0: float, s1: float, col: Color, grav := 0.0, drag := 0.0) -> void:
 	_glow.emit(at, vel, life, s0, s1, col, grav, drag)
 
+## health drawn out of one you hurt into you (피의 갈증, Hud._sips, (다음 버전)): a few red motes from him to you, there the sooner the nearer
+func sip(from: Vector3, to: Vector3, n: int) -> void:
+	for i in n:
+		var o := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 0.24; var d := to - from - o; var T := clampf(d.length() / 15.0, 0.16, 0.6) * randf_range(0.85, 1.2)
+		glow(from + o, d / T, T, 0.1, 0.03, Color(1.0, 0.13, 0.18, 0.9))
+
 ## a speck of blood or a bit off a zombie (ZombieArt.gore, 1.84.0): its own pool, laid over, so the blood never crowds out the
 ## sparks and smoke (nor they it); nothing drawn from the game's random numbers here
 func gore(at: Vector3, vel: Vector3, life: float, s0: float, s1: float, col: Color, grav := 9.8, drag := 0.6) -> void:

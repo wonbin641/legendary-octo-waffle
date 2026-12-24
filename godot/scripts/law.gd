@@ -18,16 +18,26 @@ extends RefCounted
 ## 얻는데 총기하나에만 장착가능하고 못바꿈. 무한사거리와무한줌을가진 조준경. 마우스휠로 확대가능". And for the dwarf ((다음 버전), the
 ## owner's, C-ㄷ-4): "드워프 보상은 액티브 스킬은 지금 드워프의 궁극기와 같아. 포탑을 건설하고, 드워프에게 망치도 주고 망치로 포탑을
 ## 때리면 포탑체력이 회복돼. 패시브는 5초간 안맞으면 방어막 200이 생성돼. 그리고 상태이상을 안당해. 기절, 화상, 출혈 등등": the active
-## skill is HeroTower's, the shield Player's (ward), what no longer takes hold Player.immune's. The other two's are to come: a
-## people not in here is played and finished all the same, and has its reward from the day it is written in here (won keeps it)
+## skill is HeroTower's, the shield Player's (ward), what no longer takes hold Player.immune's. Then ((다음 버전), the owner's,
+## C-ㄷ-6) the elf's walk made a skill of its own: "엘프 패시브 스킬을 액티브로 바꾸고 지속시간20초에 지속시간지난이후로 쿨타임 3분. 투명,이속30프로
+## 증가,회피율 50프로,발,총기 소리0이 됨. 그렇지만 몸에 맞는 피격판정은 그대로임. 즉 적은 자신을 인식 못하지만 허공에 쏘다가 내가 맞을수
+## 있음" (WindWalk; until then it was with you always, 10 % and 50 %), and the orc's two: "오크 패시브스킬. 자신의 반경 10M내에서 생명력
+## 흡수함. 자신과 근접한 적에게는 100퍼센트. 10미터에서는 10퍼센트. 가까울수록 흡수율 높아짐. 상대가 받은데미지(자신이 가한데미지 아님. …)"
+## (steal, Enemies.drain) and "액티브스킬:전쟁의 포효. 크게 포효하여 모든 아군들이 사기를 얻는다. 30초간 슈퍼아머(경직,밀림없음.총기
+## 반동없음.)공격속도50%증가.초당 체력 50 회복. 스테이지당 한번만쓸수있음" (WarCry). The demon's is to come: a people not in here is
+## played and finished all the same, and has its reward from the day it is written in here (won keeps it)
 const REWARD := {
 	"elf": {
-		"passive": {"name": "바람걸음", "speed": 1.1, "dodge": 0.5, "text": "주인공의 이동 속도 +10% · 회피율 50%"},
+		"active": {"id": "wind", "name": "바람걸음", "t": 20.0, "cd": 180.0, "speed": 1.3, "dodge": 0.5, "text": "Q 키로 20초 동안 투명해져 적이 알아보지 못합니다 · 이동 속도 +30% · 회피율 50% · 발소리와 총소리 없음 · 몸은 그대로라 적이 허공에 쏜 것에 맞을 수 있습니다 · 끝나고 3분 뒤에 다시 쓸 수 있습니다"},
 		"part": {"id": "farscope", "name": "천리안 조준경", "text": "사거리와 배율에 끝이 없는 조준경 · 조준 중 마우스 휠로 확대 · 총 하나에만 달 수 있고, 한 번 달면 바꾸거나 뗄 수 없습니다"},
 	},
 	"dwarf": {
 		"active": {"id": "tower", "name": "거대 룬 포탑", "text": "드워프의 궁극기 그대로 · 사람 키 3배의 포탑이 12초 동안 가까운 적을 쏘고 증기 방벽으로 지켜 줍니다 · 싸우면 게이지가 차고, 가득 차면 X 키로 세웁니다 · 포탑 앞에서 V 키는 망치가 되어, 때리면 포탑의 체력이 회복됩니다"},
 		"passive": {"name": "룬 갑주", "ward": 200.0, "ward_t": 5.0, "immune": true, "text": "5초 동안 맞지 않으면 방어막 200 생성 · 기절, 화상, 출혈 같은 상태 이상에 걸리지 않음"},
+	},
+	"orc": {
+		"active": {"id": "cry", "name": "전쟁의 포효", "t": 30.0, "rate": 1.5, "heal": 50.0, "text": "B 키로 크게 포효해 모든 아군의 사기를 올립니다 · 30초 동안 슈퍼아머(경직과 밀림, 총기 반동 없음) · 공격 속도 +50% · 초당 체력 50 회복 · 스테이지마다 한 번만 쓸 수 있습니다"},
+		"passive": {"name": "피의 갈증", "steal": 1.0, "steal_far": 0.1, "near": 1.5, "far": 10.0, "text": "반경 10 m 안의 적에게 준 피해만큼 체력 흡수 · 바로 앞에서는 100%, 10 m에서는 10%, 가까울수록 많이 · 적이 실제로 잃은 체력까지만"},
 	},
 }
 
@@ -83,18 +93,9 @@ static func win(stage: int, r: String) -> bool:
 	law.done.push_back(stage); Store.save["law"] = fix(law)
 	return str(Store.save.law.race) == ""
 
-## what the finished runs leave the 주인공: how much faster on their feet, how often an attack is slipped. Only as the 주인공
-## (Player: not while one of stage 6's peoples)
-static func speed_mul() -> float:
-	var k := 1.0
-	for r: String in won(): k *= float(_passive(r).get("speed", 1.0))
-	return k
-static func dodge() -> float:
-	var miss := 1.0   # (more than one people's: each its own chance)
-	for r: String in won(): miss *= 1.0 - float(_passive(r).get("dodge", 0.0))
-	return 1.0 - miss
-## ...the shield they have once nothing has hit them for a while (0: none; how long that is), whether what takes hold of a body
-## takes none of theirs: the best of each
+## what the finished runs leave the 주인공, only as the 주인공 (Player, Enemies: not while one of stage 6's peoples): the shield
+## they have once nothing has hit them for a while (0: none; how long that is), whether what takes hold of a body takes none of
+## theirs: the best of each
 static func ward() -> float:
 	var n := 0.0
 	for r: String in won(): n = maxf(n, float(_passive(r).get("ward", 0.0)))
@@ -105,6 +106,15 @@ static func ward_t() -> float:
 		if _passive(r).has("ward_t"): t = minf(t, float(_passive(r).ward_t))
 	return t
 static func immune() -> bool: return won().any(func(r): return bool(_passive(r).get("immune", false)))
+## ...and how much of the health a foe lost to them comes to them, by how far off he stood (between his skin and yours, m): all of
+## it at arm's length, a tenth at 10 m, nothing beyond
+static func steals() -> bool: return won().any(func(r): return _passive(r).has("steal"))
+static func steal(d: float) -> float:
+	var k := 0.0
+	for r: String in won():
+		var P := _passive(r)
+		if P.has("steal") and d <= float(P.far): k = maxf(k, lerpf(float(P.steal), float(P.steal_far), clampf((d - float(P.near)) / (float(P.far) - float(P.near)), 0.0, 1.0)))
+	return k
 static func _passive(r: String) -> Dictionary: return (REWARD.get(r, {}) as Dictionary).get("passive", {})
 static func has_part(id: String) -> bool: return _has("part", id)
 static func has_active(id: String) -> bool: return _has("active", id)

@@ -868,6 +868,7 @@ func _rc_back(e: Enemies.Foe, yaw: float, t := RC_REV_T) -> void:
 ## broken, its battery bursts: sparks out of its chest for anyone close (in the team modes, anyone of the other side: one of
 ## ours never hurts you)
 func rc_burst(e: Enemies.Foe) -> void:
+	en.here()   # (whoever really is close by: WindWalk)
 	var c := Vector3(e.pos.x, e.pos.y + 1.0 * e.scale, e.pos.z)
 	if fx: fx.spark(c); fx.spark(c + Vector3(0.3, 0.2, 0)); fx.spark(c + Vector3(-0.2, 0.3, 0.2))
 	Snd.play("toy_boom", 0.7, c); Music.blast(c)
@@ -1114,7 +1115,7 @@ func team_act(e: Enemies.Foe, dt: float, tg, spare, still := false) -> void:
 	elif tg != null and aimed:
 		e.react -= dt
 		if e.react <= 0.0:
-			var tp: Vector3 = tm.feet(tg); var fd := Vector2(tp.x - e.pos.x, tp.z - e.pos.z).length()
+			var tp: Vector3 = tm.taken(tg); var fd := Vector2(tp.x - e.pos.x, tp.z - e.pos.z).length()
 			if float(k.bomb_cd) <= 0.0 and e.burst <= 0 and fd > BOMB_NEAR and fd < BOMB_FAR and absf(tp.y - e.pos.y) < 3.0: _bot_throw(e)
 			elif float(k.pod_cd) <= 0.0 and e.burst <= 0 and fd > POD_NEAR and fd < POD_FAR: _bot_launch(e)
 			elif fd < GUN_R: tm._burst(e, tg, dt)

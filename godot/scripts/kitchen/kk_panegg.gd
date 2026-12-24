@@ -53,7 +53,7 @@ static func act(_t: ToyFoes, e: Enemies.Foe, dt: float, dist: float, to: Vector2
 		if not KitchenFoes.due(e): KitchenFoes.turn(e, face_yaw, 4.0, dt); KitchenFoes.ground(e, 0.0, 0.0, dt); return
 		if not bool(k.get("hitdone", false)):   # (the strike: a step in, its reach before it)
 			k.hitdone = true; k.after = KitchenFoes.now() + float(A.after); LivingFx.sfx_near("toy_k_whoosh", e.pos, 0.7, 0.03, 1.0 if A == LANCE else 0.8)
-			if dist < float(A.reach) + Player.R and LivingFoes.faces(e, to, 0.75) and absf(KitchenFoes.tf.player.pos.y - e.pos.y) < 1.6:
+			if KitchenFoes.strikes(e, dist, to, float(A.reach) + Player.R, 0.75, 1.6):
 				if KitchenFoes.hit_you(e, A.dmg, e.pos, A.kb):
 					KitchenFoes.note("knight hit")
 					if A == BASH: LivingFx.sfx_near("toy_k_pan", e.pos, 1.0, 0.03)

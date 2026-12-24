@@ -239,7 +239,8 @@ func _start_look() -> void:
 
 ## anyone who has moved since the look began, or fires: caught
 func _watch() -> void:
-	if m.player_in() and not _is_caught(m.player):
+	if m.en.unseen(): ref[m.player] = m.player.pos; ref_shots = m.guns.shots   # (바람걸음: the room's owner does not see you move either, (다음 버전))
+	elif m.player_in() and not _is_caught(m.player):
 		var p0: Vector3 = ref.get(m.player, m.player.pos); var p: Vector3 = m.player.pos
 		if Vector2(p.x - p0.x, p.z - p0.z).length() > MOVE_TOL or absf(p.y - p0.y) > 0.6 or m.guns.shots > ref_shots or m.guns.melee_on: _catch(m.player)
 	for u in m.units("us") + m.units("them"):

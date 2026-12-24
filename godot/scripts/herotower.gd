@@ -156,7 +156,7 @@ func update(dt: float) -> void:
 	_look_t -= dt
 	if near != null and not fair(near): near = null; _look_t = 0.0
 	if _look_t <= 0.0: _look_t = LOOK; near = _pick(at)
-	_bolt_t -= dt
+	_bolt_t -= dt * (en.cry.rate() if en.cry != null else 1.0)   # (your cry of war: half as fast again, WarCry)
 	if _bolt_t <= 0.0:
 		_bolt_t = float(U().every)
 		if near != null and not _hush(): _shoot(at)
@@ -244,6 +244,10 @@ func side(from: Vector3) -> Vector3:
 	var d := Vector2(from.x - b.pos.x, from.z - b.pos.z).normalized() * TurretArt.R * b.k
 	return b.pos + Vector3(d.x, clampf(from.y - b.pos.y + 1.1, 0.4, b.top() * 0.7), d.y)
 
+## ...and what your cry of war gives it back (WarCry)
+func cheer(h: float) -> void:
+	if body != null and hp > 0.0: hp = minf(most(), hp + h)
+
 ## a bite, a horn, a charge that lands on you by the game's own rules (Game.bitten, poison, stun, slam; Animals.toss): on the
 ## turret instead, when it is the turret he goes for. True: nothing of it is for you
 func took(e: Enemies.Foe, dmg: float) -> bool:
@@ -258,7 +262,8 @@ func lure(e: Enemies.Foe, eye: Vector3, your_eye: Vector3, dt: float) -> bool:
 	e.tower_t -= dt
 	if e.tower_t <= 0.0 and not busy(e):
 		e.tower_t = randf_range(AGAIN.x, AGAIN.y); var was := e.at_tower
-		e.at_tower = _tempts(e) and body.lures(eye, Vector2(you.pos.x - e.pos.x, you.pos.z - e.pos.z).length(), -1.0 if Phys.line_of_sight(eye, your_eye) else 0.0)
+		var gone := en.unseen()   # (바람걸음: the turret is all he can see, WindWalk)
+		e.at_tower = _tempts(e) and body.lures(eye, 99.0 if gone else Vector2(you.pos.x - e.pos.x, you.pos.z - e.pos.z).length(), -1.0 if not gone and Phys.line_of_sight(eye, your_eye) else 0.0)
 		if e.at_tower != was: e.los_t = 0.0; e.no_los = 0.0   # (he looks at once at what he now goes for)
 	if not e.at_tower: return false
 	# at its side on his way to its middle: whoever walks there stops before it, whoever shoots there meets its pillar

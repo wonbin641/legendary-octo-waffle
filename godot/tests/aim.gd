@@ -97,7 +97,7 @@ func _ready() -> void:
 	if only == "view3": await _view3_check()
 	if only == "sky": await _sky_check()   # (to be run with both renderers: the full run, opengl3, has it too, but the flaw it was made for was Forward+'s)
 	if only == "drone": await _drone_check()
-	if only == "law": await _law_check(); await _forge_check()
+	if only == "law": await _law_check(); await _forge_check(); await _cloak_check()
 	if only == "fplus":   # (Forward+ only: the full run's driver, opengl3, draws with the compatibility renderer; 5-1's kitchen's glare as the computer draws it, 1.87.0, 5-2's bathroom's, 1.89.0, and 5-3's living room's and its television's light, 1.90.0)
 		if room in ["", "smoke"]: await _fplus_check()   # (--room=smoke: this one alone, 1.99.1; the whole block takes 13 minutes here)
 		await _rooms_glare(room)
@@ -142,6 +142,7 @@ func _ready() -> void:
 	await _drone_check()   # (1.100.0: stage 4's 드론 A drawn, after them all)
 	await _law_check()   # (1.101.0: the elf's scope, after them all)
 	await _forge_check()   # ((다음 버전): the dwarf's giant turret and hammer, drawn)
+	await _cloak_check()   # ((다음 버전): 바람걸음 drawn on you)
 	main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 	_end()
 
@@ -1328,6 +1329,36 @@ func _forge_check() -> void:
 	check("거대 룬 포탑 as it is drawn (X, the gauge full): from twelve metres off it stands in the picture from the ground to three people's height (5.4 m), solid, blue on it; V before it is the rune hammer, in the right half of your view with the gun gone from it, and it gives the turret 300 of its health; then the gun is back",
 		B != null and B.k == 1.0 and absf(tall - 5.4) < 0.45 and seen[0] > 0.9 and seen[1] > 0.02 and seen[1] > float(seen[2]) * 3.0 and ham.slice(0, 4) == [true, true, true, false] and ham[4] > 0.03 and ham[4] > float(ham[5]) * 3.0 and ham.slice(6) == [1300.0, false, true], [snappedf(tall, 0.01), seen, ham])
 	_draws(true); main.to_menu(); Store.save = keep; Store.persist(); main.command("gfx " + gfx); main.apply_settings(); await _frames(2)
+## 바람걸음 ((다음 버전), WindWalk; the owner's, C-ㄷ-6: "투명") as this renderer draws it on you (Cloak): before a board of red and
+## white squares the pistol in your hands, and in 3인칭 the 주인공, cover what is behind them; the skill on, the squares show through
+## them, and enough of them is left to see that they are there; the skill over, they cover it as they did
+func _cloak_check() -> void:
+	var P: Player = main.player; var keep: Dictionary = Store.save.duplicate(true); var gfx := str(Store.settings.gfx); var third: bool = Store.settings.view3; main.command("gfx low"); _draws(false)
+	Store.save.law = Law.blank(); Store.save.law.won = ["elf"]; Store.save.loadout = ["pistol", null, null, null, null, null, null]
+	main.command("start 1"); await _game(0.9); P.invuln = 1e9; main.v3.choose(false, "man"); await _game(0.3)
+	for e in main.enemies.list: e.pos = Vector3(500.0, 0.0, 500.0); e.alert = false
+	P.pos = Vector3(0.0, 0.0, 6.0); P.yaw = 0.0; P.pitch = 0.0; await _game(0.6); var board := MeshInstance3D.new(); board.mesh = QuadMesh.new(); (board.mesh as QuadMesh).size = Vector2(9.0, 6.0)
+	var sh := Shader.new(); sh.code = "shader_type spatial; render_mode unshaded, fog_disabled, cull_disabled; void fragment() { vec2 q = floor(UV * vec2(45.0, 30.0)); ALBEDO = mod(q.x + q.y, 2.0) < 0.5 ? vec3(0.8) : vec3(0.7, 0.02, 0.02); }"
+	var mt := ShaderMaterial.new(); mt.shader = sh; board.material_override = mt; board.position = Vector3(0.0, 1.6, 3.2); main.add_child(board)
+	var apart_ := func(p: Color, o: Color) -> float: return absf(p.r - o.r) + absf(p.g - o.g) + absf(p.b - o.b)
+	var seen := {}; var w: WindWalk = main.enemies.wind
+	for behind: bool in [false, true]:
+		main.v3.choose(behind, "man"); await _game(0.8); var it: Node3D = main.v3.hero if behind else main.view; var row := []; var mask := []; w.cd = 0.0
+		for step in 3:
+			if step == 1: w.press(); await _game(0.8)
+			elif step == 2: w.left = 0.01; await _game(0.8)
+			var two: Array = await _with_and_without(it); var a: Image = two[0]; var b: Image = two[1]; var sum := 0.0
+			if step == 0:   # (the places it covers)
+				for y in range(0, a.get_height(), 3):
+					for x in range(0, a.get_width(), 3):
+						if apart_.call(a.get_pixel(x, y), b.get_pixel(x, y)) > 0.3: mask.push_back(Vector2i(x, y))
+			for q: Vector2i in mask: sum += apart_.call(a.get_pixelv(q), b.get_pixelv(q))
+			row.push_back(snappedf(sum / maxf(1.0, mask.size()), 0.001))   # (how far the picture with it is from the one without there, 0 to 3)
+		row.push_back(mask.size()); seen["the hero" if behind else "the pistol"] = row
+	check("바람걸음 as it is drawn on you, before a board of red and white squares: the pistol in your hands, and from behind the hero, solid before it; while it is on the squares show through them, their edges still there to be seen; over, as solid as before",
+		seen.values().all(func(q): return q[3] > 900 and q[1] < q[0] * 0.55 and q[1] > q[0] * 0.03 and absf(q[2] / q[0] - 1.0) < 0.15), seen)
+	board.queue_free(); main.v3.choose(third, "man"); _draws(true); main.to_menu(); Store.save = keep; Store.persist(); main.command("gfx " + gfx); main.apply_settings(); await _frames(2)
+
 ## the picture with something in it, and without (the HUD off it, the fight held still)
 func _with_and_without(n: Node3D) -> Array:
 	main.hold = true; main.hud.visible = false; _draws(true); await _frames(4); var a := _picture(); n.visible = false; await _frames(4); var b := _picture()

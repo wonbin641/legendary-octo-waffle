@@ -94,23 +94,23 @@ func busy() -> bool: return kind != "" or back > 0.0
 ## start throwing one (Guns.throw_start, which knows whether your hands are free)
 func start(k: String) -> void:
 	kind = k; t = 0.0; _gone = false; left[k] = int(left[k]) - 1; live = self
-	if k == SODA: Snd.play("toy_can_shake")
+	if k == SODA: Snd.mine("toy_can_shake")
 
 ## how far into its throw (of the whole throw: ThrowArt.T)
 func u() -> float: return t / float(ThrowArt.T[kind]) if kind != "" else 1.0
 
 func update(dt: float) -> void:
-	clock += dt
+	clock += dt; var qt := dt * (player.haste if player != null else 1.0)   # (전쟁의 포효, (다음 버전): your arm is quicker, what it throws is not)
 	for k in KINDS:   # one more comes every so often while you have fewer
 		if int(left[k]) >= int(MAX[k]): refill[k] = 0.0; continue
 		refill[k] = float(refill[k]) + dt
 		if float(refill[k]) >= float(EVERY[k]): refill[k] = 0.0; left[k] = int(left[k]) + 1
 	if kind != "":
-		var T: float = ThrowArt.T[kind]; var was := t / T; t += dt; var now := t / T
-		if was < float(ThrowArt.SWING[kind]) and now >= float(ThrowArt.SWING[kind]): Snd.play("toy_throw")
+		var T: float = ThrowArt.T[kind]; var was := t / T; t += qt; var now := t / T
+		if was < float(ThrowArt.SWING[kind]) and now >= float(ThrowArt.SWING[kind]): Snd.mine("toy_throw")
 		if not _gone and now >= float(ThrowArt.REL[kind]): _gone = true; _release(kind)
 		if now >= 1.0: kind = ""; back = AFTER
-	elif back > 0.0: back = maxf(0.0, back - dt)
+	elif back > 0.0: back = maxf(0.0, back - qt)
 	if root == null: return
 	_items(dt); _drops_update(dt); _puddles(dt); _clouds(dt)
 	veil_now = veil(eye) if eye.is_finite() else 0.0
