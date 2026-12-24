@@ -1191,7 +1191,7 @@ func update(dt: float, _time: float) -> void:
 	if robots.world != null: robots.tick(dt)
 	if toys.world != null: toys.tick(dt)
 	if folk.world != null: folk.tick(dt)
-	var cxf := _cam_xf(); var pic := _picture()
+	var cxf := _cam_xf(); var pic := _picture(); ManRig.tally()
 	for e in list:   # stage 2's zombies: their bones to the pose just set (ZombieArt: near every frame, further off less often)
 		if e.zb != null and e.g.visible: e.zb.sync(dt, cxf)
 		if e.art != null and e.g.visible: e.art.phone = phone; e.art.sync(dt, cxf)   # (and the rhinos' to where they go and what they are at, 1.98.0)

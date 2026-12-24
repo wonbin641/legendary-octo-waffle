@@ -153,6 +153,7 @@ static func make(e, parent: Node3D, fx_) -> Rig:
 static func warm(r: Rig) -> Array:
 	var shade := 1 << ((MoonShadow.CASTER if Gfx.fplus else Gfx.STAND_IN) - 1); var M := meshes()
 	var what := [[M[0], r.mi, r.mi.layers], [M[1], r.mi, r.mi.layers], [M[2], r.mi, r.mi.layers], [M[2], r.stand, shade], [_lens, r.lens, r.lens.layers]]
+	if r.hat != null: what.push_back([r.hat.mesh, r.hat, r.hat.layers])   # (his helmet: stage 1-1)
 	if r.phone: what = what.filter(func(q: Array) -> bool: return q[0] != M[0] and q[1] != r.stand)   # (a phone draws neither the finest nor a shadow)
 	return RhinoArt.tiny(what)
 
@@ -280,13 +281,18 @@ class Rig extends ManRig:
 			vel = Vector3(going.x, 0.0, going.z); d = vel * real; moving = true; run_k = clampf((vel.length() / sc - 0.4) / 2.6, 0.0, 1.0); ph = rng.randf()   # (come upon at a run: in the middle of a stride)
 			for i in 2: on[i] = false; from[i] = Vector3.ZERO; ftilt[i] = 0.3; fturn[i] = yaw
 		was_vel = vel; vel = vel.lerp(Vector3(d.x, 0.0, d.z) / maxf(real, 0.001), 1.0 - exp(-dt * 13.0)); var s := vel.length() / sc
-		moving = s > (0.28 if moving else 0.5); run_k = lerpf(run_k, clampf((s - 0.4) / 2.6, 0.0, 1.0) if moving else 0.0, 1.0 - exp(-dt * 8.0))
+		var went := moving; moving = s > (0.28 if moving else 0.5); run_k = lerpf(run_k, clampf((s - 0.4) / 2.6, 0.0, 1.0) if moving else 0.0, 1.0 - exp(-dt * 8.0))
 		if moving:
 			var wd := vel.normalized(); var w := wrapf(atan2(wd.x, wd.z) - yaw, -PI, PI)   # (the way he goes from the way he faces: + to his left)
 			back = absf(w) > (1.5 if back else 1.85); var t := wrapf(w + PI, -PI, PI) if back else w
 			hip_y = lerpf(hip_y, clampf(t * 0.72, -0.85, 0.85), 1.0 - exp(-dt * 8.0)); stood = yaw
 			var st := ElderArt.stride(s); var du := ElderArt.duty(s); var c := du * st; var hy := yaw + hip_y; var left := Basis(Vector3.UP, hy).x; var fw := 0.0 if back else clampf(cos(t), 0.0, 1.0)
-			ph = fposmod(ph + s * dt / st, 1.0); var wide := lerpf(0.115, 0.07, run_k); var a0 := -0.54 * c; var a1 := 0.46 * c; var away := (1.0 - du) * st
+			var wide := lerpf(0.115, 0.07, run_k); var a0 := -0.54 * c; var a1 := 0.46 * c; var away := (1.0 - du) * st; var lag := 0.0
+			if not went: ph = fposmod(du - 0.02 - (0.0 if (at[0] - at[1]).dot(wd) < 0.0 else 0.5), 1.0)   # (off from standing: the foot that is behind goes first)
+			for i in 2:
+				var q := fposmod(ph + 0.5 * i, 1.0)
+				if on[i] and q < du: lag = maxf(lag, a1 - q * st - (at[i] - pos).dot(wd) / sc)
+			ph = fposmod(ph + s * dt / st * (1.0 + 4.0 * clampf(lag / st, 0.0, 0.5)), 1.0)   # (a foot farther behind than it should be by now: quick steps till they are under him again, or he sinks to his knees over it)
 			for i in 2:
 				var q := fposmod(ph + 0.5 * i, 1.0); var sd := left * ((wide if i == 0 else -wide) * sc); own[i] = 1.0
 				if q < du:
@@ -355,7 +361,7 @@ class Rig extends ManRig:
 			G[B_TOEL if i == 0 else B_TOER] = Basis(Vector3.UP, fy) * Basis(Vector3(cos(sg * TOE_OUT), 0.0, -sin(sg * TOE_OUT)), minf(a, 0.0) + (a * 0.6 if not on[i] and a > 0.0 else 0.0))
 			var j := hp + hb * _off[B_THL if i == 0 else B_THR]; var r2 := 0.8150 * 0.8150 - Vector2(j.x - ank[i].x, j.z - ank[i].z).length_squared()
 			if on[i]: need = maxf(need, j.y - ank[i].y - sqrt(maxf(r2, 0.04)))
-		drop = maxf(need, lerpf(drop, need, 1.0 - exp(-dt * 12.0))); hp.y -= minf(drop, 0.3)
+		drop = maxf(need, lerpf(drop, need, 1.0 - exp(-dt * 12.0))); hp.y -= minf(drop, 0.2)
 		P[B_HIPS] = hp; G[B_HIPS] = hb
 		# the trunk: an old man's stoop, forward as he jogs, square behind the pistol as he aims
 		var want := 0.0; var wp := 0.0; var pt := 0.0; var sy := 0.0

@@ -9,18 +9,27 @@ extends RefCounted
 const GAP := [0.0, 0.05, 0.1, 0.1]   # by how far off he looks (band): so long from one pose to the next (s); 0: every frame
 const HID := 2.0                     # a wall between him and you: so many times as long
 const DOZE := 0.25                   # not yet awake (Enemies.ACT_R): only breathing
+const MOST := 16                     # about so many are posed in one frame. With more of them to pose than that the FIRST of them beside you
+const FIRST := 8                     # (within BESIDE metres, or less if there are more) are still posed each frame, and the rest all wait
+const BESIDE := 3.0                  # longer for their turns: nobody can watch so many at once
+static var asked := 0.0; static var near_ := 0; static var by := BESIDE; static var slow := 1.0; static var done := 0; static var turn := 0   # (in this frame, so far: poses asked for, men beside you; how near that is now; how much longer each waits; poses done; whose turn it is to start sooner or later)
+## a new frame begins (Enemies.update)
+static func tally() -> void:
+	by = clampf(by * (0.96 if near_ > FIRST else 1.04), 0.5, BESIDE); slow = maxf(1.0, asked / (MOST - mini(near_, FIRST)))
+	asked = 0.0; near_ = 0; done = 0
 
 var e = null; var mat: ShaderMaterial   # (his Enemies.Foe; his body's material)
-var acc := 0.0; var every := 0.0; var span := 0.0; var fresh := true   # (how long since his last pose; from one to the next; how long the way between the last two is; nothing of him to go on from)
+var acc := 0.0; var every := 0.0; var every_ := 0.0; var span := 0.0; var fresh := true   # (how long since his last pose; from one to the next, and what that is to become; how long the way between the last two is; nothing of him to go on from)
 var here := Vector3.INF; var going := Vector3.ZERO   # (where he was a frame ago, how fast he goes, m/s: he may come into the picture at a run)
 var before := PackedVector4Array(); var mixed := 1.0   # (the pose before the newest; how far on from it to that one he is drawn)
 
 ## how near he is seen, 0 the nearest (each body's own bands)
 func band() -> int: return 0
-## how long he may go from one pose to the next (s)
-func _wait() -> float:
+## how long he may go from one pose to the next (s), were there not so many of them
+func _gap() -> float:
 	if not e.awake: return DOZE
 	var g: float = GAP[band()]; return g if e.los or g <= 0.0 else g * HID
+func _beside() -> bool: return e.awake and float(e.dist) < by * float(e.scale)
 
 ## each frame he is drawn: whether he is to be posed now. seen: he can be in the picture
 func due(dt: float, seen: bool) -> bool:
@@ -29,7 +38,12 @@ func due(dt: float, seen: bool) -> bool:
 	if not seen:
 		if acc > 0.3: fresh = true
 		return false
-	if fresh or acc + dt * 0.5 >= every: return true
+	var g := _gap(); every_ = g
+	if _beside(): near_ += 1
+	else: asked += minf(1.0, dt / maxf(g, 0.001)); every_ = g if slow <= 1.0 else maxf(g, dt) * slow
+	var now := acc + dt * 0.5 >= every
+	if fresh: now = done < MOST * 1.5 or band() == 0 or before.is_empty()   # (a whole crowd come into the picture at one turn of your head: the far ones a frame or two later, till then each as he last was)
+	if now: done += 1; return true
 	_mix(minf(1.0, acc / maxf(span, 0.001)), dt); return false
 
 func _mix(k: float, dt: float) -> void:
@@ -42,11 +56,12 @@ func _between(_dt: float) -> void: pass
 ## a pose is worked out: its rows to the shader; at once close by, or to be reached by the time the next one is.
 ## real: how long since the one before
 func send(rows: PackedVector4Array, real: float) -> void:
-	var straight := fresh or every < 0.02 or before.size() != rows.size(); fresh = false
+	var first := fresh; var straight := first or every < 0.02 or before.size() != rows.size(); fresh = false
 	if hat != null: _in_hat(rows)
 	if not straight: mat.set_shader_parameter("was", before)
-	mat.set_shader_parameter("bones", rows); before = rows; span = real; _mix(1.0 if straight else 0.0, real)
-	every = move_toward(every, _wait(), 0.018)   # (little by little, so that how far behind he is never changes with a jerk)
+	mat.set_shader_parameter("bones", rows); before = rows.duplicate(); span = real; _mix(1.0 if straight else 0.0, real)   # (a copy: his rows are written over by the next pose, and the shader's `was` with them)
+	if first and every_ > 0.02: turn += 1; every = every_ * (0.5 + 0.5 * fmod(turn * 0.618, 1.0))   # (those who come into the picture together do not all take their turns together)
+	else: every = move_toward(every, every_, 0.018)   # (little by little, so that how far behind he is never changes with a jerk)
 
 # ---- a helmet on him (stage 1-1's men and their boss: the first shot to the head knocks it off) ----
 const IN_HAT := 0.78   # (his head in it, of its own size: no hair, headband or glasses through the shell)

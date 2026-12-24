@@ -321,6 +321,7 @@ static func make(e, parent: Node3D, fx_) -> Rig:
 static func warm(r: Rig) -> Array:
 	var shade := 1 << ((MoonShadow.CASTER if Gfx.fplus else Gfx.STAND_IN) - 1); var M := meshes(); var L: int = r.mi.layers
 	var what := [[M[0], r.mi, L], [M[1], r.mi, L], [M[2], r.mi, L], [M[3], r.mi, L], [M[3], r.stand, shade]] + r.things(L)
+	if r.hat != null: what.push_back([r.hat.mesh, r.hat, L])   # (his helmet: stage 1-1)
 	if r.phone: what = what.filter(func(q: Array) -> bool: return q[0] != M[0] and q[1] != r.stand and q[1] != r.pool)   # (a phone draws none of these)
 	return RhinoArt.tiny(what)
 
