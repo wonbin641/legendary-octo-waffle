@@ -22291,6 +22291,17 @@ func _whose(gm: Game, en: Enemies, w: World) -> Array:
 		for f in gm.rm.all: a.push_back(["fighter", weakref(f)])
 	return a
 
+## (2-N's guns) of the points of a hand of yours on one: how many are in the picture (74° up and down, 16:9; 0 to 1), and how near its middle the nearest comes (radians)
+func _in_sight(n: MeshInstance3D, cam: Camera3D) -> Array:
+	if not n.visible: return [0.0, PI]
+	var V: PackedVector3Array = n.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]; var T := cam.global_transform.affine_inverse() * n.global_transform; var c := 0; var m := PI
+	for v in V:
+		var q := T * v
+		if q.z > -0.05: continue
+		m = minf(m, Vector3.FORWARD.angle_to(q))
+		if absf(q.y) < -q.z * 0.7536 and absf(q.x) < -q.z * 1.34: c += 1
+	return [snappedf(float(c) / V.size(), 0.01), snappedf(m, 0.01)]
+
 # ---------------- stage 2-N ((다음 버전), the owner's: "2-N좀비 무한웨이브 만들어. 2-1의 맵을 기반으로 영내에 기관총 진지같은 것도
 # 만들어서 엎드려서 쏠수있게해. 고정형 기관총 포대같은거 여러개 설치해놔") ----------------
 ## 2-1's wall at dusk and the dead without end (Endless): its nine guns (GunPosts: taken hold of, shot, let go), its three gates
@@ -22353,6 +22364,8 @@ func _endless() -> void:
 		if gp.near() != p or not gp.press() or gp.on != p or pl.post != gp or g.post != gp or g.cur != p.id or g.st() != p.st: bad.push_back([p.where, "not taken", gp.near()]); continue
 		run.call(1.0); eyes[p.where] = snappedf(cam.global_position.y - p.level(), 0.01); var lim: float = p.arc if is_finite(p.arc) else PI
 		if absf(gp.hold_k() - 1.0) > 1e-6 or not p.rig.root.visible: bad.push_back([p.where, "hold", gp.hold_k()])
+		gp.pose(DT, true); var hip_ := [_in_sight(p.rig.hands[0], cam), _in_sight(p.rig.hands[2], cam)]; g.ads_held = true; run.call(0.8); gp.pose(DT, true); var aim_ := [_in_sight(p.rig.hands[0], cam), _in_sight(p.rig.hands[2], cam)]; g.ads_held = false; run.call(0.8)
+		if hip_[1][0] < 0.15 or minf(minf(hip_[0][1], hip_[1][1]), minf(aim_[0][1], aim_[1][1])) < 0.3: bad.push_back([p.where, "hands", hip_, aim_])   # (at the lying ones a fifth of your left one is: over the stock's small)
 		for yi in 9:
 			var off := lerpf(-lim, lim, yi / 8.0)
 			for pi in 5:
@@ -22371,7 +22384,7 @@ func _endless() -> void:
 			for j in 15: pl.update(DT, cam, 0.0)
 			pl.in_f = 0.0; off_ = maxf(off_, pl.pos.distance_to(up_)); pl.pos = up_; pl.vel = Vector3.ZERO
 		if gp.on != null or pl.post != null or g.post != null or [g.cur, g.wstate.rifle.mag, g.wstate.rifle.reserve] != had or up_.distance_to(at) > 0.05 or not gr or off_ < 1.0 or absf(ey) > 0.05: bad.push_back([p.where, "not let go", g.cur, up_, at, off_, ey])
-	check("(다음 버전) at every one of the nine: E takes hold of it from where you stand by it, your eye goes to its sights (0.6 m or less over the ground at the three you lie down at, 1.3 m and more standing), and what you see turns within its arc and no farther (the twin guns' all round); over the whole of it nothing of what stands round the gun is in the way of your eye nor its muzzle; the walking keys do nothing there; E again and you are on your feet where you were, your own gun in your hands with the rounds it had",
+	check("(다음 버전) at every one of the nine: E takes hold of it from where you stand by it, your eye goes to its sights (0.6 m or less over the ground at the three you lie down at, 1.3 m and more standing), and what you see turns within its arc and no farther (the twin guns' all round); over the whole of it nothing of what stands round the gun is in the way of your eye nor its muzzle; your hands are seen on it, never before its sights; the walking keys do nothing there; E again and you are on your feet where you were, your own gun in your hands with the rounds it had",
 		bad.is_empty() and L.all(func(p) -> bool: return float(eyes[p.where]) <= 0.6 if p.prone() else float(eyes[p.where]) >= 1.3), [bad.slice(0, 6), bad.size(), eyes, arcs])
 	# ---- their rounds and their heat: each its own, by the machine gun's rules; what you carry waits as you left it
 	var hints := []; g.hint = func(a: String, _s: float) -> void: hints.push_back(a)

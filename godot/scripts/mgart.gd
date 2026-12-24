@@ -619,6 +619,7 @@ static func pose(r: Rig, s: Dictionary) -> void:
 	_hands(r, ch, k, bool(s.get("you", false)))
 
 const WRIST := Vector3(0.0165, -0.014, 0.043)   # the fist's wrist (your right one's; the left's the other way across)
+const SMALL := Vector3(-0.006, 0.052, 0.842)   # (your own left hand lying behind the light one: over the stock's small, where you see it; a hero's seen from behind you is a little nearer his shoulder: grip)
 static func elbow(kind: String, right: bool) -> Vector3:
 	var x := 1.0 if right else -1.0
 	match kind:
@@ -660,7 +661,7 @@ static func _hands(r: Rig, ch: Dictionary, k: float, you: bool) -> void:
 	if not you or not r.manned: return
 	var L := r.kind == "light"
 	for right: bool in [true, false]:
-		var sx := 1.0 if right else -1.0; var g0 := grip(r.kind, right); var fistn := r.hands[0 if right else 2]; var armn := r.hands[1 if right else 3]; var el := elbow(r.kind, right)
+		var sx := 1.0 if right else -1.0; var g0 := grip(r.kind, right) if right or not L else SMALL; var fistn := r.hands[0 if right else 2]; var armn := r.hands[1 if right else 3]; var el := elbow(r.kind, right)
 		var wk := at_work(r, ch, k, right); var to: Vector3 = wk[0]; var u: float = wk[1]; var pulls: bool = wk[2]
 		if u <= 0.02:
 			fistn.visible = true
