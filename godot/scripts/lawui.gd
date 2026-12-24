@@ -153,7 +153,7 @@ func boon(r: String) -> void:
 	b_race = r; ui.open_sub("boon"); Snd.play("reward_fanfare")
 
 func render_boon() -> void:
-	ui.clear(b_body); var nm := str(Races.R[b_race].name); var free := Law.has_part("farscope") and Law.scope_gun() == ""
+	ui.clear(b_body); var nm := str(Races.R[b_race].name); var free := (Law.REWARD.get(b_race, {}) as Dictionary).has("part") and Law.has_part("farscope") and Law.scope_gun() == ""   # (the run that leaves the scope, and the scope on no gun yet)
 	b_body.add_child(ui.lbl("완주", ui.f_title, 20, Ui.VITAL))
 	b_body.add_child(ui.lbl("%s 스테이지 6을 끝까지 깼습니다" % Races.josa(nm, "으로"), ui.f_title, 22 if ui.size.y < 520.0 or ui.size.x < 560.0 else 30, Ui.INK, true))
 	b_body.add_child(_reward(b_race, "주인공에게 남은 것"))
