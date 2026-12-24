@@ -49,10 +49,10 @@ const CLIPS := {
 			[1, 13.25, 13.80, Vector3(-20.5, 0, -40), -3.85, 3.0], [0, 13.86, 14.40, Vector3(-21.0, 0, -39.0), -4.85, 3.0, {"hard": 1.1}]],
 		"hips": [[0, Vector3(0, -1.0, 1.0)], [0.75, Vector3(0, -2.6, 2.5)], [1.6, Vector3(0, -0.8, 0)], [2.6, Vector3(0, -0.4, 0)], [3.45, Vector3(0, 0, -1.4), 1], [3.72, Vector3(0, 0.2, -1.8), 1], [3.98, Vector3(0, -5.2, 6.8), 2], [4.35, Vector3(0, -5.2, 6.8), 1], [5.1, Vector3(0, -1.0, 1.2)], [6.2, Vector3(0, -0.6, 0)], [8.45, Vector3(0, -1.4, 0)], [8.80, Vector3(1.0, -2.2, -1.5)], [9.05, Vector3(1.6, -1.0, 2.8)], [9.7, Vector3(0, -1.0, 0)], [11.75, Vector3(0, -1.6, -0.6)], [12.0, Vector3(-0.5, -1.8, -2.2), 1], [12.26, Vector3(1.0, -3.2, 5.4), 2], [12.7, Vector3(1.0, -3.2, 5.6), 1], [13.5, Vector3(0, -1.0, 0.5)], [15.0, Vector3(0, -0.5, 0), 1]],
 		"lean": [[0, Vector3(0.20, 0, 0)], [0.75, Vector3(0.36, 0, 0)], [1.7, Vector3(0.08, 0, 0)], [2.6, Vector3(0.02, 0, 0)], [3.45, Vector3(-0.10, 0, 0), 1], [3.72, Vector3(-0.13, 0, 0), 1], [3.98, Vector3(0.56, 0, 0), 2], [4.35, Vector3(0.56, 0, 0), 1], [5.1, Vector3(0.12, 0, 0)], [6.2, Vector3(0.04, 0, 0)], [8.45, Vector3(0.10, 0, 0)], [8.80, Vector3(0.12, -0.32, 0)], [9.05, Vector3(-0.22, 0.30, 0.10)], [9.7, Vector3(0.08, 0, 0)], [11.75, Vector3(0.05, -0.2, 0)], [12.0, Vector3(0.02, -0.42, 0), 1], [12.26, Vector3(0.38, 0.38, 0), 2], [12.7, Vector3(0.40, 0.40, 0), 1], [13.6, Vector3(0.10, 0, 0)], [15.0, Vector3(0.03, 0, 0), 1]],
-		"back": [[0, Vector3(0.25, 0, 0)], [0.75, Vector3(0.42, 0, 0)], [1.7, Vector3(0.12, 0, 0)], [2.3, Vector3(0.10, 0, 0)], [2.7, Vector3(-0.22, 0, 0)], [3.45, Vector3(-0.24, 0, 0), 1], [3.72, Vector3(-0.30, 0, 0), 1], [3.98, Vector3(0.66, 0, 0), 2], [4.35, Vector3(0.62, 0, 0), 1], [5.2, Vector3(0.22, 0, 0)], [5.7, Vector3(0.16, 0.30, 0)], [6.25, Vector3(0.16, -0.34, 0)], [8.45, Vector3(0.18, 0, 0)], [8.80, Vector3(0.22, -0.40, 0)], [9.05, Vector3(0.30, 0.46, 0)], [9.8, Vector3(0.18, 0, 0)], [10.38, Vector3(0.22, -0.42, 0), 1], [10.80, Vector3(0.18, 0.52, 0), 2], [11.2, Vector3(0.16, 0.30, 0)], [11.75, Vector3(0.15, -0.4, 0)], [12.0, Vector3(0.12, -0.78, 0.06), 1], [12.26, Vector3(0.40, 0.66, 0), 2], [12.7, Vector3(0.44, 0.70, 0), 1], [13.6, Vector3(0.20, 0.0, 0)], [15.0, Vector3(0.20, 0, 0), 1]],
-		"hand_l": [[0, GUARD], [0.55, {"at": Vector3(3.6, 3.0, 9.5), "pole": Vector3(1, -0.2, 0.1), "f": Vector3(-0.7, 0.7, 0.2), "p": Vector3(-0.2, 0, -1), "fist": 1.0}], [0.95, WIDE], [1.8, TENSE], [2.45, WIDE], [2.95, WIDE], [3.45, RAISED, 1], [3.72, {"at": Vector3(7.4, 9.0, -1.6), "pole": Vector3(1.0, 0.05, -0.10), "f": Vector3(-0.40, 0.80, -0.40), "p": Vector3(-0.35, 0.25, 0.92), "fist": 1.0, "up": 0.5}, 1], [3.98, {"w": Vector3(46.5, 29.0, -19.5), "pole": Vector3(1, 0.4, 0), "f": Vector3(-0.15, -0.55, 0.82), "p": Vector3(-0.9, -0.3, -0.3), "room": true, "fist": 1.0}, 2], [4.35, {"w": Vector3(46.5, 25.5, -19.0), "pole": Vector3(1, 0.4, 0), "f": Vector3(-0.15, -0.6, 0.8), "p": Vector3(-0.9, -0.3, -0.3), "room": true, "fist": 1.0}, 1], [5.1, CLAW], [6.2, TENSE], [8.45, TENSE], [8.80, {"at": Vector3(10.5, -4.0, 7.0), "pole": Vector3(0.8, -0.5, -0.3), "f": Vector3(0.1, -0.1, 1), "p": Vector3(-1, 0, 0), "fist": 0.9}], [9.05, {"at": Vector3(12.0, -4.5, -5.0), "pole": Vector3(0.6, 0.0, -1), "f": Vector3(0.4, -0.6, -0.4), "p": Vector3(-0.6, 0, 0.8), "fist": 0.9}], [9.9, TENSE], [10.38, {"at": Vector3(-1.5, 1.5, 11.0), "pole": Vector3(1, -0.1, 0.3), "f": Vector3(-0.85, 0.35, 0.35), "p": Vector3(0.1, -0.5, -0.85), "fist": 1.0, "up": 0.25}, 1], [10.80, {"at": Vector3(15.5, 2.0, 7.5), "pole": Vector3(0.4, -0.5, -0.8), "f": Vector3(0.75, 0.15, 0.62), "p": Vector3(-0.6, -0.25, 0.75), "fist": 1.0, "up": 0.40}, 2], [11.15, {"at": Vector3(14.5, -3.0, -2.0), "pole": Vector3(0.3, -0.4, -1.0), "f": Vector3(0.75, -0.35, -0.2), "p": Vector3(-0.3, -0.3, 0.9), "fist": 1.0, "up": 0.25}, 3], [11.75, GUARD], [12.0, GUARD, 1], [12.26, {"at": Vector3(9.5, -5.0, -3.5), "pole": Vector3(0.6, -0.1, -1), "f": Vector3(0, -0.5, 0.85), "p": Vector3(-0.95, 0, 0), "fist": 1.0}, 2], [12.9, TENSE], [14.6, CLAW, 1]],
+		"back": [[0, Vector3(0.25, 0, 0)], [0.75, Vector3(0.42, 0, 0)], [1.7, Vector3(0.12, 0, 0)], [2.3, Vector3(0.10, 0, 0)], [2.7, Vector3(-0.22, 0, 0)], [3.45, Vector3(-0.24, 0, 0), 1], [3.72, Vector3(-0.30, 0, 0), 1], [3.98, Vector3(0.66, 0, 0), 2], [4.35, Vector3(0.62, 0, 0), 1], [5.2, Vector3(0.22, 0, 0)], [5.7, Vector3(0.16, 0.30, 0)], [6.25, Vector3(0.16, -0.34, 0)], [8.45, Vector3(0.18, 0, 0)], [8.80, Vector3(0.22, -0.40, 0)], [9.05, Vector3(0.30, 0.46, 0)], [9.8, Vector3(0.18, 0, 0)], [10.52, Vector3(0.24, -0.50, 0), 1], [10.98, Vector3(0.18, 0.34, 0), 2], [11.26, Vector3(0.14, 0.46, 0), 3], [11.75, Vector3(0.15, -0.35, 0)], [12.0, Vector3(0.12, -0.78, 0.06), 1], [12.26, Vector3(0.40, 0.66, 0), 2], [12.7, Vector3(0.44, 0.70, 0), 1], [13.6, Vector3(0.20, 0.0, 0)], [15.0, Vector3(0.20, 0, 0), 1]],
+		"hand_l": [[0, GUARD], [0.55, {"at": Vector3(3.6, 3.0, 9.5), "pole": Vector3(1, -0.2, 0.1), "f": Vector3(-0.7, 0.7, 0.2), "p": Vector3(-0.2, 0, -1), "fist": 1.0}], [0.95, WIDE], [1.8, TENSE], [2.45, WIDE], [2.95, WIDE], [3.45, RAISED, 1], [3.72, {"at": Vector3(7.4, 9.0, -1.6), "pole": Vector3(1.0, 0.05, -0.10), "f": Vector3(-0.40, 0.80, -0.40), "p": Vector3(-0.35, 0.25, 0.92), "fist": 1.0, "up": 0.5}, 1], [3.98, {"w": Vector3(46.5, 29.0, -19.5), "pole": Vector3(1, 0.4, 0), "f": Vector3(-0.15, -0.55, 0.82), "p": Vector3(-0.9, -0.3, -0.3), "room": true, "fist": 1.0}, 2], [4.35, {"w": Vector3(46.5, 25.5, -19.0), "pole": Vector3(1, 0.4, 0), "f": Vector3(-0.15, -0.6, 0.8), "p": Vector3(-0.9, -0.3, -0.3), "room": true, "fist": 1.0}, 1], [5.1, CLAW], [6.2, TENSE], [8.45, TENSE], [8.80, {"at": Vector3(10.5, -4.0, 7.0), "pole": Vector3(0.8, -0.5, -0.3), "f": Vector3(0.1, -0.1, 1), "p": Vector3(-1, 0, 0), "fist": 0.9}], [9.05, {"at": Vector3(12.0, -4.5, -5.0), "pole": Vector3(0.6, 0.0, -1), "f": Vector3(0.4, -0.6, -0.4), "p": Vector3(-0.6, 0, 0.8), "fist": 0.9}], [9.9, TENSE], [10.52, {"at": Vector3(-3.5, 3.0, 9.5), "pole": Vector3(1, -0.1, 0.3), "f": Vector3(-0.90, 0.30, 0.25), "p": Vector3(0.0, -0.45, -0.88), "fist": 1.0, "up": 0.25}, 1], [10.98, {"w": Vector3(-29.0, 29.2, -29.4), "pole": Vector3(0.5, -0.6, -0.6), "f": Vector3(-0.90, -0.12, 0.30), "p": Vector3(0.25, -0.20, -0.94), "room": true, "fist": 1.0, "up": 0.40}, 2], [11.26, {"at": Vector3(15.0, -2.0, -4.5), "pole": Vector3(0.3, -0.4, -1.0), "f": Vector3(0.80, -0.30, -0.35), "p": Vector3(-0.4, -0.3, 0.85), "fist": 1.0, "up": 0.28}, 3], [11.80, GUARD], [12.0, GUARD, 1], [12.26, {"at": Vector3(9.5, -5.0, -3.5), "pole": Vector3(0.6, -0.1, -1), "f": Vector3(0, -0.5, 0.85), "p": Vector3(-0.95, 0, 0), "fist": 1.0}, 2], [12.9, TENSE], [14.6, CLAW, 1]],
 		"hand_r": [[0, GUARD], [0.55, {"at": Vector3(3.6, 1.0, 10.5), "pole": Vector3(1, -0.2, 0.1), "f": Vector3(-0.7, 0.7, 0.2), "p": Vector3(-0.2, 0, -1), "fist": 1.0}], [0.95, WIDE], [1.8, TENSE], [2.45, WIDE], [2.95, WIDE], [3.45, RAISED, 1], [3.72, {"at": Vector3(7.4, 9.0, -1.6), "pole": Vector3(1.0, 0.05, -0.10), "f": Vector3(-0.40, 0.80, -0.40), "p": Vector3(-0.35, 0.25, 0.92), "fist": 1.0, "up": 0.5}, 1], [3.98, {"w": Vector3(38.5, 29.0, -19.5), "pole": Vector3(1, 0.4, 0), "f": Vector3(0.15, -0.55, 0.82), "p": Vector3(0.9, -0.3, -0.3), "room": true, "fist": 1.0}, 2], [4.35, {"w": Vector3(38.5, 25.5, -19.0), "pole": Vector3(1, 0.4, 0), "f": Vector3(0.15, -0.6, 0.8), "p": Vector3(0.9, -0.3, -0.3), "room": true, "fist": 1.0}, 1], [5.1, CLAW], [6.2, TENSE], [8.45, TENSE], [8.80, {"at": Vector3(12.5, -4.0, -5.0), "pole": Vector3(0.6, 0.0, -1), "f": Vector3(0.4, -0.6, -0.4), "p": Vector3(-0.6, 0, 0.8), "fist": 0.9}], [9.05, {"at": Vector3(10.0, -3.0, 8.0), "pole": Vector3(0.8, -0.5, -0.3), "f": Vector3(0.1, 0.1, 1), "p": Vector3(-1, 0, 0), "fist": 0.9}], [9.9, TENSE], [11.6, BACKED], [12.0, COCKED, 1], [12.26, {"w": Vector3(-34.0, 14.5, -56.5), "pole": Vector3(0.8, 0.3, -0.3), "f": Vector3(-0.35, -0.1, -0.93), "p": Vector3(0.0, -1, 0.1), "room": true, "fist": 1.0}, 2], [12.7, {"w": Vector3(-35.0, 13.8, -58.0), "pole": Vector3(0.8, 0.3, -0.3), "f": Vector3(-0.35, -0.15, -0.93), "p": Vector3(0.0, -1, 0.1), "room": true, "fist": 1.0}, 1], [13.5, TENSE], [14.6, CLAW, 1]],
-		"look": [[0, Vector3(50, 24, -30)], [1.6, Vector3(20, 14, 30)], [2.4, Vector3(6, 14, 60)], [3.4, Vector3(34, 26, 10)], [3.98, Vector3(41, 26, -14)], [4.6, Vector3(38, 20, -4)], [5.2, Vector3(0, 6, 50)], [5.75, Vector3(76, 6, 40)], [6.3, Vector3(-20, 8, 20)], [7.4, Vector3(-12, 10, 0)], [8.9, Vector3(-6, 6, 0)], [9.8, Vector3(-30, 18, -36)], [10.75, Vector3(-36, 24, -30)], [11.25, Vector3(-34, 14, -58)], [12.8, Vector3(-34, 12, -58)], [13.6, Vector3(-40, 14, -20)], [14.5, Vector3(10, 11, -24), 1]],
+		"look": [[0, Vector3(50, 24, -30)], [1.6, Vector3(20, 14, 30)], [2.4, Vector3(6, 14, 60)], [3.4, Vector3(34, 26, 10)], [3.98, Vector3(41, 26, -14)], [4.6, Vector3(38, 20, -4)], [5.2, Vector3(0, 6, 50)], [5.75, Vector3(76, 6, 40)], [6.3, Vector3(-20, 8, 20)], [7.4, Vector3(-12, 10, 0)], [8.9, Vector3(-6, 6, 0)], [9.8, Vector3(-30, 18, -36)], [10.95, Vector3(-34, 26, -28)], [11.40, Vector3(-34, 14, -58)], [12.8, Vector3(-34, 12, -58)], [13.6, Vector3(-40, 14, -20)], [14.5, Vector3(10, 11, -24), 1]],
 		"rage": [[0, 1.0], [2.3, 1.0], [2.6, 0.5], [3.1, 0.6], [3.4, 1.0], [15.0, 1.0]], "roar": [[2.25, 0.0], [2.55, 1.0], [3.10, 1.0], [3.4, 0.0], [3.72, 0.0], [3.92, 0.8], [4.4, 0.7], [4.9, 0.0]], "open": [[2.25, 0.0], [2.55, 1.0], [3.10, 1.0], [3.4, 0.0], [3.72, 0.0], [3.92, 0.8], [4.4, 0.6], [4.9, 0.0]],
 		"trem": [[2.3, 0.0], [2.6, 0.8], [3.7, 1.0], [3.95, 0.0], [5.2, 0.3], [6.2, 0.4], [6.6, 0.0], [11.9, 0.0], [12.0, 0.8], [12.2, 0.0], [14.2, 0.3], [15.0, 0.3]], "breath": [[0, 2.0]]},
 	# he finds you
@@ -82,14 +82,16 @@ const SHOTS := [
 	{"clip": "rage", "a": 10.45, "b": 15.0, "set": "room", "eye": [[10.4, Vector3(25, 33, -21.5)], [11.8, Vector3(24, 32, -23.5)], [13.1, Vector3(23, 31.5, -24.5)], [15, Vector3(18.5, 30, -28)]], "to": [[10.4, Vector3(-19.5, 25.0, -40)], [11.6, Vector3(-24, 22.5, -43)], [13.1, Vector3(-24.5, 22.0, -43)], [14.2, Vector3(-22, 25.5, -42)], [15, Vector3(-20.5, 28.4, -41)]], "fov": [[10.4, 62.0], [11.6, 60.0], [13.1, 58.0], [14.2, 54.0], [15, 50.0]]},
 	{"clip": "find", "a": 0.0, "b": 4.8, "set": "room", "clear": [6.0, Vector3(0, 0, -8)], "dip": [0.0, 0.6], "eye": [[0, Vector3(1.0, 2.0, 57)], [4.8, Vector3(0.6, 1.8, 55.5)]], "to": [[0, Vector3(-1, 22, 22)], [1.8, Vector3(-1, 26, 30)], [4.8, Vector3(-1, 27.5, 32)]], "fov": [[0, 74.0], [1.9, 66.0], [4.8, 53.0]]},
 ]
-## what happens in each clip, and when
+## what happens in each clip, and when. "hear": a sound of its own (its name, how loud, from where: his "head", a "fist", a place);
+## "score": a piece of the short score; the others' sounds are with them (_do), his feet's and what lands' with those
 const EVENTS := {
-	"wall": [[0.35, "bolt_sky"], [1.7, "bolt_sky"], [2.90, "breach"], [4.0, "bolt_sky"], [6.02, "crush", Vector3(1, 0, -44)], [7.02, "crush", Vector3(-7, 0, -31)], [8.6, "bolt_sky"]],
-	"play": [[2.72, "set_block"]],
-	"mess": [[1.3, "thud", 0.5], [1.95, "thud", 0.8], [2.6, "thud", 1.1]],
-	"rage": [[-0.70, "crack", 1], [-0.25, "crack", 2], [0.36, "burst"], [3.98, "smash"], [9.03, "kick"], [10.80, "knock"], [12.28, "punch"], [13.05, "say", "거인은 어지른 사람을 찾아 온 집을 뒤지기 시작했습니다"]],
-	"find": [[2.12, "zap"], [2.45, "zap"], [2.85, "zap"], [3.3, "zap"], [3.8, "zap"], [2.3, "card"]],
+	"wall": [[0.01, "score", "giant_score1"], [0.35, "bolt_sky"], [0.5, "hear", "giant_thunder", 0.50, Vector3(-70, 90, -190)], [1.7, "bolt_sky"], [1.95, "hear", "giant_thunder", 0.55, Vector3(80, 90, -190)], [2.60, "hear", "giant_swing", 0.55, "fist"], [2.72, "hear", "giant_grunt", 0.45, "head"], [2.90, "breach"], [4.0, "bolt_sky"], [4.3, "hear", "giant_thunder", 0.36, Vector3(60, 90, -190)], [6.02, "crush", Vector3(1, 0, -44)], [7.02, "crush", Vector3(-7, 0, -31)], [7.95, "hear", "giant_growl", 0.80, "head"], [8.6, "bolt_sky"], [8.8, "hear", "giant_thunder", 0.55, Vector3(-50, 90, -190)]],
+	"play": [[0.01, "score", "giant_box"], [2.72, "set_block"], [3.05, "hear", "giant_hm", 0.60, "head"]],
+	"mess": [[0.01, "score", "giant_box_end"], [1.3, "thud", 0.5], [1.95, "thud", 0.8], [2.6, "thud", 1.1]],
+	"rage": [[-0.70, "crack", 1], [-0.25, "crack", 2], [0.36, "burst"], [2.22, "hear", "giant_roar_s", 0.76, "head"], [3.68, "hear", "giant_swing", 0.55, "head"], [3.74, "hear", "giant_roar_s", 0.66, "head"], [3.98, "smash"], [5.25, "hear", "giant_growl", 0.70, "head"], [8.73, "hear", "giant_swing", 0.45, "head"], [8.92, "hear", "giant_grunt", 0.60, "head"], [9.03, "kick"], [10.68, "hear", "giant_swing", 0.45, "head"], [10.98, "knock"], [11.98, "hear", "giant_swing", 0.60, "fist"], [12.12, "hear", "giant_grunt", 0.65, "head"], [12.28, "punch"], [13.05, "say", "거인은 어지른 사람을 찾아 온 집을 뒤지기 시작했습니다"], [13.30, "hear", "giant_growl", 0.90, "head"]],
+	"find": [[0.01, "score", "giant_score3"], [1.86, "hear", "giant_roar", 0.78, "head"], [2.12, "zap"], [2.45, "zap"], [2.85, "zap"], [3.3, "zap"], [3.8, "zap"], [2.3, "card"]],
 }
+const SCORE := 0.85   # how loud the score is (음량 and 음악 on top): over the stages' own music, well under what he does
 ## the light of each place: around (colour, how much), the sun (colour, how much, how many times that on Forward+, from where), the
 ## light from the other side, the exposure, the grade (saturation, contrast), how far the shadows go, how his skin takes it
 ## (its tone, how pale). "rage": the room as it is in the owner's film, the day gone dull; it comes over the room with his steps
@@ -120,6 +122,8 @@ func begin(c: Camera3D, e: Environment, s: DirectionalLight3D, f: DirectionalLig
 ## everything as it was before it
 func end() -> void:
 	for s: Array in _saved: if is_instance_valid(s[0]): (s[0] as Object).set(s[1], s[2])
+	if not over: Snd.hush("giant_")   # (left in the middle: nothing of it rings on into the stage)
+	if OS.has_feature("web"): var all: Array = []; for nm in heard(): all.append_array(Snd.takes(nm)); Snd.music_let_go.call_deferred(all)   # (and the page need not hold it decoded)
 	_saved.clear(); over = true
 	if city != null: city.free_()
 	if room != null: room.free_()
@@ -135,6 +139,10 @@ func _prepare() -> void:
 			_light("room"); cam.near = 0.3; cam.far = 900.0; cam.fov = 100.0; cam.look_at_from_position(Vector3(0, 60, 190), Vector3(0, 10, 0)); moves.play(CLIPS.find, 0.0); rig.frame(0.0, cam.global_position); fx.clouds.add(Vector3(0, 20, 60), Vector3.ZERO, 0.2, 4.0, 5.0, Color(1, 1, 1, 0.5)); fx.bolt(Vector3(-5, 20, 60), Vector3(5, 20, 60), 0.2); fx.ring(Vector3(0, 20, 60), Vector3.BACK, 1.0, 3.0, 0.2); fx.spark(Vector3(0, 20, 60), 3, 1.0); room.holed.visible = true; room.crack(3); city.broken_wall.visible = true
 			for k: String in fx.bits: (fx.bits[k] as GiantFx.Bits).lie(Transform3D(Basis(), Vector3(R.randf_range(-20, 20), 5, 60)), Color.WHITE)
 			fx.frame(0.016, cam.global_position)
+		5:   # (what is to be heard, read in as well: on the web each sound is made the browser's own the first time it is heard)
+			for nm in heard():
+				for st: AudioStream in Snd.takes(nm): if OS.has_feature("web") and not AudioServer.is_stream_registered_as_sample(st): AudioServer.register_stream_as_sample(st)
+			Snd.hum_ready()
 		6: fx.clear(); room.holed.visible = false; room.crack(0); city.broken_wall.visible = false; for k: String in fx.bits: (fx.bits[k] as GiantFx.Bits).clear()
 
 ## a frame of it; true once it is over
@@ -148,6 +156,7 @@ func step(dt: float) -> bool:
 		if ct >= float(S.b):
 			if shot + 1 >= SHOTS.size(): black = 1.0; over = true; return true
 			_events(S, was, float(S.b)); _cut_to(shot + 1)
+			if SHOTS[shot].clip == S.clip: _events(SHOTS[shot], float(S.b), ct)   # (the same clip seen from elsewhere: what falls between the two, on a slow computer, is not missed)
 		else: _events(S, was, ct)
 	var S: Dictionary = SHOTS[shot]
 	if S.clip != "": moves.step(ct - moves.t); for f: Dictionary in moves.falls: _tread(f)
@@ -163,7 +172,7 @@ func step(dt: float) -> bool:
 	var dip: Array = S.get("dip", [0.0, 0.0]); black = 0.0
 	if float(dip[0]) > 0.0: black = maxf(black, 1.0 - (ct - float(S.a)) / float(dip[0]))
 	if float(dip[1]) > 0.0: black = maxf(black, 1.0 - (float(S.b) - ct) / float(dip[1]))
-	black = clampf(black, 0.0, 1.0); return false
+	black = clampf(black, 0.0, 1.0); _hums(); return false
 ## straight to a moment of it, everything before it done (for a picture)
 func seek(at: float, dt := 1.0 / 30.0) -> void:
 	while (t < at or ready_ < 8) and not over: step(dt)
@@ -176,7 +185,7 @@ func _cut_to(i: int) -> void:
 	if S.get("name", "") == "mess": room.mess()
 	if S.has("clear"): for k: String in fx.bits: (fx.bits[k] as GiantFx.Bits).sweep(S.eye[0][1], S.eye[1][1] + (S.clear[1] as Vector3), S.clear[0])   # (nothing left lying right before the lens)
 	if S.clip != "" and (moves.clip != CLIPS[S.clip]): moves.play(CLIPS[S.clip], ct)
-	_flash = 0.0; white = 0.0
+	_flash = 0.0; white = 0.0; _camera(S, 0.0)   # (the camera where it will be: what is heard at the cut is heard from there)
 func _light(where: String) -> void:
 	_place = where; var L: Dictionary = LIGHT[where]; city.root.visible = where == "city" or ready_ < 6; if room != null: room.root.visible = where == "room"
 	env.ambient_light_color = Color(L.hemi[0]); env.tonemap_white = 1.0; env.adjustment_brightness = 1.0
@@ -220,6 +229,35 @@ func _vapour(dt: float) -> void:
 		fx.steam(at, Vector3(4.2, 8.5, 0.4), 1.25, 0.34, Color(0.96, 0.90, 0.84)); return
 	fx.steam(at, ch * Vector3(signf(x) * 1.2, 0, -2.0) + Vector3(0, 6.5 + 2.5 * minf(ragey, 1.0), 0), 0.78 + 0.20 * minf(ragey, 1.0), 0.50)
 
+# ---------------- what is heard ----------------
+## (tools/make_giant_sounds.py.) Every sound starts with what makes it, so it keeps to the picture whatever the frame rate. How
+## loud each is is the film's own to say, as is how near the lens has it: from the place itself it only takes its side
+var _score: AudioStreamPlayer
+func _hear(nm: String, gain: float, at: Vector3) -> void:
+	var e := cam.global_position; Snd.listener = e; Snd.listener_yaw = cam.global_rotation.y; Snd.play(nm, gain, e + (at - e).normalized() * 5.0, true)
+func _whence(from: Variant) -> Vector3:
+	if from is Vector3: return from
+	return moves.fists[1] if from == "fist" else rig.pose.P[GiantBones.B_HEAD]
+## a piece of the score: music, so it goes by 음악
+func _play(nm: String) -> void:
+	if _score == null: _score = AudioStreamPlayer.new(); _score.bus = "Music"; add_child(_score)
+	var t := Snd.takes(nm); var k := SCORE * Music.volume * Snd.volume
+	if Snd.keep_log: Snd.played.push_back(nm)
+	if t.is_empty() or k <= 0.0: _score.stop(); return
+	_score.stream = t[0]; _score.volume_db = linear_to_db(k); _score.play()
+## what goes on for as long as it is asked for: the storm over the city; in the room his steam, the current about him, the train
+func _hums() -> void:
+	var up := 1.0 - black; var S: Dictionary = SHOTS[shot]; Snd.listener = cam.global_position; Snd.listener_yaw = cam.global_rotation.y; var ahead := Snd.listener - cam.global_basis.z * 5.0
+	if _place == "city": Snd.hum(0, "giant_storm", 0.60 * up, ahead); return
+	if S.clip == "play": Snd.hum(3, "giant_train", 0.34 * up, Snd.listener + (room.cars[0].n.global_position - Snd.listener).normalized() * 5.0); return
+	if S.clip == "" or (S.clip == "rage" and ct < 0.36): return
+	var close: bool = S.clip == "find"; Snd.hum(1, "giant_steam", (0.85 if close else 0.45) * up, ahead); Snd.hum(2, "giant_volt", (lerpf(0.30, 0.95, moves.f1("glow", ct)) if close else 0.26) * up, ahead)
+## all it plays (the tests'; and read in before it begins)
+static func heard() -> PackedStringArray:
+	var o := PackedStringArray(["giant_storm", "giant_steam", "giant_volt", "giant_train", "giant_breach", "giant_crush", "giant_set", "giant_far", "giant_rattle", "giant_crack", "giant_burst", "giant_score2", "giant_smash", "giant_bricks", "giant_lamp", "giant_books", "giant_zap", "giant_step", "giant_land"])
+	for k: String in EVENTS: for e: Array in EVENTS[k]: if e[1] in ["hear", "score"] and not o.has(e[2]): o.push_back(e[2])
+	return o
+
 # ---------------- what happens ----------------
 func _events(S: Dictionary, a: float, b: float) -> void:
 	for e: Array in EVENTS.get(S.name if S.has("name") else S.clip, []): if float(e[0]) > a and float(e[0]) <= b: _do(e)
@@ -228,17 +266,19 @@ func flash(k: float, w := 0.0) -> void: _flash = maxf(_flash, k * flash_k); whit
 func _do(e: Array) -> void:
 	match str(e[1]):
 		"bolt_sky": flash(0.75); var x := R.randf_range(-90, 90); fx.bolt(Vector3(x, 150, -190), Vector3(x + R.randf_range(-40, 40), 30, -200), 0.30, 1.5, 0.12, 3)
-		"breach": var at := moves.fists[1]; city.breach(Vector3(at.x, at.y, GiantCity.WALL_Z)); flash(1.0, 0.55); shake(2.0); _lightning(at, 7, 26.0)
-		"crush": city.crush(e[2], 9.5); shake(1.4)
-		"set_block": pass
-		"thud": room.hop(9.0 * float(e[2])); shake(0.7 * float(e[2]))
-		"crack": room.crack(e[2]); shake(0.8); fx.dust(Vector3(59, 24, -68), 5, 7.0, 8.0, Color(0.93, 0.88, 0.80, 0.4), 1.4, 0.5, Vector3(0, -0.2, 0.6))
-		"burst": room.burst(); shake(1.8); flash(0.35); line = ""
-		"smash": var at := (moves.fists[0] + moves.fists[1]) * 0.5; room.smash(at); shake(2.2); flash(0.9, 0.35); _lightning(at, 8, 24.0); fx.ring(at + Vector3(0, 0.6, 0), Vector3.UP, 2.0, 30.0, 0.5, 0.5)
-		"kick": room.kick(Vector3(-6, 6.5, 0), Vector3(0.05, 0, 1)); shake(1.6)
-		"knock": var at := moves.fists[0]; room.knock(at); shake(0.9)
-		"punch": var at := moves.fists[1]; room.punch(at); shake(2.0); flash(0.8, 0.30); _lightning(at, 7, 20.0)
-		"zap": _round_him(); flash(0.7, 0.12); shake(1.0)
+		"hear": _hear(e[2], e[3], _whence(e[4]))
+		"score": _play(e[2])
+		"breach": var at := moves.fists[1]; _hear("giant_breach", 0.58, at); city.breach(Vector3(at.x, at.y, GiantCity.WALL_Z)); flash(1.0, 0.55); shake(2.0); _lightning(at, 7, 26.0)
+		"crush": _hear("giant_crush", 0.50, e[2]); city.crush(e[2], 9.5); shake(1.4)
+		"set_block": _hear("giant_set", 0.60, room.last_block.n.global_position)
+		"thud": var k := float(e[2]); _hear("giant_far", 0.24 + 0.30 * k, Vector3(59, 20, -90)); _hear("giant_rattle", 0.65 * k, Vector3(-8, 0, 50)); room.hop(9.0 * k); shake(0.7 * k)
+		"crack": _hear("giant_crack", 0.34 + 0.08 * float(e[2]), Vector3(59, 24, -68)); _hear("giant_far", 0.46, Vector3(59, 20, -90)); room.crack(e[2]); shake(0.8); fx.dust(Vector3(59, 24, -68), 5, 7.0, 8.0, Color(0.93, 0.88, 0.80, 0.4), 1.4, 0.5, Vector3(0, -0.2, 0.6))
+		"burst": _hear("giant_burst", 0.68, Vector3(59, 24, -68)); _play("giant_score2"); room.burst(); shake(1.8); flash(0.35); line = ""
+		"smash": var at := (moves.fists[0] + moves.fists[1]) * 0.5; _hear("giant_smash", 0.60, at); room.smash(at); shake(2.2); flash(0.9, 0.35); _lightning(at, 8, 24.0); fx.ring(at + Vector3(0, 0.6, 0), Vector3.UP, 2.0, 30.0, 0.5, 0.5)
+		"kick": _hear("giant_bricks", 0.72, Vector3(-6, 6.5, 0)); room.kick(Vector3(-6, 6.5, 0), Vector3(0.05, 0, 1)); shake(1.6)
+		"knock": var at := moves.fists[0]; _hear("giant_lamp", 0.62, at); room.knock(at); shake(0.9)
+		"punch": var at := moves.fists[1]; _hear("giant_books", 0.60, at); room.punch(at); shake(2.0); flash(0.8, 0.30); _lightning(at, 7, 20.0)
+		"zap": _hear("giant_zap", 0.28, _whence("head")); _round_him(); flash(0.7, 0.12); shake(1.0)
 		"card": card = true; line = ""
 		"say": line = e[2]
 ## lightning out of a blow
@@ -251,8 +291,13 @@ func _round_him() -> void:
 	var f := p.P[GiantBones.B_FTL if R.randf() < 0.5 else GiantBones.B_FTR]; fx.bolt(f + Vector3(R.randfn() * 4, 4, 3), f + Vector3(R.randfn() * 16.0, -f.y + 0.2, R.randf_range(2, 16)), 0.25, 0.42, 0.2, 2)
 ## his foot comes down
 func _tread(f: Dictionary) -> void:
-	var h: float = f.hard; shake(0.55 * h); var c := _place == "city"; fx.dust(f.at, 7 if c else 5, 13.0 * h, (9.0 if c else 6.5) * h, Color(0.62, 0.53, 0.44, 0.62) if c else Color(0.95, 0.90, 0.82, 0.34), 1.8, 0.25)
+	var h: float = f.hard; shake(0.55 * h); var c := _place == "city"; var near := cam.global_position.distance_to(f.at) * tan(deg_to_rad(cam.fov) * 0.5) / 0.466; _hear("giant_step", minf(0.52 * h * clampf(1.5 / (1.0 + near * 0.02), 0.3, 0.9), 0.62), f.at)   # (as near as the lens brings it)
+	fx.dust(f.at, 7 if c else 5, 13.0 * h, (9.0 if c else 6.5) * h, Color(0.62, 0.53, 0.44, 0.62) if c else Color(0.95, 0.90, 0.82, 0.34), 1.8, 0.25)
 func _landed(h: GiantRoom.Piece) -> void:
+	var nm := str(room.piece.find_key(h)); var hit := h.v.length()
+	if nm == "lamp": Snd.listener = cam.global_position; Snd.toy("giant_lamp", 0.34, Snd.listener, 0.82)
+	elif nm.begins_with("pillow"): _hear("giant_far", 0.18, h.n.global_position)
+	elif hit > 4.0 and room.piece.has(nm): _hear("giant_land", clampf(0.22 + hit * 0.011, 0.25, 0.55), h.n.global_position)
 	if h.v.y > 10.0: shake(0.35); fx.dust(h.n.position * Vector3(1, 0, 1), 5, 9.0, 8.0, Color(0.95, 0.90, 0.82, 0.32), 1.4, 0.3)
 ## the last block goes with his hand until he has set it down
 func _hold_block() -> void:

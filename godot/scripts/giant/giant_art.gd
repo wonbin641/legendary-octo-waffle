@@ -2,14 +2,14 @@ class_name GiantArt
 extends GiantBones
 ## The giant of lightning, "전격의 거인" (the boss of stage 5-2, the owner's: "전격전 할 때 그 전격", the lightning of a
 ## Blitzkrieg; with four pictures of him, from below, from above, from behind and from his right, and two films). A bare
-## giant of a man, 44 m tall in the toy-sized world, bald, gaunt, all muscle, in plain charcoal briefs, white steam rising
+## giant of a man, 43 m tall in the toy-sized world, bald, gaunt, all muscle, in plain charcoal briefs, white steam rising
 ## off his shoulders. His shape and his skin are taken from the owner's pictures (tools/giant: the body begun from
 ## MakeHuman's free one, fitted to the pictures, their fine relief carved in, their colours painted on with the light taken
 ## out), three meshes of him by distance, two pictures for the body and two for the head.
 ## One skinned mesh posed here and given to the shader in a uniform (no Skeleton3D, as ElderArt): 57 bones of his own and 20
-## between them; which of them each point follows, and how the flesh of shoulders and hips shifts besides, was worked out by
-## moving a body filled with soft matter through twenty-five poses (tools/giant/flex.py), so that his arms go right up over his
-## head and his legs under him as a man's do. Those shifts and his looks (rage, roar, smile...) are kept point by point in a
+## between them; which of them each point follows, and how the flesh of shoulders, hips, elbows and knees shifts besides, was
+## worked out by moving a body filled with soft matter through twenty-five poses (tools/giant/flex.py), so that his arms go right
+## up over his head and his legs under him as a man's do. Those shifts and his looks (rage, roar, smile...) are kept point by point in a
 ## small picture and mixed in the shader. How he is posed: GiantPose.
 
 const NEAR_R := 150.0; const MID_R := 320.0   # (metres from the camera to his middle: the finest mesh, the middle one)
@@ -23,20 +23,20 @@ static func meshes() -> Array:
 # ---- how he is drawn ----
 const VERTEX := """
 uniform vec4 bones[231];       // each bone's move from where it lies at rest, three rows of a matrix each
-uniform float looks[38];       // how much of each shift: six looks of the face, then eight for each shoulder and each hip
-uniform sampler2D looks_tex : filter_nearest, repeat_disable;   // each look's shift of each point of the face, and the change of its lean under it
+uniform float looks[50];       // how much of each shift: six looks of the face, then eight for each shoulder and each hip, three for each elbow and each knee
+uniform sampler2D looks_tex : filter_nearest, repeat_disable;   // each shift of each point that has any (and how much more open it lies then: a fold shuts), and the change of its lean under it
 uniform float grown = 1.0;     // (drawn tiny in the first frames, to have the shader ready)
 varying vec3 still;            // where the point lies at rest
 void vertex() {
 	float bw = dot(cross(NORMAL, TANGENT), BINORMAL) < 0.0 ? -1.0 : 1.0;
 	vec3 n = NORMAL; vec3 t = TANGENT; vec4 v = vec4(VERTEX, 1.0); still = VERTEX;
-	if (UV2.x > -0.5) {   // (what of him shifts: UV2 is the point's row in the table, and whose it is; 5: both hips', a row for each)
-		int k = int(UV2.x + 0.5); int g = int(UV2.y + 0.5); int of = g == 0 ? 0 : g == 5 ? 22 : g * 8 - 2; int m = g == 0 ? 6 : 8;
-		for (int j = 0; j < (g == 5 ? 2 : 1); j++) {
-			ivec2 at = ivec2((k + j) % 1024, ((k + j) / 1024) * 16);
-			for (int i = 0; i < m; i++) { float w = looks[of + j * 8 + i]; if (abs(w) > 0.001) { v.xyz += texelFetch(looks_tex, at + ivec2(0, i * 2), 0).xyz * w; n += texelFetch(looks_tex, at + ivec2(0, i * 2 + 1), 0).xyz * w; } }
+	if (UV2.x > -0.5) {   // (what of him shifts: UV2 is the point's row in the table, and whose it is: 0 the face's, 1 to 4 a shoulder's or a hip's, 5 to 8 an elbow's or a knee's; ten times the second's more, whose row is the next)
+		int k = int(UV2.x + 0.5); int two = int(UV2.y + 0.5);
+		for (int j = 0; j < (two > 9 ? 2 : 1); j++) {
+			int g = j == 0 ? two % 10 : two / 10; int of = g == 0 ? 0 : g < 5 ? g * 8 - 2 : g * 3 + 23; int m = g == 0 ? 6 : g < 5 ? 8 : 3; ivec2 at = ivec2((k + j) % 1024, ((k + j) / 1024) * 16);
+			for (int i = 0; i < m; i++) { float w = looks[of + i]; if (abs(w) > 0.001) { v += texelFetch(looks_tex, at + ivec2(0, i * 2), 0) * w; n += texelFetch(looks_tex, at + ivec2(0, i * 2 + 1), 0).xyz * w; } }
 		}
-		n = normalize(n); t = normalize(t - n * dot(n, t));
+		COLOR.r = clamp(COLOR.r + v.w - 1.0, 0.0, 1.0); v.w = 1.0; n = normalize(n); t = normalize(t - n * dot(n, t));
 	}
 	ivec4 b = ivec4(CUSTOM0 + 0.5) * 3; vec4 w = CUSTOM1;
 	vec4 r0 = bones[b.x] * w.x; vec4 r1 = bones[b.x + 1] * w.x; vec4 r2 = bones[b.x + 2] * w.x;
@@ -97,7 +97,7 @@ void fragment() {
 	base *= mix(vec3(1.0), vec3(0.86, 0.72, 0.66), (1.0 - ao) * 0.6 * skin); base = mix(base, base * vec3(0.55, 0.30, 0.28), inside);
 	ROUGHNESS = mix(mix(mix(0.60, 0.36, k.b), 0.20, inside), 0.86, cloth); AO = ao * mix(1.0, 0.45, inside); AO_LIGHT_AFFECT = 0.30; SPECULAR = 0.42;
 	wet_ = vec4(mix(vec3(0.25, 0.13, 0.10), vec3(0.04), cloth), mix(0.030, 0.045, cloth)); BACKLIGHT = vec3(0.42, 0.085, 0.040) * COLOR.b * skin * base * 2.0;
-	float edge = pow(1.0 - far_, 3.0) * (0.55 + 0.45 * wn_.y) * ao; float hz = air.w > 0.0 ? 1.0 - exp(-max(length(VERTEX) - 14.0, 0.0) * air.w) : 0.0;
+	float edge = pow(1.0 - far_, 3.0) * (0.55 + 0.45 * wn_.y) * smoothstep(0.25, 0.95, ao) * smoothstep(0.74, 0.98, COLOR.a); float hz = air.w > 0.0 ? 1.0 - exp(-max(length(VERTEX) - 14.0, 0.0) * air.w) : 0.0;
 	ALBEDO = albedo_of(base * (1.0 - hz)); BACKLIGHT *= 1.0 - hz; wet_.w *= 1.0 - hz; EMISSION = albedo_of((rim * edge * mix(1.0, 0.35, cloth) + flash_col * flash * (0.10 * base + 0.9 * base * pow(1.0 - nv, 1.6))) * (1.0 - hz) + air.rgb * hz);
 }
 """ + LIGHT

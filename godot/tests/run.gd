@@ -22,7 +22,8 @@ extends Node
 ## view3: 3인칭 and the hero (1.95.0); rhino: stage 3's rhino, its body, how it moves, its horn, its fall, and a charge in the fight (1.98.0), half a minute; sky: the sky over the wide maps (1.98.0);
 ## drone: stage 4's 드론 A, its model, how it flies, how it comes down, its bursts and its sounds (1.100.0), half a minute;
 ## law: stage 6's law, one people to the end, and what finishing with the elf leaves (1.101.0), a minute or so;
-## vulcan: the final chapter's Vulcan, its mesh, its pictures and how its parts move 1.102.0, a few seconds)
+## vulcan: the final chapter's Vulcan, its mesh, its pictures and how its parts move (1.102.0), a few seconds
+## giant: the giant of lightning, his model, and the film stage 5-2 begins with (1.102.0), half a minute)
 
 var fails := 0
 var told := 0   # the checks told in this run (ok or FAIL)
@@ -32,7 +33,7 @@ var told := 0   # the checks told in this run (ok or FAIL)
 var final_mode := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -235,6 +236,7 @@ func _only(names: String) -> void:
 			"rampart": await _rampart()   # (stage 2-1: the wall and the two hundred)
 			"colossus": await _colossus()   # (stage 2-2: the giant and his city)
 			"packs": _packs()   # (what the builds leave out, and the models' files)
+			"giant": await _giant()   # (the giant of lightning and 5-2's film)
 	if told == 0 and not final_mode: print("nothing told: the checks of these blocks are all the final test's now (noshop's since 1.93.0): res://tests/final/final.tscn -- --only=" + names)
 	_finish()
 
@@ -5694,6 +5696,7 @@ func _ready() -> void:
 	await _rampart()   # (1.102.0: stage 2-1, the wall and the two hundred who heap up against it)
 	await _colossus()   # (1.102.0: stage 2-2, the giant made of the dead and the city he walks in)
 	_packs()   # (1.102.0: what the builds leave out, the models' files, and 5-1's fridge)
+	await _giant()   # (1.102.0: the giant of lightning and the film stage 5-2 begins with, in a bathroom of its own)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -21560,3 +21563,155 @@ func _packs() -> void:
 			var e := [a, b] if a < b else [b, a]; edges[e] = int(edges.get(e, 0)) + 1
 	var open := edges.values().filter(func(n: int) -> bool: return n == 1).size()
 	check("the fridge's round body closes on itself: no line down its front", edges.size() > 500 and open == 0, [edges.size(), open])
+
+# ---------------- the giant of lightning, and the film stage 5-2 begins with (1.102.0) ----------------
+## him; the film by itself, whatever the frame rate (its shots, what is said, what happens, what is heard, where his fists and
+## feet are); then the scene with the stage's own camera, lights and world, watched, skipped and left in the middle. The whole
+## game's, through its own keys, is fight.tscn's "giant"
+const GF_LINES := ["폭풍이 치던 날, 한 도시에 거인이 나타났습니다", "도시는 하루 만에 사라졌습니다", "거인은 장난감 방을 만들고, 그 안에서 혼자 놀았습니다", "그런데 잠깐 자리를 비운 사이, 누군가 방을 어질러 놓고 갔습니다", "거인은 어지른 사람을 찾아 온 집을 뒤지기 시작했습니다"]
+func _giant() -> void:
+	reset_test_state(); var keep := [Snd.keep_log, Snd.listener, Snd.listener_yaw]
+	# ---- himself
+	var tris := []; var high := 0.0
+	for m: Mesh in GiantArt.meshes():
+		var n := 0
+		for i in m.get_surface_count(): n += (m as ArrayMesh).surface_get_array_index_len(i) / 3
+		tris.push_back(n); high = maxf(high, m.get_aabb().end.y)
+	var hold := Node3D.new(); add_child(hold); var rig := GiantArt.make(hold); var seen := []; var on_foot: Vector3 = rig.pose.P[GiantBones.B_CHEST]
+	for q: Array in [[20.0, 0], [140.0, 0], [200.0, 0], [400.0, 0], [20.0, 1], [400.0, 1]]:
+		rig.least = q[1]; rig.frame(0.016, on_foot + Vector3(0, 0, q[0])); seen.push_back(range(4).filter(func(i: int) -> bool: return rig.mis[i].visible))
+	var pics := ["body_skin", "body_bump", "head_skin", "head_bump"].map(func(k: String) -> Vector2i: return Vector2i((load("res://art/giant/giant_%s.webp" % k) as Texture2D).get_size()))
+	check("the giant of lightning (the boss of 5-2, the owner's pictures): 43 m of him in three meshes by distance, over a hundred thousand triangles near and a tenth of that far off, with a fourth unseen that only throws his shadow; two pictures 2048 across for his body and two for his head; a phone never takes the finest",
+		tris == [110962, 36564, 11000] and high > 42.0 and high < 45.0 and seen == [[0, 3], [0, 3], [1, 3], [2, 3], [1, 3], [2, 3]] and pics.all(func(v: Vector2i) -> bool: return v == Vector2i(2048, 2048)) and rig.mis[3].cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY and rig.mis[0].cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, [tris, high, seen, pics])
+	# (his flesh as the shader lays it: worked out here again, for no picture is drawn)
+	var low := func(k: float, x: float, deep: float) -> Dictionary: return {"at": Vector3(x, 0.6, 1.0), "yaw": k * deep, "knee": Vector3(k, 0, 1)}
+	var flesh := {}
+	for q: Array in [["straight", {}], ["arms", {"hand_l": GiantFilm.GUARD, "hand_r": GiantFilm.GUARD}], ["legs", {"hips": Vector3(0, -14.0, -4.0), "foot_l": low.call(0.75, 2.0, 0.67), "foot_r": low.call(-0.75, -2.0, 0.67)}]]:
+		rig.pose = GiantPose.new().set_by(q[1]); rig.upload(); flesh[q[0]] = [_gf_flesh(rig, true), _gf_flesh(rig, false)]
+	var bent := [flesh.arms[0][0], flesh.arms[0][1], flesh.legs[0][2], flesh.legs[0][3]]; var bare := [flesh.arms[1][0], flesh.arms[1][1], flesh.legs[1][2], flesh.legs[1][3]]
+	check("an elbow bent to a right angle and a knee bent double keep their flesh: nineteen of twenty edges of his skin there are drawn out by less than two fifths (without the shifts by four fifths, and it folds like a sleeve), and the crook lies in shade as it shuts; straight, neither is touched",
+		bent.all(func(v: Array) -> bool: return v[0] < 1.4 and v[2] < v[1] * 0.65) and bare.all(func(v: Array) -> bool: return v[0] > 1.7) and flesh.straight[0].all(func(v: Array) -> bool: return v[0] < 1.12 and absf(v[2] - v[1]) < 0.04), [bent, bare, flesh.straight[0]])
+	hold.queue_free()
+	# ---- the film by itself, as fast as it comes and on a slow computer
+	var a := _gf_run(1.0 / 30.0); await get_tree().create_timer(0.6).timeout   # (the loops of the first gone quiet, so that the second begins its own)
+	var b := _gf_run(1.0 / 9.0, true)
+	check("5-2 opens with a film of 38 seconds (the owner's story): a city in a storm and the giant breaking it (three shots), the room of toys he plays in, the mess somebody leaves, his rage (two), and he over you; five lines tell it, each up long enough to be read, and his name comes with the last of it",
+		absf(GiantFilm.length() - 38.2) < 0.01 and a.shots == ["city", "city", "city", "play", "mess", "rage", "rage", "find"] and a.lines == GF_LINES and a.hasty == [] and a.card > 35.0 and a.card < 37.0 and b.shots == a.shots and b.lines == a.lines, [GiantFilm.length(), a.shots, a.lines, a.hasty, a.card, b.shots])
+	check("it is built in the black before it (eight frames), begins and ends in black, and shows each place from its first frame on: never black in between but where one place gives way to the next",
+		a.built == 8 and a.first == 1.0 and a.last > 0.99 and a.dark == b.dark and a.dark == ["city", "play", "mess", "find"], [a.built, a.first, a.last, a.dark, b.dark])
+	check("where his fists strike is where things break: the city's wall, the bunk bed (both of them), the bridge of bricks (his foot), the lamp's shade, the bookcase; his feet are never in the ground, nor both off it, and no part of him comes to no number",
+		a.hits.size() == 5 and a.hits.values().all(func(d: float) -> bool: return d < 5.0) and a.low > -0.6 and a.high < 1.2 and a.sound and b.sound, [a.hits, a.low, a.high])
+	var all := Array(GiantFilm.heard()); var none := all.filter(func(nm: String) -> bool: return Snd.takes(nm).is_empty()); var takes := 0
+	for nm: String in all: takes += Snd.takes(nm).size()
+	var twice := {}; var once := ["giant_breach", "giant_burst", "giant_smash", "giant_bricks", "giant_books", "giant_roar", "giant_set", "giant_hm", "giant_score1", "giant_score2", "giant_score3", "giant_box", "giant_box_end", "giant_storm", "giant_train"]
+	for nm: String in a.heard: twice[nm] = int(twice.get(nm, 0)) + 1
+	var sa: Array = a.heard.duplicate(); var sb: Array = b.heard.duplicate(); sa.sort(); sb.sort()
+	check("what is heard goes with what happens, on a slow computer too: every sound it has is there and is played, each blow once, a step for every fall of a foot (20 of them), five sparks as he roars at you, and the pieces of its score with their shots",
+		none.is_empty() and takes == 46 and all.all(func(nm: String) -> bool: return a.heard.has(nm)) and once.all(func(nm: String) -> bool: return twice.get(nm, 0) == 1) and twice.giant_step == 20 and twice.giant_zap == 5 and twice.giant_crush == 2 and sa == sb, [none, takes, all.filter(func(nm: String) -> bool: return not a.heard.has(nm)), twice])
+	check("it leaves the camera, the picture's settings and both lights as they were, and nothing of itself behind",
+		a.back == [] and b.back == [] and a.gone and b.gone, [a.back, b.back, a.gone, b.gone])
+	# ---- the scene in the stage itself
+	var w := World.new(); add_child(w); w.build_stage(1); var cam := Camera3D.new(); add_child(cam)
+	var pl := Player.new(); var en := Enemies.new(); add_child(en); var pr := Proj.new(); add_child(pr); en.player = pl; en.proj = pr; en.cam = cam; pr.player = pl; pr.world = w; pr.enemies = en
+	var g := Guns.new(); g.player = pl; g.cam = cam; g.world = w; g.enemies = en; g.proj = pr; var fxn := Fx.new(); add_child(fxn); var lt := Loot.new(); add_child(lt); lt.player = pl
+	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn; en.on_kill = gm.on_kill; gm.begin(19)
+	var brk: ToyBreak = en.toys.brk; var specks: Array = brk._warm.get_children() if brk._warm != null else []
+	check("the toys' skins are made ready out of sight: drawn before the lens at a thousandth of their size (as large as they were, seven dots stood on the screen all through the film)",
+		specks.size() == 7 and specks.all(func(q: MeshInstance3D) -> bool: return q.scale.x <= 0.0011 and (q.mesh as QuadMesh).size.x < 0.0031), specks.size())
+	var ct := Cut.new(); add_child(ct); ct.cam = cam; ct.player = pl; ct.game = gm; ct.world = w; ct.enemies = en; ct.fx = fxn; var glass := Control.new(); add_child(glass); ct.build_overlay(glass, ThemeDB.fallback_font, ThemeDB.fallback_font)
+	var done := [0]; var end := func() -> void: done[0] += 1
+	var stage := func() -> Array:
+		var e := w.env; var o := [w.group.visible, w.dome.visible, en.visible, lt.visible, pr.visible, RoomArt.map, RoomLight.map, ToyRoom.rug_on, cam.fov, cam.near, cam.far, e.tonemap_exposure, e.ambient_light_energy, e.ambient_light_color, e.adjustment_enabled, e.adjustment_saturation, e.fog_enabled, e.background_color]
+		for l: DirectionalLight3D in [w.moon, w.fill]: o.append_array([l.visible, l.light_energy, l.light_color, l.light_specular, l.global_transform])
+		o.push_back(get_children().filter(func(n: Node) -> bool: return n is GiantFilm and not n.is_queued_for_deletion()).size()); return o
+	var go := func(sec: float) -> void: for i in roundi(sec * 30.0): if ct.active(): ct.update(1.0 / 30.0)
+	var was: Array = stage.call(); Snd.keep_log = true
+	ct.start_giant(end); var made := ct.film; ct.skip(); var at_once := [made == null and ct.film == null, done[0], ct.active(), stage.call() == was]
+	ct.start_giant(end); go.call(0.5); var up := [ct.film != null, w.group.visible, w.dome.visible, en.visible, ct.veil.visible, ct.veil.color.a > 0.5 and ct.veil.color.r == 0.0]; ct.press(); var early := ct.active(); go.call(4.0); var mid := [ct.active(), ct.say.text == GF_LINES[0], ct.film.t > 3.0]; ct.press()
+	var pressed := [early, done[0], ct.active(), ct.film == null, ct.veil.visible, ct.say.visible, stage.call() == was, ct.fade.color.a if ct.fade != null else 1.0]
+	ct.start_giant(end); go.call(3.0); ct.abort(); var left_ := [done[0], ct.active(), ct.film == null, stage.call() == was]
+	check("skipped before its first frame nothing of it is built; a press in its first moments (the press that sent you out, made twice) does not skip it, one after that does, straight into the bathroom from black; left for the menu nothing more happens; each time the stage is as it was: in sight, its lights, its picture's settings, its room's own pictures and light",
+		at_once == [true, 1, false, true] and up == [true, false, false, false, true, true] and mid == [true, true, true] and pressed == [true, 2, false, true, false, false, true, 1.0] and left_ == [2, false, true, true], [at_once, up, mid, pressed, left_])
+	Snd.play("giant_roar", 0.5, null, true); Snd.hush("giant_"); var hushed: bool = Snd._players.all(func(q: AudioStreamPlayer) -> bool: return not q.playing or not q.stream.resource_path.contains("giant_"))
+	seed(4711); var draw0 := randi(); seed(4711); ct.start_giant(end); var said := []; var card := ""; var whites := 0.0; var t0 := Time.get_ticks_msec(); var steps := 0
+	while ct.active() and steps < 1400:
+		ct.update(1.0 / 30.0); steps += 1
+		if ct.film == null: break
+		if ct.say.text != "" and not said.has(ct.say.text): said.push_back(ct.say.text)
+		if ct.card.visible: card = ct.card.text
+		whites = maxf(whites, ct.film.white)
+	var draw1 := randi(); var ms := (Time.get_ticks_msec() - t0) / maxf(steps, 1)
+	check("watched to its end it says its five lines in the lower bar and his name over the last of them, and the stage is as it was; the game's random numbers are not touched, so the fight is the same watched or skipped; and what is still heard of it when it is left stops at once",
+		said == GF_LINES and card == "전격의 거인" and done[0] == 3 and not ct.active() and stage.call() == was and draw0 == draw1 and whites > 0.3 and hushed, [said, card, done[0], stage.call() == was, draw0 == draw1, whites, hushed, "%d steps, %d ms each" % [steps, ms]])
+	Store.settings.flashLess = true; ct.touch = true; ct.start_giant(end); go.call(4.2); var soft := [ct.film.flash_k < 1.0, ct.film.white, ct.film.rig.least]; ct.skip()
+	check("with 번쩍임 줄이기 the picture never goes white for a blow, and a phone's giant is his middle mesh", soft == [true, 0.0, 1], soft)
+	# ---- what the loops do once they are not asked for
+	await get_tree().create_timer(0.6).timeout
+	check("the storm, the steam and the current fade by themselves once the film is over", Snd._hums.all(func(h) -> bool: return not h.p.playing), Snd._hums.map(func(h) -> Array: return [h.name, h.p.playing]))
+	Snd.played.clear(); Snd.keep_log = keep[0]; Snd.listener = keep[1]; Snd.listener_yaw = keep[2]
+	for n: Node in [w, cam, en, pr, fxn, lt, ct, glass]: n.queue_free()
+	reset_test_state()
+## the giant's elbows and knees (left, right, left, right) as he is posed, on his middle mesh: how far nineteen of twenty edges of the skin
+## there are drawn out at most, how open the crook lies at rest, and how open now; without `own` as the bones alone would have it
+func _gf_flesh(rig: GiantArt.Rig, own: bool) -> Array:
+	var im: Image = (load("res://art/giant/giant_looks.res") as Texture2D).get_image(); im.convert(Image.FORMAT_RGBAF); var px := im.get_data().to_float32_array(); var wide := im.get_width()
+	var much: PackedFloat32Array = rig.mats[0].get_shader_parameter("looks"); var bones: Array = rig.mats[0].get_shader_parameter("bones"); var joint := [GiantBones.B_FAL, GiantBones.B_FAR, GiantBones.B_SHL, GiantBones.B_SHR]
+	if not own: for i in range(38, 50): much[i] = 0.0
+	var a: Array = (GiantArt.meshes()[1] as ArrayMesh).surface_get_arrays(0); var V: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var lean: PackedVector3Array = a[Mesh.ARRAY_NORMAL]; var tint: PackedColorArray = a[Mesh.ARRAY_COLOR]; var row: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2]; var of_b: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]; var of_w: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM1]; var I: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var W := PackedVector3Array(); W.resize(V.size()); var J := PackedInt32Array(); J.resize(V.size()); var crook := [[0.0, 0.0, 0], [0.0, 0.0, 0], [0.0, 0.0, 0], [0.0, 0.0, 0]]
+	for i in V.size():
+		var v := V[i]; var near := -1; var open := 0.0
+		for j in 4: if v.distance_to(GiantBones.REST[joint[j]]) < (3.0 if j < 2 else 4.0): near = j
+		J[i] = near
+		if near < 0: continue
+		var away := v.distance_to(GiantBones.REST[joint[near]])
+		if row[i].x > -0.5:   # (as in GiantArt.VERTEX)
+			var k := int(row[i].x + 0.5); var two := int(row[i].y + 0.5)
+			for j in (2 if two > 9 else 1):
+				var g := two % 10 if j == 0 else two / 10; var from := 0 if g == 0 else g * 8 - 2 if g < 5 else g * 3 + 23; var at := ((k + j) / wide) * 16 * wide + (k + j) % wide
+				for n in (6 if g == 0 else 8 if g < 5 else 3): var e := (at + n * 2 * wide) * 4; v += Vector3(px[e], px[e + 1], px[e + 2]) * much[from + n]; open += px[e + 3] * much[from + n]
+		if away < (1.5 if near < 2 else 2.0) and lean[i].z * (1.0 if near < 2 else -1.0) > 0.6: crook[near][0] += tint[i].r; crook[near][1] += clampf(tint[i].r + open, 0.0, 1.0); crook[near][2] += 1
+		var o := Vector3.ZERO; var q := Vector4(v.x, v.y, v.z, 1.0)
+		for j in 4:
+			var w := of_w[i * 4 + j]; var b := int(of_b[i * 4 + j] + 0.5) * 3
+			if w > 0.0: o += Vector3((bones[b] as Vector4).dot(q), (bones[b + 1] as Vector4).dot(q), (bones[b + 2] as Vector4).dot(q)) * w
+		W[i] = o
+	var drawn := [[], [], [], []]
+	for t in I.size():
+		var i := I[t]; var j := I[t + 1 if t % 3 < 2 else t - 2]; var l := V[i].distance_to(V[j])
+		if J[i] >= 0 and J[i] == J[j] and l > 0.05: drawn[J[i]].push_back(W[i].distance_to(W[j]) / l)
+	return range(4).map(func(j: int) -> Array: (drawn[j] as Array).sort(); return [snappedf(drawn[j][int(drawn[j].size() * 0.95)], 0.001), snappedf(crook[j][0] / crook[j][2], 0.001), snappedf(crook[j][1] / crook[j][2], 0.001)])
+## the film run through by itself at a frame's length, what was seen and heard of it written down
+func _gf_run(dt: float, phone := false) -> Dictionary:
+	var hold := Node3D.new(); add_child(hold); var cam := Camera3D.new(); hold.add_child(cam); cam.fov = 71.0; var env := Environment.new(); env.tonemap_exposure = 0.77; env.fog_enabled = true; env.background_color = Color.TEAL
+	var sun := DirectionalLight3D.new(); hold.add_child(sun); sun.light_energy = 0.33; var fill := DirectionalLight3D.new(); hold.add_child(fill); fill.visible = false
+	var state := func() -> Array: return [cam.fov, cam.near, cam.far, cam.global_transform, env.tonemap_exposure, env.fog_enabled, env.background_color, env.adjustment_enabled, env.ambient_light_energy, sun.light_energy, sun.global_transform, sun.shadow_enabled, fill.visible, fill.light_energy, fill.light_color]
+	var was: Array = state.call(); var film := GiantFilm.new(); film.phone = phone; hold.add_child(film); Snd.keep_log = true; Snd.played.clear(); film.begin(cam, env, sun, fill)
+	var o := {"shots": [], "lines": [], "hasty": [], "card": -1.0, "built": 0, "first": -1.0, "last": -1.0, "dark": [], "hits": {}, "low": 99.0, "high": -99.0, "sound": true}
+	var shot := -1; var line := ""; var line_t := 0.0; var struck := {}; var was_at := {}   # (was_at: his fists and his foot a frame ago: a blow falls between two)
+	while not film.step(dt):
+		if film.shot < 0: o.built += 1; continue
+		if o.first < 0.0: o.first = film.black
+		var S: Dictionary = film.SHOTS[film.shot]
+		if film.shot != shot: shot = film.shot; o.shots.push_back(str(S.get("name", S.clip)) if S.set == "room" else "city")
+		if film.line != line:
+			if line != "" and film.t - line_t < 0.6 + 0.085 * line.length(): o.hasty.push_back([line, film.t - line_t])
+			line = film.line; line_t = film.t
+			if line != "": o.lines.push_back(line)
+		if film.card and o.card < 0.0: o.card = film.t
+		if film.black > 0.5 and (o.dark.is_empty() or o.dark[-1] != o.shots[-1]): o.dark.push_back(o.shots[-1])
+		o.last = film.black
+		if S.clip == "": continue
+		var P := film.rig.pose.P
+		for v: Vector3 in P: if not v.is_finite(): o.sound = false
+		if S.clip != "play":   # his soles: the lower of the two toes, over the ground
+			var f := minf(P[GiantBones.B_TOEL].y, P[GiantBones.B_TOER].y) - (GiantBones.REST[GiantBones.B_TOEL] as Vector3).y; o.low = minf(o.low, f); o.high = maxf(o.high, f)
+		var now_at := {"right": film.moves.fists[1], "left": film.moves.fists[0], "both": (film.moves.fists[0] + film.moves.fists[1]) * 0.5, "foot": P[GiantBones.B_TOER]}
+		for q: Array in [["wall", 2.90, "wall", "right", Vector3.INF], ["rage", 3.98, "bed", "both", Vector3(42.5, 27.5, -17.0)], ["rage", 9.03, "bridge", "foot", Vector3(-6, 6.5, 0)], ["rage", 10.98, "lamp", "left", Vector3(-34.0, 28.2, -27.2)], ["rage", 12.28, "books", "right", Vector3(-34.5, 14.5, -60.0)]]:
+			if S.clip != q[0] or film.ct < q[1] or struck.has(q[2]): continue
+			struck[q[2]] = true; var d := 99.0
+			for at: Vector3 in [now_at[q[3]], was_at.get(q[3], now_at[q[3]])]: d = minf(d, at.distance_to(q[4] if q[4] != Vector3.INF else Vector3(at.x, at.y, GiantCity.WALL_Z)))
+			o.hits[q[2]] = snappedf(d, 0.01)
+		was_at = now_at
+	o.heard = Snd.played.duplicate(); Snd.played.clear(); Snd.keep_log = false; film.end(); var now: Array = state.call(); o.back = range(was.size()).filter(func(i: int) -> bool: return now[i] != was[i]); o.gone = film.is_queued_for_deletion()
+	hold.queue_free(); return o

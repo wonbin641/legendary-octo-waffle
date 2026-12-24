@@ -2,7 +2,7 @@
 
 다른 AI(또는 사람)에게 코드 리뷰를 맡길 때 함께 주는 안내입니다. 코드는 GitHub에 공개되어 있고
 (<https://github.com/wonbin641/legendary-octo-waffle/tree/main/godot>), `python3 tools/make_review_bundle.py`로
-올리기 좋은 묶음(이 안내, 분야별 코드 묶음 23개, 압축 파일 하나)을 `build/review/`에 만듭니다. 압축 파일은 `download/yarr07-code-review.zip`에도 써서
+올리기 좋은 묶음(이 안내, 분야별 코드 묶음 24개, 압축 파일 하나)을 `build/review/`에 만듭니다. 압축 파일은 `download/yarr07-code-review.zip`에도 써서
 <https://wonbin641.github.io/legendary-octo-waffle/download/yarr07-code-review.zip>에서 바로 내려받을 수 있습니다(만든 때의 코드).
 스테이지 1(부두)의 맵만 떼어 다른 AI가 다시 만들어 보게 한 묶음은 `download/stage1-map.md`입니다
 (<https://wonbin641.github.io/legendary-octo-waffle/download/stage1-map.md>). three.js r128 HTML 보기 프로그램과 Godot 독립 프로젝트의
@@ -20,7 +20,7 @@
   설정(`godot/export_presets.cfg`)만 바꿔 만듭니다. 버전마다 다른 것은 렌더러, 빌드 스크립트, 그리고
   `OS.has_feature(...)`와 `Gfx.fplus`로 갈리는 몇 군데뿐입니다(아래 표).
 - 크기(1.101.0): GDScript 196개 파일 약 102,600줄(7.7 MB), 시험 약 26,400줄(그중 `tests/run.gd`가 19,400줄, 최종 시험 `tests/final/final.gd`가 3,000줄). 한 번에 다 넣기
-  어려우면 아래 묶음 0~22을 차례로 봅니다.
+  어려우면 아래 묶음 0~23을 차례로 봅니다.
 
 ## 세 버전
 
@@ -77,11 +77,12 @@
 19. **시험**: `tests/run.gd`(자동 시험), `tests/final/final.gd`(최종 시험: 50번 넘게 돌고 한 번도 실패하지 않은 검사, 1.74.0 뒤)와 `tests/final/final_aim.gd`(조준 시험의 최종 시험)·`tests/final/final_touch.gd`(터치 시험의 것, 1.90.0)·`tests/final/final_fight.gd`(자동 플레이의 것, 1.101.0), `tests/ledger.gd`·`tests/ledger.js`와 `tools/final_tests.py`(검사마다 돈 횟수와 실패를 `tests/final/ledger.json`에 적는 기록 장치와, 그것으로 최종 시험에 옮기고 되돌리는 도구), `tests/watch.gd`(엔진의 기록을 듣고, 검사가 알리지 않은 스크립트·엔진 오류나 검사를 하나도 알리지 않은 실행을 실패로 함, 1.76.1), `tests/fight.gd`(스테이지마다 봇이 싸우는 자동 플레이), `tests/touch.gd`(휴대폰 크기 창의 손가락), `tests/aim.gd`(정조준),
     `tests/cloud.gd`(게임의 계정 코드), `tests/web_sound.js`·`web_myzak.js`·`web_touch.js`(빌드된 웹판), `server/test/`(계정 서버). 커서 여러 파일로 나뉩니다.
 20. **소리·음악·글꼴을 만드는 도구**: `tools/make_music.py`(스테이지 5), `tools/make_yard_music.py`(스테이지 1), `tools/make_realm_music.py`(종족 전투와 6-2), `tools/make_living_music.py`·`check_living_music.py`(5-3 거실의 「괘종시계 왈츠」를 만들고 소리 파일 그대로 검사, 1.90.0), `tools/make_village_music.py`·`check_village_music.py`(스테이지 2의 「문 두드리는 밤」, 1.94.0), `tools/make_savanna_music.py`·`check_savanna_music.py`(스테이지 3의 「사바나의 난감한 조련사」, 1.96.0), `tools/make_sounds.py`,
-    `tools/render_sounds.js`, `tools/make_zombie_sounds.py`(스테이지 2 좀비의 신음·끙 소리·총알이 박히는 소리, 1.84.0), `tools/make_rampart_sounds.py`(2-1의 함성·떼 소리·부딪침·철조망·사이렌, 1.102.0), `tools/make_colossus_sounds.py`(2-2 거인과 무리의 울부짖음·먹는 소리·폐허의 비와 천둥, 1.102.0), `tools/make_toy_font.py`(스테이지 5의 손글씨 글꼴) (소리를 만드는 법과 화면 소리의 목록은 `godot/AUDIO.md`, 1.74.0)
+    `tools/render_sounds.js`, `tools/make_zombie_sounds.py`(스테이지 2 좀비의 신음·끙 소리·총알이 박히는 소리, 1.84.0), `tools/make_rampart_sounds.py`(2-1의 함성·떼 소리·부딪침·철조망·사이렌, 1.102.0), `tools/make_colossus_sounds.py`(2-2 거인과 무리의 울부짖음·먹는 소리·폐허의 비와 천둥, 1.102.0), `tools/make_giant_sounds.py`(스테이지 5-2의 보스 전격의 거인과 그 컷씬의 소리와 짧은 곡, 1.102.0), `tools/make_toy_font.py`(스테이지 5의 손글씨 글꼴) (소리를 만드는 법과 화면 소리의 목록은 `godot/AUDIO.md`, 1.74.0)
 21. **스테이지 5-1: 주방의 적**(1.101.0; 앞 묶음의 번호가 바뀌지 않게 맨 뒤에 둠): `kitchen_foes.gd`(주방에만 나오는 장난감 적 열 종의 공통 틀: `toyfoes.gd`에서 넘겨받아 종류마다 나눠 주기, 배치, 맞은 부위, 예고, 뛰기와 날기, 멀리서 깨어나고 쫓아오기, 처음 만날 때의 한 줄), `kitchen/kk_base.gd`(종류마다 갖추는 함수의 바탕), `kitchen/kk_*.gd`(찍찍이 과일·사탕통 병정·한글 자석·설거지 비행접시·달걀 기사·젤리 곰·재채기 후추통·얼음 펭귄·물 먹는 새·압력밥솥 대왕의 규칙과 움직임)와 `kitchen/*_art.gd`(그 모습; 메시 줄이기는 거실의 `living/keepsake_art.gd`를 함께 씀), `kitchen/kitchen_shots.gd`(쏘는 것), `kitchen/kitchen_haze.gd`(김·불꽃·얼음·후추), `kitchen/kitchen_break.gd`(부서짐), `kitchen/king_bar.gd`(대왕의 띠)
 22. **스테이지 최종장**: `vulcanart.gd`(최종장의 견인 발칸의 모습과 움직이는 부위, 1.102.0: 주인의 사진을 보고 눈으로 비율을 맞춘 모형, 메시 하나에 뼈 48개, 재질 36가지를 셰이더 하나로; 아직 스테이지에는 서 있지 않음; 메시와 그림은 `art/vulcan/`, 만드는 도구는 `tools/vulcan/`), `tests/vulcan_show.gd`(세워 놓고 찍어 보는 장면; 시험이 아님),
     `an2art.gd`(최종장 1의 적 복엽기 AN-2의 모습과 움직이는 부위, 1.102.0: 주인의 그림과 사진에 맞춘 모형, 메시 하나에 뼈 30개, 겉면은 색 그림 없이 무늬·이음매·표식의 지도를 셰이더가 읽어 그 자리에서 그림; 아직 어느 스테이지에도 없음; 메시와 그림은 `art/an2/`, 만드는 도구는 `tools/an2/`), `tests/an2_show.gd`(땅에 세우거나 하늘에 띄워 찍어 보는 장면; 시험이 아님).
     `saetbyolart.gd`(최종장의 드론 둘, 정찰용 샛별-4와 공격용 샛별-9의 모습과 움직이는 부위, 1.102.0: 주인의 그림에 맞춘 모형, 메시 하나에 뼈 33~34개, 겉면은 AN-2처럼 지도를 읽어 그 자리에서 그림; 샛별-9의 미사일 여덟 발은 `launch()`로 하나씩 떨어져 나감), `jetvoice.gd`(샛별-4가 나는 소리: 고리 셋을 방향·거리·출력으로 섞고 소리가 오는 시간과 도플러를 셈함), `tests/saetbyol_show.gd`(찍어 보는 장면과 영상; 시험이 아님); 둘 다 아직 어느 스테이지에도 없음; 메시와 그림은 `art/saetbyol/`, 만드는 도구는 `tools/saetbyol/`
+23. **스테이지 5-2: 보스 "전격의 거인"과 컷씬**(1.102.0; 보스전의 규칙은 아직 없음): 모두 `giant/`에 있습니다. `giant_art.gd`(모델과 살갗의 셰이더: 거리마다의 메시 셋, 뼈 77개, 표정과 살이 밀리는 표; 메시와 그림은 `tools/giant/`가 만든 `art/giant/`), `giant_bones.gd`(뼈의 자리; 도구가 만드는 파일), `giant_pose.gd`(자세를 짧은 말로 짓기), `giant_moves.gd`(걸음·앉기·주먹의 표), `giant_fx.gd`(김·먼지·전격·튀는 조각; 셰이더가 움직임), `giant_film.gd`(컷씬: 장면·카메라·빛·소리·대사의 표 `SHOTS`·`EVENTS`·`LIGHT`와 그것을 돌리는 것), `giant_city.gd`(무너지는 도시), `giant_room.gd`(`toyroom.gd`가 그리는 그대로 지은, 부서지는 장난감 방). 틀고 건너뛰고 무대를 돌려놓는 곳은 `cutscene.gd`(`start_giant`, `_giant`, `end_film`)와 `main.gd`의 `enter_play`입니다.
 
 ## 읽을 때 알아 둘 것
 

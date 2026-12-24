@@ -9,7 +9,7 @@ var L: Array[Quaternion] = []                # each bone turned from its parent
 var P := PackedVector3Array(); var G: Array[Basis] = []   # solved: where each is, how it is turned from rest
 var foot: Array[Transform3D] = [Transform3D(), Transform3D()]; var knee: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]   # where the feet are (ankle; turned from rest) and which way the knees point: held exactly
 var turned := {}                             # how far each limb is turned about itself (its first bone)
-static var _off := PackedVector3Array(); static var _fr: Array[Basis] = []; static var _len := PackedFloat32Array(); static var _hand: Array[Basis] = []; static var _pole: Array[Vector3] = []
+static var _off := PackedVector3Array(); static var _fr: Array[Basis] = []; static var _len := PackedFloat32Array(); static var _hand: Array[Basis] = []; static var _pole: Array[Vector3] = []; static var _hinge: Array[Vector3] = []
 const N := 57
 const LIMB := [[B_UAL, B_FAL, B_HANDL], [B_UAR, B_FAR, B_HANDR], [B_THL, B_SHL, B_FTL], [B_THR, B_SHR, B_FTR]]
 const FINGER := [[B_F11L, B_F12L, B_F13L, B_F21L, B_F22L, B_F23L, B_F31L, B_F32L, B_F33L, B_F41L, B_F42L, B_F43L, B_F51L, B_F52L, B_F53L], [B_F11R, B_F12R, B_F13R, B_F21R, B_F22R, B_F23R, B_F31R, B_F32R, B_F33R, B_F41R, B_F42R, B_F43R, B_F51R, B_F52R, B_F53R]]
@@ -20,7 +20,7 @@ func _init() -> void:
 		for i in 4:
 			var a: Vector3 = REST[LIMB[i][0]]; var m: Vector3 = REST[LIMB[i][1]]; var w: Vector3 = REST[LIMB[i][2]]; var u := (w - a).normalized(); var pole := (m - (a + u * (m - a).dot(u))).normalized()
 			if i > 1: pole = (pole + Vector3(0, 0, 0.6)).normalized()
-			_pole.push_back(pole); _fr.push_back(frame(m - a, pole).transposed()); _fr.push_back(frame(w - m, pole).transposed()); _len.push_back(a.distance_to(m)); _len.push_back(m.distance_to(w))
+			_pole.push_back(pole); _hinge.push_back(frame(m - a, pole).y); _fr.push_back(frame(m - a, pole).transposed()); _fr.push_back(frame(w - m, pole).transposed()); _len.push_back(a.distance_to(m)); _len.push_back(m.distance_to(w))
 		for h: Array in [HAND_L, HAND_R]: _hand.push_back(frame(h[0], h[1]).transposed())
 	P.resize(NB); L.resize(N); G.resize(NB)
 	for b in N: L[b] = Quaternion.IDENTITY
@@ -58,7 +58,8 @@ static func twist(r: Quaternion, ax: Vector3) -> Quaternion:
 	var v := ax * Vector3(r.x, r.y, r.z).dot(ax); var q := Quaternion(v.x, v.y, v.z, r.w)
 	if q.length_squared() < 1e-8: return Quaternion.IDENTITY
 	q = q.normalized(); return -q if q.w < 0.0 else q
-## how much of each of the shifts of shoulders and hips: near which of the solved poses the limb lies
+## how much of each of the shifts of shoulders and hips: near which of the solved poses the limb lies; and of elbows and knees: how
+## far they are bent
 func flex() -> PackedFloat32Array:
 	var o := PackedFloat32Array(); o.resize(4 * FLEX_N)
 	for i in 4:
@@ -66,7 +67,12 @@ func flex() -> PackedFloat32Array:
 		for k in c.size() / 4:
 			var e := exp(-(Vector3(c[k * 4], c[k * 4 + 1], c[k * 4 + 2]).distance_squared_to(u) + (float(c[k * 4 + 3]) - w) ** 2) / (2.0 * FLEX_REACH * FLEX_REACH))
 			for j in FLEX_N: o[i * FLEX_N + j] += e * float(m[k * FLEX_N + j])
+	for i in 4:
+		var s := minf(bent(i) / FLEX_BEND, 1.0); var x := s   # (no pose was solved past that: it stays as it is there)
+		for j in FLEX_BENT: o.push_back(x); x *= s
 	return o
+## how far an elbow or a knee is bent (left and right arm, left and right leg), in radians
+func bent(i: int) -> float: var q := L[LIMB[i][1]]; return maxf(wrapf(2.0 * atan2(Vector3(q.x, q.y, q.z).dot(_hinge[i]), q.w), -PI, PI), 0.0)
 ## a limb of two bones laid from where it hangs to `w`, bent toward `pole`; the turns kept in L
 func _limb(i: int, w: Vector3, pole: Vector3) -> void:
 	var b: Array = LIMB[i]; var a := P[b[0]]; var l1 := _len[i * 2]; var l2 := _len[i * 2 + 1]; var d := w - a; var r := clampf(d.length(), absf(l1 - l2) + 0.3, (l1 + l2) * 0.9985); d = d.normalized(); w = a + d * r
