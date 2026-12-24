@@ -337,7 +337,7 @@ GODOT=$(which godot) ./tools/build_godot.sh          # godot-web/, build/godot-a
 tools/release/release.sh tested                      # 두 파일의 해시 → tools/release/sha256.txt (notes.md 첫 줄이 이 버전이어야 함)
 godot --headless --path godot --export-release "Linux" "$PWD/build/linux/Yarr07.x86_64"
 build/linux/Yarr07.x86_64 --headless -- --smoke      # smoke: ok
-# 아티팩트: list_files → publish_files (build/godot-artifact 의 파일 모두, base_version = 지금 판, shared_live=public, artifact_title="Yarr 07 Godot", label=x.y.z)
+# 아티팩트: list_files → publish_files 두 번 (한 번에 64 MiB 까지; base_version = 지금 판, shared_live=public, artifact_title="Yarr 07 Godot", label=x.y.z): 첫 번에 build/godot-artifact 의 새 조각 다섯 (g버전-1 ~ 5.wasm), 둘째 번에 나머지 조각과 index.html 을 올리고 옛 조각은 remove. 조각의 이름에 버전이 있어 (1.103.0) 올리는 사이에도 열려 있는 판이 온전함. engine.wasm · index.js · 소리 파일 둘은 엔진이 바뀔 때만
 #   페이지의 <meta name="claude:search"> 는 서버가 바라는 짧은 설명 (tools/build_godot.sh 가 넣음, 1.100.0; 게임이 달라지면 고침)
 python3 tools/make_review_bundle.py                  # 스크립트가 바뀌었으면 download/yarr07-code-review.zip 다시
 git commit -F feature.txt                            # "Stage 5-1: … (x.y.z)" 영어, 본문에 무엇·왜; ledger.json·리뷰 묶음 포함
@@ -426,7 +426,7 @@ skills: ["game-detail-bar (SKILL.md 59 KB, 무거움)", "game-asset-pipeline"]
   known_weak: ["가까이서 무거움: 사자 하나가 고운 메시로 9만 4천 삼각형 (그래서 12 m 안에서만 씀)", "소리는 사람 귀로 못 들어 봄", "갈기는 아주 가까이서 보면 사진의 가는 털보다 굵은 묶음으로 보임 (묶음 하나가 삼각형 여덟에서 열둘)"]
   shade: "MoonShadow.FUR (5): 스테이지의 그늘은 받고 AO 는 비켜 감 (사자의 몸과 털, 코뿔소). 웹판은 World.shadow_fur 가 그늘 층의 둘째 번 그리기 (style 의 ride 인 3·3-1·3-2 만). 그늘 층의 값은 World._shade_set 으로 넣어야 둘에 다 들어감. 얼룩말은 예전 그대로 (AO 받음)"
   met: "사자를 넣다가 찾은 예전 버그 셋도 고침 (BUGS.md 의 1.103.0): 끌 때 엔진이 멈추던 것 (Gfx.stand_layers), 다시 시작할 때마다 앞 판이 메모리에 남던 것 (Foe.gone, World.dispose, Realm.clear), 가장 좋은 화질에서 코뿔소의 접힌 살이 검은 띠가 되던 것 (위의 shade). 검사 --only=closing, lion"
-  left_out: "1.102.0 뒤에 올라온 보조 세션들의 새 일은 합치지 않음 (12월 24일 09:57 UTC 에 봄): C-ㄷ stage6-race 9513062 (엘프의 바람걸음을 Q 로 쓰는 스킬로, 오크의 보상 피의 갈증·전쟁의 포효), C-ㅁ stage1 d5f5fb6 (스테이지 1·1-1·1-2 의 모든 사람을 깎은 몸으로), C-ㅂ claude/focused-cannon-ue6a4b c70e58f (2-N, 하는 중), C-ㄴ stage-final 1410821 (신궁, 하는 중)"
+  left_out: "1.102.0 뒤에 올라온 보조 세션들의 새 일은 합치지 않음 (12월 24일 13:41 UTC 에 다시 봄): C-ㄷ stage6-race b58c433 (엘프의 바람걸음을 Q 로 쓰는 스킬로, 오크의 보상 피의 갈증·전쟁의 포효, 악마의 보상 날개·속삭임, 한 판은 한 종족으로), C-ㄹ stage5 8009fe7 (5-2 의 전격의 거인과 싸우는 규칙과 봇 셋), C-ㅂ claude/focused-cannon-ue6a4b e1c1eb1 (2-N; 최종 검사 여덟의 셈이 바뀌니 합치면 최종 시험을 권함), C-ㄱ stage4-drone-a 812bb1b (스테이지 4 우주선 안을 주인의 복도 모습으로), C-ㅁ stage1 은 d5f5fb6 까지 (스테이지 1·1-1·1-2 의 모든 사람을 깎은 몸으로; 그 뒤의 47238c1 은 1-3 을 만드는 중이라 '아직 합치지 말 것' 이라고 적혀 있음), C-ㄴ stage-final 96f9867 (신궁과 두 병사)"
   when_merging: ["C-ㄷ: 바람걸음 때 동물이 나를 못 보는 것 (Foe.eyes·gaze, WindWalk) 을 lionart.gd 에도 넣음 (_mind 에 주는 cam.origin 과 near 두 곳: 그 브랜치가 zebraart.gd 에 한 것 그대로), 포효는 animals.gd 에 이미 있음", "C-ㅁ: 그 브랜치의 BUGS.md 에 '남은 문제' 로 있는 둘 (메모리에 남음, 끌 때의 엔진 경고) 은 여기서 고쳤으니 지움; 할아버지·광선검의 shade() 는 같은 뜻을 풀어 쓴 것이라 그쪽 것을 받음", "새 스테이지나 새 몸은 --only=closing 의 목록에 더함"]
   next: "주인이 악마의 보상, C-ㄹ 의 5-2 거인 싸움 규칙, 2-2 보스의 음악을 정하면 그것부터. C-ㄷ·C-ㅁ 은 주인이 합치라고 하면 다음 버전에"
 - id: readme_phase_wording
