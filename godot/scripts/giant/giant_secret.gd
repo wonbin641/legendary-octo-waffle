@@ -85,19 +85,19 @@ const SHOTS := [
 ## what is heard, and shaken, in each: at the clip's second. The score (tools/make_secret_sounds.py) is in three pieces, each begun with
 ## the shot it was written to; the bottles are Potion's own sounds, deeper for so big a man
 const EVENTS := {
-	"door": [[0.01, "score", "vault_score1"], [LATCH - 0.115, "hear", "vault_latch", 0.80, "door"], [CREAK, "hear", "vault_creak", 0.85, "door"], [LATCH, "shake", 0.5], [CREAK + 0.9, "shake", 0.35], [CREAK + 1.9, "shake", 0.35], [CREAK + 2.9, "shake", 0.3]],
+	"door": [[0.01, "score", "vault_score1"], [LATCH - 0.115, "hear", "vault_latch", 0.52, "door"], [CREAK, "hear", "vault_creak", 0.48, "door"], [LATCH, "shake", 0.5], [CREAK + 0.9, "shake", 0.35], [CREAK + 1.9, "shake", 0.35], [CREAK + 2.9, "shake", 0.3]],
 	"enter": [[CREAK + AJAR, "shake", 0.8]],
-	"drink": [[0.26, "score", "vault_score2"], [2.00, "hear", "pot_gulp", 0.75, "head", 0.70], [2.38, "hear", "pot_gulp", 0.75, "head", 0.66], [2.76, "hear", "pot_gulp", 0.70, "head", 0.72]],
-	"shrink": [[4.25, "hear", "pot_set", 0.80, "floor", 0.52], [T_SHRINK, "hear", "pot_shrink", 0.90, "head", 1.0], [8.2, "line", "작아진 몸으로 장난감 집에 들어가"]],
+	"drink": [[0.26, "score", "vault_score2"], [2.00, "hear", "pot_gulp", 0.50, "head", 0.70], [2.38, "hear", "pot_gulp", 0.50, "head", 0.66], [2.76, "hear", "pot_gulp", 0.47, "head", 0.72]],
+	"shrink": [[4.25, "hear", "pot_set", 0.42, "floor", 0.52], [T_SHRINK, "hear", "pot_shrink", 0.82, "head", 1.0], [8.2, "line", "작아진 몸으로 장난감 집에 들어가"]],
 	"walk": [[0.62, "hear", "step", 0.30, "feet", 1.12], [1.18, "hear", "step", 0.30, "feet", 1.18], [1.74, "hear", "step", 0.30, "feet", 1.12], [2.34, "hear", "step", 0.30, "feet", 1.2], [2.96, "hear", "step", 0.28, "feet", 1.15]],
 	"sofa": [[0.55, "hear", "giant_hm", 0.42, "head", 1.0]],
 	"bath": [[0.18, "hear", "toy_bub_pop", 0.40, "head", 1.0], [0.62, "hear", "toy_bub_pop", 0.32, "head", 1.18], [1.04, "hear", "toy_bub_pop", 0.40, "head", 0.90], [1.40, "hear", "toy_bub_pop", 0.30, "head", 1.3]],
 	"bricks": [[2.72, "hear", "giant_set", 0.55, "head", 1.0]],
-	"grow": [[1.02, "hear", "pot_gulp", 0.75, "head", 1.0], [1.36, "hear", "pot_gulp", 0.70, "head", 1.06], [2.52, "hear", "pot_set", 0.65, "feet", 1.30], [T_GROW, "hear", "pot_grow", 1.0, "head", 0.891], [T_GROW + D_GROW, "hear", "giant_step", 0.55, "feet", 1.0], [T_GROW + D_GROW, "shake", 1.4]],
+	"grow": [[1.02, "hear", "pot_gulp", 0.50, "head", 1.0], [1.36, "hear", "pot_gulp", 0.47, "head", 1.06], [2.52, "hear", "pot_set", 0.36, "feet", 1.30], [T_GROW, "hear", "pot_grow", 0.70, "head", 0.891], [T_GROW + D_GROW, "hear", "giant_step", 0.42, "feet", 1.0], [T_GROW + D_GROW, "shake", 1.4]],
 	"find": [[0.01, "score", "vault_score3"], [2.32, "hear", "pot_set", 0.42, "mine", 1.22], [3.27, "hear", "pot_set", 0.26, "mine", 1.9]],
 	"yours": [[5.5, "tell"]],
 }
-const SCORE := 0.85   # (as GiantFilm's)
+const SCORE := 1.2    # (over GiantFilm's: nothing is broken in this one, and what is heard in it stands under the score)
 ## where the 주인공 is in them: [second, place, the way they face], walking from one to the next
 const YOU := {
 	"door": [[0.0, Vector3(0.5, 0, 58.6), PI], [1.55, Vector3(0.5, 0, 58.6), PI], [2.15, Vector3(0.45, 0, 57.9), PI], [4.75, Vector3(0.45, 0, 57.9), PI], [5.4, Vector3(0.40, 0, 59.0), PI]],
