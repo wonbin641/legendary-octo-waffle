@@ -13592,7 +13592,7 @@ func _living_screens() -> void:
 		if ln != "": met_shown = ln; met_t9 = float(q[1])
 		met_said.push_back([q[0], ln != ""])
 	var one_ok: bool = met_said == [["tumbler", true], ["jackbox", "waits", false], ["jackbox", true]] and not mn.met_waits(3.0, 3.0, "") and not mn.met_waits(3.0, 3.0, "장전 중")
-	check("stage 5-3 (1.90.0, the owner's guide): U-03, the first-met lines: the living room's nine each its own line (LivingFoes.FIRST_MET), 40 letters at most; told once (\"처음 보는 적 · \" and its line, then nothing), marked seen as \"foe_\" and its kind, never in a team match; one at a time (a second kind met in the same tick waits, not marked seen, and is told the next time one of its kind sees you); the men's table (Main.FIRST_MET) still its nine",
+	final_check("stage 5-3 (1.90.0, the owner's guide): U-03, the first-met lines: the living room's nine each its own line (LivingFoes.FIRST_MET), 40 letters at most; told once (\"처음 보는 적 · \" and its line, then nothing), marked seen as \"foe_\" and its kind, never in a team match; one at a time (a second kind met in the same tick waits, not marked seen, and is told the next time one of its kind sees you); the men's table (Main.FIRST_MET) still its nine",
 		LivingFoes.FIRST_MET.size() == 9 and LivingFoes.FIRST_MET.keys().all(func(t): return kinds.has(t)) and fm_bad.is_empty() and one_ok and (mn.FIRST_MET as Dictionary).size() == 9, [fm_bad, met_said])
 	# ---- the living room built, for the map and the glass
 	Store.settings = Store.settings0(false); Store.settings.toyMode = "sweep"
@@ -13749,7 +13749,7 @@ func _living_screens() -> void:
 		for pc: String in pieces:
 			if ToyHud.BEAT_BOX.intersects(pieces[pc]): top_bad.push_back([dg, "the pendulum", pc])
 			if Rect2(-ToyHud.BOSS_W / 2.0, ToyHud.BOSS_Y, ToyHud.BOSS_W, ToyHud.BOSS_H).intersects(pieces[pc]): top_bad.push_back([dg, "the bar", pc])
-	check("stage 5-3 (1.90.0, the owner's guide): U-06, the beat pendulum: in the same place's rules as the bar (on the screen at the five sizes and with a camera hole, clear of every button and piece, more than 40 points from the crosshair, never over the bar), and it and the bar clear of the top group's own pieces (the kill board and its tape, the clock, the time's sticker, the bag's tag); it swings with the waltz's clock (WaltzClock: left on the music's odd bars' downbeats, right on the even ones', as the grandfather clock's pendulum), its one gold dot the beat now; with 움직임 줄이기 it does not swing",
+	final_check("stage 5-3 (1.90.0, the owner's guide): U-06, the beat pendulum: in the same place's rules as the bar (on the screen at the five sizes and with a camera hole, clear of every button and piece, more than 40 points from the crosshair, never over the bar), and it and the bar clear of the top group's own pieces (the kill board and its tape, the clock, the time's sticker, the bag's tag); it swings with the waltz's clock (WaltzClock: left on the music's odd bars' downbeats, right on the even ones', as the grandfather clock's pendulum), its one gold dot the beat now; with 움직임 줄이기 it does not swing",
 		(at_bad.beat as Array).is_empty() and top_bad.is_empty() and Music.l_on == false and sw_bad.is_empty() and lit_bad.is_empty() and bobs[false] == false and bobs[true] == true, [at_bad.beat, top_bad, sw_bad, lit_bad, bobs])
 	# ---- the ballerina's mirror in your eyes; the frog's giant bubble
 	var keep_fk: float = H.flash_k; H.flash_k = 1.0; LivingFoes.blind0 = 1.2; var veil := []
@@ -15596,7 +15596,7 @@ func _lf_breaks(C: Dictionary) -> void:
 		var life := float(pc[2]); var rest_a := float(pc[4]); var gone_a := float(pc[5])
 		pinfo.push_back([pc[1], life, snappedf(rest_a, 0.01), snappedf(gone_a, 0.001)])
 		if rest_a < 0.0 or rest_a >= life or gone_a < life + 0.25 - 0.000001 or gone_a > life + 0.25 + 3.0 * LF_DT: pc_ok = false
-	check("the pieces the toys throw off as they break (the tumbler's top half and its bell, the top's ring) settle, and each goes when its time is up, none sooner and none swept (L-32)",
+	final_check("the pieces the toys throw off as they break (the tumbler's top half and its bell, the top's ring) settle, and each goes when its time is up, none sooner and none swept (L-32)",
 		pc_ok, [ps.size(), f, pinfo])
 	LivingFoes.kills = keep_kills
 
@@ -15664,7 +15664,7 @@ func _lf_seeds(C: Dictionary) -> void:
 		for i in mini(a.size(), b.size()):
 			if a[i] != b[i]: first = "#%d %s / %s" % [i, str(a[i]).left(300), str(b[i]).left(300)]; break
 		if first == "": first = "sizes %d / %d" % [a.size(), b.size()]
-	check("the living room filled twice from the same seeds: every toy in the same place, facing the same way, as strong (L-33: LivingFoes.rng 7170, fx_rng 7171)",
+	final_check("the living room filled twice from the same seeds: every toy in the same place, facing the same way, as strong (L-33: LivingFoes.rng 7170, fx_rng 7171)",
 		(fills[0] as Array).size() == 100 and fills[0] == fills[1] and seeds == [[7170, 7171], [7170, 7171]], [seeds, (fills[0] as Array).size()])
 	var tel_bad: Array = []; var tel_kinds := {}
 	for id: int in tels:
@@ -20190,11 +20190,11 @@ func _qb_weight(gm: Game, en: Enemies, cam: Camera3D) -> void:
 		of.push_back(row)
 	var near_ := [of[0][0], of[5][0], of[6][0], of[7][0], of[8][0]]   # (3 m off: 최고, 높음, 보통, 낮음, under it)
 	# the game's own frames: the quality set lower in the middle of a fight, and raised again
-	var m := preload("res://main.tscn").instantiate(); var had: String = Store.settings.get("gfx", "auto"); add_child(m); m.set_process(false); var seen := []
+	var fp := Gfx.fplus; var m := preload("res://main.tscn").instantiate(); var had: String = Store.settings.get("gfx", "auto"); add_child(m); m.set_process(false); var seen := []   # (a game of its own says anew which renderer it is on: put back below, or the blocks after this one draw as the computer's)
 	for g: String in ["high", "low", "medium", "high"]:
 		m.world.gfx_mode = g; m.world.gfx_apply(World.TOP); m.state = "title"; m._process(0.001); seen.push_back(m.enemies.gfx)
 	m.world.gfx_mode = "auto"; m.world.gfx_apply(0); m.world.gfx_set_under(2); m._process(0.001); seen.push_back(m.enemies.gfx)
-	Store.settings.gfx = had; m.queue_free()
+	Store.settings.gfx = had; m.queue_free(); Gfx.fplus = fp
 	r.phone = true; en.gfx = 0; r.near(3.0); var ph := [r.lod, r.hairs]; r.phone = false; en.gfx = keep
 	check(QUEEN_BEE + "the lower the quality, the lighter she is: her triangles three metres off %d at 최고, %d at 높음, %d at 보통, %d at 낮음 and %d under it, never more at a step than at the one above from any distance, at least four layers of fur at each; the game tells her its step each frame, down and up again; a phone keeps its own" % near_,
 		bad.is_empty() and of[0] == of[1] and near_[1] < near_[0] * 0.85 and near_[2] < near_[0] * 0.25 and near_[3] < near_[0] * 0.15 and near_[4] < near_[3] * 0.6 and seen == [7, 0, 1, 7, -2] and ph == [1, 12], [bad.slice(0, 6), of, seen, ph])
@@ -20985,11 +20985,11 @@ func _saber_far(en: Enemies, cam: Camera3D) -> void:
 	r.phone = true; e.dist = 4.0; r.sync(1.0 / 60.0, _elder_eye(e)); var ph := [r.lod, r.pool.visible]; r.phone = false
 	check(SABER + "he is drawn finely near you and plainly far off (within 5.5, 15, 34 m and beyond), finer again through a scope that is on him, never the finest on a phone",
 		lods == [[0, true, true, true], [1, true, true, true], [2, true, true, false], [3, true, true, false]] and scope == [0, 1, 2, 3, 3] and ph == [1, false], [lods, scope, ph])
-	var sh := []; var bit := MoonShadow.CASTER if Gfx.fplus else Gfx.STAND_IN
+	var sh := []; var bits := (1 << (Gfx.STAND_IN - 1)) | ((1 << (MoonShadow.CASTER - 1)) if Gfx.fplus else 0)   # (on the computer's renderer on two layers: SaberArt.Rig.shade)
 	for d: float in [4.0, 40.0]:
 		e.dist = d
 		for i in 2: r.sync(1.0 / 60.0, _elder_eye(e))
-		en.cast_shadow(e, true); sh.push_back([r.stand.visible, r.stand.layers == 1 << (bit - 1), r.stand.mesh == M[3], r.stand.material_override == r.mat, ([r.mi, r.blade, r.fan, r.pool] + r.hilts).filter(func(n: MeshInstance3D) -> bool: return n.get_layer_mask_value(MoonShadow.CASTER)).size()])
+		en.cast_shadow(e, true); sh.push_back([r.stand.visible, r.stand.layers == bits, r.stand.mesh == M[3], r.stand.material_override == r.mat, ([r.mi, r.blade, r.fan, r.pool] + r.hilts).filter(func(n: MeshInstance3D) -> bool: return n.get_layer_mask_value(MoonShadow.CASTER)).size()])
 	en.cast_shadow(e, false); sh.push_back(r.stand.visible)
 	check(SABER + "his shadow is cast by his plainest mesh, moved by the same bones, and only while he casts one; nothing else of him is in the picture it is taken from, not his body, his hilts, his blades, the light they leave or the light on the ground", sh == [[true, true, true, true, 0], [true, true, true, true, 0], false], sh); _elder_off(en, e)
 
