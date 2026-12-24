@@ -19,10 +19,16 @@ func _ready() -> void:
 	Gfx.fplus = RenderingServer.get_current_rendering_method() != "gl_compatibility"
 	get_viewport().msaa_3d = Viewport.MSAA_4X; RenderingServer.directional_shadow_atlas_set_size(4096, true); if Gfx.fplus: RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH)   # (as the game's best)
 	cam = Camera3D.new(); cam.keep_aspect = Camera3D.KEEP_WIDTH; cam.near = 0.05; cam.far = 1200.0; cam.set_cull_mask_value(Gfx.STAND_IN, false); cam.set_cull_mask_value(MoonShadow.ENCODE, false); cam.set_cull_mask_value(AoView.LAYER, false); add_child(cam)
-	_yard(); var held := [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED)]; var t0 := Time.get_ticks_usec()
+	_yard(); var timed := args.has("time"); var held: Array = await _held() if timed else []; var t0 := Time.get_ticks_usec()
+	seed(10)   # (the crew's glances and blinks by lot: the same ones every time)
 	gun = SingungArt.make(self, Vector3.ZERO, deg_to_rad(float(args.get("yaw", "0")))); gun.around(Color(0.60, 0.68, 0.74), Color(0.13, 0.28, 0.56), Color(0.26, 0.26, 0.25)); crew = [gun.gunner, gun.helper]
-	if args.has("time"): print("made in %.0f ms; its pictures hold %.0f MB, its meshes %.0f MB" % [(Time.get_ticks_usec() - t0) / 1000.0, (RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) - held[0]) / 1048576.0, (RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED) - held[1]) / 1048576.0])
+	if timed: var ms := (Time.get_ticks_usec() - t0) / 1000.0; var now: Array = await _held(); print("made in %.0f ms; its pictures hold %.0f MB, its meshes %.0f MB" % [ms, (now[0] - held[0]) / 1048576.0, (now[1] - held[1]) / 1048576.0])
 	_go.call_deferred(Vector3.ZERO)
+
+## what the pictures and the meshes hold of the graphics memory, some frames on (bytes)
+func _held() -> Array:
+	for i in 3: await get_tree().process_frame
+	return [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED)]
 
 func _go(at: Vector3) -> void:
 	var out: String = args.get("out", "."); DirAccess.make_dir_recursive_absolute(out)
@@ -65,8 +71,9 @@ static func _key(k: Array, t: float) -> float:
 ## the launcher goes round and up, its crew with it; the mate puts his radio away and takes his binoculars; the round goes. The crew goes on from one picture to the
 ## next, so each piece of a film goes through all of it and takes only its own pictures
 func _film(out: String, _at: Vector3) -> void:
-	var n := int(args.film); var from := int(args.get("from", "0")); var st := int(args.get("step", "1")); var ball: SingungArt.Round = null; var fly := Transform3D.IDENTITY; seed(11)
+	var n := int(args.film); var from := int(args.get("from", "0")); var st := int(args.get("step", "1")); var ball: SingungArt.Round = null; var fly := Transform3D.IDENTITY
 	for i in n:
+		seed(11 + i)   # (their glances and blinks by lot, the same in every piece whatever else drew one meanwhile)
 		var t := i / 24.0; gun.turn = _key(TURNS, t); gun.elev = _key(ELEVS, t); gun.aiming = t < 5.0 or t > 8.7; gun.glasses = t > 9.7
 		if i == 14: gun.say(2.6)
 		if i == 160: gun.say(1.5)
