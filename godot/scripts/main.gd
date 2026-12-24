@@ -109,7 +109,7 @@ func _ready() -> void:
 	game.banner = banner; game.feed = feed; game.on_result = _on_result; game.on_down = _on_down; game.on_revive = _revived
 	game.pal_how = func() -> String: return "일시정지 메뉴에서" if look_mode == "touch" else press_by("pal")   # (응애's mind, 1.85.0)
 	game.turret_how = func() -> String: return "포탑 버튼으로" if look_mode == "touch" else press_by("turret")   # (거대 룬 포탑, HeroTower, 1.102.0)
-	game.skill_how = func(k: String) -> String: return str({"wind": "투명", "cry": "포효"}[k]) + " 버튼으로" if look_mode == "touch" else press_by(k)   # (바람걸음 and 전쟁의 포효: WindWalk, WarCry, (다음 버전))
+	game.skill_how = func(k: String) -> String: return str(Hud.SKILL[k][2]) + " 버튼으로" if look_mode == "touch" else press_by(k)   # (바람걸음, 전쟁의 포효: WindWalk, WarCry, (다음 버전))
 	enemies.on_drain = func(got: float, from: Vector3) -> void: hudd.drained(got, from)   # (피의 갈증: health drawn out of whom you hurt, (다음 버전))
 	game.on_reward = func(id: String) -> void: reward.start(id, hud.size)
 	game.on_spoils = func(list: Array, rank: String, diff: String) -> void: reward.start_spoils(list, rank, diff, hud.size)
@@ -637,7 +637,7 @@ static func zoom_buttons_for(s: Vector2, ins: Array) -> Dictionary:   # (one ove
 	return {"zin": [Vector2(x, s.y / 2.0 - off), 24.0, "+"], "zout": [Vector2(x, s.y / 2.0 + off), 24.0, "-"]}
 func _touch_buttons_all() -> Dictionary:
 	var tw: HeroTower = enemies.turret if game.rm == null else null
-	var b := touch_buttons_for(hud.size, safe_in, player.jet_on, game.rm != null, game.rm != null and game.rm.mode is ModeRaid and (game.rm.mode as ModeRaid).watching(), guns.throws.on, tw != null, enemies.wind != null, enemies.cry != null)
+	var b := touch_buttons_for(hud.size, safe_in, player.jet_on, game.rm != null, game.rm != null and game.rm.mode is ModeRaid and (game.rm.mode as ModeRaid).watching(), guns.throws.on, tw != null, my_skills())
 	if tw != null and tw.within(): b.melee[2] = "망치"   # (before your own giant turret the jab is the rune hammer, 1.102.0)
 	if guns.throws.on:   # (stage 5's things to throw: how many of each you have)
 		for k: String in Throws.KINDS: b[k][2] = "%s %d" % [Throws.NAME[k], int(guns.throws.left[k])]
@@ -647,7 +647,9 @@ func _touch_buttons_all() -> Dictionary:
 		for it: Array in [["skill", 1, "이동기"], ["bomb", 2, "폭탄"], ["swap", 4, "튕기기"], ["ult", 5, "비기"]]:
 			if float(q[it[1]][2]) < 1.0 or it[0] == "ult": b[it[0]][2] = str(it[2]) + " " + str(q[it[1]][3])
 	return b
-static func touch_buttons_for(s: Vector2, ins: Array, jet: bool, realm := false, party := false, throws := false, turret := false, wind := false, cry := false) -> Dictionary:
+## the skills that are yours to press in this fight (Hud.SKILL's keys: one people's, Law)
+func my_skills() -> Array: return Hud.SKILL.keys().filter(func(k: String) -> bool: return enemies.get(k) != null)
+static func touch_buttons_for(s: Vector2, ins: Array, jet: bool, realm := false, party := false, throws := false, turret := false, skills := []) -> Dictionary:
 	var short := s.y <= 340.0
 	var at := func(right: float, bottom: float, d: float) -> Vector2: return Vector2(s.x - right - ins[2] - d / 2.0, s.y - bottom - ins[3] - d / 2.0)
 	var b := {}
@@ -668,10 +670,9 @@ static func touch_buttons_for(s: Vector2, ins: Array, jet: bool, realm := false,
 		else: b.merge({"snap": [at.call(198, 170, 54), 27.0, "콩알탄"], "soda": [at.call(198, 100, 54), 27.0, "캔폭탄"], "chalk": [at.call(198, 30, 54), 27.0, "지우개"]})
 	if turret:   # 거대 룬 포탑, once yours (1.102.0, HeroTower): at the top of the next column, where stage 6 has the ultimate; clear of the jetpack's way down under it
 		b["turret"] = [at.call(244 if throws else 180, 160, 50), 25.0, "포탑"] if short else [at.call(268 if throws else 198, 170, 54), 27.0, "포탑"]
-	if wind:     # 바람걸음, once yours ((다음 버전), WindWalk): at the foot of that same column, the jetpack's way down between the two
-		b["wind"] = [at.call(244 if throws else 180, 28, 50), 25.0, "투명"] if short else [at.call(268 if throws else 198, 30, 54), 27.0, "투명"]   # (바람걸음 is too long a word for a button this small)
-	if cry:      # 전쟁의 포효 (WarCry): at the top of the column beside the guns' button, over stage 5's snaps
-		b["cry"] = [at.call(180, 222, 50), 25.0, "포효"] if short else [at.call(198, 240, 54), 27.0, "포효"]
+	for k: String in skills:   # 바람걸음, once yours ((다음 버전), WindWalk): at the foot of that same column, the jetpack's way down between the two; 전쟁의 포효 (WarCry): at the top of the column beside the guns' button, over stage 5's snaps
+		if k == "cry": b[k] = [at.call(180, 222, 50), 25.0, Hud.SKILL[k][2]] if short else [at.call(198, 240, 54), 27.0, Hud.SKILL[k][2]]
+		else: b[k] = [at.call(244 if throws else 180, 28, 50), 25.0, Hud.SKILL[k][2]] if short else [at.call(268 if throws else 198, 30, 54), 27.0, Hud.SKILL[k][2]]
 	return b
 
 ## the pill buttons low in the middle: the antidote (while infected or poisoned), getting on or the hall's key, getting off.
@@ -720,7 +721,7 @@ func _draw_touch() -> void:
 			elif gun_face and k == "reload": _reload_face(b[0], rad, b[2])
 			elif gun_face and k == "swap": _two_line(b[0], rad, Custom.weapon(guns.pending if guns.pending != null else guns.cur).short, b[2])   # (the gun in your hands over its name)
 			elif k == "turret": _turret_face(b[0], rad, b[2])
-			elif k == "wind" or k == "cry": _skill_face(k, b[0], rad, b[2])
+			elif Hud.SKILL.has(k): _skill_face(k, b[0], rad, b[2])
 			elif k == "zin" or k == "zout":   # (the elf's scope: ＋ and －, drawn)
 				for w: Array in [[6.0, Color(NIGHT, 0.85)], [3.0, INK]]:
 					touch_ui.draw_line(b[0] - Vector2(9, 0), b[0] + Vector2(9, 0), w[1], w[0])
@@ -775,13 +776,12 @@ func _turret_face(c: Vector2, r: float, name: String) -> void:
 ## 바람걸음's and 전쟁의 포효's buttons ((다음 버전), WindWalk, WarCry), as the turret's: ready, an amber ring asks for it; while it is on
 ## the seconds it has left, its arc running down in its own colour; then how long till it is there again (the cry: used up)
 func _skill_face(k: String, c: Vector2, r: float, name: String) -> void:
-	var w: WindWalk = enemies.wind; var y: WarCry = enemies.cry
-	if (w if k == "wind" else y) == null: return
-	var full: bool = w.ready() if k == "wind" else y.ready(); var on: bool = w.on if k == "wind" else y.on; var u: float = w.share() if k == "wind" else y.share()
-	if u > 0.0: touch_ui.draw_arc(c, r - 3.0, -PI / 2.0, -PI / 2.0 + TAU * clampf(u, 0.0, 1.0), 40, SODIUM if full else ((Hud.WIND if k == "wind" else Hud.CRY) if on else Color(INK, 0.75)), 3.0)
+	var w = enemies.get(k)
+	if w == null: return
+	var full: bool = w.ready(); var u: float = w.share()
+	if u > 0.0: touch_ui.draw_arc(c, r - 3.0, -PI / 2.0, -PI / 2.0 + TAU * clampf(u, 0.0, 1.0), 40, SODIUM if full else (Hud.SKILL[k][1] if w.on else Color(INK, 0.75)), 3.0)
 	if full: touch_ui.draw_arc(c, r + 2.5, 0, TAU, 40, Color(SODIUM, 0.6 + 0.3 * sin(time * 6.0)), 2.0)
-	var says := "준비" if full else ("%d초" % ceili(w.left if k == "wind" else y.left) if on else (WindWalk.clock(w.cd) if k == "wind" else "사용함"))
-	_two_line(c, r, says, name, SODIUM if full else INK, 13)
+	_two_line(c, r, w.says(), name, SODIUM if full else INK, 13)
 ## the reload button's face: the rounds in reserve over its name (∞: the pistol's never run out); reloading, an arc goes round as
 ## the reload does; the magazine nearly empty with rounds to put in, an amber ring asks for it
 func _reload_face(c: Vector2, r: float, name: String) -> void:
@@ -1192,7 +1192,7 @@ func _unhandled_input(e: InputEvent) -> void:
 				"flask": game.throw_flask()
 				"snap", "soda", "chalk": guns.throw_start(hit)
 				"turret": if enemies.turret != null: enemies.turret.press()
-				"wind", "cry": use_skill(hit)
+				"wind", "cry": use_skill(hit)   # (Hud.SKILL's)
 				"zin", "zout": guns.lens.turn(1.0 if hit == "zin" else -1.0)
 			if tb.has(hit): btn_down[hit] = e.index; btn_tap[hit] = time   # (drawn pressed while the finger is on it)
 			if hit != "": touch_ui.queue_redraw(); return
@@ -1240,8 +1240,8 @@ func press_key(k: int) -> void:
 			enemies.animals.ride_toggle()
 		if k == KEY_X and enemies.animals.m != null: enemies.animals.ride_off(false)
 		elif k == KEY_X and enemies.turret != null: enemies.turret.press()   # (stages 1 to 5: 거대 룬 포탑, once yours, 1.102.0; a pad's right stick pressed too)
-		if k == skill_key("wind"): use_skill("wind")   # (바람걸음 and 전쟁의 포효, once yours: the next two lines of the keys, (다음 버전))
-		if k == skill_key("cry"): use_skill("cry")
+		for sk: String in my_skills():   # (바람걸음 or 전쟁의 포효, once yours, (다음 버전))
+			if k == skill_key(sk): use_skill(sk)
 		if k == KEY_T and guns.throws.on: guns.throw_start(Throws.SODA)   # (stage 5: the soda can)
 		elif k == KEY_T and enemies.pal != null: game.pal_toggle()   # (stages 1 to 4: 응애's mind, 협동 or 자율, 1.85.0; a pad's D-pad left too)
 		if k == KEY_Z and guns.throws.on: guns.throw_start(Throws.CHALK)   # (...and the chalk eraser)
@@ -1257,8 +1257,8 @@ func press_key(k: int) -> void:
 
 ## 바람걸음 or 전쟁의 포효 ((다음 버전), WindWalk, WarCry), if stage 6 has made it yours: used
 func use_skill(k: String) -> void:
-	if k == "wind" and enemies.wind != null: enemies.wind.press()
-	elif k == "cry" and enemies.cry != null: enemies.cry.press()
+	var w = enemies.get(k)
+	if w != null: w.press()
 ## the key of it: Q and B; N in place of Q where Q and E turn you (no pointer lock: the mouse dragged)
 func skill_key(k: String) -> Key: return KEY_B if k == "cry" else (KEY_N if look_mode == "drag" else KEY_Q)
 ## the pad's button of it, -9 where it has none now: the D-pad's down for 바람걸음 (stage 2: the antidote's while one is needed), its
@@ -1312,8 +1312,8 @@ func _pad_input(e: InputEvent) -> void:
 				if b == JOY_BUTTON_B and (player.jet_on or player.zero_g): return   # (the way down while you fly: held)
 				if b == JOY_BUTTON_DPAD_RIGHT and enemies.animals.m != null: press_key(KEY_X); return   # (riding: get off)
 				if b == JOY_BUTTON_RIGHT_STICK and enemies.turret != null: enemies.turret.press(); return   # (거대 룬 포탑, once yours: the jab stays on B, 1.102.0)
-				if b == skill_pad("wind") and enemies.wind != null: use_skill("wind"); return
-				if b == skill_pad("cry") and enemies.cry != null: use_skill("cry"); return
+				for sk: String in my_skills():
+					if b == skill_pad(sk): use_skill(sk); return
 			var k: int = (Pad.REALM if game.rm != null else Pad.FIGHT).get(b, KEY_NONE)
 			if k != KEY_NONE: press_key(k)
 		_:
@@ -1341,7 +1341,7 @@ func _pad_let_go() -> void:
 const PRESS_KEY := {"reload": "R", "map": "M", "ride": "E", "off": "X", "throw": "G", "pal": "T", "turret": "X", "melee": "V"}
 const PRESS_PAD := {"reload": JOY_BUTTON_X, "map": JOY_BUTTON_BACK, "ride": JOY_BUTTON_DPAD_UP, "off": JOY_BUTTON_DPAD_RIGHT, "throw": JOY_BUTTON_Y, "pal": JOY_BUTTON_DPAD_LEFT, "turret": JOY_BUTTON_RIGHT_STICK, "melee": JOY_BUTTON_B}
 func press_by(act: String) -> String:
-	if act == "wind" or act == "cry":   # (바람걸음 and 전쟁의 포효: by where you are)
+	if Hud.SKILL.has(act):   # (바람걸음 and 전쟁의 포효: by where you are)
 		if not pad_on: return OS.get_keycode_string(skill_key(act)) + " 키로"
 		var b := skill_pad(act); return (Pad.label(b, pad_ps) if b >= 0 else str({"wind": "해독약을 쓴 뒤 십자 아래 버튼", "cry": "내린 뒤 십자 오른쪽 버튼"}[act])) + "으로"
 	return Pad.label(PRESS_PAD[act], pad_ps) + "으로" if pad_on else str(PRESS_KEY[act]) + " 키로"

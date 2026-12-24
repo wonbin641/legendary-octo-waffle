@@ -734,24 +734,25 @@ func _forge_check() -> void:
 		names == [false, true] and clash.is_empty() and sizes[0] >= 44.0 and sizes[1] == "근접" and did.slice(0, 2) == [false, "거대 룬 포탑 · 게이지 64%"] and did.slice(2) == [true, 0.0, "망치", 1300.0] and turned, [names, clash, sizes, did, turned])
 	main.picture.scene_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; main.to_menu(); Store.save = keep; Store.persist(); main.apply_settings(); await _frames(2)
 
-## 바람걸음 and 전쟁의 포효 ((다음 버전), the elf's and the orc's; WindWalk, WarCry) by a finger: a button for each once it is yours, 투명 and
-## 포효, a finger's size and clear of everything, in stage 1 and among stage 5's things to throw; a tap uses it, the next says
-## how long it has yet or that it is used up; the view still turns under a finger there
+## 바람걸음 or 전쟁의 포효 ((다음 버전), the elf's and the orc's, each in a game of its own; WindWalk, WarCry) by a finger: a button for it
+## once it is yours, 투명 or 포효, a finger's size and clear of everything, in stage 1 and among stage 5's things to throw; a tap
+## uses it, the next says how long it has yet or that it is used up; the view still turns under a finger there
 func _skills_check() -> void:
 	var game_ := func(t: float) -> void:   # (so many seconds of the game's own time)
 		var t0: float = main.time
 		while main.time - t0 < t: await _frames(1)
 	main.to_menu(); await _frames(2); var keep: Dictionary = Store.save.duplicate(true); main.picture.scene_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	var names := []; var clash := []; var sizes := []; var P: Player = main.player
-	for q: Array in [[[], 1], [["elf", "orc", "dwarf"], 9], [["elf", "orc"], 1]]:
-		Store.save.law = Law.blank(); Store.save.law.won = q[0]; Store.save.loadout = ["pistol", null, null, null, null, null, null]; main.command("touch"); main.command("start %d" % q[1]); P.invuln = 1e9; await game_.call(0.8); await _tap(Vector2(450, 200)); await game_.call(0.3)
+	var names := []; var clash := []; var sizes := []; var P: Player = main.player; var en: Enemies = main.enemies; var did := []
+	for q: Array in [["", 1, ""], ["elf", 9, "wind"], ["elf", 1, "wind"], ["orc", 9, "cry"], ["orc", 1, "cry"]]:
+		Store.save.law = Law.fix({"race": q[0], "done": Law.stages()}); Store.save.loadout = ["pistol", null, null, null, null, null, null]; main.command("touch"); main.command("start %d" % q[1]); P.invuln = 1e9; await game_.call(0.8); await _tap(Vector2(450, 200)); await game_.call(0.3)
 		var b: Dictionary = main._touch_buttons(); names.push_back([b.has("wind"), b.has("cry")]); clash.append_array(_apart(b))
-		if b.has("wind"): sizes.append_array([minf(float(b.wind[1]), float(b.cry[1])) * 2.0 >= 44.0, b.wind[2], b.cry[2]])
-	for e in main.enemies.list: e.pos = Vector3(500.0, 0.0, 500.0); e.alert = false
-	P.chute = false; P.pos = Vector3(0.0, 0.0, 6.0); P.yaw = 0.0; P.pitch = 0.0; await game_.call(0.1); var en: Enemies = main.enemies; var b1: Dictionary = main._touch_buttons(); var did := []
-	await _tap(b1.wind[0]); await game_.call(0.2); did.append_array([en.wind.on, P.swift, main.hudd.feed.any(func(f): return str(f[0]) == "바람걸음 · 20초 동안 적이 알아보지 못합니다")]); await _tap(b1.wind[0]); await game_.call(0.1); did.append_array([en.wind.on, main.hudd.hint_text])
-	await _tap(b1.cry[0]); await game_.call(0.2); did.append_array([en.cry.on, P.firm]); en.cry.left = 0.01; await game_.call(0.2); await _tap(b1.cry[0]); await game_.call(0.1); did.append_array([en.cry.on, main.hudd.hint_text]); var yaw0: float = P.yaw
-	await _drag(Vector2(main.hud.size.x * 0.62, main.hud.size.y * 0.35), Vector2(90, 0)); await _frames(3); did.push_back(wrapf(P.yaw - yaw0, -PI, PI) < -0.05); var left_ := str(did[4])
-	check("바람걸음 and 전쟁의 포효 on the phone: once they are yours a button for each, 투명 and 포효, a finger's size and clear of every other and the arrows, among stage 5's things to throw and beside the giant turret's too; a tap uses it, another says how long it has yet, or that it is once a stage; a finger drawn over the screen still turns the view",
-		names == [[false, false], [true, true], [true, true]] and clash.is_empty() and sizes == [true, "투명", "포효", true, "투명", "포효"] and did.slice(0, 4) == [true, 1.3, true, true] and left_.begins_with("바람걸음") and left_.contains("초") and did.slice(5) == [true, true, false, "전쟁의 포효는 스테이지마다 한 번만 쓸 수 있습니다", true], [names, clash, sizes, did])
+		if q[2] != "": sizes.append_array([float(b[q[2]][1]) * 2.0 >= 44.0, b[q[2]][2]])
+		if q[1] != 1 or q[2] == "": continue
+		for e in en.list: e.pos = Vector3(500.0, 0.0, 500.0); e.alert = false
+		P.chute = false; P.pos = Vector3(0.0, 0.0, 6.0); P.yaw = 0.0; P.pitch = 0.0; await game_.call(0.1); var at: Vector2 = main._touch_buttons()[q[2]][0]; var w = en.get(q[2])
+		await _tap(at); await game_.call(0.2); did.append_array([w.on, P.swift, P.firm, main.hudd.feed.any(func(f): return str(f[0]).begins_with(Hud.SKILL[q[2]][0]))]); await _tap(at); await game_.call(0.1); did.append_array([w.on, str(main.hudd.hint_text).begins_with(Hud.SKILL[q[2]][0] + " · ") and str(main.hudd.hint_text).ends_with("초 남음")])
+		if q[2] == "cry": w.left = 0.01; await game_.call(0.2); await _tap(at); await game_.call(0.1); did.append_array([w.on, main.hudd.hint_text])
+	var yaw0: float = P.yaw; await _drag(Vector2(main.hud.size.x * 0.62, main.hud.size.y * 0.35), Vector2(90, 0)); await _frames(3); did.push_back(wrapf(P.yaw - yaw0, -PI, PI) < -0.05)
+	check("바람걸음 or 전쟁의 포효 on the phone: once it is yours a button for it, 투명 or 포효, a finger's size and clear of every other and the arrows, among stage 5's things to throw too; a tap uses it, another says how long it has yet, or that it is once a stage; a finger drawn over the screen still turns the view",
+		names == [[false, false], [true, false], [true, false], [false, true], [false, true]] and clash.is_empty() and sizes == [true, "투명", true, "투명", true, "포효", true, "포효"] and did == [true, 1.3, false, true, true, true, true, 1.0, true, true, true, true, false, "전쟁의 포효는 스테이지마다 한 번만 쓸 수 있습니다", true], [names, clash, sizes, did])
 	main.picture.scene_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; main.to_menu(); Store.save = keep; Store.persist(); main.apply_settings(); await _frames(2)

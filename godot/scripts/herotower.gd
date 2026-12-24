@@ -156,7 +156,7 @@ func update(dt: float) -> void:
 	_look_t -= dt
 	if near != null and not fair(near): near = null; _look_t = 0.0
 	if _look_t <= 0.0: _look_t = LOOK; near = _pick(at)
-	_bolt_t -= dt * (en.cry.rate() if en.cry != null else 1.0)   # (your cry of war: half as fast again, WarCry)
+	_bolt_t -= dt
 	if _bolt_t <= 0.0:
 		_bolt_t = float(U().every)
 		if near != null and not _hush(): _shoot(at)
@@ -243,10 +243,6 @@ func side(from: Vector3) -> Vector3:
 	if b == null: return from
 	var d := Vector2(from.x - b.pos.x, from.z - b.pos.z).normalized() * TurretArt.R * b.k
 	return b.pos + Vector3(d.x, clampf(from.y - b.pos.y + 1.1, 0.4, b.top() * 0.7), d.y)
-
-## ...and what your cry of war gives it back (WarCry)
-func cheer(h: float) -> void:
-	if body != null and hp > 0.0: hp = minf(most(), hp + h)
 
 ## a bite, a horn, a charge that lands on you by the game's own rules (Game.bitten, poison, stun, slam; Animals.toss): on the
 ## turret instead, when it is the turret he goes for. True: nothing of it is for you

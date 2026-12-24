@@ -8,9 +8,9 @@ extends Node3D
 ##   hurts. Without gravity (4-3) a shot pushes you as ever: that is how you get about there;
 ## - you attack half as fast again (Player.haste): your shots, your blade, what you throw; not the reload;
 ## - 50 health a second come back to you, up to all of yours. Not in 2 and 2-1, which have no health;
-## - and so it is for whoever fights on your side (friends): 응애 (MitePal), your giant turret (HeroTower), the animal under you, the
-##   blue toys of stage 5's team modes (ToyMatch). One who has fallen is not raised.
-## The cry is heard: whoever of theirs is near comes for you (and under 바람걸음 it tells them where you are).
+## - and so it is for whoever fights on your side (friends): 응애 (MitePal), the animal under you, the blue toys of stage 5's team
+##   modes (ToyMatch). One who has fallen is not raised.
+## The cry is heard: whoever of theirs is near comes for you.
 ## Held by Enemies (cry): made by Game.begin, gone with the fight.
 
 const HEARD := 40.0     # how far it is heard (m: a little less than a shot)
@@ -31,6 +31,8 @@ static func make(g: Game) -> WarCry:
 	g.enemies.add_child(c); return c
 
 func ready() -> bool: return not on and not spent
+## what its button says of it: ready, how long it has yet, used up
+func says() -> String: return "준비" if ready() else ("%d초" % ceili(left) if on else "사용함")
 ## how much of its button's ring is lit: all of it till it is cried, then how much of its time is left
 func share() -> float: return left / float(K().t) if on else (0.0 if spent else 1.0)
 ## how much faster your side attacks now
@@ -86,7 +88,6 @@ func _me() -> Vector3: return en.animals.m.pos if en.animals.m != null else you.
 func friends() -> Array:
 	var out: Array = []
 	if en.pal != null and en.pal.up: out.push_back({"at": en.pal.foot, "r": 0.35, "heal": en.pal.mend})
-	if en.turret != null and en.turret.up(): out.push_back({"at": en.turret.body.pos, "r": TurretArt.R * en.turret.body.k, "heal": en.turret.cheer})
 	var m = en.animals.m
 	if m != null and m.alive: out.push_back({"at": m.pos, "r": m.R, "heal": func(h: float) -> void: m.hp = minf(m.max_hp, m.hp + h)})
 	if game.tm != null:

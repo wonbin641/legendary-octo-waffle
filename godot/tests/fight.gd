@@ -1063,7 +1063,7 @@ func _law_run() -> void:
 			var asked: String = ui.cur
 			for b in L.names.find_children("*", "Button", true, false):
 				if str(b.get_meta("oath", "")) == "elf": (b as Button).pressed.emit()
-			L.go.pressed.emit(); way.push_back([asked, Law.race()])
+			L.go.pressed.emit(); var once: Array = [ui.cur, Law.race()]; ui.dlg_ok.pressed.emit(); way.push_back([asked, once, Law.race()])   # (asked first: it is for the whole game, (다음 버전))
 		if main.state == "cutscene": main.cut.skip()
 		for i in 30: main.tick(DT)
 		var rm = main.game.rm; var fought := [s, main.state, rm.me.race, str(rm.mode.get_script().resource_path).get_file()]
@@ -1073,9 +1073,9 @@ func _law_run() -> void:
 			if main.state == "gameover": break
 			main.tick(DT)
 		fought.append_array([main.state, ui.cur, L.said.text if L.said != null else ""]); way.push_back(fought)
-	check("stage 6's law in the game itself: the first sortie of the 메인메뉴 asks for your people; sworn to the elf, 6-1, 6-2, 6-A and 6-B are each fought as the elf whoever was picked before, the result sheets count them, and the fourth brings what the elf leaves",
-		way == [["oath", "elf"], [10, "playing", "elf", "mode_lone.gd", "gameover", "over", "스테이지 6의 법칙 · 엘프로 1/4 · 남은 곳 6-2, 6-A, 6-B"], [11, "playing", "elf", "mode_plain.gd", "gameover", "over", "스테이지 6의 법칙 · 엘프로 2/4 · 남은 곳 6-A, 6-B"],
-			[13, "playing", "elf", "mode_raid.gd", "gameover", "over", "스테이지 6의 법칙 · 엘프로 3/4 · 남은 곳 6-B"], [16, "playing", "elf", "mode_lone.gd", "gameover", "boon", "엘프로 스테이지 6을 끝까지 깼습니다"]] and Law.won() == ["elf"] and Law.race() == "", [way, Law.won(), Law.race()])
+	check("stage 6's law in the game itself: the first sortie of the 메인메뉴 asks for your people, and once more before it is so; sworn to the elf, 6-1, 6-2, 6-A and 6-B are each fought as the elf whoever was picked before, the result sheets count them, and the fourth brings what the elf leaves; the elf it is from then on too",
+		way == [["oath", ["dlg", ""], "elf"], [10, "playing", "elf", "mode_lone.gd", "gameover", "over", "스테이지 6의 법칙 · 엘프로 1/4 · 남은 곳 6-2, 6-A, 6-B"], [11, "playing", "elf", "mode_plain.gd", "gameover", "over", "스테이지 6의 법칙 · 엘프로 2/4 · 남은 곳 6-A, 6-B"],
+			[13, "playing", "elf", "mode_raid.gd", "gameover", "over", "스테이지 6의 법칙 · 엘프로 3/4 · 남은 곳 6-B"], [16, "playing", "elf", "mode_lone.gd", "gameover", "boon", "엘프로 스테이지 6을 끝까지 깼습니다"]] and Law.won() == ["elf"] and Law.race() == "elf", [way, Law.won(), Law.race()])
 	L.b_go.pressed.emit(); var shop := [ui.cur, main.state]; ui.cu_gun = "rifle"; ui.render_custom()
 	for b in ui.cu_body.find_children("*", "Button", true, false):
 		if b.has_meta("mount"): (b as Button).pressed.emit(); break
@@ -1196,12 +1196,12 @@ func _giant_film() -> void:
 		and gone == [true, "menu", false, true, true, true] and kitchen == ["playing", true, "kitchen"], [begun, kept, midway, same, there, after, gone, kitchen, plain])
 	main.command("menu")
 
-## what the elf's run and the orc's leave the 주인공 to use ((다음 버전), the owner's, C-ㄷ-6), as a player meets it: the orc's last
-## stage won, his sheet; then stage 1 with real keys: 바람걸음 by Q (by N here, where Q and E turn you), and he who would see you
-## does not, your steps and your shots make no sound, and what you hold is glass (in 3인칭 the hero himself), till it is over; health
-## drawn out of him you shoot close by; 전쟁의 포효 by B, once: the rifle half as fast again and not kicking, fifty health a second;
-## a pad's cross for both, another arm of it in stage 5; fallen under them and up again with a coin, they go on; for the 메인메뉴
-## from the middle of them, nothing of either is left
+## what the orc's run leaves the 주인공 to use, and in another game the elf's ((다음 버전), the owner's, C-ㄷ-6; one people to a game,
+## C-ㄷ-8), as a player meets them: the orc's last stage won, his sheet; then stage 1 with real keys: health drawn out of him you
+## shoot close by; 전쟁의 포효 by B, once: the rifle half as fast again and not kicking, fifty health a second; a game sworn to the
+## elf: 바람걸음 by Q (by N here, where Q and E turn you), and he who would see you does not, your steps and your shots make no
+## sound, and what you hold is glass (in 3인칭 the hero himself), till it is over; a pad's cross for each, another arm of it for the
+## cry in stage 5; fallen under either and up again with a coin, it goes on; for the 메인메뉴 from the middle of it, nothing is left
 func _skills_run() -> void:
 	var ui = main.ui; var L: LawUi = ui.law_ui; var G = main.guns; var pl = main.player; var en = main.enemies
 	Store.save.cleared = Array(Store.playable()); Store.fix_save(); Store.settings.altarMode = "solo"; Law.swear("orc"); main.to_menu()
@@ -1214,10 +1214,29 @@ func _skills_run() -> void:
 	for i in 120:
 		if main.state == "gameover": break
 		main.tick(DT)
-	end.append_array([ui.cur, L.said.text if L.said != null else "", L.b_pic.what, Law.has_active("cry"), Law.steals()]); L.b_no.pressed.emit(); end.push_back(ui.cur); Law._now().won = ["elf", "orc"]
-	# ---- unseen: his eyes, their ears, your own
+	end.append_array([ui.cur, L.said.text if L.said != null else "", L.b_pic.what, Law.has_active("cry"), Law.steals()]); L.b_no.pressed.emit(); end.push_back(ui.cur)
+	# ---- his health yours; the roar
 	(Store.save.cleared as Array).erase(1); go.call(1); _alone(); var way := _open_way(); var ahead := Vector3(-sin(way[1]), 0, -cos(way[1])); G.switch_to("rifle"); _frames(40)
-	var keys_ := [main.skill_key("wind") == KEY_N, main.press_by("cry")]; main.look_mode = "lock"; keys_.append_array([main.skill_key("wind") == KEY_Q, main.press_by("wind")]); main.look_mode = "drag"
+	var other := func() -> Object:   # (somebody of theirs to try it on)
+		for q in en.list:
+			if q.alive and not q.boss and not q.fly and not q.helmet: return q
+		return null
+	var e = other.call(); var alone_ := func() -> void: _alone(); Store.settings.god = false; Store.settings.dev = false; Store.save.items.helmet = 0; Store.save.items.vest = 0
+	alone_.call(); _stand(way[0], way[1], 0.0); e.pos = way[0] + ahead * (e.R + pl.R + 1.0); e.hp = 5000.0; e.max_hp = 5000.0; pl.hp = 300.0; _fire(true); _frames(1); _fire(false); var drew := [5000.0 - e.hp, pl.hp - 300.0]; e.pos = Vector3(500.0, 0.0, 500.0)
+	var burst := func() -> Array:   # (a second of the rifle, the trigger held)
+		G.wstate.rifle.mag = 30; G.reload_t = 0.0; G.cooldown = 0.0; _stand(way[0], way[1], 0.0); pl.recoil_pitch = 0.0; var n0: int = G.shots; _fire(true); _frames(roundi(1.0 / DT)); _fire(false); var up: float = pl.pitch; _frames(6); return [G.shots - n0, up]
+	var coin_ := func(w) -> Array:   # (fallen while it is on, and up again with a coin)
+		Store.save.coin = {"d0": Store.today(), "use": {}}; Store.fix_save(); var t0: float = w.left; pl.hp = 0.0; _frames(60); var out := [main.state, absf(w.left - t0) < 0.1]; _tap(KEY_SPACE); _frames(2); out.append_array([main.state, w.on, pl.firm, pl.swift, pl.hp]); return out
+	var keys_ := [main.press_by("cry"), en.wind == null]; _tap(KEY_N); _tap(KEY_Q); var tame: Array = burst.call(); pl.hp = 300.0; _tap(KEY_B); var cried := [en.cry.on, str(main.hudd.feed[0][0]) if not main.hudd.feed.is_empty() else "", pl.firm]; var wild: Array = burst.call(); _frames(roundi(1.0 / DT)); cried.push_back(absf(pl.hp - 300.0 - 50.0 * (30.0 - en.cry.left)) < 3.0 and pl.hp > 390.0)
+	var coin: Array = coin_.call(en.cry); en.cry.left = 0.01; _frames(3); _tap(KEY_B); cried.append_array([en.cry.on, pl.firm, str(main.hudd.hint_text)])
+	check("what the orc's run leaves, in the game itself: the last stage won as the orc brings his sheet; shot from a step away, what he loses is yours; B is the roar: thirty seconds, said so, the rifle half as fast again and its muzzle where you hold it, fifty health a second; fallen under it and up again with a coin, it goes on from where it was; the roar over, B says it is once a stage; the elf's keys do nothing",
+		end == [true, "boon", "오크로 스테이지 6을 끝까지 깼습니다", "cry", true, true, "over"] and keys_ == ["B 키로", true] and drew[0] > 20.0 and is_equal_approx(drew[0], drew[1]) and absf(float(wild[0]) / float(tame[0]) - 1.5) < 0.16 and tame[1] > 0.02 and wild[1] == 0.0
+		and cried == [true, "전쟁의 포효 · 30초 동안 모든 아군 사기 상승", true, true, false, false, "전쟁의 포효는 스테이지마다 한 번만 쓸 수 있습니다"] and coin == ["cont", true, "playing", true, true, 1.0, 1000.0], [end, keys_, drew, tame, wild, cried, coin])
+	go.call(1); _alone(); _pad_tap(JOY_BUTTON_DPAD_DOWN); _pad_tap(JOY_BUTTON_DPAD_RIGHT); _frames(12); var pad := [en.cry.on, main.press_by("cry")]; main.to_menu(); _frames(2); var gone := [en.cry == null, pl.firm, pl.haste]
+	go.call(9); _alone(); _pad_tap(JOY_BUTTON_DPAD_UP); _frames(2); pad.push_back(en.cry.on); main.to_menu()
+	# ---- another game, sworn to the elf: unseen: his eyes, their ears, your own
+	Store.save.law = Law.fix({"race": "elf", "done": Law.stages()}); go.call(1); _alone(); way = _open_way(); ahead = Vector3(-sin(way[1]), 0, -cos(way[1])); G.switch_to("rifle"); _frames(40)
+	main._pad_turn(false); keys_ = [en.cry == null, main.skill_key("wind") == KEY_N]; main.look_mode = "lock"; keys_.append_array([main.skill_key("wind") == KEY_Q, main.press_by("wind")]); main.look_mode = "drag"
 	var walk := func() -> Array:   # (two seconds straight on, then three shots: how fast, and what there was to hear of it)
 		_stand(way[0], way[1], 0.0); Snd.keep_log = true; Snd.played.clear(); _key(KEY_W, true); _frames(roundi(2.0 / DT)); _key(KEY_W, false); var far_: float = pl.pos.distance_to(way[0]); _frames(4); var steps: int = Snd.played.count("step")
 		for i in 3: _fire(true); _frames(1); _fire(false); _frames(12)
@@ -1225,10 +1244,7 @@ func _skills_run() -> void:
 	var mats := func() -> Array: return main.view_lens.find_children("*", "MeshInstance3D", true, false).map(func(m): return [m, m.material_override])
 	var glass := func() -> int: return mats.call().filter(func(q): return main.cloak.glass != null and q[1] == main.cloak.glass).size()
 	var own: Array = mats.call(); var loud: Array = walk.call(); _tap(KEY_N); _frames(roundi(0.6 / DT)); var on := [en.wind.on, en.unseen(), glass.call() > 5, main.hudd._skill_line().begins_with("바람걸음 ")]; var hushed: Array = walk.call()
-	_tap(KEY_H); _frames(16); on.append_array([main.v3.up_now, main.v3.hero != null and main.v3.hero.cloak == main.cloak.skin])
-	var e = null
-	for q in en.list:
-		if e == null and q.alive and not q.boss and not q.fly and not q.helmet: e = q
+	_tap(KEY_H); _frames(16); on.append_array([main.v3.up_now, main.v3.hero != null and main.v3.hero.cloak == main.cloak.skin]); e = other.call()
 	Store.settings.god = false; Store.settings.dev = false; var looks := func(secs: float) -> bool:   # (twelve metres before you, his face to you: does he make you out)
 		e.pos = way[0] + ahead * 12.0; e.pos.y = Phys.ground_at(e.pos.x, e.pos.y + 1.0, e.pos.z, 0.3); e.yaw = way[1] + PI; e.alert = false; e.g.visible = true; _stand(way[0], way[1], 0.0)
 		for i in roundi(secs / DT):
@@ -1237,20 +1253,11 @@ func _skills_run() -> void:
 		return false
 	e.yaw = way[1]; var seen := [looks.call(4.0)]; en.wind.left = 0.01; _frames(roundi(0.5 / DT)); seen.append_array([en.wind.on, absf(en.wind.cd - 180.0) < 1.0, main.v3.hero.cloak == null]); _tap(KEY_H); _frames(16); seen.push_back(looks.call(4.0)); _tap(KEY_N); seen.push_back(en.wind.on)
 	var again: Array = mats.call(); seen.push_back(glass.call() == 0 and range(mini(own.size(), again.size())).all(func(i): return own[i][0] != again[i][0] or own[i][1] == again[i][1]))
-	check("what the elf's and the orc's runs leave to use, in the game itself: the last stage won as the orc brings his sheet; in stage 1 the key of 바람걸음 (Q; N where Q turns you): three tenths faster on your feet, no step of yours and no shot to be heard, what you hold turned to glass and in 3인칭 the hero himself; he who stands twelve metres before you does not see you, and once it is over he does, everything of yours looks as it did, and it is three minutes till the next",
-		end == [true, "boon", "오크로 스테이지 6을 끝까지 깼습니다", "cry", true, true, "over"] and keys_ == [true, "B 키로", true, "Q 키로"] and loud[0] > 3 and loud[1] >= 3 and hushed[0] == 0 and hushed[1] == 0 and absf(hushed[2] / loud[2] - 1.3) < 0.03
-		and on == [true, true, true, true, true, true] and seen == [false, false, true, true, true, false, true], [end, keys_, loud, hushed, on, seen, own.size()])
-	# ---- his health yours; the roar
-	_alone(); Store.settings.god = false; Store.settings.dev = false; Store.save.items.helmet = 0; Store.save.items.vest = 0; _stand(way[0], way[1], 0.0); e.pos = way[0] + ahead * (e.R + pl.R + 1.0); e.hp = 5000.0; e.max_hp = 5000.0; pl.hp = 300.0; _fire(true); _frames(1); _fire(false); var drew := [5000.0 - e.hp, pl.hp - 300.0]; e.pos = Vector3(500.0, 0.0, 500.0)
-	var burst := func() -> Array:   # (a second of the rifle, the trigger held)
-		G.wstate.rifle.mag = 30; G.reload_t = 0.0; G.cooldown = 0.0; _stand(way[0], way[1], 0.0); pl.recoil_pitch = 0.0; var n0: int = G.shots; _fire(true); _frames(roundi(1.0 / DT)); _fire(false); var up: float = pl.pitch; _frames(6); return [G.shots - n0, up]
-	var tame: Array = burst.call(); pl.hp = 300.0; _tap(KEY_B); var cried := [en.cry.on, str(main.hudd.feed[0][0]) if not main.hudd.feed.is_empty() else "", pl.firm]; var wild: Array = burst.call(); _frames(roundi(1.0 / DT)); cried.push_back(absf(pl.hp - 300.0 - 50.0 * (30.0 - en.cry.left)) < 3.0 and pl.hp > 390.0)
-	Store.save.coin = {"d0": Store.today(), "use": {}}; Store.fix_save(); en.wind.cd = 0.0; _tap(KEY_N); var w0: float = en.wind.left; var c0: float = en.cry.left; pl.hp = 0.0; _frames(60); var coin := [main.state, absf(en.wind.left - w0) < 0.1, absf(en.cry.left - c0) < 0.1]; _tap(KEY_SPACE); _frames(2); coin.append_array([main.state, en.wind.on and en.cry.on, pl.firm, pl.swift, pl.hp])
-	en.cry.left = 0.01; _frames(3); _tap(KEY_B); cried.append_array([en.cry.on, pl.firm, str(main.hudd.hint_text)])
-	check("...shot from a step away, what he loses is yours; B is the roar: thirty seconds, said so, the rifle half as fast again and its muzzle where you hold it, fifty health a second; fallen under both and up again with a coin, both go on from where they were; the roar over, B says it is once a stage",
-		drew[0] > 20.0 and is_equal_approx(drew[0], drew[1]) and absf(float(wild[0]) / float(tame[0]) - 1.5) < 0.16 and tame[1] > 0.02 and wild[1] == 0.0 and cried == [true, "전쟁의 포효 · 30초 동안 모든 아군 사기 상승", true, true, false, false, "전쟁의 포효는 스테이지마다 한 번만 쓸 수 있습니다"]
-		and coin == ["cont", true, true, "playing", true, true, 1.3, 1000.0], [drew, tame, wild, cried, coin])
+	alone_.call(); _stand(way[0], way[1], 0.0); en.wind.cd = 0.0; _tap(KEY_N); coin = coin_.call(en.wind)
+	check("...and in a game sworn to the elf the key of 바람걸음 (Q; N where Q turns you): three tenths faster on your feet, no step of yours and no shot to be heard, what you hold turned to glass and in 3인칭 the hero himself; he who stands twelve metres before you does not see you, and once it is over he does, everything of yours looks as it did, and it is three minutes till the next; fallen under it and up again with a coin, it goes on",
+		keys_ == [true, true, true, "Q 키로"] and loud[0] > 3 and loud[1] >= 3 and hushed[0] == 0 and hushed[1] == 0 and absf(hushed[2] / loud[2] - 1.3) < 0.03
+		and on == [true, true, true, true, true, true] and seen == [false, false, true, true, true, false, true] and coin == ["cont", true, "playing", true, false, 1.3, 1000.0], [keys_, loud, hushed, on, seen, coin, own.size()])
 	# ---- a pad's cross; and off to the 메인메뉴 from the middle of it
-	go.call(1); _alone(); _pad_tap(JOY_BUTTON_DPAD_DOWN); _pad_tap(JOY_BUTTON_DPAD_RIGHT); _frames(12); var pad := [en.wind.on, en.cry.on, main.press_by("wind"), main.press_by("cry")]; var gone := [Snd.quiet, glass.call() > 5]; main.to_menu(); _frames(2)
-	gone.append_array([Snd.quiet, glass.call(), en.wind == null, en.cry == null, pl.swift, pl.firm, pl.haste]); go.call(9); _alone(); _pad_tap(JOY_BUTTON_DPAD_UP); _frames(2); pad.append_array([en.cry.on, en.wind.on]); main.to_menu()
-	check("...a pad's cross: down for 바람걸음 and right for the roar, up for it in stage 5, where the right is the chalk eraser; left for the 메인메뉴 from the middle of both, nothing of either stays: your sounds, your gun's look, your feet", pad.slice(0, 2) == [true, true] and str(pad[2]).contains("으로") and str(pad[3]).contains("으로") and pad.slice(4) == [true, false] and gone == [true, true, false, 0, true, true, 1.0, false, 1.0], [pad, gone])
+	go.call(1); _alone(); _pad_tap(JOY_BUTTON_DPAD_DOWN); _frames(12); pad.append_array([en.wind.on, main.press_by("wind")]); gone.append_array([Snd.quiet, glass.call() > 5]); main.to_menu(); _frames(2)
+	gone.append_array([Snd.quiet, glass.call(), en.wind == null, pl.swift])
+	check("...a pad's cross: down for 바람걸음, right for the roar and up for it in stage 5, where the right is the chalk eraser; left for the 메인메뉴 from the middle of either, nothing of it stays: your sounds, your gun's look, your feet", pad[0] and str(pad[1]).contains("으로") and pad[2] and pad[3] and str(pad[4]).contains("으로") and gone == [true, false, 1.0, true, true, false, 0, true, 1.0], [pad, gone])

@@ -56,6 +56,8 @@ static func make(g: Game) -> WindWalk:
 	g.enemies.add_child(w); return w
 
 func ready() -> bool: return not on and cd <= 0.0
+## what its button and its chip say of it: ready, how long it has yet, how long till it is there again
+func says() -> String: return "준비" if ready() else ("%d초" % ceili(left) if on else clock(cd))
 ## how much of its button's ring is lit: while it is on how much of its time is left, then how far it has come back
 func share() -> float: return left / float(K().t) if on else 1.0 - cd / float(K().cd)
 ## "2:41", "38초": how long till it is ready, in words short enough for a button

@@ -113,7 +113,7 @@ var proj: Proj
 var pal: MitePal = null   # 응애 at your side, spared in 4-3 (1.77.0, the owner's): made by Game.begin, gone with the fight (clear)
 var tower: RuneTower.Body = null   # the giant turret of your side, while one stands (1.102.0): what of the enemies' strikes it
 var turret: HeroTower = null   # the 주인공's own, stages 1 to 5 (1.102.0, Law.REWARD.dwarf): made by Game.begin, gone with the fight (clear)
-var wind: WindWalk = null   # the elf's walk, unseen, and the orc's cry, likewise the 주인공's own ((다음 버전), Law.REWARD): made and gone as that
+var wind: WindWalk = null   # the elf's walk, unseen, and the orc's cry, likewise the 주인공's own ((다음 버전), Law.REWARD): made and gone as that, never more than one people's
 var cry: WarCry = null
 var horde: Horde = null    # stage 2-1's two hundred at the wall (1.102.0): made by Rampart.populate, gone with the fight (clear)
 var colossus: Colossus = null   # stage 2-2's giant (1.102.0): made by spawn, gone with the fight (clear)
