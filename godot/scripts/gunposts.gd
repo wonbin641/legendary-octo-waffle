@@ -58,7 +58,11 @@ func _add(kind: String, id: String, pin: Vector3, yaw: float, arc: float, lo: fl
 	var p := Post.new(); p.i = list.size(); p.kind = kind; p.id = id; p.pin = pin; p.yaw0 = yaw; p.yaw = yaw; p.arc = arc; p.lo = lo; p.hi = hi; p.where = where; p.pitch = -0.06 if kind != "light" else 0.0; p.load_up(); list.push_back(p)
 	p.rig = MgArt.rig(kind, H if kind == "heavy" else (H_TWIN if kind == "twin" else MgArt.P_FOOT)); wall.G.add_child(p.rig.root); p.rig.root.position = pin; p.rig.root.rotation.y = yaw; _turn(p); MgArt.pose(p.rig, {})
 
-func _turn(p: Post) -> void: p.rig.fork.rotation.y = p.yaw - p.yaw0; p.rig.tip.set_meta("rot", Vector3(p.pitch, 0, 0)); p.rig.tip.rotation = Vector3(p.pitch, 0, 0)
+## by: turned this much more (yaw, pitch), as it is seen from behind you (View3.par_s: to what is under that camera's crosshair)
+func _turn(p: Post, by := Vector2.ZERO) -> void:
+	var y := p.yaw - p.yaw0 + by.x; var v := p.pitch
+	if by != Vector2.ZERO: v = clampf(v + by.y, minf(v, p.low(y)), maxf(v, p.hi))
+	p.rig.fork.rotation.y = y; p.rig.tip.set_meta("rot", Vector3(v, 0, 0)); p.rig.tip.rotation = Vector3(v, 0, 0)
 
 # ---------------- what stands round them ----------------
 func _stand(p: Post) -> void:
@@ -88,7 +92,7 @@ func _nest(p: Post) -> void:
 		var P := PackedVector3Array(); var v := j / float(M)
 		for i in N + 1:
 			var u := i / float(N) * 2.0 - 1.0; var hx := 1.02 + 0.30 * smoothstep(0.1, 0.42, v) + 0.035 * sin(v * 17.0 + u * 2.0); var x := u * hx; var z := lerpf(0.66, 3.05, v) + 0.05 * sin(u * 9.0 + 1.0) * v
-			var on := 1.0 - smoothstep(1.02, 1.20, Vector2(x, z).length()); P.push_back(Vector3(x, 0.026 + 0.020 * (0.5 + 0.5 * sin(x * 7.0 + sin(z * 2.6) * 1.4)) * (0.35 + 0.65 * v) + DAIS * on, z))
+			var on := 1.0 - smoothstep(1.13, 1.34, Vector2(x, z).length()); P.push_back(Vector3(x, 0.026 + 0.020 * (0.5 + 0.5 * sin(x * 7.0 + sin(z * 2.6) * 1.4)) * (0.35 + 0.65 * v) + DAIS * on, z))
 		rings.push_back(P)
 	k.grid(rings, false, true, [], PackedFloat32Array(), false, Vector3.UP)
 	k.paint(Color("3b3e38"), 0.4, 0.7, RampartArt.STEEL)
@@ -101,18 +105,19 @@ func _nest(p: Post) -> void:
 		var a := lerpf(-2.2, 2.2, i / 12.0); var d := b * Vector3(-sin(a), 0, -cos(a)); var m := c + d * NEST_R; var top := 0.0
 		for q: Array in COURSE:
 			if absf(a) >= float(q[0]) and absf(a) <= float(q[1]) + 0.12: top += 0.158
-		Phys.add_collider(m.x - 0.25, 0, m.z - 0.25, m.x + 0.25, top + 0.02, m.z + 0.25, "dirt")
-	for s: float in [-1.0, 1.0]: wall.ammo(k, c + b * Vector3(s * 0.90, DAIS, 0.34), p.yaw0 + PI * 0.5 + s * 0.16)
-	wall.ammo(k, c + b * Vector3(-0.84, DAIS, 0.78), p.yaw0 + 1.1); wall.ammo(k, c + b * Vector3(-0.90, DAIS + 0.19, 0.36), p.yaw0 + 1.5); _brass(k, c + b * Vector3(0.55, DAIS, -0.05), 60, 0.36)
-	# its number, on a board stuck in the ground behind
-	var q := c + b * Vector3(1.62, 0, 1.75); k.push(Transform3D(b * Basis(Vector3.UP, 0.25), q)); k.paint(Color("77684c"), 0.0, 0.9, RampartArt.DECK, 1); k.slab(-0.03, 0, -0.02, 0.03, 0.86, 0.02, true); k.paint(Color("b9ad8a"), 0.0, 0.85); k.slab(-0.20, 0.52, 0.02, 0.20, 0.82, 0.04, true)
+		if top > 0.0: Phys.add_collider(m.x - 0.25, 0, m.z - 0.25, m.x + 0.25, top + 0.02, m.z + 0.25, "dirt")
+	# (belts beside the gun: ahead of its pin, where neither it nor whoever lies behind it comes, however far it is swung)
+	for s: float in [-1.0, 1.0]: wall.ammo(k, c + b * Vector3(s * 0.87, DAIS, -0.36), p.yaw0 + PI * 0.5 + s * 0.12)
+	wall.ammo(k, c + b * Vector3(-0.88, DAIS + 0.19, -0.34), p.yaw0 + 1.5); wall.ammo(k, c + b * Vector3(1.78, 0.0, 0.22), p.yaw0 + 1.3); _brass(k, c + b * Vector3(0.55, DAIS, -0.05), 60, 0.36)
+	# its number, on a board stuck in the ground beside it
+	var q := c + b * Vector3(1.90, 0, -0.34); k.push(Transform3D(b * Basis(Vector3.UP, 0.25), q)); k.paint(Color("77684c"), 0.0, 0.9, RampartArt.DECK, 1); k.slab(-0.03, 0, -0.02, 0.03, 0.86, 0.02, true); k.paint(Color("b9ad8a"), 0.0, 0.85); k.slab(-0.20, 0.52, 0.02, 0.20, 0.82, 0.04, true)
 	k.paint(Color("2a2822"), 0.0, 0.85)
 	for j in p.i - 5: var x := (j - (p.i - 6) * 0.5) * 0.085; k.slab(x - 0.016, 0.58, 0.040, x + 0.016, 0.76, 0.043, true)
 	k.pop()
 
 ## one course of a nest's bags, between two of its angles (0: straight ahead)
 const NEST_R := 1.34
-const COURSE := [[0.0, 2.36], [0.0, 2.24], [1.16, 2.30], [1.34, 2.16], [1.50, 2.02]]   # (from how far off ahead, to where)
+const COURSE := [[0.0, 1.93], [0.0, 1.84], [1.06, 1.90], [1.18, 1.80], [1.30, 1.68]]   # (from how far off ahead, to where: open behind as far as you swing round with the gun)
 func _arc(k: ArtKit, a0: float, a1: float, j: int) -> void:
 	var n := maxi(1, roundi((a1 - a0) * NEST_R / 0.50)); var R := wall.R
 	for i in n:
@@ -194,12 +199,14 @@ func hold(pl: Player, dt: float, cam: Camera3D, time: float) -> void:
 	if p.prone(): v.y = maxf(v.y, DAIS + 0.15)
 	cam.position = _v0.origin.lerp(v, k) + (Vector3(0, 0.10 * sin(PI * k), 0) if not p.prone() else Vector3.ZERO); pl.view_at = cam.position; pl._turn(cam, pl.pitch + pl.recoil_pitch * 0.5, pl.yaw, -0.05 * sin(PI * k) if p.prone() else 0.0)
 
-## (each frame, Main._pose_gun) the gun you are at, as you have it
-func pose(dt: float, you: bool) -> void:
+## how far its belt change is (0 to 1; below 0: none)
+func change_k() -> float: var g: Guns = wall.game.guns; return (1.0 - g.reload_t / float(g.w().reload)) if on != null and g.reload_t > 0.0 else -1.0
+## (each frame, Main._pose_gun) the gun you are at, as you have it. you: your own hands are seen on it (first person); by: _turn's
+func pose(dt: float, you: bool, by := Vector2.ZERO) -> void:
 	var p := on
 	if p == null: return
-	var g: Guns = wall.game.guns; var W: Dictionary = g.w()
-	MgArt.pose(p.rig, {"since": g.since_shot if g.shot_by == p.id else 9.0, "shots": p.n, "k": (1.0 - g.reload_t / float(W.reload)) if g.reload_t > 0.0 else -1.0, "mag": int(p.st.mag), "heat": glow(p), "aim": g.ads, "press": g.trigger or g.flash_t > 0.0, "dt": dt, "you": you and hold_k() > 0.55, "flash": g.flash_t / 0.045 if g.flash_t > 0.0 else 0.0})
+	var g: Guns = wall.game.guns; _turn(p, by * hold_k())
+	MgArt.pose(p.rig, {"since": g.since_shot if g.shot_by == p.id else 9.0, "shots": p.n, "k": change_k(), "mag": int(p.st.mag), "heat": glow(p), "aim": g.ads, "press": g.trigger or g.flash_t > 0.0, "dt": dt, "you": you and hold_k() > 0.55, "flash": g.flash_t / 0.045 if g.flash_t > 0.0 else 0.0})
 static func glow(p: Post) -> float: return 0.95 if p.st.hot else pow(float(p.st.heat), 1.7) * 0.85
 ## where its next shot leaves it (world)
 func muzzle() -> Vector3:

@@ -504,7 +504,7 @@ func _pose_post(dt: float) -> void:
 	for id in gun_models: (gun_models[id] as Node3D).visible = false
 	for nd: Node3D in [ruler, hammer.root, needle, flash, laser, laser_body, beam_dot, laser_dot]: nd.visible = false
 	if carry_view != null: carry_view.visible = false
-	fx.bolt_eye = Vector3.INF; _sway_step(dt); gp.pose(dt, v3.k < 0.5)
+	fx.bolt_eye = Vector3.INF; _sway_step(dt); gp.pose(dt, v3.k < 0.5, v3.par_s)
 	var at := gp.muzzle(); var ahead := -(p.rig.tip.global_basis.z).normalized(); guns.muzzle_at = at
 	flash_light.position = cam.global_transform.affine_inverse() * (at + ahead * 0.14)
 	flash_light.light_energy = float(W.flash) * flash_k if guns.flash_t > 0.0 else flash_light.light_energy * exp(-dt * 30)

@@ -98,6 +98,18 @@ static func mat() -> ShaderMaterial:
 		_mat = ShaderMaterial.new(); _mat.shader = sh; _mat.set_shader_parameter("noise_tex", RaceArt.noise_tex())
 	return _mat
 ## the same for what moves (2-N's gates, (다음 버전)): its patterns are its own, not the place's, so they go with it
+## the same with some of it left out, dot by dot (a roof the camera from behind you looks in through, 2-N): cut, 0 (all of it there) to 1
+static func cut_mat() -> ShaderMaterial:
+	if _cut == null:
+		_cut = Shader.new(); _cut.code = (SOLID % ["", Gfx.ALBEDO_GLSL]).replace("void fragment() {", """uniform float cut = 0.0;
+void fragment() {
+	if (cut > 0.004) {
+		ivec2 px = ivec2(FRAGCOORD.xy) % 4; int bx = px.x ^ px.y; int bay = ((bx & 1) << 3) | ((px.y & 1) << 2) | (bx & 2) | ((px.y & 2) >> 1);
+		if ((float(bay) + 0.5) / 16.0 < cut) discard;
+	}""")
+	var m := ShaderMaterial.new(); m.shader = _cut; m.set_shader_parameter("noise_tex", RaceArt.noise_tex()); return m
+static var _cut: Shader = null
+
 static var _own: ShaderMaterial = null
 static func own_mat() -> ShaderMaterial:
 	if _own == null:

@@ -638,6 +638,22 @@ static func at_work(r: Rig, ch: Dictionary, k: float, right: bool) -> Array:
 	if hand.is_finite(): return [gx * hand, 1.0, false]
 	var lid := gx * (Vector3(0, 0.112, 0.668) if L else Vector3(0, 0.156, 0.268))
 	return [lid, float(ch.to), false] if k < 0.07 else [lid, 1.0 - float(ch.back), false] if k >= SHUT and k < 0.79 else [Vector3.ZERO, 0.0, false]
+## the palms of someone seen at it from outside (View3): [the left, the right], each [its place, its knuckles' way, its palm's way],
+## in the tipping part's space; k: a belt change (0 to 1; below 0: none)
+static func palms(r: Rig, k: float) -> Array:
+	var L := r.kind == "light"; var ch: Dictionary = change(r.kind, k) if k >= 0.0 else {}; var out: Array = []
+	for right: bool in [false, true]:
+		var sx := 1.0 if right else -1.0; var at := grip(r.kind, right) + Vector3(0.004 * sx, 0.0, 0.004); var d := Vector3(-0.10 * sx, 0.06, -1.0); var pn := Vector3(-sx, 0.0, -0.10)   # (a fist round each upright grip, from behind)
+		if L and right: d = Vector3(-0.10, 0.22, -0.97); pn = Vector3(-1.0, 0.0, 0.10)
+		elif L: at += Vector3(-0.012, 0.026, 0.0); d = Vector3(0.80, 0.08, -0.55); pn = Vector3(0.05, -1.0, 0.0)   # (over the stock's throat)
+		var w := at_work(r, ch, k, right); var u: float = w[1]
+		if u > 0.0:
+			var to: Vector3 = w[0]; var d2 := Vector3(-0.30 * sx, -0.22, -0.92); var pn2 := Vector3(0.0, -1.0, -0.15)
+			if w[2]: d2 = Vector3(-0.25 * sx, 0.0, -0.95); pn2 = Vector3(-sx, -0.35, 0.0); to += Vector3(0.014 * sx, 0.004, 0.004)
+			else: to += Vector3(0.022 * sx, 0.036, 0.072)   # (its fingers' end is there: the palm behind them)
+			at = at.lerp(to, u) + Vector3(0.05 * sx, 0.05, 0.04) * sin(PI * u); d = d.lerp(d2, u); pn = pn.lerp(pn2, u)
+		out.push_back([at, d, pn])
+	return out
 static func _hands(r: Rig, ch: Dictionary, k: float, you: bool) -> void:
 	if r.hands.is_empty(): return
 	for h in r.hands: h.visible = false

@@ -35,7 +35,7 @@ const GAPS := [-33.75, 1.25, 33.75]        # the lengths without wire, a gun beh
 var world: World; var G: Node3D
 var player: Player = null; var game = null; var enemies: Enemies = null; var fx: Fx = null
 var horde: Horde = null
-var kits := {}
+var kits := {}; var roofs: Array = []   # (2-N: the hung nests' roofs, west and east: {box, mi, cut})
 var R := RandomNumberGenerator.new()
 var rocks: Array = []               # what stands out in the field: [x, z, radius], for the horde to run round
 var deck_crates: Array = []
@@ -70,12 +70,22 @@ func build(w: World, group: Node3D, S: Dictionary) -> void:
 	if more: posts = GunPosts.new(); posts.build(self); gates = Gates.new(); gates.build(self); _lamps()
 	for n: String in kits:
 		if (kits[n] as ArtKit).is_empty(): continue
-		var mi: MeshInstance3D = (kits[n] as ArtKit).node(RampartArt.mat(), G, "Rampart_" + n)
+		var roof := n.begins_with("roof"); var mi: MeshInstance3D = (kits[n] as ArtKit).node(RampartArt.cut_mat() if roof else RampartArt.mat(), G, "Rampart_" + n)
+		if roof: roofs[0 if n == "roofw" else 1].mi = mi
 		if n != "far": MoonShadow.caster(mi)
 	kits.clear()
 	_crates()
 	Phys.index_colliders(); Phys.nav_mask = walkable; Phys.build_nav()
 	w.start = {"x": 0.0, "z": 1.9, "yaw": 0.0, "y": DECK}; w.spawns.clear()
+
+## (3인칭, each frame) the camera behind you at the gun in a hung nest is above its roof as you shoot down: that roof is left out of
+## the picture (not its shadow) and is not in the camera's way as long as you are there. which: 0 the west one, 1 the east, -1 neither
+func see_in(dt: float, which: int) -> void:
+	for i in roofs.size():
+		var r: Dictionary = roofs[i]; var to := 1.0 if i == which else 0.0
+		if r.cut == to or r.mi == null: continue
+		r.cut = move_toward(float(r.cut), to, dt / 0.25); var b: Phys.Box = r.box; b.grate = r.cut > 0.0; b.air = b.grate
+		var mi: MeshInstance3D = r.mi; mi.set_layer_mask_value(1, r.cut < 1.0); (mi.material_override as ShaderMaterial).set_shader_parameter("cut", r.cut)
 
 ## where those who have got over may walk, for the way they find to you (one height to each square metre): the firing step but
 ## its inner edge (only the landings of the stairs lead off it), the nests, the stairs, the yard
@@ -328,16 +338,18 @@ func _nests() -> void:
 			for i in 5: k.slab(lerpf(x0, x1, i / 4.0) - 0.03, DECK - 0.3, NEST_Z - 0.05, lerpf(x0, x1, i / 4.0) + 0.03, ry + 0.02, NEST_Z)
 			k.at(Vector3(0, ry - DECK - 0.02, 0)); bags(k, Vector3(x0 + 0.1, DECK, NEST_Z + 0.03), Vector3(x1 - 0.1, DECK, NEST_Z + 0.03), 1, 0.2); k.pop()
 		var fl := Phys.add_collider(x0, DECK - 0.28, NEST_Z, x1, DECK, 0.0, "metal"); fl.step = true
-		# a tin roof on two posts at the wall, leaning out over it
+		# a tin roof on two posts at the wall, leaning out over it (2-N: a mesh of its own, see_in)
+		var kr := kit("roofw" if n < 0.0 else "roofe") if more else k
 		for s: float in [-1.0, 1.0]:
 			var px := n + s * (NEST_W + 0.1); k.paint(green.darkened(0.15), 0.4, 0.6, P); k.slab(px - 0.05, DECK, 0.05, px + 0.05, 7.3, 0.15); Phys.add_collider(px - 0.05, DECK, 0.05, px + 0.05, 7.3, 0.15, "metal").step = true
-			RampartArt.bar(k, Vector3(px, 6.3, 0.1), Vector3(px, 7.0, -1.2), 0.05); RampartArt.bar(k, Vector3(px, 7.28, 0.9), Vector3(px, 6.86, -2.5), 0.07)
-		k.paint(Color("6d7467"), 0.5, 0.6, P); var rows: Array = []
+			kr.paint(green.darkened(0.15), 0.4, 0.6, P); RampartArt.bar(kr, Vector3(px, 6.3, 0.1), Vector3(px, 7.0, -1.2), 0.05); RampartArt.bar(kr, Vector3(px, 7.28, 0.9), Vector3(px, 6.86, -2.5), 0.07)
+		kr.paint(Color("6d7467"), 0.5, 0.6, P); var rows: Array = []
 		for j in 2:
 			var row := PackedVector3Array(); var z := lerpf(1.0, -2.6, float(j))
 			for i in 49: var u := i / 48.0; row.push_back(Vector3(lerpf(x0 - 0.35, x1 + 0.35, u), lerpf(7.36, 6.92, float(j)) + 0.022 * sin(u * TAU * 12.0), z))
 			rows.push_back(row)
-		k.sheet(rows, Vector3.UP); Phys.add_collider(x0 - 0.35, 6.95, -2.6, x1 + 0.35, 7.35, 1.0, "metal").step = true
+		kr.sheet(rows, Vector3.UP); var rb := Phys.add_collider(x0 - 0.35, 6.95, -2.6, x1 + 0.35, 7.35, 1.0, "metal"); rb.step = true
+		if more: roofs.push_back({"box": rb, "mi": null, "cut": 0.0})
 		deck_rects.push_back([x0, NEST_Z, x1, THICK])
 
 ## (2-N) a nest's front as a low kerb and a pipe rail to its sides: the gun there shoots over them, straight down and along the wall
