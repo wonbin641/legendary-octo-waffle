@@ -131,10 +131,11 @@ func rain(s: int, n: int, secs: float) -> Dictionary:
 func throw_(s: int, T: Vector3, W: float) -> Dictionary:
 	var F := _face(T, W, 0.7); var m: Vector3 = F.mid
 	if absf(F.off) > 1.2: return {}
-	var g := -1.0 if s == 1 else 1.0; var hit := W + 0.13; var end := hit + 0.95; var u := (T - (m + Vector3(0, 34, 0))).normalized(); var tw: float = F.off; var w := m + Vector3(0, 32.0, 0) + u * 14.0
+	var g := -1.0 if s == 1 else 1.0; var hit := W + 0.13; var end := hit + 0.95; var tw: float = F.off
+	var sh := (_at[b.legs()][0][s] as Vector3).y; var u := (T - (m + Vector3(0, sh, 0))).normalized(); var v := Vector3(u.x, u.y * 0.28, u.z).normalized(); var w := m + Vector3(0, sh - 2.5, 0) + v * 14.0   # (out of an arm held out before him, at the height of his shoulder: whether he stands or is on a knee)
 	var c := {"stand": F.stand, "steps": F.steps, "hips": [[0, STILL], [W, STILL + Vector3(0, -1.6, -1.8), 1], [hit, STILL + Vector3(0, -2.2, 2.2), 2], [end, STILL, 1]], "lean": [[0, Vector3(0.04, 0, 0)], [W, Vector3(-0.04, tw * 0.4 + g * 0.30, 0), 1], [hit, Vector3(0.26, tw * 0.4 - g * 0.2, 0), 2], [end, Vector3(0.04, 0, 0), 1]],
 		"back": [[0, Vector3(0.12, 0, 0)], [W, Vector3(-0.08, tw * 0.6 + g * 0.62, 0), 1], [hit, Vector3(0.34, tw * 0.6 - g * 0.36, 0), 2], [hit + 0.3, Vector3(0.36, tw * 0.6 - g * 0.36, 0), 1], [end, Vector3(0.12, 0, 0), 1]], "glow": [[0, 0.0], [W, 1.0], [end, 0.0]], "flash": [[W * 0.3, 0.0], [W, 0.45], [hit, 0.7], [hit + 0.4, 0.0]]}
-	c.merge(_shout(W, hit, end)); var D := _room(w, u, Vector3(0, -1, 0), 0.25, Vector3(0.8, 0.2, -0.4), {"spread": 0.4}); c.merge(_hands(s, [[0, GiantFilm.TENSE], [W * 0.7, UP_, 1], [W, UP_, 1], [hit, D, 2], [hit + 0.25, D, 1], [end, GiantFilm.TENSE, 1]], [[0, GiantFilm.TENSE], [W, GiantFilm.GUARD, 1], [hit, AWAY, 2], [end, GiantFilm.TENSE, 1]]))
+	c.merge(_shout(W, hit, end)); var D := _room(w, (v + u * 0.6).normalized(), Vector3(0, -1, 0), 0.25, Vector3(0.8, 0.2, -0.4), {"spread": 0.4}); c.merge(_hands(s, [[0, GiantFilm.TENSE], [W * 0.7, UP_, 1], [W, UP_, 1], [hit, D, 2], [hit + 0.25, D, 1], [end, GiantFilm.TENSE, 1]], [[0, GiantFilm.TENSE], [W, GiantFilm.GUARD, 1], [hit, AWAY, 2], [end, GiantFilm.TENSE, 1]]))
 	return {"marks": [b.storm.spear(func() -> Vector3: return b.mv.fists[s], T, hit, b.DMG.spear)], "nm": "throw", "clip": c, "dur": end, "arms": end - 0.25, "aim": T, "till": hit + 0.2, "ev": [[0.1, "hold", s, hit], [W, "swing", T]]}
 ## his arms thrown apart out of the guard: what they took goes out from him along the floor
 func burst() -> Dictionary:

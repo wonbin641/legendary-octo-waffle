@@ -132,7 +132,8 @@ render_mode unshaded, blend_add, depth_draw_never, cull_disabled, fog_disabled, 
 //ALBEDO
 void fragment() {
 	float x = abs(UV.x); float core = 1.0 - smoothstep(0.08, 0.24, x); float halo = pow(max(1.0 - x, 0.0), 2.8);
-	ALBEDO = albedo_of((vec3(1.0, 0.95, 0.80) * core * 2.4 + vec3(1.0, 0.62, 0.17) * halo * 0.62) * COLOR.a); ALPHA = 1.0;
+	float near_ = smoothstep(0.6, 4.5, length(VERTEX));   // (one that goes by right before your eyes is no wall of white)
+	ALBEDO = albedo_of((vec3(1.0, 0.95, 0.80) * core * 2.4 + vec3(1.0, 0.62, 0.17) * halo * 0.62) * COLOR.a * near_); ALPHA = 1.0;
 }
 """
 ## one from a to b for 'life' seconds, w wide, jagged by 'jag' of its length; it leaps to a new way 25 times a second.
@@ -273,8 +274,8 @@ void vertex() {
 	vec3 o = MODEL_MATRIX[3].xyz; float w = length(MODEL_MATRIX[0].xyz); float t = now - INSTANCE_CUSTOM.w; float life = COLOR.a; vec3 v = INSTANCE_CUSTOM.xyz; float k = t / max(life, 0.001);
 	if (k < 0.0 || k > 1.0) { VERTEX = vec3(0.0, -100.0, 0.0); glow_ = 0.0; }
 	else {
-		float dr = 1.6; float f = (1.0 - exp(-dr * t)) / dr; vec3 p = o + v * f - vec3(0.0, 0.5 * g * t * t, 0.0); vec3 u = v * exp(-dr * t) - vec3(0.0, g * t, 0.0); p.y = max(p.y, 0.1); vec3 l = u * 0.045; vec3 s = normalize(cross(u, p - CAMERA_POSITION_WORLD)) * w;
-		VERTEX = p - l * (UV.y - 0.5) * 2.0 + s * (UV.x - 0.5); glow_ = (1.0 - k) * (1.0 - k);
+		float dr = 1.6; float f = (1.0 - exp(-dr * t)) / dr; vec3 p = o + v * f - vec3(0.0, 0.5 * g * t * t, 0.0); vec3 u = v * exp(-dr * t) - vec3(0.0, g * t, 0.0); p.y = max(p.y, 0.1); float far_ = distance(p, CAMERA_POSITION_WORLD); vec3 l = u * 0.045; vec3 s = normalize(cross(u, p - CAMERA_POSITION_WORLD)) * w * clamp(far_ / 7.0, 0.0, 1.0);
+		VERTEX = p - l * (UV.y - 0.5) * 2.0 + s * (UV.x - 0.5); glow_ = (1.0 - k) * (1.0 - k) * smoothstep(0.8, 5.0, far_);   // (struck at your feet they fly by your very eyes: thinner and fainter there, no wall of white)
 	}
 }
 void fragment() { float x = abs(UV.x - 0.5) * 2.0; ALBEDO = albedo_of(mix(vec3(1.0, 0.55, 0.14), vec3(1.0, 0.93, 0.74), glow_ * (1.0 - x)) * COLOR.rgb * glow_ * (1.0 - x) * 2.2); ALPHA = 1.0; }

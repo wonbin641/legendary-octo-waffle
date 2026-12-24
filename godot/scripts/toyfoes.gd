@@ -240,62 +240,6 @@ func populate(put: Callable, SR: World.Rng) -> void:
 		if p == null: break
 		put.call("soldier", p, {"role": "trooper", "tint": n % 2}); n += 1
 
-## (1.89.0) a hundred toys about 5-2's bathroom (5-3's till 1.92.0), by the owner's guide: a close, crowded room, so more of the action figures
-## with their carbines and pump water guns and more of the wind-up robots that run at you (a plastic soldier on guard by
-## each), and only a few snipers, up on the glass shelf under the mirror and on the linen cupboard; troopers on the vanity,
-## the tiled ledge, the shower's bench, the toilet's wall, the washing machine and the bath's deck; the brick figures in the
-## dark under the vanity, in the shower and about the floor. None within 16 m of where you come down, none on the duck's
-## round in the bath; the same every time
-func populate_bathroom(put: Callable, SR: World.Rng) -> void:
-	var at := _spots(SR, [])
-	var K := ToyBathroom.SINK_Y; var U := ToyBathroom.UPPER_Y; var T := ToyBathroom.TUB_Y; var F := ToyBathroom.TUB_FLOOR; var Y := ToyBathroom.SHOWER_TRAY
-	var vanity := [[-28.0, -20.0, -68.0, -40.0], [-8.0, 8.0, -66.0, -46.0], [20.0, 34.0, -68.0, -40.0]]
-	var ledge := [48.0, 68.0, -68.0, -48.0]; var bench := [-68.0, -42.0, 8.0, 24.0]; var wc := [-21.0, -15.0, 22.0, 44.0]; var washer := [47.0, 55.0, 60.0, 68.0]
-	var deck := [64.0, 69.0, -30.0, 22.0]; var tub := [38.0, 56.0, -20.0, 12.0]
-	var middle := [-20.0, 20.0, -30.0, 20.0]; var south := [-40.0, 40.0, 30.0, 56.0]; var west := [-34.0, -24.0, -24.0, 4.0]
-	var under_v := [-34.0, 34.0, -68.0, -40.0]; var shower := [-68.0, -38.0, -24.0, 4.0]
-	var pick := func(r: Array, y: float, gap: float, rad := 0.6): return at.call(r[0], r[1], r[2], r[3], y, gap, rad)
-	# plastic soldiers: a few snipers up high (the glass shelf, the cupboard's top), troopers on the tops of things
-	for i in 4: put.call("soldier", at.call(-30.0, 28.0, -68.0, -57.0, U, 10.0), {"role": "sniper", "tint": i % 2})
-	for i in 3: put.call("soldier", at.call(-68.0, -38.0, -68.0, -30.0, U, 8.0), {"role": "sniper", "tint": 0})
-	for i in 6: put.call("soldier", pick.call(vanity[i % 3], K, 3.0), {"role": "trooper", "tint": i % 2})
-	for i in 3: put.call("soldier", pick.call(ledge, K, 3.0), {"role": "trooper", "tint": i % 2})
-	for i in 3: put.call("soldier", pick.call(bench, K, 3.0), {"role": "trooper", "tint": i % 2})
-	for i in 2: put.call("soldier", pick.call(wc, K, 3.0), {"role": "trooper", "tint": i % 2})
-	put.call("soldier", pick.call(washer, K, 3.0), {"role": "trooper", "tint": 1})
-	for i in 3: put.call("soldier", pick.call(deck, T, 3.0), {"role": "trooper", "tint": i % 2})
-	for i in 3: put.call("soldier", pick.call(middle, 0.0, 4.0), {"role": "trooper", "tint": i % 2})
-	# action figures, more than anywhere else (the guide: close quarters): the vanity, the bench, the ledge, the bath's deck and
-	# its water, the floor
-	for i in 6: put.call("figure", pick.call(vanity[i % 3], K, 4.0), {"role": "shotgun" if i % 2 else "smg", "tint": i})
-	for i in 4: put.call("figure", pick.call(bench, K, 4.0), {"role": "smg" if i % 2 else "shotgun", "tint": i + 1})
-	for i in 3: put.call("figure", pick.call(ledge, K, 4.0), {"role": "shotgun" if i % 2 else "smg", "tint": i + 2})
-	for i in 3: put.call("figure", pick.call(deck, T, 4.0), {"role": "smg" if i % 2 else "shotgun", "tint": i + 3})
-	for i in 4: put.call("figure", pick.call(tub, F, 4.0), {"role": "shotgun" if i % 2 else "smg", "tint": i + 4})
-	for i in 4: put.call("figure", pick.call(middle, 0.0, 4.0), {"role": "smg" if i % 2 else "shotgun", "tint": i + 5})
-	for i in 2: put.call("figure", pick.call(south, 0.0, 4.0), {"role": "shotgun", "tint": i + 6})
-	# wind-up robots: the floor round the drain, the floor in the south, the dark under the vanity; a guard by each
-	for i in 16:
-		var r: Array = middle if i < 6 else (south if i < 12 else under_v)
-		var p = pick.call(r, 0.0, 5.0, 0.8)
-		if p == null: continue
-		var unit = put.call("rc", p, {"tint": i % 6})
-		if unit == null: continue
-		var gx: float = p.x; var gz: float = p.z; var guard = at.call(gx - 3.5, gx + 3.5, gz - 3.5, gz + 3.5, 0.0, 1.6, 0.6)
-		if guard != null: put.call("soldier", guard, {"role": "guard", "tint": i % 2})
-	# brick figures: under the vanity, in the shower, by the cupboard, about the south
-	for i in 4: put.call("brick", pick.call(under_v, 0.0, 3.0), {"tint": i})
-	for i in 4: put.call("brick", pick.call(shower, Y, 3.0), {"tint": i + 1})
-	for i in 3: put.call("brick", pick.call(west, 0.0, 3.0), {"tint": i + 2})
-	for i in 3: put.call("brick", pick.call(south, 0.0, 3.0), {"tint": i + 3})
-	# anyone who found no room in their own corner goes on the floor round the drain, or the vanity
-	var n := en.list.size()
-	while n < 100:
-		var p = pick.call(middle, 0.0, 2.0)
-		if p == null: p = pick.call(vanity[n % 3], K, 2.0)
-		if p == null: break
-		put.call("soldier", p, {"role": "trooper", "tint": n % 2}); n += 1
-
 ## (1.90.0) the living room's hundred: its nine kinds of its own (LivingFoes, the owner's guide §6); the old four never come here
 func populate_living(put: Callable, SR: World.Rng) -> void:
 	LivingFoes.populate(self, put, SR)

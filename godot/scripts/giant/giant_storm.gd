@@ -10,7 +10,6 @@ const H := 46.0                               # the ceiling
 const WAVE := 1.1                             # how thick a running shock is, to either side
 const HOP := 0.45                             # feet this high over the floor are over a shock
 const DEEP := 0.34                            # the water's depth on the floor
-const DRY := 0.5                              # standing this high is dry
 const RISE := 1.5; const LIVE := 2.6; const FALL_T := 3.0   # the water: how long it comes, is alive with the current, runs off
 const TICK := 0.4                             # the current bites this often
 var b: GiantBoss; var fx: GiantFx; var clock := 0.0

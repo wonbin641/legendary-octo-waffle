@@ -634,7 +634,7 @@ func throw_flask() -> bool:
 ## once you have it, the chest is a boss's chest as any other
 func open_chest(prize := "") -> void:
 	if ended: return   # (a run already over gets nothing from a chest: as there, you can no longer reach one)
-	for id in guns.slots: guns.wstate[id].mag = Weapons.LIST[id].mag; guns.wstate[id].reserve = Weapons.LIST[id].reserve
+	for id in guns.slots: var full: Dictionary = Custom.weapon(id); guns.wstate[id].mag = full.mag; guns.wstate[id].reserve = full.reserve   # (as its parts make it; the toy flamethrower's too, which Weapons.LIST does not know: 5-2's is the first chest of a toy stage, (다음 버전))
 	var pool: Array = Weapons.ORDER.filter(func(id): return id != "pistol" and not Store.save.owned.has(id))
 	if Weapons.PRIZE.has(prize) and not Store.save.owned.has(prize): pool = [prize]
 	if pool.is_empty() or Store.no_record():   # (invincible on a replay without developer mode: no new gun, the ammo all the same; 1.51.0)

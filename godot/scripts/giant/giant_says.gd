@@ -14,6 +14,7 @@ const TEACH := {
 	"bath": "물에 전기를 흘립니다 · 스펀지나 높은 곳으로",
 	"rain": "바닥의 고리마다 번개가 떨어집니다 · 계속 움직이세요",
 	"throw": "번개 창을 던집니다 · 옆으로 피하세요",
+	"hid": "오래 숨어 있으면 번개가 뚫고 내려옵니다",
 }
 const OF := {"slam": "wave", "slam2": "wave", "stomp": "wave", "flop": "wave", "sweep": "sweep", "dash": "dash", "bath": "bath", "rain": "rain", "throw": "throw"}
 const SEC := 3.6

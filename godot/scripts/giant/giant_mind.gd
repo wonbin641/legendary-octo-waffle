@@ -10,10 +10,12 @@ const STEP_T := 0.90; const KNEE_T := 1.05   # how long a step takes him, and on
 const STRIDE := 5.6; const KNEE_STRIDE := 3.2 # how far on each brings him
 const TURN := 0.72                           # how far he turns in one
 const COOL := {"slam": 0.0, "slam2": 6.0, "sweep": 3.5, "stomp": 1.5, "dash": 9.0, "bath": 24.0, "rain": 11.0, "throw": 5.0, "roar": 14.0, "flop": 6.0}
+const HID := 5.0                              # so long whatever is over you takes his lightning for you; stay under it longer, and it comes through
 const BATHS := [Vector3(18, 0, -20), Vector3(19, 0, 22)]   # where he stands to reach into the tub
 var b: GiantBoss; var stage := 0; var act := {}; var rest := 0.6; var cool := {"bath": 12.0, "rain": 5.0, "dash": 0.0}; var last := ""; var twice := 0; var said := 0
 var at_: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]; var yaw := 0.0; var side := 0; var free := 0.0   # where his feet will be once the steps he has planned are done, how he is turned then, which foot goes next, when the last one is down
-var goal := Vector3.INF; var goal_t := 0.0; var goal_you := Vector3.INF; var errand := {}; var away_t := 0.0; var land_t := 0.0; var _was := Vector3.INF; var _vel := Vector3.ZERO
+var goal := Vector3.INF; var goal_t := 0.0; var goal_you := Vector3.INF; var errand := {}; var away_t := 0.0; var land_t := 0.0; var opens := false; var _was := Vector3.INF; var _vel := Vector3.ZERO
+var hid_t := 0.0; var _roof := false; var _look := 0.0   # (how long you have been under something, and whether you are)
 var rain := {}; var sweeping := {}; var dashing := {}; var holding := {}; var next_: Callable = Callable()
 func _init(boss: GiantBoss) -> void: b = boss
 
@@ -59,17 +61,23 @@ func _afoot() -> bool:
 	return false
 
 # ---------------- what next ----------------
+func _hiding(dt: float, u: Vector3) -> void:
+	_look -= dt
+	if _look <= 0.0: _look = 0.2; _roof = Phys.ground_at(u.x, 46.0, u.z, 0.2) > u.y + 2.0
+	hid_t = minf(hid_t + dt, HID + 1.5) if _roof else maxf(hid_t - dt * 2.0, 0.0)
+	if hid_t > HID: cool.rain = minf(float(cool.rain), 2.5); GiantSays.teach(b.tf.game, "hid")
 func busy() -> bool: return not act.is_empty() and b.mv.t < float(act.arms)
 ## he has been shot at before he was done waiting
 func woken() -> void: if stage == 0: land_t = 9.0
 func think(dt: float) -> void:
 	for k: String in cool: cool[k] = float(cool[k]) - dt
 	rest -= dt; goal_t += dt; var u := b.you(); _vel = _vel.lerp((u - _was) / maxf(dt, 0.001), 1.0 - exp(-dt * 7.0)) if _was != Vector3.INF and _was.distance_to(u) < 3.0 else Vector3.ZERO; _was = u
+	if stage == 2: _hiding(dt, u)
 	b.mv.watch = act.aim if act.has("aim") and b.mv.t < float(act.till) else u + Vector3(0, 1.0, 0)
 	if not act.is_empty():
 		if b.mv.t < float(act.dur): return
 		var was: String = act.nm; act = {}; dashing = {}; holding = {}; sweeping = {}; rest = _pause(was); var S := b.mv.stands(); _stand(S); goal = Vector3.INF
-		if was == "roar" and stage == 1: stage = 2; rest = 0.5
+		if was == "roar" and stage == 1: stage = 2; rest = 1.1; opens = true; cool.bath = b.rng.randf_range(9.0, 15.0)   # (a breath, and then his charge: he opens with what he is named for)
 		if next_.is_valid(): var c := next_; next_ = Callable(); c.call(); return
 	_prune()
 	if stage == 0:
@@ -80,13 +88,18 @@ func think(dt: float) -> void:
 		return
 	if b.tf.player.hp <= 0.0: return   # (you are down: he stands over you)
 	var P := GiantWay.middle(b.mv.stands()); var d := Vector2(u.x - P.x, u.z - P.z).length(); away_t = away_t + dt if d > 23.0 else 0.0
-	if not errand.is_empty(): _go(P, dt)
+	if not errand.is_empty():
+		_go(P, dt)
+		if not act.is_empty(): return   # (his hand is on its way into the bath)
 	var landed := not b.mv.falls.is_empty()
 	if rest <= 0.0 and errand.is_empty() and (landed or not _afoot()):
+		if opens:
+			opens = false
+			if b.legs() == 0 and d > 17.0 and d < 62.0 and _on_floor(u) and begin(_make("dash", P, d, b.mv.stands())): return
 		if b.fury() > said and not b.raised: said = b.fury(); cool.roar = 0.0; if begin(b.blows.roar(1.9)): cool.rain = 0.0; return
 		if _choose(P, d): return
 		rest = 0.12
-	if free - b.mv.t < 0.42: _plan()
+	if free - b.mv.t < 0.42 and not opens: _plan()
 func _pause(was: String) -> float:
 	if was in ["crash", "reel"]: return 0.2
 	return b.rng.randf_range([1.1, 0.75, 0.45][b.fury()], [1.9, 1.35, 0.95][b.fury()]) * (0.6 if was in ["rain", "roar"] else 1.0)
@@ -114,16 +127,21 @@ func fall(s: int, S: Array) -> void:
 	if P == Vector3.INF: P = Vector3(k.x, 0, k.z) - Basis(Vector3.UP, y) * Vector3(3.5 if s == 0 else -3.5, 0, -1.2)
 	var F := GiantWay.feet(P, y); var St := [[P, y], [P, y]]; St[1 - s] = [S[1 - s][0], S[1 - s][1]]; begin(b.blows.crash(St, [[1 - s, 0.06, 0.62, F[1 - s], y, 3.0, {"hard": 1.5}]]), 0.70, true); act.at = GiantWay.mid(s, P, y); goal = Vector3.INF
 
+## you are on the floor, or in the air over it (not up on the furniture)
+func _on_floor(u: Vector3) -> bool: return Phys.ground_at(u.x, u.y + 0.5, u.z, 0.3) < 1.2
 ## which blow: of those that reach you and are not worn out, one by how good each is just now
 func _choose(P: Vector3, d: float) -> bool:
-	var u := b.you(); var low := u.y < 1.2; var up := b.raised or b.mv.guard > 0.3; var n := b.arms(); var feet := b.legs() == 0; var W: Array = []; var S := b.mv.stands(); var see := Phys.line_of_sight(b.mv.head_at, u + Vector3(0, 1.0, 0)); var f := b.fury()
-	var add := func(nm: String, w: float) -> void: if w > 0.0 and float(cool.get(nm, 0.0)) <= 0.0 and not (last == nm and twice >= 2): W.push_back([nm, w * (0.45 if last == nm else 1.0) * (1.0 if b.stats.has("did_" + nm) else 1.8)])   # (what you have not seen of him yet sooner than what you have)
-	if feet and low: add.call("stomp", 3.2 if d < 9.0 else 1.6 if d < 14.0 else 0.0)
-	if n > 0 and not (up and (b.up_t < 2.0 or b.sore < 1.0)):   # (his arms are not taken down from before him the moment they are up, nor while you still shoot at what is behind them)
-		add.call("slam", 3.0 if d > 6.0 and d < 21.0 else 0.0); add.call("sweep", 2.2 if d > 8.0 and d < 20.0 else 0.0); add.call("slam2", (1.3 + 0.5 * f) if n == 2 and d > 7.0 and d < 19.5 else 0.0); add.call("throw", (1.0 if d < 22.0 else 3.4) if see and d > 13.0 else 0.0)
-	if n > 0 and feet and not up: add.call("bath", 2.0 + _due("bath"))
-	if feet and low and not up: add.call("dash", 3.6 + _due("dash") if d > 17.0 and d < 62.0 else 0.0)   # (his own: he is named for it)
-	add.call("rain", (0.9 + 0.4 * f + (1.0 if d > 21.0 or n == 0 else 0.0) + minf(away_t * 0.25, 3.0)))
+	var u := b.you(); var low := _on_floor(u); var up := b.raised or b.mv.guard > 0.3; var n := b.arms(); var feet := b.legs() == 0; var W: Array = []; var S := b.mv.stands(); var see := Phys.line_of_sight(b.mv.head_at, u + Vector3(0, 1.0, 0)); var f := b.fury()
+	var add := func(nm: String, w: float) -> void: if w > 0.0 and float(cool.get(nm, 0.0)) <= 0.0: W.push_back([nm, w * (1.0 if last != nm else 0.45 if twice < 2 else 0.005) * (1.0 if b.stats.has("did_" + nm) else 1.8)])   # (what you have not seen of him yet sooner than what you have; the same a third time running only if there is nothing else he can do)
+	var near := d
+	if _roof: var o := _open(u, P); near = Vector2(o[0].x - P.x, o[0].z - P.z).length() if float(o[1]) > 0.0 else d   # (you are under something: it is the open floor before it he strikes, and the shock goes in to you)
+	if feet and low: add.call("stomp", 3.2 if near < 9.0 else 1.6 if near < 14.0 else 0.0)
+	var free_ := not (up and (b.up_t < 2.0 or b.sore < 1.0))
+	if n > 0 and free_:   # (his arms are not taken down from before him the moment they are up, nor while you still shoot at what is behind them)
+		add.call("slam", 3.0 if near > 6.0 and near < 21.0 else 0.0); add.call("sweep", 2.2 if d > 8.0 and d < 20.0 else 0.0); add.call("slam2", (1.3 + 0.5 * f) if n == 2 and near > 7.0 and near < 19.5 else 0.0); add.call("throw", (1.0 if d < 22.0 else 3.4) if see and d > 13.0 else 0.0)
+	if n > 0 and feet and free_: add.call("bath", 2.0 + _due("bath"))
+	if feet and low and free_: add.call("dash", 3.6 + _due("dash") if d > (17.0 if b.stats.has("did_dash") else 11.0) and d < 62.0 else 0.0)   # (his own: he is named for it)
+	add.call("rain", (0.9 + 0.4 * f + (1.0 if d > 21.0 or n == 0 else 0.0) + minf(away_t * 0.25, 3.0) + (4.0 if hid_t > HID else 0.0)))
 	if n == 0: add.call("flop", 3.0 if d < 21.0 and not feet else 0.0); add.call("roar", 1.4 if d < 20.0 else 0.0)
 	while not W.is_empty():
 		var sum := 0.0
@@ -136,8 +154,9 @@ func _choose(P: Vector3, d: float) -> bool:
 			continue
 		if begin(_make(nm, P, d, S)): return true
 	return false
-## how much more he wants to do a thing for having been able to so long, and not done it (the more so if you have not seen it yet)
-func _due(nm: String) -> float: return clampf(-float(cool.get(nm, 0.0)) * 0.25, 0.0, 4.0) + (0.0 if b.stats.has("did_" + nm) else 9.0)
+## how much more he wants to do a thing for having been able to so long, and not done it. His charge and the bath he wants above all else till
+## you have seen each once: they are what he is, and both are past him once a leg of his is gone
+func _due(nm: String) -> float: return clampf(-float(cool.get(nm, 0.0)) * 0.25, 0.0, 4.0) + (0.0 if b.stats.has("did_" + nm) else 40.0)
 ## where you will be in so long, if you go on as you go
 func ahead(secs: float, most := 3.2) -> Vector3: var v := Vector3(_vel.x, 0, _vel.z) * secs; return b.you() + (v.normalized() * most if v.length() > most else v)
 func _hand(P: Vector3) -> int:
@@ -258,7 +277,7 @@ func _rain(dt: float) -> void:
 	if rain.t > 0.0: return
 	rain.t = rain.gap; rain.i += 1; var R := b.rng; var i: int = rain.i; var T := b.you()
 	if i % 3 != 1: var a := R.randf() * TAU; T += Vector3(sin(a), 0, cos(a)) * R.randf_range(4.5, 11.0)
-	T.y = Phys.ground_at(T.x, 45.0, T.z, 0.2)   # (whatever is over you takes it)
+	T.y = Phys.ground_at(T.x, b.you().y + 1.0 if hid_t > HID else 45.0, T.z, 0.2)   # (whatever is over you takes it, till you have been under it too long)
 	b.storm.strike(T, 3.2, 1.1, GiantBoss.DMG.strike)
 	if i >= int(rain.n): rain = {}
 ## before the charge: the current gathers on him, more and more of it, up out of the floor and over his back
