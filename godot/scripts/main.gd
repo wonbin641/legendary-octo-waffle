@@ -155,7 +155,7 @@ func _ready() -> void:
 	ui.do_menu = to_menu; ui.do_title = to_title; ui.do_again = func(stage: int) -> void:
 		state = "brief"; ui.in_stage = false; ui.open_brief(stage)
 	ui.on_settings = apply_settings; ui.do_map = open_map; ui.do_map_close = close_map; ui.do_altar_close = close_altar
-	hud.get_parent().add_child(ui); ui.build(); ui.tac.cam = cam
+	hud.get_parent().add_child(ui); ui.build(); ui.tac.cam = cam; choice = Choice.make(ui)
 	Cloud.idle = func() -> bool: return state == "menu" and (ui.cur == "menu" or ui.cur == "title" or ui.cur == "account" or ui.cur == "settings")   # (the account's newer progress comes down only here)
 	get_viewport().size_changed.connect(_on_resize); _on_resize()
 	apply_settings(); to_title(); _bridge(); _watch_lock()
@@ -522,6 +522,7 @@ func _build_hud() -> void:
 	var root := Control.new(); root.set_anchors_preset(Control.PRESET_FULL_RECT); root.mouse_filter = Control.MOUSE_FILTER_IGNORE; layer.add_child(root)
 	hud = Control.new(); hud.set_anchors_preset(Control.PRESET_FULL_RECT); hud.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(hud); hud.draw.connect(_draw_hud)
 	hudd = Hud.new(); hudd.m = self
+	GuideUi.make(self)   # (the giant's wife's lines, (다음 버전))
 	reward = Reward.new(); reward.m = self; add_child(reward)
 	card_ui = Control.new(); card_ui.set_anchors_preset(Control.PRESET_FULL_RECT); card_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(card_ui); card_ui.draw.connect(func() -> void: if reward.on(): reward.draw(card_ui)); hud.visibility_changed.connect(func() -> void: card_ui.visible = hud.visible)
 	touch_ui = Control.new(); touch_ui.set_anchors_preset(Control.PRESET_FULL_RECT); touch_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE; touch_ui.visible = false; root.add_child(touch_ui); touch_ui.draw.connect(_draw_touch)
@@ -834,7 +835,7 @@ func _set_state(s: String) -> void:
 	ads_on = false; run_on = false; _trig_let = false   # (the switches' aim and sprint too, 1.74.0)
 	if guns: guns._edge_t = 0.0   # (and a press waiting for the gun)
 	if guns and guns.lens.on and s != "playing" and s != "paused": guns.lens.shut(guns); guns.ads = 0.0   # (the elf's scope let go of: the camera's own lens again)
-	if view: view.visible = s == "playing" or s == "paused" or s == "down" or s == "ask" or s == "cont"
+	if view: view.visible = s == "playing" or s == "paused" or s == "down" or s == "ask" or s == "cont" or (s == "choice" and _choice_back == "playing")
 	if laser != null and s != "playing" and s != "paused": laser.visible = false; laser_body.visible = false; beam_dot.visible = false   # (the laser rifle's beam is drawn only as you fight: not left hanging where it was)
 	if s != "menu": cam_k = 1.0   # (back from a fight or a scene: the menu's camera is where it goes, at once)
 
@@ -857,6 +858,7 @@ func to_menu(screen := "menu") -> void:
 	reward.stop()   # (a boss chest's card given up with the stage: its gun's view off, 1.76.1, the review's F-2)
 	if carry_view != null: carry_view.visible = false   # (stage 5's rush: the battery in your arms, given up with the stage, stayed before the menu's view, big and black, till the next sortie, 1.76.1, the bug notes' 27)
 	ui.hide_ask()   # (4-3's question, left by the error card's 메인 메뉴로 as 응애 begged: it stayed over the menu and the next stages, its answers dead, 1.76.1, the review's E-3)
+	choice.shut()
 ## the 초기화면 (1.68.0, the owner's): the game opens on it; the 메인메뉴's back button and Esc come back to it
 func to_title() -> void: to_menu("title")
 ## the 초기화면's view (1.75.0, the owner's pick of its mockup): 17.5 m before the gantry crane at (24, 22), the eye 8 m up (a
@@ -1000,6 +1002,24 @@ func _ask_step(dt: float) -> void:
 	if world.ship != null: world.ship.update(dt, time)
 	enemies.robots._mite().idle(dt, _asked); v3.body(dt)
 
+## a choice put to you ((다음 버전), Choice says how to write one): asked in a fight, which holds still for it, or over a film, which
+## goes on behind it; then back to what was on, and done(the answer, counted from 0)
+var choice: Choice; var _choice_back := ""
+func ask_choice(q: Dictionary, done: Callable) -> void:
+	if state != "choice": _choice_back = state
+	_set_state("choice")
+	choice.open(q, func(i: int) -> void:
+		if _choice_back == "playing": _back_to_play()
+		else: _set_state(_choice_back)
+		done.call(i))
+func _choice_step(dt: float) -> void:
+	if _choice_back == "cutscene": _cut_step(dt)
+	else: time += dt; fx.update(dt); world.update_world(dt, time, player.pos.x, player.pos.z); v3.body(dt)
+## whether the giant's wife may guide you (Guide): asked once, as she first sits in your ear, or by whatever needs to know it before
+func ask_guide(done: Callable) -> void:
+	if Guide.due(): ask_choice(Guide.ASK, func(i: int) -> void: Guide.answer(i == 0); done.call())
+	else: done.call()
+
 ## stage 6: a lord waking (Game.boss_card): a short look at him from between you and him, his name big, the fight holding still
 ## meanwhile. The look comes from your side of him, nearer your eyes till nothing stands between (nor round the camera)
 func _card_cut(title: String, col: Color, at: Vector3, h: float) -> void:
@@ -1018,7 +1038,7 @@ func _on_result(kind: String) -> void:
 	if kind == "clear" and state == "playing" and world.toy == null and world.wood == null and world.plain == null and world.road == null and world.altar == null:   # out by helicopter (the lab's door, the ship's airlock), then the result
 		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_outro(func() -> void: _show_result("clear")); return
 	if kind == "clear" and state == "playing" and world.toy is ToyBathroom and game.tm == null:   # (5-2: his storage of medicines found, (다음 버전))
-		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_secret(func() -> void: _show_result("clear")); return
+		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_secret(func() -> void: ask_guide(_show_result.bind("clear")), (func() -> void: ask_guide(func() -> void: cut.answered(Guide.on()))) if Guide.due() else Callable()); return
 	_show_result(kind)
 
 ## you have fallen (not in a team mode): as the browser game's, the fight stops there and then (no one walks or shoots, no
@@ -1151,6 +1171,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		if e is InputEventKey and e.pressed and not e.echo:
 			if e.physical_keycode in [KEY_1, KEY_KP_1, KEY_Y]: _answer(true)
 			elif e.physical_keycode in [KEY_2, KEY_KP_2, KEY_N]: _answer(false)
+		return
+	if state == "choice":   # (a choice, (다음 버전): 1 to 4; its buttons take the rest)
+		if e is InputEventKey and e.pressed and not e.echo: choice.key(e.physical_keycode)
 		return
 	if state == "cont":   # (the continue screen, 1.80.0: Space or Enter a coin, Esc 포기; its buttons take the mouse and a finger)
 		if e is InputEventKey and e.pressed and not e.echo:
@@ -1322,6 +1345,7 @@ func _pad_input(e: InputEvent) -> void:
 		"cont":   # (the continue screen, 1.80.0: A or START a coin, B 포기)
 			if b == JOY_BUTTON_A or b == JOY_BUTTON_START: cont_use()
 			elif b == JOY_BUTTON_B: cont_give_up()
+		"choice": pass   # (A presses the answer the D-pad is on, as in every menu; nothing leaves it unanswered)
 		"playing":
 			if hudd.banner_quit: hudd.first_input()
 			if b == JOY_BUTTON_LEFT_STICK: pad_run = not pad_run; return
@@ -1523,7 +1547,8 @@ func _cut_step(dt: float) -> void:
 ## cabins and the horde (village_for, 1.94.0), stage 3's savanna (savanna_for, 1.96.0)
 var _near_t := 0.0; var _near := 0
 func music_ctx(dt: float) -> Dictionary:
-	var st := "paused" if state == "cont" else state   # (the continue screen: the music held low as paused, the fight not over yet, 1.80.0)
+	var here := _choice_back if state == "choice" else state   # (a choice: the music as it was)
+	var st := "paused" if here == "cont" else here   # (the continue screen: the music held low as paused, the fight not over yet, 1.80.0)
 	if game.rm != null and (st == "playing" or st == "paused" or st == "down" or st == "cutscene"):   # stage 6's team battles: their own music (on through 6-A's look over the road and its lords' names)
 		var rc: Dictionary = game.rm.music(); rc.paused = st == "paused"
 		if game.ended: rc.what = ""
@@ -1532,7 +1557,7 @@ func music_ctx(dt: float) -> Dictionary:
 	if st == "brief" and ui.sel == Store.ST_ALTAR: return {"warm": "rt"}   # (6-B's battles: the tower's set, on your own too since 1.101.0)
 	if st == "brief" and ui.sel == Store.ST_PLAIN and game.rm != null: return {"warm": game.rm.mode.music_set()}
 	if st == "brief" and ui.sel == 14: return {"warm": "queen"}   # (4-2: the queen bee's ways' own, QueenMusic)
-	var lc = living_for(state, ui.sel, game.stage, game.ended, game.result == "clear", _living_music())
+	var lc = living_for(here, ui.sel, game.stage, game.ended, game.result == "clear", _living_music())
 	if lc != null: return lc
 	var yc = yard_for(st, ui.sel, game.stage, world.toy != null, game.ended and not game.cont_on)
 	if yc != null: return yc
@@ -1698,6 +1723,8 @@ func _process(delta: float) -> void:
 		_cut_step(dt)
 	elif state == "ask":
 		_ask_step(dt)
+	elif state == "choice":
+		_choice_step(dt)
 	elif state == "cont":
 		_cont_step(dt)
 	elif state == "down":
@@ -1827,6 +1854,7 @@ static func back_action(st: String, cur: String, has_back: bool) -> String:
 	match st:
 		"cutscene": return "skip"
 		"playing": return "pause"
+		"choice": return "none"   # (a choice is not left unanswered)
 		"cont": return "give_up"   # (the continue screen's 포기, as Esc: 1.80.0)
 		"paused":
 			if cur == "map": return "close_map"
@@ -1950,6 +1978,7 @@ func command(line: String) -> Dictionary:
 					tick(1.0 / 30.0)
 					if v3.k > 0.0: _pose_you(1.0 / 30.0)   # (from behind: the hero walks along)
 				elif state == "cutscene": _cut_step(1.0 / 30.0); cut.tick_fade(1.0 / 30.0)
+				elif state == "choice": _choice_step(1.0 / 30.0)
 		"killall":   # every enemy but the boss (or the boss too with 'boss')
 			for e in enemies.list.duplicate():
 				if not e.boss or (a.size() > 1 and a[1] == "boss"): enemies.damage(e, 1e6, e.pos, Vector3(0, 0, -1), false)

@@ -1934,7 +1934,7 @@ func _settings_rows(into: VBoxContainer, _full: bool) -> void:
 		if Store.mode() == "easy": var cr0 := hbox(16); cr0.set_meta("easy_row", true); into.add_child(cr0); cr0.add_child(_check("좀비 시체 자동 사격", "easyCorpse", true))
 		into.add_child(lbl("이지모드: 자동 사격(조준선에 적이나 12 m 안의 나무 상자가 오면 저절로 쏨)은 늘 켜져 있고, 좀비 시체 자동 사격(스테이지 2: 서 있는 좀비를 쓰러뜨리면 조준이 저절로 그 시신으로 가서 한 발 쏘고 원래 보던 곳으로 돌아옴)은 끌 수 있습니다. 하드모드: 둘 다 쓸 수 없습니다. 진행 상황(기록, 클리어, 가방의 돈, 무기)은 모드마다 따로입니다."
 			+ ("" if not in_stage else " 모드는 초기화면에서 바꿉니다."), f_body, 12, STEEL, true))
-	_pal_row(into); _view_rows(into)
+	_pal_row(into); _view_rows(into); Guide.row(self, into)
 	if not is_touch:
 		var gr := hbox(10); into.add_child(gr); var gl := lbl("그래픽", f_body, 14, INK); gl.custom_minimum_size = Vector2(96, 0); gr.add_child(gl)
 		var gi := 0

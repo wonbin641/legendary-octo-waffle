@@ -14,10 +14,13 @@ SHOTS와 LATCH·CREAK·AJAR를 따릅니다(바꾸면 여기도 고칩니다).
 - vault_score4: 주인공이 두 약을 얻음(7.7초)
 - vault_score5: 부인이 작아져 손바닥으로, 귓속으로(19.4초). 풀리지 않은 화음으로 끝나 묻는 말로 이어짐
 - guide_yes, guide_no: 그 물음의 답. 받으면 부인의 오르골로 풀리고, 받지 않으면 하프의 빈 5도
+- guide_say, guide_now: 귓속의 부인이 말을 꺼낼 때(두 음)와 다급히 이를 때(빠르게 오르는 세 음). 오른쪽 귀에 앉아 있으므로 스테레오이고,
+  왼쪽에는 머리를 돌아온 만큼 늦고 여리고 어둡게 담습니다
+- guide_ask: 고르는 창이 뜰 때(그녀의 오르골 첫 두 음, 가운데에서)
 곡은 이 게임을 위해 새로 지었습니다. 선율은 첫 컷씬에서 거인이 혼자 놀 때의 오르골(giant_box)이고, 그가 약을 마시고 그 안에서 놀았다는
 이야기라 같은 선율이 이어집니다. 병을 따고 마시고 변하는 소리는 make_potion_sounds.py의 pot_*를 함께 씁니다: pot_shrink는 도의 다섯
 음(바장조의 딸림화음)으로 내려와 왈츠로 이어지고(부인의 것은 4도 위, 1.335배), pot_grow는 0.891배로 느리게 틀어 내림나장조의 으뜸화음에 닿습니다.
-난수는 소리마다 정해진 시드라 돌릴 때마다 같은 소리가 나옵니다. 모노 16비트, 절반 크기로 적습니다.
+난수는 소리마다 정해진 시드라 돌릴 때마다 같은 소리가 나옵니다. 모노 16비트(guide_say와 guide_now만 스테레오)로 적습니다.
   python3 tools/make_secret_sounds.py               # 모두 (1분쯤)
   python3 tools/make_secret_sounds.py vault_creak   # 이름(앞부분)을 주면 그것만
 numpy와 scipy가 필요합니다. SS_OUT에 폴더를 주면 그곳에 적습니다(먼저 들어 볼 때)."""
@@ -236,6 +239,26 @@ def answer(yes):
         s.bass(0.10, 1.7, 'Bb1', 0.36, 0.85, 0.15); s.bass(0.10, 1.7, 'F2', 0.24, 0.8, 0.2); s.drum(0.34, 0.16, True); s.glass(0.35, 'F5', 1.5, 0.06)
     return s.done(0.42, 2.0, 0.36, 0.6)
 
+# ------------------------------------------------------------------------------------------------------------ in your ear
+def beside(x, sr=22050):
+    """from your right ear: whole there; in the left one what comes round your head, later, fainter and darker"""
+    n = len(x) + int(0.02 * sr); r = np.zeros(n); r[:len(x)] = x; far = signal.sosfilt(signal.butter(1, 1500, 'low', fs=sr, output='sos'), r); k = int(round(0.00062 * sr)); l = np.zeros(n); l[k:] = far[:-k] * 0.42
+    return np.stack([l, r], 1)
+def voice(notes, step, dur, seed, peak, bright):
+    """little struck glasses, one after another, each a shade louder: heard at once, and gone before she is through her first word"""
+    sr = 22050; rng = gen(seed); x = np.zeros(int(dur * sr))
+    for i, n in enumerate(notes.split()):
+        at = int((0.003 + step * i) * sr); m = len(x) - at; t = np.arange(m) / sr; f = NOTE(n) if callable(NOTE) else NOTE[n]; y = np.zeros(m)
+        for k, tau, g in [(1.0, 0.150, 1.0), (2.0, 0.080, 0.22), (2.756, 0.045, 0.34 * bright), (5.404, 0.018, 0.22 * bright)]: y += g * np.exp(-t / tau) * np.sin(TAU * f * k * t + rng.uniform(0, 0.4))
+        x[at:] += y * np.minimum(1.0, t / 0.0025) * (0.78 + 0.22 * i / max(1, len(notes.split()) - 1))
+    for d, g in [(0.011, 0.16), (0.019, 0.12), (0.031, 0.08)]: k = int(d * sr); x[k:] += g * x[:-k]
+    k = int(0.12 * sr); x[-k:] *= 0.5 + 0.5 * np.cos(np.linspace(0, np.pi, k)); return x / np.abs(x).max() * peak
+def say_(): return beside(voice('F5 C6', 0.095, 0.50, 7311, 0.42, 0.55))
+def now_(): return beside(voice('Bb5 D6 F6', 0.062, 0.46, 7312, 0.60, 1.0))
+def ask_():
+    s = Score(1.9, 7313); s.box(0.01, 'A5', 0.6, 0.32); s.box(0.27, 'C6', 0.9, 0.34); s.glass(0.01, 'F5', 1.0, 0.025); s.glass(0.27, 'C5', 1.0, 0.025); s.harp(0.01, 'F4', 0.20, 1.2); s.harp(0.27, 'Bb3', 0.18, 1.2)
+    return s.done(0.34, 1.6, 0.30, 0.5)
+
 # ------------------------------------------------------------------------------------------------------------ her story's things
 def roll():
     """the empty bottle: out of his hand on to the boards (it hops at 0.02, comes down at 0.30), and rolls, slower and slower, till it rocks to rest at 1.5"""
@@ -267,19 +290,19 @@ def breath():
 
 # --------------------------------------------------------------------------------------------------------------------- all of it
 MADE = {'vault_latch': (latch, 44100), 'vault_creak': (creak, 22050), 'vault_air': (air, 22050), 'vault_roll': (roll, 44100), 'vault_lock': (padlock, 44100), 'vault_breath': (breath, 22050), 'vault_score1': (score1, 22050), 'vault_score2': (score2, 22050), 'vault_score3': (score3, 22050), 'vault_score4': (score4, 22050), 'vault_score5': (score5, 22050),
-    'guide_yes': (lambda: answer(1), 22050), 'guide_no': (lambda: answer(0), 22050)}
+    'guide_yes': (lambda: answer(1), 22050), 'guide_no': (lambda: answer(0), 22050), 'guide_say': (say_, 22050), 'guide_now': (now_, 22050), 'guide_ask': (ask_, 22050)}
 LOOPS = ('vault_air',)
 def write(name, x, sr, made):
     if made != sr: x = np.fft.irfft(np.fft.rfft(x)[:len(x) // 4 + 1], len(x) // 2) / 2.0 if name in LOOPS else signal.resample_poly(x, 1, 2)   # (round and round: through the whole turn's spectrum, so that the seam stays shut)
-    if name not in LOOPS: x = x.copy(); k = 20 * sr // 44100; x[:k] *= np.sin(np.linspace(0, np.pi / 2, k)) ** 2   # (from nothing, not from a step)
+    if name not in LOOPS: x = x.copy(); k = 20 * sr // 44100; x[:k] = (x[:k].T * np.sin(np.linspace(0, np.pi / 2, k)) ** 2).T   # (from nothing, not from a step)
     if np.abs(x).max() > 0.98: raise SystemExit('%s: too loud (%.2f)' % (name, np.abs(x).max()))
-    with wave.open(os.path.join(OUT, name + '.wav'), 'wb') as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr); w.writeframes((np.clip(x, -1, 1) * 32767).round().astype('<i2').tobytes())
+    with wave.open(os.path.join(OUT, name + '.wav'), 'wb') as w: w.setnchannels(x.ndim); w.setsampwidth(2); w.setframerate(sr); w.writeframes((np.clip(x, -1, 1) * 32767).round().astype('<i2').tobytes())
     return x
 def main():
     want = sys.argv[1:]
     for name, (f, sr) in MADE.items():
         if want and not any(name.startswith(w) for w in want): continue
-        x = write(name, f(), sr, 22050 if 'score' in name or 'guide' in name else SR); y = signal.resample_poly(x, SR // sr, 1) if sr != SR else x
+        x = write(name, f(), sr, 22050 if 'score' in name or 'guide' in name else SR); x = x[:, -1] if x.ndim > 1 else x; y = signal.resample_poly(x, SR // sr, 1) if sr != SR else x   # (of the two sides: the right)
         print('%-13s %5.2f s  가장 큰 값 %.2f  평균 %6.1f dB  귀에 가장 크게 들리는 0.05초 %.1f dB' % (name, len(x) / sr, np.abs(x).max(), 20 * np.log10(rms(x)), loudest(y)), flush=True)
 
 if __name__ == '__main__': main()

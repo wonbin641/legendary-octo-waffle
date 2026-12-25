@@ -553,7 +553,7 @@ static func tv_snow(sec: float) -> void:
 
 static var cur: LivingFx = null        # (the room's: telegraph() reaches it from the toys' static code)
 static var _tel_quad: ArrayMesh = null
-var _tels: Array = []                  # each {id, kind, at, r, to, strike (play_t), shown (dashes lit), n, m, t, air}
+var _tels: Array = []                  # each {id, kind, at, r, to, half (a cone's), strike (play_t), shown (dashes lit), n, m, t, air}
 var _tel_pool: Array = []
 var _tel_id := 0
 
@@ -621,7 +621,7 @@ func _tel_add(at: Vector3, r: float, strike_in: float, kind: String, to: Vector3
 	var n: MeshInstance3D = _tel_pool.pop_back() if not _tel_pool.is_empty() else _tel_node()
 	var beats := clampi(ceili(strike_in / WaltzClock.BEAT - 0.02), 1, 6)
 	var w := {"id": _tel_id, "kind": kind, "at": at, "r": maxf(r, 0.3), "to": to, "strike": play_t() + strike_in, "span": maxf(strike_in, 0.05),
-		"shown": beats, "slots": beats, "n": n, "m": n.material_override, "t": -1.0}
+		"shown": beats, "slots": beats, "n": n, "m": n.material_override, "t": -1.0, "half": half}
 	var m: ShaderMaterial = w.m
 	m.set_shader_parameter("kind", int(TEL_KINDS.get(kind, 0))); m.set_shader_parameter("slots", float(beats)); m.set_shader_parameter("dashes", float(beats))
 	m.set_shader_parameter("flash", 0.0); m.set_shader_parameter("fill", 0.0); m.set_shader_parameter("k", 0.6 if flash_less else 1.0)

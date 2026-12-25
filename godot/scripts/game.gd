@@ -115,6 +115,7 @@ var safe_t := 0.0           # CONT_SAFE counting down
 var _jet_was := false       # (the jetpack was lit as you fell: lit again as you get up, what fuel it had left)
 var turret_how: Callable = Callable()   # turret_how(): how to set your giant turret up now ("X 키로", a pad's or the touch screen's button: main, 1.102.0)
 var potion: Potion = null               # 작아지는 약 and 돌아오는 약, once 5-2's store is yours: made by begin, gone with the fight ((다음 버전))
+var guide: Guide = null                 # 거인의 부인 in your ear, in the stages she speaks in: made by begin, gone with the fight ((다음 버전))
 var potion_how: Callable = Callable()   # potion_how(): how to drink them now ("B 키로", a pad's or the touch screen's button: main, (다음 버전))
 var pal_how: Callable = Callable()   # pal_how(): how to change 응애's mind now ("T 키로", a pad's button, the pause menu on a touch screen: main, 1.85.0)
 var on_revive: Callable = Callable()   # on_revive(): up again (main: back to the fight, the view rising, the burst on the screen)
@@ -151,6 +152,8 @@ func begin(stage_: int) -> void:
 	if cont_on: give_up()   # (a fall still on the continue screen: it stands, what that run gave gone, before the next begins: 1.80.0)
 	if potion != null and is_instance_valid(potion): potion.leave(); potion.queue_free()
 	potion = null
+	if guide != null and is_instance_valid(guide): guide.leave()
+	guide = null
 	stage = stage_; spoils = []; HpBar.clear()   # (no number left over a bar from the fight before)
 	var an := enemies.animals; an.player = player; an.game = self; an.world = world; an.fx = fx; player.rider = an; player.on_toss_land = an.toss_land
 	var tf := enemies.toys; tf.player = player; tf.game = self; tf.world = world; tf.fx = fx; tf.proj = proj
@@ -208,6 +211,7 @@ func begin(stage_: int) -> void:
 	if MitePal.joins(stage): enemies.pal = MitePal.make(self)   # (응애 at your side: spared in 4-3, stages 1 to 4 but 4-3, 1.77.0, the owner's)
 	if HeroTower.joins(self): enemies.turret = HeroTower.make(self)   # (your giant turret: what stage 6 finished as the dwarf left you, 1.102.0)
 	if Potion.joins(self): potion = Potion.make(self)   # (작아지는 약 and 돌아오는 약, out of the giant's medicine store: 5-2 cleared, (다음 버전))
+	if Guide.joins(self): guide = Guide.make(self)   # (the giant's wife in your ear: 5-2 cleared, stage 5's rooms, (다음 버전))
 	if world.toy != null: enemies.toys.warm()   # (the wind-up robots' poses and faces made now, not at the first sight of each)
 	if Store.undead(stage) and Gfx.seem > 1.3: ZombieArt.specks()   # (낮음 on a computer: the far crowd's plainest meshes, 1.105.0)
 	if Store.undead(stage): fx.heads_ready()   # (the heads' bursting: its pieces, its splats and their shaders made ready now, not at the first shot to a head, 1.102.0)
@@ -453,6 +457,7 @@ func update(dt: float) -> void:
 	if enemies.pal != null: enemies.pal.update(dt)
 	if enemies.turret != null: enemies.turret.update(dt)
 	if potion != null: potion.update(dt)
+	if guide != null: guide.update(dt)
 	enemies.animals.bleed_update(dt); enemies.animals.roar_cd -= dt
 	# the needle: lower the gun, in it goes, and at 0.82 s the antidote takes
 	if inject_on:

@@ -116,6 +116,15 @@ const SHOTS := [
 	{"name": "palm", "clip": "", "a": 0.0, "b": 3.9, "set": "tiny", "light": "palm", "her": "palm", "focus": 0.10, "line": "앞으로는 제가 귓속에서 길을 알려 드릴게요", "eye": [[0, Vector3(-8.0, 5.0, 0.2)], [3.9, Vector3(-7.2, 4.7, 0.3)]], "to": [[0, Vector3(-0.35, 3.05, 0.75)], [3.9, Vector3(-0.35, 3.22, 0.72)]], "fov": [[0, 23.0], [3.9, 17.0]]},
 	{"name": "ear", "clip": "", "a": 0.0, "b": 5.6, "set": "tiny", "light": "ear", "her": "ear", "focus": 0.10, "dip": [0.0, 0.6], "line": "듣고 안 듣고는, 당신이 고르세요", "eye": [[0, Vector3(14.5, 1.8, -7.2)], [2.2, Vector3(8.0, 0.6, -3.9)], [5.6, Vector3(6.5, 0.2, -2.9), 1]], "to": [[0, Vector3(0.2, 0.15, 0.55)], [2.2, Vector3(0.6, -0.25, 0.62)], [5.6, Vector3(0.7, -0.30, 0.68), 1]], "fov": [[0, 27.0], [2.2, 22.5], [5.6, 16.5]]},
 ]
+## and where you have still to say whether she may guide you (asks: Main.ask_guide), it does not end there: she sits in your ear and
+## waits (the question stands under her: Choice), for as long as you take; and then what she says to it. None of the three is in
+## length(). from: so long from where the camera was before; blend: and she from how she sat
+const ASKED := [
+	{"name": "ask", "clip": "", "a": 0.0, "b": INF, "set": "tiny", "light": "ear", "her": "asks", "focus": 0.10, "line": "", "from": 2.2, "blend": 0.8, "eye": [[0, Vector3(6.6, 0.25, -2.9)], [30, Vector3(6.3, 0.35, -3.3)]], "to": [[0, Vector3(0.70, -0.70, 0.68)]], "fov": [[0, 16.8]]},
+	{"name": "yes", "clip": "", "a": 0.0, "b": 4.0, "set": "tiny", "light": "ear", "her": "yes", "focus": 0.10, "dip": [0.0, 0.6], "line": GiantTale.YES, "from": 1.5, "blend": 0.35, "eye": [[0, Vector3(6.2, 0.20, -2.8)], [4.0, Vector3(5.9, 0.15, -2.7)]], "to": [[0, Vector3(0.70, -0.30, 0.68)]], "fov": [[0, 15.5], [4.0, 14.5]]},
+	{"name": "no", "clip": "", "a": 0.0, "b": 4.9, "set": "tiny", "light": "ear", "her": "no", "focus": 0.10, "dip": [0.0, 0.6], "line": GiantTale.NO, "from": 1.7, "blend": 0.35, "eye": [[0, Vector3(6.5, 0.20, -2.9)], [4.9, Vector3(6.9, 0.30, -3.1)]], "to": [[0, Vector3(0.70, -0.32, 0.68)]], "fov": [[0, 17.0], [4.9, 18.0]]},
+]
+static func shot_of(i: int) -> Dictionary: return SHOTS[i] if i < SHOTS.size() else ASKED[i - SHOTS.size()]
 ## what is heard, and shaken, in each: at the clip's second. The score (tools/make_secret_sounds.py) is in five pieces, each begun with
 ## the shot it was written to; the bottles are Potion's own sounds, deeper for so big a man
 const EVENTS := {
@@ -137,6 +146,8 @@ const EVENTS := {
 	"yours": [[5.3, "tell"]],
 	"sip": [[0.01, "told"], [0.01, "score", "vault_score5"], [0.80, "hear", "pot_set", 0.34, "her", 1.5], [1.74, "hear", "pot_gulp", 0.42, "her", 1.25], [2.02, "hear", "pot_gulp", 0.40, "her", 1.32], [T_SIP, "hear", "pot_shrink", 0.60, "her", 1.335]],
 	"face": [[0.10, "hear", "vault_breath", 0.90, "face"]],
+	"yes": [[0.10, "score", "guide_yes"]],
+	"no": [[0.10, "score", "guide_no"]],
 }
 const SCORE := 1.2    # (over GiantFilm's: nothing is broken in this one, and what is heard in it stands under the score)
 ## where the 주인공 is in them: [second, place, the way they face], walking from one to the next
@@ -175,6 +186,7 @@ var fx: GiantFx; var vault: GiantVault; var den: GiantDen; var rig: GiantArt.Rig
 var ready_ := 0; var shot := -1; var ct := 0.0; var t := 0.0; var over := false
 var line := ""; var card := false; var tell := false; var black := 1.0; var white := 0.0
 var flash_k := 1.0; var shake_k := 1.0; var phone := false
+var asks := false; var asking := false; var _is: Array = []; var _was: Array = []; var _up := 0.0   # (is there a question at its end; is it being asked; the camera now, and as the shot began; up from black, once skipped to it)
 var _saved: Array = []; var _shake := 0.0; var _score: AudioStreamPlayer; var _scores: Array[AudioStreamPlayer] = []; var _clock := 0.0; var _steam := 0.0; var _place := ""; var R := RandomNumberGenerator.new()
 var city: GiantCity; var hill: GiantHill; var tiny: GiantTiny; var _lens: CameraAttributesPractical; var _flash := 0.0; var cage: GiantCage; var wife: WifeArt.Rig; var hers: GiantMoves; var ruby: Node3D; var man: GiantMan.Rig; var his: GiantMoves   # (his wife, what she is kept in, and the bottle that is empty)
 const MADE := 14                                                # (in how many frames it is built, under the black before it)
@@ -227,24 +239,32 @@ func step(dt: float) -> bool:
 	var was := ct
 	if shot < 0: _cut_to(0, 0.0); was = ct - 0.001
 	else:
-		ct += dt
-		if ct >= float(SHOTS[shot].b):
-			_events(SHOTS[shot], was, float(SHOTS[shot].b)); var past := ct - float(SHOTS[shot].b)
-			if shot + 1 >= SHOTS.size(): black = 1.0; over = true; return true
-			_cut_to(shot + 1, past); was = float(SHOTS[shot].a) - 0.001
-	_events(SHOTS[shot], was, ct); _frame(dt); _hums(); return false
+		ct += dt; var S := shot_of(shot)
+		if ct >= float(S.b):
+			_events(S, was, float(S.b)); var past := ct - float(S.b)
+			if shot + 1 > SHOTS.size() or (shot + 1 == SHOTS.size() and not asks): black = 1.0; over = true; return true
+			_cut_to(shot + 1, past); was = float(shot_of(shot).a) - 0.001
+	_events(shot_of(shot), was, ct); _frame(dt); _hums(); return false
+## straight to the question, the rest of it skipped: false while it is not built yet, or with nothing to ask
+func to_ask() -> bool:
+	if not asks or asking or ready_ < MADE or shot < 0 or shot >= SHOTS.size(): return false
+	for f: String in ["vault_", "pot_", "giant_"]: Snd.hush(f)
+	for q in _scores: q.stop()
+	tell = false; white = 0.0; _shake = 0.0; _is = []; _up = 1.0; black = 1.0; _cut_to(SHOTS.size(), 0.0); return true
+## you have said it
+func answer(yes: bool) -> void: if asking: _cut_to(SHOTS.size() + (1 if yes else 2), 0.0)
 func seek(at: float, dt := 1.0 / 30.0) -> void:
 	while (t < at or ready_ < MADE) and not over: step(dt)
 ## (past: how far into it already, the frame being what it is: the score runs on through the cuts)
 func _cut_to(i: int, past: float) -> void:
-	shot = i; var S: Dictionary = SHOTS[i]; ct = float(S.a) + past
+	shot = i; var S := shot_of(i); ct = float(S.a) + past; asking = S.name == "ask"; _was = _is if S.has("from") else []
 	if S.has("line"): line = S.line
 	if S.name == "enter": _light("hall"); _in = _lit(); _light("bath"); _out = _lit(); vault.root.visible = true
 	else: _light(S.get("light", S.set))
 	if S.has("far"): sun.directional_shadow_max_distance = S.far
 	if S.clip != "" and moves.clip != _clip(S.clip): moves.play(_clip(S.clip), ct)
 	if S.has("him") and his.clip != GiantTale.HIS[S.him]: his.play(GiantTale.HIS[S.him], ct)
-	if S.has("her") and hers.clip != GiantTale.hers(S.her): hers.play(GiantTale.hers(S.her), ct)
+	if S.has("her") and hers.clip != GiantTale.hers(S.her): hers.play(GiantTale.hers(S.her), ct, float(S.get("blend", 0.0)) if _up <= 0.0 else 0.0)
 static func _clip(c: String) -> Dictionary: return GiantFilm.CLIPS["play"] if c == "bricks" else GiantFilm.CLIPS["wall"] if c == "wall" else RISE if c == "rise" else SHUTS if c == "shuts" else CLIPS[c]
 func _light(where: String) -> void:
 	_place = where; var hall := where in ["bath", "hall", "yours", "cage", "past", "locked"]; var out_ := where in ["hill", "city"]; var near_ := where in ["out", "face", "palm", "ear"]
@@ -304,7 +324,7 @@ static func you_at(nm: String, at: float) -> Array:
 	while i < K.size() - 2 and at > float(K[i + 1][0]): i += 1
 	var u := clampf((at - float(K[i][0])) / (float(K[i + 1][0]) - float(K[i][0])), 0.0, 1.0); return [(K[i][1] as Vector3).lerp(K[i + 1][1], u), lerpf(K[i][2], K[i + 1][2], smoothstep(0.0, 1.0, u))]
 func _you(dt: float) -> void:
-	var nm: String = SHOTS[shot].name; hero.visible = YOU.has(nm) or nm == "face"; for g: Node3D in mine: g.visible = nm in ["find", "yours"]
+	var nm: String = shot_of(shot).name; hero.visible = YOU.has(nm) or nm == "face"; for g: Node3D in mine: g.visible = nm in ["find", "yours"]
 	if not hero.visible: return
 	if nm == "face": _over_her(dt); return
 	hero.size = 1.0
@@ -374,7 +394,7 @@ func _stands(clip: String) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3.ONE * k), at)
 
 func _frame(dt: float) -> void:
-	var S: Dictionary = SHOTS[shot]; var c: String = S.clip; rig.root.visible = c != ""
+	var S := shot_of(shot); var c: String = S.clip; rig.root.visible = c != ""
 	if c != "": moves.step(ct - moves.t); rig.root.transform = _stands(c)
 	match str(S.set):
 		"den": den.frame(dt); _castle(c == "bricks")
@@ -392,7 +412,8 @@ func _frame(dt: float) -> void:
 	fx.frame(dt, cam.global_position)
 	var dip: Array = S.get("dip", [0.0, 0.0]); black = 0.0
 	if float(dip[0]) > 0.0: black = maxf(black, 1.0 - (ct - float(S.a)) / float(dip[0]))
-	if float(dip[1]) > 0.0: black = maxf(black, 1.0 - (float(S.b) - ct) / float(dip[1]))
+	if float(dip[1]) > 0.0 and not (asks and S.name == "ear"): black = maxf(black, 1.0 - (float(S.b) - ct) / float(dip[1]))   # (with the question still to come: on into it)
+	_up = maxf(_up - dt / 0.5, 0.0); black = maxf(black, _up)
 	black = clampf(black, 0.0, 1.0)
 
 ## the two of them: his wife in the cage, the empty bottle standing on the one of her hands and held with the other; and in the past, as
@@ -418,9 +439,9 @@ func _two(S: Dictionary, dt: float) -> void:
 	(ruby.get_node("cork") as Node3D).visible = S.name == "couple"
 ## a hundredth of herself: on the band, on your hand, in your ear
 func _small(S: Dictionary) -> void:
-	var at := {"out": Vector3.ZERO, "face": GiantTiny.PALM, "palm": GiantTiny.PALM, "ear": GiantTiny.SEAT - Vector3(0, 0.47, 0)}[S.name] as Vector3; var yaw: float = {"out": 0.0, "face": -PI * 0.5 + 0.10, "palm": -PI * 0.5 - 0.04, "ear": PI * 0.5 + 0.26}[S.name]
+	var at := {"out": Vector3.ZERO, "face": GiantTiny.PALM, "palm": GiantTiny.PALM, "ear": GiantTiny.SEAT - Vector3(0, 0.47, 0)}[S.light] as Vector3; var yaw: float = {"out": 0.0, "face": -PI * 0.5 + 0.10, "palm": -PI * 0.5 - 0.04, "ear": PI * 0.5 + 0.26}[S.light]
 	wife.tall = WifeArt.TALL_M; wife.root.transform = Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3.ONE / GiantTale.M), UNDER_ + at); var p := wife.pose
-	tiny.on(wife.root.global_transform * Vector3(p.P[0].x, 0.0, p.P[0].z) if S.name != "ear" else UNDER_ + GiantTiny.SEAT, 0.62)
+	tiny.on(wife.root.global_transform * Vector3(p.P[0].x, 0.0, p.P[0].z) if S.light != "ear" else UNDER_ + GiantTiny.SEAT, 0.62)
 ## the flask you hand her: through the bars, then in her left hand and at her lips to the last of it; and it goes small with her
 const HERS := 0.72
 func _handed(at: float) -> Vector3: var o := vault.root.global_position + GiantCage.AT; return o + Vector3(-0.150, 1.255, -5.02).lerp(Vector3(-0.146, 1.285, -4.66), smoothstep(0.0, 0.62, at))
@@ -488,7 +509,7 @@ func _moved(s: int, d: Vector3) -> Dictionary:
 ## then by his lips, then by the floor; and the hand is brought to it again, so that it never slips in it
 func _bottles(c: String) -> void:
 	bottle.visible = false
-	if SHOTS[shot].name != "sip": magic.visible = false; again.visible = false; flask.visible = false
+	if shot_of(shot).name != "sip": magic.visible = false; again.visible = false; flask.visible = false
 	if c == "rise": _risen()
 	if c != "drink" and c != "grow": return
 	var X := rig.root.transform; var blue := c == "drink"; var s := size_at(c, ct); var g := flask if blue else bottle; var kn := BLUE_K if blue else GOLD_K * 10.0   # (in his own space: the little bottle is as big to him)
@@ -521,7 +542,7 @@ func _risen() -> void:
 	magic.glow(Vector3(0, 0.95, 0), 1.5, 1.35 * smoothstep(0.0, 0.18, age) * (1.0 - smoothstep(0.7, 2.6, age)))
 ## out in the storm his shoulders smoke (GiantFilm._vapour)
 func _steams(dt: float) -> void:
-	if not _place in ["hill", "city"] or not rig.root.visible or size_at(SHOTS[shot].clip, ct) < 0.6: return
+	if not _place in ["hill", "city"] or not rig.root.visible or size_at(shot_of(shot).clip, ct) < 0.6: return
 	_steam -= dt
 	if _steam > 0.0: return
 	_steam = 0.024; var p := rig.pose; var X := rig.root.transform; var ch := p.G[GiantBones.B_CHEST]; var x := R.randf_range(3.4, 6.2) * (1.0 if R.randf() < 0.5 else -1.0); var at := p.P[GiantBones.B_CHEST] + ch * Vector3(x, 8.6 - absf(x) * 0.18, -1.2)
@@ -552,6 +573,8 @@ func _camera(S: Dictionary, dt: float) -> void:
 		var H := den.house.global_transform; var o := rig.root.global_position; eye = o + H.basis * _along(S.near); to = o + H.basis * _along(S.at); fov = 0.0
 		for w: Array in GiantMoves.weigh(S.fov, ct): fov += float(w[1]) * float(w[0])
 	_shake = maxf(_shake * exp(-dt * 4.2) - dt * 0.03, 0.0); var c := _clock; var hh := 0.0016 if shake_k > 0.0 else 0.0
+	if S.has("from") and not _was.is_empty(): var u := smoothstep(0.0, 1.0, (ct - float(S.a)) / float(S.from)); eye = (_was[0] as Vector3).lerp(eye, u); to = (_was[1] as Vector3).lerp(to, u); fov = lerpf(_was[2], fov, u)
+	_is = [eye, to, fov]
 	if S.set == "tiny": eye += UNDER_; to += UNDER_
 	_focus(S, eye); cam.fov = fov; cam.near = 0.1; cam.far = 900.0; cam.look_at_from_position(eye, to); var a := Vector3(sin(c * 1.3) + sin(c * 2.9) * 0.5, sin(c * 1.1 + 2.0) + sin(c * 2.3) * 0.5, sin(c * 0.9) * 0.5) * hh + Vector3(sin(c * 47.0) + sin(c * 71.0) * 0.6, sin(c * 53.0 + 1.0) + sin(c * 67.0) * 0.6, sin(c * 41.0 + 2.0)) * 0.011 * _shake
 	cam.global_transform = cam.global_transform * Transform3D(Basis.from_euler(a), Vector3(sin(c * 43.0), sin(c * 59.0), 0.0) * 0.02 * _shake)
@@ -605,11 +628,11 @@ func _play(nm: String) -> void:
 	_score.stream = w[0]; _score.volume_db = linear_to_db(k); _score.play()
 ## the storage all but hums: past the leaf as it opens, and about you once you are in it
 func _hums() -> void:
-	var S: Dictionary = SHOTS[shot]
+	var S := shot_of(shot)
 	if S.set in ["hill", "city"]: Snd.listener = cam.global_position; Snd.listener_yaw = cam.global_rotation.y; Snd.hum(0, "giant_storm", (1.0 - black) * 0.50, Snd.listener - cam.global_basis.z * 5.0); return
 	if S.clip != "": return
 	Snd.listener = cam.global_position; Snd.listener_yaw = cam.global_rotation.y; var k := smoothstep(66.0, 76.0, cam.global_position.z)
-	if S.set == "tiny": Snd.hum(0, "vault_air", (1.0 - black) * (0.30 if S.name == "ear" else 0.75), Snd.listener - cam.global_basis.z * 5.0); return
+	if S.set == "tiny": Snd.hum(0, "vault_air", (1.0 - black) * (0.30 if S.light == "ear" else 0.75), Snd.listener - cam.global_basis.z * 5.0); return
 	Snd.hum(0, "vault_air", (1.0 - black) * lerpf(0.35 * smoothstep(CREAK, CREAK + AJAR, ct) if S.name in ["door", "enter"] else 1.0, 1.0, k), Vector3(0, 14, 90) if k < 0.5 else Snd.listener - cam.global_basis.z * 5.0)
 ## the 주인공's own feet
 func _foot(_side: int, at: Vector3, _yaw: float) -> void:

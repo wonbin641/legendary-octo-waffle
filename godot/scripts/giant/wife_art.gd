@@ -25,6 +25,8 @@ static func body() -> GiantPose.Body:
 const VERTEX := """
 uniform vec4 bones[171];       // each bone's move from where it lies at rest, three rows of a matrix each
 uniform float looks[14];       // how much of each shift: worry, open, round, smile, blink, wide; sitting, a stride with the left leg, with the right, a storm in two moments; arms forward, a storm in two moments
+uniform vec2 arms = vec2(0.0); // (arms forward: how far the left one, how far the right one)
+uniform float deep_ = 0.45;    // (UNDER)
 uniform sampler2D shifts : filter_nearest, repeat_disable;   // for each point that has any: the shift and the change of its lean, one after the other
 uniform vec4 gust = vec4(0.0); // what flutters in a storm: which way (in her own space), how far
 uniform float clock_ = 0.0;
@@ -35,7 +37,7 @@ void vertex() {
 	float bw = dot(cross(NORMAL, TANGENT), BINORMAL) < 0.0 ? -1.0 : 1.0; vec3 n = NORMAL; vec3 t = TANGENT; vec4 v = vec4(VERTEX, 1.0); still = VERTEX; int g = int(UV2.y + 0.5);
 	if (g > 0 && UV2.x > -0.8) {   // (its row: the mesh keeps places in the picture in 65,536 steps and cuts what is left over, here up to 0.57 of a row)
 		ivec3 o = OF[g - 1]; int at = o.x + int(UV2.x + 0.78) * o.y * 2;
-		for (int i = 0; i < o.y; i++) { float w = looks[o.z + i]; if (abs(w) > 0.001) { v.xyz += shift_at(at + i * 2) * w; n += shift_at(at + i * 2 + 1) * w; } }
+		for (int i = 0; i < o.y; i++) { float w = looks[o.z + i]; if (g == 3 && i == 0) w = mix(arms.y, arms.x, smoothstep(-3.5, 3.5, still.x)); if (abs(w) > 0.001) { v.xyz += shift_at(at + i * 2) * w; n += shift_at(at + i * 2 + 1) * w; } }
 		if (g > 1 && gust.w > 0.0) {   // (the cloth goes in waves that run away from the wind, the more the lower it hangs)
 			float low = g == 2 ? smoothstep(26.0, 4.0, still.y) : smoothstep(37.0, 27.0, still.y) * 0.6; float p = dot(v.xyz, gust.xyz) * 0.62 - clock_ * 11.0 + still.x * 0.35; v.xyz += (vec3(0.0, 0.55, 0.0) + gust.xyz * 0.3) * (sin(p) + 0.45 * sin(p * 2.3 + still.x)) * gust.w * low; n -= gust.xyz * cos(p) * gust.w * low * 0.30;
 		}
@@ -47,7 +49,17 @@ void vertex() {
 	if (w.z > 0.0) { r0 += bones[b.z] * w.z; r1 += bones[b.z + 1] * w.z; r2 += bones[b.z + 2] * w.z; }
 	if (w.w > 0.0) { r0 += bones[b.w] * w.w; r1 += bones[b.w + 1] * w.w; r2 += bones[b.w + 2] * w.w; }
 	VERTEX = vec3(dot(r0, v), dot(r1, v), dot(r2, v)); NORMAL = normalize(vec3(dot(r0.xyz, n), dot(r1.xyz, n), dot(r2.xyz, n))); TANGENT = normalize(vec3(dot(r0.xyz, t), dot(r1.xyz, t), dot(r2.xyz, t))); BINORMAL = cross(NORMAL, TANGENT) * bw;
+	//UNDER
 }
+"""
+## what lies under another cloth (the sleeves and shoulders of the dress under the shawl, the skirt under the apron) is counted as
+## lying a little deeper than it is drawn (not quite two centimetres; more in the coarser meshes): as she moves, one cloth now and then
+## comes a little way through the other
+const UNDER := """
+	{
+		float x_ = abs(still.x); float deep = COLOR.g < 0.0156 ? max(smoothstep(3.6, 4.6, x_) * smoothstep(27.0, 29.0, still.y), smoothstep(6.4, 4.8, x_) * smoothstep(9.0, 11.0, still.y) * smoothstep(27.6, 26.4, still.y) * smoothstep(0.5, 2.0, still.z)) * deep_ : 0.0;
+		vec3 e_ = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; vec4 p_ = PROJECTION_MATRIX * vec4(e_, 1.0); vec4 q_ = PROJECTION_MATRIX * vec4(e_.xy, e_.z - deep * length(MODELVIEW_MATRIX[1].xyz), 1.0); POSITION = vec4(p_.xy, q_.z / q_.w * p_.w, p_.w);
+	}
 """
 ## what is about her, for all that shines: from above, from the side, from below, and one bright thing (where, how bright)
 const ROOM := """
@@ -71,12 +83,13 @@ uniform vec3 tone = vec3(0.92, 0.90, 0.90);
 varying vec4 wet_; varying float hollow_;
 %s
 void fragment() {
+	if (lost(NORMAL) || lost(VIEW) || lost(TANGENT)) discard;
 	vec3 k = texture(bump_tex, UV).rgb; vec2 s = (k.rg * 2.0 - 1.0) * 0.8; vec3 base = lin(texture(skin_tex, UV).rgb) * tone; float ao = clamp(COLOR.r, 0.0, 1.0);
 	vec2 q = UV * vec2(23.0, 28.1); vec3 p = texture(pore_tex, q).rgb; float near = clamp(1.25 - length(fwidth(q)) * 2.0, 0.0, 1.0); s += (p.rg - 0.5) * 0.30 * near; base *= mix(vec3(1.0), vec3(0.88, 0.83, 0.81) + vec3(0.24, 0.34, 0.38) * p.b, 0.40 * near);
 	float z = sqrt(max(1.0 - dot(s, s), 0.02)); vec3 plain = NORMAL; vec3 n = normalize(TANGENT * s.x + BINORMAL * s.y + NORMAL * z); NORMAL = n; float nv = clamp(dot(n, VIEW), 0.0, 1.0);
 	base *= mix(vec3(1.0), vec3(0.88, 0.70, 0.62), (1.0 - ao) * 0.7); ROUGHNESS = mix(0.58, 0.34, k.b); AO = mix(0.30, 1.0, ao); AO_LIGHT_AFFECT = 0.35; SPECULAR = 0.42; hollow_ = smoothstep(0.25, 0.85, ao); wet_ = vec4(0.30, 0.15, 0.11, 0.028);
 	vec3 out_ = (INV_VIEW_MATRIX * vec4(plain, 0.0)).xyz; vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, n), 0.0)).xyz; float f = 0.028 + 0.6 * pow(1.0 - nv, 5.0);
-	BACKLIGHT = base * vec3(0.34, 0.075, 0.035) * smoothstep(0.55, 0.95, ao) * 0.7; ALBEDO = albedo_of(base); EMISSION = albedo_of(about(r, 0.55) * f * hollow_ * 0.55 + base * vec3(0.055, 0.020, 0.012) * about(out_, 1.0) * ao);
+	BACKLIGHT = base * vec3(0.34, 0.075, 0.035) * smoothstep(0.55, 0.95, ao) * 0.7; ALBEDO = albedo_of(base); EMISSION = albedo_of(about(r, 0.55) * f * hollow_ * 0.55 + base * vec3(0.055, 0.020, 0.012) * about(out_, 1.0) * ao); if (wild(ALBEDO) || wild(EMISSION)) discard;
 }
 """ + GiantArt.LIGHT
 const PARTS := """
@@ -87,14 +100,15 @@ uniform sampler2D skin_tex : filter_linear_mipmap_anisotropic, repeat_disable;  
 varying vec4 wet_; varying float hollow_;
 %s
 void fragment() {
-	vec3 base = COLOR.rgb; float kind = COLOR.a; hollow_ = 1.0; wet_ = vec4(0.22, 0.09, 0.06, 0.04); ROUGHNESS = 0.24; SPECULAR = 0.5; vec3 em = vec3(0.0); float ao = 0.8; vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz; float nv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+	if (lost(NORMAL) || lost(VIEW) || lost(TANGENT) || wild(COLOR.rgb) || isnan(COLOR.a) || UV.x < -0.01 || UV.x > 1.01) discard;   // (small as they are in the picture, an eye's and a tooth's thin triangles gave dots that were no colour at all, and a lens out of focus made black patches of those)
+	vec3 base = clamp(COLOR.rgb, 0.0, 1.0); float kind = COLOR.a; hollow_ = 1.0; wet_ = vec4(0.22, 0.09, 0.06, 0.04); ROUGHNESS = 0.24; SPECULAR = 0.5; vec3 em = vec3(0.0); float ao = 0.8; vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz; float nv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	if (kind > 0.97) {   // an eye: how far from the middle of the pupil; the iris lies a little behind the clear front of it
 		float a = UV.x * 3.14159; float w = UV.y * 6.28318; vec2 d = vec2(cos(w), sin(w)) * a; vec3 tv = vec3(dot(VIEW, TANGENT), dot(VIEW, BINORMAL), nv); float ir = 1.0 - smoothstep(0.455, 0.50, a); vec2 m = d / 0.50; float l = length(m); vec3 iris = lin(texture(skin_tex, (vec2(736.0, 1150.0) + (vec2(m.x, -m.y) * 0.5 + 0.5) * 240.0) / vec2(1152.0, 1408.0)).rgb);
 		iris *= 0.85 * (1.0 - 0.75 * smoothstep(0.80, 1.0, l)); iris *= 0.75 + 0.7 * smoothstep(0.9, -0.6, m.y * 0.0 + dot(normalize(vec3(d, 0.3)), vec3(0.0, 0.6, 0.2)));
 		vec3 white = mix(vec3(0.62, 0.56, 0.52), vec3(0.50, 0.24, 0.19), smoothstep(0.70, 1.35, a) * (0.65 + 0.35 * sin(w * 31.0 + sin(a * 26.0 + w * 9.0) * 1.7))); base = mix(white, iris, ir); ao = COLOR.r; float lid = smoothstep(0.42, 0.05, d.y) * 0.65 + 0.35; base *= lid * mix(0.55, 1.0, ao); ROUGHNESS = 0.05; wet_ = vec4(0.10, 0.05, 0.04, 0.035); em = about(r, 0.02) * (0.022 + 0.5 * pow(1.0 - nv, 5.0)) * lid * smoothstep(0.1, 0.6, ao);
 	} else if (kind > 0.89) { base = mix(vec3(dot(base, vec3(0.3, 0.6, 0.1))), base, 0.6) * vec3(0.86, 0.80, 0.72); wet_ = vec4(0.30, 0.22, 0.16, 0.030); ROUGHNESS = 0.30; ao = 0.5;   // (a tooth; the gums are in the same colours)
 	} else { ROUGHNESS = 0.35; ao = 0.4; wet_.w = 0.025; }
-	ALBEDO = albedo_of(base); EMISSION = albedo_of(em); AO = ao; AO_LIGHT_AFFECT = 0.35;
+	ALBEDO = albedo_of(base); EMISSION = albedo_of(em); AO = ao; AO_LIGHT_AFFECT = 0.35; if (wild(ALBEDO) || wild(EMISSION) || isnan(ao)) discard;
 }
 """ + GiantArt.LIGHT
 ## cloth, leather, brass: light that goes a little round a thread, and the down on wool that catches it at the edge
@@ -112,6 +126,7 @@ varying vec4 fuzz_; varying vec3 shine_;
 %s
 vec3 woven(sampler2D t, vec2 q, vec2 dx, vec2 dy, out float near) { near = clamp(1.30 - length(abs(dx) + abs(dy)) * 9.0, 0.0, 1.0); return textureGrad(t, q, dx, dy).rgb; }
 void fragment() {
+	if (lost(NORMAL) || lost(VIEW)) discard;
 	int kind = int(COLOR.g * 32.0 + 0.5); float ao = clamp(COLOR.r, 0.0, 1.0); float hem = clamp(COLOR.b, 0.0, 1.0) * 0.06; vec3 base = vec3(0.4); vec2 s = vec2(0.0); float rough = 0.85; float near = 0.0; vec3 em = vec3(0.0); fuzz_ = vec4(0.0); shine_ = vec3(0.02);
 	vec3 face = abs(normalize(cross(dFdx(still), dFdy(still)))); vec2 own = face.y > max(face.x, face.z) ? still.xz : face.x > face.z ? still.zy : still.xy; vec2 at = COLOR.a > 0.5 ? UV : own / 25.5; vec2 dx = dFdx(at); vec2 dy = dFdy(at); float side = FRONT_FACING ? 1.0 : -1.0; vec3 N = NORMAL;   // (turned to the eye already)
 	
@@ -137,12 +152,12 @@ void fragment() {
 	if (COLOR.a < 0.5) { T = normalize(cross(N, vec3(0.31, 0.2, 0.93))); B = cross(N, T); }
 	vec3 n = normalize(N + T * s.x + B * s.y); NORMAL = n; float nv = clamp(dot(n, VIEW), 0.0, 1.0); vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, n), 0.0)).xyz; vec3 out_ = (INV_VIEW_MATRIX * vec4(n, 0.0)).xyz;
 	vec3 f = shine_ + (1.0 - shine_) * pow(1.0 - nv, 5.0) * (1.0 - rough) * 0.8; em += about(r, rough) * f * (kind == 4 ? 1.0 : 0.55) * smoothstep(0.05, 0.8, ao); em += fuzz_.rgb * about(out_, 1.0) * pow(1.0 - nv, 3.0) * ao * 0.9;
-	base *= mix(vec3(0.55, 0.56, 0.60), vec3(1.0), ao); ROUGHNESS = rough; AO = mix(0.18, 1.0, ao); AO_LIGHT_AFFECT = 0.40; SPECULAR = 0.4; ALBEDO = albedo_of(base); EMISSION = albedo_of(em);
+	base *= mix(vec3(0.55, 0.56, 0.60), vec3(1.0), ao); ROUGHNESS = rough; AO = mix(0.18, 1.0, ao); AO_LIGHT_AFFECT = 0.40; SPECULAR = 0.4; ALBEDO = albedo_of(base); EMISSION = albedo_of(em); if (wild(ALBEDO) || wild(EMISSION) || lost(n)) discard;
 }
 void light() {
 	float nl = dot(NORMAL, LIGHT); float l = clamp(nl, 0.0, 1.0); float at = ATTENUATION; float d = mix(l * smoothstep(0.0, soft_, l), pow(clamp((nl + 0.22) / 1.22, 0.0, 1.0), 1.6), clamp(fuzz_.a, 0.0, 1.0));
 	DIFFUSE_LIGHT += d * at * LIGHT_COLOR / PI; vec3 h = normalize(VIEW + LIGHT); float nh = clamp(dot(NORMAL, h), 0.0, 1.0); float vh = max(dot(VIEW, h), 0.0); float nv = max(dot(NORMAL, VIEW), 0.06); float a = ROUGHNESS * ROUGHNESS; float a2 = a * a; float q = nh * nh * (a2 - 1.0) + 1.0;
-	float k = (a + 1.0) * 0.5; k = k * k * 0.5; vec3 f = shine_ + (1.0 - shine_) * pow(clamp(1.0 - vh, 0.0, 1.0), 5.0) * (1.0 - ROUGHNESS); SPECULAR_LIGHT += min(a2 / (PI * q * q) * 0.25 / ((nv * (1.0 - k) + k) * (l * (1.0 - k) + k)) * f * l * at * LIGHT_COLOR * 1.4, vec3(24.0));
+	float k = (a + 1.0) * 0.5; k = k * k * 0.5; vec3 f = shine_ + (1.0 - shine_) * pow(clamp(1.0 - vh, 0.0, 1.0), 5.0) * (1.0 - ROUGHNESS); SPECULAR_LIGHT += min(a2 / (PI * q * q) * 0.25 / ((nv * (1.0 - k) + k) * (l * (1.0 - k) + k)) * f * l * at * LIGHT_COLOR * 1.4, vec3(9.0));
 	float sn = sqrt(max(1.0 - nh * nh, 0.0)); SPECULAR_LIGHT += fuzz_.rgb * pow(sn, 2.6) * 0.73 / (4.0 * max(l + nv - l * nv, 0.08)) * smoothstep(0.0, 0.25, l) * at * LIGHT_COLOR * 0.9;
 }
 """
@@ -156,7 +171,7 @@ void fragment() {
 	int kind = int(COLOR.g * 32.0 + 0.5); vec3 n = NORMAL; float nv = clamp(dot(n, VIEW), 0.0, 1.0); vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, n), 0.0)).xyz; float f = 0.04 + 0.96 * pow(1.0 - nv, 5.0); vec3 c = about(r, 0.03) * f; bool lens = kind == 7; float a = lens ? clamp(f * 0.40, 0.0, 0.30) : clamp(0.06 + pow(1.0 - nv, 2.5) * 0.55, 0.0, 0.8);
 	ALBEDO = albedo_of(vec3(0.01)); EMISSION = albedo_of((lens ? c * 0.35 : c * 0.9 + vec3(0.010, 0.014, 0.013)) / max(a, 0.02)); ALPHA = a; ROUGHNESS = 0.06; SPECULAR = 0.5; if (wild(EMISSION) || isnan(a)) discard;
 }
-void light() { vec3 h = normalize(VIEW + LIGHT); SPECULAR_LIGHT += pow(max(dot(NORMAL, h), 0.0), 700.0) * 6.0 * ATTENUATION * LIGHT_COLOR; }
+void light() { vec3 h = normalize(VIEW + LIGHT); SPECULAR_LIGHT += min(pow(max(dot(NORMAL, h), 0.0), 700.0) * 6.0 * ATTENUATION * LIGHT_COLOR, vec3(9.0)); }
 """
 ## her hair: strips of strands (their picture: how bright, how deep, a number each, where there is any); the gleam goes along them in two
 ## parts, the second in their own colour. Twice over: what is solid of them, then their soft ends
@@ -210,9 +225,9 @@ static func shader(which: String) -> Shader:
 	if not _sh.has(which):
 		var s := Shader.new(); var v := VERTEX % ", ".join(SHIFTS.map(func(a: Array) -> String: return "ivec3(%d, %d, %d)" % a)); var r := Gfx.ALBEDO_GLSL + ROOM
 		match which:
-			"skin": s.code = SKIN % [v, r]
-			"parts": s.code = PARTS % [v, r]
-			"cloth": s.code = CLOTH % ["cull_disabled", v, r]
+			"skin": s.code = (SKIN % [v, r]).replace("vec3(40.0)", "vec3(9.0)")   # (no glint brighter than white needs: a lens out of focus makes a blot of whatever is, and she stands a centimetre tall before one)
+			"parts": s.code = (PARTS % [v, r]).replace("vec3(40.0)", "vec3(9.0)")
+			"cloth": s.code = CLOTH % ["cull_disabled", v.replace("//UNDER", UNDER), r]
 			"glass": s.code = GLASS % [v, r]
 			"fringe", "fringe_soft": s.code = _strands(which, "FRINGE", v, r)
 			_: s.code = _strands(which, "BLOWN", "", r)
@@ -248,13 +263,14 @@ static func make(parent: Node3D, tall := TALL_M) -> Rig:
 
 class Rig extends GiantArt.Rig:
 	var head: Node3D; var hairs: Array[MeshInstance3D] = []; var locks: Array[ShaderMaterial] = []; var tall := TALL_M
-	var storm := 0.0; var wind := Vector3(0.28, 0.0, -1.0).normalized()   # (how hard it blows at her, and which way, in her own space)
+	var arms_ := Vector2.ZERO; var storm := 0.0; var wind := Vector3(0.28, 0.0, -1.0).normalized()   # (how hard it blows at her, and which way, in her own space)
 	func _init() -> void: pose = GiantPose.new(WifeArt.body())
 	func setup() -> void: rows.resize(N57 * 3); pose.solve(); show_lod(0); upload()
 	func show_lod(i: int) -> void:
 		if i == lod: return
 		lod = i
 		for k in 3: mis[k].visible = k == i; hairs[k].visible = k == i
+		mats[3].set_shader_parameter("deep_", [0.45, 0.9, 1.4][i])
 	func frame(dt: float, eye := Vector3.INF, fov := 40.0) -> void:   # (the narrower the lens looks the nearer she is)
 		clock += dt; pose.solve()
 		if eye != Vector3.INF: var d := eye.distance_to(root.global_transform * pose.P[GiantBones.B_CHEST]) * tan(deg_to_rad(fov * 0.5)) / 0.364 * TALL_M / tall; show_lod(maxi(least, 0 if d < NEAR_R else 1 if d < MID_R else 2))
@@ -263,16 +279,17 @@ class Rig extends GiantArt.Rig:
 		var P := pose.P; var G := pose.G; mix_ = looks.duplicate(); mix_.append_array(hung())
 		for b in N57: var g := G[b]; var q: Vector3 = WifeBones.REST[b]; var t := P[b] - g * q; var i := b * 3; rows[i] = Vector4(g.x.x, g.y.x, g.z.x, t.x); rows[i + 1] = Vector4(g.x.y, g.y.y, g.z.y, t.y); rows[i + 2] = Vector4(g.x.z, g.y.z, g.z.z, t.z)
 		var gs := Vector4(wind.x, wind.y, wind.z, storm * 0.9)
-		for m in mats: m.set_shader_parameter("bones", rows); m.set_shader_parameter("looks", mix_); m.set_shader_parameter("gust", gs); m.set_shader_parameter("clock_", clock)
+		for m in mats: m.set_shader_parameter("bones", rows); m.set_shader_parameter("looks", mix_); m.set_shader_parameter("gust", gs); m.set_shader_parameter("clock_", clock); m.set_shader_parameter("arms", arms_)
 		head.transform = Transform3D(G[GiantBones.B_HEAD], P[GiantBones.B_HEAD]); var w := G[GiantBones.B_HEAD].transposed() * wind
 		for m in locks: m.set_shader_parameter("gust", Vector4(w.x, w.y, w.z, storm * 0.8)); m.set_shader_parameter("clock_", clock)
 	## how her clothes lie: by how far her thighs are lifted, how far her arms are before her, and how it blows
 	func hung() -> PackedFloat32Array:
-		var h := pose.G[0].transposed(); var up := [0.0, 0.0]; var ch := pose.G[GiantBones.B_CHEST].transposed(); var arm := 0.0
+		var h := pose.G[0].transposed(); var up := [0.0, 0.0]; var ch := pose.G[GiantBones.B_CHEST].transposed(); var arm := [0.0, 0.0]
 		for s in 2:
-			var b: Array = GiantPose.LIMB[2 + s]; var d := h * (pose.P[b[1]] - pose.P[b[0]]); up[s] = atan2(d.z, -d.y) - THIGH0; var a: Array = GiantPose.LIMB[s]; var e := ch * (pose.P[a[1]] - pose.P[a[0]]); arm += clampf((atan2(e.z, maxf(-e.y, 0.2)) - ARM0) / 0.593, 0.0, 1.15) * 0.5
+			var b: Array = GiantPose.LIMB[2 + s]; var d := h * (pose.P[b[1]] - pose.P[b[0]]); up[s] = atan2(d.z, -d.y) - THIGH0; var a: Array = GiantPose.LIMB[s]; var e := ch * (pose.P[a[1]] - pose.P[a[0]]); arm[s] = clampf((atan2(e.z, maxf(-e.y, 0.2)) - ARM0) / 0.873, 0.0, 1.12)
 		var sit := clampf(minf(up[0], up[1]) / 1.501, 0.0, 1.0); var step := clampf((up[0] - up[1]) / 0.733, -1.25, 1.25) * (1.0 - sit); var sw := 0.5 + 0.5 * sin(clock * 4.3) * (0.7 + 0.3 * sin(clock * 1.7)); var bl := storm * (1.0 - sit)
-		return PackedFloat32Array([sit, maxf(step, 0.0) * (1.0 - bl), maxf(-step, 0.0) * (1.0 - bl), bl * (1.0 - sw), bl * sw, arm * (1.0 - bl), bl * (1.0 - sw), bl * sw])
+		arms_ = Vector2(arm[0], arm[1]) * (1.0 - bl)
+		return PackedFloat32Array([sit, maxf(step, 0.0) * (1.0 - bl), maxf(-step, 0.0) * (1.0 - bl), bl * (1.0 - sw), bl * sw, (arms_.x + arms_.y) * 0.5, bl * (1.0 - sw), bl * sw])
 	const N57 := 57
 	const THIGH0 := 0.0783; const ARM0 := -0.0628   # (how far a thigh and an upper arm lean forward as she stands)
 	func at(b: int, rest: Vector3) -> Vector3: return root.transform * (pose.P[b] + pose.G[b] * (rest - (WifeBones.REST[b] as Vector3)))   # (WifeBones: plain REST is the giant's in here)

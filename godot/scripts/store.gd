@@ -110,10 +110,11 @@ func load_save() -> void:
 ## an easy payment) or "USD" (dollars: PayPal), "" till chosen (then won on a Korean device, dollars elsewhere: Ui.shop_cur).
 ## view3 (1.95.0, the owner's): 3인칭, the fight seen from behind you (View3), off to begin with; hero: whose body that is, the
 ## "man"'s or the "woman"'s (HeroArt.KINDS)
+## guide ((다음 버전)): 거인의 부인 in your ear (Guide), off till you say yes to her
 static func settings0(touch: bool) -> Dictionary:
 	return {"sens": 1.0, "vol": 0.7, "music": 0.7, "autoFire": touch, "easyAuto": true, "easyCorpse": true, "gfx": "auto", "fps": false, "dev": false, "god": false, "cross": "cross", "crossColor": "ece6d8", "adsColor": "ff4b3a", "mailTo": "", "hpNum": "all",
 		"sfx": 1.0, "shake": 1.0, "flashLess": false, "motionLess": false, "adsToggle": false, "runToggle": false, "full": false, "seen": {},
-		"coinDev": "", "coinTold": 0, "palAi": "coop", "shopCur": "", "view3": false, "hero": "man",
+		"coinDev": "", "coinTold": 0, "palAi": "coop", "shopCur": "", "view3": false, "hero": "man", "guide": false,
 		"vsync": "on", "fpsCap": "0", "draw": "auto"}   # (these three a computer's own game's, 1.105.0: Main._apply_pace, Renderer)
 
 ## 1.74.0 (the skill game-detail-bar's settings, 9a and 9d): sfx, the sounds' own level under 음량 (음악 the music's: the two

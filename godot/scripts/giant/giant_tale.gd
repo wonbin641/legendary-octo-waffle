@@ -79,6 +79,7 @@ const EAR_ := {"at": Vector3(4.6, 3.0, 2.9), "pole": Vector3(0.75, -0.90, 0.10),
 const OFFER := {"at": Vector3(5.4, -4.6, 11.2), "pole": Vector3(0.75, -0.8, -0.2), "f": Vector3(0.10, 0.12, 0.99), "p": Vector3(-0.22, 0.96, -0.10), "fist": 0.06, "spread": 0.25}                 # (an open hand: as you like)
 const LAP := {"at": Vector3(2.3, -6.1, 6.4), "pole": Vector3(0.80, -0.50, -0.40), "f": Vector3(-0.62, -0.20, 0.76), "p": Vector3(0.05, -0.98, -0.16), "fist": 0.12, "spread": 0.08}
 const STOOL := Vector3(-2.24, 0.0, 0.50); const ROSE := Vector3(-2.18, 0.0, 0.10); const STAND := Vector3(0.52, 0.0, -3.72)   # (metres from the cage's middle: her thimble; where she stands up; where she comes to the bars)
+const YES := "그럼, 늘 곁에서 알려 드릴게요"; const NO := "알겠어요. 마음이 바뀌면 설정에서 불러 주세요"      # (to your answer, whether she may guide you)
 static var _hers := {}
 static func hers(nm: String) -> Dictionary:
 	if _hers.is_empty(): _write()
@@ -132,4 +133,12 @@ static func _write() -> void:
 	_hers["ear"] = {"sit": {"at": Vector3.ZERO, "yaw": 0.0, "foot_l": {"at": Vector3(1.4, 0.9, 6.6), "yaw": 0.08, "pitch": 0.0}, "foot_r": {"at": Vector3(-1.2, 0.5, 7.2), "yaw": -0.06, "pitch": 0.0}}, "hips": [[0.0, Vector3(0, -10.6, 0)]], "lean": [[0.0, Vector3(0.02, 0, 0)]], "back": [[0.0, Vector3(0.03, 0.10, 0)], [2.4, Vector3(0.04, 0.16, 0.02)], [4.4, Vector3(0.0, 0.12, 0)]],
 		"hand_l": [[0.0, LAP]], "hand_r": [[0.0, HEART], [2.0, HEART], [2.75, OFFER], [4.2, OFFER], [5.0, LAP]],
 		"look": [[0.0, m(1.5, 9.0, 0.5)], [0.8, m(3.4, 6.0, 1.0)], [5.6, m(3.4, 6.0, 1.0)]], "eyes": [[0, 0.30]], "smile": [[0.0, 0.4], [2.2, 0.35], [3.6, 0.85]], "blink": [[0.60, 0.0], [0.66, 1.0], [0.74, 0.0], [3.90, 0.0], [3.96, 1.0], [4.04, 0.0]], "open": e.open, "roar": e.roar, "breath": [[0, 1.0]]}
+	# there, till you have said whether you will hear her (GiantSecret.ASKED): she looks at you, now and then down at your answers; and what she says to either
+	var you := m(3.4, 6.0, 1.0); var low := m(3.0, 5.2, 0.30); var eyes := [[0.0, you]]; var tilt := [[0.0, Vector3.ZERO]]; var lip := [[0.0, 0.85], [1.2, 0.50]]
+	for i in 60: var w := 3.4 + 7.2 * i; var o := 1.0 if i % 2 == 0 else -1.0; eyes.append_array([[w, you], [w + 0.40, low], [w + 1.5, low], [w + 1.95, you]]); tilt.append_array([[w + 1.7, Vector3.ZERO], [w + 2.6, Vector3(0.02, 0.0, 0.10 * o)], [w + 5.2, Vector3(0.02, 0.0, 0.10 * o)], [w + 6.2, Vector3.ZERO]]); lip.append_array([[w + 1.9, 0.45], [w + 2.6, 0.70], [w + 6.4, 0.48]])
+	var sits: Dictionary = {"sit": _hers["ear"].sit, "hips": _hers["ear"].hips, "lean": _hers["ear"].lean, "back": [[0.0, Vector3(0.0, 0.12, 0)]], "hand_l": [[0.0, LAP]], "hand_r": [[0.0, LAP]], "look": [[0.0, you]], "eyes": [[0, 0.30]], "breath": [[0, 1.0]]}
+	_hers["asks"] = sits.merged({"look": eyes, "head": tilt, "smile": lip, "back": [[0.0, Vector3(0.0, 0.12, 0)], [6.0, Vector3(0.02, 0.09, 0.01)]]}, true)
+	var yes := say(YES, 0.80); var no := say(NO, 0.70); var nod := func(at: float, k: float) -> Array: return [[at, Vector3.ZERO], [at + 0.26, Vector3(0.24 * k, 0, 0)], [at + 0.62, Vector3(-0.03, 0, 0)], [at + 0.95, Vector3.ZERO]]
+	_hers["yes"] = sits.merged({"hand_r": [[0.0, LAP], [0.30, LAP], [1.0, HEART]], "head": nod.call(0.06, 1.0), "smile": [[0.0, 0.55], [0.7, 0.95], [3.4, 0.90]], "wide": [[0.0, 0.0], [0.6, 0.25], [1.4, 0.05]], "blink": [[0.20, 0.0], [0.27, 1.0], [0.40, 0.0], [2.40, 0.0], [2.46, 1.0], [2.54, 0.0]], "open": yes.open, "roar": yes.roar}, true)
+	_hers["no"] = sits.merged({"hand_r": [[0.0, LAP], [1.5, LAP], [2.25, OFFER], [3.5, OFFER], [4.3, LAP]], "head": nod.call(0.06, 0.7), "smile": [[0.0, 0.45], [0.9, 0.40], [3.6, 0.75]], "blink": [[0.16, 0.0], [0.24, 1.0], [0.44, 0.0], [2.90, 0.0], [2.96, 1.0], [3.04, 0.0]], "open": no.open, "roar": no.roar}, true)
 	for k: String in _hers: (_hers[k] as Dictionary).merge({"trem": [[0, 0.0]]})

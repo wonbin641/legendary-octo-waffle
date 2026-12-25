@@ -505,8 +505,11 @@ func start_giant(on_done: Callable) -> void:
 ## (the owner's, (다음 버전)) 5-2 cleared: the huge door in the bathroom's wall opens on his storage of medicines (GiantSecret), in the
 ## bathroom itself; the two medicines that are yours from then on have their names and how to drink them under the last of it
 const MINE := "작아지는 약 · 돌아오는 약"
-func start_secret(on_done: Callable) -> void:
-	_film_on("secret", GiantSecret.length(), on_done)
+## ask: what puts the question to you as it ends, his wife in your ear (Main.ask_guide), where it has still to be put: she waits there
+## for answered(), and a press before it goes straight to it
+func start_secret(on_done: Callable, ask := Callable()) -> void:
+	_film_on("secret", GiantSecret.length(), on_done); C.ask = ask
+func answered(yes: bool) -> void: if film is GiantSecret: film.answer(yes)
 func mine_how() -> String: return "%s 마시면 5초 뒤 키가 10분의 1로 · 다시 마시면 돌아옵니다" % str(game.potion_how.call())
 func _film_on(k: String, dur: float, on_done: Callable) -> void:
 	C = {"kind": k, "t": 0.0, "dur": dur, "done": on_done, "hid": []}
@@ -521,6 +524,7 @@ func _giant(dt: float) -> void:
 			if n != null and n.visible and not (after and n == world.group): n.visible = false; (C.hid as Array).push_back(n)
 		film = GiantSecret.new() if after else GiantFilm.new(); film.phone = touch; film.flash_k = 0.4 if bool(Store.settings.get("flashLess", false)) else 1.0; film.shake_k = player.shake_k * player.calm_k
 		get_parent().add_child(film)
+		if after: film.asks = (C.ask as Callable).is_valid()
 		if after: film.begin({"cam": cam, "env": world.env, "sun": world.moon, "fill": world.fill, "room": world.group, "drawn": world.toy.art.drawn if world.toy is ToyBathroom else {}, "kind": str(Store.settings.get("hero", "man"))})
 		else: film.begin(cam, world.env, world.moon, world.fill)   # (beside this, not under it: what is under it casts the moon's shadow its own way, World._flush_fresh)
 	var over: bool = film.step(dt)
@@ -532,6 +536,7 @@ func _giant(dt: float) -> void:
 		if after and film.tell != bool(C.get("told", false)): C.told = film.tell; _show(MINE if film.tell else "", mine_how() if film.tell else "")   # (gone again as she takes hers from your hand)
 		if film.card and not card.visible: card.text = GIANT_NAME; card.add_theme_color_override("font_color", GIANT_COL); card.visible = true; card_t = 0.0
 	if over: finish()
+	elif after and film.asking and not C.has("asked"): C.asked = true; skip_lbl.text = ""; (C.ask as Callable).call()
 ## how long a line stands: long enough to be read twice over by most
 static func say_long(line: String) -> float: return maxf(2.8, 1.2 + line.length() * 0.115)
 ## the film put away and the stage back in sight (over, skipped, or left for the menu)
@@ -638,7 +643,8 @@ func abort() -> void:
 	Snd.loop("rotor", 0.0); set_fade(0.0, 0.0)
 
 func skip() -> void:
-	if not C.is_empty(): finish()
+	if C.is_empty() or (kind() == "secret" and film != null and film.to_ask()): return
+	finish()
 
 func finish() -> void:
 	var done: Callable = C.get("done", Callable()); var k := kind(); var keep := C

@@ -129,7 +129,15 @@ def hairs():
     return out
 def cloths():
     V, P, G = M.stand(); out = []; ww = waist(); L = lambda n: {k: v for k, v in np.load(M.W + n + '.npz').items()}; sk, ap, bo, sw = (L(n) for n in ('skirt', 'apron', 'bodice', 'shawl')); shp = lambda n, p: L('shape_%s_%s' % (n, p)); hang = lambda v: (1 - smoothstep(0, .20, 1.108 - v))[:, None] * ww + smoothstep(0, .20, 1.108 - v)[:, None] * ONE('hips')
-    def five(p, V0, F, N): q = [shp(n, p)['V'] for n in ('sit', 'left', 'right')]; k = shp('wind', p)['keys'].astype(float); q += [k[-3] if p == 'skirt' else k[0], k[-1]]; return [(x - V0, lean(x, F, N)) for x in q]
+    def even(q, nr, nc, round_, n=3):   # (the teeth taken off a sharp fold: there and back, along the threads)
+        q = q.reshape(nr, nc, 3).copy(); f = q.copy()
+        for i in range(2 * n):
+            k = .5 if i % 2 == 0 else -.52; m = q.copy(); m[1:-1] += k * .25 * (q[:-2] + q[2:] - 2 * q[1:-1])
+            if round_: m += k * .25 * (np.roll(q, 1, 1) + np.roll(q, -1, 1) - 2 * q)
+            else: m[:, 1:-1] += k * .25 * (q[:, :-2] + q[:, 2:] - 2 * q[:, 1:-1])
+            q = m
+        q[0] = f[0]; return q.reshape(-1, 3)
+    def five(p, V0, F, N): q = [shp(n, p)['V'] for n in ('sit', 'left', 'right')]; q[0] = even(q[0], 70, 208, True) if p == 'skirt' else even(q[0], 58, 72, False); k = shp('wind', p)['keys'].astype(float); q += [k[-3] if p == 'skirt' else k[0], k[-1]]; return [(x - V0, lean(x, F, N)) for x in q]
     x, f = sk['V'], sk['F']; nc, nr = 208, 70; u, v = np.meshgrid(np.arange(nc + 1) / nc * 2.85, np.linspace(0, 1.03, nr)); idx = lambda c, r: r * nc + c % nc; N = M.normals(x, f); r, c = np.divmod(f, nc); c = np.where((c == 0) & (c.max(1, keepdims=True) == nc - 1), nc, c); FU = np.stack([c / nc * 2.85, r / (nr - 1) * 1.03], -1); out.append(Piece('skirt', 'cloth', x, f, hang(x[:, 1]), B.WOOL, N, None, FU, five('skirt', x, f, N), 2, np.repeat(1.03 - np.linspace(0, 1.03, nr), nc)))
     x, f = ap['V'], ap['F']; nc, nr = 72, 58; N = M.normals(x, f); u, v = np.meshgrid(np.linspace(-.27, .27, nc), np.linspace(0, .70, nr)); out.append(Piece('apron', 'cloth', x, f, hang(x[:, 1]), B.LINEN, N, np.stack([u.ravel(), v.ravel()], 1), None, five('apron', x, f, N), 2, np.minimum(np.minimum(.27 - np.abs(u), .70 - v), 9).ravel()))
     nc, nr = 168, 44
@@ -159,11 +167,8 @@ def cloths():
         else: w = np.tile(ONE(bn), (n, 1))
         out.append(Piece(b['name'], 'glass' if b['kind'] in (B.GLASS, B.LENS) else 'cloth', x, outward(x, np.asarray(b['F'])), w, b['kind']))
     return out
-def under(x, L):
-    """which points of the skirt the apron lies well over, standing and sitting"""
-    from scipy.spatial import cKDTree; ap = np.load(M.W + 'apron.npz')['V']; u, v = np.meshgrid(np.linspace(-.27, .27, 72), np.linspace(0, .70, 58)); mid = (np.minimum(.27 - np.abs(u), .70 - v) > .045).ravel(); d, i = cKDTree(ap).query(x); return (d < .03) & mid[i]
 GROUPS = {1: 6, 2: 5, 3: 3}   # whose shifts: the face's six looks, the skirt's and the apron's (sitting, left leg, right leg, storm, storm), the shawl's (arms forward, storm, storm)
-SURF = ['skin', 'parts', 'fringe', 'cloth', 'glass']; KEEP = {'skin': (46000, 13000, 3600), 'parts': (99999, 2600, 700), 'fringe': (99999, 99999, 300), 'cloth': (112000, 34000, 9000), 'glass': (99999, 1200, 300)}
+SURF = ['skin', 'parts', 'fringe', 'cloth', 'glass']; KEEP = {'skin': (46000, 13000, 3600), 'parts': (99999, 2600, 700), 'fringe': (99999, 99999, 300), 'cloth': (999999, 34000, 9000), 'glass': (99999, 1200, 300)}
 def build():
     t0 = time.time(); sk, rest = skin(); P = [sk] + eyes() + mouth() + hairs() + cloths(); w57 = lambda w: w if w.shape[1] == 57 else np.c_[w, np.zeros((len(w), 57 - w.shape[1]))]; print('pieces', len(P), 'points', sum(len(p.V) for p in P), '%.0f s' % (time.time() - t0), flush=True)
     Hj = M.JI['head']; St, Pj, Gj = M.stand(); TH = Pj[Hj] - Gj[Hj] @ M.rest()[Hj]; hr = H.make(.35, 12); occ = [(p.V, M.tri(p.F)) for p in P if p.surf in ('skin', 'parts', 'cloth')] + [(hr['V'] @ Gj[Hj].T + TH, M.tri(hr['F']))]; ov, of = B.merge(occ); shade = Shade(ov, of); tabs = {g: [] for g in GROUPS}; surf = {s: [] for s in SURF}
@@ -190,8 +195,9 @@ def build():
             ff = []
             for a, f in zip(L, fs):   # (each piece its share, what is small and what is looked at a larger one)
                 share = max(want * len(f) / tot, min(len(f), 60 if k == 2 else 160)); x = a['x'] * K; at = np.c_[a['n'], a['uv'] * (6 if s == 'skin' else 1), a['c'][:, [0, 2]]]; g = a['f']; to = f.min() - g.min()
-                if a['name'] == 'skirt': g = g[~under(a['x'], L)[g].all(1)]   # (what the apron lies over is left out from afar: it would come through)
-                ff.append((simp(x, g, at, [.35, .35, .35, .4, .4, .15, .9 if a['name'] in ('skirt', 'apron', 'shawl') else 0.], share) if share < len(g) else g) + to)
+                aw = [.35, .35, .35, .4, .4, .15, .9 if a['name'] in ('skirt', 'apron', 'shawl') else 0.]
+                if a['name'] in ('skirt', 'apron'): T_ = np.concatenate(tabs[2]); r_ = a['uv2'][:, 0].astype(int); at = np.c_[at, np.where(r_[:, None] >= 0, T_[np.maximum(r_, 0) * GROUPS[2] * 2], 0)]; aw = aw + [.05] * 3   # (true to how it lies when she sits as well)
+                ff.append((simp(x, g, at, aw, share) if share < len(g) else g) + to)
             lods.append(np.concatenate(ff))
         out.append((s, q, lods)); print('  %-6s points %6d triangles %s' % (s, len(q['x']), [len(f) for f in lods]), flush=True)
     tabs = {g: np.concatenate(t) for g, t in tabs.items()}; print('  rows of shifts', {g: len(t) // (GROUPS[g] * 2) for g, t in tabs.items()}); return P, out, tabs, (Hj, Pj, Gj, TH), shade
