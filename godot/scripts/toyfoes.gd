@@ -442,6 +442,34 @@ func _far_pose(e: Enemies.Foe, key: String) -> void:
 	if full == str(e.k.far_key): return
 	e.k.far_key = full; (e.far as MeshInstance3D).mesh = ToyArt.far_of(full)
 
+## far off a toy is hit, and fires, as it is drawn there (1.106.0): its muzzle, its height and its hit spheres are its far mesh's
+## pose's (what: whose pose it is; posed: it stands so on its own parts, which nobody sees, and tells [the muzzle, how tall
+## against standing or 0, as_it_was]). Until then they stayed as they were when it went far off: a soldier who knelt out there
+## to fire was hit where he had stood, and his shots left the air over him; and as a toy goes far off nearer at the lower
+## quality levels, the fight was not the same at each. Worked out once for each pose, and kept
+static var _as := {}
+func _as_drawn(e: Enemies.Foe, what: String, posed: Callable) -> void:
+	if str(e.k.get("as", "")) == what: return
+	e.k["as"] = what
+	if not _as.has(what): _as[what] = posed.call()
+	e.muzzle = _as[what][0]
+	if float(_as[what][1]) > 0.0: _tall(e, _as[what][1], 1.65 if e.k.has("rig") else FIG_EYE)
+## how tall it is now, against standing: the hit spheres go down with it
+func _tall(e: Enemies.Foe, sy: float, eye: float) -> void:
+	e.k.sy = sy; e.H = 1.8 * e.scale * sy; e.eye_h = eye * sy
+	for i in 4: e.parts[i].o.y = float(e.k.base_y[i]) * sy
+func _far_as(e: Enemies.Foe) -> void:
+	var k := e.k
+	if k.has("rig"):
+		var R: Dictionary = k.rig; var key := _far_key(e); _far_pose(e, key)
+		_as_drawn(e, "rig|%s|%d" % [key, int(bool(R.sniper))], func() -> Array: ToyArt.pose(R, ToyArt.pose_of(key)); var q := [ToyArt.muzzle(R), ToyArt.head_y(R) / ToyArt.STAND_HEAD]; ToyArt.pose(R, k.get("last", ToyArt.stand())); return q)
+	elif k.has("fig"):
+		var R: Dictionary = k.fig; var key := _fig_far_key(e); _fig_far(e, key)
+		_as_drawn(e, "fig|%s|%s" % [key, R.role], func() -> Array: FigureArt.pose(R, FigureArt.pose_of(key, str(R.role))); var q := [FigureArt.muzzle(R), FigureArt.head_y(R) / FigureArt.STAND_HEAD]; FigureArt.pose(R, k.get("last", FigureArt.stand(str(R.role)))); return q)
+	elif k.has("blk"):
+		var R: Dictionary = k.blk; var key := _blk_far_key(e); _blk_far(e, key)
+		_as_drawn(e, "blk|" + key, func() -> Array: BrickArt.pose(R, BrickArt.pose_of(key)); var q := [BrickArt.muzzle(R), 0.0]; BrickArt.pose(R, k.get("last", BrickArt.stand())); return q)
+
 ## a soldier's pose for what he is doing now: running (at port arms, or aiming as he goes), kneeling to fire, at port arms on
 ## his base, saluting, throwing a grenade; one to the next in a fifth of a second. Far off only which far mesh shows; a little
 ## way off posed a little less often
@@ -458,7 +486,7 @@ func _pose(e: Enemies.Foe, sp: float, dt: float, aim: bool, at = null) -> void:
 	elif bool(k.get("off_base", false)): act += "g"
 	if act != str(k.act): k.act = act; k.from = k.get("last", null); k.act_w = 0.0
 	k.act_w = minf(1.0, float(k.act_w) + dt / ACT_BLEND)
-	if e.is_far: _far_pose(e, _far_key(e)); return
+	if e.is_far: _far_as(e); return
 	k.pose_t = float(k.get("pose_t", 0.0)) + dt
 	if e.dist > NEAR and float(k.pose_t) < 0.05 and float(k.act_w) >= 1.0 and k.has("last"): return   # (a little way off: twenty times a second is enough)
 	k.pose_t = 0.0
@@ -481,9 +509,7 @@ func _pose(e: Enemies.Foe, sp: float, dt: float, aim: bool, at = null) -> void:
 	ToyArt.pose(R, P)
 	if e.flinch > 0.0: (R.upper as Node3D).rotation.x -= e.flinch * 0.25
 	_base(e)
-	e.muzzle = ToyArt.muzzle(R)
-	var sy := ToyArt.head_y(R) / ToyArt.STAND_HEAD; k.sy = sy; e.H = 1.8 * e.scale * sy; e.eye_h = 1.65 * sy
-	for i in 4: e.parts[i].o.y = float(k.base_y[i]) * sy   # the hit spheres go down with him
+	e.muzzle = ToyArt.muzzle(R); k["as"] = ""; _tall(e, ToyArt.head_y(R) / ToyArt.STAND_HEAD, 1.65)
 ## which of his far meshes is his now: what he is doing (a run in four steps)
 func _far_key(e: Enemies.Foe) -> String:
 	var act := str(e.k.get("act", "stand"))
@@ -522,9 +548,7 @@ func lod(e: Enemies.Foe, phone: bool, esh: float) -> void:
 	var far := e.far != null and e.alive and not e.k.has("dead") and e.dist * Gfx.seem_far > (FAR_PHONE if phone else FAR)
 	if far != e.is_far:
 		e.is_far = far
-		if far and e.k.has("rig"): _far_pose(e, _far_key(e))   # (his far mesh as he is now, before it shows)
-		if far and e.k.has("fig"): _fig_far(e, _fig_far_key(e))
-		if far and e.k.has("blk"): _blk_far(e, _blk_far_key(e))
+		if far: _far_as(e)   # (its far mesh as it is now, before it shows)
 		if far and e.k.has("bot"): _bot_far(e)
 		show(e)
 	if e.k.has("rig") and not far and e.alive: ToyArt.set_lod(e.k.rig, 1 if (phone or e.dist * Gfx.seem > NEAR) else 0)   # (a phone: a little coarser throughout)
@@ -542,6 +566,10 @@ func show(e: Enemies.Foe) -> void:
 
 ## its parts again and no far mesh (it is falling: the parts are what breaks)
 func near(e: Enemies.Foe) -> void:
+	if e.is_far and e.far != null:   # (they stand as it was seen a moment ago, not as it went far off: 1.106.0)
+		if e.k.has("rig"): ToyArt.pose(e.k.rig, ToyArt.pose_of(_far_key(e)))
+		elif e.k.has("fig"): FigureArt.pose(e.k.fig, FigureArt.pose_of(_fig_far_key(e), str(e.k.fig.role)))
+		elif e.k.has("blk"): BrickArt.pose(e.k.blk, BrickArt.pose_of(_blk_far_key(e)))
 	if e.far != null:
 		if e.k.has("body"):   # (and what is under it: a robot's far upper body)
 			for mi in (e.k.body as Array).duplicate():
@@ -678,7 +706,7 @@ func _fig_pose(e: Enemies.Foe, sp: float, dt: float, aim: bool, at = null) -> vo
 		if int(k.pumped) == 0 and pt >= 0.12: k.pumped = 1; Snd.play("toy_wpump_back", 0.7, en.muzzle_of(e))
 		elif int(k.pumped) == 1 and pt >= 0.32: k.pumped = 2; Snd.play("toy_wpump_home", 0.7, en.muzzle_of(e))
 		moving = true
-	if e.is_far: _fig_far(e, _fig_far_key(e)); return
+	if e.is_far: _far_as(e); return
 	k.pose_t = float(k.get("pose_t", 0.0)) + dt
 	if e.dist > NEAR and float(k.pose_t) < 0.05 and float(k.act_w) >= 1.0 and k.has("last") and not moving: return   # (a little way off: twenty times a second is enough)
 	k.pose_t = 0.0
@@ -699,9 +727,7 @@ func _fig_pose(e: Enemies.Foe, sp: float, dt: float, aim: bool, at = null) -> vo
 	FigureArt.pose(R, P)
 	FigureArt.set_chute(R, ch, sin(float(k.sway_t) * 2.3) * 0.09 * ch)
 	if e.flinch > 0.0: (R.upper as Node3D).rotation.x -= e.flinch * 0.25
-	e.muzzle = FigureArt.muzzle(R)
-	var sy := FigureArt.head_y(R) / FigureArt.STAND_HEAD; k.sy = sy; e.H = 1.8 * e.scale * sy; e.eye_h = FIG_EYE * sy
-	for i in 4: e.parts[i].o.y = float(k.base_y[i]) * sy   # the hit spheres go down with it
+	e.muzzle = FigureArt.muzzle(R); k["as"] = ""; _tall(e, FigureArt.head_y(R) / FigureArt.STAND_HEAD, FIG_EYE)
 
 # ---------------- brick figures: their look and their ways ----------------
 ## the classic block figure of the owner's photograph (BrickArt: 1.64.0) in its colours (BrickArt.TINT's form: body_legs),
@@ -754,7 +780,7 @@ func _blk_pose(e: Enemies.Foe, sp: float, dt: float, aim: bool, at = null) -> vo
 	elif str(k.idle) != "": k.idle = ""; k.idle_cd = brng.randf_range(IDLE_GAP.x, IDLE_GAP.y)
 	if act != str(k.act): k.act = act; k.from = k.get("last", null); k.act_w = 0.0
 	k.act_w = minf(1.0, float(k.act_w) + dt / ACT_BLEND)
-	if e.is_far: _blk_far(e, _blk_far_key(e)); return
+	if e.is_far: _far_as(e); return
 	k.pose_t = float(k.get("pose_t", 0.0)) + dt
 	var still := float(k.act_w) >= 1.0 and e.flinch <= 0.0 and float(k.kick) <= 0.0
 	if e.dist > NEAR and float(k.pose_t) < 0.05 and still and k.has("last"): return   # (a little way off: twenty times a second is enough)
@@ -779,7 +805,7 @@ func _blk_pose(e: Enemies.Foe, sp: float, dt: float, aim: bool, at = null) -> vo
 		P = P.duplicate(); var hd: Vector3 = P.head; hd.x -= e.flinch * 0.3 + float(k.kick) * 0.45; P.head = hd
 		P.arm_l = float(P.arm_l) + e.flinch * 0.25; P.arm_r = float(P.arm_r) + e.flinch * 0.25
 	BrickArt.pose(R, P)
-	e.muzzle = BrickArt.muzzle(R)
+	e.muzzle = BrickArt.muzzle(R); k["as"] = ""
 
 # ---------------- wind-up robots: their driving ----------------
 func _rc(e: Enemies.Foe, dt: float, dist: float, to: Vector2) -> void:
@@ -927,7 +953,9 @@ func warm() -> void:
 func _bot_far(e: Enemies.Foe) -> void:
 	if e.far == null: return
 	var k := e.k; var key := str(k.act)
-	if key != str(k.far_key): k.far_key = key; (k.far_mi as MeshInstance3D).mesh = ToyBot.far_upper(key, str(k.tint))
+	if key != str(k.far_key):
+		k.far_key = key; (k.far_mi as MeshInstance3D).mesh = ToyBot.far_upper(key, str(k.tint))
+		if e.is_far: k.last = ToyBot.pose_of(key); ToyBot.pose(k.bot, k.last)   # (its own blaster is where the far one is: its shots leave from it. 1.106.0)
 	var ru: Node3D = k.bot.upper; (k.far_up as Node3D).rotation = Vector3(ru.rotation.x, ru.rotation.y, 0.0)
 
 ## what a robot does over its treads (where they take it is _rc_drive's): once it has seen you its upper body turns to you on

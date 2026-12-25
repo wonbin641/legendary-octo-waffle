@@ -230,8 +230,12 @@ func blind_tex() -> GradientTexture2D:
 func _w(font: Font, text: String, fs: int) -> float: return font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 
 ## text with its top at y (the browser places boxes by their top), left/centre/right of x
+## (what is big enough to be read at a glance, your health, your rounds, has a dark edge too, not the drop shadow alone: over
+## stage 3's white floor and stage 1's snow the pale numbers were lost. Smaller words would only be smeared by one. 1.106.0)
+const EDGE_FROM := 16
 func _t(ci, font: Font, text: String, x: float, y: float, fs: int, col: Color, align := "left", shadow := true) -> float:
 	var w := _w(font, text, fs); var px := x if align == "left" else (x - w / 2.0 if align == "center" else x - w); var py := y + font.get_ascent(fs)
+	if shadow and fs >= EDGE_FROM: ci.draw_string_outline(font, Vector2(px, py), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5 if fs >= 30 else 3, Color(NIGHT, 0.8 * col.a))
 	if shadow: ci.draw_string(font, Vector2(px + 1, py + 1.5), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0, 0, 0, 0.75 * col.a))
 	ci.draw_string(font, Vector2(px, py), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col); return w
 

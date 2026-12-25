@@ -489,7 +489,7 @@ func _hand_now(i: int) -> Basis: return G[HeroArt.HA_L if i == 0 else HeroArt.HA
 ## has come `had` already: 0 within reach (the arm all but straight, its shoulder a little forward with it: _arms)
 func short(i: int, g: Array, back: Vector3, had: float) -> float:
 	var cl := HeroArt.CL_L if i == 0 else HeroArt.CL_R; var hs: float = L.hand; var d: Vector3 = (g[1] as Vector3).normalized(); var pn: Vector3 = g[2]; pn = (pn - d * pn.dot(d)).normalized()
-	var w := (g[0] as Vector3) - back * had - (d * 0.068 + pn * 0.031) * hs; var s0 := global_transform * (P[cl] + G[CHEST] * ((R[cl + 1] as Vector3) - (R[cl] as Vector3)))
+	var w := (g[0] as Vector3) - back * had - (d * 0.068 + pn * 0.031) * hs; var s0 := at + Basis(Vector3.UP, yaw) * (P[cl] + G[CHEST] * ((R[cl + 1] as Vector3) - (R[cl] as Vector3)))   # (where it faces now: what it holds has turned already, and the step that turns the body comes after this. 1.106.0)
 	var l := ((R[cl + 1] as Vector3).distance_to(R[cl + 2]) + (R[cl + 2] as Vector3).distance_to(R[cl + 3])) * 0.955 + 0.045; var v := w - s0
 	if v.length() <= l: return 0.0
 	var b := v.dot(back); return maxf(0.0, -b - sqrt(maxf(0.0, b * b - v.length_squared() + l * l)))

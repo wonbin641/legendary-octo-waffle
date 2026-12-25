@@ -150,6 +150,8 @@ var sky_mat: ShaderMaterial
 var fog_mat: ShaderMaterial
 var grade: Grade = null   # the computer's finishing pass, tuned per stage
 var picture: Picture = null   # the 3D picture of its own (main makes it)
+var plot: Lawn.Plot = null    # what the stage said of its ground, for the short grass of 최고 (Lawn, 1.106.0), and the grass itself
+var lawn: Lawn = null
 var moon_shadow: MoonShadow          # the moon's shadow picture (see MoonShadow)
 var shadow_mat: ShaderMaterial       # and the layer that lays it over the frame
 var tame: TameLine                   # (1.104.0) the green line round the animals you have tamed: 3, 3-1, 3-2
@@ -406,6 +408,7 @@ func gfx_apply(l: int) -> void:
 	set_shade_light(gfx_level == 0 and not web and not Gfx.fplus)
 	var sm: Array = SEEM.get(gfx_level, [1.0, 1.0]) if not web and (gfx_level < 6 or Gfx.fplus) else [1.0, 1.0]
 	Gfx.seem = sm[0]; Gfx.seem_far = sm[1]
+	ArmArt.set_fine(get_tree() if is_inside_tree() else null, gfx_level >= 1 and not web)   # (your own arms: 1.106.0)
 	RenderingServer.global_shader_parameter_set("yard_plain", 1.0 if gfx_level == 0 and not web else 0.0)   # (the ruins', the wall's, the ship's and stage 6's patterns, and the far zombies': read once in place of three times)
 	if int(L.filter) != filter_q:
 		filter_q = int(L.filter); filter_asks += 1
@@ -413,6 +416,7 @@ func gfx_apply(l: int) -> void:
 			var q: int = [RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH, RenderingServer.SHADOW_QUALITY_SOFT_ULTRA][filter_q]
 			RenderingServer.directional_soft_shadow_filter_set_quality(q)
 	if on_level.is_valid(): on_level.call(L)
+	Finest.dress(self)   # (what 최고, chosen by hand, has besides: 1.106.0)
 	Store.save_level(gfx_level)
 ## at start: a fixed level's own, 낮음 without a graphics card or on the web, else where the ladder last settled (the top at
 ## first), no higher than the ceiling kept ([the ceiling, its failures in a row]; [-1, 0]: none)
@@ -626,6 +630,7 @@ static func forget_textures(keep: String) -> void:
 
 func dispose() -> void:
 	if group: group.queue_free(); group = null
+	lawn = null; plot = null   # (it went with the stage)
 	tame.clear()
 	if rampart != null: rampart.horde = null   # (the wall and the horde before it held each other in memory for good: 1.103.0)
 	Phys.clear(); crates.clear(); lamps.clear(); _air.clear(); blink = _backdrop_blink.duplicate(); crate_mm = null; crate_mmi = null; crate_xf = []; _crate_dirty = false; toy = null; LivingFx.cur = null; wood = null; plain = null; road = null; altar = null; village = null; rampart = null; ruins = null; lab = null; safari = null; ship = null; fire_mats.clear()
@@ -655,12 +660,14 @@ func air_k() -> float: return _air_k
 var _thin := 1.0
 func thin_air(k: float, far := 0.0) -> void:
 	if style.is_empty() or style.get("toy", false): return
-	if Gfx.fplus: moon.directional_shadow_max_distance = maxf(float(style.get("shadowFar", 80.0)), minf(far + 40.0, 400.0) if k < 1.0 else 0.0)
+	if Gfx.fplus: moon.directional_shadow_max_distance = maxf(Finest.moon_far(self), minf(far + 40.0, 400.0) if k < 1.0 else 0.0)
 	if absf(k - _thin) < 0.01 * _thin and k != 1.0 or k == _thin: return
 	_thin = k; _set_fog(Vector3(style.fog[0], style.fog[1], style.fog[2]), float(style.density) * k)
 	if _ultra_on and ultra: ultra.water.set_shader_parameter("fog_density", float(style.density) * k)   # (the docks' sea has its own)
 
 func build_stage(stage: int) -> void:
+	Finest.mirrors = false; _build_stage(stage); Finest.dress(self)
+func _build_stage(stage: int) -> void:
 	dispose(); built = stage; hooks.clear()
 	var key := Store.map_of(stage)
 	var S: Dictionary = BROWSER_DOCKS[key] if browser_docks and BROWSER_DOCKS.has(key) else STAGE_STYLE[key]; style = S   # (4-2 and 4-3: 4-1's ship)
@@ -742,7 +749,7 @@ func build_stage(stage: int) -> void:
 			"bathroom": toy = ToyBathroom.new()
 			"living": toy = ToyLiving.new()
 			_: toy = ToyRoom.new()
-		toy.tm = toy_tm; toy.build(self, G)
+		toy.tm = toy_tm; toy.build(self, G); Finest.room(Store.toy_map(stage))
 		if not Gfx.fplus: RenderingServer.directional_shadow_atlas_set_size(mini(int(GFX_LEVELS[gfx_level].shadow), shadow_map_size), true)   # (as set_shadow_size, for the room just made)
 		return
 	(get_node("Night") as Node3D).visible = not S.get("day", false) and not S.get("indoor", false) and not U   # (stage 1: its own, YardUltra's)
@@ -769,6 +776,7 @@ func build_stage(stage: int) -> void:
 	var gm := PlaneMesh.new(); gm.size = Vector2(240, 240)
 	var gmat := YardUltra.ground(S) if U else Gfx.std(Color.WHITE, 0.93, 0.0, _tex.asphalt)   # (the owner's file's: snow on stage 1, wet asphalt on 1-1 and 1-2)
 	if not U: gmat.uv1_scale = Vector3(22, 22, 1)
+	elif not YardUltra.snowy(S): Finest.polish(gmat, 0.25, 0.0, 0.6)   # (1.106.0: truly wet at 최고, the lamps and the ships in it)
 	var ground := MeshInstance3D.new(); ground.mesh = gm; ground.material_override = gmat; G.add_child(ground)
 
 	# perimeter: concrete walls on three sides, the quay edge to the east
@@ -1025,6 +1033,7 @@ func update_world(dt: float, t: float, px: float, pz: float) -> void:
 			var on := i < near.size() and i < _lamp_n; lights[i].set_meta("on", on)
 			lights[i].visible = on   # (2-1, 3-1 and 6-2 have no lamps: six unlit lights stood at their middle, reckoned with for every point drawn within 30 m. 1.105.0)
 			if i < near.size(): lights[i].position = Vector3(near[i].x, near[i].y, near[i].z)
+		if Finest.on: Finest.fade(self, near, px, pz)
 	for i in lights.size():
 		var k: float = style.lamp[1] if lights[i].get_meta("on", false) else 0.0
 		if style.get("flicker", false) and k > 0.0: k *= 0.85 if steady else (0.2 if sin(t * 17.0 + i * 5.3) > 0.94 else 1.0) * (0.85 + 0.15 * sin(t * 2.7 + i))

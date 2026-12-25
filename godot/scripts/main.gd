@@ -1634,8 +1634,8 @@ func _process(delta: float) -> void:
 		if not Gfx.fplus and _high < HELD:   # (drawn the light way, 1.105.0: 매우 높음 held so long, and this computer can have the fine one)
 			_high = _high + delta if world.gfx_level >= 6 else 0.0
 			if _high >= HELD: Renderer.climbed()
-	if game.rehearsal != null: game.rehearsal.step()
-	enemies.esh = Enemies.ESH[world.gfx_level]; enemies.gfx = world.gfx_level - world.gfx_under   # (how far enemies still cast the moon's shadow, by the quality level; and the level itself)
+	if game.rehearsal != null: game.rehearsal.step(); ui.making(game.rehearsal.share())
+	enemies.esh = Finest.ESH if Finest.on else float(Enemies.ESH[world.gfx_level]); enemies.gfx = world.gfx_level - world.gfx_under   # (how far enemies still cast the moon's shadow, by the quality level; and the level itself)
 	var dt := minf(delta, 0.05)
 	if state == "playing":
 		if look_mode == "lock":
@@ -1712,6 +1712,7 @@ func _gun_lens() -> void: v3.lens(tan(deg_to_rad(cam.fov) * 0.5) / tan(deg_to_ra
 ## own watch, Snd's), the save written as it stands (inside a stage: what you came in with, Store.stored)
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST: Renderer.left()
+	elif what == NOTIFICATION_EXIT_TREE: Gfx.wait_looks(get_parent() == get_tree().root)
 	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
 		pause_game(); cont_hold = true   # (the continue screen's count holds while the game is away, 1.80.0)
 		if not OS.has_feature("web"): Snd.away(true)

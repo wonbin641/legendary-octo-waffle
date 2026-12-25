@@ -1,4 +1,4 @@
-# HANDOFF · 세션 B → C · 1.92.0 · 2026-12-22 (KST) · 1.93.0 ~ 1.105.0 (세션 C) 에서 고친 줄에는 그 번호를 적음
+# HANDOFF · 세션 B → C · 1.92.0 · 2026-12-22 (KST) · 1.93.0 ~ 1.106.0 (세션 C) 에서 고친 줄에는 그 번호를 적음
 
 <!-- 기계용 인계 요약. 주인: "인간의 언어를 쓰지 않아도 좋아" (B-88).
      우선순위: CLAUDE.md > 이 파일 > README·AUDIO·REVIEW. 숫자와 이름은 1.92.0 코드에서 확인한 것.
@@ -7,7 +7,7 @@
 ## 0 · meta
 
 ```yaml
-version: 1.105.0                 # godot/export_presets.cfg (version/name, file_version, product_version "1.105.0.0"), godot/project.godot (config/version); 이 파일을 쓴 때는 1.92.0
+version: 1.106.0                 # godot/export_presets.cfg (version/name, file_version, product_version "1.106.0.0"), godot/project.godot (config/version); 이 파일을 쓴 때는 1.92.0
 bump: {feature: minor, fix: patch}
 head: "main == demon-maps (a7b649a 다음의 이 파일 커밋)"
 session_from:
@@ -260,7 +260,7 @@ version_rule:                     # CLAUDE.md '어떤 시험을 돌릴지'
   "1.100.0": "대규모 (평소 시험 모두, 웹·계정까지) — 바로 전 판이 대규모였으면 관련만"
   "1.120.0": "대규모 + 최종 (final.tscn, final_aim.tscn, final_touch.tscn, final_fight.tscn)"
   owner_says: "'최종 테스트 돌려' 이면 언제든"
-  last_large: 1.100.0               # 1.91.0 ~ 1.99.1 은 관련 시험만; 1.100.0 이 대규모; 1.100.1 ~ 1.105.0 은 관련만
+  last_large: 1.100.0               # 1.91.0 ~ 1.99.1 은 관련 시험만; 1.100.0 이 대규모; 1.100.1 ~ 1.106.0 은 관련만
 recommend_final: "1.92.0 이 최종 검사 둘의 기대값을 바꿈 (run.gd:600 스테이지 19 / 할 수 있는 18, :607 STAGE_ORDER.slice(14) == [10,11,12,13,16]); 최종 시험에서는 아직 안 돌림 (1.93.0 ~ 1.99.0 도 관련 시험만; 1.99.0 은 얼룩말의 최종 검사 하나를 지우고 둘의 읽는 곳을 바꿈; 1.100.0 은 대규모지만 30의 배수가 아니라 최종은 안 돌림). 1.93.0 의 6줄, 1.95.0 의 31줄, 1.96.0 의 2줄, 1.99.0 의 30줄, 1.99.1 의 2줄, 1.100.0 의 36줄, 1.100.1 의 7줄, 1.101.0 의 21줄, 1.102.0 의 36줄, 1.103.0 의 36줄과 자동 플레이의 1줄, 1.104.0 의 자동 플레이 3줄은 최종 시험으로 옮긴 뒤 아직 거기서 안 돌았음. 1.101.0 은 스테이지 6 의 법칙으로 최종 검사 18곳 (run 14, touch 4) 을 평소 검사로 다시 쓰고, 그 밖의 스테이지 6 최종 검사와 적 도감의 장수 (67 → 77) 의 기대값을 바꿈 (godot/tests/final/README.md '1.101.0'). 주인은 1.100.0 전에 돌릴지 묻자 \"나중에\"라고 했음 (C-11): 다음은 1.120.0, 또는 주인이 말할 때"
 counts_1_92_0: {run: 366, aim: 42, aim_fplus: 5, touch: 15, web_sound: 33, final_run: 1296, final_aim: 9, final_touch: 24}
 counts_1_93_0: {run: 375, aim: 44, touch: 17, final_run: 1302}   # 기록과 순위 run 15 · aim 2 · touch 2 더함, run 6 을 최종으로
@@ -272,6 +272,7 @@ counts_1_97_0: {run: 402, aim: 47, touch: 19, web_sound: 48, final_run: 1335}   
 counts_1_98_0: {run: 417, aim: 47, touch: 19, web_sound: 48, final_run: 1335}   # 스테이지 3 의 코뿔소 run 14 (rhino) 와 하늘 run 1 (sky) 더함; 관련 묶음만 돌림 (417 은 셈으로 낸 수)
 counts_1_99_0: {run: 410, aim: 47, touch: 19, web_sound: 48, final_run: 1364}   # 스테이지 3 의 얼룩말 run 13 (zebra), 동물의 피 run 9 (blood), 코뿔소의 걸음 run 1 (rhino) 더함, 예전 얼룩말의 모양을 보던 최종 1 지움, 50번을 채운 30 (1.77.1 의 화염방사기 1, 1.78.0 의 4-1, 1.80.0 의 코인 등) 을 최종으로 옮김; run 은 통째로 돌림 (410, 12월 23일)
 counts_1_99_1: {run: 410, aim: 48, touch: 19, web_sound: 48, final_run: 1366}   # 하늘과 3-1 의 먼 산 run 2 (sky) · aim 1 (sky; vulkan 으로도 따로) 더함, run 2 (roomlook 1, coin 1) 를 최종으로 옮김; run 과 aim 을 통째로 돌림 (aim 719 s, LIMIT_S 900)
+counts_1_106_0: {run: 646, aim: 58, touch: 25, fight: 68, web_sound: 56, final_run: 1512, final_touch: 21, final_fight: 6}   # 관련 시험만의 차례지만 그림과 총·손을 모든 스테이지에서 고쳐 run·fight 를 통째로, aim 은 묶음마다 두 렌더러로 돌림. 설치판의 최고 run 7 · aim 3 (finest; vulkan 만, 통째로 돌릴 때는 안 나옴), 1인칭의 두 팔 run 4 (arms), 끌 때 run 1 (shut), 싸우는 화면의 숫자와 빛을 더하는 셰이더 run 2 (edge), 켜지는 동안과 처음 가는 스테이지 run 2 (starting) 더함, 50번을 채운 run 13 (코뿔소 9 등) 과 touch 1 (초기화면) 을 최종으로 옮김
 counts_1_105_0: {run: 643, aim: 58, touch: 26, fight: 68, web_sound: 56, final_run: 1499, final_fight: 6}   # 관련 시험만의 차례지만 그리는 방식을 거의 모든 곳에서 고쳐 run·fight 를 통째로, aim 은 묶음마다 두 렌더러로 돌림. PC 판의 낮음 run 37 (pc) · aim 4 (pc; opengl3 4, vulkan 3; 통째로 돌릴 때는 안 나옴), 광선검 조직원의 소매뼈 run 1 (saber) 더함, 50번을 채운 run 11 (5-2 욕실의 적·놀이·보스·화면) 을 최종으로 옮김; 최종 검사 하나 (낮음 아래의 단계) 의 기대값을 주인의 말대로 바꿈
 counts_1_104_1: {run: 613, aim: 58, touch: 26, fight: 68, web_sound: 56, final_run: 1488, final_fight: 6}   # 관련 시험만: 기린·코끼리의 다리가 몸에 이어지는지 run 1 (tame) 더함; run 은 tame·blood·view3, fight 는 3·7·8·view3 places, aim 은 tame (두 렌더러)
 counts_1_104_0: {run: 612, aim: 58, touch: 26, fight: 68, web_sound: 56, final_run: 1488, final_fight: 6}   # 관련 시험만: 길들인 동물의 초록 테두리 run 4 · aim 2 (tame) 더함, 50번을 채운 fight 2곳·3줄 (6-B 의 건물 소환전 둘, 6-A) 을 최종으로 (FINAL_PIECES 에 판 셋); run 은 tame·zebra·lion·rhino·blood·closing·sky·view3, fight 는 3·7·8·view3 places 와 옮긴 셋, aim 은 tame·sky 를 두 렌더러로 돌림 (612·58·68 은 셈으로 낸 수)
@@ -290,7 +291,12 @@ by_area:
   savanna_music: ["run.tscn -- --only=smusic (22, 14 s; 1.96.0; 모든 음악의 층이 함께 시작하는지도)", 'fight 3', 'fight 7', 'fight 8', "node godot/tests/web_sound.js", "음악을 다시 만들면 python3 tools/check_savanna_music.py", "music.gd 의 _begin·_warm_set·_let_go 를 바꾸면 --only=smusic,zmusic,lmusic"]
   rhino: ["run.tscn -- --only=rhino (15, 20 s; 1.98.0)", 'fight 3', 'fight 7', 'fight 8', "소리를 바꾸면 node godot/tests/web_sound.js", "모양·피부를 바꾸면 tools/rhino/build.sh (주인의 사진 다섯 장 필요)"]
   zebra: ["run.tscn -- --only=zebra (13, 20 s; 1.99.0)", 'fight 3', 'fight 7', 'fight 8', "타는 모습이면 fight 'view3 places'", "소리를 바꾸면 node godot/tests/web_sound.js", "모양·줄무늬를 바꾸면 tools/zebra/build.sh (주인의 영상 둘 필요)"]
-  pc: ["run.tscn -- --only=pc,ladder (37+4, 1 min; 1.105.0; 설치 파일의 낮음·PC 설정·미리 그려 두기)", "aim.tscn -- --only=pc 를 opengl3 와 vulkan 둘 다로 (4 / 3, 2~3 min; aim 을 통째로 돌릴 때는 안 나옴)", "얼마나 무거운지: bench.tscn (README '얼마나 무거운지 재기')"]
+  pc: ["run.tscn -- --only=pc,ladder (37+4, 1 min; 1.105.0; 설치 파일의 낮음·PC 설정·미리 그려 두기)", "aim.tscn -- --only=pc 를 opengl3 와 vulkan 둘 다로 (5 / 4, 2~3 min; aim 을 통째로 돌릴 때는 안 나옴)", "얼마나 무거운지: bench.tscn (README '얼마나 무거운지 재기')"]
+  finest: ["run.tscn -- --only=finest (7, 30 s; 1.106.0; 설치판의 최고: 다른 단계·자동·웹에서는 모든 값이 제자리인지, 풀이 나지 않는 곳, 등불의 그림자, 총알 자국, 스테이지 6 의 불, 멀리 있는 장난감의 키·맞는 자리·총구가 그려진 자세의 것인지)", "aim.tscn -- --only=finest 를 vulkan 으로만 (3; 풀이 고리와 물건을 가리지 않는지, 바닥에 비치는지, 그림자)", "스테이지 5 의 방의 재질이면 aim.tscn -- --only=fplus --room=… (눈부심)"]
+  arms: ["run.tscn -- --only=arms,view3,packs (4; 1.106.0; 1인칭의 두 팔)", 'fight "view3 hands"', "총의 모양·손의 자리를 바꾸면 tools/arms/build.sh"]
+  shut: ["run.tscn -- --only=shut (1, 15 s; 1.106.0; 엔진이 셰이더를 만드는 중에 꺼도 끝나는지; tests/close.tscn 을 따로 켬)"]
+  edge: ["run.tscn -- --only=edge (2, 몇 초; 1.106.0; hud.gd 의 큰 글의 어두운 테두리, 빛을 더하는 셰이더마다 fog_disabled)"]
+  starting: ["run.tscn -- --only=starting (2, 몇 초; 1.106.0; 시작 그림 boot.png, 작전 판의 '처음 한 번만 그림을 준비합니다')", "시작 그림은 python3 tools/make_boot.py"]
   tame: ["run.tscn -- --only=tame (5, 15 s; 1.104.0, 1.104.1; 길들인 동물의 초록 테두리, 기린·코끼리의 다리가 몸에 이어지는지)", "aim.tscn -- --only=tame 을 opengl3 와 vulkan 둘 다로 (2, 52 s 와 107 s)", 'fight 3', 'fight 7', 'fight 8', "타는 것을 바꾸면 fight 'view3 places'", "탈 수 있는 동물의 몸 (메시의 body 표시, 안장 ZebraTack), 카메라의 층, Gfx.PRIO_* 를 바꿀 때도"]
   blood: ["run.tscn -- --only=blood (9, 20 s; 1.99.0)", 'fight 3', 'fight 7', 'fight 8']
   sky: ["run.tscn -- --only=sky (3, 15 s; 1.98.0, 1.99.1)", "aim.tscn -- --only=sky 를 opengl3 와 vulkan 둘 다로 (1, 2~3 min; 1.99.1)", "안개·그늘·반투명한 것의 셰이더 (gfx.gd FOG_SHADER·SHOWN_GLSL·SKY_BACK, aoview.gd) 나 World.FAR 를 바꿀 때도", "Forward+ 의 연기만: aim.tscn -- --only=fplus --room=smoke"]
@@ -314,7 +320,7 @@ by_area:
   march_music: "검사는 run.gd _music() (6403줄부터, Main.music_for 와 Music 상태) — 전용 --only 묶음 없음 → run.tscn 전체 (3 min) 또는 _only 에 묶음을 새로; node godot/tests/web_sound.js 도"
   screen_text: "run.tscn -- --only=font; 스테이지 5 손글씨 글꼴에 없는 글자면 tools/make_toy_font.py"
   always: "build/linux/Yarr07.x86_64 --headless -- --smoke → 'smoke: ok' (스테이지마다 2초씩; 내놓는 판을 export 한 뒤)"
-only_groups: [accounts, font, ladder, toyroom, skill, toyorder, noshop, steady, pal, coin, coinshop, coinlog, records, roomlook, ultra, zombie, replay, steps, kitchen, kfoes, bath, living, lscreens, lmusic, lfoes, zmusic, smusic, view3, rhino, sky, zebra, lion, blood, drone, elder, release, law, queen, saucer, vulcan, an2, saetbyol, saber, headpop, rampart, colossus, packs, giant, torn, closing, tame, pc]   # noshop 은 1.93.0 부터 최종 시험에만: final.tscn -- --only=noshop; records 와 view3 는 run·touch·aim 에 (1.93.0, 1.95.0); sky 와 drone 은 run 과 aim 에 (1.99.1, 1.100.0; aim 의 것은 opengl3 와 vulkan 둘 다로); tame 과 pc 도 run 과 aim 에 (1.104.0, 1.105.0; aim 의 pc 는 --only=pc 라고 할 때만)
+only_groups: [accounts, font, ladder, toyroom, skill, toyorder, noshop, steady, pal, coin, coinshop, coinlog, records, roomlook, ultra, zombie, replay, steps, kitchen, kfoes, bath, living, lscreens, lmusic, lfoes, zmusic, smusic, view3, rhino, sky, zebra, lion, blood, drone, elder, release, law, queen, saucer, vulcan, an2, saetbyol, saber, headpop, rampart, colossus, packs, giant, torn, closing, tame, pc, arms, finest, shut, edge, starting]   # noshop 은 1.93.0 부터 최종 시험에만: final.tscn -- --only=noshop; records 와 view3 는 run·touch·aim 에 (1.93.0, 1.95.0); sky 와 drone 은 run 과 aim 에 (1.99.1, 1.100.0; aim 의 것은 opengl3 와 vulkan 둘 다로); tame 과 pc 도 run 과 aim 에 (1.104.0, 1.105.0; aim 의 pc 는 --only=pc 라고 할 때만); finest 도 run 과 aim 에 (1.106.0; aim 의 것은 vulkan 으로 --only=finest 라고 할 때만)
 glare_one_room: "aim.tscn -- --only=toy|fplus --room=kitchen|bath|living (1.97.0; fplus 는 방마다 2분쯤, 셋 모두면 10분 넘게); 연기만은 fplus --room=smoke (1.99.1)"
 glare_rule: "거의 흰 픽셀 (밝기 > 0.92) 화면 3% 미만, 두 렌더러 모두; 평균 밝기 하한 MEAN_*; 칠·플라스틱은 *Art.WHITE_CAP / RoomKit.cap"
 times_min: {run_full: 6, final: 4, aim_full: 13, touch_full: 7, web_sound: 6, living_bots: 7}   # 1.100.0 에 다른 시험과 나란히 돌려 잰 것 (final 은 1.90.0)
@@ -331,6 +337,7 @@ releases:   # 1.100.1 부터 (주인의 말 C-14 '릴리스로 옮기기', C-15 
   how: "main 에 새 version/name 이 올라오면 .github/workflows/release.yml → tools/release/release.sh new·engine·build·check·publish; 시험한 파일(tools/release/sha256.txt)과 바이트까지 같을 때만 냄"
   same_bytes: "music/*.import 61개를 저장소에 (그 안의 uid 는 처음 들여온 때의 내용으로 정해지고 곡을 다시 만들어도 그대로라 폴더마다 다름); main.tscn 의 노드에 unique_id (없으면 내보낼 때마다 난수); SOURCE_DATE_EPOCH = notes.md 첫 줄의 날짜; tools/windows_icon.ico. 새 곡은 .import 도 커밋. 1.101.0 부터 fonts/*.import 8개도 저장소에 (글자를 더한 글꼴은 여기서는 옛 uid, 새 폴더에서는 새 uid 라 1.101.0 의 첫 실행이 멈췄음), 나머지 .import 와 godot/.godot 은 build_godot.sh 가 지우고 새로 들여옴 (그동안 시험을 돌리지 않음)"
   look: "tools/release/release.sh status; 안 나왔으면 gh api repos/wonbin641/legendary-octo-waffle/actions/runs/<id>/jobs 와 그 기록"
+  on_windows: "릴리스 뒤에 같은 workflow 의 두 번째 일 windows 가 GitHub 의 Windows 컴퓨터 (그래픽 카드 없음, WARP) 에서 tools/release/windows.sh 를 부름: 설치 /S, --headless -- --smoke, 세 번 켜기 (탐색기에서 파일을 골라 Enter; 고화질 · 처음 켠 낮음 = 스스로 한 번 다시 켜짐 · 두 번째 낮음), 저마다 Enter 로 스테이지 1 까지 가며 화면마다 몇 초 움직이고 멈췄는지 (moves/a little/still/stuck) 와 맨 앞에 온 때를 적음, 제거; 막지는 않음. 결과는 tools/release/release.sh windows (그림은 일의 기록에 실려 와 build/windows-check 에 풀림; 그래픽 카드가 없어 시간은 앞 버전의 기록과만 견줌; 1.106.0)"
 ```
 
 ## 7 · release (CLAUDE.md '브랜치와 내놓기' 순서)
@@ -354,6 +361,7 @@ git push origin demon-maps:main && git push origin demon-maps   # 50 MB 넘는�
 gh api "repos/wonbin641/legendary-octo-waffle/actions/runs?per_page=1" --jq '.workflow_runs[] | [.head_sha[0:7], .status, .conclusion]'
 curl -sI https://wonbin641.github.io/legendary-octo-waffle/godot-web/index.pck   # content-length == godot-web/index.pck 크기
 tools/release/release.sh status                      # push 하고 4분쯤 뒤: 릴리스가 나왔는지, 시험한 파일과 같은지, 받는 주소가 열리는지
+tools/release/release.sh windows                     # 그 뒤 15분쯤: 진짜 Windows 에서 설치하고 켜 본 결과와 그림
 # 커밋 꼬리줄은 그 세션의 지시대로. 그다음 한국어 보고서 (CLAUDE.md '보고서 형식')
 ```
 
@@ -424,6 +432,14 @@ skills: ["game-detail-bar (SKILL.md 59 KB, 무거움)", "game-asset-pipeline"]
   known_weak: ["모두 사람이 해 보지 않음 (봇과 자동 조작), 소리는 사람 귀로 못 들어 봄", "드워프의 보상이 있으면 스테이지 2 에서 거의 지지 않음 (감염·중독 면역)", "2-2 는 코인 없이 봇 열둘 가운데 둘만 이김", "1-2 의 광선검 열다섯이 한꺼번에 나오면 칼 든 조직원의 1.8~1.9배, 여왕벌은 4 m 앞에서 가장 높은 화질일 때 한 프레임 159 → 484 ms (이 컨테이너; 화질을 낮추면 가벼운 여왕벌이 나옴)", "최종 검사 열 곳 넘게 바뀜: 최종 시험을 권함"]
   owner_decides: "1-2 칼빛 (빨강 한 자루 / 파랑 두 자루 그대로?), 샛별-4 의 날개 길이 28.4 m (그림) 또는 35 m 쯤 (분석), 샛별-9 의 소리, 2-2 보스의 음악, 5-2 거인의 싸움, 오크·악마의 보상"
   next: "사자 (C-19 의 뒷부분) 는 1.103.0 에 함 (아래)"
+- id: pc_high_1_106_0
+  what: "C-23 의 뒷부분 (주인의 말은 아래 pc_low_1_105_0): 설치 파일의 최고를 사양 상관없이 가장 좋은 그림으로 (README 'PC 판의 최고'), 모든 단계의 1인칭 두 팔·총알 자국·스테이지 6 의 불 (README '모든 단계에서 달라진 것'), 끌 때 멈추던 것 (BUGS.md 1.106.0)"
+  state: done
+  code: {all: "finest.gd (Finest.dress: 단계를 정한 뒤와 스테이지를 지은 뒤; polish·room = 비치는 바닥, fade = 등불의 그림자가 옮겨 갈 때)", grass: "lawn.gd (Lawn.Plot: 스테이지가 땅을 지으며 말함; village·safari·elfwood·plain·demonroad.gd)", ao: "aoview.gd set_fine", arms: "armart.gd + tools/arms/ (build.sh 10분쯤; MakeHuman 의 자료 필요, 사진은 쓰지 않음)", holes: "fx.gd decal + tools/make_holes.py", fires: "Village.build_fires 를 demonroad.gd·plain.gd 도 씀 (자기 주사위 R)", quit: "gfx.gd wait_looks, main.gd NOTIFICATION_EXIT_TREE", far_toys: "toyfoes.gd _far_as (멀리 있는 장난감의 키·맞는 자리·총구 = 그려진 자세의 것)", numbers: "hud.gd _t, EDGE_FROM (16 px 이상의 글에 어두운 테두리)", starting: "project.godot boot_splash/*.pc + boot.png (tools/make_boot.py); rehearsal.gd share·LONG → ui.gd making (작전 판의 br_wait)", boxes: "living_fx.gd·kitchen_haze.gd·saetbyolart.gd fog_disabled", third_person_hand: "hero.gd short"}
+  choices: ["최고를 직접 고를 때만 (gfx_mode == high): 자동은 싸우는 중에 오르내려서, 켜질 때마다 엔진이 셰이더를 다시 만들고 바닥이 눈앞에서 바뀜", "풀은 땅의 깊이로 그림: 경고 고리·떨어진 물건을 가리지 않음 (난이도가 단계마다 같게)", "스테이지 1 의 하얀 눈과 가림은 주인의 파일 그대로"]
+  gotchas: ["스테이지를 짓는 코드에서 randf/randi 를 더 쓰면 전체 난수 차례가 밀림 (스테이지 2 의 불: randf() 와 randf_range() 는 뽑는 수가 다름)", "GDScript 의 재질을 polish 에 맡기면 제 값도 기억함: 스테이지 밖에서 그 재질의 값을 바꾸면 되돌릴 때 옛 값이 됨", "MultiMesh 의 vertex() 에서 MODEL_MATRIX 는 이미 하나하나의 자리를 품음", "색 그림을 source_color 로 읽고 Gfx.albedo_of 에 넣으면 하얘짐: 직접 선형으로 바꾸기 (lin)", "엔진의 WorkerThreadPool 은 낮은 순위의 일이 둘 넘게 남은 채 닫으면 끝나지 않음 (tests/close.gd -- bare)", "사방으로 비추는 등 (OmniLight3D) 하나는 그림자 지도에서 이웃한 두 칸을 씀: 사분면을 나누지 않으면 (SUBDIV_1) 말없이 그림자가 없음 (finest.gd _picture 는 SUBDIV_4 = 등 여덟 몫)", "멀리 있는 것으로 바뀌는 거리는 단계마다 다름 (Gfx.seem_far; 28 m 가 낮음 21.5, 최고 56): 멀 때 멈추는 셈이 싸움에 닿으면 단계마다 난이도가 달라짐 (장난감은 고침; 다른 스테이지의 사람·동물·로봇은 멀리서도 같은 자리로 맞음)"]
+  known_weak: ["진짜 그래픽 카드에서는 재지 못함", "Windows 파일은 GitHub 의 Windows 컴퓨터 (그래픽 카드와 소리 없음) 에서만 켜 봄: release.sh windows", "풀·반사는 자동 조작과 그림으로만 봄"]
+  next: "주인이 고르면 배경 모델을 스테이지마다 새로 (스테이지 2 의 고깔 나무 등)"
 - id: pc_low_1_105_0
   what: "C-23 의 앞부분 (주인의 말 \"이제 마이작판은 아에 만들지도 말고 사실 최종은 스팀에 올릴거라 pc다운로드 판이 아닌 웹버전은 삭제될거야. 그러니까 pc다운로드 판에 많은 노력을 기울여. 최고그래픽은 화질과 그래픽을 사양상관없이 최고로 하는것에 신경쓰고 낮은 그래픽은 최적화에 신경을 많이써. 렉이 안걸리고 낮은 사양에서도 원활하게 돌아가도록\"): 마이작 묶음을 그만두고, 설치 파일의 낮음을 가볍게, PC 설정 셋 (README 'PC 판의 낮음과 PC 설정')"
   state: done
@@ -431,7 +447,7 @@ skills: ["game-detail-bar (SKILL.md 59 KB, 무거움)", "game-asset-pipeline"]
   gotchas: ["renderer.cfg 가 저장 폴더 (~/.local/share/godot/app_userdata/Yarr! 07) 에 남으면 그 컴퓨터의 모든 실행이 OpenGL 이 됨: 시험은 Renderer.path 를 바꾸고 pretend = true", "--rendering-method gl_compatibility 와 --headless 를 함께 주면 가벼운 쪽의 모습으로 돌아감 (화면 없이)", "무슨 일이 생겨야 나오는 재질을 새로 만들면 first() 에 넣기: 빠진 것은 bench.tscn 의 --first --arms, 스테이지의 끝은 --ends", "Forward+ 는 MSAA 그림의 깊이를 평균 내어 내줌 (yard_edges)", "extra_cull_margin 은 노드의 크기를 곱한 뒤에 셈: 아주 작게 그린 것은 custom_aabb 로", "SubViewport 의 등 그림자 (positional_shadow_atlas_size) 는 기본이 0"]
   known_weak: ["진짜 그래픽 카드에서는 재지 못함 (이 컨테이너에는 없음; F3 의 다섯째 줄이 카드가 일한 시간)", "낮음으로 처음 켤 때 게임이 스스로 한 번 다시 켜짐 (창이 닫혔다 열림)", "설치한 뒤 스테이지마다 처음 한 번은 작전 판이 잠깐 끊김 (셰이더를 만드는 동안)"]
   steam: "Valve 의 안내로는 스팀판의 게임 안 결제는 스팀 지갑 (마이크로트랜잭션 API) 으로만: 지금의 토스페이먼츠 코인 상점은 스팀판에 그대로 쓸 수 없음 (12월 24일에 봄; 주인이 계약하기 전에 알려야 함)"
-  next: "1.106.0 = 최고 (손에 든 총의 상자 모양 팔·손부터, 그다음 반사·등 그림자·부드러운 그림자)"
+  next: "최고는 1.106.0 에 함 (위의 pc_high_1_106_0)"
   left_out: "아래 tame_line_1_104_0 의 left_out (여섯 브랜치는 합치지 않음)"
 - id: tame_line_1_104_0
   what: "C-22 (주인의 말 \"길들여진 동물은 초록색 테두리로 알아볼수있게 표시해줘.\") 로 한 일: 스테이지 3·3-1·3-2 에서 한 번 탄 동물 (얼룩말·기린·코끼리) 둘레에 초록 선 (README '길들인 동물의 초록 테두리')"

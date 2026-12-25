@@ -137,7 +137,7 @@ func _ready() -> void:
 	await _tap((tbs[1] as Rect2).get_center()); await _frames(3)
 	var t_hard: bool = ui.cur == "menu" and Store.mode() == "hard" and not main.guns.auto_fire and not main.guns.corpse_shot
 	main._back(); await _frames(); var t_back: bool = ui.cur == "title" and main.state == "menu"
-	check("the 초기화면 on the phone (1.68.0): the game opens on it, its three boxes on the screen, apart and big enough for a finger; a tap on 이지모드 goes into the 메인메뉴 with auto-fire and the corpse shot on, on 하드모드 with both off; the top line's chip and the back button go back to it",
+	final_check("the 초기화면 on the phone (1.68.0): the game opens on it, its three boxes on the screen, apart and big enough for a finger; a tap on 이지모드 goes into the 메인메뉴 with auto-fire and the corpse shot on, on 하드모드 with both off; the top line's chip and the back button go back to it",
 		t_open and t_issues.is_empty() and tbs.all(func(r): return (r as Rect2).size.x >= 300.0 and (r as Rect2).size.y >= 60.0) and t_easy and t_chip and t_hard and t_back, [t_open, t_issues, tbs, t_easy, t_chip, t_hard, t_back])
 	# (on in 이지모드, as the phone app has always played: the finger pressed on its box and moved a little before it is lifted.
 	# The words a mouse over the box brings, 1.69.0, do not come with a finger, which Godot passes on as a mouse's too)

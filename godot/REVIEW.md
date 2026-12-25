@@ -71,8 +71,9 @@
 15. **화면: 메뉴와 HUD**: `ui.gd`(초기화면·메인메뉴·상점·편성·도감·설정·브리핑·결과, 오류 카드·작전 포기 확인), `titleart.gd`(초기화면의 컨테이너 강판·표지판·꼬리표 그림과 셰이더, 1.75.0), `hud.gd`, `tele.gd`(위험 알림의 색과 고리, 1.74.0), `tacmap.gd`(작전 지도), `codex.gd`(도감 자료)
 16. **그래픽**: `gfx.gd`(메시·재질 도우미, 톤 매핑, 안개와 하늘의 셰이더: 하늘은 깊이로 알아봄, 1.99.1), `grade.gd`(마무리 효과), `moonshadow.gd`(달빛 그림자), `aoview.gd`(AO),
     `renderer.gd`(낮음은 OpenGL로, 나머지는 Forward+로 켜기; 안 되면 스스로 돌아옴)·`rehearsal.gd`(처음 보이는 것을 작전 판 뒤에서 미리 그려 셰이더를 만들어 두기; 둘 다 1.105.0, 설치 파일로 하는 게임만),
+    `finest.gd`(설정에서 최고를 직접 고른 설치판에만 더하는 것: 비치는 바닥, 등불의 그림자, 먼 달·해 그림자, 고운 가림; 끄면 모든 값이 제자리로)·`lawn.gd`(그때 땅에 나는 짧은 풀: 그래픽 카드가 카메라 둘레에 되풀이해 놓고, 뒤에 있는 땅의 깊이로 그려서 아무것도 가리지 않음; 둘 다 1.106.0),
     `fx.gd`(효과와 입자), `fxlayer.gd`(장난감 방의 효과를 셰이더가 움직이는 층), `artkit.gd`·`meshkit.gd`(모양을 한 메시로 모으는 도구)
-17. **손에 든 총 모델: 스테이지 1~4**: `gunmodels.gd`, `pistolart.gd`, `sgart.gd`, `m4art.gd`, `smgart.gd`, `sniperart.gd`, `glart.gd`, `lmgart.gd`, `rocketart.gd`,
+17. **손에 든 총 모델: 스테이지 1~4**: `gunmodels.gd`, `pistolart.gd`, `sgart.gd`, `m4art.gd`, `smgart.gd`, `sniperart.gd`, `glart.gd`, `lmgart.gd`, `rocketart.gd`, `armart.gd`(그 총들을 쥔 1인칭의 두 팔: 장갑과 소매, 1.106.0; 메시와 그림은 `art/arms/`, 만드는 도구는 `tools/arms/`),
     `gunsmoke.gd`(총 둘레의 연기), `muzzleflash.gd`(총구 불꽃)
 18. **3인칭과 주인공**(1.95.0): `view3.gd`(등 뒤의 카메라, 조준선 아래로 눈을 돌리기, 무기를 주인공의 손에), `hero.gd`(몸짓: 발·손·쓰러지기를 계산으로), `heroart.gd`(남자와 여자 모델; 주인의 사진이 올 때까지의 임시 모델), `herostage.gd`(메인메뉴의 주인공 화면에 서는 그림)
 19. **시험**: `tests/run.gd`(자동 시험), `tests/final/final.gd`(최종 시험: 50번 넘게 돌고 한 번도 실패하지 않은 검사, 1.74.0 뒤)와 `tests/final/final_aim.gd`(조준 시험의 최종 시험)·`tests/final/final_touch.gd`(터치 시험의 것, 1.90.0)·`tests/final/final_fight.gd`(자동 플레이의 것, 1.101.0), `tests/ledger.gd`·`tests/ledger.js`와 `tools/final_tests.py`(검사마다 돈 횟수와 실패를 `tests/final/ledger.json`에 적는 기록 장치와, 그것으로 최종 시험에 옮기고 되돌리는 도구), `tests/watch.gd`(엔진의 기록을 듣고, 검사가 알리지 않은 스크립트·엔진 오류나 검사를 하나도 알리지 않은 실행을 실패로 함, 1.76.1), `tests/fight.gd`(스테이지마다 봇이 싸우는 자동 플레이), `tests/touch.gd`(휴대폰 크기 창의 손가락), `tests/aim.gd`(정조준),
@@ -132,6 +133,10 @@
   손, 입, 날기). 때리는 순간은 모두 `ColossusRig.HITS`의 초이고, 어디까지 닿는지는 `Colossus`의 상수입니다(도감과 도움말의 숫자도 그 상수에서 나옴). 울부짖음은
   `in_the_open`(머리와 무릎이 둘 다 거인의 입에서 보임)일 때만 다칩니다. 벽을 옮기거나 더하면 숨을 곳을 시험이 다시 잽니다(`--only=colossus`의 도시 검사). 거인의 메시는
   `Gfx.LAMPLESS` 층에만 있습니다: 등불의 빛을 받지 않고(가까운 불 셋을 `Ruins._light_him`이 셰이더에 줌), 등불의 `light_cull_mask`와 `aoview.gd`의 `SOLID`가 그 층을 압니다. 그 층의 것은 `MoonShadow.caster`가 그림자 드리우는 층에 붙이지 않습니다(붙었다 떨어지면 엔진이 등불을 떼어 주지 않음; 1.105.0).
+- 설치판의 최고(1.106.0, 주인이 정함: "최고그래픽은 화질과 그래픽을 사양상관없이 최고로"): `Finest.dress`가 단계를 정한 뒤와 스테이지를 지은 뒤에 불려, 최고를 직접 골랐을 때만(자동의 맨 위에는 아님)
+  비치는 바닥, 등불의 그림자, 먼 그림자, 풀, 고운 가림을 켜고, 아니면 모두 제 값으로 되돌립니다. 바닥의 재질은 스테이지를 지으면서 `Finest.polish`에 맡깁니다(최고의 값과 원래 값을 함께 기억).
+  풀(`Lawn`)은 땅의 깊이로 그려지므로 경고 고리나 물건을 가리지 않습니다. 총알 자국의 수(`Finest.HOLES`)도 여기 있습니다.
+- 게임을 끌 때(1.106.0): Godot 4.7의 `WorkerThreadPool`은 낮은 순위의 일(뒤에서 만드는 셰이더)이 둘 넘게 줄에 남은 채 닫으면 끝나지 않습니다. `main`이 나무에서 빠질 때 `Gfx.wait_looks`가 줄이 빌 때까지 기다립니다.
 - 음악의 층이 함께 시작하기(1.96.0): 한 벌은 `Music._begin`이 소리 섞개를 붙잡고(`AudioServer.lock`) 모두 튼 뒤에 놓습니다. 새 세트를 만들면 층을 하나씩 `play`하지 말고
   이것을 씁니다. 웹판은 `Snd.music_together`(한 순간), `Snd.music_moment`(정한 순간)를 쓰고, 다른 스테이지의 준비된 음악은 `_let_go`가 놓아줍니다.
 - 3인칭(1.95.0, 주인이 정함): 카메라가 둘입니다. `main.cam`은 내 눈이고 싸움(총알, 적이 보는 것, 소리의 귀)은 모두 이것으로 합니다. `main.vcam`은 그림을 그리는
@@ -142,7 +147,7 @@
   최종 시험(`tests/final/`, 1.74.0 뒤)은 주인이 "최종 테스트 돌려"라고 할 때와 가운데 숫자가 30의 배수인 버전의 대규모 시험에서 돌립니다. 50번 넘게 돌고 한 번도 실패하지 않은 검사는 그때마다
   최종 시험으로 옮깁니다(앞으로도 계속 적용하는 규칙; 모든 시험이 `tests/final/ledger.json`에 횟수를 적고, `python3 tools/final_tests.py move`·`back`). `run.gd`·`aim.gd`·`touch.gd`(1.90.0)·`fight.gd`(1.101.0)의 `final_check(...)`와 `run.gd`의 `if final_mode:` 아래는
   최종 시험의 것입니다: 평소 시험은 그 검사를 알리지 않고 그 준비를 건너뛰며, 최종 시험은 `_ready`를 그대로 다 돌립니다(`tests/final/README.md`).
-  묶음만 돌리는 선택지는 `run.tscn -- --only=accounts`(그 밖에 `font`, `ladder`, `toyroom`, `skill`, `toyorder`, `noshop`, `steady`, `pal`, `coin`, `coinshop`, `coinlog`, `records`(1.93.0), `roomlook`, `ultra`, `zombie`, `headpop`·`rampart`·`colossus`(1.102.0), `replay`, `steps`, `kitchen`·`kfoes`(주방의 적 열 종, 1.101.0), `bath`, `living`·`lscreens`·`lmusic`·`lfoes`, `zmusic`(1.94.0), `smusic`(1.96.0), `view3`(1.95.0), `rhino`·`sky`(1.98.0), `zebra`·`blood`(1.99.0), `drone`·`elder`(1.100.0), `release`(1.100.1), `law`(스테이지 6의 법칙과 엘프의 두 보상, 1.101.0)), `aim.tscn`·`touch.tscn`의 `-- --only=title`(1.74.0의 것은 `--only=skill`; `aim.tscn`의 `--only=sky`는 넓은 지도에서 본 하늘이고 두 렌더러 모두로 돌림, 1.99.1), `fight.tscn`의 `-- --one=...`입니다.
+  묶음만 돌리는 선택지는 `run.tscn -- --only=accounts`(그 밖에 `font`, `ladder`, `toyroom`, `skill`, `toyorder`, `noshop`, `steady`, `pal`, `coin`, `coinshop`, `coinlog`, `records`(1.93.0), `roomlook`, `ultra`, `zombie`, `headpop`·`rampart`·`colossus`(1.102.0), `replay`, `steps`, `kitchen`·`kfoes`(주방의 적 열 종, 1.101.0), `bath`, `living`·`lscreens`·`lmusic`·`lfoes`, `zmusic`(1.94.0), `smusic`(1.96.0), `view3`(1.95.0), `rhino`·`sky`(1.98.0), `zebra`·`blood`(1.99.0), `drone`·`elder`(1.100.0), `release`(1.100.1), `law`(스테이지 6의 법칙과 엘프의 두 보상, 1.101.0), `pc`(설치판의 낮음, 1.105.0), `arms`(1인칭의 두 팔)·`finest`(설치판의 최고)·`shut`(게임을 끌 때)·`edge`(싸우는 화면의 큰 글과 빛을 더하는 셰이더)·`starting`(켜지는 동안과 처음 가는 스테이지; 다섯 다 1.106.0)), `aim.tscn`·`touch.tscn`의 `-- --only=title`(1.74.0의 것은 `--only=skill`; `aim.tscn`의 `--only=sky`는 넓은 지도에서 본 하늘이고 두 렌더러 모두로 돌림, 1.99.1), `fight.tscn`의 `-- --one=...`입니다.
 - 1.74.0(스킬 `game-detail-bar` 적용): 설정은 저장과 따로 두고 읽을 때 `Store.fix_settings`가 종류와 범위를 확인합니다. 저장은 옆 파일에 쓰고 옮기며(`Store._put`), 바꾸기 전 것을 `save.bak`로 남기고, 못 읽으면 `Store.load_save`가 백업을 읽습니다. 스크립트 오류는 `ErrorWatch`(엔진의 기록을 지켜보는 Logger)가 잡아 `main`이 게임을 멈추고 오류 카드(`Ui.show_error`)를 띄웁니다. 화면 흔들림·시선 밀림·줌 펀치는 `Player`(`shake_k`, `hit_kick`, `punch`; 흔들림과 밀림은 한 단계가 끝난 뒤 그림에만 얹는 `feel_view`), 위험 알림은 `Tele`와 `Hud._dangers`·`Hud._noticed`입니다.
 - 단위는 미터와 초, y가 위입니다. 스테이지는 안쪽 번호(1, 6 = 1-1, 5 = 1-2, 2, 21 = 2-1·22 = 2-2(1.102.0), 3, 7 = 3-1, 8 = 3-2, 4 = 4-1, 14 = 4-2, 15 = 4-3,
   9 = 5, 17 = 5-1, 19 = 5-2, 20 = 5-3(1.92.0부터; 18은 지운 마당), 10 = 6-1, 11 = 6-2, 12 = 6-3(아직 없음), 13 = 6-A, 16 = 6-B)로 다루고 화면에는 `Store.STAGE_TAG`로 나옵니다.
