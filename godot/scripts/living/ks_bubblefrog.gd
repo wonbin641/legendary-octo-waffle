@@ -412,6 +412,7 @@ static func struck(_b: ToyBreak, e: Enemies.Foe, at: Vector3, _dir: Vector3, _we
 	if str((e.k.get("hit", {}) as Dictionary).get("id", "")) == "sac": LivingFx.sfx_near("toy_frog_tongue", at, 0.5, 0.05, 1.3)
 
 ## the materials and meshes made ahead (behind the loading card): its giant bubble's, the films', its sac's
+static func looks() -> Array: return [LivingFx.film_inside()]   # (the bubble round you, seen from in it)
 static func extras() -> void:
 	KeepsakeArt.mesh("frog_giant", _giant_mesh, 0); LivingFx.film_mat(); LivingFx.film_inside(); _sac_mat()
 

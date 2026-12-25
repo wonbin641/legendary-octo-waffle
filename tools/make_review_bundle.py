@@ -19,8 +19,8 @@ CAP = 480_000   # bytes in one part file at most: about 133k tokens by the estim
 # each part: its file name after partNN_, its title after "N · ", what it holds (for the reviewer), its files. The numbers come from the order
 PARTS = [
     ('platform_build_save_audio', '플랫폼·빌드·저장·소리',
-     '세 버전(웹·다운로드·앱)이 갈리는 곳: 프로젝트와 내보내기 설정, 빌드 스크립트 넷과 마이작 페이지의 틀(myzak.html), 새 버전마다 GitHub의 컴퓨터가 설치 파일과 마이작 ZIP을 만들어 릴리스에 올리는 스크립트와 그 자동 작업(release.sh, release.yml; 1.100.1. 어디서 만들어도 바이트까지 같은 묶음이 되게 다듬는 pack.py; 1.102.0). 그리고 설정·저장(Store), 계정(Cloud와 server/의 계정 서버; 1.86.0부터 코인 상점 server/src/shop.js: 토스페이먼츠 결제와 산 코인), 저장 코드, 상점 규칙, 총 수치, 효과음(Snd, 웹판의 WEB_MIX 포함)과 배경 음악(Music: 스테이지 1의 테마곡, 스테이지 5의 행진곡, 종족 전투와 6-2의 음악).',
-     ['godot/project.godot', 'godot/export_presets.cfg', 'godot/main.tscn', 'tools/build_godot.sh', 'tools/pack_res.sh', 'tools/pack_res.gd', 'tools/myzak.html', 'tools/build_windows.sh', 'tools/windows_installer.nsi',
+     '세 버전(웹·다운로드·앱)이 갈리는 곳: 프로젝트와 내보내기 설정, 빌드 스크립트 넷, 새 버전마다 GitHub의 컴퓨터가 설치 파일을 만들어 릴리스에 올리는 스크립트와 그 자동 작업(release.sh, release.yml; 1.100.1. 어디서 만들어도 바이트까지 같은 묶음이 되게 다듬는 pack.py; 1.102.0). 그리고 설정·저장(Store), 계정(Cloud와 server/의 계정 서버; 1.86.0부터 코인 상점 server/src/shop.js: 토스페이먼츠 결제와 산 코인), 저장 코드, 상점 규칙, 총 수치, 효과음(Snd, 웹판의 WEB_MIX 포함)과 배경 음악(Music: 스테이지 1의 테마곡, 스테이지 5의 행진곡, 종족 전투와 6-2의 음악).',
+     ['godot/project.godot', 'godot/export_presets.cfg', 'godot/main.tscn', 'tools/build_godot.sh', 'tools/pack_res.sh', 'tools/pack_res.gd', 'tools/build_windows.sh', 'tools/windows_installer.nsi',
       'tools/build_android.sh', 'tools/release/release.sh', 'tools/release/pack.py', '.github/workflows/release.yml', 'server/src/index.js', 'server/src/shop.js', 'server/schema.sql', 'server/wrangler.toml', S + 'store.gd', S + 'cloud.gd', S + 'savecode.gd', S + 'meta.gd', S + 'weapons.gd', S + 'custom.gd', S + 'snd.gd', S + 'music.gd']),
     ('loop_combat', '게임 루프와 전투',
      '화면 상태·입력·터치·프레임(main.gd, 앱판의 뒤로 버튼과 안전 영역 포함), 게임패드(pad.gd), 스테이지 진행과 처치·돈·결과(game.gd), 플레이어, 총, 날아가는 것, 전리품, 충돌과 길 찾기, 3D 뷰포트, 보스 상자에서 나온 새 총과 6-A의 전리품을 크게 보여 주는 카드(reward.gd), 스크립트 오류를 지켜보는 errorwatch.gd(1.74.0).',
