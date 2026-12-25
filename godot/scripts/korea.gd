@@ -81,6 +81,8 @@ static var RIVER := PackedByteArray()   # 1: a river's water
 static var FENCE := PackedByteArray()   # 1: the line's own cells
 static var roads: AStarGrid2D = null   # how an army gets about: cells 2 m square (ROAD)
 const ROAD := 2.0
+static var lanes: AStarGrid2D = null   # how a ship does: cells 4 m square, all of one sea (LANE)
+const LANE := 4.0
 
 var world: World; var G: Node3D
 var R: World.Rng
@@ -212,7 +214,7 @@ static func survey() -> void:
 		if j > 0 and no[c - NX] == 0 and fence[c - NX] == 0: no[c - NX] = 1; todo.push_back(c - NX)
 		if j < NZ - 1 and no[c + NX] == 0 and fence[c + NX] == 0: no[c + NX] = 1; todo.push_back(c + NX)
 	LEVEL = lv; NORTH_OF = no; RIVER = river; FENCE = fence; AWAY = away
-	_roads()
+	_roads(); _lanes()
 
 ## the way Pyongyang's parade goes round, over and over: down the avenue before the flag, about the great hotel (WarWin); a place every 0.1 m
 const PARADE := [Vector2(-91.4, -152.0), Vector2(-91.4, -140.2), Vector2(-99.5, -140.2), Vector2(-99.5, -152.0)]
@@ -247,6 +249,97 @@ static func _roads() -> void:
 				up += LEVEL[c]
 			if out: roads.set_point_solid(Vector2i(i, j))
 			else: roads.set_point_weight_scale(Vector2i(i, j), 1.0 + up * 0.07 + wet * 0.6)
+## where a ship can go: the open sea, a metre and more off the land, every part of it to be reached from every other; slower close in
+static func _lanes() -> void:
+	const W := int(NX / LANE); const H := int(NZ / LANE); lanes = AStarGrid2D.new(); lanes.region = Rect2i(0, 0, W, H); lanes.cell_size = Vector2.ONE; lanes.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES; lanes.update()
+	var open := PackedByteArray(); open.resize(W * H); var bridge := at(129.32, 35.02)
+	for j in H:
+		for i in W:
+			var dry := 0; var by := 0
+			for b in range(j * 4 - 5, j * 4 + 9):
+				for a in range(i * 4 - 5, i * 4 + 9):
+					if a < 0 or b < 0 or a >= NX or b >= NZ: continue
+					var c := b * NX + a; if LEVEL[c] == 0 and RIVER[c] == 0: continue
+					by += 1; if a >= i * 4 - 1 and a <= i * 4 + 4 and b >= j * 4 - 1 and b <= j * 4 + 4: dry += 1
+			var m := Vector2(X0 + (i + 0.5) * LANE, Z0 + (j + 0.5) * LANE); if absf(m.x - bridge.x) < 11.0 and absf(m.y - bridge.y) < 4.0: dry = 1   # (nor under the great bridge at Busan)
+			open[j * W + i] = 0 if dry > 0 else 1; lanes.set_point_weight_scale(Vector2i(i, j), 1.0 + minf(2.0, by * 0.06))
+	var todo: Array[int] = [(H - 1) * W]; open[todo[0]] = 2   # (from the map's south-west corner, all that hangs together)
+	while not todo.is_empty():
+		var c: int = todo.pop_back(); var i := c % W; var j := c / W
+		for q: Vector2i in [Vector2i(i - 1, j), Vector2i(i + 1, j), Vector2i(i, j - 1), Vector2i(i, j + 1)]:
+			if q.x >= 0 and q.y >= 0 and q.x < W and q.y < H and open[q.y * W + q.x] == 1: open[q.y * W + q.x] = 2; todo.push_back(q.y * W + q.x)
+	for c in W * H: lanes.set_point_solid(Vector2i(c % W, c / W), open[c] != 2)
+## which piece of land each cell of the roads is of (0: none an army can stand on): of two of one piece, there is a way from the one to the other
+static var _parts := PackedInt32Array()
+static func part(c: Vector2i) -> int:
+	const W := NX / 2; const H := NZ / 2
+	if _parts.is_empty():
+		_parts.resize(W * H); var n := 0
+		for c0 in W * H:
+			if _parts[c0] != 0 or roads.is_point_solid(Vector2i(c0 % W, c0 / W)): continue
+			n += 1; _parts[c0] = n; var todo: Array[int] = [c0]
+			while not todo.is_empty():
+				var a: int = todo.pop_back(); var i := a % W; var j := a / W
+				for q: Vector2i in [Vector2i(i - 1, j), Vector2i(i + 1, j), Vector2i(i, j - 1), Vector2i(i, j + 1)]:
+					if q.x >= 0 and q.y >= 0 and q.x < W and q.y < H and _parts[q.y * W + q.x] == 0 and not roads.is_point_solid(q): _parts[q.y * W + q.x] = n; todo.push_back(q.y * W + q.x)
+	return _parts[c.y * W + c.x] if c.x >= 0 and c.y >= 0 and c.x < W and c.y < H else 0
+## the nearest place to p on the piece of land `n`, within r metres (INF: none)
+static func on_part(p: Vector2, n: int, r := 8.0) -> Vector2:
+	var c := road_cell(p); var best := Vector2.INF; var bd := r; var k := ceili(r / ROAD)
+	for a in range(-k, k + 1):
+		for b in range(-k, k + 1):
+			var q := c + Vector2i(a, b); if part(q) != n: continue
+			var m := Vector2(X0 + (q.x + 0.5) * ROAD, Z0 + (q.y + 0.5) * ROAD); var d := m.distance_to(p); if d < bd: bd = d; best = m
+	return best
+static func lane_cell(p: Vector2) -> Vector2i: return Vector2i(clampi(int((p.x - X0) / LANE), 0, int(NX / LANE) - 1), clampi(int((p.y - Z0) / LANE), 0, int(NZ / LANE) - 1))
+static func lane_mid(c: Vector2i) -> Vector2: return Vector2(X0 + (c.x + 0.5) * LANE, Z0 + (c.y + 0.5) * LANE)
+static func afloat(p: Vector2) -> bool: return inside(p.x, p.y) and not lanes.is_point_solid(lane_cell(p))
+## the nearest open water to p, within r cells of it (INF: none)
+static func water(p: Vector2, r := 12) -> Vector2:
+	var c := lane_cell(p); var best := Vector2.INF; var bd := INF
+	for a in range(-r, r + 1):
+		for b in range(-r, r + 1):
+			var q := c + Vector2i(a, b); if not lanes.is_in_boundsv(q) or lanes.is_point_solid(q): continue
+			var d := lane_mid(q).distance_squared_to(p); if d < bd: bd = d; best = lane_mid(q)
+	return best
+## the way from a to b over the sea; empty: there is none
+static func sea_way(a: Vector2, b: Vector2) -> PackedVector2Array:
+	var o := PackedVector2Array(); var p := water(a); var q := water(b); if not p.is_finite() or not q.is_finite(): return o
+	for c in lanes.get_id_path(lane_cell(p), lane_cell(q)): o.push_back(lane_mid(c))
+	return o
+## where a landing at p comes in: {sea: the open water it starts from, shore: where it touches the land, dir: the way in}; {}: no sea by it. The
+## nearest shore to p with water enough before it to run in over, from which an army gets on to p by land
+static func beach(p: Vector2) -> Dictionary:
+	var l := []; var c := lane_cell(p); const R := 11
+	for a in range(-R, R + 1):
+		for b in range(-R, R + 1):
+			var q := c + Vector2i(a, b); if not lanes.is_in_boundsv(q) or lanes.is_point_solid(q): continue
+			var s := lane_mid(q); var f := (p - s).normalized(); var run := 0.0
+			while run < 26.0 and LEVEL[cell(s.x + f.x * run, s.y + f.y * run)] == 0: run += 0.5
+			var e := s + f * run; if run < 6.0 or run >= 26.0 or run > s.distance_to(p) or e.distance_to(p) > 24.0 or AWAY[cell(e.x, e.y)] != 0: continue
+			l.push_back([e.distance_to(p) + absf(run - 13.0) * 0.8, s, e, f])
+	l.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
+	for q: Array in l.slice(0, 24):
+		var on := open_cell(q[2] + q[3] * 1.5); if on.x < 0: continue
+		var by := Vector2(X0 + (on.x + 0.5) * ROAD, Z0 + (on.y + 0.5) * ROAD); if by.distance_to(q[2]) > 5.0: continue
+		var w := way(by, p); if w.size() < 1 or w[-1].distance_to(p) > 6.0 or w.size() * ROAD > (q[2] as Vector2).distance_to(p) * 2.5 + 16.0: continue
+		return {"sea": q[1], "shore": q[2], "dir": q[3], "part": part(on)}
+	return {}
+
+## what a place is called, for the film's captions (WarSubs): the town, its outskirts or which side of it, a mountain, the line, the sea before a town
+static func place(p: Vector2) -> String:
+	var t: Array = []; var d := INF
+	for q: Array in towns(): var e := at(q[1], q[2]).distance_to(p) - 1.9 * sqrt(float(q[3])); if e < d: d = e; t = q
+	var c := cell(p.x, p.y); var on := inside(p.x, p.y); var small := TINY.has(t[0])
+	if not on or (LEVEL[c] == 0 and RIVER[c] == 0):
+		if d < 20.0: return "%s 앞바다" % t[0]
+		return "남해" if p.y > pz(34.4) and p.x < px(129.2) else ("서해" if p.x < px(127.0) else "동해")
+	if AWAY[c] != 0: return "국경 너머"
+	for q: Array in PEAKS: if at(q[1], q[2]).distance_to(p) < 7.0: return str(q[0]).get_slice(" ", 0)
+	for a in range(-4, 5, 2): for b in range(-4, 5, 2): if FENCE[cell(p.x + a, p.y + b)] != 0 and d > 3.0: return "군사분계선"
+	if d < 2.5: return str(t[0]) if small else "%s 시내" % t[0]
+	if d < 12.0: return "%s 외곽" % t[0]
+	var f := p - at(t[1], t[2]); return "%s %s" % [t[0], ("동쪽" if f.x > 0.0 else "서쪽") if absf(f.x) > absf(f.y) else ("남쪽" if f.y > 0.0 else "북쪽")]
 static func road_cell(p: Vector2) -> Vector2i: return Vector2i(clampi(int((p.x - X0) / ROAD), 0, NX / 2 - 1), clampi(int((p.y - Z0) / ROAD), 0, NZ / 2 - 1))
 ## the nearest cell to p an army can stand on, within a few cells ((-1, -1): none)
 static func open_cell(p: Vector2) -> Vector2i:

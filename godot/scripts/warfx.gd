@@ -86,7 +86,7 @@ func lamp(at: Vector3, reach: float, e: float, secs: float, col := Color(1.0, 0.
 
 func rnd(a: float, b: float) -> float: return rng.randf_range(a, b)
 func ball_dir() -> Vector3: return Vector3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalized()
-const SMOKE := Color(0.10, 0.095, 0.09); const DUST := Color(0.36, 0.31, 0.24); const PALE := Color(0.62, 0.63, 0.64)
+const SMOKE := Color(0.10, 0.095, 0.09); const DUST := Color(0.36, 0.31, 0.24); const PALE := Color(0.62, 0.63, 0.64); const FOAM := Color(0.86, 0.91, 0.93)
 ## a burst, r metres across: fire in the middle, dark smoke over it, dust thrown along the ground, sparks
 func burst(at: Vector3, r: float, light := true) -> void:
 	var n := clampi(int(5 + r * 3.0), 6, 22)
@@ -99,5 +99,10 @@ func burst(at: Vector3, r: float, light := true) -> void:
 func pop(at: Vector3, r: float) -> void:
 	for i in 4: puff(at, ball_dir() * r * 1.6, r * 0.3, r * rnd(0.6, 1.0), rnd(0.5, 1.0), SMOKE * 1.6, 0.9, 0.3, 3.0)
 	for i in 4: streak(at, ball_dir() * rnd(3.0, 6.0), 0.2, 0.03, rnd(0.2, 0.5), Color(1.0, 0.7, 0.3), 6.0)
+## a shell in the sea: a column of white water thrown up, falling back, and the ring it leaves
+func splash(at: Vector3, r: float) -> void:
+	var n := clampi(int(5 + r * 4.0), 6, 16)
+	for i in n: var k := float(i) / n; puff(at, Vector3(rnd(-0.5, 0.5), rnd(4.0, 8.5) * (0.5 + k * 0.6), rnd(-0.5, 0.5)) * sqrt(r), r * 0.10, r * rnd(0.20, 0.36), rnd(0.9, 1.5) + r * 0.12, FOAM * rnd(0.85, 1.05), 0.0, -2.2, 2.6, 0.3)
+	for i in n: var a := rnd(0, TAU); puff(at + Vector3(0, 0.05, 0), Vector3(cos(a), 0.10, sin(a)) * r * rnd(1.2, 2.0), r * 0.08, r * rnd(0.14, 0.24), rnd(0.8, 1.4), FOAM * 0.95, 0.0, -0.1, 2.2, 0.0)
 func dust(at: Vector3, r: float, n := 6) -> void:
 	for i in n: var a := rnd(0, TAU); puff(at + Vector3(cos(a), 0.1, sin(a)) * r * 0.4, Vector3(cos(a) * r, rnd(0.2, 1.0), sin(a) * r) * rnd(0.6, 1.3), r * 0.3, r * rnd(0.6, 1.0), rnd(2.0, 4.0), Color(0.42, 0.39, 0.35) * rnd(0.8, 1.15), 0.0, 0.25, 1.8)

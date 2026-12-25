@@ -34,7 +34,7 @@ var told := 0   # the checks told in this run (ok or FAIL)
 var final_mode := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "closing", "korea"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "closing", "korea", "ksea", "ksky"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -242,6 +242,8 @@ func _only(names: String) -> void:
 			"packs": _packs()   # (what the builds leave out, and the models' files)
 			"giant": await _giant()   # (the giant of lightning and 5-2's film)
 			"korea": await _korea()   # (stage 8: the hundred soldiers)
+			"ksea": await _korea_sea()   # (its ships and landings only)
+			"ksky": await _korea_sky()   # (its weather and captions only)
 			"torn": await _torn_pack()   # (a mode's package torn open on stage 5's briefing)
 	if told == 0 and not final_mode: print("nothing told: the checks of these blocks are all the final test's now (noshop's since 1.93.0): res://tests/final/final.tscn -- --only=" + names)
 	_finish()
@@ -22279,7 +22281,8 @@ func _whose(gm: Game, en: Enemies, w: World) -> Array:
 		a.push_back([e.type, weakref(e)])
 		for r in [e.zb, e.art, e.el, e.mob, e.big]: if r != null: a.push_back([e.type + "'s", weakref(r)])
 	for q in [["horde", en.horde], ["lab", w.lab], ["safari", w.safari], ["wood", w.wood], ["plain", w.plain], ["road", w.road], ["altar", w.altar], ["rampart", w.rampart], ["ruins", w.ruins], ["korea", w.korea], ["battle", gm.rm]]: if q[1] != null: a.push_back([q[0], weakref(q[1])])
-	if w.korea != null: a.append_array([["war", weakref(w.korea.war)], ["war's", weakref(w.korea.war.air)], ["war's", weakref(w.korea.war.town)], ["war's", weakref(w.korea.war.win)]]); for q in w.korea.war.units: a.push_back(["unit", weakref(q)])   # ((다음 버전))
+	if w.korea != null: a.append_array([["war", weakref(w.korea.war)], ["war's", weakref(w.korea.war.air)], ["war's", weakref(w.korea.war.town)], ["war's", weakref(w.korea.war.win)], ["war's", weakref(w.korea.war.sea)]]); for q in w.korea.war.units: a.push_back(["unit", weakref(q)])
+	if w.korea != null: for q in w.korea.war.sea.ships: a.push_back(["ship", weakref(q)])   # ((다음 버전))
 	if gm.rm != null:
 		for q in [gm.rm.mode, gm.rm.kit, gm.rm.ai, gm.rm.look]: a.push_back(["battle's", weakref(q)])
 		for f in gm.rm.all: a.push_back(["fighter", weakref(f)])
@@ -22314,6 +22317,8 @@ func _korea() -> void:
 	await _korea_desk()
 	await _korea_roster()
 	await _korea_book()
+	await _korea_sea()
+	await _korea_sky()
 
 ## stage 8's land ((다음 버전), korea.gd): its lie from Jeju to the Tumen, the ways an army has over it, and the tactical map's names
 func _korea_map() -> void:
@@ -22513,13 +22518,22 @@ func _korea_desk() -> void:
 	check("H clears the picture, the desk and the towns' names gone; again the film's wide frame; again it is all back", names == [true, false, false, true, true] and wide == 2 and D.frame == 0, [names, wide])
 	# ---- the camera by itself: in every way it has, over the ground
 	var low := []; for i in 600: W.step(1.0 / 30.0)
-	for k: String in ["auto", "front", "unit", "plane", "ride", "city"]:
+	for k: String in ["auto", "front", "unit", "plane", "ride", "city", "sea"]:
 		if k == "ride": W.order_missile(0, Korea.at(125.72, 39.06))
 		D.film(k); if D.wc.mode != k: low.push_back([k, D.wc.mode])
 		for i in 240: D.step(1.0 / 30.0); var P := D.wc.p; if not P.is_finite() or P.y < W.ground(P.x, P.z) + 0.05: low.push_back([k, P])
 	check("the camera finds its own pictures: the front, a unit, an aeroplane, a missile, a town and all in turn, never under the ground", low.is_empty(), low.slice(0, 6))
 	# ---- pressed on the map
-	D.tool = "nuke"; D.at_once = true; var b0 := W.bombs; D.wc.set_mode("free"); D.wc.p = Vector3(0, 40, 40); D.wc.yaw = 0.0; D.wc.pitch = -0.9; var at := D._under(D._pic.size * 0.5); var ok := D.strike(at); var sea := D.strike(Vector3.INF); D.at_once = false
+	D.film("free"); D.wc.p = Vector3(0, 40, 40); D.wc.yaw = 0.0; D.wc.pitch = -0.9; D.pick("shell"); var n0 := W.orders.size(); var mid0 := D._pic.size * 0.5
+	for down in [true, false]: var e := InputEventScreenTouch.new(); e.index = 0; e.position = mid0; e.pressed = down; D.input(e)
+	var tapped := W.orders.size() - n0; var look0 := D.wc.yaw
+	for q: Array in [[0, true, mid0], [0, null, mid0 + Vector2(60, 0)], [1, true, mid0 + Vector2(0, 90)]]:
+		if q[1] == null: var e := InputEventScreenDrag.new(); e.index = q[0]; e.position = q[2]; e.relative = Vector2(60, 0); D.input(e)
+		else: var e := InputEventScreenTouch.new(); e.index = q[0]; e.position = q[2]; e.pressed = q[1]; D.input(e)
+	var turned := absf(D.wc.yaw - look0); var from0 := D.wc.p; var pinch := InputEventScreenDrag.new(); pinch.index = 1; pinch.position = mid0 + Vector2(0, 190); pinch.relative = Vector2(0, 100); D.input(pinch); var came := D.wc.p.distance_to(from0)
+	for i in 2: var e := InputEventScreenTouch.new(); e.index = i; e.position = mid0 + Vector2(200, 200); e.pressed = false; D.input(e)
+	check("a finger put down and lifted strikes the place under it, dragged it looks about, and two of them go nearer; lifted, none is left down", tapped == 1 and turned > 0.05 and came > 0.5 and D._down.is_empty() and W.orders.size() == n0 + 1, [tapped, turned, came, D._down, W.orders.size() - n0])
+	W.orders.clear(); D.tool = "nuke"; D.at_once = true; var b0 := W.bombs; D.wc.set_mode("free"); D.wc.p = Vector3(0, 40, 40); D.wc.yaw = 0.0; D.wc.pitch = -0.9; var at := D._under(D._pic.size * 0.5); var ok := D.strike(at); var sea := D.strike(Vector3.INF); D.at_once = false
 	check("the place pressed is the place struck: the bomb set off in the middle of the picture, and nothing at the sky; what was asked is kept to be done again", ok and not sea and W.bombs == b0 + 1 and W.nukes[-1].at.distance_to(at) < 1.0 and W.orders.size() == 1 and W.orders[0].what == "nuke", [ok, sea, at, W.orders])
 	# ---- a way set down
 	var C := D.wc; C.drop_keys(); var pts := [Vector3(0, 30, 60), Vector3(20, 20, 30), Vector3(40, 26, 0)]
@@ -22529,6 +22543,95 @@ func _korea_desk() -> void:
 	check("a way of three points is kept with its war, its number, its time and what was asked, read back the same, goes through each point without a leap, and played ends at its last", got and a.distance_to(pts[0]) < 0.01 and mid.distance_to(pts[1]) < 0.01 and z_.distance_to(pts[2]) < 0.01 and leap < 1.0 and on == "track" and C.mode == "free" and C.p.distance_to(pts[2]) < 0.05 and file.plan == W.plan and int(file.seed) == W.seed_ and float(file.at) > 0.0 and file.orders.size() == 1, [got, a, mid, z_, leap, on, C.mode, C.p, file.keys()])
 	D.leave(); DirAccess.remove_absolute(WarCam.FILE)
 	if kept != "": var f := FileAccess.open(WarCam.FILE, FileAccess.WRITE); f.store_string(kept); f.close()
+	box.free(); u.free(); _beast_free(S); await get_tree().process_frame
+
+## stage 8's navies and landings ((다음 버전), WarSea): the ways over the sea, the ships' own war, and troops put ashore who get to the town
+func _korea_sea() -> void:
+	reset_test_state(); seed(821); var S := _beast_set(); var gm: Game = S.gm; gm.begin(Store.ST_KOREA); var W: War = S.w.korea.war; var Q := W.sea; var bad := []
+	for q: Array in WarSea.FLEET: if Q.many(q[0], q[1]) == 0: bad.push_back(["none", q[0], q[1]])
+	for s in Q.ships: if not Korea.afloat(s.p) or Korea.level(s.p.x, s.p.y) != 0: bad.push_back(["aground", s.kind, s.p])
+	var ends := WarSea.BEATS.values().map(func(l: Array) -> Vector2: return Korea.at(l[0][0], l[0][1])); var ways := 0
+	for p: Vector2 in ends:
+		var l := Korea.sea_way(ends[0], p); if l.size() > 0: ways += 1
+		for c in l: if Korea.level(c.x, c.y) != 0: bad.push_back(["over land", c])
+	check("both sides have their ships at sea, every one of them on open water, and from each station there is a way to any other that crosses no land", bad.is_empty() and ways == ends.size() and Q.ships.size() == 24, [bad.slice(0, 5), ways, Q.ships.size()])
+	var none := Korea.beach(Korea.at(Korea.city("대전")[1], Korea.city("대전")[2])); var got := {}
+	for n: String in WarSea.AIMS + ["부산", "포항", "강릉"]:
+		var c := Korea.city(n); var p := Korea.at(c[1], c[2]); var b := Korea.beach(p); if b.is_empty(): got[n] = "none"; continue
+		var on := Korea.on_part(b.shore, b.part, 6.0); got[n] = Korea.afloat(b.sea) and on.is_finite() and Korea.way(on, p).size() > 0 and (b.shore as Vector2).distance_to(p) < 40.0
+	check("there is a beach by each town a landing may go for, with a way inland to it, and none by a town far from the sea", none.is_empty() and got.values().all(func(q: Variant) -> bool: return q is bool and q), [none, got])
+	# ---- a landing the director asks for
+	W.start("guns", 1); Q = W.sea; var c0 := Korea.city("해주"); var at := Korea.at(c0[1], c0[2]); var n := W.units.size(); var can := W.order({"t": 0.0, "what": "land", "side": 0, "x": at.x, "z": at.y, "kt": 0.0, "air": false, "once": false}); var st := {}; var wet := 0
+	for i in 2700:
+		W.step(1.0 / 30.0); if Q.landings.is_empty(): break
+		var l := Q.landings[0]; st[l.st] = true; for b in l.boats: if b.alive and b.wait <= 0.0 and b.st == "in" and Korea.level(b.p.x, b.p.y) == 0: wet = maxi(wet, l.boats.filter(func(o: WarSea.Boat) -> bool: return o.alive and o.wait <= 0.0).size())
+	var men := W.units.filter(func(u: War.Unit) -> bool: return u.has_meta("sea")); var near_ := men.filter(func(u: War.Unit) -> bool: return u.p.distance_to(at) < 25.0 and Korea.level(u.p.x, u.p.y) + Korea.RIVER[Korea.cell(u.p.x, u.p.y)] > 0).size()
+	check("a landing asked for at 해주 sails, waits off the shore, runs in and goes back out; its squads and tanks are units on the land by the town then", can == 8 and st.keys() == ["sail", "wait", "run", "back"] and wet >= 6 and W.units.size() == n + men.size() and men.size() >= 6 and near_ == men.size(), [can, st.keys(), wet, men.size(), near_])
+	var inland := W.order({"t": W.time, "what": "land", "side": 0, "x": 0.0, "z": 0.0, "kt": 0.0, "air": false, "once": false}); var before := Q.landings.size()
+	check("pressed on a place with no sea by it, none sails", inland == 0 and before == 0, [inland, before])
+	# ---- those sent walk (an elif that went with the wrong if held them where they were)
+	W.start("guns", 2); var u0: War.Unit = null
+	for u in W.units: if u.side == 0 and u.kind == "tank" and Korea.part(Korea.open_cell(u.p)) == Korea.part(Korea.open_cell(W.towns[0].p)) and (u0 == null or u.p.y > u0.p.y): u0 = u
+	var to := u0.p + Vector2(0, 0); var tw: War.Town = null
+	for t in W.towns: if t.main and t.side == 0 and t.p.distance_to(u0.p) > 25.0 and (tw == null or t.p.distance_to(u0.p) < tw.p.distance_to(u0.p)): tw = t
+	u0.to = tw.p; u0.path = PackedVector2Array(); u0.think = 0.0
+	for i in 450: W.step(1.0 / 30.0)
+	check("a unit sent somewhere goes there: nearer by ten metres and more in a quarter of a minute", not u0.alive or u0.p.distance_to(tw.p) < to.distance_to(tw.p) - 10.0, [to.distance_to(tw.p), u0.p.distance_to(tw.p), u0.alive])
+	# ---- a ship hit
+	W.start("guns", 3); Q = W.sea; var s0 := Q.ships.filter(func(s: WarSea.Hull) -> bool: return s.side == 1 and s.kind == "frig")[0] as WarSea.Hull; var hp := s0.hp
+	W.blast(Vector3(s0.p.x, 0.3, s0.p.y), 1.5, 30.0, 0); var less := s0.hp; W.blast(Vector3(s0.p.x + 30.0, 0.3, s0.p.y), 1.5, 30.0, 0); var same := s0.hp; W.blast(Vector3(s0.p.x, 0.3, s0.p.y), 1.5, 30.0, 1); var own := s0.hp; Q.hurt(s0, 999.0); var down := [s0.alive, Q.sunk[1]]; var there := s0 in Q.ships
+	for i in int(WarSea.SINK * 30.0) + 10: W.step(1.0 / 30.0)
+	check("a shell on a ship hurts it, one beside it or its own side's does not; done for, it sinks and is gone", less < hp and same == less and own == less and down == [false, 1] and there and not s0 in Q.ships, [hp, less, same, own, down, there])
+	W.order_nuke_now(Korea.at(129.5, 38.1), 1000.0, true); var lost := 0; for i in 240: W.step(1.0 / 30.0)
+	lost = Q.sunk[0]; check("the great bomb over a fleet sinks ships of it", lost >= 1, Q.sunk)
+	# ---- the counter-attack begins with one
+	var first := {}
+	for k: String in ["north", "south"]:
+		W.start(k, 5); Q = W.sea; var T0 := float(War.PLANS[k].turn); W.time = T0 - WarSea.LEAD - 1.0
+		for i in int((WarSea.LEAD + 25.0) * 15.0): W.step(1.0 / 15.0); if not Q.landings.is_empty() and Q.landings[0].st == "run": break
+		first[k] = [Q.landings.size(), Q.landings[0].st if not Q.landings.is_empty() else "", snappedf(W.time - W.turned, 0.1), Q._went in WarSea.AIMS]
+	check("the fleet is off the shore as the South's counter-attack comes, and the first of the boats run in with it", first.values().all(func(q: Array) -> bool: return q[0] == 1 and q[1] == "run" and q[2] >= 0.0 and q[2] < 20.0 and q[3]), first)
+	var mark := func() -> Array: return [W.sea.sunk.duplicate(), W.sea.ships.map(func(s: WarSea.Hull) -> Array: return [s.id, s.p, s.hp]), W.units.size(), W.lost.duplicate()]
+	var twice := []
+	for j in 2:
+		W.start("doom", 4); for i in 1500: W.step(1.0 / 30.0)
+		twice.push_back(mark.call())
+	check("the same number brings the same war at sea again", twice[0] == twice[1], [twice[0][0], twice[1][0]])
+	_beast_free(S); await get_tree().process_frame
+
+## a film's captions and weather in stage 8 ((다음 버전), WarSubs, WarSky)
+func _korea_sky() -> void:
+	reset_test_state(); seed(822); var S := _beast_set(); var gm: Game = S.gm; gm.begin(Store.ST_KOREA); var W: War = S.w.korea.war; var u := _ui(); u.game = gm; u.guns = S.g; add_child(u); u.size = Vector2(1280, 720)
+	var D := WarUi.new(); D.ui = u; D.m = self; var box := Control.new(); add_child(box); box.add_child(D); box.size = Vector2(1280, 720); D.size = box.size; D.enter(W); D.step(0.0); await get_tree().process_frame
+	var where := {}; for q: Array in [["평양", Vector2.ZERO], ["평양", Vector2(6, 13)], ["서울", Vector2(2, 0)]]: var c := Korea.city(q[0]); where[Korea.place(Korea.at(c[1], c[2]) + q[1])] = true
+	for q: Array in [[124.0, 36.0], [131.0, 37.0], [127.0, 33.9], [126.0, 40.95]]: where[Korea.place(Korea.at(q[0], q[1]))] = true
+	check("a place has a name: a town, its outskirts, each of the three seas", ["평양 시내", "평양 외곽", "서울 시내", "서해", "동해", "남해"].all(func(k: String) -> bool: return where.has(k)), where.keys())
+	check("the days of the war are counted from its first", WarSubs.day_word(0.0) == "개전 1일째" and WarSubs.day_word(WarSubs.DAY * 2.0 + 0.1) == "개전 3일째", [WarSubs.day_word(0.0), WarSubs.day_word(WarSubs.DAY * 2.0 + 0.1)])
+	var c1 := Korea.city("평양"); var p1 := Korea.at(c1[1], c1[2]); var X := D.subs; D.film("free"); D.wc.p = Vector3(p1.x, 9.0, p1.y + 12.0); D.wc.yaw = 0.0; D.wc.pitch = -0.6
+	for i in 60: D.step(1.0 / 30.0)
+	var card := [X.day, X.place, X.card < WarSubs.HOLD]; W.story("시험 문장"); D.step(0.01); var said := [X.line, X.line_t < WarSubs.LINE]; for i in 200: D.step(1.0 / 30.0)
+	check("over Pyongyang the film's card says the day and the place, and a line what has just happened; both go again", card[0] == "개전 1일째" and str(card[1]).begins_with("평양") and card[2] and said == ["시험 문장", true] and X.card > WarSubs.HOLD, [card, said, X.card])
+	# ---- the weather
+	var see := func() -> Array:
+		var o := []; for m: ShaderMaterial in [KoreaArt.ground(), KoreaArt.mat(), KoreaArt._sea, WarTown.mat()]: o.append_array([m.get_shader_parameter("snow"), m.get_shader_parameter("wet")])
+		return o
+	var sky := [see.call()]; D.blow("snow", true); sky.push_back(see.call()); var fog_ := D.sky._fall.visible; D.blow("rain", true); sky.push_back(see.call()); D.blow("snow"); for i in 60: D.step(1.0 / 30.0)
+	var part := D.sky.snow; D.blow("clear"); for i in 400: D.step(1.0 / 30.0)
+	sky.push_back(see.call()); var dry := not D.sky._fall.visible
+	check("snow lies on the land, the trees, the sea's edge and the buildings, rain wets them; it gathers little by little, and clear again it is all gone", sky[0] == [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] and sky[1] == [1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0] and sky[2] == [0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0] and sky[3] == sky[0] and fog_ and dry and part > 0.02 and part < 0.5, [sky, fog_, dry, part])
+	var marks_ := []
+	for k: String in ["clear", "snow", "rain"]:
+		W.start("all", 7); D.blow(k, true); for i in 450: W.step(1.0 / 30.0); D.sky.step(1.0 / 30.0, 1.0 / 30.0)
+		marks_.push_back(_war_mark(W))
+	check("the weather is for the eye alone: the war of a number goes the same in all three", marks_[0] == marks_[1] and marks_[1] == marks_[2], marks_)
+	D.turn_to("scene"); await get_tree().process_frame; var press := func(t: String) -> bool:
+		for b: Button in D._bar.find_children("*", "Button", true, false): if b.text == t: b.pressed.emit(); return true
+		return false
+	D.blow("clear", true); D.step(0.0); var hit := [press.call("날씨 맑음"), D.weather, press.call("날씨 비"), D.weather, press.call("날씨 눈"), D.weather, press.call("자막 켬"), X.on, press.call("자막 끔"), X.on]
+	check("the desk's own buttons go round the weathers and put the captions off and on", hit == [true, "rain", true, "snow", true, "clear", true, false, true, true], hit)
+	D.film("sea"); var low := []; for i in 300: D.step(1.0 / 30.0); if D.wc.p.y < W.ground(D.wc.p.x, D.wc.p.z) + 0.05: low.push_back(D.wc.p)
+	D.press(KEY_7); check("the camera has the sea too, never under it, and 7 takes up the landing", low.is_empty() and D.wc.mode == "sea" and D.wc.S.kind in ["ship", "boat", "stand"] and D.tool == "land", [low.size(), D.wc.mode, D.wc.S.get("kind"), D.tool])
+	D.blow("snow", true); D.leave(); check("the stage left in the snow leaves none of it on what the next one shares", see.call() == sky[0] and D.weather == "clear", see.call())
 	box.free(); u.free(); _beast_free(S); await get_tree().process_frame
 
 ## stage 8's roster ((다음 버전), KoreaUi): where it opens from and goes back to, the names of the two sides and the one story, those whose

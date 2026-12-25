@@ -5,13 +5,13 @@ extends Control
 ##   the top     the two sides' strength, the war's clock, what has just happened
 ##   the bottom  four pages of buttons: 공격 (a barrage, an air raid, a missile, the bomb, an advance, a town brought down: picked here,
 ##               then the place pressed on the map), 카메라 (WarCam's ways, the lens), 경로 (the points of a camera's way), 장면 (which war,
-##               the hour of the day, the colours of who holds what); and the war's speed, always there
+##               the hour of the day, the weather, the captions, the colours of who holds what); and the war's speed, always there
 ##   the frame   H: the desk away, H again: and the film's wide picture with it, H again: back
 ## The keys are in KEYS, said in the briefing and the pause.
 
-const KEYS := "1~6 공격 고르기 · Tab 편 바꾸기 · V 자동 연출 · F 자유 시점 · N 다음 장면 · K 경로에 점 찍기 · L 경로 재생 · Space 멈춤 · [ ] 빠르기 · H 화면 정리 · T 지휘관 · M 지도"
-const TOOLS := [["shell", "포격"], ["raid", "공습"], ["missile", "미사일"], ["nuke", "핵폭탄"], ["go", "진격"], ["raze", "붕괴"]]
-const SAY := {"shell": "포탄이 떨어질 곳을 누르세요", "raid": "폭격기가 칠 곳을 누르세요", "missile": "미사일이 떨어질 곳을 누르세요", "nuke": "핵폭탄이 터질 곳을 누르세요", "go": "가까운 부대 12개를 보낼 곳을 누르세요", "raze": "무너뜨릴 도시나 명소를 누르세요"}
+const KEYS := "1~7 공격 고르기 · Tab 편 바꾸기 · V 자동 연출 · F 자유 시점 · N 다음 장면 · K 경로에 점 찍기 · L 경로 재생 · Space 멈춤 · [ ] 빠르기 · H 화면 정리 · T 지휘관 · M 지도"
+const TOOLS := [["shell", "포격"], ["raid", "공습"], ["missile", "미사일"], ["nuke", "핵폭탄"], ["go", "진격"], ["raze", "붕괴"], ["land", "상륙"]]
+const SAY := {"shell": "포탄이 떨어질 곳을 누르세요", "raid": "폭격기가 칠 곳을 누르세요", "missile": "미사일이 떨어질 곳을 누르세요", "nuke": "핵폭탄이 터질 곳을 누르세요", "go": "가까운 부대 12개를 보낼 곳을 누르세요", "raze": "무너뜨릴 도시나 명소를 누르세요", "land": "상륙할 바닷가나 항구 도시를 누르세요"}
 const SPEEDS := [0.1, 0.25, 0.5, 1.0, 2.0, 4.0]
 const HOURS := {"noon": "낮", "dusk": "노을", "night": "밤"}
 const LIGHT := {"noon": {},
@@ -24,7 +24,8 @@ const WIDE := 2.39                  # the film's picture, its width to its heigh
 var ui: Ui; var m: Node             # (Main)
 var war: War; var wc := WarCam.new()
 var tool := ""; var side := 0; var kt := 1; var air := false; var at_once := false
-var speed := 3; var held := false; var slow := 1.0; var frame := 0; var page := "strike"; var marks := true; var hour := "noon"
+var speed := 3; var held := false; var slow := 1.0; var frame := 0; var page := "strike"; var marks := true; var hour := "noon"; var weather := "clear"
+var sky: WarSky = null; var subs := WarSubs.new()   # (the weather; the film's captions)
 var tune := "auto"                 # the music: by how the war goes, one of its songs whatever happens, or none
 var says: Array = []                # [text, big, seconds left]
 var _rows := {}; var _tabs := {}; var _bar: PanelContainer; var _row: Control; var _pic: Control; var _pause_b: Button; var _speed_l: Label; var _opts := {}; var _turns := {}
@@ -55,8 +56,9 @@ func _build() -> void:
 	var e := _flow("scene"); var plans := []; for k: String in War.PLANS: plans.push_back([k, War.PLANS[k].name])
 	_group(e, "plan", plans, func(k: String) -> void: restart(k, war.seed_)); e.add_child(_b("처음부터", func() -> void: restart(war.plan, war.seed_))); e.add_child(_b("다른 전투", func() -> void: restart(war.plan, war.seed_ + 1))); _gap(e)
 	var hs := []; for k: String in HOURS: hs.push_back([k, HOURS[k]])
-	_group(e, "hour", hs, light); _turn(e, "hold", [["1", "이름·점령 색 켬"], ["0", "이름·점령 색 끔"]], func(k: String) -> void: marks = k == "1"; war.hold_shown(marks))
-	_turn(e, "tune", TUNES, func(k: String) -> void: tune = k); e.add_child(_b("결말 보기", to_end))
+	_group(e, "hour", hs, light); var ws := []; for k: String in WarSky.KINDS: ws.push_back([k, "날씨 " + WarSky.KINDS[k]])
+	_turn(e, "weather", ws, func(k: String) -> void: blow(k)); _turn(e, "hold", [["1", "이름·점령 색 켬"], ["0", "이름·점령 색 끔"]], func(k: String) -> void: marks = k == "1"; war.hold_shown(marks))
+	_turn(e, "tune", TUNES, func(k: String) -> void: tune = k); _turn(e, "subs", [["1", "자막 켬"], ["0", "자막 끔"]], func(k: String) -> void: subs.on = k == "1"; tell("자막은 화면 정리(H)를 하면 나옵니다" if subs.on else "자막이 나오지 않습니다")); e.add_child(_b("결말 보기", to_end))
 	turn_to("strike")
 func _b(text: String, cb: Callable) -> Button:
 	var b := ui.btn(text, "small", cb); b.focus_mode = FOCUS_NONE; b.custom_minimum_size.x = maxf(44.0, b.custom_minimum_size.x)
@@ -84,7 +86,7 @@ func turn_to(k: String) -> void:
 func _lit() -> void:
 	for k: String in _tabs: _on(_tabs[k], k == page)
 	if war == null: return
-	var now := {"side": str(side), "tool": tool, "kt": str(kt), "air": "1" if air else "0", "once": "1" if at_once else "0", "mode": wc.mode, "lens": str(wc.lens), "plan": war.plan, "hour": hour, "hold": "1" if war.show_hold else "0", "tune": tune}
+	var now := {"side": str(side), "tool": tool, "kt": str(kt), "air": "1" if air else "0", "once": "1" if at_once else "0", "mode": wc.mode, "lens": str(wc.lens), "plan": war.plan, "hour": hour, "hold": "1" if war.show_hold else "0", "tune": tune, "weather": weather, "subs": "1" if subs.on else "0"}
 	for g: String in _opts: for k: String in _opts[g]: _on(_opts[g][k], now[g] == k)
 	for g: String in _turns: var o: Dictionary = _turns[g]; o.at = now[g]; for q: Array in o.items: if q[0] == now[g]: o.b.text = q[1]
 	for g: String in ["kt", "air", "once"]: _turns[g].b.visible = tool == "nuke"
@@ -101,13 +103,17 @@ func _place() -> void:
 
 # ---------------- on and off ----------------
 func enter(w: War) -> void:
-	war = w; war.say = tell; wc.read(); wc.setup(war); frame = 0; held = false; speed = 3; tool = ""; says.clear(); page = "strike"; visible = true; war.hold_shown(marks); if hour != "noon": light(hour)
+	war = w; war.say = tell; wc.read(); wc.setup(war); frame = 0; held = false; speed = 3; tool = ""; says.clear(); page = "strike"; visible = true; war.hold_shown(marks); subs.reset(war); sky = WarSky.new(); war.K.G.add_child(sky); sky.setup(war.world); if hour != "noon": light(hour)
 	Snd.play("w_siren", 0.5, null, true); tell(War.PLANS[war.plan].say, true); turn_to("strike"); _bar.visible = true; _place.call_deferred()
-func leave() -> void: visible = false; war = null; hour = "noon"; tool = ""; wc.war = null; wc.S = {}
+func leave() -> void:
+	if sky != null and is_instance_valid(sky): sky.leave(); sky.queue_free()
+	sky = null; weather = "clear"; subs.war = null; visible = false; war = null; hour = "noon"; tool = ""; wc.war = null; wc.S = {}
 func restart(plan: String, s: int) -> void:
-	war.start(plan, s); war.say = tell; wc.setup(war); wc.cuts = 0; says.clear(); Snd.play("w_siren", 0.5, null, true); tell(War.PLANS[plan].say, true); _lit()
+	war.start(plan, s); war.say = tell; wc.setup(war); wc.cuts = 0; subs.reset(war); says.clear(); Snd.play("w_siren", 0.5, null, true); tell(War.PLANS[plan].say, true); _lit()
 func light(k: String) -> void:
-	hour = k; war.world.relight(LIGHT[k]); WarTown.mat().set_shader_parameter("night", {"noon": 0.0, "dusk": 0.45, "night": 1.0}[k]); _lit()
+	hour = k; war.world.relight(WarSky.style(LIGHT[k], weather)); WarTown.mat().set_shader_parameter("night", {"noon": 0.0, "dusk": 0.45, "night": 1.0}[k]); _lit()
+## clear, rain or snow (WarSky.KINDS); full: already lying, for a film that begins in it
+func blow(k: String, full := false) -> void: weather = k; sky.turn(k, full); light(hour)
 func film(k: String) -> void: wc.set_mode(k); _lit()
 func pick(k: String) -> void:
 	tool = "" if tool == k else k; if page != "strike": turn_to("strike")
@@ -147,6 +153,7 @@ func step(dt: float) -> void:
 	var wdt := 0.0 if held else dt * float(SPEEDS[speed]) * slow; var left := wdt
 	war.win.beat = Music.war.at if speed == 3 and not held and slow == 1.0 and Music.war.on and Music.war.cue == "win" else -1.0   # (the parade's step on the music's beat)
 	while left > 0.0001: var q := minf(left, 0.05); war.step(q); left -= q
+	sky.step(dt, wdt, wc.steady); subs.step(dt, wc)
 	var was: String = wc.mode; wc.step(dt, wdt); if wc.mode != was: _lit()
 	for s: Array in says: s[2] -= dt
 	says = says.filter(func(s: Array) -> bool: return s[2] > 0.0)
@@ -176,7 +183,7 @@ func strike(at: Vector3) -> bool:
 	var p := Vector2(at.x, at.z); if not Korea.inside(p.x, p.y): return false
 	var n := war.order({"t": war.time, "what": tool, "side": side, "x": p.x, "z": p.y, "kt": float(WarNuke.YIELDS[kt]), "air": air, "once": at_once})
 	if tool == "go": tell("%s %d부대 진격" % [War.SIDE[side], n])
-	elif n == 0: tell("무너뜨릴 건물이 가까이에 없습니다")
+	elif n == 0: tell("무너뜨릴 건물이 가까이에 없습니다" if tool == "raze" else ("이곳에는 지금 배를 댈 수 없습니다" if tool == "land" else ""))
 	if not wc.keys.is_empty(): wc.save()
 	Snd.play("ui_press"); return true
 
@@ -189,13 +196,15 @@ func input(e: InputEvent) -> void:
 		if _drag == "look" and _moved > 4.0: wc.look(e.relative); _lit_mode()
 		elif _drag == "pan" and _moved > 4.0: wc.pan(e.relative, _pic.size.y); _lit_mode()
 	elif e is InputEventScreenTouch:
-		if e.pressed: _down[e.index] = e.position; if _down.size() == 1: _moved = 0.0
+		if e.pressed:
+			_down[e.index] = e.position; if _down.size() == 1: _moved = 0.0
 		else:
 			if _down.size() == 1 and _moved < Ui.TOUCH_SLOP: _tap(e.position)
 			_down.erase(e.index)
 	elif e is InputEventScreenDrag and _down.has(e.index):
 		_moved += e.relative.length()
-		if _down.size() == 1: _down[e.index] = e.position; if _moved > Ui.TOUCH_SLOP: wc.look(-e.relative, 0.0042); _lit_mode()   # (the land goes with the finger)
+		if _down.size() == 1:
+			_down[e.index] = e.position; if _moved > Ui.TOUCH_SLOP: wc.look(-e.relative, 0.0042); _lit_mode()   # (the land goes with the finger)
 		elif _down.size() == 2:
 			var o: Vector2 = _down.values()[0 if _down.keys()[1] == e.index else 1]; var was: float = (_down[e.index] as Vector2).distance_to(o); _down[e.index] = e.position
 			wc.dolly((e.position.distance_to(o) - was) * 0.03); wc.pan(e.relative * 0.5, _pic.size.y); _lit_mode()
@@ -217,7 +226,7 @@ func _tap(at: Vector2) -> void:
 	strike(_under(at))
 ## a key (a pad's button comes as one: PAD). true: it was the desk's
 func press(k: int) -> bool:
-	if k >= KEY_1 and k <= KEY_6: pick(TOOLS[k - KEY_1][0]); return true
+	if k >= KEY_1 and k < KEY_1 + TOOLS.size(): pick(TOOLS[k - KEY_1][0]); return true
 	match k:
 		KEY_TAB: side = 1 - side; _lit()
 		KEY_V: film("auto")
@@ -250,8 +259,10 @@ func _paint() -> void:
 	if war == null: return
 	var s := _pic.size; var f := 0.0
 	for n in war.nukes: f = maxf(f, n.flash(wc.p))
+	if sky != null: f = maxf(f, sky.flash * 0.10)
 	if f > 0.002: _pic.draw_rect(Rect2(Vector2.ZERO, s), Color(1.0, 0.98, 0.94, f * (0.35 if wc.steady else 1.0)))
-	if frame == 2: var h := maxf(0.0, (s.y - s.x / WIDE) * 0.5); _pic.draw_rect(Rect2(0, 0, s.x, h), Color.BLACK); _pic.draw_rect(Rect2(0, s.y - h, s.x, h), Color.BLACK)
+	var h := maxf(0.0, (s.y - s.x / WIDE) * 0.5) if frame == 2 else 0.0; if frame != 0: subs.draw(_pic, ui, Rect2(0, h, s.x, s.y - 2.0 * h))
+	if frame == 2: _pic.draw_rect(Rect2(0, 0, s.x, h), Color.BLACK); _pic.draw_rect(Rect2(0, s.y - h, s.x, h), Color.BLACK)
 	if frame != 0: return
 	_top(s); _mark(s)
 	var c := wc.caption(); if c != "": _text(ui.f_bold, c, Vector2(16.0 + float(ui.safe[0]), _bar.position.y - 14.0), 15, Ui.INK)
@@ -263,9 +274,9 @@ func _top(s: Vector2) -> void:
 	var u := big; var w := minf(520.0 * u, s.x - 150.0); var x := (s.x - w) * 0.5; var y := 12.0 + float(ui.safe[1]); var a := war.standing(0); var b := war.standing(1); var k := float(a) / maxf(1.0, a + b)
 	var short := w < 400.0; var l := "국군 %d%s" % [a, "" if short else " · 도시 %d" % war.held(0)]; var r := "북한군 %d%s" % [b, "" if short else " · 도시 %d" % war.held(1)]; if war.over == 0: r = "북한군 %d부대 항복" % b
 	_text(ui.f_bold, l, Vector2(x, y + 14.0 * u), 14, BLUE); _text(ui.f_bold, r, Vector2(x + w - ui.f_bold.get_string_size(r, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(14.0 * u)).x, y + 14.0 * u), 14, RED)
-	_text(ui.f_mono, clock(), Vector2(s.x * 0.5, y + 14.0 * u), 15, Ui.INK, true); y += 22.0 * u; _pic.draw_rect(Rect2(x, y, w, 5.0 * u), Color(RED, 0.9)); _pic.draw_rect(Rect2(x, y, w * k, 5.0 * u), Color(BLUE, 0.95)); _pic.draw_rect(Rect2(x + w * k - 1.0, y - 3.0 * u, 2.0 * u, 11.0 * u), Ui.INK)
-	var ty := y + 30.0 * u
-	if war.turned >= 0.0: _text(ui.f_bold, "북한 전역 점령" if war.over == 0 else "국군 총반격 · 북한 도시 %d / %d 점령" % [war.taken(), Korea.NORTH_CITIES.size()], Vector2(s.x * 0.5, y + 24.0 * u), 13, BLUE, true); ty += 20.0 * u
+	_text(ui.f_mono, clock(), Vector2(s.x * 0.5, y + 14.0 * u), 15, Ui.INK, true); if not short: _text(ui.f_bold, WarSubs.day_word(war.time), Vector2(s.x * 0.5, y + 19.0 * u + 21.0 * u), 12, Color(Ui.INK, 0.85), true); y += 22.0 * u; _pic.draw_rect(Rect2(x, y, w, 5.0 * u), Color(RED, 0.9)); _pic.draw_rect(Rect2(x, y, w * k, 5.0 * u), Color(BLUE, 0.95)); _pic.draw_rect(Rect2(x + w * k - 1.0, y - 3.0 * u, 2.0 * u, 11.0 * u), Ui.INK)
+	var ty := y + (30.0 if short else 44.0) * u
+	if war.turned >= 0.0: _text(ui.f_bold, "북한 전역 점령" if war.over == 0 else "국군 총반격 · 북한 도시 %d / %d 점령" % [war.taken(), Korea.NORTH_CITIES.size()], Vector2(s.x * 0.5, y + (24.0 if short else 38.0) * u), 13, BLUE, true); ty += 20.0 * u
 	for q: Array in says:
 		var fs := 26 if q[1] else 15; if ui.f_bold.get_string_size(q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(fs * u)).x > s.x - 32.0: fs = 15
 		_text(ui.f_title if fs > 20 else ui.f_bold, q[0], Vector2(s.x * 0.5, ty + (8.0 * u if fs > 20 else 0.0)), fs, Color(Ui.INK, minf(1.0, q[2] * 2.0)), true); ty += (36.0 if fs > 20 else 22.0) * u
@@ -274,7 +285,7 @@ func _top(s: Vector2) -> void:
 ## where the picked thing would come down, and how far it reaches
 func _mark(_s: Vector2) -> void:
 	if tool == "" or not _spot.is_finite() or get_viewport().gui_get_hovered_control() != null: return
-	var c: Camera3D = m.cam; var rs := [{"shell": 7.0, "raid": 6.0, "missile": 5.0, "go": 5.0, "raze": 7.0}.get(tool, 0.0)]
+	var c: Camera3D = m.cam; var rs := [{"shell": 7.0, "raid": 6.0, "missile": 5.0, "go": 5.0, "raze": 7.0, "land": 9.0}.get(tool, 0.0)]
 	if tool == "nuke": var y := float(WarNuke.YIELDS[kt]); rs = [WarNuke.reach(y, 5.0, air), WarNuke.reach(y, 1.5, air)]
 	for i in rs.size():
 		var l := PackedVector2Array()

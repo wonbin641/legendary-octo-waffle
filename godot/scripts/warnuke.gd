@@ -138,7 +138,7 @@ func step(dt: float) -> void:
 			if d > now or d <= _was or not a.alive: continue
 			if press(kt, d, air) > 2.0: war.air.down(a)
 			else: a.knock = 1.0
-		war.air.gust(at, _was, now, reach(kt, 2.0, air))
+		war.air.gust(at, _was, now, reach(kt, 2.0, air)); war.sea.gust(here, _was, now, kt, air)
 		for q in 5: var a := war.fx.rnd(0, TAU); var p := here + Vector2(cos(a), sin(a)) * now; if Korea.inside(p.x, p.y) and Korea.level(p.x, p.y) > 0: war.fx.puff(Vector3(p.x, war.ground(p.x, p.y) + 0.1, p.y), Vector3(cos(a), 0.3, sin(a)) * 3.5, 0.3, war.fx.rnd(0.8, 1.7), war.fx.rnd(1.4, 2.8), WarFx.DUST, 0.0, 0.3)
 	# what went up comes down again, downwind (a burst on the ground)
 	if not air and t > 12.0 and t < 60.0:

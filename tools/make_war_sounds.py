@@ -6,6 +6,7 @@
 - w_fall(.wav, __1, __2): 건물이 무너지는 소리(깨지는 콘크리트, 쏟아지는 잔해, 가라앉는 먼지).
 - w_jet(.wav, __1): 제트기가 머리 위로 지나가는 소리(다가올 때 높고 멀어질 때 낮음).
 - w_nuke(.wav): 핵폭발. 첫 충격, 겹쳐 오는 두 번째 충격, 열 초쯤 이어지는 우르릉거림.
+- w_splash(.wav, __1, __2): 바다에 떨어진 포탄. 둔한 충격, 솟는 물기둥, 쏟아지는 물.
 - w_siren(.wav): 공습 경보 사이렌 한 번(올라가고, 버티고, 내려감).
 난수는 소리마다 정해진 시드라 돌릴 때마다 같은 소리가 나옵니다. 44.1 kHz 모노 16비트, 절반 크기로 적습니다.
   python3 tools/make_war_sounds.py            # 모두
@@ -100,6 +101,16 @@ def nuke(R):
     roll = [v * (1 + 0.8 * s / m) for v, s in zip(roll, swell)]
     wind = env(hp(lp(noise(R, n), 620), 160), lambda t: min(1, t / 1.8) * math.exp(-max(0, t - 1.8) / 2.0))
     return ends(drive(mix(n, (level(thump(95, 24, 1.0, 5)), 0, 1), (level(crack), 0, 0.6), (level(first), 0, 1), (level(thump(70, 22, 0.9, 5)), 0.62, 0.7), (level(first), 0.62, 0.45), (level(roll), 0, 0.95), (level(wind), 0, 0.22)), 1.5), 0.002, 1.5)
+def splash(R):
+    n = int(2.2 * SR)
+    up = env(lp(noise(R, n), lambda t: 700 + 2600 * math.exp(-t / 0.25)), lambda t: min(1, t / 0.03) * math.exp(-t / 0.28))
+    rain = [0.0] * n
+    for _ in range(260):   # (the water coming down again)
+        o = int(min(1.9, abs(R.gauss(0.75, 0.35))) * SR); g = R.uniform(0.1, 1) ** 2; d = R.uniform(0.002, 0.012)
+        for i in range(int(d * 5 * SR)):
+            if o + i < n: rain[o + i] += R.uniform(-1, 1) * g * math.exp(-i / SR / d)
+    rain = hp(lp(rain, 3600), 350)
+    return ends(drive(mix(n, (level(thump(85, 38, 0.16, 1.0)), 0, 0.9), (level(up), 0.01, 0.8), (level(rain), 0, 0.4)), 1.3), 0.002, 0.3)
 def siren(R):
     dur = 6.4; n = int(dur * SR); ph = 0.0; x = []
     for i in range(n):
@@ -109,7 +120,7 @@ def siren(R):
     x = level(lp(x, 1300)); far = lp(x, 700)
     return ends(mix(n, (x, 0, 0.8), (far, 0.31, 0.3), (far, 0.72, 0.18)), 0.01, 0.4)
 
-SET = {'w_gun': (gun, 4), 'w_rocket': (rocket, 3), 'w_boom': (boom, 4), 'w_fall': (fall, 3), 'w_jet': (jet, 2), 'w_nuke': (nuke, 1), 'w_siren': (siren, 1)}
+SET = {'w_gun': (gun, 4), 'w_rocket': (rocket, 3), 'w_boom': (boom, 4), 'w_fall': (fall, 3), 'w_jet': (jet, 2), 'w_nuke': (nuke, 1), 'w_siren': (siren, 1), 'w_splash': (splash, 3)}
 def main():
     for name, (make, takes) in SET.items():
         if sys.argv[1:] and name not in sys.argv[1:]: continue

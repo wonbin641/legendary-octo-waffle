@@ -13,6 +13,8 @@ extends Node3D
 ##   step      a moment of it; everything goes by it (slow motion, a pause)
 ##   order_*   what the director asks for from outside (WarUi): a barrage, an air raid, a missile, the bomb, an advance
 ##   events    what has just been worth looking at, for the camera that chooses for itself (WarCam)
+##   sea       the two navies, and the landing the counter-attack begins with (WarSea)
+##   tale      what a film's captions say of it, as it happens (story; WarSubs)
 ## The land is Korea's; nothing of the first-person game (Phys, Enemies, Guns) takes part.
 
 const PLANS := {
@@ -86,7 +88,7 @@ class Field:
 		if _burnt: _burnt = false; _bt.update(Image.create_from_data(Korea.NX, Korea.NZ, false, Image.FORMAT_RG8, burn))
 
 var K: Korea; var world: World
-var fx: WarFx; var town: WarTown; var air: WarAir; var field: Field; var win: WarWin
+var fx: WarFx; var town: WarTown; var air: WarAir; var field: Field; var win: WarWin; var sea: WarSea
 var units: Array[Unit] = []; var towns: Array[Town] = []; var shots: Array[Shot] = []; var nukes: Array[WarNuke] = []; var fires: Array = []; var craters: Array = []
 var events: Array = []               # [{at, w, t, kind, ref}] the latest last
 var plan := "all"; var seed_ := 1; var R := RandomNumberGenerator.new()
@@ -94,6 +96,7 @@ var time := 0.0; var over := -1      # who has won (-1: nobody yet; 0: the South
 var turned := -1.0                   # when the counter-attack began (-1: not yet)
 var lost := [0, 0]; var razed := 0; var bombs := 0
 var show_hold := true
+var tale: Array = []                 # [when, what is told] (story)
 var fighting := 0.0                  # how much of the two armies has an enemy before it, for the music (0..1)
 var say: Callable                    # (text, big) what the screen tells (WarUi)
 var jolt := 0.0                      # how the picture shakes, for the camera
@@ -108,13 +111,13 @@ func start(plan_: String, s: int) -> void:
 	_loose()
 	for c in get_children(): remove_child(c); c.free()
 	plan = plan_; seed_ = s; R.seed = s * 7919 + 17; time = 0.0; over = -1; turned = -1.0; lost = [0, 0]; razed = 0; bombs = 0; jolt = 0.0; fighting = 0.0; orders = []; _doom = 0.0; _heard = {}; _late = []; _net_t = 0.0; _town_t = 0.0; _burn_t = 0.0; _far = 0.0; _mm = {}; _shot_mm = {}; _net = {}
-	units.clear(); towns.clear(); shots.clear(); nukes.clear(); fires.clear(); craters.clear(); events.clear()
+	units.clear(); towns.clear(); shots.clear(); nukes.clear(); fires.clear(); craters.clear(); events.clear(); tale.clear()
 	fx = WarFx.new(); add_child(fx); fx.rng.seed = s; field = Field.new(); _marks_up()
-	town = WarTown.new(); add_child(town); town.war = self; town.setup(K, fx); air = WarAir.new(); add_child(air); air.setup(self); win = WarWin.new(); add_child(win)
+	town = WarTown.new(); add_child(town); town.war = self; town.setup(K, fx); air = WarAir.new(); add_child(air); air.setup(self); win = WarWin.new(); add_child(win); sea = WarSea.new(); add_child(sea)
 	var all := Korea.towns()
 	for i in all.size():
 		var t := Town.new(); t.i = i; t.name = all[i][0]; t.p = Korea.at(all[i][1], all[i][2]); t.side = 0 if i < Korea.CITIES.size() else 1; t.was = t.side; t.r = 3.5 + 2.0 * sqrt(float(all[i][3])); t.main = Korea.way(t.p, Korea.at(127.4, 36.3)).size() > 1; towns.push_back(t)
-	win.setup(self); _muster(); _look_ready(); hold_shown(show_hold); _rings()
+	win.setup(self); _muster(); _look_ready(); sea.setup(self); hold_shown(show_hold); _rings(); story(PLANS[plan].say)
 
 ## done with: nothing left holding anything else
 func close() -> void:
@@ -122,14 +125,16 @@ func close() -> void:
 	if air != null: air.war = null
 	if town != null: town.war = null
 	if win != null: win.war = null; win.K = null
-	air = null; town = null; fx = null; field = null; win = null
+	if sea != null: sea.war = null
+	air = null; town = null; fx = null; field = null; win = null; sea = null
 func _loose() -> void:
 	for u in units: u.foe = null
 	if air != null:
-		for a in air.planes: a.foe = null
+		for a in air.planes: a.foe = null; a.ship = null
 		for s in air.seekers: s.foe = null
 		air.planes.clear(); air.seekers.clear()
 	for n in nukes: n.war = null
+	if sea != null: sea.close()
 	if town != null: town.falls.clear(); town.bits.clear()
 	units.clear(); shots.clear(); nukes.clear(); events.clear(); _net.clear()
 
@@ -172,9 +177,9 @@ func _look_ready() -> void:
 	var count := {}
 	for u in units: var k := u.kind + str(u.side); u.first = count.get(k, 0); count[k] = u.first + int(u.K.n)
 	for k: String in count:
-		var kind := k.left(-1); var side := int(k.right(1)); _mm[k] = _field(WarArt.mesh(kind, side), count[k] + (6 * 8 if kind == "inf" else 0))
-		if AIM.has(kind): _mm[k + "t"] = _field(WarArt.mesh(AIM[kind][0], side), count[k])
-	for side in 2: _mm["n%d" % side] = count.get("inf%d" % side, 0)   # (the places left for those who come down by parachute)
+		var kind := k.left(-1); var side := int(k.right(1)); _mm[k] = _field(WarArt.mesh(kind, side), count[k] + (6 * (8 + SEA.inf) if kind == "inf" else (3 * SEA.tank if kind == "tank" else 0)))
+		if AIM.has(kind): _mm[k + "t"] = _field(WarArt.mesh(AIM[kind][0], side), count[k] + (3 * SEA.tank if kind == "tank" else 0))
+	for side in 2: _mm["n%d" % side] = count.get("inf%d" % side, 0); _mm["m%d" % side] = count.get("tank%d" % side, 0)   # (the places left for those who come down by parachute, and over the sea)
 	for q: Array in [["shell", 90], ["rocket", 140], ["missile", 90], ["bomb", 90], ["ballistic", 12], ["abomb", 4]]: _shot_mm[q[0]] = _field(WarArt.mesh(q[0]), q[1])
 	_chutes = _field(WarArt.mesh("chute", 1), 48)
 func _field(m: Mesh, n: int) -> MultiMesh:
@@ -210,7 +215,7 @@ func step(dt: float) -> void:
 		if u.alive: _unit(u, dt)
 		elif u.again > 0 and over < 0: u.wait -= dt; if u.wait <= 0.0: _raise(u)
 	for u in units: _draw_unit(u, dt)
-	_shots(dt); air.step(dt); town.step(dt); win.step(dt)
+	_shots(dt); air.step(dt); sea.step(dt); town.step(dt); win.step(dt)
 	for n in nukes.duplicate(): n.step(dt)
 	if not nukes.is_empty() or _far > 0.0: _rings(); _far = 1.0 if not nukes.is_empty() else 0.0
 	_town_t -= dt; if _town_t <= 0.0: _town_t = 0.5; _towns(0.5)
@@ -296,11 +301,13 @@ func _think(u: Unit) -> void:
 	if u.back:   # broken: back to the nearest town of its own, till it is itself again
 		var t := _town_near(u.p, u.side)
 		if t == null: u.back = false; return
-		if u.p.distance_to(t.p) < t.r + 5.0: u.hp += 4.5; u.path = PackedVector2Array(); if u.hp > float(u.K.hp) * 0.75: u.back = false; u.goal = -1; return
+		if u.p.distance_to(t.p) < t.r + 5.0:   # (a block of its own: an elif after a one-line `if a: if b:` goes with the inner if)
+			u.hp += 4.5; u.path = PackedVector2Array(); if u.hp > float(u.K.hp) * 0.75: u.back = false; u.goal = -1; return
 		elif u.path.is_empty() or u.at >= u.path.size(): _go(u, t.p + Vector2(R.randf_range(-6, 6), R.randf_range(-6, 6)))
 		return
 	if u.to != Vector2.ZERO:   # the director sent it
-		if u.p.distance_to(u.to) < 5.0: u.idle += 1.0; if u.idle > 25.0: u.to = Vector2.ZERO; u.idle = 0.0
+		if u.p.distance_to(u.to) < 5.0:
+			u.idle += 1.0; if u.idle > 25.0: u.to = Vector2.ZERO; u.idle = 0.0
 		elif u.path.is_empty() or u.at >= u.path.size(): _go(u, u.to + Vector2(R.randf_range(-4, 4), R.randf_range(-4, 4)))
 		return
 	if over >= 0:   # (off the parade's way, and there they stand)
@@ -374,17 +381,18 @@ func _towns(dt: float) -> void:
 func _fallen(t: Town) -> void:
 	var great := t.name == "평양" and t.side == 0; note(Vector3(t.p.x, 2, t.p.y), 21.0 if great else 3.0, "town", t)
 	win.fallen(t)   # (its flag is the holder's)
+	if t.name in ["서울", "평양"]: story("%s %s의 손에 %s" % [Races.josa(t.name, "이가"), SIDE[t.side], "들어왔습니다" if t.side == 0 else "넘어갔습니다"])
 	if t.side == t.was: tell("%s 탈환 · %s" % [t.name, SIDE[t.side]])
 	else: tell("%s %s · %s" % [t.name, "점령" if t.side == 0 else "함락", SIDE[t.side]], great)
 ## the South's great counter-attack: all it has lost is made up again, and again after that; the North holds what it has, and is raised once more at most
 func _turn() -> void:
-	turned = time; tell("국군 총반격", true); Snd.play("w_siren", 0.5, null, true)
+	turned = time; sea._refit(); tell("국군 총반격", true); story("국군의 총반격이 시작됩니다"); Snd.play("w_siren", 0.5, null, true)
 	for u in units:
 		u.goal = -1
 		if u.side == 1: u.again = mini(u.again, 1)
 		elif u.who < 100: u.again = 2; if not u.alive: u.wait = R.randf_range(1.0, 30.0)
 func _won() -> void:
-	over = 0; var p := Korea.at(127.0, 39.9); tell("국군, 북한 전역 점령", true); note(Vector3(p.x, 0, p.y), 30.0, "end")
+	over = 0; var p := Korea.at(127.0, 39.9); tell("국군, 북한 전역 점령", true); story("국군이 북한 전역을 점령했습니다"); note(Vector3(p.x, 0, p.y), 30.0, "end")
 	for u in units: u.foe = null; u.salvo = 0; u.to = Vector2.ZERO; u.path = PackedVector2Array()
 	air.stand_down(); win.begin()
 ## the end at once, for a camera that will not wait for it (the desk's 결말 보기): every town the South's, all the North's units left giving up where they are
@@ -464,17 +472,20 @@ func _land(s: Shot) -> void:
 	blast(s.b, s.r, s.dmg, s.side, s.kind != "shell" or s.h > 1.0)
 ## an ordinary burst: r metres of fire, those of the other side near it worn down, what stands there broken
 func blast(at: Vector3, r: float, dmg: float, side: int, heavy := true) -> void:
-	fx.burst(at + Vector3(0, r * 0.2, 0), r, heavy); if Korea.level(at.x, at.z) > 0: field.scorch(Vector2(at.x, at.z), r * 1.2, 0.35)
+	var aboard := sea.hit(at, r, dmg, side); var dry := Korea.level(at.x, at.z) > 0
+	if dry or aboard or at.y > 1.5: fx.burst(at + Vector3(0, r * 0.2, 0), r, heavy)
+	else: fx.splash(Vector3(at.x, KoreaArt.WATER_Y, at.z), r)
+	if dry: field.scorch(Vector2(at.x, at.z), r * 1.2, 0.35)
 	for u: Unit in near(Vector2(at.x, at.z), r * 2.0 + 1.5):
 		if u.side == side: continue
 		strike(u, dmg * clampf(1.25 - u.p.distance_to(Vector2(at.x, at.z)) / (r * 2.0 + 1.5), 0.15, 1.0), at)
 	win.hit(Vector2(at.x, at.z), r * 0.9)
-	var met := town.hit(at + Vector3(0, minf(0.6, r * 0.4), 0), r * (0.62 if r < 1.6 else 0.8)); sound("w_boom", at, 0.5 + r * 0.25); if r > 1.8 or met: note(at, 0.8 + r * 0.5, "burst")
+	var met := town.hit(at + Vector3(0, minf(0.6, r * 0.4), 0), r * (0.62 if r < 1.6 else 0.8)); sound("w_boom" if dry or aboard else "w_splash", at, 0.5 + r * 0.25); if r > 1.8 or met: note(at, 0.8 + r * 0.5, "burst")
 	shake(at, r * 0.16)
 func _nuke(at: Vector3, kt: float, up: bool, side: int) -> void:
 	while nukes.size() > 3: nukes[0].queue_free(); nukes.pop_front()
 	bombs += 1; _late.push_back([time + minf(2.5, at.distance_to(Snd.listener) / 70.0), at]); var n := WarNuke.make(self, at, kt, up, side); nukes.push_back(n); note(at, 40.0, "nuke", n); jolt = maxf(jolt, 1.4)
-	var t := _town_at(at); tell("%s에 %s 핵폭발" % [t.name if t != null and t.p.distance_to(Vector2(at.x, at.z)) < 16.0 else "전장", kt_word(kt)], true)
+	var t := _town_at(at); var by: String = t.name if t != null and t.p.distance_to(Vector2(at.x, at.z)) < 16.0 else "전장"; tell("%s에 %s 핵폭발" % [by, kt_word(kt)], true); story("%s에 핵폭탄이 떨어졌습니다" % by)
 static func kt_word(kt: float) -> String: return "%d Mt" % int(kt / 1000.0) if kt >= 1000.0 else "%d kt" % int(kt)
 func _town_at(at: Vector3) -> Town:
 	var o: Town = null; for t in towns: if o == null or t.p.distance_to(Vector2(at.x, at.z)) < o.p.distance_to(Vector2(at.x, at.z)): o = t
@@ -571,7 +582,22 @@ func drop(side: int, p: Vector2) -> Unit:
 	var used := units.filter(func(u: Unit) -> bool: return u.kind == "inf" and u.side == side and u.has_meta("para")).size(); if used >= 8: return null
 	var u := Unit.new(); u.id = units.size(); u.side = side; u.who = 999; u.kind = "inf"; u.K = KIND.inf; u.hp = u.K.hp; u.left = 6; u.p = p; u.chute = 9.0; u.first = int(_mm["n%d" % side]) + used * 6; u.set_meta("para", used); u.ys.resize(6); u.dead.resize(6); units.push_back(u); return u
 
+## a unit put ashore out of the sea (WarSea), n of it, going for `to`: the place of one that came so before and is gone, or a new one
+const SEA := {"inf": 12, "tank": 4}
+func ashore(side: int, kind: String, p: Vector2, yaw: float, to: Vector2, n: int) -> Unit:
+	var u: Unit = null; var used := 0
+	for q in units: if q.side == side and q.kind == kind and q.has_meta("sea"): used += 1; if not q.alive and u == null: u = q
+	if used < int(SEA[kind]):
+		u = Unit.new(); u.id = units.size(); u.side = side; u.who = 999; u.kind = kind; u.K = KIND[kind]; u.set_meta("sea", used); u.first = (int(_mm["n%d" % side]) + 48 + used * 6) if kind == "inf" else (int(_mm["m%d" % side]) + used * 3); u.ys.resize(u.K.n); u.dead.resize(u.K.n); units.push_back(u)
+	if u == null or n <= 0: return null
+	u.alive = true; u.again = 0; u.left = mini(n, int(u.K.n)); u.hp = float(u.K.hp) * u.left / float(u.K.n); u.p = p; u.yaw = yaw; u.aim = yaw; u.path = PackedVector2Array(); u.goal = -1; u.foe = null; u.back = false; u.to = to; u.told = Vector2.INF; u.think = 0.3 + R.randf() * 0.4; u.idle = 0.0; u.fresh = true; u.lift = 0.0; var key := kind + str(side)
+	for i in int(u.K.n):
+		var f := spot(u, i); u.dead[i] = 0 if i < u.left else 1; u.ys[i] = maxf(0.0, ground(f.x, f.y))
+		for k: String in ([key, key + "t"] if AIM.has(kind) else [key]): (_mm[k] as MultiMesh).set_instance_color(u.first + i, Color.WHITE); (_mm[k] as MultiMesh).set_instance_transform(u.first + i, GONE)
+	return u
+
 # ---------------- telling ----------------
+func story(text: String) -> void: tale.push_back([time, text])
 func note(at: Vector3, w: float, kind: String, ref = null) -> void:
 	events.push_back({"at": at, "w": w, "t": time, "kind": kind, "ref": ref}); if events.size() > 60: events = events.slice(20)
 func tell(text: String, big := false) -> void: if say.is_valid(): say.call(text, big)
@@ -592,6 +618,7 @@ func order(o: Dictionary) -> int:
 			else: order_nuke(s, p, float(o.kt), bool(o.air))
 		"go": return order_advance(s, p)
 		"raze": return order_raze(p)
+		"land": return sea.land(s, p)
 		"end": conquer()
 	return -1
 

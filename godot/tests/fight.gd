@@ -467,6 +467,12 @@ func _war_run() -> void:
 	var stopped := W.time == t0; _tap(KEY_SPACE); _tap(KEY_4); _tap(KEY_H); var clean := D.frame == 1 and not D._bar.visible; _tap(KEY_H); _tap(KEY_H); _tap(KEY_ESCAPE); var stop := [main.state, main.ui.cur]; t0 = W.time; for i in 10: main._process(DT)
 	stop.append(W.time == t0); _tap(KEY_ESCAPE); stop.append_array([main.state, main.ui.cur]); _tap(KEY_M); stop.append(main.ui.cur); _tap(KEY_M); stop.append(main.state)
 	check("Space stops the war and lets it go, H clears the picture, Esc pauses with the war held and goes back to it, M opens the map and shuts it", stopped and clean and stop == ["paused", "pause", true, "war", "", "map", "war"], [stopped, clean, stop])
+	# a landing with the desk's own key, the snow with its button, the film's captions over the picture
+	var c := Korea.city("해주"); var at := Korea.at(c[1], c[2]); D.film("free"); D.wc.p = Vector3(at.x, 40.0, at.y + 32.0); D.wc.yaw = 0.0; D.wc.pitch = -0.9; main._process(0.0001); _tap(KEY_7); var tool := D.tool
+	for down in [true, false]: var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.pressed = down; e.position = D._pic.size * 0.5; main._unhandled_input(e)
+	_tap(KEY_7); D.turn_to("scene"); for t: String in ["날씨 맑음", "날씨 비"]: for q: Button in D._bar.find_children("*", "Button", true, false): if q.text == t: q.pressed.emit(); break
+	_tap(KEY_H); for i in 300: main._process(DT); D._pic.queue_redraw()
+	check("7 and a press by the sea send a landing fleet; the desk's button brings the snow; the picture cleared, the film's card is up over it", tool == "land" and W.sea.landings.any(func(l: WarSea.Landing) -> bool: return l.side == 0) and D.weather == "snow" and D.sky.snow > 0.3 and D.subs.place != "" and D.frame == 1, [tool, W.sea.landings.size(), D.weather, D.sky.snow, D.subs.place, D.frame]); _tap(KEY_H); _tap(KEY_H)
 	# the end asked for with the desk's own button, and the music of it, as Main tells it ((다음 버전))
 	var songs := [Music.war.cue]; D.turn_to("scene"); for q: Button in D._bar.find_children("*", "Button", true, false): if q.text == "결말 보기": q.pressed.emit()
 	for i in 200: main._process(DT); Music.update(DT, main.music_ctx(DT), DT)

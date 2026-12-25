@@ -3,9 +3,9 @@ extends Node
 ##   godot --path godot --write-movie C:/film.avi --fixed-fps 60 res://tests/war_film.tscn -- track
 ##   godot ... res://tests/war_film.tscn -- plan=doom seed=3 from=20 secs=30 light=dusk nuke=서울,100,0,8
 ## track   게임의 경로 쪽에서 찍은 점들을 따라간다(user://war_track.json: 그때의 전쟁·난수·시작 시각·내린 명령까지). 다른 파일은 track=경로
-## plan, seed, from(이 시각까지 빨리 돌리고 시작), secs(길이), light(noon·dusk·night), slow(전쟁의 빠르기 0.1~4), film(WarCam의 모드),
-## nuke=도시,kt,공중(0·1),초 · wide=1(2.39:1) · hud=1(이름과 점령 색) · end=1(결말부터: 점령 장면만 찍기, film=win과 함께) · music=auto·open·turn·win·off
-var A := {"plan": "all", "seed": "1", "from": "15", "secs": "30", "light": "noon", "slow": "1", "film": "auto", "nuke": "", "track": "", "wide": "0", "hud": "0", "end": "0", "music": "auto"}
+## plan, seed, from(이 시각까지 빨리 돌리고 시작), secs(길이), light(noon·dusk·night), weather(clear·rain·snow), subs=0(자막 없이), slow(전쟁의 빠르기 0.1~4), film(WarCam의 모드),
+## nuke=도시,kt,공중(0·1),초 · land=도시,편(0 국군·1 북한군),초(상륙작전; 배가 앞바다까지 오는 데 30초쯤) · wide=1(2.39:1) · hud=1(이름과 점령 색) · end=1(결말부터: 점령 장면만 찍기, film=win과 함께) · music=auto·open·turn·win·off
+var A := {"plan": "all", "seed": "1", "from": "15", "secs": "30", "light": "noon", "slow": "1", "film": "auto", "nuke": "", "track": "", "wide": "0", "hud": "0", "end": "0", "music": "auto", "weather": "clear", "subs": "1", "land": ""}
 var main; var ui: WarUi; var left := 0.0; var t0 := 0; var orders: Array = []; var ready_ := false
 func _ready() -> void:
 	for q in OS.get_cmdline_user_args(): A[q.get_slice("=", 0)] = q.substr(q.find("=") + 1) if q.contains("=") else "user://war_track.json"
@@ -16,11 +16,12 @@ func _ready() -> void:
 		if not (j is Dictionary) or not ui.wc.read(A.track) or ui.wc.keys.size() < 2: push_error("no way to follow in " + A.track); get_tree().quit(1); return
 		plan = j.plan; s = int(j.seed); from = ui.wc.at; left = ui.wc.length(); orders = j.get("orders", [])
 	if A.nuke != "": var n: PackedStringArray = A.nuke.split(","); var c := Korea.city(n[0]); var p := Korea.at(c[1], c[2]); orders.push_back({"t": from + float(n[3]), "what": "nuke", "side": 1, "x": p.x, "z": p.y, "kt": float(n[1]), "air": n[2] == "1", "once": true})
-	ui.restart(plan, s); ui.light(A.light); while ui.war.time < from: _order(); ui.war.step(1.0 / 30.0)
+	if A.land != "": var n: PackedStringArray = A.land.split(","); var c := Korea.city(n[0]); var p := Korea.at(c[1], c[2]); orders.push_back({"t": from + float(n[2]), "what": "land", "side": int(n[1]), "x": p.x, "z": p.y, "kt": 0.0, "air": false, "once": false})
+	orders.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.t) < float(b.t)); ui.restart(plan, s); ui.light(A.light); ui.blow(A.weather, true); while ui.war.time < from: _order(); ui.war.step(1.0 / 30.0)
 	if A.end == "1": ui.war.conquer()
 	ui.tune = A.music
 	ui.marks = A.hud == "1"; ui.framed(); if A.wide == "1": ui.framed()
-	ui.war.hold_shown(ui.marks); ui.says.clear(); ui.film("track" if A.track != "" else A.film); ui.speed = 3; ready_ = true
+	ui.war.hold_shown(ui.marks); ui.says.clear(); ui.subs.on = A.subs == "1"; ui.subs.reset(ui.war, from < 2.0 or A.end == "1"); ui.film("track" if A.track != "" else A.film); ui.speed = 3; ready_ = true
 	for p in Snd._players: p.stop()   # (the sirens and the shots of the time run through before it: not in the film)
 func _order() -> void:
 	while not orders.is_empty() and float(orders[0].t) <= ui.war.time: ui.war.order(orders.pop_front())

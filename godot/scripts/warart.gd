@@ -123,7 +123,9 @@ static func _make(k: ArtKit, name: String, side: int) -> void:
 			for s: float in [-0.27, 0.27]: box(k, s, 0, 0.78, 0.02, 0.56, 0.3); box(k, 0, s, 0.78, 0.56, 0.02, 0.3)
 			for r: float in [0.7854, -0.7854]: k.at(Vector3(0, 0, 0.7), Vector3(0, 0, r)); box(k, 0, 0, 0, 0.74, 0.02, 0.34); k.pop()
 		"chute": k.paint("cfcab0" if side else "dfe3dc", 0.0, 0.9); k.at(Vector3(0, 0.75, 0)); k.lathe(PackedVector2Array([Vector2(0.42, 0), Vector2(0.38, 0.14), Vector2(0.22, 0.27), Vector2(0.0, 0.32)]), 12); k.lathe(PackedVector2Array([Vector2(0.0, 0.31), Vector2(0.21, 0.26), Vector2(0.37, 0.13), Vector2(0.41, 0)]), 12); k.pop()
-		_: _plane(k, name, side)
+		_:
+			if name in WarSeaArt.NAMES: WarSeaArt.make(k, name, side)
+			else: _plane(k, name, side)
 
 ## a side's mark on both wings
 static func _roundels(k: ArtKit, side: int, x: float, z: float, r: float, y := 0.035) -> void:

@@ -402,6 +402,7 @@ func _war(ci, war: War, X: Callable, Z: Callable, k: float, u: float) -> void:
 	for t in war.towns: ci.draw_arc(Vector2(X.call(t.p.x), Z.call(t.p.y)), 5.0 * u, 0, TAU, 20, NORTHERN if t.side else SOUTH, 2.0 * u)
 	for n in war.nukes: var c := Vector2(X.call(n.at.x), Z.call(n.at.z)); ci.draw_circle(c, n.S * k, Color(1.0, 0.8, 0.3, 0.4)); ci.draw_arc(c, WarNuke.reach(n.kt, 1.5, n.air) * k, 0, TAU, 40, Color(1.0, 0.8, 0.3, 0.8), 1.5 * u)
 	for q in war.units: if q.alive: var c := Vector2(X.call(q.p.x), Z.call(q.p.y)); ci.draw_circle(c, 2.9 * u, Color("0d1220")); ci.draw_circle(c, 2.2 * u, NORTHERN if q.side else SOUTH)
+	for s in war.sea.ships: if s.alive: var c := Vector2(X.call(s.p.x), Z.call(s.p.y)); var f := Vector2(-sin(s.yaw), -cos(s.yaw)); var o := f.orthogonal(); ci.draw_colored_polygon(PackedVector2Array([c + f * 6.0 * u, c + o * 2.6 * u, c - f * 5.0 * u + o * 2.2 * u, c - f * 5.0 * u - o * 2.2 * u, c - o * 2.6 * u]), NORTHERN if s.side else SOUTH)   # (a ship: long, its bow a point)
 	for a in war.air.planes:
 		if not a.alive or absf(a.p.x - CX) > H or absf(a.p.z - CZ) > H: continue
 		var c := Vector2(X.call(a.p.x), Z.call(a.p.z)); var f := Vector2(a.f.x, a.f.z).normalized(); var s := f.orthogonal(); ci.draw_colored_polygon(PackedVector2Array([c + f * 7.0 * u, c - f * 4.0 * u + s * 4.5 * u, c - f * 4.0 * u - s * 4.5 * u]), Color(NORTHERN if a.side else SOUTH).lightened(0.35))

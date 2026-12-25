@@ -2,7 +2,7 @@ extends Node
 ## 스테이지 8의 전쟁을 눈으로 보고 재는 장면(시험이 아님, (다음 버전)). 게임을 통째로 켜서 전쟁을 시작하고, 시키는 대로 하면서 그림을 한 장에 모은다.
 ##   godot --rendering-driver vulkan --resolution 960x540 --path godot res://tests/korea_show.tscn -- out=/tmp/war plan=all seed=1 "do=t:20;auto;pic|cam:서울,20,12,0.6;nuke:서울,100,0;t:3;pic"
 ## do: |나 ;로 나눈 차례. t:초(전쟁을 그만큼 돌림) end(끝날 때까지 돌림) auto, film:이름(WarCam의 모드) cam:도시 또는 x/z,떨어진 거리,높이,방향,화각
-##   nuke:도시,kt,공중(0/1) raze:도시 raid:도시,편 shell:도시,편 missile:도시,편 bomb:도시,kt,편(날아오는 핵) light:noon/dusk/night frame:0~2 page:strike/cam/scene tool:이름
+##   nuke:도시,kt,공중(0/1) raze:도시 raid:도시,편 shell:도시,편 missile:도시,편 bomb:도시,kt,편(날아오는 핵) light:noon/dusk/night weather:clear/rain/snow land:도시,편 until:wait/run/back ship:ddg frame:0~2 page:strike/cam/scene tool:이름
 ##   pause map roster brief menu key:키 이름 say(지금 어떤지 찍음) pic(그림)
 ## 창 없이(--headless) 켜면 pic은 건너뛴다. sim=초: 20초마다 어떤지 찍으며 끝까지.
 var asked := false; var main; var pics: Array[Image] = []; var A := {"out": "user://war", "plan": "all", "seed": "1", "do": "", "sim": "0", "w": "960"}
@@ -14,7 +14,7 @@ func _ready() -> void:
 		var worst := 0.0; var sum := 0.0; var n := 0
 		while ui.war.time < float(A.sim) and ui.war.over < 0:
 			for i in 600: var a := Time.get_ticks_usec(); ui.war.step(1.0 / 30.0); var d := (Time.get_ticks_usec() - a) / 1000.0; worst = maxf(worst, d); sum += d; n += 1
-			_say(); print("   a step %.2f ms, the worst %.2f" % [sum / n, worst]); worst = 0.0; sum = 0.0; n = 0
+			_say(); print("   sea %s sunk %s landings %s, a step %.2f ms, the worst %.2f" % [ui.war.sea.ships.size(), ui.war.sea.sunk, ui.war.sea.landings.map(func(l: WarSea.Landing) -> Array: return [l.name, l.st, l.lost, l.ships.map(func(s: WarSea.Hull) -> int: return int(s.p.distance_to(s.stand)))]), sum / n, worst]); worst = 0.0; sum = 0.0; n = 0
 	for s: String in str(A.do).replace("|", ";").split(";", false): await _do(s.strip_edges())
 	if not pics.is_empty(): _sheet()
 	get_tree().quit()
@@ -43,6 +43,21 @@ func _do(s: String) -> void:
 		"shell": var p := _place(a[0]); w.order_barrage(int(a[1]), Vector2(p.x, p.z))
 		"missile": var p := _place(a[0]); w.order_missile(int(a[1]), Vector2(p.x, p.z))
 		"light": ui.light(a[0])
+		"weather": ui.blow(a[0], a.size() < 2)
+		"land": var p := _place(a[0]); print("land ", w.order({"t": w.time, "what": "land", "side": int(a[1]), "x": p.x, "z": p.z, "kt": 0.0, "air": false, "once": false}))
+		"until":   # (a landing come so far: wait, run, back)
+			for i in 9000:
+				if not w.sea.landings.is_empty() and w.sea.landings[0].st == a[0]: break
+				main._war_step(1.0 / 30.0)
+			print("until ", a[0], " at ", w.time, " ", w.sea.landings.map(func(l: WarSea.Landing) -> Array: return [l.name, l.st, l.shore, l.dir]))
+		"ship":
+			ui.film("sea"); var l := w.sea.ships.filter(func(s: WarSea.Hull) -> bool: return s.alive and s.kind == a[0]); var sh := wc._shot("ship", l[0], Vector3.ZERO, 99.0); if a.size() > 1: sh.side = float(a[1])
+			wc._cut(sh)
+		"cost":   # (what a moment of each part takes, over ten seconds of the war)
+			var sum := {"sea": 0, "all": 0}; for i in 300:
+				var q := Time.get_ticks_usec(); w.sea.step(0.0); sum.sea += Time.get_ticks_usec() - q; q = Time.get_ticks_usec(); w.step(1.0 / 30.0); sum.all += Time.get_ticks_usec() - q
+			print("   cost ms: the sea %.3f of %.3f" % [sum.sea / 300e3, sum.all / 300e3])
+		"ashore": for u in w.units: if u.has_meta("sea"): print("   ashore ", u.kind, u.side, " ", u.left, " at ", u.p.round(), " from its goal ", roundi(u.p.distance_to(u.to)) if u.to.is_finite() else -1, " path ", u.path.size(), " foe ", u.foe != null)
 		"frame": while ui.frame != int(a[0]): ui.framed()
 		"page": ui.turn_to(a[0])
 		"tool": ui.pick(a[0])

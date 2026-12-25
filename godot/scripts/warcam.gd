@@ -5,14 +5,15 @@ extends RefCounted
 ##   auto     a shot of whatever is worth looking at (War.events), one after another, a great thing cutting in at once
 ##   plane, ride, front, city, unit   the same, but only shots of that kind
 ##   win      the flags over the towns taken, and once it is over the parade, those who look on, those who gave up (WarWin); auto too, then
+##   sea      the ships, the boats that run in to land, the shore they come to (WarSea)
 ##   free     your own: held keys and a turned mouse, two fingers, a pad's sticks
 ##   track    along the points set down (add_key), smoothly, from one to the next in its own time; kept in user://war_track.json,
 ##            for the film scene (tests/war_film.tscn) too
 ## It goes by real time, not the war's: slow motion slows the war and what is followed, not the hand that holds the camera.
 
 const FILE := "user://war_track.json"
-const MODES := ["auto", "free", "front", "unit", "plane", "ride", "city", "win", "track"]
-const NAME := {"auto": "자동 연출", "free": "자유 시점", "front": "전선", "unit": "부대", "plane": "비행기", "ride": "미사일", "city": "도시", "win": "점령", "track": "경로 재생"}
+const MODES := ["auto", "free", "front", "unit", "plane", "ride", "city", "sea", "win", "track"]
+const NAME := {"auto": "자동 연출", "free": "자유 시점", "front": "전선", "unit": "부대", "plane": "비행기", "ride": "미사일", "city": "도시", "sea": "바다", "win": "점령", "track": "경로 재생"}
 const LENS := [[62.0, "넓게"], [44.0, "보통"], [24.0, "망원"]]
 const GREAT := 20.0                 # an event this weighty cuts in
 
@@ -104,6 +105,8 @@ func _live() -> bool:
 		"ride": return (S.ref as War.Shot) in war.shots or S.has("end")
 		"unit": return (S.ref as War.Unit).alive or S.t < 3.0
 		"nuke": return is_instance_valid(S.ref)
+		"ship": return (S.ref as WarSea.Hull).alive or S.t < 5.0
+		"boat": return (S.ref as WarSea.Landing) in war.sea.landings and (S.ref as WarSea.Landing).st == "run"
 	return true
 func _shot(kind: String, ref, at: Vector3, dur: float) -> Dictionary: return {"kind": kind, "ref": ref, "at": at, "t": 0.0, "dur": dur, "a": R.randf_range(0, TAU), "w": R.randf_range(0.05, 0.12) * (1.0 if R.randf() < 0.5 else -1.0), "r": 16.0, "h": 7.0, "side": 1.0 if R.randf() < 0.5 else -1.0}
 ## the shot of a thing that has happened
@@ -118,6 +121,9 @@ func _of(e: Dictionary) -> Dictionary:
 		"town":
 			if (ref as War.Town).side == 0: return _flag(ref)
 			var s := _shot("orbit", null, e.at, 7.0); s.r = 24.0; s.h = 13.0; return s
+		"ship": return _shot("ship", ref, e.at, 8.0)
+		"landing": return _shot("boat", ref, e.at, 11.0)
+		"beach": return _beach(ref)
 		"guns": var s := _shot("unit", ref, e.at, 6.0); s.r = 6.5; return s
 		"fight": return _shot("unit", ref, e.at, 7.0)
 		"burst": return _still(e.at, 15.0, 6.0, 5.0)
@@ -169,6 +175,7 @@ func _choose() -> Dictionary:
 			return _guns()
 		"unit": return _fighters()
 		"front": var s := _front(); if not s.is_empty(): return s
+		"sea": var s := _sea(); if not s.is_empty(): return s
 		"city":
 			var l := war.towns.filter(func(t: War.Town) -> bool: return Korea.towns()[t.i][3] > 2); l.sort_custom(func(a: War.Town, b: War.Town) -> bool: return a.hold < b.hold)
 			var t: War.Town = l[R.randi() % (4 if l[0].hold < 1.0 else l.size())]; var s := _shot("orbit", null, Vector3(t.p.x, 2.5, t.p.y), 9.0); s.r = 22.0; s.h = R.randf_range(8, 16); return s
@@ -181,6 +188,16 @@ func _choose() -> Dictionary:
 			if not best.is_empty() and R.randf() < 0.85: _seen = best.t; var s := _of(best); if not s.is_empty(): s.what = best.kind; return s
 			return _front() if R.randf() < 0.6 else _fighters()
 	return _wide()
+## the sea: a landing if there is one, else a ship, one that fights before one that does not
+func _sea() -> Dictionary:
+	var l := war.sea.landings.filter(func(q: WarSea.Landing) -> bool: return q.st == "run")
+	if not l.is_empty(): return _shot("boat", l[0], Vector3.ZERO, 10.0) if R.randf() < 0.5 else _beach(l[0])
+	var s := war.sea.ships.filter(func(q: WarSea.Hull) -> bool: return q.alive and q != S.get("ref")); if s.is_empty(): return {}
+	var f := s.filter(func(q: WarSea.Hull) -> bool: return q.foe != null or q.job == "land"); if not f.is_empty(): s = f
+	return _shot("ship", s[R.randi() % s.size()], Vector3.ZERO, 9.0)
+## from low over the water beside where they come in, along the shore (on it, it stood in the smoke of what falls there)
+func _beach(l: WarSea.Landing) -> Dictionary:
+	var c := l.dir.orthogonal() * (1.0 if R.randf() < 0.5 else -1.0); var a := l.shore - l.dir * 7.0 + c * 12.0; var s := _stand(Vector3(a.x, war.ground(a.x, a.y) + 2.6, a.y), Vector3(l.shore.x - l.dir.x * 0.5, 0.5, l.shore.y - l.dir.y * 0.5), Vector3(-c.x, 0.0, -c.y) * 2.2, 9.0); s.name = "%s 상륙작전" % l.name; return s
 func _guns() -> Dictionary:
 	var l := war.units.filter(func(u: War.Unit) -> bool: return u.alive and u.kind in ["mlrs", "spg", "tel"] and u.foe != null)
 	if l.is_empty(): return _wide()
@@ -227,6 +244,13 @@ func _pose(dt: float, _wdt: float) -> void:
 			var u: War.Unit = S.ref; var g := war.ground(u.p.x, u.p.y); var a: float = u.aim + S.side * (0.5 + 0.35 * k); var r: float = 4.4 if u.kind == "inf" else (6.0 if u.kind == "tank" else S.r)
 			if u.kind in ["mlrs", "spg", "tel", "sam"]: a = u.aim + S.side * (2.2 - 0.3 * k)
 			var at := Vector3(u.p.x, g + 0.5, u.p.y); var c := at + Vector3(sin(a) * r, r * 0.36, cos(a) * r); c.y = maxf(c.y, war.ground(c.x, c.z) + 0.8); _aim(c, at + Vector3(-sin(u.aim), 0.12, -cos(u.aim)) * (r * 0.8 if not u.kind in ["mlrs", "spg", "tel", "sam"] else 0.0), dt, 3.0, 4.0)
+		"ship":   # (low beside it, going with it)
+			var q: WarSea.Hull = S.ref; var a: float = q.yaw + S.side * (0.75 + 0.5 * k); var r := 3.2 + float(q.K.l) * 0.95; var o := Vector3(q.p.x, 0.5, q.p.y)
+			_aim(o + Vector3(-sin(a) * r, r * 0.26 + 0.3, -cos(a) * r), o + Vector3(sin(q.yaw), 0, cos(q.yaw)) * float(q.K.l) * -0.08, dt, 4.0, 5.0)
+		"boat":   # (over the boats' sterns, the shore before them)
+			var l: WarSea.Landing = S.ref; var m := Vector2.ZERO; var n := 0; for b in l.boats: if b.alive and b.wait <= 0.0 and b.st != "gone" and b.kind == "kaav": m += b.p; n += 1
+			m = m / n if n > 0 else l.shore; var c := l.dir.orthogonal() * float(S.side); var from := m - l.dir * (7.0 - 2.0 * k) + c * (4.5 - 3.0 * k)
+			_aim(Vector3(from.x, 2.7 - 0.6 * k, from.y), Vector3(m.x + l.dir.x * 5.0, 0.5, m.y + l.dir.y * 5.0), dt, 3.0, 4.0)
 		"nuke":
 			var n: WarNuke = S.ref; var far: float = n.S * (7.6 if S.t < 6.5 else 4.4) + 14.0; if S.t > 6.5 and not S.has("two"): S.two = true; _fresh = true; S.a += 1.9
 			var a: float = S.a + S.w * 0.4 * S.t; var y := n.S * (1.5 if S.t < 6.5 else 0.28) + 3.0; var tall := minf(n.high(), 3.0 + n.t * n.S * 0.42)
@@ -237,13 +261,15 @@ func caption() -> String:
 	if mode == "free" or mode == "track" or S.is_empty(): return ""
 	match str(S.kind):
 		"unit": return who(S.ref)
-		"stand", "march": return "평양 · 국군 행진"
+		"stand", "march": return str(S.get("name", "평양 · 국군 행진"))
+		"ship": var q: WarSea.Hull = S.ref; return "%s %s" % ["해군" if q.side == 0 else War.SIDE[1], q.K.name]
+		"boat": return "%s 상륙작전" % (S.ref as WarSea.Landing).name
 		"flag": var t := war._town_at(S.at); return t.name if t != null and t.p.distance_to(Vector2(S.at.x, S.at.z)) < t.r + 12.0 else ""
 		"chase", "beside": var a: WarAir.Craft = S.ref; return "%s %s" % [War.SIDE[a.side], WarAir.NAME[a.kind]]
 		"orbit": var t := war._town_at(S.at); return t.name if t != null and t.p.distance_to(Vector2(S.at.x, S.at.z)) < t.r + 6.0 else ""
 	return ""
 static func who(u: War.Unit) -> String:
-	var men := Soldiers.of(u.side); if u.who >= men.size(): return War.SIDE[u.side] + " 낙하산병"
+	var men := Soldiers.of(u.side); if u.who >= men.size(): return "해병대" if u.has_meta("sea") and u.side == 0 else War.SIDE[u.side] + (" 상륙병" if u.has_meta("sea") else " 낙하산병")
 	var m: Dictionary = men[u.who]; return "%s %s · %s %s · 고향 %s" % [m.name, m.rank, War.SIDE[u.side], u.K.name, m.city]
 ## the unit nearest the middle of the picture
 func aimed() -> War.Unit:

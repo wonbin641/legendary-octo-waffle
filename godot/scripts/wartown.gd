@@ -14,7 +14,7 @@ const G := 9.0
 const LOOK := """
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx, fog_disabled;
-uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable; uniform float night = 0.0;
+uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable; uniform float night = 0.0; uniform float snow = 0.0; uniform float wet = 0.0;
 varying vec3 lp; varying vec3 ln; varying float faces; varying vec4 tint;
 %s
 vec3 lin(vec3 s) { return mix(s / 12.92, pow((s + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), s)); }
@@ -36,6 +36,7 @@ void fragment() {
 	else {   // broken through: raw concrete, its floors' edges, rods
 		base = lin(vec3(0.50, 0.47, 0.43)) * (0.55 + 0.6 * g2); base *= mix(0.55, 1.0, smoothstep(0.03, 0.09, abs(fract(lp.y / 0.31) - 0.5))); base = mix(base, lin(vec3(0.30, 0.17, 0.10)), step(0.93, fract(u * 9.0)) * 0.7);
 	}
+	base *= 1.0 - 0.25 * wet; if (bit == 4) { rough = mix(rough, 0.3, wet); base = mix(base, vec3(0.66, 0.71, 0.78), smoothstep(0.0, 0.3, snow * 1.45 - g) * 0.95); }   // (the weather: WarSky.paint)
 	base = mix(base, vec3(0.018, 0.016, 0.014), clamp(tint.a * (0.45 + g * 0.9), 0.0, 0.92));
 	ALBEDO = albedo_of(base); ROUGHNESS = rough; SPECULAR = spec; EMISSION = albedo_of(em);
 }

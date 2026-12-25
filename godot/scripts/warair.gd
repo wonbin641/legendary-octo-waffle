@@ -12,7 +12,7 @@ const NAME := {"kf21": "KF-21", "f15": "F-15K", "mig29": "MiG-29", "su25": "Su-2
 const MOST := 9                      # a side's in the air at once
 class Craft:
 	var kind: String; var side: int; var p: Vector3; var f := Vector3.FORWARD; var roll := 0.0; var hp := 2; var alive := true; var node: MeshInstance3D; var K: Dictionary
-	var to := Vector3.ZERO; var job := "roam"; var foe: Craft = null; var cd := 2.0; var gun := 0.0; var bombs := 0; var drop := 0.0; var age := 0.0; var trail := 0.0; var knock := 0.0; var spin := 0.0; var kt := 0.0; var air := false; var wait := 0.0; var evade := 0.0
+	var to := Vector3.ZERO; var job := "roam"; var foe: Craft = null; var cd := 2.0; var gun := 0.0; var bombs := 0; var drop := 0.0; var age := 0.0; var trail := 0.0; var knock := 0.0; var spin := 0.0; var kt := 0.0; var air := false; var wait := 0.0; var evade := 0.0; var ship: WarSea.Hull = null   # (the ship it goes for)
 class Seeker:
 	var p: Vector3; var f: Vector3; var foe: Craft; var side: int; var t := 0.0; var puff := 0.0
 var war: War; var planes: Array[Craft] = []; var seekers: Array[Seeker] = []; var _next := [4.0, 5.5]; var _wave := [0, 0]; var _mm: MultiMesh; var downed := [0, 0]
@@ -27,7 +27,7 @@ func spawn(kind: String, side: int, at: Vector3, to: Vector3, job: String) -> Cr
 ## a few attackers on a place
 func raid(side: int, p: Vector2, n := 3) -> void:
 	var from := Vector3(p.x + war.R.randf_range(-40, 40), 20.0, p.y + (95.0 if side == 0 else -95.0))
-	for i in n: spawn("f15" if side == 0 else "su25", side, from + Vector3((i - (n - 1) * 0.5) * 5.0, i * 0.8, absf(i - 1) * 4.0 * (1.0 if side == 0 else -1.0)), Vector3(p.x + (i - 1) * 3.0, 0, p.y + war.R.randf_range(-3, 3)), "strike")
+	for i in n: spawn("f15" if side == 0 else "su25", side, from + Vector3((i - (n - 1) * 0.5) * 5.0, i * 0.8, absf(i - 1) * 4.0 * (1.0 if side == 0 else -1.0)), Vector3(p.x + (i - 1) * 3.0, 0, p.y + war.R.randf_range(-3, 3)), "strike").ship = war.sea.near(p, 6.0, 1 - side)
 	war.note(from, 5.0, "plane", planes[planes.size() - 1])
 func bomber(side: int, p: Vector2, kt: float, up: bool) -> Craft:
 	var from := Vector3(p.x + war.R.randf_range(-50, 50), 44.0, p.y + (110.0 if side == 0 else -110.0)); var a := spawn("stealth" if side == 0 else "il28", side, from, Vector3(p.x, 44.0, p.y), "bomb"); a.kt = kt; a.air = up; war.note(from, 30.0, "plane", a)
@@ -46,8 +46,8 @@ func _waves(dt: float) -> void:
 		_wave[s] += 1; var g := gate(s); var k: int = _wave[s] % 5; var foes := war.units.filter(func(u: War.Unit) -> bool: return u.alive and u.side != s); if foes.is_empty(): continue
 		var u: War.Unit = foes[war.R.randi() % foes.size()]; var there := Vector3(u.p.x, 0, u.p.y)
 		if s == 1 and k == 3 and war.turned < 0.0: var t: Array = war.towns.filter(func(q: War.Town) -> bool: return q.main and q.side == 0); if not t.is_empty(): var c: War.Town = t[war.R.randi() % t.size()]; var a := spawn("an2", 1, Vector3(g.x, 11.0, g.z * 0.75), Vector3(c.p.x + 6.0, 11.0, c.p.y), "para"); a.p.y = 11.0; continue
-		var fight := k % 2 == 1
-		for i in 2 + war.R.randi() % 2: spawn(("kf21" if s == 0 else "mig29") if fight else ("f15" if s == 0 else "su25"), s, g + Vector3(i * 5.0, i * 0.8, absf(i) * 4.0 * (1.0 if s == 0 else -1.0)), there + Vector3(war.R.randf_range(-6, 6), 0, war.R.randf_range(-6, 6)), "roam" if fight else "strike")
+		var fight := k % 2 == 1; var boat: WarSea.Hull = war.sea.near(Vector2(war.R.randf_range(-130, 130), war.R.randf_range(-190, 20)), 60.0, 1 - s) if not fight and k % 4 == 2 else null; if boat != null: there = Vector3(boat.p.x, 0, boat.p.y)   # (every so often a ship)
+		for i in 2 + war.R.randi() % 2: spawn(("kf21" if s == 0 else "mig29") if fight else ("f15" if s == 0 else "su25"), s, g + Vector3(i * 5.0, i * 0.8, absf(i) * 4.0 * (1.0 if s == 0 else -1.0)), there + Vector3(war.R.randf_range(-6, 6), 0, war.R.randf_range(-6, 6)), "roam" if fight else "strike").ship = boat
 		war.sound("w_jet", g, 0.6)
 
 func step(dt: float) -> void:
@@ -111,6 +111,7 @@ func _plane(a: Craft, dt: float) -> void:
 			elif flat < 12.0: a.to = Vector3(war.R.randf_range(-70, 70), 20, a.p.z + war.R.randf_range(-60, 60))
 			if a.age > 45.0: a.job = "home"; a.to = gate(a.side)
 		"strike":   # in high, down on it, bombs away, up and home
+			if a.ship != null: if a.ship.alive: a.to = Vector3(a.ship.p.x, 0, a.ship.p.y)
 			goal = Vector3(a.to.x, 18.0 if flat > 34.0 else 5.5 + floor_, a.to.z)
 			if flat < 15.0 and a.bombs > 0:
 				a.drop -= dt

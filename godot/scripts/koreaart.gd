@@ -16,6 +16,7 @@ const SOLID := """
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx, fog_disabled;
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
+uniform float snow = 0.0; uniform float wet = 0.0;   // (the weather: WarSky.paint)
 varying vec3 wp; varying vec3 wn;
 %s
 vec3 lin(vec3 s) { return mix(s / 12.92, pow((s + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), s)); }
@@ -44,6 +45,11 @@ void fragment() {
 	} else if (pat == 4) { base *= 0.85 + 0.3 * texture(noise_tex, wp.xz * 0.5).b; }
 	else if (pat == 5) { base *= 0.6 + 0.5 * texture(noise_tex, wp.xz * 0.9 + wp.y * 0.4).b + 0.3 * max(n.y, 0.0); spec = 0.1; }
 	else if (pat == 6) { base *= 0.72 + 0.5 * texture(noise_tex, vec2(u, wp.y) * 0.9 + wp.xz * 0.2).b; base *= 0.88 + 0.12 * smoothstep(0.02, 0.06, abs(fract(wp.y / 0.32) - 0.5)); }
+	if (wet > 0.0) { float w = wet * smoothstep(-0.2, 0.6, n.y); float pool = smoothstep(0.52, 0.62, texture(noise_tex, wp.xz * 0.19).b) * (pat == 1 ? 1.0 : 0.0) * nk; base *= 1.0 - 0.38 * w; rough = mix(rough, mix(0.42, 0.08, pool), w); spec = mix(spec, 0.55, w); }
+	if (snow > 0.0) {   // it gathers in patches at first; the woods keep some of their green, what moves about has less on it
+		float g = texture(noise_tex, wp.xz * 0.11).b * 0.55 + texture(noise_tex, wp.xz * 0.63 + 0.2).b * 0.45; float lie = smoothstep(0.0, 0.3, snow * 1.45 - g) * smoothstep(0.2, 0.7, n.y) * (pat == 1 ? 1.0 : (pat == 5 ? 0.85 : 0.6)); lie = max(lie, snow * 0.22 * step(1.5, float(pat)) * step(float(pat), 2.5));
+		base = mix(base, vec3(0.66, 0.71, 0.78) * (0.86 + 0.28 * g), lie); rough = mix(rough, 0.9, lie); metal *= 1.0 - lie;
+	}
 	ALBEDO = albedo_of(base); METALLIC = metal; ROUGHNESS = rough; SPECULAR = spec;
 	if (COLOR.a > 0.01) EMISSION = albedo_of(lin(COLOR.rgb) * COLOR.a * 3.0);   // (the fire behind a rocket, a tracer: ArtKit's glow)
 }
@@ -102,6 +108,7 @@ shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx, fog_disabled;
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 uniform sampler2D shore : filter_linear, repeat_disable;
+uniform float snow = 0.0; uniform float wet = 0.0;
 varying vec3 wp;
 %s
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
@@ -116,8 +123,10 @@ void fragment() {
 	float foam = smoothstep(0.62, 0.8, c.b * 0.5 + b.b * 0.5 + 0.35 * (1.0 - smoothstep(0.0, 1.3, d + 0.35 * sin(TIME * 0.8 + a.b * 14.0)))) * (1.0 - smoothstep(0.9, 1.9, d)) * (1.0 - s.g * 0.8);
 	col = mix(col, vec3(0.78, 0.84, 0.84), foam * 0.8);
 	float k = 1.0 - smoothstep(25.0, 130.0, far); vec2 g = (b.rg - 0.5) * 0.34 + (c.rg - 0.5) * 0.26 + (a.rg - 0.5) * 0.12;
+	float grey = max(snow, wet); col = mix(col, vec3(dot(col, vec3(0.3, 0.55, 0.15))) * vec3(0.92, 1.0, 1.08), grey * 0.55); float ice = smoothstep(0.35, 0.75, s.g) * smoothstep(0.25, 0.8, snow + (b.b - 0.5) * 0.4);
+	col = mix(col, vec3(0.50, 0.58, 0.64) * (0.8 + 0.4 * a.b) * (0.75 + 0.35 * smoothstep(0.03, 0.10, abs(c.r - 0.5))), ice); g *= (1.0 - ice) * (1.0 + 0.5 * wet);   // (the rivers freeze, cracked here and there)
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(vec3(g.x * k, 1.0, g.y * k)), 0.0)).xyz);
-	ALBEDO = albedo_of(col); ROUGHNESS = mix(0.16, 0.85, foam); SPECULAR = 0.5; METALLIC = 0.0;
+	ALBEDO = albedo_of(col); ROUGHNESS = mix(mix(0.16, 0.85, foam), 0.35, ice); SPECULAR = 0.5; METALLIC = 0.0;
 }
 """
 const WATER_Y := 0.1
