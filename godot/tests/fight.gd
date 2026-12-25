@@ -38,8 +38,9 @@ extends Node
 # bring down: that it wounds him, wakes him, hears him roar and is hurt by him is what is asked. 최종장1 (23, (다음 버전)) is fought from
 # a seat, by a piece of its own (_seat_fight): over nine seeds (7023 to 7031) the bot, whose hand is surer than anybody's, brought
 # down 53 to 56 of the 58 to 65 sent in its three minutes, and the base was not touched till it took its hands off: 25 at least; and somebody was in the gun's reach for 71 to
-# 85% of every wave: two thirds at least
-const MIN_KILLS := {1: 5, 6: 4, 5: 10, 2: 3, 21: 5, 22: 0, 3: 3, 7: 4, 8: 6, 4: 2, 14: 7, 9: 1, 10: 7, 16: 4, 17: 4, 19: 3, 20: 3, 23: 25}
+# 85% of every wave: two thirds at least. 최종장2 (24, (다음 버전)) is played whole, its five goals and both films, by its own bot
+# (tests/ground_bot.gd, a middling hand in 이지모드; _ground_fight): 81 to 84 fell of the 81 and more that stand and come down there
+const MIN_KILLS := {1: 5, 6: 4, 5: 10, 2: 3, 21: 5, 22: 0, 3: 3, 7: 4, 8: 6, 4: 2, 14: 7, 9: 1, 10: 7, 16: 4, 17: 4, 19: 3, 20: 3, 23: 25, 24: 60}
 const MOMENTS := {2: ["infected", "antidote"], 21: ["infected", "antidote"], 22: ["card", "roar", "wound", "herd"], 3: ["cage"], 7: ["stampede"], 8: ["cage"], 14: ["card", "wind", "go", "charge heard"]}
 const SECONDS := {8: 200.0}   # 3-2 lets its animals out one at a time, the first ones tame: it takes longer to be bitten
 const SECONDS_ELSE := 80.0
@@ -79,8 +80,8 @@ func _harness(name: String, ok: bool, info = "") -> void:
 # the pieces, each played in a game of its own: a fight in each stage (9: stage 5, the toy room, in its first mode; 10:
 # stage 6-1, the elves' Silverwood, on your own as the elf (단독 모드, stage 6's law, 1.101.0; the swap mode till then), 16: 6-B so; 17: 5-1, the kitchen, 1.87.0; 19: 5-2, the bathroom, 1.89.0; 20: 5-3, the living room, 1.90.0), 6-1's two team battles, 6-B's three on the caldera (its summon battle
 # twice), 6-2 twice, 6-A's raid and its keys, 6-1's battle keys, the keys on your own there (6-1's swap keys until stage 6's law), the toy flamethrower, the toy slingshot's
-# shot, the ruler's swing, falling, the coins' continue screen, stage 6's law from its oath to the elf's scope, what the dwarf's run leaves, and the film 5-2 begins with (1.102.0); 23: 최종장1, from the menu through its film to the Vulcan ((다음 버전))
-const PIECES := ["fight 1", "fight 6", "fight 5", "fight 2", "fight 21", "fight 22", "fight 3", "fight 7", "fight 8", "fight 4", "fight 14", "fight 9", "fight 10", "fight 16", "fight 17", "fight 19", "fight 20", "fight 23",
+# shot, the ruler's swing, falling, the coins' continue screen, stage 6's law from its oath to the elf's scope, what the dwarf's run leaves, and the film 5-2 begins with (1.102.0); 23: 최종장1, from the menu through its film to the Vulcan; 24: 최종장2, from the menu to its result sheet ((다음 버전))
+const PIECES := ["fight 1", "fight 6", "fight 5", "fight 2", "fight 21", "fight 22", "fight 3", "fight 7", "fight 8", "fight 4", "fight 14", "fight 9", "fight 10", "fight 16", "fight 17", "fight 19", "fight 20", "fight 23", "fight 24",
 	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "cplain elf 700 end", "cplain dwarf 260 part", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "lonekeys", "third 1", "third 2", "third 4", "third 9", "view3 camera", "view3 hands", "view3 keys", "view3 places", "flame", "sling", "ruler", "death", "coin", "sink", "law", "forge", "giant"]
 const FINAL_PIECES := ["flame", "sling", "keys", "cplain elf 700 end", "cplain dwarf 260 part", "raid elf 700"]   # those with a final check in them (final_check): all that the final test plays
 # a piece's seed, where it is not the usual one (7000 + the stage; 7300 + the mode; 7400 + the people) but that plus this.
@@ -113,6 +114,7 @@ func _ready() -> void:
 	match w[0]:
 		"fight":
 			if int(w[1]) == 23: await _seat_fight()      # (최종장1: from the seat at the Vulcan, (다음 버전))
+			elif int(w[1]) == 24: await _ground_fight()  # (최종장2: on foot, its goals one after the other, (다음 버전))
 			else: _fight(int(w[1]))
 		"third": _fight(int(w[1]), true)
 		"realm": _realm(w[1], w[2], float(w[3]))
@@ -1249,4 +1251,26 @@ func _seat_fight() -> void:
 	main.command("start 1")
 	for i in 30: main.tick(DT)
 	check("left for the 메인메뉴 in the middle of it, its sky is empty and its sounds silent; and in the next stage you stand on your own feet, your own gun in hand", left_ == "menu" and sky == 0 and not loud and pl.seat == null and main.world.airbase == null and not main.guns.none and main.state == "playing" and seat.raid == null, [left_, sky, loud, pl.seat == null, main.world.airbase == null, main.guns.none, main.state])
+	main.command("menu")
+
+## 최종장2 ((다음 버전)) from the 메인메뉴 to its result sheet, in 이지모드 and with nothing bought: its files read in, its film skipped in the
+## middle, the five goals fought through by its own bot (tests/ground_bot.gd: it sees, aims and walks like a middling player, and uses
+## the game's own walking, crouching, trigger and E), the ending's film, the sheet. Then left, and another stage begun.
+func _ground_fight() -> void:
+	Store.set_mode("easy"); seed(7024 + off); Store.save.cleared = [23]; Store.save.asl = {"at": 0, "time": 0, "coins": 0}; Store.save.money = 0; Store.fix_save(); main.to_menu(); var ui = main.ui; ui.show_screen("menu"); ui.sel = 24; ui.refresh_menu(); ui.start_now(24); var way := [ui.cur, main.state]; var n := 0
+	while main.state != "cutscene" and n < 6000: n += 1; await get_tree().process_frame
+	way.append_array([main.state, main.cut.kind(), n > 1])
+	for i in 200: main._cut_step(DT)
+	_tap(KEY_SPACE); way.push_back(main.state); var f: Assault = main.world.field.fight; var g = main.game; var own: Array = [main.guns.none, main.guns.cur, f.lends()]; way.append_array([f.at, g.kills, Vector2(main.player.pos.x, main.player.pos.z).distance_to(Field.START) < 0.5])
+	var bot = load("res://tests/ground_bot.gd").new(); bot.hired = true; bot.main = main; bot.R.seed = 11 + off; bot.args = {"skill": "0.5", "secs": "1100", "ms": "240000"}; add_child(bot); if main.guns.slots.has("rifle"): main.guns.switch_to("rifle")
+	var r: Dictionary = await bot.play(); bot.queue_free(); var k := 0; var end := [main.state]; main.joy = Vector2.ZERO; main.guns.trigger = false
+	while main.state != "gameover" and k < 1200:      # (the flag up, the banner read, the ending's film to its end, the sheet)
+		k += 1; main._process(DT); if main.state != end[-1]: end.push_back(main.state)
+	var flag: bool = f.flag != null and f.flag.visible; var S: Dictionary = Store.save; var paid: int = int(g.stats.earned)
+	print("   stage 최종장2: %.0f s, each goal [seconds, hurt, kills] %s, kills %d, shots %d, hits %d, hurt %.0f, earned %d, a tick %.1f ms at worst, the end %s" % [r.time, str(r.by), r.kills, r.shots, r.hits, r.hurt, paid, r.worst, str(end)])
+	check("stage 최종장2 from the 메인메뉴: its own files read in behind their window, its film, a key ending it in the middle, and you are on your feet at the ridge with a rifle in your hands, nobody hurt yet; there a middling bot fights through all five goals in 이지모드 (%d of theirs down at least, none of the goals over in less than fifteen seconds, the whole within a quarter of an hour), hoists the flag, sees the ending's film and gets the sheet; the stage counts as cleared, what it earned is in the bag, and the next run begins from the first goal" % MIN_KILLS[24],
+		way == ["getting", "menu", "cutscene", "field", true, "playing", 0, 0, true] and own == [false, "rifle", true] and r.won and r.fell == "" and (r.by as Array).size() == 5 and (r.by as Array).all(func(q: Array) -> bool: return q[0] >= 15) and r.kills >= int(MIN_KILLS[24]) and r.time < 900.0 and end == ["playing", "cutscene", "gameover"] and g.result == "clear" and flag and S.cleared.has(24) and int(S.money) == paid and paid > 100000 and int(S.asl.at) == 0, [way, own, r, end, g.result, flag, S.cleared, int(S.money), paid, S.asl])
+	main.command("start 1"); var loud: bool = Snd._loops.keys().any(func(q: String) -> bool: return (q.begins_with("f1_") or q.begins_with("f2_")) and Snd._loops[q] != null and Snd._loops[q].playing)
+	for i in 30: main.tick(DT)
+	check("in the next stage nothing of it is left: no field, its loops silent, nobody crouches", main.world.field == null and not loud and not main.player.may_duck and f.sk == null and main.state == "playing", [main.world.field == null, loud, main.player.may_duck, f.sk == null, main.state])
 	main.command("menu")

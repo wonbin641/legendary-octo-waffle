@@ -39,7 +39,7 @@ func sight(H: Hud, ci, s: Vector2, c: Vector2, touch: bool) -> void:
 	# what your hands are at: a ring round the crosshair filling
 	if f.work:
 		ci.draw_arc(c, 30.0, 0, TAU, 48, Color(0, 0, 0, 0.45), 7.0); ci.draw_arc(c, 30.0, 0, TAU, 48, Color(Hud.INK, 0.25), 4.0); ci.draw_arc(c, 30.0, -PI / 2.0, -PI / 2.0 + TAU * clampf(f.use_k, 0.0, 1.0), 48, GO, 4.0)
-		H._t(ci, m.f_bold, "폭약을 걷어내는 중" if f.what == "charge" else "태극기를 올리는 중", c.x, c.y + 40.0, 13, Hud.INK, "center")
+		H._t(ci, m.f_bold, {"charge": "폭약을 걷어내는 중", "nest": "진지를 무너뜨리는 중"}.get(f.what, "태극기를 올리는 중"), c.x, c.y + 40.0, 13, Hud.INK, "center")
 
 static func _lozenge(ci, p: Vector2, r: float, k: Color) -> void: ci.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -r), p + Vector2(r, 0), p + Vector2(0, r), p + Vector2(-r, 0)]), k)
 
@@ -118,7 +118,9 @@ func _now(H: Hud, ci, r: Rect2, f: Assault, touch: bool) -> void:
 			var k := f.held / Assault.HOLD_T; var tx := "레이더 앞의 적을 몰아내세요" if not f.told.has("radar") else ("적이 안에 있음 · %d명" % int(f.lull) if f.lull > 0 else ("레이더로 돌아가세요" if f.away else "레이더 켜는 중")); var hot: bool = f.told.has("radar") and (f.lull > 0 or f.away)
 			var tw := r.size.x * 0.5; H._t(ci, m.f_bold, cut(H, m.f_bold, tx, fs, tw if f.told.has("radar") else r.size.x), r.position.x, y + 2.0, fs, Hud.ALARM.lerp(Hud.INK, 0.4 * beat) if hot else Hud.INK, "left", false)
 			if f.told.has("radar"): var pw := H._t(ci, m.f_mono, "%d%%" % floori(k * 100.0), r.end.x, y + 1.0, 14, Hud.INK, "right", false); _bar(ci, Rect2(r.position.x + tw + 6.0, y + 8.0, r.size.x - tw - pw - 14.0, 6.0), k, Hud.STEEL if hot else Hud.VITAL)
-		"apron": H._t(ci, m.f_bold, cut(H, m.f_bold, "기관총 진지 · 옆이나 뒤로 돌아가세요", fs, r.size.x), r.position.x, y + 2.0, fs, Hud.INK, "left", false)
+		"apron":
+			var tx := "기관총 진지 · 옆이나 뒤로 돌아가세요" if f.manned() else ("다른 병사가 총을 잡으러 갑니다" if f.taken() else "총이 비었습니다 · 진지를 무너뜨리세요")
+			H._t(ci, m.f_bold, cut(H, m.f_bold, tx, fs, r.size.x), r.position.x, y + 2.0, fs, Hud.INK, "left", false)
 		"tower":
 			var tx := "강하 대대장을 찾으세요" if f.phase == 0 else ("강하 대대장을 쓰러뜨리세요" if f.chief != null else ("깃대에 태극기를 올리세요" if f.out_t < 0.0 else "기지를 되찾았습니다")); H._t(ci, m.f_bold, cut(H, m.f_bold, tx, fs, r.size.x), r.position.x, y + 2.0, fs, Hud.INK, "left", false)
 static func _bar(ci, r: Rect2, k: float, col: Color) -> void: ci.draw_rect(r, Color(Hud.INK, 0.14)); ci.draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(k, 0.0, 1.0), r.size.y)), col)
