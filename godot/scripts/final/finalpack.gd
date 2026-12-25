@@ -55,7 +55,7 @@ static var ready := 0                             # which stage's is in
 func _init(u: Ui) -> void: ui = u
 
 static func here() -> bool: return ResourceLoader.exists(PROBE)
-static func is_final(s: int) -> bool: return s == Store.ST_FINAL
+static func is_final(s: int) -> bool: return s == Store.ST_FINAL or s == Store.ST_FINAL2
 ## everything in it that is read in before the stage (pictures, meshes, sounds, songs)
 static func files(s := Store.ST_FINAL) -> PackedStringArray:
 	var out := {}

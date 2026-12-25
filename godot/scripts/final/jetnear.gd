@@ -76,7 +76,7 @@ static func wheel(k: ArtKit, at: Vector3, r: float, w: float, fine: bool) -> voi
 	else: k.at(Vector3(0, -w * 0.5, 0)); k.cyl(r, r, w, 12); k.pop()
 	k.pop()
 
-static func _shape(k: ArtKit, fine: bool) -> void:
+static func _shape(k: ArtKit, fine: bool, flies := false) -> void:
 	var L := fair(BODY, 4 if fine else 1); var n := 40 if fine else 18; var from := k.vs.size(); JetArt.body(k, L, UP, DN, n); _skin(k, from, 0)
 	# the hump behind the glass
 	k.paint(UP, 0.12, 0.5, SK); var rings: Array = []
@@ -115,7 +115,7 @@ static func _shape(k: ArtKit, fine: bool) -> void:
 	for q: Array in [[2.02, 2.16, Color("23406e")], [2.17, 2.215, Color("d9b13a")], [2.36, 2.462, Color("33393c")]]:
 		var a: float = inverse_lerp(FIN[6], FIN[7], q[0]); var b: float = inverse_lerp(FIN[6], FIN[7], q[1])
 		JetArt.wing(k, [Vector3(0, q[0], lerpf(FIN[0], FIN[1], a) + 0.006), lerpf(FIN[2], FIN[3], a) + 0.012, lerpf(FIN[4], FIN[5], a) + 0.010], [Vector3(0, q[1], lerpf(FIN[0], FIN[1], b) + 0.006), lerpf(FIN[2], FIN[3], b) + 0.012, lerpf(FIN[4], FIN[5], b) + 0.010], q[2], q[2], Vector3.RIGHT)
-	_legs(k, fine)
+	if not flies: _legs(k, fine)
 	# the tank under its belly
 	k.at(Vector3(0, -0.965, 0)); JetArt.body(k, fair([[2.70, 0, 0.012, 0.012, 2.0], [2.35, 0, 0.120, 0.120, 2.0], [1.55, 0, 0.245, 0.245, 2.0], [0.60, 0, 0.280, 0.280, 2.0], [-0.60, 0, 0.275, 0.275, 2.0], [-1.70, 0, 0.175, 0.175, 2.0], [-2.30, 0, 0.030, 0.030, 2.0]], 3 if fine else 1), Color("b9bfc1"), Color("b9bfc1"), 22 if fine else 8, 0.45)
 	if fine: for a: float in [PI * 0.25, PI * 0.75, -PI * 0.5]: k.at(Vector3.ZERO, Vector3(0, 0, a)); JetArt.wing(k, [Vector3(0.12, 0, -1.55), 0.62, 0.02], [Vector3(0.44, 0, -1.90), 0.34, 0.01], Color("b9bfc1"), Color("b9bfc1")); k.pop()
@@ -240,6 +240,11 @@ static func plain() -> ArrayMesh:
 	var k := ArtKit.new(); k.at(Vector3(0, H, 0)); _shape(k, false); k.paint("1c2429", 0.1, 0.10, P); var rings: Array = []; for q: Array in DOME: rings.push_back(arch(q, 8))
 	k.grid(rings, false, true, [], PackedFloat32Array(), false, Vector3.UP)
 	_marks(k, fair(BODY, 1), false); k.pop(); _m.plain = k.mesh(); return _m.plain
+## one in the air, its wheels up (최종장2: two of ours go over; Assault)
+static func flying() -> ArrayMesh:
+	if _m.has("flies"): return _m.flies
+	var k := ArtKit.new(); _shape(k, false, true); k.paint("1c2429", 0.1, 0.10, P); var rings: Array = []; for q: Array in DOME: rings.push_back(arch(q, 8))
+	k.grid(rings, false, true, [], PackedFloat32Array(), false, Vector3.UP); _marks(k, fair(BODY, 1), false); _m.flies = k.mesh(); return _m.flies
 ## what it keeps the sun off, on the ground: a picture (white: in its shade) over the box SHADE, its own x and z: from where, how far
 const SHADE := [-2.8, -13.0, 10.6, 20.0]; const DOTS := Vector2i(208, 392)
 static func shade() -> ImageTexture:

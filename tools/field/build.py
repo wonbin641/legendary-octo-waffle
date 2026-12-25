@@ -132,7 +132,9 @@ def main(work, out, only=None, rough=False):
         hill |= np.hypot(X - cx, Z - cz) < R * 1.6
     j, i = np.nonzero(reach.astype(bool) | hill)
     from bake import _sun, chunks, pmap
-    p = np.stack([c[i], G.height(c[i], c[j]) + .02, c[j]], 1)
+    # (가리는 땅은 성긴 그물이라 오목한 능선 발치와 구덩이 바닥에서는 진짜 땅보다 조금 위에 떠 있음: 둘레에 물건이 없는 데서는 그 위에서 잼)
+    up = .02 + .16 * (hill & (near == 0))[j, i]
+    p = np.stack([c[i], G.height(c[i], c[j]) + up, c[j]], 1)
     nn = np.tile([0, 1.0, 0], (len(p), 1))
     k = 2 if rough else 6
     light[j, i, 1] = np.concatenate(pmap(_sun, [(p[s], nn[s], k) for s in chunks(len(p), 32)]))
