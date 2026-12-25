@@ -110,6 +110,18 @@ func prepare() -> void:
 		mi.scale = Vector3.ONE * 0.001; mi.position = Vector3(-0.2 + i * 0.006, -0.22, -0.6); _warm.add_child(mi)   # (1.102.0: at its full size it was two pixels wide, and seven dots stood there all through the giant's film)
 var _warm: Node3D = null
 var _warm_n := 0
+## what is drawn only as a toy is hit, wet, stuck, broken, back in the game or swept up (and a brick man's wall), each on a mesh
+## like its own, to be made ready behind the briefing (Rehearsal, 1.105.0: a computer's renderer makes one for each way a mesh
+## keeps its corners, so prepare()'s specks are not enough there)
+func first() -> Array:
+	var wet := Gfx.std(Color.WHITE, 0.07); wet.rim_enabled = true
+	# (a soldier's plastic as he blinks out and in, dry and wet: solid as he came into the room, see-through since. ToyFoes._fade)
+	var on := MeshInstance3D.new(); var thin: Array = []
+	for m: StandardMaterial3D in [Gfx.std(Color.WHITE, 0.45), wet.duplicate()]:
+		on.material_override = m; Gfx.three_like(on); MoonShadow.no_receive(on); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; thin.push_back([ToyArt.part("grenade", 1), m])
+	on.free()
+	return [[Gfx.merge_boxes([[0.1, 0.1, 0.1, 0, 0, 0, "ffffff"]]), tf.en._mat], [ToyArt.part("grenade", 1), plastic(Color.WHITE)], [ToyArt.part("grenade", 1), wet], [_strand_mesh(), _goo_mat(GOO_COL.keys()[0])],
+		[half_mesh(1.0), _clear_mat()], [PlaneMesh.new(), _shadow_mat()], [Rehearsal.tri(Rehearsal.FLAT | Mesh.ARRAY_FORMAT_NORMAL), _mark_mat()]] + thin
 
 # ---------------- little helpers ----------------
 func rnd(a: float, b: float) -> float: return rng.randf_range(a, b)

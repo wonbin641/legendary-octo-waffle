@@ -95,12 +95,23 @@ func occupied(minx: float, minz: float, maxx: float, maxz: float, m: float) -> b
 ## (the float rounding is at most 8 millionths of a metre this side of 256 m, the largest world being 178)
 const TOUCH := 1e-5
 
-## (this and ground_at and ceil_at walk the index's cells themselves, in query_near's order, rather than gather a list first)
+## (this and ground_at and ceil_at walk the index's cells themselves, in query_near's order, rather than gather a list first. The
+## three are asked hundreds of times a frame, so the cells' numbers are worked out here and not by _ci (the same: below nought
+## it all comes to the first cell), and a body in one cell, as most are, needs no mark on the boxes it has looked at: 1.105.0)
+const SPK := 1.0 / SPC
 func collide_at(x: float, y: float, z: float, r: float, h: float) -> Box:
-	qstamp += 1; var st := qstamp
 	var x0 := x - r + TOUCH; var x1 := x + r - TOUCH; var z0 := z - r + TOUCH; var z1 := z + r - TOUCH; var top := y + h
-	for i in range(_ci(x0), _ci(x1) + 1):
-		for j in range(_ci(z0), _ci(z1) + 1):
+	var n1 := SPN - 1; var so := SPO
+	var i0 := clampi(int((x0 + so) * SPK), 0, n1); var i1 := clampi(int((x1 + so) * SPK), 0, n1); var j0 := clampi(int((z0 + so) * SPK), 0, n1); var j1 := clampi(int((z1 + so) * SPK), 0, n1)
+	if i0 == i1 and j0 == j1:
+		for b: Box in cells[j0 * SPN + i0]:
+			if x1 <= b.minx or x0 >= b.maxx or z1 <= b.minz or z0 >= b.maxz: continue
+			if top <= b.miny or y >= b.maxy - 0.001: continue
+			return b
+		return null
+	qstamp += 1; var st := qstamp
+	for i in range(i0, i1 + 1):
+		for j in range(j0, j1 + 1):
 			for b: Box in cells[j * SPN + i]:
 				if b.q == st: continue
 				b.q = st
@@ -132,11 +143,18 @@ func move_xz(p: Vector3, dx: float, dz: float, r: float, h: float, step_h: float
 	return [p, blocked]
 
 func ground_at(x: float, y: float, z: float, r: float) -> float:
-	var g := floor_y(x, z)
-	qstamp += 1; var st := qstamp
+	var g := 0.0 if PIT == null else floor_y(x, z)
 	var x0 := x - r; var x1 := x + r; var z0 := z - r; var z1 := z + r; var lim := y + 0.06
-	for i in range(_ci(x0), _ci(x1) + 1):
-		for j in range(_ci(z0), _ci(z1) + 1):
+	var n1 := SPN - 1; var so := SPO
+	var i0 := clampi(int((x0 + so) * SPK), 0, n1); var i1 := clampi(int((x1 + so) * SPK), 0, n1); var j0 := clampi(int((z0 + so) * SPK), 0, n1); var j1 := clampi(int((z1 + so) * SPK), 0, n1)
+	if i0 == i1 and j0 == j1:
+		for b: Box in cells[j0 * SPN + i0]:
+			if x1 <= b.minx or x0 >= b.maxx or z1 <= b.minz or z0 >= b.maxz: continue
+			if b.maxy <= lim and b.maxy > g: g = b.maxy
+		return g
+	qstamp += 1; var st := qstamp
+	for i in range(i0, i1 + 1):
+		for j in range(j0, j1 + 1):
 			for b: Box in cells[j * SPN + i]:
 				if b.q == st: continue
 				b.q = st
@@ -146,10 +164,12 @@ func ground_at(x: float, y: float, z: float, r: float) -> float:
 
 func ceil_at(x: float, y: float, z: float, r: float, h: float) -> float:
 	var c := INF
-	qstamp += 1; var st := qstamp
 	var x0 := x - r; var x1 := x + r; var z0 := z - r; var z1 := z + r; var lim := y + h - 0.05
-	for i in range(_ci(x0), _ci(x1) + 1):
-		for j in range(_ci(z0), _ci(z1) + 1):
+	var n1 := SPN - 1; var so := SPO
+	var i0 := clampi(int((x0 + so) * SPK), 0, n1); var i1 := clampi(int((x1 + so) * SPK), 0, n1); var j0 := clampi(int((z0 + so) * SPK), 0, n1); var j1 := clampi(int((z1 + so) * SPK), 0, n1)
+	qstamp += 1; var st := qstamp
+	for i in range(i0, i1 + 1):
+		for j in range(j0, j1 + 1):
 			for b: Box in cells[j * SPN + i]:
 				if b.q == st: continue
 				b.q = st
@@ -270,7 +290,7 @@ func _pad_nav() -> void:
 		for i in n:
 			if nav_blocked[row + i] == 0: d0[at + i] = -1
 	_pdist0 = d0
-	nav_dist = PackedInt32Array(); nav_dist.resize(P * P); nav_dist.fill(-1); _bfs.resize(P * P); flow_busy = false
+	nav_dist = PackedInt32Array(); nav_dist.resize(P * P); nav_dist.fill(-1); _bfs.resize(P * P); _flow_drop()
 
 ## something small went (a crate broke): redo only the cells round where it stood
 func nav_patch(minx: float, minz: float, maxx: float, maxz: float) -> void:
@@ -286,7 +306,7 @@ func nav_patch(minx: float, minz: float, maxx: float, maxz: float) -> void:
 	for j in range(j0, j1 + 1):
 		for i in range(i0, i1 + 1):
 			var b := nav_blocked[j * nav_n + i]; var at := (j + 1) * _np + i + 1; _pblk[at] = b; _pdist0[at] = -2 if b != 0 else -1
-	flow_busy = false   # (a search under way was looking at the grid as it was)
+	_flow_drop()   # (a search under way was looking at the grid as it was)
 
 ## colliders went (a cage's walls, the watchtower, the pit's floor): redo the grid only round where each stood. The same grid
 ## as build_nav would make (every cell a gone box marked is in its patch, and every box that marks a cell there is found)
@@ -297,49 +317,82 @@ func nav_patch_boxes(bs: Array) -> void:
 func update_flow(px: float, pz: float) -> void:
 	flow_start(px, pz); flow_step(-1)
 
-# a search under way: its field and queue, how far it has got, and the player's cell it started from
+## a search under way: its field and queue, how far it has got, and the player's cell it started from
+class Search extends RefCounted:
+	var P := 0; var dist := PackedInt32Array(); var q := PackedInt32Array(); var s := 0; var sb := false
+	var head := 0; var tail := 1; var layer_end := 1; var d := 1
+	var task := -1   # the pool's number for it while another of the computer's cores does it (1.105.0)
+	## carry it on for at most this many microseconds (-1: to its end). True when done
+	func step(budget_usec: int) -> bool:
+		var dist_ := dist; var q_ := q; dist = PackedInt32Array(); q = PackedInt32Array()   # (sole owners: no copies)
+		var h := head; var h0 := h; var t := tail; var le := layer_end; var dd := d; var w := P; var up := w + 1; var um := w - 1
+		var stop := Time.get_ticks_usec() + budget_usec if budget_usec >= 0 else 0
+		while h < t:
+			if h == le: le = t; dd += 1
+			if stop != 0 and (h & 511) == 0 and h > h0 and Time.get_ticks_usec() > stop: break
+			var c: int = q_[h]; h += 1
+			var r: int = dist_[c + 1]; var l: int = dist_[c - 1]; var dn: int = dist_[c + w]; var u: int = dist_[c - w]
+			if r == -1: dist_[c + 1] = dd; q_[t] = c + 1; t += 1
+			if l == -1: dist_[c - 1] = dd; q_[t] = c - 1; t += 1
+			if dn == -1: dist_[c + w] = dd; q_[t] = c + w; t += 1
+			if u == -1: dist_[c - w] = dd; q_[t] = c - w; t += 1
+			if r >= -1:
+				if dn >= -1 and dist_[c + up] == -1: dist_[c + up] = dd; q_[t] = c + up; t += 1
+				if u >= -1 and dist_[c - um] == -1: dist_[c - um] = dd; q_[t] = c - um; t += 1
+			if l >= -1:
+				if dn >= -1 and dist_[c + um] == -1: dist_[c + um] = dd; q_[t] = c + um; t += 1
+				if u >= -1 and dist_[c - up] == -1: dist_[c - up] = dd; q_[t] = c - up; t += 1
+		if h >= t and sb: dist_[s] = 0
+		dist = dist_; q = q_; head = h; tail = t; layer_end = le; d = dd
+		return h >= t
+
 var flow_busy := false
-var _fd := PackedInt32Array(); var _fh := 0; var _ft := 0; var _fle := 0; var _fdd := 0; var _fs := 0; var _fsb := false
+## the search done by another of the computer's cores (1.105.0, the owner's "낮은 사양에서도 원활하게 돌아가도록"): flow_start hands it to
+## the engine's pool and flow_step only asks after it, so the fight's frames pay nothing for it (it was up to 3 ms in some five
+## of every eighteen). Main turns it on where there is another core (never on the web: no threads there); a search asked for
+## all at once (a budget of -1: the checks, so that a seeded fight is the same on every computer) is done at once as ever
+var flow_thread := false
+var _job: Search = null    # the one under way
+var _let_go: Array = []    # ones on another core whose grid changed under them: nothing takes their field, but the pool wants them waited for
 
 ## a breadth-first search from the player's cell, layer by layer: four sides, then the four corners, a corner only past two
 ## open sides. The cells start at -1 when open and -2 when blocked (the player's own cell, if blocked, holds -3 till the end:
 ## done, and still blocked for the corners), so one look at a side says both whether to step there and whether it is open.
 ## Written out, on locals: the same field as a loop over the eight ways, several times quicker in GDScript
-func flow_start(px: float, pz: float) -> void:
+func flow_start(px: float, pz: float, away := false) -> void:
+	_flow_drop(); _flow_reap(false)
 	var P := _np
-	if P == 0: flow_busy = false; return
-	_fd = _pdist0.duplicate()
-	_fs = (nav_i(pz) + 1) * P + nav_i(px) + 1; _fsb = _fd[_fs] == -2
-	_fd[_fs] = -3 if _fsb else 0
-	_bfs[0] = _fs; _fh = 0; _ft = 1; _fle = 1; _fdd = 1; flow_busy = true
+	if P == 0: return
+	var w := Search.new(); w.P = P; w.dist = _pdist0.duplicate()
+	if _bfs.size() == P * P: w.q = _bfs; _bfs = PackedInt32Array()
+	else: w.q.resize(P * P)
+	w.s = (nav_i(pz) + 1) * P + nav_i(px) + 1; w.sb = w.dist[w.s] == -2
+	w.dist[w.s] = -3 if w.sb else 0; w.q[0] = w.s
+	_job = w; flow_busy = true
+	if away and flow_thread: w.task = WorkerThreadPool.add_task(w.step.bind(-1), false, "the enemies' way to you")
 
-## carry the search on for at most this many microseconds (-1: to its end); when it ends the field is the new one. True when done
+## carry the search on for at most this many microseconds (-1: to its end), or ask whether the other core is done with it;
+## when it ends the field is the new one. True when done
 func flow_step(budget_usec: int) -> bool:
 	if not flow_busy: return true
-	var P := _np; var dist := _fd; var q := _bfs; _fd = PackedInt32Array(); _bfs = PackedInt32Array()   # (sole owners: no copies)
-	var head := _fh; var tail := _ft; var layer_end := _fle; var d := _fdd
-	var up := P + 1; var um := P - 1
-	var stop := Time.get_ticks_usec() + budget_usec if budget_usec >= 0 else 0
-	while head < tail:
-		if head == layer_end: layer_end = tail; d += 1
-		if stop != 0 and (head & 511) == 0 and head > _fh and Time.get_ticks_usec() > stop: break
-		var c: int = q[head]; head += 1
-		var r: int = dist[c + 1]; var l: int = dist[c - 1]; var dn: int = dist[c + P]; var u: int = dist[c - P]
-		if r == -1: dist[c + 1] = d; q[tail] = c + 1; tail += 1
-		if l == -1: dist[c - 1] = d; q[tail] = c - 1; tail += 1
-		if dn == -1: dist[c + P] = d; q[tail] = c + P; tail += 1
-		if u == -1: dist[c - P] = d; q[tail] = c - P; tail += 1
-		if r >= -1:
-			if dn >= -1 and dist[c + up] == -1: dist[c + up] = d; q[tail] = c + up; tail += 1
-			if u >= -1 and dist[c - um] == -1: dist[c - um] = d; q[tail] = c - um; tail += 1
-		if l >= -1:
-			if dn >= -1 and dist[c + um] == -1: dist[c + um] = d; q[tail] = c + um; tail += 1
-			if u >= -1 and dist[c - up] == -1: dist[c - up] = d; q[tail] = c - up; tail += 1
-	_bfs = q
-	if head < tail: _fd = dist; _fh = head; _ft = tail; _fle = layer_end; _fdd = d; return false
-	if _fsb: dist[_fs] = 0
-	nav_dist = dist; flow_busy = false
+	var w := _job
+	if w.task >= 0:
+		if budget_usec >= 0 and not WorkerThreadPool.is_task_completed(w.task): return false
+		WorkerThreadPool.wait_for_task_completion(w.task); w.task = -1
+	elif not w.step(budget_usec): return false
+	nav_dist = w.dist; _bfs = w.q; _job = null; flow_busy = false
 	return true
+
+## the search under way is not wanted any more
+func _flow_drop() -> void:
+	flow_busy = false
+	if _job != null and _job.task >= 0: _let_go.push_back(_job)
+	_job = null
+func _flow_reap(all: bool) -> void:
+	for i in range(_let_go.size() - 1, -1, -1):
+		var w: Search = _let_go[i]
+		if all or WorkerThreadPool.is_task_completed(w.task): WorkerThreadPool.wait_for_task_completion(w.task); _let_go.remove_at(i)
+func _exit_tree() -> void: _flow_drop(); _flow_reap(true)
 
 ## the way to walk from (x, z) toward the player, or Vector2.ZERO when there is none
 var flow_off := false   # (while one of them goes for your giant turret instead of you: HeroTower.lure)

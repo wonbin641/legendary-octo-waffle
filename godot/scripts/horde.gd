@@ -671,6 +671,7 @@ class Corpses:
 		G = g; var n := ZombieArt.LIES.size() * 2
 		for v in n + 1:
 			var mi := MultiMeshInstance3D.new(); mi.name = "Dead%d" % v; G.add_child(mi); mi.visible = false; mi.custom_aabb = AABB(Vector3(-120, -1, -120), Vector3(240, 9, 160)); sets.push_back([mi, [], []])
+			mi.multimesh = _many(v, 0)   # (their meshes made now, 2 ms each, and seen by Rehearsal: not as the first one falls)
 			if v < n: mi.material_override = ZombieArt.dead_mat(v >= n / 2); MoonShadow.caster(mi)
 			else:
 				var m := ShaderMaterial.new(); m.shader = ZombieArt.pool_shader(); m.set_shader_parameter("noise_tex", RaceArt.noise_tex()); m.set_shader_parameter("seed", Vector3(0.3, 0.7, 0.0)); m.set_shader_parameter("size", 1.0); m.set_shader_parameter("soak", 1.0)
@@ -685,13 +686,15 @@ class Corpses:
 		if fresh.is_empty(): _draw.call_deferred()
 		fresh[i] = true
 
+	func _many(i: int, count: int) -> MultiMesh:   # (so many of the i-th set)
+		var n := ZombieArt.LIES.size(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true
+		mm.mesh = ZombieArt.dead_mesh(i % n, i >= n) if i < n * 2 else ZombieArt.pool_mesh(); mm.instance_count = count; return mm
+
 	func _draw() -> void:   # (a new MultiMesh each time: one changed in place does not always reach the screen on the web)
-		var n := ZombieArt.LIES.size()
 		for i: int in fresh:
 			var s: Array = sets[i]; var mi: MultiMeshInstance3D = s[0]
 			if not is_instance_valid(mi): continue
-			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = ZombieArt.dead_mesh(i % n, i >= n) if i < n * 2 else ZombieArt.pool_mesh()
-			mm.instance_count = (s[1] as Array).size()
+			var mm := _many(i, (s[1] as Array).size())
 			for k in mm.instance_count: mm.set_instance_transform(k, s[1][k]); mm.set_instance_color(k, Color.WHITE); mm.set_instance_custom_data(k, s[2][k])   # (white: without colours of their own the web drew them black)
 			mi.multimesh = mm; mi.visible = true
 		fresh.clear()

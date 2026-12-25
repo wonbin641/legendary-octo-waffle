@@ -37,6 +37,16 @@ var mite: Mite = null   # 응애, 4-3's boss, and its young (1.39.0)
 
 func rnd(a: float, b: float) -> float: return randf_range(a, b)
 
+## what they let fly and leave behind, for Rehearsal (1.105.0): [a mesh, how it looks, (many at once: what each brings, Rehearsal.many_of)]
+func first(who: Array) -> Array:
+	var l: Array = []; var box := BoxMesh.new()
+	if who.any(func(e: Enemies.Foe) -> bool: return e.robot): l.push_back([box, _rocket_mat(), 1])
+	if bees != null: l.push_back([BeeArt.arrow_mesh(), BeeArt.art(), 1])
+	if mite != null: l.append_array([[Rehearsal.tri(Rehearsal.STREAK), Mite.ring_mat()], [Rehearsal.tri(Rehearsal.ART), MiteArt.robot_mat(), 1], [box, MiteArt.star_mat(), 3]])
+	return l
+static func _rocket_mat() -> StandardMaterial3D:   # (the browser game's: steel, a faint warm glow)
+	var m := Gfx.std(World.lin("c8ced8"), 0.35, 0.6); m.emission_enabled = true; m.emission = World.lin("331000"); return m
+
 func _bees() -> Bees:
 	if bees == null: bees = Bees.new(); bees.R = self
 	return bees
@@ -436,8 +446,7 @@ func tick(dt: float) -> void:
 			if fx: fx.glow(p, Vector3.ZERO, 0.35, 0.28, 0.06, Color(1, 0.55, 0.25, 0.8))
 	if rocket_mm == null or not is_instance_valid(rocket_mm):
 		_rocket_mesh = CylinderMesh.new(); _rocket_mesh.top_radius = 0.07; _rocket_mesh.bottom_radius = 0.1; _rocket_mesh.height = 0.6
-		var rmat := Gfx.std(World.lin("c8ced8"), 0.35, 0.6); rmat.emission_enabled = true; rmat.emission = World.lin("331000")   # (the browser game's: steel, a faint warm glow)
-		rocket_mm = MultiMeshInstance3D.new(); rocket_mm.material_override = rmat; MoonShadow.no_receive(rocket_mm); rocket_mm.custom_aabb = AABB(Vector3(-200, -20, -200), Vector3(400, 60, 400)); en.add_child(rocket_mm)
+		rocket_mm = MultiMeshInstance3D.new(); rocket_mm.material_override = _rocket_mat(); MoonShadow.no_receive(rocket_mm); rocket_mm.custom_aabb = AABB(Vector3(-200, -20, -200), Vector3(400, 60, 400)); en.add_child(rocket_mm)
 	# a new MultiMesh every frame: one changed in place does not always reach the screen on the web renderer
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = _rocket_mesh; mm.instance_count = rockets.size()
 	for i in rockets.size():

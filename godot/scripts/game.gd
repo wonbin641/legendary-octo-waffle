@@ -146,6 +146,7 @@ func layout() -> Array:
 	if Store.is_toy(stage): return Store.toys()   # every toy gun in hand (keys 1-9), in the order you put them in 무기 편성 (1.76.0)
 	return (Store.save.loadout as Array).map(func(id): return id if (id != null and Store.gun_available(id, bonus_guns)) else null)
 
+var rehearsal: Rehearsal = null   # (Main's; none in the browser)
 func begin(stage_: int) -> void:
 	if cont_on: give_up()   # (a fall still on the continue screen: it stands, what that run gave gone, before the next begins: 1.80.0)
 	if potion != null and is_instance_valid(potion): potion.leave(); potion.queue_free()
@@ -208,6 +209,7 @@ func begin(stage_: int) -> void:
 	if HeroTower.joins(self): enemies.turret = HeroTower.make(self)   # (your giant turret: what stage 6 finished as the dwarf left you, 1.102.0)
 	if Potion.joins(self): potion = Potion.make(self)   # (작아지는 약 and 돌아오는 약, out of the giant's medicine store: 5-2 cleared, (다음 버전))
 	if world.toy != null: enemies.toys.warm()   # (the wind-up robots' poses and faces made now, not at the first sight of each)
+	if Store.undead(stage) and Gfx.seem > 1.3: ZombieArt.specks()   # (낮음 on a computer: the far crowd's plainest meshes, 1.105.0)
 	if Store.undead(stage): fx.heads_ready()   # (the heads' bursting: its pieces, its splats and their shaders made ready now, not at the first shot to a head, 1.102.0)
 	if world.toy != null: fx.warm()   # (the bottle rockets' smoke, sparks and peonies: their layers and shaders made ready now, not at the first rocket)
 	var tiny: Array = []; var kinds := {}
@@ -227,6 +229,7 @@ func begin(stage_: int) -> void:
 	if potion != null: tiny.append_array(PotionArt.warm())   # (작아지는 약 and 돌아오는 약, not as the first is drunk, (다음 버전))
 	tiny.append_array(world.tame.warm())   # (the green line round a tamed animal, not as you first get on one, 1.104.0)
 	if not tiny.is_empty(): fx.unseen(tiny)
+	if rehearsal != null: rehearsal.begin(fx.get_parent(), self)   # (the computer's own game: every look there is made ready behind the briefing, 1.105.0)
 	if world.village != null: world.village.drop_ghosts()   # (stage 2: the crates out in the village only kept the zombies where the browser game puts them)
 	if stage == Store.ST_ARMED:
 		var c = open_spot(Phys.HALF - 6.0, Phys.HALF - 6.0)
@@ -425,11 +428,11 @@ func update(dt: float) -> void:
 	safe_t = maxf(0.0, safe_t - dt)
 	if not ended and Store.god_no_record(): Store.god_run = true   # (무적 on in this run without developer mode, at any time: no record, no prize)
 	flask_cd = maxf(0.0, flask_cd - dt)
-	# the enemies' way to you, every 0.3 s as the browser game's: at most 3 ms of the search a frame (a fast computer does it
-	# all at once, as there; a slow one over a few frames, the enemies keeping the last way meanwhile), the next once it is done
+	# the enemies' way to you, every 0.3 s as the browser game's, the enemies keeping the last way till it is found: another of the
+	# computer's cores looks for it (Phys.flow_thread, 1.105.0), or with none free at most 3 ms of the search a frame; the next once it is done
 	if world.toy == null and world.wood == null and world.plain == null and world.road == null and world.altar == null:   # (stage 5's toys and stage 6's peoples find their own ways: nobody there reads this search)
 		flow_t -= dt
-		if flow_t <= 0.0 and not Phys.flow_busy: flow_t = 0.3; Phys.flow_start(player.pos.x, player.pos.z)
+		if flow_t <= 0.0 and not Phys.flow_busy: flow_t = 0.3; Phys.flow_start(player.pos.x, player.pos.z, flow_budget >= 0)
 		if Phys.flow_busy: Phys.flow_step(flow_budget)
 	if lone() and rm.me != null: stats.shots = rm.me.atk; stats.hits = rm.me.atk_hits   # (your people's attacks, and those that struck one of theirs)
 	else: stats.shots = guns.shots; stats.hits = guns.hits

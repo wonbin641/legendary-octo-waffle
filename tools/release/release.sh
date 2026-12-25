@@ -1,26 +1,27 @@
 #!/bin/bash
-# GitHub 릴리스: Windows 설치 파일(Yarr07-Setup.exe)과 마이작에 올리는 ZIP(Yarr07-myzak.zip)은 저장소가 아니라 릴리스에 있습니다
-# (이 판의 주인이 정함, 1.100.0 뒤(12월 24일), 주인의 말 "릴리스로 옮기기"와 "GitHub이 올리게 하기"). 클라우드 세션은 릴리스를
-# 만들 수 없어서, 새 버전이 main에 올라오면 GitHub의 컴퓨터가 만들어 올립니다(.github/workflows/release.yml).
+# GitHub 릴리스: Windows 설치 파일(Yarr07-Setup.exe)은 저장소가 아니라 릴리스에 있습니다(이 판의 주인이 정함, 1.100.0 뒤(12월 24일),
+# 주인의 말 "릴리스로 옮기기"와 "GitHub이 올리게 하기"). 클라우드 세션은 릴리스를 만들 수 없어서, 새 버전이 main에 올라오면 GitHub의
+# 컴퓨터가 만들어 올립니다(.github/workflows/release.yml). 마이작 ZIP도 1.100.1~1.104.1에는 함께 올렸습니다(1.105.0부터 만들지 않음).
 #
 # GitHub의 컴퓨터가 차례로 부르는 것:
 #   new       이 버전(godot/export_presets.cfg의 version/name)의 릴리스가 아직 없는지. 있으면 뒤의 단계를 건너뜀
 #   engine    Godot 4.7과 내보내기 템플릿(시험할 때 쓴 것과 같은 파일인지 해시로 봄), NSIS
-#   build     웹판(마이작 ZIP의 재료)과 Windows판
-#   check     두 파일이 시험한 것과 바이트까지 같은지(sha256.txt), 게임이 켜지는지(Linux 스모크 시험). 다르면 올리지 않음
+#   build     Windows판과 설치 파일
+#   check     설치 파일이 시험한 것과 바이트까지 같은지(sha256.txt), 게임이 켜지는지(Linux 스모크 시험). 다르면 올리지 않음
 #             (1.101.0에 처음 다르게 나옴: 글자를 더한 글꼴의 고유 번호가 새 폴더에서는 새로 매겨짐. 그래서 글꼴의 .import도
 #             저장소에 넣고, 웹판을 만들 때 나머지 .import를 지우고 새로 만듦. 1.102.0에도 다르게 나옴: 묶음 안에서 파일이
 #             놓이는 자리와 번호 목록이 디스크가 파일을 늘어놓는 차례를 따름. 그래서 pack.py가 이름 순으로 다시 놓음. 다를 때 찾는 법은 godot/README.md의 "릴리스")
-#   publish   릴리스 v<버전>을 만들고 두 파일을 올림 (DRY=1 이면 무엇을 할지만 적음)
+#   publish   릴리스 v<버전>을 만들고 설치 파일을 올림 (DRY=1 이면 무엇을 할지만 적음)
 # 메인 세션이 부르는 것:
-#   tested    두 빌드를 만들고 시험한 뒤: 두 파일의 해시를 sha256.txt에 적음 (내놓는 커밋에 함께 넣음)
+#   tested    빌드를 만들고 시험한 뒤: 설치 파일의 해시를 sha256.txt에 적음 (내놓는 커밋에 함께 넣음)
 #   status    main에 올린 뒤: 릴리스가 나왔는지, 올라간 파일이 시험한 것과 같은지, 받는 주소가 열리는지
+#   windows   그 뒤: GitHub의 Windows 컴퓨터가 설치하고 켜 본 결과(windows.sh, 1.106.0). 기록과 작은 화면 그림은 build/windows-check 에
 # 릴리스 글은 notes.md: 첫 줄이 "# 버전 (날짜)"이고, 그 날짜가 설치 파일 속의 날짜도 됩니다(그래야 어디서 만들어도 같은 파일).
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd); HERE=$ROOT/tools/release; cd "$ROOT"
 REPO=${GITHUB_REPOSITORY:-wonbin641/legendary-octo-waffle}
 V=$(sed -n 's/^version\/name="\(.*\)"$/\1/p' godot/export_presets.cfg | head -1)
-FILES=(build/windows/Yarr07-Setup.exe build/Yarr07-myzak.zip)
+FILES=(build/windows/Yarr07-Setup.exe)
 G=${GODOT:-godot}
 
 new() {
@@ -36,11 +37,10 @@ engine() {
 	sudo apt-get update -qq; sudo apt-get install -y -qq nsis > /dev/null
 	wait $a; wait $b
 	unzip -q -o "$w/godot.zip" -d "$w"
-	unzip -q -o -j "$w/templates.tpz" templates/version.txt templates/web_nothreads_release.zip templates/windows_release_x86_64.exe templates/linux_release.x86_64 -d "$t"
+	unzip -q -o -j "$w/templates.tpz" templates/version.txt templates/windows_release_x86_64.exe templates/linux_release.x86_64 -d "$t"
 	rm "$w/godot.zip" "$w/templates.tpz"
 	sha256sum -c - <<-S
 		f85bbc6b15e22416c7d797cd60b63286dd67b9cb13498847056c18520ae55a75  $w/Godot_v4.7-stable_linux.x86_64
-		6e1d01e7d8995a2dfec8b33dc530f02c034906267ec441288c2a3318d49e00b9  $t/web_nothreads_release.zip
 		c42eb5d17f683eb8bcd52c19a9f36ebf811b1788623878d5276a7d9ffc09f95c  $t/windows_release_x86_64.exe
 		3154bb4465f616e24b811dd576e9230022872cd80f8d5ab854efed2716b926d4  $t/linux_release.x86_64
 	S
@@ -48,7 +48,7 @@ engine() {
 	godot --version; echo "NSIS $(makensis -VERSION)"
 }
 
-build() { GODOT=$G ./tools/build_godot.sh; GODOT=$G ./tools/build_windows.sh; }
+build() { GODOT=$G ./tools/build_windows.sh; }
 
 tested() {
 	grep -q "^# ${V//./\\.} ([0-9]\{4\}-[0-9][0-9]-[0-9][0-9])$" "$HERE/notes.md" || { echo "notes.md is not of $V: write its first line \"# $V (the day in Korea)\" and what is new, then make the installer again"; exit 1; }
@@ -57,12 +57,8 @@ tested() {
 
 check() {
 	[ "$(head -1 "$HERE/sha256.txt" 2> /dev/null)" = "# $V" ] || { echo "sha256.txt is not of $V: run tools/release/release.sh tested after the builds"; exit 1; }
-	if git diff --quiet HEAD -- godot-web; then echo "the web version: as it is in the repository"
-	else   # (which files of the pack came out otherwise, and on what machine: 1.102.0)
-		echo "the web version differs from the repository's godot-web/: $(git diff --name-only HEAD -- godot-web | tr '\n' ' ')"; grep -m1 "model name" /proc/cpuinfo || true
-		git show HEAD:godot-web/index.pck > build/tested.pck; python3 -I "$HERE/pack.py" diff build/tested.pck build/godot-web/index.pck || true
-	fi
-	tail -n +2 "$HERE/sha256.txt" | sha256sum -c - || { echo "not the files that were tested: no release"; exit 1; }
+	tail -n +2 "$HERE/sha256.txt" | sha256sum -c - || {   # (what the pack holds here and on what machine: to be held against the same list of the tested one's)
+		echo "not the file that was tested: no release"; grep -m1 "model name" /proc/cpuinfo || true; python3 -I "$HERE/pack.py" list build/windows/Yarr07.exe || true; exit 1; }
 	mkdir -p build/linux
 	"$G" --headless --path godot --export-release Linux "$ROOT/build/linux/Yarr07.x86_64" > build/godot-linux-export.log 2>&1
 	python3 -I "$HERE/pack.py" sort build/linux/Yarr07.x86_64   # (as the other two)
@@ -76,8 +72,6 @@ notes() {
 		**Windows** (10·11, 64비트): 아래에서 \`Yarr07-Setup.exe\`를 받아 실행하세요. 서명하지 않은 프로그램이라 처음에 Windows가 막으면 "추가 정보 → 실행"을 누르세요.
 
 		**웹**: 받지 않고 [바로 하기](https://wonbin641.github.io/legendary-octo-waffle/godot-web/)
-
-		\`Yarr07-myzak.zip\`은 마이작에 올리는 묶음이에요.
 	T
 }
 
@@ -100,4 +94,20 @@ status() {
 	return $ok
 }
 
-case "${1:-}" in new|engine|build|check|publish|tested|status) "$1" ;; *) sed -n '2,20p' "$0"; exit 1 ;; esac
+windows() {   # (the pictures are in the job's log, as letters: the page's own file lies on a host our sessions cannot open)
+	local run job d=build/windows-check
+	run=$(gh api "repos/$REPO/actions/workflows/release.yml/runs?per_page=1" --jq '.workflow_runs[0].id')
+	gh api "repos/$REPO/actions/runs/$run/jobs" --jq '.jobs[] | select(.name == "windows") | "\(.status) \(.conclusion // "") since \(.started_at): \(.html_url)"'
+	job=$(gh api "repos/$REPO/actions/runs/$run/jobs" --jq '.jobs[] | select(.name == "windows" and .status == "completed") | .id')
+	[ -n "$job" ] || { echo "nothing to look at yet"; return 2; }
+	rm -rf $d; mkdir -p $d; gh api "repos/$REPO/actions/jobs/$job/logs" | sed 's/^\xEF\xBB\xBF//; s/^[0-9-]*T[0-9:.]*Z //; s/\r$//' > $d/log.txt
+	python3 -I - $d <<'P'
+import base64, re, sys
+d = sys.argv[1]; s = open(d + '/log.txt', encoding='utf-8', errors='replace').read()
+for n, b in re.findall(r'^PICTURE ([a-z]+-[a-z]+\.jpg)\n([A-Za-z0-9+/=\n]+?)\nPICTURE END$', s, re.M): open(d + '/' + n, 'wb').write(base64.b64decode(b))
+P
+	ls $d; grep -E "^(Yarr07 |ok: |NOT OK: |  screen: |(fine|low|again): |  (fine|low|again): )" $d/log.txt
+	! grep -q "^NOT OK" $d/log.txt
+}
+
+case "${1:-}" in new|engine|build|check|publish|tested|status|windows) "$1" ;; *) sed -n '2,21p' "$0"; exit 1 ;; esac
