@@ -281,7 +281,7 @@ class Rig:
 	var mi: MeshInstance3D; var mat: ShaderMaterial; var stand: MeshInstance3D = null   # (stand: what casts its shadow)
 	var under: MeshInstance3D = null; var umat: ShaderMaterial = null; var spots := PackedVector4Array([Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO])   # (the shade on the ground)
 	var rng := RandomNumberGenerator.new()   # its own: how it looks never draws on the fights' numbers
-	var lod := -1; var tick := 0; var acc := 0.0; var clock := 0.0; var fresh := true
+	var lod := -1; var tick := 0; var shift := 0; var acc := 0.0; var clock := 0.0; var fresh := true   # (shift: not everyone further off is worked out in the same frame, 1.105.0)
 	var phone := false   # (drawn on a phone: Enemies.phone)
 	# the bones
 	var lp := RhinoArt._lp   # (each joint from its parent's, at rest)
@@ -315,7 +315,7 @@ class Rig:
 	## how far off it is: 0 close, 1, 2 far; and how finely it is drawn there (a phone never its finest mesh, as the toys')
 	func band() -> int:
 		var s: float = e.scale
-		var d: float = e.dist * e.lens; return 0 if d < NEAR_R * s else (1 if d < MID_R * s else 2)
+		var d: float = e.dist * e.lens * Gfx.seem; return 0 if d < NEAR_R * s else (1 if d < MID_R * s else 2)
 	func want_lod() -> int: return maxi(band(), 1 if phone else 0)
 
 	## what casts its shadow: the stand-in while it casts at all (Enemies.cast_shadow), its own body never (as ZombieArt.Rig.shade),
@@ -339,7 +339,7 @@ class Rig:
 		shade()
 		var lw := want_lod()
 		if lw != lod: lod = lw; mi.mesh = RhinoArt.meshes()[lod]; stand.mesh = RhinoArt.meshes()[1 if lod == 0 else 2]
-		if tick % (band() + 1) != 0: return
+		if (tick + shift) % (band() + 1) != 0: return
 		var to: Vector3 = (e.pos as Vector3) - cam.origin
 		if to.dot(-cam.basis.z) < -5.0 and not fresh: return   # (behind you: it waits)
 		fresh = false

@@ -18,7 +18,11 @@ uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 varying vec3 wp; varying vec3 wn;
 %s
 vec3 lin(vec3 s) { return mix(s / 12.92, pow((s + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), s)); }
+global uniform float yard_plain;
 vec4 tri(vec3 p, vec3 n) {
+	if (yard_plain > 0.5) {   // (낮음: read once, on the plane the surface faces most: World.gfx_apply, 1.105.0)
+		vec3 a = abs(n); vec2 q = a.y >= max(a.x, a.z) ? p.xz + 0.37 : (a.x > a.z ? p.yz : p.xy + 0.71); return texture(noise_tex, q);
+	}
 	vec3 w = pow(abs(n), vec3(4.0)); w /= (w.x + w.y + w.z + 1e-5);
 	return texture(noise_tex, p.yz) * w.x + texture(noise_tex, p.xz + 0.37) * w.y + texture(noise_tex, p.xy + 0.71) * w.z;
 }

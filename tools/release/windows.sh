@@ -1,0 +1,54 @@
+#!/bin/bash
+# 나온 설치 파일을 진짜 Windows에서 설치하고 켜 봅니다(1.106.0). 클라우드 세션은 Linux라서 Windows판을 켜 볼 수 없습니다.
+# release.yml의 두 번째 일이 GitHub의 Windows 컴퓨터에서 부릅니다(Git Bash). 릴리스가 나온 뒤라 막지는 않습니다: 고칠 것을 알려 줍니다.
+#
+#   1. 릴리스의 설치 파일을 받아 시험한 것과 같은지 보고, 묻지 않고 설치 (/S)
+#   2. 화면 없이 모든 스테이지를 2초씩 (--headless -- --smoke)
+#   3. 처음 켜는 사람처럼 창을 띄워서: Enter로 초기화면, 메인메뉴, 작전 판을 지나 스테이지 1까지 들어가고, 단계마다 화면을 찍음
+#      (고화질 렌더러 Forward+). 이 컴퓨터에는 그래픽 카드가 없어서 Direct3D의 소프트웨어 렌더러(WARP)로 그림
+#   4. 그래픽 설정을 낮음으로 두고 다시: 게임이 스스로 다시 켜져 가벼운 렌더러(OpenGL)로 그리는지, 다음부터 그렇게 켜지게 적어 두는지
+#   5. 제거 프로그램이 지우는지
+# 기록과 그림은 $OUT 에 남고, 일의 결과 화면에서 받을 수 있습니다(windows-check).
+set -uo pipefail
+cd "$(dirname "$0")/../.."; REPO=${GITHUB_REPOSITORY:-wonbin641/legendary-octo-waffle}
+V=$(sed -n 's/^version\/name="\(.*\)"$/\1/p' godot/export_presets.cfg | tr -d '\r' | head -1)
+OUT=${OUT:-windows-check}; mkdir -p "$OUT"; O=$(cygpath -w "$(realpath "$OUT")"); bad=0
+U=$(cygpath -u "$APPDATA")/Godot/app_userdata/"Yarr! 07"   # (the game's save, settings and logs)
+say() { echo "$*" | tr -d '\r' | tee -a "$OUT/result.txt"; }
+no() { say "NOT OK: $*"; bad=1; }
+running() { tasklist //FI "IMAGENAME eq Yarr07.exe" 2> /dev/null | grep -q Yarr07; }
+
+say "Yarr07 $V on $(powershell -NoProfile -Command '(Get-CimInstance Win32_OperatingSystem).Caption')"
+powershell -NoProfile -Command 'Get-CimInstance Win32_VideoController | ForEach-Object { "  screen: " + $_.Name + " " + $_.DriverVersion }' | tr -d '\r' | tee -a "$OUT/result.txt"
+
+curl -fsSL --retry 5 -o Setup.exe "https://github.com/$REPO/releases/download/v$V/Yarr07-Setup.exe" || { no "v$V is not there to be fetched"; exit 1; }
+want=$(awk '/Yarr07-Setup.exe/ { print $1 }' tools/release/sha256.txt)
+if [ "$(sha256sum Setup.exe | cut -c1-64)" = "$want" ]; then say "ok: the tested installer"; else no "not the tested installer"; fi
+timeout 300 ./Setup.exe //S; HOME_DIR=$(cygpath -u "$LOCALAPPDATA")/Programs/Yarr07; EXE=$HOME_DIR/Yarr07.exe
+if [ -f "$EXE" ]; then say "ok: installed, $(stat -c %s "$EXE") bytes"; else no "nothing was installed in $HOME_DIR"; exit 1; fi
+
+t=$SECONDS; timeout 600 "$EXE" --headless --log-file "$O\\smoke.log" -- --smoke; r=$?
+if grep -q "^smoke: ok" "$OUT/smoke.log" && ! grep -q "SCRIPT ERROR" "$OUT/smoke.log"; then say "ok: every stage played two seconds without a screen ($((SECONDS - t)) s, left with $r)"
+else no "the smoke test (left with $r)"; tail -20 "$OUT/smoke.log"; fi
+rm -f "$U"/logs/*.log
+
+window() {   # $1 what it is called, $2 what the log of the game that was seen says of its renderer
+	local n=$1 want=$2 t=$SECONDS i
+	"$EXE" &
+	N=$n O=$O powershell -NoProfile -ExecutionPolicy Bypass -File tools/release/windows_look.ps1 | tr -d '\r' | tee -a "$OUT/result.txt"
+	grep -q "^NOT OK: $n" "$OUT/result.txt" && bad=1
+	for i in $(seq 1 120); do running || break; sleep 1; done
+	if running; then no "$n: still in the computer two minutes after its window was closed"; taskkill //F //IM Yarr07.exe; else say "ok: $n: closed, $((SECONDS - t)) s after it was started"; fi
+	for i in "$U"/logs/*.log; do cp "$i" "$OUT/$n-$(basename "$i")"; done; rm -f "$U"/logs/*.log
+	grep -ahE "^(Vulkan|D3D12|OpenGL) " "$OUT/$n"-*.log | sed "s/^/  $n: /" | tee -a "$OUT/result.txt"
+	if grep -aqE "$want" "$OUT/$n-godot.log"; then say "ok: $n: drawn by the renderer it should be"; else no "$n: not drawn by $want"; fi
+	if grep -aqiE "SCRIPT ERROR|shader compilation failed|crash" "$OUT/$n"-*.log; then no "$n: errors in its log"; grep -ahiE -A3 "SCRIPT ERROR|shader compilation failed|crash" "$OUT/$n"-*.log | head -30; fi
+}
+window fine "Forward\+"
+mkdir -p "$U"; echo '{"gfx":"low"}' > "$U/settings.json"
+window low "^OpenGL .*Compatibility"
+if grep -q gl_compatibility "$U/renderer.cfg" 2> /dev/null; then say "ok: low: the light renderer from the next start on"; else no "low: renderer.cfg was not kept"; ls -la "$U"; cat "$U/renderer.json" 2> /dev/null; fi
+
+"$HOME_DIR/Uninstall.exe" //S; for i in $(seq 1 30); do [ -f "$EXE" ] || break; sleep 1; done
+if [ -f "$EXE" ]; then no "the uninstaller left the game"; else say "ok: uninstalled"; fi
+exit $bad

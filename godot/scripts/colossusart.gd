@@ -204,14 +204,12 @@ class Body:
 		lod = l
 		for k: String in part: (part[k] as MeshInstance3D).mesh = ColossusArt.mesh(k, l)
 	## which meshes he is drawn with at d metres (as he looks through a scope)
-	func want(d: float) -> int: var n := d / rig.size; return maxi(0 if n < NEAR_R else (1 if n < MID_R else 2), 1 if phone else 0)
+	func want(d: float) -> int: var n := d * Gfx.seem / rig.size; return maxi(0 if n < NEAR_R else (1 if n < MID_R else 2), 1 if phone else 0)
 	## everything the shaders ask for, once the rig has been moved on
 	func sync(dt: float) -> void:
 		tick += 1; g.position = rig.pos; g.rotation.y = rig.yaw; g.scale = Vector3.ONE * rig.size; _lod(want(dist))
 		var sh := casts and not phone and tick > 1
 		if stand.visible != sh: stand.visible = sh; stand.layers = Gfx.stand_layers(sh)
-		for k: String in ["f", "h", "a"]:
-			if (part[k] as MeshInstance3D).get_layer_mask_value(MoonShadow.CASTER): (part[k] as MeshInstance3D).set_layer_mask_value(MoonShadow.CASTER, false)
 		flash = maxf(0.0, flash - dt); var fl := 1.0 if flash > 0.0 else 0.0
 		_tr = _tr.lerp((Basis(Vector3.UP, -rig.yaw) * rig.vel * (-0.11 / rig.size)).limit_length(0.55), 1.0 - exp(-dt * 5.0)); (mats.f as ShaderMaterial).set_shader_parameter("trail", _tr)   # (his threads and rags hang back as he goes)
 		for k: String in mats:

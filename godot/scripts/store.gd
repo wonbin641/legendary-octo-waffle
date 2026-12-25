@@ -116,7 +116,8 @@ func load_save() -> void:
 static func settings0(touch: bool) -> Dictionary:
 	return {"sens": 1.0, "vol": 0.7, "music": 0.7, "autoFire": touch, "easyAuto": true, "easyCorpse": true, "gfx": "auto", "fps": false, "dev": false, "god": false, "cross": "cross", "crossColor": "ece6d8", "adsColor": "ff4b3a", "mailTo": "", "hpNum": "all",
 		"sfx": 1.0, "shake": 1.0, "flashLess": false, "motionLess": false, "adsToggle": false, "runToggle": false, "full": false, "seen": {},
-		"coinDev": "", "coinTold": 0, "palAi": "coop", "shopCur": "", "view3": false, "hero": "man"}
+		"coinDev": "", "coinTold": 0, "palAi": "coop", "shopCur": "", "view3": false, "hero": "man",
+		"vsync": "on", "fpsCap": "0", "draw": "auto"}   # (these three a computer's own game's, 1.105.0: Main._apply_pace, Renderer)
 
 ## 1.74.0 (the skill game-detail-bar's settings, 9a and 9d): sfx, the sounds' own level under 음량 (음악 the music's: the two
 ## apart); shake, how much of the view's shaking is kept (0 to 1); flashLess, the flashes toned down (the muzzle's light, the
@@ -128,7 +129,8 @@ const WEB_CALM := "(function(){try{return !!(window.matchMedia && matchMedia('(p
 ## what a setting may be: a number's range, a choice's names (Ui.GFX, Ui.CROSS and Ui.HP_NUM have them, the checks keep them
 ## in step); a switch is true or false, a colour six hex digits
 const RANGES := {"sens": [0.2, 3.0], "vol": [0.0, 1.0], "music": [0.0, 1.0], "sfx": [0.0, 1.0], "shake": [0.0, 1.0]}
-const CHOICES := {"gfx": ["auto", "fast", "low", "medium", "good", "great", "high"], "cross": ["cross", "circle", "big", "dot"], "hpNum": ["all", "boss", "off"], "palAi": ["coop", "free"], "shopCur": ["", "KRW", "USD"], "hero": ["man", "woman"]}
+const CHOICES := {"gfx": ["auto", "fast", "low", "medium", "good", "great", "high"], "cross": ["cross", "circle", "big", "dot"], "hpNum": ["all", "boss", "off"], "palAi": ["coop", "free"], "shopCur": ["", "KRW", "USD"], "hero": ["man", "woman"],
+	"vsync": ["on", "off", "adaptive"], "fpsCap": ["0", "30", "60", "75", "120", "144", "165", "240"], "draw": ["auto", "fine", "light"]}
 ## the settings as they were read brought into shape (a file edited by hand, an older version's, another device's): anything
 ## out of its range or not what it may be is what a new player starts with (d0), never left to break the game later
 func fix_settings(d0: Dictionary) -> void:
@@ -168,6 +170,12 @@ func cap_saved() -> Array:
 	return [int(v.cap), int(f) if (f is float or f is int) else 1]
 func save_cap(cap: int, fails: int) -> void:
 	_write("gfxcap", {"cap": cap, "fails": fails})
+## how far below 낮음 the picture was last drawn on this computer (1.105.0, World.gfx_under)
+func under_saved() -> int:
+	var v = _read("gfxunder")
+	return maxi(int(v), 0) if (v is float or v is int) else 0
+func save_under(u: int) -> void:
+	if u != under_saved(): _write("gfxunder", u)
 
 func _read(key: String):
 	var text := _read_text(key)

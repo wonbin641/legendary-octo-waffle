@@ -542,6 +542,13 @@ static func _flick(t: float) -> float: var q := 0.62 - t; return clampf((1.0 - q
 func strike(dir: Vector3, k := 1.0, near := false) -> void:
 	_fdir = dir; _close = near; _flash = 0.62 * clampf(k, 0.6, 1.0); _thunder = 0.12 if near else randf_range(0.7, 2.4); _bolt_t = 0.3
 	if near or k > 0.8: _make_bolt(dir)
+static var _bolt_m: Material = null
+static func _bolt_mat() -> Material:
+	if _bolt_m == null: _bolt_m = Gfx.backdrop(Gfx.unlit(Color(0.86, 0.93, 1.0), false))
+	return _bolt_m
+## what is drawn here only as it happens, to be made ready behind the briefing (Rehearsal): the bolt
+func first() -> Array:
+	var k := ArtKit.new(); k.paint(Color.WHITE); k.tube(PackedVector3Array([Vector3.ZERO, Vector3.DOWN, Vector3(0.5, -2, 0)]), 0.16, 3, false); return [[k.mesh(), _bolt_mat()]]
 func _make_bolt(dir: Vector3) -> void:
 	if bolt != null and is_instance_valid(bolt): bolt.queue_free()
 	var k := ArtKit.new(); k.paint(Color.WHITE); var p := Vector3(dir.x, 0, dir.z).normalized() * 190.0 + Vector3(0, 130, 0); var path := PackedVector3Array([p])
@@ -551,4 +558,4 @@ func _make_bolt(dir: Vector3) -> void:
 			var b := p; var side := PackedVector3Array([b])
 			for i in 5: b += Vector3(randf_range(-7, 7), randf_range(-7, -2), randf_range(-7, 7)); side.push_back(b)
 			k.tube(side, 0.16, 3, false)
-	k.tube(path, 0.42, 4, false); bolt = MeshInstance3D.new(); bolt.mesh = k.mesh(); bolt.material_override = Gfx.backdrop(Gfx.unlit(Color(0.86, 0.93, 1.0), false)); bolt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; bolt.visible = false; G.add_child(bolt)
+	k.tube(path, 0.42, 4, false); bolt = MeshInstance3D.new(); bolt.mesh = k.mesh(); bolt.material_override = _bolt_mat(); bolt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; bolt.visible = false; G.add_child(bolt)
