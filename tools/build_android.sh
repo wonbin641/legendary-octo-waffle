@@ -8,14 +8,15 @@
 # 서명 키(android/app/yard07-release.jks와 keystore.properties, 저장소에 없음)가 있으면 서명하고 그 서명을 tools/release/apk.sig에 적습니다.
 # 키가 없으면(GitHub의 컴퓨터) 적어 둔 서명을 붙입니다: 바이트까지 같은 앱일 때만 맞습니다(tools/release/apk.py). 비밀번호는 환경 변수로만 건네고 어디에도 찍지 않습니다.
 # 내놓을 때는 설치 파일처럼 GitHub의 컴퓨터가 만들어 릴리스에 올립니다(tools/release/release.sh). download/Yarr07.apk는 1.81.0의 것이고 고치지 않습니다.
-# 버전 코드는 버전에서 셉니다(1.5.0 → 10500, 늘 커짐; 브라우저판을 담던 앱의 마지막은 29).
+# 버전 코드는 버전에서 셉니다(1.107.0 → 1107000, 늘 커짐). 1.81.0까지는 두 자리씩이라(18100) 부 번호가 100을 넘은 지금 그대로 세면
+# 1.107.0(20700)이 2.0.0(20000)보다 커집니다. 그래서 1.107.0부터 세 자리씩 셉니다.
 set -e
 ROOT=$(cd "$(dirname "$0")/.." && pwd); G=${GODOT:-godot}; P=$ROOT/godot/export_presets.cfg; OUT=$ROOT/build/android; HERE=$ROOT/tools/release
 VERSION=${VERSION:-$(grep -m1 '^version/name=' "$P" | cut -d'"' -f2)}
 SDK=${ANDROID_HOME:-$(grep -o 'android_sdk_path = "[^"]*"' "$HOME/.config/godot/editor_settings-4.7.tres" 2>/dev/null | cut -d'"' -f2)}
 IFS=. read -r MA MI PA <<< "$VERSION"; PA=${PA%%-*}; PA=${PA%%+*}   # (a pre-release or build tag, 1.6.2-rc1 or 1.6.2+7, counts as 1.6.2)
 [[ "$MA" =~ ^[0-9]+$ && "$MI" =~ ^[0-9]+$ && "${PA:-0}" =~ ^[0-9]+$ ]] || { echo "VERSION must be major.minor[.patch], not $VERSION"; exit 1; }
-CODE=$((10#$MA * 10000 + 10#$MI * 100 + 10#${PA:-0}))
+CODE=$((10#$MA * 1000000 + 10#$MI * 1000 + 10#${PA:-0}))
 sed -i -e "s|^version/code=.*|version/code=$CODE|" -e "s|^version/name=.*|version/name=\"$VERSION\"|" "$P"
 mkdir -p "$OUT"; rm -f "$OUT"/*.apk
 "$G" --headless --path "$ROOT/godot" --import > /dev/null 2>&1 || true

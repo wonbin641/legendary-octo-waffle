@@ -5,18 +5,25 @@
 ## 프로젝트
 
 - 지금 만드는 것은 `godot/`의 **Godot 4.7(GDScript) 판**입니다. 브라우저판(`src/`, three.js)을 옮긴 것이고, 스테이지 5·6 등은 Godot판에만 있습니다.
-- 웹판(`godot-web/`), Windows 설치 파일(GitHub 릴리스의 `Yarr07-Setup.exe`; 1.100.0까지는 `download/`), Android 앱(`download/Yarr07.apk`, 1.81.0에서 멈춤)은 같은 코드에서 내보내기 설정(`godot/export_presets.cfg`)만 바꿔 만듭니다.
+- 웹판(`godot-web/`), Windows 설치 파일(GitHub 릴리스의 `Yarr07-Setup.exe`; 1.100.0까지는 `download/`), Android 앱(GitHub 릴리스의 `Yarr07.apk`, 1.107.0부터 테스트용; 1.81.0까지는 `download/`)은 같은 코드에서 내보내기 설정(`godot/export_presets.cfg`)만 바꿔 만듭니다.
 - **PC에서만 서비스** (이 판의 주인이 정함, 1.81.0 뒤(12월 17일)): 주인의 말 "이제 야르07은 Pc에서만 서비스할 생각이니까 모바일앱은 더이상 만들지 말고. 하지만 삭제는하지마."
-  - Android 앱은 더 만들지 않습니다. 내놓을 때 4단계(Android)와 "Release x.y.z: Android app" 커밋을 건너뛰고, `download/Yarr07.apk`는 1.81.0에 멈춰 둡니다.
-  - 지우지 않는 것: `download/Yarr07.apk`, `tools/build_android.sh`, `export_presets.cfg`의 "Android" 설정, 게임 안의 앱·태블릿 코드와 그 시험(`run.gd`의 `_mobile()`), 비공개 저장소 fps-의 서명 키. 주인이 다시 만들라고 하면 예전 방법 그대로 만듭니다.
+  - **Android 앱은 테스트용으로 다시 만듭니다** (이 판의 주인이 정함, 1.107.0, C-26): 주인의 말 "그리고 안드로이드 앱은 상업용이 아니로 테스트용으로라도 있어야겠어. 다시 내놓아." 1.81.0 뒤로 1.106.0까지는 만들지 않았습니다. 상업용이 아니라 테스트용이고, 서비스하는 것은 여전히 PC판입니다. 같은 게임을 그대로 담아 내놓을 때마다 설치 파일과 함께 만들고, GitHub 릴리스의 `Yarr07.apk`로 올립니다(받는 주소, 늘 가장 새 버전: <https://github.com/wonbin641/legendary-octo-waffle/releases/latest/download/Yarr07.apk>). 같은 이름과 같은 키라 예전 앱 위에 업데이트로 깔립니다.
+  - 앱은 150 MB라 저장소에 넣지 않습니다(GitHub는 파일 하나에 100 MB까지). 서명 키는 GitHub에 보내지 않습니다: 이 컴퓨터가 서명하고 서명만(`tools/release/apk.sig`, 4 KB, 비밀이 아님) 저장소에 넣으면, GitHub의 컴퓨터가 바이트까지 같은 앱을 만들어 그 서명을 붙입니다(`tools/release/apk.py`의 첫머리).
+  - 지우지 않는 것: `download/Yarr07.apk`(1.81.0의 것, 고치지 않음), `tools/build_android.sh`, `export_presets.cfg`의 "Android" 설정, 게임 안의 앱·태블릿 코드와 그 시험(`run.gd`의 `_mobile()`), 비공개 저장소 fps-의 서명 키.
   - 웹판은 지울 때까지 지금처럼 만듭니다(아래의 "최종 목표는 스팀"). 휴대폰 브라우저에서도 열리므로 아래의 터치 화면 규칙과 터치 시험(`touch.tscn`)도 그대로입니다.
   - 휴대폰 브라우저의 웹판은 막지 않습니다(주인의 말 "막지마", 1.82.0 때(12월 17일)). 휴대폰으로 들어와도 차단하거나 PC로 가라는 안내를 띄우지 않고 지금처럼 엽니다.
-  - 이미 깔린 앱(1.81.0)이 같은 계정의 클라우드 저장을 쓸 수 있습니다. 저장 형식을 바꿀 때는 옛 앱이 그 저장을 받아 다시 올려도 진행이 사라지지 않는지 살핍니다.
+  - 이미 깔린 옛 앱(1.81.0)이 같은 계정의 클라우드 저장을 쓸 수 있습니다. 저장 형식을 바꿀 때는 옛 앱이 그 저장을 받아 다시 올려도 진행이 사라지지 않는지 살핍니다.
 - **최종 목표는 스팀(Steam)에 올리는 PC판** (이 판의 주인이 정함, 1.105.0): 주인의 말 "이제 마이작판은 아에 만들지도 말고 사실 최종은 스팀에 올릴거라 pc다운로드 판이 아닌 웹버전은 삭제될거야. 그러니까 pc다운로드 판에 많은 노력을 기울여. 최고그래픽은 화질과 그래픽을 사양상관없이 최고로 하는것에 신경쓰고 낮은 그래픽은 최적화에 신경을 많이써. 렉이 안걸리고 낮은 사양에서도 원활하게 돌아가도록"
   - 힘은 **PC 다운로드판**(Windows 설치 파일)에 씁니다. 새 그림과 이펙트는 Windows판(Forward+)에서 먼저 보고 정합니다.
-  - **최고**(그래픽 설정)는 컴퓨터 사양과 상관없이 가장 좋은 그림입니다. 무거워도 됩니다. **낮음**은 렉 없이 도는 것이 먼저입니다. 새 스테이지나 새 모델을 넣으면 두 끝을 모두 봅니다: 최고의 그림과, 낮음에서 드는 시간(`tests/bench.tscn`, `godot/README.md`의 "얼마나 무거운지 재기").
   - **웹판은 스팀에 올릴 때 지웁니다.** 그때까지는 지우지 않고 지금처럼 함께 만들어 내놓지만, 웹판만을 위한 새 일은 하지 않습니다. 지우는 때는 주인이 정합니다.
   - **마이작판은 만들지 않습니다.** 1.104.1이 마지막입니다. 만들던 것(`tools/build_myzak.sh`, `tools/myzak.html`, `godot/tests/web_myzak.js`)은 지우지 않고 남겨 두며, 내놓을 때 돌리지 않습니다.
+- **그래픽의 목표** (이 판의 주인이 정함, 1.107.0, C-26): 주인의 말 "최고그래픽은 사양 상관없이 화질과 그래픽을 최고로 하고 낮은 화질은 낮은 사양에서도 끊기지 않게하는것을 목표로 한다고claude.md에 적어놔."
+  - **최고**: 컴퓨터 사양과 상관없이 화질과 그래픽을 가장 좋게 하는 것이 목표입니다. 무거워도 됩니다.
+  - **낮음**: 낮은 사양의 컴퓨터에서도 끊기지 않는 것이 목표입니다. 그림보다 이것이 먼저입니다.
+  - 새 스테이지나 새 모델을 넣거나 합치면 두 끝을 모두 봅니다: 최고의 그림과, 낮음에서 드는 시간(`tests/bench.tscn`, `godot/README.md`의 "얼마나 무거운지 재기").
+- **그래픽 오차는 5퍼센트포인트까지 허용합니다** (이 판의 주인이 정함, 1.107.0, C-26): 주인의 말 "그래픽 오차5퍼센트포인트까지 허용한다고 claude.md 에 적어놔."
+  - 그림에서 재는 비율(하얗게 날아간 넓이, 참고 사진이나 목표와의 밝기·색 차이 같은 것)이 목표나 기준에서 벗어나도 5퍼센트포인트 안이면 괜찮은 것으로 봅니다. 그런 흠은 고치느라 내놓기를 미루지 않고 보고서에 한 줄로 적습니다.
+  - 이미 있는 시험의 기준은 그대로 둡니다(이 규칙을 까닭으로 시험을 느슨하게 하지 않음).
 - 구조 안내는 `godot/REVIEW.md`(짧음)를 먼저 보세요. `godot/README.md`는 270 KB가 넘으니 **통째로 읽지 말고** `grep`이나 줄 범위로 필요한 부분만 읽습니다. 버그 목록은 `godot/BUGS.md`.
 - **버그에는 발생한 날짜도 적습니다** (이 판의 주인이 정함, 1.107.0, C-ㅁ-7): 주인의 말 "좀비 경고같은건 버그노트에 적어놓고(참고로 발생한 날짜도 같이 기록하도록.이건 모든버그에 적용)". 맡은 일 밖에서 본 버그나 엔진 경고처럼 작은 것도 `godot/BUGS.md`에 적습니다. 버그마다(고친 것도) 제목 바로 옆에 그 문제를 처음 본 날을 한국 날짜로 `발생 2026-12-24`처럼 적고, 고친 버그의 묶음 제목에는 고친 날을 적습니다. 빠진 곳은 `run.tscn -- --only=bugs`가 찾습니다.
 - 세션 B가 넘긴 인계 요약은 `godot/HANDOFF.md`(1.92.0, 12월 22일, 주인의 말 B-88)입니다. 스테이지 5 방들, 음악·효과음을 만드는 길, 시험과 내놓기, 남은 일이 기계용 형식으로 있습니다. 스테이지 다듬기나 BGM 작업 전에 읽고, 코드와 다르면 코드를 믿고 그 파일을 고칩니다.
@@ -65,12 +72,12 @@
 - 끝난 작업은 묻지 말고 바로 내놓습니다(메인 세션만):
   1. 버전 올리기(`godot/export_presets.cfg`의 `version/name`; 기능은 마이너, 고침은 패치)와 릴리스 글 `tools/release/notes.md`(첫 줄은 `# 버전 (한국 날짜)`, 그 아래에 새로워진 것 두세 줄; 빌드 전에 씀: 그 날짜가 설치 파일 속의 날짜도 됨)
   2. 웹판: `GODOT=... ./tools/build_godot.sh` → `godot-web/`(GitHub Pages)와 `build/godot-artifact/` (마이작 묶음은 1.105.0부터 만들지 않음)
-  3. Windows: `./tools/build_windows.sh` → `build/windows/Yarr07-Setup.exe`. 그다음 `tools/release/release.sh tested`로 그 해시를 `tools/release/sha256.txt`에 적음
-  4. (Android 앱은 1.81.0 뒤로 만들지 않음: 위의 "PC에서만 서비스". 다시 만들 때는 `VERSION=x.y.z ./tools/build_android.sh` → `download/Yarr07.apk`)
+  3. Windows: `./tools/build_windows.sh` → `build/windows/Yarr07-Setup.exe`
+  4. Android(테스트용, 1.107.0부터 다시): `./tools/build_android.sh` → `build/android/Yarr07.apk`와 그 서명 `tools/release/apk.sig`. 그다음 `tools/release/release.sh tested`로 설치 파일과 앱의 해시를 `tools/release/sha256.txt`에 적음
   5. Linux 스모크 시험: `build/linux/Yarr07.x86_64 --headless -- --smoke`
   6. claude.ai 아티팩트 "Yarr 07 Godot"을 `build/godot-artifact/`로 새 버전 올리기
-  7. 커밋은 지금까지처럼: 기능 커밋 하나("Stage 5: ... (1.48.0)", 영어, 본문에 무엇을 왜), 그다음 "Release x.y.z: web and Windows installer"(`godot-web/`과 `tools/release/sha256.txt`; 1.81.0까지는 그 뒤에 "Release x.y.z: Android app"도 있었음)
-  8. `main`에 올린 뒤: GitHub의 컴퓨터가 설치 파일을 만들어 릴리스 `v버전`에 올립니다(4분쯤). `tools/release/release.sh status`로 릴리스가 나왔는지, 올라간 파일이 시험한 것과 같은지, 받는 주소가 열리는지 봅니다. 릴리스가 나오지 않으면 받는 주소는 앞 버전을 가리키니, Actions의 기록을 보고 고쳐서 다시 올립니다. 그다음 GitHub의 Windows 컴퓨터가 그 설치 파일을 설치하고 켜 봅니다(1.106.0; 릴리스를 막지는 않음): `tools/release/release.sh windows`로 결과와 화면 그림을 보고, 잘못된 것이 있으면 고쳐서 다음 패치로 내놓습니다
+  7. 커밋은 지금까지처럼: 기능 커밋 하나("Stage 5: ... (1.48.0)", 영어, 본문에 무엇을 왜), 그다음 "Release x.y.z: web, Windows installer and Android app"(`godot-web/`과 `tools/release/sha256.txt`, `tools/release/apk.sig`)
+  8. `main`에 올린 뒤: GitHub의 컴퓨터가 설치 파일과 앱을 만들어 릴리스 `v버전`에 올립니다(6분쯤). 앱이 시험한 것과 다르게 나오면 앱만 빠지고 설치 파일은 나옵니다: `status`가 "NOT the tested file: Yarr07.apk"라고 알리니 고쳐서 다음 패치로 냅니다. `tools/release/release.sh status`로 릴리스가 나왔는지, 올라간 파일이 시험한 것과 같은지, 받는 주소가 열리는지 봅니다. 릴리스가 나오지 않으면 받는 주소는 앞 버전을 가리키니, Actions의 기록을 보고 고쳐서 다시 올립니다. 그다음 GitHub의 Windows 컴퓨터가 그 설치 파일을 설치하고 켜 봅니다(1.106.0; 릴리스를 막지는 않음): `tools/release/release.sh windows`로 결과와 화면 그림을 보고, 잘못된 것이 있으면 고쳐서 다음 패치로 내놓습니다
 - **설치 파일은 GitHub 릴리스에 있습니다** (이 판의 주인이 정함, 1.100.0 뒤(12월 24일), 1.100.1부터): 주인의 말 "릴리스로 옮기기", "GitHub이 올리게 하기". 클라우드 세션은 릴리스를 만들 수 없어서(403) `main`에 새 버전이 올라오면 `.github/workflows/release.yml`이 `tools/release/release.sh`로 만들어 올립니다.
   - 받는 주소(늘 가장 새 버전): <https://github.com/wonbin641/legendary-octo-waffle/releases/latest/download/Yarr07-Setup.exe>. 마이작 ZIP은 1.104.1의 것이 마지막입니다(<https://github.com/wonbin641/legendary-octo-waffle/releases/download/v1.104.1/Yarr07-myzak.zip>)
   - 시험한 파일과 바이트까지 같을 때만 올라갑니다. 그래서 `godot/music/`에 새 곡을 더하면 Godot가 만든 `.import` 파일도 함께 커밋합니다(그 안에 고유 번호가 있음). 글꼴(`godot/fonts/`)의 것도 저장소에 있습니다(1.101.0: 글자를 더한 글꼴의 번호가 GitHub에서 달라져 첫 릴리스가 멈췄음). 다른 폴더의 것은 넣지 않아도 됩니다: `build_godot.sh`가 만들기 전에 지우고 새로 만듭니다.
@@ -85,7 +92,7 @@
   - **메타 세션** (ㄱ, ㄴ, ㄷ…): 프로젝트의 세션들을 총괄합니다(규칙 정리, 세션들의 상태 보기, 세션 사이에 전할 말 만들기). 내놓지 않습니다.
 - **지금 메인 세션: C.** 메인 세션만 내놓습니다(주인의 말 "현재는세션C만 내놓게하자"). 메인은 주인만 바꾸고, 바뀌면 이 줄을 고칩니다. C가 끝난 것 같아도 다른 세션이 스스로 내놓지 말고 누가 내놓을지 주인에게 묻습니다.
 - 새 세션의 종류와 기호는 주인이 첫 말에서 정해 줍니다. 말이 없으면 보조 세션으로 보고, 아래 "답의 맨 앞에 라벨 한 번"의 표에서 다음 기호를 고릅니다(동시에 연 세션과 겹치지 않게 다른 브랜치의 표도 봄).
-- 메인 세션만 하는 일: `main`과 `demon-maps`에 push, 버전 올리기(`export_presets.cfg`, `project.godot`), 웹판·Windows·리뷰 묶음 만들기(`godot-web/`, `download/`)와 릴리스 글·해시(`tools/release/`), 아티팩트 "Yarr 07 Godot" 올리기, 계정 서버 배포, `godot/tests/final/ledger.json`과 `godot/HANDOFF.md` 고치기.
+- 메인 세션만 하는 일: `main`과 `demon-maps`에 push, 버전 올리기(`export_presets.cfg`, `project.godot`), 웹판·Windows·Android·리뷰 묶음 만들기(`godot-web/`, `download/`)와 릴리스 글·해시(`tools/release/`), 아티팩트 "Yarr 07 Godot" 올리기, 계정 서버 배포, `godot/tests/final/ledger.json`과 `godot/HANDOFF.md` 고치기.
 - **보조 세션과 메타 세션**은 자기 브랜치에서 고치고 시험까지만 합니다.
   - 최신 `main`에서 브랜치를 만들고(예: `stage1`, 클라우드가 정해 준 `claude/…`도 됨) 커밋은 그 브랜치에만 올립니다.
   - 관련 시험만 돌립니다. 대규모 시험과 최종 시험은 메인 세션이 버전 번호에 따라 돌립니다. 시험이 바꾼 장부는 커밋하지 않고 되돌립니다: `git checkout -- godot/tests/final/ledger.json`.
@@ -167,7 +174,7 @@
     - 싸우는 화면(HUD)의 큰 숫자와 글이 하얀 바닥과 눈 위에서도 읽히는지(1.106.0; `hud.gd`의 `_t`와 `EDGE_FROM`): `run.tscn -- --only=edge`(몇 초). 빛을 더하는 셰이더(`blend_add`)를 새로 쓰면 `render_mode`에 `fog_disabled`도 적습니다. 빠지면 엔진의 안개가 그 네모만큼 비쳐 보입니다(같은 묶음의 시험이 봄).
     - 설치 파일로 하는 게임이 켜지는 동안과, 설치한 뒤 처음 가는 스테이지의 작전 판(1.106.0; 이름이 적힌 시작 그림 `boot.png`, "처음 한 번만 그림을 준비합니다 · n%": `Ui.making`, `Rehearsal.share`): `run.tscn -- --only=starting`(몇 초). 시작 그림은 `python3 tools/make_boot.py`로 다시 만듭니다(Pillow가 있어야 함).
     - 웹 페이지: `node godot/tests/web_sound.js`. (마이작 묶음의 시험 `web_myzak.js`는 1.105.0부터 돌리지 않음)
-    - 모델과 구운 빛의 파일, 내보내기에서 빼는 것(1.102.0; `tools/pack_res.sh`, `export_presets.cfg`의 `exclude_filter`): `run.tscn -- --only=packs`(몇 초). 모델을 새로 만들거나 빛을 다시 굽거나 그런 브랜치를 합치면 `./tools/pack_res.sh`를 돌리고 커밋합니다. 최종장의 모델(발칸, AN-2, 샛별)은 쓰는 스테이지가 없어 내보내지 않으니, 스테이지가 쓰기 시작하면 네 설정의 `exclude_filter`에서 뺍니다(`godot/README.md`의 "묶음의 크기").
+    - 모델과 구운 빛의 파일, 내보내기에서 빼는 것(1.102.0; `tools/pack_res.sh`, `export_presets.cfg`의 `exclude_filter`): `run.tscn -- --only=packs`(몇 초). 모델을 새로 만들거나 빛을 다시 굽거나 그런 브랜치를 합치면 `./tools/pack_res.sh`를 돌리고 커밋합니다. 웹판과 앱에는 가벼운 그림만 담고 낮음도 그것을 씁니다(1.107.0): 로봇·드론 A·광선검 조직원·코뿔소의 큰 그림을 새로 만들면 `tools/half_pictures.py`로 절반 크기의 짝(`*_s.webp`)도 다시 만듭니다. 웹판의 데이터(`godot-web/index.pck`)는 100 MiB(104,857,600바이트)를 넘으면 GitHub이 받지 않습니다. 최종장의 모델(발칸, AN-2, 샛별)은 쓰는 스테이지가 없어 내보내지 않으니, 스테이지가 쓰기 시작하면 네 설정의 `exclude_filter`에서 뺍니다(`godot/README.md`의 "묶음의 크기").
     - 설치 파일을 받는 주소(메뉴의 링크, 옛 주소의 쪽)와 마이작 묶음을 더 만들지 않는지: `run.tscn -- --only=release`(1.100.1, 1.105.0). 만드는 스크립트를 바꾸면 새 폴더에서도 같은 파일이 나오는지 봅니다(`godot/README.md`의 "릴리스").
     - 관련된 묶음에 선택지가 없으면 그 시험을 통째로 돌리거나 선택지를 더합니다.
   - 돌린 시험과 건너뛴 시험, 그리고 그렇게 고른 까닭(중간 숫자, 바로 전 버전이 대규모 시험을 돌렸는지)을 보고서의 "확인한 것"에 적습니다.
@@ -229,7 +236,7 @@
 내놓은 뒤 한국어 보고서를 그림과 함께 남깁니다.
 
 1. 첫머리: 무엇을 했는지 두세 문장
-2. 링크: 웹판, Windows 설치 파일(릴리스의 주소), 아티팩트(버전 번호 포함). Android APK는 1.81.0에 멈춰 있어 넣지 않습니다
+2. 링크: 웹판, Windows 설치 파일(릴리스의 주소), 아티팩트(버전 번호 포함). Android 앱(테스트용, 릴리스의 주소; 1.107.0부터)
 3. 내용에 맞는 절. 예:
    - **모양** / **쏠 때** / **재장전** / **진열대 그림** (총·장난감 작업일 때)
    - **그대로 둔 것** (일부러 안 바꾼 것과 이유)

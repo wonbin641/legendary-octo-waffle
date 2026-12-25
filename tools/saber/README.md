@@ -38,7 +38,7 @@ PY=$PWD/build/saber/venv/bin/python GODOT=godot ./tools/saber/build.sh
 | paint | `prints.py` `folds.py` `bake.py` | 옷감·무늬·주름·살갗을 칠하고, 결 그림(기울기 둘과 그늘)을 냅니다 |
 | paint | `lods.py` `hilt.py` | 거리마다의 메시 넷과 칼자루 둘(`saber.bin`), 뼈의 자리(`saberbones.gd`) |
 | moves | `mocap.py` `moves.py` | 기록에서 베기 다섯과 달리기 둘, 스윙과 찌르기 둘과 던지기(1.107.0)를 떼어 그의 뼈로 옮기고, 영상에서 본 자세 여섯을 더합니다. 이것만 다시 할 때는 `pack.gd`에 `moves`를 붙입니다 |
-| game | `pictures.py` `pack.gd` | 그림을 webp로, 메시와 몸짓을 Godot의 `.res`로 |
+| game | `pictures.py` `pack.gd` | 그림을 webp로, 메시와 몸짓을 Godot의 `.res`로. 그림이 바뀌면 저장소 맨 위에서 `python3 tools/half_pictures.py godot/art/saber/saber_bump.webp`도 돌림(웹판·앱·낮음이 쓰는 절반 크기, 1.107.0) |
 
 ## 소매가 팔을 뚫지 않게
 

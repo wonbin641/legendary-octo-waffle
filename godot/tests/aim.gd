@@ -1327,14 +1327,14 @@ func _queen_check() -> void:
 	var gold := func(c: Color) -> bool: return c.r > 0.8 and c.g > 0.5 and c.b < c.r * 0.8
 	var hot := func(c: Color) -> bool: return c.r > 0.9 and c.g > 0.45 and c.r > c.b * 1.2
 	var L := {}
-	lead.call("charge", 0.0, 2.2); var a: Array = await with_and_without.call(fx); L.gather = [_apart(a[0], a[1], all), _share(a[0], all, gold) - _share(a[1], all, gold)]
+	lead.call("charge", 0.0, 2.2); var a: Array = await with_and_without.call(fx); L.gather = [_apart(a[0], a[1], all), _share_new(a[0], a[1], all, gold)]
 	lead.call("charge", 2.2, 2.55); a = await with_and_without.call(fx); L.burst = [_apart(a[0], a[1], all), _mean(a[0], a[1], all).snappedf(0.0001)]
-	lead.call("charge", 2.55, 3.3); a = await with_and_without.call(fx); L.fly = [_apart(a[0], a[1], all), _share(a[0], all, hot) - _share(a[1], all, hot)]
+	lead.call("charge", 2.55, 3.3); a = await with_and_without.call(fx); L.fly = [_apart(a[0], a[1], all), _share_new(a[0], a[1], all, hot)]   # (what the fire turned hot, 1.107.0: the wall behind her is gold itself since then, and what it took from the wall was counted against it)
 	q.pos = at; cam.position = at + Vector3(-2.9, 0.35, 0.2); lead.call("", 0.0, 2.5)   # (nearer, for the honey)
 	lead.call("honey", 0.0, 1.5); a = await with_and_without.call(fx.pot); L.pot = _apart(a[0], a[1], mid)
 	lead.call("honey", 1.5, 2.8); a = await with_and_without.call(fx.thread); L.thread = _apart(a[0], a[1], mid); a = await with_and_without.call(fx.petals); L.petals = _apart(a[0], a[1], all)
 	# (the green of its strength by itself: her own pixels with it and without it. While this was first made the petals, the gold dust and the honey's amber stood in the one picture and not in the other, and how green that came out hung on how much of them there was)
-	lead.call("honey", 2.8, 5.0); fx.visible = false; var strong: Image = await pic.call(); r.aura(0.0); var weak: Image = await pic.call(); q.g.visible = false; var hall: Image = await pic.call(); q.g.visible = true; fx.visible = true; L.green = _mean(strong, weak, mid, hall).snappedf(0.0001)
+	lead.call("honey", 2.8, 5.0); fx.visible = false; var strong: Image = await pic.call(); r.aura(0.0); var weak: Image = await pic.call(); q.g.visible = false; var hall: Image = await pic.call(); q.g.visible = true; fx.visible = true; L.green = _mean(strong, weak, mid, hall, 0.9).snappedf(0.0001)   # (where there is room for it, 1.107.0: in the golden hall more of her yellow is as green as a pixel gets, and only its blue rose)
 	q.k.buff_t = 0.0; cam.position = eye; lead.call("", 0.0, 2.5); en.damage(q, 1e7, at, Vector3(1, 0, 0), false); var t2 := 0.0; var pics := []
 	for until: float in [0.3, 5.2]:
 		while t2 < until: t2 += DT; en.update_dying(DT); en.robots.tick(DT); main.fx.update(DT)
@@ -1520,11 +1520,12 @@ func _patrol_check() -> void:
 	en.on_kill = told_; main.command("gfx " + gfx); main.apply_settings(); main.hud.visible = hud_; main.set_process(true); main.view.visible = true; main.ui.visible = true; main.to_menu(); await _frames(2)
 
 ## how much brighter part of picture a is than b, on the whole (each colour); with a third picture, only where b is another than that (what stands before it)
-func _mean(a: Image, b: Image, part: Rect2, but: Image = null) -> Vector3:
+func _mean(a: Image, b: Image, part: Rect2, but: Image = null, full := 9.0) -> Vector3:   # (full: none of those whose green has already come so far)
 	var W := a.get_width(); var H := a.get_height(); var s := Vector3.ZERO; var n := 0
 	for y in range(int(part.position.y * H), int(part.end.y * H), 3):
 		for x in range(int(part.position.x * W), int(part.end.x * W), 3):
 			var p := a.get_pixel(x, y); var q := b.get_pixel(x, y)
+			if q.g > full: continue
 			if but != null: var o := but.get_pixel(x, y); if absf(q.r - o.r) + absf(q.g - o.g) + absf(q.b - o.b) <= 0.08: continue
 			s += Vector3(p.r - q.r, p.g - q.g, p.b - q.b); n += 1
 	return s / maxf(1.0, n)
@@ -1686,7 +1687,7 @@ func _ball_check() -> void:
 ## ends by the rules (RealmKit.inside: run.gd's _law_ults), over whatever lies there; in your people's colour, or the danger red. And
 ## from where you stand, in it and twenty metres off, there is no missing it: the arrows, the flames, the blade's wave as well
 func _ult_check() -> void:
-	var P: Player = main.player; var gfx := str(Store.settings.gfx); main.command("gfx low"); _draws(false); main.command("start 1"); await _game(0.9); P.invuln = 1e9
+	var P: Player = main.player; var gfx := str(Store.settings.gfx); main.command("gfx low"); _draws(false); main.command("start 1"); await _game(0.9); _as_large(); P.invuln = 1e9
 	for e in main.enemies.list: e.pos = Vector3(500.0, 0.0, 500.0); e.alert = false
 	P.pos = Vector3(0.0, 0.0, 6.0); P.yaw = 0.0; P.pitch = 0.0; await _game(0.6); var at := Vector3(0.0, 0.0, 6.0); UltArt.plain = true
 	# (over a part of the yard where the line has something to lie on nearly all round, for the widest of them too: not the sea, nor under a roof, nor up on what is higher than it is drawn)
@@ -1754,6 +1755,9 @@ func _other(two: Array, part: Rect2) -> float:
 
 ## whether the world is drawn (the HUD over it always is)
 func _draws(on: bool) -> void: main.picture.scene_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
+## at 낮음 as large as 낮음 is drawn, however slow this computer's frames are, till main.apply_settings(): the steps below it (1.105.0) made the picture coarser in the
+## midst of a measurement, sooner or later by how busy the computer was (1.107.0: the ends of the ultimates' lines were read off a picture of 544 × 306)
+func _as_large() -> void: main.world.gfx_pace = 0.5; main.world.gfx_set_under(0)
 ## so many seconds of the game's own time (a slow window's frames are capped: Main)
 func _game(t: float) -> void:
 	var t0: float = main.time

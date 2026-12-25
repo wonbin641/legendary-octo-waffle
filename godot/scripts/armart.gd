@@ -13,6 +13,15 @@ static var fine := true
 static var _mats: Array[ShaderMaterial] = []   # the sleeves' one, then each hand's own (its wrist bends its own way)
 static var _of := {}   # name -> its mesh, once read
 
+## (follow: how the forearm has turned from where it lies, about the wrist; Cloak's glass over the arms bends by it too)
+const BEND_GLSL := """uniform mat3 bend = mat3(1.0); uniform vec3 wrist = vec3(0.0);
+// COLOR.r: how open it lies; COLOR.g: how far it goes with the forearm (the glove's end stays in its sleeve as the wrist bends)
+void vertex() {
+	if (COLOR.g > 0.003) {
+		VERTEX = mix(VERTEX, wrist + bend * (VERTEX - wrist), COLOR.g); NORMAL = normalize(mix(NORMAL, bend * NORMAL, COLOR.g));
+		TANGENT = normalize(mix(TANGENT, bend * TANGENT, COLOR.g)); BINORMAL = normalize(mix(BINORMAL, bend * BINORMAL, COLOR.g));
+	}
+}"""
 const SHADER := """
 shader_type spatial;
 render_mode diffuse_lambert, specular_schlick_ggx, shadows_disabled;
@@ -20,16 +29,9 @@ stencil_mode write, compare_always, 4;
 uniform sampler2D col_tex : filter_linear_mipmap_anisotropic, repeat_disable;   // colour, and how glossy (alpha)
 uniform sampler2D nrm_tex : filter_linear_mipmap_anisotropic, repeat_disable;                 // the way it faces (rg), what lies in a fold's shade (b)
 uniform float env_k = 0.9;
-uniform mat3 bend = mat3(1.0); uniform vec3 wrist = vec3(0.0);   // (follow: how the forearm has turned from where it lies, about the wrist)
 %s
 %s
-// COLOR.r: how open it lies; COLOR.g: how far it goes with the forearm (the glove's end stays in its sleeve as the wrist bends)
-void vertex() {
-	if (COLOR.g > 0.003) {
-		VERTEX = mix(VERTEX, wrist + bend * (VERTEX - wrist), COLOR.g); NORMAL = normalize(mix(NORMAL, bend * NORMAL, COLOR.g));
-		TANGENT = normalize(mix(TANGENT, bend * TANGENT, COLOR.g)); BINORMAL = normalize(mix(BINORMAL, bend * BINORMAL, COLOR.g));
-	}
-}
+%s
 vec3 lin(vec3 s) { return mix(s / 12.92, pow((s + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), s)); }
 void fragment() {
 	vec4 c = texture(col_tex, UV); vec3 t = texture(nrm_tex, UV).xyz; vec2 d = t.xy * 2.0 - 1.0;
@@ -43,7 +45,7 @@ void fragment() {
 
 static func mat(own := false) -> ShaderMaterial:
 	if own or _mats.is_empty():
-		var m := ShaderMaterial.new(); m.shader = Gfx.shader(SHADER % [Gfx.ALBEDO_GLSL, M4Art.STUDIO_GLSL]); _pictures(m)
+		var m := ShaderMaterial.new(); m.shader = Gfx.shader(SHADER % [Gfx.ALBEDO_GLSL, M4Art.STUDIO_GLSL, BEND_GLSL]); _pictures(m)
 		if own: return m
 		_mats.push_back(m)
 	return _mats[0]
@@ -61,7 +63,7 @@ static func mesh(name: String) -> ArrayMesh:
 static func dress(id: String, M: Dictionary) -> void:
 	for i in 4:
 		var at: MeshInstance3D = M.hands[i]; var side := "r" if i < 2 else "l"; var hand := "%s_%s" % [id, side]; at.mesh = null
-		var o := MeshInstance3D.new(); o.name = "arm_%d" % i; o.set_meta("arm", hand if i % 2 == 0 else "sleeve_" + side); o.mesh = mesh(str(o.get_meta("arm"))); o.material_override = mat(i % 2 == 0)
+		var o := MeshInstance3D.new(); o.name = "arm_%d" % i; o.set_meta("arm", hand if i % 2 == 0 else "sleeve_" + side); o.mesh = mesh(str(o.get_meta("arm"))); o.material_override = mat(i % 2 == 0); o.set_meta("own", o.material_override)   # (its own look, whatever lies over it: Cloak)
 		o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; o.set_meta("no_clear", true)
 		var lies := Transform3D.IDENTITY if i % 2 == 0 else (mesh(hand).get_meta("sleeve") as Transform3D)
 		if i % 2 == 0: (o.material_override as ShaderMaterial).set_shader_parameter("wrist", (mesh(hand).get_meta("sleeve") as Transform3D).origin)
@@ -85,7 +87,8 @@ static func follow(M: Dictionary, right: bool, elbow := Vector3.ZERO, reach := 0
 	var way := q * s0.basis; var from := q * d0; var a := from.angle_to(d)
 	if a > 0.0005: way = Basis(_axis(from, d), a) * way
 	h.transform = hand.transform.affine_inverse() * Transform3D(q, hold + off - q * hold); s.transform = arm.transform.affine_inverse() * Transform3D(way, w)
-	(h.material_override as ShaderMaterial).set_shader_parameter("bend", (q.inverse() * way * s0.basis.inverse()).orthonormalized())
+	var bend := (q.inverse() * way * s0.basis.inverse()).orthonormalized(); (h.get_meta("own") as ShaderMaterial).set_shader_parameter("bend", bend)
+	if h.material_override != h.get_meta("own"): (h.material_override as ShaderMaterial).set_shader_parameter("bend", bend)
 static func _axis(a: Vector3, b: Vector3) -> Vector3:
 	var c := a.cross(b); return c.normalized() if c.length_squared() > 1e-10 else Vector3.UP
 
@@ -97,4 +100,4 @@ static func set_fine(tree: SceneTree, on: bool) -> void:
 	if tree == null: return
 	for o: MeshInstance3D in tree.get_nodes_in_group(GROUP):
 		o.mesh = mesh(str(o.get_meta("arm")))
-		if o.material_override != _mats[0]: _pictures(o.material_override as ShaderMaterial)
+		if o.get_meta("own") != _mats[0]: _pictures(o.get_meta("own") as ShaderMaterial)

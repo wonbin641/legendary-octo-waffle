@@ -4,7 +4,8 @@ extends RefCounted
 ## the 주인공 (Hero.wrap), is no more than glass of the elves' wind with its edges lit. It comes over you in a flush of light
 ## and leaves you in one. Each solid mesh has its own material laid over by this one (material_override) and given back at the
 ## end; what is see-through or shines of itself (a lens, a laser, a sight's dot, the muzzle's flash) stays as it is, so you aim
-## as ever. A picture and nothing else: what you are to the enemies is WindWalk's. On Forward+ it is mixed in as the picture
+## as ever. Your own arms (ArmArt) bend at the wrist by their shader: each has a glass of its own that bends with it.
+## A picture and nothing else: what you are to the enemies is WindWalk's. On Forward+ it is mixed in as the picture
 ## shows it (Gfx.SHOWN_GLSL), so both renderers show the same glass
 
 const IN := 0.45; const OUT := 0.3   # s: how long it takes to come over you, and to leave
@@ -33,29 +34,31 @@ void fragment() {
 
 var k := 0.0                         # how far it has come over you: 0 not at all, 1 glass
 var glass: ShaderMaterial = null; var skin: ShaderMaterial = null   # over what you hold; over the hero, whose bones it moves by
+var _arms := {}                      # over your own arms: each mesh -> its glass
 var _was: Array = []                 # what it lies over: [the mesh, its own override]
 var _gun := ""                       # (the gun in your hands when it was last laid: another one's parts are put on as you take it up)
 var _hero: Hero = null
 var _specks: Array = []; var _left := 0
 
 static var _shaders := {}
-static func shader(hero: bool) -> Shader:
-	if not _shaders.has(hero):
+static func shader(of: String) -> Shader:   # "": what you hold, "hero", "arm"
+	if not _shaders.has(of):
 		var v := VERT
-		if hero: var c := HeroArt.shader().code; v = c.substr(c.find("uniform vec4 bones")).get_slice("void fragment()", 0)
-		var sh := Shader.new(); sh.code = HEAD + v + Gfx.SHOWN_GLSL + FRAG; _shaders[hero] = sh
-	return _shaders[hero]
-static func _new(hero: bool) -> ShaderMaterial: var m := ShaderMaterial.new(); m.shader = shader(hero); return m
+		if of == "hero": var c := HeroArt.shader().code; v = c.substr(c.find("uniform vec4 bones")).get_slice("void fragment()", 0)
+		if of == "arm": v = "varying vec3 rp;\n" + ArmArt.BEND_GLSL.replace("void vertex() {", "void vertex() {\n\trp = VERTEX;") + "\n"
+		var sh := Shader.new(); sh.code = HEAD + v + Gfx.SHOWN_GLSL + FRAG; _shaders[of] = sh
+	return _shaders[of]
+static func _new(of: String) -> ShaderMaterial: var m := ShaderMaterial.new(); m.shader = shader(of); return m
 
 ## a fight begun with the skill yours: its shaders drawn once as specks before the eye, so that the first use is no hitch
 func warm(cam: Node3D) -> void:
 	_make(); _left = WARM
 	if not _specks.is_empty(): return
-	for m: ShaderMaterial in [glass, skin]:
-		var s := MeshInstance3D.new(); s.name = "CloakSpeck"; s.mesh = QuadMesh.new(); s.material_override = m; s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for m: ShaderMaterial in [glass, skin, _new("arm")]:
+		var s := MeshInstance3D.new(); s.name = "CloakSpeck"; s.mesh = QuadMesh.new() if m == glass or m == skin else ArmArt.mesh("pistol_r"); s.material_override = m; s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		s.scale = Vector3.ONE * 0.001; s.position = Vector3(0.0, 0.0, -0.6); s.extra_cull_margin = 1.0; cam.add_child(s); _specks.push_back(s)
 func _make() -> void:
-	if glass == null: glass = _new(false); skin = _new(true)
+	if glass == null: glass = _new(""); skin = _new("hero")
 
 ## each frame (m: Main), whatever the state: over you while the skill is on, off you else; at once off you once the fight is left
 func update(m, dt: float) -> void:
@@ -75,13 +78,20 @@ func update(m, dt: float) -> void:
 	if h != null and h.cloak != skin: h.wrap(skin)
 	_hero = h
 	var thin := smoothstep(0.2, 1.0, k); glass.set_shader_parameter("thin", thin); skin.set_shader_parameter("thin", thin)
+	for a in _arms.values(): a.set_shader_parameter("thin", thin)
 
 func wear(root: Node) -> void:
 	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
-		if mi.material_override != glass and solid(mi): _was.push_back([mi, mi.material_override]); mi.material_override = glass
+		if mi.has_meta("arm"): _sleeve(mi)
+		elif mi.material_override != glass and solid(mi): _was.push_back([mi, mi.material_override]); mi.material_override = glass
+func _sleeve(mi: MeshInstance3D) -> void:
+	if _arms.has(mi) and mi.material_override == _arms[mi]: return
+	if not _arms.has(mi): _arms[mi] = _new("arm")
+	var own: ShaderMaterial = mi.material_override; var g: ShaderMaterial = _arms[mi]; _was.push_back([mi, own]); mi.material_override = g
+	for q in ["wrist", "bend"]: if own.get_shader_parameter(q) != null: g.set_shader_parameter(q, own.get_shader_parameter(q))
 func shed() -> void:
 	for q: Array in _was:
-		if is_instance_valid(q[0]) and (q[0] as MeshInstance3D).material_override == glass: (q[0] as MeshInstance3D).material_override = q[1]
+		if is_instance_valid(q[0]) and (q[0] as MeshInstance3D).material_override in [glass, _arms.get(q[0])]: (q[0] as MeshInstance3D).material_override = q[1]
 	_was.clear()
 	if _hero != null and is_instance_valid(_hero): _hero.wrap(null)
 	_hero = null

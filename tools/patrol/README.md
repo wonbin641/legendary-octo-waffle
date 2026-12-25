@@ -24,7 +24,7 @@ PY=$PWD/build/patrol/venv/bin/python GODOT=godot ./tools/patrol/build.sh
 | unwrap | `unwrap.py` | 가까이서 볼 만큼만 남기고 줄인 다음, 어디서도 안 보이는 면은 버리고 한 장의 그림(2048 × 2048)에 펼침 |
 | paint | `paint.py` | 촘촘한 겉면의 결을 가벼운 메시에 옮기고, 이음선·나사·밑창의 골·모서리의 닳은 자국·때를 그려 색, 결(과 그늘), 재질(거칠기·쇠붙이·빛)의 그림 세 장으로 |
 | pack | `pack.py` | 거리마다의 메시 다섯 벌(세모 82,000 · 30,000 · 10,000 · 8,700 · 1,900쯤)과 관절·실린더·손가락의 자리. 앞의 셋은 그림을 입고, 뒤의 둘은 멀리서 볼 것이라 이음매를 붙여 점을 줄이고 부품마다 한 가지 색만 씀(그림의 한 점을 가리킴). 마지막 것은 어느 거리에서나 그림자도 만듦 |
-| game | `pack.gd` `pictures.py` | 메시를 Godot의 `.res`로, 그림을 `.webp`로(색과 결은 2048, 재질은 1024) |
+| game | `pack.gd` `pictures.py` | 메시를 Godot의 `.res`로, 그림을 `.webp`로(색과 결은 2048, 재질은 1024). 그림이 바뀌면 저장소 맨 위에서 `python3 tools/half_pictures.py godot/art/patrol/patrol_{col,nrm,mat}.webp`도 돌림(웹판·앱·낮음이 쓰는 절반 크기, 1.107.0) |
 
 그림의 `.import`(밉맵, 압축 방식)는 저장소에 함께 있습니다(`godot/.gitignore`에서 뺌). 새로 받은 저장소에서도 같은 설정으로 들어가야 하기 때문입니다.
 

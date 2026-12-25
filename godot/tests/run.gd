@@ -19375,11 +19375,12 @@ func _law() -> void:
 	var g := Guns.new(); g.player = pl; g.cam = cam; g.world = w; g.enemies = en; g.proj = pr; g.auto_reload = false; pr.player = pl; pr.world = w; pr.enemies = en
 	var fxn := Fx.new(); add_child(fxn); var lt := Loot.new(); add_child(lt); lt.player = pl
 	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn; en.on_kill = gm.on_kill
-	_law_fields(gm); _law_deck(gm, en); _law_lone(gm, pl, w, cam); _law_party(gm, pl, w, cam); _law_gift(gm, pl, en, pr, cam); _law_scope(gm, pl, en, pr, w, cam); _law_near(gm, pl, en, cam); _law_lens(gm, pl, en, cam); await _law_screens(gm)
-	_law_ward(gm, pl, en, w, cam); _law_turret(gm, pl, en, pr, cam); _law_turret2(gm, pl, en, w, cam); _law_forge(gm, pl, en, cam)   # (1.102.0: the dwarf's reward, and his turret and hammer in stage 6)
-	_law_unseen(gm, pl, en, pr, w, cam); _law_thirst(gm, pl, en, pr, w, cam); _law_cry(gm, pl, en, pr, w, cam); _law_allies(gm, pl, en, pr, w, cam); _law_skills(gm, pl, en, w, cam); _law_fresh(gm, pl, en, pr, w, cam); _law_huge(gm, pl, en, pr, w, cam)   # (...the elf's skill, and what the orc leaves)
-	_law_wings(gm, pl, en, w, cam); _law_whisper(gm, pl, en, pr, w, cam); _law_whisper2(gm, pl, en, pr, w, cam); _law_whisper3(gm, pl, en, pr, w, cam); _law_whisper4(gm, pl, en, pr, w, cam); _law_whisper5(gm, pl, en, pr, w, cam); _law_whisper6(gm, pl, en, pr, w, cam)   # (...and the demon's two)
-	_law_easy(gm, pl, en, pr, w, cam); _law_ults(gm, pl, en, cam)   # (이지모드 in stage 6, and its ultimates as they are shown)
+	var gap := get_tree().process_frame   # (a frame between them: what a stage leaves behind is freed at a frame's end only, and all of these in one had 5 GB of it waiting)
+	_law_fields(gm); _law_deck(gm, en); _law_lone(gm, pl, w, cam); await gap; _law_party(gm, pl, w, cam); await gap; _law_gift(gm, pl, en, pr, cam); await gap; _law_scope(gm, pl, en, pr, w, cam); await gap; _law_near(gm, pl, en, cam); await gap; _law_lens(gm, pl, en, cam); await _law_screens(gm)
+	_law_ward(gm, pl, en, w, cam); await gap; _law_turret(gm, pl, en, pr, cam); await gap; _law_turret2(gm, pl, en, w, cam); await gap; _law_forge(gm, pl, en, cam); await gap   # (1.102.0: the dwarf's reward, and his turret and hammer in stage 6)
+	_law_unseen(gm, pl, en, pr, w, cam); await gap; _law_thirst(gm, pl, en, pr, w, cam); await gap; _law_cry(gm, pl, en, pr, w, cam); await gap; _law_allies(gm, pl, en, pr, w, cam); await gap; _law_skills(gm, pl, en, w, cam); await gap; _law_fresh(gm, pl, en, pr, w, cam); await gap; _law_huge(gm, pl, en, pr, w, cam); await gap   # (...the elf's skill, and what the orc leaves)
+	_law_wings(gm, pl, en, w, cam); await gap; _law_whisper(gm, pl, en, pr, w, cam); await gap; _law_whisper2(gm, pl, en, pr, w, cam); await gap; _law_whisper3(gm, pl, en, pr, w, cam); await gap; _law_whisper4(gm, pl, en, pr, w, cam); await gap; _law_whisper5(gm, pl, en, pr, w, cam); await gap; _law_whisper6(gm, pl, en, pr, w, cam); await gap   # (...and the demon's two)
+	_law_easy(gm, pl, en, pr, w, cam); await gap; _law_ults(gm, pl, en, cam); await gap   # (이지모드 in stage 6, and its ultimates as they are shown)
 	await _law_gone(gm, pl, en, pr, w, cam)
 	gm.begin(1)
 	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
@@ -20707,13 +20708,13 @@ func _law_fresh(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: Came
 	pl.invuln = 0.0
 	check("...and before 응애's laser rifle (4-3, 1.102.0): it goes on at where it last knew of you, all its twelve bolts into the empty air nine metres off you and none in you; stood in their way still, they find you as they did",
 		shots["seen"][0] == 12 and shots["seen"][1] >= 9 and shots["aside"][0] == 12 and shots["aside"][1] == 0 and shots["aside"][2] > 7.0 and shots["in the way"][0] == 12 and shots["in the way"][1] >= 9, shots)
-	# ---- the men with the light sabres (1-2) round you, and the queen's dash (4-2): at where they last knew of you; and one of either that meets you on its way
+	# ---- the men of 1-2 with a knife or a bat round you (light sabres until 1.107.0), and the queen's dash (4-2): at where they last knew of you; and one of either that meets you on its way
 	var cuts := {}
 	for way: Array in [["seen", false, 8.0], ["aside", true, 8.0], ["there", true, 0.0]]:
 		var got := []
 		gm.begin(5); pl.reset(LAW_AT.x, LAW_AT.z, 0.0); pl.pos = LAW_AT; pl.pos.y = Phys.ground_at(LAW_AT.x, 0.6, LAW_AT.z, 0.3); pl.held = false; pl.chute = false; pl.grounded = true; var men: Array = []
 		for e: Enemies.Foe in en.list.duplicate():
-			if men.size() < 4 and e.el is SaberArt.Rig: men.push_back(e)
+			if men.size() < 4 and e.el is SaberArt.Rig and (e.kit == "dagger" or e.kit == "bat"): men.push_back(e)   # (the light sabres went to 1-3 in 1.107.0: a knife or a bat comes as near)
 			else: en.vanish(e)
 		for i in men.size(): var e: Enemies.Foe = men[i]; e.pos = pl.pos + Vector3(sin(i * TAU / 4.0), 0.0, cos(i * TAU / 4.0)) * 5.0; e.pos.y = pl.pos.y; e.alert = true; e.g.visible = true
 		if way[1]: en.wind.press(); pl.dodge = 0.0
@@ -20730,7 +20731,7 @@ func _law_fresh(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: Came
 			if str(q.k.mode) == "rest": break
 		got.append_array([roundi(harm), thrown > 5.0, by < q.R + 0.8]); cuts[way[0]] = got
 	_qb_hush()
-	check("...and before the men with the light sabres (1-2) and the queen's dash (4-2, 1.102.0): they cut and she charges at where they last knew of you, eight metres off you, and nothing of it is yours; stood there still, it all is",
+	check("...and before the men with a knife or a bat (1-2) and the queen's dash (4-2, 1.102.0): they strike and she charges at where they last knew of you, eight metres off you, and nothing of it is yours; stood there still, it all is",
 		cuts["seen"] == [4, true, 4, int(Bees.QUEEN.dash_dmg), true, true] and cuts["aside"] == [4, false, 0, 0, false, false] and cuts["there"] == cuts["seen"], cuts)
 	# ---- where their heads turn: the old men's (and their pistols), the sabres', the zombies', the rhinos', the lions', the drones', the queen's; each as it is drawn
 	var turned := {}
