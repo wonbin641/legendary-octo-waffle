@@ -12,7 +12,7 @@ extends RefCounted
 const OWN := ["art/vulcan/*", "art/an2/*", "art/saetbyol/*", "art/singung/*", "art/airbase/*", "sounds/s4_*", "sounds/s9_*", "sounds/a2_*", "sounds/f1_*", "music/f1_*"]     # what is in it: the very lines the web's exclude_filter leaves out (the tests compare them; tools/final_pack.gd packs by that filter)
 const PROBE := "res://art/vulcan/vulcan.res"
 const HOME := "https://wonbin641.github.io/legendary-octo-waffle/godot-web/final.pck"
-const URLS := ["final.pck", HOME]       # beside the page; and the web version's own, for a page that has no room for it (Myzak's ZIP)
+const URLS := ["final.pck", HOME]       # beside the page; and the web version's own, for a page that has it not beside it
 const AT := "/tmp/final.pck"            # (the web's: in memory, as the game's own pack is; the browser keeps what it fetched)
 const GAP := 0.045                      # how much of each frame goes into reading in (s)
 

@@ -122,6 +122,14 @@ static var _crowd: ArrayMesh = null
 static func crowd() -> ArrayMesh:
 	if _crowd == null: _crowd = _make(0.13)
 	return _crowd
+## ...and two plainer than those, for 낮음 on a computer (Gfx.seem over 1; 1.105.0): the crowd's with its small folds given up,
+## some 1,100 and 500 triangles in place of 2,300 (a little under a pixel off, as far away as they are drawn: FAR_R)
+static var _specks: Array = []
+static func specks() -> Array:
+	if _specks.is_empty():
+		for most: int in [1200, 560]: _specks.push_back(Gfx.thinned(crowd(), most))
+	return _specks
+const FAR_R := [42.0, 60.0]
 
 ## what one of the horde is at (1.102.0, stage 2-1: Horde sets it, Rig.act): waiting out in the field, running, pushing at
 ## what is before it, bent under those on top of it, climbing, reaching up the wall, hanging from its top, going over it,
@@ -777,7 +785,11 @@ const vec3 GUT_C = vec3(0.01, 1.03, 0.07);
 const vec3 STUMP_C = vec3(0.0, 1.5, -0.0135);
 const float CUT = 1.522;
 vec3 lin(vec3 s) { return mix(s / 12.92, pow((s + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), s)); }
+global uniform float yard_plain;
 vec4 tri(vec3 p, vec3 n) {
+	if (yard_plain > 0.5 && near < 0.5) {   // (낮음: read once, on the plane the surface faces most: World.gfx_apply, 1.105.0)
+		vec3 a = abs(n); vec2 q = a.y >= max(a.x, a.z) ? p.xz + 0.37 : (a.x > a.z ? p.yz : p.xy + 0.71); return texture(noise_tex, q);
+	}
 	vec3 w = pow(abs(n), vec3(4.0)); w /= (w.x + w.y + w.z + 1e-5);
 	return texture(noise_tex, p.yz) * w.x + texture(noise_tex, p.xz + 0.37) * w.y + texture(noise_tex, p.xy + 0.71) * w.z;
 }
@@ -989,7 +1001,7 @@ static func dead_mat(headless: bool) -> ShaderMaterial:
 	seed = vec3(INSTANCE_CUSTOM.z, INSTANCE_CUSTOM.z * 0.7 + 1.3, INSTANCE_CUSTOM.z * 0.4 + 2.1); pants_tint = vec3(1.0); shirt_tint = vec3(1.0); skin_tint = vec3(1.0);
 """ + tints + "	pants_tint *= fract(INSTANCE_CUSTOM.w + 0.01) * 2.0;\n}\n" + c.substr(b)
 	c = c.replace("stencil_mode write, compare_always, 2;   // (people take no moon shadow: MoonShadow.UNSHADOWED, as the old body's material)", "")   # (lying still, they take the sun's shadow as the ground does)
-	var m := ShaderMaterial.new(); m.shader = Shader.new(); m.shader.code = c % ["", Gfx.ALBEDO_GLSL]; m.set_shader_parameter("noise_tex", RaceArt.noise_tex()); m.set_shader_parameter("popped", 2.0 if headless else 0.0); _dead_mat[headless] = m
+	var m := ShaderMaterial.new(); m.shader = Gfx.shader(c % ["", Gfx.ALBEDO_GLSL]); m.set_shader_parameter("noise_tex", RaceArt.noise_tex()); m.set_shader_parameter("popped", 2.0 if headless else 0.0); _dead_mat[headless] = m
 	return m
 
 ## the pool of blood under a downed zombie's head: dark, wet, its edge uneven (cut out, so the fog lies over it as it lies
@@ -1099,7 +1111,7 @@ static func _on_leg(sx: float, y: float, a: float, size: float) -> Vector4:
 class Rig:
 	var e = null   # (its Enemies.Foe)
 	var mi: MeshInstance3D; var mat: ShaderMaterial; var stand: MeshInstance3D = null   # (stand: what casts its moon shadow)
-	var lod := -1; var tick := 0; var acc := 0.0; var clock := 0.0
+	var lod := -1; var tick := 0; var shift := 0; var acc := 0.0; var clock := 0.0
 	var rot: Array[Vector3] = []; var g: Array[Transform3D] = []; var rows := PackedVector4Array(); var hip := Vector3.ZERO
 	var rng := RandomNumberGenerator.new()   # its own: what it does as it is hit never draws on the fights' numbers
 	# springs (each a twitch that settles): the trunk back and forth, to the side, its turn; the head back and to the side;
@@ -1133,7 +1145,8 @@ class Rig:
 	## how far it is drawn in detail, as it is seen: 0 close, 1, 2 far
 	func want_lod() -> int:
 		var s: float = e.scale
-		var d: float = e.dist * e.lens
+		var d: float = e.dist * e.lens * Gfx.seem
+		if Gfx.seem > 1.3 and d >= ZombieArt.FAR_R[0]: return 4 if d < ZombieArt.FAR_R[1] else 5
 		if e.mob != null: return 0 if d < ZombieArt.CROWD_R[0] else (1 if d < ZombieArt.CROWD_R[1] else (2 if d < ZombieArt.CROWD_R[2] else 3))   # (one of two hundred: 1.102.0)
 		return 0 if d < ZombieArt.NEAR_R * s else (1 if d < ZombieArt.MID_R * s else 2)
 
@@ -1156,10 +1169,10 @@ class Rig:
 		tick += 1; acc += dt; clock += dt
 		shade()
 		var lw := want_lod()
-		if lw != lod: lod = lw; mi.mesh = ZombieArt.meshes()[lod] if lod < 3 else ZombieArt.crowd(); mat.set_shader_parameter("near", 1.0 if lod == 0 else 0.0)
+		if lw != lod: lod = lw; mi.mesh = ZombieArt.meshes()[lod] if lod < 3 else (ZombieArt.crowd() if lod == 3 else ZombieArt.specks()[lod - 4]); mat.set_shader_parameter("near", 1.0 if lod == 0 else 0.0)
 		var every := 1 if lod == 0 else (2 if lod == 1 else 4)
-		if e.mob != null or e.herd != null: every = lod + 1 if act != ZombieArt.IDLE else 8   # (the horde runs and climbs: its far ones oftener than those who shamble)
-		if tick % every != 0: return
+		if e.mob != null or e.herd != null: every = mini(lod, 3) + 1 if act != ZombieArt.IDLE else 8   # (the horde runs and climbs: its far ones oftener than those who shamble)
+		if (tick + shift) % every != 0: return   # (shift: not everyone further off in the same frame, 1.105.0)
 		var to: Vector3 = (e.pos as Vector3) - cam.origin
 		if to.dot(-cam.basis.z) < -3.0 and to.length_squared() > 16.0: return   # (behind you: it waits, its time kept)
 		var st := minf(acc, 0.12); acc = 0.0

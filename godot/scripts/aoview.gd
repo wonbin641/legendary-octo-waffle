@@ -21,15 +21,18 @@ uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 uniform float radius = 0.85; uniform float intensity = 1.3; uniform float bias = 0.012;
 uniform float max_dist = 42.0; uniform float max_px = 48.0;
 %s
-vec3 vpos(vec2 uv, mat4 ipm) { float d = texture(depth_tex, uv).r; vec4 c = ipm * vec4(uv * 2.0 - 1.0, ndc_z(d), 1.0); return c.xyz / c.w; }
+// (1.105.0: the point in the middle of the texel that was read. Until then the point looked at, with the depth of the texel
+// it fell in: that lies off its own surface, and a surface seen slantwise shaded itself, in stripes across the ground and
+// blotches on the crane's beams)
+vec3 vpos(vec2 at, vec2 vsize, mat4 ipm) { vec2 uv = (floor(at * vsize) + 0.5) / vsize; float d = texture(depth_tex, uv).r; vec4 c = ipm * vec4(uv * 2.0 - 1.0, ndc_z(d), 1.0); return c.xyz / c.w; }
 // the occlusion and the distance, as the browser game's aoMat (depth is reversed here: 0 is nothing drawn)
 vec2 occl(vec2 suv, vec2 vsize, vec2 fc, mat4 ipm, mat4 pm) {
 	if (texture(depth_tex, suv).r <= 0.000001) return vec2(1.0, 499.0);
-	vec3 P = vpos(suv, ipm); float dist = -P.z;
+	vec3 P = vpos(suv, vsize, ipm); float dist = -P.z;
 	if (dist > max_dist) return vec2(1.0, dist);
 	vec2 tx = 1.0 / vsize;
-	vec3 pr = vpos(suv + vec2(tx.x, 0.0), ipm) - P, pl = P - vpos(suv - vec2(tx.x, 0.0), ipm);
-	vec3 pu = vpos(suv + vec2(0.0, tx.y), ipm) - P, pd = P - vpos(suv - vec2(0.0, tx.y), ipm);
+	vec3 pr = vpos(suv + vec2(tx.x, 0.0), vsize, ipm) - P, pl = P - vpos(suv - vec2(tx.x, 0.0), vsize, ipm);
+	vec3 pu = vpos(suv + vec2(0.0, tx.y), vsize, ipm) - P, pd = P - vpos(suv - vec2(0.0, tx.y), vsize, ipm);
 	vec3 N = normalize(cross(abs(pr.z) < abs(pl.z) ? pr : pl, abs(pu.z) < abs(pd.z) ? pu : pd));
 	if (dot(N, -P) < 0.0) N = -N;
 	float rpx = min(max_px, radius * pm[1][1] * 0.5 * vsize.y / dist), r2 = radius * radius, sum = 0.0;
@@ -38,7 +41,7 @@ vec2 occl(vec2 suv, vec2 vsize, vec2 fc, mat4 ipm, mat4 pm) {
 		float a = (float(i) + 0.5) / 12.0, ang = a * 6.2831853 * 7.0 + phi;
 		vec2 uv = suv + vec2(cos(ang), sin(ang)) * (a * rpx) * tx;
 		if (texture(depth_tex, uv).r <= 0.000001) continue;
-		vec3 v = vpos(uv, ipm) - P; float vv = dot(v, v), vn = dot(v, N);
+		vec3 v = vpos(uv, vsize, ipm) - P; float vv = dot(v, v), vn = dot(v, N);
 		float f = max(r2 - vv, 0.0);
 		sum += f * f * f * max((vn - bias) / (0.01 + vv), 0.0);
 	}
@@ -62,6 +65,7 @@ func setup() -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR; env.tonemap_exposure = 1.0
 	cam = Camera3D.new(); cam.cull_mask = SOLID | (1 << (LAYER - 1)); cam.environment = env; add_child(cam); cam.current = true
 	mat = ShaderMaterial.new(); var sh := Shader.new(); sh.code = SHADER % Gfx.ALBEDO_GLSL; mat.shader = sh
+	mat.render_priority = 127   # (last of what this camera sees: stage 2's fires and smoke, drawn after it, lay over what it had worked out. 1.105.0)
 	var q := QuadMesh.new(); q.size = Vector2(2, 2)
 	_quad = MeshInstance3D.new(); _quad.mesh = q; _quad.material_override = mat; _quad.layers = 1 << (LAYER - 1)
 	_quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _quad.extra_cull_margin = 16384.0; cam.add_child(_quad); _quad.position = Vector3(0, 0, -1)

@@ -273,6 +273,19 @@ func _ready() -> void:
 	_tex.pool = Gfx.glow_tex(Color(1, 0.784, 0.549, 0.5), Color(1, 0.627, 0.314, 0.16))
 	_build_backdrop()
 
+## (1.105.0) the shadow layer and its picture as 낮음 has them on a computer drawn with OpenGL (MoonShadow's calm and
+## LIGHT_SHADER), or as everywhere else
+var _shade_code: Array = []   # [the whole one's two shaders, the light one's two]
+var shade_light := false
+func set_shade_light(on: bool) -> void:
+	moon_shadow.be_calm(on)
+	if on == shade_light: return
+	shade_light = on
+	if _shade_code.is_empty():
+		var a := Shader.new(); a.code = MoonShadow.light_code(); var b := Shader.new(); b.code = a.code.replace("compare_greater, 2;", "compare_equal, %d;" % MoonShadow.FUR)
+		_shade_code = [shadow_mat.shader, shadow_fur.shader, a, b]
+	shadow_mat.shader = _shade_code[2 if on else 0]; shadow_fur.shader = _shade_code[3 if on else 1]
+
 ## a number of the shadow layer's, for both its passes
 func _shade_set(k: String, v: Variant) -> void:
 	shadow_mat.set_shader_parameter(k, v); shadow_fur.set_shader_parameter(k, v)
@@ -321,6 +334,15 @@ const GFX_LEVELS := [
 	{"name": "최고", "pr": 2.0, "post": true, "shadow": 4096, "esh": 45.0, "ao": true, "filter": 3},
 ]
 const TOP := 7   # (the ladder's last step)
+## (1.105.0, the owner's: "낮은 그래픽은 최적화에 신경을 많이써. 렉이 안걸리고 낮은 사양에서도 원활하게 돌아가도록") what each step asks
+## besides of the computer's own game (the installer; the web keeps to the table above). aa: how the edges are smoothed, 4 or
+## 2 samples a pixel, or 0, none of that (half of what 낮음 cost) but a quick filter over the finished picture. px: the most
+## pixels the picture has, in millions (0: as many as the step's ratio asks): on a 4K screen 낮음 drew six million
+const GFX_PC := [
+	{"aa": 0, "px": 1.5}, {"aa": 2, "px": 3.7}, {"aa": 4, "px": 0.0}, {"aa": 4, "px": 0.0}, {"aa": 4, "px": 0.0}, {"aa": 4, "px": 0.0}, {"aa": 4, "px": 0.0}, {"aa": 4, "px": 0.0},
+]
+## ...and how far off things look to what chooses their meshes (Gfx.seem, seem_far); 1 at the levels not named
+const SEEM := {0: [1.6, 1.3], 1: [1.2, 1.0], 6: [0.75, 1.0], 7: [0.5, 0.75]}
 ## the 그래픽 setting's fixed levels (1.71.1, the owner's), each by the word the setting keeps: 낮음, 보통, 높음, 매우 높음,
 ## and 최고 as "high" (the browser game's 최고 화질 always was)
 const GFX_FIXED := {"low": 0, "medium": 1, "good": 2, "great": 6, "high": TOP}
@@ -331,15 +353,19 @@ var on_level: Callable = Callable()   # main: what a level asks of the picture i
 ## below the ladder's lowest, on 자동 or 프레임 우선: a frame rate level 0 still cannot carry draws the picture smaller (one
 ## step: three quarters of level 0's size, two: three fifths), without the 4x smoothing, and gets it back, a step per three
 ## good spells, before the ladder climbs. Not the browser game's (its ladder ends at level 0): Godot draws the same scene in
-## more passes, and a computer that cannot carry them is better off with a softer picture than a juddering one
+## more passes, and a computer that cannot carry them is better off with a softer picture than a juddering one. On the web
+## alone until 1.105.0; the computer's own game goes below 낮음 too since then, one step further, on 낮음 fixed as well
 const UNDER_SHARE := [1.0, 0.75, 0.6]
+const UNDER_PC := [1.0, 0.75, 0.6, 0.5]
+func unders() -> Array: return UNDER_SHARE if web else UNDER_PC
 var gfx_under := 0
 var on_under: Callable = Callable()   # main: the picture's size and smoothing again
-## the web build is the taster: 자동 starts at level 0 there and climbs as the frame rate allows, and only there does it go
-## below level 0. The computer's game (the installer) has the browser game's whole ladder, from the top
+## the web build is the taster: 자동 starts at level 0 there and climbs as the frame rate allows. The computer's game (the
+## installer) has the browser game's whole ladder, from the top, or from where its graphics card is likely to hold (gfx_from)
 var web := OS.has_feature("web")
 func gfx_set_under(u: int) -> void:
-	gfx_under = clampi(u, 0, UNDER_SHARE.size() - 1)
+	gfx_under = clampi(u, 0, unders().size() - 1); _sure = false
+	if not web: Store.save_under(gfx_under)   # (the next game begins with a picture of this size: World.gfx_init)
 	if on_under.is_valid(): on_under.call(gfx_under)
 var _gv := {"acc": 0.0, "n": 0, "good": 0, "t": 0.0, "up_at": -1e9}   # (the spell: its time, frames, good spells in a row; the ladder's clock, its last step up)
 ## each frame of the spell being judged, at most 0.05 s (as the browser game counts a frame: BUGS.md 21, 1.71.1)
@@ -353,6 +379,19 @@ var gfx_cap := TOP
 var _fails := 0           # how many times in a row the step above the ceiling has not held
 var _retry_at := INF      # the ladder's clock (_gv.t) when that step may be tried again
 var _trying := -1         # that step, its wait over, until it holds or fails again
+## (1.105.0) where 자동 starts on a computer that has not played yet: the top, or what its card can be expected to hold (main:
+## card_step), from where the ladder finds its own way up or down. Starting at the top, a laptop with no graphics card of its
+## own went down a step every two seconds, juddering all the way
+var gfx_from := TOP
+static func card_step(kind: int, soft: bool) -> int:
+	if soft or kind == RenderingDevice.DEVICE_TYPE_CPU: return 0
+	return 0 if kind == RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU else TOP - 1   # (built into the processor: 낮음, and up from there; a card of its own: 매우 높음)
+## the frames a second to be had at most (main: 60, or fewer by the player's limit or the screen's own): a frame is slow and a
+## spell good measured by it, or a limit of 30 would send the ladder to the bottom
+var gfx_pace := 60.0
+## the step back up from below 낮음 that did not hold is not tried again at once either (the ladder's ceiling, for those steps):
+## the lowest step tried, until when, and how many times in a row
+var _u := {"at": -1e9, "keep": 0, "till": -1e9, "fails": 0}
 ## the level a fixed setting keeps; -1 on 자동 and 프레임 우선
 func gfx_fixed() -> int:
 	return int(GFX_FIXED.get(gfx_mode, -1))
@@ -367,8 +406,12 @@ var filter_q := -1
 var filter_asks := 0
 func gfx_apply(l: int) -> void:
 	var f := gfx_fixed()
-	gfx_level = f if f >= 0 else clampi(l, 0, gfx_max()); var L: Dictionary = GFX_LEVELS[gfx_level]; gfx_under = 0
+	gfx_level = f if f >= 0 else clampi(l, 0, gfx_max()); var L: Dictionary = GFX_LEVELS[gfx_level]; gfx_under = 0; _sure = false
 	set_shadow_size(int(L.shadow)); use_ao = L.ao; set_ao(use_ao and toy == null)
+	set_shade_light(gfx_level == 0 and not web and not Gfx.fplus)
+	var sm: Array = SEEM.get(gfx_level, [1.0, 1.0]) if not web and (gfx_level < 6 or Gfx.fplus) else [1.0, 1.0]
+	Gfx.seem = sm[0]; Gfx.seem_far = sm[1]
+	RenderingServer.global_shader_parameter_set("yard_plain", 1.0 if gfx_level == 0 and not web else 0.0)   # (the ruins', the wall's, the ship's and stage 6's patterns, and the far zombies': read once in place of three times)
 	if int(L.filter) != filter_q:
 		filter_q = int(L.filter); filter_asks += 1
 		if Gfx.fplus:   # (Forward+: the moon's own shadow, filtered more finely up the ladder)
@@ -381,38 +424,59 @@ func gfx_apply(l: int) -> void:
 func gfx_init(saved: int, cap: Array = [-1, 0]) -> void:
 	gfx_cap = clampi(int(cap[0]), 0, TOP) if int(cap[0]) >= 0 else TOP; _fails = clampi(int(cap[1]), 0, 4); _trying = -1
 	_retry_at = float(_gv.t) + RETRY * pow(2.0, maxi(_fails, 1) - 1) if gfx_cap < TOP else INF
-	gfx_apply(0 if (gfx_soft or web) else (saved if saved >= 0 else TOP))
-## the setting changed: start the count again, 자동 from the top (낮음 on the web; no higher than the ceiling), 프레임 우선 no
-## higher than 보통, a fixed level at its own
+	gfx_apply(0 if (gfx_soft or web) else (saved if saved >= 0 else gfx_from))
+	if not web and gfx_level == 0 and Store.under_saved() > 0:   # (it was below 낮음 when last played: begin there, 1.105.0)
+		gfx_under = mini(Store.under_saved(), unders().size() - 1)
+		if on_under.is_valid(): on_under.call(gfx_under)
+## the setting changed: start the count again, 자동 from the top (낮음 on the web, and where its card can be expected to hold on
+## a computer; no higher than the ceiling), 프레임 우선 no higher than 보통, a fixed level at its own
 func gfx_set_mode(m: String) -> void:
-	gfx_mode = m; _gv.good = 0; _gv.acc = 0.0; _gv.n = 0; _gv.up_at = -1e9
-	gfx_apply(mini(gfx_level, 1) if m == "fast" else (0 if web else TOP))
+	gfx_mode = m; _gv.good = 0; _gv.acc = 0.0; _gv.n = 0; _gv.up_at = -1e9; _u = {"at": -1e9, "keep": 0, "till": -1e9, "fails": 0}; _shy = 0
+	if not web: Store.save_under(0)
+	gfx_apply(mini(gfx_level, 1) if m == "fast" else (0 if web else gfx_from))
 ## every frame while you play (main: the frame's own time). A spell of two seconds is judged by its middle frame: a few long
 ## ones (a shader made the first time it is needed, a save point's retry) move nothing. Down one step while most frames come
 ## slower than 50 a second; a good spell has most frames, and the spell as a whole, faster than 57
-func govern(delta: float) -> void:
-	if gfx_fixed() >= 0: return
-	var G := _gv; var d := minf(delta, 0.05)
+## (1.105.0) gpu: how long the graphics card itself was at work on a frame (seconds; 0: not known). A frame slow because the
+## card is counts in full, not 0.05 s of it: at three frames a second a step down took thirteen seconds, now two. And the
+## ladder does not climb where the next step would clearly not hold (it climbs all the same after a while: a card with
+## little to do runs slower than it can, and what it says of itself is then too much). A step that has not gone well for a
+## spell yet, and that the card needs more than twice its time for, is judged after 0.7 s (five frames at least): a card far
+## too weak for where it starts is at its own step in a few seconds. One that has gone well keeps its two seconds (a big
+## explosion before your eyes is over by then)
+const DEARER := [1.8, 1.3, 1.1, 1.1, 1.15, 2.0, 1.8]   # what each step costs the card, times the one before
+var _shy := 0        # good spells let pass so
+var _sure := false   # a spell at this step has gone well
+func govern(delta: float, gpu := 0.0) -> void:
+	var fx := gfx_fixed()
+	if fx > 0 or (fx == 0 and web): return   # (낮음 fixed, on a computer: the steps below it only, 1.105.0)
+	var G := _gv; var d := minf(delta, maxf(0.05, minf(gpu, 0.5))); var slow := 1.2 / gfx_pace; var fast := 60.0 / 57.0 / gfx_pace; var least: int = unders().size() - 1
 	if int(G.n) == 0: _ft.clear()
 	G.t += d; G.acc += d; G.n += 1; _ft.push_back(d)
-	if G.acc < 2.0: return
+	if G.acc < (0.7 if not _sure and gpu * gfx_pace > 2.0 and int(G.n) >= 5 else 2.0): return
 	var mean: float = G.acc / G.n; _ft.sort(); var mid: float = _ft[_ft.size() >> 1]; G.acc = 0.0; G.n = 0
+	if mid <= slow: _sure = true
 	if gfx_cap < TOP and G.t >= _retry_at: gfx_cap += 1; _trying = gfx_cap; _retry_at = INF   # its wait over: the step above, once more
 	if _trying >= 0 and gfx_level >= _trying and G.t - G.up_at >= 10.0:   # it held: the whole ladder open again
 		_trying = -1; _fails = 0; gfx_cap = TOP; Store.save_cap(TOP, 0)
-	if mid > 1.0 / 50.0 and gfx_level > 0:
+	if mid > slow and gfx_level > 0:
 		if G.t - G.up_at < 10.0:   # the last step up did not hold: the ceiling below it, for a while (longer if it failed before)
 			_fails = mini(_fails + 1, 4) if gfx_level == _trying else 1
 			gfx_cap = gfx_level - 1; _trying = -1; _retry_at = G.t + RETRY * pow(2.0, _fails - 1); Store.save_cap(gfx_cap, _fails)
 		gfx_apply(gfx_level - 1); G.good = 0
-	elif mid > 1.0 / 50.0 and web and gfx_under < UNDER_SHARE.size() - 1:   # (at 낮음 already: below it, on the web)
+	elif mid > slow and gfx_under < least:   # (at 낮음 already: below it)
+		if G.t - _u.at < 10.0:   # (the last step back up did not hold: keep to the one below it, for a while)
+			_u.fails = mini(_u.fails + 1, 4); _u.keep = gfx_under + 1; _u.till = G.t + RETRY * pow(2.0, _u.fails - 1); _u.at = -1e9
 		gfx_set_under(gfx_under + 1); G.good = 0
-	elif mid < 1.0 / 57.0 and mean < 1.0 / 57.0 and (gfx_under > 0 or gfx_level < gfx_max()):
+	elif mid < fast and mean < fast and (gfx_under > 0 or gfx_level < gfx_max()):
 		G.good += 1
 		if G.good >= 3:
 			G.good = 0
-			if gfx_under > 0: gfx_set_under(gfx_under - 1)
-			else: gfx_apply(gfx_level + 1); G.up_at = G.t
+			if gfx_under > 0:
+				if G.t < _u.till and gfx_under <= _u.keep: return
+				gfx_set_under(gfx_under - 1); _u.at = G.t
+			elif gpu > 0.0 and gpu * float(DEARER[gfx_level]) > 0.9 / gfx_pace and _shy < 4: _shy += 1   # (clearly too dear yet)
+			else: _shy = 0; gfx_apply(gfx_level + 1); G.up_at = G.t
 	else: G.good = 0
 
 ## the moon's shadow picture at this many texels a side (the browser game's shadowSize)
@@ -420,14 +484,13 @@ func set_shadow_size(n: int) -> void:
 	if Gfx.fplus: RenderingServer.directional_shadow_atlas_set_size(n, true)   # (Forward+: the moon's own shadow map)
 	elif toy != null: RenderingServer.directional_shadow_atlas_set_size(mini(n, shadow_map_size), true)   # (stage 5's sun on the web and the phone app: the ladder's size, no bigger than the device's own)
 	if moon_shadow.size.x == n: return
-	moon_shadow.size = Vector2i(n, n); _shade_set("map_size", float(n))
+	moon_shadow.size = Vector2i(n, n); _shade_set("map_size", float(n)); moon_shadow._calm_at = Vector2(INF, INF)
 
 ## the size the occlusion is worked out at half of: the picture's own, as the browser game's. Stage 1 (1.82.0) keeps to the
 ## owner's file: its picture is at most the screen's own pixels (pixel ratio 2 at most, the screen's at most), so its
-## occlusion is half the window's size even at 최고, where the computer draws its picture at twice the window's. That file
+## occlusion is half the window's size even at 최고, where the computer draws its picture at twice the window's. (That file
 ## reads its depth at the nearest pixel but works out each point from where it looked, so a surface seen slantwise darkens
-## itself a little further off (half way, some 30 m away, looking down from a crane's height); at the window's half size
-## this game's occlusion does the same, measured within 0.05 of the file's from above (at twice it, half as much)
+## itself a little further off, in stripes; so did this game's until 1.105.0: AoView.vpos)
 func _ao_base() -> Vector2i:
 	var rs: Vector2i = picture.render_size() if picture else Vector2i(Vector2(get_viewport().size) * get_viewport().scaling_3d_scale)
 	if not _ultra_on: return rs
@@ -441,8 +504,12 @@ func set_ao(on: bool) -> void:
 func _on_node_added(n: Node) -> void:
 	if n is GeometryInstance3D:
 		if not RenderingServer.frame_pre_draw.is_connected(_flush_fresh): RenderingServer.frame_pre_draw.connect(_flush_fresh, CONNECT_ONE_SHOT)
+		if _fresh.is_empty(): _flush_fresh.call_deferred()
 		_fresh.push_back(n)
-## right before each frame is drawn, everything added since gets three.js's material rules (its materials are set by then)
+## everything added gets three.js's material rules before it is drawn: once what added it is done with it (its materials are set
+## by then) and before the engine makes ready the shaders of the frame's new materials; what comes later still, right before the
+## frame is drawn. (Until 1.105.0 always the latter, a frame late: a new material was drawn once with a shader of the engine's own
+## rules, which had to be made for that one frame: the game stopped a moment)
 func _flush_fresh() -> void:
 	for n in _fresh:
 		if not is_instance_valid(n): continue
@@ -640,6 +707,7 @@ func build_stage(stage: int) -> void:
 	_shade_set("moon_dir", Vector3(off[0], off[1], off[2]).normalized())
 	_shade_set("hemi_sky", Vector3(hs.r, hs.g, hs.b) * hi); _shade_set("hemi_ground", Vector3(hg.r, hg.g, hg.b) * hi)
 	var lamp_c := Color(S.lamp[0]); _shade_set("lamp_col", Vector3(lamp_c.r, lamp_c.g, lamp_c.b)); _shade_set("exposure", Gfx.exposure(e))
+	_shade_set("grey", MoonShadow.GREYS.get(stage, MoonShadow.GREY))   # (the light one's: MoonShadow.LIGHT_SHADER)
 	if U:   # (stage 1's faint warm light from the city: in the shadow layer's reckoning too, as light the moon's shadow leaves be)
 		var fo: Array = S.fillOff; var fc := Color(S.fill[0])
 		fill.light_color = lin(fc); fill.light_energy = S.fill[1]; fill.light_specular = 1.0; fill.look_at_from_position(Vector3(fo[0], fo[1], fo[2]), Vector3.ZERO, Vector3.UP)
@@ -963,7 +1031,8 @@ func update_world(dt: float, t: float, px: float, pz: float) -> void:
 		var near := lamps.duplicate()
 		near.sort_custom(func(a, b): return (a.x - px) * (a.x - px) + (a.z - pz) * (a.z - pz) < (b.x - px) * (b.x - px) + (b.z - pz) * (b.z - pz))
 		for i in lights.size():
-			lights[i].set_meta("on", i < near.size() and i < _lamp_n)
+			var on := i < near.size() and i < _lamp_n; lights[i].set_meta("on", on)
+			lights[i].visible = on   # (2-1, 3-1 and 6-2 have no lamps: six unlit lights stood at their middle, reckoned with for every point drawn within 30 m. 1.105.0)
 			if i < near.size(): lights[i].position = Vector3(near[i].x, near[i].y, near[i].z)
 	for i in lights.size():
 		var k: float = style.lamp[1] if lights[i].get_meta("on", false) else 0.0
