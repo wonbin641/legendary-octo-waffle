@@ -135,6 +135,7 @@ func step(dt: float) -> void:
 	says = says.filter(func(s: Array) -> bool: return s[2] > 0.0)
 	if tool != "" and not ui.is_touch: _spot = _under(get_local_mouse_position())
 	if _was_size != _pic.size: _was_size = _pic.size; _place()
+	if _bar.size.y > _bar.get_combined_minimum_size().y + 1.0: _bar.reset_size()   # (its rows are first measured one button wide, and it stayed that tall)
 	_bar.position.y = _pic.size.y - _bar.size.y * big - 8.0
 	_pic.queue_redraw()
 func _read() -> void:

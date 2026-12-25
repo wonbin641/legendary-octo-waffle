@@ -22420,6 +22420,9 @@ func _korea_desk() -> void:
 	reset_test_state(); seed(818); var S := _beast_set(); var gm: Game = S.gm; gm.begin(Store.ST_KOREA); var W: War = S.w.korea.war; var u := _ui(); u.game = gm; u.guns = S.g; add_child(u); u.size = Vector2(1280, 720)
 	var kept := FileAccess.get_file_as_string(WarCam.FILE) if FileAccess.file_exists(WarCam.FILE) else ""; if kept != "": DirAccess.remove_absolute(WarCam.FILE)
 	var D := WarUi.new(); D.ui = u; D.m = self; var box := Control.new(); add_child(box); box.add_child(D); box.size = Vector2(1280, 720); D.enter(W); var bad := []
+	for i in 6: D.step(0.0); await get_tree().process_frame
+	D._bar.size.y = 600.0; D.step(0.0); await get_tree().process_frame   # (as tall as it was first laid out in the game)
+	check("the desk laid out too tall, as when the stage opens, comes down to its buttons with nothing pressed (it lay over the whole picture)", D._bar.size.y <= D._bar.get_combined_minimum_size().y + 1.0 and D._bar.size.y * D.big < 720.0 * 0.3, [D._bar.size, D._bar.get_combined_minimum_size()])
 	for z: Array in [[Vector2(915, 412), 0.42], [Vector2(780, 360), 0.5], [Vector2(740, 320), 0.56], [Vector2(1280, 800), 0.3], [Vector2(1280, 720), 0.3], [Vector2(1920, 1080), 0.3], [Vector2(412, 915), 0.45]]:
 		box.size = z[0]; D.size = z[0]
 		for k: String in ["strike", "cam", "way", "scene"]:
