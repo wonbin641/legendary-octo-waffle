@@ -125,6 +125,7 @@ func step(dt: float) -> void:
 		for h in war.town.houses:
 			if h.at.distance_to(here) < hr * 0.9: h.burn = maxf(h.burn, fmod(h.at.x * 7.3, 20.0) + 14.0)
 		for q in 26: var a := war.fx.rnd(0, TAU); var d := hr * sqrt(war.fx.rng.randf()); var p := here + Vector2(cos(a), sin(a)) * d; if Korea.level(p.x, p.y) > 0: war.fires.push_back([Vector3(p.x, war.ground(p.x, p.y), p.y), war.fx.rnd(15.0, 50.0)])
+	if _was < reach(kt, 1.5, air): war.win.hit(here, minf(now, reach(kt, 1.5, air)))
 	if _was < reach(kt, 0.55, air):   # the blast, as it comes to each
 		for h in war.town.houses:
 			var d := h.at.distance_to(here); if d <= now and d > _was and not h.down: var was := h.down; war.town.gust(h, here, press(kt, d, air)); if h.down and not was: razed += 1

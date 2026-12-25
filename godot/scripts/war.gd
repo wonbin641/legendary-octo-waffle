@@ -9,6 +9,7 @@ extends Node3D
 ##   plan      what the two sides mean to do (PLANS), `start` begins it again from a seed
 ##   turn      however it has gone, there comes the South's great counter-attack (_turn), and it ends one way: the South's army in every
 ##             town of the North (_won; the owner's: "결국엔 국군이 북한을 점령하는 걸로 결론이 나야 해")
+##   win       the flags over the towns taken, those who give up, and the parade in Pyongyang once it is over (WarWin)
 ##   step      a moment of it; everything goes by it (slow motion, a pause)
 ##   order_*   what the director asks for from outside (WarUi): a barrage, an air raid, a missile, the bomb, an advance
 ##   events    what has just been worth looking at, for the camera that chooses for itself (WarCam)
@@ -85,7 +86,7 @@ class Field:
 		if _burnt: _burnt = false; _bt.update(Image.create_from_data(Korea.NX, Korea.NZ, false, Image.FORMAT_RG8, burn))
 
 var K: Korea; var world: World
-var fx: WarFx; var town: WarTown; var air: WarAir; var field: Field
+var fx: WarFx; var town: WarTown; var air: WarAir; var field: Field; var win: WarWin
 var units: Array[Unit] = []; var towns: Array[Town] = []; var shots: Array[Shot] = []; var nukes: Array[WarNuke] = []; var fires: Array = []; var craters: Array = []
 var events: Array = []               # [{at, w, t, kind, ref}] the latest last
 var plan := "all"; var seed_ := 1; var R := RandomNumberGenerator.new()
@@ -93,6 +94,7 @@ var time := 0.0; var over := -1      # who has won (-1: nobody yet; 0: the South
 var turned := -1.0                   # when the counter-attack began (-1: not yet)
 var lost := [0, 0]; var razed := 0; var bombs := 0
 var show_hold := true
+var fighting := 0.0                  # how much of the two armies has an enemy before it, for the music (0..1)
 var say: Callable                    # (text, big) what the screen tells (WarUi)
 var jolt := 0.0                      # how the picture shakes, for the camera
 var _mm := {}; var _net := {}; var _net_t := 0.0; var _town_t := 0.0; var _far := 0.0; var _doom := 0.0; var _burn_t := 0.0; var _shot_mm := {}; var _chutes: MultiMesh; var _ways := 0
@@ -105,21 +107,22 @@ func setup(w: World, plan_ := "all", s := 1) -> void:
 func start(plan_: String, s: int) -> void:
 	_loose()
 	for c in get_children(): remove_child(c); c.free()
-	plan = plan_; seed_ = s; R.seed = s * 7919 + 17; time = 0.0; over = -1; turned = -1.0; lost = [0, 0]; razed = 0; bombs = 0; jolt = 0.0; orders = []; _doom = 0.0; _heard = {}; _late = []; _net_t = 0.0; _town_t = 0.0; _burn_t = 0.0; _far = 0.0; _mm = {}; _shot_mm = {}; _net = {}
+	plan = plan_; seed_ = s; R.seed = s * 7919 + 17; time = 0.0; over = -1; turned = -1.0; lost = [0, 0]; razed = 0; bombs = 0; jolt = 0.0; fighting = 0.0; orders = []; _doom = 0.0; _heard = {}; _late = []; _net_t = 0.0; _town_t = 0.0; _burn_t = 0.0; _far = 0.0; _mm = {}; _shot_mm = {}; _net = {}
 	units.clear(); towns.clear(); shots.clear(); nukes.clear(); fires.clear(); craters.clear(); events.clear()
 	fx = WarFx.new(); add_child(fx); fx.rng.seed = s; field = Field.new(); _marks_up()
-	town = WarTown.new(); add_child(town); town.war = self; town.setup(K, fx); air = WarAir.new(); add_child(air); air.setup(self)
+	town = WarTown.new(); add_child(town); town.war = self; town.setup(K, fx); air = WarAir.new(); add_child(air); air.setup(self); win = WarWin.new(); add_child(win)
 	var all := Korea.towns()
 	for i in all.size():
 		var t := Town.new(); t.i = i; t.name = all[i][0]; t.p = Korea.at(all[i][1], all[i][2]); t.side = 0 if i < Korea.CITIES.size() else 1; t.was = t.side; t.r = 3.5 + 2.0 * sqrt(float(all[i][3])); t.main = Korea.way(t.p, Korea.at(127.4, 36.3)).size() > 1; towns.push_back(t)
-	_muster(); _look_ready(); hold_shown(show_hold); _rings()
+	win.setup(self); _muster(); _look_ready(); hold_shown(show_hold); _rings()
 
 ## done with: nothing left holding anything else
 func close() -> void:
 	_loose(); say = Callable()
 	if air != null: air.war = null
 	if town != null: town.war = null
-	air = null; town = null; fx = null; field = null
+	if win != null: win.war = null; win.K = null
+	air = null; town = null; fx = null; field = null; win = null
 func _loose() -> void:
 	for u in units: u.foe = null
 	if air != null:
@@ -132,7 +135,7 @@ func _loose() -> void:
 
 func _marks_up() -> void:
 	for m: Dictionary in K.marks: m.up = true; m.hurt = 0.0; (m.node as Node3D).visible = true; (m.node as Node3D).transform = Transform3D.IDENTITY
-	for f: Dictionary in K.flags: KoreaArt.hoist(f, f.was)
+	for f: Dictionary in K.flags: KoreaArt.hoist(f, f.was); (f.node as Node3D).position.y = f.y
 	if K.fence != null:
 		for i in K.fence_at.size(): if K.has_meta("f%d" % i): K.fence.multimesh.set_instance_transform(i, K.get_meta("f%d" % i)); K.remove_meta("f%d" % i)
 	_ground_set("glows", [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO])
@@ -207,7 +210,7 @@ func step(dt: float) -> void:
 		if u.alive: _unit(u, dt)
 		elif u.again > 0 and over < 0: u.wait -= dt; if u.wait <= 0.0: _raise(u)
 	for u in units: _draw_unit(u, dt)
-	_shots(dt); air.step(dt); town.step(dt)
+	_shots(dt); air.step(dt); town.step(dt); win.step(dt)
 	for n in nukes.duplicate(): n.step(dt)
 	if not nukes.is_empty() or _far > 0.0: _rings(); _far = 1.0 if not nukes.is_empty() else 0.0
 	_town_t -= dt; if _town_t <= 0.0: _town_t = 0.5; _towns(0.5)
@@ -251,6 +254,7 @@ func will(side: int) -> String:
 
 func _unit(u: Unit, dt: float) -> void:
 	if u.chute > 0.0: u.chute -= dt * 2.2; return
+	if over >= 0 and u.side == 1: u.foe = null; u.path = PackedVector2Array(); u.moving = 0.0; return   # (it has given up: WarWin)
 	u.cd -= dt; u.think -= dt; u.moving = maxf(0.0, u.moving - dt * 3.0)
 	if u.think <= 0.0: u.think = 0.7 + R.randf() * 0.5; _think(u)
 	if u.salvo > 0:
@@ -299,7 +303,10 @@ func _think(u: Unit) -> void:
 		if u.p.distance_to(u.to) < 5.0: u.idle += 1.0; if u.idle > 25.0: u.to = Vector2.ZERO; u.idle = 0.0
 		elif u.path.is_empty() or u.at >= u.path.size(): _go(u, u.to + Vector2(R.randf_range(-4, 4), R.randf_range(-4, 4)))
 		return
-	if over >= 0 or w == "stay" or (arty and u.foe != null): u.path = PackedVector2Array(); return
+	if over >= 0:   # (off the parade's way, and there they stand)
+		if (u.path.is_empty() or u.at >= u.path.size()): u.path = win.aside(u.p); u.at = 0
+		return
+	if w == "stay" or (arty and u.foe != null): u.path = PackedVector2Array(); return
 	var stale := u.path.is_empty() or u.at >= u.path.size()
 	if u.goal >= 0 and towns[u.goal].side == u.side and w == "push" and u.kind != "sam": stale = true
 	if not stale: return
@@ -354,6 +361,9 @@ func _towns(dt: float) -> void:
 	if over >= 0: field.sweep(dt * 0.12); return
 	for u in units: if u.alive and u.chute <= 0.0: field.mark(u.p, u.side, 11.0 if u.kind in ["inf", "tank"] else 5.0, 0.16)
 	for u in units: if u.alive and u.goal >= 0 and not u.path.is_empty(): towns[u.goal].n += 1
+	var up := 0; var busy := 0
+	for u in units: if u.alive: up += 1; if u.foe != null: busy += 1
+	fighting = lerpf(fighting, float(busy) / maxf(1.0, up), 0.25)
 	if turned < 0.0:
 		if time >= float(PLANS[plan].turn) or towns.filter(func(t: Town) -> bool: return t.main and t.side == 0).size() <= LOW[0] or standing(0) <= LOW[1]: _turn()
 	elif time > turned + LAST:
@@ -363,7 +373,7 @@ func _towns(dt: float) -> void:
 ## a town has changed hands. Pyongyang's fall is told large, and the camera goes there
 func _fallen(t: Town) -> void:
 	var great := t.name == "평양" and t.side == 0; note(Vector3(t.p.x, 2, t.p.y), 21.0 if great else 3.0, "town", t)
-	for f: Dictionary in K.flags: if t.p.distance_to(f.at) < t.r + 4.0: KoreaArt.hoist(f, t.side == 1)   # (its flag is the holder's)
+	win.fallen(t)   # (its flag is the holder's)
 	if t.side == t.was: tell("%s 탈환 · %s" % [t.name, SIDE[t.side]])
 	else: tell("%s %s · %s" % [t.name, "점령" if t.side == 0 else "함락", SIDE[t.side]], great)
 ## the South's great counter-attack: all it has lost is made up again, and again after that; the North holds what it has, and is raised once more at most
@@ -376,8 +386,16 @@ func _turn() -> void:
 func _won() -> void:
 	over = 0; var p := Korea.at(127.0, 39.9); tell("국군, 북한 전역 점령", true); note(Vector3(p.x, 0, p.y), 30.0, "end")
 	for u in units: u.foe = null; u.salvo = 0; u.to = Vector2.ZERO; u.path = PackedVector2Array()
-	for f: Dictionary in K.flags: KoreaArt.hoist(f, false)   # (on Paektu too)
-	air.stand_down()
+	air.stand_down(); win.begin()
+## the end at once, for a camera that will not wait for it (the desk's 결말 보기): every town the South's, all the North's units left giving up where they are
+func conquer() -> void:
+	if over >= 0: return
+	if turned < 0.0: turned = time
+	for u in units: if not u.alive: u.again = 0
+	for s in shots: s.dmg = 0.0; s.kt = 0.0
+	for t in towns: if t.main and t.side == 1: t.side = 0; t.hold = 1.0; win.fallen(t)
+	_won()
+func capital_taken() -> bool: return towns.any(func(t: Town) -> bool: return t.name == "평양" and t.side == 0)
 func taken() -> int: return towns.filter(func(t: Town) -> bool: return t.was == 1 and t.side == 0).size()
 
 func held(side: int) -> int: return towns.filter(func(t: Town) -> bool: return t.side == side).size()
@@ -450,6 +468,7 @@ func blast(at: Vector3, r: float, dmg: float, side: int, heavy := true) -> void:
 	for u: Unit in near(Vector2(at.x, at.z), r * 2.0 + 1.5):
 		if u.side == side: continue
 		strike(u, dmg * clampf(1.25 - u.p.distance_to(Vector2(at.x, at.z)) / (r * 2.0 + 1.5), 0.15, 1.0), at)
+	win.hit(Vector2(at.x, at.z), r * 0.9)
 	var met := town.hit(at + Vector3(0, minf(0.6, r * 0.4), 0), r * (0.62 if r < 1.6 else 0.8)); sound("w_boom", at, 0.5 + r * 0.25); if r > 1.8 or met: note(at, 0.8 + r * 0.5, "burst")
 	shake(at, r * 0.16)
 func _nuke(at: Vector3, kt: float, up: bool, side: int) -> void:
@@ -493,13 +512,14 @@ func spot(u: Unit, n: int) -> Vector2:
 	var c := cos(u.yaw); var s := sin(u.yaw); return u.p + Vector2(o.x * c + o.y * s, -o.x * s + o.y * c)
 func _draw_unit(u: Unit, dt: float) -> void:
 	if not u.alive and not u.fresh: return
-	if u.moving <= 0.0 and u.foe == null and u.lift <= 0.0 and not u.fresh and u.chute <= 0.0: return
+	var glad := over >= 0 and u.side == 0 and u.kind == "inf" and u.moving <= 0.0
+	if u.moving <= 0.0 and u.foe == null and u.lift <= 0.0 and not u.fresh and u.chute <= 0.0 and not glad: return
 	u.fresh = u.chute > 0.0; var key := u.kind + str(u.side); var mm: MultiMesh = _mm[key]; var up := 1.0 - exp(-dt * 9.0); var men := u.kind == "inf"
 	for n in int(u.K.n):
 		if u.dead[n] != 0: continue
 		var f := spot(u, n); var gy := maxf(0.1 if not men else 0.02, ground(f.x, f.y)); u.ys[n] = lerpf(u.ys[n], gy, up); var y := u.ys[n]; var b: Basis
 		if u.chute > 0.0: y = gy + u.chute + n * 0.5; b = Basis(Vector3.UP, u.yaw + n)
-		elif men: var g := time * 9.0 + n * 1.7; y += absf(sin(g)) * 0.045 * u.moving; b = Basis(Vector3.UP, u.yaw if u.foe == null else u.aim) * Basis(Vector3.RIGHT, (-0.16 + 0.05 * sin(g)) * u.moving)
+		elif men: var g := time * 9.0 + n * 1.7; y += absf(sin(g)) * 0.045 * u.moving + (absf(sin(time * 5.0 + u.id + n * 2.3)) * 0.09 if glad else 0.0); b = Basis(Vector3.UP, u.yaw if u.foe == null else u.aim) * Basis(Vector3.RIGHT, (-0.16 + 0.05 * sin(g)) * u.moving)
 		else: var hw := Vector2(-sin(u.yaw), -cos(u.yaw)) * 0.6; var tip := clampf((ground(f.x + hw.x, f.y + hw.y) - ground(f.x - hw.x, f.y - hw.y)) / 1.2, -0.4, 0.4); b = Basis(Vector3.UP, u.yaw) * Basis(Vector3.RIGHT, tip)
 		mm.set_instance_transform(u.first + n, Transform3D(b, Vector3(f.x, y, f.y)))
 		if not men: var A: Vector3 = AIM[u.kind][1]; (_mm[key + "t"] as MultiMesh).set_instance_transform(u.first + n, Transform3D(b, Vector3(f.x, y, f.y)) * Transform3D(Basis(Vector3.UP, u.aim - u.yaw) * Basis(Vector3.RIGHT, u.lift if u.kind != "spg" else u.lift * 0.35), A))
@@ -536,6 +556,7 @@ func order_nuke(side: int, p: Vector2, kt: float, up: bool) -> void:
 ## at once, there, whoever it is from
 func order_nuke_now(p: Vector2, kt: float, up: bool) -> void: _nuke(Vector3(p.x, ground(p.x, p.y) + (WarNuke.r5(kt) * 0.6 if up else 0.0), p.y), kt, up, 0)
 func order_advance(side: int, p: Vector2, n := 12) -> int:
+	if over >= 0 and side == 1: return 0
 	var l := units.filter(func(u: Unit) -> bool: return u.alive and u.side == side and u.kind in ["inf", "tank"]); l.sort_custom(func(a: Unit, b: Unit) -> bool: return a.p.distance_to(p) < b.p.distance_to(p)); l = l.slice(0, n)
 	for u: Unit in l: u.to = p; u.idle = 0.0; u.back = false; u.path = PackedVector2Array(); u.think = R.randf() * 0.5
 	return l.size()
@@ -571,6 +592,7 @@ func order(o: Dictionary) -> int:
 			else: order_nuke(s, p, float(o.kt), bool(o.air))
 		"go": return order_advance(s, p)
 		"raze": return order_raze(p)
+		"end": conquer()
 	return -1
 
 ## the bomb's thunder, behind its light by the way it has to come

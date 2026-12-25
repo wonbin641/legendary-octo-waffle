@@ -367,7 +367,19 @@ static func _raise(K: Korea, at: Vector3, w: float, north := false) -> void:
 	if _flag == null:
 		var sh := Shader.new(); sh.code = FLAG % Gfx.ALBEDO_GLSL; _flag = ShaderMaterial.new(); _flag.shader = sh; _flag2 = ShaderMaterial.new(); _flag2.shader = sh; _flag2.set_shader_parameter("north", 1.0)
 	var qm := PlaneMesh.new(); qm.orientation = PlaneMesh.FACE_Z; qm.subdivide_width = 20
-	var mi := MeshInstance3D.new(); mi.mesh = qm; mi.position = at; mi.name = "Flag"; K.G.add_child(mi); K.flags.push_back({"node": mi, "at": Vector2(at.x, at.z), "w": w, "was": north}); hoist(K.flags[-1], north)
+	var mi := MeshInstance3D.new(); mi.mesh = qm; mi.position = at; mi.name = "Flag"; K.G.add_child(mi); K.flags.push_back({"node": mi, "at": Vector2(at.x, at.z), "w": w, "was": north, "y": at.y}); hoist(K.flags[-1], north)
+## a flag on a pole of its own, for a town that changes hands (WarWin): the pole's foot at P, h high
+static func pole(K: Korea, into: Node3D, P: Vector3, h: float, w: float) -> Dictionary:
+	var k := ArtKit.new(); k.paint(Color("dfe3e6"), 0.5, 0.35); _at(k, P); k.cyl(0.04, 0.03, h, 8); k.paint(Color("e0b040"), 0.7, 0.3); k.ball(Vector3(0, h, 0), Vector3.ONE * 0.07, 8, 6); k.pop()
+	var post := k.node(mat(), into, "Pole"); MoonShadow.caster(post); var n := K.flags.size(); _raise(K, P + Vector3(w * 0.5 + 0.04, h - w / 3.0 - 0.1, 0), w)
+	var f: Dictionary = K.flags[n]; K.flags.remove_at(n); (f.node as Node).reparent(into); f.post = post; return f
+## the parade's way in Pyongyang, paved
+static func avenue(K: Korea) -> void:
+	var k := ArtKit.new(); var l := Korea.parade(); var n := l.size(); var rows := [PackedVector3Array(), PackedVector3Array()]; var y := Korea.STEP + 0.03
+	for i in range(0, n + 1, 3):
+		var p := l[i % n]; var d := (l[(i + 3) % n] - l[(i + n - 3) % n]).normalized(); var s := Vector2(-d.y, d.x) * 0.95
+		rows[0].push_back(Vector3(p.x + s.x, y, p.y + s.y)); rows[1].push_back(Vector3(p.x - s.x, y, p.y - s.y))
+	k.paint(Color("8f8d88"), 0.0, 0.95, STONE); k.sheet(rows, Vector3.UP); _put(k, K, "Avenue")
 ## whose flag it is that flies there
 static func hoist(f: Dictionary, north: bool) -> void:
 	var mi: MeshInstance3D = f.node; (mi.mesh as PlaneMesh).size = Vector2(f.w, float(f.w) * (0.5 if north else 2.0 / 3.0)); mi.material_override = _flag2 if north else _flag; f.north = north

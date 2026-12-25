@@ -22279,7 +22279,7 @@ func _whose(gm: Game, en: Enemies, w: World) -> Array:
 		a.push_back([e.type, weakref(e)])
 		for r in [e.zb, e.art, e.el, e.mob, e.big]: if r != null: a.push_back([e.type + "'s", weakref(r)])
 	for q in [["horde", en.horde], ["lab", w.lab], ["safari", w.safari], ["wood", w.wood], ["plain", w.plain], ["road", w.road], ["altar", w.altar], ["rampart", w.rampart], ["ruins", w.ruins], ["korea", w.korea], ["battle", gm.rm]]: if q[1] != null: a.push_back([q[0], weakref(q[1])])
-	if w.korea != null: a.append_array([["war", weakref(w.korea.war)], ["war's", weakref(w.korea.war.air)], ["war's", weakref(w.korea.war.town)]]); for q in w.korea.war.units: a.push_back(["unit", weakref(q)])   # ((다음 버전))
+	if w.korea != null: a.append_array([["war", weakref(w.korea.war)], ["war's", weakref(w.korea.war.air)], ["war's", weakref(w.korea.war.town)], ["war's", weakref(w.korea.war.win)]]); for q in w.korea.war.units: a.push_back(["unit", weakref(q)])   # ((다음 버전))
 	if gm.rm != null:
 		for q in [gm.rm.mode, gm.rm.kit, gm.rm.ai, gm.rm.look]: a.push_back(["battle's", weakref(q)])
 		for f in gm.rm.all: a.push_back(["fighter", weakref(f)])
@@ -22309,6 +22309,8 @@ func _korea() -> void:
 	await _korea_map()
 	await _korea_war()
 	await _korea_ruin()
+	await _korea_end()
+	await _korea_music()
 	await _korea_desk()
 	await _korea_roster()
 	await _korea_book()
@@ -22414,6 +22416,75 @@ func _korea_ruin() -> void:
 	W.order_nuke(1, c, 10.0, false); var flying := W.shots.any(func(s: War.Shot) -> bool: return s.kt > 0.0) or W.air.planes.any(func(a: WarAir.Craft) -> bool: return a.kt > 0.0); for i in 2400: if W.bombs < 2: W.step(1.0 / 30.0)
 	check("the bomb sent (not set off there at once) flies first, and goes off when it comes", flying and W.bombs == 2, [flying, W.bombs])
 	_beast_free(S); await get_tree().process_frame
+
+## what is seen as the towns are taken and once it is over ((다음 버전), WarWin; the owner's pick: "도시마다 태극기가 올라가고, 남은 북한군이 백기를
+## 들고, 평양에서 국군이 행진해요"): the flags, those who give up, the parade and its way, the camera's scenes of it, and a bomb there all the same
+func _korea_end() -> void:
+	reset_test_state(); seed(819); var S := _beast_set(); var gm: Game = S.gm; gm.begin(Store.ST_KOREA); var W: War = S.w.korea.war; var K: Korea = S.w.korea; var V := W.win; var at_house := func(p: Vector2, r: float) -> bool: return W.town.houses.any(func(h: WarTown.House) -> bool: return absf(h.at.x - p.x) < h.w * 0.5 + r and absf(h.at.y - p.y) < h.d * 0.5 + r) or K.marks.any(func(m: Dictionary) -> bool: return Vector2(m.at.x, m.at.z).distance_to(p) < float(m.r) * 0.75 + r)
+	# ---- a town taken, and taken back
+	var wonsan: War.Town = W.towns.filter(func(t: War.Town) -> bool: return t.name == "원산")[0]; var none := V.poles.is_empty() and V.given.is_empty(); wonsan.side = 0; W._fallen(wonsan); var f: Dictionary = V.flag_of(wonsan); var low: float = f.node.position.y; var men: Array = V.given[wonsan.i]; var from: Vector2 = men[0].from
+	for i in 45: V.step(0.1)
+	var mid: float = f.node.position.y
+	for i in 45: V.step(0.1)
+	var top: float = f.node.position.y; var stood: bool = men.size() == 9 and men.all(func(m: WarWin.Man) -> bool: return m.t >= WarWin.OUT and m.p.distance_to(wonsan.p) < 16.0) and from.distance_to(men[0].p) > 0.8; var ours: bool = not f.north
+	wonsan.side = 1; W._fallen(wonsan); check("a town of the North's taken: the South's flag climbs a pole of its own there in seven seconds, and six come out with their hands up, a white flag with them and two of the South's by; taken back, the North's flag, and they are gone",
+		none and ours and absf(low - (f.y - 3.6)) < 1.6 and low < mid - 0.8 and mid < top - 0.8 and absf(top - f.y) < 0.001 and stood and f.north and not V.given.has(wonsan.i) and K.flags.size() == 5, [none, ours, low, mid, top, f.y, men.size(), stood, f.north, K.flags.size()])
+	var bad := []; for t in W.towns: if t.main: for p: Vector2 in V.spots(t): if at_house.call(p, 0.1) or Korea.level(p.x, p.y) == 0 or p.distance_to(t.p) > 16.0: bad.push_back([t.name, p, t.p])
+	check("in every town the pole and those who give up have open ground to stand on, in the town", bad.is_empty(), bad)
+	# ---- the end at once, by the desk's word
+	W.start("all", 4); V = W.win; for i in 300: W.step(1.0 / 30.0)
+	var tank: War.Unit = W.units.filter(func(u: War.Unit) -> bool: return u.side == 0 and u.kind == "tank" and u.alive)[0]; tank.p = Vector2(-91.4, -146.0); tank.path = PackedVector2Array(); tank.back = false; var theirs: War.Unit = W.units.filter(func(u: War.Unit) -> bool: return u.side == 1 and u.kind == "tank" and u.alive)[0]; theirs.p = Vector2(-91.0, -144.0)
+	W.order({"t": W.time, "what": "end", "side": 0, "x": 0.0, "z": 0.0, "kt": 0.0, "air": false, "once": false}); for i in 300: W.step(1.0 / 30.0)
+	var left := W.units.filter(func(u: War.Unit) -> bool: return u.side == 1 and u.alive); var still := left.map(func(u: War.Unit) -> Vector2: return u.p); for i in 60: W.step(1.0 / 30.0)
+	var calm := range(left.size()).all(func(i: int) -> bool: return left[i].foe == null and left[i].p == still[i]); check("the end asked for: every town the South's and flying its flag, every unit of the North's that is left giving up where it is, and nobody of either side left standing on the parade's way",
+		W.over == 0 and W.taken() == 20 and W.turned >= 0.0 and W.towns.all(func(t: War.Town) -> bool: return t.side == 0) and left.size() > 40 and V._yielded == left.size() and calm and V.given.size() == 20 and V.rising.is_empty() and not K.flags.any(func(q: Dictionary) -> bool: return q.north) and W.units.all(func(u: War.Unit) -> bool: return not u.alive or V._off(u.p) > (2.4 if u.side else 1.9)) and W.order_advance(1, Vector2.ZERO) == 0,
+		[W.over, W.taken(), left.size(), V._yielded, calm, V.given.size(), V.rising.size(), V._off(tank.p), tank.p])
+	# ---- the parade: once round, on dry level ground, past no house, nobody in another
+	var way := Korea.parade(); var long := way.size() * 0.1; var off := []; for p in way: if Korea.level(p.x, p.y) != 1 or at_house.call(p, 0.8): off.push_back(p)
+	for i in way.size(): if absf(way[i].distance_to(way[(i + 1) % way.size()]) - 0.1) > 0.09: off.push_back([i, way[i], way[(i + 1) % way.size()]])
+	var need := 0.0; for q: Array in WarWin.COLUMN: need += float(q[1])
+	var begun := V.gone; var tight := []; var strayed := []
+	for i in 300:
+		V.step(long / WarWin.PACE / 300.0)
+		if i % 25: continue
+		for a in V.column.size():
+			var m: WarWin.Man = V.column[a]; if V._off(m.p) > 0.95 or absf(m.y - 0.33) > 0.01: strayed.push_back([i, a, m.p])
+			for b in a: if m.p.distance_to(V.column[b].p) < 0.17: tight.push_back([i, a, b])
+	check("the parade goes round in Pyongyang for as long as it is watched: eighty-six men and nine machines on a way of their own, dry and level, by no house and through no landmark, its head never at its tail, nobody in another", off.is_empty() and need < long - 1.0 and absf(V.gone - begun - long) < 0.01 and V.column.size() == 95 and V.colours.size() == 2 and strayed.is_empty() and tight.is_empty() and V.lookers.size() > 70, [off.slice(0, 4), need, long, V.gone - begun, V.column.size(), strayed.slice(0, 3), tight.slice(0, 3), V.lookers.size()])
+	var crowd := V.lookers.filter(func(m: WarWin.Man) -> bool: return V._off(m.p) < 1.1 or Korea.level(m.p.x, m.p.y) == 0).size(); var steps := {}; for i in 16: V.beat = i / 16.0; V.step(0.0); steps[V._mm.march.mesh] = true
+	V.beat = 0.26; V.step(0.0); var one: Mesh = V._mm.march.mesh; V.beat = 0.76; V.step(0.0); check("those who look on stand clear of it; it steps by its music's beat, the left foot on one and the right on the next", crowd == 0 and steps.size() == 8 and one != V._mm.march.mesh, [crowd, steps.size()])
+	# ---- the camera's scenes of it
+	var C := WarCam.new(); C.setup(W); var kinds := {}; var blind := []
+	for i in 8:
+		C._cut(C._victory()); kinds[C.S.kind] = true
+		for q in 60: W.step(1.0 / 30.0); C.step(1.0 / 30.0, 1.0 / 30.0); if not C.p.is_finite() or C.p.y < C.floor_at(C.p) + 0.2 or C.S.is_empty(): blind.push_back([i, C.S.get("kind"), C.p])
+	C.set_mode("win"); C.step(0.1, 0.1); check("the camera has eight scenes of the end (the parade from before it, beside its men and its tanks, over the avenue; the flags; those who gave up; those who are glad), never in the ground or a house, and a way of its own that shows nothing else", kinds.size() == 4 and blind.is_empty() and C.S.kind in ["stand", "march", "flag", "orbit"], [kinds.keys(), blind.slice(0, 4), C.S.get("kind")])
+	# ---- a bomb on it all the same
+	var up := V.column.filter(func(m: WarWin.Man) -> bool: return not m.dead).size(); W.order_nuke_now(Vector2(-91.4, -146.0), 100.0, false); for i in 120: W.step(1.0 / 30.0)
+	var down := V.column.filter(func(m: WarWin.Man) -> bool: return m.dead).size(); var lookers := V.lookers.filter(func(m: WarWin.Man) -> bool: return m.dead).size(); W.start("all", 4); V = W.win
+	check("the bomb set off there after all: they lie where they were; and the war begun again is a war again, no parade, the flags as they were", up == 95 and down == 95 and lookers > 70 and V.lookers.is_empty() and not V.on and V.poles.is_empty() and V.given.is_empty() and W.over == -1 and K.flags.map(func(q: Dictionary) -> bool: return q.north) == [false, false, false, true, true] and K.flags.all(func(q: Dictionary) -> bool: return q.node.position.y == q.y), [up, down, lookers, V.on])
+	_beast_free(S); await get_tree().process_frame
+
+## stage 8's music ((다음 버전), WarMusic; the owner's pick: "개전, 총반격, 점령에 맞춰 곡이 바뀌면"): which song the war has, one into the next at a bar
+## line, the second layers, the hush after a great bomb, and what the desk may choose instead
+func _korea_music() -> void:
+	reset_test_state(); seed(820); var S := _beast_set(); var gm: Game = S.gm; gm.begin(Store.ST_KOREA); var W: War = S.w.korea.war; var u := _ui(); u.game = gm; u.guns = S.g; add_child(u); var D := WarUi.new(); D.ui = u; D.m = self; add_child(D); D.enter(W); var M := Music.war; var DT := 1.0 / 60.0
+	var go := func(n: int, paused := false) -> void: for i in n: Music.update(DT, D.music(paused), DT)
+	M.stop(); var files: Array = M.players().map(func(p: AudioStreamPlayer) -> bool: return p.stream is AudioStreamOggVorbis and absf(p.stream.get_length() - WarMusic.LONG) < 0.002 and (p.stream as AudioStreamOggVorbis).loop)
+	go.call(60); var a := [M.cue, M.heard(), absf(M.at - 1.0) < 0.02, M.more]; W.fighting = 0.6; go.call(240); a.push_back(M.more)
+	check("stage 8's five music files are 64 seconds to the sample and go round; the war begins with the outbreak's song from its first bar, and its second layer comes up as the armies fight", files.size() == 5 and files.all(func(q: bool) -> bool: return q) and a == ["open", ["w_open", "w_open2"], true, 0.0, 1.0], [files, a])
+	W.turned = W.time; var n := 0; while M.cue == "open" and n < 200: go.call(1); n += 1
+	var b := [n * DT, M.at, M.heard()]; go.call(60); b.append_array([M.heard(), M.more]); for t in W.towns: if t.name == "평양": t.side = 0
+	go.call(200); b.push_back(M.more); check("the counter-attack: its song from its first bar at the next bar line, the old one gone within a second; its second layer once Pyongyang is taken", b[0] <= 2.0 and b[1] < 0.02 and b[2].size() == 4 and b[3] == ["w_turn", "w_turn2"] and b[4] == 0.0 and b[5] == 1.0, b)
+	W.conquer(); n = 0; while M.cue == "turn" and n < 200: go.call(1); n += 1
+	go.call(60); D.speed = 3; D.step(DT); var c := [n * DT <= 2.0, M.heard(), absf(W.win.beat - M.at) < 0.001]; D.speed = 1; D.step(DT); c.push_back(W.win.beat); D.speed = 3
+	check("all of it taken: the end's song at the next bar line, and the parade's steps on its beat (in slow motion on their own)", c == [true, ["w_win"], true, -1.0], c)
+	var loud: float = M._p.win[0].volume_db; W.bombs += 1; go.call(10); var hush: float = M._p.win[0].volume_db; go.call(60 * 12); var back: float = M._p.win[0].volume_db; go.call(2, true); var low: float = M._p.win[0].volume_db; var round_ := M.at; go.call(60 * 60); check("a great bomb: the music all but gone at once and back after eleven seconds; paused, quieter; and it goes round", hush < loud - 20.0 and absf(back - loud) < 0.1 and absf(low - loud - linear_to_db(0.4)) < 0.2 and M.at < WarMusic.LONG and absf(fposmod(round_ + 60.0 - M.at, WarMusic.LONG)) < 0.05, [loud, hush, back, low, round_, M.at])
+	D.turn_to("scene"); var said := []; var tb: Button = D._turns.tune.b; for i in 5: tb.pressed.emit(); go.call(150); said.push_back([D.tune, tb.text, M.cue if M.on else ""])
+	check("the desk's music button: each of the three songs whatever the war is at, none, and by the war again", said == [["open", "음악 개전", "open"], ["turn", "음악 총반격", "turn"], ["win", "음악 점령", "win"], ["off", "음악 끔", ""], ["auto", "음악 자동", "win"]], said)
+	for i in 150: Music.update(DT, {}, DT)
+	check("...and the stage left, it is gone in two seconds", not M.on and M.heard().is_empty() and Music.what == "", [M.on, M.heard(), Music.what])
+	D.leave(); D.free(); u.free(); _beast_free(S); await get_tree().process_frame
 
 ## the director's desk ((다음 버전), WarUi, WarCam): its buttons on every screen, the keys, the ways of the camera, and a way set down, kept and followed
 func _korea_desk() -> void:

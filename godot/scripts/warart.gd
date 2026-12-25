@@ -7,6 +7,7 @@ class_name WarArt
 
 const PAINT := [["66703f", "4c5631", "3a4126"], ["7a7350", "5c5a3a", "454229"]]   # a side's body, its darker blots, its cloth
 const MARK := ["2f6fe0", "d8322a"]                                           # ...and its colour on the map
+const COATS := ["d8574a", "efe6d2", "4d7fc4", "e2b04a", "5f9a6a", "e08aa0", "4a5566", "8a6fb0"]
 static var _kept := {}
 static func forget() -> void: _kept = {}
 
@@ -44,6 +45,20 @@ static func tracks(k: ArtKit, x: float, l: float, h: float, w: float) -> void:
 		for q: Array in [[-0.5, 0.45], [-0.36, 0.0], [0.36, 0.0], [0.5, 0.45], [0.44, 1.0], [-0.44, 1.0]]: ring.push_back(Vector2(float(q[0]) * l, float(q[1]) * h))
 		fin(k, ring, s * x, 0.0, w)
 
+## a man of the end's scenes, 0.5 m tall as the war's soldiers are, but whose legs and arms are where he needs them (WarWin): cloth, dark: his
+## colours; leg: how far his legs are apart (+: the left ahead); l, r: which way his arms point, each its length; hat: a helmet, or hair
+static func man(k: ArtKit, cloth, dark, leg: float, l: Vector3, r: Vector3, hat := true, skirt := false) -> void:
+	for s: float in [-1.0, 1.0]:
+		k.paint(dark, 0.0, 0.95); k.at(Vector3(s * 0.05, 0.25, 0), Vector3(PI + leg * s, 0, 0)); k.cyl(0.046, 0.034, 0.235, 6); k.paint("201f1c", 0.0, 0.8); k.ball(Vector3(0, 0.232, 0.018), Vector3(0.036, 0.022, 0.056), 7, 5); k.pop()
+	k.paint(cloth, 0.0, 0.95); k.ball(Vector3(0, 0.30, 0), Vector3(0.088, 0.12, 0.062), 9, 7)
+	if skirt: k.at(Vector3(0, 0.13, 0)); k.cyl(0.115, 0.07, 0.15, 10); k.pop()
+	for q: Array in [[-1.0, l], [1.0, r]]:
+		var d: Vector3 = q[1]; var n := d.length(); var a := Vector3(float(q[0]) * 0.088, 0.355, 0); k.paint(cloth, 0.0, 0.95); k.toward(a, d); k.slab(-0.021, -0.021, -n, 0.021, 0.021, 0.02, true); k.pop(); k.paint("d2a27f", 0.0, 0.8); k.ball(a + d, Vector3.ONE * 0.025, 6, 4)
+	k.paint("d2a27f", 0.0, 0.8); k.ball(Vector3(0, 0.445, 0), Vector3(0.044, 0.052, 0.046), 8, 6)
+	if hat: k.paint(dark, 0.0, 0.8); k.ball(Vector3(0, 0.467, 0.004), Vector3(0.06, 0.05, 0.064), 9, 5)
+	else: k.paint("1f1a17", 0.0, 0.9); k.ball(Vector3(0, 0.468, 0.012), Vector3(0.049, 0.043, 0.047), 8, 5)
+static func rifle(k: ArtKit, at: Vector3, to: Vector3) -> void: k.paint("1d1d1b", 0.4, 0.5); k.toward(at, to, Vector3.BACK if absf(to.normalized().y) > 0.95 else Vector3.UP); k.slab(-0.012, -0.02, -0.17, 0.012, 0.016, 0.15, true); k.pop()
+
 static func _make(k: ArtKit, name: String, side: int) -> void:
 	var P: Array = PAINT[side]; var body := Color(P[0]); var dark := Color(P[1]); var W := KoreaArt.PLAIN
 	match name:
@@ -55,6 +70,17 @@ static func _make(k: ArtKit, name: String, side: int) -> void:
 			k.paint("d2a27f", 0.0, 0.8); k.ball(Vector3(0, 0.44, 0), Vector3(0.044, 0.052, 0.046), 8, 6); k.paint(dark, 0.0, 0.8); k.ball(Vector3(0, 0.462, 0.004), Vector3(0.06, 0.05, 0.064), 9, 5)
 			k.paint("1d1d1b", 0.4, 0.5); k.toward(Vector3(0.03, 0.29, -0.12), Vector3(-0.12, 0.05, -1.0)); k.slab(-0.012, -0.02, -0.17, 0.012, 0.016, 0.13, true); k.pop()
 			k.paint(MARK[side], 0.0, 0.7); box(k, 0.0, 0.33, 0.075, 0.1, 0.1, 0.05)
+		"march0", "march1", "march2", "march3", "march4", "march5", "march6", "march7":   # in step, his rifle on his shoulder; eight of them make the two steps
+			var a := sin(TAU * int(name.right(1)) / 8.0) * 0.55; man(k, body, P[2], a, Vector3(-0.02, -0.125, 0.125 * sin(a * 1.5)), Vector3(-0.015, -0.06, -0.10)); rifle(k, Vector3(0.082, 0.42, 0.02), Vector3(0.05, 1.0, 0.35)); k.paint(MARK[side], 0.0, 0.7); box(k, 0.0, 0.33, 0.075, 0.1, 0.1, 0.05)
+		"inf_up": man(k, body, P[2], 0.12, Vector3(-0.09, 0.12, -0.03), Vector3(0.05, 0.145, -0.02)); rifle(k, Vector3(0.135, 0.52, -0.02), Vector3(0.25, 1.0, -0.1)); k.paint(MARK[side], 0.0, 0.7); box(k, 0.0, 0.33, 0.075, 0.1, 0.1, 0.05)
+		"yield": man(k, body, P[2], 0.1, Vector3(-0.055, 0.145, -0.02), Vector3(0.055, 0.145, -0.02), false)
+		"civ0", "civ1", "civ2", "civ3", "civ4", "civ5", "civ6", "civ7":   # who looks on: a coat of each colour, men and women in turn, an arm up
+			var q := int(name.right(1)); var up := Vector3(0.07, 0.135, -0.03); var low := Vector3(0.05, -0.12, -0.03); var f := Vector3(-1, 1, 1)
+			man(k, COATS[q], "c9a184" if q % 2 else "3c3f47", 0.08, (up if q % 4 < 2 else low) * f, low if q % 4 < 2 else up, false, q % 2 == 1)
+		"white":   # a white flag on a stick, held up: its foot in the hand
+			k.paint("8a6a45", 0.0, 0.9); k.cyl(0.012, 0.010, 0.62, 6); k.paint("fbfbf7", 0.0, 0.9, W, 0, 0.12); var rows := [PackedVector3Array(), PackedVector3Array()]
+			for i in 9: var x := i * 0.055; var z := sin(i * 0.95) * 0.022 * minf(1.0, i * 0.4); for q in 2: var y := 0.61 - q * 0.30 - x * x * 0.25; rows[q].push_back(Vector3(x, y, z))
+			k.sheet(rows, Vector3.BACK)
 		"tank":
 			tracks(k, 0.31, 1.35, 0.22, 0.16); k.paint(body, 0.1, 0.8); fin(k, [Vector2(-0.68, 0.2), Vector2(-0.56, 0.33), Vector2(0.62, 0.36), Vector2(0.66, 0.16), Vector2(-0.52, 0.1)], 0.0, 0.0, 0.6)
 			k.paint(dark, 0.1, 0.85); box(k, 0.0, 0.365, 0.42, 0.5, 0.03, 0.36); box(k, 0.33, 0.27, 0.0, 0.07, 0.08, 1.1); box(k, -0.33, 0.27, 0.0, 0.07, 0.08, 1.1)

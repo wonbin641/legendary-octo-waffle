@@ -4,21 +4,22 @@ extends RefCounted
 ## along a way set down point by point:
 ##   auto     a shot of whatever is worth looking at (War.events), one after another, a great thing cutting in at once
 ##   plane, ride, front, city, unit   the same, but only shots of that kind
+##   win      the flags over the towns taken, and once it is over the parade, those who look on, those who gave up (WarWin); auto too, then
 ##   free     your own: held keys and a turned mouse, two fingers, a pad's sticks
 ##   track    along the points set down (add_key), smoothly, from one to the next in its own time; kept in user://war_track.json,
 ##            for the film scene (tests/war_film.tscn) too
 ## It goes by real time, not the war's: slow motion slows the war and what is followed, not the hand that holds the camera.
 
 const FILE := "user://war_track.json"
-const MODES := ["auto", "free", "front", "unit", "plane", "ride", "city", "track"]
-const NAME := {"auto": "자동 연출", "free": "자유 시점", "front": "전선", "unit": "부대", "plane": "비행기", "ride": "미사일", "city": "도시", "track": "경로 재생"}
+const MODES := ["auto", "free", "front", "unit", "plane", "ride", "city", "win", "track"]
+const NAME := {"auto": "자동 연출", "free": "자유 시점", "front": "전선", "unit": "부대", "plane": "비행기", "ride": "미사일", "city": "도시", "win": "점령", "track": "경로 재생"}
 const LENS := [[62.0, "넓게"], [44.0, "보통"], [24.0, "망원"]]
 const GREAT := 20.0                 # an event this weighty cuts in
 
 var war: War
 var mode := "auto"; var p := Vector3(-20, 60, 90); var yaw := 0.0; var pitch := -0.5; var fov := 44.0; var lens := 1
 var S := {}                         # the shot that is on: {kind, ref, at, t, dur, a, r, h, w, side}
-var cuts := 0
+var cuts := 0; var _turn_ := 0       # (_turn_: which of the end's scenes is next)
 var at := 0.0                       # the war's time as the first point was set down (the film starts there: tests/war_film.gd)
 var keys: Array = []; var tk := 0.0; var playing := false; var loop := false
 var held := Vector3.ZERO; var fast := false; var turn := Vector2.ZERO   # what is held: x right, y up, z ahead; a stick's turn
@@ -26,7 +27,7 @@ var steady := false                 # 움직임 줄이기: no shaking
 var focus := Vector3.ZERO           # what is looked at, for the shadow picture and the sharp distance
 var _look := Vector3.ZERO; var _fresh := true; var _v := Vector3.ZERO; var _seen := 0.0; var _shake := 0.0; var _t := 0.0; var R := RandomNumberGenerator.new()
 
-func setup(w: War) -> void: war = w; S = {}; _fresh = true; _seen = 0.0; R.seed = w.seed_ * 31 + 5
+func setup(w: War) -> void: war = w; S = {}; _turn_ = 0; _fresh = true; _seen = 0.0; R.seed = w.seed_ * 31 + 5
 func dir() -> Vector3: return Basis.from_euler(Vector3(pitch, yaw, 0), EULER_ORDER_YXZ) * Vector3.FORWARD
 func set_mode(m: String) -> void:
 	if m == "track" and keys.size() < 2: return
@@ -114,16 +115,50 @@ func _of(e: Dictionary) -> Dictionary:
 		"plane", "crash": return _shot("chase" if R.randf() < 0.65 else "beside", ref, e.at, 7.0) if ref in war.air.planes else {}
 		"mark": return _still(e.at, 13.0, 6.0, 6.5)
 		"town_falls": return _still(e.at, 11.0, 4.5, 5.0)
-		"town": var s := _shot("orbit", null, e.at, 7.0); s.r = 24.0; s.h = 13.0; return s
+		"town":
+			if (ref as War.Town).side == 0: return _flag(ref)
+			var s := _shot("orbit", null, e.at, 7.0); s.r = 24.0; s.h = 13.0; return s
 		"guns": var s := _shot("unit", ref, e.at, 6.0); s.r = 6.5; return s
 		"fight": return _shot("unit", ref, e.at, 7.0)
 		"burst": return _still(e.at, 15.0, 6.0, 5.0)
-		"end": var s := _shot("orbit", null, e.at, 16.0); s.r = 95.0; s.h = 62.0; s.a = 0.5; s.w = 0.05; return s   # (all of the North, as it opened on the line)
+		"end": var s := _shot("orbit", null, e.at, 9.0); s.r = 95.0; s.h = 62.0; s.a = 0.5; s.w = 0.05; return s   # (all of the North, as it opened on the line)
 	return {}
 func _still(at: Vector3, r: float, h: float, dur: float) -> Dictionary: var s := _shot("orbit", null, at, dur); s.r = r; s.h = h; s.w *= 0.6; return s
 func _wide() -> Dictionary:
 	var t: War.Town = war.towns[R.randi() % war.towns.size()]; var s := _shot("orbit", null, Vector3(t.p.x, 2, t.p.y), 8.0); s.r = 40.0; s.h = 24.0; return s
+## a flag going up over a town taken: close under it, from where no house is in the way
+func _flag(t: War.Town, r := 6.2) -> Dictionary: return _pole(war.win.flag_of(t), r)
+func _pole(f: Dictionary, r := 6.2) -> Dictionary:
+	var foot := Vector3(f.at.x, Korea.top(f.at.x, f.at.y), f.at.y); var s := _shot("flag", f, foot, 9.0); s.r = r * (1.35 if float(f.w) > 2.0 else 1.0); var best := -1.0
+	for i in 12:
+		var a := TAU * i / 12.0 + 0.2; var c := foot + Vector3(sin(a) * s.r, 1.5, cos(a) * s.r); var free := 0.0
+		for q in range(1, 9): var p := foot.lerp(c, q / 8.0) + Vector3(0, 0.6, 0); if floor_at(p) < p.y: free += 1.0
+		for m: Dictionary in war.K.marks:   # (nor a landmark)
+			var e := Vector2(m.at.x, m.at.z); if m.up and Geometry2D.get_closest_point_to_segment(e, f.at + Vector2(float(f.w) * 0.5, 0), Vector2(c.x, c.z)).distance_to(e) < float(m.r) * 0.8 + float(f.w) * 0.5: free -= 5.0
+		free += 1.2 * cos(a); if free > best: best = free; s.a = a   # (from the south if it is all one: the light is there)
+	s.w *= 0.7; return s
+## the end's scenes, one after another
+func _victory() -> Dictionary:
+	var W := war.win; _turn_ += 1; var north := war.towns.filter(func(t: War.Town) -> bool: return t.side == 0 and t.was == 1 and t.main)
+	if war.over < 0: return _flag(north[R.randi() % north.size()]) if not north.is_empty() else _wide()
+	match (_turn_ - 1) % 8:
+		0: return _stand(Vector3(-90.75, 1.0, -141.7), Vector3(-91.4, 0.75, -150.0), Vector3(0, 0, -1.4), 9.0)      # (down the avenue, as they come)
+		1, 5:
+			var t: War.Town = north[R.randi() % north.size()]; var l: Array = W.given.get(t.i, [])
+			if l.is_empty(): return _flag(t)
+			var m: WarWin.Man = l[0]; var s := _still(Vector3(m.p.x, Korea.top(m.p.x, m.p.y), m.p.y), 3.4, 1.7, 7.0); s.a = m.yaw + PI + 0.5; return s
+		2: var s := _shot("march", null, Vector3.ZERO, 10.0); s.g0 = W.gone; s.far = 2.6; s.out = 1.9; s.up = 1.25; return s   # (going along the avenue beside whoever is on it)
+		3: for t in war.towns: if t.name == "평양": return _flag(t, 5.2)
+		4: return _stand(Vector3(-91.2, 4.6, -138.2), Vector3(-91.6, 0.6, -147.5), Vector3(0, -1.6, 0.0), 9.0)        # (all of the avenue, from over its end)
+		6: var s := _shot("march", null, Vector3.ZERO, 10.0); s.g0 = W.gone; s.far = 4.6; s.out = 0.7; s.up = 2.3; return s    # (before them, looking back over them)
+		_:
+			var up := war.units.filter(func(u: War.Unit) -> bool: return u.alive and u.side == 0 and u.kind == "inf"); if up.is_empty() or R.randf() < 0.5: return _pole(war.K.flags[4], 7.0)
+			var u: War.Unit = up[R.randi() % up.size()]; return _still(Vector3(u.p.x, war.ground(u.p.x, u.p.y), u.p.y), 3.8, 1.6, 7.0)
+	return _wide()
+## from one place at another, moving a little by `by`
+func _stand(from: Vector3, to: Vector3, by: Vector3, dur: float) -> Dictionary: var s := _shot("stand", null, to, dur); s.from = from; s.by = by; return s
 func _choose() -> Dictionary:
+	if mode == "win" or (mode == "auto" and war.over >= 0): return _victory()
 	match mode:
 		"plane":
 			var l := war.air.planes.filter(func(a: WarAir.Craft) -> bool: return a.alive and a != S.get("ref"))
@@ -163,6 +198,13 @@ func _pose(dt: float, _wdt: float) -> void:
 	match str(S.kind):
 		"orbit":
 			var a: float = S.a + S.w * S.t; var at: Vector3 = S.at; _aim(at + Vector3(sin(a) * S.r, S.h + maxf(0.0, floor_at(at) - 2.0), cos(a) * S.r) * Vector3(1.0 - 0.1 * k, 1.0 - 0.12 * k, 1.0 - 0.1 * k), at + Vector3(0, 0.8, 0), dt, 6.0)
+		"stand": _aim((S.from as Vector3) + (S.by as Vector3) * k, S.at, dt, 6.0, 6.0)
+		"flag":
+			var f: Dictionary = S.ref; var a: float = S.a + S.w * S.t; var foot: Vector3 = S.at; var top: Vector3 = (f.node as Node3D).position; top.x = foot.x
+			_aim(foot + Vector3(sin(a) * S.r, 1.5, cos(a) * S.r), foot.lerp(top, 0.72) + Vector3(0, 0.2, 0), dt, 5.0, 3.0)
+		"march":   # (going with them while they are on the avenue)
+			var w := WarWin.way(3.2 + war.win.gone - float(S.g0)); var o: Vector2 = w[0]; var h := Vector2(-sin(w[1]), -cos(w[1])); var out := Vector2(-h.y, h.x) * -1.0
+			var c := o + h * float(S.far) + out * float(S.out); _aim(Vector3(c.x, S.up, c.y), Vector3(o.x, 0.72, o.y), dt, 4.0, 5.0)
 		"fly":
 			var d := Vector3(cos(S.a), 0, sin(S.a)); var at: Vector3 = S.at + d * (S.t - S.dur * 0.6) * 7.0 + Vector3(0, 0, 9.0 * S.side); at.y = war.ground(at.x, at.z) + S.h
 			var to: Vector3 = at + d * 12.0 + Vector3(0, 0, -11.0 * S.side); to.y = war.ground(to.x, to.z) + 0.5; _aim(at, to, dt, 2.2, 2.2)
@@ -195,6 +237,8 @@ func caption() -> String:
 	if mode == "free" or mode == "track" or S.is_empty(): return ""
 	match str(S.kind):
 		"unit": return who(S.ref)
+		"stand", "march": return "평양 · 국군 행진"
+		"flag": var t := war._town_at(S.at); return t.name if t != null and t.p.distance_to(Vector2(S.at.x, S.at.z)) < t.r + 12.0 else ""
 		"chase", "beside": var a: WarAir.Craft = S.ref; return "%s %s" % [War.SIDE[a.side], WarAir.NAME[a.kind]]
 		"orbit": var t := war._town_at(S.at); return t.name if t != null and t.p.distance_to(Vector2(S.at.x, S.at.z)) < t.r + 6.0 else ""
 	return ""

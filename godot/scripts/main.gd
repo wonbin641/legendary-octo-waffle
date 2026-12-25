@@ -1490,6 +1490,8 @@ func music_ctx(dt: float) -> Dictionary:
 	if st == "brief" and ui.sel == Store.ST_ALTAR: return {"warm": "rt"}   # (6-B's battles: the tower's set, on your own too since 1.101.0)
 	if st == "brief" and ui.sel == Store.ST_PLAIN and game.rm != null: return {"warm": game.rm.mode.music_set()}
 	if st == "brief" and ui.sel == 14: return {"warm": "queen"}   # (4-2: the queen bee's ways' own, QueenMusic)
+	if st == "brief" and ui.sel == Store.ST_KOREA: return {"warm": "war"}
+	if warring(): return war_ui.music(state != "war")   # (stage 8: (다음 버전))
 	var lc = living_for(state, ui.sel, game.stage, game.ended, game.result == "clear", _living_music())
 	if lc != null: return lc
 	var yc = yard_for(st, ui.sel, game.stage, world.toy != null, game.ended and not game.cont_on)
@@ -1624,7 +1626,7 @@ var hold := false
 func _process(delta: float) -> void:
 	var cpu0 := Time.get_ticks_usec()   # (the frame's own work, as the browser game's readout counts it)
 	_errors_check()
-	Music.update(minf(delta, 0.1), music_ctx(minf(delta, 0.1)))
+	Music.update(minf(delta, 0.1), music_ctx(minf(delta, 0.1)), delta if OS.has_feature("movie") else -1.0)   # (written to a film, the sound goes by the film's frames, not by the clock: (다음 버전))
 	if not is_touch and (state == "playing" or state == "war"): world.govern(delta)   # (the browser game's ladder runs while you play)
 	enemies.esh = Enemies.ESH[world.gfx_level]; enemies.gfx = world.gfx_level - world.gfx_under   # (how far enemies still cast the moon's shadow, by the quality level; and the level itself)
 	var dt := minf(delta, 0.05)

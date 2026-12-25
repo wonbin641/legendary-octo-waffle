@@ -30,6 +30,7 @@ func _do(s: String) -> void:
 	match c:
 		"t": for i in roundi(float(a[0]) * 30.0): main._war_step(1.0 / 30.0)
 		"end": while w.over < 0 and w.time < 1500.0: main._war_step(1.0 / 30.0)   # (to the war's end)
+		"win": w.conquer()   # (the war's end at once)
 		"auto": ui.film("auto")
 		"film": ui.film(a[0])
 		"cam":

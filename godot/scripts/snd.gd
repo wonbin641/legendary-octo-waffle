@@ -433,7 +433,7 @@ func jet(level: float, dt := 0.0) -> void:
 ## to tell: WEB_AWAY suspends the audio there and wakes it as the tab comes back (iOS's Safari needs the waking too)
 var is_away := false
 func away(on: bool) -> void:
-	is_away = on; AudioServer.set_bus_mute(0, on)
+	is_away = on; AudioServer.set_bus_mute(0, on and not OS.has_feature("movie"))   # (a film being written keeps its sound when another window is clicked: (다음 버전))
 const WEB_AWAY := """(function () {
 	if (typeof GodotAudio === 'undefined' || window.__yarrAway) return;
 	window.__yarrAway = true;

@@ -17,6 +17,7 @@ const HOURS := {"noon": "낮", "dusk": "노을", "night": "밤"}
 const LIGHT := {"noon": {},
 	"dusk": {"fog": [0.86, 0.56, 0.38], "density": 0.0036, "zenith": [0.10, 0.14, 0.34], "glow": [0.0, 0.0, 0.0], "hemi": ["c0a4a8", "6a5248", 0.62], "moon": ["ffab68", 1.05], "sunOff": [-62, 19, 20]},
 	"night": {"day": false, "fog": [0.030, 0.042, 0.075], "density": 0.0036, "zenith": [0.004, 0.007, 0.02], "glow": [0.0, 0.0, 0.0], "hemi": ["6d84b6", "1f2128", 0.55], "moon": ["b4c8ff", 0.5], "sunOff": [34, 52, 30], "exposure": 1.15}}
+const TUNES := [["auto", "음악 자동"], ["open", "음악 개전"], ["turn", "음악 총반격"], ["win", "음악 점령"], ["off", "음악 끔"]]
 const BLUE := Color("6fa8ff"); const RED := Color("ff7466")
 const WIDE := 2.39                  # the film's picture, its width to its height
 
@@ -24,6 +25,7 @@ var ui: Ui; var m: Node             # (Main)
 var war: War; var wc := WarCam.new()
 var tool := ""; var side := 0; var kt := 1; var air := false; var at_once := false
 var speed := 3; var held := false; var slow := 1.0; var frame := 0; var page := "strike"; var marks := true; var hour := "noon"
+var tune := "auto"                 # the music: by how the war goes, one of its songs whatever happens, or none
 var says: Array = []                # [text, big, seconds left]
 var _rows := {}; var _tabs := {}; var _bar: PanelContainer; var _row: Control; var _pic: Control; var _pause_b: Button; var _speed_l: Label; var _opts := {}; var _turns := {}
 var _down := {}; var _moved := 0.0; var _drag := ""; var _spot := Vector3.INF; var _tick := 0.0; var _pad_y := Vector2.ZERO
@@ -54,6 +56,7 @@ func _build() -> void:
 	_group(e, "plan", plans, func(k: String) -> void: restart(k, war.seed_)); e.add_child(_b("처음부터", func() -> void: restart(war.plan, war.seed_))); e.add_child(_b("다른 전투", func() -> void: restart(war.plan, war.seed_ + 1))); _gap(e)
 	var hs := []; for k: String in HOURS: hs.push_back([k, HOURS[k]])
 	_group(e, "hour", hs, light); _turn(e, "hold", [["1", "이름·점령 색 켬"], ["0", "이름·점령 색 끔"]], func(k: String) -> void: marks = k == "1"; war.hold_shown(marks))
+	_turn(e, "tune", TUNES, func(k: String) -> void: tune = k); e.add_child(_b("결말 보기", to_end))
 	turn_to("strike")
 func _b(text: String, cb: Callable) -> Button:
 	var b := ui.btn(text, "small", cb); b.focus_mode = FOCUS_NONE; b.custom_minimum_size.x = maxf(44.0, b.custom_minimum_size.x)
@@ -81,7 +84,7 @@ func turn_to(k: String) -> void:
 func _lit() -> void:
 	for k: String in _tabs: _on(_tabs[k], k == page)
 	if war == null: return
-	var now := {"side": str(side), "tool": tool, "kt": str(kt), "air": "1" if air else "0", "once": "1" if at_once else "0", "mode": wc.mode, "lens": str(wc.lens), "plan": war.plan, "hour": hour, "hold": "1" if war.show_hold else "0"}
+	var now := {"side": str(side), "tool": tool, "kt": str(kt), "air": "1" if air else "0", "once": "1" if at_once else "0", "mode": wc.mode, "lens": str(wc.lens), "plan": war.plan, "hour": hour, "hold": "1" if war.show_hold else "0", "tune": tune}
 	for g: String in _opts: for k: String in _opts[g]: _on(_opts[g][k], now[g] == k)
 	for g: String in _turns: var o: Dictionary = _turns[g]; o.at = now[g]; for q: Array in o.items: if q[0] == now[g]: o.b.text = q[1]
 	for g: String in ["kt", "air", "once"]: _turns[g].b.visible = tool == "nuke"
@@ -117,6 +120,19 @@ func play() -> void:
 	if wc.keys.size() < 2: tell("점을 두 개 이상 찍으면 그 사이를 카메라가 따라갑니다"); return
 	wc.set_mode("track"); _lit()
 func wipe() -> void: wc.drop_keys(); tell("경로를 지웠습니다")
+## straight to the war's end, to film it (War.conquer); what was asked is kept, as the rest is
+func to_end() -> void:
+	if war.over >= 0: tell("이미 끝난 전쟁입니다"); return
+	war.order({"t": war.time, "what": "end", "side": 0, "x": 0.0, "z": 0.0, "kt": 0.0, "air": false, "once": false}); if not wc.keys.is_empty(): wc.save()
+	if wc.mode != "auto" and wc.mode != "free": wc.set_mode("auto")
+	_lit()
+## what the music is told (WarMusic): the song this moment of the war has, and how much of its second layer
+func music(paused: bool) -> Dictionary:
+	if tune == "off": return {"what": "war", "cue": ""}
+	var c := tune if tune != "auto" else ("win" if war.over >= 0 else ("turn" if war.turned >= 0.0 else "open")); var more := 0.0
+	if c == "open": more = clampf((war.fighting - 0.1) / 0.3, 0.0, 1.0)
+	elif c == "turn": more = 1.0 if war.capital_taken() else 0.0
+	return {"what": "war", "cue": c, "more": more, "bombs": war.bombs, "paused": paused}
 func tell(text: String, big := false) -> void:
 	for s: Array in says: if s[0] == text: s[2] = 4.0; return
 	says.push_back([text, big, 5.0 if big else 4.0]); if says.size() > 4: says.pop_front()
@@ -129,6 +145,7 @@ func clock() -> String: return "%02d:%02d" % [int(war.time) / 60, int(war.time) 
 func step(dt: float) -> void:
 	_read(); _spot = Vector3.INF
 	var wdt := 0.0 if held else dt * float(SPEEDS[speed]) * slow; var left := wdt
+	war.win.beat = Music.war.at if speed == 3 and not held and slow == 1.0 and Music.war.on and Music.war.cue == "win" else -1.0   # (the parade's step on the music's beat)
 	while left > 0.0001: var q := minf(left, 0.05); war.step(q); left -= q
 	var was: String = wc.mode; wc.step(dt, wdt); if wc.mode != was: _lit()
 	for s: Array in says: s[2] -= dt
@@ -244,7 +261,7 @@ func _text(f: Font, t: String, at: Vector2, fs: int, col: Color, center := false
 	_pic.draw_string_outline(f, at, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5, Color(Ui.NIGHT, 0.85)); _pic.draw_string(f, at, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 func _top(s: Vector2) -> void:
 	var u := big; var w := minf(520.0 * u, s.x - 150.0); var x := (s.x - w) * 0.5; var y := 12.0 + float(ui.safe[1]); var a := war.standing(0); var b := war.standing(1); var k := float(a) / maxf(1.0, a + b)
-	var short := w < 400.0; var l := "국군 %d%s" % [a, "" if short else " · 도시 %d" % war.held(0)]; var r := "북한군 %d%s" % [b, "" if short else " · 도시 %d" % war.held(1)]
+	var short := w < 400.0; var l := "국군 %d%s" % [a, "" if short else " · 도시 %d" % war.held(0)]; var r := "북한군 %d%s" % [b, "" if short else " · 도시 %d" % war.held(1)]; if war.over == 0: r = "북한군 %d부대 항복" % b
 	_text(ui.f_bold, l, Vector2(x, y + 14.0 * u), 14, BLUE); _text(ui.f_bold, r, Vector2(x + w - ui.f_bold.get_string_size(r, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(14.0 * u)).x, y + 14.0 * u), 14, RED)
 	_text(ui.f_mono, clock(), Vector2(s.x * 0.5, y + 14.0 * u), 15, Ui.INK, true); y += 22.0 * u; _pic.draw_rect(Rect2(x, y, w, 5.0 * u), Color(RED, 0.9)); _pic.draw_rect(Rect2(x, y, w * k, 5.0 * u), Color(BLUE, 0.95)); _pic.draw_rect(Rect2(x + w * k - 1.0, y - 3.0 * u, 2.0 * u, 11.0 * u), Ui.INK)
 	var ty := y + 30.0 * u

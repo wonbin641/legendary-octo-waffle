@@ -173,6 +173,9 @@ static func survey() -> void:
 		for j in range(cz(c.y - r), cz(c.y + r) + 1):
 			for i in range(cx(c.x - r), cx(c.x + r) + 1):
 				if mid(i, j).distance_to(c) < r: lv[j * NX + i] = mini(lv[j * NX + i], 1)
+	for p in parade():
+		for j in range(cz(p.y - 1.8), cz(p.y + 1.8) + 1):
+			for i in range(cx(p.x - 1.8), cx(p.x + 1.8) + 1): if mid(i, j).distance_to(p) < 1.8: lv[j * NX + i] = mini(lv[j * NX + i], 1)
 	for q: Array in RIVERS:
 		var pts := line(q)
 		for s in range(1, pts.size()):
@@ -210,6 +213,22 @@ static func survey() -> void:
 		if j < NZ - 1 and no[c + NX] == 0 and fence[c + NX] == 0: no[c + NX] = 1; todo.push_back(c + NX)
 	LEVEL = lv; NORTH_OF = no; RIVER = river; FENCE = fence; AWAY = away
 	_roads()
+
+## the way Pyongyang's parade goes round, over and over: down the avenue before the flag, about the great hotel (WarWin); a place every 0.1 m
+const PARADE := [Vector2(-91.4, -152.0), Vector2(-91.4, -140.2), Vector2(-99.5, -140.2), Vector2(-99.5, -152.0)]
+static var _parade := PackedVector2Array()
+static func parade() -> PackedVector2Array:
+	if _parade.is_empty():
+		const R0 := 1.4; var pts := PackedVector2Array()
+		for i in 4:   # (each corner a quarter of a round)
+			var c: Vector2 = PARADE[i]; var a := (PARADE[(i + 3) % 4] as Vector2 - c).normalized(); var b := (PARADE[(i + 1) % 4] as Vector2 - c).normalized(); var o := c + (a + b) * R0
+			for k in 13: var q := PI * 0.5 * k / 12.0; pts.push_back(o - b * R0 * cos(q) - a * R0 * sin(q))
+		pts.push_back(pts[0]); var left := 0.0
+		for i in range(1, pts.size()):
+			var l := pts[i].distance_to(pts[i - 1]); var d := left
+			while d < l: _parade.push_back(pts[i - 1].lerp(pts[i], d / l)); d += 0.1
+			left = d - l
+	return _parade
 
 ## the whole line, out over both seas
 static func border_line() -> PackedVector2Array:
@@ -254,7 +273,9 @@ func build(w: World, group: Node3D, S: Dictionary) -> void:
 	Phys.set_world_size(170.0); Phys.set_nav(174, 2.0)
 	var s := at(START.x, START.y); w.start = {"x": s.x, "z": s.y, "yaw": 0.0}; w.spawns.clear()
 	KoreaArt.land(G); KoreaArt.sea(G)
-	KoreaArt.landmarks(self); _towns(); KoreaArt.fence(self); KoreaArt.names(self); KoreaArt.woods(self)
+	KoreaArt.landmarks(self)
+	for i in range(0, parade().size(), 12): var p := parade()[i]; props.push_back([p.x, p.y, 1.9 if p.x > -92.5 else (0.55 if p.y > -149.0 else 1.2)])   # (no house and no tree on the parade's way)
+	KoreaArt.avenue(self); _towns(); KoreaArt.fence(self); KoreaArt.names(self); KoreaArt.woods(self)
 	Phys.index_colliders(); Phys.build_nav()
 
 ## the two armies stood on it, ready (Game, as the stage is set up)
