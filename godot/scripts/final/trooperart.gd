@@ -25,6 +25,7 @@ const MATS := {"rig": [[0.115, 0.086, 0.050], 0.84, 0.0, 1.0, 0.45, SoldierArt.C
 	"gold": [[0.62, 0.42, 0.13], 0.32, 0.9, 0.1, 0.0, SoldierArt.HARD], "veil": [[0.130, 0.118, 0.066], 0.95, 0.0, 0.6, 0.5, SoldierArt.CLOTH], "wood": [[0.165, 0.074, 0.028], 0.40, 0.0, 1.0, 0.0, SoldierArt.HARD],
 	"boxgreen": [[0.046, 0.056, 0.028], 0.55, 0.0, 0.6, 0.0, SoldierArt.HARD]}
 const PARA := {"strap": [[0.098, 0.074, 0.040], 0.82, 0.0, 0.8, 0.4, SoldierArt.CLOTH], "leather": [[0.050, 0.026, 0.013], 0.42, 0.0, 1.0, 0.0, SoldierArt.LEATHER], "lens": [[0.055, 0.030, 0.012], 0.06, 0.0, 0.0, 0.0, SoldierArt.HARD]}
+static var bare := false                       # (some pictures: nothing drawn in anybody's hands)
 const NEAR_R := 14.0; const MID_R := 34.0      # (metres: posed every frame; every other; further off, every third)
 
 static var _men := {}; static var _shaders := {}; static var _made := 0
@@ -60,19 +61,23 @@ static func _shader(what: String) -> Shader:
 	if not _shaders.has(what):
 		var s := Shader.new(); var c: String
 		if what == "body":
-			c = SoldierArt.BODY % [MoonShadow.HAND if Gfx.fplus else MoonShadow.UNSHADOWED, Gfx.ALBEDO_GLSL, SoldierArt.BONES_GLSL]
-			c = c.replace("mt = code >> 6;", "mt = (code >> 6) & 31;").replace("posed(VERTEX, NORMAL, b, CUSTOM1);", "posed(VERTEX, NORMAL, b, CUSTOM1); if (((parts >> (code >> 11)) & 1) == 0) VERTEX = vec3(0.0, 0.9, 0.0);")      # (what he has not on: gone to a point inside him)
+			c = SoldierArt.BODY % [MoonShadow.HAND if Gfx.fplus else MoonShadow.UNSHADOWED, Gfx.ALBEDO_GLSL, SoldierArt.BONES_GLSL + WEIGHTS_GLSL]
+			c = c.replace("mt = code >> 6;", "mt = (code >> 6) & 31;").replace("posed(VERTEX, NORMAL, b, CUSTOM1);", "posed(VERTEX, NORMAL, b, weights(CUSTOM1.x)); if (((parts >> (code >> 11)) & 1) == 0) VERTEX = vec3(0.0, 0.9, 0.0);")      # (what he has not on: gone to a point inside him)
 			c = c.replace("vec3 base = A.rgb;", "vec3 base = A.rgb; if (kind < 2) base *= dye;").replace("uniform float flash = 0.0;", "uniform float flash = 0.0; uniform int parts = 65535; uniform vec3 dye = vec3(1.0);")
-		else: c = SHADE % SoldierArt.BONES_GLSL
+		else: c = SHADE % (SoldierArt.BONES_GLSL + WEIGHTS_GLSL)
 		s.code = c; _shaders[what] = s
 	return _shaders[what]
+## his bones' weights, four in one number (tools/troops/trooppack.gd): of four bytes the light renderer would hand on only the first
+const WEIGHTS_GLSL := """
+vec4 weights(float f) { int q = int(f + 0.25); vec3 w = vec3(float(q & 255), float((q >> 8) & 255), float(q >> 16)) / 255.0; return vec4(1.0 - w.x - w.y - w.z, w); }
+"""
 const SHADE := """
 shader_type spatial;
 render_mode cull_disabled, unshaded;
 uniform int parts = 65535;
 %s
 void vertex() {
-	int code = int(CUSTOM0.x + 0.5); ivec4 b = ivec4(CUSTOM0 + 0.5) * 3; b.x = (code & 63) * 3; vec3 n = vec3(0.0, 1.0, 0.0); posed(VERTEX, n, b, CUSTOM1); if (((parts >> (code >> 11)) & 1) == 0) VERTEX = vec3(0.0, 0.9, 0.0);
+	int code = int(CUSTOM0.x + 0.5); ivec4 b = ivec4(CUSTOM0 + 0.5) * 3; b.x = (code & 63) * 3; vec3 n = vec3(0.0, 1.0, 0.0); posed(VERTEX, n, b, weights(CUSTOM1.x)); if (((parts >> (code >> 11)) & 1) == 0) VERTEX = vec3(0.0, 0.9, 0.0);
 }
 void fragment() { ALBEDO = vec3(0.0); }
 """
@@ -148,7 +153,8 @@ class Rig:
 	func wear(what: Array) -> void:
 		has = what; gun = ""; can = what.has("can"); var m := 1
 		for n: String in what:
-			m |= 1 << man.part.find(n); if n in GUNS: gun = n
+			if n in GUNS: gun = n
+			if not (TrooperArt.bare and n in GUNS): m |= 1 << man.part.find(n)
 		mat.set_shader_parameter("parts", m); smat.set_shader_parameter("parts", m)
 	func around(horizon: Color, zenith: Color, ground: Color) -> void: mat.set_shader_parameter("horizon", Vector3(horizon.r, horizon.g, horizon.b)); mat.set_shader_parameter("zenith", Vector3(zenith.r, zenith.g, zenith.b)); mat.set_shader_parameter("ground", Vector3(ground.r, ground.g, ground.b))
 	func band() -> int: var d := far * Gfx.seem; return 0 if d < NEAR_R else (1 if d < MID_R else 2)
