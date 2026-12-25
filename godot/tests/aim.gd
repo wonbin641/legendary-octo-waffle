@@ -621,16 +621,21 @@ func _living_tv_check() -> void:
 	sv.queue_free()
 	check("5-3's television (L-15): the colour of the light it throws (LivingFx.tv_mean, from its sea's, sky's and boat's shares) is its cartoon's: the shader drawn by itself at 0, 12 and 24 bars of the waltz, its mean in the shader's own values within 0.05 on each channel (both scaled to their brightest)", ok, out)
 
+## stage 5's toys gone from its room without a kill told, so nothing but what is looked at moves or stands in the picture
+func _no_toys() -> void:
+	for e in main.enemies.list.duplicate(): main.enemies.vanish(e)
+
 ## stage 5's rubber-band gatling (1.55.0) in the whole game: its band sets off from where the top barrel's tip is drawn; held
 ## down at the floor its bands come to lie there, and they are seen (a band's strip is a few millimetres: Bands draws it no
 ## thinner than a pixel or so); its reload brings it up before you, its muzzle up, your right hand at the barrels, and leaves
 ## it full and at your hip again
 func _gatling_check() -> void:
+	var gfx := str(Store.settings.gfx); main.command("gfx good")   # (one quality held, as _tame_check's: left to itself the picture is drawn at half to three quarters of its size on a machine without a graphics card, 1.105.0, and there a band is now and then too thin to be told from the rug, 1.107.0)
 	Store.settings.toyMode = "sweep"; main.command("start 9"); await _frames(3)
 	if main.state == "cutscene": main.command("skip"); await _frames(3)
-	# (the game held still between its steps here, and stepped by hand: the room's toys take ten seconds to reach where you
-	# start, and nothing of them is in these pictures; set down on the rug at once rather than under the parachute)
-	Engine.time_scale = 0.0; main.player.invuln = 1e9; main.command("at 0 56 0 0"); main.command("sim 0.3"); main.guns.switch_to("lmg"); main.command("sim 0.8"); await _frames(3)
+	# (the game held still between its steps here, and stepped by hand, and the room's toys taken away: a remote-controlled car
+	# is on you in three seconds, shoves you, and may stand before a band, 1.107.0; until then this said they take ten; set down on the rug at once rather than under the parachute)
+	Engine.time_scale = 0.0; main.player.invuln = 1e9; main.command("at 0 56 0 0"); _no_toys(); main.command("sim 0.3"); main.guns.switch_to("lmg"); main.command("sim 0.8"); _no_toys(); await _frames(3)
 	var g = main.guns; var cam: Camera3D = main.cam; var m: Node3D = main.toy_models.lmg; var W: Dictionary = g.w()
 	var size := Vector2(get_viewport().get_texture().get_size()); var sc := size / cam.get_viewport().get_visible_rect().size
 	var eye := cam.global_position; var mz: Vector3 = g.muzzle_at
@@ -639,6 +644,7 @@ func _gatling_check() -> void:
 		main.state == "playing" and main.player.grounded and g.cur == "lmg" and m.is_visible_in_tree() and absf(mz.distance_to(eye) - GatlingArt.SHOT_OUT) < 1e-3 and tip_px.distance_to(mz_px) < 1.5
 		and tip_px.y > size.y * 0.5 and tip_px.y < size.y * 0.8 and absf(tip_px.x - size.x * 0.5) < size.x * 0.2, [main.state, main.player.grounded, g.cur, snappedf(mz.distance_to(eye), 0.001), tip_px.round(), mz_px.round()])
 	# the trigger held for a second, the muzzle down at the floor a few steps off; then the room with its bands, and without
+	_no_toys()
 	main.player.pitch = -0.42; main.command("sim 0.3"); g.cooldown = 0.0; g.trigger = true; main.command("sim 1.0"); g.trigger = false; main.command("sim 2.0")
 	main.command("hudoff"); await _frames(4)
 	var a := get_viewport().get_texture().get_image(); (g.bands._rest as Node3D).visible = false; await _frames(4)
@@ -688,15 +694,17 @@ func _gatling_check() -> void:
 		and parts == [true, true, false, GatlingArt.LOOPS, 0, 1] and share > 0.08 and int(g.st().mag) == int(W.mag) and g.reload_t == 0.0 and back.length() < 0.03 and back_p.length() < 0.01
 		and (m.get_node("rhand") as Node3D).visible and not (m.get_node("pinch") as Node3D).visible,
 		[d_rot.snapped(Vector3.ONE * 0.001), d_pos.snapped(Vector3.ONE * 0.001), tip2.round(), hand2.round(), parts, snappedf(share, 0.001), g.st().mag, g.reload_t, back.snapped(Vector3.ONE * 0.001), back_p.snapped(Vector3.ONE * 0.001), (m.get_node("rhand") as Node3D).visible, (m.get_node("pinch") as Node3D).visible])
+	main.command("gfx " + gfx)
 
 ## stage 5's pump water gun (1.56.0) in the whole game: its water sets off from its nozzle as drawn and stays on it as it
 ## squirts; shot at the floor, its jet is seen (light: clear water), and where its water landed the floor is seen wet (darker);
 ## its reload, stopped as the bottle pours: the gun up before you, the bottle, its stream and the tank's neck in the picture
 ## (your forearm not over the neck); let run to its end it is full and at your hip again
 func _water_check() -> void:
+	var gfx := str(Store.settings.gfx); main.command("gfx good")   # (as the gatling's above: drawn at half its size, your forearm's edge ran into the pixel looked at on the tank's neck, 1.107.0)
 	Store.settings.toyMode = "sweep"; main.command("start 9"); await _frames(3)
 	if main.state == "cutscene": main.command("skip"); await _frames(3)
-	Engine.time_scale = 0.0; main.player.invuln = 1e9; main.command("at 0 56 0 0"); main.command("sim 0.3"); main.guns.switch_to("shotgun"); main.command("sim 0.8"); await _frames(3)
+	Engine.time_scale = 0.0; main.player.invuln = 1e9; main.command("at 0 56 0 0"); _no_toys(); main.command("sim 0.3"); main.guns.switch_to("shotgun"); main.command("sim 0.8"); _no_toys(); await _frames(3)
 	var g = main.guns; var cam: Camera3D = main.cam; var m: Node3D = main.toy_models.shotgun; var W: Dictionary = g.w()
 	var size := Vector2(get_viewport().get_texture().get_size()); var sc := size / cam.get_viewport().get_visible_rect().size
 	var eye := cam.global_position; var mz: Vector3 = g.muzzle_at
@@ -759,6 +767,7 @@ func _water_check() -> void:
 		d_rot.distance_to(WaterArt.HOLD_ROT) < 0.03 and d_pos.distance_to(WaterArt.HOLD_POS) < 0.01 and view.has_point(neck) and view.has_point(mouth) and view.has_point(foot) and mouth.distance_to(neck) < 40.0 and foot.x < mouth.x and foot.y < mouth.y
 		and parts == [true, true, true, false, true] and bare and int(g.st().mag) == int(W.mag) and g.reload_t == 0.0 and back.length() < 0.03 and back_p.length() < 0.01 and not (m.get_node("bottle") as Node3D).visible,
 		[d_rot.snapped(Vector3.ONE * 0.001), d_pos.snapped(Vector3.ONE * 0.001), neck.round(), mouth.round(), foot.round(), parts, bare, g.st().mag, g.reload_t, back.snapped(Vector3.ONE * 0.001), back_p.snapped(Vector3.ONE * 0.001)])
+	main.command("gfx " + gfx)
 
 ## stage 5's jab (1.60.0): once its blow lands the ruler wobbles as its sound flutters, bent by its shaders. At one point of the
 ## swing (u 0.3) it is drawn straight (its blow not landed yet) and bent (as main poses it 15 ms after the blow: RulerArt.flap_at):
