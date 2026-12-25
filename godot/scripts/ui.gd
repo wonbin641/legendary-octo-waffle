@@ -73,6 +73,7 @@ var dlg_title: Label; var dlg_text: Label; var dlg_in: LineEdit; var dlg_msg: La
 var br_title: Label; var br_code: Label; var br_map: Control; var br_note: Label; var br_gear: Label; var br_go: Button
 var br_god: CheckBox; var br_god_note: Label   # 무적, where it can be on (developer mode, or a stage or mode won before: 1.51.0)
 var br_modes: HFlowContainer   # stage 5: the sweep, or one of the three team modes
+var br_wait: Label   # (making: how far the stage's looks are, the first time after the game was installed)
 # the tactical map: drawn on the briefing and on its own screen (M, the pause's map button, the touch map button)
 var tac: TacMap
 var br_body: VBoxContainer; var br_box: BoxContainer; var br_side: VBoxContainer; var br_leg_h: HFlowContainer; var br_leg_v: VBoxContainer
@@ -1895,7 +1896,7 @@ const GFX := [["auto", "자동"], ["fast", "프레임 우선"], ["low", "낮음 
 const DRAW := [["auto", "자동"], ["fine", "고화질 (Vulkan)"], ["light", "가벼움 (OpenGL)"]]
 const VSYNC := [["on", "켜기"], ["off", "끄기"], ["adaptive", "적응형"]]
 const FPS_CAP := [["0", "없음"], ["30", "30"], ["60", "60"], ["75", "75"], ["120", "120"], ["144", "144"], ["165", "165"], ["240", "240"]]
-const PC_NOTE := "그래픽: 낮음은 끊기지 않는 것이 먼저이고, 최고는 컴퓨터 사양과 상관없이 가장 좋은 그림입니다 · 그리는 방식: 자동이면 낮음에서 가벼움을, 나머지에서 고화질을 씁니다 · 수직 동기화: 화면이 가로로 찢어져 보이지 않게 함. 끄면 조작이 조금 더 빨리 보입니다 · 프레임 제한: 노트북이 덜 뜨거워지고 조용해집니다"
+const PC_NOTE := "그래픽: 낮음은 끊기지 않는 것이 먼저이고, 최고는 컴퓨터 사양과 상관없이 가장 좋은 그림입니다(비치는 바닥, 가로등의 그림자, 풀은 최고를 직접 고를 때만 나옵니다) · 그리는 방식: 자동이면 낮음에서 가벼움을, 나머지에서 고화질을 씁니다 · 수직 동기화: 화면이 가로로 찢어져 보이지 않게 함. 끄면 조작이 조금 더 빨리 보입니다 · 프레임 제한: 노트북이 덜 뜨거워지고 조용해집니다"
 var _pc_next: VBoxContainer = null
 func _pc_rows(into: VBoxContainer) -> void:
 	for row: Array in [["그리는 방식", "draw", DRAW], ["수직 동기화", "vsync", VSYNC], ["프레임 제한", "fpsCap", FPS_CAP]]:
@@ -3026,6 +3027,13 @@ func _build_brief() -> void:
 	br_go = btn("출동", "primary", func() -> void: _deploy()); br_go.set_meta("first", true)
 	var b1 := btn("상점", "ghost", func() -> void: shop_ctx = sel; open_sub("shop")); var b2 := btn("무기 편성", "ghost", func() -> void: open_sub("loadout")); var b3 := btn("돌아가기", "ghost", func() -> void: do_menu.call())
 	for i in 4: s[2].add_child([br_go, b1, b2, b3][i]); s[2].move_child([br_go, b1, b2, b3][i], i)
+	br_wait = s[3]
+
+## the computer's own game, the first time it comes to a stage after it was installed: its looks are being made ready behind the
+## briefing (Rehearsal), and the frames are long. Beside 출동, how far that is (k: 0 to 1; below 0: nothing to tell), 1.106.0
+func making(k: float) -> void:
+	var t := "" if k < 0.0 else "처음 한 번만 그림을 준비합니다 · %d%% · 끝난 뒤 출동하면 끊기지 않습니다" % int(k * 100.0)
+	if br_wait.text != t: br_wait.text = t
 
 func open_brief(stage: int) -> void:
 	sel = stage; game.begin(stage); tac.setup(stage); back_stack.clear(); show_screen("brief"); _legend(br_leg_h, br_leg_v, false)

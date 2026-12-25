@@ -60,7 +60,7 @@ void fragment() {
 """
 const FLAME := """
 shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, skip_vertex_transform;
+render_mode unshaded, blend_add, fog_disabled, depth_draw_never, cull_disabled, shadows_disabled, skip_vertex_transform;
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 varying vec3 sd; varying float vd;
 void vertex() {

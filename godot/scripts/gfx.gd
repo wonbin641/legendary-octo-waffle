@@ -907,6 +907,17 @@ static func get_tint(m: Material) -> Color:
 static func set_alpha(m: Material, a: float) -> void:
 	var c := get_tint(m); c.a = a; tint(m, c)
 
+## (1.106.0) the game closing: what the engine still makes behind it (Forward+'s looks, a few at a time on its other threads)
+## is waited for. Told to close while some still stood in line, the engine never did: its threads went to sleep before the
+## last of them was done, and nothing woke them, so that the game stayed in the computer without a window for good. One job
+## of our own at the end of that line, done, says that it is empty. A long wait is not to be seen: the window goes down
+static func wait_looks(closing := true) -> void:
+	var id := WorkerThreadPool.add_task(func() -> void: pass, false, "the end of the line"); var t := Time.get_ticks_msec(); var down := false
+	while not WorkerThreadPool.is_task_completed(id):
+		OS.delay_msec(4)
+		if closing and not down and Time.get_ticks_msec() - t > 250: down = true; DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MINIMIZED)
+	WorkerThreadPool.wait_for_task_completion(id)
+
 ## three.js's MeshStandardMaterial lights with Lambert's diffuse; and solid things take their fog from World's fog layer
 static func three_like(n: GeometryInstance3D) -> void:
 	if n.material_override: _three_mat(n.material_override)

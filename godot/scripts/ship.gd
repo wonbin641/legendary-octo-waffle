@@ -568,6 +568,7 @@ func build(w: World, G: Node3D, S: Dictionary, _R: World.Rng) -> void:
 	# has a pyramid roof, and its floor is laid round its pit: _hall)
 	var floor_mat := {"corr": Gfx.std(Color.WHITE, 0.55, 0.45, plate_tex()), "pass": Gfx.std(Color.WHITE, 0.5, 0.6, grate_tex()), "bridge": Gfx.std(Color.WHITE, 0.9, 0.05, carpet_tex())}
 	floor_mat.lock = floor_mat.pass
+	for k in ["corr", "pass"]: Finest.polish(floor_mat[k], 0.1, 0.2, 0.6, 0.8)   # (1.106.0, at 최고: bare metal underfoot mirrors the lights and who stands on it; so the hall's and the stairs')
 	var ceils := []
 	for Rm in ROOMS:
 		if Rm[5] == "hall": continue
@@ -634,7 +635,7 @@ func build(w: World, G: Node3D, S: Dictionary, _R: World.Rng) -> void:
 		for sc: Array in stair_crates():
 			var xa: float = BR.stairLo + (int(sc[3]) - 1) * step_run; var hk: float = int(sc[3]) * rise
 			Phys.add_collider(xa, hk, float(sc[1]) - 0.6, xa + step_run, hk + rise, float(sc[1]) + 0.6, "metal"); stairs.push_back([step_run, rise, 1.2, xa + step_run / 2, hk + rise / 2, float(sc[1])])
-	var stair_mi := MeshInstance3D.new(); stair_mi.name = "Stairs"; stair_mi.mesh = tex_boxes(stairs); stair_mi.material_override = Gfx.std(Color.WHITE, 0.5, 0.6, grate_tex()); G.add_child(stair_mi); MoonShadow.caster(stair_mi)
+	var stair_mi := MeshInstance3D.new(); stair_mi.name = "Stairs"; stair_mi.mesh = tex_boxes(stairs); stair_mi.material_override = Finest.polish(Gfx.std(Color.WHITE, 0.5, 0.6, grate_tex()), 0.1, 0.2, 0.6, 0.8); G.add_child(stair_mi); MoonShadow.caster(stair_mi)
 	# ground floor: two rows of consoles facing the windows, the commander's platform behind them, and screens on the walls under the gallery
 	for cx: float in [84.5, 79.5]:
 		for cz: float in [-53.5, -59.0, -71.0, -76.5]:
@@ -840,7 +841,7 @@ func _hall(w: World, G: Node3D, S: Dictionary, solid: Array, glow: Array, pipes:
 	var x0: float = HR[0]; var x1: float = HR[2]; var z0: float = HR[1]; var z1: float = HR[3]; var hx := (x1 - x0) / 2.0; var hz := (z1 - z0) / 2.0
 	var rx0 := cx - PYR_OX; var rx1 := cx + PYR_OX; var rz0 := cz - PYR_OZ; var rz1 := cz + PYR_OZ
 	Phys.PIT = {"x0": rx0, "x1": rx1, "z0": rz0, "z1": rz1, "y": BOT}; pit_open = true   # (the ground inside the pit's outline: its bottom)
-	var hall_mat := Gfx.std(Color.WHITE, 0.5, 0.5, hall_tex())
+	var hall_mat := Gfx.std(Color.WHITE, 0.5, 0.5, hall_tex()); Finest.polish(hall_mat, 0.1, 0.2, 0.6, 0.8)
 	var hstrip := func(xa: float, za: float, xb: float, zb: float, y: float) -> MeshInstance3D:   # its picture laid by the metre, 6 m a picture
 		var f := MeshInstance3D.new(); f.mesh = floor_quad(xa, za, xb, zb, y, func(px: float, pz: float) -> Vector2: return Vector2(px / 6.0, pz / 6.0)); f.material_override = hall_mat; G.add_child(f); return f
 	# the walkway round the pit, in four strips, and the floor at the bottom
@@ -862,7 +863,7 @@ func _hall(w: World, G: Node3D, S: Dictionary, solid: Array, glow: Array, pipes:
 		var pc := "6fd2ff" if ld or int(st.k) == steps.size() else "3a8ee6"; var py: float = st.y - 0.035
 		glow.push_back([2 * ix + 0.18, 0.1, 0.09, cx, py, cz - iz - 0.01, pc]); glow.push_back([2 * ix + 0.18, 0.1, 0.09, cx, py, cz + iz + 0.01, pc])
 		glow.push_back([0.09, 0.1, 2 * iz + 0.18, cx - ix - 0.01, py, cz, pc]); glow.push_back([0.09, 0.1, 2 * iz + 0.18, cx + ix + 0.01, py, cz, pc])
-	var step_mi := MeshInstance3D.new(); step_mi.name = "PitSteps"; step_mi.mesh = uv_boxes(step_list, 2.0); step_mi.material_override = Gfx.std(Color.WHITE, 0.55, 0.5, step_tex())
+	var step_mi := MeshInstance3D.new(); step_mi.name = "PitSteps"; step_mi.mesh = uv_boxes(step_list, 2.0); step_mi.material_override = Finest.polish(Gfx.std(Color.WHITE, 0.55, 0.5, step_tex()), 0.1, 0.2, 0.6, 0.8)
 	var land_mi := MeshInstance3D.new(); land_mi.name = "PitLandings"; land_mi.mesh = uv_boxes(land_list, 6.0); land_mi.material_override = hall_mat
 	for n: MeshInstance3D in [step_mi, land_mi]: G.add_child(n); MoonShadow.caster(n)
 	var rw := 0.16   # round the rim: a hazard line on the walkway

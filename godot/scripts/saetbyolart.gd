@@ -243,7 +243,7 @@ void fragment() { ALBEDO = vec3(0.0); }
 ## a missile's fire: a cone of it behind, white at its root
 const FLAME_SHADER := """
 shader_type spatial;
-render_mode blend_add, depth_draw_never, cull_disabled, shadows_disabled, unshaded;
+render_mode blend_add, fog_disabled, depth_draw_never, cull_disabled, shadows_disabled, unshaded;
 uniform float burn = 1.0;
 varying float along;
 %s
