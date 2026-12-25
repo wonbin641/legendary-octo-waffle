@@ -56,7 +56,8 @@ jobs:
       - name: The release's scripts of this commit
         run: |
           git init -q . && git config core.autocrlf false && git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
-          git sparse-checkout set --no-cone /tools/release/ /godot/export_presets.cfg
+          git sparse-checkout set --no-cone tools/release/ godot/export_presets.cfg   # (Git Bash가 앞의 빗금을 Windows 경로로 바꾸니 빗금 없이)
+          git sparse-checkout list
           git fetch -q --depth 1 --filter=blob:none origin "$GITHUB_SHA"
           git checkout -q FETCH_HEAD
       - name: Installed, played, taken away again
