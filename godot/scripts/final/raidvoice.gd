@@ -75,7 +75,8 @@ func _sky(dt: float) -> void:
 	for f in raid.list:
 		if f.gone: continue
 		var d: float = f.at.distance_to(e)
-		if f.heavy: if d * (0.75 if f == _jet else 1.0) < best: best = d; near = f
+		if f.heavy:
+			if d * (0.75 if f == _jet else 1.0) < best: best = d; near = f
 		elif f.live and BUZZ.has(f.kind) and d < 700.0: small.push_back([d * (0.55 if f.at_you and f.state == "dive" else 1.0) * (0.7 if _who.has(f) else 1.0), f])
 	_jet = near
 	for f in raid.list:

@@ -337,7 +337,7 @@ func update(dt: float) -> void:
 			if not dead: (p.m as MeshInstance3D).position = p.pos
 		elif p.kind == "bullet":
 			# small steps so fast rounds cannot skip past you between checks
-			var hy0 := player.pos.y + 0.1; var hy1 := player.pos.y + Player.HEIGHT
+			var hy0 := player.pos.y + 0.1; var hy1 := player.pos.y + player.height()   # (lower, crouched: 최종장2, (다음 버전))
 			var steps := maxi(3, ceili((p.vel as Vector3).length() * dt / 0.3))
 			var mine: bool = p.team == "us"
 			var pal: MitePal = enemies.pal if not mine else null   # (응애 at your side takes the enemies' rounds as you do, 1.77.0)
@@ -349,7 +349,7 @@ func update(dt: float) -> void:
 					if dd < 0.4 and not player.out and not p.has("past"):
 						if player.slip(p.src): p["past"] = true; p.whiz = true   # (slipped: it flies on past you)
 						else:
-							player.hurt(p.dmg, p.src, "head" if py - player.pos.y > 1.42 else "body", true); dead = true
+							player.hurt(p.dmg, p.src, "head" if py - player.pos.y > player.height() - 0.28 else "body", true); dead = true
 							if p.gun == "shotgun" and on_wet.is_valid(): on_wet.call()
 							break
 					if not p.whiz and dd < 1.5: p.whiz = true; Snd.play("whiz", 1.0, p.pos)

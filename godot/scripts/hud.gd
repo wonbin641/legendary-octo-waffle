@@ -36,6 +36,7 @@ var banner_quit := false; var banner_age := 0.0; var banner_out := 0.35   # the 
 var seg_n := 0; var seg_t := 0.0   # the kill track: its cells full as last seen, and the flash of the one just filled (1.71.0)
 var realm := RealmHud.new()   # stage 6's team battles: their own screen (scripts/realmhud.gd)
 var final := FinalHud.new()   # 최종장1's, from the Vulcan's seat and on your feet beside it (scripts/final/finalhud.gd, (다음 버전))
+var assault := AssaultHud.new()   # 최종장2's: its five goals, where to go, your two airmen (scripts/final/assaulthud.gd, (다음 버전))
 
 func _init() -> void:
 	toy.hud = self
@@ -262,6 +263,7 @@ func draw(ci) -> void:
 	if g.stage == Store.ST_TOY_LIVING and LivingFoes.blind > 0.0: _blind(ci, s)   # (5-3: a ballerina's mirror in your eyes)
 	var fin: bool = g.world != null and g.world.airbase != null and g.world.airbase.raid != null and g.rm == null   # (최종장1: what is in the air marked, from the gun's seat and on your feet, (다음 버전))
 	if fin: final.sight(self, ci, s, c, touch)
+	if AssaultHud.on(m): assault.sight(self, ci, s, c, touch)
 	if pl.seat == null: _scope_and_cross(ci, s, c, W, guns, pl)
 	_dmgdir(ci, c, pl); _warded(ci, c, pl); _slipped(ci, c, pl, toy_on); _resisted(ci, c, toy_on)
 	if g.tm != null: _friends(ci, g)
@@ -338,6 +340,7 @@ func draw(ci) -> void:
 	else:
 		var by := iy - 8.0; var y0 := by - 6.0 - 34.0 - (4.0 if pl.ward_max() > 0.0 else 0.0)   # (a little higher over the shield's strip)
 		var hw := _t(ci, f_mono, str(ceili(pl.hp)), vx, y0, 34, INK); var hl := _t(ci, f_mono, "체력", vx + hw + 10, y0 + 18, 10, STEEL)
+		if pl.duck: hl += 12.0 + _t(ci, f_bold, "숙임", vx + hw + 10 + hl + 12.0, y0 + 14, 12, SODIUM)   # (최종장2: down behind something, (다음 버전))
 		if pl.ward_max() > 0.0:   # (룬 갑주's shield, 1.102.0)
 			var wx := vx + hw + 10 + hl + 14; ward_strip(ci, Rect2(vx, by - 5, vw, 3), pl)
 			if pl.ward > 0.0: var wn2 := _t(ci, f_mono, "+%d" % ceili(pl.ward), wx, y0 + 10, 20, WARD); _t(ci, f_mono, "방어막", wx + wn2 + 6, y0 + 18, 10, STEEL)
@@ -422,6 +425,7 @@ func heat_bar(ci, s: Vector2, touch: bool, guns: Guns, t: float) -> void:
 
 ## the stage, kills and bag; the kill bar; then the safari's or the lab's clock, the bleeding and the boss, stacked under it
 func _topbox(ci, s: Vector2, c: Vector2, g: Game, f_mono: Font, f_bold: Font, f_title: Font, touch := false) -> float:
+	if AssaultHud.on(m): return assault.box(self, ci, s, c, touch)
 	var done := g.kills + g.calm
 	var cells := [["스테이지", Store.STAGE_TAG[g.stage], SODIUM], ["처치", "%d / %d" % [done, g.goal], INK], ["가방", Store.won(Store.save.money), INK]]
 	var big: Colossus = g.boss.big if g.boss != null else null

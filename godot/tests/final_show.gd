@@ -28,6 +28,7 @@ func _go() -> void:
 	if args.has("pulled"): for m in ab.posts: if m.cover != null: m.cover.mat.set_shader_parameter("k", float(args.pulled))
 	print("built in %d ms, manned in %d" % [t1 - t0, Time.get_ticks_msec() - t1])
 	main.set_process(false); main.set_physics_process(false); (main.hud as CanvasItem).visible = false
+	if args.has("map"): await _map(ab); return
 	if main.ui is CanvasItem: main.ui.visible = false
 	for c: Node in main.get_children(): if c is CanvasLayer and c != main.picture: c.visible = c.get("scene_vp") != null
 	if args.has("noao"): main.world.set_ao(false)
@@ -52,6 +53,23 @@ func _go() -> void:
 		var f := "%s/%s.png" % [out, c[0]]; get_viewport().get_texture().get_image().save_png(f); print("saved ", f, " draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " tris ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
 		if args.has("count"): _count(cam)
 	get_tree().quit()
+
+## 최종장2's map (FieldMap): the whole base straight from above, 352 m across, as big as the window (--map=<file>; the window square). Every
+## thing in its finest grade, no trees that are pictures, no smoke, no haze; tools/field/map.py makes the game's file of it
+func _map(ab: Airbase) -> void:
+	if main.ui is CanvasItem: main.ui.visible = false
+	for c: Node in main.get_children(): if c is CanvasLayer and c != main.picture: c.visible = c.get("scene_vp") != null
+	main.world.set_ao(false); ab.boom.visible = false; var stack: Array = [main.world.group]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back(); stack.append_array(n.get_children())
+		if n is DirectionalLight3D: n.shadow_normal_bias = 9.0; n.shadow_bias = 0.6; n.shadow_blur = 0.6      # (one shadow map over the whole base: a wide one, that must not fall on what throws it)
+		if n is GeometryInstance3D:
+			if n.visibility_range_begin > 0.0: n.visible = false
+			n.visibility_range_end = 0.0; n.visibility_range_end_margin = 0.0
+	var cam: Camera3D = main.cam; cam.projection = Camera3D.PROJECTION_ORTHOGONAL; cam.size = 352.0; main.picture.scene_cam.size = 352.0; cam.near = 1.0; cam.far = 400.0; cam.transform = Transform3D(Basis(Vector3.RIGHT, Vector3.FORWARD, Vector3.UP), Vector3(0, 90, 0)); main.player.pos = Vector3(0, 0, 0)
+	for i in 4: main.world.update_world(0.016, 1.0 + i * 0.016, 0.0, 0.0); await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(str(args.map)); print("saved ", args.map); get_tree().quit()
 
 ## what the picture is made of: how many triangles the camera sees and how many the shade, and which things have the most (--count)
 func _count(cam: Camera3D) -> void:

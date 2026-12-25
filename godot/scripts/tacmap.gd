@@ -13,6 +13,7 @@ const THEME := {
 	2: {"bg": "1a2118", "grid": [200, 236, 200, 0.06], "block": "6b5741", "blockHi": "7f6a50", "wall": "4a3a28", "label": "불타는 마을"},
 	21: {"bg": "3a3526", "grid": [240, 232, 210, 0.06], "block": "6f6a5c", "blockHi": "8b8676", "wall": "c2c4bd", "label": "최후의 방벽"},   # (2-1, 1.102.0: the field's dry earth, the wall's concrete)
 	23: {"bg": "46503a", "grid": [235, 240, 220, 0.05], "block": "6d7178", "blockHi": "959aa1", "wall": "c4c8c4", "label": "강릉 공군 기지"},   # (최종장1, (다음 버전): the field's grass; drawn by BaseMap)
+	24: {"bg": "46503a", "grid": [235, 240, 220, 0.05], "block": "6d7178", "blockHi": "959aa1", "wall": "c4c8c4", "label": "강릉 공군 기지"},   # (최종장2, (다음 버전): the same base on foot; drawn by FieldMap)
 	22: {"bg": "20262b", "grid": [215, 230, 240, 0.06], "block": "565c60", "blockHi": "7d8488", "wall": "a5acaf", "label": "폐허 도시"},   # (2-2, 1.102.0: the wet street, the broken concrete)
 	3: {"bg": "2a3138", "grid": [200, 230, 235, 0.08], "block": "55606a", "blockHi": "76828c", "wall": "9aa6ae", "label": "동물 연구소"},
 	8: {"bg": "262d36", "grid": [200, 220, 240, 0.08], "block": "525d68", "blockHi": "73808b", "wall": "96a2ad", "label": "차례 연구소"},
@@ -33,6 +34,7 @@ const THEME := {
 }
 ## what each dot colour means, per stage; the legend under the map is built from the same table
 const KINDS := {
+	24: FieldMap.KINDS,   # (최종장2, (다음 버전))
 	1: [["thug", "ff5260", "조직원"]],
 	5: [["thug", "ff5260", "총 · 수류탄 · 화염"], ["dagger", "ff9a3a", "단검"], ["saber", "ff5ad8", "빨간 광선검"], ["saber2", "4f8cff", "파란 쌍광선검"], ["bat", "cfd4dc", "야구방망이"], ["bomber", "ffd23a", "자폭맨"]],
 	2: [["zombie", "9be88f", "좀비"]],
@@ -148,6 +150,7 @@ func draw(ci, size: Vector2) -> void:
 	if stage == Store.ST_ROAD: _draw_road(ci, r); return
 	if stage == Store.ST_ALTAR: _draw_caldera(ci, r); return
 	if stage == Store.ST_FINAL: BaseMap.draw(self, ci, r); return
+	if stage == Store.ST_FINAL2: FieldMap.draw(self, ci, r); return
 	var o := r.position; var k := S / (2.0 * (H + PAD)); var kb := S / 1024.0; var u := S / 600.0
 	var X := func(x: float) -> float: return o.x + (x - CX + H + PAD) * k
 	var Z := func(z: float) -> float: return o.y + (z - CZ + H + PAD) * k
@@ -913,6 +916,7 @@ func legend(live: bool) -> Array:
 	var lz := "출입문 · 시작하는 곳" if lab else (str(SHIP_LZ.get(part, "")) if stage == 4 else ("헬기에서 내리는 곳 · 오른쪽 아래 구석" if stage == Store.ST_ARMED else ("내리는 곳" if Store.is_toy(stage) else ("시작하는 곳 · 방벽 위 발판" if stage == Store.ST_WALL else ("시작하는 곳 · 군의 저지선 뒤" if stage == Store.ST_GIANT else "헬기에서 내리는 곳")))))
 	if stage == Store.ST_ELF: lz = "시작하는 곳 · 서쪽 끝 (위 줄 왼쪽에서 아래 줄 오른쪽으로)"
 	if stage == Store.ST_FINAL: return BaseMap.legend()
+	if stage == Store.ST_FINAL2: return FieldMap.legend()
 	if stage == Store.ST_ALTAR and game != null and game.team_rm() != null:   # 6-B's team battles: the two sides, the match's marks, what the place does
 		out.push_back(["en", "우리 편", Color("5f9cff"), ""]); out.push_back(["en", "적", Color("ff5260"), ""])
 		var seen := {}

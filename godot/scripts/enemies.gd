@@ -34,8 +34,8 @@ const SKIN := ["c99a7a", "a8775a", "e0b895", "7d5a44"]
 const KEEP_PAD := 0.14
 const NEAR9 := [-1025, -1024, -1023, -1, 0, 1, 1023, 1024, 1025]   # a 10 m square's key and its eight neighbours'
 const FAR_SHOT := {"deagle": "far_deagle", "smg": "far_smg", "rifle": "far_rifle", "lmg": "far_rifle", "shotgun": "far_shotgun", "sniper": "far_sniper"}
-const ACT_R := {1: 55.0, 6: 55.0, 5: 55.0, 2: 45.0, 3: 95.0, 8: 95.0, 7: 95.0, 4: 55.0, 10: 75.0, 21: 60.0, 22: 60.0}   # (21: stage 2-1's, once over the wall: 1.102.0)
-const VIS_R := {1: 85.0, 6: 85.0, 5: 85.0, 2: 72.0, 3: 165.0, 8: 165.0, 7: 150.0, 4: 90.0, 10: 140.0, 21: 175.0, 22: 130.0}
+const ACT_R := {1: 55.0, 6: 55.0, 5: 55.0, 2: 45.0, 3: 95.0, 8: 95.0, 7: 95.0, 4: 55.0, 10: 75.0, 21: 60.0, 22: 60.0, 24: 90.0}   # (21: stage 2-1's, once over the wall: 1.102.0)
+const VIS_R := {1: 85.0, 6: 85.0, 5: 85.0, 2: 72.0, 3: 165.0, 8: 165.0, 7: 150.0, 4: 90.0, 10: 140.0, 21: 175.0, 22: 130.0, 24: 190.0}
 
 class Foe:
 	var type := "thug"; var T: Dictionary; var K: Dictionary; var kit := "pistol"
@@ -63,6 +63,7 @@ class Foe:
 	# robots (stage 4)
 	var toy := false   # stage 5
 	var folk := false  # stage 6: one of its peoples (an elf, a dwarf, an orc, a demon)
+	var para := false  # one of 최종장2's paratroopers (Skirmish, (다음 버전))
 	var flash_t := 0.0; var glow := ""   # a hit: 0.08 s of orange glow (people and zombies); the raging boss glows red
 	var robot := false; var sealed := false; var from_bee := false; var bee_fall := false; var eye_h := 1.65; var bar_y := -99.0; var boss_guard := false
 	var giant := false   # 응애's robot and saucer (4-3): too big to be shoved; it keeps you out of itself (Mite._shove)
@@ -133,6 +134,7 @@ var animals: Animals
 var robots: Robots
 var toys: ToyFoes
 var folk: Folk
+var skirmish: Skirmish = null   # 최종장2's fight on foot ((다음 버전)): made by Assault, gone with the fight (clear)
 var cause := ""        # what the hit being dealt right now comes from: a gun's name ("shotgun": stage 5's water gun), or nothing
 var blast := false     # ...and whether it is a blast's (splash damage)
 var yours := false     # ...and whether it is yours: what is left of its health then shows over its bar (HpBar.mark)
@@ -216,12 +218,13 @@ func _gold_gun_mat() -> StandardMaterial3D:
 
 func spawn(type: String, x: float, z: float, opts := {}) -> Foe:
 	var beast: bool = Animals.ANIMALS.has(type)
-	var bot: bool = Robots.ROBOTS.has(type); var tk: bool = ToyFoes.TOYS.has(type); var fk: bool = Folk.KINDS.has(type)
-	var e := Foe.new(); e.type = type; e.T = Animals.ANIMALS[type] if beast else (Robots.ROBOTS[type] if bot else (ToyFoes.TOYS[type] if tk else (Folk.KINDS[type] if fk else ETYPES[type]))); e.kit = opts.get("kit", "pistol"); e.K = KITS.get(e.kit, KITS.pistol)
+	var bot: bool = Robots.ROBOTS.has(type); var tk: bool = ToyFoes.TOYS.has(type); var fk: bool = Folk.KINDS.has(type); var pk: bool = Skirmish.KINDS.has(type)
+	var e := Foe.new(); e.type = type; e.T = Animals.ANIMALS[type] if beast else (Robots.ROBOTS[type] if bot else (ToyFoes.TOYS[type] if tk else (Folk.KINDS[type] if fk else (Skirmish.KINDS[type] if pk else ETYPES[type])))); e.kit = opts.get("kit", "pistol"); e.K = KITS.get(e.kit, KITS.pistol)
 	if beast: animals.build(e, type, opts)
 	elif bot: robots.build(e, type)
 	elif tk: toys.build(e, type, opts)
 	elif fk: folk.build(e, type, opts)
+	elif pk: skirmish.build(e, type, opts)
 	elif type == "giant": e.big = Colossus.new(); colossus = e.big; colossus.build(self, e)
 	else: e.elder = opts.get("elder", false); _build(e)
 	e.g.tree_exiting.connect(e.gone)
@@ -252,7 +255,7 @@ func spawn(type: String, x: float, z: float, opts := {}) -> Foe:
 	if type == "zombie": e.speed = 1.7 if e.boss else randf_range(1.25, 2.0)
 	e.pos = Vector3(x, opts.get("y", 0.0), z); e.yaw = opts.get("yaw", randf() * TAU)
 	e.lod = randf() * 0.5; e.los_t = randf() * 0.3; e.fire_t = randf_range(0.8, 1.6); e.strafe = 1.0 if randf() < 0.5 else -1.0; e.strafe_t = randf_range(1, 2.5); e.walk = randf() * TAU
-	if not bot and not tk and not beast and not fk: e.muzzle = Vector3(0.2, 1.42, e.K.end)   # robots, toys and stage 6's peoples carry their own
+	if not bot and not tk and not beast and not fk and not pk: e.muzzle = Vector3(0.2, 1.42, e.K.end)   # robots, toys and stage 6's peoples carry their own
 	if type != "zombie" and e.K.has("run"): e.speed = maxf(e.speed, e.K.run * 0.9)   # melee men close the distance quickly even before they see you
 	e.g.position = e.pos; e.g.rotation = Vector3(0, e.yaw, 0); e.g.scale = Vector3.ONE * sc
 	if type == "zombie": e.upper.rotation = Vector3(0.28, 0, 0)   # a zombie stoops from the start, asleep or not (as the browser game's spawn)
@@ -359,6 +362,7 @@ func assist(o: Vector3, d: Vector3, max_ang: float, max_dist: float):
 
 ## wake an enemy up: it starts hunting you
 func alarm(e: Foe) -> void:
+	if e.para: skirmish.alarm(e); return
 	if e.alert or not e.alive or e.downed or e.sealed: return
 	e.alert = true; e.state = "move"
 	if e.type == "zombie":
@@ -370,6 +374,7 @@ func alarm(e: Foe) -> void:
 const ZOMBIE_EAR := 1.5   # zombies hear gunfire and blasts half as far again as anyone (the owner's rule)
 ## gunfire carries: everyone within earshot comes for you
 func noise(at: Vector3, r: float) -> void:
+	if skirmish != null: skirmish.noise(at, r); return
 	for e in list:
 		if not e.alive: continue
 		var d := Vector2(e.pos.x - at.x, e.pos.z - at.z).length()
@@ -425,6 +430,7 @@ func damage(e: Foe, dmg: float, _at: Vector3, dir: Vector3, weak: bool, quiet :=
 	if e.toy: toys.brk.struck(e, _at, dir, weak, dmg)   # (stage 5: what the hit leaves on the toy)
 	if e.toy and e.hp > 0.0: toys.on_hurt(e)
 	if e.folk and e.hp > 0.0: folk.on_hurt(e, dir)
+	if e.para and e.hp > 0.0: skirmish.hurt(e, dir)
 	if e.animal: animals.provoke(e)
 	elif e.type == "zombie": alarm(e)
 	else:
@@ -568,6 +574,7 @@ func kill(e: Foe, weak: bool, dir) -> void:
 	if e.type == "rc": toys.rc_burst(e)   # its battery bursts in sparks
 	if e.toy: toys.brk.fell(e, weak, dir, seen)   # (stage 5: each kind of toy falls its own way)
 	if e.folk: folk.fell(e)   # (6-B: a demon goes up in embers and ash)
+	if e.para: skirmish.fell(e)
 	if fx and fx.blood != null and Blood.of(e): fx.blood.fell(e)   # (1.99.0: a pool under it)
 	if e.type == "mine": robots.mine_blast(e.pos, 0.0 if e.self_det else 0.06)   # a spider mine goes off
 	var poof: bool = e.k.get("poof", false)   # (응애 finished: gone in a puff of sparkles, Mite)
@@ -840,6 +847,7 @@ func clear() -> void:
 	if turret != null and is_instance_valid(turret): turret.leave(); turret.queue_free()
 	pal = null; tower = null; turret = null; horde = null
 	if colossus != null: colossus.clear(); colossus = null
+	if skirmish != null: skirmish.clear(); skirmish = null
 	struck = null
 	if animals.player != null: animals.reset()
 	robots.clear(); toys.clear(); folk.clear()
@@ -860,7 +868,8 @@ func _ground_move(e: Foe, vx: float, vz: float, dt: float) -> bool:
 	if turret != null and turret.up(): var w := turret.way(e, vx, vz); vx = w.x; vz = w.y   # (slower in your turret's steam, and round its foot, 1.102.0)
 	var res := Phys.move_xz(e.pos, vx * dt, vz * dt, e.R, e.H, 0.45); e.pos = res[0]
 	var gy := Phys.ground_at(e.pos.x, e.pos.y, e.pos.z, e.R)
-	if e.pos.y > gy:
+	if Phys.land != null and e.vy <= 0.0 and e.pos.y - gy < 0.35: e.pos.y = gy; e.vy = 0.0   # (down a slope: his feet stay on it, (다음 버전))
+	elif e.pos.y > gy:
 		e.vy -= 18.0 * dt; var y := maxf(gy, e.pos.y + e.vy * dt)
 		if e.folk and e.vy > 0.0:   # (stage 6's leap: their heads stop at what is over them. A blade dancer leaping under the ravine's bridge went up into its deck, and the next step put it out past the deck's far end, behind the wood's walls: 1.101.0)
 			var top := Phys.ceil_at(e.pos.x, e.pos.y, e.pos.z, e.R, e.H)
@@ -1167,6 +1176,14 @@ func update(dt: float, _time: float) -> void:
 			e.bar.visible = false; continue
 		if e.animal and e.glow != "": _glow(e, "")   # (got off mid-flash: the glow goes with the ride)
 		if e.hold_t > 0.0: _held(e, dt); continue   # (a coin's burst: thrown back, or a boss held still, its mind off meanwhile, 1.80.0)
+		if e.para:   # (최종장2's paratroopers: what each is about is the skirmish's, asleep or not, (다음 버전))
+			skirmish.step(e, dt)
+			if not e.alive: continue
+			_place(e, e.yaw)
+			if e.hp < e.max_hp:
+				e.bar.visible = e.g.visible; e.bar.position = Vector3(e.pos.x, e.pos.y + e.H + 0.4 * e.scale, e.pos.z)
+				e.bar.set_frac(e.hp / e.max_hp)
+			continue
 		if e.herd != null and e.herd.wild: continue   # (one of the dead round the giant: Colossus._flock, 1.102.0)
 		if not e.awake: continue
 		if e.toy and toys.tm != null and e.k.has("team"):   # stage 5's team modes: the match moves its toys
@@ -1312,6 +1329,7 @@ func update_dying(dt: float) -> void:
 		if f[2] > 4.0: n.queue_free(); flying.remove_at(i)
 	for i in range(dying.size() - 1, -1, -1):
 		var e := dying[i]; e.dead_t += dt
+		if e.para and skirmish != null and skirmish.sinks(e, dt): e.el.sync(dt, _cam_xf()); continue   # (최종장2: shot under his parachute, he comes down in it first, (다음 버전))
 		if e.big != null: e.big.fall(dt); continue   # (stage 2-2's giant stays where he falls: 1.102.0)
 		if e.herd != null and e.herd.held():   # (and one of the dead shot in his hand hangs there till he drops it)
 			if e.zb != null: e.zb.sync(dt, _cam_xf())

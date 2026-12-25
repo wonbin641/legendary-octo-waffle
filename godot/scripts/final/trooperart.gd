@@ -107,6 +107,7 @@ const S_BACK := 0; const S_TURN := 1; const S_ROLL := 2; const S_NOD := 3; const
 const SK := [150.0, 130.0, 130.0, 210.0, 190.0, 260.0, 420.0, 160.0]; const SD := [13.0, 12.0, 12.0, 15.0, 14.0, 19.0, 28.0, 12.0]
 const RAISE_T := 0.34; const LOWER_T := 0.55; const KNEE_T := 0.42      # s: the butt to his shoulder; down again; down on a knee
 const MAG_T := 1.7                                                     # s: a magazine changed
+const TOSS_T := 1.15; const TOSS_AT := 0.50                              # s: something thrown, his arm back and over; when it leaves his hand
 ## the Vulcan's seat, as its frame has it (tools/vulcan/turret.py: pit, the two grips): where his hips are, his hands, his feet
 const SEAT := Vector3(-0.080, 0.985, -0.655); const GRIPS := [Vector3(0.088, 0.990, -0.422), Vector3(-0.128, 0.990, -0.422)]; const RESTS := [Vector3(0.140, 0.420, -0.130), Vector3(-0.205, 0.420, -0.130)]
 
@@ -120,16 +121,18 @@ class Rig:
 	var pos := Vector3.ZERO; var yaw := 0.0; var size := 1.0; var live := true; var ground := Callable()      # (ground: how high it is at x, z, where it is not level: his feet find it)
 	var aims := false; var mark := Vector3.INF      # his rifle at his shoulder; what he looks at (the world's)
 	var knee := false                               # down on a knee
+	var limp := false                               # (shot, and still hanging under his parachute: his head on his chest)
 	var act := ""                                   # "" on his feet; "work" both hands at something before him; "lay" a charge on the ground; "hang" under a parachute; "carry" the box; "bare" his hands empty
 	var seat := 0.0; var seat_pitch := 0.0; var seat_rest := false; var spot := Vector3.ZERO; var spot_yaw := 0.0      # at the Vulcan (0 beside it .. 1 in its seat; pos and yaw are then the gun's); how far up it points; nothing to do; and where on the ground he climbs in from, or down to
 	var shake := 0.0                                # (the gun he sits at is firing)
+	var led := false; var phone := false            # (led: of a foe, somebody else says what he aims at and is about: Skirmish)
 	var laid := Vector3(0.44, 0.122, 0.16)          # where his box stands when it is not in his hands (his own space)
 	# how he goes
 	var last := Vector3.ZERO; var vel := Vector3.ZERO; var was_vel := Vector3.ZERO; var moving := false; var back := false; var ph := 0.0; var run_k := 0.0; var hip_y := 0.0; var stood := 0.0; var drop := 0.0
 	var at: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]; var turned := PackedFloat32Array([0, 0]); var tilt := PackedFloat32Array([0, 0]); var lift := PackedFloat32Array([0, 0]); var on := [true, true]
 	var put := false; var from: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]; var fturn := PackedFloat32Array([0, 0]); var ftilt := PackedFloat32Array([0, 0]); var own := PackedFloat32Array([1, 1])
 	# what he does with his rifle
-	var up := 0.0; var low := 0.0; var pitch := 0.0; var side := 0.0; var look := 0.0; var nod := 0.0; var gaze := Vector2.ZERO; var gaze_t := 0.0; var mag_t := -1.0; var shots := 0; var flame := 0.0; var busy := 0.0; var bare := 0.0; var box := 0.0; var hung := 0.0
+	var up := 0.0; var low := 0.0; var pitch := 0.0; var side := 0.0; var look := 0.0; var nod := 0.0; var gaze := Vector2.ZERO; var gaze_t := 0.0; var mag_t := -1.0; var thr := -1.0; var shots := 0; var flame := 0.0; var busy := 0.0; var bare := 0.0; var box := 0.0; var hung := 0.0
 	# falling
 	var fell := -1.0; var way := -1.0; var over := 0.0; var struck := Vector3.ZERO; var thud := false; var p0 := PackedVector3Array(); var g0: Array[Quaternion] = []; var gun_at := Vector3.ZERO; var gun_v := Vector3.ZERO; var gun_q := Quaternion.IDENTITY; var gun_w := Vector3.ZERO; var loose := false; var gun_down := false; var _t := 0.0
 
@@ -159,7 +162,8 @@ class Rig:
 
 	## a foe's, each frame he is drawn (Enemies.update)
 	func sync(dt: float, cam: Transform3D) -> void:
-		pos = e.pos; yaw = e.yaw; size = e.scale; live = e.alive; aims = e.alive and e.state == "engage" and e.alert and float(e.hold_t) <= 0.0; if e.alert: mark = cam.origin
+		pos = e.pos; yaw = e.yaw; size = e.scale; live = e.alive
+		if not led: aims = e.alive and e.state == "engage" and e.alert and float(e.hold_t) <= 0.0; if e.alert: mark = cam.origin
 		go(dt, cam, e.dist * e.lens)
 	## and any other's: by what he was told
 	func go(dt: float, cam: Transform3D, d: float) -> void:
@@ -219,11 +223,15 @@ class Rig:
 
 	# ---- the rifle up and down, a knee to the ground, a magazine, his hands to other things ----
 	func _hands(dt: float) -> void:
-		var a := aims and live and mag_t < 0.0; up = move_toward(up, 1.0 if a else 0.0, dt / (RAISE_T if a else LOWER_T)); low = move_toward(low, (0.42 if moving else 1.0) if knee or act == "lay" else 0.0, dt / KNEE_T); flame = maxf(0.0, flame - dt / 0.09)
+		var a := aims and live and mag_t < 0.0 and thr < 0.0; up = move_toward(up, 1.0 if a else 0.0, dt / (RAISE_T if a else LOWER_T)); low = move_toward(low, (0.42 if moving else 1.0) if knee or act == "lay" else 0.0, dt / KNEE_T); flame = maxf(0.0, flame - dt / 0.09)
 		if mag_t >= 0.0: mag_t += dt; if mag_t > MAG_T: mag_t = -1.0
+		if thr >= 0.0: thr += dt; if thr > TOSS_T: thr = -1.0
 		busy = move_toward(busy, 1.0 if act in ["work", "lay"] else 0.0, dt / 0.35); hung = 1.0 if act == "hang" else move_toward(hung, 0.0, dt / 0.35); box = move_toward(box, 1.0 if act == "carry" else 0.0, dt / 0.55); bare = move_toward(bare, 1.0 if act in ["bare", "work"] or gun == "" and act != "carry" else 0.0, dt / (0.55 if can else 0.35))
 		var ac := (vel - was_vel) / maxf(dt, 0.001); sv[S_BOB] -= clampf(ac.x * sin(yaw) + ac.z * cos(yaw), -20.0, 20.0) * dt * 0.7
 	func reload() -> void: if mag_t < 0.0: mag_t = 0.0
+	## something thrown overarm: it leaves his right hand (palm) TOSS_AT s from now
+	func toss() -> void: if thr < 0.0: thr = 0.0
+	func palm() -> Vector3: return _world(P[HANDR] + G[HANDR] * (man.bar[1] - J[HANDR]))
 
 	# ---- every bone, for this moment ----
 	func _on(b: int, turn: Basis) -> void: var a := up_of[b]; P[b] = P[a] + G[a] * off[b]; G[b] = G[a] * turn
@@ -269,9 +277,11 @@ class Rig:
 			gaze_t -= dt; if gaze_t <= 0.0: gaze_t = rng.randf_range(1.2, 4.5); gaze = Vector2(rng.randf_range(-0.75, 0.75), rng.randf_range(-0.10, 0.06)) * (0.35 if busy > 0.5 else 1.0)
 		if s1 > 0.5: want = gaze.x if seat_rest else 0.0; wp = 0.05 if seat_rest else -seat_pitch
 		if busy > 0.5: want *= 0.4; wp = 0.50
+		if limp: want = 0.3; wp = 0.75
 		look = lerpf(look, want, 1.0 - exp(-dt * 6.0)); nod = lerpf(nod, wp, 1.0 - exp(-dt * 7.0)); pitch = lerpf(pitch, pt, 1.0 - exp(-dt * 10.0)); side = lerpf(side, sy, 1.0 - exp(-dt * 12.0))
 		# the trunk: leaning into his run; half turned from what he aims at, the left shoulder to it
 		var turn := (-0.46 * k + side * k) * (1.0 - s1); var ct := turn - hip_y * (1.0 - s1) - 0.20 * sw + sx[S_TURN]; var lean := 0.17 * go + 0.10 * k + 0.12 * dn * (1.0 - 0.5 * k) + (0.62 if act == "lay" else 0.24) * busy * (1.0 + 0.10 * sin(clock * 5.1)) + br * 0.6 - sx[S_BACK] - sx[S_BOB] * 0.12 - pitch * 0.35 * k - 0.10 * hung + 0.85 * stoop
+		if thr >= 0.0: var u := thr / TOSS_T; var wind := smoothstep(0.0, 0.30, u) * (1.0 - smoothstep(0.32, 0.46, u)); var fling := smoothstep(0.32, 0.46, u) * (1.0 - smoothstep(0.60, 1.0, u)); ct += 0.50 * fling - 0.62 * wind; lean += 0.30 * fling - 0.18 * wind
 		if s1 > 0.0: lean = lerpf(lean, 0.10 - 0.30 * maxf(0.0, seat_pitch) + (0.06 if seat_rest else 0.0) + shake * 0.012 * sin(clock * 97.0), s1); ct = lerpf(ct, 0.06 * sin(clock * 0.7), s1)
 		_on(SPINE, Basis.from_euler(Vector3(lean * 0.45, ct * 0.45, sx[S_ROLL] * 0.5 - hb.x.y * 0.6))); _on(CHEST, Basis.from_euler(Vector3(lean * 0.55 + br, ct * 0.55, sx[S_ROLL] * 0.5 - hb.x.y * 0.4)))
 		var hy := look - ct - hip_y * (1.0 - s1); var tip := lean + 0.02 + 0.07 * go; _on(NECK, Basis.from_euler(Vector3(0.20 * k - tip * 0.40 + nod * 0.35, hy * 0.42, 0.10 * k)))
@@ -309,6 +319,9 @@ class Rig:
 				else: R = mix(R, h, bare); pr = pr.lerp(pol, bare); open_r = lerpf(open_r, open, bare)
 		elif busy > 0.0:   # (a charge laid with the left hand, the rifle kept in the right)
 			var q := clock * 2.6; L = mix(L, _open(0, Vector3(0.10 + 0.05 * sin(q), 0.17 + 0.05 * sin(q * 1.4), P[HIPS].z + 0.52 + 0.04 * sin(q * 0.8)), Vector3(-0.35, -0.75, 0.6), Vector3(-0.3, -0.75, -0.6)), busy); pl = pl.lerp(Vector3(0.9, 0.0, -0.3), busy); open_l = maxf(open_l, 0.3 * busy)
+		if thr >= 0.0:   # (the rifle left in his left hand: the right arm back, over his head and out before him)
+			var u := thr / TOSS_T; var w1 := smoothstep(0.0, 0.16, u) * (1.0 - smoothstep(0.76, 0.98, u)); var a1 := smoothstep(0.26, 0.42, u); var a2 := smoothstep(0.38, 0.56, u); var wr := (c0 + C * Vector3(-0.44, 0.24, -0.34)).lerp(c0 + C * Vector3(-0.27, 0.60, 0.02), a1).lerp(c0 + C * Vector3(-0.08, 0.20, 0.56), a2)
+			R = mix(R, _open(1, wr, (C * Vector3(-0.1, 0.8, -0.5)).lerp(C * Vector3(0.1, 0.1, 1.0), a2), (C * Vector3(0.1, 0.5, 0.9)).lerp(C * Vector3(0.0, -1.0, 0.25), a2)), w1); pr = pr.lerp(C * Vector3(-1.0, -0.15, -0.25), w1); open_r = lerpf(open_r, lerpf(0.15, 0.8, a2), w1)
 		if hung > 0.0:
 			for i in 2:
 				var sg := 1.0 if i == 0 else -1.0; var h := _grab(i, c0 + C * Vector3(sg * 0.20, 0.78 + 0.02 * sin(clock * 1.9 + i), 0.10), Vector3(-0.35 * sg, 0.9, 0.0), Vector3(-0.8 * sg, 0.35, 0.3)); var po := Vector3(sg, -0.1, 0.1)
