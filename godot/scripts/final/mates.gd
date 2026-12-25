@@ -33,12 +33,21 @@ func join(p: Vector3) -> void:
 	state = "with"
 	for i in men.size(): var q := sk.ways.open_at(Vector2(p.x + (3.0 if i == 0 else -3.0), p.z + 2.0)); men[i].e.pos = Vector3(q.x, Covers.foot(q), q.y); men[i].go("open")
 func start_radar() -> void: men[1].job = Vector2(139.0, 27.0)
+## the two among the chips by your health (Hud._items): whether the medic can help again, who is down and for how long
+func chips() -> Array:
+	if state != "with" or men.size() < 2: return []
+	var out := []
+	for m in men:
+		if m.st == "down": out.push_back(["%s 쓰러짐 %d초" % [NAMES[m.role], ceili(maxf(0.0, Pal.DOWN_T - m.t))], "low"])
+		elif m.role == 0: out.push_back(["의무병 준비" if aid_cd <= 0.0 else "의무병 %d초" % ceili(aid_cd), "jet" if aid_cd <= 0.0 else ""])
+		else: out.push_back(["통신병" + (" 작업 중" if m.st == "work_" else ""), ""])
+	return out
 
 func update(dt: float) -> void:
 	if sk == null: return
 	aid_cd -= dt; var cam: Camera3D = sk.en.cam; var c := cam.global_transform if cam != null else Transform3D.IDENTITY
 	if state == "wait":
-		var p := sk.player.pos; if Vector2(p.x - spots[0].x, p.z - spots[0].y).length() < 6.5 and Phys.line_of_sight(sk.player.eye_pos(), men[0].e.pos + Vector3(0, 1.0, 0)):
+		var p := sk.player.pos; if not as_.film and Vector2(p.x - spots[0].x, p.z - spots[0].y).length() < 6.5 and Phys.line_of_sight(sk.eye_of(sk.player), men[0].e.pos + Vector3(0, 1.0, 0)):
 			state = "with"
 			for m in men: m.go("open"); m.seek_t = 0.6 + 0.5 * m.role
 			as_.game.say_feed("의무병과 통신병이 합류했습니다"); sk.bark(men[0], "살았다! 같이 싸우겠습니다!", 2.6, true)
@@ -92,4 +101,5 @@ class Pal extends Skirmish.Man:
 		if hit and m.e.alive: w.en.damage(m.e, Skirmish.OURS.dmg * (1.0 if w.hard else 1.4), m.chest(), (m.chest() - from).normalized(), false, true)
 	func mate_hurt(dmg: float) -> void:
 		hp_t = 0.0; e.hp -= dmg * 2.0; if e.hp <= 0.0 and st != "down": e.hp = 1.0; _leave(); way = PackedVector2Array(); go("down"); w.bark(self, "맞았다! 잠깐만!", 2.0, true)
-	func _down_(_dt: float) -> void: if t > 9.0: e.hp = e.max_hp; go("open"); seek_t = 0.0
+	const DOWN_T := 9.0
+	func _down_(_dt: float) -> void: if t > DOWN_T: e.hp = e.max_hp; go("open"); seek_t = 0.0

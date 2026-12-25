@@ -11,6 +11,7 @@ var chests: Array = []
 
 ## one ball and one material for each kind of drop, shared by every drop (none is changed on its own)
 var _ball: SphereMesh = null; var _drop_mat := {}
+var shape := {}                       # a kind that looks like something of its own: [its mesh, its material] (최종장2's rounds, (다음 버전))
 func _drop_look(kind: String) -> StandardMaterial3D:
 	var hp := kind == "hp"
 	if not _drop_mat.has(hp):
@@ -20,7 +21,7 @@ func _drop_look(kind: String) -> StandardMaterial3D:
 
 ## what an enemy leaves and what a boss's chest is made of, for Rehearsal (1.105.0): [a mesh, how it looks]
 func first() -> Array:
-	return [[SphereMesh.new(), _drop_look("hp")], [Rehearsal.tri(Rehearsal.PATCH), _chest_mat()]]
+	return [[SphereMesh.new(), _drop_look("hp")], [Rehearsal.tri(Rehearsal.PATCH), _chest_mat()]] + shape.values()
 var _chest_m: StandardMaterial3D = null
 func _chest_mat() -> StandardMaterial3D:
 	if _chest_m == null: _chest_m = StandardMaterial3D.new(); _chest_m.vertex_color_use_as_albedo = true; _chest_m.vertex_color_is_srgb = true; _chest_m.roughness = 0.6
@@ -29,7 +30,8 @@ func _chest_mat() -> StandardMaterial3D:
 func drop(kind: String, x: float, z: float, y_hint := 0.0) -> void:
 	var g := Node3D.new(); add_child(g)
 	if _ball == null: _ball = SphereMesh.new(); _ball.radius = 0.15; _ball.height = 0.3
-	var m := MeshInstance3D.new(); m.mesh = _ball; m.material_override = _drop_look(kind); g.add_child(m)
+	var m := MeshInstance3D.new(); m.mesh = _ball; m.material_override = _drop_look(kind) if not shape.has(kind) else shape[kind][1]; g.add_child(m)
+	if shape.has(kind): m.mesh = shape[kind][0]
 	var y := Phys.ground_at(x, y_hint + 0.6, z, 0.2) + 0.5
 	g.position = Vector3(x, y, z)
 	list.push_back({"g": g, "kind": kind, "t": randf() * TAU, "life": INF, "base_y": y})

@@ -17,24 +17,24 @@ const GOALS := [
 const STARTS := [[-7.0, 9.4, PI - 0.47], [-60.0, 108.0, PI * 0.62], [92.0, 70.0, PI * 0.72], [140.0, -14.0, 0.0], [66.0, -72.0, PI * 0.5]]
 
 ## who is where: the ground each squad holds (x, z, metres round it); the goal it belongs to; whom it falls back on; its men: kind, x, z,
-## the way he faces (degrees, 0 toward the sea, 90 to the east), and the corners of a beat he walks
+## the way he faces (degrees, 0 toward the sea, 90 to the east), and the corners of a beat he walks. comes: put there only as its goal begins
 const SQUADS := {
-	"foot": {"at": [-8, 60, 30], "goal": 0, "next": "yard", "men": [["para", -14, 58, 160], ["para", -18, 61.5, 60], ["para", 2, 64, 200, [2, 64, 19, 64]], ["para", -4, 55, 200]]},
-	"yard": {"at": [-50, 72, 26], "goal": 0, "next": "ring_r", "men": [["para", -40, 69, 220], ["para", -56, 74, 200, [-56, 74, -72, 72]], ["para", -60, 64, 170]]},
+	"foot": {"at": [-8, 60, 30], "goal": 0, "men": [["para", -14, 58, 160], ["para", -18, 61.5, 60], ["para", 2, 64, 200, [2, 64, 19, 64]], ["para", -4, 55, 200]]},
+	"yard": {"at": [-50, 72, 26], "goal": 0, "men": [["para", -40, 69, 220], ["para", -56, 74, 200, [-56, 74, -72, 72]], ["para", -60, 64, 170]]},
 	"ring_l": {"at": [-84, 92, 27], "goal": 0, "siege": true, "men": [["para", -72, 82, 180], ["para_mg", -80, 86, 180], ["para", -92, 89, 180], ["para", -98, 94, 180], ["para", -76, 100, 180], ["para", -70, 107, 180]]},
-	"ring_r": {"at": [-54, 93, 25], "goal": 0, "siege": true, "next": "barrack", "men": [["para", -64, 94, 180], ["para", -58, 88, 180], ["para_mg", -50, 85, 180], ["para", -44, 89, 180], ["para", -47, 97, 180], ["para", -62, 107, 180]]},
+	"ring_r": {"at": [-54, 93, 25], "goal": 0, "siege": true, "men": [["para", -64, 94, 180], ["para", -58, 88, 180], ["para_mg", -50, 85, 180], ["para", -44, 89, 180], ["para", -47, 97, 180], ["para", -62, 107, 180]]},
 	"inside": {"at": [-72, 122, 17], "goal": 0, "stay": true, "men": [["para", -63, 119, 330], ["para", -79, 124.5, 90], ["para", -84, 119.5, 300]]},
-	"barrack": {"at": [8, 100, 27], "goal": 1, "next": "gate", "men": [["para", -4, 92, 260], ["para", 4, 96, 250], ["para_mg", 14, 99, 270], ["para", 21, 104, 280], ["para", 26, 88, 280, [26, 88, 12, 86]]]},
+	"barrack": {"at": [8, 100, 27], "goal": 1, "comes": true, "next": "gate", "men": [["para", -4, 92, 260], ["para", 4, 96, 250], ["para_mg", 14, 99, 270], ["para", 21, 104, 280], ["para", 26, 88, 280, [26, 88, 12, 86]]]},
 	"gate": {"at": [70, 88, 24], "goal": 1, "next": "store", "men": [["para", 62, 85, 270], ["para", 73, 90, 260], ["para", 86, 90, 270, [86, 90, 98, 88]]]},
 	"store": {"at": [80, 110, 34], "goal": 1, "stay": true, "men": [["para", 61, 103, 300], ["para_mg", 80, 100.5, 0], ["para", 94, 101, 0], ["para", 110, 104, 20], ["para_sap", 58, 119, 180], ["para_sap", 80, 119, 180], ["para_sap", 102, 119, 180]]},
 	"bend": {"at": [106, 60, 24], "goal": 2, "next": "radar", "men": [["para", 97, 66, 200], ["para", 108, 60, 190], ["para", 113, 50, 200, [113, 50, 116, 40]]]},
 	"radar": {"at": [145, 25, 25], "goal": 2, "stay": true, "men": [["para", 130, 30, 200], ["para_mg", 128, 14, 210], ["para", 158, 38, 180]]},
 	"shed": {"at": [96, -24, 40], "goal": 3, "next": "nest", "men": [["para", 88, -22, 180], ["para", 112, -20, 170, [112, -20, 124, -22]], ["para", 66, -24, 180], ["para", 104, -42, 180]]},
 	"nest": {"at": [120, -84, 26], "goal": 3, "stay": true, "men": [["para_mg", 120, -87.6, 180, [], "nest"], ["para", 112, -78, 180], ["para", 129, -80, 180], ["para", 108, -91, 200], ["para", 133, -94, 160]]},
-	"cross": {"at": [12, -90, 40], "goal": 4, "next": "guard", "men": [["para", 40, -86, 90], ["para", 30, -98, 90], ["para_mg", 20, -91, 90], ["para", 2, -100, 90], ["para", -10, -80, 90], ["para", -22, -110, 90]]},
+	"cross": {"at": [12, -90, 40], "goal": 4, "men": [["para", 40, -86, 90], ["para", 30, -98, 90], ["para_mg", 20, -91, 90], ["para", 2, -100, 90], ["para", -10, -80, 90], ["para", -22, -110, 90]]},
 	"perch": {"at": [-112, -44, 7], "goal": 4, "stay": true, "men": [["para_snipe", -106.9, -44.0, 90, [], "perch"]]},
 	"guard": {"at": [-108, -68, 27], "goal": 4, "stay": true, "men": [["para_chief", -110, -66, 90, [], "chief"], ["para", -100, -69, 90], ["para", -105, -76, 90], ["para_mg", -117, -72, 80], ["para", -104, -60, 100], ["para", -92, -73, 90], ["para", -121, -62, 90]]}}
-const BLAST := [180.0, 150.0]                  # s till the magazines go up: easy, hard
+const BLAST := [240.0, 240.0]                  # s till the magazines go up: easy, hard
 const CLEAR_T := 3.0; const FLAG_T := 4.0      # s to clear a charge; to hoist the flag
 const HOLD_T := 60.0                           # s the radar takes to start
 const RING := 24.0                             # m round the radar: with one of theirs in there the signaller must take his hands off it
@@ -45,6 +45,7 @@ const POLE := Vector3(-112, 0, -64)            # the tower's flagpole: 12 m
 const AMMO := [Vector3(-64.6, 0, 97.0), Vector3(27.0, 0, 108.0), Vector3(66.5, 0, 103.4), Vector3(127.4, 0, 44.6), Vector3(123.4, 0, -29.0), Vector3(-71.6, 0, -84.0)]
 
 var fd: Field; var game = null; var player: Player; var en: Enemies; var guns: Guns; var sk: Skirmish = null; var mates: Mates = null
+var film := false                              # (the opening film has them, or the ending has the stage: FieldFilm)
 var at := 0; var t := 0.0; var on := false; var ended := false; var hard := true; var R := RandomNumberGenerator.new()
 static var from := 0                           # the goal the next run begins with (Field.populate: the one the last run had got to; AssaultCard: the one picked)
 var first := 0; var paid_from := 0             # the goal this run began with; the goals before that one were paid for in a run before
@@ -56,6 +57,7 @@ var charges: Array = []                        # [{at, k (0..1 how far it is cle
 var clock := 0.0; var warned := 99.0           # the magazines' time left; when it was last said
 var held := 0.0; var drops := 0; var planes: Array = []; var chute: RaidArt.Crowd = null; var folds: Array = []
 var use := ""; var what := ""; var use_k := 0.0; var use_at := Vector3.ZERO; var use_n := -1; var work := false; var work_t := 0.0   # what E does here, said and in a word (charge, flag, ammo), how far it is, and whether you are at it
+var fell_n := 0; var pouch: Array = []         # how many of theirs have fallen; what the rounds they leave look like
 var full: Array = []                           # which of the AMMO crates are full still
 var flag_up := 0.0; var out_t := -1.0; var told := {}; var lull := 0
 var packs: Array = []; var lamps: Array = []; var flag: MeshInstance3D = null; var spare: Array = []      # the charges and their lamps; the flag to hoist; AN-2s waiting out of sight
@@ -71,6 +73,7 @@ static func fix(v) -> Dictionary:
 	for k: String in q:
 		var x = (v as Dictionary).get(k, 0); if (x is float and is_finite(x)) or x is int: q[k] = clampi(int(x), 0, 999999)
 	return q if int(q.at) > 0 and int(q.at) < GOALS.size() else blank()
+func line() -> String: return "목표 %d / %d · 처치 %d" % [at + 1, GOALS.size(), game.kills]      # (the pause sheet's)
 ## what is earned here: nothing in a stage won before (Game.replay), nor on the way to a goal you had already got to
 func pays() -> bool: return game != null and not game.replay and at >= paid_from
 ## the run lost, or left: the time and the coins it took count on with the goal it had got to (Game.forfeit; asked twice, it says the same)
@@ -89,20 +92,21 @@ func lends() -> bool: return Assault.lends_to(game.bonus_guns)
 
 ## a run begun, from the goal `from`: whoever belongs to what is already done is not there
 func begin(g) -> void:
-	game = g; player = g.player; en = g.enemies; guns = g.guns; hard = Store.mode() == "hard"; R.seed = 2402; on = true; ended = false; t = 0.0; phase = 0; chief = null; told = {}; planes.clear(); folds.clear(); drops = 0; held = 0.0; flag_up = 0.0; out_t = -1.0; jet_t = -1.0
+	game = g; player = g.player; en = g.enemies; guns = g.guns; hard = Store.mode() == "hard"; R.seed = 2402; on = true; ended = false; t = 0.0; phase = 0; chief = null; told = {}; planes.clear(); folds.clear(); drops = 0; held = 0.0; flag_up = 0.0; out_t = -1.0; jet_t = -1.0; fell_n = 0; g.loot.shape = {"ammo": pouch}
 	var A: Dictionary = Store.save.asl; first = clampi(from, 0, GOALS.size() - 1); paid_from = int(A.at); var goes := first > 0 and first == int(A.at); base_t = float(A.time) if goes else 0.0; base_c = int(A.coins) if goes else 0; banked = 0
 	if first > 0 and not goes: Store.god_run = true      # (a start picked in developer mode: no record of it, and nothing kept)
 	sk = Skirmish.new(en, player, g.proj, fd.world); en.skirmish = sk; sk.game = g; sk.on_fell = _fell; sk.on_land = _landed; squads = {}; charges.clear(); at = first
 	for n: String in SQUADS:
-		var S: Dictionary = SQUADS[n]; if int(S.goal) < at: continue
-		var s := sk.squad(n, S.at[0], S.at[1], S.at[2]); squads[n] = s; s.stay = S.get("stay", false)
-		if S.get("siege", false): s.mode = "siege"; s.siege = Vector3(-66, 2.2, 115.6)
-		for q: Array in S.men: _put(s, q)
-	for n: String in squads: var nx: String = SQUADS[n].get("next", ""); if squads.has(nx): squads[n].next = squads[nx]
+		var S: Dictionary = SQUADS[n]; if int(S.goal) >= at and not (S.get("comes", false) and int(S.goal) > at): _squad(n)
 	ring0 = maxi(1, left(["ring_l", "ring_r", "inside"])); mates = Mates.new(); mates.setup(self)
 	if at > 0: mates.join(Vector3(STARTS[at][0], 0, STARTS[at][1]))
 	else: mates.wait()
 	var S0: Array = STARTS[at]; player.reset(S0[0], S0[1], S0[2]); player.pos.y = Phys.ground_at(S0[0], fd.land.y(S0[0], S0[1]) + 0.5, S0[1], Player.R); player.invuln = 2.0; _goal(at)
+func _squad(n: String) -> void:
+	var S: Dictionary = SQUADS[n]; var s := sk.squad(n, S.at[0], S.at[1], S.at[2]); squads[n] = s; s.stay = S.get("stay", false)
+	if S.get("siege", false): s.mode = "siege"; s.siege = Vector3(-66, 2.2, 115.6)
+	for q: Array in S.men: _put(s, q)
+	for k: String in squads: var nx: String = SQUADS[k].get("next", ""); if squads.has(nx): squads[k].next = squads[nx]
 func _put(s: Skirmish.Squad, q: Array) -> void:
 	var o := {"yaw": deg_to_rad(180.0 - float(q[3]))}; var p := Vector2(q[1], q[2]); var what: String = q[5] if q.size() > 5 else ""
 	if what == "perch": o.y = 23.32
@@ -116,6 +120,7 @@ func _put(s: Skirmish.Squad, q: Array) -> void:
 		"chief": chief = m
 func clear() -> void:
 	on = false; if mates != null: mates.clear(); mates = null
+	if game != null and game.loot != null: game.loot.shape = {}
 	for q: Dictionary in planes: _put_by(q.rig)
 	planes.clear(); folds.clear(); squads.clear(); charges.clear(); chief = null; sk = null; jet_t = -1.0; if chute != null and is_instance_valid(chute.mi): chute.begin(); chute.end()
 	for m in packs + lamps + jets + [flag]: if is_instance_valid(m): m.visible = false
@@ -126,6 +131,8 @@ func now() -> Dictionary: return GOALS[at]
 func _say(a: Array) -> void: if game != null and game.banner.is_valid(): game.banner.callv(a)
 func _goal(k: int) -> void:
 	at = k; t = 0.0; warned = 99.0; lull = 0; away = false; use = ""; what = ""; work = false; full.clear(); for i in AMMO.size(): full.push_back(true)
+	for n: String in SQUADS: if int(SQUADS[n].goal) == k and not squads.has(n): _squad(n)      # (by the road to the goal before: they come only now, while you are at that one)
+	for n: String in squads: squads[n].deaf = int(SQUADS[n].goal) > k      # (whoever belongs to a later goal keeps to his post through this one)
 	match str(GOALS[k].k):
 		"store":
 			clock = BLAST[1 if hard else 0]; charges.clear()
@@ -133,8 +140,9 @@ func _goal(k: int) -> void:
 		"tower": if chief != null: chief.e.angry = false
 ## what is to be done now, said across the screen
 func tell_goal() -> void: _say(["목표 %d · %s" % [at + 1, GOALS[at].name], GOALS[at].do, 4.0])
-## the fight begins (Main._go_play)
+## the fight begins (Main._go_play): the same one whether its opening film was seen, cut short or skipped (what that did with them undone)
 func opened() -> void:
+	if film: film = false; game.proj.clear(); en.clear(); clear(); begin(game)
 	tell_goal(); if lends() and guns.slots.has("rifle"): game.say_feed("공군 소총을 빌려 씁니다")
 func _done() -> void:
 	var k := at; var pay := 0; var A: Dictionary = Store.save.asl
@@ -149,7 +157,7 @@ func _done() -> void:
 func update(dt: float) -> void:
 	if not on: return
 	t += dt; hard = Store.mode() == "hard"; sk.tick(dt); mates.update(dt); _planes(dt); _canopies(dt); _jets(dt); _packs(dt)
-	if game.ended: return
+	if game.ended or film: return
 	if out_t >= 0.0:
 		out_t += dt; if out_t > 2.0: game.finish()
 	else:
@@ -182,7 +190,15 @@ func left(names: Array) -> int:
 	var n := 0
 	for s: String in names: if squads.has(s): n += squads[s].men.size()
 	return n
-func _fell(m: Skirmish.Man) -> void: if m == chief: chief = null
+## what he leaves: every third of them rounds for you, every fifth a potion (by the count, not by luck: nobody can wait for a better throw)
+func _fell(m: Skirmish.Man) -> void:
+	if m == chief: chief = null; return
+	fell_n += 1; var p := m.e.pos; var what_ := "ammo" if fell_n % 3 == 1 else ("hp" if fell_n % 5 == 3 else "")
+	if what_ != "" and absf(p.y - Covers.foot(Vector2(p.x, p.z), p.y)) < 2.0: game.loot.drop(what_, p.x, p.z, p.y)
+## a pouch walked over: a fifth of what each gun holds in reserve; left where it lies while yours are full
+func take_ammo() -> bool:
+	if not short(): return false
+	guns.supply(0.2); Snd.play("pickup_ammo"); game.say_feed("탄약 주움 · 예비 탄약 +20%"); return true
 
 func _store(dt: float) -> void:
 	if charges.all(func(c: Dictionary) -> bool: return c.done): _done(); return
@@ -316,7 +332,14 @@ func _things() -> void:
 	var g := fd.land.y(120.0, -85.92); var w := fd._mesh(_shield_mesh(), own, "Shield"); MoonShadow.caster(w); w.position = Vector3(120.0, g, -85.92)
 	for q: Array in [[119.05, 1.16, 120.95, 1.86], [119.05, 0.72, 120.95, 0.92], [119.05, 0.92, 119.21, 1.16], [120.79, 0.92, 120.95, 1.16]]: Phys.add_collider(q[0], g + q[1], -85.95, q[2], g + q[3], -85.89, "metal")
 	var F: Array = fd.plan.get("flags", []); flag = fd.raise(POLE + Vector3(0, 1.9, 0), float(F[0][3]) if not F.is_empty() else 2.4); flag.visible = false
+	pouch = [_pouch_mesh(), own]
 	for i in 2: var j := fd._mesh(JetNear.flying(), own, "Ours"); j.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; j.visible = false; jets.push_back(j); spare.push_back(_an2())
+## rounds left behind: a canvas pouch, its flap open, brass showing; lit a little of itself, to be seen in the grass
+static func _pouch_mesh() -> ArrayMesh:
+	var k := ArtKit.new(); k.paint("6d7446", 0.0, 0.9, AirbaseArt.CANVAS, 0, 0.30); k.rbox(Vector3(0.34, 0.22, 0.15), Vector3(0, -0.02, 0), 0.03, 2); k.at(Vector3(0, 0.09, -0.075), Vector3(-0.9, 0, 0)); k.rbox(Vector3(0.34, 0.15, 0.022), Vector3(0, 0.075, 0), 0.01, 1); k.pop()
+	k.paint("2b2d26", 0.0, 0.7, AirbaseArt.PLAIN, 0, 0.1); k.rbox(Vector3(0.05, 0.226, 0.156), Vector3(0, -0.02, 0), 0.004, 1); k.paint("e0b04a", 0.8, 0.35, AirbaseArt.PLAIN, 0, 0.45)
+	for i in 5: k.at(Vector3(-0.12 + i * 0.06, 0.085, 0.02), Vector3.ZERO); k.cyl(0.018, 0.018, 0.06, 10, true, true); k.at(Vector3(0, 0.045, 0), Vector3.ZERO); k.cyl(0.016, 0.004, 0.04, 10, true, true); k.pop(); k.pop()
+	return k.mesh()
 ## a charge, as a player knows one at a glance: two canvas packs strapped together, a small box with a lamp on them
 static func _pack_mesh() -> ArrayMesh:
 	var k := ArtKit.new(); k.paint("4c5138", 0.0, 0.9, AirbaseArt.CANVAS); k.rbox(Vector3(0.62, 0.34, 0.36), Vector3(0, 0.17, 0), 0.035, 2); k.at(Vector3(-0.03, 0.34, 0.01), Vector3(0, 0.13, 0)); k.paint("565a3f", 0.0, 0.9, AirbaseArt.CANVAS); k.rbox(Vector3(0.44, 0.24, 0.30), Vector3(0, 0.12, 0), 0.03, 2); k.pop()

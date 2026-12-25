@@ -670,6 +670,7 @@ func on_crate(c: Dictionary) -> void:
 
 func take_loot(kind: String) -> bool:
 	if kind == "anti": return take_antidote()
+	if kind == "ammo": return world.field != null and world.field.fight.take_ammo()   # (최종장2: what a paratrooper leaves, (다음 버전))
 	if kind == "hp":
 		if lone():   # (6-B on your own: a tenth of the warrior's health)
 			var got := rm.heal(rm.me, roundf(rm.me.max_hp * 0.1)) if rm.me != null else 0.0
