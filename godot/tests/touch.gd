@@ -402,7 +402,7 @@ func _ready() -> void:
 	await _view3_check()   # (1.95.0: 3인칭 and the hero, after them all)
 	await _law_check()   # (1.101.0: the elf's scope)
 	await _forge_check()   # (1.102.0: the dwarf's giant turret)
-	await _skills_check()   # ((다음 버전): the elf's 바람걸음 and the orc's 전쟁의 포효)
+	await _skills_check()   # (1.107.0: the elf's 바람걸음 and the orc's 전쟁의 포효)
 	main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 	_end()
 
@@ -734,7 +734,7 @@ func _forge_check() -> void:
 		names == [false, true] and clash.is_empty() and sizes[0] >= 44.0 and sizes[1] == "근접" and did.slice(0, 2) == [false, "거대 룬 포탑 · 게이지 64%"] and did.slice(2) == [true, 0.0, "망치", 1300.0] and turned, [names, clash, sizes, did, turned])
 	main.picture.scene_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; main.to_menu(); Store.save = keep; Store.persist(); main.apply_settings(); await _frames(2)
 
-## 악마의 날개 and 악마의 속삭임 ((다음 버전), the demon's, C-ㄷ-8, C-ㄷ-10; Wings, Whisper) by a finger: their two buttons, and 내려가기 while you are
+## 악마의 날개 and 악마의 속삭임 (1.107.0, the demon's, C-ㄷ-8, C-ㄷ-10; Wings, Whisper) by a finger: their two buttons, and 내려가기 while you are
 ## in the air, a finger's size and clear of everything, in stage 1 and among stage 5's things to throw; a tap of jump throws you five
 ## metres up, another there ten, 내려가기 held brings you down at once; the wings' button switches them off and on; the whisper's puts
 ## the ball up, and says how long it has yet, or stops time
@@ -765,7 +765,7 @@ func _demon_check() -> void:
 		names == [[true, false, true, "속삭임", true, "날개", true, "내려가기"], [true, false, true, "속삭임", true, "날개", true, "내려가기"]] and clash.is_empty() and did == [true, true, true, true, true, false, false, true, true, true, true, true, true, "악마의 속삭임 · 5초 남음", true, true, true], [names, clash, did, one, two, low])
 	main.picture.scene_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; main.to_menu(); Store.save = keep; Store.settings.wings = set0[0]; Store.settings.whisper = set0[1]; Store.persist(); main.apply_settings(); await _frames(2)
 
-## 바람걸음 or 전쟁의 포효 ((다음 버전), the elf's and the orc's, each in a game of its own; WindWalk, WarCry) by a finger: a button for it
+## 바람걸음 or 전쟁의 포효 (1.107.0, the elf's and the orc's, each in a game of its own; WindWalk, WarCry) by a finger: a button for it
 ## once it is yours, 투명 or 포효, a finger's size and clear of everything, in stage 1 and among stage 5's things to throw; a tap
 ## uses it, the next says how long it has yet or that it is used up; the view still turns under a finger there
 func _skills_check() -> void:

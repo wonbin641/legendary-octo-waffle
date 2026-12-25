@@ -205,7 +205,7 @@ func show_screen(key: String) -> void:
 	if key == "title" or key == "menu": title_login = false   # (the account's screen left without signing in, or signed in: done either way)
 	if key == "menu" and Cloud.left_behind and not old_out_asked and not in_stage and not Cloud.signed_in():   # (1.85.1: asked once a run, on the 메인메뉴)
 		old_out_asked = true; open_dialog.call_deferred("old_out")
-	elif key == "menu" and Law.due() and not law_ui.due_asked and not in_stage: law_ui.due_asked = true; law_ui.open.call_deferred()   # (a save from before with several peoples' rewards: which one it keeps, asked once a run, (다음 버전))
+	elif key == "menu" and Law.due() and not law_ui.due_asked and not in_stage: law_ui.due_asked = true; law_ui.open.call_deferred()   # (a save from before with several peoples' rewards: which one it keeps, asked once a run, 1.107.0)
 	match key:
 		"title": refresh_title()
 		"menu": page_to(sel); refresh_menu(); coin_told()   # (the board on the page with the stage picked)
@@ -1959,7 +1959,7 @@ func _settings_rows(into: VBoxContainer, _full: bool) -> void:
 	if gn != null:
 		var gc := _check("무적", "god"); gc.set_meta("god", true); row.add_child(gc)
 		if gn != "": var gl := lbl(gn, f_body, 12, STEEL, true); gl.set_meta("god_note", true); into.add_child(gl)
-	law_ui.try_row(into)   # (developer mode: a people's reward to try, (다음 버전))
+	law_ui.try_row(into)   # (developer mode: a people's reward to try, 1.107.0)
 	into.add_child(_head("상세 옵션"))
 	var hr := hbox(10); into.add_child(hr); var hl := lbl("체력 숫자", f_body, 14, INK); hl.custom_minimum_size = Vector2(96, 0); hr.add_child(hl)
 	var hi := 0
@@ -1985,7 +1985,7 @@ func _pal_row(into: VBoxContainer) -> void:
 	var how := "" if is_touch else (" · 싸우는 중에 " + (Pad.label(JOY_BUTTON_DPAD_LEFT, pad_ps) + "으로" if pad else "T 키로") + "도 바꿈")
 	into.add_child(lbl("협동: 곁에서 따라오며 나를 노리는 적만 쏩니다(내가 맞힌 적부터) · 자율: 혼자 다니며 눈에 띄는 적을 먼저 쏩니다" + how, f_body, 12, STEEL, true))
 
-## the demon's two ((다음 버전), the owner's, C-ㄷ-8, C-ㄷ-10: "두 방식 각각 토글식으로 만들어봐", "하나더 추가해봐", "끌 수도 있고"): which of its three
+## the demon's two (1.107.0, the owner's, C-ㄷ-8, C-ㄷ-10: "두 방식 각각 토글식으로 만들어봐", "하나더 추가해봐", "끌 수도 있고"): which of its three
 ## ways 악마의 속삭임 has, the one that is on told under them, and the wings out or in; among the settings once they are yours, in the pause menu
 ## of a fight they are there in
 func _demon_rows(into: VBoxContainer) -> void:
@@ -2018,7 +2018,7 @@ func set_hero(kd: String) -> void:
 	Store.settings.hero = kd; Store.persist_settings(); on_settings.call()
 	if hero_pic != null: hero_pic.choose(kd)
 
-const ROW3 := 480.0         # (three to choose from, 악마의 속삭임's ((다음 버전)): on a screen narrower than this, a phone held upright, they stand under its name)
+const ROW3 := 480.0         # (three to choose from, 악마의 속삭임's (1.107.0): on a screen narrower than this, a phone held upright, they stand under its name)
 var rows3: Array = []
 ## a row of two buttons, or three, beside one name: `now` is on. Pressed, that one is
 func _two_row(into: Container, name: String, items: Array, now, cb: Callable) -> Control:
@@ -2069,7 +2069,7 @@ func _layout_hero() -> void:
 	var two: bool = size.y < 520.0 and size.x >= 640.0; hero_cols.vertical = not two; hero_cols.add_theme_constant_override("separation", 18 if two else 10)
 	((screens["hero"] as Control).get_meta("panel") as Control).set_meta("max_w", HERO_W2 if two else HERO_W)
 	hero_pic.custom_minimum_size = Vector2(0, clampf(size.y - 138.0, 150.0, 420.0) if two else clampf(minf(size.y - 296.0 - LawUi.GIFT_ROW * LawUi.gifts().size(), size.x * 1.1), 170.0, 620.0)); hero_pic.size_flags_stretch_ratio = 1.15 if two else 1.0
-	hero_pic.size_flags_vertical = Control.SIZE_SHRINK_BEGIN   # (beside a long column of what stage 6's law left them it keeps its height: stretched along, the two stood below the screen's edge, (다음 버전))
+	hero_pic.size_flags_vertical = Control.SIZE_SHRINK_BEGIN   # (beside a long column of what stage 6's law left them it keeps its height: stretched along, the two stood below the screen's edge, 1.107.0)
 	_size_panel(screens["hero"])
 
 ## 1.74.0 (the skill game-detail-bar's 9d and 10): how much the view shakes, the flashes and the motion toned down, and on a computer

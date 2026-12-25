@@ -36,5 +36,7 @@
 !art/fx/*.import
 # (1.103.0) and stage 3's lion's four
 !art/lion/*.import
-# ((다음 버전)) and stage 4's ship's: its materials go in as one picture of eight layers, its light maps without mipmaps
+# (1.107.0) and stage 4's ship's: its materials go in as one picture of eight layers, its light maps without mipmaps
 !art/ship/*.import
+# (1.107.0) and stage 4's fighting patrol robot's three pictures likewise: with mipmaps
+!art/patrol/*.import

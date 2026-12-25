@@ -154,7 +154,7 @@ static func reach_mul(W: Dictionary, t: float, glass := false) -> float:   # (gl
 func current_spread() -> float:
 	var W := w(); var mv := clampf(player.speed_xz / 6.0, 0.0, 1.4)
 	var s: float = lerpf(W.spread, W.adsSpread, ads) + bloom + W.moveSpread * mv * (1.0 - ads * 0.6)
-	if not player.grounded and not player.glide: s += 0.03   # (let down by the demon's wings you are as steady as on your feet, (다음 버전))
+	if not player.grounded and not player.glide: s += 0.03   # (let down by the demon's wings you are as steady as on your feet, 1.107.0)
 	return s / glass()   # (through the elf's scope: on the screen what it is to the bare eye)
 
 ## the rocket's lock: the enemy it may lock on to (Enemies.lockable) nearest the middle of the screen, within about 10 degrees,
@@ -362,7 +362,7 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 	var lz := cur == "laser"   # 응애's laser pointer rifle (1.54.0): a bolt of green light, and where it strikes it burns (_laser_hit)
 	if lz: _charge_t = W.rate + 0.06
 	if W.get("heat", false): _heat_shot(W, s)
-	if not Snd.quiet: enemies.noise(cam.global_position, 42.0 * float(W.get("noise", 1.0)))   # a suppressor carries less far (and 바람걸음 leaves nothing to hear, (다음 버전))
+	if not Snd.quiet: enemies.noise(cam.global_position, 42.0 * float(W.get("noise", 1.0)))   # a suppressor carries less far (and 바람걸음 leaves nothing to hear, 1.107.0)
 	if toy and W.get("rocket", false):   # stage 5's bottle launcher: the hammer falls, the flint wheel lights the fuse, and the rocket goes off when it has burnt down (_launch)
 		fuse_t = BottleArt.LAUNCH; Snd.mine("toy_shot_rocket"); Snd.mine("toy_flint")
 		if auto_reload and s.mag == 0 and s.reserve > 0: _auto_reload_t = BottleArt.LAUNCH + 0.26; _auto_reload_for = cur
@@ -428,7 +428,7 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 				if not toy and not lz and not hit_snd and (eh.enemy.zb != null or eh.enemy.big != null or Blood.of(eh.enemy)): hit_snd = true; Snd.play("zombie_hit" if eh.enemy.zb != null or eh.enemy.big != null else "beast_hit", 1.0, at, true)   # (stage 2: the wet smack of a bullet into a zombie, once a shot however many pellets land; its own take, 1.84.0. Stage 3's animals theirs, 1.99.0)
 			else:
 				var at := o + d * s_t
-				if s_hit and world.ship != null: at = world.ship.struck(o, d, s_t, s_n, s_box); s_n = Phys.rh_n   # (stage 4, (다음 버전): on the ship as it is drawn, a window's pane, a rib, the slope at a wall's foot)
+				if s_hit and world.ship != null: at = world.ship.struck(o, d, s_t, s_n, s_box); s_n = Phys.rh_n   # (stage 4, 1.107.0: on the ship as it is drawn, a window's pane, a rib, the slope at a wall's foot)
 				if k == 0 and world.wood != null: world.wood.shot_by(o, d, s_t)   # (stage 6-1: a shot that misses sets the lanterns by its way swinging)
 				if k == 0 and world.toy is ToyKitchen: (world.toy as ToyKitchen).water.shot(o, d, s_t)   # (5-1, 1.97.0: a shot into the sink's water)
 				if k == 0 and world.altar != null: world.altar.shot_by(o, d, s_t)   # (6-B: a brazier knocked over, a cap burst, a cactus shattered)
@@ -471,7 +471,7 @@ static func shot_shake(id: String, W: Dictionary, toy: bool) -> float:
 
 ## a shot's kick on the view: it jumps up (part of it to stay) and a little aside. Not in 이지모드 on a computer (calm, 1.70.0):
 ## there the view stays where you hold it and does not shake; the gun still kicks in your hands
-## (nor under 전쟁의 포효, (다음 버전), the owner's "총기 반동없음": then the gun does not kick in your hands either, _jolt)
+## (nor under 전쟁의 포효, 1.107.0, the owner's "총기 반동없음": then the gun does not kick in your hands either, _jolt)
 func _kick(W: Dictionary) -> void:
 	if calm or player.firm: return
 	var rk: float = W.recoil * (1.0 - ads * 0.35) / glass()
@@ -638,7 +638,7 @@ func cycle(step: int) -> void:
 	switch_to(slots[(at + step + n) % n])
 
 func update(dt: float) -> void:
-	var qt := dt * player.haste   # (전쟁의 포효, (다음 버전): what a shot, a blow and a throw take goes by half as fast again; a reload as ever)
+	var qt := dt * player.haste   # (전쟁의 포효, 1.107.0: what a shot, a blow and a throw take goes by half as fast again; a reload as ever)
 	time += dt; since_shot += qt
 	for i in shot_ages.size(): shot_ages[i] += dt
 	while not shot_ages.is_empty() and shot_ages[shot_ages.size() - 1] > 1.0: shot_ages.resize(shot_ages.size() - 1)

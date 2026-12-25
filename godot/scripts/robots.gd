@@ -60,7 +60,7 @@ var near := 1.0   # (how much nearer than it is a drone looks through the sight 
 func boom() -> DroneBoom:
 	if _boom == null or not is_instance_valid(_boom): _boom = DroneBoom.new(); _boom.lights = 1 if en.phone else DroneBoom.LIGHTS; en.add_child(_boom)
 	return _boom
-## what shows round the fighting robots' kicks (PatrolFx, (다음 버전)), made when the first is needed
+## what shows round the fighting robots' kicks (PatrolFx, 1.107.0), made when the first is needed
 var _kicks: PatrolFx = null
 func kicks() -> PatrolFx:
 	if _kicks == null or not is_instance_valid(_kicks): _kicks = PatrolFx.new(); _kicks.level(en.gfx, en.phone); en.add_child(_kicks)
@@ -146,7 +146,7 @@ func build(e: Enemies.Foe, type: String) -> void:
 			_add(e.head, _bx(0.06, 0.06, 0.02), _basic("ff2a2a"), Vector3(0, 0, 0.225))
 			e.muzzle = Vector3(0, -0.105, 0.3); e.eye_h = 0.0; e.fly = true; e.bar_y = -0.45
 			e.parts = [_part(Vector3(0, 0, 0.04), 0.21), _part(Vector3(0, 0, 0.21), 0.075, true)]
-		"patrol":   # a robot built like a man that boxes and kicks ((다음 버전), the owner's pictures and film): its body, how it stands, strikes and falls are PatrolArt's
+		"patrol":   # a robot built like a man that boxes and kicks (1.107.0, the owner's pictures and film): its body, how it stands, strikes and falls are PatrolArt's
 			e.eye_h = 1.82; e.no_far = true; e.parts = PatrolArt.parts(); e.k.merge({"mode": "", "t": 0.0, "n": 0, "rest": 0.0, "fly": 0.0, "v": 0.0, "look_t": 0.0, "went": Vector3.ZERO}); e.art = PatrolArt.make(e, e.g, self); e.art.phone = en.phone
 		"droneA":   # a quadcopter with two propellers on each arm (1.100.0, the owner's pictures and film): its body, how it leans, its blades and how it
 			# comes down are DroneArt's; the four pivots the old propellers hung on are kept, empty, and turned as ever
@@ -223,7 +223,7 @@ func _cctv(e: Enemies.Foe, dt: float, dist: float, face_yaw: float) -> void:
 		if e.alert: e.react = maxf(e.react, 0.4)
 
 # ---------------- 격투 순찰 로봇: walks its beat; seen, it runs you down and fights ----------------
-## ((다음 버전), the owner's: "영상 마지막의 날라차기는 이 로봇이 주인공과 멀리 떨어져있으면 달려와서 하는 공격이고 다른 동작은 복싱의
+## (1.107.0, the owner's: "영상 마지막의 날라차기는 이 로봇이 주인공과 멀리 떨어져있으면 달려와서 하는 공격이고 다른 동작은 복싱의
 ## 원투원 에다가 앞차기 옆차기인데 이게 하나의 연계기이다. 가까이 있으면 쓰는 스킬로 … 데미지는 약하지만 발차기의 데미지는 세고
 ## 옆차기가 가장 데미지가 세다. 날라차기는 주인공이 약간 뒤로 밀려나지만 데미지는 중간수준이다.") Far from you: a run-up and a flying
 ## kick, which throws you back a little. Near you: one string of blows, one-two-one, a front kick, a side kick. Its poses in time

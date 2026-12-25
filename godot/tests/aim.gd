@@ -159,12 +159,12 @@ func _ready() -> void:
 	await _drone_check()   # (1.100.0: stage 4's 드론 A drawn, after them all)
 	await _law_check()   # (1.101.0: the elf's scope, after them all)
 	await _forge_check()   # (1.102.0: the dwarf's giant turret and hammer, drawn)
-	await _cloak_check()   # ((다음 버전): 바람걸음 drawn on you)
-	await _ball_check()   # ((다음 버전): the ball of 악마의 속삭임's way 1)
-	await _ult_check()   # ((다음 버전): stage 6's ultimates, and how far they reach)
+	await _cloak_check()   # (1.107.0: 바람걸음 drawn on you)
+	await _ball_check()   # (1.107.0: the ball of 악마의 속삭임's way 1)
+	await _ult_check()   # (1.107.0: stage 6's ultimates, and how far they reach)
 	await _queen_check()   # (1.102.0: stage 4-2's queen bee drawn, after them all)
 	await _tame_check()   # (1.104.0: the green line round the animals you have tamed, drawn, after them all)
-	await _ship_check()   # ((다음 버전): stage 4's ship drawn, after them all)
+	await _ship_check()   # (1.107.0: stage 4's ship drawn, after them all)
 	main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 	_end()
 
@@ -1198,7 +1198,7 @@ func _apart(a: Image, b: Image, part: Rect2) -> float:
 			n += 1; var p := a.get_pixel(x, y); var q := b.get_pixel(x, y)
 			if absf(p.r - q.r) + absf(p.g - q.g) + absf(p.b - q.b) > 0.08: hit += 1
 	return snappedf(float(hit) / maxf(1.0, n), 0.0001)
-## the same of what was not so in another picture of the place ((다음 버전): stage 4's walls are gold, as bright and warm as a fire before them)
+## the same of what was not so in another picture of the place (1.107.0: stage 4's walls are gold, as bright and warm as a fire before them)
 func _share_new(a: Image, b: Image, part: Rect2, is_it: Callable) -> float:
 	var W := a.get_width(); var H := a.get_height(); var n := 0; var hit := 0
 	for y in range(int(part.position.y * H), int(part.end.y * H), 2):
@@ -1394,7 +1394,7 @@ func _tame_check() -> void:
 		float(both[0]) > 0.93 and float(both[1]) > float(both[2]) * 1.4 and int(both[3]) == 2 and float(behind[0]) == 0.0 and float(behind[1]) > 0.02 and float(behind[2]) > 0.0002 and far > 0.03 and ride == [0.0, 0, true], [both, behind, far, ride])
 	who.giraffe.ridden = false; main.set_process(true); main.view.visible = true; main.ui.visible = true; main.hud.visible = hud_; main.to_menu(); await _frames(2)
 
-## (다음 버전) stage 4's ship as it is drawn, in the whole game, by the renderer it is run with (the owner's, with a corridor of their own: "전체적으로 우주선 내부를 이런 테마로 바꿔.
+## 1.107.0 stage 4's ship as it is drawn, in the whole game, by the renderer it is run with (the owner's, with a corridor of their own: "전체적으로 우주선 내부를 이런 테마로 바꿔.
 ## 스테이지4,4-1,4-2도"): in every part of it gold between dark ribs in warm light, nothing blown out and nothing left black; stars beyond its windows and a blue world beyond the control
 ## room's; a shot's flash on its walls, though their own light is a picture of it; at 낮음 the same room, plainer; and the gravity device wrecked, the hall dim and red
 func _ship_check() -> void:
@@ -1445,14 +1445,14 @@ func _ship_check() -> void:
 	sh.update(0.0, TAU * 0.75 / 5.5); var gone: Image = await look.call(Vector3(71.5, 1.62, -102.5), Vector3(66.5, 4.0, -150.0)); out.wrecked = tell.call(gone); sh.update(0.0, TAU * 0.25 / 5.5); var red: Image = await look.call(Vector3(71.5, 1.62, -102.5), Vector3(66.5, 4.0, -150.0)); out.alarm = tell.call(red); var beat := _mean(red, gone, all).snappedf(0.001)
 	var ok := true
 	for k: String in ["corridor", "turn", "low", "control", "passage", "hall"]: var q: Array = out[k]; ok = ok and q[0] > 0.10 and q[0] < 0.45 and q[1] > 0.18 and q[2] < 0.70 and q[3] < 0.07 and q[4] > 1.4
-	check("stage 4's ship ((다음 버전)) as it is drawn (%s): the corridor and its turn, the control room, the passage and the main hall in gold and brown, warm, neither black nor burnt out; the airlock's door, looked back at, gold with its red name; stars in the corner's window, a blue world beyond the control room's" % RenderingServer.get_current_rendering_method(),
+	check("stage 4's ship (1.107.0) as it is drawn (%s): the corridor and its turn, the control room, the passage and the main hall in gold and brown, warm, neither black nor burnt out; the airlock's door, looked back at, gold with its red name; stars in the corner's window, a blue world beyond the control room's" % RenderingServer.get_current_rendering_method(),
 		ok and lock[0] > 0.015 and lock[1] > 0.25 and lock[2] < 0.6 and sky > 0.6 and stars > 12 and world_ > 0.03, [out, lock, sky, stars, world_])
 	check("...a flash by its wall lights it up; at 낮음 the same corridor, as bright and as warm; the gravity device wrecked, the hall is dimmer, and goes red with each turn of the warning lights; what is said under the crosshair is amber on a dark plate, not on the gold",
 		read[0] > 0.5 and read[1] > 0.55 and read[2] > 0.06 and flash.x > 0.05 and absf(part.x) < 0.04 and absf(part.y) < 0.04 and absf(part.z) < 0.04 and out.wrecked[0] < out.hall[0] * 0.9 and beat.x > 0.025 and beat.x > beat.y * 2.0 and beat.x > beat.z * 2.0, [read, flash, part, out.hall, out.wrecked, out.alarm, beat])
-	check("4-3 ((다음 버전), the owner's \"비행접시 흰 몸통도 번지지 않게 고쳐\"): the saucer's white hull keeps its shape in the hall's lamplight, light and shade on it, only its highlight burnt out, and is white, not grey", hull.all(func(q: Array) -> bool: return q[0] > 1500 and q[1] > 0.78 and q[1] < 0.88 and q[2] < 0.12), hull)
+	check("4-3 (1.107.0, the owner's \"비행접시 흰 몸통도 번지지 않게 고쳐\"): the saucer's white hull keeps its shape in the hall's lamplight, light and shade on it, only its highlight burnt out, and is white, not grey", hull.all(func(q: Array) -> bool: return q[0] > 1500 and q[1] > 0.78 and q[1] < 0.88 and q[2] < 0.12), hull)
 	main.command("gfx " + gfx); main.apply_settings(); main.hud.visible = hud_; main.set_process(true); main.view.visible = true; main.ui.visible = true; main.to_menu(); await _frames(2)
 
-## (다음 버전) stage 4's 격투 순찰 로봇 as it is drawn, in the whole game, by the renderer it is run with (the owner's: "사진을 최고화질로 3D모델로 만들고 동영상처럼
+## 1.107.0 stage 4's 격투 순찰 로봇 as it is drawn, in the whole game, by the renderer it is run with (the owner's: "사진을 최고화질로 3D모델로 만들고 동영상처럼
 ## 이펙트가 나게 해"): itself before you in 4-1's corridor, white shells over dark joints and two blue lights for eyes, nothing of it burnt out; a bullet's mark on it; the gold its kicking foot
 ## draws, the burst of its front and its side kick and of its flying one with their light on the floor, the dust it stamps up; at 낮음 the same robot in the same place; shot down it lies there
 ## with its eyes out, and five seconds on nothing of it is left
@@ -1510,7 +1510,7 @@ func _patrol_check() -> void:
 	for until: float in [2.4, 5.2]:
 		while t2 < until: t2 += DT; en.update_dying(DT); en.robots.tick(DT); main.fx.update(DT)
 		var p: Image = await pic.call(); down.push_back(tell.call(p, bare)); if until < 5.0: down.push_back(_share(p, all, blue)); down.push_back(_apart(p, bare, Rect2(0.0, 0.0, 1.0, 0.42)))
-	check("stage 4's fighting patrol robot ((다음 버전)) as it is drawn (%s): it stands before you with its fists up, white shells over dark joints, its two eyes alight blue, nothing of it burnt out; a bullet leaves a dark mark on its chest; at 낮음 the same robot from the same place, as big and as bright" % RenderingServer.get_current_rendering_method(),
+	check("stage 4's fighting patrol robot (1.107.0) as it is drawn (%s): it stands before you with its fists up, white shells over dark joints, its two eyes alight blue, nothing of it burnt out; a bullet leaves a dark mark on its chest; at 낮음 the same robot from the same place, as big and as bright" % RenderingServer.get_current_rendering_method(),
 		look[0] > 9000 and look[1] > 0.12 and look[2] > 0.15 and look[3] < 0.015 and eye > 0.004 and mark.x < -0.04 and mark.y < -0.04 and absf(float(plain[0]) / float(look[0]) - 1.0) < 0.12 and (plain[4] - look[4] as Vector3).length() < 0.08 and plain[3] < 0.015 and plain_eye > 0.003, [look, eye, mark, plain, plain_eye])
 	check("...the strands pale gold going over into smoke, as on the film: before the ship's orange walls they bring as much blue as green, or near it, and so stay pale, not a loud yellow", L.pale[0] > 300 and L.pale[1] > 0.9, L.pale)
 	check("...its kicks as in the owner's film: gold strands after its foot, a burst of sparks at the top of the front kick, a bigger one with a flash on the floor for the side kick and the flying one, dust as its foot stamps down; all gone two seconds after; shot down it lies on the floor, its eyes out, and five seconds on nothing of it is left",
@@ -1595,7 +1595,7 @@ func _forge_check() -> void:
 	check("거대 룬 포탑 as it is drawn (X, the gauge full): from twelve metres off it stands in the picture from the ground to three people's height (5.4 m), solid, blue on it; V before it is the rune hammer, in the right half of your view with the gun gone from it, and it gives the turret 300 of its health; then the gun is back",
 		B != null and B.k == 1.0 and absf(tall - 5.4) < 0.45 and seen[0] > 0.9 and seen[1] > 0.02 and seen[1] > float(seen[2]) * 3.0 and ham.slice(0, 4) == [true, true, true, false] and ham[4] > 0.03 and ham[4] > float(ham[5]) * 3.0 and ham.slice(6) == [1300.0, false, true], [snappedf(tall, 0.01), seen, ham])
 	_draws(true); main.to_menu(); Store.save = keep; Store.persist(); main.command("gfx " + gfx); main.apply_settings(); await _frames(2)
-## 바람걸음 ((다음 버전), WindWalk; the owner's, C-ㄷ-6: "투명") as this renderer draws it on you (Cloak): before a board of red and
+## 바람걸음 (1.107.0, WindWalk; the owner's, C-ㄷ-6: "투명") as this renderer draws it on you (Cloak): before a board of red and
 ## white squares the pistol in your hands, and in 3인칭 the 주인공, cover what is behind them; the skill on, the squares show through
 ## them, and enough of them is left to see that they are there; the skill over, they cover it as they did
 func _cloak_check() -> void:
@@ -1625,7 +1625,7 @@ func _cloak_check() -> void:
 		seen.values().all(func(q): return q[3] > 900 and q[1] < q[0] * 0.55 and q[1] > q[0] * 0.03 and absf(q[2] / q[0] - 1.0) < 0.15), seen)
 	board.queue_free(); main.v3.choose(third, "man"); _draws(true); main.to_menu(); Store.save = keep; Store.persist(); main.command("gfx " + gfx); main.apply_settings(); await _frames(2)
 
-## 악마의 속삭임's ball and 악마의 날개 ((다음 버전), the demon's, C-ㄷ-8, C-ㄷ-10; WhisperArt, WingArt) as this renderer draws them. Let down
+## 악마의 속삭임's ball and 악마의 날개 (1.107.0, the demon's, C-ㄷ-8, C-ㄷ-10; WhisperArt, WingArt) as this renderer draws them. Let down
 ## slowly by the wings, their ends are seen at both edges of the picture and nowhere near where you aim, not at all while you do; from
 ## behind they stand to both sides of him and leave the place round the crosshair clear. The ball up, there is from within a violet veil at
 ## the edges and next to nothing in the middle, and from behind it is about him, he seen in it; it over, nothing of it is left. With time
@@ -1680,7 +1680,7 @@ func _ball_check() -> void:
 		and S_[0] and S_[1] >= 12 and S_[2] == S_[1] and S_[3] > 0.004 and S_[4] > 0.0 and S_[5] > 0.001 and not S_[6] and S_[7] == 0.0 and S_[8] < 0.001, seen)
 	main.v3.choose(third, "man"); _draws(true); main.to_menu(); Store.save = keep; Store.settings.wings = set0[0]; Store.settings.whisper = set0[1]; Store.persist(); main.command("gfx " + gfx); main.apply_settings(); await _frames(2)
 
-## stage 6's ultimates ((다음 버전), UltArt; the owner's, C-ㄷ-14: "이펙트가 불분명하고 범위도 잘 모르겠어. 좀 눈에 띄게 해봐") as this renderer
+## stage 6's ultimates (1.107.0, UltArt; the owner's, C-ㄷ-14: "이펙트가 불분명하고 범위도 잘 모르겠어. 좀 눈에 띄게 해봐") as this renderer
 ## draws them. Looked at from straight above, the last of the line's own light, whichever way from the middle, is where the ultimate
 ## ends by the rules (RealmKit.inside: run.gd's _law_ults), over whatever lies there; in your people's colour, or the danger red. And
 ## from where you stand, in it and twenty metres off, there is no missing it: the arrows, the flames, the blade's wave as well
@@ -1813,9 +1813,10 @@ func _finest_check() -> void:
 	laid.free(); var seen := snappedf(float(grass) / all, 0.01)
 	check("최고 (1.106.0): the grass of 3-1 is there at your feet, and hides neither a warning's ring nor a small thing lying in it", on and seen > 0.35 and pb > 300 and pa > pb * 0.97, [on, seen, pa, pb])
 	# ---- a red block on stage 3's floor: seen in the floor before it, and not a level lower
+	# (and on the ship's since 1.107.0: its plates mirror a picture of the bare room made beforehand, and at 최고 who stands there too; dull ones, and the carpet between them not at all)
 	var red := []; Engine.time_scale = 1.0; main.hold = false
-	for level: String in ["high", "great"]:
-		main.command("gfx " + level); await still.call(3, "0 1.62 0 0 -0.35"); var e: Vector3 = main.cam.global_position; var d: Vector3 = -main.cam.global_basis.z; var far := 4.5; Phys.raycast_static(e, Vector3(d.x, 0, d.z).normalized(), 8.0); far = minf(far, Phys.rh_t - 0.6)
+	for on_it: Array in [["high", 3, "0 1.62 0 0 -0.35"], ["great", 3, "0 1.62 0 0 -0.35"], ["high", 4, "-43.4 1.62 13.4 0 -0.35"], ["great", 4, "-43.4 1.62 13.4 0 -0.35"]]:
+		main.command("gfx " + on_it[0]); await still.call(on_it[1], on_it[2]); var e: Vector3 = main.cam.global_position; var d: Vector3 = -main.cam.global_basis.z; var far := 4.5; Phys.raycast_static(e, Vector3(d.x, 0, d.z).normalized(), 8.0); far = minf(far, Phys.rh_t - 0.6)
 		var at := e + Vector3(d.x, 0, d.z).normalized() * far; var box := MeshInstance3D.new(); box.mesh = Gfx.box(Vector3(0.8, 1.2, 0.3)); box.material_override = Gfx.unlit(Color(1, 0, 0), true); box.position = Vector3(at.x, 0.62, at.z); w.group.add_child(box)
 		var img: Image = await shot.call(); var foot: Vector2 = main.cam.unproject_position(Vector3(at.x, 0.0, at.z)) * float(W) / float(main.cam.get_viewport().get_visible_rect().size.x)
 		var ruddy := func(x0: int, x1: int) -> float:   # how much redder than green the floor is, just before the block or to the side of it (of 255)
@@ -1825,6 +1826,7 @@ func _finest_check() -> void:
 			return t / n * 255.0
 		var fx := int(foot.x); var wide := int(H * 0.04); red.push_back([snappedf(ruddy.call(fx - wide, fx + wide) - ruddy.call(fx - wide * 8, fx - wide * 5), 0.1), w.env.ssr_enabled]); box.free(); Engine.time_scale = 1.0; main.hold = false
 	check("...stage 3's floor shows a red block standing on it, upside down, and does not a level lower", red[0][0] > 6.0 and red[0][1] and absf(red[1][0]) < 2.0 and not red[1][1], red)
+	check("...and the ship's plates show it too, dull as they are (1.107.0)", red[2][0] - red[3][0] > 2.0 and red[2][1] and not red[3][1], red.slice(2))
 	# ---- the docks' lamps: with their shadows some of what they light is darker, none of it lighter. (they had none at first: the
 	# engine finds a lamp no place in a shadow map whose quarters are left whole, and does not say so)
 	main.command("gfx high"); await still.call(1, "18 2.2 -4 -1.047 -0.21"); var with_them: Image = await shot.call(); for l: OmniLight3D in w.lights: l.shadow_enabled = false

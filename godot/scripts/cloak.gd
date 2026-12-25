@@ -1,6 +1,6 @@
 class_name Cloak
 extends RefCounted
-## 바람걸음's look on yourself ((다음 버전), WindWalk): while nobody of theirs can see you, what you hold, and from behind the whole of
+## 바람걸음's look on yourself (1.107.0, WindWalk): while nobody of theirs can see you, what you hold, and from behind the whole of
 ## the 주인공 (Hero.wrap), is no more than glass of the elves' wind with its edges lit. It comes over you in a flush of light
 ## and leaves you in one. Each solid mesh has its own material laid over by this one (material_override) and given back at the
 ## end; what is see-through or shines of itself (a lens, a laser, a sight's dot, the muzzle's flash) stays as it is, so you aim

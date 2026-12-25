@@ -109,7 +109,7 @@ func load_save() -> void:
 ## 응애's mind at your side, "coop" (협동) or "free" (자율) (MitePal). shopCur (1.86.0): the coin shop's money, "KRW" (won: a card,
 ## an easy payment) or "USD" (dollars: PayPal), "" till chosen (then won on a Korean device, dollars elsewhere: Ui.shop_cur).
 ## view3 (1.95.0, the owner's): 3인칭, the fight seen from behind you (View3), off to begin with; hero: whose body that is, the
-## "man"'s or the "woman"'s (HeroArt.KINDS). tryRace ((다음 버전)): developer mode's, the people whose reward is tried (Law.tried);
+## "man"'s or the "woman"'s (HeroArt.KINDS). tryRace (1.107.0): developer mode's, the people whose reward is tried (Law.tried);
 ## wings: whether 악마의 날개 are switched on (Wings), whisper: which of 악마의 속삭임's three ways it goes, "ball", "all" or "stop" (Whisper)
 static func settings0(touch: bool) -> Dictionary:
 	return {"sens": 1.0, "vol": 0.7, "music": 0.7, "autoFire": touch, "easyAuto": true, "easyCorpse": true, "gfx": "auto", "fps": false, "dev": false, "god": false, "cross": "cross", "crossColor": "ece6d8", "adsColor": "ff4b3a", "mailTo": "", "hpNum": "all",

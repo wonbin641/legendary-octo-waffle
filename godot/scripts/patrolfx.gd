@@ -1,6 +1,6 @@
 class_name PatrolFx
 extends Node3D
-## What shows round stage 4's 격투 순찰 로봇 as it fights ((다음 버전), the owner's: "동영상처럼 이펙트가 나게 해"), measured on the owner's
+## What shows round stage 4's 격투 순찰 로봇 as it fights (1.107.0, the owner's: "동영상처럼 이펙트가 나게 해"), measured on the owner's
 ## film: the golden strands a kicking foot draws after it, going over into smoke; the sparks it throws off at the top of the front
 ## kick; the star of sparks, the flash and the glassy ring, square to the leg, where a kick lands, with long white needles and a
 ## second ring for the flying one; the dust its feet beat up, the thin jagged ring that runs out over the floor and the dust behind

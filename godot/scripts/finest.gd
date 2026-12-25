@@ -65,7 +65,7 @@ const SEEM := [0.3, 0.5]        # (Gfx.seem, seem_far: how near far things look 
 
 ## the finest on or off as the setting says, on all there is of the stage: after a level is set and after a stage is built
 static func dress(w: World) -> void:
-	on = wanted(w); _shine()
+	on = wanted(w); _shine(); ShipArt.mirrors(on)
 	if on: Gfx.seem = SEEM[0]; Gfx.seem_far = SEEM[1]
 	if not Gfx.fplus: return
 	var e := w.env

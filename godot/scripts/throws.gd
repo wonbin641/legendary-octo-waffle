@@ -100,7 +100,7 @@ func start(k: String) -> void:
 func u() -> float: return t / float(ThrowArt.T[kind]) if kind != "" else 1.0
 
 func update(dt: float) -> void:
-	clock += dt; var qt := dt * (player.haste if player != null else 1.0)   # (전쟁의 포효, (다음 버전): your arm is quicker, what it throws is not)
+	clock += dt; var qt := dt * (player.haste if player != null else 1.0)   # (전쟁의 포효, 1.107.0: your arm is quicker, what it throws is not)
 	for k in KINDS:   # one more comes every so often while you have fewer
 		if int(left[k]) >= int(MAX[k]): refill[k] = 0.0; continue
 		refill[k] = float(refill[k]) + dt

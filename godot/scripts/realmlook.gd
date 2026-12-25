@@ -30,7 +30,7 @@ var shield_nodes: Array = []
 var _mats := {}
 var _meshes := {}
 var _ghosts: Array = []    # what is left a moment where someone fell: {n, t}
-# the ultimates ((다음 버전), C-ㄷ-14: UltArt)
+# the ultimates (1.107.0, C-ㄷ-14: UltArt)
 var _leaving: Array = []   # those that are over, fading away
 var _rages := {}           # an orc in his rage (his id) -> [the line about him or null, his flames or null]
 var _aim: UltArt.Area = null    # where your rain of stars would come down

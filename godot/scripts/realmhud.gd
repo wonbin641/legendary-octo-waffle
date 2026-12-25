@@ -504,7 +504,7 @@ func _prompt(ci, _s: Vector2, c: Vector2, touch: bool, rm: Realm, f: Realm.Fight
 	ci.draw_rect(Rect2(c.x - wide / 2.0 - 8.0, y - 3.0, wide + 16.0, 17.0 * lines.size() + 5.0), Color(0.03, 0.04, 0.08, 0.62))   # (to be read over white marble too)
 	for line: String in lines: h._t(ci, h.m.f_mono, line, c.x, y, 12, Hud.SODIUM if f.alive else Hud.INK, "center"); y += 17.0
 
-## how far your ultimate reaches, in words ((다음 버전), C-ㄷ-14, the owner's: "범위도 잘 모르겠어"; on the ground: UltArt)
+## how far your ultimate reaches, in words (1.107.0, C-ㄷ-14, the owner's: "범위도 잘 모르겠어"; on the ground: UltArt)
 static func far(rm: Realm, f: Realm.Fighter) -> int: return roundi(rm.kit.wave_reach(f) if f.race == "orc" else float(Races.ULT[f.race].r))
 static func reach(rm: Realm, f: Realm.Fighter) -> String:
 	return ({"elf": "점선 안 반지름 %d m", "dwarf": "방벽 %d m", "orc": "검기 %d m", "demon": "내 둘레 %d m"}[f.race] % far(rm, f)) + (" · 사격 %d m" % roundi(float(Races.ULT.dwarf.reach)) if f.race == "dwarf" else "")

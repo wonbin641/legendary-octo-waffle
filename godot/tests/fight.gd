@@ -76,7 +76,7 @@ func _harness(name: String, ok: bool, info = "") -> void:
 # the pieces, each played in a game of its own: a fight in each stage (9: stage 5, the toy room, in its first mode; 10:
 # stage 6-1, the elves' Silverwood, on your own as the elf (단독 모드, stage 6's law, 1.101.0; the swap mode till then), 16: 6-B so; 17: 5-1, the kitchen, 1.87.0; 19: 5-2, the bathroom, 1.89.0; 20: 5-3, the living room, 1.90.0), 6-1's two team battles, 6-B's three on the caldera (its summon battle
 # twice), 6-2 twice, 6-A's raid and its keys, 6-1's battle keys, the keys on your own there (6-1's swap keys until stage 6's law), the toy flamethrower, the toy slingshot's
-# shot, the ruler's swing, falling, the coins' continue screen, stage 6's law from its oath to the elf's scope, what the dwarf's run leaves, the film 5-2 begins with (1.102.0), the elf's and the orc's skills, and the demon's wings and whisper ((다음 버전))
+# shot, the ruler's swing, falling, the coins' continue screen, stage 6's law from its oath to the elf's scope, what the dwarf's run leaves, the film 5-2 begins with (1.102.0), the elf's and the orc's skills, and the demon's wings and whisper (1.107.0)
 const PIECES := ["fight 1", "fight 6", "fight 5", "fight 2", "fight 21", "fight 22", "fight 3", "fight 7", "fight 8", "fight 4", "fight 14", "fight 9", "fight 10", "fight 16", "fight 17", "fight 19", "fight 20",
 	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "cplain elf 700 end", "cplain dwarf 260 part", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "lonekeys", "third 1", "third 2", "third 4", "third 9", "view3 camera", "view3 hands", "view3 keys", "view3 places", "flame", "sling", "ruler", "death", "coin", "sink", "law", "forge", "giant", "skills", "demon"]
 const FINAL_PIECES := ["flame", "sling", "keys", "cplain elf 700 end", "cplain dwarf 260 part", "raid elf 700"]   # those with a final check in them (final_check): all that the final test plays
@@ -88,7 +88,7 @@ const FINAL_PIECES := ["flame", "sling", "keys", "cplain elf 700 end", "cplain d
 # flies on through whoever it pierces within the same step (the code review's C-8), and the siege's fights go otherwise:
 # over twenty seeds (1000-1019) its stormers blow a ward on 9, as 1.76.0's did on 8, but the seed it had come short this
 # time, so it takes the next again (1001; the check is as it was)
-# (다음 버전): in 3인칭 the hero's left hand leaves the gun for a frame or two (up to 10 cm) as the bot turns about from one side to
+# 1.107.0: in 3인칭 the hero's left hand leaves the gun for a frame or two (up to 10 cm) as the bot turns about from one side to
 # the other: in the game since 1.95.0 and in the bug notes, not mended. Over seventeen seeds of 4-1 it did so on 12 in 1.103.0 and
 # on 10 with the ship's new insides (its turrets hang 1.4 m further from the walls, so it is another fight), and on 13 with its
 # fighting patrol (another again). "third 4" takes a seed without it (8; the check is as it was)
@@ -1068,7 +1068,7 @@ func _law_run() -> void:
 			var asked: String = ui.cur
 			for b in L.names.find_children("*", "Button", true, false):
 				if str(b.get_meta("oath", "")) == "elf": (b as Button).pressed.emit()
-			L.go.pressed.emit(); var once: Array = [ui.cur, Law.race()]; ui.dlg_ok.pressed.emit(); way.push_back([asked, once, Law.race()])   # (asked first: it is for the whole game, (다음 버전))
+			L.go.pressed.emit(); var once: Array = [ui.cur, Law.race()]; ui.dlg_ok.pressed.emit(); way.push_back([asked, once, Law.race()])   # (asked first: it is for the whole game, 1.107.0)
 		if main.state == "cutscene": main.cut.skip()
 		for i in 30: main.tick(DT)
 		var rm = main.game.rm; var fought := [s, main.state, rm.me.race, str(rm.mode.get_script().resource_path).get_file()]
@@ -1201,7 +1201,7 @@ func _giant_film() -> void:
 		and gone == [true, "menu", false, true, true, true] and kitchen == ["playing", true, "kitchen"], [begun, kept, midway, same, there, after, gone, kitchen, plain])
 	main.command("menu")
 
-## what the orc's run leaves the 주인공 to use, and in another game the elf's ((다음 버전), the owner's, C-ㄷ-6; one people to a game,
+## what the orc's run leaves the 주인공 to use, and in another game the elf's (1.107.0, the owner's, C-ㄷ-6; one people to a game,
 ## C-ㄷ-8), as a player meets them: the orc's last stage won, his sheet; then stage 1 with real keys: health drawn out of him you
 ## shoot close by; 전쟁의 포효 by B, once: the rifle half as fast again and not kicking, fifty health a second; a game sworn to the
 ## elf: 바람걸음 by Q (by N here, where Q and E turn you), and he who would see you does not, your steps and your shots make no
@@ -1267,7 +1267,7 @@ func _skills_run() -> void:
 	gone.append_array([Snd.quiet, glass.call(), en.wind == null, pl.swift])
 	check("...a pad's cross: down for 바람걸음, right for the roar and up for it in stage 5, where the right is the chalk eraser; left for the 메인메뉴 from the middle of either, nothing of it stays: your sounds, your gun's look, your feet", pad[0] and str(pad[1]).contains("으로") and pad[2] and pad[3] and str(pad[4]).contains("으로") and gone == [true, false, 1.0, true, true, false, 0, true, 1.0], [pad, gone])
 
-## what the demon's run leaves the 주인공 ((다음 버전), the owner's, C-ㄷ-8: "악마는 패시브 스킬은 상시 날아다니는거야. 끌 수도 있고 … 두 방식 각각
+## what the demon's run leaves the 주인공 (1.107.0, the owner's, C-ㄷ-8: "악마는 패시브 스킬은 상시 날아다니는거야. 끌 수도 있고 … 두 방식 각각
 ## 토글식으로 만들어봐"), as a player meets it: the last stage won, the sheet; then stage 1 with real keys: in the air from the first
 ## moment and your feet on the ground: Space and you leap, Space again in the air, W forward on the way down, C down at once; B, and you jump as
 ## anybody, the next stage too; B again; one of the gang who shoots at you for five seconds, without the ball and with it (N here, where Q and E

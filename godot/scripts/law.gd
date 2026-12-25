@@ -4,7 +4,7 @@ extends RefCounted
 ## 끝까지 그 종족으로만플레이하게되는거야"): before the first sortie of stage 6 you swear to one of the four peoples, and you
 ## fight every stage of it (6-1, 6-2, 6-A, 6-B; 6-3 once it is made), in any of its modes, as that people alone. Once each of
 ## them has been won so the run is finished, and what it leaves the 주인공 (REWARD) is yours for good.
-## One people to a game ((다음 버전), the owner's, C-ㄷ-8: "플레이어는 절대 한 게임에서 여러종족의 스킬을 얻지 못한다. 처음선택한
+## One people to a game (1.107.0, the owner's, C-ㄷ-8: "플레이어는 절대 한 게임에서 여러종족의 스킬을 얻지 못한다. 처음선택한
 ## 종족으로 끝까지 가는거야"): the people sworn to first is yours to the end of the game, on the way and once the run is
 ## finished; no other can be sworn to, so nobody ever has what two of them leave. A game is one mode's progress (이지모드 and
 ## 하드모드 each their own): wiped, it is a new game and the choice is there again. Until then (1.101.0, 1.102.0) an oath could be
@@ -22,13 +22,13 @@ extends RefCounted
 ## 얻는데 총기하나에만 장착가능하고 못바꿈. 무한사거리와무한줌을가진 조준경. 마우스휠로 확대가능". And for the dwarf (1.102.0, the
 ## owner's, C-ㄷ-4): "드워프 보상은 액티브 스킬은 지금 드워프의 궁극기와 같아. 포탑을 건설하고, 드워프에게 망치도 주고 망치로 포탑을
 ## 때리면 포탑체력이 회복돼. 패시브는 5초간 안맞으면 방어막 200이 생성돼. 그리고 상태이상을 안당해. 기절, 화상, 출혈 등등": the active
-## skill is HeroTower's, the shield Player's (ward), what no longer takes hold Player.immune's. Then ((다음 버전), the owner's,
+## skill is HeroTower's, the shield Player's (ward), what no longer takes hold Player.immune's. Then (1.107.0, the owner's,
 ## C-ㄷ-6) the elf's walk made a skill of its own: "엘프 패시브 스킬을 액티브로 바꾸고 지속시간20초에 지속시간지난이후로 쿨타임 3분. 투명,이속30프로
 ## 증가,회피율 50프로,발,총기 소리0이 됨. 그렇지만 몸에 맞는 피격판정은 그대로임. 즉 적은 자신을 인식 못하지만 허공에 쏘다가 내가 맞을수
 ## 있음" (WindWalk; until then it was with you always, 10 % and 50 %), and the orc's two: "오크 패시브스킬. 자신의 반경 10M내에서 생명력
 ## 흡수함. 자신과 근접한 적에게는 100퍼센트. 10미터에서는 10퍼센트. 가까울수록 흡수율 높아짐. 상대가 받은데미지(자신이 가한데미지 아님. …)"
 ## (steal, Enemies.drain) and "액티브스킬:전쟁의 포효. 크게 포효하여 모든 아군들이 사기를 얻는다. 30초간 슈퍼아머(경직,밀림없음.총기
-## 반동없음.)공격속도50%증가.초당 체력 50 회복. 스테이지당 한번만쓸수있음" (WarCry). And the demon's two ((다음 버전), the owner's, C-ㄷ-8 and
+## 반동없음.)공격속도50%증가.초당 체력 50 회복. 스테이지당 한번만쓸수있음" (WarCry). And the demon's two (1.107.0, the owner's, C-ㄷ-8 and
 ## C-ㄷ-10): "점프하면 기존보다 몇배의 높이로 점프한다.한4~5m정도. 그리고 이단점프가 가능하다. 이단점프하면 10m는 올라가겠지. 높은곳에서 떨어져도 자동으로
 ## 날개가 펴져서 서서히 내려온다" (Wings; its numbers are Player.WING; "끌 수도 있고") and "액티브스킬의 이름은 악마의 속삭임:관계역전(한자로표기)"
 ## (Whisper), of which the owner is choosing between three ways, "밸런스때문에 고민중": all are made, one of them on at a time (Store.settings.whisper).

@@ -3,7 +3,7 @@ extends Control
 ## 천리안 조준경 turning on the sheet that gives it (1.101.0, LawUi's boon): the very one that goes on the gun (FarArt), in a
 ## little world of its own as the oath's peoples are (RaceStage), rays of the elves' green light wheeling behind it and motes
 ## of it rising past. Drawn over sideways (a mouse or a finger) it turns round. Drawn only while the sheet is open.
-## Or (1.102.0) the dwarves' giant turret (TurretArt) in its amber light, building itself up as the sheet comes, or ((다음 버전))
+## Or (1.102.0) the dwarves' giant turret (TurretArt) in its amber light, building itself up as the sheet comes, or (1.107.0)
 ## an orc (RaceArt) in embers, roaring, or a demon on its wings in the ball of 악마의 속삭임 (WhisperArt), what flies at it going
 ## back where it came from (what)
 
@@ -70,7 +70,7 @@ func _roar() -> void:
 	(man.upper as Node3D).rotation = Vector3(-0.3 * k + 0.05 + sh, 0.0, sh); (man.arm_l as Node3D).rotation = Vector3(-0.35 + 0.15 * k, 0.0, -0.85 * k - 0.1); (man.arm_r as Node3D).rotation = Vector3(-0.55 + 0.4 * k, 0.0, 2.08 * k + 0.08)
 	(man.leg_l as Node3D).rotation = Vector3(0.1 * k, 0.0, -0.2); (man.leg_r as Node3D).rotation = Vector3(-0.12 * k, 0.0, 0.2)
 
-## a demon of the battles' ((다음 버전)) over a slab of its own, off the ground on its beating wings, the ball of 악마의 속삭임 closed about it
+## a demon of the battles' (1.107.0) over a slab of its own, off the ground on its beating wings, the ball of 악마의 속삭임 closed about it
 ## with its letters going round: what flies at it from out of the dark goes back there
 const BALL_R := 1.42; const SHOTS := 6; const SHOT_T := 1.5
 func _demon() -> void:

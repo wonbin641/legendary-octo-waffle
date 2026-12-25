@@ -292,7 +292,7 @@ func _face(dt: float) -> void:
 ## a burst when it has someone to fight in front of it and its rest is over; a bolt each SHOT.every through it; never with you
 ## in its line (it steps aside then: 협동 further to your right or left)
 func _shoot(dt: float) -> void:
-	if en.cry != null: dt *= en.cry.rate()   # (your cry of war: half as fast again, WarCry, (다음 버전))
+	if en.cry != null: dt *= en.cry.rate()   # (your cry of war: half as fast again, WarCry, 1.107.0)
 	_cd -= dt
 	if game.ended: _burst = 0; return
 	if _burst > 0:
@@ -393,7 +393,7 @@ func _animate(_dt: float) -> void:
 	g.rotation = Vector3(0.12 * _amp, 0, sin(_ph) * 0.06 * _amp + (0.04 * sin(_t * 31.0) if mood == "beg" else 0.0))   # (it leans into its walk)
 	_hold()
 
-## your cry of war ((다음 버전), WarCry): it takes heart, and while that lasts its health comes back
+## your cry of war (1.107.0, WarCry): it takes heart, and while that lasts its health comes back
 func cheer() -> void:
 	_cheer = 2.0; _hop = 0.35; Snd.play("mite_yay", 0.8, pos)
 func mend(h: float) -> void:
@@ -423,7 +423,7 @@ func blast(c: Vector3, radius: float, dmg: float, full := 0.0, keep := 0.0) -> v
 ## a gunman or a robot about to fire a burst: at it instead of you? Now and then (roll under LURE), when it is the nearer of
 ## the two to him and he sees it
 func lure(e: Enemies.Foe, roll_ := -1.0) -> bool:
-	var gone := en.unseen()   # (바람걸음: whoever sees 응애 shoots at it, for he does not see you, (다음 버전))
+	var gone := en.unseen()   # (바람걸음: whoever sees 응애 shoots at it, for he does not see you, 1.107.0)
 	if not up or game.ended or ((roll_ if roll_ >= 0.0 else randf()) >= LURE and not gone): return false
 	var from := Vector3(e.pos.x, e.pos.y + (0.0 if e.fly else e.H * 0.8), e.pos.z)
 	if not gone and from.distance_to(pos) >= from.distance_to(player.pos + Vector3(0, 1.2, 0)): return false

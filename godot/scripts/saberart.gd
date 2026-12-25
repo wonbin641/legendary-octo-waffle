@@ -402,7 +402,7 @@ class Rig:
 	## off, every third far off; not while he is well behind you)
 	func sync(dt: float, cam: Transform3D) -> void:
 		tick += 1; acc += dt; clock += dt; var to: Vector3 = (e.pos as Vector3) - cam.origin; var you: Player = (e.g.get_parent() as Enemies).player
-		var seen: Vector3 = e.eyes(you.pos + Vector3(0.0, Player.EYE, 0.0)); far = Vector2(seen.x - e.pos.x, seen.z - e.pos.z).length()   # (as the fight measures it: e.dist is looked at only now and then, too seldom to see you come; to where he takes you to be, Foe.gaze, (다음 버전))
+		var seen: Vector3 = e.eyes(you.pos + Vector3(0.0, Player.EYE, 0.0)); far = Vector2(seen.x - e.pos.x, seen.z - e.pos.z).length()   # (as the fight measures it: e.dist is looked at only now and then, too seldom to see you come; to where he takes you to be, Foe.gaze, 1.107.0)
 		nearer = ElderArt.lens_k(e.g)
 		if nearer < 1.0 and to.dot(-cam.basis.z) < 0.9 * to.length(): nearer = 1.0   # (only whom the scope is on)
 		shade(); _mesh()

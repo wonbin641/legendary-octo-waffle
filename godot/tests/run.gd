@@ -269,7 +269,7 @@ func _hand_font(hand: Font) -> void:
 		for i in txt.length():
 			var ch := txt.unicode_at(i)
 			if ch >= 0xAC00 and ch <= 0xD7A3 and not ff.has_char(ch): missing[String.chr(ch)] = true
-	# ---- the Hanja ((다음 버전), C-ㄷ-8: "악마의 속삭임:관계역전(한자로표기)"): none of the game's fonts has them, two small ones do (tools/make_hanja_font.py)
+	# ---- the Hanja (1.107.0, C-ㄷ-8: "악마의 속삭임:관계역전(한자로표기)"): none of the game's fonts has them, two small ones do (tools/make_hanja_font.py)
 	var want := {}; var lack := []; var small: Array = ["text", "brush"].map(func(q: String) -> Font: return load("res://fonts/yarrhanja_%s.ttf" % q))
 	for path: String in files:
 		var txt := FileAccess.get_file_as_string(path)
@@ -1474,7 +1474,7 @@ func _ready() -> void:
 	var ud_sign: MeshInstance3D = null
 	for ud_n in w.group.find_children("*", "MeshInstance3D", true, false):
 		var ud_m := ud_n as MeshInstance3D
-		if ud_m.mesh is QuadMesh and (ud_m.mesh as QuadMesh).size.is_equal_approx(Vector2(4.4, 4.4 * 0.3125)) and absf(ud_m.position.x - one_lm.x) < 0.21 and absf(ud_m.position.z - ud_BR.z0) < 0.37: ud_sign = ud_m   # (on a board of its own since (다음 버전), off the wall and clear of the rib beside it)
+		if ud_m.mesh is QuadMesh and (ud_m.mesh as QuadMesh).size.is_equal_approx(Vector2(4.4, 4.4 * 0.3125)) and absf(ud_m.position.x - one_lm.x) < 0.21 and absf(ud_m.position.z - ud_BR.z0) < 0.37: ud_sign = ud_m   # (on a board of its own since 1.107.0, off the wall and clear of the rib beside it)
 	var ud_sign_ok: bool = ud_sign != null and (ud_sign.material_override as StandardMaterial3D).albedo_texture == Ship.sign_tex("메인홀", "down", Color("ffd98a")) and ud_sign.position.y - 4.4 * 0.3125 / 2.0 > ud_BR.gy + 0.8
 	final_check("4-2: the way under the left stair (the owner's, 1.57.0): its top seven steps on a roof 3.8 m up (the lower nine solid to the floor), nothing in the way from the room's floor to the door under it, the door 3.5 m high with the wall over it up to the passage's ceiling, a lamp in it, its sign high on the wall over the stair pointing down",
 		ud_roof and ud_low and not ud_blocked and ud_walk.z < ud_BR.z0 + 0.8 and is_equal_approx(float(one_LD.h), 3.5) and is_equal_approx(float(ud_U.top), 3.8) and is_equal_approx(float(ud_U.x0), ud_BR.stairLo + (int(ud_U.k) - 1) * ud_run)
@@ -5377,7 +5377,7 @@ func _ready() -> void:
 		gm.begin(1); var sv_night := not w.sun_spr.visible; gm.begin(7); gm.begin(9); var sv_toyroom := not w.sun_spr.visible; gm.begin(1)
 		final_check("the sun is for the day: gone again by night, and not in stage 5's room", sv_night and sv_toyroom)
 	# ---- E 4: the ship's crew, as the browser game draws them (the one ship of all three parts since 1.37.0; 4-1 played on it after) ----
-	# (the ship itself, drawn until (다음 버전) as the browser game draws it, is the owner's corridor all through since then: _ship_look at the end of this file has what stood here)
+	# (the ship itself, drawn until 1.107.0 as the browser game draws it, is the owner's corridor all through since then: _ship_look at the end of this file has what stood here)
 	gm.begin(14)
 	var e4_sg := Ship.sign_tex("운전실", "up", Color("f2a33a")).get_image(); var e4_or := 0
 	for e4_y in range(70, 260, 3):
@@ -5392,7 +5392,7 @@ func _ready() -> void:
 	if not q4_t.has("gdrone"): q4_t.gdrone = en.spawn("gdrone", Ship.BEE_AT.x, Ship.BEE_AT.z, {"y": Ship.BEE_AT.y, "scale": 1.25, "yaw": -PI / 2})
 	if not q4_t.has("mite"): var q4_bo: Dictionary = Game.BOSS[15].duplicate(); q4_bo.merge({"boss": true, "yaw": 0.0, "y": Ship.BOSS_AT.y}, true); q4_t.mite = en.spawn("mite", Ship.BOSS_AT.x, Ship.BOSS_AT.z, q4_bo)
 	var q4_body := 0; var q4_kit_ok := true
-	for q4_n in (q4_t.cctv.g as Node3D).find_children("*", "MeshInstance3D", true, false):   # (the camera's: the patrol has a body of its own since (다음 버전), _patrol_bot)
+	for q4_n in (q4_t.cctv.g as Node3D).find_children("*", "MeshInstance3D", true, false):   # (the camera's: the patrol has a body of its own since 1.107.0, _patrol_bot)
 		if q4_n == q4_t.cctv.far: continue   # (the whole baked for far away, which D10 checks below)
 		if q4_n.has_meta("body"): q4_body += 1; var q4_m := (q4_n as MeshInstance3D).material_override as StandardMaterial3D; q4_kit_ok = q4_kit_ok and is_equal_approx(q4_m.roughness, 0.42) and is_equal_approx(q4_m.metallic, 0.55)
 	final_check("4: the robots' plating as the browser game's (roughness 0.42, metalness 0.55), and it shows the hit flash", q4_body == 2 and q4_kit_ok, q4_body)   # (the camera's two; the old patrol had five)
@@ -5448,7 +5448,7 @@ func _ready() -> void:
 		[sd_metal, sd_mite])
 	if final_mode:
 		# ---------------- D10: far away one baked mesh (the browser game's bakeFar and setFar); the moon's shadow as there ----------------
-		final_check("D10: the ship's crew is drawn baked far away, all but 응애 (its parts move each frame), the queen bee and the patrol (they have meshes of their own by distance, 1.102.0 and (다음 버전)), the bake drawn with the plating's material",
+		final_check("D10: the ship's crew is drawn baked far away, all but 응애 (its parts move each frame), the queen bee and the patrol (they have meshes of their own by distance, 1.102.0 and 1.107.0), the bake drawn with the plating's material",
 			q4_bs.far == null and q4_bs.no_far and q4_t.patrol.far == null and q4_t.patrol.no_far and q4_t.cctv.far != null and q4_t.cctv.far.material_override == en.robots._kit() and q4_t.gdrone.far == null and q4_t.gdrone.no_far and q4_t.mine.far != null)
 	gm.begin(1); en.phone = false; en.esh = 45.0
 	var d10_px := pl.pos.x; var d10_pz := pl.pos.z
@@ -5665,8 +5665,8 @@ func _ready() -> void:
 	await _shut106()   # (1.106.0: the game closes while the engine is still at work behind it)
 	_edge106()   # (1.106.0: the play screen's numbers over a white floor)
 	_starting106()   # (1.106.0: what the computer's own game shows while it is at work and nothing can be drawn)
-	_ship_look()   # ((다음 버전): the spaceship's insides in the owner's corridor's manner, in all three parts of it)
-	_patrol_bot()   # ((다음 버전): stage 4's 격투 순찰 로봇, in stages 4-1 to 4-3 of its own)
+	_ship_look()   # (1.107.0: the spaceship's insides in the owner's corridor's manner, in all three parts of it)
+	_patrol_bot()   # (1.107.0: stage 4's 격투 순찰 로봇, in stages 4-1 to 4-3 of its own)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -12213,7 +12213,7 @@ func _records() -> void:
 	var guns: Array = Weapons.LIST.keys().filter(func(id): return id != "pistol")
 	var big: Dictionary = Store.save0(); big.money = 999999999; big.cleared = Array(Store.STAGE_ORDER).duplicate(); big.owned = guns.duplicate(); big.rented = guns.duplicate(); big.loadout = ["pistol"] + guns.slice(0, 6); big.items = {"helmet": 1, "vest": 10, "jet": 1, "ivory": 63}; big.mite = "spared"
 	for id in Weapons.LIST: big.custom[id] = {"sight": Custom.PARTS.sight.list[-1].id, "muzzle": Custom.PARTS.muzzle.list[-1].id, "under": Custom.PARTS.under.list[-1].id, "paint": Custom.PAINTS[-1].id}
-	big.law = {"race": "elf", "done": Law.stages(), "won": ["elf"], "scope": "shotgun"}   # (stage 6's law, 1.101.0: a finished run is the fullest it gets, one people to a game since (다음 버전))
+	big.law = {"race": "elf", "done": Law.stages(), "won": ["elf"], "scope": "shotgun"}   # (stage 6's law, 1.101.0: a finished run is the fullest it gets, one people to a game since 1.107.0)
 	big.raid = {"mat": {"heart": 99999, "shard": 99999, "sulfur": 99999}, "coins": 9999999, "relics": RaidLoot.RELICS.keys(), "looks": RaidLoot.LOOKS.keys(), "wear": RaidLoot.LOOKS.keys(), "boxes": 99,
 		"titles": RaidLoot.TITLES.keys(), "title": RaidLoot.TITLES.keys()[0], "cleared": RaidLoot.DIFF.keys(), "feats": RaidLoot.FEATS.keys() + RaidLoot.TITLES.keys(), "runs": 99999, "ward": "dwarf"}
 	for k: String in all_keys: big.rec[k] = ";".join(PackedStringArray(range(5).map(func(i): return "%d,%d,%d" % [10 + i, 5990 + i, 3650 + i]))); big.best[k] = 5990   # (ten coins and more, over an hour and a half, ten years on)
@@ -17922,7 +17922,7 @@ func _da_crew(gm: Game, en: Enemies, fxn: Fx) -> void:
 		if st == 4: ready_ = _da_ready(en, fxn)
 		for e in en.list:
 			if e.type != "droneA":
-				if e.art is DroneArt.Rig: odd.push_back([st, e.type, "a drone's body"])   # (the queen's is her own since 1.102.0, the patrol's since (다음 버전): _queen_bee, _patrol_bot)
+				if e.art is DroneArt.Rig: odd.push_back([st, e.type, "a drone's body"])   # (the queen's is her own since 1.102.0, the patrol's since 1.107.0: _queen_bee, _patrol_bot)
 				continue
 			var r = e.art
 			if not (r is DroneArt.Rig) or r.mi.material_override != r.mat or r.mat.shader != DroneArt.shader() or r.dmat.shader != DroneArt.blur_shader() or not e.no_far or e.far != null: odd.push_back([st, "its body"]); break
@@ -17942,7 +17942,7 @@ func _da_crew(gm: Game, en: Enemies, fxn: Fx) -> void:
 	check(DRONE + "a burst's fire, smoke, sparks and scorch and the propellers' blur are drawn for your eyes alone, not over again in the moon's shadow picture (where each spark was thirty metres wide) or the occlusion's",
 		quads.size() == DroneBoom.POOL * 2 + 2 and quads.all(func(n: MeshInstance3D) -> bool: return n.layers == eyes), quads.map(func(n: MeshInstance3D) -> int: return n.layers))
 func _da_ready(en: Enemies, fxn: Fx) -> Array:
-	var M := DroneArt.meshes(); var one: DroneArt.Rig = en.list.filter(func(e): return e.type == "droneA")[0].art; var like := func(l: Array) -> Array: return l.filter(func(m: MeshInstance3D) -> bool: return m.mesh in M or m.mesh == DroneArt.discs()).map(func(m: MeshInstance3D): return [M.find(m.mesh) if m.mesh != DroneArt.discs() else 9, m.scale.x < 0.0011, m.extra_cull_margin > 0.0])   # (the patrol makes its own ready beside it since (다음 버전))
+	var M := DroneArt.meshes(); var one: DroneArt.Rig = en.list.filter(func(e): return e.type == "droneA")[0].art; var like := func(l: Array) -> Array: return l.filter(func(m: MeshInstance3D) -> bool: return m.mesh in M or m.mesh == DroneArt.discs()).map(func(m: MeshInstance3D): return [M.find(m.mesh) if m.mesh != DroneArt.discs() else 9, m.scale.x < 0.0011, m.extra_cull_margin > 0.0])   # (the patrol makes its own ready beside it since 1.107.0)
 	var full := []; var small := []
 	for lit in [true, false]:
 		for k in [0, 1, 2, 3, 3, 9]: full.push_back([k, true, lit])
@@ -18064,7 +18064,7 @@ func _da_down(gm: Game, en: Enemies, e: Enemies.Foe, way: String, arm := 1) -> D
 
 func _da_falls(gm: Game, en: Enemies, pl: Player) -> void:
 	pl.invuln = 0.0; pl.hp = Player.MAX_HP; pl.vel = Vector3.ZERO; var bad := []; var said := {}; var n := 0; var rolling := 0; var pieces := 0; var other := _da_new(en, Vector3(-43.0, 2.6, 1.2)); var bot: Enemies.Foe = en.spawn("patrol", -40.6, 0.6, {"yaw": 0.0}); var hp0 := [other.hp, bot.hp]
-	var where := [Vector3(-41.75, 3.0, 0.0), Vector3(-46.0, 3.4, -20.0), Vector3(-38.1, 5.3, -31.0), Vector3(-42.0, 1.9, -8.0)]   # (in the open, by the left wall (one that drifts into it goes up there), by the right one under the ceiling (clear of the cut there since (다음 버전)), low)
+	var where := [Vector3(-41.75, 3.0, 0.0), Vector3(-46.0, 3.4, -20.0), Vector3(-38.1, 5.3, -31.0), Vector3(-42.0, 1.9, -8.0)]   # (in the open, by the left wall (one that drifts into it goes up there), by the right one under the ceiling (clear of the cut there since 1.107.0), low)
 	for way: String in ["camera", "blast", "body", "arm", "queen"]:
 		for k in 8:
 			var e := _da_new(en, where[k % 4], 0.4 + k); var r: DroneArt.Rig = e.art; r.rng.seed = 9000 + n; n += 1; pl.pos = Vector3(e.pos.x, 0, e.pos.z) + Vector3(0.4, 0, 1.4); r.vel = Vector3(k % 3 - 1, 0, 1) * 2.0; var s := _da_down(gm, en, e, way, k % 4); rolling += int(s.get("moving", 0)); pieces += int(s.get("pieces", 0))
@@ -19250,7 +19250,7 @@ func _kf_fight(C: Dictionary) -> void:
 		bad.is_empty() and int(info[0]["halves of the hundred"]) == 200 and int(info[0].hits) > 5 and int(info[0].kills) > 5 and won[0] == 0 and won[1] == 100 and won[2] == true, [bad.slice(0, 6), info, won])
 	check("...the same kitchen from the same seeds, every toy where it was; and the looks' numbers from another seed change nothing of the fight: every toy where it was, what it was doing, its health, every blow on you", fills[0] == fills[1] and (fills[0] as Array).size() == 100 and runs[0] == runs[1], first)
 
-## what they do to you while 바람걸음 is on (what stage 6's law leaves an elf: Player.slip, 1.101.0; a skill of 20 s since (다음 버전), its
+## what they do to you while 바람걸음 is on (what stage 6's law leaves an elf: Player.slip, 1.101.0; a skill of 20 s since 1.107.0, its
 ## half of the attacks slipped the same: Player.dodge, set here as WindWalk sets it): each of the twenty ways they
 ## have of striking you is slipped whole or lands whole, with its knock, its shove, the king's laugh and all; what is slipped goes
 ## on past you and is not thrown for again, and so does each thing they throw, from one that stands or from nobody
@@ -19365,7 +19365,7 @@ func _law() -> void:
 	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
 	reset_test_state()
 
-## 1.103.0's rule (_closing) for what stage 6 leaves you ((다음 버전)): a stage begun again in the middle of a skill, with shots, missiles and what was
+## 1.103.0's rule (_closing) for what stage 6 leaves you (1.107.0): a stage begun again in the middle of a skill, with shots, missiles and what was
 ## turned back on their way, leaves nothing of the last in memory: neither the skill nor those it had to do with
 func _law_gone(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: Camera3D) -> void:
 	var left := {}; var many := []; var going := []
@@ -19404,12 +19404,12 @@ func _law_rules() -> void:
 	check("stage 6's law (the owner's): the four stages of 6 there are (6-1, 6-2, 6-A, 6-B; 6-3 once it is made) to be won as one people; nobody sworn to at first and nothing won or given; sworn to the elf, the elf it is whatever the briefing's setting says; only a stage of 6 won as the elf counts, once, in any order; with the last of the four the run is done",
 		at0 == [[10, 11, 13, 16], "", [], [10, 11, 13, 16], [], "", false, false, false, false, false, "orc", Races.ORDER, "", "아직 고르지 않음"] and sworn == [false, "", true, "elf", "elf", "elf"] and none == [false, false, false, false, false] and none_n == 0
 		and one == [false, false, false] and one_d == [10, 16] and said == "엘프로 2/4 · 남은 곳 6-2, 6-A" and two == [false, "elf", false, true] and end.slice(0, 4) == ["elf", [10, 11, 13, 16], ["elf"], 0] and end.slice(8) == ["elf", "엘프로 완주"], [at0, sworn, none, one, one_d, said, two, end])
-	check("the elf's run done leaves the 주인공 what the owner set: 바람걸음, a skill of theirs to use since (다음 버전) (C-ㄷ-6; with them always till then: a tenth faster, half of the attacks slipped), and the scope, on no gun yet",
+	check("the elf's run done leaves the 주인공 what the owner set: 바람걸음, a skill of theirs to use since 1.107.0 (C-ㄷ-6; with them always till then: a tenth faster, half of the attacks slipped), and the scope, on no gun yet",
 		end[4] and not end[5] and end[6] and end[7] == "" and Law.REWARD.keys() == ["elf", "dwarf", "demon", "orc"] and not Law.REWARD.elf.has("passive") and Law.ward() == 0.0 and not Law.immune() and not Law.has_active("tower") and not Law.has_active("cry"), [end])
 	var set_on := [Law.mount("no such gun"), Law.mount("rifle"), Law.scope_gun(), Law.mount("sniper"), Law.mount("rifle"), Law.scope_gun()]
 	check("the scope goes on one gun and stays there for good (the owner's: \"총기하나에만 장착가능하고 못바꿈\"): none that is no gun of the game's, then the rifle, then nothing moves it",
 		set_on == [false, true, "rifle", false, false, "rifle"], [set_on])
-	# ---- one people to a game ((다음 버전), C-ㄷ-8), on the way (above) and behind it
+	# ---- one people to a game (1.107.0, C-ㄷ-8), on the way (above) and behind it
 	var law: Dictionary = Store.save.law.duplicate(true); var after := [Law.open_to(), Races.ORDER.map(func(r: String) -> bool: return Law.swear(r))]
 	for s: int in Law.stages(): after.push_back(Law.win(s, "orc") or Law.win(s, "elf"))
 	after.push_back(Store.save.law == law); var gifts := {}
@@ -19435,7 +19435,7 @@ func _law_kept() -> void:
 	var full := Law.fix({"race": "dwarf", "done": [10, 11, 13, 16], "won": [], "scope": "sniper"}); var no_gun := Law.fix({"race": "", "done": [10], "won": ["elf"], "scope": "spoon"})
 	check("a save's law brought into shape: anything else is none; known peoples, stages and guns only, each once, in the game's order; every stage won is a finished run; no scope on a gun before the elf's run is done, none on what is no gun; nothing won without a people",
 		junk == [b, b, b, b] and shaped == {"race": "demon", "done": [10, 16], "won": [], "scope": ""} and full == {"race": "dwarf", "done": all4, "won": ["dwarf"], "scope": ""} and no_gun == {"race": "elf", "done": all4, "won": ["elf"], "scope": ""}, [junk, shaped, full, no_gun])
-	# ---- a save from before (다음 버전), when a finished run lifted the oath and another people could be sworn to
+	# ---- a save from before 1.107.0, when a finished run lifted the oath and another people could be sworn to
 	var lifted := Law.fix({"race": "", "done": [], "won": ["elf"], "scope": "rifle"}); var other := Law.fix({"race": "orc", "done": [10, 11], "won": ["elf"], "scope": "rifle"}); var same := Law.fix(other)
 	Store.save = Store.save0(); Store.fix_save(); Store.save.law = {"race": "demon", "done": [10], "won": ["orc", "elf"], "scope": "rifle"}; Store.fix_save(); var several: Dictionary = Store.save.law.duplicate(true)
 	var waits := [Law.due(), Law.won(), Law.ended(), Law.whose(), Law.has_active("wind"), Law.steals(), Law.has_part("farscope"), Law.scope_gun(), Law.open_to(), Law.line(), Law.win(10, "elf"), Law.swear("dwarf"), Law.swear("demon"), Store.save.law == several]
@@ -19519,7 +19519,7 @@ func _law_lone(gm: Game, pl: Player, w: World, cam: Camera3D) -> void:
 	gm.begin(16); me = gm.rm.me; me.hp = 300.0; pl.hp = 300.0; var got := [gm.take_loot("hp"), me.hp, pl.hp]; me.hp = me.max_hp; pl.hp = me.hp; got.push_back(gm.take_loot("hp"))
 	check("a potion there gives a tenth of the warrior's own health (the orc's 1000: 100), and is left lying by one that is whole", got == [true, 400.0, 400.0, false], got)
 
-## 이지모드 in stage 6 ((다음 버전), C-ㄷ-14, the owner's: "근데 6스테이지는 왜 이지모드가 적용안되는거지?"): your people's weapon goes off by
+## 이지모드 in stage 6 (1.107.0, C-ㄷ-14, the owner's: "근데 6스테이지는 왜 이지모드가 적용안되는거지?"): your people's weapon goes off by
 ## itself as the guns do. One elf of the wood alone on open ground, `off` metres before you and the crosshair `past` radians past
 ## his edge; how many times you struck out, and what he lost
 func _law_loose(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: Camera3D, race: String, off: float, o := {}) -> Dictionary:
@@ -19557,7 +19557,7 @@ func _law_easy(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: Camer
 	var near := {"elf": 30.0, "dwarf": 8.0, "orc": 2.2, "demon": 20.0}; var by_it := {}; var hard := {}
 	for r: String in Races.ORDER:
 		by_it[r] = go.call(r, near[r], {"past": 0.02 if r != "orc" else 0.0}); hard[r] = go.call(r, near[r], {"easy": false})
-	check("이지모드 in stage 6 ((다음 버전), C-ㄷ-14; it had none until then): each of the four peoples' weapons goes off by itself at an elf the crosshair is all but on (0.02 past his edge) within its reach, bent onto him as the guns' shots are, and strikes him; in 하드모드 (and with the app's and a tablet's switch off) none does",
+	check("이지모드 in stage 6 (1.107.0, C-ㄷ-14; it had none until then): each of the four peoples' weapons goes off by itself at an elf the crosshair is all but on (0.02 past his edge) within its reach, bent onto him as the guns' shots are, and strikes him; in 하드모드 (and with the app's and a tablet's switch off) none does",
 		Races.ORDER.all(func(r: String) -> bool: return int(by_it[r].n) >= 1 and int(by_it[r].hits) >= 1 and float(by_it[r].lost) > 30.0 and int(hard[r].n) == 0 and float(hard[r].lost) == 0.0), [by_it, hard])
 	var not_so := {"far off his edge": go.call("elf", 30.0, {"past": 0.06}), "smoke between": go.call("elf", 30.0, {"smoke": true}), "a wall between": go.call("elf", 30.0, {"wall": true}), "a wall before the sword": go.call("orc", 9.0, {"combo": 2, "t": 0.9, "wall": true}), "his dagger held up": go.call("elf", 30.0, {"dagger": true}), "out of harm's way still": go.call("elf", 30.0, {"inv": true}), "the cannon at 20 m": go.call("dwarf", 20.0), "the staff at 48 m": go.call("demon", 48.0), "the sword at 6 m": go.call("orc", 6.0)}
 	check("...and not when he is out of it: the crosshair 0.06 off, smoke or a wall between, his dagger held up to turn it back at you, one just stepped in whom nothing can hurt, farther than the weapon is any use (the cannon at 20 m, the staff at 48, the sword at 6)",
@@ -19580,7 +19580,7 @@ func _law_easy(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: Camer
 	check("...something of theirs right under the crosshair is shot at too, but not a puffball of the wood's (yours to time), nor what your people's blows do nothing to (6-A's crystals)", seen == [false, true, false], seen)
 	gm.guns.auto_fire = false
 
-## the four peoples' ultimates of stage 6 as they are shown ((다음 버전), C-ㄷ-14, the owner's: "솔직히 각 종족들의 궁극기가 이펙트가 불분명하고
+## the four peoples' ultimates of stage 6 as they are shown (1.107.0, C-ㄷ-14, the owner's: "솔직히 각 종족들의 궁극기가 이펙트가 불분명하고
 ## 범위도 잘 모르겠어. 좀 눈에 띄게 해봐."; UltArt): each one's line is where it ends by the rules, on the ground there, in your side's
 ## colour or the danger red; it comes and goes with what it shows. (How it is drawn: aim.tscn's _ult_check)
 func _law_ults(gm: Game, pl: Player, en: Enemies, cam: Camera3D) -> void:
@@ -19783,7 +19783,7 @@ func _law_party(gm: Game, pl: Player, w: World, cam: Camera3D) -> void:
 	check("...what the others win with you down is the raid won, your people's run a stage further; the last of them down as well, it is lost",
 		won == ["won", "clear", false, {"race": "orc", "done": 1, "of": 4, "end": false}, [13]] and lost == ["lost", "lost", [13]], [won, lost])
 
-## what the elf's run leaves the 주인공, 바람걸음, while it is on (WindWalk; the owner's, C-ㄷ-6: "이속30프로 증가,회피율 50프로"; until (다음 버전) it
+## what the elf's run leaves the 주인공, 바람걸음, while it is on (WindWalk; the owner's, C-ㄷ-6: "이속30프로 증가,회피율 50프로"; until 1.107.0 it
 ## was with them always, "이속10프로 회피율50프로"): faster on their feet, and half of the attacks on them slipped, each whole or not at all
 func _law_gift(gm: Game, pl: Player, en: Enemies, pr: Proj, cam: Camera3D) -> void:
 	Store.save = Store.save0(); Store.save.cleared = Array(Store.playable()); Store.fix_save(); Store.settings.god = false
@@ -20039,7 +20039,7 @@ func _law_ward(gm: Game, pl: Player, en: Enemies, w: World, cam: Camera3D) -> vo
 	var told := heard.duplicate(); pl.hurt(50.0, F, "fire"); pl.hurt(50.0, F, "fall"); run.push_back(now.call())
 	check("룬 갑주, what the dwarf's run leaves the 주인공 (the owner's: \"5초간 안맞으면 방어막 200이 생성돼\"): five seconds without a blow and a shield of 200 is there, no more of it however long; it takes a blow before their health does (a fall and flames too), what it cannot hold goes on to them, and every blow starts the five seconds again, held or not; without the reward none of it",
 		bare == [850.0, 0.0, 0.0, false, 0] and run == [[1000.0, 0.0], [1000.0, 200.0], [1000.0, 200.0], [1000.0, 50.0], [1000.0, 50.0], [950.0, 0.0], [940.0, 0.0], [940.0, 0.0], [940.0, 200.0], [940.0, 100.0]] and told == ["up", "hit", "gone", "up"], [bare, run, told])
-	# before the vest and the helmet; none in stage 2 and 2-1, nor for one of stage 6's peoples; an attack slipped is no blow (nobody has both since (다음 버전): the dodge set by hand)
+	# before the vest and the helmet; none in stage 2 and 2-1, nor for one of stage 6's peoples; an attack slipped is no blow (nobody has both since 1.107.0: the dodge set by hand)
 	gm.begin(1); go.call(5.1); Store.save.items.vest = 10; Store.save.items.helmet = 1; pl.hurt(60.0, F); pl.hurt(60.0, F, "head"); var worn := [pl.hp, pl.ward, int(Store.save.items.vest), int(Store.save.items.helmet)]
 	pl.hurt(100.0, F); worn.append_array([pl.hp, pl.ward, int(Store.save.items.vest)]); Store.save.items.vest = 0; Store.save.items.helmet = 0
 	gm.begin(2); go.call(6.0); var two := [pl.ward, pl.ward_max(), pl.immune()]
@@ -20295,7 +20295,7 @@ func _law_forge(gm: Game, pl: Player, en: Enemies, cam: Camera3D) -> void:
 		lost[0] > 0.0 and gone == [true, 0, true] and team.size() == 5 and team[0] == 450.0 and team[1] == 5.4 and float(team[2]) >= 330.0 and team[3] in [2, 3] and team[4], [lost, gone, team])
 	Store.settings.realmMode = "solo"; Store.save.law = Law.blank(); gm.begin(1)
 
-## 바람걸음, the elf's skill ((다음 버전), C-ㄷ-6; the owner's: "지속시간20초에 지속시간지난이후로 쿨타임 3분. 투명 … 발,총기 소리0이 됨. 그렇지만 몸에
+## 바람걸음, the elf's skill (1.107.0, C-ㄷ-6; the owner's: "지속시간20초에 지속시간지난이후로 쿨타임 3분. 투명 … 발,총기 소리0이 됨. 그렇지만 몸에
 ## 맞는 피격판정은 그대로임. 즉 적은 자신을 인식 못하지만 허공에 쏘다가 내가 맞을수 있음"; WindWalk): its time, who makes you out, what meets your body
 ## all the same, what there is to hear (how much faster, how much slipped: _law_gift)
 func _law_unseen(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: Camera3D) -> void:
@@ -20399,7 +20399,7 @@ func _law_six(gm: Game, pl: Player, en: Enemies, w: World, s: int, alert: bool, 
 	for i in near.size(): var e: Enemies.Foe = near[i]; var a := TAU * i / 6.0; e.pos = LAW_AT + Vector3(sin(a), 0.0, cos(a)) * r; e.pos.y = Phys.ground_at(e.pos.x, 1.0, e.pos.z, 0.3); e.yaw = atan2(LAW_AT.x - e.pos.x, LAW_AT.z - e.pos.z); e.alert = alert; e.g.visible = true
 	return near
 
-## 피의 갈증, what the orc's run leaves the 주인공 to have always ((다음 버전), C-ㄷ-6; the owner's: "자신의 반경 10M내에서 생명력 흡수함. 자신과 근접한
+## 피의 갈증, what the orc's run leaves the 주인공 to have always (1.107.0, C-ㄷ-6; the owner's: "자신의 반경 10M내에서 생명력 흡수함. 자신과 근접한
 ## 적에게는 100퍼센트. 10미터에서는 10퍼센트. 가까울수록 흡수율 높아짐. 상대가 받은데미지(자신이 가한데미지 아님. 드론체력이 100이면 생명력흡수
 ## 100%일때 로켓런처 쏴도 최대한 체력100만 흡수함.)"; Enemies.drain, Law.steal)
 func _law_thirst(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: Camera3D) -> void:
@@ -20475,7 +20475,7 @@ func _law_thirst(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: Cam
 	Store.save.law.won = []; gm.begin(1)
 func e_r(en: Enemies) -> float: return en.list[0].R + Player.R   # (so that he stands right over you: _law_thirst)
 
-## 전쟁의 포효, the orc's skill ((다음 버전), C-ㄷ-6; the owner's: "크게 포효하여 모든 아군들이 사기를 얻는다. 30초간 슈퍼아머(경직,밀림없음.총기
+## 전쟁의 포효, the orc's skill (1.107.0, C-ㄷ-6; the owner's: "크게 포효하여 모든 아군들이 사기를 얻는다. 30초간 슈퍼아머(경직,밀림없음.총기
 ## 반동없음.)공격속도50%증가.초당 체력 50 회복. 스테이지당 한번만쓸수있음"; WarCry)
 func _law_cry(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: Camera3D) -> void:
 	Store.save = Store.save0(); Store.save.cleared = Array(Store.playable()); Store.fix_save(); Store.settings.god = false; Store.settings.realmMode = "solo"; Law.swear("elf"); var g: Guns = gm.guns; var dt := 1.0 / 60.0; var AT := LAW_AT
@@ -20496,12 +20496,12 @@ func _law_cry(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: Camera
 	check("전쟁의 포효, once the orc's run is won, in stages 1 to 5 and not in 6 (the owner's: \"30초간\", \"초당 체력 50 회복\", \"스테이지당 한번만쓸수있음\"): thirty seconds of it, fifty health in each up to all of yours (none in 2 and 2-1, which have no health; in 2-2 as anywhere), then over, and used up for this fight, a coin's getting up again included; its time stands still while you lie fallen; the next fight has it again; not while you are down, held, thrown, stunned or under a parachute",
 		have.all(func(q): return q) and have.size() == 15 and no == [false, false, false, false, false, false] and on == [true, true, 30.0, true, 1.5, false, 150.0, 275.0, 1000.0, true, 0.1, true, 0.1, 1000.0, true]
 		and off == [false, 0.0, false, 1.0, false, false, 400.0, 1, false, false, true, true, false, 1.0, true, true, true, true, 550.0], [have, no, on, off])
-	# ---- 슈퍼아머: six of the gang, the zombies, the beasts, the robots and stage 5's toys at arm's length, eight seconds: nothing staggers you, throws or moves you; it hurts as ever
+	# ---- 슈퍼아머: six of the gang, the zombies, the beasts, the robots (these nine metres off) and stage 5's toys at arm's length, eight seconds: nothing staggers you, throws or moves you; it hurts as ever
 	en.on_bite = gm.bitten; en.on_poison = gm.poison; en.on_stun = gm.stun; var felt := {}; var sum := [0, 0, 0.0]
 	for s: int in [1, 2, 3, 4, 9]:
 		var row := []
 		for cried: bool in [false, true]:
-			_law_six(gm, pl, en, w, s, true, 2.2); pl.invuln = 0.0; var shoved := 0.0; var out_ := 0; var harm := 0.0
+			_law_six(gm, pl, en, w, s, true, 9.0 if s == 4 else 2.2); pl.invuln = 0.0; var shoved := 0.0; var out_ := 0; var harm := 0.0   # (stage 4's robots: what throws you is their flying kick, begun 5 to 15 m off, 1.107.0)
 			if cried: en.cry.press()
 			for i in 480:
 				pl.hp = 900.0; pl.vel = Vector3.ZERO; pl.grounded = true; pl.pos.x = AT.x; pl.pos.z = AT.z; gm.infected = false; gm.poison_t = 0.0; gm.ended = false; en.animals.bleed_stop(); _law_turn(pl, en, cam, dt, i); pr.update(dt); harm += maxf(0.0, 900.0 - pl.hp)
@@ -20648,7 +20648,7 @@ func _law_skills(gm: Game, pl: Player, en: Enemies, w: World, cam: Camera3D) -> 
 	check("...a button of its own for a finger, 투명 or 포효, or the demon's 속삭임 and 날개: 50 across and more, at every size of phone and tablet, beside a camera hole, clear of everything else there may be, none of which moved for it; and the skills' twenty-three sounds are there", bad.is_empty() and n_ == 96 and heard.size() == 23 and heard.all(func(q): return q), [bad.slice(0, 12), n_, heard])
 	Store.save.law.won = []; gm.begin(1)
 
-## the three skills against 1.102.0's new foes ((다음 버전), C-ㄷ-6): the horde at 2-1's wall, 응애's laser rifle, and the heads, eyes and pistols of
+## the three skills against 1.102.0's new foes (1.107.0, C-ㄷ-6): the horde at 2-1's wall, 응애's laser rifle, and the heads, eyes and pistols of
 ## all the sculpted ones, which looked at the camera itself
 func _law_fresh(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: Camera3D) -> void:
 	Store.save = Store.save0(); Store.save.cleared = Array(Store.playable()); Store.fix_save(); Store.settings.god = false; Store.settings.realmMode = "solo"; Store.save.law.won = ["elf"]; var dt := 1.0 / 30.0
@@ -20838,7 +20838,7 @@ func _law_huge(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: Camer
 		hold["none"].slice(0, 5) == [true, true, 0.6, true, true] and hold["none"][6] and hold["none"][7] and hold["ward"].slice(0, 5) == [true, true, 1.0, true, true] and hold["cry"] == [true, false, 1.0, true, false, 1.0, true, false, 1.0], hold)
 	Store.save.law.won = []; gm.begin(1)
 
-## 악마의 날개, what the demon's run leaves the 주인공 to have always ((다음 버전), the owner's, C-ㄷ-10: "패시브 스킬이고 점프하면 기존보다 몇배의 높이로 점프한다.한4~5m정도.
+## 악마의 날개, what the demon's run leaves the 주인공 to have always (1.107.0, the owner's, C-ㄷ-10: "패시브 스킬이고 점프하면 기존보다 몇배의 높이로 점프한다.한4~5m정도.
 ## 그리고 이단점프가 가능하다. 이단점프하면 10m는 올라가겠지. 높은곳에서 떨어져도 자동으로 날개가 펴져서 서서히 내려온다"; and C-ㄷ-8's "끌 수도 있고"; Wings,
 ## Player._leap and ._spreads)
 func _law_wings(gm: Game, pl: Player, en: Enemies, w: World, cam: Camera3D) -> void:
@@ -20866,7 +20866,7 @@ func _law_wings(gm: Game, pl: Player, en: Enemies, w: World, cam: Camera3D) -> v
 		for q: Array in [[0.1], [0.1, 0.825], [0.1, 0.62], [0.1, 1.05], [0.1, 0.825, 1.3, 1.6], [0.1, 0.17], [0.1, 0.4]]: start.call(); top[0] = 0.0; go.call(3.0, q, false, 0.0, up_, 1.0 / fps); highs.push_back(snappedf(top[0], 0.01))
 	Snd.keep_log = true; Snd.played.clear(); start.call(); go.call(0.1); var l0 := pl.leaps; go.call(1.2, [0.0, 0.7]); var beats := [pl.leaps - l0, Snd.played.count("dw_leap"), Snd.played.count("dw_open")]; go.call(5.2); beats.append_array([Snd.played.count("dw_open"), Snd.played.count("dw_flap"), pl.grounded]); Snd.keep_log = false
 	Store.settings.wings = false; start.call(); top[0] = 0.0; go.call(1.5, [0.1, 0.5], false, 0.0, up_); var foot: float = snappedf(top[0], 0.01); Store.settings.wings = true
-	check("악마의 날개, once the demon's run is won ((다음 버전), C-ㄷ-10): in stages 1 to 5 (not in 6, nor without it), and you are told how: you stand and walk as anybody, a jump takes you five metres up (on foot 1.1), one more in the air to ten and over, struck at once after the first, half way up, at the top or a fifth of a second past it, at any frame rate; a third press takes you no further; each is one great beat with its sound",
+	check("악마의 날개, once the demon's run is won (1.107.0, C-ㄷ-10): in stages 1 to 5 (not in 6, nor without it), and you are told how: you stand and walk as anybody, a jump takes you five metres up (on foot 1.1), one more in the air to ten and over, struck at once after the first, half way up, at the top or a fifth of a second past it, at any frame rate; a third press takes you no further; each is one great beat with its sound",
 		have.all(func(q): return q) and have.size() == 17 and stands == [true, true, 0.0, 0.0, ["악마의 날개 켜짐 · 점프 5 m · 공중에서 한 번 더 10 m · C 빨리 내려가기"]]
 		and range(21).all(func(n): return absf(highs[n] - 5.0) < 0.05 if n % 7 == 0 else highs[n] >= 10.0 and highs[n] <= 10.6) and [4, 11, 18].all(func(n): return absf(highs[n] - highs[n - 3]) < 0.02 and absf(highs[n + 1] - 10.5) < 0.04 and absf(highs[n + 2] - 10.5) < 0.04 and absf(highs[n - 2] - 10.5) < 0.04) and absf(foot - 1.09) < 0.05 and beats.slice(0, 4) == [2, 2, 0, 1] and beats[4] >= 1 and beats[4] <= 3 and beats[5], [have, stands, highs, foot, beats])
 	# ---- the fall: from high they open by themselves and let you down; from under two metres they do not; 내려가기 held shuts them, let go of they brake; steered as on foot, the aim as steady
@@ -20940,7 +20940,7 @@ func _law_wings(gm: Game, pl: Player, en: Enemies, w: World, cam: Camera3D) -> v
 	check("...2-1: a jump and one more in the air take you from the yard up onto the wall (4.5 m, and the rail along it) without the stairs, but nobody out over it; one hanging at its edge snaps at you as you stand at the rail or jump on foot (1.1 m), three times in four seconds; a metre and a half up its hands do not reach you", wall == [true, 0.0, 0.0, true, 4.5, true, true, 4.5] and snaps == [3, 3, 3, 0, 0], [wall, snaps])
 	gm.feed = Callable(); Store.save.law.won = []; Store.settings.toyMode = "sweep"; gm.begin(1)
 
-## 악마의 속삭임: 關係逆轉, what the demon's run leaves to use ((다음 버전), C-ㄷ-8; the owner's, to be chosen between: "하나는 악마가 5초간 360도 구를만들어
+## 악마의 속삭임: 關係逆轉, what the demon's run leaves to use (1.107.0, C-ㄷ-8; the owner's, to be chosen between: "하나는 악마가 5초간 360도 구를만들어
 ## 자신을 감싸는 배리어를 만들고 자신에게 오는 모든 투사체들을 쏜 물체에게로 돌려주는거야. 두번째 방식은 스킬을 쓴 순간 전 맵에 있는 모든 투사체들이 다시
 ## 자신을 발사한 존재에게 돌아가서 데미지를 주는거임. 두 방식 각각 토글식으로 만들어봐"; Whisper)
 func _law_whisper(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: Camera3D) -> void:
@@ -21152,7 +21152,7 @@ func _law_whisper2(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: C
 	check("...a zombie bites through the ball, for he throws nothing, and with nothing in the air in stage 2 방식 2 is not used up; hundreds of shots at once are held to 520, and nothing of it outlasts the fight", idle == [true, 6, false, true, 520, 0, 0, true], idle)
 	Whisper.pick("ball"); Store.settings.wings = true; Store.settings.toyMode = "sweep"; Store.save.law.won = []; gm.begin(1)
 
-## 시간정지, the third way ((다음 버전), the owner's, C-ㄷ-10: "시간정지. 모든 적의 투사체를 멈춘다. 5초간. 그때 적이 발사해도 1m를 못가고 멈춤. 쿨타임은
+## 시간정지, the third way (1.107.0, the owner's, C-ㄷ-10: "시간정지. 모든 적의 투사체를 멈춘다. 5초간. 그때 적이 발사해도 1m를 못가고 멈춤. 쿨타임은
 ## 30초"): what make sends at you, with time stopped while it is in the air (late false) or as it is sent (late true): [how far any of it went
 ## while time stood still, your harm meanwhile, your harm once it went on, how many it stopped, whether they were all there to the end]
 func _law_still(gm: Game, pl: Player, en: Enemies, pr: Proj, cam: Camera3D, make: Callable, late: bool, secs := 3.0, wait := 0.15, each := Callable(), hold := 1.2) -> Array:
@@ -21209,7 +21209,7 @@ func _law_whisper3(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: C
 	for k: String in got:
 		var a: Array = got[k][0]; var b: Array = got[k][1]; var ok_a: bool = k == "4-3 laser" or (a[0] <= 0.02 and a[1] == 0.0 and a[2] > 0.0 and a[3] >= 1 and a[4])
 		if not (ok_a and b[0] > 0.05 and b[0] < 1.0 and b[1] == 0.0 and b[2] > 0.0 and b[3] >= 1 and b[4]): bad[k] = got[k]
-	check("악마의 속삭임, 방식 3 · 시간정지 ((다음 버전), C-ㄷ-10: \"모든 적의 투사체를 멈춘다. 5초간. 그때 적이 발사해도 1m를 못가고 멈춤\"): what is in the air as it is said stops where it is, and what they fire meanwhile stops before it has gone a metre: rounds, grenades, what they throw, 4-2's arrows, stage 5's darts, grenades and missiles, everything the toys of 5-1 and 5-3 shoot and throw, 응애's spikes, stars and laser rifle; nothing of it harms you meanwhile, all of it is still there, and afterwards it flies on and harms you as it would have",
+	check("악마의 속삭임, 방식 3 · 시간정지 (1.107.0, C-ㄷ-10: \"모든 적의 투사체를 멈춘다. 5초간. 그때 적이 발사해도 1m를 못가고 멈춤\"): what is in the air as it is said stops where it is, and what they fire meanwhile stops before it has gone a metre: rounds, grenades, what they throw, 4-2's arrows, stage 5's darts, grenades and missiles, everything the toys of 5-1 and 5-3 shoot and throw, 응애's spikes, stars and laser rifle; nothing of it harms you meanwhile, all of it is still there, and afterwards it flies on and harms you as it would have",
 		bad.is_empty() and got.size() == 14 + KitchenShots.KINDS.size() and got["1 bullet"][0][2] == 11.0 and got["4-2 arrow"][0][2] == 35.0 and got["4-3 stars"][0].slice(2) == [120.0, 10, true], [got.size(), bad if not bad.is_empty() else got])
 	Whisper.pick("ball"); Store.settings.wings = true; Store.settings.toyMode = "sweep"; Store.save.law.won = []; gm.begin(1)
 
@@ -21302,7 +21302,7 @@ func _law_whisper4(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: C
 	check("...seven hundred shots at once hang where they are, every one, and go on again; nothing of it outlasts the fight", lots == [700, true, 700, true, 0, 0], lots)
 	gm.feed = Callable(); gm.hint = Callable(); Whisper.pick("ball"); Store.settings.wings = true; Store.settings.toyMode = "sweep"; Store.save.law.won = []; gm.begin(1)
 
-## 방식 2 without a wait ((다음 버전), the owner's, C-ㄷ-12: "방식2 적에게 되돌리는걸 쿨타임을 아에 없애"): pressed as fast as a finger can, in the
+## 방식 2 without a wait (1.107.0, the owner's, C-ㄷ-12: "방식2 적에게 되돌리는걸 쿨타임을 아에 없애"): pressed as fast as a finger can, in the
 ## middle of the other two's wait, and with nothing there for it
 func _law_whisper5(gm: Game, pl: Player, en: Enemies, pr: Proj, _w: World, cam: Camera3D) -> void:
 	Store.save = Store.save0(); Store.save.cleared = Array(Store.playable()); Store.fix_save(); Store.settings.god = false; Store.settings.realmMode = "solo"; Store.settings.toyMode = "sweep"; Store.settings.wings = false; Law.swear("orc"); Store.save.law.won = ["demon"]
@@ -21330,7 +21330,7 @@ func _law_whisper5(gm: Game, pl: Player, en: Enemies, pr: Proj, _w: World, cam: 
 	for t: String in tell: told_ += int(t.get_slice(" · ", 1))
 	quiet.append_array([tell.size(), str(tell[0]), str(tell[1]).ends_with("개를 더 돌려보냈습니다"), told_])
 	_law_steps(gm, pl, en, pr, cam, 6.0); shot.call(e); W.press(); quiet.append_array([Snd.played.count("wh_all"), W.since < 0.1, str(fed[-1])]); Snd.keep_log = log_
-	check("방식 2 has no wait at all ((다음 버전), the owner's, C-ㄷ-12: \"방식2 적에게 되돌리는걸 쿨타임을 아에 없애\"): six shots a second at you and the key six times a second, sixty of each: every press does it, not one of them is yours, each goes back once, for what is on its way back is not turned again, and he has the harm of all sixty",
+	check("방식 2 has no wait at all (1.107.0, the owner's, C-ㄷ-12: \"방식2 적에게 되돌리는걸 쿨타임을 아에 없애\"): six shots a second at you and the key six times a second, sixty of each: every press does it, not one of them is yours, each goes back once, for what is on its way back is not turned again, and he has the harm of all sixty",
 		mash == [60, 60, 60, 60, 0, 0.0, 660, 0, 660], mash)
 	check("...and pressed on and on it is not in your way: the four letters, the long sound, the shake and the wave's whole light are the first one's; after it a short sound, a wave a third as bright that never flashes up, and the news of them together, a line in three seconds and every shot told; after eight seconds' rest it is a first one again",
 		quiet == [1, 59, true, 0.0, 0.0, 1.0, true, true, 5, "악마의 속삭임: 關係逆轉 · 1개를 돌려보냅니다", true, 60, 2, true, "악마의 속삭임: 關係逆轉 · 1개를 돌려보냅니다"], [quiet, tell, light.slice(0, 8)])
@@ -21356,7 +21356,7 @@ func _law_whisper5(gm: Game, pl: Player, en: Enemies, pr: Proj, _w: World, cam: 
 	check("...three hundred shots, six times over one after another: never more than 520 on their way, and nothing of it outlasts the fight", lots == [520, 0, 6, 0, true], [lots, (Time.get_ticks_usec() - t0) / 1000])
 	gm.feed = Callable(); gm.hint = Callable(); Whisper.pick("ball"); Store.settings.wings = true; Store.settings.toyMode = "sweep"; Store.save.law.won = []; gm.begin(1)
 
-## 방식 2 turns what is theirs and nothing else ((다음 버전), the owner's, C-ㄷ-13: "아군과 나는 해당 안돼게 해"): what you have fired, and what your side
+## 방식 2 turns what is theirs and nothing else (1.107.0, the owner's, C-ㄷ-13: "아군과 나는 해당 안돼게 해"): what you have fired, and what your side
 ## has, flies on as if nothing had been said; and what goes back to one of them harms neither you nor yours, however near him you stand
 func _law_whisper6(gm: Game, pl: Player, en: Enemies, pr: Proj, _w: World, cam: Camera3D) -> void:
 	Store.save = Store.save0(); Store.save.cleared = Array(Store.playable()); Store.fix_save(); Store.settings.god = false; Store.settings.realmMode = "solo"; Store.settings.toyMode = "sweep"; Store.settings.wings = false; Law.swear("orc"); Store.save.law.won = ["demon"]; Whisper.pick("all"); const DT := 1.0 / 60.0
@@ -21386,7 +21386,7 @@ func _law_whisper6(gm: Game, pl: Player, en: Enemies, pr: Proj, _w: World, cam: 
 					harm[0] += 1000.0 - pl.hp; pl.hp = 1000.0)
 				both.push_back([path, roundi(harm[0]), roundi(5000.0 - e.hp), W.n, pr.list.size()])
 			mine["%s in %d" % [kind, way[0]]] = [both[0][0].size() > 5 and both[0][0] == both[1][0], both[0][1], both[1][1], both[0][2] > 100, both[1][2] - both[0][2], both[1][3], both[1][4]]
-	check("방식 2 is theirs alone ((다음 버전), the owner's, C-ㄷ-13: \"아군과 나는 해당 안돼게 해\"): a grenade and a rocket of yours in the air as you say it, in stage 1 and in the toy room, fly on to the same end to a hair and burst on him as they would have; the shot of his among them is the one that goes back",
+	check("방식 2 is theirs alone (1.107.0, the owner's, C-ㄷ-13: \"아군과 나는 해당 안돼게 해\"): a grenade and a rocket of yours in the air as you say it, in stage 1 and in the toy room, fly on to the same end to a hair and burst on him as they would have; the shot of his among them is the one that goes back",
 		mine.size() == 4 and mine.values().all(func(q: Array) -> bool: return q == [true, 11, 0, true, 11, 1, 0]), mine)
 	# ---- your side's, in the team battles: an ally's dart, his grenade and a robot's missile (the escort), your big robot's foam missile and its fist (the rush), a can of soda an ally threw (the freeze): with it and without, the same
 	var ours := {}
@@ -21461,9 +21461,9 @@ func _law_screens(gm: Game) -> void:
 	pick.call("orc"); var orc_says := _words(L.side); pick.call("demon"); var demon_says := _words(L.side); pick.call("elf"); var elf_says := _words(L.side); u.back(); var turned := [u.cur, out.duplicate(), Law.race()]
 	u.start_now(10); pick.call("elf"); L.go.pressed.emit(); await get_tree().process_frame; var once := [u.cur, u.dlg_title.text, ["이 게임에서 종족은 한 번만 고릅니다", "엘프의 것만 받습니다", "진행 상황을 초기화해야"].all(func(t): return u.dlg_text.text.contains(t)), u.dlg_ok.text, u.dlg_cancel.text, Law.race()]
 	u.dlg_cancel.pressed.emit(); once.append_array([u.cur, Law.race(), out.duplicate()]); L.go.pressed.emit(); u.dlg_ok.pressed.emit(); var went := [Law.race(), out.duplicate(), u.cur]; out.clear()
-	check("before the first sortie of stage 6 the oath's screen (the other stages start as ever): the four peoples to look at, what each is and what finishing with it leaves the 주인공, one of them to swear to; gone back from, nothing is begun and nobody is sworn to; the button asks first, for it is for the whole game ((다음 버전), C-ㄷ-8: \"처음선택한 종족으로 끝까지 가는거야\"): no, and nobody is; yes, and the sortie it held back goes on",
+	check("before the first sortie of stage 6 the oath's screen (the other stages start as ever): the four peoples to look at, what each is and what finishing with it leaves the 주인공, one of them to swear to; gone back from, nothing is begun and nobody is sworn to; the button asks first, for it is for the whole game (1.107.0, C-ㄷ-8: \"처음선택한 종족으로 끝까지 가는거야\"): no, and nobody is; yes, and the sortie it held back goes on",
 		other == ["", [1, "go"]] and held == ["oath", [], "엘프로 시작", true, ""] and looked == ["dwarf", "dwarf", "드워프로 시작", ""] and turned == ["menu", [], ""] and once == ["dlg", "엘프로 시작할까요?", true, "엘프로 시작", "더 생각하기", "", "oath", "", []] and went == ["elf", [10, "go"], ""] and note0.contains("법칙 · 출동 전에 네 종족 중 하나를 고르고, 그 종족으로 끝까지 갑니다 (한 번만 고름)"), [other, held, looked, turned, once, went, note0])
-	check("what the oath's screen says the elf leaves is what the owner set ((다음 버전), C-ㄷ-6: a skill to use, 20 seconds unseen, 30 % faster, half slipped, no sound of your feet or your guns, your body still to be hit, three minutes from its end; and the scope: on one gun, never changed, the mouse's wheel), what the dwarf does (1.102.0, C-ㄷ-4: his ultimate, three people tall, the hammer, the shield of 200 after five seconds, no ailment) and what the orc does (C-ㄷ-6: the roar for all of your side, 30 seconds of no stagger, no throw and no recoil, half as fast again, 50 health a second, once a stage; health out of the foes within 10 m, all of it close by, a tenth at 10 m, no more than they had), and the demon (C-ㄷ-8 and C-ㄷ-10: a jump of 5 m and 10 with a second, the wings opening by themselves on the way down, to be switched off; 關係逆轉 in its three ways, one of them chosen in the settings: five seconds and forty, at once and with no wait (C-ㄷ-12), all of theirs stopped for five and thirty)",
+	check("what the oath's screen says the elf leaves is what the owner set (1.107.0, C-ㄷ-6: a skill to use, 20 seconds unseen, 30 % faster, half slipped, no sound of your feet or your guns, your body still to be hit, three minutes from its end; and the scope: on one gun, never changed, the mouse's wheel), what the dwarf does (1.102.0, C-ㄷ-4: his ultimate, three people tall, the hammer, the shield of 200 after five seconds, no ailment) and what the orc does (C-ㄷ-6: the roar for all of your side, 30 seconds of no stagger, no throw and no recoil, half as fast again, 50 health a second, once a stage; health out of the foes within 10 m, all of it close by, a tenth at 10 m, no more than they had), and the demon (C-ㄷ-8 and C-ㄷ-10: a jump of 5 m and 10 with a second, the wings opening by themselves on the way down, to be switched off; 關係逆轉 in its three ways, one of them chosen in the settings: five seconds and forty, at once and with no wait (C-ㄷ-12), all of theirs stopped for five and thirty)",
 		["액티브 스킬", "바람걸음", "Q 키로 20초 동안 투명해져", "이동 속도 +30%", "회피율 50%", "발소리와 총소리 없음", "몸은 그대로라", "맞을 수 있습니다", "끝나고 3분 뒤에", "천리안 조준경", "마우스 휠로 확대", "총 하나에만", "바꾸거나 뗄 수 없습니다"].all(func(t): return elf_says.contains(t))
 		and ["액티브 스킬", "전쟁의 포효", "B 키로 크게 포효해", "모든 아군", "30초 동안 슈퍼아머", "경직과 밀림, 총기 반동 없음", "공격 속도 +50%", "초당 체력 50 회복", "스테이지마다 한 번만", "패시브", "피의 갈증", "반경 10 m", "100%", "10 m에서는 10%", "실제로 잃은 체력까지만"].all(func(t): return orc_says.contains(t)) and not orc_says.contains("조준경")
 		and ["액티브 스킬", "악마의 속삭임: 關係逆轉", "Q 키로 씁니다", "방식 1: 5초 동안 구체가 온몸을 감싸고", "방식 2: 쓰는 순간 전 맵에 떠 있는 적의 투사체가 모두 쏜 적에게", "방식 3(시간정지): 5초 동안 적의 투사체가 모두 멈추고, 그동안 쏜 것도 1 m를 못 감", "방식은 설정에서", "쿨타임은 방식 1이 40초, 방식 3이 30초, 방식 2는 없음", "패시브", "악마의 날개",
@@ -21495,7 +21495,7 @@ func _law_screens(gm: Game) -> void:
 	check("a stage of 6 won on the way, the result sheet says how the run stands (a fall says nothing of it); the last of them won, what the run leaves is shown over it with a fanfare, and the way to the gun the scope is to sit on (gone once it sits on one); the 메인메뉴 has the people finished, and stage 6 goes on as it: no other is asked for",
 		on_way == ["over", true, "스테이지 6의 법칙 · 엘프로 1/4 · 남은 곳 6-2, 6-A, 6-B", false] and boon == ["boon", true, "조준경 달러 가기", true, "over", "엘프로 스테이지 6을 끝까지 깼습니다", "custom", false, true, "", [10, "go"], "elf"]
 		and ["완주", "바람걸음", "천리안 조준경", "총기 커스텀", "이 게임은 끝까지 이 종족입니다"].all(func(t): return boon_says.contains(t)), [on_way, boon, boon_says])
-	# ---- a save from before (다음 버전) with two runs finished: which one it keeps, asked on the 메인메뉴 once, nothing of either till then
+	# ---- a save from before 1.107.0 with two runs finished: which one it keeps, asked on the 메인메뉴 once, nothing of either till then
 	Store.save.law = {"race": "demon", "done": [10], "won": ["elf", "dwarf"], "scope": ""}; Store.fix_save(); L.due_asked = false; u.back_stack.clear(); u.show_screen("menu"); await get_tree().process_frame; await get_tree().process_frame
 	var due_ := [u.cur, L.look, L.go.text, L.go.disabled, L.shut.visible, L.pic.over, Law.whose()]; var due_says := _words(L.side); pick.call("orc"); due_.append_array([L.go.text, L.go.disabled]); L.go.pressed.emit(); due_.push_back(u.cur); u.back(); due_.push_back(u.cur); u.show_screen("menu"); await get_tree().process_frame; await get_tree().process_frame; due_.append_array([u.cur, Law.due()])
 	u.sel = 10; u.start_now(10); pick.call("dwarf"); L.go.pressed.emit(); await get_tree().process_frame; var keeps := [u.cur, u.dlg_title.text, u.dlg_text.text.contains("드워프의 보상만 남고, 함께 깬 엘프의 보상은 사라집니다"), u.dlg_ok.text]; u.dlg_ok.pressed.emit(); keeps.append_array([Law.race(), Law.won(), Law.due(), Law.has_active("tower"), Law.has_part("farscope"), out.duplicate()]); out.clear()
@@ -21512,7 +21512,7 @@ func _law_screens(gm: Game) -> void:
 		and rows.size() == 2 and str(rows[0]).contains("액티브 스킬") and str(rows[0]).contains("거대 룬 포탑") and str(rows[1]).contains("룬 갑주 · 5초 동안 안 맞으면 방어막 200 · 상태 이상 면역")
 		and keys2.contains("게이지가 가득 차면 X 세우기") and keys2.contains("V 망치질") and not keys2.contains("마우스 휠 또는") and not keys2.contains("바람걸음") and keys3.contains("포탑 버튼 세우기") and by_hand.contains("포탑 버튼으로") and by_hand.contains("근접 버튼은") and not by_hand.contains("키로") and not by_hand.contains("키는")
 		and ["미사일 28 · 0.6초마다", "2,000", "+300", "26 m", "12초", "반경 6 m"].all(func(t): return numbers.contains(t)), [plain, forged, forged_says, rows, keys2.contains("X 세우기"), by_hand, numbers])
-	# ---- the orc's run finished ((다음 버전), C-ㄷ-6), and the elf's: the skills and what is always there, their keys, their numbers; each its own alone
+	# ---- the orc's run finished (1.107.0, C-ㄷ-6), and the elf's: the skills and what is always there, their keys, their numbers; each its own alone
 	Store.save.law = Law.blank(); u.back_stack.clear(); u.show_screen("menu"); var bare_ := [Codex.guns().any(func(c): return c.name in ["바람걸음", "전쟁의 포효"])]; u.open_sub("settings"); bare_.push_back(_words(u.set_body).contains("전쟁의 포효") or _words(u.set_body).contains("바람걸음")); u.back()
 	Store.save.law.won = ["orc"]; gm.begin(16); gm.stats.law = {"race": "orc", "done": 4, "of": 4, "end": true}; u.show_result("clear"); await get_tree().process_frame; var roared := [u.cur, L.b_pic.visible, L.b_pic.what, L.b_go.visible]; var roared_says := _words(L.b_body); L.b_no.pressed.emit(); roared.append_array([u.cur, L.said.text])
 	var has := {}; var nums := {}
@@ -21527,7 +21527,7 @@ func _law_screens(gm: Game) -> void:
 		and E5[1].contains("바람걸음 Q") and E5[1].contains("마우스 휠 또는") and not E5[1].contains("전쟁의 포효") and O5[1].contains("전쟁의 포효 B") and not O5[1].contains("바람걸음") and not O5[1].contains("마우스 휠 또는") and E5[2].contains("투명 버튼 (끝나고 3분 뒤 다시)") and O5[2].contains("포효 버튼 (스테이지마다 한 번)") and E5[3].contains("투명 버튼으로") and O5[3].contains("포효 버튼으로") and not (E5[3] + O5[3]).contains("키로")
 		and nums.keys() == ["elf 바람걸음", "orc 전쟁의 포효"] and ["20초", "3분", "+%d%%" % roundi((float(WindWalk.K().speed) - 1.0) * 100.0), "%d%%" % roundi(float(WindWalk.K().dodge) * 100.0)].all(func(t): return str(nums.get("elf 바람걸음", "")).contains(t)) and ["%d초" % int(WarCry.K().t), "한 번", "+%d%%" % roundi((float(WarCry.K().rate) - 1.0) * 100.0), "초당 %d" % int(WarCry.K().heal)].all(func(t): return str(nums.get("orc 전쟁의 포효", "")).contains(t)),
 		[bare_, roared, roared_says, has, nums])
-	# ---- the demon's ((다음 버전), C-ㄷ-8, C-ㄷ-10: "두 방식 각각 토글식으로 만들어봐", "하나더 추가해봐", "끌 수도 있고"): the three ways to choose between, the one taken told under them, and the wings' switch, in the settings and in a fight's pause menu
+	# ---- the demon's (1.107.0, C-ㄷ-8, C-ㄷ-10: "두 방식 각각 토글식으로 만들어봐", "하나더 추가해봐", "끌 수도 있고"): the three ways to choose between, the one taken told under them, and the wings' switch, in the settings and in a fight's pause menu
 	var switches := func(in_: Control) -> Dictionary:   # (each of the two rows there: its buttons' words, and which of them is on)
 		var out_ := {}
 		for q in in_.find_children("*", "HBoxContainer", true, false):
@@ -21599,7 +21599,7 @@ func _law_screens(gm: Game) -> void:
 		u.back_stack.clear(); u.show_screen("menu"); u.cu_gun = "rocket"; u.open_sub("custom"); await look_at.call(z, "custom", "the scope to be set on a gun"); (set_on.call()[0] as Button).pressed.emit(); await look_at.call(z, "dlg", "asked of the gun"); u.dlg_ok.pressed.emit(); await look_at.call(z, "custom", "on it")
 		u.cu_gun = "smg"; u.render_custom(); await look_at.call(z, "custom", "on another"); u.open_sub("settings"); await look_at.call(z, "settings", "its keys")
 		u.back_stack.clear(); u.show_screen("menu")
-	check("the law's screens at every size the touch rules name and on a phone held upright (the oath with each people, on the way and on another; the question; 6-1's, 6-A's and 6-B's briefings; a finished run and the result sheet under it; the scope to be set on a gun, asked, on it, on another; its keys in the settings; and ((다음 버전)) the dwarf's run finished, the orc's and the demon's, the gifts of each on the 주인공 screen, their keys (and the demon's two switches), the giant turret's card in the codex, and of a save with two runs finished which one is kept): nothing off the screen, over another or squeezed, every button a finger's size, every word whole and 11 or more",
+	check("the law's screens at every size the touch rules name and on a phone held upright (the oath with each people, on the way and on another; the question; 6-1's, 6-A's and 6-B's briefings; a finished run and the result sheet under it; the scope to be set on a gun, asked, on it, on another; its keys in the settings; and (1.107.0) the dwarf's run finished, the orc's and the demon's, the gifts of each on the 주인공 screen, their keys (and the demon's two switches), the giant turret's card in the codex, and of a save with two runs finished which one is kept): nothing off the screen, over another or squeezed, every button a finger's size, every word whole and 11 or more",
 		bad.is_empty() and looks.size() == 28 * 7 + 3, [bad, looks.size()])
 	u.free(); await get_tree().process_frame
 
@@ -23484,11 +23484,21 @@ func _colossus() -> void:
 ## stage shows yet. Here all of it is there, in the builds none of it, so nothing else in the game may ask for it: the day a stage
 ## does, its line comes off the filter (all four of them) and this check is told so by OWN
 func _packs() -> void:
-	const WEB := ", art/arms/arm_col.webp, art/arms/arm_nrm.webp, art/arms/*_r.res, art/arms/*_l.res"   # (1.106.0: your own arms' fine meshes and pictures; the web has the light ones only, ArmArt.fine)
+	# (1.106.0: your own arms' fine meshes and pictures, which the web version goes without, ArmArt.fine; 1.107.0: the drone's, stage 4's robot's and the ship's pictures and the robot's finest mesh too, and the app as well)
+	const LIGHT := ["art/arms/arm_col.webp", "art/arms/arm_nrm.webp", "art/arms/*_r.res", "art/arms/*_l.res", "art/patrol/patrol_0.res", "art/patrol/patrol_col.webp", "art/patrol/patrol_nrm.webp", "art/patrol/patrol_mat.webp", "art/drone/drone_col.webp", "art/drone/drone_nrm.webp", "art/drone/drone_mat.webp", "art/ship/mats.webp"]
 	const OWN := {"art/vulcan/*": ["VulcanArt", "vulcanart"], "art/an2/*": ["An2Art", "an2art"], "art/saetbyol/*": ["SaetbyolArt", "saetbyolart"], "sounds/s4_*": ["JetVoice", "jetvoice"]}
 	var cfg := ConfigFile.new(); cfg.load("res://export_presets.cfg"); var filters := []
 	for sec in cfg.get_sections(): if cfg.has_section_key(sec, "exclude_filter"): filters.push_back(cfg.get_value(sec, "exclude_filter"))
-	var web_too: bool = filters.size() == 4 and str(filters[0]).ends_with(WEB); if web_too: filters[0] = str(filters[0]).trim_suffix(WEB)
+	var fine := ", " + ", ".join(LIGHT); var web_too: bool = filters.size() == 4 and [0, 3].all(func(i: int) -> bool: return str(filters[i]).ends_with(fine)); if web_too: for i: int in [0, 3]: filters[i] = str(filters[i]).trim_suffix(fine)
+	# what stands for each there is in the game: the light one beside it
+	for q: String in LIGHT:
+		var at := "res://" + q; var small := at.get_basename() + ("_low.res" if q.ends_with("*_r.res") or q.ends_with("*_l.res") else "_s.webp")
+		if q.contains("*"):
+			var tail := q.get_slice("*", 1); var of := Array(DirAccess.get_files_at(at.get_base_dir())).filter(func(f: String) -> bool: return f.ends_with(tail))
+			if of.is_empty() or not of.all(func(f: String) -> bool: return FileAccess.file_exists(at.get_base_dir() + "/" + f.get_basename() + "_low.res")): web_too = false
+		else:
+			small = {"art/patrol/patrol_0.res": "res://art/patrol/patrol_1.res", "art/ship/mats.webp": "res://art/ship/mats_low.webp"}.get(q, small)
+			if not FileAccess.file_exists(at) or not FileAccess.file_exists(small): web_too = false
 	var left_out := Array(str(filters[0]).split(", ")).filter(func(q: String) -> bool: return q != "tests/*" and q != "*.txt")
 	var scripts := {}; var dirs: Array[String] = ["res://scripts"]
 	while not dirs.is_empty():
@@ -23501,7 +23511,7 @@ func _packs() -> void:
 		if not OWN.has(q) or not Array(DirAccess.get_files_at("res://" + at)).any(func(f: String) -> bool: return f.begins_with(head)): stale.push_back(q); continue
 		var re := RegEx.new(); re.compile("\\b%s\\b|%s" % [OWN[q][0], (at + "/") if head == "" else ("\"" + head)])
 		for f: String in scripts: if not owners.has(f) and re.search(scripts[f]) != null: asked.push_back([f + ".gd", q])
-	check("what the builds leave out (the final chapter's models and sounds, which no stage shows yet) nothing else in the game asks for; all four builds leave out the same, the web your own arms' fine meshes and pictures besides. Failing here means a stage now uses one: take its line off exclude_filter in all of export_presets.cfg, and off OWN here",
+	check("what the builds leave out (the final chapter's models and sounds, which no stage shows yet) nothing else in the game asks for; all four builds leave out the same, the web version and the app the finest of your arms, the drone, stage 4's robot and the ship besides, for each of which they have a light one. Failing here means a stage now uses one: take its line off exclude_filter in all of export_presets.cfg, and off OWN here",
 		filters.size() == 4 and web_too and filters.all(func(q: String) -> bool: return q == filters[0]) and asked.is_empty() and stale.is_empty() and left_out.size() == OWN.size(), [filters.size(), asked, stale])
 	# the models' files: each squeezed whole (tools/pack_res.sh), which makes them a quarter smaller
 	var loose := []; dirs = ["res://art", "res://data"]
@@ -23737,7 +23747,7 @@ func _closing() -> void:
 	check("...and 2-2's giant (1.105.0): his body is on the one layer the lamps leave alone from its first frame on, and nothing puts it on the casters' beside, which they light (his stand-in casts for him): put there and taken off again, the engine had the lamps hold him for good",
 		on_him.keys() == [alone] and S.w.lights.all(func(l: Light3D) -> bool: return l.light_cull_mask & alone == 0 and l.light_cull_mask & cast != 0), [on_him.keys(), alone])
 	# ---- a stage begun after another: nothing of the last is left in memory
-	var were := {}; var left := {}; var stages := [2, 3, 7, 8, 21, 22, Store.ST_ELF, Store.ST_PLAIN, Store.ST_ROAD, Store.ST_ALTAR, 4, 15]   # (4-1 and 4-3 since (다음 버전))
+	var were := {}; var left := {}; var stages := [2, 3, 7, 8, 21, 22, Store.ST_ELF, Store.ST_PLAIN, Store.ST_ROAD, Store.ST_ALTAR, 4, 15]   # (4-1 and 4-3 since 1.107.0)
 	for i in stages.size() + 1:
 		gm.begin(stages[i] if i < stages.size() else 1)
 		for f in 3: await get_tree().process_frame
@@ -23747,7 +23757,7 @@ func _closing() -> void:
 			if not last.is_empty(): left[stages[i - 1]] = last
 		if i < stages.size(): were[stages[i]] = _whose(gm, en, S.w)
 	var many := stages.map(func(st: int) -> int: return were[st].size())
-	check("a stage begun again leaves nothing of the one before in memory (1.103.0; till then every enemy of 2, 2-1, 3, 3-1 and 3-2, the giant of 2-2, and stage 6's battles with their maps stayed for good, 2 to 8 MB each time): the enemies, their sculpted bodies, the cages', the horde and its wall, the giant, a battle's mode, its map and its people; 4-1 and 4-3 with their robots ((다음 버전))", left.is_empty() and many.min() >= 3 and many[0] >= 200 and many[1] >= 60 and many[4] >= 600 and many[6] > 60 and many[10] >= 150 and many[11] >= 37, [left, many])
+	check("a stage begun again leaves nothing of the one before in memory (1.103.0; till then every enemy of 2, 2-1, 3, 3-1 and 3-2, the giant of 2-2, and stage 6's battles with their maps stayed for good, 2 to 8 MB each time): the enemies, their sculpted bodies, the cages', the horde and its wall, the giant, a battle's mode, its map and its people; 4-1 and 4-3 with their robots (1.107.0)", left.is_empty() and many.min() >= 3 and many[0] >= 200 and many[1] >= 60 and many[4] >= 600 and many[6] > 60 and many[10] >= 150 and many[11] >= 37, [left, many])
 	_beast_free(S)
 ## what a stage has made that is counted by who holds it, each [what it is, a weak hold on it]: the enemies and their bodies, the horde and the giant, a
 ## battle of stage 6 with its parts and its fighters, and the stage's own map
@@ -24347,26 +24357,27 @@ func _finest106() -> void:
 	var state := func() -> Dictionary:
 		var m := w.moon; var own := Finest._own.map(func(q: Array) -> Array: var o = q[0].get_ref(); return [] if o == null else (q[1] as Dictionary).keys().map(func(k: String) -> Variant: return o.get(k)))
 		return {"ssr": w.env.ssr_enabled, "moon": [m.directional_shadow_mode, m.directional_shadow_max_distance, m.directional_shadow_blend_splits, m.light_angular_distance], "lamps": w.lights.filter(func(l: OmniLight3D) -> bool: return l.shadow_enabled).size(), "wide": w.lights[0].light_size,
-			"lawn": w.lawn != null, "seem": [Gfx.seem, Gfx.seem_far], "ao": [w.ao.fine, w.ao.mat.get_shader_parameter("taps"), w.ao.mat.get_shader_parameter("max_px")], "own": own}
+			"lawn": w.lawn != null, "seem": [Gfx.seem, Gfx.seem_far], "ao": [w.ao.fine, w.ao.mat.get_shader_parameter("taps"), w.ao.mat.get_shader_parameter("max_px")], "own": own, "ship": ShipArt.mirror}
 	var set_to := func(mode: String, level: int, fp := true, web := false) -> Dictionary: Gfx.fplus = fp; w.web = web; w.gfx_mode = mode; w.gfx_apply(level); return state.call()
 	set_to.call("great", 6); Finest._own.clear()   # (what earlier checks' rooms gave it to polish: with its own numbers now)
 	var rows := {}; var odd := []; var shone := {}
 	for st: int in [1, 6, 3, 7, 4, 17]:
 		Gfx.fplus = true; w.gfx_mode = "great"; w.gfx_apply(6); gm.begin(st); var a: Dictionary = state.call(); var b: Dictionary = set_to.call("high", 7)
-		rows[st] = [b.ssr, b.lawn, b.lamps, b.moon[0], b.moon[1], b.seem, b.ao[0]]; shone[st] = Finest._own.filter(func(q: Array) -> bool: return q[0].get_ref() != null and (q[2] as Dictionary).keys().any(func(k: String) -> bool: return q[1][k] != q[2][k])).size()
+		rows[st] = [b.ssr, b.lawn, b.lamps, b.moon[0], b.moon[1], b.seem, b.ao[0]]; if not b.ship: odd.push_back([st, "the ship's floor does not mirror"])   # (3-1 and the ship polish nothing: what counts there is what is left of the stages before)
+		shone[st] = Finest._own.filter(func(q: Array) -> bool: return q[0].get_ref() != null and (q[2] as Dictionary).keys().any(func(k: String) -> bool: return q[1][k] != q[2][k])).size()
 		if a.own == b.own and shone[st] > 0: odd.push_back([st, "the floor does not shine"])
 		for other: Array in [["great", 6, true, false], ["auto", 7, true, false], ["high", 7, false, false], ["high", 7, true, true], ["low", 0, true, false]]:
 			if not other[2]: set_to.call("great", 6)   # (a game keeps to one renderer from its start)
 			var c: Dictionary = set_to.callv(other); set_to.call("great", 6); var back: Dictionary = state.call()
-			if c.ssr or c.lawn or c.lamps > 0 or c.wide > 0.0 or c.ao[0] or c.own != a.own or c.seem == Finest.SEEM: odd.push_back([st, other, c])
+			if c.ssr or c.lawn or c.lamps > 0 or c.wide > 0.0 or c.ao[0] or c.ship or c.own != a.own or c.seem == Finest.SEEM: odd.push_back([st, other, c])
 			if back != a: odd.push_back([st, other, "not as it was", a, back])
 			set_to.call("high", 7)
 		set_to.call("high", 7); gm.begin(st); var again: Dictionary = state.call()   # (a stage begun at 최고, as it is when it is chosen in the menu)
 		if again.ssr != b.ssr or again.lawn != b.lawn or again.lamps != b.lamps or again.moon != b.moon: odd.push_back([st, "begun at 최고", again])
 	var room := DirectionalLight3D.SHADOW_ORTHOGONAL; var open := DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	check(FI + "chosen by hand on the computer's own renderer, it brings mirrors where floors shine (1-1's wet docks, stage 3's tiles, the ship's plates, the kitchen), the shadows of the four nearest lamps, the moon's and the sun's as far as 160 m in the open, finer meshes farther off and finer occlusion; not on 자동's highest step, on another level, on the light renderer nor on the web, where every number is what it was",
+	check(FI + "chosen by hand on the computer's own renderer, it brings mirrors where floors shine (1-1's wet docks, stage 3's tiles, the ship's floors (since 1.107.0 by a shader of their own, ShipArt.mirrors), the kitchen), the shadows of the four nearest lamps, the moon's and the sun's as far as 160 m in the open, finer meshes farther off and finer occlusion; not on 자동's highest step, on another level, on the light renderer nor on the web, where every number is what it was",
 		odd.is_empty() and rows == {1: [false, false, 4, open, 160.0, Finest.SEEM, true], 6: [true, false, 4, open, 160.0, Finest.SEEM, true], 3: [true, false, 4, open, rows[3][4], Finest.SEEM, true], 7: [false, true, 4, open, 160.0, Finest.SEEM, true], 4: [true, false, 4, open, rows[4][4], Finest.SEEM, true],
-			17: [true, false, 4, room, rows[17][4], Finest.SEEM, true]} and shone[6] == 1 and shone[3] > 0 and shone[4] > 0 and shone[17] > 6, [odd.slice(0, 3), rows, shone])
+			17: [true, false, 4, room, rows[17][4], Finest.SEEM, true]} and shone[6] == 1 and shone[3] > 0 and shone[4] == shone[7] and shone[17] > 6, [odd.slice(0, 3), rows, shone])
 	var named := []
 	for r: String in Finest.ROOMS:
 		for n: String in Finest.ROOMS[r]:
@@ -24582,12 +24593,12 @@ func _starting106() -> void:
 		told[0][0] and told[0][1] == 1 and told[0][2] == 1 and told[0][3] != null and told[0][3] <= 5 and told[0][4] >= 95 and told[0][5] and told[0][6] == "" and told[1].slice(0, 4) == [true, Rehearsal.A_FRAME, -1, null] and told[1][6] == "", told)
 	gm.rehearsal = null; R.queue_free(); u.queue_free(); _beast_free(S)
 
-# ================= (다음 버전): the spaceship's insides, the owner's corridor all through it (ShipArt; tools/ship makes what it draws) =================
+# ================= 1.107.0: the spaceship's insides, the owner's corridor all through it (ShipArt; tools/ship makes what it draws) =================
 ## The owner's (C-ㄱ-7), with a corridor of their own: "전체적으로 우주선 내부를 이런 테마로 바꿔. 스테이지4,4-1,4-2도". That you walk, hide and shoot in it as you did; that
 ## what is drawn has no hole in it and nothing you could see is left out; where a shot leaves its mark; its doors, signs, windows, lamps and screens; the gravity device's
 ## light over the hall; that it is lighter at a lower picture quality; that it is let go of as you leave. Seen for real it is aim.tscn's (-- --only=ship). Alone too
 ## ("-- --only=ship")
-const SHIP_LOOK := "stage 4's ship ((다음 버전), the owner's corridor all through it): "
+const SHIP_LOOK := "stage 4's ship (1.107.0, the owner's corridor all through it): "
 func _ship_look() -> void:
 	reset_test_state(); seed(4747); var fp := Gfx.fplus; Gfx.fplus = false   # (as the web draws it, whatever ran before; the computer's renderer sees it in aim.tscn)
 	var w := World.new(); add_child(w); var cam := Camera3D.new(); cam.rotation_order = EULER_ORDER_YXZ; cam.fov = 74.0; add_child(cam)
@@ -24884,14 +24895,14 @@ func _sl_let_go(gm: Game) -> void:
 	gm.begin(2); check(SHIP_LOOK + "its pictures and meshes are kept while you go from one of its parts to the next, and let go of once you are elsewhere",
 		had.all(func(n: int) -> bool: return n > 0) and same and ShipArt._mats.is_empty() and ShipArt._tx.is_empty() and ShipArt._res.is_empty() and ShipArt._skins.is_empty() and ShipArt._faces.is_empty() and Ship._tx.is_empty(), [had, same]); _sl_tm.clear()
 
-# ---------------- (다음 버전): stage 4's 격투 순찰 로봇 ----------------
+# ---------------- 1.107.0: stage 4's 격투 순찰 로봇 ----------------
 ## The owner, with two sheets of pictures and a film: "순찰로봇을 이렇게 바꿔. 사진을 최고화질로 3D모델로 만들고 동영상처럼 이펙트가 나게
 ## 해. 이제 이름은 격투 순찰 로봇이다. 영상 마지막의 날라차기는 이 로봇이 주인공과 멀리 떨어져있으면 달려와서 하는 공격이고 다른 동작은
 ## 복싱의 원투원 에다가 앞차기 옆차기인데 이게 하나의 연계기이다. 가까이 있으면 쓰는 스킬로 펀치의 데미지는 약하지만 발차기의 데미지는 세고
 ## 옆차기가 가장 데미지가 세다. 날라차기는 주인공이 약간 뒤로 밀려나지만 데미지는 중간수준이다." Its model, its name, its two attacks frame
 ## by frame as the game runs them, its feet on the floor, what shows and what is heard when, how it goes down, how light it is as the
 ## quality goes down. What it looks like is seen in a window, by both renderers (aim.tscn -- --only=patrol). Alone too ("-- --only=patrol")
-const PATROL := "stage 4's fighting patrol robot ((다음 버전)): "
+const PATROL := "stage 4's fighting patrol robot (1.107.0): "
 func _patrol_bot() -> void:
 	reset_test_state(); seed(4110); var S := _beast_set(); var pl: Player = S.pl; S.cam.fov = 74.0; S.t = 0.0; S.log = []; pl.invuln = 1e9
 	_pb_model(); _pb_files(); _pb_crew(S)

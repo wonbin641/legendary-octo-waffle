@@ -93,7 +93,7 @@ func occupied(minx: float, minz: float, maxx: float, maxz: float, m: float) -> b
 ## collision, the next step along the side was blocked by that box, and move_xz's push back out of it went to the box's far
 ## end: a toy car crawling along the toy room's south wall was thrown to the room's north-west corner in one step.
 ## (the float rounding is at most 8 millionths of a metre this side of 256 m, the largest world being 178)
-## A head against a ceiling is the same ((다음 버전)): held at the ceiling less its height, a body came out of the rounding just inside the
+## A head against a ceiling is the same (1.107.0): held at the ceiling less its height, a body came out of the rounding just inside the
 ## ceiling's box, and its next step was pushed out of that box's far side. In the ship (4-1 to 4-3) that threw you through the walls,
 ## out over its roof: on the demon's wings, and until then with the jetpack
 const TOUCH := 1e-5

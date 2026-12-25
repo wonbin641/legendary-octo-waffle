@@ -110,7 +110,7 @@ func _warded(ci, c: Vector2, pl: Player) -> void:
 	var a := clampf(ward_hit_t / SLIP * 1.7, 0.0, 1.0); var rot := atan2(d.x * cos(pl.yaw) - d.y * sin(pl.yaw), -d.x * sin(pl.yaw) - d.y * cos(pl.yaw)); var w := 0.8 if ward_broke else 0.55
 	for q: Array in [[9.0 if ward_broke else 6.0, 0.28], [3.0, 0.95]]: ci.draw_arc(c, 68.0, -PI * 0.5 - w + rot, -PI * 0.5 + w + rot, 22, Color(WARD, a * float(q[1])), float(q[0]))
 
-## 바람걸음 and 전쟁의 포효 while they are on ((다음 버전), WindWalk, WarCry): the edges of the view cool and pale, or warm with embers,
+## 바람걸음 and 전쟁의 포효 while they are on (1.107.0, WindWalk, WarCry): the edges of the view cool and pale, or warm with embers,
 ## coming and going once a second in their last three; and how long they have yet, by the crosshair (_status; a touch screen's
 ## buttons say it themselves, Main._skill_face)
 ## The demon's two likewise: 악마의 속삭임 (Whisper) and the switch of 악마의 날개 (Wings: a passive, on for good, with no time to run out)
@@ -127,7 +127,7 @@ func _skill_line() -> String:
 		var w = _skill(k)
 		if w != null and w.on and w.left > 0.0: return "%s %d초" % [SKILL[k][0] if k != "whisper" else w.called(), ceili(w.left)]
 	return ""
-## 關係逆轉, or 時間停止 ((다음 버전), Whisper): as it is said the four letters come down on the view one after another as a brush's, over the
+## 關係逆轉, or 時間停止 (1.107.0, Whisper): as it is said the four letters come down on the view one after another as a brush's, over the
 ## crosshair in the view's upper third, stand, and go; under every piece of the glass. 움직임 줄이기: all four at once, only coming and going
 const SAID := {"each": 0.09, "down": 0.13, "stay": 1.05, "out": 0.4}
 var _said_y := 0.0; var _said_n := 0   # (where they stand: under the box at the top as it was when they were said; for which time of its use)
@@ -147,7 +147,7 @@ func _said(ci, s: Vector2) -> void:
 ## the key of it for its chip (" · Q"), nothing while the pad has no button free for it
 func _skill_key(k: String) -> String: var t: String = m.press_by(k).trim_suffix(" 키로").trim_suffix("으로"); return "" if t.contains(" 뒤 ") else " · " + t
 
-## 피의 갈증 ((다음 버전), Enemies.drain): health drawn into you out of whom you hurt, seen as red motes from him to you (a shotgun's
+## 피의 갈증 (1.107.0, Enemies.drain): health drawn into you out of whom you hurt, seen as red motes from him to you (a shotgun's
 ## balls and a machine gun's rounds together, not one by one) and softly heard. The health bar's own glow says how it grew
 const SIP := 0.07; const SIP_SND := 0.2
 var sip := 0.0; var sip_from := Vector3.ZERO; var sip_t := 0.0; var sip_snd := 0.0
@@ -296,7 +296,7 @@ func _t(ci, font: Font, text: String, x: float, y: float, fs: int, col: Color, a
 	if shadow: ci.draw_string(font, Vector2(px + 1, py + 1.5), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0, 0, 0, 0.75 * col.a))
 	ci.draw_string(font, Vector2(px, py), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col); return w
 
-## (다음 버전) stage 4's ship is gold inside, as the owner's corridor is, and so is what is said under the crosshair: aboard it a dark plate
+## 1.107.0 stage 4's ship is gold inside, as the owner's corridor is, and so is what is said under the crosshair: aboard it a dark plate
 ## lies behind that, as behind the rest of the display. Nowhere else
 func _dark(ci, g: Game, r: Rect2, a := 1.0) -> void:
 	if Store.ship(g.stage) != "": _panel(ci, r, Color(PANEL, PANEL.a * a), Color(LINE, LINE.a * a))
@@ -743,7 +743,7 @@ func _items(touch: bool, g: Game = null) -> Array:
 	var tw: HeroTower = m.enemies.turret if (m != null and m.get("enemies") != null) else null   # (거대 룬 포탑, once yours, 1.102.0: how near it is, or how it stands. A touch screen's button says the first)
 	if tw != null and tw.up(): chips.push_back([("포탑 체력 %d%%" % ceili(tw.health() * 100.0)) if touch else "룬 포탑 %d초 · 체력 %d%%" % [ceili(tw.left), ceili(tw.health() * 100.0)], "low" if tw.health() <= 0.3 else ""])
 	elif tw != null and not touch: chips.push_back(["룬 포탑 준비 · " + m.press_by("turret").trim_suffix(" 키로").trim_suffix("으로") if tw.ready() else "룬 포탑 %d%%" % tw.pct(), "jet" if tw.ready() else ""])
-	for k: String in ([] if touch else SKILL.keys()):   # (바람걸음 or 전쟁의 포효, (다음 버전): the same; the cry's gone once cried and over. Its button says it on a touch screen)
+	for k: String in ([] if touch else SKILL.keys()):   # (바람걸음 or 전쟁의 포효, 1.107.0: the same; the cry's gone once cried and over. Its button says it on a touch screen)
 		var w = _skill(k)
 		if w != null and not (w.on and w.left > 0.0 and _lined) and not (k == "cry" and w.spent and not w.on): chips.push_back(["%s %s" % [SKILL[k][0] + (" (%s)" % Whisper.WAYS[Whisper.way()][0] if k == "whisper" else ""), w.says()] + (_skill_key(k) if w.ready() else ""), "jet" if w.ready() and k != "wings" else ""])
 	if g != null and g.has_flask(): chips.push_back([("연금술 폭탄 준비" if touch else "연금술 폭탄 · G") if g.flask_cd <= 0.0 else "연금술 폭탄 %d초" % ceili(g.flask_cd), "jet" if g.flask_cd <= 0.0 else ""])

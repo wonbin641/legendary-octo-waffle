@@ -164,7 +164,7 @@ var jet_last_tap := -9.0
 var in_up := false
 var in_down := false
 
-## (1.101.0, the owner's: "회피율50프로"; (다음 버전): only while 바람걸음 is on, "이속30프로 증가, 회피율 50프로") 바람걸음, the active skill
+## (1.101.0, the owner's: "회피율50프로"; 1.107.0: only while 바람걸음 is on, "이속30프로 증가, 회피율 50프로") 바람걸음, the active skill
 ## that stage 6 finished as the elf leaves the 주인공 (Law.REWARD, WindWalk, which sets these two): faster on their feet (swift,
 ## update), and of what is thrown at them half is slipped (dodge): one throw of the coin to each attack (a round, a cut, a bite,
 ## a charge, a blast of theirs) as it lands, and a slipped one does nothing at all: no harm, none of what comes with it (a wound, a
@@ -192,7 +192,7 @@ var ward := 0.0; var ward_t := 0.0   # what is left of it; how long since the la
 var on_ward: Callable = Callable()   # (what: "up" it is there again, "hit" it held a blow, "gone" broken by one; from): seen and heard (Main)
 func ward_max() -> float: return 0.0 if realm or no_hp else Law.ward()
 func immune() -> bool: return not realm and Law.immune()
-## ((다음 버전), the owner's, C-ㄷ-6: "슈퍼아머(경직,밀림없음.총기 반동없음.)공격속도50%증가") 전쟁의 포효, the orc's active skill, while it
+## (1.107.0, the owner's, C-ㄷ-6: "슈퍼아머(경직,밀림없음.총기 반동없음.)공격속도50%증가") 전쟁의 포효, the orc's active skill, while it
 ## lasts (WarCry sets these two). firm: nothing staggers you, throws you or carries you off (FIRM; a shove: Enemies.update, which
 ## gives you your own way back), and your guns do not kick (Guns); what strikes you still hurts. haste: how much faster you attack
 var firm := false; var haste := 1.0
@@ -259,7 +259,7 @@ func launch(v: Vector3) -> void:
 	vel = v; grounded = false; launched = true; jump_buf = 0.0
 
 ## a press of jump at time now (seconds): the second within 0.35 s lights the jetpack, if you have one. (With the demon's wings out the
-## first two presses are theirs, and only two more light it, (다음 버전); without gravity it is as it was)
+## first two presses are theirs, and only two more light it, 1.107.0; without gravity it is as it was)
 func jet_tap(now: float) -> void:
 	if wings and not zero_g and air_n < 1: jet_last_tap = -9.0; return
 	var dbl := now - jet_last_tap < 0.35; jet_last_tap = now
@@ -273,7 +273,7 @@ func jet_tap(now: float) -> void:
 	vel.y = maxf(vel.y, 3.0); grounded = false
 	if say.is_valid(): say.call("제트백팩 · 점프 위로 · 내려가기 아래로")
 
-## ((다음 버전), the owner's; first, C-ㄷ-8, "상시 날아다니는거야. 끌 수도 있고"; then C-ㄷ-10: "악마의 나는 방식을 변경해. 패시브 스킬이고 점프하면 기존보다 몇배의
+## (1.107.0, the owner's; first, C-ㄷ-8, "상시 날아다니는거야. 끌 수도 있고"; then C-ㄷ-10: "악마의 나는 방식을 변경해. 패시브 스킬이고 점프하면 기존보다 몇배의
 ## 높이로 점프한다.한4~5m정도. 그리고 이단점프가 가능하다. 이단점프하면 10m는 올라가겠지. 높은곳에서 떨어져도 자동으로 날개가 펴져서 서서히 내려온다")
 ## 악마의 날개, what stage 6 finished as the demon leaves the 주인공 (Law.REWARD; Wings says when they are out). One beat of them carries
 ## a jump WING.leap metres up, where a jump on foot is 1.15; one more in the air, WING.again on top of it whenever it is struck on the way up
@@ -421,7 +421,7 @@ func update(dt: float, cam: Camera3D, time: float) -> void:
 ## floating (4-3 without gravity): moved only by your guns' kick (push) and by kicking off what you touch, drifting on, a little
 ## slowed by the hall's air; each way on its own, softly bouncing off what it meets. With the jetpack lit (1.57.0) it flies you
 ## instead, every way at will (JET_ZG); the guns still kick you, and it brings you back to the way you steer. With the demon's wings
-## out ((다음 버전)) a kick is WING.kick times as hard, and once between two of them a beat in the middle of the air sends you the way you look
+## out (1.107.0) a kick is WING.kick times as hard, and once between two of them a beat in the middle of the air sends you the way you look
 func _float(dt: float, cam: Camera3D, time: float) -> void:
 	recoil_pitch *= exp(-dt * 9)
 	var stunned := stun_t > 0.0

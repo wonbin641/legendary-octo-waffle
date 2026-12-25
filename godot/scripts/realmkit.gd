@@ -196,7 +196,7 @@ func act(f: Realm.Fighter, I: Dictionary, dt: float) -> void:
 	f.aim = eyes
 
 # ---------------- 이지모드: the weapon goes off by itself ----------------
-## 이지모드 in stage 6 ((다음 버전), C-ㄷ-14, the owner's: "근데 6스테이지는 왜 이지모드가 적용안되는거지?"). Its auto-fire was the guns'
+## 이지모드 in stage 6 (1.107.0, C-ㄷ-14, the owner's: "근데 6스테이지는 왜 이지모드가 적용안되는거지?"). Its auto-fire was the guns'
 ## alone (Guns.auto_fire), and here you carry none: your people's weapon had nobody to loose it but you. Now it goes off by
 ## itself too (Realm._hands asks, only in 이지모드 and never while you pull the trigger or hold the right button): at whoever
 ## of theirs the crosshair is on or all but on (CONE past his edge, the guns' own), seen, within the weapon's own reach; at
@@ -639,7 +639,7 @@ func _off(th: Dictionary, at: Vector3) -> float:
 
 # ---------------- the ultimates ----------------
 ## where an elf's rain of stars comes down: where he looks, as far as 45 m, on the ground there (RealmLook shows you the place
-## beforehand, (다음 버전), C-ㄷ-14)
+## beforehand, 1.107.0, C-ㄷ-14)
 func star_at(f: Realm.Fighter) -> Vector3:
 	var o := muzzle(f); var far := float(Races.ULT.elf.range); var at := o + f.aim * far
 	if Phys.raycast_static(o, f.aim, far): at = o + f.aim * maxf(0.0, Phys.rh_t - 0.2)

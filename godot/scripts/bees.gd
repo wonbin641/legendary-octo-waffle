@@ -293,7 +293,7 @@ func tick(dt: float) -> void:
 	var player := R.player; var foot := player.pos; var halt: Whisper = R.en.whisper if R.en.whisper != null and R.en.whisper.halts() else null
 	for i in range(arrows.size() - 1, -1, -1):
 		var a: Dictionary = arrows[i]
-		if halt != null and not a.stuck: a.p = halt.still(a, a.p, a.v, dt); continue   # (시간정지, (다음 버전))
+		if halt != null and not a.stuck: a.p = halt.still(a, a.p, a.v, dt); continue   # (시간정지, 1.107.0)
 		a.life = float(a.life) - dt
 		if a.stuck:
 			if float(a.life) <= 0.0: arrows.remove_at(i)

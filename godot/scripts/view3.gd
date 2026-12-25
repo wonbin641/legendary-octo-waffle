@@ -428,13 +428,13 @@ func body(dt: float) -> void:
 	h.blade = lerpf(h.blade, bl * (1.0 - 0.35 * pl.sprint_blend), 1.0 - exp(-dt * 9.0)); h.cheek = lerpf(h.cheek, float(H[3]) * a if both and g.reload_t <= 0.0 else 0.0, 1.0 - exp(-dt * 12.0))
 	h.guard = lerpf(h.guard, 0.0 if g.none else 1.0, 1.0 - exp(-dt * 8.0))
 	h.jolt = Vector3(-g.kick_z * 0.35 - clampf(0.25 - pl.since_hurt, 0.0, 0.25) * 0.5, 0.0, 0.0)
-	var wg: Wings = m.enemies.wings; h.wear_wings(wg != null and (wg.on or wg.open > 0.0))   # (the demon's, (다음 버전))
+	var wg: Wings = m.enemies.wings; h.wear_wings(wg != null and (wg.on or wg.open > 0.0))   # (the demon's, 1.107.0)
 	if wg != null: h.wing_open = wg.open * (1.0 - 0.4 * a); h.wing_beat = wg.beat; h.wing_calm = wg.calm; h.wing_hole = 0.0 if fallen_ else lerpf(0.17, 0.32, a)   # (aiming: drawn in, and more of the picture's middle clear of them)
 	h.step(dt)
 
 func world_room() -> bool: return m.world.toy != null
 
-## 악마의 날개 as you see your own out of your own eyes ((다음 버전), Wings.near): their ends come round to the two sides of the picture,
+## 악마의 날개 as you see your own out of your own eyes (1.107.0, Wings.near): their ends come round to the two sides of the picture,
 ## however wide it is: down past you in the beat that throws you up, and held there while they hold a fall; never in its middle, and
 ## out of it as you aim. (Bigger than the hero's and further behind you, or you would see them edge on)
 const ENDS := {"size": 1.6, "at": Vector3(0.0, -0.22, 0.35), "beat": 0.7, "held": 0.8, "out": 1.3}   # (the longest finger's end: this share of the way out to the picture's side)

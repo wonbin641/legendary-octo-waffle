@@ -1039,10 +1039,10 @@ func _shots(dt: float) -> void:
 			var f3 := clampf(float(q.t) / float(FIST.back), 0.0, 1.0); var b3: Vector3 = q.to
 			n.position = b3.lerp(hand.global_position, f3 * f3)
 			if f3 >= 1.0:
-				if q.has("home") and phase == "play": hurt(str(q.team), "robot", float(FIST.dmg), hand.global_position)   # (sent back by 악마의 속삭임: it comes home as a blow, (다음 버전))
+				if q.has("home") and phase == "play": hurt(str(q.team), "robot", float(FIST.dmg), hand.global_position)   # (sent back by 악마의 속삭임: it comes home as a blow, 1.107.0)
 				n.queue_free(); flying.remove_at(i); hand.visible = true; Snd.play("clank", 1.0, hand.global_position)
 
-## 시간정지 ((다음 버전), Whisper.still): one of theirs while it lasts; one just fired comes to rest before its pod or its wrist, and its way goes on from there
+## 시간정지 (1.107.0, Whisper.still): one of theirs while it lasts; one just fired comes to rest before its pod or its wrist, and its way goes on from there
 func _hangs(q: Dictionary, w: Whisper, dt: float) -> void:
 	var n: Node3D = q.node; var fist := str(q.kind) == "fist"; var a: Vector3 = q.from; var b: Vector3 = q.to; n.visible = true
 	var v := (b - a) / float(FIST.out) if fist else (b - a) / float(q.dur) + Vector3(0.0, PI * float(q.h) / float(q.dur), 0.0)

@@ -370,7 +370,7 @@ func _shift(d: Vector3) -> bool:
 		if ruins.free_for_him(q): rig.pos = q; return true
 	return false
 func _turn(want: float, rate: float, dt: float) -> float: var d := wrapf(want - rig.yaw, -PI, PI); rig.yaw = wrapf(rig.yaw + clampf(d, -rate * dt, rate * dt), -PI, PI); return absf(d)
-## where he takes you to be ((다음 버전)): where you are; while he cannot see you (바람걸음, WindWalk) the place he looks for you at now, and
+## where he takes you to be (1.107.0): where you are; while he cannot see you (바람걸음, WindWalk) the place he looks for you at now, and
 ## he keeps at that till the blow he is at is over. Where he goes and what he aims at go by it, what meets a body by where you are
 func _you() -> Vector3: return en.sought(e)
 func _to_you() -> Vector3: var p := _you(); return Vector3(p.x - rig.pos.x, 0, p.z - rig.pos.z)
@@ -621,7 +621,7 @@ func _flights(dt: float) -> void:
 		nd.global_position = q
 		if fx and int(f.t * 30.0) != int((f.t - dt) * 30.0): fx.dust(q, Vector3.ZERO, 0.8, 0.5, 1.5, Color(0.2, 0.2, 0.2, 0.3), R.randf() * TAU)
 		if land: _crash(f, q); fly.remove_at(i)
-## 시간정지 ((다음 버전), Whisper): what he has thrown at you hangs in the air while it lasts
+## 시간정지 (1.107.0, Whisper): what he has thrown at you hangs in the air while it lasts
 func _halt() -> Whisper: return en.whisper if en.whisper != null and en.whisper.halts() else null
 func _crash(f: Dictionary, at: Vector3) -> void:
 	var car: bool = f.kind == "car"; var nd: MeshInstance3D = f.node; var gy := Phys.ground_at(at.x, at.y + 0.3, at.z, 0.4); en.animals.unwarn()
@@ -698,7 +698,7 @@ func _roar(t0: float, t1: float, dt: float, yaw_to: float) -> void:
 		if R.randf() < 0.4: fx.gore(m + w * 0.8, w * R.randf_range(5.0, 11.0) + Vector3(R.randf_range(-2, 2), R.randf_range(-1, 2), R.randf_range(-2, 2)), 0.9, 0.06, 0.02, Color(0.3, 0.02, 0.015, 0.8), 9.8, 0.6)
 	if player == null or watched: return
 	var eye := _eye(); var d := eye.distance_to(m); var open := d < ROAR_R and in_the_open(player.pos); player.shake = maxf(player.shake, (0.34 if open else 0.13) * clampf(1.25 - d / ROAR_R, 0.3, 1.0))
-	if open and not braced and player.resists("경직"): braced = true   # (룬 갑주, 전쟁의 포효: it does not hold you, (다음 버전); the push is Enemies.update's to take back)
+	if open and not braced and player.resists("경직"): braced = true   # (룬 갑주, 전쟁의 포효: it does not hold you, 1.107.0; the push is Enemies.update's to take back)
 	_slow(0.6 if open and not braced else 1.0)
 	if not open or not told.has("roar"): return   # (his first, his name over it, holds you but does you no harm: you learn what it is)
 	var a := Vector3(player.pos.x - rig.pos.x, 0, player.pos.z - rig.pos.z).normalized(); var far := 1.0 - 0.5 * smoothstep(16.0, ROAR_R, d); player.vel += a * 7.0 * k * far * dt; _roar_t += dt
@@ -962,7 +962,7 @@ func _air(d: Dead, dt: float) -> void:
 	d.st = LIE; d.t = R.randf_range(0.7, 1.4); f.zb.turn(ZombieArt.LIE, 0.15)
 	if not f.alive: herd.erase(d); f.herd = null; f.dead_t = 0.5; d.wild = false
 
-## one he threw at you, sent back at him (악마의 속삭임, (다음 버전)): straight to him, and into him as hard as he would have struck you
+## one he threw at you, sent back at him (악마의 속삭임, 1.107.0): straight to him, and into him as hard as he would have struck you
 func _home(d: Dead) -> void:
 	var p := d.e.pos + Vector3(0, 0.9, 0); var q := near(p); var to: Vector3 = (q[1] as Vector3) - p
 	if float(q[0]) > 0.9 and d.t < 3.0: d.v = to.normalized() * 28.0; return

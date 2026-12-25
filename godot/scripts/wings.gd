@@ -1,6 +1,6 @@
 class_name Wings
 extends Node3D
-## 악마의 날개, the passive that stage 6 finished as the demon leaves the 주인공 ((다음 버전), the owner's; Law.REWARD.demon; the name is
+## 악마의 날개, the passive that stage 6 finished as the demon leaves the 주인공 (1.107.0, the owner's; Law.REWARD.demon; the name is
 ## ours). In stages 1 to 5 a jump goes five metres up and one more in the air to ten, and a fall from high is let down slowly by itself
 ## (C-ㄷ-10; before that, C-ㄷ-8, you flew all the time). How is Player's (wings, _leap, _spreads; without gravity _float); here is when, and
 ## how they are heard and seen. They are yours from the stage's first moment, till you switch them off and from when you switch them on again

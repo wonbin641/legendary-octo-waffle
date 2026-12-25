@@ -154,7 +154,7 @@ static func shown(c: Color) -> Color:
 func glow(at: Vector3, vel: Vector3, life: float, s0: float, s1: float, col: Color, grav := 0.0, drag := 0.0) -> void:
 	_glow.emit(at, vel, life, s0, s1, col, grav, drag)
 
-## health drawn out of one you hurt into you (피의 갈증, Hud._sips, (다음 버전)): a few red motes from him to you, there the sooner the nearer,
+## health drawn out of one you hurt into you (피의 갈증, Hud._sips, 1.107.0): a few red motes from him to you, there the sooner the nearer,
 ## rising a little on the way; to where you will be then, going as you go now (run). Laid over as blood is, a glow round each:
 ## light alone, added to snow or a pale wall, does not show
 const SIP_G := 5.0

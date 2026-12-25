@@ -1,6 +1,6 @@
 class_name WhisperArt
 extends Node3D
-## What 악마의 속삭임 looks like ((다음 버전), Whisper): 關係逆轉 its first two ways, 時間停止 its third. In the demons' violet:
+## What 악마의 속삭임 looks like (1.107.0, Whisper): 關係逆轉 its first two ways, 時間停止 its third. In the demons' violet:
 ## - the ball (way 1): a thin film all round you, faint threads of light flowing over it, bright only at its rim, so from inside
 ##   you see the fight through it; where a shot is turned a ripple runs out from the place; the four letters 關係逆轉 go round it at
 ##   your waist, over and over (from inside they read from inside), against the way the threads flow. It closes round you from the

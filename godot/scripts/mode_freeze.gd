@@ -239,7 +239,7 @@ func _start_look() -> void:
 
 ## anyone who has moved since the look began, or fires: caught
 func _watch() -> void:
-	if m.en.unseen(): ref[m.player] = m.player.pos; ref_shots = m.guns.shots   # (바람걸음: the room's owner does not see you move either, (다음 버전))
+	if m.en.unseen(): ref[m.player] = m.player.pos; ref_shots = m.guns.shots   # (바람걸음: the room's owner does not see you move either, 1.107.0)
 	elif m.player_in() and not _is_caught(m.player):
 		var p0: Vector3 = ref.get(m.player, m.player.pos); var p: Vector3 = m.player.pos
 		if Vector2(p.x - p0.x, p.z - p0.z).length() > MOVE_TOL or absf(p.y - p0.y) > 0.6 or m.guns.shots > ref_shots or m.guns.melee_on: _catch(m.player)
@@ -356,7 +356,7 @@ func _cans(dt: float) -> void:
 	var halt: Whisper = m.game.enemies.whisper if m.game.enemies.whisper != null and m.game.enemies.whisper.halts() else null
 	for i in range(flying.size() - 1, -1, -1):
 		var q: Dictionary = flying[i]
-		if halt != null and str(q.team) == "them": q.pos = halt.still(q, q.pos, q.vel, dt); (q.node as Node3D).position = q.pos; continue   # (시간정지, (다음 버전))
+		if halt != null and str(q.team) == "them": q.pos = halt.still(q, q.pos, q.vel, dt); (q.node as Node3D).position = q.pos; continue   # (시간정지, 1.107.0)
 		q.vel.y -= 15.0 * dt; var np: Vector3 = q.pos + q.vel * dt
 		var hit: bool = np.y <= Phys.ground_at(np.x, q.pos.y, np.z, 0.1) + 0.05 or Phys.collide_at(np.x, np.y, np.z, 0.15, 0.3) != null
 		q.pos = np; (q.node as Node3D).position = np; (q.node as Node3D).rotation.x += dt * 12.0

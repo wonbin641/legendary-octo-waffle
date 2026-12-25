@@ -1912,7 +1912,7 @@ MITE_GUN = {
 SOUNDS.update(MITE_GUN)
 
 
-# what the elf and the orc leave the 주인공 (WindWalk, WarCry, Enemies.drain; (다음 버전), C-ㄷ-6). 바람걸음: a gust that climbs and
+# what the elf and the orc leave the 주인공 (WindWalk, WarCry, Enemies.drain; 1.107.0, C-ㄷ-6). 바람걸음: a gust that climbs and
 # closes over you, three glassy notes going up in it; the same let go (the gust running off, the notes coming down); and ready
 # again, two soft notes of a leaf flute. 전쟁의 포효: one great throat with two more behind it, its mouth opening from "o" to "a", growling
 # 27 times a second, the breath tearing in it, a war drum under its start; what stands about throws it back a quarter of a
@@ -1951,7 +1951,7 @@ BOONS = {
         swept(11050, 0.24, 'bandpass', 1.6, lambda t: 480 + 4300 * t, lambda t: 0.5 * math.sin(math.pi * min(1.0, t / 0.24)) ** 1.5)],
 }
 SOUNDS.update(BOONS)
-# what the demon leaves the 주인공 (Wings, Whisper; (다음 버전), C-ㄷ-8). 악마의 날개: one beat of great leather wings (three takes; low
+# what the demon leaves the 주인공 (Wings, Whisper; 1.107.0, C-ㄷ-8). 악마의 날개: one beat of great leather wings (three takes; low
 # and soft, it is heard all the time you fly), the two of them spread (the skin filling with a clap) and folded (it creases and
 # shuts). 악마의 속삭임: 關係逆轉: the four characters' own sounds (관계역전) said by a mouth with no voice in it, twice, the second throat
 # larger and a moment late. The sphere closing round you: that, over a low hum that swells with it; a soft pulse for each second it
@@ -1998,7 +1998,7 @@ DEVIL = {
         swept(11320 + k, dur, 'bandpass', 4.0, lambda t, m=m: NOTE(m) * 4.0, lambda t, dur=dur: 0.4 * math.sin(math.pi * min(1.0, t / dur)) ** 1.4, d))],
 }
 SOUNDS.update(DEVIL)
-# ...and its third way and the new way of its wings ((다음 버전), C-ㄷ-10). 時間停止: everything winds down in a moment into one hard tock and a
+# ...and its third way and the new way of its wings (1.107.0, C-ㄷ-10). 時間停止: everything winds down in a moment into one hard tock and a
 # stroke deep under it, and what is left is a thin high ringing that wavers and does not go anywhere, 시간정지 said into it by the same two
 # throats; a clock's tick for each second of it; and time going on: the tock, and the air of it all running up again. The leap: one great
 # beat straight down, the air going up past you

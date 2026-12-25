@@ -50,7 +50,7 @@ class Foe:
 	var fire_t := 1.0; var burst := 0; var burst_t := 0.0; var strafe := 1.0; var strafe_t := 1.0
 	var at_pal := false   # this burst goes at 응애 at your side, not at you (MitePal.lure, 1.77.0)
 	var at_tower := false; var tower_t := 0.0   # it goes for your giant turret, not for you; till it thinks again (HeroTower.lure, 1.102.0)
-	var gone_at := Vector3.ZERO; var gone_t := 0.0   # it cannot see you (바람걸음): where it takes you to be, how long it keeps at that (WindWalk.lose, (다음 버전))
+	var gone_at := Vector3.ZERO; var gone_t := 0.0   # it cannot see you (바람걸음): where it takes you to be, how long it keeps at that (WindWalk.lose, 1.107.0)
 	var gaze := Vector3.INF   # ...and where its eyes go meanwhile (WindWalk.looks); INF: to you
 	func eyes(you: Vector3) -> Vector3: return gaze if gaze.is_finite() else you   # (what its head turns to, and its gun: the sculpted ones' sync)
 	var walk := 0.0; var flinch := 0.0; var idle_t := 0.0; var idle_yaw := 0.0; var has_idle_yaw := false
@@ -116,7 +116,7 @@ var proj: Proj
 var pal: MitePal = null   # 응애 at your side, spared in 4-3 (1.77.0, the owner's): made by Game.begin, gone with the fight (clear)
 var tower: RuneTower.Body = null   # the giant turret of your side, while one stands (1.102.0): what of the enemies' strikes it
 var turret: HeroTower = null   # the 주인공's own, stages 1 to 5 (1.102.0, Law.REWARD.dwarf): made by Game.begin, gone with the fight (clear)
-var wind: WindWalk = null   # the elf's walk, unseen, and the orc's cry, likewise the 주인공's own ((다음 버전), Law.REWARD): made and gone as that, never more than one people's
+var wind: WindWalk = null   # the elf's walk, unseen, and the orc's cry, likewise the 주인공's own (1.107.0, Law.REWARD): made and gone as that, never more than one people's
 var cry: WarCry = null
 var wings: Wings = null   # (the demon's: five metres a jump, ten with the second, and slowly down)
 var whisper: Whisper = null   # (...and what is shot at you goes back)
@@ -395,7 +395,7 @@ func noise(at: Vector3, r: float) -> void:
 		else: alarm(e)
 	if unseen(): wind.heard(at)   # (a blast: a shot of yours makes no sound then, Guns)
 
-## ((다음 버전), the owner's, C-ㄷ-6: "자신의 반경 10M내에서 생명력 흡수함. 자신과 근접한 적에게는 100퍼센트. 10미터에서는 10퍼센트. … 상대가
+## (1.107.0, the owner's, C-ㄷ-6: "자신의 반경 10M내에서 생명력 흡수함. 자신과 근접한 적에게는 100퍼센트. 10미터에서는 10퍼센트. … 상대가
 ## 받은데미지(자신이 가한데미지 아님. 드론체력이 100이면 생명력흡수 100%일때 로켓런처 쏴도 최대한 체력100만 흡수함.)") 피의 갈증, what stage 6
 ## finished as the orc leaves the 주인공 (Law.REWARD): of the health e has just lost to you (`took`: never more than it had) as much
 ## comes to you as he stood near (Law.steal: how far apart your bodies are, _gap). What you do yourself: your guns, your blade, your
@@ -423,7 +423,7 @@ func _yours(e: Foe, took: float) -> void:
 
 func damage(e: Foe, dmg: float, _at: Vector3, dir: Vector3, weak: bool, quiet := false) -> bool:
 	if not e.alive: return false
-	if e.big != null:   # (stage 2-2's giant, 1.102.0; what he lost by it is yours as any other's, (다음 버전): a blast's is counted in _splash, with the heads it burst)
+	if e.big != null:   # (stage 2-2's giant, 1.102.0; what he lost by it is yours as any other's, 1.107.0: a blast's is counted in _splash, with the heads it burst)
 		var all: float = maxf(0.0, e.hp); var fell: bool = e.big.hurt(dmg, _at, dir, weak, quiet)
 		if yours and not e.big._in_blast:
 			_yours(e, all - maxf(0.0, e.hp))
@@ -627,7 +627,7 @@ func kill(e: Foe, weak: bool, dir) -> void:
 	if fx and fx.blood != null and Blood.of(e): fx.blood.fell(e)   # (1.99.0: a pool under it)
 	if e.type == "mine": robots.mine_blast(e.pos, 0.0 if e.self_det else 0.06)   # a spider mine goes off
 	var poof: bool = e.k.get("poof", false)   # (응애 finished: gone in a puff of sparkles, Mite)
-	var own: bool = (e.art is DroneArt.Rig or e.art is QueenArt.Rig or e.art is PatrolArt.Rig) and not poof and e.art.die(weak, dir)   # (stage 4's drone goes down its own way, 1.100.0: DroneArt.Rig.die, fall; and its queen bee hers, 1.102.0: QueenArt.Rig's; and the fighting patrol robot, (다음 버전): PatrolArt.Rig's)
+	var own: bool = (e.art is DroneArt.Rig or e.art is QueenArt.Rig or e.art is PatrolArt.Rig) and not poof and e.art.die(weak, dir)   # (stage 4's drone goes down its own way, 1.100.0: DroneArt.Rig.die, fall; and its queen bee hers, 1.102.0: QueenArt.Rig's; and the fighting patrol robot, 1.107.0: PatrolArt.Rig's)
 	if e.robot and not own:
 		e.vanish = true
 		if fx and not poof: var cc := Vector3(e.pos.x, e.pos.y + (0.0 if e.fly else e.H * 0.5), e.pos.z); fx.explode(cc, e.boss, [0.6, 0.85, 1.0]); fx.chunks(cc, 18 if e.boss else 8, 0.16 * e.scale, "metal")

@@ -1,6 +1,6 @@
 class_name ShipArt
 extends RefCounted
-## The spaceship's insides ((다음 버전), the owner's: "전체적으로 우주선 내부를 이런 테마로 바꿔" with a corridor of their own): an octagon in
+## The spaceship's insides (1.107.0, the owner's: "전체적으로 우주선 내부를 이런 테마로 바꿔" with a corridor of their own): an octagon in
 ## amber gold, ribs of dark brown metal round it, leather, brass, two bright strips along a dark ceiling, a line of light at the foot
 ## of each wall, windows onto the stars with a bench before them. Its meshes, their light and the pictures of what shines in them are
 ## made by tools/ship (every surface's light traced once and kept in a picture: the ship's lamps do not light it again); this file
@@ -39,6 +39,20 @@ static func fineness(level: int) -> bool:   # (true: it changed)
 	for n in pieces(): if is_instance_valid(n): (n as GeometryInstance3D).lod_bias = NEAR[fine]
 	return true
 
+## 최고 chosen by hand on the computer's own renderer (Finest, 1.107.0): the floors show who stands on them too, as the plates before
+## them did (1.106.0). What a floor mirrors is a picture of the bare room, made beforehand; there the engine is handed that picture and
+## the light on the floor, and puts what your own eye sees standing on it in its place
+static var mirror := false
+static func mirrors(on: bool) -> void:
+	if on == mirror: return
+	mirror = on
+	for m: Material in _mats.values():
+		if m.has_meta("kind"): (m as ShaderMaterial).shader = shader(m.get_meta("kind"))
+const MIRROR_GLSL := """float spec = 0.0; IRRADIANCE = vec4(0.0, 0.0, 0.0, 1.0); RADIANCE = vec4(0.0, 0.0, 0.0, 1.0);
+	if (metal < 0.01 && rough < 0.65 && gw.y > 0.7 && m != 8 && m != 9) {   // (the engine lets the less be mirrored the less light falls there; that much is given back)
+		spec = 0.5; IRRADIANCE.rgb = ld; RADIANCE.rgb = seen * so / clamp(dot(ld, vec3(0.3, 0.59, 0.11)) * 8.0, 0.02, 1.0); o = vec3(0.0); mi = vec3(0.0);
+	}"""
+
 static func mesh(nm: String) -> ArrayMesh:
 	if not _res.has(nm): _res[nm] = load(DIR + nm + ".res")
 	return _res[nm]
@@ -47,7 +61,7 @@ static func tex(nm: String) -> Texture2D:
 	return _tx[nm]
 ## the eight close-up materials, each a picture of its own in one stack
 static func mats_tex() -> TextureLayered:   # (at 낮음 one of half the size, a quarter of the video memory: how light and how worn; nothing leans there)
-	var nm := "mats" if fine > 0 else "mats_low"
+	var nm := "mats" if fine > 0 and ResourceLoader.exists(DIR + "mats.webp") else "mats_low"   # (the web version and the app hold the small one only, 1.107.0)
 	if not _tx.has(nm): _tx.erase("mats"); _tx.erase("mats_low"); _tx[nm] = load(DIR + nm + ".webp")
 	return _tx[nm]
 ## a picture of what shines, from the strip its levels lie in (the sharpest on top, each softer one beside the last under it: blurred
@@ -112,7 +126,7 @@ vec3 lamps_way(vec3 p) { vec3 m = (box_lo + box_hi) * 0.5; return vec3((m.x - p.
 
 const BODY := """
 shader_type spatial;
-render_mode cull_back, ambient_light_disabled;
+render_mode cull_back$AMBIENT;
 const int FINE = $FINE;            // (how fine: ShipArt.fine)
 uniform sampler2DArray mats : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D light_map : filter_linear, repeat_disable;
@@ -189,8 +203,9 @@ void fragment() {
 	float nv = clamp(dot(nw, v), 0.02, 1.0); vec3 f0 = mix(vec3(0.04), base, metal); vec4 r4 = rough * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04); float a004 = min(r4.x * r4.x, exp2(-9.28 * nv)) * r4.x + r4.y; vec2 brdf = vec2(-1.04, 1.04) * a004 + r4.zw;
 	vec3 rd = reflect(-v, nw); float px = length(fwidth(rd)); float lit = dot(li, vec3(0.3, 0.59, 0.11)); float so = clamp(lit * 3.2, 0.0, 1.0);
 	vec3 sd = mat3(into) * rd; vec3 seen = li * $LOW; if (FINE > 0) { seen = seen_at(shine, p, sd, rough, px); } $CORE_SEEN
-	o += seen * (f0 * brdf.x + brdf.y) * so;
-	NORMAL = n; ALBEDO = albedo_of(base * (1.0 - metal * 0.7)); METALLIC = 0.0; ROUGHNESS = rough; SPECULAR = 0.0; EMISSION = albedo_of(o + emis); v_light = li;
+	vec3 mi = seen * (f0 * brdf.x + brdf.y) * so; $MIRROR
+	o += mi;
+	NORMAL = n; ALBEDO = albedo_of(base * (1.0 - metal * 0.7)); METALLIC = 0.0; ROUGHNESS = rough; SPECULAR = $SPEC; EMISSION = albedo_of(o + emis); v_light = li;
 }
 void light() {   // only what is not the ship's own: a gun's flash, an explosion; and (Forward+) the shade of what moves in the overhead light
 	if (LIGHT_IS_DIRECTIONAL) { DIFFUSE_LIGHT -= v_light * ($SHADE * max(dot(NORMAL, LIGHT), 0.0) * (1.0 - ATTENUATION)); }
@@ -278,9 +293,9 @@ static func _table() -> String:   # the materials for the shader: BASE (colour, 
 		b.push_back("vec4(%.5f, %.5f, %.5f, %.3f)" % [c.r, c.g, c.b, q[2]]); w.push_back("vec4(%.5f, %.5f, %.5f, %.3f)" % [c2.r, c2.g, c2.b, q[9]]); p.push_back("vec4(%.3f, %.1f, %.4f, 0.0)" % [q[3], q[4], 1.0 / float(q[5])]); g.push_back("vec2(%.3f, %.5f)" % [q[6], float(q[7]) / RELIEF[q[4]]])
 	var n := MATS.size(); return "const vec4 BASE[%d] = {%s};\nconst vec4 WORN[%d] = {%s};\nconst vec4 PAR[%d] = {%s};\nconst vec2 GAIN[%d] = {%s};\nconst float PAD_K = %.3f;\n" % [n, ", ".join(b), n, ", ".join(w), n, ", ".join(p), n, ", ".join(g), RELIEF[3] / RELIEF[PAD]]
 static func shader(kind := "tube") -> Shader:
-	var key := "%s %d" % [kind, fine]
+	var key := "%s %d%s" % [kind, fine, " mirror" if mirror else ""]
 	if not _shaders.has(key):
-		var hall := kind == "hall"; var s := Shader.new(); s.code = BODY.replace("$FINE", str(fine)).replace("$ALBEDO", Gfx.ALBEDO_GLSL).replace("$TABLE", _table()).replace("$SEEN", _seen(kind)).replace("$SHADE", "0.5").replace("SPECULAR_AMOUNT", "0.25").replace("$LOW", {"hall": "0.85", "room": "0.7"}.get(kind, "0.4")) \
+		var hall := kind == "hall"; var s := Shader.new(); s.code = BODY.replace("$FINE", str(fine)).replace("$ALBEDO", Gfx.ALBEDO_GLSL).replace("$TABLE", _table()).replace("$SEEN", _seen(kind)).replace("$SHADE", "0.5").replace("$AMBIENT", "" if mirror else ", ambient_light_disabled").replace("$MIRROR", MIRROR_GLSL if mirror else "").replace("$SPEC", "spec" if mirror else "0.0").replace("SPECULAR_AMOUNT", "0.25").replace("$LOW", {"hall": "0.85", "room": "0.7"}.get(kind, "0.4")) \
 			.replace("$CORE_LI", "vec3 e1 = texture(core_map, UV2).rgb; li = li * lamps + e1 * e1 * 6.0 * core_col;" if hall else "").replace("$CORE_SEEN", "if (FINE > 0) { seen = seen * lamps + column_in(p, sd, rough, px); } emis *= 0.35 + 0.65 * lamps;" if hall else "").replace("$CORE", CORE_GLSL if hall else "").replace("$SPOT", "UV2 += (INSTANCE_CUSTOM.xy * 64.0 + INSTANCE_CUSTOM.zw) / vec2(textureSize(light_map, 0));" if hall else "")
 		if fine < 2: s.code = s.code.replace("linear_mipmap_anisotropic", "linear_mipmap")
 		_shaders[key] = s

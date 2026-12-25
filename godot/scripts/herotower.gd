@@ -38,7 +38,7 @@ var near: Enemies.Foe = null        # whom it shoots at
 var shots: Array = []               # its missiles: {p, v, life, age, seek, off (from its mouth), node}
 var stand := Stand.new()
 var built := 0; var fired := 0; var struck_n := 0; var mended := 0.0; var lost := 0.0   # (for the checks and the bots: turrets, missiles, those that hit, health given back and lost)
-var rig: TurretArt.Rig; var bar: HpBar; var dome: UltArt.Area = null   # (its wall, and the line where it ends: the dwarf's own ultimate's, (다음 버전))
+var rig: TurretArt.Rig; var bar: HpBar; var dome: UltArt.Area = null   # (its wall, and the line where it ends: the dwarf's own ultimate's, 1.107.0)
 var _old: Array = []                # those folding away or lying broken, till they are gone
 var _thin: Array = []               # their walls, thinning out
 var _bolt_t := 0.0; var _look_t := 0.0; var _steam_t := 0.0

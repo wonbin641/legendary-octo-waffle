@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""악마의 속삭임의 한자 여덟 글자(關係逆轉과 시간정지의 時間停止)를 그릴 작은 글꼴 둘을 만듭니다 ((다음 버전), C-ㄷ-8, C-ㄷ-10). 게임의 다른 글꼴에는 한자가 없습니다.
+"""악마의 속삭임의 한자 여덟 글자(關係逆轉과 시간정지의 時間停止)를 그릴 작은 글꼴 둘을 만듭니다 (1.107.0, C-ㄷ-8, C-ㄷ-10). 게임의 다른 글꼴에는 한자가 없습니다.
 
     python3 tools/make_hanja_font.py <plex.woff> <yuji.woff>        (fonttools가 필요합니다: pip install fonttools)
 

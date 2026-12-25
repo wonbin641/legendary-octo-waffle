@@ -126,7 +126,7 @@ func make_canopy() -> void:
 	if canopy != null: return
 	canopy = MeshInstance3D.new(); canopy.name = "HeroChute"; canopy.mesh = FigureArt.part("chute", 0, CHUTE_TINT); canopy.material_override = ToyBot.mat(); canopy.visible = false; add_child(canopy)
 
-## 악마의 날개 on its back ((다음 버전), Wings, WingArt), or none: how far they are spread, how many beats they have made, how still they
+## 악마의 날개 on its back (1.107.0, Wings, WingArt), or none: how far they are spread, how many beats they have made, how still they
 ## are held, and how far round the crosshair is to be kept clear of them (WingArt.look), as its driver says each frame
 var wings: WingArt = null
 var wing_open := 0.0; var wing_beat := 0.0; var wing_calm := 0.0; var wing_hole := 0.0
@@ -192,7 +192,7 @@ func set_fade(f: float) -> void:
 	fade = f; mat.set_shader_parameter("fade", f); mi.visible = f > 0.0
 	if cloak != null: cloak.set_shader_parameter("there", f)
 
-## 바람걸음's glass over it ((다음 버전), Cloak), its own look given back with null
+## 바람걸음's glass over it (1.107.0, Cloak), its own look given back with null
 var cloak: ShaderMaterial = null
 func wrap(m: ShaderMaterial) -> void:
 	cloak = m; mi.material_override = m if m != null else mat

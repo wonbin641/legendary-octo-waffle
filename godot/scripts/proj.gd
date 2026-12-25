@@ -11,7 +11,7 @@ var hitmark: Callable = Callable()
 var tm = null   # stage 5's team modes: the ToyMatch (whose toys the enemies' rounds and ours can hit)
 var on_wet: Callable = Callable()   # (stage 5: a toy's water gun has hit you: water on the glass)
 var list: Array = []
-var by = null   # whose turn it is: what is launched now is his (a Foe; Enemies.update, ToyMatch.unit), kept with it as `by` ((다음 버전), Whisper sends it back to him)
+var by = null   # whose turn it is: what is launched now is his (a Foe; Enemies.update, ToyMatch.unit), kept with it as `by` (1.107.0, Whisper sends it back to him)
 
 func _mesh(scale_: Vector3, color: String) -> MeshInstance3D:
 	var m := MeshInstance3D.new(); var s := SphereMesh.new(); s.radius = 1.0; s.height = 2.0; s.radial_segments = 8; s.rings = 6; m.mesh = s
@@ -407,7 +407,7 @@ func update(dt: float) -> void:
 		if dead or p.life <= 0.0: _drop(p); list.remove_at(i)
 	if not rainbows.is_empty(): _rainbows()
 
-## 시간정지 ((다음 버전), Whisper.still): one of theirs while it lasts. It hangs where it is, or has just been fired and comes to rest before the
+## 시간정지 (1.107.0, Whisper.still): one of theirs while it lasts. It hangs where it is, or has just been fired and comes to rest before the
 ## muzzle; nothing else about it goes on: its fuse, its fall, whom it is after
 func _hangs(p: Dictionary, w: Whisper, dt: float) -> void:
 	var was: Vector3 = p.pos; p.pos = w.still(p, was, p.vel, dt); var m: MeshInstance3D = p.m; m.position = p.pos

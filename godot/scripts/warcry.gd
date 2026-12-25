@@ -1,6 +1,6 @@
 class_name WarCry
 extends Node3D
-## 전쟁의 포효, the active skill that stage 6 finished as the orc leaves the 주인공 ((다음 버전), the owner's, C-ㄷ-6: "액티브스킬:전쟁의 포효.
+## 전쟁의 포효, the active skill that stage 6 finished as the orc leaves the 주인공 (1.107.0, the owner's, C-ㄷ-6: "액티브스킬:전쟁의 포효.
 ## 크게 포효하여 모든 아군들이 사기를 얻는다. 30초간 슈퍼아머(경직,밀림없음.총기 반동없음.)공격속도50%증가.초당 체력 50 회복. 스테이지당
 ## 한번만쓸수있음"; Law.REWARD.orc). In stages 1 to 5, once in a fight (a coin gives back the health, not the cry), for 30 s:
 ## - nothing staggers you, throws you or carries you off (Player.firm; Enemies.update gives you your own way back after the

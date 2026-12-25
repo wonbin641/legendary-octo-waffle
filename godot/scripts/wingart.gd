@@ -1,6 +1,6 @@
 class_name WingArt
 extends MeshInstance3D
-## 악마의 날개 on the 주인공's back ((다음 버전), Wings, Hero.wear_wings): a bat's, as the demons' of stage 6 have them (RaceArt), but big
+## 악마의 날개 on the 주인공's back (1.107.0, Wings, Hero.wear_wings): a bat's, as the demons' of stage 6 have them (RaceArt), but big
 ## enough to carry someone: near-black bones with a claw at the wrist, four long fingers, and a deep crimson membrane between
 ## them, its veins and its edge caught by the light. One mesh for the two (the left the right one mirrored in the shader) and
 ## seven bones to a wing (BODY .. the four fingers) moved by sums, as the hero is: spread and beating (pose: the arm goes down

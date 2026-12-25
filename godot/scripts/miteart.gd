@@ -22,7 +22,7 @@ const SPIKES := [[2.6, 0.18], [-2.6, 0.18], [1.95, 0.2], [-1.95, 0.2], [1.25, 0.
 const BRONZE := Color("9a5d2b"); const DARK := Color("5a361a"); const RUST := Color("7c3c1c"); const IRON := Color("3c3936"); const STEEL := Color("8e8a84")
 const EYE := Color("ff2a14"); const FANG := Color("c8c0b0"); const CABLE := Color("161618")
 ## the saucer's white, its yellow band and its lavender collar, as dark as paint in full lamplight is: any lighter and the hall's
-## warm lamps burnt them out, and from 높음 up the whole hull glowed ((다음 버전), the owner's: "비행접시 흰 몸통도 번지지 않게 고쳐").
+## warm lamps burnt them out, and from 높음 up the whole hull glowed (1.107.0, the owner's: "비행접시 흰 몸통도 번지지 않게 고쳐").
 ## The white a little blue, so that it is white in that warm light; darker (9a9998) it looked grey
 const HULL := Color("abacaf"); const BAND := Color("dda722"); const COLLAR := Color("8d72c4")
 

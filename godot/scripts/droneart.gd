@@ -67,7 +67,7 @@ static func blur_shader() -> Shader:
 
 ## what the ship looks like from where the drone is, for its shine: gold walls under a dark ceiling with its two long lights, broken
 ## at every rib (tools/ship/corridor.py: 3.2 m of each 4 m bay, 2.1 m out from the middle), an amber line along the foot of the
-## walls, the brown floor (blue walls and lit panels until (다음 버전)). r: how rough what shows it is
+## walls, the brown floor (blue walls and lit panels until 1.107.0). r: how rough what shows it is
 const HALL_GLSL := """
 uniform vec4 hall = vec4(0.0, -41.75, 5.97, 2.0);   // which way its lamps run (1: along x), the middle across, the ceiling, where a bay's middle lies
 uniform vec2 hall_w = vec2(4.8, 1.0);               // half its width, how bright its lamps are
@@ -227,7 +227,7 @@ static func make(e, parent: Node3D, crew_) -> Rig:
 	r.tilt = Node3D.new(); r.tilt.name = "Tilt"; parent.add_child(r.tilt)
 	r.mi = MeshInstance3D.new(); r.mi.name = "Drone"; r.mi.mesh = meshes()[3]; r.mi.set_meta("body", true)
 	r.mat = ShaderMaterial.new(); r.mat.shader = shader(); var m := r.mat
-	m.set_shader_parameter("col_tex", load("res://art/drone/drone_col.webp")); m.set_shader_parameter("nrm_tex", load("res://art/drone/drone_nrm.webp")); m.set_shader_parameter("mat_tex", load("res://art/drone/drone_mat.webp")); m.set_shader_parameter("noise_tex", RaceArt.noise_tex())
+	m.set_shader_parameter("col_tex", Gfx.pic("res://art/drone/drone_col.webp")); m.set_shader_parameter("nrm_tex", Gfx.pic("res://art/drone/drone_nrm.webp")); m.set_shader_parameter("mat_tex", Gfx.pic("res://art/drone/drone_mat.webp")); m.set_shader_parameter("noise_tex", RaceArt.noise_tex())
 	m.set_shader_parameter("seed", r.rng.randf() * 7.0); r.mi.material_override = m; r.tilt.add_child(r.mi)
 	r.disc = MeshInstance3D.new(); r.disc.name = "Blur"; r.disc.mesh = discs(); r.dmat = ShaderMaterial.new(); r.dmat.shader = blur_shader(); r.disc.material_override = r.dmat; r.disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; r.disc.layers = 1 << (Gfx.MAIN_ONLY - 1); r.tilt.add_child(r.disc)
 	# its shadow is cast from a light mesh, moved by the same numbers (as ZombieArt's and RhinoArt's)

@@ -1,6 +1,6 @@
 class_name WindWalk
 extends Node3D
-## 바람걸음, the active skill that stage 6 finished as the elf leaves the 주인공 ((다음 버전), the owner's, C-ㄷ-6: "엘프 패시브 스킬을 액티브로
+## 바람걸음, the active skill that stage 6 finished as the elf leaves the 주인공 (1.107.0, the owner's, C-ㄷ-6: "엘프 패시브 스킬을 액티브로
 ## 바꾸고 지속시간20초에 지속시간지난이후로 쿨타임 3분. 투명,이속30프로 증가,회피율 50프로,발,총기 소리0이 됨. 그렇지만 몸에 맞는 피격판정은
 ## 그대로임. 즉 적은 자신을 인식 못하지만 허공에 쏘다가 내가 맞을수 있음"; Law.REWARD.elf). In stages 1 to 5, for 20 s:
 ## - nobody of theirs makes you out. Whoever had not noticed you never does; whoever was after you shoots and strikes at where he

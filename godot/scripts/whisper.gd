@@ -1,6 +1,6 @@
 class_name Whisper
 extends Node3D
-## 악마의 속삭임: 關係逆轉, the active skill that stage 6 finished as the demon leaves the 주인공 ((다음 버전), Law.REWARD.demon). The owner's,
+## 악마의 속삭임: 關係逆轉, the active skill that stage 6 finished as the demon leaves the 주인공 (1.107.0, Law.REWARD.demon). The owner's,
 ## C-ㄷ-8, of which they are choosing between the ways, "밸런스때문에 고민중": "하나는 악마가 5초간 360도 구를만들어 자신을 감싸는 배리어를 만들고
 ## 자신에게 오는 모든 투사체들을 쏜 물체에게로 돌려주는거야. 두번째 방식은 스킬을 쓴 순간 전 맵에 있는 모든 투사체들이 다시 자신을 발사한 존재에게
 ## 돌아가서 데미지를 주는거임. 두 방식 각각 토글식으로 만들어봐"; and a third since C-ㄷ-10: "액티브의 두방식은 그대로 놔두고,하나더 추가해봐. 시간정지.

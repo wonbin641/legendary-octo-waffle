@@ -1,6 +1,6 @@
 class_name UltArt
 extends RefCounted
-## What the four peoples' ultimates of stage 6 look like, and how far each of them reaches ((다음 버전), C-ㄷ-14, the owner's:
+## What the four peoples' ultimates of stage 6 look like, and how far each of them reaches (1.107.0, C-ㄷ-14, the owner's:
 ## "솔직히 각 종족들의 궁극기가 이펙트가 불분명하고 범위도 잘 모르겠어. 좀 눈에 띄게 해봐."). Until then each was one flat disc of one
 ## faint colour, and nobody could say where it ended.
 ## - the line (Area.mark): on whatever lies there, the ground, a stair, a wall, worked out from the picture's own depth, its

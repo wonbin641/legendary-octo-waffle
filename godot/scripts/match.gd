@@ -322,7 +322,7 @@ func alive(t) -> bool:
 	if t is Player: return player_in()
 	return t.alive and not bool(t.k.get("gone", false))
 
-## ...and one of theirs still after him: you unseen (바람걸음, (다음 버전)) only just as you vanish, or as a shot of yours strikes
+## ...and one of theirs still after him: you unseen (바람걸음, 1.107.0) only just as you vanish, or as a shot of yours strikes
 func after(t) -> bool: return alive(t) and not (t is Player and en.unseen() and not en.wind.fresh())
 ## where he takes him to be: you unseen, where they last knew of you
 func taken(t) -> Vector3: return en.wind.known if t is Player and en.unseen() else feet(t)
@@ -452,7 +452,7 @@ func _burst(u: Enemies.Foe, t, dt: float) -> void:
 		if u.burst_t <= 0.0: u.burst -= 1; u.burst_t = G[2]; _shot(u, t, G)
 	elif u.fire_t <= 0.0: u.burst = randi_range(G[0], G[1]); u.burst_t = 0.0; u.fire_t = randf_range(G[3], G[4])
 
-## how much faster ours attack while your cry of war lasts ((다음 버전), WarCry): then nothing shoves them or makes them flinch either
+## how much faster ours attack while your cry of war lasts (1.107.0, WarCry): then nothing shoves them or makes them flinch either
 func spirit(u: Enemies.Foe) -> float: return en.cry.rate_of(u) if en.cry != null else 1.0
 
 ## how much faster a toy shoots: a wind-up robot of its own side close by shares its battery (ToyFoes.SHARE_R, SHARE_MUL;

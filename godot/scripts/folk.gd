@@ -65,7 +65,7 @@ func _mat(key: String, col: Color, add := true) -> Material:
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED; _mats[key] = Gfx.see_through(m)
 	return _mats[key]
 const AIM := [Color(0.45, 1.0, 0.85, 0.5), Color(1.0, 1.0, 0.95, 0.9)]   # an archer's line of light as the bow is drawn, and as the arrow is about to go
-## that line for Rehearsal (Enemies.first; (다음 버전)): the second is put on in the thick of the fight, on a line already there, and had its shader made only then
+## that line for Rehearsal (Enemies.first; 1.107.0): the second is put on in the thick of the fight, on a line already there, and had its shader made only then
 func first() -> Array: return [0, 1].map(func(i: int) -> Array: return [_unit_box(), _mat("aim%d" % i, AIM[i])])
 
 # ---------------- how they look ----------------

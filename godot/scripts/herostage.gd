@@ -104,7 +104,7 @@ func _process(dt: float) -> void:
 			_salute[kd] = float(_salute[kd]) + dt; var u: float = _salute[kd]
 			if u > 0.55 and u < 1.9: h.grips[1] = salute(h)
 			if u > 2.6: _salute.erase(kd)
-		if h.wings != null:   # (악마의 날개, once they are yours ((다음 버전)): folded on the back, spread as the one picked salutes)
+		if h.wings != null:   # (악마의 날개, once they are yours (1.107.0): folded on the back, spread as the one picked salutes)
 			var out: bool = _salute.has(kd) and float(_salute[kd]) < 1.9; h.wing_open = (1.0 if out else 0.0) if calm else move_toward(h.wing_open, 1.0 if out else 0.0, dt / 0.35); h.wing_beat += 0.0 if calm else dt * 0.8 * h.wing_open
 		h.step(dt)
 		var l: float = move_toward(float((spots[kd] as SpotLight3D).light_energy) / 5.0, 1.0 if on else 0.0, dt / 0.3); (spots[kd] as SpotLight3D).light_energy = l * 5.0

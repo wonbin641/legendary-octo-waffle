@@ -3,7 +3,7 @@ extends RefCounted
 ## The screens of stage 6's law (1.101.0, Law), hung on the menus (Ui) by a few lines there:
 ##   oath    before the first sortie of stage 6: the four peoples side by side (RaceStage), what the one looked at is and
 ##           carries, what finishing with it leaves the 주인공, and the button that swears to it, asked first: it is for the whole
-##           game ((다음 버전), C-ㄷ-8). From then on it is where the run is read (which stages are won) and the others only looked
+##           game (1.107.0, C-ㄷ-8). From then on it is where the run is read (which stages are won) and the others only looked
 ##           at. A save from before with several peoples' runs finished chooses here which of them it keeps (Law.due)
 ##   boon    over the result sheet as the last of the run's stages is won: what it leaves the 주인공, and the way to the gun the
 ##           scope is to sit on
@@ -268,7 +268,7 @@ func keys_line(into: Container) -> void:
 		"천리안 조준경으로 보는 중 · 마우스 휠 또는 + - 확대·축소 · 휠 누르기 ×4로 되돌리기 · 패드 %s 확대 %s 축소" % (["R1", "L1"] if ui.pad_ps else ["RB", "LB"]), ui.f_body, 13, Ui.INK, true))
 
 ## developer mode's, among the settings of the 메인메뉴: whichever people's reward to try in stages 1 to 5 without having finished
-## stage 6 with it (Law.tried): one at a time, from the next sortie on, nothing of it kept in the save ((다음 버전), C-ㄷ-8: for
+## stage 6 with it (Law.tried): one at a time, from the next sortie on, nothing of it kept in the save (1.107.0, C-ㄷ-8: for
 ## the owner to lay the demon's two ways side by side)
 func try_row(into: Container) -> void:
 	if not Store.settings.dev or ui.in_stage: return

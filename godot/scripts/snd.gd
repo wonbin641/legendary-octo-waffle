@@ -342,7 +342,7 @@ func hush(family: String) -> void:
 	for p in _players: if p.playing and p.stream != null and p.stream.resource_path.get_file().begins_with(family): p.stop()
 	for h in _hums: if h.name.begins_with(family): h.want = 0.0
 ## a sound that you make yourself, your feet and your guns: heard as ever (play), but for 바람걸음, while which there is none of it
-## ("발,총기 소리0이 됨", (다음 버전): WindWalk sets quiet). Nothing is played then, nor drawn from any random numbers
+## ("발,총기 소리0이 됨", 1.107.0: WindWalk sets quiet). Nothing is played then, nor drawn from any random numbers
 var quiet := false
 func mine(name: String, gain := 1.0) -> void:
 	if quiet: last_take = 0; last_pitch = 1.0; return

@@ -112,7 +112,7 @@ var cont_why := ""          # what felled you
 var conts := 0              # coins used in this run
 var safe_t := 0.0           # CONT_SAFE counting down
 var _jet_was := false       # (the jetpack was lit as you fell: lit again as you get up, what fuel it had left)
-var skill_how := Callable()   # skill_how(which): how to use one of Hud.SKILL's (바람걸음 "wind", 전쟁의 포효 "cry" …) now, in words, likewise ((다음 버전))
+var skill_how := Callable()   # skill_how(which): how to use one of Hud.SKILL's (바람걸음 "wind", 전쟁의 포효 "cry" …) now, in words, likewise (1.107.0)
 var turret_how: Callable = Callable()   # turret_how(): how to set your giant turret up now ("X 키로", a pad's or the touch screen's button: main, 1.102.0)
 var pal_how: Callable = Callable()   # pal_how(): how to change 응애's mind now ("T 키로", a pad's button, the pause menu on a touch screen: main, 1.85.0)
 var on_revive: Callable = Callable()   # on_revive(): up again (main: back to the fight, the view rising, the burst on the screen)
@@ -217,7 +217,7 @@ func begin(stage_: int) -> void:
 		if e.type == "mite": tiny.append_array(enemies.robots._mite().warm())   # (its saucer and the rifle in it, not in the middle of the fight, 1.102.0)
 		var kind: String = e.type + ("_mane" if e.art is LionArt.Rig and e.art.mane else "")
 		if e.art == null or kinds.has(kind): continue
-		kinds[kind] = true   # (the rhinos', the zebras' and the lions' shaders and meshes made ready now, not at the first sight of one, 1.98.0, 1.99.0, 1.103.0; stage 4's drones' likewise, and their bursts', 1.100.0; and the queen bee's, 1.102.0; and the fighting patrol robot's, (다음 버전))
+		kinds[kind] = true   # (the rhinos', the zebras' and the lions' shaders and meshes made ready now, not at the first sight of one, 1.98.0, 1.99.0, 1.103.0; stage 4's drones' likewise, and their bursts', 1.100.0; and the queen bee's, 1.102.0; and the fighting patrol robot's, 1.107.0)
 		if e.type == "droneA": tiny.append_array(DroneArt.warm(e.art)); enemies.robots.boom().warm(e.pos)
 		elif e.type == "gdrone": tiny.append_array(QueenArt.warm(e.art))
 		elif e.type == "patrol": tiny.append_array(PatrolArt.warm(e.art)); enemies.robots.kicks().warm(e.pos)

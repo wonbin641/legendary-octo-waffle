@@ -266,7 +266,7 @@ render_mode blend_mix, unshaded, fog_disabled, cull_disabled, depth_draw_always,
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 uniform float pitch = 1.4;           // the lattice: diamonds 5/pitch metres along each diagonal (the faces' UV in 5 m)
 uniform float bar = 0.045;           // its bars' width, in the lattice's own measure
-uniform vec3 frame = vec3(0.040, 0.022, 0.011);   // (dark brown since (다음 버전), blue-grey until then)
+uniform vec3 frame = vec3(0.040, 0.022, 0.011);   // (dark brown since 1.107.0, blue-grey until then)
 uniform float dark = 0.0;            // 1: the gravity device wrecked, the red lights' tint on the glass
 varying vec3 wpos;
 %s
@@ -285,7 +285,7 @@ void fragment() {
 	vec4 p2 = planet(d, normalize(vec3(-0.58, 0.7, 0.18)), 0.05, sun, vec3(0.22, 0.6, 0.62), vec3(0.5, 0.84, 0.8), 6.0, vec3(0.0, 1.0, 0.0), 0.0, 0.0, vec3(0.0, 1.0, 0.0), vec3(0.0));
 	vec4 p3 = planet(d, normalize(vec3(-0.22, 0.86, -0.46)), 0.07, sun, vec3(0.86, 0.5, 0.62), vec3(1.0, 0.78, 0.7), 9.0, normalize(vec3(-0.3, 1.0, 0.2)), 1.45, 2.4, normalize(vec3(-0.35, 1.0, 0.45)), vec3(0.95, 0.85, 0.75));
 	c = c * (1.0 - p1.a) + p1.rgb; c = c * (1.0 - p2.a) + p2.rgb; c = c * (1.0 - p3.a) + p3.rgb;
-	// the glass: a little of the hall's gold at a slant (its blue until (다음 버전)), faint streaks, the red of the warning lights once the gravity device is wrecked
+	// the glass: a little of the hall's gold at a slant (its blue until 1.107.0), faint streaks, the red of the warning lights once the gravity device is wrecked
 	float nv = abs(dot(NORMAL, VIEW)); float fr = pow(1.0 - nv, 5.0);
 	c += vec3(0.030, 0.017, 0.007) * (0.25 + fr * 2.5) + vec3(0.2, 0.01, 0.0) * dark * (0.3 + 0.7 * fr);
 	c += vec3(smoothstep(0.93, 1.0, sin((wpos.x - wpos.z) * 0.21 + wpos.y * 0.33) * 0.5 + 0.5)) * vec3(0.030, 0.022, 0.013);
@@ -355,7 +355,7 @@ static func _disc(r: float, seg: int) -> ArrayMesh:
 	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = vs; arr[Mesh.ARRAY_NORMAL] = ns; arr[Mesh.ARRAY_TEX_UV] = uvs; arr[Mesh.ARRAY_INDEX] = idx
 	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); return m
 
-## the pictures the ship was drawn with until (다음 버전) (plates, panels, carpet, the stars beyond five windows) took their specks out of the game's own random numbers, once as
+## the pictures the ship was drawn with until 1.107.0 (plates, panels, carpet, the stars beyond five windows) took their specks out of the game's own random numbers, once as
 ## you came aboard: as many are used up still, so that a fight in it goes as it went
 static func _as_before() -> void:
 	if _tx.has("as_before"): return
@@ -364,7 +364,7 @@ static func _as_before() -> void:
 
 func build(w: World, G: Node3D, S: Dictionary, _R: World.Rng) -> void:
 	world = w; played = part
-	ShipArt.fineness(w.gfx_level - w.gfx_under)
+	ShipArt.fineness(0 if w.phone else w.gfx_level - w.gfx_under); Finest.mirrors = true   # (its floors, at 최고: ShipArt.mirrors)
 	steps = pyr_steps(); var lst: Dictionary = steps[-1]; pyr_bx = lst.ax - lst.w; pyr_bz = lst.az - lst.w   # (the floor at the bottom of the hall's pit)
 	# 1. the floor plan into a half-metre grid: every cell knows the ceiling over it (0 = outside the ship): x -50..116, z -196..32
 	var CS := 0.5; var GX := -50.0; var GZ := -196.0; var NX := 332; var NZ := 456
@@ -517,7 +517,7 @@ func _crates(w: World, G: Node3D) -> void:
 	var cm := ShipArt.crate(part == "hall"); w._place_crates(G, at.size(), next_at, func(_x: float, _z: float, _y: float) -> bool: return true, true, cm[0], cm[1])
 	w.crate_mmi.layers |= 1 << (Gfx.BAKED - 1); w.crate_mmi.layers &= ~1
 
-## the cut under the ceiling along the corridor's, the passage's and the control room's walls ((다음 버전), ShipArt's: square corners until
+## the cut under the ceiling along the corridor's, the passage's and the control room's walls (1.107.0, ShipArt's: square corners until
 ## then): no one in the air (a jetpack's flight, a drone) goes in behind it, nor 3인칭's camera; shots go on to what is drawn there. In steps,
 ## each standing out of it a little (PROUD), so that an eye keeps a hand's breadth off it. After all else, so everything before them is in its old order
 const PROUD := 0.075
@@ -528,7 +528,7 @@ func _corners() -> void:
 		for i in int(q[8]):
 			var d := float(q[7]) * (i + 1) / (int(q[8]) + 1); var x: float = (d + PROUD) * float(q[4]); var z: float = (d + PROUD) * float(q[5])
 			Phys.add_collider(minf(q[0], q[0] + x), float(q[6]) - float(q[7]) + d - PROUD, minf(q[1], q[1] + z), maxf(q[2], q[2] + x), q[6], maxf(q[3], q[3] + z), "metal").grate = true
-## only what can be seen from where the eye is gets drawn ((다음 버전)): the walls hide most of the ship from anywhere in it, and nothing
+## only what can be seen from where the eye is gets drawn (1.107.0): the walls hide most of the ship from anywhere in it, and nothing
 ## tells the renderers so. Through a door you see only while it stands open; from one leg of the corridor into the other as far as the
 ## line past the corner between them goes. From outside the ship (a scene's camera), all of it
 const ROW := ["corr", "bridge", "pass", "hall"]   # its places in a row, and the doors between them (DOORS)
@@ -544,7 +544,7 @@ static func place_at(p: Vector3) -> int:   # which of ROW a point is in (the air
 	return 2 if p.z > float(DOORS[1].z) else 3
 func _look() -> void:   # (right before each frame is drawn: wherever the camera has been put by then)
 	if key_obj == null or not is_instance_valid(key_obj) or not key_obj.is_inside_tree(): return
-	if ShipArt.fineness(world.gfx_level - world.gfx_under): _warm = WARM
+	if ShipArt.fineness(0 if world.phone else world.gfx_level - world.gfx_under): _warm = WARM
 	if _warm > 0:   # (all of it for a moment, as it begins and when its shaders change: they are made ready then, not at an opening door)
 		if _warm == WARM and not _seen.is_empty(): _seen_key = []; for q in _seen: (q.n as Node3D).visible = true
 		_warm -= 1; return
@@ -604,7 +604,7 @@ func _door_col(D: Dictionary) -> Phys.Box:
 
 ## a sliding door, as the owner of this port drew them: a ring in the middle, which the seam of light down the middle crosses in an S;
 ## its two leaves part along that seam, S and all, into the wall (the sealed doors along the corridor have the same face; gold with a
-## warm light since (다음 버전), grey with a blue one until then). And its sign, facing you as you come: hung from the ceiling a few
+## warm light since 1.107.0, grey with a blue one until then). And its sign, facing you as you come: hung from the ceiling a few
 ## metres before it (the name and 'straight on'), or for the control room's left door, high in the room, on the wall over the stair
 ## it is under, pointing down (1.57.0; until then just over the door, 'straight on')
 func _door(G: Node3D, D: Dictionary, sign_at: Callable) -> void:
@@ -612,7 +612,7 @@ func _door(G: Node3D, D: Dictionary, sign_at: Callable) -> void:
 	for nm: String in ["a", "b"]:
 		var leaf := ShipArt.leaf(DOORS.find(D), nm); leaf.position = Vector3(m.x, 0.0, m.y); leaf.rotation.y = PI / 2 if across else 0.0; G.add_child(leaf); d[nm] = leaf   # (its face across the opening)
 	d.open = 0.0; d.mode = "shut"; d.col = _door_col(d); doors.push_back(d)
-	var face := atan2(-inw.x, -inw.y); var col := Color("f2a33a") if D.room == "bridge" else Color("ffd98a"); var left: bool = D.get("left", false)   # (amber, and since (다음 버전) cream for the hall's: green until then)
+	var face := atan2(-inw.x, -inw.y); var col := Color("f2a33a") if D.room == "bridge" else Color("ffd98a"); var left: bool = D.get("left", false)   # (amber, and since 1.107.0 cream for the hall's: green until then)
 	var bp := m - inw * (0.30 if left else 4.5); if left: bp.x -= 0.2   # (clear of the arch beside it)
 	ShipArt.board(G, Transform3D(Basis(Vector3.UP, face), Vector3(bp.x, LEFT_SIGN_Y if left else 4.5, bp.y)), left)
 	var sp := bp - inw * ShipArt.SIGN_OUT; sign_at.call(sign_tex(D.name, "down" if left else "up", col), sp.x, LEFT_SIGN_Y if left else 4.5, sp.y, face, 4.4)
@@ -656,7 +656,7 @@ func _passage(w: World, G: Node3D) -> void:
 ## (1.37.0): the upside-down stepped pyramid sunk in the middle of its floor and open from the start, a line of light on every step,
 ## eight tall pillars on its landings, the gravity device's light column from the bottom of the pit to the top of a pyramid roof of
 ## glass, windows onto space on three sides, cargo round the walkway to hide behind, and eight hatches (four round the walkway, four
-## at the bottom). Since (다음 버전) in the corridor's manner, gold between dark ribs (tools/ship/hall.py; ShipArt.hall draws it): here
+## at the bottom). Since 1.107.0 in the corridor's manner, gold between dark ribs (tools/ship/hall.py; ShipArt.hall draws it): here
 ## is what you walk on and into, and what moves
 func _hall(w: World, G: Node3D, S: Dictionary) -> void:
 	var HR: Array = ROOMS[2]; var cx := HALL_C.x; var cz := HALL_C.y; var BOT := PYR_BOTTOM; var W := ROOF_WALL; var A := ROOF_APEX
@@ -802,7 +802,7 @@ func _escort(put: Callable, q) -> void:
 ## stretch's cameras, drones and mines are what stand before it. Nothing within a dozen metres of the airlock
 func _populate_41(put: Callable, SR: World.Rng) -> void:
 	var V: Array = ROOMS[LEG_W]; var E: Array = ROOMS[LEG_E]; var vx: float = (V[0] + V[2]) / 2.0; var ez: float = (E[1] + E[3]) / 2.0
-	var off := 1.85   # (the cameras: how far from their walls, on the ceiling's flat; 0.45 m until (다음 버전), when its corners were cut)
+	var off := 1.85   # (the cameras: how far from their walls, on the ceiling's flat; 0.45 m until 1.107.0, when its corners were cut)
 	for i in 6:
 		var west := i % 2 == 0; put.call("cctv", {"x": V[0] + off if west else V[2] - off, "z": 6.0 - i * 12.0, "y": 5.55}, {"yaw": PI / 2 if west else -PI / 2})
 	put.call("cctv", {"x": vx, "z": E[1] + off, "y": 5.55}, {"yaw": 0.0})

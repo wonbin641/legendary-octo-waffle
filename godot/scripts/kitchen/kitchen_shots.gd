@@ -151,7 +151,7 @@ static func tick(t: ToyFoes, dt: float) -> void:
 	var halt: Whisper = t.en.whisper if t.en.whisper != null and t.en.whisper.halts() else null
 	for i in range(list.size() - 1, -1, -1):
 		var s: Dictionary = list[i]
-		if halt != null: s.p = halt.still(s, s.p, s.v, dt); _place(s); continue   # (시간정지, (다음 버전))
+		if halt != null: s.p = halt.still(s, s.p, s.v, dt); _place(s); continue   # (시간정지, 1.107.0)
 		s.t = float(s.t) + dt
 		if _step(t, s, dt): _give(str(s.key), s.n); list.remove_at(i)
 		else: _place(s)

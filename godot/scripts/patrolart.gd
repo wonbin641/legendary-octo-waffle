@@ -1,6 +1,6 @@
 class_name PatrolArt
 extends RefCounted
-## Stage 4's 격투 순찰 로봇 ((다음 버전), the owner's: "순찰로봇을 이렇게 바꿔. 사진을 최고화질로 3D모델로 만들고 동영상처럼
+## Stage 4's 격투 순찰 로봇 (1.107.0, the owner's: "순찰로봇을 이렇게 바꿔. 사진을 최고화질로 3D모델로 만들고 동영상처럼
 ## 이펙트가 나게 해. 이제 이름은 격투 순찰 로봇이다.", with two sheets of pictures and a film to go by): a robot built like a man, in
 ## white shells over dark joints, bare pistons and hoses, two blue lights for eyes. Its shape and its paint are tools/patrol's
 ## (measured on the pictures; five meshes by distance and three pictures in art/patrol), how it stands, boxes and kicks are the
@@ -67,7 +67,7 @@ static var th0: Array[Basis] = []; static var sn0: Array[Basis] = []; static var
 
 static func meshes() -> Array:
 	if _meshes.is_empty():
-		for i in 5: _meshes.push_back(load("res://art/patrol/patrol_%d.res" % i))
+		for i in 5: var at := "res://art/patrol/patrol_%d.res" % i; _meshes.push_back(load(at if i > 0 or ResourceLoader.exists(at) else "res://art/patrol/patrol_1.res"))   # (the web version and the app hold no finest one, 1.107.0)
 	return _meshes
 static func ready_made() -> void:
 	if not rest.is_empty(): return
@@ -311,7 +311,7 @@ static func warm(r: Rig) -> Array:
 static func make(e, root: Node3D, crew_: Robots) -> Rig:
 	ready_made(); var r := Rig.new(); r.e = e; r.crew = crew_; _made += 1; r.nth = _made; r.rng.seed = 91009 + _made * 7919; var room := AABB(Vector3(-1.6, -0.6, -1.6), Vector3(3.2, 3.6, 3.2))   # (what its limbs can reach)
 	r.body = Node3D.new(); r.body.name = "Patrol"; root.add_child(r.body); r.mat = ShaderMaterial.new(); r.mat.shader = shader(); var m := r.mat
-	m.set_shader_parameter("col_tex", load("res://art/patrol/patrol_col.webp")); m.set_shader_parameter("nrm_tex", load("res://art/patrol/patrol_nrm.webp")); m.set_shader_parameter("mat_tex", load("res://art/patrol/patrol_mat.webp")); m.set_shader_parameter("noise_tex", RaceArt.noise_tex()); m.set_shader_parameter("seed", r.rng.randf() * 7.0)
+	m.set_shader_parameter("col_tex", Gfx.pic("res://art/patrol/patrol_col.webp")); m.set_shader_parameter("nrm_tex", Gfx.pic("res://art/patrol/patrol_nrm.webp")); m.set_shader_parameter("mat_tex", Gfx.pic("res://art/patrol/patrol_mat.webp")); m.set_shader_parameter("noise_tex", RaceArt.noise_tex()); m.set_shader_parameter("seed", r.rng.randf() * 7.0)
 	r.mi = MeshInstance3D.new(); r.mi.name = "PatrolBody"; r.mi.mesh = meshes()[3]; r.mi.material_override = m; r.mi.custom_aabb = room; r.mi.set_meta("body", true); r.body.add_child(r.mi)
 	# its shadow is cast from the lightest mesh, moved by the same numbers (as DroneArt's)
 	r.stand = MeshInstance3D.new(); r.stand.name = "PatrolShade"; r.stand.mesh = meshes()[4]; r.stand.material_override = m; r.stand.custom_aabb = room; r.stand.visible = false; r.body.add_child(r.stand)

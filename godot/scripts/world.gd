@@ -86,7 +86,7 @@ const STAGE_STYLE := {
 	# grey sky and the fires), the towers gone in the haze, rain, lightning
 	22: {"day": true, "ruins": true, "fire": true, "fog": [0.225, 0.268, 0.282], "density": 0.0118, "horizon": [0.225, 0.268, 0.282], "zenith": [0.03, 0.04, 0.05], "glow": [0.1, 0.1, 0.08], "hemi": ["93a5b2", "37342f", 0.85], "moon": ["c3d6de", 0.8], "exposure": 1.1,
 		"lamp": ["ff8a3c", 1.9], "seed": 227, "sunOff": [-34, 42, -60]},
-	# inside the spaceship: gold and brass in warm lamplight ((다음 버전), the owner's corridor; until then dark plating in a cold blue-white
+	# inside the spaceship: gold and brass in warm lamplight (1.107.0, the owner's corridor; until then dark plating in a cold blue-white
 	# light). These light what moves there and the crates; the ship itself is lit by its own maps (ShipArt)
 	4: {"indoor": true, "ship": true, "fog": [0.030, 0.017, 0.007], "density": 0.0075, "zenith": [0.004, 0.006, 0.012], "glow": [0.02, 0.03, 0.05], "hemi": ["dcb27c", "5a3c22", 0.85], "moon": ["ffe6c0", 0.75], "lamp": ["ffc478", 1.5],
 		"seed": 61, "crates": 24, "sunOff": [-18, 70, 22], "exposure": 1.12},
@@ -162,6 +162,7 @@ var ao: AoView                       # the computer's ambient occlusion (see AoV
 var ao_mat: ShaderMaterial
 var ao_layer: MeshInstance3D
 var use_ao := true                   # phones go without, as the browser game's
+var phone := false                   # a phone or a tablet (main): it has no quality ladder, so what is lighter at 낮음 asks this too (1.107.0)
 var hand_root: Node = null           # the gun in hand: its drawn things go on their own render layer
 static var shadow_map_size := 2048   # as the browser game's computer setting; phones use 1024 there and here
 var caster_roots: Array = []         # drawn things added under these cast the moon's shadow (people, animals, robots, loot)
@@ -262,7 +263,7 @@ func _ready() -> void:
 	tame = TameLine.new(); add_child(tame); tame.setup(self)   # (1.104.0: the green line round the animals you have tamed)
 	# the full-screen layers and the sky are for the main camera only (the shadow and occlusion cameras would run them too)
 	for n: VisualInstance3D in [shadow_layer, fog_layer, ao_layer, dome]: n.layers = 1 << (Gfx.MAIN_ONLY - 1)
-	# ((다음 버전)) none of these is for the ship's insides, whose light was traced beforehand (ShipArt); on Forward+ the moon is, for the
+	# (1.107.0) none of these is for the ship's insides, whose light was traced beforehand (ShipArt); on Forward+ the moon is, for the
 	# shade of what moves under it
 	for l: DirectionalLight3D in [hemi_up, hemi_dn, fill] + ([] if Gfx.fplus else [moon]): l.light_cull_mask = 0xFFFFF ^ (1 << (Gfx.BAKED - 1))
 	# the lamps: three.js point lights reaching 30 m with (1 - d/30)^2; Godot's falloff fitted to it from 6 to 30 m (within 0.035, 0.012 past 8 m).
@@ -413,6 +414,7 @@ func gfx_apply(l: int) -> void:
 	var sm: Array = SEEM.get(gfx_level, [1.0, 1.0]) if not web and (gfx_level < 6 or Gfx.fplus) else [1.0, 1.0]
 	Gfx.seem = sm[0]; Gfx.seem_far = sm[1]
 	ArmArt.set_fine(get_tree() if is_inside_tree() else null, gfx_level >= 1 and not web)   # (your own arms: 1.106.0)
+	Gfx.light_pics = gfx_level == 0   # (1.107.0: the pictures half as wide, of whatever is made from now on)
 	RenderingServer.global_shader_parameter_set("yard_plain", 1.0 if gfx_level == 0 and not web else 0.0)   # (the ruins', the wall's, the ship's and stage 6's patterns, and the far zombies': read once in place of three times)
 	if int(L.filter) != filter_q:
 		filter_q = int(L.filter); filter_asks += 1
@@ -503,7 +505,7 @@ func _ao_base() -> Vector2i:
 ## the computer's ambient occlusion on or off (phones, stage 5's own room, stage 4's ship, or a frame rate that cannot carry it)
 func set_ao(on: bool) -> void:
 	ao_layer.visible = on; ao.blur_on(on)
-## stage 5's rooms and (since (다음 버전)) stage 4's ship go without: their light was worked out beforehand with every nook's own dark in it (put over that, it left soot round each rib,
+## stage 5's rooms and (since 1.107.0) stage 4's ship go without: their light was worked out beforehand with every nook's own dark in it (put over that, it left soot round each rib,
 ## screen and lamp)
 func _ao_fits() -> bool: return toy == null and not style.get("ship", false)
 
