@@ -6,7 +6,7 @@ extends RefCounted
 ## demons are the party's foes: they pay the whole party shards, not you money). The book and every card in it are open from the
 ## start (1.37.0, the owner's: until then the book opened with your first clear, and an enemy's card once a stage it is in was cleared).
 
-const CHIPS := [["all", "전체"], ["1", "1"], ["1-1", "1-1"], ["1-2", "1-2"], ["2", "2"], ["2-1", "2-1"], ["2-2", "2-2"], ["3", "3"], ["3-1", "3-1"], ["3-2", "3-2"], ["4-1", "4-1"], ["4-2", "4-2"], ["4-3", "4-3"], ["5", "5"], ["5-1", "5-1"], ["5-2", "5-2"], ["5-3", "5-3"], ["6-1", "6-1"], ["6-A", "6-A"], ["6-B", "6-B"]]
+const CHIPS := [["all", "전체"], ["1", "1"], ["1-1", "1-1"], ["1-2", "1-2"], ["1-3", "1-3"], ["2", "2"], ["2-1", "2-1"], ["2-2", "2-2"], ["3", "3"], ["3-1", "3-1"], ["3-2", "3-2"], ["4-1", "4-1"], ["4-2", "4-2"], ["4-3", "4-3"], ["5", "5"], ["5-1", "5-1"], ["5-2", "5-2"], ["5-3", "5-3"], ["6-1", "6-1"], ["6-A", "6-A"], ["6-B", "6-B"]]
 const INFO_GUN := "DPS는 탄창을 쏘는 동안의 초당 데미지, 재장전 포함은 탄창 하나를 쏘고 다시 넣기까지 평균입니다. 막대는 무기끼리 비교한 값입니다."
 const INFO_FOE := "동물 데미지는 절반, 체력은 3분의 2로 줄어든 실제 값입니다 (보스 고릴라와 졸개는 둘 다 그대로, 3-1의 로랜드고릴라는 체력만 그대로). 탈것 위에서는 동물의 공격을 탈것이 대신 맞습니다. 처치 보상은 기본값이고, 머리로 잡으면 1.5배, 이미 깬 스테이지는 0원입니다. 6-A는 일반 난이도에서 네 종족 파티가 받는 수치이고, 처치하면 돈 대신 파티 모두에게 마력 파편을 줍니다. 6-B의 화상은 꺼질 때까지 0.5초마다 탑니다 (초당 8, 최대 6초, 냉각 수조에 들어가면 꺼짐)."
 
@@ -133,23 +133,23 @@ static func foes() -> Array:
 	var demon := func(t: String, o: Dictionary) -> Dictionary:
 		var e := {"st": ["6-B"], "name": FK[t].name, "hp": n(FK[t].hp), "speed": ms(FK[t].speed), "pay": FK[t].money}; e.merge(o, true); return e
 	return [
-		# stage 1 and 1-1: men with pistols
+		# stage 1 and 1-1: men with pistols; 1-1's boss has a light-saber (1.107.0, the owner's)
 		{"st": ["1"], "name": T.name, "hp": n(T.hp), "speed": thug, "arms": "권총", "dmg": "한 발 9 · 1~3발씩 끊어 쏨", "trait": "부두 곳곳에 미리 자리 잡고 있음 · 보거나 총소리를 들으면 공격", "skill": "없음", "pay": 1000},
 		{"st": ["1"], "boss": 1, "name": B1.name, "hp": n(B1.hp), "speed": slow, "arms": "권총", "dmg": "한 발 " + n(9 * float(B1.dmgMul)) + " · 4발 연사, 쉬는 시간이 짧음", "trait": "보스 · 크고 단단함 · 처치하면 보물상자 (총을 영구 소유)", "skill": "4연발 사격", "pay": 20000},
 		{"st": ["1-1"], "name": "헬멧 " + str(T.name), "hp": n(T.hp), "speed": thug, "arms": "권총 · 오토바이 헬멧", "dmg": "한 발 9 · 1~3발씩", "trait": "검은 풀페이스 헬멧이 첫 헤드샷을 한 번 막고 벗겨짐", "skill": "없음", "pay": 1000},
-		{"st": ["1-1"], "boss": 1, "name": Game.BOSS[6].name, "hp": n(Game.BOSS[6].hp), "speed": slow, "arms": "권총 · 오토바이 헬멧", "dmg": "한 발 " + n(9 * float(Game.BOSS[6].dmgMul)) + " · 4발 연사", "trait": "보스 · 헬멧이 첫 헤드샷을 막음 · 보물상자", "skill": "4연발 사격", "pay": 20000},
-		# stage 1-2: ten kits and the machine-gun boss
+		{"st": ["1-1"], "boss": 1, "name": Game.BOSS[6].name, "hp": n(Game.BOSS[6].hp), "speed": "달리기 " + ms(K.saber.run), "arms": "빨간 광선검 · 오토바이 헬멧", "dmg": "베기 " + n(300 * float(Game.BOSS[6].dmgMul)) + " · 1.25초마다", "trait": "보스 · 키 2 m · 헬멧이 첫 헤드샷을 막음 · 보물상자", "skill": "없음", "pay": 20000},
+		# stage 1-2: nine kits and the machine-gun boss
 		{"st": ["1-2"], "name": "저격수", "hp": n(T.hp), "speed": "제자리 (컨테이너 위)", "arms": "저격총", "dmg": "한 발 140 · 머리를 노림", "trait": "가운데 높은 컨테이너 위에 5명", "skill": "빨간 레이저로 1.3초 조준한 뒤 사격", "pay": 1000},
 		{"st": ["1-2"], "name": "황금 " + str(K.deagle.name), "hp": n(T.hp), "speed": thug, "arms": "황금 데저트 이글", "dmg": "한 발 45 · 정확함", "trait": "9명 · 한 발씩 묵직하게", "skill": "없음", "pay": 1000},
 		{"st": ["1-2"], "name": K.bomber.name, "hp": n(T.hp), "speed": "달리기 " + ms(K.bomber.run), "arms": "폭탄 조끼", "dmg": "폭발 300 (반경 7 m, 멀수록 약함) · 주변 적도 휘말림", "trait": "10명 · 조끼를 쏘면 그 자리에서 터짐 · 스스로 터지면 돈 없음", "skill": "가까이 오면 팔을 들고 0.6초 뒤 자폭", "pay": 1000},
 		{"st": ["1-2"], "name": K.flame.name, "hp": n(T.hp), "speed": thug, "arms": "화염방사기", "dmg": "초당 75 (9.5 m 원뿔) · 방탄조끼로 못 막음", "trait": "3명", "skill": "1.6~2.4초씩 불을 뿜음", "pay": 1000},
 		{"st": ["1-2"], "name": K.rifle.name, "hp": n(T.hp), "speed": thug, "arms": "돌격소총", "dmg": "한 발 11 · 3~5발 점사", "trait": "12명 · 8~22 m 거리를 유지", "skill": "없음", "pay": 1000},
-		{"st": ["1-2"], "name": K.dagger.name, "hp": n(T.hp), "speed": "달리기 " + ms(K.dagger.run), "arms": "단검", "dmg": "찌르기 70 · 초당 약 2번", "trait": "20명 · 곧장 달려듦", "skill": "없음", "pay": 1000},
-		{"st": ["1-2"], "name": K.saber.name, "hp": n(T.hp), "speed": "달리기 " + ms(K.saber.run), "arms": "빨간 광선검", "dmg": "베기 300 · 1.25초마다", "trait": "10명", "skill": "없음", "pay": 1000},
-		{"st": ["1-2"], "name": K.saber2.name, "hp": n(T.hp), "speed": "달리기 " + ms(K.saber2.run), "arms": "파란 광선검 두 자루", "dmg": "베기 300 · 양손 번갈아 0.62초마다", "trait": "5명", "skill": "없음", "pay": 1000},
+		{"st": ["1-2"], "name": K.dagger.name, "hp": n(T.hp), "speed": "달리기 " + ms(K.dagger.run), "arms": "단검", "dmg": "찌르기 70 · 초당 약 2번", "trait": "27명 · 곧장 달려듦", "skill": "없음", "pay": 1000},
 		{"st": ["1-2"], "name": str(K.nade.name) + "병", "hp": n(T.hp), "speed": thug, "arms": "수류탄", "dmg": "폭발 100 (반경 5.5 m)", "trait": "10명 · 9~20 m 거리를 유지", "skill": "삑삑 소리가 나는 수류탄을 2.4~3.6초마다 던짐", "pay": 1000},
-		{"st": ["1-2"], "name": K.bat.name, "hp": n(T.hp), "speed": "달리기 " + ms(K.bat.run), "arms": "알루미늄 방망이", "dmg": "머리 높이 휘두르기 150 + 밀쳐냄", "trait": "15명", "skill": "없음", "pay": 1000},
+		{"st": ["1-2"], "name": K.bat.name, "hp": n(T.hp), "speed": "달리기 " + ms(K.bat.run), "arms": "알루미늄 방망이", "dmg": "머리 높이 휘두르기 150 + 밀쳐냄", "trait": "23명", "skill": "없음", "pay": 1000},
 		{"st": ["1-2"], "boss": 1, "name": B5.name, "hp": n(B5.hp), "speed": slow, "arms": "기관총", "dmg": "한 발 10 · 12~18발 연사", "trait": "보스 · 처치하면 보물상자", "skill": "긴 연사", "pay": 20000},
+		# stage 1-3: the man of two light-sabers, alone (1.107.0, Duel)
+		{"st": ["1-3"], "boss": 1, "name": Game.BOSS[24].name, "hp": n(Game.BOSS[24].hp), "speed": "걷기 2.3~2.7 m/s · 달리기 " + ms(K.duel.run), "arms": "파란 광선검 두 자루", "dmg": "번갈아 베기 한 번에 " + n(Duel.MOVES.twin.dmg) + " · 함께 내려 베기 " + n(Duel.MOVES.cross.dmg) + " · 스쳐 가는 돌진 " + n(Duel.MOVES.rush.dmg) + " · 회전 베기 " + n(Duel.MOVES.whirl.dmg), "trait": "보스 · 키 2.2 m · 부하 없이 혼자 · 여기서는 1-1에서 얻은 광선검만 씀 · 보물상자", "skill": "노란 신호의 번갈아 베기는 막기, 닿기 직전에 막으면 받아쳐서 휘청거림 · 빨간 신호는 막을 수 없어 피하기 · 두 검을 엇갈려 내 베기를 막음 · 체력 절반부터 빨라지고 회전 베기를 더함", "pay": 20000},
 		# stage 2: zombies (no health there: a bite infects, a dash poisons)
 		{"st": ["2"], "name": Z.name, "hp": n(Z.hp), "speed": "1.3~2.0 m/s · 돌진 8.5 m/s", "arms": "없음", "dmg": "스테이지 2는 체력 대신 · 물리면 감염 (5초 안에 해독약)", "trait": "쓰러져도 3초 안에 한 번 더 쏘지 않으면 다시 일어남 · 머리를 맞혀 잡으면 머리가 터지고 다시 일어나지 못함 · 일어나기 전에 처치하면 돈 1.5배", "skill": "체력 30% 이하에서 한 번 돌진 · 맞으면 중독 (8초 안에 해독약)", "pay": 1000},
 		{"st": ["2"], "boss": 1, "name": B2.name, "hp": n(B2.hp), "speed": "1.7 m/s · 폭주 ×1.9 · 돌진 13 m/s", "arms": "없음", "dmg": "물리면 감염 · 돌진에 맞으면 2초 기절", "trait": "보스 · 보물상자", "skill": "체력 절반에서 폭주 (빨갛게 변하고 빨라짐) · 5~8초마다 돌진", "pay": 20000},

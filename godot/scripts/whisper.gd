@@ -56,7 +56,7 @@ var _up := 0.0; var _snd_t := 0.0; var _whole := 1.0
 var _ago := 99.0; var _tell := 0.0; var _sum := 0   # ("all": how long since it was last said, till the news may tell of it again, how many they have not told of)
 
 static func K() -> Dictionary: return Law.REWARD.demon.active
-static func joins(g: Game) -> bool: return g.rm == null and Law.has_active("whisper")
+static func joins(g: Game) -> bool: return g.rm == null and g.stage != Store.ST_DUEL and Law.has_active("whisper")   # (nor in 1-3's duel: nothing but the light-saber there)
 static func make(g: Game) -> Whisper:
 	var w := Whisper.new(); w.name = "Whisper"; w.game = g; w.en = g.enemies; w.you = g.player; w.fx = g.fx
 	g.enemies.add_child(w); w.art = WhisperArt.new(); w.add_child(w.art); return w

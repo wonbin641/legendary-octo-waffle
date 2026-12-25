@@ -16,6 +16,7 @@ const KITS := {
 	"dagger": {"name": "단검", "gun": [[0.04, 0.13, 0.045, 0, -0.66, 0.03, "2a1e16"], [0.035, 0.035, 0.11, 0, -0.73, 0.03, "8a8f98"], [0.018, 0.27, 0.05, 0, -0.88, 0.03, "d6dbe3"]], "range": 60.0, "near": 0.0, "far": 0.0, "end": 0.8, "melee": true, "run": 5.2},
 	"bomber": {"name": "자폭맨", "gun": [], "range": 80.0, "near": 0.0, "far": 0.0, "end": 0.6, "melee": true, "vest": true, "run": 6.2},
 	"saber2": {"name": "쌍광선검", "gun": [[0.05, 0.2, 0.05, 0, -0.7, 0.03, "bfc4cc"]], "range": 60.0, "near": 0.0, "far": 0.0, "end": 0.8, "melee": true, "blade": true, "dual": true, "run": 4.6},
+	"duel": {"name": "쌍광선검", "gun": [[0.05, 0.2, 0.05, 0, -0.7, 0.03, "bfc4cc"]], "range": 60.0, "near": 0.0, "far": 0.0, "end": 0.8, "melee": true, "blade": true, "dual": true, "duel": true, "run": 5.4},   # (1-3's boss, 1.107.0: the same man, fought blade to blade; his mind is Duel's, his body Duelist)
 	"bat": {"name": "야구방망이", "gun": [[0.036, 0.26, 0.036, 0, -0.75, 0.03, "26262a"], [0.05, 0.3, 0.05, 0, -1.03, 0.03, "b9bec6"], [0.066, 0.34, 0.066, 0, -1.34, 0.03, "d3d7dd"], [0.07, 0.03, 0.07, 0, -1.52, 0.03, "9ea3ab"]], "range": 50.0, "near": 0.0, "far": 0.0, "end": 0.8, "melee": true, "run": 4.5},
 	"smg": {"name": "기관단총", "gun": [[0.06, 0.46, 0.12, 0, -0.84, 0.03, "24272c"], [0.04, 0.06, 0.16, 0, -0.8, -0.08, "1b1d20"]], "range": 30.0, "near": 6.0, "far": 14.0, "end": 1.07},
 	"rifle": {"name": "돌격소총", "gun": [[0.06, 0.8, 0.12, 0, -0.98, 0.03, "2b2f26"], [0.05, 0.06, 0.18, 0, -0.86, -0.09, "1b1d20"]], "range": 40.0, "near": 8.0, "far": 22.0, "end": 1.38},
@@ -34,8 +35,8 @@ const SKIN := ["c99a7a", "a8775a", "e0b895", "7d5a44"]
 const KEEP_PAD := 0.14
 const NEAR9 := [-1025, -1024, -1023, -1, 0, 1, 1023, 1024, 1025]   # a 10 m square's key and its eight neighbours'
 const FAR_SHOT := {"deagle": "far_deagle", "smg": "far_smg", "rifle": "far_rifle", "lmg": "far_rifle", "shotgun": "far_shotgun", "sniper": "far_sniper"}
-const ACT_R := {1: 55.0, 6: 55.0, 5: 55.0, 2: 45.0, 3: 95.0, 8: 95.0, 7: 95.0, 4: 55.0, 10: 75.0, 21: 60.0, 22: 60.0}   # (21: stage 2-1's, once over the wall: 1.102.0)
-const VIS_R := {1: 85.0, 6: 85.0, 5: 85.0, 2: 72.0, 3: 165.0, 8: 165.0, 7: 150.0, 4: 90.0, 10: 140.0, 21: 175.0, 22: 130.0}
+const ACT_R := {1: 55.0, 6: 55.0, 5: 55.0, 24: 55.0, 2: 45.0, 3: 95.0, 8: 95.0, 7: 95.0, 4: 55.0, 10: 75.0, 21: 60.0, 22: 60.0}   # (21: stage 2-1's, once over the wall: 1.102.0)
+const VIS_R := {1: 85.0, 6: 85.0, 5: 85.0, 24: 85.0, 2: 72.0, 3: 165.0, 8: 165.0, 7: 150.0, 4: 90.0, 10: 140.0, 21: 175.0, 22: 130.0}
 
 class Foe:
 	var type := "thug"; var T: Dictionary; var K: Dictionary; var kit := "pistol"
@@ -84,11 +85,12 @@ class Foe:
 	var hit_part := {}; var hit_at := -1   # (1.90.0) the part the last ray met, and in which frame ({} or another frame's: the body, as a splash's, a fire's, a bleed's): LivingFoes.took reads it, damage() clears it
 	var zb = null   # stage 2's zombie: its sculpted body (ZombieArt.Rig, 1.84.0); its five pivots above are empty then, posed as ever, and the body follows them
 	var mob = null  # one of the horde out in front of the wall (Horde.Mob, stage 2-1, 1.102.0): what it does is the Horde's until it is over
+	var duel = null  # stage 1-3's boss (Duel, 1.107.0): all he does is decided there
 	var big = null  # stage 2-2's giant (Colossus, 1.102.0): what meets a shot, what a hit does and all he does are its own
 	var herd = null   # one of the dead round him (Colossus.Dead): moved from there while it runs with him (wild), hangs in his hand or flies
 	var art = null  # stage 3's rhino: its sculpted body (RhinoArt.Rig, 1.98.0), and its zebra (ZebraArt.Rig, 1.99.0) and its lions (LionArt.Rig, 1.103.0); the old pivots above are empty then, turned as ever
 	var was := Vector3.INF; var go := Vector3.ZERO   # an animal: where it was a frame ago, how fast it goes (its blood goes with it: Blood, 1.99.0)
-	var elder := false; var el = null   # stage 1's old man (1.100.0): whether he is one of the 24, and his sculpted body (ElderArt.Rig), or a light-saber man's of 1-2 (SaberArt.Rig, 1.102.0); the old pivots above are empty then, turned as ever
+	var look := ""; var el = null   # whose sculpted body he has, and that body: "elder" the old man's (ElderArt.Rig: stage 1, 1.100.0), "saber" the light-saber man's (SaberArt.Rig: 1-2, 1.102.0), "" a man of boxes; the old pivots above are empty then, turned as ever
 	## its body has left the stage for good (sunk into the ground, or the next stage begins): it lets go of what holds on to it in turn, or
 	## neither would ever leave the memory (1.103.0; its sculpted body's Rig lets go of it in the same moment: LionArt.Rig.gone)
 	func gone() -> void: cage = {}; mob = null; herd = null
@@ -121,6 +123,7 @@ var cry: WarCry = null
 var wings: Wings = null   # (the demon's: five metres a jump, ten with the second, and slowly down)
 var whisper: Whisper = null   # (...and what is shot at you goes back)
 var horde: Horde = null    # stage 2-1's two hundred at the wall (1.102.0): made by Rampart.populate, gone with the fight (clear)
+var duel: Duel = null   # stage 1-3's duel (1.107.0): made with the stage (Game.begin), its boss's mind
 var colossus: Colossus = null   # stage 2-2's giant (1.102.0): made by spawn, gone with the fight (clear)
 ## whether nobody of theirs can see you now (바람걸음): what looks for you, follows you or homes on you by sight then does not
 func unseen() -> bool: return wind != null and wind.on
@@ -178,19 +181,21 @@ func _pivot(parent: Node3D, at: Vector3) -> Node3D:
 	return n
 
 ## one person: legs, a torso with the head, two arms (the gun in the right hand)
+const BOMB := {"o": Vector3(0, 1.34, 0.18), "r": 0.2, "mult": 1.0, "weak": false, "bomb": true}
 func _build(e: Foe) -> void:
 	var zombie := e.type == "zombie"
 	var rag_i := randi() % (RAGS.size() if zombie else JACKETS.size()); var rot_i := randi() % (ROT.size() if zombie else SKIN.size())   # (the same two draws as ever, in the same order)
 	var body: String = RAGS[rag_i] if zombie else JACKETS[rag_i]; var skin: String = ROT[rot_i] if zombie else SKIN[rot_i]; var pants := "2c2c2a" if zombie else "22252b"
 	e.g = Node3D.new(); e.g.rotation_order = EULER_ORDER_YXZ; add_child(e.g)
-	if zombie or e.elder or e.K.get("blade", false):   # stage 2 (1.84.0, the owner's pictures), stage 1's old man (1.100.0) and 1-2's light-saber men (1.102.0), theirs too: one sculpted body, skinned (ZombieArt, ElderArt, SaberArt); the old body's pivots kept, empty, for its moves
+	if zombie or e.look != "":   # stage 2 (1.84.0, the owner's pictures), stage 1's old man (1.100.0) and 1-2's light-saber men (1.102.0, theirs too): one sculpted body, skinned (ZombieArt, ElderArt, SaberArt); the old body's pivots kept, empty, for its moves
 		e.leg_l = _pivot(e.g, Vector3(-0.11, 0.92, 0)); e.leg_r = _pivot(e.g, Vector3(0.11, 0.92, 0)); e.upper = _pivot(e.g, Vector3(0, 0.92, 0))
 		e.arm_l = _pivot(e.upper, Vector3(-0.29, 0.6, 0)); e.arm_r = _pivot(e.upper, Vector3(0.29, 0.6, 0))
 		if zombie: e.zb = ZombieArt.make(e, e.g, rag_i, rot_i); e.zb.shift = list.size()
-		else: e.el = ElderArt.make(e, e.g, fx) if e.elder else SaberArt.make(e, e.g, fx); e.el.phone = phone; e.el.shift = list.size()
+		else: e.el = ElderArt.make(e, e.g, fx) if e.look == "elder" else SaberArt.make(e, e.g, fx); e.el.phone = phone
 		e.no_far = true   # (its own three meshes by distance: no baked one)
 		e.parts = [{"o": Vector3(0, 1.72, 0.01), "r": 0.15, "mult": 1.0, "weak": true, "bomb": false}, {"o": Vector3(0, 1.3, 0), "r": 0.3, "mult": 1.0, "weak": false, "bomb": false},
 			{"o": Vector3(0, 0.95, 0), "r": 0.22, "mult": 0.9, "weak": false, "bomb": false}, {"o": Vector3(0, 0.48, 0), "r": 0.24, "mult": 0.7, "weak": false, "bomb": false}]
+		if e.K.get("vest", false): e.parts.insert(1, BOMB.duplicate())
 		add_bar(e, BAR_GREEN if zombie else BAR_RED)
 		return
 	var leg := [[0.15, 0.9, 0.17, 0, -0.45, 0, pants], [0.16, 0.09, 0.27, 0, -0.88, 0.05, "161616"]]
@@ -214,7 +219,7 @@ func _build(e: Foe) -> void:
 	e.parts = [{"o": Vector3(0, 1.72, 0.01), "r": 0.15, "mult": 1.0, "weak": true, "bomb": false}, {"o": Vector3(0, 1.3, 0), "r": 0.3, "mult": 1.0, "weak": false, "bomb": false},
 		{"o": Vector3(0, 0.95, 0), "r": 0.22, "mult": 0.9, "weak": false, "bomb": false}, {"o": Vector3(0, 0.48, 0), "r": 0.24, "mult": 0.7, "weak": false, "bomb": false}]
 	# the bomb strapped to a bomber's chest: one bullet in it and it goes off
-	if K.get("vest", false): e.parts.insert(1, {"o": Vector3(0, 1.34, 0.18), "r": 0.2, "mult": 1.0, "weak": false, "bomb": true})
+	if K.get("vest", false): e.parts.insert(1, BOMB.duplicate())
 	add_bar(e, BAR_GREEN if zombie else BAR_RED)
 
 ## the health bars' colours (HpBar): red, a zombie's green, an animal's amber (and a zombie's while it lies counting down)
@@ -240,10 +245,12 @@ func spawn(type: String, x: float, z: float, opts := {}) -> Foe:
 	elif tk: toys.build(e, type, opts)
 	elif fk: folk.build(e, type, opts)
 	elif type == "giant": e.big = Colossus.new(); colossus = e.big; colossus.build(self, e)
-	else: e.elder = opts.get("elder", false); _build(e)
+	else: e.look = "" if type == "zombie" else str(opts.get("look", "saber" if e.K.get("blade", false) else "")); _build(e)   # (a light-saber is his alone)
 	e.g.tree_exiting.connect(e.gone)
 	if opts.get("helmet", false):   # a full-face motorcycle helmet: the first shot to the head knocks it off
-		e.helmet = true; e.helmet_node = _helmet(); e.upper.add_child(e.helmet_node)
+		e.helmet = true
+		if e.el != null: e.helmet_node = e.el.hat_on(WieldArt.mesh("helmet"), WieldArt.hat_mat())   # (on a sculpted head: ManRig)
+		else: e.helmet_node = _helmet(); e.upper.add_child(e.helmet_node)
 	if not tk:   # as the browser game builds them: the baked mesh for far away (helmet and all), the moon's shadow as its build sets it
 		if not e.no_far: bake_far(e)
 		cast_shadow(e, not phone); e.bar.set_meta("shadow", false)
@@ -861,15 +868,31 @@ var _helmet_mat: StandardMaterial3D
 
 func _knock_helmet(e: Foe, dir: Vector3) -> void:
 	e.helmet = false
-	var n := e.helmet_node; e.helmet_node = null; var at := n.global_position; e.upper.remove_child(n); add_child(n); n.global_position = at; n.rotation.y = e.yaw; n.scale = Vector3.ONE * e.scale
+	var n := e.helmet_node; e.helmet_node = null; var at := n.global_position; var sat := n.global_transform; n.get_parent().remove_child(n); add_child(n)
+	if e.el != null: n.global_transform = sat; e.el.hat_off()   # (as it sat on his head)
+	else: n.global_position = at; n.rotation.y = e.yaw; n.scale = Vector3.ONE * e.scale
 	n.set_meta("shadow", not phone); MoonShadow.caster(n, not phone)   # (the tumbling helmet casts the moon's shadow, as there, but not on a phone)
 	if e.far != null: bake_far(e); set_far(e, e.is_far)   # the far mesh baked again without it (as there: drawn whole until the next look)
 	flying.push_back([n, Vector3(dir.x * 3.0 + randf_range(-1, 1), randf_range(3, 4.5), dir.z * 3.0 + randf_range(-1, 1)), 0.0])
+	if e.el != null: flying[-1].push_back(Vector3(dir.z, 0.0, -dir.x) * 11.0 + Vector3(e.el.rng.randf_range(-3, 3), e.el.rng.randf_range(-6, 6), e.el.rng.randf_range(-3, 3)))   # (how it turns over: _tumble)
 	Snd.play("ping", 1.0, e.pos); e.flinch = 1.0; e.flash_t = 0.05; _fx_sparks(at, 10, [1.0, 0.9, 0.6], 3.5)
 	if hitmark.is_valid(): hitmark.call(false, false)
 	if not helmet_hint and say.is_valid(): helmet_hint = true; say.call("헬멧이 벗겨졌습니다 · 한 번 더 머리를 쏘세요")
 	alarm(e)
 
+## a sculpted man's helmet on its way (f: [it, its velocity, its age, how it turns]): it bounces, rolls on as far as it still
+## goes, lies there on the side it has down, and sinks away at the last
+const HAT_BOX := Vector3(0.136, 0.144, 0.162)   # (half its width, height, length)
+func _tumble(f: Array, dt: float) -> void:
+	var n: Node3D = f[0]; var v: Vector3 = f[1]; var w: Vector3 = f[3]; var s := n.basis.get_scale().x
+	if f[2] > 3.6: n.position.y -= 0.9 * s * dt; return
+	n.position += v * dt; var B := n.basis.orthonormalized(); var sp := w.length()
+	if sp > 0.01: B = Basis(w / sp, sp * dt) * B
+	var r := ((B.transposed() * Vector3.UP) * HAT_BOX).length() * s; var low := Phys.ground_at(n.position.x, n.position.y + 0.3, n.position.z, 0.05) + r   # (how far its middle is over its lowest side, as it is turned)
+	if n.position.y <= low:
+		n.position.y = low; var hit := v.y < -1.0; var k := 0.6 if hit else exp(-dt * 2.6); v = Vector3(v.x * k, -v.y * 0.28 if hit else 0.0, v.z * k)
+		w = w.lerp(Vector3(v.z, 0.0, -v.x) / r, 0.5 if hit else 1.0 - exp(-dt * 9.0))   # (rolling as it goes)
+	n.basis = B.scaled(Vector3.ONE * s); f[1] = v; f[3] = w
 ## a sniper's red line (each a material of its own)
 static func _laser_mat() -> Material:
 	var lm := Gfx.unlit(Color(1, 0.16, 0.16, 0.75), false); lm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; lm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; return Gfx.see_through(lm)
@@ -906,6 +929,7 @@ func clear() -> void:
 	if cry != null and is_instance_valid(cry): cry.leave(); cry.queue_free()
 	pal = null; tower = null; turret = null; wind = null; cry = null; wings = null; whisper = null; horde = null
 	if colossus != null: colossus.clear(); colossus = null
+	duel = null
 	struck = null
 	if animals.player != null: animals.reset()
 	robots.clear(); toys.clear(); folk.clear()
@@ -1031,9 +1055,9 @@ func _fight(e: Foe, dt: float, dist: float) -> bool:
 			return false
 		"flame":
 			if e.flame_on > 0.0:
-				e.flame_on -= dt; var mz := muzzle_of(e); var fx_ := sin(e.yaw); var fz := cos(e.yaw)
+				e.flame_on -= dt; var mz := muzzle_of(e); var fx_ := sin(e.yaw); var fz := cos(e.yaw); var from: Vector3 = e.el.muzzle() if e.el != null else mz
 				if fx:
-					for k in 3: fx.glow(mz, Vector3(fx_ * randf_range(8, 11) + randf_range(-1, 1), randf_range(-0.3, 0.8), fz * randf_range(8, 11) + randf_range(-1, 1)), randf_range(0.45, 0.7), 0.15, randf_range(0.9, 1.4), FLAME_COLS[int(randf() * FLAME_COLS.size()) % FLAME_COLS.size()], -2.0, 2.2)
+					for k in 3: fx.glow(from, Vector3(fx_ * randf_range(8, 11) + randf_range(-1, 1), randf_range(-0.3, 0.8), fz * randf_range(8, 11) + randf_range(-1, 1)), randf_range(0.45, 0.7), 0.15, randf_range(0.9, 1.4), FLAME_COLS[int(randf() * FLAME_COLS.size()) % FLAME_COLS.size()], -2.0, 2.2)
 				# you are in the cone: inside 9.5 m and within about 20 degrees of where the nozzle points
 				var c := ((player.pos.x - e.pos.x) * fx_ + (player.pos.z - e.pos.z) * fz) / maxf(dist, 0.001)
 				if dist < 9.5 and c > 0.94 and dy < 2.2:
@@ -1053,9 +1077,11 @@ func _fight(e: Foe, dt: float, dist: float) -> bool:
 			if e.aim_t > 0.0:
 				e.aim_t -= dt; var mz := muzzle_of(e); var aim := Vector3(player.pos.x + player.vel.x * dist / 400.0, player.pos.y + 1.58, player.pos.z + player.vel.z * dist / 400.0)   # snipers go for the head
 				var L := mz.distance_to(aim); var shown := tower.ray(mz, (aim - mz) / L, L) if tower != null and L > 0.5 else -1.0   # (it ends at your giant turret, as his round will)
-				if shown >= 0.0: L = maxf(0.6, shown)
-				if L > 0.5: e.laser.look_at_from_position(mz + (aim - mz).normalized() * L * 0.5, aim, Vector3.UP); e.laser.scale = Vector3(1, 1, L); e.laser.visible = true
-				if e.aim_t <= 0.0: e.laser.visible = false; proj.bullet(mz, aim, 160.0, 140.0 * m, 0.05 + player.speed_xz * 0.12); Snd.play("far_sniper", 1.2, mz); e.fire_t = randf_range(2.4, 3.4)
+				var from: Vector3 = e.el.muzzle() if e.el != null else mz; var to_ := aim if shown < 0.0 else mz + (aim - mz) / L * maxf(0.6, shown)   # (from: where it is seen to begin)
+				if L > 0.5: e.laser.look_at_from_position((from + to_) * 0.5, to_, Vector3.UP); e.laser.scale = Vector3(1, 1, from.distance_to(to_)); e.laser.visible = true
+				if e.aim_t <= 0.0:
+					e.laser.visible = false; proj.bullet(mz, aim, 160.0, 140.0 * m, 0.05 + player.speed_xz * 0.12, "them", "", from if e.el != null else null); Snd.play("far_sniper", 1.2, mz); e.fire_t = randf_range(2.4, 3.4)
+					if e.el != null: e.el.shot()
 				return true
 			if e.fire_t <= 0.0: e.aim_t = 1.3
 			return false
@@ -1064,7 +1090,8 @@ func _fight(e: Foe, dt: float, dist: float) -> bool:
 				var mz := muzzle_of(e); var lead := 60.0 if kit == "gl" else 45.0
 				var aim := Vector3(player.pos.x + player.vel.x * dist / lead, player.pos.y + 0.3, player.pos.z + player.vel.z * dist / lead)
 				if kit == "nade": e.arm_r.rotation = Vector3(-2.8, 0, 0); mz.y += 0.4
-				proj.egrenade(mz, aim, kit); e.fire_t = randf_range(2.6, 3.6) if kit == "gl" else randf_range(2.4, 3.6)
+				proj.egrenade(mz, aim, kit, e.el.muzzle() if e.el != null else null); e.fire_t = randf_range(2.6, 3.6) if kit == "gl" else randf_range(2.4, 3.6)
+				if e.el != null: e.el.shot()   # (out of his hand)
 			return false
 	# guns that fire bullets
 	var G: Array = BURST.get(kit, BURST.pistol)
@@ -1231,7 +1258,7 @@ func update(dt: float, _time: float) -> void:
 				var sh := not phone and (e.dist * e.lens < esh or (e.big != null and esh > 0.0))
 				if e.casts != (1 if sh else 0): cast_shadow(e, sh)
 			else: toys.lod(e, phone, esh)   # (a toy: one mesh far off and the sun's shadow only near, as they)
-		if e.mob != null or e.big != null: continue   # (the horde's: Horde.tick, below; and the giant: Colossus.tick)
+		if e.mob != null or e.big != null or e.duel != null: continue   # (the horde's: Horde.tick, below; and the giant: Colossus.tick; and 1-3's boss: Duel.tick)
 		if e.downed: _update_downed(e, dt); e.g.position = e.pos; continue
 		if e.ridden:   # you are on it: you steer it; just the hit flash here, as the browser game's
 			if e.flash_t > 0.0: e.flash_t -= dt; _glow(e, "flash")
@@ -1355,6 +1382,7 @@ func update(dt: float, _time: float) -> void:
 	if ww != null: ww.back()
 	if horde != null: horde.tick(dt)
 	if colossus != null: colossus.tick(dt)
+	if duel != null: duel.tick(dt)
 	_separate()
 	for e in list:
 		if e.alive and e.mob == null and e.awake and not e.downed and animals.m == null and e.ghost_t <= 0.0 and not e.giant and not (e.herd != null and e.herd.held()): _keep_out(e)   # riding, the animal under you does the shoving
@@ -1362,19 +1390,32 @@ func update(dt: float, _time: float) -> void:
 	if robots.world != null: robots.tick(dt)
 	if toys.world != null: toys.tick(dt)
 	if folk.world != null: folk.tick(dt)
-	var cxf := _cam_xf()
+	var cxf := _cam_xf(); var pic := _picture(); ManRig.tally()
 	for e in list:   # stage 2's zombies: their bones to the pose just set (ZombieArt: near every frame, further off less often)
 		if ww != null: e.gaze = ww.looks(e)   # (바람걸음: no head turns after you)
 		if e.zb != null and e.g.visible: e.zb.sync(dt, cxf)
 		if e.art != null and e.g.visible: e.art.phone = phone; e.art.sync(dt, cxf)   # (and the rhinos' to where they go and what they are at, 1.98.0)
 		if e.animal: e.go = (e.pos - e.was) / dt if dt > 0.0 and e.was.distance_squared_to(e.pos) < 1.0 else Vector3.ZERO; e.was = e.pos
-		if e.el != null and e.g.visible: e.el.phone = phone; e.el.sync(dt, cxf)   # (and stage 1's old men's)
+		if e.el != null and e.g.visible: e.el.phone = phone; e.el.sync(dt, cxf, in_picture(e, pic))   # (and the yard's sculpted men's: only of those who can be seen)
 	if not steady.is_empty() and player.firm and player.zero_g == steady[3]: player.vel = steady[0]; player.grounded = steady[1]; player.launched = steady[2]
 	update_dying(dt)
 
 ## the camera the picture is drawn from: your eye, or in 3인칭 the one behind you (View3.pick, 1.95.0)
 var vcam: Camera3D = null
 func seer() -> Camera3D: return vcam if vcam != null and is_instance_valid(vcam) else cam
+
+## what the picture takes in: [the world as its camera sees it, the sine and the cosine of the way to its right edge and to its top one]
+func _picture() -> Array:
+	var c := seer()
+	if c == null or not c.is_inside_tree() or c.projection != Camera3D.PROJECTION_PERSPECTIVE: return []
+	var z := c.get_viewport().get_visible_rect().size; var t := tan(deg_to_rad(c.fov) * 0.5); var wide := z.x / maxf(z.y, 1.0)
+	var v := Vector2(t * wide, t) if c.keep_aspect == Camera3D.KEEP_HEIGHT else Vector2(t, t / maxf(wide, 0.01)); var a := atan(v.x); var b := atan(v.y)
+	return [c.global_transform.affine_inverse(), sin(a), cos(a), sin(b), cos(b)]
+## whether any of him can be in the picture, or of the shadow he throws (which lies a few metres off)
+static func in_picture(e: Foe, pic: Array) -> bool:
+	if pic.is_empty(): return true
+	var p: Vector3 = (pic[0] as Transform3D) * Vector3(e.pos.x, e.pos.y + e.H * 0.5, e.pos.z); var r: float = e.H * 0.8 + (2.6 if e.casts == 1 else 0.3)
+	return p.z < r and absf(p.x) * float(pic[2]) + p.z * float(pic[1]) < r and absf(p.y) * float(pic[4]) + p.z * float(pic[3]) < r
 
 ## where you look from: a zombie turns its head to it, and its bones wait while it is behind you
 func _cam_xf() -> Transform3D:
@@ -1385,8 +1426,10 @@ func _cam_xf() -> Transform3D:
 func update_dying(dt: float) -> void:
 	for i in range(flying.size() - 1, -1, -1):   # helmets tumbling away
 		var f: Array = flying[i]; f[2] += dt; f[1].y -= 12.0 * dt; var n: Node3D = f[0]
-		n.position += (f[1] as Vector3) * dt; n.rotation.x += 10.0 * dt
-		if n.position.y <= 0.2: n.position.y = 0.2; f[1] = Vector3(f[1].x * 0.6, absf(f[1].y) * 0.25, f[1].z * 0.6)
+		if f.size() > 3: _tumble(f, dt)
+		else:
+			n.position += (f[1] as Vector3) * dt; n.rotation.x += 10.0 * dt
+			if n.position.y <= 0.2: n.position.y = 0.2; f[1] = Vector3(f[1].x * 0.6, absf(f[1].y) * 0.25, f[1].z * 0.6)
 		if f[2] > 4.0: n.queue_free(); flying.remove_at(i)
 	for i in range(dying.size() - 1, -1, -1):
 		var e := dying[i]; e.dead_t += dt

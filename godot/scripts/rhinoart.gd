@@ -237,7 +237,7 @@ static func make(e, parent: Node3D, fx_, lab: bool) -> Rig:
 	r.mi = MeshInstance3D.new(); r.mi.name = "Rhino"; r.mi.mesh = meshes()[2]; r.mi.set_meta("body", true)
 	r.mi.custom_aabb = AABB(Vector3(-2.6, -1.2, -2.8), Vector3(5.2, 4.4, 5.8))   # (what the bones can reach, lying on its side too)
 	r.mat = ShaderMaterial.new(); r.mat.shader = shader(); var m := r.mat; var rg := r.rng
-	m.set_shader_parameter("skin_tex", load("res://art/rhino/rhino_skin.webp")); m.set_shader_parameter("bump_tex", load("res://art/rhino/rhino_bump.webp")); m.set_shader_parameter("noise_tex", RaceArt.noise_tex())
+	m.set_shader_parameter("skin_tex", load("res://art/rhino/rhino_skin.webp")); m.set_shader_parameter("bump_tex", Gfx.pic("res://art/rhino/rhino_bump.webp")); m.set_shader_parameter("noise_tex", RaceArt.noise_tex())
 	var tone := rg.randf_range(0.7, 0.84) if lab else rg.randf_range(0.9, 1.08); var warm := rg.randf_range(-0.035, 0.035)   # (each its own grey, a little warmer or colder; under the laboratory's bright lamps a darker one, as the photographs have it)
 	m.set_shader_parameter("tint", Vector3(tone * (1.0 + warm), tone, tone * (1.0 - warm * 1.3)))
 	m.set_shader_parameter("seed", Vector3(rg.randf() * 10.0, rg.randf() * 10.0, rg.randf() * 10.0))

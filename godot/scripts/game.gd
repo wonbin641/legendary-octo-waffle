@@ -4,8 +4,9 @@ extends RefCounted
 
 const STAGES := {
 	1: {"name": "컨테이너 부두", "enemy": "thug", "goal": 100, "unit": "명", "label": "조직원", "intro": "밀수 조직원 100명 · 총소리를 들으면 몰려옵니다"},
-	6: {"name": "헬멧 부두", "enemy": "thug", "goal": 100, "unit": "명", "label": "조직원", "intro": "오토바이 헬멧 쓴 조직원 100명 · 헬멧은 머리를 한 번 맞히면 벗겨집니다"},
-	5: {"name": "무장 부두", "enemy": "thug", "goal": 100, "unit": "명", "label": "조직원", "intro": "단검 20 · 빨간 광선검 10 · 쌍광선검 5 · 야구방망이 15 · 자폭맨 10 · 저격 5 · 보스는 기관총"},
+	6: {"name": "헬멧 부두", "enemy": "thug", "goal": 100, "unit": "명", "label": "조직원", "intro": "오토바이 헬멧 쓴 조직원 100명 · 헬멧은 머리를 한 번 맞히면 벗겨집니다 · 보스는 광선검"},
+	5: {"name": "무장 부두", "enemy": "thug", "goal": 100, "unit": "명", "label": "조직원", "intro": "단검 27 · 야구방망이 23 · 소총 12 · 자폭맨 10 · 저격 5 · 보스는 기관총"},
+	24: {"name": "결투 부두", "enemy": "thug", "goal": 1, "unit": "명", "label": "두목", "intro": "컨테이너로 둘러싼 결투장에서 쌍검 두목과 일대일 · 총도 던지는 것도 못 쓰고, 1-1에서 얻은 광선검 한 자루로만 싸웁니다"},   # (1-3, 1.107.0, the owner's: Duel)
 	2: {"name": "불타는 마을", "enemy": "zombie", "goal": 100, "unit": "마리", "label": "좀비", "intro": "좀비 100마리 · 체력은 없고 감염과 중독뿐 · 해독약은 오두막 안의 나무 상자에서 · 좀비는 총소리를 멀리서도 듣습니다"},
 	21: {"name": "최후의 방벽", "enemy": "zombie", "goal": 200, "unit": "마리", "label": "좀비", "intro": "좀비 200마리가 5m 방벽으로 몰려와 서로를 밟고 쌓아 올라옵니다 · 벽 위에서 막아 내세요 · 체력은 없고 감염과 중독뿐 · 아래에 깔린 좀비를 쏘면 위에 있던 좀비들이 무너집니다"},   # (2-1, 1.102.0)
 	22: {"name": "폐허 도시", "enemy": "zombie", "goal": 1, "unit": "마리", "label": "좀비", "intro": "폭풍이 몰아치는 폐허 도시 · 좀비 수백 마리가 한 덩어리로 뭉친 16m 거인 하나 · 주변 좀비를 움켜쥐어 먹으면 체력을 되찾으니 그 손이나 입을 쏘아 떨어뜨리세요 · 숨을 들이마시면 온몸의 머리가 함께 울부짖습니다: 벽이나 차 바로 뒤로 · 빨간 상처를 계속 맞히면 무릎을 꿇습니다 · 체력 1,000에 감염과 중독까지"},   # (2-2, 1.102.0)
@@ -25,15 +26,20 @@ const STAGES := {
 	14: {"name": "운전실", "enemy": "robot", "goal": 16, "unit": "대", "label": "로봇", "intro": "┌자 복도 끝 2층 운전실 · 여왕벌드론과의 결전 · 드론 A 10대가 여왕벌 둘레를 떼 지어 맴돌며 지키고 수컷벌 드론 5마리가 호위 · 창 돌진, 벌집에서 수컷벌 소환, 꿀 마시기 · 문을 열고 들어가면 잠김 · 계단은 문 쪽에서 안쪽으로 올라가고 계단 위에 상자 4개, 2층 회랑에 상자 3개 · 여왕벌을 쓰러뜨리면 호위도 함께 떨어지고 메인홀 열쇠를 얻으며 클리어 · 그때 왼쪽 계단 아래 벽의 문이 열려 메인홀로 가는 통로가 열림"},
 	15: {"name": "메인홀", "enemy": "robot", "goal": 1, "unit": "대", "label": "로봇", "intro": "운전실 왼쪽 계단 아래 문 너머 통로 끝, 유리 천장 너머로 우주가 보이는 메인홀 · 벌 유충에 기생해 벌들을 조종해 온 최종 보스 응애 · 1페이즈: 역피라미드 구덩이 속 거대 로봇(새끼 응애·등 가시 미사일은 총으로 부술 수 있음·다리로 바닥을 내려찍으면 바닥을 따라 퍼지는 충격파는 점프로 넘기) · 체력 30%에 로봇이 중력 유지 장치를 내려찍어 함께 터지며 무중력 · 2페이즈: 비행접시를 탄 응애의 레이저 라이플과 별 탄막(화물과 벽 뒤로 피하기) · 체력이 다하면 맨몸의 응애가 살려 달라고 빕니다"},
 }
+## whose body the men of the yard's three stages have (1.107.0, the owner's: all hundred of stage 1 the old man of his
+## pictures, 24 of them since 1.100.0; 1-1's men too; every one of 1-2's the light-saber man of his films, whatever he carries,
+## and 1-3's one man he himself, with a blade in each hand)
+const MEN := {1: "elder", 6: "elder", 5: "saber", 24: "saber"}
 const BOSS := {
 	1: {"type": "thug", "name": "조직 두목", "josa": "이", "scale": 1.35, "hp": 1600, "dmgMul": 1.6},
-	6: {"type": "thug", "name": "헬멧 두목", "josa": "이", "scale": 1.35, "hp": 1600, "dmgMul": 1.6, "helmet": true},
+	6: {"type": "thug", "name": "헬멧 두목", "josa": "이", "scale": 1.11, "hp": 1600, "dmgMul": 1.0, "helmet": true, "look": "saber", "kit": "saber"},   # (1.107.0, the owner's: the man with one light-saber, about 2 m tall; one cut of it is the 300 every light-saber's is)
 	2: {"type": "zombie", "name": "거대 좀비", "josa": "가", "scale": 1.7, "hp": 2200, "dmgMul": 1.0},
 	3: {"type": "gorilla", "name": "거대 로랜드고릴라", "josa": "가", "scale": 3.0, "hp": 5200, "dmgMul": 1.0, "kong": true},
 	8: {"type": "gorilla", "name": "거대 로랜드고릴라", "josa": "가", "scale": 3.0, "hp": 5200, "dmgMul": 1.0, "kong": true},
 	15: {"type": "mite", "name": "응애", "josa": "가", "scale": 1.0, "hp": 27000, "dmgMul": 1.0},   # (4-3: in the ship's main hall, 1.39.0; three times its health since 1.40.0, the owner's)
 	22: {"type": "giant", "name": "시체 거인", "josa": "이", "scale": 1.3, "hp": 30000, "dmgMul": 1.0},   # (2-2: Colossus, 1.102.0)
 	5: {"type": "thug", "name": "무장 두목", "josa": "이", "scale": 1.4, "hp": 2600, "dmgMul": 1.0, "kit": "lmg"},
+	24: {"type": "thug", "name": "쌍검 두목", "josa": "이", "scale": 1.2, "hp": 5000, "dmgMul": 1.0, "look": "saber", "kit": "duel"},   # (1-3, 1.107.0: fought with the light-saber alone, Duel; about 2.2 m)
 	10: {"type": "archmage", "name": "대마법사", "josa": "가", "scale": 1.0, "hp": 6500, "dmgMul": 1.0},   # (stood by ElfWood on top of its tower)
 	16: {"type": "inquisitor", "name": "심연의 고문관", "josa": "이", "scale": 1.0, "hp": 8000, "dmgMul": 1.0},   # (stood by Caldera on the north gallery)
 }
@@ -41,6 +47,7 @@ const BOSS := {
 var world: World; var player: Player; var enemies: Enemies; var guns: Guns; var proj: Proj; var loot: Loot; var fx: Fx
 var banner: Callable = Callable(); var feed: Callable = Callable(); var on_result: Callable = Callable()   # on_result(kind) shows the result sheet
 var on_down: Callable = Callable()   # on_down(kind): you have fallen (not in a team mode): the fight stops there and then
+var on_saber: Callable = Callable()    # on_saber(gun): 1-1's light-saber is yours, shown big, and then the gun ("" for none) (1.107.0, Reward)
 var on_reward: Callable = Callable()   # on_reward(gun): a boss's chest gave you a gun you did not have: shown big (Reward)
 var on_spoils: Callable = Callable()   # on_spoils(list, rank, diff): 6-A won: what it gave, shown big (Reward)
 var on_card: Callable = Callable()     # on_card(name, colour, at, height): a lord of stage 6 wakes: his name over a look at him (Cut.start_card)
@@ -50,6 +57,7 @@ var spoils: Array = []                 # what the raid just won gave (RaidLoot.g
 ## you have every gun already
 const PARTY := 4.8
 const PARTY_ALL := 2.2
+const PARTY_SABER := 3.6   # 1-1's light-saber, before the gun (Reward.LONG_SABER)
 var party_t := 0.0
 var stage := 1
 var goal := 100
@@ -94,6 +102,7 @@ var hint: Callable = Callable()
 var on_flash: Callable = Callable()   # (amount, from): the red flash and the direction of a bite
 var on_pay: Callable = Callable()     # (money): it pops out under the box at the top
 var tm: ToyMatch = null               # stage 5's team modes (battery rush, train escort, bedtime): the two sides and the rules
+var duel: Duel = null                 # stage 1-3's duel, blade to blade (Duel, 1.107.0)
 var rm: Realm = null                  # stage 6's team battles (the sanctum, the siege): five a side, each one of the four peoples
 # ---------------- 코인: 이어하기 (1.80.0, the owner's) ----------------
 # The owner's words: "죽으면 10초를 세고 그안에 코인을 쓰지않으면 죽는거지. 코인을 썼다고 응애는 살아나지 않아. … 기관총은
@@ -141,6 +150,7 @@ func quench() -> void:
 	burn_t = 0.0; Snd.play("rd_cool"); say_hint("연금술 냉각 수조 · 화상이 꺼졌습니다", 1.8)
 
 func layout() -> Array:
+	if stage == Store.ST_DUEL: return (Store.save.loadout as Array).map(func(_id): return null)   # (1-3: swords only, the owner's: "주인공은 광선검밖에 못씀", 1.107.0)
 	if Store.is_toy(stage): return Store.toys()   # every toy gun in hand (keys 1-9), in the order you put them in 무기 편성 (1.76.0)
 	return (Store.save.loadout as Array).map(func(id): return id if (id != null and Store.gun_available(id, bonus_guns)) else null)
 
@@ -155,7 +165,8 @@ func begin(stage_: int) -> void:
 	if tm != null: tm.clear()
 	tm = null
 	if rm != null: rm.clear()
-	rm = null; player.max_hp = Player.MAX_HP; player.eye = Player.EYE; player.air_max = 0; player.realm = false; player.realm_hurt = Callable()
+	if duel != null: duel.clear()
+	duel = null; rm = null; player.max_hp = Player.MAX_HP; player.eye = Player.EYE; player.air_max = 0; player.realm = false; player.realm_hurt = Callable()
 	enemies.clear(); proj.clear(); loot.clear(); fx.clear()
 	if ToyMatch.offered(stage) and ToyMatch.picked() != "sweep":   # a team mode in the toy room: its things are built with the room (only the room's yet: 1.87.0)
 		tm = ToyMatch.create(ToyMatch.picked(), Store.toy_map(stage)); tm.game = self; tm.world = world; tm.en = enemies; tm.toys = tf; tm.player = player; tm.guns = guns; tm.proj = proj; tm.fx = fx
@@ -201,6 +212,7 @@ func begin(stage_: int) -> void:
 		var d = open_spot(0.0, 58.0)
 		if d != null: world.start = d; player.reset(d.x, d.z, d.yaw); player.invuln = 1.5
 	populate()
+	if stage == Store.ST_DUEL: duel = Duel.new(self); enemies.duel = duel   # (1-3: blade to blade, 1.107.0)
 	if MitePal.joins(stage): enemies.pal = MitePal.make(self)   # (응애 at your side: spared in 4-3, stages 1 to 4 but 4-3, 1.77.0, the owner's)
 	if HeroTower.joins(self): enemies.turret = HeroTower.make(self)   # (your giant turret: what stage 6 finished as the dwarf left you, 1.102.0)
 	if WindWalk.joins(self): enemies.wind = WindWalk.make(self)   # (and the elf's unseen walk, the orc's cry of war)
@@ -213,7 +225,7 @@ func begin(stage_: int) -> void:
 	if world.toy != null: fx.warm()   # (the bottle rockets' smoke, sparks and peonies: their layers and shaders made ready now, not at the first rocket)
 	var tiny: Array = []; var kinds := {}
 	for e in enemies.list:
-		if e.el != null and not kinds.has("el" + e.kit): kinds["el" + e.kit] = true; tiny.append_array(ElderArt.warm(e.el) if e.elder else SaberArt.warm(e.el))   # (stage 1's old man's shaders and meshes made ready now, not at the first sight of him, 1.100.0; and 1-2's light-saber men's, 1.102.0)
+		if e.el != null and not kinds.has("el" + e.kit): kinds["el" + e.kit] = true; tiny.append_array(ElderArt.warm(e.el) if e.look == "elder" else SaberArt.warm(e.el))   # (the old man's shaders and meshes made ready now, not at the first sight of him, 1.100.0; and the light-saber man's, once for each weapon there is, 1.107.0)
 		if e.type == "mite": tiny.append_array(enemies.robots._mite().warm())   # (its saucer and the rifle in it, not in the middle of the fight, 1.102.0)
 		var kind: String = e.type + ("_mane" if e.art is LionArt.Rig and e.art.mane else "")
 		if e.art == null or kinds.has(kind): continue
@@ -222,6 +234,7 @@ func begin(stage_: int) -> void:
 		elif e.type == "gdrone": tiny.append_array(QueenArt.warm(e.art))
 		elif e.type == "patrol": tiny.append_array(PatrolArt.warm(e.art)); enemies.robots.kicks().warm(e.pos)
 		else: tiny.append_array(ZebraArt.warm(e.art) if e.type == "zebra" else (LionArt.warm(e.art) if e.art is LionArt.Rig else RhinoArt.warm(e.art)))
+	if duel != null: tiny.append_array(duel.marks.warm())
 	if enemies.colossus != null: tiny.append_array(enemies.colossus.warm())   # (2-2's giant: his other meshes, the road's wave and what he breaks, 1.102.0)
 	if enemies.list.any(func(e: Enemies.Foe) -> bool: return Blood.of(e)):   # (1.99.0: and their blood, not at the first shot)
 		var b := fx.blood_ready(enemies); b.stage(world.lab != null, Safari.WATER if world.safari != null else null); tiny.append_array(b.warm())
@@ -233,7 +246,7 @@ func begin(stage_: int) -> void:
 		var c = open_spot(Phys.HALF - 6.0, Phys.HALF - 6.0)
 		if c != null: set_drop(c)
 	var B: Dictionary = BOSS.get(stage, {})
-	boss_msg = ("보스 " + B.name + B.josa + (" 10번 우리에 있습니다" if world.lab != null else (" 탑 꼭대기 천문대에 있습니다" if world.wood != null else (" 메인홀에 있습니다" if world.ship != null else (" 북쪽 감시 회랑에서 내려다봅니다" if world.altar != null else (" 네거리에 웅크리고 있습니다" if world.ruins != null else " 어딘가에 있습니다"))))) + (" · 다시 하기라 보상은 없습니다" if replay else " · " + Store.won(boss_pay(B)))) if not B.is_empty() else ""
+	boss_msg = ("보스 " + B.name + B.josa + (" 10번 우리에 있습니다" if world.lab != null else (" 탑 꼭대기 천문대에 있습니다" if world.wood != null else (" 메인홀에 있습니다" if world.ship != null else (" 북쪽 감시 회랑에서 내려다봅니다" if world.altar != null else (" 네거리에 웅크리고 있습니다" if world.ruins != null else (" 결투장에서 기다립니다" if stage == Store.ST_DUEL else " 어딘가에 있습니다")))))) + (" · 다시 하기라 보상은 없습니다" if replay else " · " + Store.won(boss_pay(B)))) if not B.is_empty() else ""
 	if B.get("type", "") == "mite": boss_msg = "보스 " + B.name + B.josa + " 메인홀에 있습니다"   # (4-3: what comes of finishing 응애 is not told before, the owner's, 1.41.0)
 	if Store.ship(stage) == "bridge":   # 4-2: the queen bee is what the stage is about (paying as a commander does: ten times a robot)
 		var bee: Dictionary = Robots.ROBOTS.gdrone; boss_msg = str(bee.name) + "이 운전실에 있습니다" + (" · 다시 하기라 보상은 없습니다" if replay else " · " + Store.won(int(bee.get("money", 1000)) * 10 * Store.PAY))
@@ -286,6 +299,7 @@ func open_spot(x: float, z: float, level := NAN):
 ## was fought up there (6-1's tower top, 6-B's gallery over the lava): its chest stays where it fell
 func chest_spot(e: Enemies.Foe) -> Vector3:
 	var at := Vector3(e.pos.x, 0.0 if e.kong else e.pos.y, e.pos.z)
+	if e.duel != null: return e.duel.chest_spot()   # (1-3: beside him, where he does not fall on it, 1.107.0)
 	if e.big != null: return e.big.chest_spot()   # (2-2: beside where he comes down, not under him: 1.102.0)
 	if world.ship == null: return at
 	var gy := Phys.ground_at(at.x, at.y + 0.6, at.z, 0.6)
@@ -315,7 +329,7 @@ func populate() -> void:
 	var put := func(type: String, p, opts: Dictionary):
 		if p != null and n[0] < cap:
 			var o := {"yaw": SR.rng(0, TAU), "y": p.get("y", 0.0)}; o.merge(opts, true)
-			if stage == 1 and ElderArt.is_him(n[0]): o.elder = true   # (1.100.0, the owner's: 24 of the yard's hundred men are the old man in his pictures)
+			if MEN.has(stage) and not o.has("look"): o.look = MEN[stage]
 			var e := enemies.spawn(type, p.x, p.z, o); e.sid = n[0]; n[0] += 1; return e
 		return null
 	if world.lab != null or world.safari != null or world.ship != null or world.toy != null or world.wood != null or world.plain != null or world.road != null or world.altar != null or world.rampart != null or world.ruins != null:
@@ -342,6 +356,8 @@ func populate() -> void:
 			if e.T.get("mid", false): mid = e
 		return
 	var B: Dictionary = BOSS.get(stage, {})
+	if stage == Store.ST_DUEL:   # (1-3: he alone, across the ring from you, 1.107.0)
+		var him := B.duplicate(); him.boss = true; him.yaw = 0.0; boss = put.call(B.type, {"x": DuelRing.HIM.x, "z": DuelRing.HIM.z}, him); goal = 1; return
 	if stage == Store.ST_ARMED: _populate_armed(SR, ok, find, put, placed, n)
 	elif not B.is_empty():
 		var bp = find.call(55.0, 8.0, 2.5)
@@ -363,8 +379,9 @@ func populate() -> void:
 	for e in enemies.list:
 		if e.boss: boss = e
 
-## 1-2: 5 snipers up on container stacks, 9 gold desert eagles, 10 suicide bombers, 3 flamethrowers, 12 rifles, 20 knives, 10 red lightsabers,
-## 5 with a blue one in each hand, 10 grenade throwers, 15 aluminium bats, and the boss with a machine gun: 100 in all.
+## 1-2: 5 snipers up on container stacks, 9 gold desert eagles, 10 suicide bombers, 3 flamethrowers, 12 rifles, 27 knives, 10 grenade throwers, 23 aluminium bats, and the
+## boss with a machine gun: 100 in all. Nobody has a light-saber there any more (1.107.0, the owner's: the man with two is 1-3's boss, Duel): where the 15 who had one stood, 7 more have a knife
+## and 8 more a bat; everyone else stands where he stood, for the list is as long and as mixed as it was.
 ## 70 of them, the boss among them, are packed into the middle nine blocks; the other 30 are spread round the outside
 func _populate_armed(SR: World.Rng, ok: Callable, find: Callable, put: Callable, placed: Array, n: Array) -> void:
 	var half := Phys.HALF; var B: Dictionary = BOSS[5]
@@ -384,7 +401,7 @@ func _populate_armed(SR: World.Rng, ok: Callable, find: Callable, put: Callable,
 	var bo := B.duplicate(); bo.boss = true
 	if put_n.call(bp, bo): inner[0] += 1
 	var kits := []
-	for r in [["sniper", 5], ["deagle", 9], ["bomber", 10], ["flame", 3], ["rifle", 12], ["dagger", 20], ["saber", 10], ["saber2", 5], ["nade", 10], ["bat", 15]]:
+	for r in [["sniper", 5], ["deagle", 9], ["bomber", 10], ["flame", 3], ["rifle", 12], ["dagger", 27], ["bat", 8], ["nade", 10], ["bat", 15]]:
 		for i in r[1]: kits.push_back(r[0])
 	for i in range(kits.size() - 1, 0, -1): var j := int(floor(SR.next() * (i + 1))); var t = kits[i]; kits[i] = kits[j]; kits[j] = t
 	# the snipers on stacks in the middle, looking out over the rest
@@ -600,7 +617,7 @@ func on_kill(e: Enemies.Foe, weak: bool) -> void:
 		_say(feed, ["보스 " + e.name + " 처치", pay, true])
 		_say(banner, ["보스 처치" + (" · +" + Store.won(pay) if pay > 0 else ""), "보물상자가 떨어졌습니다", 3.0])
 		var cs := chest_spot(e)
-		loot.chest(cs.x, cs.z, cs.y, "laser" if e.type == "mite" else ""); boss = null   # (응애's: its laser rifle, 1.54.0)
+		loot.chest(cs.x, cs.z, cs.y, "laser" if e.type == "mite" else "", 1.6 if e.duel != null else 0.0); boss = null   # (응애's: its laser rifle, 1.54.0)
 		if e.kong: enemies.animals.unwarn()
 		if world.lab != null: world.lab.monkey_mode = "panic"
 		if e.type == "mite":   # (finished: anything of its left goes with it; the hall door opens)
@@ -675,10 +692,16 @@ func throw_flask() -> bool:
 func open_chest(prize := "") -> void:
 	if ended: return   # (a run already over gets nothing from a chest: as there, you can no longer reach one)
 	for id in guns.slots: guns.wstate[id].mag = Weapons.LIST[id].mag; guns.wstate[id].reserve = Weapons.LIST[id].reserve
+	# 1-1's, beaten for the first time: its boss's light-saber comes to you with it, for 1-3's duel (1.107.0, the owner's: "1-1에서얻은 광선검"). Whoever
+	# has 1-1 behind them has it (Store.save.cleared): nothing else is kept of it
+	var sb: bool = stage == 6 and not Store.save.cleared.has(6); var wait_ := PARTY_SABER if sb else 0.0
+	if sb: stats.saber = true; _say(feed, ["보물상자 · 광선검 획득 · 1-3의 결투에서 씁니다", 0, true])
 	var pool: Array = Weapons.ORDER.filter(func(id): return id != "pistol" and not Store.save.owned.has(id))
 	if Weapons.PRIZE.has(prize) and not Store.save.owned.has(prize): pool = [prize]
 	if pool.is_empty() or Store.no_record():   # (invincible on a replay without developer mode: no new gun, the ammo all the same; 1.51.0)
-		Snd.play("pickup_ammo"); _say(banner, ["보물상자", ("무적을 켠 판이라 새 총은 없습니다" if not pool.is_empty() else "모든 총을 이미 가지고 있습니다") + " · 모든 총 탄약 가득", 3.2]); party_t = PARTY_ALL; return
+		Snd.play("pickup_ammo"); _say(banner, ["보물상자", ("무적을 켠 판이라 새 총은 없습니다" if not pool.is_empty() else "모든 총을 이미 가지고 있습니다") + " · 모든 총 탄약 가득", 3.2 + wait_]); party_t = PARTY_ALL + wait_
+		if sb and on_saber.is_valid(): on_saber.call("")
+		return
 	var id: String = pool[randi() % pool.size()]; var W: Dictionary = Weapons.LIST[id]
 	Store.save.owned.push_back(id)
 	var slot: int = Store.save.loadout.find(id)
@@ -691,8 +714,9 @@ func open_chest(prize := "") -> void:
 	guns.loadout = layout(); guns.slots = guns.loadout.filter(func(x): return x != null); guns.none = guns.slots.is_empty(); guns.switch_to(id)
 	Snd.play("buy"); Snd.play("pickup_ammo"); stats.prize = id
 	# shown big: the gun's card in the middle of the screen, confetti and fireworks, a fanfare (Reward); the stage waits for it
-	party_t = PARTY
-	if on_reward.is_valid(): on_reward.call(id)
+	party_t = PARTY + wait_
+	if sb and on_saber.is_valid(): on_saber.call(id)
+	elif on_reward.is_valid(): on_reward.call(id)
 	else: _say(banner, ["보물상자 · " + W.name, W.model + " " + W.name + " 획득 · 이제 영구히 내 총입니다(살아서 나가면) · 모든 총 탄약 가득", 3.6])
 	_say(feed, ["보물상자 · 새 총 " + W.model + " " + W.name + " 획득" + ("" if slot >= 0 else " · 빈 칸이 없어 무기 편성에서 넣어 주세요"), 0, true])
 
@@ -839,6 +863,7 @@ func revive() -> void:
 	_jet_was = false
 	var feet := player.pos
 	enemies.coin_push(feet, CONT_PUSH, CONT_REEL, CONT_STUN)
+	if duel != null: duel.again()   # (1-3: he stands back and waits for you to find your feet, 1.107.0)
 	if cont_why == "breach" and world.rampart != null: world.rampart.horde.forgive()   # (2-1: the wall had fallen; it holds a while longer, 1.102.0)
 	fx.revive_burst(feet, 0.45 if bool(Store.settings.get("flashLess", false)) else 1.0)   # (번쩍임 줄이기: its light dimmer, as the screen's flashes are)
 	Snd.play("coin_revive", 1.0, null, true); Snd.buzz(160); player.shake = maxf(player.shake, 0.25)

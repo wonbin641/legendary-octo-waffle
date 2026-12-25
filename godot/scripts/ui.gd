@@ -5,7 +5,7 @@ extends Control
 
 const NIGHT := Color("0d1220"); const INK := Color("ece6d8"); const STEEL := Color("8f9bb0"); const SODIUM := Color("f2a33a")
 const ALARM := Color("ff5260"); const VITAL := Color("5ed6b0"); const LINE := Color(0.56, 0.61, 0.69, 0.35)
-const NOTE := {22: "폭풍 속의 폐허 도시 · 좀비 수백 마리가 한 덩어리로 뭉친 16 m 거인 · 주변 좀비를 움켜쥐어 먹고 체력을 회복 · 온몸의 머리가 함께 울부짖으면 벽이나 차 바로 뒤로 · 빨간 상처를 맞혀 무릎 꿇리기 · 체력 1,000에 감염과 중독까지 · 해독약은 쓰러뜨린 좀비에게서", 21: "벌판과 5 m 방벽 · 좀비 200마리가 네 번에 나눠 몰려와 서로를 밟고 쌓아 올라옴 · 벽 위 난간과 튀어나온 초소 두 곳에서 막기 · 벽 안에 15마리가 들어오면 패배 · 50마리를 잡을 때마다 탄약 보급 · 체력 없이 감염과 중독만 · 벽 위 상자에 해독약", 1: "밀수 조직원 100명 · 총소리를 들으면 몰려옵니다", 6: "오토바이 헬멧 쓴 조직원 100명 · 헬멧은 헤드샷 한 번에 벗겨짐", 5: "단검 20 · 빨간 광선검 10 · 쌍광선검 · 야구방망이 · 자폭맨 · 저격 · 보스는 기관총 · 오른쪽 아래 구석에서 시작",
+const NOTE := {22: "폭풍 속의 폐허 도시 · 좀비 수백 마리가 한 덩어리로 뭉친 16 m 거인 · 주변 좀비를 움켜쥐어 먹고 체력을 회복 · 온몸의 머리가 함께 울부짖으면 벽이나 차 바로 뒤로 · 빨간 상처를 맞혀 무릎 꿇리기 · 체력 1,000에 감염과 중독까지 · 해독약은 쓰러뜨린 좀비에게서", 21: "벌판과 5 m 방벽 · 좀비 200마리가 네 번에 나눠 몰려와 서로를 밟고 쌓아 올라옴 · 벽 위 난간과 튀어나온 초소 두 곳에서 막기 · 벽 안에 15마리가 들어오면 패배 · 50마리를 잡을 때마다 탄약 보급 · 체력 없이 감염과 중독만 · 벽 위 상자에 해독약", 1: "밀수 조직원 100명 · 총소리를 들으면 몰려옵니다", 6: "오토바이 헬멧 쓴 조직원 100명 · 헬멧은 헤드샷 한 번에 벗겨짐 · 보스는 광선검", 5: "단검 27 · 야구방망이 23 · 자폭맨 · 저격 · 보스는 기관총 · 오른쪽 아래 구석에서 시작", 24: "컨테이너로 둘러싼 결투장 · 파란 광선검 두 자루를 든 쌍검 두목 하나 · 총은 못 쓰고 1-1에서 얻은 광선검 한 자루로만 싸움 · 노란 신호는 막기, 빨간 신호는 피하기",
 	2: "불타는 오두막 마을 · 좀비 100마리 · 체력 없이 감염과 중독만 · 해독약 상자는 오두막 안에만", 7: "넓은 사파리 · 5분 뒤 동물 93마리가 가운데 감시탑으로 습격 · 탑 체력 10,000", 8: "우리를 하나씩 · 앞 우리 동물을 다 잡아야 원숭이 박사가 다음 우리를 엶 · 모든 우리 방탄유리",
 	9: "아이 방 전체가 싸움터 · 장난감 100개 · 플라스틱 군인, 액션 피규어, 태엽·RC 유닛, 조립 블록 피규어",
 	17: "부엌 전체가 싸움터 · 장난감 100개 · 가스레인지 불판, 냉장고 꼭대기, 아일랜드 식탁 밑 굴, 싱크대 · 바닥을 도는 로봇 청소기 · 토스터 발사대",
@@ -31,9 +31,9 @@ const NOTE := {22: "폭풍 속의 폐허 도시 · 좀비 수백 마리가 한 �
 # under 5-3 and 6-B to its left where they were; under 4-3 empty again. 1.102.0: 2-1 (the wall) under 2, in the one column
 # that had no row under its first)
 const NODE_AT := {1: [0, 0], 2: [1, 0], 3: [2, 0], 4: [3, 0], 9: [4, 0], 10: [5, 0],
-	6: [0, 1], 5: [0, 2], 21: [1, 1], 22: [1, 2], 7: [2, 1], 8: [2, 2], 14: [3, 1], 15: [3, 2], 17: [4, 1], 19: [4, 2], 20: [4, 3], 11: [5, 2], 12: [5, 3], 13: [4, 4], 16: [3, 4]}
-const TRACKS := [[1, 2], [2, 3], [3, 4], [4, 9], [9, 10], [1, 6], [6, 5], [2, 21], [21, 22], [3, 7], [7, 8], [4, 14], [14, 15], [9, 17], [17, 19], [19, 20], [10, 11], [11, 12], [11, 13], [13, 16]]
-const BUILT := [1, 6, 5, 2, 21, 22, 3, 7, 8, 4, 14, 15, 9, 17, 19, 20, 10, 11, 13, 16]   # stages the Godot version can play so far
+	6: [0, 1], 5: [0, 2], 24: [0, 3], 21: [1, 1], 22: [1, 2], 7: [2, 1], 8: [2, 2], 14: [3, 1], 15: [3, 2], 17: [4, 1], 19: [4, 2], 20: [4, 3], 11: [5, 2], 12: [5, 3], 13: [4, 4], 16: [3, 4]}
+const TRACKS := [[1, 2], [2, 3], [3, 4], [4, 9], [9, 10], [1, 6], [6, 5], [5, 24], [2, 21], [21, 22], [3, 7], [7, 8], [4, 14], [14, 15], [9, 17], [17, 19], [19, 20], [10, 11], [11, 12], [11, 13], [13, 16]]
+const BUILT := [1, 6, 5, 24, 2, 21, 22, 3, 7, 8, 4, 14, 15, 9, 17, 19, 20, 10, 11, 13, 16]   # stages the Godot version can play so far
 static var _rows := 0
 ## the board's rows: as many as NODE_AT uses (four since 1.87.0, five since 1.89.0)
 static func board_rows() -> int:
@@ -1977,6 +1977,7 @@ const PAL_AI := [["coop", "협동"], ["free", "자율"]]
 func _pal_row(into: VBoxContainer) -> void:
 	var here: bool = in_stage and game != null and game.enemies != null and game.enemies.pal != null
 	if not here and (in_stage or str(Store.save.get("mite", "")) != "spared"): return
+	if here and game.enemies.pal.looks_on: into.add_child(lbl("응애는 이 결투를 지켜만 봅니다", f_body, 13, STEEL, true)); return   # (1-3, 1.107.0)
 	var pr := hbox(10); pr.set_meta("pal_row", true); into.add_child(pr); var pl := lbl("응애 AI", f_body, 14, INK); pl.custom_minimum_size = Vector2(96, 0); pr.add_child(pl)
 	var pi := 1 if MitePal.mode() == "free" else 0
 	pr.add_child(_option(PAL_AI.map(func(a): return a[1]), pi, func(j: int) -> void:
@@ -3031,7 +3032,7 @@ func open_brief(stage: int) -> void:
 	sel = stage; game.begin(stage); tac.setup(stage); back_stack.clear(); show_screen("brief"); _legend(br_leg_h, br_leg_v, false)
 	br_code.text = "스테이지 " + Store.STAGE_TAG[stage]; br_title.text = Game.STAGES[stage].name + (" · " + ToyMatch.SHORT[game.tm.key] if game.tm != null else (" · " + game.rm.mode.mode_name() if game.rm != null else ""))
 	if game.rm != null and game.rm.key == "plain": br_title.text = Game.STAGES[stage].name + " · " + str(Races.R[Realm.picked_race()].name) + "로 출전"
-	br_note.text = Game.STAGES[stage].intro + (("\n동물 %d마리 · 감시탑 체력 10,000" % game.goal if stage == 7 else ("\n" + game.boss_msg if Store.ship(stage) == "bridge" or stage == Store.ST_GIANT else ("\n적 %d%s" % [game.goal, Game.STAGES[stage].unit] if game.boss == null else "\n" + game.boss_msg + "\n적 %d · 보스 1" % (game.goal - 1)))) if game.goal > 0 else "")   # (4-2: the gold bee alone; 2-2: the giant, 1.102.0)
+	br_note.text = Game.STAGES[stage].intro + (("\n동물 %d마리 · 감시탑 체력 10,000" % game.goal if stage == 7 else ("\n" + game.boss_msg if Store.ship(stage) == "bridge" or stage == Store.ST_GIANT or stage == Store.ST_DUEL else ("\n적 %d%s" % [game.goal, Game.STAGES[stage].unit] if game.boss == null else "\n" + game.boss_msg + "\n적 %d · 보스 1" % (game.goal - 1)))) if game.goal > 0 else "")   # (4-2: the gold bee alone; 2-2: the giant, 1.102.0)
 	if game.tm != null: br_note.text = game.tm.mode.brief() + ("\n이미 이긴 모드라 다시 하기 보상은 없습니다" if game.replay else "\n첫 승리 보너스 " + Store.won(game.tm.mode.bonus()))
 	if game.team_rm() != null: br_note.text = "\n".join(PackedStringArray(game.rm.mode.brief())) + ("\n이미 이긴 모드라 다시 하기 보상은 없습니다" if game.replay else "\n첫 승리 보너스 " + Store.won(game.rm.mode.bonus()))
 	elif game.lone(): br_note.text += "\n" + "\n".join(PackedStringArray(game.rm.mode.brief()))   # (on your own: the stage as it was, fought as your people)
@@ -3108,6 +3109,9 @@ func _brief_gear() -> void:
 	if Store.is_toy(sel):   # (first: the toy room's nine toy guns are not the layout, and its flamethrower is no gun of Weapons.LIST; 5-1's kitchen the same, sweep only)
 		var k := ToyMatch.picked() if ToyMatch.offered(sel) else "sweep"
 		br_gear.text = "장난감 무기 9종 · 1-9번 키 · 1번 %s (차례는 무기 편성에서 바꿉니다)" % Toys.NAMES[Store.toys()[0]] + {"rush": " · 건전지를 들면 다트 권총과 30cm 자만", "escort": " · 화물칸 탄약 상자에서 보급", "freeze": " · 탄산 캔 G"}.get(k, ""); br_go.disabled = false; return
+	if sel == Store.ST_DUEL:   # (1-3: the light-saber alone, 1.107.0)
+		br_gear.text = "1-1에서 얻은 광선검 한 자루 · 총과 던지는 무기, 제트백팩은 못 씁니다" + (" · 응애는 지켜만 봅니다" if str(Store.save.get("mite", "")) == "spared" else "") + "\n" + ("오른쪽 버튼 셋 · 베기 · 막기(닿기 직전이면 받아치기) · 피하기" if is_touch else "%s 베기 · %s 막기(닿기 직전이면 받아치기) · %s 피하기" % ([Pad.label(-2, pad_ps), Pad.label(-1, pad_ps), Pad.label(JOY_BUTTON_A, pad_ps)] if pad else ["좌클릭", "우클릭", "Space"]))
+		br_gear.add_theme_color_override("font_color", SODIUM); br_go.disabled = false; return
 	var ready := []; var lo := game.layout()
 	for i in 7:
 		if lo[i] != null: ready.push_back("%d %s" % [i + 1, Weapons.LIST[lo[i]].short])
@@ -3118,7 +3122,7 @@ func _brief_gear() -> void:
 
 func _deploy() -> void:
 	game.guns.reset(game.layout())   # what the shop and the layout changed since the briefing opened
-	if game.guns.none and game.rm == null: return
+	if game.guns.none and game.rm == null and game.stage != Store.ST_DUEL: return   # (1-3: with the light-saber alone, 1.107.0)
 	game.deployed = true   # (from here on the rentals are used: they go back when the stage ends)
 	back_stack.clear(); show_screen(""); do_deploy.call()
 
@@ -3497,7 +3501,7 @@ func show_result(kind: String) -> void:
 		[ov.acc, roundi(100.0 * st.hits / st.shots) if st.shots > 0 else 0, func(v: int) -> String: return "%d%%" % v]])
 	if clear_ and bool(st.get("record", false)): _record_due = RECORD_AT
 	else: _record_due = -1.0
-	var tip := "" if clear_ else fail_tip(kind, game.stage, md != null, game.enemies.colossus.blow if game.enemies != null and game.enemies.colossus != null else "")
+	var tip := "" if clear_ else fail_tip(kind, game.stage, md != null, game.enemies.colossus.blow if game.enemies != null and game.enemies.colossus != null else game.duel.blow if game.duel != null else "")
 	(ov.tip as Label).text = tip; (ov.tip as Label).visible = tip != ""
 	(ov.code as Label).text = "보고 번호 " + Store.iso_code("YRD", (game.stage * 100000 + st.kills * 997) % 1000000)
 	(ov.again as Button).text = "다시 하기" if clear_ else "다시 도전"
@@ -3521,6 +3525,7 @@ func show_result(kind: String) -> void:
 		(ov.loot as Label).text = "토벌 보상 · " + " · ".join(PackedStringArray(game.spoils.map(func(r): return RaidLoot.line(r)))) + "\n보관 중 · " + " · ".join(PackedStringArray(have)) + " · 명성 주화 %d · 연금술 공방에서 연성과 외형" % int(d.coins)
 	if clear_ and Weapons.LIST.has(str(st.get("prize", ""))):   # a boss's chest gave you a new gun: said first
 		var PW: Dictionary = Weapons.LIST[str(st.prize)]; ov.best_head = "보물상자 · 새 총 %s %s 획득 · " % [PW.model, PW.name] + str(ov.best_head)
+	if clear_ and bool(st.get("saber", false)): ov.best_head = "광선검 획득 · 1-3의 결투에서 씁니다 · " + str(ov.best_head)   # (1-1's, the first time, 1.107.0)
 	var law: Dictionary = st.get("law", {}) if clear_ else {}; law_ui.on_result(law)   # (stage 6's law: how far its run is, a line of its own there only when it has something to say, 1.101.0)
 	ov.clear = clear_; _over_recs(); _layout_over()
 	back_stack.clear(); show_screen("over")   # (which writes the bag on the last line: _over_money)
@@ -3543,10 +3548,16 @@ const GIANT_TIP := {"zombie": "물리면 5초 안에 해독약을 써야 합니�
 	"car": "거인이 차를 집어 들면 바닥에 붉은 원이 나타납니다 · 원 밖으로 달리세요",
 	"ring": "내리친 자리에서 물결이 퍼져 나옵니다 · 발밑에 닿기 직전에 뛰어넘으세요",
 	"stomp": "거인의 발밑에는 오래 머물지 마세요 · 발을 들면 그 자리를 벗어나세요"}
+# 1-3 (1.107.0): by which blow of his it was (Duel.blow)
+const DUEL_TIP := {"twin": "노란 신호가 뜨면 막기를 누르고 계세요 · 닿기 직전에 누르면 받아쳐서 두목이 휘청거립니다",
+	"cross": "두 검을 머리 위로 함께 들면 막을 수 없습니다 · 옆으로 피한 다음 빈틈에 베세요",
+	"rush": "두 검을 뒤로 빼고 몸을 낮추면 곧 달려듭니다 · 바닥의 빨간 길에서 옆으로 벗어나세요",
+	"whirl": "몸을 비틀어 검을 감으면 한 바퀴 돌며 벱니다 · 바닥의 빨간 고리 밖으로 물러나세요",
+	"broken": "막기를 오래 하면 무너집니다 · 노란 신호가 뜰 때만 막고, 빨간 신호는 피하세요"}
 const STAGE_TIP := {22: "거인이 좀비를 움켜쥐면 그 손이나 입을 쏘아 떨어뜨리세요 · 먹은 만큼 체력이 돌아옵니다",
 	21: "양쪽 초소에서는 벽 바로 밑이 보입니다 · 높이 쌓인 곳부터 아래쪽을 쏘아 무너뜨리세요", 1: "총소리를 들으면 조직원들이 몰려옵니다 · 엄폐물 뒤에서 장전하고, 한자리에 오래 서 있지 마세요",
-	6: "헬멧은 머리를 한 번 맞히면 벗겨집니다 · 벗겨진 머리를 다시 노리세요",
-	5: "자폭맨은 다가오기 전에 멀리서 쓰러뜨리고, 칼과 광선검을 든 적과는 거리를 두세요",
+	6: "헬멧은 머리를 한 번 맞히면 벗겨집니다 · 벗겨진 머리를 다시 노리고, 광선검을 든 두목과는 거리를 두세요",
+	5: "자폭맨은 다가오기 전에 멀리서 쓰러뜨리고, 칼과 방망이를 든 적과는 거리를 두세요", 24: "노란 신호는 막기, 빨간 신호는 피하기 · 닿기 직전에 막으면 받아쳐서 두목이 휘청거립니다",
 	7: "5분 뒤 동물들이 가운데 감시탑으로 몰려옵니다 · 그 전에 장전해 두고 탑 가까이 자리를 잡으세요",   # (1.76.0: no ammo bought in a fight, so not "탄약을 채우고")
 	8: "앞 우리의 동물을 다 잡아야 다음 우리가 열립니다 · 우리가 열릴 때는 문에서 떨어져 기다리세요",
 	9: "장난감들은 무리 지어 옵니다 · 높은 곳에 올라 내려다보며 쏘세요",
@@ -3562,6 +3573,7 @@ const STAGE_TIP := {22: "거인이 좀비를 움켜쥐면 그 손이나 입을 �
 static func fail_tip(kind: String, stage: int, team: bool, blow := "") -> String:
 	if team: return ""
 	if stage == Store.ST_GIANT and GIANT_TIP.has(blow if kind == "dead" else kind): return GIANT_TIP[blow if kind == "dead" else kind]
+	if stage == Store.ST_DUEL and DUEL_TIP.has(blow): return DUEL_TIP[blow]
 	if stage == Store.ST_WALL and WALL_TIP.has(kind): return WALL_TIP[kind]
 	return FAIL_TIP.get(kind, STAGE_TIP.get(stage, ""))
 ## the result's numbers counting up: [label, from, to, how it is written, time] each, run on real time (count_tick); faster as

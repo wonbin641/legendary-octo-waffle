@@ -69,6 +69,11 @@ const STAGE_STYLE := {
 		"seed": 11, "crates": 40, "singles": 14, "empty": 0.12, "fill": ["ffb578", 0.14], "fillOff": [45, 22, 55],
 		"water": [[0.012, 0.028, 0.052], [0.75, 0.58, 0.35]], "cone": 0.10, "pool": 0.75, "rough": 0.93, "stars": 0.82,
 		"post": {"threshold": 0.68, "knee": 0.18, "strength": 0.62, "vig": 0.52, "sat": 1.12, "split": 1.0, "curve": 0.18}, "ao": [0.92, 1.4, 48.0, 50.0, 0.85]},
+	24: {"ultra": true, "mood": "night", "fog": [0.026, 0.033, 0.052], "density": 0.014, "zenith": [0.006, 0.008, 0.017], "horizon": [0.026, 0.033, 0.052], "glow": [0.06, 0.036, 0.022],   # (1-3, 1.107.0: the same night, DuelRing)
+		"cloud": [0.06, 0.08, 0.13], "hemi": ["5d6f96", "2b2420", 0.62], "moon": ["a8bcff", 0.42], "lamp": ["ffa548", 1.85], "exposure": 1.15,
+		"seed": 24, "crates": 24, "singles": 8, "empty": 0.12, "fill": ["ffb578", 0.14], "fillOff": [45, 22, 55],
+		"water": [[0.012, 0.028, 0.052], [0.75, 0.58, 0.35]], "cone": 0.10, "pool": 0.75, "rough": 0.93, "stars": 0.82,
+		"post": {"threshold": 0.68, "knee": 0.18, "strength": 0.62, "vig": 0.52, "sat": 1.12, "split": 1.0, "curve": 0.18}, "ao": [0.92, 1.4, 48.0, 50.0, 0.85]},
 	6: {"ultra": true, "mood": "night", "fog": [0.026, 0.033, 0.052], "density": 0.016, "zenith": [0.006, 0.008, 0.017], "horizon": [0.026, 0.033, 0.052], "glow": [0.06, 0.036, 0.022],
 		"cloud": [0.06, 0.08, 0.13], "hemi": ["5d6f96", "2b2420", 0.62], "moon": ["a8bcff", 0.42], "lamp": ["ffa548", 1.85], "exposure": 1.15,
 		"seed": 19, "crates": 40, "singles": 12, "empty": 0.1, "fill": ["ffb578", 0.14], "fillOff": [45, 22, 55],
@@ -556,7 +561,7 @@ var _port: Array[Node3D] = []   # the harbour backdrop: skyline, its windows, wa
 var moon_spr: MeshInstance3D
 var sun_spr: MeshInstance3D   # the low sun of 3-1: a glow 70 across, kept 330 m off along the sunlight from wherever you look
 
-static func is_yard(n: int) -> bool: return n == 1 or n == 5 or n == 6
+static func is_yard(n: int) -> bool: return n == 1 or n == 5 or n == 6 or n == Store.ST_DUEL   # (1-3: the same docks, DuelRing, 1.107.0)
 
 func _build_backdrop() -> void:
 	var sunq := QuadMesh.new(); sunq.size = Vector2(70, 70); var sunm := StandardMaterial3D.new(); sunm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -807,7 +812,7 @@ func _build_stage(stage: int) -> void:
 	if U: MoonShadow.caster(bolm)
 
 	# blocks of container stacks with lanes between them
-	var place := []
+	var place := []; var duel := stage == Store.ST_DUEL   # (1-3: a square in the middle shut in with them, and nothing in it: DuelRing, 1.107.0)
 	var stack := func(x: float, z: float, long: bool, axis: String, h: int) -> void:
 		var L := 12.19 if long else 6.06
 		var hx := L / 2 if axis == "x" else 1.22; var hz := 1.22 if axis == "x" else L / 2
@@ -817,7 +822,7 @@ func _build_stage(stage: int) -> void:
 		Phys.add_collider(x - hx, 0, z - hz, x + hx, h * 2.59, z + hz, "metal")
 	for bx_: float in [-48.0, -24.0, 0.0, 24.0, 48.0]:
 		for bz: float in [-44.0, -22.0, 0.0, 22.0, 44.0]:
-			if (bx_ == 0.0 and bz == 0.0) or R.next() < S.empty: continue
+			if (bx_ == 0.0 and bz == 0.0) or (duel and DuelRing.gone(bx_, bz)) or R.next() < S.empty: continue
 			for k in 4:
 				var z := bz - 3.66 + k * 2.44; var p := R.next()
 				if p < 0.12: continue
@@ -826,8 +831,11 @@ func _build_stage(stage: int) -> void:
 					if R.next() > 0.15: stack.call(bx_ + 3.05, z, false, "x", 0)
 				else: stack.call(bx_, z, true, "x", 0)
 
+	if duel:
+		for f: Array in DuelRing.FENCE: stack.call(f[0], f[1], true, f[2], f[3])
+
 	# rubber-tyred gantry cranes straddling some blocks
-	var crane_mat := YardUltra.crane() if U else Gfx.std(lin("c9a227"), 0.6, 0.3); var blink_mat := Gfx.backdrop(Gfx.unlit(lin("ff3b3b" if U else "ff3a3a"), false))
+	var crane_mat: Material = YardUltra.crane() if U else Gfx.std(lin("c9a227"), 0.6, 0.3); var blink_mat := Gfx.backdrop(Gfx.unlit(lin("ff3b3b" if U else "ff3a3a"), false))
 	for c: Array in ([[-24.0, -22.0], [24.0, 22.0], [-48.0, 22.0], [48.0, -22.0]] if stage == 1 else [[24.0, 22.0], [-24.0, -22.0], [48.0, 22.0]]):
 		var cx: float = c[0]; var cz: float = c[1]; var parts := []
 		for sx: int in [-1, 1]:
@@ -839,7 +847,7 @@ func _build_stage(stage: int) -> void:
 		var tx := R.rng(-5, 5)   # (where the trolley is along the beam: drawn from the stage's numbers as it always was)
 		parts.append_array([[4, 2, 4, tx, 22.6, 0], [2.2, 2.2, 2.2, 8.5, 17.5, -4.8], [1.6, 0.6, 3.6, -8.5, 0.6, 0], [1.6, 0.6, 3.6, 8.5, 0.6, 0]])
 		hooks.push_back(Vector3(cx + tx, 21.6, cz - 2.0))   # (its underside's near edge: what a camera before it and below sees)
-		var m := MeshInstance3D.new(); m.mesh = Gfx.merge_boxes(parts); m.material_override = crane_mat; m.position = Vector3(cx, 0, cz); G.add_child(m); MoonShadow.caster(m)
+		var m := MeshInstance3D.new(); m.mesh = YardUltra.crane_mesh(parts, Vector2(cx, cz)) if U else Gfx.merge_boxes(parts); m.material_override = crane_mat; m.position = Vector3(cx, 0, cz); G.add_child(m); MoonShadow.caster(m)
 		var bl := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 0.42 if U else 0.4; sm.height = sm.radius * 2.0; sm.radial_segments = 12 if U else 8; sm.rings = 8 if U else 6
 		bl.mesh = sm; bl.material_override = blink_mat; bl.position = Vector3(cx, 22.3, cz - 6.6); G.add_child(bl); blink.push_back(bl)
 		if U: YardUltra.halo(bl, 5.5)   # (a red glow round it, on and off with it)
@@ -849,14 +857,15 @@ func _build_stage(stage: int) -> void:
 	for x: float in [-36.0, -12.0, 12.0, 36.0]:
 		for z: float in [-33.0, -11.0, 11.0, 33.0]:
 			if not Phys.occupied(x - 0.3, z - 0.3, x + 0.3, z + 0.3, 0.5): lamp_spots.push_back([x, z])
+	if duel: lamp_spots.append_array(DuelRing.LAMPS)
 	var pole_x := []; var head_x := []; var cone_x := []; var pool_x := []; var glow_at := []
 	for s: Array in lamp_spots:
-		var lx: float = s[0]; var lz: float = s[1]
+		var lx: float = s[0]; var lz: float = s[1]; var out: float = s[2] if s.size() > 2 else 0.6
 		pole_x.push_back(Transform3D(Basis.IDENTITY, Vector3(lx, 8, lz))); Phys.add_collider(lx - 0.25, 0, lz - 0.25, lx + 0.25, 16, lz + 0.25, "metal")
-		head_x.push_back(Transform3D(Basis.IDENTITY, Vector3(lx + 0.6, 15.9, lz)))
-		cone_x.push_back(Transform3D(Basis.IDENTITY, Vector3(lx + 0.6, 8.2, lz)))
-		pool_x.push_back(Transform3D(Basis.IDENTITY, Vector3(lx + 0.6, 0.03, lz))); glow_at.push_back(Vector3(lx + 0.6, 15.5, lz))
-		lamps.push_back({"x": lx + 0.6, "y": 15.2, "z": lz})
+		head_x.push_back(Transform3D(Basis.IDENTITY, Vector3(lx + out, 15.9, lz)))
+		cone_x.push_back(Transform3D(Basis.IDENTITY, Vector3(lx + out, 8.2, lz)))
+		pool_x.push_back(Transform3D(Basis.IDENTITY, Vector3(lx + out, 0.03, lz))); glow_at.push_back(Vector3(lx + out, 15.5, lz))
+		lamps.push_back({"x": lx + out, "y": 15.2, "z": lz})
 	var pm := CylinderMesh.new(); pm.top_radius = 0.16; pm.bottom_radius = 0.23 if U else 0.22; pm.height = 16; pm.radial_segments = 12 if U else 8
 	var poles := Gfx.multimesh(pm, pole_x); poles.material_override = YardUltra.pole() if U else Gfx.std(lin("3a3f48"), 0.6, 0.6); G.add_child(poles); MoonShadow.caster(poles)
 	var hm := BoxMesh.new(); hm.size = Vector3(1.5, 0.34, 0.78) if U else Vector3(1.4, 0.3, 0.7)
@@ -890,15 +899,15 @@ func _build_stage(stage: int) -> void:
 		tries += 1
 		var x := R.rng(-58, 58); var z := R.rng(-58, 58); var axis := "z" if R.next() < 0.5 else "x"
 		var hx := 3.05 if axis == "x" else 1.22; var hz := 1.22 if axis == "x" else 3.05
-		if Vector2(x, z - 6).length() < 14 or Phys.occupied(x - hx, z - hz, x + hx, z + hz, 3): continue
+		if Vector2(x, z - 6).length() < 14 or (duel and DuelRing.inside(x, z, 3.5)) or Phys.occupied(x - hx, z - hz, x + hx, z + hz, 3): continue
 		stack.call(x, z, false, axis, 1 if R.next() < 0.6 else 2); i += 1
 	# jersey barriers: a ring around the plaza plus some in the lanes
-	var bar := [[-6.0, -3.0, "x"], [6.0, -3.0, "x"], [-9.0, 6.0, "z"], [9.0, 6.0, "z"], [0.0, 13.0, "x"], [-3.0, -12.0, "x"], [4.0, -14.0, "z"]]
+	var bar := [[-6.0, -3.0, "x"], [6.0, -3.0, "x"], [-9.0, 6.0, "z"], [9.0, 6.0, "z"], [0.0, 13.0, "x"], [-3.0, -12.0, "x"], [4.0, -14.0, "z"]] if not duel else []
 	i = 0; tries = 0
 	while i < 16 and tries < 300:
 		tries += 1
 		var x := R.rng(-60, 60); var z := R.rng(-60, 60); var a := "x" if R.next() < 0.5 else "z"
-		if Phys.occupied(x - 1.6, z - 1.6, x + 1.6, z + 1.6, 1.2): continue
+		if Phys.occupied(x - 1.6, z - 1.6, x + 1.6, z + 1.6, 1.2) or (duel and DuelRing.inside(x, z, 1.5)): continue
 		bar.push_back([x, z, a]); i += 1
 	var bar_x := []
 	for b: Array in bar:
@@ -913,7 +922,7 @@ func _build_stage(stage: int) -> void:
 
 	# wooden crates all over the yard
 	_place_crates(G, S.crates, func() -> Array: return [R.rng(-62, 62), R.rng(-62, 62)],
-		func(x: float, z: float) -> bool: return Vector2(x, z - 6).length() >= 5 and not Phys.occupied(x - 0.6, z - 0.6, x + 0.6, z + 0.6, 0.35),
+		func(x: float, z: float) -> bool: return Vector2(x, z - 6).length() >= 5 and not (duel and DuelRing.inside(x, z, 0.8)) and not Phys.occupied(x - 0.6, z - 0.6, x + 0.6, z + 0.6, 0.35),
 		false, YardUltra.box(Vector3(1.2, 1.2, 1.2)) if U else null, YardUltra.crate(snow) if U else null)
 
 	# lane paint
@@ -926,6 +935,7 @@ func _build_stage(stage: int) -> void:
 			if not Phys.occupied(x - 0.1, t - 0.1, x + 0.1, t + 0.1, 0): dash_x.push_back(Transform3D(Basis(Vector3.UP, PI / 2), Vector3(x, 0.012, t)))
 	var dmesh := PlaneMesh.new(); dmesh.size = Vector2(2.2, 0.17) if U else Vector2(2.2, 0.16)
 	var dashes := Gfx.multimesh(dmesh, dash_x); dashes.material_override = YardUltra.paint() if U else Gfx.std(lin("c9962c"), 0.85); dashes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; G.add_child(dashes)
+	if duel: DuelRing.paint(G)
 	# the yard number painted on the ground: the browser game's canvas "07", lit like the asphalt it lies on
 	# (stage 1: the owner's file's, sprayed through a stencil and worn)
 	var lm: Material = YardUltra.stencil(snow) if U else null
@@ -1027,7 +1037,7 @@ func damage_crate(c: Dictionary, dmg: float, _at: Vector3) -> void:
 	Phys.remove_collider(c.b); Phys.nav_patch(c.b.minx, c.b.minz, c.b.maxx, c.b.maxz)  # just round it, not the whole grid
 	var at := Vector3(c.x, c.y + 0.6, c.z)
 	if not c.get("puff", false):   # (a puffball is no crate: it bursts its own way, see ElfWood.puffed)
-		if fx: fx.chunks(at, 9, 0.28, "wood"); fx.puff(at, 4, 0.35, 0.6)
+		if fx: fx.chunks(at, 9, 0.28, "oldwood" if _ultra_on else "wood"); fx.puff(at, 4, 0.35, 0.6)
 		Snd.play("crack", 1.0, at)
 	if on_crate.is_valid(): on_crate.call(c)
 

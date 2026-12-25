@@ -24,6 +24,7 @@ var cur := "pistol"
 var slots: Array = ["pistol"]
 var loadout: Array = ["pistol", null, null, null, null, null, null]
 var none := false
+var duel: Duel = null   # stage 1-3's duel (1.107.0): your buttons are the light-saber's there
 var busy := 0.0
 var cooldown := 0.0
 ## how long ago, within this frame, the gun's wait between shots ran out. The shot it fires now takes that off the next
@@ -178,6 +179,7 @@ func rocket_lock():
 ## hammer: it gives the turret back a part of its health, and strikes what the jab would have, as hard
 var ham := false   # this stroke (or the last) is the hammer's
 func melee_start(target = null) -> void:
+	if duel != null: duel.press(); return   # (1-3: another way to cut with the light-saber, 1.107.0)
 	if melee_cd > 0.0 or none or busy > 0.0 or switch_t > 0.0 or player.out or fuse_t > 0.0 or throws.busy(): return   # (not with a fuse alight in your hands, nor throwing)
 	melee_on = true; melee_t = 0.0; melee_cd = 0.62; _melee_hit = false; _melee_target = target
 	ham = target == null and enemies != null and enemies.turret != null and enemies.turret.within()
@@ -640,6 +642,7 @@ func cycle(step: int) -> void:
 func update(dt: float) -> void:
 	var qt := dt * player.haste   # (전쟁의 포효, 1.107.0: what a shot, a blow and a throw take goes by half as fast again; a reload as ever)
 	time += dt; since_shot += qt
+	if duel != null: duel.you(dt); lens.step(dt, self); return   # (1-3: no gun, the light-saber alone, 1.107.0, the owner's: "주인공은 광선검밖에 못씀")
 	for i in shot_ages.size(): shot_ages[i] += dt
 	while not shot_ages.is_empty() and shot_ages[shot_ages.size() - 1] > 1.0: shot_ages.resize(shot_ages.size() - 1)
 	_rooted()

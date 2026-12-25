@@ -5,7 +5,7 @@ extends Node
 ## box, and on the fire button in a fight. It needs a real window (a phone's size cannot be had headless):
 ## xvfb-run -a -s "-screen 0 2400x1080x24" godot --rendering-driver opengl3 --resolution 2400x1080 --path godot res://tests/touch.tscn
 ## (the 초기화면's checks alone, for a version that runs only the checks of what it changed (CLAUDE.md) and changed only it: ... res://tests/touch.tscn -- --only=title; 1.74.0's,
-## the skill game-detail-bar's on the phone: -- --only=skill, after the 초기화면's; 1.93.0's records: -- --only=records, after them too; 1.95.0's 3인칭 and the hero: -- --only=view3, the same; stage 6: -- --only=realm, the same; the elf's scope, stage 6's law: -- --only=law, the same)
+## the skill game-detail-bar's on the phone: -- --only=skill, after the 초기화면's; 1.93.0's records: -- --only=records, after them too; 1.95.0's 3인칭 and the hero: -- --only=view3, the same; stage 6: -- --only=realm, the same; the elf's scope, stage 6's law: -- --only=law, the same; 1-3's duel, 1.107.0: -- --only=duel, the same)
 ## Its final checks (run 50 times or more and never failed: final_check, 1.90.0) are told only by the final test, which runs only when
 ## the owner says "최종 테스트 돌려" or with the full tests of a version whose middle number is a multiple of 30: the same command with res://tests/final/final_touch.tscn (final/README.md)
 
@@ -36,7 +36,7 @@ func _tell(name: String, ok: bool, info) -> void:
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): an error no check expected
 ## fails the run, as does a run that told no check, an --only that names no block of it, or a run that never ends
 var watch = preload("res://tests/watch.gd").new()
-const ONLY := ["title", "skill", "records", "view3", "realm", "law"]
+const ONLY := ["title", "skill", "records", "view3", "realm", "law", "duel"]
 const LIMIT_S := 900.0
 ## the run's own checks (watch.verdicts): not in the ledger
 func _harness(name: String, ok: bool, info = "") -> void:
@@ -181,12 +181,13 @@ func _ready() -> void:
 		oo_q == ["dlg", "old_out"] and oo_issues.is_empty() and oo_btns.all(func(r): return (r as Rect2).size.x >= 44.0 and (r as Rect2).size.y >= 44.0) and oo_kept == ["menu", 500, false],
 		[oo_q, oo_issues, oo_btns, oo_kept])
 	Store.save = oo_keep; Store.persist()
-	if "--only=title" in OS.get_cmdline_user_args() or "--only=skill" in OS.get_cmdline_user_args() or "--only=records" in OS.get_cmdline_user_args() or "--only=view3" in OS.get_cmdline_user_args() or "--only=realm" in OS.get_cmdline_user_args() or "--only=law" in OS.get_cmdline_user_args():   # (CLAUDE.md: a version that doesn't run the full tests runs the checks of what it changed: here the 초기화면's, or 1.74.0's or 1.93.0's after them)
+	if "--only=title" in OS.get_cmdline_user_args() or "--only=skill" in OS.get_cmdline_user_args() or "--only=records" in OS.get_cmdline_user_args() or "--only=view3" in OS.get_cmdline_user_args() or "--only=realm" in OS.get_cmdline_user_args() or "--only=law" in OS.get_cmdline_user_args() or "--only=duel" in OS.get_cmdline_user_args():   # (CLAUDE.md: a version that doesn't run the full tests runs the checks of what it changed: here the 초기화면's, or 1.74.0's or 1.93.0's after them)
 		if "--only=skill" in OS.get_cmdline_user_args(): await _skill_check()
 		if "--only=records" in OS.get_cmdline_user_args(): await _records_check()
 		if "--only=view3" in OS.get_cmdline_user_args(): await _view3_check()
 		if "--only=realm" in OS.get_cmdline_user_args(): await _realm_check()
 		if "--only=law" in OS.get_cmdline_user_args(): await _law_check(); await _forge_check(); await _skills_check(); await _demon_check()
+		if "--only=duel" in OS.get_cmdline_user_args(): await _duel_check()
 		main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 		_end(); return
 	# the weapon layout from the menu
@@ -403,6 +404,7 @@ func _ready() -> void:
 	await _law_check()   # (1.101.0: the elf's scope)
 	await _forge_check()   # (1.102.0: the dwarf's giant turret)
 	await _skills_check()   # (1.107.0: the elf's 바람걸음 and the orc's 전쟁의 포효)
+	await _duel_check()   # (1-3's duel, 1.107.0)
 	main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 	_end()
 
@@ -786,4 +788,37 @@ func _skills_check() -> void:
 	var yaw0: float = P.yaw; await _drag(Vector2(main.hud.size.x * 0.62, main.hud.size.y * 0.35), Vector2(90, 0)); await _frames(3); did.push_back(wrapf(P.yaw - yaw0, -PI, PI) < -0.05)
 	check("바람걸음 or 전쟁의 포효 on the phone: once it is yours a button for it, 투명 or 포효, a finger's size and clear of every other and the arrows, among stage 5's things to throw too; a tap uses it, another says how long it has yet, or that it is once a stage; a finger drawn over the screen still turns the view",
 		names == [[false, false], [true, false], [true, false], [false, true], [false, true]] and clash.is_empty() and sizes == [true, "투명", true, "투명", true, "포효", true, "포효"] and did == [true, 1.3, false, true, true, true, true, 1.0, true, true, true, true, false, "전쟁의 포효는 스테이지마다 한 번만 쓸 수 있습니다", true], [names, clash, sizes, did])
+
+## 1-3's duel by finger (1.107.0, the owner's: "주인공은 광선검밖에 못씀. 응애도 지켜만 봄"): the menu, the briefing and the pause with it; its opening, a
+## tap past it; its three buttons, pressed, held, two at once with the arrows; the view by a finger; a coin's screen
+func _finger(i: int, p: Vector2, down: bool) -> void:
+	var e := InputEventScreenTouch.new(); e.index = i; e.position = p * K; e.pressed = down; Input.parse_input_event(e); await _frames()
+func _duel_check() -> void:
+	var ui = main.ui; main.to_menu(); await _frames(2); var keep: Dictionary = Store.save.duplicate(true); Store.save.cleared = [1, 6, 5]; Store.save.mite = "spared"; Store.persist(); var bad := {}
+	var game_ := func(t: float) -> void:   # (so many seconds of the game's own time)
+		var t0: float = main.time
+		while main.time - t0 < t: await _frames(1)
+	ui.sel = Store.ST_DUEL; ui.refresh_menu(); await _frames(3); bad.menu = ui.audit(); ui.open_brief(Store.ST_DUEL); await _frames(3); bad.brief = ui.audit(); var says: String = ui.br_gear.text; ui.back(); await _frames(2)
+	main.picture.scene_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED; main.command("touch"); main.command("start 24 intro"); await _frames(3); var state0: String = main.state; var words := ""; var t0 := Time.get_ticks_msec()
+	while main.state == "cutscene" and float(main.cut.C.t) < 2.8 and Time.get_ticks_msec() - t0 < 20000: await _frames(1)
+	words = main.cut.say.text; await _tap(Vector2(450, 200)); await _frames(3); var began := [state0, words, main.state]
+	var d: Duel = main.game.duel; var P: Player = main.player; var b: Dictionary = main._touch_buttons(); var clash := _apart(b); var free := {"on": true}
+	# (he only stands there while the buttons are looked at)
+	var hold_him := func() -> void:
+		while free.on: d._calm(9.0); d.e.pos = Vector3(0.0, 0.0, -6.0); P.hp = P.max_hp; await get_tree().process_frame
+	hold_him.call(); P.pos = Vector3(0.0, 0.0, 3.0); await game_.call(0.6)
+	var n0: int = d.tally.cuts; await _tap(b.fire[0]); await game_.call(0.8); var one: int = int(d.tally.cuts) - n0; n0 = d.tally.cuts; await _press(b.fire[0]); await game_.call(1.3); await _lift(b.fire[0]); await game_.call(0.8); var on := int(d.tally.cuts) - n0
+	var pad: Rect2 = main._touch_rects().pad; var up_at := Vector2(pad.get_center().x, pad.position.y + pad.size.y * 0.14); var z0: float = P.pos.z
+	await _finger(1, up_at, true); await _finger(2, b.ads[0], true); await game_.call(0.5); var both := [d.guard, z0 - P.pos.z > 0.4, main.btn_down.has("ads")]; await _finger(2, b.ads[0], false); await game_.call(0.15); both.append_array([d.guard, main.joy.y < 0.0])
+	d.step_t = 9.0; var at0: Vector3 = P.pos; await _finger(2, b.jump[0], true); await _finger(2, b.jump[0], false); await game_.call(0.4); var stepped := at0.distance_to(P.pos); await _finger(1, up_at, false)
+	await game_.call(0.4); var yaw0: float = P.yaw; await _press(Vector2(main.hud.size.x * 0.5, main.hud.size.y * 0.4)); var far := 0.0
+	for i in 8:
+		var m := InputEventScreenDrag.new(); m.position = (Vector2(main.hud.size.x * 0.5, main.hud.size.y * 0.4) + Vector2(12.0 * (i + 1), 0.0)) * K; m.relative = Vector2(12.0, 0.0) * K; Input.parse_input_event(m); await _frames(1); far = minf(far, wrapf(P.yaw - yaw0, -PI, PI))
+	await _lift(Vector2(main.hud.size.x * 0.5 + 96.0, main.hud.size.y * 0.4)); await game_.call(1.6); var back := absf(d.off_look())
+	free.on = false; await _frames(2); main.pause_game(); await _frames(3); bad.pause = ui.audit(); var row: bool = ui.screens["pause"].find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == "응애는 이 결투를 지켜만 봅니다" and l.is_visible_in_tree()); main.resume_game(); await _frames(2)
+	d.blow = "twin"; P.hp = 0.0; await _frames(20); bad.coin = ui.audit(); var fell: String = main.state
+	check("1-3's duel on the phone (1.107.0): the menu, the briefing, the pause and the coin's screen with it hold together (nothing off the screen, squeezed, under a finger's size or on another); a tap goes past his words; 베기, 막기 and 피하기 are its only buttons, clear of one another and of the arrows",
+		bad.values().all(func(v: Array) -> bool: return v.is_empty()) and says.contains("광선검") and began == ["cutscene", "총은 내려놔라.", "playing"] and b.keys().size() == 3 and [b.fire[2], b.ads[2], b.jump[2]] == ["베기", "막기", "피하기"] and clash.is_empty() and row and fell == "cont", [bad, began, b.keys(), clash, says, row, fell])
+	check("...a tap on 베기 is one cut, held it goes on; 막기 is up as long as a finger is on it, with another on the arrows walking; 피하기 is a step; a finger drawn over the screen turns the view, and let go it comes softly back to him",
+		one == 1 and on >= 3 and both == [true, true, true, false, true] and stepped > 2.0 and far < -0.05 and back < 0.12, [one, on, both, stepped, far, back])
 	main.picture.scene_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; main.to_menu(); Store.save = keep; Store.persist(); main.apply_settings(); await _frames(2)

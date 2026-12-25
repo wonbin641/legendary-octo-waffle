@@ -25,7 +25,7 @@ var _ember_t := 0.0
 
 static func K() -> Dictionary: return Law.REWARD.orc.active
 ## whether you have it in this stage: won, and not in stage 6, where you are one of the peoples yourself
-static func joins(g: Game) -> bool: return g.rm == null and Law.has_active("cry")
+static func joins(g: Game) -> bool: return g.rm == null and g.stage != Store.ST_DUEL and Law.has_active("cry")   # (nor in 1-3's duel: nothing but the light-saber there)
 static func make(g: Game) -> WarCry:
 	var c := WarCry.new(); c.name = "WarCry"; c.game = g; c.en = g.enemies; c.you = g.player; c.fx = g.fx
 	g.enemies.add_child(c); return c

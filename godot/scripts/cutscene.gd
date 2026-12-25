@@ -521,6 +521,9 @@ func _giant(dt: float) -> void:
 	if over: finish()
 ## how long a line stands: long enough to be read twice over by most
 static func say_long(line: String) -> float: return maxf(2.8, 1.2 + line.length() * 0.115)
+## 1-3's boss saying his words before the duel (1.107.0, DuelOpen)
+var duel: DuelOpen = null
+func start_duel(on_done: Callable) -> void: C = {"kind": "duel", "t": 0.0, "dur": DuelOpen.LONG, "done": on_done}; duel = DuelOpen.new(self, game.duel)
 ## the film put away and the stage back in sight (over, skipped, or left for the menu)
 func end_film() -> void:
 	if veil != null: veil.visible = false; say.visible = false
@@ -530,7 +533,7 @@ func end_film() -> void:
 ## a press while a scene is on: it is skipped. (The film's first moments, black while it is built, take none: the press that sent you out,
 ## made twice, would skip it unseen)
 func press() -> void:
-	if kind() == "giant" and float(C.t) < 0.7: return
+	if kind() in ["giant", "duel"] and float(C.t) < 0.7: return
 	skip()
 
 # ---------------- every frame, and the end ----------------
@@ -550,6 +553,7 @@ func update(dt: float) -> void:
 		"tour": _tour(dt, t)
 		"card": _card(dt, t)
 		"giant": _giant(dt)
+		"duel": if duel.step(dt, t): finish()
 		"in": _heli_in(dt, t)
 		"out": _heli_out(dt, t)
 	if not C.is_empty() and (C.kind == "in" or C.kind == "out"): _wash(dt)
@@ -620,6 +624,7 @@ func tick_fade(dt: float) -> void:
 
 ## leaving for the menu in the middle of one: everything put away, nothing more happens
 func abort() -> void:
+	if duel != null: duel.over(); duel = null
 	end_film(); C = {}; heli.visible = false; rope.visible = false; fig.visible = false; pool.visible = false
 	if overlay != null: overlay.visible = false; card.visible = false
 	Snd.loop("rotor", 0.0); set_fade(0.0, 0.0)
@@ -633,10 +638,11 @@ func finish() -> void:
 		var be: Enemies.Foe = C.e
 		if be != null and is_instance_valid(be.bar): be.bar.visible = bool(C.get("bar", false)) and be.alive
 	if k == "giant": end_film(); set_fade(1.0, 0.0)   # (from black into the bathroom)
+	if duel != null: duel.over(); duel = null
 	C = {}; heli.visible = false; rope.visible = false; fig.visible = false; pool.visible = false
 	if overlay != null: overlay.visible = false; card.visible = false
 	Snd.loop("rotor", 0.0)
-	if k == "in" or k == "lab" or k == "ship" or k == "shipdoor" or k == "tour": fade_to = 0.0
+	if k == "in" or k == "lab" or k == "ship" or k == "shipdoor" or k == "tour" or k == "duel": fade_to = 0.0
 	if k == "ship": world.ship.door_open = maxf(world.ship.door_open, 1.0); world.ship.closing = true   # the airlock shuts behind you
 	if k == "beedoor": _bee_at(keep, BEE_DOOR_T, 1.0, 1.0, 0.0); (keep.D as Dictionary).mode = "open"; fade_to = 1.0   # (skipped or not: the door open, the bee in it, black)
 	if k == "leftdoor":   # (skipped or not: the left door open for good, black)

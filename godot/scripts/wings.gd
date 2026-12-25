@@ -32,7 +32,7 @@ var _leapt := 0; var _stroke := false; var _held := false; var _on_foot := true 
 
 static func K() -> Dictionary: return Law.REWARD.demon.passive
 ## whether you have them in this stage: yours, and not in stage 6, where you are one of the peoples yourself
-static func joins(g: Game) -> bool: return g.rm == null and Law.has_passive("wings")
+static func joins(g: Game) -> bool: return g.rm == null and g.stage != Store.ST_DUEL and Law.has_passive("wings")   # (nor in 1-3's duel: jump is a quick step aside there)
 static func make(g: Game) -> Wings:
 	var w := Wings.new(); w.name = "Wings"; w.game = g; w.en = g.enemies; w.you = g.player; w.fx = g.fx
 	w.on = bool(Store.settings.get("wings", true)); w.drop = w.on and g.world.toy != null and g.player.chute; w._leapt = g.player.leaps

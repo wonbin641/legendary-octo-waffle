@@ -50,7 +50,7 @@ class Ghost:
 
 static func K() -> Dictionary: return Law.REWARD.elf.active
 ## whether you have it in this stage: won, and not in stage 6, where you are one of the peoples yourself
-static func joins(g: Game) -> bool: return g.rm == null and Law.has_active("wind")
+static func joins(g: Game) -> bool: return g.rm == null and g.stage != Store.ST_DUEL and Law.has_active("wind")   # (nor in 1-3's duel: "주인공은 광선검밖에 못씀", 1.107.0)
 static func make(g: Game) -> WindWalk:
 	var w := WindWalk.new(); w.name = "WindWalk"; w.game = g; w.en = g.enemies; w.you = g.player; w.fx = g.fx; w.ghost.of = w
 	g.enemies.add_child(w); return w

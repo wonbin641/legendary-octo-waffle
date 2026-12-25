@@ -74,7 +74,7 @@ var _low := 0.0                # fallen: how far the view has come down, and how
 var _dip := 0.0; var _swing := 0.0; var _lie_way := 0.0   # (...how far round it has gone to where there is room for it, and where that is)
 var _pull := 0.0               # how much nearer the chest than its place the weapon is held, for both hands to reach it (her arms are shorter than his; looking steeply up; a long toy)
 const PULL := 0.2
-const OFF_IT := ["carry", "throw", "syringe", "arm", "ruler", "hammer"]   # what a hand may hold that is not the weapon
+const OFF_IT := ["carry", "throw", "syringe", "arm", "ruler", "hammer", "saber"]   # what a hand may hold that is not the weapon
 var _held := Transform3D(); var _holding := false   # fallen: the weapon as it lies in the hand
 var _tight := false; var _tight_t := 0.0   # no room behind you (_cramped), and how long it has been the other way
 var _left := false             # a scene was played since the fight (the helicopter out: nobody stands there after it)
@@ -102,6 +102,12 @@ func setup(main) -> void:
 		for nm: String in ["hold", "open", "arm"]: _note((m.throw_models[kd] as Node3D).get_node(nm))
 	_note(m.needle_arm)
 
+## one more thing held in your hand, made later: its hand and arm are the hero's own from behind (1.107.0: 1-3's light-saber)
+func also(root: Node3D) -> void:
+	var n0 := _hands.size()
+	for nm: String in ["hand", "arm"]: _note(root.get_node(nm))
+	if not _hands_on:
+		for i in range(n0, _hands.size()): (_hands[i] as VisualInstance3D).layers = 0
 func _note(n: Node) -> void:
 	if str(n.name) == "bunch": return   # (the gatling's bands in its fingers, not a finger)
 	if n is VisualInstance3D: _hands.push_back(n)
@@ -369,6 +375,8 @@ func grips() -> Array:
 		var R: Transform3D = m.ruler.global_transform; var w: Array = _way_of("r", R.basis); out[1] = [R * Vector3(-0.004, 0.012, -0.003), w[0], w[1], "ruler"]
 	if (m.hammer.root as Node3D).visible:   # the rune hammer before your giant turret (1.102.0): its haft in your fist
 		var Hm: Transform3D = (m.hammer.root as Node3D).global_transform; var wh: Array = _way_of("r", Hm.basis); out[1] = [Hm * Vector3(-0.002, 0.0, 0.0), wh[0], wh[1], "hammer"]
+	if m.saber != null and m.saber.root.visible:   # 1-3's light-saber (1.107.0): its hilt in your fist, as you hold it in first person
+		var Sb: Transform3D = m.saber.root.global_transform; var ws: Array = _way_of("r", Sb.basis); out[1] = [Sb * Vector3(-0.002, 0.0, 0.0), ws[0], ws[1], "saber"]
 	for kd: String in m.throw_models:
 		var t: Node3D = m.throw_models[kd]
 		if not t.visible: continue
@@ -427,6 +435,7 @@ func body(dt: float) -> void:
 	if h.how != "feet": bl *= 0.5
 	h.blade = lerpf(h.blade, bl * (1.0 - 0.35 * pl.sprint_blend), 1.0 - exp(-dt * 9.0)); h.cheek = lerpf(h.cheek, float(H[3]) * a if both and g.reload_t <= 0.0 else 0.0, 1.0 - exp(-dt * 12.0))
 	h.guard = lerpf(h.guard, 0.0 if g.none else 1.0, 1.0 - exp(-dt * 8.0))
+	if m.game.duel != null and m.saber != null: h.blade = lerpf(h.blade, m.saber.turn, 1.0 - exp(-dt * 24.0)); h.guard = 0.5   # (1-3: the chest goes round with each cut, the other arm half up for balance)
 	h.jolt = Vector3(-g.kick_z * 0.35 - clampf(0.25 - pl.since_hurt, 0.0, 0.25) * 0.5, 0.0, 0.0)
 	var wg: Wings = m.enemies.wings; h.wear_wings(wg != null and (wg.on or wg.open > 0.0))   # (the demon's, 1.107.0)
 	if wg != null: h.wing_open = wg.open * (1.0 - 0.4 * a); h.wing_beat = wg.beat; h.wing_calm = wg.calm; h.wing_hole = 0.0 if fallen_ else lerpf(0.17, 0.32, a)   # (aiming: drawn in, and more of the picture's middle clear of them)
