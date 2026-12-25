@@ -69,9 +69,14 @@ const LATCH := 0.95; const CREAK := 1.25; const AJAR := 4.6; const WIDE := 1.74 
 const SHOTS := [
 	{"name": "door", "clip": "", "a": 0.0, "b": 5.4, "set": "bath", "dip": [0.7, 0.0], "line": "거인이 쓰러지자, 욕실 벽의 거대한 문이 열렸습니다",
 		"eye": [[0, Vector3(3.0, 1.25, 50.6)], [5.4, Vector3(2.1, 1.55, 53.0)]], "to": [[0, Vector3(-0.6, 6.6, 70)], [2.4, Vector3(-0.2, 8.6, 70)], [5.4, Vector3(0.4, 11.0, 74)]], "fov": [[0, 62.0], [5.4, 58.0]]},
-	{"name": "enter", "clip": "", "a": 5.4, "b": 12.0, "set": "hall", "line": "문 너머는 거인의 약 보관소였습니다",
-		"eye": [[5.4, Vector3(1.5, 2.3, 55.0)], [7.1, Vector3(0.7, 6.2, 66.0)], [9.2, Vector3(-0.8, 16.0, 87.0)], [12.0, Vector3(0.0, 27.5, 113.0), 1]], "to": [[5.4, Vector3(0.2, 8.4, 84)], [7.2, Vector3(0.4, 14.0, 112)], [9.4, Vector3(0.6, 20.0, 140)], [12.0, Vector3(0, 32.6, 177), 1]], "fov": [[5.4, 62.0], [8.0, 66.0], [12.0, 48.0]]},
-	{"name": "board", "clip": "", "a": 12.0, "b": 15.2, "set": "hall", "dip": [0.0, 0.35], "line": "", "eye": [[12.0, Vector3(0.0, 27.5, 113.0)], [15.2, Vector3(0.0, 33.9, 150.0)]], "to": [[12.0, Vector3(0, 32.6, 177)], [15.2, Vector3(0, 35.0, 177)]], "fov": [[12.0, 48.0], [15.2, 35.0]]},
+	{"name": "enter", "clip": "", "a": 5.4, "b": 12.6, "set": "hall", "line": "문 너머는 거인의 약 보관소였습니다",
+		"eye": [[5.4, Vector3(1.5, 2.3, 55.0)], [7.0, Vector3(1.0, 3.4, 64.5)], [9.2, Vector3(0.5, 3.9, 73.0)], [12.6, Vector3(0.1, 2.9, 78.6), 1]], "to": [[5.4, Vector3(0.2, 8.4, 84)], [7.2, Vector3(0.3, 13.0, 104)], [8.9, Vector3(0.2, 12.4, 104)], [12.6, Vector3(0.0, 6.0, 95.4), 1]], "fov": [[5.4, 62.0], [8.4, 64.0], [12.6, 60.0]]},
+	{"name": "cage", "clip": "", "a": 0.0, "b": 4.5, "set": "hall", "light": "cage", "of": "cage", "her": "desk", "line": "그 안에, 한 사람이 갇혀 있었습니다", "eye": [[0, Vector3(1.55, 1.82, -8.6)], [4.5, Vector3(1.40, 1.80, -7.9)]], "to": [[0, Vector3(-1.45, 1.35, 0)], [4.5, Vector3(-0.95, 1.55, 0)]], "fov": [[0, 35.0], [4.5, 36.0]]},
+	{"name": "her", "clip": "", "a": 4.5, "b": 9.2, "set": "hall", "light": "cage", "of": "cage", "her": "bars", "line": "저는 거인의 아내예요. 이 약들은 모두 제가 만들었어요", "eye": [[4.5, Vector3(0.98, 1.80, -5.50)], [9.2, Vector3(0.93, 1.79, -5.42)]], "to": [[4.5, Vector3(0.52, 1.725, -3.8)]], "fov": [[4.5, 18.5], [9.2, 16.5]]},
+	{"name": "bottle", "clip": "", "a": 9.2, "b": 12.8, "set": "hall", "light": "cage", "of": "cage", "her": "bars", "line": "남편도 본래는 보통 사람이었어요", "eye": [[9.2, Vector3(0.80, 1.46, -5.05)], [12.8, Vector3(0.74, 1.44, -4.92)]], "to": [[9.2, Vector3(0.57, 1.39, -4.1)]], "fov": [[9.2, 25.0], [12.8, 21.0]]},
+	{"name": "couple", "clip": "", "a": 0.0, "b": 4.6, "set": "past", "him": "take", "her": "give", "dip": [0.0, 0.0], "line": "제가 만든 커지는 약을, 남편에게 가장 먼저 보여 주었어요", "of": "vault", "eye": [[0, Vector3(-2.2, 34.6, 39.5)], [4.6, Vector3(-0.8, 35.4, 45.5)]], "to": [[0, Vector3(0.4, 32.0, 84)], [4.6, Vector3(0.4, 33.4, 84)]], "fov": [[0, 30.0], [4.6, 28.5]]},
+	{"name": "gulp", "clip": "", "a": 0.75, "b": 3.35, "set": "past", "him": "drain", "her": "wait", "line": "그런데 남편이 마지막 한 방울까지 마셔 버렸어요", "of": "vault", "eye": [[0.7, Vector3(-3.6, 36.6, 47.0)], [3.4, Vector3(-2.4, 37.6, 51.5)]], "to": [[0.7, Vector3(1.4, 35.2, 84)], [3.4, Vector3(1.5, 37.0, 84)]], "fov": [[0.7, 29.0], [3.4, 28.0]]},
+	{"name": "roll", "clip": "", "a": 0.0, "b": 1.8, "set": "past", "her": "wait", "of": "vault", "eye": [[0, Vector3(1.0, 3.4, 63.0)], [1.8, Vector3(-0.6, 2.9, 65.0)]], "to": [[0, Vector3(-3.4, 1.9, 80)], [1.8, Vector3(-5.4, 1.9, 80)]], "fov": [[0, 27.0], [1.8, 24.0]]},
 	{"name": "drink", "clip": "drink", "a": 0.25, "b": 3.35, "set": "den", "far": 110.0, "dip": [0.35, 0.0], "line": "거인은 사실 작아지는 약을 마시고", "eye": [[0.2, Vector3(-3.0, 32.0, 54.0)], [3.4, Vector3(-5.0, 34.5, 49.0)]], "to": [[0.2, Vector3(-14.4, 31.0, 2)], [1.6, Vector3(-14.0, 34.0, 2)], [3.4, Vector3(-14.0, 35.0, 2)]], "fov": [[0.2, 32.0], [3.4, 29.0]]},
 	{"name": "shrink", "clip": "drink", "a": 3.35, "b": 9.1, "set": "den", "eye": [[3.3, Vector3(9.0, 19.0, 100.0)], [5.6, Vector3(7.0, 17.0, 92.0)], [7.6, Vector3(-4.0, 8.0, 48.0)], [9.1, Vector3(-9.4, 3.9, 23.0), 1]], "to": [[3.3, Vector3(2.0, 20.0, 0)], [5.6, Vector3(0.0, 19.0, 0)], [7.6, Vector3(-10.0, 7.0, 0)], [9.1, Vector3(-11.6, 3.2, 0), 1]], "fov": [[3.3, 34.0], [9.1, 34.0]]},
 	{"name": "walk", "clip": "walk", "a": 0.3, "b": 3.0, "set": "den", "light": "porch", "near": [[0.3, Vector3(10.9, 3.9, 0.6)], [2.9, Vector3(10.4, 3.6, 1.2)]], "at": [[0.3, Vector3(4.4, 2.5, 10.4)], [2.9, Vector3(5.2, 2.9, 7.0)]], "fov": [[0.3, 46.0], [2.9, 42.0]]},
@@ -87,6 +92,7 @@ const SHOTS := [
 const EVENTS := {
 	"door": [[0.01, "score", "vault_score1"], [LATCH - 0.115, "hear", "vault_latch", 0.52, "door"], [CREAK, "hear", "vault_creak", 0.48, "door"], [LATCH, "shake", 0.5], [CREAK + 0.9, "shake", 0.35], [CREAK + 1.9, "shake", 0.35], [CREAK + 2.9, "shake", 0.3]],
 	"enter": [[CREAK + AJAR, "shake", 0.8]],
+	"cage": [[1.42, "her", "rise", 0.85]],
 	"drink": [[0.26, "score", "vault_score2"], [2.00, "hear", "pot_gulp", 0.50, "head", 0.70], [2.38, "hear", "pot_gulp", 0.50, "head", 0.66], [2.76, "hear", "pot_gulp", 0.47, "head", 0.72]],
 	"shrink": [[4.25, "hear", "pot_set", 0.42, "floor", 0.52], [T_SHRINK, "hear", "pot_shrink", 0.82, "head", 1.0], [8.2, "line", "작아진 몸으로 장난감 집에 들어가"]],
 	"walk": [[0.62, "hear", "step", 0.30, "feet", 1.12], [1.18, "hear", "step", 0.30, "feet", 1.18], [1.74, "hear", "step", 0.30, "feet", 1.12], [2.34, "hear", "step", 0.30, "feet", 1.2], [2.96, "hear", "step", 0.28, "feet", 1.15]],
@@ -102,6 +108,7 @@ const SCORE := 1.2    # (over GiantFilm's: nothing is broken in this one, and wh
 const YOU := {
 	"door": [[0.0, Vector3(0.5, 0, 58.6), PI], [1.55, Vector3(0.5, 0, 58.6), PI], [2.15, Vector3(0.45, 0, 57.9), PI], [4.75, Vector3(0.45, 0, 57.9), PI], [5.4, Vector3(0.40, 0, 59.0), PI]],
 	"enter": [[5.4, Vector3(0.2, 0, 59.2), PI], [12.0, Vector3(0.0, 0, 73.4), PI]],
+	"cage": [[0.0, Vector3(0.95, 0, 86.9), PI], [1.7, Vector3(0.95, 0, 89.3), PI], [4.5, Vector3(0.95, 0, 89.3), PI]],
 	"find": [[0.0, Vector3(12.3, 0, 76.6), 3.45], [1.35, Vector3(13.1, 0, 79.5), 3.6], [1.75, Vector3(13.26, 0, 79.82), 4.55], [4.2, Vector3(13.26, 0, 79.82), 4.55]],
 	"yours": [[4.2, Vector3(13.05, 0, 79.82), 1.62], [11.1, Vector3(13.05, 0, 79.82), 1.62]],
 }
@@ -110,6 +117,8 @@ const LIGHT := {
 	"den": {"hemi": ["b9bfce", 0.30], "sun": ["fff0dc", 0.44, 3.0, [-34, 70, 52]], "fill": ["9fb6e8", 0.10, [1.0, 0.42, -0.5]], "exposure": 0.95, "grade": [1.06, 1.05], "far": 240.0, "tone": [0.70, 0.80, 0.77], "pale": 0.42, "rim": [0.10, 0.12, 0.17], "lamps": 1.0},
 	"home": {"hemi": ["ffe4c4", 0.36], "sun": ["fff0dc", 0.26, 3.0, [-34, 70, 52]], "fill": ["ffe2bc", 0.36, [0.35, 0.62, 1.0]], "exposure": 0.95, "grade": [1.06, 1.05], "far": 90.0, "tone": [0.92, 1.02, 1.00], "pale": 0.42, "rim": [0.12, 0.09, 0.05], "lamps": 0.52},
 	"hall": {"hemi": ["736b99", 0.55], "sun": ["6b73ff", 1.3, 1.0, [1.0, 0.45, 0.25]], "fill": ["ffa842", 1.2, [-1.0, 0.40, 0.25]], "exposure": 0.80, "grade": [1.0, 1.0], "far": 40.0, "plain": true},
+	"cage": {"hemi": ["8d84b4", 0.46], "sun": ["ffcb92", 1.55, 1.0, [-0.85, 0.62, -1.0]], "fill": ["6f7bff", 0.95, [1.0, 0.35, 0.15]], "exposure": 0.80, "grade": [1.0, 1.0], "far": 9.0, "room": [Vector3(0.10, 0.085, 0.10), Vector3(0.30, 0.20, 0.20), Vector3(0.05, 0.04, 0.05), Vector3(-0.75, 0.45, 0.50), Vector3(1.1, 0.72, 0.36)]},
+	"past": {"hemi": ["ffdfbc", 0.40], "sun": ["ffdca6", 0.62, 3.0, [-0.55, 0.62, -0.80]], "fill": ["a8b6e8", 0.30, [0.9, 0.5, 0.75]], "exposure": 0.86, "grade": [0.94, 1.04], "far": 130.0, "room": [Vector3(0.40, 0.33, 0.25), Vector3(0.18, 0.14, 0.11), Vector3(0.06, 0.047, 0.036), Vector3(-0.50, 0.62, -0.60), Vector3(1.2, 0.92, 0.6)]},
 	"yours": {"hemi": ["a79fc4", 0.62], "sun": ["8c93ff", 1.1, 1.0, [0.35, 0.50, -1.0]], "fill": ["ffe0bd", 1.25, [-1.0, 0.55, 0.40]], "exposure": 0.80, "grade": [1.0, 1.0], "far": 40.0, "plain": true},
 	"porch": {"hemi": ["ffe4c4", 0.32], "sun": ["fff0dc", 0.40, 3.0, [-34, 70, 52]], "fill": ["ffdcae", 0.44, [0.65, 0.42, -0.75]], "exposure": 0.95, "grade": [1.06, 1.05], "far": 90.0, "tone": [0.84, 0.94, 0.92], "pale": 0.42, "rim": [0.12, 0.11, 0.10], "lamps": 0.7},
 }
@@ -125,6 +134,8 @@ var ready_ := 0; var shot := -1; var ct := 0.0; var t := 0.0; var over := false
 var line := ""; var card := false; var tell := false; var black := 1.0; var white := 0.0
 var flash_k := 1.0; var shake_k := 1.0; var phone := false
 var _saved: Array = []; var _shake := 0.0; var _score: AudioStreamPlayer; var _clock := 0.0; var _steam := 0.0; var _place := ""; var R := RandomNumberGenerator.new()
+var cage: GiantCage; var wife: WifeArt.Rig; var hers: GiantMoves; var ruby: Node3D; var man: GiantMan.Rig; var his: GiantMoves   # (his wife, what she is kept in, and the bottle that is empty)
+const MADE := 11                                                # (in how many frames it is built, under the black before it)
 
 ## st: what of the stage it plays with: cam, env, sun, fill; room: all of the bathroom, and drawn: its meshes by their names (none, for a
 ## picture of the rest); kind: the 주인공's
@@ -157,10 +168,13 @@ func _prepare() -> void:
 		6:
 			door = GiantDoor.new(); door.make(self, stage.get("drawn", {}), phone)
 			for blue: bool in [true, false]: var g := PotionArt.build(blue); add_child(g); PotionArt.fill(g, 0.92, 0.0); mine.push_back(g)
+		7: cage = GiantCage.new(); cage.make(vault, phone); ruby = PotionArt.build_ruby(); add_child(ruby); (ruby.get_node("cork") as Node3D).visible = false
+		9: man = GiantMan.make(self); man.least = 1 if phone else 0; his = GiantMoves.new(man)
+		8: wife = WifeArt.make(self); wife.least = 1 if phone else 0; hers = GiantMoves.new(wife)
 
 func step(dt: float) -> bool:
 	if over: return true
-	if ready_ < 8: ready_ += 1; _prepare(); return false
+	if ready_ < MADE: ready_ += 1; _prepare(); return false
 	t += dt; _clock += dt
 	var was := ct
 	if shot < 0: _cut_to(0, 0.0); was = ct - 0.001
@@ -172,7 +186,7 @@ func step(dt: float) -> bool:
 			_cut_to(shot + 1, past); was = float(SHOTS[shot].a) - 0.001
 	_events(SHOTS[shot], was, ct); _frame(dt); _hums(); return false
 func seek(at: float, dt := 1.0 / 30.0) -> void:
-	while (t < at or ready_ < 8) and not over: step(dt)
+	while (t < at or ready_ < MADE) and not over: step(dt)
 ## (past: how far into it already, the frame being what it is: the score runs on through the cuts)
 func _cut_to(i: int, past: float) -> void:
 	shot = i; var S: Dictionary = SHOTS[i]; ct = float(S.a) + past
@@ -181,15 +195,18 @@ func _cut_to(i: int, past: float) -> void:
 	else: _light(S.get("light", S.set))
 	if S.has("far"): sun.directional_shadow_max_distance = S.far
 	if S.clip != "" and moves.clip != _clip(S.clip): moves.play(_clip(S.clip), ct)
+	if S.has("him") and his.clip != GiantTale.HIS[S.him]: his.play(GiantTale.HIS[S.him], ct)
+	if S.has("her") and hers.clip != GiantTale.hers(S.her): hers.play(GiantTale.hers(S.her), ct)
 static func _clip(c: String) -> Dictionary: return GiantFilm.CLIPS["play"] if c == "bricks" else CLIPS[c]
 func _light(where: String) -> void:
-	_place = where; var hall := where in ["bath", "hall", "yours"]; vault.root.visible = hall; den.root.visible = not hall; if stage.get("room") != null: (stage.room as Node3D).visible = where == "bath"
+	_place = where; var hall := where in ["bath", "hall", "yours", "cage", "past"]; if vault.old != (where == "past"): vault.past(where == "past"); cage.show(where != "past"); vault.root.visible = hall; den.root.visible = not hall; if stage.get("room") != null: (stage.room as Node3D).visible = where == "bath"
 	if where == "bath":   # (the room as the fight left it, but dimmer: the day is going, and what light there is comes through the door)
 		for s: Array in _saved: if s[0] != cam: (s[0] as Object).set(s[1], s[2])
 		env.fog_enabled = false; env.adjustment_enabled = true; env.tonemap_exposure *= 0.50; sun.light_energy *= 0.10; _globals(); return
 	var L: Dictionary = LIGHT[where]; env.ambient_light_color = Color(L.hemi[0]); env.ambient_light_energy = L.hemi[1]; env.tonemap_white = 1.0; env.tonemap_exposure = L.exposure; env.adjustment_brightness = 1.0; env.adjustment_saturation = L.grade[0]; env.adjustment_contrast = L.grade[1]; _globals()
 	var o: Array = L.sun[3]; sun.visible = true; sun.shadow_enabled = not L.has("plain"); sun.light_color = Color(L.sun[0]); sun.light_energy = float(L.sun[1]) * (float(L.sun[2]) if Gfx.fplus else 1.0); sun.look_at_from_position(Vector3(o[0], o[1], o[2]), Vector3.ZERO); sun.directional_shadow_max_distance = L.far
 	var f: Array = L.fill[2]; fill.visible = true; fill.light_specular = 0.0; fill.light_color = Color(L.fill[0]); fill.light_energy = L.fill[1]; fill.look_at_from_position(Vector3(f[0], f[1], f[2]), Vector3.ZERO); fx.sun = Vector3(o[0], o[1], o[2]).normalized(); fx.top = 1000.0
+	if L.has("room"): for r: Variant in [wife, man]: r.room(L.room[0], L.room[1], L.room[2], L.room[3], L.room[4])
 	if hall: return
 	den.mat.set_shader_parameter("lamps", L.lamps)
 	for m: ShaderMaterial in rig.mats: m.set_shader_parameter("air", Vector4.ZERO)
@@ -275,15 +292,57 @@ func _stands(clip: String) -> Transform3D:
 func _frame(dt: float) -> void:
 	var S: Dictionary = SHOTS[shot]; var c: String = S.clip; rig.root.visible = c != ""
 	if c != "": moves.step(ct - moves.t); rig.root.transform = _stands(c); den.frame(dt); _castle(c == "bricks")
-	else: vault.frame(dt)
-	_bottles(c); _you(dt)
+	else: vault.frame(dt); cage.frame(dt)
+	_two(S, dt); _bottles(c); _you(dt)
 	_camera(S, dt)
 	if S.name == "enter": _through(cam.global_position.z)
-	_door(S, dt); rig.frame(dt, cam.global_position); fx.frame(dt, cam.global_position)
+	_door(S, dt); rig.frame(dt, cam.global_position)
+	if man.root.visible: man.frame(dt, cam.global_position)
+	if wife.root.visible: wife.frame(dt, cam.global_position, cam.fov)
+	fx.frame(dt, cam.global_position)
 	var dip: Array = S.get("dip", [0.0, 0.0]); black = 0.0
 	if float(dip[0]) > 0.0: black = maxf(black, 1.0 - (ct - float(S.a)) / float(dip[0]))
 	if float(dip[1]) > 0.0: black = maxf(black, 1.0 - (float(S.b) - ct) / float(dip[1]))
 	black = clampf(black, 0.0, 1.0)
+
+## the two of them: his wife in the cage, the empty bottle standing on the one of her hands and held with the other; and in the past, as
+## big as he is now (so the storage is the workshop it was), she beside the man he was
+func _two(S: Dictionary, dt: float) -> void:
+	wife.root.visible = S.has("her"); man.root.visible = S.has("him"); ruby.visible = false; var o := vault.root.global_position; var old: bool = S.set == "past"
+	if man.root.visible: his.step(ct - his.t); man.root.transform = Transform3D(Basis(Vector3.UP, GiantTale.HE_YAW), o + GiantTale.HE)
+	if not wife.root.visible: return
+	hers.step(ct - hers.t); wife.tall = WifeArt.TALL_M * (GiantTale.SIZE if old else 1.0); var k := GiantTale.SIZE / GiantTale.M if old else 1.0 / GiantTale.M
+	wife.root.transform = Transform3D(Basis(Vector3.UP, GiantTale.SHE_YAW if old else 0.0) * Basis.from_scale(Vector3.ONE * k), o + (GiantTale.SHE if old else GiantCage.AT + Vector3(0, GiantCage.FLOOR, 0))); ruby.visible = true
+	match str(S.name):
+		"couple": _give(dt)
+		"gulp": _swallow()
+		"roll": _roll()
+		_: ruby.global_transform = _borne(GiantTale.RUBY_AT); PotionArt.fill(ruby, 0.05, _clock)
+	(ruby.get_node("cork") as Node3D).visible = S.name == "couple"
+## the ruby bottle as she holds it, its foot at a place from her chest's middle
+func _borne(at: Vector3) -> Transform3D:
+	var p := wife.pose; var ch := p.G[GiantBones.B_CHEST]; return wife.root.global_transform * Transform3D(ch * Basis.from_scale(Vector3.ONE * GiantTale.M), p.P[GiantBones.B_CHEST] + ch * (Vector3(0, 7.0, 0) + at))
+## she holds it out on her left hand; his right one takes it, and up it goes before his eyes
+func _give(_dt: float) -> void:
+	var u := smoothstep(0.8, 1.8, ct); var at := GiantTale.RUBY_AT.lerp(GiantTale.GIVE_AT, u); var X := _borne(at); var back := man.root.global_transform.affine_inverse(); var H := back * X
+	var hl: Dictionary = GiantTale.UNDER.duplicate(); hl.at = (hl.at as Vector3) + at - GiantTale.RUBY_AT; var let_go := smoothstep(2.25, 3.1, ct)
+	wife.pose.hands({"hand_l": {"mix": [[1.0 - let_go, hl], [let_go, GiantTale.GOWN]]}, "hand_r": hers.hand("hand_r", ct, 0.0)})
+	var up := smoothstep(2.1, 3.3, ct); var eye := Transform3D(Basis(Vector3.UP, 2.55) * Basis(Vector3.RIGHT, -0.10) * Basis.from_scale(Vector3.ONE * GiantTale.SIZE), Vector3(-1.2, 31.6, 14.2)); H = Transform3D(Basis(H.basis.get_rotation_quaternion().slerp(eye.basis.get_rotation_quaternion(), up)) * Basis.from_scale(Vector3.ONE * GiantTale.SIZE), H.origin.lerp(eye.origin, up) + Vector3(0, 0.8 * sin(PI * up), 0))
+	var g := GiantTale.grasp(H, 0.62, 1.15, Vector3(-1.0, 0, -0.25)); var on := smoothstep(0.95, 2.0, ct); var far := g.duplicate(); far.w = (g.w as Vector3) + Vector3(-2.2, -3.0, -1.0) * (1.0 - smoothstep(1.4, 2.0, ct)); far.fist = lerpf(0.10, 0.46, smoothstep(1.75, 2.1, ct))
+	man.pose.hands({"hand_l": his.hand("hand_l", ct, 0.0), "hand_r": {"mix": [[1.0 - on, {}], [on, far]]}}); ruby.global_transform = man.root.global_transform * H; PotionArt.fill(ruby, 0.92, _clock, up * (1.0 - up) * 2.0)
+## to the last drop: at his lips by the same reckoning as the giant's own flask (_bottles)
+func _swallow() -> void:
+	var X := man.root.global_transform; var p := man.pose; var lip := smoothstep(1.35, 1.95, ct); var full := 1.0 - smoothstep(1.95, 3.1, ct); var hd := p.G[GiantBones.B_HEAD]; var kn := GiantTale.SIZE
+	var way := hd * Vector3(-0.30, lerpf(0.02, 0.42, 1.0 - full), 1.0).normalized(); var mouth := X.affine_inverse() * man.at(GiantBones.B_HEAD, (GiantBones.REST[GiantBones.B_HEAD] as Vector3) + Vector3(0.0, -1.18, 2.42)); var ax := Vector3.UP.slerp(-way, lip) if lip > 0.001 else Vector3.UP
+	var m := GiantTale.palm(p, 1, 0.75); var o := (m - Vector3(0, 1.9, 0)).lerp(mouth + way * 0.1475 * kn, lip); var z := (Vector3.BACK - ax * ax.z).normalized() if absf(ax.z) < 0.9 else (Vector3.UP - ax * ax.y).normalized() * -signf(ax.z)
+	var H := Transform3D(Basis(ax.cross(z), ax, z) * Basis.from_scale(Vector3.ONE * kn), o); var g := GiantTale.grasp(H, 0.60, 1.05, hd * Vector3(-1.0, -0.15, -0.10)); g.pole = Vector3(0.62, -0.95, 0.10); g.up = 0.10
+	var hr := his.hand("hand_r", ct, 0.0); var M: Array = []; for q: Array in hr.mix: M.push_back([float(q[0]) * (1.0 - lip), q[1]])
+	M.push_back([lip, g]); p.hands({"hand_l": his.hand("hand_l", ct, 0.0), "hand_r": {"mix": M}}); ruby.global_transform = X * H; PotionArt.fill(ruby, maxf(full * 0.92, 0.03), _clock, lip)
+## it falls out of his hand, and rolls to the hem of her dress
+func _roll() -> void:
+	var u := clampf((ct - 0.18) / 1.35, 0.0, 1.0); var s := 1.0 - pow(1.0 - u, 2.2); var a := vault.root.global_position + Vector3(3.6, 0.0, 77.5); var b := vault.root.global_position + Vector3(-7.0, 0.0, 78.6); var at := a.lerp(b, s); var way := (b - a).normalized(); var r := 0.0345 * GiantTale.SIZE; var ang := (at - a).length() / r + 0.10 * sin(maxf(ct - 1.5, 0.0) * 9.0) * exp(-maxf(ct - 1.5, 0.0) * 4.0)
+	var hop := absf(sin(clampf(ct / 0.30, 0.0, 1.0) * PI)) * 0.9 * (1.0 - clampf(ct / 0.30, 0.0, 1.0)) if ct < 0.30 else 0.0; var ax := Vector3.UP.cross(way); ruby.global_transform = Transform3D(Basis(way.cross(Vector3.UP).normalized(), -ang) * Basis(way, ax, way.cross(ax)) * Basis.from_scale(Vector3.ONE * GiantTale.SIZE), at + Vector3(0, r + hop, 0) - ax * 0.075 * GiantTale.SIZE)
+	PotionArt.fill(ruby, 0.03, _clock, 1.0 - u)
 
 ## his castle; its last block goes with his hand until he has set it down (GiantFilm._hold_block)
 func _castle(his: bool) -> void:
@@ -337,7 +396,7 @@ func _along(K: Array) -> Vector3:
 func _camera(S: Dictionary, dt: float) -> void:
 	var eye := Vector3(0, 10, 40); var to := Vector3.ZERO; var fov := 40.0
 	if S.has("eye"):
-		eye = _along(S.eye); to = _along(S.to); fov = 0.0
+		var o := {"": Vector3.ZERO, "vault": vault.root.global_position, "cage": vault.root.global_position + GiantCage.AT}[S.get("of", "")] as Vector3; eye = o + _along(S.eye); to = o + _along(S.to); fov = 0.0
 		for w: Array in GiantMoves.weigh(S.fov, ct): fov += float(w[1]) * float(w[0])
 	elif S.has("near"):   # (in the house: from him for a room, from the house itself for its porch)
 		var H := den.house.global_transform; var o := H.origin if S.name == "walk" else rig.root.global_position; eye = o + H.basis * _along(S.near); to = o + H.basis * _along(S.at); fov = 0.0
@@ -356,6 +415,7 @@ func _do(e: Array) -> void:
 		"shake": _shake = maxf(_shake, float(e[2]) * shake_k)
 		"tell": tell = true
 		"line": line = e[2]
+		"her": hers.play(GiantTale.hers(e[2]), ct, float(e[3]))
 func _whence(from: String) -> Vector3:
 	match from:
 		"door": return Vector3(4.0, 12.0, 71.0)

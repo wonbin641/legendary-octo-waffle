@@ -92,7 +92,8 @@ vec3 film(vec3 c) { c = max(c, vec3(0.0)); c = c * (1.0 + c / 5.0) / (1.0 + c); 
 const HALL := """
 shader_type spatial;
 render_mode unshaded, cull_back, fog_disabled, shadows_disabled;
-uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable; uniform sampler2D board : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable; uniform sampler2D board : source_color, filter_linear_mipmap_anisotropic, repeat_disable; uniform sampler2D board0 : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform float past = 0.0;   // (as it was when it was their workshop: its lamps lit for two, warm, the bottles no brighter than bottles; and what stood on its blackboard then, board0)
 varying vec3 wp; varying vec3 wn; varying vec3 eye;
 //ALBEDO
 //LIGHT
@@ -101,7 +102,8 @@ void fragment() {
 	float kind = floor(COLOR.a * 8.0 + 0.5); vec3 c = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2)); vec3 n = normalize(wn); vec3 v = normalize(eye - wp); vec3 p = wp; vec2 u = UV; vec3 em = vec3(0.0);
 	float in_ = step(FX - 0.02, abs(p.x)) * step(p.y, YT + 0.6) * step(Z0 - 0.1, p.z) * step(p.z, Z1); float side = p.x < 0.0 ? -1.0 : 1.0; vec3 own = side > 0.0 ? BLUE : GOLD;
 	vec3 e = (BLUE * strip(p, n, FX) * 1.5 + GOLD * strip(p, n, -FX) * 1.15) * (1.0 - in_ * 0.78) * smoothstep(-26.0, 12.0, p.z) + lamps(p, n) * (1.0 - in_ * 0.62);
-	e += in_ * own * near(p, n, side) * 2.6; e += vec3(0.010, 0.011, 0.016); vec3 gl = vec3(0.0);
+	if (past > 0.0) { e = mix(e, (BLUE * strip(p, n, FX) * 0.10 + GOLD * strip(p, n, -FX) * 0.30) + lamps(p, n) * 1.25 + vec3(1.0, 0.72, 0.44) * (0.34 + 0.70 * max(dot(n, vec3(-0.45, 0.55, -0.70)), 0.0)), past); }
+	e += in_ * own * near(p, n, side) * 2.6 * (1.0 - 0.72 * past); e += vec3(0.010, 0.011, 0.016); vec3 gl = vec3(0.0);
 	if (candle.w > 0.0) { vec2 q = p.xz - cage.xy; float in_cage = (1.0 - smoothstep(cage.z * 0.93, cage.z * 0.985, length(q))) * step(p.y, 13.5); e *= 1.0 - 0.66 * in_cage; vec3 w = wick(p, n); e += w; if (kind > 2.5 && kind < 3.5) em += w * vec3(0.105, 0.085, 0.070); } float shine = 0.0; float rough = 0.3; vec3 spec = vec3(1.0);
 	if (kind < 1.5) {   // walnut
 		vec4 g = texture(noise_tex, u * vec2(0.020, 0.20)); float f = g.r * 0.6 + texture(noise_tex, u * vec2(0.05, 0.9) + 0.3).b * 0.5; c *= 0.52 + 0.78 * f; shine = 0.045; rough = 0.50;
@@ -116,10 +118,10 @@ void fragment() {
 		vec2 q = u / 2.6; vec2 i = floor(q); vec2 o = vec2(h1(i), h1(i + 7.7)) * 0.6 + 0.2; vec2 d = fract(q) - o; float sz = 0.045 + 0.075 * h1(i + 3.3) * h1(i + 1.9); float an = atan(d.y, d.x); float star = 1.0 - smoothstep(sz * 0.55, sz * 1.05 + fwidth(q.x) * 1.5, length(d) * (1.0 + 0.55 * cos(an * 5.0 + 6.0 * h1(i + 5.0))));
 		star *= step(0.30, h1(i + 9.1)); c *= 0.75 + 0.5 * texture(noise_tex, u * 0.02).b; c = mix(c, vec3(0.95, 0.62, 0.22), star); shine = 0.02 + star * 0.35; rough = 0.3; }
 	else if (kind < 5.5) { c = texture(board, u + vec2(side > 0.0 ? 0.0 : 0.5, 0.0)).rgb; rough = 0.4; }   // paper: his labels
-	else if (kind < 7.5) { c = texture(board, u).rgb; float l = max(c.r, max(c.g, c.b)); c *= mix(0.55, 2.3, smoothstep(0.05, 0.45, l)); e = e * 0.55 + vec3(0.62, 0.58, 0.55); shine = 0.02; rough = 0.45; }   // the blackboard (dark, the chalk on it white)
+	else if (kind < 7.5) { c = past > 0.5 ? texture(board0, u / vec2(1.0, 0.6)).rgb : texture(board, u).rgb; float l = max(c.r, max(c.g, c.b)); c *= mix(0.55, 2.3, smoothstep(0.05, 0.45, l)); e = e * 0.55 + vec3(0.62, 0.58, 0.55); shine = 0.02; rough = 0.45; }   // the blackboard (dark, the chalk on it white)
 	else { em = c * 2.2 * (0.55 + 0.45 * clamp(dot(n, v), 0.0, 1.0)); c = vec3(0.0); }   // what gives light
 	vec3 r = reflect(-v, n); float fr = shine + (1.0 - shine) * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 5.0) * (kind < 3.5 ? 0.85 : 0.25);
-	vec3 o = c * e * (1.0 - fr * 0.5) + (mirror(p, r, rough) * (1.0 - in_ * 0.55) + gl) * spec * fr + em; float a; vec3 f = air(p, length(eye - p), a); if (kind > 6.5 && kind < 7.5) a *= 0.35; o = mix(o, f, a);
+	vec3 o = c * e * (1.0 - fr * 0.5) + (mirror(p, r, rough) * (1.0 - in_ * 0.55) + gl) * spec * fr + em; float a; vec3 f = air(p, length(eye - p), a); if (kind > 6.5 && kind < 7.5) a *= 0.35; f = mix(f, vec3(0.095, 0.062, 0.036), past); o = mix(o, f, a);
 	ALBEDO = show(film(o * lit));
 }
 """
@@ -279,6 +281,10 @@ static func shell() -> ArrayMesh:
 	k.quad(Vector3(R.end.x, R.position.y, z), Vector3(R.position.x, R.position.y, z), Vector3(R.position.x, R.end.y, z), Vector3(R.end.x, R.end.y, z), Vector3.FORWARD, _c(Color.WHITE, SLATE), Vector2(0, 0.6), Vector2(1, 0.6), Vector2(1, 0), Vector2(0, 0))
 	for q: Array in [[R.position.x - 0.9, R.position.y - 0.9, R.end.x + 0.9, R.position.y], [R.position.x - 0.9, R.end.y, R.end.x + 0.9, R.end.y + 0.9], [R.position.x - 0.9, R.position.y, R.position.x, R.end.y], [R.end.x, R.position.y, R.end.x + 0.9, R.end.y]]: k.box(Vector3(q[0], q[1], z - 0.35), Vector3(q[2], q[3], END), w, 0, 0.10, Vector2(q[0], q[1]), 16)
 	k.box(Vector3(R.position.x, R.position.y - 0.9, z - 1.1), Vector3(R.end.x, R.position.y - 0.62, z - 0.3), w, 0, 0.06); for i in 3: k.box(Vector3(-4.0 + i * 1.7, R.position.y - 0.62, z - 0.85), Vector3(-3.0 + i * 1.7, R.position.y - 0.42, z - 0.65), _c([Color("6d77e8"), Color("e8e6dd"), Color("e6b04a")][i], WOOD), 0, 0.06)
+	return k.mesh()
+## (a part of their own: they hang where the heads of those as big as he is are, in the film of what once was)
+static func lights() -> ArrayMesh:
+	var k := RoomKit.new(); var b := _c(GILT, BRASS)
 	for at: Vector3 in LAMPS:
 		k.cyl(at + Vector3(0, 1.7, 0), 0.07, 0.07, APEX - at.y - 1.7, b, 8); k.lathe(at, PackedVector2Array([Vector2(0.05, 3.0), Vector2(0.35, 2.5), Vector2(0.5, 1.9), Vector2(1.25, 1.35), Vector2(1.30, 1.15)]), b, 20); k.lathe(at, PackedVector2Array([Vector2(1.30, 1.15), Vector2(1.34, 1.02), Vector2(1.30, 0.90)]), b, 20)
 		k.ball(at + Vector3(0, 0.1, 0), Vector3(1.22, 1.22, 1.22), _c(Color("ffdca8"), LIT), 20, 12)
@@ -290,7 +296,7 @@ static func _moon(k: RoomKit, z: float, n: Vector3, c: Color) -> void:   # (the 
 
 func make(parent: Node3D, at: Vector3, phone_ := false) -> void:
 	phone = phone_; root = Node3D.new(); root.name = "GiantVault"; parent.add_child(root); root.global_position = at; var m := _mat("hall", HALL); m.set_shader_parameter("board", load("res://art/potion/vault.webp"))
-	_put("Shell", shell(), m); var bm := MultiMesh.new(); bm.transform_format = MultiMesh.TRANSFORM_3D; bm.mesh = bay(); bm.instance_count = BAYS * 2
+	_put("Shell", shell(), m); _put("Lamps", lights(), m); var bm := MultiMesh.new(); bm.transform_format = MultiMesh.TRANSFORM_3D; bm.mesh = bay(); bm.instance_count = BAYS * 2
 	for i in BAYS:
 		var z := FROM + BAY * i; bm.set_instance_transform(i, Transform3D(Basis(), Vector3(0, 0, z))); bm.set_instance_transform(BAYS + i, Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, z + BAY + POST)))
 	_many("Bays", bm, m); _put("Posts", posts(), m); _put("Bench", bench(false), m); _put("BenchGlass", bench(true), PotionArt.glass_mat()).layers = 1 << (Gfx.MAIN_ONLY - 1); _bottles(true); _bottles(false); _row(); _motes()
@@ -319,9 +325,10 @@ static func _b_glass(k: ArtKit) -> void: var g := PotionArt.G_FOOT; var w := Pot
 static func _b_juice(k: ArtKit) -> void: var g := PotionArt.G_FOOT; var w := PotionArt.W - 0.006; _sqs(k, [[0.001, 0.001, -g + 0.012], [w, 0.024, -g + 0.016], [w, 0.024, 0.060], [0.054, 0.036, 0.103], [0.001, 0.001, 0.106]], 4)
 static func _b_cork(k: ArtKit) -> void: k.paint(PotionArt.CORK, 0.0, 0.92); k.lathe(PotionArt._line([[0.0270, 0.165], [0.0335, 0.212], [0.001, 0.222]]), 10)
 ## (deeper than what is in your hand: a whole wall of them shines through itself)
+const JUICE := [[Vector3(0.08, 0.04, 0.46), Vector3(0.21, 0.23, 0.92), Vector3(0.03, 0.52, 1.0)], [Vector3(0.58, 0.24, 0.02), Vector3(0.93, 0.50, 0.06), Vector3(1.0, 0.70, 0.18)]]
 func _juice(blue: bool) -> ShaderMaterial:
-	var m := PotionArt.juice_mat(blue, false, true); juices.push_back(m)
-	var C: Array = [Vector3(0.08, 0.04, 0.46), Vector3(0.21, 0.23, 0.92), Vector3(0.03, 0.52, 1.0)] if blue else [Vector3(0.58, 0.24, 0.02), Vector3(0.93, 0.50, 0.06), Vector3(1.0, 0.70, 0.18)]
+	var m := PotionArt.juice_mat(blue, false, true); juices.push_back(m); m.set_meta("blue", blue)
+	var C: Array = JUICE[0 if blue else 1]
 	m.set_shader_parameter("deep", C[0]); m.set_shader_parameter("mid", C[1]); m.set_shader_parameter("other", C[2]); return m
 ## the same bottle many times over: its glass, what is in it, its cork; finely turned near the door, where the lens goes by, and plainly
 ## further on; and the light round each
@@ -362,6 +369,15 @@ func frame(dt: float) -> void:
 	for m in juices: m.set_shader_parameter("clock", clock)
 func light(k: float) -> void:
 	for m in mats: m.set_shader_parameter("lit", k)
+## as it was once (GiantSecret's past): warm, its bottles hardly shining, its lamps out of the way of who stands in it
+var old := false
+func past(on_: bool) -> void:
+	old = on_
+	var m: ShaderMaterial = mats[0]
+	if on_ and m.get_shader_parameter("board0") == null: m.set_shader_parameter("board0", load("res://art/potion/past.webp"))
+	m.set_shader_parameter("past", 1.0 if on_ else 0.0); parts.Lamps.visible = not on_
+	for nm: String in ["BlueHalo", "GoldHalo"]: parts[nm].visible = not on_
+	for j in juices: for q in 3: j.set_shader_parameter(["deep", "mid", "other"][q], (JUICE[0 if j.get_meta("blue") else 1][q] as Vector3) * (Vector3(0.52, 0.50, 0.48) if on_ else Vector3.ONE))
 ## where the 주인공 stands in it (the soft shadows at the feet)
 func stand(at: Vector3, tall := 1.7) -> void: var p := at - root.global_position; for m in mats: m.set_shader_parameter("who", Vector4(p.x, p.y, p.z, tall))
 func free_() -> void: mats.clear(); juices.clear(); parts.clear(); if is_instance_valid(root): root.queue_free()

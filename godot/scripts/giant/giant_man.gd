@@ -44,11 +44,13 @@ const BEARD := """
 	  float cap = smoothstep(CROWN - 0.010, CROWN + 0.012, mq.y + (mq.z - 0.12) * 0.55 + (hairs_ - 0.5) * 0.010); base = mix(base, vec3(0.020, 0.0100, 0.0060), cap * 0.94); base = mix(base, base * vec3(0.92, 0.60, 0.55), lips_ * 0.55 * (1.0 - inside) * step(0.02, mq.z));
 	  float brow_ = (1.0 - smoothstep(0.55, 1.05, length(vec2((abs(mq.x) - 0.036) / 0.026, (mq.y - BROW + (abs(mq.x) - 0.036) * 0.10) / 0.0075)))) * step(0.08, mq.z); base = mix(base, vec3(0.030, 0.0145, 0.0085) * (0.6 + 0.8 * h2), brow_ * 0.80 * (1.0 - inside)); }
 """
+## the giant's skin is weathered in patches; his was a man's who lived indoors
+const CALM := "vec3 base = lin(texture(skin_tex, UV).rgb); { vec3 calm_ = lin(textureLod(skin_tex, UV, 5.0).rgb); base = calm_ * pow(max(base, vec3(0.0005)) / max(calm_, vec3(0.002)), vec3(0.38)); s *= 0.82; }"
 static func shader(which: String) -> Shader:
 	if not _sh.has(which):
 		var s := Shader.new(); var r := Gfx.ALBEDO_GLSL + WifeArt.ROOM
 		match which:
-			"skin": s.code = (GiantArt.SKIN % [GiantArt.VERTEX, Gfx.ALBEDO_GLSL]).replace("//ASH\n", SHOWN).replace("	vec3 ember = vec3(0.0);\n", BEARD.replace("MOUTH", "1.6365").replace("CROWN", "1.802").replace("BROW", "1.7365") + "	vec3 ember = vec3(0.0);\n")
+			"skin": s.code = (GiantArt.SKIN % [GiantArt.VERTEX, Gfx.ALBEDO_GLSL]).replace("//ASH\n", SHOWN).replace("vec3 base = lin(texture(skin_tex, UV).rgb);", CALM).replace("	vec3 ember = vec3(0.0);\n", BEARD.replace("MOUTH", "1.6365").replace("CROWN", "1.802").replace("BROW", "1.7365") + "	vec3 ember = vec3(0.0);\n")
 			"cloth": var c := WifeArt.CLOTH; var k := c.find("	else { vec3 g = texture(grain_tex, at * 40.0)"); s.code = (c.substr(0, k) + KINDS + c.substr(k)) % ["cull_disabled", VERTEX, r]
 			_: s.code = WifeArt._strands(which, "BLOWN", "", r).replace(" * mix(0.42, 1.0, smoothstep(0.0, 0.16, UV.y))", "").replace("vec3(0.036, 0.0145, 0.0070), vec3(0.128, 0.056, 0.0245)", "vec3(0.0135, 0.0066, 0.0038), vec3(0.066, 0.0315, 0.0165)").replace("(0.55 + 0.70 * s.r)", "(0.30 + 1.15 * s.r)").replace("s1 * vec3(0.10) + s2 * col_.rgb * 0.24", "s1 * vec3(0.022) + s2 * col_.rgb * 0.11").replace("about(r, 0.45) * gl * 0.045", "about(r, 0.45) * gl * 0.016")
 		s.code = s.code.replace("SPECULAR_AMOUNT", "1.6"); _sh[which] = s

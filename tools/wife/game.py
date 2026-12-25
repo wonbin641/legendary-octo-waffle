@@ -136,6 +136,7 @@ def cloths():
     def soft(q, n=5):   # (its small creases taken out: the points a centimetre apart cannot hold them)
         q = q.reshape(nr, nc, 3).copy()
         for i in range(2 * n): k = .5 if i % 2 == 0 else -.52; m = q.copy(); m[1:-1] += k * .25 * (q[:-2] + q[2:] - 2 * q[1:-1]); m[:, 1:-1] += k * .25 * (q[:, :-2] + q[:, 2:] - 2 * q[:, 1:-1]); q = m
+        d = np.minimum(np.arange(nc), nc - 1 - np.arange(nc)); k = np.exp(-(d / 6.) ** 2)[None, :, None]; s = gaussian_filter1d(np.pad(q, ((24, 24), (0, 0), (0, 0)), mode='reflect', reflect_type='odd'), 6, axis=0)[24:-24]; q = q * (1 - k) + s * k   # (its two edges before her fall in one line: the wrinkles that run out through them made teeth of them)
         return q.reshape(-1, 3)
     from scipy.spatial import cKDTree
     def off(q, v, d=.0065):   # (kept clear of the dress under it: v the dress's points as they are then)
