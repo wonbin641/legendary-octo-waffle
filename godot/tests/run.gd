@@ -22022,6 +22022,30 @@ func _colossus() -> void:
 		foe_.call(); C.rig.place(b.pos + Vector3(0, 0, -2.4), 0.0); C.rig.play("", false, 1.0, 0.01); C._begin("charge"); step.call(1.6, true); tr.charge = roundi(whole - ht.hp)
 		ht.hp = 60.0; b.pos = Vector3(3.0, 0, 5.0); C._land(b.pos, Colossus.SLAM, 0.0, 0.0, 0.4); ht.update(DT); tr.gone = ht.body == null and en.tower == null
 	check("your giant turret (stage 6 finished as the dwarf) stands in his way here as 응애 does: his fist and his foot on it, his arm and his shoulder against it cost it what they cost you, a fist nine metres off nothing, and one too many breaks it", ht != null and bool(tr.up) and int(tr.near) == int(Colossus.SLAM[0]) and int(tr.far) == 0 and int(tr.foot) == int(Colossus.TREAD) and int(tr.sweep) == int(Colossus.SWEEP) and int(tr.charge) >= int(Colossus.CHARGE) and bool(tr.gone), tr)
+	# ---- and what you take off him fills its gauge ((다음 버전), C-ㄹ-14: till then none of it did, for he has his own way of being hurt)
+	var fed := {}; var gives := func(what: String, mine: bool, do_: Callable, has := 1.0) -> void:   # (what came off his health, how much of it the gauge was given for, how many heads burst; has: how much of his health he has, first)
+		var c: Colossus = still.call(Vector3(0, 0, -6.0), 0.0, Vector3(0, 0, 14.0), has, 0 if has > 0.66 else 2); pl.invuln = 1e9; face.call(c.mark()); step.call(DT); ht.gauge = 0.0; var h0 := c.e.hp; var l0 := c.left
+		en.yours = mine; do_.call(c, c.near(cam.position)[1]); en.yours = false; fed[what] = [roundi(h0 - c.e.hp), roundi(ht.gauge * HeroTower.K), l0 - c.left]
+	if ht != null:
+		pr.hitmark = func(_k: bool, _h: bool) -> void: pass
+		gives.call("round", false, func(_c: Colossus, _at: Vector3) -> void: g.reset(["rifle"]); g.cur = "rifle"; g.fire(-cam.global_basis.z))   # (your own gun says itself that it is you)
+		var seen_head := func(c: Colossus) -> Vector3:
+			for i in ColossusArt.HEADS:
+				var o := pl.pos + Vector3(0, pl.eye, 0); var m := c.ray(o, (c.head_at(i) - o).normalized(), 200.0)
+				if m.get("kind", "") == "head" and int(m.i) == i: return c.head_at(i)
+			return Vector3.ZERO
+		gives.call("head", true, func(c: Colossus, _at: Vector3) -> void: shot.call(seen_head.call(c), 42.0))
+		gives.call("rise", true, func(c: Colossus, at: Vector3) -> void: c.mode = "rise"; en.damage(c.e, 100.0, at, Vector3.FORWARD, false))
+		gives.call("blast", true, func(c: Colossus, _at: Vector3) -> void: en.splash(seen_head.call(c) + Vector3(0, 0, 0.2), 6.0, 300.0))
+		gives.call("rocket", false, func(c: Colossus, _at: Vector3) -> void:
+			pr.list.clear(); pr.rocket(cam.position - cam.global_basis.z, -cam.global_basis.z, Weapons.LIST.rocket, c.e)
+			for i in 120: if not pr.list.is_empty(): pr.update(1.0 / 60.0))
+		gives.call("others'", false, func(c: Colossus, at: Vector3) -> void: en.damage(c.e, 34.0, at, Vector3.FORWARD, false); en.splash(at + Vector3(0, 0, 0.5), 6.0, 300.0); ht._wound(c.e, 28.0, at, Vector3.FORWARD, false, "turret"))
+		gives.call("last", true, func(c: Colossus, at: Vector3) -> void: en.damage(c.e, 500.0, at, Vector3.FORWARD, false), 30.0 / Colossus.HP)   # (and one more down, as anyone else: Game.on_kill)
+		pr.hitmark = Callable()
+	check("what you take off him fills the turret's gauge as what you do to any other of them does (%d of it a full one): your gun's round, a round that bursts one of his heads with what its loss costs him, half of it while he gets up, your blast and your rocket with every head they burst; not what 응애, another's blast or the turret itself does to him, nor more than he had left" % ceili(1000.0 * HeroTower.K),
+		fed.size() == 7 and ["round", "blast", "rocket"].all(func(k: String) -> bool: return absi(int(fed[k][0]) - int(fed[k][1])) <= 1) and int(fed.round[0]) >= 30 and fed.head == [42 + int(Colossus.HEAD_PAY), 42 + int(Colossus.HEAD_PAY), 1] and fed.rise == [50, 50, 0]
+		and int(fed.blast[0]) > 200 and int(fed.blast[2]) >= 1 and int(fed.rocket[0]) > int(Weapons.LIST.rocket.dmg) and int(fed.rocket[2]) >= 5 and int(fed["others'"][0]) > 200 and int(fed["others'"][1]) == 0 and fed.last == [30, roundi(30.0 + float(Races.GAUGE.kill) * HeroTower.K), 0], fed)
 	Store.save.law = Law.blank()
 	gm.begin(1); check("and with another stage begun nothing of him is left", en.colossus == null and get_tree().root.find_child("ColossusThings", true, false) == null or not is_instance_valid(C.root) or C.root.is_queued_for_deletion(), en.colossus)
 	en.queue_free(); pr.queue_free(); w.queue_free(); cam.queue_free(); fxn.queue_free(); lt.queue_free(); Snd.keep_log = false

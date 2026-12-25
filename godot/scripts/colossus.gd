@@ -177,13 +177,15 @@ func hurt(dmg: float, at: Vector3, dir: Vector3, weak: bool, quiet: bool) -> boo
 	if mode == "dead": return false
 	if mode == "heap": _wake()
 	if mode == "rise": dmg *= 0.5   # (still one lump of them)
-	var kind: String = part.get("kind", ""); var soft := kind == "sore" or kind == "mouth"; var flesh := 1.0
+	var kind: String = part.get("kind", ""); var soft := kind == "sore" or kind == "mouth"; var flesh := 1.0; var had := e.hp
 	if quiet: kind = ""
 	if kind == "head": flesh = 1.0; _head(int(part.i), dmg * 2.2, dir)
 	if en.blast and kind == "" and not quiet and not _in_blast: _burst_near(at, 1.35, dmg * 0.4, dir)
 	if rig.act == "stagger" and soft: flesh = 1.15
 	e.hp -= dmg * flesh
-	if en.yours: HpBar.mark(e.bar, e.max_hp); en.struck = e
+	if en.yours:
+		HpBar.mark(e.bar, e.max_hp); en.struck = e
+		if not quiet: _fill(had)
 	if not quiet:
 		var k := clampf(dmg / 420.0, 0.02, 1.2); rig.jolt(dir, k, 1.0 if kind in ["head", "mouth", "neck"] else 0.2)
 		if soft or dmg > 250.0: body.flash = 0.07
@@ -232,9 +234,15 @@ func blast(c: Vector3, radius: float, dmg: float, direct: bool, mine: bool) -> v
 	var q := near(c); var d := maxf(0.0, float(q[0])); var at: Vector3 = q[1]; var way := (at - c).normalized() if d > 0.05 else (mark() - c).normalized()
 	if d > radius: return
 	if d > 0.4 and not Phys.line_of_sight(c, at): return
-	_burst_near(c, radius * 0.5 + 0.3, dmg * 0.3, way)
+	var had := e.hp; _burst_near(c, radius * 0.5 + 0.3, dmg * 0.3, way)
+	if mine or direct: _fill(had)   # (direct: only your own rocket hands on whom it struck, Proj._rocket_hit)
 	if direct or not e.alive: return
 	var was := en.yours; en.yours = mine; _in_blast = true; en.damage(e, dmg * (0.35 + 0.65 * (1.0 - d / radius)), at, way, false); _in_blast = false; en.yours = was
+## what you have just taken off him, of the `had` he had: it fills your giant turret's gauge, as what you do to any other of them does
+## (Enemies.damage, which hands him all of it here, so till (다음 버전) none of it did). What it took and not what was shot: what a
+## burst head costs him is in it, half of it while he gets up is not, nor more than he had left
+func _fill(had: float) -> void:
+	if en.turret != null: en.turret.dealt(had - maxf(0.0, e.hp))
 
 func need() -> float: return POISE * (1.0 + 0.22 * falls)   # (so much into his sores and he goes down)
 func heal(x: float) -> float:
