@@ -1351,6 +1351,7 @@ func _queen_check() -> void:
 ## 테두리로 알아볼수있게 표시해줘."): whole and green round yours, though another of yours stands behind it, none round a wild one; not through a wall; seen from far off;
 ## and none while you ride
 func _tame_check() -> void:
+	var gfx := str(Store.settings.gfx); main.command("gfx good")   # (one quality held: left to itself the picture starts at the least of them on a machine that draws without a graphics card, 1.105.0, and there an eighth of the line is too thin to be read as green)
 	main.command("start 7"); await _frames(4); main.set_process(false); main.view.visible = false; main.ui.visible = false; var hud_: bool = main.hud.visible; main.hud.visible = false
 	var en = main.enemies; var T: TameLine = main.world.tame; var cam: Camera3D = main.cam; var eye := Vector3(0, 1.62, 20.0); var who := {}; var W := 0; var H := 0
 	for e in en.list:
@@ -1393,7 +1394,7 @@ func _tame_check() -> void:
 		none == [0.0, 0] and float(one[0]) > 0.93 and int(one[1]) > 300 and float(one[2]) == 0.0 and off < 2.6 and tint.distance_to(TameLine.COL) < 0.08, [none, one])
 	check("...with another of yours behind it, both have theirs, the nearer one's as whole as alone; none through a wall; it is seen on one 45 m off; and there is none while you ride",
 		float(both[0]) > 0.93 and float(both[1]) > float(both[2]) * 1.4 and int(both[3]) == 2 and float(behind[0]) == 0.0 and float(behind[1]) > 0.02 and float(behind[2]) > 0.0002 and far > 0.03 and ride == [0.0, 0, true], [both, behind, far, ride])
-	who.giraffe.ridden = false; main.set_process(true); main.view.visible = true; main.ui.visible = true; main.hud.visible = hud_; main.to_menu(); await _frames(2)
+	who.giraffe.ridden = false; main.set_process(true); main.view.visible = true; main.ui.visible = true; main.hud.visible = hud_; main.command("gfx " + gfx); main.to_menu(); await _frames(2)
 
 ## 1.107.0 stage 4's ship as it is drawn, in the whole game, by the renderer it is run with (the owner's, with a corridor of their own: "전체적으로 우주선 내부를 이런 테마로 바꿔.
 ## 스테이지4,4-1,4-2도"): in every part of it gold between dark ribs in warm light, nothing blown out and nothing left black; stars beyond its windows and a blue world beyond the control
