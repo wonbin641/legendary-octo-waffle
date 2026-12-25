@@ -13,7 +13,7 @@ extends SaberBones
 ## The blades: white hot, their light round them and on him, threads of lightning, the fan a cut leaves in the air.
 ## All of it only shows: when he swings, how long it takes, how far it reaches and what it costs you, his speed, his health and
 ## the balls the bullets meet are Enemies' as ever, and nothing here draws on the fights' random numbers.
-## The other men of 1-2 are he as well, each with a weapon of his own (the owner's): what they hold and how is ArmsArt's.
+## The other men of 1-2 are he as well, each with a weapon of his own (the owner's): what they hold and how is WieldArt's.
 
 const BANDS := [5.5, 15.0, 34.0]      # (metres: how near the finest mesh is, the next, the third; the plainest beyond)
 const LONG := 0.92                    # the blade
@@ -305,7 +305,7 @@ static func _mat(k: String, hue: int, haze := 0.0) -> ShaderMaterial:
 static func make(e, parent: Node3D, fx_) -> Rig:
 	_ready_made()
 	if fx_ != null: fx_.dust_ready()
-	var M := meshes(); var r: Rig = Duelist.new() if e.K.get("duel", false) else Rig.new() if e.K.get("blade", false) else ArmsArt.Rig.new(); r.e = e; r.fx = fx_; r.two = bool(e.K.get("dual", false)); _made += 1; r.rng.seed = 12007 + _made * 7919; var h := 1 if r.two else 0
+	var M := meshes(); var r: Rig = Duelist.new() if e.K.get("duel", false) else Rig.new() if e.K.get("blade", false) else WieldArt.Rig.new(); r.e = e; r.fx = fx_; r.two = bool(e.K.get("dual", false)); _made += 1; r.rng.seed = 12007 + _made * 7919; var h := 1 if r.two else 0
 	r.mat = _mat("body", h); r.mat.set_shader_parameter("skin_tex", load("res://art/saber/saber_skin.webp")); r.mat.set_shader_parameter("bump_tex", load("res://art/saber/saber_bump.webp"))
 	r.mat.set_shader_parameter("tint", Vector3.ONE * r.rng.randf_range(0.94, 1.05))   # (each one's coat washed a little more or less)
 	r.mi = _put(parent, "Saber", M[3], r.mat, true); r.mi.set_meta("body", true); r.mi.custom_aabb = AABB(Vector3(-1.6, -0.4, -1.7), Vector3(3.2, 2.8, 3.4))   # (what the bones can reach, lying down too)
@@ -350,7 +350,7 @@ class Rig extends ManRig:
 	var hilts: Array[MeshInstance3D] = []; var blade: MeshInstance3D; var fan: MeshInstance3D; var pool: MeshInstance3D
 	var rng := RandomNumberGenerator.new()   # his own: how he looks never draws on the fights' numbers
 	var bare: Array[MeshInstance3D] = []; var grip0: Array[Transform3D] = []; var st: Array = []   # (what of him casts no shadow; what is in each hand, from that hand's joint; his stances: waiting, on his guard, running)
-	var blow := BLOW; var late := 0.0; var wind := WIND; var pad := 0.9; var from_r: Array = FROM_R; var from_l: Array = FROM_L; var in_run := "kesa"; var yell := 0.0; var aim := 0.0   # (Enemies' numbers for his weapon: from a swing's start to its blow, how much of it is left then, how far beyond stop_dist it begins; which cuts are his. yell: his mouth open for something else; aim: how far his gun is on you, ArmsArt)
+	var blow := BLOW; var late := 0.0; var wind := WIND; var pad := 0.9; var from_r: Array = FROM_R; var from_l: Array = FROM_L; var in_run := "kesa"; var yell := 0.0; var aim := 0.0   # (Enemies' numbers for his weapon: from a swing's start to its blow, how much of it is left then, how far beyond stop_dist it begins; which cuts are his. yell: his mouth open for something else; aim: how far his gun is on you, WieldArt)
 	var _off := SaberArt._off; var _len := SaberArt._len; var _fr := SaberArt._fr; var _hilt0 := SaberArt._hilt0; var _slv0 := SaberArt._slv0   # (one table for all of them)
 	var lod := -1; var hlod := -1; var tick := 0; var clock := 0.0; var nearer := 1.0
 	var P := PackedVector3Array(); var G: Array[Basis] = []; var rows := PackedVector4Array()   # (each bone: where it is, how it is turned from rest)

@@ -15,6 +15,7 @@
 # 메인 세션이 부르는 것:
 #   tested    빌드를 만들고 시험한 뒤: 설치 파일의 해시를 sha256.txt에 적음 (내놓는 커밋에 함께 넣음)
 #   status    main에 올린 뒤: 릴리스가 나왔는지, 올라간 파일이 시험한 것과 같은지, 받는 주소가 열리는지
+#   windows   그 뒤: GitHub의 Windows 컴퓨터가 설치하고 켜 본 결과(windows.sh, 1.106.0). 기록과 작은 화면 그림은 build/windows-check 에
 # 릴리스 글은 notes.md: 첫 줄이 "# 버전 (날짜)"이고, 그 날짜가 설치 파일 속의 날짜도 됩니다(그래야 어디서 만들어도 같은 파일).
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd); HERE=$ROOT/tools/release; cd "$ROOT"
@@ -93,4 +94,20 @@ status() {
 	return $ok
 }
 
-case "${1:-}" in new|engine|build|check|publish|tested|status) "$1" ;; *) sed -n '2,20p' "$0"; exit 1 ;; esac
+windows() {   # (the pictures are in the job's log, as letters: the page's own file lies on a host our sessions cannot open)
+	local run job d=build/windows-check
+	run=$(gh api "repos/$REPO/actions/workflows/release.yml/runs?per_page=1" --jq '.workflow_runs[0].id')
+	gh api "repos/$REPO/actions/runs/$run/jobs" --jq '.jobs[] | select(.name == "windows") | "\(.status) \(.conclusion // "") since \(.started_at): \(.html_url)"'
+	job=$(gh api "repos/$REPO/actions/runs/$run/jobs" --jq '.jobs[] | select(.name == "windows" and .status == "completed") | .id')
+	[ -n "$job" ] || { echo "nothing to look at yet"; return 2; }
+	rm -rf $d; mkdir -p $d; gh api "repos/$REPO/actions/jobs/$job/logs" | sed 's/^\xEF\xBB\xBF//; s/^[0-9-]*T[0-9:.]*Z //; s/\r$//' > $d/log.txt
+	python3 -I - $d <<'P'
+import base64, re, sys
+d = sys.argv[1]; s = open(d + '/log.txt', encoding='utf-8', errors='replace').read()
+for n, b in re.findall(r'^PICTURE ([a-z]+-[a-z]+\.jpg)\n([A-Za-z0-9+/=\n]+?)\nPICTURE END$', s, re.M): open(d + '/' + n, 'wb').write(base64.b64decode(b))
+P
+	ls $d; grep -E "^(Yarr07 |ok: |NOT OK: |  screen: |(fine|low|again): |  (fine|low|again): )" $d/log.txt
+	! grep -q "^NOT OK" $d/log.txt
+}
+
+case "${1:-}" in new|engine|build|check|publish|tested|status|windows) "$1" ;; *) sed -n '2,21p' "$0"; exit 1 ;; esac

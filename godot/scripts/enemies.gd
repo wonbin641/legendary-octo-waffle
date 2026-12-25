@@ -232,7 +232,7 @@ func spawn(type: String, x: float, z: float, opts := {}) -> Foe:
 	e.g.tree_exiting.connect(e.gone)
 	if opts.get("helmet", false):   # a full-face motorcycle helmet: the first shot to the head knocks it off
 		e.helmet = true
-		if e.el != null: e.helmet_node = e.el.hat_on(ArmsArt.mesh("helmet"), ArmsArt.hat_mat())   # (on a sculpted head: ManRig)
+		if e.el != null: e.helmet_node = e.el.hat_on(WieldArt.mesh("helmet"), WieldArt.hat_mat())   # (on a sculpted head: ManRig)
 		else: e.helmet_node = _helmet(); e.upper.add_child(e.helmet_node)
 	if not tk:   # as the browser game builds them: the baked mesh for far away (helmet and all), the moon's shadow as its build sets it
 		if not e.no_far: bake_far(e)

@@ -40,7 +40,7 @@ func _tell(name: String, ok: bool, info) -> void:
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1 and G-3): an error no check
 ## expected fails the run, as does a run that told no check (an --only that names no block of it) or one that never ends
 var watch = preload("res://tests/watch.gd").new()
-const ONLY := ["title", "guns", "input", "shop", "skill", "fplus", "toy", "records", "view3", "sky", "drone", "law", "queen", "tame", "pc", "worn"]
+const ONLY := ["title", "guns", "input", "shop", "skill", "fplus", "toy", "records", "view3", "sky", "drone", "law", "queen", "tame", "pc", "finest", "worn"]
 const LIMIT_S := 900.0
 ## the run's own checks (watch.verdicts): told in both modes, not in the ledger
 func _harness(name: String, ok: bool, info = "") -> void:
@@ -108,11 +108,12 @@ func _ready() -> void:
 	if only == "law": await _law_check(); await _forge_check()
 	if only == "queen": await _queen_check()
 	if only == "tame": await _tame_check()
+	if only == "finest": await _finest_check()   # (Forward+ only: what 최고 adds is drawn by nothing else; 1.106.0)
 	if only == "pc": await _pc_check()   # (to be run with both renderers: 낮음 is drawn by either on a computer)
 	if only == "worn": await _worn_check()   # (to be run with both renderers: what shines and how strong a colour comes out is each one's own)
 	if only == "fplus":   # (Forward+ only: the full run's driver, opengl3, draws with the compatibility renderer; 5-1's kitchen's glare as the computer draws it, 1.87.0, 5-2's bathroom's, 1.89.0, and 5-3's living room's and its television's light, 1.90.0)
 		if room in ["", "smoke"]: await _fplus_check()   # (--room=smoke: this one alone, 1.99.1; the whole block takes 13 minutes here)
-		await _rooms_glare(room)
+		main.command("gfx high"); await _rooms_glare(room)   # (at 최고, chosen by hand: the floors that mirror the lights are the most dazzling a computer draws. 1.106.0; one room alone was looked at on 자동 until then)
 	if only == "toy":   # (as the full run has them, the ruler's after the water gun's; 5-1's kitchen, 1.87.0, 5-2's bathroom, 1.89.0, and 5-3's living room and its television's light, 1.90.0, last)
 		if room == "": await _toy_glare_check(); await _gatling_check(); await _water_check(); await _ruler_check()
 		await _rooms_glare(room)
@@ -505,7 +506,8 @@ func _rooms_glare(room: String) -> void:
 ## the stove's counter, the fridge's top, the table, the sink's counter and the floor, its toys hidden (the kitchen's light and
 ## paint are what is judged; a sniper on the fridge's top would stand in the picture). By the renderer it is run with: the
 ## compatibility renderer (the web's) in the full run and --only=toy, Forward+ (the computer's) in --only=fplus. Run last, so
-## no check before it sees anything else
+## no check before it sees anything else. The hidden toys' warnings are put out too (1.106.0): gold rings round where you come down, a
+## disc of light as one strikes, 1.7 to 4.4% of the screen by the moment the fight was stopped at, where the kitchen itself has under 1%
 func _kitchen_glare_check() -> void:
 	Store.settings.toyMode = "sweep"; main.command("start 17"); await _frames(3)
 	if main.state == "cutscene": main.command("skip"); await _frames(3)
@@ -513,7 +515,7 @@ func _kitchen_glare_check() -> void:
 	var out := {}; var ok := true
 	for v: Array in [["start", "0 1.7 58 0 0"], ["island top", "0 16.7 6 0 -0.15"], ["stove counter", "-20 16.7 -48 -1.2 -0.15"], ["fridge top", "-54 24.7 -22 -0.7 -0.3"],
 			["table", "0 11.2 47 0 -0.1"], ["sink counter", "40 16.7 -30 1.0 -0.2"], ["floor", "30 1.7 30 0.6 0.05"]]:
-		main.command("cam " + str(v[1])); await _frames(20)
+		main.command("cam " + str(v[1])); LivingFx.cur._tel_clear(); await _frames(20)
 		var img := get_viewport().get_texture().get_image(); var n := 0; var white := 0; var sum := 0.0
 		for y in range(0, img.get_height(), 4):
 			for x in range(0, img.get_width(), 4):
@@ -567,7 +569,7 @@ func _living_glare_check() -> void:
 	await _wait(2.0); main.player.invuln = 1e9; main.command("hudoff"); main.enemies.visible = false
 	var out := {}; var ok := true
 	for v: Array in LIVING_VIEWS:
-		main.command("cam " + str(v[1])); await _frames(20)
+		main.command("cam " + str(v[1])); LivingFx.cur._tel_clear(); await _frames(20)
 		var img := get_viewport().get_texture().get_image(); var n := 0; var white := 0; var sum := 0.0
 		for y in range(0, img.get_height(), 4):
 			for x in range(0, img.get_width(), 4):
@@ -1503,6 +1505,55 @@ func _gap(a: Image, b: Image) -> float:
 		for x in a.get_width(): var p := a.get_pixel(x, y); var q := b.get_pixel(x, y); d += (absf(p.r - q.r) + absf(p.g - q.g) + absf(p.b - q.b)) / 3.0; n += 1
 	return d / maxf(1.0, n)
 
+## (1.106.0) what 최고 adds as it is seen: the grass hides nothing that lies on the ground, the floors mirror what stands on
+## them, the lamps' shadows fall; and none of it a level lower
+func _finest_check() -> void:
+	var w: World = main.world; var how := RenderingServer.get_current_rendering_method(); var W := get_window().size.x; var H := get_window().size.y
+	if how != "forward_plus": _harness("--only=finest draws with Forward+ (run it with --rendering-driver vulkan)", false, how); return
+	var still := func(st: int, cam: String) -> void:
+		seed(7000 + st); main.command("start %d" % st); await _frames(3); main.command("hudoff"); main.hold = true; Engine.time_scale = 0.0; main.command("cam " + cam); w._lamp_t = 0.0; w.update_world(0.0, 0.0, main.cam.global_position.x, main.cam.global_position.z); await _frames(2)
+	var strong := func(img: Image, is_it: Callable) -> int:
+		var n := 0
+		for y in range(0, H, 2):
+			for x in range(0, W, 2): n += int(is_it.call(img.get_pixel(x, y)))
+		return n
+	var kept := OS.get_environment("SHOTS"); var n_shot := [0]   # (SHOTS=<folder>: the pictures it looks at are kept there)
+	var shot := func() -> Image:
+		await _frames(3); var im := get_viewport().get_texture().get_image()
+		if kept != "": im.save_png("%s/finest_%d.png" % [kept, n_shot[0]]); n_shot[0] += 1
+		return im
+	# ---- a ring as flat as a warning's and a small thing, on the plain of 3-1: as much of them to be seen with the grass as without
+	main.command("gfx high"); await still.call(7, "90 1.62 90 0 -0.3"); var on: bool = Finest.on and w.lawn != null; var laid := Node3D.new(); w.group.add_child(laid)
+	var pink := Gfx.unlit(Color(1, 0, 1), true); var ring := MeshInstance3D.new(); var tm := TorusMesh.new(); tm.inner_radius = 1.0; tm.outer_radius = 1.25; ring.mesh = tm; ring.scale.y = 0.02; ring.material_override = pink; ring.position = Vector3(90, 0.06, 84.6); laid.add_child(ring)
+	var small := MeshInstance3D.new(); small.mesh = Gfx.box(Vector3(0.3, 0.05, 0.1)); small.material_override = pink; small.position = Vector3(90, 0.03, 87.2); laid.add_child(small); var is_pink := func(c: Color) -> bool: return c.r > 0.7 and c.b > 0.7 and c.g < 0.35
+	var a: Image = await shot.call(); w.lawn.visible = false; var b: Image = await shot.call(); w.lawn.visible = true; var pa: int = strong.call(a, is_pink); var pb: int = strong.call(b, is_pink)
+	var grass := 0; var all := 0
+	for y in range(int(H * 0.62), H, 5):
+		for x in range(0, W, 5): all += 1; var p := a.get_pixel(x, y); var q := b.get_pixel(x, y); grass += int(absf(p.r - q.r) + absf(p.g - q.g) + absf(p.b - q.b) > 0.06)
+	laid.free(); var seen := snappedf(float(grass) / all, 0.01)
+	check("최고 (1.106.0): the grass of 3-1 is there at your feet, and hides neither a warning's ring nor a small thing lying in it", on and seen > 0.35 and pb > 300 and pa > pb * 0.97, [on, seen, pa, pb])
+	# ---- a red block on stage 3's floor: seen in the floor before it, and not a level lower
+	var red := []; Engine.time_scale = 1.0; main.hold = false
+	for level: String in ["high", "great"]:
+		main.command("gfx " + level); await still.call(3, "0 1.62 0 0 -0.35"); var e: Vector3 = main.cam.global_position; var d: Vector3 = -main.cam.global_basis.z; var far := 4.5; Phys.raycast_static(e, Vector3(d.x, 0, d.z).normalized(), 8.0); far = minf(far, Phys.rh_t - 0.6)
+		var at := e + Vector3(d.x, 0, d.z).normalized() * far; var box := MeshInstance3D.new(); box.mesh = Gfx.box(Vector3(0.8, 1.2, 0.3)); box.material_override = Gfx.unlit(Color(1, 0, 0), true); box.position = Vector3(at.x, 0.62, at.z); w.group.add_child(box)
+		var img: Image = await shot.call(); var foot: Vector2 = main.cam.unproject_position(Vector3(at.x, 0.0, at.z)) * float(W) / float(main.cam.get_viewport().get_visible_rect().size.x)
+		var ruddy := func(x0: int, x1: int) -> float:   # how much redder than green the floor is, just before the block or to the side of it (of 255)
+			var t := 0.0; var n := 0
+			for y in range(int(foot.y + H * 0.045), int(foot.y + H * 0.11), 2):
+				for x in range(x0, x1, 2): var c := img.get_pixel(x, y); t += c.r - c.g; n += 1
+			return t / n * 255.0
+		var fx := int(foot.x); var wide := int(H * 0.04); red.push_back([snappedf(ruddy.call(fx - wide, fx + wide) - ruddy.call(fx - wide * 8, fx - wide * 5), 0.1), w.env.ssr_enabled]); box.free(); Engine.time_scale = 1.0; main.hold = false
+	check("...stage 3's floor shows a red block standing on it, upside down, and does not a level lower", red[0][0] > 6.0 and red[0][1] and absf(red[1][0]) < 2.0 and not red[1][1], red)
+	# ---- the docks' lamps: with their shadows some of what they light is darker, none of it lighter. (they had none at first: the
+	# engine finds a lamp no place in a shadow map whose quarters are left whole, and does not say so)
+	main.command("gfx high"); await still.call(1, "18 2.2 -4 -1.047 -0.21"); var with_them: Image = await shot.call(); for l: OmniLight3D in w.lights: l.shadow_enabled = false
+	var without: Image = await shot.call(); var darker := 0; var lighter := 0; all = 0
+	for y in range(int(H * 0.45), H, 3):
+		for x in range(0, W, 3): all += 1; var k := with_them.get_pixel(x, y).get_luminance() - without.get_pixel(x, y).get_luminance(); darker += int(k < -0.02); lighter += int(k > 0.05)
+	check("...and the four nearest lamps of stage 1 cast shadows on the snow and the containers", float(darker) / all > 0.05 and float(lighter) / all < 0.005, [snappedf(float(darker) / all, 0.001), snappedf(float(lighter) / all, 0.001)])
+	Engine.time_scale = 1.0; main.hold = false; main.command("hudon"); main.to_menu(); await _frames(2)
+
 ## 1.105.0, the computer's own game: what 낮음 gives up for its speed is hardly to be seen, and two flaws of the picture stay
 ## mended. With both renderers (opengl3, what 낮음 is drawn with; vulkan, every other level's)
 func _pc_shot(n := 3) -> PackedByteArray:   # (the finished picture in greys)
@@ -1521,6 +1572,13 @@ func _pc_check() -> void:
 			for k in range(0, now.size(), 2): stir = maxi(stir, absi(now[k] - still[k]))
 	check("1.105.0: every look of a stage drawn ahead behind its briefing (%s): begun with the stage, over within a second or so of frames, and nothing of it seen in the picture" % how, waited and R.shown > 60 and steps < 80 and stir < 6 and R.get_child_count() == 0, [waited, R.shown, steps, stir, R.get_child_count()])
 	Engine.time_scale = 1.0; main.hold = false; main.set_process(true); main.command("hudon")
+	# ---- and what the briefing says of it the first time after the game was installed (Ui.making, 1.106.0): in one line beside
+	# the buttons, inside the window, and nothing moves for it
+	main.to_menu(); await _frames(2); main.command("brief 1"); await _wait(0.5); main.set_process(false); var ui: Ui = main.ui; ui.making(-1.0); await _frames(2); var go: Rect2 = ui.br_go.get_global_rect(); ui.making(0.34); await _frames(3)
+	var line: Rect2 = ui.br_wait.get_global_rect(); var frame: Rect2 = (ui.screens.brief.get_meta("panel") as Control).get_global_rect(); var amiss: Array = ui.audit()
+	check("1.106.0: how far a stage's looks are, on its first briefing (%s): one line beside the buttons, inside the window, and nothing moves for it" % how,
+		ui.cur == "brief" and ui.br_wait.text.contains("34%") and ui.br_wait.get_line_count() == 1 and frame.encloses(line) and absf(line.get_center().y - go.get_center().y) < 24.0 and ui.br_go.get_global_rect() == go and amiss.is_empty(), [ui.cur, ui.br_wait.text, ui.br_wait.get_line_count(), line, go, frame, amiss])
+	ui.making(-1.0); main.set_process(true); main.to_menu(); await _frames(2)
 	# ---- the edges of things, four samples a pixel: no black dots along them. A dot: a point darker by more than 20 of 255 than
 	# all nine about it in the same picture with one sample a pixel (an edge smoothed lies between what it parts)
 	main.command("gfx good"); main.command("start 1"); await _frames(6); main.command("cam -6 1.7 30 0.35 0.18"); await _frames(2); main.command("hudoff"); main.hold = true; Engine.time_scale = 0.0; main.grade.visible = false

@@ -95,7 +95,7 @@ CUTS = {
 def cut(q, y0, knots, c=.35, h=.45):
     a = int(max(0, knots[0][1] - .1) * q['fps']); b = int((knots[-1][1] + .1) * q['fps']); ix = q['ix']; feet = (q['P'][a:b, ix['LeftFoot']] + q['P'][a:b, ix['RightFoot']]) / 2; root = np.r_[feet.mean(0)[0], np.percentile(q['P'][:, [ix['LeftFoot'], ix['RightFoot']], 1], 10) - r['ftL'][1], feet.mean(0)[2]]; p = {**q, 'R': q['R'][a:b], 'P': gf(q['P'][a:b], 1.2, axis=0)}
     o = body(p, y0, root); blade(o, p, y0); ease(o, c, h); bent = grip(o); src = np.arange(a, b) / q['fps']; x = [k[0] for k in knots]; n0, n1 = int(np.floor(x[0] * FPS)), int(np.ceil(x[-1] * FPS)); tau = np.arange(n0, n1 + 1) / FPS; t = Pch(x, [k[1] for k in knots])(np.clip(tau, x[0], x[-1])); return tau, pack(o, t, src), bent
-# ---- what the men with other weapons do ((다음 버전), ArmsArt): a baseball swing, two thrusts with a knife (a boxer's straight right,
+# ---- what the men with other weapons do ((다음 버전), WieldArt): a baseball swing, two thrusts with a knife (a boxer's straight right,
 # lower), a grenade thrown overarm. Seconds from the blow (or from when it leaves the hand), and the recording's own ----
 OTHERS = {'swing': ('124_07', -42, ((-.78, 2.26), (-.42, 2.50), (0, 2.90), (.40, 3.28)), .35, .45), 'stab1': ('143_23', -84, ((-.36, 5.40), (-.192, 5.56), (0, 5.79), (.10, 5.885), (.32, 6.08)), 0., 1.),
           'stab2': ('143_23', -84, ((-.36, 2.25), (-.192, 2.42), (0, 2.62), (.10, 2.72), (.32, 2.93)), 0., 1.), 'throw': ('141_11', -92, ((-.62, 3.84), (0, 4.42), (.50, 4.88)), .30, .5)}

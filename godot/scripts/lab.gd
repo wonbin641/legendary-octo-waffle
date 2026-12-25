@@ -156,6 +156,7 @@ func build(w: World, G: Node3D, S: Dictionary, R: World.Rng) -> void:
 	_glass_mat = Gfx.std(Color(0.66, 0.86, 1.0, 0.2), 0.05, 0.3); _glass_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; _glass_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var floor_m := PlaneMesh.new(); floor_m.size = Vector2(2 * E, 2 * E); var fl := MeshInstance3D.new(); fl.mesh = floor_m
 	var flm := Gfx.std(Color.WHITE, 0.55, 0.05, tiles_tex()); flm.uv1_scale = Vector3(27, 27, 1); fl.material_override = flm; G.add_child(fl)   # pale lab tiles
+	Finest.polish(flm, 0.13, 0.05, 0.7, 0.55)   # (polished ones at 최고, 1.106.0: the cages, the lamps and the walls seen in them)
 	var ce := MeshInstance3D.new(); ce.mesh = floor_m; ce.material_override = Gfx.std(World.lin("2b3038"), 0.9); ce.rotation.x = PI; ce.position.y = CEIL; G.add_child(ce)
 	var walls := []   # boxes drawn in one mesh
 	# west and east walls

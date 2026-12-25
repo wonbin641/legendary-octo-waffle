@@ -1,19 +1,19 @@
-class_name ArmsArt
+class_name WieldArt
 extends RefCounted
 ## What the yard's sculpted men hold and wear besides their light-sabers ((다음 버전), the owner's: every man of stage 1-2 the
 ## light-saber man, each with the weapon he had): the player's own guns, a bat, a knife, grenades, a flamethrower, the bomber's
-## vest, the helmet. tools/arms/pack.gd makes the meshes (art/arms), each with its plainer levels in it. Here is also how he holds
+## vest, the helmet. tools/wield/pack.gd makes the meshes (art/wield), each with its plainer levels in it. Here is also how he holds
 ## each: where on it his hands are, and how he stands with it, waiting, on his guard (or aiming), running. SaberArt poses him by it.
 
 static var _m := {}; static var _sh: Shader = null; static var _hose_sh: Shader = null; static var _hose_mesh: Mesh = null
 static func mesh(n: String) -> Mesh:
-	if not _m.has(n): _m[n] = load("res://art/arms/%s.res" % n)
+	if not _m.has(n): _m[n] = load("res://art/wield/%s.res" % n)
 	return _m[n]
 
 ## the guns' own make (M4Art), as a person's things are drawn: no moon's shadow on them, no fog, less of the soft studio in them than in a gun in your hands
 static func mat(kit := "") -> ShaderMaterial:
 	if _sh == null:
-		_sh = Shader.new(); _sh.code = (M4Art.SHADER % Gfx.ALBEDO_GLSL).replace("stencil_mode write, compare_always, 4;", "stencil_mode write, compare_always, %d;" % MoonShadow.UNSHADOWED).replace("shadows_disabled;", "fog_disabled%s;" % (", shadows_disabled" if Gfx.fplus else "")).replace("uniform float heat = 0.0;", "uniform float flash = 0.0; uniform float heat = 0.0;").replace("+ vec3(0.42, 0.012, 0.004) * hot);", "+ vec3(0.6, 0.35, 0.2) * flash);")
+		_sh = Shader.new(); _sh.code = (M4Art.SHADER % [Gfx.ALBEDO_GLSL, M4Art.STUDIO_GLSL]).replace("stencil_mode write, compare_always, 4;", "stencil_mode write, compare_always, %d;" % MoonShadow.UNSHADOWED).replace("shadows_disabled;", "fog_disabled%s;" % (", shadows_disabled" if Gfx.fplus else "")).replace("uniform float heat = 0.0;", "uniform float flash = 0.0; uniform float heat = 0.0;").replace("+ vec3(0.42, 0.012, 0.004) * hot);", "+ vec3(0.6, 0.35, 0.2) * flash);")
 	var m := ShaderMaterial.new(); m.shader = _sh; m.set_shader_parameter("noise_tex", RaceArt.noise_tex()); m.set_shader_parameter("env_k", 0.34)
 	if kit == "deagle": M4Art.set_paint(m, {"c": "d9a531", "metal": 0.95, "rough": 0.2}); m.set_shader_parameter("env_k", 0.75)
 	return m
@@ -146,11 +146,11 @@ class Rig extends SaberArt.Rig:
 	var up := 0.0; var up_v := 0.0; var empty := 9.0; var shots := 0   # (up: his fourth stance, a bomber's last or a hand at the grenades; empty: so long since he threw one)
 
 	func dress(parent: Node3D) -> void:
-		kit = ArmsArt.LIKE.get(e.kit, e.kit); H = ArmsArt.hold_of(kit); gun = H.has("mz"); st = ArmsArt.stances(kit); hmat = ArmsArt.mat(e.kit); bare = [mi]; grip0 = _hilt0
-		if gun: grip0 = [ArmsArt.held(kit)[0]] as Array[Transform3D]
-		if H.of != "": hilts.push_back(SaberArt._put(parent, "Arm", ArmsArt.mesh(H.of), hmat, true))
-		for q: Array in H.get("on", []): worn.push_back([SaberArt._put(parent, "Worn", ArmsArt.mesh(q[0]), hmat, true), q[1]]); nx.push_back(Transform3D.IDENTITY); nx0.push_back(Transform3D.IDENTITY)
-		if H.has("hose"): tmat = ArmsArt.hose_mat(); tube = SaberArt._put(parent, "Hose", ArmsArt.hose(), tmat, true); tube.custom_aabb = AABB(Vector3(-1.2, -0.2, -1.2), Vector3(2.4, 2.2, 2.4))
+		kit = WieldArt.LIKE.get(e.kit, e.kit); H = WieldArt.hold_of(kit); gun = H.has("mz"); st = WieldArt.stances(kit); hmat = WieldArt.mat(e.kit); bare = [mi]; grip0 = _hilt0
+		if gun: grip0 = [WieldArt.held(kit)[0]] as Array[Transform3D]
+		if H.of != "": hilts.push_back(SaberArt._put(parent, "Arm", WieldArt.mesh(H.of), hmat, true))
+		for q: Array in H.get("on", []): worn.push_back([SaberArt._put(parent, "Worn", WieldArt.mesh(q[0]), hmat, true), q[1]]); nx.push_back(Transform3D.IDENTITY); nx0.push_back(Transform3D.IDENTITY)
+		if H.has("hose"): tmat = WieldArt.hose_mat(); tube = SaberArt._put(parent, "Hose", WieldArt.hose(), tmat, true); tube.custom_aabb = AABB(Vector3(-1.2, -0.2, -1.2), Vector3(2.4, 2.2, 2.4))
 		if kit == "bomber":   # (the red light on his vest: Enemies blinks it)
 			var l := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = Vector3(0.022, 0.022, 0.012); l.mesh = b; l.material_override = Gfx.unlit(World.lin("ff2a1a"), false); l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; l.position = Vector3(0.076, 1.428, 0.1575); (worn[0][0] as Node3D).add_child(l); e.vest_light = l
 		blow = H.get("blow", BLOW); late = H.get("late", 0.0); wind = H.get("wind", WIND); pad = H.get("pad", 0.9); from_r = H.get("cuts", []); from_l = from_r; in_run = ""
@@ -167,13 +167,13 @@ class Rig extends SaberArt.Rig:
 	func _mesh() -> void:
 		var lw := want_lod()
 		if lw != lod: lod = lw; mi.mesh = SaberArt.meshes()[lod]
-		var near_: bool = e.dist * nearer < ArmsArt.FAR * float(e.scale); var has := (near_ or gun or kit == "bat") and not (kit == "nade" and empty < 1.0)
+		var near_: bool = e.dist * nearer < WieldArt.FAR * float(e.scale); var has := (near_ or gun or kit == "bat") and not (kit == "nade" and empty < 1.0)
 		for h in hilts:
 			if h.visible != has and not loose: h.visible = has
 		if kit == "nade" and (worn[0][0] as Node3D).visible != near_: (worn[0][0] as Node3D).visible = near_
 
 	func _stance(i: int) -> Vector3:
-		var F: Array = ArmsArt.FEET[kit]; return Vector3(0.150, 0, 0.02).lerp(Vector3(F[0], 0, F[1]), al) if i == 0 else Vector3(-0.150, 0, -0.02).lerp(Vector3(F[2], 0, F[3]), al)
+		var F: Array = WieldArt.FEET[kit]; return Vector3(0.150, 0, 0.02).lerp(Vector3(F[0], 0, F[1]), al) if i == 0 else Vector3(-0.150, 0, -0.02).lerp(Vector3(F[2], 0, F[3]), al)
 
 	# ---- what he does with it ----
 	func _cuts(dt: float) -> void:
@@ -233,7 +233,7 @@ class Rig extends SaberArt.Rig:
 			A = Basis(C.get_rotation_quaternion().slerp(A1.get_rotation_quaternion(), aim))
 		else: on_you = false
 		W = Transform3D(A * tip * Basis(Q[3]), c + A * (V[1] + jolt)) * g0_; W = W * Transform3D(Basis(Vector3.RIGHT, sx[S_RISE]), Vector3(0.0, 0.0, sx[S_KICK]))
-		var J: Transform3D = ArmsArt.held(kit)[1]; var L := W * J; var hold := smoothstep(0.30, 0.90, al * (1.0 - go * (1.0 - aim))) if H.get("one", false) else 1.0; var far_ := L.origin - P[B_UAL]; var most := _len[0] + _len[1] - HUG
+		var J: Transform3D = WieldArt.held(kit)[1]; var L := W * J; var hold := smoothstep(0.30, 0.90, al * (1.0 - go * (1.0 - aim))) if H.get("one", false) else 1.0; var far_ := L.origin - P[B_UAL]; var most := _len[0] + _len[1] - HUG
 		if hold > 0.9 and far_.length() > most: W.origin += far_.normalized() * (most - far_.length()); L = W * J   # (out of the left hand's reach: the gun nearer)
 		var R := W * g0_.affine_inverse(); var near_ := R.origin - P[B_UAR]
 		if near_.length() > most: W.origin += near_.normalized() * (most - near_.length()); L = W * J; R = W * g0_.affine_inverse()
@@ -251,7 +251,7 @@ class Rig extends SaberArt.Rig:
 		for i in hilts.size(): hilts[i].transform = hx[i] if mixed >= 1.0 else hx0[i].interpolate_with(hx[i], mixed)
 		for i in worn.size(): (worn[i][0] as Node3D).transform = nx[i] if mixed >= 1.0 else nx0[i].interpolate_with(nx[i], mixed)
 		if tube == null: return
-		var T: Transform3D = (worn[0][0] as Node3D).transform; var g := hilts[0].transform; tmat.set_shader_parameter("pa", T * (ArmsArt.HOSE_FROM[0] as Vector3)); tmat.set_shader_parameter("ta", T.basis * (ArmsArt.HOSE_FROM[1] as Vector3) * 0.20); tmat.set_shader_parameter("pb", g * (H.hose as Vector3)); tmat.set_shader_parameter("tb", g.basis * Vector3(0.0, -0.06, 0.20))
+		var T: Transform3D = (worn[0][0] as Node3D).transform; var g := hilts[0].transform; tmat.set_shader_parameter("pa", T * (WieldArt.HOSE_FROM[0] as Vector3)); tmat.set_shader_parameter("ta", T.basis * (WieldArt.HOSE_FROM[1] as Vector3) * 0.20); tmat.set_shader_parameter("pb", g * (H.hose as Vector3)); tmat.set_shader_parameter("tb", g.basis * Vector3(0.0, -0.06, 0.20))
 
 	# ---- its shots ----
 	## where they leave it, in the world: a gun's muzzle, a grenade's hand

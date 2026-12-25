@@ -42,3 +42,27 @@ jobs:
         if: steps.new.outputs.yes == '1'
         env: { GH_TOKEN: "${{ github.token }}" }
         run: tools/release/release.sh publish
+
+  # 나온 설치 파일을 진짜 Windows에서 설치하고 켜 봅니다(1.106.0). 릴리스가 나온 뒤에 도니 막지는 않습니다. 하는 일은 tools/release/windows.sh 에 있습니다.
+  windows:
+    needs: release
+    runs-on: windows-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    defaults:
+      run: { shell: bash }
+    steps:
+      - name: The release's scripts of this commit
+        run: |
+          git init -q . && git config core.autocrlf false && git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          git sparse-checkout set --no-cone tools/release/ godot/export_presets.cfg   # (Git Bash가 앞의 빗금을 Windows 경로로 바꾸니 빗금 없이)
+          git sparse-checkout list
+          git fetch -q --depth 1 --filter=blob:none origin "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
+      - name: Installed, played, taken away again
+        run: tools/release/windows.sh
+      - name: What it looked like
+        if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: windows-check, path: windows-check, if-no-files-found: ignore }

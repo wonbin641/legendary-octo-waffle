@@ -118,7 +118,7 @@ func egrenade(from: Vector3, target: Vector3, mode: String, seen_at = null) -> v
 		"m": _mesh(Vector3.ONE * (0.07 if mode == "gl" else 0.09), "4a5236")})
 	if seen_at != null:
 		var p: Dictionary = list[-1]; var m: MeshInstance3D = p.m; p.seen = (seen_at as Vector3) - from; p.seen_k = 1.0; m.position = seen_at
-		if mode == "nade": m.mesh = ArmsArt.mesh("grenade"); m.material_override = ArmsArt.mat(); m.scale = Vector3.ONE; p.spin = Vector3(dz, 0.0, -dx).normalized() * 11.0
+		if mode == "nade": m.mesh = WieldArt.mesh("grenade"); m.material_override = WieldArt.mat(); m.scale = Vector3.ONE; p.spin = Vector3(dz, 0.0, -dx).normalized() * 11.0
 	Snd.play("thump", 1.0, from)
 
 ## a plastic soldier's grenade (stage 5, the film's): the pineapple he held, of his own plastic, thrown in an arc at where

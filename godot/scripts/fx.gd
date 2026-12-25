@@ -778,16 +778,20 @@ func puff(p: Vector3, n: int, shade: float, size: float, seen := true) -> void:
 		if seen: _smoke.emit(at, v, life, size * 0.5, s1, c, -0.4, 1.5)
 
 ## bullet holes (FX.decal): 64 dark marks on what the shots struck, the oldest reused first; drawn as one mesh, made again
-## when a mark is added
+## when a mark is added. (1.106.0) A hole broken into the wall, its edge chipped and cracks running from it, one of four
+## (tools/make_holes.py: only darker or less dark, since nothing lights it), where a soft round blot was; and at 최고 the
+## last Finest.HOLES of them stay
 const HOLES := 64
+const HOLE_TEX := "res://art/fx/holes.webp"
 var _holes: ArrayMesh
 var _hole_n := 0
 var hole_xf: Array = []   # where each mark lies
+var _hv := PackedVector3Array(); var _hu := PackedVector2Array(); var _hi := PackedInt32Array()   # (their corners: only the new one's are worked out)
 var _hole_m: Material = null
 func _hole_mat() -> Material:
 	if _hole_m == null:
 		var mat := StandardMaterial3D.new(); mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.albedo_texture = Gfx.glow_tex(Color8(8, 8, 10, 242), Color8(20, 20, 24, 153)); mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED; _hole_m = Gfx.see_through(mat)
+		mat.albedo_texture = load(HOLE_TEX); mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC; mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED; _hole_m = Gfx.see_through(mat)
 	return _hole_m
 func decal(p: Vector3, n: Vector3) -> void:
 	if _holes == null:
@@ -796,15 +800,14 @@ func decal(p: Vector3, n: Vector3) -> void:
 		mi.custom_aabb = AABB(Vector3(-2000, -2000, -2000), Vector3(4000, 4000, 4000)); add_child(mi)
 	var b := Basis.looking_at(-n, Vector3.UP if absf(n.y) < 0.99 else Vector3.FORWARD) * Basis(Vector3.BACK, randf() * TAU)   # its face along the surface's normal, turned at random
 	var xf := Transform3D(b.scaled(Vector3.ONE * randf_range(0.7, 1.3)), p + n * 0.02)
-	if hole_xf.size() < HOLES: hole_xf.push_back(xf)
-	else: hole_xf[_hole_n % HOLES] = xf
+	var most := Finest.HOLES if Finest.on else HOLES; var i := hole_xf.size() if hole_xf.size() < most else _hole_n % hole_xf.size(); var j := i * 4
+	if i == hole_xf.size(): hole_xf.push_back(xf); _hv.resize(j + 4); _hu.resize(j + 4); _hi.append_array([j, j + 2, j + 1, j, j + 3, j + 2])
+	else: hole_xf[i] = xf
+	var r := xf.basis.x * 0.08; var u := xf.basis.y * 0.08; var o := xf.origin; var q := Vector2(_hole_n % 2, _hole_n / 2 % 2) * 0.5
+	_hv[j] = o - r - u; _hv[j + 1] = o + r - u; _hv[j + 2] = o + r + u; _hv[j + 3] = o - r + u
+	_hu[j] = q + Vector2(0, 0.5); _hu[j + 1] = q + Vector2(0.5, 0.5); _hu[j + 2] = q + Vector2(0.5, 0); _hu[j + 3] = q
 	_hole_n += 1
-	var vx := PackedVector3Array(); var uv := PackedVector2Array(); var idx := PackedInt32Array()
-	for i in hole_xf.size():
-		var h: Transform3D = hole_xf[i]; var r := h.basis.x * 0.08; var u := h.basis.y * 0.08; var o := h.origin; var j := i * 4
-		vx.append_array([o - r - u, o + r - u, o + r + u, o - r + u]); uv.append_array([Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)])
-		idx.append_array([j, j + 2, j + 1, j, j + 3, j + 2])
-	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = vx; arr[Mesh.ARRAY_TEX_UV] = uv; arr[Mesh.ARRAY_INDEX] = idx
+	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = _hv; arr[Mesh.ARRAY_TEX_UV] = _hu; arr[Mesh.ARRAY_INDEX] = _hi
 	_holes.clear_surfaces(); _holes.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 
 func chips(at: Vector3) -> void:
@@ -864,5 +867,5 @@ func clear() -> void:
 	if heads != null: heads.clear()
 	if blood != null: blood.clear()
 	_boom_t = 0.0; _boom.light_energy = 0.0; _boom.visible = false
-	_hole_n = 0; hole_xf.clear()
+	_hole_n = 0; hole_xf.clear(); _hv.clear(); _hu.clear(); _hi.clear()
 	if _holes != null: _holes.clear_surfaces()

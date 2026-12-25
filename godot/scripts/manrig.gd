@@ -87,7 +87,7 @@ const IN_HAT := 0.78   # (his head in it, of its own size: no hair, headband or 
 var hat: MeshInstance3D = null; var hat1 := Transform3D.IDENTITY; var hat0 := Transform3D.IDENTITY   # (where it is, and was a pose ago, his own space)
 ## what a helmet goes over, each body's own: [his head's middle at rest, the bones that are his head, those folded away in it]
 func _skull() -> Array: return [Vector3(0.0, 1.69, 0.01), [4], []]
-## (m: made round the middle of a head, +z its front: ArmsArt's)
+## (m: made round the middle of a head, +z its front: WieldArt's)
 func hat_on(m: Mesh, mt: Material) -> Node3D:
 	hat = MeshInstance3D.new(); hat.name = "Helmet"; hat.mesh = m; hat.material_override = mt; (e.g as Node3D).add_child(hat)
 	if not before.is_empty(): send(before, 0.0)

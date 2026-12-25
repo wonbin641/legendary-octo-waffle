@@ -133,6 +133,10 @@ static func _blade_seg(img: Image, a: Vector2, b: Vector2, c: Color, lw: float) 
 func build(w: World, G: Node3D, S: Dictionary, R: World.Rng) -> void:
 	var gm := PlaneMesh.new(); gm.size = Vector2(1200, 1200); var ground := MeshInstance3D.new(); ground.mesh = gm
 	var grm := Gfx.std(Color.WHITE, 0.97, 0.0, grass_tex()); grm.uv1_scale = Vector3(110, 110, 1); ground.material_override = grm; G.add_child(ground)
+	# (1.106.0) where the short grass of 최고 grows (Lawn): all over, in the ground's own colour, but on the tracks (a little between
+	# the wheels), at the water, and under what stands here
+	var lawn := Lawn.Plot.new(-256, -256, 256, 256, Color("8c874a")); lawn.tex = grass_tex(); lawn.rep = Vector2.ONE * 110.0 / 1200.0; lawn.tall = 0.26; lawn.level = 0.02
+	lawn.straw = Color(Color("c7b46a"), 0.75); lawn.through = 0.9; w.plot = lawn
 	var free := func(x: float, z: float, rad: float) -> bool:
 		for b in Phys.colliders:
 			if x + rad > b.minx and x - rad < b.maxx and z + rad > b.minz and z - rad < b.maxz: return false
@@ -155,6 +159,7 @@ func build(w: World, G: Node3D, S: Dictionary, R: World.Rng) -> void:
 			var p0: Vector2 = line[i]; var p1: Vector2 = line[i + 1]; var len := p0.distance_to(p1); var d0 := (p1 - p0) / len
 			var d := Vector2(d0.x, -d0.y); var n := Vector2(d0.y, d0.x)
 			var c := (p0 + p1) / 2; var hl := (len + 0.6) / 2; var o := rv.size()
+			lawn.strip(c - d * hl, c + d * hl, 5.7, Color("8a6a45")); lawn.strip(c - d * hl, c + d * hl, 0.9, Color("8a6a45"), 0.45)
 			for q in [[-1, -1], [1, -1], [-1, 1], [1, 1]]:   # (6 wide, its picture 12 m long: the ruts run along it)
 				var pp: Vector2 = c + n * 3.0 * q[0] + d * hl * q[1]; rv.push_back(Vector3(pp.x, 0.015, pp.y)); ruv.push_back(Vector2((q[0] + 1) / 2.0, (q[1] + 1) / 2.0 * len / 12.0)); rn.push_back(Vector3.UP)
 			if (rv[o + 2] - rv[o]).cross(rv[o + 1] - rv[o]).y > 0.0: ri.append_array([o, o + 1, o + 2, o + 1, o + 3, o + 2])   # (facing up: Godot winds front faces clockwise)
@@ -165,6 +170,7 @@ func build(w: World, G: Node3D, S: Dictionary, R: World.Rng) -> void:
 	# the waterhole where hippos wallow
 	var wm := MeshInstance3D.new(); wm.name = "Water"; var wc := CylinderMesh.new(); wc.top_radius = WATER.r; wc.bottom_radius = WATER.r; wc.height = 0.02; wm.mesh = wc; wm.material_override = Gfx.std(World.lin("4a6457"), 0.12, 0.15); wm.position = Vector3(WATER.x, 0.05, WATER.z); G.add_child(wm); MoonShadow.no_receive(wm)
 	var mud := MeshInstance3D.new(); var mc := CylinderMesh.new(); mc.top_radius = WATER.r + 7; mc.bottom_radius = WATER.r + 7; mc.height = 0.02; mud.mesh = mc; mud.material_override = Gfx.std(World.lin("6a4a30"), 0.9); mud.position = Vector3(WATER.x, 0.02, WATER.z); G.add_child(mud)
+	lawn.disc(WATER.x, WATER.z, WATER.r + 9.0, Color("7f7b42"), 1.35); lawn.disc(WATER.x, WATER.z, WATER.r + 6.6, Color("6a4a30"))   # (higher where it is wet)
 	# perimeter fence of the safari park
 	var E := 178.0
 	for q in [[0.0, -E - 0.5, 2 * E + 2, 1.0], [0.0, E + 0.5, 2 * E + 2, 1.0], [-E - 0.5, 0.0, 1.0, 2 * E + 2], [E + 0.5, 0.0, 1.0, 2 * E + 2]]:
@@ -177,7 +183,7 @@ func build(w: World, G: Node3D, S: Dictionary, R: World.Rng) -> void:
 	var wire := []
 	for y: float in [0.7, 1.4]: wire.append_array([[2 * E, 0.03, 0.03, 0, y, -E], [2 * E, 0.03, 0.03, 0, y, E], [0.03, 0.03, 2 * E, -E, y, 0], [0.03, 0.03, 2 * E, E, y, 0]])
 	var wire_mi := MeshInstance3D.new(); wire_mi.name = "Wire"; wire_mi.mesh = Gfx.merge_boxes(wire); wire_mi.material_override = Gfx.unlit(World.lin("3a3a36")); G.add_child(wire_mi); MoonShadow.no_receive(wire_mi)
-	_build_tower(G, 0.0, 0.0)
+	_build_tower(G, 0.0, 0.0); lawn.rect(-3.3, -3.3, 3.3, 3.3, Color("7d5b3a")); lawn.rect(-0.8, 3.0, 0.8, 6.8, Color("7d5b3a"))
 	var wood := Gfx.std(World.lin("7a5a3a"), 0.9)   # the park's sign, by where you start
 	var sg := Node3D.new(); sg.position = Vector3(-9, 0, 13); sg.rotation.y = 0.35; G.add_child(sg)
 	var board := MeshInstance3D.new(); board.name = "Sign"; board.mesh = Gfx.box(Vector3(3.2, 1.6, 0.1)); board.material_override = wood; board.position.y = 2.2; sg.add_child(board); MoonShadow.caster(board); MoonShadow.no_receive(board)
@@ -204,7 +210,7 @@ func build(w: World, G: Node3D, S: Dictionary, R: World.Rng) -> void:
 		c += 1; var n := 2 + int(floor(R.next() * 3))
 		for k in n:
 			var x := cx + R.rng(-4, 4); var z := cz + R.rng(-4, 4); var s := R.rng(1.2, 3.4); var sy := s * R.rng(0.6, 1)
-			rocks.push_back([x, z, s, sy]); Phys.add_collider(x - s * 0.78, 0, z - s * 0.78, x + s * 0.78, sy * 0.95, z + s * 0.78, "concrete")
+			rocks.push_back([x, z, s, sy]); lawn.disc(x, z, s * 0.85, Color("8f8374")); Phys.add_collider(x - s * 0.78, 0, z - s * 0.78, x + s * 0.78, sy * 0.95, z + s * 0.78, "concrete")
 	var rk_x := []
 	for q in rocks:
 		var a := R.next(); var b := R.next() * TAU; var cc := R.next()
@@ -214,7 +220,7 @@ func build(w: World, G: Node3D, S: Dictionary, R: World.Rng) -> void:
 	while mounds.size() < 34 and tries < 800:
 		tries += 1; var x := R.rng(-170, 170); var z := R.rng(-170, 170)
 		if Vector2(x, z - 10).length() < 14 or near_road.call(x, z, 4.0) or Vector2(x - WATER.x, z - WATER.z).length() < WATER.r + 6 or not free.call(x, z, 2.0): continue
-		var h := R.rng(1.8, 3.2); mounds.push_back([x, z, h]); Phys.add_collider(x - 0.7, 0, z - 0.7, x + 0.7, h, z + 0.7, "concrete")
+		var h := R.rng(1.8, 3.2); mounds.push_back([x, z, h]); lawn.disc(x, z, 0.85, Color("9a5a3a")); Phys.add_collider(x - 0.7, 0, z - 0.7, x + 0.7, h, z + 0.7, "concrete")
 	var md_x := []
 	for q in mounds: var ry := R.next() * TAU; md_x.push_back(Transform3D(Basis(Vector3.UP, ry).scaled_local(Vector3(0.95, q[2], 0.95)), Vector3(q[0], 0, q[1])))
 	var mim := MeshInstance3D.new(); mim.mesh = Gfx.bake_flat(Gfx.cone_tris(7, 1.0, 1.0, 0.0), md_x); mim.material_override = Gfx.std(World.lin("9a5a3a"), 0.95); G.add_child(mim); MoonShadow.caster(mim)

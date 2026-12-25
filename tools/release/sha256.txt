@@ -1,2 +1,2 @@
-# 1.105.0
-20686943ce59f6779a250a7cedf1610478fbf792fde43dc1fcfdb8f79958e010  build/windows/Yarr07-Setup.exe
+# 1.106.0
+6ea8cc754e1643dc33d4c049349bdff417c67a0dc0936091c513ee0e8392d30b  build/windows/Yarr07-Setup.exe
