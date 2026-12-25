@@ -9,7 +9,7 @@
 ```yaml
 version: 1.107.0                 # godot/export_presets.cfg (version/name, file_version, product_version "1.107.0.0", 안드로이드의 version/code 1107000 은 build_android.sh 가 셈), godot/project.godot (config/version); 이 파일을 쓴 때는 1.92.0
 bump: {feature: minor, fix: patch}
-head: "main == demon-maps (2d67364 다음의 이 파일 커밋)"
+head: "main == demon-maps (8b185d1 다음의 이 파일 커밋)"
 session_from:
   letter: B
   id: session_01Kp9ZNhnbGpidhnYuQazbVY
@@ -29,7 +29,7 @@ live:
     title: "Yarr 07 Godot"
     slug: 91540e1a-2863-4929-bd3d-66d61eaccad8
     read: public                 # 올릴 때 shared_live=public, artifact_title="Yarr 07 Godot"
-    version_at_handoff: 1798182289-564a   # 1.106.0 (1.105.0 은 1798160660-66db, 1.104.1 은 1798126245-9fb6, 1.104.0 은 1798124986-b1c4, 1.103.0 은 1798111407-2da3, 1.102.0 은 1798092828-453d, 1.101.0 은 1798052607-3446, 1.100.1 은 1798047500-aeac, 1.100.0 은 1798045340-f358, 1.99.1 은 1798040496-2190, 1.99.0 은 1798027994-c0e8, 1.98.0 은 1798013473-fed2, 1.97.0 은 1797991535-0e0b, 1.96.0 은 1797966784-d6d2, 1.95.1 은 1797960636-e68d, 1.95.0 은 1797958895-a323, 1.94.0 은 1797942702-9f19, 1.93.0 은 1797937718-b18f, B 가 넘길 때는 1797913328-8f05, 1.92.0); 올리기 전 list_files 로 지금 판 확인
+    version_at_handoff: 1798194550-c8a4   # 1.107.0 (1.106.0 은 1798182289-564a, 1.105.0 은 1798160660-66db, 1.104.1 은 1798126245-9fb6, 1.104.0 은 1798124986-b1c4, 1.103.0 은 1798111407-2da3, 1.102.0 은 1798092828-453d, 1.101.0 은 1798052607-3446, 1.100.1 은 1798047500-aeac, 1.100.0 은 1798045340-f358, 1.99.1 은 1798040496-2190, 1.99.0 은 1798027994-c0e8, 1.98.0 은 1798013473-fed2, 1.97.0 은 1797991535-0e0b, 1.96.0 은 1797966784-d6d2, 1.95.1 은 1797960636-e68d, 1.95.0 은 1797958895-a323, 1.94.0 은 1797942702-9f19, 1.93.0 은 1797937718-b18f, B 가 넘길 때는 1797913328-8f05, 1.92.0); 올리기 전 list_files 로 지금 판 확인
     url: https://claude.ai/artifact/JwrYiMwk3xpzqHehckcnXq
   apk: https://github.com/wonbin641/legendary-octo-waffle/releases/latest/download/Yarr07.apk   # 1.107.0 부터 다시, 테스트용 (주인의 말 C-26; 서비스는 PC 만). 저장소의 download/Yarr07.apk 는 1.81.0 그대로 두고 지우지 않음
 ```
