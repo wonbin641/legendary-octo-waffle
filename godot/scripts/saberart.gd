@@ -402,14 +402,14 @@ class Rig:
 	## off, every third far off; not while he is well behind you)
 	func sync(dt: float, cam: Transform3D) -> void:
 		tick += 1; acc += dt; clock += dt; var to: Vector3 = (e.pos as Vector3) - cam.origin; var you: Player = (e.g.get_parent() as Enemies).player
-		far = Vector2(you.pos.x - e.pos.x, you.pos.z - e.pos.z).length()   # (as the fight measures it: e.dist is looked at only now and then, too seldom to see you come)
+		var seen: Vector3 = e.eyes(you.pos + Vector3(0.0, Player.EYE, 0.0)); far = Vector2(seen.x - e.pos.x, seen.z - e.pos.z).length()   # (as the fight measures it: e.dist is looked at only now and then, too seldom to see you come; to where he takes you to be, Foe.gaze, (다음 버전))
 		nearer = ElderArt.lens_k(e.g)
 		if nearer < 1.0 and to.dot(-cam.basis.z) < 0.9 * to.length(): nearer = 1.0   # (only whom the scope is on)
 		shade(); _mesh()
 		if (tick + shift) % maxi(band(), 1) != 0: return   # (shift: not everyone further off in the same frame, 1.105.0)
 		if to.dot(-cam.basis.z) < -4.0 and not fresh: return   # (behind you: he waits)
 		var real := acc; acc = 0.0; var st := minf(real, 0.1); fresh = false
-		_feet(st, real); _cuts(st); _springs(st); _pose(st, you.pos + Vector3(0.0, Player.EYE, 0.0), true); _skin(st)
+		_feet(st, real); _cuts(st); _springs(st); _pose(st, seen, true); _skin(st)
 
 	func _mesh() -> void:
 		var lw := want_lod()

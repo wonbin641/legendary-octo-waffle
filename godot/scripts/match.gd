@@ -322,6 +322,11 @@ func alive(t) -> bool:
 	if t is Player: return player_in()
 	return t.alive and not bool(t.k.get("gone", false))
 
+## ...and one of theirs still after him: you unseen (바람걸음, (다음 버전)) only just as you vanish, or as a shot of yours strikes
+func after(t) -> bool: return alive(t) and not (t is Player and en.unseen() and not en.wind.fresh())
+## where he takes him to be: you unseen, where they last knew of you
+func taken(t) -> Vector3: return en.wind.known if t is Player and en.unseen() else feet(t)
+
 func feet(t) -> Vector3: return player.pos if t is Player else t.pos
 func eye_of(t) -> Vector3: return player.pos + Vector3(0, Player.EYE, 0) if t is Player else t.pos + Vector3(0, t.eye_h * t.scale, 0)
 func vel_of(t) -> Vector3: return player.vel if t is Player else t.vel
@@ -331,7 +336,7 @@ func _target(u: Enemies.Foe):
 	var team: String = u.k.team; var eye := u.pos + Vector3(0, u.eye_h * u.scale, 0); var sight: float = u.k.sight
 	var cands: Array = []
 	if team == "them":
-		if player_in(): cands.push_back([u.pos.distance_to(player.pos) - (10.0 if carrying(player) else 0.0), player])
+		if after(player): cands.push_back([u.pos.distance_to(taken(player)) - (10.0 if carrying(player) else 0.0), player])
 		for a in allies:
 			if a.alive and not bool(a.k.get("gone", false)): cands.push_back([u.pos.distance_to(a.pos) - (10.0 if a.k.carrying != null else 0.0), a])
 	else:
@@ -340,7 +345,9 @@ func _target(u: Enemies.Foe):
 	cands = cands.filter(func(c): return float(c[0]) < sight)
 	cands.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
 	for i in mini(3, cands.size()):
-		if Phys.line_of_sight(eye, eye_of(cands[i][1])) and not Throws.smoked(eye, eye_of(cands[i][1])): return cands[i][1]   # (not through a chalk cloud: Throws, 1.61.0)
+		var at: Vector3 = eye_of(cands[i][1])
+		if cands[i][1] is Player: at += taken(player) - player.pos
+		if Phys.line_of_sight(eye, at) and not Throws.smoked(eye, at): return cands[i][1]   # (not through a chalk cloud: Throws, 1.61.0)
 	return null
 
 ## the player counts as carrying when the mode gives him something to carry
@@ -386,6 +393,8 @@ func _move(u: Enemies.Foe, vx: float, vz: float, dt: float) -> bool:
 func unit(u: Enemies.Foe, dt: float) -> void:
 	var k := u.k
 	if bool(k.get("gone", false)): return
+	if proj != null: proj.by = u
+	if spirit(u) > 1.0: u.vel = Vector3.ZERO   # (whatever would shove him does not)
 	if k.has("bot"): _bot_unit(u, dt); return
 	var held := mode.hold(u)
 	k.think_t = float(k.think_t) - dt
@@ -394,7 +403,7 @@ func unit(u: Enemies.Foe, dt: float) -> void:
 		k.tgt = null if held else _target(u)
 		_set_goal(u, mode.goal(u))
 	var tg = k.tgt
-	if tg != null and not alive(tg): tg = null; k.tgt = null
+	if tg != null and not after(tg): tg = null; k.tgt = null
 	var shoot: bool = tg != null and not held and k.carrying == null
 	var want := Vector2.ZERO if held else _steer(u)
 	if float(k.dodge) > 0.0: k.dodge = float(k.dodge) - dt; want = k.dodge_dir
@@ -402,7 +411,7 @@ func unit(u: Enemies.Foe, dt: float) -> void:
 	if shoot and not bool(k.hurry):   # in a fight: slower, sidestepping
 		u.strafe_t -= dt
 		if u.strafe_t <= 0.0: u.strafe *= -1.0; u.strafe_t = randf_range(0.9, 2.2)
-		var to := Vector2(feet(tg).x - u.pos.x, feet(tg).z - u.pos.z).normalized()
+		var tq := taken(tg); var to := Vector2(tq.x - u.pos.x, tq.z - u.pos.z).normalized()
 		want = (want * 0.6 + Vector2(-to.y, to.x) * u.strafe * 0.5); sp *= 0.5
 	var slip: Vector2 = k.get("slip", Vector2.ZERO)
 	var mv := want * sp + slip
@@ -417,12 +426,12 @@ func unit(u: Enemies.Foe, dt: float) -> void:
 		k.stuck_t = 0.0; k.sx = u.pos.x; k.sz = u.pos.z
 	if blocked and float(k.dodge) <= 0.0 and want.length() > 0.1: u.strafe *= -1.0
 	# facing: the enemy it fights, else the way it walks, else where the mode wants it to look
-	if shoot: var tp := feet(tg); en._turn_toward(u, atan2(tp.x - u.pos.x, tp.z - u.pos.z), 7.0, dt)
+	if shoot: var tp := taken(tg); en._turn_toward(u, atan2(tp.x - u.pos.x, tp.z - u.pos.z), 7.0, dt)
 	elif mv.length() > 0.3: en._turn_toward(u, atan2(mv.x, mv.y), 7.0, dt)
 	elif k.has("look"): var lk: Vector3 = k.look; en._turn_toward(u, atan2(lk.x - u.pos.x, lk.z - u.pos.z), 3.0, dt)
 	if shoot:
 		u.react -= dt
-		var d := u.pos.distance_to(feet(tg))
+		var d := u.pos.distance_to(taken(tg))
 		if u.react <= 0.0 and d < float(GUNS[k.gun][10]): _burst(u, tg, dt)
 	else:
 		u.react = maxf(u.react, 0.35); u.burst = 0
@@ -436,11 +445,15 @@ func unit(u: Enemies.Foe, dt: float) -> void:
 
 func _burst(u: Enemies.Foe, t, dt: float) -> void:
 	var G: Array = GUNS[u.k.gun]
+	if u.type != "rc": dt *= spirit(u)   # (a robot's whole turn is quicker already: _bot_unit)
 	u.fire_t -= dt * share(u)
 	if u.burst > 0:
 		u.burst_t -= dt
 		if u.burst_t <= 0.0: u.burst -= 1; u.burst_t = G[2]; _shot(u, t, G)
 	elif u.fire_t <= 0.0: u.burst = randi_range(G[0], G[1]); u.burst_t = 0.0; u.fire_t = randf_range(G[3], G[4])
+
+## how much faster ours attack while your cry of war lasts ((다음 버전), WarCry): then nothing shoves them or makes them flinch either
+func spirit(u: Enemies.Foe) -> float: return en.cry.rate_of(u) if en.cry != null else 1.0
 
 ## how much faster a toy shoots: a wind-up robot of its own side close by shares its battery (ToyFoes.SHARE_R, SHARE_MUL;
 ## looked up twice a second). A robot itself shoots as it does
@@ -454,10 +467,10 @@ func share(u: Enemies.Foe) -> float:
 
 ## where a toy aims at whom it fights (the middle of a toy, your chest)
 func aim_at(t) -> Vector3:
-	var tp := feet(t); return Vector3(tp.x, tp.y + (1.25 if t is Player else 1.0 * t.scale), tp.z)
+	var tp := taken(t); return Vector3(tp.x, tp.y + (1.25 if t is Player else 1.0 * t.scale), tp.z)
 
 func _shot(u: Enemies.Foe, t, G: Array) -> void:
-	var mz := en.muzzle_of(u); var tp := feet(t); var d := mz.distance_to(tp); var lead: Vector3 = vel_of(t) * d / (float(G[5]) * 1.3)
+	var mz := en.muzzle_of(u); var tp := taken(t); var d := mz.distance_to(tp); var lead: Vector3 = Vector3.ZERO if t is Player and en.unseen() else vel_of(t) * d / (float(G[5]) * 1.3)
 	var aim := aim_at(t) + Vector3(lead.x, 0.0, lead.z)
 	for i in int(G[9]): proj.bullet(mz, aim, G[5], float(G[6]) * u.dmg_mul, float(G[7]) + d * float(G[8]), u.k.team, str(u.k.gun))
 	Snd.play(G[11], 1.0, mz); u.k.reveal = 1.5; mode.on_shot(u)
@@ -484,7 +497,7 @@ func _bot_unit(u: Enemies.Foe, dt: float) -> void:
 		k.tgt = null if held else _target(u)
 		_set_goal(u, mode.goal(u))
 	var tg = k.tgt
-	if tg != null and not alive(tg): tg = null; k.tgt = null
+	if tg != null and not after(tg): tg = null; k.tgt = null
 	var slip: Vector2 = k.get("slip", Vector2.ZERO)
 	var before := u.pos
 	if held:
@@ -492,7 +505,7 @@ func _bot_unit(u: Enemies.Foe, dt: float) -> void:
 		en._ground_move(u, slip.x, slip.y, dt); k.moved = before.distance_to(u.pos) / maxf(dt, 0.0001)
 		toys.team_act(u, dt, null, null, true); return
 	var pace := clampf(u.speed / float(u.T.speed), 0.0, 1.2)
-	var want_yaw := u.yaw; var top := 0.0; var tp := feet(tg) if tg != null else u.pos
+	var want_yaw := u.yaw; var top := 0.0; var tp := taken(tg) if tg != null else u.pos
 	if tg != null and absf(tp.y - u.pos.y) < 1.2 and Vector2(tp.x - u.pos.x, tp.z - u.pos.z).length() < RAM_R and Phys.line_of_sight(u.pos + Vector3(0, 0.6, 0), tp + Vector3(0, 0.6, 0)) and not Throws.smoked(u.pos + Vector3(0, 0.6, 0), tp + Vector3(0, 0.6, 0)):
 		# at him: straight on, flat out once it points his way
 		want_yaw = atan2(tp.x - u.pos.x, tp.z - u.pos.z); var err := absf(wrapf(want_yaw - u.yaw, -PI, PI))
@@ -513,7 +526,7 @@ func _bot_unit(u: Enemies.Foe, dt: float) -> void:
 	k.moved = before.distance_to(u.pos) / maxf(dt, 0.0001)
 	_ram(u, tg)
 	var spare = mode.spare_target(u) if tg == null else null   # nothing to fight: the mode's things to shoot (a fortress, a trap)
-	toys.team_act(u, dt, tg, spare)
+	toys.team_act(u, dt * spirit(u), tg, spare)
 
 ## a robot at speed meets whom it drives at: a blow, the harder the faster it goes (as the sweep's at you), and a shove; then it
 ## backs off, facing him, and comes again
@@ -592,7 +605,7 @@ func bullet_hit(u: Enemies.Foe, p: Vector3, dmg: float, vel: Vector3, src: Vecto
 
 func hurt_ally(a: Enemies.Foe, dmg: float, from: Vector3, at = null, weak := false) -> void:
 	if not a.alive or bool(a.k.get("gone", false)): return
-	a.hp -= dmg; a.flinch = 1.0
+	a.hp -= dmg; a.flinch = 1.0 if spirit(a) <= 1.0 else 0.0
 	if fx: fx.sparks(a.pos + Vector3(0, 1.1, 0), 3, [0.6, 0.75, 1.0], 2.5)
 	var away := Vector3(a.pos.x - from.x, 0.0, a.pos.z - from.z)
 	toys.brk.struck(a, at if at != null else a.pos + Vector3(0, 1.1, 0), away.normalized() if away.length() > 0.01 else Vector3(0, 0, 1), weak, dmg)   # (what the hit leaves on him)
@@ -666,6 +679,7 @@ func update(dt: float) -> void:
 			a.lod = 0.4; a.dist = Vector2(player.pos.x - a.pos.x, player.pos.z - a.pos.z).length(); toys.lod(a, en.phone, en.esh)
 		unit(a, dt); place(a)
 		if a.alive and not bool(a.k.get("gone", false)) and en.animals.m == null: en._keep_out(a)
+	if proj != null: proj.by = null
 	while not _bursts.is_empty(): toys.rc_burst(_bursts.pop_front())   # (ours that fell this turn: out here, not in the middle of the enemies' own turn)
 	_part_allies()
 	mode.update(dt)

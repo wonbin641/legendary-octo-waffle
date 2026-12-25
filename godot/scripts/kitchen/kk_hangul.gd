@@ -218,7 +218,8 @@ static func _happen(t: ToyFoes, dt: float) -> void:
 				word.next = float(word.next) + float(JET.gap); var d2: Vector3 = word.dir
 				if KitchenShots.jet(t, c + fwd * 0.5, d2, JET.far, JET.half) and KitchenFoes.hit_you(from, JET.dmg, c):
 					KitchenFoes.note("jet hit")
-					if not p.held and p.invuln <= 0.0: p.vel += Vector3(d2.x, 0.0, d2.z).normalized() * float(JET.push)
+					p = t.player   # (you yourself, seen or not: WindWalk)
+					if not p.held and p.invuln <= 0.0 and not p.firm: p.vel += Vector3(d2.x, 0.0, d2.z).normalized() * float(JET.push)
 					KitchenHaze.wet(t)
 			if int(word.n) == 0: word.n = 1; LivingFx.sfx("toy_k_jet", 1.0, c)
 			if tt > float(JET.t): _disband(0.0)
@@ -265,12 +266,12 @@ static func _ring_node() -> MeshInstance3D:
 static func extras() -> void: _ring_node().queue_free()
 static func _rings(t: ToyFoes, dt: float) -> void:
 	for i in range(waves.size() - 1, -1, -1):
-		var w: Dictionary = waves[i]; var r0 := float(w.r); var r := r0 + float(SLAM.speed) * dt; w.r = r; var at: Vector3 = w.p; var p := t.player
+		var w: Dictionary = waves[i]; var r0 := float(w.r); var r := r0 + float(SLAM.speed) * dt; w.r = r; var at: Vector3 = w.p; var p := t.en.body()
 		(w.n as Node3D).transform = Transform3D(Basis.from_scale(Vector3(r, 1.0 + 3.0 * (1.0 - r / float(SLAM.r)), r)), at + Vector3(0.0, 0.1, 0.0))
 		for j in 3: var a := KitchenFoes.fx_rng.randf_range(0.0, TAU); KitchenHaze.puff(at + Vector3(cos(a) * r, 0.15, sin(a) * r), Vector3(cos(a) * 3.0, 1.2, sin(a) * 3.0), 0.5, 0.3, 1.1, Color(0.86, 0.8, 0.68, 0.3))
 		var d := Vector2(p.pos.x - at.x, p.pos.z - at.z).length()
 		if not bool(w.hit) and d >= r0 - Player.R and d <= r + Player.R and p.pos.y - at.y < 0.45 and p.pos.y > at.y - 0.6:
-			w.hit = true
+			w.hit = true; t.en.here()
 			if KitchenFoes.hit_you(w.from, SLAM.dmg, at, 4.0): KitchenFoes.note("slam hit")
 		if r > float(SLAM.r): (w.n as Node).queue_free(); waves.remove_at(i)
 

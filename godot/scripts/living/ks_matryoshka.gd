@@ -744,7 +744,7 @@ static func _sleep(t: ToyFoes, e: Enemies.Foe) -> void:
 	var p := t.player; var why := ""
 	if LivingFoes.kills >= int(WAKE.kills): why = "kills"
 	elif int(k.hits) >= int(WAKE.hits): why = "hits"
-	elif p != null and _flat(p.pos, e.pos) < float(WAKE.near) and absf(p.pos.y - e.pos.y) < 8.0: why = "near"
+	elif p != null and not t.en.unseen() and _flat(p.pos, e.pos) < float(WAKE.near) and absf(p.pos.y - e.pos.y) < 8.0: why = "near"
 	elif t.world != null and t.world.toy is ToyLiving and float(t.world.toy.play_t) >= ToyLiving.SEVEN_AT: why = "seven"
 	if why != "": wake_up(e, why)
 
@@ -935,9 +935,9 @@ static func _roll(t: ToyFoes, e: Enemies.Foe, dt: float) -> void:
 	e.pos = np
 	var moved := _flat(p0, np); k.psi = float(k.psi) + moved / (0.345 * e.H)
 	if not bool(k.rhit):   # (rolled over: thrown)
-		var lo := LivingFoes.local_of(e, t.player.pos)
-		if absf(lo.x) <= 0.5 * e.H + Player.R and absf(lo.z) <= 0.345 * e.H + Player.R and t.player.pos.y < e.pos.y + 0.69 * e.H:
-			k.rhit = true; LivingFoes.hit_you(e, float(ROLL.dmg), e.pos - dir, float(ROLL.kb))
+		var me := t.en.body().pos; var lo := LivingFoes.local_of(e, me)
+		if absf(lo.x) <= 0.5 * e.H + Player.R and absf(lo.z) <= 0.345 * e.H + Player.R and me.y < e.pos.y + 0.69 * e.H:
+			k.rhit = true; t.en.here(); LivingFoes.hit_you(e, float(ROLL.dmg), e.pos - dir, float(ROLL.kb))
 	var blocked := bool(res[1]) or moved < sp * dt * 0.25
 	if blocked:
 		LivingFx.sfx("toy_lv_hit_lacquer", 1.0, e.pos + Vector3(0.0, 1.5, 0.0), 0.7); LivingFoes.thud(e.pos, 0.4, 24.0)
@@ -1226,10 +1226,10 @@ static func _fakes_step(t: ToyFoes, e: Enemies.Foe, dt: float) -> void:
 			(ms[0] as MeshInstance3D).mesh = KeepsakeArt.mesh("mat_bot3", func(a: ArtKit) -> void: _bottom(a, 3), lod)
 			(ms[1] as MeshInstance3D).mesh = KeepsakeArt.mesh("mat_top3", func(a: ArtKit) -> void: _top(a, 3), lod)
 		if p == null: continue
-		var d := Vector2(p.pos.x - at.x, p.pos.z - at.z); var l := d.length(); var rr := 0.3 * H + Player.R
-		if l < rr and p.pos.y < at.y + H * 0.92 and p.pos.y + Player.HEIGHT > at.y:
+		var me := t.en.body(); var d := Vector2(me.pos.x - at.x, me.pos.z - at.z); var l := d.length(); var rr := 0.3 * H + Player.R
+		if l < rr and me.pos.y < at.y + H * 0.92 and me.pos.y + Player.HEIGHT > at.y:
 			var push := d / l * (rr - l) if l > 0.01 else Vector2(rr, 0.0)
-			p.pos = Phys.move_xz(p.pos, push.x, push.y, Player.R, Player.HEIGHT, 0.45)[0]
+			me.pos = Phys.move_xz(me.pos, push.x, push.y, Player.R, Player.HEIGHT, 0.45)[0]
 
 ## a doll standing on its foot H tall, leaning phi to its right (rocking on its foot's edge)
 static func _stand(H: float, phi: float) -> Transform3D:
@@ -1443,14 +1443,14 @@ static func _top_landed(t: ToyFoes, h: Dictionary) -> void:
 	LivingFx.sfx("toy_mat_clunk", 0.9, at + Vector3(0.0, 1.0, 0.0), 0.75)
 	LivingFx.sfx_near("toy_lv_hit_lacquer", at + Vector3(0.0, 1.0, 0.0), 0.7, 0.05, 0.8)
 	LivingFoes.thud(at, 0.3, 22.0); _dust_ring(at, 0.3 * H, 14, 3.0)
-	var p := t.player
+	var p := t.en.body()
 	if p != null and _flat(at, p.pos) < float(h.r) + Player.R and p.pos.y < at.y + float(h.h) and _me != null:
-		LivingFoes.hit_you(_me, 20.0, at, 6.0)
+		t.en.here(); LivingFoes.hit_you(_me, 20.0, at, 6.0)
 
 ## a half's boxes (three crossed for each round tier: the floor plan's boxes are square to the room), once neither you nor a
 ## toy stands where they go
 static func _box_try(t: ToyFoes, h: Dictionary) -> void:
-	var at: Vector3 = h.at; var r := float(h.r) * 1.07; var p := t.player
+	var at: Vector3 = h.at; var r := float(h.r) * 1.07; var p := t.en.body()
 	if p != null and _flat(at, p.pos) < r + Player.R + 0.05: return
 	for o: Enemies.Foe in t.en.list:
 		if o.alive and _flat(at, o.pos) < r + o.R: return
@@ -1520,7 +1520,7 @@ static func _shock(at: Vector3, r: float, e: Enemies.Foe) -> void:
 	n.visible = true
 	_shocks.push_back({"n": n, "at": at, "y0": at.y, "r": 0.2, "rmax": r, "hit": false, "e": e})
 static func _shocks_step(t: ToyFoes, dt: float) -> void:
-	var p := t.player
+	var p := t.en.body()   # (seen or not: WindWalk)
 	for i in range(_shocks.size() - 1, -1, -1):
 		var s: Dictionary = _shocks[i]; var n: MeshInstance3D = s.n
 		s.r = float(s.r) + float(SLAM.speed) * dt; var r := float(s.r); var rmax := float(s.rmax)
@@ -1534,7 +1534,7 @@ static func _shocks_step(t: ToyFoes, dt: float) -> void:
 		if not bool(s.hit) and p != null and p.hp > 0.0:
 			var d := _flat(at, p.pos)
 			if absf(d - r) < float(SLAM.band) * 0.5 + Player.R and absf(p.pos.y - float(s.y0)) < 0.6:
-				s.hit = true; var e: Enemies.Foe = s.e
+				s.hit = true; t.en.here(); var e: Enemies.Foe = s.e
 				if e != null: LivingFoes.hit_you(e, float(SLAM.dmg), at, float(SLAM.kb))
 
 # ---------------- the cat ----------------

@@ -173,7 +173,7 @@ static func _bang(t: ToyFoes, c: Dictionary) -> void:
 	LivingFx.sfx("toy_k_dustboom", 1.0, at); LivingFoes.thud(at, 0.7, 20.0); KitchenFoes.note("dust bang")
 	var was := t.en.cause; t.en.cause = "dust"; t.en.splash(at, BOOM.r, BOOM.dmg); t.en.cause = was
 	var p := t.player
-	if p != null and p.hp > 0.0 and (p.pos + Vector3(0, 1, 0)).distance_to(at) < float(c.r) + 1.0 and not p.slip(at): p.hurt(BOOM.you, at, "body", true); p.launch((p.pos - at) * Vector3(1, 0, 1) * 1.2 + Vector3(0, 4.0, 0))
+	if p != null and p.hp > 0.0 and (p.pos + Vector3(0, 1, 0)).distance_to(at) < float(c.r) + 1.0 and not p.slip(at): p.hurt(BOOM.you, at, "body", true); if not p.firm: p.launch((p.pos - at) * Vector3(1, 0, 1) * 1.2 + Vector3(0, 4.0, 0))
 	for o: Dictionary in clouds:
 		if o != c and float(o.lit) < 0.0 and (o.p as Vector3).distance_to(at) < float(o.r) + float(c.r): o.lit = 0.14
 

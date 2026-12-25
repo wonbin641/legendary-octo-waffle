@@ -1176,7 +1176,7 @@ class Rig:
 		var to: Vector3 = (e.pos as Vector3) - cam.origin
 		if to.dot(-cam.basis.z) < -3.0 and to.length_squared() > 16.0: return   # (behind you: it waits, its time kept)
 		var st := minf(acc, 0.12); acc = 0.0
-		_springs(st); _pose(st, cam.origin); _skin(); _wounds_age(st); _pool(st)
+		_springs(st); _pose(st, e.eyes(cam.origin)); _skin(); _wounds_age(st); _pool(st)   # (eyes: at you, or where it takes you to be: Foe.gaze, (다음 버전))
 		if popped > 0.0: _bleed(st)
 
 	func _springs(dt: float) -> void:

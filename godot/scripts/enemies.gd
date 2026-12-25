@@ -50,6 +50,9 @@ class Foe:
 	var fire_t := 1.0; var burst := 0; var burst_t := 0.0; var strafe := 1.0; var strafe_t := 1.0
 	var at_pal := false   # this burst goes at 응애 at your side, not at you (MitePal.lure, 1.77.0)
 	var at_tower := false; var tower_t := 0.0   # it goes for your giant turret, not for you; till it thinks again (HeroTower.lure, 1.102.0)
+	var gone_at := Vector3.ZERO; var gone_t := 0.0   # it cannot see you (바람걸음): where it takes you to be, how long it keeps at that (WindWalk.lose, (다음 버전))
+	var gaze := Vector3.INF   # ...and where its eyes go meanwhile (WindWalk.looks); INF: to you
+	func eyes(you: Vector3) -> Vector3: return gaze if gaze.is_finite() else you   # (what its head turns to, and its gun: the sculpted ones' sync)
 	var walk := 0.0; var flinch := 0.0; var idle_t := 0.0; var idle_yaw := 0.0; var has_idle_yaw := false
 	var dead_t := 0.0; var fall_dir := -1.0; var vanish := false; var sid := -1
 	var beheaded := false; var stand := 0.0   # a zombie killed by a shot to the head: its head has burst, and how long the body stands before it drops (1.102.0)
@@ -113,8 +116,22 @@ var proj: Proj
 var pal: MitePal = null   # 응애 at your side, spared in 4-3 (1.77.0, the owner's): made by Game.begin, gone with the fight (clear)
 var tower: RuneTower.Body = null   # the giant turret of your side, while one stands (1.102.0): what of the enemies' strikes it
 var turret: HeroTower = null   # the 주인공's own, stages 1 to 5 (1.102.0, Law.REWARD.dwarf): made by Game.begin, gone with the fight (clear)
+var wind: WindWalk = null   # the elf's walk, unseen, and the orc's cry, likewise the 주인공's own ((다음 버전), Law.REWARD): made and gone as that, never more than one people's
+var cry: WarCry = null
+var wings: Wings = null   # (the demon's: five metres a jump, ten with the second, and slowly down)
+var whisper: Whisper = null   # (...and what is shot at you goes back)
 var horde: Horde = null    # stage 2-1's two hundred at the wall (1.102.0): made by Rampart.populate, gone with the fight (clear)
 var colossus: Colossus = null   # stage 2-2's giant (1.102.0): made by spawn, gone with the fight (clear)
+## whether nobody of theirs can see you now (바람걸음): what looks for you, follows you or homes on you by sight then does not
+func unseen() -> bool: return wind != null and wind.on
+## whom the enemies' code takes for you: you, or for one foe's turn who stands in for you (HeroTower.lure, WindWalk.lose)
+func as_you(p: Player) -> void: player = p; animals.player = p; robots.player = p; toys.player = p
+## you as you really stand, for what meets a body and asks for no eyes; and what comes now has to do with you yourself, for the rest of its turn
+func body() -> Player: return wind.you if unseen() and player == wind.ghost else player
+func here() -> void:
+	if unseen(): wind.back()
+## where e takes you to stand, for one whose code looks for you by itself (2-2's giant, the dead round him: Colossus): where you are, or while you cannot be seen the place he tries now
+func sought(e: Foe) -> Vector3: return wind.sought(e) if unseen() else player.pos
 var struck: Foe = null    # the last one your own shots hurt (응애's 협동 fights him first: MitePal._pick, 1.85.0)
 var on_kill: Callable = Callable()   # (foe, weak)
 var say: Callable = Callable()       # a line for the feed
@@ -376,10 +393,42 @@ func noise(at: Vector3, r: float) -> void:
 		if d > r * (ZOMBIE_EAR if e.type == "zombie" else 1.0): continue
 		if e.animal: animals.hear(e, d)
 		else: alarm(e)
+	if unseen(): wind.heard(at)   # (a blast: a shot of yours makes no sound then, Guns)
+
+## ((다음 버전), the owner's, C-ㄷ-6: "자신의 반경 10M내에서 생명력 흡수함. 자신과 근접한 적에게는 100퍼센트. 10미터에서는 10퍼센트. … 상대가
+## 받은데미지(자신이 가한데미지 아님. 드론체력이 100이면 생명력흡수 100%일때 로켓런처 쏴도 최대한 체력100만 흡수함.)") 피의 갈증, what stage 6
+## finished as the orc leaves the 주인공 (Law.REWARD): of the health e has just lost to you (`took`: never more than it had) as much
+## comes to you as he stood near (Law.steal: how far apart your bodies are, _gap). What you do yourself: your guns, your blade, your
+## blasts and your fires, not what your turret or 응애 does. None in 2 and 2-1, where you have no health (2-2 has it), none in stage 6's battles
+var drained := 0.0          # (for the checks and the bots: how much of it there has been)
+var on_drain := Callable()  # (how much, from where): seen and heard (Main)
+func drain(e: Foe, took: float) -> void:
+	var you := body()
+	if took <= 0.0 or you.no_hp or you.realm or you.hp <= 0.0 or you.out or not Law.steals(): return
+	var got := minf(took * Law.steal(_gap(e, you)), you.max_hp - you.hp)
+	if got <= 0.0: return
+	you.hp += got; drained += got
+	if on_drain.is_valid(): on_drain.call(got, e.big.near(you.pos + Vector3(0.0, 1.0, 0.0))[1] if e.big != null else Vector3(e.pos.x, e.pos.y + (0.0 if e.fly else e.H * 0.6), e.pos.z))
+## from body to body (m), beside you or over or under you: 0 as they touch (what flies is where its middle is; 2-2's giant is all of his limbs)
+static func _gap(e: Foe, you: Player) -> float:
+	if e.big != null: return maxf(0.0, minf(float(e.big.near(you.pos + Vector3(0.0, 0.4, 0.0))[0]), float(e.big.near(you.pos + Vector3(0.0, Player.HEIGHT - 0.3, 0.0))[0])) - Player.R)
+	var low := e.pos.y - (e.H * 0.5 if e.fly else 0.0)
+	return Vector2(maxf(0.0, Vector2(e.pos.x - you.pos.x, e.pos.z - you.pos.z).length() - e.R - Player.R), maxf(0.0, maxf(low - you.pos.y - Player.HEIGHT, you.pos.y - low - e.H))).length()
+
+## so much of the giant's health gone by your hand: to you (피의 갈증), and into your turret's gauge
+func _yours(e: Foe, took: float) -> void:
+	if took <= 0.0: return
+	drain(e, took)
+	if turret != null: turret.dealt(took)
 
 func damage(e: Foe, dmg: float, _at: Vector3, dir: Vector3, weak: bool, quiet := false) -> bool:
 	if not e.alive: return false
-	if e.big != null: return e.big.hurt(dmg, _at, dir, weak, quiet)   # (stage 2-2's giant, 1.102.0)
+	if e.big != null:   # (stage 2-2's giant, 1.102.0; what he lost by it is yours as any other's, (다음 버전): a blast's is counted in _splash, with the heads it burst)
+		var all: float = maxf(0.0, e.hp); var fell: bool = e.big.hurt(dmg, _at, dir, weak, quiet)
+		if yours and not e.big._in_blast:
+			_yours(e, all - maxf(0.0, e.hp))
+			if unseen(): wind.felt(e)
+		return fell
 	if e.glassed and e.caged: Snd.play("metal", 1.0, _at); return false   # behind bulletproof glass nothing hurts it
 	if e.boss_guard:   # 응애: its own rules for what gets through (Mite.guard)
 		dmg = robots.guard(e, dmg)
@@ -392,14 +441,20 @@ func damage(e: Foe, dmg: float, _at: Vector3, dir: Vector3, weak: bool, quiet :=
 		if fx: fx.puff(_at, 6, 0.9 if e.zb == null else 0.32, 0.6); fx.sparks(_at, 10, [0.55, 0.85, 0.4] if e.zb == null else [0.85, 0.3, 0.12], 3.0)   # (1.84.0: a dark spray, red sparks)
 		if e.zb != null: e.zb.burst(_at, dir, fx)   # (and it bursts: blood, bits of it and its rags)
 		Snd.play("squelch", 1.0, e.pos); e.vanish = e.mob == null; kill(e, weak, dir); return true   # (one of the horde's stays, and they heap up: 1.102.0)
+	var had: float = e.hp
 	if e.toy and LivingFoes.owns(e.type):   # (1.90.0) the living room's toys: where it struck and when (LivingFoes.took: a cut string, a parry, a shell)
 		dmg = LivingFoes.took(self, e, dmg, _at, dir, weak, e.hit_part if e.hit_at == Engine.get_process_frames() else {}); e.hit_part = {}
 		if dmg < 0.0: return false   # (taken up whole, its own sound and sparks made: a sabre's parry, a string cut)
-		if not e.alive: return true
+		if not e.alive:
+			if yours: drain(e, had)   # (its last string cut: all the health it had)
+			return true
 	elif e.toy and KitchenFoes.owns(e.type):   # (1.101.0) the kitchen's toys: what struck it decides (KitchenFoes.took: a pan, a jelly bear's belly, fire, water)
 		dmg = KitchenFoes.took(self, e, dmg, _at, dir, weak, e.hit_part if e.hit_at == Engine.get_process_frames() else {}); e.hit_part = {}
 		if dmg < 0.0: return false
-		if not e.alive: return true
+		if not e.alive:
+			if yours: drain(e, had)
+			return true
+	if yours: drain(e, minf(dmg, e.hp))   # (what you take from them comes to you: 피의 갈증; a splash's and a fire's: _splash, _burns)
 	e.hp -= dmg
 	if quiet:   # bleeding: no flinch, no shove
 		if e.hp <= 0.0: kill(e, false, dir); return true
@@ -407,6 +462,7 @@ func damage(e: Foe, dmg: float, _at: Vector3, dir: Vector3, weak: bool, quiet :=
 	if yours:
 		HpBar.mark(e.bar, e.max_hp); struck = e
 		if turret != null: turret.dealt(minf(dmg, e.hp + dmg))   # (what you do to them fills your turret's gauge)
+		if unseen(): wind.felt(e)
 	e.flinch = 1.0
 	if e.robot: Snd.play("metal", 1.0, _at)   # (as the browser game's damage: a robot rings of metal when it is hit)
 	if not e.robot and not e.toy: e.flash_t = 0.08   # (a beast shows it only while you ride it, as there)
@@ -758,7 +814,10 @@ func splash(c: Vector3, radius: float, dmg: float, skip = null) -> void:
 func _splash(c: Vector3, radius: float, dmg: float, skip) -> void:
 	var mine := yours; yours = false; var best: Foe = null; var bk := -1.0   # (yours: the number shows over the one nearest the blast)
 	for e in list.duplicate():
-		if e.big != null: e.big.blast(c, radius, dmg, e == skip, mine); continue   # (how near his flesh it was, and each head in its reach: 1.102.0)
+		if e.big != null:   # (how near his flesh it was, and each head in its reach: 1.102.0)
+			var all: float = maxf(0.0, e.hp); e.big.blast(c, radius, dmg, e == skip, mine)
+			if mine: _yours(e, all - maxf(0.0, e.hp))
+			continue
 		if e == skip or e.ridden: continue   # (nor your own mount: your rocket 5 m ahead killed it, and paid you for it, 1.76.1, the bug notes' 3)
 		var d := Vector3(e.pos.x - c.x, e.pos.y + 1.0 - c.y, e.pos.z - c.z).length()
 		if d > radius + e.R: continue
@@ -766,7 +825,9 @@ func _splash(c: Vector3, radius: float, dmg: float, skip) -> void:
 		if not Phys.line_of_sight(c, mid): continue
 		var k := 1.0 - minf(1.0, d / (radius + e.R))
 		if mine and turret != null: turret.dealt(minf(dmg * (0.35 + 0.65 * k), e.hp))
+		var had: float = e.hp if e.alive and not e.downed else 0.0
 		damage(e, dmg * (0.35 + 0.65 * k), mid, Vector3((e.pos.x - c.x) / maxf(d, 0.001), 0, (e.pos.z - c.z) / maxf(d, 0.001)), false)
+		if mine: drain(e, had - maxf(0.0, e.hp))
 		if mine and e.alive and k > bk: best = e; bk = k
 	yours = mine
 	if horde != null: horde.blast(c, radius)   # (stage 2-1: and those near it are thrown off the heap, 1.102.0)
@@ -818,8 +879,9 @@ func first() -> Array:
 	if list.any(func(e: Foe) -> bool: return e.type == "sniper"): l.push_back([box, _laser_mat()])
 	if colossus != null or list.any(func(e: Foe) -> bool: return e.zb != null): var pm := ShaderMaterial.new(); pm.shader = ZombieArt.pool_shader(); l.push_back([ZombieArt.pool_mesh(), pm])   # (the blood under one that lies; 2-2's come off the giant later)
 	if robots != null: l.append_array(robots.first(list))
+	if list.any(func(e: Foe) -> bool: return Folk.KINDS.has(e.type)): l.append_array(folk.first())
 	if toys.world != null and toys.world.toy != null: l.append_array(toys.brk.first())
-	if turret != null: l.append_array(TurretArt.first("us"))   # (your own giant one, not up yet)
+	if turret != null: UltArt.plain = gfx <= 0; l.append_array(TurretArt.first("us") + UltArt.first(["dwarf"]))   # (your own giant one, not up yet)
 	var kinds := {}
 	for e: Foe in list:
 		if kinds.has(e.type): continue
@@ -838,7 +900,11 @@ func clear() -> void:
 	list.clear(); dying.clear(); flying.clear(); downs.clear()
 	if pal != null and is_instance_valid(pal): pal.queue_free()
 	if turret != null and is_instance_valid(turret): turret.leave(); turret.queue_free()
-	pal = null; tower = null; turret = null; horde = null
+	if wings != null and is_instance_valid(wings): wings.leave(); wings.queue_free()
+	if whisper != null and is_instance_valid(whisper): whisper.leave(); whisper.queue_free()
+	if wind != null and is_instance_valid(wind): wind.leave(); wind.queue_free()
+	if cry != null and is_instance_valid(cry): cry.leave(); cry.queue_free()
+	pal = null; tower = null; turret = null; wind = null; cry = null; wings = null; whisper = null; horde = null
 	if colossus != null: colossus.clear(); colossus = null
 	struck = null
 	if animals.player != null: animals.reset()
@@ -1125,7 +1191,9 @@ func _burns(dt: float) -> void:
 		if e.burn_tick <= 1e-4:   # (every half second, the last as the burn ends: six in all)
 			e.burn_tick += BURN_EVERY
 			var away := Vector3(e.pos.x - player.pos.x, 0.0, e.pos.z - player.pos.z)
+			var had: float = e.hp
 			damage(e, BURN_DMG, Vector3(e.pos.x, e.pos.y + e.H * 0.5, e.pos.z), away.normalized() if away.length_squared() > 1e-6 else Vector3(0, 0, 1), false, true)
+			drain(e, had - maxf(0.0, e.hp))
 
 ## a body put where the fight has it. One standing still is not put again to where it is: everything on it would be placed
 ## anew (stage 5's toys first; everyone since 1.105.0)
@@ -1136,13 +1204,16 @@ func _place(e: Foe, yaw: float) -> void:
 
 func update(dt: float, _time: float) -> void:
 	_burns(dt)
+	if whisper != null: whisper.sweep(dt)
+	var steady := [player.vel, player.grounded, player.launched, player.zero_g] if player.firm else []   # (전쟁의 포효: no shove of theirs moves you, below)
 	var eye_cam := cam.global_position if cam else Vector3(player.pos.x, player.pos.y + Player.EYE, player.pos.z)
 	var vis := sight_r()
 	var lab: bool = World.STAGE_STYLE.get(stage, {}).get("lab", false)
 	if _rage_mat != null: Gfx.tint(_rage_mat, World.lin(Color(0.3 + sin(_time * 9.0) * 0.14, 0.02, 0.01)))
-	var tw := turret if turret != null and turret.up() else null; var lured := false
+	var tw := turret if turret != null and turret.up() else null; var lured := false; var ww := wind if unseen() else null
 	for e in list:
 		if lured: turret.back(); lured = false   # (the one before went for your turret: you are yourself again to the rest, HeroTower.lure)
+		if ww != null: ww.back()   # (nor did he see you: WindWalk.lose)
 		if not e.alive: continue
 		if not e.animal and not e.robot and not e.toy:   # a hit's flash; the raging zombie boss's red
 			if e.flash_t > 0.0: e.flash_t -= dt; _glow(e, "flash")
@@ -1169,12 +1240,14 @@ func update(dt: float, _time: float) -> void:
 		if e.hold_t > 0.0: _held(e, dt); continue   # (a coin's burst: thrown back, or a boss held still, its mind off meanwhile, 1.80.0)
 		if e.herd != null and e.herd.wild: continue   # (one of the dead round the giant: Colossus._flock, 1.102.0)
 		if not e.awake: continue
+		if proj != null: proj.by = e   # (what is launched in his turn is his: Whisper)
 		if e.toy and toys.tm != null and e.k.has("team"):   # stage 5's team modes: the match moves its toys
 			toys.tm.unit(e, dt)
 			if e.alive: toys.tm.place(e)
 			continue
 		var eye := Vector3(e.pos.x, e.pos.y + e.eye_h * e.scale, e.pos.z); var at_eye := eye_cam
 		if tw != null and tw.lure(e, eye, eye_cam, dt): lured = true; at_eye = tower.aim_at(eye)   # (it goes for your giant turret: for its turn that is where you are)
+		elif ww != null and ww.lose(e, dt): at_eye = player.pos + Vector3(0, Player.EYE, 0)   # (it does not see you: for its turn you are where it takes you to be)
 		var to := Vector2(player.pos.x - e.pos.x, player.pos.z - e.pos.z); var dist := maxf(to.length(), 0.001)
 		e.los_t -= dt
 		if e.los_t <= 0.0: e.los_t = 0.2 + randf() * 0.1; e.los = dist < 70.0 and Phys.line_of_sight(eye, at_eye) and not Throws.smoked(eye, at_eye)   # (stage 5: nobody sees through a chalk cloud, 1.61.0)
@@ -1276,7 +1349,9 @@ func update(dt: float, _time: float) -> void:
 		if e.hp < e.max_hp:
 			e.bar.visible = e.g.visible; e.bar.position = Vector3(e.pos.x, e.pos.y + e.H + 0.4 * e.scale, e.pos.z)
 			e.bar.set_frac(e.hp / e.max_hp)
+	if proj != null: proj.by = null
 	if lured: turret.back()
+	if ww != null: ww.back()
 	if horde != null: horde.tick(dt)
 	if colossus != null: colossus.tick(dt)
 	_separate()
@@ -1288,10 +1363,12 @@ func update(dt: float, _time: float) -> void:
 	if folk.world != null: folk.tick(dt)
 	var cxf := _cam_xf()
 	for e in list:   # stage 2's zombies: their bones to the pose just set (ZombieArt: near every frame, further off less often)
+		if ww != null: e.gaze = ww.looks(e)   # (바람걸음: no head turns after you)
 		if e.zb != null and e.g.visible: e.zb.sync(dt, cxf)
 		if e.art != null and e.g.visible: e.art.phone = phone; e.art.sync(dt, cxf)   # (and the rhinos' to where they go and what they are at, 1.98.0)
 		if e.animal: e.go = (e.pos - e.was) / dt if dt > 0.0 and e.was.distance_squared_to(e.pos) < 1.0 else Vector3.ZERO; e.was = e.pos
 		if e.el != null and e.g.visible: e.el.phone = phone; e.el.sync(dt, cxf)   # (and stage 1's old men's)
+	if not steady.is_empty() and player.firm and player.zero_g == steady[3]: player.vel = steady[0]; player.grounded = steady[1]; player.launched = steady[2]
 	update_dying(dt)
 
 ## the camera the picture is drawn from: your eye, or in 3인칭 the one behind you (View3.pick, 1.95.0)

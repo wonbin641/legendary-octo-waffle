@@ -93,6 +93,9 @@ func occupied(minx: float, minz: float, maxx: float, maxz: float, m: float) -> b
 ## collision, the next step along the side was blocked by that box, and move_xz's push back out of it went to the box's far
 ## end: a toy car crawling along the toy room's south wall was thrown to the room's north-west corner in one step.
 ## (the float rounding is at most 8 millionths of a metre this side of 256 m, the largest world being 178)
+## A head against a ceiling is the same ((다음 버전)): held at the ceiling less its height, a body came out of the rounding just inside the
+## ceiling's box, and its next step was pushed out of that box's far side. In the ship (4-1 to 4-3) that threw you through the walls,
+## out over its roof: on the demon's wings, and until then with the jetpack
 const TOUCH := 1e-5
 
 ## (this and ground_at and ceil_at walk the index's cells themselves, in query_near's order, rather than gather a list first. The
@@ -100,7 +103,7 @@ const TOUCH := 1e-5
 ## it all comes to the first cell), and a body in one cell, as most are, needs no mark on the boxes it has looked at: 1.105.0)
 const SPK := 1.0 / SPC
 func collide_at(x: float, y: float, z: float, r: float, h: float) -> Box:
-	var x0 := x - r + TOUCH; var x1 := x + r - TOUCH; var z0 := z - r + TOUCH; var z1 := z + r - TOUCH; var top := y + h
+	var x0 := x - r + TOUCH; var x1 := x + r - TOUCH; var z0 := z - r + TOUCH; var z1 := z + r - TOUCH; var top := y + h - TOUCH
 	var n1 := SPN - 1; var so := SPO
 	var i0 := clampi(int((x0 + so) * SPK), 0, n1); var i1 := clampi(int((x1 + so) * SPK), 0, n1); var j0 := clampi(int((z0 + so) * SPK), 0, n1); var j1 := clampi(int((z1 + so) * SPK), 0, n1)
 	if i0 == i1 and j0 == j1:

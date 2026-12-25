@@ -327,7 +327,7 @@ class Rig:
 		for i in 8: props[i].x = spin * float(TURN[i]) + i
 		var aim := Vector2(sin(clock * 0.55 + nth) * 1.1, 0.35 + 0.25 * sin(clock * 0.37))
 		if e.alert:   # the camera on you
-			var q := tilt.global_transform.affine_inverse() * cam.origin - BALL_AT; aim = Vector2(clampf(atan2(q.x, q.z), -2.4, 2.4), clampf(atan2(-q.y, Vector2(q.x, q.z).length()), -0.5, 1.35))
+			var q: Vector3 = tilt.global_transform.affine_inverse() * (e.eyes(cam.origin) as Vector3) - BALL_AT; aim = Vector2(clampf(atan2(q.x, q.z), -2.4, 2.4), clampf(atan2(-q.y, Vector2(q.x, q.z).length()), -0.5, 1.35))
 		gaze += (aim - gaze) * (1.0 - exp(-st * (9.0 if e.alert else 2.0)))
 		mat.set_shader_parameter("props", props); mat.set_shader_parameter("look", Vector4(gaze.x, gaze.y - LOOK_DOWN, lean_v.x * 0.05 - lean.x * 0.25, -lean_v.y * 0.05 - lean.y * 0.25))
 

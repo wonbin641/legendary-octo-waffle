@@ -140,16 +140,19 @@ static func jet(t: ToyFoes, at: Vector3, d: Vector3, far: float, half: float) ->
 	if Phys.raycast_static(at, d, far): l = Phys.rh_t; n = Phys.rh_n
 	var tw := t.en.tower.ray(at, d, l) if t.en.tower != null and not (t.player is HeroTower.Stand) else -1.0
 	if tw >= 0.0: l = tw; n = -d   # (your giant turret stands in its way, 1.102.0)
-	var pl := t.player; var on := false; var c := pl.pos + Vector3(0.0, Player.HEIGHT * 0.5, 0.0); var u := clampf((c - at).dot(d), 0.0, l); var q := at + d * u
-	if pl.hp > 0.0 and Vector2(q.x - c.x, q.z - c.z).length() < Player.R + half and absf(q.y - c.y) < Player.HEIGHT * 0.5 + half: on = true; l = u; n = -d
+	var pl := t.en.body(); var on := false; var c := pl.pos + Vector3(0.0, Player.HEIGHT * 0.5, 0.0); var u := clampf((c - at).dot(d), 0.0, l); var q := at + d * u
+	if pl.hp > 0.0 and Vector2(q.x - c.x, q.z - c.z).length() < Player.R + half and absf(q.y - c.y) < Player.HEIGHT * 0.5 + half: on = true; l = u; n = -d; t.en.here()   # (you it strikes, seen or not: WindWalk)
 	if hose == null: hose = Hose.new()
 	hose.root = t.fx; hose.launch(at, at + d * l, n, not on and n != Vector3.ZERO, true, false, true); return on
 
 # ---------------- each frame ----------------
 static func tick(t: ToyFoes, dt: float) -> void:
 	if hose != null: hose.eye = t.player.pos + Vector3(0.0, Player.EYE, 0.0); hose.update(dt)
+	var halt: Whisper = t.en.whisper if t.en.whisper != null and t.en.whisper.halts() else null
 	for i in range(list.size() - 1, -1, -1):
-		var s: Dictionary = list[i]; s.t = float(s.t) + dt
+		var s: Dictionary = list[i]
+		if halt != null: s.p = halt.still(s, s.p, s.v, dt); _place(s); continue   # (시간정지, (다음 버전))
+		s.t = float(s.t) + dt
 		if _step(t, s, dt): _give(str(s.key), s.n); list.remove_at(i)
 		else: _place(s)
 

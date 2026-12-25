@@ -183,6 +183,7 @@ func layout() -> void:
 	_layout_maps(); _layout_ask(); _layout_cont()
 	if cur == "over" and ov.has("recs") and ov_most != _over_most(): _over_recs(false)   # (the screen turned or the window sized: as many of the records as it has room for, 1.93.0)
 	_layout_over(); _layout_hero(); law_ui.layout()
+	for q in rows3: if is_instance_valid(q): (q as BoxContainer).vertical = size.x < ROW3
 	for key in screens: _size_panel(screens[key])
 	_layout_menu(); _layout_title(); _place_note()
 	if shop_list != null and cur == "shop" and _shop_cols_drawn != shop_cols(): render_shop()   # (the window widened or narrowed past SHOP_WIDE: its rows one or two to a line again)
@@ -204,6 +205,7 @@ func show_screen(key: String) -> void:
 	if key == "title" or key == "menu": title_login = false   # (the account's screen left without signing in, or signed in: done either way)
 	if key == "menu" and Cloud.left_behind and not old_out_asked and not in_stage and not Cloud.signed_in():   # (1.85.1: asked once a run, on the 메인메뉴)
 		old_out_asked = true; open_dialog.call_deferred("old_out")
+	elif key == "menu" and Law.due() and not law_ui.due_asked and not in_stage: law_ui.due_asked = true; law_ui.open.call_deferred()   # (a save from before with several peoples' rewards: which one it keeps, asked once a run, (다음 버전))
 	match key:
 		"title": refresh_title()
 		"menu": page_to(sel); refresh_menu(); coin_told()   # (the board on the page with the stage picked)
@@ -1927,15 +1929,15 @@ func _settings_rows(into: VBoxContainer, _full: bool) -> void:
 	if Store.easy_only:
 		var er := hbox(16); er.set_meta("easy_row", true); into.add_child(er)
 		er.add_child(_check("자동 사격", "easyAuto", true)); er.add_child(_check("좀비 시체 자동 사격", "easyCorpse", true))
-		into.add_child(lbl("자동 사격: 조준선에 적이나 12 m 안의 나무 상자가 오면 총이 저절로 쏩니다. 좀비 시체 자동 사격(스테이지 2): 서 있는 좀비를 쓰러뜨리면 조준이 저절로 그 시신으로 가서 한 발 쏘고 원래 보던 곳으로 돌아옵니다.", f_body, 12, STEEL, true))
+		into.add_child(lbl("자동 사격: 조준선에 적이나 12 m 안의 나무 상자가 오면 총이 저절로 쏩니다. 스테이지 6에서는 고른 종족의 무기가 저절로 나갑니다. 좀비 시체 자동 사격(스테이지 2): 서 있는 좀비를 쓰러뜨리면 조준이 저절로 그 시신으로 가서 한 발 쏘고 원래 보던 곳으로 돌아옵니다.", f_body, 12, STEEL, true))
 	else:
 		var mr := hbox(10); mr.set_meta("mode_row", true); into.add_child(mr); var ml := lbl("모드", f_body, 14, INK); ml.custom_minimum_size = Vector2(96, 0); mr.add_child(ml)
 		var mv := lbl(Store.MODE_NAME[Store.mode()], f_bold, 14, SODIUM); mv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; mr.add_child(mv)
 		if not in_stage and do_title.is_valid(): mr.add_child(btn("초기화면에서 바꾸기", "small", func() -> void: do_title.call()))
 		if Store.mode() == "easy": var cr0 := hbox(16); cr0.set_meta("easy_row", true); into.add_child(cr0); cr0.add_child(_check("좀비 시체 자동 사격", "easyCorpse", true))
-		into.add_child(lbl("이지모드: 자동 사격(조준선에 적이나 12 m 안의 나무 상자가 오면 저절로 쏨)은 늘 켜져 있고, 좀비 시체 자동 사격(스테이지 2: 서 있는 좀비를 쓰러뜨리면 조준이 저절로 그 시신으로 가서 한 발 쏘고 원래 보던 곳으로 돌아옴)은 끌 수 있습니다. 하드모드: 둘 다 쓸 수 없습니다. 진행 상황(기록, 클리어, 가방의 돈, 무기)은 모드마다 따로입니다."
+		into.add_child(lbl("이지모드: 자동 사격(조준선에 적이나 12 m 안의 나무 상자가 오면 저절로 쏨, 스테이지 6에서는 고른 종족의 무기가 나감)은 늘 켜져 있고, 좀비 시체 자동 사격(스테이지 2: 서 있는 좀비를 쓰러뜨리면 조준이 저절로 그 시신으로 가서 한 발 쏘고 원래 보던 곳으로 돌아옴)은 끌 수 있습니다. 하드모드: 둘 다 쓸 수 없습니다. 진행 상황(기록, 클리어, 가방의 돈, 무기)은 모드마다 따로입니다."
 			+ ("" if not in_stage else " 모드는 초기화면에서 바꿉니다."), f_body, 12, STEEL, true))
-	_pal_row(into); _view_rows(into)
+	_pal_row(into); _demon_rows(into); _view_rows(into)
 	if not is_touch:
 		var gr := hbox(10); into.add_child(gr); var gl := lbl("그래픽", f_body, 14, INK); gl.custom_minimum_size = Vector2(96, 0); gr.add_child(gl)
 		var gi := 0
@@ -1957,6 +1959,7 @@ func _settings_rows(into: VBoxContainer, _full: bool) -> void:
 	if gn != null:
 		var gc := _check("무적", "god"); gc.set_meta("god", true); row.add_child(gc)
 		if gn != "": var gl := lbl(gn, f_body, 12, STEEL, true); gl.set_meta("god_note", true); into.add_child(gl)
+	law_ui.try_row(into)   # (developer mode: a people's reward to try, (다음 버전))
 	into.add_child(_head("상세 옵션"))
 	var hr := hbox(10); into.add_child(hr); var hl := lbl("체력 숫자", f_body, 14, INK); hl.custom_minimum_size = Vector2(96, 0); hr.add_child(hl)
 	var hi := 0
@@ -1982,6 +1985,21 @@ func _pal_row(into: VBoxContainer) -> void:
 	var how := "" if is_touch else (" · 싸우는 중에 " + (Pad.label(JOY_BUTTON_DPAD_LEFT, pad_ps) + "으로" if pad else "T 키로") + "도 바꿈")
 	into.add_child(lbl("협동: 곁에서 따라오며 나를 노리는 적만 쏩니다(내가 맞힌 적부터) · 자율: 혼자 다니며 눈에 띄는 적을 먼저 쏩니다" + how, f_body, 12, STEEL, true))
 
+## the demon's two ((다음 버전), the owner's, C-ㄷ-8, C-ㄷ-10: "두 방식 각각 토글식으로 만들어봐", "하나더 추가해봐", "끌 수도 있고"): which of its three
+## ways 악마의 속삭임 has, the one that is on told under them, and the wings out or in; among the settings once they are yours, in the pause menu
+## of a fight they are there in
+func _demon_rows(into: VBoxContainer) -> void:
+	var en: Enemies = game.enemies if in_stage and game != null else null; var w: Wings = en.wings if en != null else null
+	if en.whisper != null if en != null else Law.has_active("whisper"):
+		var how := "" if is_touch or pad else " · 싸우는 중에 J 키로도 바꿈"; var told := lbl(Whisper.note() + how, f_body, 12, STEEL, true); told.set_meta("whisper_note", true)
+		_two_row(into, "악마의 속삭임", Whisper.WAYS.keys().map(func(k): return [k, "%s · %s" % [Whisper.WAYS[k][0], str(Whisper.WAYS[k][1]).get_slice(" ", 0)]]), Whisper.way(), func(v) -> void: Whisper.pick(str(v)); told.text = Whisper.note() + how)
+		into.add_child(told)
+	if w != null if en != null else Law.has_passive("wings"):
+		_two_row(into, "악마의 날개", [[true, "켜기"], [false, "끄기"]], bool(Store.settings.get("wings", true)), func(v) -> void:
+			if w != null and w.on != bool(v): w.press()
+			else: Store.settings.wings = bool(v); Store.persist_settings())
+		into.add_child(lbl(Wings.high() + " · 높은 곳에서 떨어지면 저절로 펴져 천천히 내려옵니다", f_body, 12, STEEL, true))
+
 ## 시점 and 주인공 (1.95.0, the owner's: "3인칭으로도 바꿀수있게하고, 주인공 … 3d 모델도 남자,여자 2개"): two buttons each, the
 ## one that is on in the amber (_seg_look); in the settings, the pause menu and on the 주인공 screen (render_hero)
 const VIEWS := [[false, "1인칭"], [true, "3인칭"]]
@@ -2000,9 +2018,13 @@ func set_hero(kd: String) -> void:
 	Store.settings.hero = kd; Store.persist_settings(); on_settings.call()
 	if hero_pic != null: hero_pic.choose(kd)
 
-## a row of two buttons under one name: `now` is on. Pressed, that one is
+const ROW3 := 480.0         # (three to choose from, 악마의 속삭임's ((다음 버전)): on a screen narrower than this, a phone held upright, they stand under its name)
+var rows3: Array = []
+## a row of two buttons, or three, beside one name: `now` is on. Pressed, that one is
 func _two_row(into: Container, name: String, items: Array, now, cb: Callable) -> Control:
-	var r := hbox(8); r.set_meta("two", name); into.add_child(r); var l := lbl(name, f_body, 14, INK); l.custom_minimum_size = Vector2(96, 0); r.add_child(l); var bs: Array = []
+	var r := hbox(8); r.set_meta("two", name); var l := lbl(name, f_body, 14, INK); l.custom_minimum_size = Vector2(96, 0); var bs: Array = []
+	if items.size() > 2: var line := BoxContainer.new(); line.add_theme_constant_override("separation", 8); line.vertical = size.x < ROW3; into.add_child(line); line.add_child(l); line.add_child(r); r.size_flags_horizontal = Control.SIZE_EXPAND_FILL; rows3 = rows3.filter(func(q): return is_instance_valid(q)); rows3.push_back(line)
+	else: into.add_child(r); r.add_child(l)
 	for it: Array in items:
 		var b := btn(str(it[1]), "ghost"); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.set_meta("is", it[0]); r.add_child(b); bs.push_back(b); _seg_look(b, it[0] == now)
 		b.pressed.connect(func() -> void:
@@ -2047,6 +2069,7 @@ func _layout_hero() -> void:
 	var two: bool = size.y < 520.0 and size.x >= 640.0; hero_cols.vertical = not two; hero_cols.add_theme_constant_override("separation", 18 if two else 10)
 	((screens["hero"] as Control).get_meta("panel") as Control).set_meta("max_w", HERO_W2 if two else HERO_W)
 	hero_pic.custom_minimum_size = Vector2(0, clampf(size.y - 138.0, 150.0, 420.0) if two else clampf(minf(size.y - 296.0 - LawUi.GIFT_ROW * LawUi.gifts().size(), size.x * 1.1), 170.0, 620.0)); hero_pic.size_flags_stretch_ratio = 1.15 if two else 1.0
+	hero_pic.size_flags_vertical = Control.SIZE_SHRINK_BEGIN   # (beside a long column of what stage 6's law left them it keeps its height: stretched along, the two stood below the screen's edge, (다음 버전))
 	_size_panel(screens["hero"])
 
 ## 1.74.0 (the skill game-detail-bar's 9d and 10): how much the view shakes, the flashes and the motion toned down, and on a computer
@@ -2150,7 +2173,7 @@ func open_dialog(kind: String) -> void:
 			dlg_text.text = "저장할 때 받은 코드를 넣으세요. 지금 하는 " + Store.MODE_NAME[Store.mode()] + "의 진행 상황이 코드의 내용으로 바뀌고" + _other_mode_kept() + ", 대여 중인 무기는 반납됩니다(대여료는 돌려받지 않습니다)." + (" 로그인 중이라 계정의 진행 상황도 코드의 내용으로 바뀝니다." if Cloud.signed_in() else "")
 		"reset":
 			dlg_head.text = "진행 상황 초기화 · " + Store.MODE_NAME[Store.mode()]; dlg_title.text = "모두 지울까요?"; dlg_ok.text = "초기화"; dlg_cancel.text = "취소"
-			dlg_text.text = Store.MODE_NAME[Store.mode()] + "의 돈, 열린 스테이지, 깬 기록과 순위, 무기 편성, 대여 중인 무기, 가진 총, 아이템과 상아, 총기 커스텀을 모두 지우고 처음 상태로 돌아갑니다" + _other_mode_kept() + ". 되돌릴 수 없으니 필요하면 먼저 저장 코드를 받아 두세요. 설정(감도, 음량, 개발자 모드)은 그대로입니다." + (" 로그인 중이라 계정에 저장된 진행 상황도 함께 지워집니다." if Cloud.signed_in() else "")
+			dlg_text.text = Store.MODE_NAME[Store.mode()] + "의 돈, 열린 스테이지, 깬 기록과 순위, 무기 편성, 대여 중인 무기, 가진 총, 아이템과 상아, 총기 커스텀, 스테이지 6에서 고른 종족과 그 보상을 모두 지우고 처음 상태로 돌아갑니다" + _other_mode_kept() + ". 되돌릴 수 없으니 필요하면 먼저 저장 코드를 받아 두세요. 설정(감도, 음량, 개발자 모드)은 그대로입니다." + (" 로그인 중이라 계정에 저장된 진행 상황도 함께 지워집니다." if Cloud.signed_in() else "")
 		"quit":   # (1.74.0, the skill's 9a: quitting asks, with 계속하기 the answer the first key gives)
 			dlg_head.text = "작전 포기"; dlg_title.text = "작전을 포기할까요?"; dlg_ok.text = "작전 포기"; dlg_cancel.text = "계속하기"
 			dlg_text.text = quit_text()

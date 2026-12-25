@@ -234,7 +234,7 @@ class Rig:
 		if (tick + shift) % (band() + 1) != 0: return   # (shift: not everyone further off in the same frame, 1.105.0)
 		if to.dot(-cam.basis.z) < -4.0 and not fresh: return   # (behind you: he waits)
 		var real := acc; acc = 0.0; var st := minf(real, 0.1); fresh = false
-		_feet(st, real); _hands(st); _springs(st); _pose(st, cam.origin, true); _skin()
+		_feet(st, real); _hands(st); _springs(st); _pose(st, e.eyes(cam.origin), true); _skin()   # (his eyes and his pistol: on you, or where he takes you to be: Foe.gaze, (다음 버전))
 
 	func _mesh() -> void:
 		var lw := want_lod()

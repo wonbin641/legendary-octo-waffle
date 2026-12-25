@@ -670,7 +670,7 @@ class Rig:
 
 	## her head and her eyes on you; now and then a glance aside, a blink
 	func _turns(h: float, cam: Transform3D) -> void:
-		var eye := body.global_transform.affine_inverse() * cam.origin; var hd := g[HEAD] * (SKULL - QueenArt.rest[HEAD]); var q := eye - hd; var lk := maxf(look[LK], 0.0); var into := maxf(-look[LK], 0.0)
+		var eye: Vector3 = body.global_transform.affine_inverse() * (e.eyes(cam.origin) as Vector3); var hd := g[HEAD] * (SKULL - QueenArt.rest[HEAD]); var q := eye - hd; var lk := maxf(look[LK], 0.0); var into := maxf(-look[LK], 0.0)
 		var want := Vector2(clampf(rad_to_deg(atan2(q.x, q.z)) * 0.85, -58.0, 58.0), clampf(-rad_to_deg(atan2(q.y, Vector2(q.x, q.z).length())) * 0.75, -26.0, 34.0))
 		if act == "honey" and T < TWIRL.y + 0.1: want = Vector2.ZERO
 		if mood < 0.0 and not e.alert: want = Vector2(sin(clock * 0.5) * 34.0, 4.0 + sin(clock * 0.37) * 6.0)

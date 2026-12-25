@@ -112,6 +112,7 @@ var cont_why := ""          # what felled you
 var conts := 0              # coins used in this run
 var safe_t := 0.0           # CONT_SAFE counting down
 var _jet_was := false       # (the jetpack was lit as you fell: lit again as you get up, what fuel it had left)
+var skill_how := Callable()   # skill_how(which): how to use one of Hud.SKILL's (바람걸음 "wind", 전쟁의 포효 "cry" …) now, in words, likewise ((다음 버전))
 var turret_how: Callable = Callable()   # turret_how(): how to set your giant turret up now ("X 키로", a pad's or the touch screen's button: main, 1.102.0)
 var pal_how: Callable = Callable()   # pal_how(): how to change 응애's mind now ("T 키로", a pad's button, the pause menu on a touch screen: main, 1.85.0)
 var on_revive: Callable = Callable()   # on_revive(): up again (main: back to the fight, the view rising, the burst on the screen)
@@ -202,6 +203,10 @@ func begin(stage_: int) -> void:
 	populate()
 	if MitePal.joins(stage): enemies.pal = MitePal.make(self)   # (응애 at your side: spared in 4-3, stages 1 to 4 but 4-3, 1.77.0, the owner's)
 	if HeroTower.joins(self): enemies.turret = HeroTower.make(self)   # (your giant turret: what stage 6 finished as the dwarf left you, 1.102.0)
+	if WindWalk.joins(self): enemies.wind = WindWalk.make(self)   # (and the elf's unseen walk, the orc's cry of war)
+	if WarCry.joins(self): enemies.cry = WarCry.make(self)
+	if Wings.joins(self): enemies.wings = Wings.make(self)   # (or the demon's wings, and what turns their shots back)
+	if Whisper.joins(self): enemies.whisper = Whisper.make(self)
 	if world.toy != null: enemies.toys.warm()   # (the wind-up robots' poses and faces made now, not at the first sight of each)
 	if Store.undead(stage) and Gfx.seem > 1.3: ZombieArt.specks()   # (낮음 on a computer: the far crowd's plainest meshes, 1.105.0)
 	if Store.undead(stage): fx.heads_ready()   # (the heads' bursting: its pieces, its splats and their shaders made ready now, not at the first shot to a head, 1.102.0)
@@ -422,7 +427,7 @@ func update(dt: float) -> void:
 	# computer's cores looks for it (Phys.flow_thread, 1.105.0), or with none free at most 3 ms of the search a frame; the next once it is done
 	if world.toy == null and world.wood == null and world.plain == null and world.road == null and world.altar == null:   # (stage 5's toys and stage 6's peoples find their own ways: nobody there reads this search)
 		flow_t -= dt
-		if flow_t <= 0.0 and not Phys.flow_busy: flow_t = 0.3; Phys.flow_start(player.pos.x, player.pos.z, flow_budget >= 0)
+		if flow_t <= 0.0 and not Phys.flow_busy: flow_t = 0.3; var to := enemies.wind.known if enemies.unseen() else player.pos; Phys.flow_start(to.x, to.z, flow_budget >= 0)   # (unseen: to where they last knew of you)
 		if Phys.flow_busy: Phys.flow_step(flow_budget)
 	if lone() and rm.me != null: stats.shots = rm.me.atk; stats.hits = rm.me.atk_hits   # (your people's attacks, and those that struck one of theirs)
 	else: stats.shots = guns.shots; stats.hits = guns.hits
@@ -442,6 +447,10 @@ func update(dt: float) -> void:
 	if world.ruins != null: world.ruins.update(dt)
 	if enemies.pal != null: enemies.pal.update(dt)
 	if enemies.turret != null: enemies.turret.update(dt)
+	if enemies.wind != null: enemies.wind.update(dt)
+	if enemies.cry != null: enemies.cry.update(dt)
+	if enemies.wings != null: enemies.wings.update(dt)
+	if enemies.whisper != null: enemies.whisper.update(dt)
 	enemies.animals.bleed_update(dt); enemies.animals.roar_cd -= dt
 	# the needle: lower the gun, in it goes, and at 0.82 s the antidote takes
 	if inject_on:
@@ -472,6 +481,7 @@ func _god() -> bool:
 
 func bitten(e: Enemies.Foe) -> void:
 	if enemies.turret != null and enemies.turret.took(e, HeroTower.BITE): return   # (it goes for your giant turret: its blow lands on that, here and below)
+	if enemies.wind != null and enemies.wind.wide(e): return   # (or at the empty air, where it takes you to be: WindWalk)
 	if ended or _god() or safe_t > 0.0 or player.slip(e.pos): return   # (just up again with a coin: nothing takes, 1.80.0)
 	player.shake = maxf(player.shake, 0.35); _say(on_flash, [30.0, e.pos]); Snd.buzz(90)
 	var d := Vector2(player.pos.x - e.pos.x, player.pos.z - e.pos.z); var l := maxf(d.length(), 0.001)
@@ -485,6 +495,7 @@ func bitten(e: Enemies.Foe) -> void:
 ## stage 2 has no health: a zombie's dash poisons, and the poison kills in 8 seconds unless an antidote goes in, just like a bite
 func poison(e: Enemies.Foe) -> void:
 	if enemies.turret != null and enemies.turret.took(e, HeroTower.BITE): return
+	if enemies.wind != null and enemies.wind.wide(e): return
 	if ended or _god() or safe_t > 0.0 or player.slip(e.pos): return
 	Snd.play("bite"); Snd.buzz(120); _say(on_flash, [30.0, e.pos]); player.shake = maxf(player.shake, 0.35)
 	if player.resists("중독"): return
@@ -533,6 +544,7 @@ func slam(e: Enemies.Foe) -> void:
 ## (false: slipped, and nothing came of it)
 func stun(e: Enemies.Foe, secs := 2.0, dmg := -1.0) -> bool:
 	if enemies.turret != null and enemies.turret.took(e, 90.0 * e.dmg_mul if dmg < 0.0 else dmg): return true
+	if enemies.wind != null and enemies.wind.wide(e): return false
 	if ended or player.invuln > 0.0 or _god(): return true
 	if player.slip(e.pos): return false
 	player.hurt(90.0 * e.dmg_mul if dmg < 0.0 else dmg, e.pos, "body", true)

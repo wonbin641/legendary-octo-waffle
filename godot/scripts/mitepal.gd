@@ -292,6 +292,7 @@ func _face(dt: float) -> void:
 ## a burst when it has someone to fight in front of it and its rest is over; a bolt each SHOT.every through it; never with you
 ## in its line (it steps aside then: 협동 further to your right or left)
 func _shoot(dt: float) -> void:
+	if en.cry != null: dt *= en.cry.rate()   # (your cry of war: half as fast again, WarCry, (다음 버전))
 	_cd -= dt
 	if game.ended: _burst = 0; return
 	if _burst > 0:
@@ -392,6 +393,13 @@ func _animate(_dt: float) -> void:
 	g.rotation = Vector3(0.12 * _amp, 0, sin(_ph) * 0.06 * _amp + (0.04 * sin(_t * 31.0) if mood == "beg" else 0.0))   # (it leans into its walk)
 	_hold()
 
+## your cry of war ((다음 버전), WarCry): it takes heart, and while that lasts its health comes back
+func cheer() -> void:
+	_cheer = 2.0; _hop = 0.35; Snd.play("mite_yay", 0.8, pos)
+func mend(h: float) -> void:
+	if not up or hp >= HP: return
+	hp = minf(HP, hp + h); bar.visible = hp < HP; bar.set_frac(hp / HP)
+
 # ---- what hurts it ----
 ## an enemy's round through its body (Proj), or what a blast leaves of its harm here
 func hurt(dmg: float, _from: Vector3) -> void:
@@ -415,9 +423,10 @@ func blast(c: Vector3, radius: float, dmg: float, full := 0.0, keep := 0.0) -> v
 ## a gunman or a robot about to fire a burst: at it instead of you? Now and then (roll under LURE), when it is the nearer of
 ## the two to him and he sees it
 func lure(e: Enemies.Foe, roll_ := -1.0) -> bool:
-	if not up or game.ended or (roll_ if roll_ >= 0.0 else randf()) >= LURE: return false
+	var gone := en.unseen()   # (바람걸음: whoever sees 응애 shoots at it, for he does not see you, (다음 버전))
+	if not up or game.ended or ((roll_ if roll_ >= 0.0 else randf()) >= LURE and not gone): return false
 	var from := Vector3(e.pos.x, e.pos.y + (0.0 if e.fly else e.H * 0.8), e.pos.z)
-	if from.distance_to(pos) >= from.distance_to(player.pos + Vector3(0, 1.2, 0)): return false
+	if not gone and from.distance_to(pos) >= from.distance_to(player.pos + Vector3(0, 1.2, 0)): return false
 	return Phys.line_of_sight(from, pos)
 
 # ---- fallen ----

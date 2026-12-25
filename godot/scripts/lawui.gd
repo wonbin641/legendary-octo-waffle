@@ -2,10 +2,11 @@ class_name LawUi
 extends RefCounted
 ## The screens of stage 6's law (1.101.0, Law), hung on the menus (Ui) by a few lines there:
 ##   oath    before the first sortie of stage 6: the four peoples side by side (RaceStage), what the one looked at is and
-##           carries, what finishing with it leaves the 주인공, and the button that swears to it. While a run is on it is where
-##           the run is read (which stages are won), and where it can be thrown away for another people, asked first
-##   boon    over the result sheet as the last of a run's stages is won: what the run leaves the 주인공, and the way to the gun
-##           the scope is to sit on
+##           carries, what finishing with it leaves the 주인공, and the button that swears to it, asked first: it is for the whole
+##           game ((다음 버전), C-ㄷ-8). From then on it is where the run is read (which stages are won) and the others only looked
+##           at. A save from before with several peoples' runs finished chooses here which of them it keeps (Law.due)
+##   boon    over the result sheet as the last of the run's stages is won: what it leaves the 주인공, and the way to the gun the
+##           scope is to sit on
 ##   and what the other screens say of it: the briefing's people row shut but for the one sworn to, the main menu's line,
 ##   the result sheet's
 
@@ -45,17 +46,17 @@ func asks(s: int, next: Callable) -> bool:
 func open(s := 0, next := Callable()) -> void:
 	stage = s; then = next; look = Law.race() if Law.race() != "" else str(Store.settings.get("realmRace", "elf"))
 	if not Races.ORDER.has(look): look = "elf"
+	if Law.due() and not Law.open_to().has(look): look = Law.open_to()[0]
 	ui.open_sub("oath")
 
 func render() -> void:
 	_names(); _side(); _foot(); layout(); pic.calm = Ui.calm; pic.over = _over(); pic.open(look)
 
-## the words over their heads: a run finished, or the one that is on
+## the words over their heads: the one sworn to, how far its run is; of a save with one to keep, those finished
 func _over() -> Dictionary:
 	var out := {}
-	for r: String in Races.ORDER:
-		if Law.race() == r: out[r] = "진행 중 %d/%d" % [Law.done().size(), Law.stages().size()]
-		elif Law.won().has(r): out[r] = "완료"
+	if Law.due(): for r: String in Law.open_to(): out[r] = "완주"
+	elif Law.race() != "": out[Law.race()] = "완주" if Law.ended() else "진행 중 %d/%d" % [Law.done().size(), Law.stages().size()]
 	return out
 
 func pick(r: String) -> void:
@@ -72,32 +73,40 @@ func _names() -> void:
 
 func _side() -> void:
 	ui.clear(side); var R: Dictionary = Races.R[look]; var col := Color(str(R.col))
-	side.add_child(ui.lbl("고른 종족 하나로만 스테이지 6(%s)을 끝까지 깹니다 · 도중에 종족을 바꾸면 처음부터 다시 깹니다" % ", ".join(Law.stages().map(func(s): return Store.STAGE_TAG[s])), ui.f_body, 13, Ui.INK, true))
+	side.add_child(ui.lbl(_rule(), ui.f_body, 13, Ui.INK, true))
 	var head := ui.hbox(10); side.add_child(head)
 	head.add_child(ui.lbl(str(R.name), ui.f_title, 22 if ui.size.y < 520.0 else 30, col.lightened(0.15))); var rl := ui.lbl(str(R.role), ui.f_bold, 13, Ui.STEEL); rl.size_flags_vertical = Control.SIZE_SHRINK_CENTER; head.add_child(rl)
 	if Law.race() != "": side.add_child(_course())
 	side.add_child(_reward(look))
 	side.add_child(ui.lbl("무기 %s · 교전 거리 %s · 이동 %.1f m/s\n패시브 %s · 이동기 %s · 비전 비기 %s" % [str(R.weapon), str(R.range), float(R.speed), str(R.passive), str(R.skill), str(R.ult)], ui.f_body, 12, Ui.INK, true))
 
-## what finishing with a people leaves the 주인공, on a card of its own: each thing's name and what it does; theirs still to come
-## said so
+## the law in a line or two, by how things stand
+func _rule() -> String:
+	var tags := ", ".join(Law.stages().map(func(s): return Store.STAGE_TAG[s]))
+	if Law.due(): return "이제 한 게임에서는 한 종족의 보상만 가질 수 있습니다 · 끝까지 깬 종족 중 하나를 고르면 그 종족으로 이어 가고, 다른 종족의 보상은 사라집니다"
+	if Law.race() == "": return "고른 종족 하나로만 스테이지 6(%s)을 끝까지 깹니다 · 한 번 고르면 이 게임에서는 바꿀 수 없고, 보상도 그 종족의 것만 받습니다" % tags
+	return "이 게임은 %s 끝까지 갑니다 · 스테이지 6(%s)은 모두 이 종족으로 깨고, 보상도 이 종족의 것만 받습니다" % [Races.josa(str(Races.R[Law.race()].name), "으로"), tags]
+
+## what finishing with a people leaves the 주인공, on a card of its own: each thing's name and what it does
 func _reward(r: String, head := "") -> Control:
-	var p := PanelContainer.new(); var had := Law.won().has(r); p.add_theme_stylebox_override("panel", ui._box(Color(NIGHT_UP, 0.75), Color(Ui.VITAL, 0.55) if had else Ui.LINE, 1, 12)); p.set_meta("reward", r)
+	var p := PanelContainer.new(); var had := Law.won().has(r) or Law.due() and Law.open_to().has(r); var never := Law.race() != "" and Law.race() != r; p.add_theme_stylebox_override("panel", ui._box(Color(NIGHT_UP, 0.75), Color(Ui.VITAL, 0.55) if had else Ui.LINE, 1, 12)); p.set_meta("reward", r)
 	var v := ui.vbox(6); p.add_child(v); var nm := Races.josa(str(Races.R[r].name), "으로")
-	v.add_child(ui.lbl(head if head != "" else "%s 끝까지 깨면 · 주인공에게 남는 것%s" % [nm, " (받음)" if had else ""], ui.f_mono, 11, Ui.VITAL if had else Ui.STEEL, true))
+	v.add_child(ui.lbl(head if head != "" else "%s 끝까지 깨면 · 주인공에게 남는 것%s" % [nm, " (받음)" if had else (" (이 게임에서는 받지 않음)" if never else "")], ui.f_mono, 11, Ui.VITAL if had else Ui.STEEL, true))
 	var Q: Dictionary = Law.REWARD.get(r, {})
-	if Q.is_empty(): v.add_child(ui.lbl("보상은 아직 준비 중입니다 · 먼저 깨 두면 보상이 정해지는 날 바로 받습니다", ui.f_body, 13, Ui.INK, true)); return p
 	for q: Array in [["액티브 스킬", Q.get("active", {})], ["패시브", Q.get("passive", {})], ["총기 파츠", Q.get("part", {})]]:
 		var g: Dictionary = q[1]
 		if g.is_empty(): continue
 		var row := ui.hbox(8); v.add_child(row); row.add_child(ui.lbl(str(g.name), ui.f_bold, 15, GIFT)); var k := ui.lbl(str(q[0]), ui.f_mono, 11, Ui.STEEL); k.size_flags_vertical = Control.SIZE_SHRINK_CENTER; row.add_child(k)
-		v.add_child(ui.lbl(_turned(str(g.text)), ui.f_body, 12, Ui.INK, true))
+		v.add_child(ui.lbl(_turned(str(g.text), str(g.get("id", ""))), ui.f_body, 12, Ui.INK, true))
 	return p
 ## a gift's words for the screen in hand: a mouse's wheel or the two buttons a finger has for it (Main.zoom_buttons_for); the
-## keys, the touch screen's own buttons or a pad's
-func _turned(t: String) -> String:
-	if ui.is_touch: return t.replace("마우스 휠로", "+ - 버튼으로").replace("X 키로", "포탑 버튼으로").replace("V 키는", "근접 버튼은")
-	return t.replace("X 키로", "오른쪽 스틱을 눌러").replace("V 키는", Pad.label(JOY_BUTTON_B, ui.pad_ps) + "은") if ui.pad else t
+## keys, the touch screen's own buttons or a pad's (id: whose words they are, a skill's own button being named for it: Hud.SKILL)
+func _turned(t: String, id := "") -> String:
+	if id == "wings": t = t.replace("C 키를", "내려가기 버튼을" if ui.is_touch else ("○ 버튼을" if ui.pad_ps else "B 버튼을") if ui.pad else "C 키를")
+	if ui.is_touch:
+		var b := str(Hud.SKILL[id][2]) + " 버튼으로" if Hud.SKILL.has(id) else ""
+		return t.replace("마우스 휠로", "+ - 버튼으로").replace("X 키로", "포탑 버튼으로").replace("V 키는", "근접 버튼은").replace("Q 키로", b).replace("B 키로", b)
+	return t.replace("X 키로", "오른쪽 스틱을 눌러").replace("V 키는", Pad.label(JOY_BUTTON_B, ui.pad_ps) + "은").replace("Q 키로", "십자 아래로").replace("B 키로", "십자 오른쪽(스테이지 5는 위)으로") if ui.pad else t
 const NIGHT_UP := Color("16203a"); const GIFT := Color("7be3cf")   # (the card's ground; a gift's name, in the elves' light)
 
 ## how far the run is: each stage of 6 and whether it is won
@@ -110,24 +119,25 @@ func _course() -> Control:
 	return f
 
 func _foot() -> void:
-	var sworn := Law.race(); var nm := Races.josa(str(Races.R[look].name), "으로")
-	go.text = ("%s 시작" % nm) if sworn == "" else ("확인" if look == sworn else "%s 새로 시작" % nm)
-	shut.visible = sworn == "" or look != sworn
+	var nm := str(Races.R[look].name); var can := Law.open_to().has(look); var sworn := Law.race() != ""
+	go.text = "확인" if sworn else (("%s 남기기" % nm if can else "끝까지 깬 종족만") if Law.due() else "%s 시작" % Races.josa(nm, "으로"))
+	go.disabled = not sworn and not can; shut.visible = not sworn
 
-## the button: sworn to the people looked at. With a run on already it is thrown away first, asked if it has won anything
+## the button: sworn to the people looked at, asked first (it is for the whole game); once one is sworn to it only shuts
 func _go() -> void:
-	if Law.race() == look: ui.close_sub(); return
-	if Law.race() != "" and not Law.done().is_empty():
-		var was := str(Races.R[Law.race()].name); var nm := str(Races.R[look].name)
-		ui.ask({"head": "스테이지 6의 법칙", "code": "스테이지 6", "title": "%s 새로 시작할까요?" % Races.josa(nm, "으로"), "ok": "새로 시작", "no": "그대로 두기", "danger": true, "then": _swear,
-			"text": "지금까지 %s 깬 %s 진행이 사라지고 %s 처음부터 다시 깨야 합니다. 열린 스테이지, 돈, 기록은 그대로입니다." % [Races.josa(was, "으로"), ", ".join(Law.done().map(func(s): return Store.STAGE_TAG[s])), Races.josa(nm, "으로")]})
-		return
-	_swear()
+	if Law.race() != "": ui.close_sub(); return
+	if not Law.open_to().has(look): return
+	var nm := str(Races.R[look].name); var by := Races.josa(nm, "으로")
+	if Law.due(): ui.ask({"head": "스테이지 6의 법칙", "code": "스테이지 6", "title": "%s 이어 갈까요?" % by, "ok": "%s 남기기" % nm, "no": "더 생각하기", "danger": true, "then": _swear,
+		"text": "%s의 보상만 남고, 함께 깬 %s의 보상은 사라집니다. 이 게임에서는 다시 고를 수 없습니다. 열린 스테이지, 돈, 기록은 그대로입니다." % [nm, ", ".join(Law.open_to().filter(func(r): return r != look).map(func(r): return str(Races.R[r].name)))]}); return
+	ui.ask({"head": "스테이지 6의 법칙", "code": "스테이지 6", "title": "%s 시작할까요?" % by, "ok": "%s 시작" % by, "no": "더 생각하기", "danger": true, "then": _swear,
+		"text": "이 게임에서 종족은 한 번만 고릅니다. 스테이지 6을 모두 %s 깨야 하고, 스테이지 1~5에서 쓰는 보상도 %s의 것만 받습니다. 다른 종족은 진행 상황을 초기화해야 고를 수 있습니다." % [by, nm]})
 func _swear() -> void:
-	Law.swear(look); Snd.play("rm_spawn"); var next := then; then = Callable()
+	if not Law.swear(look): return
+	Snd.play("rm_spawn"); var next := then; then = Callable()
 	ui.close_sub()
 	if next.is_valid(): next.call()
-	elif ui.cur == "brief": ui.open_brief(ui.sel)   # (thrown away from the briefing: its people, its words and its field the new one's)
+	elif ui.cur == "brief": ui.open_brief(ui.sel)   # (chosen from the briefing: its people, its words and its field the new one's)
 
 ## the picture and its names on the left, the words on the right; on a narrow screen (a phone held upright) the words under them
 func layout() -> void:
@@ -136,7 +146,7 @@ func layout() -> void:
 	(root.get_meta("panel") as Control).set_meta("max_w", minf(W2 if two else W, s.x - 16.0 - 2.0 * maxf(float(ui.safe[0]), float(ui.safe[2]))))   # (clear of a camera hole on either side)
 	var low := s.y < 520.0 and s.x >= 640.0; b_cols.vertical = not low; b_cols.add_theme_constant_override("separation", 14)   # (the boon: its picture over its words, beside them on a low screen)
 	(b_root.get_meta("panel") as Control).set_meta("max_w", minf(900.0 if low else 620.0, s.x - 16.0 - 2.0 * maxf(float(ui.safe[0]), float(ui.safe[2]))))
-	b_pic.custom_minimum_size = Vector2(0, clampf(s.y - 160.0, 120.0, 260.0) if low else clampf(s.y - 480.0, 130.0, 250.0)); b_pic.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; b_body.size_flags_stretch_ratio = 1.5 if low else 1.0; ui._size_panel(b_root)
+	b_pic.custom_minimum_size = Vector2(0, clampf(s.y - 160.0, 120.0, 260.0) if low else clampf(s.y - 512.0, 130.0, 250.0)); b_pic.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; b_body.size_flags_stretch_ratio = 1.5 if low else 1.0; ui._size_panel(b_root)
 	pic.custom_minimum_size = Vector2(0, clampf(minf(s.y - 192.0, minf(s.x - 16.0, W2) * 0.42), 120.0, 440.0) if two else clampf(minf(s.y - 470.0, s.x * 0.62), 170.0, 460.0)); left.size_flags_stretch_ratio = 1.15 if two else 1.0
 	ui._size_panel(root)
 
@@ -157,7 +167,7 @@ func render_boon() -> void:
 	b_body.add_child(ui.lbl("완주", ui.f_title, 20, Ui.VITAL))
 	b_body.add_child(ui.lbl("%s 스테이지 6을 끝까지 깼습니다" % Races.josa(nm, "으로"), ui.f_title, 22 if ui.size.y < 520.0 or ui.size.x < 560.0 else 30, Ui.INK, true))
 	b_body.add_child(_reward(b_race, "주인공에게 남은 것"))
-	b_body.add_child(ui.lbl(("조준경은 메인 메뉴의 총기 커스텀에서 총 하나를 골라 답니다 · 한 번 달면 옮길 수 없으니 천천히 고르세요\n" if free else "") + "이제 종족을 다시 골라 스테이지 6을 처음부터 깰 수 있습니다", ui.f_body, 13, Ui.INK, true))
+	b_body.add_child(ui.lbl(("조준경은 메인 메뉴의 총기 커스텀에서 총 하나를 골라 답니다 · 한 번 달면 옮길 수 없으니 천천히 고르세요\n" if free else "") + "이 게임은 끝까지 이 종족입니다 · 스테이지 6도 언제든 이 종족으로 다시 깰 수 있습니다", ui.f_body, 13, Ui.INK, true))
 	b_go.visible = free; (b_go if free else b_no).set_meta("first", true); (b_no if free else b_go).remove_meta("first")
 	var Q: Dictionary = Law.REWARD.get(b_race, {}); var shows := str((Q.get("part", Q.get("active", {})) as Dictionary).get("id", ""))   # (the scope, or the giant turret, turning over the words)
 	b_pic.visible = FarStage.OF.has(shows); b_pic.calm = Ui.calm; layout()
@@ -169,7 +179,7 @@ func _to_guns() -> void:
 	ui.do_menu.call(); ui.open_sub("custom")
 
 # ---------------- what the other screens say of it ----------------
-## the briefing's people row while a run is on: the one sworn to alone lit, the others shut; how the run stands, and the way
+## the briefing's people row once one is sworn to: that one alone lit, the others shut; how the run stands, and the way
 ## to the oath's screen
 func bind_row(box: Container) -> void:
 	if Law.race() == "": return
@@ -181,28 +191,30 @@ func bind_row(box: Container) -> void:
 
 ## the main menu's line for a stage of 6
 func menu_line() -> String:
-	var w: Array = Law.won().map(func(r): return str(Races.R[r].name))
-	if Law.race() == "": return "법칙 · " + ("완주 %s · " % ", ".join(w) if not w.is_empty() else "") + "출동 전에 네 종족 중 하나를 골라 그 종족으로만 스테이지 6을 끝까지 깹니다"
+	if Law.race() == "" and not Law.due(): return "법칙 · 출동 전에 네 종족 중 하나를 고르고, 그 종족으로 끝까지 갑니다 (한 번만 고름)"
 	return "법칙 · " + Law.line()
 
-## the 주인공 screen's: what the finished runs left them (the passives and the active skills of Law.REWARD: [what kind, the gift]), a
+## the 주인공 screen's: what the finished run left them (the active skill and the passive of Law.REWARD: [what kind, the gift]), a
 ## row each under its own two; none, nothing
 static func gifts() -> Array:
-	var out := []
-	for r: String in Law.won():
-		var Q: Dictionary = Law.REWARD.get(r, {})
-		for k: Array in [["active", "액티브 스킬"], ["passive", "패시브"]]:
-			if Q.has(k[0]): out.push_back([k[1], Q[k[0]]])
+	var out := []; var Q: Dictionary = Law.REWARD.get(Law.whose(), {})
+	for k: Array in [["active", "액티브 스킬"], ["passive", "패시브"]]:
+		if Q.has(k[0]): out.push_back([k[1], Q[k[0]]])
 	return out
 const GIFT_ROW := 34.0   # (what a row takes of the picture's height over it)
 func gift_rows(into: Container) -> void:
 	for q: Array in gifts():
 		var r := ui.hbox(8); r.set_meta("gift", str(q[1].name)); into.add_child(r)
 		var l := ui.lbl(str(q[0]), ui.f_body, 14, Ui.INK); l.custom_minimum_size = Vector2(96, 0); r.add_child(l)
-		var t := ui.lbl(_turned(gift_line(q[1])), ui.f_bold, 14, GIFT, true); t.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(t)
+		var t := ui.lbl(_turned(gift_line(q[1]), str(q[1].get("id", ""))), ui.f_bold, 14, GIFT, true); t.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(t)
 ## a gift in one line, from its numbers
 static func gift_line(g: Dictionary) -> String:
 	var say := [str(g.name)]
+	if str(g.get("id", "")) == "wind": say.push_back("Q 키로 %d초 투명" % roundi(float(g.t)))
+	if str(g.get("id", "")) == "cry": say.push_back("B 키로 모든 아군 %d초 사기 · 공격 속도 +%d%%" % [roundi(float(g.t)), roundi((float(g.rate) - 1.0) * 100.0)])
+	if str(g.get("id", "")) == "whisper": say.push_back(("Q 키로 %d초 동안 적의 투사체 멈추기 · " % roundi(float(g.stop_t)) if Whisper.way() == "stop" else "Q 키로 투사체를 쏜 적에게 되돌리기 · ") + Whisper.way_line())
+	if str(g.get("id", "")) == "wings": say.push_back(Wings.high() + " · 높은 곳에서 떨어지면 저절로 펴져 천천히 내려옴 · B 키로 끄고 켜기")
+	if g.has("steal"): say.push_back("%d m 안의 적에게서 체력 흡수 (가까울수록 많이, 최대 %d%%)" % [roundi(float(g.far)), roundi(float(g.steal) * 100.0)])
 	if g.has("speed"): say.push_back("이동 속도 +%d%%" % roundi((float(g.speed) - 1.0) * 100.0))
 	if g.has("dodge"): say.push_back("회피율 %d%%" % roundi(float(g.dodge) * 100.0))
 	if g.has("ward"): say.push_back("%d초 동안 안 맞으면 방어막 %d" % [roundi(float(g.ward_t)), roundi(float(g.ward))])
@@ -240,8 +252,14 @@ func _mount(gun: String) -> void:
 func scope_slot(col: Container) -> void:
 	var l := ui.lbl(str(Law.REWARD.elf.part.name), ui.f_bold, 14, GIFT); l.set_meta("scope", ui.cu_gun); col.add_child(l)
 	col.add_child(ui.lbl(_turned("사거리와 배율에 끝이 없음 · 조준 중 마우스 휠로 확대 · 떼거나 바꿀 수 없습니다"), ui.f_body, 12, Ui.STEEL, true))
-## the settings' list of keys: the turret's and the scope's own, once they are yours
+## the settings' list of keys: the two skills', the turret's and the scope's own, once they are yours
 func keys_line(into: Container) -> void:
+	var say := []
+	if Law.has_active("wind"): say.push_back("바람걸음 · 투명 버튼 (끝나고 3분 뒤 다시)" if ui.is_touch else "바람걸음 Q (마우스를 끌어 둘러보는 창에서는 N) · 패드 십자 ↓")
+	if Law.has_active("cry"): say.push_back("전쟁의 포효 · 포효 버튼 (스테이지마다 한 번)" if ui.is_touch else "전쟁의 포효 B · 패드 십자 → (스테이지 5는 ↑)")
+	if Law.has_active("whisper"): say.push_back("악마의 속삭임 · 속삭임 버튼 (방식은 아래 설정에서)" if ui.is_touch else "악마의 속삭임 Q (마우스를 끌어 둘러보는 창에서는 N) · 방식 바꾸기 J · 패드 십자 ↓")
+	if Law.has_passive("wings"): say.push_back("악마의 날개 · %s · 내려가기 버튼 빨리 내려가기 · 날개 버튼 끄고 켜기" % Wings.high() if ui.is_touch else "악마의 날개 %s · C 누르고 있기 빨리 내려가기 · B 끄고 켜기 · 패드 %s 누르고 있기 빨리 내려가기 십자 → (스테이지 5는 ↑) 끄고 켜기" % [Wings.high(), "○" if ui.pad_ps else "B"])
+	if not say.is_empty(): into.add_child(ui.lbl("스테이지 1~5의 스킬 · " + " · ".join(say), ui.f_body, 13, Ui.INK, true))
 	if Law.has_active("tower"):
 		into.add_child(ui.lbl("거대 룬 포탑 · 게이지가 가득 차면 포탑 버튼 세우기 · 포탑 앞에서 근접 버튼 망치질" if ui.is_touch else
 			"거대 룬 포탑 · 게이지가 가득 차면 X 세우기 · 포탑 앞에서 V 망치질 · 패드 오른쪽 스틱 누르기 세우기 %s 망치질" % ("○" if ui.pad_ps else "B"), ui.f_body, 13, Ui.INK, true))
@@ -249,8 +267,20 @@ func keys_line(into: Container) -> void:
 	into.add_child(ui.lbl("천리안 조준경으로 보는 중 · + - 버튼 확대·축소 (누르고 있으면 계속)" if ui.is_touch else
 		"천리안 조준경으로 보는 중 · 마우스 휠 또는 + - 확대·축소 · 휠 누르기 ×4로 되돌리기 · 패드 %s 확대 %s 축소" % (["R1", "L1"] if ui.pad_ps else ["RB", "LB"]), ui.f_body, 13, Ui.INK, true))
 
+## developer mode's, among the settings of the 메인메뉴: whichever people's reward to try in stages 1 to 5 without having finished
+## stage 6 with it (Law.tried): one at a time, from the next sortie on, nothing of it kept in the save ((다음 버전), C-ㄷ-8: for
+## the owner to lay the demon's two ways side by side)
+func try_row(into: Container) -> void:
+	if not Store.settings.dev or ui.in_stage: return
+	var r := ui.hbox(10); r.set_meta("try_row", true); into.add_child(r); var l := ui.lbl("종족 보상", ui.f_body, 14, Ui.INK); l.custom_minimum_size = Vector2(96, 0); r.add_child(l)
+	var ids := [""] + Races.ORDER
+	r.add_child(ui._option(["내 것"] + Races.ORDER.map(func(q): return "%s 시험" % Races.R[q].name), maxi(0, ids.find(Law.tried())), func(j: int) -> void:
+		Store.settings.tryRace = ids[j]; Store.persist_settings(); ui.render_settings()))
+	into.add_child(ui.lbl("개발자 모드에서만: 스테이지 6을 깨지 않고 고른 종족의 보상을 스테이지 1~5에서 써 봅니다 · 다음 출동부터 적용되고 저장에는 남지 않습니다", ui.f_body, 12, Ui.STEEL, true))
+
 ## the result sheet's, a stage of 6 won under the law: a line of its own under the last of the sheet's words, and none otherwise
 var said: Label = null
+var due_asked := false   # (which of several rewards a save from before keeps: asked once a run on the 메인메뉴, Ui.show_screen)
 func on_result(q: Dictionary) -> void:
 	if said != null: said.get_parent().remove_child(said); said.queue_free(); said = null
 	if q.is_empty() or not ui.ov.has("body"): return

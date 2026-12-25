@@ -9,7 +9,7 @@ var _lights: Array = []
 var _tmat: StandardMaterial3D; var _tmat_s: Material   # (the tracers' material, and as Forward+ draws it: Gfx.see_through)
 var _glow: Pool
 var _smoke: Pool
-var _gore: Pool = null   # stage 2's zombies hit: blood and bits (ZombieArt.gore), laid over as the smoke; made the first time
+var _gore: Pool = null   # stage 2's zombies hit: blood and bits (ZombieArt.gore), laid over as the smoke; and the motes of 피의 갈증 (sip); made the first time
 var _dust: Pool = null   # what a rhino's feet throw up (RhinoArt, 1.98.0); made with the first rhino
 var heads: HeadPop = null   # stage 2's heads bursting: the pieces and the splats (HeadPop, 1.102.0); made as a stage with zombies begins
 var blood: Blood = null  # what an animal bleeds when it is hit (1.99.0); made with the first animal
@@ -153,6 +153,16 @@ static func shown(c: Color) -> Color:
 
 func glow(at: Vector3, vel: Vector3, life: float, s0: float, s1: float, col: Color, grav := 0.0, drag := 0.0) -> void:
 	_glow.emit(at, vel, life, s0, s1, col, grav, drag)
+
+## health drawn out of one you hurt into you (피의 갈증, Hud._sips, (다음 버전)): a few red motes from him to you, there the sooner the nearer,
+## rising a little on the way; to where you will be then, going as you go now (run). Laid over as blood is, a glow round each:
+## light alone, added to snow or a pale wall, does not show
+const SIP_G := 5.0
+func sip(from: Vector3, to: Vector3, run: Vector3, n: int) -> void:
+	for i in n:
+		var at := from + Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 0.24; var T := clampf(from.distance_to(to) / 15.0, 0.16, 0.6) * randf_range(0.85, 1.2)
+		var v := (to + run * T - at) / T + Vector3(0.0, SIP_G * T * 0.5, 0.0)
+		gore(at, v, T, 0.2, 0.08, Color(0.86, 0.03, 0.07, 0.95), SIP_G, 0.0); glow(at, v, T, 0.34, 0.14, Color(1.0, 0.13, 0.18, 0.4), SIP_G)
 
 ## a speck of blood or a bit off a zombie (ZombieArt.gore, 1.84.0): its own pool, laid over, so the blood never crowds out the
 ## sparks and smoke (nor they it); nothing drawn from the game's random numbers here

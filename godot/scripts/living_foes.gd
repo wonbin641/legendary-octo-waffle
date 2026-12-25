@@ -216,15 +216,29 @@ static func hit_you(e: Enemies.Foe, dmg: float, from: Vector3, kb := 0.0, zone :
 	if p == null or p.hp <= 0.0: return true
 	if not sure and p.slip(from): return false
 	p.hurt(dmg * e.dmg_mul, from, zone, true)
-	if kb > 0.0 and not p.held and p.invuln <= 0.0:
+	if kb > 0.0 and not p.held and p.invuln <= 0.0 and not p.firm:   # (전쟁의 포효: hurt, and not moved)
 		var d := Vector3(p.pos.x - from.x, 0.0, p.pos.z - from.z)
 		d = d.normalized() if d.length() > 0.05 else Vector3(sin(e.yaw), 0.0, cos(e.yaw))
 		p.launch(d * kb + Vector3(0.0, KB_UP, 0.0))
 	return true
 ## whether you are within r of `at` on the floor plan, your height and h's overlapping (h: how tall the reach is)
+## Unseen (바람걸음) your body is where it is all the same: in reach, it is you yourself it has to do with (Enemies.here)
 static func reaches(at: Vector3, r: float, h := 3.0) -> bool:
-	var p := tf.player; var d := Vector2(p.pos.x - at.x, p.pos.z - at.z).length()
+	if tf.en.unseen() and _on(tf.en.wind.you, at, r, h): tf.en.here()
+	return near(at, r, h)
+## ...and by where it takes you to be, for one making up its mind
+static func near(at: Vector3, r: float, h := 3.0) -> bool: return _on(tf.player, at, r, h)
+static func _on(p: Player, at: Vector3, r: float, h: float) -> bool:
+	var d := Vector2(p.pos.x - at.x, p.pos.z - at.z).length()
 	return d < r + Player.R and p.pos.y < at.y + h and p.pos.y + Player.HEIGHT > at.y - 0.3
+## ...for a blow measured by its own turn's way to you and distance (to, dist): whether it strikes, you within `reach` before it and
+## less than `high` above or below its feet. Unseen, it is measured to your real body, and in it, you are whom it has to do with
+static func strikes(e: Enemies.Foe, dist: float, to: Vector2, reach: float, half := PI, high := INF) -> bool:
+	var p := tf.en.body(); var gone := p != tf.player
+	if gone: to = Vector2(p.pos.x - e.pos.x, p.pos.z - e.pos.z); dist = to.length()
+	if dist >= reach or (half < PI and not faces(e, to, half)) or absf(p.pos.y - e.pos.y) >= high: return false
+	if gone: tf.en.here()
+	return true
 ## whether you are within `half` radians of where it faces (to: from it to you on the floor plan)
 static func faces(e: Enemies.Foe, to: Vector2, half: float) -> bool:
 	if to.length() < 0.01: return true
@@ -267,10 +281,12 @@ static func tick(t: ToyFoes, dt: float) -> void:
 	LivingShots.tick(t, dt)
 	blind = maxf(0.0, blind - dt)
 	KsBubblefrog.trap_tick(t, dt)
+	if t.en.unseen(): t.en.wind.mask(dt)   # (what they do together, they do about where they take you to be: WindWalk)
 	KsNutcracker.squads_tick(t, dt)
 	KsOrigami.flocks_tick(t, dt)
 	KsSpintop.tops_tick(t, dt)
 	KsMatryoshka.watch(t, dt)
+	t.en.here()
 	KsBallerina.music_tick(t, dt)
 	for e in t.en.list:
 		if not e.toy or not e.k.has("lv"): continue

@@ -1900,8 +1900,6 @@ TOWER = {
         + [NO(9584 + i, 0.012, 'highpass', 5200 - 420 * i, 3300 - 260 * i, 1.0, 0.42 - 0.05 * i, 0.02 + 0.031 * i + 0.009 * (i * 3 % 4)) for i in range(7)],
 }
 SOUNDS.update(TOWER)
-
-
 # 응애's saucer (4-3, 1.102.0): its laser rifle aimed at you before it fires (its whine climbing, a beep that hurries as the
 # shots come: the first bolt at 1.0 s, Mite.LASER), and one of its stars bursting on a wall: a small glassy pop, three takes
 MITE_GUN = {
@@ -1912,6 +1910,117 @@ MITE_GUN = {
         struck(NOTE(93) * k, [(1.0, 1.0, 0.07), (2.76, 0.4, 0.03)], 0.24, 0.14, 0.004)]) for i, k in enumerate((1.0, 0.89, 1.12))},
 }
 SOUNDS.update(MITE_GUN)
+
+
+# what the elf and the orc leave the 주인공 (WindWalk, WarCry, Enemies.drain; (다음 버전), C-ㄷ-6). 바람걸음: a gust that climbs and
+# closes over you, three glassy notes going up in it; the same let go (the gust running off, the notes coming down); and ready
+# again, two soft notes of a leaf flute. 전쟁의 포효: one great throat with two more behind it, its mouth opening from "o" to "a", growling
+# 27 times a second, the breath tearing in it, a war drum under its start; what stands about throws it back a quarter of a
+# second later. Its end: the breath let out over one more stroke of the drum. 피의 갈증: a short low draw, soft: it comes up to five
+# times a second
+def roar_f(base, t):
+    """the roar's pitch: up by a half in a third of a second, held, sinking away as the breath goes"""
+    u = min(1.0, t / 0.34); w = min(1.0, max(0.0, (t - 1.05) / 0.85))
+    return base * (1.0 + 0.6 * u * u * (3 - 2 * u) - 0.74 * w ** 1.3) * (1.0 + 0.012 * math.sin(2 * math.pi * 6.1 * t) + 0.02 * math.sin(2 * math.pi * 23.0 * t))
+def roar_a(t, g):
+    """...its loudness, with the growl in it"""
+    return g * min(1.0, t / 0.07) * (1.0 if t < 1.15 else math.exp(-(t - 1.15) / 0.3)) * min(1.0, max(0.0, 1.95 - t) / 0.2) * (1.0 - 0.4 * (0.5 - 0.5 * math.cos(2 * math.pi * 27.0 * t)))
+def roar_v(t):
+    """...and its mouth"""
+    o = min(1.0, t / 0.4) * (1.0 - 0.7 * min(1.0, max(0.0, (t - 1.2) / 0.6))); m = lambda x, y: x + (y - x) * o
+    return [(m(420, 760), 130.0, 1.0), (m(800, 1210), 170.0, m(0.5, 0.8)), (m(2350, 2650), 320.0, m(0.08, 0.22))]
+def roar(base, g, d, top=5200.0): return voice(1.95, lambda t: roar_f(base, t), lambda t: roar_a(t, g), roar_v, d, 0.55, top)
+def flute(seed, m, dur, g, d):
+    """a leaf flute's note: nearly a pure tone, breath round it"""
+    a = fade(dur, 0.045, dur * 0.4, 0.02, 0.08)
+    return [sung(dur, lambda t: NOTE(m) * (1.0 + 0.004 * math.sin(2 * math.pi * 5.2 * t) * min(1.0, t / 0.2)), lambda t: g * a(t), ((1.0, 1.0), (2.0, 0.16), (3.0, 0.05)), d),
+            swept(seed, dur, 'bandpass', 5.0, lambda t: NOTE(m) * 2.0, lambda t: 0.5 * g * a(t), d)]
+GLASS = [(1.0, 1.0, 0.2), (2.0, 0.1, 0.12), (2.76, 0.12, 0.05)]
+BOONS = {
+    'ww_on': lambda: [swept(11000, 1.0, 'bandpass', 0.9, lambda t: 420 + 2300 * min(1.0, t / 0.42) ** 1.6 - 1500 * max(0.0, t - 0.42), lambda t: 1.15 * min(1.0, t / 0.3) ** 1.5 * math.exp(-max(0.0, t - 0.38) / 0.17) * min(1.0, (1.0 - t) / 0.2)),
+        swept(11001, 0.9, 'highpass', 0.7, lambda t: 3800 + 2400 * t, lambda t: 0.16 * math.sin(math.pi * min(1.0, t / 0.9)) ** 2), T('sine', 96, 62, 0.4, 0.4, 0.3)]
+        + [struck(NOTE(m), GLASS, 0.75, g, d) for m, g, d in ((79, 0.13, 0.16), (83, 0.13, 0.26), (90, 0.12, 0.36))],
+    'ww_off': lambda: [swept(11010, 0.7, 'bandpass', 0.9, lambda t: 2400 * math.exp(-t / 0.26) + 360, lambda t: 0.95 * min(1.0, t / 0.05) * math.exp(-t / 0.19) * min(1.0, (0.7 - t) / 0.15)),
+        swept(11011, 0.4, 'highpass', 0.7, lambda t: 5200 - 3000 * t, lambda t: 0.12 * math.sin(math.pi * min(1.0, t / 0.4)))] + [struck(NOTE(m), GLASS, 0.6, g, d) for m, g, d in ((90, 0.11, 0.0), (83, 0.11, 0.09), (78, 0.12, 0.18))],
+    'ww_ready': lambda: flute(11020, 76, 0.3, 0.3, 0.0) + flute(11022, 83, 0.55, 0.3, 0.17),
+    'wc_roar': lambda: [roar(92.0, 0.95, 0.0), roar(68.5, 0.5, 0.03, 3600.0), roar(124.0, 0.32, 0.055), roar(92.0, 0.2, 0.25, 1500.0), roar(68.5, 0.1, 0.49, 900.0),
+        swept(11030, 1.95, 'bandpass', 1.3, lambda t: roar_v(t)[1][0], lambda t: 0.62 * roar_a(t, 1.0)), swept(11031, 1.95, 'highpass', 0.7, lambda t: 2900.0, lambda t: 0.1 * roar_a(t, 1.0)),
+        T('sine', 96, 37, 0.62, 1.5), NO(11032, 0.08, 'lowpass', 620, 150, 0.8, 1.6), T('sine', 84, 35, 0.6, 0.8, 0.31), NO(11033, 0.07, 'lowpass', 520, 140, 0.8, 0.9, 0.31)],
+    'wc_end': lambda: [swept(11040, 0.7, 'bandpass', 0.9, lambda t: 1050 - 800 * t, lambda t: 0.6 * min(1.0, t / 0.09) * math.exp(-t / 0.22) * min(1.0, (0.7 - t) / 0.2)), T('sine', 80, 38, 0.5, 0.8, 0.02), NO(11041, 0.06, 'lowpass', 460, 130, 0.8, 0.7, 0.02)],
+    'dr_sip': lambda: [sung(0.24, lambda t: 150 + 1000 * t, lambda t: 0.4 * min(1.0, t / 0.05) * min(1.0, max(0.0, 0.24 - t) / 0.12), ((1.0, 1.0), (2.0, 0.3), (3.0, 0.1))),
+        swept(11050, 0.24, 'bandpass', 1.6, lambda t: 480 + 4300 * t, lambda t: 0.5 * math.sin(math.pi * min(1.0, t / 0.24)) ** 1.5)],
+}
+SOUNDS.update(BOONS)
+# what the demon leaves the 주인공 (Wings, Whisper; (다음 버전), C-ㄷ-8). 악마의 날개: one beat of great leather wings (three takes; low
+# and soft, it is heard all the time you fly), the two of them spread (the skin filling with a clap) and folded (it creases and
+# shuts). 악마의 속삭임: 關係逆轉: the four characters' own sounds (관계역전) said by a mouth with no voice in it, twice, the second throat
+# larger and a moment late. The sphere closing round you: that, over a low hum that swells with it; a soft pulse for each second it
+# has left; what comes to it turned back (a glass note run backwards: it swells and is cut off where a bell would begin; three
+# takes); and gone (the breath let out, its notes coming down). Everything on the map at once: a great reversed swell, the moment
+# it all stops, and all of it going off away from you. Ready again: two breathy notes
+def wingbeat(seed, hi, g):
+    """a beat of great leather wings: the air they push (low, swelling, gone), the skin filling with a soft clap"""
+    return [swept(seed, 0.52, 'lowpass', 0.9, lambda t: (170 + 520 * math.exp(-((t - 0.14) / 0.07) ** 2)) * hi, lambda t: 1.9 * g * math.sin(math.pi * min(1.0, t / 0.52)) ** 2 * math.exp(-max(0.0, t - 0.2) / 0.14)),
+            swept(seed + 1, 0.3, 'bandpass', 1.2, lambda t: (820 + 900 * t) * hi, lambda t: 0.42 * g * math.exp(-((t - 0.12) / 0.045) ** 2)),
+            NO(seed + 2, 0.03, 'bandpass', 620 * hi, 260 * hi, 1.1, 0.8 * g, 0.15), T('sine', 104 * hi, 52, 0.16, 0.36 * g, 0.12)]
+SAID = [   # 관, 계, 역, 전 as a mouth shapes them: when, how long, where its three resonances go (Hz), and what each begins with
+    (0.0, 0.25, (430, 770), (860, 1260), (2350, 2500), ('k', 1500.0)), (0.27, 0.2, (350, 480), (2080, 1900), (2800, 2650), ('k', 2300.0)),
+    (0.49, 0.19, (310, 560), (2050, 1000), (2700, 2500), None), (0.72, 0.36, (380, 600), (1500, 1060), (2500, 2450), ('ch', 3600.0))]
+def whispered(seed, g, d, deep=1.0, said=SAID):
+    """the four said with breath alone"""
+    out = []
+    for i, (t0, dur, f1, f2, f3, c) in enumerate(said):
+        for j, (F, q, k) in enumerate(((f1, 5.0, 1.0), (f2, 8.0, 1.0), (f3, 9.0, 0.6))):
+            out.append(swept(seed + 10 * i + j, dur, 'bandpass', q, lambda t, F=F, dur=dur: (F[0] + (F[1] - F[0]) * min(1.0, t / (dur * 0.6))) * deep, lambda t, k=k, dur=dur: g * k * math.sin(math.pi * min(1.0, t / dur)) ** 0.7, d + t0))
+        if c: out.append(NO(seed + 10 * i + 5, 0.018 if c[0] == 'k' else 0.07, 'bandpass', c[1] * deep, c[1] * deep * 0.9, 1.6, g * (0.9 if c[0] == 'k' else 0.7), max(0.0, d + t0 - (0.01 if c[0] == 'k' else 0.05))))
+    return out
+def backwards(m, dur, g, d=0.0, parts=((1.0, 1.0), (2.0, 0.25), (2.76, 0.3), (5.4, 0.08))):
+    """a glass note the wrong way round: it swells out of nothing and stops where it would have been struck"""
+    return sung(dur, lambda t: NOTE(m), lambda t: g * math.exp((t - dur) / (dur * 0.3)) * min(1.0, max(0.0, dur - t) / 0.006), parts, d)
+DEVIL = {
+    **{'dw_flap' + ('' if i == 0 else '__%d' % i): (lambda i=i, hi=hi: wingbeat(11100 + 3 * i, hi, 0.8)) for i, hi in enumerate((1.0, 0.9, 1.1))},
+    'dw_open': lambda: [swept(11110, 0.55, 'bandpass', 0.9, lambda t: 300 + 1900 * min(1.0, t / 0.2), lambda t: 1.1 * min(1.0, t / 0.16) ** 1.6 * math.exp(-max(0.0, t - 0.2) / 0.1) * min(1.0, (0.55 - t) / 0.1)),
+        NO(11111, 0.035, 'bandpass', 1500, 420, 0.9, 1.4, 0.2), NO(11112, 0.09, 'lowpass', 520, 140, 0.8, 1.5, 0.2), T('sine', 120, 46, 0.28, 0.7, 0.2), NO(11113, 0.012, 'highpass', 3800, 2400, 0.8, 0.35, 0.2)],
+    'dw_fold': lambda: [swept(11120, 0.42, 'bandpass', 0.9, lambda t: 1700 - 3000 * t, lambda t: 0.8 * min(1.0, t / 0.04) * math.exp(-t / 0.14) * min(1.0, (0.42 - t) / 0.1))]
+        + [NO(11121 + i, 0.022, 'bandpass', 1500 - 190 * i, 700 - 70 * i, 1.0, 0.6 - 0.06 * i, 0.04 + 0.045 * i) for i in range(5)] + [NO(11127, 0.05, 'lowpass', 420, 130, 0.8, 1.2, 0.27), T('sine', 96, 48, 0.14, 0.5, 0.27)],
+    'wh_ball': lambda: whispered(11130, 1.5, 0.06) + whispered(11170, 1.1, 0.11, 0.8) + [backwards(74, 0.3, 0.26), backwards(81, 0.3, 0.14),
+        sung(1.35, lambda t: 58 + 26 * min(1.0, t / 0.35), lambda t: 0.5 * min(1.0, t / 0.3) * math.exp(-max(0.0, t - 0.5) / 0.4) * min(1.0, (1.35 - t) / 0.2), ((1.0, 1.0), (2.01, 0.5), (3.02, 0.22), (4.5, 0.08))),
+        swept(11210, 0.42, 'bandpass', 1.1, lambda t: 260 + 2400 * (t / 0.42) ** 2, lambda t: 0.7 * math.sin(math.pi * min(1.0, t / 0.42)) ** 2)],
+    'wh_beat': lambda: [T('sine', 118, 66, 0.2, 0.55), sung(0.42, lambda t: 147.0, lambda t: 0.24 * min(1.0, t / 0.05) * math.exp(-t / 0.13) * min(1.0, (0.42 - t) / 0.08), ((1.0, 1.0), (2.02, 0.4), (3.05, 0.16))), swept(11212, 0.3, 'bandpass', 2.0, lambda t: 1300 - 1400 * t, lambda t: 0.1 * math.sin(math.pi * min(1.0, t / 0.3)))],
+    **{'wh_turn' + ('' if i == 0 else '__%d' % i): (lambda i=i, m=m: [backwards(m, 0.16, 0.42), backwards(m + 7, 0.16, 0.2), swept(11214 + i, 0.2, 'bandpass', 2.2, lambda t: 900 + 5200 * (t / 0.2) ** 2, lambda t: 0.55 * (min(1.0, t / 0.15)) ** 2 * min(1.0, (0.2 - t) / 0.03)),
+        struck(NOTE(m + 12), GLASS, 0.3, 0.09, 0.155)]) for i, m in enumerate((86, 83, 89))},
+    'wh_all': lambda: [backwards(m, 0.46, g) for m, g in ((62, 0.4), (69, 0.3), (74, 0.24), (81, 0.16))] + [swept(11220, 0.46, 'highpass', 0.7, lambda t: 2400 + 3800 * (t / 0.46), lambda t: 0.62 * (t / 0.46) ** 3 * min(1.0, (0.46 - t) / 0.008)),
+        T('sine', 104, 30, 0.7, 1.2, 0.46), NO(11221, 0.12, 'lowpass', 700, 120, 0.8, 1.8, 0.46),
+        swept(11222, 1.15, 'bandpass', 0.9, lambda t: 2700 * math.exp(-t / 0.4) + 240, lambda t: 1.2 * min(1.0, t / 0.05) * math.exp(-t / 0.32) * min(1.0, (1.15 - t) / 0.25), 0.47)] + whispered(11230, 1.35, 0.5) + whispered(11270, 1.0, 0.56, 0.8),
+    'wh_end': lambda: [swept(11310, 0.75, 'bandpass', 0.9, lambda t: 1900 * math.exp(-t / 0.3) + 280, lambda t: 0.8 * min(1.0, t / 0.06) * math.exp(-t / 0.2) * min(1.0, (0.75 - t) / 0.18)), T('sine', 84, 52, 0.4, 0.4)] + [struck(NOTE(m), GLASS, 0.6, g, d) for m, g, d in ((81, 0.12, 0.0), (74, 0.12, 0.1), (69, 0.13, 0.21))],
+    'wh_ready': lambda: [l for k, (m, dur, d) in enumerate(((62, 0.34, 0.0), (65, 0.62, 0.2))) for l in (
+        sung(dur, lambda t, m=m: NOTE(m) * (1.0 + 0.006 * math.sin(2 * math.pi * 6.0 * t)), lambda t, dur=dur: 0.34 * math.sin(math.pi * min(1.0, t / dur)) ** 1.4, ((1.0, 1.0), (2.01, 0.4), (3.0, 0.2), (4.02, 0.08)), d),
+        swept(11320 + k, dur, 'bandpass', 4.0, lambda t, m=m: NOTE(m) * 4.0, lambda t, dur=dur: 0.4 * math.sin(math.pi * min(1.0, t / dur)) ** 1.4, d))],
+}
+SOUNDS.update(DEVIL)
+# ...and its third way and the new way of its wings ((다음 버전), C-ㄷ-10). 時間停止: everything winds down in a moment into one hard tock and a
+# stroke deep under it, and what is left is a thin high ringing that wavers and does not go anywhere, 시간정지 said into it by the same two
+# throats; a clock's tick for each second of it; and time going on: the tock, and the air of it all running up again. The leap: one great
+# beat straight down, the air going up past you
+STAY = [   # 시, 간, 정, 지
+    (0.0, 0.2, (300, 330), (2250, 2300), (3000, 3000), ('ch', 5200.0)), (0.22, 0.24, (620, 780), (1500, 1250), (2500, 2500), ('k', 1700.0)),
+    (0.49, 0.24, (420, 620), (1500, 1020), (2500, 2450), ('ch', 3400.0)), (0.75, 0.3, (330, 300), (2100, 2300), (2900, 3000), ('ch', 3700.0))]
+def tock(seed, g, d, f=1.0):
+    """one stroke of a great clock's escapement: the pallet on the tooth, the case it stands in"""
+    return [NO(seed, 0.007, 'bandpass', 3900 * f, 2900 * f, 1.4, 1.1 * g, d), T('triangle', 1480 * f, 1180 * f, 0.03, 0.32 * g, d), NO(seed + 1, 0.03, 'bandpass', 760 * f, 480 * f, 2.2, 0.9 * g, d + 0.002), T('sine', 236 * f, 150 * f, 0.07, 0.42 * g, d + 0.002)]
+def hangs(m, dur, g, d, slow):
+    """a note that goes nowhere: it only wavers"""
+    return sung(dur, lambda t: NOTE(m) * (1.0 + 0.0016 * math.sin(2 * math.pi * slow * t)), lambda t: g * min(1.0, t / 0.03) * (0.7 + 0.3 * math.cos(2 * math.pi * slow * t)) * math.exp(-t / (dur * 0.5)) * min(1.0, max(0.0, dur - t) / 0.3), ((1.0, 1.0), (2.76, 0.16), (5.4, 0.05)), d)
+DEVIL2 = {
+    'wh_stop': lambda: [backwards(m, 0.34, g) for m, g in ((50, 0.42), (57, 0.32), (74, 0.2), (81, 0.12))] + [swept(11400, 0.34, 'bandpass', 0.9, lambda t: 3600 - 9200 * t, lambda t: 1.0 * (t / 0.34) ** 1.5 * min(1.0, (0.34 - t) / 0.008)),
+        T('sine', 98, 29, 0.85, 1.25, 0.34), NO(11401, 0.1, 'lowpass', 620, 110, 0.8, 1.5, 0.34), hangs(98, 1.35, 0.14, 0.36, 3.1), hangs(103, 1.35, 0.1, 0.36, 2.3), hangs(91, 1.35, 0.09, 0.36, 1.7)] + tock(11402, 1.25, 0.34)
+        + whispered(11410, 1.35, 0.44, 1.0, STAY) + whispered(11450, 1.0, 0.5, 0.8, STAY),
+    'wh_tick': lambda: tock(11490, 1.9, 0.0) + tock(11492, 0.6, 0.15, 0.8),
+    'wh_go': lambda: tock(11494, 1.15, 0.0, 0.92) + [sung(0.75, lambda t: 46 + 230 * min(1.0, t / 0.5) ** 2, lambda t: 0.5 * min(1.0, t / 0.3) ** 1.5 * min(1.0, max(0.0, 0.75 - t) / 0.25), ((1.0, 1.0), (2.01, 0.4), (3.02, 0.16)), 0.03),
+        swept(11496, 0.8, 'bandpass', 1.0, lambda t: 240 + 3900 * min(1.0, t / 0.5) ** 2.2, lambda t: 1.05 * min(1.0, t / 0.42) ** 1.6 * math.exp(-max(0.0, t - 0.44) / 0.1) * min(1.0, max(0.0, 0.8 - t) / 0.12), 0.03)] + [struck(NOTE(m), GLASS, 0.5, g, d) for m, g, d in ((79, 0.1, 0.36), (86, 0.1, 0.45))],
+    'dw_leap': lambda: wingbeat(11500, 1.12, 1.5) + [swept(11503, 0.6, 'bandpass', 0.9, lambda t: 420 + 2600 * min(1.0, t / 0.3), lambda t: 0.75 * math.exp(-((t - 0.2) / 0.075) ** 2) + 0.24 * math.exp(-((t - 0.34) / 0.1) ** 2)), T('sine', 132, 46, 0.26, 0.6, 0.12)],
+}
+SOUNDS.update(DEVIL2)
 out_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'godot', 'sounds'); os.makedirs(out_dir, exist_ok=True)
 only = sys.argv[1:]
 for name in only:

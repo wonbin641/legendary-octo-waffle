@@ -105,7 +105,7 @@ func _ready() -> void:
 	if only == "view3": await _view3_check()
 	if only == "sky": await _sky_check()   # (to be run with both renderers: the full run, opengl3, has it too, but the flaw it was made for was Forward+'s)
 	if only == "drone": await _drone_check()
-	if only == "law": await _law_check(); await _forge_check()
+	if only == "law": await _law_check(); await _forge_check(); await _cloak_check(); await _ball_check(); await _ult_check()
 	if only == "queen": await _queen_check()
 	if only == "tame": await _tame_check()
 	if only == "finest": await _finest_check()   # (Forward+ only: what 최고 adds is drawn by nothing else; 1.106.0)
@@ -157,6 +157,9 @@ func _ready() -> void:
 	await _drone_check()   # (1.100.0: stage 4's 드론 A drawn, after them all)
 	await _law_check()   # (1.101.0: the elf's scope, after them all)
 	await _forge_check()   # (1.102.0: the dwarf's giant turret and hammer, drawn)
+	await _cloak_check()   # ((다음 버전): 바람걸음 drawn on you)
+	await _ball_check()   # ((다음 버전): the ball of 악마의 속삭임's way 1)
+	await _ult_check()   # ((다음 버전): stage 6's ultimates, and how far they reach)
 	await _queen_check()   # (1.102.0: stage 4-2's queen bee drawn, after them all)
 	await _tame_check()   # (1.104.0: the green line round the animals you have tamed, drawn, after them all)
 	main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
@@ -1457,6 +1460,149 @@ func _forge_check() -> void:
 	check("거대 룬 포탑 as it is drawn (X, the gauge full): from twelve metres off it stands in the picture from the ground to three people's height (5.4 m), solid, blue on it; V before it is the rune hammer, in the right half of your view with the gun gone from it, and it gives the turret 300 of its health; then the gun is back",
 		B != null and B.k == 1.0 and absf(tall - 5.4) < 0.45 and seen[0] > 0.9 and seen[1] > 0.02 and seen[1] > float(seen[2]) * 3.0 and ham.slice(0, 4) == [true, true, true, false] and ham[4] > 0.03 and ham[4] > float(ham[5]) * 3.0 and ham.slice(6) == [1300.0, false, true], [snappedf(tall, 0.01), seen, ham])
 	_draws(true); main.to_menu(); Store.save = keep; Store.persist(); main.command("gfx " + gfx); main.apply_settings(); await _frames(2)
+## 바람걸음 ((다음 버전), WindWalk; the owner's, C-ㄷ-6: "투명") as this renderer draws it on you (Cloak): before a board of red and
+## white squares the pistol in your hands, and in 3인칭 the 주인공, cover what is behind them; the skill on, the squares show through
+## them, and enough of them is left to see that they are there; the skill over, they cover it as they did
+func _cloak_check() -> void:
+	var P: Player = main.player; var keep: Dictionary = Store.save.duplicate(true); var gfx := str(Store.settings.gfx); var third: bool = Store.settings.view3; main.command("gfx low"); _draws(false)
+	Store.save.law = Law.blank(); Store.save.law.won = ["elf"]; Store.save.loadout = ["pistol", null, null, null, null, null, null]
+	main.command("start 1"); await _game(0.9); P.invuln = 1e9; main.v3.choose(false, "man"); await _game(0.3)
+	for e in main.enemies.list: e.pos = Vector3(500.0, 0.0, 500.0); e.alert = false
+	P.pos = Vector3(0.0, 0.0, 6.0); P.yaw = 0.0; P.pitch = 0.0; await _game(0.6); var board := MeshInstance3D.new(); board.mesh = QuadMesh.new(); (board.mesh as QuadMesh).size = Vector2(9.0, 6.0)
+	var sh := Shader.new(); sh.code = "shader_type spatial; render_mode unshaded, fog_disabled, cull_disabled; void fragment() { vec2 q = floor(UV * vec2(45.0, 30.0)); ALBEDO = mod(q.x + q.y, 2.0) < 0.5 ? vec3(0.8) : vec3(0.7, 0.02, 0.02); }"
+	var mt := ShaderMaterial.new(); mt.shader = sh; board.material_override = mt; board.position = Vector3(0.0, 1.6, 3.2); main.add_child(board)
+	var apart_ := func(p: Color, o: Color) -> float: return absf(p.r - o.r) + absf(p.g - o.g) + absf(p.b - o.b)
+	var seen := {}; var w: WindWalk = main.enemies.wind
+	for behind: bool in [false, true]:
+		main.v3.choose(behind, "man"); await _game(0.8); var it: Node3D = main.v3.hero if behind else main.view; var row := []; var mask := []; w.cd = 0.0
+		for step in 3:
+			if step == 1: w.press(); await _game(0.8)
+			elif step == 2: w.left = 0.01; await _game(0.8)
+			var two: Array = await _with_and_without(it); var a: Image = two[0]; var b: Image = two[1]; var sum := 0.0
+			if step == 0:   # (the places it covers)
+				for y in range(0, a.get_height(), 3):
+					for x in range(0, a.get_width(), 3):
+						if apart_.call(a.get_pixel(x, y), b.get_pixel(x, y)) > 0.3: mask.push_back(Vector2i(x, y))
+			for q: Vector2i in mask: sum += apart_.call(a.get_pixelv(q), b.get_pixelv(q))
+			row.push_back(snappedf(sum / maxf(1.0, mask.size()), 0.001))   # (how far the picture with it is from the one without there, 0 to 3)
+		row.push_back(mask.size()); seen["the hero" if behind else "the pistol"] = row
+	check("바람걸음 as it is drawn on you, before a board of red and white squares: the pistol in your hands, and from behind the hero, solid before it; while it is on the squares show through them, their edges still there to be seen; over, as solid as before",
+		seen.values().all(func(q): return q[3] > 900 and q[1] < q[0] * 0.55 and q[1] > q[0] * 0.03 and absf(q[2] / q[0] - 1.0) < 0.15), seen)
+	board.queue_free(); main.v3.choose(third, "man"); _draws(true); main.to_menu(); Store.save = keep; Store.persist(); main.command("gfx " + gfx); main.apply_settings(); await _frames(2)
+
+## 악마의 속삭임's ball and 악마의 날개 ((다음 버전), the demon's, C-ㄷ-8, C-ㄷ-10; WhisperArt, WingArt) as this renderer draws them. Let down
+## slowly by the wings, their ends are seen at both edges of the picture and nowhere near where you aim, not at all while you do; from
+## behind they stand to both sides of him and leave the place round the crosshair clear. The ball up, there is from within a violet veil at
+## the edges and next to nothing in the middle, and from behind it is about him, he seen in it; it over, nothing of it is left. With time
+## stopped each shot that hangs has its dial and its streak, and once it goes on they are gone
+func _ball_check() -> void:
+	var P: Player = main.player; var keep: Dictionary = Store.save.duplicate(true); var gfx := str(Store.settings.gfx); var third: bool = Store.settings.view3; var set0 := [Store.settings.get("wings", true), Store.settings.get("whisper", "ball")]; main.command("gfx low"); _draws(false)
+	Store.save.law = Law.blank(); Store.save.law.won = ["demon"]; Store.save.loadout = ["pistol", null, null, null, null, null, null]; Store.settings.wings = true; Store.settings.whisper = "ball"
+	main.command("start 1"); await _game(0.9); P.invuln = 1e9; main.v3.choose(false, "man"); await _game(0.3)
+	for e in main.enemies.list: e.pos = Vector3(500.0, 0.0, 500.0); e.alert = false
+	P.pos = Vector3(0.0, 0.0, 6.0); P.yaw = 0.0; P.pitch = 0.0; await _game(0.6)
+	var far := func(two: Array, part: Rect2) -> Array:   # (how far the picture with it is from the one without there, 0 to 3; and how much more violet it is: red and blue over green)
+		var a: Image = two[0]; var b: Image = two[1]; var W := a.get_width(); var H := a.get_height(); var n := 0; var sum := 0.0; var hue := 0.0
+		for y in range(int(part.position.y * H), int(part.end.y * H), 3):
+			for x in range(int(part.position.x * W), int(part.end.x * W), 3):
+				var p := a.get_pixel(x, y); var q := b.get_pixel(x, y); n += 1; sum += absf(p.r - q.r) + absf(p.g - q.g) + absf(p.b - q.b); hue += (p.r + p.b) * 0.5 - p.g - ((q.r + q.b) * 0.5 - q.g)
+		return [snappedf(sum / maxf(1.0, n), 0.001), snappedf(hue / maxf(1.0, n), 0.001)]
+	var mask: Array[Vector2i] = []; var plain := 0.0; var apart := func(two: Array) -> float:   # (how far the two are from each other over the places he covers)
+		var sum := 0.0
+		for q in mask: var p: Color = (two[0] as Image).get_pixelv(q); var o: Color = (two[1] as Image).get_pixelv(q); sum += absf(p.r - o.r) + absf(p.g - o.g) + absf(p.b - o.b)
+		return sum / maxf(1.0, mask.size())
+	var mid := Rect2(0.47, 0.45, 0.06, 0.1); var w: Whisper = main.enemies.whisper; var seen := {}
+	for behind: bool in [false, true]:
+		main.v3.choose(behind, "man"); await _game(0.8); var row := []; var air := []
+		P.pos = Vector3(0.0, 9.0, 6.0); P.vel = Vector3.ZERO; P.grounded = false; await _game(0.9); var wg: Array = await _with_and_without(main.v3.hero.wings if behind else main.v3.ends); air = [P.glide, _other(wg, Rect2(0.1, 0.1, 0.8, 0.8)), _other(wg, mid), _other(wg, Rect2(0.0, 0.0, 0.2, 1.0)), _other(wg, Rect2(0.8, 0.0, 0.2, 1.0)), _other(wg, Rect2(0.3, 0.0, 0.4, 1.0))]
+		if not behind: P.pos.y = 9.0; _mouse_at(MOUSE_BUTTON_RIGHT, true); await _game(0.8); wg = await _with_and_without(main.v3.ends); air.append_array([P.glide, main.guns.ads > 0.95, _other(wg, Rect2(0.0, 0.0, 1.0, 1.0))]); _mouse_at(MOUSE_BUTTON_RIGHT, false)
+		P.pos = Vector3(0.0, 0.0, 6.0); P.vel = Vector3.ZERO; P.grounded = true; await _game(0.9); seen["the wings from behind" if behind else "their ends"] = air
+		if behind:
+			var bare: Array = await _with_and_without(main.v3.hero); var a: Image = bare[0]; var b: Image = bare[1]
+			for y in range(0, a.get_height(), 3):
+				for x in range(0, a.get_width(), 3): if absf(a.get_pixel(x, y).r - b.get_pixel(x, y).r) + absf(a.get_pixel(x, y).g - b.get_pixel(x, y).g) + absf(a.get_pixel(x, y).b - b.get_pixel(x, y).b) > 0.3: mask.push_back(Vector2i(x, y))
+			plain = apart.call(bare)
+		w.cd = 0.0; w.press(); await _game(0.7); var two: Array = await _with_and_without(w.art); row.append_array([w.on, far.call(two, Rect2(0.0, 0.0, 1.0, 0.16)), far.call(two, Rect2(0.0, 0.2, 0.14, 0.6)), far.call(two, mid), _other(two, Rect2(0.0, 0.0, 1.0, 1.0))])
+		if behind:   # (where he was in the picture, now that the ball is about him: with him and without, against the same with no ball)
+			var him: Array = await _with_and_without(main.v3.hero); row.push_back([mask.size(), snappedf(apart.call(him) / maxf(0.001, plain), 0.01)])
+		w.left = 0.01; await _game(0.9); two = await _with_and_without(w.art); row.append_array([w.on, _other(two, Rect2(0.0, 0.0, 1.0, 1.0))]); seen["from behind" if behind else "from within"] = row
+	main.v3.choose(false, "man"); Store.settings.whisper = "all"; await _game(0.6); w.cd = 0.0; var him: Enemies.Foe = main.enemies.list[0]; him.pos = Vector3(0.0, 0.0, -12.0)   # (way 2: twelve shots of one of theirs held in the air before you, the wave going out over them and they back along it)
+	main.proj.by = him
+	for i in 12: main.proj.bullet(Vector3(-5.5 + i, 1.2 + 0.25 * (i % 4), -3.0), Vector3(-5.5 + i, 1.2 + 0.25 * (i % 4), 40.0), 3.0, 9.0, 0.0)
+	main.proj.by = null; w.press(); await _game(0.12); var wv: Array = await _with_and_without(w.art.wave); await _game(0.33); var back := w.turned.size(); var tr: Array = await _with_and_without(w.art.trails)
+	seen["the wave, the streaks"] = [_other(wv, Rect2(0.0, 0.0, 1.0, 1.0)), back, _other(tr, Rect2(0.2, 0.3, 0.6, 0.35))]
+	Store.settings.whisper = "stop"; w.leave(); main.proj.clear(); await _game(0.9); w.cd = 0.0; main.proj.by = him   # (way 3: twelve of one of theirs in full flight, across the view, stopped)
+	for i in 12: main.proj.bullet(Vector3(-5.5 + i, 1.2 + 0.25 * (i % 4), -3.0), Vector3(24.5 + i, 1.2 + 0.25 * (i % 4), 5.0), 40.0, 9.0, 0.0)
+	main.proj.by = null; w.press(); await _game(1.2); var dl: Array = await _with_and_without(w.art.dials); var sk: Array = await _with_and_without(w.art.trails); var hangs := [w.halts(), w.n, main.proj.list.size(), _other(dl, Rect2(0.1, 0.3, 0.8, 0.4)), far.call(dl, Rect2(0.1, 0.3, 0.8, 0.4))[1], _other(sk, Rect2(0.1, 0.3, 0.8, 0.4))]
+	w.left = 0.01; await _game(0.4); dl = await _with_and_without(w.art.dials); sk = await _with_and_without(w.art.trails); hangs.append_array([w.on, _other(dl, Rect2(0.0, 0.0, 1.0, 1.0)), _other(sk, Rect2(0.0, 0.0, 1.0, 1.0))]); seen["time stopped"] = hangs
+	var A: Array = seen["from within"]; var B: Array = seen["from behind"]; var E: Array = seen["their ends"]; var G_: Array = seen["the wings from behind"]; var S_: Array = seen["time stopped"]
+	check("악마의 날개 as they are drawn: let down slowly by them you see their ends at both edges of the picture, nothing of them in the middle two fifths of it, and none of them at all while you aim; from behind the 주인공's stand to both sides of him, the place round the crosshair clear of them",
+		E[0] and E[3] > 0.02 and E[4] > 0.02 and E[2] == 0.0 and E[5] < 0.002 and E[6] and E[7] and E[8] < 0.001 and G_[0] and G_[1] > 0.05 and G_[2] < 0.02, [E, G_])
+	check("악마의 속삭임's ball as it is drawn: from within a violet veil at the edges of the picture and nothing of it in the middle, where you aim; from behind it is about him, he plain to see in it, the crosshair clear of that too; over, nothing of it is left. The second way: its wave over the whole picture, and a streak behind each of the twelve shots on their way back. The third: a violet dial and a streak at each of twelve that hang in the air, and none of either once time goes on",
+		A[0] and A[1][0] > 0.03 and A[1][0] < 0.45 and A[1][1] > 0.02 and A[2][0] > 0.03 and A[2][1] > 0.02 and A[3][0] < 0.02 and A[4] > 0.3 and not A[5] and A[6] < 0.002
+		and B[0] and B[2][0] > 0.1 and B[2][1] > 0.05 and B[3][0] < 0.05 and B[4] > 0.25 and B[5][0] > 900 and B[5][1] > 0.4 and not B[6] and B[7] < 0.002
+		and seen["the wave, the streaks"][0] > 0.2 and seen["the wave, the streaks"][1] == 12 and seen["the wave, the streaks"][2] > 0.004
+		and S_[0] and S_[1] >= 12 and S_[2] == S_[1] and S_[3] > 0.004 and S_[4] > 0.0 and S_[5] > 0.001 and not S_[6] and S_[7] == 0.0 and S_[8] < 0.001, seen)
+	main.v3.choose(third, "man"); _draws(true); main.to_menu(); Store.save = keep; Store.settings.wings = set0[0]; Store.settings.whisper = set0[1]; Store.persist(); main.command("gfx " + gfx); main.apply_settings(); await _frames(2)
+
+## stage 6's ultimates ((다음 버전), UltArt; the owner's, C-ㄷ-14: "이펙트가 불분명하고 범위도 잘 모르겠어. 좀 눈에 띄게 해봐") as this renderer
+## draws them. Looked at from straight above, the last of the line's own light, whichever way from the middle, is where the ultimate
+## ends by the rules (RealmKit.inside: run.gd's _law_ults), over whatever lies there; in your people's colour, or the danger red. And
+## from where you stand, in it and twenty metres off, there is no missing it: the arrows, the flames, the blade's wave as well
+func _ult_check() -> void:
+	var P: Player = main.player; var gfx := str(Store.settings.gfx); main.command("gfx low"); _draws(false); main.command("start 1"); await _game(0.9); P.invuln = 1e9
+	for e in main.enemies.list: e.pos = Vector3(500.0, 0.0, 500.0); e.alert = false
+	P.pos = Vector3(0.0, 0.0, 6.0); P.yaw = 0.0; P.pitch = 0.0; await _game(0.6); var at := Vector3(0.0, 0.0, 6.0); UltArt.plain = true
+	# (over a part of the yard where the line has something to lie on nearly all round, for the widest of them too: not the sea, nor under a roof, nor up on what is higher than it is drawn)
+	var over := at; var most := -1
+	for x in range(-48, 49, 6):
+		for z in range(-48, 49, 6):
+			var n := 0
+			for r: float in [6.0, 9.0, 10.0, 14.2]:
+				for i in 40:
+					var w := Vector3(x + cos(i * TAU / 40.0) * (r - 0.1), 20.0, z + sin(i * TAU / 40.0) * (r - 0.1)); if Phys.raycast_static(w, Vector3.DOWN, 40.0) and absf(20.0 - Phys.rh_t) < 0.4: n += 1
+			if n > most: most = n; over = Vector3(x, 0.0, z)
+	var top := Camera3D.new(); main.add_child(top); top.projection = Camera3D.PROJECTION_ORTHOGONAL; top.near = 0.1; top.far = 80.0; top.environment = main.cam.environment; top.attributes = main.cam.attributes; top.cull_mask = main.cam.cull_mask
+	top.global_position = over + Vector3(0.0, 40.0, 0.0); top.rotation = Vector3(-PI / 2.0, 0.0, 0.0); var follow = main.picture.follow; main.picture.follow = top; main.view.visible = false
+	var rings := {}
+	for q: Array in [["star", false], ["dome", false], ["furnace", false], ["rage", false], ["star", true], ["dome", true], ["furnace", true], ["rage", true]]:
+		var U: Dictionary = Races.ULT; var r: float = {"star": U.elf.r, "dome": U.dwarf.r, "furnace": U.demon.r, "rage": 14.2}[q[0]]; top.size = 2.0 * r + 3.0
+		var a := UltArt.Area.new(q[0], q[1], r, {"star": 14.0, "dome": 7.0, "furnace": 6.0, "rage": 4.0}[q[0]]); main.add_child(a); main.picture.scene_cam.size = top.size   # (FarScope.copy hands on a frustum's size only)
+		for i in 60: a.step(over, 1.0, 5.0, 1.0 / 60.0)
+		var two: Array = await _with_and_without(a); var A: Image = two[0]; var B: Image = two[1]; var m := top.size / A.get_height(); var far := []; var hue := Vector3.ZERO
+		for i in 40:   # (the last place on the way out that is lighter for it in any colour, or, where the ground is white already, of its colour: the hem past the line is only darker)
+			var w := Vector2(cos(i * TAU / 40.0), sin(i * TAU / 40.0)); var d := r + 1.2
+			while d > 0.0:
+				var x := roundi(A.get_width() / 2.0 + w.x * d / m); var y := roundi(A.get_height() / 2.0 + w.y * d / m); d -= m * 0.5
+				if x < 0 or y < 0 or x >= A.get_width() or y >= A.get_height(): continue
+				var p := A.get_pixel(x, y); var o := B.get_pixel(x, y)
+				var dr := p.r - o.r; var dg := p.g - o.g; var db := p.b - o.b
+				if maxf(dr, maxf(dg, db)) > 0.12 or maxf(absf(dr - db), maxf(absf(dr - dg), absf(dg - db))) > 0.15: break
+			far.push_back(d)
+			for u: float in [0.04, 0.08, 0.12]: var p := A.get_pixel(clampi(roundi(A.get_width() / 2.0 + w.x * (r - u) / m), 0, A.get_width() - 1), clampi(roundi(A.get_height() / 2.0 + w.y * (r - u) / m), 0, A.get_height() - 1)); hue += Vector3(p.r, p.g, p.b) / 3.0   # (its colour: on the line itself)
+		far.sort(); hue /= 40.0; rings["%s%s" % ["their " if q[1] else "", q[0]]] = [snappedf(far[4] - r, 0.01), snappedf(far[35] - r, 0.01), snappedf(far[39] - r, 0.01), snappedf(m, 0.001), hue.snappedf(0.01)]; a.queue_free()
+	main.picture.follow = follow; top.queue_free()
+	# from where you stand: in the middle of one of theirs; before your own, twenty metres off
+	var seen := {}
+	for q: Array in [["star", true, 0.0], ["dome", true, 0.0], ["furnace", true, 0.0], ["star", false, 20.0], ["dome", false, 20.0], ["furnace", false, 20.0], ["aim", false, 20.0], ["rage", false, 0.0]]:
+		var a := UltArt.Area.new(q[0], q[1], {"star": 9.0, "dome": 6.0, "furnace": 10.0, "aim": 9.0, "rage": 14.2}[q[0]], {"star": 14.0, "dome": 7.0, "furnace": 6.0, "aim": 14.0, "rage": 4.0}[q[0]]); main.add_child(a); P.pitch = -0.2 if q[2] == 0.0 else -0.05; await _frames(2)
+		for i in 60: a.step(at - Vector3(0.0, 0.0, q[2]), 1.0, 5.0, 1.0 / 60.0)
+		seen["%s%s %d m" % ["their " if q[1] else "", q[0], q[2]]] = _other(await _with_and_without(a), Rect2(0.0, 0.0, 1.0, 1.0)); a.queue_free()
+	P.pitch = 0.0; var rain := UltArt.Rain.new(); main.add_child(rain)
+	for i in 6: rain.fall(at + Vector3(i - 2.5, 13.5, -14.0), at + Vector3(i - 2.5, 0.0, -14.0), false, 1.0, 0.34)
+	rain.step(0.1); seen["six arrows"] = _other(await _with_and_without(rain), Rect2(0.0, 0.0, 1.0, 1.0)); rain.queue_free()
+	for k: String in ["flames", "wave"]:
+		var n: MeshInstance3D = UltArt.coat(false) if k == "flames" else UltArt.wave(false, false); main.add_child(n); n.global_position = at + Vector3(0.0, 0.0 if k == "flames" else 1.2, -5.0); n.scale = Vector3.ONE * (2.1 if k == "flames" else 1.0)
+		if k == "flames": (n.material_override as ShaderMaterial).set_shader_parameter("u_clock", 1.0)
+		seen[k] = _other(await _with_and_without(n), Rect2(0.0, 0.0, 1.0, 1.0)); n.queue_free()
+	main.view.visible = true
+	var hue_ok := func(k: String) -> bool: var c: Vector3 = rings[k][4]; return (c.x > c.y + 0.15 and c.x > c.z + 0.1) if k.begins_with("their") else {"star": c.z > c.x + 0.05, "dome": c.x > c.z + 0.2 and c.y > c.z + 0.1, "furnace": c.x > c.z + 0.2, "rage": c.x > c.z + 0.2}[k]
+	check("stage 6's ultimates as they are drawn, from straight above: whichever way from the middle, the last of the line's light is where the ultimate ends, to a few centimetres (the star 9 m, the steam 6, the fire 10, the orc's waves 14.2), over the ground and what lies on it; your people's own colour, one of theirs red",
+		rings.size() == 8 and rings.values().all(func(k: Array) -> bool: return k[0] > -0.12 and k[1] < 0.09 and k[2] < 0.15) and rings.keys().all(hue_ok), [rings, over, most])
+	check("...and there is no missing it: from within one of theirs, and twenty metres from your own, a good part of the picture is another with it; the dashed line of where the elves' would come down is seen from as far; the arrows, the orc's flames and his sword's wave are drawn", seen["their star 0 m"] > 0.4 and seen["their dome 0 m"] > 0.5 and seen["their furnace 0 m"] > 0.3 and seen["star 20 m"] > 0.08 and seen["dome 20 m"] > 0.03 and seen["furnace 20 m"] > 0.015
+		and seen["aim 20 m"] > 0.01 and seen["rage 0 m"] > 0.012 and seen["six arrows"] > 0.015 and seen.flames > 0.014 and seen.wave > 0.01, seen)
+	_draws(true); main.to_menu(); main.command("gfx " + gfx); main.apply_settings(); await _frames(2)
+
 ## the picture with something in it, and without (the HUD off it, the fight held still)
 func _with_and_without(n: Node3D) -> Array:
 	main.hold = true; main.hud.visible = false; _draws(true); await _frames(4); var a := _picture(); n.visible = false; await _frames(4); var b := _picture()
