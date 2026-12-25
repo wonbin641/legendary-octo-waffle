@@ -37,6 +37,6 @@ if [ -f "$KP" ]; then
 else python3 -I "$HERE/apk.py" put "$OUT/bare.apk" "$HERE/apk.sig" "$OUT/Yarr07.apk"; echo "no signing key here: the signature made with the tested one (tools/release/apk.sig)"; fi
 rm "$OUT/bare.apk"
 "$BT/apksigner" verify --print-certs "$OUT/Yarr07.apk" > "$ROOT/build/android-signature.log" 2>&1 || { echo "the signature does not hold:"; head -5 "$ROOT/build/android-signature.log"; exit 1; }
-grep -E "Signer #1 certificate (DN|SHA-256)" "$ROOT/build/android-signature.log"
+grep -E "certificate (DN|SHA-256)" "$ROOT/build/android-signature.log" || true   # (only told: build-tools 37 says "V3.0 Signer: certificate DN" where 36 said "Signer #1 certificate DN", and the first 1.107.0 went out without its app for that)
 "$BT/aapt2" dump badging "$OUT/Yarr07.apk" | grep -E "^package:|^sdkVersion|^targetSdkVersion|^uses-permission|^application-label:|^native-code" || true
 echo "apk: $(du -h "$OUT/Yarr07.apk" | cut -f1)  version $VERSION (code $CODE)"
