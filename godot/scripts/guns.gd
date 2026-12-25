@@ -448,7 +448,7 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 					enemies.cause = ""; enemies.yours = false; enemies.sure = false
 				if (W.get("flame", false) or amp > 1.0) and eh.enemy.alive: enemies.ignite(eh.enemy)   # and sets it alight: it burns on for a while
 				hit_any = true
-				if eh.weak: head = true
+				if eh.weak or int(eh.part.get("skull", -1)) >= 0: head = true   # (2-2: one of the giant's two hundred burst)
 				if toy: hit_snd = _toy_hit(muz, at, k, hit_snd, -d)
 				elif lz: hit_snd = _laser_hit(muz, at, hit_snd, -d)
 				elif k < 3 and fx: fx.tracer(muz, at, lens.thin(at.distance_to(o)))

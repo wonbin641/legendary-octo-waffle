@@ -87,7 +87,7 @@ const STAGE_STYLE := {
 	# 2-2, the ruined city (1.102.0, the owner's picture of him over it and the video of him in its street): a storm at dusk, its
 	# one bright hole in the north-west behind him (RuinsArt.PATCH: the light comes from there, so what faces you is lit by the
 	# grey sky and the fires), the towers gone in the haze, rain, lightning
-	22: {"day": true, "ruins": true, "fire": true, "fog": [0.225, 0.268, 0.282], "density": 0.0118, "horizon": [0.225, 0.268, 0.282], "zenith": [0.03, 0.04, 0.05], "glow": [0.1, 0.1, 0.08], "hemi": ["93a5b2", "37342f", 0.85], "moon": ["c3d6de", 0.8], "exposure": 1.1,
+	22: {"day": true, "ruins": true, "fire": true, "fog": [0.225, 0.268, 0.282], "density": 0.0102, "horizon": [0.225, 0.268, 0.282], "zenith": [0.03, 0.04, 0.05], "glow": [0.1, 0.1, 0.08], "hemi": ["93a5b2", "37342f", 0.85], "moon": ["c3d6de", 0.8], "exposure": 1.1,
 		"lamp": ["ff8a3c", 1.9], "seed": 227, "sunOff": [-34, 42, -60]},
 	# inside the spaceship: dark plating, cold blue-white light
 	4: {"indoor": true, "ship": true, "fog": [0.012, 0.016, 0.026], "density": 0.011, "zenith": [0.004, 0.006, 0.012], "glow": [0.02, 0.03, 0.05], "hemi": ["8aa0d0", "34363e", 0.85], "moon": ["e2ecff", 0.75], "lamp": ["9fd4ff", 1.5],

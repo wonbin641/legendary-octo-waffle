@@ -21687,8 +21687,10 @@ func _colossus() -> void:
 	check("1.102.0 (the owner's: \"이 거대 좀비 보스가 스테이지2-2의 보스이고 굉장히 세\"): 2-2 comes after 2-1 on the board and opens once that is cleared (and stays cleared through the last phone app, which does not know it); there is him alone, 시체 거인, thirty thousand health, more than any other in the game and thirteen times stage 2's own boss; you have a thousand here, and the bites besides",
 		Store.STAGE_TAG[ST] == "2-2" and Store.STAGE_ORDER.find(ST) == Store.STAGE_ORDER.find(Store.ST_WALL) + 1 and not shut and open_ and kept == [2, 21, 22] and en.list.size() == 1 and gm.boss == C.e and gm.goal == 1 and C.e.hp == Colossus.HP and B.name == Colossus.NAME and float(B.scale) == Colossus.SIZE and float(B.hp) == Colossus.HP
 		and Colossus.HP >= 13.0 * float(Game.BOSS[2].hp) and Game.BOSS.values().all(func(q: Dictionary) -> bool: return float(q.hp) <= Colossus.HP) and pl.hp == 1000.0 and Store.undead(ST) and not Store.bodiless(ST), [shut, open_, kept, en.list.size(), gm.goal, C.e.hp, pl.hp])
-	# ---- the city: you in the open, every way in free; nowhere he cannot reach you; from anywhere in it something to hide behind is near
-	var way_in := []; var ok := {}; var q0 := Vector2i(roundi(C.rig.pos.x / 2.0), roundi(C.rig.pos.z / 2.0)); var qs: Array[Vector2i] = [q0]; ok[q0] = true
+	# ---- the city ((다음 버전), C-ㅂ-14, the owner's: "맵이 너무 작다. 보이는 맵은 넓은데 갈 수 있는곳은 보이는곳보다 작다. 보이는곳 다 갈 수 있게
+	# 만들어. 맵의 경계를 분명히 해야해"; till then 124 m of it, shut in by walls nobody saw): every way in free; nowhere he cannot reach you; from anywhere in it something to hide behind is near
+	const OUT := 45   # (two-metre squares from its middle to the wall)
+	var way_in := []; var ok := {}; var q0 := Vector2i(roundi(C.rig.pos.x / 2.0), roundi(C.rig.pos.z / 2.0)); var qs: Array[Vector2i] = [q0]; ok[q0] = true; var held_ := []
 	for q: Array in Ruins.GATES:
 		var a := Vector3(q[0], 0, q[1])
 		if Phys.collide_at(a.x, 0.05, a.z, 0.4, 1.7) != null or not R.walkable(a.x, a.z) or R.trail(a, Ruins.START).size() < 20: way_in.push_back(q)
@@ -21696,12 +21698,13 @@ func _colossus() -> void:
 		var c: Vector2i = qs.pop_back()
 		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 			var n: Vector2i = c + d
-			if not ok.has(n) and absi(n.x) < 32 and absi(n.y) < 32 and R.free_for_him(Vector3(n.x * 2.0, 0, n.y * 2.0)): ok[n] = true; qs.push_back(n)
+			if not ok.has(n) and absi(n.x) <= OUT and absi(n.y) <= OUT and R.free_for_him(Vector3(n.x * 2.0, 0, n.y * 2.0)): ok[n] = true; qs.push_back(n)
 	var mine: Array[Vector3] = []; var safe := []
-	for z in range(-30, 31):
-		for x in range(-30, 31):
+	for z in range(-OUT, OUT + 1):
+		for x in range(-OUT, OUT + 1):
 			var p := Vector3(x * 2.0, 0, z * 2.0)
-			if not R.walkable(p.x, p.z) or Phys.collide_at(p.x, 0.05, p.z, 0.4, 1.7) != null: continue
+			if Phys.collide_at(p.x, 0.05, p.z, 0.4, 1.7) != null: continue
+			if not R.walkable(p.x, p.z): held_.push_back(p); continue
 			mine.push_back(p)
 			if ok.has(Vector2i(x, z)): continue
 			var near_ := false
@@ -21709,6 +21712,60 @@ func _colossus() -> void:
 				for dz in range(-5, 6):
 					if not near_ and dx * dx + dz * dz <= 36 and ok.has(Vector2i(x + dx, z + dz)): near_ = true
 			if not near_: safe.push_back(p)
+	var reach_ := {}; var r0 := Vector2i(Phys.nav_i(Ruins.START.x), Phys.nav_i(Ruins.START.z)); qs = [r0]; reach_[r0] = true   # (metre by metre from where you start)
+	while not qs.is_empty():
+		var c: Vector2i = qs.pop_back()
+		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n: Vector2i = c + d
+			if not reach_.has(n) and n.x >= 0 and n.y >= 0 and n.x < Phys.nav_n and n.y < Phys.nav_n and not Phys.nav_blocked[n.y * Phys.nav_n + n.x]: reach_[n] = true; qs.push_back(n)
+	var there_ := func(x: float, z: float) -> bool: return range(4).any(func(k: int) -> bool: return reach_.has(Vector2i(Phys.nav_i(x + (k % 2) - 0.5), Phys.nav_i(z + (k / 2) - 0.5))))
+	var out_of := func(p: Vector3) -> bool:   # (a corner the metre squares are too coarse for: can you get out of it, a quarter of a metre at a time?)
+		var been := {Vector2i.ZERO: true}; var e_: Array[Vector2i] = [Vector2i.ZERO]
+		while not e_.is_empty() and been.size() < 3000:
+			var c: Vector2i = e_.pop_front()
+			for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var k := c + d; var v := p + Vector3(k.x, 0, k.y) * 0.25
+				if been.has(k) or Phys.collide_at(v.x, 0.05, v.z, Player.R, 1.7) != null: continue
+				if reach_.has(Vector2i(Phys.nav_i(v.x), Phys.nav_i(v.z))): return true
+				been[k] = true; e_.push_back(k)
+		return false
+	var cut := mine.filter(func(p: Vector3) -> bool: return not there_.call(p.x, p.z) and not out_of.call(p)); var rooms := []   # (rooms: of each building's ground floor, how much of it you can walk; its middle's worst place for him, how far he is from that)
+	for q: Array in R.plan:
+		if q[4] != "open": continue
+		var all_ := 0; var mine_ := 0; var deep := [0.0, Vector3.ZERO, Vector3.ZERO]
+		for x in range(ceili(q[0]) + 1, floori(q[2])):
+			for z in range(ceili(q[1]) + 1, floori(q[3])):
+				all_ += 1
+				if Phys.collide_at(x, 0.05, z, 0.4, 1.7) != null or not there_.call(x, z): continue
+				mine_ += 1; var bd := 1e9; var by_ := Vector3.ZERO
+				for dx in range(-9, 10):
+					for dz in range(-9, 10):
+						var n := Vector2i(roundi(x / 2.0) + dx, roundi(z / 2.0) + dz); var dd := Vector2(n.x * 2.0 - x, n.y * 2.0 - z).length()
+						if dd < bd and ok.has(n): bd = dd; by_ = Vector3(n.x * 2.0, 0, n.y * 2.0)
+				if bd > float(deep[0]): deep = [bd, Vector3(x, 0, z), by_]
+		rooms.push_back([snappedf(float(mine_) / all_, 0.01), snappedf(deep[0], 0.1), deep[1], deep[2]])
+	check("the city, twice as large as it was: from where you start you can walk to all of it, right up to the wall round it and right through each of its seven buildings; nothing that is not to be seen stops you anywhere; and every one of the %d ways in is free and leads to you" % Ruins.GATES.size(),
+		Ruins.HALF >= 92.0 and mine.size() > 5400 and cut.is_empty() and held_.is_empty() and rooms.size() == 7 and rooms.all(func(q: Array) -> bool: return float(q[0]) > 0.6) and way_in.is_empty(), [mine.size(), cut.size(), cut.slice(0, 6), held_.slice(0, 4), rooms, way_in])
+	# (where it ends: at every five metres of its four sides, what stops you is the wall you see, eleven metres of it with a warning band along its top and another
+	# at its foot, a gate barred and written over where a street came; over its top there is only what a shot goes through and nobody does; and from as high as you can stand you do not see over it)
+	var lines_ := {}; var no_wall := []
+	for mi: Node in R.G.find_children("Ruins_wall*", "MeshInstance3D", true, false):
+		var arr_ := (mi as MeshInstance3D).mesh.surface_get_arrays(0); var V: PackedVector3Array = arr_[Mesh.ARRAY_VERTEX]; var P: PackedVector2Array = arr_[Mesh.ARRAY_TEX_UV2]
+		for i in V.size():
+			if int(P[i].x) == RuinsArt.HAZARD and maxf(absf(V[i].x), absf(V[i].z)) < Ruins.HALF + 2.0: lines_[[0 if absf(V[i].z) > absf(V[i].x) else 1, signf(V[i].z if absf(V[i].z) > absf(V[i].x) else V[i].x), roundi((V[i].x if absf(V[i].z) > absf(V[i].x) else V[i].z) / 5.0), V[i].y > 8.0]] = true
+	for ax in 2:
+		for sg: float in [-1.0, 1.0]:
+			for k in range(-17, 18):
+				var o := Vector3(k * 5.0, 1.6, sg * 80.0) if ax == 0 else Vector3(sg * 80.0, 1.6, k * 5.0); var d := Vector3(0, 0, sg) if ax == 0 else Vector3(sg, 0, 0); var got_ := []
+				for y: float in [6.4, 10.4]: got_.push_back(Phys.raycast_static(Vector3(o.x, y, o.z), d, 40.0) and absf(80.0 + Phys.rh_t - Ruins.HALF) < 2.6)
+				var over := Phys.raycast_static(Vector3(o.x, 13.0, o.z), d, 40.0); var body_in := Phys.collide_at(o.x + d.x * 13.5, 13.0, o.z + d.z * 13.5, 0.4, 1.7) != null; var barred := absf(k * 5.0 - (0.0 if ax == 0 else -8.0)) < 10.6; var seen_ := (barred or range(-1, 2).any(func(m: int) -> bool: return lines_.has([ax, sg, k + m, true]))) and range(-1, 2).any(func(m: int) -> bool: return lines_.has([ax, sg, k + m, false]))
+				if got_ != [true, true] or over or not body_in or not seen_: no_wall.push_back([ax, sg, k * 5, got_, over, body_in, seen_])
+	var beyond := 0
+	var sky_ := R.G.find_children("Ruins_far?", "MeshInstance3D", true, false)   # (in four, one to each side, so that only those before you are drawn)
+	for mi: Node in sky_:
+		for v: Vector3 in ((mi as MeshInstance3D).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array): if maxf(absf(v.x), absf(v.z)) < Ruins.HALF + 4.0: beyond += 1
+	check("...and where it ends there is no mistaking: all round it the wall the army shut it in with, eleven metres high, a yellow and black band along its top and its foot, %d red lamps on it; what is beyond stands outside it, and from the highway itself you do not see over it" % R.beacons.size(),
+		no_wall.is_empty() and R.beacons.size() >= 40 and sky_.size() == 4 and beyond == 0 and Ruins.DECK + Player.EYE + 1.2 < RuinsArt.WALL_H, [no_wall.slice(0, 4), no_wall.size(), R.beacons.size(), beyond])
 	var far_ := []; var tried := 0; var sum_ := 0.0
 	for i in 48:
 		var p := mine[(i * 131 + 17) % mine.size()]; var he := Vector3.INF
@@ -21729,8 +21786,8 @@ func _colossus() -> void:
 				if not C.in_the_open(v): best = l2
 		sum_ += minf(best, 14.0)
 		if best > 12.0: far_.push_back([p, he, best])
-	check("the city: every one of the eight ways in is free and leads to you; there is next to nowhere you can stand that he cannot come within twelve metres of (he wades through what is waist high, and the wave his fists throw up runs farther than that); and with him eighteen metres off, wherever you are, something his roar does not reach behind is a second and a half's run away, less than five and a half metres on the average",
-		way_in.is_empty() and mine.size() > 1200 and safe.size() <= 8 and tried >= 40 and far_.size() <= 1 and sum_ / tried < 5.5, [way_in, mine.size(), ok.size(), safe, tried, far_, snappedf(sum_ / maxf(1.0, tried), 0.01)])
+	check("there is next to nowhere in it you can stand, in the buildings or out, that he cannot come within twelve metres of (he wades through what is waist high, and the wave his fists throw up runs farther than that); and with him eighteen metres off, wherever you are, something his roar does not reach behind is a second and a half's run away, less than five and a half metres on the average",
+		safe.size() <= 8 and tried >= 40 and far_.size() <= 1 and sum_ / tried < 5.5, [ok.size(), safe, tried, far_, snappedf(sum_ / maxf(1.0, tried), 0.01)])
 	var hung := 0; var on_it := 0
 	for w_: String in ["w0", "w1", "w2"]:
 		for v: Vector3 in ((R.G.find_child("Ruins_" + w_, true, false) as MeshInstance3D).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
@@ -21751,6 +21808,13 @@ func _colossus() -> void:
 	check("(the owner's: \"최고화질 3d모델링으로 만들어\"): he is made of three hundred thousand triangles and more as you stand by him, his skin four thousand dots across; two hundred heads all over him, from his shins to the dome of his own, fourteen metres up as he stoops, each on his flesh wherever his bones have it; not half as many triangles from forty-five metres, a seventh from seventy-five; and on a phone a skin of half the size, which holds a quarter as much",
 		ColossusArt.HEADS == 200 and C._hp.size() == 200 and int(sm[0]) >= 300000 and int(sm[1]) < int(sm[0]) * 0.4 and int(sm[2]) < int(sm[0]) * 0.15 and int(worn.skin[0]) == 4096 and int(worn.bump[0]) == 4096 and int(worn.skin[1]) <= 2048 and off_.is_empty() and tall > 13.0 and tall < 17.0 and spread.position.y < 3.0
 		and body_.want(20.0) == 0 and body_.want(60.0) == 1 and body_.want(90.0) == 2 and body_.part.size() == 3, [fine, sm, worn, off_.slice(0, 4), off_.size(), snappedf(tall, 0.1), snappedf(spread.position.y, 0.1)])
+	# ((다음 버전), the owner's of 1.105.0: "낮은 그래픽은 최적화에 신경을 많이써": twice the city to be drawn)
+	Gfx.seem = World.SEEM[0][0]; var near_ := [body_.want(4.0), body_.want(12.0), body_.want(60.0)]; Gfx.seem = 1.0; var far_off := {"Wreck": [], "bus": [], "Tank": []}
+	for mi: Node in R.G.find_children("*", "MeshInstance3D", true, false):
+		var kn := str(mi.name).rstrip("0123456789").replace("@", ""); if not far_off.has(kn): continue
+		var sd := RenderingServer.mesh_get_surface((mi as MeshInstance3D).mesh.get_rid(), 0); var whole := int(sd.index_count); far_off[kn].push_back((sd.lods as Array).any(func(l: Dictionary) -> bool: return (l.index_data as PackedByteArray).size() / (2 if int(sd.vertex_count) <= 65536 else 4) < whole * 0.3))
+	check("at 낮음 on a computer he is drawn with his middle meshes however near he stands, not half the triangles; and what stands about the city many times over has plainer ones of itself for far off, not a third of it: %d cars, %d buses and lorries, %d tanks" % [far_off.Wreck.size(), far_off.bus.size(), far_off.Tank.size()],
+		near_ == [1, 1, 2] and far_off.values().all(func(l: Array) -> bool: return l.size() >= 6 and not l.has(false)), [near_, far_off])
 	# ---- asleep, a hill in the street, till you come near, shoot him or six seconds have gone by; up he gets, and his first roar has his name over it and does you no harm
 	gm.begin(ST); C = en.colossus; R = w.ruins; pl.reset(0.0, 46.0, 0.0); pl.invuln = 0.0; pl.hp = 1000.0; cards.clear(); Snd.played.clear(); var low := C.mark().y; step.call(5.0, false); var wakes := [C.mode, C.herd.size()]; step.call(1.4, false); wakes.append(C.mode)
 	gm.begin(ST); C = en.colossus; pl.reset(0.0, 35.0, 0.0); pl.invuln = 0.0; pl.hp = 1000.0; step.call(1.0, false); wakes.append(C.mode)
@@ -21846,6 +21910,44 @@ func _colossus() -> void:
 	Snd.played.clear(); var pop: int = hit_h[hit_h.size() / 2]; var hp1 := C.e.hp; var where_ := C.head_at(pop); var p1: Dictionary = shot.call(where_, 42.0); var after1 := C.ray(o_, (where_ - o_).normalized(), 200.0); step.call(0.2); var gone_1: float = C.body.gone.h[pop]
 	check("a shot meets what it is seen to meet: the heads on the side he has to you, each by itself, or the flesh, sore or limb before it; past him it goes by. One round of the rifle and that head bursts as a zombie's does and is gone, one roars less, and it costs him %d besides the shot" % int(Colossus.HEAD_PAY),
 		hit_h.size() >= 45 and int(kinds_.get("none", 0)) == 0 and missed == 0 and p1.get("kind", "") == "head" and int(p1.get("i", -1)) == pop and C.left == 199 and gone_1 == 1.0 and absf(hp1 - C.e.hp - 42.0 - Colossus.HEAD_PAY) < 0.5 and Snd.played.has("zombie_pop") and (after1.get("kind", "") != "head" or int(after1.i) != pop) and is_equal_approx(C.rig.roar_k, 0.995), [hit_h.size(), kinds_, missed, p1, C.left, gone_1, hp1 - C.e.hp, after1])
+	# (and so it goes with every one of them, with whatever gun: (다음 버전), C-ㅂ-14, the owner's: "보스좀비의 몸에 작은 좀비들의 머리 맞추면 머리 터지면서
+	# 머리 사라지게 만들어". Till then the smaller guns needed two or three rounds in the same one, and a shot was measured against a ball twice as wide as the
+	# head it stood for: where they are thick on him a third of the shots at one took its neighbour)
+	var kinds8 := {}; var one8 := {}; var rows8 := ColossusArt.rows_of("h"); var arr8 := ColossusArt.mesh("h", 0).surface_get_arrays(0); var v8: PackedVector3Array = arr8[Mesh.ARRAY_VERTEX]; var u8: PackedVector2Array = arr8[Mesh.ARRAY_TEX_UV2]; var c8: PackedColorArray = arr8[Mesh.ARRAY_COLOR]; var wrong8 := []
+	for i in ColossusArt.HEADS:
+		var k := int(rows8[i * 5 + 4].x + 0.5)
+		if not kinds8.has(k): kinds8[k] = [Vector3.ONE * 9.0, Vector3.ONE * -9.0]; one8[i] = k
+	for i in v8.size():   # (of the first of each kind, as it is modelled: how far the head itself goes each way, without its neck)
+		var h8 := int(u8[i].x)
+		if one8.has(h8) and c8[i].g > 0.9: var b8: Array = kinds8[one8[h8]]; b8[0] = (b8[0] as Vector3).min(v8[i]); b8[1] = (b8[1] as Vector3).max(v8[i])
+	for k: int in kinds8:
+		var b8: Array = kinds8[k]; var mid8: Vector3 = (b8[0] + b8[1]) * 0.5; var half8: Vector3 = (b8[1] - b8[0]) * 0.5
+		if mid8.distance_to(Colossus.SKULL[k][0]) > 0.004 or half8.distance_to(Colossus.SKULL[k][1]) > 0.004: wrong8.push_back([k, mid8, half8])
+	var bursts := []; var amiss8 := []; var seen8 := 0; var guns8 := ["smg", "shotgun", "lmg", "pistol", "laser", "rifle", "sniper"]
+	for you8: Array in [[Vector3(0, 0, 8.0), 0.0], [Vector3(0, 0, 18.0), 0.7], [Vector3(0, 0, 32.0), -1.1], [Vector3(0, 0, 14.0), PI]]:
+		C = still.call(Vector3(0, 0, -6.0), you8[1], you8[0]); C.body.gone.h.fill(0.0); C.hh.fill(Colossus.HEAD_HP); C.left = 200; for i in ColossusArt.HEADS: C.body._off("h", i, 0.0)
+		step.call(0.3); C._heads(); C._rods(); var eye8 := pl.pos + Vector3(0, pl.eye, 0); var saw8 := []
+		for i in ColossusArt.HEADS:
+			var m := C.ray(eye8, (C.head_at(i) - eye8).normalized(), 200.0)
+			if m.get("kind", "") == "head" and int(m.i) == i: saw8.push_back(i)
+		seen8 += saw8.size()
+		for j in range(0, saw8.size(), 5):
+			var i: int = saw8[j]; var g8: String = guns8[(j / 5) % guns8.size()]; var dmg8 := float(Weapons.LIST[g8].dmg); var had8 := C.e.hp; var left8 := C.left; var at8 := C.head_at(i); C.poise = 0.0; var now8 := C.ray(eye8, (at8 - eye8).normalized(), 200.0)
+			if now8.get("kind", "") != "head" or int(now8.i) != i: continue   # (he breathes and sways: another has come before it since)
+			var p8: Dictionary = shot.call(at8, dmg8)
+			var again := C.ray(eye8, (at8 - eye8).normalized(), 200.0); var cost8 := had8 - C.e.hp; var due8 := dmg8 + Colossus.HEAD_PAY * minf(1.0, dmg8 * 2.2 / Colossus.HEAD_HP); step.call(0.1); bursts.push_back(i)
+			if int(p8.get("skull", -1)) != i or C.left != left8 - 1 or absf(cost8 - due8) > 0.5 or C.body.gone.h[i] < 1.0 or int(again.get("skull", -1)) == i: amiss8.push_back([g8, i, p8, left8 - C.left, cost8, due8, C.body.gone.h[i]])
+	check("(the owner's: \"보스좀비의 몸에 작은 좀비들의 머리 맞추면 머리 터지면서 머리 사라지게 만들어\"): shoot at the head of any of those on him that you can see, from in front, beside or behind, from eight metres or from thirty-two, with any gun down to one pellet of the shotgun, and that very one bursts and is gone from him, one round one head; a round goes by the head as it is drawn, not by a ball round it",
+		wrong8.is_empty() and kinds8.size() == 8 and seen8 >= 180 and bursts.size() >= 36 and amiss8.is_empty(), [wrong8, seen8, bursts.size(), amiss8.slice(0, 4), amiss8.size()])
+	# (one before a sore of his: it bursts, and the round is in the sore too, as it is seen to be)
+	var both := []
+	for a8 in 24:
+		if not both.is_empty(): break
+		C = still.call(Vector3(0, 0, -6.0), a8 * TAU / 24.0, Vector3(0, 0, 9.0)); step.call(0.2); C._heads(); C._rods(); var eye8 := pl.pos + Vector3(0, pl.eye, 0)
+		for i in ColossusArt.HEADS:
+			var at8 := C.head_at(i); var m := C.ray(eye8, (at8 - eye8).normalized(), 200.0)
+			if m.get("kind", "") == "sore" and int(m.skull) == i and C.hh[i] > 0.0: var l8 := C.left; C.poise = 0.0; shot.call(at8, 42.0); both = [l8 - C.left, C.poise, C.hh[i]]; break
+	check("one of them that sits over a sore of his bursts too, and the round counts for the sore behind it as well", both == [1, 42.0, 0.0], both)
 	var into_ := func(c: Colossus) -> Array:   # (rounds into whatever sore of his shows, till he is down)
 		var k := 0; var spot := 0.0
 		while c.rig.act != "stagger" and k < 300:
@@ -21883,6 +21985,15 @@ func _colossus() -> void:
 	check("stand and take them and each costs you what the book says (%d, %d, %d, %d and %d of your thousand), once; and each can be got out of: run as his fists go up and they come down behind you, a jump over the wave the road throws up, a few steps to the side of his charge" % [int(Colossus.SLAM[0]), int(Colossus.PUNCH[0]), int(Colossus.STOMP[0]), int(Colossus.SWEEP), int(Colossus.CHARGE)],
 		absf(stand.slam[0] - Colossus.SLAM[0]) < 60.0 and absf(stand.punch[0] - Colossus.PUNCH[0]) < 90.0 and stand.stomp[0] >= 150.0 and stand.stomp[0] <= Colossus.STOMP[0] and stand.sweep[0] == Colossus.SWEEP and stand.charge[0] == Colossus.CHARGE and stand.keys().all(func(k: String) -> bool: return stand[k][1] == k) and flee.values().all(func(x: float) -> bool: return x == 0.0) and waits > 60.0 and waits < 180.0 and ring_[1] == "ring",
 		[stand.keys().map(func(k: String) -> Array: return [k, stand[k][0], stand[k][1]]), flee, ring_.slice(0, 2)])
+	# (in a building, in its very middle, as far from all he can stand on as you can get: his fists come through what is over you)
+	var in_there := []
+	for q: Array in rooms:
+		var c: Colossus = still.call(q[3], atan2(q[2].x - q[3].x, q[2].z - q[3].z), q[2]); var hid_ := R.indoors(q[2]); var picks := {}
+		for i in 60:
+			c.last_act = ""; c.rig.play("", false, 1.0, 0.01)
+			if c._choose(Vector2(q[2].x - q[3].x, q[2].z - q[3].z).length(), c.rig.own_of(pl.pos)): picks[c.rig.act] = true
+		c.rig.play("", false, 1.0, 0.01); c.next = ""; pl.hp = 1000.0; c._begin("slam"); step.call(1.7, true, func() -> void: pl.pos = q[2]); in_there.push_back([hid_, picks.has("slam"), snappedf(1000.0 - pl.hp, 1.0)])
+	check("you can go into the buildings, but there is no sitting it out in one: in the middle of any of them, as far from him as there is, his fists come down on you through what is over your head", in_there.size() == 7 and in_there.all(func(q: Array) -> bool: return q[0] and q[1] and float(q[2]) >= 100.0), in_there)
 	# (one that has had you does not have you twice: no second punch after a first that struck; one missed, and in his wilder phases the other comes after it)
 	var twice := []
 	for miss: bool in [false, true]:
@@ -21916,7 +22027,7 @@ func _colossus() -> void:
 		walls >= 10 and cars >= 12 and hid.filter(func(q: Array) -> bool: return not q[0]).size() >= walls * 0.8 and hid.all(func(q: Array) -> bool: return q[1] and q[2] and q[3]) and flat == [true, true, true, true], [walls, cars, hid.filter(func(q: Array) -> bool: return q[0]).size(), flat])
 	# ---- a car he takes up and throws: a red ring where it will come down
 	gm.begin(ST); C = en.colossus; R = w.ruins; var thrown := []
-	var went_up := 0
+	var went_up := 0; var waits_ := []
 	for miss: bool in [false, true]:
 		var car1: Ruins.Thing = null; var he := Vector3.INF; var yaw_ := 0.0
 		for q: Ruins.Thing in R.wrecks:   # (one he can stand by with open road before him)
@@ -21925,16 +22036,21 @@ func _colossus() -> void:
 				var a := k * TAU / 16.0; var p := q.at - Vector3(sin(a), 0, cos(a)) * 7.4; var y := a + 0.53; var you := p + Vector3(sin(y), 0, cos(y)) * 22.0
 				if R.free_for_him(p) and R.straight(p, you) and Phys.collide_at(you.x, 0.05, you.z, 0.5, 1.7) == null and R.walkable(you.x, you.z) and absf(you.x) < 40.0 and absf(you.z) < 50.0: he = p; yaw_ = y; car1 = q; break
 		if car1 == null: thrown.push_back(["none"]); continue
-		var you_ := he + Vector3(sin(yaw_), 0, cos(yaw_)) * 22.0; C = still.call(he, yaw_, you_); C.cd.throw = 0.0; C._begin("throw"); var saw := {}; var seen_ring := []
+		var you_ := he + Vector3(sin(yaw_), 0, cos(yaw_)) * 22.0; C = still.call(he, yaw_, you_); C.cd.throw = 0.0; C._begin("throw"); var saw := {}; var late := [0.0, 0.0, 0.0]
 		step.call(4.6, true, func() -> void:
+			if en.animals.ring != null and en.animals.ring.visible:   # (how long the ring has lain still before it comes down in it; and how far off he let go)
+				var here8 := Vector2(en.animals.ring.position.x, en.animals.ring.position.z)
+				if C.rig.act == "throw" and C.held_car != null: late[0] = t[0]; late[2] = (C.held_car.node as Node3D).global_position.distance_to(Vector3(here8.x, 0, here8.y)) if C.held_car.node != null else 0.0
+			if saw.has("fly") and not saw.has("land") and C.fly.is_empty(): late[1] = t[0] - late[0]
 			if C.held_car != null and C.held_car.node != null: saw.held = C.held_car.kind; saw.top = maxf(float(saw.get("top", 0.0)), (C.held_car.node as Node3D).global_position.y)
 			if C.rig.act == "throw" and C.rig.act_t > 1.6 and C.rig.act_t < 2.02: saw.ring = en.animals.ring != null and en.animals.ring.visible; saw.at = Vector2(en.animals.ring.position.x, en.animals.ring.position.z) if en.animals.ring != null else Vector2.INF
 			if not C.fly.is_empty() and not saw.has("fly"): saw.fly = true
 			if saw.has("fly") and not saw.has("land"): if C.fly.is_empty(): saw.land = Vector2(car1.node.global_position.x, car1.node.global_position.z)
-			if miss and C.rig.act_t > 2.02: pl.pos = you_ + Vector3(cos(yaw_), 0, -sin(yaw_)) * 7.0)
-		went_up += C.boom.bursts if C.boom != null else 0; thrown.push_back([saw.get("held", ""), snappedf(float(saw.get("top", 0.0)), 0.1), saw.get("ring", false), snappedf((saw.get("land", Vector2.INF) as Vector2).distance_to(saw.get("at", Vector2.ZERO)), 0.1), 1000.0 - pl.hp, C.blow])
-	check("far from him, he takes up the car at his feet, lifts it over his head and throws it: a red ring on the road shows where it will come down before it leaves his hand, and it does come down there, flat, in a ball of fire (stage 4's drones', a car's size); in the ring it is worth half your health, seven metres off nothing",
+			if miss and saw.has("fly") and t[0] - late[0] > 0.3 and not saw.has("land"): pl.yaw = atan2(-cos(yaw_), sin(yaw_)); pl.in_f = 1.0; pl.in_run = true)   # (you see it leave his hand, and run to one side)
+		pl.in_f = 0.0; pl.in_run = false; went_up += C.boom.bursts if C.boom != null else 0; waits_.push_back([snappedf(late[1], 0.01), snappedf(late[1] - clampf(float(late[2]) / 25.0, 0.5, 1.5), 0.01), snappedf(pl.pos.distance_to(you_), 0.1)]); thrown.push_back([saw.get("held", ""), snappedf(float(saw.get("top", 0.0)), 0.1), saw.get("ring", false), snappedf((saw.get("land", Vector2.INF) as Vector2).distance_to(saw.get("at", Vector2.ZERO)), 0.1), 1000.0 - pl.hp, C.blow])
+	check("far from him, he takes up the car at his feet, lifts it over his head and throws it: a red ring on the road shows where it will come down before it leaves his hand, and it does come down there, flat, in a ball of fire (stage 4's drones', a car's size); in the ring it is worth half your health, and run off to one side as it leaves his hand and it does you nothing",
 		thrown.size() == 2 and thrown.all(func(q: Array) -> bool: return q.size() == 6 and q[0] == "car" and q[1] > 8.0 and q[2] and q[3] < 3.2) and thrown[0][4] >= 200.0 and thrown[0][4] <= Colossus.CAR[0] and thrown[0][5] == "car" and thrown[1][4] == 0.0 and went_up >= 2, [thrown, went_up])
+	check("((다음 버전), the owner's: \"바닥에 표시된후 0.3초정도만 더 늦게 떨어지게하고\"): and from when the ring lies still on the road it is three tenths of a second longer in the air than it was: 0.8 s from close by, 1.8 s from as far as he throws", Colossus.LATE == 0.3 and waits_.size() == 2 and waits_.all(func(q: Array) -> bool: return absf(float(q[1]) - 0.3) < 0.13 and float(q[0]) > 1.0), waits_)
 	# ---- the dead about him: where they come in, how many, what they leave
 	gm.begin(ST); C = en.colossus; R = w.ruins; still.call(Vector3(0, 0, -6.0), 0.0, Vector3(0, 0, 24.0)); C.spawn_t = 0.0; pl.invuln = 1e9; var known := {}; var born := []; var most_ := [0, 0]; var round_ := [0, 0]
 	var kills0 := gm.kills; var money0: int = Store.save.money; gm.antidotes = 0
@@ -21950,6 +22066,12 @@ func _colossus() -> void:
 	for L: Dictionary in lt.list: left_.push_back(L.kind)
 	check("the dead come running in at the city's edges, twenty metres and more from you, never at a place you are looking at with a clear view of it if another is free, %d at most about him and %d after you at once in his first phase; the rest run round his feet, where his hand finds them. They count for nothing and pay nothing; every third you kill leaves something, an antidote while you have fewer than two; and with none left to you and none lying about, the very next one does" % [Colossus.FLOCK[0], Colossus.HUNTERS[0]],
 		born.size() >= Colossus.FLOCK[0] and born.all(func(q: Array) -> bool: return q[0] > 18.0 and q[1]) and most_[0] <= Colossus.FLOCK[0] and most_[1] <= Colossus.HUNTERS[0] and most_[1] >= 1 and round_[0] > round_[1] * 0.85 and six.size() == 6 and left_ == ["anti", "anti", "anti"] and gm.kills == kills0 and int(Store.save.money) == money0, [born.size(), born.filter(func(q: Array) -> bool: return q[0] <= 18.0 or not q[1]), most_, round_, left_, gm.kills, Store.save.money])
+	var band := C.herd.filter(func(d) -> bool: return d.e.alive and not d.held()); var met_ := []   # (one of them that runs into you with as many after you as may be)
+	for turn in 2:   # (three on their way to you; then three that have you already)
+		for d in band: C._wild(d, Colossus.RUN); d.e.pos = Vector3(30.0, 0, -30.0)
+		for i in 3: C._wild(band[i], Colossus.HUNT); band[i].e.pos = pl.pos + Vector3(0, 0, 9.0 + i * 5.0); if turn == 1: C._tame(band[i])
+		band[3].e.pos = pl.pos + Vector3(1.5, 0, 0); C._run(band[3], 0.016); met_.push_back([band.slice(0, 4).map(func(d) -> bool: return d.st == Colossus.HUNT), C.hunters()])
+	check("((다음 버전)) one that runs into you on its way round him goes for you in place of the one after you that is farthest off; with all that may be after you at you already it runs on: never more of them than may be", band.size() >= 5 and met_ == [[[true, true, false, true], 3], [[true, true, true, false], 3]], met_)
 	# ---- a coin: he is held where he is for half a second, and no more; what you have done to him stays done
 	gm.begin(ST); C = en.colossus; R = w.ruins; Store.settings.god = false; still.call(Vector3(0, 0, -6.0), 0.0, Vector3(0, 0, 9.0), 0.5, 1); C._begin("sweep"); step.call(0.6); pl.hp = 0.0; gm.over("dead"); var on_ := gm.cont_on; var h_was := C.e.hp; var used := gm.use_coin(); var t_was := C.rig.act_t; step.call(0.4); var slow_ := C.rig.act_t - t_was; pl.pos = Vector3(0, 0, 30.0); step.call(0.6)
 	check("fallen to him, a coin has you up again where you lie, whole, with him held for half a second; his health is what you had left him, and he goes on",
@@ -21964,7 +22086,7 @@ func _colossus() -> void:
 	for i in range(0, mine.size(), 9):
 		if not R.free_for_him(mine[i]): continue
 		falls_ += 1; C.rig.place(mine[i], (i % 8) * PI / 4.0); var s_: Vector3 = C.chest_spot()
-		if Phys.collide_at(s_.x, 0.05, s_.z, 0.6, 1.2) != null or R.trail(Vector3(0, 0, 46), s_).size() < 2: shut_in.push_back([mine[i], s_])
+		if Phys.collide_at(s_.x, 0.05, s_.z, 0.6, 1.2) != null or (R.trail(Vector3(0, 0, 46), s_).size() < 2 and s_.distance_to(Vector3(0, 0, 46)) > 2.0): shut_in.push_back([mine[i], s_])
 	C.rig.place(was_at[0], was_at[1])
 	if chest != null: pl.pos = Vector3(chest.x + 1.2, 0, chest.z)
 	for i in 300:
@@ -22007,7 +22129,7 @@ func _colossus() -> void:
 		ct.update(DT)
 		if not ct.active(): break
 		var cp := cam.global_position
-		if Phys.collide_at(cp.x, cp.y - 0.25, cp.z, 0.2, 0.5) != null or R.plan.any(func(q: Array) -> bool: return str(q[4]) == "shell" and cp.x > q[0] and cp.x < q[2] and cp.z > q[1] and cp.z < q[3] and cp.y < 14.0): c_in.push_back(cp)
+		if Phys.collide_at(cp.x, cp.y - 0.25, cp.z, 0.2, 0.5) != null or R.plan.any(func(q: Array) -> bool: return str(q[4]) == "open" and cp.x > q[0] and cp.x < q[2] and cp.z > q[1] and cp.z < q[3] and cp.y < 14.0): c_in.push_back(cp)
 		near_him = minf(near_him, float(C.near(cp)[0]))
 	check("it opens with a look over the city, then at the hill from close by, breathing, then down to your eyes: the camera in no wall and not in him, he asleep all the while; what is said over it is so",
 		done[0] == 1 and shots.size() == 3 and c_dur < 10.0 and c_in.is_empty() and near_him > 1.5 and C.mode == "heap" and cam.global_position.distance_to(eye) < 0.02 and str(shots[1].sub).contains("좀비 수백 마리") and str(shots[2].sub).contains("체력을 되찾습니다"), [done, c_dur, c_in.slice(0, 3), snappedf(near_him, 0.1), C.mode, cam.global_position, eye])

@@ -136,6 +136,7 @@ uniform vec3 you = vec3(0.0, 1.7, 30.0);   // where you are, in his space
 uniform float heed = 1.0;            // how much they turn to you
 uniform float flash = 0.0;
 varying vec2 how;
+varying vec2 torn;                   // a head shot off: how much of what is seen is the raw end of its neck, and how far out on it
 %s%s
 mat3 about(vec3 a, float t) { float c = cos(t); float s = sin(t); vec3 k = a * (1.0 - c); return mat3(k * a.x + vec3(c, a.z * s, -a.y * s), k * a.y + vec3(-a.z * s, c, a.x * s), k * a.z + vec3(a.y * s, -a.x * s, c)); }
 void vertex() {
@@ -154,21 +155,33 @@ void vertex() {
 	v = el + M * (v - el); n = M * n; t = M * t;
 	vec3 dn = normalize(d + vec3(0.0001)); float see = heed * smoothstep(-0.3, 0.5, dn.x) * (1.0 - 0.6 * hang);     // (an arm lies along its own x: it reaches out to you)
 	mat3 S = about(vec3(0.0, 0.0, 1.0), (0.10 * sin(slow + ph) + see * clamp(asin(clamp(dn.y, -1.0, 1.0)), -0.55, 0.55) + roar * (0.30 + 0.38 * sin(wild * 0.83 + ph * 2.0))) * COLOR.g) * about(vec3(0.0, 1.0, 0.0), (0.12 * cos(slow * 0.8 + ph * 2.0) - see * clamp(atan(dn.z, max(dn.x, 0.2)), -0.55, 0.55) + roar * 0.42 * cos(wild * 0.71 + ph)) * COLOR.g);
-	v = S * v * off; n = S * n; t = S * t; how = vec2(COLOR.r, 0.0);
+	v = S * v * off; n = S * n; t = S * t; how = vec2(COLOR.r, 0.0); torn = vec2(0.0);
 #else
 	vec4 hi = lib[k * 3]; float gape = radians(hi.w); float moan = 0.5 + 0.5 * sin(clock * (0.8 + 0.7 * id.z) + ph); float open = mix(0.18 + 0.42 * moan * moan, 1.12 + 0.10 * sin(clock * 31.0 + ph * 7.0), roar);
 	mat3 M = about(vec3(1.0, 0.0, 0.0), gape * (open - 1.0) * COLOR.b); v = hi.xyz + M * (v - hi.xyz); n = M * n; t = M * t;
 	float far = length(d.xz); float yaw = atan(d.x, d.z); float see = heed * smoothstep(2.0, 1.1, abs(yaw)) * (id.w > 0.5 ? 0.55 : 1.0); const vec3 root = vec3(0.0, -0.10, -0.03);
 	float ty = (see * clamp(yaw, -0.62, 0.62) + 0.07 * sin(clock * 0.9 + ph * 2.0)) * (1.0 - 0.5 * roar) + roar * 0.13 * sin(clock * (11.0 + 5.0 * id.z) + ph); float tx = (see * clamp(-atan(d.y, far), -0.42, 0.42) + 0.06 * sin(clock * 0.7 + ph)) * (1.0 - 0.6 * roar) - roar * (0.30 + 0.09 * sin(clock * (13.0 + 4.0 * id.z) + ph * 3.0));
-	mat3 S = about(vec3(0.0, 1.0, 0.0), ty * COLOR.g) * about(vec3(1.0, 0.0, 0.0), tx * COLOR.g); v = root + S * (v - root) * off; n = S * n; t = S * t; how = vec2(COLOR.r, 1.0);
+	mat3 S = about(vec3(0.0, 1.0, 0.0), ty * COLOR.g) * about(vec3(1.0, 0.0, 0.0), tx * COLOR.g); v = root + S * (v - root) * off; n = S * n; t = S * t; how = vec2(COLOR.r, 1.0); torn = vec2(0.0);
+	if (off < 1.0) {
+		// shot off ((다음 버전), or growing again out of it): what is left is the torn end of its neck, the spine's stub in the middle.
+		// The skull's top comes down to be the raw end of it, its underside the skin about that; the throat stays where it is
+		vec3 u = (VERTEX - vec3(0.0, 0.03, 0.02)) / vec3(0.083, 0.12, 0.108); float s = clamp(1.0 - u.y / max(length(u), 0.01), 0.0, 2.0); float q = min(s, 1.0);
+		float fi = atan(VERTEX.z, VERTEX.x + 0.0001); vec2 way = vec2(cos(fi), sin(fi)); float rag = 0.5 + 0.5 * sin(fi * 5.0 + ph * 3.0) * sin(fi * 3.0 - ph); float bone = 1.0 - smoothstep(0.22, 0.30, q);
+		float r = 0.070 * q * (1.0 + 0.15 * sin(fi * 4.0 + ph)); vec3 end = vec3(way.x * r, mix(-0.026 + 0.030 * q * q * rag + 0.020 * bone, -0.10, clamp(s - 1.0, 0.0, 1.0)), way.y * r);
+		vec3 en = normalize(vec3(way.x, 0.0, way.y) * (s > 1.0 ? 3.0 : 0.55 * q - 0.35 * bone) + vec3(0.0, 1.0, 0.0)); float cap = smoothstep(0.22, 0.50, COLOR.g); float st = smoothstep(0.35, 1.0, 1.0 - off);
+		v = mix(v, mix(VERTEX, end, cap), st); n = normalize(mix(n, mix(NORMAL, en, cap), st)); t = normalize(mix(t, mix(TANGENT, normalize(cross(en, vec3(0.31, 0.17, 0.94))), cap), st)); torn = vec2(st * cap, s);
+	}
 #endif
 	VERTEX = X * v.x + Y * v.y + Z * v.z + O; NORMAL = normalize(X * n.x + Y * n.y + Z * n.z); TANGENT = normalize(X * t.x + Y * t.y + Z * t.z); BINORMAL = cross(NORMAL, TANGENT) * bw * (dot(cross(X, Y), Z) < 0.0 ? 1.0 : 1.0);
 }
 void fragment() {
-	vec3 k = texture(bump_tex, UV).rgb; vec3 fine = texture(grain_tex, UV * 13.0).rgb; vec3 base = lin(texture(skin_tex, UV).rgb); float eye = how.y * smoothstep(0.62, 0.80, base.g); vec2 s = k.rg * 2.0 - 1.0 + (fine.rg * 2.0 - 1.0) * 0.45 * (1.0 - eye); s *= min(1.0, 0.97 / max(length(s), 0.001)); float z = sqrt(max(0.0, 1.0 - dot(s, s)));
+	vec3 k = texture(bump_tex, UV).rgb; vec3 fine = texture(grain_tex, UV * 13.0).rgb; vec3 base = lin(texture(skin_tex, UV).rgb); float eye = how.y * smoothstep(0.62, 0.80, base.g) * (1.0 - torn.x); vec2 s = k.rg * 2.0 - 1.0 + (fine.rg * 2.0 - 1.0) * 0.45 * (1.0 - eye); s *= min(1.0, 0.97 / max(length(s), 0.001)); float z = sqrt(max(0.0, 1.0 - dot(s, s)));
 	NORMAL = normalize(NORMAL * z + TANGENT * s.x + BINORMAL * s.y);
 	float red = clamp((base.r - base.g * 1.45) * 7.0, 0.0, 1.0); base *= mix(0.70 + 0.60 * fine.b, 1.0, eye);
-	float shade = how.x; base *= mix(0.42, 1.0, shade); vec3 nn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; base = mix(dead(base, red, k.b) * shaded(nn.y), base, eye); ALBEDO = albedo_of(base); ROUGHNESS = mix(mix(0.5, 0.28, red), 0.12, eye); SPECULAR = mix(0.4, 0.6, red); AO = mix(0.35, 1.0, k.b) * (0.3 + 0.7 * shade); AO_LIGHT_AFFECT = 0.5;
+	float shade = how.x; base *= mix(0.42, 1.0, shade); vec3 nn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; base = mix(dead(base, red, k.b) * shaded(nn.y), base, eye);
+	float raw = torn.x * (1.0 - smoothstep(1.05, 1.25, torn.y));
+	if (raw > 0.0) { vec3 meat = mix(mix(vec3(0.50, 0.40, 0.27), vec3(0.10, 0.004, 0.003), smoothstep(0.20, 0.30, torn.y)), vec3(0.27, 0.014, 0.010), smoothstep(0.34, 0.85, torn.y)) * (0.30 + 1.4 * fine.b); base = mix(base, meat, raw); red = mix(red, smoothstep(0.2, 0.3, torn.y), raw); shade = mix(shade, 1.0, raw); }
+	ALBEDO = albedo_of(base); ROUGHNESS = mix(mix(0.5, 0.28, red), 0.12, eye); SPECULAR = mix(0.4, 0.6, red); AO = mix(0.35, 1.0, k.b) * (0.3 + 0.7 * shade); AO_LIGHT_AFFECT = 0.5;
 	vec3 at = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	EMISSION = albedo_of(vec3(0.6, 0.35, 0.2) * flash + vec3(0.62, 0.60, 0.52) * eye * (0.16 + 0.5 * roar) + base * (lit_by(at, nn) + storm(NORMAL, k.b * shade, at - CAMERA_POSITION_WORLD))); BACKLIGHT = vec3(0.05, 0.010, 0.006) * red;
 }
@@ -203,8 +216,9 @@ class Body:
 		if l == lod: return
 		lod = l
 		for k: String in part: (part[k] as MeshInstance3D).mesh = ColossusArt.mesh(k, l)
-	## which meshes he is drawn with at d metres (as he looks through a scope)
-	func want(d: float) -> int: var n := d * Gfx.seem / rig.size; return maxi(0 if n < NEAR_R else (1 if n < MID_R else 2), 1 if phone else 0)
+	## which meshes he is drawn with at d metres (as he looks through a scope); at 낮음 on a computer never the finest, 340,000 triangles
+	## that look the same there as the middle ones' 124,000 ((다음 버전))
+	func want(d: float) -> int: var n := d * Gfx.seem / rig.size; return maxi(0 if n < NEAR_R else (1 if n < MID_R else 2), 1 if phone or Gfx.seem > 1.5 else 0)
 	## everything the shaders ask for, once the rig has been moved on
 	func sync(dt: float) -> void:
 		tick += 1; g.position = rig.pos; g.rotation.y = rig.yaw; g.scale = Vector3.ONE * rig.size; _lod(want(dist))
