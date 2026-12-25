@@ -98,6 +98,16 @@ func _say(c: Callable, a: Array) -> void:
 	if c.is_valid(): c.callv(a)
 
 ## refill every gun and take the first one in the layout, at the start of a stage
+func _rooted() -> void:   # (where stage 5's shots are drawn)
+	if darts.root == null and fx != null: darts.root = fx; tacks.root = fx; bands.root = fx; squirts.root = fx; pdarts.root = fx
+## what stage 5's toys shoot and you throw there, for Rehearsal (1.105.0): the darts', tacks', bands' and water's meshes put
+## where they are drawn, and [a mesh, how it looks, (many at once: Rehearsal.many_of)]
+func first() -> Array:
+	if not toy or fx == null: return []
+	_rooted()
+	for q in [darts, tacks, bands, squirts, pdarts]: q._ready_meshes()
+	return [[Rehearsal.tri(Rehearsal.BAND), bands._fly.material_override]] + (throws.first() if throws.on else [])
+
 func reset(layout: Array) -> void:
 	for id in Weapons.all_ids():
 		wstate[id].mag = Custom.weapon(id).mag; wstate[id].reserve = Custom.weapon(id).reserve
@@ -631,7 +641,7 @@ func update(dt: float) -> void:
 	time += dt; since_shot += qt
 	for i in shot_ages.size(): shot_ages[i] += dt
 	while not shot_ages.is_empty() and shot_ages[shot_ages.size() - 1] > 1.0: shot_ages.resize(shot_ages.size() - 1)
-	if darts.root == null and fx != null: darts.root = fx; tacks.root = fx; bands.root = fx; squirts.root = fx; pdarts.root = fx
+	_rooted()
 	if cam != null: darts.eye = cam.global_position; tacks.eye = cam.global_position; bands.eye = cam.global_position; squirts.eye = cam.global_position; pdarts.eye = cam.global_position
 	darts.update(dt); tacks.update(dt); bands.update(dt); squirts.update(dt); pdarts.update(dt)
 	throws.root = fx; throws.cam = cam; throws.player = player; throws.enemies = enemies; throws.proj = proj; throws.fx = fx; throws.hitmark = hitmark

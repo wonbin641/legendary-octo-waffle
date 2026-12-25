@@ -178,7 +178,7 @@ class Rig:
 	var mi: MeshInstance3D; var mat: ShaderMaterial; var stand: MeshInstance3D = null; var lens: MeshInstance3D = null
 	var rng := RandomNumberGenerator.new()   # his own: how he looks never draws on the fights' numbers
 	var _off := ElderArt._off; var _len := ElderArt._len; var _fr := ElderArt._fr; var _arm0 := ElderArt._arm0   # (one table for all of them)
-	var lod := -1; var tick := 0; var acc := 0.0; var clock := 0.0; var fresh := true; var phone := false; var nearer := 1.0
+	var lod := -1; var tick := 0; var shift := 0; var acc := 0.0; var clock := 0.0; var fresh := true; var phone := false; var nearer := 1.0
 	var P := PackedVector3Array(); var G: Array[Basis] = []; var rows := PackedVector4Array()   # (each bone: where it is, how it is turned from rest)
 	var sx := PackedFloat32Array(); var sv := PackedFloat32Array()
 	# how he goes
@@ -204,7 +204,7 @@ class Rig:
 
 	## how near he is seen, 0 (close) to 2: by his distance, and through a scope by how near that makes him look
 	func band() -> int:
-		var s: float = e.scale; var d: float = e.dist * nearer
+		var s: float = e.scale; var d: float = e.dist * nearer * Gfx.seem
 		return 0 if d < NEAR_R * s else (1 if d < MID_R * s else 2)
 	func want_lod() -> int: return maxi(band(), 1 if phone else 0)
 	## how far off he looks, for what is only drawn from near by: as far as he is, or in the elf's scope as much nearer as it brings him
@@ -231,7 +231,7 @@ class Rig:
 		if nearer < 1.0 and to.dot(-cam.basis.z) < 0.9 * to.length(): nearer = 1.0   # (only whom the scope is on)
 		if e.lens < 1.0: nearer = e.lens   # (in the elf's scope, as near as it brings him: Enemies.lensed, 1.101.0)
 		shade(); _mesh(); _bits(dt)
-		if tick % (band() + 1) != 0: return
+		if (tick + shift) % (band() + 1) != 0: return   # (shift: not everyone further off in the same frame, 1.105.0)
 		if to.dot(-cam.basis.z) < -4.0 and not fresh: return   # (behind you: he waits)
 		var real := acc; acc = 0.0; var st := minf(real, 0.1); fresh = false
 		_feet(st, real); _hands(st); _springs(st); _pose(st, e.eyes(cam.origin), true); _skin()   # (his eyes and his pistol: on you, or where he takes you to be: Foe.gaze, (다음 버전))

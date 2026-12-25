@@ -511,6 +511,12 @@ static func make(team: String, k := 1.0, fx: Fx = null) -> Rig:
 	r.sight_mat = sm; r.sight.material_override = Gfx.see_through(sm); r.top.add_child(r.sight); r.sight.position = Vector3(0, 3.08, 1.24)
 	r.update(0.0); r.fx = fx   # (its smoke and sparks once it is in the world)
 	return r
+## its parts, its shell and its wall as they are drawn, to be made ready behind the briefing (Rehearsal, 1.105.0): [a mesh, a
+## look]; and its meshes are made by this, not as the first one is built in the middle of the fight
+static func first(team: String) -> Array:
+	var l: Array = []; var rig := make(team); var s := shell(); var w := wall()
+	for n: MeshInstance3D in rig.root.find_children("*", "MeshInstance3D", true, false) + [s, w]: l.push_back([n.mesh, n.material_override])
+	rig.root.free(); s.free(); w.free(); return l
 static func _part(parent: Node3D, m: Mesh, mt: Material) -> MeshInstance3D:
 	var mi := MeshInstance3D.new(); mi.mesh = m; mi.material_override = mt; parent.add_child(mi)
 	return mi

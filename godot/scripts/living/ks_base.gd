@@ -21,3 +21,5 @@ static func gone(_t: ToyFoes, _e: Enemies.Foe) -> void: pass
 static func took(_t: ToyFoes, _e: Enemies.Foe, dmg: float, _at: Vector3, _dir: Vector3, _weak: bool, _part: Dictionary, _cause: String) -> float: return dmg
 ## the meshes it makes only when it breaks or acts (a bell, a cork), made ahead behind the loading card (LivingFoes.warm)
 static func extras() -> void: pass
+## ...and what is first drawn as it acts, for Rehearsal (1.105.0): how it looks
+static func looks() -> Array: return []

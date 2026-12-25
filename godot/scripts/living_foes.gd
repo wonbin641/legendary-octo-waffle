@@ -140,11 +140,11 @@ static func walk(_t: ToyFoes, _e: Enemies.Foe, _sp: float, _dt: float, _aim: boo
 
 ## looked at a few times a second: far off one mesh, near its parts at its finest or a little coarser; the sun's shadow near
 static func lod(t: ToyFoes, e: Enemies.Foe, phone: bool, esh: float) -> void:
-	var far := e.far != null and e.alive and not e.k.has("dead") and e.dist > (FAR_PHONE if phone else FAR)
+	var far := e.far != null and e.alive and not e.k.has("dead") and e.dist * Gfx.seem_far > (FAR_PHONE if phone else FAR)
 	if far != e.is_far: e.is_far = far; t.show(e)
 	var near := NEAR if e.H < 6.0 else e.H * 2.5   # (the matryoshka's big dolls: finest out to 2.5 times their height)
-	var coarse := e.far == null and e.dist > maxf(FAR_PHONE if phone else FAR, near * 2.0)   # (one with no far mesh, the marionette and the matryoshka: its coarsest parts out there)
-	if not far and e.alive: KeepsakeArt.set_lod(e, 2 if coarse else (1 if (phone or e.dist > near) else 0))
+	var coarse := e.far == null and e.dist * Gfx.seem_far > maxf(FAR_PHONE if phone else FAR, near * 2.0)   # (one with no far mesh, the marionette and the matryoshka: its coarsest parts out there)
+	if not far and e.alive: KeepsakeArt.set_lod(e, 2 if coarse else (1 if (phone or e.dist * Gfx.seem > near) else 0))
 	var sh := not phone and e.dist < esh
 	if e.casts != (1 if sh else 0): t.cast(e, sh)
 

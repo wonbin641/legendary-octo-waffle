@@ -395,11 +395,19 @@ func warm() -> void:
 ## things drawn for a stage's first frames too small to see: their shaders and meshes are made ready then, not when the first
 ## of them comes into sight (a rhino's: RhinoArt.warm, 1.98.0; a zebra's, 1.99.0)
 var _unseen: Node3D = null; var _unseen_n := 0
-func unseen(things: Array) -> void:
-	_drop_unseen(); _unseen = Node3D.new(); add_child(_unseen); _unseen_n = WARM_FRAMES
+func unseen(things: Array) -> void:   # (called more than once as a stage begins, 2-2's heads and its giant: all of them, 1.105.0)
+	if _unseen_n < WARM_FRAMES: _drop_unseen()
+	if _unseen == null: _unseen = Node3D.new(); add_child(_unseen); _unseen_n = WARM_FRAMES
 	for m: Node3D in things: _unseen.add_child(m)
 func _drop_unseen() -> void:
 	if _unseen != null: _unseen.queue_free(); _unseen = null
+	_unseen_n = 0
+
+## what comes with a shot, a hit, a blast and not before, for Rehearsal: [a mesh, how it looks, (many at once: Rehearsal.many_of)]
+func first() -> Array:
+	var box := BoxMesh.new(); var see := StandardMaterial3D.new(); see.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; see.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var bar := ShaderMaterial.new(); bar.shader = HpBar.bar_shader()
+	return [[box, _tmat_s], [QuadMesh.new(), bar], [Rehearsal.tri(Rehearsal.FLAT), _hole_mat()], [box, _stone()], [box, Gfx.see_through(see)]]
 
 static func _c4(v: Vector3, w: float) -> Color:
 	return Color(v.x, v.y, v.z, w)
@@ -780,12 +788,16 @@ const HOLES := 64
 var _holes: ArrayMesh
 var _hole_n := 0
 var hole_xf: Array = []   # where each mark lies
+var _hole_m: Material = null
+func _hole_mat() -> Material:
+	if _hole_m == null:
+		var mat := StandardMaterial3D.new(); mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.albedo_texture = Gfx.glow_tex(Color8(8, 8, 10, 242), Color8(20, 20, 24, 153)); mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED; _hole_m = Gfx.see_through(mat)
+	return _hole_m
 func decal(p: Vector3, n: Vector3) -> void:
 	if _holes == null:
 		_holes = ArrayMesh.new()
-		var mat := StandardMaterial3D.new(); mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.albedo_texture = Gfx.glow_tex(Color8(8, 8, 10, 242), Color8(20, 20, 24, 153)); mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-		var mi := MeshInstance3D.new(); mi.mesh = _holes; mi.material_override = Gfx.see_through(mat); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var mi := MeshInstance3D.new(); mi.mesh = _holes; mi.material_override = _hole_mat(); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.custom_aabb = AABB(Vector3(-2000, -2000, -2000), Vector3(4000, 4000, 4000)); add_child(mi)
 	var b := Basis.looking_at(-n, Vector3.UP if absf(n.y) < 0.99 else Vector3.FORWARD) * Basis(Vector3.BACK, randf() * TAU)   # its face along the surface's normal, turned at random
 	var xf := Transform3D(b.scaled(Vector3.ONE * randf_range(0.7, 1.3)), p + n * 0.02)

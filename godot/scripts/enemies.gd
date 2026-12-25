@@ -186,8 +186,8 @@ func _build(e: Foe) -> void:
 	if zombie or e.elder or e.K.get("blade", false):   # stage 2 (1.84.0, the owner's pictures), stage 1's old man (1.100.0) and 1-2's light-saber men (1.102.0), theirs too: one sculpted body, skinned (ZombieArt, ElderArt, SaberArt); the old body's pivots kept, empty, for its moves
 		e.leg_l = _pivot(e.g, Vector3(-0.11, 0.92, 0)); e.leg_r = _pivot(e.g, Vector3(0.11, 0.92, 0)); e.upper = _pivot(e.g, Vector3(0, 0.92, 0))
 		e.arm_l = _pivot(e.upper, Vector3(-0.29, 0.6, 0)); e.arm_r = _pivot(e.upper, Vector3(0.29, 0.6, 0))
-		if zombie: e.zb = ZombieArt.make(e, e.g, rag_i, rot_i)
-		else: e.el = ElderArt.make(e, e.g, fx) if e.elder else SaberArt.make(e, e.g, fx); e.el.phone = phone
+		if zombie: e.zb = ZombieArt.make(e, e.g, rag_i, rot_i); e.zb.shift = list.size()
+		else: e.el = ElderArt.make(e, e.g, fx) if e.elder else SaberArt.make(e, e.g, fx); e.el.phone = phone; e.el.shift = list.size()
 		e.no_far = true   # (its own three meshes by distance: no baked one)
 		e.parts = [{"o": Vector3(0, 1.72, 0.01), "r": 0.15, "mult": 1.0, "weak": true, "bomb": false}, {"o": Vector3(0, 1.3, 0), "r": 0.3, "mult": 1.0, "weak": false, "bomb": false},
 			{"o": Vector3(0, 0.95, 0), "r": 0.22, "mult": 0.9, "weak": false, "bomb": false}, {"o": Vector3(0, 0.48, 0), "r": 0.24, "mult": 0.7, "weak": false, "bomb": false}]
@@ -669,6 +669,11 @@ func _fx_sparks(p: Vector3, n: int, col: Array, speed: float) -> void:
 
 ## the glow over a hit enemy's body: drawn on top of its meshes (an overlay), not on the shared material
 var _flash_mat: Material; var _rage_mat: Material   # (as Forward+ draws them: Gfx.see_through)
+func _glow_mats() -> void:
+	if _flash_mat != null: return
+	# the browser game's emissive on the body's material: 0.6, 0.35, 0.2 for a hit; the raging boss's pulsing red
+	var fm := Gfx.unlit(World.lin(Color(0.6, 0.35, 0.2)), false); fm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; _flash_mat = Gfx.see_through(fm)
+	var rm := Gfx.unlit(World.lin(Color(0.3, 0.02, 0.01)), false); rm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; _rage_mat = Gfx.see_through(rm)
 func _glow(e: Foe, kind: String) -> void:
 	if e.glow == kind: return
 	e.glow = kind
@@ -676,46 +681,64 @@ func _glow(e: Foe, kind: String) -> void:
 	if e.zb != null: e.zb.glow(kind); return   # (stage 2's zombie: the glow is its own shader's)
 	if e.art != null: e.art.glow(kind); return   # (and the rhino's, 1.98.0)
 	if e.el != null: e.el.glow(kind); return   # (and the old man's)
-	if _flash_mat == null:
-		# the browser game's emissive on the body's material: 0.6, 0.35, 0.2 for a hit; the raging boss's pulsing red
-		var fm := Gfx.unlit(World.lin(Color(0.6, 0.35, 0.2)), false); fm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; _flash_mat = Gfx.see_through(fm)
-		var rm := Gfx.unlit(World.lin(Color(0.3, 0.02, 0.01)), false); rm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; _rage_mat = Gfx.see_through(rm)
+	_glow_mats()
 	var mat: Material = _flash_mat if kind == "flash" else (_rage_mat if kind == "rage" else null)
 	for n in body_of(e):   # the body only: not the gun, a blade, the vest's light or a helmet
 		if is_instance_valid(n): (n as MeshInstance3D).material_overlay = mat
 
-## bodies do not stand inside each other: each pair in the browser game's order, but only those whose 10 m squares touch and
-## with someone awake in them (it passes over a pair more than 5 m apart either way, or with nobody awake, and nobody is
-## shoved 5 m in one frame), not all five thousand
+## bodies do not stand inside each other: each pair in the browser game's order, but only those whose squares touch and with
+## someone awake in them (it passes over a pair more than 5 m apart either way, or with nobody awake), not all five thousand.
+## The squares are 5 m (10 until 1.104: a quarter of the pairs to look at now), or 2.6 m wider than the two widest here reach.
+## Where they stand is kept beside the list while the pairs are gone through, so a pair too far apart, as nearly all are,
+## costs a subtraction or two. Whoever is shoved so far that it could meet someone outside its squares (out of a box it was
+## put in, say) has the pairs still to come gathered again, so the outcome is the browser game's whatever happens (1.105.0)
 func _separate() -> void:
-	var count := list.size(); var squares := {}; var sq_key := PackedInt32Array(); sq_key.resize(count)
+	var count := list.size(); var sq_key := PackedInt32Array(); sq_key.resize(count)
+	var xs := PackedFloat64Array(); xs.resize(count); var zs := PackedFloat64Array(); zs.resize(count); var rs := PackedFloat64Array(); rs.resize(count)
+	var wide := 0.0; var up := PackedByteArray(); up.resize(count)
 	for i in count:
 		var a := list[i]
 		if a.downed or a.fly or a.giant or a.mob != null or (a.herd != null and a.herd.held()): sq_key[i] = -1; continue
-		var k := (floori(a.pos.x * 0.1) + 512) * 1024 + floori(a.pos.z * 0.1) + 512; sq_key[i] = k
-		if squares.has(k): (squares[k] as Array).push_back(i)
-		else: squares[k] = [i]
-	# a pair counts only with someone awake in it: gather them round the awake, then go through them in the old order
-	var pairs := PackedInt32Array()
-	for i in count:
-		var ka := sq_key[i]
-		if ka < 0 or not list[i].awake: continue
-		for dk: int in NEAR9:
-			var cell = squares.get(ka + dk)
-			if cell == null: continue
-			for j: int in cell:
-				if j > i: pairs.push_back(i * count + j)
-				elif j < i and not list[j].awake: pairs.push_back(j * count + i)   # (two awake: the first one's turn adds it)
-	if pairs.is_empty(): return
-	pairs.sort()
-	for pk in pairs:
-		var a := list[pk / count]; var b := list[pk % count]
-		var dx := b.pos.x - a.pos.x; var dz := b.pos.z - a.pos.z
-		if absf(dx) > 5.0 or absf(dz) > 5.0: continue
-		var d := sqrt(dx * dx + dz * dz); var m := a.R + b.R + 0.1
-		if d < m and d > 0.001:
-			var push := (m - d) * 0.5
-			a.pos = Phys.move_xz(a.pos, -dx / d * push, -dz / d * push, a.R, a.H, 0.0)[0]; b.pos = Phys.move_xz(b.pos, dx / d * push, dz / d * push, b.R, b.H, 0.0)[0]
+		var p := a.pos; xs[i] = p.x; zs[i] = p.z; rs[i] = a.R; up[i] = 1 if a.awake else 0
+		if a.R > wide: wide = a.R
+	var side := maxf(5.0, 2.0 * wide + 2.7); var per := 1.0 / side; var free := (side - 2.0 * wide - 0.1) * 0.5
+	var done := -1; var again := 0
+	while again >= 0:
+		if again > 3: side = 1e6; per = 1e-6; free = INF   # (thrown about over and over: all of them in one square, and through to the end)
+		var turn := again; again = -1
+		var squares := {}; var x0 := xs.duplicate(); var z0 := zs.duplicate()   # (as they stood when the pairs were gathered)
+		for i in count:
+			if sq_key[i] < 0: continue
+			var k := (floori(xs[i] * per) + 512) * 1024 + floori(zs[i] * per) + 512; sq_key[i] = k
+			if squares.has(k): squares[k].push_back(i)   # (no "as" here: that would add to a copy)
+			else: squares[k] = PackedInt32Array([i])
+		# a pair counts only with someone awake in it: gather them round the awake, then go through them in the old order
+		var pairs := PackedInt32Array()
+		for i in count:
+			var ka := sq_key[i]
+			if ka < 0 or up[i] == 0: continue
+			for dk: int in NEAR9:
+				var cell = squares.get(ka + dk)
+				if cell == null: continue
+				for j: int in cell:
+					if j > i: pairs.push_back(i * count + j)
+					elif j < i and up[j] == 0: pairs.push_back(j * count + i)   # (two awake: the first one's turn adds it)
+		if pairs.is_empty(): return
+		pairs.sort()
+		var i := -1; var row := -1; var next := 0; var x := 0.0; var z := 0.0; var r := 0.0   # (the first of the pairs in hand, till its pairs are over)
+		for pk in pairs:
+			if pk <= done: continue
+			if pk >= next: i = pk / count; row = i * count; next = row + count; x = xs[i]; z = zs[i]; r = rs[i] + 0.1
+			var j := pk - row; var dx := xs[j] - x; var m := r + rs[j] + 1e-6
+			if dx > m or dx < -m: continue
+			var dz := zs[j] - z
+			if dz > m or dz < -m: continue
+			var a := list[i]; var b := list[j]; var d := sqrt(dx * dx + dz * dz); m = a.R + b.R + 0.1
+			if d < m and d > 0.001 and absf(dx) <= 5.0 and absf(dz) <= 5.0:
+				var push := (m - d) * 0.5
+				a.pos = Phys.move_xz(a.pos, -dx / d * push, -dz / d * push, a.R, a.H, 0.0)[0]; b.pos = Phys.move_xz(b.pos, dx / d * push, dz / d * push, b.R, b.H, 0.0)[0]
+				x = a.pos.x; z = a.pos.z; xs[i] = x; zs[i] = z; xs[j] = b.pos.x; zs[j] = b.pos.z
+				if absf(x - x0[i]) > free or absf(z - z0[i]) > free or absf(xs[j] - x0[j]) > free or absf(zs[j] - z0[j]) > free: done = pk; again = turn + 1; break
 
 ## the browser game's bakeFar: far away an enemy is drawn as one mesh in the pose it was built in, instead of five or more
 ## moving parts. As there, only the parts coloured by their vertices go in (not a gun's gold, a blade or the vest's light),
@@ -846,6 +869,27 @@ func _knock_helmet(e: Foe, dir: Vector3) -> void:
 	if hitmark.is_valid(): hitmark.call(false, false)
 	if not helmet_hint and say.is_valid(): helmet_hint = true; say.call("헬멧이 벗겨졌습니다 · 한 번 더 머리를 쏘세요")
 	alarm(e)
+
+## a sniper's red line (each a material of its own)
+static func _laser_mat() -> Material:
+	var lm := Gfx.unlit(Color(1, 0.16, 0.16, 0.75), false); lm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; lm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; return Gfx.see_through(lm)
+## what comes with what they do and not before, for Rehearsal (1.105.0): [a mesh, how it looks, (many at once: Rehearsal.many_of)]
+func first() -> Array:
+	_glow_mats(); var box := BoxMesh.new(); var l: Array = [[box, _flash_mat]]
+	if list.any(func(e: Foe) -> bool: return e.type == "sniper"): l.push_back([box, _laser_mat()])
+	if colossus != null or list.any(func(e: Foe) -> bool: return e.zb != null): var pm := ShaderMaterial.new(); pm.shader = ZombieArt.pool_shader(); l.push_back([ZombieArt.pool_mesh(), pm])   # (the blood under one that lies; 2-2's come off the giant later)
+	if robots != null: l.append_array(robots.first(list))
+	if toys.world != null and toys.world.toy != null: l.append_array(toys.brk.first())
+	if turret != null: l.append_array(TurretArt.first("us"))   # (your own giant one, not up yet)
+	var kinds := {}
+	for e: Foe in list:
+		if kinds.has(e.type): continue
+		kinds[e.type] = true
+		if e.k.get("lv", false): l.append_array(e.k.ks.looks().map(func(m: Material) -> Array: return [box, m]))
+		if Gfx.fplus and e.zb == null and e.art == null and e.el == null:   # (the glow of a hit, over its own body: _glow)
+			for n: MeshInstance3D in e.g.find_children("*", "MeshInstance3D", true, false):
+				if n.has_meta("body") and n.mesh != null: l.push_back([n.mesh, _flash_mat])
+	return l
 
 func clear() -> void:
 	for e in list + dying:
@@ -1003,7 +1047,7 @@ func _fight(e: Foe, dt: float, dist: float) -> bool:
 		"sniper":   # a red laser shows where he is aiming for a moment before the shot
 			if e.laser == null:
 				e.laser = MeshInstance3D.new(); var lb := BoxMesh.new(); lb.size = Vector3(0.018, 0.018, 1.0); e.laser.mesh = lb
-				var lm := Gfx.unlit(Color(1, 0.16, 0.16, 0.75), false); lm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; lm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; e.laser.material_override = Gfx.see_through(lm); e.laser.visible = false; add_child(e.laser)
+				e.laser.material_override = _laser_mat(); e.laser.visible = false; add_child(e.laser)
 			if e.aim_t > 0.0:
 				e.aim_t -= dt; var mz := muzzle_of(e); var aim := Vector3(player.pos.x + player.vel.x * dist / 400.0, player.pos.y + 1.58, player.pos.z + player.vel.z * dist / 400.0)   # snipers go for the head
 				var L := mz.distance_to(aim); var shown := tower.ray(mz, (aim - mz) / L, L) if tower != null and L > 0.5 else -1.0   # (it ends at your giant turret, as his round will)
@@ -1150,6 +1194,13 @@ func _burns(dt: float) -> void:
 			damage(e, BURN_DMG, Vector3(e.pos.x, e.pos.y + e.H * 0.5, e.pos.z), away.normalized() if away.length_squared() > 1e-6 else Vector3(0, 0, 1), false, true)
 			drain(e, had - maxf(0.0, e.hp))
 
+## a body put where the fight has it. One standing still is not put again to where it is: everything on it would be placed
+## anew (stage 5's toys first; everyone since 1.105.0)
+func _place(e: Foe, yaw: float) -> void:
+	var g := e.g
+	if g.position != e.pos: g.position = e.pos
+	if absf(g.rotation.y - yaw) > 0.00001: g.rotation.y = yaw
+
 func update(dt: float, _time: float) -> void:
 	_burns(dt)
 	if whisper != null: whisper.sweep(dt)
@@ -1173,7 +1224,7 @@ func update(dt: float, _time: float) -> void:
 			e.g.visible = e.dist * e.lens < vis * (1.6 if e.boss else 1.0); e.awake = e.alert or e.angry or e.dist < ACT_R.get(Store.map_of(stage), 60.0)
 			if not e.g.visible: e.bar.visible = false
 			if not e.toy:   # as there: past 28 m (a beast 45, in the lab 46, or 18 on a phone; a boss half as far again) the baked mesh; the shadow only near
-				var far := e.dist * e.lens > far_line(e.animal, e.boss, lab, phone)
+				var far := e.dist * e.lens * Gfx.seem_far > far_line(e.animal, e.boss, lab, phone)
 				if e.far != null and e.is_far != far: set_far(e, far)
 				var sh := not phone and (e.dist * e.lens < esh or (e.big != null and esh > 0.0))
 				if e.casts != (1 if sh else 0): cast_shadow(e, sh)
@@ -1206,8 +1257,7 @@ func update(dt: float, _time: float) -> void:
 			toys.update(e, dt, dist, to, face_yaw)
 			if not e.alive: continue
 			if tw != null and e.fly: tw.drag(e, from)
-			if e.g.position != e.pos: e.g.position = e.pos   # (a toy standing still is not moved again to where it is: every part of it would be placed anew)
-			if absf(e.g.rotation.y - e.yaw) > 0.00001: e.g.rotation.y = e.yaw
+			_place(e, e.yaw)
 			if e.hp < e.max_hp:   # a soldier gone still shows its bar from half as far
 				e.bar.visible = e.g.visible and not toys.barless(e) and (not toys.camo(e) or e.dist < vis * 0.5); e.bar.position = Vector3(e.pos.x, e.pos.y + e.H + 0.4 * e.scale, e.pos.z)
 				e.bar.set_frac(e.hp / e.max_hp)
@@ -1218,7 +1268,7 @@ func update(dt: float, _time: float) -> void:
 		if e.folk:
 			folk.update(e, dt, dist, to, face_yaw)
 			if not e.alive: continue
-			e.g.position = e.pos; e.g.rotation.y = e.yaw
+			_place(e, e.yaw)
 			if e.hp < e.max_hp:
 				e.bar.visible = e.g.visible; e.bar.position = Vector3(e.pos.x, e.pos.y + e.H + 0.4 * e.scale, e.pos.z)
 				e.bar.set_frac(e.hp / e.max_hp)
@@ -1228,7 +1278,7 @@ func update(dt: float, _time: float) -> void:
 			robots.update(e, dt, dist, to, face_yaw)
 			if not e.alive: continue
 			if tw != null and e.fly: tw.drag(e, from)
-			e.g.position = e.pos; e.g.rotation.y = e.yaw
+			_place(e, e.yaw)
 			if e.hp < e.max_hp:
 				e.bar.visible = e.g.visible; e.bar.position = Vector3(e.pos.x, e.pos.y + (e.bar_y * e.scale if e.bar_y > -90.0 else e.H + 0.4 * e.scale), e.pos.z)
 				e.bar.set_frac(e.hp / e.max_hp)
@@ -1236,7 +1286,7 @@ func update(dt: float, _time: float) -> void:
 		if e.animal:
 			animals.update(e, dt, _time, dist, face_yaw)
 			if not e.alive: continue
-			e.g.position = e.pos; e.g.rotation.y = e.yaw + e.yaw_off
+			_place(e, e.yaw + e.yaw_off)
 			if e.hp < e.max_hp and not e.ridden:
 				e.bar.visible = e.g.visible; e.bar.position = Vector3(e.pos.x, e.pos.y + e.H + 0.4 * e.scale, e.pos.z)
 				e.bar.set_frac(e.hp / e.max_hp)
@@ -1254,11 +1304,11 @@ func update(dt: float, _time: float) -> void:
 				var isp := 0.0
 				if zombie and e.idle_t > 3.0: isp = 0.5; _ground_move(e, sin(e.yaw) * isp, cos(e.yaw) * isp, dt)   # milling about
 				_turn_toward(e, e.idle_yaw if e.has_idle_yaw else e.yaw, 1.2, dt); _animate(e, isp, dt, false)
-				e.g.position = e.pos; e.g.rotation.y = e.yaw
+				_place(e, e.yaw)
 				continue
 		if zombie:
 			if not _zombie_skill(e, dt, dist, to): _zombie(e, dt, dist, to, face_yaw)
-			e.g.position = e.pos; e.g.rotation.y = e.yaw
+			_place(e, e.yaw)
 			if e.hp < e.max_hp:
 				e.bar.visible = e.g.visible; e.bar.position = Vector3(e.pos.x, e.pos.y + e.H + 0.4 * e.scale, e.pos.z)
 				e.bar.set_frac(e.hp / e.max_hp)
@@ -1294,7 +1344,7 @@ func update(dt: float, _time: float) -> void:
 		var blocked := _ground_move(e, mvx + e.vel.x, mvz + e.vel.z, dt)
 		if blocked and e.state == "engage": e.strafe *= -1.0
 		_animate(e, sqrt(mvx * mvx + mvz * mvz), dt, e.state == "engage")
-		e.g.position = e.pos; e.g.rotation.y = e.yaw
+		_place(e, e.yaw)
 		if e.hp < e.max_hp:
 			e.bar.visible = e.g.visible; e.bar.position = Vector3(e.pos.x, e.pos.y + e.H + 0.4 * e.scale, e.pos.z)
 			e.bar.set_frac(e.hp / e.max_hp)

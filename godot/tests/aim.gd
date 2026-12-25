@@ -8,7 +8,7 @@ extends Node
 ## a computer's touch screen and the game pad: -- --only=input; the shop's on a computer's screen: -- --only=shop; 1.74.0's,
 ## the skill game-detail-bar's in the whole game: -- --only=skill; 1.93.0's records: -- --only=records; 1.95.0's 3인칭 and the hero: -- --only=view3; the elf's scope, stage 6's law, (1.101.0): -- --only=law (with --rendering-driver vulkan: --only=law --fplus); stage 4-2's queen bee, her charge and her honey, 1.102.0: -- --only=queen, and stage 4's 드론 A and how it goes up, 1.100.0: -- --only=drone (with --rendering-driver vulkan as the computer draws it); the green line round a tamed animal, 1.104.0: -- --only=tame (with both renderers too); stage 5's room and the toys in your hands, its glare, the
 ## rubber bands, the water and the ruler's wobble, and 5-1's kitchen's glare: -- --only=toy, 1.81.0; the guns of stage 1 aimed, their heat, the health bars, the laser's light: -- --only=guns, 1.102.0; the kitchen, 1.87.0; the sky
-## from the edges of the wide maps: -- --only=sky, 1.99.1, with this driver and with vulkan). The computer's renderer, Forward+, alone (1.78.0: the smoke
+## from the edges of the wide maps: -- --only=sky, 1.99.1, with this driver and with vulkan; the computer's own game at 낮음, and the edges of its picture: -- --only=pc, 1.105.0, with both). The computer's renderer, Forward+, alone (1.78.0: the smoke
 ## over a wall the muzzle lights; 1.87.0: 5-1's kitchen's glare): ... godot --rendering-driver vulkan ... res://tests/aim.tscn -- --only=fplus (lavapipe will do; --room=kitchen, bath or living after it, or after --only=toy: that room alone, 1.97.0; --room=smoke after it: the smoke alone, 1.99.1)
 ## Its final checks (run 50 times or more and never failed: final_check) are told only by the final test, which runs only when
 ## the owner says "최종 테스트 돌려" or with the full tests of a version whose middle number is a multiple of 30: the same command with res://tests/final/final_aim.tscn (final/README.md)
@@ -40,7 +40,7 @@ func _tell(name: String, ok: bool, info) -> void:
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1 and G-3): an error no check
 ## expected fails the run, as does a run that told no check (an --only that names no block of it) or one that never ends
 var watch = preload("res://tests/watch.gd").new()
-const ONLY := ["title", "guns", "input", "shop", "skill", "fplus", "toy", "records", "view3", "sky", "drone", "law", "queen", "tame"]
+const ONLY := ["title", "guns", "input", "shop", "skill", "fplus", "toy", "records", "view3", "sky", "drone", "law", "queen", "tame", "pc"]
 const LIMIT_S := 900.0
 ## the run's own checks (watch.verdicts): told in both modes, not in the ledger
 func _harness(name: String, ok: bool, info = "") -> void:
@@ -108,6 +108,7 @@ func _ready() -> void:
 	if only == "law": await _law_check(); await _forge_check(); await _cloak_check(); await _ball_check()
 	if only == "queen": await _queen_check()
 	if only == "tame": await _tame_check()
+	if only == "pc": await _pc_check()   # (to be run with both renderers: 낮음 is drawn by either on a computer)
 	if only == "fplus":   # (Forward+ only: the full run's driver, opengl3, draws with the compatibility renderer; 5-1's kitchen's glare as the computer draws it, 1.87.0, 5-2's bathroom's, 1.89.0, and 5-3's living room's and its television's light, 1.90.0)
 		if room in ["", "smoke"]: await _fplus_check()   # (--room=smoke: this one alone, 1.99.1; the whole block takes 13 minutes here)
 		await _rooms_glare(room)
@@ -1586,3 +1587,70 @@ func _gap(a: Image, b: Image) -> float:
 	for y in a.get_height():
 		for x in a.get_width(): var p := a.get_pixel(x, y); var q := b.get_pixel(x, y); d += (absf(p.r - q.r) + absf(p.g - q.g) + absf(p.b - q.b)) / 3.0; n += 1
 	return d / maxf(1.0, n)
+
+## 1.105.0, the computer's own game: what 낮음 gives up for its speed is hardly to be seen, and two flaws of the picture stay
+## mended. With both renderers (opengl3, what 낮음 is drawn with; vulkan, every other level's)
+func _pc_shot(n := 3) -> PackedByteArray:   # (the finished picture in greys)
+	for f in n: await RenderingServer.frame_post_draw
+	var im := _picture(); im.convert(Image.FORMAT_L8); return im.get_data()
+func _pc_check() -> void:
+	var w: World = main.world; var how := RenderingServer.get_current_rendering_method(); var W := get_window().size.x; var H := get_window().size.y
+	# ---- every look a stage has drawn ahead behind its briefing (Rehearsal): done, and never to be seen. 2-2 with its rain, held
+	# still: its picture before, at each step of it and after (it is kept waiting until the picture stands)
+	var R: Rehearsal = main.game.rehearsal; main.command("gfx low"); seed(7022); main.command("start 22"); var held: Node = R._root; R._root = null; await _frames(6)
+	main.command("hudoff"); main.hold = true; main.set_process(false); Engine.time_scale = 0.0; await _frames(3)
+	var still := await _pc_shot(2); var stir := 0; var steps := 0; R._root = held; var waited := R.busy() and R.shown == 0
+	while R.busy() and steps < 200:
+		R._at = 0; R.step(); steps += 1; var now := await _pc_shot(1)
+		if now != still:
+			for k in range(0, now.size(), 2): stir = maxi(stir, absi(now[k] - still[k]))
+	check("1.105.0: every look of a stage drawn ahead behind its briefing (%s): begun with the stage, over within a second or so of frames, and nothing of it seen in the picture" % how, waited and R.shown > 60 and steps < 80 and stir < 6 and R.get_child_count() == 0, [waited, R.shown, steps, stir, R.get_child_count()])
+	Engine.time_scale = 1.0; main.hold = false; main.set_process(true); main.command("hudon")
+	# ---- the edges of things, four samples a pixel: no black dots along them. A dot: a point darker by more than 20 of 255 than
+	# all nine about it in the same picture with one sample a pixel (an edge smoothed lies between what it parts)
+	main.command("gfx good"); main.command("start 1"); await _frames(6); main.command("cam -6 1.7 30 0.35 0.18"); await _frames(2); main.command("hudoff"); main.hold = true; Engine.time_scale = 0.0; main.grade.visible = false
+	var smooth := await _pc_shot(); RenderingServer.global_shader_parameter_set("yard_edges", 0.0); var flaw := await _pc_shot(); main.picture.set_msaa(Viewport.MSAA_DISABLED); var bare := await _pc_shot(); main.picture.set_msaa(Viewport.MSAA_4X)
+	var dots := func(a: PackedByteArray) -> int:
+		var n := 0
+		for y in range(1, H - 1, 2):
+			for x in range(1, W - 1):
+				var i := y * W + x; var c := a[i] + 20
+				if c < bare[i] and c < bare[i - 1] and c < bare[i + 1] and c < bare[i - W] and c < bare[i + W] and c < bare[i - W - 1] and c < bare[i - W + 1] and c < bare[i + W - 1] and c < bare[i + W + 1]: n += 1
+		return n
+	var edges := [dots.call(smooth), dots.call(flaw)]
+	check("1.105.0: the edges of things smoothed with four samples a pixel (%s): no black dots along them against the sky, as Forward+ had until then (its depth there is the mean of what an edge parts, and the fog and the see-through things took it for a place between the two)" % how,
+		edges[0] < 80 and (edges[1] > edges[0] * 6 if how == "forward_plus" else edges[1] < 80), edges)
+	# ---- the occlusion on an open plain, looked at slantwise from a crane's height and from your own: nothing. (flat ground shaded itself, in stripes, until then: the third and fourth, its shader as it was)
+	main.command("gfx high"); var plain := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(500, 500); plain.mesh = pm; plain.material_override = Gfx.unlit(Color(0.62, 0.62, 0.62), true); w.add_child(plain); plain.position = Vector3(0, 60, 0); await _frames(2); var shade := []; var code: String = w.ao.mat.shader.code
+	for was: bool in [false, true]:
+		if was: w.ao.mat.shader.code = code.replace("vec2 uv = (floor(at * vsize) + 0.5) / vsize;", "vec2 uv = at;")
+		for up: float in [9.0, 1.7]:
+			main.command("cam 0 %f 0 0.35 -0.18" % (60.0 + up)); w.ao_layer.visible = true; var on := await _pc_shot(4); w.ao_layer.visible = false; var off := await _pc_shot(); w.ao_layer.visible = true; var n := 0; var all := 0
+			for k in range(int(H * 0.55) * W, H * W, 7): all += 1; n += int(absi(on[k] - off[k]) > 2)
+			shade.push_back(snappedf(float(n) / all, 0.001))
+	w.ao.mat.shader.code = code; plain.free(); Engine.time_scale = 1.0; main.hold = false; main.command("hudon")
+	check("1.105.0: the shade in corners (%s) leaves open ground as it is, from a crane's height and from your own; until then it lay there in stripes" % how, shade[0] < 0.002 and shade[1] < 0.002 and maxf(shade[2], shade[3]) > 0.02, shade)
+	# ---- 낮음 in every stage, as a computer that needs it draws it (opengl3): each comes out whole, its moon's shadow by the light
+	# layer where the whole one has it and about as dark
+	if how != "gl_compatibility": main.to_menu(); await _frames(2); return
+	var bad := []; var seen := {}; main.command("gfx low")
+	for st: int in Store.playable():
+		seed(7000 + st); main.command("start %d" % st)
+		if main.game.rm != null: main.game.rm.auto = true
+		await _frames(3)
+		if main.state == "cutscene": main.cut.skip()
+		await _frames(4); main.command("hudoff"); main.hold = true; Engine.time_scale = 0.0; var a := await _pc_shot(2); var tones := {}
+		for k in range(0, a.size(), 97): tones[a[k]] = true
+		var q := [tones.size()]
+		if w.shadow_layer.visible and w.toy == null:
+			w.shadow_layer.visible = false; var none := await _pc_shot(2); w.shadow_layer.visible = true; w.set_shade_light(false); w.moon_shadow.render_target_update_mode = SubViewport.UPDATE_ALWAYS; var whole := await _pc_shot(2); w.set_shade_light(true)
+			var n := 0; var sum := Vector2.ZERO; var d := 0
+			for k in range(0, a.size(), 11):
+				if none[k] - whole[k] < 5: continue
+				n += 1; d += absi(a[k] - whole[k]); sum += Vector2(none[k] - whole[k], none[k] - a[k])
+			q.append_array([n, snappedf(float(d) / maxi(n, 1), 0.1), snappedf(sum.y / maxf(sum.x, 1.0), 0.01)])
+			if n > 60 and (q[2] > 9.0 or q[3] < 0.4 or q[3] > 1.5): bad.push_back(Store.STAGE_TAG[st])
+		if tones.size() < 24: bad.push_back(Store.STAGE_TAG[st])
+		seen[Store.STAGE_TAG[st]] = q; Engine.time_scale = 1.0; main.hold = false; main.command("hudon")
+	check("1.105.0: 낮음 drawn the light way in every stage: each comes out whole, and where the moon's shadow lies it is the light layer's, as dark as the whole one's or nearly (its mean difference there under 9 of 255)", bad.is_empty() and seen.size() == Store.playable().size(), [bad, seen])
+	main.to_menu(); await _frames(2)

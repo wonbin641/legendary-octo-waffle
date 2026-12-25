@@ -519,7 +519,7 @@ const FAR := 28.0; const FAR_PHONE := 18.0
 func lod(e: Enemies.Foe, phone: bool, esh: float) -> void:
 	if LivingFoes.owns(e.type): LivingFoes.lod(self, e, phone, esh); return
 	if KitchenFoes.owns(e.type): KitchenFoes.lod(self, e, phone, esh); return
-	var far := e.far != null and e.alive and not e.k.has("dead") and e.dist > (FAR_PHONE if phone else FAR)
+	var far := e.far != null and e.alive and not e.k.has("dead") and e.dist * Gfx.seem_far > (FAR_PHONE if phone else FAR)
 	if far != e.is_far:
 		e.is_far = far
 		if far and e.k.has("rig"): _far_pose(e, _far_key(e))   # (his far mesh as he is now, before it shows)
@@ -527,10 +527,10 @@ func lod(e: Enemies.Foe, phone: bool, esh: float) -> void:
 		if far and e.k.has("blk"): _blk_far(e, _blk_far_key(e))
 		if far and e.k.has("bot"): _bot_far(e)
 		show(e)
-	if e.k.has("rig") and not far and e.alive: ToyArt.set_lod(e.k.rig, 1 if (phone or e.dist > NEAR) else 0)   # (a phone: a little coarser throughout)
-	if e.k.has("fig") and not far and e.alive: FigureArt.set_lod(e.k.fig, 1 if (phone or e.dist > NEAR) else 0)
-	if e.k.has("blk") and not far and e.alive: BrickArt.set_lod(e.k.blk, 1 if (phone or e.dist > NEAR) else 0)
-	if e.k.has("bot") and not far and e.alive: ToyBot.set_lod(e.k.bot, 1 if (phone or e.dist > NEAR) else 0)
+	if e.k.has("rig") and not far and e.alive: ToyArt.set_lod(e.k.rig, 1 if (phone or e.dist * Gfx.seem > NEAR) else 0)   # (a phone: a little coarser throughout)
+	if e.k.has("fig") and not far and e.alive: FigureArt.set_lod(e.k.fig, 1 if (phone or e.dist * Gfx.seem > NEAR) else 0)
+	if e.k.has("blk") and not far and e.alive: BrickArt.set_lod(e.k.blk, 1 if (phone or e.dist * Gfx.seem > NEAR) else 0)
+	if e.k.has("bot") and not far and e.alive: ToyBot.set_lod(e.k.bot, 1 if (phone or e.dist * Gfx.seem > NEAR) else 0)
 	var sh := not phone and e.dist < esh
 	if e.casts != (1 if sh else 0): cast(e, sh)
 

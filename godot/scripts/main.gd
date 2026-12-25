@@ -64,13 +64,18 @@ var _steps := 0   # the fight's steps so far (tick)
 var _lock_cb; var web_locked := false   # the web: whether the page holds the pointer, kept by the browser's pointerlockchange (no asking every frame)
 
 func _ready() -> void:
-	Gfx.fplus = RenderingServer.get_current_rendering_method() != "gl_compatibility"   # (the computer's game: Forward+; the web: compatibility)
+	Gfx.fplus = RenderingServer.get_current_rendering_method() != "gl_compatibility"   # (the computer's game: Forward+; the web, and the computer's 낮음 since 1.105.0: compatibility)
+	if Renderer.boot(): set_process(false); set_process_unhandled_input(false); get_tree().quit(); return   # (started again at once, drawn the light way: Renderer)
 	f_title = load("res://fonts/blackhansans_BlackHanSans-Regular.ttf"); f_body = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-Regular.ttf")
 	f_bold = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-SemiBold.ttf"); f_mono = load("res://fonts/ibmplexmono_IBMPlexMono-SemiBold.ttf")
 	f_mono.fallbacks = [f_bold]; f_title.fallbacks = [f_bold]  # the mono and title fonts have gaps; the body font fills them
 	WhisperArt.lettered()   # (and the four Hanja of the demon's skill, which none of them has)
 	Input.joy_connection_changed.connect(_pad_link); Pad.ui_actions()   # (a pad gone mid-fight: what it held let go, the fight paused; A and B in the menus)
 	ThemeDB.fallback_font = f_body   # (whatever names no font of its own, a drop-down's list, a tooltip: on the web, with no system fonts behind Godot's own, its Korean came out as boxes)
+	# (1.105.0: and the engine's own theme's. Every label and button lays its text out once in that font as it is put into a page,
+	# before its own is given it; with no Korean in it, the computer's fonts were searched for each: 3 to 7 ms a line, half a second
+	# for the shop's list at every press, and a hitch at every new line in a fight. Now 0.05 ms)
+	ThemeDB.get_default_theme().default_font = f_body
 	if OS.has_feature("web"):
 		dpr = float(JavaScriptBridge.eval("window.devicePixelRatio || 1"))
 		is_touch = Store.web_touch()   # (a finger the page's main pointer: a phone, a tablet; a touch-screen laptop is a computer, 1.71.0)
@@ -80,6 +85,7 @@ func _ready() -> void:
 	if is_touch: look_mode = "touch"
 	get_window().content_scale_factor = dpr; _zoom_touch()
 	gpu_name = _gpu_name()
+	Phys.flow_thread = not OS.has_feature("web") and OS.get_processor_count() > 1   # (the enemies' way to you found by another core, 1.105.0)
 	World.shadow_map_size = 1024 if is_touch else 2048   # the browser game's moon shadow map: 1024 on phones
 	world = World.new(); add_child(world)
 	# the 3D picture of its own (drawn after the occlusion and shadow pictures the world makes), then the finishing pass
@@ -96,7 +102,10 @@ func _ready() -> void:
 	world.use_ao = not is_touch   # the browser game's occlusion: computers at its top quality levels, never phones
 	world.on_level = _on_level; world.on_under = func(_u: int) -> void: _on_level(World.GFX_LEVELS[world.gfx_level])
 	if not is_touch:   # the computer's quality ladder, as the browser game's Gfx.init
-		world.gfx_soft = gpu_soft(gpu_name); world.gfx_mode = str(Store.settings.gfx); world.gfx_init(Store.level_saved(), Store.cap_saved())
+		world.gfx_soft = gpu_soft(gpu_name); world.gfx_mode = str(Store.settings.gfx)
+		if DisplayServer.get_name() != "headless": world.gfx_from = World.card_step(RenderingServer.get_video_adapter_type(), world.gfx_soft) if Gfx.fplus else 0   # (1.105.0; drawn with OpenGL: a computer old or weak enough to need it)
+		world.gfx_init(Store.level_saved(), Store.cap_saved())
+		for v: Viewport in _timed(): RenderingServer.viewport_set_measure_render_time(v.get_viewport_rid(), not OS.has_feature("web"))
 	fx = Fx.new(); add_child(fx); world.fx = fx
 	proj = Proj.new(); add_child(proj); enemies = Enemies.new(); add_child(enemies); world.tame.en = enemies; loot = Loot.new(); add_child(loot)
 	world.caster_roots = [enemies, loot]   # people, animals, robots and what they drop cast the moon's shadow, as there
@@ -107,6 +116,7 @@ func _ready() -> void:
 	proj.player = player; proj.world = world; proj.enemies = enemies; proj.fx = fx; proj.hitmark = guns.hitmark
 	enemies.player = player; enemies.cam = cam; enemies.proj = proj; loot.player = player; loot.fx = fx; enemies.fx = fx; enemies.hitmark = guns.hitmark; enemies.say = func(t: String) -> void: feed(t, 0)
 	game.world = world; game.player = player; game.enemies = enemies; game.guns = guns; game.proj = proj; game.loot = loot; game.fx = fx
+	if not is_touch and not OS.has_feature("web") and DisplayServer.get_name() != "headless": game.rehearsal = Rehearsal.new(); add_child(game.rehearsal)
 	game.banner = banner; game.feed = feed; game.on_result = _on_result; game.on_down = _on_down; game.on_revive = _revived
 	game.pal_how = func() -> String: return "일시정지 메뉴에서" if look_mode == "touch" else press_by("pal")   # (응애's mind, 1.85.0)
 	game.turret_how = func() -> String: return "포탑 버튼으로" if look_mode == "touch" else press_by("turret")   # (거대 룬 포탑, HeroTower, 1.102.0)
@@ -197,7 +207,7 @@ func apply_settings() -> void:
 	flash_k = 0.45 if bool(Store.settings.get("flashLess", false)) else 1.0; hudd.flash_k = flash_k
 	if not bool(Store.settings.get("adsToggle", false)) and ads_on: ads_on = false; guns.ads_held = Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and look_mode != "touch"
 	if not bool(Store.settings.get("runToggle", false)): run_on = false
-	_apply_full()
+	_apply_full(); _apply_pace(); Renderer.settle()
 	# 이지모드 (1.68.0, the owner's): the phone app's auto-fire and stage 2's zombie corpse shot (Guns._corpse_shot), on any screen;
 	# 하드모드: neither, ever. Since 1.70.0 (the owner's) the corpse shot is 이지모드's to turn off (easyCorpse), and on the Android
 	# app and a tablet (Store.easy_only: 이지모드 alone there) auto-fire too (easyAuto); elsewhere 이지모드 always fires by itself.
@@ -518,13 +528,26 @@ func _build_hud() -> void:
 	perf_box.add_theme_stylebox_override("panel", pst); perf_box.mouse_filter = Control.MOUSE_FILTER_IGNORE; perf_box.z_index = 50; perf_box.visible = false
 	fps_label = _label("", f_mono, 11, Color("d7f5e8")); fps_label.add_theme_constant_override("line_spacing", 5); perf_box.add_child(fps_label); root.add_child(perf_box)
 
+## how long the graphics card was at work on the last frame it has finished, in seconds: the picture, the moon's shadow picture
+## and the occlusion's (1.105.0: World.govern goes by it; 0 where it cannot be told, and on the web)
+func _timed() -> Array: return [picture.scene_vp, world.moon_shadow, world.ao]
+func gpu_time() -> float:
+	if OS.has_feature("web"): return 0.0
+	var ms := 0.0
+	for v: SubViewport in _timed():
+		if v.render_target_update_mode != SubViewport.UPDATE_DISABLED: ms += RenderingServer.viewport_get_measured_render_time_gpu(v.get_viewport_rid())
+	return ms / 1000.0
+
 ## what a level of the computer's quality ladder asks of the picture: its pixel ratio (never past the screen's) and whether
 ## the finishing pass runs (the moon's shadow picture, the occlusion and the enemies' shadow reach World and Enemies set)
 func _on_level(L: Dictionary) -> void:
 	if is_touch: return
-	var u := world.gfx_under   # (below level 0: smaller still, unsmoothed)
-	picture.share = level_share(float(L.pr), dpr, OS.has_feature("web")) * float(World.UNDER_SHARE[u])
-	picture.set_msaa(Viewport.MSAA_4X if u == 0 else Viewport.MSAA_DISABLED)
+	var u := world.gfx_under; var k: float = world.unders()[u]   # (below level 0: smaller still, unsmoothed)
+	picture.share = level_share(float(L.pr), dpr, OS.has_feature("web")) * k
+	if OS.has_feature("web"): picture.set_msaa(Viewport.MSAA_4X if u == 0 else Viewport.MSAA_DISABLED)
+	else:   # (1.105.0: the computer's own game, World.GFX_PC; its pixels, counted before the steps below 낮음 take their share)
+		var P: Dictionary = World.GFX_PC[world.gfx_level]; picture.most = float(P.px) * 1e6 * k * k; picture.set_quick(int(P.aa) == 0)
+		picture.set_msaa({0: Viewport.MSAA_DISABLED, 2: Viewport.MSAA_2X, 4: Viewport.MSAA_4X}[int(P.aa)])
 	grade.level_post = L.post; grade.visible = grade.allowed and grade.level_post and world.toy == null
 
 ## the graphics card's name as the browser game reads it (WEBGL_debug_renderer_info), and whether it is a software one
@@ -570,7 +593,11 @@ func perf_text(fps: float, ms: float, worst_ms: float, cpu_ms: float) -> String:
 	var rs := picture.render_size()
 	return perf_format(fps, ms, worst_ms, cpu_ms, is_touch, level_name(), world.gfx_mode, rs.x, rs.y, dpr * picture.share,
 		grade.visible, world.ao_layer.visible, world.moon_shadow.size.x, int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
-		int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)), gpu_name)
+		int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)), gpu_name) + ("\n" + perf_pc(gpu_time() * 1000.0, Gfx.fplus, RenderingServer.get_current_rendering_driver_name()) if Ui.can_full() else "")
+## (1.105.0) a fifth line in the computer's own game: how long the graphics card itself was at work on a frame, and which way
+## it is drawn (Renderer), by the names the settings have for them
+static func perf_pc(gpu_ms: float, fine: bool, driver: String) -> String:
+	return ("그래픽 카드가 일한 시간 %.1fms · " % gpu_ms if gpu_ms > 0.0 else "") + ("고화질" if fine else "가벼움") + " (" + {"vulkan": "Vulkan", "d3d12": "Direct3D 12"}.get(driver, "OpenGL") + ")"
 ## the four lines, word for word as the browser game's
 static func perf_format(fps: float, ms: float, worst_ms: float, cpu_ms: float, phone: bool, level: String, mode: String, w: int, h: int, pr: float,
 		bloom: bool, ao: bool, shadow: int, calls: int, tris: int, gpu: String) -> String:
@@ -1647,11 +1674,19 @@ static func music_for(st: String, toy: bool, tm, ended: bool, pos: Vector3, out:
 	return {"what": "march", "paused": st == "paused", "spawn": out, "bed": ToyRoom.hiding(pos), "near": near, "shots": shots, "hp": hp, "ot": ot, "teams": tm != null}
 
 var hold := false
+const HELD := 40.0
+var _high := 0.0
 func _process(delta: float) -> void:
 	var cpu0 := Time.get_ticks_usec()   # (the frame's own work, as the browser game's readout counts it)
 	_errors_check()
+	if Renderer.prove(delta, get_viewport()): get_tree().quit(); return   # (the light way shows nothing on this computer: started again in the fine one)
 	Music.update(minf(delta, 0.1), music_ctx(minf(delta, 0.1)))
-	if not is_touch and state == "playing": world.govern(delta)   # (the browser game's ladder runs while you play)
+	if not is_touch and state == "playing" and not hold:   # (a fight held still, for a picture of it, says nothing of the computer)
+		world.govern(delta, gpu_time())   # (the browser game's ladder runs while you play)
+		if not Gfx.fplus and _high < HELD:   # (drawn the light way, 1.105.0: 매우 높음 held so long, and this computer can have the fine one)
+			_high = _high + delta if world.gfx_level >= 6 else 0.0
+			if _high >= HELD: Renderer.climbed()
+	if game.rehearsal != null: game.rehearsal.step()
 	enemies.esh = Enemies.ESH[world.gfx_level]; enemies.gfx = world.gfx_level - world.gfx_under   # (how far enemies still cast the moon's shadow, by the quality level; and the level itself)
 	var dt := minf(delta, 0.05)
 	if state == "playing":
@@ -1729,7 +1764,8 @@ func _gun_lens() -> void: v3.lens(tan(deg_to_rad(cam.fov) * 0.5) / tan(deg_to_ra
 ## go, _set_state), every sound and the music silent until it is back (1.74.0, the skill: the web's hidden tab has the browser's
 ## own watch, Snd's), the save written as it stands (inside a stage: what you came in with, Store.stored)
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST: Renderer.left()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
 		pause_game(); cont_hold = true   # (the continue screen's count holds while the game is away, 1.80.0)
 		if not OS.has_feature("web"): Snd.away(true)
 		if what == NOTIFICATION_APPLICATION_PAUSED and Store.save.size() > 0: Store.persist()
@@ -1777,6 +1813,20 @@ func _apply_full() -> void:
 	if OS.has_feature("web") or OS.has_feature("mobile") or DisplayServer.get_name() == "headless": return
 	var want := bool(Store.settings.get("full", false)); var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 	if want != full: DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if want else DisplayServer.WINDOW_MODE_MAXIMIZED)
+
+## (1.105.0) a computer's 수직 동기화 (a frame shown whole, at the screen's own beat, or as soon as it is done) and 프레임 제한 (so many
+## a second at most: a laptop runs cooler), and the frames a second the quality ladder is to aim at with them
+const VSYNC := {"on": DisplayServer.VSYNC_ENABLED, "off": DisplayServer.VSYNC_DISABLED, "adaptive": DisplayServer.VSYNC_ADAPTIVE}
+func _apply_pace() -> void:
+	if not Ui.can_full() or DisplayServer.get_name() == "headless": return
+	var vs := str(Store.settings.get("vsync", "on")); var cap := int(str(Store.settings.get("fpsCap", "0")))
+	if DisplayServer.window_get_vsync_mode() != VSYNC[vs]: DisplayServer.window_set_vsync_mode(VSYNC[vs])
+	Engine.max_fps = cap; world.gfx_pace = pace(cap, vs != "off", DisplayServer.screen_get_refresh_rate())
+static func pace(cap: int, synced: bool, hz: float) -> float:
+	var p := 60.0
+	if cap > 0: p = minf(p, cap)
+	if synced and hz >= 20.0: p = minf(p, hz)   # (a television's 50, a tablet's 40: no faster than its screen)
+	return p
 
 ## a phone's page units: its screen's density over Android's 160 dpi (420 dpi: 2.625, what its browser calls the pixel ratio)
 static func phone_ratio(dpi: int) -> float: return clampf(dpi / 160.0, 1.0, 4.0)

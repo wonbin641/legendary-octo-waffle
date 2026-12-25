@@ -46,7 +46,7 @@
 않으니 필요한 것만 골라 봐도 됩니다.
 
 0. **플랫폼·빌드·저장·소리**: `project.godot`, `export_presets.cfg`, `main.tscn`, 빌드 스크립트 넷(`tools/build_godot.sh`,
-   `build_windows.sh`, `windows_installer.nsi`, `build_android.sh`)과 마이작 페이지의 틀 `tools/myzak.html`, 설치 파일과 마이작 ZIP을 GitHub의 컴퓨터가 만들어 릴리스에 올리는 `tools/release/release.sh`와 `.github/workflows/release.yml`(1.100.1: 시험한 파일과 바이트까지 같을 때만), 계정 서버(`server/src/index.js`, 코인 상점 `server/src/shop.js`(1.86.0), `schema.sql`, `wrangler.toml`), `store.gd`(설정·저장), `cloud.gd`(계정),
+   `build_windows.sh`, `windows_installer.nsi`, `build_android.sh`), 설치 파일을 GitHub의 컴퓨터가 만들어 릴리스에 올리는 `tools/release/release.sh`와 `.github/workflows/release.yml`(1.100.1: 시험한 파일과 바이트까지 같을 때만), 계정 서버(`server/src/index.js`, 코인 상점 `server/src/shop.js`(1.86.0), `schema.sql`, `wrangler.toml`), `store.gd`(설정·저장), `cloud.gd`(계정),
    `savecode.gd`(저장 코드), `meta.gd`(상점·대여·권장 스펙), `weapons.gd`, `custom.gd`(총 꾸미기), `snd.gd`(효과음과 버스),
    `music.gd`(배경 음악: 스테이지 1의 테마곡, 스테이지 2의 「문 두드리는 밤」(1.94.0), 스테이지 3·3-1·3-2의 「사바나의 난감한 조련사」(1.96.0), 스테이지 5의 행진곡과 5-3 거실의 왈츠, 종족 전투와 6-2의 음악, 4-2 여왕벌의 스킬 BGM(1.102.0, 틀고 맞추는 것은 묶음 3의 `queenmusic.gd`))
 1. **게임 루프와 전투**: `main.gd`(화면 상태, 입력, 터치, 프레임), `pad.gd`(게임패드: 버튼이 대신하는 키의 표, 스틱 데드존, 버튼 이름, 1.71.0), `game.gd`(스테이지 진행, 처치·돈·결과), `player.gd`,
@@ -70,12 +70,13 @@
     그곳의 팀전, 혼자 싸울 때의 악마), `mode_plain_caldera.gd`·`mode_sanctum_caldera.gd`·`mode_siege_caldera.gd`(칼데라판 모드)
 15. **화면: 메뉴와 HUD**: `ui.gd`(초기화면·메인메뉴·상점·편성·도감·설정·브리핑·결과, 오류 카드·작전 포기 확인), `titleart.gd`(초기화면의 컨테이너 강판·표지판·꼬리표 그림과 셰이더, 1.75.0), `hud.gd`, `tele.gd`(위험 알림의 색과 고리, 1.74.0), `tacmap.gd`(작전 지도), `codex.gd`(도감 자료)
 16. **그래픽**: `gfx.gd`(메시·재질 도우미, 톤 매핑, 안개와 하늘의 셰이더: 하늘은 깊이로 알아봄, 1.99.1), `grade.gd`(마무리 효과), `moonshadow.gd`(달빛 그림자), `aoview.gd`(AO),
+    `renderer.gd`(낮음은 OpenGL로, 나머지는 Forward+로 켜기; 안 되면 스스로 돌아옴)·`rehearsal.gd`(처음 보이는 것을 작전 판 뒤에서 미리 그려 셰이더를 만들어 두기; 둘 다 1.105.0, 설치 파일로 하는 게임만),
     `fx.gd`(효과와 입자), `fxlayer.gd`(장난감 방의 효과를 셰이더가 움직이는 층), `artkit.gd`·`meshkit.gd`(모양을 한 메시로 모으는 도구)
 17. **손에 든 총 모델: 스테이지 1~4**: `gunmodels.gd`, `pistolart.gd`, `sgart.gd`, `m4art.gd`, `smgart.gd`, `sniperart.gd`, `glart.gd`, `lmgart.gd`, `rocketart.gd`,
     `gunsmoke.gd`(총 둘레의 연기), `muzzleflash.gd`(총구 불꽃)
 18. **3인칭과 주인공**(1.95.0): `view3.gd`(등 뒤의 카메라, 조준선 아래로 눈을 돌리기, 무기를 주인공의 손에), `hero.gd`(몸짓: 발·손·쓰러지기를 계산으로), `heroart.gd`(남자와 여자 모델; 주인의 사진이 올 때까지의 임시 모델), `herostage.gd`(메인메뉴의 주인공 화면에 서는 그림)
 19. **시험**: `tests/run.gd`(자동 시험), `tests/final/final.gd`(최종 시험: 50번 넘게 돌고 한 번도 실패하지 않은 검사, 1.74.0 뒤)와 `tests/final/final_aim.gd`(조준 시험의 최종 시험)·`tests/final/final_touch.gd`(터치 시험의 것, 1.90.0)·`tests/final/final_fight.gd`(자동 플레이의 것, 1.101.0), `tests/ledger.gd`·`tests/ledger.js`와 `tools/final_tests.py`(검사마다 돈 횟수와 실패를 `tests/final/ledger.json`에 적는 기록 장치와, 그것으로 최종 시험에 옮기고 되돌리는 도구), `tests/watch.gd`(엔진의 기록을 듣고, 검사가 알리지 않은 스크립트·엔진 오류나 검사를 하나도 알리지 않은 실행을 실패로 함, 1.76.1), `tests/fight.gd`(스테이지마다 봇이 싸우는 자동 플레이), `tests/touch.gd`(휴대폰 크기 창의 손가락), `tests/aim.gd`(정조준),
-    `tests/cloud.gd`(게임의 계정 코드), `tests/web_sound.js`·`web_myzak.js`·`web_touch.js`(빌드된 웹판), `server/test/`(계정 서버). 커서 여러 파일로 나뉩니다.
+    `tests/cloud.gd`(게임의 계정 코드), `tests/web_sound.js`·`web_touch.js`(빌드된 웹판; `web_myzak.js`는 1.105.0부터 돌리지 않음), `server/test/`(계정 서버). 커서 여러 파일로 나뉩니다.
 20. **소리·음악·글꼴을 만드는 도구**: `tools/make_music.py`(스테이지 5), `tools/make_yard_music.py`(스테이지 1), `tools/make_realm_music.py`(종족 전투와 6-2), `tools/make_living_music.py`·`check_living_music.py`(5-3 거실의 「괘종시계 왈츠」를 만들고 소리 파일 그대로 검사, 1.90.0), `tools/make_village_music.py`·`check_village_music.py`(스테이지 2의 「문 두드리는 밤」, 1.94.0), `tools/make_savanna_music.py`·`check_savanna_music.py`(스테이지 3의 「사바나의 난감한 조련사」, 1.96.0), `tools/make_sounds.py`,
     `tools/render_sounds.js`, `tools/make_zombie_sounds.py`(스테이지 2 좀비의 신음·끙 소리·총알이 박히는 소리, 1.84.0), `tools/make_rampart_sounds.py`(2-1의 함성·떼 소리·부딪침·철조망·사이렌, 1.102.0), `tools/make_colossus_sounds.py`(2-2 거인과 무리의 울부짖음·먹는 소리·폐허의 비와 천둥, 1.102.0), `tools/make_giant_sounds.py`(스테이지 5-2의 보스 전격의 거인과 그 컷씬의 소리와 짧은 곡, 1.102.0), `tools/make_toy_font.py`(스테이지 5의 손글씨 글꼴) (소리를 만드는 법과 화면 소리의 목록은 `godot/AUDIO.md`, 1.74.0)
 21. **스테이지 5-1: 주방의 적**(1.101.0; 앞 묶음의 번호가 바뀌지 않게 맨 뒤에 둠): `kitchen_foes.gd`(주방에만 나오는 장난감 적 열 종의 공통 틀: `toyfoes.gd`에서 넘겨받아 종류마다 나눠 주기, 배치, 맞은 부위, 예고, 뛰기와 날기, 멀리서 깨어나고 쫓아오기, 처음 만날 때의 한 줄), `kitchen/kk_base.gd`(종류마다 갖추는 함수의 바탕), `kitchen/kk_*.gd`(찍찍이 과일·사탕통 병정·한글 자석·설거지 비행접시·달걀 기사·젤리 곰·재채기 후추통·얼음 펭귄·물 먹는 새·압력밥솥 대왕의 규칙과 움직임)와 `kitchen/*_art.gd`(그 모습; 메시 줄이기는 거실의 `living/keepsake_art.gd`를 함께 씀), `kitchen/kitchen_shots.gd`(쏘는 것), `kitchen/kitchen_haze.gd`(김·불꽃·얼음·후추), `kitchen/kitchen_break.gd`(부서짐), `kitchen/king_bar.gd`(대왕의 띠)
@@ -130,7 +131,7 @@
   둘레의 좀비는 스테이지 2의 좀비이고, 거인을 따르는 동안에는 `Enemies.update`가 아니라 `Colossus.tick`이 움직입니다(`Dead.st`: 오기, 맴돌기, 미끼, 쫓기,
   손, 입, 날기). 때리는 순간은 모두 `ColossusRig.HITS`의 초이고, 어디까지 닿는지는 `Colossus`의 상수입니다(도감과 도움말의 숫자도 그 상수에서 나옴). 울부짖음은
   `in_the_open`(머리와 무릎이 둘 다 거인의 입에서 보임)일 때만 다칩니다. 벽을 옮기거나 더하면 숨을 곳을 시험이 다시 잽니다(`--only=colossus`의 도시 검사). 거인의 메시는
-  `Gfx.LAMPLESS` 층에만 있습니다: 등불의 빛을 받지 않고(가까운 불 셋을 `Ruins._light_him`이 셰이더에 줌), 등불의 `light_cull_mask`와 `aoview.gd`의 `SOLID`가 그 층을 압니다.
+  `Gfx.LAMPLESS` 층에만 있습니다: 등불의 빛을 받지 않고(가까운 불 셋을 `Ruins._light_him`이 셰이더에 줌), 등불의 `light_cull_mask`와 `aoview.gd`의 `SOLID`가 그 층을 압니다. 그 층의 것은 `MoonShadow.caster`가 그림자 드리우는 층에 붙이지 않습니다(붙었다 떨어지면 엔진이 등불을 떼어 주지 않음; 1.105.0).
 - 음악의 층이 함께 시작하기(1.96.0): 한 벌은 `Music._begin`이 소리 섞개를 붙잡고(`AudioServer.lock`) 모두 튼 뒤에 놓습니다. 새 세트를 만들면 층을 하나씩 `play`하지 말고
   이것을 씁니다. 웹판은 `Snd.music_together`(한 순간), `Snd.music_moment`(정한 순간)를 쓰고, 다른 스테이지의 준비된 음악은 `_let_go`가 놓아줍니다.
 - 3인칭(1.95.0, 주인이 정함): 카메라가 둘입니다. `main.cam`은 내 눈이고 싸움(총알, 적이 보는 것, 소리의 귀)은 모두 이것으로 합니다. `main.vcam`은 그림을 그리는
