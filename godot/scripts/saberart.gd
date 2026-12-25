@@ -403,7 +403,7 @@ class Rig extends ManRig:
 
 	## how near he is seen, 0 (close) to 3: by his distance, and through a scope by how near that makes him look
 	func band() -> int:
-		var d: float = far_off() * nearer / float(e.scale)
+		var d: float = far_off() * nearer * Gfx.seem / float(e.scale)
 		for i in 3:
 			if d < BANDS[i]: return i
 		return 3

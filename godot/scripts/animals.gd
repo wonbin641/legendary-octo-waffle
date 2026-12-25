@@ -154,6 +154,8 @@ static func quad_spec(type: String) -> Dictionary:
 			for q in nk: q[4] -= NY; q[5] -= NZ
 			subs.push_back({"name": "head", "at": Vector3(0, NY, NZ), "P": nk})
 			for q in [[0.26, 0.68, 1.95], [-0.26, 0.68, 1.95], [0.26, -0.68, 1.95 * 0.95], [-0.26, -0.68, 1.95 * 0.95]]: legs.push_back([q[0], q[1], q[2], 0.15, "e9d9b8"])
+			for sx in [-1.0, 1.0]:   # shoulders and haunches (1.104.1): the browser game's legs hang 0.2-0.4 m under the body, more as it walks, and the green line round a tamed one showed it
+				P.push_back([0.32, 1.08, 0.5, sx * 0.23, 1.98, 0.62, "ffffff", null, true, true]); P.push_back([0.36, 1.2, 0.62, sx * 0.23, 2.0, -0.64, "ffffff", null, true, true])
 		"puma", "tiger":
 			var sc: float = CAT_S[type]; var col := "a0784a" if type == "puma" else "ffffff"
 			var st := type == "tiger"; var mc := "efe3cf" if st else "d8b98a"
@@ -182,6 +184,8 @@ static func quad_spec(type: String) -> Dictionary:
 				[0.34, 0.8, 0.34, 0, 2.15, 2.3, "6f6c68", [0.25, 0, 0]], [0.28, 0.7, 0.28, 0, 1.45, 2.45, "6f6c68"], [0.22, 0.5, 0.22, 0, 0.95, 2.55, "6f6c68", [-0.3, 0, 0]],
 				[0.12, 0.12, 0.75, -0.32, 2.2, 2.35, "efe8d8", [0.5, 0, 0]], [0.12, 0.12, 0.75, 0.32, 2.2, 2.35, "efe8d8", [0.5, 0, 0]], [0.08, 0.9, 0.08, 0, 2.3, -1.65, "7a7773", [0.3, 0, 0]]]
 			for q in [[0.6, 1.1], [-0.6, 1.1], [0.6, -1.1], [-0.6, -1.1]]: legs.push_back([q[0], q[1], 1.45, 0.58, "6f6c68"])
+			for sx in [-1.0, 1.0]:   # (1.104.1: as the giraffe's, over a gap of 0.6 m; under the ears)
+				P.push_back([0.98, 1.5, 1.24, sx * 0.5, 1.6, 1.0, "74716c", null, true]); P.push_back([1.0, 1.6, 1.3, sx * 0.5, 1.62, -1.0, "74716c", null, true])
 		_:   # gorilla: knuckle-walking, long arms in front, a silver back
 			P = [[0.9, 1.0, 1.05, 0, 1.15, 0, "1e1d1f", [-0.55, 0, 0], true], [0.7, 0.35, 0.6, 0, 1.45, -0.15, "8f8f8f", [-0.55, 0, 0]],
 				[0.42, 0.44, 0.4, 0, 1.7, 0.55, "1e1d1f"], [0.3, 0.22, 0.12, 0, 1.64, 0.76, "3a3532"], [0.36, 0.1, 0.12, 0, 1.86, 0.62, "151416"]]
@@ -301,7 +305,7 @@ func build(e: Enemies.Foe, type: String, opts: Dictionary) -> void:
 func _art_build(e: Enemies.Foe, mane := false) -> void:
 	var zeb := e.type == "zebra"; var cat := e.type in CAT_S; e.body = en._pivot(e.g, Vector3.ZERO); e.head = en._pivot(e.body, Vector3(0, 1.4, 0.5) if zeb else (Vector3(0, 1.3, 0.87) if cat else Vector3(0, 1.16, 0.95))); e.legs.clear()
 	e.parts = _balls(e.type); e.head_x = ANIMALS[e.type].get("headX", 0.0); var lab := bool(World.STAGE_STYLE.get(en.stage, {}).get("lab", false))
-	e.art = ZebraArt.make(e, e.g, fx, lab) if zeb else (LionArt.make(e, e.g, fx, lab, mane) if cat else RhinoArt.make(e, e.g, fx, lab)); e.art.phone = en.phone; e.no_far = true   # (its own three meshes by distance)
+	e.art = ZebraArt.make(e, e.g, fx, lab) if zeb else (LionArt.make(e, e.g, fx, lab, mane) if cat else RhinoArt.make(e, e.g, fx, lab)); e.art.phone = en.phone; e.art.shift = en.list.size(); e.no_far = true   # (its own three meshes by distance)
 ## what the bullets meet of a beast: HITS, and the cats' by their size
 static func _balls(type: String) -> Array:
 	var hits: Array = HITS.get(type, [])
@@ -540,7 +544,9 @@ func _unstick(e: Enemies.Foe, x0: float, z0: float, dirx: float, dirz: float, sp
 
 func _gait(e: Enemies.Foe, sp: float, dt: float) -> void:
 	var gait := minf(1.0, sp / 6.0) * (0.2 if e.airborne else 1.0)
-	e.walk += dt * (2.0 + sp * 0.9); var sw := sin(e.walk) * 0.55 * gait
+	e.walk += dt * (2.0 + sp * 0.9)
+	if e.is_far or not e.g.visible: return   # (one mesh far off, or not drawn at all: nobody sees its legs, 1.105.0)
+	var sw := sin(e.walk) * 0.55 * gait
 	if e.legs.size() == 4: e.legs[0].rotation.x = sw; e.legs[3].rotation.x = sw; e.legs[1].rotation.x = -sw; e.legs[2].rotation.x = -sw
 	e.body.position.y = absf(sin(e.walk)) * 0.05 * gait * e.T.h
 

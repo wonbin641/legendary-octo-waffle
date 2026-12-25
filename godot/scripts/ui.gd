@@ -1883,6 +1883,32 @@ const ADS_COL := [["ff4b3a", "빨강 (기본)"], ["4cff7a", "초록"], ["4fd2ff"
 ## the 그래픽 setting: the browser game's 자동 and 프레임 우선, and (1.71.1, the owner's) each of its five levels kept fixed
 ## (World.GFX_FIXED), 최고 its "최고 화질" as before
 const GFX := [["auto", "자동"], ["fast", "프레임 우선"], ["low", "낮음 (고정)"], ["medium", "보통 (고정)"], ["good", "높음 (고정)"], ["great", "매우 높음 (고정)"], ["high", "최고 (고정)"]]
+## the computer's own game (1.105.0, the owner's: "pc다운로드 판에 많은 노력을 기울여"): 그리는 방식, which of the two ways it is drawn in
+## (Renderer; from the next start), 수직 동기화 and 프레임 제한 (Main._apply_pace)
+const DRAW := [["auto", "자동"], ["fine", "고화질 (Vulkan)"], ["light", "가벼움 (OpenGL)"]]
+const VSYNC := [["on", "켜기"], ["off", "끄기"], ["adaptive", "적응형"]]
+const FPS_CAP := [["0", "없음"], ["30", "30"], ["60", "60"], ["75", "75"], ["120", "120"], ["144", "144"], ["165", "165"], ["240", "240"]]
+const PC_NOTE := "그래픽: 낮음은 끊기지 않는 것이 먼저이고, 최고는 컴퓨터 사양과 상관없이 가장 좋은 그림입니다 · 그리는 방식: 자동이면 낮음에서 가벼움을, 나머지에서 고화질을 씁니다 · 수직 동기화: 화면이 가로로 찢어져 보이지 않게 함. 끄면 조작이 조금 더 빨리 보입니다 · 프레임 제한: 노트북이 덜 뜨거워지고 조용해집니다"
+var _pc_next: VBoxContainer = null
+func _pc_rows(into: VBoxContainer) -> void:
+	for row: Array in [["그리는 방식", "draw", DRAW], ["수직 동기화", "vsync", VSYNC], ["프레임 제한", "fpsCap", FPS_CAP]]:
+		var r := hbox(10); r.set_meta("pc", row[1]); into.add_child(r); var l := lbl(row[0], f_body, 14, INK); l.custom_minimum_size = Vector2(96, 0); r.add_child(l)
+		var items: Array = row[2]; var at := 0
+		for i in items.size():
+			if items[i][0] == str(Store.settings.get(row[1], items[0][0])): at = i
+		r.add_child(_option(items.map(func(g): return g[1]), at, func(j: int) -> void: Store.settings[row[1]] = items[j][0]; Store.persist_settings(); on_settings.call(); _pc_say()))
+		if row[1] == "draw": _pc_next = vbox(6); into.add_child(_pc_next); _pc_say()
+	into.add_child(lbl(PC_NOTE, f_body, 12, STEEL, true))
+## under 그리는 방식: that the next start will be drawn the other way, and the button to start again now (not in a fight)
+const NEXT_SAY := {1: "다음에 켤 때부터 가벼움으로 그립니다", 2: "다음에 켤 때부터 고화질로 그립니다", -1: "이 컴퓨터에서는 가벼움이 켜지지 않아 고화질로 그리고 있습니다"}
+func _pc_say() -> void:
+	if _pc_next == null or not is_instance_valid(_pc_next): return
+	clear(_pc_next); var n := Renderer.next(); _pc_next.visible = n != 0
+	if n == 0: return
+	var r := HFlowContainer.new(); r.add_theme_constant_override("h_separation", 10); r.add_theme_constant_override("v_separation", 6); _pc_next.add_child(r)
+	r.add_child(lbl(NEXT_SAY[n], f_body, 13, SODIUM))
+	if n > 0 and not in_stage: r.add_child(btn("지금 다시 켜기", "small", func() -> void: Store.persist(); Renderer.again(); get_tree().quit()))
+
 ## 상세 옵션: the number of health left over whoever you hit (HpBar.shows_number), over everyone's as it always was, the
 ## boss-class' only, or nobody's
 const HP_NUM := [["all", "켜기"], ["boss", "보스급만"], ["off", "끄기"]]
@@ -1914,7 +1940,8 @@ func _settings_rows(into: VBoxContainer, _full: bool) -> void:
 		var gi := 0
 		for i in GFX.size():
 			if GFX[i][0] == str(Store.settings.get("gfx", "auto")): gi = i
-		gr.add_child(_option(GFX.map(func(g): return g[1]), gi, func(j: int) -> void: Store.settings.gfx = GFX[j][0]; Store.persist_settings(); on_settings.call()))
+		gr.add_child(_option(GFX.map(func(g): return g[1]), gi, func(j: int) -> void: Store.settings.gfx = GFX[j][0]; Store.persist_settings(); on_settings.call(); _pc_say()))
+		if can_full(): _pc_rows(into)
 	var cr := hbox(10); into.add_child(cr); cr.add_child(lbl("조준선", f_body, 14, INK))
 	var ci := 0; var cj := 0
 	for i in CROSS.size():

@@ -79,7 +79,7 @@ func _harness(name: String, ok: bool, info = "") -> void:
 # shot, the ruler's swing, falling, the coins' continue screen, stage 6's law from its oath to the elf's scope, what the dwarf's run leaves, and the film 5-2 begins with (1.102.0)
 const PIECES := ["fight 1", "fight 6", "fight 5", "fight 24", "duelkeys", "fight 2", "fight 21", "fight 22", "fight 3", "fight 7", "fight 8", "fight 4", "fight 14", "fight 9", "fight 10", "fight 16", "fight 17", "fight 19", "fight 20",
 	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "cplain elf 700 end", "cplain dwarf 260 part", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "lonekeys", "third 1", "third 2", "third 4", "third 9", "third 24", "view3 camera", "view3 hands", "view3 keys", "view3 places", "flame", "sling", "ruler", "death", "coin", "sink", "law", "forge", "giant"]
-const FINAL_PIECES := ["flame", "sling", "keys"]   # those with a final check in them (final_check): all that the final test plays
+const FINAL_PIECES := ["flame", "sling", "keys", "cplain elf 700 end", "cplain dwarf 260 part", "raid elf 700"]   # those with a final check in them (final_check): all that the final test plays
 # a piece's seed, where it is not the usual one (7000 + the stage; 7300 + the mode; 7400 + the people) but that plus this.
 # Each piece is the same fight on every run and every computer, but how well the bot does is luck: measured over ten seeds,
 # each in a game of its own (1.11.0), most fights pass on all ten (1-2: 7, stage 2: 8, 3-1: 9, 6-2's dwarf: 8), the toy
@@ -390,7 +390,7 @@ func _cplain(race: String, secs: float, to_end := true) -> void:
 	var used: int = int(n.get("chain", 0)) + int(n.get("leap", 0)) + int(n.get("gate", 0))
 	var ok: bool = int(n.get("summon", 0)) >= 8 and downs >= 4 and hit > (6000.0 if to_end else 500.0) and int(n.get("skill", 0)) >= 3 and used >= 3 and lava <= maxi(3, downs / 5)
 	if to_end: ok = ok and main.game.ended and main.game.result == "clear" and broken == 3 and int(n.get("tide", 0)) == 1 and Store.save.best.has("t16p" + race) and not (Store.save.cleared as Array).has(16)
-	check("stage 6-B's summon battle plays itself (your fighter too, as a %s): the landmarks in their niches summon, both sides fight and fall over the caldera's tiers, leaping its gaps and climbing its chains, and few fall into the lava%s" % [Races.R[race].name, ", and theirs fall one by one (the first bringing the tide) till the caldera is taken (its record kept for the %s)" % Races.R[race].name if to_end else ", and theirs are struck"],
+	final_check("stage 6-B's summon battle plays itself (your fighter too, as a %s): the landmarks in their niches summon, both sides fight and fall over the caldera's tiers, leaping its gaps and climbing its chains, and few fall into the lava%s" % [Races.R[race].name, ", and theirs fall one by one (the first bringing the tide) till the caldera is taken (its record kept for the %s)" % Races.R[race].name if to_end else ", and theirs are struck"],
 		ok, {"seconds": snappedf(ticks * DT, 0.1), "summons": n.get("summon", 0), "falls": downs, "lava": lava, "hit": int(hit), "broken": broken, "used": used, "tide": n.get("tide", 0), "state": md.state(), "result": main.game.result})
 	Store.settings.altarMode = "solo"; main.command("menu")
 
@@ -415,7 +415,7 @@ func _raid(race: String, secs: float) -> void:
 	var ok: bool = sealed == 2 and md.cleared.has(3) and md.core_taken and bosses == ["karnok", "baal"] and md.outcome != "" and main.game.ended and int(n.get("skill", 0)) >= 5 and int(n.get("bomb", 0)) >= 3 and int(n.get("ult", 0)) >= 2
 	ok = ok and cards == [str(Fiends.KINDS.karnok.name), str(Fiends.KINDS.baal.name)]   # (each lord's name shown as he woke, through the game's own screens)
 	if md.outcome == "won": ok = ok and main.game.result == "clear" and (Store.save.cleared as Array).has(13) and md.rank != "" and (main.game.spoils as Array).size() >= 2 and int(RaidLoot.data().runs) == 1 and int(RaidLoot.data().coins) >= 120
-	check("stage 6-A plays itself (your fighter too, as the %s of the party): the gate's guards and the bridge's snipers and beast fall and their seals lift, the party climbs the tower and brings Karnok down, takes his core and goes up onto the sky altar (each lord's name shown big as he wakes), and the raid is decided against Baal (%s; won: its spoils kept, by its rank); Shift, the bombs and the ultimates are used" % [Races.R[race].name, md.outcome],
+	final_check("stage 6-A plays itself (your fighter too, as the %s of the party): the gate's guards and the bridge's snipers and beast fall and their seals lift, the party climbs the tower and brings Karnok down, takes his core and goes up onto the sky altar (each lord's name shown big as he wakes), and the raid is decided against Baal (%s; won: its spoils kept, by its rank); Shift, the bombs and the ultimates are used" % [Races.R[race].name, md.outcome],
 		ok, {"seconds": snappedf(ticks * DT, 0.1), "sealed": sealed, "bosses": bosses, "cards": cards, "skill": n.get("skill", 0), "bomb": n.get("bomb", 0), "ult": n.get("ult", 0), "parry": n.get("parry", 0), "state": md.state(), "spoils": (main.game.spoils as Array).map(func(r): return RaidLoot.line(r))})
 	main.command("menu")
 

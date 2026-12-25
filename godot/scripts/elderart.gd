@@ -211,7 +211,7 @@ class Rig extends ManRig:
 
 	## how near he is seen, 0 (close) to 2: by his distance, and through a scope by how near that makes him look
 	func band() -> int:
-		var s: float = e.scale; var d: float = far_off() * nearer
+		var s: float = e.scale; var d: float = far_off() * nearer * Gfx.seem
 		return 0 if d < NEAR_R * s else (1 if d < MID_R * s else 2)
 	func want_lod() -> int: return maxi(band(), 1 if phone else 0)
 	func _skull() -> Array: return [Vector3(0.0, 1.692, 0.008), [B_HEAD], [B_KNOT]]
