@@ -42,19 +42,25 @@ function Front {
 	$p = Get-Process -Id $q -ErrorAction SilentlyContinue
 	if ($null -eq $p -or $q -eq 0) { return 'nothing' }; return "$($p.ProcessName) $q"
 }
-# the game picked in an Explorer window that a mouse has been clicked on, and Enter: so Windows takes it for the player's own doing
+# the game picked in an Explorer window that a mouse has been clicked on, and Enter: so Windows takes it for the player's own
+# doing. (Now and then the first Enter of a session goes nowhere: tried again, and at last opened as the window's menu does)
 function Start-AsPlayer {
-	Start-Process explorer.exe "/select,`"$($env:E)`""
-	for ($n = 0; $n -lt 60; $n++) {
+	$dir = Split-Path $env:E; $x = $null
+	Start-Process explorer.exe "`"$dir`""
+	for ($n = 0; $n -lt 60 -and $null -eq $x; $n++) {
 		Start-Sleep -Milliseconds 500
-		$x = (New-Object -ComObject Shell.Application).Windows() | Where-Object { $_.FullName -like '*explorer.exe' } | Select-Object -Last 1
-		if ($null -ne $x -and -not $x.Busy) { break }
+		$x = (New-Object -ComObject Shell.Application).Windows() | Where-Object { $_.FullName -like '*explorer.exe' -and -not $_.Busy -and $_.LocationURL -like '*Yarr07*' } | Select-Object -Last 1
 	}
 	if ($null -eq $x) { "NOT OK: ${who}: no Explorer window"; return }
-	Start-Sleep 3; $r = New-Object int[] 4; [void][W.U]::GetWindowRect([IntPtr]$x.HWND, $r)
-	[void][W.U]::SetForegroundWindow([IntPtr]$x.HWND); [void][W.U]::SetCursorPos([int](($r[0] + $r[2]) / 2), $r[1] + 14); [W.U]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); [W.U]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
-	Start-Sleep 1; "${who}: before it is started, in front: $(Front)"
-	[System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+	Start-Sleep 2; $file = $x.Document.Folder.ParseName((Split-Path $env:E -Leaf)); $r = New-Object int[] 4
+	for ($n = 1; $n -le 3; $n++) {
+		[void][W.U]::GetWindowRect([IntPtr]$x.HWND, $r); [void][W.U]::SetForegroundWindow([IntPtr]$x.HWND)
+		[void][W.U]::SetCursorPos([int](($r[0] + $r[2]) / 2), $r[1] + 14); [W.U]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); [W.U]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
+		Start-Sleep 1; $x.Document.SelectItem($file, 29); Start-Sleep 1   # (picked, alone, in sight, the keys' own)
+		$script:first = Front; $script:clock = [Diagnostics.Stopwatch]::StartNew(); [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+		for ($k = 0; $k -lt 40; $k++) { if (Get-Process Yarr07 -ErrorAction SilentlyContinue) { return }; Start-Sleep -Milliseconds 100 }
+	}
+	"${who}: opened by the window's menu, not by Enter"; $script:clock = [Diagnostics.Stopwatch]::StartNew(); $file.InvokeVerb('open')
 }
 # the game's process, once it has a window (it may just be starting itself again)
 function Game([int]$wait) {
@@ -80,8 +86,8 @@ function Watch([int]$secs) {
 }
 
 Start-AsPlayer
-$t = Get-Date; $c = [Diagnostics.Stopwatch]::StartNew(); $f = ''; $fs = @()
-while ($c.Elapsed.TotalSeconds -lt 15) { $g = Front; if ($g -ne $f) { $fs += "$($c.Elapsed.TotalSeconds.ToString('0.0')) $g"; $f = $g }; Start-Sleep -Milliseconds 100 }
+$t = Get-Date; $c = $script:clock; if ($null -eq $c) { exit }; $f = $script:first; $fs = @("0.0 $f")
+while ($c.Elapsed.TotalSeconds -lt 20) { $g = Front; if ($g -ne $f) { $fs += "$($c.Elapsed.TotalSeconds.ToString('0.0')) $g"; $f = $g }; Start-Sleep -Milliseconds 100 }
 "${who}: in front (after so many seconds): $($fs -join ', ')"
 if ($null -eq (Game 180)) { "NOT OK: ${who}: no window in three minutes"; Get-Process Yarr07 -ErrorAction SilentlyContinue | Stop-Process -Force; exit }
 if ((Front).StartsWith('Yarr07 ')) { "ok: ${who}: the game is in front" } else { "NOT OK: ${who}: the game is behind $(Front)" }
