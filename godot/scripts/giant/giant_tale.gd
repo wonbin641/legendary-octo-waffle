@@ -49,6 +49,7 @@ const GIVE_AT := Vector3(0.0, -4.2, 11.4)     # and when she holds it out to him
 const GOWN := {"at": Vector3(4.4, -11.4, 6.2), "pole": Vector3(0.8, -0.3, -0.5), "f": Vector3(-0.72, -0.42, 0.55), "p": Vector3(-0.35, -0.55, -0.75), "fist": 0.25}
 const REACH := {"at": Vector3(3.6, -1.6, 11.4), "pole": Vector3(0.7, -0.75, -0.2), "f": Vector3(-0.15, 0.42, 0.90), "p": Vector3(0.05, -0.90, 0.42), "fist": -0.05, "spread": 0.35}   # (a hand out to stop him)
 const HEART := {"at": Vector3(-0.2, -3.0, 6.6), "pole": Vector3(0.85, -0.5, -0.3), "f": Vector3(-0.86, 0.42, -0.10), "p": Vector3(-0.10, 0.05, -1.0), "fist": 0.12}     # (one upon her breast)
+const SHIELD := {"at": Vector3(2.4, 8.6, 6.4), "pole": Vector3(1.0, -0.10, 0.12), "f": Vector3(-0.92, 0.26, 0.10), "p": Vector3(-0.05, -0.55, 0.80), "fist": 0.06, "spread": 0.15, "up": 0.22}     # (one before her eyes)
 
 # ---------------- what once was: the two of them at their bench, as big as he is now ----------------
 const SIZE := 24.4                              # (his 43 metres to a man's 1.76)
@@ -101,4 +102,14 @@ static func _write() -> void:
 	# he drinks, and does not stop: a hand out to him, the other at her breast
 	_hers["wait"] = {"stand": [[Vector3(2.0, 0, 0.4), 0.08], [Vector3(-2.0, 0, -0.2), -0.08]], "steps": [[1, 1.15, 1.62, Vector3(-1.4, 0, 6.0), 0.0, 1.2, {"hard": 0.3}]], "lean": [[0.9, Vector3(0.0, 0, 0)], [1.7, Vector3(0.10, 0, 0)]], "back": [[0.9, Vector3(0.0, 0, 0)], [1.7, Vector3(0.06, 0, 0)]],
 		"hand_l": [[0.0, {}], [0.9, {}], [1.65, REACH], [3.2, REACH]], "hand_r": [[0.0, HEART]], "look": [[0.0, Vector3(-9.6, 42.2, 13.0)], [1.0, Vector3(-8.0, 38.0, 14.0)], [1.8, Vector3(-9.6, 43.0, 13.0)]], "eyes": [[0, 0.2]], "smile": [[0.4, 0.60], [1.3, 0.0]], "rage": [[0.8, 0.0], [1.6, 0.95]], "wide": [[0.8, 0.1], [1.6, 0.75]], "open": [[1.0, 0.0], [1.5, 0.45], [2.4, 0.28], [3.4, 0.30]]}
+	# below the cottage as it bursts: a step back, an arm up before her eyes, and she looks up at what he has become
+	_hers["storm"] = {"stand": [[Vector3(2.5, 0, 1.8), 0.10], [Vector3(-2.6, 0, -2.6), -0.18]], "steps": [[1, 0.62, 0.98, Vector3(-3.2, 0, -9.4), -0.30, 1.2, {"hard": 0.3}]], "hips": [[0.0, Vector3(0, -0.4, 0)], [0.6, Vector3(0, -0.4, 0)], [1.0, Vector3(0, -1.9, -2.2)], [2.4, Vector3(0, -1.5, -1.4)]],
+		"lean": [[0.0, Vector3(0.05, 0, 0)], [0.6, Vector3(0.05, 0, 0)], [0.85, Vector3(-0.08, 0, 0)], [1.7, Vector3(0.12, 0, 0)], [3.0, Vector3(0.05, 0, 0)]], "back": [[0.0, Vector3(0.03, 0, 0)], [0.85, Vector3(0.10, 0.10, 0)], [2.6, Vector3(-0.05, 0.06, 0)]],
+		"hand_l": [[0.0, HEART], [0.6, HEART], [1.1, GOWN], [3.0, HEART]], "hand_r": [[0.0, SIDE], [0.6, SIDE], [0.98, SHIELD], [4.6, SHIELD]], "look": [[0.0, m(1.5, 57.0, 10.0)], [0.7, m(1.5, 57.0, 12.0)], [2.7, m(1.5, 57.0, 38.0)], [4.6, m(1.5, 57.0, 40.0)]], "eyes": [[0, 0.2]], "rage": [[0, 0.8], [1.0, 1.0]], "wide": [[0, 0.5], [1.2, 1.0]], "open": [[0.5, 0.1], [0.9, 0.4]], "breath": [[0, 1.8]]}
+	# shut in: she looks up at him, the key turns, and she is at the bars, too late
+	var bar := func(i: int, s: float) -> Dictionary: var o := GiantCage.on(i) * M; var from_ := Vector3(s, 0, 0.42).normalized(); var p := -from_; var f := (p.cross(Vector3.UP) if s > 0.0 else Vector3.UP.cross(p)); return {"w": Vector3(o.x, 1.17 * M, o.z) + from_ * 1.55 - f * 3.0, "room": true, "f": f, "p": p, "fist": 0.62, "pole": Vector3(0.55, -0.85, -0.2)}
+	var near := Vector3(0.58, 0, -3.92)
+	_hers["shut"] = {"stand": [[m(0.70, -2.55) + Vector3(2.2, 0, 1.0), PI - 0.1], [m(0.70, -2.55) + Vector3(-2.2, 0, -1.0), PI + 0.2]], "steps": [[1, 1.62, 1.98, m(0.62, -3.05), PI + 0.02, 1.6, {"hard": 0.4}], [0, 1.98, 2.34, near * M, PI, 1.6, {"hard": 0.4}], [1, 2.34, 2.62, near * M, PI, 1.2, {"hard": 0.3}]],
+		"hips": [[0.0, Vector3(0, -0.5, 0)], [2.6, Vector3(0, -0.3, 0)]], "lean": [[0.0, Vector3(-0.04, 0, 0)], [1.6, Vector3(-0.02, 0, 0)], [2.1, Vector3(0.12, 0, 0)], [2.8, Vector3(0.05, 0, 0)]], "back": [[0.0, Vector3(-0.05, 0, 0)], [2.0, Vector3(0.04, 0, 0)], [2.9, Vector3(-0.08, 0, 0)]],
+		"hand_l": [[0.0, HEART], [1.8, HEART], [2.55, bar.call(-1, -1.0)]], "hand_r": [[0.0, GOWN], [1.8, GOWN], [2.45, bar.call(-3, 1.0)]], "look": [[0.0, m(0.6, -7.5, 7.0)], [0.9, m(-1.5, -5.2, 2.4)], [1.7, m(-1.5, -5.2, 2.4)], [2.4, m(0.6, -7.5, 7.5)]], "eyes": [[0, 0.2]], "rage": [[0, 0.9]], "wide": [[0, 0.6], [1.5, 0.9]], "open": [[0, 0.05], [1.8, 0.3]], "breath": [[0, 1.6]]}
 	for k: String in _hers: (_hers[k] as Dictionary).merge({"trem": [[0, 0.0]]})

@@ -17,7 +17,7 @@ var _mm: Array = []; var whole_wall: MeshInstance3D; var broken_wall: MeshInstan
 const CODE := """
 shader_type spatial;
 render_mode cull_back, diffuse_lambert, specular_schlick_ggx, fog_disabled;
-uniform vec3 air; uniform float haze = 0.0052;
+uniform vec3 air; uniform float haze = 0.0052; uniform vec4 inside = vec4(0.0);   // (inside: what shines out of its windows, how much: GiantHill)
 varying vec3 wp; varying flat float tag;
 //ALBEDO
 float h1(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -32,7 +32,7 @@ void fragment() {
 		float edge = smoothstep(0.0, 0.22, q.y) * (1.0 - 0.45 * smoothstep(0.34, 0.5, abs(x))); c *= mix(0.86, (0.62 + 0.62 * id) * mix(0.42, 1.0, edge), fine); c = mix(c, c * vec3(0.72, 0.80, 0.66), smoothstep(0.55, 0.9, vn(u * 0.55 + tag * 30.0)) * 0.6);
 		NORMAL = normalize(NORMAL + (TANGENT * x * 0.9 - BINORMAL * (0.5 - q.y) * 0.5) * fine * 0.0); rough = 0.78; }
 	else if (kind < 4.5) {   // a window: small panes in lead, a light left on in some
-		vec2 q = abs(fract(u / vec2(0.24, 0.28)) - 0.5); float lead = smoothstep(0.38, 0.45, max(q.x, q.y)) * clamp(1.3 - px * 6.0, 0.0, 1.0); float on = step(0.76, h1(floor(wp.xz * 0.7) + floor(wp.y / 2.4))); c = mix(vec3(0.020, 0.026, 0.034), vec3(0.03, 0.02, 0.012), on); em = vec3(0.95, 0.46, 0.13) * on * (1.0 - lead * 0.8) * 0.85; c = mix(c, vec3(0.05, 0.045, 0.04), lead); rough = 0.22; sp = 0.6; }
+		vec2 q = abs(fract(u / vec2(0.24, 0.28)) - 0.5); float lead = smoothstep(0.38, 0.45, max(q.x, q.y)) * clamp(1.3 - px * 6.0, 0.0, 1.0); float on = step(0.76, h1(floor(wp.xz * 0.7) + floor(wp.y / 2.4))); c = mix(vec3(0.020, 0.026, 0.034), vec3(0.03, 0.02, 0.012), on); em = mix(vec3(0.95, 0.46, 0.13) * on * 0.85, inside.rgb * 3.2, inside.w) * (1.0 - lead * 0.8); c = mix(c, vec3(0.05, 0.045, 0.04), lead); rough = 0.22; sp = 0.6; }
 	else if (kind < 5.5) {   // the great wall's stones
 		float row = floor(u.y / 1.05); float w = 1.9 + 0.8 * h1(vec2(row, 3.0)); vec2 q = vec2(u.x / w + h1(vec2(row, 8.0)), fract(u.y / 1.05)); float id = h1(vec2(floor(q.x), row)); vec2 f = min(vec2(fract(q.x), q.y), 1.0 - vec2(fract(q.x), q.y)) * vec2(w, 1.05); float j = smoothstep(0.02, 0.13, min(f.x, f.y));
 		c *= mix(0.40, 0.72 + 0.46 * id, j) * (0.72 + 0.5 * vn(u * 1.7) * vn(u * 0.21 + 5.0) + 0.12); c = mix(c, c * vec3(0.55, 0.52, 0.50), smoothstep(0.45, 0.85, vn(vec2(u.x * 0.55, u.y * 0.045))) * 0.7); }   // (dark runs down it)
@@ -214,7 +214,7 @@ func frame(dt: float) -> void:
 		_smoke = 0.10; for f: Dictionary in fires: fx.clouds.add(f.at + Vector3(_v(-2, 2), 0.5, _v(-2, 2)), Vector3(_v(0.5, 3.0), _v(6.0, 10.0), _v(-1, 1)), _v(2.4, 3.6), 3.0, _v(9.0, 15.0), Color(0.34, 0.27, 0.24, 0.62), 0.5, 0.8, false, _v(0.9, 1.7))
 func flash(k: float, at: Vector3) -> void: dome.set_shader_parameter("glow", k); dome.set_shader_parameter("at_", at)
 ## the wall gives way under his fist: its stones fly at you
-func breach(at: Vector3) -> void:
+func breach(at: Vector3, ring := true) -> void:
 	whole_wall.visible = false; broken_wall.visible = true
 	for i in 230:
 		var p := Vector3(_v(GAP[0] + 1, GAP[1] - 1), _v(1.0, WALL_H + 1.0), WALL_Z + _v(-3.0, 0.5)); var o := p - at; var f := clampf(1.35 - o.length() / 24.0, 0.25, 1.2); var s := _v(0.5, 1.5) if i % 5 else _v(2.0, 3.8)
@@ -223,7 +223,7 @@ func breach(at: Vector3) -> void:
 	for q: Vector3 in [Vector3(-15, -6, 2), Vector3(-10, 2, 1), Vector3(-20, -10, 3), Vector3(13, -7, 2), Vector3(0, -15, 3)]: fx.dust(at + q, 9, 15.0, 13.5, smoke, 4.4, 0.7, Vector3(signf(q.x) * 0.35, 0.2, 0.7), 0.5 if q.x < -12.0 else 0.0)
 	fx.dust(Vector3(at.x, 2.0, WALL_Z + 6.0), 18, 24.0, 17.0, Color(smoke, 0.80), 4.8, 0.3, Vector3(0, 0, 0.5)); fx.dust(Vector3(at.x - 13.0, 3.0, WALL_Z + 5.0), 6, 5.0, 8.0, Color(smoke, 0.80), 2.6, 0.7, Vector3(0, 0.6, 0.2), 1.9)   # (and something catches fire at its foot)
 	for d: Vector3 in [Vector3(-26, 34, 6), Vector3(-11, 46, 4), Vector3(5, 50, 6), Vector3(19, 40, 5), Vector3(-36, 15, 9), Vector3(33, 20, 8)]: fx.jet(at + Vector3(0, 2, 2), d, 14, 5.2, Color(0.72, 0.63, 0.54, 0.66))
-	fx.spark(at, 90, 46.0, 0.34, 1.0, Vector3(0, 0.25, 0.7)); fx.ring(at + Vector3(0, 0, 3), Vector3.BACK, 6.0, 38.0, 0.50, 0.52)
+	fx.spark(at, 90, 46.0, 0.34, 1.0, Vector3(0, 0.25, 0.7)); if ring: fx.ring(at + Vector3(0, 0, 3), Vector3.BACK, 6.0, 38.0, 0.50, 0.52)
 ## what stands within r of a place is trodden flat
 func crush(at: Vector3, r: float) -> int:
 	var n := 0

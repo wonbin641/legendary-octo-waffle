@@ -94,6 +94,7 @@ render_mode cull_back, fog_disabled;
 uniform sampler2D skin_tex : filter_linear_mipmap_anisotropic, repeat_disable;   // his colours
 uniform sampler2D bump_tex : filter_linear_mipmap_anisotropic, repeat_disable;   // how the surface leans (r, g), and how much it gleams (b)
 uniform sampler2D pore_tex : filter_linear_mipmap_anisotropic, repeat_enable;    // the pores: their lean (r, g), and a little colour (b)
+uniform float lumps = 1.0;         // (how much of the coarser of the two: from right before him it is too coarse)
 uniform float pores = 57.0;        // how many times their tile goes across the picture
 uniform vec3 tone = vec3(0.585, 0.73, 0.90);   // (the rooms are lit warm and bright, the pictures were not: his skin is to look as it does in the owner's films)
 uniform float pale = 0.50;
@@ -110,7 +111,7 @@ void fragment() {
 	base = mix(mix(base, vec3(dot(base, vec3(0.30, 0.59, 0.11))), pale) * tone, base * vec3(1.13, 1.12, 1.42), cloth);
 	vec3 p = texture(pore_tex, UV * pores).rgb; vec3 p2 = texture(pore_tex, UV * pores * 0.23 + 0.37).rgb; float skin = (1.0 - cloth) * (1.0 - inside);
 	float near = clamp(1.25 - length(fwidth(UV * pores)) * 2.2, 0.0, 1.0);   // (from far off no pores, only their mean)
-	vec2 f = ((p.rg - 0.5) * 0.62 * near + (p2.rg - 0.5) * 0.34) * skin; base *= mix(vec3(1.0), vec3(0.80, 0.70, 0.66) + vec3(0.40, 0.60, 0.68) * mix(0.5, p.b, near), 0.55 * skin); base *= 1.0 + (p2.b - 0.5) * 0.10 * skin;
+	vec2 f = ((p.rg - 0.5) * 0.62 * near + (p2.rg - 0.5) * 0.34 * lumps) * skin; base *= mix(vec3(1.0), vec3(0.80, 0.70, 0.66) + vec3(0.40, 0.60, 0.68) * mix(0.5, p.b, near), 0.55 * skin); base *= 1.0 + (p2.b - 0.5) * 0.10 * skin;
 	if (cloth > 0.02) {   // the knit of the cloth, laid round him
 		float a = atan(still.x, still.z + 0.6) * 3.7; vec2 q = vec2(a, still.y) * 26.0; float fade = clamp(1.6 - fwidth(q.y) * 1.3, 0.0, 1.0); vec2 w = vec2(cos(q.x * 3.1416) * sign(sin(q.y * 1.5708)), cos(q.y * 3.1416)) * 0.16; f += w * cloth * fade; base *= 1.0 + 0.16 * cloth * fade * (sin(q.x * 3.1416) * sin(q.y * 3.1416));
 	}

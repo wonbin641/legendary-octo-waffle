@@ -91,10 +91,17 @@ static func _lock(k: RoomKit, b: Color) -> void:
 	k.set_xf(X * Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, y + 0.84, 0.0))); k.disc(Vector3(0, 0.725, 0), 0.105, dk, 16); k.set_xf(X); k.quad(Vector3(-0.045, y + 0.84, 0.725), Vector3(0.045, y + 0.84, 0.725), Vector3(0.085, y + 0.55, 0.725), Vector3(-0.085, y + 0.55, 0.725), Vector3.BACK, dk)
 	for q: Array in [[-0.50, 1.20], [0.50, 1.20], [-0.46, 0.32], [0.46, 0.32]]: k.ball(Vector3(q[0], y + float(q[1]), 0.665), Vector3(0.055, 0.055, 0.040), b, 12, 6)
 
-## what she lives with (and the tray's floor)
+## the tray's floor: all there was in it the day he put her there
+static func ground() -> ArrayMesh: var k := RoomKit.new(); k.disc(Vector3(0, FLOOR, 0), R - 0.1, _c("a98f6a", WOOD), 64); return k.mesh()
+## its key: out of the lock toward whoever turns it (+z), its bit in there at z 0
+static func key() -> ArrayMesh:
+	var k := RoomKit.new(); var b := _c("d9a441", BRASS); k.tube(PackedVector3Array([Vector3(0, 0, -0.42), Vector3(0, 0, 0.92)]), 0.062, b, 10, true, Vector3.UP)
+	for z: float in [0.10, 0.82]: k.tube(PackedVector3Array([Vector3(0, 0, z - 0.035), Vector3(0, 0, z + 0.035)]), 0.095, b, 12, true, Vector3.UP)
+	var ring := PackedVector3Array(); for i in 25: var a := TAU * i / 24.0; ring.push_back(Vector3(sin(a) * 0.30, 0, 1.24 - cos(a) * 0.34))
+	k.tube(ring, 0.066, b, 8, false, Vector3.UP); k.box(Vector3(-0.026, -0.27, -0.40), Vector3(0.026, 0.0, -0.18), b, 2, 0.01); k.box(Vector3(-0.026, -0.22, -0.32), Vector3(0.026, 0.0, -0.10), b, 2, 0.01); return k.mesh()
+## what she lives with
 static func home(_phone := false) -> ArrayMesh:
 	var k := RoomKit.new(); var pine := _c("c79a64", WOOD); var card := _c("e2d3b4", WOOD); var F := FLOOR; var b := _c("d9a441", BRASS); var v := func(a: Array) -> PackedVector2Array: return _p(a)
-	k.disc(Vector3(0, F, 0), R - 0.1, _c("a98f6a", WOOD), 64)
 	for q: Array in [[2.35, "7a2f2a"], [2.12, "e2d3b4"], [2.02, "2f6464"], [1.42, "e2d3b4"], [1.34, "c98a2e"], [0.78, "2f6464"], [0.34, "e2d3b4"]]: k.cyl(Vector3(0.1, F, -1.1), float(q[0]), float(q[0]) - 0.02, 0.022 + (2.4 - float(q[0])) * 0.004, _c(q[1], WOOD), 40)   # (a rug she has plaited)
 	# her desk: three sticks across two reels of thread, a candle, an open book, a pen in its ink
 	for q: Array in [[-0.78, "1f7a78"], [0.80, "a5302e"]]:
@@ -146,21 +153,28 @@ static func _books(k: RoomKit, at: Vector3, B: Array) -> void:
 static func glass() -> ArrayMesh:
 	var k := RoomKit.new(); k.set_xf(Transform3D(frame_at(88.5), on(88.5, R, 0.0))); k.lathe(Vector3(0, 1.80, 0.52), _p([[0.26, 0.0], [0.34, 0.12], [0.36, 0.30], [0.36, 2.55], [0.33, 2.78], [0.20, 2.94], [0.01, 2.99]]), Color(1, 1, 1, 1), 24); return k.mesh()
 
-var vault: GiantVault; var nodes: Array[Node3D] = []; var halo: MeshInstance3D; var clock := 0.0
+var vault: GiantVault; var nodes: Array[Node3D] = []; var turner: MeshInstance3D; var halo: MeshInstance3D; var clock := 0.0
 ## put into the storage (behind a phone's small screen: less of it round)
 func make(v: GiantVault, phone := false) -> void:
 	vault = v; var hall: ShaderMaterial = v.mats[0]
-	for q: Array in [["Cage", brass(phone), hall], ["CageHome", home(phone), hall], ["CageGlass", glass(), PotionArt.glass_mat()]]:
+	for q: Array in [["Cage", brass(phone), hall], ["CageHome", home(phone), hall], ["CageGlass", glass(), PotionArt.glass_mat()], ["CageFloor", ground(), hall]]:
 		var mi := v._put(q[0], q[1], q[2]); mi.position = AT; nodes.push_back(mi)
 	nodes[2].layers = 1 << (Gfx.MAIN_ONLY - 1); var qm := QuadMesh.new(); qm.size = Vector2(2, 2); var hm := v._mat("halo", GiantVault.HALO); hm.set_shader_parameter("tint", Vector3(0.52, 0.27, 0.09)); hm.render_priority = 7
 	halo = v._put("CageHalo", qm, hm); halo.position = AT + FLAME; halo.scale = Vector3.ONE * 1.5; halo.custom_aabb = AABB(Vector3(-1, -1, -1), Vector3(2, 2, 2)); halo.layers = 1 << (Gfx.MAIN_ONLY - 1); nodes.push_back(halo)
-	hall.set_shader_parameter("cage", Vector4(AT.x, AT.z, R, BARS)); frame(0.0)
+	turner = v._put("CageKey", key(), hall); turner.visible = false; hall.set_shader_parameter("cage", Vector4(AT.x, AT.z, R, BARS)); frame(0.0)
 func show(on_: bool) -> void:
 	for n in nodes: n.visible = on_
+	turner.visible = false
 	if not on_: vault.mats[0].set_shader_parameter("candle", Vector4.ZERO)
+## as it was the day he locked her into it: nothing of hers in it yet, and the key in its lock (turned so far; pull: drawn out)
+func bare(turn := 0.0, pull := 0.0) -> void:
+	for i in [1, 2, 4]: nodes[i].visible = false
+	nodes[0].visible = true; nodes[3].visible = true; turner.visible = true; vault.mats[0].set_shader_parameter("candle", Vector4.ZERO); turner.transform = keyhole(pull) * Transform3D(Basis(Vector3.BACK, -turn), Vector3.ZERO)
+## where the key is, in the storage: its shaft out of the lock (+z), its bow's flat side up
+static func keyhole(pull := 0.0) -> Transform3D: var i := float(DOOR[0]) - 0.9; var X := Transform3D(frame_at(i), AT + on(i, R + 0.12, 0.0)); return X * Transform3D(Basis(), Vector3(0, LOCK.y + 0.82, 0.62 + pull))
 ## its candle burns: never quite still
 func frame(dt: float) -> void:
 	clock += dt
-	if nodes.is_empty() or not nodes[0].visible: return
+	if nodes.is_empty() or not nodes[1].visible: return
 	var f := flicker(clock); var w := AT + FLAME + Vector3(sin(clock * 2.3) * 0.006, 0, sin(clock * 1.7 + 1.0) * 0.006); vault.mats[0].set_shader_parameter("candle", Vector4(w.x, w.y, w.z, 3.0 * f)); halo.scale = Vector3.ONE * (1.4 + 0.12 * f)
 static func flicker(c: float) -> float: return 1.0 + 0.055 * sin(c * 9.1) * sin(c * 3.7) + 0.035 * sin(c * 17.3 + 1.0)
