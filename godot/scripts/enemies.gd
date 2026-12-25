@@ -627,7 +627,7 @@ func kill(e: Foe, weak: bool, dir) -> void:
 	if fx and fx.blood != null and Blood.of(e): fx.blood.fell(e)   # (1.99.0: a pool under it)
 	if e.type == "mine": robots.mine_blast(e.pos, 0.0 if e.self_det else 0.06)   # a spider mine goes off
 	var poof: bool = e.k.get("poof", false)   # (응애 finished: gone in a puff of sparkles, Mite)
-	var own: bool = (e.art is DroneArt.Rig or e.art is QueenArt.Rig) and not poof and e.art.die(weak, dir)   # (stage 4's drone goes down its own way, 1.100.0: DroneArt.Rig.die, fall; and its queen bee hers, 1.102.0: QueenArt.Rig's)
+	var own: bool = (e.art is DroneArt.Rig or e.art is QueenArt.Rig or e.art is PatrolArt.Rig) and not poof and e.art.die(weak, dir)   # (stage 4's drone goes down its own way, 1.100.0: DroneArt.Rig.die, fall; and its queen bee hers, 1.102.0: QueenArt.Rig's; and the fighting patrol robot, (다음 버전): PatrolArt.Rig's)
 	if e.robot and not own:
 		e.vanish = true
 		if fx and not poof: var cc := Vector3(e.pos.x, e.pos.y + (0.0 if e.fly else e.H * 0.5), e.pos.z); fx.explode(cc, e.boss, [0.6, 0.85, 1.0]); fx.chunks(cc, 18 if e.boss else 8, 0.16 * e.scale, "metal")
@@ -961,6 +961,7 @@ func coin_push(at: Vector3, r: float, reel: float, stun: float) -> Array:
 		var v := lerpf(COIN_V.x, COIN_V.y, clampf(l / r, 0.0, 1.0))
 		e.vel = Vector3(dir.x * v, 0.0, dir.y * v); e.hold_t = maxf(e.hold_t, reel); e.hold0 = e.hold_t; e.held_big = false; e.flinch = 1.0
 		if not e.robot and not e.toy and not e.animal: e.flash_t = 0.12
+		if e.type == "patrol": robots.leave_off(e)   # (whatever blow it was at)
 		thrown += 1
 	return [thrown, held]
 

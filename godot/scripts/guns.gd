@@ -428,6 +428,7 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 				if not toy and not lz and not hit_snd and (eh.enemy.zb != null or eh.enemy.big != null or Blood.of(eh.enemy)): hit_snd = true; Snd.play("zombie_hit" if eh.enemy.zb != null or eh.enemy.big != null else "beast_hit", 1.0, at, true)   # (stage 2: the wet smack of a bullet into a zombie, once a shot however many pellets land; its own take, 1.84.0. Stage 3's animals theirs, 1.99.0)
 			else:
 				var at := o + d * s_t
+				if s_hit and world.ship != null: at = world.ship.struck(o, d, s_t, s_n, s_box); s_n = Phys.rh_n   # (stage 4, (다음 버전): on the ship as it is drawn, a window's pane, a rib, the slope at a wall's foot)
 				if k == 0 and world.wood != null: world.wood.shot_by(o, d, s_t)   # (stage 6-1: a shot that misses sets the lanterns by its way swinging)
 				if k == 0 and world.toy is ToyKitchen: (world.toy as ToyKitchen).water.shot(o, d, s_t)   # (5-1, 1.97.0: a shot into the sink's water)
 				if k == 0 and world.altar != null: world.altar.shot_by(o, d, s_t)   # (6-B: a brazier knocked over, a cap burst, a cactus shattered)

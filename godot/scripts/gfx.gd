@@ -479,6 +479,7 @@ const PRIO_POOL := -101      # (1.85.0) stage 1's pools of lamplight on the grou
 const PRIO_PRINTS := -100    # (1.85.0) then the boot prints in stage 1's snow (BootPrints): they darken the pools' light, and nothing in the air
 const MAIN_ONLY := 19        # render layer of the full-screen layers: drawn for the main camera alone
 const LAMPLESS := 12         # render layer of what the stage's lamps leave alone: 2-2's giant works the fires' light on him out himself (ColossusArt, 1.102.0)
+const BAKED := 15        # render layer of the ship's insides ((다음 버전), ShipArt): lit by light traced beforehand, so the stage's lamps pass them by
 const IN_HAND := 18          # render layer of the gun in hand: not in the occlusion's depth picture
 const STAND_IN := 16         # render layer of what stands in for a body in the moon's shadow picture alone (MoonShadow's camera;
                              # the main camera leaves it out): stage 2's zombie casts its shadow from its plain mesh (ZombieArt, 1.84.0)

@@ -109,7 +109,7 @@ uniform float heat = 0.0;                // the spearhead and the gems aglow
 uniform float wet = 0.0;                 // honey on her lips
 uniform float flash = 0.0;               // a hit's warm glow
 uniform float aura = 0.0;                // the honey's strength in her: green light along her edges
-uniform vec3 fill = vec3(0.10, 0.12, 0.16);   // the light of the place on her from all round, for what mirrors it
+uniform vec3 fill = vec3(0.165, 0.118, 0.062);   // the light of the place on her from all round, for what mirrors it
 $BONES
 $ALBEDO
 $HALL
@@ -207,7 +207,7 @@ uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 uniform float layers = 16.0; uniform float thin = 0.0;   // (thin: WEIGHT's last)
 uniform vec3 blow = vec3(0.0);           // which way the air lays her fur as she flies (her own frame, 0..1)
 uniform float flash = 0.0; uniform float aura = 0.0;
-uniform vec3 fill = vec3(0.10, 0.12, 0.16);
+uniform vec3 fill = vec3(0.165, 0.118, 0.062);
 uniform vec3 eye_c[2]; uniform mat3 eye_b[2]; uniform vec4 open = vec4(0.54, 0.47, -0.63, -0.63); uniform float slant = 0.0;   // (how high each upper lid stands, and each lower one: nothing of her head between them; and how far they are turned)
 $BONES
 $ALBEDO
@@ -272,7 +272,7 @@ const WING_SHADER := """
 shader_type spatial;
 render_mode cull_disabled, depth_draw_never, diffuse_lambert_wrap, specular_schlick_ggx, shadows_disabled;
 uniform sampler2D noise_tex : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform vec3 fill = vec3(0.10, 0.12, 0.16); uniform float glow = 0.0; uniform float aura = 0.0; uniform vec4 bend = vec4(0.0);   // (how far its tip lags the beat; twisted)
+uniform vec3 fill = vec3(0.165, 0.118, 0.062); uniform float glow = 0.0; uniform float aura = 0.0; uniform vec4 bend = vec4(0.0);   // (how far its tip lags the beat; twisted)
 uniform float ghost = 0.0;
 $BONES
 $ALBEDO
@@ -481,7 +481,7 @@ class Rig:
 	## where she is in the ship, for what shines on her (DroneArt.HALL_GLSL), and the light from all round
 	func _hall(first := false) -> void:
 		var p: Vector3 = e.pos if e != null else Vector3(74, 6, -65); var h := Vector4(1.0, -65.0, 16.0, 0.0); var w := Vector2(20.0, 1.6)
-		if p.x < 57.0: h = Vector4(1.0, -65.0, 5.97, 2.0) if p.z < -60.0 else Vector4(0.0, -41.75, 5.97, 2.0); w = Vector2(5.0, 1.0)
+		if p.x < 57.0: h = Vector4(1.0, -65.0, 5.97, 0.0) if p.z < -60.0 else Vector4(0.0, -41.75, 5.97, 2.0); w = Vector2(5.0, 1.0)
 		if h == hall and not first: return
 		hall = h
 		for m: ShaderMaterial in [skin, wings[0].material_override, wings[1].material_override, wings[2].material_override, wings[3].material_override]: m.set_shader_parameter("hall", h); m.set_shader_parameter("hall_w", w)

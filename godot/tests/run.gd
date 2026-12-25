@@ -33,7 +33,7 @@ var told := 0   # the checks told in this run (ok or FAIL)
 var final_mode := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "closing", "tame", "pc", "arms", "finest", "shut", "edge", "starting"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "closing", "tame", "pc", "arms", "finest", "shut", "edge", "starting", "ship", "patrol"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -248,6 +248,8 @@ func _only(names: String) -> void:
 			"shut": await _shut106()   # (the game told to close while the engine is still at work behind it)
 			"edge": _edge106()   # (the play screen's numbers over a white floor)
 			"starting": _starting106()   # (what the computer's own game shows while it is at work and nothing can be drawn)
+			"ship": _ship_look()   # (stage 4's ship: the owner's corridor all through it)
+			"patrol": _patrol_bot()   # (stage 4's fighting patrol robot)
 	if told == 0 and not final_mode: print("nothing told: the checks of these blocks are all the final test's now (noshop's since 1.93.0): res://tests/final/final.tscn -- --only=" + names)
 	_finish()
 
@@ -1472,8 +1474,8 @@ func _ready() -> void:
 	var ud_sign: MeshInstance3D = null
 	for ud_n in w.group.find_children("*", "MeshInstance3D", true, false):
 		var ud_m := ud_n as MeshInstance3D
-		if ud_m.mesh is QuadMesh and (ud_m.mesh as QuadMesh).size.is_equal_approx(Vector2(4.4, 4.4 * 0.3125)) and absf(ud_m.position.x - one_lm.x) < 0.01 and absf(ud_m.position.z - ud_BR.z0) < 0.1: ud_sign = ud_m
-	var ud_sign_ok: bool = ud_sign != null and (ud_sign.material_override as StandardMaterial3D).albedo_texture == Ship.sign_tex("메인홀", "down", Color("5ed6b0")) and ud_sign.position.y - 4.4 * 0.3125 / 2.0 > ud_BR.gy + 0.8
+		if ud_m.mesh is QuadMesh and (ud_m.mesh as QuadMesh).size.is_equal_approx(Vector2(4.4, 4.4 * 0.3125)) and absf(ud_m.position.x - one_lm.x) < 0.21 and absf(ud_m.position.z - ud_BR.z0) < 0.37: ud_sign = ud_m   # (on a board of its own since (다음 버전), off the wall and clear of the rib beside it)
+	var ud_sign_ok: bool = ud_sign != null and (ud_sign.material_override as StandardMaterial3D).albedo_texture == Ship.sign_tex("메인홀", "down", Color("ffd98a")) and ud_sign.position.y - 4.4 * 0.3125 / 2.0 > ud_BR.gy + 0.8
 	final_check("4-2: the way under the left stair (the owner's, 1.57.0): its top seven steps on a roof 3.8 m up (the lower nine solid to the floor), nothing in the way from the room's floor to the door under it, the door 3.5 m high with the wall over it up to the passage's ceiling, a lamp in it, its sign high on the wall over the stair pointing down",
 		ud_roof and ud_low and not ud_blocked and ud_walk.z < ud_BR.z0 + 0.8 and is_equal_approx(float(one_LD.h), 3.5) and is_equal_approx(float(ud_U.top), 3.8) and is_equal_approx(float(ud_U.x0), ud_BR.stairLo + (int(ud_U.k) - 1) * ud_run)
 		and is_equal_approx(float(ud_U.x1), ud_BR.stairHi) and float(one_LD.x0) >= float(ud_U.x0) and float(one_LD.x1) <= float(ud_U.x1) and float(one_LD.x1) - float(one_LD.x0) >= 4.0 and ud_wall == [3.4, 3.4, 3.4] and ud_lamp and ud_sign_ok,
@@ -1950,7 +1952,7 @@ func _ready() -> void:
 	var m4_rise: Array = [str(boss4.k.form), str(boss4.k.mode), boss4.fly, boss4.hp]
 	en.damage(boss4, 300.0, boss4.pos, Vector3(0, 0, 1), false); var m4_hp_rise: float = boss4.hp
 	Store.save.items.jet = 1; pl.jet_tap(50.0); pl.jet_tap(50.1); var m4_jet := pl.jet_on; pl.jet_end(); Store.save.items.jet = 0   # (lit there since 1.57.0: below)
-	var m4_core: Color = s4_sh.core_mat.albedo_color
+	var m4_core: Color = s4_sh.core_now
 	final_check("4-3: at 30% 응애 (a stomp under way finished first) falters, turns on the gravity device, rears up and brings both front feet down on its dais either side of its column, and blows up with it: the device goes out (its column a dull red), its shocks die with the floor's gravity, the hall loses its gravity and you float off the floor (the jetpack lights there: since 1.57.0 it flies you every way, the owner's); its saucer comes up out of the wreck, nothing getting through while it rises",
 		m4_modes == ["stomp", "walk", "smash", "blowup", "rise"] and m4_smashed and m4_rings_pre > 0 and m4_rings_p2 == 0 and m4_rise == ["saucer", "rise", true, 8100.0] and m4_hp_rise == 8100.0 and s4_sh.gravity_broken and s4_sh.zero_g and pl.zero_g and pl.vel.y > 0.0 and m4_jet and m4_core.r > m4_core.b * 2.0,
 		[m4_modes, m4_feet_dev, m4_rings_pre, m4_rings_p2, m4_rise, m4_hp_rise, s4_sh.zero_g, pl.zero_g, m4_jet, m4_core])
@@ -5374,86 +5376,15 @@ func _ready() -> void:
 	if final_mode:
 		gm.begin(1); var sv_night := not w.sun_spr.visible; gm.begin(7); gm.begin(9); var sv_toyroom := not w.sun_spr.visible; gm.begin(1)
 		final_check("the sun is for the day: gone again by night, and not in stage 5's room", sv_night and sv_toyroom)
-	# ---- E 4: the ship and its crew, as the browser game draws them (the one ship of all three parts since 1.37.0; 4-1 played on it after) ----
-	gm.begin(14); var e4_find := func(nm: String) -> Node: return w.group.find_child(nm, true, false)
-	var e4_w := []
-	for t: ImageTexture in [Ship.plate_tex(), Ship.hall_tex(), Ship.panel_tex(), Ship.grate_tex(), Ship.carpet_tex(), Ship.ceil_tex(), Ship.step_tex(), Ship.space_tex(0.62), Ship.shaft_tex()]: e4_w.push_back(t.get_width())
-	var e4_pn := Ship.panel_tex().get_image(); var e4_yl := e4_pn.get_pixel(128, 249); var e4_sp := Ship.space_tex(0.62).get_image(); var e4_pl := e4_sp.get_pixel(int(1024 * 0.62), 250)
-	final_check("4: the ship's pictures at the browser game's sizes, the wall panels with their yellow line near the foot, space with a blue planet rising",
-		e4_w == [512, 512, 256, 128, 256, 256, 256, 1024, 4] and e4_yl.r > e4_yl.b + 0.1 and e4_yl.g > e4_yl.b and e4_pl.b > 0.45 and e4_pl.b > e4_pl.r and Ship.grate_tex().get_image().get_pixel(1, 1).is_equal_approx(Color("4a5260")), [e4_w, e4_yl, e4_pl])
-	# the doors as the owner of this port drew them: a blue seam down the middle that crosses the black ring in the middle in an S;
-	# the bridge's and the hall's two leaves part along it
-	var dr_w := 10.0; var dr_h := 6.0; var dr_R := Ship.RING_R * dr_h
-	var dr_s := [Ship.seam_u(dr_h * 0.5 + dr_R * 0.5, dr_w, dr_h) - dr_w * 0.5, Ship.seam_u(dr_h * 0.5 - dr_R * 0.5, dr_w, dr_h) - dr_w * 0.5, Ship.seam_u(dr_h * 0.9, dr_w, dr_h) - dr_w * 0.5]
-	var dr_img: Image = (Ship.door_face(dr_w, dr_h)[0] as ImageTexture).get_image(); var dr_pw := dr_img.get_width(); var dr_ph := dr_img.get_height()
-	var dr_top := dr_img.get_pixel(dr_pw / 2, int(dr_ph * 0.15)); var dr_ring := dr_img.get_pixel(dr_pw / 2 + roundi(dr_ph * Ship.RING_R), dr_ph / 2); var dr_panel := dr_img.get_pixel(int(dr_pw * 0.25), int(dr_ph * 0.3))
-	var dr_D: Dictionary = w.ship.doors[0]; var dr_o0: float = dr_D.open; dr_D.open = 1.0; w.ship._slide(dr_D); var dr_gap: float = (dr_D.b as Node3D).position.z - (dr_D.a as Node3D).position.z
-	dr_D.open = dr_o0; w.ship._slide(dr_D)
-	var al_img: Image = Ship.airlock_tex().get_image(); var al_mat = (w.ship.air_door as MeshInstance3D).material_override
-	var al_foot := al_img.get_pixel(5, 250); var al_red := 0
-	for al_y in range(95, 112):
-		for al_x in range(70, 186): var al_c := al_img.get_pixel(al_x, al_y); al_red += 1 if al_c.r > 0.8 and al_c.g < 0.4 and al_c.b < 0.35 else 0
-	final_check("4: the door you start at (the airlock's inner door) wears its own face again, as before 1.2.0 (the owner's wish): striped yellow at its foot, 에어록 in red; the others keep the drawn face",
-		al_mat is StandardMaterial3D and (al_mat as StandardMaterial3D).albedo_texture == Ship.airlock_tex() and al_img.get_width() == 256 and al_foot.r > 0.8 and al_foot.g > 0.6 and al_foot.b < 0.4 and al_red > 150
-		and (dr_D.a as MeshInstance3D).material_override != al_mat, [al_foot, al_red])
-	final_check("4: the doors as drawn: a blue seam down the middle, crossing the black ring in the middle in an S; the bridge's and the hall's two leaves part along it, all the way",
-		dr_s[0] > 0.2 and dr_s[1] < -0.2 and absf(dr_s[2]) < 1e-6 and dr_pw == 640 and dr_top.b > dr_top.r + 0.3 and dr_ring.r < 0.1 and dr_ring.b < 0.1 and absf(dr_panel.r - Color("434a5a").r) < 0.02
-		and absf(dr_gap - dr_w) < 0.01 and (dr_D.a as MeshInstance3D).mesh.get_faces().size() > 100, [dr_s, dr_top, dr_ring, dr_panel, dr_gap])
+	# ---- E 4: the ship's crew, as the browser game draws them (the one ship of all three parts since 1.37.0; 4-1 played on it after) ----
+	# (the ship itself, drawn until (다음 버전) as the browser game draws it, is the owner's corridor all through since then: _ship_look at the end of this file has what stood here)
+	gm.begin(14)
 	var e4_sg := Ship.sign_tex("운전실", "up", Color("f2a33a")).get_image(); var e4_or := 0
 	for e4_y in range(70, 260, 3):
 		for e4_x in range(100, 640, 3): var e4_c := e4_sg.get_pixel(e4_x, e4_y); e4_or += 1 if e4_c.r > 0.8 and e4_c.g > 0.5 and e4_c.b < 0.4 else 0
 	var e4_ar := e4_sg.get_pixel(836, 110); var e4_fr := e4_sg.get_pixel(20, 160)
 	final_check("4: the signs in the browser game's letters (its own six-letter font), framed, with a block arrow", e4_or > 400 and e4_ar.r > 0.8 and e4_ar.b < 0.4 and e4_fr.r > 0.8 and e4_fr.b < 0.4, [e4_or, e4_ar, e4_fr])
-	var e4_wm: MeshInstance3D = e4_find.call("Walls"); var e4_wa: Array = e4_wm.mesh.surface_get_arrays(0); var e4_uv_ok := true
-	for e4_i in range(0, (e4_wa[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(), 97):
-		var e4_v: Vector3 = e4_wa[Mesh.ARRAY_VERTEX][e4_i]; var e4_n: Vector3 = e4_wa[Mesh.ARRAY_NORMAL][e4_i]; var e4_u: Vector2 = e4_wa[Mesh.ARRAY_TEX_UV][e4_i]
-		var e4_want := Vector2(e4_v.z, e4_v.y) if absf(e4_n.x) > 0.5 else (Vector2(e4_v.x, e4_v.z) if absf(e4_n.y) > 0.5 else Vector2(e4_v.x, e4_v.y))
-		e4_uv_ok = e4_uv_ok and e4_u.distance_to(Vector2(e4_want.x / 3.0, 1.0 - e4_want.y / 3.0)) < 1e-4
-	var e4_fc: MeshInstance3D = e4_find.call("Floor_corr")
-	final_check("4: walls in panels laid by the metre (3 m a picture on every face, as uvBox), the corridor's floor in plates, the passage's a grating, the control room carpeted",
-		e4_uv_ok and (e4_wm.material_override as StandardMaterial3D).albedo_texture == Ship.panel_tex() and (e4_fc.material_override as StandardMaterial3D).albedo_texture == Ship.plate_tex()
-		and ((e4_find.call("Floor_pass") as MeshInstance3D).material_override as StandardMaterial3D).albedo_texture == Ship.grate_tex() and ((e4_find.call("Floor_bridge") as MeshInstance3D).material_override as StandardMaterial3D).albedo_texture == Ship.carpet_tex())
-	var e4_pm: MeshInstance3D = e4_find.call("Pipes"); var e4_pmat := e4_pm.material_override as StandardMaterial3D; var e4_gl: MeshInstance3D = e4_find.call("Glow")
-	final_check("4: pipes along the corridor and the passage (from the west leg's wall, x -46.4), the control room's railings with posts (to x 84.0, its gallery before the windows), rings up the reactor's column from the bottom of the pit to 40 m (steel, no shadow on them); the glowing strips unlit and unshadowed",
-		absf(e4_pm.mesh.get_aabb().position.x + 46.36) < 0.01 and absf(e4_pm.mesh.get_aabb().end.x - 84.04) < 0.01 and absf(e4_pm.mesh.get_aabb().position.y + 9.254) < 0.01 and absf(e4_pm.mesh.get_aabb().end.y - 40.454) < 0.01 and e4_pmat.albedo_color.is_equal_approx(World.lin("59627a")) and is_equal_approx(e4_pmat.roughness, 0.45) and is_equal_approx(e4_pmat.metallic, 0.6)
-		and e4_pmat.stencil_reference == MoonShadow.UNSHADOWED and (e4_gl.material_override as StandardMaterial3D).shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED and (e4_gl.material_override as StandardMaterial3D).stencil_reference == MoonShadow.UNSHADOWED,
-		e4_pm.mesh.get_aabb())
-	var e4_bw: MeshInstance3D = e4_find.call("BridgeWindow"); var e4_hw: MeshInstance3D = e4_find.call("HallWindow"); var e4_signs := 0
-	for e4_n2 in w.group.find_children("*", "MeshInstance3D", true, false):
-		var e4_q = (e4_n2 as MeshInstance3D).mesh
-		if e4_q is QuadMesh and ((e4_q as QuadMesh).size.is_equal_approx(Vector2(4.3, 4.3 * 0.3125)) or (e4_q as QuadMesh).size.is_equal_approx(Vector2(4.4, 4.4 * 0.3125))): e4_signs += 1
-	var e4_hwW: MeshInstance3D = e4_find.call("HallWindowW"); var e4_hwE: MeshInstance3D = e4_find.call("HallWindowE"); var e4_HR: Array = Ship.ROOMS[2]
-	final_check("4: windows onto space across the control room's far end (27 x 11) and on three sides of the hall (46 x 10 across from its door, 40 x 7 west and east), four signs (one at the top of the corridor's west leg, one hung before each of the two doors you go in at, one over the control room's left door), six red lamps blinking (four along the corridor, two before the hall's door)",
-		(e4_bw.mesh as QuadMesh).size == Vector2(27, 11) and (e4_hw.mesh as QuadMesh).size == Vector2(46, 10) and (e4_hwW.mesh as QuadMesh).size == Vector2(40, 7) and (e4_hwE.mesh as QuadMesh).size == Vector2(40, 7) and (e4_bw.material_override as StandardMaterial3D).albedo_texture == Ship.space_tex(0.62)
-		and absf(e4_bw.position.x - (Ship.BRIDGE.x1 - 0.03)) < 1e-4 and absf(e4_hw.position.z - (e4_HR[1] + 0.03)) < 1e-4 and absf(e4_hwW.position.x - (e4_HR[0] + 0.03)) < 1e-4 and absf(e4_hwE.position.x - (e4_HR[2] - 0.03)) < 1e-4
-		and e4_signs == 4 and w.blink.size() == 6, [e4_signs, w.blink.size()])
-	var e4_sh: Ship = w.ship; e4_sh.update(0.01, 0.3); var e4_k := 0.85 + 0.15 * sin(4.3 * 0.3); var e4_ry0: float = e4_sh.ring.rotation.y; var e4_ry2: float = e4_sh.ring2.rotation.y; e4_sh.update(0.5, 0.8)
-	var e4_rt: TorusMesh = (e4_sh.ring as MeshInstance3D).mesh; var e4_rt2: TorusMesh = (e4_sh.ring2 as MeshInstance3D).mesh
-	final_check("4: the control room's screens flicker, two rings of light over the reactor (9 and 3.6 m round, 31.7 and 41 m up, lamps on them) turn slowly opposite ways, the key is a gold bow and shaft with an added glow",
-		e4_sh.screens_mat.albedo_color.is_equal_approx(World.lin(Color(0.85 + 0.15 * sin(4.3 * 0.8), 0.85 + 0.15 * sin(4.3 * 0.8), 0.85 + 0.15 * sin(4.3 * 0.8)))) and e4_k > 0.0
-		and is_equal_approx(e4_sh.ring.rotation.y - e4_ry0, 0.5 * 0.35) and is_equal_approx(e4_sh.ring2.rotation.y - e4_ry2, -0.5 * 0.6) and is_equal_approx(e4_rt.outer_radius, 9.2) and is_equal_approx(e4_rt2.outer_radius, 3.8)
-		and e4_sh.ring.position.distance_to(Vector3(Ship.HALL_C.x, 31.7, Ship.HALL_C.y)) < 1e-4 and e4_sh.ring2.position.distance_to(Vector3(Ship.HALL_C.x, 41, Ship.HALL_C.y)) < 1e-4 and e4_sh.ring.get_child_count() == 12 and e4_sh.ring2.get_child_count() == 6
-		and e4_sh.key_obj.get_child(0).mesh is TorusMesh and (e4_sh.key_glow.material_override as StandardMaterial3D).blend_mode == BaseMaterial3D.BLEND_MODE_ADD)
-	var e4_pit: Array = ["PitSteps", "PitLandings", "PitFloor", "Roof", "Core"].map(func(nm: String): return e4_find.call(nm))
-	var e4_rf: MeshInstance3D = e4_pit[3]; var e4_rfa: Array = e4_rf.mesh.surface_get_arrays(0); var e4_rfm := e4_rf.material_override as ShaderMaterial
-	e4_sh.open_hatch(0); e4_sh.open_hatch(7); e4_sh.update(1.0, 2.0); var e4_h0: Dictionary = e4_sh.hatches[0]; var e4_h7: Dictionary = e4_sh.hatches[7]
-	final_check("4: the hall's pit shown from the start (its steps, landings and floor), the reactor's column of light from its dais at the bottom to the roof, the pyramid roof's four faces of glass in a lattice with space beyond them (1.39.0: stars and planets, drawn after the fog, in no shadow), facing down into the hall; an open hatch stands up a column of red light, at the bottom of the pit too",
-		e4_pit.all(func(n): return n != null and (n as Node3D).visible) and absf((e4_pit[4] as MeshInstance3D).get_aabb().size.y - 56.05) < 1e-3 and (e4_rfa[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() == 12
-		and Array(e4_rfa[Mesh.ARRAY_NORMAL]).all(func(nv: Vector3): return nv.y < -0.8) and e4_rfm != null and e4_rfm.shader == Ship.roof_shader() and e4_rfm.shader.code.contains("cull_disabled") and e4_rfm.render_priority == Gfx.PRIO_BACKDROP and e4_rfm.get_shader_parameter("noise_tex") == RaceArt.noise_tex() and e4_rf.layers == 1 << (Gfx.MAIN_ONLY - 1)
-		and (e4_h0.shaft as Node3D).visible and (e4_h0.shaft as Node3D).scale.y > 0.5 and ((e4_h0.shaft as MeshInstance3D).mesh as CylinderMesh).cap_top == false and e4_sh.hatches.size() == 8
-		and float(e4_h7.y) == -12.0 and (e4_h7.shaft as Node3D).visible and absf((e4_h7.shaft as Node3D).position.y - (-12.0 + 1.7 * (e4_h7.shaft as Node3D).scale.y)) < 1e-4)
-	# 4-1 played on the same ship (1.37.0; a ship of its own from 1.27.0): the ┌ corridor from the airlock, the control room behind the door at its end, the hall beyond
-	gm.begin(4); var e41_signs := []
-	var e41_find := func(nm: String) -> Node: return w.group.find_child(nm, true, false)
-	for e4_n4 in w.group.find_children("*", "MeshInstance3D", true, false):
-		var e4_q4 = (e4_n4 as MeshInstance3D).mesh
-		if e4_q4 is QuadMesh and ((e4_q4 as QuadMesh).size.is_equal_approx(Vector2(4.3, 4.3 * 0.3125)) or (e4_q4 as QuadMesh).size.is_equal_approx(Vector2(4.4, 4.4 * 0.3125))): e41_signs.push_back(e4_n4)
-	var e41_fl := [e41_find.call("Floor_corr"), e41_find.call("Floor_lock"), e41_find.call("Floor_bridge")]
-	var e41_right: bool = e41_signs.any(func(n): return ((n as MeshInstance3D).material_override as StandardMaterial3D).albedo_texture == Ship.sign_tex("운전실", "right", Color("f2a33a")))
-	final_check("4-1's ship is the whole ship: plates down its corridor, the airlock's grating, carpet in the control room behind the door at its end with its window onto space, the hall and its pit beyond; the same four signs (at the top of the west leg the control room to the right) and six red lamps; the key unseen, no crates",
-		e41_fl.all(func(n): return n != null) and ((e41_fl[0] as MeshInstance3D).material_override as StandardMaterial3D).albedo_texture == Ship.plate_tex() and ((e41_fl[1] as MeshInstance3D).material_override as StandardMaterial3D).albedo_texture == Ship.grate_tex()
-		and ((e41_fl[2] as MeshInstance3D).material_override as StandardMaterial3D).albedo_texture == Ship.carpet_tex() and e41_find.call("BeeWindow") == null and e41_signs.size() == 4 and e41_right and w.blink.size() == 6
-		and e41_find.call("BridgeWindow") != null and e41_find.call("HallWindow") != null and e41_find.call("PitSteps") != null and w.ship.hatches.size() == 8 and not w.ship.key_obj.visible and w.crate_mmi == null, [e41_signs.size(), e41_right, w.blink.size()])
+	var e4_sh: Ship = w.ship; e4_sh.update(0.01, 0.3); e4_sh.update(0.5, 0.8); e4_sh.open_hatch(0); e4_sh.open_hatch(7); e4_sh.update(1.0, 2.0); gm.begin(4)
 	# the crew (4-1's corridor has neither the bee nor the boss: those two are put on board here to be looked at, as 4-2 and 4-3 put them)
 	var q4_t := {}
 	for q4_e in en.list:
@@ -5461,10 +5392,10 @@ func _ready() -> void:
 	if not q4_t.has("gdrone"): q4_t.gdrone = en.spawn("gdrone", Ship.BEE_AT.x, Ship.BEE_AT.z, {"y": Ship.BEE_AT.y, "scale": 1.25, "yaw": -PI / 2})
 	if not q4_t.has("mite"): var q4_bo: Dictionary = Game.BOSS[15].duplicate(); q4_bo.merge({"boss": true, "yaw": 0.0, "y": Ship.BOSS_AT.y}, true); q4_t.mite = en.spawn("mite", Ship.BOSS_AT.x, Ship.BOSS_AT.z, q4_bo)
 	var q4_body := 0; var q4_kit_ok := true
-	for q4_n in (q4_t.patrol.g as Node3D).find_children("*", "MeshInstance3D", true, false):
-		if q4_n == q4_t.patrol.far: continue   # (the whole baked for far away, which D10 checks below)
+	for q4_n in (q4_t.cctv.g as Node3D).find_children("*", "MeshInstance3D", true, false):   # (the camera's: the patrol has a body of its own since (다음 버전), _patrol_bot)
+		if q4_n == q4_t.cctv.far: continue   # (the whole baked for far away, which D10 checks below)
 		if q4_n.has_meta("body"): q4_body += 1; var q4_m := (q4_n as MeshInstance3D).material_override as StandardMaterial3D; q4_kit_ok = q4_kit_ok and is_equal_approx(q4_m.roughness, 0.42) and is_equal_approx(q4_m.metallic, 0.55)
-	final_check("4: the robots' plating as the browser game's (roughness 0.42, metalness 0.55), and it shows the hit flash", q4_body == 5 and q4_kit_ok, q4_body)
+	final_check("4: the robots' plating as the browser game's (roughness 0.42, metalness 0.55), and it shows the hit flash", q4_body == 2 and q4_kit_ok, q4_body)   # (the camera's two; the old patrol had five)
 	var q4_d = q4_t.droneA; var q4_ro: Node3D = q4_d.k.rotors[0]; var q4_ry := q4_ro.rotation.y; en.robots.update(q4_d, 0.1, 80.0, Vector2(1, 0), 0.0)
 	var q4_m2 = q4_t.mine; en.robots.update(q4_m2, 0.1, 80.0, Vector2(1, 0), 0.0)
 	final_check("4: the little drone's four propellers turn (and it flies level when it has not seen you); the spider mine's six legs lie folded while it is buried",
@@ -5517,8 +5448,8 @@ func _ready() -> void:
 		[sd_metal, sd_mite])
 	if final_mode:
 		# ---------------- D10: far away one baked mesh (the browser game's bakeFar and setFar); the moon's shadow as there ----------------
-		final_check("D10: the ship's crew is drawn baked far away, all but 응애 (its parts move each frame) and the queen bee (she has meshes of her own by distance, 1.102.0), the bake drawn with the plating's material",
-			q4_bs.far == null and q4_bs.no_far and q4_t.patrol.far != null and q4_t.patrol.far.material_override == en.robots._kit() and q4_t.cctv.far != null and q4_t.gdrone.far == null and q4_t.gdrone.no_far and q4_t.mine.far != null)
+		final_check("D10: the ship's crew is drawn baked far away, all but 응애 (its parts move each frame), the queen bee and the patrol (they have meshes of their own by distance, 1.102.0 and (다음 버전)), the bake drawn with the plating's material",
+			q4_bs.far == null and q4_bs.no_far and q4_t.patrol.far == null and q4_t.patrol.no_far and q4_t.cctv.far != null and q4_t.cctv.far.material_override == en.robots._kit() and q4_t.gdrone.far == null and q4_t.gdrone.no_far and q4_t.mine.far != null)
 	gm.begin(1); en.phone = false; en.esh = 45.0
 	var d10_px := pl.pos.x; var d10_pz := pl.pos.z
 	var d10_a: Enemies.Foe = en.spawn("thug", d10_px + 27.0, d10_pz, {"kit": "pistol"})
@@ -5734,6 +5665,8 @@ func _ready() -> void:
 	await _shut106()   # (1.106.0: the game closes while the engine is still at work behind it)
 	_edge106()   # (1.106.0: the play screen's numbers over a white floor)
 	_starting106()   # (1.106.0: what the computer's own game shows while it is at work and nothing can be drawn)
+	_ship_look()   # ((다음 버전): the spaceship's insides in the owner's corridor's manner, in all three parts of it)
+	_patrol_bot()   # ((다음 버전): stage 4's 격투 순찰 로봇, in stages 4-1 to 4-3 of its own)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -17989,7 +17922,7 @@ func _da_crew(gm: Game, en: Enemies, fxn: Fx) -> void:
 		if st == 4: ready_ = _da_ready(en, fxn)
 		for e in en.list:
 			if e.type != "droneA":
-				if e.art != null and e.type != "gdrone": odd.push_back([st, e.type, "a drone's body"])   # (the queen's is her own since 1.102.0: _queen_bee)
+				if e.art is DroneArt.Rig: odd.push_back([st, e.type, "a drone's body"])   # (the queen's is her own since 1.102.0, the patrol's since (다음 버전): _queen_bee, _patrol_bot)
 				continue
 			var r = e.art
 			if not (r is DroneArt.Rig) or r.mi.material_override != r.mat or r.mat.shader != DroneArt.shader() or r.dmat.shader != DroneArt.blur_shader() or not e.no_far or e.far != null: odd.push_back([st, "its body"]); break
@@ -18009,7 +17942,7 @@ func _da_crew(gm: Game, en: Enemies, fxn: Fx) -> void:
 	check(DRONE + "a burst's fire, smoke, sparks and scorch and the propellers' blur are drawn for your eyes alone, not over again in the moon's shadow picture (where each spark was thirty metres wide) or the occlusion's",
 		quads.size() == DroneBoom.POOL * 2 + 2 and quads.all(func(n: MeshInstance3D) -> bool: return n.layers == eyes), quads.map(func(n: MeshInstance3D) -> int: return n.layers))
 func _da_ready(en: Enemies, fxn: Fx) -> Array:
-	var M := DroneArt.meshes(); var one: DroneArt.Rig = en.list.filter(func(e): return e.type == "droneA")[0].art; var like := func(l: Array) -> Array: return l.map(func(m: MeshInstance3D): return [M.find(m.mesh) if m.mesh != DroneArt.discs() else 9, m.scale.x < 0.0011, m.extra_cull_margin > 0.0])
+	var M := DroneArt.meshes(); var one: DroneArt.Rig = en.list.filter(func(e): return e.type == "droneA")[0].art; var like := func(l: Array) -> Array: return l.filter(func(m: MeshInstance3D) -> bool: return m.mesh in M or m.mesh == DroneArt.discs()).map(func(m: MeshInstance3D): return [M.find(m.mesh) if m.mesh != DroneArt.discs() else 9, m.scale.x < 0.0011, m.extra_cull_margin > 0.0])   # (the patrol makes its own ready beside it since (다음 버전))
 	var full := []; var small := []
 	for lit in [true, false]:
 		for k in [0, 1, 2, 3, 3, 9]: full.push_back([k, true, lit])
@@ -18131,7 +18064,7 @@ func _da_down(gm: Game, en: Enemies, e: Enemies.Foe, way: String, arm := 1) -> D
 
 func _da_falls(gm: Game, en: Enemies, pl: Player) -> void:
 	pl.invuln = 0.0; pl.hp = Player.MAX_HP; pl.vel = Vector3.ZERO; var bad := []; var said := {}; var n := 0; var rolling := 0; var pieces := 0; var other := _da_new(en, Vector3(-43.0, 2.6, 1.2)); var bot: Enemies.Foe = en.spawn("patrol", -40.6, 0.6, {"yaw": 0.0}); var hp0 := [other.hp, bot.hp]
-	var where := [Vector3(-41.75, 3.0, 0.0), Vector3(-46.0, 3.4, -20.0), Vector3(-37.5, 5.3, -31.0), Vector3(-42.0, 1.9, -8.0)]   # (in the open, by the left wall (one that drifts into it goes up there), by the right one under the ceiling, low)
+	var where := [Vector3(-41.75, 3.0, 0.0), Vector3(-46.0, 3.4, -20.0), Vector3(-38.1, 5.3, -31.0), Vector3(-42.0, 1.9, -8.0)]   # (in the open, by the left wall (one that drifts into it goes up there), by the right one under the ceiling (clear of the cut there since (다음 버전)), low)
 	for way: String in ["camera", "blast", "body", "arm", "queen"]:
 		for k in 8:
 			var e := _da_new(en, where[k % 4], 0.4 + k); var r: DroneArt.Rig = e.art; r.rng.seed = 9000 + n; n += 1; pl.pos = Vector3(e.pos.x, 0, e.pos.z) + Vector3(0.4, 0, 1.4); r.vel = Vector3(k % 3 - 1, 0, 1) * 2.0; var s := _da_down(gm, en, e, way, k % 4); rolling += int(s.get("moving", 0)); pieces += int(s.get("pieces", 0))
@@ -23769,7 +23702,7 @@ func _torn_pack() -> void:
 func _closing() -> void:
 	reset_test_state(); seed(1030); var S := _beast_set(); var en: Enemies = S.en; var gm: Game = S.gm; var was := Gfx.fplus
 	var own := 1 << (Gfx.STAND_IN - 1); var cast := 1 << (MoonShadow.CASTER - 1); var seen := {}; var bad := []
-	for st: int in [2, 3, 14, 1, 5]:
+	for st: int in [2, 3, 14, 1, 5, 4]:
 		gm.begin(st)
 		for e in en.list:
 			var r = e.zb if e.zb != null else (e.art if e.art != null else e.el); if r == null: continue
@@ -23791,7 +23724,7 @@ func _closing() -> void:
 		way.push_back(row); bare.free()
 	Gfx.fplus = was; hand.free(); body.free(); v.free(); var ih := 1 << (Gfx.IN_HAND - 1); var lamps: Array = S.w.lights.map(func(l: Light3D) -> bool: return l.light_cull_mask & own != 0)
 	check("the game closed on a computer (1.103.0; till then the engine stopped there in stage 4-2, and complained after stages 2, 3, 3-2 and 4-1 and in 3인칭): whatever is left out of the picture by its layers stays on one the lamps know and no camera sees: every kind of body's stand-in that casts no shadow just now, the first person's hands in 3인칭, a body before that camera; on the web, where nothing went wrong, on none, as before",
-		seen == {"zombie": 2, "zebra": 3, "rhino": 3, "lionM": 3, "queen": 14, "droneA": 14, "thug": 1, "saber": 5} and bad.is_empty() and way == [[own, ih, cast | own, 1 | cast, own, 1], [0, ih, cast, 1 | cast, 0, 1]] and lamps.size() > 0 and lamps.all(func(q: bool) -> bool: return q)
+		seen == {"zombie": 2, "zebra": 3, "rhino": 3, "lionM": 3, "queen": 14, "droneA": 14, "thug": 1, "saber": 5, "patrol": 4} and bad.is_empty() and way == [[own, ih, cast | own, 1 | cast, own, 1], [0, ih, cast, 1 | cast, 0, 1]] and lamps.size() > 0 and lamps.all(func(q: bool) -> bool: return q)
 		and AoView.SOLID & own == 0 and FileAccess.get_file_as_string("res://scripts/main.gd").contains("cam.set_cull_mask_value(Gfx.STAND_IN, false)"), [seen, bad.slice(0, 6), way, lamps.size()])
 	# ---- 2-2's giant (1.105.0), whose body the lamps leave alone: as he was added he was put on the casters' layer too, which
 	# they light, and taken off it a frame later; closed then, the engine had ten lamps still holding him
@@ -23804,7 +23737,7 @@ func _closing() -> void:
 	check("...and 2-2's giant (1.105.0): his body is on the one layer the lamps leave alone from its first frame on, and nothing puts it on the casters' beside, which they light (his stand-in casts for him): put there and taken off again, the engine had the lamps hold him for good",
 		on_him.keys() == [alone] and S.w.lights.all(func(l: Light3D) -> bool: return l.light_cull_mask & alone == 0 and l.light_cull_mask & cast != 0), [on_him.keys(), alone])
 	# ---- a stage begun after another: nothing of the last is left in memory
-	var were := {}; var left := {}; var stages := [2, 3, 7, 8, 21, 22, Store.ST_ELF, Store.ST_PLAIN, Store.ST_ROAD, Store.ST_ALTAR]
+	var were := {}; var left := {}; var stages := [2, 3, 7, 8, 21, 22, Store.ST_ELF, Store.ST_PLAIN, Store.ST_ROAD, Store.ST_ALTAR, 4, 15]   # (4-1 and 4-3 since (다음 버전))
 	for i in stages.size() + 1:
 		gm.begin(stages[i] if i < stages.size() else 1)
 		for f in 3: await get_tree().process_frame
@@ -23814,7 +23747,7 @@ func _closing() -> void:
 			if not last.is_empty(): left[stages[i - 1]] = last
 		if i < stages.size(): were[stages[i]] = _whose(gm, en, S.w)
 	var many := stages.map(func(st: int) -> int: return were[st].size())
-	check("a stage begun again leaves nothing of the one before in memory (1.103.0; till then every enemy of 2, 2-1, 3, 3-1 and 3-2, the giant of 2-2, and stage 6's battles with their maps stayed for good, 2 to 8 MB each time): the enemies, their sculpted bodies, the cages', the horde and its wall, the giant, a battle's mode, its map and its people", left.is_empty() and many.min() >= 3 and many[0] >= 200 and many[1] >= 60 and many[4] >= 600 and many[6] > 60, [left, many])
+	check("a stage begun again leaves nothing of the one before in memory (1.103.0; till then every enemy of 2, 2-1, 3, 3-1 and 3-2, the giant of 2-2, and stage 6's battles with their maps stayed for good, 2 to 8 MB each time): the enemies, their sculpted bodies, the cages', the horde and its wall, the giant, a battle's mode, its map and its people; 4-1 and 4-3 with their robots ((다음 버전))", left.is_empty() and many.min() >= 3 and many[0] >= 200 and many[1] >= 60 and many[4] >= 600 and many[6] > 60 and many[10] >= 150 and many[11] >= 37, [left, many])
 	_beast_free(S)
 ## what a stage has made that is counted by who holds it, each [what it is, a weak hold on it]: the enemies and their bodies, the horde and the giant, a
 ## battle of stage 6 with its parts and its fighters, and the stage's own map
@@ -24648,3 +24581,696 @@ func _starting106() -> void:
 	check("the first time a stage is come to after the game was installed its briefing says beside 출동 how far its looks are, from the second long frame on till they are done, one look a frame; made before, it is over in a moment and says nothing (1.106.0)",
 		told[0][0] and told[0][1] == 1 and told[0][2] == 1 and told[0][3] != null and told[0][3] <= 5 and told[0][4] >= 95 and told[0][5] and told[0][6] == "" and told[1].slice(0, 4) == [true, Rehearsal.A_FRAME, -1, null] and told[1][6] == "", told)
 	gm.rehearsal = null; R.queue_free(); u.queue_free(); _beast_free(S)
+
+# ================= (다음 버전): the spaceship's insides, the owner's corridor all through it (ShipArt; tools/ship makes what it draws) =================
+## The owner's (C-ㄱ-7), with a corridor of their own: "전체적으로 우주선 내부를 이런 테마로 바꿔. 스테이지4,4-1,4-2도". That you walk, hide and shoot in it as you did; that
+## what is drawn has no hole in it and nothing you could see is left out; where a shot leaves its mark; its doors, signs, windows, lamps and screens; the gravity device's
+## light over the hall; that it is lighter at a lower picture quality; that it is let go of as you leave. Seen for real it is aim.tscn's (-- --only=ship). Alone too
+## ("-- --only=ship")
+const SHIP_LOOK := "stage 4's ship ((다음 버전), the owner's corridor all through it): "
+func _ship_look() -> void:
+	reset_test_state(); seed(4747); var fp := Gfx.fplus; Gfx.fplus = false   # (as the web draws it, whatever ran before; the computer's renderer sees it in aim.tscn)
+	var w := World.new(); add_child(w); var cam := Camera3D.new(); cam.rotation_order = EULER_ORDER_YXZ; cam.fov = 74.0; add_child(cam)
+	var pl := Player.new(); var en := Enemies.new(); add_child(en); var pr := Proj.new(); add_child(pr); en.player = pl; en.proj = pr; en.cam = cam
+	var g := Guns.new(); g.player = pl; g.cam = cam; g.world = w; g.enemies = en; g.proj = pr; g.auto_reload = false; pr.player = pl; pr.world = w; pr.enemies = en
+	var fxn := Fx.new(); add_child(fxn); w.fx = fxn; g.fx = fxn; pr.fx = fxn; en.fx = fxn; var lt := Loot.new(); add_child(lt); lt.player = pl
+	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn; en.on_kill = gm.on_kill; pl.invuln = 1e9
+	_sl_boxes(gm); _sl_seen(gm); _sl_marks(gm); _sl_flown(gm); _sl_doors(gm); _sl_fittings(gm); _sl_floors(gm); _sl_drawn(); _sl_device(gm); _sl_lighter(gm); _sl_let_go(gm)
+	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
+	Gfx.fplus = fp; reset_test_state()
+
+## what you walk on, hide behind and shoot at (a sum of every box in its order, as 1.101.0's ship gave it)
+func _sl_boxes(gm: Game) -> void:
+	var was := {4: [400, 464022714], 14: [428, 974262001], 15: [418, 570097305]}; var got := {}; var cuts := []; var cut_ok := true
+	for s: int in was:
+		gm.begin(s); var n := 0; var sum := 0; var past := 0
+		for b: Phys.Box in Phys.colliders:
+			if n == int(was[s][0]): past += 1; cut_ok = cut_ok and b.grate and b.maxy == float(Ship.room_at((b.minx + b.maxx) / 2.0, (b.minz + b.maxz) / 2.0)[4]) and b.miny > 5.0; continue
+			n += 1
+			for v: float in [b.minx, b.miny, b.minz, b.maxx, b.maxy, b.maxz, 1.0 if b.grate else 0.0, 1.0 if b.door else 0.0, 1.0 if b.step else 0.0]: sum = (sum * 31 + roundi(v * 1000.0) + 1000003) % 1000000007
+		got[s] = [n, sum]; cuts.push_back(past)
+	check(SHIP_LOOK + "you walk, hide and shoot in it as before: every wall, step, door, console, barricade, crate and pillar where 1.101.0 had it, in all three parts (400, 428 and 418 boxes); new are only twenty under its cut ceilings, for bodies alone",
+		got == was and cuts == [20, 20, 20] and cut_ok, [got, cuts])
+
+## a mesh's triangles, sorted for a line to find: at its finest, or its lightest
+static var _sl_tm := {}
+static func _sl_faces(m: Mesh, light: bool) -> TriangleMesh:
+	if light: return ShipArt._faces_of(m)
+	if not _sl_tm.has(m): var t := TriangleMesh.new(); t.create_from_faces(m.get_faces()); _sl_tm[m] = t
+	return _sl_tm[m]
+## how far on a line from a to b meets a side of something that is turned to it (a face is drawn from its front alone, you look through its back); INF: nowhere
+static var _sl_tri := {}
+static func _sl_front(list: Array, a: Vector3, b: Vector3) -> float:
+	var d := (b - a).normalized(); var from := a
+	for i in 24:
+		var best := INF; var front := false
+		for q: Array in list:
+			if not (q[1] as AABB).intersects_segment(from, b): continue
+			var into: Transform3D = q[0]; var m: Mesh = q[2]; var h: Dictionary = _sl_faces(m, false).intersect_segment(into * from, into * b)
+			if h.is_empty(): continue
+			var l := (into.affine_inverse() * (h.position as Vector3)).distance_to(a)
+			if l >= best: continue
+			if not _sl_tri.has(m): _sl_tri[m] = m.get_faces()
+			var f: PackedVector3Array = _sl_tri[m]; var j := int(h.face_index) * 3; best = l; front = (into.basis.transposed() * (f[j] - f[j + 2]).cross(f[j] - f[j + 1])).dot(d) < 0.0
+		if best == INF or front: return best
+		from = a + d * (best + 0.0003)
+	return INF
+## the ship's pieces as they stand now: [into it from the world, what it fills, its mesh, it]
+static func _sl_stand() -> Array:
+	return ShipArt._skins.map(func(q: Dictionary) -> Array: var xf: Transform3D = (q.n as Node3D).global_transform * (q.at as Transform3D); return [xf.affine_inverse(), (xf * (q.m as Mesh).get_aabb()).grow(0.01), q.m, q.n])
+## the first of them that a line from a to b meets: how far on, and it (seen: only of those drawn now)
+static func _sl_first(list: Array, a: Vector3, b: Vector3, light := false, seen := false) -> Array:
+	var best := INF; var who: Node3D = null
+	for q: Array in list:
+		if not (q[1] as AABB).intersects_segment(a, b) or (seen and not (q[3] as Node3D).is_visible_in_tree()): continue
+		var into: Transform3D = q[0]; var h: Dictionary = _sl_faces(q[2], light).intersect_segment(into * a, into * b)
+		if h.is_empty(): continue
+		var l := (into.affine_inverse() * (h.position as Vector3)).distance_to(a)
+		if l < best: best = l; who = q[3]
+	return [best, who]
+## somewhere in the ship an eye can be
+static func _sl_eye(rng: RandomNumberGenerator) -> Vector3:
+	for i in 200:
+		var R: Array = Ship.ROOMS[rng.randi() % Ship.ROOMS.size()]; var o := Vector3(rng.randf_range(R[0] + 0.3, R[2] - 0.3), 0, rng.randf_range(R[1] + 0.3, R[3] - 0.3)); o.y = Ship.hall_floor(o.x, o.z) if R[5] == "hall" else 0.0
+		o.y += rng.randf_range(0.5, 2.4) if rng.randf() < 0.7 else rng.randf_range(0.5, float(R[4]) - 0.4)
+		if Phys.collide_at(o.x, o.y - 0.15, o.z, 0.25, 0.3) == null: return o
+	return Vector3.INF
+
+## no holes, nothing left out (the walls once stopped 23 cm short of the passage's doors, and through it you saw the stars)
+func _sl_seen(gm: Game) -> void:
+	gm.begin(4); var sh: Ship = gm.world.ship; var rng := RandomNumberGenerator.new(); rng.seed = 31; var holes := []; var gone := []; var n := 0; var out := 0; var eyes := 0; var many := ShipArt.pieces().size()
+	for open: float in [0.0, 1.0]:
+		for D: Dictionary in sh.doors: D.open = open; sh._slide(D)
+		var list := _sl_stand()
+		for k in 150:
+			var o := _sl_eye(rng); var light := k % 2 == 1; sh._seen_key = []; sh.see(o); eyes += 1; out += sh._seen.filter(func(q: Dictionary) -> bool: return not (q.n as Node3D).is_visible_in_tree()).size()
+			for j in 24:
+				var d := Vector3(rng.randfn(), rng.randfn() * 0.8, rng.randfn()).normalized(); var got := _sl_first(list, o, o + d * 260.0, light, true); var all := _sl_first(list, o, o + d * 260.0, light); n += 1
+				if got[1] == null: holes.push_back([o.snappedf(0.01), d.snappedf(0.001)])
+				elif float(all[0]) < float(got[0]) - 0.01: gone.push_back([o.snappedf(0.01), d.snappedf(0.001), (all[1] as Node).name])
+	for D: Dictionary in sh.doors: D.open = 0.0; sh._slide(D)
+	sh._seen_key = []; sh.see(Vector3(0, 90, 0)); var whole: bool = sh._seen.all(func(q: Dictionary) -> bool: return (q.n as Node3D).is_visible_in_tree())
+	sh.see(Vector3(-41.75, 1.6, 0.0)); var hall_off: bool = sh._seen.all(func(q: Dictionary) -> bool: return int(q.a) < 3 or not (q.n as Node3D).is_visible_in_tree()); sh.doors[0].open = 1.0; sh.see(Vector3(40.0, 1.6, -65.0)); var room_on: bool = (sh.key_obj.get_parent().find_child("BridgeWindow", true, false) as Node3D).is_visible_in_tree(); sh.doors[0].open = 0.0
+	check(SHIP_LOOK + "no hole in it: %d lines from %d places all over it, its doors shut and open, its meshes at their finest and their lightest, and each meets something drawn; nor is what it meets left out of the picture (only what can be seen from where you are is drawn: %d of its %d pieces a view left out; the control room there once its door opens, all of it from outside)" % [n, eyes, out / maxi(eyes, 1), many],
+		n >= 7000 and holes.is_empty() and gone.is_empty() and out > eyes * 60 and whole and hall_off and room_on, [holes.size(), holes.slice(0, 5), gone.size(), gone.slice(0, 5), whole, hall_off, room_on])
+
+## a shot's mark, on what is drawn where it went: a window's pane lies half a metre behind the flat wall that stops you, a rib or the slope at a wall's foot before it
+func _sl_marks(gm: Game) -> void:
+	gm.begin(14); var sh: Ship = gm.world.ship; var rng := RandomNumberGenerator.new(); rng.seed = 77; var list := _sl_stand(); var n := 0; var off := []; var back := 0; var crates := 0
+	for k in 1500:
+		var o := _sl_eye(rng); var d := Vector3(rng.randfn(), rng.randfn() * 0.6, rng.randfn()).normalized()
+		if not Phys.raycast_static(o, d, 150.0): continue
+		var t := Phys.rh_t; var b := Phys.rh_box; var was := Phys.rh_n; var at := sh.struck(o, d, t, was, b); var l := (at - o).dot(d)
+		if b != null and b.ref != null: crates += 1; back += 1 if absf(l - t) > 1e-4 or Phys.rh_n != was else 0; continue
+		if Phys.rh_n.dot(d) >= 0.0 or absf(Phys.rh_n.length() - 1.0) > 0.01: back += 1
+		var from := maxf(0.02, t - 1.5); var real := float(_sl_first(list, o + d * from, o + d * (t + 1.0))[0]); n += 1; off.push_back(absf(from + real - l) if real < INF else absf(l - t))
+	off.sort(); var near_: float = off[int(off.size() * 0.95)]; var P := gm.player; var g := gm.guns; g.cur = "rifle"; var marks := {}; var ribz := 22.0 - 4.0 * 5 + 2.0
+	for q: Array in [["pane", Vector3(-41.75, 1.8, 14.0), Vector3(1, 0, 0)], ["rib", Vector3(-41.75, 2.6, ribz), Vector3(1, 0, 0)], ["slope", Vector3(-41.75, 0.2, 5.9), Vector3(-1, 0, 0)], ["cut", Vector3(-41.75, 1.6, 12.9), Vector3(1.0, 0.93, 0.0).normalized()], ["floor", Vector3(-41.75, 1.6, 12.9), Vector3(0, -1, 0)]]:
+		P.pos = q[1] - Vector3(0, Player.EYE, 0); g.cam.global_position = q[1]; g.cam.rotation = Vector3.ZERO; g.busy = 0.0; g.cooldown = 0.0; g.switch_t = 0.0; g.reload_t = 0.0; g.st().mag = 30; gm.fx.hole_xf.clear(); gm.fx._hole_n = 0; g.fire(q[2])
+		marks[q[0]] = Vector3.INF if gm.fx.hole_xf.is_empty() else ((gm.fx.hole_xf[0] as Transform3D).origin - (gm.fx.hole_xf[0] as Transform3D).basis.z.normalized() * 0.02).snappedf(0.001)
+	var m_ok: bool = absf(marks.pane.x + 36.525) < 0.01 and marks.rib.x > -37.20 and marks.rib.x < -37.10 and marks.slope.x > -46.35 and marks.slope.x < -46.15 and absf(marks.floor.y) < 0.03 and absf((-37.0 - marks.cut.x) / 0.95 + 6.0 - marks.cut.y - 1.3) < 0.1
+	check(SHIP_LOOK + "a shot's mark lies on what is drawn where it went: on a window's pane half a metre past the wall that stops you, on a rib before it, on the slope at its foot, on the cut under the ceiling; 95 in 100 of %d shots all over it within %.1f cm of its finest shape, every one facing you; a crate's where it was" % [n, near_ * 100.0],
+		n > 1000 and near_ < 0.025 and back == 0 and crates > 3 and m_ok, [snappedf(near_, 0.001), snappedf(off[-1], 0.01), back, crates, marks])
+
+## its ceilings are cut off along the walls: nobody flies in there, no camera hangs in there, a shot does go there
+func _sl_flown(gm: Game) -> void:
+	gm.begin(4); var rng := RandomNumberGenerator.new(); rng.seed = 5; var n := 0; var bad := []; var stopped := 0; var deep := 9.0
+	for q: Array in [[Ship.LEG_W, 6.0, 1.3, "x"], [Ship.LEG_E, 6.0, 1.3, "z"], [Ship.PASS, 6.0, 0.72, "x"], [0, 16.0, 2.6, "z"]]:   # (a room, its ceiling, how much is cut off, across which way)
+		var R: Array = Ship.ROOMS[q[0]]; var hi: float = q[1]; var cut: float = q[2]; var ax: bool = q[3] == "x"
+		for k in 500:
+			var side := -1.0 if k % 2 == 0 else 1.0; var u := rng.randf_range(Player.R, cut + 0.6); var y := hi - Player.HEIGHT - rng.randf_range(0.0, cut + 0.3); var along := rng.randf_range(R[1] + 12.0, R[3] - 2.0) if ax else rng.randf_range(R[0] + 12.0, R[2] - 2.0)   # (past the corner)
+			var x: float = ((R[0] + u) if side < 0.0 else (R[2] - u)) if ax else along; var z: float = along if ax else ((R[1] + u) if side < 0.0 else (R[3] - u))
+			if Phys.collide_at(x, y, z, Player.R, Player.HEIGHT) != null: stopped += 1; continue
+			n += 1; var over := u + (hi - (y + Player.EYE)) - cut; deep = minf(deep, over)   # (how far his eyes are before the cut)
+			if over < 0.12: bad.push_back([q[0], snappedf(u, 0.01), snappedf(y, 0.01)])
+	var shot: bool = Phys.raycast_static(Vector3(-41.75, 3.0, -10.0), Vector3(4.6, 2.5, 0.0).normalized(), 20.0) and absf((Vector3(-41.75, 3.0, -10.0) + Vector3(4.6, 2.5, 0.0).normalized() * Phys.rh_t).x + 37.0) < 0.01
+	var cams: Array = gm.enemies.list.filter(func(e: Enemies.Foe) -> bool: return e.type == "cctv"); var hung: bool = cams.size() == 20 and cams.all(func(e: Enemies.Foe) -> bool: var R := Ship.room_at(e.pos.x, e.pos.z); return minf(minf(e.pos.x - R[0], R[2] - e.pos.x) if int(Ship.ROOMS.find(R)) == Ship.LEG_W else 9.0, minf(e.pos.z - R[1], R[3] - e.pos.z) if int(Ship.ROOMS.find(R)) == Ship.LEG_E else 9.0) > 1.5)
+	check(SHIP_LOOK + "nobody flies in behind the cut under its ceilings (%d places a body has room in, its eyes %d cm before the cut at the least), a shot goes there; the corridor's twenty cameras hang from the flat of its ceiling" % [n, roundi(deep * 100.0)],
+		n > 400 and stopped > 200 and bad.is_empty() and shot and hung, [n, stopped, bad.size(), bad.slice(0, 4), snappedf(deep, 0.01), shot, hung, cams.size()])
+
+## its doors as their owner drew them: a ring in the middle, the seam of light down the middle crossing it in an S; the leaves part along it
+func _sl_doors(gm: Game) -> void:
+	gm.begin(14); var sh: Ship = gm.world.ship; var out := []; var ok := true
+	for i in 3:
+		var D: Dictionary = sh.doors[i]; var h: float = D.h; var half := Ship.door_half(D); var R := 0.215 * h; var row := []   # (the ring's radius)
+		for y: float in [h * 0.5 + R * 0.5, h * 0.5 - R * 0.5, h * 0.85]:   # where the two leaves meet: in the ring's upper half, its lower, over it
+			var meet := []
+			for nm: String in ["a", "b"]:
+				var e := -INF; var f: PackedVector3Array = ShipArt.mesh("d%d%s_out" % [i, nm]).get_faces()
+				for j in f.size():   # (a leaf's edges at that height)
+					var p := f[j]; var q := f[j + 1 if j % 3 < 2 else j - 2]
+					if (p.y - y) * (q.y - y) < 0.0: var z := lerpf(p.z, q.z, (y - p.y) / (q.y - p.y)); e = maxf(e, z if nm == "a" else -z)
+				meet.push_back(e if nm == "a" else -e)
+			row.push_back(meet.map(func(x: float) -> float: return snappedf(x / R, 0.01)))
+		var o0: float = D.open; D.open = 1.0; sh._slide(D); var gap := (D.b as Node3D).position - (D.a as Node3D).position; D.open = o0; sh._slide(D); var shut := (D.b as Node3D).position.distance_to((D.a as Node3D).position)
+		out.push_back([row, snappedf(gap.length(), 0.01), shut]); ok = ok and row[0][0] * row[1][0] < 0.0 and absf(row[0][0]) > 0.15 and absf(row[1][0]) > 0.15 and absf(row[2][0]) < 0.03 and row.all(func(m: Array) -> bool: return absf(float(m[0]) - float(m[1])) < 0.12) and absf(gap.length() - half * 2.0) < 0.01 and shut < 0.001
+	var pic: Image = Ship.airlock_tex().get_image(); var wide := pic.get_width(); var foot := pic.get_pixel(roundi(wide * 0.10), roundi(wide * 0.94)); var red := 0; var gold := 0
+	for y in range(int(wide * 0.36), int(wide * 0.48), 4):
+		for x in range(int(wide * 0.27), int(wide * 0.73), 4): var c := pic.get_pixel(x, y); red += 1 if c.a > 0.5 and c.r > 0.8 and c.g < 0.4 and c.b < 0.35 else 0
+	for x in range(int(wide * 0.06), int(wide * 0.94), 4): var c := pic.get_pixel(x, int(wide * 0.93)); gold += 1 if c.a > 0.5 and c.r > 0.8 and c.g > 0.5 and c.b < 0.4 else 0
+	var faces: Array = sh.air_door.get_children().filter(func(n: Node) -> bool: return n is MeshInstance3D and (n as MeshInstance3D).mesh is QuadMesh and ((n as MeshInstance3D).material_override as StandardMaterial3D).albedo_texture == Ship.airlock_tex()); var y0 := sh.air_door.position.y; sh.door_open = 1.0; sh.closing = false; sh.anim_door(0.0); var y1 := sh.air_door.position.y; sh.door_open = 0.0; sh.anim_door(0.0)
+	var sealed := 0
+	for n: Node in sh.key_obj.get_parent().find_child("Corridor", true, false).get_children(): if n is MeshInstance3D and ((n as MeshInstance3D).mesh == ShipArt.mesh("left_d") or (n as MeshInstance3D).mesh == ShipArt.mesh("right_d")): sealed += 1
+	var list := _sl_stand(); var before := []   # (each looked at from both its sides: what stands in the way of it? the airlock's was once behind the backing of the wall about it, all black from the corridor)
+	for q: Array in [[sh.doors[0].a, sh.doors[0].b, Ship.door_mid(sh.doors[0]), Ship.door_in(sh.doors[0]), Ship.door_half(sh.doors[0]), sh.doors[0].h], [sh.doors[1].a, sh.doors[1].b, Ship.door_mid(sh.doors[1]), Ship.door_in(sh.doors[1]), Ship.door_half(sh.doors[1]), sh.doors[1].h], [sh.doors[2].a, sh.doors[2].b, Ship.door_mid(sh.doors[2]), Ship.door_in(sh.doors[2]), Ship.door_half(sh.doors[2]), sh.doors[2].h], [sh.air_door, sh.air_door, Vector2(-41.75, Ship.DOOR_Z), Vector2(0, 1), 2.25, 4.5]]:
+		for side: float in [-1.0, 1.0]:
+			var eye := Vector3(q[2].x + q[3].x * 3.0 * side, 1.62, q[2].y + q[3].y * 3.0 * side)
+			for i in 25:
+				var u: float = (i % 5 - 2) * 0.4 * q[4]; var p := Vector3(q[2].x + q[3].y * u, float(q[5]) * (0.14 + 0.18 * (i / 5)), q[2].y + q[3].x * u); var n = _sl_first(list, eye, eye + (p - eye) * 1.3)[1]
+				if n == null or not (n == q[0] or n == q[1] or (q[0] as Node).is_ancestor_of(n) or (q[1] as Node).is_ancestor_of(n)): before.push_back([p.snappedf(0.1), side, "nothing" if n == null else str((n as Node).name)])
+	var slits := []; var lines := 0   # (and the slots they slide into: through a gap 6 to 36 mm wide behind an open leaf's edge the void once shone, a blue thread; so too at a joint of the threshold)
+	for D: Dictionary in sh.doors: D.open = 1.0; sh._slide(D)
+	list = _sl_stand()
+	for i in 3:
+		var c := Ship.door_mid(sh.doors[i]); var inw := Ship.door_in(sh.doors[i]); var into := Vector3(inw.x, 0, inw.y); var across := Vector3(inw.y, 0, inw.x)
+		for k in 141:   # (4 mm apart, through the wall's thickness: to either side, up, down and at the corners)
+			var o := Vector3(c.x, 1.6, c.y) + into * (k - 70) * 0.004
+			for to: Vector2 in [Vector2(-1, 0), Vector2(1, 0), Vector2(-1, -0.35), Vector2(1, -0.35), Vector2(-1, 1), Vector2(1, 1), Vector2(-1, 2.2), Vector2(1, 2.2), Vector2(0, 1), Vector2(0, -1)]:
+				lines += 1
+				if _sl_front(list, o, o + (across * to.x + Vector3.UP * to.y).normalized() * 9.0) == INF: slits.push_back([i, (o - Vector3(c.x, 0, c.y)).snappedf(0.001), to])
+		for k in 700:   # (2 mm apart, on the threshold, from before it and from behind)
+			for side: float in [-1.0, 1.0]:
+				var p := Vector3(c.x, 0, c.y) + across * 0.43 + into * (k - 350) * 0.002; lines += 1
+				if _sl_front(list, p + into * side * 0.9 + Vector3.UP * 0.7, p - into * side * 0.45 + Vector3.DOWN * 0.35) == INF: slits.push_back([i, p.snappedf(0.001), side])
+	for D: Dictionary in sh.doors: D.open = 0.0; sh._slide(D)
+	check(SHIP_LOOK + "its doors as their owner drew them: a ring in the middle, which the seam between the two leaves crosses in an S; they part along it, all the way; eight sealed ones along the corridor with the same face. The airlock's keeps its own: 에어록 in red, yellow stripes at its foot, on both its sides, and it rises in one piece. Nothing stands before any of them, from either side; past the edge of an open one you look into its slot, shut and dark, not out of the ship (%d lines)" % lines,
+		slits.is_empty() and before.is_empty() and ok and sealed == 8 and faces.size() == 2 and red > 60 and gold > 60 and foot.a >= 0.0 and is_equal_approx(y0, 2.25) and is_equal_approx(y1, 2.25 + 4.3), [out, sealed, faces.size(), red, gold, y0, y1, before.size(), before.slice(0, 6), slits.size(), slits.slice(0, 6)])
+
+## its signs, lamps, windows, screens, rings, key, pit and hatches, whichever part is played
+func _sl_fittings(gm: Game) -> void:
+	var bad := []; var many := []
+	for s: int in [4, 14, 15]:
+		gm.begin(s); var sh: Ship = gm.world.ship; var G: Node3D = sh.key_obj.get_parent(); var signs := {}; var find := func(nm: String) -> Node3D: return G.find_child(nm, true, false) as Node3D
+		for n: Node in G.find_children("*", "MeshInstance3D", true, false):
+			var q := (n as MeshInstance3D).mesh as QuadMesh
+			if q != null and (q.size.is_equal_approx(Vector2(4.3, 4.3 * 0.3125)) or q.size.is_equal_approx(Vector2(4.4, 4.4 * 0.3125))): signs[((n as MeshInstance3D).material_override as StandardMaterial3D).albedo_texture] = (n as Node3D).global_position.snappedf(0.1)
+		if signs.size() != 4 or not signs.has(Ship.sign_tex("운전실", "right", Color("f2a33a"))) or not signs.has(Ship.sign_tex("운전실", "up", Color("f2a33a"))) or not signs.has(Ship.sign_tex("메인홀", "down", Color("ffd98a"))) or not signs.has(Ship.sign_tex("메인홀", "up", Color("ffd98a"))): bad.push_back([s, "signs", signs.values()])
+		if gm.world.blink.size() != 6: bad.push_back([s, "red lamps", gm.world.blink.size()])
+		for nm: String in ["WindowsW", "WindowsE", "CornerWindow", "HatchWindow", "BridgeWindow", "HallWindowN", "HallWindowW", "HallWindowE"]:
+			var p := find.call(nm) as MeshInstance3D
+			if p == null or not (p.material_override as ShaderMaterial).shader.code.contains("stars("): bad.push_back([s, nm])
+		var worlds: Array = ["BridgeWindow", "HallWindowN", "HallWindowW", "HallWindowE", "WindowsW"].map(func(nm: String) -> float: return ((find.call(nm) as MeshInstance3D).material_override as ShaderMaterial).get_shader_parameter("globe").w)
+		if not (worlds.slice(0, 4).all(func(r: float) -> bool: return r > 0.1) and worlds[4] == 0.0): bad.push_back([s, "worlds beyond its windows", worlds])
+		var odd := []; var maps := {}
+		for q: Dictionary in ShipArt._skins:
+			var n := q.n as GeometryInstance3D; var m := n.material_override
+			var bar: bool = q.m == ShipArt.mesh("bar"); var apart: bool = n.name in ["Roof", "Core"]   # (a barricade stands in the way of the light on whoever hides behind it)
+			var lit := (not n.get_layer_mask_value(1) and n.get_layer_mask_value(Gfx.BAKED) and n.get_layer_mask_value(MoonShadow.CASTER)) if bar else (apart or n.layers == 1 << (Gfx.BAKED - 1))
+			if not lit or (n.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF) != bar: odd.push_back([n.name, n.layers, n.cast_shadow, (q.m as Mesh).resource_path])
+			if m is ShaderMaterial and (m as ShaderMaterial).get_shader_parameter("light_map") != null: maps[(m as ShaderMaterial).get_shader_parameter("light_map")] = true
+		if not odd.is_empty() or maps.size() != 4: bad.push_back([s, "its own light", odd.slice(0, 4), maps.size()])
+		many.push_back(ShipArt.pieces().size()); sh.update(0.01, 0.3); var a0 := sh.ring.rotation.y; var b0 := sh.ring2.rotation.y; sh.update(0.5, 0.8); var k := float((ShipArt.mat(ShipArt.BRIDGE, "bridge") as ShaderMaterial).get_shader_parameter("screens"))
+		if not is_equal_approx(k, 0.93 + 0.07 * sin(0.8 * 4.3)): bad.push_back([s, "its screens' flicker", k])
+		if not (is_equal_approx(sh.ring.rotation.y - a0, 0.175) and is_equal_approx(sh.ring2.rotation.y - b0, -0.3) and sh.ring.position.distance_to(Vector3(Ship.HALL_C.x, 31.7, Ship.HALL_C.y)) < 0.01 and sh.ring2.position.distance_to(Vector3(Ship.HALL_C.x, 41.0, Ship.HALL_C.y)) < 0.01): bad.push_back([s, "the rings", sh.ring.position, sh.ring2.position])
+		if not (sh.key_obj.visible == (s == 14) and (sh.key_obj.get_child(0) as MeshInstance3D).mesh is TorusMesh and (sh.key_glow.material_override as StandardMaterial3D).blend_mode == BaseMaterial3D.BLEND_MODE_ADD): bad.push_back([s, "the key"])
+		sh.open_hatch(0); sh.open_hatch(7); sh.update(1.0, 2.0); var h7: Dictionary = sh.hatches[7]
+		if not (sh.hatches.size() == 8 and (h7.shaft as Node3D).visible and absf((h7.shaft as Node3D).position.y - (-12.0 + 1.7 * (h7.shaft as Node3D).scale.y)) < 1e-4 and absf((h7.b as Node3D).position.x - (h7.a as Node3D).position.x - 1.2 - 2.0 * h7.k * 1.15) < 1e-4 and not (sh.hatches[1].shaft as Node3D).visible): bad.push_back([s, "the hatches", h7.k])
+		var roof := find.call("Roof") as MeshInstance3D; var core := find.call("Core") as MeshInstance3D; var ra: Array = roof.mesh.surface_get_arrays(0)
+		if not ((ra[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() == 12 and Array(ra[Mesh.ARRAY_NORMAL]).all(func(nv: Vector3) -> bool: return nv.y < -0.8) and (roof.material_override as ShaderMaterial).shader == Ship.roof_shader() and roof.material_override.render_priority == Gfx.PRIO_BACKDROP and absf(core.get_aabb().size.y - 56.05) < 1e-3): bad.push_back([s, "the hall's roof and column"])
+	check(SHIP_LOOK + "the same in all three parts (%d pieces, each lit by its own picture of light, not by the stage's lamps): four signs, six red lamps, windows onto space on every side with a world beyond the control room's and the hall's, screens that flicker, two rings of light turning opposite ways over the hall, its glass roof and column, eight hatches; the key on its console in 4-2" % int(many[0]),
+		bad.is_empty() and many[0] == many[2] and many[1] == many[0] + 4, [bad.slice(0, 8), many])
+
+## the light on its floors: dark only by what stands there (the crate that the crates' own light had been found with once left its shade on two of them, a black spot with nothing over it)
+func _sl_floors(gm: Game) -> void:
+	gm.begin(14); var lit := {}; var pics := {}; var lids := []; var plan := ShipArt.hall_plan(); var G := 0.4
+	for q: Dictionary in ShipArt._skins:
+		var node := q.n as GeometryInstance3D; var m := node.material_override as ShaderMaterial; var t: Texture2D = null if m == null else m.get_shader_parameter("light_map") as Texture2D
+		if q.moves: lids.push_back((node.global_transform * (q.at as Transform3D) * (q.m as Mesh).get_aabb()).grow(0.45))   # (a hatch's leaf: the floor under it is not seen)
+		if t == null or q.moves: continue
+		if not pics.has(t): pics[t] = t.get_image(); if (pics[t] as Image).is_compressed(): (pics[t] as Image).decompress()
+		var pic: Image = pics[t]; var size := Vector2(pic.get_size()); var xf: Transform3D = node.global_transform * (q.at as Transform3D); var spot := Vector2.ZERO
+		for r: Array in plan.get((q.m as Mesh).resource_path.get_file().get_basename(), []): if (r[0] as Transform3D).is_equal_approx(q.at): spot = ((r[1] as Vector2) * size).round()   # (the hall's copies: each has a patch of its own)
+		var a: Array = (q.m as Mesh).surface_get_arrays(0); var V: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var L: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2]; var I: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		for j in range(0, I.size(), 3):
+			var A := xf * V[I[j]]; var B := xf * V[I[j + 1]]; var C := xf * V[I[j + 2]]; var d := (B.x - A.x) * (C.z - A.z) - (C.x - A.x) * (B.z - A.z)
+			if absf(A.y - B.y) + absf(A.y - C.y) > 0.004 or absf(d) < 1e-5 or (C - A).cross(B - A).y <= 0.0: continue
+			for x in range(ceili(minf(A.x, minf(B.x, C.x)) / G), floori(maxf(A.x, maxf(B.x, C.x)) / G) + 1):
+				for z in range(ceili(minf(A.z, minf(B.z, C.z)) / G), floori(maxf(A.z, maxf(B.z, C.z)) / G) + 1):
+					var u := ((x * G - A.x) * (C.z - A.z) - (C.x - A.x) * (z * G - A.z)) / d; var v := ((B.x - A.x) * (z * G - A.z) - (x * G - A.x) * (B.z - A.z)) / d
+					if u < 0.0 or v < 0.0 or u + v > 1.0: continue
+					var l := (L[I[j]] * (1.0 - u - v) + L[I[j + 1]] * u + L[I[j + 2]] * v) * size + spot; var at := Vector3i(x, roundi(A.y * 10.0), z); var e := 0.0
+					for k in 9: var c := pic.get_pixel(clampi(int(l.x) + k % 3 - 1, 0, int(size.x) - 1), clampi(int(l.y) + k / 3 - 1, 0, int(size.y) - 1)); e += (c.r * c.r * 0.3 + c.g * c.g * 0.59 + c.b * c.b * 0.11) / 9.0   # (a hand's breadth: not the joint between two plates)
+					lit[at] = maxf(lit.get(at, 0.0), e)
+	var n := 0; var bad := []
+	for at: Vector3i in lit:
+		var p := Vector3(at.x * G, at.y * 0.1, at.z * G); var round_ := []
+		for d: Vector2i in [Vector2i(4, 0), Vector2i(-4, 0), Vector2i(0, 4), Vector2i(0, -4), Vector2i(3, 3), Vector2i(3, -3), Vector2i(-3, 3), Vector2i(-3, -3)]: var o := at + Vector3i(d.x, 0, d.y); if lit.has(o): round_.push_back(lit[o])
+		if round_.size() < 7 or lids.any(func(b: AABB) -> bool: return b.has_point(p)) or Phys.collide_at(p.x, p.y + 0.05, p.z, 0.9, 2.0) != null: continue
+		round_.sort(); n += 1
+		if float(lit[at]) < float(round_[1]) * 0.8: bad.push_back([p.snappedf(0.1), snappedf(float(lit[at]) / float(round_[3]), 0.01)])
+	check(SHIP_LOOK + "its floors are lit evenly: at %d places on them with nothing standing near, none is darker than all that lies round it" % n, n > 5000 and bad.is_empty(), [lit.size(), n, bad.size(), bad.slice(0, 8)])
+
+## its dark frames' grain on the sides of a hole: as fine there as on their fronts (it was drawn out into hairs on every side of a window or a door that ran upright)
+func _sl_drawn() -> void:
+	var n := 0; var bad := {}
+	for nm in DirAccess.get_files_at("res://art/ship"):
+		var m := (load("res://art/ship/" + nm) as ArrayMesh) if nm.ends_with(".res") else null
+		if m == null: continue
+		for q: ArrayMesh in [m] + m.get_meta("cut", []):
+			var a := q.surface_get_arrays(0); var P: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var U: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]; var C: PackedColorArray = a[Mesh.ARRAY_COLOR]; var I: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+			for i in range(0, I.size(), 3):
+				var k := I[i]
+				if C[k].r8 >> 4 != 1: continue   # (tools/ship/kit.py's FRAME)
+				var e1 := P[I[i + 1]] - P[k]; var e2 := P[I[i + 2]] - P[k]; var ar := e1.cross(e2).length()
+				if ar < 0.042 * maxf(maxf(e1.length(), e2.length()), (e2 - e1).length()): continue   # (narrower than 4.2 cm: a line)
+				n += 1
+				if absf((U[I[i + 1]] - U[k]).cross(U[I[i + 2]] - U[k])) < ar * 0.15: bad[nm] = int(bad.get(nm, 0)) + 1
+	check(SHIP_LOOK + "the grain of its dark frames is as fine on the sides of a window or a door as on their fronts, not drawn out into hairs: on all %d of their faces wider than 4 cm" % n, n > 5000 and bad.is_empty(), [n, bad])
+	var lock := load("res://art/ship/lock.res") as ArrayMesh; var la := lock.surface_get_arrays(0); var hid := []   # (two dark sheets, meant to stand behind a wall that leans, stood before this one, which is upright)
+	for x: float in [-1.4, -0.9, -0.4, 0.1, 0.6, 1.1]:
+		for y: float in [0.1, 0.2, 4.1, 4.2, 4.3]:
+			var h := _sl_faces(lock, false).intersect_segment(Vector3(x, y, 1.2), Vector3(x, y, 2.4))
+			if h.is_empty() or (la[Mesh.ARRAY_COLOR] as PackedColorArray)[(la[Mesh.ARRAY_INDEX] as PackedInt32Array)[int(h.face_index) * 3]].r8 >> 4 != 0: hid.push_back([x, y])   # (kit.py's GOLD)
+	check(SHIP_LOOK + "the airlock's outer wall, round its window, is gold from the floor to the ceiling, with nothing dark before it", hid.is_empty(), hid)
+
+## the gravity device lights the hall: warm while it runs; broken, its lamps falter and stay low and the red lights go over everything
+func _sl_device(gm: Game) -> void:
+	gm.begin(15); var sh: Ship = gm.world.ship; var m: ShaderMaterial = ShipArt.mat(ShipArt.HALL, "hall"); var now := func() -> Array: return [sh.core_now, m.get_shader_parameter("core_col"), m.get_shader_parameter("lamps"), sh.strobe_mat.albedo_color]
+	sh.update(0.02, 1.0); var on: Array = now.call(); var plain := (ShipArt.mat(ShipArt.BRIDGE, "bridge") as ShaderMaterial).shader.code.contains("core_col"); sh.break_gravity(); var low := 9.0; var red := 0.0; var flash := 0.0
+	for i in 400:
+		sh.update(0.02, 1.0 + i * 0.02)
+		if i > 200: var q: Array = now.call(); low = minf(low, float(q[2])); red = maxf(red, (q[1] as Vector3).x / maxf((q[1] as Vector3).z, 1e-4)); flash = maxf(flash, (q[3] as Color).r)
+	var off: Array = now.call(); gm.player.zero_g = false
+	check(SHIP_LOOK + "the gravity device's light on everything in the hall, warm while it runs; once it is broken the lamps falter and stay at two thirds, its column goes dark red and the red lights turning go over it all",
+		on[0].r > on[0].b * 2.0 and on[0].b > on[0].r * 0.2 and float(on[2]) == 1.0 and (on[1] as Vector3).x > 0.8 and (on[3] as Color).srgb_to_linear().r < 0.05 and not plain and absf(low - 0.66) < 0.01 and off[0].r > off[0].b * 8.0 and off[0].r < on[0].r * 0.4 and red > 12.0 and flash > 0.6, [on, off, low, red, flash])
+
+## the lower the picture quality, the lighter: simpler shaders, the lighter meshes from nearer by; and all of it drawn once for a moment as it changes (its shaders made ready then, not as
+## a door opens)
+func _sl_lighter(gm: Game) -> void:
+	gm.begin(15); var w := gm.world; var sh: Ship = w.ship; var cam := gm.guns.cam; cam.current = true; cam.global_position = Vector3(66.5, 1.6, -104.0); var rows := []; var keep := [w.gfx_level, w.gfx_under]; var none := true
+	var tris := func(near_: float, d: float) -> int:   # (as drawn from d metres off, 1080 points high: World's own rule for which of a mesh's levels)
+		var n := 0
+		for nm: String in ["bay_w", "bay_s", "turn", "br_shell", "br_console", "hl_a", "hl_dais", "hl_pil1"]:
+			var s := RenderingServer.mesh_get_surface(ShipArt.mesh(nm).get_rid(), 0); var ni := int(s.index_count); var two := 2 if int(s.vertex_count) <= 65535 else 4
+			for l: Dictionary in s.get("lods", []): if float(l.edge_length) * 717.0 * near_ / d < 1.0: ni = (l.index_data as PackedByteArray).size() / two
+			n += ni / 3
+		return n
+	for q: Array in [[0, 1], [0, 0], [1, 0], [2, 0], [5, 0], [7, 0]]:   # (level, how far under it)
+		w.gfx_level = q[0]; w.gfx_under = q[1]; for i in 5: sh._look()
+		var m: ShaderMaterial = ShipArt.mat(ShipArt.HALL, "hall"); var kit: ShaderMaterial = ShipArt.mat(ShipArt.WEST, "kit"); var part := sh._seen.filter(func(p: Dictionary) -> bool: return not (p.n as Node3D).visible).size(); none = none and part > 60
+		rows.push_back([ShipArt.fine, m.shader.code.contains("const int FINE = %d;" % ShipArt.fine) and kit.shader.code.contains("const int FINE = %d;" % ShipArt.fine), snappedf((ShipArt.pieces()[0] as GeometryInstance3D).lod_bias, 0.01), [4.0, 12.0, 40.0].map(func(d: float) -> int: return tris.call((ShipArt.pieces()[0] as GeometryInstance3D).lod_bias, d))])
+	var soot := []   # (the occlusion of the top qualities: not aboard, where the light has its own; on elsewhere)
+	for st: int in [15, 1]: gm.begin(st); w.gfx_apply(World.TOP); soot.push_back(w.ao_layer.visible); w.gfx_apply(2); soot.push_back(w.ao_layer.visible)
+	gm.begin(15); sh = w.ship; cam.global_position = Vector3(66.5, 1.6, -104.0); w.gfx_level = 1; w.gfx_under = 0; for i in 5: sh._look()
+	w.gfx_level = 0; w.gfx_under = 0; sh._look(); var all_now: bool = sh._seen.all(func(p: Dictionary) -> bool: return (p.n as Node3D).visible); w.gfx_level = keep[0]; w.gfx_under = keep[1]; for i in 5: sh._look()
+	var down := true
+	for i in range(1, rows.size()): for k in 3: down = down and int(rows[i - 1][3][k]) <= int(rows[i][3][k])
+	check(SHIP_LOOK + "lighter at a lower picture quality: at 낮음 no relief and nothing mirrored, at 보통 both more simply, all of it from 높음 up; the lighter meshes from nearer by (some of its pieces 12 m off: %d triangles at 낮음, %d at 보통, %d from 높음 up, never more at a step than at the one above it); as it changes all of it is drawn for a moment, then again only what can be seen; and none of the top qualities' occlusion aboard, whose light has every nook's dark in it" % [rows[1][3][1], rows[2][3][1], rows[3][3][1]],
+		rows.map(func(r: Array) -> int: return r[0]) == [0, 0, 1, 2, 2, 2] and rows.all(func(r: Array) -> bool: return r[1]) and rows[0][2] == 0.3 and rows[2][2] == 0.6 and rows[3][2] == 1.0 and down and int(rows[1][3][1]) < int(rows[3][3][1]) * 0.75 and all_now and none and soot == [false, false, true, false], [rows, all_now, none, soot])
+
+## none of it kept once you are elsewhere (its pictures and meshes are some 80 MB)
+func _sl_let_go(gm: Game) -> void:
+	gm.begin(14); var had := [ShipArt._mats.size(), ShipArt._tx.size(), ShipArt._res.size(), ShipArt._skins.size()]; var tx: Resource = ShipArt._tx.mats; gm.begin(15); var same := is_same(ShipArt._tx.get("mats"), tx) and ShipArt._skins.size() == int(had[3]) - 4; tx = null
+	gm.begin(2); check(SHIP_LOOK + "its pictures and meshes are kept while you go from one of its parts to the next, and let go of once you are elsewhere",
+		had.all(func(n: int) -> bool: return n > 0) and same and ShipArt._mats.is_empty() and ShipArt._tx.is_empty() and ShipArt._res.is_empty() and ShipArt._skins.is_empty() and ShipArt._faces.is_empty() and Ship._tx.is_empty(), [had, same]); _sl_tm.clear()
+
+# ---------------- (다음 버전): stage 4's 격투 순찰 로봇 ----------------
+## The owner, with two sheets of pictures and a film: "순찰로봇을 이렇게 바꿔. 사진을 최고화질로 3D모델로 만들고 동영상처럼 이펙트가 나게
+## 해. 이제 이름은 격투 순찰 로봇이다. 영상 마지막의 날라차기는 이 로봇이 주인공과 멀리 떨어져있으면 달려와서 하는 공격이고 다른 동작은
+## 복싱의 원투원 에다가 앞차기 옆차기인데 이게 하나의 연계기이다. 가까이 있으면 쓰는 스킬로 펀치의 데미지는 약하지만 발차기의 데미지는 세고
+## 옆차기가 가장 데미지가 세다. 날라차기는 주인공이 약간 뒤로 밀려나지만 데미지는 중간수준이다." Its model, its name, its two attacks frame
+## by frame as the game runs them, its feet on the floor, what shows and what is heard when, how it goes down, how light it is as the
+## quality goes down. What it looks like is seen in a window, by both renderers (aim.tscn -- --only=patrol). Alone too ("-- --only=patrol")
+const PATROL := "stage 4's fighting patrol robot ((다음 버전)): "
+func _patrol_bot() -> void:
+	reset_test_state(); seed(4110); var S := _beast_set(); var pl: Player = S.pl; S.cam.fov = 74.0; S.t = 0.0; S.log = []; pl.invuln = 1e9
+	_pb_model(); _pb_files(); _pb_crew(S)
+	S.gm.begin(4); S.en.clear(); pl.on_hurt = func(dmg: float, from: Vector3) -> void: S.log.push_back([S.t, dmg, from])
+	_pb_string(S); _pb_breaks(S); _pb_flying(S); _pb_turns(S); _pb_feet(S); _pb_balls(S); _pb_shows(S); _pb_heard(S); _pb_draws(S); _pb_falls(S); _pb_coin(S); _pb_lighter(S)
+	pl.on_hurt = Callable(); _beast_free(S)
+
+## one of them alone in 4-1's west leg (or where at says), awake and minding you, who stand d metres before it and look back at it, whole
+func _pb_new(S: Dictionary, d: float, at := Vector3(-41.75, 0, -6.0), yaw := 0.0) -> Enemies.Foe:
+	var pl: Player = S.pl; S.en.clear(); S.log.clear(); pl.reset(at.x + sin(yaw) * d, at.z + cos(yaw) * d, yaw); pl.invuln = 0.0; pl.hp = Player.MAX_HP; pl.in_f = 0.0; pl.in_s = 0.0; pl.in_run = false
+	return _pb_more(S, at, yaw)
+func _pb_more(S: Dictionary, at: Vector3, yaw := 0.0) -> Enemies.Foe:
+	var e: Enemies.Foe = S.en.spawn("patrol", at.x, at.z, {"yaw": yaw, "y": at.y}); e.awake = true; e.alert = true; e.los = true; e.g.visible = true; e.dist = Vector2(S.pl.pos.x - at.x, S.pl.pos.z - at.z).length(); e.k.fly = 0.0; return e
+## the game's frames for sec seconds (you, then them): you stand, or go by the keys (x ahead, y to your right, z: running); each is called after every one, and ends it by answering true
+func _pb_run(S: Dictionary, sec: float, each := Callable(), keys := Vector3.ZERO) -> void:
+	var pl: Player = S.pl
+	for i in roundi(sec * 60.0):
+		S.t += 1.0 / 60.0; pl.in_f = keys.x; pl.in_s = keys.y; pl.in_run = keys.z > 0.0; pl.update(1.0 / 60.0, S.cam, S.t); S.en.update(1.0 / 60.0, S.t); S.en.update_dying(1.0 / 60.0)
+		if each.is_valid() and each.call() == true: return
+## where a place in its own axes is in the world, by its bones as they are
+func _pb_wrist(r: PatrolArt.Rig, i: int) -> Vector3: return r.body.global_transform * (r.M[PatrolArt.HAND + i * PatrolArt.SIDE] * PatrolArt.wri0[i])
+func _pb_foot(r: PatrolArt.Rig, i: int) -> Vector3: return (r.heel(i) + r.toes(i)) * 0.5
+
+## the five meshes and the three pictures (tools/patrol)
+func _pb_model() -> void:
+	var said := []; var bad := []; var lv := 0
+	for m: ArrayMesh in PatrolArt.meshes():
+		var a := m.surface_get_arrays(0); var c: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]; var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var n := {}; var out := 0
+		for i in vs.size():
+			var b := int(c[i * 4] + 0.5); n[b] = n.get(b, 0) + 1
+			if b < 0 or b >= PatrolArt.NB or c[i * 4 + 1] < 0.0 or c[i * 4 + 1] > PatrolArt.NB or c[i * 4 + 2] < 0.0 or c[i * 4 + 2] > 1.0: out += 1
+		var bx := m.get_aabb(); said.push_back([(a[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3, vs.size(), n.size(), snappedf(bx.end.y, 0.01), snappedf(bx.size.x, 0.01)])
+		if m.get_surface_count() != 1 or out > 0 or n.size() < 19 or not m.surface_get_format(0) & Mesh.ARRAY_FORMAT_TANGENT or absf(bx.end.y - 1.95) > 0.02 or absf(bx.position.y) > 0.01 or absf(bx.get_center().x) > 0.01: bad.push_back([lv, out, n, bx])
+		lv += 1
+	var pics := ["col", "nrm", "mat"].map(func(n: String) -> Array: var t: Texture2D = load("res://art/patrol/patrol_%s.webp" % n); return [t.get_width(), t.get_height(), t.get_image().has_mipmaps()])
+	check(PATROL + "the owner's \"사진을 최고화질로 3D모델로\": its model in five meshes by distance (%d, %d, %d, %d and %d triangles), one surface each, 1.95 m tall as the robot was, every point told which of its bones it goes with; its paint and its surface 2048 across, what is metal, worn or alight 1024, all with mipmaps" % said.map(func(q): return q[0]),
+		bad.is_empty() and int(said[0][0]) > 75000 and int(said[1][0]) < 32000 and int(said[2][0]) < 12000 and int(said[3][0]) < 9500 and int(said[4][0]) < 2200 and int(said[3][1]) * 2 < int(said[2][1]) and pics == [[2048, 2048, true], [2048, 2048, true], [1024, 1024, true]], [said, pics, bad])
+
+func _pb_files() -> void:
+	var got := _sound_files({"patrol_die": [2, 1.35], "patrol_fall": [3, 0.95], "patrol_fly": [2, 1.7], "patrol_jab": [4, 0.42], "patrol_kick": [3, 0.95], "patrol_land": [2, 1.9], "patrol_leap": [2, 0.62], "patrol_ready": [2, 0.62], "patrol_side": [2, 1.4], "patrol_step": [4, 0.26], "patrol_stomp": [2, 0.72], "patrol_turn": [2, 0.66], "patrol_wind": [2, 0.52]}, [], 0.004)
+	check(PATROL + "sounds of its own after the film's: a punch in four takes, the front kick in three with the leg's wind before it, the turn and the side kick, the leap, the flying kick and the landing, a foot put down, its steps, its waking, its end and its fall; one channel at 44.1 kHz, each from silence to silence, none louder than 0.4 (they strike a step from you), no two takes alike",
+		got[0].is_empty() and (got[1] as Dictionary).values().max() <= 0.4, got)
+
+## in 4-1 and 4-3 and nowhere else, called what the owner calls it wherever it is named; made ready as its stage begins
+func _pb_crew(S: Dictionary) -> void:
+	var en: Enemies = S.en; var gm: Game = S.gm; var fxn: Fx = S.fx; gm.begin(1); var bare: bool = _bare(fxn) and en.robots._kicks == null; var who := {}; var odd := []; var ready_ := []
+	for st: int in [4, 14, 15]:
+		gm.begin(st); who[Store.STAGE_TAG[st]] = en.list.filter(func(e): return e.type == "patrol").size()
+		if st == 4: ready_ = _pb_ready(S)
+		for e in en.list:
+			if e.type != "patrol":
+				if e.art is PatrolArt.Rig: odd.push_back([st, e.type, "its body"])
+				continue
+			var r = e.art
+			if not (r is PatrolArt.Rig) or r.mi.material_override != r.mat or r.mat.shader != PatrolArt.shader() or r.stand.mesh != PatrolArt.meshes()[4] or not e.no_far or e.far != null: odd.push_back([st, "its body"]); break
+			if (e.g as Node3D).find_children("*", "MeshInstance3D", true, false) != [r.mi, r.stand]: odd.push_back([st, "some of the old body"]); break
+			if e.max_hp != 160.0 or e.R != 0.4 or e.H != 1.95 or e.fly or e.parts.size() != 7 or not e.parts[0].weak or e.parts.slice(1).any(func(p): return p.weak): odd.push_back([st, "its numbers"]); break
+	var T: Dictionary = Robots.ROBOTS.patrol; var old := []; var named := 0; var dir := DirAccess.get_files_at("res://scripts")
+	for f in dir:
+		if not f.ends_with(".gd"): continue
+		var txt := FileAccess.get_file_as_string("res://scripts/" + f); var all := txt.count("순찰 로봇") + txt.count("순찰로봇"); var own := txt.count("격투 순찰 로봇"); named += own
+		if f != "patrolart.gd" and all != own: old.push_back([f, all, own])
+	check(PATROL + "the eighteen of 4-1 and the eight of 4-3's hall are this one model, no other of the ship's robots is, none of the old boxes is left and there is no baked mesh for far off; as strong, as tall and as broad as it was, its walk and its ₩1,000 too (160, 1.95 m, 0.4 m, 1.6 m/s)",
+		who == {"4-1": 18, "4-2": 0, "4-3": 8} and odd.is_empty() and T.hp == 160 and T.speed == 1.6 and T.money == 1000 and T.sight == 26.0 and not T.has("dmg"), [who, odd])
+	check(PATROL + "\"이제 이름은 격투 순찰 로봇이다\": so it is called wherever the game names it (the codex, the map's list, the stage's briefing and its first words), nowhere the old name",
+		T.name == "격투 순찰 로봇" and old.is_empty() and named >= 5 and str(Game.STAGES[4].intro).contains("격투 순찰 로봇") and str(Ui.NOTE[4]).contains("격투 순찰 로봇"), [T.name, old, named])
+	check(PATROL + "made ready as its stage begins, so the game does not stop at the first sight of one or at its first kick: its five meshes and its shadow's drawn too small to see for the first frames, lit and unlit, with its sparks, dust, rings, trails and their lights; then all gone (a phone: only what it draws); not in a stage without it",
+		bare and ready_ == [true, true, true, true, true], [bare, ready_])
+func _pb_ready(S: Dictionary) -> Array:
+	var en: Enemies = S.en; var fxn: Fx = S.fx; var M := PatrolArt.meshes(); var one: PatrolArt.Rig = en.list.filter(func(e): return e.type == "patrol")[0].art; var fx := en.robots.kicks()
+	var like := func(l: Array) -> Array: return l.filter(func(m: MeshInstance3D) -> bool: return m.mesh in M).map(func(m: MeshInstance3D) -> Array: return [M.find(m.mesh), m.scale.x < 0.0011, m.extra_cull_margin > 0.0])
+	var full := []; var small := []
+	for lit in [true, false]:
+		for k in [0, 1, 2, 3, 4, 4]: full.push_back([k, true, lit])
+		for k in [3, 4]: small.push_back([k, true, lit])
+	var got: Array = like.call(fxn._unseen.get_children()); var quads := [fx.sq, fx.dq, fx.mq, fx.tq]; var up := []
+	for i in 8:
+		fxn.update(1.0 / 60.0); fx.step(1.0 / 60.0); up.push_back(quads.all(func(q: MeshInstance3D) -> bool: return q.visible) and fx.lamps.all(func(l: OmniLight3D) -> bool: return l.visible))
+	var after := not quads.any(func(q: MeshInstance3D) -> bool: return q.visible) and not fx.lamps.any(func(l: OmniLight3D) -> bool: return l.visible) and fxn._unseen == null
+	one.phone = true; var ph: Array = PatrolArt.warm(one); var few := ph.map(func(q) -> int: return M.find(q.mesh if q is MeshInstance3D else q[0])); one.phone = false
+	for q in ph: if q is Node: q.free()
+	return [got == full, up[0] and up[1], after, few.all(func(k: int) -> bool: return k >= 3), fx.bursts == 0 and fx.lands == 0]
+
+## near you: one string of blows, one-two-one, the front kick, the side kick
+func _pb_string(S: Dictionary) -> void:
+	var said := []; var bad := []; var T: Dictionary = Robots.ROBOTS.patrol; var B := Robots.BLOWS
+	for d: float in [1.3, 1.9]:
+		for yaw: float in [0.0, PI, 0.5]:
+			var e := _pb_new(S, d, Vector3(-41.75, 0, -6.0), yaw); var r: PatrolArt.Rig = e.art; var pl: Player = S.pl; var k := e.k; var got := []; var modes := {}; var at0 := [-1.0]; var limb := []
+			_pb_run(S, 6.0, func() -> bool:
+				modes[k.mode] = true
+				if at0[0] < 0.0 and k.mode == "combo": at0[0] = S.t - float(k.t)
+				while got.size() < S.log.size():   # (struck: when, how hard; how near you what struck you with is, and how much nearer than its other three limbs)
+					var q: Array = S.log[got.size()]; var i := got.size(); got.push_back([snappedf(float(q[0]) - at0[0], 0.001), q[1]])
+					if i < 5:
+						var ends := [_pb_wrist(r, 0), _pb_wrist(r, 1), _pb_foot(r, 0), _pb_foot(r, 1)].map(func(p: Vector3) -> float: return Vector2(p.x - pl.pos.x, p.z - pl.pos.z).length()); var which: int = [0, 1, 0, 2, 3][i]; var up: float = [_pb_wrist(r, 0), _pb_wrist(r, 1), _pb_foot(r, 0), _pb_foot(r, 1)][which].y; var own: float = ends[which]; ends.remove_at(which); limb.push_back([snappedf(own, 0.01), snappedf(float(ends.min()) - own, 0.01), snappedf(up, 0.01)])
+				return at0[0] >= 0.0 and k.mode == "")
+			var took: float = S.t - at0[0]; said.push_back([got, limb, snappedf(took, 0.01)])
+			if modes.keys().filter(func(m): return m != "") != ["combo"] or got.size() != 5 or absf(took - Robots.COMBO_T) > 0.03 or pl.hp != Player.MAX_HP - 220.0: bad.push_back(["string", d, yaw, modes, pl.hp]); continue
+			for i in 5:
+				if absf(got[i][0] - float(B[i][0])) > 0.018 or got[i][1] != T[B[i][3]]: bad.push_back(["blow", d, yaw, i, got[i]])
+				if limb[i][0] > 0.62 or limb[i][1] < 0.12 or limb[i][2] < 0.75 or limb[i][2] > 1.75: bad.push_back(["reach", d, yaw, i, limb[i]])
+	check(PATROL + "\"복싱의 원투원 에다가 앞차기 옆차기인데 이게 하나의 연계기\", near you: one, two, one with its left and its right, the front kick with its left foot, the turning side kick with its right, all in one string of 4.3 s and always in that order, each hurting you as that fist or foot is at you (0.17, 0.48, 0.84, 1.60 and 3.20 s into it)",
+		bad.is_empty(), [bad.slice(0, 4), said[0]])
+	check(PATROL + "\"펀치의 데미지는 약하지만 발차기의 데미지는 세고 옆차기가 가장 데미지가 세다. 날라차기는 … 데미지는 중간수준이다\": 15 a punch, 45 the flying kick, 70 the front kick, 105 the side kick of your 1,000 (220 a whole string; the old one's glow baton took 60)",
+		[T.punch, T.fly, T.front, T.side] == [15.0, 45.0, 70.0, 105.0], [T.punch, T.fly, T.front, T.side])
+
+## broken off when you get away, no blow through a wall, behind it or over your head, and it does not hurry back at once
+func _pb_breaks(S: Dictionary) -> void:
+	var pl: Player = S.pl; var en: Enemies = S.en; var out := {}
+	for keys: Vector3 in [Vector3(-1, 0, 0), Vector3(1, 0, 1)]:   # (walking backward from it; turned and running)
+		var e := _pb_new(S, 1.5); var k := e.k; var ended := [-1.0]
+		if keys.z > 0.0: pl.yaw = PI
+		_pb_run(S, 4.0, func() -> bool:
+			if k.mode == "combo": ended[0] = float(k.t)
+			return ended[0] >= 0.0 and k.mode != "combo", keys)
+		out["back" if keys.z == 0.0 else "run"] = [snappedf(ended[0], 0.01), S.log.map(func(q: Array) -> float: return q[1]), snappedf(e.dist, 0.1)]
+	# a wall of the corridor between you: it knows of you and stands a step and a half away
+	var w := _pb_new(S, 1.7, Vector3(-37.45, 0, -10.0), PI / 2); w.los = false; _pb_run(S, 3.0); out["wall"] = [S.log.size(), w.k.mode]
+	# by itself: whom it can strike
+	var e2 := _pb_new(S, 1.5); var R := en.robots; var hit := func(dist: float, to: Vector2) -> bool: return R._blow(e2, dist, to, 1.70, 0.65, 15.0)
+	var can := [hit.call(1.5, Vector2(0, 1.5)), hit.call(1.5, Vector2(0.8, 1.27)), hit.call(1.5, Vector2(1.2, 0.9)), hit.call(1.5, Vector2(0, -1.5)), hit.call(1.75, Vector2(0, 1.75))]
+	pl.pos.y = 1.9; can.push_back(hit.call(1.5, Vector2(0, 1.5))); pl.pos.y = 0.0; e2.los = false; can.push_back(hit.call(1.5, Vector2(0, 1.5))); en.clear()
+	check(PATROL + "the string is broken off when you get away from it (further than 3.4 m when the punches or the front kick are done), and it strikes only what stands before it within its reach: not behind it, not two metres over it, not through a wall",
+		out.back[0] > 0.9 and out.back[0] < 3.2 and (out.back[1] as Array).size() < 5 and out.run[0] > 0.9 and out.run[0] < 1.1 and (out.run[1] as Array).size() <= 2 and out.wall[0] == 0 and can == [true, true, false, false, false, false, false], [out, can])
+
+## far from you: the run-up and the flying kick
+func _pb_flying(S: Dictionary) -> void:
+	var pl: Player = S.pl; var en: Enemies = S.en; var F := Robots.FLY; var bad := []; var said := []
+	for d: float in [6.0, 9.0, 13.0]:
+		var e := _pb_new(S, d); var k := e.k; var from := pl.pos; var seen := []; var top := [0.0]; var high := [0.0]; var up := [INF]; var r: PatrolArt.Rig = e.art; var t0: float = S.t; var leapt := [-1.0]; var at := [-1.0, 0.0]
+		_pb_run(S, 6.0, func() -> bool:
+			if seen.is_empty() or seen[-1] != k.mode: seen.push_back(k.mode)
+			if k.mode == "dash": top[0] = maxf(top[0], float(k.v))
+			if k.mode == "leap":
+				if leapt[0] < 0.0: leapt[0] = e.dist
+				high[0] = maxf(high[0], minf(r.heel(0).y, r.heel(1).y))
+				if S.log.size() > 0 and at[0] < 0.0: at[0] = float(k.t); var f := _pb_foot(r, 0); at[1] = Vector2(f.x - pl.pos.x, f.z - pl.pos.z).length()
+			return k.mode == "" and seen.has("leap"))
+		var back := (pl.pos - from).length(); said.push_back([seen, S.log.map(func(q: Array) -> float: return q[1]), snappedf(top[0], 0.1), snappedf(high[0], 0.01), snappedf(at[0], 0.01), snappedf(at[1], 0.01), snappedf(back, 0.01), snappedf(S.t - t0, 0.01), snappedf(e.dist, 0.1), k.fly])
+		if seen.slice(-3) != ["dash", "leap", ""] or S.log.size() != 1 or S.log[0][1] != 45.0 or top[0] < 5.0 or high[0] < 0.25 or at[0] < F.a - 0.01 or at[0] > F.b + 0.01 or at[1] > 0.75 or back < 0.7 or back > 1.6 or pl.pos.z < from.z or float(k.fly) < 6.0: bad.push_back(said[-1])
+	check(PATROL + "\"날라차기는 이 로봇이 주인공과 멀리 떨어져있으면 달려와서 하는 공격\", \"주인공이 약간 뒤로 밀려나지만\": from 6, 9 and 13 m it runs up to you, leaps with both feet off the floor and strikes you once with its left foot (45), and you go back about a metre; the next one no sooner than six seconds later",
+		bad.is_empty(), [bad, said])
+	# ---- how you get out of its way, and when it does not come flying
+	var miss := []
+	for side: float in [1.0, -1.0]:
+		var e := _pb_new(S, 9.0); var k := e.k; var went := [false]
+		_pb_run(S, 4.0, func() -> bool: return k.mode == "leap"); var from := pl.pos; _pb_run(S, 1.4, func() -> bool: went[0] = went[0] or k.mode == "leap"; return k.mode == "", Vector3(0, side, 1)); miss.push_back([went[0], S.log.size(), snappedf((pl.pos - from).length(), 0.1)])
+	var near := _pb_new(S, 4.0); var modes := {}; _pb_run(S, 1.5, func() -> bool: modes[near.k.mode] = true; return false)
+	var e3 := _pb_new(S, 9.0, Vector3(-38.7, 0, 4.5), PI); var bar: bool = en.robots._open_way(e3, Vector2(0, -9), 9.0); pl.pos = Vector3(-41.75, 0, -4.5); var clear_: bool = en.robots._open_way(e3, Vector2(-3.05, 0.0), 3.05)
+	check(PATROL + "slip aside as it leaps and it goes past you; from four metres it walks up and boxes, no flying; nor does it run at a barricade between you",
+		miss.all(func(q: Array) -> bool: return q[0] and q[1] == 0) and not modes.has("dash") and not modes.has("leap") and modes.has("combo") and not bar and clear_, [miss, modes, bar, clear_])
+
+## not all of them at once: four at nine metres, and one that walks its beat until it sees you
+func _pb_turns(S: Dictionary) -> void:
+	var pl: Player = S.pl; var en: Enemies = S.en; _pb_new(S, 14.0); for x: float in [-43.0, -40.5]: _pb_more(S, Vector3(x, 0, -6.0))
+	pl.hp = 1e6; var at := []; var was := {}; _pb_run(S, 9.0, func() -> bool:
+		for e in en.list:
+			if e.k.mode == "dash" and was.get(e, "") != "dash": at.push_back(S.t)
+			was[e] = e.k.mode
+		return false)
+	var gaps := range(1, at.size()).map(func(i: int) -> float: return snappedf(at[i] - at[i - 1], 0.01))
+	# ---- its beat, and its waking
+	en.clear(); pl.reset(-41.75, 40.0, 0.0); pl.invuln = 1e9; var b: Enemies.Foe = en.spawn("patrol", -41.75, -10.0, {"yaw": PI}); b.k.wp = [Vector2(-41.75, -6.0), Vector2(-41.75, -14.0)]; b.k.wi = 1; b.k.waitT = 0.0; b.awake = true; var other: Enemies.Foe = en.spawn("patrol", -43.0, -22.0, {"yaw": PI}); other.awake = true; var past: Enemies.Foe = en.spawn("patrol", -43.0, -40.0, {"yaw": PI}); past.awake = true
+	var ends := [INF, -INF]; var fast := [0.0]; var last := [b.pos]; Snd.keep_log = true; Snd.played.clear()
+	_pb_run(S, 14.0, func() -> bool: ends[0] = minf(ends[0], b.pos.z); ends[1] = maxf(ends[1], b.pos.z); fast[0] = maxf(fast[0], (b.pos - (last[0] as Vector3)).length() * 60.0); last[0] = b.pos; return false)
+	var beat := [snappedf(ends[0], 0.1), snappedf(ends[1], 0.1), snappedf(fast[0], 0.01), b.alert, Snd.played.count("patrol_ready")]
+	pl.reset(-41.75, b.pos.z + 12.0, 0.0); b.yaw = 0.0; b.los_t = 0.0; b.lod = 0.0; _pb_run(S, 0.7); var woke := [b.alert, other.alert, past.alert, Snd.played.count("patrol_ready")]; Snd.keep_log = false; Snd.played.clear(); en.clear()
+	check(PATROL + "three of them never run up together: each a second or more after the one before; before they have seen you they walk their beats to and fro at 1.6 m/s, and the first to see you wakes, with a sound, and calls those within 16 m",
+		at.size() >= 2 and gaps.min() >= 1.05 and beat[0] < -13.2 and beat[1] > -6.8 and beat[2] < 1.65 and beat[2] > 1.4 and not beat[3] and beat[4] == 0 and woke[0] and woke[1] and not woke[2] and woke[3] >= 1, [at.size(), gaps, beat, woke])
+
+## its feet: where one comes down it stays, on the floor, whatever the rest of it does
+func _pb_feet(S: Dictionary) -> void:
+	var pl: Player = S.pl; var en: Enemies = S.en; var said := {}; var bad := []; var g := en.gfx; en.gfx = 7
+	for what: String in ["walk", "run", "combo", "leap", "guard"]:
+		var e: Enemies.Foe; var slid := [0.0, 0]; var low := [INF]; var over := [0.0]; var on := [0, 0]; var was := [null, null]; S.cam.fov = 12.0   # (through a sight: posed every frame, however far off)
+		if what == "walk":
+			en.clear(); S.log.clear(); pl.reset(-41.75, 3.0, 0.0); e = en.spawn("patrol", -41.75, -4.0, {"yaw": PI}); e.k.wp = [Vector2(-41.75, 0.0), Vector2(-41.75, -30.0)]; e.k.wi = 1; e.k.waitT = 0.0; e.awake = true; e.los_t = 99.0; e.los = false
+		else: e = _pb_new(S, {"run": 26.0, "combo": 1.7, "leap": 9.0, "guard": 2.6}[what])
+		pl.invuln = 1e9; var r: PatrolArt.Rig = e.art; r.tick = 9
+		if what == "run": e.k.fly = 99.0
+		if what == "guard": e.k.rest = 99.0
+		if what in ["walk", "run", "guard"]: _pb_run(S, 0.9)
+		_pb_run(S, 5.0 if what != "run" else 2.0, func() -> bool:
+			if what == "walk": pl.pos.z = e.pos.z + 7.0   # (behind it, not seen: no further off, or it would be posed less often)
+			if what in ["combo", "leap"] and e.k.mode != what: was[0] = null; was[1] = null; return e.k.mode == "" and int(on[0]) > 40
+			for i in 2:
+				var y := minf(r.heel(i).y, r.toes(i).y); low[0] = minf(low[0], y)
+				if not r.held[i] or r.go_t[i] >= 0.0: was[i] = null; continue   # (in the air, or stepping over)
+				over[0] = maxf(over[0], y); on[i] += 1; var ball: Vector3 = r.body.global_transform * (r.M[PatrolArt.FOOT + i * PatrolArt.SIDE] * PatrolArt.toe0[i])
+				if was[i] != null:
+					var v := Vector2(ball.x - (was[i] as Vector3).x, ball.z - (was[i] as Vector3).z).length() * 60.0; slid[0] = maxf(slid[0], v); slid[1] += 1 if v > 0.5 else 0
+				was[i] = ball
+			return false)
+		said[what] = [snappedf(slid[0], 0.01), slid[1], snappedf(low[0], 0.001), snappedf(over[0], 0.001), on.duplicate()]
+		if slid[1] > 6 or slid[0] > 2.0 or low[0] < -0.03 or over[0] > 0.05 or on[0] < 10 or on[1] < 10: bad.push_back([what, said[what]])
+	S.cam.fov = 74.0; en.gfx = g
+	check(PATROL + "it stands on its feet: walking, running at you, boxing, kicking and landing, a foot that is down is on the floor (within 5 cm) and stays where it came down while its body goes on over it, none goes into the floor (3 cm)", bad.is_empty(), [bad, said])
+
+## where the bullets meet it: as big a target as before, its head its weak spot, all of it going with its body as it fights
+func _pb_balls(S: Dictionary) -> void:
+	var en: Enemies = S.en; var e := _pb_new(S, 6.0, Vector3(-41.75, 0, 0.0), 0.0); S.pl.invuln = 1e9; var r: PatrolArt.Rig = e.art; r.tick = 9; e.alert = false; for i in 8: r.sync(1.0 / 60.0, S.cam.global_transform)
+	var now: Array = e.parts; var old := [{"o": Vector3(0, 1.81, 0), "r": 0.17, "mult": 1.0, "weak": true}, {"o": Vector3(0, 1.33, 0), "r": 0.33, "mult": 1.0, "weak": false}, {"o": Vector3(0, 0.98, 0), "r": 0.25, "mult": 0.9, "weak": false}, {"o": Vector3(0, 0.5, 0), "r": 0.26, "mult": 0.7, "weak": false}]
+	var sum := [[0, 0], [0, 0]]; var step := 0.02
+	for az: float in [0.0, 0.6, 1.4]:
+		var d := Vector3(-sin(az), 0, -cos(az)); var side := d.cross(Vector3.UP)
+		for k in 2:
+			e.parts = old if k == 0 else now
+			for i in 105: for j in 60:
+				var h = en.raycast(e.pos + side * ((j - 29.5) * step) + Vector3(0, i * step + 0.01, 0) - d * 5.0, d, 20.0)
+				if h != null: sum[k][0] += 1; if h.weak: sum[k][1] += 1
+	e.parts = now; var A := sum.map(func(q: Array) -> Array: return q.map(func(n: int) -> float: return snappedf(n * step * step / 3.0, 0.001)))
+	# ---- the mark a bullet leaves: on its skin, on the side it came from, as high as it was aimed
+	var marks := []; var mk := r.mat
+	for q: Array in [[0.0, 0.06, 1.42], [PI, 0.06, 1.5], [PI / 2, 0.0, 1.36], [0.0, 0.0, 1.86], [0.0, 0.13, 0.4]]:   # (its waist is open between its struts: a shot from behind goes through there and meets its front from inside)
+		var d := Vector3(-sin(q[0]), 0, -cos(q[0])); var o: Vector3 = e.pos + d.cross(Vector3.UP) * float(q[1]) + Vector3(0, q[2], 0) - d * 5.0; var h = en.raycast(o, d, 20.0); var n := r.wound_n; r.wound_f = -1
+		if h != null: en.damage(e, 0.1, o + d * float(h.t), d, h.weak)
+		var m: Vector4 = (mk.get_shader_parameter("wounds") as PackedVector4Array)[n % 6]; marks.push_back([r.wound_n - n, snappedf(Vector3(m.x, m.y, m.z).dot(-d), 0.01), snappedf(m.y - q[2], 0.01), m.w > 0.01])
+	# ---- and as it moves: a shot at where its head, its chest and its kicking foot's shin are seen
+	var f := _pb_new(S, 1.7); S.pl.invuln = 1e9; r = f.art; var got := {}; var at := func(p: Vector3) -> Array: var d := Vector3(1, 0, 0); var h = en.raycast(p - d * 4.0, d, 9.0); return [-1, false] if h == null else [f.parts.find(h.part), h.weak]
+	_pb_run(S, 4.6, func() -> bool:
+		var t: float = f.k.t
+		if f.k.mode != "combo": return false
+		for q: Array in [["guard", 0.05], ["front", 1.60], ["side", 3.20]]:
+			if not got.has(q[0]) and t >= q[1]: got[q[0]] = [at.call(r.body.global_transform * (r.M[PatrolArt.HEAD] * Vector3(0, 1.83, 0.02))), at.call(r.body.global_transform * (r.M[PatrolArt.CHEST] * Vector3(0, 1.42, 0))), at.call(r.body.global_transform * (r.M[PatrolArt.SHIN + (PatrolArt.SIDE if q[0] == "side" else 0)] * ((PatrolArt.knee0[1 if q[0] == "side" else 0] + PatrolArt.ankle0[1 if q[0] == "side" else 0]) * 0.5)))]
+		return false)
+	check(PATROL + "as big a target as the old robot was (%.2f m² then, %.2f now; its head %.3f and %.3f), its head still its weak spot; and what the bullets meet goes with its body: at the top of the front kick and of the side kick a shot at its head, its chest or the leg that is out hits just that" % [A[0][0], A[1][0], A[0][1], A[1][1]],
+		absf(float(A[1][0]) / float(A[0][0]) - 1.0) < 0.08 and absf(float(A[1][1]) / float(A[0][1]) - 1.0) < 0.12 and got.size() == 3 and got.values().all(func(q: Array) -> bool: return q[0] == [0, true] and q[1][0] == 1) and got.front[2][0] == 5 and got.side[2][0] == 6, [A, got])
+	check(PATROL + "a bullet leaves its mark on the robot's skin where it met it: on the side it came from (its chest's front, its back, its shoulder, its face, a shin), as high as it was aimed (within 4 cm)", marks.all(func(q: Array) -> bool: return q[0] == 1 and q[1] > 0.03 and absf(q[2]) < 0.04 and q[3]), marks)
+
+## what shows as it fights: the film's, each at its moment
+func _pb_shows(S: Dictionary) -> void:
+	var en: Enemies = S.en; var log_ := {}; var fx := en.robots.kicks(); en.gfx = 6; fx.level(6, false); var share0 := fx.share; fx.clear()
+	for what: String in ["combo", "leap"]:
+		var e := _pb_new(S, 1.7 if what == "combo" else 9.0); S.pl.invuln = 0.0; var r: PatrolArt.Rig = e.art; r.tick = 9; var had := [fx.bursts, fx.rings, fx.lands]; var l := []; var drawn := {}; var smoke := [0]; var hot := [0.0]; var sweep := {}; var off := [0.0, 0.0, 0]; var was := {}
+		_pb_run(S, 7.0, func() -> bool:
+			if e.k.mode != what: return not l.is_empty() and e.k.mode == "" and float(e.k.rest) > 0.0
+			var now := [fx.bursts, fx.rings, fx.lands]; var t: float = e.k.t
+			for i in 3: if now[i] != had[i]: l.push_back([["burst", "ring", "land"][i], now[i] - had[i], snappedf(t, 0.01)]); had[i] = now[i]
+			hot[0] = maxf(hot[0], r.row[PatrolArt.EYES])
+			for tr in fx.trails: if tr.by == r and tr.fed == fx.now or (tr.by == r and fx.now - tr.fed < 0.02): var q: Array = drawn.get(tr.side, [t, t]); drawn[tr.side] = [q[0], t]
+			if r.row[PatrolArt.HOT] > 0.2: smoke[0] += 1
+			var own := r.body.global_transform.affine_inverse() * _pb_foot(r, 1)   # (the side kick's foot in the robot's own axes; and the trails' picture as the frame about to be drawn has it)
+			for k: float in [2.86, 3.02, 3.10, 3.20]: if t >= k and not sweep.has(k): sweep[k] = own.snappedf(0.01)
+			for k: float in [2.0, 2.05, 2.1]: if t >= k and not sweep.has(k): sweep[k] = snappedf((r.M[PatrolArt.THIGH] * PatrolArt.hip0[0]).distance_to(r.M[PatrolArt.FOOT] * PatrolArt.ankle0[0]) / (PatrolArt.L1 + PatrolArt.L2), 0.001)   # (how straight the leg that kicked first is on its way down)
+			fx._process(1.0 / 60.0)
+			for i in fx.trails.size():
+				var tr = fx.trails[i]; if tr.by != r or tr.fed != fx.now or not fx.tq.visible or fx.info[i].x < 2.0: continue
+				var c0 := fx.ti.get_pixel(0, i); var foot := r.heel(tr.side); off[0] = maxf(off[0], Vector3(c0.r, c0.g, c0.b).distance_to(foot)); off[1] = maxf(off[1], foot.distance_to(was.get(tr.side, foot))); off[2] += 1; was[tr.side] = foot
+			return false)
+		log_[what + " feet"] = [sweep, off]
+		log_[what] = [l, drawn.keys(), drawn.values().map(func(q: Array) -> Array: return q.map(func(v: float) -> float: return snappedf(v, 0.01))), smoke[0], snappedf(hot[0], 0.01)]
+	var c: Array = log_.combo; var f: Array = log_.leap; var when := func(l: Array, n: String) -> Array: return l.filter(func(q: Array) -> bool: return q[0] == n).map(func(q: Array) -> float: return q[2])
+	check(PATROL + "\"동영상처럼 이펙트가 나게 해\", the string: golden trails after the left foot from its lifting to the front kick's top and after the right through the side kick, a ring of shaken air as the front kick lands (1.6 s), a burst of sparks as the turning leg swings and one with its ring as the side kick lands (3.2 s)",
+		c[1].has(0) and c[1].has(1) and when.call(c[0], "burst").size() == 2 and absf(when.call(c[0], "burst")[1] - 3.20) < 0.04 and when.call(c[0], "ring").any(func(t: float) -> bool: return absf(t - 1.60) < 0.04) and when.call(c[0], "ring").any(func(t: float) -> bool: return absf(t - 3.20) < 0.04) and when.call(c[0], "land").is_empty(), c)
+	check(PATROL + "the flying kick: the trail after the foot that leads, the great burst as it strikes with its two rings, then the ring that runs out over the floor and the dust as it comes down on three points (0.72 s), its eyes flaring up and steam off its neck as it stays down",
+		f[1] == [0] and when.call(f[0], "burst").size() == 1 and when.call(f[0], "burst")[0] > 0.2 and when.call(f[0], "burst")[0] < 0.47 and f[0].any(func(q: Array) -> bool: return q[0] == "ring" and q[1] == 2) and when.call(f[0], "land").size() == 1 and absf(when.call(f[0], "land")[0] - 0.73) < 0.03 and f[3] > 20 and f[4] > 1.8, f)
+	var sw: Dictionary = log_["combo feet"][0]; var gaps := [log_["combo feet"][1], log_["leap feet"][1]]
+	check(PATROL + "the leg of the front kick comes down straight, as on the film, its knee giving only as the foot lands (from hip to ankle %.1f, %.1f and %.1f%% of its length on the way)" % [sw[2.0] * 100.0, sw[2.05] * 100.0, sw[2.1] * 100.0], minf(sw[2.0], minf(sw[2.05], sw[2.1])) > 0.965, sw)
+	check(PATROL + "the side kick sweeps up as on the film, low over the floor and round to you, not knee first: its foot %.2f m up and %.2f m ahead 0.18 s before it lands, %.2f m up and %.2f m ahead as it does; and a strand begins at the foot as it is drawn that very frame, however fast (up to %.2f m a frame)" % [sw[3.02].y, sw[3.02].z, sw[3.20].y, sw[3.20].z, maxf(gaps[0][1], gaps[1][1])],
+		sw[2.86].z < 0.0 and sw[3.02].y < 0.55 and sw[3.02].z > 0.35 and sw[3.10].y < sw[3.20].y - 0.25 and sw[3.10].z > 0.60 and sw[3.20].y > 1.15 and sw[3.20].z > 0.85 and gaps.all(func(q: Array) -> bool: return q[2] > 15 and q[0] < 0.002 and q[1] > 0.06), [sw, gaps])
+	# ---- fewer of them as the quality goes down
+	var n := {}
+	for g: int in [-1, 0, 1, 2, 7]:
+		fx.level(g, false); fx.clear(); fx.sn = 0; fx.dn = 0; fx.burst(Vector3(0, 1, 0), Vector3(0, 0, 1), 1.0); var sp := fx.sn; fx.land(Vector3.ZERO); n[g] = [sp, fx.dn, Array(fx.lamp_e).max() > 0.0, fx.bright]
+	fx.level(7, true); var ph := fx.share; fx.level(en.gfx, false); fx.clear(); en.clear()
+	check(PATROL + "and lighter as the quality is turned down: half the sparks and the dust at 낮음, no lamps of their own there and plainer smoke, three quarters at 보통, all of it from 높음 up; a phone as below 낮음",
+		share0 == 1.0 and n[0][0] < n[2][0] * 0.55 and n[1][0] < n[2][0] * 0.8 and n[2] == n[7] and n[0][1] < n[2][1] * 0.6 and not n[0][2] and not n[0][3] and n[1][2] and n[1][3] and n[-1][0] < n[0][0] and ph == 0.4, [n, ph])
+
+## what is heard, and when
+func _pb_heard(S: Dictionary) -> void:
+	var en: Enemies = S.en; var out := {}; Snd.keep_log = true; Snd.listener = Vector3(-41.75, 1.6, -4.0)
+	for what: String in ["combo", "leap", "miss"]:
+		var e := _pb_new(S, 1.7 if what == "combo" else 9.0); var l := []; var n := [0]; Snd.played.clear()
+		if what == "miss": S.pl.invuln = 1e9
+		_pb_run(S, 7.0, func() -> bool:
+			Snd.step(1.0 / 60.0) if Snd.has_method("step") else null
+			if e.k.mode in ["combo", "leap"]:
+				for q: String in Snd.played.slice(n[0]): if q != "patrol_step": l.push_back([q.trim_prefix("patrol_"), snappedf(float(e.k.t), 0.02)])
+			n[0] = Snd.played.size(); return e.k.mode == "" and not l.is_empty())
+		out[what] = l
+	Snd.keep_log = false; Snd.played.clear(); en.clear(); var names := func(l: Array) -> Array: return l.map(func(q: Array) -> String: return q[0])
+	check(PATROL + "the string is heard as the film's: a crack at each punch, the leg's wind before the front kick, its boom, the foot stamped down, the turn, the side kick's boom, the foot down again; a blow that strikes you is heard on you as well; each at its moment",
+		names.call(out.combo) == ["jab", "bat_hit", "jab", "bat_hit", "jab", "bat_hit", "wind", "kick", "bat_hit", "stomp", "turn", "side", "bat_hit", "stomp"], out.combo)
+	check(PATROL + "the flying kick: the leap, the kick with its long boom as it strikes you and the landing after it",
+		names.call(out.leap).slice(0, 1) == ["leap"] and names.call(out.leap).has("fly") and names.call(out.leap).has("bat_hit") and names.call(out.leap)[-1] == "land" and out.leap[-1][1] > 0.70 and out.leap[-1][1] < 0.76, out.leap)
+
+## the fights' random numbers: how it stands, fights, shows, sounds and falls draws on numbers of its own
+func _pb_draws(S: Dictionary) -> void:
+	var en: Enemies = S.en; var bad := []; var fx := en.robots.kicks()
+	for what: String in ["walk", "run", "combo", "leap"]:
+		var e := _pb_new(S, 6.0); var r: PatrolArt.Rig = e.art; seed(77); var a := randi(); seed(77)
+		if what in ["combo", "leap"]: e.k.mode = what
+		for i in 150:
+			if what in ["combo", "leap"]: e.k.t = i / 60.0; en.robots._heard(e, (i - 1) / 60.0, i / 60.0)
+			else: e.alert = what == "run"; e.pos.z += (1.6 if what == "walk" else 6.0) / 60.0; e.g.position = e.pos
+			r.sync(1.0 / 60.0, S.cam.global_transform); fx.step(1.0 / 60.0)
+		r.struck("punch"); r.struck("front"); r.struck("fly"); r.hit(e.pos + Vector3(0, 1.4, 0), Vector3(0, 0, -1), false, 34.0, null)
+		if randi() != a: bad.push_back(what)
+	for how: String in ["shot", "head", "blast"]:
+		var e := _pb_new(S, 6.0); seed(78); var a := randi(); seed(78); en.blast = how == "blast"; e.art.die(how == "head", Vector3(0, 0, -1)); en.blast = false; e.dead_t = 0.0
+		for i in 290: e.dead_t += 1.0 / 60.0; e.art.fall(1.0 / 60.0, S.cam.global_transform); fx.step(1.0 / 60.0)
+		if randi() != a: bad.push_back(how)
+	en.clear(); check(PATROL + "how it walks, runs, boxes, kicks, shows, sounds, is thrown about by a hit and falls draws nothing from the fights' random numbers", bad.is_empty(), bad)
+
+## shot down: how it goes, and where it lies
+func _pb_falls(S: Dictionary) -> void:
+	var en: Enemies = S.en; var gm: Game = S.gm; var pl: Player = S.pl; var bad := []; var said := {}; var n := 0; var told_: Callable = en.on_kill; en.on_kill = gm.on_kill; Snd.keep_log = true
+	var where := [Vector3(-41.75, 0, 0.0), Vector3(-45.9, 0, -20.0), Vector3(-37.6, 0, -31.0), Vector3(-43.6, 0, -11.0)]   # (in the open, by the left wall, by the right one, beside a barricade)
+	for way: String in ["shot", "head", "blast", "combo", "leap"]:
+		for k in 6:
+			var at: Vector3 = where[k % 4]; var e := _pb_new(S, 1.7 if way != "leap" else 8.5, at, 0.4 + k * 1.05 if way != "leap" else 0.0); var r: PatrolArt.Rig = e.art; r.rng.seed = 7000 + n; n += 1; pl.invuln = 1e9
+			if way in ["combo", "leap"]: var to: float = 0.3 + 0.62 * k if way == "combo" else 0.1 + 0.1 * k; _pb_run(S, 6.0, func() -> bool: return e.k.mode == way and float(e.k.t) >= to)
+			else: _pb_run(S, 0.1 + 0.1 * k)
+			var room: Array = Ship.room_at(e.pos.x, e.pos.z); var kills := gm.kills; Snd.played.clear(); S.log.clear(); pl.invuln = 0.0; pl.hp = Player.MAX_HP; pl.vel = Vector3.ZERO; var p := e.pos; var d := Vector3(sin(k * 1.3), 0.05, cos(k * 1.3)).normalized(); r.tick = maxi(r.tick, 9)
+			match way:
+				"blast": en.splash(p + Vector3(0.5 if p.x < -41.0 else -0.5, 0.3, 0.4), 1.2, 900.0)
+				"head": en.damage(e, 900.0, r.body.global_transform * (r.M[PatrolArt.HEAD] * Vector3(0, 1.82, 0.1)), d, true)
+				_: en.damage(e, 900.0, p + Vector3(0, 1.35, 0), d, false)
+			var s := {"how": r.how, "counted": not e.alive and gm.kills == kills + 1 and en.dying.has(e) and not en.list.has(e)}; var t := 0.0; var out := 0; var top := 0.0; var worst := 0.0; var moved := 0.0; var lay := PackedVector3Array()
+			while en.dying.has(e) and t < 6.0:
+				t += 1.0 / 60.0; en.update_dying(1.0 / 60.0); en.robots.tick(1.0 / 60.0)
+				if t < 3.1:
+					for i in r.rag.p.size():
+						var q: Vector3 = r.at0 + r.rag.p[i]; top = maxf(top, q.y); worst = minf(worst, q.y - float(PatrolArt.Rag.ROUND[i]))
+						if q.x < float(room[0]) - 0.02 or q.x > float(room[2]) + 0.02 or q.z < float(room[1]) - 0.02 or q.z > float(room[3]) + 0.02: out += 1
+				if absf(t - 2.6) < 0.009: lay = r.rag.p.duplicate()
+				if absf(t - 3.1) < 0.009:
+					for i in lay.size(): moved = maxf(moved, lay[i].distance_to(r.rag.p[i]))
+					var hs := range(r.rag.p.size()).map(func(i: int) -> float: return r.at0.y + r.rag.p[i].y); hs.sort(); s.high = snappedf(hs[-1], 0.01); s.mid = snappedf(hs[8], 0.01)
+			s.gone = snappedf(t, 0.01); s.top = snappedf(top, 0.01); s.under = snappedf(worst, 0.003); s.moved = snappedf(moved, 0.01); s.out = out; s.die = Snd.played.count("patrol_die"); s.falls = Snd.played.count("patrol_fall"); s.old = Snd.played.count("thud") + Snd.played.count("robot_die"); s.you = [pl.hp, S.log.size()]
+			said[way] = said.get(way, []) + [[s.how, s.get("high", -1.0), s.top, s.falls, s.moved]]
+			if not s.counted or s.how != {"shot": "shot", "head": "head", "blast": "blown", "combo": "shot", "leap": "shot"}[way] or s.gone < 4.7 or s.gone > 4.9 or s.die != 1 or s.falls < 1 or s.falls > 3 or float(s.get("high", 9.0)) > (1.5 if way == "blast" and k % 4 == 3 else 0.75) or float(s.get("mid", 9.0)) > (1.2 if way == "blast" and k % 4 == 3 else 0.30) or s.under < -0.03 or s.moved > (0.15 if way == "blast" and k % 4 == 3 else 0.05) or out > 0 or s.top > float(room[4]) or pl.hp != Player.MAX_HP: bad.push_back([way, k, s])
+	check(PATROL + "shot down it falls as it was going, its joints giving, thrown the way the shot went (a blast throws it over): thirty of them, standing, boxing and kicking, in the open, by the walls and beside a barricade; each kill counts at the shot, is heard once and comes down with one to three knocks, lies on the floor a moment later, still, no limb through the floor or a wall, and is gone at 4.8 s; none of it hurts you",
+		bad.is_empty() and n == 30, [bad.slice(0, 3), said])
+	# ---- nothing of it left in memory, nor in the next stage
+	var e3 := _pb_new(S, 4.0); var ref: WeakRef = weakref(e3); var ref_art: WeakRef = weakref(e3.art); en.damage(e3, 900.0, e3.pos + Vector3(0, 1.3, 0), Vector3(0, 0, -1), false); for i in 40: en.update_dying(1.0 / 60.0); en.robots.tick(1.0 / 60.0)
+	var fx := en.robots.kicks(); var had := fx.d_until > fx.now; e3 = null; en.struck = null; gm.begin(4); for i in 6: en.robots.tick(1.0 / 60.0)
+	var clean := fx.d_until < 0.0 and not fx.trails.any(func(t): return t.by != null) and ref.get_ref() == null and ref_art.get_ref() == null
+	check(PATROL + "a new stage begun with one still falling: nothing of it left, not its smoke, nor itself in memory", had and clean, [had, clean, ref.get_ref() == null, ref_art.get_ref() == null, fx.d_until])
+	Snd.keep_log = false; Snd.played.clear(); en.clear(); en.on_kill = told_
+
+## a coin's burst throws it back whatever it is at, and it begins anew
+func _pb_coin(S: Dictionary) -> void:
+	var en: Enemies = S.en; var pl: Player = S.pl; var out := []
+	for what: String in ["combo", "dash"]:
+		var e := _pb_new(S, 1.7 if what == "combo" else 4.6); var k := e.k; var from := 0.0
+		if what == "combo": _pb_run(S, 2.0, func() -> bool: return k.mode == "combo" and float(k.t) > 1.4)
+		else: en.robots._begin(e, "dash"); k.v = 6.0; _pb_run(S, 0.05)
+		var was: String = k.mode; S.log.clear(); pl.hp = Player.MAX_HP; from = e.dist; var d0 := Vector2(e.pos.x - pl.pos.x, e.pos.z - pl.pos.z).length(); var n: Array = en.coin_push(pl.pos, Game.CONT_PUSH, Game.CONT_REEL, Game.CONT_STUN); var then: String = k.mode; _pb_run(S, 0.2); var acts: String = e.art.act; _pb_run(S, 0.3); var d1 := Vector2(e.pos.x - pl.pos.x, e.pos.z - pl.pos.z).length()
+		out.push_back([was, n[0], then, acts, snappedf(d1 - d0, 0.1), S.log.size(), from > 0.0])
+	en.clear(); check(PATROL + "a coin's burst in the middle of its string or its run-up throws it back, reeling, and the blow it was at never lands",
+		out.size() == 2 and out[0][0] == "combo" and out[1][0] == "dash" and out.all(func(q: Array) -> bool: return q[1] == 1 and q[2] == "" and q[3] == "reel" and q[4] > 0.5 and q[5] == 0), out)
+
+## its mesh by how big it looks and by the computer's quality; posed as often as it is worth it; its shadow
+func _pb_lighter(S: Dictionary) -> void:
+	var en: Enemies = S.en; var R := en.robots; var e := _pb_new(S, 6.0); var r: PatrolArt.Rig = e.art; var got := {}; var was := en.gfx; S.cam.fov = 74.0; R.tick(1.0 / 60.0); var M := PatrolArt.meshes()
+	for g: int in [-1, 0, 1, 2, 4, 6, 7]:
+		en.gfx = g; var l := []
+		for d: float in [1.5, 6.0, 15.0, 30.0, 50.0]: e.dist = d; r.lod = 9; l.push_back(r.want_lod())
+		got[g] = l
+	en.gfx = 7; S.cam.fov = 18.0; R.tick(1.0 / 60.0); e.dist = 30.0; r.lod = 9; var scoped := r.want_lod(); S.cam.fov = 74.0; R.tick(1.0 / 60.0); r.phone = true; e.dist = 1.5; var ph := r.want_lod(); r.phone = false
+	var turns := []
+	for line: float in PatrolArt.LOD_R:   # (a hair past a line it keeps the one it has)
+		for from: float in [0.9, 1.15]:
+			e.dist = line * from; r.tick = 9; r.sync(1.0 / 60.0, S.cam.global_transform); var w := r.lod; var n := 0
+			for i in 12: e.dist = line * (1.01 + 0.03 * (i % 2)); r.sync(1.0 / 60.0, S.cam.global_transform); n += 1 if r.lod != w else 0; w = r.lod
+			turns.push_back(n)
+	check(PATROL + "the finest mesh within 4 m, the next ones past 4, 10, 22 and 40, the finer through a sight, none by turns on a line; and lighter as the quality is turned down: at 높음 and 보통 the second is the finest, at 낮음 and on a phone the fourth, and each gives way to the next one nearer to you",
+		got[7] == [0, 1, 2, 3, 4] and got[6] == got[7] and got[4] == [0, 2, 3, 4, 4] and got[2] == [1, 1, 2, 3, 4] and got[1] == [1, 2, 3, 4, 4] and got[0] == [3, 3, 3, 4, 4] and got[-1] == [3, 3, 4, 4, 4] and scoped <= 2 and ph == 3 and turns.max() == 0, [got, scoped, ph, turns])
+	# ---- how often its bones are put: up close every frame, further off, behind you or behind a wall less often (its fight goes on all the same: that is Robots')
+	var often := {}; var eye := Transform3D(Basis.IDENTITY, e.pos + Vector3(0, 1.6, 5.0))
+	for q: Array in [["near", 3.0, true, eye], ["far", 30.0, true, eye], ["behind you", 3.0, true, eye.rotated_local(Vector3.UP, PI)], ["behind a wall", 12.0, false, eye]]:
+		e.dist = q[1]; e.los = q[2]; r.lod = r.want_lod(); r.tick = 60; var n := 0; var last := r.clock
+		for i in 60:
+			r.sync(1.0 / 60.0, q[3]); if r.clock != last: n += 1; last = r.clock
+		often[q[0]] = n
+	e.dist = 3.0; e.los = true; var sh := []
+	for on: bool in [true, false]: en.cast_shadow(e, on); r.sync(1.0 / 60.0, eye); sh.push_back([r.stand.visible, r.mi.get_layer_mask_value(MoonShadow.CASTER), M.find(r.stand.mesh)])
+	en.gfx = was; en.clear()
+	check(PATROL + "posed every frame up close, a third as often at thirty metres and a sixth behind your back or a wall; its shadow is cast by its lightest mesh, near you only",
+		often == {"near": 60, "far": 20, "behind you": 10, "behind a wall": 10} and sh == [[true, false, 4], [false, false, 4]], [often, sh])
