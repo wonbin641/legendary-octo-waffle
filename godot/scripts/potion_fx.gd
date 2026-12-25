@@ -12,6 +12,7 @@ const FROM := -0.7                 # the first of it (the gold one's sparks off 
 const TILL := 3.7
 const BLUE := [Color(0.05, 0.25, 0.98), Color(0.22, 0.60, 1.0), Color(0.88, 0.95, 1.0)]
 const GOLD := [Color(0.80, 0.42, 0.06), Color(1.0, 0.74, 0.26), Color(1.0, 0.95, 0.74)]
+const RUBY := [Color(0.62, 0.02, 0.05), Color(1.0, 0.20, 0.15), Color(1.0, 0.86, 0.68)]   # (커지는 약's, in the film: GiantSecret)
 
 var blue := true; var age := 99.0
 var mats: Array[ShaderMaterial] = []   # smoke, bands, stars, shaft, glow
@@ -186,8 +187,9 @@ static func _strips(blue_: bool) -> ArrayMesh:
 	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)); return m
 
 ## which of the two it is
-func start(blue_: bool) -> void:
-	blue = blue_; var c: Array = BLUE if blue else GOLD
+func start(blue_: bool, ruby := false) -> void:
+	blue = blue_; var c: Array = RUBY if ruby else BLUE if blue else GOLD
+	(parts.bands0.material_override as ShaderMaterial).set_shader_parameter("tint", Vector3(1.0, 0.58, 0.24) if ruby else Vector3(0.62, 0.42, 1.0))
 	for m in mats:
 		for i in 3: m.set_shader_parameter(["deep", "mid", "high"][i], Vector3((c[i] as Color).r, (c[i] as Color).g, (c[i] as Color).b))
 	for n: String in parts: (parts[n] as Node3D).visible = shows(n)

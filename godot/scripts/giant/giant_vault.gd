@@ -67,6 +67,21 @@ vec3 lamps(vec3 p, vec3 n) {
 	for (int i = 0; i < 3; i++) { vec3 d = vec3(0.0, 38.5, 24.0 + 28.0 * float(i)) - p; float r2 = dot(d, d); e += LAMP * max(dot(n, d) / sqrt(r2) * 0.85 + 0.15, 0.0) * 105.0 / (40.0 + r2); }
 	return e;
 }
+// the candle in the cage (GiantCage), and the shadows of its bars: they go out over the floor all round it, softer the further they go
+uniform vec4 candle = vec4(0.0); uniform vec4 cage = vec4(0.0, 24.0, 4.6, 100.0);   // (where it burns and how brightly; the ring of bars: its middle, how wide, how many)
+vec3 wick(vec3 p, vec3 n) {
+	vec3 d = candle.xyz - p; float r2 = dot(d, d); float l = candle.w * max(dot(n, d) / sqrt(r2) * 0.88 + 0.12, 0.0) / (0.70 + r2 * 0.20); vec2 a = candle.xz - cage.xy; vec2 b = p.xz - cage.xy;
+	if (dot(b, b) > cage.z * cage.z * 1.03) {
+		vec2 g = b - a; float A = dot(g, g); float B = dot(a, g); float t = (-B + sqrt(max(B * B - A * (dot(a, a) - cage.z * cage.z), 0.0))) / A; vec2 h = a + g * t; float u = atan(h.x, h.y) / 6.28318 * cage.w; float off = abs(fract(u + 0.5) - 0.5) * 6.28318 * cage.z / cage.w;
+		float s = 0.012 + 0.052 * max(1.0 - t, 0.0) / max(t, 0.05); l *= mix(smoothstep(0.036 - s, 0.036 + s, off), 0.75, smoothstep(0.09, 0.20, s)); }
+	return vec3(1.0, 0.56, 0.22) * l;
+}
+// the lamps and the candle themselves, small and bright in what is polished
+vec3 gleam(vec3 p, vec3 r, float rough) {
+	vec3 o = vec3(0.0); float k = 1.6 / (rough * rough); for (int i = 0; i < 3; i++) { vec3 d = vec3(0.0, 38.5, 24.0 + 28.0 * float(i)) - p; float l2 = dot(d, d); o += LAMP * pow(max(dot(r, d) / sqrt(l2), 0.0), k) * 1500.0 / (900.0 + l2); }
+	if (candle.w > 0.0) { vec3 d = candle.xyz - p; float l2 = dot(d, d); o += vec3(1.0, 0.60, 0.26) * pow(max(dot(r, d) / sqrt(l2), 0.0), k * 0.6) * candle.w * 1.6 / (0.6 + l2 * 0.10); }
+	return o;
+}
 // the air: what it holds of the light on either side
 vec3 air(vec3 p, float dist, out float a) {
 	a = 1.0 - exp(-max(dist - 10.0, 0.0) * 0.0050); float s = clamp(p.x / FX, -1.0, 1.0); return mix(GOLD * 0.44 + vec3(0.02), BLUE * 0.60 + vec3(0.02), smoothstep(-1.0, 1.0, s)) * 0.46;
@@ -86,11 +101,12 @@ void fragment() {
 	float kind = floor(COLOR.a * 8.0 + 0.5); vec3 c = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2)); vec3 n = normalize(wn); vec3 v = normalize(eye - wp); vec3 p = wp; vec2 u = UV; vec3 em = vec3(0.0);
 	float in_ = step(FX - 0.02, abs(p.x)) * step(p.y, YT + 0.6) * step(Z0 - 0.1, p.z) * step(p.z, Z1); float side = p.x < 0.0 ? -1.0 : 1.0; vec3 own = side > 0.0 ? BLUE : GOLD;
 	vec3 e = (BLUE * strip(p, n, FX) * 1.5 + GOLD * strip(p, n, -FX) * 1.15) * (1.0 - in_ * 0.78) * smoothstep(-26.0, 12.0, p.z) + lamps(p, n) * (1.0 - in_ * 0.62);
-	e += in_ * own * near(p, n, side) * 2.6; e += vec3(0.010, 0.011, 0.016); float shine = 0.0; float rough = 0.3; vec3 spec = vec3(1.0);
+	e += in_ * own * near(p, n, side) * 2.6; e += vec3(0.010, 0.011, 0.016); vec3 gl = vec3(0.0);
+	if (candle.w > 0.0) { vec2 q = p.xz - cage.xy; float in_cage = (1.0 - smoothstep(cage.z * 0.93, cage.z * 0.985, length(q))) * step(p.y, 13.5); e *= 1.0 - 0.66 * in_cage; vec3 w = wick(p, n); e += w; if (kind > 2.5 && kind < 3.5) em += w * vec3(0.105, 0.085, 0.070); } float shine = 0.0; float rough = 0.3; vec3 spec = vec3(1.0);
 	if (kind < 1.5) {   // walnut
 		vec4 g = texture(noise_tex, u * vec2(0.020, 0.20)); float f = g.r * 0.6 + texture(noise_tex, u * vec2(0.05, 0.9) + 0.3).b * 0.5; c *= 0.52 + 0.78 * f; shine = 0.045; rough = 0.50;
 		if (in_ > 0.5 && n.y > 0.5) { float zc = place(p.z, 0.0); float r = length(vec2(p.z - zc, abs(p.x) - FX - 1.55)); e += own * (exp(-pow((r - 0.62) / 0.20, 2.0)) * 1.0 + exp(-r * r / 0.12) * 1.7) * 1.3; } }   // (the light a round of glass gathers under itself)
-	else if (kind < 2.5 || abs(kind - 6.0) < 0.5) { bool cu = kind > 5.0; shine = 1.0; rough = cu ? 0.30 : 0.16; spec = c * 1.7; c *= cu ? 0.42 : 0.26; float d = texture(noise_tex, u * 0.31).b; rough += 0.10 * d; spec *= 0.75 + 0.45 * d; }   // brass, copper
+	else if (kind < 2.5 || abs(kind - 6.0) < 0.5) { bool cu = kind > 5.0; shine = 1.0; rough = cu ? 0.30 : 0.16; spec = c * 1.7; c *= cu ? 0.30 : 0.11; float d = texture(noise_tex, u * 0.31).b; rough += 0.10 * d; spec *= 0.75 + 0.45 * d; gl = gleam(p, reflect(-v, n), rough) * (cu ? 0.8 : 1.5); }   // brass, copper
 	else if (kind < 3.5) {   // the floor: slabs of black marble with gold run through them, a line of brass between
 		vec2 q = p.xz / 7.0 + vec2(0.0, 0.2); vec2 f = abs(fract(q) - 0.5); float px = fwidth(q.x) + fwidth(q.y); float edge = max(f.x, f.y); float line = smoothstep(0.4915 - px, 0.4925 + px * 0.2, edge) * clamp(1.4 - px * 14.0, 0.25, 1.0); float id = h1(floor(q));
 		vec4 g = texture(noise_tex, p.xz * 0.021 + id * 3.0); float vein = pow(1.0 - abs(g.r * 2.0 - 1.0), 7.0) * 0.7 + pow(texture(noise_tex, p.xz * 0.06 + g.b * 0.12 + id).r, 5.0) * 0.5; c = c * (0.75 + 0.45 * id) + vec3(0.055, 0.045, 0.030) * vein; c = mix(c, vec3(0.42, 0.26, 0.09), line); shine = mix(0.10, 0.8, line); rough = 0.016 + 0.020 * g.b;
@@ -103,7 +119,7 @@ void fragment() {
 	else if (kind < 7.5) { c = texture(board, u).rgb; float l = max(c.r, max(c.g, c.b)); c *= mix(0.55, 2.3, smoothstep(0.05, 0.45, l)); e = e * 0.55 + vec3(0.62, 0.58, 0.55); shine = 0.02; rough = 0.45; }   // the blackboard (dark, the chalk on it white)
 	else { em = c * 2.2 * (0.55 + 0.45 * clamp(dot(n, v), 0.0, 1.0)); c = vec3(0.0); }   // what gives light
 	vec3 r = reflect(-v, n); float fr = shine + (1.0 - shine) * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 5.0) * (kind < 3.5 ? 0.85 : 0.25);
-	vec3 o = c * e * (1.0 - fr * 0.5) + mirror(p, r, rough) * spec * fr * (1.0 - in_ * 0.55) + em; float a; vec3 f = air(p, length(eye - p), a); if (kind > 6.5 && kind < 7.5) a *= 0.35; o = mix(o, f, a);
+	vec3 o = c * e * (1.0 - fr * 0.5) + (mirror(p, r, rough) * (1.0 - in_ * 0.55) + gl) * spec * fr + em; float a; vec3 f = air(p, length(eye - p), a); if (kind > 6.5 && kind < 7.5) a *= 0.35; o = mix(o, f, a);
 	ALBEDO = show(film(o * lit));
 }
 """

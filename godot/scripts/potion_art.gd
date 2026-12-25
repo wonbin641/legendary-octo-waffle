@@ -145,9 +145,56 @@ static func fill(g: Node3D, k: float, clock: float, slosh := 0.0) -> void:
 	var j: MeshInstance3D = g.get_node("juice"); j.visible = k > 0.004
 	if not j.visible: return
 	var m: ShaderMaterial = j.material_override; var up := (g.global_transform.basis.orthonormalized().transposed() * Vector3.UP).normalized(); var w := 0.0
-	if g.get_meta("blue"): w = lerpf(-R + 0.0035, 0.0165, k)
+	if g.has_meta("ruby"): w = 0.056 * up.y + lerpf(-0.050, 0.050, k) * (absf(up.y) + (absf(up.x) + absf(up.z)) * 0.56)
+	elif g.get_meta("blue"): w = lerpf(-R + 0.0035, 0.0165, k)
 	else: var e := (absf(up.x) + absf(up.z)) * (W - 0.012) + absf(up.y) * 0.100; w = -0.017 * up.y + lerpf(-e, e * 0.72, k)
 	m.set_shader_parameter("level", Vector4(up.x, up.y, up.z, w)); m.set_shader_parameter("clock", clock); m.set_shader_parameter("slosh", slosh)
+
+# =====================================================================================================================
+# 커지는 약 (the story's own, C-ㄹ-16: GiantSecret; the last drop of it is long drunk): ruby red, its bottle cut like a stone and
+# wider the higher, 15 cm tall, its foot at 0, its label toward +z
+# =====================================================================================================================
+const RUBY_CORK := Vector3(0.0, 0.1335, 0.0)
+static func _oct(w: float, c: float, y: float) -> PackedVector3Array:
+	var o := PackedVector3Array(); c = minf(c, w)
+	for q in 8:
+		var m := Vector2((w - c) / cos(PI / 8.0), 0).rotated((q + 0.5) * PI / 4.0)
+		for i in 6: var a := (q + i / 5.0) * PI / 4.0; o.push_back(Vector3(m.x + cos(a) * c, y, m.y + sin(a) * c))
+	return o
+static func _cut(k: ArtKit, sections: Array) -> void:
+	var rs := []
+	for s: Array in sections: rs.push_back(_oct(s[0], s[1], s[2]))
+	k.grid(rs)
+static func ruby_glass(k: ArtKit) -> void:
+	_cut(k, [[0.0008, 0.0008, 0.0040], [0.0150, 0.0069, 0.0034], [0.0182, 0.0084, 0.0], [0.0206, 0.0095, 0.0008], [0.0216, 0.0099, 0.0040], [0.0226, 0.0104, 0.0090], [0.0340, 0.0156, 0.0950], [0.0354, 0.0163, 0.0998], [0.0352, 0.0162, 0.1030], [0.0310, 0.0143, 0.1090], [0.0180, 0.0083, 0.1192], [0.0134, 0.0120, 0.1236],
+		[0.0122, 0.0122, 0.1290], [0.0119, 0.0119, 0.1392], [0.0142, 0.0142, 0.1412], [0.0154, 0.0154, 0.1440], [0.0151, 0.0151, 0.1482], [0.0137, 0.0137, 0.1500], [0.0108, 0.0108, 0.1497], [0.0101, 0.0101, 0.1440]])
+static func ruby_juice(k: ArtKit) -> void:
+	_cut(k, [[0.0008, 0.0008, 0.0066], [0.0180, 0.0083, 0.0066], [0.0202, 0.0093, 0.0100], [0.0314, 0.0144, 0.0950], [0.0326, 0.0150, 0.0998], [0.0276, 0.0127, 0.1080], [0.0146, 0.0067, 0.1184], [0.0102, 0.0100, 0.1240], [0.0098, 0.0098, 0.1320], [0.0008, 0.0008, 0.1322]])
+static func ruby_cork(k: ArtKit) -> void: k.paint(CORK, 0.0, 0.92); k.lathe(_line([[0.0003, 0.1336], [0.0094, 0.1338], [0.0099, 0.1352], [0.0104, 0.1500], [0.0118, 0.1622], [0.0114, 0.1645], [0.0098, 0.1656], [0.0003, 0.1658]]), 24)
+## its label: paper stuck over three of its sides
+const LABEL := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, fog_disabled, shadows_disabled;
+uniform sampler2D board : filter_linear_mipmap_anisotropic; uniform vec3 lit = vec3(0.92, 0.84, 0.72); uniform vec3 way = vec3(-0.4, 0.5, 0.75); varying vec3 wn;
+//ALBEDO
+void vertex() { wn = normalize(mat3(MODEL_MATRIX) * NORMAL); }
+void fragment() { vec3 c = FRONT_FACING ? texture(board, UV).rgb : vec3(0.80, 0.73, 0.60); ALBEDO = show(c * lit * (0.52 + 0.48 * max(dot(normalize(wn), normalize(way)) * (FRONT_FACING ? 1.0 : -1.0), 0.0))); }
+"""
+static func _ruby_label() -> ArrayMesh:
+	var vs := PackedVector3Array(); var ns := PackedVector3Array(); var uv := PackedVector2Array(); var ix := PackedInt32Array(); const N := 48; const LO := 0.0400; const HI := 0.0660
+	for i in N + 1:
+		var a := deg_to_rad(lerpf(-64.0, 64.0, float(i) / N)); var d := fposmod(a, PI / 4.0); d = minf(d, PI / 4.0 - d); d = PI / 8.0 - d   # (from the nearest corner's side: 0 at a corner, 22.5 degrees in a side's middle)
+		for j in 2:
+			var y := HI if j == 0 else LO; var w := lerpf(0.0226, 0.0340, (y - 0.009) / 0.086) + 0.00035; var r := w / cos(PI / 8.0 - d) - 0.0011 * (1.0 - smoothstep(0.0, 0.22, d))
+			vs.push_back(Vector3(sin(a) * r, y, cos(a) * r)); var q := roundf(a / (PI / 4.0)) * PI / 4.0; var t := lerpf(q, a, 0.35); ns.push_back(Vector3(sin(t), -0.13, cos(t)).normalized()); uv.push_back(Vector2(0.004 + 0.492 * i / N, 0.813 + 0.184 * j))
+		if i < N: var b := i * 2; ix.append_array([b, b + 2, b + 1, b + 1, b + 2, b + 3])
+	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = vs; arr[Mesh.ARRAY_NORMAL] = ns; arr[Mesh.ARRAY_TEX_UV] = uv; arr[Mesh.ARRAY_INDEX] = ix; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); return m
+static func build_ruby() -> Node3D:
+	var g := Node3D.new(); g.name = "Ruby"; g.set_meta("blue", false); g.set_meta("ruby", true); var jm := juice_mat(true); jm.set_shader_parameter("unit", 0.034)
+	jm.set_shader_parameter("deep", Vector3(0.40, 0.015, 0.045)); jm.set_shader_parameter("mid", Vector3(0.90, 0.10, 0.13)); jm.set_shader_parameter("high", Vector3(1.0, 0.84, 0.70)); jm.set_shader_parameter("other", Vector3(1.0, 0.33, 0.10))
+	BottleArt._mi(g, "po_r_juice", ruby_juice, jm, "juice"); BottleArt._mi(g, "po_r_glass", ruby_glass, glass_mat(), "glass").layers = 1 << (Gfx.MAIN_ONLY - 1); BottleArt._mi(g, "po_r_cork", ruby_cork, ThrowArt.mat(), "cork")
+	var lm := ShaderMaterial.new(); lm.shader = _shader("label", LABEL); lm.set_shader_parameter("board", load("res://art/potion/vault.webp")); var mi := MeshInstance3D.new(); mi.name = "label"; mi.mesh = _ruby_label(); mi.material_override = lm; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; g.add_child(mi)
+	return g
 
 # =====================================================================================================================
 # your hands (as those that throw stage 5's things: ThrowArt)
