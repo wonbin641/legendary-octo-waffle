@@ -19410,7 +19410,7 @@ func _law() -> void:
 	_law_fields(gm); _law_deck(gm, en); _law_lone(gm, pl, w, cam); _law_party(gm, pl, w, cam); _law_gift(gm, pl, en, pr, cam); _law_scope(gm, pl, en, pr, w, cam); _law_near(gm, pl, en, cam); _law_lens(gm, pl, en, cam); await _law_screens(gm)
 	_law_ward(gm, pl, en, w, cam); _law_turret(gm, pl, en, pr, cam); _law_turret2(gm, pl, en, w, cam); _law_forge(gm, pl, en, cam)   # (1.102.0: the dwarf's reward, and his turret and hammer in stage 6)
 	_law_unseen(gm, pl, en, pr, w, cam); _law_thirst(gm, pl, en, pr, w, cam); _law_cry(gm, pl, en, pr, w, cam); _law_allies(gm, pl, en, pr, w, cam); _law_skills(gm, pl, en, w, cam); _law_fresh(gm, pl, en, pr, w, cam); _law_huge(gm, pl, en, pr, w, cam)   # (...the elf's skill, and what the orc leaves)
-	_law_wings(gm, pl, en, w, cam); _law_whisper(gm, pl, en, pr, w, cam); _law_whisper2(gm, pl, en, pr, w, cam); _law_whisper3(gm, pl, en, pr, w, cam); _law_whisper4(gm, pl, en, pr, w, cam); _law_whisper5(gm, pl, en, pr, w, cam)   # (...and the demon's two)
+	_law_wings(gm, pl, en, w, cam); _law_whisper(gm, pl, en, pr, w, cam); _law_whisper2(gm, pl, en, pr, w, cam); _law_whisper3(gm, pl, en, pr, w, cam); _law_whisper4(gm, pl, en, pr, w, cam); _law_whisper5(gm, pl, en, pr, w, cam); _law_whisper6(gm, pl, en, pr, w, cam)   # (...and the demon's two)
 	await _law_gone(gm, pl, en, pr, w, cam)
 	gm.begin(1)
 	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
@@ -20797,7 +20797,7 @@ func _law_whisper(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: Ca
 	e = one.call(); W = en.whisper; Whisper.pick("all"); hints.clear(); var all_ := [W.press(), W.ready(), hints.duplicate()]; shot.call(e); all_.append_array([W.press(), W.on, W.cd, W.n, W.ready(), W.press()]); shot.call(e); all_.append_array([W.press(), W.n, W.ready()]); W.leave(); pr.clear()
 	check("악마의 속삭임: 關係逆轉, once the demon's run is won, is a skill to use in stages 1 to 5, not in 6, in one of its ways at a time (\"두 방식 각각 토글식으로\", and a third, \"하나더 추가해봐\", C-ㄷ-10): the first until another is taken, which is kept and said, one after another by the same key, and not while the first is on; 방식 1: five seconds, then forty counted from their end; 방식 2: at once, and at once again, without any wait (C-ㄷ-12: \"쿨타임을 아에 없애\"), only not where nothing flies; neither while you are down, held, thrown, stunned or under a parachute; its time stands still while you lie fallen; a new fight has it ready",
 		have.all(func(q): return q) and have.size() == 17 and ways == ["ball", "ball", "all", "all", "악마의 속삭임 방식 2 · 전체 되돌리기", "stop", "악마의 속삭임 방식 3 · 시간정지", "ball", "악마의 속삭임 방식 1 · 구체 배리어", "ball"] and K.t == 5.0 and K.cd == 40.0 and not K.has("all_cd") and no == [false, false, false, false, false, false]
-		and on == [true, true, 5.0, false, false, true, 0.1] and off == [false, 40.0, false, false, false, true, true, true, true, 4.0, true, true] and all_ == [false, true, ["지금 날아다니는 투사체가 없습니다"], true, false, 0.0, 1, true, false, true, 1, true], [have, ways, no, on, off, all_])
+		and on == [true, true, 5.0, false, false, true, 0.1] and off == [false, 40.0, false, false, false, true, true, true, true, 4.0, true, true] and all_ == [false, true, ["지금 날아다니는 적의 투사체가 없습니다"], true, false, 0.0, 1, true, false, true, 1, true], [have, ways, no, on, off, all_])
 	# ---- each thing the gang shoots or throws: without it you are hurt; with either way none of it is yours, and he who shot it has the harm it would have done you
 	var kinds := {"bullet": func(e): shot.call(e), "a sniper's": func(e): pr.by = e; pr.bullet(pr.rocket_centre(e), pl.pos + Vector3(0, 1.1, 0), 160.0, 140.0, 0.0); pr.by = null,
 		"a shotgun's seven": func(e):
@@ -20812,7 +20812,7 @@ func _law_whisper(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: Ca
 	check("...each thing the gang shoots or throws, in both ways: his rounds, a sniper's, a shotgun's seven at once, a grenade shot and one thrown: without it you are hurt and he is not; with it nothing of it is yours, and he who sent it has the harm it would have done you",
 		got.values().all(func(q: Array) -> bool: return q[0] > 0 and q[1] == 0 and q[2] == 0 and q[3] == 0 and q[6] == 0) and got["bullet"].slice(4, 6) + got["bullet"].slice(7) == [11, 1, 11, 1] and got["a sniper's"].slice(4, 6) + got["a sniper's"].slice(7) == [140, 1, 140, 1] and got["a shotgun's seven"].slice(4, 6) + got["a shotgun's seven"].slice(7) == [77, 7, 77, 7]
 		and got["a grenade shot"].slice(4, 6) + got["a grenade shot"].slice(7) == [120, 1, 120, 1] and got["a grenade thrown"].slice(4, 6) + got["a grenade thrown"].slice(7) == [100, 1, 100, 1], got)
-	# ---- to whom: each to his own shooter, wherever he has gone, a wall between too; one fallen meanwhile: nobody has it. From every side, over and under you; what does not come at you flies on (방식 1), or goes back as all does (방식 2)
+	# ---- to whom: each to his own shooter, wherever he has gone, a wall between too; one fallen meanwhile: nobody has it. From every side, over and under you; what does not come at you flies on (방식 1), or goes back as all of theirs does (방식 2)
 	var whose := {}
 	for way: String in ["ball", "all"]:
 		e = one.call(); Whisper.pick(way); W = en.whisper; W.cd = 0.0; var row := []; var men: Array = [e]
@@ -20832,15 +20832,15 @@ func _law_whisper(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: Ca
 		pr.by = e; pr.bullet(pl.pos + Vector3(0, 0.9, 0) + d * 9.0, pl.pos + Vector3(0, 0.9, 0), 80.0, 11.0, 0.0); pr.by = null
 	_law_steps(gm, pl, en, pr, cam, 1.4); round_.append_array([W.n, 1000.0 - pl.hp]); pr.by = e; pr.bullet(pl.pos + Vector3(-9.0, 1.1, -5.0), pl.pos + Vector3(9.0, 1.1, -5.0), 80.0, 11.0, 0.0); pr.by = null; _law_steps(gm, pl, en, pr, cam, 0.15); round_.append_array([W.n, pr.list.size()]); pr.clear()
 	e = one.call(); Whisper.pick("all"); W = en.whisper; pr.by = e; pr.bullet(pl.pos + Vector3(-60.0, 1.1, -40.0), pl.pos + Vector3(60.0, 1.1, -40.0), 80.0, 11.0, 0.0); pr.by = null; W.press(); round_.append_array([W.n, W.turned.size()]); W.leave()
-	check("...each goes to whoever shot it, wherever he has gone meanwhile and through a wall between; one who has fallen has nothing more of it, nor has anybody else in his stead; round you on every side, over you too (\"360도 구\"); what does not come at you flies on, in 방식 1, while 방식 2 has everything on the map (\"전 맵\")",
+	check("...each goes to whoever shot it, wherever he has gone meanwhile and through a wall between; one who has fallen has nothing more of it, nor has anybody else in his stead; round you on every side, over you too (\"360도 구\"); what does not come at you flies on, in 방식 1, while 방식 2 has everything of theirs on the map (\"전 맵\")",
 		whose == {"ball": [33, 22, 0.0, 6, 0], "all": [33, 22, 0.0, 6, 0]} and round_ == [7, 0.0, 7, 1, 1, 1], [whose, round_])
-	# ---- what is no projectile comes through: a blow, a blast gone off beside you, a fire. Your own shots go out through the ball; 방식 2 has everything, your own rocket too, back at you
+	# ---- what is no projectile comes through: a blow, a blast gone off beside you, a fire. Your own shots go out through the ball, and 방식 2 leaves them to fly on (C-ㄷ-13; the more of it: _law_whisper6)
 	var thru := []; e = one.call(); Whisper.pick("ball"); W = en.whisper; W.press(); _law_steps(gm, pl, en, pr, cam, 0.3); pl.invuln = 0.0; pl.hurt(30.0, e.pos); thru.push_back(1000.0 - pl.hp); pl.hp = 1000.0; pl.invuln = 0.0; pr.blast(pl.pos + Vector3(2.4, 0.2, 0.0), 4.0, 100.0, true); _law_steps(gm, pl, en, pr, cam, 0.1); thru.push_back(pl.hp < 1000.0); pl.hp = 1000.0
 	var Rk: Dictionary = Weapons.LIST.rocket; var mark := pr.hitmark; pr.hitmark = func(_fell: bool, _head: bool) -> void: pass   # (as Main has it: a rocket of yours hurts nobody without)
 	pr.rocket(pl.pos + Vector3(0, 1.5, -0.6), Vector3.FORWARD, Rk, null); _law_steps(gm, pl, en, pr, cam, 2.0); thru.append_array([W.n, 5000.0 - e.hp > 300.0, pl.hp])
-	e = one.call(); Whisper.pick("all"); W = en.whisper; pr.rocket(pl.pos + Vector3(0, 1.5, -0.6), Vector3(0, 0.6, -1).normalized(), Rk, null); shot.call(e); _law_steps(gm, pl, en, pr, cam, 0.12); pl.invuln = 0.0; W.press(); thru.push_back(W.n); _law_steps(gm, pl, en, pr, cam, 3.0); thru.append_array([pl.hp < 800.0 and pl.hp > 0.0, roundi(5000.0 - e.hp)]); pr.hitmark = mark
-	check("...a blow and a blast beside you come through the ball, for they are no projectiles, and your own rocket goes out through it to him; 방식 2 turns whatever flies, whoever sent it (\"모든 투사체들이 다시 자신을 발사한 존재에게\"): a rocket of yours in the air comes back to you and goes off there",
-		thru == [30.0, true, 0, true, 1000.0, 2, true, 11], thru)
+	e = one.call(); Whisper.pick("all"); W = en.whisper; pr.rocket(pl.pos + Vector3(0, 1.5, -0.6), Vector3.FORWARD, Rk, null); shot.call(e); _law_steps(gm, pl, en, pr, cam, 0.12); pl.invuln = 0.0; W.press(); thru.append_array([W.n, pr.list.size()]); _law_steps(gm, pl, en, pr, cam, 3.0); thru.append_array([pl.hp, 5000.0 - e.hp > 311.0]); pr.hitmark = mark
+	check("...a blow and a blast beside you come through the ball, for they are no projectiles, and your own rocket goes out through it to him; 방식 2 turns what is theirs alone (the owner's, C-ㄷ-13: \"아군과 나는 해당 안돼게 해\"): a rocket of yours in the air flies on to him, and he has his own shot besides",
+		thru == [30.0, true, 0, true, 1000.0, 1, 1, 1000.0, true], thru)
 	gm.feed = Callable(); gm.hint = Callable(); Whisper.pick("ball"); Store.settings.wings = true; Store.save.law.won = []; gm.begin(1)
 
 ## so many seconds of a fight round you who stand still, whole: theirs, what flies, the skill
@@ -20957,7 +20957,7 @@ func _law_whisper2(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: C
 		var from2: Vector3 = u.pos + Vector3(0, 1.6, 0); var d2 := pl.pos + Vector3(0, 0.6, 0) - from2; F._can(from2, Vector3(d2.x, d2.y + 7.5, d2.z), "them", u); var cans := func() -> void: F._cans(DT)
 		if way == "all": _law_steps(gm, pl, en, pr, cam, 0.2, cans); fw.press()
 		_law_steps(gm, pl, en, pr, cam, 2.6, cans); row.append_array([fw.total, F.puddles.size(), F.puddles.size() == 1 and (F.puddles[0].pos as Vector3).distance_to(u.pos) < 2.0])
-		# (the escort: a dart of one of your own side's, in the air: 방식 1 lets it by, 방식 2 sends it back to him)
+		# (the escort: a dart of one of your own side's, in the air: it flies on, in 방식 2 too since C-ㄷ-13)
 		Store.settings.toyMode = "escort"; gm.begin(9); pl.chute = false; pl.held = false; pl.pos = Vector3(-20.0, 0.0, 40.0); var a: Enemies.Foe = gm.tm.allies[0]
 		for q in gm.tm.units("them").duplicate(): en.vanish(q)
 		for q in gm.tm.allies.duplicate(): if q != a: gm.tm.allies.erase(q); q.g.queue_free()
@@ -20965,8 +20965,8 @@ func _law_whisper2(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: C
 		pr.by = a; pr.bullet(pr.rocket_centre(a), pl.pos + Vector3(0, 1.1, 0), 62.0, 9.0, 0.0, "us", "blaster"); pr.by = null
 		if way == "all": pr.bullet(pl.pos + Vector3(0, 9, -9), pl.pos + Vector3(0, 30, -9), 5.0, 1.0, 0.0); ew.press()
 		_law_steps(gm, pl, en, pr, cam, 1.6); row.append_array([ew.total - int(way == "all"), roundi(500.0 - a.hp)]); team[way] = row
-	check("...and in stage 5's team battles: the red robot's foam missiles go back into it, its rocket fist too in 방식 2; a can of soda bursts by him who threw it; and 방식 2 has your own side's darts as well, back at the toy that shot them, where the ball only turns theirs",
-		team == {"ball": [0, 300, 0, 1, 1400, 0, 0, 0, 1, 1, true, 0, 0], "all": [0, 300, 0, 1, 0, 1400, 0, 1, 1, 1, true, 1, 9]}, team)
+	check("...and in stage 5's team battles: the red robot's foam missiles go back into it, its rocket fist too in 방식 2; a can of soda bursts by him who threw it; your own side's darts fly on in both, and hurt nobody of yours",
+		team == {"ball": [0, 300, 0, 1, 1400, 0, 0, 0, 1, 1, true, 0, 0], "all": [0, 300, 0, 1, 0, 1400, 0, 1, 1, 1, true, 0, 0]}, team)
 	# ---- a zombie's bite is no projectile, and there is none in stages 2 and 3: the ball does not keep him off, 방식 2 has nothing to do
 	var near: Array = _law_six(gm, pl, en, w, 2, true, 1.4); var Z := en.whisper; Whisper.pick("ball"); Z.press(); var bit := 0; var alive_ := near.size()
 	for i in 150: pl.vel = Vector3.ZERO; pl.pos = Vector3(LAW_AT.x, pl.pos.y, LAW_AT.z); gm.infected = false; _law_turn(pl, en, cam, 1.0 / 30.0, i); bit += int(gm.infected)
@@ -21169,8 +21169,8 @@ func _law_whisper5(gm: Game, pl: Player, en: Enemies, pr: Proj, _w: World, cam: 
 	M.flying.clear(); pr.clear(); M._launch_fist("them", 0, (M.robots.us.pos as Vector3) + Vector3(0, 5, 0), "robot"); M.flying[0].back = true; none.push_back(W.press()); M.flying[0].back = false; none.append_array([W.press(), W.press()])
 	M.flying.push_back({"kind": "missile", "team": "them", "node": pr._mesh(Vector3.ONE * 0.3, "e63946"), "from": pl.pos + Vector3(0, 6, -20), "to": pl.pos, "t": -0.3, "dur": 1.6, "h": 6.0}); none.push_back(W.press()); M.flying[-1].t = 0.1; none.append_array([W.press(), W.n])
 	Store.settings.toyMode = "sweep"; gm.begin(20); pl.chute = false; pl.held = false; pr.clear(); W = en.whisper; var frog: Enemies.Foe = en.list.filter(func(q): return q.alive)[0]; LivingShots.fire("bubble", null, pl.pos + Vector3(0, 1.2, -3), Vector3(0, 1, 0), {"dmg": 0.0}); none.push_back(W.press()); LivingShots.fire("bubble", frog, pl.pos + Vector3(0, 1.2, -4), Vector3(0, 0, 1)); none.append_array([W.press(), W.n, LivingShots.list.size()])
-	check("...and where nothing of theirs flies it does nothing, however often: with your own rocket alone in the air, which stays yours, a fist of the red robot's on its way home, a missile still in its pod, bubbles that are nobody's; what it has turned once, your rocket too, the next press leaves alone; the words are said once and not at each press in a fight",
-		none == [false, 1, 1, true, 2, true, 1, false, 1, false, true, false, false, true, 1, false, true, 1, 1], none)
+	check("...and where nothing of theirs flies it does nothing, however often: with your own rocket alone in the air, which stays yours, a fist of the red robot's on its way home, a missile still in its pod, bubbles that are nobody's; what it has turned once the next press leaves alone; the words are said once and not at each press in a fight",
+		none == [false, 1, 1, true, 1, true, 1, false, 1, false, true, false, false, true, 1, false, true, 1, 1], none)
 	# ---- hundreds, and again: never more than it holds, and nothing of it left when the fight is over
 	gm.begin(1); pl.pos = LAW_AT; for q in en.list.duplicate(): en.vanish(q)
 	W = en.whisper; var most := 0; var t0 := Time.get_ticks_usec()
@@ -21180,6 +21180,84 @@ func _law_whisper5(gm: Game, pl: Player, en: Enemies, pr: Proj, _w: World, cam: 
 	var lots := [most, pr.list.size(), W.used]; gm.begin(1); lots.append_array([en.whisper.turned.size(), en.whisper.ready()])
 	check("...three hundred shots, six times over one after another: never more than 520 on their way, and nothing of it outlasts the fight", lots == [520, 0, 6, 0, true], [lots, (Time.get_ticks_usec() - t0) / 1000])
 	gm.feed = Callable(); gm.hint = Callable(); Whisper.pick("ball"); Store.settings.wings = true; Store.settings.toyMode = "sweep"; Store.save.law.won = []; gm.begin(1)
+
+## 방식 2 turns what is theirs and nothing else ((다음 버전), the owner's, C-ㄷ-13: "아군과 나는 해당 안돼게 해"): what you have fired, and what your side
+## has, flies on as if nothing had been said; and what goes back to one of them harms neither you nor yours, however near him you stand
+func _law_whisper6(gm: Game, pl: Player, en: Enemies, pr: Proj, _w: World, cam: Camera3D) -> void:
+	Store.save = Store.save0(); Store.save.cleared = Array(Store.playable()); Store.fix_save(); Store.settings.god = false; Store.settings.realmMode = "solo"; Store.settings.toyMode = "sweep"; Store.settings.wings = false; Law.swear("orc"); Store.save.law.won = ["demon"]; Whisper.pick("all"); const DT := 1.0 / 60.0
+	var mark := pr.hitmark; pr.hitmark = func(_fell: bool, _head: bool) -> void: pass   # (as Main has it: a rocket of yours hurts nobody without)
+	var still := func(q: Enemies.Foe, at: Vector3) -> void: q.pos = at; q.hp = 5000.0; q.max_hp = 5000.0; q.awake = false; q.lod = 9.0; q.speed = 0.0; q.fire_t = 1e9; q.vel = Vector3.ZERO
+	var one := func(s: int, type: String, d: float) -> Enemies.Foe:   # (one of a stage's own, alone, d metres before you, who does nothing of himself)
+		seed(4100 + s); gm.begin(s); pl.held = false; pl.chute = false; pl.hp = 1000.0; var got_: Enemies.Foe = null
+		for q: Enemies.Foe in en.list.duplicate():
+			if got_ == null and q.type == type and not q.boss: got_ = q
+			else: en.vanish(q)
+		var at := _law_room(pl, d); pl.pos = at[0]; pl.yaw = 0.0; still.call(got_, at[1]); return got_
+	var shot := func(by: Enemies.Foe) -> void: pr.by = by; pr.bullet(pr.rocket_centre(by), pl.pos + Vector3(0.0, 1.1, 0.0), 80.0, 11.0, 0.0); pr.by = null
+	# ---- yours: a grenade and a rocket on their way to him, in stage 1 and as stage 5 has them, with a shot of his in the air: with the skill and without, the same flight to the end of it, the same blast; only his own shot is his and not yours
+	var mine := {}
+	for way: Array in [[1, "thug"], [9, "soldier"]]:
+		for kind: String in ["grenade", "rocket"]:
+			var both := []
+			for say: bool in [false, true]:
+				var e: Enemies.Foe = one.call(way[0], way[1], 14.0); var from := pl.pos + Vector3(0, 1.5, -0.6); var d := (pr.rocket_centre(e) - from).normalized(); var W := en.whisper
+				if kind == "grenade": pr.grenade(from, (d + Vector3(0, 0.07, 0)).normalized(), Weapons.LIST.gl)
+				else: pr.rocket(from, d, Weapons.LIST.rocket, null)
+				var it: Dictionary = pr.list[-1]; shot.call(e); _law_steps(gm, pl, en, pr, cam, 0.1)
+				if say: W.press()
+				var path := []; var harm := [0.0]
+				_law_steps(gm, pl, en, pr, cam, 2.6, func() -> void:
+					if pr.list.any(func(p: Dictionary) -> bool: return is_same(p, it)): path.push_back(it.pos)
+					harm[0] += 1000.0 - pl.hp; pl.hp = 1000.0)
+				both.push_back([path, roundi(harm[0]), roundi(5000.0 - e.hp), W.n, pr.list.size()])
+			mine["%s in %d" % [kind, way[0]]] = [both[0][0].size() > 5 and both[0][0] == both[1][0], both[0][1], both[1][1], both[0][2] > 100, both[1][2] - both[0][2], both[1][3], both[1][4]]
+	check("방식 2 is theirs alone ((다음 버전), the owner's, C-ㄷ-13: \"아군과 나는 해당 안돼게 해\"): a grenade and a rocket of yours in the air as you say it, in stage 1 and in the toy room, fly on to the same end to a hair and burst on him as they would have; the shot of his among them is the one that goes back",
+		mine.size() == 4 and mine.values().all(func(q: Array) -> bool: return q == [true, 11, 0, true, 11, 1, 0]), mine)
+	# ---- your side's, in the team battles: an ally's dart, his grenade and a robot's missile (the escort), your big robot's foam missile and its fist (the rush), a can of soda an ally threw (the freeze): with it and without, the same
+	var ours := {}
+	for mode: String in ["escort", "rush", "freeze"]:
+		var both := []
+		for say: bool in [false, true]:
+			Store.settings.toyMode = mode; seed(77); gm.begin(9); pl.chute = false; pl.held = false; pl.hp = 1000.0; pl.pos = Vector3(-20.0, 0.0, 40.0); var T = gm.tm; var M = T.mode; var a: Enemies.Foe = T.allies[0]; var u: Enemies.Foe = T.units("them")[0]; var W := en.whisper
+			for q in T.units("them").duplicate(): if q != u: en.vanish(q)
+			for q in T.allies.duplicate(): if q != a: T.allies.erase(q); q.g.queue_free()
+			still.call(a, pl.pos + Vector3(2.0, 0, -4.0)); still.call(u, pl.pos + Vector3(0, 0, -16.0)); pr.clear(); var body: Vector3 = pr.rocket_centre(u); var hand: Vector3 = pr.rocket_centre(a); var air := func() -> void: pass
+			if mode != "escort":
+				for q in M.flying: (q.node as Node).queue_free()
+				M.flying.clear()
+			if mode == "escort":
+				pr.by = a; pr.bullet(hand, body, 30.0, 9.0, 0.0, "us", "blaster"); pr.toy_nade(hand, body, Color.GREEN, 40.0, 3.0, null, null, "us"); pr.toy_missile(hand, Vector3.UP, body, 45.0, 2.5, Vector3.ZERO, "us", u); pr.by = null
+			elif mode == "rush":
+				M.phase = "play"; var foe: Vector3 = (M.robots.them.pos as Vector3) + Vector3(0, 5, 0); air = func() -> void: M._shots(DT)
+				M.flying.push_back({"kind": "missile", "team": "us", "node": pr._mesh(Vector3.ONE * 0.3, "3d8bff"), "from": foe + Vector3(0, 3, 25), "to": foe, "t": 0.0, "dur": 1.6, "h": 6.0}); M._launch_fist("us", 0, foe, "robot")
+			else:
+				air = func() -> void: M._cans(DT)
+				M._can(hand, Vector3((body.x - hand.x), 7.5, (body.z - hand.z)), "us", a)
+			shot.call(u); var h0 := [float(M.robots.us.hp), float(M.robots.them.hp)] if mode == "rush" else [0.0, 0.0]; _law_steps(gm, pl, en, pr, cam, 0.12, air)
+			var fly := func() -> Array: return pr.list.filter(func(p: Dictionary) -> bool: return Whisper.side_of(p) == "us").map(func(p: Dictionary) -> Array: return [p.pos, p.vel]) + (M.flying.map(func(q: Dictionary) -> Array: return [str(q.team), (q.node as Node3D).position, q.get("vel"), q.get("back")]) if mode != "escort" else [])
+			var was: Array = fly.call()
+			if say: W.press()
+			var same: bool = fly.call() == was; _law_steps(gm, pl, en, pr, cam, 3.4, air)
+			both.push_back([was.size(), same, roundi(5000.0 - a.hp), roundi(5000.0 - u.hp), roundi(h0[0] - float(M.robots.us.hp)) if mode == "rush" else 0, roundi(h0[1] - float(M.robots.them.hp)) if mode == "rush" else 0, (M.puddles.map(func(q: Dictionary) -> Vector3: return (q.pos as Vector3).snappedf(0.01)) if mode == "freeze" else []), roundi(1000.0 - pl.hp), W.n])
+		var A: Array = both[0]; var B: Array = both[1]
+		ours[mode] = [A[0], A[1] and B[1], A[2], B[2], B[3] - A[3], A[4], B[4], A[5] == B[5], A[6] == B[6], A[7], B[7], B[8], {"escort": A[3] > 0, "rush": A[5] > 0, "freeze": A[6].size() == 1}[mode]]
+	check("...and so does your side's in stage 5's team battles: an ally's dart, his grenade and his missile, your big robot's foam missile and its fist, a can of soda: all of it stays in the air and does what it would have done, to them, and nobody of yours is hurt",
+		ours == {"escort": [3, true, 0, 0, 11, 0, 0, true, true, 11, 0, 1, true], "rush": [2, true, 0, 0, 11, 0, 0, true, true, 11, 0, 1, true], "freeze": [1, true, 0, 0, 11, 0, 0, true, true, 11, 0, 1, true]}, ours)
+	# ---- what goes back bursts on him: you two metres from him, an ally as near, have none of it, whoever else of theirs is by him does; the same blast in their hands would have hurt you both
+	var near := []; var e: Enemies.Foe = one.call(1, "thug", 2.2); var mate: Enemies.Foe = en.spawn("thug", e.pos.x + 1.6, e.pos.z - 1.0); still.call(mate, e.pos + Vector3(1.6, 0, -1.0)); var V := en.whisper
+	pr.by = e; pr.egrenade(pr.rocket_centre(e) + Vector3(0, 1.0, 0), pl.pos + Vector3(0, 0, 9.0), "gl"); pr.by = null; _law_steps(gm, pl, en, pr, cam, 0.15); V.press(); _law_steps(gm, pl, en, pr, cam, 2.0)
+	near.append_array([V.n, 1000.0 - pl.hp, 5000.0 - e.hp >= 120.0, mate.hp < 5000.0]); pl.invuln = 0.0; pr.blast(pr.rocket_centre(e), 5.5, 120.0, false); near.push_back(pl.hp < 1000.0); pl.hp = 1000.0
+	Store.settings.toyMode = "escort"; seed(78); gm.begin(9); pl.chute = false; pl.held = false; pl.hp = 1000.0; pl.pos = Vector3(-20.0, 0.0, 40.0); var pal: Enemies.Foe = gm.tm.allies[0]; var foe_: Enemies.Foe = gm.tm.units("them")[0]
+	for q in gm.tm.units("them").duplicate(): if q != foe_: en.vanish(q)
+	for q in gm.tm.allies.duplicate(): if q != pal: gm.tm.allies.erase(q); q.g.queue_free()
+	still.call(foe_, pl.pos + Vector3(0, 0, -2.4)); still.call(pal, pl.pos + Vector3(1.5, 0, -1.6)); pr.clear(); V = en.whisper; pr.by = foe_; pr.toy_missile(pr.rocket_centre(foe_) + Vector3(0, 1.0, 0), Vector3.UP, pl.pos + Vector3(0, 0, 12.0), 45.0, 3.5, Vector3.ZERO, "them", null); pr.by = null
+	_law_steps(gm, pl, en, pr, cam, 0.2); V.press(); _law_steps(gm, pl, en, pr, cam, 2.0); near.append_array([V.n, 1000.0 - pl.hp, 5000.0 - pal.hp, 5000.0 - foe_.hp >= 45.0]); pl.invuln = 0.0; pr.toy_blast(pr.rocket_centre(foe_), 3.5, 45.0, [1.0, 0.55, 0.2], "them"); near.append_array([pl.hp < 1000.0, pal.hp < 5000.0])
+	check("...and what goes back harms none of you, however near him you stand: a grenade bursts on him who fired it two metres before you, and one of his by him is hurt and you are not; a toy's missile likewise, with an ally beside him as well; the same two blasts in their hands would have hurt you, and the ally",
+		near == [1, 0.0, true, true, true, 1, 0.0, 0.0, true, true, true], near)
+	# ---- what the three ways look like is made ready behind the briefing (Rehearsal, 1.105.0), hidden as it is then
+	var R := Rehearsal.new(); gm.fx.get_parent().add_child(R); gm.rehearsal = R; Store.settings.toyMode = "sweep"; gm.begin(1); R._gather(); var art := en.whisper.art; var made := [art.ball, art.wave, art.trails, art.dials].map(func(n: GeometryInstance3D) -> Array: return [n.visible, R.left.any(func(q: Array) -> bool: return q.size() > 1 and q[1] == n.material_override)]); gm.rehearsal = null; R.queue_free()
+	check("...and the ball, the wave, the streaks and the dials are all made ready behind the briefing, so that the game does not stop as the first shot is turned", made == [[false, true], [false, true], [false, true], [false, true]], made)
+	pr.hitmark = mark; Whisper.pick("ball"); Store.settings.wings = true; Store.settings.toyMode = "sweep"; Store.save.law.won = []; gm.begin(1)
 
 ## an open straight of so many metres in the stage there is, with room over it: [where you stand, where he does (to -z of you)]
 func _law_room(pl: Player, d: float, about := Vector3.INF) -> Array:
@@ -21213,7 +21291,7 @@ func _law_screens(gm: Game) -> void:
 	check("what the oath's screen says the elf leaves is what the owner set ((다음 버전), C-ㄷ-6: a skill to use, 20 seconds unseen, 30 % faster, half slipped, no sound of your feet or your guns, your body still to be hit, three minutes from its end; and the scope: on one gun, never changed, the mouse's wheel), what the dwarf does (1.102.0, C-ㄷ-4: his ultimate, three people tall, the hammer, the shield of 200 after five seconds, no ailment) and what the orc does (C-ㄷ-6: the roar for all of your side, 30 seconds of no stagger, no throw and no recoil, half as fast again, 50 health a second, once a stage; health out of the foes within 10 m, all of it close by, a tenth at 10 m, no more than they had), and the demon (C-ㄷ-8 and C-ㄷ-10: a jump of 5 m and 10 with a second, the wings opening by themselves on the way down, to be switched off; 關係逆轉 in its three ways, one of them chosen in the settings: five seconds and forty, at once and with no wait (C-ㄷ-12), all of theirs stopped for five and thirty)",
 		["액티브 스킬", "바람걸음", "Q 키로 20초 동안 투명해져", "이동 속도 +30%", "회피율 50%", "발소리와 총소리 없음", "몸은 그대로라", "맞을 수 있습니다", "끝나고 3분 뒤에", "천리안 조준경", "마우스 휠로 확대", "총 하나에만", "바꾸거나 뗄 수 없습니다"].all(func(t): return elf_says.contains(t))
 		and ["액티브 스킬", "전쟁의 포효", "B 키로 크게 포효해", "모든 아군", "30초 동안 슈퍼아머", "경직과 밀림, 총기 반동 없음", "공격 속도 +50%", "초당 체력 50 회복", "스테이지마다 한 번만", "패시브", "피의 갈증", "반경 10 m", "100%", "10 m에서는 10%", "실제로 잃은 체력까지만"].all(func(t): return orc_says.contains(t)) and not orc_says.contains("조준경")
-		and ["액티브 스킬", "악마의 속삭임: 關係逆轉", "Q 키로 씁니다", "방식 1: 5초 동안 구체가 온몸을 감싸고", "방식 2: 쓰는 순간 전 맵에 떠 있는 투사체가 모두 쏜 이에게", "방식 3(시간정지): 5초 동안 적의 투사체가 모두 멈추고, 그동안 쏜 것도 1 m를 못 감", "방식은 설정에서", "쿨타임은 방식 1이 40초, 방식 3이 30초, 방식 2는 없음", "패시브", "악마의 날개",
+		and ["액티브 스킬", "악마의 속삭임: 關係逆轉", "Q 키로 씁니다", "방식 1: 5초 동안 구체가 온몸을 감싸고", "방식 2: 쓰는 순간 전 맵에 떠 있는 적의 투사체가 모두 쏜 적에게", "방식 3(시간정지): 5초 동안 적의 투사체가 모두 멈추고, 그동안 쏜 것도 1 m를 못 감", "방식은 설정에서", "쿨타임은 방식 1이 40초, 방식 3이 30초, 방식 2는 없음", "패시브", "악마의 날개",
 			"점프하면 %d m까지 뛰어오르고, 공중에서 한 번 더 뛰면 %d m까지" % [roundi(float(Player.WING.leap)), floori(float(Player.WING.leap) + float(Player.WING.again))], "날개가 저절로 펴져 천천히 내려옵니다", "B 키로 끄고 켤 수 있습니다"].all(func(t): return demon_says.contains(t))
 		and ["액티브 스킬", "거대 룬 포탑", "사람 키 3배", "X 키로", "망치", "포탑의 체력이 회복", "룬 갑주", "5초 동안 맞지 않으면 방어막 200", "기절, 화상, 출혈"].all(func(t): return dwarf_says.contains(t)) and not dwarf_says.contains("조준경"), [elf_says, dwarf_says, orc_says, demon_says])
 	# ---- on the way: the briefing's people shut but for the one sworn to; the main menu's line; nobody else to be had any more
@@ -21299,7 +21377,7 @@ func _law_screens(gm: Game) -> void:
 		and tells.size() == 6 and str(tells[0]).begins_with("방식 2: ") and str(tells[0]).contains("쿨타임 없음") and str(tells[1]).begins_with("방식 3: 5초 동안 적의 투사체가 모두 그 자리에 멈추고, 그동안 쏜 것도 1 m를 못 가고 멈춥니다") and str(tells[1]).contains("쿨타임 30초") and str(tells[1]).ends_with("J 키로도 바꿈") and tells[2] == "stop" and tells[3] == ["방식 1 · 구체", "방식 2 · 전체", "방식 3 · 시간정지 *"] and str(tells[4]).contains("악마의 속삭임: 關係逆轉 · Q 키로 5초 동안 적의 투사체 멈추기 · 방식 3 · 시간정지") and tells[5] == "all"
 		and keys7.contains("악마의 속삭임 Q") and keys7.contains("방식 바꾸기 J") and keys7.contains("악마의 날개 점프 5 m · 공중에서 한 번 더 10 m · C 누르고 있기 빨리 내려가기 · B 끄고 켜기") and not keys7.contains("바람걸음") and keys8.contains("악마의 속삭임 · 속삭임 버튼") and keys8.contains("악마의 날개 · 점프 5 m · 공중에서 한 번 더 10 m · 내려가기 버튼 빨리 내려가기 · 날개 버튼 끄고 켜기") and not keys8.contains("J 키")
 		and hand7.contains("속삭임 버튼으로 씁니다") and hand7.contains("내려가기 버튼을 누르고 있으면 빨리 내려갑니다") and hand7.contains("날개 버튼으로 끄고") and not hand7.contains("키로") and not hand7.contains("C 키") and pad7.contains("십자 아래로 씁니다") and pad7.contains("B 버튼을 누르고 있으면 빨리 내려갑니다") and pad7.contains("십자 오른쪽(스테이지 5는 위)으로 끄고") and not pad7.contains("키로")
-		and cards.keys() == ["악마의 속삭임: 關係逆轉", "악마의 날개"] and ["%d초" % int(Whisper.K().t), "반경 %d m" % int(Whisper.K().r), "%d초" % int(Whisper.K().cd), "전 맵의 투사체를 모두", "J 키로도", "내가 쏜 로켓과 아군이 쏜 것도", "투사체를 쏘지 않습니다", "방식 3 시간정지 · %d초 · 전 맵의 적 투사체가 멈춤 · 그동안 쏜 것도 1 m를 못 감" % int(Whisper.K().stop_t), "쿨타임 방식 1 %d초 · 방식 2 없음 · 방식 3 %d초" % [int(Whisper.K().cd), int(Whisper.K().stop_cd)], "멈춘 투사체는 닿아도 다치지 않고"].all(func(t): return str(cards.get("악마의 속삭임: 關係逆轉", "")).contains(t))
+		and cards.keys() == ["악마의 속삭임: 關係逆轉", "악마의 날개"] and ["%d초" % int(Whisper.K().t), "반경 %d m" % int(Whisper.K().r), "%d초" % int(Whisper.K().cd), "전 맵의 적 투사체를 모두 쏜 적에게", "J 키로도", "내가 쏜 것과 아군이 쏜 것은 그대로", "투사체를 쏘지 않습니다", "방식 3 시간정지 · %d초 · 전 맵의 적 투사체가 멈춤 · 그동안 쏜 것도 1 m를 못 감" % int(Whisper.K().stop_t), "쿨타임 방식 1 %d초 · 방식 2 없음 · 방식 3 %d초" % [int(Whisper.K().cd), int(Whisper.K().stop_cd)], "멈춘 투사체는 닿아도 다치지 않고"].all(func(t): return str(cards.get("악마의 속삭임: 關係逆轉", "")).contains(t))
 		and ["점프 %d m" % int(Player.WING.leap), "이단 점프 공중에서 한 번 더 · %d m까지" % int(float(Player.WING.leap) + float(Player.WING.again)), "%d m보다 높은 데서 떨어지면 저절로 · 초속 2.5 m" % int(Player.WING.open), "C 키를 누르고 있는 동안", "낙하산 대신", "이단 점프까지 쓴 뒤에"].all(func(t): return str(cards.get("악마의 날개", "")).contains(t)),
 		[whispered, whispered_says, sw, rows7, tells, keys7, keys8, hand7, pad7, cards])
 	# ---- the scope set on its gun, in 총기 커스텀

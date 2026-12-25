@@ -419,11 +419,10 @@ func _drop(p: Dictionary) -> void:
 	if p.has("ring"): (p.ring as Node3D).queue_free()   # (a grenade's ring goes with it)
 	if p.has("trail"): p.trail.live = false   # (its rainbow left to fade where it went: _rainbows)
 
-## one of them taken out of the air as it flies, its mesh handed over: what else hung on it goes (Whisper)
+## one of theirs taken out of the air as it flies, its mesh handed over: the ring of its blast goes (Whisper)
 func take(p: Dictionary) -> MeshInstance3D:
 	list.erase(p)
 	if p.has("ring"): (p.ring as Node3D).queue_free(); p.erase("ring")
-	if p.has("trail"): p.trail.live = false
 	return p.m
 
 func clear() -> void:

@@ -9,12 +9,14 @@ extends Node3D
 ## - "ball": for 5 s a ball of 2 m stands round you, whichever way you turn, and whatever flies at you goes back from it to whoever
 ##   shot it (sweep). What bursts is caught before its blast can reach you. A blow, a fire, a blast that went off elsewhere and
 ##   whatever else does not fly come through; your own shots go out through it as ever;
-## - "all": the moment you say it everything that flies, anywhere on the map, stands still, and as the wave from you passes it goes
-##   back to whoever sent it: theirs to them, your side's to your side, your own rocket to you (the owner's words: 모든, 전 맵). As often
-##   as you like since C-ㄷ-12 ("방식2 적에게 되돌리는걸 쿨타임을 아에 없애"): it waits for nothing, not for the other two's time either;
+## - "all": the moment you say it everything of theirs that flies, anywhere on the map, stands still, and as the wave from you passes
+##   it goes back to whoever sent it. What you have fired and what your side has flies on as if nothing had been said (C-ㄷ-13: "아군과 나는
+##   해당 안돼게 해"; at first a rocket of yours came back to you, and an ally's dart to him). As often as you like since C-ㄷ-12 ("방식2 적에게
+##   되돌리는걸 쿨타임을 아에 없애"): it waits for nothing, not for the other two's time either;
 ## - "stop", 時間停止: for 5 s everything of theirs that flies, anywhere on the map, hangs where it is, and what they fire meanwhile comes
 ##   to rest within a metre of the muzzle (still). What hangs harms no one, burns no fuse, finds nobody; then it all goes on as it was
 ##   going. They themselves do not stop, nor does anything of yours or your side's.
+## None of the three touches what is yours or your side's: _gather and theirs take only theirs.
 ## What goes back (turned) is out of the lists it flew in and is Whisper's: it finds its shooter wherever he has gone, through walls
 ## too, no slower than OUT, and does him what it would have done you (yours, as a shot of yours: Enemies.yours), a thing that
 ## bursts to those by him as well. If he has fallen meanwhile it goes to where he stood, and is gone.
@@ -66,7 +68,7 @@ static func way_line(w := "") -> String: var q: Array = WAYS[w if w != "" else w
 ## a way in words (the settings, the pause menu)
 static func note(w := "") -> String:
 	match w if w != "" else way():
-		"all": return "방식 2: 쓰는 순간 전 맵에 떠 있는 투사체가 모두 쏜 이에게 돌아가 피해를 줍니다 (내가 쏜 것과 아군이 쏜 것도) · 쿨타임 없음"
+		"all": return "방식 2: 쓰는 순간 전 맵에 떠 있는 적의 투사체가 모두 쏜 적에게 돌아가 피해를 줍니다 (내가 쏜 것과 아군이 쏜 것은 그대로 날아감) · 쿨타임 없음"
 		"stop": return "방식 3: %d초 동안 적의 투사체가 모두 그 자리에 멈추고, 그동안 쏜 것도 1 m를 못 가고 멈춥니다. 끝나면 다시 날아갑니다 · 쿨타임 %d초" % [roundi(float(K().stop_t)), roundi(float(K().stop_cd))]
 	return "방식 1: %d초 동안 구체가 온몸을 감싸고, 날아오는 투사체를 쏜 적에게 돌려보냅니다 · 쿨타임 %d초" % [roundi(float(K().t)), roundi(float(K().cd))]
 func other() -> bool:
@@ -91,7 +93,7 @@ func press() -> bool:
 	if on: game.say_hint("%s · %d초 남음" % [called(), ceili(left)], 1.0); return false
 	if not ready(): game.say_hint("악마의 속삭임 · %s 뒤에 다시 쓸 수 있습니다" % WindWalk.clock(cd), 1.0); Snd.play("empty", 0.5); return false
 	if way() == "all" and not _flies():   # (nothing to say it to; pressed on and on in a fight it only clicks: the words would stand there all the while)
-		if _ago > 1.5: game.say_hint("지금 날아다니는 투사체가 없습니다", 1.2)
+		if _ago > 1.5: game.say_hint("지금 날아다니는 적의 투사체가 없습니다", 1.2)
 		Snd.play("empty", 0.5 if _ago > 1.5 else 0.25); return false
 	n = 0; used += 1; what = way()
 	if what == "all": _say_all(); return true
@@ -100,7 +102,7 @@ func press() -> bool:
 	else: on = true; left = float(K().t); _up = 0.0; Snd.play("wh_ball", 1.0); game.say_feed("악마의 속삭임: 關係逆轉 · %d초 동안 돌려보냅니다" % roundi(left))
 	return true
 
-## 방식 2, as often as it is pressed: all that flies as it is said, and not what is on its way back already. The four letters, the wave's whole
+## 방식 2, as often as it is pressed: all of theirs that flies as it is said, and not what is on its way back already. The four letters, the wave's whole
 ## light, the shake and the long sound are the first one's; pressed again within AGAIN they would only be in your way, and the light would
 ## flash at you: a faint wave and a short sound, and the news tell of those together (update)
 func _say_all() -> void:
@@ -243,27 +245,25 @@ func hang(e: Enemies.Foe, from: Vector3, d: Vector3) -> void:
 	if Phys.raycast_static(from, d, far + 0.1): far = maxf(0.0, Phys.rh_t - 0.1)
 	hung.push_back([e, from, d, from + d * far])
 
-## each thing that flies (all: anywhere, whoever's; else what comes at the ball, theirs only) taken out of where it flew and sent back.
-## How many
+## each thing of theirs that flies (all: anywhere; else what comes at the ball) taken out of where it flew and sent back. How many
 func _gather(all: bool, dt: float) -> int:
 	var c := _mid(); var was := total; var rb := en.robots
 	var L: Array = en.proj.list
 	for i in range(L.size() - 1, -1, -1):
-		var p: Dictionary = L[i]; var side := side_of(p); var r := 0.0
-		if side == "" or not (all or side == "them"): continue
+		var p: Dictionary = L[i]; var r := 0.0
+		if side_of(p) != "them": continue
 		if p.kind != "bullet": r = float(p.radius) if p.has("radius") else 5.5
 		if not all and (p.has("past") or not _comes(p.pos, p.vel, r, c, dt)): continue
-		var q := {"p": p.pos, "v": p.vel, "n": en.proj.take(p), "by": p.get("by"), "src": p.src, "side": side, "r": r, "dmg": float(p.get("dmg", 120.0 if p.get("mode", "") == "gl" else 100.0)), "boom": "", "nose": 1.0}
+		var q := {"p": p.pos, "v": p.vel, "n": en.proj.take(p), "by": p.get("by"), "src": p.src, "r": r, "dmg": float(p.get("dmg", 120.0 if p.get("mode", "") == "gl" else 100.0)), "boom": "", "nose": 1.0}
 		if p.kind == "pod": q.nose = -1.0; q.boom = "toy"
 		elif p.kind == "egren": q.nose = 0.0; q.boom = "toy" if p.mode == "toy" else "big"
-		elif side == "you": q.own = p; q.nose = 1.0 if p.kind == "rocket" else 0.0
 		_send(q, all, c)
 	if rb.bees != null:
 		var B := rb.bees.arrows
 		for i in range(B.size() - 1, -1, -1):
 			var a: Dictionary = B[i]
 			if bool(a.stuck) or not (all or (not a.has("past") and _comes(a.p, a.v, 0.0, c, dt))): continue
-			B.remove_at(i); _send({"p": a.p, "v": a.v, "n": _mesh(BeeArt.arrow_mesh(), BeeArt.art()), "back": 0.55, "by": a.get("by"), "src": a.get("src", a.p), "side": "them", "dmg": float(a.dmg), "nose": 1.0}, all, c)
+			B.remove_at(i); _send({"p": a.p, "v": a.v, "n": _mesh(BeeArt.arrow_mesh(), BeeArt.art()), "back": 0.55, "by": a.get("by"), "src": a.get("src", a.p), "dmg": float(a.dmg), "nose": 1.0}, all, c)
 	if rb.mite != null:
 		var M := rb.mite; var boss: Enemies.Foe = null
 		for e in en.list:
@@ -271,11 +271,11 @@ func _gather(all: bool, dt: float) -> int:
 		for i in range(M.spikes.size() - 1, -1, -1):
 			var s: Dictionary = M.spikes[i]
 			if not (all or _comes(s.p, s.v, float(Mite.SPIKE.blast), c, dt)): continue
-			M.spikes.remove_at(i); _send({"p": s.p, "v": s.v, "n": _mesh(MiteArt.spike_mesh(), MiteArt.robot_mat()), "back": 1.6, "up": true, "by": boss, "src": s.p, "side": "them", "dmg": float(Mite.SPIKE.dmg), "r": float(Mite.SPIKE.blast), "boom": "small", "nose": 1.0, "w": 0.34}, all, c)
+			M.spikes.remove_at(i); _send({"p": s.p, "v": s.v, "n": _mesh(MiteArt.spike_mesh(), MiteArt.robot_mat()), "back": 1.6, "up": true, "by": boss, "src": s.p, "dmg": float(Mite.SPIKE.dmg), "r": float(Mite.SPIKE.blast), "boom": "small", "nose": 1.0, "w": 0.34}, all, c)
 		for i in range(M.stars.size() - 1, -1, -1):
 			var t: Dictionary = M.stars[i]
 			if not (all or (not t.has("past") and _comes(t.p, t.v, 0.0, c, dt))): continue
-			M.stars.remove_at(i); _send({"p": t.p, "v": t.v, "n": null, "by": boss, "src": t.p, "side": "them", "dmg": float(Mite.STAR.dmg), "w": 0.4}, all, c)
+			M.stars.remove_at(i); _send({"p": t.p, "v": t.v, "n": null, "by": boss, "src": t.p, "dmg": float(Mite.STAR.dmg), "w": 0.4}, all, c)
 	var C := en.colossus
 	if C != null:
 		for i in range(C.fly.size() - 1, -1, -1):
@@ -283,7 +283,7 @@ func _gather(all: bool, dt: float) -> int:
 			if bool(f.hit) or not is_instance_valid(f.node): continue
 			var at: Vector3 = (f.node as Node3D).global_position; var R := float(Colossus.CAR[2])
 			if not (all or _comes(at, f.v, R, c, dt)): continue
-			C.fly.remove_at(i); en.animals.unwarn(); _send({"p": at, "v": f.v, "n": f.node, "by": C.e, "src": at, "side": "them", "dmg": float(Colossus.CAR[0]), "r": 0.0, "nose": 0.0, "spin": f.w, "car": f, "w": 1.1}, all, c)
+			C.fly.remove_at(i); en.animals.unwarn(); _send({"p": at, "v": f.v, "n": f.node, "by": C.e, "src": at, "dmg": float(Colossus.CAR[0]), "r": 0.0, "nose": 0.0, "spin": f.w, "car": f, "w": 1.1}, all, c)
 		for d: Colossus.Dead in C.herd:
 			if d.st == Colossus.FLY and not d.hit and not d.back and (all or _comes(d.e.pos + Vector3(0, 0.9, 0), d.v, 0.0, c, dt)): d.back = true; d.hit = true; d.t = 0.0; _count(d.e.pos + Vector3(0, 0.9, 0), c, all)   # (one of the dead he threw: he flies back as he is, Colossus._air)
 	for S: Array in [KitchenShots.list, LivingShots.list]:
@@ -294,18 +294,19 @@ func _gather(all: bool, dt: float) -> int:
 			if not all and (s.has("past") or (s.get("hit") is bool and bool(s.hit)) or bool(s.get("back", false)) or not _comes(s.p, s.v, 0.0, c, dt)): continue
 			S.remove_at(i)
 			if s.has("str"): LivingShots._give("string", s.str)   # (a cork's string snaps)
-			_send({"p": s.p, "v": s.v, "n": s.n, "give": [kit, str(s.key)], "by": s.from, "src": s.p, "side": "them", "dmg": (float(s.dmg) + (float(KkCooker.RICE.near) if str(s.k) == "rice" else 0.0)) * float(s.get("mul", (s.from as Enemies.Foe).dmg_mul)), "nose": 0.0 if str(s.k) in ["ball", "bubble", "flower", "rice"] else 1.0, "spin": Vector3(5, 9, 0) if str(s.k) in ["ball", "flower", "rice"] else Vector3.ZERO, "fire": str(s.k) == "fireball"}, all, c)
+			_send({"p": s.p, "v": s.v, "n": s.n, "give": [kit, str(s.key)], "by": s.from, "src": s.p, "dmg": (float(s.dmg) + (float(KkCooker.RICE.near) if str(s.k) == "rice" else 0.0)) * float(s.get("mul", (s.from as Enemies.Foe).dmg_mul)), "nose": 0.0 if str(s.k) in ["ball", "bubble", "flower", "rice"] else 1.0, "spin": Vector3(5, 9, 0) if str(s.k) in ["ball", "flower", "rice"] else Vector3.ZERO, "fire": str(s.k) == "fireball"}, all, c)
 	if game.tm != null and game.tm.key in ["rush", "freeze"]:
 		var F: Array = game.tm.mode.flying; var rush: bool = game.tm.key == "rush"
 		for i in range(F.size() - 1, -1, -1):
 			var m: Dictionary = F[i]; var at: Vector3 = (m.node as Node3D).position
+			if str(m.team) != "them": continue
 			if rush and str(m.kind) == "fist":
 				if all and not bool(m.back) and str(m.what) == "robot": m.back = true; m.t = 0.0; m.to = at; m.home = true; _count(at, c, all)   # (a rocket fist comes home as it always does, but as a blow: ModeRush._shots)
 				continue
 			if rush and float(m.t) < 0.0: continue
 			var v: Vector3 = m.vel if not rush else ((m.to as Vector3) - (m.from as Vector3)) / float(m.dur) + Vector3(0.0, cos(clampf(float(m.t) / float(m.dur), 0.0, 1.0) * PI) * PI * float(m.h) / float(m.dur), 0.0); var r: float = float(ModeRush.MISSILE.r) if rush else ModeFreeze.PUDDLE_R
-			if not (all or (str(m.team) == "them" and _comes(at, v, r, c, dt))): continue
-			F.remove_at(i); _send({"p": at, "v": v, "n": m.node, "by": m.get("by"), "robot": str(m.team) if rush else "", "src": at, "side": str(m.team), "dmg": 0.0, "r": 0.0, "nose": 0.0, "spin": Vector3(12, 0, 0), "mode": m, "w": 0.5 if rush else 0.2}, all, c)
+			if not (all or _comes(at, v, r, c, dt)): continue
+			F.remove_at(i); _send({"p": at, "v": v, "n": m.node, "by": m.get("by"), "robot": rush, "src": at, "dmg": 0.0, "r": 0.0, "nose": 0.0, "spin": Vector3(12, 0, 0), "mode": true, "w": 0.5 if rush else 0.2}, all, c)
 	return total - was
 
 func _mesh(mesh: Mesh, mat: Material) -> MeshInstance3D:
@@ -321,17 +322,15 @@ func _count(at: Vector3, c: Vector3, all: bool) -> void:
 		for i in 3: fx.glow(c + out * float(K().r), (out + Vector3(randf_range(-0.8, 0.8), randf_range(-0.8, 0.8), randf_range(-0.8, 0.8))) * 3.2, 0.32, 0.16, 0.02, Color(0.8, 0.5, 1.0, 0.8), 0.0, 2.0)
 
 ## one of them sent back: q as it was taken: p, v, n (what is seen of it, or null), by (whose: a Foe, or null), src (where it came
-## from), side, dmg, r (its blast's reach) and boom (what that looks like), nose (which way its mesh looks along its flight: 0 it does
-## not); own (a rocket or a grenade of yours, as Proj had it), car, mode (what the giant or a team mode does with it as it lands)
+## from), dmg, r (its blast's reach) and boom (what that looks like), nose (which way its mesh looks along its flight: 0 it does
+## not); robot (the rush's big one fired it); car (as the giant had it, who sees to it as it lands), mode (a team mode sees to it: _mode)
 func _send(q: Dictionary, all: bool, c: Vector3) -> void:
 	if turned.size() >= MAX: _drop(q); return
 	var v: Vector3 = q.v; var speed := v.length(); var way_ := v / speed if speed > 0.01 else Vector3.UP
-	q.merge({"r": 0.0, "boom": "", "nose": 0.0, "w": 0.13 if float(q.get("r", 0.0)) <= 0.0 else 0.24, "spin": Vector3.ZERO, "back": 0.0})
+	q.merge({"r": 0.0, "boom": "", "nose": 0.0, "w": 0.13 if float(q.get("r", 0.0)) <= 0.0 else 0.24, "spin": Vector3.ZERO, "back": 0.0, "robot": false})
 	q.sp = maxf(speed * FASTER, OUT); q.t = 0.0; q.tail = q.p; q.at = q.src; q.wait = 0.0; q.hang = q.p
-	if str(q.side) == "you": q.to = you
-	else:
-		var by = q.by if q.by is Enemies.Foe else (null if str(q.get("robot", "")) != "" else _whose(q.src, str(q.side))); q.to = by
-		if by != null and _stands(by): q.at = _heart(by, q.p)
+	var by: Enemies.Foe = q.by if q.by is Enemies.Foe else (null if q.robot else _whose(q.src)); q.to = by
+	if by != null and _stands(by): q.at = _heart(by, q.p)
 	if all: q.wait = HALT + (q.p as Vector3).distance_to(c) / WAVE_V; q.v = -way_
 	else:   # (off the ball, as light off a mirror, and then round to him)
 		var out := ((q.p as Vector3) - c).normalized() if (q.p as Vector3).distance_to(c) > 0.05 else -way_
@@ -339,21 +338,19 @@ func _send(q: Dictionary, all: bool, c: Vector3) -> void:
 		q.v = way_.bounce(out)
 	turned.push_back(q); _count(q.p, c, all)
 
-## whoever of that side stands nearest to where it came from (a shot that does not say whose it was)
-func _whose(src: Vector3, side: String):
-	var best = null; var bd := 6.0
-	for e in (game.tm.allies if side == "us" and game.tm != null else en.list):
+## whoever of them stands nearest to where it came from (a shot that does not say whose it was)
+func _whose(src: Vector3) -> Enemies.Foe:
+	var best: Enemies.Foe = null; var bd := 6.0
+	for e in en.list:
 		if not e.alive or e.ridden: continue
 		var d: float = (en.proj.rocket_centre(e) as Vector3).distance_to(src) - e.R
 		if d < bd: bd = d; best = e
 	return best
 
-func _stands(to) -> bool: return to is Player and to.hp > 0.0 or to is Enemies.Foe and to.alive and not bool(to.k.get("gone", false))
+func _stands(to: Enemies.Foe) -> bool: return to.alive and not bool(to.k.get("gone", false))
 ## where it makes for: his middle (2-2's giant: the nearest of his flesh)
-func _heart(to, p: Vector3) -> Vector3:
-	if to is Player: return _mid()
-	return to.big.near(p)[1] if to.big != null else en.proj.rocket_centre(to)
-func _girth(to) -> float: return 0.25 if to is Player else (0.1 if to.big != null else maxf(0.12, to.R * 0.7))
+func _heart(to: Enemies.Foe, p: Vector3) -> Vector3: return to.big.near(p)[1] if to.big != null else en.proj.rocket_centre(to)
+func _girth(to: Enemies.Foe) -> float: return 0.1 if to.big != null else maxf(0.12, to.R * 0.7)
 
 # ---------------- on their way back ----------------
 func _fly(dt: float) -> void:
@@ -366,7 +363,7 @@ func _fly(dt: float) -> void:
 			q.wait = float(q.wait) - dt; q.p = (q.hang as Vector3) + Vector3(sin(since * 90.0 + i), cos(since * 77.0 + i * 2.0), sin(since * 83.0 + i * 3.0)) * 0.03; q.tail = (q.hang as Vector3) + (q.v as Vector3) * 1.7; _pose(q, dt, -(q.v as Vector3)); continue
 		q.t = float(q.t) + dt; var to = q.to; var live: bool = to != null and _stands(to)
 		if live: q.at = _heart(to, q.p)
-		elif str(q.get("robot", "")) != "" and game.tm != null and game.tm.key == "rush": q.at = (game.tm.mode.robots[q.robot].pos as Vector3) + Vector3(0.0, 6.0, 0.0)   # (the rush's big robot: his breast)
+		elif q.robot and game.tm != null and game.tm.key == "rush": q.at = (game.tm.mode.robots.them.pos as Vector3) + Vector3(0.0, 6.0, 0.0)   # (the rush's big robot: his breast)
 		var d: Vector3 = (q.at as Vector3) - (q.p as Vector3); var l := d.length(); var sp := float(q.sp)
 		if l <= sp * dt + (_girth(to) if live else 0.1) or float(q.t) > LONGEST:
 			if l > 0.01: q.v = d / l
@@ -388,8 +385,7 @@ func _pose(q: Dictionary, dt: float, d: Vector3) -> void:
 ## there: e whom it finds (null: he is gone, it goes out where he stood)
 func _lands(q: Dictionary, e, hits: Dictionary) -> void:
 	var p: Vector3 = q.p; var d: Vector3 = q.v
-	if q.has("own"): _home(q); return
-	if q.has("mode"): _mode(q, e); return
+	if q.has("mode"): _mode(q); return
 	if q.has("car"):   # (the car, or the piece of road, into the giant himself; it falls down by him)
 		var f: Dictionary = q.car
 		if e != null: _pay(e, float(q.dmg), p, d, true)
@@ -402,7 +398,6 @@ func _lands(q: Dictionary, e, hits: Dictionary) -> void:
 	if e == null:
 		if fx != null: fx.glow(p, Vector3.ZERO, 0.2, 0.3, 0.05, Color(0.8, 0.5, 1.0, 0.6))
 		return
-	if str(q.side) == "us": _hurt_ours(e, float(q.dmg), p, d); return
 	if fx != null and hits.size() < 24: fx.glow(p, Vector3.ZERO, 0.16, 0.7, 0.15, Color(0.82, 0.55, 1.0, 0.8))
 	if bool(q.get("fire", false)) and fx != null: fx.sparks(p, 6, [1.0, 0.6, 0.2], 3.5)
 	if hits.has(e): hits[e][0] = float(hits[e][0]) + float(q.dmg)
@@ -416,18 +411,13 @@ func _pay(e: Enemies.Foe, dmg: float, at: Vector3, d: Vector3, blast := false) -
 	dealt += had - (0.0 if not e.alive else maxf(0.0, e.hp))
 	if down: fell += 1
 	if en.proj.hitmark.is_valid(): en.proj.hitmark.call(down, false)
-func _hurt_ours(u: Enemies.Foe, dmg: float, at: Vector3, d: Vector3) -> void:
-	if game.tm != null: game.tm.hurt_ally(u, dmg, at - d * 2.0, at)
 
 ## one that bursts: at him, and whoever of his side is by him
 func _burst(q: Dictionary, e) -> void:
-	var p: Vector3 = q.p; var r := float(q.r); var big: bool = q.boom == "big"; var ours: bool = str(q.side) == "us"
+	var p: Vector3 = q.p; var r := float(q.r); var big: bool = q.boom == "big"
 	if fx != null: fx.explode(p, big, VIOLET); fx.sparks(p, 10, [0.85, 0.6, 1.0], 4.0)
 	Snd.play("boom" if big else ("toy_boom" if q.boom == "toy" else "boom_small"), 1.0, p); en.noise(p, 40.0); Music.blast(p)
 	you.shake = maxf(you.shake, clampf(0.4 - p.distance_to(you.pos) * 0.02, 0.0, 0.4)); en.proj._crates_near(p, r)
-	if ours:
-		if game.tm != null: game.tm.blast_units(p, r, float(q.dmg), "them")
-		return
 	if e != null: _pay(e, float(q.dmg), p, q.v, true)
 	var had := 0.0
 	for o in en.list: had += maxf(0.0, o.hp) if o.alive else 0.0
@@ -436,21 +426,14 @@ func _burst(q: Dictionary, e) -> void:
 	dealt += maxf(0.0, had)
 	if game.tm != null: game.tm.mode.blast(p, r, float(q.dmg), float(q.dmg), "you")
 
-## a rocket or a grenade of your own, back at you: it goes off there as it would have at your feet
-func _home(q: Dictionary) -> void:
-	var p: Dictionary = q.own; p.pos = q.p; p.vel = (q.v as Vector3) * float(q.sp)
-	if p.kind == "rocket": en.proj._rocket_hit(p, null)
-	else: en.proj._explode(p)
-	_drop(q)
-
 ## the rush's foam missile into the robot that fired it; the freeze's soda can bursts under whoever threw it
-func _mode(q: Dictionary, e) -> void:
-	var m: Dictionary = q.mode; var M = game.tm.mode if game.tm != null else null; var p: Vector3 = q.p; _drop(q)
+func _mode(q: Dictionary) -> void:
+	var M = game.tm.mode if game.tm != null else null; var p: Vector3 = q.p; _drop(q)
 	if M == null: return
 	if game.tm.key == "rush":
 		if fx != null: fx.explode(p, false, VIOLET)
 		Snd.play("toy_boom", 1.0, p)
-		if M.phase == "play": M.hurt(str(m.team), "robot", float(ModeRush.MISSILE.robot), p)
+		if M.phase == "play": M.hurt("them", "robot", float(ModeRush.MISSILE.robot), p)
 	else: M._burst(Vector3(p.x, Phys.ground_at(p.x, p.y + 0.5, p.z, 0.3), p.z))
 
 func _drop(q: Dictionary) -> void:
@@ -463,4 +446,4 @@ func _drop(q: Dictionary) -> void:
 ## 응애's rifle: a bolt of light on its way to you meets the ball (Mite._bolt). Where on it, the bolt itself going back from there
 func ray(e: Enemies.Foe, from: Vector3, to: Vector3, dmg: float) -> Vector3:
 	var c := _mid(); var d := (to - from).normalized(); var r := float(K().r); var f := from - c; var b := f.dot(d); var h := b * b - (f.length_squared() - r * r)
-	var p := from + d * maxf(0.0, -b - sqrt(maxf(0.0, h))); _send({"p": p, "v": d * 90.0, "n": null, "by": e, "src": from, "side": "them", "dmg": dmg, "w": 0.2}, false, c); return p
+	var p := from + d * maxf(0.0, -b - sqrt(maxf(0.0, h))); _send({"p": p, "v": d * 90.0, "n": null, "by": e, "src": from, "dmg": dmg, "w": 0.2}, false, c); return p

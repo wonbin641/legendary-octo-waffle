@@ -33,9 +33,9 @@ func _init() -> void:
 	ball_m.shader = _shader("ball", BALL); ball.mesh = s; ball.material_override = ball_m
 	wave_m.shader = _shader("wave", WAVE); wave.mesh = s; wave.material_override = wave_m
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = _ribbon(); mm.instance_count = STREAKS; mm.visible_instance_count = 0
-	trails.multimesh = mm; var tm := ShaderMaterial.new(); tm.shader = _shader("trail", TRAIL); trails.material_override = tm; trails.custom_aabb = AABB(Vector3(-400, -100, -400), Vector3(800, 400, 800))
+	trails.multimesh = mm; var tm := ShaderMaterial.new(); tm.shader = _shader("trail", TRAIL, true); trails.material_override = tm; trails.custom_aabb = AABB(Vector3(-400, -100, -400), Vector3(800, 400, 800))
 	var md := MultiMesh.new(); md.transform_format = MultiMesh.TRANSFORM_3D; md.use_custom_data = true; md.mesh = _card(); md.instance_count = STREAKS; md.visible_instance_count = 0
-	dials.multimesh = md; dial_m.shader = _shader("dial", DIAL); dials.material_override = dial_m; dials.custom_aabb = trails.custom_aabb
+	dials.multimesh = md; dial_m.shader = _shader("dial", DIAL, true); dials.material_override = dial_m; dials.custom_aabb = trails.custom_aabb
 	for n: GeometryInstance3D in [ball, wave, trails, dials]: n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.visible = false; add_child(n)
 	add_child(ring); ring.visible = false
 	for i in LETTERS.length() * ROUNDS:
@@ -120,8 +120,10 @@ static func _ribbon() -> ArrayMesh:
 static var _shaders := {}
 ## each mixed into the picture as it is shown, on either renderer (Gfx.SHOWN_GLSL): not added, which over snow and the toy rooms' bright floors was only white.
 ## (No uniform of theirs may have the name of a thing of that part's own, t or s or c: on Forward+ it is read there too, and nothing is drawn)
-static func _shader(key: String, body: String) -> Shader:
-	if not _shaders.has(key): var sh := Shader.new(); sh.code = HEAD + Gfx.SHOWN_GLSL + body.replace("$OUT", OUT); _shaders[key] = sh
+## own: it puts its corners where they go itself. Never by POSITION: Rehearsal takes such a one for a sheet over the whole screen, leaves it
+## out, and the game stopped a moment as the first shot was turned (1.105.0)
+static func _shader(key: String, body: String, own := false) -> Shader:
+	if not _shaders.has(key): var sh := Shader.new(); sh.code = (HEAD if not own else HEAD.replace("unshaded,", "unshaded, skip_vertex_transform,")) + Gfx.SHOWN_GLSL + body.replace("$OUT", OUT); _shaders[key] = sh
 	return _shaders[key]
 const HEAD := "shader_type spatial;\nrender_mode unshaded, blend_mix, depth_draw_never, cull_disabled, fog_disabled, shadows_disabled;\n"
 const OUT := """
@@ -172,7 +174,7 @@ void vertex() {
 	vec3 a = MODEL_MATRIX[3].xyz; vec3 l = MODEL_MATRIX[0].xyz; vec3 eye = INV_VIEW_MATRIX[3].xyz; float w = INSTANCE_CUSTOM.x * max(1.0, distance(a + l, eye) / 11.0); float len = max(length(l), 0.001); vec3 dir = l / len;   // (far off it is drawn wider: never under a few points of the picture)
 	vec3 p = a - dir * w * 0.2 + dir * (len + w * 1.2) * VERTEX.x; vec3 side = cross(dir, eye - p); side = length(side) > 0.0001 ? normalize(side) : vec3(0.0, 1.0, 0.0);
 	p += side * VERTEX.y * w; u = vec2(VERTEX.x * (len + w * 1.2) - len, VERTEX.y) ; u.x = VERTEX.x < 0.999 ? VERTEX.x : 1.0; bright = INSTANCE_CUSTOM.y;
-	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(p, 1.0);
+	VERTEX = (VIEW_MATRIX * vec4(p, 1.0)).xyz;
 }
 void fragment() {
 	float across = 1.0 - abs(u.y); float body = across * across; float along = pow(clamp(u.x, 0.0, 1.0), 1.6) * smoothstep(1.0, 0.9, u.x);
@@ -186,7 +188,7 @@ uniform float rest = 1.0;   // how much of the time is left
 varying vec2 u; varying float bright;
 void vertex() {
 	vec3 p = MODEL_MATRIX[3].xyz; vec3 eye = INV_VIEW_MATRIX[3].xyz; float w = INSTANCE_CUSTOM.x * max(1.0, distance(p, eye) / 9.0);   // (its face to you)
-	u = VERTEX.xy; bright = INSTANCE_CUSTOM.y; POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(p + (INV_VIEW_MATRIX[0].xyz * VERTEX.x + INV_VIEW_MATRIX[1].xyz * VERTEX.y) * w, 1.0);
+	u = VERTEX.xy; bright = INSTANCE_CUSTOM.y; VERTEX = (VIEW_MATRIX * vec4(p + (INV_VIEW_MATRIX[0].xyz * VERTEX.x + INV_VIEW_MATRIX[1].xyz * VERTEX.y) * w, 1.0)).xyz;
 }
 void fragment() {
 	float r = length(u); float soft = fwidth(u.x) * 1.4; float ring = 1.0 - smoothstep(0.045, 0.06 + soft, abs(r - 0.84));
