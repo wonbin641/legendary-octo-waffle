@@ -34,7 +34,7 @@ var told := 0   # the checks told in this run (ok or FAIL)
 var final_mode := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "closing", "tame", "pc", "singung", "airbase", "afilm", "ascreens", "battery"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "closing", "tame", "pc", "singung", "airbase", "afilm", "ascreens", "battery", "troops"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -249,6 +249,7 @@ func _only(names: String) -> void:
 			"afilm": await _afilm()   # (its opening film)
 			"ascreens": await _ascreens()   # (its screens, sounds and music, and the pack its own files come in on the web)
 			"battery": await _battery()   # (its ridge: the belt's minute, the Vulcans to buy and the men to hire, on your feet between them)
+			"troops": await _troops()   # (the final chapter's soldiers: the airmen and the paratroopers, their pictures, their bodies' motion)
 	if told == 0 and not final_mode: print("nothing told: the checks of these blocks are all the final test's now (noshop's since 1.93.0): res://tests/final/final.tscn -- --only=" + names)
 	_finish()
 
@@ -5720,6 +5721,7 @@ func _ready() -> void:
 	await _airbase()   # ((다음 버전): 최종장1, the air base: its card, its place, the seat at the Vulcan, the raiders, the two ends)
 	await _afilm(); await _ascreens()   # (its opening film; its screens, sounds and music, and the pack its own files come in on the web)
 	await _battery()   # (its ridge: the belt's minute, the Vulcans to buy and the men to hire, on your feet between them)
+	await _troops()   # (the final chapter's soldiers: the airmen and the paratroopers, their files, their bodies' motion)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -23388,7 +23390,7 @@ func _ab_film() -> void:
 
 # ---------------- the ridge: the belt's minute, guns to buy, men to hire, on your feet between them ----------------
 func _battery() -> void:
-	reset_test_state(); Store.settings.dev = false; Store.settings.god = false; _bt_rules(); await _bt_minute(); await _bt_men(); await _bt_feet(); await _bt_screens(); Store.set_mode("easy"); reset_test_state()
+	reset_test_state(); Store.settings.dev = false; Store.settings.god = false; _bt_rules(); await _bt_minute(); await _bt_men(); await _bt_crew(); await _bt_feet(); await _bt_screens(); Store.set_mode("easy"); reset_test_state()
 
 ## a player of 이지모드 with so much of it bought and so much in the bag, as a game that starts finds it
 func _bt_save(guns_: Array, men_: int, money := 0, rifle := false) -> void:
@@ -23447,6 +23449,37 @@ func _bt_men() -> void:
 	while man.state != "sit" and n < 600: n += 1; m.tick(1.0 / 60.0); off_way = maxf(off_way, absf(man.at.y - Airbase.floor_at(man.at.x, man.at.z).y) if man.state == "run" else 0.0)
 	r.send("dart", 0.0).at = Vector3(0, 90, -420); var b0: int = ab.posts[0].belt; _ab_run(m, 4.0, func() -> bool: m.player.yaw = PI; return false)
 	check(BT + "take the gun a man is at and he makes way: he runs over to the one you left, his feet on the ground, sits down at it and fires it", says.contains("2번") and moved == [true, true, true, "off"] and n > 60 and n < 420 and off_way < 0.35 and ab.posts[0].man == man and ab.posts[0].belt < b0, [says, moved, n, off_way, b0, ab.posts[0].belt]); _ab_done(m); await get_tree().process_frame
+
+## how they are seen: the hired in their seats, the two with the ammunition
+func _bt_crew() -> void:
+	seed(2322); _bt_save([1, 2], 2); var m := _ab_main("easy"); m.look_mode = "drag"; m.guns.look_mode = "drag"; var r := _ab_alone(m); var s: Flak = r.seat; var ab: Airbase = m.world.airbase; var C := ab.men; var grip := func(k: int) -> float:
+		var g: TrooperArt.Rig = C.gunners[k][0]; var w := 0.0
+		for i in 2: var h := TrooperArt.HANDL if i == 0 else TrooperArt.HANDR; w = maxf(w, (g.P[h] + g.G[h] * (g.man.bar[i] - g.man.J[h])).distance_to(TrooperArt.GRIPS[i]))
+		return w
+	_ab_run(m, 1.0); var sat := [C.gunners[0][1].visible, C.gunners[1][1].visible, C.gunners[2][1].visible, C.gunners[0][0].seat, C.gunners[0][1].position.distance_to(ab.posts[1].at + Vector3(0, 0.03, 0)), maxf(grip.call(0), grip.call(1))]
+	check(BT + "the men you hired are there to be seen, each in his gun's seat with both hands on its grips, and nobody at a gun you have not bought", sat[0] and sat[1] and not sat[2] and sat[3] == 1.0 and sat[4] < 0.01 and sat[5] < 0.012, sat)
+	# sent to another gun: out of the seat, along the ridge on his own feet, into that one
+	var man: Gunner = s.men[1]; s.off(); m.player.pos = ab.posts[2].at + Vector3(0, 0, Flak.BACK); s.press(); var states := {}; var low := 9.0; var far := 0.0; var was: Vector3 = C.gunners[1][0]._world(C.gunners[1][0].P[0]); var dt := 1.0 / 60.0
+	for i in 480:
+		m.tick(dt); var g: TrooperArt.Rig = C.gunners[1][0]; states[man.state] = true; var hip := g._world(g.P[0]); if man.state != "sit": far = maxf(far, hip.distance_to(was) / dt)
+		was = hip
+		if g.seat <= 0.0: for f: int in [TrooperArt.FTL, TrooperArt.FTR]: var w := g._world(g.P[f]); low = minf(low, w.y - AirbaseArt.lay(w.x, w.z))
+	check(BT + "sent to another gun he climbs out, runs there on his feet and climbs in, never jumping from one place to the next", states.keys() == ["off", "run", "climb", "sit"] and man.gun == ab.posts[0] and far < 14.0 and low > -0.16 and grip.call(1) < 0.012, [states.keys(), far, low, grip.call(1)])
+	# the belts: the two who carry them
+	s.sit(ab.posts[2], false); r = _ab_alone(m); s = r.seat; ab.men.begin(); var H: Array = C.hands; var home := [H[0].at, H[1].at]; s.gun.belt = 100; s.gun.load_up(); var Q := {"at": 0.0, "near": 9.0, "bad": 0, "boxes": 0}
+	_ab_run(m, 58.0, func() -> bool:
+		Q.at += dt
+		for h: RidgeCrew.Hand in H:
+			var d := Vector2(h.at.x - s.gun.at.x, h.at.z - s.gun.at.z).length(); Q.near = minf(Q.near, d); if h.busy and absf(angle_difference(RidgeCrew._round(s.gun, h.at), s.gun.yaw + PI)) < 0.5: Q.bad += 1
+			if h.went > 0.0 and h.rig.box < 0.9: Q.boxes += 1
+		return H[0].busy and H[1].busy, dt)
+	var t0: float = Q.at; var sides := signf(H[0].at.x - s.gun.at.x) * signf(H[1].at.x - s.gun.at.x); var both: bool = H[0].gun == s.gun and H[1].gun == s.gun
+	ab.posts[1].belt = 100; ab.posts[1].load_up(); _ab_run(m, 14.0, func() -> bool: return H.any(func(h: RidgeCrew.Hand) -> bool: return h.busy and h.gun == ab.posts[1]), dt); var each: Array = H.map(func(h: RidgeCrew.Hand) -> int: return h.gun.n if h.gun != null else 0); each.sort()
+	for q: Mount in ab.posts: q.fill()
+	_ab_run(m, 14.0, Callable(), dt); var back: float = maxf(H[0].at.distance_to(home[0]), H[1].at.distance_to(home[1]))
+	check(BT + "while your belt is changed two men are there with the ammunition, a box between each one's hands on the way, one on either side of the gun and never before its barrels; with two guns empty each has one; and when all are loaded they stand by your gun again",
+		t0 < 9.0 and both and sides < 0.0 and Q.near > 1.3 and Q.bad == 0 and Q.boxes == 0 and each == [s.gun.n, 2] and back < 0.05 and H.all(func(h: RidgeCrew.Hand) -> bool: return not h.busy and h.way.is_empty()), [t0, both, sides, Q, each, back])
+	_ab_done(m); await get_tree().process_frame
 
 ## on your feet: bought and hired up there, your own gun, out of the way of what dives
 func _bt_feet() -> void:
@@ -23658,3 +23691,75 @@ func _ab_pack() -> void:
 			P.quit(); u.back()
 	check(AB + "that window fits its screen, going on or failed, on a computer and on phones", odd.is_empty(), odd.slice(0, 4))
 	FinalPack.let_go(); remove_child(u); u.free(); await get_tree().process_frame
+
+# ---------------- the final chapter's soldiers ((다음 버전)) ----------------
+const TR := "TROOPS (다음 버전): "
+func _troops() -> void:
+	_tr_files(); _tr_hold(); _tr_step(); _tr_down(); _tr_rest(); await get_tree().process_frame
+func _tr_man(kind: String, v := 0.0, sec := 1.5, set_ := Callable()) -> TrooperArt.Rig:
+	var n := Node3D.new(); add_child(n); var r := TrooperArt.make(n, kind); r.rng.seed = 5; r._afresh(); if set_.is_valid(): set_.call(r)
+	for i in int(sec * 60.0): r.pos += Vector3(0, 0, v / 60.0); r.go(1.0 / 60.0, Transform3D(Basis.IDENTITY, r.pos + Vector3(0, 1, 5)), 5.0)
+	return r
+func _tr_free(r: TrooperArt.Rig) -> void: r.root.queue_free()
+## a hand's middle from where it ought to have the rifle; the eye he aims with from the line of its sights (in the rifle's own left, up, ahead)
+func _tr_hand(r: TrooperArt.Rig, i: int) -> float:
+	var h := TrooperArt.HANDL if i == 0 else TrooperArt.HANDR; var A := r.G[TrooperArt.GUN] * r.man.R0; return (r.P[h] + r.G[h] * (r.man.bar[i] - r.man.J[h])).distance_to(r.P[TrooperArt.GUN] + A * (r.man.hold if i == 0 else Vector3.ZERO))
+func _tr_eye(r: TrooperArt.Rig) -> Vector3: return (r.G[TrooperArt.GUN] * r.man.R0).transposed() * (r.P[TrooperArt.HEAD] + r.G[TrooperArt.HEAD] * (r.man.eye + Vector3(-0.032, 0, 0) - r.man.J[TrooperArt.HEAD]) - r.P[TrooperArt.GUN])
+
+func _tr_files() -> void:
+	var odd := []; var n := {}
+	for who: String in ["airman", "para"]:
+		var M := TrooperArt.man(who); var tris: int = M.mesh.surface_get_array_index_len(0) / 3; var small: int = M.shade.surface_get_array_index_len(0) / 3; n[who] = [tris, small]
+		if M.mesh.get_surface_count() != 1 or M.J.size() != TrooperArt.NB or tris < 60000 or small > 6000 or M.mesh.get_meta("mats").size() != 32 or M.points.is_empty(): odd.push_back([who, tris, small])
+		for k: String in M.mesh.get_meta("mats"): if not TrooperArt.MATS.has(k) and not SoldierArt.MATS.has(k): odd.push_back([who, k])
+	for k: String in TrooperArt.WEAR:
+		var M := TrooperArt.man("airman" if k in ["airman", "crew", "loader"] else "para"); var w: Array = TrooperArt.WEAR[k]; var g := w.filter(func(x: String) -> bool: return x in TrooperArt.GUNS)
+		if w.any(func(x: String) -> bool: return not M.part.has(x)) or g.size() != (0 if k in ["crew", "loader"] else 1) or g.size() == 1 and not M.points.has(g[0]): odd.push_back([k, w])
+	check(TR + "two bodies, each one mesh with a far lighter one for its shadow, and what every man is told to wear and carry is on his: one gun each, none on those at the Vulcans", odd.is_empty(), [odd, n])
+
+func _tr_hold() -> void:
+	var worst := {}; var eyes := {}; var say := []
+	for q: Array in [["airman", ""], ["airman", "aim"], ["rifle", "aim"], ["machine", "aim"], ["sniper", "cover"], ["rifle", "up"], ["rifle", "down"], ["sapper", "knee"], ["chief", "run"]]:
+		var r := _tr_man(q[0], 4.4 if q[1] == "run" else 0.0, 1.6, func(x: TrooperArt.Rig) -> void: x.aims = q[1] in ["aim", "cover", "up", "down"]; x.knee = q[1] in ["cover", "knee"]; x.mark = Vector3(0, {"up": 12.0, "down": -3.0}.get(q[1], 1.5), 20.0) if x.aims else Vector3.INF); var k: String = "%s %s" % q
+		worst[k] = maxf(_tr_hand(r, 0), _tr_hand(r, 1)); if r.aims: eyes[k] = _tr_eye(r); var way := r.way_(); var want := (r.mark - r.muzzle()).normalized(); if way.angle_to(want) > 0.06: say.push_back([k, way.angle_to(want)])
+		if q[1] in ["cover", "knee"] and (r.P[TrooperArt.SHR].y > 0.075 or r.P[TrooperArt.SHR].y < 0.03): say.push_back([k, "knee", r.P[TrooperArt.SHR].y])
+		_tr_free(r)
+	check(TR + "both hands stay on the rifle whatever he does, standing, running, on a knee, at his shoulder; aiming, his right eye is behind its sights and the bore points at what he looks at, high or low; and the knee he goes down on is on the ground",
+		worst.values().max() < 0.012 and eyes.values().all(func(e: Vector3) -> bool: return absf(e.x) < 0.03 and e.y > 0.10 and e.y < 0.18 and e.z < -0.06 and e.z > -0.24) and say.is_empty(), [worst, eyes, say])
+	# a magazine changed: the left hand leaves the rifle and is back in time
+	var r := _tr_man("rifle", 0.0, 0.6); r.reload(); var off := 0.0; var steps := 0
+	while r.mag_t >= 0.0 and steps < 300: steps += 1; r.go(1.0 / 60.0, Transform3D(Basis.IDENTITY, Vector3(0, 1, 5)), 5.0); off = maxf(off, _tr_hand(r, 0))
+	for i in 20: r.go(1.0 / 60.0, Transform3D(Basis.IDENTITY, Vector3(0, 1, 5)), 5.0)
+	check(TR + "changing a magazine his left hand goes to his pouch and comes back, the right one stays", off > 0.15 and absf(steps / 60.0 - TrooperArt.MAG_T) < 0.05 and _tr_hand(r, 0) < 0.012 and _tr_hand(r, 1) < 0.012, [off, steps, _tr_hand(r, 0)]); _tr_free(r)
+
+func _tr_step() -> void:
+	var out := {}
+	for v: float in [1.4, 3.0, 4.8]:
+		var r := _tr_man("rifle", v, 1.5); var was: Array = [Vector3.INF, Vector3.INF]; var slip := 0.0; var low := 9.0; var lift := 0.0; var pace := 0; var on: Array = [false, false]
+		for i in 240:
+			r.pos += Vector3(0, 0, v / 60.0); r.go(1.0 / 60.0, Transform3D(Basis.IDENTITY, r.pos + Vector3(0, 1, 5)), 5.0)
+			for f in 2:
+				var toe := TrooperArt.TOEL if f == 0 else TrooperArt.TOER; var ball := r._world(r.P[toe]); low = minf(low, ball.y); lift = maxf(lift, r.lift[f])
+				if r.on[f] and on[f]: slip = maxf(slip, Vector2(ball.x - was[f].x, ball.z - was[f].z).length())
+				if r.on[f] and not on[f]: pace += 1
+				on[f] = r.on[f]; was[f] = ball
+		out[v] = [slip, low, lift, pace]; _tr_free(r)
+	check(TR + "walking, jogging, running: a foot that is down stays where it is, none goes into the ground, and the faster he goes the higher they come", out.values().all(func(q: Array) -> bool: return q[0] < 0.012 and q[1] > -0.005 and q[3] >= 6) and out[1.4][2] < out[3.0][2] and out[3.0][2] < out[4.8][2], out)
+
+func _tr_down() -> void:
+	var out := {}
+	for way: float in [-1.0, 1.0]:
+		var r := _tr_man("machine", 0.0, 1.0); r.way = way; r.hit(r.pos + Vector3(0.05, 1.3, 0), Vector3(0, 0, way), false, 45.0, null); var low := 9.0
+		for i in 110: r.fall(1.0 / 60.0); for b in TrooperArt.NB: low = minf(low, r.P[b].y)
+		var top := 0.0; for b: int in [TrooperArt.HIPS, TrooperArt.CHEST, TrooperArt.HEAD, TrooperArt.HANDL, TrooperArt.HANDR, TrooperArt.FTL, TrooperArt.FTR]: top = maxf(top, r.P[b].y)
+		var gun := r._pt(0); out[way] = [low, top, signf(r.P[TrooperArt.HEAD].z - r.P[TrooperArt.HIPS].z), gun.y, r.P[TrooperArt.GUN].y]; _tr_free(r)
+	check(TR + "killed he goes down the way he was struck, onto his back or his face, all of him on the ground and nothing in it, and his gun lies flat beside him", out[-1.0][2] < 0.0 and out[1.0][2] > 0.0 and out.values().all(func(q: Array) -> bool: return q[0] > 0.005 and q[1] < 0.42 and q[3] > 0.0 and q[3] < 0.13 and q[4] < 0.12), out)
+
+func _tr_rest() -> void:
+	var grab := func(r: TrooperArt.Rig, i: int, p: Vector3) -> float: var h := TrooperArt.HANDL if i == 0 else TrooperArt.HANDR; return (r.P[h] + r.G[h] * (r.man.bar[i] - r.man.J[h])).distance_to(p)
+	var c := _tr_man("loader", 2.4, 2.0, func(x: TrooperArt.Rig) -> void: x.act = "carry"); var A := c.G[TrooperArt.GUN] * c.man.R0; var box := [grab.call(c, 0, c.P[TrooperArt.GUN] + A * Vector3(c.man.can, 0.012, 0)), grab.call(c, 1, c.P[TrooperArt.GUN] + A * Vector3(-c.man.can, 0.012, 0)), A.y.y]
+	c.act = "work"; for i in 90: c.go(1.0 / 60.0, Transform3D(Basis.IDENTITY, c.pos + Vector3(0, 1, 5)), 5.0)
+	box.push_back(c.P[TrooperArt.GUN].y); _tr_free(c); var l := _tr_man("sapper", 0.0, 2.0, func(x: TrooperArt.Rig) -> void: x.act = "lay"); var lay := [l.P[TrooperArt.HANDL].y, _tr_hand(l, 1), l.P[TrooperArt.HIPS].y]; _tr_free(l)
+	var h := _tr_man("rifle", 0.0, 1.0, func(x: TrooperArt.Rig) -> void: x.act = "hang"); var hang := [h.P[TrooperArt.HANDL].y, h.P[TrooperArt.HANDR].y, h.P[TrooperArt.HEAD].y]; _tr_free(h)
+	check(TR + "a box is carried by its two handles, level, and stands on the ground while he works; a charge is laid on his knees with one hand by the ground and the rifle in the other; under his parachute both hands are up on the lines",
+		box[0] < 0.012 and box[1] < 0.012 and box[2] > 0.985 and absf(box[3] - 0.122) < 0.02 and lay[0] < 0.36 and lay[1] < 0.012 and lay[2] < 0.6 and hang[0] > hang[2] and hang[1] > hang[2], [box, lay, hang])

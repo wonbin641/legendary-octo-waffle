@@ -3,6 +3,7 @@ extends Node
 ## xvfb-run -a -s "-screen 0 1600x900x24" godot --rendering-driver vulkan --resolution 1600x900 --path godot res://tests/final_show.tscn -- --out=<dir> --cams=seat,left
 ## --film=<s,s,…>: the opening film (FinalFilm) as it is on the screen at those seconds (--touch: a phone's), with what it costs a frame.
 ## --cam=x,y,z,x,y,z,fov  --strike=0..1 (how far the bombing has got) --down=tower,fuel (what is destroyed) --nogun (no gun drawn, nor the men at them) --time
+## --spots=name:x,y,z,x,y,z,fov;… (as many cameras as you like in one run)  --gfx=high (the 그래픽 setting: Store.CHOICES)
 ## --tarps (the guns not bought yet under their tarpaulins, also with --nogun)  --pulled=0..1 (how far these have been pulled off)
 const VIEWS := {
 	"seat": [0.0, 17.6, 1.2, 0.0, 17.6, -100.0, 70], "left": [0.0, 17.6, 1.2, -100.0, 18.0, -30.0, 70], "right": [0.0, 17.6, 1.2, 100.0, 18.0, -10.0, 70], "back": [0.0, 17.6, 1.2, 0.0, 17.0, 100.0, 70], "up": [0.0, 17.6, 1.2, 40.0, 60.0, -80.0, 70],
@@ -18,6 +19,7 @@ func _ready() -> void:
 
 func _go() -> void:
 	var out: String = args.get("out", "."); DirAccess.make_dir_recursive_absolute(out); await get_tree().process_frame
+	if args.has("gfx"): Store.settings.gfx = str(args.gfx); main.apply_settings()
 	if args.has("film"): await _film(out); return
 	var t0 := Time.get_ticks_msec(); main.world.build_stage(23); var t1 := Time.get_ticks_msec(); var ab: Airbase = main.world.airbase
 	if not args.has("nogun"): ab.man()
@@ -37,7 +39,8 @@ func _go() -> void:
 	if args.has("parade"): _parade(ab, main.world.style)
 	var cam: Camera3D = main.cam; cam.far = 3000.0; var list: Array = []
 	if args.has("cam"): list.push_back(["cam", Array((args.cam as String).split_floats(","))])
-	for n: String in (args.get("cams", "" if args.has("cam") else "seat") as String).split(",", false): list.push_back([n, VIEWS[n]])
+	for q: String in (args.get("spots", "") as String).split(";", false): var w := q.split(":"); list.push_back([w[0], Array(w[1].split_floats(","))])
+	for n: String in (args.get("cams", "" if args.has("cam") or args.has("spots") else "seat") as String).split(",", false): list.push_back([n, VIEWS[n]])
 	for c: Array in list:
 		var v: Array = c[1]; cam.fov = v[6]; cam.look_at_from_position(Vector3(v[0], v[1], v[2]), Vector3(v[3], v[4], v[5])); main.player.pos = cam.position
 		for i in 3:

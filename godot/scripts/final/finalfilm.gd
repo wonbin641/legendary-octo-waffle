@@ -74,7 +74,7 @@ func begin(a: Airbase, c: Camera3D, p: Player) -> void:   # (phone, flash_k and 
 	for b: Array in Airbase.BOMBS: _rain.push_back([lerpf(RAIN[0], RAIN[1], b[0]), b[1], b[2], b[3], true])
 	for i in MORE.size():
 		if not phone or i % 2 == 0: _rain.push_back(MORE[i] + [false])
-	_rain.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
+	_rain.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0]); if ab.men != null: ab.men.show(false)      # (the ridge's other men come after it)
 
 ## everything as it was before it, but for the base: bombed, as the fight has it
 func end() -> void:
@@ -85,7 +85,7 @@ func end() -> void:
 	if ab != null:
 		ab.strike(1.0, maxf(0.0, 16.0 - maxf(0.0, t - RAIN[0]))); ab.gun.turn = 0.0; ab.gun.elev = 0.0; ab.gun.spin = 0.0; ab.gun.pose(); ab.crew.glasses = false; ab.crew.aiming = true; ab.crew.spot = Vector3.INF
 		if t < CUTS[-1]: ab.boom.quiet()      # (left in the middle: no bomb of its goes on going off)
-		ab.raid.voice.hush(); ab.raid.voice.begin()
+		ab.raid.voice.hush(); ab.raid.voice.begin(); if ab.men != null: ab.men.show(true)
 	for fam: String in ["f1_", "s4_"]:
 		if t < CUTS[-1]: Snd.hush(fam)
 	Snd.loop("f1_amb", 0.0)

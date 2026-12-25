@@ -102,7 +102,8 @@ func _put_back(f: Flyer) -> void:
 ## the raid as it begins (with the stage, and each time it is begun again)
 func begin(g) -> void:
 	game = g; player = g.player; guns = g.guns; seat.player = player; seat.guns = guns; seat.game = g; clear(); R.seed = 2307; on = true; over = false; t = 0.0; wave = 0; wt = -3.0; rest = 0.0; _next = 0; _planes = 0; _queue.clear(); guard = GUARD; passed = 0; sent = 0; downed = {}; by_men = 0; crew_t = 4.0; said = {}
-	hard = Store.mode() == "hard"; early = false; mode_now(); guns.sky = self; seat.reset(); voice.begin(); ab.crew.aiming = true; ab.crew.load_up(true)
+	hard = Store.mode() == "hard"; early = false; mode_now(); guns.sky = self; seat.reset(); if ab.men != null: ab.men.begin()
+	voice.begin(); ab.crew.aiming = true; ab.crew.load_up(true)
 func mode_now() -> void: wide = 1.15 if hard else 1.4; pace = 0.8 if hard else 0.95; blow = 1.0 if hard else 0.85; help = 0.0 if hard else HELP
 func clear() -> void:
 	for f in list: _put_back(f)
@@ -147,7 +148,8 @@ func update(dt: float) -> void:
 			"msl": _msl(f, dt)
 			"man": _man(f, dt)
 	list = list.filter(func(f: Flyer) -> bool: return not f.gone)
-	_bomblets(dt); _crew(dt); seat.update(dt); voice.step(dt); _draw(); if guns.cam != null: seat.view(guns.cam)
+	_bomblets(dt); _crew(dt); seat.update(dt); if ab.men != null: ab.men.step(dt, seat)
+	voice.step(dt); _draw(); if guns.cam != null: seat.view(guns.cam)
 
 func _waves(dt: float) -> void:
 	if game.ended or over: return
