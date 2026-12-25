@@ -34,3 +34,5 @@
 !art/lion/*.import
 # ((다음 버전)) and the two of the giant's store of potions (5-2's film, the smoke of growing small)
 !art/potion/*.import
+# ((다음 버전)) and the six of the giant's wife (lossy, with mipmaps)
+!art/wife/*.import
