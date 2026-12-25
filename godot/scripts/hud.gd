@@ -683,6 +683,7 @@ func _items(touch: bool, g: Game = null) -> Array:
 	elif tw != null and not touch: chips.push_back(["룬 포탑 준비 · " + m.press_by("turret").trim_suffix(" 키로").trim_suffix("으로") if tw.ready() else "룬 포탑 %d%%" % tw.pct(), "jet" if tw.ready() else ""])
 	if g != null and g.has_flask(): chips.push_back([("연금술 폭탄 준비" if touch else "연금술 폭탄 · G") if g.flask_cd <= 0.0 else "연금술 폭탄 %d초" % ceili(g.flask_cd), "jet" if g.flask_cd <= 0.0 else ""])
 	if g != null and Store.undead(g.stage) and not Store.bodiless(g.stage): chips.push_back(["해독약 %d개" % g.antidotes, "low" if g.antidotes == 0 else ""])   # (2-2, 1.102.0: your health, and what is for the bites)
+	if AssaultHud.on(m) and m.world.field.fight.mates != null: chips.append_array(m.world.field.fight.mates.chips())   # (최종장2's two airmen, (다음 버전))
 	if int(it.helmet) > 0: chips.push_back(["헬멧", ""])
 	if int(it.vest) > 0: chips.push_back(["조끼 %d/10" % int(it.vest), "low" if int(it.vest) <= 3 else ""])
 	if int(it.jet) > 0: chips.push_back(["제트팩 · 점프 두 번" if touch else "제트팩 · Space 두 번", "jet"])

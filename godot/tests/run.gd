@@ -23097,9 +23097,9 @@ func _ab_card() -> void:
 		for f in DirAccess.get_files_at(d):
 			if f.ends_with(".gd"):
 				for i in FileAccess.get_file_as_string(d + "/" + f).count(Game.HERO): where.push_back(f)
-	check(AB + "a chapter of its own on the board (the owner's words: 최종장이라고 적고 최종장1부터 시작한다): the last of them, open from the start with nothing won, in a place of its own with no track to it; its card says who you are, and that name stands in one place in the scripts",
-		ST == 23 and Store.STAGE_TAG[ST] == "최종장1" and Store.stage_open(ST) and Store.STAGE_ORDER[-1] == ST and Store.NEXT[ST] == [] and not Store.NEXT.values().any(func(a: Array) -> bool: return a.has(ST)) and Ui.BUILT.has(ST)
-		and Ui.NODE_AT.values().count(Ui.NODE_AT[ST]) == 1 and not Ui.TRACKS.any(func(t: Array) -> bool: return t.has(ST)) and str(G.intro).contains("일병 " + Game.HERO) and str(G.intro).contains("발칸포 부사수") and where == ["game.gd"], [Store.stage_open(ST), Ui.NODE_AT.get(ST), where])
+	check(AB + "a chapter of its own on the board (the owner's words: 최종장이라고 적고 최종장1부터 시작한다): its first part, open from the start with nothing won, in a place of its own with no track to it; the only one from it goes to its second part, which it opens (the owner's \"그래 최종장2 그렇게 만들고\"); its card says who you are, and that name stands in one place in the scripts",
+		ST == 23 and Store.STAGE_TAG[ST] == "최종장1" and Store.stage_open(ST) and Store.STAGE_ORDER.slice(-2) == [ST, Store.ST_FINAL2] and Store.NEXT[ST] == [Store.ST_FINAL2] and not Store.NEXT.values().any(func(a: Array) -> bool: return a.has(ST)) and Ui.BUILT.has(ST)
+		and Ui.NODE_AT.values().count(Ui.NODE_AT[ST]) == 1 and Ui.TRACKS.filter(func(t: Array) -> bool: return t.has(ST)) == [[ST, Store.ST_FINAL2]] and str(G.intro).contains("일병 " + Game.HERO) and str(G.intro).contains("발칸포 부사수") and where == ["game.gd"], [Store.stage_open(ST), Ui.NODE_AT.get(ST), where])
 	var cards: Array = Codex.foes().filter(func(q: Dictionary) -> bool: return q.get("st", []) == ["최종장1"]); var by := {}; var bad := []
 	for q: Dictionary in cards: by[q.name] = q
 	for k: String in AirRaid.KINDS:

@@ -57,7 +57,8 @@ func build(w: World, group: Node3D, S: Dictionary) -> void:
 	Phys.set_world_size(60.0); Phys.set_nav(24, 1.0)
 	boom = AirBoom.new(); G.add_child(boom); boom.setup(S, World.shadow_map_size < 2048)
 	_ground(); _sea(); _buildings(); _far_side(); _trees(); _hilltop(); _pictures(); _solid()
-	Phys.index_colliders(); Phys.nav_mask = func(_x: float, _z: float) -> bool: return true; Phys.build_nav()
+	Phys.index_colliders(); Phys.nav_mask = func(_x: float, _z: float) -> bool: return true
+	Phys.build_nav()      # (on its own line: a one-line lambda would swallow it)
 	w.start = {"x": 0.0, "z": 0.0, "yaw": 0.0, "y": top()}; w.spawns.clear()
 
 static func _show(mi, on: bool) -> void: if mi != null: mi.visible = on

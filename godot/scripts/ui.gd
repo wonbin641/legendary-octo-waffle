@@ -3350,7 +3350,7 @@ func _build_pause() -> void:
 func render_pause() -> void:
 	clear(pa_body); pa_body.add_child(lbl("일시정지", f_title, 48, INK))
 	if pa_note_text != "": pa_body.add_child(lbl(pa_note_text, f_body, 13, SODIUM, true))
-	pa_body.add_child(lbl((game.tm.summary() + " · 처치 %d" % game.kills if game.tm != null else (game.rm.mode.pause_line() + " · 처치 %d" % game.kills if game.team_rm() != null else ((game.rm.mode.pause_line() + " · ") if game.lone() else "") + "처치 %d / %d" % [game.kills, game.goal])) + " · 가방 %s" % Store.won(Store.save.money), f_mono, 13, INK, true))
+	pa_body.add_child(lbl((game.world.field.fight.line() if game.world != null and game.world.field != null and game.world.field.fight.on else game.tm.summary() + " · 처치 %d" % game.kills if game.tm != null else (game.rm.mode.pause_line() + " · 처치 %d" % game.kills if game.team_rm() != null else ((game.rm.mode.pause_line() + " · ") if game.lone() else "") + "처치 %d / %d" % [game.kills, game.goal])) + " · 가방 %s" % Store.won(Store.save.money), f_mono, 13, INK, true))
 	if not guns.none: _gun_order(pa_body, render_pause)
 	_settings_rows(pa_body, false)
 var pa_note_text := ""

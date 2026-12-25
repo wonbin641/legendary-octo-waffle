@@ -127,7 +127,8 @@ class Rig:
 	var aims := false; var mark := Vector3.INF      # his rifle at his shoulder; what he looks at (the world's)
 	var knee := false                               # down on a knee
 	var limp := false                               # (shot, and still hanging under his parachute: his head on his chest)
-	var act := ""                                   # "" on his feet; "work" both hands at something before him; "lay" a charge on the ground; "hang" under a parachute; "carry" the box; "bare" his hands empty
+	var sal := 0.0                                  # (how far his right hand is up at his brow: act "salute")
+	var act := ""                                   # "" on his feet; "work" both hands at something before him; "lay" a charge on the ground; "hang" under a parachute; "carry" the box; "bare" his hands empty; "salute"
 	var seat := 0.0; var seat_pitch := 0.0; var seat_rest := false; var spot := Vector3.ZERO; var spot_yaw := 0.0      # at the Vulcan (0 beside it .. 1 in its seat; pos and yaw are then the gun's); how far up it points; nothing to do; and where on the ground he climbs in from, or down to
 	var shake := 0.0                                # (the gun he sits at is firing)
 	var led := false; var phone := false            # (led: of a foe, somebody else says what he aims at and is about: Skirmish)
@@ -232,7 +233,7 @@ class Rig:
 		var a := aims and live and mag_t < 0.0 and thr < 0.0; up = move_toward(up, 1.0 if a else 0.0, dt / (RAISE_T if a else LOWER_T)); low = move_toward(low, (0.42 if moving else 1.0) if knee or act == "lay" else 0.0, dt / KNEE_T); flame = maxf(0.0, flame - dt / 0.09)
 		if mag_t >= 0.0: mag_t += dt; if mag_t > MAG_T: mag_t = -1.0
 		if thr >= 0.0: thr += dt; if thr > TOSS_T: thr = -1.0
-		busy = move_toward(busy, 1.0 if act in ["work", "lay"] else 0.0, dt / 0.35); hung = 1.0 if act == "hang" else move_toward(hung, 0.0, dt / 0.35); box = move_toward(box, 1.0 if act == "carry" else 0.0, dt / 0.55); bare = move_toward(bare, 1.0 if act in ["bare", "work"] or gun == "" and act != "carry" else 0.0, dt / (0.55 if can else 0.35))
+		busy = move_toward(busy, 1.0 if act in ["work", "lay"] else 0.0, dt / 0.35); hung = 1.0 if act == "hang" else move_toward(hung, 0.0, dt / 0.35); box = move_toward(box, 1.0 if act == "carry" else 0.0, dt / 0.55); sal = move_toward(sal, 1.0 if act == "salute" else 0.0, dt / 0.45); bare = move_toward(bare, 1.0 if act in ["bare", "work", "salute"] or gun == "" and act != "carry" else 0.0, dt / (0.55 if can else 0.35))
 		var ac := (vel - was_vel) / maxf(dt, 0.001); sv[S_BOB] -= clampf(ac.x * sin(yaw) + ac.z * cos(yaw), -20.0, 20.0) * dt * 0.7
 	func reload() -> void: if mag_t < 0.0: mag_t = 0.0
 	## something thrown overarm: it leaves his right hand (palm) TOSS_AT s from now
@@ -323,6 +324,8 @@ class Rig:
 				var pol := -fwd + lt * (sg * 0.45) + Vector3(0, -0.2, 0)
 				if i == 0: L = mix(L, h, bare); pl = pl.lerp(pol, bare); open_l = lerpf(open_l, open, bare)
 				else: R = mix(R, h, bare); pr = pr.lerp(pol, bare); open_r = lerpf(open_r, open, bare)
+			if sal > 0.0:   # (the right hand flat at the rim of his helmet, the elbow out level with the shoulder; the left one still)
+				var H := G[HEAD]; var w2 := smoothstep(0.0, 1.0, sal); R = mix(R, _open(1, P[HEAD] + H * (Vector3(-0.232, 0.045, 0.070) * tall), H * Vector3(0.80, 0.44, 0.24), H * Vector3(0.30, -0.80, 0.50)), w2); pr = pr.lerp(C * Vector3(-1.0, 0.02, 0.12), w2); open_r = lerpf(open_r, 1.15, w2)
 		elif busy > 0.0:   # (a charge laid with the left hand, the rifle kept in the right)
 			var q := clock * 2.6; L = mix(L, _open(0, Vector3(0.10 + 0.05 * sin(q), 0.17 + 0.05 * sin(q * 1.4), P[HIPS].z + 0.52 + 0.04 * sin(q * 0.8)), Vector3(-0.35, -0.75, 0.6), Vector3(-0.3, -0.75, -0.6)), busy); pl = pl.lerp(Vector3(0.9, 0.0, -0.3), busy); open_l = maxf(open_l, 0.3 * busy)
 		if thr >= 0.0:   # (the rifle left in his left hand: the right arm back, over his head and out before him)

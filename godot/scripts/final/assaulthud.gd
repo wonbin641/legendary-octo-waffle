@@ -23,12 +23,14 @@ func sight(H: Hud, ci, s: Vector2, c: Vector2, touch: bool) -> void:
 	_marked(ci, cam, f, room, t); _said(H, ci, cam, f, room, touch)
 	if f.out_t >= 0.0: return
 	# the mark: a post with a flag's point at its foot, the number of the goal in a lozenge, how far; at the edge an arrow instead
-	var spots: Array = f.spots(); var near := true
+	# (while a hint stands under the crosshair a mark behind it goes up to stand over it: one of the two could not be read)
+	var spots: Array = f.spots(); var tip: float = H._w(m.f_mono, H.hint_text, 12) / 2.0 + 26.0 if H.hint_t > 0.0 and H.hint_at != "map" else 0.0
 	for i in spots.size():
 		var at: Vector3 = spots[i]; var d := Vector2(at.x - pl.pos.x, at.z - pl.pos.z).length(); var p := _at(cam, at); var a := 1.0 if i == 0 else 0.6
 		if d < 3.2: continue
+		if absf(p.x - c.x) < tip and p.y > c.y + 30.0 and p.y < c.y + 90.0: p.y = c.y + 30.0
 		if p != Vector2.INF and room.has_point(p):
-			var r := 11.0 if i == 0 else 8.0; var dim := a * (0.35 if p.distance_to(c) < 46.0 else 0.95); _lozenge(ci, p, r + 1.5, Color(0, 0, 0, 0.5 * dim)); _lozenge(ci, p, r, Color(GO, dim))
+			var r := 11.0 if i == 0 else 8.0; var dim := a * (0.35 if p.distance_to(c) < 46.0 and (m.guns.ads > 0.3 or d < 45.0) else 0.95); _lozenge(ci, p, r + 1.5, Color(0, 0, 0, 0.5 * dim)); _lozenge(ci, p, r, Color(GO, dim))
 			H._t(ci, m.f_bold, str(f.at + 1), p.x, p.y - 8.5, 12 if i == 0 else 11, Color(Hud.NIGHT, dim), "center", false); H._t(ci, m.f_mono, "%dm" % roundi(d), p.x, p.y + r + 3.0, 11 if touch else 12, Color(GO, dim), "center")
 		elif i == 0 or d < 60.0:
 			var yaw := pl.yaw; var dx := at.x - pl.pos.x; var dz := at.z - pl.pos.z; var rot := atan2(dx * cos(yaw) - dz * sin(yaw), -dx * sin(yaw) - dz * cos(yaw)); var w := Vector2(sin(rot), -cos(rot)); var R := Vector2(s.x * 0.30, s.y * (0.30 if not touch else 0.26)); var q := c + Vector2(w.x * R.x, w.y * R.y); var n := w.orthogonal()

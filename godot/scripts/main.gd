@@ -894,6 +894,8 @@ func enter_play(intro := false) -> void:
 		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_giant(_go_play)
 	elif intro and world.airbase != null:   # ((다음 버전), the owner's: 최종장1 opens with the base bombed)
 		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_final(_go_play)
+	elif intro and world.field != null and world.field.fight.first == 0:   # (최종장2: how they came down on it, and you left the Vulcan's seat; begun again from a later goal, at once)
+		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_field("open", _go_play)
 	else: _go_play()
 
 ## the fight starts (after the opening scene, or at once)
@@ -1033,6 +1035,8 @@ func _card_cut(title: String, col: Color, at: Vector3, h: float) -> void:
 func _on_result(kind: String) -> void:
 	if kind == "clear" and state == "playing" and world.toy == null and world.wood == null and world.plain == null and world.road == null and world.altar == null and world.airbase == null and world.field == null:   # out by helicopter (the lab's door, the ship's airlock), then the result
 		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_outro(func() -> void: _show_result("clear")); return
+	if kind == "clear" and state == "playing" and world.field != null:   # (최종장2: the flag over the tower, then the result)
+		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_field("close", func() -> void: _show_result("clear")); return
 	_show_result(kind)
 
 ## you have fallen (not in a team mode): as the browser game's, the fight stops there and then (no one walks or shoots, no
