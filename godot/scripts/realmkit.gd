@@ -4,7 +4,8 @@ extends RefCounted
 ## ultimates; and what comes of it in the world: what flies (shots), what lies or hangs about (fields), the made things
 ## that can be struck (a turret, the nucleus, an altar's crystal). The numbers are Races'; who is hurt how much is Realm's.
 ## A fighter's hands are a dictionary each frame, yours from the keys and theirs from RealmAI:
-##   fire, alt (held), reload, skill, bomb, ult, slash, parry (pressed), move (the way Shift should carry you)
+##   fire, alt (held), reload, skill, bomb, ult, slash, parry (pressed), move (the way Shift should carry you), bent (이지모드:
+##   the weapon goes off by itself, that way: by_itself())
 
 var rm: Realm
 var shots: Array = []
@@ -18,7 +19,7 @@ func clear() -> void:
 	for f: Dictionary in fields: rm.look.field_gone(f)
 	for t: Dictionary in things: _down_tower(t); rm.look.thing_gone(t)
 	for d: Dictionary in decoys: rm.look.decoy_gone(d)
-	shots.clear(); fields.clear(); things.clear(); decoys.clear()
+	shots.clear(); fields.clear(); things.clear(); decoys.clear(); _gait.clear(); _rest = false
 
 # ---------------- sums ----------------
 func mag(f: Realm.Fighter) -> int:
@@ -185,11 +186,79 @@ func act(f: Realm.Fighter, I: Dictionary, dt: float) -> void:
 	if I.get("bomb", false): bomb(f)
 	if I.get("parry", false): parry(f)
 	if I.get("slash", false): slash(f)
+	var eyes := f.aim
+	if I.get("bent") != null: f.aim = I.bent   # (이지모드's own shot goes to whom it is loosed at, as the guns' does: by_itself())
 	match f.race:
 		"elf": _xbow(f, I, dt)
 		"dwarf": _cannon(f, I, dt)
 		"orc": _sword(f, I, dt)
 		"demon": _staff(f, I, dt)
+	f.aim = eyes
+
+# ---------------- 이지모드: the weapon goes off by itself ----------------
+## 이지모드 in stage 6 ((다음 버전), C-ㄷ-14, the owner's: "근데 6스테이지는 왜 이지모드가 적용안되는거지?"). Its auto-fire was the guns'
+## alone (Guns.auto_fire), and here you carry none: your people's weapon had nobody to loose it but you. Now it goes off by
+## itself too (Realm._hands asks, only in 이지모드 and never while you pull the trigger or hold the right button): at whoever
+## of theirs the crosshair is on or all but on (CONE past his edge, the guns' own), seen, within the weapon's own reach; at
+## something of theirs right under it. Nobody within the sword's reach and it is not swung, but at someone down the line of
+## the wave the blow will send. The staff rests by itself before it would seal itself (HOT, till COOL: as the computer's
+## demons do)
+const AUTO := {"elf": 70.0, "dwarf": 14.0, "orc": 11.0, "demon": 45.0}   # the guns' 70 m for arrows; as far as the computer's dwarves fire; a wave's flight; an ember's of 0.6 s
+const AUTO_CONE := 0.035; const AUTO_HOT := 95.0; const AUTO_COOL := 84.0
+var _rest := false      # the staff cooling by itself
+var _gait := {}         # id -> [where he was, when, how fast he goes]: an arrow and an ember are led by it (the wood's elves are moved by the stage's own mind, their fighters' vel says nothing)
+
+## the way your weapon would go off by itself now, bent onto whom it is loosed at (null: it does not)
+func by_itself(f: Realm.Fighter, dt: float):
+	if f == null or not f.alive or not rm.mode.fighting(): return null
+	var o := muzzle(f); var d := f.aim; var far := float(AUTO[f.race]); var near: Array = []
+	var speed := float(Races.XBOW.speed) if f.race == "elf" else (float(Races.STAFF.speed) if f.race == "demon" else INF)
+	for e: Realm.Fighter in rm.all:
+		if not e.alive or e.team == f.team or e.inv > 0.0 or (e.parry_t > 0.0 and speed < INF): continue   # (a dagger held up would turn it back at you)
+		var to := e.feet_mid() - o; var l := to.length()
+		if l > far + 2.0 or (l > 2.5 and to.dot(d) < l * 0.9): continue
+		near.push_back(e); _walked(e)
+	if f.fire_t - dt > 0.0 or f.cast_t > 0.0 or f.stun_t > 0.0 or f.reload_t > 0.0 or f.seal_t > 0.0 or f.charge > 0.0 or f.beam_on: return null
+	match f.race:
+		"orc":
+			if f.swing_t > 0.0 or f.dash_t > 0.0: return null
+			if not arc(f, float(Races.SWORD.reach) - 0.15, 0.75).is_empty() or arc_things(f, float(Races.SWORD.reach) - 0.15, 0.75).any(func(th): return _worth(f, th)): return d
+			if f.ult_t <= 0.0 and (f.combo != 2 or f.since_swing > float(Races.SWORD.combo_keep)): return null   # (this blow sends no wave)
+		"demon":
+			if f.ult_t > 0.0 or f.relic_t > 0.0 or f.heat < AUTO_COOL: _rest = false   # (neither seals)
+			elif f.heat >= AUTO_HOT: _rest = true
+			if _rest: return null
+	var wide := float(Races.SWORD.wave_r) * 0.6 if f.race == "orc" else 0.0; var way := Vector2(d.x, d.z).length()
+	var best = null; var bo := AUTO_CONE; var bl := INF
+	for e: Realm.Fighter in near:
+		# the place on him the crosshair passes nearest: at its line's own height there, from his knees to his brow
+		var y := o.y + d.y / maxf(way, 0.05) * Vector2(e.pos.x - o.x, e.pos.z - o.z).length()
+		var at := Vector3(e.pos.x, clampf(y, e.pos.y + e.H * 0.25, e.pos.y + e.H - e.head * 0.5), e.pos.z); var l := o.distance_to(at)
+		if l > far or l < 0.01: continue
+		var off := maxf(0.0, d.angle_to(at - o) - atan((e.R + wide) / l))
+		if off > bo or (off == bo and l >= bl): continue
+		if smoked(o, at) or (rm.altar != null and l >= 4.0 and rm.altar.clouded(o, at)) or not Phys.line_of_sight(o, at): continue
+		best = (at + (_walked(e) * (l / speed)) - o).normalized() if f.race != "orc" else d; bo = off; bl = l
+	if best != null: return best
+	var wall := Phys.raycast_static(o, d, far); var t := Phys.rh_t if wall else far; var hall = bldg_of(Phys.rh_box, f.team) if wall else null
+	if hall != null and _worth(f, hall): return d
+	for th: Dictionary in things:
+		if _worth(f, th) and ray_cyl(o, d, t, th.pos, float(th.r), float(th.h)) >= 0.0 and not smoked(o, th.pos + Vector3(0, float(th.h) * 0.5, 0)): return d
+	return null
+
+## how fast someone really goes over the ground (his last steps; one who was just carried somewhere else: not at all)
+func _walked(e: Realm.Fighter) -> Vector3:
+	var q: Array = _gait.get(e.id, [e.pos, rm.clock, Vector3.ZERO]); var dt: float = rm.clock - float(q[1])
+	if dt > 0.0:
+		var v: Vector3 = (e.pos - (q[0] as Vector3)) / dt; v.y = 0.0
+		q[2] = Vector3.ZERO if dt > 0.3 or v.length() > 14.0 else (q[2] as Vector3).lerp(v, 1.0 - exp(-dt * 14.0)); q[0] = e.pos; q[1] = rm.clock
+	_gait[e.id] = q
+	return q[2]
+
+## something of theirs that can be hurt now, and by his people's blows (a puffball of the wood's not: what it throws about is
+## yours to time)
+func _worth(f: Realm.Fighter, th: Dictionary) -> bool:
+	return th.team != f.team and float(th.hp) > 0.0 and th.kind != "puff" and not (th.has("open") and not (th.open as Callable).call()) and not (th.has("elems") and not (th.elems as Array).has(str(Races.R[f.race].elem)))
 
 func _say(f: Realm.Fighter, name: String, gain := 1.0) -> void:
 	if f.me: Snd.play(name, gain)
@@ -569,15 +638,24 @@ func _off(th: Dictionary, at: Vector3) -> float:
 	return float(th.r) + Vector2(maxf(0.0, Vector2(at.x - c.x, at.z - c.z).length() - float(th.r)), at.y - clampf(at.y, c.y, c.y + float(th.h))).length()
 
 # ---------------- the ultimates ----------------
+## where an elf's rain of stars comes down: where he looks, as far as 45 m, on the ground there (RealmLook shows you the place
+## beforehand, (다음 버전), C-ㄷ-14)
+func star_at(f: Realm.Fighter) -> Vector3:
+	var o := muzzle(f); var far := float(Races.ULT.elf.range); var at := o + f.aim * far
+	if Phys.raycast_static(o, f.aim, far): at = o + f.aim * maxf(0.0, Phys.rh_t - 0.2)
+	if not f.me and f.brain.has("ult_at"): at = f.brain.ult_at   # (the others call it down on whom they see)
+	at.y = Phys.ground_at(at.x, at.y + 0.5, at.z, 0.2)
+	return at
+## how far from an orc the waves of his sword strike: whoever stands within it, on the flat, is met by them (his line, RealmLook)
+func wave_reach(f: Realm.Fighter) -> float:
+	return 0.9 + (float(Races.RUNE.giant_range) if f.rune("orc_giant") else float(Races.SWORD.wave_range)) + float(Races.SWORD.wave_r)
+
 func ult(f: Realm.Fighter) -> bool:
 	if f.gauge < float(Races.GAUGE.max) or f.ult_t > 0.0 or f.cast_t > 0.0: return false
 	var U: Dictionary = Races.ULT[f.race]
 	match f.race:
 		"elf":
-			var o := muzzle(f); var far := float(U.range); var at := o + f.aim * far
-			if Phys.raycast_static(o, f.aim, far): at = o + f.aim * maxf(0.0, Phys.rh_t - 0.2)
-			if not f.me and f.brain.has("ult_at"): at = f.brain.ult_at   # (the others call it down on whom they see)
-			at.y = Phys.ground_at(at.x, at.y + 0.5, at.z, 0.2)
+			var at := star_at(f)
 			lay("star", at, f, float(U.r), float(U.warn) + float(U.t), {"n": int(U.arrows), "acc": 0.0, "h": 14.0})
 			Snd.play("rm_ult_elf", 1.0, at); f.ult_t = float(U.warn) + float(U.t)
 		"dwarf":
@@ -1018,10 +1096,10 @@ func _star(fd: Dictionary, dt: float) -> void:
 		var c: Vector3 = fd.pos
 		if inn.is_empty():
 			var a := randf() * TAU; var r := sqrt(randf()) * float(fd.r)
-			rm.look.star(Vector3(c.x + cos(a) * r, c.y, c.z + sin(a) * r), false)
+			rm.look.star(Vector3(c.x + cos(a) * r, c.y, c.z + sin(a) * r), false, fd.team != "us", fd)
 			continue
 		var v: Realm.Fighter = inn[int(fd.n) % inn.size()]
-		rm.look.star(v.pos, true)
+		rm.look.star(v.pos, true, fd.team != "us", fd)
 		if v.parry_t > 0.0: Snd.play("rm_parry", 0.8, v.feet_mid()); rm.look.parried(v, v.feet_mid()); rm.note(["parry", v.id, "star"]); continue   # (a dagger held up turns a falling arrow)
 		rm.hurt(v, float(U.dmg), "arcane", by, {"ranged": true, "src": "star", "from": v.pos + Vector3(0, 12, 0)})
 		v.mark_t = maxf(v.mark_t, float(U.mark))

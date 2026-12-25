@@ -19411,6 +19411,7 @@ func _law() -> void:
 	_law_ward(gm, pl, en, w, cam); _law_turret(gm, pl, en, pr, cam); _law_turret2(gm, pl, en, w, cam); _law_forge(gm, pl, en, cam)   # (1.102.0: the dwarf's reward, and his turret and hammer in stage 6)
 	_law_unseen(gm, pl, en, pr, w, cam); _law_thirst(gm, pl, en, pr, w, cam); _law_cry(gm, pl, en, pr, w, cam); _law_allies(gm, pl, en, pr, w, cam); _law_skills(gm, pl, en, w, cam); _law_fresh(gm, pl, en, pr, w, cam); _law_huge(gm, pl, en, pr, w, cam)   # (...the elf's skill, and what the orc leaves)
 	_law_wings(gm, pl, en, w, cam); _law_whisper(gm, pl, en, pr, w, cam); _law_whisper2(gm, pl, en, pr, w, cam); _law_whisper3(gm, pl, en, pr, w, cam); _law_whisper4(gm, pl, en, pr, w, cam); _law_whisper5(gm, pl, en, pr, w, cam); _law_whisper6(gm, pl, en, pr, w, cam)   # (...and the demon's two)
+	_law_easy(gm, pl, en, pr, w, cam); _law_ults(gm, pl, en, cam)   # (이지모드 in stage 6, and its ultimates as they are shown)
 	await _law_gone(gm, pl, en, pr, w, cam)
 	gm.begin(1)
 	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
@@ -19569,6 +19570,232 @@ func _law_lone(gm: Game, pl: Player, w: World, cam: Camera3D) -> void:
 	# a potion: a tenth of the warrior's own health
 	gm.begin(16); me = gm.rm.me; me.hp = 300.0; pl.hp = 300.0; var got := [gm.take_loot("hp"), me.hp, pl.hp]; me.hp = me.max_hp; pl.hp = me.hp; got.push_back(gm.take_loot("hp"))
 	check("a potion there gives a tenth of the warrior's own health (the orc's 1000: 100), and is left lying by one that is whole", got == [true, 400.0, 400.0, false], got)
+
+## 이지모드 in stage 6 ((다음 버전), C-ㄷ-14, the owner's: "근데 6스테이지는 왜 이지모드가 적용안되는거지?"): your people's weapon goes off by
+## itself as the guns do. One elf of the wood alone on open ground, `off` metres before you and the crosshair `past` radians past
+## his edge; how many times you struck out, and what he lost
+func _law_loose(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: Camera3D, race: String, off: float, o := {}) -> Dictionary:
+	var rm: Realm = gm.rm; var me: Realm.Fighter = rm.me; var g: Guns = gm.guns; var kit := rm.kit
+	_wood_alone(en); kit.clear(); g.trigger = false; g.ads_held = false; g.auto_fire = false
+	if me.race != race: rm.become(me, race)
+	me.max_hp = float(ModeLone.HP[race]); me.hp = me.max_hp; me.inv = 0.0; me.ult_t = 0.0; me.gauge = 0.0; me.combo = 0; me.since_swing = 9.0; me.swing_t = 0.0; me.shield = 0.0; rm.refit(me); me.idle_t = 9.0
+	pl.reset(-78.0, -4.0, -PI / 2.0); pl.invuln = 0.0   # (fifty metres of flat, open ground beside the path)
+	var e := _wood_elf(en, "elf_mage", -78.0 + off, 0.0, -4.0); e.T = e.T.duplicate(); e.T.sight = 0.0; e.max_hp = float(o.get("hp", 5000.0)); e.hp = e.max_hp
+	_wood_tick(gm, en, pl, g, pr, w, cam, 0.1); var past := float(o.get("past", 0.0)); var run := float(o.get("run", 0.0))
+	if o.has("smoke"): kit.lay("smoke", Vector3(-78.0 + off * 0.5, 0.0, -4.0), me, 3.0, 60.0)
+	if o.has("combo"): me.combo = int(o.combo); me.since_swing = 0.0
+	if o.has("ult"): me.ult_t = 60.0
+	if o.has("inv"): (rm.mode as ModeLone).proxies[e.get_instance_id()].inv = 60.0
+	if o.has("dagger"): (rm.mode as ModeLone).proxies[e.get_instance_id()].parry_t = 60.0
+	var wall_: Phys.Box = Phys.add_collider(-78.0 + off * 0.5, 0.0, -7.0, -77.6 + off * 0.5, 4.0, -1.0) if o.has("wall") else null
+	g.auto_fire = bool(o.get("easy", true)); g.trigger = bool(o.get("pull", false)); g.ads_held = bool(o.get("alt", false))
+	var atk0 := me.atk; var hit0 := me.atk_hits; var most := 0.0; var sealed := false; var z0 := e.pos.z; var way := 1.0
+	for i in roundi(float(o.get("t", 1.2)) * 60.0):
+		if run > 0.0:   # (to and fro across your sight, the crosshair on him all the while)
+			e.pos.z += way * run / 60.0
+			if absf(e.pos.z - z0) > 6.0: way = -signf(e.pos.z - z0)
+		var to := e.pos + Vector3(0, e.H * 0.6, 0) - pl.pos - Vector3(0, pl.eye, 0); var turn := (atan(e.R / off) + past) if past > 0.0 else 0.0
+		pl.yaw = atan2(-to.x, -to.z) + turn; pl.pitch = atan2(to.y, Vector2(to.x, to.z).length()); pl.update(0.0, cam, 0.0)
+		w.wood.update(1.0 / 60.0, pl); g.update(1.0 / 60.0); gm.update(1.0 / 60.0)
+		most = maxf(most, me.heat); sealed = sealed or me.seal_t > 0.0
+	g.auto_fire = false; g.trigger = false; g.ads_held = false
+	if wall_ != null: Phys.remove_collider(wall_)
+	var out := {"n": me.atk - atk0, "hits": me.atk_hits - hit0, "lost": e.max_hp - e.hp, "heat": most, "sealed": sealed, "charge": me.charge, "ammo": me.ammo}
+	return out
+
+func _law_easy(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: Camera3D) -> void:
+	Store.save = Store.save0(); Store.save.cleared = Array(Store.playable()); Store.fix_save(); Law.swear("elf"); Store.settings.realmMode = "solo"
+	gm.begin(10); var go := func(race: String, off: float, o := {}) -> Dictionary: return _law_loose(gm, pl, en, pr, w, cam, race, off, o)
+	var near := {"elf": 30.0, "dwarf": 8.0, "orc": 2.2, "demon": 20.0}; var by_it := {}; var hard := {}
+	for r: String in Races.ORDER:
+		by_it[r] = go.call(r, near[r], {"past": 0.02 if r != "orc" else 0.0}); hard[r] = go.call(r, near[r], {"easy": false})
+	check("이지모드 in stage 6 ((다음 버전), C-ㄷ-14; it had none until then): each of the four peoples' weapons goes off by itself at an elf the crosshair is all but on (0.02 past his edge) within its reach, bent onto him as the guns' shots are, and strikes him; in 하드모드 (and with the app's and a tablet's switch off) none does",
+		Races.ORDER.all(func(r: String) -> bool: return int(by_it[r].n) >= 1 and int(by_it[r].hits) >= 1 and float(by_it[r].lost) > 30.0 and int(hard[r].n) == 0 and float(hard[r].lost) == 0.0), [by_it, hard])
+	var not_so := {"far off his edge": go.call("elf", 30.0, {"past": 0.06}), "smoke between": go.call("elf", 30.0, {"smoke": true}), "a wall between": go.call("elf", 30.0, {"wall": true}), "a wall before the sword": go.call("orc", 9.0, {"combo": 2, "t": 0.9, "wall": true}), "his dagger held up": go.call("elf", 30.0, {"dagger": true}), "out of harm's way still": go.call("elf", 30.0, {"inv": true}), "the cannon at 20 m": go.call("dwarf", 20.0), "the staff at 48 m": go.call("demon", 48.0), "the sword at 6 m": go.call("orc", 6.0)}
+	check("...and not when he is out of it: the crosshair 0.06 off, smoke or a wall between, his dagger held up to turn it back at you, one just stepped in whom nothing can hurt, farther than the weapon is any use (the cannon at 20 m, the staff at 48, the sword at 6)",
+		not_so.values().all(func(q: Dictionary) -> bool: return int(q.n) == 0), [not_so])
+	var wave := [go.call("orc", 9.0, {"combo": 2, "t": 0.9}), go.call("orc", 9.0, {"ult": true, "t": 1.5})]
+	check("...the sword is swung at one 9 m off when the blow to come sends its wave: the third, and every one of the warlord's", int(wave[0].n) == 1 and int(wave[0].hits) == 1 and int(wave[1].n) >= 2 and int(wave[1].hits) >= 2, wave)
+	var run := [go.call("elf", 35.0, {"run": 5.0, "t": 6.0}), go.call("demon", 25.0, {"run": 5.0, "t": 6.0})]
+	check("...an arrow and an ember are sent where one on the run will be: he runs to and fro at 5 m/s across your sight, 35 m and 25 m off, the crosshair on him, and most of them strike", run.all(func(q: Dictionary) -> bool: return int(q.n) >= 12 and float(q.hits) >= 0.75 * float(q.n)), run)
+	var hot: Dictionary = go.call("demon", 12.0, {"t": 9.0}); var mine: Dictionary = go.call("demon", 12.0, {"t": 9.0, "pull": true})
+	check("...the demon's staff rests by itself before it would seal itself, and goes on (nine seconds of it); with the trigger held it is yours, and seals as ever", not bool(hot.sealed) and float(hot.heat) >= 90.0 and int(hot.n) >= 35 and bool(mine.sealed), [hot, mine])
+	var draw: Dictionary = go.call("elf", 30.0, {"alt": true, "t": 1.5})
+	check("...nothing goes off by itself while the right button is held: the elf's heavy shot is drawn, yours to let go", int(draw.n) == 0 and float(draw.charge) > 1.0, draw)
+	# what is theirs but not a person: a giant turret yes, one the wood's puffballs no
+	var kit: RealmKit = gm.rm.kit; go.call("elf", 30.0, {"easy": false, "t": 0.1}); _wood_alone(en); var at := pl.pos + Vector3(9.0, 0, 0); var foe := Realm.Fighter.new(); foe.team = "them"
+	pl.yaw = -PI / 2.0; pl.pitch = -0.02; pl.update(0.0, cam, 0.0); gm.update(1.0 / 60.0); var seen := []
+	for kind: String in ["puff", "turret", "crystal"]:
+		var th := kit.add_thing({"kind": "puff" if kind == "puff" else kind + "x", "pos": at, "r": 0.8, "h": 2.4, "hp": 900.0, "max": 900.0, "team": "them"})
+		if kind == "crystal": th.elems = ["physical"]
+		gm.rm.me.fire_t = 0.0; seen.push_back(kit.by_itself(gm.rm.me, 0.0) != null); kit.things.erase(th)
+	check("...something of theirs right under the crosshair is shot at too, but not a puffball of the wood's (yours to time), nor what your people's blows do nothing to (6-A's crystals)", seen == [false, true, false], seen)
+	gm.guns.auto_fire = false
+
+## the four peoples' ultimates of stage 6 as they are shown ((다음 버전), C-ㄷ-14, the owner's: "솔직히 각 종족들의 궁극기가 이펙트가 불분명하고
+## 범위도 잘 모르겠어. 좀 눈에 띄게 해봐."; UltArt): each one's line is where it ends by the rules, on the ground there, in your side's
+## colour or the danger red; it comes and goes with what it shows. (How it is drawn: aim.tscn's _ult_check)
+func _law_ults(gm: Game, pl: Player, en: Enemies, cam: Camera3D) -> void:
+	Store.save = Store.save0(); Store.save.cleared = Array(Store.playable()); Store.fix_save(); Law.swear("elf"); Store.settings.realmMode = "sanctum"; seed(620)
+	gm.begin(10); var rm: Realm = gm.rm; var kit := rm.kit; var look := rm.look; var md: ModeSanctum = rm.mode; var me: Realm.Fighter = rm.me; rm.ai_off = true; rm.log_on = true
+	var A := Vector3(-78.0, 0.0, -4.0); var DT := 1.0 / 60.0; var g: Guns = gm.guns   # (fifty metres of flat, open ground beside the path)
+	var step := func(secs: float) -> void:
+		for i in maxi(1, roundi(secs / DT)): pl.update(DT, cam, 0.0); gm.rm.update(DT)
+	# everyone whole and far off, nothing lying about; you one of a people on the path, looking east
+	var set_up := func(race: String, at := A) -> void:
+		kit.clear(); md.overtime = false; md.set_phase("fight"); var i := 0
+		for f: Realm.Fighter in rm.all:
+			f.runes = {"a": "", "b": "", "c": ""}; rm.mend(f); f.gauge = 0.0; f.ult_t = 0.0; f.cast_t = 0.0; f.max_hp = 9000.0; f.hp = 9000.0; f.brain.erase("ult_at")
+			if not f.me: f.pos = Vector3(-132.0 + i * 3.0, 0.0, 18.0 if f.team == "us" else -18.0); f.vel = Vector3.ZERO; i += 1
+		rm.become(me, race); rm.mend(me); me.gauge = 0.0; me.ult_t = 0.0; me.pos = at; pl.reset(at.x, at.z, -PI / 2.0); pl.pos = at; g.trigger = false; g.ads_held = false; rm.press.clear(); pl.in_f = 0.0; step.call(0.7); rm.log.clear()
+	var one := func(team: String, race: String) -> Realm.Fighter:
+		if team == "me": return me
+		for f: Realm.Fighter in rm.all: if f.team == team and f.race == race and not f.me: return f
+		return null
+	var areas := func() -> Array: return look.root.get_children().filter(func(n: Node) -> bool: return n is UltArt.Area and not n.is_queued_for_deletion())
+	var told := func(a: UltArt.Area, what: String) -> Variant: return (a.mark.material_override as ShaderMaterial).get_shader_parameter(what)
+	# whether that is where it ends by the rules, all round: two centimetres within its line one is in it, two past it not
+	var ends := func(fd: Dictionary, r: float) -> bool:
+		var c: Vector3 = fd.pos
+		return range(16).all(func(i: int) -> bool: var d := Vector3(cos(i * TAU / 16.0), 0.0, sin(i * TAU / 16.0)); return kit.inside(fd, c + d * (r - 0.02)) and not kit.inside(fd, c + d * (r + 0.02)))
+	# ---- the three that lie on the ground, yours and one of theirs
+	var lines := {}
+	for q: Array in [["elf", "star", 9.0], ["dwarf", "dome", 6.0], ["demon", "furnace", 10.0]]:
+		for team: String in ["me", "them"]:
+			set_up.call(q[0]); var f: Realm.Fighter = one.call(team, q[0]); pl.pitch = -0.12
+			if team == "them": f.pos = A + Vector3(24.0, 0, 0); f.aim = Vector3(-1, 0, 0); f.yaw = PI / 2.0; f.brain.ult_at = A + Vector3(30.0, 0, 0)
+			step.call(0.05); f.gauge = 1000.0; kit.ult(f); step.call(0.25); var fd: Dictionary = kit.fields.filter(func(x): return UltArt.KIND.has(x.kind)).back(); var a: UltArt.Area = fd.node
+			lines["%s %s" % [team, q[1]]] = [a.kind == q[1] and fd.kind == q[1], a.r == q[2], ends.call(fd, a.r), a.position.distance_to(fd.pos) < 0.001 and a.mark.scale.x > a.r and a.mark.scale.y >= 4.5, a.foe == (team == "them"),
+				told.call(a, "u_line") == UltArt.rgb(Tele.DANGER if team == "them" else UltArt.OWN[q[1]][0]) and told.call(a, "u_foe") == (1.0 if team == "them" else 0.0), told.call(a, "u_k") == 1.0 and a.visible]
+	check("stage 6's ultimates (the owner's: \"범위도 잘 모르겠어. 좀 눈에 띄게 해봐\", C-ㄷ-14): the line of each of the three that lie on the ground (the elves' star 9 m, the dwarves' steam 6, the demons' fire 10), yours and one of theirs, is where it ends by the rules, all round: two centimetres within it one is in it, two past it not; in your people's own colour, one of theirs in the danger red with its stripes",
+		lines.size() == 6 and lines.values().all(func(l: Array) -> bool: return l.all(func(ok) -> bool: return ok == true)), lines)
+	# ---- the orc's: as far as his sword's waves strike
+	var waves := {}
+	for rune: String in ["", "orc_giant"]:
+		set_up.call("orc"); me.runes.a = rune; me.gauge = 1000.0; kit.ult(me); step.call(0.3); var early: int = areas.call().size(); step.call(0.5); var a: UltArt.Area = look._rages[me.id][0] if look._rages.has(me.id) else null
+		var e: Realm.Fighter = one.call("them", "elf"); var hits := []; var far := kit.wave_reach(me)
+		for d: float in [far - 0.05, far + e.R + 0.65]:   # (his body's width, and a frame of the wave's flight)
+			e.pos = A + Vector3(d, 0, 0); me.ult_t = 8.0; me.swing_t = 0.0; me.fire_t = 0.0; rm.log.clear(); g.trigger = true; step.call(0.9); g.trigger = false; step.call(1.0)
+			hits.push_back(rm.log.filter(func(x): return x[0] == "hurt" and int(x[1]) == e.id and str(x[5]) == "wave").size())
+		waves[rune] = [early, a != null and a.kind == "rage" and is_equal_approx(a.r, far) and not a.foe, roundi(far * 10.0), hits[0] >= 1, hits[1]]
+	set_up.call("elf"); var ork: Realm.Fighter = one.call("them", "orc"); ork.pos = A + Vector3(20.0, 0, 0); ork.yaw = PI / 2.0; ork.aim = Vector3(-1, 0, 0); ork.gauge = 1000.0; kit.ult(ork); step.call(0.8); var his: UltArt.Area = look._rages[ork.id][0]; var safe := [his.foe, his.r - kit.wave_reach(ork) < 1.0]
+	for k: float in [-0.95, 0.02]:
+		me.pos = ork.pos - Vector3(his.r + k, 0, 0); pl.pos = me.pos; me.inv = 0.0; ork.ult_t = 8.0; rm.log.clear()
+		for i in 60: ork.aim = Vector3(-1, 0, 0); kit.act(ork, {"fire": true}, 0.0); step.call(DT)
+		step.call(0.8); safe.push_back(rm.log.filter(func(x): return x[0] == "hurt" and int(x[1]) == me.id and str(x[5]) == "wave").size() > 0)
+	check("...the orc's, once he has roared, is as far off as the waves of his sword strike: whoever of theirs stands within yours is met by them (14.2 m; 20.2 with the giant's rune), whoever is a body's width and more past it is not; past the line of one of theirs none of his strikes you",
+		waves[""] == [0, true, 142, true, 0] and waves["orc_giant"] == [0, true, 202, true, 0] and safe == [true, true, true, false], [waves, safe])
+	# ---- how far the dwarf's turret shoots: its dashed line
+	set_up.call("dwarf"); me.gauge = 1000.0; kit.ult(me); step.call(0.1); var dm: Dictionary = kit.fields.filter(func(x): return x.kind == "dome").back(); var T: Vector3 = dm.pos; var past: float = told.call(dm.node, "u_far"); var mark_e: Realm.Fighter = one.call("them", "orc"); var shoots := []
+	for d: float in [past - 0.3, past + 0.4]:   # (east of it, along the open ground)
+		mark_e.pos = T + Vector3(d, 0, 0); step.call(0.1); shoots.push_back((dm.thing as Dictionary).aim != null)
+	check("...and a dashed line as far from the dwarf's turret as it shoots, over the ground (its 26 m are from its eye, four metres up): it turns on one a step within it, not on one a step past it", past > 25.0 and past < 26.0 and shoots == [true, false], [past, shoots, (dm.thing as Dictionary).get("top")])
+	# ---- on uneven ground what stands on the line stands on the ground there; and it goes with the demon, who walks
+	var at := Vector3.ZERO; var most := 0.0
+	for x in range(-70, 71, 7):
+		for z in range(-42, 43, 7):
+			var c := Vector3(x, 0, z); c.y = Phys.ground_at(c.x, 1.0, c.z, 0.3); var hh := range(24).map(func(i: int) -> float: return Phys.ground_at(c.x + cos(i * TAU / 24.0) * 10.0, c.y + 1.6, c.z + sin(i * TAU / 24.0) * 10.0, 0.12) - c.y); var d: float = hh.max() - hh.min()
+			if c.y < 0.6 and hh.min() > -2.0 and d < 1.7 and hh.filter(func(v: float) -> bool: return absf(v) > 0.2).size() > most: most = hh.filter(func(v: float) -> bool: return absf(v) > 0.2).size(); at = c
+	var lies := func(a: UltArt.Area) -> int:   # (at how many of its 72 places it is on what a ray from over them meets)
+		return range(UltArt.SIDES).filter(func(i: int) -> bool:
+			var w := a.position + Vector3(cos(i * TAU / UltArt.SIDES) * a.r, 1.6, sin(i * TAU / UltArt.SIDES) * a.r); var y: float = w.y - Phys.rh_t if Phys.raycast_static(w, Vector3.DOWN, 6.0) else 0.0; return absf(a.position.y + a.hs[i] - y) < 0.06).size()
+	set_up.call("demon"); me.gauge = 1000.0; kit.ult(me); step.call(0.2); var fire: UltArt.Area = kit.fields.filter(func(x): return x.kind == "furnace").back().node; var goes := []; pl.in_f = 1.0
+	for i in 60: step.call(DT); goes.push_back(fire.position.distance_to(me.pos))
+	pl.in_f = 0.0; var walked: float = me.pos.distance_to(A); me.pos = at; pl.pos = at; pl.vel = Vector3.ZERO; step.call(0.4)
+	var uneven := [most, lies.call(fire), fire.position.distance_to(me.pos) < 0.05, told.call(fire, "u_mid").distance_to(me.pos) < 0.05]
+	check("...what stands on the line stands on the ground there: where a good part of the ring is on steps and roots, all but the very edges of them; and the demon's goes with him as he walks", most >= 4 and uneven[1] >= 62 and uneven[2] and uneven[3] and walked > 3.0 and goes.max() < 0.15, [at, uneven, walked, goes.max()])
+	# ---- it goes when what it shows is over, and is out of the world soon after
+	var over := {}; var gone := func(why: String) -> void: step.call(0.05); var n: int = areas.call().size(); step.call(0.6); over[why] = [n, areas.call().size()]
+	set_up.call("elf"); pl.pitch = -0.1; me.gauge = 1000.0; step.call(0.1); kit.ult(me); step.call(3.7); gone.call("the star, its arrows down")
+	set_up.call("dwarf"); me.gauge = 1000.0; kit.ult(me); step.call(0.5); kit.hurt_thing(kit.things.filter(func(x): return x.kind == "turret").back(), 1e9, "physical", one.call("them", "orc")); gone.call("the turret broken")
+	set_up.call("demon"); me.gauge = 1000.0; kit.ult(me); step.call(0.5); me.inv = 0.0; rm.slay(me, null); gone.call("the demon down")
+	for why: String in ["its time over", "he falls", "another people", "all of it cleared"]:
+		set_up.call("orc"); me.gauge = 1000.0; kit.ult(me); step.call(0.8); var was: int = look._rages.size()
+		match why:
+			"its time over": me.ult_t = 0.04
+			"he falls": me.inv = 0.0; rm.slay(me, null)
+			"another people": rm.become(me, "elf"); me.ult_t = 0.0
+			"all of it cleared": kit.clear(); me.ult_t = 0.0
+		gone.call("the orc: " + why); over["the orc: " + why].append_array([was, look._rages.size()])
+	set_up.call("orc"); var al: Realm.Fighter = one.call("us", "demon"); rm.become(al, "orc"); al.gauge = 1000.0; kit.ult(al); var th_: Realm.Fighter = one.call("them", "orc"); th_.gauge = 1000.0; kit.ult(th_); step.call(0.9)
+	var others := [look._rages.has(al.id) and look._rages[al.id][0] == null, look._rages.has(th_.id) and look._rages[th_.id][0] != null and (look._rages[th_.id][0] as UltArt.Area).foe, look._rages.has(me.id)]; rm.become(al, "demon")
+	check("...each is over with what it shows (fading for less than half a second, then out of the world): the star when its arrows are down, the steam when the turret is broken, the fire when the demon falls, the orc's when his rage is out, or he is down, or another people, or all of it is cleared away; one of theirs in his rage has his line as well, one of yours only his flames",
+		over.values().all(func(o: Array) -> bool: return o[0] <= 1 and o[1] == 0) and over.size() == 7 and over.values().slice(3).all(func(o: Array) -> bool: return o[2] == 1 and o[3] == 0) and others == [true, true, false], [over, others])
+	# ---- where the elves' would come down, before it is called
+	var there := []; var not_there := []
+	for q: Array in [[0.0, -0.35], [0.0, -0.1], [0.0, 0.0], [0.4, 0.25], [-0.6, -0.05], [2.2, -0.02]]:
+		set_up.call("elf"); pl.yaw = -PI / 2.0 + q[0]; pl.pitch = q[1]; me.gauge = 1000.0; step.call(0.3); var a: UltArt.Area = look._aim
+		if a == null or not told.call(a, "u_k") > 0.5: there.push_back("none"); continue
+		var place := a.position; kit.ult(me); var fd: Dictionary = kit.fields.filter(func(x): return x.kind == "star").back(); step.call(0.05); there.push_back([a.r == float(fd.r) and a.kind == "aim", snappedf(place.distance_to(fd.pos), 0.001), look._aim == null, areas.call().size() == 1])
+	set_up.call("elf"); me.gauge = 990.0; step.call(0.3); not_there.push_back(look._aim == null); me.gauge = 1000.0; md.set_phase("wait"); step.call(0.3); not_there.push_back(look._aim == null or not rm.mode.held(me)); md.set_phase("fight")
+	for r: String in ["dwarf", "orc", "demon"]: set_up.call(r); me.gauge = 1000.0; step.call(0.3); not_there.push_back(look._aim == null)
+	set_up.call("elf"); pl.pitch = -0.15; me.gauge = 1000.0; step.call(0.5); var lit := [snappedf(told.call(look._aim, "u_k"), 0.01)]; one.call("them", "orc").pos = look._aim.position + Vector3(5.0, 0, 0); step.call(0.3); lit.push_back(told.call(look._aim, "u_k")); rm.slay(me, null); step.call(0.5); lit.push_back(look._aim == null)
+	check("...with the elf's gauge full a dashed line shows where his rain of stars would come down, and it comes down just there, whether he looks at the ground before him, far off, up or at a wall; brighter once one of theirs is in it, gone once it is called or he is down; none before the gauge is full, nor for the other peoples",
+		there.all(func(t) -> bool: return t is Array and t[0] and t[1] < 0.01 and t[2] and t[3]) and not_there == [true, true, true, true, true] and lit == [0.75, 1.0, true], [there, not_there, lit])
+	# ---- its arrows: each that strikes someone comes down on him, others about it, all within the line, out of the circle in the sky
+	set_up.call("elf"); pl.pitch = -0.1; me.gauge = 1000.0; step.call(0.1); kit.ult(me); var st: Dictionary = kit.fields.filter(func(x): return x.kind == "star").back(); step.call(0.3); var v: Realm.Fighter = one.call("them", "orc"); v.pos = (st.pos as Vector3) + Vector3(4.0, 0, 0); look._rain = null; look.star(v.pos, true, false, st); var rain: Array = look._rain.list if look._rain != null else []
+	var falls := [rain.size(), rain.size() > 0 and (rain[0][1] as Vector3).distance_to(v.pos + Vector3(0, 0.9, 0)) < 0.01, rain.all(func(x: Array) -> bool: return Vector2(x[1].x - st.pos.x, x[1].z - st.pos.z).length() < 9.0 and absf(x[0].y - x[1].y) > 11.0 and x[5] == 0.0)]
+	look.star(v.pos, true, true, st); falls.push_back(look._rain.list.back()[5]); step.call(4.5); falls.append_array([look._rain.list.size(), look._rain.arrows.visible, look._rain.rings.visible])
+	check("...its arrows are seen to fall: the one that strikes somebody all the way down onto him, two more beside it (one on 낮음) that strike nobody, every one of them within the line; red from one of theirs; none left when it is over", falls == [3 if not UltArt.plain else 2, true, true, 1.0, 0, false, false], [falls, UltArt.plain])
+	# ---- what the settings ask of it
+	var calm := []
+	for q: Array in [[false, false], [true, true]]:
+		Store.settings.flashLess = q[0]; Store.settings.motionLess = q[1]; set_up.call("demon"); var fo: Realm.Fighter = one.call("them", "demon"); fo.pos = A + Vector3(20, 0, 0); fo.gauge = 1000.0; kit.ult(fo); var beats := {}; var turns := {}; var a: UltArt.Area = kit.fields.back().node
+		for i in 40: step.call(DT); beats[snappedf(told.call(a, "u_beat"), 0.01)] = true; turns[snappedf(told.call(a, "u_turn"), 0.01)] = true
+		calm.push_back([beats.size() > 1, turns.size() > 1])
+	Store.settings.flashLess = false; Store.settings.motionLess = false
+	check("...with 번쩍임 줄이기 and 움직임 줄이기 the line of one of theirs does not beat, and nothing within it turns", calm == [[true, true], [false, false]], calm)
+	# ---- in words
+	var said := {}; var hu := RealmHud.new()
+	for r: String in Races.ORDER: set_up.call(r); me.gauge = 1000.0; said[r] = [RealmHud.reach(rm, me), hu.prompt(rm, me, false).ends_with(" · " + RealmHud.reach(rm, me)), hu.prompt(rm, me, true) == "비기 버튼 · %s\n%s" % [Races.R[r].ult, RealmHud.reach(rm, me)], hu.chips(rm, me)[5][3]]
+	set_up.call("orc"); me.runes.a = "orc_giant"; said["the giant's rune"] = [RealmHud.reach(rm, me)]
+	var M = load("res://scripts/main.gd"); var bold: FontFile = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-SemiBold.ttf"); var mono: FontFile = load("res://fonts/ibmplexmono_IBMPlexMono-SemiBold.ttf").duplicate(); mono.fallbacks = [bold]; var meets := []; var widest := 0.0
+	for r: String in Races.ORDER + ["star", "dome", "furnace"]:   # (as _prompt draws them, the ready line and the danger line, at every size of phone and tablet and beside a camera hole)
+		var ready := Races.ORDER.has(r); var words := "적 %s 안 · 바깥까지 10 m" % RealmHud.PERIL[r] if not ready else ""
+		if ready: set_up.call(r); me.runes.a = "orc_giant" if r == "orc" else ""; me.gauge = 1000.0; words = hu.prompt(rm, me, true)
+		var wide := (Array(words.split("\n")).map(func(l: String) -> float: return mono.get_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x).max() as float) + 16.0 if ready else bold.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 26.0; widest = maxf(widest, wide)
+		for q: Array in [[Vector2(915, 412), [0.0, 0.0, 0.0, 0.0]], [Vector2(780, 360), [0.0, 0.0, 0.0, 0.0]], [Vector2(740, 320), [0.0, 0.0, 0.0, 0.0]], [Vector2(915, 572), [0.0, 0.0, 0.0, 0.0]], [Vector2(915, 412), [32.0, 0.0, 24.0, 0.0]], [Vector2(780, 360), [32.0, 0.0, 24.0, 0.0]], [Vector2(740, 320), [32.0, 0.0, 24.0, 0.0]]]:
+			var s: Vector2 = q[0]; var box := Rect2(s.x / 2.0 - wide / 2.0, s.y / 2.0 + (55.0 if ready else 50.0), wide, 39.0 if ready else 27.0); var b: Dictionary = M.touch_buttons_for(s, q[1], false, true); var pad: Rect2 = M.touch_rects_for(s, q[1]).pad
+			for k: String in b: if (b[k][0] as Vector2).clamp(box.position, box.end).distance_to(b[k][0]) < float(b[k][1]) + 2.0: meets.push_back([r, s, k, snappedf(wide, 1.0)])
+			if box.intersects(pad): meets.push_back([r, s, "pad", snappedf(wide, 1.0)])
+	check("...and on a phone or a tablet neither those words nor the danger's meet a button or the arrows, at any size, nor beside a camera hole", meets.is_empty() and widest > 100.0, [meets, widest])
+	var red := []; set_up.call("elf"); var fe: Realm.Fighter = one.call("them", "elf"); fe.brain.ult_at = A + Vector3(4.0, 0, 0); red.push_back(RealmHud.peril(rm, me)); fe.gauge = 1000.0; kit.ult(fe); step.call(0.1); red.push_back(RealmHud.peril(rm, me))
+	me.pos = A + Vector3(-4.95, 0, 0); red.push_back(RealmHud.peril(rm, me)); me.pos = A + Vector3(-5.05, 0, 0); red.push_back(RealmHud.peril(rm, me)); me.pos = A; me.alive = false; red.push_back(RealmHud.peril(rm, me)); me.alive = true
+	set_up.call("elf"); me.gauge = 1000.0; pl.pitch = -1.2; step.call(0.1); kit.ult(me); step.call(0.1); red.push_back(RealmHud.peril(rm, me))
+	check("...and the screen says how far: each people's own once its gauge is full (after its name under the crosshair, on a phone under it, and on its key's square), and, in one of theirs, which it is and how far it is to its edge, there as soon as you are in it and gone as you step out",
+		said == {"elf": ["점선 안 반지름 9 m", true, true, "준비 · 9 m"], "dwarf": ["방벽 6 m · 사격 26 m", true, true, "준비 · 6 m"], "orc": ["검기 14 m", true, true, "준비 · 14 m"], "demon": ["내 둘레 10 m", true, true, "준비 · 10 m"], "the giant's rune": ["검기 20 m"]}
+		and red == ["", "적 별빛 유성우 안 · 바깥까지 5 m", "적 별빛 유성우 안 · 바깥까지 1 m", "", "", ""], [said, red])
+	# ---- what is first seen in the thick of the fight is made ready before it (1.105.0's rule, Rehearsal)
+	var kept := {}; var bows := []; var need := {"elf": ["arrow", "mark", "ring", "sky", "wall"], "dwarf": ["dome", "mark"], "orc": ["coat", "mark", "wall", "wave"], "demon": ["mark", "wall"]}
+	for q: Array in [["elf", 10], ["dwarf", 10], ["orc", 16], ["demon", 16]]:
+		Store.save.law = Law.blank(); Law.swear(q[0]); Store.settings.realmMode = "solo"; gm.begin(q[1]); rm = gm.rm; me = rm.me; var ready := {}; var used := {}
+		for it: Array in rm.look.first(): if it[1] is ShaderMaterial: ready[UltArt._shaders.find_key((it[1] as ShaderMaterial).shader)] = true
+		var led := en.first(); bows.push_back([en.list.any(func(x: Enemies.Foe) -> bool: return Folk.KINDS.has(x.type)), ["aim0", "aim1"].all(func(k: String) -> bool: return led.any(func(it: Array) -> bool: return it[1] == en.folk._mats.get(k)))])
+		me.max_hp = 1e6; me.hp = 1e6; pl.pitch = -0.2; me.gauge = 1000.0; step.call(0.2); rm.kit.ult(me)
+		for i in 90:
+			g.trigger = q[0] == "orc"; me.hp = 1e6; step.call(DT)
+			for n: Node in rm.look._root().find_children("*", "GeometryInstance3D", true, false):
+				var k = UltArt._shaders.find_key((n as GeometryInstance3D).material_override.shader) if (n as GeometryInstance3D).material_override is ShaderMaterial else null
+				if k != null: used[k] = true
+		g.trigger = false; var u := used.keys(); u.sort(); kept[q[0]] = [u == need[q[0]], used.keys().all(func(k) -> bool: return ready.has(k)), u]
+	Store.save.law.won = ["dwarf"]; gm.begin(1); var HT := en.turret; var mine := {}
+	for it: Array in en.first(): if it[1] is ShaderMaterial: mine[UltArt._shaders.find_key((it[1] as ShaderMaterial).shader)] = true
+	check("...everything of them that is first seen in the middle of a fight is drawn behind the briefing beforehand: each people's own in stage 6, the line of light its archers aim with, and the wall of the turret the dwarf leaves you", kept.values().all(func(k: Array) -> bool: return k[0] and k[1]) and mine.has("dome") and mine.has("mark") and bows.any(func(b: Array) -> bool: return b[0]) and bows.all(func(b: Array) -> bool: return b[0] == b[1]), [kept, mine.keys(), bows])
+	# ---- the dwarf's reward has the same wall (HeroTower, stages 1 to 5)
+	for x in en.list.duplicate(): if x.type != "thug" or x.boss or x.helmet or en.list.size() > 1 and x != en.list[0]: en.vanish(x)
+	var him: Enemies.Foe = en.list[0]; him.hp = 1e6; him.pos = Vector3(60.0, 0.0, 60.0); pl.reset(0.0, 6.0, 0.0); pl.grounded = true; HT.gauge = HeroTower.full(); var up := HT.press(); HT.update(DT); var D := HT.dome; var B := HT.body
+	var wall := [up, D != null and D.r == float(Races.ULT.dwarf.r) and D.kind == "dome" and not D.foe, range(16).all(func(i: int) -> bool: var d := Vector3(cos(i * TAU / 16.0), 0.0, sin(i * TAU / 16.0)); return HT.inside(B.pos + d * 5.98) and not HT.inside(B.pos + d * 6.02)), told.call(D, "u_far")]
+	var shot_at := []; var line_: float = told.call(D, "u_far"); var eye := B.pos + Vector3(0.0, TurretArt.EYE * B.k, 0.0); var open_ := Vector3.ZERO
+	for i in 48:   # (a way over the yard with nothing between)
+		var d := Vector3(cos(i * TAU / 48.0), 0.0, sin(i * TAU / 48.0))
+		if open_ == Vector3.ZERO and [-0.35, 0.35].all(func(k: float) -> bool: var at_ := B.pos + d * (line_ + k); return absf(Phys.ground_at(at_.x, 3.0, at_.z, 0.3) - B.pos.y) < 0.01 and Phys.line_of_sight(eye, at_ + Vector3(0.0, him.H * 0.55, 0.0))): open_ = d
+	for k: float in [-0.35, 0.35]:
+		him.pos = B.pos + open_ * (line_ + k); him.alert = true; HT.near = null; HT._look_t = 0.0; HT.update(DT); shot_at.push_back(HT.near == him)
+	HT.left = 0.01; HT.update(DT); wall.append_array([HT.dome == null, HT._thin.size()])
+	for i in 40: HT.update(DT)
+	wall.push_back(HT._thin.size())
+	check("...and the turret the dwarf leaves you stands in the same wall: six metres round it, where it ends for whoever is scalded in it; its dashed line as far off as it shoots; thinned out and gone when the turret is", wall.slice(0, 3) == [true, true, true] and absf(float(wall[3]) - past) < 0.05 and shot_at == [true, false] and wall.slice(4) == [true, 1, 0], [wall, shot_at, open_])
+	Store.save.law = Law.blank(); gm.begin(1)
 
 ## 6-A: you are the one of the party you swore to be, to the end; down for good, you look on with one still standing
 func _law_party(gm: Game, pl: Player, w: World, cam: Camera3D) -> void:

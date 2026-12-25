@@ -879,8 +879,9 @@ func first() -> Array:
 	if list.any(func(e: Foe) -> bool: return e.type == "sniper"): l.push_back([box, _laser_mat()])
 	if colossus != null or list.any(func(e: Foe) -> bool: return e.zb != null): var pm := ShaderMaterial.new(); pm.shader = ZombieArt.pool_shader(); l.push_back([ZombieArt.pool_mesh(), pm])   # (the blood under one that lies; 2-2's come off the giant later)
 	if robots != null: l.append_array(robots.first(list))
+	if list.any(func(e: Foe) -> bool: return Folk.KINDS.has(e.type)): l.append_array(folk.first())
 	if toys.world != null and toys.world.toy != null: l.append_array(toys.brk.first())
-	if turret != null: l.append_array(TurretArt.first("us"))   # (your own giant one, not up yet)
+	if turret != null: UltArt.plain = gfx <= 0; l.append_array(TurretArt.first("us") + UltArt.first(["dwarf"]))   # (your own giant one, not up yet)
 	var kinds := {}
 	for e: Foe in list:
 		if kinds.has(e.type): continue

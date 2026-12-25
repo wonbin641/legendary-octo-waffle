@@ -38,8 +38,9 @@ var near: Enemies.Foe = null        # whom it shoots at
 var shots: Array = []               # its missiles: {p, v, life, age, seek, off (from its mouth), node}
 var stand := Stand.new()
 var built := 0; var fired := 0; var struck_n := 0; var mended := 0.0; var lost := 0.0   # (for the checks and the bots: turrets, missiles, those that hit, health given back and lost)
-var rig: TurretArt.Rig; var bar: HpBar; var dome: MeshInstance3D
+var rig: TurretArt.Rig; var bar: HpBar; var dome: UltArt.Area = null   # (its wall, and the line where it ends: the dwarf's own ultimate's, (다음 버전))
 var _old: Array = []                # those folding away or lying broken, till they are gone
+var _thin: Array = []               # their walls, thinning out
 var _bolt_t := 0.0; var _look_t := 0.0; var _steam_t := 0.0
 
 ## You as one who goes for the turret finds you: at its side nearest him, and what he does to you done to it
@@ -109,7 +110,7 @@ func _build() -> void:
 	if is_instance_valid(rig_root()): _retire(true)
 	rig = TurretArt.make("us", body.k, fx); add_child(rig.root); rig.place(body.pos, float(sp.yaw))
 	bar = HpBar.new(HpBar.OURS); bar.base = 1.7; bar.top_level = true; add_child(bar); bar.global_position = body.pos + Vector3(0, body.top() + 0.4, 0)
-	dome = TurretArt.wall(); dome.top_level = true; add_child(dome); dome.global_position = body.pos; dome.scale = Vector3.ONE * 0.1
+	UltArt.plain = en.gfx <= 0; dome = UltArt.Area.new("dome", false, float(U().r), HIGH, UltArt.flat(float(U().reach), TurretArt.EYE * body.k - 1.0)); add_child(dome); dome.step(body.pos, 1.0, left, 0.0)
 	Snd.play("rm_ult_dwarf", 1.0, body.pos); Snd.play("tw_build", 0.9, body.pos); you.shake = maxf(you.shake, 0.2); en.noise(body.pos, 25.0)
 	game.say_feed("거대 룬 포탑을 세웠습니다 · %d초" % roundi(left))
 
@@ -130,7 +131,7 @@ func _retire(folds: bool) -> void:
 	else: rig.ruin()
 	_old.push_back(rig); rig = null
 	if bar != null: bar.queue_free(); bar = null
-	if dome != null: dome.queue_free(); dome = null
+	if dome != null: dome.close(); _thin.push_back(dome); dome = null
 
 ## the fight is over with, or another begins: all of it out of the world (Enemies.clear)
 func leave() -> void:
@@ -146,6 +147,10 @@ func update(dt: float) -> void:
 		if not is_instance_valid(r.root): _old.remove_at(i); continue
 		r.update(dt)
 		if r.done: _old.remove_at(i)
+	for i in range(_thin.size() - 1, -1, -1):
+		var a: UltArt.Area = _thin[i]
+		a.step(a.position, 1.0, 0.0, dt)
+		if a.done: a.queue_free(); _thin.remove_at(i)
 	if body == null: _charge(float(Races.GAUGE.sec) * dt); return
 	left -= dt
 	if hp <= 0.0 or left <= 0.0: _end(hp <= 0.0); return
@@ -164,7 +169,7 @@ func update(dt: float) -> void:
 	if near != null: rig.aim(MitePal.aim_at(near))
 	rig.update(dt)
 	bar.visible = health() < 0.999; bar.set_frac(health())
-	dome.scale = Vector3.ONE * float(U().r) * minf(1.0, maxf(0.1, rig.age / 0.45)); TurretArt.steam(fx, body.pos, float(U().r), dt)
+	dome.step(body.pos, 1.0, left, dt); TurretArt.steam(fx, body.pos, float(U().r), dt)
 
 ## inside its wall of steam
 func inside(p: Vector3) -> bool:
