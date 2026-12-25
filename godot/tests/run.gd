@@ -22368,6 +22368,21 @@ func _korea_war() -> void:
 	for k: String in War.PLANS: W.start(k, 3); for i in 900: W.step(1.0 / 30.0)
 	for k: String in War.PLANS: W.start(k, 3); for i in 120: W.step(1.0 / 30.0); went[k] = [W.units.size(), W.over]
 	check("each of the five wars begins and goes on", went.size() == 5 and went.values().all(func(q: Array) -> bool: return q[0] >= 100 and q[1] == -1), went)
+	# ---- and how each ends (the owner's: "결국엔 국군이 북한을 점령하는 걸로 결론이 나야 해"), whatever the director does to the South first
+	var turns := {}   # (one war to its end is most of a minute; the other plans' ends: korea_show.tscn, sim=1200)
+	for k: String in War.PLANS:
+		W.start(k, 5); var T0 := float(War.PLANS[k].turn); W.time = T0 - 1.0; W.step(0.05); var before := W.turned; for i in 40: W.step(0.05)
+		turns[k] = before < 0.0 and absf(W.turned - T0) < 0.6 and W.will(0) == "push" and W.will(1) == "hold" and W.units.all(func(q: War.Unit) -> bool: return q.side == 0 or q.again <= 1)
+	check("in each of the five wars the South's counter-attack comes when the plan says: from then on it goes on and the North only holds", turns.size() == 5 and turns.values().all(func(q: bool) -> bool: return q), turns)
+	W.start("all", 5); for name_: String in ["서울", "부산", "대전", "대구", "광주"]: W.order_nuke_now(Korea.at(Korea.city(name_)[1], Korea.city(name_)[2]), 1000.0, true)
+	while W.over < 0 and W.time < 1200.0: W.step(0.05)
+	check("a war ends one way, the South's army in all twenty towns of the North, even with five of the South's cities bombed at the start", W.over == 0 and W.taken() == Korea.NORTH_CITIES.size() and W.towns.all(func(t: War.Town) -> bool: return t.side == 0), [W.over, W.taken(), W.time])
+	var flags: Array = w.korea.flags.map(func(f: Dictionary) -> bool: return f.north)
+	var cam := WarCam.new(); cam.setup(W); cam.step(0.1, 0.1); var last := str(W.events[-1].kind); var sent := W.shots.size(); for i in 400: W.step(0.05)
+	var left := W.units.filter(func(q: War.Unit) -> bool: return q.alive and q.foe != null).size(); var red := 0.0; for q: float in W.field.hold: red = maxf(red, q)
+	check("and then it is over: the camera goes up over the North, nobody fires, the aeroplanes go home and all of the map is the South's colour", last == "end" and cam.S.r == 95.0 and left == 0 and W.shots.is_empty() and W.air.seekers.is_empty() and W.air.planes.all(func(a: WarAir.Craft) -> bool: return a.job == "home" or not a.alive) and red == 0.0, [last, cam.S.get("r"), sent, left, W.shots.size(), red])
+	W.start("all", 1); var flown: Array = w.korea.flags.map(func(f: Dictionary) -> bool: return f.north); var seoul: War.Town = W.towns[0]; seoul.side = 1; W._fallen(seoul); var lost: Array = w.korea.flags.map(func(f: Dictionary) -> bool: return f.north)
+	check("the flags are the holder's: the South's on all five poles once it is over, Pyongyang and Paektu too; each side's own again as a war begins; the North's over Seoul if it falls", flags == [false, false, false, false, false] and flown == [false, false, false, true, true] and lost == [false, false, true, true, true], [flags, flown, lost])
 	# ---- what the desk asks for
 	W.start("all", 1); var c := Korea.at(Korea.city("평양")[1], Korea.city("평양")[2]); var n := W.shots.size(); W.order_barrage(0, c); var shells := false
 	var bombers := 0; W.order_raid(0, c); bombers = W.air.count(0); var m := W.order_missile(0, c); var up := 0.0

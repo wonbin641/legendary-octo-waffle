@@ -7,17 +7,21 @@ extends Node3D
 ## itself in a town of its own; guns, rockets and missiles fire from behind, aeroplanes cross over (WarAir), towns come down
 ## (WarTown), and the great bombs fall (WarNuke). Each unit is led by one of the named soldiers (Soldiers).
 ##   plan      what the two sides mean to do (PLANS), `start` begins it again from a seed
+##   turn      however it has gone, there comes the South's great counter-attack (_turn), and it ends one way: the South's army in every
+##             town of the North (_won; the owner's: "결국엔 국군이 북한을 점령하는 걸로 결론이 나야 해")
 ##   step      a moment of it; everything goes by it (slow motion, a pause)
 ##   order_*   what the director asks for from outside (WarUi): a barrage, an air raid, a missile, the bomb, an advance
 ##   events    what has just been worth looking at, for the camera that chooses for itself (WarCam)
 ## The land is Korea's; nothing of the first-person game (Phys, Enemies, Guns) takes part.
 
 const PLANS := {
-	"all": {"name": "전면전", "say": "두 군대가 온 전선에서 맞붙습니다", "will": ["push", "push"], "nuke": 0.0},
-	"south": {"name": "북한군 공세", "say": "북한군이 군사분계선을 넘어 내려옵니다", "will": ["hold", "push"], "nuke": 0.0},
-	"north": {"name": "국군 북진", "say": "국군이 압록강을 향해 올라갑니다", "will": ["push", "hold"], "nuke": 0.0},
-	"guns": {"name": "포격전", "say": "아무도 넘지 않고 포와 미사일, 비행기로만 싸웁니다", "will": ["stay", "stay"], "nuke": 0.0},
-	"doom": {"name": "핵전쟁", "say": "전면전 끝에 핵무기가 오갑니다", "will": ["push", "push"], "nuke": 32.0}}
+	"all": {"name": "전면전", "say": "두 군대가 온 전선에서 맞붙습니다", "will": ["push", "push"], "nuke": 0.0, "turn": 240.0},
+	"south": {"name": "북한군 공세", "say": "북한군이 군사분계선을 넘어 내려옵니다", "will": ["hold", "push"], "nuke": 0.0, "turn": 300.0},
+	"north": {"name": "국군 북진", "say": "국군이 압록강을 향해 올라갑니다", "will": ["push", "hold"], "nuke": 0.0, "turn": 150.0},
+	"guns": {"name": "포격전", "say": "한동안 아무도 넘지 않고 포와 미사일, 비행기로만 싸웁니다", "will": ["stay", "stay"], "nuke": 0.0, "turn": 240.0},
+	"doom": {"name": "핵전쟁", "say": "전면전 끝에 핵무기가 오갑니다", "will": ["push", "push"], "nuke": 32.0, "turn": 150.0}}   # (turn: when the South's counter-attack comes, at the latest)
+const LOW := [16, 40]                # ...or sooner: with no more towns, or no more units, than this left to the South
+const LAST := 200.0                  # so long after it the North has nobody left to raise
 const SIDE := ["국군", "북한군"]
 ## what a unit of each kind is: how many of it, its strength, how fast (m/s), how far it fires (and no nearer than), how often, how hard
 const KIND := {
@@ -63,6 +67,8 @@ class Field:
 			for i in range(maxi(0, ci - q), mini(W - 1, ci + q) + 1):
 				var d := Vector2(i - ci, j - cj).length() * 4.0
 				if d < r: hold[j * W + i] = move_toward(hold[j * W + i], float(side), k * (1.0 - 0.6 * d / r))
+	func sweep(k: float) -> void:   # (all of it the South's, a little at a time)
+		for c in W * H: hold[c] = maxf(0.0, hold[c] - k)
 	func of(p: Vector2) -> float: return hold[clampi(int((p.y - Korea.Z0) / 4.0), 0, H - 1) * W + clampi(int((p.x - Korea.X0) / 4.0), 0, W - 1)]
 	func scorch(p: Vector2, r: float, k: float) -> void: _dab(p, r, k, 0)
 	func ash(p: Vector2, r: float, k: float) -> void: _dab(p, r, k, 1)
@@ -83,7 +89,8 @@ var fx: WarFx; var town: WarTown; var air: WarAir; var field: Field
 var units: Array[Unit] = []; var towns: Array[Town] = []; var shots: Array[Shot] = []; var nukes: Array[WarNuke] = []; var fires: Array = []; var craters: Array = []
 var events: Array = []               # [{at, w, t, kind, ref}] the latest last
 var plan := "all"; var seed_ := 1; var R := RandomNumberGenerator.new()
-var time := 0.0; var over := -1      # who has won (-1: nobody yet)
+var time := 0.0; var over := -1      # who has won (-1: nobody yet; 0: the South, the only end there is)
+var turned := -1.0                   # when the counter-attack began (-1: not yet)
 var lost := [0, 0]; var razed := 0; var bombs := 0
 var show_hold := true
 var say: Callable                    # (text, big) what the screen tells (WarUi)
@@ -98,7 +105,7 @@ func setup(w: World, plan_ := "all", s := 1) -> void:
 func start(plan_: String, s: int) -> void:
 	_loose()
 	for c in get_children(): remove_child(c); c.free()
-	plan = plan_; seed_ = s; R.seed = s * 7919 + 17; time = 0.0; over = -1; lost = [0, 0]; razed = 0; bombs = 0; jolt = 0.0; orders = []; _doom = 0.0; _heard = {}; _late = []; _net_t = 0.0; _town_t = 0.0; _burn_t = 0.0; _far = 0.0; _mm = {}; _shot_mm = {}; _net = {}
+	plan = plan_; seed_ = s; R.seed = s * 7919 + 17; time = 0.0; over = -1; turned = -1.0; lost = [0, 0]; razed = 0; bombs = 0; jolt = 0.0; orders = []; _doom = 0.0; _heard = {}; _late = []; _net_t = 0.0; _town_t = 0.0; _burn_t = 0.0; _far = 0.0; _mm = {}; _shot_mm = {}; _net = {}
 	units.clear(); towns.clear(); shots.clear(); nukes.clear(); fires.clear(); craters.clear(); events.clear()
 	fx = WarFx.new(); add_child(fx); fx.rng.seed = s; field = Field.new(); _marks_up()
 	town = WarTown.new(); add_child(town); town.war = self; town.setup(K, fx); air = WarAir.new(); add_child(air); air.setup(self)
@@ -125,6 +132,7 @@ func _loose() -> void:
 
 func _marks_up() -> void:
 	for m: Dictionary in K.marks: m.up = true; m.hurt = 0.0; (m.node as Node3D).visible = true; (m.node as Node3D).transform = Transform3D.IDENTITY
+	for f: Dictionary in K.flags: KoreaArt.hoist(f, f.was)
 	if K.fence != null:
 		for i in K.fence_at.size(): if K.has_meta("f%d" % i): K.fence.multimesh.set_instance_transform(i, K.get_meta("f%d" % i)); K.remove_meta("f%d" % i)
 	_ground_set("glows", [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO])
@@ -238,8 +246,8 @@ func nearest_foe(u: Unit, r: float, least := 0.0) -> Unit:
 
 func will(side: int) -> String:
 	var w: String = PLANS[plan].will[side]
-	if w == "push" and lost[side] > lost[1 - side] + 28: return "hold"
-	return "push" if over == side else w
+	if turned >= 0.0: return "hold" if side else "push"
+	return "hold" if w == "push" and lost[side] > lost[1 - side] + 28 else w
 
 func _unit(u: Unit, dt: float) -> void:
 	if u.chute > 0.0: u.chute -= dt * 2.2; return
@@ -278,7 +286,7 @@ func _through(p: Vector2) -> void:
 
 func _think(u: Unit) -> void:
 	var w := will(u.side); var arty := u.kind in ["spg", "mlrs", "tel"]
-	if u.kind == "sam": u.foe = null
+	if u.kind == "sam" or over >= 0: u.foe = null   # (it is over: nobody fires any more)
 	else: u.foe = nearest_foe(u, float(u.K.r), float(u.K.get("near", 0.0)))
 	if not u.back and u.hp < float(u.K.hp) * 0.3 and not arty: u.back = true; u.path = PackedVector2Array()
 	if u.back:   # broken: back to the nearest town of its own, till it is itself again
@@ -291,7 +299,7 @@ func _think(u: Unit) -> void:
 		if u.p.distance_to(u.to) < 5.0: u.idle += 1.0; if u.idle > 25.0: u.to = Vector2.ZERO; u.idle = 0.0
 		elif u.path.is_empty() or u.at >= u.path.size(): _go(u, u.to + Vector2(R.randf_range(-4, 4), R.randf_range(-4, 4)))
 		return
-	if w == "stay" or (arty and u.foe != null): u.path = PackedVector2Array(); return
+	if over >= 0 or w == "stay" or (arty and u.foe != null): u.path = PackedVector2Array(); return
 	var stale := u.path.is_empty() or u.at >= u.path.size()
 	if u.goal >= 0 and towns[u.goal].side == u.side and w == "push" and u.kind != "sam": stale = true
 	if not stale: return
@@ -311,12 +319,14 @@ func _go(u: Unit, p: Vector2) -> void:
 	_ways += 1; u.path = Korea.way(u.p, p); u.at = mini(1, u.path.size())
 ## a unit wiped out is made up again a while later in one of its side's towns farthest from the line
 func _raise(u: Unit) -> void:
-	var l := towns.filter(func(t: Town) -> bool: return t.main and t.side == u.side)
+	var ours := u.side == 0 and turned >= 0.0; var l := towns.filter(func(t: Town) -> bool: return t.main and t.side == u.side and (not ours or t.hold >= 1.0))
+	if l.is_empty() and ours: l = [towns[Korea.towns().find(Korea.city("부산"))]]   # (nothing left to it: they land at Busan)
 	if l.is_empty(): u.again = 0; return
 	var far := {}; for t: Town in l: far[t] = _edge(t)
-	l.sort_custom(func(a: Town, b: Town) -> bool: return far[a] > far[b]); var t: Town = l[R.randi() % mini(6, l.size())]
+	l.sort_custom(func(a: Town, b: Town) -> bool: return far[a] < far[b] if ours else far[a] > far[b]); var t: Town = l[R.randi() % mini(6, l.size())]   # (the counter-attack's come up close behind it)
 	var q := Korea.open_cell(t.p + Vector2.from_angle(R.randf_range(0, TAU)) * R.randf_range(2.0, t.r + 3.0)); if q.x < 0: u.wait = 5.0; return
-	u.again -= 1; u.alive = true; u.hp = u.K.hp; u.left = u.K.n; u.dead.fill(0); u.p = Vector2(Korea.X0 + (q.x + 0.5) * 2.0, Korea.Z0 + (q.y + 0.5) * 2.0); u.path = PackedVector2Array(); u.goal = -1; u.foe = null; u.back = false; u.to = Vector2.ZERO; u.told = Vector2.INF; u.lift = 0.0; u.think = R.randf(); u.fresh = true
+	if not ours: u.again -= 1
+	u.alive = true; u.hp = u.K.hp; u.left = u.K.n; u.dead.fill(0); u.p = Vector2(Korea.X0 + (q.x + 0.5) * 2.0, Korea.Z0 + (q.y + 0.5) * 2.0); u.path = PackedVector2Array(); u.goal = -1; u.foe = null; u.back = false; u.to = Vector2.ZERO; u.told = Vector2.INF; u.lift = 0.0; u.think = R.randf(); u.fresh = true
 	var key := u.kind + str(u.side)
 	for n in int(u.K.n):
 		var f := spot(u, n); u.ys[n] = ground(f.x, f.y); (_mm[key] as MultiMesh).set_instance_color(u.first + n, Color.WHITE)
@@ -334,18 +344,41 @@ func _edge(t: Town) -> float:
 func _towns(dt: float) -> void:
 	for t in towns:
 		t.n = 0
-		if not t.main: continue
+		if not t.main or over >= 0: continue
 		var c := [0, 0]
 		for u: Unit in near(t.p, t.r + 4.0): if u.chute <= 0.0 and not u.back and u.kind in ["inf", "tank"]: c[u.side] += 1
 		if c[1 - t.side] > 0 and c[t.side] == 0:
 			t.hold -= dt * 0.14 * minf(3.0, c[1 - t.side]); field.mark(t.p, 1 - t.side, 9.0, 0.10)
-			if t.hold <= 0.0: t.side = 1 - t.side; t.hold = 0.6; field.mark(t.p, t.side, 24.0, 1.0); note(Vector3(t.p.x, 2, t.p.y), 3.0, "town", t); tell(("%s 탈환" if t.side == t.was else "%s 함락") % t.name + " · " + SIDE[t.side])
+			if t.hold <= 0.0: t.side = 1 - t.side; t.hold = 0.6; field.mark(t.p, t.side, 24.0, 1.0); _fallen(t)
 		else: t.hold = minf(1.0, t.hold + dt * 0.05); field.mark(t.p, t.side, 12.0, 0.03)
+	if over >= 0: field.sweep(dt * 0.12); return
 	for u in units: if u.alive and u.chute <= 0.0: field.mark(u.p, u.side, 11.0 if u.kind in ["inf", "tank"] else 5.0, 0.16)
 	for u in units: if u.alive and u.goal >= 0 and not u.path.is_empty(): towns[u.goal].n += 1
-	if over < 0:
-		for s in 2:
-			if towns.all(func(t: Town) -> bool: return not t.main or t.side == s) or not units.any(func(u: Unit) -> bool: return (u.alive or u.again > 0) and u.side != s and u.kind in ["inf", "tank"]): over = s; tell(SIDE[s] + " 승리", true); note(Vector3(units[0].p.x, 4, units[0].p.y), 4.0, "end")
+	if turned < 0.0:
+		if time >= float(PLANS[plan].turn) or towns.filter(func(t: Town) -> bool: return t.main and t.side == 0).size() <= LOW[0] or standing(0) <= LOW[1]: _turn()
+	elif time > turned + LAST:
+		for u in units: if u.side == 1: u.again = 0
+	if turned >= 0.0 and towns.all(func(t: Town) -> bool: return not t.main or t.side == 0): _won()
+
+## a town has changed hands. Pyongyang's fall is told large, and the camera goes there
+func _fallen(t: Town) -> void:
+	var great := t.name == "평양" and t.side == 0; note(Vector3(t.p.x, 2, t.p.y), 21.0 if great else 3.0, "town", t)
+	for f: Dictionary in K.flags: if t.p.distance_to(f.at) < t.r + 4.0: KoreaArt.hoist(f, t.side == 1)   # (its flag is the holder's)
+	if t.side == t.was: tell("%s 탈환 · %s" % [t.name, SIDE[t.side]])
+	else: tell("%s %s · %s" % [t.name, "점령" if t.side == 0 else "함락", SIDE[t.side]], great)
+## the South's great counter-attack: all it has lost is made up again, and again after that; the North holds what it has, and is raised once more at most
+func _turn() -> void:
+	turned = time; tell("국군 총반격", true); Snd.play("w_siren", 0.5, null, true)
+	for u in units:
+		u.goal = -1
+		if u.side == 1: u.again = mini(u.again, 1)
+		elif u.who < 100: u.again = 2; if not u.alive: u.wait = R.randf_range(1.0, 30.0)
+func _won() -> void:
+	over = 0; var p := Korea.at(127.0, 39.9); tell("국군, 북한 전역 점령", true); note(Vector3(p.x, 0, p.y), 30.0, "end")
+	for u in units: u.foe = null; u.salvo = 0; u.to = Vector2.ZERO; u.path = PackedVector2Array()
+	for f: Dictionary in K.flags: KoreaArt.hoist(f, false)   # (on Paektu too)
+	air.stand_down()
+func taken() -> int: return towns.filter(func(t: Town) -> bool: return t.was == 1 and t.side == 0).size()
 
 func held(side: int) -> int: return towns.filter(func(t: Town) -> bool: return t.side == side).size()
 func standing(side: int) -> int: return units.filter(func(u: Unit) -> bool: return u.alive and u.side == side).size()
@@ -431,6 +464,7 @@ func _town_at(at: Vector3) -> Town:
 ## a unit worn down by dmg, from `from`; whole = one blow can end it. 1 if that was its end
 func strike(u: Unit, dmg: float, from: Vector3, whole := false) -> int:
 	if not u.alive or dmg <= 0.0: return 0
+	if turned >= 0.0 and u.side == 0 and not whole: dmg *= 0.7   # (the counter-attack goes on through what stops it)
 	u.hp -= dmg if whole else minf(dmg, float(u.K.hp) * 0.4); var n := clampi(ceili(u.hp / float(u.K.hp) * int(u.K.n)), 0, int(u.K.n))
 	while u.left > n:
 		var q := -1; for i in int(u.K.n): if u.dead[i] == 0: q = i; if R.randf() < 0.4: break

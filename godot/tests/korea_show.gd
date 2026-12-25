@@ -1,7 +1,7 @@
 extends Node
 ## 스테이지 8의 전쟁을 눈으로 보고 재는 장면(시험이 아님, (다음 버전)). 게임을 통째로 켜서 전쟁을 시작하고, 시키는 대로 하면서 그림을 한 장에 모은다.
 ##   godot --rendering-driver vulkan --resolution 960x540 --path godot res://tests/korea_show.tscn -- out=/tmp/war plan=all seed=1 "do=t:20;auto;pic|cam:서울,20,12,0.6;nuke:서울,100,0;t:3;pic"
-## do: |나 ;로 나눈 차례. t:초(전쟁을 그만큼 돌림) auto, film:이름(WarCam의 모드) cam:도시 또는 x/z,떨어진 거리,높이,방향,화각
+## do: |나 ;로 나눈 차례. t:초(전쟁을 그만큼 돌림) end(끝날 때까지 돌림) auto, film:이름(WarCam의 모드) cam:도시 또는 x/z,떨어진 거리,높이,방향,화각
 ##   nuke:도시,kt,공중(0/1) raze:도시 raid:도시,편 shell:도시,편 missile:도시,편 bomb:도시,kt,편(날아오는 핵) light:noon/dusk/night frame:0~2 page:strike/cam/scene tool:이름
 ##   pause map roster brief menu key:키 이름 say(지금 어떤지 찍음) pic(그림)
 ## 창 없이(--headless) 켜면 pic은 건너뛴다. sim=초: 20초마다 어떤지 찍으며 끝까지.
@@ -29,6 +29,7 @@ func _do(s: String) -> void:
 	var c := s.get_slice(":", 0); var a := s.substr(c.length() + 1).split(","); var ui: WarUi = main.war_ui; var w: War = ui.war; var wc := ui.wc
 	match c:
 		"t": for i in roundi(float(a[0]) * 30.0): main._war_step(1.0 / 30.0)
+		"end": while w.over < 0 and w.time < 1500.0: main._war_step(1.0 / 30.0)   # (to the war's end)
 		"auto": ui.film("auto")
 		"film": ui.film(a[0])
 		"cam":

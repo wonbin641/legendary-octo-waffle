@@ -88,6 +88,7 @@ var props: Array = []               # what stands on the land: [x, z, how far to
 var buildings: Array = []           # [x, z, y of its foot, wide, tall, deep, the town's place in towns()]
 var marks: Array = []               # the landmarks: {name, node, at, r, h, topple} (KoreaArt.landmarks)
 
+var flags: Array = []               # {node, at, w (how wide), was, north (whose it was and is)} (KoreaArt.hoist)
 var fence: MultiMeshInstance3D = null; var fence_at := PackedVector2Array()   # the line's fence, a piece at a time (what drives through takes it down)
 var war: War = null                # the war on it (muster)
 var name_tags: Array = []           # the towns' and the peaks' names

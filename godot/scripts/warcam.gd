@@ -118,6 +118,7 @@ func _of(e: Dictionary) -> Dictionary:
 		"guns": var s := _shot("unit", ref, e.at, 6.0); s.r = 6.5; return s
 		"fight": return _shot("unit", ref, e.at, 7.0)
 		"burst": return _still(e.at, 15.0, 6.0, 5.0)
+		"end": var s := _shot("orbit", null, e.at, 16.0); s.r = 95.0; s.h = 62.0; s.a = 0.5; s.w = 0.05; return s   # (all of the North, as it opened on the line)
 	return {}
 func _still(at: Vector3, r: float, h: float, dur: float) -> Dictionary: var s := _shot("orbit", null, at, dur); s.r = r; s.h = h; s.w *= 0.6; return s
 func _wide() -> Dictionary:

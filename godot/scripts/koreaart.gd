@@ -366,8 +366,11 @@ static func _mark(K: Korea, k: ArtKit, name: String, P: Vector3, r: float, h: fl
 static func _raise(K: Korea, at: Vector3, w: float, north := false) -> void:
 	if _flag == null:
 		var sh := Shader.new(); sh.code = FLAG % Gfx.ALBEDO_GLSL; _flag = ShaderMaterial.new(); _flag.shader = sh; _flag2 = ShaderMaterial.new(); _flag2.shader = sh; _flag2.set_shader_parameter("north", 1.0)
-	var qm := PlaneMesh.new(); qm.orientation = PlaneMesh.FACE_Z; qm.size = Vector2(w, w * (0.5 if north else 2.0 / 3.0)); qm.subdivide_width = 20
-	var mi := MeshInstance3D.new(); mi.mesh = qm; mi.material_override = _flag2 if north else _flag; mi.position = at; mi.name = "Flag"; K.G.add_child(mi)
+	var qm := PlaneMesh.new(); qm.orientation = PlaneMesh.FACE_Z; qm.subdivide_width = 20
+	var mi := MeshInstance3D.new(); mi.mesh = qm; mi.position = at; mi.name = "Flag"; K.G.add_child(mi); K.flags.push_back({"node": mi, "at": Vector2(at.x, at.z), "w": w, "was": north}); hoist(K.flags[-1], north)
+## whose flag it is that flies there
+static func hoist(f: Dictionary, north: bool) -> void:
+	var mi: MeshInstance3D = f.node; (mi.mesh as PlaneMesh).size = Vector2(f.w, float(f.w) * (0.5 if north else 2.0 / 3.0)); mi.material_override = _flag2 if north else _flag; f.north = north
 
 ## a hipped roof of dark tiles, its corners turned up: half as wide and deep as it is at the eaves, its ridge half as long as r
 static func _roof(k: ArtKit, P: Vector3, w: float, d: float, r: float) -> void:

@@ -122,7 +122,7 @@ func tell(text: String, big := false) -> void:
 	says.push_back([text, big, 5.0 if big else 4.0]); if says.size() > 4: says.pop_front()
 func summary() -> String:
 	if war == null: return ""
-	return "%s · %s · 국군 %d부대 · 북한군 %d부대 · 무너진 건물 %d · 핵폭발 %d" % [War.PLANS[war.plan].name, clock(), war.standing(0), war.standing(1), war.razed, war.bombs]
+	return ("북한 전역 점령 · " if war.over == 0 else "북한 도시 %d / %d 점령 · " % [war.taken(), Korea.NORTH_CITIES.size()] if war.turned >= 0.0 else "") + "%s · %s · 국군 %d부대 · 북한군 %d부대 · 무너진 건물 %d · 핵폭발 %d" % [War.PLANS[war.plan].name, clock(), war.standing(0), war.standing(1), war.razed, war.bombs]
 func clock() -> String: return "%02d:%02d" % [int(war.time) / 60, int(war.time) % 60]
 
 # ---------------- as it goes ----------------
@@ -247,6 +247,7 @@ func _top(s: Vector2) -> void:
 	_text(ui.f_bold, l, Vector2(x, y + 14.0 * u), 14, BLUE); _text(ui.f_bold, r, Vector2(x + w - ui.f_bold.get_string_size(r, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(14.0 * u)).x, y + 14.0 * u), 14, RED)
 	_text(ui.f_mono, clock(), Vector2(s.x * 0.5, y + 14.0 * u), 15, Ui.INK, true); y += 22.0 * u; _pic.draw_rect(Rect2(x, y, w, 5.0 * u), Color(RED, 0.9)); _pic.draw_rect(Rect2(x, y, w * k, 5.0 * u), Color(BLUE, 0.95)); _pic.draw_rect(Rect2(x + w * k - 1.0, y - 3.0 * u, 2.0 * u, 11.0 * u), Ui.INK)
 	var ty := y + 30.0 * u
+	if war.turned >= 0.0: _text(ui.f_bold, "북한 전역 점령" if war.over == 0 else "국군 총반격 · 북한 도시 %d / %d 점령" % [war.taken(), Korea.NORTH_CITIES.size()], Vector2(s.x * 0.5, y + 24.0 * u), 13, BLUE, true); ty += 20.0 * u
 	for q: Array in says:
 		var fs := 26 if q[1] else 15; if ui.f_bold.get_string_size(q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(fs * u)).x > s.x - 32.0: fs = 15
 		_text(ui.f_title if fs > 20 else ui.f_bold, q[0], Vector2(s.x * 0.5, ty + (8.0 * u if fs > 20 else 0.0)), fs, Color(Ui.INK, minf(1.0, q[2] * 2.0)), true); ty += (36.0 if fs > 20 else 22.0) * u

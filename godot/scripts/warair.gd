@@ -34,6 +34,10 @@ func bomber(side: int, p: Vector2, kt: float, up: bool) -> Craft:
 	for s: float in [-1.0, 1.0]: spawn("kf21" if side == 0 else "mig29", side, from + Vector3(s * 7.0, -1.5, 6.0 if side == 0 else -6.0), Vector3(p.x, 40.0, p.y), "escort").foe = null
 	return a
 
+## the war is over: everybody home (but one that has the director's bomb aboard)
+func stand_down() -> void:
+	for a in planes: a.foe = null; if a.kt <= 0.0: a.job = "home"; a.to = gate(a.side); a.age = minf(a.age, 40.0)
+
 func _waves(dt: float) -> void:
 	for s in 2:
 		_next[s] -= dt
@@ -41,7 +45,7 @@ func _waves(dt: float) -> void:
 		_next[s] = war.R.randf_range(8.0, 14.0); if count(s) >= MOST: continue
 		_wave[s] += 1; var g := gate(s); var k: int = _wave[s] % 5; var foes := war.units.filter(func(u: War.Unit) -> bool: return u.alive and u.side != s); if foes.is_empty(): continue
 		var u: War.Unit = foes[war.R.randi() % foes.size()]; var there := Vector3(u.p.x, 0, u.p.y)
-		if s == 1 and k == 3: var t: Array = war.towns.filter(func(q: War.Town) -> bool: return q.main and q.side == 0); if not t.is_empty(): var c: War.Town = t[war.R.randi() % t.size()]; var a := spawn("an2", 1, Vector3(g.x, 11.0, g.z * 0.75), Vector3(c.p.x + 6.0, 11.0, c.p.y), "para"); a.p.y = 11.0; continue
+		if s == 1 and k == 3 and war.turned < 0.0: var t: Array = war.towns.filter(func(q: War.Town) -> bool: return q.main and q.side == 0); if not t.is_empty(): var c: War.Town = t[war.R.randi() % t.size()]; var a := spawn("an2", 1, Vector3(g.x, 11.0, g.z * 0.75), Vector3(c.p.x + 6.0, 11.0, c.p.y), "para"); a.p.y = 11.0; continue
 		var fight := k % 2 == 1
 		for i in 2 + war.R.randi() % 2: spawn(("kf21" if s == 0 else "mig29") if fight else ("f15" if s == 0 else "su25"), s, g + Vector3(i * 5.0, i * 0.8, absf(i) * 4.0 * (1.0 if s == 0 else -1.0)), there + Vector3(war.R.randf_range(-6, 6), 0, war.R.randf_range(-6, 6)), "roam" if fight else "strike")
 		war.sound("w_jet", g, 0.6)
@@ -50,6 +54,7 @@ func step(dt: float) -> void:
 	_waves(dt)
 	for a in planes.duplicate(): _plane(a, dt)
 	_seek(dt); war._chutes_draw()
+	if war.over >= 0: return
 	for u in war.units:   # the missiles from the ground
 		if u.kind != "sam" or not u.alive or u.cd > 0.0: continue
 		var best: Craft = null; var bd := float(u.K.r)
