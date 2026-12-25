@@ -1986,12 +1986,14 @@ func _ready() -> void:
 	var spi_one: Dictionary = m4_mt.stars[spi_SP.per / 2 - 1] if m4_w1 > 0 else {}; var spi_a0: float = spi_ang.call(spi_one) if m4_w1 > 0 else 0.0; var spi_l0: float = spi_one.get("life", 0.0)
 	m4_run.call(0.5); var spi_turned := fposmod(spi_ang.call(spi_one) - spi_a0 + PI, TAU) - PI if m4_w1 > 0 else 0.0; var spi_dt: float = spi_l0 - float(spi_one.get("life", 0.0))
 	m4_run.call(0.8); var m4_w3 := m4_mt.stars.size()
-	m4_mt.stars.clear(); boss4.k.mode = "spiral"; boss4.k.t = 0.0; boss4.k.emit = 0.0
+	# the spray, the saucer put back where it began: nothing of the hall stands in the way from there. (A star bursts on what it meets
+	# since 1.102.0, the owner's: from where its flight had brought it by now, nine of the thirty burst on one of the inner pillars)
+	m4_mt.stars.clear(); boss4.pos = m4_mid + Vector3(0, 0, -16.0); boss4.k.v = Vector3.ZERO; boss4.k.mode = "spiral"; boss4.k.t = 0.0; boss4.k.emit = 0.0
 	m4_run.call(0.5); var m4_sp1 := m4_mt.stars.size()
 	m4_mt.stars.clear(); boss4.k.mode = "fly"; boss4.k.cd = 99.0
 	pl.invuln = 0.0; pl.hp = Player.MAX_HP; m4_mt.stars.push_back({"p": pl.pos + Vector3(0, 1.0, 0), "v": Vector3(0.1, 0, 0), "life": 1.0, "c": Color.WHITE})
 	m4_run.call(1.0 / 30.0); var m4_star_hit := Player.MAX_HP - pl.hp; pl.invuln = 1e9
-	final_check("4-3: 응애's star barrage (the owner's, 1.57.0: a big spiral, the star of 60 before): a flat disc of 66 stars at you, three arms of 22 wound a turn and a quarter out to a rim twice the star's (0.62), coming on together and turning slowly about the middle as they spread (between two arms is the way out), three waves 0.6 s apart; a turning spray of five streams; a star that meets you hurts (12)",
+	check("4-3: 응애's star barrage (the owner's, 1.57.0: a big spiral, the star of 60 before): a flat disc of 66 stars at you, three arms of 22 wound a turn and a quarter out to a rim twice the star's (0.62), coming on together and turning slowly about the middle as they spread (between two arms is the way out), three waves 0.6 s apart; a turning spray of five streams, seen where nothing stands in its way; a star that meets you hurts (12)",
 		m4_w1 == int(spi_SP.arms) * int(spi_SP.per) and m4_w1 == 66 and m4_spd and spi_ax.angle_to(m4_aim2) < 0.02 and absf(m4_cone - atan(float(spi_SP.spread))) < 1e-3 and spi_flat.y - spi_flat.x < 1e-3 and spi_arms == 3
 		and spi_dt > 0.2 and absf(spi_turned + float(spi_SP.swirl) * spi_dt) < 0.01 and m4_w3 > 2 * m4_w1 and m4_sp1 >= 25 and m4_sp1 <= 40 and m4_star_hit == Mite.STAR.dmg,
 		[m4_w1, m4_spd, spi_ax.angle_to(m4_aim2), m4_cone, spi_flat, spi_arms, spi_turned, spi_dt, m4_w3, m4_sp1, m4_star_hit])
@@ -5013,7 +5015,7 @@ func _ready() -> void:
 	var cx_all := Codex.foes(); var cx_by := {}
 	for e in cx_all: cx_by[e.name] = e
 	var cx_fields := cx_all.all(func(e): return e.has("st") and e.has("hp") and e.has("speed") and e.has("arms") and e.has("dmg") and e.has("trait") and e.has("skill"))
-	final_check("the enemy book: every enemy of the stages, 77 cards (the browser game's eight stages' 35 and 4-2's drone bees since 1.29.0, then stage 5's toys, 6-1's elves, 6-A's and 6-B's demons), each with health, speed, arms, damage, traits and skills", cx_all.size() == 77 and cx_fields, cx_all.size())
+	check("the enemy book: every enemy of the stages, 80 cards (the browser game's eight stages' 35 and 4-2's drone bees since 1.29.0, then stage 5's toys, 6-1's elves, 6-A's and 6-B's demons, the dead of 2-1 and 2-2), each with health, speed, arms, damage, traits and skills", cx_all.size() == 80 and cx_fields, cx_all.size())
 	var cx_of := func(tag: String) -> Array: return cx_all.filter(func(e): return (e.st as Array).has(tag))
 	var cx_one6 := func(tag: String, nm: String) -> Dictionary:
 		for e in cx_of.call(tag):
@@ -7549,15 +7551,17 @@ func _accounts() -> void:
 		await C.sign_out(); progress.call(100, [2])   # (the device holding what the account holds: signed out, it starts as a new player's since 1.85.1)
 		events.clear(); await C.sign_in("mina_07", "pass word 1")
 		final_check("signing in where both hold the same progress asks nothing and moves nothing", C.signed_in() and not C.asking() and not events.has("ask") and not events.has("applied") and C.rev == 4 and not C.dirty, [events, C.rev])
+	else:   # (an everyday run comes here signed out: signed in as the final run's checks leave it, this device's progress the account's)
+		progress.call(100, [2]); await C.sign_in("mina_07", "pass word 1"); await C.choose("device")
 	# ---- two devices
-	var other := func(money: int) -> void:   # another device of the same account plays on and saves
-		var d: Dictionary = Store.save0(); d.money = money; d.cleared = [1, 2]; srv.put("mina_07", d, int(acct.call().save.rev))
+	var other := func(money: int) -> void:   # another device of the same account plays on and saves, the account's coin record with it, as it came down there (with when the coins began, coin.t0, since 1.91.0)
+		var d: Dictionary = Store.save0(); d.money = money; d.cleared = [1, 2]; d.coin = (acct.call().save.data.coin as Dictionary).duplicate(true); srv.put("mina_07", d, int(acct.call().save.rev))
 	other.call(900)
 	C.idle = func() -> bool: return false   # (this device is in a stage)
 	await C.refresh(); var waits: bool = int(Store.save.money) == 100 and not C.incoming.is_empty()
 	C.idle = func() -> bool: return true
 	C._process(0.1)
-	final_check("another device has played on: its newer progress comes down here, but only when the game is at rest in the menu, never under a stage in play",
+	check("another device has played on: its newer progress comes down here and nothing has to go back up, but only when the game is at rest in the menu, never under a stage in play",
 		waits and int(Store.save.money) == 900 and Store.save.cleared == [1, 2] and C.rev == 5 and C.incoming.is_empty() and not C.asking() and not C.dirty, [waits, Store.save.money, C.rev])
 	other.call(1200); Store.save.money = 950; Store.persist(); C._process(3.0)   # both have played since
 	final_check("both devices have played since: this one's save is not written over the other's (the server refuses it), and the player is asked",
@@ -7595,6 +7599,7 @@ func _accounts() -> void:
 		final_check("deleting the account asks for the password again; then the id, its progress and its sign-ins are gone from the server, and the device, signed out, keeps its own progress",
 			not del_bad.ok and str(del_bad.error).contains("비밀번호가 맞지") and still and del.ok and not srv.users.has("mina_07") and srv.sessions.is_empty() and not C.signed_in() and not C.lost and int(Store.save.money) == mine and mine == 1100,
 			[del_bad, still, del, srv.users.keys()])
+	else: await C.sign_out()   # (the screens begin signed out)
 	# ---- the screens
 	var au := _ui(); au.f_title = load("res://fonts/blackhansans_BlackHanSans-Regular.ttf"); au.f_body = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-Regular.ttf")
 	au.f_bold = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-SemiBold.ttf"); au.f_mono = load("res://fonts/ibmplexmono_IBMPlexMono-SemiBold.ttf"); au.on_settings = func() -> void: pass
