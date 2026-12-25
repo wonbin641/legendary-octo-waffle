@@ -4,12 +4,15 @@ const GunCover := preload("res://tests/gun_cover.gd")
 ## godot --headless --path godot res://tests/raid_bot.tscn -- --mode=easy|hard --skill=0..1 --seed=1 [--from=<wave>] [--quiet]
 ## skill: how fast the bot turns and how near the mark it holds the crosshair (1: a sure hand; 0.4: somebody new to it). It
 ## looks at what is nearest to doing harm, takes a moment to see it, turns onto the mark (Flak.lead) and with it as it moves, fires while it is near it, lets the barrels cool
-## and calls the Singung for the big ones. --pace=<k> tries the waves k times as far apart. In a window, --shots=<s,s,…> --out=<folder> writes what is on the screen at those times (--nogun: without the gun,
-## --touch: a phone's controls). --screens --out=<folder>: the board with the stage picked, its briefing, its pages of the codex, the
+## and calls the Singung for the big ones. --guns=<n> --men=<n>: so many more Vulcans bought, and men for them; while the belt of its own is
+## changed it gets down and goes over to one that stands loaded with nobody at it, or else fires the gun in its hands (--hand=rifle:
+## which; the pistol without it) till its own is ready. --stay: it stays in its seat all the while. --early=<rounds>: with fewer than so many left it changes the belt between two waves. --pace=<k> tries the waves k times as far apart. In a window, --shots=<s,s,…> --out=<folder> writes what is on the screen at those times (--nogun: without the gun,
+## --touch: a phone's controls). --screens[=brief] --out=<folder>: the board with the stage picked, its briefing, its pages of the codex, the
 ## pause and both ends, a picture of each (and what Ui.audit finds). --cover: how much of the screen the gun takes, in numbers.
 ## --movie [--secs=<s>] [--since=<s>] [--nofilm] with Godot's own --write-movie <dir>/x.png --fixed-fps 30: the opening film and so much of the fight, a picture and
 ## its sound for every frame (--since: only from then on; the picture it begins with is told). --gfx=high: at that picture quality. --late=<m>: it leaves the big ones alone till they are so near. Printed: every wave's end, for how much of each nobody was in the gun's reach, and how it came out.
 var args := {}; var main; var R := RandomNumberGenerator.new()
+var to: Mount = null; var way: Array = []; var walked := 0.0; var on_foot := 0.0; var by_hand := 0; var swaps := 0
 
 func _ready() -> void:
 	for a: String in OS.get_cmdline_user_args(): var k := a.trim_prefix("--").split("=", true, 1); args[k[0]] = k[1] if k.size() > 1 else "1"
@@ -20,6 +23,7 @@ func _go() -> void:
 	var mode := str(args.get("mode", "easy")); if mode != Store.mode(): Store.set_mode(mode)
 	if args.has("gfx"): Store.settings.gfx = str(args.gfx); main.apply_settings()
 	if args.has("touch"): main.look_mode = "touch"; main.is_touch = true; main.ui.is_touch = true; main.guns.look_mode = "touch"; main.apply_settings(); main._zoom_touch()
+	Store.save.flak = Battery.fix({"guns": range(1, 1 + int(args.get("guns", "0"))), "men": int(args.get("men", "0"))}); if args.has("hand"): Store.save.owned.push_back(str(args.hand)); Store.save.loadout[1] = str(args.hand)
 	seed(int(args.get("seed", "1"))); R.seed = int(args.get("seed", "1")); var t0 := Time.get_ticks_msec(); main.command("start 23 intro" if args.has("movie") else "start 23"); print("built in %d ms, state %s" % [Time.get_ticks_msec() - t0, main.state])
 	var raid: AirRaid = main.world.airbase.raid; var seat := raid.seat; var pl: Player = main.player; var g: Game = main.game; var guns: Guns = main.guns; var skill := float(args.get("skill", "0.7")); raid.R.seed = 2307 + int(args.get("seed", "1"))
 	if args.has("from"): raid.wave = int(args.from)
@@ -45,22 +49,27 @@ func _go() -> void:
 			react = 0.9; var best = null; var b := 1e9
 			for f in raid.list:
 				if not f.live: continue
-				var d: float = f.at.distance_to(pl.pos); if d > (late if f.heavy else 1500.0): continue
+				var d: float = f.at.distance_to(pl.pos); if d > ((late if f.heavy else 1500.0) if seat.on else 240.0): continue
 				var s: float = d * (0.45 if f.kind == "msl" else (0.6 if f.state == "dive" else (1.6 if f.heavy else (1.4 if f.kind == "man" else 1.0)))) * (0.75 if f == target else 1.0)
 				if s < b: b = s; best = f
 			if best != target:   # (somebody has to see it first: longer where it is not before them)
 				off = Vector2(R.randf_range(-1, 1), R.randf_range(-1, 1)) * lerpf(0.16, 0.05, skill); target = best
-				if best != null: notice = lerpf(1.1, 0.2, skill) * (1.0 if seat.dir(pl.yaw, pl.pitch).angle_to((best.at - seat.eye()).normalized()) > 0.7 else 0.4)
+				if best != null: notice = lerpf(1.1, 0.2, skill) * (1.0 if Flak.dir(pl.yaw, pl.pitch).angle_to((best.at - seat.you()).normalized()) > 0.7 else 0.4)
 		off *= exp(-DT * lerpf(1.6, 4.0, skill)); var fire := false; notice -= DT
-		if target != null and notice <= 0.0:
-			var to: Vector3 = seat.lead if seat.lead_on == target else target.at; var d := (to - seat.eye()).normalized(); var at := Vector2(atan2(-d.x, -d.z), asin(clampf(d.y, -1, 1)))
+		if seat.on and seat.reload_t <= 0.0 and raid.lull() > 0.0 and seat.belt < int(args.get("early", "560")): seat.want_reload(); seat.want_reload()      # (between two waves: the belt changed before it is empty, as anyone would who has seen what the minute costs)
+		var walks := _feet(seat, raid, pl, DT)
+		if target != null and notice <= 0.0 and not walks:
+			var there: Vector3 = seat.lead if seat.lead_on == target else target.at; var d := (there - seat.you()).normalized(); var at := Vector2(atan2(-d.x, -d.z), asin(clampf(d.y, -1, 1)))
 			if was_on == target: rate = rate.lerp(Vector2(wrapf(at.x - was.x, -PI, PI), at.y - was.y) / DT, 0.2)
 			else: rate = Vector2.ZERO
 			was = at; was_on = target; var hand := lerpf(0.12, 0.3, skill); var ahead := rate.limit_length(1.2) * ((1.0 - hand) / hand * DT) * minf(1.0, skill + 0.15); var wy := at.x + off.x + ahead.x; var wp := at.y + off.y + ahead.y; var sp := lerpf(1.6, 4.2, skill) * DT
 			pl.yaw += clampf(wrapf(wy - pl.yaw, -PI, PI) * hand, -sp, sp); pl.pitch += clampf((wp - pl.pitch) * hand, -sp, sp)   # (a hand that comes after the mark, and leads it by most of what it is behind)
-			fire = seat.lead_on != null and seat.near() < lerpf(0.05, 0.03, skill) and seat.heat < 0.9 and target.at.distance_to(pl.pos) < 1300.0
+			if seat.on: fire = seat.lead_on != null and seat.near() < lerpf(0.05, 0.03, skill) and seat.heat < 0.9 and target.at.distance_to(pl.pos) < 1300.0
+			else: fire = Flak.dir(pl.yaw, pl.pitch).angle_to(d) < 0.05 and n % 5 != 0      # (a gun that is not automatic: pressed again and again)
 			if (target.heavy or raid.pointed() != null) and raid.can_call() and raid.pointed().at.distance_to(pl.pos) < late: raid.call_crew()
-		guns.trigger = fire; guns.ads_held = args.has("zoom"); var q := Time.get_ticks_usec(); main._process(DT) if film else main.tick(DT); var ms := (Time.get_ticks_usec() - q) / 1000.0; worst = maxf(worst, ms); work += ms; n += 1
+		if args.has("trace") and n % 90 == 0: print("  %.0f s %s gun %d %s | %s | to %s way %d | at %.1f %.1f | men %s" % [g.stats.time, "on" if seat.on else "FOOT", seat.gun.n, "" if not guns.reload_t > 0.0 else "(hand reload)", seat.ab.posts.filter(func(m: Mount) -> bool: return m.owned).map(func(m: Mount) -> String: return "%d:%d/%.0f/%.1f" % [m.n, m.belt, m.reload_t, m.heat]), to.n if to != null else 0, way.size(), pl.pos.x, pl.pos.z, seat.men.map(func(q: Gunner) -> String: return "%d %s %s fire %s" % [q.gun.n, q.state, q.mark.kind if q.mark != null else "-", q.fire])])
+		guns.trigger = fire; guns.ads_held = args.has("zoom"); var q := Time.get_ticks_usec(); var k0 := g.kills; var m0 := raid.by_men; main._process(DT) if film else main.tick(DT); var ms := (Time.get_ticks_usec() - q) / 1000.0; worst = maxf(worst, ms); work += ms; n += 1
+		if not seat.on: by_hand += g.kills - k0 - (raid.by_men - m0)
 		if not film: main.hudd.update(DT)      # (what the screen says goes by its own clock)
 		# with nothing to shoot at (all of it out of the gun's reach, or nobody there): how long, and the longest without a break, by the wave
 		if not idle.has(raid.wave): idle[raid.wave] = [0.0, 0.0, 0.0, 0.0, 0.0]; gap = 0.0
@@ -72,8 +81,26 @@ func _go() -> void:
 		if film and since > 0.0 and g.stats.time >= since: since = 0.0; print("from picture %d" % Engine.get_process_frames())
 		if (film and since <= 0.0) or n % 400 == 0: await get_tree().process_frame
 	print("IDLE by the wave (nothing in reach s of s, the longest and when in the wave; nobody at all): " + ", ".join(idle.keys().map(func(k) -> String: return "%d: %.0f of %.0f, %.0f at %.0f; %.0f" % [k, idle[k][0], idle[k][2], idle[k][1], idle[k][4], idle[k][3]])))
-	print("END %s mode %s skill %.2f: %.0f s, wave %d, kills %d/%d, passed %d, guard %.0f, hp %.0f, earned %d, shots %d hits %d | downed %s | %.2f ms a tick, %.1f worst" % [g.result if g.result != "" else "(still on)", mode, skill, g.stats.time, raid.wave, g.kills, g.goal, raid.passed, raid.guard, pl.hp, g.stats.earned, guns.shots, guns.hits, str(raid.downed), work / maxi(1, n), worst])
+	print("END %s mode %s skill %.2f: %.0f s, wave %d, kills %d/%d, passed %d, guard %.0f, hp %.0f, earned %d, shots %d hits %d | downed %s | %.2f ms a tick, %.1f worst | on foot %.0f s, changed guns %d times, brought down by the men %d, by hand %d" % [g.result if g.result != "" else "(still on)", mode, skill, g.stats.time, raid.wave, g.kills, g.goal, raid.passed, raid.guard, pl.hp, g.stats.earned, guns.shots, guns.hits, str(raid.downed), work / maxi(1, n), worst, on_foot, swaps, raid.by_men, by_hand]); print("MEN ", " ".join(seat.men.map(func(q: Gunner) -> String: return "%d: %d of %d hit" % [q.gun.n, q.hits, q.shots])))
 	get_tree().quit()
+
+## off the gun while its belt is changed, and on to one that is loaded: true while it is on its way
+func _feet(seat: Flak, raid: AirRaid, pl: Player, dt: float) -> bool:
+	main.joy = Vector2.ZERO; if args.has("stay"): return false
+	var free: Mount = null; var near := 1e9
+	for m: Mount in seat.ab.posts:
+		if not m.owned or m.man != null or m.reload_t > 0.0 or m.belt < 150 or (seat.on and m == seat.gun): continue
+		var d := absf(m.at.x - pl.pos.x); if d < near: near = d; free = m
+	if seat.on:
+		if seat.reload_t > 1.5 and (free != null or raid.list.any(func(f) -> bool: return f.live and f.at.distance_to(pl.pos) < 240.0)): seat.press(); to = null
+		return false
+	on_foot += dt; if free == null: to = null; return false
+	if free != to: to = free; way = Airbase.path(pl.pos, to.at + Vector3(0, 0, Flak.BACK))
+	while not way.is_empty() and Vector2(way[0].x - pl.pos.x, way[0].z - pl.pos.z).length() < 0.5: way.pop_front()
+	if way.is_empty():
+		if seat.here() == to: swaps += 1; seat.press()
+		return false
+	var h: Vector3 = way[0] - pl.pos; var want := atan2(-h.x, -h.z); pl.yaw += clampf(wrapf(want - pl.yaw, -PI, PI), -5.0 * dt, 5.0 * dt); pl.pitch = move_toward(pl.pitch, 0.0, 2.0 * dt); main.joy = Vector2(0, -1.0 if absf(wrapf(want - pl.yaw, -PI, PI)) < 0.5 else 0.0); walked += dt; return true      # (as the touch screen's stick: Main reads it into the player's walk)
 
 ## the menus that show the stage, one after the other
 func _screens() -> void:
@@ -82,6 +109,11 @@ func _screens() -> void:
 	var snap := func(n: String) -> void:
 		await _on(1.2)
 		get_viewport().get_texture().get_image().save_png(out.path_join(n + ".png")); print("screen %s: %s" % [n, ui.audit()])
+	if str(args.screens) == "brief":      # (only the briefing, with so much money and so many guns and men; then one more gun bought, and one refused)
+		Store.save.money = int(args.get("money", "1234000")); main.to_menu(); await get_tree().process_frame; main.command("brief 23"); await snap.call("brief"); var sc: Node = ui.br_side
+		while sc != null and not sc is ScrollContainer: sc = sc.get_parent()
+		if sc != null: (sc as ScrollContainer).scroll_vertical = 9999; await snap.call("brief_end"); (sc as ScrollContainer).scroll_vertical = 0
+		ui.br_guns._buy("gun"); await snap.call("brief_bought"); Store.save.money = 1000; ui.br_guns._buy("man"); await snap.call("brief_poor"); return
 	await _on(0.3); main.pause_game(); await snap.call("pause"); main.resume_game(); await get_tree().process_frame
 	raid.guard = 74.0; main.game.kills = 93; main.game.finish(); main.game.stats.time = 372.0
 	await _on(8.0)

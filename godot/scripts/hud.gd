@@ -35,7 +35,7 @@ var in_t := 9.0           # seconds since the HUD began to slide in at the start
 var banner_quit := false; var banner_age := 0.0; var banner_out := 0.35   # the stage's opening banner: the first press closes it, faster than it came (1.71.0)
 var seg_n := 0; var seg_t := 0.0   # the kill track: its cells full as last seen, and the flash of the one just filled (1.71.0)
 var realm := RealmHud.new()   # stage 6's team battles: their own screen (scripts/realmhud.gd)
-var final := FinalHud.new()   # 최종장1's, from the Vulcan's seat (scripts/final/finalhud.gd, (다음 버전))
+var final := FinalHud.new()   # 최종장1's, from the Vulcan's seat and on your feet beside it (scripts/final/finalhud.gd, (다음 버전))
 
 func _init() -> void:
 	toy.hud = self
@@ -260,11 +260,12 @@ func draw(ci) -> void:
 	if g.tm != null and pl.out: _glow(ci, "down", 1.0)   # down: the view darkens
 	if g.tm != null and g.tm.key == "freeze" and str(g.tm.mode.phase) in ["open", "look"]: _glow(ci, "watch", 0.6 + 0.4 * sin(t * 5.0))
 	if g.stage == Store.ST_TOY_LIVING and LivingFoes.blind > 0.0: _blind(ci, s)   # (5-3: a ballerina's mirror in your eyes)
-	if pl.seat != null: final.sight(self, ci, s, c, touch)
-	else: _scope_and_cross(ci, s, c, W, guns, pl)
+	var fin: bool = g.world != null and g.world.airbase != null and g.world.airbase.raid != null and g.rm == null   # (최종장1: what is in the air marked, from the gun's seat and on your feet, (다음 버전))
+	if fin: final.sight(self, ci, s, c, touch)
+	if pl.seat == null: _scope_and_cross(ci, s, c, W, guns, pl)
 	_dmgdir(ci, c, pl); _warded(ci, c, pl); _slipped(ci, c, pl, toy_on); _resisted(ci, c, toy_on)
 	if g.tm != null: _friends(ci, g)
-	if pl.seat == null: _targets(ci, c, g, pl)
+	if not fin: _targets(ci, c, g, pl)
 	_dangers(ci, c, pl)
 	_noticed(ci)
 	if foe_view and Store.settings.dev: _foe_view(ci)
@@ -312,18 +313,20 @@ func draw(ci) -> void:
 		if toy.nodes.is_empty(): toy.draw_all(ci, s, touch)   # (...or, with no HUD to hold them, drawn here in one go)
 		return
 	if g.rm != null: realm.draw(self, ci, s, c, touch); return   # (a realm battle: its own screen from here)
-	if pl.seat != null: final.draw(self, ci, s, c, touch, slide_k(in_t)); return   # (최종장1: from the gun's seat, its own, (다음 버전))
-	# ---- the box at the top ----
 	var kin := slide_k(in_t)   # (1.71.0: the HUD slides in from its edges as the fight starts)
-	if kin < 1.0: ci.draw_set_transform(Vector2(0.0, -(1.0 - kin) * 90.0))
-	top_y = _topbox(ci, s, c, g, f_mono, f_bold, f_title, touch)
+	if fin:   # (최종장1: its own box, radar and guns; on your feet your health and your own gun as everywhere, (다음 버전))
+		final.draw(self, ci, s, c, touch, kin)
+		if pl.seat != null or touch: return
+	# ---- the box at the top ----
+	if kin < 1.0 and not fin: ci.draw_set_transform(Vector2(0.0, -(1.0 - kin) * 90.0))
+	if not fin: top_y = _topbox(ci, s, c, g, f_mono, f_bold, f_title, touch)
 	if touch:   # (1.65.0: health at the top left, the kill lines under it; the gun's rounds and name are on its buttons)
 		_feed(ci, s, touch, f_body, f_mono, _vitals_touch(ci, g, pl, pct), (m._touch_rects().pad as Rect2).position.y - 4.0, wall_x - 6.0)
 		if kin < 1.0: ci.draw_set_transform(Vector2.ZERO)
 		return
-	_feed(ci, s, touch, f_body, f_mono)
+	if not fin: _feed(ci, s, touch, f_body, f_mono)
 	if kin < 1.0: ci.draw_set_transform(Vector2((1.0 - kin) * 140.0, 0.0))
-	_vbars(ci, s, g, pl, f_title, f_bold)
+	if not fin: _vbars(ci, s, g, pl, f_title, f_bold)
 	if kin < 1.0: ci.draw_set_transform(Vector2(0.0, (1.0 - kin) * 110.0))
 	# ---- health, bottom left ----
 	var bottom := 12.0 if touch else 18.0; var vw := minf(200.0, s.x * 0.4) if touch else minf(280.0, s.x * 0.42); var vx := 16.0

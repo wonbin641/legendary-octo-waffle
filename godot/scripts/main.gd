@@ -609,6 +609,9 @@ func _draw_hud() -> void:
 
 ## what the keys would do now, for the hint under the crosshair: mend your turret, get on, change over, get off
 func key_hint() -> String:
+	if world.airbase != null and world.airbase.raid != null:   # (최종장1, (다음 버전): the gun you stand by, bought or not, and a man for it; in the seat, down from it while its belt is changed)
+		var q: Flak = world.airbase.raid.seat; var a := q.act() if not q.on or q.reload_t > 0.0 else ""; var h := q.hire_act()
+		return ("탄띠 %d초 · " % ceili(q.reload_t) if q.on and q.reload_t > 0.0 else "") + (press_by("ride") + " " + a if a != "" else "") + (" · " if a != "" and h != "" else "") + (press_by("pal") + " " + h if h != "" else "")
 	if enemies.turret != null and enemies.turret.within() and enemies.turret.health() < 0.999: return press_by("melee") + " 망치질 · 포탑 체력 +%d%%" % roundi(float(Races.HAMMER.mend) * 100.0)
 	if int(guns.st().mag) <= 0 or not world.style.get("ride", false): return ""
 	var an := enemies.animals; var act := _ride_act()
@@ -623,15 +626,22 @@ func feed(text: String, pay := 0, red := false) -> void:
 
 ## what E (or the button) would do now: get on, change over, or get off
 func _ride_act() -> String:
+	if world.airbase != null: return world.airbase.raid.seat.act() if world.airbase.raid != null and not world.airbase.raid.seat.on else ""   # (최종장1: its guns, (다음 버전))
 	var an := enemies.animals; var tg := an.target if (an.target != null and an.target.alive) else null
 	if tg != null: var nm: String = Animals.SEAT[tg.type].name; return nm + (Animals.euro(nm) + " 옮겨 타기" if an.m != null else " 타기")
 	return "내리기" if an.m != null else ""
+
+## what E (G, a pad's Y, the pill) does: on and off an animal, or at 최종장1 into a gun's seat, out of it, or a gun bought ((다음 버전))
+func _ride() -> void:
+	if world.airbase != null: world.airbase.raid.seat.press()
+	else: enemies.animals.ride_toggle()
 
 ## the touch layout of the browser game: the D-pad at the left middle, the pause button top left, the map top right
 ## (in the toy room the map button is the little paper map itself, a little bigger: ToyHud.touch_map)
 func _touch_rects() -> Dictionary:
 	var r := touch_rects_for(hud.size, safe_in, Store.is_toy(game.stage))
-	if player.seat != null: r.map = Rect2(-999, -999, 0, 0); r.pad = Rect2(-999, hud.size.y / 2.0, 0, 0)   # (최종장1's gun: no arrows, no map: its radar is up there, (다음 버전))
+	if world.airbase != null: r.map = Rect2(-999, -999, 0, 0)   # (최종장1: no map: its radar is up there; at the gun no arrows either, (다음 버전))
+	if player.seat != null: r.pad = Rect2(-999, hud.size.y / 2.0, 0, 0)
 	return r
 static func touch_rects_for(s: Vector2, ins: Array, toy := false) -> Dictionary:
 	return {"pad": Rect2(10 + ins[0], s.y / 2.0 - 78.0, 156, 156), "pause": Rect2(14 + ins[0], 14 + ins[1], 46, 46), "map": ToyHud.touch_map(s, ins) if toy else Rect2(s.x - 14.0 - 46.0 - ins[2], 14 + ins[1], 46, 46)}
@@ -666,6 +676,7 @@ func _touch_buttons_all() -> Dictionary:
 	if player.seat != null: return FinalHud.buttons(hud.size, safe_in)   # (최종장1, (다음 버전))
 	var tw: HeroTower = enemies.turret if game.rm == null else null
 	var b := touch_buttons_for(hud.size, safe_in, player.jet_on, game.rm != null, game.rm != null and game.rm.mode is ModeRaid and (game.rm.mode as ModeRaid).watching(), guns.throws.on, tw != null)
+	if world.airbase != null: b.merge(FinalHud.walk_buttons(hud.size, safe_in))   # (최종장1 on your feet: the Singung's two beside your own gun's, (다음 버전))
 	if tw != null and tw.within(): b.melee[2] = "망치"   # (before your own giant turret the jab is the rune hammer, 1.102.0)
 	if guns.throws.on:   # (stage 5's things to throw: how many of each you have)
 		for k: String in Throws.KINDS: b[k][2] = "%s %d" % [Throws.NAME[k], int(guns.throws.left[k])]
@@ -710,6 +721,9 @@ func _touch_pills(all := false) -> Dictionary:
 		var at := "해독약 사용 (%d)" % game.antidotes if game.antidotes > 0 or all else "해독약 없음"; p["anti"] = [pill.call(at, 150, 54, 24, 15, row), at]
 	var act := "코끼리로 옮겨 타기" if all else _ride_act()   # (all: every pill at once, the longest of its words)
 	if act != "": p["car"] = [pill.call(act, 16, 50, 26, 15, row + 116.0), act]
+	if world.airbase != null and world.airbase.raid != null:   # (최종장1: a man for the gun you stand by, over the other; lower and closer on the lowest screens, to leave the crosshair free, (다음 버전))
+		var low := s.y <= 340.0; if act != "" and low: p["car"] = [pill.call(act, 10, 46, 26, 15, row + 116.0), act]
+		var hire := world.airbase.raid.seat.hire_act(); if hire != "": p["hire"] = [pill.call(hire, 60 if low else 76, 44, 18, 13, row + 60.0), hire]
 	if all or (enemies.animals.m != null and enemies.animals.target != null): p["off"] = [pill.call("내리기", 76, 40, 18, 13, row + 64.0), "내리기"]
 	if game.tm != null and game.tm.key == "freeze" and not all:   # bedtime: the soda cans left
 		var ct := "탄산 캔 %d" % game.tm.mode.cans; p["can"] = [pill.call(ct, 16, 46, 22, 15, row + 116.0), ct]
@@ -740,7 +754,7 @@ func _draw_touch() -> void:
 			var rad: float = b[1] * ((0.89 if k == "fire" else 0.93) if held else 1.0)   # (pressed: a little smaller, lit)
 			touch_ui.draw_circle(b[0], rad, Color(SODIUM, 0.45) if on else Color(NIGHT, 0.6))
 			touch_ui.draw_arc(b[0], rad, 0, TAU, 40, SODIUM if on else Color(INK, 0.35), 1.5)
-			if player.seat != null: hudd.final.face(self, k, b[0], rad, b[2])
+			if player.seat != null or k == "crew": hudd.final.face(self, k, b[0], rad, b[2])
 			elif gun_face and k == "fire": _fire_face(b[0], rad, b[2])
 			elif gun_face and k == "reload": _reload_face(b[0], rad, b[2])
 			elif gun_face and k == "swap": _two_line(b[0], rad, Custom.weapon(guns.pending if guns.pending != null else guns.cur).short, b[2])   # (the gun in your hands over its name)
@@ -756,10 +770,10 @@ func _draw_touch() -> void:
 			var bg := Color(242 / 255.0, 163 / 255.0, 58 / 255.0, 0.9) if k == "car" else (Color(94 / 255.0, 214 / 255.0, 176 / 255.0, 0.4) if k == "anti" else Color(13 / 255.0, 18 / 255.0, 32 / 255.0, 0.55))
 			var ln := SODIUM if k == "car" else (VITAL if k == "anti" else Color(236 / 255.0, 230 / 255.0, 216 / 255.0, 0.35))
 			touch_ui.draw_style_box(_sbox(bg, ln, int(pr.size.y / 2.0)), pr)
-			touch_ui.draw_string(f_bold, Vector2(pr.position.x, pr.get_center().y + 5), q[1], HORIZONTAL_ALIGNMENT_CENTER, pr.size.x, 13 if k == "off" else 15, NIGHT if k == "car" else INK)
+			touch_ui.draw_string(f_bold, Vector2(pr.position.x, pr.get_center().y + 5), q[1], HORIZONTAL_ALIGNMENT_CENTER, pr.size.x, 13 if k == "off" or k == "hire" else 15, NIGHT if k == "car" else INK)
 	var q2: Rect2 = r.pause; touch_ui.draw_style_box(_sbox(Color(NIGHT, 0.6), Color(INK, 0.35), 6), q2)
 	_tlabel(Vector2(q2.position.x, q2.get_center().y + 5), "II", q2.size.x, 14)
-	if Store.is_toy(game.stage) or player.seat != null: return   # (the toy room's paper map is the map button: ToyHud draws it)
+	if Store.is_toy(game.stage) or world.airbase != null: return   # (the toy room's paper map is the map button: ToyHud draws it)
 	var mq: Rect2 = r.map; touch_ui.draw_style_box(_sbox(Color(NIGHT, 0.6), Color(INK, 0.35), 6), mq)
 	_tlabel(Vector2(mq.position.x, mq.get_center().y + 5), "지도", mq.size.x, 12, INK, f_bold)
 
@@ -879,7 +893,7 @@ func _go_play() -> void:
 	_stuck_t = 0.0; _stuck_kills = game.kills
 	if world.lab != null: hint(start_hint(world.lab.seq), 3.5)
 	elif look_mode == "drag": hint("마우스 이동으로 조준 · Q/E로 회전 · M 키로 지도", 3.5)
-	elif player.seat != null: hint("노란 표시를 겨누면 맞습니다" + ("" if look_mode == "touch" else " · R 탄띠 · F 신궁 · 오른쪽 버튼 확대"), 5.0)   # (최종장1, (다음 버전))
+	elif player.seat != null: hint("노란 표시를 겨누면 맞습니다" + ("" if look_mode == "touch" else " · F 신궁 · 오른쪽 버튼 확대 · E 내리기"), 5.0)   # (최종장1, (다음 버전))
 	elif not seen("map"): map_tip()   # (the map's hint until you have opened it once, 1.74.0: every stage's start till then)
 	elif not seen("view") and look_mode == "lock" and not pad_on: mark_seen("view"); hint("H 키로 3인칭 시점으로 바꿀 수 있습니다", 4.0)   # (said once, 1.95.0)
 
@@ -1078,7 +1092,7 @@ func pause_game(msg := "") -> void:
 var map_from := ""
 func open_map(from: String) -> void:
 	if from == "play" and state != "playing": return
-	if player.seat != null: return   # (최종장1: the round radar on the screen is its map, (다음 버전))
+	if world.airbase != null: return   # (최종장1: the round radar on the screen is its map, (다음 버전))
 	if from == "pause" and state != "paused": return
 	map_from = from; guns.trigger = false
 	if hudd.hint_at == "map": hudd.hint_t = 0.0   # (the map found: its hint is done)
@@ -1206,7 +1220,8 @@ func _unhandled_input(e: InputEvent) -> void:
 					if game.rm != null: game.rm.press[hit] = true
 				"altar": open_altar()
 				"anti": game.use_antidote()
-				"car": enemies.animals.ride_toggle()
+				"car": _ride()
+				"hire": world.airbase.raid.seat.press_hire()
 				"off": enemies.animals.ride_off(false)
 				"swap":
 					if game.rm != null: game.rm.press["parry"] = true
@@ -1255,12 +1270,17 @@ func press_key(k: int) -> void:
 		if game.rm != null and realm_key(k): return   # (a realm battle has its own keys)
 		if k == KEY_R: guns.want_reload()
 		if k == KEY_V: guns.melee_start()
+		if world.airbase != null and k in [KEY_F, KEY_T, KEY_M]:   # (최종장1 on your feet: the Singung's two, a man for the gun you stand by, the radar for a map, (다음 버전))
+			if k == KEY_F: world.airbase.raid.call_crew()
+			elif k == KEY_T: world.airbase.raid.seat.press_hire()
+			else: hint("지도 대신 오른쪽 위의 레이더를 보세요", 1.8)
+			return
 		if k == KEY_F: game.use_antidote()
 		if k == KEY_G and game.tm != null and game.tm.key == "freeze": game.tm.mode.throw_can()   # (bedtime: a soda can)
 		elif k == KEY_G and game.has_flask(): game.throw_flask()   # (stage 6: the alchemist's bomb)
 		elif k == KEY_G and guns.throws.on: guns.throw_start(Throws.SNAP)   # (stage 5: a snap, 1.61.0)
 		elif (k == KEY_E and look_mode != "drag") or k == KEY_G:
-			enemies.animals.ride_toggle()
+			_ride()
 		if k == KEY_X and enemies.animals.m != null: enemies.animals.ride_off(false)
 		elif k == KEY_X and enemies.turret != null: enemies.turret.press()   # (stages 1 to 5: 거대 룬 포탑, once yours, 1.102.0; a pad's right stick pressed too)
 		if k == KEY_T and guns.throws.on: guns.throw_start(Throws.SODA)   # (stage 5: the soda can)
@@ -1442,7 +1462,7 @@ func _tick(dt: float) -> void:
 	if world.altar: world.altar.update(dt, player)   # (6-B: the lava and its tide, the gates, the chains, the braziers, the ash)
 	guns.update(dt); enemies.update(dt, time); proj.update(dt); loot.update(dt); game.update(dt); fx.update(dt)
 	if world.toy is ToyKitchen: _sink()
-	if state == "playing" and player.seat == null: _coach(dt)
+	if state == "playing" and world.airbase == null: _coach(dt)
 	var seen := guns.lens.focus(player.pos, cam)   # (you; through the elf's scope the place looked at)
 	world.update_world(dt, time, seen.x, seen.z)
 	if world.lab != null: world.lab.anim(dt, time)
@@ -1463,13 +1483,14 @@ func _sink() -> void:
 	for i in 1 + roundi(2.0 * w.soak): hudd.toy.splash()
 	w.soak = 0.0
 
-## 최종장1's keys ((다음 버전)): R a fresh belt, F the Singung's two; what is for feet and guns does nothing. true: the key was the seat's
+## 최종장1's keys in the seat ((다음 버전)): R a fresh belt, F the Singung's two, E (G) down from it; what is for feet and guns does nothing. true: the key was the seat's
 func seat_key(k: int) -> bool:
 	match k:
 		KEY_R: player.seat.want_reload()
+		KEY_E, KEY_G: if k == KEY_G or look_mode != "drag": _ride()
 		KEY_F: world.airbase.raid.call_crew()
 		KEY_M: hint("지도 대신 오른쪽 위의 레이더를 보세요", 1.8)
-		KEY_H, KEY_V, KEY_G, KEY_E, KEY_X, KEY_T, KEY_Z, KEY_SPACE, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9: pass
+		KEY_H, KEY_V, KEY_X, KEY_T, KEY_Z, KEY_SPACE, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9: pass
 		_: return false
 	return true
 
@@ -2083,7 +2104,7 @@ func command(line: String) -> Dictionary:
 			for k in out: var q: Rect2 = out[k]; res[k] = [q.position.x, q.position.y, q.size.x, q.size.y]
 			return res
 		"again": ui.do_again.call(game.stage)
-		"ride": enemies.animals.ride_toggle()
+		"ride": _ride()
 		"stampede": world.safari.t = Safari.T_STAMPEDE - 0.5
 		"labt": world.lab.t = float(a[1])
 		"key": player.in_f = float(a[1])

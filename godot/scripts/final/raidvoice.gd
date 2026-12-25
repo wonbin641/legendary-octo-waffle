@@ -9,6 +9,7 @@ extends RefCounted
 const SOUND := 340.0; const LATE := 1.1
 const FAR := 330.0        # from here on a great explosion is the far one's take
 const GUN := 0.62         # the gun is on nearly all the time: under what goes off, over what flies
+const NEXT := 0.40        # another gun of the ridge, ten metres from you
 const BUZZ := {"dart": ["f1_buzz", 1.5, 1.0], "cross": ["f1_buzz", 1.3, 1.26], "hexa": ["drone_hum", 1.5, 0.92]}     # each drone's loop, how loud, how high
 const BIG := {"an2": "a2", "s9": "s9", "s4": "s4"}
 var raid
@@ -22,7 +23,7 @@ static func ear(p: Vector3, near := 40.0, slope := 0.75) -> Vector3:
 
 ## everything of the fight's read in before it (on the web each sound is made the browser's own as well: the first of a kind would
 ## hold the picture up)
-const FIGHT := ["f1_gun", "f1_gun_end", "f1_spin", "f1_belt", "f1_ready", "f1_hot", "f1_boom", "f1_far", "f1_burst", "f1_clank", "f1_theirs", "f1_launch", "f1_chute", "f1_radio", "f1_klaxon", "f1_siren", "f1_drop"]
+const FIGHT := ["f1_gun", "f1_gun_end", "f1_spin", "f1_belt", "f1_ready", "f1_hot", "f1_boom", "f1_far", "f1_burst", "f1_clank", "f1_theirs", "f1_launch", "f1_chute", "f1_radio", "f1_klaxon", "f1_siren", "f1_drop", "f1_gun2", "f1_work", "f1_sit", "f1_down", "f1_tarp"]
 func warm() -> void:
 	var loops: Array = ["f1_buzz", "drone_hum"]
 	for k: String in BIG: loops.append_array(JetVoice.KINDS[BIG[k]].loops)
@@ -45,13 +46,24 @@ func _now(name: String, gain: float, at: Vector3) -> void:
 func here(name: String, gain: float) -> void: Snd.play(name, gain, null, true)
 
 func step(dt: float) -> void:
-	come(dt); Snd.loop("f1_amb", 0.6); var s: Flak = raid.seat; var on: bool = s.firing and s.spun > 0.55
+	come(dt); Snd.loop("f1_amb", 0.6); var s: Flak = raid.seat; var on: bool = s.on and s.firing and s.spun > 0.55
 	if on: _fired += dt; Snd.loop("f1_gun", GUN, 1.0 - 0.03 * s.heat)
 	elif _on: Snd.loop("f1_gun", 0.0); if _fired > 0.06: here("f1_gun_end", 0.42); _fired = 0.0
-	_on = on; var w := maxf(s.spun * 0.45, minf(1.0, absf(s.turn_v) / Flak.SLEW) * 0.32); Snd.loop("f1_spin", w if w > 0.02 else 0.0, 0.62 + 0.45 * s.spun + 0.10 * minf(1.0, absf(s.turn_v)))
-	_sky(dt); var g: float = raid.guard; var low := 0 if g > 50.0 else (1 if g > 25.0 else 2)
+	_on = on; var w := maxf(s.spun * 0.45, minf(1.0, absf(s.turn_v) / Flak.SLEW) * 0.32) if s.on else 0.0; Snd.loop("f1_spin", w if w > 0.02 else 0.0, 0.62 + 0.45 * s.spun + 0.10 * minf(1.0, absf(s.turn_v)))
+	_ridge(dt); _sky(dt); var g: float = raid.guard; var low := 0 if g > 50.0 else (1 if g > 25.0 else 2)
 	if low > _low and g > 0.0: _low = low; here("f1_klaxon", 0.6)
 	elif g > 60.0: _low = 0
+## the other guns of the ridge: those a man fires, and now and then a clatter from one whose belt is being changed
+var _seen: Array = [false, false, false, false, false]; var _busy: Array = [0.0, 0.0, 0.0, 0.0, 0.0]
+func _ridge(dt: float) -> void:
+	var loud := 0.0
+	for m: Mount in raid.ab.posts:
+		var own_: bool = raid.seat.on and m == raid.seat.gun; var fires: bool = not own_ and m.firing and m.spun > 0.55; var d := m.at.distance_to(Snd.listener)
+		if fires: loud += pow(10.5 / maxf(d, 6.0), 2.0)
+		elif _seen[m.i] and not own_: _now("f1_gun_end", 0.24, m.at + Vector3(0, 1.2, 0))
+		_seen[m.i] = fires; if m.reload_t <= 3.0 or m.reload_t > Flak.RELOAD - 4.8: _busy[m.i] = 0.4; continue
+		_busy[m.i] -= dt; if _busy[m.i] <= 0.0: _busy[m.i] = randf_range(2.2, 4.6); Snd.play("f1_work", 0.40 if d < 4.0 else 0.30, null if own_ else m.at + Vector3(0, 1.0, 0), true)
+	Snd.loop("f1_gun2", NEXT * minf(1.25, sqrt(loud)), 0.985)
 ## what was on its way: arrived
 func come(dt: float) -> void:
 	t += dt
@@ -84,7 +96,8 @@ func _sky(dt: float) -> void:
 
 ## nothing goes on: a pause, the fall, the screen after it (what hums stops by itself when it is not asked for)
 func hush() -> void:
-	for n: String in ["f1_gun", "f1_spin", "f1_amb"]: Snd.loop(n, 0.0)
+	for n: String in ["f1_gun", "f1_gun2", "f1_spin", "f1_amb"]: Snd.loop(n, 0.0)
+	_seen.fill(false)
 	_on = false; _fired = 0.0
 func gone() -> void: hush(); _late.clear(); _who = [null, null, null, null]; _jet = null; Snd.hush("f1_"); raid = null
 func begin() -> void: _late.clear(); _on = false; _fired = 0.0; _jet = null; _who = [null, null, null, null]; _low = 0; Snd.hum_ready()
