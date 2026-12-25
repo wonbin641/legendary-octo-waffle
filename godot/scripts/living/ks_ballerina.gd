@@ -452,6 +452,7 @@ static func _ring(G: Node3D, e: Enemies.Foe) -> Array:
 ## the materials made ahead (behind the loading card): the ring's shader and the sparkles'
 static func extras() -> void:
 	LivingFx._shader(RING); LivingFx._shader(LivingFx.SPARK)
+static func looks() -> Array: return [LivingFx._shader(RING)]
 
 # ---------------- what she does ----------------
 ## the lid's frame: a point of the lid (its own frame, at its angle a) in her frame

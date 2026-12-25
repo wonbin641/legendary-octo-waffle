@@ -339,7 +339,7 @@ class Rig:
 	var hilts: Array[MeshInstance3D] = []; var blade: MeshInstance3D; var fan: MeshInstance3D; var pool: MeshInstance3D
 	var rng := RandomNumberGenerator.new()   # his own: how he looks never draws on the fights' numbers
 	var _off := SaberArt._off; var _len := SaberArt._len; var _fr := SaberArt._fr; var _hilt0 := SaberArt._hilt0; var _slv0 := SaberArt._slv0   # (one table for all of them)
-	var lod := -1; var hlod := -1; var tick := 0; var acc := 0.0; var clock := 0.0; var fresh := true; var nearer := 1.0
+	var lod := -1; var hlod := -1; var tick := 0; var shift := 0; var acc := 0.0; var clock := 0.0; var fresh := true; var nearer := 1.0
 	var P := PackedVector3Array(); var G: Array[Basis] = []; var rows := PackedVector4Array()   # (each bone: where it is, how it is turned from rest)
 	var sx := PackedFloat32Array(); var sv := PackedFloat32Array()
 	# how he goes
@@ -379,7 +379,7 @@ class Rig:
 
 	## how near he is seen, 0 (close) to 3: by his distance, and through a scope by how near that makes him look
 	func band() -> int:
-		var d: float = e.dist * nearer / float(e.scale)
+		var d: float = e.dist * nearer * Gfx.seem / float(e.scale)
 		for i in 3:
 			if d < BANDS[i]: return i
 		return 3
@@ -406,7 +406,7 @@ class Rig:
 		nearer = ElderArt.lens_k(e.g)
 		if nearer < 1.0 and to.dot(-cam.basis.z) < 0.9 * to.length(): nearer = 1.0   # (only whom the scope is on)
 		shade(); _mesh()
-		if tick % maxi(band(), 1) != 0: return
+		if (tick + shift) % maxi(band(), 1) != 0: return   # (shift: not everyone further off in the same frame, 1.105.0)
 		if to.dot(-cam.basis.z) < -4.0 and not fresh: return   # (behind you: he waits)
 		var real := acc; acc = 0.0; var st := minf(real, 0.1); fresh = false
 		_feet(st, real); _cuts(st); _springs(st); _pose(st, you.pos + Vector3(0.0, Player.EYE, 0.0), true); _skin(st)
@@ -745,8 +745,8 @@ class Rig:
 	## the coat's helper bones as the cloth itself lay with an arm like this (learn.py; a right arm as a left one in a mirror): u, f:
 	## the ways the upper arm and the forearm go. A little behind the arm, as cloth is; lying on the ground each is as it was cut
 	func _learnt(i: int, sg: float, C: Basis, u: Vector3, f: Vector3, dt: float) -> void:
-		var new := hg.is_empty()
-		if new: hg.resize(30)
+		var new := hg.size() < (i + 1) * 15
+		if new: hg.resize((i + 1) * 15)   # (each arm its own first time: until 1.105.0 the second one's sleeve grew from nothing, and one who fell before he was ever drawn had none)
 		elif band() > 1 and (hn + i) % 3 > 0: return
 		var T := C.transposed(); var m := Vector3(sg, 1, 1); u = (T * u) * m; f = (T * f) * m; var g := (T * Vector3.DOWN) * m; var o := i * 15; var by := 1.0 if new else 1.0 - exp(-dt * (24.0 if band() < 2 else 60.0))
 		var q := [Vector4(1, u.x, u.y, u.z), Vector4(f.x, f.y, f.z, g.x), Vector4(g.y, g.z, u.x * f.x, u.x * f.y), Vector4(u.x * f.z, u.y * f.x, u.y * f.y, u.y * f.z), Vector4(u.z * f.x, u.z * f.y, u.z * f.z, u.x * u.x), Vector4(u.y * u.y, u.x * u.y, u.x * u.z, u.y * u.z), Vector4(f.x * f.x, f.y * f.y, f.x * f.y, f.x * f.z), Vector4(f.y * f.z, u.dot(g), f.dot(g), u.cross(f).dot(g))]

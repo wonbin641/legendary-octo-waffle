@@ -292,7 +292,11 @@ vec3 stars(vec3 d, float n, float dens, float seed, float gain) {
 	vec3 col = hue < 0.22 ? vec3(1.0, 0.8, 0.66) : (hue < 0.62 ? vec3(0.88, 0.92, 1.0) : vec3(0.72, 0.82, 1.0));
 	return col * k * gain * (0.7 + 4.0 * pow(h13(vec3(id, seed + 3.3)), 5.0));
 }
+global uniform float yard_plain;
 vec4 tri(vec3 p, vec3 n) {
+	if (yard_plain > 0.5) {   // (낮음: read once, on the plane the surface faces most: World.gfx_apply, 1.105.0)
+		vec3 a = abs(n); vec2 q = a.y >= max(a.x, a.z) ? p.zx + 0.37 : (a.x > a.z ? p.yz : p.xy + 0.71); return texture(noise_tex, q);
+	}
 	vec3 w = pow(abs(n), vec3(4.0)); w /= (w.x + w.y + w.z + 1e-5);
 	return texture(noise_tex, p.yz) * w.x + texture(noise_tex, p.zx + 0.37) * w.y + texture(noise_tex, p.xy + 0.71) * w.z;
 }

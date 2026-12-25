@@ -100,7 +100,11 @@ varying vec3 wp; varying vec3 wn; varying vec3 at; varying vec3 an;
 %s
 %s
 %s
+global uniform float yard_plain;
 vec4 tri(vec3 p, vec3 n) {
+	if (yard_plain > 0.5) {   // (낮음: read once, on the plane the surface faces most: World.gfx_apply, 1.105.0)
+		vec3 a = abs(n); vec2 q = a.y >= max(a.x, a.z) ? p.xz + 0.37 : (a.x > a.z ? p.yz : p.xy + 0.71); return texture(noise_tex, q);
+	}
 	vec3 w = pow(abs(n), vec3(4.0)); w /= (w.x + w.y + w.z + 1e-5);
 	return texture(noise_tex, p.yz) * w.x + texture(noise_tex, p.xz + 0.37) * w.y + texture(noise_tex, p.xy + 0.71) * w.z;
 }

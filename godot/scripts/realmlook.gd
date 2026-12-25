@@ -50,6 +50,13 @@ func _unlit(key: String, col: Color, add := false) -> Material:
 		_mats[key] = Gfx.see_through(m)
 	return _mats[key]
 
+## your own hands and what is let fly in stage 6's battles, for Rehearsal (1.105.0): [a mesh, how it looks]
+func first() -> Array:
+	_view(); var box := BoxMesh.new(); var l: Array = [[box, _unlit("first", Color.WHITE)], [box, _unlit("first+", Color.WHITE, true)], [Rehearsal.tri(Rehearsal.ART), RaceArt.body_mat()]]
+	for t: String in ["us", "them"]:   # (a dwarf's giant turret)
+		if rm.all.any(func(f: Realm.Fighter) -> bool: return f.race == "dwarf" and f.team == t): l.append_array(TurretArt.first(t))
+	return l
+
 func _box(key: String, size: Vector3) -> Mesh:
 	if not _meshes.has(key): var b := BoxMesh.new(); b.size = size; _meshes[key] = b
 	return _meshes[key]

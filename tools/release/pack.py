@@ -3,12 +3,14 @@
 
   python3 -I tools/release/pack.py sort <묶음>...            묶음 안의 파일과 고유 번호 목록(.godot/uid_cache.bin)을 이름 순으로 다시 놓음
   python3 -I tools/release/pack.py diff <시험한 묶음> <다른 묶음>   서로 다른 파일을 알려 줌
+  python3 -I tools/release/pack.py list <묶음>                 묶음 안의 파일마다 해시·크기·이름을 한 줄씩 적음(1.105.0)
 
 sort: Godot는 내보내기에서 뺀 파일(export_presets.cfg의 exclude_filter)을 두 목록(묶음에 넣을 파일, 파일의 번호)에서 하나씩 지우고 빈자리를 맨
 끝의 것으로 채웁니다. 지우는 차례는 디스크가 폴더 안의 파일을 늘어놓는 차례라 컴퓨터마다 다르고, 그래서 같은 코드에서도 파일이 놓인 자리와
 번호 목록의 차례가 다른 묶음이 나왔습니다(1.102.0의 첫 릴리스가 이것 때문에 멈춤). 게임은 차례를 보지 않으니, 내보낸 뒤 이름 순으로 놓으면
 어디서 만들어도 바이트까지 같은 묶음이 됩니다. 크기는 그대로입니다.
-diff: GitHub의 컴퓨터가 시험한 것과 다른 파일을 만들었을 때 release.sh의 check가 부릅니다. 무엇이 달라졌는지 알아야 고칩니다."""
+diff, list: GitHub의 컴퓨터가 시험한 것과 다른 파일을 만들었을 때 무엇이 달라졌는지 찾는 데 씁니다. release.sh의 check가 GitHub의 기록에 list를
+남기니, 이 컴퓨터의 묶음도 list로 적어 둘을 견줍니다(1.104.1까지는 저장소의 웹판과 diff로 견주었음)."""
 import hashlib, struct, sys
 
 UIDS = '.godot/uid_cache.bin'
@@ -61,4 +63,5 @@ def diff(one, two):
 
 if sys.argv[1] == 'sort': [sort(p) for p in sys.argv[2:]]
 elif sys.argv[1] == 'diff': diff(sys.argv[2], sys.argv[3])
+elif sys.argv[1] == 'list': [print(hashlib.md5(e[3]).hexdigest()[:10], e[1], k) for k, e in sorted(load(sys.argv[2])[2].items())]
 else: sys.exit(__doc__)

@@ -439,7 +439,7 @@ func _heat() -> void:
 
 # ---------------- each frame ----------------
 static func _shader(code: String) -> ShaderMaterial:
-	var sh := Shader.new(); sh.code = code; var m := ShaderMaterial.new(); m.shader = sh; return m
+	var m := ShaderMaterial.new(); m.shader = Gfx.shader(code); return m
 ## the clock struck (n: its nth stroke of seven): the fairy lights flare for it; at the first the sun starts behind the roofs
 func on_chime(n: int) -> void:
 	_chime_t = 0.45

@@ -34,7 +34,7 @@ var told := 0   # the checks told in this run (ok or FAIL)
 var final_mode := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "singung", "lion", "closing", "tame", "airbase", "afilm", "ascreens"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "closing", "tame", "pc", "singung", "airbase", "afilm", "ascreens"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -225,7 +225,7 @@ func _only(names: String) -> void:
 			"blood": _blood199()   # (what the animals bleed)
 			"drone": await _drone_a()   # (stage 4's 드론 A)
 			"elder": await _elder()   # (stage 1's old man)
-			"release": _release_links()   # (where the installer and the myzak ZIP are)
+			"release": _release_links()   # (where the installer is, and what became of the myzak ZIP)
 			"kfoes": await _kitchen_foes()   # (the kitchen's ten kinds)
 			"law": await _law()   # (stage 6's law)
 			"queen": _queen_bee()   # (stage 4-2's queen bee)
@@ -244,6 +244,7 @@ func _only(names: String) -> void:
 			"torn": await _torn_pack()   # (a mode's package torn open on stage 5's briefing)
 			"singung": _singung()   # (its Singung and the two who work it)
 			"tame": await _tame104()   # (the green line round the animals you have tamed)
+			"pc": await _pc105()   # (the computer's own game: below 낮음, which way it is drawn, its three settings)
 			"airbase": await _airbase()   # (최종장1: its card, its place, the seat at the Vulcan, the raiders, the two ends)
 			"afilm": await _afilm()   # (its opening film)
 			"ascreens": await _ascreens()   # (its screens, sounds and music, and the pack its own files come in on the web)
@@ -285,6 +286,7 @@ func reset_test_state() -> void:
 	Store.settings = Store.settings0(false); Store.settings.toyMode = "sweep"
 	Fx.exposure = 1.15; Fx._shown.clear(); Snd.volume = 0.7; Music.volume = 0.7
 	World.browser_docks = false   # (1.83.0: the browser game's docks only while a check builds them)
+	Gfx.seem = 1.0; Gfx.seem_far = 1.0; RenderingServer.global_shader_parameter_set("yard_plain", 0.0)   # (1.105.0: a level some check applied, let go)
 
 func _ready() -> void:
 	OS.add_logger(watch)   # (first: every error from here on is heard)
@@ -5620,7 +5622,7 @@ func _ready() -> void:
 		if ph_href != ph_hnew or _rr_t != Phys.rh_t or (ph_href and (_rr_n != Phys.rh_n or _rr_box != Phys.rh_box)): ph_bad[3] += 1
 	final_check("bumping into boxes, the ground and ceiling under and over you, and rays: the same answers as the browser game's (3000 of each)", ph_bad == [0, 0, 0, 0] and ph_hits[0] > 500 and ph_hits[1] > 1000, [ph_bad, ph_hits])
 	w._gv = {"acc": 0.0, "n": 0, "good": 0, "t": 0.0, "up_at": -1e9, "hold": 0.0}; w.gfx_mode = "auto"; w.gfx_apply(0)
-	for un_i in 3 * 81: w.govern(1.0 / 40.0)   # the computer's game: never below level 0, and 자동 starts at the top
+	for un_i in 3 * 81: w.govern(1.0 / 40.0)   # the computer's game: below level 0 too (1.105.0, the owner's; never until then), and 자동 starts at the top
 	var un_desk := [w.gfx_level, w.gfx_under]; w.gfx_init(-1); un_desk.push_back(w.gfx_level); w.gfx_init(3); un_desk.push_back(w.gfx_level)
 	w.web = true; w.gfx_init(-1); un_desk.push_back(w.gfx_level); w.gfx_init(3); un_desk.push_back(w.gfx_level); w.gfx_set_mode("auto"); un_desk.push_back(w.gfx_level)
 	w._gv = {"acc": 0.0, "n": 0, "good": 0, "t": 0.0, "up_at": -1e9, "hold": 0.0}; w.gfx_apply(0); var un_seen := []
@@ -5634,8 +5636,8 @@ func _ready() -> void:
 	w.gfx_apply(0); w.gfx_set_under(2); w.gfx_set_mode("high"); var un_high := [w.gfx_level, w.gfx_under]
 	for un_i in 3 * 81: w.govern(1.0 / 20.0)
 	un_high.append_array([w.gfx_level, w.gfx_under]); w.web = false; w.gfx_mode = "auto"; w.gfx_apply(World.TOP)
-	final_check("the web is the taster: 자동 starts at level 0 there (the computer's game at the top, or where it settled) and only there goes below it: the picture three quarters, then three fifths of level 0's size while the frame rate still sags, back a step per three good spells before the ladder climbs; never on 최고 화질",
-		un_desk == [0, 0, 7, 3, 0, 0, 0] and un_seen == [[0, 1], [0, 2], [0, 2], [0, 1], [1, 0]] and un_high == [7, 0, 7, 0] and World.UNDER_SHARE == [1.0, 0.75, 0.6], [un_desk, un_seen, un_high])
+	final_check("the web is the taster: 자동 starts at level 0 there (the computer's game at the top, or where it settled) and goes below it (the computer's too since 1.105.0, a step further): the picture three quarters, then three fifths of level 0's size while the frame rate still sags, back a step per three good spells before the ladder climbs; never on 최고 화질",
+		un_desk == [0, 3, 7, 3, 0, 0, 0] and un_seen == [[0, 1], [0, 2], [0, 2], [0, 1], [1, 0]] and un_high == [7, 0, 7, 0] and World.UNDER_SHARE == [1.0, 0.75, 0.6], [un_desk, un_seen, un_high])
 	# ---- the computer's game on Forward+ (these run on the compatibility path: Gfx.fplus is false here, as on the web)
 	var fp_main = load("res://scripts/main.gd")
 	var fp_share := [fp_main.level_share(2.0, 2.0, true), fp_main.level_share(2.0, 1.0, true), fp_main.level_share(0.85, 1.0, true), fp_main.level_share(2.0, 1.0, false), fp_main.level_share(1.5, 1.0, false), fp_main.level_share(0.85, 1.0, false)]
@@ -5694,7 +5696,7 @@ func _ready() -> void:
 	_sky_back()   # (1.99.1: the sky behind everything, and 3-1's hills)
 	await _drone_a()   # (1.100.0: stage 4's 드론 A, in stages 4-1 and 4-2 of its own)
 	await _elder()   # (1.100.0: stage 1's old man, 24 of the hundred, in a stage 1 of its own)
-	_release_links()   # (1.100.1: the installer and the myzak ZIP on GitHub's releases)
+	_release_links()   # (1.100.1: the installer on GitHub's releases; 1.105.0: the myzak ZIP no longer made)
 	await _kitchen_foes()   # (1.101.0: stage 5-1's ten kinds, each one's own rule, in a kitchen of its own)
 	await _law()   # (1.101.0: stage 6's law, one people to the end; its rules, its battles, its screens, on a docks of its own)
 	_queen_bee()   # (1.102.0: 4-2's queen bee, in stages 4-2 of its own)
@@ -5713,6 +5715,7 @@ func _ready() -> void:
 	_lion103()   # (1.103.0: stage 3's lion, sculpted, its roar after the owner's film)
 	await _closing()   # (1.103.0: what the engine forgot to part from the lamps, and stopped at as the game was closed in 4-2; and what a stage left in memory)
 	await _tame104()   # (1.104.0: the green line round the animals you have tamed: whose, when, round what)
+	await _pc105()   # (1.105.0: the computer's own game, light at 낮음: its ladder, its shadow, its two ways of being drawn, its settings)
 	await _airbase()   # ((다음 버전): 최종장1, the air base: its card, its place, the seat at the Vulcan, the raiders, the two ends)
 	await _afilm(); await _ascreens()   # (its opening film; its screens, sounds and music, and the pack its own files come in on the web)
 	_finish()
@@ -13285,7 +13288,7 @@ func _bath() -> void:
 			if absf(e.pos.y - float(t.y)) < 0.5 and Vector2(e.pos.x - float(t.x), e.pos.z - float(t.z)).length() < float(t.r) + 0.5: in_hot += 1
 		var band := "floor" if e.pos.y < 1.0 else ("bath" if e.pos.y < 9.0 else ("sink" if e.pos.y < 18.0 else "upper"))
 		bands[band] = int(bands.get(band, 0)) + 1
-	check("its hundred toys (the guide's four kinds, more action figures than anywhere else: close quarters): 44 plastic soldiers (21 troopers, 7 snipers up on the glass shelf and the cupboard, 16 guarding the wind-up robots), 26 action figures, 16 wind-up robots, 14 brick figures; on the floor and in the shower, in the bath and on its deck, on the vanity, the ledge, the bench, the toilet's wall and the washing machine, and up on the shelf and the cupboard; none within 16 m of where you come down, none in the rubber duck's way nor in hot water or the bristles",
+	final_check("its hundred toys (the guide's four kinds, more action figures than anywhere else: close quarters): 44 plastic soldiers (21 troopers, 7 snipers up on the glass shelf and the cupboard, 16 guarding the wind-up robots), 26 action figures, 16 wind-up robots, 14 brick figures; on the floor and in the shower, in the bath and on its deck, on the vanity, the ledge, the bench, the toilet's wall and the washing machine, and up on the shelf and the cupboard; none within 16 m of where you come down, none in the rubber duck's way nor in hot water or the bristles",
 		en.list.size() == 100 and kinds == {"soldier": 44, "figure": 26, "rc": 16, "brick": 14} and roles == {"trooper": 21, "sniper": 7, "guard": 16} and near_start == 0 and on_track == 0 and in_hot == 0
 		and int(bands.get("floor", 0)) >= 40 and int(bands.get("bath", 0)) >= 8 and int(bands.get("sink", 0)) >= 20 and int(bands.get("upper", 0)) == 7, [en.list.size(), kinds, roles, near_start, on_track, in_hot, bands])
 	# ---- its potion boxes: on its levels, none in the duck's way, in the hot water, on the bristles, on the drain or the pump or where you come down
@@ -13297,7 +13300,7 @@ func _bath() -> void:
 			if absf(cp.y - float(t.y)) < 1.0 and Vector2(cp.x - float(t.x), cp.z - float(t.z)).length() < float(t.r) + 0.9: crate_bad.push_back(cp)
 		for p: Dictionary in K.pads:
 			if absf(cp.y - float(p.y)) < 1.0 and Vector2(cp.x - float(p.x), cp.z - float(p.z)).length() < float(p.r) + 1.6: crate_bad.push_back(cp)
-	check("its %d potion boxes, as in every other stage: on the floor, the bath's rim and deck, the vanity, the ledge, the bench, the toilet's wall and the washing machine, the shelf and the cupboard, none in the rubber duck's way, in hot water or on the bristles, on the drain or the pump, or within 9 m of where you come down" % ToyBathroom.CRATES,
+	final_check("its %d potion boxes, as in every other stage: on the floor, the bath's rim and deck, the vanity, the ledge, the bench, the toilet's wall and the washing machine, the shelf and the cupboard, none in the rubber duck's way, in hot water or on the bristles, on the drain or the pump, or within 9 m of where you come down" % ToyBathroom.CRATES,
 		w.crates.size() == ToyBathroom.CRATES and crate_bad.is_empty() and crate_lv.size() >= 3, [w.crates.size(), crate_bad, crate_lv])
 	# (the potion boxes taken away from here on: they stand where the seed puts them and are broken open in play; the ways below are the bathroom's own)
 	for cr: Dictionary in w.crates: Phys.remove_collider(cr.b)
@@ -13343,7 +13346,7 @@ func _bath() -> void:
 	var sim := func(sec: float) -> void:
 		for i in roundi(sec * hz): pl.update(1.0 / hz, null, 0.0); K.update(1.0 / hz, pl)
 	var p0 := pl.pos; var chute0 := pl.chute; sim.call(3.0); var mid_air := [snappedf(pl.pos.y, 0.1), pl.grounded, pl.chute]; sim.call(5.0)
-	check("you come down into the bathroom under a parachute (from up by its ceiling), on the bath mat before its door, at (0, 58)",
+	final_check("you come down into the bathroom under a parachute (from up by its ceiling), on the bath mat before its door, at (0, 58)",
 		chute0 and p0.y > 40.0 and p0.y < ToyBathroom.WALL_H and absf(p0.x) < 0.01 and absf(p0.z - 58.0) < 0.01 and float(mid_air[0]) > 8.0 and not mid_air[1] and mid_air[2] and pl.grounded and pl.pos.y < 0.05 and Vector2(pl.pos.x, pl.pos.z - 58.0).length() < 0.3, [p0, mid_air, pl.pos])
 	# ---- its places at their heights, room to stand on each
 	var U := ToyBathroom.UPPER_Y; var S := ToyBathroom.SINK_Y; var T := ToyBathroom.TUB_Y
@@ -13358,7 +13361,7 @@ func _bath() -> void:
 		var z: Array = zones[zn]; var gy: float = top_at.call(z[0], float(z[2]) + 1.2, z[1])
 		if absf(gy - float(z[2])) > 0.01 or not free_at.call(z[0], gy, z[1]): zbad[zn] = gy
 	var under_v := Phys.ceil_at(0.0, 0.0, -50.0, Player.R, Player.HEIGHT); var under_wc := Phys.ceil_at(-9.0, 0.0, 33.0, Player.R, Player.HEIGHT)
-	check("its places at their heights, room to stand on each: the glass shelf and the cupboard's top at 22; the vanity, the ledge, the shower bench, the bamboo caddy, the toilet's wall and the washing machine at 14, and in the cold basin; the toilet's lid; the bath's rim and deck at 8, in the bath (its water to your knees), the sponges; the upturned basin, the soap pump's head, the drain's grate, the bath stool, the shower's tray, the floor; under the vanity room to walk upright (its underside at 6), and under the toilet's bowl (at 3.2)",
+	final_check("its places at their heights, room to stand on each: the glass shelf and the cupboard's top at 22; the vanity, the ledge, the shower bench, the bamboo caddy, the toilet's wall and the washing machine at 14, and in the cold basin; the toilet's lid; the bath's rim and deck at 8, in the bath (its water to your knees), the sponges; the upturned basin, the soap pump's head, the drain's grate, the bath stool, the shower's tray, the floor; under the vanity room to walk upright (its underside at 6), and under the toilet's bowl (at 3.2)",
 		zbad.is_empty() and absf(under_v - ToyBathroom.VANITY_FOOT) < 0.01 and absf(under_wc - ToyBathroom.WC_FOOT) < 0.01, [zbad, under_v, under_wc])
 	# ---- what stands in the way is drawn where it stands (as the room's: _room_faces)
 	var sv := _room_faces(K.G)
@@ -13400,14 +13403,14 @@ func _bath() -> void:
 		return [up, pl.grounded, snappedf(pl.pos.x, 0.1), snappedf(pl.pos.y, 0.01), snappedf(pl.pos.z, 0.1)]
 	var Dn: Vector3 = ToyBathroom.DRAIN; var Pp: Vector3 = ToyBathroom.PUMP; var V: Array = ToyBathroom.VANITY
 	var dr: Array = throw.call(Vector3(Dn.x, ToyBathroom.DRAIN_TOP, Dn.z)); var pu: Array = throw.call(Vector3(Pp.x, ToyBathroom.PUMP_TOP, Pp.z))
-	check("the drain's water throws you up over the basin's edge onto its top (%.1f); the soap pump's head (a step up from the basin) throws you up over the vanity's front onto it (14)" % ToyBathroom.BASIN_Y,
+	final_check("the drain's water throws you up over the basin's edge onto its top (%.1f); the soap pump's head (a step up from the basin) throws you up over the vanity's front onto it (14)" % ToyBathroom.BASIN_Y,
 		dr[0] and dr[1] and absf(float(dr[3]) - ToyBathroom.BASIN_Y) < 0.05 and Vector2(float(dr[2]) - ToyBathroom.BASIN.x, float(dr[4]) - ToyBathroom.BASIN.z).length() < ToyBathroom.BASIN_R1
 		and pu[0] and pu[1] and absf(float(pu[3]) - S) < 0.05 and float(pu[4]) > float(V[1]) and float(pu[4]) < float(V[3]) and absf(float(pu[2])) < 6.0, [dr, pu])
 	# ---- the catapult by the drain throws you west onto the shower bench
 	pl.reset(ToyBathroom.CAT_AT.x, ToyBathroom.CAT_AT.z, PI); pl.pos.y = 0.45; sim.call(0.3); var cat_up := pl.launched and pl.pos.y > 1.0
 	sim.call(4.0)
 	var B: Array = ToyBathroom.BENCH
-	check("the catapult on the floor by the drain throws you up and west over the shower bench's edge onto it",
+	final_check("the catapult on the floor by the drain throws you up and west over the shower bench's edge onto it",
 		cat_up and pl.grounded and absf(pl.pos.y - S) < 0.05 and pl.pos.x > float(B[0]) and pl.pos.x < float(B[2]) and pl.pos.z > float(B[1]) and pl.pos.z < float(B[3]), [cat_up, pl.pos, pl.grounded])
 	# ---- the shower hose from the cupboard's top down to the shower bench, the clothesline from the glass shelf down over the vanity to the bath
 	var zip := func(at: Vector3) -> Array:
@@ -13415,14 +13418,14 @@ func _bath() -> void:
 		return [on, K.riding == null, pl.grounded, snappedf(pl.pos.x, 0.1), snappedf(pl.pos.y, 0.01), snappedf(pl.pos.z, 0.1)]
 	var zw: Array = zip.call(Vector3(-48.0, U, -28.0)); var zn: Array = zip.call(Vector3(-22.0, U, -56.5))
 	var TB: Array = ToyBathroom.TUB
-	check("the lines carry you down, a hand over the line: the shower hose from the cupboard's top (by its post) onto the shower bench, the clothesline from the glass shelf (by its cassette) over the vanity down into the bath",
+	final_check("the lines carry you down, a hand over the line: the shower hose from the cupboard's top (by its post) onto the shower bench, the clothesline from the glass shelf (by its cassette) over the vanity down into the bath",
 		zw.slice(0, 3) == [true, true, true] and absf(float(zw[4]) - S) < 0.05 and float(zw[3]) > float(B[0]) and float(zw[3]) < float(B[2]) and float(zw[5]) > float(B[1]) and float(zw[5]) < float(B[3])
 		and zn.slice(0, 3) == [true, true, true] and float(zn[4]) > ToyBathroom.TUB_FLOOR - 0.05 and float(zn[4]) < T + 0.05 and float(zn[3]) > float(TB[0]) and float(zn[3]) < float(TB[2]) and float(zn[5]) > float(TB[1]) and float(zn[5]) < float(TB[3]), [zw, zn])
 	# ---- the sponges (the floating one and the one on the bath's deck) spring you higher; the rest of the bathroom does not
 	pl.reset(47.0, -3.0, 0.0); pl.pos.y = float(ToyBathroom.RAFT[4]); sim.call(0.3); var jm_r := pl.jump_mul
 	pl.reset(66.5, 9.0, 0.0); pl.pos.y = float(ToyBathroom.DECK_SPONGE[4]); sim.call(0.3); var jm_d := pl.jump_mul
 	pl.reset(24.0, 40.0, 0.0); pl.pos.y = 0.0; sim.call(0.3); var jm_off := pl.jump_mul
-	check("the sponges are springy (the room's beds): standing on the one floating in the bath or the one on its deck you jump higher; on the floor as anywhere", jm_r > 1.1 and jm_d > 1.1 and is_equal_approx(jm_off, 1.0), [jm_r, jm_d, jm_off])
+	final_check("the sponges are springy (the room's beds): standing on the one floating in the bath or the one on its deck you jump higher; on the floor as anywhere", jm_r > 1.1 and jm_d > 1.1 and is_equal_approx(jm_off, 1.0), [jm_r, jm_d, jm_off])
 	# ---- the hot water (in the west basin, under the bath's tap) and the bristles (the hairbrush's, the toothbrush's): standing in
 	# them slows you and hurts; in the cold basin, on the floor away from the brush, over it in the air, neither
 	var burn := func(at: Vector3) -> Array:
@@ -13433,7 +13436,7 @@ func _bath() -> void:
 	var c_bowl: Array = burn.call(Vector3(b1.x, S + ToyBathroom.BOWL_FLOOR, b1.z)); var c_floor: Array = burn.call(Vector3(Hb.x, 0.0, Hb.z + 6.0))
 	pl.reset(Hb.x, Hb.z, 0.0); pl.pos.y = ToyBathroom.BRISTLES + 1.6; pl.vel.y = 3.0; pl.hp = 1000.0; sim.call(0.2); var h_air := [snappedf(pl.slow_mul, 0.01), pl.hp < 1000.0]
 	var hurts := func(r: Array) -> bool: return float(r[0]) < 1.0 and r[1]
-	check("the hot water and the bristles (the room's tacks, by the guide's height test): in the west basin's hot water, under the bath's hot tap, on the hairbrush and on the toothbrush you are slowed and hurt; in the east basin (cold), on the floor away from the brush and over it in the air, neither",
+	final_check("the hot water and the bristles (the room's tacks, by the guide's height test): in the west basin's hot water, under the bath's hot tap, on the hairbrush and on the toothbrush you are slowed and hurt; in the east basin (cold), on the floor away from the brush and over it in the air, neither",
 		hurts.call(h_bowl) and hurts.call(h_tap) and hurts.call(h_hair) and hurts.call(h_tooth) and c_bowl == [1.0, false] and c_floor == [1.0, false] and h_air == [1.0, false]
 		and K.tacks.size() == 4 and K.tacks.filter(func(t: Dictionary) -> bool: return t.kind == "hot").size() == 2, [h_bowl, h_tap, h_hair, h_tooth, c_bowl, c_floor, h_air])
 	# ---- the rubber duck boat goes round the bath: standing on its back you go round with it, turned as it turns
@@ -13443,10 +13446,10 @@ func _bath() -> void:
 	var moved := Vector2(pl.pos.x - ride0.x, pl.pos.z - ride0.z).length(); var vmoved := Vector2((car.pos as Vector3).x - vp0.x, (car.pos as Vector3).z - vp0.z).length()
 	var bx0: Array = ToyBathroom.duck_boxes(car.pos, float(car.yaw))[0]
 	var on_back: bool = pl.pos.x > float(bx0[0]) - 0.1 and pl.pos.x < float(bx0[2]) + 0.1 and pl.pos.z > float(bx0[1]) - 0.1 and pl.pos.z < float(bx0[3]) + 0.1
-	check("the rubber duck boat goes round the bath at %.1f m/s, easing round its corners, afloat at the bath's rim (8); standing on its back you go round with it, turned as it turns" % ToyBathroom.DUCK_SPEED,
+	final_check("the rubber duck boat goes round the bath at %.1f m/s, easing round its corners, afloat at the bath's rim (8); standing on its back you go round with it, turned as it turns" % ToyBathroom.DUCK_SPEED,
 		moved > 4.0 and vmoved > 4.5 and absf(pl.pos.y - ToyBathroom.DUCK_TOP) < 0.15 and pl.grounded and on_back and absf((car.pos as Vector3).y - T) < 0.01 and K.track_d(vp0.x, vp0.z) < 0.1, [moved, vmoved, ride0, pl.pos, car.pos, on_back])
 	# ---- the march's quiet verse under the vanity, as under the bunk bed in the room
-	check("the march's quiet verse plays in the shade under the vanity here, as under the bunk bed in the room (ToyRoom.hiding): under it yes; on it, in front of it, out on the floor or in the bath, no",
+	final_check("the march's quiet verse plays in the shade under the vanity here, as under the bunk bed in the room (ToyRoom.hiding): under it yes; on it, in front of it, out on the floor or in the bath, no",
 		ToyRoom.hiding(Vector3(0, 0, -50)) and ToyRoom.hiding(Vector3(20, 0, -60)) and not ToyRoom.hiding(Vector3(0, S, -50)) and not ToyRoom.hiding(Vector3(0, 0, -30))
 		and not ToyRoom.hiding(Vector3(0, 0, 40)) and not ToyRoom.hiding(Vector3(46, ToyBathroom.TUB_FLOOR, -12)))
 	# ---- its paper map: the bathroom's own plan
@@ -18436,17 +18439,27 @@ func _elder_gone(gm: Game, en: Enemies) -> void:
 	var left: int = refs.filter(func(q: Array) -> bool: return q.any(func(x: WeakRef) -> bool: return x.get_ref() != null)).size()
 	check(ELDER + "the stage begun again, the 24 of before are gone from memory, body and all", refs.size() == 24 and left == 0, [refs.size(), left])
 
-# ---------------- the installer and the myzak ZIP on GitHub's releases (1.100.1) ----------------
+# ---------------- the installer on GitHub's releases (1.100.1), and the myzak ZIP no longer made (1.105.0) ----------------
 ## The owner's word after 1.100.0: the two files go to GitHub's releases in place of the repository. The menu's link and the pages at
 ## the two old addresses (the menus of older copies and old posts still call those) lead to the newest release's own files
 func _release_links() -> void:
 	const NEW := "https://github.com/wonbin641/legendary-octo-waffle/releases/latest/download/"
-	var root: String = ProjectSettings.globalize_path("res://").path_join("..").simplify_path(); var said := {}
-	for f: String in ["Yarr07-Setup.exe", "Yarr07-myzak.zip"]:
-		var page: String = FileAccess.get_file_as_string(root.path_join("download/%s/index.html" % f)); var u: String = NEW + f
-		said[f] = [page.contains("http-equiv=\"refresh\" content=\"0; url=%s\"" % u), page.contains("<a class=\"main\" href=\"%s\">" % u), page.contains("href=\"../../godot-web/\""), page.count("https://") == page.count(u)]
-	check("the Windows installer and the myzak ZIP are on GitHub's releases: the menu's link asks for the newest one, and the pages at the two old addresses lead on there by themselves, with a button for it and the web version beside it",
-		Ui.LINK_WINDOWS == NEW + "Yarr07-Setup.exe" and said.values().all(func(a): return (a as Array).all(func(b): return b)), [Ui.LINK_WINDOWS, said])
+	var root: String = ProjectSettings.globalize_path("res://").path_join("..").simplify_path(); var u: String = NEW + "Yarr07-Setup.exe"
+	var page: String = FileAccess.get_file_as_string(root.path_join("download/Yarr07-Setup.exe/index.html"))
+	var said := [page.contains("http-equiv=\"refresh\" content=\"0; url=%s\"" % u), page.contains("<a class=\"main\" href=\"%s\">" % u), page.contains("href=\"../../godot-web/\""), page.count("https://") == page.count(u)]
+	check("the Windows installer is on GitHub's releases: the menu's link asks for the newest one, and the page at its old address leads on there by itself, with a button for it and the web version beside it",
+		Ui.LINK_WINDOWS == u and said.all(func(b): return b), [Ui.LINK_WINDOWS, said])
+	# (1.105.0, the owner's: "이제 마이작판은 아에 만들지도 말고") the last one made is 1.104.1's: its old address says so, and offers the
+	# Windows game and that last one, neither by itself; and nothing that makes a release makes another
+	const LAST := "https://github.com/wonbin641/legendary-octo-waffle/releases/download/v1.104.1/Yarr07-myzak.zip"
+	var old: String = FileAccess.get_file_as_string(root.path_join("download/Yarr07-myzak.zip/index.html")); var makes: Array = []
+	for f: String in ["tools/build_godot.sh", "tools/build_windows.sh", "tools/release/release.sh", ".github/workflows/release.yml"]:
+		var t: String = FileAccess.get_file_as_string(root.path_join(f))
+		for l: String in t.split("\n"):
+			if t == "" or (not l.strip_edges().begins_with("#") and "myzak" in l.to_lower()): makes.push_back([f, l.strip_edges()]); break
+	var told := [not old.contains("http-equiv"), old.contains("<a class=\"main\" href=\"%s\">" % u), old.contains("<a href=\"%s\">" % LAST), not old.contains(NEW + "Yarr07-myzak.zip"), old.contains("1.104.1")]
+	check("no myzak ZIP is made any more: neither the web build, nor the installer's, nor the release makes one, and the page at its old address offers the Windows game and the last ZIP (1.104.1's), fetching neither by itself",
+		makes.is_empty() and told.all(func(b): return b), [makes, told])
 
 # ---------------- stage 5-1's toys (1.101.0, the owner's "스테이지5-1 주방의 적들을 다 다르게할거야") ----------------
 const KF_DT := 1.0 / 60.0
@@ -21345,6 +21358,11 @@ func _saber_dies(en: Enemies, gm: Game) -> void:
 			said.push_back([k, way, "gone %.2f s, down by %.2f, dark by %.2f, lowest %.1f cm, his head %s, chest %.2f, jump %.1f cm" % [t, low_t, dark, lo * 100.0, head.snappedf(0.01), face, jump], hilts.map(func(T: Transform3D) -> Vector3: return T.origin.snappedf(0.01))])
 			ok = ok and t > 3.0 and t < 4.0 and low_t < 0.75 and dark > 0.1 and dark < 0.5 and lo > -0.12 and head.y < 0.4 and head.z * way > 0.8 and face * -way > 0.85 and hilts.all(func(T: Transform3D) -> bool: return absf(T.origin.y - 0.022) < 0.01 and absf(T.basis.y.y) < 0.05 and Vector2(T.origin.x, T.origin.z).length() < 3.0) and gm.kills == k0 + 1 and odd == 0 and jump < 5.0
 	check(SABER + "shot from the front he goes over on his back, from behind down on his knees and on to his face, in three quarters of a second; his blades go out as he falls and the hilts lie on the ground beside him; he counts once and is gone as the others are", ok, said)
+	# (1.105.0) as he is made, and never drawn since: every bone of him turned and as large as it is, both sleeves' too
+	var first := []
+	for k: String in ["saber", "saber2"]:
+		var e := _saber_new(en, k); first.push_back(range(A.NB).filter(func(b: int) -> bool: return absf((e.el.G[b] as Basis).determinant()) < 0.05)); en.list.erase(e); e.g.queue_free(); e.bar.queue_free()
+	check(SABER + "he is whole from the first moment, both his sleeves: one who falls before he was ever seen falls as the others do (the right one's bones began at nothing, 1.105.0)", first == [[], []], first)
 
 func _saber_gone(gm: Game, en: Enemies) -> void:
 	gm.begin(5); var refs := en.list.filter(func(e): return e.el != null).map(func(e): return [weakref(e), weakref(e.el), weakref(e.el.mat), weakref(e.el.fan)]); gm.begin(5)
@@ -22415,6 +22433,16 @@ func _closing() -> void:
 	check("the game closed on a computer (1.103.0; till then the engine stopped there in stage 4-2, and complained after stages 2, 3, 3-2 and 4-1 and in 3인칭): whatever is left out of the picture by its layers stays on one the lamps know and no camera sees: every kind of body's stand-in that casts no shadow just now, the first person's hands in 3인칭, a body before that camera; on the web, where nothing went wrong, on none, as before",
 		seen == {"zombie": 2, "zebra": 3, "rhino": 3, "lionM": 3, "queen": 14, "droneA": 14, "thug": 1, "saber": 5} and bad.is_empty() and way == [[own, ih, cast | own, 1 | cast, own, 1], [0, ih, cast, 1 | cast, 0, 1]] and lamps.size() > 0 and lamps.all(func(q: bool) -> bool: return q)
 		and AoView.SOLID & own == 0 and FileAccess.get_file_as_string("res://scripts/main.gd").contains("cam.set_cull_mask_value(Gfx.STAND_IN, false)"), [seen, bad.slice(0, 6), way, lamps.size()])
+	# ---- 2-2's giant (1.105.0), whose body the lamps leave alone: as he was added he was put on the casters' layer too, which
+	# they light, and taken off it a frame later; closed then, the engine had ten lamps still holding him
+	gm.begin(22); S.w._flush_fresh(); var gi: ColossusArt.Body = en.colossus.body; var alone := 1 << (Gfx.LAMPLESS - 1); var on_him := {}
+	for i in 4:
+		for k: String in gi.part: on_him[gi.part[k].layers] = true
+		gi.sync(0.02); await get_tree().process_frame
+	MoonShadow.caster(gi.g, true)
+	for k: String in gi.part: on_him[gi.part[k].layers] = true
+	check("...and 2-2's giant (1.105.0): his body is on the one layer the lamps leave alone from its first frame on, and nothing puts it on the casters' beside, which they light (his stand-in casts for him): put there and taken off again, the engine had the lamps hold him for good",
+		on_him.keys() == [alone] and S.w.lights.all(func(l: Light3D) -> bool: return l.light_cull_mask & alone == 0 and l.light_cull_mask & cast != 0), [on_him.keys(), alone])
 	# ---- a stage begun after another: nothing of the last is left in memory
 	var were := {}; var left := {}; var stages := [2, 3, 7, 8, 21, 22, Store.ST_ELF, Store.ST_PLAIN, Store.ST_ROAD, Store.ST_ALTAR, Store.ST_FINAL]
 	for i in stages.size() + 1:
@@ -22602,6 +22630,426 @@ func _tame_after(S: Dictionary, T: TameLine) -> void:
 		specks.size() >= 3 and bits_of.keys() == [bits] and shown == [true, true, true, true, true, true, false] and was == 1 and gone and T._ones.is_empty() and _tame_off(T)
 		and T.cam.cull_mask == bits and pic.layers == bits and T._over.layers == 1 << (Gfx.MAIN_ONLY - 1) and AoView.SOLID & bits == 0 and main_.contains("cam.set_cull_mask_value(TameLine.LAYER, false)") and one.size() == layers.size()
 		and T._draw.render_priority == Gfx.PRIO_LINE and Gfx.PRIO_LINE < Gfx.PRIO_HAND and T._draw.shader.code.contains("stencil_mode write, compare_always, %d;" % MoonShadow.HAND), [specks.size(), bits_of, shown, was, gone, T._ones.size(), T.cam.cull_mask, one.size()])
+
+# ---------------- 1.105.0: the computer's own game ----------------
+## The owner: "pc다운로드 판에 많은 노력을 기울여. … 낮은 그래픽은 최적화에 신경을 많이써. 렉이 안걸리고 낮은 사양에서도 원활하게 돌아가도록". What it looks
+## like is seen in a window, by both renderers (aim.tscn -- --only=pc); how heavy it is, bench.tscn measures. Alone too ("-- --only=pc")
+const PC := "the computer's own game (1.105.0): "
+func _pc105() -> void:
+	reset_test_state(); seed(1050); var mem: Dictionary = Store._mem.duplicate(true)
+	_pc_same(); _pc_below(); _pc_climb(); _pc_pace(); _pc_levels(); _pc_shade(); _pc_start(); _pc_lean()
+	await _pc_first(); _pc_forms(); _pc_idle(); await _pc_screen(); await _pc_letters()
+	Store._mem = mem; reset_test_state()
+
+## what is worked out in fewer steps comes out the same: the crowd pushed apart (thrown together so tight that they are shoved out of
+## their squares, too), and the enemies' way to you found by another core, the grid changed under it now and then
+func _pc_same() -> void:
+	var S := _beast_set(); var gm: Game = S.gm; var en: Enemies = S.en; var pl: Player = S.pl; var bad := []; var moved := 0; var thrown := 0.0
+	for st: int in [1, 2, 7]:
+		gm.begin(st); var n := en.list.size()
+		for t in 8:
+			var c := Vector2(pl.pos.x + randf_range(-20, 20), pl.pos.z + randf_range(-20, 20)); var r: float = [2.0, 6.0, 14.0, 40.0][t % 4]
+			for e in en.list: e.pos = Vector3(c.x + randf_range(-r, r), e.pos.y, c.y + randf_range(-r, r)); e.awake = randf() < 0.8
+			en.list[1].downed = true; var at := en.list.map(func(e): return e.pos); _ref_separate(en.list); var want := en.list.map(func(e): return e.pos)
+			for i in n: en.list[i].pos = at[i]
+			en._separate(); en.list[1].downed = false
+			for i in n:
+				if en.list[i].pos != want[i]: bad.push_back([st, t, i])
+				if want[i] != at[i]: moved += 1; thrown = maxf(thrown, (want[i] as Vector3).distance_to(at[i]))
+	check(PC + "a crowd is pushed apart body by body to the very places the browser game's loop over every pair puts them, looking at far fewer pairs: 24 crowds of stages 1, 2 and 3-1, some so tight that a body is shoved further than its square of five metres is wide",
+		bad.is_empty() and moved > 1000 and thrown > 5.0, [bad.slice(0, 4), moved, snappedf(thrown, 0.01)])
+	gm.begin(1); var off := 0; var asked := 0; Phys.flow_thread = true
+	for k in 14:
+		var x := randf_range(-50, 50); var z := randf_range(-50, 50); Phys.flow_start(x, z, true); var away: bool = Phys._job != null and Phys._job.task >= 0
+		if k % 4 == 3: Phys.nav_patch(x, z, x + 1.0, z + 1.0); away = away and not Phys.flow_busy; Phys.flow_start(x, z, true)
+		while not Phys.flow_step(3000): asked += 1; OS.delay_usec(300)
+		var got: PackedInt32Array = Phys.nav_dist.duplicate(); Phys.update_flow(x, z)
+		if got != Phys.nav_dist or not away: off += 1
+	Phys._flow_reap(true); var left := Phys._let_go.size(); Phys.flow_thread = false; Phys.flow_start(0.0, 0.0, true); var here: bool = Phys._job.task < 0; Phys.flow_step(-1)
+	check(PC + "the enemies' way to you, found by another of the computer's cores while the fight goes on, is the way found at once: fourteen from all over the yard, three with the grid changed under the search (that one let go, begun again); with no core to spare it is found here, a slice at a time",
+		off == 0 and left == 0 and here and Phys.nav_dist.size() > 0, [off, left, here, asked])
+	_beast_free(S)
+
+## seconds of play at so many frames a second, the card at work so long on each: the level and the step below it after each two seconds
+func _pc_play(w: World, fps: float, secs: float, gpu := 0.0) -> Array:
+	var out := []; var n := roundi(secs * fps); var per := roundi(2.0 * fps) + 1
+	for i in n:
+		w.govern(1.0 / fps, gpu)
+		if (i + 1) % per == 0: out.push_back([w.gfx_level, w.gfx_under])
+	return out
+func _pc_world() -> World: var w := World.new(); add_child(w); w.web = false; return w
+func _pc_fresh(w: World, mode := "auto") -> void:   # a new game on a computer that has kept nothing
+	w._gv = {"acc": 0.0, "n": 0, "good": 0, "t": 0.0, "up_at": -1e9}; w._u = {"at": -1e9, "keep": 0, "till": -1e9, "fails": 0}; w._shy = 0; w.gfx_pace = 60.0; w.gfx_from = World.TOP; w.web = false; w.gfx_soft = false; w.gfx_mode = mode
+	for k: String in ["gfxcap", "gfxunder", "gfxlevel"]: Store._mem.erase(k)
+
+## below 낮음, where even that is too much: three steps, on 낮음 fixed too, begun with the next time, and back up once it goes well
+func _pc_below() -> void:
+	var w := _pc_world(); var down := {}
+	for mode: String in ["auto", "fast", "low"]:
+		_pc_fresh(w, mode); w.gfx_apply(0); var a := _pc_play(w, 40.0, 8.2); a.push_back(Store.under_saved()); down[mode] = a
+	_pc_fresh(w, "medium"); w.gfx_apply(1); var held := [_pc_play(w, 25.0, 8.2).back(), Store.under_saved()]
+	_pc_fresh(w, "low"); w.web = true; w.gfx_apply(0); held.append_array([_pc_play(w, 40.0, 6.2).back(), Store.under_saved()]); w.gfx_mode = "auto"; w.gfx_apply(0); held.push_back(_pc_play(w, 40.0, 8.2)); w.web = false
+	var want := [[0, 1], [0, 2], [0, 3], [0, 3], 3]
+	check(PC + "where 낮음 itself comes slower than 50 a second, the picture gets smaller by a step every two seconds, to three quarters, three fifths and half of 낮음's each way, on 자동, 프레임 우선 and 낮음 fixed alike; 보통 fixed stays as it is; the web goes down two steps, and only on 자동",
+		down.values().all(func(a: Array) -> bool: return a == want) and held == [[1, 0], 0, [0, 0], 0, [[0, 1], [0, 2], [0, 2], [0, 2]]] and World.UNDER_PC == [1.0, 0.75, 0.6, 0.5], [down, held])
+	# the next game begins there; it comes back up, a step for each three good spells
+	_pc_fresh(w, "low"); Store.save_under(3); w.gfx_init(0); var next := [[w.gfx_level, w.gfx_under]]; next.append_array(_pc_play(w, 60.0, 19.0).filter(func(q: Array) -> bool: return q != next.back()))
+	var ups := []
+	for q: Array in next:
+		if ups.is_empty() or ups.back() != q: ups.push_back(q)
+	var kept := [Store.under_saved()]; _pc_fresh(w); Store.save_under(2); w.gfx_init(3); kept.push_back(w.gfx_under); Store.save_under(2); w.gfx_set_mode("auto"); kept.push_back(Store.under_saved())
+	check(PC + "the next game on it begins where the last one was drawn, below 낮음, and comes back up a step at a time while it goes well; begun at a higher level, or with the graphics setting changed, it is not below anything",
+		ups == [[0, 3], [0, 2], [0, 1], [0, 0]] and kept == [0, 0, 0], [ups, kept])
+	# the step back up that does not hold (62 a second below it, 40 on it): tried again only after five minutes, then ten
+	_pc_fresh(w, "low"); w.gfx_apply(0); w.gfx_set_under(2); var t := 0.0; var tries := []; var slow := 0.0
+	while t < 1100.0:
+		var was := w.gfx_under; var d: float = [1.0 / 30.0, 1.0 / 40.0, 1.0 / 62.0, 1.0 / 90.0][was]; w.govern(d); t += d
+		if was < 2: slow += d
+		if w.gfx_under < was: tries.push_back(roundi(t))
+	check(PC + "...and a step back up that does not hold is let be for five minutes, then for ten: in eighteen minutes on a computer just short of it, three tries and seven seconds of slow frames",
+		tries.size() == 3 and tries[1] - tries[0] >= 300 and tries[2] - tries[1] >= 600 and slow < 7.0, [tries, snappedf(slow, 0.1)])
+	w.free()
+
+## where 자동 starts and how it finds its place, by what the graphics card says of itself
+func _pc_climb() -> void:
+	var w := _pc_world(); var D := RenderingDevice; var kinds := [World.card_step(D.DEVICE_TYPE_DISCRETE_GPU, false), World.card_step(D.DEVICE_TYPE_INTEGRATED_GPU, false), World.card_step(D.DEVICE_TYPE_CPU, false), World.card_step(D.DEVICE_TYPE_DISCRETE_GPU, true), World.card_step(D.DEVICE_TYPE_VIRTUAL_GPU, false)]
+	_pc_fresh(w); w.gfx_from = 0; w.gfx_init(-1); var from := [w.gfx_level]; w.gfx_init(4); from.push_back(w.gfx_level); w.gfx_set_mode("auto"); from.push_back(w.gfx_level); w.gfx_from = 6; w.gfx_set_mode("fast"); from.push_back(w.gfx_level); w.gfx_set_mode("auto"); from.push_back(w.gfx_level)
+	check(PC + "played for the first time, 자동 begins at 낮음 on a graphics chip built into the processor and at 매우 높음 on a card of its own, and finds its way from there; where it settled last comes first",
+		kinds == [6, 0, 0, 0, 6] and from == [0, 4, 0, 0, 6], [kinds, from])
+	# three frames a second: the card says it was at work all that time, so it is not taken for a stall
+	var fall := func(fps: float, secs: float, gpu: float) -> int: _pc_fresh(w); w.gfx_apply(World.TOP); _pc_play(w, fps, secs, gpu); return w.gfx_level
+	var got := [fall.call(3.0, 12.0, 0.32), fall.call(3.0, 12.0, 0.0), fall.call(12.0, 6.0, 0.08), fall.call(40.0, 6.1, 0.024)]
+	# a step that has gone well keeps its two seconds: 1.2 s of an explosion that takes the card 50 ms a frame moves nothing, on one not yet sure of it does
+	var blast := []
+	for well: bool in [true, false]:
+		_pc_fresh(w); w.gfx_apply(5)
+		if well: _pc_play(w, 60.0, 2.1, 0.006)
+		_pc_play(w, 20.0, 1.2, 0.05); _pc_play(w, 60.0, 1.5, 0.006); blast.push_back(w.gfx_level)
+	check(PC + "at three frames a second that the graphics card itself is slow with, 자동 is down from 최고 at 낮음, a step at a time, within twelve seconds, at twelve frames a second within six; a card only a little short goes down a step each two seconds, and twelve seconds of frames as long that are none of its doing count for less than two (0.05 s each, as they did). A step that has gone well is not given up for a second's explosion",
+		got == [0, World.TOP, 0, World.TOP - 3] and blast == [5, 4], [got, blast])
+	# a step up that the card could clearly not carry: let be four times, then tried after all
+	_pc_fresh(w); w.gfx_apply(2); var hard := _pc_play(w, 60.0, 34.0, 0.0145).map(func(q: Array) -> int: return q[0]); _pc_fresh(w); w.gfx_apply(2); var easy := _pc_play(w, 60.0, 34.0, 0.004).map(func(q: Array) -> int: return q[0])
+	check(PC + "자동 does not climb where the next step would clearly be too much for the card, by how long it was at work on this one; after four times it tries all the same",
+		hard.count(2) >= 13 and hard.back() == 3 and easy.count(2) == 2 and easy.back() == World.TOP, [hard, easy])
+	w.free()
+
+## the player's own limit, and the screen's beat: 자동 goes by what is to be had
+func _pc_pace() -> void:
+	var M = load("res://scripts/main.gd"); var got := [M.pace(0, true, 144.0), M.pace(0, true, 50.0), M.pace(0, true, -1.0), M.pace(0, true, 0.0), M.pace(30, true, 144.0), M.pace(30, false, 144.0), M.pace(0, false, 50.0), M.pace(120, true, 60.0), M.pace(75, true, 240.0)]
+	var w := _pc_world(); _pc_fresh(w); w.gfx_pace = 30.0; w.gfx_apply(4); var at30: Array = _pc_play(w, 30.0, 30.0).back(); _pc_fresh(w); w.gfx_apply(4); var at60: Array = _pc_play(w, 30.0, 12.3).back(); _pc_fresh(w); w.gfx_pace = 50.0; w.gfx_apply(4); var at50: Array = _pc_play(w, 50.0, 30.0).back(); w.free()
+	check(PC + "with a limit of 30 frames a second set, or a screen that shows 50, 자동 takes so many for good and climbs; the same 30 with no limit are too few, and it goes down",
+		got == [60.0, 50.0, 60.0, 60.0, 30.0, 30.0, 60.0, 60.0, 60.0] and at30[0] > 4 and at50[0] > 4 and at60 == [0, 0] or at60[0] < 1, [got, at30, at50, at60])
+
+## what the levels ask of the computer's own picture, and not of the web's
+func _pc_levels() -> void:
+	var P: Array = World.GFX_PC; var pic := Picture.new(); add_child(pic); pic.web = false
+	var px := func(win: Vector2, l: int) -> int: var s: float = Picture.held(Picture.fine_share(float(World.GFX_LEVELS[l].pr), win.x), win, float(P[l].px) * 1e6); return roundi(win.x * win.y * s * s / 1e4)
+	var hd := Vector2(1920, 1080); var uhd := Vector2(3840, 2160); var size := [px.call(hd, 0), px.call(uhd, 0), px.call(uhd, 1), px.call(uhd, 2), px.call(hd, 7), px.call(uhd, 7)]
+	check(PC + "낮음 has its edges smoothed over the finished picture (it was four samples a pixel, half of what it cost) and at most a million and a half pixels however big the screen, 보통 two samples and 3.7 million, 높음 and up four samples and all their pixels",
+		P.size() == World.GFX_LEVELS.size() and P.map(func(q): return q.aa) == [0, 2, 4, 4, 4, 4, 4, 4] and size == [150, 150, 370, 829, 829, 829], [size])
+	var lay := func(quick: bool, w_: int, h: int) -> Array:
+		pic.set_quick(quick); pic._lay(Vector2i(w_, h), Vector2(1280, 720)); var m := pic.show.material as ShaderMaterial
+		return [] if m == null else [m.get_shader_parameter("aa"), float(m.get_shader_parameter("crisp")) > 0.3, m.get_shader_parameter("px") == Vector2(1.0 / w_, 1.0 / h)]
+	var laid := [lay.call(true, 1088, 612), lay.call(true, 1280, 720), lay.call(false, 1280, 720), lay.call(false, 960, 540), lay.call(false, 2560, 1440)]; pic.web = true; laid.push_back(lay.call(true, 1088, 612))
+	check(PC + "the finished picture is laid on the window with its edges smoothed where the level has no samples for it, and crisper where it is smaller than the window; as it is where neither is asked, and on the web always",
+		laid == [[1.0, true, true], [1.0, false, true], [], [0.0, true, true], [], []], laid)
+	pic.free()
+	# how far off things look to what chooses their meshes
+	var w := _pc_world(); _pc_fresh(w); var here := []; var fine := []; var web := []
+	for l in 8: w.gfx_apply(l); here.push_back([Gfx.seem, Gfx.seem_far])
+	Gfx.fplus = true
+	for l in 8: w.gfx_apply(l); fine.push_back([Gfx.seem, Gfx.seem_far])
+	Gfx.fplus = false; w.web = true
+	for l in 8: w.gfx_apply(l); web.push_back([Gfx.seem, Gfx.seem_far])
+	var one := [1.0, 1.0]; w.free()
+	check(PC + "people, beasts and machines are drawn plainer from nearer by at 낮음 and 보통, and finer from farther off at 매우 높음 and 최고 (in Forward+); on the web, and at the levels between, as their models have it",
+		here == [[1.6, 1.3], [1.2, 1.0], one, one, one, one, one, one] and fine == [[1.6, 1.3], [1.2, 1.0], one, one, one, one, [0.75, 1.0], [0.5, 0.75]] and web.all(func(q: Array) -> bool: return q == one) and Gfx.seem == 1.0 and Gfx.seem_far == 1.0, [here, fine, web])
+	# the crowd far out in the field, plainer still; and the engine's simplifier's work kept whole
+	var c := ZombieArt.crowd(); var sp: Array = ZombieArt.specks(); var ok := []; var tri := func(m: ArrayMesh) -> int: return m.surface_get_array_index_len(0) / 3
+	for m: ArrayMesh in sp:
+		var A := m.surface_get_arrays(0); var n: int = A[Mesh.ARRAY_VERTEX].size(); var a := m.get_aabb(); var b := c.get_aabb(); var used := {}
+		for i: int in A[Mesh.ARRAY_INDEX]: used[i] = true
+		ok.push_back([m.surface_get_format(0) == c.surface_get_format(0), used.size() == n, used.keys().max() == n - 1, a.position.distance_to(b.position) < 0.02 and a.size.distance_to(b.size) < 0.02, A[Mesh.ARRAY_CUSTOM0] is PackedByteArray == c.surface_get_arrays(0)[Mesh.ARRAY_CUSTOM0] is PackedByteArray])
+	check(PC + "the horde far out has two meshes plainer than the crowd's own for 낮음: half and a quarter of its triangles, as tall and as wide, their points' bones and colours with them, none left over",
+		tri.call(c) > 2000 and tri.call(sp[0]) <= 1200 and tri.call(sp[0]) > 900 and tri.call(sp[1]) <= 560 and tri.call(sp[1]) > 400 and ok.all(func(q: Array) -> bool: return not q.has(false)), [tri.call(c), sp.map(tri), ok])
+	# the patterns read once in place of three times, where a level says so
+	var src := FileAccess.get_file_as_string("res://scripts/world.gd"); var readers := {"RampartArt": "rampartart", "RuinsArt": "ruinsart", "RaceArt": "raceart", "Ship": "ship", "ZombieArt": "zombieart"}; var plain := []
+	for k: String in readers:
+		var t := FileAccess.get_file_as_string("res://scripts/%s.gd" % readers[k])
+		if t.count("global uniform float yard_plain;") < 1 or not t.contains("yard_plain > 0.5"): plain.push_back(k)
+	check(PC + "the ruins', the wall's, stage 6's and the ship's patterns and the far zombies' are read once in place of three times at 낮음 on a computer, and nowhere else",
+		plain.is_empty() and src.contains('global_shader_parameter_set("yard_plain", 1.0 if gfx_level == 0 and not web else 0.0)'), plain)
+
+## behind a stage's briefing every look there is in it is drawn once (Rehearsal), and nothing a fight brings is the first of its kind
+func _pc_first() -> void:
+	var S := _beast_set(); var gm: Game = S.gm; var fxn: Fx = S.fx; var pr: Proj = S.pr; var lt: Loot = S.lt; var en: Enemies = S.en; var g: Guns = S.g
+	var box := Node3D.new(); add_child(box)   # (a scene of their own: what other checks left in this one is not theirs)
+	for k: String in ["w", "cam", "en", "pr", "fx", "lt"]: (S[k] as Node).reparent(box)
+	var looks := func() -> Dictionary:   # every look on a thing in the scene, seen or not: on what
+		var out := {}; var go: Array[Node] = [box]
+		while not go.is_empty():
+			var n: Node = go.pop_back()
+			if n is Rehearsal or n.is_queued_for_deletion(): continue
+			go.append_array(n.get_children(true))
+			if not (n is MeshInstance3D or n is MultiMeshInstance3D): continue
+			var many := n is MultiMeshInstance3D; var v := n as GeometryInstance3D; var ms: Array = [v.material_override, v.material_overlay]; var mesh: Mesh = (n as MeshInstance3D).mesh if not many else ((n as MultiMeshInstance3D).multimesh.mesh if (n as MultiMeshInstance3D).multimesh != null else null)
+			if v.material_override == null and mesh != null:
+				for i in mesh.get_surface_count(): ms.push_back((n as MeshInstance3D).get_active_material(i) if not many else mesh.surface_get_material(i))
+			for m: Material in ms:
+				if m != null: out[Rehearsal.key(m, Rehearsal.many_of(v), v.layers)] = [str(box.get_path_to(n)), m.get_class()]
+		return out
+	var had := []; var told := []; var most := 0; var odd := []; var gone := []; var rolls := []; var lamps := []; var words := []
+	for st: int in [1, 2, 4, 9]:
+		gm.rehearsal = null; gm.begin(st); seed(1051); gm.begin(st); var plain := [en.list.map(func(e): return e.pos), randf()]
+		var R := Rehearsal.new(); box.add_child(R); gm.rehearsal = R; seed(1051); gm.begin(st); rolls.push_back(plain == [en.list.map(func(e): return e.pos), randf()])
+		R._gather(); var all := R.left.size(); var steps := 0
+		while R.busy() and steps < 400:
+			var was := R.shown; R._at = 0; R.step(); steps += 1; most = maxi(most, R.shown - was); var near := 0; var far := 0
+			for c in R.get_children():
+				if c.is_queued_for_deletion() or c == R.lamp: continue
+				if (c as Node3D).position.y != Rehearsal.DEPTH or (c as Node3D).scale.x > 0.0011: odd.push_back([st, c.name])
+				if (c as GeometryInstance3D).custom_aabb == Rehearsal.EVERYWHERE: near += 1
+				else: far += 1
+				if c is Label3D and c.text.contains("0123456789") and c.pixel_size < 0.00001 and c.outline_size == 10 and c.fixed_size: words.push_back(st)
+			if near != far or R.lamp == null or not R.lamp.visible and R.busy(): odd.push_back([st, "lamp", near, far])
+		await get_tree().process_frame; gone.push_back(R.get_child_count() - 1); told.push_back([all, R.shown, steps]); lamps.push_back([R.lamp.visible, R.lamp.omni_range < 0.011, R.lamp.light_energy < 0.0011])
+		# ...what is in the scene, and then what a fight brings into it
+		(S.w as World)._flush_fresh(); var there: Dictionary = looks.call()   # (each thing's materials as the frame it is first drawn in makes them)
+		for k in there:
+			if not R.told.has(k): had.push_back([st, "there", there[k]])
+		var e: Enemies.Foe = en.list[0]; HpBar.mark(e.bar, e.hp * 0.5); en._glow(e, "flash"); var a := Vector3(0, 1.5, 0); var b := Vector3(0, 1.5, -12)
+		fxn.tracer(a, b); fxn.decal(b, Vector3.BACK); fxn.streak(a, b, Color(1, 0.8, 0.5, 0.7), 0.03, 0.2); fxn.explode(b); fxn.sparks(b, 6, [1.0, 0.8, 0.4], 4.0)
+		for k: String in ["wood", "metal", "stone"]: fxn.chunks(b, 2, 0.1, k)
+		for k: String in ["hp", "antidote"]: lt.drop(k, 2.0, 2.0)
+		lt.chest(4.0, 4.0); pr.grenade(a, Vector3.FORWARD, Weapons.LIST["gl"]); pr.rocket(a, Vector3.FORWARD, Weapons.LIST["rocket"], null); pr.bullet(a, b, 90.0, 5.0, 0.1); pr.egrenade(a, b, "gl")
+		if st == 9:
+			for q in [g.darts, g.tacks, g.bands, g.squirts, g.pdarts]: q._ready_meshes()
+			g.throws.root = fxn; g.throws._puddle(b); fxn.laser_bolt(a, b)
+		pr.update(1.0 / 60.0); fxn.update(1.0 / 60.0); (S.w as World)._flush_fresh(); var now: Dictionary = looks.call()
+		for k in now:
+			if not R.told.has(k) and not there.has(k): had.push_back([st, "in the fight", now[k]])
+		pr.clear(); lt.clear(); fxn.clear(); gm.rehearsal = null; R.queue_free()
+	check(PC + "behind a stage's briefing every look there is in it is drawn once: all that stands there, hidden or not, and all that a fight brings (a shot's streak and its hole, the bar over one hurt, chips, blasts, what is dropped, a boss's chest, what flies, stage 5's darts and drops), in stages 1, 2, 4 and 5",
+		had.is_empty() and told.all(func(q: Array) -> bool: return q[0] > 30 and q[0] == q[1]), [had.slice(0, 6), told])
+	check(PC + "...once in a lamp's reach and once out of every lamp's (the light renderer makes a shader for either), by a lamp that lights nothing and is out after; the number over a bar too, its figures ready; and fewer at a time while the frames are long",
+		lamps == [[false, true, true], [false, true, true], [false, true, true], [false, true, true]] and [1, 2, 4, 9].all(func(q: int) -> bool: return q in words) and [Rehearsal.count(16), Rehearsal.count(80), Rehearsal.count(400)] == [5, 2, 1], [lamps, words.size()])
+	check(PC + "...a few a frame and each for three, far under the ground and too small to see, gone after; and nothing of the fight is any different for it",
+		most == Rehearsal.A_FRAME and odd.is_empty() and gone == [0, 0, 0, 0] and told.all(func(q: Array) -> bool: return q[2] <= ceili(q[0] / float(Rehearsal.A_FRAME)) + Rehearsal.FRAMES + 1) and rolls == [true, true, true, true], [most, odd.slice(0, 3), gone, told, rolls])
+	# a ready-made look's shaders go with the last material made like it: one is kept; and what is asked to be drawn early twice is drawn, all of it
+	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_color = Color.RED; m.cull_mode = BaseMaterial3D.CULL_FRONT; var m2 := m.duplicate() as StandardMaterial3D; m2.albedo_color = Color.BLUE; m2.roughness = 0.1; var m3 := m.duplicate() as StandardMaterial3D; m3.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var R2 := Rehearsal.new(); box.add_child(R2)
+	for q: StandardMaterial3D in [m, m2, m3]: R2._add(BoxMesh.new(), q, 1, 0, false)
+	var like: StandardMaterial3D = Rehearsal.kept.get(Rehearsal.look(m)); var two := Fx.new(); box.add_child(two); var n1 := MeshInstance3D.new(); var n2 := MeshInstance3D.new(); two.unseen([n1]); two.unseen([n2]); var both := n1.get_parent() == n2.get_parent() and n1.get_parent() != null; two.update(0.016); two.unseen([MeshInstance3D.new()]); var after := n1.is_queued_for_deletion() or n1.get_parent().is_queued_for_deletion()
+	check(PC + "...two materials that differ by a colour and a number are one look, by a switch two; one of each look is kept so that its shaders are; and what is asked to be drawn early in two goes as a stage begins is drawn, all of it",
+		R2.left.size() == 2 and like != null and like != m and like.cull_mode == BaseMaterial3D.CULL_FRONT and like.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED and both and after, [R2.left.size(), like, both, after])
+	# drawn the fine way a look is also how the mesh keeps its corners: a ready-made shape's, a merged box's (with colours), a beam's
+	var was_f := Gfx.fplus; Gfx.fplus = true; var R3 := Rehearsal.new(); box.add_child(R3); var forms := []
+	for q: Mesh in [BoxMesh.new(), SphereMesh.new(), Gfx.merge_boxes([[1, 1, 1, 0, 0, 0, "ffffff"]]), Rehearsal.tri()]: R3._add(q, m, 1, 0); forms.push_back(R3.left.size())
+	R3.step(); var alone := R3.get_child_count(); Gfx.fplus = was_f; var R4 := Rehearsal.new(); box.add_child(R4)
+	for q: Mesh in [BoxMesh.new(), SphereMesh.new(), Gfx.merge_boxes([[1, 1, 1, 0, 0, 0, "ffffff"]]), Rehearsal.tri()]: R4._add(q, m, 1, 0)
+	check(PC + "...drawn the fine way, where the card's program goes by it, a look is also how a mesh keeps its corners (a box and a ball alike, one with colours not, nor a beam), each once; drawn the light way it is not",
+		forms == [1, 1, 2, 3] and alone == 3 and R3.lamp == null and R4.left.size() == 1, [forms, alone, R4.left.size()])
+	# rain and sparks put their corners in the world themselves, wherever their mesh is: drawn ahead as a corner three times over,
+	# kept as theirs is kept (2-2's rain fell twice as thick for a moment: seen in a picture)
+	Gfx.fplus = true; var R5 := Rehearsal.new(); box.add_child(R5); var kinds := []
+	var rain := Shader.new(); rain.code = "shader_type spatial;\nrender_mode world_vertex_coords;\nvoid vertex() { VERTEX = CAMERA_POSITION_WORLD + CUSTOM0.xyz; }\n"; var still := Shader.new(); still.code = "shader_type spatial;\nvoid vertex() { VERTEX = VERTEX * 2.0; }\n"
+	var drops := ArrayMesh.new(); var da := []; da.resize(Mesh.ARRAY_MAX); da[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3.ZERO, Vector3.RIGHT, Vector3.UP]); da[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2.ZERO, Vector2.RIGHT, Vector2.ONE]); da[Mesh.ARRAY_CUSTOM0] = PackedFloat32Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]); drops.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, da, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	for sh: Shader in [rain, still]:
+		for q: Mesh in [drops, BoxMesh.new(), Rehearsal.tri(), Gfx.merge_boxes([[1, 1, 1, 0, 0, 0, "ffffff"]])]:
+			var sm := ShaderMaterial.new(); sm.shader = sh; R5._add(q, sm, 1, 0); var worn: Mesh = R5.left.back()[0]; kinds.push_back(worn == q if sh == still else worn != q and worn.get_aabb().size.length() < 0.0001 and (Rehearsal.shape(worn, 0) == Rehearsal.shape(q, 0) if q is ArrayMesh else (Rehearsal.shape(worn, 0) & 0x1fff) == Rehearsal.SHAPES))
+	Gfx.fplus = was_f
+	check(PC + "...what puts its corners in the world itself (rain, sparks) is drawn ahead without any size, its corners kept the same way: it is never there twice; the rest as it is",
+		kinds == [true, true, true, true, true, true, true, true], kinds)
+	var M := FileAccess.get_file_as_string("res://scripts/main.gd")
+	check(PC + "...on a computer only: not in a browser, not in the phone's app, not where nothing is drawn", M.contains('if not is_touch and not OS.has_feature("web") and DisplayServer.get_name() != "headless": game.rehearsal = Rehearsal.new()'))
+	box.queue_free(); reset_test_state()
+
+## drawn the fine way, a shader's work is made anew for each way a mesh keeps its corners: what a toy room's fight brings is made
+## ready each in its own way (the toy darts, what you throw, a brick man's wall, the syrup's strings, a soldier's grenade and its
+## ring all held the game up the first time); and what is made again and again wears one shader, not a new one with the same text
+func _pc_forms() -> void:
+	var was := Gfx.fplus; Gfx.fplus = true; var S := _beast_set(); var gm: Game = S.gm; var fxn: Fx = S.fx; var pr: Proj = S.pr; var en: Enemies = S.en; var g: Guns = S.g; var w: World = S.w
+	var box := Node3D.new(); add_child(box)
+	for k: String in ["w", "cam", "en", "pr", "fx", "lt"]: (S[k] as Node).reparent(box)
+	var looks := func() -> Dictionary:   # every look there is on a shape, with how the shape keeps its corners: on what
+		var out := {}; var go: Array[Node] = [box]
+		while not go.is_empty():
+			var n: Node = go.pop_back()
+			if n is Rehearsal or n.is_queued_for_deletion(): continue
+			go.append_array(n.get_children(true))
+			if not (n is MeshInstance3D or n is MultiMeshInstance3D): continue
+			var many := n is MultiMeshInstance3D; var v := n as GeometryInstance3D; var mesh: Mesh = (n as MeshInstance3D).mesh if not many else ((n as MultiMeshInstance3D).multimesh.mesh if (n as MultiMeshInstance3D).multimesh != null else null)
+			if mesh == null: continue
+			for i in mesh.get_surface_count():
+				var m: Material = v.material_override if v.material_override != null else ((n as MeshInstance3D).get_active_material(i) if not many else mesh.surface_get_material(i))
+				if m != null: out[Rehearsal.key(m, Rehearsal.many_of(v), v.layers, Rehearsal.shape(mesh, i))] = [str(box.get_path_to(n)).right(50), "%x" % Rehearsal.shape(mesh, i)]
+		return out
+	w.caster_roots = [en, S.lt]   # (as in the game: what moves takes no shadow)
+	seed(1055); gm.begin(9); var R := Rehearsal.new(); box.add_child(R); R.begin(box, gm); R._gather(); w._flush_fresh(); var there: Dictionary = looks.call()
+	var a := Vector3(0, 1.5, 0); var b := Vector3(0, 0.5, -6); var d := (b - a).normalized(); var none := Callable(); var brought := {}
+	var miss := func(_p) -> int: return 0
+	g.throws.root = fxn; g.throws._puddle(b); g.throws._cloud(b, 0.0); g.throws._clouds(0.2)
+	for k: String in ["snap", "soda", "chalk", "lid"]: g.throws._add(k, a, Vector3.ZERO, Basis.IDENTITY, Vector3.ZERO)
+	g.darts.launch(a, b, d, none, Vector3.ZERO, miss); g.tacks.launch(a, b, d, none, Vector3.ZERO, miss); g.bands.launch(a, b, d); g.squirts.launch(a, b); g.pdarts.launch(a, b, d, none, Vector3.ZERO, miss)
+	for q in [g.darts, g.tacks, g.bands, g.squirts, g.pdarts]: q.update(1.0 / 60.0)
+	brought.flying = [g.darts, g.tacks, g.bands, g.squirts, g.pdarts].map(func(q) -> int: return q.root.find_children("*", "MeshInstance3D", true, false).size())
+	pr.toy_nade(a, b, Color.GREEN, 10.0, 3.0); Tele.ring(pr, 3.0); var brick: Enemies.Foe = en.list.filter(func(e: Enemies.Foe) -> bool: return e.type == "brick")[0]
+	brick.pos = Vector3(0, 0, -20); var i := 0
+	while en.toys.walls.is_empty() and i < 40: brick.pos = Vector3(-20.0 + i, Phys.ground_at(-20.0 + i, 0.6, -20.0, 0.3), -20.0); en.toys._build_wall(brick, Vector2(0, 1)); i += 1
+	brick.k.goo = ToyBreak.GOO_COL.keys()[0]; en.toys.brk._strands(brick, true); brought.wall = en.toys.walls.size(); brought.strings = (brick.k.get("strands", []) as Array).size(); en.toys.brk._claw_start(b); en.toys.brk._broom_start(b)
+	var men: Array = en.list.filter(func(e: Enemies.Foe) -> bool: return e.type == "soldier"); en.toys.brk.wet(men[1]); brought.men = []
+	for e: Enemies.Foe in men.slice(0, 2): e.k.alpha = 0.6; en.toys._fade(e, 0.5, 0.016); brought.men.push_back([(e.k.mat as StandardMaterial3D).transparency == BaseMaterial3D.TRANSPARENCY_ALPHA, (e.k.mat as StandardMaterial3D).rim_enabled])
+	w._flush_fresh(); var now: Dictionary = looks.call(); var late := []; var new := 0
+	for k in now:
+		if there.has(k): continue
+		new += 1
+		if not R.told.has(k): late.push_back(now[k])
+	Gfx.fplus = was
+	check(PC + "drawn the fine way, what a toy room's fight brings (what you throw, the toy guns' darts, tacks, bands and water, a soldier's grenade and its ring, a soldier blinking out, dry and wet, a brick man's wall, the syrup's strings, the claw and the broom) is made ready behind the briefing, each kept as its own mesh keeps its corners",
+		late.is_empty() and new > 8 and int(brought.wall) == 1 and int(brought.strings) == 2 and brought.men == [[true, false], [true, true]], [late, new, brought])
+	# one shader for one text
+	var t0 := LivingFx._shader(LivingFx.TEL); var t1 := LivingFx._shader(LivingFx.TEL); var p0 := Gfx.points(PackedVector3Array([a]), Color.RED, 2.0); var p1 := Gfx.points(PackedVector3Array([a, b]), Color.BLUE, 3.0); var p2 := Gfx.points(PackedVector3Array([a]), Color.RED, 2.0, 1.0, true)
+	var alike := func(m: Material, n: Material) -> bool: return m != n and (m as ShaderMaterial).shader == (n as ShaderMaterial).shader
+	var one := [alike.call(t0, t1), alike.call(p0.material_override, p1.material_override), alike.call(p0.material_override, p2.material_override), alike.call(ZombieArt.dead_mat(false), ZombieArt.dead_mat(true)), t0.get_shader_parameter("slots") == t1.get_shader_parameter("slots")]
+	for n: Node in [p0, p1, p2]: n.free()
+	check(PC + "...and what is made again and again wears one shader, not a new one with the same text each time (the toy rooms' floor marks, points of light, the fallen of 2-1): the renderer would make each ready as it first shows",
+		one == [true, true, false, true, true], one)
+	box.queue_free(); reset_test_state()
+
+## what was reckoned with for nothing, or over what had been worked out: the unlit lights where a stage has no lamps, and stage 2's fires over the occlusion
+func _pc_idle() -> void:
+	var S := _beast_set(); var w: World = S.w; var gm: Game = S.gm; var seen := {}
+	for st: int in [21, 7, 11, 1, 2, 9]:
+		seed(1056); gm.begin(st); w._lamp_t = 0.0; w.update_world(0.016, 1.0, 0.0, 0.0); seen[st] = [w.lamps.size() > 0, w.lights.filter(func(l: OmniLight3D) -> bool: return l.visible).size(), w.lights.filter(func(l: OmniLight3D) -> bool: return l.visible and l.light_energy > 0.0).size()]
+	check(PC + "where a stage has no lamps (2-1, 3-1, 6-2, the toy rooms) the lamps' lights are not there at all: unlit, six of them were still reckoned with for all that is drawn round the middle; stage 1 has its ten and stage 2 its six, all lit",
+		seen == {21: [false, 0, 0], 7: [false, 0, 0], 11: [false, 0, 0], 1: [true, 10, 10], 2: [true, 6, 6], 9: [false, 0, 0]}, seen)
+	gm.begin(2); w._flush_fresh(); var over := []; var n_ := 0
+	for n: Node in w.find_children("*", "GeometryInstance3D", true, false):
+		var v := n as GeometryInstance3D; var m: Material = v.material_override
+		if v == w.ao._quad or m == null or v.layers & w.ao.cam.cull_mask == 0: continue
+		n_ += 1
+		if m.render_priority >= w.ao.mat.render_priority: over.push_back([v.name, m.render_priority])
+	check(PC + "the occlusion is worked out after all else its camera sees: stage 2's fires and smoke, drawn after it, lay over it, and what stood behind the smoke went black (from 높음 +3 up)", over.is_empty() and n_ > 8 and w.ao.mat.render_priority == 127, [over, n_, w.ao.mat.render_priority])
+	_beast_free(S)
+
+## the engine's own font has no Korean: every label and button laid its text out in it once as it was put into a page, and the
+## computer's fonts were searched each time (3 to 7 ms a line: half a second for the shop's list, at every press in it)
+func _pc_letters() -> void:
+	var th := ThemeDB.get_default_theme(); var was := [th.default_font, ThemeDB.fallback_font, Gfx.fplus]; th.default_font = null; var m := preload("res://main.tscn").instantiate(); add_child(m); m.set_process(false)
+	var f := th.default_font; var plain := Label.new(); plain.text = "한글"; m.ui.add_child(plain); var own := plain.get_theme_font("font")
+	var gap := []
+	for c: String in "상점 무기 편성 탄창 · 1,200원 (가방)": if f == null or not f.has_char(c.unicode_at(0)): gap.push_back(c)
+	check(PC + "the engine's own theme speaks Korean from the start, in the game's font: a label or a button put into a page lays its text out in that font first, and the computer's fonts are not searched for every line of the shop's list, or of a fight's new words",
+		f != null and f == m.f_body and own == f and gap.is_empty(), [f, own, gap])
+	# the ladder, in the whole game: slow frames (20 a second) in a fight held still for a picture, then in one that goes on
+	m.command("gfx low"); m.command("start 1"); m.player.invuln = 1e9; var steps := []
+	for held: bool in [true, false]:
+		m.hold = held
+		for i in 60: m._process(0.05)
+		steps.push_back([m.state, m.world.gfx_level, m.world.gfx_under])
+	check(PC + "a fight held still for a picture says nothing of the computer: the quality's ladder rests meanwhile (a step below 낮음 between two pictures of the dwarf's turret told every star and flake in the sky apart), and goes on with the fight",
+		steps == [["playing", 0, 0], ["playing", 0, 1]], steps)
+	m.queue_free(); await get_tree().process_frame; th.default_font = was[0]; ThemeDB.fallback_font = was[1]; Gfx.fplus = was[2]; reset_test_state()
+
+## 낮음's own shadow on a computer drawn with OpenGL: the light layer in place of the whole one, its picture drawn only when it must be
+func _pc_shade() -> void:
+	var S := _beast_set(); var w: World = S.w; w.web = false; var gm: Game = S.gm; _pc_fresh(w); gm.begin(4); var g4: float = w.shadow_mat.get_shader_parameter("grey"); gm.begin(1); var g1: float = w.shadow_mat.get_shader_parameter("grey"); var whole := [w.shadow_mat.shader, w.shadow_fur.shader]
+	var light := func() -> Array: return [w.shade_light, w.moon_shadow.calm, w.shadow_mat.shader == whole[0], w.shadow_fur.shader == whole[1]]
+	w.gfx_apply(1); var a: Array = light.call(); w.gfx_apply(0); var b: Array = light.call(); var code := [w.shadow_mat.shader.code, w.shadow_fur.shader.code]; w.web = true; w.gfx_apply(0); var c: Array = light.call(); w.web = false; Gfx.fplus = true; w.gfx_apply(0); var d: Array = light.call(); Gfx.fplus = false
+	var no := [false, false, true, true]; var LC := MoonShadow.light_code()
+	check(PC + "at 낮음, on a computer drawn with OpenGL and nowhere else, the moon's shadow is laid by a layer that need not read the screen back (four looks at its picture in place of sixteen), over the lion's and the rhino's fur too; how dark it takes the ground to be is each stage's own",
+		a == no and b == [true, true, false, false] and c == no and d == no and code == [LC, LC.replace("compare_greater, 2;", "compare_equal, %d;" % MoonShadow.FUR)] and not LC.contains("hint_screen_texture") and not LC.contains("%s")
+		and g1 == MoonShadow.GREYS[1] and g4 == MoonShadow.GREYS[4] and g1 > g4 and w.shadow_fur.get_shader_parameter("grey") == g1, [a, b, c, d, g1, g4])
+	# its picture: kept while you stand about, moved on once you are three metres from its middle, drawn again after a quarter of a second
+	w.gfx_apply(0); var ms := w.moon_shadow; var off: Array = w._shadow_off; ms.drawn = 0; ms.place(5.0, 5.0, off); var got := [ms.drawn, ms.render_target_update_mode == SubViewport.UPDATE_ONCE]; var at := ms.cam.global_transform
+	ms.place(6.5, 5.0, off); got.push_back(ms.drawn); ms.place(8.2, 5.0, off); got.append_array([ms.drawn, ms.cam.global_transform != at]); at = ms.cam.global_transform; ms._calm_t -= MoonShadow.AGAIN + 1; ms.place(8.4, 5.0, off); got.append_array([ms.drawn, ms.cam.global_transform == at])
+	w.gfx_apply(1); got.push_back(ms.render_target_update_mode == SubViewport.UPDATE_ALWAYS); ms.place(9.0, 5.0, off); got.push_back(ms.drawn)
+	check(PC + "...and its picture is drawn when you have gone three metres, and four times a second for what has changed in it, not every frame; from 보통 up every frame, as ever",
+		got == [1, true, 1, 2, true, 3, true, true, 3], got)
+	_beast_free(S)
+
+## the two ways the game can be drawn in: which it starts in, and that a computer where the light one does not work is never left without a game
+func _pc_start() -> void:
+	var R := Renderer; var keep_path := R.path; R.path = "user://renderer_check.cfg"; R.pretend = true; R.drop(); Store._mem.erase("renderer"); Store._mem.erase("gfxlevel"); Store._mem.erase("gfxunder")
+	var ask := []
+	for q: Array in [["light", "high", false], ["fine", "low", true], ["auto", "low", false], ["auto", "auto", false], ["auto", "auto", true], ["auto", "fast", true], ["auto", "high", true], ["auto", "medium", true]]: ask.push_back(R.wants(q[0], q[1], q[2]))
+	var need := [R.needs(0, 1, false), R.needs(0, 0, true), R.needs(0, 0, false), R.needs(1, 0, true)]
+	check(PC + "그리는 방식 on 자동 is the light one (OpenGL) with the graphics setting at 낮음, and, where that is left to the game, on a computer that has come down to 낮음 and below, or to 낮음 on a chip built into its processor; else the fine one; set by hand, as it says",
+		ask == [true, false, true, false, true, true, false, false] and need == [true, true, false, false], [ask, need])
+	var a := R.args(PackedStringArray(["--rendering-driver", "vulkan", "--fullscreen", "--rendering-method", "forward_plus"]), PackedStringArray(["--smoke"]), true); var b := R.args(PackedStringArray(["--rendering-method", R.LIGHT, "--", "--smoke"]), PackedStringArray(["--smoke"]), false)
+	# a computer where it works: tried once, seen, and from then on at once
+	var asks := func() -> bool: var on := OS.is_restart_on_exit_set(); OS.set_restart_on_exit(false); return on
+	var file := func() -> bool: return FileAccess.file_exists(R.path)
+	Store.settings.gfx = "low"; Store.settings.draw = "auto"; Gfx.fplus = true; var go := [R.next(), R.boot(), (OS.get_restart_on_exit_arguments() as PackedStringArray).has(R.LIGHT), asks.call(), file.call(), R.known().tries]
+	Gfx.fplus = false; go.append_array([R.boot(), R.proving, file.call()]); R.proving = false; R.proved(); go.append_array([file.call(), R.known().ok, R.known().tries, R.next()])
+	Gfx.fplus = false; go.append_array([R.boot(), R.proving, file.call()]); R.left(); R.proving = false; R.proved(); var cfg := FileAccess.get_file_as_string(R.path)
+	check(PC + "asked for the light one, the game starts itself again in it by the command line alone, and only once it has been seen to draw there leaves the engine's own setting for the next time, taking it away again until each later start has been seen as well",
+		go == [1, true, true, true, false, 1, false, true, false, true, true, 0, 0, false, true, false] and cfg == R.TEXT and cfg.contains("renderer/rendering_method=\"gl_compatibility\"") and Array(a) == ["--fullscreen", "--rendering-method", "gl_compatibility", "--", "--smoke"] and Array(b) == ["--", "--smoke"], [go, cfg, a, b])
+	# back to the fine one by the setting; where the light one never gets that far; and where it draws nothing
+	Store.settings.gfx = "high"; R.settle(); var back := [file.call(), R.next()]; Store.settings.gfx = "low"; R.settle(); back.append_array([file.call(), R.next()])
+	R.drop(); Store._mem.erase("renderer"); Gfx.fplus = true; var never := []
+	for i in 4: never.push_back([R.boot(), asks.call(), file.call()])
+	never.append_array([R.known().bad, R.next()]); Store.settings.draw = "light"; R.settle(); never.append_array([R.known().bad, R.boot(), asks.call()])
+	Store._mem.erase("renderer"); Store.settings.draw = "auto"; R.boot(); asks.call(); Gfx.fplus = false; R.boot(); var dark := []; var vp := SubViewport.new(); add_child(vp); var n := 0
+	watch.expect(true)   # (with no screen there is no picture to look at, and the engine says so)
+	while n < 900 and not R.prove(1.0 / 60.0, vp): n += 1
+	watch.expect(false)
+	dark = [n, OS.get_restart_on_exit_arguments().has(R.LIGHT), asks.call(), file.call(), R.known().bad, R.proving]; vp.free(); Gfx.fplus = true; dark.append_array([R.boot(), asks.call(), R.next()])
+	check(PC + "...set back by the settings it is gone; where the light one twice does not get so far as to be seen, or shows one colour only (looked at three times, a second apart), the game goes back to the fine one by itself and stays with it, unless the player asks for the light one by name",
+		back == [false, 2, true, 0] and never == [[true, true, false], [true, true, false], [false, false, false], [false, false, false], true, -1, false, true, true]
+		and dark[0] > 300 and dark[0] < 420 and dark.slice(1) == [false, true, false, true, false, false, false, -1], [back, never, dark])
+	var img := Image.create_empty(64, 64, false, Image.FORMAT_RGB8); var one := R.drawn(img); img.fill_rect(Rect2i(8, 8, 40, 40), Color(0.4, 0.2, 0.1)); var some := R.drawn(img)
+	# left to the game: a computer it was too much for, by where it settled; and one that does well in the light one after all
+	Store._mem.erase("renderer"); Store.settings.gfx = "auto"; Store.save_level(0); Store.save_under(2); Gfx.fplus = true; var auto := [R.boot(), asks.call(), R.known().need]; Gfx.fplus = false; R.boot(); R.proving = false; R.proved(); auto.push_back(file.call())
+	Store.save_level(6); R.climbed(); auto.append_array([file.call(), R.known().need, R.known().back, Store.level_saved(), R.next()]); Gfx.fplus = true; Store.save_level(0); Store.save_under(3); auto.append_array([R.boot(), asks.call()])
+	R.pretend = false; var not_here := [R.here(), R.boot(), R.next()]
+	check(PC + "left to the game, a computer that ended below 낮음 is drawn the light way the next time; one that holds 매우 높음 there gets the fine way back, once and for all; a check, the web or a phone starts nothing again",
+		not one and some and auto == [true, true, true, true, false, false, true, 2, 2, false, false] and not_here == [false, false, 0], [one, some, auto, not_here])
+	OS.set_restart_on_exit(false); R.drop(); R.path = keep_path; R.proving = false; R.pretend = false; Gfx.fplus = false; Store._mem.erase("renderer"); Store._mem.erase("gfxlevel"); Store._mem.erase("gfxunder"); reset_test_state()
+
+## small things asked for every frame, kept: a gun's numbers with its parts, a beast's legs far off, a body that stands still
+func _pc_lean() -> void:
+	reset_test_state(); var bad := []; var same := true
+	for id: String in Weapons.ORDER:
+		for t in 6:
+			if t == 5: Custom.reset(id)
+			else: Custom.set_part(id, ["sight", "muzzle", "under"][t % 3], ["dot", "sup", "vgrip", "holo", "comp"][t])
+			var a := Custom.weapon(id); same = same and is_same(a, Custom.weapon(id))
+			if a != Custom._weapon(id): bad.push_back([id, t])
+	Store.save.custom = {"rifle": {"muzzle": "sup"}}; var w1 := Custom.weapon("rifle"); (Store.save.custom.rifle as Dictionary).muzzle = "comp"; var w2 := Custom.weapon("rifle")   # (changed in place)
+	check(PC + "a gun's numbers with its parts are worked out when the parts change, and handed out as they are till then", bad.is_empty() and same and w1 != w2 and w2 == Custom._weapon("rifle"), [bad, same])
+	reset_test_state(); var S := _beast_set(); var gm: Game = S.gm; var en: Enemies = S.en; gm.begin(7); var e: Enemies.Foe = en.list.filter(func(q): return q.type == "giraffe")[0]; var turns := func() -> Array: return e.legs.map(func(l: Node3D) -> float: return snappedf(l.rotation.x, 0.0001))
+	e.g.visible = true; e.is_far = false; e.walk = 1.0; en.animals._gait(e, 5.0, 0.0); var near: Array = turns.call(); e.is_far = true; en.animals._gait(e, 5.0, 0.2); var far: Array = turns.call(); var on := e.walk; e.is_far = false; en.animals._gait(e, 5.0, 0.0); var again: Array = turns.call()
+	e.pos = Vector3(3, 0, 4); en._place(e, 0.7); var put := [e.g.position == e.pos, absf(e.g.rotation.y - 0.7) < 1e-5]
+	check(PC + "a beast far off, drawn as one mesh, has its legs left be, its stride going on all the same, so that it is in step when it comes near", near == far and on > 1.5 and again != near and put == [true, true], [near, far, again, on, put])
+	_beast_free(S)
+
+## the three settings under 그래픽, and the readout's line
+func _pc_screen() -> void:
+	reset_test_state(); var u := _ui(); var told_ := [0]; u.on_settings = func() -> void: told_[0] += 1
+	add_child(u); u.build(); u.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT); u.size = Vector2(1280, 720); u.safe = [0.0, 0.0, 0.0, 0.0]; u.is_touch = false; u.layout(); u.show_screen("menu"); u.open_sub("settings"); await get_tree().process_frame
+	var rows := func() -> Array: return (u.screens["settings"] as Control).find_children("*", "HBoxContainer", true, false).filter(func(r: Node) -> bool: return r.has_meta("pc"))
+	var box := func(k: String) -> OptionButton: return rows.call().filter(func(r: Node) -> bool: return r.get_meta("pc") == k)[0].find_children("*", "OptionButton", true, false)[0]
+	var names: Array = rows.call().map(func(r: Node) -> String: return r.get_meta("pc")); var lists := {"draw": Ui.DRAW, "vsync": Ui.VSYNC, "fpsCap": Ui.FPS_CAP}; var kept := []
+	for k: String in lists: kept.push_back((lists[k] as Array).map(func(q): return q[0]) == Store.CHOICES[k] and box.call(k).item_count == (lists[k] as Array).size() and str(Store.settings0(false)[k]) == str(lists[k][0][0]))
+	box.call("vsync").item_selected.emit(1); box.call("fpsCap").item_selected.emit(2); var set_ := [Store.settings.vsync, Store.settings.fpsCap, told_[0], str(Store._mem.get("settings", "")).contains("\"fpsCap\":\"60\"")]
+	u.is_touch = true; u.open_sub("settings"); await get_tree().process_frame; var on_touch: int = rows.call().size(); u.is_touch = false
+	check(PC + "under 그래픽 a computer's settings have 그리는 방식, 수직 동기화 and 프레임 제한 (a touch screen's do not), the choices the save knows, on at first: 자동, 켜기 and 없음; what is picked is kept and the game told",
+		names == ["draw", "vsync", "fpsCap"] and kept == [true, true, true] and set_ == ["off", "60", 2, true] and on_touch == 0, [names, kept, set_, on_touch])
+	# what stands under 그리는 방식, and at every size
+	var R := Renderer; var keep_path := R.path; R.path = "user://renderer_check.cfg"; R.pretend = true; R.drop(); Store._mem.erase("renderer"); var said := []; var bad := []
+	for q: Array in [["low", true, false], ["low", true, true], ["high", true, false], ["high", false, false]]:
+		Store.settings.gfx = q[0]; Gfx.fplus = q[1]; u.in_stage = q[2]; u.show_screen("menu"); u.open_sub("settings"); await get_tree().process_frame; await get_tree().process_frame
+		said.push_back([u._pc_next.visible, u._pc_next.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text), u._pc_next.find_children("*", "Button", true, false).map(func(b: Button) -> String: return b.text)])
+		for z: Vector2 in [Vector2(1280, 720), Vector2(1920, 1080), Vector2(1024, 600)]:
+			u.size = z; u.layout(); await get_tree().process_frame; await get_tree().process_frame; var l := _cs_look(u, z, [0.0, 0.0, 0.0, 0.0], "settings")
+			if not l.is_empty(): bad.push_back([q, z, l])
+	R.pretend = false; R.drop(); R.path = keep_path; Gfx.fplus = false; u.in_stage = false; Store._mem.erase("renderer"); var N: Dictionary = Ui.NEXT_SAY
+	check(PC + "under 그리는 방식 it says when the next start will be drawn the other way, with a button to start again at once (not in a fight); nothing where nothing changes; at 1280 x 720, 1920 x 1080 and 1024 x 600 nothing off the screen, squeezed or too small",
+		said == [[true, [N[1]], ["지금 다시 켜기"]], [true, [N[1]], []], [false, [], []], [true, [N[2]], ["지금 다시 켜기"]]] and bad.is_empty(), [said, bad])
+	var M = load("res://scripts/main.gd"); var line := [M.perf_pc(12.34, true, "vulkan"), M.perf_pc(0.0, false, "opengl3"), M.perf_pc(8.0, true, "d3d12")]
+	check(PC + "the FPS readout has a fifth line there: how long the graphics card was at work on a frame, and which way it is drawn", line == ["그래픽 카드가 일한 시간 12.3ms · 고화질 (Vulkan)", "가벼움 (OpenGL)", "그래픽 카드가 일한 시간 8.0ms · 고화질 (Direct3D 12)"], line)
+	u.free(); await get_tree().process_frame
 
 # ================= (다음 버전): 최종장1, the air base (scripts/final/): its card, its place, the seat at the Vulcan, the raid and its two ends =================
 ## The whole game (main.tscn) with the stage begun, stepped by the checks alone. "--only=airbase" is its card, its place, the seat, the

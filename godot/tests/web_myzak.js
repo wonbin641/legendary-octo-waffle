@@ -1,5 +1,6 @@
-// The Myzak (마이작) build (run after tools/build_godot.sh): node godot/tests/web_myzak.js [folder for pictures]
-// The ZIP as it is uploaded (build/Yarr07-myzak.zip; GitHub's releases hold the same file since 1.100.1): within Myzak's limits (a ZIP up to 100 MB, 300 MB unpacked,
+// Not run since 1.104.1: the Myzak version is not made any more (the owner's, December 25: "이제 마이작판은 아에 만들지도 말고"). Kept for the day it is.
+// The Myzak (마이작) build (run after tools/build_godot.sh and tools/build_myzak.sh): node godot/tests/web_myzak.js [folder for pictures]
+// The ZIP as it is uploaded (build/Yarr07-myzak.zip; GitHub's releases held the same file from 1.100.1 to 1.104.1): within Myzak's limits (a ZIP up to 100 MB, 300 MB unpacked,
 // 2,000 files, no installers), index.html at its top and nothing called by a path from a site's root. Then unpacked and
 // served as a site would, from a folder under its root on an origin of its own (.wasm as plain bytes, no special
 // headers), and started in a frame on another site's page: it starts with no page errors and asks for nothing outside
@@ -18,7 +19,7 @@ const ledger = new Ledger('web_myzak');   // the ledger of test runs (tests/ledg
 const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name + (info !== undefined ? ' ' + JSON.stringify(info) : '')); if (!ok) fails++; ledger.note(name, ok); };
 
 (async () => {
-  if (!fs.existsSync(ZIP)) { console.log('FAIL no ' + ZIP + ' (run tools/build_godot.sh)'); process.exit(1); }
+  if (!fs.existsSync(ZIP)) { console.log('FAIL no ' + ZIP + ' (run tools/build_godot.sh and tools/build_myzak.sh)'); process.exit(1); }
   // ---- the ZIP itself
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'myzak-'));
   cp.execFileSync('python3', ['-m', 'zipfile', '-e', ZIP, dir]);

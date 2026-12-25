@@ -17,6 +17,13 @@ func _mesh(scale_: Vector3, color: String) -> MeshInstance3D:
 	m.material_override = Gfx.std(World.lin(color), 0.6, 0.3); m.scale = scale_; add_child(m)
 	return m
 
+## what flies here, for Rehearsal (1.105.0): [a mesh, how it looks]
+func first() -> Array:
+	var box := BoxMesh.new(); var l := [[box, _bullet_mat()], [box, Gfx.std(Color.WHITE, 0.6, 0.3)], [Tele._rim(), Tele._material()]]
+	if Store.ship(stage) != "" or Store.is_toy(stage): l.append_array([[box, _bolt_mat()], [box, _bolt_mat(true)], [box, _ally_mat()]])
+	if Store.is_toy(stage): l.append_array([[box, SlingArt.ball_mat(false)], [box, _trail_look()], [BottleArt.flying_mesh(), BottleArt.mat(false)], [ToyArt.part("grenade", 1), Gfx.std(Color.GREEN, 0.45)]])
+	return l
+
 ## the 40 mm grenade: arcs, arms after 8 m, explodes on impact. In the toy room it is the slingshot's bouncy ball: swirled
 ## pink, purple, teal and blue, spinning as it flies (no smoke behind it: a rainbow, _rainbow), and it boings off what it
 ## meets before it is armed
@@ -423,12 +430,14 @@ const TWINKLES := 80.0
 var clock := 0.0                     # (the seconds the projectiles have run: the rainbows' points are timed by it)
 var rainbows: Array = []
 var _trail_mat: Material = null
-func _rainbow(from: Vector3) -> Dictionary:
+func _trail_look() -> Material:
 	if _trail_mat == null:
 		var mm := StandardMaterial3D.new(); mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		mm.vertex_color_use_as_albedo = true; mm.vertex_color_is_srgb = true; mm.disable_fog = true; mm.cull_mode = BaseMaterial3D.CULL_DISABLED
 		mm.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED; _trail_mat = Gfx.see_through(mm)
-	var tn := MeshInstance3D.new(); tn.mesh = ImmediateMesh.new(); tn.material_override = _trail_mat; tn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(tn)
+	return _trail_mat
+func _rainbow(from: Vector3) -> Dictionary:
+	var tn := MeshInstance3D.new(); tn.mesh = ImmediateMesh.new(); tn.material_override = _trail_look(); tn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(tn)
 	var t := {"hist": [[from, clock, 0.0]], "node": tn, "flown": 0.0, "live": true}; rainbows.push_back(t)
 	return t
 

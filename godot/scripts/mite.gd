@@ -418,15 +418,17 @@ static func _ring_far(c: Vector3) -> float:
 
 ## the shocks drawn, all in one mesh made again each frame: each a wall of light standing on the floor along its front (leaning out,
 ## fading upwards, flickering), and a glow on the floor behind it; cut off at the hall's walls
+static func ring_mat() -> Material:
+	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.vertex_color_use_as_albedo = true; m.vertex_color_is_srgb = true
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED; m.disable_fog = true; m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return Gfx.see_through(m)
 func _draw_rings() -> void:
 	if rings.is_empty():
 		if _ring_mi != null and is_instance_valid(_ring_mi): _ring_mi.visible = false
 		return
 	if _ring_mi == null or not is_instance_valid(_ring_mi):
 		_ring_mi = MeshInstance3D.new(); _ring_mi.name = "MiteShocks"; _ring_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; R.en.add_child(_ring_mi)
-		var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.vertex_color_use_as_albedo = true; m.vertex_color_is_srgb = true
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED; m.disable_fog = true; m.cull_mode = BaseMaterial3D.CULL_DISABLED
-		_ring_mi.material_override = Gfx.see_through(m)
+		_ring_mi.material_override = ring_mat()
 	var H: Array = Ship.ROOMS[2]; var ns: Array[int] = []; var tot := 0
 	for g: Dictionary in rings: var n := clampi(int(float(g.r) * 1.4) + 24, 24, 112); ns.push_back(n); tot += n + 1
 	var vs := PackedVector3Array(); vs.resize(tot * 4); var cs := PackedColorArray(); cs.resize(tot * 4); var ix := PackedInt32Array(); ix.resize(tot * 18)

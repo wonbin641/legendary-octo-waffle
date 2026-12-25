@@ -109,6 +109,14 @@ static func placed(cp: Vector3, at: Vector3, base_k: float) -> Array:
 	var pull := minf(PULL, d * 0.35); var p := at - (v / maxf(d, 0.001)) * pull
 	return [p, base_k * screen_k * scale_at(d) * (d - pull) / maxf(d, 0.001)]
 
+## a number over a bar, as it looks
+static func number() -> Label3D:
+	var l := Label3D.new(); l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.fixed_size = true; l.render_priority = 10
+	l.font_size = 30; l.outline_size = 10; l.modulate = Color(1, 1, 1); l.outline_modulate = Color(0, 0, 0, 0.9)
+	l.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM; l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	l.font = load("res://fonts/ibmplexmono_IBMPlexMono-SemiBold.ttf")
+	return l
+
 # ---- the bar you last hurt, and its number ----
 static var _focus: HpBar = null
 static var _focus_t := 0.0
@@ -162,11 +170,7 @@ static func face_all(tree: SceneTree, cam: Camera3D, dt: float) -> void:
 	if txt == "":
 		if _num != null and is_instance_valid(_num): _num.visible = false
 		return
-	if _num == null or not is_instance_valid(_num):
-		_num = Label3D.new(); _num.billboard = BaseMaterial3D.BILLBOARD_ENABLED; _num.fixed_size = true; _num.render_priority = 10
-		_num.font_size = 30; _num.outline_size = 10; _num.modulate = Color(1, 1, 1); _num.outline_modulate = Color(0, 0, 0, 0.9)
-		_num.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM; _num.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_num.font = load("res://fonts/ibmplexmono_IBMPlexMono-SemiBold.ttf")
+	if _num == null or not is_instance_valid(_num): _num = number()
 	_num.pixel_size = 0.0012 * screen_k   # (fixed size: as if 1 m off, some 17 px tall on a 720 px screen)
 	if _num.get_parent() != _focus.get_parent():
 		if _num.get_parent() != null: _num.get_parent().remove_child(_num)

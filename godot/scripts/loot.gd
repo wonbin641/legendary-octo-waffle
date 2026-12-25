@@ -18,6 +18,14 @@ func _drop_look(kind: String) -> StandardMaterial3D:
 		_drop_mat[hp] = mat
 	return _drop_mat[hp]
 
+## what an enemy leaves and what a boss's chest is made of, for Rehearsal (1.105.0): [a mesh, how it looks]
+func first() -> Array:
+	return [[SphereMesh.new(), _drop_look("hp")], [Rehearsal.tri(Rehearsal.PATCH), _chest_mat()]]
+var _chest_m: StandardMaterial3D = null
+func _chest_mat() -> StandardMaterial3D:
+	if _chest_m == null: _chest_m = StandardMaterial3D.new(); _chest_m.vertex_color_use_as_albedo = true; _chest_m.vertex_color_is_srgb = true; _chest_m.roughness = 0.6
+	return _chest_m
+
 func drop(kind: String, x: float, z: float, y_hint := 0.0) -> void:
 	var g := Node3D.new(); add_child(g)
 	if _ball == null: _ball = SphereMesh.new(); _ball.radius = 0.15; _ball.height = 0.3
@@ -32,7 +40,7 @@ func chest(x: float, z: float, y_hint := 0.0, prize := "") -> void:
 	var body := MeshInstance3D.new(); body.mesh = Gfx.merge_boxes([[1.1, 0.6, 0.75, 0, 0.3, 0, "6b4423"], [1.14, 0.62, 0.08, 0, 0.3, 0.2, "d9a531"], [1.14, 0.62, 0.08, 0, 0.3, -0.2, "d9a531"]]); g.add_child(body)
 	var lid := Node3D.new(); lid.position = Vector3(0, 0.6, -0.375); g.add_child(lid)
 	var lm := MeshInstance3D.new(); lm.mesh = Gfx.merge_boxes([[1.1, 0.28, 0.75, 0, 0.14, 0.375, "6b4423"], [1.14, 0.3, 0.08, 0, 0.14, 0.575, "d9a531"], [0.16, 0.2, 0.06, 0, 0.02, 0.77, "d9a531"]]); lid.add_child(lm)
-	var mat := StandardMaterial3D.new(); mat.vertex_color_use_as_albedo = true; mat.vertex_color_is_srgb = true; mat.roughness = 0.6; body.material_override = mat; lm.material_override = mat
+	var mat := _chest_mat(); body.material_override = mat; lm.material_override = mat
 	var l := OmniLight3D.new(); l.light_color = Color(1, 0.8, 0.4); l.light_energy = 2.0; l.omni_range = 6.0; l.position.y = 1.0; g.add_child(l)
 	var y := Phys.ground_at(x, y_hint + 0.6, z, 0.6)
 	g.position = Vector3(x, y, z); g.rotation.y = randf() * TAU

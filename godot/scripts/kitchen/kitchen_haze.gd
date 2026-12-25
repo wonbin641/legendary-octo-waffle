@@ -94,7 +94,7 @@ void fragment() {
 }
 """
 static func _mat(code: String, prio := 0) -> ShaderMaterial:
-	var sh := Shader.new(); sh.code = code; var m := ShaderMaterial.new(); m.shader = sh; m.set_shader_parameter("noise_tex", RaceArt.noise_tex()); m.render_priority = prio; return m
+	var m := ShaderMaterial.new(); m.shader = Gfx.shader(code); m.set_shader_parameter("noise_tex", RaceArt.noise_tex()); m.render_priority = prio; return m
 static func _multi(n: int, mesh: Mesh, m: Material) -> MultiMesh:
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = mesh; mm.instance_count = n; mm.visible_instance_count = 0
 	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

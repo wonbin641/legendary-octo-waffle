@@ -43,8 +43,26 @@ func setup(map_size: int) -> void:
 	_quad = MeshInstance3D.new(); _quad.mesh = q; _quad.material_override = m; _quad.layers = 1 << (ENCODE - 1)
 	_quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _quad.extra_cull_margin = 16384.0; cam.add_child(_quad); _quad.position = Vector3(0, 0, -2)
 
+## (1.105.0, the owner's: "낮은 그래픽은 최적화에 신경을 많이써") at 낮음, on a computer drawn with OpenGL (World.gfx_apply), the picture
+## is not drawn every frame: no enemy casts there, so it is kept until you are KEEP metres from the middle of its box, and
+## drawn again AGAIN seconds on at the latest, for what has changed meanwhile (a crate broken, a thing picked up)
+const KEEP := 3.0
+const AGAIN := 250   # (milliseconds)
+var calm := false
+var _calm_at := Vector2(INF, INF); var _calm_off: Array = []; var _calm_t := 0; var drawn := 0   # (where its box is, and when and how many times it was drawn so)
+func be_calm(on: bool) -> void:
+	if on == calm: return
+	calm = on; _calm_at = Vector2(INF, INF)
+	if render_target_update_mode != SubViewport.UPDATE_DISABLED: render_target_update_mode = SubViewport.UPDATE_ALWAYS
+
 ## as the browser game's updateWorld: the box centred on the player, snapped to its texels, the moon sunOff away
 func place(px: float, pz: float, off: Array) -> void:
+	if calm and render_target_update_mode != SubViewport.UPDATE_DISABLED:
+		var now := Time.get_ticks_msec(); var gone := _calm_at.distance_to(Vector2(px, pz)) > KEEP or off != _calm_off
+		if not gone and now - _calm_t < AGAIN: return
+		_calm_t = now; drawn += 1; render_target_update_mode = SubViewport.UPDATE_ONCE
+		if not gone: return
+		_calm_at = Vector2(px, pz); _calm_off = off.duplicate()
 	var texel := BOX / size.x; var sx := roundf(px / texel) * texel; var sz := roundf(pz / texel) * texel
 	var from := Vector3(sx + off[0], off[1], sz + off[2]); var to := Vector3(sx, 0, sz)
 	cam.look_at_from_position(from, to, Vector3.UP if absf((to - from).normalized().y) < 0.99 else Vector3.FORWARD)
@@ -88,9 +106,77 @@ static func hand(m: BaseMaterial3D) -> void:
 	m.stencil_mode = BaseMaterial3D.STENCIL_MODE_CUSTOM; m.stencil_flags = BaseMaterial3D.STENCIL_FLAG_WRITE
 	m.stencil_compare = BaseMaterial3D.STENCIL_COMPARE_ALWAYS; m.stencil_reference = HAND
 
+## (what the lamps leave alone is never put on the casters' layer, which the lamps do light: taken off it again, the engine
+## forgets to part it from the lamps near it, as with Gfx.stand_layers. 2-2's giant has a stand-in for his shadow; 1.105.0)
 static func caster(n: Node, on := true) -> void:
-	if n is VisualInstance3D: (n as VisualInstance3D).set_layer_mask_value(CASTER, on)
+	if n is VisualInstance3D and not (on and (n as VisualInstance3D).get_layer_mask_value(Gfx.LAMPLESS)): (n as VisualInstance3D).set_layer_mask_value(CASTER, on)
 	for c in n.get_children(): caster(c, on)
+
+## (1.105.0) the shadow layer at 낮음 on a computer drawn with OpenGL: four looks at the picture in place of sixteen, and what
+## shows multiplied by how much darker a middling grey would show there, in place of the colour read back, undone to its light
+## and shown again (the screen need not be copied for it, which a graphics card built into the processor pays dearly for)
+const LIGHT_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_mul, depth_draw_never, depth_test_disabled, cull_disabled, fog_disabled, shadows_disabled;
+stencil_mode read, compare_greater, 2;   // (as the other's)
+uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
+uniform sampler2D shadow_map : filter_nearest;
+uniform mat4 shadow_clip;
+uniform float map_size = 1024.0; uniform float flip = 0.0;
+uniform vec3 moon_dir; uniform vec3 moon_col; uniform vec3 hemi_sky; uniform vec3 hemi_ground;
+uniform vec4 lamp_pos[10]; uniform vec3 lamp_col; uniform float lamp_range = 26.75; uniform float lamp_atten = 0.82;
+uniform vec3 fill_dir = vec3(0.0, 1.0, 0.0); uniform vec3 fill_col = vec3(0.0);
+uniform float exposure = 1.0; uniform float bias = 0.0006; uniform float normal_bias = 0.03; uniform float grey = 0.12;   // (GREYS)
+%s
+%s
+vec3 show(vec3 l) {
+	vec3 x = max(l * exposure, vec3(0.0)) * RRT; vec3 y = clamp(((x * (x + FA) - FB) / (x * (FC * x + FD) + FE)) * ODT, 0.0, 1.0);
+	return 1.055 * pow(y, vec3(1.0 / 2.4)) - 0.055;
+}
+vec3 view_at(vec2 uv, mat4 ipm) { vec4 v = ipm * vec4(uv * 2.0 - 1.0, ndc_z(texture(depth_tex, uv).r), 1.0); return v.xyz / v.w; }
+float lit(vec2 uv, float z) { return step(z, dot(texture(shadow_map, vec2(uv.x, mix(uv.y, 1.0 - uv.y, flip))).rgb, vec3(1.0, 1.0 / 255.0, 1.0 / 65025.0))); }
+void vertex() { POSITION = vec4(VERTEX.xy, 0.0, 1.0); }
+// what shows under this pixel is multiplied by this (1: left as it is)
+vec3 shade(vec2 suv, vec2 vsize, mat4 ipm, mat4 iv) {
+	if (texture(depth_tex, suv).r <= 0.000001) return vec3(1.0);
+	vec2 px = 1.0 / vsize; vec3 P = view_at(suv, ipm);
+	if (-P.z < 0.9) return vec3(1.0);
+	vec3 pr = view_at(suv + vec2(px.x, 0.0), ipm) - P, pl = P - view_at(suv - vec2(px.x, 0.0), ipm);
+	vec3 pu = view_at(suv + vec2(0.0, px.y), ipm) - P, pd = P - view_at(suv - vec2(0.0, px.y), ipm);
+	vec3 nv = normalize(cross(abs(pr.z) < abs(pl.z) ? pr : pl, abs(pu.z) < abs(pd.z) ? pu : pd));
+	if (dot(nv, -P) < 0.0) nv = -nv;
+	vec3 n = normalize(mat3(iv) * nv); float nl = max(dot(n, moon_dir), 0.0);
+	if (nl <= 0.0) return vec3(1.0);
+	vec3 p = (iv * vec4(P, 1.0)).xyz;
+	vec4 sc = shadow_clip * vec4(p + n * normal_bias, 1.0);
+	vec2 uv = sc.xy * 0.5 + 0.5; float z = sc.z * 0.5 + 0.5 - bias;   // (the moon's box has no perspective: w is 1)
+	if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0 || z > 1.0) return vec3(1.0);
+	float t = 1.0 / map_size; vec2 g = uv * map_size - 0.5; vec2 f = fract(g); uv = (floor(g) + 0.5) * t;
+	float v = mix(mix(lit(uv, z), lit(uv + vec2(t, 0.0), z), f.x), mix(lit(uv + vec2(0.0, t), z), lit(uv + vec2(t), z), f.x), f.y);
+	if (v >= 0.999) return vec3(1.0);
+	vec3 base = mix(hemi_ground, hemi_sky, 0.5 * n.y + 0.5) + fill_col * max(dot(n, fill_dir), 0.0);
+	for (int i = 0; i < 10; i++) {
+		if (lamp_pos[i].w <= 0.0) continue;
+		vec3 l = lamp_pos[i].xyz - p; float dl = length(l);
+		if (dl >= lamp_range) continue;
+		float nd = dl / lamp_range; nd *= nd; nd *= nd; nd = 1.0 - nd; nd *= nd;
+		base += lamp_col * (lamp_pos[i].w * nd * pow(max(dl, 0.0001), -lamp_atten) * max(dot(n, l / max(dl, 0.0001)), 0.0));
+	}
+	vec3 M = moon_col * nl;
+	return clamp(show(grey * (base + v * M)) / max(show(grey * (base + M)), vec3(1e-3)), 0.0, 1.0);
+}
+void fragment() {
+	vec3 m = shade(SCREEN_UV, VIEWPORT_SIZE, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX);
+	if (min(m.r, min(m.g, m.b)) >= 0.996) discard;
+	ALBEDO = albedo_of(unshow(m)); ALPHA = 1.0;   // (tone mapped on the way out, it comes to m itself: the multiplier, as AoView's)
+}
+"""
+## how grey what it falls on is taken to be, by the game's own numbers of the stages: the dark of a wet road at 2-2 takes the
+## moon's going far harder than stage 1's snow. Found by drawing each both ways, four ways round from where you come down:
+## the picture as nearly the whole layer's as this can make it (2.6 to 5.8 of 255 off on the average where a shadow lies)
+const GREYS := {1: 0.32, 6: 0.03, 5: 0.05, 2: 0.04, 21: 0.16, 22: 0.03, 3: 0.14, 7: 0.12, 8: 0.18, 4: 0.015, 14: 0.035, 15: 0.02}
+const GREY := 0.12   # (the rest)
+static func light_code() -> String: return LIGHT_SHADER % [Gfx.ALBEDO_GLSL, Gfx.UNSHOW_GLSL]
 
 ## the shadow layer, over the main picture: where the picture above says the moon is blocked, the moon's share of the
 ## light comes back out of the colour. The light a surface took is worked out as the browser game lights it (hemisphere,

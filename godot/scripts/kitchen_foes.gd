@@ -166,11 +166,11 @@ static func sees(e: Enemies.Foe, dist: float) -> bool:
 ## little coarser; the sun's shadow near
 static func lod(t: ToyFoes, e: Enemies.Foe, phone: bool, esh: float) -> void:
 	var out := FAR_PHONE if phone else FAR
-	var far := e.far != null and e.alive and not e.k.has("dead") and e.dist > out
+	var far := e.far != null and e.alive and not e.k.has("dead") and e.dist * Gfx.seem_far > out
 	if far != e.is_far: e.is_far = far; t.show(e)
 	var near := NEAR if e.H < 3.6 else e.H * 2.5
-	var coarse := e.far == null and e.dist > maxf(out, near * 1.6)
-	if not far and e.alive: KeepsakeArt.set_lod(e, 2 if coarse else (1 if (phone or e.dist > near) else 0))
+	var coarse := e.far == null and e.dist * Gfx.seem_far > maxf(out, near * 1.6)
+	if not far and e.alive: KeepsakeArt.set_lod(e, 2 if coarse else (1 if (phone or e.dist * Gfx.seem > near) else 0))
 	var sh := not phone and e.dist < esh
 	if e.casts != (1 if sh else 0): t.cast(e, sh)
 

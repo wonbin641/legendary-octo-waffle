@@ -374,6 +374,13 @@ const FOAM_COL := Color(0.94, 0.87, 0.72)                                       
 var drops: Array = []     # [where, its velocity, life left, radius, colour (linear; alpha: its roughness), the floor under it]
 var _drop_mm: MultiMeshInstance3D = null
 static var _dsh: Shader = null
+static func _drop_shader() -> Shader:
+	if _dsh == null: _dsh = Shader.new(); _dsh.code = DROP_SHADER % Gfx.ALBEDO_GLSL
+	return _dsh
+static func _of(sh: Shader) -> ShaderMaterial: var m := ShaderMaterial.new(); m.shader = sh; return m
+## what comes of a throw, for Rehearsal (1.105.0): the soda's drops and its puddle, the chalk's cloud
+func first() -> Array:
+	var R := Rehearsal; return [[R.tri(R.ART), ThrowArt.mat(false)], [BoxMesh.new(), _of(_drop_shader()), 3], [R.tri(R.PATCH), _of(_puddle_shader())], [R.tri(R.PUFF), _of(_cloud_shader())]]
 
 func _soda_drop(p: Vector3, v: Vector3, life: float, r: float, foam: bool, fl: float) -> void:
 	if drops.size() >= DROP_MAX: drops.pop_front()
@@ -398,8 +405,7 @@ func _drops_update(dt: float) -> void:
 		mm.instance_count = DROP_MAX; mm.visible_instance_count = 0
 		_drop_mm = MultiMeshInstance3D.new(); _drop_mm.multimesh = mm; _drop_mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_drop_mm.custom_aabb = AABB(Vector3(-2000, -2000, -2000), Vector3(4000, 4000, 4000))   # (never culled: the drops are anywhere)
-		if _dsh == null: _dsh = Shader.new(); _dsh.code = DROP_SHADER % Gfx.ALBEDO_GLSL
-		var mat := ShaderMaterial.new(); mat.shader = _dsh; _drop_mm.material_override = mat
+		_drop_mm.material_override = _of(_drop_shader())
 		root.add_child(_drop_mm)
 	var m := _drop_mm.multimesh; m.visible_instance_count = drops.size()
 	for i in drops.size():

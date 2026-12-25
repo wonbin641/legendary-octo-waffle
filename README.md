@@ -15,8 +15,8 @@ Godot 4로 옮긴 판이 따로 있습니다: [godot/](godot/README.md) (소스)
 
 | 폴더 | 내용 |
 |---|---|
-| `download/` | Godot판의 안드로이드 앱(`tools/build_android.sh`가 만든 `Yarr07.apk`, 1.81.0에서 멈춤)과 코드 리뷰 묶음(`tools/make_review_bundle.py`가 만드는 `yarr07-code-review.zip`)을 옮겨 둔 것. GitHub Pages에서 바로 내려받습니다. Windows 설치 파일(`Yarr07-Setup.exe`)과 마이작 묶음(`Yarr07-myzak.zip`)은 1.100.1부터 여기가 아니라 [GitHub 릴리스](https://github.com/wonbin641/legendary-octo-waffle/releases)에 있고, 그 이름의 두 폴더는 옛 주소로 온 사람을 릴리스로 보내는 쪽입니다 |
-| `.github/workflows/release.yml`, `tools/release/` | 새 버전이 `main`에 올라오면 GitHub의 컴퓨터가 설치 파일과 마이작 묶음을 만들어 릴리스에 올리는 자동 작업(1.100.1). 시험한 파일과 바이트까지 같을 때만 올립니다 |
+| `download/` | Godot판의 안드로이드 앱(`tools/build_android.sh`가 만든 `Yarr07.apk`, 1.81.0에서 멈춤)과 코드 리뷰 묶음(`tools/make_review_bundle.py`가 만드는 `yarr07-code-review.zip`)을 옮겨 둔 것. GitHub Pages에서 바로 내려받습니다. Windows 설치 파일(`Yarr07-Setup.exe`)은 1.100.1부터 여기가 아니라 [GitHub 릴리스](https://github.com/wonbin641/legendary-octo-waffle/releases)에 있고, 그 이름의 폴더는 옛 주소로 온 사람을 릴리스로 보내는 쪽입니다. 마이작 묶음(`Yarr07-myzak.zip`)은 1.104.1이 마지막이고(1.105.0부터 만들지 않음), 그 이름의 폴더는 그것을 알리는 쪽입니다 |
+| `.github/workflows/release.yml`, `tools/release/` | 새 버전이 `main`에 올라오면 GitHub의 컴퓨터가 설치 파일을 만들어 릴리스에 올리는 자동 작업(1.100.1). 시험한 파일과 바이트까지 같을 때만 올립니다 |
 | `src/` | 게임 원본. `01_head.html`(CSS), `02_body.html`(화면 HTML), 그리고 기능별 자바스크립트 조각 31개. `three.min.js`는 앱에 넣는 three.js r128 |
 | `tools/` | `build.sh`(조각을 하나로), `build_site.sh`(이 저장소 맨 위의 사이트 파일), `build_app.sh`(앱 파일), `subset_fonts.py` |
 | `tests/` | Playwright로 돌리는 시험. `tests/run_all.sh`가 전부 만들고 모두 돌립니다 |
