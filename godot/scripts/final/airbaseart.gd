@@ -1,17 +1,19 @@
 class_name AirbaseArt
 ## What stage 최종장1's air base is made of ((다음 버전), the owner's: "강릉 공군 기지에서 적 항공기들이 관찰되고 대규모
 ## 폭격 후 드론공습이 시작되는것"): the early morning's sky with its mountains (painted beforehand: tools/airbase/sky.py), the
-## sea under it (its waves: sea.py), the field with its runway, taxiway and apron, the earth hill the gun stands on, pines
+## sea under it (its waves: sea.py), the field with its runway, taxiway and apron, the earth ridge the guns stand on, pines
 ## (trees.py), and the shader all that is built there wears. The base is made up: not the real one's lie, nor its number.
 ##
-## Its own reckoning (u, v): u along the runway, v across it, away from the sea; turned by TURN about the gun, which stands
+## Its own reckoning (u, v): u along the runway, v across it, away from the sea; turned by TURN about your gun, which stands
 ## at the middle of both. A(u, v) says where that is in the world (x right, -z out to sea).
 
 const DIR := "res://art/airbase/"
 const PLAIN := 0; const CONC := 1; const STEEL := 2; const CORR := 3; const PANE := 4; const CANVAS := 5; const SACK := 6; const TURF := 7; const CHAR := 8; const GLASS := 9; const PLANK := 10; const SKIN := 11; const MARK := 12
 const TURN := 0.22
-const HILL := 15.0; const TOP_R := 8.5; const FOOT_R := 42.0      # the hill: how high, how wide its flat top, how far its foot
-const PAD := 0.5; const PAD_R := 3.3                              # ...the pad of earth and planks the gun stands on, over it
+const HILL := 15.0; const TOP_R := 8.5; const FOOT_R := 42.0      # the ridge: how high, how wide its flat top, how far its foot (from its middle line)
+const RIDGE := 21.0                                               # half of that line, which lies along x
+const PLACES := [0.0, -10.5, 10.5, -21.0, 21.0]                   # the five Vulcans' places along it: yours, and the four that can be bought, the nearest first
+const PAD := 0.5; const PAD_R := 3.3                              # ...the pad of earth and planks each stands on, over it
 const NOOK := [-11.0, -10.6, 3.4, 13.1]                           # the ledge cut into its slope for the Singung and its two: where, how wide, how high
 const RUN_V := -210.0; const RUN_W := 22.5; const RUN_U := [-1100.0, 700.0]     # the runway: its middle, half its width, its two ends
 const TAXI_V := -145.0; const LINKS := [-900.0, -480.0, -90.0, 330.0, 620.0]      # the taxiway beside it, and the ways between the two
@@ -19,7 +21,7 @@ const SCAR := [-520.0, -330.0, 1040.0, 560.0]     # what the picture of the bomb
 const SUN := Vector3(0.8066, 0.4067, -0.4289)     # where the morning's sun stands: tools/airbase/sky.py's own
 
 static var _m := {}       # the materials, made once
-static var _bag: ArrayMesh = null
+static var _bag: Array = [null, null]
 
 static func A(u: float, v: float, y := 0.0) -> Vector3: return Vector3(u * cos(TURN) - v * sin(TURN), y, u * sin(TURN) + v * cos(TURN))
 static func uv(p: Vector3) -> Vector2: return Vector2(p.x * cos(TURN) + p.z * sin(TURN), -p.x * sin(TURN) + p.z * cos(TURN))
@@ -28,11 +30,16 @@ static func yaw(a := 0.0) -> float: return -TURN - PI / 2.0 + a
 
 ## where the water begins (v), for a place along the shore
 static func shore(u: float) -> float: return -398.0 - 17.0 * sin(u / 173.0) - 8.0 * sin(u / 61.0 + 1.0)
-## how high the ground is: the gun's hill, the dune behind the beach, the beach going down into the water; the rest is flat
-static func lay(x: float, z: float) -> float:
-	var r := Vector2(x, z).length()
+## how far from the ridge's middle line a place is, and from the middle of the nearest gun's place
+static func ridge(x: float, z: float) -> float: return Vector2(maxf(0.0, absf(x) - RIDGE), z).length()
+static func post(x: float, z: float) -> float: return Vector2(x - clampf(roundf(x / 10.5), -2.0, 2.0) * 10.5, z).length()
+## how high the ground is: the guns' ridge (pad: with the pads they stand on), the dune behind the beach, the beach going down
+## into the water; the rest is flat
+static func lay(x: float, z: float, pad := true) -> float:
+	var r := ridge(x, z)
 	if r < FOOT_R:
-		var t := clampf((r - TOP_R) / (FOOT_R - TOP_R), 0.0, 1.0); var h := HILL * (1.0 - (0.45 * t + 0.55 * t * t * (3.0 - 2.0 * t))) + PAD * smoothstep(PAD_R + 0.5, PAD_R, r)
+		var t := clampf((r - TOP_R) / (FOOT_R - TOP_R), 0.0, 1.0); var h := HILL * (1.0 - (0.45 * t + 0.55 * t * t * (3.0 - 2.0 * t)))
+		if pad and r < PAD_R + 0.5: h += PAD * smoothstep(PAD_R + 0.5, PAD_R, post(x, z))
 		return lerpf(h, NOOK[3], smoothstep(NOOK[2] + 1.1, NOOK[2], Vector2(x - NOOK[0], z - NOOK[1]).length()))
 	var q := uv(Vector3(x, 0, z)); var d := q.y - shore(q.x)
 	if d > 62.0: return 0.0
@@ -150,7 +157,7 @@ void fragment() {
 	vec2 p = wp.xz; vec2 q = vec2(p.x * turn.x + p.y * turn.y, -p.x * turn.y + p.y * turn.x); float u = q.x; float v = q.y;
 	float far = length(VERTEX); float nk = 1.0 - smoothstep(16.0, 60.0, far); float mk = 1.0 - smoothstep(120.0, 420.0, far);
 	vec4 a = texture(noise_tex, q * 0.0041); vec4 b = texture(noise_tex, q * 0.023 + 0.31); vec4 c = texture(noise_tex, q * 0.17 + 0.7); vec4 d = texture(noise_tex, q * 1.3);
-	float h = 0.0; float rough = 0.95; float spec = 0.22; float r = length(p);
+	float h = 0.0; float rough = 0.95; float spec = 0.22; float r = length(vec2(max(abs(p.x) - RIDGE, 0.0), p.y)); float pr = length(vec2(p.x - clamp(floor(p.x / 10.5 + 0.5), -2.0, 2.0) * 10.5, p.y));     // (from the ridge's middle line; from the nearest gun's place)
 	// ---- grass: mown on the field, longer and yellower on the banks
 	vec4 a2 = texture(noise_tex, q * 0.0117 + 0.17);
 	vec3 col = mix(lin(vec3(0.300, 0.350, 0.185)), lin(vec3(0.415, 0.435, 0.250)), smoothstep(0.20, 0.80, a.b * 0.42 + a2.b * 0.33 + b.b * 0.15 + c.b * 0.10));
@@ -217,7 +224,7 @@ void fragment() {
 	float rd = max(edge(3.4 - abs(v - 66.0), 0.05) * edge(420.0 - abs(u), 0.05), edge(3.0 - abs(u + 8.0), 0.05) * edge(v - 36.0, 0.05) * edge(66.0 - v, 0.05));
 	rd = max(rd, edge(3.2 - abs(abs(u) - 205.0), 0.05) * edge(min(v + 69.0, 232.0 - v), 0.05)); rd = max(rd, edge(3.0 - abs(v - 232.0), 0.05) * edge(420.0 - abs(u), 0.05));
 	if (rd > 0.0) { vec3 rc = lin(vec3(0.34, 0.34, 0.335)) * (0.82 + 0.36 * b.b + (d.b - 0.5) * 0.2 * nk); rc = mix(rc, lin(vec3(0.75, 0.75, 0.72)), cov(v - 66.0, 0.07) * step(4.0, abs(u + 8.0)) * 0.7); pc = mix(pc, rc, rd * (1.0 - pave)); pave = max(pave, rd); }
-	float yard = edge(min(min(v + 66.0 + 6.0 * b.b, -3.0 - v), min(325.0 - abs(u), abs(u) - 62.0)), 0.8); vec3 yc = lin(vec3(0.53, 0.52, 0.485)) * (0.8 + 0.4 * b.b) * (0.86 + 0.28 * c.b);
+	float yard = edge(min(r - FOOT - 1.0, min(min(v + 66.0 + 6.0 * b.b, -3.0 - v), min(325.0 - abs(u), abs(u) - 62.0))), 0.8); vec3 yc = lin(vec3(0.53, 0.52, 0.485)) * (0.8 + 0.4 * b.b) * (0.86 + 0.28 * c.b);
 	pc = mix(pc, yc, yard * (1.0 - pave)); pave = max(pave, yard);
 	col = mix(col, pc, pave); h = mix(h, (d.b - 0.5) * 0.004 + (c.b - 0.5) * 0.004, pave); rough = mix(rough, 0.86, pave); spec = mix(spec, 0.35, pave);
 	// ---- the beach and its dune
@@ -226,13 +233,13 @@ void fragment() {
 		vec3 sand = mix(lin(vec3(0.77, 0.70, 0.55)), lin(vec3(0.68, 0.60, 0.46)), b.b) * (0.86 + 0.28 * c.b); float wet = 1.0 - smoothstep(3.0, 9.0 + 4.0 * b.b, sd); sand = mix(sand, sand * vec3(0.52, 0.50, 0.48), wet);
 		float k = 1.0 - smoothstep(24.0, 40.0, sd + (b.b - 0.5) * 26.0 + (c.b - 0.5) * 8.0); col = mix(col, sand, k); rough = mix(rough, mix(0.95, 0.4, wet), k); h *= 1.0 - 0.6 * k;
 	}
-	// ---- the gun's hill: trodden earth on top
+	// ---- the guns' ridge: trodden earth on top
 	float top = 1.0 - smoothstep(TOP - 1.5, TOP + 2.0, r + (c.b - 0.5) * 3.0 + (b.b - 0.5) * 2.0);
 	if (top > 0.0) {
 		vec4 e = texture(noise_tex, p * 0.55); vec4 g = texture(noise_tex, p * 3.7);
 		vec3 dirt = mix(lin(vec3(0.44, 0.365, 0.265)), lin(vec3(0.575, 0.495, 0.375)), e.b * 0.6 + c.b * 0.4) * (0.90 + 0.20 * g.b);
 		float st = (1.0 - smoothstep(0.10, 0.22, g.g)) * step(0.5, e.b) * nk; dirt = mix(dirt, lin(vec3(0.60, 0.58, 0.53)) * (0.7 + 0.5 * e.g), st * 0.8);
-		float tuft = smoothstep(0.62, 0.72, e.b * 0.5 + c.b * 0.5) * smoothstep(3.5, 6.0, r); dirt = mix(dirt, col, tuft * 0.75);
+		float tuft = smoothstep(0.62, 0.72, e.b * 0.5 + c.b * 0.5) * smoothstep(3.5, 6.0, pr); dirt = mix(dirt, col, tuft * 0.75);
 		col = mix(col, dirt, top); h = mix(h, (e.b - 0.5) * 0.030 + (g.b - 0.5) * 0.0030 * nk + st * 0.007, top);
 	}
 	// ---- what the bombs have done
@@ -256,7 +263,7 @@ void fragment() {
 }
 """
 static func ground() -> ShaderMaterial:
-	var defs := "const float RUNV = %.1f; const float RUNW = %.1f; const float RUN0 = %.1f; const float RUN1 = %.1f; const float TAXIV = %.1f; const float TOP = %.1f; const float FOOT = %.1f;\nconst float links[5] = {%s};\n" % [RUN_V, RUN_W, RUN_U[0], RUN_U[1], TAXI_V, TOP_R, FOOT_R, ", ".join(LINKS.map(func(x: float) -> String: return "%.1f" % x))]
+	var defs := "const float RUNV = %.1f; const float RUNW = %.1f; const float RUN0 = %.1f; const float RUN1 = %.1f; const float TAXIV = %.1f; const float TOP = %.1f; const float FOOT = %.1f; const float RIDGE = %.1f;\nconst float links[5] = {%s};\n" % [RUN_V, RUN_W, RUN_U[0], RUN_U[1], TAXI_V, TOP_R, FOOT_R, RIDGE, ", ".join(LINKS.map(func(x: float) -> String: return "%.1f" % x))]
 	var m := _mat("ground", GROUND % [Gfx.ALBEDO_GLSL, HEAD + BUMP, defs], {"turn": Vector2(cos(TURN), sin(TURN)), "scar_box": Vector4(SCAR[0], SCAR[1], SCAR[2], SCAR[3])})
 	m.set_shader_parameter("now", 0.0)
 	return m
@@ -420,16 +427,16 @@ static func card() -> ArrayMesh:
 	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); return m
 
 # ---------------- shapes ----------------
-## a filled sandbag lying along x: slumped, its ends gathered, a seam along its side
-static func bag() -> ArrayMesh:
-	if _bag != null: return _bag
-	var k := ArtKit.new(); k.paint(Color("a08d68"), 0.0, 0.95, SACK); var rings: Array = []; var L := 0.30; var n := 14
-	for i in 13:
-		var t := -1.0 + 2.0 * i / 12.0; var e := pow(maxf(0.0, 1.0 - pow(absf(t), 3.6)), 0.5); var ring := PackedVector3Array()
+## a filled sandbag lying along x: slumped, its ends gathered, a seam along its side (plain: as it is seen from further off)
+static func bag(plain := false) -> ArrayMesh:
+	if _bag[int(plain)] != null: return _bag[int(plain)]
+	var k := ArtKit.new(); k.paint(Color("a08d68"), 0.0, 0.95, SACK); var rings: Array = []; var L := 0.30; var n := 8 if plain else 14; var m := 6 if plain else 12
+	for i in m + 1:
+		var t := -1.0 + 2.0 * i / m; var e := pow(maxf(0.0, 1.0 - pow(absf(t), 3.6)), 0.5); var ring := PackedVector3Array()
 		for j in n:
 			var a := TAU * j / n; var c := cos(a); var s := sin(a); var y := signf(s) * pow(absf(s), 0.72) * 0.088 * (0.32 + 0.68 * e); var z := signf(c) * pow(absf(c), 0.80) * 0.172 * (0.50 + 0.50 * e)
 			if absf(t) > 0.9: y *= 0.55
 			y -= 0.012 * (1.0 - t * t) * (1.0 if s < 0.0 else -0.5); ring.push_back(Vector3(t * L, y + 0.088, z))
 		rings.push_back(ring)
-	k.grid(rings); k.cap(rings[0], Vector3(0, 0.09, 0)); k.cap(rings[12], Vector3(0, 0.09, 0))
-	_bag = k.mesh(); return _bag
+	k.grid(rings); k.cap(rings[0], Vector3(0, 0.09, 0)); k.cap(rings[m], Vector3(0, 0.09, 0))
+	_bag[int(plain)] = k.mesh(); return _bag[int(plain)]

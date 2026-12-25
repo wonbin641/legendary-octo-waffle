@@ -24,6 +24,9 @@ var cur := "pistol"
 var slots: Array = ["pistol"]
 var loadout: Array = ["pistol", null, null, null, null, null, null]
 var none := false
+var sky = null   # (최종장1, (다음 버전)) what flies there is no Foe: its own ray, its own help for the aim and what a hit of a hand gun does to it (AirRaid)
+const SKY_FAR := 260.0   # as far up as any gun with a barrel to speak of still reaches it (not a shotgun, nor fire)
+static func up_to(range_: float) -> float: return maxf(range_, SKY_FAR) if range_ >= 60.0 else range_
 var busy := 0.0
 var cooldown := 0.0
 ## how long ago, within this frame, the gun's wait between shots ran out. The shot it fires now takes that off the next
@@ -373,6 +376,7 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 		enemies.skip_calm = true   # (the aim help does not pull your shot onto a zebra, or an animal you have tamed: Enemies.calm)
 		var ad = enemies.assist(o, f, (0.03 if ads > 0.5 else 0.045) / glass(), far_r)
 		enemies.skip_calm = false
+		if ad == null and sky != null: ad = sky.assist(o, f, (0.03 if ads > 0.5 else 0.045) / glass(), up_to(far_r))
 		if ad != null: f = ad
 	var hit_any := false; var killed := false; var head := false
 	var dart: bool = toy and cur == "rifle" and fx != null   # (stage 5's blaster: a dart takes its shot there, Darts)
@@ -396,6 +400,12 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 				var fd := (f + (d - f) * 0.35).normalized(); var f_t: float = Phys.rh_t if Phys.raycast_static(o, fd, W.range) else float(W.range)
 				fx.torch_flame(muz, fd, maxf(0.5, f_t - (muz - o).dot(fd)), k * float(W.rate) / Fx.FIRE_PER, k == 0 and shots % 2 == 0)
 			var eh = enemies.raycast(o, d, s_t)
+			var up_ = sky.ray(o, d, s_t if s_hit else up_to(s_t)) if sky != null else null
+			if up_ != null and (eh == null or up_.t < eh.t):   # (최종장1: a drone, an aircraft or a man under his parachute)
+				var at: Vector3 = o + d * up_.t; hit_any = true; if sky.by_hand(up_.f, W.dmg * reach_mul(W, up_.t, lens.on), at): killed = true
+				if k < 3 and fx and lz: fx.laser_bolt(muz, at, true)
+				elif k < 3 and fx: fx.tracer(muz, at, lens.thin(o.distance_to(at)))
+				continue
 			var sp_at = enemies.robots.mite.shoot_spike(o, d, eh.t if eh != null else s_t) if enemies.robots.mite != null and not enemies.robots.mite.spikes.is_empty() else null
 			if sp_at != null:   # (4-3: one of 응애's spike missiles in the shot's way, nearer than whatever else: it is shot down, 1.40.0)
 				hit_any = true
@@ -679,6 +689,7 @@ func update(dt: float) -> void:
 		var sees: bool = not held and (first != null or bent != null \
 			or (enemies.robots.mite != null and not enemies.robots.mite.spikes.is_empty() and enemies.robots.mite.shoot_spike(o, f, wall_t, false) != null))   # (a spike missile under the crosshair too)
 		enemies.skip_calm = false
+		if not sees and sky != null: var up_far := up_to(float(W.range)); sees = sky.ray(o, f, wall_t if wall else up_far) != null or (not wall and sky.assist(o, f, 0.035 / glass(), up_far) != null)
 		if sees or (crate and not held): _auto = true; fire(); _auto = false
 	# a press (1.74.0, the skill's input buffer): fired once, as soon as the gun can, if that is within EDGE_BUF of it (the
 	# pistol still cooling from the last shot, a reload or a swap just ending); held, an automatic gun goes on firing. Until

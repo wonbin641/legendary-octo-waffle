@@ -121,6 +121,8 @@ var on_revive: Callable = Callable()   # on_revive(): up again (main: back to th
 ## the realm battle as a match of sides (the team battles, 6-2, 6-A), not 6-1 or 6-B on your own, which is the stage as it
 ## always was, only fought as the people you swore to (its screens are the stage's own)
 func team_rm() -> Realm: return rm if rm != null and not (rm.mode is ModeLone) else null
+## whether you sit at a gun that is no hand gun (최종장1's Vulcan): whatever your loadout, your hands are full, (다음 버전)
+func seated() -> bool: return player != null and player.seat != null
 func lone() -> bool: return rm != null and rm.mode is ModeLone
 
 func _say(c: Callable, a: Array) -> void:
@@ -143,7 +145,6 @@ func quench() -> void:
 	burn_t = 0.0; Snd.play("rd_cool"); say_hint("연금술 냉각 수조 · 화상이 꺼졌습니다", 1.8)
 
 func layout() -> Array:
-	if stage == Store.ST_FINAL: return []   # (at the Vulcan: nothing in your hands but its grips, (다음 버전))
 	if Store.is_toy(stage): return Store.toys()   # every toy gun in hand (keys 1-9), in the order you put them in 무기 편성 (1.76.0)
 	return (Store.save.loadout as Array).map(func(id): return id if (id != null and Store.gun_available(id, bonus_guns)) else null)
 
@@ -185,6 +186,7 @@ func begin(stage_: int) -> void:
 	if world.rampart != null: world.rampart.player = player; world.rampart.game = self; world.rampart.enemies = enemies; world.rampart.fx = fx
 	if world.ruins != null: world.ruins.player = player; world.ruins.game = self; world.ruins.enemies = enemies; world.ruins.fx = fx
 	if world.airbase != null: world.airbase.player = player; world.airbase.game = self; world.airbase.enemies = enemies; world.airbase.fx = fx
+	guns.sky = null   # (최종장1: what flies, for a hand gun's shot: AirRaid.begin, (다음 버전))
 	var eye: Camera3D = guns.cam   # (how far and how near you see: the base goes on for kilometres, and nothing of it is held before your eye, (다음 버전))
 	if eye != null: eye.far = float(world.style.get("far", World.FAR)); eye.near = float(world.style.get("near", 0.05))
 	if world.safari != null: world.safari.player = player; world.safari.game = self; world.safari.enemies = enemies; world.safari.fx = fx
@@ -637,14 +639,15 @@ func on_kill(e: Enemies.Foe, weak: bool) -> void:
 
 ## one of 최종장1's raid down (AirRaid.hit; there are no Foes there): its pay, and what is said of it. counts: one of the hundred
 ## (the men who jump and the missiles that are loosed pay, but are none of them)
-func raid_kill(what: String, base: int, big: bool, counts: bool) -> void:
+## by: the number of the gun a hired man brought it down with (0: you): what they bring down pays as yours does
+func raid_kill(what: String, base: int, big: bool, counts: bool, by := 0) -> void:
 	if ended: return
 	stats.kills += 1; if counts: kills += 1
 	var pay := 0 if replay else base * Store.PAY
-	Store.save.money += pay; stats.earned += pay; Store.persist(); Snd.play("kill")
-	if pay > 0: Snd.play("coin"); _say(on_pay, [pay])
+	Store.save.money += pay; stats.earned += pay; Store.persist(); Snd.play("kill", 1.0 if by == 0 else 0.35)
+	if pay > 0: Snd.play("coin", 1.0 if by == 0 else 0.5); _say(on_pay, [pay])
 	if big: player.punch(-0.5); _say(banner, [what + " 격추" + (" · +" + Store.won(pay) if pay > 0 else ""), "떨어지는 잔해를 조심하세요" if stage == Store.ST_FINAL else "", 1.8])
-	_say(feed, [what + (" 처치" if what == "낙하산병" else " 격추"), pay, big])
+	_say(feed, [("%d번 발칸 · " % by if by > 0 else "") + what + (" 처치" if what == "낙하산병" else " 격추"), pay, big])
 
 ## a broken crate: a health potion (10% of max health); in the zombie village, where there is no health, always an antidote instead
 func on_crate(c: Dictionary) -> void:
@@ -697,7 +700,7 @@ func open_chest(prize := "") -> void:
 		if slot >= 0: Store.save.loadout[slot] = id
 	Store.persist()
 	guns.wstate[id].mag = W.mag; guns.wstate[id].reserve = W.reserve
-	guns.loadout = layout(); guns.slots = guns.loadout.filter(func(x): return x != null); guns.none = guns.slots.is_empty(); guns.switch_to(id)
+	guns.loadout = layout(); guns.slots = guns.loadout.filter(func(x): return x != null); guns.none = guns.slots.is_empty() or seated(); guns.switch_to(id)
 	Snd.play("buy"); Snd.play("pickup_ammo"); stats.prize = id
 	# shown big: the gun's card in the middle of the screen, confetti and fireworks, a fanfare (Reward); the stage waits for it
 	party_t = PARTY

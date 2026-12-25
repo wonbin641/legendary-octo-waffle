@@ -71,7 +71,7 @@ var cx_tab := "gun"; var cx_list: VBoxContainer
 var ws_list: VBoxContainer; var ws_msg: Label   # the tower's alchemy workshop (6-A's spoils)
 var set_body: VBoxContainer; var set_msg: Label
 var dlg_title: Label; var dlg_text: Label; var dlg_in: LineEdit; var dlg_msg: Label; var dlg_ok: Button; var dlg_kind := ""
-var br_title: Label; var br_code: Label; var br_map: Control; var br_note: Label; var br_gear: Label; var br_go: Button
+var br_title: Label; var br_code: Label; var br_map: Control; var br_note: Label; var br_gear: Label; var br_go: Button; var br_guns: BatteryCard
 var br_god: CheckBox; var br_god_note: Label   # 무적, where it can be on (developer mode, or a stage or mode won before: 1.51.0)
 var br_modes: HFlowContainer   # stage 5: the sweep, or one of the three team modes
 # the tactical map: drawn on the briefing and on its own screen (M, the pause's map button, the touch map button)
@@ -1242,7 +1242,7 @@ func refresh_menu() -> void:
 	var built := BUILT.has(sel)
 	# no 상점 beside 무기 편성 for the toy room (1.76.0, the owner's: "메인메뉴에서 장난감 방 스테이지를 선택한 상태에서 나오는 메뉴에서
 	# 상점을 삭제해"): it hands you its nine toy guns, nothing there is rented or bought; 무기 편성 takes the whole row
-	(detail.get_meta("shop") as Control).visible = not Store.is_toy(sel) and sel != Store.ST_FINAL   # (최종장1: nothing bought is used there either, (다음 버전)) (1.87.0: 5-1's kitchen too)
+	(detail.get_meta("shop") as Control).visible = not Store.is_toy(sel)   # (1.87.0: 5-1's kitchen too)
 	d_go.disabled = not open or not built
 	d_gain = Game.bounty(sel) if open and built else 0   # (the boss's bounty, on 출동: none on a replay, 1.66.0)
 	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]: d_go.add_theme_color_override(c, Color(NIGHT, 0.0) if d_gain > 0 else NIGHT)   # (drawn by _draw_go then)
@@ -1351,7 +1351,7 @@ func _item_row(id: String, rec := false) -> Control:
 
 ## a press in the shop done: the layout followed in a fight, the shop drawn again in its place, the row pressed in it flashing
 func _after_buy(id := "") -> void:
-	if in_stage: guns.loadout = game.layout(); guns.slots = guns.loadout.filter(func(x): return x != null); guns.none = guns.slots.is_empty()
+	if in_stage: guns.loadout = game.layout(); guns.slots = guns.loadout.filter(func(x): return x != null); guns.none = guns.slots.is_empty() or game.seated()
 	shop_flash = id; render_shop()
 
 # ---- the shop's motion and wide screens (1.71.0, the handover's list from the skill: "panels open with a scale-and-fade
@@ -1525,7 +1525,7 @@ func back() -> void:
 ## the weapon order changed in the pause or on the loadout screen: the number keys follow at once, the gun in hand stays in hand
 func _relayout() -> void:
 	if not in_stage: return
-	guns.loadout = game.layout(); guns.slots = guns.loadout.filter(func(x): return x != null); guns.none = guns.slots.is_empty()
+	guns.loadout = game.layout(); guns.slots = guns.loadout.filter(func(x): return x != null); guns.none = guns.slots.is_empty() or game.seated()
 func _move_gun(id: String, step: int, toys: bool, again: Callable) -> void:
 	if Meta.move_gun(id, step, toys): Snd.play("reload0")
 	_relayout(); again.call()
@@ -2994,6 +2994,7 @@ func _build_brief() -> void:
 			if c is Control and (c as Control).visible: rows[roundi((c as Control).position.y + (c as Control).size.y)] = true
 		for y in rows: ToyKit.plank(br_modes, Rect2(-4.0, float(y) - 6.0, br_modes.size.x + 8.0, 9.0)))
 	br_leg_h = _flow(); br_side.add_child(br_leg_h); br_leg_v = vbox(6); br_side.add_child(br_leg_v)
+	br_guns = BatteryCard.new(self); br_guns.visible = false; br_side.add_child(br_guns)   # (최종장1's Vulcans and men to buy, (다음 버전))
 	br_gear = lbl("", f_body, 13, SODIUM, true); br_side.add_child(br_gear); br_note = lbl("", f_body, 13, INK, true); br_side.add_child(br_note)
 	br_god = CheckBox.new(); br_god.add_theme_font_override("font", f_body); br_god.add_theme_font_size_override("font_size", 14); br_god.custom_minimum_size = Vector2(0, 44); br_side.add_child(br_god)
 	br_god.toggled.connect(func(on: bool) -> void: Store.settings.god = on; Store.persist_settings(); on_settings.call())
@@ -3003,7 +3004,8 @@ func _build_brief() -> void:
 	for i in 4: s[2].add_child([br_go, b1, b2, b3][i]); s[2].move_child([br_go, b1, b2, b3][i], i)
 
 func open_brief(stage: int) -> void:
-	sel = stage; game.begin(stage); tac.setup(stage); back_stack.clear(); show_screen("brief"); _legend(br_leg_h, br_leg_v, false)
+	sel = stage; game.begin(stage); tac.setup(stage); back_stack.clear(); if br_box.vertical == brief_aside(): _layout_maps(); _size_panel(screens.brief)
+	show_screen("brief"); _legend(br_leg_h, br_leg_v, false)
 	br_code.text = "스테이지 " + Store.STAGE_TAG[stage]; br_title.text = Game.STAGES[stage].name + (" · " + ToyMatch.SHORT[game.tm.key] if game.tm != null else (" · " + game.rm.mode.mode_name() if game.rm != null else ""))
 	if game.rm != null and game.rm.key == "plain": br_title.text = Game.STAGES[stage].name + " · " + str(Races.R[Realm.picked_race()].name) + "로 출전"
 	br_note.text = Game.STAGES[stage].intro + (("\n동물 %d마리 · 감시탑 체력 10,000" % game.goal if stage == 7 else ("\n" + game.boss_msg if Store.ship(stage) == "bridge" or stage == Store.ST_GIANT else ("\n적 %d%s" % [game.goal, Game.STAGES[stage].unit] if game.boss == null else "\n" + game.boss_msg + "\n적 %d · 보스 1" % (game.goal - 1)))) if game.goal > 0 else "")   # (4-2: the gold bee alone; 2-2: the giant, 1.102.0)
@@ -3083,8 +3085,11 @@ func _brief_gear() -> void:
 	if Store.is_toy(sel):   # (first: the toy room's nine toy guns are not the layout, and its flamethrower is no gun of Weapons.LIST; 5-1's kitchen the same, sweep only)
 		var k := ToyMatch.picked() if ToyMatch.offered(sel) else "sweep"
 		br_gear.text = "장난감 무기 9종 · 1-9번 키 · 1번 %s (차례는 무기 편성에서 바꿉니다)" % Toys.NAMES[Store.toys()[0]] + {"rush": " · 건전지를 들면 다트 권총과 30cm 자만", "escort": " · 화물칸 탄약 상자에서 보급", "freeze": " · 탄산 캔 G"}.get(k, ""); br_go.disabled = false; return
-	if sel == Store.ST_FINAL:   # (최종장1, (다음 버전): you sit at the Vulcan, nothing of your own is used)
-		br_gear.text = "발칸포 · 탄띠 %d발 (바닥나면 새 탄띠) · 오래 쏘면 과열\n" % Flak.BELT + ("사격 버튼 · 조준 버튼으로 확대 · 탄띠 버튼 · 신궁 버튼" if is_touch else ("좌클릭 사격 · 우클릭 확대 · R 탄띠 교체 · F 신궁 발사" if not pad else "%s 사격 · %s 확대 · %s 탄띠 교체 · %s 신궁 발사" % [Pad.label(-2, pad_ps), Pad.label(-1, pad_ps), Pad.label(JOY_BUTTON_X, pad_ps), Pad.label(JOY_BUTTON_RIGHT_SHOULDER, pad_ps)]))
+	br_guns.visible = sel == Store.ST_FINAL
+	if sel == Store.ST_FINAL:   # (최종장1, (다음 버전): you sit at the Vulcan; your own guns are for when you get down)
+		br_guns.render(); var hand: Array = game.layout().filter(func(id) -> bool: return id != null).map(func(id) -> String: return str(Weapons.LIST[id].short))
+		br_gear.text = "발칸포 · 탄띠 %d발 · 새 탄띠는 1분 · 오래 쏘면 과열\n" % Flak.BELT + ("사격 · 확대 · 탄띠 · 신궁 · 내리기 버튼" if is_touch else ("좌클릭 사격 · 우클릭 확대 · R 탄띠 갈기 · F 신궁 · E 내리기" if not pad else "%s 사격 · %s 확대 · %s 탄띠 갈기 · %s 신궁 · %s 내리기" % [Pad.label(-2, pad_ps), Pad.label(-1, pad_ps), Pad.label(JOY_BUTTON_X, pad_ps), Pad.label(JOY_BUTTON_RIGHT_SHOULDER, pad_ps), Pad.label(JOY_BUTTON_DPAD_UP, pad_ps)])) \
+			+ ("\n내려오면 쓰는 총 · " + " · ".join(PackedStringArray(hand)) if not hand.is_empty() else "")
 		br_gear.add_theme_color_override("font_color", SODIUM); br_go.disabled = false; return
 	var ready := []; var lo := game.layout()
 	for i in 7:
@@ -3095,7 +3100,7 @@ func _brief_gear() -> void:
 	br_gear.add_theme_color_override("font_color", SODIUM if fit else ALARM); br_go.disabled = ready.is_empty()
 
 func _deploy() -> void:
-	game.guns.reset(game.layout())   # what the shop and the layout changed since the briefing opened
+	game.guns.reset(game.layout()); game.guns.none = game.guns.none or game.seated()   # what the shop and the layout changed since the briefing opened (at 최종장1's Vulcan your hands are full all the same, (다음 버전))
 	if game.guns.none and game.rm == null and game.stage != Store.ST_FINAL: return
 	game.deployed = true   # (from here on the rentals are used: they go back when the stage ends)
 	back_stack.clear(); show_screen(""); do_deploy.call()
@@ -3112,7 +3117,7 @@ const LEG_GAP := 6.0; const LEG_COLS_GAP := 18
 func _legend(h: HFlowContainer, v: VBoxContainer, live: bool) -> void:
 	clear(h); clear(v); v.set_meta("live", live)
 	var items: Array = tac.legend(live); var m: Control = mp_map if v == mp_leg_v else br_map
-	var cols := legend_cols(items.size(), m.custom_minimum_size.y if m != null else 0.0, leg_row())
+	var cols := legend_cols(items.size(), m.custom_minimum_size.y if m != null else 0.0, leg_row()) if v == mp_leg_v or sel != Store.ST_FINAL else 2   # (최종장1's briefing has more than the legend beside its map, (다음 버전))
 	var per := ceili(items.size() / float(cols)); var outs: Array = [v]
 	if cols > 1:
 		var two := hbox(LEG_COLS_GAP); v.add_child(two); outs.clear()
@@ -3123,7 +3128,7 @@ func _legend(h: HFlowContainer, v: VBoxContainer, live: bool) -> void:
 		for box: Container in [h, outs[mini(n / per, outs.size() - 1)]]:
 			var row := hbox(6); var ic := Control.new(); ic.custom_minimum_size = Vector2(18, 18); ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			ic.draw.connect(func() -> void: tac.legend_icon(ic, it)); row.add_child(ic); row.add_child(lbl(str(it[1]), f_body, 12, Color("cfd5e0"))); box.add_child(row)
-	h.visible = not map_short; v.visible = map_short
+	var by := map_short if v == mp_leg_v else brief_aside(); h.visible = not by; v.visible = by
 ## a legend line's height: its icon's 18, or its words' line if taller
 func leg_row() -> float: return maxf(18.0, f_body.get_height(12) if f_body != null else 18.0)
 ## how many columns the legend beside a short screen's map takes: one while its lines fit the map's height, else two
@@ -3296,27 +3301,32 @@ func open_map(touch: bool) -> void:
 	mp_hint.text = "게임 중 오른쪽 위 지도 버튼으로 다시 열 수 있습니다" if touch else (Pad.label(JOY_BUTTON_BACK, pad_ps) + "으로 열고 닫기" if pad else "M 키로 열고 닫기")
 	_legend(mp_leg_h, mp_leg_v, true); show_screen("map"); mp_map.queue_redraw()
 
+## whether the briefing has its map at the left, everything else beside it
+func brief_aside() -> bool: return size.x > size.y and (size.y <= 600.0 or (sel == Store.ST_FINAL and size.x >= 1000.0))
 ## the map's size: under the title on a tall screen, at the left beside everything else on a short landscape one
 func _layout_maps() -> void:
 	if br_box == null: return
 	var short := size.x > size.y and size.y <= 600.0; map_short = short
-	for key in ["brief", "map"]: (screens[key].get_meta("panel") as PanelContainer).set_meta("max_w", 980.0 if short else 760.0)
+	var aside := brief_aside()   # (최종장1's briefing has the ridge's guns to buy besides the map: side by side on a computer's screen too, (다음 버전))
+	for key in ["brief", "map"]: (screens[key].get_meta("panel") as PanelContainer).set_meta("max_w", 980.0 if short else (1120.0 if aside and key == "brief" else 760.0))
 	var inner := minf(980.0 if short else 760.0, size.x - 16.0) - 32.0
 	# a short screen: what is left of the height once the sheet's edges, its heading and the button row are taken (16 + 32 + 18 + 20 + 52)
-	var side_b := minf(size.y - 140.0, size.x * 0.56) if short else minf(minf(inner, size.y - 300.0), 620.0)
+	var side_b := minf(size.y - 140.0, size.x * 0.56) if short else (minf(minf(size.y - 190.0, (minf(1120.0, size.x - 16.0) - 32.0) * 0.46), 620.0) if aside else minf(minf(inner, size.y - 300.0), 620.0))
 	var side_m := minf(size.y - 140.0, size.x * 0.56) if short else minf(minf(inner, size.y - 240.0), 620.0)
-	for q in [[br_box, br_map, maxf(side_b, 140.0), br_leg_h, br_leg_v], [mp_box, mp_map, maxf(side_m, 140.0), mp_leg_h, mp_leg_v]]:
-		var bx: BoxContainer = q[0]; var m: Control = q[1]
-		bx.vertical = not short; m.custom_minimum_size = Vector2(q[2], q[2]); m.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN if short else Control.SIZE_SHRINK_CENTER
-		(q[3] as Control).visible = not short; (q[4] as Control).visible = short; m.queue_redraw()
+	for q in [[br_box, br_map, maxf(side_b, 140.0), br_leg_h, br_leg_v, aside], [mp_box, mp_map, maxf(side_m, 140.0), mp_leg_h, mp_leg_v, short]]:
+		var bx: BoxContainer = q[0]; var m: Control = q[1]; var by: bool = q[5]
+		bx.vertical = not by; m.custom_minimum_size = Vector2(q[2], q[2]); m.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN if by else Control.SIZE_SHRINK_CENTER
+		(q[3] as Control).visible = not by; (q[4] as Control).visible = by; m.queue_redraw()
 	# (the legend open now beside a map of another size: its lines in one column or two again, 1.90.0)
 	if cur == "map" and mp_leg_v.get_child_count() > 0: _legend(mp_leg_h, mp_leg_v, bool(mp_leg_v.get_meta("live", true)))
 	elif cur == "brief" and br_leg_v.get_child_count() > 0: _legend(br_leg_h, br_leg_v, false)
 	br_title.add_theme_font_size_override("font_size", 36 if size.x >= 1000.0 or (not short and size.x >= 560.0) else 26)
-	var want: Node = br_side if short else br_body
+	var want: Node = br_side if aside else br_body
 	if br_title.get_parent() != want: br_title.reparent(want); want.move_child(br_title, 0)
 	if br_modes.get_parent() != want: br_modes.reparent(want)   # (stage 5's shelf: under the title, over the map)
 	want.move_child(br_modes, br_title.get_index() + 1)
+	if br_guns.get_parent() != want: br_guns.reparent(want)
+	want.move_child(br_guns, br_modes.get_index() + 1)
 	var ps := _pack_size()   # (its packages keep to the room there is)
 	for c in br_modes.get_children():
 		if c.has_meta("mode"): (c as Control).custom_minimum_size = ps
@@ -3490,7 +3500,8 @@ func show_result(kind: String) -> void:
 	# small line under the numbers says nothing of money there, neither "번 돈을 챙겼습니다" nor the bag (ov.no_bag): on a stage
 	# it is gone altogether (a new gun from a boss's chest alone still said), on a team mode too, but for 6-A's best rank
 	var paid_none: bool = game.replay; ov.no_bag = paid_none
-	ov.best_head = "" if paid_none else ((("모든 스테이지를 깼습니다 · " if all_done else ("탑을 떠나 번 돈을 챙겼습니다 · " if Store.realm(game.stage) != "" else ("기지를 지켜 번 돈을 챙겼습니다 · " if game.stage == Store.ST_FINAL else "헬기로 탈출해 번 돈을 챙겼습니다 · "))) if clear_ else (("기지를 지키지 못해" if game.stage == Store.ST_FINAL else "탈출하지 못해") + " 이번에 번 %s을 잃었습니다 · " % Store.won(st.earned) if st.earned > 0 else "")))
+	var lost := maxi(0, int(st.earned) - int(st.get("spent", 0)))   # (최종장1: what of it went into Vulcans and men in the raid is not lost with it, (다음 버전))
+	ov.best_head = "" if paid_none else ((("모든 스테이지를 깼습니다 · " if all_done else ("탑을 떠나 번 돈을 챙겼습니다 · " if Store.realm(game.stage) != "" else ("기지를 지켜 번 돈을 챙겼습니다 · " if game.stage == Store.ST_FINAL else "헬기로 탈출해 번 돈을 챙겼습니다 · "))) if clear_ else (("기지를 지키지 못해" if game.stage == Store.ST_FINAL else "탈출하지 못해") + " 이번에 번 %s을 잃었습니다 · " % Store.won(lost) if lost > 0 else "")))
 	if md != null: ov.best_head = ("" if paid_none else "이겨서 번 돈을 챙겼습니다 · ") if clear_ else (("져서 이번에 번 %s을 잃었습니다" % Store.won(st.earned) if st.earned > 0 else "다시 도전해 보세요") + " · ")   # (its best time was said here till 1.93.0: at the top of its records now)
 	if md is ModeRaid and clear_: ov.best_head = str(ov.best_head) + "최고 등급 " + ModeRaid.best_rank((md as ModeRaid).diff) + " · "
 	(ov.loot as Label).visible = md is ModeRaid and clear_ and not game.spoils.is_empty()

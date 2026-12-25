@@ -34,7 +34,7 @@ var told := 0   # the checks told in this run (ok or FAIL)
 var final_mode := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "closing", "tame", "pc", "singung", "airbase", "afilm", "ascreens"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "closing", "tame", "pc", "singung", "airbase", "afilm", "ascreens", "battery"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -248,6 +248,7 @@ func _only(names: String) -> void:
 			"airbase": await _airbase()   # (최종장1: its card, its place, the seat at the Vulcan, the raiders, the two ends)
 			"afilm": await _afilm()   # (its opening film)
 			"ascreens": await _ascreens()   # (its screens, sounds and music, and the pack its own files come in on the web)
+			"battery": await _battery()   # (its ridge: the belt's minute, the Vulcans to buy and the men to hire, on your feet between them)
 	if told == 0 and not final_mode: print("nothing told: the checks of these blocks are all the final test's now (noshop's since 1.93.0): res://tests/final/final.tscn -- --only=" + names)
 	_finish()
 
@@ -5718,6 +5719,7 @@ func _ready() -> void:
 	await _pc105()   # (1.105.0: the computer's own game, light at 낮음: its ladder, its shadow, its two ways of being drawn, its settings)
 	await _airbase()   # ((다음 버전): 최종장1, the air base: its card, its place, the seat at the Vulcan, the raiders, the two ends)
 	await _afilm(); await _ascreens()   # (its opening film; its screens, sounds and music, and the pack its own files come in on the web)
+	await _battery()   # (its ridge: the belt's minute, the Vulcans to buy and the men to hire, on your feet between them)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -23055,6 +23057,7 @@ func _pc_screen() -> void:
 ## The whole game (main.tscn) with the stage begun, stepped by the checks alone. "--only=airbase" is its card, its place, the seat, the
 ## raiders and the two ends; "afilm" its opening film, "ascreens" its screens, sounds, music and the pack its own files come in on the web
 const AB := "최종장1 ((다음 버전)): "
+const BT := "최종장1의 발칸 진지 ((다음 버전)): "
 const GUN_COVER := preload("res://tests/gun_cover.gd")
 func _ab_main(mode := "easy", line := "start 23") -> Node:
 	if Store.mode() != mode: Store.set_mode(mode)
@@ -23182,7 +23185,7 @@ func _ab_seat() -> void:
 	_ab_alone(m); _ab_run(m, 0.2); var home := pl.pos; var eye := cam.global_position; pl.in_f = 1.0; pl.in_s = 1.0; pl.in_run = true
 	for i in 4: pl.jump_buf = 0.2; _ab_run(m, 0.4)
 	pl.in_f = 0.0; pl.in_s = 0.0; pl.in_run = false; var stays := pl.pos.distance_to(home); var above := eye.y - AirbaseArt.lay(0.0, 0.0)
-	check(AB + "you sit at the Vulcan on its hill, your eye behind it and over it, and nothing you press takes you out of the seat; your own guns stay away",
+	check(AB + "you sit at the Vulcan on its hill, your eye behind it and over it, and none of the keys you walk and jump with takes you out of the seat; your own guns stay away",
 		stays < 0.001 and above > 1.7 and above < 4.5 and Vector2(eye.x, eye.z).length() < 1.3 and eye.z > 0.5 and g.none and not pl.jet_on, [stays, eye, above])
 	# the gun after your eye: as fast as its motors
 	pl.yaw = 0.0; pl.pitch = 0.0; _ab_run(m, 1.0); pl.yaw = 3.0; pl.pitch = 1.2; var top := [0.0, 0.0, 0.0]; var y0 := s.yaw; var p0 := s.pitch
@@ -23200,14 +23203,14 @@ func _ab_seat() -> void:
 		elif hot[0] > 0.0 and hot[1] < 0.0 and not s.hot: hot[1] = t[0] - hot[0]; hot.push_back(g.shots - n0 - int(hot[3]))
 		return hot[1] > 0.0)
 	g.trigger = false; _ab_run(m, 1.0); s.heat = 0.0; s.hot = false; s.belt = Flak.BELT; t[0] = 0.0; var dry := [-1.0, -1.0]
-	_ab_run(m, 20.0, func() -> bool:
+	_ab_run(m, 100.0, func() -> bool:
 		t[0] += 1.0 / 30.0; g.trigger = true; s.heat = 0.0
 		if dry[0] < 0.0 and s.belt == 0: dry[0] = t[0]
 		elif dry[0] > 0.0 and dry[1] < 0.0 and s.belt == Flak.BELT: dry[1] = t[0] - dry[0]
 		return dry[1] > 0.0)
 	g.trigger = false; _ab_run(m, 1.0)
-	check(AB + "six seconds of fire without a pause and the barrels are too hot: it stops of itself till they have cooled, some three seconds; a belt of 600 lasts twelve seconds, and there is always another, hung by itself in 4.6 s",
-		absf(hot[0] - 6.1) < 0.4 and hot[1] > 2.4 and hot[1] < 3.6 and hot.size() == 5 and int(hot[4]) == 0 and absf(int(hot[2]) - 300) < 14 and absf(dry[0] - 12.1) < 0.5 and absf(dry[1] - Flak.RELOAD) < 0.15, [hot, dry])
+	check(AB + "six seconds of fire without a pause and the barrels are too hot: it stops of itself till they have cooled, some three seconds; a belt of 900 lasts thirty-six seconds, and the next, which goes in by itself, takes a minute (the owner's)",
+		absf(hot[0] - 6.1) < 0.4 and hot[1] > 2.4 and hot[1] < 3.6 and hot.size() == 5 and int(hot[4]) == 0 and absf(int(hot[2]) - (Flak.BELT - 146)) < 14 and absf(dry[0] - 36.1) < 0.5 and absf(dry[1] - 60.0) < 0.15, [hot, dry])
 	# with the crosshair held on the mark
 	var aim := {}; var worst := 1.0
 	for k: String in ["dart", "cross", "msl"]:
@@ -23383,6 +23386,141 @@ func _ab_film() -> void:
 	check(AB + "skipped in the middle of the bombing by any press, it leaves the base as the fight wants it: all that burns burning, you in the seat; with 번쩍임 줄이기 its flash is less than half as bright", mid[0] == "cutscene" and mid[1] and mid[2] < 4 and held[0] == "playing" and held[1] == burnt and held[2] and held[3] < 0.1 and soft > 0.1 and soft < white * 0.5, [mid, held, burnt, soft, white])
 	await get_tree().process_frame
 
+# ---------------- the ridge: the belt's minute, guns to buy, men to hire, on your feet between them ----------------
+func _battery() -> void:
+	reset_test_state(); Store.settings.dev = false; Store.settings.god = false; _bt_rules(); await _bt_minute(); await _bt_men(); await _bt_feet(); await _bt_screens(); Store.set_mode("easy"); reset_test_state()
+
+## a player of 이지모드 with so much of it bought and so much in the bag, as a game that starts finds it
+func _bt_save(guns_: Array, men_: int, money := 0, rifle := false) -> void:
+	Store.money_lock = null; Store.save = Store.save0(); Store.set_mode("easy"); Store.save.flak = {"guns": guns_, "men": men_}; Store.save.money = money; if rifle: Store.save.owned.push_back("rifle"); Store.save.loadout[1] = "rifle"
+	Store.fix_save(); Store.persist()
+
+## what is bought: its prices, what cannot be had, what is kept
+func _bt_rules() -> void:
+	_bt_save([], 0, 1250000); var S: Dictionary = Store.save; var none_ := [S.flak.duplicate(true), Battery.why_not("man") != "", Battery.buy("man") == "", int(S.money)]
+	var one := [Battery.buy("gun") != "", int(S.money), S.flak.guns.duplicate(), Battery.idle()]; var two := [Battery.buy("man") != "", int(S.money), Battery.men(), Battery.idle(), Battery.why_not("man") != "", Battery.buy("man") == "", int(S.money)]
+	var three := [Battery.buy("gun", 4) != "", Battery.buy("gun", 4) == "", Battery.buy("gun") != "", S.flak.guns.duplicate(), int(S.money)]; S.money = 299999; var poor := [Battery.why_not("gun"), Battery.buy("gun") == "", int(S.money)]; S.money = 5000000; Battery.buy("gun"); var full := [S.flak.guns.size(), Battery.why_not("gun") != "", Battery.buy("gun") == "", int(S.money)]
+	check(BT + "a Vulcan beside yours costs 300,000 won and a soldier 100,000 (the owner's words: 한대에 30만원이고 … 1명당10만원임); a gun nobody was hired for stands idle, and there are never more men than guns bought; four at most, on the places that are free; what cannot be had takes nothing and says why, the money that is short to the won",
+		none_ == [{"guns": [], "men": 0}, true, true, 1250000] and one == [true, 950000, [1], 1] and two == [true, 850000, 1, 0, true, true, 850000] and three == [true, true, true, [1, 4, 2], 250000] and str(poor[0]).contains("1원") and poor[1] and poor[2] == 299999 and full == [4, true, true, 4700000], [none_, one, two, three, poor, full])
+	# kept: each mode's own, through a save written and read; whatever else a save holds put right
+	Store.set_mode("hard"); var other: Dictionary = Store.save.flak.duplicate(true); Store.set_mode("easy"); var back: Dictionary = Store.save.flak.duplicate(true); var read: Dictionary = Battery.fix(JSON.parse_string(JSON.stringify(back))); var odd := [null, 7, [], {}, {"guns": "x", "men": 3}, {"guns": [1, 1, 9, -2, 0, "2", 3.0], "men": 7}, {"guns": [2], "men": -4}].map(func(v) -> Dictionary: return Battery.fix(v))
+	Store.settings.dev = true; Store.save.money = 0; Store.save.flak = Battery.blank(); var dev := [Battery.buy("gun") != "", Battery.buy("man") != "", int(Store.save.money)]; Store.settings.dev = false
+	var run := []; for lock: int in [0, 200000, 350000]: Store.save.flak = Battery.blank(); Store.save.money = 350000; Store.money_lock = lock; Battery.buy("gun"); run.push_back([int(Store.save.money), int(Store.money_lock), Battery.of_run])
+	Store.money_lock = null; Store.save = Store.save0()
+	check(BT + "what is bought stays bought, each mode's own; a save's nonsense is put right; free in developer mode; and bought in the middle of a raid, what the raid has brought in so far goes first, so that no more of it is lost with the base than is still there",
+		other == {"guns": [], "men": 0} and back == {"guns": [1, 4, 2, 3], "men": 1} and read == back and odd == [Battery.blank(), Battery.blank(), Battery.blank(), Battery.blank(), Battery.blank(), {"guns": [1, 3], "men": 2}, {"guns": [2], "men": 0}] and dev == [true, true, 0] and run == [[50000, 0, 300000], [50000, 50000, 150000], [50000, 50000, 0]], [other, back, read, odd, dev, run])
+
+## the belt's minute, and what you can do in it
+func _bt_minute() -> void:
+	_bt_save([1, 2], 0); var m := _ab_main("easy"); m.look_mode = "drag"; m.guns.look_mode = "drag"; var r := _ab_alone(m); var s: Flak = r.seat; var p: Player = m.player; var ab: Airbase = m.world.airbase
+	var stand := ab.posts.map(func(q: Mount) -> Array: return [q.owned, q.rig.root.visible, q.cover != null and q.cover.k < 0.5]); s.belt = 0; s.reload_t = 0.0; m.tick(1.0 / 30.0); var t := 1.0 / 30.0; var went := s.reload_t > 59.0; var off_t := 0.0; m.seat_key(KEY_G); var down := [s.on, p.seat == null, m.guns.none, p.pos.distance_to(ab.posts[0].at) < 2.6]; var from := p.pos; var sat := -1.0; var way := Airbase.path(p.pos, ab.posts[2].at + Vector3(0, 0, Flak.BACK)); var ready := -1.0; var led := 0.0
+	while t < 64.0:
+		if not s.on:
+			while not way.is_empty() and Vector2(way[0].x - p.pos.x, way[0].z - p.pos.z).length() < 0.5: way.pop_front()
+			if way.is_empty(): m.joy = Vector2.ZERO; m.press_key(KEY_G); sat = t; off_t = s.belt
+			else: var h: Vector3 = way[0] - p.pos; p.yaw = atan2(-h.x, -h.z); m.joy = Vector2(0, -1)
+			led = maxf(led, absf(p.pos.x - from.x))
+		else: p.yaw = 0.0; p.pitch = 0.3; m.guns.trigger = t < sat + 8.0
+		m.tick(1.0 / 30.0); t += 1.0 / 30.0; if ready < 0.0 and ab.posts[0].belt == Flak.BELT and ab.posts[0].reload_t <= 0.0: ready = t
+	m.guns.trigger = false; var fired: int = Flak.BELT - ab.posts[2].belt
+	check(BT + "the next belt takes a minute (the owner's words: 실제로는 1분정도 걸림); meanwhile you get down, go along the ridge on your own feet, your own gun in hand, and sit at the loaded Vulcan beside it that you have bought (그때 내려서 옆에 장전된 발칸 타도 되고): seconds later it fires as yours did, and your own is loaded behind you when its minute is over",
+		stand == [[true, true, false], [true, true, false], [true, true, false], [false, false, true], [false, false, true]] and went and down == [false, true, false, true] and sat > 1.0 and sat < 5.0 and off_t == Flak.BELT and led > 8.0 and s.gun == ab.posts[2] and s.on and m.guns.none and fired > 120 and absf(ready - 60.0) < 0.2, [stand, went, down, sat, off_t, led, fired, ready])
+	# the waves' clock in it; the pause between two of them; a coin
+	r = _ab_alone(m); s.sit(ab.posts[0], false); var pace_ := []; var q1: Mount = ab.posts[1]; var q2: Mount = ab.posts[2]; pace_.push_back(r.tempo())
+	for q: Mount in [ab.posts[0], q1, q2]: q.belt = 0; q.reload_t = 30.0; pace_.push_back(r.tempo())
+	q1.reload_t = 0.0; q1.belt = 900; q1.man = Gunner.new(s, 0); pace_.push_back(r.tempo()); q1.man = null; pace_.push_back(r.tempo()); r.revived(false); var coin := ab.posts.slice(0, 3).all(func(q: Mount) -> bool: return q.belt == Flak.BELT and q.reload_t <= 0.0)
+	var lull := []; for b: int in [900, 500]: r.wave = 1; r.rest = 4.0; q1.belt = b; lull.push_back(snappedf(r.lull(), 0.1))
+	check(BT + "while no gun of yours is loaded the waves come on at two fifths of their pace, and at half while only hired men's are, so that a belt run dry is a hard minute and not the end; the pause between two waves is counted down, twice as fast once every belt is as good as whole; and a coin fills every belt you have",
+		pace_ == [1.0, 1.0, 1.0, AirRaid.SLACK[0], AirRaid.SLACK[1], 1.0] and coin and lull == [5.0, 10.0], [pace_, coin, lull]); _ab_done(m); await get_tree().process_frame
+
+## the hired men
+func _bt_men() -> void:
+	seed(2320); _bt_save([1, 2], 1); var m := _ab_main("easy"); m.look_mode = "drag"; var r: AirRaid = m.world.airbase.raid; var s: Flak = r.seat; var ab: Airbase = m.world.airbase; var had := int(Store.save.money); var kept: int = m.guns.shots; var least := [900, 900, 900]
+	_ab_run(m, 45.0, func() -> bool:
+		for i in 3: least[i] = mini(least[i], ab.posts[i].belt)
+		m.player.hp = m.player.max_hp; return false)
+	var man: Gunner = s.men[0]
+	check(BT + "a hired man fires the gun he was hired for by himself, a fair shot and no more, and what he brings down is paid as yours is; the gun without a man stands idle, not one round gone from it (the owner's words: 군인 고용안하면 노는 발칸이 생김)",
+		s.men.size() == 1 and man.gun == ab.posts[1] and least[1] < 700 and least[2] == 900 and least[0] == 900 and m.guns.shots == kept and r.by_men >= 3 and man.hits > 5 and man.hits < man.shots * 0.5 and int(Store.save.money) - had == int(m.game.stats.earned) and int(m.game.stats.earned) > 0, [s.men.size(), least, r.by_men, man.hits, man.shots, int(Store.save.money) - had, m.game.stats.earned])
+	# his gun taken: he runs to the one you left
+	r = _ab_alone(m); man = s.men[0]; s.off(); m.player.pos = ab.posts[1].at + Vector3(0, 0, Flak.BACK); var says := s.act(); s.press(); var moved := [s.gun == ab.posts[1], ab.posts[1].man == null, man.gun == ab.posts[0], man.state]; var n := 0; var off_way := 0.0
+	while man.state != "sit" and n < 600: n += 1; m.tick(1.0 / 60.0); off_way = maxf(off_way, absf(man.at.y - Airbase.floor_at(man.at.x, man.at.z).y) if man.state == "run" else 0.0)
+	r.send("dart", 0.0).at = Vector3(0, 90, -420); var b0: int = ab.posts[0].belt; _ab_run(m, 4.0, func() -> bool: m.player.yaw = PI; return false)
+	check(BT + "take the gun a man is at and he makes way: he runs over to the one you left, his feet on the ground, sits down at it and fires it", says.contains("2번") and moved == [true, true, true, "off"] and n > 60 and n < 420 and off_way < 0.35 and ab.posts[0].man == man and ab.posts[0].belt < b0, [says, moved, n, off_way, b0, ab.posts[0].belt]); _ab_done(m); await get_tree().process_frame
+
+## on your feet: bought and hired up there, your own gun, out of the way of what dives
+func _bt_feet() -> void:
+	seed(2321); _bt_save([], 0, 150000, true); var m := _ab_main("easy"); m.look_mode = "drag"; m.guns.look_mode = "drag"; var r := _ab_alone(m); var s: Flak = r.seat; var p: Player = m.player; var ab: Airbase = m.world.airbase; var g: Game = m.game
+	s.off(); p.pos = ab.posts[2].at + Vector3(0, 0, Flak.BACK); p.vel = Vector3.ZERO; var hint: String = m.key_hint(); m.press_key(KEY_G); var poor := [ab.posts[2].owned, int(Store.save.money), s.asked("gun2")]
+	Store.save.money = 450000; g.stats.earned = 300000; m.press_key(KEY_G); var asks := [ab.posts[2].owned, s.asked("gun2"), m.key_hint()]; m.press_key(KEY_G); var got := [ab.posts[2].owned, int(Store.save.money), Store.save.flak.guns.duplicate(), ab.posts[2].cover.moving, ab.posts[2].rig.root.visible, int(g.stats.get("spent", 0))]
+	m.tick(0.02); m.press_key(KEY_T); var ask2 := s.asked("man"); m.press_key(KEY_T); var hired := [s.men.size(), int(Store.save.money), Battery.men(), int(g.stats.get("spent", 0))]; m.press_key(KEY_T); hired.push_back(s.men.size()); _ab_run(m, 9.0); var sits: String = s.men[0].state if s.men.size() == 1 else ""; var gone := not ab.posts[2].cover.moving
+	Store.save.money = 60000; Store.money_lock = 50000; g.over("breach"); g.give_up(); for i in 60: g.update(1.0 / 30.0)
+	var end: Array = [int(Store.save.money), Store.save.flak.duplicate(true)]
+	check(BT + "in the middle of the raid, on your feet by a gun under its tarpaulin: what it costs is said, the second press buys it and pulls the tarpaulin off, two more hire a man, who runs up and sits down at it; short of money nothing happens but a word on it; and with the base fallen both are still yours",
+		hint.contains("300,000원") and poor == [false, 150000, false] and asks[0] == false and asks[1] and str(asks[2]).contains("한 번 더") and got == [true, 150000, [2], true, true, 300000] and ask2 and hired == [1, 50000, 1, 300000, 1] and sits == "sit" and gone and end == [50000, {"guns": [2], "men": 1}], [hint, poor, asks, got, ask2, hired, sits, gone, end]); _ab_done(m); await get_tree().process_frame
+	# your own gun up there; out of the way of what dives at you
+	_bt_save([], 0, 0, true); m = _ab_main("easy"); m.look_mode = "drag"; m.guns.look_mode = "drag"; r = _ab_alone(m); s = r.seat; p = m.player; ab = m.world.airbase; s.off(); m.guns.switch_to("rifle"); _ab_run(m, 1.2); var f := r.send("dart", 0.0); f.goal = null; f.goal_at = Vector3(0, 0, -5000); var e := p.pos + Vector3(0, Player.EYE, 0); f.at = e + Vector3(8, 40, -110); var d := (f.at - e).normalized(); p.yaw = atan2(-d.x, -d.z); p.pitch = asin(d.y); var left := int(m.guns.st().mag); var n := 0
+	while f.live and n < 180: n += 1; f.at = e + Vector3(8, 40, -110); f.vel = Vector3.ZERO; p.yaw = atan2(-d.x, -d.z); p.pitch = asin(d.y) - p.recoil_pitch; m.guns.trigger = true; m.tick(1.0 / 60.0)
+	m.guns.trigger = false; var used := left - int(m.guns.st().mag); var hurt := []
+	for run_: bool in [false, true]:
+		r = _ab_alone(m); s.off(); p.pos = ab.posts[0].at + Vector3(0, 0, Flak.BACK); p.yaw = -PI / 2.0; p.pitch = 0.0; var x := r.send("dart", 0.0); x.at_you = true; x.goal_at = s.you(); x.at = s.you() + Vector3(-60, 110, -280); x.go("dive"); x.vel = (x.goal_at - x.at).normalized() * 60.0; var h0: float = p.hp; var trip: Array = Airbase.path(p.pos, ab.posts[4].at + Vector3(0, 0, Flak.BACK)); m.pad_sprint = run_
+		_ab_run(m, 5.0, func() -> bool:
+			while not trip.is_empty() and Vector2(trip[0].x - p.pos.x, trip[0].z - p.pos.z).length() < 0.5: trip.pop_front()
+			if run_ and not trip.is_empty(): var h: Vector3 = trip[0] - p.pos; p.yaw = atan2(-h.x, -h.z)
+			m.joy = Vector2(0, -1) if run_ and not trip.is_empty() else Vector2.ZERO; return x.gone)
+		hurt.push_back([x.gone, snappedf(h0 - p.hp, 1.0), snappedf(x.at.distance_to(s.you()), 0.1), snappedf(p.pos.x, 0.1)]); m.joy = Vector2.ZERO; m.pad_sprint = false
+	check(BT + "on your feet your own gun reaches what flies near by: a rifle has a 자폭 드론 down 118 m off in fewer than ten rounds; and what dives at you hits you only if you stand where you are: run, and it goes into the ground beside you",
+		not f.live and used > 1 and used < 10 and hurt[0][0] and hurt[0][1] > 60.0 and hurt[1][0] and hurt[1][1] < hurt[0][1] * 0.3, [f.live, used, n, hurt]); _ab_done(m); await get_tree().process_frame
+
+## what the screen says of it: the guns side by side under the base's box, in the seat and on your feet, at every size; the card in 출동 준비
+func _bt_screens() -> void:
+	seed(2322); _bt_save([1, 2, 3, 4], 2, 0, true); var m := _ab_main("easy"); var r := _ab_alone(m); var s: Flak = r.seat; var H: Hud = m.hudd; var ab: Airbase = m.world.airbase; var bad := []; var small := []; var M = load("res://scripts/main.gd")
+	const Z := [0.0, 0.0, 0.0, 0.0]; var sizes := [[Vector2(1280, 720), Z, false], [Vector2(1920, 1080), Z, false], [Vector2(915, 412), Z, true], [Vector2(780, 360), Z, true], [Vector2(740, 320), Z, true], [Vector2(915, 572), Z, true], [Vector2(915, 412), [32.0, 24.0, 0.0, 0.0], true], [Vector2(915, 412), [0.0, 0.0, 32.0, 12.0], true]]
+	r.send("dart", 0.0).at = Vector3(30, 60, -300); ab.posts[1].belt = 900; ab.posts[3].belt = 88; ab.posts[4].reload_t = 41.2; ab.posts[4].belt = 0; var kept: Array = m.safe_in.duplicate(); var look: String = m.look_mode; var big: Vector2 = m.hud.size
+	for z: Array in sizes:
+		for foot: bool in [false, true]:
+			var v: Vector2 = z[0]; var ins: Array = z[1]; var touch: bool = z[2]; m.hud.size = v; m.safe_in = ins.duplicate(); m.look_mode = "touch" if touch else "drag"
+			if foot: s.off(); m.player.pos = ab.posts[4].at + Vector3(0, 0, Flak.BACK); Store.save.flak.men = 2
+			else: s.sit(ab.posts[0], false)
+			var ra := FinalHud.radar_now(v, ins, touch, not foot); var box := FinalHud.box_rect(v, ins, touch); var parts := {"box": box, "radar": Rect2(ra.x - ra.z, ra.y - ra.z, ra.z * 2.0, ra.z * 2.0)}; var chips := FinalHud.chip_rects(box, 5)
+			for i in 5: parts["chip%d" % i] = chips[i]
+			if touch:
+				var T: Dictionary = m._touch_rects(); parts["vitals"] = Hud.vitals_rect(ins); parts["pause"] = (T.pause as Rect2).grow(4.0); if foot: parts["pad"] = T.pad
+				var B: Dictionary = m._touch_buttons_all(); for k: String in B: var c: Vector2 = B[k][0]; var q: float = B[k][1]; parts["b_" + k] = Rect2(c - Vector2(q, q), Vector2(q, q) * 2.0); if q * 2.0 < 44.0: small.push_back([v, k, q])
+				var P: Dictionary = m._touch_pills(); for k: String in P: parts["p_" + k] = P[k][0]; if (P[k][0] as Rect2).size.y < 44.0: small.push_back([v, k, P[k][0]])
+				if foot and not (P.has("car") and P.has("hire") and str(P.car[1]).contains("5번") and str(P.hire[1]).contains("100,000원")): bad.push_back([v, "the pills", P])
+			var room := Rect2(Vector2(ins[0], ins[1]), v - Vector2(float(ins[0]) + float(ins[2]), float(ins[1]) + float(ins[3])))
+			for k: String in parts:
+				if not room.grow(0.5).encloses(parts[k]): bad.push_back([v, ins, foot, k, "outside", parts[k]])
+				if Rect2(v * 0.5 - Vector2(60, 50), Vector2(120, 100)).intersects(parts[k]): bad.push_back([v, ins, foot, k, "over the crosshair"])
+				for o: String in parts:
+					if o <= k or not (parts[k] as Rect2).grow(-0.5).intersects((parts[o] as Rect2).grow(-0.5)): continue
+					if k.begins_with("b_") and o.begins_with("b_") and (parts[k] as Rect2).get_center().distance_to((parts[o] as Rect2).get_center()) >= ((parts[k] as Rect2).size.x + (parts[o] as Rect2).size.x) * 0.5: continue
+					bad.push_back([v, ins, foot, k, o])
+			var rec := DrawRec.new(); rec.size = v; H.final.draw(H, rec, v, v * 0.5, touch, 1.0); for q: Array in rec.texts: if int(q[2]) < (11 if touch else 10): small.push_back([v, q[0], q[2]])
+			var tells := func(w: String) -> bool: return rec.texts.any(func(q: Array) -> bool: return str(q[0]) == w)
+			for w: String in ["1", "2", "3", "4", "5", "88", "42초", "900"]: if not tells.call(w): bad.push_back([v, foot, "not told", w])
+			if touch and rec.texts.any(func(q: Array) -> bool: return str(q[0]).begins_with("F ") or str(q[0]).begins_with("E ")): bad.push_back([v, "a key's name on a phone", rec.texts.map(func(q: Array) -> String: return str(q[0]))])
+	m.hud.size = big; m.safe_in = kept; m.look_mode = look
+	check(BT + "the guns you have stand side by side under the base's box as they do on the ridge, each with its number, its rounds or the seconds till its next belt, and a little man if one was hired for it; there is room for five of them on every screen, in the seat and on your feet, beside everything else; on a phone what to buy, to hire and to sit at is a pill of 44 or more to press, and no key's name is there",
+		bad.is_empty() and small.is_empty(), [bad.slice(0, 8), small.slice(0, 8), bad.size(), small.size()]); _ab_done(m); await get_tree().process_frame
+	# the briefing's card
+	_bt_save([], 0, 1234000); m = _ab_main("easy", "brief 23"); var u: Ui = m.ui; var odd := []; var said := []; var B2: BatteryCard = u.br_guns; var at0 := u.size; var zoom0: float = u.zoom
+	for z: Array in [[Vector2(1280, 720), Z, false, 1.0], [Vector2(1920, 1080), Z, false, 1.0], [Vector2(915, 412), Z, true, 1.0], [Vector2(780, 360), Z, true, 1.0], [Vector2(740, 320), Z, true, 1.0], [Vector2(915, 572), Z, true, 1.4]]:
+		Store.save.flak = Battery.blank(); Store.save.money = 1234000; u.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT); u.size = z[0]; u.safe = z[1]; u.is_touch = z[2]; u.zoom = z[3]; u.layout(); u.open_brief(23)
+		for step: int in 4:      # (nothing yet; a gun; a man for it; the bag empty)
+			if step == 1: B2.gun_b.pressed.emit()
+			elif step == 2: B2.man_b.pressed.emit()
+			elif step == 3: Store.save.money = 1000; B2.gun_b.pressed.emit()
+			await get_tree().process_frame; await get_tree().process_frame; var a := _cs_look(u, z[0], z[1], "brief"); if not a.is_empty(): odd.push_back([z[0], step, a.slice(0, 3)])
+			for b: Button in [B2.gun_b, B2.man_b]:
+				if b.size.y < 44.0 or u._tw(b.get_theme_font("font"), b.text, b.get_theme_font_size("font_size")) > b.size.x - 8.0: odd.push_back([z[0], step, b.text, b.size])
+				if step == 0 and z[0].y > 340.0 and z[0].x > z[0].y * 1.6 and not Rect2(Vector2.ZERO, z[0]).encloses(b.get_global_rect()): odd.push_back([z[0], "under the fold", b.text, b.get_global_rect()])
+			if z[0] == Vector2(1280, 720): said.push_back([B2.note.text, Battery.guns().size(), Battery.men(), B2.bag.text, m.world.airbase.posts[1].owned, m.world.airbase.raid.seat.men.size()])
+	check(BT + "출동 준비 has them on a card of its own, the five places as they stand on the ridge: one press buys a Vulcan or hires a man, and the ridge behind it has them at once; a line says what fits what you have, and in red what is short; on every screen both buttons are whole, 44 or more high, their words in them",
+		odd.is_empty() and said.size() == 4 and str(said[0][0]).contains("1분") and said[0].slice(1) == [0, 0, "가방 1,234,000원", false, 0] and said[1].slice(1) == [1, 0, "가방 934,000원", true, 0] and str(said[1][0]).contains("혼자 서 있습니다") and said[2].slice(1) == [1, 1, "가방 834,000원", true, 1] and str(said[3][0]).contains("299,000원 더 필요") and said[3].slice(1, 3) == [1, 1], [odd.slice(0, 6), said])
+	u.size = at0; u.zoom = zoom0; _ab_done(m); await get_tree().process_frame
+
 # ---------------- what it shows, sounds and is fetched with ----------------
 func _ascreens() -> void:
 	reset_test_state(); Store.settings.dev = false; Store.settings.god = false; await _ab_screens(); await _ab_sounds(); await _ab_pack(); Store.set_mode("easy"); reset_test_state()
@@ -23418,21 +23556,22 @@ func _ab_screens() -> void:
 			if touch and (str(q[0]).begins_with("F ") or str(q[0]).contains(" 키")): bad.push_back([s, "a key's name on a phone", q[0]])
 		var tells := func(w: String) -> bool: return rec.texts.any(func(q: Array) -> bool: return str(q[0]).contains(w))
 		for w: String in ["격추 0 / 100", "기지", "과열", "샛별-9", "샛별-4", "AN-2"]: if not tells.call(w): bad.push_back([s, touch, "not told", w])
-		if not touch: for w: String in ["체력", "발칸포", "F  신궁", "탄띠"]: if not tells.call(w): bad.push_back([s, "not told", w])
+		if not touch: for w: String in ["체력", "1번 발칸", "F  신궁", "/ 900"]: if not tells.call(w): bad.push_back([s, "not told", w])
 	m.safe_in = kept; m.look_mode = look
-	check(AB + "what the seat's screen holds has room on every screen: the base's box, the radar, your health, the pause and the four round buttons apart from one another, from the crosshair and from a camera hole, on a computer and on phones from 915 by 412 down to 740 by 320; the buttons 44 or more across, no letter under 11 on a phone, and no key's name there",
+	check(AB + "what the seat's screen holds has room on every screen: the base's box, the radar, your health, the pause and the five round buttons apart from one another, from the crosshair and from a camera hole, on a computer and on phones from 915 by 412 down to 740 by 320; the buttons 44 or more across, no letter under 11 on a phone, and no key's name there",
 		bad.is_empty() and small.is_empty(), [bad.slice(0, 8), small.slice(0, 8), bad.size(), small.size()])
 	var tell := FinalHud.pops_at([["+18,000원", 0.6], ["+1,800원", 0.1], ["+2,200원", 0.0], ["+800원", 0.0]])
 	check(AB + "the money of what falls within the same second is told one line under the other, the latest on top (two drones at once were two numbers on one spot, neither to be read)",
 		tell.map(func(q: Array) -> String: return q[0]) == ["+800원", "+2,200원", "+1,800원", "+18,000원"] and range(1, 4).all(func(i: int) -> bool: return tell[i][1] - tell[i - 1][1] >= 15.0) and tell[0][1] == 0.0 and tell[3][2] < 0.6, tell)
 	# the keys; what a phone's four buttons do
-	r = _ab_alone(m); var s: Flak = m.player.seat; s.belt = 300; var keys := [m.seat_key(KEY_R), s.reload_t > 0.0, m.seat_key(KEY_F), m.seat_key(KEY_SPACE), m.seat_key(KEY_1), m.seat_key(KEY_ESCAPE), m.guns.none]
+	r = _ab_alone(m); var s: Flak = m.player.seat; s.belt = 300; var once := [m.seat_key(KEY_R), s.reload_t > 0.0]; var keys := [m.seat_key(KEY_R), s.reload_t > 0.0, m.seat_key(KEY_F), m.seat_key(KEY_SPACE), m.seat_key(KEY_1), m.seat_key(KEY_ESCAPE), m.guns.none]
 	s.reload_t = 0.0; r.send("an2", 0.0).at = AirbaseArt.A(-400.0, -190.0, 78.0); m.guns.melee_start(); m.guns.cycle(1); var idle: bool = m.guns.none and not m.guns.melee_on; var did := {}
-	for k: String in ["crew", "fire", "ads", "reload"]:      # (each touched where it is drawn on a phone)
-		var t := InputEventScreenTouch.new(); t.index = 3; t.pressed = true; m.hud.size = Vector2(915, 412); t.position = FinalHud.buttons(m.hud.size, m.safe_in)[k][0]; s.belt = 300; s.reload_t = 0.0; m._unhandled_input(t); did[k] = {"crew": r.crew_on != null, "fire": m.guns.trigger, "ads": m.guns.ads_held, "reload": s.reload_t > 0.0}[k]
+	for k: String in ["crew", "fire", "ads", "belt", "reload"]:      # (each touched where it is drawn on a phone; the belt's twice: "belt" is its first press)
+		var t := InputEventScreenTouch.new(); t.index = 3; t.pressed = true; m.hud.size = Vector2(915, 412); t.position = FinalHud.buttons(m.hud.size, m.safe_in)["reload" if k == "belt" else k][0]; s.belt = 300; s.reload_t = 0.0; m._unhandled_input(t); did[k] = {"crew": r.crew_on != null, "fire": m.guns.trigger, "ads": m.guns.ads_held, "belt": s.reload_t <= 0.0 and s.asked("belt"), "reload": s.reload_t > 0.0}[k]
 		t = t.duplicate(); t.pressed = false; m._unhandled_input(t); m.tick(1.0 / 60.0)
 		if k == "fire": did["let go"] = not m.guns.trigger
-	check(AB + "its keys: R a fresh belt, F the Singung; what is for feet and hands (space, the numbers) does nothing; Esc is the game's own; and on a phone the four buttons do as they say where they are drawn", keys == [true, true, true, true, true, false, true] and idle and did == {"crew": true, "fire": true, "let go": true, "ads": true, "reload": true}, [keys, idle, did])
+	var off_ := InputEventScreenTouch.new(); off_.index = 4; off_.pressed = true; off_.position = FinalHud.buttons(m.hud.size, m.safe_in)["car"][0]; m._unhandled_input(off_); did["down"] = not s.on and m.player.seat == null and not m.guns.none; s.sit(s.gun, false)
+	check(AB + "its keys: R a fresh belt, at the second press while there are rounds left on the one it has (it takes a minute); F the Singung; what is for feet and hands (space, the numbers) does nothing; Esc is the game's own; and on a phone the five buttons do as they say where they are drawn, the one under the other thumb taking you down from the gun", once == [true, false] and keys == [true, true, true, true, true, false, true] and idle and did == {"crew": true, "fire": true, "let go": true, "ads": true, "belt": true, "reload": true, "down": true}, [once, keys, idle, did])
 	# the sheet at its end
 	r.guard = 73.6; m.game.kills = 100; m.game.finish("t"); _ab_run(m, 2.4)
 	for i in 120: m._process(1.0 / 30.0); m.ui.count_tick(1.0 / 30.0)

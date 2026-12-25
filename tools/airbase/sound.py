@@ -7,7 +7,10 @@ python sound.py [이름 앞부분 ...]   (AIRBASE_SOUNDS: 들어 볼 다른 폴�
   간격이 조금씩 다르고, 땅과 언덕에 되튄 소리가 깔립니다.
 - f1_gun_end(.wav, __1): 방아쇠를 놓은 뒤. 메아리가 굴러가고 총열이 헛돌다 멎습니다.
 - f1_spin: 총열과 포탑을 돌리는 모터의 고리(게임이 빠르기에 맞춰 높이를 바꿈).
-- f1_belt, f1_ready, f1_hot: 탄띠 갈기(4.5초), 다 걸었을 때, 너무 뜨거워졌을 때.
+- f1_belt, f1_ready, f1_hot: 탄띠 갈기를 시작할 때(4.5초), 다 걸었을 때, 너무 뜨거워졌을 때.   f1_work(3): 1분 동안 갈면서 이따금 나는
+  달그락거림.
+- f1_gun2: 옆 자리의 발칸이 쏘는 소리(고리. 높은 소리가 깎이고 메아리가 더 큼).
+- f1_sit, f1_down: 자리에 앉고 내려서는 소리.   f1_tarp: 새로 산 발칸의 방수포를 걷는 소리.
 하늘에서
 - f1_buzz(.wav, __1): 자폭 드론의 오토바이 같은 엔진 고리(내리꽂을 때와 지나갈 때 게임이 높이를 바꿈).
 - f1_burst(4), f1_clank(4): 드론이 터지는 소리, 큰 비행기에 맞는 소리.   f1_theirs(4): AN-2 기관총.
@@ -199,6 +202,93 @@ def belt():
     D.add(x, knock(rng, 1120, 0.030, 0.2, 1.0), 4.24, 0.8)
     x = with_air(rng, x, 0.10, 0.7, 2200)
     return SR, D.level(D.finish(x, 0.05), -23.0)
+
+
+def work(seed):
+    """탄띠를 가는 1분 동안 이따금: 상자를 밀어 놓거나, 탄띠를 조금씩 당기거나, 쇠붙이를 만지는 소리"""
+    rng = np.random.default_rng(7135 + seed)
+    x = np.zeros(int(1.5 * SR))
+    if seed == 0:
+        rattle(rng, x, 0.05, 0.62, 30, 0.42)
+        D.add(x, knock(rng, 880, 0.035, 0.2, 0.6), 0.78, 0.55)
+    elif seed == 1:
+        drag = noise(rng, int(0.45 * SR), 300, 2600, 1) * np.sin(np.pi * np.linspace(0, 1, int(0.45 * SR))) ** 0.7
+        D.add(x, drag / np.abs(drag).max(), 0.05, 0.22)
+        D.add(x, knock(rng, 430, 0.070, 0.3, 1.5), 0.52, 0.85)
+        D.add(x, knock(rng, 1310, 0.022, 0.12, 0.3), 0.93, 0.30)
+    else:
+        for k in range(4):
+            D.add(x, knock(rng, rng.uniform(1000, 1700), 0.026, 0.14, 0.4), 0.06 + 0.21 * k + rng.uniform(0, 0.05), rng.uniform(0.35, 0.7))
+        rattle(rng, x, 0.90, 1.18, 26, 0.26)
+    return SR, D.level(D.finish(with_air(rng, x, 0.10, 0.6, 2200), 0.1), -27.0)
+
+
+def gun2():
+    """옆 발칸: 내 것과 같은 소리를 다른 난수로 지어, 10 m 남짓 떨어져 듣는 만큼 높은 소리를 깎고 언덕의 울림을 더함"""
+    rng = np.random.default_rng(7160)
+    n = int(2.4 * SR)
+    count = int(round(2.4 * SHOTS))
+    x = np.zeros(n)
+    own = 1 + 0.12 * rng.standard_normal(BARRELS)
+    for i in range(count):
+        at = i / SHOTS + rng.normal(0, 0.00035)
+        g = own[i % BARRELS] * np.exp(rng.normal(0, 0.10))
+        ring_add(x, blast(int(0.018 * SR), 0.0029 * np.exp(rng.normal(0, 0.05))), at, g)
+        m = int(0.032 * SR)
+        t = np.arange(m) / SR
+        ring_add(x, noise(rng, m, 200, 3600, 1) * np.exp(-t / 0.0062), at + 0.0005, 0.42 * g)
+        ring_add(x, np.sin(TAU * 66 * t + 0.3) * np.exp(-t / 0.014), at, 0.60 * g)
+    f = np.fft.rfftfreq(n, 1 / SR)
+    x = np.fft.irfft(np.fft.rfft(x) / (1 + (f / 2600.0) ** 2) ** 0.75, n)
+    x = x / D.rms(x)
+    x = x + 0.5 * np.roll(x, int(0.0128 * SR))
+    deep = ring_through(x, open_air(rng, 2.0, 1000))
+    x = x / D.rms(x) + 0.62 * deep / D.rms(deep)
+    x = np.tanh(0.55 * x / D.rms(x))
+    return SR, D.quiet_seam(x * D.db(-18.5) / D.rms(x))
+
+
+def sit():
+    rng = np.random.default_rng(7165)
+    x = np.zeros(int(0.6 * SR))
+    rub = noise(rng, int(0.22 * SR), 400, 3400, 1) * np.sin(np.pi * np.linspace(0, 1, int(0.22 * SR)))
+    D.add(x, rub / np.abs(rub).max(), 0.0, 0.16)
+    D.add(x, knock(rng, 360, 0.050, 0.25, 1.9), 0.13, 0.9)
+    D.add(x, knock(rng, 1080, 0.024, 0.14, 0.4), 0.26, 0.42)
+    return SR, D.level(D.finish(with_air(rng, x, 0.10, 0.5, 2000), 0.08), -24.5)
+
+
+def down():
+    rng = np.random.default_rng(7168)
+    x = np.zeros(int(0.8 * SR))
+    D.add(x, knock(rng, 1180, 0.024, 0.14, 0.35), 0.0, 0.40)
+    for at, g in ((0.17, 1.0), (0.29, 0.72)):                                        # 두 발이 나무판에
+        k = int(0.16 * SR)
+        t = np.arange(k) / SR
+        board = D.modes(k, [118, 205, 331, 470], [0.040, 0.030, 0.020, 0.013], [0.9, 0.6, 0.35, 0.2], rng) + 0.35 * noise(rng, k, 250, 2200, 1) * np.exp(-t / 0.010)
+        D.add(x, board, at, g)
+    rub = noise(rng, int(0.3 * SR), 500, 3000, 1) * np.sin(np.pi * np.linspace(0, 1, int(0.3 * SR)))
+    D.add(x, rub / np.abs(rub).max(), 0.02, 0.12)
+    return SR, D.level(D.finish(with_air(rng, x, 0.10, 0.5, 1800), 0.12), -24.0)
+
+
+def tarp():
+    """끈이 풀려 툭 떨어지고, 두꺼운 천이 쇠 위를 쓸며 벗겨져 뒤에 떨어짐"""
+    rng = np.random.default_rng(7170)
+    n = int(1.9 * SR)
+    t = np.arange(n) / SR
+    x = np.zeros(n)
+    D.add(x, knock(rng, 300, 0.030, 0.2, 1.2), 0.02, 0.30)
+    slide = noise(rng, n, 260, 4200, 1) * np.clip((t - 0.10) / 0.12, 0, 1) * np.exp(-np.clip(t - 0.85, 0, None) / 0.10) * (0.7 + 0.5 * np.sin(TAU * 1.1 * t))
+    x += 0.42 * slide / np.abs(slide).max()
+    flap = np.clip(np.sin(TAU * (9.0 * t + 2.2 * t * t)), 0, 1) ** 4 * np.exp(-((t - 0.72) / 0.36) ** 2)
+    beat = noise(rng, n, 120, 1500, 1) * flap
+    x += 0.95 * beat / np.abs(beat).max()
+    k = int(0.4 * SR)
+    s = np.arange(k) / SR
+    heap = np.sin(TAU * 74 * s) * np.exp(-s / 0.05) + 0.9 * noise(rng, k, 90, 900, 1) * np.exp(-s / 0.06) * 6
+    D.add(x, heap / np.abs(heap).max(), 1.12, 0.85)
+    return SR, D.level(D.finish(with_air(rng, x, 0.12, 0.7, 1800), 0.2), -21.5)
 
 
 def ready_(seed):
@@ -495,9 +585,10 @@ def deaf():
 
 MADE = {
     'f1_gun': gun, 'f1_gun_end': lambda: gun_end(0), 'f1_gun_end__1': lambda: gun_end(1), 'f1_spin': spin, 'f1_belt': belt,
-    'f1_ready': lambda: ready_(0), 'f1_ready__1': lambda: ready_(1), 'f1_hot': hot, 'f1_siren': siren, 'f1_klaxon': klaxon, 'f1_amb': amb, 'f1_deaf': deaf}
+    'f1_ready': lambda: ready_(0), 'f1_ready__1': lambda: ready_(1), 'f1_hot': hot, 'f1_siren': siren, 'f1_klaxon': klaxon, 'f1_amb': amb, 'f1_deaf': deaf,
+    'f1_gun2': gun2, 'f1_sit': sit, 'f1_down': down, 'f1_tarp': tarp}
 for _name, _f, _n in (('buzz', buzz, 2), ('burst', burst, 4), ('clank', clank, 4), ('theirs', theirs, 4), ('drop', drop, 2), ('fall', fall, 2), ('chute', chute, 2),
-                      ('launch', launch, 2), ('boom', boom, 4), ('far', far, 3), ('radio', radio, 3)):
+                      ('launch', launch, 2), ('boom', boom, 4), ('far', far, 3), ('radio', radio, 3), ('work', work, 3)):
     for _k in range(_n):
         MADE['f1_%s%s' % (_name, '__%d' % _k if _k else '')] = (lambda f, k: lambda: f(k))(_f, _k)
 

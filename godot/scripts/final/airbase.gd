@@ -2,8 +2,8 @@ class_name Airbase
 extends RefCounted
 ## Stage 최종장1's place ((다음 버전), the owner's: "강릉 공군 기지에서 적 항공기들이 관찰되고 대규모 폭격 후 드론공습이
 ## 시작되는것이 한 30초간나오고 각종드론을막는스테이지이다"): an air base by the East Sea early in the morning, seen from the
-## earth hill the Vulcan stands on, which the player never leaves. Runway, taxiway and apron lie before it, the sea behind
-## them, the mountains at its back. Six of the buildings are what the raid is after, each with its health; the big hangars,
+## earth ridge the Vulcans stand on, which the player never leaves: five places along it (AirbaseArt.PLACES, Mount), yours in
+## the middle, a way between them. Runway, taxiway and apron lie before it, the sea behind them, the mountains at its back. Six of the buildings are what the raid is after, each with its health; the big hangars,
 ## the jets on the apron and the runway are what the first bombing takes (BOMBS: where and when; the film plays it, and a
 ## skipped film sets it done). A made-up base: its lie, its size and its buildings are nobody's.
 ##
@@ -27,7 +27,9 @@ const BOMBS := [
 	[0.70, -20.0, -140.0, 1.0], [0.74, 24.0, -108.0, 1.0], [0.79, -34.0, -92.0, 1.0], [0.84, 330.0, 40.0, 1.0], [0.88, -300.0, 70.0, 1.0], [0.93, 14.0, -66.0, 1.2]]
 const JET_V := -108.0
 const JETS := [[-127.0, 0.35], [-101.0, 0.0], [-75.0, 0.0], [75.0, 0.0], [101.0, 0.55], [127.0, 0.0], [153.0, 0.62], [-153.0, 0.44]]      # the parked ones, along the apron: where, and when in the bombing each is hit (0: it stays whole)
-const RING := 4.5; const BAG_ROWS := 4; const GAP := -2.375          # the sandbags round the gun: how far, how many high; the way out of them, toward the Singung's ledge (an angle)
+const RING := 4.5; const BAG_ROWS := 4; const GAP := 0.27       # the sandbags round each gun: how far, how many high; how wide the way out of them is, toward the next place on either side (half of it, radians)
+## where you can go on the ridge: from its middle line forward, back, and to either end
+const WALK := [-5.7, 7.2, 26.4]
 
 var world: World; var G: Node3D
 var player: Player = null; var game = null; var enemies: Enemies = null; var fx: Fx = null
@@ -38,7 +40,8 @@ var hangars: Array = []            # [{at, whole, ruin, down, t}]
 var jets: Array = []               # [{at, whole, ruin, down, t}]
 var struck := 0.0                  # how far the first bombing has got (0..1; 1: done)
 var kits := {}
-var gun: VulcanArt.Rig = null; var crew: SingungArt.Rig = null; var raid: AirRaid = null
+var posts: Array[Mount] = []       # the guns' places, as AirbaseArt.PLACES has them: yours first
+var gun: VulcanArt.Rig = null; var crew: SingungArt.Rig = null; var raid: AirRaid = null      # (gun: yours)
 var boom: AirBoom = null
 var t := 0.0
 
@@ -53,7 +56,7 @@ func build(w: World, group: Node3D, S: Dictionary) -> void:
 	world = w; G = group; R.seed = int(S.seed)
 	Phys.set_world_size(60.0); Phys.set_nav(24, 1.0)
 	boom = AirBoom.new(); G.add_child(boom); boom.setup(S, World.shadow_map_size < 2048)
-	_ground(); _sea(); _buildings(); _far_side(); _trees(); _hilltop(); _pictures()
+	_ground(); _sea(); _buildings(); _far_side(); _trees(); _hilltop(); _pictures(); _solid()
 	Phys.index_colliders(); Phys.nav_mask = func(_x: float, _z: float) -> bool: return true; Phys.build_nav()
 	w.start = {"x": 0.0, "z": 0.0, "yaw": 0.0, "y": top()}; w.spawns.clear()
 
@@ -62,20 +65,37 @@ static func _show(mi, on: bool) -> void: if mi != null: mi.visible = on
 # ---------------- the ground, the sea ----------------
 func _ground() -> void:
 	ground_mat = AirbaseArt.ground()
-	var rr := PackedFloat32Array([0.0, 1.5, 3.0, 3.3, 3.55, 3.8, 4.5, 6.0, 7.5, 8.5]); var r := 9.25
-	while r < 20.0: rr.push_back(r); r += 0.9
+	var rr := PackedFloat32Array([0.0, 2.0, 4.0, 5.2]); var r := 5.8
+	while r < 16.0: rr.push_back(r); r += 0.62
 	while r < 44.0: rr.push_back(r); r += 2.2
 	while r < 2650.0: rr.push_back(r); r *= 1.19
 	rr.push_back(2650.0)
-	var n := 160; var vs := PackedVector3Array(); var idx := PackedInt32Array()
-	for i in rr.size():
-		for j in n: vs.push_back(_land(cos(TAU * j / n) * rr[i], sin(TAU * j / n) * rr[i]))
+	# round the ridge's middle line, corner by corner: the right end, the back, the left end, the front (cut finer where the Singung's ledge is dug into it)
+	var W := AirbaseArt.RIDGE; var ring: Array = []; var half := 60
+	for i in half + 1: ring.push_back([W, -PI / 2.0 + PI * i / half])
+	for i in range(1, 38): ring.push_back([W - 2.0 * W * i / 38.0, PI / 2.0])
+	for i in half + 1: ring.push_back([-W, PI / 2.0 + PI * i / half])
+	var x := -W + 1.0
+	while x < W - 0.5: ring.push_back([x, PI * 1.5]); x += 0.5 if x > -17.0 and x < -5.0 else 1.0
+	var n := ring.size(); var vs := PackedVector3Array(); var idx := PackedInt32Array()
+	for i in rr.size():      # (stretched near it, and round from a hundred metres on)
+		var k := smoothstep(46.0, 110.0, rr[i])
+		for j in n: var a := TAU * (j - half * 0.5) / n; var p := Vector2(ring[j][0] + cos(ring[j][1]) * rr[i], sin(ring[j][1]) * rr[i]).lerp(Vector2(cos(a), sin(a)) * rr[i], k); vs.push_back(_land(p.x, p.y))
 	for i in rr.size() - 1:
 		for j in n:
 			var a := i * n + j; var b := i * n + (j + 1) % n; idx.append_array([a, a + n, b + n, a, b + n, b])
-	_field(vs, idx, "Field")
+	_field(vs, idx, "Field", false)
+	# the pads, a disc each
+	vs = PackedVector3Array(); idx = PackedInt32Array(); var pr := [0.0, 1.5, 3.0, 3.3, 3.42, 3.55, 3.68, 3.8]; var m := 48
+	for X: float in AirbaseArt.PLACES:
+		var o := vs.size()
+		for q: float in pr:
+			for j in m: var a := TAU * j / m; vs.push_back(Vector3(X + cos(a) * q, AirbaseArt.lay(X + cos(a) * q, sin(a) * q) - (0.03 if q > 3.7 else 0.0), sin(a) * q))
+		for i in pr.size() - 1:
+			for j in m: var a := o + i * m + j; var b := o + i * m + (j + 1) % m; idx.append_array([a, a + m, b + m, a, b + m, b])
+	_field(vs, idx, "Pads")
 	# the shore, cut finer: from the water in over the dune
-	vs = PackedVector3Array(); idx = PackedInt32Array(); var ds := [-70.0, -30.0, -12.0, -4.0, 0.0, 4.0, 9.0, 15.0, 21.0, 26.0, 30.0, 34.0, 38.0, 42.0, 46.0, 51.0, 57.0, 63.0, 90.0, 170.0]; var m := 300
+	vs = PackedVector3Array(); idx = PackedInt32Array(); var ds := [-70.0, -30.0, -12.0, -4.0, 0.0, 4.0, 9.0, 15.0, 21.0, 26.0, 30.0, 34.0, 38.0, 42.0, 46.0, 51.0, 57.0, 63.0, 90.0, 170.0]; m = 300
 	for i in m + 1:
 		var u := -1700.0 + 3500.0 * i / m
 		for d: float in ds: var p := AirbaseArt.A(u, AirbaseArt.shore(u) + d); p.y = AirbaseArt.lay(p.x, p.z); vs.push_back(p)
@@ -85,12 +105,12 @@ func _ground() -> void:
 	_field(vs, idx, "Shore")
 func _land(x: float, z: float) -> Vector3:
 	var q := AirbaseArt.uv(Vector3(x, 0, z)); var d := q.y - AirbaseArt.shore(q.x)
-	return Vector3(x, -9.0 if d < 64.0 and x * x + z * z > 2500.0 else AirbaseArt.lay(x, z), z)
-func _field(vs: PackedVector3Array, idx: PackedInt32Array, name: String) -> void:
+	return Vector3(x, -9.0 if d < 64.0 and x * x + z * z > 6400.0 else AirbaseArt.lay(x, z, false), z)
+func _field(vs: PackedVector3Array, idx: PackedInt32Array, name: String, pad := true) -> void:
 	var ns := PackedVector3Array()
 	for p in vs:
-		var e := 0.4 if Vector2(p.x, p.z).length() < 60.0 else 2.0
-		ns.push_back(Vector3(AirbaseArt.lay(p.x - e, p.z) - AirbaseArt.lay(p.x + e, p.z), 2.0 * e, AirbaseArt.lay(p.x, p.z - e) - AirbaseArt.lay(p.x, p.z + e)).normalized())
+		var e := (0.12 if name == "Pads" else 0.4) if AirbaseArt.ridge(p.x, p.z) < 50.0 else 2.0
+		ns.push_back(Vector3(AirbaseArt.lay(p.x - e, p.z, pad) - AirbaseArt.lay(p.x + e, p.z, pad), 2.0 * e, AirbaseArt.lay(p.x, p.z - e, pad) - AirbaseArt.lay(p.x, p.z + e, pad)).normalized())
 	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = vs; arr[Mesh.ARRAY_NORMAL] = ns; arr[Mesh.ARRAY_INDEX] = _up(vs, idx)
 	var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); var mi := MeshInstance3D.new(); mi.mesh = am; mi.material_override = ground_mat; mi.name = name; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; G.add_child(mi)
 ## every face turned to be seen from above
@@ -183,55 +203,120 @@ var _tree_at: Array = []
 func _free(q: Vector2) -> bool:
 	for a: Dictionary in ASSETS: if Vector2(a.u, a.v).distance_to(q) < float(a.r) + 9.0: return false
 	if absf(q.y - 66.0) < 7.0 and absf(q.x) < 425.0 or absf(absf(q.x) - 205.0) < 7.0 and q.y < 236.0 and q.y > -70.0 or absf(q.y - 232.0) < 7.0 and absf(q.x) < 425.0: return false
-	for b: Array in [[-210.0, 109.0, 30.0], [-150.0, 178.0, 22.0], [160.0, 96.0, 22.0], [206.0, 150.0, 22.0], [-20.0, 196.0, 22.0], [92.0, 196.0, 22.0], [30.0, 150.0, 9.0], [0.0, 0.0, 46.0]]: if Vector2(b[0], b[1]).distance_to(q) < b[2]: return false
-	return true
+	for b: Array in [[-210.0, 109.0, 30.0], [-150.0, 178.0, 22.0], [160.0, 96.0, 22.0], [206.0, 150.0, 22.0], [-20.0, 196.0, 22.0], [92.0, 196.0, 22.0], [30.0, 150.0, 9.0]]: if Vector2(b[0], b[1]).distance_to(q) < b[2]: return false
+	var p := AirbaseArt.A(q.x, q.y); return AirbaseArt.ridge(p.x, p.z) >= 46.0
 
-# ---------------- the gun's place ----------------
+# ---------------- the guns' places ----------------
+var Q := RandomNumberGenerator.new()        # (the ridge's own, so that what is put there moves nothing else of the base)
 func _hilltop() -> void:
-	var bags: Array = []; var y0 := AirbaseArt.HILL
+	Q.seed = 2311; var y0 := AirbaseArt.HILL; var nk: Array = AirbaseArt.NOOK; var k := kit("top")
+	for i in AirbaseArt.PLACES.size(): var m := Mount.new(i); posts.push_back(m); _place(m, k)
+	# a low arc of bags before the Singung
+	var arc: Array = []
+	for row in 3:
+		for i in 13 - row:
+			var a := lerpf(PI * 0.86, PI * 1.98, (i + 0.5 * (row % 2) + 0.2) / 13.0); arc.push_back(Transform3D(Basis(Vector3.UP, -a - PI / 2.0 + Q.randf_range(-0.07, 0.07)), Vector3(nk[0] + cos(a) * 2.75, nk[3] + row * 0.158 - 0.012, nk[1] + sin(a) * 2.75)))
+	_bags(arc, Vector3(nk[0], nk[3], nk[1]))
+	# boards laid on the way from one place to the next
+	for x: float in [-15.75, -5.25, 5.25, 15.75]:
+		for i in 7: k.paint(Color("8a7150").darkened(Q.randf_range(0.0, 0.3)), 0.0, 0.9, AirbaseArt.PLANK); k.at(Vector3(x - 0.78 + i * 0.26, y0 + 0.012, Q.randf_range(-0.05, 0.05)), Vector3(0, Q.randf_range(-0.05, 0.05), 0)); k.slab(-0.105, -0.03, -0.62, 0.105, 0.022, 0.62); k.pop()
+	var tn := _node(k, "Hilltop"); MoonShadow.caster(tn); kits.clear()
+	# grass on its slopes
+	var gm := MultiMesh.new(); gm.transform_format = MultiMesh.TRANSFORM_3D; gm.use_colors = true; gm.mesh = RampartArt.tuft(9, 5); var gx: Array = []
+	for i in 2700:
+		var d := lerpf(5.6, 30.0, pow(Q.randf(), 1.4)); var q := Q.randf() * (84.0 + TAU * d); var x := 0.0; var z := 0.0      # (along its two sides, and round its two ends)
+		if q < 84.0: x = fmod(q, 42.0) - 21.0; z = d if q < 42.0 else -d
+		else: var a := (q - 84.0) / d; x = cos(a) * d; z = sin(a) * d; x += 21.0 * signf(x)
+		if d < 9.0 and Q.randf() < 0.55 or AirbaseArt.post(x, z) < 5.1 or Vector2(x - nk[0], z - nk[1]).length() < 3.6: continue
+		gx.push_back(Transform3D(Basis(Vector3.UP, Q.randf() * TAU) * Basis.from_scale(Vector3.ONE * Q.randf_range(0.7, 1.6)), Vector3(x, AirbaseArt.lay(x, z) - 0.02, z)))
+	gm.instance_count = gx.size()
+	for i in gx.size(): gm.set_instance_transform(i, gx[i]); gm.set_instance_color(i, Color(Q.randf_range(0.75, 1.15), Q.randf_range(0.85, 1.1), Q.randf_range(0.6, 0.9)))
+	var gi := MultiMeshInstance3D.new(); gi.multimesh = gm; gi.material_override = RampartArt.mat(); gi.name = "Grass"; gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; G.add_child(gi)
+## sandbags, each where it lies: from near by as they are, from further off (another place's) plainer
+func _bags(list: Array, mid: Vector3) -> void:
+	var tint: Array = list.map(func(_q: Transform3D) -> Color: var g := Q.randf_range(0.80, 1.08); return Color(g, g * Q.randf_range(0.96, 1.02), g * Q.randf_range(0.90, 1.0)))
+	for plain: bool in [false, true]:
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = AirbaseArt.bag(plain); mm.instance_count = list.size()
+		for i in list.size(): var q: Transform3D = list[i]; q.origin -= mid; mm.set_instance_transform(i, q); mm.set_instance_color(i, tint[i])
+		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = AirbaseArt.solid(); mi.name = "BagsFar" if plain else "Bags"; mi.position = mid; mi.custom_aabb = AABB(Vector3(-5, -0.2, -5), Vector3(10, 1.2, 10)); G.add_child(mi); MoonShadow.caster(mi)
+		if plain: mi.visibility_range_begin = BAG_FAR
+		else: mi.visibility_range_end = BAG_FAR
+const BAG_FAR := 7.5
+## one gun's place: the ring of bags open toward the places beside it, the pad's boards, and what lies about inside
+func _place(m: Mount, k: ArtKit) -> void:
+	var y0 := AirbaseArt.HILL; var X := m.at.x; var bags: Array = []; var ways: Array = []
+	if X > -20.0: ways.push_back(PI)
+	if X < 20.0: ways.push_back(0.0)
 	for row in BAG_ROWS:
 		var n := 46 - row; var rad := RING - 0.03 * row
 		for i in n:
-			var a := TAU * (i + 0.5 * (row % 2)) / n; if absf(angle_difference(a, GAP)) < 0.26 + 0.05 * row: continue
-			bags.push_back(Transform3D(Basis(Vector3.UP, -a - PI / 2.0 + R.randf_range(-0.06, 0.06)) * Basis(Vector3.RIGHT, R.randf_range(-0.05, 0.05)), Vector3(cos(a) * (rad + R.randf_range(-0.03, 0.03)), y0 + row * 0.158 - 0.012, sin(a) * (rad + R.randf_range(-0.03, 0.03)))))
-	# a low arc of them before the Singung
-	var nk: Array = AirbaseArt.NOOK
-	for row in 3:
-		for i in 13 - row:
-			var a := lerpf(PI * 0.86, PI * 1.98, (i + 0.5 * (row % 2) + 0.2) / 13.0); bags.push_back(Transform3D(Basis(Vector3.UP, -a - PI / 2.0 + R.randf_range(-0.07, 0.07)), Vector3(nk[0] + cos(a) * 2.75, nk[3] + row * 0.158 - 0.012, nk[1] + sin(a) * 2.75)))
-	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = AirbaseArt.bag(); mm.instance_count = bags.size()
-	for i in bags.size(): mm.set_instance_transform(i, bags[i]); var g := R.randf_range(0.80, 1.08); mm.set_instance_color(i, Color(g, g * R.randf_range(0.96, 1.02), g * R.randf_range(0.90, 1.0)))
-	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = AirbaseArt.solid(); mi.name = "Sandbags"; G.add_child(mi); MoonShadow.caster(mi)
-	# the pad's boards, and what lies about inside the ring: boxes of ammunition, a spade, a jerrycan, cases shot off
-	var k := kit("top"); var yy := y0
+			var a := TAU * (i + 0.5 * (row % 2)) / n; if ways.any(func(w: float) -> bool: return absf(angle_difference(a, w)) < GAP + 0.045 * row): continue
+			bags.push_back(Transform3D(Basis(Vector3.UP, -a - PI / 2.0 + Q.randf_range(-0.06, 0.06)) * Basis(Vector3.RIGHT, Q.randf_range(-0.05, 0.05)), Vector3(X + cos(a) * (rad + Q.randf_range(-0.03, 0.03)), y0 + row * 0.158 - 0.012, sin(a) * (rad + Q.randf_range(-0.03, 0.03)))))
+	_bags(bags, Vector3(X, y0, 0.0))
+	k.push(Transform3D(Basis.IDENTITY, Vector3(X, 0, 0)))
 	for i in 9:
-		var x := -2.0 + i * 0.5; var half := sqrt(maxf(0.2, 2.9 * 2.9 - x * x)) * 0.9; k.paint(Color("8a7150").darkened(R.randf_range(0.0, 0.25)), 0.0, 0.9, AirbaseArt.PLANK); k.at(Vector3(x, top() + 0.012, 0), Vector3(0, R.randf_range(-0.02, 0.02), 0)); k.slab(-0.21, -0.05, -half, 0.21, 0.02, half); k.pop()
-	for b: Array in [[3.3, -1.6, 0.4, 0], [3.35, -1.55, 0.35, 1], [3.7, -0.7, 0.1, 0], [3.2, 2.0, -0.5, 0], [3.15, 2.05, -0.62, 1], [-3.4, 1.6, 0.9, 0], [2.4, 3.1, 0.3, 0]]:
-		k.at(Vector3(b[0], yy + 0.27 * b[3], b[1]), Vector3(0, b[2], 0)); k.paint("4d5237", 0.2, 0.6, AirbaseArt.STEEL); k.rbox(Vector3(0.62, 0.26, 0.30), Vector3(0, 0.13, 0), 0.014, 2); k.paint("3f442d", 0.2, 0.6, AirbaseArt.STEEL)
+		var x := -2.0 + i * 0.5; var half := sqrt(maxf(0.2, 2.9 * 2.9 - x * x)) * 0.9; k.paint(Color("8a7150").darkened(Q.randf_range(0.0, 0.25)), 0.0, 0.9, AirbaseArt.PLANK); k.at(Vector3(x, top() + 0.012, 0), Vector3(0, Q.randf_range(-0.02, 0.02), 0)); k.slab(-0.21, -0.05, -half, 0.21, 0.02, half); k.pop()
+	var f := 1.0 if m.i % 2 == 0 else -1.0       # (every other place the other way round)
+	for b: Array in ([[3.0, -2.45, 0.5, 0], [3.05, -2.4, 0.42, 1], [2.3, -3.25, 0.95, 0], [3.0, 2.35, -0.5, 0], [2.95, 2.4, -0.62, 1], [-3.15, 2.25, 0.9, 0], [2.15, 3.25, 0.3, 0]] if m.i == 0 else [[3.05, -2.4, 0.5, 0], [3.0, 2.35, -0.55, 0], [2.95, 2.4, -0.65, 1], [2.2, 3.2, 0.25, 0]]):
+		k.at(Vector3(b[0] * f, y0 + 0.27 * b[3], b[1]), Vector3(0, b[2] * f, 0)); k.paint("4d5237", 0.2, 0.6, AirbaseArt.STEEL); k.rbox(Vector3(0.62, 0.26, 0.30), Vector3(0, 0.13, 0), 0.014, 2); k.paint("3f442d", 0.2, 0.6, AirbaseArt.STEEL)
 		for s: float in [-1.0, 1.0]: k.rbox(Vector3(0.03, 0.10, 0.12), Vector3(s * 0.32, 0.17, 0), 0.006, 1)
 		k.paint("c9b257", 0.0, 0.7, AirbaseArt.PLAIN); k.slab(-0.20, 0.10, 0.1505, 0.12, 0.135, 0.1515); k.slab(-0.20, 0.16, 0.1505, 0.02, 0.18, 0.1515); k.pop()
-	k.at(Vector3(-3.3, yy, -1.2), Vector3(0, 0.5, 0)); k.paint("4d5237", 0.3, 0.55, AirbaseArt.STEEL); k.rbox(Vector3(0.34, 0.44, 0.16), Vector3(0, 0.22, 0), 0.03, 2); k.torus(0.05, 0.012, 10, 5); k.pop()
-	for i in 70:      # cases, brass, about where the gun throws them
-		var a := R.randf_range(0.2, 1.5); var d := R.randf_range(3.35, 4.1) if i < 50 else R.randf_range(3.4, 4.2); k.paint(Color("b08a45").darkened(R.randf_range(0.0, 0.3)), 0.9, 0.35, AirbaseArt.PLAIN); k.at(Vector3(cos(a) * d, yy + 0.02 + R.randf_range(0.0, 0.05), sin(a) * d), Vector3(PI / 2 + R.randf_range(-0.2, 0.2), R.randf() * TAU, 0)); k.cyl(0.015, 0.014, 0.10, 7, true); k.pop()
-	var tn := _node(kits["top"], "Hilltop"); MoonShadow.caster(tn); kits.clear()
-	# grass on its slopes
-	var gm := MultiMesh.new(); gm.transform_format = MultiMesh.TRANSFORM_3D; gm.use_colors = true; gm.mesh = RampartArt.tuft(9, 5); var gx: Array = []
-	for i in 1500:
-		var a := R.randf() * TAU; var d := lerpf(6.4, 30.0, pow(R.randf(), 1.4)); var x := cos(a) * d; var z := sin(a) * d
-		if d < 9.0 and R.randf() < 0.55 or Vector2(x - nk[0], z - nk[1]).length() < 3.6: continue
-		gx.push_back(Transform3D(Basis(Vector3.UP, R.randf() * TAU) * Basis.from_scale(Vector3.ONE * R.randf_range(0.7, 1.6)), Vector3(x, AirbaseArt.lay(x, z) - 0.02, z)))
-	gm.instance_count = gx.size()
-	for i in gx.size(): gm.set_instance_transform(i, gx[i]); gm.set_instance_color(i, Color(R.randf_range(0.75, 1.15), R.randf_range(0.85, 1.1), R.randf_range(0.6, 0.9)))
-	var gi := MultiMeshInstance3D.new(); gi.multimesh = gm; gi.material_override = RampartArt.mat(); gi.name = "Grass"; gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; G.add_child(gi)
-## the gun, and the Singung with its two on their ledge (made while the stage loads: a second each the first time)
+	if m.i % 2 == 0: k.at(Vector3(-3.05, y0, -2.35), Vector3(0, 0.5, 0)); k.paint("4d5237", 0.3, 0.55, AirbaseArt.STEEL); k.rbox(Vector3(0.34, 0.44, 0.16), Vector3(0, 0.22, 0), 0.03, 2); k.torus(0.05, 0.012, 10, 5); k.pop()
+	# its number on a board behind it, painted by hand
+	k.at(Vector3(0.0, y0, 4.86), Vector3(-0.10, 0.0, 0.0)); k.paint(Color("6d583c"), 0.0, 0.9, AirbaseArt.PLANK); k.rbox(Vector3(0.09, 1.30, 0.07), Vector3(0, 0.62, 0.03), 0.01, 1); k.paint(Color("4d5237"), 0.1, 0.75, AirbaseArt.PLAIN); k.rbox(Vector3(0.46, 0.46, 0.03), Vector3(0, 1.08, -0.02), 0.012, 1); k.paint(Color("d9d2ba"), 0.0, 0.85, AirbaseArt.PLAIN); _digit(k, m.n, Vector3(0, 1.08, -0.037), 0.30); k.pop()
+	k.pop()
+	if m.i == 0: m.cases = _cases(m, 70); return
+	m.cases = _cases(m, 45); _show(m.cases, false)
+## a number in strokes, h high, to be read from -Z
+func _digit(k: ArtKit, n: int, at: Vector3, h: float) -> void:
+	var w := h * 0.52; var t := h * 0.15; var on: String = ["abcdef", "bc", "abged", "abgcd", "fgbc", "afgcd"][n]
+	for q: Array in [["a", 0, 1, 1], ["g", 0, 0, 1], ["d", 0, -1, 1], ["f", 1, 0.5, 0], ["b", -1, 0.5, 0], ["e", 1, -0.5, 0], ["c", -1, -0.5, 0]]:      # (seen from -Z, +X is at the left)
+		if on.contains(q[0]): k.rbox(Vector3(w - t * 1.25, t, 0.004) if q[3] == 1 else Vector3(t, h * 0.5 - t * 0.28, 0.004), at + Vector3(q[1] * (w - t) * 0.5, q[2] * (h - t) * 0.5, 0), 0.001, 1)
+## the cases shot off, brass, about where the gun throws them
+func _cases(m: Mount, n: int) -> MeshInstance3D:
+	var k := ArtKit.new(); var y0 := AirbaseArt.HILL
+	for i in n:
+		var a := Q.randf_range(0.42, 1.5); var d := Q.randf_range(3.35, 4.1); k.paint(Color("b08a45").darkened(Q.randf_range(0.0, 0.3)), 0.9, 0.35, AirbaseArt.PLAIN); k.at(Vector3(m.at.x + cos(a) * d, y0 + 0.02 + Q.randf_range(0.0, 0.05), sin(a) * d), Vector3(PI / 2 + Q.randf_range(-0.2, 0.2), Q.randf() * TAU, 0)); k.cyl(0.015, 0.014, 0.10, 7, true); k.pop()
+	return _node(k, "Cases%d" % m.n)
+## what you walk on and into on the ridge: its flat top, the pads (a step up to each), the bags, the guns; and all round, unseen, where the way ends
+func _solid() -> void:
+	var y := AirbaseArt.HILL; var E: float = WALK[2] + 1.6
+	Phys.add_collider(-E, 4.0, WALK[0] - 1.2, E, y, WALK[1] + 1.2, "dirt")
+	for b: Array in [[-E, WALK[0] - 1.2, E, WALK[0]], [-E, WALK[1], E, WALK[1] + 1.2], [-E, WALK[0], -WALK[2], WALK[1]], [WALK[2], WALK[0], E, WALK[1]]]:
+		var w := Phys.add_collider(b[0], y - 1.0, b[1], b[2], y + 40.0, b[3]); w.grate = true; w.air = true
+	for m in posts:
+		var X := m.at.x
+		for q: Array in [[3.72, 0.25], [3.42, AirbaseArt.PAD]]:
+			for a: float in [0.28, 0.66, 0.91, 1.29]: Phys.add_collider(X - cos(a) * q[0], y - 0.5, -sin(a) * q[0], X + cos(a) * q[0], y + q[1], sin(a) * q[0], "wood")
+		for j in 40:
+			var a := TAU * j / 40.0; if X > -20.0 and absf(angle_difference(a, PI)) < GAP + 0.03 or X < 20.0 and absf(angle_difference(a, 0.0)) < GAP + 0.03: continue
+			var c := Vector2(X + cos(a) * RING, sin(a) * RING); Phys.add_collider(c.x - 0.31, y - 0.5, c.y - 0.31, c.x + 0.31, y + 0.62, c.y + 0.31, "dirt")
+		m.solid()
+## the ground under somebody's feet up there
+static func floor_at(x: float, z: float) -> Vector3: return Vector3(x, AirbaseArt.lay(x, z), z)
+## the way from where somebody is on the ridge to behind the gun of a place (b): out of the ring he is in by its gap, through those on the way
+## behind their guns, in by the gap of that one
+static func path(a: Vector3, b: Vector3) -> Array:
+	var out: Array = []; var X := b.x; var on := INF; var dir := signf(X - a.x) if absf(X - a.x) > 0.5 else 1.0
+	for q: float in AirbaseArt.PLACES: if Vector2(a.x - q, a.z).length() < 4.4: on = q
+	if on == X: return [b]
+	var put_ := func(x: float, z: float) -> void: out.push_back(Vector3(x, 0.0, z))
+	if on != INF: put_.call(on + dir * 2.9, 1.9); put_.call(on + dir * 4.5, 0.1)
+	var way_: Array = AirbaseArt.PLACES.filter(func(q: float) -> bool: return (q - a.x) * dir > 4.4 and (X - q) * dir > 0.5); way_.sort_custom(func(p: float, q: float) -> bool: return p * dir < q * dir)
+	for q: float in way_:
+		for w: Array in [[-4.5, 0.1], [-2.9, 1.9], [0.0, 2.6], [2.9, 1.9], [4.5, 0.1]]: put_.call(q + dir * w[0], w[1])
+	put_.call(X - dir * 4.5, 0.1); put_.call(X - dir * 2.9, 1.9); out.push_back(b); return out
+## the guns, and the Singung with its two on their ledge (made while the stage loads: a second each the first time)
 func man() -> void:
-	gun = VulcanArt.make(G, Vector3(0, top() + 0.03, 0), PI); gun.around(_col("horizon"), _col("zenith"), Color(0.30, 0.26, 0.19))
+	for m in posts:
+		m.make(G); m.rig.around(_col("horizon"), _col("zenith"), Color(0.30, 0.26, 0.19))
+	gun = posts[0].rig
 	var nk: Array = AirbaseArt.NOOK; crew = SingungArt.make(G, Vector3(nk[0], nk[3], nk[1]), PI + 0.15); crew.around(_col("horizon"), _col("zenith"), Color(0.30, 0.26, 0.19))
 ## a run begun: the gun manned (once), the raid at its start, and you in the seat (Game.populate)
 func populate() -> void:
 	if gun == null: man()
 	if raid == null: raid = AirRaid.new(); raid.setup(self, world.style); raid.hang_up("an2", 3); raid.hang_up("s9", 2); raid.hang_up("s4", 1)
-	strike(1.0, 16.0); raid.begin(game); player.seat = raid.seat; player.seat.hold(player, 0.0, null, 0.0)   # (the first bombing done: the film, when it is played, winds it back)
+	strike(1.0, 16.0); raid.begin(game)   # (the first bombing done: the film, when it is played, winds it back)
 ## the stage left: what holds one another let go of (World.dispose)
 func gone() -> void:
 	if raid != null: raid.gone(); raid = null

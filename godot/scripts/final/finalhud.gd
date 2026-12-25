@@ -2,13 +2,15 @@ class_name FinalHud
 extends RefCounted
 ## 최종장1's own screen ((다음 버전)), over the view from the Vulcan: where the crosshair is and where the gun itself points, the
 ## yellow mark to aim at, a bracket round everything in the air with how far off it is, arrows at the edge for what is about to
-## strike from where you do not look, a round radar turned the way you look, the base and its waves in the box at the top, your
-## health, the belt and the heat of the barrels, the Singung. Hud calls sight() in place of a gun's crosshair and draw() in place of its
-## own panels. A shape of its own for each kind as well as a colour.
+## strike from where you do not look, a round radar turned the way you look, the base and its waves in the box at the top, under it
+## the guns you have (once there is more than one), your health, the belt and the heat of the barrels, the Singung. Hud calls sight() in
+## place of a gun's crosshair and draw() in place of its own panels; on your feet you have both, and your own gun's crosshair and rounds from
+## Hud. A shape of its own for each kind as well as a colour.
 
 const COL := {"dart": Color("ff8a3a"), "cross": Color("ff8a3a"), "hexa": Color("ffd23a"), "an2": Color("9be88f"), "man": Color("9be88f"), "s9": Color("ff5260"), "msl": Color("ff3040"), "s4": Color("c58bff")}
 const LEAD := Color("ffe14a"); const RADAR := 1350.0      # the mark's yellow; how far the radar sees
 var _seen := 0.0; var guard_f := 1.0                       # the red behind the base's bar, catching up
+const LOW := 150                                           # rounds left on the belt from which it shows red
 
 static func col(kind: String) -> Color: return COL.get(kind, Color.WHITE)
 static func far(d: float) -> String: return "%d" % (roundi(d / 10.0) * 10) if d < 1000.0 else "%.1fkm" % (d / 1000.0)
@@ -16,6 +18,10 @@ static func far(d: float) -> String: return "%d" % (roundi(d / 10.0) * 10) if d 
 static func radar_at(s: Vector2, ins: Array, touch: bool) -> Vector3:
 	var r := (46.0 if s.y < 400.0 else 52.0) if touch else 66.0
 	return Vector3(s.x - (12.0 + float(ins[2]) if touch else 18.0) - r, (12.0 + float(ins[1]) if touch else 18.0) + r, r)
+## ...and on your feet on a phone: small enough to stand over the button your own gun is loaded with
+static func radar_now(s: Vector2, ins: Array, touch: bool, seated: bool) -> Vector3:
+	var a := radar_at(s, ins, touch); if seated or not touch: return a
+	var b: Array = preload("res://scripts/main.gd").touch_buttons_for(s, ins, false).reload; var r := clampf((float(b[0].y) - float(b[1]) - 4.0 - a.y + a.z) / 2.0, 24.0, a.z); return Vector3(a.x + a.z - r, a.y - a.z + r, r)
 static func box_rect(s: Vector2, ins: Array, touch: bool) -> Rect2:
 	var c := s.x / 2.0; var left := (Hud.vitals_rect(ins) as Rect2).end.x + 8.0 if touch else 24.0; var ra := radar_at(s, ins, touch); var half := minf(c - left, ra.x - ra.z - 10.0 - c); return Rect2(c - clampf(half, 90.0, 190.0), 12.0 + (float(ins[1]) if touch else 2.0), clampf(half, 90.0, 190.0) * 2.0, 58.0)
 
@@ -26,7 +32,7 @@ static func _on(cam: Camera3D, p: Vector3) -> Vector2:
 
 # ---------------- over the view ----------------
 func sight(H: Hud, ci, s: Vector2, c: Vector2, touch: bool) -> void:
-	var m = H.m; var seat: Flak = m.player.seat; var raid: AirRaid = seat.raid; var cam: Camera3D = m.vcam if m.vcam != null else m.cam; var pl: Player = m.player; var t: float = m.time; var e := seat.eye(); var room := Rect2(Vector2.ZERO, s).grow(-6.0); var fs := 11 if touch else 12; var f: Font = m.f_mono
+	var m = H.m; var raid: AirRaid = m.world.airbase.raid; var seat: Flak = raid.seat; var cam: Camera3D = m.vcam if m.vcam != null else m.cam; var pl: Player = m.player; var t: float = m.time; var e := seat.you(); var room := Rect2(Vector2.ZERO, s).grow(-6.0); var fs := 11 if touch else 12; var f: Font = m.f_mono
 	var z := seat.zoom; var pop: Array = []; var said := 0
 	if z > 0.02: _lens(ci, s, c, z)
 	# what is in the air: nearest last, so that it lies on top
@@ -47,6 +53,7 @@ func sight(H: Hud, ci, s: Vector2, c: Vector2, touch: bool) -> void:
 			H._t(ci, m.f_bold, str(o.K.name) + " " + far(d), p.x, bar.position.y - fs - 5.0, fs, Color(k, 0.95), "center")
 		elif (near or harm) and o.kind != "man" and said < 8: said += 1; H._t(ci, f, far(d), p.x, p.y + r + 3.0, 11, Color(k, a), "center")
 	_edges(H, ci, s, c, pop, pl, touch, t)
+	if not seat.on: return
 	# the yellow mark and the thread to whose it is; the gun's own mark, gone over the crosshair when it has caught up with you
 	if seat.lead_on != null and seat.lead_on.live:
 		var p := _on(cam, seat.lead); var q := _on(cam, seat.lead_on.at)
@@ -59,7 +66,9 @@ func sight(H: Hud, ci, s: Vector2, c: Vector2, touch: bool) -> void:
 		for i in 4: var a := i * PI / 2.0 + PI / 4.0; ci.draw_arc(g, r, a - 0.42, a + 0.42, 8, Color(0, 0, 0, 0.45), 4.0); ci.draw_arc(g, r, a - 0.42, a + 0.42, 8, Color(hot, 0.95), 2.0)
 	ci.draw_circle(c, 2.6, Color(0, 0, 0, 0.55)); ci.draw_circle(c, 1.7, Color.WHITE)
 	for d: Vector2 in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]: ci.draw_line(c + d * 6.0, c + d * 11.0, Color(0, 0, 0, 0.45), 3.4); ci.draw_line(c + d * 6.0, c + d * 11.0, Color(1, 1, 1, 0.9), 1.6)
-	if seat.reload_t > 0.0: ci.draw_rect(Rect2(c.x - 60, c.y + 44, 120, 4), Color(Hud.INK, 0.15)); ci.draw_rect(Rect2(c.x - 60, c.y + 44, 120.0 * (1.0 - seat.reload_t / Flak.RELOAD), 4), Hud.SODIUM)
+	if seat.reload_t > 0.0:
+		ci.draw_rect(Rect2(c.x - 60, c.y + 44, 120, 4), Color(Hud.INK, 0.15)); ci.draw_rect(Rect2(c.x - 60, c.y + 44, 120.0 * (1.0 - seat.reload_t / Flak.RELOAD), 4), Hud.SODIUM)
+		if touch: H._t(ci, f, "탄띠 %d초" % ceili(seat.reload_t), c.x, c.y + 54, 12, Hud.SODIUM, "center")
 
 static func _corners(ci, p: Vector2, r: float, k: Color, w: float) -> void:
 	var l := maxf(4.0, r * 0.45); var dark := Color(0, 0, 0, 0.4 * k.a)
@@ -85,36 +94,60 @@ static func m_eye(pl: Player) -> Vector3: return pl.pos + Vector3(0, Player.EYE,
 
 # ---------------- the panels ----------------
 func draw(H: Hud, ci, s: Vector2, c: Vector2, touch: bool, kin: float) -> void:
-	var m = H.m; var seat: Flak = m.player.seat; var raid: AirRaid = seat.raid; var pl: Player = m.player; var g: Game = m.game; var ins: Array = m.safe_in; var pct := clampf(pl.hp / pl.max_hp, 0.0, 1.0) * 100.0
+	var m = H.m; var raid: AirRaid = m.world.airbase.raid; var seat: Flak = raid.seat; var pl: Player = m.player; var g: Game = m.game; var ins: Array = m.safe_in; var pct := clampf(pl.hp / pl.max_hp, 0.0, 1.0) * 100.0
 	if kin < 1.0: ci.draw_set_transform(Vector2(0.0, -(1.0 - kin) * 90.0))
-	H.top_y = _box(H, ci, box_rect(s, ins, touch), raid, g, touch); H.wall_x = INF
-	var ra := radar_at(s, ins, touch); _radar(H, ci, Vector2(ra.x, ra.y), ra.z, seat, raid, pl, m.time)
+	var br := box_rect(s, ins, touch); _box(H, ci, br, raid, g, touch); H.top_y = _guns(H, ci, br, seat, m); H.wall_x = INF
+	var ra := radar_now(s, ins, touch, seat.on); _radar(H, ci, Vector2(ra.x, ra.y), ra.z, seat, raid, pl, m.time)
 	if touch:
 		H._feed(ci, s, touch, m.f_body, m.f_mono, H._vitals_touch(ci, g, pl, pct), s.y * 0.62, s.x * 0.5 - 60.0)
 		if kin < 1.0: ci.draw_set_transform(Vector2.ZERO)
-		_heat(H, ci, Rect2(c.x - 80.0, s.y - 16.0 - float(ins[3]), 160.0, 6.0), seat, m.time); return
+		if seat.on: _heat(H, ci, Rect2(c.x - 80.0, s.y - 16.0 - float(ins[3]), 160.0, 6.0), seat, m.time)
+		return
 	H._feed(ci, s, touch, m.f_body, m.f_mono, ra.y + ra.z + 12.0)
 	if kin < 1.0: ci.draw_set_transform(Vector2(0.0, (1.0 - kin) * 110.0))
+	_crew(H, ci, s.x - 16.0, s.y - 140.0, raid, m)
+	if not seat.on: if kin < 1.0: ci.draw_set_transform(Vector2.ZERO)
+	if not seat.on: return
 	# your health, bottom left
 	var vw := minf(280.0, s.x * 0.42); var by := s.y - 26.0; var y0 := by - 40.0; var hw := H._t(ci, m.f_mono, str(ceili(pl.hp)), 16.0, y0, 34, Hud.INK); H._t(ci, m.f_mono, "체력", 16.0 + hw + 10.0, y0 + 18.0, 10, Hud.STEEL)
 	ci.draw_rect(Rect2(16, by, vw, 8), Color(Hud.INK, 0.12)); ci.draw_rect(Rect2(16, by, vw * H.ghost, 8), Color(1, 82 / 255.0, 96 / 255.0, 0.55)); ci.draw_rect(Rect2(16, by, vw * pct / 100.0, 8), Hud.bar_color(pct / 100.0, m.time, H.heal_t)); ci.draw_rect(Rect2(16, by, vw, 8), Hud.LINE, false, 1.0)
-	# the belt, the heat and the Singung, bottom right
-	var ax := s.x - 16.0; var ay := s.y - 18.0; var low := seat.belt <= 120; var rw := H._t(ci, m.f_mono, "/ 탄띠 ∞", ax, ay - 20.0, 13, Hud.STEEL, "right"); H._t(ci, m.f_mono, str(seat.belt), ax - rw - 8.0, ay - 40.0, 40, Hud.ALARM if low else Hud.INK, "right"); H._t(ci, m.f_title, "발칸포" + (" · 과열" if seat.hot else (" · 탄띠 교체 중" if seat.reload_t > 0.0 else "")), ax, ay - 68.0, 18, Hud.ALARM if seat.hot else Hud.SODIUM, "right")
-	_heat(H, ci, Rect2(ax - 190.0, ay - 76.0, 190.0, 5.0), seat, m.time); _crew(H, ci, ax, ay - 116.0, raid, m)
+	# the belt (or how long till the next is in) and the heat, bottom right
+	var ax := s.x - 16.0; var ay := s.y - 18.0; var low := seat.belt <= LOW; var wait := seat.reload_t > 0.0; var rw := H._t(ci, m.f_mono, "뒤에 새 탄띠" if wait else "/ %d" % Flak.BELT, ax, ay - 20.0, 13, Hud.STEEL, "right"); H._t(ci, m.f_mono, "%d초" % ceili(seat.reload_t) if wait else str(seat.belt), ax - rw - 8.0, ay - 40.0, 40, Hud.STEEL if wait else (Hud.ALARM if low else Hud.INK), "right"); H._t(ci, m.f_title, "%d번 발칸" % seat.gun.n + (" · 과열" if seat.hot else (" · 탄띠 교체 중" if wait else "")), ax, ay - 68.0, 18, Hud.ALARM if seat.hot else Hud.SODIUM, "right")
+	_heat(H, ci, Rect2(ax - 190.0, ay - 76.0, 190.0, 5.0), seat, m.time)
 	if kin < 1.0: ci.draw_set_transform(Vector2.ZERO)
 
 ## the wave, how many are down, the base's bar
 func _box(H: Hud, ci, r: Rect2, raid: AirRaid, g: Game, touch: bool) -> float:
 	var m = H.m; var al := raid.alarm; H._panel(ci, r, Color(Hud.NIGHT, 0.88) if touch else Hud.PANEL, Hud.LINE.lerp(Hud.ALARM, al)); var x := r.position.x + 10.0; var y := r.position.y + 6.0; var w := r.size.x - 20.0; var W: Dictionary = AirRaid.WAVES[mini(raid.wave, AirRaid.WAVES.size() - 1)]
-	var right := "격추 %d / %d" % [g.kills, g.goal]; var rw := H._t(ci, m.f_mono, right, r.end.x - 10.0, y + 1.0, 13 if not touch else 12, Hud.INK, "right", false); var name := str(W.name); var fs := 13 if not touch else 12
+	var right := "격추 %d / %d" % [g.kills, g.goal]; var rw := H._t(ci, m.f_mono, right, r.end.x - 10.0, y + 1.0, 13 if not touch else 12, Hud.INK, "right", false); var calm := raid.lull(); var whole := str(W.name) if calm <= 0.0 else "%d파까지 %d초" % [raid.wave + 2, ceili(calm)]; var name := whole; var fs := 13 if not touch else 12
 	while name.length() > 3 and H._w(m.f_bold, name, fs) > w - rw - 10.0: name = name.left(-1)
-	H._t(ci, m.f_bold, name if name == str(W.name) else name.strip_edges() + "…", x, y, fs, Hud.SODIUM, "left", false)
+	H._t(ci, m.f_bold, name if name == whole else name.strip_edges() + "…", x, y, fs, Hud.SODIUM if calm <= 0.0 else Hud.VITAL, "left", false)
 	var f := clampf(raid.guard / AirRaid.GUARD, 0.0, 1.0); var ly := y + 21.0; var lw := H._t(ci, m.f_mono, "기지", x, ly, 11, Hud.STEEL, "left", false); var num := str(ceili(raid.guard)); var nw := H._w(m.f_mono, num, 18); H._t(ci, m.f_mono, num, r.end.x - 10.0, ly - 4.0, 18, Hud.life_color(f).lerp(Color.WHITE, al * 0.5), "right", false)
 	var bar := Rect2(x + lw + 8.0, ly + 3.0, w - lw - nw - 18.0, 9.0); var dt: float = clampf(m.time - _seen, 0.0, 0.1); _seen = m.time; guard_f = f if f > guard_f else move_toward(guard_f, f, 0.24 * dt); ci.draw_rect(bar, Color(Hud.INK, 0.14)); ci.draw_rect(Rect2(bar.position, Vector2(bar.size.x * guard_f, bar.size.y)), Color(Hud.ALARM, 0.55)); ci.draw_rect(Rect2(bar.position, Vector2(bar.size.x * f, bar.size.y)), Hud.life_color(f)); ci.draw_rect(bar, Hud.LINE, false, 1.0)
 	var n := AirRaid.WAVES.size(); var cw := (w - 4.0 * (n - 1)) / n      # the five waves as five cells along the bottom
 	for i in n: ci.draw_rect(Rect2(x + i * (cw + 4.0), r.end.y - 9.0, cw, 3.0), Hud.SODIUM if i < raid.wave else (Color(Hud.SODIUM, 0.35 + 0.35 * sin(m.time * 4.0) * (0.0 if H.calm() else 1.0) + 0.15) if i == raid.wave else Color(Hud.INK, 0.18)))
-	for q: Array in pops_at(H.pops): H._t(ci, m.f_mono, q[0], r.end.x - 4.0, r.end.y + 6.0 + q[1], 13, Color(Hud.SODIUM, q[2]), "right")
+	var under := r.end.y + 6.0 + (26.0 if raid.seat.owned() > 1 else 0.0)
+	for q: Array in pops_at(H.pops): H._t(ci, m.f_mono, q[0], r.end.x - 4.0, under + q[1], 13, Color(Hud.SODIUM, q[2]), "right")
 	return r.end.y + 4.0
+## the guns you have, once there is more than one, side by side as they stand on the ridge: its number, a little man if one is hired for
+## it, the rounds on its belt or how long till the next is in, as figures and as a strip; the one you sit at framed. How far down they reach
+static func chip_rects(box: Rect2, n: int) -> Array:
+	var w := minf((box.size.x - 4.0 * (n - 1)) / n, 92.0); var x := box.get_center().x - (w * n + 4.0 * (n - 1)) / 2.0; var out: Array = []
+	for i in n: out.push_back(Rect2(x + i * (w + 4.0), box.end.y + 4.0, w, 22.0))
+	return out
+func _guns(H: Hud, ci, box: Rect2, seat: Flak, m) -> float:
+	var own: Array = seat.ab.posts.filter(func(q: Mount) -> bool: return q.owned); if own.size() < 2: return box.end.y + 4.0
+	own.sort_custom(func(a: Mount, b: Mount) -> bool: return a.at.x < b.at.x); var rs := chip_rects(box, own.size())
+	for i in own.size():
+		var q: Mount = own[i]; var r: Rect2 = rs[i]; var you := seat.on and q == seat.gun; var wait := q.reload_t > 0.0; var tight := r.size.x < 60.0; var x := r.position.x + (3.0 if tight else 7.0); var y := r.position.y + 2.0
+		H._panel(ci, r, Color(Hud.NIGHT, 0.82), Hud.SODIUM if you else Hud.LINE); var k := 1.0 - q.reload_t / Flak.RELOAD if wait else float(q.belt) / Flak.BELT
+		ci.draw_rect(Rect2(r.position.x + 1.0, r.end.y - 4.0, (r.size.x - 2.0) * clampf(k, 0.0, 1.0), 3.0), Color(Hud.STEEL, 0.75) if wait else (Hud.ALARM if q.belt <= LOW or q.hot else Color(Hud.INK, 0.85)))
+		x += H._t(ci, m.f_bold, str(q.n), x, y, 12, Hud.INK if you or q.man != null else Hud.STEEL, "left", false) + (3.0 if tight else 5.0)
+		if q.man != null: little_man(ci, Vector2(x, y + 2.0))
+		H._t(ci, m.f_mono, "%d초" % ceili(q.reload_t) if wait else str(q.belt), r.end.x - (3.0 if tight else 7.0), y + 1.0, 11, Hud.STEEL if wait else Hud.INK, "right", false)
+	return rs[0].end.y + 4.0
+## a hired man, 7 across and 11 high
+static func little_man(ci, p: Vector2) -> void: ci.draw_circle(p + Vector2(3.5, 3.0), 2.4, Hud.VITAL); ci.draw_colored_polygon(PackedVector2Array([p + Vector2(0, 11.0), p + Vector2(0.8, 7.2), p + Vector2(3.5, 6.0), p + Vector2(6.2, 7.2), p + Vector2(7.0, 11.0)]), Hud.VITAL)
 ## the money dropping out under the box: [text, how far down, how clear] of each. Two drones brought down within half a second: the
 ## later one's on top, the earlier at least a line under it (here they come quicker than anywhere else in the game)
 static func pops_at(pops: Array) -> Array:
@@ -157,19 +190,24 @@ func _radar(H: Hud, ci, c: Vector2, r: float, seat: Flak, raid: AirRaid, pl: Pla
 ## in the seat: fire, the sight, a fresh belt and the Singung's two (Main.touch_buttons_for has the rest of the game's)
 static func buttons(s: Vector2, ins: Array) -> Dictionary:
 	var at := func(right: float, bottom: float, d: float) -> Vector2: return Vector2(s.x - right - ins[2] - d / 2.0, s.y - bottom - ins[3] - d / 2.0)
-	if s.y <= 340.0: return {"fire": [at.call(26, 74, 84), 42.0, "사격"], "ads": [at.call(124, 118, 54), 27.0, "확대"], "reload": [at.call(124, 44, 54), 27.0, "탄띠"], "crew": [at.call(192, 76, 60), 30.0, "신궁"]}
-	return {"fire": [at.call(30, 96, 92), 46.0, "사격"], "ads": [at.call(138, 146, 58), 29.0, "확대"], "reload": [at.call(138, 62, 58), 29.0, "탄띠"], "crew": [at.call(212, 96, 64), 32.0, "신궁"]}
+	var off := {"car": [Vector2(52.0 + ins[0], s.y - 84.0 - ins[3]), 30.0, "내리기"]}      # (under the other thumb, where the arrows are on your feet)
+	if s.y <= 340.0: return {"fire": [at.call(26, 74, 84), 42.0, "사격"], "ads": [at.call(124, 118, 54), 27.0, "확대"], "reload": [at.call(124, 44, 54), 27.0, "탄띠"], "crew": [at.call(192, 76, 60), 30.0, "신궁"]}.merged(off)
+	return {"fire": [at.call(30, 96, 92), 46.0, "사격"], "ads": [at.call(138, 146, 58), 29.0, "확대"], "reload": [at.call(138, 62, 58), 29.0, "탄띠"], "crew": [at.call(212, 96, 64), 32.0, "신궁"]}.merged(off)
+## on your feet: the Singung's two, beside the buttons of your own gun (where a turret of yours has its own elsewhere)
+static func walk_buttons(s: Vector2, ins: Array) -> Dictionary:
+	var at := func(right: float, bottom: float, d: float) -> Vector2: return Vector2(s.x - right - ins[2] - d / 2.0, s.y - bottom - ins[3] - d / 2.0)
+	return {"crew": [at.call(180, 160, 50), 25.0, "신궁"] if s.y <= 340.0 else [at.call(198, 170, 54), 27.0, "신궁"]}
 ## their faces: the belt as a ring round 사격, the Singung's wait as an arc
 func face(m, k: String, c: Vector2, r: float, name: String) -> void:
-	var seat: Flak = m.player.seat; var raid: AirRaid = seat.raid; var ui: Control = m.touch_ui
+	var raid: AirRaid = m.world.airbase.raid; var seat: Flak = raid.seat; var ui: Control = m.touch_ui
 	match k:
 		"fire":
-			var low := seat.belt <= 120; var full := Color(Hud.ALARM, 0.95) if low or seat.hot else Color(Hud.INK, 0.88); ui.draw_arc(c, r - 6.0, 0, TAU, 48, Color(Hud.INK, 0.2), 4.0); if seat.belt > 0: ui.draw_arc(c, r - 6.0, -PI / 2.0, -PI / 2.0 + TAU * float(seat.belt) / Flak.BELT, 48, full, 4.0)
+			var low := seat.belt <= LOW; var full := Color(Hud.ALARM, 0.95) if low or seat.hot else Color(Hud.INK, 0.88); ui.draw_arc(c, r - 6.0, 0, TAU, 48, Color(Hud.INK, 0.2), 4.0); if seat.belt > 0: ui.draw_arc(c, r - 6.0, -PI / 2.0, -PI / 2.0 + TAU * float(seat.belt) / Flak.BELT, 48, full, 4.0)
 			m._tlabel(c + Vector2(-r, 7), str(seat.belt), r * 2.0, 22, Hud.ALARM if low else Hud.INK); m._tlabel(c + Vector2(-r, 22), "과열" if seat.hot else name, r * 2.0, 11, Hud.ALARM if seat.hot else Hud.INK)
 		"reload":
 			if seat.reload_t > 0.0: ui.draw_arc(c, r - 3.0, -PI / 2.0, -PI / 2.0 + TAU * (1.0 - seat.reload_t / Flak.RELOAD), 40, Hud.SODIUM, 3.0)
-			elif seat.belt <= 120: ui.draw_arc(c, r + 2.5, 0, TAU, 40, Color(Hud.SODIUM, 0.6 + 0.3 * sin(m.time * 6.0)), 2.0)
-			m._two_line(c, r, "∞", name, Hud.STEEL, 14)
+			elif seat.belt <= LOW: ui.draw_arc(c, r + 2.5, 0, TAU, 40, Color(Hud.SODIUM, 0.6 + 0.3 * sin(m.time * 6.0)), 2.0)
+			m._two_line(c, r, "%d초" % ceili(seat.reload_t) if seat.reload_t > 0.0 else ("한 번 더" if seat.asked("belt") else "1분"), name, Hud.SODIUM if seat.asked("belt") else Hud.STEEL, 12)
 		"crew":
 			var L := crew_line(raid); var on := str(L[0]) == "발사 가능"; ui.draw_arc(c, r - 3.0, -PI / 2.0, -PI / 2.0 + TAU * float(L[2]), 40, Hud.VITAL if on else Hud.SODIUM, 3.0); if on: ui.draw_arc(c, r + 2.5, 0, TAU, 40, Color(Hud.VITAL, 0.6 + 0.3 * sin(m.time * 6.0)), 2.0)
 			m._two_line(c, r, "발사" if on else str(L[0]), name, Hud.VITAL if on else Hud.INK, 13)
