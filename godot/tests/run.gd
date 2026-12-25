@@ -23715,6 +23715,19 @@ func _tr_files() -> void:
 	for k: String in TrooperArt.WEAR:
 		var M := TrooperArt.man("airman" if k in ["airman", "crew", "loader"] else "para"); var w: Array = TrooperArt.WEAR[k]; var g := w.filter(func(x: String) -> bool: return x in TrooperArt.GUNS)
 		if w.any(func(x: String) -> bool: return not M.part.has(x)) or g.size() != (0 if k in ["crew", "loader"] else 1) or g.size() == 1 and not M.points.has(g[0]): odd.push_back([k, w])
+	# (of an array of bytes in a mesh's CUSTOM the light renderer (the web, a computer's 낮음) hands only the first on to the shader: the men's
+	# necks and arms were torn there till their bones' weights went into one number, and nobody saw it who looked at Forward+ alone)
+	var bytes := []; var meshes := 0
+	for d: String in ["airbase", "an2", "field", "saetbyol", "singung", "troops", "vulcan"]:
+		for f: String in DirAccess.get_files_at("res://art/" + d):
+			if not f.trim_suffix(".remap").ends_with(".res"): continue
+			var q: Resource = load("res://art/" + d + "/" + f.trim_suffix(".remap")); if not q is ArrayMesh: continue
+			meshes += 1
+			for i in (q as ArrayMesh).get_surface_count():
+				var how := (q as ArrayMesh).surface_get_format(i)
+				for c: Array in [[Mesh.ARRAY_FORMAT_CUSTOM0, Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT], [Mesh.ARRAY_FORMAT_CUSTOM1, Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT], [Mesh.ARRAY_FORMAT_CUSTOM2, Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT], [Mesh.ARRAY_FORMAT_CUSTOM3, Mesh.ARRAY_FORMAT_CUSTOM3_SHIFT]]:
+					if how & c[0] and (how >> c[1]) & Mesh.ARRAY_FORMAT_CUSTOM_MASK < Mesh.ARRAY_CUSTOM_R_FLOAT: bytes.push_back([d + "/" + f, i])
+	check(TR + "what every mesh of the final chapter tells its shader comes in whole numbers of 32 bits, which both renderers hand on (of four bytes the light one gives only the first)", bytes.is_empty() and meshes > 150, [bytes, meshes])
 	check(TR + "two bodies, each one mesh with a far lighter one for its shadow, and what every man is told to wear and carry is on his: one gun each, none on those at the Vulcans", odd.is_empty(), [odd, n])
 
 func _tr_hold() -> void:

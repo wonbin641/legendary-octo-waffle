@@ -5,13 +5,16 @@ extends Node
 ## between its bursts. It walks the way the mark on the screen shows, fights whoever it can see, goes behind something when it is hurt,
 ## waits for the medic when it is badly hurt, and presses E where there is something to do. Printed: each goal's end, what it cost, how
 ## the paratroopers spent their time and what of them hurt it.
+## In a window instead, --screens=all (or some of brief,start,walk,siege,store,radar,nest,tower,map,pause,cont,lost,won,codex,board) with
+## --out=<folder>: those screens pictured, nothing in anybody's hands (--guns: as they are), and what Ui.audit says of each menu.
+## [--touch] [--notch: a camera hole] [--money=n]
 var args := {}; var main; var R := RandomNumberGenerator.new()
 var way := PackedVector2Array(); var wi := 0; var way_t := 0.0; var goal := Vector3.INF
 
 func _ready() -> void:
 	for a: String in OS.get_cmdline_user_args(): var k := a.trim_prefix("--").split("=", true, 1); args[k[0]] = k[1] if k.size() > 1 else "1"
 	Store.ephemeral = true; Cloud.mute(); main = load("res://main.tscn").instantiate(); add_child(main); main.set_process(false); main.set_physics_process(false)
-	Store.save = Store.save0(); Store.fix_save(); Store.settings.dev = false; Store.settings.god = false; _go.call_deferred()
+	Store.save = Store.save0(); Store.fix_save(); Store.settings.dev = false; Store.settings.god = false; (_screens if args.has("screens") else _go).call_deferred()
 
 func _go() -> void:
 	var mode := str(args.get("mode", "easy")); if mode != Store.mode(): Store.set_mode(mode)
@@ -96,3 +99,51 @@ func _walk(pl: Player, run: bool, look: bool) -> void:
 	var h := way[wi] - Vector2(pl.pos.x, pl.pos.z); var want := atan2(-h.x, -h.y)
 	if look: pl.yaw += clampf(wrapf(want - pl.yaw, -PI, PI), -0.2, 0.2); pl.pitch = move_toward(pl.pitch, 0.0, 0.06)
 	var a := wrapf(want - pl.yaw, -PI, PI); main.joy = Vector2(-sin(a), -cos(a)); main.pad_sprint = run and absf(a) < 0.4
+
+# ---------------- the screens ----------------
+func _on(s: float) -> void:
+	for i in int(s * 30.0): main._process(1.0 / 30.0)
+	for i in 4: await get_tree().process_frame
+var _want: PackedStringArray
+func _asks(n: String) -> bool: return _want.has("all") or _want.has(n)
+func _snap(n: String, wait := 1.2, menu := false) -> void:
+	await _on(wait); if main.view != null and not args.has("guns"): main.view.visible = false
+	main.hud.queue_redraw(); main.touch_ui.queue_redraw(); for i in 3: await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(str(args.get("out", "/tmp")).path_join(n + ".png")); print("screen %s%s" % [n, ": " + str(main.ui.audit()) if menu else ""])
+## at the k-th goal, standing at x, z and looking at tx, tz
+func _at(k: int, x: float, z: float, tx: float, tz: float) -> Assault:
+	var f: Assault = main.world.field.fight; f.clear(); Assault.from = k; f.begin(main.game); f.opened(); f.mates.join(Vector3(x, 0, z)) if k > 0 else null
+	var p: Player = main.player; p.reset(x, z, atan2(-(tx - x), -(tz - z))); p.pos.y = Phys.ground_at(x, main.world.field.land.y(x, z) + 0.5, z, Player.R); p.invuln = 1e9; main.hudd.banner_a = 0.0; return f
+func _screens() -> void:
+	_want = str(args.screens).split(","); TrooperArt.bare = not args.has("guns"); var g: Game = main.game; var ui: Ui = main.ui; Store.save.cleared.push_back(23); Store.save.money = int(args.get("money", "1234000")); seed(5)
+	if args.has("notch"): ui.safe = [32.0, 24.0, 0.0, 0.0]; main.safe_in = ui.safe; main._on_resize()
+	if _asks("board"): main.to_menu(); await get_tree().process_frame; main.command("select 24"); await _snap("board", 1.2, true)
+	if _asks("brief"):
+		main.to_menu(); await get_tree().process_frame; main.command("brief 24"); await _snap("brief", 1.2, true); Store.save.asl = {"at": 2, "time": 250, "coins": 1}; main.command("brief 24"); await _snap("brief2", 1.2, true); Store.save.asl = Assault.blank()
+	main.command("start 24"); if main.state != "playing": main.cut.finish() if main.state == "cutscene" else main._go_play()
+	main.look_mode = "drag"; main.guns.look_mode = "drag"; main.player.invuln = 1e9
+	if args.has("gfx"): Store.settings.gfx = str(args.gfx); main.apply_settings()
+	if args.has("touch"): main.look_mode = "touch"; main.is_touch = true; ui.is_touch = true; main.guns.look_mode = "touch"; main.apply_settings(); main._zoom_touch(); main.touch_ui.visible = true
+	if _asks("start"): await _snap("start", 1.0)
+	if _want.has("men"):      # (each kind of them in turn, four metres off, as he stands)
+		_at(0, -20.0, 84.0, -66.0, 124.0); main.hud.visible = false; var seen := {}
+		for sq: Skirmish.Squad in main.world.field.fight.squads.values():
+			for m: Skirmish.Man in sq.men:
+				if seen.has(m.e.type) or m.e.type == "para_snipe": continue
+				seen[m.e.type] = true; var p: Player = main.player; var f := Vector3(sin(m.e.yaw), 0, cos(m.e.yaw)); p.pos = m.e.pos + f * 4.0 + f.cross(Vector3.UP) * 1.4; p.yaw = atan2(p.pos.x - m.e.pos.x, p.pos.z - m.e.pos.z); p.pitch = -0.12; await _snap("man_" + m.e.type, 0.5)
+	if _asks("walk"): _at(0, -20.0, 84.0, -66.0, 124.0); await _snap("walk", 0.6)
+	if _asks("siege"):
+		var f := _at(0, -47.0, 97.0, -63.0, 104.0); for s in ["ring_l", "ring_r"]: f.squads[s].wake(main.player.pos, 0.0)
+		await _snap("siege", 2.6); main.player.duck = true; await _snap("siege_low", 1.0); main.player.duck = false
+	if _asks("store"): var f := _at(1, 57.5, 119.8, 58.0, 122.0); f.clock = 27.0; await _snap("store", 0.8); f.press(); await _snap("store_work", 1.0)
+	if _asks("radar"): var f := _at(2, 139.0, 36.0, 146.0, 24.0); f.told["radar"] = true; f.held = 24.0; await _snap("radar", 1.0)
+	if _asks("nest"): _at(3, 104.0, -52.0, 120.0, -87.0); await _snap("nest", 1.2)
+	if _asks("tower"): var f := _at(4, -100.0, -88.0, -112.0, -66.0); f.squads.guard.wake(main.player.pos, 0.0); await _snap("tower", 4.0)
+	if _asks("map"): _at(1, 20.0, 100.0, 60.0, 118.0); await _on(1.5); main.command("map"); await _snap("map", 0.6, true); main.command("mapclose")
+	if _asks("pause"): _at(1, 20.0, 100.0, 60.0, 118.0); await _on(0.4); main.pause_game(); await _snap("pause", 0.8, true); main.resume_game()
+	if _asks("cont"): _at(1, 20.0, 100.0, 60.0, 118.0); await _on(0.4); main.player.invuln = 0.0; g.over("dead"); await _snap("cont", 1.4, true); main.cont_give_up(true); await _on(0.2)
+	if _asks("lost") and not _asks("cont"): _at(1, 20.0, 100.0, 60.0, 118.0); await _on(0.4); g.conts = 99; g.over("dead"); main.cont_give_up(true) if g.cont_on else null
+	if _asks("lost"): await _snap("lost", 8.0, true); main.command("start 24"); main._go_play() if main.state != "playing" else null
+	if _asks("won"): var f := _at(4, -112.0, -70.0, -112.0, -60.0); f.banked = 210000; g.stats.earned = 310000; g.stats.time = 512.0; g.kills = 71; g.stats.kills = 71; f.out_t = 0.0; await _on(4.0); await _snap("won", 9.0, true)
+	if _asks("codex"): main.to_menu(); await get_tree().process_frame; ui.cx_tab = "enemy"; ui.cx_st = Store.STAGE_TAG[24]; ui.open_sub("codex"); await _snap("codex", 1.2, true)
+	get_tree().quit()
