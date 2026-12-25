@@ -23549,29 +23549,34 @@ func _pt_told(C: Dictionary) -> void:
 	u.queue_free(); Store.save.cleared = had; gm.begin(1)
 
 # ---------------- the film once 5-2 is cleared ((다음 버전)) ----------------
-const SF_LINES := ["거인이 쓰러지자, 욕실 벽의 거대한 문이 열렸습니다", "문 너머는 거인의 약 보관소였습니다", "거인은 사실 작아지는 약을 마시고", "작아진 몸으로 장난감 집에 들어가", "그 안에서 지내고, 놀기도 했던 것입니다", "그리고 돌아오는 약을 마시면, 다시 원래의 크기로 돌아왔습니다", "보관소에는 사람 크기에 맞는 약도 있었습니다"]
-const SF_SHOTS := ["door", "enter", "board", "drink", "shrink", "walk", "sofa", "bath", "bricks", "grow", "find", "yours"]
-## the huge door in the bathroom's wall, the giant's medicine store behind it, and what he did with it (scripts/giant/: GiantSecret, GiantDoor,
-## GiantVault, GiantDen; Cut.start_secret): the film told in its order, its bottles at his lips and in the hands, what is heard, the stage as
-## it was however it ends. Alone too ("-- --only=secret"); from the real fight's end, with the game's own keys, it is fight.tscn's "secret"
+const SF_LINES := ["거인이 쓰러지자, 욕실 벽의 거대한 문이 열렸습니다", "문 너머는 거인의 약 보관소였습니다", "그 안에, 한 사람이 갇혀 있었습니다", "저는 거인의 아내예요. 이 약들은 모두 제가 만들었어요", "남편도 본래는 보통 사람이었어요", "제가 만든 커지는 약을, 남편에게 가장 먼저 보여 주었어요", "그런데 남편이 마지막 한 방울까지 마셔 버렸어요", "거인이 된 남편은 그 힘에 취했어요", "곳곳의 도시들을 부수고, 집도 크게 지었어요", "말리던 저는 이 보관소에 가두어 놓았지요",
+	"그러고는 제가 만든 작아지는 약을 마시고", "장난감 집에서 지내며 놀았어요", "돌아오는 약으로 다시 거인이 되곤 했지요", "사람 크기의 두 약은 이제 당신의 것이에요", "제 것은 더 진해서, 귓속에 들어갈 만큼 작아져요", "앞으로는 제가 귓속에서 길을 알려 드릴게요", "듣고 안 듣고는, 당신이 고르세요"]
+const SF_SHOTS := ["door", "enter", "cage", "her", "bottle", "couple", "gulp", "roll", "rise", "city", "locked", "drink", "shrink", "sofa", "bath", "bricks", "grow", "find", "yours", "sip", "out", "face", "palm", "ear"]
+## the huge door in the bathroom's wall, the giant's medicine store behind it, his wife shut up in it and what she tells of the two of them
+## (scripts/giant/: GiantSecret, GiantDoor, GiantVault, GiantCage, GiantHill, GiantCity, GiantDen, GiantTiny; Cut.start_secret; the owner's
+## C-ㄹ-11 and C-ㄹ-16): the film told in its order, its bottles at their lips and in the hands, she as small as she is to be and standing where
+## she is seen to stand, what is heard, the stage as it was however it ends. Alone too ("-- --only=secret"); from the real fight's end, with the game's own keys, it is fight.tscn's "secret"
 func _secret_film() -> void:
 	reset_test_state(); var keep := [Snd.keep_log, Snd.listener, Snd.listener_yaw]
 	var a := _sf_run(1.0 / 30.0); await get_tree().create_timer(0.6).timeout   # (its loop gone quiet, so that the second begins its own)
 	var b := _sf_run(1.0 / 9.0, true)
-	check("5-2 cleared, a film of 50 seconds (the owner's story): the huge door in the bathroom's wall opens, his medicine store, what is on its blackboard; he drinks the blue one, shrinks, goes into the toy house, his sofa, his bath, his bricks; the gold one, and himself again; and the two the size for you. Seven lines tell it, each up long enough to be read, and what they are called comes last",
-		absf(GiantSecret.length() - 50.25) < 0.01 and a.shots == SF_SHOTS and a.lines == SF_LINES and a.hasty == [] and a.tell > 44.6 and a.tell < 44.75 and b.shots == a.shots and b.lines == a.lines, [GiantSecret.length(), a.shots, a.lines, a.hasty, a.tell, b.shots, b.lines])
-	check("it is built in the black before it (eight frames), begins and ends in black, and is black in between only where one place gives way to another",
-		a.built == 8 and b.built == 8 and a.first == 1.0 and a.last > 0.9 and a.dark == b.dark and a.dark == ["door", "board", "drink", "grow", "find", "yours"], [a.built, a.first, a.last, a.dark, b.dark])
-	check("he is himself, then a tenth of it, then himself again (never a moment bigger on his way down, nor smaller on his way up), small all the while he is in the house; his soles never in the ground; no part of him comes to no number",
-		a.size == {"drink": [1.0, 1.0], "shrink": [1.0, 0.1], "walk": [0.1, 0.1], "sofa": [0.1, 0.1], "bath": [0.1, 0.1], "bricks": [0.1, 0.1], "grow": [0.1, 1.0]} and b.size == a.size and a.even and b.even and a.low > -0.6 and a.sound and b.sound, [a.size, b.size, a.even, a.low])
-	check("the flask is at his lips as he swallows (three times), the little bottle too (twice), and stands on the ground once he has put it down; his arms lie along the sofa's back and the bath's rim; the last of his bricks goes from his hand onto the castle as it is heard; the flask and the bottle lie in the 주인공's own hands",
-		a.lips.size() == 5 and a.lips.all(func(d: float) -> bool: return d < 1.0) and a.floor.all(func(d: float) -> bool: return d < 0.01) and a.arms.size() == 4 and a.arms.all(func(d: float) -> bool: return d < 1.2) and a.brick[0] > 1.0 and a.brick[1] < 0.05 and a.hands.all(func(d: float) -> bool: return d < 0.09), [a.lips, a.floor, a.arms, a.brick, a.hands])
+	check("5-2 cleared, a film of 87 seconds (the owner's story): the huge door in the bathroom's wall opens on his medicine store, and in a cage there sits his wife, who made the medicines. She tells it: a man as others are, 커지는 약 drunk to the last drop, the giant, the cities, the cage; 작아지는 약 into the toy house and 돌아오는 약 out of it; the two the size for you; and hers, that makes her small enough for your ear. Seventeen lines tell it, each up long enough to be read; what your two are called comes with them, and goes as she takes hers",
+		absf(GiantSecret.length() - 86.88) < 0.01 and a.shots == SF_SHOTS and a.lines == SF_LINES and a.hasty == [] and a.tell > 64.6 and a.tell < 64.75 and a.told > 68.05 and a.told < 68.2 and b.shots == a.shots and b.lines == a.lines, [GiantSecret.length(), a.shots, a.lines, a.hasty, a.tell, a.told, b.shots, b.lines])
+	check("it is built in the black before it (a set a frame), begins and ends in black, and is black in between only where one place gives way to another",
+		a.built == GiantSecret.MADE and b.built == GiantSecret.MADE and a.first == 1.0 and a.last > 0.9 and a.dark == b.dark and a.dark == ["door", "grow", "find", "ear"], [a.built, a.first, a.last, a.dark, b.dark])
+	check("he comes up out of the cottage from a man's size to his own; in the house he is a tenth of it, then himself again (never a moment bigger on his way down, nor smaller on his way up); his soles never in the ground; no part of him, of her or of the man he was comes to no number",
+		a.size == {"rise": [0.055, 1.0], "city": [1.0, 1.0], "locked": [1.0, 1.0], "drink": [1.0, 1.0], "shrink": [1.0, 0.1], "sofa": [0.1, 0.1], "bath": [0.1, 0.1], "bricks": [0.1, 0.1], "grow": [0.1, 1.0]} and b.size == a.size and a.even and b.even and a.low > -0.6 and a.sound and b.sound, [a.size, b.size, a.even, a.low])
+	check("each bottle is at the lips of whoever swallows it, at each swallow heard: the ruby one at the man's (three times), the flask at the giant's (three), hers at her own (twice); the flask stands on the ground once he has put it down; his arms lie along the sofa's back and the bath's rim; the last of his bricks goes from his hand onto the castle as it is heard; the flask and the bottle lie in the 주인공's own hands",
+		a.lips.size() == 8 and a.lips.all(func(d: float) -> bool: return d < 1.0) and a.floor.all(func(d: float) -> bool: return d < 0.01) and a.arms.size() == 4 and a.arms.all(func(d: float) -> bool: return d < 1.2) and a.brick[0] > 1.0 and a.brick[1] < 0.05 and a.hands.all(func(d: float) -> bool: return d < 0.09), [a.lips, a.floor, a.arms, a.brick, a.hands])
+	check("she is a grown woman of 1.65 m beside the 주인공, as big as he in what was, and a hundredth of herself at the end of her flask (never a moment bigger on the way): then she walks on the cage's band, stands on the glove's palm and sits on the crest of the ear, neither in them nor over them, all the while no bigger than a fingernail",
+		absf(a.she.cage - 1.0) < 0.001 and absf(a.she.past - GiantTale.SIZE) < 0.01 and a.she.sip[0] == 1.0 and absf(a.she.sip[1] - 0.01) < 0.0001 and a.she.even and a.she.tiny.all(func(k: float) -> bool: return absf(k - 0.01) < 0.0001) and a.she.on.size() == 5 and a.she.on.all(func(q: Array) -> bool: return absf(q[1]) < 0.12) and b.she.sip == a.she.sip, a.she.on + [a.she.cage, a.she.past, a.she.sip, a.she.even])
 	check("the leaf swings wide after its lever has gone down, and stands open as you go in", a.door[0] == 0.0 and a.door[1] > 0.55 and a.door[2] > 1.5 and absf(a.door[3] - GiantSecret.WIDE) < 0.001, a.door)
 	var all := Array(GiantSecret.heard()); var none := all.filter(func(nm: String) -> bool: return Snd.takes(nm).is_empty()); var plan := {}; var got := [{}, {}]
-	for k: String in GiantSecret.EVENTS: for e: Array in GiantSecret.EVENTS[k]: if e[1] in ["hear", "score"] and e[2] != "step": plan[e[2]] = int(plan.get(e[2], 0)) + 1
-	for i in 2: for nm: String in [a, b][i].heard: if nm != "step" and nm != "vault_air": got[i][nm] = int(got[i].get(nm, 0)) + 1
-	check("what is heard goes with what happens, on a slow computer too: every sound of it is there, each played as often as it is written, and nothing else; feet, and the storage's own hum",
-		none.is_empty() and got[0] == plan and got[1] == plan and a.heard.count("step") > 8 and a.heard.has("vault_air") and b.heard.has("vault_air"), [none, plan, got, a.heard.count("step")])
+	for k: String in GiantSecret.EVENTS: for e: Array in GiantSecret.EVENTS[k]: var nm: String = e[2] if e[1] in ["hear", "score"] else {"zap": "giant_zap", "burst": "giant_breach", "breach": "giant_breach"}.get(e[1], ""); if nm != "": plan[nm] = int(plan.get(nm, 0)) + 1
+	for i in 2: for nm: String in [a, b][i].heard: if not nm in ["step", "vault_air", "giant_storm", "giant_step"]: got[i][nm] = int(got[i].get(nm, 0)) + 1
+	plan.erase("giant_step")   # (his soles in the city are heard as they come down)
+	check("what is heard goes with what happens, on a slow computer too: every sound of it is there, each played as often as it is written, and nothing else; feet, the storage's own hum, and the storm outside",
+		none.is_empty() and got[0] == plan and got[1] == plan and a.heard.count("step") > 8 and ["vault_air", "giant_storm"].all(func(nm: String) -> bool: return a.heard.has(nm) and b.heard.has(nm)), [none, plan, got, a.heard.count("step")])
 	check("it leaves the camera, the picture's settings and both lights as they were, and nothing of itself behind; a phone's giant is his middle mesh",
 		a.back == [] and b.back == [] and a.gone and b.gone and a.least == 0 and b.least == 1, [a.back, b.back, a.gone, b.gone, a.least, b.least])
 	# ---- in the stage itself
@@ -23592,18 +23597,20 @@ func _secret_film() -> void:
 	ct.start_secret(end); var made = ct.film; ct.skip(); var at_once := [made == null and ct.film == null, done[0], ct.active(), stage.call() == was]
 	ct.start_secret(end); go.call(1.0); var up := [ct.film != null, w.group.visible, en.visible, ct.veil.visible]; ct.press(); go.call(1.3); ct.press(); var early := ct.active(); go.call(2.5); var leaf: MeshInstance3D = room[room.keys().filter(func(k: String) -> bool: return k.begins_with("door|"))[0]]
 	var mid := [ct.active(), ct.say.text == SF_LINES[0], leaf.transform != Transform3D.IDENTITY, stage.call() != was]; ct.press(); var pressed := [early, done[0], ct.active(), ct.film == null, ct.veil.visible, ct.say.visible, stage.call() == was, ct.fade.color.a if ct.fade != null else 1.0]
-	ct.start_secret(end); go.call(20.0); var far := [w.group.visible]; ct.abort(); var left_ := [done[0], ct.active(), ct.film == null, stage.call() == was]
+	ct.start_secret(end); go.call(34.0); var far := [w.group.visible]; ct.abort(); var left_ := [done[0], ct.active(), ct.film == null, stage.call() == was]
 	check("in the stage: skipped before its first frame nothing of it is built; a press in its first two and a half seconds (you may be shooting still) does not skip it, one after that does; left for the menu nothing more happens; each time the bathroom is as it was: its door shut and in its own paint, its lights, its picture's settings",
 		at_once == [true, 1, false, true] and up == [true, true, false, true] and mid == [true, true, true, true] and pressed == [true, 2, false, true, false, false, true, 1.0] and far == [false] and left_ == [2, false, true, true], [at_once, up, mid, pressed, far, left_])
 	seed(4711); var draw0 := randi(); seed(4711); ct.start_secret(end); var said := []; var card := []; var t0 := Time.get_ticks_msec(); var steps := 0
-	while ct.active() and steps < 1700:
+	var gone := []
+	while ct.active() and steps < 2800:
 		ct.update(1.0 / 30.0); steps += 1
 		if ct.film == null: break
 		if ct.say.text != "" and not said.has(ct.say.text): said.push_back(ct.say.text)
 		if ct.cap_title.visible and card.is_empty(): card = [ct.cap_title.text, ct.cap_sub.text]
+		if not card.is_empty() and gone.is_empty() and not ct.cap_title.visible: gone = [ct.say.text, ct.cap_sub.visible]
 	var draw1 := randi(); var ms := (Time.get_ticks_msec() - t0) / maxf(steps, 1)
-	check("watched to its end it says its seven lines in the lower bar, and under the last of it what the two are called and how to drink them; the stage is as it was, and the game's random numbers are not touched",
-		said == SF_LINES and card == ["작아지는 약 · 돌아오는 약", "B 키로 마시면 5초 뒤 키가 10분의 1로 · 다시 마시면 돌아옵니다"] and done[0] == 3 and not ct.active() and stage.call() == was and draw0 == draw1, [said, card, done[0], stage.call() == was, draw0 == draw1, "%d steps, %d ms each" % [steps, ms]])
+	check("watched to its end it says its seventeen lines in the lower bar, and as you hold your two what they are called and how to drink them, till she takes hers; the stage is as it was, and the game's random numbers are not touched",
+		said == SF_LINES and card == ["작아지는 약 · 돌아오는 약", "B 키로 마시면 5초 뒤 키가 10분의 1로 · 다시 마시면 돌아옵니다"] and gone == [SF_LINES[14], false] and done[0] == 3 and not ct.active() and stage.call() == was and draw0 == draw1, [said, card, gone, done[0], stage.call() == was, draw0 == draw1, "%d steps, %d ms each" % [steps, ms]])
 	await get_tree().create_timer(0.6).timeout
 	check("the storage's hum fades by itself once the film is over", Snd._hums.all(func(h) -> bool: return not h.p.playing), Snd._hums.map(func(h) -> Array: return [h.name, h.p.playing]))
 	var held := [_sf_held("man"), _sf_held("woman")]
@@ -23612,12 +23619,12 @@ func _secret_film() -> void:
 	Snd.played.clear(); Snd.keep_log = keep[0]; Snd.listener = keep[1]; Snd.listener_yaw = keep[2]
 	for n: Node in [w, cam, en, pr, fxn, lt, ct, glass]: n.queue_free()
 	reset_test_state()
-## the film's last shot, by the points of the 주인공's hands: [the nearest of the right one to the flask's ball (less than nothing: in it), the little bottle's foot over the palm under it] (metres)
+## the shot with your two bottles, by the points of the 주인공's hands: [the nearest of the right one to the flask's ball (less than nothing: in it), the little bottle's foot over the palm under it] (metres)
 func _sf_held(kind: String) -> Array:
 	var hold := Node3D.new(); add_child(hold); var on := {"env": Environment.new(), "kind": kind}; on.cam = Camera3D.new(); on.sun = DirectionalLight3D.new(); on.fill = DirectionalLight3D.new(); for k: String in ["cam", "sun", "fill"]: hold.add_child(on[k])
 	var film := GiantSecret.new(); hold.add_child(film); film.begin(on)
-	while film.ready_ < 8: film.step(0.0)
-	film._cut_to(GiantSecret.SHOTS.size() - 1, 0.0); film.ct = 9.0
+	while film.ready_ < GiantSecret.MADE: film.step(0.0)
+	film._cut_to(SF_SHOTS.find("yours"), 0.0); film.ct = 8.6
 	for i in 30: film._frame(1.0 / 60.0)
 	var ball: Vector3 = film.mine[0].global_position; var foot: Vector3 = film.mine[1].global_position - Vector3(0, PotionArt.G_FOOT * 0.1, 0); var h: Hero = film.hero; var a := h.mi.mesh.surface_get_arrays(0)
 	var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var bn: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]; var wt: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM1]; var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]; var near := INF; var over := INF; var at := PackedVector3Array(); at.resize(vs.size())
@@ -23635,7 +23642,7 @@ func _sf_run(dt: float, phone := false) -> Dictionary:
 	var sun := DirectionalLight3D.new(); hold.add_child(sun); sun.light_energy = 0.33; var fill := DirectionalLight3D.new(); hold.add_child(fill); fill.visible = false
 	var state := func() -> Array: return [cam.fov, cam.near, cam.far, cam.global_transform, env.tonemap_exposure, env.tonemap_white, env.fog_enabled, env.background_color, env.adjustment_enabled, env.ambient_light_energy, sun.light_energy, sun.global_transform, sun.shadow_enabled, fill.visible, fill.light_energy, fill.light_color]
 	var was: Array = state.call(); var film := GiantSecret.new(); film.phone = phone; hold.add_child(film); Snd.keep_log = true; Snd.played.clear(); film.begin({"cam": cam, "env": env, "sun": sun, "fill": fill, "kind": "man"})
-	var o := {"shots": [], "lines": [], "hasty": [], "tell": -1.0, "built": 0, "first": -1.0, "last": -1.0, "dark": [], "size": {}, "even": true, "low": 99.0, "sound": true, "lips": [], "floor": [], "arms": [], "brick": [], "hands": [], "door": []}
+	var o := {"shots": [], "lines": [], "hasty": [], "tell": -1.0, "told": -1.0, "built": 0, "first": -1.0, "last": -1.0, "dark": [], "size": {}, "even": true, "low": 99.0, "sound": true, "lips": [], "floor": [], "arms": [], "brick": [], "hands": [], "door": [], "she": {"cage": 0.0, "past": 0.0, "sip": [], "even": true, "tiny": [], "on": []}}
 	var shot := -1; var line := ""; var line_t := 0.0; var k0 := 1.0; var gulps := {}
 	while not film.step(dt):
 		if film.shot < 0: o.built += 1; continue
@@ -23647,6 +23654,7 @@ func _sf_run(dt: float, phone := false) -> Dictionary:
 			line = film.line; line_t = film.t
 			if line != "": o.lines.push_back(line)
 		if film.tell and o.tell < 0.0: o.tell = film.t
+		if o.tell >= 0.0 and o.told < 0.0 and not film.tell: o.told = film.t
 		if film.black > 0.5 and (o.dark.is_empty() or o.dark[-1] != nm): o.dark.push_back(nm)
 		o.last = film.black
 		if nm in ["door", "enter"]:
@@ -23654,17 +23662,18 @@ func _sf_run(dt: float, phone := false) -> Dictionary:
 			if nm == "door": o.door[1] = maxf(o.door[1], GiantSecret.lever_at(ct)); o.door[2] = film.door.open
 			else: o.door[3] = film.door.open
 		if nm == "find" and ct > 4.0 or nm == "yours": for i in 2: o.hands.push_back(snappedf(film.hero.palm(1 - i).origin.distance_to((film.mine[i] as Node3D).global_position), 0.001))
+		_sf_she(film, nm, ct, o, gulps)
 		if S.clip == "": continue
 		var P := film.rig.pose.P; var X := film.rig.root.transform; var k := X.basis.get_scale().y
 		for v: Vector3 in P: if not v.is_finite(): o.sound = false
 		if not o.size.has(nm): o.size[nm] = [snappedf(k, 0.001), 0.0]; k0 = k
 		o.size[nm][1] = snappedf(k, 0.001)
-		if (nm == "shrink" and k > k0 + 1e-6) or (nm == "grow" and k < k0 - 1e-6): o.even = false
+		if (nm == "shrink" and k > k0 + 1e-6) or (nm in ["grow", "rise"] and k < k0 - 1e-6): o.even = false
 		k0 = k
-		if S.clip in ["drink", "walk", "grow"]: o.low = minf(o.low, minf(P[GiantBones.B_TOEL].y, P[GiantBones.B_TOER].y) - (GiantBones.REST[GiantBones.B_TOEL] as Vector3).y)
-		for q: Array in [["drink", 2.10], ["drink", 2.48], ["drink", 2.86], ["grow", 1.12], ["grow", 1.46]]:
-			if S.clip != q[0] or ct < q[1] or gulps.has(q): continue
-			gulps[q] = true; var flask: bool = q[0] == "drink"; var mouth: Vector3 = (film.flask if flask else film.bottle).global_transform * Vector3(0, PotionArt.TOP if flask else PotionArt.G_TOP, 0); o.lips.push_back(snappedf((X.affine_inverse() * mouth).distance_to(film.lips()), 0.01))
+		if S.clip in ["drink", "rise", "wall", "grow"]: o.low = minf(o.low, minf(P[GiantBones.B_TOEL].y, P[GiantBones.B_TOER].y) - (GiantBones.REST[GiantBones.B_TOEL] as Vector3).y)
+		for at: float in [2.10, 2.48, 2.86]:
+			if nm != "drink" or ct < at or gulps.has([nm, at]): continue
+			gulps[[nm, at]] = true; o.lips.push_back(snappedf((X.affine_inverse() * (film.flask.global_transform * Vector3(0, PotionArt.TOP, 0))).distance_to(film.lips()), 0.01))
 		if nm == "shrink" and ct > 4.3: o.floor.push_back(absf(film.flask.global_position.y - PotionArt.FOOT * GiantSecret.BLUE_K))
 		if nm in ["sofa", "bath"] and ct > 0.9 and o.arms.size() < (2 if nm == "sofa" else 4):
 			for h: String in ["hand_l", "hand_r"]: o.arms.push_back(snappedf(P[GiantBones.B_HANDL if h == "hand_l" else GiantBones.B_HANDR].distance_to(GiantSecret.CLIPS[nm][h][0][1].w), 0.01))
@@ -23674,3 +23683,43 @@ func _sf_run(dt: float, phone := false) -> Dictionary:
 			if ct >= 2.70: o.brick[1] = minf(o.brick[1], off)
 	o.heard = Snd.played.duplicate(); Snd.played.clear(); Snd.keep_log = false; o.least = film.rig.least; film.end(); var now: Array = state.call(); o.back = range(was.size()).filter(func(i: int) -> bool: return now[i] != was[i]); o.gone = film.is_queued_for_deletion()
 	hold.queue_free(); return o
+## what is to be seen of his wife and of the man he was at a moment of it: how big she is, the bottles at their lips, what she stands on
+func _sf_she(film: GiantSecret, nm: String, ct: float, o: Dictionary, gulps: Dictionary) -> void:
+	for who in [film.wife, film.man]: if who.root.visible: for v: Vector3 in who.pose.P: if not v.is_finite(): o.sound = false
+	if not film.wife.root.visible: return
+	var X: Transform3D = film.wife.root.global_transform; var k := X.basis.get_scale().y * GiantTale.M; var she: Dictionary = o.she; var p: GiantPose = film.wife.pose
+	var sole := func(b: int) -> Vector3: return X * (p.P[b] - Vector3(0, (p.who.rest[b] as Vector3).y, 0)) - GiantSecret.UNDER_
+	match nm:
+		"cage": she.cage = k
+		"couple": she.past = k
+		"gulp":
+			for at: float in [2.12, 2.52, 2.92]:
+				if ct < at or gulps.has([nm, at]): continue
+				gulps[[nm, at]] = true; var M: Transform3D = film.man.root.global_transform.affine_inverse(); o.lips.push_back(snappedf((M * (film.ruby.global_transform * Vector3(0, 0.1475, 0))).distance_to(M * film.man.at(GiantBones.B_HEAD, (GiantBones.REST[GiantBones.B_HEAD] as Vector3) + Vector3(0.0, -1.18, 2.42))), 0.01))
+		"sip":
+			if she.sip.is_empty(): she.sip = [snappedf(k, 0.0001), k]
+			if k > float(she.sip[1]) + 1e-6: she.even = false
+			she.sip[1] = snappedf(k, 0.00001)
+			for at: float in [1.80, 2.10]:
+				if ct < at or gulps.has([nm, at]): continue
+				gulps[[nm, at]] = true; o.lips.push_back(snappedf((X.affine_inverse() * (film.flask.global_transform * Vector3(0, PotionArt.TOP, 0))).distance_to(p.P[GiantBones.B_HEAD] + p.G[GiantBones.B_HEAD] * GiantTale.LIPS), 0.01))
+		"out", "face", "palm", "ear":
+			she.tiny.push_back(k / GiantTiny.K)
+			if gulps.has(nm) or ct < {"out": 2.0, "face": 0.8, "palm": 2.0, "ear": 3.0}[nm]: return
+			gulps[nm] = true
+			if nm == "out": she.on.push_back([nm, snappedf(minf(sole.call(GiantBones.B_TOEL).y, sole.call(GiantBones.B_TOER).y), 0.001)])   # (level there)
+			elif nm == "palm": for b: int in [GiantBones.B_TOEL, GiantBones.B_TOER]: var s: Vector3 = sole.call(b); she.on.push_back([nm, snappedf(s.y - _sf_top(film.tiny.hand.mesh, s), 0.001)])
+			else: var s: Vector3 = GiantTiny.SEAT if nm == "ear" else sole.call(GiantBones.B_TOEL); she.on.push_back([nm, snappedf(s.y - _sf_top(film.tiny.ear.mesh if nm == "ear" else film.tiny.hand.mesh, s), 0.001)])
+## how high a mesh lies under a place (the first of it met from 1 above)
+func _sf_top(m: ArrayMesh, at: Vector3) -> float:
+	var top := -INF
+	for s in m.get_surface_count():
+		var A := m.surface_get_arrays(s)
+		if A[Mesh.ARRAY_INDEX] == null: continue   # (points only: where the hairs stand)
+		var V: PackedVector3Array = A[Mesh.ARRAY_VERTEX]; var I: PackedInt32Array = A[Mesh.ARRAY_INDEX]
+		for t in range(0, I.size(), 3):
+			var a := V[I[t]]; var b := V[I[t + 1]]; var c := V[I[t + 2]]
+			if minf(a.x, minf(b.x, c.x)) > at.x or maxf(a.x, maxf(b.x, c.x)) < at.x or minf(a.z, minf(b.z, c.z)) > at.z or maxf(a.z, maxf(b.z, c.z)) < at.z: continue
+			var hit = Geometry3D.ray_intersects_triangle(at + Vector3(0, 1, 0), Vector3.DOWN, a, b, c)
+			if hit != null: top = maxf(top, hit.y)
+	return top

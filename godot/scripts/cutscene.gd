@@ -529,7 +529,7 @@ func _giant(dt: float) -> void:
 		if film.line != str(C.get("line", "")): C.line = film.line; say_t = 0.0; if film.line != "": say.text = film.line; C.long = say_long(film.line)
 		say_t += dt; var on := clampf(say_t / 0.35, 0.0, 1.0) * clampf((float(C.get("long", 0.0)) - say_t) / 0.35, 0.0, 1.0)
 		say.modulate.a = on if film.line != "" else maxf(say.modulate.a - dt / 0.15, 0.0)
-		if after and film.tell and not cap_title.visible: _show(MINE, mine_how())
+		if after and film.tell != bool(C.get("told", false)): C.told = film.tell; _show(MINE if film.tell else "", mine_how() if film.tell else "")   # (gone again as she takes hers from your hand)
 		if film.card and not card.visible: card.text = GIANT_NAME; card.add_theme_color_override("font_color", GIANT_COL); card.visible = true; card_t = 0.0
 	if over: finish()
 ## how long a line stands: long enough to be read twice over by most

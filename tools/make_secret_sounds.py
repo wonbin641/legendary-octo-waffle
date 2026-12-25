@@ -5,12 +5,18 @@ SHOTS와 LATCH·CREAK·AJAR를 따릅니다(바꾸면 여기도 고칩니다).
 - vault_latch: 거대한 문의 손잡이가 내려가고 빗장이 빠지는 소리
 - vault_creak: 문이 돌아가는 소리(4.6초 동안 돌다가 멎음). 삐걱임은 돌쩌귀가 붙었다 미끄러졌다 하는 소리라, 문의 빠르기를 따라갑니다
 - vault_air: 보관소의 공기(6초 고리): 수백 개의 병이 희미하게 울리고, 가끔 방울이 올라옵니다
-- vault_score1: 문이 열리고 보관소가 드러나 칠판에 이를 때까지(15.2초)
-- vault_score2: 회상(24초): 오르골로 천천히, 장난감 집에서는 한 마디 0.9초의 왈츠로. 돌아오는 약에서 부풀어 원래 크기에 닿음
-- vault_score3: 주인공이 두 약을 얻음(10.9초)
+- vault_roll: 빈 병이 마룻바닥에 떨어져 굴러가다 멎는 소리(2초)
+- vault_lock: 새장의 커다란 자물쇠. 열쇠가 돌고, 고리가 잠기고(0.47초), 열쇠가 빠짐
+- vault_breath: 손바닥에 선 아주 작은 사람에게 들리는, 주인공의 숨
+- vault_score1: 문이 열리고 보관소와 새장이 드러날 때까지(15.2초)
+- vault_score2: 부인의 이야기(31.2초): 오르골 가락이 본래 부인의 것이었음. 함께 살던 집, 마지막 한 방울, 구르는 병, 거인, 도시, 자물쇠
+- vault_score3: 장난감 집(14.5초): 한 마디 0.783초의 왈츠로, 두 마디마다 소파·욕조·블록. 돌아오는 약에서 부풀어 원래 크기에 닿음
+- vault_score4: 주인공이 두 약을 얻음(7.7초)
+- vault_score5: 부인이 작아져 손바닥으로, 귓속으로(19.4초). 풀리지 않은 화음으로 끝나 묻는 말로 이어짐
+- guide_yes, guide_no: 그 물음의 답. 받으면 부인의 오르골로 풀리고, 받지 않으면 하프의 빈 5도
 곡은 이 게임을 위해 새로 지었습니다. 선율은 첫 컷씬에서 거인이 혼자 놀 때의 오르골(giant_box)이고, 그가 약을 마시고 그 안에서 놀았다는
 이야기라 같은 선율이 이어집니다. 병을 따고 마시고 변하는 소리는 make_potion_sounds.py의 pot_*를 함께 씁니다: pot_shrink는 도의 다섯
-음(바장조의 딸림화음)으로 내려와 왈츠로 이어지고, pot_grow는 0.891배로 느리게 틀어 내림나장조의 으뜸화음에 닿습니다.
+음(바장조의 딸림화음)으로 내려와 왈츠로 이어지고(부인의 것은 4도 위, 1.335배), pot_grow는 0.891배로 느리게 틀어 내림나장조의 으뜸화음에 닿습니다.
 난수는 소리마다 정해진 시드라 돌릴 때마다 같은 소리가 나옵니다. 모노 16비트, 절반 크기로 적습니다.
   python3 tools/make_secret_sounds.py               # 모두 (1분쯤)
   python3 tools/make_secret_sounds.py vault_creak   # 이름(앞부분)을 주면 그것만
@@ -103,55 +109,165 @@ def score1():
     for b, n in [(0, 'F2'), (3, 'C3')]: s.pizz(12.12 + b * 0.5, n, 0.34)
     s.glass(12.1, 'C5', 2.6, 0.08); return s.done(0.60, 2.4, 0.42, 0.35)
 
-BAR = 0.9; W = 8.85
+def low(names, d=-1): return ' '.join(octv(n, d) for n in names.split())
+SECOND = [(0, 'A5', 1), (1, 'C6', .5), (1.5, 'D6', .5), (2, 'C6', 1), (3, 'Bb5', .5), (3.5, 'C6', .5), (4, 'Bb5', .5), (4.5, 'G5', .5), (5, 'E5', 1), (6, 'F5', .5), (6.5, 'A5', .5), (7, 'D6', 1), (8, 'Bb5', 1)]
+HER = 15.30     # (where in the film her piece begins: while she gets up from her thimble)
 def score2():
-    """from the flask in his hand (the clip's 0.25). He drinks 1.70 to 2.75, puts it down at 4.0, shrinks 5.30 to 7.50; up the steps from 8.85, a bar to 0.9 s: sofa on the third, bath on the fifth, bricks on the seventh; then the other bottle, and he grows from 20.30 to 22.80"""
-    s = Score(24.1, 7302)
-    for b, n, d in TUNE[8:]: s.box(0.12 + (b - 6) * 0.5, n, d * 0.5, 0.42 if b % 3 == 0 else 0.33)
-    for b, n in UNDER[6:]: s.box(0.12 + (b - 6) * 0.5, n, 0.5, 0.16)
-    for at, n in [(0.12, 'Bb2'), (1.62, 'C3'), (2.62, 'F2')]: s.pizz(at, n, 0.36)
-    s.flute(1.62, 'G5', 0.9, 0.10); s.flute(2.62, 'A5', 0.55, 0.10); s.bass(0.0, 3.1, 'F2', 0.16, 0.8, 0.5)
-    for at, n in [(3.12, 'A3'), (3.40, 'G3'), (3.68, 'E3'), (3.96, 'C3')]: s.pizz(at, n, 0.40)   # (down with him to the floor)
-    s.bass(4.15, 3.5, 'C2', 0.50, 0.85, 0.7); s.shiver(4.2, 3.0, 'G3 Bb3', 0.06, 0.42, 0.50); s.glass(4.5, 'E5', 2.6, 0.12); s.glass(4.9, 'Bb5', 2.3, 0.10); s.choir(5.2, 2.0, 'C3 G3', 'E4 Bb4', 0.50, 0.50)
-    for k in range(8): s.tom(5.30 - 0.12 * (8 - k), 0.04 + 0.022 * k)
-    for at, n, v in [(7.95, 'C5', 0.30), (8.25, 'D5', 0.34), (8.55, 'E5', 0.40)]: s.pizz(at, n, v); s.glock(at, octv(n, 2), 0.05)   # (one, two, three: a small man's steps)
+    """her story, the film's 15.30 to 46.4. The tune was hers all along: she speaks at 17.10, of him at 21.80; their home from 25.40; he drinks it all from 30.00
+    (31.30, 31.70, 32.10); the bottle rolls from 32.60; the cottage bursts at 34.95, he has risen by 37.3; the wall goes at 39.55; the lock at 43.62"""
+    s = Score(31.2, 7304); f = lambda film: film - HER
+    s.bass(0.0, 1.9, 'C2', 0.20, 0.8, 0.6); s.glass(0.15, 'G5', 1.7, 0.08); s.run(0.92, 'C4 E4 G4 Bb4 C5 E5 G5', 0.12, 0.13, 0.24)
+    q = 0.52; A = f(17.10)
+    for b, n, d in TUNE[:12]: s.flute(A + b * q, octv(n, -1), d * q * 0.95, 0.34 if b % 3 == 0 else 0.28); s.box(A + b * q, n, d * q, 0.17)
+    for b, n in UNDER[:9]: s.harp(A + b * q, octv(n, -1), 0.20, 1.1)
+    for b, n in [(0, 'F2'), (3, 'C2'), (6, 'Bb1')]: s.bass(A + b * q, 3 * q * 0.97, n, 0.34, 0.85, 0.12)
+    s.choir(A, 3 * q, 'F3 C4', 'A4', 0.16, 0.35); s.choir(A + 3 * q, 3 * q, 'E3 C4', 'G4', 0.16, 0.35); s.choir(A + 6 * q, 3 * q, 'D3 Bb3', 'F4', 0.18, 0.35)
+    # he was a man as others are
+    B = f(21.80); s.bass(B, 1.8, 'Bb1', 0.30, 0.85, 0.15); s.bass(B + 1.8, 1.8, 'C2', 0.32, 0.85, 0.15); s.choir(B, 1.85, 'Bb2 F3', 'D4 A4', 0.26, 0.42); s.choir(B + 1.8, 1.75, 'C3 G3', 'Bb3 E4', 0.28, 0.42)
+    for k, n in enumerate('D6 A5 F5 G5 Bb5 C6'.split()): s.box(B + k * 0.6, n, 0.6, 0.27 if k % 3 == 0 else 0.22); s.harp(B + k * 0.6 + 0.3, octv(n, -1), 0.13, 1.2)
+    s.run(B + 2.90, 'C4 E4 G4 C5 E5 G5 C6', 0.10, 0.14, 0.32)
+    # their home
+    D = f(25.40); q = 0.51
+    for b, n, d in SECOND: s.flute(D + b * q, n, d * q * 0.93, 0.29 if b % 3 == 0 else 0.24); s.glock(D + b * q, n, 0.060, 0.4)
+    for k, (r, c) in enumerate([('F2', 'A3 C4'), ('C2', 'Bb3 E4'), ('Bb1', 'Bb3 D4')]):
+        at = D + 3 * k * q; s.bass(at, 2.7 * q, r, 0.34, 0.85, 0.05, 0.15); s.pizz(at, octv(r, 1), 0.42); s.harp(at, octv(r, 1), 0.24)
+        for b in (1, 2):
+            for n in c.split(): s.pizz(at + b * q, n, 0.19)
+    s.choir(D, 6 * q, 'F3 C4', 'A4', 0.17, 0.38); s.choir(D + 6 * q, 3 * q, 'F3 Bb3', 'D4', 0.18, 0.38)
+    # and he drinks all there is of it: her music box runs down
+    G = f(30.00); s.bass(G, 2.55, 'Db2', 0.55, 0.88, 0.45); s.shiver(G, 2.50, 'F3 Ab3 B3', 0.05, 0.62, 0.55); s.glass(G + 0.5, 'B5', 2.0, 0.13)
+    for at, n, v in [(0.03, 'A5', 0.26), (0.62, 'F5', 0.22), (1.34, 'Db5', 0.20), (2.16, 'B4', 0.18)]: s.box(G + at, n, 0.7, v)
+    for film, n, v in [(31.30, 'Db3', 0.42), (31.70, 'C3', 0.46), (32.10, 'B2', 0.52)]: s.pizz(f(film), n, v); s.tom(f(film), 0.22)
+    # the bottle rolls; a heart
+    R = f(32.60); s.bass(R, 1.8, 'D2', 0.13, 0.8, 0.4); s.shiver(R + 0.1, 1.75, 'D3 Eb3', 0.02, 0.20, 0.5)
+    for at, v in [(0.28, 0.24), (0.56, 0.15), (1.12, 0.32), (1.40, 0.20)]: s.drum(R + at, v, True)
+    # he is a giant: the power of it, his four notes
+    X = f(34.95)
+    for k in range(9): s.tom(X - 0.062 * (9 - k), 0.12 + 0.055 * k)
+    s.drum(X, 1.0, True); s.drum(X + 0.012, 0.7); s.brass(X, 1.0, 'D2 A2 D3 F3 A3', 1.0, 0.85); s.choir(X, 2.4, 'D3 A3', 'D4 F4 A4', 0.95, 0.70); s.bass(X, 2.3, 'D2', 1.0, 0.9, 0.03); s.shiver(X + 0.25, 3.7, 'D3 A3 Eb4', 0.22, 0.72, 0.6)
+    for film, n, d in [(35.75, 'D2 D3', 0.60), (36.35, 'F2 F3', 0.55), (36.90, 'Eb2 Eb3', 0.38), (37.30, 'Ab2 Ab3', 1.55)]: s.drum(f(film), 0.85, True); s.brass(f(film), d, n, 0.92, 0.95); s.bass(f(film), d, n.split()[0], 0.9, 0.8, 0.03)
+    s.choir(f(37.30), 1.6, 'D3 Ab3', 'D4 F4 B4', 0.92, 0.70); s.brass(f(37.30), 1.5, 'D3 B3', 0.72, 0.5)
+    # the cities, half a step up
+    Y = f(39.55)
+    for k in range(7): s.tom(Y - 0.070 * (7 - k), 0.16 + 0.07 * k)
+    s.drum(Y, 1.0, True); s.drum(Y + 0.012, 0.8); s.brass(Y, 0.62, 'Eb2 Bb2 Eb3 Gb3 Bb3', 1.0, 0.90); s.choir(Y, 2.35, 'Eb3 Bb3', 'Eb4 Gb4 Bb4', 0.95, 0.72); s.shiver(Y, 2.5, 'Eb3 Bb3', 0.45, 0.75, 0.6)
+    for at, n, d in [(0.66, 'Gb2 Gb3', 0.60), (1.30, 'E2 E3', 0.42), (1.74, 'A2 A3', 0.80)]: s.drum(Y + at, 0.9, True); s.brass(Y + at, d, n, 0.95, 0.95); s.bass(Y + at, d, n.split()[0], 0.9, 0.8, 0.03)
+    s.brass(Y + 1.74, 0.80, 'Eb3 C4', 0.75, 0.5)
+    # and she behind her bars: what is left of the tune
+    L = f(42.20); s.bass(L + 0.05, 4.0, 'D2', 0.20, 0.85, 0.2); s.shiver(L + 0.05, 1.5, 'D3 F3', 0.26, 0.05, 0.5); s.drum(f(43.62), 0.34, True); s.choir(f(43.75), 2.4, 'D3 A3', '', 0.16, 0.4)
+    for at, n, v in [(1.98, 'A5', 0.36), (2.52, 'C6', 0.27), (2.79, 'A5', 0.25), (3.10, 'F5', 0.31), (3.74, 'D5', 0.26)]: s.box(L + at, n, 0.7, v)
+    s.glass(L + 2.0, 'D5', 1.8, 0.07); return s.done(0.62, 2.0, 0.34, 0.45)
+
+BAR = 0.783; W = 5.49
+def score3():
+    """the toy house, from the film's 46.41 (the drinking clip's 1.36). He drinks at 0.64, 1.02, 1.40, shrinks 2.44 to 4.64; up the steps; from 5.49 a waltz, two bars each: sofa, bath, bricks; then the other bottle, and he grows from 10.92 to 13.42"""
+    s = Score(14.5, 7302)
+    for b, n, d in TUNE[12:]: s.box(0.05 + (b - 9) * 0.5, n, d * 0.5, 0.42 if b == 9 else 0.33)
+    for b, n in UNDER[9:]: s.box(0.05 + (b - 9) * 0.5, n, 0.5, 0.16)
+    for at, n in [(0.05, 'C3'), (0.64, 'G3'), (1.02, 'E3'), (1.40, 'C3')]: s.pizz(at, n, 0.38)
+    s.flute(0.05, 'G5', 0.9, 0.10); s.flute(1.05, 'A5', 0.6, 0.10)
+    s.bass(1.75, 3.2, 'C2', 0.50, 0.85, 0.6); s.shiver(1.8, 2.9, 'G3 Bb3', 0.06, 0.42, 0.50); s.glass(1.95, 'E5', 2.6, 0.12); s.glass(2.3, 'Bb5', 2.3, 0.10); s.choir(2.40, 2.1, 'C3 G3', 'E4 Bb4', 0.50, 0.50)
+    for k in range(6): s.tom(2.44 - 0.11 * (6 - k), 0.05 + 0.03 * k)
+    for at, n, v in [(4.70, 'C5', 0.30), (4.96, 'D5', 0.34), (5.22, 'E5', 0.40)]: s.pizz(at, n, v); s.glock(at, octv(n, 2), 0.05)   # (one, two, three: a small man's steps)
     # the waltz
-    bass = ['F2', 'F2', 'C2', 'D2', 'C2', 'F2', 'C2', 'Bb1', 'F2']; ch = ['A3 C4', 'A3 C4', 'Bb3 E4', 'A3 F4', 'Bb3 E4', 'A3 C4', 'Bb3 E4', 'Bb3 D4', 'A3 Eb4']; q = BAR / 3
-    for k in range(9):
-        at = W + k * BAR; s.pizz(at, octv(bass[k], 1), 0.50); s.bass(at, 0.26, bass[k], 0.42, 0.8, 0.012, 0.25)
+    bass = ['F2', 'C2', 'D2', 'C2', 'F2', 'C2']; ch = ['A3 C4', 'Bb3 E4', 'A3 F4', 'Bb3 E4', 'A3 C4', 'Bb3 E4']; q = BAR / 3
+    for k in range(6):
+        at = W + k * BAR; s.pizz(at, octv(bass[k], 1), 0.50); s.bass(at, 0.24, bass[k], 0.42, 0.8, 0.012, 0.25)
         for b in (1, 2):
             for n in ch[k].split(): s.pizz(at + b * q, n, 0.21 if b == 1 else 0.17)
         s.put(at + q * 1, rm.v_jingle(0.10)); s.put(at + q * 2, rm.v_jingle(0.075)); s.put(at, rm.v_frame('d', 0.22))
-    for b, n, d in TUNE:   # (first the flute, the music box with it)
-        at = W + BAR + b * q; s.flute(at, n, d * q * 0.92, 0.30 if b % 3 == 0 else 0.25); s.box(at, n, d * q, 0.26)
-    SECOND = [(0, 'A5', 1), (1, 'C6', .5), (1.5, 'D6', .5), (2, 'C6', 1), (3, 'Bb5', .5), (3.5, 'C6', .5), (4, 'Bb5', .5), (4.5, 'G5', .5), (5, 'E5', 1), (6, 'F5', .5), (6.5, 'A5', .5), (7, 'D6', 1), (8, 'Bb5', 1), (9, 'A5', .5), (9.5, 'C6', .5), (10, 'Eb6', 1.8)]
-    for b, n, d in SECOND: at = W + 5 * BAR + b * q; s.flute(at, n, d * q * 0.92, 0.30 if b % 3 == 0 else 0.26); s.glock(at, octv(n, 1), 0.085, 0.3); s.box(at, n, d * q, 0.24)
-    for k, n in [(5, 'F4'), (6, 'E4'), (7, 'D4'), (8, 'C4')]: s.bass(W + k * BAR, BAR * 0.92, n, 0.17, 0.62, 0.10)   # (a cello over it, the second time)
+    for b, n, d in TUNE: at = W + b * q; s.flute(at, n, d * q * 0.92, 0.30 if b % 3 == 0 else 0.25); s.box(at, n, d * q, 0.26)   # (first the flute, the music box with it)
+    for b, n, d in SECOND[:9]: at = W + 4 * BAR + b * q; s.flute(at, n, d * q * 0.92, 0.30 if b % 3 == 0 else 0.26); s.glock(at, octv(n, 1), 0.085, 0.3); s.box(at, n, d * q, 0.24)
+    for k, n in [(4, 'F4'), (5, 'E4')]: s.bass(W + k * BAR, BAR * 0.92, n, 0.17, 0.62, 0.10)   # (a cello over it, the second time)
     # the other bottle: F with its seventh, held; and home to B flat as he is himself again
-    G = W + 9 * BAR; s.bass(G, 3.6, 'F2', 0.34, 0.85, 0.35); s.shiver(G + 0.2, 6.0, 'C4 Eb4', 0.05, 0.50, 0.45); s.glass(G + 0.3, 'A5', 2.6, 0.10)
-    for at, n, v in [(0.10, 'C6', 0.30), (0.65, 'A5', 0.26), (1.25, 'F5', 0.24), (1.85, 'Eb5', 0.22), (2.55, 'F4', 0.26)]: s.box(G + at, n, 0.6, v)
-    UP = G + 3.35; END = UP + 2.5; s.bass(UP - 0.1, 2.6, 'F1', 0.75, 0.9, 1.6); s.choir(UP + 0.2, 2.35, 'F3 C4', 'Eb4 A4', 0.62, 0.55)
+    G = W + 6 * BAR; s.bass(G, 1.0, 'F2', 0.34, 0.85, 0.25); s.shiver(G + 0.05, 3.2, 'C4 Eb4', 0.05, 0.50, 0.45); s.glass(G + 0.1, 'A5', 1.6, 0.10)
+    for at, n, v in [(0.04, 'C6', 0.30), (0.40, 'A5', 0.26), (0.74, 'F4', 0.26)]: s.box(G + at, n, 0.6, v)
+    UP = 10.92; END = UP + 2.5; s.bass(UP - 0.1, 2.6, 'F1', 0.75, 0.9, 1.6); s.choir(UP + 0.2, 2.35, 'F3 C4', 'Eb4 A4', 0.62, 0.55)
     y = sum(rm.v_brass(NOTE(n), 2.55, 0.85, 4) for n in 'F2 C3 Eb3 A3'.split()); t = np.arange(len(y)) / mm.SR; s.put(UP, y * np.interp(t, [0, 1.2, 2.45, 2.6], [0.05, 0.30, 1.0, 0.0]), 0.50)
     for k in range(16): s.tom(END - 2.0 * (1 - k / 16) ** 1.35, 0.05 + 0.030 * k)
-    s.drum(END, 0.95, True); s.drum(END + 0.012, 0.6); s.brass(END, 1.15, 'Bb1 F2 Bb2 D3 F3 Bb3', 0.85, 0.62); s.choir(END, 1.2, 'Bb3 F3', 'D4 F4 Bb4 D5', 0.85, 0.60); s.bass(END, 1.2, 'Bb1', 0.9, 0.9, 0.02); s.run(END + 0.02, 'Bb3 D4 F4 Bb4 D5 F5 Bb5', 0.05, 0.42, 0.3); s.stars(END, END + 0.9, 'F6 Bb6 D7', 5, 0.11)
-    return s.done(0.62, 2.0, 0.34, 0.5)
+    s.drum(END, 0.95, True); s.drum(END + 0.012, 0.6); s.brass(END, 0.95, 'Bb1 F2 Bb2 D3 F3 Bb3', 0.85, 0.62); s.choir(END, 1.0, 'Bb3 F3', 'D4 F4 Bb4 D5', 0.85, 0.60); s.bass(END, 1.0, 'Bb1', 0.9, 0.9, 0.02); s.run(END + 0.02, 'Bb3 D4 F4 Bb4 D5 F5 Bb5', 0.05, 0.42, 0.3); s.stars(END, END + 0.7, 'F6 Bb6 D7', 4, 0.11)
+    return s.done(0.62, 2.0, 0.34, 0.45)
 
-def score3():
-    """the 주인공 along the shelf; the flask from 1.55, the little one from 2.75; both shown at 4.2, and theirs from 5.5"""
-    s = Score(10.9, 7303); s.bass(0.0, 2.2, 'G2', 0.24, 0.8, 0.4); s.bass(2.2, 2.0, 'C2', 0.28, 0.8, 0.3)
-    for i in range(9): s.pizz(0.08 + i * 0.45, ['G3', 'D4', 'Bb3', 'D4', 'G3', 'C4', 'E4', 'Bb3', 'E4'][i], 0.26 if i % 3 else 0.32)
-    for at, n, v in [(0.08, 'D6', 0.20), (0.53, 'Bb5', 0.17), (0.98, 'G5', 0.17), (1.43, 'A5', 0.20), (1.88, 'Bb5', 0.20), (2.33, 'C6', 0.24), (3.23, 'E6', 0.24), (3.68, 'G6', 0.20)]: s.box(at, n, 0.6, v); s.glock(at, octv(n, 1), 0.035)
-    s.glass(2.3, 'C5', 1.9, 0.10); s.glass(3.2, 'E5', 1.2, 0.11); s.shiver(2.6, 2.8, 'G3 Bb3', 0.04, 0.34, 0.42); s.run(4.28, 'C4 E4 G4 Bb4 C5 E5 G5 Bb5', 0.140, 0.24, 0.40)
-    A = 5.5; N = 0.115
+def score4():
+    """the two bottles, from the film's 60.59 (the clip's 1.21): the flask from 1.10, the little one from 2.05, both shown at 3.0, and yours from 4.10"""
+    s = Score(7.7, 7303); s.bass(0.0, 1.5, 'G2', 0.24, 0.8, 0.3); s.bass(1.5, 1.6, 'C2', 0.28, 0.8, 0.3)
+    for i in range(7): s.pizz(0.05 + i * 0.43, ['G3', 'D4', 'Bb3', 'G3', 'C4', 'E4', 'Bb3'][i], 0.26 if i % 3 else 0.32)
+    for at, n, v in [(0.05, 'D6', 0.20), (0.48, 'Bb5', 0.17), (0.80, 'A5', 0.18), (1.12, 'C6', 0.25), (1.62, 'Bb5', 0.18), (2.06, 'E6', 0.25), (2.52, 'G6', 0.20)]: s.box(at, n, 0.6, v); s.glock(at, octv(n, 1), 0.035)
+    s.glass(1.1, 'C5', 1.6, 0.10); s.glass(2.05, 'E5', 1.2, 0.11); s.shiver(1.5, 2.5, 'G3 Bb3', 0.04, 0.34, 0.42); s.run(2.98, 'C4 E4 G4 Bb4 C5 E5 G5 Bb5', 0.130, 0.24, 0.40)
+    A = 4.10; N = 0.115
     for k in range(6): s.tom(A - 0.10 * (6 - k), 0.05 + 0.03 * k)
-    for i, n in enumerate('F5 A5 C6 F6'.split()): s.glock(A - (3 - i) * N, n, 0.30 if i == 3 else 0.20, 0.8); s.box(A - (3 - i) * N, n, 0.6, 0.34); s.flute(A - (3 - i) * N, n, 1.5 if i == 3 else N, 0.26)
-    s.drum(A, 0.50, True); s.bass(A, 2.4, 'F2', 0.62, 0.85, 0.05); s.bass(A, 2.4, 'C3', 0.30, 0.7, 0.08); s.brass(A, 1.9, 'F2 C3 F3 A3', 0.62, 0.42); s.choir(A, 2.4, 'F3 C4', 'A4 C5 F5', 0.72, 0.56); s.run(A + 0.02, 'F4 A4 C5 F5 A5 C6 F6 A6 C7', 0.055, 0.36, 0.24); s.stars(A + 0.2, A + 2.2, 'F6 A6 C7 F7', 8, 0.11)
-    for b, n, d in [(0, 'A5', 1), (1, 'C6', .5), (1.5, 'A5', .5), (2, 'F5', 1), (3, 'G5', 1), (4, 'E5', 1), (5, 'F5', 1)]: s.box(A + 1.95 + b * 0.42, n, d * 0.42, 0.30 if b % 3 == 0 else 0.24)
-    for b, n in [(0, 'F3'), (3, 'C3'), (5, 'F3')]: s.pizz(A + 1.95 + b * 0.42, n, 0.30)
-    s.glass(A + 4.05, 'C6', 1.0, 0.08); s.harp(A + 4.05, 'F6', 0.22, 1.2); s.bass(A + 2.2, 3.0, 'F2', 0.20, 0.8, 0.5); return s.done(0.56, 2.0, 0.36, 0.7)
+    for i, n in enumerate('F5 A5 C6 F6'.split()): s.glock(A - (3 - i) * N, n, 0.30 if i == 3 else 0.20, 0.8); s.box(A - (3 - i) * N, n, 0.6, 0.34); s.flute(A - (3 - i) * N, n, 1.3 if i == 3 else N, 0.26)
+    s.drum(A, 0.50, True); s.bass(A, 2.0, 'F2', 0.62, 0.85, 0.05); s.bass(A, 2.0, 'C3', 0.30, 0.7, 0.08); s.brass(A, 1.6, 'F2 C3 F3 A3', 0.62, 0.42); s.choir(A, 2.0, 'F3 C4', 'A4 C5 F5', 0.72, 0.56); s.run(A + 0.02, 'F4 A4 C5 F5 A5 C6 F6 A6 C7', 0.055, 0.36, 0.24); s.stars(A + 0.2, A + 1.8, 'F6 A6 C7 F7', 7, 0.11)
+    for b, n, d in [(0, 'A5', 1), (1, 'C6', .5), (1.5, 'A5', .5), (2, 'F5', 1), (3, 'G5', 1), (4, 'E5', 1), (5, 'F5', 1)]: s.box(A + 1.50 + b * 0.33, n, d * 0.33, 0.30 if b % 3 == 0 else 0.24)
+    for b, n in [(0, 'F3'), (3, 'C3'), (5, 'F3')]: s.pizz(A + 1.50 + b * 0.33, n, 0.30)
+    s.bass(A + 1.8, 1.7, 'F2', 0.20, 0.8, 0.4); return s.done(0.56, 2.0, 0.36, 0.45)
+
+TINY = 68.09    # (where in the film the last piece begins: you hand her the flask)
+def score5():
+    """no bigger than a fingernail, the film's 68.09 to its end at 86.88. She has the flask at 0.80, drinks at 1.74 and 2.02, shrinks 2.62 to 3.97 (pot_shrink a fourth
+    up: from F to B flat); her steps from 5.34, one each 0.42; your face at 7.60; on your hand from 9.30; in your ear from 13.20. It ends as a question does"""
+    s = Score(19.4, 7305)
+    for at, n in [(0.05, 'C3'), (0.45, 'G3'), (0.85, 'Bb3'), (1.25, 'C3'), (1.74, 'E3'), (2.02, 'F2')]: s.pizz(at, n, 0.36)
+    for at, n, v in [(0.05, 'G5', 0.26), (0.45, 'A5', 0.23), (0.85, 'Bb5', 0.30), (1.74, 'C6', 0.24), (2.02, 'E6', 0.24)]: s.box(at, n, 0.6, v); s.glock(at, octv(n, 1), 0.030)
+    s.bass(2.35, 2.55, 'F2', 0.44, 0.85, 0.35); s.shiver(2.4, 2.4, 'C4 Eb4', 0.05, 0.38, 0.45); s.glass(2.55, 'A5', 2.0, 0.11); s.glass(2.8, 'Eb6', 1.8, 0.08); s.choir(2.6, 2.0, 'F3 C4', 'A4 Eb5', 0.34, 0.45)
+    # the steps of someone a hundredth as tall as you
+    O = 5.0; s.bass(O, 2.5, 'Bb1', 0.20, 0.8, 0.2)
+    for k, (n, p) in enumerate(zip('F6 D6 F6 G6 F6 D6 Eb6'.split(), 'Bb3 F4 D4 Bb3 F4 D4 A3'.split())): at = O - 0.08 + 0.42 * k; (s.glock(at, n, 0.17, 0.35), s.box(at, n, 0.3, 0.20), s.pizz(at, p, 0.24)) if k else None; s.glock(at + 0.21, octv(p, 2), 0.045, 0.25)
+    # your face, as big as a house
+    Q = 7.6; s.bass(Q - 0.15, 1.85, 'Eb2', 0.55, 0.9, 0.45); s.bass(Q - 0.15, 1.85, 'Bb2', 0.30, 0.8, 0.5); s.choir(Q - 0.1, 1.85, 'Eb3 Bb3', 'G4 D5 F5', 0.46, 0.60); s.run(Q + 0.02, 'Eb4 G4 Bb4 D5 F5 G5 Bb5 D6 F6', 0.075, 0.18, 0.30); s.glass(Q + 0.1, 'D6', 1.6, 0.10)
+    # her tune, a fourth up: on your palm
+    P = 9.3; q = 0.433; HERS = [(0, 'D5', 1), (1, 'F5', .5), (1.5, 'D5', .5), (2, 'Bb4', 1), (3, 'C5', 1), (4, 'Eb5', .5), (4.5, 'C5', .5), (5, 'A4', 1), (6, 'Bb4', .5), (6.5, 'C5', .5), (7, 'D5', 1), (8, 'G4', 1)]
+    for b, n, d in HERS: s.flute(P + b * q, n, d * q * 0.95, 0.34 if b % 3 == 0 else 0.28); s.box(P + b * q, octv(n, 1), d * q, 0.22)
+    for b, n in enumerate('Bb3 F4 D4 A3 F4 Eb4 G3 Bb3 Eb4'.split()): s.harp(P + b * q, n, 0.22, 1.1)
+    for b, n in [(0, 'Bb1'), (3, 'F2'), (6, 'Eb2')]: s.bass(P + b * q, 3 * q * 0.97, n, 0.36, 0.85, 0.12)
+    s.choir(P, 3 * q, 'Bb2 F3', 'D4', 0.18, 0.4); s.choir(P + 3 * q, 3 * q, 'A2 F3', 'C4', 0.18, 0.4); s.choir(P + 6 * q, 3 * q, 'G2 Eb3', 'Bb3', 0.20, 0.4)
+    # in your ear: near, and quiet
+    E = 13.2; s.bass(E, 1.9, 'C2', 0.32, 0.85, 0.25); s.bass(E + 1.9, 3.6, 'F2', 0.32, 0.85, 0.25); s.choir(E, 1.95, 'G3 C4', 'Eb4 Bb4', 0.22, 0.45); s.choir(E + 1.9, 2.9, 'F3 C4', 'Eb4 Bb4', 0.22, 0.45)
+    for at, n, v in [(0.05, 'F5', 0.30), (0.50, 'G5', 0.24), (0.95, 'Bb5', 0.27), (1.90, 'A5', 0.26), (2.35, 'C6', 0.25), (2.80, 'Bb5', 0.25), (3.60, 'C6', 0.27), (4.15, 'F6', 0.23)]: s.box(E + at, n, 0.7, v); s.harp(E + at, octv(n, -1), 0.12, 1.3)
+    s.run(E + 3.55, 'F3 C4 Eb4 G4 Bb4 C5', 0.09, 0.16, 0.24, 2.0); s.glass(E + 3.7, 'Bb5', 2.0, 0.09); s.glass(E + 4.1, 'F6', 1.7, 0.06); return s.done(0.50, 2.2, 0.36, 0.7)
+def answer(yes):
+    """the question answered: with her, home to B flat, her music box; alone, an open fifth, and the way is yours"""
+    s = Score(2.3, 7306 + yes)
+    if yes:
+        for i, n in enumerate('F5 Bb5 D6 F6'.split()): s.box(0.02 + 0.13 * i, n, 0.7, 0.30 + 0.02 * i); s.glock(0.02 + 0.13 * i, octv(n, 1), 0.05, 0.5)
+        s.harp(0.41, 'Bb3', 0.30, 1.6); s.harp(0.41, 'D4', 0.22, 1.6); s.harp(0.41, 'F4', 0.22, 1.6); s.bass(0.41, 1.4, 'Bb1', 0.34, 0.8, 0.08); s.choir(0.41, 1.4, 'Bb2 F3', 'D4', 0.22, 0.4); s.glass(0.45, 'D6', 1.5, 0.07)
+    else:
+        for i, n in enumerate('F4 Bb4 F5'.split()): s.harp(0.02 + 0.16 * i, n, 0.34, 1.6)
+        s.bass(0.10, 1.7, 'Bb1', 0.36, 0.85, 0.15); s.bass(0.10, 1.7, 'F2', 0.24, 0.8, 0.2); s.drum(0.34, 0.16, True); s.glass(0.35, 'F5', 1.5, 0.06)
+    return s.done(0.42, 2.0, 0.36, 0.6)
+
+# ------------------------------------------------------------------------------------------------------------ her story's things
+def roll():
+    """the empty bottle: out of his hand on to the boards (it hops at 0.02, comes down at 0.30), and rolls, slower and slower, till it rocks to rest at 1.5"""
+    rng = gen(7230); n = int(2.0 * SR); x = np.zeros(n); t = T(n); u = np.clip((t - 0.18) / 1.35, 0, 1); v = np.where((t > 0.30) & (t < 1.53), 1.2 * (1 - u) ** 1.2, 0.0)
+    def clink(at, g, k=1.0):
+        m = int(0.5 * SR); add(x, modes(m, np.array([1730, 2890, 4310, 6120, 8240]) * k, np.array([0.090, 0.075, 0.050, 0.030, 0.018]), [1.0, 0.8, 0.55, 0.32, 0.2], rng) * 0.34, at, g); add(x, modes(int(0.2 * SR), [172, 301, 487, 760], [0.030, 0.026, 0.018, 0.012], [1.0, 0.8, 0.5, 0.3], rng) * 0.6, at, g); add(x, noise(rng, int(0.02 * SR), 900, 7000, 0.002) * 0.4, at, g)
+    clink(0.02, 0.62); clink(0.30, 1.0, 0.985); clink(0.375, 0.30, 1.01)
+    turns = np.cumsum(v) / SR * 0.36 / 0.217; hit = np.flatnonzero(np.diff(np.floor(turns * 2.0 + 0.3)) > 0)   # (its seam, twice a turn)
+    for i in hit: clink(i / SR, 0.10 + 0.12 * v[i], 0.97)
+    lo = band(rng.standard_normal(n), 130, 620); hi = band(rng.standard_normal(n), 1500, 3400); x += lo / rms(lo) * 0.060 * v ** 1.2 * (1 + 0.5 * np.sin(TAU * turns)) + hi / rms(hi) * 0.016 * v ** 1.2 * (1 + 0.6 * np.sin(TAU * turns + 1.0))
+    for at, g in [(1.56, 0.12), (1.70, 0.08), (1.80, 0.05)]: clink(at, g, 1.02)
+    return level(finish(place(rng, x, [(0.007, 0.35), (0.013, 0.28), (0.021, 0.20)], 0.5, 140, 5200, 0.22, 0.01), 0.3), -21.0)
+def padlock():
+    """a padlock as big as a chest: the key goes round in its wards (from the start), the bow drops home (0.47), the key is drawn out and the ring of it falls to; the lock swings against its bars"""
+    rng = gen(7240); x = secs(2.4)
+    def iron(at, g, k=1.0, dull=1.0):
+        m = int(0.9 * SR); add(x, modes(m, np.array([204, 337, 561, 878, 1312, 2045, 3120]) * k, np.array([0.150, 0.170, 0.130, 0.100, 0.070, 0.045, 0.026]) * dull, [0.8, 1.0, 0.85, 0.6, 0.45, 0.3, 0.2], rng) * 0.40, at, g); add(x, noise(rng, int(0.05 * SR), 900, 7500, 0.0035) * 0.5, at, g)
+    for at, g in [(0.02, 0.10), (0.13, 0.13), (0.23, 0.12), (0.33, 0.17), (0.40, 0.15)]: iron(at, g, 1.9, 0.25)
+    iron(0.47, 1.0); add(x, sub(int(0.6 * SR), 104, 52, 0.03, 0.12) * 0.8, 0.47); iron(0.505, 0.42, 1.08, 0.7)
+    s = band(rng.standard_normal(int(0.55 * SR)), 1700, 5200); e = T(len(s)); add(x, s / rms(s) * 0.030 * np.sin(np.pi * e / e[-1]) ** 1.2 * (0.5 + 0.5 * np.sign(np.sin(TAU * 31 * e))), 0.82)
+    for at, g in [(1.36, 0.22), (1.44, 0.13), (1.51, 0.08)]: iron(at, g, 2.6, 0.5)
+    for at, g in [(1.02, 0.16), (1.62, 0.10), (2.0, 0.05)]: iron(at, g, 0.92, 0.8)
+    return level(finish(place(rng, x, [(0.043, 0.30), (0.077, 0.26), (0.118, 0.20)], 1.5, 120, 4600, 0.24, 0.03), 0.5), -18.5)
+def breath():
+    """someone breathing out, as it is to one who stands in the palm of their hand: a wind"""
+    rng = gen(7250); n = int(2.0 * SR); t = T(n); e = np.interp(t, [0, 0.35, 0.75, 1.5, 2.0], [0.0, 0.8, 1.0, 0.25, 0.0]) ** 1.4; x = np.zeros(n)
+    for lo, hi, g in [(60, 240, 0.9), (240, 700, 1.0), (700, 1900, 0.42)]: b = band(rng.standard_normal(n), lo, hi); w = band(rng.standard_normal(n), 0, 6, 1); x += b / rms(b) * g * np.clip(1 + 0.35 * w / rms(w), 0.2, None)
+    return level(finish(x * e * 0.2, 0.3), -27.0)
 
 # --------------------------------------------------------------------------------------------------------------------- all of it
-MADE = {'vault_latch': (latch, 44100), 'vault_creak': (creak, 22050), 'vault_air': (air, 22050), 'vault_score1': (score1, 22050), 'vault_score2': (score2, 22050), 'vault_score3': (score3, 22050)}
+MADE = {'vault_latch': (latch, 44100), 'vault_creak': (creak, 22050), 'vault_air': (air, 22050), 'vault_roll': (roll, 44100), 'vault_lock': (padlock, 44100), 'vault_breath': (breath, 22050), 'vault_score1': (score1, 22050), 'vault_score2': (score2, 22050), 'vault_score3': (score3, 22050), 'vault_score4': (score4, 22050), 'vault_score5': (score5, 22050),
+    'guide_yes': (lambda: answer(1), 22050), 'guide_no': (lambda: answer(0), 22050)}
 LOOPS = ('vault_air',)
 def write(name, x, sr, made):
     if made != sr: x = np.fft.irfft(np.fft.rfft(x)[:len(x) // 4 + 1], len(x) // 2) / 2.0 if name in LOOPS else signal.resample_poly(x, 1, 2)   # (round and round: through the whole turn's spectrum, so that the seam stays shut)
@@ -163,7 +279,7 @@ def main():
     want = sys.argv[1:]
     for name, (f, sr) in MADE.items():
         if want and not any(name.startswith(w) for w in want): continue
-        x = write(name, f(), sr, 22050 if 'score' in name else SR); y = signal.resample_poly(x, SR // sr, 1) if sr != SR else x
+        x = write(name, f(), sr, 22050 if 'score' in name or 'guide' in name else SR); y = signal.resample_poly(x, SR // sr, 1) if sr != SR else x
         print('%-13s %5.2f s  가장 큰 값 %.2f  평균 %6.1f dB  귀에 가장 크게 들리는 0.05초 %.1f dB' % (name, len(x) / sr, np.abs(x).max(), 20 * np.log10(rms(x)), loudest(y)), flush=True)
 
 if __name__ == '__main__': main()

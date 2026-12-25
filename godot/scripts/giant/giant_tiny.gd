@@ -126,9 +126,30 @@ void fragment() {
 	ALBEDO = albedo_of(tint * mix(0.06, 0.13, dull) * sh); ROUGHNESS = rough; SPECULAR = 0.8; AO = ao * sh; AO_LIGHT_AFFECT = 0.4; EMISSION = albedo_of(see * tint * (0.55 + 0.45 * pow(1.0 - nv, 4.0)) * mix(0.25, 1.0, ao) * sh * (1.0 + 0.35 * min(sc, 1.0) * (1.0 - dull)) * lit);
 }
 """
+## what a lens out of focus makes of the face behind her, where the renderer has no such lens: what is on the screen there, each dot
+## the mean of a disc round it
+const VEIL := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, fog_disabled, shadows_disabled;
+uniform sampler2D scr : hint_screen_texture, repeat_disable, filter_linear; uniform float exposure = 1.0; uniform float wide = 0.026;
+//ALBEDO
+const mat3 RRT_INV = mat3(vec3(0.980411651, -0.375432043, -0.0494240521), vec3(-0.08168214, 0.644584173, -0.0073464776), vec3(-0.0201871278, -0.090242465, 0.665985148));
+const mat3 ODT_INV = mat3(vec3(0.643038249, 0.311186752, 0.0457754574), vec3(0.0592686904, 0.931436487, 0.00929491568), vec3(0.00596190125, 0.0639290157, 0.930118384));
+vec3 back(vec3 t) { t = clamp(t * ODT_INV, 0.0, 1.0); vec3 a = 0.983729 * t - 1.0; vec3 b = 0.432951 * t - 0.0245786; vec3 c = 0.238081 * t + 0.000090537; return max(((-b - sqrt(max(b * b - 4.0 * a * c, vec3(0.0)))) / (2.0 * a)) * RRT_INV, vec3(0.0)) / exposure; }
+void fragment() {
+	vec3 s = vec3(0.0); float aspect = VIEWPORT_SIZE.y / VIEWPORT_SIZE.x; float turn = fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715)))) * 6.2831853;
+	for (int i = 0; i < 28; i++) { float a = float(i) * 2.3999632 + turn; float r = sqrt((float(i) + 0.5) / 28.0) * wide; vec3 c = textureLod(scr, SCREEN_UV + vec2(cos(a) * aspect, sin(a)) * r, 0.0).rgb; s += pow(max(c, vec3(0.0)), vec3(2.2)); }
+	s /= 28.0;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	ALBEDO = albedo_of(back(s));
+#else
+	ALBEDO = pow(s, vec3(1.0 / 2.2));
+#endif
+}
+"""
 static func shader(nm: String, code: String) -> Shader: return GiantFx.shader("tiny_" + nm, code)
 
-var root: Node3D; var hand: MeshInstance3D; var ear: MeshInstance3D; var hairs: MultiMeshInstance3D; var cup: MeshInstance3D; var rail: MeshInstance3D; var dome: MeshInstance3D; var mats := {}
+var root: Node3D; var hand: MeshInstance3D; var ear: MeshInstance3D; var hairs: MultiMeshInstance3D; var cup: MeshInstance3D; var rail: MeshInstance3D; var dome: MeshInstance3D; var veil: MeshInstance3D; var mats := {}
 func _mat(nm: String, code: String) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = shader(nm, code); m.set_shader_parameter("noise_tex", RaceArt.noise_tex()); mats[nm] = m; return m
 func _put(nm: String, mesh: Mesh, m: Material) -> MeshInstance3D:
@@ -139,13 +160,15 @@ func make(parent: Node3D, kind := "man", phone := false) -> void:
 	var s := _mat("skin", SKIN); s.set_shader_parameter("pore_tex", load("res://art/giant/giant_pore.webp")); s.set_shader_parameter("tone", Vector3(sc.r, sc.g, sc.b)); s.set_shader_parameter("hair", Vector3(hc.r, hc.g, hc.b)); s.set_shader_parameter("beard", float(L.stubble)); s.set_shader_parameter("soft_", 0.12 if Gfx.fplus else 0.34)
 	var em: ArrayMesh = load("res://art/wife/near_ear.res"); ear = _put("Ear", em, null); ear.set_surface_override_material(0, s); var h := _mat("hair", HAIR); h.set_shader_parameter("hair", Vector3(hc.r, hc.g, hc.b)); hairs = MultiMeshInstance3D.new(); hairs.name = "Hairs"; hairs.multimesh = _hairs(em, 1300 if phone else 5600); hairs.material_override = h; hairs.visible = false; root.add_child(hairs); hairs.custom_aabb = AABB(Vector3(-7, -11, -10), Vector3(11, 22, 20))
 	var c := _mat("cup", GLOVE); c.set_shader_parameter("grain_tex", load("res://art/wife/near_grain.webp")); c.set_shader_parameter("wool_tex", load("res://art/wife/wife_wool.webp")); cup = _put("Cup", _cup(phone), c); rail = _put("Rail", _rail(phone), _mat("brass", BRASS))
+	var v := QuadMesh.new(); v.size = Vector2(90, 60); veil = _put("Veil", v, _mat("veil", VEIL)); veil.transform = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-14.0, 6.0, 0.0)); veil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var b := SphereMesh.new(); b.radius = 380.0; b.height = 760.0; b.radial_segments = 32; b.rings = 16; dome = _put("About", b, _mat("back", BACK)); dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 func free_() -> void: root.queue_free()
 ## one of the three sets up (none: ""), with the light it stands in (as GiantSecret.LIGHT has it)
 func show(nm: String, L := {}) -> void:
-	root.visible = nm != ""; hand.visible = nm in ["out", "face", "palm"]; ear.visible = nm == "ear"; hairs.visible = nm == "ear"; cup.visible = nm == "ear"; rail.visible = nm == "out"; dome.visible = nm != ""
+	root.visible = nm != ""; hand.visible = nm in ["out", "face", "palm"]; ear.visible = nm == "ear"; hairs.visible = nm == "ear"; cup.visible = nm == "ear"; rail.visible = nm == "out"; dome.visible = nm != ""; veil.visible = nm == "face" and not Gfx.fplus
 	if nm == "": return
 	if nm == "ear": var o: Array = L.sun[3]; var k := Color(L.sun[0]); mats.skin.set_shader_parameter("behind", Vector3(o[0], o[1], o[2]).normalized()); mats.skin.set_shader_parameter("behind_", Vector3(k.r, k.g, k.b))
+	mats.veil.set_shader_parameter("exposure", Gfx.exposure(L.get("exposure", 1.0)))
 	for m: ShaderMaterial in mats.values(): m.set_shader_parameter("lit", L.get("about", 1.0)); m.set_shader_parameter("turn_", L.get("turn", 0.0)); m.set_shader_parameter("on_it", Vector4.ZERO)
 	hand.transform = Transform3D.IDENTITY if nm != "out" else laid_out()
 func on(at: Vector3, k := 0.55) -> void: for m: ShaderMaterial in mats.values(): m.set_shader_parameter("on_it", Vector4(at.x, at.y, at.z, k))

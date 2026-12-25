@@ -1,10 +1,13 @@
 class_name GiantSecret
 extends Node3D
-## The film after the giant of lightning has fallen (5-2's clear; (다음 버전), the owner's: "5-2를 클리어한후 욕실 벽면의 거대한 문이 열리면서
-## 거인의 약 보관소가 드러나는데 거인은 사실 작아지는 약을 먹고 그 장난감집같은 곳에서 지내고 놀기도 했던 것이였다. …"): the huge door in the bathroom's south wall swings open on his storage (GiantVault); on the blackboard at its end is what
-## he did with it all, and there it is as it was (GiantDen, after the owner's film of him): he drinks 작아지는 약 beside his 장난감 집,
-## shrinks in blue smoke, lives and plays in it, drinks 돌아오는 약 and is himself again; and the 주인공 takes the two that are of the
-## size for a man. From here on Potion is theirs.
+## The film after the giant of lightning has fallen (5-2's clear; (다음 버전), the owner's C-ㄹ-11: "5-2를 클리어한후 욕실 벽면의 거대한 문이
+## 열리면서 거인의 약 보관소가 드러나는데 …", and C-ㄹ-16: "거인의 부인은 굉장히 지혜로워서 커지고 작아지는 약을 만들었음. 그런데 거인이 된 남편이 그 힘에 취해서
+## 타락했고 그래서 부인을 약 보관소에 가두어논 것이었음 …"): the huge door in the bathroom's south wall swings open on his storage (GiantVault), and in a
+## cage on its floor (GiantCage) sits his wife (WifeArt), whose medicines they all are. She tells it: he was a man as others are (GiantMan); she
+## showed him 커지는 약, and he drank all there was of it; he rose out of their cottage a giant (GiantHill), broke the cities (GiantCity), and shut her up in
+## here; 작아지는 약 took him into his 장난감 집 and 돌아오는 약 out of it again (GiantDen, after the owner's film of him). The 주인공 takes the two that
+## are of the size for a man (from here on Potion is theirs) and hands her hers, which she has boiled down stronger: a hundredth of herself she
+## walks out between the bars, on to their glove, and sits down in their ear (GiantTiny). From there she shows the way, to whoever wants it (Guide).
 ## Made and let go as GiantFilm is, by the same rules: it borrows the stage's camera, its lights and its room (only the door's leaf
 ## and the dark behind it are moved, and put back), plays from no random numbers of the game's, and ends the same however it ends.
 
@@ -97,8 +100,8 @@ const SHOTS := [
 	{"name": "gulp", "clip": "", "a": 0.75, "b": 3.35, "set": "past", "him": "drain", "her": "wait", "line": "그런데 남편이 마지막 한 방울까지 마셔 버렸어요", "of": "vault", "eye": [[0.7, Vector3(-3.6, 36.6, 47.0)], [3.4, Vector3(-2.4, 37.6, 51.5)]], "to": [[0.7, Vector3(1.4, 35.2, 84)], [3.4, Vector3(1.5, 37.0, 84)]], "fov": [[0.7, 29.0], [3.4, 28.0]]},
 	{"name": "roll", "clip": "", "a": 0.0, "b": 1.8, "set": "past", "her": "wait", "of": "vault", "eye": [[0, Vector3(1.0, 3.4, 63.0)], [1.8, Vector3(-0.6, 2.9, 65.0)]], "to": [[0, Vector3(-3.4, 1.9, 80)], [1.8, Vector3(-5.4, 1.9, 80)]], "fov": [[0, 27.0], [1.8, 24.0]]},
 	{"name": "rise", "clip": "rise", "a": 0.0, "b": 4.6, "set": "hill", "her": "storm", "line": "거인이 된 남편은 그 힘에 취했어요", "eye": [[0, Vector3(0.95, 0.98, 0.0)], [4.6, Vector3(0.72, 0.90, -0.55)]], "to": [[0, Vector3(-0.8, 10.0, -60)], [0.6, Vector3(-0.8, 11.0, -60)], [2.5, Vector3(-1.4, 25.0, -60)], [4.6, Vector3(-1.6, 27.0, -60)]], "fov": [[0, 40.0], [0.6, 42.0], [2.6, 52.0], [4.6, 50.0]]},
-	{"name": "city", "clip": "wall", "a": 2.35, "b": 5.55, "set": "city", "line": "힘에 취한 남편은 도시들을 부수었고", "eye": [[2.35, Vector3(11.5, 12.0, 4.0)], [5.55, Vector3(10.0, 10.8, 9.0)]], "to": [[2.35, Vector3(1.6, 21.0, -58)], [2.9, Vector3(1.6, 21.0, -58)], [5.55, Vector3(-1.0, 23.0, -48)]], "fov": [[2.35, 38.0], [2.9, 40.0], [5.55, 47.0]]},
-	{"name": "locked", "clip": "shuts", "a": 0.0, "b": 4.2, "set": "hall", "light": "locked", "of": "cage", "her": "shut", "line": "말리던 저를 이곳에 가두었어요", "eye": [[0, Vector3(1.05, 1.20, 1.5)], [4.2, Vector3(0.85, 1.12, 0.7)]], "to": [[0, Vector3(-0.15, 3.2, -5.0)], [4.2, Vector3(0.0, 3.4, -5.0)]], "fov": [[0, 62.0], [4.2, 60.0]]},
+	{"name": "city", "clip": "wall", "a": 2.35, "b": 5.55, "set": "city", "line": "곳곳의 도시들을 부수고, 집도 크게 지었어요", "eye": [[2.35, Vector3(11.5, 12.0, 4.0)], [5.55, Vector3(10.0, 10.8, 9.0)]], "to": [[2.35, Vector3(1.6, 21.0, -58)], [2.9, Vector3(1.6, 21.0, -58)], [5.55, Vector3(-1.0, 23.0, -48)]], "fov": [[2.35, 38.0], [2.9, 40.0], [5.55, 47.0]]},
+	{"name": "locked", "clip": "shuts", "a": 0.0, "b": 4.2, "set": "hall", "light": "locked", "of": "cage", "her": "shut", "line": "말리던 저는 이 보관소에 가두어 놓았지요", "eye": [[0, Vector3(1.05, 1.20, 1.5)], [4.2, Vector3(0.85, 1.12, 0.7)]], "to": [[0, Vector3(-0.15, 3.2, -5.0)], [4.2, Vector3(0.0, 3.4, -5.0)]], "fov": [[0, 62.0], [4.2, 60.0]]},
 	{"name": "drink", "clip": "drink", "a": 1.35, "b": 3.35, "set": "den", "far": 110.0, "line": "그러고는 제가 만든 작아지는 약을 마시고", "eye": [[1.3, Vector3(-3.6, 33.0, 52.5)], [3.4, Vector3(-5.0, 34.5, 49.0)]], "to": [[1.3, Vector3(-14.0, 33.4, 2)], [3.4, Vector3(-14.0, 35.0, 2)]], "fov": [[1.3, 31.0], [3.4, 29.0]]},
 	{"name": "shrink", "clip": "drink", "a": 5.1, "b": 8.6, "set": "den", "eye": [[5.1, Vector3(7.4, 17.4, 94.0)], [5.7, Vector3(6.6, 16.6, 90.0)], [7.5, Vector3(-4.0, 8.0, 48.0)], [8.6, Vector3(-9.2, 4.0, 24.0), 1]], "to": [[5.1, Vector3(0.4, 19.2, 0)], [5.7, Vector3(0.0, 19.0, 0)], [7.5, Vector3(-10.0, 7.0, 0)], [8.6, Vector3(-11.6, 3.2, 0), 1]], "fov": [[5.1, 34.0]]},
 	{"name": "sofa", "clip": "sofa", "a": 0.0, "b": 1.6, "set": "den", "light": "home", "line": "장난감 집에서 지내며 놀았어요", "near": [[0, Vector3(4.4, 3.4, 6.6)], [1.8, Vector3(4.0, 3.2, 6.0)]], "at": [[0, Vector3(0.1, 2.0, 0.5)]], "fov": [[0, 34.0]]},
@@ -113,24 +116,27 @@ const SHOTS := [
 	{"name": "palm", "clip": "", "a": 0.0, "b": 3.9, "set": "tiny", "light": "palm", "her": "palm", "focus": 0.10, "line": "앞으로는 제가 귓속에서 길을 알려 드릴게요", "eye": [[0, Vector3(-8.0, 5.0, 0.2)], [3.9, Vector3(-7.2, 4.7, 0.3)]], "to": [[0, Vector3(-0.35, 3.05, 0.75)], [3.9, Vector3(-0.35, 3.22, 0.72)]], "fov": [[0, 23.0], [3.9, 17.0]]},
 	{"name": "ear", "clip": "", "a": 0.0, "b": 5.6, "set": "tiny", "light": "ear", "her": "ear", "focus": 0.10, "dip": [0.0, 0.6], "line": "듣고 안 듣고는, 당신이 고르세요", "eye": [[0, Vector3(14.5, 1.8, -7.2)], [2.2, Vector3(8.0, 0.6, -3.9)], [5.6, Vector3(6.5, 0.2, -2.9), 1]], "to": [[0, Vector3(0.2, 0.15, 0.55)], [2.2, Vector3(0.6, -0.25, 0.62)], [5.6, Vector3(0.7, -0.30, 0.68), 1]], "fov": [[0, 27.0], [2.2, 22.5], [5.6, 16.5]]},
 ]
-## what is heard, and shaken, in each: at the clip's second. The score (tools/make_secret_sounds.py) is in three pieces, each begun with
+## what is heard, and shaken, in each: at the clip's second. The score (tools/make_secret_sounds.py) is in five pieces, each begun with
 ## the shot it was written to; the bottles are Potion's own sounds, deeper for so big a man
 const EVENTS := {
 	"door": [[0.01, "score", "vault_score1"], [LATCH - 0.115, "hear", "vault_latch", 0.52, "door"], [CREAK, "hear", "vault_creak", 0.48, "door"], [LATCH, "shake", 0.5], [CREAK + 0.9, "shake", 0.35], [CREAK + 1.9, "shake", 0.35], [CREAK + 2.9, "shake", 0.3]],
 	"enter": [[CREAK + AJAR, "shake", 0.8]],
-	"cage": [[1.42, "her", "rise", 0.85]],
-	"rise": [[0.55, "burst"], [0.95, "bolt", 0.5], [1.75, "bolt", 0.7], [2.45, "bolt", 1.0], [2.62, "hear", "giant_roar", 0.62, "head"], [2.95, "zap"], [3.35, "zap"], [3.70, "bolt", 0.8], [3.95, "zap"]],
-	"city": [[2.42, "bolt", 0.5], [2.90, "breach"], [3.55, "zap"], [4.3, "bolt", 0.7]],
-	"locked": [[1.42, "hear", "vault_latch", 0.62, "lock", 1.25], [1.46, "shake", 0.5], [3.0, "hear", "giant_hm", 0.50, "head"]],
-	"drink": [[2.00, "hear", "pot_gulp", 0.50, "head", 0.70], [2.38, "hear", "pot_gulp", 0.50, "head", 0.66], [2.76, "hear", "pot_gulp", 0.47, "head", 0.72]],
+	"cage": [[1.42, "her", "rise", 0.85], [2.70, "score", "vault_score2"]],
+	"gulp": [[2.05, "hear", "pot_gulp", 0.46, "his", 0.80], [2.45, "hear", "pot_gulp", 0.46, "his", 0.77], [2.85, "hear", "pot_gulp", 0.43, "his", 0.82]],
+	"roll": [[0.01, "hear", "vault_roll", 0.60, "ruby"]],
+	"rise": [[0.55, "burst"], [0.95, "bolt", 0.5], [1.75, "bolt", 0.7], [1.95, "hear", "giant_thunder", 0.44, "sky"], [2.45, "bolt", 1.0], [2.62, "hear", "giant_roar", 0.62, "head"], [2.95, "zap"], [3.35, "zap"], [3.70, "bolt", 0.8], [3.85, "hear", "giant_thunder", 0.46, "sky"], [3.95, "zap"]],
+	"city": [[2.42, "bolt", 0.5], [2.52, "hear", "giant_thunder", 0.36, "sky"], [2.90, "breach"], [3.55, "zap"], [4.3, "bolt", 0.7], [4.45, "hear", "giant_thunder", 0.44, "sky"]],
+	"locked": [[0.95, "hear", "vault_lock", 0.66, "lock"], [1.46, "shake", 0.5], [3.0, "hear", "giant_hm", 0.50, "head"]],
+	"drink": [[1.36, "score", "vault_score3"], [2.00, "hear", "pot_gulp", 0.50, "head", 0.70], [2.38, "hear", "pot_gulp", 0.50, "head", 0.66], [2.76, "hear", "pot_gulp", 0.47, "head", 0.72]],
 	"shrink": [[T_SHRINK, "hear", "pot_shrink", 0.82, "head", 1.0]],
 	"sofa": [[0.55, "hear", "giant_hm", 0.42, "head", 1.0]],
 	"bath": [[0.18, "hear", "toy_bub_pop", 0.40, "head", 1.0], [0.62, "hear", "toy_bub_pop", 0.32, "head", 1.18], [1.04, "hear", "toy_bub_pop", 0.40, "head", 0.90], [1.40, "hear", "toy_bub_pop", 0.30, "head", 1.3]],
 	"bricks": [[2.72, "hear", "giant_set", 0.55, "head", 1.0]],
 	"grow": [[T_GROW, "hear", "pot_grow", 0.70, "head", 0.891], [T_GROW + D_GROW, "hear", "giant_step", 0.42, "feet", 1.0], [T_GROW + D_GROW, "shake", 1.4]],
-	"find": [[1.21, "score", "vault_score3"], [2.32, "hear", "pot_set", 0.42, "mine", 1.22], [3.27, "hear", "pot_set", 0.26, "mine", 1.9]],
+	"find": [[1.21, "score", "vault_score4"], [2.32, "hear", "pot_set", 0.42, "mine", 1.22], [3.27, "hear", "pot_set", 0.26, "mine", 1.9]],
 	"yours": [[5.3, "tell"]],
-	"sip": [[0.0, "told"], [0.80, "hear", "pot_set", 0.34, "her", 1.5], [1.74, "hear", "pot_gulp", 0.42, "her", 1.25], [2.02, "hear", "pot_gulp", 0.40, "her", 1.32], [T_SIP, "hear", "pot_shrink", 0.62, "her", 1.35]],
+	"sip": [[0.01, "told"], [0.01, "score", "vault_score5"], [0.80, "hear", "pot_set", 0.34, "her", 1.5], [1.74, "hear", "pot_gulp", 0.42, "her", 1.25], [2.02, "hear", "pot_gulp", 0.40, "her", 1.32], [T_SIP, "hear", "pot_shrink", 0.60, "her", 1.335]],
+	"face": [[0.10, "hear", "vault_breath", 0.90, "face"]],
 }
 const SCORE := 1.2    # (over GiantFilm's: nothing is broken in this one, and what is heard in it stands under the score)
 ## where the 주인공 is in them: [second, place, the way they face], walking from one to the next
@@ -169,7 +175,7 @@ var fx: GiantFx; var vault: GiantVault; var den: GiantDen; var rig: GiantArt.Rig
 var ready_ := 0; var shot := -1; var ct := 0.0; var t := 0.0; var over := false
 var line := ""; var card := false; var tell := false; var black := 1.0; var white := 0.0
 var flash_k := 1.0; var shake_k := 1.0; var phone := false
-var _saved: Array = []; var _shake := 0.0; var _score: AudioStreamPlayer; var _clock := 0.0; var _steam := 0.0; var _place := ""; var R := RandomNumberGenerator.new()
+var _saved: Array = []; var _shake := 0.0; var _score: AudioStreamPlayer; var _scores: Array[AudioStreamPlayer] = []; var _clock := 0.0; var _steam := 0.0; var _place := ""; var R := RandomNumberGenerator.new()
 var city: GiantCity; var hill: GiantHill; var tiny: GiantTiny; var _lens: CameraAttributesPractical; var _flash := 0.0; var cage: GiantCage; var wife: WifeArt.Rig; var hers: GiantMoves; var ruby: Node3D; var man: GiantMan.Rig; var his: GiantMoves   # (his wife, what she is kept in, and the bottle that is empty)
 const MADE := 14                                                # (in how many frames it is built, under the black before it)
 
@@ -321,7 +327,7 @@ func _walk(nm: String, at: float, dt: float) -> void:
 var _whose := ""
 ## your own face over her, a hundred times as big as she
 func _over_her(dt: float) -> void:
-	var new := _whose != "face"; _whose = "face"; hero.size = GiantTiny.K; hero.at = UNDER_ + Vector3(-42.0, -149.0, 3.0); hero.vel = Vector3.ZERO; hero.yaw = -PI * 0.5; hero.pitch = -0.34; hero.chin = -0.06; hero.stoop = 0.0; hero.grips = [null, null]
+	var new := _whose != "face"; _whose = "face"; hero.size = GiantTiny.K; hero.at = UNDER_ + Vector3(-42.0, -149.0 + (1.0 - float(hero.L.k)) * 200.0, 3.0); hero.vel = Vector3.ZERO; hero.yaw = -PI * 0.5; hero.pitch = -0.34; hero.chin = -0.06; hero.stoop = 0.0; hero.grips = [null, null]
 	if new: hero.reset(); for i in 24: hero.step(1.0 / 60.0)
 	hero.step(dt)
 ## the last of the row, and the gold one no bigger than a thumb: taken off the shelf's edge, one in each hand
@@ -578,6 +584,10 @@ func _whence(from: String) -> Vector3:
 		"mine": return hero.at + Vector3(0, 1.4, 0)
 		"floor": return AT + FLOOR_R
 		"her": return wife.root.global_transform * wife.pose.P[GiantBones.B_HEAD]
+		"his": return man.root.global_transform * man.pose.P[GiantBones.B_HEAD]
+		"ruby": return ruby.global_position
+		"face": return UNDER_ + Vector3(-30.0, 8.0, 0.0)
+		"sky": return cam.global_position - cam.global_basis.z * 60.0 + cam.global_basis.x * (-40.0 if fmod(ct, 0.2) < 0.1 else 40.0) + Vector3(0, 60, 0)
 		"lock": return vault.root.global_position + GiantCage.keyhole().origin
 		"feet": return rig.root.global_position
 	return rig.root.global_transform * rig.pose.P[GiantBones.B_HEAD]
@@ -587,7 +597,8 @@ func _hear(nm: String, gain: float, at: Vector3, pitch := 1.0) -> void:
 	if pitch == 1.0: Snd.play(nm, gain, from, true)
 	else: Snd.toy(nm, gain, from, pitch)
 func _play(nm: String) -> void:
-	if _score == null: _score = AudioStreamPlayer.new(); _score.bus = "Music"; add_child(_score)
+	if _scores.size() < 2: _score = AudioStreamPlayer.new(); _score.bus = "Music"; add_child(_score); _scores.push_back(_score)   # (two by turns: what the one before still rings with is left to ring)
+	else: _score = _scores[1] if _score == _scores[0] else _scores[0]
 	var w := Snd.takes(nm); var k := SCORE * Music.volume * Snd.volume
 	if Snd.keep_log: Snd.played.push_back(nm)
 	if w.is_empty() or k <= 0.0: _score.stop(); return
@@ -595,14 +606,16 @@ func _play(nm: String) -> void:
 ## the storage all but hums: past the leaf as it opens, and about you once you are in it
 func _hums() -> void:
 	var S: Dictionary = SHOTS[shot]
+	if S.set in ["hill", "city"]: Snd.listener = cam.global_position; Snd.listener_yaw = cam.global_rotation.y; Snd.hum(0, "giant_storm", (1.0 - black) * 0.50, Snd.listener - cam.global_basis.z * 5.0); return
 	if S.clip != "": return
 	Snd.listener = cam.global_position; Snd.listener_yaw = cam.global_rotation.y; var k := smoothstep(66.0, 76.0, cam.global_position.z)
+	if S.set == "tiny": Snd.hum(0, "vault_air", (1.0 - black) * (0.30 if S.name == "ear" else 0.75), Snd.listener - cam.global_basis.z * 5.0); return
 	Snd.hum(0, "vault_air", (1.0 - black) * lerpf(0.35 * smoothstep(CREAK, CREAK + AJAR, ct) if S.name in ["door", "enter"] else 1.0, 1.0, k), Vector3(0, 14, 90) if k < 0.5 else Snd.listener - cam.global_basis.z * 5.0)
 ## the 주인공's own feet
 func _foot(_side: int, at: Vector3, _yaw: float) -> void:
 	if hero.visible and shot >= 0: _hear("step", 0.55 * (1.0 - black) * clampf(3.0 / maxf(cam.global_position.distance_to(at), 3.0), 0.12, 1.0), at)
 ## all it plays (the tests'; and read in before it begins)
 static func heard() -> PackedStringArray:
-	var o := PackedStringArray(["vault_air", "step"])
+	var o := PackedStringArray(["vault_air", "step", "giant_storm", "giant_breach", "giant_zap", "giant_thunder"])
 	for k: String in EVENTS: for e: Array in EVENTS[k]: if e[1] in ["hear", "score"] and not o.has(e[2]): o.push_back(e[2])
 	return o
