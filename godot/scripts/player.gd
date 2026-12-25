@@ -345,6 +345,7 @@ func update(dt: float, cam: Camera3D, time: float) -> void:
 	pos = Phys.move_xz(pos, vel.x * dt, vel.z * dt, R, HEIGHT, 0.5 if grounded else 0.2)[0]
 	pos.x = clampf(pos.x, -Phys.HALF + R, Phys.HALF - R); pos.z = clampf(pos.z, -Phys.HALF + R, Phys.HALF - R)
 	var gy := Phys.ground_at(pos.x, pos.y, pos.z, R)
+	if Phys.land != null and grounded and vel.y <= 0.0 and pos.y > gy and pos.y - gy < 0.35 and not jet_on: pos.y = gy   # (down a slope: the feet stay on it, 최종장2, (다음 버전))
 	pos.y += vel.y * dt
 	if vel.y > 0.0:
 		var c := Phys.ceil_at(pos.x, pos.y - vel.y * dt, pos.z, R, HEIGHT)

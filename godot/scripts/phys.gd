@@ -23,6 +23,8 @@ var SPO := 80.0
 var cells: Array = []
 var qstamp := 1
 var PIT = null  # {x0, x1, z0, z1, y} or null
+## the ground's own heights, where a stage has hills and hollows (최종장2, (다음 버전)): FieldLand, or null and flat
+var land: FieldLand = null
 var nav_mask: Callable = Callable()
 
 func set_world_size(half: float) -> void:
@@ -31,7 +33,7 @@ func set_world_size(half: float) -> void:
 	for i in cells.size(): cells[i] = []
 
 func clear() -> void:
-	colliders.clear(); trims.clear(); PIT = null; nav_mask = Callable()
+	colliders.clear(); trims.clear(); PIT = null; land = null; nav_mask = Callable()
 
 func add_trim(minx: float, miny: float, minz: float, maxx: float, maxy: float, maxz: float, kind := "concrete") -> Box:
 	var b := Box.new()
@@ -39,6 +41,7 @@ func add_trim(minx: float, miny: float, minz: float, maxx: float, maxy: float, m
 	trims.push_back(b); return b
 
 func floor_y(x: float, z: float) -> float:
+	if land != null: return land.y(x, z)
 	return PIT.y if PIT != null and x > PIT.x0 and x < PIT.x1 and z > PIT.z0 and z < PIT.z1 else 0.0
 
 func _ci(v: float) -> int:
@@ -138,7 +141,7 @@ func move_xz(p: Vector3, dx: float, dz: float, r: float, h: float, step_h: float
 	return [p, blocked]
 
 func ground_at(x: float, y: float, z: float, r: float) -> float:
-	var g := 0.0 if PIT == null else floor_y(x, z)
+	var g := 0.0 if PIT == null and land == null else floor_y(x, z)
 	var x0 := x - r; var x1 := x + r; var z0 := z - r; var z1 := z + r; var lim := y + 0.06
 	var n1 := SPN - 1; var so := SPO
 	var i0 := clampi(int((x0 + so) * SPK), 0, n1); var i1 := clampi(int((x1 + so) * SPK), 0, n1); var j0 := clampi(int((z0 + so) * SPK), 0, n1); var j1 := clampi(int((z1 + so) * SPK), 0, n1)
@@ -179,7 +182,10 @@ var rh_n := Vector3.ZERO
 var rh_box: Box = null
 func raycast_static(o: Vector3, d: Vector3, max_t: float, bars := false) -> bool:
 	var best := max_t; var hit := false
-	if d.y < -1e-6:
+	if land != null:
+		var tl: float = land.ray(o, d, best)
+		if tl < best: best = tl; rh_n = land.n; rh_box = null; hit = true
+	elif d.y < -1e-6:
 		var fy := 0.0
 		if PIT != null:
 			var t0 := -o.y / d.y; var hx := o.x + d.x * t0; var hz := o.z + d.z * t0
@@ -249,7 +255,12 @@ func nav_i(v: float) -> int:
 	return clampi(floori((v + nav_off) / nav_cs), 0, nav_n - 1)
 
 func _nav_mark(b: Box, i0: int, j0: int, i1: int, j1: int) -> void:
-	if b.miny >= 1.6 or b.door or b.step: return
+	if b.door or b.step: return
+	if land == null:
+		if b.miny >= 1.6: return
+	else:   # (on a hill: how high it is over the ground there)
+		var g := land.y((b.minx + b.maxx) * 0.5, (b.minz + b.maxz) * 0.5)
+		if b.miny >= g + 1.6 or b.maxy < g: return
 	var pad := 0.5
 	var x0 := maxi(i0, floori((b.minx - pad + nav_off) / nav_cs)); var x1 := mini(i1, floori((b.maxx + pad + nav_off) / nav_cs))
 	var z0 := maxi(j0, floori((b.minz - pad + nav_off) / nav_cs)); var z1 := mini(j1, floori((b.maxz + pad + nav_off) / nav_cs))
