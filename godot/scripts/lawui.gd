@@ -219,6 +219,7 @@ static func gift_line(g: Dictionary) -> String:
 	if g.has("dodge"): say.push_back("회피율 %d%%" % roundi(float(g.dodge) * 100.0))
 	if g.has("ward"): say.push_back("%d초 동안 안 맞으면 방어막 %d" % [roundi(float(g.ward_t)), roundi(float(g.ward))])
 	if bool(g.get("immune", false)): say.push_back("상태 이상 면역")
+	if not bool(g.get("undead", true)): say.push_back("좀비 스테이지 제외")
 	if str(g.get("id", "")) == "tower": say.push_back("게이지가 가득 차면 X 키로 세우기")
 	return " · ".join(say)
 

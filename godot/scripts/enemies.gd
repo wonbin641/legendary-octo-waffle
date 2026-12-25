@@ -35,8 +35,8 @@ const SKIN := ["c99a7a", "a8775a", "e0b895", "7d5a44"]
 const KEEP_PAD := 0.14
 const NEAR9 := [-1025, -1024, -1023, -1, 0, 1, 1023, 1024, 1025]   # a 10 m square's key and its eight neighbours'
 const FAR_SHOT := {"deagle": "far_deagle", "smg": "far_smg", "rifle": "far_rifle", "lmg": "far_rifle", "shotgun": "far_shotgun", "sniper": "far_sniper"}
-const ACT_R := {1: 55.0, 6: 55.0, 5: 55.0, 24: 55.0, 2: 45.0, 3: 95.0, 8: 95.0, 7: 95.0, 4: 55.0, 10: 75.0, 21: 60.0, 22: 60.0}   # (21: stage 2-1's, once over the wall: 1.102.0)
-const VIS_R := {1: 85.0, 6: 85.0, 5: 85.0, 24: 85.0, 2: 72.0, 3: 165.0, 8: 165.0, 7: 150.0, 4: 90.0, 10: 140.0, 21: 175.0, 22: 130.0}
+const ACT_R := {1: 55.0, 6: 55.0, 5: 55.0, 24: 55.0, 2: 45.0, 3: 95.0, 8: 95.0, 7: 95.0, 4: 55.0, 10: 75.0, 21: 60.0, 22: 60.0, 23: 60.0}   # (21: stage 2-1's, once over the wall: 1.102.0)
+const VIS_R := {1: 85.0, 6: 85.0, 5: 85.0, 24: 85.0, 2: 72.0, 3: 165.0, 8: 165.0, 7: 150.0, 4: 90.0, 10: 140.0, 21: 175.0, 22: 130.0, 23: 175.0}
 
 class Foe:
 	var type := "thug"; var T: Dictionary; var K: Dictionary; var kit := "pistol"
@@ -81,6 +81,7 @@ class Foe:
 	var fuse := 0.0; var beep2 := false; var flame_on := 0.0; var flame_acc := 0.0; var flame_snd := 0.0; var aim_t := 0.0; var laser: MeshInstance3D = null   # a flying thing; a head that takes more than the gun's usual headshot (0: the usual)
 	var body_meshes: Array = []; var body_known := false   # the meshes of its body (a hit's glow goes on them), found once
 	var far: MeshInstance3D = null; var is_far := false; var no_far := false; var casts := -1   # far away: one baked mesh (see bake_far); the moon's shadow (-1 not yet set)
+	var way_t := 0.0; var side_t := 0.0   # (2-1 and 2-N, 1.107.0) a zombie inside the wall goes by the walking grid for so long yet, and steps aside: something stood in its way (_zombie)
 	var hold_t := 0.0; var hold0 := 0.0; var held_big := false   # a coin's burst (1.80.0): thrown back reeling, or (a boss) held still, this long more (of hold0)
 	var hit_part := {}; var hit_at := -1   # (1.90.0) the part the last ray met, and in which frame ({} or another frame's: the body, as a splash's, a fire's, a bleed's): LivingFoes.took reads it, damage() clears it
 	var zb = null   # stage 2's zombie: its sculpted body (ZombieArt.Rig, 1.84.0); its five pivots above are empty then, posed as ever, and the body follows them
@@ -422,12 +423,15 @@ static func _gap(e: Foe, you: Player) -> float:
 	var low := e.pos.y - (e.H * 0.5 if e.fly else 0.0)
 	return Vector2(maxf(0.0, Vector2(e.pos.x - you.pos.x, e.pos.z - you.pos.z).length() - e.R - Player.R), maxf(0.0, maxf(low - you.pos.y - Player.HEIGHT, you.pos.y - low - e.H))).length()
 
-## so much of the giant's health gone by your hand: to you (피의 갈증), and into your turret's gauge
+## so much of the giant's health gone by your hand: to you (피의 갈증), and into your turret's gauge (as what you do to any other of them
+## does; till 1.107.0 none of it did). What it took and not what was shot: what a burst head costs him is in it, half of it while he gets
+## up is not, nor more than he had left
 func _yours(e: Foe, took: float) -> void:
 	if took <= 0.0: return
 	drain(e, took)
 	if turret != null: turret.dealt(took)
 
+var sure := false   # (a round of 2-N's heavy guns: a zombie it fells does not get up again, 1.107.0)
 func damage(e: Foe, dmg: float, _at: Vector3, dir: Vector3, weak: bool, quiet := false) -> bool:
 	if not e.alive: return false
 	if e.big != null:   # (stage 2-2's giant, 1.102.0; what he lost by it is yours as any other's, 1.107.0: a blast's is counted in _splash, with the heads it burst)
@@ -496,7 +500,7 @@ func damage(e: Foe, dmg: float, _at: Vector3, dir: Vector3, weak: bool, quiet :=
 			if Vector2(o.pos.x - e.pos.x, o.pos.z - e.pos.z).length() < 18.0: alarm(o)
 	if e.hp <= 0.0:
 		if weak and e.zb != null: _behead(e, dir); return true
-		if e.type == "zombie" and not (horde != null and e.revived) and not (e.herd != null and e.herd.held()): _down(e, dir); return false   # (stage 2-1's get up again but once; one in the giant's hand does not: 1.102.0)
+		if e.type == "zombie" and not sure and not (horde != null and e.revived) and not (e.herd != null and e.herd.held()): _down(e, dir); return false   # (stage 2-1's get up again but once; one in the giant's hand does not: 1.102.0)
 		kill(e, weak, dir); return true
 	if e.mob != null: horde.on_hit(e, dmg, dir)
 	return false
@@ -595,8 +599,10 @@ func _zombie_skill(e: Foe, dt: float, dist: float, to: Vector2) -> bool:
 ## a zombie that is after you: shamble straight for the player once close, otherwise follow the flow field; claw and bite at arm's length
 func _zombie(e: Foe, dt: float, dist: float, to: Vector2, face_yaw: float) -> void:
 	var mvx: float; var mvz: float
-	var fd := Phys.flow_dir(e.pos.x, e.pos.z)
-	if dist < 9.0 and e.los: mvx = to.x / dist; mvz = to.y / dist
+	var fa := Vector2(e.pos.x, e.pos.z) if horde == null else Rampart.flow_at(e.pos); var fd := Phys.flow_dir(fa.x, fa.y); var near := dist < 9.0
+	# (at the wall of 2-1 and 2-N, up on its step or down in its yard: straight for you only where it can (Rampart.straight), and by the grid's way for a while when something stands in its own, a gun or a crate, 1.107.0)
+	if horde != null: e.way_t = maxf(0.0, e.way_t - dt); near = near and ((e.way_t <= 0.0 and Rampart.straight(e.pos, player.pos)) or fd == Vector2.ZERO)
+	if near and e.los: mvx = to.x / dist; mvz = to.y / dist
 	elif fd != Vector2.ZERO: mvx = fd.x; mvz = fd.y
 	else: mvx = to.x / dist; mvz = to.y / dist
 	var sp := e.speed; e.attack_cd -= dt; var sd := stop_dist(e); var level := absf(player.pos.y - e.pos.y) < 1.6 * e.scale
@@ -608,9 +614,13 @@ func _zombie(e: Foe, dt: float, dist: float, to: Vector2, face_yaw: float) -> vo
 	elif dist < maxf(1.35, sd + 0.25) and e.attack_cd <= 0.0 and level: e.state = "lunge"; e.state_t = 0.35; e.attack_cd = 1.4
 	if dist < sd + 0.05 and e.state != "lunge": sp = 0.0   # pressed against you: stop pushing, just claw
 	mvx *= sp; mvz *= sp
-	_turn_toward(e, face_yaw if dist < 9.0 else atan2(mvx, mvz), 3.5, dt)
+	_turn_toward(e, face_yaw if near or dist < 2.0 else atan2(mvx, mvz), 3.5, dt)
 	e.vel *= exp(-dt * 5.0)
-	_ground_move(e, mvx + e.vel.x, mvz + e.vel.z, dt)
+	if horde != null and e.side_t > 0.0: e.side_t -= dt; var q := mvx; mvx = -mvz * e.strafe; mvz = q * e.strafe
+	var was := e.pos; _ground_move(e, mvx + e.vel.x, mvz + e.vel.z, dt)
+	if horde != null and sp > 0.0 and Vector2(e.pos.x - was.x, e.pos.z - was.z).length() < sp * dt * 0.4:   # (stopped by something: by the grid's way from here; and on that already, caught on a corner: a step to one side)
+		if near: e.way_t = horde.R.randf_range(1.2, 3.6)
+		elif e.side_t <= 0.0: e.side_t = 0.4; e.strafe = 1.0 if horde.R.randf() < 0.5 else -1.0
 	_animate(e, sp, dt, false)
 	if e.state == "lunge": e.arm_l.rotation.x = -1.75; e.arm_r.rotation.x = -1.8; e.upper.rotation.x = 0.45
 	e.moan_t -= dt
@@ -699,6 +709,7 @@ func _glow(e: Foe, kind: String) -> void:
 ## Where they stand is kept beside the list while the pairs are gone through, so a pair too far apart, as nearly all are,
 ## costs a subtraction or two. Whoever is shoved so far that it could meet someone outside its squares (out of a box it was
 ## put in, say) has the pairs still to come gathered again, so the outcome is the browser game's whatever happens (1.105.0)
+## Before the wall of 2-1 and 2-N, where a hundred can press round you at once, the squares are of 2.4 m: a fifth of the pairs
 func _separate() -> void:
 	var count := list.size(); var sq_key := PackedInt32Array(); sq_key.resize(count)
 	var xs := PackedFloat64Array(); xs.resize(count); var zs := PackedFloat64Array(); zs.resize(count); var rs := PackedFloat64Array(); rs.resize(count)
@@ -708,7 +719,7 @@ func _separate() -> void:
 		if a.downed or a.fly or a.giant or a.mob != null or (a.herd != null and a.herd.held()): sq_key[i] = -1; continue
 		var p := a.pos; xs[i] = p.x; zs[i] = p.z; rs[i] = a.R; up[i] = 1 if a.awake else 0
 		if a.R > wide: wide = a.R
-	var side := maxf(5.0, 2.0 * wide + 2.7); var per := 1.0 / side; var free := (side - 2.0 * wide - 0.1) * 0.5
+	var side := maxf(5.0, 2.0 * wide + 2.7) if horde == null else maxf(2.4, 2.0 * wide + 1.1); var per := 1.0 / side; var free := (side - 2.0 * wide - 0.1) * 0.5
 	var done := -1; var again := 0
 	while again >= 0:
 		if again > 3: side = 1e6; per = 1e-6; free = INF   # (thrown about over and over: all of them in one square, and through to the end)
@@ -823,7 +834,7 @@ func _splash(c: Vector3, radius: float, dmg: float, skip) -> void:
 	for e in list.duplicate():
 		if e.big != null:   # (how near his flesh it was, and each head in its reach: 1.102.0)
 			var all: float = maxf(0.0, e.hp); e.big.blast(c, radius, dmg, e == skip, mine)
-			if mine: _yours(e, all - maxf(0.0, e.hp))
+			if mine or e == skip: _yours(e, all - maxf(0.0, e.hp))   # (skip: only your own rocket hands on whom it struck, Proj._rocket_hit; the heads its blast burst)
 			continue
 		if e == skip or e.ridden: continue   # (nor your own mount: your rocket 5 m ahead killed it, and paid you for it, 1.76.1, the bug notes' 3)
 		var d := Vector3(e.pos.x - c.x, e.pos.y + 1.0 - c.y, e.pos.z - c.z).length()

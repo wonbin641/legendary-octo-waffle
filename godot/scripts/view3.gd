@@ -14,6 +14,9 @@ const AIM := Vector3(0.44, 0.1, 1.35)
 const RIDE := {"zebra": Vector3(0.75, 0.3, 3.3), "giraffe": Vector3(1.0, 0.5, 4.6), "elephant": Vector3(1.3, 0.7, 5.2)}
 const CHUTE := Vector3(0.62, 0.55, 4.4)    # ...coming down into stage 5's rooms: far enough back to see the parachute over you
 const DOWN := Vector3(1.15, 0.55, 3.0)     # ...over you as you lie fallen (you to the left of the count and its buttons)
+const POST := Vector3(0.50, 0.24, 2.25)    # ...at a gun that stands where it is (2-N, 1.107.0), and lying behind one: up over you, for the ground before it to be seen; and aiming either
+const LYING := Vector3(0.46, 0.52, 2.60)
+const POST_AIM := Vector3(0.36, 0.17, 1.45); const LYING_AIM := Vector3(0.34, 0.27, 1.75)
 const MARGIN := 0.2                       # kept off what is behind it
 const GO := 0.24                          # s from one view to the other
 const TIGHT := {"": 0.5, "zebra": 1.2, "giraffe": 1.5, "elephant": 2.0}   # less room than this behind you: your own eye's view, until there is 0.3 m more
@@ -74,7 +77,7 @@ var _low := 0.0                # fallen: how far the view has come down, and how
 var _dip := 0.0; var _swing := 0.0; var _lie_way := 0.0   # (...how far round it has gone to where there is room for it, and where that is)
 var _pull := 0.0               # how much nearer the chest than its place the weapon is held, for both hands to reach it (her arms are shorter than his; looking steeply up; a long toy)
 const PULL := 0.2
-const OFF_IT := ["carry", "throw", "syringe", "arm", "ruler", "hammer", "saber"]   # what a hand may hold that is not the weapon
+const OFF_IT := ["carry", "throw", "syringe", "arm", "ruler", "hammer", "saber", "post", "belt"]   # what a hand may hold that is not the weapon
 var _held := Transform3D(); var _holding := false   # fallen: the weapon as it lies in the hand
 var _tight := false; var _tight_t := 0.0   # no room behind you (_cramped), and how long it has been the other way
 var _left := false             # a scene was played since the fight (the helicopter out: nobody stands there after it)
@@ -163,13 +166,17 @@ func aiming() -> float: var a: float = m.guns.ads; return a * a * (3.0 - 2.0 * a
 ## your back against a wall there is no room for the camera behind you: the picture is your own eye's until you step out from
 ## it. A turn past a corner does not do it (0.07 s), and it does not come and go at the edge (0.3 m more, for 0.3 s)
 func _cramped(dt: float, at: Vector3, pl: Player) -> void:
-	var a = pl.rider.m if pl.rider != null else null; var far: Vector3 = RIDE.get(a.type, HIP) if a != null else HIP; var need: float = float(TIGHT.get(a.type if a != null else "", TIGHT[""])) + (0.3 if _tight else 0.0)
+	var a = pl.rider.m if pl.rider != null else null; var far: Vector3 = RIDE.get(a.type, HIP) if a != null else HIP if pl.post == null else LYING if pl.post.on.prone() else POST; at = _over(at, pl)
+	var need: float = float(TIGHT.get(a.type if a != null else "", TIGHT[""])) + (0.3 if _tight else 0.0)
 	var B := turn(_view.y, _view.x); var o := B.x * far.x + B.y * far.y; var L := o.length()
 	if Phys.raycast_static(at, o / L, L + MARGIN, true): o *= clampf((Phys.rh_t - MARGIN) / L, 0.0, 1.0)
 	var t: bool = Phys.raycast_static(at + o, B.z, need + MARGIN, true)
 	if t == _tight: _tight_t = 0.0; return
 	_tight_t += dt
 	if _tight_t > (0.3 if _tight else 0.07): _tight = t; _tight_t = 0.0
+
+## at a gun that stays where it is (2-N) your eye goes low behind one that points up: what the camera follows does not
+func _over(at: Vector3, pl: Player) -> Vector3: return at if pl.post == null else Vector3(at.x, maxf(at.y, pl.pos.y + (0.62 if pl.post.on.prone() else 1.45)), at.z)
 
 ## 6-A, you down for good: the view is of one of the party still standing, from behind (Realm.look_on), whichever view you play in
 func watching() -> bool: return m.game != null and m.game.rm != null and m.game.rm.watched != null
@@ -183,7 +190,8 @@ func _go(dt: float) -> void:
 ## the camera put behind you, and your eye turned to what is under its middle: after your step (Player.update has put the
 ## eye where it is and turned it the way you look), before the guns'
 func look(dt: float) -> void:
-	var eye: Camera3D = m.cam; var pl: Player = m.player; _view = eye.rotation
+	var eye: Camera3D = m.cam; var pl: Player = m.player; _view = eye.rotation; var wall: Rampart = m.world.rampart
+	if wall != null and wall.more: wall.see_in(dt, pl.post.on.i - 3 if on and pl.post != null and pl.post.on.i in [3, 4] else -1)
 	if on: _cramped(dt, eye.position, pl)
 	if _low > 0.0: _kept = false   # (up again with a coin: the camera comes back round you, your own look as it was before you fell)
 	_go(dt); _low = 0.0 if m.calm_ui else maxf(0.0, _low - dt / 0.4); _dip = 0.0 if m.calm_ui else move_toward(_dip * exp(-dt * 9.0), 0.0, dt * 0.05); _swing = 0.0 if m.calm_ui else move_toward(_swing * exp(-dt * 9.0), 0.0, dt * 0.05); _holding = false
@@ -207,11 +215,12 @@ func look(dt: float) -> void:
 ## where the camera is for a view turned `rot` with your eye at `at`
 func _place(dt: float, at: Vector3, rot: Vector3, pl: Player) -> void:
 	var kk := k * k * (3.0 - 2.0 * k); var a := aiming(); var ride = pl.rider.m if pl.rider != null else null
-	var far: Vector3 = RIDE.get(ride.type, HIP) if ride != null else CHUTE if gliding() else HIP
-	_stand = far if _fresh or m.calm_ui else _stand.lerp(far, 1.0 - exp(-dt * 7.0))
-	var want := _stand.lerp(AIM, a) if ride == null else Vector3(_stand.x, _stand.y, _stand.z * lerpf(1.0, 0.72, a))
+	var gun = pl.post.on if pl.post != null else null; var flat: bool = gun != null and gun.prone()
+	var far: Vector3 = RIDE.get(ride.type, HIP) if ride != null else CHUTE if gliding() else HIP if gun == null else LYING if flat else POST
+	_stand = far if _fresh or m.calm_ui else _stand.lerp(far, 1.0 - exp(-dt * 7.0)); _near_to = _near_to.lerp(AIM if gun == null else LYING_AIM if flat else POST_AIM, 1.0 if _fresh else 1.0 - exp(-dt * 7.0))
+	var want := _stand.lerp(_near_to, a) if ride == null else Vector3(_stand.x, _stand.y, _stand.z * lerpf(1.0, 0.72, a))
 	# the top of you followed: at once ahead and to the sides but for a hair, more softly up and down (a step, a jump, a landing)
-	var goal := Vector3(pl.pos.x, pl.pos.y + pl.eye - pl.land_dip * 0.6, pl.pos.z) if ride == null else at
+	var goal := Vector3(pl.pos.x, pl.pos.y + pl.eye - pl.land_dip * 0.6, pl.pos.z) + pl.view_off if ride == null and gun == null else _over(at, pl)   # (at a gun: where your eye is behind it)
 	if _low > 0.0: goal.y = lerpf(goal.y, pl.pos.y + 0.55, _low); want = want.lerp(DOWN, _low)
 	if _fresh or top.distance_to(goal) > 3.0: top = goal
 	else:
@@ -240,7 +249,7 @@ func _place(dt: float, at: Vector3, rot: Vector3, pl: Player) -> void:
 	dist = room if _fresh else lerpf(dist, room, 1.0 - exp(-dt * (34.0 if room < dist else 5.0 if k >= 1.0 else 60.0)))
 	cam.position = S + B.z * dist; cam.rotation = rot; cam.fov = m.cam.fov
 
-var _stand := HIP
+var _stand := HIP; var _near_to := AIM
 var _was_pos := Vector3.ZERO   # where you were when the hero was last posed
 
 ## under stage 5's parachute (the ship's hall lets you down as softly, with none; nor has the demon one, on wings: Wings.drop)
@@ -348,6 +357,11 @@ static func _way_of(nm: String, xf: Basis) -> Array: var w: Array = WAY[nm]; ret
 func grips() -> Array:
 	var g: Guns = m.guns; var toy: bool = Store.is_toy(m.game.stage); var out: Array = [null, null]; var V: Transform3D = m.view.global_transform
 	if m.game.rm != null: return out
+	if g.post != null:   # (at a gun that stays where it is, 2-N: both on its grips, or changing its belt)
+		if g.post.hold_k() < 0.45: return out
+		var tp: Transform3D = g.post.on.rig.tip.global_transform; var kc: float = g.post.change_k(); var two := MgArt.palms(g.post.on.rig, kc); var flat: bool = g.post.on.prone()
+		for i in 2: out[i] = [tp * (two[i][0] as Vector3), tp.basis * (two[i][1] as Vector3), tp.basis * (two[i][2] as Vector3), "post", Vector3(0.62 if i == 1 else -0.62, -1.0, 0.20) if flat else Vector3(0.55 if i == 1 else -0.55, -1.0, 0.10)]
+		return out
 	var id: String = g.cur; var W: Dictionary = g.w(); var rl: float = (1.0 - g.reload_t / float(W.reload)) if g.reload_t > 0.0 else -1.0
 	if m.carry_view != null and m.carry_view.visible:   # (stage 5's rush: the battery held to the chest under one arm)
 		var c: Transform3D = m.carry_view.global_transform; var Y := Basis(Vector3.UP, hero.yaw)
@@ -414,13 +428,17 @@ func body(dt: float) -> void:
 	if rm != null: rm.look.third = k if near > 0.62 else 0.0; _show_hands(true); return   # (stage 6: your people's own body, as the others')
 	h.set_fade(clampf((near - 0.36) / 0.34, 0.0, 1.0)); _show_hands(h.fade < 0.5)
 	var toy: bool = Store.is_toy(m.game.stage); var H: Array = _hold(g.cur, toy); var a := aiming()
-	h.shadow(m.enemies.esh > 0.0 and not m.enemies.phone and h.cloak == null, world_room()); h.at = pl.pos   # (under 바람걸음 you cast none: Cloak)
+	h.shadow(m.enemies.esh > 0.0 and not m.enemies.phone and h.cloak == null, world_room()); h.at = pl.pos + _at_gun(dt)   # (under 바람걸음 you cast none: Cloak)
 	h.yaw = _view.y + par_s.x; h.pitch = clampf(_view.x + par_s.y, -1.45, 1.45)
-	var gone := pl.pos - _was_pos; _was_pos = pl.pos; var by := Vector2(gone.x, gone.z) / maxf(dt, 0.001); var sp := by.length()   # (its feet go as far as you do: against a wall it does not run on the spot)
+	var gone := h.at - _was_pos; _was_pos = h.at; var by := Vector2(gone.x, gone.z) / maxf(dt, 0.001); var sp := by.length()   # (its feet go as far as you do: against a wall it does not run on the spot)
 	h.vel = Vector3.ZERO if st != "playing" else Vector3(by.x, pl.vel.y, by.y) if pl.grounded and sp < 20.0 else pl.vel
 	h.ground = pl.grounded; h.sprint = pl.sprint_blend * (clampf(sp / maxf(1.0, pl.speed_xz), 0.0, 1.0) if pl.grounded else 1.0); h.ads = a; h.dip = pl.land_dip; h.stun = clampf(pl.stun_t, 0.0, 1.0)
 	var mt = pl.rider.m if pl.rider != null else null; var fallen_: bool = st in ["down", "cont", "gameover"] or pl.out
-	h.how = "down" if fallen_ else "ride" if mt != null else "held" if pl.held else "chute" if gliding() else "float" if (pl.zero_g or pl.chute or pl.glide or (pl.jet_on and not pl.grounded)) else "feet"
+	var gun = pl.post.on if pl.post != null and not fallen_ else null
+	if gun != null:   # (round it as it is swung: small steps, and walking only when it goes fast)
+		_gun_sp = lerpf(_gun_sp, sp, 1.0 - exp(-dt * 8.0))
+		if _gun_sp < 1.3: h.vel = Vector3.ZERO
+	h.how = "down" if fallen_ else "prone" if gun != null and gun.prone() else "ride" if mt != null else "held" if pl.held else "chute" if gliding() else "float" if (pl.zero_g or pl.chute or pl.glide or (pl.jet_on and not pl.grounded)) else "feet"
 	if mt != null:
 		h.saddle = pl.pos + Vector3(0, 0.79, 0); h.saddle_yaw = float(mt.yaw) + PI; h.saddle_w = float({"zebra": 0.27, "giraffe": 0.33, "elephant": 0.62}.get(mt.type, 0.35)); h.ground = true; h.irons.clear()
 		if mt.art != null: h.saddle = mt.art.rider(ZebraArt.SIT); h.irons.append_array([mt.art.rider(ZebraArt.STIRRUP), mt.art.rider(ZebraArt.STIRRUP * Vector3(-1, 1, 1))])   # (in its saddle, a foot in each stirrup)
@@ -429,7 +447,7 @@ func body(dt: float) -> void:
 	for i in 2:
 		if gr[i] != null and not str(gr[i][3]) in OFF_IT: need = maxf(need, h.short(i, gr[i], back, _pull * k))
 	_pull = lerpf(_pull, minf(need, PULL), 1.0 - exp(-dt * 12.0))
-	var bl: float = float(H[1]) if gr[1] != null else 0.0
+	var bl: float = float(H[1]) if gr[1] != null and gun == null else 0.0
 	if g.melee_on: bl = lerpf(bl, -0.35, 0.8)
 	elif g.throws.kind != "": bl = 0.45 - 0.9 * smoothstep(0.3, 0.6, g.throws.u())
 	if h.how != "feet": bl *= 0.5
@@ -437,6 +455,7 @@ func body(dt: float) -> void:
 	h.guard = lerpf(h.guard, 0.0 if g.none else 1.0, 1.0 - exp(-dt * 8.0))
 	if m.game.duel != null and m.saber != null: h.blade = lerpf(h.blade, m.saber.turn, 1.0 - exp(-dt * 24.0)); h.guard = 0.5   # (1-3: the chest goes round with each cut, the other arm half up for balance)
 	h.jolt = Vector3(-g.kick_z * 0.35 - clampf(0.25 - pl.since_hurt, 0.0, 0.25) * 0.5, 0.0, 0.0)
+	if gun != null: h.jolt.x -= (gun.rig.tip as Node3D).position.z * 0.9
 	var wg: Wings = m.enemies.wings; h.wear_wings(wg != null and (wg.on or wg.open > 0.0))   # (the demon's, 1.107.0)
 	if wg != null: h.wing_open = wg.open * (1.0 - 0.4 * a); h.wing_beat = wg.beat; h.wing_calm = wg.calm; h.wing_hole = 0.0 if fallen_ else lerpf(0.17, 0.32, a)   # (aiming: drawn in, and more of the picture's middle clear of them)
 	h.step(dt)
@@ -463,9 +482,43 @@ func _wing_ends(dt: float) -> void:
 	ends.pose(Transform3D(eye.global_basis, Vector3.ZERO), 1.0 if wg.beats() else wg.open, wg.beat, clampf(m.player.vel.y / 5.0, -1.0, 1.4), 0.0, dt, wg.calm)
 	ends.transform = Transform3D(ends.transform.basis * Basis.from_scale(Vector3.ONE * float(ENDS.size)), eye.global_position + eye.global_basis * (ENDS.at as Vector3))
 
+## how far from where you are (Player.pos) the hero is drawn, at a gun that stays where it is: up to it as you take hold of it, as
+## near behind it as its arms ask (to the grips, however it points; to the can and the slide as its belt is changed), low under
+## one that points up; and back again once you have let go
+var _gun = null; var _gun_from := Vector3.ZERO; var _gun_off := Vector3.ZERO; var _gun_sp := 0.0; var _gun_d := 1.0
+const ARM := 0.50                 # (from the shoulder to the palm, holding on; and reaching)
+const ARM_FAR := 0.585
+func _at_gun(dt: float) -> Vector3:
+	var pl: Player = m.player; var h := hero; var p = pl.post.on if pl.post != null else null
+	if p == null:
+		_gun = null; h.braced = maxf(0.0, h.braced - dt / 0.25); h.squat = maxf(0.0, h.squat - dt * 2.5); _gun_off *= exp(-dt * 8.0)
+		if _gun_off.length_squared() < 1e-6: _gun_off = Vector3.ZERO
+		return _gun_off
+	var k_: float = pl.post.hold_k(); var fresh: bool = _gun != p
+	if fresh: _gun = p; _gun_from = _was_pos if pl.pos.distance_to(_was_pos) < 3.0 else pl.pos; _gun_sp = 0.0
+	var flat: bool = p.prone(); var T := (p.rig.tip as Node3D).transform.basis
+	var sh: Vector3 = h.R[HeroArt.UA_R]; var kc: float = pl.post.change_k(); var two := MgArt.palms(p.rig, kc); var hip: float = (h.R[HeroArt.HIPS] as Vector3).y; var H: float = p.pin.y - pl.pos.y; var d := 9.0
+	# where the shoulders are, from the hero's middle (as it holds itself there; before it does, about where they will be)
+	var there: bool = h.prone >= 1.0 if flat else h.braced > 0.9; var S: Array = []
+	for i in 2:
+		var b := HeroArt.UA_L if i == 0 else HeroArt.UA_R
+		S.push_back(h.P[HeroArt.CHEST] + h.G[HeroArt.CHEST] * ((h.R[b] as Vector3) - (h.R[HeroArt.CHEST] as Vector3)) if there else Vector3(sh.x * (1.0 if i == 1 else -1.0), 0.365 if flat else sh.y - 0.10 - h.squat, -0.42 * float(h.L.k) if flat else -0.06))
+	if not flat:
+		var lowest := 9.0
+		for i in 2: lowest = minf(lowest, H + (T * (two[i][0] as Vector3)).y)
+		var sq := clampf(sh.y - 0.10 - (lowest + 0.30), 0.0, hip * 0.5) if kc < 0.0 else h.squat; h.squat = sq if fresh and k_ >= 1.0 else lerpf(h.squat, sq * k_, 1.0 - exp(-dt * 12.0))
+	for i in 2:
+		var q: Vector3 = T * (two[i][0] as Vector3); var r := lerpf(ARM, ARM_FAR, clampf(absf(q.z - (T * MgArt.grip(p.kind, i == 1)).z) / 0.12, 0.0, 1.0)) * float(h.L.k); var dx: float = q.x - S[i].x; var dy: float = H + q.y - S[i].y
+		d = minf(d, q.z + sqrt(maxf(0.02, r * r - dx * dx - dy * dy)) - S[i].z)
+	d = clampf(d, 1.36 if flat else 0.56, 1.70 if flat else 1.06); _gun_d = d if fresh else lerpf(_gun_d, d, 1.0 - exp(-dt * 9.0))
+	var yw: float = p.yaw + par_s.x * k_; var to := Vector3(p.pin.x + sin(yw) * _gun_d, pl.pos.y, p.pin.z + cos(yw) * _gun_d)
+	h.prone = clampf(float(pl.post.t) / float(pl.post.length()), 0.0, 1.0) if flat else h.prone; h.bed = 0.14 if flat else 0.0; h.braced = 0.0 if flat else lerpf(h.braced, 1.0, 1.0 - exp(-dt * 9.0)) if not (fresh and k_ >= 1.0) else 1.0
+	_gun_off = _gun_from.lerp(to, k_) - pl.pos; return _gun_off
+
 ## how near the camera is to the hero's head and chest
 func _near() -> float:
 	var pl: Player = m.player; var a := pl.pos + Vector3(0, 0.9, 0); var b := pl.pos + Vector3(0, 1.62, 0)
+	if hero.prone > 0.6: a = hero.at + Vector3(0, 0.2, 0); b = hero.at + Basis(Vector3.UP, hero.yaw) * Vector3(0, 0.45, -0.55)
 	if m.state in ["down", "cont", "gameover"]: return 9.0
 	return cam.position.distance_to(Geometry3D.get_closest_point_to_segment(cam.position, a, b))
 

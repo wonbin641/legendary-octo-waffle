@@ -13,8 +13,8 @@ extends RefCounted
 
 const COUNT := 200
 const HP := 84.0           # (stage 2's have 180: here they are many, and one round to the head is enough, the pistol's too, or two of the rifle's to the chest)
-const BREACH := 15         # so many of them over the wall and alive at once, and it has fallen...
-const MORE := 10           # ...and so many more than are in by then, once a coin has you up again
+const ALARM := [5, 10]     # so many of them over the wall and alive at once: the siren, and a banner. No number of them ends 2-1: it is lost as stage 2 is, by a bite's infection or a dash's poison alone (the owner's, 1.107.0: "스테이지 2와 같은 규칙을 적용하라는거였어"; until then fifteen inside had lost it too)
+const MORE := 10           # (2-N, where so many inside do end it, limit: so many more than are in by then, once a coin has you up again)
 enum { WAIT, RUN, HOLD, STEP, GRAB, HAUL, LAND, FALL, LIE, GONE }
 const HEAPED := [HOLD, STEP, GRAB, HAUL]   # (up against the wall)
 
@@ -45,6 +45,7 @@ class Mob:
 	var back := 0.0   # (s: so long it goes out again from where it got nowhere: _again)
 	var rock := -1; var edge := -1; var claw := 0.0; var hand := 0; var lunge := 0.0; var loose := false; var rest := 0.0; var touch := false; var chain := 0
 	var parts0: Array = []; var twist := 0.0; var tell := false   # (tell: the bar over it counts down to its getting up: _bars)
+	var door := -1; var seat := -1; var kind := 0   # (2-N, 1.107.0, Endless: the gate it makes for, its place before it, and whether it is a sprinter or a big one)
 
 var wall: Rampart; var en: Enemies; var player: Player; var fx: Fx; var game = null
 var R := RandomNumberGenerator.new()
@@ -57,7 +58,7 @@ var clock := 0.0; var wave := 0; var blood := Vector4.ZERO; var crossed := 0
 var still := PackedFloat32Array(); var peak := PackedFloat32Array(); var drive := PackedFloat32Array()   # how long each heap has got no higher, the height it had got to, and how hard they press on for it (0 to 1: _heaps)
 var lost := false   # (too few are left to reach the edge: they mill about before the wall, where you can see them)
 var given := 0   # (how often ammunition has come: _supply)
-var limit := BREACH; var warned := 0; var _came := 0; var _told := 0.0   # how many inside it stands (a coin: forgive); what has been said of those who are
+var limit := 0; var warned := 0; var _came := 0; var _told := 0.0   # how many inside end it (0: none do, 2-1; 2-N's thirty, and a coin's more: forgive); what has been said of those who are
 var dead: Corpses
 var _odd := false; var _voice := 0.0; var _slam := 0.0; var _bed := 0.0; var _bed_to := 0.0; var _bed_c := Vector3(0, 2.5, -3); var _bed_p := _bed_c; var _rocks: Array = []; var _grid := {}; var _zt := 0.0
 
@@ -131,7 +132,7 @@ func soak() -> Vector4: return blood
 
 ## what the music is told of it, five times a second, as the village tells of its own (main._village_music): the front of those
 ## running in as the nearest (at half its distance: the field is wide), those at the wall as so many close to you, and the
-## worst: four of them hanging from its edge at once, or half of BREACH inside
+## worst: four of them hanging from its edge at once, or seven inside
 func near_you() -> Dictionary:
 	var at := 0; var hung := 0; var d := INF; var k := inside()
 	for m in mobs:
@@ -139,7 +140,7 @@ func near_you() -> Dictionary:
 		if m.st == RUN: d = minf(d, -m.e.pos.z * 0.5)
 		elif m.st == GRAB or m.st == HAUL: hung += 1
 		else: at += 1
-	return {"close": at / 6 + hung * 2 + k * 2, "dist": minf(d, 4.0 if at + k > 0 else INF), "worst": hung >= 4 or k >= BREACH / 2}
+	return {"close": at / 6 + hung * 2 + k * 2, "dist": minf(d, 4.0 if at + k > 0 else INF), "worst": hung >= 4 or k >= 7, "hung": hung}
 
 # ---------------- each frame ----------------
 func tick(dt: float) -> void:
@@ -218,22 +219,24 @@ func _bars() -> void:
 	if d.size() > TELL: d.sort_custom(func(a: Mob, b: Mob) -> bool: return a.e.dist < b.e.dist)
 	for i in mini(TELL, d.size()): d[i].tell = true
 
-## how it stands inside: each one over the wall told of, the alarm at ten and at five short of the limit, and at that the wall has fallen
+## how it stands inside: each one over the wall told of, and the alarm at ALARM's; where so many end it (2-N), at ten and at five
+## short of that, and at that the wall has fallen
 func _within(dt: float) -> void:
 	var k := inside(); _told -= dt
 	if _came > 0 and _told <= 0.0:
 		_told = 2.4; game.say_red("좀비%s 넘어왔습니다" % (" %d마리가" % _came if _came > 1 else "가")); _came = 0   # (how many are in by now: at the top of the screen)
-	if k <= limit - 13: warned = 0
-	elif warned < 2 and k >= limit - [10, 5][warned]:
+	var at: Array = [limit - 10, limit - 5] if limit > 0 else ALARM
+	if k <= at[0] - 3: warned = 0
+	elif warned < 2 and k >= at[warned]:
 		warned += 1; Snd.play("wall_siren", 1.0, null, true)
-		if en.banner.is_valid(): en.banner.call("벽 안에 좀비 %d마리" % k, "%d마리가 되면 방벽이 무너집니다 · 들어온 좀비부터 잡으세요" % limit, 2.6)
-	if k >= limit: game.over("breach")
+		if en.banner.is_valid(): en.banner.call("벽 안에 좀비 %d마리" % k, "%d마리가 되면 방벽이 무너집니다 · 들어온 좀비부터 잡으세요" % limit if limit > 0 else "들어온 좀비부터 잡으세요 · 물리면 5초 안에 해독약", 2.6)
+	if limit > 0 and k >= limit: game.over("breach")
 ## for every SUPPLY_AT of them you have killed: ammunition for all your guns
 func _supply() -> void:
 	if game.guns == null or game.kills < (given + 1) * SUPPLY_AT or game.kills >= COUNT: return
 	given += 1; game.guns.supply(SUPPLY); Snd.play("pickup_ammo", 1.0, null, true)
 	if en.banner.is_valid(): en.banner.call("탄약 보급", "좀비 %d마리 처치 · 모든 총의 예비탄 1/3" % (given * SUPPLY_AT), 2.4)
-## a coin has you up again after the wall fell (Game.revive): it holds till MORE than are in now are
+## (2-N) a coin has you up again after the wall fell (Game.revive): it holds till MORE than are in now are
 func forgive() -> void: limit = maxi(limit, inside() + MORE); warned = 0
 
 ## every now and then: where each heap's middle is, how many are at it, how high it stands. A heap that grows no higher does not
@@ -306,7 +309,20 @@ func _run(m: Mob, dt: float) -> void:
 		elif az > 14.0: ax *= 0.55   # (they come on a broad front, and close in)
 		if m.back > 0.0: m.back -= dt; az = -2.0; ax = clampf(ax, -2.0, 2.0)
 		elif lost: _mill(m, dt); ax = m.hx - p.x; az = m.hz - p.z
-	var l := sqrt(ax * ax + az * az)
+	var to := _steer(m, ax, az, dt); var gx := to.x; var gz := to.y; p = e.pos
+	# among the heap's cells: on until the next is taken, or the wall
+	var r := row(p.z)
+	if r < NR and r >= 0 and m.back <= 0.0 and not lost and absf(tx - p.x) < 4.2:
+		var r2 := row(gz); var c := col(p.x)
+		if r == 0 and gz > -Z0: gz = -Z0; _join(m, c, 0); return
+		if r2 < r and r2 >= 0 and _taken(r2 * NX + c, p.y): _join(m, c, r); return
+	elif gz > -Z0: gz = -Z0
+	if gz > -96.6 and gz < -95.7 and absf(gx - m.gate) > 3.6 and absf(gx) < 74.0 and p.z < -96.0: gz = p.z   # (the low wall)
+	_stride(m, gx, gz, dt)
+
+## where it would be after this frame, heading that way: round what stands there, off the others
+func _steer(m: Mob, ax: float, az: float, dt: float) -> Vector2:
+	var p := m.e.pos; var l := sqrt(ax * ax + az * az)
 	if l > 0.001: ax /= l; az /= l
 	# round what stands in the way: the nearest thing before it, passed on the side it is already on
 	if int(clock * 5.0 + m.ph * 8.0) != int((clock - dt) * 5.0 + m.ph * 8.0) or m.rock == -1: m.rock = _nearest(p, ax, az)
@@ -318,15 +334,10 @@ func _run(m: Mob, dt: float) -> void:
 			ax = lerpf(ax, ux + rx / d * 0.25, k); az = lerpf(az, uz + rz / d * 0.25, k)
 			if d < rr: p.x += rx / d * (rr - d) * 0.5; p.z += rz / d * (rr - d) * 0.5
 	var sp := m.sp * (1.0 - 0.75 * m.slow); m.v.x = lerpf(m.v.x, ax * sp, 1.0 - exp(-dt * 5.0)); m.v.z = lerpf(m.v.z, az * sp, 1.0 - exp(-dt * 5.0))
-	var gx := p.x + (m.v.x + m.ax) * dt; var gz := p.z + (m.v.z + m.az) * dt
-	# among the heap's cells: on until the next is taken, or the wall
-	var r := row(p.z)
-	if r < NR and r >= 0 and m.back <= 0.0 and not lost and absf(tx - p.x) < 4.2:
-		var r2 := row(gz); var c := col(p.x)
-		if r == 0 and gz > -Z0: gz = -Z0; _join(m, c, 0); return
-		if r2 < r and r2 >= 0 and _taken(r2 * NX + c, p.y): _join(m, c, r); return
-	elif gz > -Z0: gz = -Z0
-	if gz > -96.6 and gz < -95.7 and absf(gx - m.gate) > 3.6 and absf(gx) < 74.0 and p.z < -96.0: gz = p.z   # (the low wall)
+	m.e.pos = p; return Vector2(p.x + (m.v.x + m.ax) * dt, p.z + (m.v.z + m.az) * dt)
+## ...and there it is, at a run
+func _stride(m: Mob, gx: float, gz: float, dt: float) -> void:
+	var e := m.e; var p := e.pos
 	p.x = gx; p.z = gz; var gy := bed(p.x, p.z); p.y += clampf(gy - p.y, -5.0 * dt, 3.0 * dt); e.pos = p
 	var sv := sqrt(m.v.x * m.v.x + m.v.z * m.v.z); e.walk += dt * (1.6 + sv * 1.95)
 	if sv > 0.4: m.yaw = lerp_angle(m.yaw, atan2(m.v.x, m.v.z), 1.0 - exp(-dt * 7.0))
@@ -509,11 +520,12 @@ func _landing(m: Mob, dt: float) -> void:
 	if k >= 1.0: _free(m)
 
 ## its own mind again, inside
-func _free(m: Mob) -> void:
+func _free(m: Mob) -> void: m.e.pos.y = maxf(m.e.pos.y, Rampart.DECK); m.e.pos.z = maxf(m.e.pos.z, IN_Z); _own(m)
+func _own(m: Mob) -> void:
 	var e := m.e; _leave(m)
 	if m.edge >= 0: edge[m.edge] = 0; m.edge = -1
 	if not over.has(e): _count(m)
-	m.st = GONE; e.mob = null; e.parts = m.parts0; e.pos.y = maxf(e.pos.y, Rampart.DECK); e.pos.z = maxf(e.pos.z, IN_Z); e.vy = 0.0; e.vel = Vector3.ZERO; e.alert = true; e.awake = true; e.state = "move"; e.speed = R.randf_range(2.1, 3.0); e.los_t = 0.0
+	m.st = GONE; e.mob = null; e.parts = m.parts0; e.vy = 0.0; e.vel = Vector3.ZERO; e.alert = true; e.awake = true; e.state = "move"; e.speed = R.randf_range(2.1, 3.0); e.los_t = 0.0
 	e.zb.from = e.zb.rot.duplicate(); e.zb.from_hip = e.zb.hip; e.zb.mix = 1.0; e.zb.mix_t = 0.35; e.zb.lod = -1
 	e.g.rotation = Vector3(0, e.yaw, 0)
 
@@ -682,6 +694,12 @@ class Corpses:
 		var z: ZombieArt.Rig = e.zb; var n := ZombieArt.LIES.size(); var i := z.lie_v + (n if z.popped > 0.0 else 0); count += 1
 		_put(i, e.g.global_transform, Color(z.shirt, z.tone, fposmod(z.phase, 1.0) * 10.0, z.pants))
 		if z.pool != null and z.pool.visible and z.pool_a > 0.5: _put(n * 2, z.pool.global_transform * Transform3D(Basis(Vector3.UP, z.phase), Vector3.ZERO), Color.WHITE)
+	## (2-N, Endless: between two waves) all of them so far down into the ground; and then gone, the next ones to lie there afresh
+	func lower(y: float) -> void:
+		for s: Array in sets: (s[0] as Node3D).position.y = -y
+	func wipe() -> void:
+		for s: Array in sets: (s[1] as Array).clear(); (s[2] as Array).clear(); (s[0] as MultiMeshInstance3D).visible = false; (s[0] as Node3D).position.y = 0.0
+		fresh.clear()
 	func _put(i: int, t: Transform3D, c: Color) -> void:
 		(sets[i][1] as Array).push_back(t); (sets[i][2] as Array).push_back(c)
 		if fresh.is_empty(): _draw.call_deferred()

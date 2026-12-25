@@ -353,7 +353,7 @@ func summary(d: Dictionary) -> Array:
 	return out
 static func line_of(p: Dictionary) -> String:
 	var cl = p.get("cleared", []); var ow = p.get("owned", [])
-	return "가방 %s · 클리어 %d / %d · 가진 총 %d자루" % [Store.won(int(p.get("money", 0))), (cl as Array).size() if cl is Array else 0, Store.playable().size(), ((ow as Array).size() if ow is Array else 0) + 1]
+	return "가방 %s · 클리어 %d / %d · 가진 총 %d자루" % [Store.won(int(p.get("money", 0))), (cl as Array).size() if cl is Array else 0, Store.clearable().size(), ((ow as Array).size() if ow is Array else 0) + 1]
 
 ## a moment on the server's clock, as this device's day and time
 static func when(unix: int) -> String:

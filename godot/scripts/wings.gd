@@ -101,7 +101,7 @@ func update(dt: float) -> void:
 func _great_beat() -> void:
 	beat = floorf(beat) + 1.0; _stroke = true; near = 1.0; var again := not _on_foot; Snd.toy("dw_leap", 0.62, null, 1.1 if again else 1.0); you.punch(0.16)
 	if fx == null or you.zero_g: return
-	var lab := not (game.stage in [1, 2, 3, 5, 6, 7, 8, 21, 22]); var g := Phys.ground_at(you.pos.x, you.pos.y, you.pos.z, Player.R); var n := 7 if again else 12
+	var lab := not (game.stage in [1, 2, 3, 5, 6, 7, 8, 21, 22, 23]); var g := Phys.ground_at(you.pos.x, you.pos.y, you.pos.z, Player.R); var n := 7 if again else 12
 	for i in n:
 		var a := (i + 0.5 * fmod(beat, 2.0)) / n * TAU; var d := Vector3(cos(a), 0.0, sin(a)); var at := Vector3(you.pos.x, (you.pos.y - 0.2) if again else g + 0.06, you.pos.z) + d * 0.35; var k := 0.86 + 0.14 * sin(i * 2.4)
 		var c := Color(0.74 * k, 0.74 * k, 0.76 * k, 0.1) if again or lab else Color(0.8 * k, 0.7 * k, 0.56 * k, 0.26)

@@ -10,6 +10,7 @@ const STAGES := {
 	2: {"name": "불타는 마을", "enemy": "zombie", "goal": 100, "unit": "마리", "label": "좀비", "intro": "좀비 100마리 · 체력은 없고 감염과 중독뿐 · 해독약은 오두막 안의 나무 상자에서 · 좀비는 총소리를 멀리서도 듣습니다"},
 	21: {"name": "최후의 방벽", "enemy": "zombie", "goal": 200, "unit": "마리", "label": "좀비", "intro": "좀비 200마리가 5m 방벽으로 몰려와 서로를 밟고 쌓아 올라옵니다 · 벽 위에서 막아 내세요 · 체력은 없고 감염과 중독뿐 · 아래에 깔린 좀비를 쏘면 위에 있던 좀비들이 무너집니다"},   # (2-1, 1.102.0)
 	22: {"name": "폐허 도시", "enemy": "zombie", "goal": 1, "unit": "마리", "label": "좀비", "intro": "폭풍이 몰아치는 폐허 도시 · 좀비 수백 마리가 한 덩어리로 뭉친 16m 거인 하나 · 주변 좀비를 움켜쥐어 먹으면 체력을 되찾으니 그 손이나 입을 쏘아 떨어뜨리세요 · 숨을 들이마시면 온몸의 머리가 함께 울부짖습니다: 벽이나 차 바로 뒤로 · 빨간 상처를 계속 맞히면 무릎을 꿇습니다 · 체력 1,000에 감염과 중독까지"},   # (2-2, 1.102.0)
+	23: {"name": "무한 웨이브", "enemy": "zombie", "goal": 0, "unit": "마리", "label": "좀비", "intro": "해 질 녘의 방벽으로 좀비가 끝없이 몰려옵니다 · 웨이브마다 수가 늘고 더 질기고 빨라집니다 · 고정 기관총 포대 6곳과 엎드려서 쏘는 진지 3곳 · 관문 셋을 두드려 부수고 마당으로 들어옵니다 · 웨이브 사이에 탄약 보급과 수리"},   # (2-N, 1.107.0: it is never cleared, how far you held is what counts)
 	3: {"name": "동물 연구소", "enemy": "animal", "goal": 48, "unit": "마리", "label": "동물", "intro": "우리 10개 · 10초 뒤 첫 우리가 열리고 15초마다 하나씩 · 얼룩말 → 기린 → 코끼리 순서로 올라탈 수 있음 · 보스 고릴라는 방탄유리 우리에"},
 	7: {"name": "사파리 감시탑", "enemy": "animal", "goal": 93, "unit": "마리", "label": "동물", "intro": "넓은 사파리의 동물 93마리 · 5분 뒤 모두 가운데 감시탑으로 습격 · 탑 체력 10,000 · 기린은 긴 목으로 탑 위까지 칩니다"},
 	8: {"name": "차례 연구소", "enemy": "animal", "goal": 84, "unit": "마리", "label": "동물", "intro": "우리 10개를 하나씩 · 앞 우리의 동물을 다 잡아야 원숭이 박사가 다음 우리를 엽니다 · 모든 우리가 방탄유리 · 마지막은 거대 고릴라"},
@@ -197,12 +198,12 @@ func begin(stage_: int) -> void:
 	Store.replay_here = replay; Store.god_run = false   # (where 무적 works without developer mode, and whether it was on: 1.51.0)
 	guns.reset(layout()); guns.stage = stage; enemies.stage = stage; enemies.down_hint = false; proj.stage = stage; guns.toy = Store.is_toy(stage)
 	guns.throws.on = Store.is_toy(stage) and (tm == null or tm.key != "freeze"); guns.throws.tm = tm; guns.throws.phone = enemies.phone   # (stage 5's things to throw: not at bedtime, which has its own soda cans)
-	stats = {"shots": 0, "hits": 0, "kills": 0, "heads": 0, "earned": 0, "time": 0.0}
+	stats = {"shots": 0, "hits": 0, "kills": 0, "heads": 0, "earned": 0, "time": 0.0}; run = {}
 	Store.money_lock = Store.save.money; Store.ivory_lock = Store.save.items.ivory; Store.own_lock = (Store.save.owned as Array).duplicate()
 	player.reset(world.start.x, world.start.z, world.start.yaw); player.invuln = 1.5
 	if Store.is_toy(stage): player.pos.y = 42.0; player.grounded = false; player.chute = true   # you come down into the room (or the kitchen) under a parachute
 	if world.start.has("y"): player.pos.y = float(world.start.y)   # (a start that is not on the ground: 6-1's terrace)
-	infected = false; infect_t = 0.0; poison_t = 0.0; burn_t = 0.0; _heal_due = false; antidotes = (2 if stage == Store.ST_GIANT else 1) if Store.undead(stage) else 0; inject_on = false; inject_t = 0.0; player.stun_t = 0.0; player.no_hp = Store.bodiless(stage)
+	infected = false; infect_t = 0.0; poison_t = 0.0; burn_t = 0.0; _heal_due = false; antidotes = (2 if stage == Store.ST_GIANT else 1) if Store.undead(stage) else 0; inject_on = false; inject_t = 0.0; player.stun_t = 0.0; player.no_hp = Store.bodiless(stage); player.undead = Store.undead(stage)
 	kills = 0; ended = false; result = ""; _result_t = -1.0; _chest_wait = false; deployed = false; party_t = 0.0
 	cont_on = false; cont_why = ""; conts = 0; safe_t = 0.0; _jet_was = false   # (1.80.0)
 	flask_cd = 0.0; flasks = 0
@@ -252,7 +253,7 @@ func begin(stage_: int) -> void:
 		var bee: Dictionary = Robots.ROBOTS.gdrone; boss_msg = str(bee.name) + "이 운전실에 있습니다" + (" · 다시 하기라 보상은 없습니다" if replay else " · " + Store.won(int(bee.get("money", 1000)) * 10 * Store.PAY))
 	if tm != null: boss_msg = tm.mode.brief_line() + (" · 다시 하기라 보상은 없습니다" if replay else "")
 	if team_rm() != null: boss_msg = rm.mode.brief_line() + ((" · 다시 하기라 돈은 없고, 토벌 보상은 그대로" if rm.mode is ModeRaid else " · 다시 하기라 보상은 없습니다") if replay else "")   # (6-A's spoils come with every win)
-	Phys.update_flow(player.pos.x, player.pos.z); flow_t = 0.3
+	var wf := _flow_at(); Phys.update_flow(wf.x, wf.y); flow_t = 0.3
 
 ## stage 6 needs nothing the earlier stages gave (the owner's wish, 1.30.0): its battles are the peoples' own, 6-B on your
 ## own too since the law (1.101.0)
@@ -350,7 +351,7 @@ func populate() -> void:
 			for e in enemies.list:
 				e.wild = true
 				if e.type == "zebra": e.fury = true; enemies.animals.wake(e); e.bs = "graze"; e.bt = SR.rng(0.5, 4)   # zebras just live their quiet life, and never bolt here
-		goal = (n[0] if world.ruins != null else enemies.list.size()) if (tm == null and (rm == null or alone)) else 0; boss = null; spawned = n[0]   # (2-2: him alone; those who run about him are counted by nobody)
+		goal = (n[0] if world.ruins != null else enemies.list.size()) if (tm == null and (rm == null or alone) and stage != Store.ST_ENDLESS) else 0; boss = null; spawned = n[0]   # (2-2: him alone; those who run about him are counted by nobody)
 		for e in enemies.list:
 			if e.boss: boss = e
 			if e.T.get("mid", false): mid = e
@@ -445,7 +446,7 @@ func update(dt: float) -> void:
 	# computer's cores looks for it (Phys.flow_thread, 1.105.0), or with none free at most 3 ms of the search a frame; the next once it is done
 	if world.toy == null and world.wood == null and world.plain == null and world.road == null and world.altar == null:   # (stage 5's toys and stage 6's peoples find their own ways: nobody there reads this search)
 		flow_t -= dt
-		if flow_t <= 0.0 and not Phys.flow_busy: flow_t = 0.3; var to := enemies.wind.known if enemies.unseen() else player.pos; Phys.flow_start(to.x, to.z, flow_budget >= 0)   # (unseen: to where they last knew of you)
+		if flow_t <= 0.0 and not Phys.flow_busy: flow_t = 0.3; var wf := _flow_at(); Phys.flow_start(wf.x, wf.y, flow_budget >= 0)
 		if Phys.flow_busy: Phys.flow_step(flow_budget)
 	if lone() and rm.me != null: stats.shots = rm.me.atk; stats.hits = rm.me.atk_hits   # (your people's attacks, and those that struck one of theirs)
 	else: stats.shots = guns.shots; stats.hits = guns.hits
@@ -488,6 +489,11 @@ func update(dt: float) -> void:
 		poison_t = maxf(0.0, poison_t - dt)
 		if poison_t <= 0.0: over("poison")
 
+## where the walking grid's search starts: you (2-1's and 2-N's wall: Rampart.flow_at)
+func _flow_at() -> Vector2:
+	var to: Vector3 = enemies.wind.known if enemies.unseen() else player.pos   # (unseen: to where they last knew of you, 1.107.0)
+	return Rampart.flow_at(to) if world.rampart != null else Vector2(to.x, to.z)
+
 ## the wait before the result sheet: counted in the fight's frame, and once you have fallen in main's (the fight stands still)
 func result_tick(dt: float) -> void:
 	if _result_t <= 0.0: return
@@ -501,11 +507,11 @@ func bitten(e: Enemies.Foe) -> void:
 	if enemies.turret != null and enemies.turret.took(e, HeroTower.BITE): return   # (it goes for your giant turret: its blow lands on that, here and below)
 	if enemies.wind != null and enemies.wind.wide(e): return   # (or at the empty air, where it takes you to be: WindWalk)
 	if ended or _god() or safe_t > 0.0 or player.slip(e.pos): return   # (just up again with a coin: nothing takes, 1.80.0)
+	if guns.post != null: guns.post.leave(true)   # (2-N: thrown off the gun)
 	player.shake = maxf(player.shake, 0.35); _say(on_flash, [30.0, e.pos]); Snd.buzz(90)
 	var d := Vector2(player.pos.x - e.pos.x, player.pos.z - e.pos.z); var l := maxf(d.length(), 0.001)
 	player.vel.x += d.x / l * 6.0; player.vel.z += d.y / l * 6.0
 	Snd.play("bite")
-	if player.resists("감염"): return   # (룬 갑주: the bite throws you back, and no more: Law.REWARD)
 	if infected: infect_t = maxf(0.6, infect_t - 1.0); return
 	infected = true; infect_t = 5.0
 	_say(feed, ["좀비에게 물렸습니다 · 5초", 0])
@@ -515,8 +521,8 @@ func poison(e: Enemies.Foe) -> void:
 	if enemies.turret != null and enemies.turret.took(e, HeroTower.BITE): return
 	if enemies.wind != null and enemies.wind.wide(e): return
 	if ended or _god() or safe_t > 0.0 or player.slip(e.pos): return
+	if guns.post != null: guns.post.leave(true)
 	Snd.play("bite"); Snd.buzz(120); _say(on_flash, [30.0, e.pos]); player.shake = maxf(player.shake, 0.35)
-	if player.resists("중독"): return
 	if poison_t > 0.0: poison_t = maxf(0.6, poison_t - 1.5); _say(feed, ["또 중독 · 남은 시간이 줄었습니다", 0, true]); return
 	poison_t = 8.0
 	_say(feed, ["중독 · 8초 안에 해독약을 주사하세요", 0, true])
@@ -586,6 +592,7 @@ func use_antidote() -> void:
 		if Store.undead(stage): _say(hint, ["감염되지도 중독되지도 않았습니다 · 해독약 %d개" % antidotes, 1.2])
 		return
 	if antidotes <= 0: _say(hint, ["해독약이 없습니다 · 상자를 부수세요", 1.4]); return
+	if guns.post != null: guns.post.leave()   # (2-N: both hands for it)
 	antidotes -= 1; inject_on = true; inject_t = 0.0; _inject_cured = false; _inject_snd = false
 	guns.busy = INJECT_DUR; guns.trigger = false; guns.ads_held = false; guns.reload_t = 0.0
 
@@ -604,7 +611,7 @@ func on_kill(e: Enemies.Foe, weak: bool) -> void:
 	# a kill with a shot to the head pays 1.5 times; a boss twenty times; a stage you have already cleared pays nothing
 	# so does a zombie finished off before it ever got back up (the two multiply)
 	var fresh := e.type == "zombie" and not e.revived
-	var pay := 0 if (replay or e.self_det or e.no_pay) else roundi((base * 20 if e.boss else (base * 10 if e.T.get("mid", false) else base)) * (1.5 if weak else 1.0) * (1.5 if fresh else 1.0)) * Store.PAY
+	var pay := 0 if (replay or e.self_det or e.no_pay or e.k.get("old_wave", false)) else roundi((base * 20 if e.boss else (base * 10 if e.T.get("mid", false) else base)) * (1.5 if weak else 1.0) * (1.5 if fresh else 1.0) * (Endless.PAY if stage == Store.ST_ENDLESS else 1.0)) * Store.PAY
 	Store.save.money += pay; stats.earned += pay; Store.persist()
 	Snd.play("kill")
 	if pay > 0: Snd.play("coin"); _say(on_pay, [pay])
@@ -757,6 +764,25 @@ func _law_win() -> void:
 	var r := rm.me.race; var end := Law.win(stage, r)
 	stats.law = {"race": r, "done": Law.stages().size() if end else Law.done().size(), "of": Law.stages().size(), "end": end}
 
+## (2-N, 1.107.0) a wave held: what it paid is yours from here on (a fall takes back only what came after it), and how far
+## you have come goes among the runs (Store.run_put), as far as the coins used till then. run: this one; stats.rank its place
+## now, stats.record whether it is the best there has been
+var run := {}
+func wave_held(w: int) -> void:
+	if ended: return
+	Store.money_lock = Store.save.money; stats.waves = w; stats.kept = stats.earned
+	if not Store.no_record():
+		if not run.has("s"): run.s = int(floorf(Store.now_unix())); run.was = Store.runs_best()
+		run.w = w; run.c = conts; _run_put()
+	Store.persist()
+func _run_put() -> void:
+	run.k = kills; run.t = int(stats.time); stats.rank = Store.run_put(run); stats.record = int(run.was) > 0 and int(run.w) > int(run.was)
+## ...and as it ends: with those felled since, if no coin went into them
+func _run_end() -> void:
+	stats.coins = conts
+	if stage != Store.ST_ENDLESS or not run.has("s") or conts != int(run.c) or Store.no_record(): return
+	_run_put()
+
 ## the clear banner's line before the bag: how you leave, as the ending then shows it (the browser game's: the lab's door, the
 ## ship's airlock, else the helicopter). Until 1.78.0 the lab and the ship's three parts said the helicopter's
 func _way_out(why: String) -> String:
@@ -822,13 +848,14 @@ func forfeit() -> void:
 
 func over(reason: String) -> void:
 	if ended: return
+	if guns.post != null: guns.post.leave(true)   # (2-N: off the gun you were at)
 	if Store.god(): infected = false; infect_t = 0.0; poison_t = 0.0; player.hp = maxf(player.hp, 1.0); return   # invincibility (developer mode's; a stage won before, 1.51.0)
 	ended = true; result = reason; _result_kind = reason
 	if can_continue():   # (1.80.0: the continue screen first; what the stage gave waits on what you choose there: give_up, use_coin)
 		_leave_animals(true); _jet_was = player.jet_on; player.jet_end()
 		cont_on = true; cont_why = reason; _result_t = -1.0
 		_say(on_down, [reason]); return
-	forfeit(); _leave_animals(); player.jet_end()
+	_run_end(); forfeit(); _leave_animals(); player.jet_end()
 	return_rentals(); _result_t = 1.0
 	_say(on_down, [reason])   # (main stops the fight there and then, as the browser game's: no walking, shooting, chest or key in that second)
 
@@ -840,7 +867,7 @@ func can_continue() -> bool: return tm == null and (rm == null or (lone() and st
 ## back, and the result sheet follows a moment after
 func give_up() -> void:
 	if not cont_on: return
-	cont_on = false; enemies.animals.bleed_stop(true); forfeit(); return_rentals(); _result_t = 0.6
+	cont_on = false; enemies.animals.bleed_stop(true); _run_end(); forfeit(); return_rentals(); _result_t = 0.6
 
 ## a coin used on the continue screen (Store.use_coin): up again (revive). false, and nothing done, with none in hand
 func use_coin() -> bool:
@@ -859,12 +886,13 @@ func revive() -> void:
 	infected = false; infect_t = 0.0; poison_t = 0.0; burn_t = 0.0; inject_on = false; inject_t = 0.0
 	enemies.animals.bleed_stop()
 	guns.refill(); guns.throws.fill()
+	if world.rampart != null and world.rampart.posts != null: world.rampart.posts.fill(); world.rampart.posts.cold()   # (2-N's guns too)
 	if _jet_was and player.jet_t > 0.0: player.jet_on = true; Snd.jet(0.8)
 	_jet_was = false
 	var feet := player.pos
 	enemies.coin_push(feet, CONT_PUSH, CONT_REEL, CONT_STUN)
 	if duel != null: duel.again()   # (1-3: he stands back and waits for you to find your feet, 1.107.0)
-	if cont_why == "breach" and world.rampart != null: world.rampart.horde.forgive()   # (2-1: the wall had fallen; it holds a while longer, 1.102.0)
+	if cont_why == "breach" and world.rampart != null: world.rampart.horde.forgive()   # (2-N: the wall had fallen; it holds a while longer)
 	fx.revive_burst(feet, 0.45 if bool(Store.settings.get("flashLess", false)) else 1.0)   # (번쩍임 줄이기: its light dimmer, as the screen's flashes are)
 	Snd.play("coin_revive", 1.0, null, true); Snd.buzz(160); player.shake = maxf(player.shake, 0.25)
 	_say(feed, ["코인 사용 · 남은 코인 %d개" % Store.coins(), 0])

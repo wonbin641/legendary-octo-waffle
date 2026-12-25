@@ -13,6 +13,7 @@ const THEME := {
 	4: {"bg": "1c130c", "grid": [255, 205, 130, 0.07], "block": "5a4028", "blockHi": "8a6636", "wall": "c8922e", "label": "우주선"},   # (1.107.0: its gold and brown; blue until then)
 	2: {"bg": "1a2118", "grid": [200, 236, 200, 0.06], "block": "6b5741", "blockHi": "7f6a50", "wall": "4a3a28", "label": "불타는 마을"},
 	21: {"bg": "3a3526", "grid": [240, 232, 210, 0.06], "block": "6f6a5c", "blockHi": "8b8676", "wall": "c2c4bd", "label": "최후의 방벽"},   # (2-1, 1.102.0: the field's dry earth, the wall's concrete)
+	23: {"bg": "35291f", "grid": [245, 220, 190, 0.06], "block": "6e6151", "blockHi": "8a7a66", "wall": "c4b8a6", "label": "방벽과 마당"},   # (2-N, 1.107.0: the same ground at dusk)
 	22: {"bg": "20262b", "grid": [215, 230, 240, 0.06], "block": "565c60", "blockHi": "7d8488", "wall": "a5acaf", "label": "폐허 도시"},   # (2-2, 1.102.0: the wet street, the broken concrete)
 	3: {"bg": "2a3138", "grid": [200, 230, 235, 0.08], "block": "55606a", "blockHi": "76828c", "wall": "9aa6ae", "label": "동물 연구소"},
 	8: {"bg": "262d36", "grid": [200, 220, 240, 0.08], "block": "525d68", "blockHi": "73808b", "wall": "96a2ad", "label": "차례 연구소"},
@@ -39,6 +40,7 @@ const KINDS := {
 	2: [["zombie", "9be88f", "좀비"]],
 	21: [["zombie", "9be88f", "좀비"]],
 	22: [["zombie", "9be88f", "거인을 따르는 좀비"]],
+	23: [["zombie", "9be88f", "좀비"]],
 	4: [["cctv", "ffd23a", "CCTV 포탑"], ["patrol", "b8ff4a", "격투 순찰 로봇"], ["droneA", "c58bff", "드론"], ["mine", "ff5a3a", "스파이더 마인 (움직일 때만)"], ["mbee", "ff7ad9", "수컷벌 드론 · 화살"], ["midboss", "ffb020", "여왕벌드론 · 4-2의 상대"]],
 	6: [["thug", "ff5260", "오토바이 헬멧 조직원"]],
 	3: [["cat", "ff7a3a", "치타 · 호랑이 · 숫사자"], ["big", "ffc061", "물소 · 하마 · 코뿔소 · 기린 · 코끼리"], ["prey", "f0ede4", "얼룩말"], ["gorilla", "c58bff", "고릴라 졸개"], ["tame", "5ed6b0", "길들인 동물"]],
@@ -77,7 +79,8 @@ static func _colors() -> Dictionary:
 	return COLOR
 
 static func half_of(st: int) -> float:
-	if st == Store.ST_WALL: return 75.0   # (2-1: from your yard to where they all come from)
+	if st == Store.ST_WALL or st == Store.ST_ENDLESS: return 75.0   # (2-1: from your yard to where they all come from)
+	if st == Store.ST_GIANT: return Ruins.HALF + 3.5   # (2-2, 1.107.0: all the city, out to the wall it is shut in with)
 	if st == Store.ST_DUEL: return 19.0   # (1-3: the ring and the containers round it)
 	if st == Store.ST_ELF: return ElfWood.HALF   # (its map is folded in two: see _draw_strip)
 	if st == Store.ST_PLAIN: return BannerPlain.HALF
@@ -88,12 +91,12 @@ static func half_of(st: int) -> float:
 func setup(st: int) -> void:
 	part = Store.ship(st); st = Store.map_of(st)
 	stage = st; H = half_of(st); CX = 0.0; CZ = 0.0
-	if st == Store.ST_WALL: CZ = -44.0   # (2-1: the wall low on the map, the field they come across over it)
+	if st == Store.ST_WALL or st == Store.ST_ENDLESS: CZ = -44.0   # (2-1: the wall low on the map, the field they come across over it)
 	if st == 4: CX = Ship.MAP.cx; CZ = Ship.MAP.cz   # (the ship, the same frame for its three parts: the airlock in the south, the main hall in the north)
 
 ## where you start on the ship: 4-1 in the airlock, 4-2 in the corridor by the control room's door, 4-3 in the passage by the hall's
-func _lz_letter(lab: bool) -> String: return "문" if lab else (("A" if part == "corr" else "S") if stage == 4 else ("S" if stage == Store.ST_WALL or stage == Store.ST_GIANT or stage == Store.ST_DUEL else "H"))   # (2-1 and 2-2: no helicopter brings you there, 1.102.0; nor into 1-3's ring, 1.107.0)
-func _lz_tag(lab: bool) -> String: return "방어 위치" if stage == Store.ST_WALL else "시작하는 곳" if stage == Store.ST_GIANT or stage == Store.ST_DUEL else "출입문" if lab else ((("에어록" if part == "corr" else "시작하는 곳")) if stage == 4 else "내리는 곳")
+func _lz_letter(lab: bool) -> String: return "문" if lab else (("A" if part == "corr" else "S") if stage == 4 else ("S" if stage == Store.ST_WALL or stage == Store.ST_GIANT or stage == Store.ST_ENDLESS or stage == Store.ST_DUEL else "H"))   # (2-1 and 2-2: no helicopter brings you there, 1.102.0; nor into 1-3's ring, 1.107.0)
+func _lz_tag(lab: bool) -> String: return "방어 위치" if stage == Store.ST_WALL or stage == Store.ST_ENDLESS else "시작하는 곳" if stage == Store.ST_GIANT or stage == Store.ST_DUEL else "출입문" if lab else ((("에어록" if part == "corr" else "시작하는 곳")) if stage == 4 else "내리는 곳")
 ## the kinds of enemy this stage has: on the ship only those of the part played
 func _kinds() -> Array:
 	var ks: Array = KINDS[stage]
@@ -214,7 +217,7 @@ func draw(ci, size: Vector2) -> void:
 		if toy: col = T.wall if b.maxy > 12.0 else col
 		elif b.maxy >= 10.0 and (bw > 40.0 or bd > 40.0): col = T.wall   # the perimeter
 		var br := Rect2(X.call(b.minx), Z.call(b.minz), maxf(1.5 * kb, bw * k), maxf(1.5 * kb, bd * k))
-		if stage == Store.ST_WALL or stage == Store.ST_DUEL: br = br.intersection(Rect2(X.call(CX - H), Z.call(CZ - H), 2.0 * H * k, 2.0 * H * k))   # (its walls run on past the map's edges)
+		if stage == Store.ST_WALL or stage == Store.ST_ENDLESS or stage == Store.ST_DUEL: br = br.intersection(Rect2(X.call(CX - H), Z.call(CZ - H), 2.0 * H * k, 2.0 * H * k))   # (its walls run on past the map's edges)
 		if br.size.x > 0.0: ci.draw_rect(br, Color(col))
 	if live and stage == 4 and w.ship != null:   # the ship's doors (a bar across a shut one, a faint one across an open one) and its rooms' names
 		for D: Dictionary in w.ship.doors:
@@ -368,6 +371,32 @@ func draw(ci, size: Vector2) -> void:
 func _rampart(ci, rp: Rampart, X: Callable, Z: Callable, k: float, u: float) -> void:
 	for d: Array in rp.deck_rects: ci.draw_rect(Rect2(X.call(d[0]), Z.call(d[1]), (float(d[2]) - float(d[0])) * k, (float(d[3]) - float(d[1])) * k), Color("9aa3ad"))
 	ci.draw_line(Vector2(X.call(CX - H), Z.call(0.18)), Vector2(X.call(CX + H), Z.call(0.18)), Color("e8ecf0"), maxf(2.0, 3.4 * u))
+	if rp.gates != null: _gates(ci, rp.gates, X, Z, k, u)
+	if rp.posts != null: _posts(ci, rp.posts, X, Z, u)
+## 2-N (1.107.0): its three gates, each a bar across the wall in the colour of what it has left (burst: its two leaves flung in),
+## with that in words under it; and its nine guns, each the way it points now, the ones you lie behind a bar, the others a ring;
+## one with no rounds left only an outline
+const GUN_C := Color("8fd3ff")
+static func gate_color(k: float) -> Color: return Color("5ed6b0") if k > 0.6 else (Color("ffd23a") if k > 0.25 else Color("ff5260"))
+func _gates(ci, gs: Gates, X: Callable, Z: Callable, k: float, u: float) -> void:
+	for g: Gates.Gate in gs.list:
+		var a := Vector2(X.call(g.x - Rampart.DOOR_W), Z.call(0.18)); var b := Vector2(X.call(g.x + Rampart.DOOR_W), Z.call(0.18)); var left := clampf(g.hp / Gates.HP, 0.0, 1.0); var c := Color("ff5260") if g.open else gate_color(left)
+		var m := (a + b) * 0.5; var w := maxf((b.x - a.x) * 0.5, 6.0 * u); a.x = m.x - w; b.x = m.x + w
+		ci.draw_line(a, b, Color(PIN_INK, 1.0), 8.0 * u)
+		if g.open:
+			for s: float in [-1.0, 1.0]: ci.draw_line(m + Vector2(s * w, 0), m + Vector2(s * w * 0.86, 8.0 * u), c, 2.6 * u)
+		else: ci.draw_line(a, b, c, 5.0 * u)
+		_tag(ci, Gates.SHORT[g.i] + (" 뚫림" if g.open else " %d%%" % ceili(left * 100.0)), m.x, Z.call(4.0) + 13.0 * u, u, c.lightened(0.25))
+func _posts(ci, ps: GunPosts, X: Callable, Z: Callable, u: float) -> void:
+	for p: GunPosts.Post in ps.list: gun_mark(ci, Vector2(X.call(p.pin.x), Z.call(p.pin.z)), Vector2(-sin(p.yaw), -cos(p.yaw)), p.prone(), p.kind == "twin", p.ready(), u)
+static func gun_mark(ci, at: Vector2, way: Vector2, prone: bool, twin: bool, full: bool, u: float) -> void:
+	var side := Vector2(-way.y, way.x); var barrels: Array = [-1.6, 1.6] if twin else [0.0]
+	for pass_: Array in [[PIN_INK, 2.4], [GUN_C, 0.0]]:
+		var c: Color = pass_[0]; var g: float = pass_[1]
+		for q: float in barrels: ci.draw_line(at + side * q * u, at + side * q * u + way * 10.5 * u, c, (2.0 + g) * u)
+		if prone: ci.draw_line(at - side * (4.6 + g * 0.5) * u - way * 1.5 * u, at + side * (4.6 + g * 0.5) * u - way * 1.5 * u, c, (3.4 + g) * u)
+		else: ci.draw_circle(at, (3.6 + g * 0.5) * u, c)
+	if not full: ci.draw_circle(at, 2.2 * u, PIN_INK)
 
 ## 2-2 (1.102.0): the avenue and the street across it, wet and dark, with their yellow lines...
 const ASPHALT := Color("343d44"); const PAINT := Color(0.86, 0.72, 0.28, 0.55); const ROADWAY := Color(0.56, 0.6, 0.62, 0.92)
@@ -375,11 +404,18 @@ func _streets(ci, ru: Ruins, X: Callable, Z: Callable, k: float, u: float) -> vo
 	for q: Array in Ruins.STREETS: ci.draw_rect(Rect2(X.call(q[0]), Z.call(q[1]), (float(q[2]) - float(q[0])) * k, (float(q[3]) - float(q[1])) * k), ASPHALT)
 	var a: Array = Ruins.STREETS[0]; var b: Array = Ruins.STREETS[1]; var x := (float(a[0]) + float(a[2])) * 0.5; var z := (float(b[1]) + float(b[3])) * 0.5; var w := maxf(1.0, 0.9 * u)
 	for q: Array in [[x, a[1], x, b[1]], [x, b[3], x, a[3]], [b[0], z, a[0], z], [a[2], z, b[2], z]]: ci.draw_line(Vector2(X.call(q[0]), Z.call(q[1])), Vector2(X.call(q[2]), Z.call(q[3])), PAINT, w)
+	var o := Ruins.RING   # (and of the road round the city, broken where the two cross it)
+	for t: float in [-o, o]:
+		for q: Array in [[-o, t, a[0], t], [a[2], t, o, t], [t, -o, t, b[1]], [t, b[3], t, o]]: ci.draw_line(Vector2(X.call(q[0]), Z.call(q[1])), Vector2(X.call(q[2]), Z.call(q[3])), Color(1, 1, 1, 0.22), w)
 	for s in 2:   # (the crossings, of both streets)
 		for i in 9: var t := -8.0 + 2.0 * i; ci.draw_rect(Rect2(X.call(x + t - 0.5), Z.call(z + (10.0 if s == 0 else -13.0)), 1.0 * k, 3.0 * k), Color(1, 1, 1, 0.16))
-## ...and over them the highway along the west with its fallen span leaning down to the street (the way up), and what burns
+## ...and over them the buildings you can go into, the two pieces of highway along the west, each with its fallen span leaning down to
+## the street (the way up), what burns, and round it all the wall: where the city ends for you (1.107.0)
+const SHUT_IN := Color("ffc02e")
 func _ruins(ci, ru: Ruins, X: Callable, Z: Callable, k: float, u: float) -> void:
 	for q: Array in ru.plan:
+		if q[4] == "open":
+			var ro := Rect2(X.call(q[0]), Z.call(q[1]), (float(q[2]) - float(q[0])) * k, (float(q[3]) - float(q[1])) * k); ci.draw_rect(ro, Color(0.62, 0.66, 0.68, 0.26)); ci.draw_rect(ro, Color(0.80, 0.84, 0.86, 0.8), false, maxf(1.0, 1.1 * u))
 		if q[4] != "deck" and q[4] != "ramp": continue
 		var z0 := maxf(q[1], CZ - H); var z1 := minf(q[3], CZ + H); var r := Rect2(X.call(q[0]), Z.call(z0), (float(q[2]) - float(q[0])) * k, (z1 - z0) * k)
 		if q[4] == "deck": ci.draw_rect(r, ROADWAY)
@@ -387,7 +423,10 @@ func _ruins(ci, ru: Ruins, X: Callable, Z: Callable, k: float, u: float) -> void
 			for i in 8: ci.draw_rect(Rect2(r.position + Vector2(0, r.size.y * i / 8.0), Vector2(r.size.x, r.size.y / 8.0 + 0.5)), Color(ROADWAY, 0.92 - 0.09 * i))   # (fainter as it comes down)
 			var c := Vector2(r.get_center().x, r.position.y + r.size.y * 0.62); var s := 5.0 * u; ci.draw_polyline(PackedVector2Array([c + Vector2(-s, s * 0.7), c + Vector2(0, -s * 0.3), c + Vector2(s, s * 0.7)]), INKC, 1.8 * u)
 		for x: float in [r.position.x, r.end.x]: ci.draw_line(Vector2(x, r.position.y), Vector2(x, r.end.y), Color("d5dadc"), maxf(1.0, 1.1 * u))
-	_tag(ci, "고가도로", X.call((Ruins.DX0 + Ruins.DX1) * 0.5) + 8.0 * u, Z.call(-22.0), u, INKC)
+	_tag(ci, "고가도로", X.call((Ruins.DX0 + Ruins.DX1) * 0.5), Z.call(-13.6), u, INKC)   # (in the gap between its two pieces, over the street: on the road of it the letters were lost)
+	var e := Ruins.HALF + 0.6; ci.draw_rect(Rect2(X.call(-e), Z.call(-e), 2.0 * e * k, 2.0 * e * k), Color(PIN_INK, 0.9), false, 5.0 * u); ci.draw_rect(Rect2(X.call(-e), Z.call(-e), 2.0 * e * k, 2.0 * e * k), SHUT_IN, false, 2.6 * u)
+	for q: Vector3 in ru.beacons: ci.draw_circle(Vector2(X.call(q.x), Z.call(q.z)), 2.1 * u, Color("ff4a3a"))
+	_tag(ci, "봉쇄 장벽", X.call(0.0), Z.call(-Ruins.HALF + 5.0), u, SHUT_IN)
 	for q: Array in ru.fires:
 		if float(q[3]) <= 0.0: continue
 		_radial(ci, Vector2(X.call(q[0]), Z.call(q[2])), (1.6 + float(q[3]) * 1.5) * k, [[0.0, Color(1.0, 0.68, 0.26, 0.95)], [0.4, Color(1.0, 0.36, 0.08, 0.55)], [1.0, Color(1.0, 0.24, 0.04, 0.0)]])
@@ -914,7 +953,7 @@ func _draw_caldera(ci, r: Rect2) -> void:
 func legend(live: bool) -> Array:
 	var lab := stage == 3 or stage == 8; var out := []
 	out.push_back(["me", "나 · 바라보는 방향", ME, ""])
-	var lz := "출입문 · 시작하는 곳" if lab else (str(SHIP_LZ.get(part, "")) if stage == 4 else ("헬기에서 내리는 곳 · 오른쪽 아래 구석" if stage == Store.ST_ARMED else ("내리는 곳" if Store.is_toy(stage) else ("시작하는 곳 · 방벽 위 발판" if stage == Store.ST_WALL else ("시작하는 곳 · 군의 저지선 뒤" if stage == Store.ST_GIANT else ("시작하는 곳 · 결투장 남쪽" if stage == Store.ST_DUEL else "헬기에서 내리는 곳"))))))
+	var lz := "출입문 · 시작하는 곳" if lab else (str(SHIP_LZ.get(part, "")) if stage == 4 else ("헬기에서 내리는 곳 · 오른쪽 아래 구석" if stage == Store.ST_ARMED else ("내리는 곳" if Store.is_toy(stage) else ("시작하는 곳 · 방벽 위 발판" if stage == Store.ST_WALL or stage == Store.ST_ENDLESS else ("시작하는 곳 · 군의 저지선 뒤" if stage == Store.ST_GIANT else ("시작하는 곳 · 결투장 남쪽" if stage == Store.ST_DUEL else "헬기에서 내리는 곳"))))))
 	if stage == Store.ST_ELF: lz = "시작하는 곳 · 서쪽 끝 (위 줄 왼쪽에서 아래 줄 오른쪽으로)"
 	if stage == Store.ST_ALTAR and game != null and game.team_rm() != null:   # 6-B's team battles: the two sides, the match's marks, what the place does
 		out.push_back(["en", "우리 편", Color("5f9cff"), ""]); out.push_back(["en", "적", Color("ff5260"), ""])
@@ -962,7 +1001,9 @@ func legend(live: bool) -> Array:
 	elif not toy_track().is_empty() and stage == Store.ST_TOY_KITCHEN: out.push_back(["en", "로봇 청소기 · 올라타면 함께 돎", VACUUM, ""])
 	elif not toy_track().is_empty() and stage == Store.ST_TOY_BATH: out.push_back(["en", "고무 오리 보트 · 올라타면 함께 돎", DUCK, ""])
 	elif not toy_track().is_empty(): out.push_back(["rail", "장난감 기차 · 선로", RAIL, ""])
-	if stage == Store.ST_WALL: out.push_back(["en", "벽 앞에 쌓인 높이 · 붉을수록 높음", HEAP_HIGH, ""])   # (no boss here)
+	if stage == Store.ST_ENDLESS: out.append_array([["gun", "고정 기관총 포대 · 서서 쏨", GUN_C, ""], ["gun", "기관총 진지 · 엎드려서 쏨", GUN_C, "prone"], ["gate", "관문 · 남은 내구도", gate_color(1.0), ""]])   # (2-N, 1.107.0)
+	if stage == Store.ST_GIANT: out.append_array([["dr", "봉쇄 장벽 · 여기가 맵의 끝", SHUT_IN, ""], ["cg", "들어갈 수 있는 건물", Color("ccd6da"), ""]])   # (2-2, 1.107.0)
+	if stage == Store.ST_WALL or stage == Store.ST_ENDLESS: out.push_back(["en", "벽 앞에 쌓인 높이 · 붉을수록 높음", HEAP_HIGH, ""])   # (no boss here)
 	elif stage == 7: out.push_back(["tw", "감시탑 · 체력", Color("8a6440"), ""])
 	elif not Store.is_toy(stage) and part != "corr" and part != "bridge": out.push_back(["bo", "보스 · 대마법사" if stage == Store.ST_ELF else ("보스 · 쌍검 두목" if stage == Store.ST_DUEL else "보스"), Color("ff2d3d"), ""])
 	if stage == Store.ST_DUEL: out.push_back(["al", "결투장의 고리", Color("c4c8cc"), ""]); return out   # (no crates there)
@@ -986,6 +1027,8 @@ func legend_icon(ci, item: Array) -> void:
 			ci.draw_rect(Rect2(1.5, 1.5, 15, 15), col, false, 2.0)
 			if str(item[3]) != "": _text(ci, f_mono, str(item[3]), 9.0, 9.0, 10, col)
 		"en": ci.draw_circle(c, 5.0, col)
+		"gun": gun_mark(ci, c + Vector2(0, 4.0), Vector2(0, -1), str(item[3]) == "prone", false, true, 1.0)
+		"gate": ci.draw_rect(Rect2(1.5, 6.5, 15, 5), PIN_INK); ci.draw_rect(Rect2(3.0, 7.5, 12, 3), col)
 		"pin":   # 5-3's kinds (1.90.0): the pin of the map, a little bigger, its dot over it; the whole of it inside the 18 x 18
 			var who := str(item[3]); var kt := KitchenFoes.owns(who); var pr := 4.2 if who in ["matryoshka", "cooker"] else 3.4; var pc := c + Vector2(0.0, 0.45 * pr)
 			if kt: pc = c + PIN_AT.get(who, Vector2(0.0, 0.45 * pr))   # (5-1's: a shape that hangs under its dot, or beside it, moved so all of it is inside)

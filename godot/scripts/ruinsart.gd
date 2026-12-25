@@ -4,7 +4,7 @@ class_name RuinsArt
 ## rain on concrete, burnt cars, tanks, the flames, the smoke leaning in the wind, the rain, the sparks on the air.
 ## The solids wear one material (their colours and patterns are the corners' own, as RampartArt's), the patterns by the place.
 
-const PLAIN := 0; const CONC := 1; const STEEL := 2; const CAR := 3; const GLASS := 4; const TOWER := 5; const BRICK := 6; const RUBBLE := 7; const ROAD := 8; const WOOD := 9; const ARMOR := 10; const SACK := 11; const TRACK := 12
+const PLAIN := 0; const CONC := 1; const STEEL := 2; const CAR := 3; const GLASS := 4; const TOWER := 5; const BRICK := 6; const RUBBLE := 7; const ROAD := 8; const WOOD := 9; const ARMOR := 10; const SACK := 11; const HAZARD := 13; const STORE := 14; const TRACK := 12
 const FIRES := 14          # as many fires as the shaders are told of
 ## where the cloud is thin: a cold light through it, from behind him as he comes (the picture's)
 const PATCH := Vector3(-0.42, 0.52, -0.74)
@@ -194,6 +194,16 @@ void fragment() {
 		float w = sin(u * 420.0) * sin((at.y + at.z * n.y) * 420.0); base *= 0.8 + (b.b - 0.5) * 0.7 + w * 0.05 * nk; h += w * 0.0008 * nk + (b.b - 0.5) * 0.006; spec = 0.2;
 	} else if (pat == 12) {   // a track's shoes: worn steel and mud, under the skirts where the sky is not seen in them
 		vec4 c = tri(at * 3.7, n); base = mix(base, lin(vec3(0.2, 0.17, 0.14)), smoothstep(0.45, 0.6, c.b * 0.6 + b.b * 0.4) * 0.8) * (0.7 + 0.6 * c.b); wet = 0.12;
+	} else if (pat == 13) {   // the warning on the wall round the city: yellow and black, aslant, worn by the weather (1.107.0)
+		vec4 c = tri(at * 2.7, n); float st = fract((u + at.y) * 0.55); float e = clamp(px * 0.8, 0.008, 0.24); float k = smoothstep(0.5 - e, 0.5 + e, st) * (1.0 - smoothstep(1.0 - e, 1.0, st)) + (1.0 - smoothstep(0.0, e, st)) * 0.5;
+		base = mix(lin(vec3(0.86, 0.62, 0.08)), lin(vec3(0.07, 0.07, 0.07)), k) * (0.72 + 0.5 * c.b);
+		float run = smoothstep(0.5, 0.74, texture(noise_tex, vec2(u * 0.5, at.y * 0.03 + 0.1)).b * 0.75 + b.b * 0.25) * side; base *= 1.0 - 0.5 * run;
+		base = mix(base, lin(vec3(0.3, 0.3, 0.29)) * (0.7 + 0.5 * c.b), smoothstep(0.585, 0.615, b.b * 0.6 + c.b * 0.4) * 0.85); wet = 0.6;
+	} else if (pat == 14) {   // a container's folded steel, a gate's leaves: the paint gone chalky in clouds, rust weeping down it and eating up from the foot (1.107.0)
+		vec4 c = tri(at * 2.3, n); vec4 e = tri(at * 7.0, n); base *= 0.84 + (a.b - 0.5) * 0.55 + (b.b - 0.5) * 0.2 + (c.b - 0.5) * 0.1 * nk;
+		float drip = texture(noise_tex, vec2(u * 0.43 + 0.1, at.y * 0.045 + 0.13)).b * 0.6 + texture(noise_tex, vec2(u * 1.9, at.y * 0.11 + 0.4)).b * 0.4; float foot = 1.0 - smoothstep(0.02, 0.7, at.y + (b.b - 0.5) * 0.7);
+		float r = smoothstep(0.55, 0.68, drip * 0.7 + a.r * 0.3 + foot * 0.2 + (c.b - 0.5) * 0.1); vec3 rust = mix(lin(vec3(0.2, 0.115, 0.075)), lin(vec3(0.42, 0.25, 0.15)), c.b * 0.6 + e.b * 0.4);
+		base = mix(base, rust, r * 0.82); metal *= 1.0 - r; rough = mix(rough, 0.88, r); h += (c.b - 0.5) * 0.001 * nk + r * 0.001 * nk; wet = 0.7;
 	} else { base *= 0.9 + (b.b - 0.5) * 0.35; }
 	n = normalize(wn); base *= 0.66 + 0.34 * smoothstep(-0.05, 0.5, n.y + 0.6);
 	// the rain on it: what looks up is dark and shines
@@ -213,6 +223,10 @@ void fragment() {
 	ALBEDO = albedo_of(base); METALLIC = metal; ROUGHNESS = rough; SPECULAR = spec; EMISSION = albedo_of(emis);
 }
 """
+## the same mesh, with plainer ones of itself for far off (the engine's own simplifier, some milliseconds; how large it is on the
+## screen says which is drawn, so the finer the picture the farther out the whole of it): for what stands in the city many times over
+static func afar(m: ArrayMesh) -> ArrayMesh:
+	var im := ImporterMesh.new(); im.add_surface(Mesh.PRIMITIVE_TRIANGLES, m.surface_get_arrays(0), [], {}, null, "", m.surface_get_format(0) & ~((1 << Mesh.ARRAY_MAX) - 1)); im.generate_lods(180.0, 60.0, []); return im.get_mesh()
 ## everything solid here wears this one material; `own` for what is thrown or falls (its patterns go with it)
 static func mat(own := false) -> ShaderMaterial:
 	if (_own if own else _mat) == null:
@@ -222,8 +236,8 @@ static func mat(own := false) -> ShaderMaterial:
 		else: _mat = m
 	return _own if own else _mat
 
-## the ground: the avenue north and south (22 m wide, the double yellow line down its middle), the street across it, their
-## pavements, and what was the blocks between, flattened. All of it wet: pools with the rain's rings in them, and on the
+## the ground: the avenue north and south (22 m wide, the double yellow line down its middle), the street across it, the road
+## round the city (13 m, 1.107.0), their pavements, and what was the blocks between, flattened. All of it wet: pools with the rain's rings in them, and on the
 ## wet the storm's light, the fires' long streaks, and the dark of the giant where he stands (giant: x, z, how wide, how tall)
 const GROUND := """
 shader_type spatial;
@@ -242,9 +256,10 @@ vec2 ring(vec2 p, float t) {
 void fragment() {
 	vec2 p = wp.xz; float far = length(VERTEX); float nk = 1.0 - smoothstep(14.0, 46.0, far); float s = 0.02 + far * 0.0022;
 	vec4 a = texture(noise_tex, p * 0.0171); vec4 b = texture(noise_tex, p * 0.107 + 0.31); vec4 c = texture(noise_tex, p * 0.71 + 0.7); vec4 e = texture(noise_tex, p * 2.7);
-	float ave = bar(p.x, 11.0, s); float str = bar(p.y + 8.0, 9.0, s); float road = max(ave, str);
+	float ave = bar(p.x, 11.0, s); float str = bar(p.y + 8.0, 9.0, s); float q0 = max(abs(p.x), abs(p.y)) - 70.0; float along = abs(p.x) > abs(p.y) ? p.y : p.x; float road = max(max(ave, str), bar(q0, 6.5, s));   // (q0: how far from the middle of the road round the city, which is square: Ruins.RING)
+	float mine = 1.0 - max(step(abs(p.x), 11.0), step(abs(p.y + 8.0), 9.0)); float out_ = 1.0 - step(abs(q0), 6.5);
 	float jag = (b.b - 0.5) * 1.6 + (c.b - 0.5) * 0.8;
-	float walk = max(bar(p.x, 15.6 + jag, 0.1), bar(p.y + 8.0, 13.4 + jag, 0.1)) * (1.0 - road);
+	float walk = max(bar(p.x, 15.6 + jag, 0.1), max(bar(p.y + 8.0, 13.4 + jag, 0.1), bar(q0, 9.7 + jag, 0.1))) * (1.0 - road);
 	// asphalt: patched, cracked, tarred
 	float grit = c.b * 0.5 + e.b * 0.5; vec3 tar = lin(vec3(0.205, 0.215, 0.225)) * (0.75 + 0.5 * grit + (b.b - 0.5) * 0.5);
 	vec2 pg = floor(p / vec2(4.6, 7.3)); float pr = hash(pg); vec2 pf = abs(fract(p / vec2(4.6, 7.3)) - 0.5);
@@ -252,9 +267,10 @@ void fragment() {
 	float cr = (1.0 - smoothstep(0.004, 0.022, b.a)) * smoothstep(0.4, 0.55, a.b) + 0.8 * (1.0 - smoothstep(0.01, 0.04, c.a)) * smoothstep(0.56, 0.66, b.b); cr = clamp(cr, 0.0, 1.0) * nk;
 	float hh = (e.b - 0.5) * 0.004 - cr * 0.01;
 	// its paint, worn
-	float worn = smoothstep(0.36, 0.5, c.b * 0.55 + e.b * 0.25 + b.b * 0.2); float off = 1.0 - step(abs(p.y + 8.0), 9.0); float offx = 1.0 - step(abs(p.x), 11.0);
+	float worn = smoothstep(0.36, 0.5, c.b * 0.55 + e.b * 0.25 + b.b * 0.2); float off = (1.0 - step(abs(p.y + 8.0), 9.0)) * out_; float offx = (1.0 - step(abs(p.x), 11.0)) * out_;
 	float yel = max(bar(p.x - 0.2, 0.075, s * 0.6), bar(p.x + 0.2, 0.075, s * 0.6)) * off; yel = max(yel, max(bar(p.y + 7.8, 0.075, s * 0.6), bar(p.y + 8.2, 0.075, s * 0.6)) * offx);
 	float dash = bar(abs(p.x) - 5.6, 0.07, s * 0.6) * step(fract(p.y / 8.0), 0.4) * off;
+	dash = max(dash, max(bar(q0, 0.07, s * 0.6) * step(fract(along / 6.0), 0.5), bar(abs(q0) - 5.9, 0.06, s * 0.6)) * mine);
 	float zeb = step(abs(p.x), 10.4) * step(fract(p.x / 1.1), 0.5) * max(bar(p.y - 4.6, 1.6, s), bar(p.y + 20.6, 1.6, s));
 	zeb = max(zeb, step(abs(p.y + 8.0), 8.4) * step(fract(p.y / 1.1), 0.5) * bar(abs(p.x) - 13.4, 1.5, s)); float stop = bar(p.y - 7.4, 0.2, s) * step(0.4, p.x) * step(p.x, 10.6) + bar(p.y + 23.4, 0.2, s) * step(p.x, -0.4) * step(-10.6, p.x);
 	tar = mix(tar, lin(vec3(0.52, 0.4, 0.13)), yel * worn * 0.85); tar = mix(tar, lin(vec3(0.55, 0.56, 0.55)), max(max(dash, stop), zeb) * worn * 0.75);
@@ -262,7 +278,7 @@ void fragment() {
 	// the pavement's slabs and its kerb
 	vec2 sg = abs(fract(p / 1.5) - 0.5); float jt = smoothstep(0.478, 0.492, max(sg.x, sg.y)) * nk; float sr = hash(floor(p / 1.5));
 	vec3 pave = lin(vec3(0.36, 0.365, 0.36)) * (0.62 + 0.3 * sr + (c.b - 0.5) * 0.4 + (b.b - 0.5) * 0.5) * (1.0 - jt * 0.6);
-	float kerb = max(bar(abs(p.x) - 11.16, 0.16, s) * off, bar(abs(p.y + 8.0) - 9.16, 0.16, s) * offx); pave = mix(pave, lin(vec3(0.44, 0.44, 0.43)) * (0.8 + 0.3 * c.b), kerb);
+	float kerb = max(bar(abs(p.x) - 11.16, 0.16, s) * off, bar(abs(p.y + 8.0) - 9.16, 0.16, s) * offx); kerb = max(kerb, bar(abs(q0) - 6.66, 0.16, s) * mine); pave = mix(pave, lin(vec3(0.44, 0.44, 0.43)) * (0.8 + 0.3 * c.b), kerb);
 	// the blocks: broken brick and concrete trodden into mud
 	float st = (1.0 - smoothstep(0.08, 0.2, c.g)) * smoothstep(0.38, 0.5, b.b); float st2 = (1.0 - smoothstep(0.1, 0.22, e.g)) * smoothstep(0.42, 0.55, c.b) * nk; float brick = step(0.62, texture(noise_tex, p * 0.33).b);
 	vec3 mud = mix(lin(vec3(0.17, 0.155, 0.14)), lin(vec3(0.29, 0.275, 0.255)), smoothstep(0.35, 0.65, b.b * 0.6 + c.b * 0.4)) * (0.75 + 0.5 * e.b);
@@ -388,7 +404,7 @@ const AIR := """
 shader_type spatial;
 render_mode unshaded, %s, depth_draw_never, cull_disabled, fog_disabled, shadows_disabled, world_vertex_coords;
 uniform vec3 box = vec3(26.0, 15.0, 26.0); uniform vec3 vel = vec3(1.6, -15.0, 0.9); uniform float len = 0.6; uniform float wide = 0.011; uniform vec4 col = vec4(0.5, 0.58, 0.62, 0.2); uniform float swirl = 0.0;
-uniform vec4 roof[4]; uniform float roof_y[4];
+uniform vec4 roof[10]; uniform float roof_y[10];
 varying float vA; varying vec2 vUv;
 %s
 void vertex() {
@@ -398,7 +414,7 @@ void vertex() {
 	vec3 al = normalize(vel) * len; vec3 sd = normalize(cross(al, r) + vec3(1e-5)) * wide * (1.0 + d * 0.045);
 	if (swirl > 0.0) { al = cross(sd, r) / max(d, 0.1); al = normalize(al) * wide * (1.0 + d * 0.045); }
 	vA = smoothstep(0.5, 1.6, d) * (1.0 - smoothstep(0.34, 0.5, max(max(abs(r.x) / box.x, abs(r.z) / box.z), abs(r.y) / box.y))) * step(0.02, w.y);
-	for (int i = 0; i < 4; i++) if (w.x > roof[i].x && w.z > roof[i].y && w.x < roof[i].z && w.z < roof[i].w && w.y < roof_y[i]) vA = 0.0;
+	for (int i = 0; i < 10; i++) if (w.x > roof[i].x && w.z > roof[i].y && w.x < roof[i].z && w.z < roof[i].w && w.y < roof_y[i]) vA = 0.0;
 	if (swirl > 0.0) vA *= 0.55 + 0.45 * sin(TIME * 9.0 + s * 50.0);
 	vUv = UV; VERTEX = w + al * (UV.y - 0.5) + sd * (UV.x - 0.5);
 }
@@ -670,6 +686,28 @@ static func lorry(k: ArtKit, R: RandomNumberGenerator) -> void:
 	for q: Array in [[-0.95, 2.4], [0.95, 2.4], [-0.95, -2.6], [0.95, -2.6], [-0.95, -3.6], [0.95, -3.6]]: k.at(Vector3(q[0], 0.46, q[1]), Vector3(0, 0, PI / 2.0)); k.at(Vector3(0, -0.13, 0)); k.cyl(0.46, 0.46, 0.26, 14); k.pop(); k.pop()
 	k.slab(-0.9, 0.6, -4.3, 0.9, 0.95, 2.6, true)
 
+## a shipping container of the army's stores by the wall (1.107.0): 6.06 m along z, its sides folded steel, its doors at +z; high: another on it, askew
+static func container(k: ArtKit, R: RandomNumberGenerator, high := false) -> void:
+	var cols := [Color("6d3328"), Color("2f4a5c"), Color("55593f"), Color("7b7466")]; var c0 := R.randi() % 4
+	for st in (2 if high else 1):
+		k.push(Transform3D(Basis(Vector3.UP, 0.0 if st == 0 else _r(R, 0.1, 0.2)), Vector3(0.0 if st == 0 else 0.12, 2.6 * st, 0.0 if st == 0 else -0.3))); var W := 1.22; var L := 3.03; var H := 2.6; var col: Color = cols[(c0 + st * 1) % 4]
+		k.paint(col, 0.3, 0.62, STORE); k.slab(-W + 0.06, 0.12, -L + 0.08, W - 0.06, H - 0.06, L - 0.1)
+		for s: float in [-1.0, 1.0]:   # the folds of its long sides
+			for i in 19: var z := -L + 0.24 + i * 0.3; k.slab(minf(s * (W - 0.07), s * (W - 0.02)), 0.17, z, maxf(s * (W - 0.07), s * (W - 0.02)), H - 0.13, z + 0.17, true)
+		for i in 7: var x := -W + 0.2 + i * 0.3; k.slab(x, 0.17, -L + 0.03, x + 0.17, H - 0.13, -L + 0.1, true)
+		k.paint(col.darkened(0.3), 0.35, 0.6, STORE)   # its frame, and the castings at its corners
+		for x: float in [-1.0, 1.0]:
+			for z: float in [-1.0, 1.0]:
+				k.slab(minf(x * W, x * (W - 0.13)), 0, minf(z * L, z * (L - 0.13)), maxf(x * W, x * (W - 0.13)), H, maxf(z * L, z * (L - 0.13)), true)
+				for y: float in [0.0, H - 0.13]: k.slab(minf(x * (W + 0.012), x * (W - 0.16)), y, minf(z * (L + 0.012), z * (L - 0.18)), maxf(x * (W + 0.012), x * (W - 0.16)), y + 0.13, maxf(z * (L + 0.012), z * (L - 0.18)))
+			for y: float in [0.0, H - 0.11]: k.slab(minf(x * W, x * (W - 0.09)), y, -L + 0.1, maxf(x * W, x * (W - 0.09)), y + 0.13 - 0.02 * signf(y), L - 0.1)
+		for z: float in [-1.0, 1.0]: for y: float in [0.0, H - 0.11]: k.slab(-W + 0.1, y, minf(z * L, z * (L - 0.09)), W - 0.1, y + 0.13 - 0.02 * signf(y), maxf(z * L, z * (L - 0.09)))
+		k.paint(col.darkened(0.1), 0.3, 0.6, STORE)   # the doors: two leaves, their four rods and handles
+		for s: float in [-1.0, 1.0]: k.slab(minf(s * 0.015, s * (W - 0.14)), 0.15, L - 0.12, maxf(s * 0.015, s * (W - 0.14)), H - 0.13, L - 0.05, true)
+		k.paint(Color("7b7f82"), 0.5, 0.5)
+		for x: float in [-0.82, -0.32, 0.32, 0.82]: bar(k, Vector3(x, 0.1, L - 0.02), Vector3(x, H - 0.08, L - 0.02), 0.035); bar(k, Vector3(x, 1.05, L), Vector3(x + 0.3 * signf(x) * (1.0 if absf(x) < 0.5 else -1.0), 1.0, L + 0.01), 0.03)
+		k.paint(Color("c9c3b2"), 0.0, 0.8); k.slab(0.42, 1.62, L - 0.052, 0.95, 1.95, L - 0.044); k.pop()
+
 ## a street lamp with its arms bowed out over the road (dirs: which ways, 1 or -1 along x), dark
 static func lamp(k: ArtKit, p: Vector3, h: float, dirs: Array, lean := 0.0) -> void:
 	k.paint(Color("4a5054"), 0.55, 0.5, STEEL); k.at(p, Vector3(lean, 0, lean * 0.6)); k.cyl(0.16, 0.13, 0.5, 8); k.tube(PackedVector3Array([Vector3.ZERO, Vector3(0, h * 0.5, 0), Vector3(0, h - 0.8, 0)]), PackedFloat32Array([0.1, 0.075, 0.06]), 7, false)
@@ -736,3 +774,93 @@ static func facade(k: ArtKit, p: Vector3, u: Vector3, out: Vector3, n: int, floo
 				k.paint(Color("4a3427"), 0.4, 0.8, STEEL)
 				for q in 2: var b := Vector3(x + bay * _r(R, 0.02, 0.98), y + fl * 0.5, -t * 0.5); k.tube(PackedVector3Array([b, b + Vector3(_r(R, -0.1, 0.1), fl * 0.6, 0), b + Vector3(_r(R, -0.5, 0.5), fl * 0.6 + _r(R, 0.0, 0.5), _r(R, -0.4, 0.4))]), 0.016, 4, false)
 	k.pop()
+
+# ---------------- the wall the army shut the city in with (1.107.0, the owner's: "맵의 경계를 분명히 해야해") ----------------
+const PANEL := 4.6; const WALL_H := 11.0; const FOOT := 0.9   # (a panel's width; how high it stands; how far its foot comes out before its face)
+## one length of it, from the origin along +x, PANEL wide: its foot's edge at z 0, its face at z -FOOT, the city on the +z side.
+## Concrete cast in one piece with its foot, a post of steel at its joint, the warning along it at a man's height, wire on top
+static func wall(k: ArtKit, R: RandomNumberGenerator, brace := false) -> void:
+	var g := Color("85878a").darkened(R.randf() * 0.14); var w := PANEL; k.paint(g, 0.0, 0.92, CONC)
+	across(k, PackedVector2Array([Vector2(-FOOT - 0.75, 0.0), Vector2(-0.02, 0.0), Vector2(-0.04, 0.3), Vector2(-FOOT + 0.12, 1.25), Vector2(-FOOT, WALL_H), Vector2(-FOOT - 0.6, WALL_H)]), w - 0.05, 0.03, w * 0.5)
+	for y: float in [3.0, 5.6, 8.2]: k.paint(g.darkened(0.3), 0.0, 0.95, CONC); k.slab(0.05, y, -FOOT - 0.02, w - 0.05, y + 0.07, -FOOT + 0.115 - 0.0123 * (y - 1.25) - 0.012)   # (where the shuttering met)
+	k.paint(Color("b8891c"), 0.0, 0.8, HAZARD); k.slab(0.03, 1.55, -FOOT - 0.02, w - 0.03, 2.5, -FOOT + 0.135); k.slab(0.03, WALL_H - 0.62, -FOOT - 0.02, w - 0.03, WALL_H - 0.12, -FOOT + 0.03)
+	k.paint(Color("4d5458"), 0.5, 0.55, STORE); RampartArt.ibeam(k, Vector3(0, 0.0, -FOOT + 0.1), Vector3(0, WALL_H + 0.25, -FOOT + 0.02), 0.34, 0.3, Vector3.BACK)
+	if brace: RampartArt.ibeam(k, Vector3(0, 6.6, -FOOT + 0.1), Vector3(0, 0.05, -0.1), 0.24, 0.2, Vector3.BACK); k.slab(-0.3, 0.0, -0.32, 0.3, 0.16, -0.01, true)
+	bar(k, Vector3(0, WALL_H, -FOOT - 0.1), Vector3(0, WALL_H + 0.95, -FOOT + 0.55), 0.07)   # its wire: an arm leaning in over the city, four strands and a coil
+	k.paint(Color("6a6e70"), 0.7, 0.4)
+	for i in 4: var f := 0.2 + i * 0.26; var a := Vector3(0, WALL_H, -FOOT - 0.1).lerp(Vector3(0, WALL_H + 0.95, -FOOT + 0.55), f); k.tube(PackedVector3Array([a - Vector3(0, 0.05 * R.randf(), 0), a + Vector3(w, 0, 0)]), 0.014, 3, false)
+	var coil := PackedVector3Array()   # (six hundred metres of it, never nearer to you than nine: no finer than is seen from there)
+	for i in 22: var t := i / 21.0; var a := t * TAU * 4.0; coil.push_back(Vector3(t * w, WALL_H + 0.42 + sin(a) * 0.36, -FOOT - 0.28 + cos(a) * 0.36))
+	k.tube(coil, 0.018, 3, false)
+
+## a gate in it, shut: `w` across the leaves, its middle at the origin, its face as the wall's; two pillars, a beam over it with
+## the words on it, two leaves of ribbed steel barred across
+static func gate(k: ArtKit, w: float, R: RandomNumberGenerator, words_ := "") -> void:
+	var h := WALL_H + 2.4; var hw := w * 0.5; var z := -FOOT
+	for s: float in [-1.0, 1.0]:
+		k.paint(Color("7d8083"), 0.0, 0.92, CONC); var a := s * hw; var b := s * (hw + 2.3); k.slab(minf(a, b), 0, z - 1.3, maxf(a, b), h, z + 0.75, true); k.paint(Color("b8891c"), 0.0, 0.8, HAZARD); k.slab(minf(a, b) - 0.02, 0.9, z + 0.6, maxf(a, b) + 0.02, 3.1, z + 0.78, true)
+		k.paint(Color("8c8f92"), 0.0, 0.9, CONC); k.slab(minf(a, b) - 0.15, h - 0.35, z - 1.45, maxf(a, b) + 0.15, h, z + 0.9, true)
+	k.paint(Color("6f7376"), 0.0, 0.92, CONC); k.slab(-hw, WALL_H - 1.7, z - 1.1, hw, WALL_H + 0.9, z + 0.35, true)
+	if words_ != "": k.paint(Color("d8d3c4"), 0.0, 0.85); words(k, words_, Vector3(0, WALL_H - 0.42, z + 0.36), 1.35)
+	var lh := WALL_H - 1.75
+	for s: float in [-1.0, 1.0]:   # the leaves
+		k.paint(Color("566065"), 0.35, 0.6, STORE); var x0 := 0.03 if s > 0.0 else -hw; k.slab(x0, 0.06, z - 0.3, x0 + hw - 0.03, lh, z - 0.12, true)
+		for i in int(hw / 0.62): var x := x0 + 0.3 + i * 0.62; k.slab(x - 0.09, 2.45, z - 0.13, x + 0.09, lh - 0.1, z + 0.0, false)
+		k.paint(Color("b8891c"), 0.0, 0.75, HAZARD); k.slab(x0 + 0.02, 0.35, z - 0.13, x0 + hw - 0.05, 2.4, z + 0.01, true)
+		k.paint(Color("464d51"), 0.55, 0.5, STORE)
+		for y: float in [2.45, 5.6, lh - 0.35]: k.slab(x0 + 0.02, y - 0.16, z - 0.12, x0 + hw - 0.05, y + 0.16, z + 0.14, true)
+		bar(k, Vector3(x0 + 0.3, 2.6, z + 0.1), Vector3(x0 + hw - 0.3, 5.45, z + 0.1), 0.2); bar(k, Vector3(x0 + 0.3, 5.75, z + 0.1), Vector3(x0 + hw - 0.3, lh - 0.5, z + 0.1), 0.2)
+	k.paint(Color("6b3a2c"), 0.5, 0.6, STORE)
+	for y: float in [3.6, 6.9]: k.slab(-2.6, y - 0.22, z + 0.12, 2.6, y + 0.22, z + 0.4, true); for x: float in [-1.9, 1.9]: k.slab(x - 0.14, y - 0.4, z + 0.05, x + 0.14, y + 0.4, z + 0.46, true)   # (the bars across it)
+
+## a tower at its corner, from the origin: a shaft, a room with windows all round, a mast
+static func watch(k: ArtKit) -> void:
+	k.paint(Color("7a7d80"), 0.0, 0.92, CONC); k.slab(-1.9, 0, -1.9, 1.9, 12.6, 1.9); k.paint(Color("6b6f72"), 0.0, 0.92, CONC); k.slab(-2.9, 12.6, -2.9, 2.9, 13.0, 2.9, true); k.slab(-2.9, 13.0, -2.9, 2.9, 13.9, 2.9)
+	for x: float in [-2.7, 2.7]: for z: float in [-2.7, 2.7]: k.slab(x - 0.18, 13.9, z - 0.18, x + 0.18, 15.5, z + 0.18)
+	k.paint(Color("141c1f"), 0.0, 0.1, GLASS); k.slab(-2.62, 13.9, -2.62, 2.62, 15.5, 2.62); k.paint(Color("55595c"), 0.2, 0.8, CONC); k.slab(-3.3, 15.5, -3.3, 3.3, 15.85, 3.3, true); k.paint(Color("b8891c"), 0.0, 0.8, HAZARD); k.slab(-2.95, 13.0, -2.95, 2.95, 13.45, 2.95)
+	k.paint(Color("4d5458"), 0.5, 0.55, STEEL); bar(k, Vector3(0, 15.8, 0), Vector3(0, 17.3, 0), 0.12)
+	for d: Vector3 in [Vector3(1, 0, 1), Vector3(-1, 0, 1), Vector3(1, 0, -1)]: bar(k, Vector3(d.x * 2.0, 10.8, d.z * 2.0), Vector3(d.x * 2.8, 12.6, d.z * 2.8), 0.2)
+
+## words on a wall, their middle there, h high, their face to +z: a heavy font's letters laid flat (worked out once for each word)
+static var _words := {}
+static func words(k: ArtKit, text: String, mid: Vector3, h: float) -> void:
+	if not _words.has(text):
+		var tm := TextMesh.new(); tm.font = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-Bold.ttf"); tm.font_size = 64; tm.pixel_size = 1.0; tm.depth = 0.0; tm.curve_step = 2.5; tm.text = text
+		var arr := tm.get_mesh_arrays(); var V: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]; var N: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]; var I := PackedInt32Array(); var out := PackedVector2Array()
+		if arr[Mesh.ARRAY_INDEX] != null: I = arr[Mesh.ARRAY_INDEX]
+		if I.is_empty(): for i in V.size(): I.push_back(i)
+		var lo := Vector2(1e9, 1e9); var hi := -lo
+		for v in V: lo = lo.min(Vector2(v.x, v.y)); hi = hi.max(Vector2(v.x, v.y))
+		for i in range(0, I.size() - 2, 3):
+			if N[I[i]].z > 0.5: for j in 3: out.push_back((Vector2(V[I[i + j]].x, V[I[i + j]].y) - (lo + hi) * 0.5) / maxf(1.0, hi.y - lo.y))   # (its face alone)
+		_words[text] = out
+	var w: PackedVector2Array = _words[text]
+	for i in range(0, w.size() - 2, 3):
+		var q: Array[int] = []
+		for j in 3: q.push_back(k._v(mid + Vector3(w[i + j].x * h, w[i + j].y * h, 0.012), Vector3.BACK))
+		k._tri(q[0], q[1], q[2])
+
+## the red lamps along its top, each a bulb and the light about it, going bright and dim by turns (seen through the haze from
+## the middle of the city: where it ends). at: where each stands
+const LAMP := """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, fog_disabled, shadows_disabled, world_vertex_coords;
+varying float vK; varying vec2 vUv;
+%s
+void vertex() {
+	vec3 c = MODEL_MATRIX[3].xyz; float ph = fract(c.x * 0.031 + c.z * 0.047); float t = 0.5 + 0.5 * sin(TIME * 2.4 + ph * 6.2831853); float d = distance(c, CAMERA_POSITION_WORLD);
+	vK = (0.3 + 0.7 * t * t) * (1.0 - 0.55 * smoothstep(40.0, 180.0, d)); vUv = UV * 2.0 - 1.0;
+	VERTEX = c + (INV_VIEW_MATRIX[0].xyz * vUv.x + INV_VIEW_MATRIX[1].xyz * vUv.y) * (1.3 + 0.018 * d) + INV_VIEW_MATRIX[2].xyz * 0.35;
+}
+void fragment() {
+	float r = length(vUv); float a = pow(max(1.0 - r, 0.0), 2.6) * 0.8 + (1.0 - smoothstep(0.08, 0.17, r)) * 1.2;
+	if (a <= 0.003) discard;
+	ALBEDO = albedo_of(vec3(1.0, 0.16, 0.07) * a * vK); ALPHA = 1.0;
+}
+"""
+static var _lamp: ShaderMaterial = null
+static func lamps(at: Array) -> MultiMeshInstance3D:
+	if _lamp == null: var sh := Shader.new(); sh.code = LAMP % Gfx.ALBEDO_GLSL; _lamp = ShaderMaterial.new(); _lamp.shader = sh; _lamp.render_priority = 3
+	var q := QuadMesh.new(); q.size = Vector2(2, 2); var x: Array = []
+	for p: Vector3 in at: x.push_back(Transform3D(Basis.IDENTITY, p))
+	var mm := Gfx.multimesh(q, x); mm.material_override = _lamp; mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mm.custom_aabb = AABB(Vector3(-140, 0, -140), Vector3(280, 24, 280)); mm.layers = 1 << (Gfx.MAIN_ONLY - 1); return mm
