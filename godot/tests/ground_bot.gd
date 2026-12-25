@@ -8,10 +8,13 @@ extends Node
 ## In a window instead, --screens=all (or some of brief,start,walk,siege,store,radar,nest,tower,map,pause,cont,lost,won,codex,board) with
 ## --out=<folder>: those screens pictured, nothing in anybody's hands (--guns: as they are), and what Ui.audit says of each menu.
 ## [--touch] [--notch: a camera hole] [--money=n]
+## fight.tscn plays the stage with the same bot (hired: play() alone, in the game it is given).
 var args := {}; var main; var R := RandomNumberGenerator.new()
 var way := PackedVector2Array(); var wi := 0; var way_t := 0.0; var goal := Vector3.INF
 
+var hired := false
 func _ready() -> void:
+	if hired: return
 	for a: String in OS.get_cmdline_user_args(): var k := a.trim_prefix("--").split("=", true, 1); args[k[0]] = k[1] if k.size() > 1 else "1"
 	Store.ephemeral = true; Cloud.mute(); main = load("res://main.tscn").instantiate(); add_child(main); main.set_process(false); main.set_physics_process(false)
 	Store.save = Store.save0(); Store.fix_save(); Store.settings.dev = false; Store.settings.god = false; (_screens if args.has("screens") else _go).call_deferred()
@@ -23,17 +26,22 @@ func _go() -> void:
 	if main.state != "playing": main.cut.finish() if main.state == "cutscene" else main._go_play()
 	if args.has("gun"): main.guns.switch_to(str(args.gun))
 	elif main.guns.slots.has("rifle"): main.guns.switch_to("rifle")
+	await play(); get_tree().quit()
+
+## from where the game it is in stands: what came of it, and of each goal what it took ([seconds, hurt, kills])
+func play() -> Dictionary:
+	var mode := Store.mode(); var each := []; var fell := ""
 	var f: Assault = main.world.field.fight; var sk := f.sk; var pl: Player = main.player; var g: Game = main.game; var guns: Guns = main.guns; var skill := float(args.get("skill", "0.7")); sk.rng.seed = 24000 + int(args.get("seed", "1"))
 	if args.has("trace"): sk.on_wake = func(s: Skirmish.Squad) -> void: print("  WOKE %s at %.1f s, you at %.0f,%.0f by %s" % [s.name, g.stats.time, pl.pos.x, pl.pos.z, ", ".join(get_stack().slice(1, 5).map(func(q: Dictionary) -> String: return str(q.function)))])
 	const DT := 1.0 / 30.0; var last := f.at; var t1 := Time.get_ticks_msec(); var n := 0; var worst := 0.0; var work := 0.0; var foe: Skirmish.Man = null; var react := 0.0; var notice := 0.0; var off := Vector2.ZERO; var hp0 := pl.hp; var shot_at := 0.0; var up_t := 0.0; var down_t := 0.0; var hide := -1; var spent := {}; var hurts := 0.0; var from_goal := [g.stats.time, pl.hp, 0]; var idle := 0.0; var burst := 0.0; var seen_n := 0; var coins := 0; var wait_t := 0.0; var strafe := 0.0; var most_seen := 0; var cover_t := 0.0; var stage_hurt := 0.0
 	main.look_mode = "drag"; guns.look_mode = "drag"
 	while Time.get_ticks_msec() - t1 < int(args.get("ms", "100000")) and g.stats.time < float(args.get("secs", "1500")):
 		if f.at != last or f.out_t >= 0.0:
-			print("%6.1f s goal %d done: took %.0f s, hurt by %.0f, killed %d, hp %.0f, rounds left %s" % [g.stats.time, last + 1, g.stats.time - from_goal[0], stage_hurt, g.kills - from_goal[2], pl.hp, str(guns.st())]); from_goal = [g.stats.time, pl.hp, g.kills]; last = f.at; stage_hurt = 0.0; way = PackedVector2Array()
+			print("%6.1f s goal %d done: took %.0f s, hurt by %.0f, killed %d, hp %.0f, rounds left %s" % [g.stats.time, last + 1, g.stats.time - from_goal[0], stage_hurt, g.kills - from_goal[2], pl.hp, str(guns.st())]); each.push_back([roundi(g.stats.time - from_goal[0]), roundi(stage_hurt), int(g.kills - from_goal[2])]); from_goal = [g.stats.time, pl.hp, g.kills]; last = f.at; stage_hurt = 0.0; way = PackedVector2Array()
 			if f.out_t >= 0.0 or f.at > int(args.get("to", "9")): break
 		if g.ended or g.cont_on or main.state in ["cont", "down", "gameover"]:
 			if coins < int(args.get("coins", "0")): coins += 1; main.cont_use(); print("%6.1f s a coin" % g.stats.time); await get_tree().process_frame; continue
-			print("%6.1f s FELL at goal %d (%s), killed %d" % [g.stats.time, f.at + 1, str(g.result), g.kills]); break
+			print("%6.1f s FELL at goal %d (%s), killed %d" % [g.stats.time, f.at + 1, str(g.result), g.kills]); fell = str(g.result); break
 		# whom it sees
 		react -= DT; notice -= DT; var eye := pl.pos + Vector3(0, pl.eye, 0); var seen := 0
 		if foe != null and (foe.e == null or not foe.e.alive): foe = null
@@ -89,6 +97,7 @@ func _go() -> void:
 				var b := INF
 				for L: Dictionary in g.loot.list: var lp: Vector3 = L.g.position; var ld := lp.distance_to(pl.pos); if (L.kind == "hp" and pl.hp < pl.max_hp * 0.9 or L.kind == "ammo" and dry) and ld < minf(b, 30.0): b = ld; to = lp
 				if dry: for i in Assault.AMMO.size(): var ad: float = Assault.AMMO[i].distance_to(pl.pos); if f.full[i] and ad < minf(b, 90.0): b = ad; to = Assault.AMMO[i]
+			var box = g.loot.pending(); if box != null: to = Vector3(box.x, 0.0, box.z)      # (the commander's chest, before the flag)
 			if way_t <= 0.0 or wi >= way.size() or goal.distance_to(to) > 3.0: goal = to; way_t = 3.0; way = sk.ways.find(pl.pos, to); wi = 0
 			_walk(pl, bare, true)
 		if guns.st().mag < 9 and (foe == null or not see) and guns.reload_t <= 0.0: guns.want_reload()
@@ -107,7 +116,7 @@ func _go() -> void:
 		if args.has("trace") and n % 150 == 0: print("        squads: " + ", ".join(f.squads.keys().filter(func(k: String) -> bool: return f.squads[k].mode != "guard" or f.squads[k].men.is_empty()).map(func(k: String) -> String: return "%s %s %d" % [k, f.squads[k].mode, f.squads[k].men.size()])))
 		if n % 300 == 0: await get_tree().process_frame
 	print("END %s mode %s skill %.2f seed %s: %.0f s, goal %d, kills %d, hp %.0f, hurt %.0f, earned %d, shots %d hits %d heads %d | %.2f ms a tick, %.1f worst | ways %d, %.2f ms most | men's time %s | most seen at once %d" % [g.result if g.result != "" else ("WON" if f.out_t >= 0.0 else "(still on)"), mode, skill, str(args.get("seed", "1")), g.stats.time, f.at + 1, g.kills, pl.hp, hurts, g.stats.earned, guns.shots, guns.hits, g.stats.heads, work / maxi(1, n), worst, sk.ways.count, sk.ways.most / 1000.0, ", ".join(spent.keys().map(func(k: String) -> String: return "%s %.0f" % [k, spent[k]])), most_seen])
-	get_tree().quit()
+	return {"goal": f.at, "won": f.out_t >= 0.0, "fell": fell, "by": each, "time": float(g.stats.time), "kills": int(g.kills), "hurt": hurts, "shots": guns.shots, "hits": guns.hits, "worst": worst}
 
 ## along its way: facing where it goes while there is nobody to look at
 var adv := 0.0; var held_at := Vector3.ZERO; var held_t := 0.0

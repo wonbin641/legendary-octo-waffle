@@ -219,6 +219,7 @@ func man() -> void:
 	gun = posts[0].rig; var nk: Array = AirbaseArt.NOOK; crew = SingungArt.make(G, Vector3(nk[0], nk[3], nk[1]), PI + 0.15); crew.around(_col("horizon"), _col("zenith"), Color(0.30, 0.26, 0.19))
 	for i in mini(Battery.men(), Battery.guns().size()):
 		var n := Node3D.new(); n.name = "Gunner%d" % (i + 1); G.add_child(n); var r := TrooperArt.make(n, "crew"); r.around(_col("horizon"), _col("zenith"), Color(0.30, 0.26, 0.19)); r.ground = AirbaseArt.lay; sitters.push_back([r, n, posts[int(Battery.guns()[i])]])
+func hush() -> void: if fight != null: fight.hush()
 func update(dt: float) -> void:
 	t += dt; boom.step(dt)
 	if fight != null: fight.update(dt)

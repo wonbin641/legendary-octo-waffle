@@ -134,7 +134,7 @@ class Rig:
 	var led := false; var phone := false            # (led: of a foe, somebody else says what he aims at and is about: Skirmish)
 	var laid := Vector3(0.44, 0.122, 0.16)          # where his box stands when it is not in his hands (his own space)
 	# how he goes
-	var last := Vector3.ZERO; var vel := Vector3.ZERO; var was_vel := Vector3.ZERO; var moving := false; var back := false; var ph := 0.0; var run_k := 0.0; var hip_y := 0.0; var stood := 0.0; var drop := 0.0
+	var last := Vector3.ZERO; var vel := Vector3.ZERO; var was_vel := Vector3.ZERO; var moving := false; var back := false; var trod := 0; var ph := 0.0; var run_k := 0.0; var hip_y := 0.0; var stood := 0.0; var drop := 0.0
 	var at: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]; var turned := PackedFloat32Array([0, 0]); var tilt := PackedFloat32Array([0, 0]); var lift := PackedFloat32Array([0, 0]); var on := [true, true]
 	var put := false; var from: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]; var fturn := PackedFloat32Array([0, 0]); var ftilt := PackedFloat32Array([0, 0]); var own := PackedFloat32Array([1, 1])
 	# what he does with his rifle
@@ -207,7 +207,7 @@ class Rig:
 				var q := fposmod(ph + 0.5 * i, 1.0); var sg := 1.0 if i == 0 else -1.0; var sd := left * (wide * sg * size); own[i] = 1.0; var ty := hy + 0.10 * sg
 				if q < du:
 					var g := q / du
-					if not on[i]: on[i] = true; at[i] = pos + wd * ((a1 - q * st) * size) + sd; turned[i] = ty
+					if not on[i]: on[i] = true; trod += 1; at[i] = pos + wd * ((a1 - q * st) * size) + sd; turned[i] = ty
 					lift[i] = 0.0; at[i].y = _gy(at[i]); tilt[i] = lerpf(tilt[i], (0.62 * smoothstep(0.52, 1.0, g) * lerpf(0.55, 1.0, run_k) - 0.17 * (1.0 - smoothstep(0.0, 0.22, g))) * fw + (0.3 * (1.0 - smoothstep(0.0, 0.35, g)) if back else 0.0), 1.0 - exp(-dt * 30.0))
 				else:
 					var u := (q - du) / (1.0 - du)

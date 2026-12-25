@@ -1572,9 +1572,12 @@ func music_ctx(dt: float) -> Dictionary:
 	if st == "brief" and ui.sel == Store.ST_ALTAR: return {"warm": "rt"}   # (6-B's battles: the tower's set, on your own too since 1.101.0)
 	if st == "brief" and ui.sel == Store.ST_PLAIN and game.rm != null: return {"warm": game.rm.mode.music_set()}
 	if st == "brief" and ui.sel == 14: return {"warm": "queen"}   # (4-2: the queen bee's ways' own, QueenMusic)
-	var fc = final_for(st, ui.sel, game.stage, world.airbase != null, game.ended and not game.cont_on, game.result == "clear")
+	var fc = final_for(st, ui.sel, game.stage, world.airbase != null or world.field != null, game.ended and not game.cont_on, game.result == "clear")
 	if fc != null:
 		if fc.get("what", "") == "final": fc.mood = world.airbase.raid.mood() if world.airbase.raid != null else 0.0; fc.film = cut.final_at()
+		elif fc.get("what", "") == "final2":
+			var closing := cut.field_film != null and cut.field_film.which == "close"; fc.mood = world.field.fight.mood() if world.field.fight != null else 0.0; fc.film = -1.0 if closing else cut.final_at()
+			if fc.end == "won" and state == "playing": fc.end = "wait"      # (its song is laid on the ending's film, which comes as the banner has been read)
 		return fc
 	var lc = living_for(state, ui.sel, game.stage, game.ended, game.result == "clear", _living_music())
 	if lc != null: return lc
@@ -1599,9 +1602,10 @@ func music_ctx(dt: float) -> Dictionary:
 ## 최종장's music (FinalMusic, (다음 버전)): made ready in the briefing; its film's own, then the fight's by how pressed the base is, on
 ## to the end's, which plays out under the result sheet. null: not the final chapter's to say
 static func final_for(st: String, sel: int, stage: int, there: bool, ended: bool, won: bool):
-	if st == "brief": return {"warm": "final"} if sel == Store.ST_FINAL else null
-	if stage != Store.ST_FINAL or not there or not (st in ["playing", "paused", "down", "cutscene", "gameover"]): return null
-	return {"what": "final", "paused": st == "paused", "end": ("won" if won else "lost") if ended or st == "gameover" else ""}
+	var of := {Store.ST_FINAL: "final", Store.ST_FINAL2: "final2"}
+	if st == "brief": return {"warm": of[sel]} if of.has(sel) else null
+	if not of.has(stage) or not there or not (st in ["playing", "paused", "down", "cutscene", "gameover"]): return null
+	return {"what": of[stage], "paused": st == "paused", "end": ("won" if won else "lost") if ended or st == "gameover" else ""}
 
 ## stage 1's theme (scripts/music.gd): made ready in the briefing; from the helicopter's landing to the end (gone as the stage is
 ## won), an ordinary song (1.51.0, the owner's): nothing of the fight is told it. null: not stage 1's to say

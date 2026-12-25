@@ -177,7 +177,7 @@ func _home(dt: float) -> void:
 		var j: MeshInstance3D = fight.jets[i]; var z := 900.0 - 210.0 * t + 46.0 * i; var p := Vector3(-94.0 + (18.0 if i == 0 else -20.0), 82.0 + 13.0 * i + z * 0.010, z)
 		if shot == 2: var a := t - 9.0; p = Vector3(-60.0 + 34.0 * i + a * 10.0, 66.0 + 9.0 * i + a * 9.0, -250.0 - 190.0 * a + 40.0 * i)
 		j.visible = shot != 1; j.position = p; j.rotation = Vector3(0.0 if shot == 0 else -0.05, PI, 0.10 - 0.05 * i)
-	if t > 2.6 and not _was_f: _was_f = true; Snd.play("f2_jet", 0.8, null, true)
+	if t > Assault.JET_AT and not _was_f: _was_f = true; Snd.play("f2_jet", 1.0, null, true)
 	if t > 4.3 and t < 4.4: _shake = maxf(_shake, 0.35)
 	for q: Array in _duo:
 		var r: TrooperArt.Rig = q[0]; (q[1] as Node3D).visible = shot == 1; (q[1] as Node3D).transform = Transform3D(Basis(Vector3.UP, r.yaw), r.pos); if shot == 1: r.go(dt, cam.global_transform, 0.0 if t < 5.8 else cam.global_position.distance_to(r.pos))
