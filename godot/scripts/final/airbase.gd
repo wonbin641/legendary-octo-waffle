@@ -53,7 +53,7 @@ func put(k: ArtKit, u: float, v: float, a := 0.0, y := 0.0) -> void: k.push(Tran
 static func top() -> float: return AirbaseArt.HILL + AirbaseArt.PAD
 
 func build(w: World, group: Node3D, S: Dictionary) -> void:
-	world = w; G = group; R.seed = int(S.seed)
+	world = w; G = group; R.seed = int(S.seed); AirbaseArt.TURN = AirbaseArt.TURNED
 	Phys.set_world_size(60.0); Phys.set_nav(24, 1.0)
 	boom = AirBoom.new(); G.add_child(boom); boom.setup(S, World.shadow_map_size < 2048)
 	_ground(); _sea(); _buildings(); _far_side(); _trees(); _hilltop(); _pictures(); _solid()
@@ -93,9 +93,10 @@ func _ground() -> void:
 			for j in m: var a := TAU * j / m; vs.push_back(Vector3(X + cos(a) * q, AirbaseArt.lay(X + cos(a) * q, sin(a) * q) - (0.03 if q > 3.7 else 0.0), sin(a) * q))
 		for i in pr.size() - 1:
 			for j in m: var a := o + i * m + j; var b := o + i * m + (j + 1) % m; idx.append_array([a, a + m, b + m, a, b + m, b])
-	_field(vs, idx, "Pads")
-	# the shore, cut finer: from the water in over the dune
-	vs = PackedVector3Array(); idx = PackedInt32Array(); var ds := [-70.0, -30.0, -12.0, -4.0, 0.0, 4.0, 9.0, 15.0, 21.0, 26.0, 30.0, 34.0, 38.0, 42.0, 46.0, 51.0, 57.0, 63.0, 90.0, 170.0]; m = 300
+	_field(vs, idx, "Pads"); _shore()
+## the shore, cut finer: from the water in over the dune
+func _shore() -> void:
+	var vs := PackedVector3Array(); var idx := PackedInt32Array(); var m := 300; var ds := [-70.0, -30.0, -12.0, -4.0, 0.0, 4.0, 9.0, 15.0, 21.0, 26.0, 30.0, 34.0, 38.0, 42.0, 46.0, 51.0, 57.0, 63.0, 90.0, 170.0]
 	for i in m + 1:
 		var u := -1700.0 + 3500.0 * i / m
 		for d: float in ds: var p := AirbaseArt.A(u, AirbaseArt.shore(u) + d); p.y = AirbaseArt.lay(p.x, p.z); vs.push_back(p)
@@ -149,13 +150,14 @@ func _buildings() -> void:
 	# the two other shelters, and what nobody bombs
 	var o := kit("rest")
 	for u: float in [66.0, 142.0]: put(o, u, -46.0); BaseKit.shelter(o); o.pop()
-	put(o, 30.0, 150.0); BaseKit.water(o); o.pop()
-	for b: Array in [[-210.0, 96.0, 0.0, "3c6188"], [-210.0, 122.0, 0.0, "3c6188"], [-150.0, 178.0, 0.0, "4f6b52"], [160.0, 96.0, 0.0, "3c6188"], [206.0, 150.0, PI / 2, "4f6b52"], [-20.0, 196.0, 0.0, "3c6188"], [92.0, 196.0, 0.0, "7a4636"]]: put(o, b[0], b[1], b[2]); BaseKit.barrack(o, Color(b[3])); o.pop()
+	put(o, 44.0, 146.5); BaseKit.water(o); o.pop()
+	for b: Array in [[-210.0, 96.0, 0.0, "3c6188"], [-210.0, 122.0, 0.0, "3c6188"], [-150.0, 186.0, 0.0, "4f6b52"], [206.0, 150.0, PI / 2, "4f6b52"], [-20.0, 196.0, 0.0, "3c6188"], [92.0, 196.0, 0.0, "7a4636"]]: put(o, b[0], b[1], b[2]); BaseKit.barrack(o, Color(b[3])); o.pop()
 	var ms := kit("masts")
-	for u: float in [-300.0, -224.0, -148.0, -66.0, 66.0, 168.0, 244.0, 320.0]: put(ms, u, -66.0); BaseKit.mast(ms); ms.pop()
+	for q: Array in [[-300.0, -66.0], [-224.0, -66.0], [-66.0, -90.0], [66.0, -86.0], [244.0, -66.0], [320.0, -66.0]]: put(ms, q[0], q[1]); BaseKit.mast(ms); ms.pop()
 	for n: String in kits: _node(kits[n], "Base_" + n)
-	kits.clear()
-	# the jets on the apron
+	kits.clear(); _jets()
+## the jets on the apron
+func _jets() -> void:
 	var jw := JetNear.plain(); var jr := JetArt.wreck(); var glass := JetNear.glass(); var lie := PackedVector2Array()      # (where each stands and how it is turned, for the ground's shader)
 	for j: Array in JETS:
 		var at := AirbaseArt.A(j[0], JET_V); var turn := R.randf_range(-0.05, 0.05); var tf := Transform3D(Basis(Vector3.UP, PI - AirbaseArt.TURN + turn), at); lie.push_back(Vector2(j[0], turn)); var e := {"at": at, "t": j[1], "down": false}
@@ -180,6 +182,13 @@ func _far_side() -> void:
 	for n: String in kits: _node(kits[n], "Far_" + n)
 	kits.clear()
 func _trees() -> void:
+	var list := _tree_list()
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = AirbaseArt.card(); mm.instance_count = list.size()
+	for i in list.size():
+		var q: Array = list[i]; mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * float(q[1])), q[0])); mm.set_instance_custom_data(i, Color(q[2], q[3], 1.0 if q[4] else 0.0, 0))
+	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = AirbaseArt.trees(); mi.name = "Trees"; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.custom_aabb = AABB(Vector3(-1900, -5, -1300), Vector3(3800, 40, 2800)); G.add_child(mi)
+	_tree_at = list
+func _tree_list() -> Array:
 	var list: Array = []       # [at, height, kind, tint, flip]
 	var add := func(u: float, v: float, h: float, kind: int) -> void:
 		var p := AirbaseArt.A(u, v); p.y = AirbaseArt.lay(p.x, p.z) - 0.1; list.push_back([p, h, kind, R.randf(), R.randf() < 0.5])
@@ -192,18 +201,13 @@ func _trees() -> void:
 	for i in 150: var s := -1.0 if i % 2 == 0 else 1.0; add.call((-1210.0 if s < 0 else 1030.0) + R.randf_range(-24, 24) * s, R.randf_range(-300.0, 260.0), R.randf_range(7.0, 13.0), R.randi() % 6)
 	for i in 260: add.call(R.randf_range(-1500, 1500), R.randf_range(330.0, 1150.0), R.randf_range(7.0, 14.0), R.randi() % 6)
 	for i in 46: var a := R.randf_range(0.12, PI - 0.12); var d := R.randf_range(56.0, 96.0); add.call(cos(a) * d * 1.7 - 20.0, 26.0 + sin(a) * d * 0.8, R.randf_range(6.0, 10.0), R.randi() % 6)      # those among the offices behind the hill
-	list = list.filter(func(q: Array) -> bool: return _free(AirbaseArt.uv(q[0])))
-	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = AirbaseArt.card(); mm.instance_count = list.size()
-	for i in list.size():
-		var q: Array = list[i]; mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * float(q[1])), q[0])); mm.set_instance_custom_data(i, Color(q[2], q[3], 1.0 if q[4] else 0.0, 0))
-	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = AirbaseArt.trees(); mi.name = "Trees"; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.custom_aabb = AABB(Vector3(-1900, -5, -1300), Vector3(3800, 40, 2800)); G.add_child(mi)
-	_tree_at = list
+	return list.filter(func(q: Array) -> bool: return _free(AirbaseArt.uv(q[0])))
 var _tree_at: Array = []
 ## no tree in a building, on a road or in the gun's way
 func _free(q: Vector2) -> bool:
 	for a: Dictionary in ASSETS: if Vector2(a.u, a.v).distance_to(q) < float(a.r) + 9.0: return false
 	if absf(q.y - 66.0) < 7.0 and absf(q.x) < 425.0 or absf(absf(q.x) - 205.0) < 7.0 and q.y < 236.0 and q.y > -70.0 or absf(q.y - 232.0) < 7.0 and absf(q.x) < 425.0: return false
-	for b: Array in [[-210.0, 109.0, 30.0], [-150.0, 178.0, 22.0], [160.0, 96.0, 22.0], [206.0, 150.0, 22.0], [-20.0, 196.0, 22.0], [92.0, 196.0, 22.0], [30.0, 150.0, 9.0]]: if Vector2(b[0], b[1]).distance_to(q) < b[2]: return false
+	for b: Array in [[-210.0, 109.0, 30.0], [-150.0, 186.0, 22.0], [206.0, 150.0, 22.0], [-20.0, 196.0, 22.0], [92.0, 196.0, 22.0], [44.0, 146.5, 9.0]]: if Vector2(b[0], b[1]).distance_to(q) < b[2]: return false
 	var p := AirbaseArt.A(q.x, q.y); return AirbaseArt.ridge(p.x, p.z) >= 46.0
 
 # ---------------- the guns' places ----------------
@@ -220,8 +224,10 @@ func _hilltop() -> void:
 	# boards laid on the way from one place to the next
 	for x: float in [-15.75, -5.25, 5.25, 15.75]:
 		for i in 7: k.paint(Color("8a7150").darkened(Q.randf_range(0.0, 0.3)), 0.0, 0.9, AirbaseArt.PLANK); k.at(Vector3(x - 0.78 + i * 0.26, y0 + 0.012, Q.randf_range(-0.05, 0.05)), Vector3(0, Q.randf_range(-0.05, 0.05), 0)); k.slab(-0.105, -0.03, -0.62, 0.105, 0.022, 0.62); k.pop()
-	var tn := _node(k, "Hilltop"); tn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON; MoonShadow.caster(tn); kits.clear()
-	# grass on its slopes
+	var tn := _node(k, "Hilltop"); tn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON; MoonShadow.caster(tn); kits.clear(); _slopes()
+## grass on its slopes
+func _slopes() -> void:
+	var nk: Array = AirbaseArt.NOOK
 	var gm := MultiMesh.new(); gm.transform_format = MultiMesh.TRANSFORM_3D; gm.use_colors = true; gm.mesh = RampartArt.tuft(9, 5); var gx: Array = []
 	for i in 2700:
 		var d := lerpf(5.6, 30.0, pow(Q.randf(), 1.4)); var q := Q.randf() * (84.0 + TAU * d); var x := 0.0; var z := 0.0      # (along its two sides, and round its two ends)
@@ -284,6 +290,9 @@ func _solid() -> void:
 	Phys.add_collider(-E, 4.0, WALK[0] - 1.2, E, y, WALK[1] + 1.2, "dirt")
 	for b: Array in [[-E, WALK[0] - 1.2, E, WALK[0]], [-E, WALK[1], E, WALK[1] + 1.2], [-E, WALK[0], -WALK[2], WALK[1]], [WALK[2], WALK[0], E, WALK[1]]]:
 		var w := Phys.add_collider(b[0], y - 1.0, b[1], b[2], y + 40.0, b[3]); w.grate = true; w.air = true
+	_ridge_solid()
+func _ridge_solid() -> void:
+	var y := AirbaseArt.HILL
 	for m in posts:
 		var X := m.at.x
 		for q: Array in [[3.72, 0.25], [3.42, AirbaseArt.PAD]]:
@@ -357,7 +366,7 @@ func _pictures() -> void:
 			"store": boxes.append_array([[a.u - 13, a.v, 18.0, 18.0, 6.0], [a.u + 13, a.v, 18.0, 18.0, 6.0]])
 	for h: Array in HANGARS: boxes.push_back([h[0], h[1], 52.0, 44.0, 12.5])
 	for u: float in [66.0, 142.0]: boxes.push_back([u, -46.0, 21.0, 32.0, 9.0])
-	for b: Array in [[-210.0, 96.0, 34, 10], [-210.0, 122.0, 34, 10], [-150.0, 178.0, 34, 10], [160.0, 96.0, 34, 10], [206.0, 150.0, 10, 34], [-20.0, 196.0, 34, 10], [92.0, 196.0, 34, 10]]: boxes.push_back([b[0], b[1], b[2], b[3], 8.4])
+	for b: Array in [[-210.0, 96.0, 34, 10], [-210.0, 122.0, 34, 10], [-150.0, 186.0, 34, 10], [206.0, 150.0, 10, 34], [-20.0, 196.0, 34, 10], [92.0, 196.0, 34, 10]]: boxes.push_back([b[0], b[1], b[2], b[3], 8.4])
 	var s := AirbaseArt.uv(AirbaseArt.SUN) * -1.0 / AirbaseArt.SUN.y      # how far the shade goes for each metre up
 	for b: Array in boxes: _throw(b, s)
 	for q: Array in _tree_at:

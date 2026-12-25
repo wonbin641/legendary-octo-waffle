@@ -9,7 +9,8 @@ class_name AirbaseArt
 
 const DIR := "res://art/airbase/"
 const PLAIN := 0; const CONC := 1; const STEEL := 2; const CORR := 3; const PANE := 4; const CANVAS := 5; const SACK := 6; const TURF := 7; const CHAR := 8; const GLASS := 9; const PLANK := 10; const SKIN := 11; const MARK := 12
-const TURN := 0.22
+const TURNED := 0.22
+static var TURN := TURNED     # (최종장2 walks the same base laid straight along the world's own axes, as what stops you there is: Field)
 const HILL := 15.0; const TOP_R := 8.5; const FOOT_R := 42.0      # the ridge: how high, how wide its flat top, how far its foot (from its middle line)
 const RIDGE := 21.0                                               # half of that line, which lies along x
 const PLACES := [0.0, -10.5, 10.5, -21.0, 21.0]                   # the five Vulcans' places along it: yours, and the four that can be bought, the nearest first
@@ -226,6 +227,7 @@ void fragment() {
 	if (rd > 0.0) { vec3 rc = lin(vec3(0.34, 0.34, 0.335)) * (0.82 + 0.36 * b.b + (d.b - 0.5) * 0.2 * nk); rc = mix(rc, lin(vec3(0.75, 0.75, 0.72)), cov(v - 66.0, 0.07) * step(4.0, abs(u + 8.0)) * 0.7); pc = mix(pc, rc, rd * (1.0 - pave)); pave = max(pave, rd); }
 	float yard = edge(min(r - FOOT - 1.0, min(min(v + 66.0 + 6.0 * b.b, -3.0 - v), min(325.0 - abs(u), abs(u) - 62.0))), 0.8); vec3 yc = lin(vec3(0.53, 0.52, 0.485)) * (0.8 + 0.4 * b.b) * (0.86 + 0.28 * c.b);
 	pc = mix(pc, yc, yard * (1.0 - pave)); pave = max(pave, yard);
+	//@pave
 	col = mix(col, pc, pave); h = mix(h, (d.b - 0.5) * 0.004 + (c.b - 0.5) * 0.004, pave); rough = mix(rough, 0.86, pave); spec = mix(spec, 0.35, pave);
 	// ---- the beach and its dune
 	float sd = v - shore(u);
@@ -258,14 +260,17 @@ void fragment() {
 		if (t.x > 0.0 && t.y > 0.0 && t.x < 1.0 && t.y < 1.0) { vec2 o = vec2(0.04, 0.0) / jet_box.zw; vec2 r = vec2(0.0, 0.04) / jet_box.zw; shd = max(shd, 0.23 * (textureGrad(jet_tex, t + o, jgx, jgy).r + textureGrad(jet_tex, t - o, jgx, jgy).r + textureGrad(jet_tex, t + r, jgx, jgy).r + textureGrad(jet_tex, t - r, jgx, jgy).r)); }
 	}
 	col *= 1.0 - 0.60 * shd;
+	//@end
 	NORMAL = bumped(NORMAL, VERTEX, h, max(nk, 0.25 * mk));
 	ALBEDO = albedo_of(col); ROUGHNESS = rough; SPECULAR = spec; HAZE
 }
 """
+static func ground_defs() -> String:
+	return "const float RUNV = %.1f; const float RUNW = %.1f; const float RUN0 = %.1f; const float RUN1 = %.1f; const float TAXIV = %.1f; const float TOP = %.1f; const float FOOT = %.1f; const float RIDGE = %.1f;\nconst float links[5] = {%s};\n" % [RUN_V, RUN_W, RUN_U[0], RUN_U[1], TAXI_V, TOP_R, FOOT_R, RIDGE, ", ".join(LINKS.map(func(x: float) -> String: return "%.1f" % x))]
 static func ground() -> ShaderMaterial:
-	var defs := "const float RUNV = %.1f; const float RUNW = %.1f; const float RUN0 = %.1f; const float RUN1 = %.1f; const float TAXIV = %.1f; const float TOP = %.1f; const float FOOT = %.1f; const float RIDGE = %.1f;\nconst float links[5] = {%s};\n" % [RUN_V, RUN_W, RUN_U[0], RUN_U[1], TAXI_V, TOP_R, FOOT_R, RIDGE, ", ".join(LINKS.map(func(x: float) -> String: return "%.1f" % x))]
+	var defs := ground_defs()
 	var m := _mat("ground", GROUND % [Gfx.ALBEDO_GLSL, HEAD + BUMP, defs], {"turn": Vector2(cos(TURN), sin(TURN)), "scar_box": Vector4(SCAR[0], SCAR[1], SCAR[2], SCAR[3])})
-	m.set_shader_parameter("now", 0.0)
+	m.set_shader_parameter("now", 0.0); m.set_shader_parameter("turn", Vector2(cos(TURN), sin(TURN)))
 	return m
 
 # ---------------- the sea ----------------
@@ -306,7 +311,7 @@ void fragment() {
 """
 static func sea(S: Dictionary) -> ShaderMaterial:
 	var m := _mat("sea", SEA % [Gfx.ALBEDO_GLSL, HEAD, ""], {"sea_tex": tex("sea"), "turn": Vector2(cos(TURN), sin(TURN)), "sun_dir": SUN.normalized(), "sun_col": Vector3(1.0, 0.86, 0.62)})
-	m.set_shader_parameter("lo", Vector3(S.fog[0], S.fog[1], S.fog[2]) * 0.98); m.set_shader_parameter("hi", Vector3(0.235, 0.375, 0.585))
+	m.set_shader_parameter("turn", Vector2(cos(TURN), sin(TURN))); m.set_shader_parameter("lo", Vector3(S.fog[0], S.fog[1], S.fog[2]) * 0.98); m.set_shader_parameter("hi", Vector3(0.235, 0.375, 0.585))
 	return m
 
 # ---------------- what is built ----------------
@@ -387,7 +392,7 @@ void fragment() {
 	base *= 0.72 + 0.28 * smoothstep(-0.05, 0.5, n.y + 0.6);
 	if (own < 0.5) base *= 1.0 - 0.35 * exp(-max(wp.y, 0.0) * 1.3) * side * step(wp.y, 9.0);       // (what is near the ground gets less of the sky)
 	NORMAL = bumped(NORMAL, VERTEX, h, nk);
-	ALBEDO = albedo_of(base); METALLIC = metal; ROUGHNESS = rough; SPECULAR = spec; EMISSION = em; HAZE
+	ALBEDO = albedo_of(base); METALLIC = metal; ROUGHNESS = rough; SPECULAR = spec; EMISSION = albedo_of(em); HAZE
 }
 """
 static func solid(own := false, two := false) -> ShaderMaterial:

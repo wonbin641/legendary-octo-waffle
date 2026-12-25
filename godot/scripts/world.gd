@@ -90,6 +90,9 @@ const STAGE_STYLE := {
 	# haze that takes what is a kilometre off by half; seen as far as three (far)
 	23: {"day": true, "airbase": true, "fog": [0.705, 0.760, 0.812], "density": 0.00080, "horizon": [0.60, 0.68, 0.74], "zenith": [0.13, 0.25, 0.46], "glow": [0.10, 0.08, 0.05], "hemi": ["bcd3ee", "6d6852", 0.92], "moon": ["ffe2bb", 2.05], "exposure": 0.95,
 		"lamp": ["ffffff", 0.0], "seed": 231, "sunOff": [80.66, 40.67, -42.89], "shadowFar": 46.0, "near": 0.12, "far": 3000.0},
+	# 최종장2 ((다음 버전)): the same morning, the same base, on foot in it (Field); its live shadow reaches further
+	24: {"day": true, "airbase": true, "field": true, "fog": [0.705, 0.760, 0.812], "density": 0.00080, "horizon": [0.60, 0.68, 0.74], "zenith": [0.13, 0.25, 0.46], "glow": [0.10, 0.08, 0.05], "hemi": ["bcd3ee", "6d6852", 0.92], "moon": ["ffe2bb", 2.05], "exposure": 0.95,
+		"lamp": ["ffffff", 0.0], "seed": 241, "sunOff": [80.66, 40.67, -42.89], "shadowFar": 72.0, "near": 0.06, "far": 3000.0, "ao": [0.55, 0.9, 34.0, 40.0, 0.45]},   # (ao weaker than elsewhere: what stands still has its shade baked)
 	# inside the spaceship: dark plating, cold blue-white light
 	4: {"indoor": true, "ship": true, "fog": [0.012, 0.016, 0.026], "density": 0.011, "zenith": [0.004, 0.006, 0.012], "glow": [0.02, 0.03, 0.05], "hemi": ["8aa0d0", "34363e", 0.85], "moon": ["e2ecff", 0.75], "lamp": ["9fd4ff", 1.5],
 		"seed": 61, "crates": 24, "sunOff": [-18, 70, 22], "exposure": 1.12},
@@ -192,6 +195,7 @@ var village: Village = null
 var rampart: Rampart = null   # stage 2-1's wall (1.102.0)
 var ruins: Ruins = null       # stage 2-2's ruined city (1.102.0)
 var airbase: Airbase = null   # 최종장1's air base ((다음 버전))
+var field: Field = null       # 최종장2's: the same base, on foot ((다음 버전))
 var lab: Lab = null
 var ship: Ship = null
 var safari: Safari = null
@@ -632,6 +636,7 @@ static func forget_textures(keep: String) -> void:
 
 func dispose() -> void:
 	if group: group.queue_free(); group = null
+	if field != null: field.gone(); field = null
 	if airbase != null: airbase.gone()   # (the base, the seat and the raid know one another: let go of here, (다음 버전))
 	tame.clear()
 	if rampart != null: rampart.horde = null   # (the wall and the horde before it held each other in memory for good: 1.103.0)
@@ -771,7 +776,9 @@ func build_stage(stage: int) -> void:
 	if S.get("ruins", false):   # (2-2: the storm over the city, no sun in it either)
 		dome.material_override = RuinsArt.sky(S); sun_spr.visible = false; ruins = Ruins.new(); ruins.build(self, G, S); return
 	if S.get("airbase", false):   # (최종장1: the painted morning, the sun in it)
-		dome.material_override = AirbaseArt.sky(S); sun_spr.visible = false; airbase = Airbase.new(); airbase.build(self, G, S); return
+		dome.material_override = AirbaseArt.sky(S); sun_spr.visible = false
+		if S.get("field", false): field = Field.new(); field.build(self, G, S); return   # (최종장2: on foot in it)
+		airbase = Airbase.new(); airbase.build(self, G, S); return
 	Phys.set_world_size(66.0); Phys.set_nav(140, 1.0)
 	if stage == 2: village = Village.new(); village.build(self, G, S, R); return
 

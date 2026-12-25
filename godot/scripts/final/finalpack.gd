@@ -9,7 +9,9 @@ extends RefCounted
 ## till another stage is begun, so that the stage begun again is there at once.
 ## Hung on the menus (Ui) as stage 6's law is: whatever begins a stage asks here first (asks).
 
-const OWN := ["art/vulcan/*", "art/an2/*", "art/saetbyol/*", "art/singung/*", "art/airbase/*", "art/troops/*", "sounds/s4_*", "sounds/s9_*", "sounds/a2_*", "sounds/f1_*", "music/f1_*"]     # what is in it: the very lines the web's exclude_filter leaves out (the tests compare them; tools/final_pack.gd packs by that filter)
+const OWN := ["art/vulcan/*", "art/an2/*", "art/saetbyol/*", "art/singung/*", "art/airbase/*", "art/troops/*", "art/field/*", "sounds/s4_*", "sounds/s9_*", "sounds/a2_*", "sounds/f1_*", "music/f1_*"]     # what is in it: the very lines the web's exclude_filter leaves out (the tests compare them; tools/final_pack.gd packs by that filter)
+## what of it one stage of the chapter has no use for: not read in before that one
+const NOT := {23: ["art/field/"], 24: ["art/saetbyol/", "sounds/s4_", "sounds/s9_"]}
 const PROBE := "res://art/vulcan/vulcan.res"
 const HOME := "https://wonbin641.github.io/legendary-octo-waffle/godot-web/final.pck"
 const URLS := ["final.pck", HOME]       # beside the page; and the web version's own, for a page that has it not beside it
@@ -41,36 +43,39 @@ const JS := """(function (urls) {
 enum { IDLE, GETTING, READING, FAILED }
 var ui: Ui
 var state := IDLE; var then := Callable()
+var want := Store.ST_FINAL                        # the stage it is read in for
 var got := 0; var size := 0; var why := ""        # the fetch: how much of how much has come; what went wrong
 var at := AT; var file: FileAccess = null
 var left: PackedStringArray = []; var all := 0    # what is still to be read in, of how many
 var root: Control; var head: Label; var line: Label; var note: Label; var bar: Control; var again: Button; var stop: Button
 var _cb = null; var _took := 0.0
 static var kept: Array = []                       # what has been read in: held, so that a stage begun again finds it
-static var ready := false
+static var ready := 0                             # which stage's is in
 
 func _init(u: Ui) -> void: ui = u
 
 static func here() -> bool: return ResourceLoader.exists(PROBE)
 static func is_final(s: int) -> bool: return s == Store.ST_FINAL
 ## everything in it that is read in before the stage (pictures, meshes, sounds, songs)
-static func files() -> PackedStringArray:
+static func files(s := Store.ST_FINAL) -> PackedStringArray:
 	var out := {}
 	for q: String in OWN:
+		if (NOT.get(s, []) as Array).any(func(n: String) -> bool: return q.begins_with(n)): continue
 		var d := "res://" + q.get_base_dir(); var start := q.get_file().trim_suffix("*")
 		for f in DirAccess.get_files_at(d):
 			f = f.trim_suffix(".import").trim_suffix(".remap")
 			if f.begins_with(start) and f.get_extension() in ["res", "webp", "wav", "ogg"]: out[d + "/" + f] = true
 	var l := PackedStringArray(out.keys()); l.sort(); return l
 ## another stage begun: nothing of it is held any longer
-static func let_go() -> void: kept.clear(); ready = false; AirbaseArt.forget(); RaidArt.forget(); JetArt.forget(); JetNear.forget()
+static func let_go() -> void: kept.clear(); ready = 0; AirbaseArt.forget(); RaidArt.forget(); JetArt.forget(); JetNear.forget(); FieldArt.forget()
 
 ## whether the way into this stage waits for the pack: true: the window is up, and goes on with `next` once all is there
 func asks(s: int, next: Callable) -> bool:
 	if not is_final(s):
 		let_go(); return false
-	if ready: return false
-	then = next; ui.open_sub("getting"); begin(); return true
+	if ready == s: return false
+	if ready != 0: let_go()      # (the chapter's other stage: what only that one has goes)
+	want = s; then = next; ui.open_sub("getting"); begin(); return true
 
 func begin() -> void:
 	why = ""; got = 0; size = 0; _took = 0.0
@@ -112,7 +117,7 @@ func _drop() -> void:
 
 # ---------------- reading in ----------------
 func _read() -> void:
-	state = READING; left = files(); all = left.size(); _paint()
+	state = READING; left = files(want); all = left.size(); _paint()
 	var tree := ui.get_tree(); if not tree.process_frame.is_connected(_step): tree.process_frame.connect(_step)
 func _step() -> void:
 	if state != READING: ui.get_tree().process_frame.disconnect(_step); return
@@ -120,7 +125,7 @@ func _step() -> void:
 	while not left.is_empty() and Time.get_ticks_usec() - t0 < gap * 1e6:
 		var r := load(left[-1]); left.remove_at(left.size() - 1); if r != null: kept.push_back(r)
 	_took = (Time.get_ticks_usec() - t0) / 1e6; _paint(); if not left.is_empty(): return
-	ui.get_tree().process_frame.disconnect(_step); state = IDLE; ready = true
+	ui.get_tree().process_frame.disconnect(_step); state = IDLE; ready = want
 	var go := then; then = Callable(); if go.is_valid(): go.call()
 
 ## given up (its window closed, or its button): nothing is begun

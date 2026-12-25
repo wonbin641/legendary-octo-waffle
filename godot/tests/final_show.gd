@@ -3,7 +3,7 @@ extends Node
 ## xvfb-run -a -s "-screen 0 1600x900x24" godot --rendering-driver vulkan --resolution 1600x900 --path godot res://tests/final_show.tscn -- --out=<dir> --cams=seat,left
 ## --film=<s,s,…>: the opening film (FinalFilm) as it is on the screen at those seconds (--touch: a phone's), with what it costs a frame.
 ## --cam=x,y,z,x,y,z,fov  --strike=0..1 (how far the bombing has got) --down=tower,fuel (what is destroyed) --nogun (no gun drawn, nor the men at them) --time
-## --spots=name:x,y,z,x,y,z,fov;… (as many cameras as you like in one run)  --gfx=high (the 그래픽 setting: Store.CHOICES)
+## --stage=24: 최종장2's place instead (Field).  --spots=name:x,y,z,x,y,z,fov;… (as many cameras as you like in one run)  --gfx=high (the 그래픽 setting: Store.CHOICES)
 ## --tarps (the guns not bought yet under their tarpaulins, also with --nogun)  --pulled=0..1 (how far these have been pulled off)
 const VIEWS := {
 	"seat": [0.0, 17.6, 1.2, 0.0, 17.6, -100.0, 70], "left": [0.0, 17.6, 1.2, -100.0, 18.0, -30.0, 70], "right": [0.0, 17.6, 1.2, 100.0, 18.0, -10.0, 70], "back": [0.0, 17.6, 1.2, 0.0, 17.0, 100.0, 70], "up": [0.0, 17.6, 1.2, 40.0, 60.0, -80.0, 70],
@@ -21,14 +21,16 @@ func _go() -> void:
 	var out: String = args.get("out", "."); DirAccess.make_dir_recursive_absolute(out); await get_tree().process_frame
 	if args.has("gfx"): Store.settings.gfx = str(args.gfx); main.apply_settings()
 	if args.has("film"): await _film(out); return
-	var t0 := Time.get_ticks_msec(); main.world.build_stage(23); var t1 := Time.get_ticks_msec(); var ab: Airbase = main.world.airbase
-	if not args.has("nogun"): ab.man()
+	var no := int(args.get("stage", "23")); var t0 := Time.get_ticks_msec(); main.world.build_stage(no); var t1 := Time.get_ticks_msec(); var ab: Airbase = main.world.field if no == 24 else main.world.airbase
+	if no == 24: pass
+	elif not args.has("nogun"): ab.man()
 	elif args.has("tarps"): for m in ab.posts: if m.i > 0: m.cover = Tarp.new(); m.cover.make(ab.G, m.at)
 	if args.has("pulled"): for m in ab.posts: if m.cover != null: m.cover.mat.set_shader_parameter("k", float(args.pulled))
 	print("built in %d ms, manned in %d" % [t1 - t0, Time.get_ticks_msec() - t1])
 	main.set_process(false); main.set_physics_process(false); (main.hud as CanvasItem).visible = false
 	if main.ui is CanvasItem: main.ui.visible = false
 	for c: Node in main.get_children(): if c is CanvasLayer and c != main.picture: c.visible = c.get("scene_vp") != null
+	if args.has("noao"): main.world.set_ao(false)
 	if args.has("strike"): ab.strike(float(args.strike))
 	for k: String in (args.get("down", "") as String).split(",", false):
 		for a: Dictionary in ab.assets: if a.k == k: ab.harm(a.at, 1000.0)
@@ -48,7 +50,29 @@ func _go() -> void:
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		var f := "%s/%s.png" % [out, c[0]]; get_viewport().get_texture().get_image().save_png(f); print("saved ", f, " draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " tris ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
+		if args.has("count"): _count(cam)
 	get_tree().quit()
+
+## what the picture is made of: how many triangles the camera sees and how many the shade, and which things have the most (--count)
+func _count(cam: Camera3D) -> void:
+	var v: Viewport = cam.get_viewport(); var li: Array = []; var pl := cam.get_frustum(); var stack: Array = [main.world.group]
+	print("   seen %d in %d, shade %d in %d" % [v.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME), v.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME), v.get_render_info(Viewport.RENDER_INFO_TYPE_SHADOW, Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME), v.get_render_info(Viewport.RENDER_INFO_TYPE_SHADOW, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME)])
+	while not stack.is_empty():
+		var n: Node = stack.pop_back(); stack.append_array(n.get_children())
+		if not (n is MeshInstance3D or n is MultiMeshInstance3D) or not (n as Node3D).is_visible_in_tree(): continue
+		var g := n as GeometryInstance3D; var mesh: Mesh = n.mesh if n is MeshInstance3D else (n.multimesh.mesh if n.multimesh != null else null); if mesh == null: continue
+		var box: AABB = g.global_transform * (g.custom_aabb if g.custom_aabb.size != Vector3.ZERO else g.get_aabb()); var d := cam.global_position.distance_to(box.get_center()); var only := g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		if g.visibility_range_end > 0.0 and d > g.visibility_range_end or d < g.visibility_range_begin: continue
+		if not only and pl.any(func(q: Plane) -> bool: return q.distance_to(box.get_support(-q.normal)) > 0.0): continue
+		if only and d > 90.0: continue
+		var k := 0
+		for s in mesh.get_surface_count(): k += (mesh.surface_get_array_index_len(s) if mesh is ArrayMesh and mesh.surface_get_array_index_len(s) > 0 else (mesh.surface_get_array_len(s) if mesh is ArrayMesh else mesh.get_faces().size())) / 3
+		if n is MultiMeshInstance3D: k *= n.multimesh.visible_instance_count if n.multimesh.visible_instance_count >= 0 else n.multimesh.instance_count
+		li.push_back([str(n.name).rstrip("0123456789") + (" (shade)" if only else ""), k])
+	var by := {}
+	for q: Array in li: var e: Array = by.get(q[0], [0, 0]); by[q[0]] = [e[0] + q[1], e[1] + 1]
+	var ks: Array = by.keys(); ks.sort_custom(func(a: String, b: String) -> bool: return by[a][0] > by[b][0])
+	for i in mini(26, ks.size()): print("   %8d in %3d  %s" % [by[ks[i]][0], by[ks[i]][1], ks[i]])
 
 ## the small drones and the men, one of each side by side in the air before the hill (cams: p1 the drones, p2 the men)
 func _parade(ab: Airbase, S: Dictionary) -> void:
