@@ -34,8 +34,8 @@ const SKIN := ["c99a7a", "a8775a", "e0b895", "7d5a44"]
 const KEEP_PAD := 0.14
 const NEAR9 := [-1025, -1024, -1023, -1, 0, 1, 1023, 1024, 1025]   # a 10 m square's key and its eight neighbours'
 const FAR_SHOT := {"deagle": "far_deagle", "smg": "far_smg", "rifle": "far_rifle", "lmg": "far_rifle", "shotgun": "far_shotgun", "sniper": "far_sniper"}
-const ACT_R := {1: 55.0, 6: 55.0, 5: 55.0, 2: 45.0, 3: 95.0, 8: 95.0, 7: 95.0, 4: 55.0, 10: 75.0, 21: 60.0, 22: 60.0, 25: 55.0}   # (21: stage 2-1's, once over the wall: 1.102.0)
-const VIS_R := {1: 85.0, 6: 85.0, 5: 85.0, 2: 72.0, 3: 165.0, 8: 165.0, 7: 150.0, 4: 90.0, 10: 140.0, 21: 175.0, 22: 130.0, 25: 85.0}
+const ACT_R := {1: 55.0, 6: 55.0, 5: 55.0, 2: 45.0, 3: 95.0, 8: 95.0, 7: 95.0, 4: 55.0, 10: 75.0, 21: 60.0, 22: 60.0, 25: 55.0, 26: 75.0, 27: 60.0}   # (21: stage 2-1's, once over the wall: 1.102.0)
+const VIS_R := {1: 85.0, 6: 85.0, 5: 85.0, 2: 72.0, 3: 165.0, 8: 165.0, 7: 150.0, 4: 90.0, 10: 140.0, 21: 175.0, 22: 130.0, 25: 85.0, 26: 260.0, 27: 85.0}
 
 class Foe:
 	var type := "thug"; var T: Dictionary; var K: Dictionary; var kit := "pistol"
@@ -85,6 +85,7 @@ class Foe:
 	var herd = null   # one of the dead round him (Colossus.Dead): moved from there while it runs with him (wild), hangs in his hand or flies
 	var art = null  # stage 3's rhino: its sculpted body (RhinoArt.Rig, 1.98.0), and its zebra (ZebraArt.Rig, 1.99.0) and its lions (LionArt.Rig, 1.103.0); the old pivots above are empty then, turned as ever
 	var was := Vector3.INF; var go := Vector3.ZERO   # an animal: where it was a frame ago, how fast it goes (its blood goes with it: Blood, 1.99.0)
+	var troop := ""   # stage 8-1's: whose body he has (TroopArt; "leader": LeaderArt), worn as `el` is ((다음 버전))
 	var elder := false; var el = null   # stage 1's old man (1.100.0): whether he is one of the 24, and his sculpted body (ElderArt.Rig), or a light-saber man's of 1-2 (SaberArt.Rig, 1.102.0); the old pivots above are empty then, turned as ever
 	## its body has left the stage for good (sunk into the ground, or the next stage begins): it lets go of what holds on to it in turn, or
 	## neither would ever leave the memory (1.103.0; its sculpted body's Rig lets go of it in the same moment: LionArt.Rig.gone)
@@ -166,10 +167,11 @@ func _build(e: Foe) -> void:
 	var rag_i := randi() % (RAGS.size() if zombie else JACKETS.size()); var rot_i := randi() % (ROT.size() if zombie else SKIN.size())   # (the same two draws as ever, in the same order)
 	var body: String = RAGS[rag_i] if zombie else JACKETS[rag_i]; var skin: String = ROT[rot_i] if zombie else SKIN[rot_i]; var pants := "2c2c2a" if zombie else "22252b"
 	e.g = Node3D.new(); e.g.rotation_order = EULER_ORDER_YXZ; add_child(e.g)
-	if zombie or e.elder or e.K.get("blade", false):   # stage 2 (1.84.0, the owner's pictures), stage 1's old man (1.100.0) and 1-2's light-saber men (1.102.0), theirs too: one sculpted body, skinned (ZombieArt, ElderArt, SaberArt); the old body's pivots kept, empty, for its moves
+	if zombie or e.elder or e.troop != "" or e.K.get("blade", false):   # stage 2 (1.84.0, the owner's pictures), stage 1's old man (1.100.0) and 1-2's light-saber men (1.102.0), theirs too: one sculpted body, skinned (ZombieArt, ElderArt, SaberArt); the old body's pivots kept, empty, for its moves
 		e.leg_l = _pivot(e.g, Vector3(-0.11, 0.92, 0)); e.leg_r = _pivot(e.g, Vector3(0.11, 0.92, 0)); e.upper = _pivot(e.g, Vector3(0, 0.92, 0))
 		e.arm_l = _pivot(e.upper, Vector3(-0.29, 0.6, 0)); e.arm_r = _pivot(e.upper, Vector3(0.29, 0.6, 0))
 		if zombie: e.zb = ZombieArt.make(e, e.g, rag_i, rot_i)
+		elif e.troop != "": e.el = Trooper.make(e, e.g, fx, e.troop); e.el.phone = phone   # (stage 8-1's guards and their master, (다음 버전))
 		else: e.el = ElderArt.make(e, e.g, fx) if e.elder else SaberArt.make(e, e.g, fx); e.el.phone = phone
 		e.no_far = true   # (its own three meshes by distance: no baked one)
 		e.parts = [{"o": Vector3(0, 1.72, 0.01), "r": 0.15, "mult": 1.0, "weak": true, "bomb": false}, {"o": Vector3(0, 1.3, 0), "r": 0.3, "mult": 1.0, "weak": false, "bomb": false},
@@ -223,7 +225,7 @@ func spawn(type: String, x: float, z: float, opts := {}) -> Foe:
 	elif tk: toys.build(e, type, opts)
 	elif fk: folk.build(e, type, opts)
 	elif type == "giant": e.big = Colossus.new(); colossus = e.big; colossus.build(self, e)
-	else: e.elder = opts.get("elder", false); _build(e)
+	else: e.elder = opts.get("elder", false); e.troop = opts.get("troop", ""); _build(e)
 	e.g.tree_exiting.connect(e.gone)
 	if opts.get("helmet", false):   # a full-face motorcycle helmet: the first shot to the head knocks it off
 		e.helmet = true; e.helmet_node = _helmet(); e.upper.add_child(e.helmet_node)
@@ -1116,6 +1118,7 @@ func update(dt: float, _time: float) -> void:
 			e.bar.visible = false; continue
 		if e.animal and e.glow != "": _glow(e, "")   # (got off mid-flash: the glow goes with the ride)
 		if e.hold_t > 0.0: _held(e, dt); continue   # (a coin's burst: thrown back, or a boss held still, its mind off meanwhile, 1.80.0)
+		if e.troop != "" and e.k.has("yield"): e.g.position = e.pos; e.bar.visible = false; continue   # (his hands up: the palace has fallen, (다음 버전))
 		if e.herd != null and e.herd.wild: continue   # (one of the dead round the giant: Colossus._flock, 1.102.0)
 		if not e.awake: continue
 		if e.toy and toys.tm != null and e.k.has("team"):   # stage 5's team modes: the match moves its toys

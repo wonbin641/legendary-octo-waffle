@@ -24,6 +24,8 @@ const STAGES := {
 	4: {"name": "우주선 복도", "enemy": "robot", "goal": 100, "unit": "대", "label": "로봇", "intro": "에어록에서 북쪽으로 곧게 가다 오른쪽으로 꺾이는 ┌자 복도 · 로봇 100대: CCTV 포탑, 순찰 로봇, 드론 떼, 바리케이드 뒤에 숨은 스파이더 마인 · 상자도 회복 물약도 없습니다 · 복도 끝 운전실 문 앞까지 가면 클리어(경비 로봇 넷이 문을 지킵니다) · 로봇을 모두 처치해도 클리어 · 문 너머 운전실은 4-2"},
 	14: {"name": "운전실", "enemy": "robot", "goal": 16, "unit": "대", "label": "로봇", "intro": "┌자 복도 끝 2층 운전실 · 여왕벌드론과의 결전 · 드론 A 10대가 여왕벌 둘레를 떼 지어 맴돌며 지키고 수컷벌 드론 5마리가 호위 · 창 돌진, 벌집에서 수컷벌 소환, 꿀 마시기 · 문을 열고 들어가면 잠김 · 계단은 문 쪽에서 안쪽으로 올라가고 계단 위에 상자 4개, 2층 회랑에 상자 3개 · 여왕벌을 쓰러뜨리면 호위도 함께 떨어지고 메인홀 열쇠를 얻으며 클리어 · 그때 왼쪽 계단 아래 벽의 문이 열려 메인홀로 가는 통로가 열림"},
 	15: {"name": "메인홀", "enemy": "robot", "goal": 1, "unit": "대", "label": "로봇", "intro": "운전실 왼쪽 계단 아래 문 너머 통로 끝, 유리 천장 너머로 우주가 보이는 메인홀 · 벌 유충에 기생해 벌들을 조종해 온 최종 보스 응애 · 1페이즈: 역피라미드 구덩이 속 거대 로봇(새끼 응애·등 가시 미사일은 총으로 부술 수 있음·다리로 바닥을 내려찍으면 바닥을 따라 퍼지는 충격파는 점프로 넘기) · 체력 30%에 로봇이 중력 유지 장치를 내려찍어 함께 터지며 무중력 · 2페이즈: 비행접시를 탄 응애의 레이저 라이플과 별 탄막(화물과 벽 뒤로 피하기) · 체력이 다하면 맨몸의 응애가 살려 달라고 빕니다"},
+	26: {"name": "주석궁", "enemy": "thug", "goal": 0, "unit": "명", "label": "호위병", "intro": "가로·세로·높이 700 m의 주석궁 · 광장의 두 동상과 대전, 옥좌의 방을 지나 560 m 전망대까지 · 김정은이 쓰러지면 북한이 항복하고 모든 국토를 되찾습니다"},
+	27: {"name": "내무반", "enemy": "thug", "goal": 0, "unit": "명", "label": "전우", "intro": "주인공과 전우들이 사는 곳 · 싸움은 없습니다 · 다가가서 말을 걸어 보세요"},
 	25: {"name": "한반도 전쟁", "enemy": "thug", "goal": 0, "unit": "부대", "label": "부대", "intro": "국군과 북한군 200개 부대가 한반도 전체에서 스스로 싸우는 전쟁 시뮬레이션 · 최종장의 시네마틱을 찍는 촬영장"},   # (stage 8, (다음 버전): War; nothing to win)
 }
 const BOSS := {
@@ -34,6 +36,7 @@ const BOSS := {
 	8: {"type": "gorilla", "name": "거대 로랜드고릴라", "josa": "가", "scale": 3.0, "hp": 5200, "dmgMul": 1.0, "kong": true},
 	15: {"type": "mite", "name": "응애", "josa": "가", "scale": 1.0, "hp": 27000, "dmgMul": 1.0},   # (4-3: in the ship's main hall, 1.39.0; three times its health since 1.40.0, the owner's)
 	22: {"type": "giant", "name": "시체 거인", "josa": "이", "scale": 1.3, "hp": 30000, "dmgMul": 1.0},   # (2-2: Colossus, 1.102.0)
+	26: {"type": "thug", "name": "김정은", "josa": "이", "scale": 1.0, "hp": 6000, "dmgMul": 1.0, "kit": "deagle"},   # (8-1, (다음 버전): on his throne, Palace.populate)
 	5: {"type": "thug", "name": "무장 두목", "josa": "이", "scale": 1.4, "hp": 2600, "dmgMul": 1.0, "kit": "lmg"},
 	10: {"type": "archmage", "name": "대마법사", "josa": "가", "scale": 1.0, "hp": 6500, "dmgMul": 1.0},   # (stood by ElfWood on top of its tower)
 	16: {"type": "inquisitor", "name": "심연의 고문관", "josa": "이", "scale": 1.0, "hp": 8000, "dmgMul": 1.0},   # (stood by Caldera on the north gallery)
@@ -141,6 +144,7 @@ func quench() -> void:
 	burn_t = 0.0; Snd.play("rd_cool"); say_hint("연금술 냉각 수조 · 화상이 꺼졌습니다", 1.8)
 
 func layout() -> Array:
+	if stage == Store.ST_BARRACKS: return [null, null, null, null, null, null, null]   # (8-2: the guns stay in their rack, (다음 버전))
 	if Store.is_toy(stage): return Store.toys()   # every toy gun in hand (keys 1-9), in the order you put them in 무기 편성 (1.76.0)
 	return (Store.save.loadout as Array).map(func(id): return id if (id != null and Store.gun_available(id, bonus_guns)) else null)
 
@@ -179,6 +183,8 @@ func begin(stage_: int) -> void:
 	player.toss_ceil = Lab.CEIL if world.lab != null else INF
 	if world.lab != null: world.lab.player = player; world.lab.game = self
 	if world.rampart != null: world.rampart.player = player; world.rampart.game = self; world.rampart.enemies = enemies; world.rampart.fx = fx
+	if world.palace != null: world.palace.player = player; world.palace.game = self; world.palace.enemies = enemies; world.palace.fx = fx
+	if world.barracks != null: world.barracks.player = player; world.barracks.game = self; world.barracks.enemies = enemies
 	if world.ruins != null: world.ruins.player = player; world.ruins.game = self; world.ruins.enemies = enemies; world.ruins.fx = fx
 	if world.safari != null: world.safari.player = player; world.safari.game = self; world.safari.enemies = enemies; world.safari.fx = fx
 	bonus_guns = []; replay = Store.save.best.has(tm.mode.record_key()) if tm != null else (Store.save.best.has(rm.mode.record_key()) if rm != null and not (lone() and stage == Store.ST_ALTAR) else Store.save.cleared.has(stage))   # (a team mode: once won, it pays no more)
@@ -207,7 +213,7 @@ func begin(stage_: int) -> void:
 	if world.toy != null: fx.warm()   # (the bottle rockets' smoke, sparks and peonies: their layers and shaders made ready now, not at the first rocket)
 	var tiny: Array = []; var kinds := {}
 	for e in enemies.list:
-		if e.el != null and not kinds.has("el" + e.kit): kinds["el" + e.kit] = true; tiny.append_array(ElderArt.warm(e.el) if e.elder else SaberArt.warm(e.el))   # (stage 1's old man's shaders and meshes made ready now, not at the first sight of him, 1.100.0; and 1-2's light-saber men's, 1.102.0)
+		if e.el != null and not kinds.has("el" + e.kit + e.troop): kinds["el" + e.kit + e.troop] = true; tiny.append_array(ElderArt.warm(e.el) if e.elder else (e.el.warm() if e.troop != "" else SaberArt.warm(e.el)))   # (stage 1's old man's shaders and meshes made ready now, not at the first sight of him, 1.100.0; and 1-2's light-saber men's, 1.102.0)
 		if e.type == "mite": tiny.append_array(enemies.robots._mite().warm())   # (its saucer and the rifle in it, not in the middle of the fight, 1.102.0)
 		var kind: String = e.type + ("_mane" if e.art is LionArt.Rig and e.art.mane else "")
 		if e.art == null or kinds.has(kind): continue
@@ -224,7 +230,7 @@ func begin(stage_: int) -> void:
 		var c = open_spot(Phys.HALF - 6.0, Phys.HALF - 6.0)
 		if c != null: set_drop(c)
 	var B: Dictionary = BOSS.get(stage, {})
-	boss_msg = ("보스 " + B.name + B.josa + (" 10번 우리에 있습니다" if world.lab != null else (" 탑 꼭대기 천문대에 있습니다" if world.wood != null else (" 메인홀에 있습니다" if world.ship != null else (" 북쪽 감시 회랑에서 내려다봅니다" if world.altar != null else (" 네거리에 웅크리고 있습니다" if world.ruins != null else " 어딘가에 있습니다"))))) + (" · 다시 하기라 보상은 없습니다" if replay else " · " + Store.won(boss_pay(B)))) if not B.is_empty() else ""
+	boss_msg = ("보스 " + B.name + B.josa + (" 10번 우리에 있습니다" if world.lab != null else (" 탑 꼭대기 천문대에 있습니다" if world.wood != null else (" 메인홀에 있습니다" if world.ship != null else (" 북쪽 감시 회랑에서 내려다봅니다" if world.altar != null else (" 네거리에 웅크리고 있습니다" if world.ruins != null else (" 옥좌의 방에 있습니다" if world.palace != null else " 어딘가에 있습니다")))))) + (" · 다시 하기라 보상은 없습니다" if replay else " · " + Store.won(boss_pay(B)))) if not B.is_empty() else ""
 	if B.get("type", "") == "mite": boss_msg = "보스 " + B.name + B.josa + " 메인홀에 있습니다"   # (4-3: what comes of finishing 응애 is not told before, the owner's, 1.41.0)
 	if Store.ship(stage) == "bridge":   # 4-2: the queen bee is what the stage is about (paying as a commander does: ten times a robot)
 		var bee: Dictionary = Robots.ROBOTS.gdrone; boss_msg = str(bee.name) + "이 운전실에 있습니다" + (" · 다시 하기라 보상은 없습니다" if replay else " · " + Store.won(int(bee.get("money", 1000)) * 10 * Store.PAY))
@@ -309,7 +315,7 @@ func populate() -> void:
 			if stage == 1 and ElderArt.is_him(n[0]): o.elder = true   # (1.100.0, the owner's: 24 of the yard's hundred men are the old man in his pictures)
 			var e := enemies.spawn(type, p.x, p.z, o); e.sid = n[0]; n[0] += 1; return e
 		return null
-	if world.lab != null or world.safari != null or world.ship != null or world.toy != null or world.wood != null or world.plain != null or world.road != null or world.altar != null or world.rampart != null or world.ruins != null or world.korea != null:
+	if world.lab != null or world.safari != null or world.ship != null or world.toy != null or world.wood != null or world.plain != null or world.road != null or world.altar != null or world.rampart != null or world.ruins != null or world.korea != null or world.palace != null or world.barracks != null:
 		var alone := lone()
 		if alone:   # (on your own: the elves or the demons at their posts as they always were, and you as your people)
 			if world.wood != null: world.wood.populate(put)
@@ -318,6 +324,8 @@ func populate() -> void:
 		elif (world.wood != null or world.plain != null or world.road != null or world.altar != null) and rm != null: rm.setup()   # (a team battle: the two sides, not the wood's own elves; 6-2's landmarks and you)
 		elif world.rampart != null: world.rampart.populate(put, SR)   # (stage 2-1: the two hundred out in the field)
 		elif world.ruins != null: world.ruins.populate(put, BOSS[stage])   # (stage 2-2: the giant at the crossing, the dead about him)
+		elif world.palace != null: world.palace.populate(put, BOSS[stage])   # (stage 8-1: his guard, and he on his throne)
+		elif world.barracks != null: world.barracks.populate()   # (stage 8-2: friends, none of them a Foe)
 		elif world.korea != null: world.korea.muster()   # (stage 8: the two armies, War: nobody here is an enemy of yours)
 		elif world.lab != null: world.lab.populate(put, SR, BOSS[stage])
 		elif world.ship != null: world.ship.populate(put, SR, BOSS.get(stage, {}))
@@ -438,6 +446,8 @@ func update(dt: float) -> void:
 	if world.safari != null: world.safari.update(dt)
 	if world.rampart != null: world.rampart.update(dt)
 	if world.ruins != null: world.ruins.update(dt)
+	if world.palace != null: world.palace.update(dt)
+	if world.barracks != null: world.barracks.update(dt)
 	if enemies.pal != null: enemies.pal.update(dt)
 	if enemies.turret != null: enemies.turret.update(dt)
 	enemies.animals.bleed_update(dt); enemies.animals.roar_cd -= dt
@@ -583,6 +593,9 @@ func on_kill(e: Enemies.Foe, weak: bool) -> void:
 	if e.boss:
 		player.punch(-0.7); player.shake = maxf(player.shake, 0.22)   # (its fall a moment of its own: the view zooms in a little and jolts, time running on, 1.74.0)
 		_say(feed, ["보스 " + e.name + " 처치", pay, true])
+		if world.palace != null:   # (8-1, (다음 버전), the owner's: "김정은이 죽으면 북한이 패배하는것이고": it is over there and then, no chest)
+			boss = null; world.palace.fallen(); finish("전쟁이 끝났습니다 · "); if ended: _result_t = 4.2
+			_say(banner, ["김정은 사망 · 북한 항복" + (" · +" + Store.won(pay) if pay > 0 else ""), "남은 호위병이 총을 버렸습니다 · 모든 국토를 되찾습니다", 4.0]); return
 		_say(banner, ["보스 처치" + (" · +" + Store.won(pay) if pay > 0 else ""), "보물상자가 떨어졌습니다", 3.0])
 		var cs := chest_spot(e)
 		loot.chest(cs.x, cs.z, cs.y, "laser" if e.type == "mite" else ""); boss = null   # (응애's: its laser rifle, 1.54.0)

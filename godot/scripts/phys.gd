@@ -26,6 +26,7 @@ var PIT = null  # {x0, x1, z0, z1, y} or null
 var nav_mask: Callable = Callable()
 
 func set_world_size(half: float) -> void:
+	TOUCH = 1e-5 if half < 256.0 else 7e-5
 	HALF = half; SPO = half + 14.0; SPN = ceili((2.0 * SPO) / SPC)
 	cells = []; cells.resize(SPN * SPN)
 	for i in cells.size(): cells[i] = []
@@ -93,7 +94,8 @@ func occupied(minx: float, minz: float, maxx: float, maxz: float, m: float) -> b
 ## collision, the next step along the side was blocked by that box, and move_xz's push back out of it went to the box's far
 ## end: a toy car crawling along the toy room's south wall was thrown to the room's north-west corner in one step.
 ## (the float rounding is at most 8 millionths of a metre this side of 256 m, the largest world being 178)
-const TOUCH := 1e-5
+## ((다음 버전): the palace's square is 350 m each way, where the rounding is four times that; a wider margin there)
+var TOUCH := 1e-5
 
 ## (this and ground_at and ceil_at walk the index's cells themselves, in query_near's order, rather than gather a list first)
 func collide_at(x: float, y: float, z: float, r: float, h: float) -> Box:

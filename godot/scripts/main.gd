@@ -634,6 +634,7 @@ static func zoom_buttons_for(s: Vector2, ins: Array) -> Dictionary:   # (one ove
 	var off := clampf(sqrt(maxf(0.0, r * r - dx * dx)), 33.0, 74.0)
 	return {"zin": [Vector2(x, s.y / 2.0 - off), 24.0, "+"], "zout": [Vector2(x, s.y / 2.0 + off), 24.0, "-"]}
 func _touch_buttons_all() -> Dictionary:
+	if world.barracks != null: return home_buttons_for(hud.size, safe_in)   # (8-2, (다음 버전): no gun in your hands there)
 	var tw: HeroTower = enemies.turret if game.rm == null else null
 	var b := touch_buttons_for(hud.size, safe_in, player.jet_on, game.rm != null, game.rm != null and game.rm.mode is ModeRaid and (game.rm.mode as ModeRaid).watching(), guns.throws.on, tw != null)
 	if tw != null and tw.within(): b.melee[2] = "망치"   # (before your own giant turret the jab is the rune hammer, 1.102.0)
@@ -645,6 +646,9 @@ func _touch_buttons_all() -> Dictionary:
 		for it: Array in [["skill", 1, "이동기"], ["bomb", 2, "폭탄"], ["swap", 4, "튕기기"], ["ult", 5, "비기"]]:
 			if float(q[it[1]][2]) < 1.0 or it[0] == "ult": b[it[0]][2] = str(it[2]) + " " + str(q[it[1]][3])
 	return b
+## 8-2's two ((다음 버전)): the big one speaks to whoever is by you, the other jumps, where a fight has its trigger and its jump
+static func home_buttons_for(s: Vector2, ins: Array) -> Dictionary:
+	var b := touch_buttons_for(s, ins, false); return {"talk": [b.fire[0], b.fire[1], "말 걸기"], "jump": b.jump}
 static func touch_buttons_for(s: Vector2, ins: Array, jet: bool, realm := false, party := false, throws := false, turret := false) -> Dictionary:
 	var short := s.y <= 340.0
 	var at := func(right: float, bottom: float, d: float) -> Vector2: return Vector2(s.x - right - ins[2] - d / 2.0, s.y - bottom - ins[3] - d / 2.0)
@@ -808,7 +812,7 @@ func to_menu(screen := "menu") -> void:
 	if world.prints != null: world.prints.reset(world.prints.on)   # (the stage's boot prints gone with it, 1.85.0)
 	# the 초기화면 before the crane in the yard of stage 1 (1.75.0): the world built again where a stage played since has left another
 	if screen == "title" and world.built != 1: world.build_stage(1)
-	cam.fov = base_fov; ui.in_stage = false; ui.back_stack.clear(); cut.abort(); _set_state("menu"); ui.show_screen(screen)
+	cam.far = World.FAR; cam.fov = base_fov; ui.in_stage = false; ui.back_stack.clear(); cut.abort(); _set_state("menu"); ui.show_screen(screen)
 	reward.stop()   # (a boss chest's card given up with the stage: its gun's view off, 1.76.1, the review's F-2)
 	if carry_view != null: carry_view.visible = false   # (stage 5's rush: the battery in your arms, given up with the stage, stayed before the menu's view, big and black, till the next sortie, 1.76.1, the bug notes' 27)
 	ui.hide_ask()   # (4-3's question, left by the error card's 메인 메뉴로 as 응애 begged: it stayed over the menu and the next stages, its answers dead, 1.76.1, the review's E-3)
@@ -831,11 +835,13 @@ func enter_play(intro := false) -> void:
 	if cu_light != null: cu_light.visible = false
 	guns.look_mode = look_mode; apply_settings(); hudd.reset(); reward.stop(); ui.in_stage = true
 	if world.ship != null: world.ship.on_cut = _boss_cut
+	cam.far = World.far_now
+	if world.barracks != null: world.barracks.touch = look_mode == "touch"; _go_play(); return   # (stage 8-2: home, nobody's fight: (다음 버전))
 	if world.korea != null: _go_war(); return   # (stage 8: a war to watch and film, nobody's fight: (다음 버전))
-	if intro and world.toy == null and world.wood == null and world.plain == null and world.road == null and world.altar == null and world.rampart == null and world.ruins == null:   # (the toy room has its own way in: you come down under a parachute; stage 6 begins where you stand)
+	if intro and world.toy == null and world.wood == null and world.plain == null and world.road == null and world.altar == null and world.rampart == null and world.ruins == null and world.palace == null:   # (the toy room has its own way in: you come down under a parachute; stage 6 begins where you stand)
 		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_intro(game.stage, _go_play)
-	elif intro and (world.road != null or (world.altar != null and game.team_rm() == null) or world.rampart != null or world.ruins != null):   # (6-A, 6-B on your own, 2-1's wall and 2-2's city: a look over the place first)
-		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_tour(game.stage, cut.road_shots() if world.road != null else (cut.wall_shots() if world.rampart != null else (cut.ruins_shots() if world.ruins != null else cut.caldera_shots())), _go_play)
+	elif intro and (world.road != null or (world.altar != null and game.team_rm() == null) or world.rampart != null or world.ruins != null or world.palace != null):   # (6-A, 6-B on your own, 2-1's wall and 2-2's city: a look over the place first)
+		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_tour(game.stage, cut.palace_shots() if world.palace != null else cut.road_shots() if world.road != null else (cut.wall_shots() if world.rampart != null else (cut.ruins_shots() if world.ruins != null else cut.caldera_shots())), _go_play)
 	elif intro and world.toy is ToyBathroom and game.tm == null:   # (1.102.0, the owner's: 5-2 on your own opens with the giant of lightning's film)
 		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_giant(_go_play)
 	else: _go_play()
@@ -976,9 +982,24 @@ func _card_cut(title: String, col: Color, at: Vector3, h: float) -> void:
 	cut.start_card(title, col, mid, from, _back_to_play)
 
 func _on_result(kind: String) -> void:
+	if kind == "clear" and state == "playing" and world.palace != null: _conquest(); return
 	if kind == "clear" and state == "playing" and world.toy == null and world.wood == null and world.plain == null and world.road == null and world.altar == null:   # out by helicopter (the lab's door, the ship's airlock), then the result
 		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_outro(func() -> void: _show_result("clear")); return
 	_show_result(kind)
+
+## stage 8-1 won ((다음 버전), the owner's: "김정은이 죽으면 북한이 패배하는것이고 모든 국토가 점령됨"): the palace gives way to stage 8's
+## land with its war over (War.conquer), a short film of it, and the result sheet over that land, its parade going on
+func _conquest() -> void:
+	_set_state("cutscene"); cut.touch = look_mode == "touch"; player.jet_end(); cut.set_fade(1.0, 1.0)
+	enemies.clear(); proj.clear(); loot.clear(); fx.clear()
+	world.build_stage(Store.ST_KOREA); var w := world.korea.muster(); w.conquer(); w.hold_shown(true); cam.far = World.far_now
+	cut.start_tour(Store.ST_PALACE, cut.conquest_shots(), func() -> void: _show_result("clear"))
+	if cut.C.has("shots"): cut._show("전쟁이 끝났습니다", str(cut.C.shots[0].sub))
+func _after_war(dt: float) -> void:
+	time += dt; menu_t += dt * 0.03; world.korea.war.step(dt)
+	var a := 0.55 + 0.35 * sin(menu_t); var c := Vector3(-60.0, 0.0, -120.0); cam.fov = base_fov
+	cam.transform = Transform3D(Basis.IDENTITY, c + Vector3(sin(a) * 210.0, 150.0, cos(a) * 210.0)).looking_at(c, Vector3.UP)
+	Snd.listener = cam.global_position; Snd.listener_yaw = cam.rotation.y; world.update_world(dt, time, c.x, c.z)
 
 ## you have fallen (not in a team mode): as the browser game's, the fight stops there and then (no one walks or shoots, no
 ## chest is opened, no key taken), and the result follows when the game's second is up (_fallen_step, Game.result_tick)
@@ -1172,6 +1193,7 @@ func _unhandled_input(e: InputEvent) -> void:
 				"fire":  # the firing thumb also aims
 					guns.trigger = true; guns.trigger_edge = true; fire_id = e.index; _trig_step = _steps; _trig_let = false
 					if look_id < 0: look_id = e.index
+				"talk": if world.barracks != null: world.barracks.talk()
 				"jump": player.jump_buf = 0.15; player.jet_tap(Time.get_ticks_msec() / 1000.0); player.in_up = true; set_meta("jump_id", e.index)
 				"down": player.in_down = true; set_meta("down_id", e.index)
 				"ads":
@@ -1239,6 +1261,7 @@ func press_key(k: int) -> void:
 		if k == KEY_G and game.tm != null and game.tm.key == "freeze": game.tm.mode.throw_can()   # (bedtime: a soda can)
 		elif k == KEY_G and game.has_flask(): game.throw_flask()   # (stage 6: the alchemist's bomb)
 		elif k == KEY_G and guns.throws.on: guns.throw_start(Throws.SNAP)   # (stage 5: a snap, 1.61.0)
+		elif world.barracks != null and (k == KEY_E or k == KEY_G): world.barracks.talk()   # (8-2, (다음 버전))
 		elif (k == KEY_E and look_mode != "drag") or k == KEY_G:
 			enemies.animals.ride_toggle()
 		if k == KEY_X and enemies.animals.m != null: enemies.animals.ride_off(false)
@@ -1470,7 +1493,9 @@ func realm_key(k: int) -> bool:
 
 ## a cutscene's frame: the world moves (lamps, the lab's monkey and beacons, the ship's airlock), the fight does not
 func _cut_step(dt: float) -> void:
-	time += dt; cut.update(dt); fx.update(dt); world.update_world(dt, time, cam.global_position.x, cam.global_position.z)
+	time += dt; cut.update(dt); fx.update(dt)
+	if world.korea != null and world.korea.war != null: world.korea.war.step(dt)   # (8-1's ending: the parade)
+	world.update_world(dt, time, cam.global_position.x, cam.global_position.z)
 	if world.lab != null: world.lab.anim(dt, time)
 	if world.ship != null: world.ship.anim_door(dt)
 	Snd.listener = cam.global_position; Snd.listener_yaw = cam.rotation.y
@@ -1490,8 +1515,9 @@ func music_ctx(dt: float) -> Dictionary:
 	if st == "brief" and ui.sel == Store.ST_ALTAR: return {"warm": "rt"}   # (6-B's battles: the tower's set, on your own too since 1.101.0)
 	if st == "brief" and ui.sel == Store.ST_PLAIN and game.rm != null: return {"warm": game.rm.mode.music_set()}
 	if st == "brief" and ui.sel == 14: return {"warm": "queen"}   # (4-2: the queen bee's ways' own, QueenMusic)
-	if st == "brief" and ui.sel == Store.ST_KOREA: return {"warm": "war"}
+	if st == "brief" and (ui.sel == Store.ST_KOREA or ui.sel == Store.ST_PALACE): return {"warm": "war"}
 	if warring(): return war_ui.music(state != "war")   # (stage 8: (다음 버전))
+	if ui.in_stage or state == "gameover": if game.stage == Store.ST_PALACE: return palace_music(st)   # (8-1: the same war's songs)
 	var lc = living_for(state, ui.sel, game.stage, game.ended, game.result == "clear", _living_music())
 	if lc != null: return lc
 	var yc = yard_for(st, ui.sel, game.stage, world.toy != null, game.ended and not game.cont_on)
@@ -1605,6 +1631,17 @@ static func living_for(st: String, sel: int, stage: int, ended: bool, won: bool,
 	c.merge(l)
 	return c
 
+## 8-1's music ((다음 버전)): the war's own songs (WarMusic). Outside and through his halls "open", its second layer as they come at you; "turn"
+## once he has fled up to the deck; "win" from his fall on, over the land and under the result sheet. Fallen: none
+func palace_music(st: String) -> Dictionary:
+	if st == "gameover" and game.result != "clear" or st == "down" or not (st in ["playing", "paused", "cutscene", "gameover"]): return {"what": "war", "cue": ""}
+	var c := "win" if game.ended else "open"; var more := 0.0
+	if world.palace != null and not game.ended:
+		c = "turn" if world.palace.phase == "deck" else "open"; var n := 0
+		for e in enemies.list: if e.alive and e.alert: n += 1
+		more = clampf(n / 5.0, 0.0, 1.0)
+	return {"what": "war", "cue": c, "more": more, "bombs": world.korea.war.bombs if world.korea != null and world.korea.war != null else 0, "paused": st == "paused"}
+
 ## what the living room tells its music (ToyLiving.music), and your shots and health (the march's heat): {} elsewhere
 func _living_music() -> Dictionary:
 	if not (world.toy is ToyLiving): return {}
@@ -1656,6 +1693,7 @@ func _process(delta: float) -> void:
 		_fallen_step(dt); game.result_tick(dt)
 	elif state == "gameover" and game.result != "clear":
 		_fallen_step(dt)
+	elif state == "gameover" and world.korea != null: _after_war(dt)   # (8-1 won: the land, its war over)
 	elif state == "shot":
 		world.update_world(dt, time, cam.position.x, cam.position.z)
 	elif state != "paused":
@@ -1664,6 +1702,8 @@ func _process(delta: float) -> void:
 		# between the two it glides (CAM_GLIDE; at once with 움직임 줄이기)
 		var orbit := 58.0 if world.toy else 42.0; var oh := 34.0 if world.toy else 16.0   # the toy room is seen from higher up
 		var circle := Transform3D(Basis.IDENTITY, Vector3(cos(menu_t) * orbit, oh + sin(menu_t * 2.0) * 2.0, sin(menu_t) * orbit)).looking_at(Vector3(0, 6 if world.toy else 3, 0), Vector3.UP)
+		if world.palace != null: circle = Transform3D(Basis.IDENTITY, Vector3(sin(menu_t * 0.5) * 230.0, 70.0, 300.0 + cos(menu_t * 0.5) * 30.0)).looking_at(Vector3(0, 170, -100), Vector3.UP)   # (8-1: its whole front, from over the square)
+		elif world.barracks != null: circle = Transform3D(Basis.IDENTITY, Vector3(sin(menu_t) * 1.2, 1.9, 13.0)).looking_at(Vector3(sin(menu_t) * -1.5, 1.4, -6.0), Vector3.UP)   # (8-2: down the room)
 		var hook: Vector3 = world.title_hook(); var at_title := (ui.cur == "title" or (ui.cur == "account" and ui.title_login)) and is_finite(hook.x)
 		if at_title != cam_title: cam_title = at_title; cam_from = cam.transform; cam_k = 0.0
 		cam_k = 1.0 if calm_ui else minf(1.0, cam_k + dt / CAM_GLIDE)
@@ -1691,7 +1731,7 @@ func _process(delta: float) -> void:
 			var bas := Basis(Vector3.UP, cu_ang); var mid := Vector3(0, 0, mz / 2.0 + 0.12)
 			view.rotation = Vector3(0, cu_ang, 0); view.position = Vector3(-hw * (0.5 + 310.0 / hud.size.x), 0.02, -dist) - bas * mid
 			cu_light.position = Vector3(-hw * (0.5 + 310.0 / hud.size.x) + 0.3, 0.5, -dist + 0.7)
-	if state == "gameover" and game.result == "clear": v3.won(dt, hud.size, (ui.screens["over"].get_meta("panel") as Control).size.x)
+	if state == "gameover" and game.result == "clear" and world.korea == null: v3.won(dt, hud.size, (ui.screens["over"].get_meta("panel") as Control).size.x)
 	v3.pick(); if v3.k <= 0.0 or state in ["down", "cont", "gameover"]: _gun_lens()   # (from behind it was set before the hands were: _pose_you)
 	HpBar.face_all(get_tree(), vcam, 0.0 if state == "paused" or hold else dt)   # (the health bars turned to you, once everything has moved)
 	cut.tick_fade(dt)

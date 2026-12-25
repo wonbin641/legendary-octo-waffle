@@ -17,7 +17,7 @@ const PARENT := [-1, 0, 1, 2, 3, 4, 5, 2, 7, 8, 9, 2, 11, 12, 13, 0, 15, 16, 17,
 
 # ---- what each piece is made of (UV.x), for the shader ----
 const R_SKIN := 0; const R_SHIRT := 1; const R_PANTS := 2; const R_HAIR := 3; const R_VEST := 5; const R_GLOVE := 6; const R_BOOT := 7
-const R_GEAR := 8; const R_LAMP := 9; const R_PACK := 10
+const R_GEAR := 8; const R_LAMP := 9; const R_PACK := 10; const R_CAMO := 11; const R_BARE := 12; const R_BRASS := 13   # (the last three: the soldiers', TroopArt)
 
 const KINDS := ["man", "woman"]
 ## the two of them. Lengths in metres. `k`: how tall next to the man (the heights below are his); joints: x out from the
@@ -79,9 +79,13 @@ const EYE_C := Vector3(0.0312, 1.6435, -0.0718)   # the eyes' hollows (and the m
 static var _meshes := {}
 static var _shader: Shader = null
 
+## what is known of one of them: the two above, or one of the soldiers and guards who share their bones ((다음 버전), TroopArt)
+static func look(kind: String) -> Dictionary: return LOOKS[kind] if LOOKS.has(kind) else TroopArt.look(kind)
+
 ## where each bone is at rest, for one of them (the woman's heights by her `k`)
 static func rest(kind: String) -> Array:
-	var L: Dictionary = LOOKS[kind]; var k: float = L.k
+	var L := look(kind); var k: float = L.k
+	if L.has("rest"): return L.rest
 	var up := func(v: Vector3, sx := 1.0) -> Vector3: return Vector3(v.x * sx, v.y * k, v.z)
 	var out := [up.call(Vector3(0, 0.955, 0.0)), up.call(Vector3(0, 1.07, 0.004)), up.call(Vector3(0, 1.25, 0.008)), up.call(Vector3(0, 1.472, 0.014)), up.call(Vector3(0, 1.565, 0.006)),
 		up.call(Vector3(0, 1.715, 0.105)), up.call(Vector3(0, 1.585, 0.158))]
@@ -96,6 +100,7 @@ static func rest(kind: String) -> Array:
 ## a body's mesh (made once each: `plain`, the one that casts its shadow, far fewer corners)
 static func mesh(kind: String, plain := false) -> ArrayMesh:
 	var key := kind + ("/plain" if plain else "")
+	if kind == "leader": return LeaderArt.mesh(2 if plain else 0)
 	if not _meshes.has(key): _meshes[key] = Maker.new().make(kind, 0.34 if plain else 1.0)
 	return _meshes[key]
 
@@ -162,15 +167,17 @@ class Build extends ZombieArt.Build:
 				if a + c + d > 0: tri(corner.call(i, j), corner.call(i + 1, j1), corner.call(i, j1))
 
 class Maker:
-	var L: Dictionary; var R: Array; var k := 1.0; var b: Build; var kind := ""
+	var L: Dictionary; var R: Array; var k := 1.0; var b: Build; var kind := ""   # (kind: the man or the woman whose head it has)
 
 	func make(kind_: String, q: float) -> ArrayMesh:
-		kind = kind_; L = LOOKS[kind]; R = HeroArt.rest(kind); k = L.k; b = Build.new(); b.q = q
+		L = HeroArt.look(kind_); kind = L.get("of", kind_); R = HeroArt.rest(kind_); k = L.k; b = Build.new(); b.q = q
 		_balls()
 		_head()
 		_hair(); _neck(); _torso()
 		for sx: float in [-1.0, 1.0]: _arm(sx); _hand(sx); _leg(sx); _boot(sx)
-		_seat(); _vest(); _gear()
+		_seat()
+		if L.has("wear"): TroopArt.dress(self)   # (a soldier's own things in place of the hero's vest and pack)
+		else: _vest(); _gear()
 		b.shade()
 		return b.mesh()
 
@@ -347,17 +354,17 @@ class Maker:
 		b.shell(rows, refs, seen)
 
 	func _torso() -> void:
-		b.region = R_SHIRT; b.col = L.shirt; b.weigh = _w_trunk
+		b.region = L.get("cloth", R_SHIRT); b.col = L.shirt; b.weigh = _w_trunk
 		_loft(L.torso, b.n(36, 12), 2.4, func(p: Vector3, a: float, y: float) -> Vector3:
-			var fold := 0.0028 * sin(a * 7.0 + y * 31.0) * (1.0 - smoothstep(1.28, 1.4, y)); return p + Vector3(sin(a), 0, -cos(a)) * fold, Vector2(1.05, 1.3))
+			var fold := 0.0028 * sin(a * 7.0 + y * 31.0) * (1.0 - smoothstep(1.28, 1.4, y)); return p + Vector3(sin(a), 0, -cos(a)) * fold, Vector2.ZERO if L.has("wear") else Vector2(1.05, 1.3))
 
 	func _seat() -> void:
-		b.region = R_PANTS; b.col = L.pants; b.weigh = _w_seat
+		b.region = L.get("cloth", R_PANTS); b.col = L.pants; b.weigh = _w_seat
 		_loft(L.seat, b.n(32, 10), 2.35)
 
 	func _arm(sx: float) -> void:
 		var ua := UA_L if sx < 0.0 else UA_R; var S: Vector3 = R[ua]; var E: Vector3 = R[ua + 1]; var W: Vector3 = R[ua + 2]; var D := (W - E).normalized(); var lm: float = L.limb
-		b.region = R_SHIRT; b.col = L.shirt; b.weigh = func(p: Vector3) -> Dictionary: return _w_arm(p, sx)
+		b.region = L.get("cloth", R_SHIRT); b.col = L.shirt; b.weigh = func(p: Vector3) -> Dictionary: return _w_arm(p, sx)
 		var A := Vector3(S.x - 0.08 * sx, S.y - 0.006, S.z)   # (inside the chest: the tube's open end never shows)
 		var path := ArtKit.spline([A, S + Vector3(0.004 * sx, 0.0, 0.0), S.lerp(E, 0.42), E, E.lerp(W, 0.45), W - D * 0.008], b.n(5, 2))
 		b.tube(path, func(_t: float, dir: Vector3, c: Vector3) -> float:
@@ -375,7 +382,7 @@ class Maker:
 		var ha := HA_L if sx < 0.0 else HA_R; var W: Vector3 = R[ha]; var D := (W - (R[ha - 1] as Vector3)).normalized(); var s: float = L.hand
 		var Pn := Vector3(-sx, 0, 0); Pn = (Pn - D * Pn.dot(D)).normalized(); var Tf := D.cross(Pn)
 		if Tf.z > 0.0: Tf = -Tf
-		b.region = R_GLOVE; b.col = L.glove; b.weigh = func(p: Vector3) -> Dictionary: return ZombieArt._blend(ha - 1, ha, ((p - W).dot(D) + 0.014) / 0.028)
+		b.region = R_GLOVE if not L.has("wear") else R_BARE; b.col = L.glove; b.weigh = func(p: Vector3) -> Dictionary: return ZombieArt._blend(ha - 1, ha, ((p - W).dot(D) + 0.014) / 0.028)
 		# the cuff over the sleeve's end, then the palm
 		b.tube(PackedVector3Array([W - D * 0.03, W - D * 0.028, W - D * 0.005, W + D * 0.02 * s, W + D * 0.034 * s]), func(t: float, dir: Vector3, _c: Vector3) -> float:
 			return (0.0395 - 0.0075 * smoothstep(0.05, 0.6, t)) * s * (1.0 - 0.16 * absf(dir.dot(Pn)) * smoothstep(0.3, 1.0, t)) if t > 0.02 else 0.03 * s, b.n(16, 6), Tf)
@@ -400,6 +407,7 @@ class Maker:
 			q += dt * l3; tp.push_back(q); trs.push_back([0.0118, 0.0034][j] * s)
 		_finger(tp, trs, -Pn)
 		# a hard pad over the knuckles
+		if L.has("wear"): return
 		b.region = R_GEAR; b.col = Color("17191c"); b.pad(W + D * 0.074 * s - Pn * 0.0175 * s, Basis(Tf, D, Pn), Vector3(0.036, 0.013, 0.006) * s, 10, 5)
 
 	func _finger(pts: Array, rs: Array, front: Vector3) -> void:
@@ -409,7 +417,7 @@ class Maker:
 	const LEG := [[0.955, 0.082], [0.9, 0.094], [0.84, 0.0965], [0.75, 0.09], [0.67, 0.081], [0.59, 0.075], [0.54, 0.0735], [0.508, 0.073], [0.47, 0.0705], [0.42, 0.069], [0.37, 0.0695], [0.33, 0.071], [0.295, 0.0735], [0.268, 0.071], [0.252, 0.058]]
 	func _leg(sx: float) -> void:
 		var th := TH_L if sx < 0.0 else TH_R; var H: Vector3 = R[th]; var K: Vector3 = R[th + 1]; var A: Vector3 = R[th + 2]; var lm: float = lerpf(1.0, L.limb, 0.55)
-		b.region = R_PANTS; b.col = L.pants; b.weigh = func(p: Vector3) -> Dictionary: return _w_leg(p, sx)
+		b.region = L.get("cloth", R_PANTS); b.col = L.pants; b.weigh = func(p: Vector3) -> Dictionary: return _w_leg(p, sx)
 		var path := PackedVector3Array(); var rr := PackedFloat32Array()
 		for T: Array in LEG:
 			var y: float = T[0] * k; path.push_back(Vector3(H.x, y, H.z) if y >= H.y else (H.lerp(K, (H.y - y) / (H.y - K.y)) if y >= K.y else K.lerp(A, (K.y - y) / (K.y - A.y)))); rr.push_back(float(T[1]) * lm)
@@ -419,7 +427,7 @@ class Maker:
 			var r := lerpf(rr[i], rr[i + 1], clampf((path[i].y - c.y) / maxf(1e-5, path[i].y - path[i + 1].y), 0.0, 1.0)); var a := atan2(dir.x, dir.z); var y := c.y / k
 			r += 0.0028 * sin(a * 4.0 + y * 29.0) + 0.005 * sin(y * 88.0 + a) * exp(-pow((y - 0.5) / 0.07, 2.0)) + 0.0035 * sin(y * 120.0 + a * 2.0) * exp(-pow((y - 0.31) / 0.05, 2.0))
 			return r * (1.0 - 0.05 * absf(dir.x)), b.n(20, 8), Vector3(0, 0, -1))
-		if b.q < 0.5: return
+		if b.q < 0.5 or L.has("wear"): return
 		# a pocket on the thigh, the knee's pad
 		b.col = (L.pants as Color).darkened(0.08); b.pad(at(H.x + sx * 0.082 * lm, 0.69, 0.006), Basis(Vector3.UP, sx * 0.05), Vector3(0.017, 0.078 * k, 0.062))
 		b.col = (L.pants as Color).darkened(0.2); b.pad(at(H.x + sx * 0.0845 * lm, 0.742, 0.006), Basis(Vector3.UP, sx * 0.05), Vector3(0.0175, 0.021 * k, 0.065))
@@ -521,7 +529,8 @@ static func shader() -> Shader:
 
 ## a material for one of them, with what the shader needs of their face
 static func material(kind: String) -> ShaderMaterial:
-	var L: Dictionary = LOOKS[kind]; var m := ShaderMaterial.new(); m.shader = shader()
+	if kind == "leader": return LeaderArt.skin()
+	var L := look(kind); var m := ShaderMaterial.new(); m.shader = shader()
 	var rgb := func(c: Color) -> Vector3: return Vector3(c.r, c.g, c.b)
 	m.set_shader_parameter("noise_tex", RaceArt.noise_tex())
 	m.set_shader_parameter("hair_col", rgb.call(L.hair)); m.set_shader_parameter("iris_col", rgb.call(L.iris)); m.set_shader_parameter("lip_col", rgb.call(L.lip)); m.set_shader_parameter("accent", rgb.call(ACCENT))
@@ -688,6 +697,13 @@ void fragment() {
 	} else if (r == 8) {   // plastic, webbing, pads
 		base *= 1.0 + (nf.b - 0.5) * 0.25; rough = 0.5; spec = 0.45; h = (nw.b - 0.5) * 0.00015 * nk;
 	} else if (r == 9) { rough = 0.6; emis = base * 0.14; }
+	else if (r == 11) {   // a soldier's field dress: small squares of four colours, and the weave
+		vec3 an = abs(rn); vec2 pq = (an.x > an.z ? vec2(rp.z, rp.y) : vec2(rp.x, rp.y)); vec2 px2 = (floor(pq / 0.0085) + 0.5) * 0.0085;
+		float c1 = texture(noise_tex, px2 * 2.1 + 0.13).b * 0.65 + texture(noise_tex, px2 * 5.3).b * 0.35; float c2 = texture(noise_tex, px2 * 2.9 + 0.57).b * 0.6 + texture(noise_tex, px2 * 7.1 + 0.3).b * 0.4;
+		vec3 camo = base; camo = mix(camo, lin(vec3(0.30, 0.33, 0.24)), step(0.52, c1)); camo = mix(camo, lin(vec3(0.44, 0.38, 0.29)), step(0.55, c2)); camo = mix(camo, lin(vec3(0.16, 0.17, 0.15)), step(0.62, c1) * step(c2, 0.5));
+		base = mix(base * 0.8, camo, smoothstep(26.0, 9.0, length(VERTEX)) * 0.9 + 0.1); base *= 1.0 + (nf.b - 0.5) * 0.16 * nk; rough = 0.92; spec = 0.22; h = (nf.b - 0.5) * 0.0013;
+	} else if (r == 12) { base *= 1.0 + (nf.b - 0.5) * 0.14 * nk; rough = 0.55; spec = 0.4; }   // bare hands
+	else if (r == 13) { rough = 0.28; spec = 0.6; emis = base * 0.05; }   // brass
 	base = mix(base, pow(base, vec3(0.7)) * 1.05, lift);
 	if (!FRONT_FACING) base *= 0.45;
 	// the little bumps (from how the bump height changes across the screen)

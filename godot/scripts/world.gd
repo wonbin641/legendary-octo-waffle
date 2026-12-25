@@ -77,6 +77,12 @@ const STAGE_STYLE := {
 	# stage 8 ((다음 버전), the owner's: the map of Korea, Korea): noon of a clear day, a thin blue haze far out over the sea
 	25: {"day": true, "korea": true, "fog": [0.56, 0.70, 0.80], "density": 0.0036, "zenith": [0.10, 0.27, 0.60], "glow": [0.0, 0.0, 0.0], "hemi": ["d2e2f2", "8a8a68", 0.85], "moon": ["fff1da", 1.05], "exposure": 0.9,
 		"lamp": ["ffffff", 0.0], "seed": 815, "sunOff": [-36, 58, 26], "crates": 40, "shadowFar": 260.0, "meet": true},
+	# stage 8-1 ((다음 버전), the owner's: the 주석궁, Palace): late in a clear afternoon, the sun low in the south-west on its front, the air gold
+	26: {"day": true, "palace": true, "fog": [0.80, 0.70, 0.58], "density": 0.00095, "zenith": [0.16, 0.30, 0.55], "glow": [0.16, 0.08, 0.02], "hemi": ["cfd8e6", "8f7a62", 0.72], "moon": ["ffd9a2", 1.35], "exposure": 0.95,
+		"lamp": ["ffdcaa", 1.5], "seed": 826, "sunOff": [-42, 40, 52], "crates": 0, "shadowFar": 220.0},
+	# stage 8-2 ((다음 버전), the owner's: the 내무반, Barracks): morning through the windows, the strip lights on
+	27: {"day": true, "barracks": true, "fog": [0.72, 0.80, 0.86], "density": 0.003, "zenith": [0.16, 0.36, 0.68], "glow": [0.0, 0.0, 0.0], "hemi": ["f2efe6", "a89a80", 0.95], "moon": ["fff0d2", 0.9], "exposure": 0.95,
+		"lamp": ["fff4de", 0.8], "seed": 827, "sunOff": [-30, 42, 34], "crates": 0, "ao": [0.35, 0.8, 30.0, 40.0, 0.6]},
 	# the village: deep blue night, a big moon, fires flickering orange
 	2: {"fog": [0.018, 0.024, 0.04], "density": 0.019, "zenith": [0.004, 0.007, 0.02], "glow": [0.07, 0.03, 0.008], "hemi": ["4c5c86", "1a1914", 0.42], "moon": ["c4d6ff", 0.62], "lamp": ["ff7a30", 2.6],
 		"seed": 23, "crates": 46, "fire": true, "sunOff": [-40, 49, -49]},
@@ -189,6 +195,8 @@ const TOY_FPLUS_SUN := 3.0   # (the toy room's sun on Forward+: see build_stage)
 var village: Village = null
 var rampart: Rampart = null   # stage 2-1's wall (1.102.0)
 var korea: Korea = null   # stage 8's map of Korea ((다음 버전))
+var palace: Palace = null     # stage 8-1's palace ((다음 버전))
+var barracks: Barracks = null   # stage 8-2's barracks ((다음 버전))
 var ruins: Ruins = null       # stage 2-2's ruined city (1.102.0)
 var lab: Lab = null
 var ship: Ship = null
@@ -278,9 +286,10 @@ const SKY_K := 1.18   # the sky dome's size, of the browser game's 380 m
 ## how far the camera sees: the browser game's 460 m until 1.99.1, when 3-1's hills (their tops 366 m from its middle at most,
 ## and one can stand 250 m out the other way) were cut off by it, or hidden by the sky, from the far side of the savanna
 const FAR := 640.0
+static var far_now := FAR   # ...and on the stage that is built (the palace is 700 m high: further, (다음 버전))
 func _process(_dt: float) -> void:
 	var eye := get_viewport().get_camera_3d()
-	if eye: dome.position = Vector3(eye.global_position.x, 0.0, eye.global_position.z)
+	if eye: dome.position = Vector3(eye.global_position.x, clampf(eye.global_position.y - 60.0, 0.0, 2000.0) if palace != null else 0.0, eye.global_position.z)
 	if sun_spr.visible:
 		var sc := get_viewport().get_camera_3d(); var so: Array = style.get("sunOff", [-30, 50, -20])
 		if sc: sun_spr.global_position = sc.global_position + Vector3(so[0], so[1], so[2]).normalized() * 330.0
@@ -549,6 +558,8 @@ static func stage_kind(stage: int) -> String:
 	if S.get("rampart", false): return "rampart"
 	if S.get("ruins", false): return "ruins"
 	if S.get("korea", false): return "korea"
+	if S.get("palace", false): return "palace"
+	if S.get("barracks", false): return "barracks"
 	return "village" if stage == 2 else "docks"
 
 ## the painted textures the other kinds keep are let go once a stage of another kind is built (the one played again, as after
@@ -560,10 +571,13 @@ static func forget_textures(keep: String) -> void:
 	if keep != "safari": Safari._tx.clear()
 	if keep != "ship": Ship._tx.clear()
 	if keep != "korea": KoreaArt.forget()
+	if keep != "palace": PalaceArt.forget()
 
 func dispose() -> void:
 	if group: group.queue_free(); group = null
 	if rampart != null: rampart.horde = null   # (the wall and the horde before it held each other in memory for good: 1.103.0)
+	if palace != null: palace.close(); palace = null
+	if barracks != null: barracks.close(); barracks = null
 	if korea != null and korea.war != null: korea.war.close()   # (stage 8's units and aeroplanes hold one another, (다음 버전))
 	Phys.clear(); crates.clear(); lamps.clear(); _air.clear(); blink = _backdrop_blink.duplicate(); crate_mm = null; crate_mmi = null; crate_xf = []; _crate_dirty = false; toy = null; LivingFx.cur = null; wood = null; plain = null; road = null; altar = null; village = null; rampart = null; ruins = null; korea = null; lab = null; safari = null; ship = null; fire_mats.clear()
 
@@ -637,7 +651,7 @@ func build_stage(stage: int) -> void:
 	dispose(); built = stage; hooks.clear()
 	var key := Store.map_of(stage)
 	var S: Dictionary = BROWSER_DOCKS[key] if browser_docks and BROWSER_DOCKS.has(key) else STAGE_STYLE[key]; style = S   # (4-2 and 4-3: 4-1's ship)
-	forget_textures(stage_kind(stage))
+	forget_textures(stage_kind(stage)); far_now = 1700.0 if S.get("palace", false) else FAR
 	var U: bool = S.get("ultra", false); _ultra_on = U   # (1.82.0: stage 1 as the owner's file draws it, YardUltra; 1-1 and 1-2 too since 1.83.0)
 	var snow := YardUltra.snowy(S)   # (its mood: stage 1's snowy night, or 1-1's and 1-2's plain night, 1.85.0)
 	if snow and U and prints == null: prints = BootPrints.new(); add_child(prints)
@@ -706,6 +720,8 @@ func build_stage(stage: int) -> void:
 		dome.material_override = RampartArt.sky(S); sun_spr.visible = false; rampart = Rampart.new(); rampart.build(self, G, S); return
 	if S.get("ruins", false):   # (2-2: the storm over the city, no sun in it either)
 		dome.material_override = RuinsArt.sky(S); sun_spr.visible = false; ruins = Ruins.new(); ruins.build(self, G, S); return
+	if S.get("palace", false): palace = Palace.new(); palace.build(self, G, S); return   # (8-1: 700 m each way, (다음 버전))
+	if S.get("barracks", false): barracks = Barracks.new(); barracks.build(self, G, S); return   # (8-2)
 	if S.get("korea", false): korea = Korea.new(); korea.build(self, G, S); return   # (8: the relief map of Korea, its sea to wade in)
 	Phys.set_world_size(66.0); Phys.set_nav(140, 1.0)
 	if stage == 2: village = Village.new(); village.build(self, G, S, R); return

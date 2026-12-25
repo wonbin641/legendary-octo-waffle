@@ -29,6 +29,8 @@ const THEME := {
 	13: {"bg": "1a1214", "grid": [255, 200, 180, 0.06], "block": "4a4250", "blockHi": "6e6478", "wall": "9a8ea6", "label": "타락한 마탑의 진격로"},
 	# stage 6-B, the obsidian altar: the lava's glow, black glass in three rings round the middle (drawn round, see _draw_caldera)
 	16: {"bg": "1a0d0c", "grid": [255, 200, 180, 0.05], "block": "3a3442", "blockHi": "5a5266", "wall": "9a8ea6", "label": "심연의 흑요석 제단"},
+	26: {"bg": "2c1a1c", "grid": [240, 220, 190, 0.05], "block": "a58a5c", "blockHi": "e0c078", "wall": "d8b25a", "label": "주석궁"},   # (stage 8-1, (다음 버전))
+	27: {"bg": "2b2f26", "grid": [236, 230, 216, 0.05], "block": "8a7350", "blockHi": "b59a6c", "wall": "c9c2ae", "label": "내무반"},   # (stage 8-2)
 	25: {"bg": "16283c", "grid": [236, 230, 216, 0.05], "block": "c9ced2", "blockHi": "ffffff", "wall": "8a9aa8", "label": "한반도 전쟁"},   # (stage 8, (다음 버전): under all of it the land from above, KoreaArt.picture)
 }
 ## what each dot colour means, per stage; the legend under the map is built from the same table
@@ -37,6 +39,8 @@ const KINDS := {
 	5: [["thug", "ff5260", "총 · 수류탄 · 화염"], ["dagger", "ff9a3a", "단검"], ["saber", "ff5ad8", "빨간 광선검"], ["saber2", "4f8cff", "파란 쌍광선검"], ["bat", "cfd4dc", "야구방망이"], ["bomber", "ffd23a", "자폭맨"]],
 	2: [["zombie", "9be88f", "좀비"]],
 	21: [["zombie", "9be88f", "좀비"]],
+	26: [["thug", "ff5260", "호위병"]],
+	27: [],
 	22: [["zombie", "9be88f", "거인을 따르는 좀비"]],
 	4: [["cctv", "ffd23a", "CCTV 포탑"], ["patrol", "b8ff4a", "순찰 로봇"], ["droneA", "c58bff", "드론"], ["mine", "ff5a3a", "스파이더 마인 (움직일 때만)"], ["mbee", "ff7ad9", "수컷벌 드론 · 화살"], ["midboss", "ffb020", "여왕벌드론 · 4-2의 상대"]],
 	6: [["thug", "ff5260", "오토바이 헬멧 조직원"]],
@@ -78,6 +82,8 @@ static func _colors() -> Dictionary:
 static func half_of(st: int) -> float:
 	if st == Store.ST_WALL: return 75.0   # (2-1: from your yard to where they all come from)
 	if st == Store.ST_KOREA: return Korea.NZ * 0.5
+	if st == Store.ST_PALACE: return Palace.HALF
+	if st == Store.ST_BARRACKS: return 20.0
 	if st == Store.ST_ELF: return ElfWood.HALF   # (its map is folded in two: see _draw_strip)
 	if st == Store.ST_PLAIN: return BannerPlain.HALF
 	if st == Store.ST_ROAD: return DemonRoad.X1   # (folded in two as 6-1's: see _draw_road)
@@ -92,7 +98,7 @@ func setup(st: int) -> void:
 	if st == 4: CX = Ship.MAP.cx; CZ = Ship.MAP.cz   # (the ship, the same frame for its three parts: the airlock in the south, the main hall in the north)
 
 ## where you start on the ship: 4-1 in the airlock, 4-2 in the corridor by the control room's door, 4-3 in the passage by the hall's
-func _lz_letter(lab: bool) -> String: return "문" if lab else (("A" if part == "corr" else "S") if stage == 4 else ("S" if stage in [Store.ST_WALL, Store.ST_GIANT] else "H"))   # (2-1 and 2-2: no helicopter brings you there, 1.102.0)
+func _lz_letter(lab: bool) -> String: return "문" if lab else (("A" if part == "corr" else "S") if stage == 4 else ("S" if stage in [Store.ST_WALL, Store.ST_GIANT, Store.ST_PALACE, Store.ST_BARRACKS] else "H"))   # (2-1 and 2-2: no helicopter brings you there, 1.102.0)
 func _lz_tag(lab: bool) -> String: return "방어 위치" if stage == Store.ST_WALL else "시작하는 곳" if stage == Store.ST_GIANT else "출입문" if lab else ((("에어록" if part == "corr" else "시작하는 곳")) if stage == 4 else "내리는 곳")
 ## the kinds of enemy this stage has: on the ship only those of the part played
 func _kinds() -> Array:
@@ -171,7 +177,7 @@ func draw(ci, size: Vector2) -> void:
 		for z in [-33.0, -11.0, 11.0, 33.0]: ci.draw_rect(Rect2(X.call(-64.0), Z.call(z) - kb, 128.0 * k, 2.0 * kb), yl)
 		for x in [-36.0, -12.0, 12.0, 36.0]: ci.draw_rect(Rect2(X.call(x) - kb, Z.call(-64.0), 2.0 * kb, 128.0 * k), yl)
 	var g: Array = T.grid; var gc := Color(g[0] / 255.0, g[1] / 255.0, g[2] / 255.0, g[3]); var gw := maxf(1.0, kb)
-	var step := 10.0 if (stage == 3 or stage == 8) else (40.0 if stage == 7 or stage == Store.ST_KOREA else 20.0)
+	var step := 10.0 if (stage == 3 or stage == 8) else (100.0 if stage == Store.ST_PALACE else 5.0 if stage == Store.ST_BARRACKS else 40.0 if stage == 7 or stage == Store.ST_KOREA else 20.0)
 	var v := ceilf((CX - H) / step) * step
 	while v <= CX + H: ci.draw_line(Vector2(X.call(v), Z.call(CZ - H)), Vector2(X.call(v), Z.call(CZ + H)), gc, gw); v += step
 	v = ceilf((CZ - H) / step) * step
@@ -274,7 +280,7 @@ func draw(ci, size: Vector2) -> void:
 	ci.draw_rect(Rect2(X.call(CX - H), Z.call(CZ - H), 2.0 * H * k, 2.0 * H * k), Color(236 / 255.0, 230 / 255.0, 216 / 255.0, 0.5), false, 2.0 * kb)
 	# ---- what moves ----
 	# north and the scale first, on small dark chips inside the border, so every marker draws over them
-	var edge := PAD * k + 8.0 * u; var bar := 10.0 if (stage == 3 or stage == 8) else (50.0 if stage == 7 or stage == Store.ST_KOREA else 20.0)
+	var edge := PAD * k + 8.0 * u; var bar := 10.0 if (stage == 3 or stage == 8) else (100.0 if stage == Store.ST_PALACE else 5.0 if stage == Store.ST_BARRACKS else 50.0 if stage == 7 or stage == Store.ST_KOREA else 20.0)
 	ci.draw_rect(Rect2(o.x + edge, o.y + edge, 40.0 * u, 22.0 * u), CHIP)
 	_text(ci, f_mono, "N ↑", o.x + edge + 20.0 * u, o.y + edge + 11.5 * u, roundi(13.0 * u), INKC)
 	var bw2 := bar * k + 16.0 * u
@@ -963,7 +969,8 @@ func legend(live: bool) -> Array:
 		out.push_back(["en", "국군", SOUTH, ""]); out.push_back(["en", "북한군", NORTHERN, ""]); out.push_back(["al", "점선 · 군사분계선", DMZ, ""])
 		return out
 	out.push_back(["me", "나 · 바라보는 방향", ME, ""])
-	var lz := "출입문 · 시작하는 곳" if lab else (str(SHIP_LZ.get(part, "")) if stage == 4 else ("헬기에서 내리는 곳 · 오른쪽 아래 구석" if stage == Store.ST_ARMED else ("내리는 곳" if Store.is_toy(stage) else ("시작하는 곳 · 방벽 위 발판" if stage == Store.ST_WALL else ("시작하는 곳 · 군의 저지선 뒤" if stage == Store.ST_GIANT else "헬기에서 내리는 곳")))))
+	if stage == Store.ST_BARRACKS: out.push_back(["lz", "들어온 문", SODIUM, "S"]); return out   # (8-2, (다음 버전): nobody to fight there)
+	var lz := "출입문 · 시작하는 곳" if lab else (str(SHIP_LZ.get(part, "")) if stage == 4 else ("헬기에서 내리는 곳 · 오른쪽 아래 구석" if stage == Store.ST_ARMED else ("내리는 곳" if Store.is_toy(stage) else ("시작하는 곳 · 방벽 위 발판" if stage == Store.ST_WALL else ("시작하는 곳 · 남쪽 정문" if stage == Store.ST_PALACE else "출입문" if stage == Store.ST_BARRACKS else "시작하는 곳 · 군의 저지선 뒤" if stage == Store.ST_GIANT else "헬기에서 내리는 곳")))))
 	if stage == Store.ST_ELF: lz = "시작하는 곳 · 서쪽 끝 (위 줄 왼쪽에서 아래 줄 오른쪽으로)"
 	if stage == Store.ST_ALTAR and game != null and game.team_rm() != null:   # 6-B's team battles: the two sides, the match's marks, what the place does
 		out.push_back(["en", "우리 편", Color("5f9cff"), ""]); out.push_back(["en", "적", Color("ff5260"), ""])
@@ -1018,6 +1025,7 @@ func legend(live: bool) -> Array:
 		out.push_back(["en", "달샘 · 체력 회복", Color("8ff7ea"), ""]); out.push_back(["al", "포탈 · 점선 끝으로 이동", Color("b892ff"), ""]); out.push_back(["en", "포자 버섯 · 쏘면 상승 기류", Color("a56bff"), ""])
 		out.push_back(["cr", "나무 위 발판과 다리", Color(0.62, 0.42, 0.25), ""])
 	elif part == "corr": out.push_back(["cr", "바리케이드 · 뒤에 스파이더 마인이 숨어 있음", Color(str(THEME[4].block)), ""])   # (4-1: no crates)
+	elif stage == Store.ST_PALACE: out.push_back(["cr", "기둥 · 가구 · 화단", Color(str(THEME[26].block)), ""])
 	else: out.push_back(["cr", "나무 상자", Color("a7804e"), ""])
 	if stage == 4: out.push_back(["dr", "닫힌 문", DOOR_SHUT, ""]); out.push_back(["dr", "열린 문", DOOR_OPEN, ""])
 	if lab: out.push_back(["cg", "우리 · 번호와 열리는 시간", Color("c9d2da"), ""])

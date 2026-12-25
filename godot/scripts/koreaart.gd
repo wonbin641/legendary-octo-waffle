@@ -377,6 +377,10 @@ static func _raise(K: Korea, at: Vector3, w: float, north := false) -> void:
 		var sh := Shader.new(); sh.code = FLAG % Gfx.ALBEDO_GLSL; _flag = ShaderMaterial.new(); _flag.shader = sh; _flag2 = ShaderMaterial.new(); _flag2.shader = sh; _flag2.set_shader_parameter("north", 1.0)
 	var qm := PlaneMesh.new(); qm.orientation = PlaneMesh.FACE_Z; qm.subdivide_width = 20
 	var mi := MeshInstance3D.new(); mi.mesh = qm; mi.position = at; mi.name = "Flag"; K.G.add_child(mi); K.flags.push_back({"node": mi, "at": Vector2(at.x, at.z), "w": w, "was": north, "y": at.y}); hoist(K.flags[-1], north)
+## the South's flag, for what is not on the map (the palace's poles)
+static func south_flag() -> ShaderMaterial:
+	if _flag == null: var sh := Shader.new(); sh.code = FLAG % Gfx.ALBEDO_GLSL; _flag = ShaderMaterial.new(); _flag.shader = sh; _flag2 = ShaderMaterial.new(); _flag2.shader = sh; _flag2.set_shader_parameter("north", 1.0)
+	return _flag
 ## a flag on a pole of its own, for a town that changes hands (WarWin): the pole's foot at P, h high
 static func pole(K: Korea, into: Node3D, P: Vector3, h: float, w: float) -> Dictionary:
 	var k := ArtKit.new(); k.paint(Color("dfe3e6"), 0.5, 0.35); _at(k, P); k.cyl(0.04, 0.03, h, 8); k.paint(Color("e0b040"), 0.7, 0.3); k.ball(Vector3(0, h, 0), Vector3.ONE * 0.07, 8, 6); k.pop()
