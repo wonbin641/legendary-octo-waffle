@@ -13,6 +13,8 @@ maps as pictures the game reads itself (Godot's "Image" importer), turned into n
 as textures, read as they are.
 The wet asphalt went in with 1.83.0 (B-70: 1-1 the file's blue dawn and 1-2 its night after the rain, both on it); before
 that only the snowy ground was packed, stage 1 being the file's snowy night.
+The containers' pictures are left out since (다음 버전) (C-ㅁ-11, the owner's "컨테이너 박스가 너무 새것같고 반짝거리고 채도가 너무 높아.
+고쳐"): the file paints them new. The game's are worn.py's, beside this file. With SKIP empty the file's are packed again.
 """
 import os
 import sys
@@ -24,7 +26,7 @@ GREY = {
     "snow_bump", "snow_rough", "concrete_bump", "crate_bump", "asphalt_bump", "asphalt_rough",
 }
 ROUGH = {"side_rough_long", "side_rough_short", "door_rough", "snow_rough", "asphalt_rough"}   # (read as textures, with mipmaps; the rest are bump maps)
-SKIP: set = set()
+SKIP = ("side_", "door_", "roof_")   # (the containers', by how their names begin)
 
 COLOUR_IMPORT = """[remap]
 
@@ -67,7 +69,7 @@ def main() -> None:
         if not f.endswith(".png"):
             continue
         name = f[:-4]
-        if name in SKIP:
+        if name.startswith(SKIP):
             continue
         im = Image.open(os.path.join(src, f))
         if name in GREY:

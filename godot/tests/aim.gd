@@ -8,7 +8,7 @@ extends Node
 ## a computer's touch screen and the game pad: -- --only=input; the shop's on a computer's screen: -- --only=shop; 1.74.0's,
 ## the skill game-detail-bar's in the whole game: -- --only=skill; 1.93.0's records: -- --only=records; 1.95.0's 3인칭 and the hero: -- --only=view3; the elf's scope, stage 6's law, (1.101.0): -- --only=law (with --rendering-driver vulkan: --only=law --fplus); stage 4-2's queen bee, her charge and her honey, 1.102.0: -- --only=queen, and stage 4's 드론 A and how it goes up, 1.100.0: -- --only=drone (with --rendering-driver vulkan as the computer draws it); the green line round a tamed animal, 1.104.0: -- --only=tame (with both renderers too); stage 5's room and the toys in your hands, its glare, the
 ## rubber bands, the water and the ruler's wobble, and 5-1's kitchen's glare: -- --only=toy, 1.81.0; the guns of stage 1 aimed, their heat, the health bars, the laser's light: -- --only=guns, 1.102.0; the kitchen, 1.87.0; the sky
-## from the edges of the wide maps: -- --only=sky, 1.99.1, with this driver and with vulkan; the computer's own game at 낮음, and the edges of its picture: -- --only=pc, 1.105.0, with both). The computer's renderer, Forward+, alone (1.78.0: the smoke
+## from the edges of the wide maps: -- --only=sky, 1.99.1, with this driver and with vulkan; the computer's own game at 낮음, and the edges of its picture: -- --only=pc, 1.105.0, with both; the docks' containers, worn and dull: -- --only=worn, (다음 버전), with both). The computer's renderer, Forward+, alone (1.78.0: the smoke
 ## over a wall the muzzle lights; 1.87.0: 5-1's kitchen's glare): ... godot --rendering-driver vulkan ... res://tests/aim.tscn -- --only=fplus (lavapipe will do; --room=kitchen, bath or living after it, or after --only=toy: that room alone, 1.97.0; --room=smoke after it: the smoke alone, 1.99.1)
 ## Its final checks (run 50 times or more and never failed: final_check) are told only by the final test, which runs only when
 ## the owner says "최종 테스트 돌려" or with the full tests of a version whose middle number is a multiple of 30: the same command with res://tests/final/final_aim.tscn (final/README.md)
@@ -40,7 +40,7 @@ func _tell(name: String, ok: bool, info) -> void:
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1 and G-3): an error no check
 ## expected fails the run, as does a run that told no check (an --only that names no block of it) or one that never ends
 var watch = preload("res://tests/watch.gd").new()
-const ONLY := ["title", "guns", "input", "shop", "skill", "fplus", "toy", "records", "view3", "sky", "drone", "law", "queen", "tame", "pc"]
+const ONLY := ["title", "guns", "input", "shop", "skill", "fplus", "toy", "records", "view3", "sky", "drone", "law", "queen", "tame", "pc", "worn"]
 const LIMIT_S := 900.0
 ## the run's own checks (watch.verdicts): told in both modes, not in the ledger
 func _harness(name: String, ok: bool, info = "") -> void:
@@ -109,6 +109,7 @@ func _ready() -> void:
 	if only == "queen": await _queen_check()
 	if only == "tame": await _tame_check()
 	if only == "pc": await _pc_check()   # (to be run with both renderers: 낮음 is drawn by either on a computer)
+	if only == "worn": await _worn_check()   # (to be run with both renderers: what shines and how strong a colour comes out is each one's own)
 	if only == "fplus":   # (Forward+ only: the full run's driver, opengl3, draws with the compatibility renderer; 5-1's kitchen's glare as the computer draws it, 1.87.0, 5-2's bathroom's, 1.89.0, and 5-3's living room's and its television's light, 1.90.0)
 		if room in ["", "smoke"]: await _fplus_check()   # (--room=smoke: this one alone, 1.99.1; the whole block takes 13 minutes here)
 		await _rooms_glare(room)
@@ -1567,4 +1568,54 @@ func _pc_check() -> void:
 		if tones.size() < 24: bad.push_back(Store.STAGE_TAG[st])
 		seen[Store.STAGE_TAG[st]] = q; Engine.time_scale = 1.0; main.hold = false; main.command("hudon")
 	check("1.105.0: 낮음 drawn the light way in every stage: each comes out whole, and where the moon's shadow lies it is the light layer's, as dark as the whole one's or nearly (its mean difference there under 9 of 255)", bad.is_empty() and seen.size() == Store.playable().size(), [bad, seen])
+	main.to_menu(); await _frames(2)
+
+## (다음 버전): the docks' containers as they are seen, the owner's "스테이지 1,1-1,1-2 모두 컨테이너 박스가 너무 새것같고 반짝거리고 채도가 너무
+## 높아. 고쳐" (YardUltra.CONT_SHADER; their paint and their pictures: run.gd's --only=worn). In the finished picture of each of the
+## four stages at the docks, wherever a container is (found by the same picture with them in flat magenta): how strong their
+## colours are, how much of them is a strong one, how much glares white; and in stage 1 how much of them their wear changes.
+## As they were before, by the compatibility renderer: 0.84, 0.87 and 0.20 in stage 1's view
+const WORN_VIEWS := {1: [Vector3(0, 1.6, 11.5), Vector3(-1.5, 1.4, 17.0)], 6: [Vector3(6, 1.7, 9.5), Vector3(-2, 1.9, 18.3)], 5: [Vector3(-14, 1.7, 13), Vector3(-24, 2.0, 3.7)], 24: [Vector3(4, 1.7, 2), Vector3(13.8, 2.2, 6.2)]}
+func _worn_check() -> void:
+	var w: World = main.world; var how := RenderingServer.get_current_rendering_method(); var size := get_window().size; get_window().size = Vector2i(640, 360)   # (areas of colour are measured: a small picture will do, and Forward+ is slow without a graphics card)
+	main.command("gfx high"); var seen := {}; var wear := 0.0; var ok := true
+	var flat := StandardMaterial3D.new(); flat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; flat.albedo_color = Color(1, 0, 1); flat.disable_fog = true
+	var shot := func() -> Image:
+		for f in 2: await RenderingServer.frame_post_draw
+		var im := _picture(); im.convert(Image.FORMAT_RGB8); return im
+	for st: int in WORN_VIEWS:
+		seed(7100 + st); main.set_process(true); main.command("start %d" % st); await _frames(3); main.set_process(false); main.view.visible = false; main.ui.visible = false; main.hud.visible = false
+		for e in main.enemies.list: e.g.visible = false; e.bar.visible = false
+		var cam: Camera3D = main.cam; cam.fov = 75.0; cam.position = WORN_VIEWS[st][0]; cam.look_at(WORN_VIEWS[st][1]); main.player.pos = Vector3(cam.position.x, 0.0, cam.position.z)
+		for i in 5: w.update_world(0.2, 1.0, 0, 9.0)
+		var them := w.group.get_children().filter(func(n: Node) -> bool: return n is MultiMeshInstance3D and (n as MultiMeshInstance3D).multimesh.mesh.get_surface_count() == 3)
+		var a: Image = await shot.call(); var b: Image = null
+		if st == 1:   # (the same with nothing on the paint: no rust, no dirt, no scrapes)
+			var none := Image.create_empty(4, 4, false, Image.FORMAT_RGBA8); none.fill(Color(0.5, 0.5, 0.5, 0.0)); var clean := ImageTexture.create_from_image(none); var worn := {}
+			for n: MultiMeshInstance3D in them:
+				for si in 3:
+					var m := n.multimesh.mesh.surface_get_material(si) as ShaderMaterial
+					if m != null: worn[m] = m.get_shader_parameter("wear"); m.set_shader_parameter("wear", clean)
+			b = await shot.call()
+			for m: ShaderMaterial in worn: m.set_shader_parameter("wear", worn[m])
+		var on := [main.grade.visible, w.fog_layer.visible, w.ao_layer.visible, w.shadow_layer.visible]; main.grade.visible = false; w.fog_layer.visible = false; w.ao_layer.visible = false; w.shadow_layer.visible = false
+		for n: MultiMeshInstance3D in them: n.material_override = flat
+		var at: Image = await shot.call()
+		for n: MultiMeshInstance3D in them: n.material_override = null
+		main.grade.visible = on[0]; w.fog_layer.visible = on[1]; w.ao_layer.visible = on[2]; w.shadow_layer.visible = on[3]
+		var its := func(x: int, y: int) -> bool: var c := at.get_pixel(x, y); return c.r > 0.75 and c.b > 0.75 and c.g < 0.35
+		var here := 0; var lit := 0; var sum := 0.0; var strong := 0; var glare := 0; var other := 0; var all := 0
+		for y in range(1, a.get_height() - 1, 2):
+			for x in range(1, a.get_width() - 1, 2):
+				all += 1
+				if not (its.call(x, y) and its.call(x - 1, y) and its.call(x + 1, y) and its.call(x, y - 1) and its.call(x, y + 1)): continue
+				var c := a.get_pixel(x, y); here += 1; glare += int(c.v > 0.85)
+				if c.v > 0.1: lit += 1; sum += c.s; strong += int(c.s > 0.6)   # (where it is all but black its colour is nobody's to see)
+				if b != null: var d := b.get_pixel(x, y); other += int(maxf(absf(c.r - d.r), maxf(absf(c.g - d.g), absf(c.b - d.b))) > 0.04)
+		var q := [snappedf(float(here) / all, 0.01), snappedf(sum / maxi(lit, 1), 0.001), snappedf(float(strong) / maxi(lit, 1), 0.001), snappedf(float(glare) / maxi(here, 1), 0.001)]
+		seen[Store.STAGE_TAG[st]] = q; ok = ok and q[0] > 0.15 and lit > here * 0.4 and q[1] < 0.33 and q[2] < 0.06 and q[3] < 0.02
+		if b != null: wear = snappedf(float(other) / maxi(here, 1), 0.01)
+	get_window().size = size; main.set_process(true); main.view.visible = true; main.ui.visible = true; main.hud.visible = true
+	check("(다음 버전): the docks' containers (%s) are faded and dull in the finished picture of 1, 1-1, 1-2 and 1-3 (the owner's: \"너무 새것같고 반짝거리고 채도가 너무 높아\"): their colour a third of the strongest at most, hardly any of it strong (0.6), hardly any of them glaring white (the share of the picture, the mean strength, the share that is strong, the share that glares)" % how, ok and seen.size() == 4, seen)
+	check("(다음 버전): and old (%s): rust, dirt, scrapes and patches change what is seen on a fifth of them and more in stage 1's view" % how, wear > 0.2, wear)
 	main.to_menu(); await _frames(2)

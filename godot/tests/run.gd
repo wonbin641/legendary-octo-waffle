@@ -36,7 +36,7 @@ var told := 0   # the checks told in this run (ok or FAIL)
 var final_mode := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "closing", "tame", "pc", "men", "bugs", "duel", "duelyou", "duelhim", "duelsee"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "closing", "tame", "pc", "men", "bugs", "duel", "duelyou", "duelhim", "duelsee", "worn"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -253,6 +253,7 @@ func _only(names: String) -> void:
 			"duelyou": _duel_rules()   # (its ring and what you do there alone)
 			"duelhim": _duel_man()     # (its boss alone)
 			"duelsee": _duel_seen()    # (what is seen of it: the screen, your hand, 응애)
+			"worn": _worn()   # (the docks' containers grown old: their paint, their rust, nothing that shines)
 	if told == 0 and not final_mode: print("nothing told: the checks of these blocks are all the final test's now (noshop's since 1.93.0): res://tests/final/final.tscn -- --only=" + names)
 	_finish()
 
@@ -5718,6 +5719,7 @@ func _ready() -> void:
 	_men()   # ((다음 버전): what the yard's sculpted men hold and wear, their helmets, how their poses are shared out)
 	_bug_note()   # ((다음 버전): the bug note says of every bug the day it was first seen)
 	_duel()   # ((다음 버전): stage 1-3, the duel with light-sabers, in a yard of its own)
+	_worn()   # ((다음 버전): the docks' containers grown old, in yards of their own)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -12428,7 +12430,7 @@ func _ultra() -> void:
 	var gmat1 = ground1[0].material_override if ground1.size() == 1 else null
 	var bars1: Array = grp.call(func(n: Node): return n is MultiMeshInstance3D and n.material_override is ShaderMaterial and (n.material_override as ShaderMaterial).shader.code == YardUltra.JERSEY_SHADER)
 	var conts1: Array = grp.call(func(n: Node): return n is MultiMeshInstance3D and (n as MultiMeshInstance3D).multimesh.mesh.get_surface_count() == 3)
-	var sides1: bool = not conts1.is_empty() and conts1.all(func(n: MultiMeshInstance3D): var sm := n.multimesh.mesh.surface_get_material(2) as StandardMaterial3D; return sm != null and sm.normal_enabled and sm.roughness_texture != null)
+	var sides1: bool = not conts1.is_empty() and conts1.all(func(n: MultiMeshInstance3D): var sm := n.multimesh.mesh.surface_get_material(2) as ShaderMaterial; return sm != null and ["steel", "shape", "wear", "names"].all(func(k: String) -> bool: return sm.get_shader_parameter(k) is Texture2D))   # (worn since (다음 버전): _worn)
 	var o7: Array = grp.call(func(n: Node): return n is MeshInstance3D and (n as MeshInstance3D).mesh is PlaneMesh and ((n as MeshInstance3D).mesh as PlaneMesh).size == Vector2(10, 5))
 	var o7_tex = (o7[0].material_override as StandardMaterial3D).albedo_texture if o7.size() == 1 and o7[0].material_override is StandardMaterial3D else null
 	var snow_n: Array = w._air.map(func(s: MeshInstance3D): return (s.mesh as ArrayMesh).surface_get_array_len(0))
@@ -12449,7 +12451,7 @@ func _ultra() -> void:
 	final_check("stage 1's occlusion is the file's (radius 0.92, intensity 1.4, reach 48 m and 50 px, strength 0.85), worked out at half the window's size even where the picture is drawn at twice it (the file's pixel ratio is the screen's at most); elsewhere at half the picture's own",
 		ao_t == [0.92, 1.4, 48.0, 50.0, 0.85] and ao1 == win and ao5 == pc.render_size() and pc.render_size() == win * 2, [ao_t, ao1, ao5, win, pc.render_size()])
 	final_check("stage 1's see-through things are told the occlusion's strength while it is on (0 when off, and 0 on the browser game's docks)", is_equal_approx(am_on, 0.85) and am_off == 0.0 and am5 == 0.0, [am_on, am_off, am5])
-	final_check("stage 1 is made of the file's things: the snowy ground with its bump, barriers of the file's own concrete material, container sides with bump and roughness maps, the stenciled 07, two layers of snow (1,100 and 1,500 flakes), cones and pools of lamplight; the browser game's docks keep its own",
+	final_check("stage 1 is made of the file's things: the snowy ground with its bump, barriers of the file's own concrete material, container sides worn, with a shape, wear and a mark of their own ((다음 버전)), the stenciled 07, two layers of snow (1,100 and 1,500 flakes), cones and pools of lamplight; the browser game's docks keep its own",
 		made1 == [true, 1, true, true, [1100, 1500], true, true] and made5 == [true, 0, 0, false], [made1, made5])
 	# the barrier as the file's: its concrete picture held at its edges (only its bump repeats), its texture coordinates as
 	# three.js's ExtrudeGeometry gives them and three.js reads a picture (turned upside down as it takes it in)
@@ -12496,7 +12498,7 @@ func _ultra() -> void:
 		var walls: Array = grp.call(func(n: Node): return n is MeshInstance3D and n.material_override is StandardMaterial3D and (n.material_override as StandardMaterial3D).albedo_texture == YardUltra.tex("concrete_color.webp") and (n.material_override as StandardMaterial3D).uv1_scale == Vector3(34, 1, 1))
 		var bars: Array = grp.call(func(n: Node): return n is MultiMeshInstance3D and n.material_override is ShaderMaterial and (n.material_override as ShaderMaterial).shader.code == YardUltra.JERSEY_SHADER)
 		var conts: Array = grp.call(func(n: Node): return n is MultiMeshInstance3D and (n as MultiMeshInstance3D).multimesh.mesh.get_surface_count() == 3)
-		var roofs_bare: bool = not conts.is_empty() and conts.all(func(n: MultiMeshInstance3D): var r := n.multimesh.mesh.surface_get_material(1) as StandardMaterial3D; return r.albedo_color == Color.WHITE and is_equal_approx(r.roughness, 0.64))
+		var roofs_bare: bool = not conts.is_empty() and conts.all(func(n: MultiMeshInstance3D): var r := n.multimesh.mesh.surface_get_material(1) as ShaderMaterial; return r != null and r.get_shader_parameter("over") == null)
 		var cone_m := (w.group.find_child("UltraCones", false, false) as GeometryInstance3D).material_override as ShaderMaterial
 		var pool_m = (w.group.find_child("UltraPools", false, false) as GeometryInstance3D).material_override
 		var lc := Color(SS.lamp[0]); var pool_c: Color = pool_m.albedo_color if pool_m is StandardMaterial3D else Color.BLACK
@@ -12516,13 +12518,13 @@ func _ultra() -> void:
 	w.build_stage(1)   # (and stage 1 in its snow again after them: its roofs kept apart, its stars, its snow)
 	var conts1b: Array = grp.call(func(n: Node): return n is MultiMeshInstance3D and (n as MultiMeshInstance3D).multimesh.mesh.get_surface_count() == 3)
 	var ground1b: Array = grp.call(func(n: Node): return n is MeshInstance3D and (n as MeshInstance3D).mesh is PlaneMesh and ((n as MeshInstance3D).mesh as PlaneMesh).size.x >= 239.0)
-	var back1 := [not conts1b.is_empty() and conts1b.all(func(n: MultiMeshInstance3D): var r := n.multimesh.mesh.surface_get_material(1) as StandardMaterial3D; return r.albedo_color == World.lin(Color("e6effc")) and is_equal_approx(r.roughness, 0.88)),
+	var back1 := [not conts1b.is_empty() and conts1b.all(func(n: MultiMeshInstance3D): var r := n.multimesh.mesh.surface_get_material(1) as ShaderMaterial; return r != null and r.get_shader_parameter("over") == Color("e6effc")),
 		u.stars.all(func(s: MeshInstance3D): return is_equal_approx(((s.material_override as ShaderMaterial).get_shader_parameter("col") as Color).a, 0.42)),
 		w._air.map(func(n: MeshInstance3D): return (n.mesh as ArrayMesh).surface_get_array_len(0)), ground1b.size() == 1 and (ground1b[0].material_override as StandardMaterial3D).albedo_texture == YardUltra.tex("snow_color.webp")]
 	final_check("1-1 and 1-2 (the owner's file's plain night, 1.85.0) draw as stage 1 does (1.83.0): its night round the yard, sky and ten lamp lights, the occlusion multiplied into what shows, each in its mood's light and air (the lamps' colour, the exposure, the fog, the sky's horizon and clouds, the sea, the stars at 0.82; stage 1's 0.42 again after them)",
 		look[6].night == [true, true, false, true, 1.0, true] and look[5].night == look[6].night and look[6].lamps == [YardUltra.LIGHTS, true] and look[5].lamps == look[6].lamps
 		and look[6].air == [true, true] and look[5].air == [true, true] and look[6].sky == [true, true, true, true] and look[5].sky == [true, true, true, true] and back1[1], [look, back1])
-	final_check("1-1 and 1-2 are made of the owner's file's things in its moods without snow (1.83.0): the wet asphalt (its picture 22 times across with its bump and roughness maps, rough 0.93 on the plain night (1.85.0), metalness 0.08), the walls and crates white, the barriers dedad2, bare roofs (white, 0.64), the cones and pools of lamplight in their moods' strength and colour, the mist's 340 motes and no snow; stage 1 its snow and its snowy roofs again after them",
+	final_check("1-1 and 1-2 are made of the owner's file's things in its moods without snow (1.83.0): the wet asphalt (its picture 22 times across with its bump and roughness maps, rough 0.93 on the plain night (1.85.0), metalness 0.08), the walls and crates white, the barriers dedad2, bare roofs (no snow's tint on the worn paint, (다음 버전)), the cones and pools of lamplight in their moods' strength and colour, the mist's 340 motes and no snow; stage 1 its snow and its snowy roofs again after them",
 		look[6].ground and look[5].ground and look[6].bare == [true, true, true, true] and look[5].bare == [true, true, true, true] and look[6].light == [true, true, true, true] and look[5].light == [true, true, true, true]
 		and look[6].drift == [1, ["Motes"], [340]] and look[5].drift == [1, ["Motes"], [340]] and back1[0] and back1[2] == [1100, 1500] and back1[3], [look, back1])
 	# the mist's motes: the file's own, from its generator
@@ -23589,3 +23591,74 @@ func _duel_warm(S: Dictionary) -> void:
 	var fxn: Fx = S.fx; var M := _duel_main(S); M.view = Node3D.new(); add_child(M.view); S.gm.begin(24); var n0 := fxn._unseen.get_child_count() if fxn._unseen != null else 0; var h := SaberHand.new(M); var L := h.warm(); fxn.unseen(L); var n1 := fxn._unseen.get_child_count(); var keep: Node = fxn._unseen; fxn.update(0.016); fxn.unseen([] as Array); var n2 := fxn._unseen.get_child_count()   # (a batch asked for in a later frame is the next stage's own: the first one goes)
 	check(DUEL + "his body, the marks on the ground, your blade, its light and its trail are made ready as the stage begins, too small to see, all in the one batch: none waits for a shader in the middle of the fight", n0 >= 5 and L.size() >= 4 and n1 == n0 + L.size() and n2 == 0 and keep != fxn._unseen, [n0, L.size(), n1, n2])
 	h.gone(); M.view.queue_free()
+
+# ---------------- (다음 버전): the docks' containers grown old (YardUltra.CONT_SHADER, tools/stage1_ultra/worn.py), the owner's
+# "스테이지 1,1-1,1-2 모두 컨테이너 박스가 너무 새것같고 반짝거리고 채도가 너무 높아. 고쳐". How they look in the finished picture is
+# measured in tests/aim.gd (--only=worn) ----------------
+const WORN := "(다음 버전), the docks' containers (the owner's: \"너무 새것같고 반짝거리고 채도가 너무 높아. 고쳐\"): "
+func _worn() -> void:
+	# ---- the paint: each colour the file's own still, faded
+	var paints := []; var faded := YardUltra.PAINT.size() == YardUltra.COLORS.size()
+	for i in YardUltra.PAINT.size():
+		var was := Color(YardUltra.COLORS[i]); var now := Color(YardUltra.PAINT[i]); var turn := absf(was.h - now.h); turn = minf(turn, 1.0 - turn) * 360.0
+		paints.push_back([YardUltra.PAINT[i], snappedf(was.s, 0.01), snappedf(now.s, 0.01), roundi(turn), snappedf(now.v, 0.01)])
+		faded = faded and now.s <= 0.31 and now.s <= was.s * 0.46 and turn < 12.0 and now.v < 0.56
+	check(WORN + "the paint is each of the file's eight colours faded: the same hue, less than half as strong and never strong (0.31 at most), none bright", faded, paints)
+	# ---- nothing shines: what the shader says of all of it
+	var sh := YardUltra.CONT_SHADER; var num := func(pat: String) -> float: var re := RegEx.create_from_string(pat); var m := re.search(sh); return m.get_string(1).to_float() if m != null and re.search_all(sh).size() == 1 else -1.0
+	var dull := [num.call("ROUGHNESS = ([0-9.]+) \\+"), num.call("METALLIC = ([0-9.]+);"), num.call("SPECULAR = ([0-9.]+);"), sh.contains("#if CURRENT_RENDERER == RENDERER_COMPATIBILITY\nrender_mode diffuse_lambert, specular_disabled, fog_disabled;\n") and sh.contains("#else\nrender_mode diffuse_lambert, fog_disabled;\n") and sh.count("render_mode ") == 2]
+	check(WORN + "nothing on them shines: no metal, rough all over, next to no highlight, and none at all on the light renderer", dull[0] >= 0.85 and dull[1] == 0.0 and dull[2] >= 0.0 and dull[2] <= 0.2 and dull[3], dull)
+	# the light renderer reckons with colours as they are written, the fine one with light: each step is told in both, and comes
+	# to the same (at first both had the fine one's numbers, and the paint came out 2.4 times as light on the light one)
+	var lin := func(x: float) -> float: return Color(x, x, x).srgb_to_linear().r
+	var pair := func(name: String) -> Array:
+		var a := []
+		for m in RegEx.create_from_string("const (?:float|vec2|vec3) " + name + " = ([^;]+);").search_all(sh): a.push_back(Array(m.get_string(1).trim_prefix("vec2(").trim_prefix("vec3(").trim_suffix(")").split_floats(",")))
+		return a
+	var plain: Array = pair.call("PLAIN"); var pale: Array = pair.call("PALE"); var mud: Array = pair.call("MUD"); var worst := 1.0
+	if plain.size() == 2 and pale.size() == 2 and mud.size() == 2:
+		worst = maxf(absf(plain[0][0] * 0.80 - 1.0), absf(plain[1][0] * lin.call(0.80) - 1.0))
+		for y: float in [0.0, 1.0]: worst = maxf(worst, absf(pow(pale[0][0] + pale[0][1] * y, 2.2) / (pale[1][0] + pale[1][1] * y) - 1.0))
+		for i in 3: worst = maxf(worst, absf(lin.call(mud[0][i]) / mud[1][i] - 1.0))
+	check(WORN + "both renderers come to the same paint: every number that is another one in each is the same step of light", worst < 0.02, [snappedf(worst, 0.001), plain, pale, mud])
+	# ---- every container of the four stages at the docks, drawn a batch at a time as ever
+	var w := World.new(); add_child(w); var seen := {}; var ok := true; var marks := {}; var tints := {}
+	for st: int in [1, 6, 5, 24]:
+		w.build_stage(st); var n := 0; var kinds := {}; var b := 0; var all_ok := true
+		for c: Node in w.group.get_children():
+			if not (c is MultiMeshInstance3D and (c as MultiMeshInstance3D).multimesh.mesh.get_surface_count() == 3): continue
+			var mm := (c as MultiMeshInstance3D).multimesh; n += mm.instance_count; b += 1
+			for si in 3:
+				var m := mm.mesh.surface_get_material(si) as ShaderMaterial; var kind: String = ["DOOR", "ROOF", "SIDE"][si]
+				all_ok = all_ok and m != null and m.shader == Gfx.shader(YardUltra.CONT_SHADER % kind) and ["steel", "shape", "wear"].all(func(k: String) -> bool: return m.get_shader_parameter(k) is Texture2D) and (m.get_shader_parameter("grain") is Texture2D) == Gfx.fplus
+				if m == null: continue
+				var p: Color = m.get_shader_parameter("paint"); all_ok = all_ok and YardUltra.PAINT.has(p.to_html(false)) and (si == 1 and st == 1) == (m.get_shader_parameter("over") != null)
+				if si == 2: var mark: String = (m.get_shader_parameter("names") as Texture2D).resource_path.get_file(); kinds[mark] = true; marks[mark] = true; tints[mark] = tints.get(mark, p); all_ok = all_ok and tints[mark] == p
+		seen[st] = [n, b, kinds.size()]; ok = ok and all_ok and b == kinds.size()
+	w.queue_free()
+	check(WORN + "every one in 1, 1-1, 1-2 and 1-3 is painted so (196, 159, 150 and 201 of them), a batch of a colour and a length drawn at once as before with its own of the sixteen marks; snow's tint on the roofs in stage 1 alone",
+		ok and marks.size() == 16 and [seen[1][0], seen[6][0], seen[5][0], seen[24][0]] == [196, 159, 150, 201], [seen, marks.size()])
+	# ---- the pictures: the steel has no colour of its own (the paint gives it), what lies on it no strong one, and there is plenty of it
+	var strong := func(img: Image, least: float) -> Array:   # (the mean and the strongest twentieth of the colour's strength, where there is something to see)
+		var s := []; img.convert(Image.FORMAT_RGBA8)
+		for y in range(3, img.get_height(), 7):
+			for x in range(2, img.get_width(), 7):
+				var c := img.get_pixel(x, y)
+				if c.a >= least and c.v > 0.08: s.push_back(c.s)
+		s.sort(); return [snappedf(s.reduce(func(a: float, q: float) -> float: return a + q, 0.0) / maxf(1.0, s.size()), 0.01), snappedf(s[int(s.size() * 0.95)], 0.01)]
+	var pic := func(n: String) -> Image: return (load("res://art/stage1/" + n) as Texture2D).get_image()
+	var steel := []; var on := []; var cover := []
+	for n: String in ["side_long", "side_short", "door", "roof"]: steel.push_back(strong.call(pic.call("cont_%s.webp" % n), 0.9)[1])
+	for n: String in ["long", "short", "door", "roof"]:
+		var img: Image = pic.call("cont_wear_%s.webp" % n); on.push_back(strong.call(img, 0.3))
+		for half in (1 if n == "roof" else 2):   # (how much of a face is more than half covered)
+			var h := img.get_height() / (1 if n == "roof" else 2); var k := 0; var of := 0
+			for y in range(half * h + 2, (half + 1) * h, 5):
+				for x in range(2, img.get_width(), 5): of += 1; k += 1 if img.get_pixel(x, y).a > 0.5 else 0
+			cover.push_back(snappedf(float(k) / of, 0.01))
+	var ink := []
+	for ci in 8: var a: Array = strong.call(pic.call("cont_name_%d_1.webp" % ci), 0.4); ink.push_back(a[0])
+	check(WORN + "in the pictures the steel is grey (the paint colours it), rust, soot and mud are brown and never strong, the marks have faded; rust and dirt cover a tenth to a half of every face, one lot of it more than the other",
+		steel.all(func(x: float) -> bool: return x < 0.06) and on.all(func(a: Array) -> bool: return a[0] < 0.40 and a[1] < 0.52) and ink.all(func(x: float) -> bool: return x < 0.30)
+		and cover.all(func(x: float) -> bool: return x > 0.08 and x < 0.55) and cover[1] > cover[0] and cover[3] > cover[2] and cover[5] > cover[4], [steel, on, ink, cover])
+	check(WORN + "the new ones' pictures are gone (each colour painted whole, with its stripe and its sheen)", ["side_0_1.webp", "side_7_0.webp", "door_0.webp", "roof_0.webp", "side_rough_long.png", "door_rough.png", "side_bump_long.png"].all(func(n: String) -> bool: return not FileAccess.file_exists("res://art/stage1/" + n) and not ResourceLoader.exists("res://art/stage1/" + n)))

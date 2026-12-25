@@ -42,7 +42,7 @@ static func normal(bump: String, s: float) -> Texture2D:
 		_tx[k] = ImageTexture.create_from_image(img)
 	return _tx[k]
 ## the pictures let go (another kind of place is built: see World.forget_textures), and the materials made with them
-static func forget() -> void: _tx.clear(); _doors.clear(); _roofs.clear()
+static func forget() -> void: _tx.clear(); _cont.clear()
 static func _v3(a: Array) -> Vector3: return Vector3(a[0], a[1], a[2])
 
 ## a MeshStandardMaterial of the file's: its picture, colour (three.js numbers), roughness and metalness, a bump map (and
@@ -162,23 +162,128 @@ static func stencil(snow: bool) -> Material:
 	sm.set_shader_parameter("ground", tex("snow_color.webp" if snow else "asphalt_color.webp")); sm.set_shader_parameter("ground_rep", 16.0 if snow else 22.0)   # (as ground())
 	return sm
 
-## a container's three materials (Gfx.box3's surfaces: the doors' ends, top and bottom, the sides), as the file makes them:
-## the doors per colour, the roof per colour (its bump scaled for the length it lies on), the sides per colour and length
-## with the owner's code and serial painted on (the batch's own picture, baked in the browser game's order). The pictures:
-## a side 1536 or 768 texels for 12.19 or 6.06 m by 384 for 2.59 m (bump 0.075), a door 512 for 2.44 by 2.59 m (0.07),
-## a roof 512 along the length by 128 across 2.44 m (0.055). The roofs as the file's moods have them: snow on them in the
-## snowy night (e6effc, roughness 0.88), bare in the others (white, 0.64); kept apart, the docks' three stages share these
-static var _doors := {}; static var _roofs := {}
+# ---------------- the containers, grown old ----------------
+## ((다음 버전), C-ㅁ-11, the owner's "스테이지 1,1-1,1-2 모두 컨테이너 박스가 너무 새것같고 반짝거리고 채도가 너무 높아. 고쳐")
+## The file painted them new: full colours, a sheen (roughness 0.6, metalness 0.45), one picture to a colour. Now they have
+## years at sea and on the quay behind them. Where each stands, how big it is, the colours' order, what is written on them
+## and what a shot or a step meets are as they were.
+## The paint each colour has faded to, in COLORS' order (told apart still, a third as strong)
+const PAINT := ["6c5753", "535b66", "525f55", "7f6b5b", "6c6e71", "546466", "5d4b4e", "8d887f"]
+## A face is put together from: the steel (how light the paint is at each spot, one picture for all colours; what has its own
+## colour, castings, lock rods, stickers and plates, where its alpha is low), the paint's colour, the owner's mark and code of
+## the batch, and over them what the years left: rust where the paint is gone and what ran down from it, soot, mud, scrapes
+## (its colour and its cover). All painted by tools/stage1_ultra/worn.py, which says what each picture holds.
+## Hardly two look the same though a batch is still drawn at once: from where a container stands comes which of the two lots
+## of wear each leaf of its doors has, and each part of its sides (parted at a weld), and which way about, how much of it, how
+## pale and how grey its paint is, and mud on those that stand on the ground. Nothing shines: no metalness, rough all over,
+## next to no highlight; none at all on the light renderer (OpenGL: 낮음 and the browser), which is spared the sum. The fine
+## renderer adds the grain of the paint close to you.
+const CONT_SHADER := """
+shader_type spatial;
+#define %s
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+render_mode diffuse_lambert, specular_disabled, fog_disabled;
+// this renderer reckons with colours as they are written and makes light of them at the end, the fine one with light all
+// along: the same step is another number in each (the second is the first to the power of 2.2, about)
+const float PLAIN = 1.25; const vec2 PALE = vec2(0.903, 0.166); const vec3 MUD = vec3(0.267, 0.240, 0.212);
+#else
+render_mode diffuse_lambert, fog_disabled;
+const float PLAIN = 1.656; const vec2 PALE = vec2(0.80, 0.36); const vec3 MUD = vec3(0.058, 0.047, 0.037);
+#endif
+uniform sampler2D steel : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D shape : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D wear : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D names : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D grain : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform vec3 paint : source_color = vec3(0.4);
+uniform vec3 over : source_color = vec3(1.0);   // the mood's tint on the roofs (snow)
+uniform vec2 size = vec2(12.19, 2.59);  // the face's, in metres
+varying flat vec4 own;    // this container's: how rusty, how pale, how grey (0 to 1 each), and 1 on the ground
+varying flat vec4 lie;    // how the wear lies on this face, its left part and its right: which way about, which of the two (0 or 1 each)
+varying flat vec2 bent;   // which way about its dents are, and where the left part ends
+void vertex() {
+	ivec3 at = ivec3(round(MODEL_MATRIX[3].xyz * 10.0)) + 4096;
+	uint h = uint(at.x) * 73856093u ^ uint(at.y) * 19349663u ^ uint(at.z) * 83492791u;
+	h = (h ^ (h >> 13u)) * 1274126177u; h ^= h >> 16u;
+	own = vec4(float(h & 255u), float((h >> 8u) & 255u), float((h >> 16u) & 255u), 0.0) / 255.0;
+	own.w = MODEL_MATRIX[3].y < 2.0 ? 1.0 : 0.0;
+	uint f = (h ^ (NORMAL.x + NORMAL.y + NORMAL.z > 0.0 ? 1540483477u : 0u)) * 2654435761u; f ^= f >> 15u;   // (its two ends, or sides, not alike)
+	lie = vec4(float(f & 1u), float((f >> 1u) & 1u), float((f >> 2u) & 1u), float((f >> 3u) & 1u));
+	if (lie.y == lie.w) lie.z = lie.x;   // (the same lot on both parts goes on over the middle: the other way about it would be its own mirror)
+	bent = vec2(float((f >> 4u) & 1u), 0.5);
+#ifdef SIDE
+	int seam = int((f >> 5u) & 3u);   // (a weld between two of its sheets: worn.py's side_height)
+	bent.y = size.x > 9.0 ? vec4(0.2993, 0.4029, 0.5065, 0.5971)[seam] : vec4(0.2381, 0.4215, 0.6048, 0.4215)[seam];
+#endif
+}
+vec2 lot(vec2 how, vec2 uv) { return vec2(how.x > 0.5 ? 1.0 - uv.x : uv.x, (clamp(uv.y, 0.002, 0.998) + how.y) * 0.5); }   // (the two lots one under the other in the picture)
+void fragment() {
+	vec4 b = texture(steel, UV);
+	vec3 shade = b.rgb * PLAIN;           // (the paint's own colour stands at 0.80 in the picture: worn.py's PLAIN)
+	vec3 tint = paint * (PALE.x + PALE.y * own.y); tint = mix(tint, vec3(dot(tint, vec3(0.30, 0.59, 0.11))), 0.45 * own.z);
+	vec3 c = mix(b.rgb, tint * shade, clamp((b.a - 0.12) * 1.25, 0.0, 1.0));
+#ifdef SIDE
+	// the owner's mark on the left, the code on the right: two blocks of the one picture, 341.33 by 128 of the side's 384 high
+	float len = size.x > 9.0 ? 1536.0 : 768.0; bool right = UV.x > 0.5; vec2 to = vec2(len / 682.6667, 3.0);
+	vec2 dx = dFdx(UV) * to; vec2 dy = dFdy(UV) * to;
+	vec2 q = (UV * vec2(len, 384.0) - (right ? vec2(len - 374.0, 34.0) : vec2(26.0, 104.0))) / vec2(341.3333, 128.0);
+	if (q.x > 0.0 && q.y > 0.0 && q.x < 1.0 && q.y < 1.0) {
+		vec4 t = textureGrad(names, vec2((q.x + (right ? 1.0 : 0.0)) * 0.5, q.y), dx, dy);
+		c = mix(c, t.rgb * shade, t.a);
+	}
+#endif
+	bool turned = bent.x > 0.5; vec2 w = vec2(turned ? 1.0 - UV.x : UV.x, UV.y);
+#ifdef ROOF
+	bool over_ = lie.y > 0.5; if (over_) w.y = 1.0 - w.y;
+	vec3 n = texture(shape, w).rgb; if (over_) n.y = 1.0 - n.y;
+	vec4 v = texture(wear, w);
+#else
+	// each leaf of the doors, and the sheets on either side of a weld, with wear of their own (there the one fades into the other)
+	vec3 n = texture(shape, w).rgb; float past = UV.x - bent.y; vec2 gx = dFdx(UV) * vec2(1.0, 0.5); vec2 gy = dFdy(UV) * vec2(1.0, 0.5);
+	vec4 v = textureGrad(wear, lot(past < 0.0 ? lie.xy : lie.zw, UV), gx, gy);
+#ifdef SIDE
+	if (abs(past) < 0.04 && lie.y != lie.w) {
+		vec4 u = textureGrad(wear, lot(past < 0.0 ? lie.zw : lie.xy, UV), gx, gy); float m = 0.5 - 0.5 * smoothstep(0.0, 0.04, abs(past));
+		float both = mix(v.a, u.a, m); v = vec4(mix(v.rgb * v.a, u.rgb * u.a, m) / max(both, 0.001), both);
+	}
+#endif
+#endif
+	if (turned) n.x = 1.0 - n.x;
+	float a = v.a;
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+	// close to it: flakes, pits and hairlines in the paint, and the rust's edge torn by them
+	float near = 1.0 - smoothstep(5.0, 13.0, length(VERTEX));
+	vec3 g = mix(vec3(0.5), texture(grain, UV * size * 2.4 + own.xy * 7.0).rgb, near);
+	c *= 0.60 + 0.8 * g.r; a += (g.r - 0.5) * 3.0 * a * (1.0 - a); n.xy += (g.gb - 0.5) * (0.12 + 0.14 * a);
+#endif
+	a = clamp(a * (0.74 + 0.42 * own.x), 0.0, 1.0);
+	c = mix(c, v.rgb, a);
+#ifndef ROOF
+	c = mix(c, MUD, own.w * 0.42 * smoothstep(0.66, 1.06, UV.y + 0.16 * v.a));   // (mud thrown up)
+#endif
+	ALBEDO = c * over;
+	NORMAL_MAP = n; NORMAL_MAP_DEPTH = 1.0;
+	ROUGHNESS = 0.86 + 0.10 * a; METALLIC = 0.0; SPECULAR = 0.18;
+}
+"""
+## a container's three materials (Gfx.box3's surfaces: the doors' ends, top and bottom, the sides): the doors per colour, the
+## roofs per colour and length (snow's tint on them in the snowy night, the file's e6effc; none in the other moods), the sides
+## with the batch's own mark and code. Kept: the docks' stages share them
+static var _cont := {}
 static func container(ci: int, long: bool, snow: bool) -> Array:
-	if not _doors.has(ci):
-		_doors[ci] = mat("door_%d.webp" % ci, Color.WHITE, 0.60, 0.45, "door_bump.png", 0.07 * 512.0 / 2.5, "door_rough.png")
-	var rk := "%d_%d_%s" % [ci, 1 if long else 0, "snow" if snow else "bare"]
-	if not _roofs.has(rk):
-		var ln := 12.19 if long else 6.06
-		_roofs[rk] = mat("roof_%d.webp" % ci, Color("e6effc") if snow else Color.WHITE, 0.88 if snow else 0.64, 0.35, "roof_bump.png", 0.055 * (512.0 / ln + 128.0 / 2.44) / 2.0)
-	var side := mat("side_%d_%d.webp" % [ci, 1 if long else 0], Color.WHITE, 0.62, 0.42, "side_bump_%s.png" % ("long" if long else "short"),
-		0.075 * ((1536.0 if long else 768.0) / (12.19 if long else 6.06) + 384.0 / 2.59) / 2.0, "side_rough_%s.png" % ("long" if long else "short"))
-	return [_doors[ci], _roofs[rk], side]
+	var ln := 12.19 if long else 6.06; var L := "long" if long else "short"
+	return [_face("DOOR", ci, "door", "door", Vector2(2.44, 2.59), "", false), _face("ROOF", ci, "roof", "roof", Vector2(ln, 2.44), "", snow),
+		_face("SIDE", ci, "side_" + L, L, Vector2(ln, 2.59), "cont_name_%d_%d.webp" % [ci, 1 if long else 0], false)]
+static func _face(kind: String, ci: int, steel: String, worn: String, size: Vector2, names: String, snow: bool) -> ShaderMaterial:
+	var k := "%s%d%s%s" % [kind, ci, size, snow]
+	if not _cont.has(k):
+		var m := ShaderMaterial.new(); m.shader = Gfx.shader(CONT_SHADER % kind); _cont[k] = m
+		m.set_shader_parameter("steel", tex("cont_%s.webp" % steel)); m.set_shader_parameter("shape", tex("cont_%s_n.png" % steel)); m.set_shader_parameter("wear", tex("cont_wear_%s.webp" % worn))
+		if names != "": m.set_shader_parameter("names", tex(names))
+		if Gfx.fplus: m.set_shader_parameter("grain", tex("cont_grain.webp"))
+		m.set_shader_parameter("paint", Color(PAINT[ci])); m.set_shader_parameter("size", size)
+		if snow: m.set_shader_parameter("over", Color("e6effc"))
+	return _cont[k]
 
 ## the jersey barrier as three.js's ExtrudeGeometry makes it from the browser game's profile: 3 m long with a bevel 0.02 m
 ## deep and 0.015 m out in two steps at each end, flat-shaded, textured in metres (its WorldUVGenerator), centred
@@ -577,12 +682,13 @@ func _init(w: World) -> void:
 			for k in 2 + int(fx.next() * 4):
 				if xf.size() >= 360: break
 				xf.push_back(Transform3D(Basis.IDENTITY, Vector3(96 + x, 13.8 + k * 2.6, z)))
-				var c := Color(COLORS[int(fx.next() * 8)]); cols.push_back(World.lin(Color(c.r * 0.82, c.g * 0.82, c.b * 0.82)))   # (an instance colour is read as a screen colour)
+				# (faded as the yard's are, a third of their colour left, as light as they were: (다음 버전), C-ㅁ-11; an instance colour is read as a screen colour)
+				var c := Color(COLORS[int(fx.next() * 8)]); var grey := c.r * 0.30 + c.g * 0.59 + c.b * 0.11; c = c.lerp(Color(grey, grey, grey), 0.65); cols.push_back(World.lin(Color(c.r * 0.62, c.g * 0.62, c.b * 0.62)))
 			x += 2.5
 		z += 12.6
 	fx_ok.deck = fx.s == fx_at(FX_AT.bridge).s
 	var bm2 := BoxMesh.new(); bm2.size = Vector3(2.44, 2.59, 12.19)
-	var deck := Gfx.multimesh(bm2, xf, cols); var dm := Gfx.std(World.lin("6b453d"), 0.65, 0.25); dm.vertex_color_use_as_albedo = true; dm.vertex_color_is_srgb = true; deck.material_override = dm; root.add_child(deck)
+	var deck := Gfx.multimesh(bm2, xf, cols); var dm := Gfx.std(World.lin("6b453d"), 0.95); dm.vertex_color_use_as_albedo = true; dm.vertex_color_is_srgb = true; deck.material_override = dm; root.add_child(deck)
 	var bw2 := PackedVector3Array()
 	for i in 95: bw2.push_back(Vector3(96 + fx.rng(-11.5, 11.5), fx.rng(15, 36.5), 78.8 - fx.rng(0, 0.3)))
 	fx_ok.bridge = fx.s == fx_at(FX_AT.end).s
