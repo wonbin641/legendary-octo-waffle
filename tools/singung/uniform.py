@@ -295,4 +295,4 @@ def vesting(who, name, ps, m, sk, L, turns, move, xj):
 
 
 if __name__ == '__main__':
-    {'cut': lambda: [cut(w) for w in sys.argv[2:]], 'wear': lambda: [wear('gunner' if n == 'aim' else 'helper', n, 'quick' in sys.argv) for n in sys.argv[2:] if n != 'quick']}[sys.argv[1]]()
+    {'cut': lambda: [cut(w) for w in sys.argv[2:]], 'wear': lambda: [wear(form.OF[n], n, 'quick' in sys.argv) for n in sys.argv[2:] if n != 'quick']}[sys.argv[1]]()

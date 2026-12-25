@@ -41,7 +41,7 @@ var jets: Array = []               # [{at, whole, ruin, down, t}]
 var struck := 0.0                  # how far the first bombing has got (0..1; 1: done)
 var kits := {}
 var posts: Array[Mount] = []       # the guns' places, as AirbaseArt.PLACES has them: yours first
-var gun: VulcanArt.Rig = null; var crew: SingungArt.Rig = null; var raid: AirRaid = null      # (gun: yours)
+var gun: VulcanArt.Rig = null; var crew: SingungArt.Rig = null; var raid: AirRaid = null; var men: RidgeCrew = null      # (gun: yours; crew: the Singung's two; men: the gunners you hire, the two with the ammunition)
 var boom: AirBoom = null
 var t := 0.0
 
@@ -220,7 +220,7 @@ func _hilltop() -> void:
 	# boards laid on the way from one place to the next
 	for x: float in [-15.75, -5.25, 5.25, 15.75]:
 		for i in 7: k.paint(Color("8a7150").darkened(Q.randf_range(0.0, 0.3)), 0.0, 0.9, AirbaseArt.PLANK); k.at(Vector3(x - 0.78 + i * 0.26, y0 + 0.012, Q.randf_range(-0.05, 0.05)), Vector3(0, Q.randf_range(-0.05, 0.05), 0)); k.slab(-0.105, -0.03, -0.62, 0.105, 0.022, 0.62); k.pop()
-	var tn := _node(k, "Hilltop"); MoonShadow.caster(tn); kits.clear()
+	var tn := _node(k, "Hilltop"); tn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON; MoonShadow.caster(tn); kits.clear()
 	# grass on its slopes
 	var gm := MultiMesh.new(); gm.transform_format = MultiMesh.TRANSFORM_3D; gm.use_colors = true; gm.mesh = RampartArt.tuft(9, 5); var gx: Array = []
 	for i in 2700:
@@ -311,7 +311,7 @@ func man() -> void:
 	for m in posts:
 		m.make(G); m.rig.around(_col("horizon"), _col("zenith"), Color(0.30, 0.26, 0.19))
 	gun = posts[0].rig
-	var nk: Array = AirbaseArt.NOOK; crew = SingungArt.make(G, Vector3(nk[0], nk[3], nk[1]), PI + 0.15); crew.around(_col("horizon"), _col("zenith"), Color(0.30, 0.26, 0.19))
+	var nk: Array = AirbaseArt.NOOK; crew = SingungArt.make(G, Vector3(nk[0], nk[3], nk[1]), PI + 0.15); crew.around(_col("horizon"), _col("zenith"), Color(0.30, 0.26, 0.19)); men = RidgeCrew.new(self)
 ## a run begun: the gun manned (once), the raid at its start, and you in the seat (Game.populate)
 func populate() -> void:
 	if gun == null: man()
@@ -320,6 +320,7 @@ func populate() -> void:
 ## the stage left: what holds one another let go of (World.dispose)
 func gone() -> void:
 	if raid != null: raid.gone(); raid = null
+	if men != null: men.gone(); men = null
 	if player != null: player.seat = null
 	player = null; game = null; enemies = null; fx = null
 func _col(k: String) -> Color: var c: Array = world.style.get(k, world.style.fog); return Color(c[0], c[1], c[2])

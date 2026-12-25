@@ -170,7 +170,7 @@ def fingers(name, p, ps, gun=None):
 def load(name, ps=None):
     """저장한 자세: (Poser, 뼈마다의 4x4)."""
     d = np.load(poses.path(name), allow_pickle=False)
-    ps = ps or poses.Poser('gunner' if name == 'aim' else 'helper')
+    ps = ps or poses.Poser(form.OF[name])
     t = ps.turns(d['p'])
     if 'fn' in d:
         t.update({str(b): r for b, r in zip(d['fn'], d['fr'])})

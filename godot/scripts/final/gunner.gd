@@ -4,9 +4,9 @@ extends RefCounted
 ## 발칸이 생김"): he sits at one of the guns you have bought and fires it by himself. He is a fair shot and no more: he takes a moment to see
 ## what comes, his aim wanders, he fires in bursts, lets the barrels cool and has the same minute to wait for a fresh belt; and he leaves
 ## alone what you, or another man, are already at. Take his gun yourself and he runs over to the one you left. Where he is and what he is doing
-## is reckoned here; how he looks: Airman.
+## is reckoned here; how he looks: RidgeCrew.
 
-const RUN := 4.6; const CLIMB := 0.9          # m/s along the ridge; s to get in or out of the seat
+const RUN := 4.6; const CLIMB := 1.2          # m/s along the ridge; s to get in or out of the seat
 const SEE := [0.55, 1.15]; const BURST := [0.65, 1.15]; const REST := [0.45, 1.0]      # s: till he has seen a new one; how long he fires; how long he then looks
 const WANDER := 0.0090                         # how far off his aim is, as a rule (radians)
 const FAR := 0.86                              # how much of the gun's reach he uses

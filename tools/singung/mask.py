@@ -240,6 +240,8 @@ def _loops(D, P, n, w):
 
 def over(D, q, n, reach=0.040):
     """살갗의 점 q에서 밖(n)으로 마스크의 겉까지의 길이(마스크가 없는 곳은 0)."""
+    if getattr(D, 'mask', None) is None:      # 마스크를 쓰지 않은 사람(tools/troops)
+        return np.zeros(len(q))
     V, T = D.mask
     a, e1, e2 = V[T[:, 0]], V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]
     o = np.zeros(len(q))

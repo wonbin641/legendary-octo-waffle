@@ -26,5 +26,6 @@ LEAN = 13.0                                  # 손잡이가 앞으로 누운 각
 GAXIS = np.array([0.0, math.cos(math.radians(LEAN)), math.sin(math.radians(LEAN))])
 SEAT = np.array([0.165, 0.432, -0.262])      # 안장 가운데의 윗면
 ELEV = (-10.0, 65.0)                         # 오르내리는 범위(도)
+OF = {'aim': 'gunner', 'radio': 'helper', 'look': 'helper'}   # 자세의 이름 -> 누구(tools/troops가 자기 사람들을 더함)
 LEGS = (0.0, 120.0, -120.0)                  # 다리가 뻗은 방향(+z에서 +x로 잰 각)
 REACH = 0.600                                # 다리 끝까지

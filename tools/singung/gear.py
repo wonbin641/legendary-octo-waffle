@@ -143,7 +143,7 @@ class Wrap:
 class Dress:
     def __init__(s, name, who=None):
         s.name = name
-        s.who = who or ('gunner' if name == 'aim' else 'helper')
+        s.who = who or form.OF[name]
         s.ps, s.G = hands.load(name)
         s.m = s.ps.m
         s.L = uniform.Land(s.m)
@@ -217,7 +217,7 @@ class Dress:
         L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]
         for i in range(len(P)):
             for a, b in prof:
-                co.append((*(P[i] + q[i] * a * w), b * t + (wave * (0.5 - 0.5 * math.cos(L[i] / 0.038 * 6.283)) if b > 0.5 else 0) + arch * math.sin(math.pi * L[i] / L[-1]) ** 0.7))
+                co.append((*(P[i] + q[i] * a * w), b * t + (wave * (0.5 - 0.5 * math.cos(L[i] / 0.038 * 6.283)) if b > 0.5 else 0) + arch * max(0.0, math.sin(math.pi * L[i] / L[-1])) ** 0.7))
         for i in range(len(P) - 1):
             for j in range(m - 1):
                 F.append((i * m + j, i * m + j + 1, i * m + m + j + 1, i * m + m + j))
