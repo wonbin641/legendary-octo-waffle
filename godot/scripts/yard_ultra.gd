@@ -42,7 +42,7 @@ static func normal(bump: String, s: float) -> Texture2D:
 		_tx[k] = ImageTexture.create_from_image(img)
 	return _tx[k]
 ## the pictures let go (another kind of place is built: see World.forget_textures), and the materials made with them
-static func forget() -> void: _tx.clear(); _cont.clear()
+static func forget() -> void: _tx.clear(); _cont.clear(); _old.clear()
 static func _v3(a: Array) -> Vector3: return Vector3(a[0], a[1], a[2])
 
 ## a MeshStandardMaterial of the file's: its picture, colour (three.js numbers), roughness and metalness, a bump map (and
@@ -81,7 +81,6 @@ static func wall(snow: bool) -> StandardMaterial3D:
 static func curb() -> StandardMaterial3D:
 	return mat("concrete_color.webp", Color("c9c6bd"), 0.9, 0.0, "concrete_bump.png", 7.5)
 static func bollard() -> StandardMaterial3D: return Gfx.std(World.lin("282c33"), 0.45, 0.68)
-static func crane() -> StandardMaterial3D: return Gfx.std(World.lin("cfa72c"), 0.48, 0.42)
 static func pole() -> StandardMaterial3D: return Gfx.std(World.lin("3b414c"), 0.45, 0.72)
 ## the barriers: concrete in metres (the picture a metre across, 512 texels: bump 0.04), snow on them. The file makes its
 ## concrete picture without telling three.js to repeat it (only the bump repeats), and three.js then holds a picture at its
@@ -109,9 +108,6 @@ static func jersey(snow: bool) -> ShaderMaterial:
 	m.set_shader_parameter("albedo", World.lin(Color("eef3fa" if snow else "dedad2"))); m.set_shader_parameter("tex", tex("concrete_color.webp"))
 	m.set_shader_parameter("bump", normal("concrete_bump.png", 0.04 * 512.0))
 	return m
-## the crates: 1.2 m a face, 256 texels (bump 0.04), snow on them in the snowy night
-static func crate(snow: bool) -> StandardMaterial3D:
-	return mat("crate_color.webp", Color("e6eef8") if snow else Color.WHITE, 0.86, 0.0, "crate_bump.png", 0.04 * 256.0 / 1.2)
 static func paint() -> StandardMaterial3D: return Gfx.std(World.lin("d4a02e"), 0.72, 0.05)
 ## the 07 on the ground: the file's stencil, worn. three.js lights the paint and mixes it over the ground as the screen
 ## shows both; Godot mixes light, and over snow lit past white that left the paint about half as strong (the 07 faded).
@@ -284,6 +280,143 @@ static func _face(kind: String, ci: int, steel: String, worn: String, size: Vect
 		m.set_shader_parameter("paint", Color(PAINT[ci])); m.set_shader_parameter("size", size)
 		if snow: m.set_shader_parameter("over", Color("e6effc"))
 	return _cont[k]
+
+# ---------------- the cranes and the crates, grown old beside them ----------------
+## ((다음 버전), C-ㅁ-13: the owner's "어", yes, to ageing the yellow cranes and the wooden crates in the same way, as they stood out
+## beside the worn containers more than before) The file has the cranes in one flat shining yellow (cfa72c, roughness 0.48, metalness
+## 0.42) and the crates in new orange boards. Where they stand, how big they are, what they stop and how a crate breaks are as they were.
+## Both shaders reckon with colours as they are written (their pictures and numbers come in so), and make light of them at the
+## end for the fine renderer, as the light one does of itself: so one and the same number does for both
+const OLD_GLSL := """
+shader_type spatial;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+render_mode diffuse_lambert, specular_disabled, fog_disabled;
+#define LIT(c) (c)
+#else
+render_mode diffuse_lambert, fog_disabled;
+#define LIT(c) ((c) * ((c) * ((c) * 0.305306011 + 0.682171111) + 0.012522878))
+#endif
+const vec3 MUD = vec3(0.220, 0.192, 0.161);
+"""
+## What the cranes' yellow has faded to. Their steel is a beam at a time (crane_mesh tells each face where its edges are): plates
+## bolted over the joints, rust from the edges, the plates, the bolts and the foot, and in patches where crane_worn.webp has it
+## (tools/stage1_ultra/worn_yard.py), what ran down from all of it, soot from under the top, mud on the foot
+const CRANE := "7a715d"
+const CRANE_SHADER := OLD_GLSL + """
+uniform sampler2D steel : filter_linear_mipmap_anisotropic, repeat_enable;   // (three measures, no colours: where rust begins first, its torn edge, what ran down)
+uniform sampler2D grain : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform vec3 paint = vec3(0.5, 0.45, 0.3);
+const vec3 DEEP = vec3(0.200, 0.157, 0.122); const vec3 RUST = vec3(0.290, 0.227, 0.180); const vec3 THIN = vec3(0.357, 0.290, 0.235);   // (the containers')
+const vec3 RUN = vec3(0.333, 0.255, 0.184); const vec3 SOOT = vec3(0.125, 0.122, 0.114);
+varying flat vec4 own;    // this beam's: where on the picture each of its faces lies (two), how rusty, how pale
+varying flat vec3 face;   // this face's: how far across and how far up, in metres, and 1 if it stands upright
+varying float high;       // over the ground, m
+void vertex() { own = COLOR; own.xy += vec2(dot(NORMAL, vec3(0.31, 0.17, 0.43)), dot(NORMAL, vec3(0.23, 0.57, 0.11))); face = vec3(UV2, abs(NORMAL.y) < 0.5 ? 1.0 : 0.0); high = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y; }
+void fragment() {
+	vec2 p = UV; float len = max(face.x, face.y); float wide = min(face.x, face.y); bool tall = face.y >= face.x; float off = length(VERTEX);
+	float q = tall ? p.y : p.x; float u = (tall ? p.x : p.y) - wide * 0.5; float px = fwidth(q) + fwidth(u);
+	vec2 rim = min(p, face.xy - p); float e = min(rim.x, rim.y);   // (to its nearest edge)
+	// the lengths it is made of, a plate over each joint between two of them, bolts through the plate in four rows
+	float n = max(1.0, round(len / 4.4)); float k = q / len * n; float j = (k - round(k)) * len / n;
+	float at = round(k) > 0.5 && round(k) < n - 0.5 ? 1.0 : 0.0;
+	float past = max(abs(j) - 0.26, abs(u) - (wide * 0.5 - 0.05));   // (over the plate's border, under 0 on it)
+	float plate = at * (1.0 - smoothstep(-0.5 * px - 0.002, 0.5 * px + 0.002, past)); float close = 1.0 - smoothstep(9.0, 24.0, off);
+	float m = max(1.0, floor((wide - 0.16) / 0.15)); float cw = (wide - 0.12) / m;
+	vec2 b = vec2((fract(u / cw + 0.5 * m) - 0.5) * cw, (fract(j / 0.13) - 0.5) * 0.13); float bd = length(b); float bolt = plate * close * (1.0 - smoothstep(0.018, 0.024, bd));
+	// how old it is here
+	vec2 t = p * 0.36 + own.xy; vec3 f = texture(steel, t).rgb; float slow = texture(steel, t * 0.23 + own.yx).r;
+	float foot = 1.0 - smoothstep(0.0, 1.9, high);
+	float rust = f.r + 0.24 * (f.g - 0.5) - 0.965 + 0.34 * exp(-e * 22.0) + 0.24 * at * close * exp(-abs(past) * 55.0) + 0.20 * plate * close * exp(-bd * bd * 900.0)
+		+ 0.27 * foot * foot + 0.22 * (slow - 0.5) + 0.12 * (own.z - 0.5);
+	vec3 g = vec3(0.5);
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+	g = mix(g, texture(grain, p * 2.4 + own.xy * 7.0).rgb, 1.0 - smoothstep(5.0, 13.0, off)); rust += 0.16 * (g.r - 0.5);
+#endif
+	// its paint: each length its own, paler where the sun had it longest
+	vec3 c = paint * (0.86 + 0.24 * slow + 0.08 * fract((floor(k) + own.w * 7.0) * 0.618)) * (0.92 + 0.16 * g.r);
+	c = mix(c, vec3(dot(c, vec3(0.30, 0.59, 0.11)) * 1.08), 0.34 * smoothstep(0.40, 0.95, slow) + 0.14 * own.w);
+	c *= 1.0 + 0.07 * plate - 0.34 * at * close * exp(-past * past * 9000.0) - 0.30 * plate * close * exp(-abs(bd - 0.027) * 260.0);
+	// what ran down it: soot from under its top, rust from there, from the plates and from the patches
+	if (face.z > 0.5) {
+		float col = texture(steel, vec2(p.x * 0.83 + own.x, own.y)).r; vec2 far = texture(steel, vec2(p.x * 0.37 + own.y, own.x)).rg;
+		c = mix(c, SOOT, 0.50 * smoothstep(0.35, 0.95, far.r) * exp(-p.y / (0.30 + 2.2 * col)) * (0.6 + 0.4 * f.g));
+		float below = tall && at > 0.5 && j > 0.26 ? exp(-(j - 0.26) / (0.08 + 1.5 * far.g * far.g)) : 0.0;
+		c = mix(c, RUN, 0.86 * max(max(below, exp(-p.y / (0.06 + 0.9 * far.g * far.g))) * smoothstep(0.42, 0.85, col), f.b) * (0.6 + 0.4 * f.g));
+	}
+	// the rust, thin and light at its rim, dark in the middle, its stain in the paint round it
+	float on = smoothstep(0.0, 0.045, rust); float deep = smoothstep(0.03, 0.26, rust + 0.10 * (f.g - 0.5));
+	c = mix(c, RUN, 0.40 * smoothstep(-0.13, 0.02, rust) * (0.55 + 0.45 * f.g));
+	c = mix(c, mix(mix(THIN, RUST, smoothstep(0.0, 0.35, deep)), DEEP, smoothstep(0.35, 1.0, deep)) * (0.74 + 0.52 * f.g), on * (0.80 + 0.16 * deep));
+	c = mix(c, MUD, 0.55 * (1.0 - smoothstep(0.05, 0.5 + 0.9 * f.g, high)));
+	// its edges and the plates' not quite sharp, the bolts round
+	vec2 w = vec2((1.0 - smoothstep(0.0, 0.03, face.x - p.x)) - (1.0 - smoothstep(0.0, 0.03, p.x)), (1.0 - smoothstep(0.0, 0.03, p.y)) - (1.0 - smoothstep(0.0, 0.03, face.y - p.y))) * 0.5;
+	vec2 out_ = plate * b / 0.024 * (1.0 - smoothstep(0.016, 0.025, bd)) * 0.75; float lip = at * exp(-past * past * 14000.0) * 0.5;
+	if (abs(j) - 0.26 > abs(u) - (wide * 0.5 - 0.05)) out_.y += sign(j) * lip; else out_.x += sign(u) * lip;
+	w += tall ? vec2(out_.x, -out_.y) : vec2(out_.y, -out_.x);
+	w = w * close + (g.gb - 0.5) * (0.12 + 0.14 * on);
+	ALBEDO = LIT(clamp(c, 0.0, 1.0)); NORMAL_MAP = vec3(clamp(w, -0.9, 0.9) * 0.5 + 0.5, 1.0); NORMAL_MAP_DEPTH = 1.0;
+	ROUGHNESS = 0.86 + 0.10 * on; METALLIC = 0.0; SPECULAR = 0.18;
+}
+"""
+## The crates' boards gone grey, cracked and shrunk: one of crate_worn.webp's four sides on each face, either way about, some
+## crates paler, some greyer, the foot of all of them damp; snow's tint on them in the snowy night (the file's e6eef8)
+const CRATE_SHADER := OLD_GLSL + """
+uniform sampler2D wood : filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D shape : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform vec3 over = vec3(1.0);
+varying flat vec4 own;   // this crate's: how light, how grey, how damp (0 to 1 each); and 1 on a face that stands upright
+varying flat vec3 lie;   // this face's: which of the four sides (its place in the picture), and which way about
+void vertex() {
+	ivec3 at = ivec3(round(MODEL_MATRIX[3].xyz * 10.0)) + 4096;
+	uint h = uint(at.x) * 73856093u ^ uint(at.y) * 19349663u ^ uint(at.z) * 83492791u;
+	h = (h ^ (h >> 13u)) * 1274126177u; h ^= h >> 16u;
+	own = vec4(float(h & 255u), float((h >> 8u) & 255u), float((h >> 16u) & 255u), 0.0) / 255.0; own.w = abs(NORMAL.y) < 0.5 ? 1.0 : 0.0;
+	uint f = (h ^ uint(int(dot(NORMAL, vec3(1.0, 2.0, 4.0)) + 8.5)) * 1540483477u) * 2654435761u; f ^= f >> 15u;
+	lie = vec3(float(f & 1u), float((f >> 1u) & 1u), float((f >> 2u) & 1u));
+}
+void fragment() {
+	bool turned = lie.z > 0.5; vec2 at = (clamp(vec2(turned ? 1.0 - UV.x : UV.x, UV.y), 0.0015, 0.9985) + lie.xy) * 0.5;
+	vec3 c = texture(wood, at).rgb; vec3 n = texture(shape, at).rgb; if (turned) n.x = 1.0 - n.x;
+	float l = dot(c, vec3(0.30, 0.59, 0.11)); c = mix(c, vec3(l), 0.45 * own.y) * (0.88 + 0.24 * own.x);
+	float damp = own.w * smoothstep(0.70, 1.02, UV.y + 0.34 * (0.42 - l) + 0.10 * own.z); c = mix(c, c * 0.42 + MUD * 0.16, 0.85 * damp);
+	ALBEDO = LIT(c * over); NORMAL_MAP = n; NORMAL_MAP_DEPTH = 1.0;
+	ROUGHNESS = 0.94; METALLIC = 0.0; SPECULAR = 0.15;
+}
+"""
+static var _old := {}
+## a colour as it is written (given to the fine renderer as a Color it would be made light of on the way)
+static func _written(c: String) -> Vector3: var q := Color(c); return Vector3(q.r, q.g, q.b)
+static func crane() -> ShaderMaterial:
+	if not _old.has("crane"):
+		var m := ShaderMaterial.new(); m.shader = Gfx.shader(CRANE_SHADER); _old["crane"] = m
+		m.set_shader_parameter("steel", tex("crane_worn.webp")); m.set_shader_parameter("paint", _written(CRANE))
+		if Gfx.fplus: m.set_shader_parameter("grain", tex("cont_grain.webp"))
+	return _old["crane"]
+static func crate(snow: bool) -> ShaderMaterial:
+	var k := "crate_snow" if snow else "crate"
+	if not _old.has(k):
+		var m := ShaderMaterial.new(); m.shader = Gfx.shader(CRATE_SHADER); _old[k] = m
+		m.set_shader_parameter("wood", tex("crate_worn.webp")); m.set_shader_parameter("shape", tex("crate_worn_n.webp"))
+		if snow: m.set_shader_parameter("over", _written("e6eef8"))
+	return _old[k]
+## a crane's boxes ([across, up, along, x, y, z] each, as Gfx.merge_boxes takes them) in one mesh, laid out for its shader: UV how
+## far a point is from its face's top left corner and UV2 how big the face is, in metres; the colour each beam's own four numbers,
+## drawn from where the crane stands (at), so always the same, and none of the game's own numbers used
+static func crane_mesh(parts: Array, at: Vector2) -> ArrayMesh:
+	var vs := PackedVector3Array(); var ns := PackedVector3Array(); var uv := PackedVector2Array(); var uv2 := PackedVector2Array(); var cs := PackedColorArray(); var idx := PackedInt32Array()
+	var r := RandomNumberGenerator.new(); r.seed = 7001 + int(at.x * 10.0) * 7919 + int(at.y * 10.0) * 104729
+	for p: Array in parts:
+		var a := Gfx.box(Vector3(p[0], p[1], p[2])).surface_get_arrays(0); var off := vs.size(); var c := Color(r.randf(), r.randf(), r.randf(), r.randf()); var mid := Vector3(p[3], p[4], p[5])
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var q: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+		for i in v.size():
+			var s := Vector2(v[i / 4 * 4].distance_to(v[i / 4 * 4 + 1]), v[i / 4 * 4].distance_to(v[i / 4 * 4 + 2]))   # (Gfx.box: a face's four corners, the first its top left, then along it and down it)
+			vs.push_back(v[i] + mid); uv.push_back(q[i] * s); uv2.push_back(s); cs.push_back(c)
+		ns.append_array(a[Mesh.ARRAY_NORMAL])
+		for i: int in a[Mesh.ARRAY_INDEX]: idx.push_back(i + off)
+	var arr := []; arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = vs; arr[Mesh.ARRAY_NORMAL] = ns; arr[Mesh.ARRAY_TEX_UV] = uv; arr[Mesh.ARRAY_TEX_UV2] = uv2; arr[Mesh.ARRAY_COLOR] = cs; arr[Mesh.ARRAY_INDEX] = idx
+	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return tangents(m)
 
 ## the jersey barrier as three.js's ExtrudeGeometry makes it from the browser game's profile: 3 m long with a bevel 0.02 m
 ## deep and 0.015 m out in two steps at each end, flat-shaded, textured in metres (its WorldUVGenerator), centred

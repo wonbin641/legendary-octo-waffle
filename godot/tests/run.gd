@@ -12511,7 +12511,7 @@ func _ultra() -> void:
 			"ground": gm is StandardMaterial3D and gm.albedo_texture == YardUltra.tex("asphalt_color.webp") and gm.normal_enabled and gm.roughness_texture == YardUltra.tex("asphalt_rough.png") and gm.uv1_scale == Vector3(22, 22, 1)
 				and is_equal_approx(gm.roughness, SS.rough) and is_equal_approx(gm.metallic, 0.08),
 			"bare": [walls.size() == 3 and walls.all(func(n: Node): return (n.material_override as StandardMaterial3D).albedo_color == Color.WHITE),
-				bars.size() == 1 and (bars[0].material_override as ShaderMaterial).get_shader_parameter("albedo") == World.lin(Color("dedad2")), (w.crate_mmi.material_override as StandardMaterial3D).albedo_color == Color.WHITE, roofs_bare],
+				bars.size() == 1 and (bars[0].material_override as ShaderMaterial).get_shader_parameter("albedo") == World.lin(Color("dedad2")), w.crate_mmi.material_override == YardUltra.crate(false) and YardUltra.crate(false).get_shader_parameter("over") == null, roofs_bare],
 			"light": [is_equal_approx(float(cone_m.get_shader_parameter("op")), SS.cone * 1.45), (cone_m.get_shader_parameter("col") as Vector3).is_equal_approx(Vector3(lc.r, lc.g, lc.b)),
 				is_equal_approx(pool_c.a, SS.pool), Color(pool_c.r, pool_c.g, pool_c.b).is_equal_approx(World.lin(lc))],
 			"drift": [w._air.size(), w._air.map(func(n: MeshInstance3D): return str(n.name)), w._air.map(func(n: MeshInstance3D): return (n.mesh as ArrayMesh).surface_get_array_len(0))]}
@@ -12524,7 +12524,7 @@ func _ultra() -> void:
 	final_check("1-1 and 1-2 (the owner's file's plain night, 1.85.0) draw as stage 1 does (1.83.0): its night round the yard, sky and ten lamp lights, the occlusion multiplied into what shows, each in its mood's light and air (the lamps' colour, the exposure, the fog, the sky's horizon and clouds, the sea, the stars at 0.82; stage 1's 0.42 again after them)",
 		look[6].night == [true, true, false, true, 1.0, true] and look[5].night == look[6].night and look[6].lamps == [YardUltra.LIGHTS, true] and look[5].lamps == look[6].lamps
 		and look[6].air == [true, true] and look[5].air == [true, true] and look[6].sky == [true, true, true, true] and look[5].sky == [true, true, true, true] and back1[1], [look, back1])
-	final_check("1-1 and 1-2 are made of the owner's file's things in its moods without snow (1.83.0): the wet asphalt (its picture 22 times across with its bump and roughness maps, rough 0.93 on the plain night (1.85.0), metalness 0.08), the walls and crates white, the barriers dedad2, bare roofs (no snow's tint on the worn paint, (다음 버전)), the cones and pools of lamplight in their moods' strength and colour, the mist's 340 motes and no snow; stage 1 its snow and its snowy roofs again after them",
+	final_check("1-1 and 1-2 are made of the owner's file's things in its moods without snow (1.83.0): the wet asphalt (its picture 22 times across with its bump and roughness maps, rough 0.93 on the plain night (1.85.0), metalness 0.08), the walls white, the barriers dedad2, bare crates and roofs (no snow's tint on the old wood nor on the worn paint, (다음 버전)), the cones and pools of lamplight in their moods' strength and colour, the mist's 340 motes and no snow; stage 1 its snow and its snowy roofs again after them",
 		look[6].ground and look[5].ground and look[6].bare == [true, true, true, true] and look[5].bare == [true, true, true, true] and look[6].light == [true, true, true, true] and look[5].light == [true, true, true, true]
 		and look[6].drift == [1, ["Motes"], [340]] and look[5].drift == [1, ["Motes"], [340]] and back1[0] and back1[2] == [1100, 1500] and back1[3], [look, back1])
 	# the mist's motes: the file's own, from its generator
@@ -23596,6 +23596,7 @@ func _duel_warm(S: Dictionary) -> void:
 # "스테이지 1,1-1,1-2 모두 컨테이너 박스가 너무 새것같고 반짝거리고 채도가 너무 높아. 고쳐". How they look in the finished picture is
 # measured in tests/aim.gd (--only=worn) ----------------
 const WORN := "(다음 버전), the docks' containers (the owner's: \"너무 새것같고 반짝거리고 채도가 너무 높아. 고쳐\"): "
+const WORN_YARD := "(다음 버전), the docks' yellow cranes and wooden crates (the owner's \"어\" to \"이것도 같은 느낌으로 낡게 만들까요?\"): "
 func _worn() -> void:
 	# ---- the paint: each colour the file's own still, faded
 	var paints := []; var faded := YardUltra.PAINT.size() == YardUltra.COLORS.size()
@@ -23622,7 +23623,7 @@ func _worn() -> void:
 		for i in 3: worst = maxf(worst, absf(lin.call(mud[0][i]) / mud[1][i] - 1.0))
 	check(WORN + "both renderers come to the same paint: every number that is another one in each is the same step of light", worst < 0.02, [snappedf(worst, 0.001), plain, pale, mud])
 	# ---- every container of the four stages at the docks, drawn a batch at a time as ever
-	var w := World.new(); add_child(w); var seen := {}; var ok := true; var marks := {}; var tints := {}
+	var w := World.new(); add_child(w); var seen := {}; var ok := true; var marks := {}; var tints := {}; var yard := {}; var yard_ok := true
 	for st: int in [1, 6, 5, 24]:
 		w.build_stage(st); var n := 0; var kinds := {}; var b := 0; var all_ok := true
 		for c: Node in w.group.get_children():
@@ -23635,7 +23636,13 @@ func _worn() -> void:
 				var p: Color = m.get_shader_parameter("paint"); all_ok = all_ok and YardUltra.PAINT.has(p.to_html(false)) and (si == 1 and st == 1) == (m.get_shader_parameter("over") != null)
 				if si == 2: var mark: String = (m.get_shader_parameter("names") as Texture2D).resource_path.get_file(); kinds[mark] = true; marks[mark] = true; tints[mark] = tints.get(mark, p); all_ok = all_ok and tints[mark] == p
 		seen[st] = [n, b, kinds.size()]; ok = ok and all_ok and b == kinds.size()
-	w.queue_free()
+		var cr := w.group.get_children().filter(func(q: Node) -> bool: return q is MeshInstance3D and (q as MeshInstance3D).material_override == YardUltra.crane())
+		var wood := w.crate_mmi.material_override as ShaderMaterial; yard[st] = [cr.size(), w.crate_mm.instance_count, wood != null and wood.get_shader_parameter("over") != null]
+		yard_ok = yard_ok and wood == YardUltra.crate(st == 1) and w.crate_mm.mesh.get_aabb().size.is_equal_approx(Vector3.ONE * 1.2) and cr.all(func(q: MeshInstance3D) -> bool: var bb := q.mesh.get_aabb(); return (q.mesh as ArrayMesh).surface_get_array_len(0) == 14 * 24 and (q.mesh as ArrayMesh).surface_get_array_index_len(0) == 14 * 36 and bb.position.is_equal_approx(Vector3(-9.4, 0.0, -7.25)) and bb.size.is_equal_approx(Vector3(19.0, 23.6, 14.5)))
+	# (a crate of these breaks into its own old wood, another stage's into what it did)
+	var bits := []; var fx1 := Fx.new(); add_child(fx1); w.fx = fx1
+	for on: bool in [true, false]: w._ultra_on = on; w.damage_crate(w.crates[0 if on else 1], 1e6, Vector3.ZERO); bits.push_back([fx1._debris.size(), ((fx1._debris.back()[0] as MeshInstance3D).material_override as StandardMaterial3D).albedo_color])
+	w.fx = null; fx1.queue_free(); w.queue_free()
 	check(WORN + "every one in 1, 1-1, 1-2 and 1-3 is painted so (196, 159, 150 and 201 of them), a batch of a colour and a length drawn at once as before with its own of the sixteen marks; snow's tint on the roofs in stage 1 alone",
 		ok and marks.size() == 16 and [seen[1][0], seen[6][0], seen[5][0], seen[24][0]] == [196, 159, 150, 201], [seen, marks.size()])
 	# ---- the pictures: the steel has no colour of its own (the paint gives it), what lies on it no strong one, and there is plenty of it
@@ -23662,3 +23669,47 @@ func _worn() -> void:
 		steel.all(func(x: float) -> bool: return x < 0.06) and on.all(func(a: Array) -> bool: return a[0] < 0.40 and a[1] < 0.52) and ink.all(func(x: float) -> bool: return x < 0.30)
 		and cover.all(func(x: float) -> bool: return x > 0.08 and x < 0.55) and cover[1] > cover[0] and cover[3] > cover[2] and cover[5] > cover[4], [steel, on, ink, cover])
 	check(WORN + "the new ones' pictures are gone (each colour painted whole, with its stripe and its sheen)", ["side_0_1.webp", "side_7_0.webp", "door_0.webp", "roof_0.webp", "side_rough_long.png", "door_rough.png", "side_bump_long.png"].all(func(n: String) -> bool: return not FileAccess.file_exists("res://art/stage1/" + n) and not ResourceLoader.exists("res://art/stage1/" + n)))
+
+	# ---------------- the cranes and the crates beside them (C-ㅁ-13)
+	var gold := Color("cfa72c"); var ochre := Color(YardUltra.CRANE); var turned := absf(gold.h - ochre.h) * 360.0; var given: Vector3 = YardUltra.crane().get_shader_parameter("paint")
+	check(WORN_YARD + "the cranes' yellow is faded as the containers' colours are: the same hue, less than half as strong and never strong, not bright (the file's cfa72c)", ochre.s <= 0.31 and ochre.s <= gold.s * 0.46 and turned < 12.0 and ochre.v < 0.56 and given.is_equal_approx(Vector3(ochre.r, ochre.g, ochre.b)), [YardUltra.CRANE, snappedf(gold.s, 0.01), snappedf(ochre.s, 0.01), snappedf(turned, 0.1), snappedf(ochre.v, 0.01)])
+	var flat := []
+	for code: String in [YardUltra.CRANE_SHADER, YardUltra.CRATE_SHADER]:
+		var of := func(pat: String) -> float: var hits := RegEx.create_from_string(pat).search_all(code); return hits[0].get_string(1).to_float() if hits.size() == 1 else -1.0
+		flat.push_back([of.call("ROUGHNESS = ([0-9.]+)"), of.call("METALLIC = ([0-9.]+);"), of.call("SPECULAR = ([0-9.]+);"), code.contains("#if CURRENT_RENDERER == RENDERER_COMPATIBILITY\nrender_mode diffuse_lambert, specular_disabled, fog_disabled;\n#define LIT(c) (c)\n#else\nrender_mode diffuse_lambert, fog_disabled;\n#define LIT(c)") and code.count("render_mode ") == 2 and code.count("ALBEDO = LIT(") == 1 and code.count("ALBEDO") == 1 and not code.contains("source_color")])
+	check(WORN_YARD + "nothing on them shines (no metal, rough all over, next to no highlight, none at all on the light renderer), and both renderers reckon with the same numbers and make light of them once, at the end", flat.all(func(q: Array) -> bool: return q[0] >= 0.85 and q[1] == 0.0 and q[2] >= 0.0 and q[2] <= 0.2 and q[3]), flat)
+	# a crane's boxes: where they were, turned out as they were, and measured in metres for its rust
+	var parts := [[0.9, 21, 0.9, -8.5, 10.5, -6.6], [18.8, 1.3, 1.3, 0, 21, 6.6], [1.3, 1.3, 14.5, 8.5, 21, 0], [4, 2, 4, 1.7, 22.6, 0]]
+	seed(4711); var n0 := randi(); seed(4711); var ours := YardUltra.crane_mesh(parts, Vector2(24, 22)); var n1 := randi()
+	var corners := func(m: ArrayMesh) -> Array:
+		var q := m.surface_get_arrays(0); var s := []; var out := 0
+		for i in (q[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(): s.push_back("%s %s" % [(q[Mesh.ARRAY_VERTEX][i] as Vector3).snappedf(0.001) + Vector3.ZERO, (q[Mesh.ARRAY_NORMAL][i] as Vector3).round() + Vector3.ZERO])
+		for i in range(0, (q[Mesh.ARRAY_INDEX] as PackedInt32Array).size(), 3):
+			var o: Vector3 = q[Mesh.ARRAY_VERTEX][q[Mesh.ARRAY_INDEX][i]]; out += int(((q[Mesh.ARRAY_VERTEX][q[Mesh.ARRAY_INDEX][i + 1]] as Vector3) - o).cross((q[Mesh.ARRAY_VERTEX][q[Mesh.ARRAY_INDEX][i + 2]] as Vector3) - o).dot(q[Mesh.ARRAY_NORMAL][q[Mesh.ARRAY_INDEX][i]]) < 0.0)
+		s.sort(); return [s, (q[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3, out]
+	var is_now: Array = corners.call(ours); var was_then: Array = corners.call(Gfx.merge_boxes(parts)); var A := ours.surface_get_arrays(0); var off := 0.0
+	for i in range(0, is_now[0].size(), 4):   # (a face's four corners: as far from one another in its measure as in the yard, the measure down from its top, its size told with it)
+		var top := -1e9
+		for j in 4: top = maxf(top, (A[Mesh.ARRAY_VERTEX][i + j] as Vector3).y)
+		for j in 4:
+			off = maxf(off, absf((A[Mesh.ARRAY_TEX_UV][i + j] as Vector2).distance_to(A[Mesh.ARRAY_TEX_UV][i]) - (A[Mesh.ARRAY_VERTEX][i + j] as Vector3).distance_to(A[Mesh.ARRAY_VERTEX][i])))
+			if absf((A[Mesh.ARRAY_NORMAL][i] as Vector3).y) < 0.5: off = maxf(off, absf((A[Mesh.ARRAY_TEX_UV][i + j] as Vector2).y - (top - (A[Mesh.ARRAY_VERTEX][i + j] as Vector3).y)))
+		off = maxf(off, (A[Mesh.ARRAY_TEX_UV][i + 3] as Vector2).distance_to(A[Mesh.ARRAY_TEX_UV2][i]))
+	var again: PackedColorArray = YardUltra.crane_mesh(parts, Vector2(24, 22)).surface_get_arrays(0)[Mesh.ARRAY_COLOR]; var other: PackedColorArray = YardUltra.crane_mesh(parts, Vector2(-24, -22)).surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+	check(WORN_YARD + "a crane is the same boxes as ever (each corner, each side, twelve triangles a box, all facing out), measured in metres from each side's top left corner; always as old in the same place and another age in another; none of the game's own chances used up", is_now == was_then and is_now[1] == 48 and is_now[2] == 48 and off < 0.001 and again == A[Mesh.ARRAY_COLOR] and other != A[Mesh.ARRAY_COLOR] and n0 == n1, [is_now == was_then, is_now[1], is_now[2], snappedf(off, 0.0001)])
+	check(WORN_YARD + "all of them are old in 1, 1-1, 1-2 and 1-3 (4, 3, 3 and 3 cranes, 40, 40, 40 and 24 crates 1.2 m wide), snow's tint on the crates in stage 1 alone; one that breaks flies apart in its own grey wood, another stage's in 8a6238 as before",
+		yard_ok and yard == {1: [4, 40, true], 6: [3, 40, false], 5: [3, 40, false], 24: [3, 24, false]} and bits[0][0] == 9 and bits[1][0] == 18 and bits[0][1] == Color("6f624d") and bits[1][1] == World.lin("8a6238"), [yard, bits])
+	# the wood: grey-brown, four sides no two alike; the steel's rust: a threshold on the picture is that share of the steel
+	var wood: Image = pic.call("crate_worn.webp"); var tone: Array = strong.call(wood, 0.9); var apart := []; var h2 := wood.get_width() / 2
+	for q: Array in [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]]:
+		var d := 0.0; var k := 0
+		for y in range(5, h2, 37):
+			for x in range(3, h2, 37): d += absf(wood.get_pixel(x + h2 * (q[0] % 2), y + h2 * (q[0] / 2)).v - wood.get_pixel(x + h2 * (q[1] % 2), y + h2 * (q[1] / 2)).v); k += 1
+		apart.push_back(snappedf(d / k, 0.001))
+	var rusty: Image = pic.call("crane_worn.webp"); var over := [0, 0, 0]; var of_all := 0
+	for y in range(0, rusty.get_height(), 3):
+		for x in range(0, rusty.get_width(), 3): var v := rusty.get_pixel(x, y).r; of_all += 1; over[0] += int(v > 0.5); over[1] += int(v > 0.8); over[2] += int(v > 0.95)
+	var share := over.map(func(x: int) -> float: return snappedf(float(x) / of_all, 0.01))
+	check(WORN_YARD + "in the pictures the wood has gone grey-brown (the file's was 0.59 strong), its four sides are no two alike, and the steel's rust begins on as much of it as the shader asks (half over 0.5, a fifth over 0.8, a twentieth over 0.95)",
+		tone[0] < 0.38 and tone[1] < 0.55 and apart.all(func(x: float) -> bool: return x > 0.05) and absf(share[0] - 0.5) < 0.04 and absf(share[1] - 0.2) < 0.03 and absf(share[2] - 0.05) < 0.02, [tone, apart, share])
+	check(WORN_YARD + "the new wood's pictures are gone", ["crate_color.webp", "crate_bump.png"].all(func(n: String) -> bool: return not FileAccess.file_exists("res://art/stage1/" + n) and not ResourceLoader.exists("res://art/stage1/" + n)))

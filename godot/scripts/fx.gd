@@ -752,10 +752,15 @@ func chunks(p: Vector3, n: int, size: float, kind: String) -> void:
 		_metal_mat = StandardMaterial3D.new(); _metal_mat.albedo_color = World.lin("6a7280"); _metal_mat.roughness = 0.5; _metal_mat.metallic = 0.6
 	for i in n:
 		if _debris.size() >= 48: var old: Array = _debris.pop_front(); (old[0] as Node3D).queue_free()
-		var m := MeshInstance3D.new(); var b := BoxMesh.new(); m.mesh = b; m.material_override = _wood_mat if kind == "wood" else (_stone() if kind == "stone" else _metal_mat)
+		var m := MeshInstance3D.new(); var b := BoxMesh.new(); m.mesh = b; m.material_override = _wood_mat if kind == "wood" else (_stone() if kind == "stone" else (_old_wood() if kind == "oldwood" else _metal_mat))
 		var s := size * randf_range(0.5, 1.2); m.scale = Vector3(s, s * randf_range(0.4, 1.0), s * randf_range(0.6, 1.4)); m.position = p + Vector3(randf_range(-0.3, 0.3), randf_range(-0.2, 0.3), randf_range(-0.3, 0.3)); add_child(m)
 		_debris.push_back([m, Vector3(randf_range(-4, 4), randf_range(3, 8), randf_range(-4, 4)), Vector3(randf_range(-10, 10), randf_range(-10, 10), randf_range(-10, 10)), randf_range(2.5, 4.0)])
 
+## (the docks' crates gone grey: what flies off them is, too, (다음 버전), C-ㅁ-13)
+var _old_mat: StandardMaterial3D = null
+func _old_wood() -> StandardMaterial3D:
+	if _old_mat == null: _old_mat = StandardMaterial3D.new(); _old_mat.albedo_color = Color("6f624d"); _old_mat.roughness = 0.95   # (crate_worn.webp's middle colour, as it is written: as light as the crate it flew off)
+	return _old_mat
 ## (stage 2-2: broken concrete, 1.102.0)
 var _stone_mat: StandardMaterial3D = null
 func _stone() -> StandardMaterial3D:

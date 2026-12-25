@@ -818,7 +818,7 @@ func build_stage(stage: int) -> void:
 		for f: Array in DuelRing.FENCE: stack.call(f[0], f[1], true, f[2], f[3])
 
 	# rubber-tyred gantry cranes straddling some blocks
-	var crane_mat := YardUltra.crane() if U else Gfx.std(lin("c9a227"), 0.6, 0.3); var blink_mat := Gfx.backdrop(Gfx.unlit(lin("ff3b3b" if U else "ff3a3a"), false))
+	var crane_mat: Material = YardUltra.crane() if U else Gfx.std(lin("c9a227"), 0.6, 0.3); var blink_mat := Gfx.backdrop(Gfx.unlit(lin("ff3b3b" if U else "ff3a3a"), false))
 	for c: Array in ([[-24.0, -22.0], [24.0, 22.0], [-48.0, 22.0], [48.0, -22.0]] if stage == 1 else [[24.0, 22.0], [-24.0, -22.0], [48.0, 22.0]]):
 		var cx: float = c[0]; var cz: float = c[1]; var parts := []
 		for sx: int in [-1, 1]:
@@ -830,7 +830,7 @@ func build_stage(stage: int) -> void:
 		var tx := R.rng(-5, 5)   # (where the trolley is along the beam: drawn from the stage's numbers as it always was)
 		parts.append_array([[4, 2, 4, tx, 22.6, 0], [2.2, 2.2, 2.2, 8.5, 17.5, -4.8], [1.6, 0.6, 3.6, -8.5, 0.6, 0], [1.6, 0.6, 3.6, 8.5, 0.6, 0]])
 		hooks.push_back(Vector3(cx + tx, 21.6, cz - 2.0))   # (its underside's near edge: what a camera before it and below sees)
-		var m := MeshInstance3D.new(); m.mesh = Gfx.merge_boxes(parts); m.material_override = crane_mat; m.position = Vector3(cx, 0, cz); G.add_child(m); MoonShadow.caster(m)
+		var m := MeshInstance3D.new(); m.mesh = YardUltra.crane_mesh(parts, Vector2(cx, cz)) if U else Gfx.merge_boxes(parts); m.material_override = crane_mat; m.position = Vector3(cx, 0, cz); G.add_child(m); MoonShadow.caster(m)
 		var bl := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 0.42 if U else 0.4; sm.height = sm.radius * 2.0; sm.radial_segments = 12 if U else 8; sm.rings = 8 if U else 6
 		bl.mesh = sm; bl.material_override = blink_mat; bl.position = Vector3(cx, 22.3, cz - 6.6); G.add_child(bl); blink.push_back(bl)
 		if U: YardUltra.halo(bl, 5.5)   # (a red glow round it, on and off with it)
@@ -1020,7 +1020,7 @@ func damage_crate(c: Dictionary, dmg: float, _at: Vector3) -> void:
 	Phys.remove_collider(c.b); Phys.nav_patch(c.b.minx, c.b.minz, c.b.maxx, c.b.maxz)  # just round it, not the whole grid
 	var at := Vector3(c.x, c.y + 0.6, c.z)
 	if not c.get("puff", false):   # (a puffball is no crate: it bursts its own way, see ElfWood.puffed)
-		if fx: fx.chunks(at, 9, 0.28, "wood"); fx.puff(at, 4, 0.35, 0.6)
+		if fx: fx.chunks(at, 9, 0.28, "oldwood" if _ultra_on else "wood"); fx.puff(at, 4, 0.35, 0.6)
 		Snd.play("crack", 1.0, at)
 	if on_crate.is_valid(): on_crate.call(c)
 
