@@ -115,7 +115,7 @@ func asked(what: String) -> bool: return _ask == what and _ask_t > 0.0
 func want_reload() -> void:
 	if not on or gun.reload_t > 0.0 or gun.belt >= BELT: return
 	if gun.belt > 0 and not sure("belt"): game.say_hint("탄띠를 갈면 1분 동안 못 쏩니다 · 한 번 더 누르면 갑니다", SURE); Snd.play("empty"); return
-	gun.load_up()
+	gun.load_up(); if raid.lull() > 0.0: raid.early = true
 func _told(m: Mount, what: String) -> void: if raid != null: raid.heard(what, m)
 
 # ---------------- into the seat and out of it ----------------

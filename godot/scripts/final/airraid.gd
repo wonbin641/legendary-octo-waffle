@@ -31,7 +31,8 @@ const RICH := 0.6        # how full the explosions of what gets through are (Air
 const HELP := 0.034      # how near its mark (radians) the gun finds the rest of the way itself, where it helps
 const HAND := 1.0 / 48.0      # what a hand gun's harm comes to here, next to a round of the Vulcan's (1): a rifle's bullet about seven tenths
 const CHASE := 2.2        # m/s: what dives at you follows you, more slowly than you get along the ridge at a run (some 4.3, round the guns and through the bags' gaps): on your feet you can get out of its way
-const SLACK := [0.40, 0.50]      # how fast the waves' clock runs while no gun of yours is loaded, and while only hired men's are: a belt takes a minute, and with nothing to shoot with for all of it at the full pace the base was gone
+const SLACK := [0.40, 0.50, 0.80]      # how fast the waves' clock runs while no gun of yours is loaded, while only hired men's are, and while you have a loaded one and another's belt is being changed: a belt takes a minute, and with nothing to shoot with for all of it at the full pace the base was gone
+const SPARE := 0.6        # a belt with less than this of it left is changed between two waves, not in the middle of the next
 const REST := 14.0; const CREW_T := 15.0; const CREW_DMG := 45.0; const GUARD := 100.0
 const WIND := Vector3(1.6, 0.0, 1.1)
 const ROUND_S9 := 1400.0      # how far out the 샛별-9 goes to turn for its next run (out of the gun's reach for seven seconds or so)
@@ -101,7 +102,7 @@ func _put_back(f: Flyer) -> void:
 ## the raid as it begins (with the stage, and each time it is begun again)
 func begin(g) -> void:
 	game = g; player = g.player; guns = g.guns; seat.player = player; seat.guns = guns; seat.game = g; clear(); R.seed = 2307; on = true; over = false; t = 0.0; wave = 0; wt = -3.0; rest = 0.0; _next = 0; _planes = 0; _queue.clear(); guard = GUARD; passed = 0; sent = 0; downed = {}; by_men = 0; crew_t = 4.0; said = {}
-	hard = Store.mode() == "hard"; mode_now(); guns.sky = self; seat.reset(); voice.begin(); ab.crew.aiming = true; ab.crew.load_up(true)
+	hard = Store.mode() == "hard"; early = false; mode_now(); guns.sky = self; seat.reset(); voice.begin(); ab.crew.aiming = true; ab.crew.load_up(true)
 func mode_now() -> void: wide = 1.15 if hard else 1.4; pace = 0.8 if hard else 0.95; blow = 1.0 if hard else 0.85; help = 0.0 if hard else HELP
 func clear() -> void:
 	for f in list: _put_back(f)
@@ -159,21 +160,32 @@ func _waves(dt: float) -> void:
 		for i in int(e[2]): _queue.push_back([wt + float(e[3]) * i, e[1], float(e[4]) + R.randf_range(-0.5, 0.5) * float(e[5])])
 	for q: Array in _queue.duplicate(): if wt >= float(q[0]): _queue.erase(q); send(q[1], q[2])
 	if _next >= W.list.size() and _queue.is_empty() and not list.any(func(f: Flyer) -> bool: return f.live and (f.counts or f.kind == "man" or f.kind == "msl")):
-		rest += dt * eager()
+		rest += dt * eager(); if rest > 1.0: _breather()
 		if wave == WAVES.size() - 1:
 			if rest > 2.6 and not list.any(func(f: Flyer) -> bool: return f.state == "fall"): over = true; game.finish("기지를 지켜 냈습니다 · ")
 		elif rest >= REST: rest = 0.0; wave += 1; wt = 0.0; _next = 0; _between()
 	else: rest = 0.0
 ## between two waves: a medic, and what can be mended mended. (No belt out of nowhere, (다음 버전), the owner's: a fresh one takes its minute)
 func _between() -> void: player.hp = minf(player.max_hp, player.hp + 300.0); guard = minf(GUARD, guard + 6.0); game.say_feed("응급 처치를 받았습니다 · 체력 +300 · 기지 방어도 +6")
-## how fast the waves come on: at their own pace as long as there is a loaded gun you could sit at
+## the quiet begun: the time to change a belt that will not last through the next wave. The hired men do it by themselves; you are told, till you have done it once
+func _breather() -> void:
+	if wave >= WAVES.size() - 1: return
+	for m: Mount in ab.posts: if m.owned and m.man != null and m.belt < Flak.BELT * SPARE: m.load_up()
+	if early or said.has("lull%d" % wave) or not worn(): return
+	said["lull%d" % wave] = true; game.say_hint("다음 파가 오기 전에 탄띠를 갈아 두면 안전합니다", 4.0)
+## whether the gun you sit at has a belt that will not last through another wave (its button is lit then, in the quiet)
+func worn() -> bool: return seat.on and seat.gun.reload_t <= 0.0 and seat.gun.belt < Flak.BELT * SPARE
+var early := false        # (a belt changed in the quiet by yourself: you know)
+## how fast the waves come on: at their own pace with every gun you could sit at loaded; a little more slowly while you shoot from one and another
+## has its belt changed (so that a second gun is worth its price: with it and no slack at all a middling hand did no better than without)
 func tempo() -> float:
-	var k: float = SLACK[0]
+	var k: float = SLACK[0]; var mine := false; var busy := false
 	for m: Mount in ab.posts:
-		if not m.owned or m.reload_t > 0.0 or m.belt <= 0: continue
-		if m.man == null: return 1.0
-		k = SLACK[1]
-	return k
+		if not m.owned: continue
+		if m.reload_t > 0.0 or m.belt <= 0: busy = busy or m.man == null
+		elif m.man == null: mine = true
+		else: k = SLACK[1]
+	return (SLACK[2] if busy else 1.0) if mine else k
 ## how fast the pause between two waves goes by: twice as fast when there is nothing to do in it, every gun of yours loaded and its belt as good as whole
 func eager() -> float: return 2.0 if ab.posts.all(func(m: Mount) -> bool: return not m.owned or (m.reload_t <= 0.0 and m.belt > Flak.BELT * 0.85)) else 1.0
 ## s till the next wave comes, while there is nothing in the air (0: there is, or it is the last)
