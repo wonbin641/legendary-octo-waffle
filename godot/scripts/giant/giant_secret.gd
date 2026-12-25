@@ -62,6 +62,7 @@ const SHUT_ := {"at": Vector3(11.4, -11.2, 2.6), "pole": Vector3(0.85, 0.0, -0.6
 
 ## out of the cottage as 커지는 약 has its way with him: bowed over it, then up, his fists to the storm; and he looks at what he has become
 const T_RISE := 0.55; const D_RISE := 2.35
+const T_SIP := 2.62; const D_SIP := 1.35     # (his wife, of what she has boiled down stronger for herself: to a hundredth)
 const RISE := {
 	"stand": [[Vector3(6.6, 0, 1.2), 0.26], [Vector3(-6.6, 0, -1.6), -0.24]],
 	"hips": [[0.0, Vector3(0, -11.0, -3.0)], [0.9, Vector3(0, -11.5, -3.0)], [2.1, Vector3(0, -3.0, -0.6)], [2.75, Vector3(0, -0.6, 0.6)], [4.6, Vector3(0.6, -0.8, 0.4)]],
@@ -80,6 +81,7 @@ const SHUTS := {
 	"look": [[0, Vector3(-1.4, 3.0, 19.0)], [1.9, Vector3(-1.4, 3.0, 19.0)], [2.5, Vector3(0.6, 1.6, 20.6)], [4.2, Vector3(0.6, 1.6, 20.8)]], "eyes": [[0, 0.35]], "smile": [[0, 0.20], [2.3, 0.30], [3.1, 0.95]], "wide": [[2.2, 0.0], [3.0, 0.45]], "rage": [[0, 0.55], [2.4, 0.35], [3.2, 0.30]], "open": [[2.6, 0.0], [3.3, 0.16]], "glow": [[0, 0.15], [3.2, 0.45]], "breath": [[0, 1.4]]}
 
 # ---------------- the shots ----------------
+const UNDER_ := Vector3(0, -1500, 0)   # (where what is seen a hundred times as big is set up: out of sight of all the rest)
 const LATCH := 0.95; const CREAK := 1.25; const AJAR := 4.6; const WIDE := 1.74   # the door: when its lever goes down and its leaf moves, how long that takes, how far it goes (radians)
 ## as GiantFilm's: a stretch of a clip (its own seconds a to b) seen by a camera (eye, to, fov in the clip's seconds as well); set: where;
 ## line: what is said under it, kept until the next that says something; dip: black at its two ends
@@ -104,7 +106,12 @@ const SHOTS := [
 	{"name": "bricks", "clip": "bricks", "a": 2.0, "b": 3.6, "set": "den", "light": "home", "near": [[1.9, Vector3(-4.3, 1.55, 9.7)], [3.7, Vector3(-4.0, 1.5, 9.2)]], "at": [[1.9, Vector3(-0.85, 1.32, 4.6)]], "fov": [[1.9, 30.0]]},
 	{"name": "grow", "clip": "grow", "a": 2.62, "b": 6.6, "set": "den", "dip": [0.0, 0.5], "line": "돌아오는 약으로 다시 거인이 되곤 했지요", "eye": [[2.6, Vector3(-5.0, 3.2, 14.0)], [3.1, Vector3(-5.4, 3.2, 14.6)], [4.0, Vector3(-9.0, 7.0, 38.0)], [5.3, Vector3(-4.0, 17.0, 88.0)], [6.6, Vector3(-4.8, 22.5, 80.0), 1]], "to": [[2.6, Vector3(-13.8, 2.7, 2)], [3.1, Vector3(-13.8, 2.9, 2)], [4.0, Vector3(-13.0, 8.0, 2)], [5.3, Vector3(-9.0, 21.0, 2)], [6.6, Vector3(-11.6, 27.0, 2), 1]], "fov": [[2.6, 26.0], [3.1, 27.0], [4.2, 34.0]]},
 	{"name": "find", "clip": "", "a": 1.2, "b": 4.2, "set": "hall", "dip": [0.4, 0.0], "line": "사람 크기의 두 약은 이제 당신의 것이에요", "eye": [[1.2, Vector3(11.2, 2.15, 82.2)], [1.9, Vector3(11.55, 2.05, 81.4)], [4.2, Vector3(12.1, 1.95, 80.9)]], "to": [[1.2, Vector3(13.75, 1.58, 79.2)], [1.9, Vector3(13.9, 1.62, 79.6)], [4.2, Vector3(13.75, 1.55, 79.8)]], "fov": [[1.2, 42.0], [4.2, 34.0]]},
-	{"name": "yours", "clip": "", "a": 4.2, "b": 8.7, "set": "hall", "light": "yours", "line": "", "eye": [[4.2, Vector3(12.02, 1.44, 79.76)], [5.2, Vector3(12.00, 1.46, 79.78)], [6.4, Vector3(11.52, 1.52, 79.80)], [8.6, Vector3(11.42, 1.52, 79.80), 1]], "to": [[4.2, Vector3(12.66, 1.27, 79.82)], [5.2, Vector3(12.66, 1.35, 79.82)], [6.4, Vector3(13.05, 1.37, 79.82)], [8.6, Vector3(13.05, 1.37, 79.82), 1]], "fov": [[4.2, 34.0]]},
+	{"name": "yours", "clip": "", "a": 4.2, "b": 8.7, "set": "hall", "light": "yours", "eye": [[4.2, Vector3(12.02, 1.44, 79.76)], [5.2, Vector3(12.00, 1.46, 79.78)], [6.4, Vector3(11.52, 1.52, 79.80)], [8.6, Vector3(11.42, 1.52, 79.80), 1]], "to": [[4.2, Vector3(12.66, 1.27, 79.82)], [5.2, Vector3(12.66, 1.35, 79.82)], [6.4, Vector3(13.05, 1.37, 79.82)], [8.6, Vector3(13.05, 1.37, 79.82), 1]], "fov": [[4.2, 34.0]]},
+	{"name": "sip", "clip": "", "a": 0.0, "b": 5.0, "set": "hall", "light": "cage", "of": "cage", "her": "sip", "line": "제 것은 더 진해서, 귓속에 들어갈 만큼 작아져요", "eye": [[0, Vector3(2.02, 1.64, -6.72)], [2.45, Vector3(1.16, 1.62, -6.60), 1], [3.10, Vector3(0.74, 0.46, -6.05)], [4.1, Vector3(0.36, 0.42, -5.10)], [5.0, Vector3(0.27, 0.355, -4.76), 1]], "to": [[0, Vector3(-0.20, 1.44, -4.60)], [2.45, Vector3(-0.05, 1.50, -4.40), 1], [3.10, Vector3(0.02, 0.60, -4.30)], [4.1, Vector3(0.04, 0.33, -4.28)], [5.0, Vector3(0.04, 0.303, -4.28), 1]], "fov": [[0, 29.0], [2.45, 26.0], [3.1, 30.0], [4.1, 26.0], [5.0, 21.0]]},
+	{"name": "out", "clip": "", "a": 0.0, "b": 2.6, "set": "tiny", "light": "out", "her": "out", "focus": 0.10, "eye": [[0, Vector3(-6.6, 1.5, 16.0)], [2.6, Vector3(-5.6, 1.8, 18.6)]], "to": [[0, Vector3(0.5, 1.0, 9.4)], [2.6, Vector3(0.7, 1.0, 13.0)]], "fov": [[0, 34.0], [2.6, 32.0]]},
+	{"name": "face", "clip": "", "a": 0.0, "b": 1.7, "set": "tiny", "light": "face", "her": "face", "focus": 0.15, "eye": [[0, Vector3(8.6, 4.4, 3.4)], [1.7, Vector3(8.0, 4.3, 3.1)]], "to": [[0, Vector3(-6.0, 5.2, 0.4)]], "fov": [[0, 34.0]]},
+	{"name": "palm", "clip": "", "a": 0.0, "b": 3.9, "set": "tiny", "light": "palm", "her": "palm", "focus": 0.10, "line": "앞으로는 제가 귓속에서 길을 알려 드릴게요", "eye": [[0, Vector3(-8.0, 5.0, 0.2)], [3.9, Vector3(-7.2, 4.7, 0.3)]], "to": [[0, Vector3(-0.35, 3.05, 0.75)], [3.9, Vector3(-0.35, 3.22, 0.72)]], "fov": [[0, 23.0], [3.9, 17.0]]},
+	{"name": "ear", "clip": "", "a": 0.0, "b": 5.6, "set": "tiny", "light": "ear", "her": "ear", "focus": 0.10, "dip": [0.0, 0.6], "line": "듣고 안 듣고는, 당신이 고르세요", "eye": [[0, Vector3(14.5, 1.8, -7.2)], [2.2, Vector3(8.0, 0.6, -3.9)], [5.6, Vector3(6.5, 0.2, -2.9), 1]], "to": [[0, Vector3(0.2, 0.15, 0.55)], [2.2, Vector3(0.6, -0.25, 0.62)], [5.6, Vector3(0.7, -0.30, 0.68), 1]], "fov": [[0, 27.0], [2.2, 22.5], [5.6, 16.5]]},
 ]
 ## what is heard, and shaken, in each: at the clip's second. The score (tools/make_secret_sounds.py) is in three pieces, each begun with
 ## the shot it was written to; the bottles are Potion's own sounds, deeper for so big a man
@@ -123,6 +130,7 @@ const EVENTS := {
 	"grow": [[T_GROW, "hear", "pot_grow", 0.70, "head", 0.891], [T_GROW + D_GROW, "hear", "giant_step", 0.42, "feet", 1.0], [T_GROW + D_GROW, "shake", 1.4]],
 	"find": [[1.21, "score", "vault_score3"], [2.32, "hear", "pot_set", 0.42, "mine", 1.22], [3.27, "hear", "pot_set", 0.26, "mine", 1.9]],
 	"yours": [[5.3, "tell"]],
+	"sip": [[0.0, "told"], [0.80, "hear", "pot_set", 0.34, "her", 1.5], [1.74, "hear", "pot_gulp", 0.42, "her", 1.25], [2.02, "hear", "pot_gulp", 0.40, "her", 1.32], [T_SIP, "hear", "pot_shrink", 0.62, "her", 1.35]],
 }
 const SCORE := 1.2    # (over GiantFilm's: nothing is broken in this one, and what is heard in it stands under the score)
 ## where the 주인공 is in them: [second, place, the way they face], walking from one to the next
@@ -132,6 +140,7 @@ const YOU := {
 	"cage": [[0.0, Vector3(0.95, 0, 86.9), PI], [1.7, Vector3(0.95, 0, 89.3), PI], [4.5, Vector3(0.95, 0, 89.3), PI]],
 	"find": [[0.0, Vector3(12.3, 0, 76.6), 3.45], [1.35, Vector3(13.1, 0, 79.5), 3.6], [1.75, Vector3(13.26, 0, 79.82), 4.55], [4.2, Vector3(13.26, 0, 79.82), 4.55]],
 	"yours": [[4.2, Vector3(13.05, 0, 79.82), 1.62], [11.1, Vector3(13.05, 0, 79.82), 1.62]],
+	"sip": [[0.0, Vector3(-0.50, 0, 90.22), PI + 0.42], [0.9, Vector3(-0.50, 0, 90.22), PI + 0.42], [1.9, Vector3(-0.62, 0, 90.06), PI + 0.55], [5.0, Vector3(-0.62, 0, 90.06), PI + 0.55]],
 }
 ## the light of each place, as GiantFilm's: around, the sun, the light from the other side, the exposure, the grade, how he takes it
 const LIGHT := {
@@ -143,6 +152,10 @@ const LIGHT := {
 	"past": {"hemi": ["ffdfbc", 0.40], "sun": ["ffdca6", 0.62, 3.0, [-0.55, 0.62, -0.80]], "fill": ["a8b6e8", 0.30, [0.9, 0.5, 0.75]], "exposure": 0.86, "grade": [0.94, 1.04], "far": 130.0, "room": [Vector3(0.40, 0.33, 0.25), Vector3(0.18, 0.14, 0.11), Vector3(0.06, 0.047, 0.036), Vector3(-0.50, 0.62, -0.60), Vector3(1.2, 0.92, 0.6)]},
 	"hill": {"hemi": ["a3a0b4", 0.30], "sun": ["ffd0a4", 0.26, 2.6, [-55, 40, 34]], "fill": ["ff5a48", 0.05, [0.10, 0.42, -1.0]], "exposure": 0.72, "grade": [0.96, 1.06], "far": 130.0, "tone": [0.46, 0.50, 0.55], "pale": 0.36, "rim": [0.44, 0.17, 0.12], "room": [Vector3(0.13, 0.115, 0.12), Vector3(0.16, 0.10, 0.09), Vector3(0.03, 0.025, 0.025), Vector3(0.10, 0.35, 0.95), Vector3(0.8, 0.20, 0.14)]},
 	"city": {"hemi": ["b0a6a8", 0.36], "sun": ["ffdcb4", 0.30, 2.6, [-55, 62, 46]], "fill": ["ffa055", 0.16, [-0.35, 0.45, -1.0]], "exposure": 0.66, "grade": [0.92, 1.06], "far": 260.0, "tone": [0.46, 0.50, 0.55], "pale": 0.36, "rim": [0.42, 0.26, 0.12]},
+	"out": {"hemi": ["9a8cb0", 0.44], "sun": ["ffd09a", 0.85, 2.6, [-0.78, 0.72, 0.26]], "fill": ["7f8aff", 0.60, [0.50, 0.55, -0.70]], "exposure": 0.86, "grade": [1.02, 1.03], "far": 34.0, "turn": 0.0, "room": [Vector3(0.12, 0.10, 0.11), Vector3(0.28, 0.20, 0.18), Vector3(0.06, 0.045, 0.045), Vector3(-0.75, 0.50, -0.42), Vector3(1.2, 0.80, 0.42)]},
+	"face": {"hemi": ["a89aae", 0.46], "sun": ["ffd6a4", 0.80, 2.6, [0.30, 0.85, -0.75]], "fill": ["7f8aff", 0.50, [0.75, 0.35, 0.60]], "exposure": 0.86, "grade": [1.02, 1.03], "far": 60.0, "turn": 1.2, "about": 0.55, "room": [Vector3(0.12, 0.10, 0.11), Vector3(0.24, 0.18, 0.17), Vector3(0.06, 0.045, 0.045), Vector3(0.30, 0.60, -0.70), Vector3(1.1, 0.76, 0.42)]},
+	"palm": {"hemi": ["a89aae", 0.44], "sun": ["ffd6a4", 0.88, 2.6, [-0.55, 0.80, -0.55]], "fill": ["8a93ff", 0.42, [-0.35, 0.35, 0.90]], "exposure": 0.86, "grade": [1.02, 1.03], "far": 30.0, "turn": -1.5, "room": [Vector3(0.12, 0.10, 0.11), Vector3(0.24, 0.18, 0.17), Vector3(0.06, 0.045, 0.045), Vector3(-0.60, 0.60, -0.50), Vector3(1.1, 0.76, 0.42)]},
+	"ear": {"hemi": ["a99cb4", 0.38], "sun": ["ffd6aa", 0.70, 2.6, [0.60, 0.68, -0.16]], "fill": ["8a93ff", 0.50, [0.45, 0.20, 0.85]], "exposure": 0.86, "grade": [1.02, 1.03], "far": 34.0, "turn": 0.9, "room": [Vector3(0.12, 0.09, 0.09), Vector3(0.26, 0.17, 0.14), Vector3(0.10, 0.055, 0.04), Vector3(0.50, 0.60, 0.40), Vector3(1.1, 0.76, 0.42)]},
 	"yours": {"hemi": ["a79fc4", 0.62], "sun": ["8c93ff", 1.1, 1.0, [0.35, 0.50, -1.0]], "fill": ["ffe0bd", 1.25, [-1.0, 0.55, 0.40]], "exposure": 0.80, "grade": [1.0, 1.0], "far": 40.0, "plain": true},
 }
 static func length() -> float:
@@ -157,14 +170,14 @@ var ready_ := 0; var shot := -1; var ct := 0.0; var t := 0.0; var over := false
 var line := ""; var card := false; var tell := false; var black := 1.0; var white := 0.0
 var flash_k := 1.0; var shake_k := 1.0; var phone := false
 var _saved: Array = []; var _shake := 0.0; var _score: AudioStreamPlayer; var _clock := 0.0; var _steam := 0.0; var _place := ""; var R := RandomNumberGenerator.new()
-var city: GiantCity; var hill: GiantHill; var _flash := 0.0; var cage: GiantCage; var wife: WifeArt.Rig; var hers: GiantMoves; var ruby: Node3D; var man: GiantMan.Rig; var his: GiantMoves   # (his wife, what she is kept in, and the bottle that is empty)
-const MADE := 13                                                # (in how many frames it is built, under the black before it)
+var city: GiantCity; var hill: GiantHill; var tiny: GiantTiny; var _lens: CameraAttributesPractical; var _flash := 0.0; var cage: GiantCage; var wife: WifeArt.Rig; var hers: GiantMoves; var ruby: Node3D; var man: GiantMan.Rig; var his: GiantMoves   # (his wife, what she is kept in, and the bottle that is empty)
+const MADE := 14                                                # (in how many frames it is built, under the black before it)
 
 ## st: what of the stage it plays with: cam, env, sun, fill; room: all of the bathroom, and drawn: its meshes by their names (none, for a
 ## picture of the rest); kind: the 주인공's
 func begin(st: Dictionary) -> void:
 	stage = st; cam = st.cam; env = st.env; sun = st.sun; fill = st.fill; R.seed = 7321; name = "GiantSecret"
-	for q: Array in [[cam, ["fov", "near", "far", "global_transform"]], [env, ["ambient_light_color", "ambient_light_energy", "tonemap_exposure", "tonemap_white", "adjustment_enabled", "adjustment_saturation", "adjustment_contrast", "adjustment_brightness", "fog_enabled", "background_color"]], [sun, ["light_color", "light_energy", "light_specular", "global_transform", "visible", "shadow_enabled", "directional_shadow_max_distance"]], [fill, ["light_color", "light_energy", "light_specular", "global_transform", "visible"]]]:
+	for q: Array in [[cam, ["fov", "near", "far", "global_transform", "attributes"]], [env, ["ambient_light_color", "ambient_light_energy", "tonemap_exposure", "tonemap_white", "adjustment_enabled", "adjustment_saturation", "adjustment_contrast", "adjustment_brightness", "fog_enabled", "background_color"]], [sun, ["light_color", "light_energy", "light_specular", "global_transform", "visible", "shadow_enabled", "directional_shadow_max_distance"]], [fill, ["light_color", "light_energy", "light_specular", "global_transform", "visible"]]]:
 		for p: String in q[1]: _saved.push_back([q[0], p, (q[0] as Object).get(p)])
 	if st.get("room") != null: _saved.push_back([st.room, "visible", (st.room as Node3D).visible])
 	env.fog_enabled = false; env.background_color = Color.BLACK; env.adjustment_enabled = true
@@ -179,6 +192,7 @@ func end() -> void:
 	if den != null: den.free_()
 	if city != null: city.free_()
 	if hill != null: hill.free_()
+	if tiny != null: tiny.free_()
 	queue_free()
 ## what the shaders that draw a colour as it is to be seen ask of the picture (PotionArt.SHOW): they go by the exposure as it is now
 func _globals() -> void: RenderingServer.global_shader_parameter_set("yard_exposure", env.tonemap_exposure); RenderingServer.global_shader_parameter_set("yard_tone_k", Gfx.tone_k(env.tonemap_white))
@@ -196,6 +210,7 @@ func _prepare() -> void:
 		7: cage = GiantCage.new(); cage.make(vault, phone); ruby = PotionArt.build_ruby(); add_child(ruby); (ruby.get_node("cork") as Node3D).visible = false
 		10: city = GiantCity.new(); city.make(self, fx)
 		11: hill = GiantHill.new(); hill.make(self, fx, city, phone)
+		12: tiny = GiantTiny.new(); tiny.make(self, stage.get("kind", "man"), phone); tiny.root.position = UNDER_
 		9: man = GiantMan.make(self); man.least = 1 if phone else 0; his = GiantMoves.new(man)
 		8: wife = WifeArt.make(self); wife.least = 1 if phone else 0; hers = GiantMoves.new(wife)
 
@@ -226,10 +241,10 @@ func _cut_to(i: int, past: float) -> void:
 	if S.has("her") and hers.clip != GiantTale.hers(S.her): hers.play(GiantTale.hers(S.her), ct)
 static func _clip(c: String) -> Dictionary: return GiantFilm.CLIPS["play"] if c == "bricks" else GiantFilm.CLIPS["wall"] if c == "wall" else RISE if c == "rise" else SHUTS if c == "shuts" else CLIPS[c]
 func _light(where: String) -> void:
-	_place = where; var hall := where in ["bath", "hall", "yours", "cage", "past", "locked"]; var out_ := where in ["hill", "city"]
+	_place = where; var hall := where in ["bath", "hall", "yours", "cage", "past", "locked"]; var out_ := where in ["hill", "city"]; var near_ := where in ["out", "face", "palm", "ear"]
 	if vault.old != (where == "past"): vault.past(where == "past"); cage.show(where != "past")
 	if where != "past": cage.show(true)
-	vault.root.visible = hall; den.root.visible = not hall and not out_; city.root.visible = where == "city"; hill.root.visible = where == "hill"
+	vault.root.visible = hall; den.root.visible = where in ["den", "home"]; tiny.show(where if near_ else "", LIGHT.get(where, {})); city.root.visible = where == "city"; hill.root.visible = where == "hill"
 	if stage.get("room") != null: (stage.room as Node3D).visible = where == "bath"
 	if where == "bath":   # (the room as the fight left it, but dimmer: the day is going, and what light there is comes through the door)
 		for s: Array in _saved: if s[0] != cam: (s[0] as Object).set(s[1], s[2])
@@ -275,6 +290,7 @@ func _through(z: float) -> void:
 static func open_at(at: float) -> float: var u := clampf((at - CREAK) / AJAR, 0.0, 1.0); return WIDE * pow(u * u * (3.0 - 2.0 * u), 1.25)
 static func lever_at(at: float) -> float: return 0.62 * smoothstep(LATCH - 0.10, LATCH + 0.06, at) * (1.0 - smoothstep(LATCH + 1.0, LATCH + 1.35, at))
 func _floor(x: float, _y: float, z: float) -> float:
+	if hero != null and hero.size > 2.0: return hero.at.y
 	var M := ToyBathroom.MAT; return 0.24 if x > M[0] and x < M[2] and z > M[1] and z < M[3] else (0.1 if z > 69.7 and z < 71.4 else 0.0)
 ## where they are at a moment of a shot, and the way they face
 static func you_at(nm: String, at: float) -> Array:
@@ -282,8 +298,10 @@ static func you_at(nm: String, at: float) -> Array:
 	while i < K.size() - 2 and at > float(K[i + 1][0]): i += 1
 	var u := clampf((at - float(K[i][0])) / (float(K[i + 1][0]) - float(K[i][0])), 0.0, 1.0); return [(K[i][1] as Vector3).lerp(K[i + 1][1], u), lerpf(K[i][2], K[i + 1][2], smoothstep(0.0, 1.0, u))]
 func _you(dt: float) -> void:
-	var nm: String = SHOTS[shot].name; hero.visible = YOU.has(nm); for g: Node3D in mine: g.visible = nm in ["find", "yours"]
+	var nm: String = SHOTS[shot].name; hero.visible = YOU.has(nm) or nm == "face"; for g: Node3D in mine: g.visible = nm in ["find", "yours"]
 	if not hero.visible: return
+	if nm == "face": _over_her(dt); return
+	hero.size = 1.0
 	if _whose != nm: _whose = nm; hero.reset(); for i in 24: _walk(nm, ct - 0.4 + i / 60.0, 1.0 / 60.0)   # (cut to: already on their way)
 	_walk(nm, ct, dt)
 func _walk(nm: String, at: float, dt: float) -> void:
@@ -296,8 +314,16 @@ func _walk(nm: String, at: float, dt: float) -> void:
 		"enter": hero.pitch = 0.22; hero.chin = 0.12
 		"find": _take(at, H, B)
 		"yours": _show(at, H, B)
+		"sip":
+			var u := smoothstep(0.86, 1.5, at); var held := _handed(at).lerp(H * Vector3(0.20, 1.02, -0.16), u); var d := B * Vector3(-0.10, 0.10, -0.99); var n := B * Vector3(-0.97, 0.10, -0.12); hero.pitch = 0.02 - 0.42 * smoothstep(T_SIP + 0.2, T_SIP + D_SIP, at); hero.stoop = 0.30 * smoothstep(T_SIP + 0.4, T_SIP + D_SIP + 0.4, at)
+			hero.grips[1] = [PotionArt.round_it(held, d, n), d, n, "potion" if at < 0.9 else "light", Vector3(0.75, -0.80, 0.15)] if u < 1.0 else null
 	hero.step(dt); if nm != "door": vault.stand(hero.at)
 var _whose := ""
+## your own face over her, a hundred times as big as she
+func _over_her(dt: float) -> void:
+	var new := _whose != "face"; _whose = "face"; hero.size = GiantTiny.K; hero.at = UNDER_ + Vector3(-42.0, -149.0, 3.0); hero.vel = Vector3.ZERO; hero.yaw = -PI * 0.5; hero.pitch = -0.34; hero.chin = -0.06; hero.stoop = 0.0; hero.grips = [null, null]
+	if new: hero.reset(); for i in 24: hero.step(1.0 / 60.0)
+	hero.step(dt)
 ## the last of the row, and the gold one no bigger than a thumb: taken off the shelf's edge, one in each hand
 func _take(at: float, H: Transform3D, B: Basis) -> void:
 	var o := vault.root.global_position; var a0 := o + GiantVault.LAST + Vector3(0, PotionArt.FOOT, 0); var b0 := o + GiantVault.THUMB + Vector3(0, PotionArt.G_FOOT * 0.1, 0); var ua := smoothstep(2.30, 3.05, at); var ub := smoothstep(3.25, 3.95, at)
@@ -346,6 +372,7 @@ func _frame(dt: float) -> void:
 	if c != "": moves.step(ct - moves.t); rig.root.transform = _stands(c)
 	match str(S.set):
 		"den": den.frame(dt); _castle(c == "bricks")
+		"tiny": pass
 		"hill": hill.frame(dt)
 		"city": city.frame(dt); for f: Dictionary in moves.falls: _tread(f)
 		_: vault.frame(dt); cage.frame(dt)
@@ -355,7 +382,7 @@ func _frame(dt: float) -> void:
 	if S.name == "enter": _through(cam.global_position.z)
 	_door(S, dt); rig.frame(dt, cam.global_position)
 	if man.root.visible: man.frame(dt, cam.global_position)
-	if wife.root.visible: wife.frame(dt, cam.global_position, cam.fov)
+	if wife.root.visible: wife.frame(dt, cam.global_position, cam.fov * (0.5 if S.set == "tiny" else 1.0))   # (nothing else is there to be drawn: her finest)
 	fx.frame(dt, cam.global_position)
 	var dip: Array = S.get("dip", [0.0, 0.0]); black = 0.0
 	if float(dip[0]) > 0.0: black = maxf(black, 1.0 - (ct - float(S.a)) / float(dip[0]))
@@ -372,6 +399,7 @@ func _two(S: Dictionary, dt: float) -> void:
 	if S.name == "rise":   # (out on the path below the cottage, her back to you: what bursts up there blows at her)
 		wife.tall = WifeArt.TALL_M; wife.root.transform = Transform3D(Basis(Vector3.UP, PI - 0.06) * Basis.from_scale(Vector3.ONE / GiantTale.M), Vector3(GiantHill.HER.x, GiantHill.high(GiantHill.HER.x, GiantHill.HER.z), GiantHill.HER.z))
 		wife.storm = lerpf(0.30, 1.0, smoothstep(0.58, 0.85, ct)); hill.gust = lerpf(0.40, 1.15, smoothstep(0.58, 0.80, ct)) - 0.25 * smoothstep(2.0, 4.6, ct); return
+	if S.set == "tiny": _small(S); return
 	wife.tall = WifeArt.TALL_M * (GiantTale.SIZE if old else 1.0); var k := GiantTale.SIZE / GiantTale.M if old else 1.0 / GiantTale.M
 	wife.root.transform = Transform3D(Basis(Vector3.UP, GiantTale.SHE_YAW if old else 0.0) * Basis.from_scale(Vector3.ONE * k), o + (GiantTale.SHE if old else GiantCage.AT + Vector3(0, GiantCage.FLOOR, 0))); ruby.visible = true
 	match str(S.name):
@@ -379,8 +407,28 @@ func _two(S: Dictionary, dt: float) -> void:
 		"gulp": _swallow()
 		"roll": _roll()
 		"locked": ruby.visible = false
+		"sip": ruby.visible = false; _quaff()
 		_: ruby.global_transform = _borne(GiantTale.RUBY_AT); PotionArt.fill(ruby, 0.05, _clock)
 	(ruby.get_node("cork") as Node3D).visible = S.name == "couple"
+## a hundredth of herself: on the band, on your hand, in your ear
+func _small(S: Dictionary) -> void:
+	var at := {"out": Vector3.ZERO, "face": GiantTiny.PALM, "palm": GiantTiny.PALM, "ear": GiantTiny.SEAT - Vector3(0, 0.47, 0)}[S.name] as Vector3; var yaw: float = {"out": 0.0, "face": -PI * 0.5 + 0.10, "palm": -PI * 0.5 - 0.04, "ear": PI * 0.5 + 0.26}[S.name]
+	wife.tall = WifeArt.TALL_M; wife.root.transform = Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3.ONE / GiantTale.M), UNDER_ + at); var p := wife.pose
+	tiny.on(wife.root.global_transform * Vector3(p.P[0].x, 0.0, p.P[0].z) if S.name != "ear" else UNDER_ + GiantTiny.SEAT, 0.62)
+## the flask you hand her: through the bars, then in her left hand and at her lips to the last of it; and it goes small with her
+const HERS := 0.72
+func _handed(at: float) -> Vector3: var o := vault.root.global_position + GiantCage.AT; return o + Vector3(-0.150, 1.255, -5.02).lerp(Vector3(-0.146, 1.285, -4.66), smoothstep(0.0, 0.62, at))
+func _quaff() -> void:
+	var s := pow(0.01, smoothstep(0.0, 1.0, clampf((ct - T_SIP) / D_SIP, 0.0, 1.0))); var o := vault.root.global_position + GiantCage.AT + Vector3(0, GiantCage.FLOOR + 0.05, 0); wife.tall = WifeArt.TALL_M * s; wife.root.transform = Transform3D(Basis.from_scale(Vector3.ONE * s / GiantTale.M), o + GiantTale.SIP * (1.0 - s)); var X := wife.root.global_transform
+	var p := wife.pose; var kn := HERS * GiantTale.M; var own := smoothstep(0.88, 1.35, ct); var lip := smoothstep(1.20, 1.70, ct) * (1.0 - smoothstep(2.40, 2.80, ct)); var full := 1.0 - smoothstep(1.70, 2.40, ct); var hd := p.G[GiantBones.B_HEAD]; var ch := p.G[GiantBones.B_CHEST]
+	var way := hd * Vector3(0.10, lerpf(0.02, 0.46, 1.0 - full), 1.0).normalized(); var mouth := p.P[GiantBones.B_HEAD] + hd * GiantTale.LIPS; var ax := Vector3.UP.slerp(-way, lip) if lip > 0.001 else Vector3.UP; var home := p.P[GiantBones.B_CHEST] + ch * Vector3(3.2, 2.6, 9.0); var at := X.affine_inverse() * _handed(ct)
+	at = at.lerp(home, own).lerp(mouth + way * (PotionArt.TOP - 0.003) * kn, lip); var z := (Vector3.BACK - ax * ax.z).normalized() if absf(ax.z) < 0.9 else (Vector3.UP - ax * ax.y).normalized() * -signf(ax.z); var H := Transform3D(Basis(ax.cross(z), ax, z) * Basis.from_scale(Vector3.ONE * kn), at)
+	var on_ := smoothstep(0.12, 0.70, ct); var g := GiantTale.grasp(H, PotionArt.R * kn, 0.0, ch * Vector3(1.0, -0.10, 0.10), 3.0, 0.45, true); g.w = (g.w as Vector3) + ch * Vector3(0.9, -0.6, -1.6) * (1.0 - smoothstep(0.45, 0.78, ct)); g.fist = lerpf(0.10, 0.44, smoothstep(0.62, 0.88, ct)); g.pole = Vector3(0.70, -0.85, -0.10)
+	p.hands({"hand_l": {"mix": [[1.0 - on_, GiantTale.SIDE], [on_, g]]}, "hand_r": hers.hand("hand_r", ct, 0.0)}); flask.visible = true; flask.global_transform = X * H; (flask.get_node("cork") as Node3D).visible = false; PotionArt.fill(flask, maxf(full * 0.92, 0.03), _clock, lip)
+	var age := ct - T_SIP + 0.05; var feet := o + GiantTale.SIP; var k := 1.06 * pow(s, 0.62)
+	for q: PotionFx in [magic, again]: if not q.blue or q.age > 90.0 or not _sipped: q.start(true)
+	_sipped = true; magic.put(feet, k, age, 0.02); again.put(feet, k * 1.05, age - 0.4 if age - 0.4 > -0.69 else -0.69, 0.02, 0.8); again.global_transform = again.global_transform * Transform3D(Basis(Vector3.UP, 2.2), Vector3.ZERO); again.parts.shaft.visible = false; magic.parts.glow.visible = false
+var _sipped := false
 ## he turns the key in the lock, draws it out and lets the lock swing
 func _lock() -> void:
 	var turn := 1.5 * smoothstep(0.95, 1.45, ct); var pull := 1.25 * smoothstep(1.75, 2.35, ct); cage.bare(turn, pull); var X := GiantCage.keyhole(pull); var up := X.basis.y; var out_ := X.basis.z; var bow := X * Vector3(0, 0, 1.24); var r := Basis(out_, -turn * 0.55 + 0.35)
@@ -433,7 +481,8 @@ func _moved(s: int, d: Vector3) -> Dictionary:
 ## the flask in his hand (the small bottle in both), at his lips, on the floor; and what it does to him. Where it is goes by his hand,
 ## then by his lips, then by the floor; and the hand is brought to it again, so that it never slips in it
 func _bottles(c: String) -> void:
-	magic.visible = false; again.visible = false; flask.visible = false; bottle.visible = false
+	bottle.visible = false
+	if SHOTS[shot].name != "sip": magic.visible = false; again.visible = false; flask.visible = false
 	if c == "rise": _risen()
 	if c != "drink" and c != "grow": return
 	var X := rig.root.transform; var blue := c == "drink"; var s := size_at(c, ct); var g := flask if blue else bottle; var kn := BLUE_K if blue else GOLD_K * 10.0   # (in his own space: the little bottle is as big to him)
@@ -497,8 +546,15 @@ func _camera(S: Dictionary, dt: float) -> void:
 		var H := den.house.global_transform; var o := rig.root.global_position; eye = o + H.basis * _along(S.near); to = o + H.basis * _along(S.at); fov = 0.0
 		for w: Array in GiantMoves.weigh(S.fov, ct): fov += float(w[1]) * float(w[0])
 	_shake = maxf(_shake * exp(-dt * 4.2) - dt * 0.03, 0.0); var c := _clock; var hh := 0.0016 if shake_k > 0.0 else 0.0
-	cam.fov = fov; cam.near = 0.1; cam.far = 900.0; cam.look_at_from_position(eye, to); var a := Vector3(sin(c * 1.3) + sin(c * 2.9) * 0.5, sin(c * 1.1 + 2.0) + sin(c * 2.3) * 0.5, sin(c * 0.9) * 0.5) * hh + Vector3(sin(c * 47.0) + sin(c * 71.0) * 0.6, sin(c * 53.0 + 1.0) + sin(c * 67.0) * 0.6, sin(c * 41.0 + 2.0)) * 0.011 * _shake
+	if S.set == "tiny": eye += UNDER_; to += UNDER_
+	_focus(S, eye); cam.fov = fov; cam.near = 0.1; cam.far = 900.0; cam.look_at_from_position(eye, to); var a := Vector3(sin(c * 1.3) + sin(c * 2.9) * 0.5, sin(c * 1.1 + 2.0) + sin(c * 2.3) * 0.5, sin(c * 0.9) * 0.5) * hh + Vector3(sin(c * 47.0) + sin(c * 71.0) * 0.6, sin(c * 53.0 + 1.0) + sin(c * 67.0) * 0.6, sin(c * 41.0 + 2.0)) * 0.011 * _shake
 	cam.global_transform = cam.global_transform * Transform3D(Basis.from_euler(a), Vector3(sin(c * 43.0), sin(c * 59.0), 0.0) * 0.02 * _shake)
+
+## what is seen from a hand's breadth off is sharp only where she is (in Forward+; the other renderer has no such lens)
+func _focus(S: Dictionary, eye: Vector3) -> void:
+	if not S.has("focus") or not Gfx.fplus or phone: cam.attributes = null; return
+	if _lens == null: _lens = CameraAttributesPractical.new()
+	var d := eye.distance_to(wife.root.global_transform * wife.pose.P[GiantBones.B_CHEST]); _lens.dof_blur_far_enabled = true; _lens.dof_blur_far_distance = d + 1.0; _lens.dof_blur_far_transition = d * 1.5; _lens.dof_blur_near_enabled = true; _lens.dof_blur_near_distance = d - 1.4; _lens.dof_blur_near_transition = d * 0.45; _lens.dof_blur_amount = S.focus; cam.attributes = _lens
 
 # ---------------- what is heard ----------------
 func _events(S: Dictionary, a: float, b: float) -> void:
@@ -508,7 +564,8 @@ func _do(e: Array) -> void:
 		"score": _play(e[2])
 		"hear": _hear(e[2], e[3], _whence(e[4]), float(e[5]) if e.size() > 5 else 1.0)
 		"shake": _shake = maxf(_shake, float(e[2]) * shake_k)
-		"tell": tell = true
+		"tell": tell = true; line = ""
+		"told": tell = false
 		"bolt": _bolt(e[2])
 		"zap": _hear("giant_zap", 0.22, _whence("head")); _zap()
 		"burst": hill.burst(); _boom(0.42, 1.8); _hear("giant_breach", 0.50, GiantHill.AT)
@@ -520,6 +577,7 @@ func _whence(from: String) -> Vector3:
 		"door": return Vector3(4.0, 12.0, 71.0)
 		"mine": return hero.at + Vector3(0, 1.4, 0)
 		"floor": return AT + FLOOR_R
+		"her": return wife.root.global_transform * wife.pose.P[GiantBones.B_HEAD]
 		"lock": return vault.root.global_position + GiantCage.keyhole().origin
 		"feet": return rig.root.global_position
 	return rig.root.global_transform * rig.pose.P[GiantBones.B_HEAD]

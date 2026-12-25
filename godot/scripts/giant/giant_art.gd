@@ -84,7 +84,7 @@ void light() {
 	float a = ROUGHNESS * ROUGHNESS; float a2 = a * a; float q1 = nh * nh * (a2 - 1.0) + 1.0; float g1 = a2 / (PI * q1 * q1); float b = min(a * 2.6, 1.0); float b2 = b * b; float q2 = nh * nh * (b2 - 1.0) + 1.0; float g2 = b2 / (PI * q2 * q2);
 	float u = clamp(1.0 - vh, 0.0, 1.0);   // (never a hair under nought: a power of that is no number, and he came out speckled black)
 	float f = wet_.w + (1.0 - wet_.w) * u * u * u * u * u; float k = (a + 1.0) * 0.5; k = k * k * 0.5; float vis = 0.25 / ((nv * (1.0 - k) + k) * (l * (1.0 - k) + k));
-	SPECULAR_LIGHT += (g1 * 0.55 + g2 * 0.45) * vis * f * l * at * mix(hollow_, 1.0, smoothstep(0.10, 0.50, nv)) * LIGHT_COLOR * SPECULAR_AMOUNT;
+	SPECULAR_LIGHT += min((g1 * 0.55 + g2 * 0.45) * vis * f * l * at * mix(hollow_, 1.0, smoothstep(0.10, 0.50, nv)) * LIGHT_COLOR * SPECULAR_AMOUNT, vec3(40.0));   // (the glint in an eye went past what the picture can hold, and a lens out of focus made a black patch of it)
 }
 """
 const SKIN := """

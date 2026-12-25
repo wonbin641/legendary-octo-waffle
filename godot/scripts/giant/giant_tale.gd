@@ -56,8 +56,8 @@ const SIZE := 24.4                              # (his 43 metres to a man's 1.76
 const HE := Vector3(8.2, 0.0, 83.6); const SHE := Vector3(-7.8, 0.0, 84.6)      # where they stand (in the storage), each half turned to the other
 const HE_YAW := PI + 0.80; const SHE_YAW := PI - 0.80
 ## how he takes a thing round the middle of it, r thick, h up from its foot: his right hand on its own side of it, the thumb up along it
-static func grasp(X: Transform3D, r: float, h: float, side: Vector3, along := 3.3, out_ := 0.75) -> Dictionary:
-	var up := X.basis.y.normalized(); var from := (side - up * side.dot(up)).normalized(); var p := -from; var f := p.cross(up); return {"w": X.origin + up * h + from * (r + out_) - f * along, "room": true, "f": f, "p": p, "fist": 0.46, "pole": Vector3(0.9, -0.55, -0.25)}
+static func grasp(X: Transform3D, r: float, h: float, side: Vector3, along := 3.3, out_ := 0.75, left := false) -> Dictionary:
+	var up := X.basis.y.normalized(); var from := (side - up * side.dot(up)).normalized(); var p := -from; var f := p.cross(up) * (-1.0 if left else 1.0); return {"w": X.origin + up * h + from * (r + out_) - f * along, "room": true, "f": f, "p": p, "fist": 0.46, "pole": Vector3(0.9, -0.55, -0.25)}
 ## the middle of what a hand of his holds, r thick (in his own space)
 static func palm(p: GiantPose, s: int, r: float) -> Vector3:
 	var b: int = GiantPose.LIMB[s][2]; var H: Array = p.who.hands[s]; return p.P[b] + p.G[b] * ((H[0] as Vector3) * 3.3 + (H[1] as Vector3) * (r + 0.75))
@@ -73,6 +73,11 @@ const HIS := {
 }
 
 # ---------------- hers ----------------
+const LIPS := Vector3(0.0, -0.67, 2.48)         # (her lips, from her head's joint)
+const SIP := Vector3(0.04, 0.0, -4.28)         # and close at them, on the band they stand in, to take what you hand her
+const EAR_ := {"at": Vector3(4.6, 3.0, 2.9), "pole": Vector3(0.75, -0.90, 0.10), "f": Vector3(-0.52, 0.79, -0.32), "p": Vector3(-0.79, -0.58, -0.15), "fist": 0.34, "spread": 0.05, "up": 0.06}   # (a finger to her ear)
+const OFFER := {"at": Vector3(5.4, -4.6, 11.2), "pole": Vector3(0.75, -0.8, -0.2), "f": Vector3(0.10, 0.12, 0.99), "p": Vector3(-0.22, 0.96, -0.10), "fist": 0.06, "spread": 0.25}                 # (an open hand: as you like)
+const LAP := {"at": Vector3(2.3, -6.1, 6.4), "pole": Vector3(0.80, -0.50, -0.40), "f": Vector3(-0.62, -0.20, 0.76), "p": Vector3(0.05, -0.98, -0.16), "fist": 0.12, "spread": 0.08}
 const STOOL := Vector3(-2.24, 0.0, 0.50); const ROSE := Vector3(-2.18, 0.0, 0.10); const STAND := Vector3(0.52, 0.0, -3.72)   # (metres from the cage's middle: her thimble; where she stands up; where she comes to the bars)
 static var _hers := {}
 static func hers(nm: String) -> Dictionary:
@@ -112,4 +117,19 @@ static func _write() -> void:
 	_hers["shut"] = {"stand": [[m(0.70, -2.55) + Vector3(2.2, 0, 1.0), PI - 0.1], [m(0.70, -2.55) + Vector3(-2.2, 0, -1.0), PI + 0.2]], "steps": [[1, 1.62, 1.98, m(0.62, -3.05), PI + 0.02, 1.6, {"hard": 0.4}], [0, 1.98, 2.34, near * M, PI, 1.6, {"hard": 0.4}], [1, 2.34, 2.62, near * M, PI, 1.2, {"hard": 0.3}]],
 		"hips": [[0.0, Vector3(0, -0.5, 0)], [2.6, Vector3(0, -0.3, 0)]], "lean": [[0.0, Vector3(-0.04, 0, 0)], [1.6, Vector3(-0.02, 0, 0)], [2.1, Vector3(0.12, 0, 0)], [2.8, Vector3(0.05, 0, 0)]], "back": [[0.0, Vector3(-0.05, 0, 0)], [2.0, Vector3(0.04, 0, 0)], [2.9, Vector3(-0.08, 0, 0)]],
 		"hand_l": [[0.0, HEART], [1.8, HEART], [2.55, bar.call(-1, -1.0)]], "hand_r": [[0.0, GOWN], [1.8, GOWN], [2.45, bar.call(-3, 1.0)]], "look": [[0.0, m(0.6, -7.5, 7.0)], [0.9, m(-1.5, -5.2, 2.4)], [1.7, m(-1.5, -5.2, 2.4)], [2.4, m(0.6, -7.5, 7.5)]], "eyes": [[0, 0.2]], "rage": [[0, 0.9]], "wide": [[0, 0.6], [1.5, 0.9]], "open": [[0, 0.05], [1.8, 0.3]], "breath": [[0, 1.6]]}
+	# at the bars again, close up: she takes the flask you hand her (GiantSecret._quaff has it, and her hand on it), and drinks
+	_hers["sip"] = {"stand": [[SIP * M + Vector3(0.6, 0, 0.8), PI - 0.05], [SIP * M + Vector3(-0.6, 0, -0.8), PI + 0.10]], "hips": [[0, Vector3(0, -0.3, 0)]], "lean": [[0.0, Vector3(0.06, 0, 0)], [0.75, Vector3(0.10, 0, 0)], [1.4, Vector3(0.0, 0, 0)], [2.3, Vector3(-0.06, 0, 0)], [2.9, Vector3(0.03, 0, 0)]], "back": [[0.0, Vector3(0.02, 0, 0)], [0.75, Vector3(0.05, 0.06, 0)], [1.6, Vector3(-0.04, 0, 0)], [2.3, Vector3(-0.13, 0, 0)], [2.9, Vector3(0.04, 0, 0)]],
+		"hand_l": [[0.0, {}]], "hand_r": [[0.0, HEART]], "look": [[0.0, m(0.02, -5.30, 1.32)], [0.45, m(-0.144, -4.72, 0.98)], [0.95, m(-0.10, -4.70, 1.02)], [1.35, m(0.02, -5.30, 1.32)], [1.8, m(0.0, -5.6, 2.2)], [2.35, m(0.0, -5.6, 2.45)], [2.9, m(0.02, -5.30, 1.25)]], "eyes": [[0, 0.28]], "smile": [[0.0, 0.35], [0.9, 0.60], [1.4, 0.15], [2.7, 0.35]], "open": [[1.40, 0.0], [1.68, 0.40], [2.35, 0.40], [2.6, 0.0]], "blink": [[1.55, 0.0], [1.85, 0.9], [2.45, 0.9], [2.65, 0.0]], "wide": [[2.5, 0.0], [2.9, 0.4]], "breath": [[0, 1.0]]}
+	# no bigger than a fingernail is broad: out between the bars she could not pass, a long step over the edge, and on to your hand (GiantTiny.laid_out; metres in its set)
+	_hers["out"] = {"stand": [[m(0, 8.0), 0.0], [m(0, 8.0), 0.0]], "steps": walk(m(0, 8.0), 0.0, m(0.05, 12.5), 0.0, -0.5, 0.42, 8, 0, 1.8), "hips": [[0, Vector3(0, -0.3, 0)]], "lean": [[0.0, Vector3(0.06, 0, 0)], [1.0, Vector3(0.10, 0, 0)], [2.0, Vector3(0.02, 0, 0)]], "back": [[0.0, Vector3(0.04, 0, 0)], [1.8, Vector3(-0.02, 0, 0)]],
+		"hand_l": [[0.0, GOWN]], "hand_r": [[0.0, GOWN], [1.3, GOWN], [1.9, HEART]], "look": [[0.0, m(0.0, 13.4, 0.1)], [0.8, m(0.0, 15.0, 0.2)], [1.5, m(-1.5, 24.0, 5.0)], [2.6, m(-3.0, 26.0, 8.0)]], "eyes": [[0, 0.25]], "smile": [[0.0, 0.1], [1.8, 0.45]], "wide": [[0.0, 0.5], [2.0, 0.6]], "breath": [[0, 1.2]]}
+	# on your palm: up at your face; and what she will do for you
+	var c := "앞으로는 제가 귓속에서 길을 알려 드릴게요"; var d := "듣고 안 듣고는, 당신이 고르세요"; var u := say(c, 0.45); var e := say(d, 1.0)
+	_hers["face"] = {"stand": [[Vector3(0.4, 0, 0.6), 0.06], [Vector3(-0.4, 0, -0.6), -0.10]], "lean": [[0.0, Vector3(0.0, 0, 0)]], "back": [[0.0, Vector3(-0.03, 0.05, 0)], [1.7, Vector3(-0.05, -0.03, 0)]], "hand_l": [[0.0, GOWN]], "hand_r": [[0.0, HEART]], "look": [[0.0, m(0.0, 30.0, 11.0)]], "eyes": [[0, 0.15]], "smile": [[0, 0.6]], "breath": [[0, 1.0]]}
+	_hers["palm"] = {"stand": [[Vector3(0.4, 0, 0.6), 0.06], [Vector3(-0.4, 0, -0.6), -0.10]], "hips": [[0.0, Vector3(0, -0.2, 0)], [2.0, Vector3(0.4, -0.2, 0)], [3.9, Vector3(-0.2, -0.2, 0)]], "lean": [[0.0, Vector3(0.02, 0, 0)]], "back": [[0.0, Vector3(-0.02, 0.04, 0)], [1.8, Vector3(0.0, -0.07, 0.03)], [3.4, Vector3(0.02, 0.03, 0)]],
+		"hand_l": [[0.0, GOWN]], "hand_r": [[0.0, HEART], [1.0, HEART], [1.75, EAR_], [2.45, EAR_], [3.10, OFFER]], "look": [[0.0, m(0.35, 8.0, 3.2)]], "eyes": [[0, 0.28]], "smile": [[0.0, 0.45], [2.4, 0.35], [3.6, 0.65]], "wide": [[1.4, 0.0], [1.9, 0.35]], "blink": [[0.24, 0.0], [0.30, 1.0], [0.38, 0.0], [2.70, 0.0], [2.76, 1.0], [2.84, 0.0]], "open": u.open, "roar": u.roar, "breath": [[0, 1.0]]}
+	# in your ear: on the edge of its hollow, her feet over the lobe, a hand on the little flap before it
+	_hers["ear"] = {"sit": {"at": Vector3.ZERO, "yaw": 0.0, "foot_l": {"at": Vector3(1.4, 0.9, 6.6), "yaw": 0.08, "pitch": 0.0}, "foot_r": {"at": Vector3(-1.2, 0.5, 7.2), "yaw": -0.06, "pitch": 0.0}}, "hips": [[0.0, Vector3(0, -10.6, 0)]], "lean": [[0.0, Vector3(0.02, 0, 0)]], "back": [[0.0, Vector3(0.03, 0.10, 0)], [2.4, Vector3(0.04, 0.16, 0.02)], [4.4, Vector3(0.0, 0.12, 0)]],
+		"hand_l": [[0.0, LAP]], "hand_r": [[0.0, HEART], [2.0, HEART], [2.75, OFFER], [4.2, OFFER], [5.0, LAP]],
+		"look": [[0.0, m(1.5, 9.0, 0.5)], [0.8, m(3.4, 6.0, 1.0)], [5.6, m(3.4, 6.0, 1.0)]], "eyes": [[0, 0.30]], "smile": [[0.0, 0.4], [2.2, 0.35], [3.6, 0.85]], "blink": [[0.60, 0.0], [0.66, 1.0], [0.74, 0.0], [3.90, 0.0], [3.96, 1.0], [4.04, 0.0]], "open": e.open, "roar": e.roar, "breath": [[0, 1.0]]}
 	for k: String in _hers: (_hers[k] as Dictionary).merge({"trem": [[0, 0.0]]})
