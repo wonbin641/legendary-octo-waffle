@@ -8,7 +8,7 @@
 - 웹판(`godot-web/`), Windows 설치 파일(GitHub 릴리스의 `Yarr07-Setup.exe`; 1.100.0까지는 `download/`), Android 앱(GitHub 릴리스의 `Yarr07.apk`, 1.107.0부터 테스트용; 1.81.0까지는 `download/`)은 같은 코드에서 내보내기 설정(`godot/export_presets.cfg`)만 바꿔 만듭니다.
 - **PC에서만 서비스** (이 판의 주인이 정함, 1.81.0 뒤(12월 17일)): 주인의 말 "이제 야르07은 Pc에서만 서비스할 생각이니까 모바일앱은 더이상 만들지 말고. 하지만 삭제는하지마."
   - **Android 앱은 테스트용으로 다시 만듭니다** (이 판의 주인이 정함, 1.107.0, C-26): 주인의 말 "그리고 안드로이드 앱은 상업용이 아니로 테스트용으로라도 있어야겠어. 다시 내놓아." 1.81.0 뒤로 1.106.0까지는 만들지 않았습니다. 상업용이 아니라 테스트용이고, 서비스하는 것은 여전히 PC판입니다. 같은 게임을 그대로 담아 내놓을 때마다 설치 파일과 함께 만들고, GitHub 릴리스의 `Yarr07.apk`로 올립니다(받는 주소, 늘 가장 새 버전: <https://github.com/wonbin641/legendary-octo-waffle/releases/latest/download/Yarr07.apk>). 같은 이름과 같은 키라 예전 앱 위에 업데이트로 깔립니다.
-  - 앱은 150 MB라 저장소에 넣지 않습니다(GitHub는 파일 하나에 100 MB까지). 서명 키는 GitHub에 보내지 않습니다: 이 컴퓨터가 서명하고 서명만(`tools/release/apk.sig`, 4 KB, 비밀이 아님) 저장소에 넣으면, GitHub의 컴퓨터가 바이트까지 같은 앱을 만들어 그 서명을 붙입니다(`tools/release/apk.py`의 첫머리).
+  - 앱은 150 MB라 저장소에 넣지 않습니다(GitHub는 파일 하나에 100 MB까지). 서명 키는 GitHub에 보내지 않습니다: 이 컴퓨터가 서명하고 서명만(`tools/release/apk.sig`, 5 KB, 비밀이 아님) 저장소에 넣으면, GitHub의 컴퓨터가 바이트까지 같은 앱을 만들어 그 서명을 붙입니다(`tools/release/apk.py`의 첫머리).
   - 지우지 않는 것: `download/Yarr07.apk`(1.81.0의 것, 고치지 않음), `tools/build_android.sh`, `export_presets.cfg`의 "Android" 설정, 게임 안의 앱·태블릿 코드와 그 시험(`run.gd`의 `_mobile()`), 비공개 저장소 fps-의 서명 키.
   - 웹판은 지울 때까지 지금처럼 만듭니다(아래의 "최종 목표는 스팀"). 휴대폰 브라우저에서도 열리므로 아래의 터치 화면 규칙과 터치 시험(`touch.tscn`)도 그대로입니다.
   - 휴대폰 브라우저의 웹판은 막지 않습니다(주인의 말 "막지마", 1.82.0 때(12월 17일)). 휴대폰으로 들어와도 차단하거나 PC로 가라는 안내를 띄우지 않고 지금처럼 엽니다.
@@ -109,7 +109,7 @@
 - 사용자가 요청한 동작으로 바뀐 경우에만 기대값을 고칠 수 있습니다. 그때는 보고서에 적습니다.
 - 새 기능에는 시험을 더합니다(보통 `godot/tests/run.gd`).
 - **최종 시험 (이 판의 주인이 정함, 1.74.0 뒤; 앞으로도 계속 적용하는 규칙)**: 50번 넘게 돌고 한 번도 실패하지 않은 시험은 `godot/tests/final/`의 최종 시험으로 옮깁니다. 한 번 옮기고 끝나는 것이 아니라 시험이 50번을 채울 때마다 옮깁니다. 최종 시험은 주인이 "최종 테스트 돌려"라고 할 때와, 중간 숫자가 30의 배수인 버전에서 대규모 시험을 돌릴 때(아래 "어떤 시험을 돌릴지") 돌리고, 그 밖에는 돌리지 않습니다.
-  - 돌리기: `godot --headless --path godot res://tests/final/final.tscn` (1,509개, 4분쯤), 조준 시험의 최종 시험 `xvfb-run ... res://tests/final/final_aim.tscn` (9개, 진짜 창 필요), 손가락 시험의 최종 시험 `xvfb-run ... res://tests/final/final_touch.tscn` (21개, 2400 × 1080 창; 1.90.0), 자동 플레이의 최종 시험 `godot --headless --path godot res://tests/final/final_fight.tscn` (6개, 1분쯤; 1.101.0). 무엇을 옮겼고 어떻게 셌는지는 `godot/tests/final/README.md`.
+  - 돌리기: `godot --headless --path godot res://tests/final/final.tscn` (1,517개, 4분쯤), 조준 시험의 최종 시험 `xvfb-run ... res://tests/final/final_aim.tscn` (9개, 진짜 창 필요), 손가락 시험의 최종 시험 `xvfb-run ... res://tests/final/final_touch.tscn` (21개, 2400 × 1080 창; 1.90.0), 자동 플레이의 최종 시험 `godot --headless --path godot res://tests/final/final_fight.tscn` (6개, 1분쯤; 1.101.0). 무엇을 옮겼고 어떻게 셌는지는 `godot/tests/final/README.md`.
   - 세기: 모든 시험이 끝날 때 검사마다 돈 횟수와 실패를 `godot/tests/final/ledger.json`에 적습니다(`tests/ledger.gd`, `tests/ledger.js`). 시험을 돌려 바뀐 이 파일은 그 작업의 커밋에 함께 넣습니다(메인 세션만).
   - 옮기기: 평소 시험 끝에 `N checks have run 50 times or more and never failed`가 나오면 `python3 tools/final_tests.py`로 보고, `python3 tools/final_tests.py move`로 옮기고, 평소 시험을 다시 돌려 통과를 확인한 뒤 보고서에 적습니다. 최종 시험에서 실패한 최종 검사는 규칙대로 평소 시험으로 되돌립니다(`back`). `run` 말고 다른 시험에서 처음으로 옮길 검사가 생기면 그 시험에도 최종 모드를 만듭니다(`godot/tests/final/README.md`의 "옮기기"). 지금 최종 모드가 있는 시험은 `run`, `aim`, `touch`(1.90.0), `fight`(1.101.0)입니다.
   - 아래의 "대규모 시험"(모든 시험)과 주요 명령은 평소 시험입니다. `run.tscn`은 평소 검사(`check`)만 알리고, 최종 검사(`final_check`)와 그것에만 필요한 준비(`if final_mode:` 아래, `final.gd`의 함수)는 건너뜁니다. `aim.tscn`과 `touch.tscn`, `fight.tscn`도 최종 검사는 알리지 않습니다(그 일은 평소에도 함).
@@ -171,7 +171,7 @@
     - 총·조준·사격·게임패드: `aim.tscn`(스테이지 1의 총·열·체력 막대·레이저만은 `--only=guns`, 1.102.0). 터치 화면: `touch.tscn`.
     - 설치 파일로 하는 게임의 낮음과 PC 설정(1.105.0; 화질 단계와 그 아래 단계, 가벼운 렌더러로 다시 켜기, 가벼운 그림자, 수직 동기화와 프레임 제한, 처음 보이는 것 미리 그려 두기: `world.gd`의 `GFX_LEVELS`·`GFX_PC`·`UNDER_PC`·`SEEM`·`govern`, `renderer.gd`, `moonshadow.gd`, `picture.gd`, `rehearsal.gd`): `run.tscn -- --only=pc,ladder`(1분쯤), `aim.tscn -- --only=pc`(두 렌더러 다: opengl3와 vulkan). 무슨 일이 생겨야 나오는 것(총알 자국, 파편, 새 이펙트)을 새로 만들면 그 클래스의 `first()`에 더합니다. 빠뜨리면 설치한 뒤 처음 나올 때 게임이 멈칫하니, `tests/bench.tscn`의 `--first`로 봅니다(`godot/README.md`의 "얼마나 무거운지 재기").
     - 설치 파일로 하는 게임의 최고(1.106.0; 비치는 바닥, 등불의 그림자, 먼 달·해 그림자, 짧은 풀, 고운 가림, 400개까지 남는 총알 자국: `finest.gd`, `lawn.gd`, `aoview.gd`의 `set_fine`, `fx.gd`의 `decal`): `run.tscn -- --only=finest`(30초쯤), `aim.tscn -- --only=finest`(vulkan으로만). 최고를 직접 고를 때만 켜지고 다른 단계의 모습과 빠르기는 그대로여야 합니다(시험이 봄). 스테이지의 땅·길·물·건물을 옮기면 풀이 나는 자리(`Lawn.Plot`을 만드는 곳: `village.gd`, `safari.gd`, `elfwood.gd`, `plain.gd`, `demonroad.gd`)도 고치고, 스테이지 5의 방의 재질을 바꾸면 `Finest.ROOMS`와 눈부심(`aim.tscn -- --only=fplus --room=…`)을 봅니다.
-    - 1인칭의 두 팔(1.106.0; 진짜 총 여덟을 쥔 장갑과 소매, `armart.gd`): `run.tscn -- --only=arms,view3,packs`, `fight.tscn -- --one="view3 hands"`. 총의 모양이나 손의 자리(`gunmodels.gd`의 `M.hands`)를 바꾸면 `tools/arms/build.sh`로 다시 만듭니다(MakeHuman의 자료가 있어야 함, `tools/arms/README.md`).
+    - 1인칭의 두 팔(1.106.0; 진짜 총 여덟을 쥔 장갑과 소매, `armart.gd`): `run.tscn -- --only=arms,view3,packs`, `fight.tscn -- --one="view3 hands"`, `aim.tscn -- --only=law`(두 렌더러; 바람걸음 때 팔도 유리가 되는지, 1.107.0). 총의 모양이나 손의 자리(`gunmodels.gd`의 `M.hands`)를 바꾸면 `tools/arms/build.sh`로 다시 만듭니다(MakeHuman의 자료가 있어야 함, `tools/arms/README.md`).
     - 게임을 끌 때(1.106.0; 엔진이 셰이더를 만드는 중에 꺼도 게임이 끝나는지: `Gfx.wait_looks`): `run.tscn -- --only=shut`(15초쯤).
     - 싸우는 화면(HUD)의 큰 숫자와 글이 하얀 바닥과 눈 위에서도 읽히는지(1.106.0; `hud.gd`의 `_t`와 `EDGE_FROM`): `run.tscn -- --only=edge`(몇 초). 빛을 더하는 셰이더(`blend_add`)를 새로 쓰면 `render_mode`에 `fog_disabled`도 적습니다. 빠지면 엔진의 안개가 그 네모만큼 비쳐 보입니다(같은 묶음의 시험이 봄).
     - 설치 파일로 하는 게임이 켜지는 동안과, 설치한 뒤 처음 가는 스테이지의 작전 판(1.106.0; 이름이 적힌 시작 그림 `boot.png`, "처음 한 번만 그림을 준비합니다 · n%": `Ui.making`, `Rehearsal.share`): `run.tscn -- --only=starting`(몇 초). 시작 그림은 `python3 tools/make_boot.py`로 다시 만듭니다(Pillow가 있어야 함).
@@ -181,11 +181,11 @@
     - 관련된 묶음에 선택지가 없으면 그 시험을 통째로 돌리거나 선택지를 더합니다.
   - 돌린 시험과 건너뛴 시험, 그리고 그렇게 고른 까닭(중간 숫자, 바로 전 버전이 대규모 시험을 돌렸는지)을 보고서의 "확인한 것"에 적습니다.
 - 주요 명령(자세한 목록은 `godot/README.md`의 "만들기와 시험"):
-  - `godot --headless --path godot res://tests/run.tscn` (평소 시험 649개, 9분쯤)
+  - `godot --headless --path godot res://tests/run.tscn` (평소 시험 842개, 9분쯤)
   - `godot --headless --path godot res://tests/fight.tscn` (자동 플레이; 한 판만은 `-- --one="fight 5"`)
   - `xvfb-run ... res://tests/touch.tscn`, `res://tests/aim.tscn` (진짜 창 필요)
   - `node godot/tests/web_sound.js`, `(cd server && npm test)`
-  - 최종 시험 `godot --headless --path godot res://tests/final/final.tscn` (1,509개, 4분쯤), `xvfb-run ... res://tests/final/final_aim.tscn` (9개), `xvfb-run ... res://tests/final/final_touch.tscn` (21개, 1.90.0), `godot --headless --path godot res://tests/final/final_fight.tscn` (6개, 1.101.0): 주인이 "최종 테스트 돌려"라고 할 때와, 중간 숫자가 30의 배수인 버전의 대규모 시험에서만
+  - 최종 시험 `godot --headless --path godot res://tests/final/final.tscn` (1,517개, 4분쯤), `xvfb-run ... res://tests/final/final_aim.tscn` (9개), `xvfb-run ... res://tests/final/final_touch.tscn` (21개, 1.90.0), `godot --headless --path godot res://tests/final/final_fight.tscn` (6개, 1.101.0): 주인이 "최종 테스트 돌려"라고 할 때와, 중간 숫자가 30의 배수인 버전의 대규모 시험에서만
 
 ## 스킬과 터치 UI 규칙 (이 판의 주인이 정함, 1.71.0; 1.74.0 뒤에 더함)
 

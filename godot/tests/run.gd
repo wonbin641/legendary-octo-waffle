@@ -11529,7 +11529,7 @@ func _coin() -> void:
 		[fell, used, gm.cont_on, gm.ended, pl.hp, pl.invuln, gm.safe_t, full, g.reload_t, g.throws.left, gm.infected, gm.poison_t, gm.burn_t, pl.jet_on, Store.coins(), coins0, lines, ups[0], gm.conts])
 	var logged: Array = Store.coin_fix(Store.save.coin, Store.today()).get("log", [])
 	var log_want := [int(floor(Store.now_unix() * 1000.0)), 1, "f" + ("h" if Store.mode() == "hard" else "e")]
-	check("1.91.0 (the owner's B-86: \"어디스테이지에서 몇시에 코인 몇개를 썼고\"): the coin used on the continue screen goes into the coin history with the second (to the millisecond) it was used, the stage it was used in (1, 컨테이너 부두), the mode and that it was a free one",
+	final_check("1.91.0 (the owner's B-86: \"어디스테이지에서 몇시에 코인 몇개를 썼고\"): the coin used on the continue screen goes into the coin history with the second (to the millisecond) it was used, the stage it was used in (1, 컨테이너 부두), the mode and that it was a free one",
 		used and not logged.is_empty() and logged.back() == log_want, [logged, log_want])
 	final_check("응애 at your side, fallen before you, stays fallen as you get up (the owner's: \"코인을 썼다고 응애는 살아나지 않아\")", pal_fell and not P.up, [pal_fell, P.up])
 	var bf = en.list[1] if en.list[0].boss else en.list[0]
@@ -12146,7 +12146,7 @@ func _records() -> void:
 	Store.save = Store.save0(); Store.fix_save(); var steps: Array = []
 	for q: Array in [[2, 300], [0, 500], [0, 400], [1, 100], [0, 400], [3, 50], [1, 90]]:
 		steps.push_back([Store.rec_add("t1", q[0], q[1]), best.call("t1"), text.call("t1")])
-	check("1.93.0 (the owner's: \"가장 적게 쓴 코인으로 하고 코인이 같으면 빨리깬 순으로\"): a stage's records stand by the fewest coins used, and of as many by the fastest: a clear without a coin goes over a faster one with two, the fastest of all with three coins is none of the five kept; as good as one there already, it goes after it; best[key], what the rest of the game asks, is always the first one's time",
+	final_check("1.93.0 (the owner's: \"가장 적게 쓴 코인으로 하고 코인이 같으면 빨리깬 순으로\"): a stage's records stand by the fewest coins used, and of as many by the fastest: a clear without a coin goes over a faster one with two, the fastest of all with three coins is none of the five kept; as good as one there already, it goes after it; best[key], what the rest of the game asks, is always the first one's time",
 		steps == [[0, 300, "2,300,6"], [0, 500, "0,500,6;2,300,6"], [0, 400, "0,400,6;0,500,6;2,300,6"], [2, 400, "0,400,6;0,500,6;1,100,6;2,300,6"], [1, 400, "0,400,6;0,400,6;0,500,6;1,100,6;2,300,6"],
 			[-1, 400, "0,400,6;0,400,6;0,500,6;1,100,6;2,300,6"], [3, 400, "0,400,6;0,400,6;0,500,6;1,90,6;1,100,6"]] and Store.REC_KEEP == 5, steps)
 	var was: String = text.call("t1"); var again: Dictionary = Store.save0(); again.merge(JSON.parse_string(JSON.stringify(Store.save)), true); Store.save = again; Store.fix_save(); Store.fix_save(); var back_same: Dictionary = (Store.save.rec as Dictionary).duplicate()
@@ -12170,7 +12170,7 @@ func _records() -> void:
 		return [gm.stats.coins, gm.stats.rank, gm.stats.record, best.call("t1"), text.call("t1")]
 	var runs: Array = [run.call(2, 250.0), run.call(0, 400.9), run.call(0, 300.0), run.call(1, 100.0)]
 	Store.settings.god = true; runs.push_back(run.call(0, 50.0)); var god_none: bool = Store.no_record(); Store.settings.god = false; runs.push_back(run.call(0, 300.0))
-	check("the game's own clears go in with the coins used in them and their whole seconds: the first (two coins, 4:10) is first and no record beaten; one without a coin, slower (6:40), beats it; faster still (5:00), too; the fastest of all with a coin (1:40) comes third and is no record; with 무적 on (a replay) none is kept; the same time again beats nothing",
+	final_check("the game's own clears go in with the coins used in them and their whole seconds: the first (two coins, 4:10) is first and no record beaten; one without a coin, slower (6:40), beats it; faster still (5:00), too; the fastest of all with a coin (1:40) comes third and is no record; with 무적 on (a replay) none is kept; the same time again beats nothing",
 		runs == [[2, 0, false, 250, "2,250,6"], [0, 0, true, 400, "0,400,6;2,250,6"], [0, 0, true, 300, "0,300,6;0,400,6;2,250,6"], [1, 2, false, 300, "0,300,6;0,400,6;1,100,6;2,250,6"],
 			[0, -1, false, 300, "0,300,6;0,400,6;1,100,6;2,250,6"], [0, 1, false, 300, "0,300,6;0,300,6;0,400,6;1,100,6;2,250,6"]] and god_none and Store.save.cleared == [1], runs)
 	# (a team mode won: its own records, the time alone)
@@ -12179,7 +12179,7 @@ func _records() -> void:
 		gm.tm = ToyMatch.create("rush"); gm.tm.game = gm; gm.ended = false; gm.conts = 0; gm.stats = {"shots": 0, "hits": 0, "kills": 0, "heads": 0, "earned": 0, "time": secs}; gm.replay = Store.save.best.has("t9r"); gm.win_match()
 		wins.push_back([gm.stats.rec, gm.stats.rank, gm.stats.record, best.call("t9r"), text.call("t9r")])
 	gm.tm = null; gm.stage = 1
-	check("a team mode won goes among its own records, the fastest first (no coin can be used in one)",
+	final_check("a team mode won goes among its own records, the fastest first (no coin can be used in one)",
 		wins == [["t9r", 0, false, 411, "0,411,6"], ["t9r", 0, true, 380, "0,380,6;0,411,6"], ["t9r", 2, false, 380, "0,380,6;0,411,6;0,500,6"]], wins)
 	# ---- a save from before the records: its best times go in, their coins none where that is sure, else not known
 	var old := {"t1": 201, "t5": 90, "t9r": 300, "t10": 640, "r13": 3, "t18": 50}
@@ -12197,19 +12197,19 @@ func _records() -> void:
 	var kept := {"t1": "0,300,2;1,200,3"}; var used := {"use": {"aa": 1}}
 	var a_same: Array = from.call(used, "hard", kept, {"t1": 300}); var a_fast: Array = from.call(used, "hard", kept, {"t1": 250}); var a_tie: Array = from.call(used, "hard", kept, {"t1": 200})
 	var a_sure: Array = from.call({}, "hard", {"t1": "0,300,2"}, {"t1": 250}); var a_slow: Array = from.call({}, "hard", {"t1": "0,300,2;0,310,2"}, {"t1": 400}); var a_gone: Array = from.call({}, "hard", kept, {})
-	check("an older game on the same account lowers the best time alone: a time none of the records has goes in among them (its coins not known: after those without a coin, before those with one), and the first record is the best again; one of them already: nothing new; surely without a coin: first; a best time slower than them all, as no game leaves it, stands alone; nothing won, no records",
+	final_check("an older game on the same account lowers the best time alone: a time none of the records has goes in among them (its coins not known: after those without a coin, before those with one), and the first record is the best again; one of them already: nothing new; surely without a coin: first; a best time slower than them all, as no game leaves it, stands alone; nothing won, no records",
 		a_same == [kept, {"t1": 300}] and a_fast == [{"t1": "0,300,2;?,250;1,200,3"}, {"t1": 300}] and a_tie == [kept, {"t1": 300}] and a_sure == [{"t1": "0,250;0,300,2"}, {"t1": 250}] and a_slow == [{"t1": "0,400"}, {"t1": 400}] and a_gone == [{}, {}], [a_same, a_fast, a_tie, a_sure, a_slow, a_gone])
 	# ---- a save code: the best times alone; the other mode's records stay
 	from.call({}, "hard", {"t1": "0,300,2;1,200,3", "t9r": "0,99,2"}, {"t1": 300, "t9r": 99, "t2": 77}); var code: String = SaveCode.encode(Store.save)
 	Store.set_mode("easy"); Store.rec_add("t1", 0, 60); Store.replace_save(SaveCode.decode(code)); var c_in: Dictionary = (Store.save.rec as Dictionary).duplicate(); var c_best := int(Store.save.best.t1); Store.rec_add("t1", 1, 10); var c_one: String = text.call("t1")
 	Store.set_mode("hard"); var c_hard: Dictionary = (Store.save.rec as Dictionary).duplicate(); Store.replace_save(); var c_wiped := [Store.save.rec, Store.save.best]
-	check("a save code brings the best times alone, the coins they took not known; the other mode's records stay its own; the progress wiped, no records",
+	final_check("a save code brings the best times alone, the coins they took not known; the other mode's records stay its own; the progress wiped, no records",
 		c_in == {"t1": "?,300", "t2": "?,77"} and c_best == 300 and c_one == "?,300;1,10,6" and c_hard == {"t1": "0,300,2;1,200,3", "t9r": "0,99,2", "t2": "0,77"} and c_wiped == [{}, {}], [c_in, c_best, c_one, c_hard, c_wiped])
 	# ---- the account: two devices that made different things of an old time's coins are not asked which to keep; a new record is new progress
 	var dev := func(coin: Dictionary, rec = null, b: Dictionary = {"t1": 201}) -> Dictionary: from.call(coin, "hard", rec, b); return Store.save.duplicate(true)
 	var d_sure: Dictionary = dev.call({}); var d_dark: Dictionary = dev.call(used); var d_new: Dictionary = dev.call({}, {"t1": "0,201;0,250,6"}); var d_old: Dictionary = d_sure.duplicate(true); d_old.erase("rec")
 	var d_far: Dictionary = dev.call({}, {"t1": "0,201;1,150,6"}, {"t1": 201}); var d_far2: Dictionary = dev.call(used, {"t1": "?,201;1,150,6"}, {"t1": 201})
-	check("two devices on one account that made different things of an old time's coins (one knows no coin was ever used) hold the same progress, as does the save as 1.92.0 wrote it: nothing to ask the player; a clear more is new progress",
+	final_check("two devices on one account that made different things of an old time's coins (one knows no coin was ever used) hold the same progress, as does the save as 1.92.0 wrote it: nothing to ask the player; a clear more is new progress",
 		Cloud.same(d_sure, d_dark) and Cloud.same(d_old, d_dark) and Cloud.same(d_far, d_far2) and not Cloud.same(d_sure, d_new) and not Cloud.same(d_sure, d_far), [Store.by_mode(d_sure).hard.rec, Store.by_mode(d_dark).hard.rec, Store.by_mode(d_new).hard.rec])
 	# ---- the names: every mode's own key is in its stage's list, under its name; coins where the game lets you go on with one
 	var keys_bad: Array = []; var all_keys: Array = []; var with_coins: Array = []
@@ -12296,7 +12296,7 @@ func _records_screens(gm: Game) -> void:
 	clear_.call("t1", 0, 199.0); var in_rows: Array = (u.ov.recs as Node).find_children("*", "PanelContainer", true, false); var in_was: bool = in_rows.all(func(r): return (r as Control).modulate.a == 0.0)
 	u.settle_motion(); var in_now: bool = in_rows.all(func(r): return (r as Control).modulate.a == 1.0)
 	u.calm = true; clear_.call("t1", 0, 199.0); var in_calm: bool = (u.ov.recs as Node).find_children("*", "PanelContainer", true, false).all(func(r): return (r as Control).modulate.a == 1.0); u.calm = false
-	check("the records come in one after another as the sheet opens; with 움직임 줄이기 on they are there at once; three on a very low screen, this clear always among them (rec_pick)",
+	final_check("the records come in one after another as the sheet opens; with 움직임 줄이기 on they are there at once; three on a very low screen, this clear always among them (rec_pick)",
 		in_was and in_now and in_calm and Ui.rec_pick(5, 3, 3) == [0, 2, 3] and Ui.rec_pick(5, 1, 3) == [0, 1, 2] and Ui.rec_pick(2, 1, 3) == [0, 1] and Ui.rec_pick(5, 4, 4) == [0, 1, 3, 4] and Ui.rec_pick(5, -1, 4) == [0, 1, 2, 3], [in_was, in_now, in_calm])
 	# ---- at every size the touch rules name: nothing off the screen, squeezed, cut short or too small; the whole list in sight on the result sheet
 	var sizes := [[Vector2(915, 412), [0.0, 0.0, 0.0, 0.0], true, 1.0], [Vector2(780, 360), [0.0, 0.0, 0.0, 0.0], true, 1.0], [Vector2(740, 320), [0.0, 0.0, 0.0, 0.0], true, 1.0],
@@ -12950,7 +12950,7 @@ func _kitchen() -> void:
 	Store.save.cleared = [17]; st_open.push_back(Store.stage_open(17)); var nx17: Array = Store.next_stages(17)
 	Store.settings.dev = true; var dev_open := [Store.stage_open(17), Store.stage_open(19), Store.stage_open(20), Store.stage_open(18)]; Store.settings.dev = false
 	Store.save = keep_save; Store.settings.dev = keep_dev
-	check("stage 5-1 (1.87.0, the owner's guide): the kitchen, stage 17, of the toys' world as the room is; next after the room in the order, its tag 5-1; it opens once the room is cleared and stays open once cleared itself; after it 5-2 (the bathroom, made in 1.89.0, the owner's guide: it opens once the kitchen is cleared since the yard, 5-2 till then, went in 1.92.0), after that 5-3 (the living room, 1.90.0); no stage 18 left, not even in developer mode; on the 작전 board under 5 (five rows since 1.89.0)",
+	final_check("stage 5-1 (1.87.0, the owner's guide): the kitchen, stage 17, of the toys' world as the room is; next after the room in the order, its tag 5-1; it opens once the room is cleared and stays open once cleared itself; after it 5-2 (the bathroom, made in 1.89.0, the owner's guide: it opens once the kitchen is cleared since the yard, 5-2 till then, went in 1.92.0), after that 5-3 (the living room, 1.90.0); no stage 18 left, not even in developer mode; on the 작전 board under 5 (five rows since 1.89.0)",
 		Store.ST_TOY_KITCHEN == 17 and Store.is_toy(17) and Store.toy_map(17) == "kitchen" and Store.toy_map(9) == "room" and not Store.is_toy(10)
 		and Store.STAGE_ORDER.find(17) == Store.STAGE_ORDER.find(9) + 1 and Store.STAGE_TAG[17] == "5-1" and Store.STAGE_TAG[19] == "5-2" and Store.STAGE_TAG[20] == "5-3" and not Store.STAGE_TAG.has(18)
 		and st_open == [false, true, true] and nx9 == [10, 17] and nx17 == [19] and dev_open == [true, true, true, false] and Store.playable().has(17) and Store.STAGE_ORDER.find(19) == Store.STAGE_ORDER.find(17) + 1 and Store.STAGE_ORDER.find(20) == Store.STAGE_ORDER.find(19) + 1 and not Store.STAGE_ORDER.has(18)
@@ -13531,7 +13531,7 @@ func _living_screens() -> void:
 			if r.position.x < -0.5 or r.end.x > mu.board.size.x + 0.5 or r.position.y < float(G.head) - 0.5 or r.end.y > mu.board.size.y - float(G.foot) + 0.5: box_bad.push_back(["out", z[0], r])
 		if not on_page: box_bad.push_back(["on no page", z[0]])
 	mu.zoom = 1.0; mu.queue_free()
-	check("stage 5-3 (1.90.0, the owner's guide; 5-4 till 1.92.0): U-01, its place on the 작전 board: [4, 3] under 5-2 (beside it till the yard went), its track from 5-2, among the stages built, the board five rows, no two stages on one cell, 6-A and 6-B where they were ([4, 4], [3, 4]); at the five sizes (a phone's, a Galaxy's, a low phone's, a tablet's enlarged, a computer's) its box on a page, inside the board, 44 points or more each way",
+	final_check("stage 5-3 (1.90.0, the owner's guide; 5-4 till 1.92.0): U-01, its place on the 작전 board: [4, 3] under 5-2 (beside it till the yard went), its track from 5-2, among the stages built, the board five rows, no two stages on one cell, 6-A and 6-B where they were ([4, 4], [3, 4]); at the five sizes (a phone's, a Galaxy's, a low phone's, a tablet's enlarged, a computer's) its box on a page, inside the board, 44 points or more each way",
 		Ui.NODE_AT[20] == [4, 3] and Ui.TRACKS.has([19, 20]) and Ui.BUILT.has(20) and Ui.board_rows() == 5 and shared.is_empty() and Ui.NODE_AT[13] == [4, 4] and Ui.NODE_AT[16] == [3, 4] and box_bad.is_empty(),
 		box_bad if not box_bad.is_empty() else [shared, box_at])
 	# ---- U-02: the enemy book: the nine cards, each from the kinds' tables; the "5-3" chip (5-4's till 1.92.0) at the five sizes
@@ -13774,7 +13774,7 @@ func _living() -> void:
 	Store.save.cleared = [20]; st_open.push_back(Store.stage_open(20)); var nx19: Array = Store.next_stages(19); var nx20: Array = Store.next_stages(20)
 	Store.settings.dev = true; var dev_open := Store.stage_open(20); Store.settings.dev = false
 	Store.save = keep_save; Store.settings.dev = keep_dev
-	check("stage 5-3 (1.90.0, the owner's guide; 5-4 till the yard went, 1.92.0): the living room, stage 20, of the toys' world as the room, the kitchen and the bathroom are; next after the bathroom in the order, its tag 5-3; it opens once the bathroom is cleared and stays open once cleared itself, nothing after it; on the 작전 board in the fourth row under 5-2, its notes and its track from 5-2; nothing to win but the stage (Meta), no boss stage; its light baked to a file of its own, its names, colours and kinds on the tactical map",
+	final_check("stage 5-3 (1.90.0, the owner's guide; 5-4 till the yard went, 1.92.0): the living room, stage 20, of the toys' world as the room, the kitchen and the bathroom are; next after the bathroom in the order, its tag 5-3; it opens once the bathroom is cleared and stays open once cleared itself, nothing after it; on the 작전 board in the fourth row under 5-2, its notes and its track from 5-2; nothing to win but the stage (Meta), no boss stage; its light baked to a file of its own, its names, colours and kinds on the tactical map",
 		Store.ST_TOY_LIVING == 20 and Store.is_toy(20) and Store.toy_map(20) == "living" and Store.TOY_MAP[20] == "living" and Store.STAGE_ORDER.find(20) == Store.STAGE_ORDER.find(19) + 1 and Store.STAGE_TAG[20] == "5-3"
 		and st_open == [false, false, true, true] and nx19 == [20] and nx20.is_empty() and dev_open and Store.playable().has(20) and int(Store.NEEDS[20]) == 19 and Store.SOON == [12]
 		and int(Game.STAGES[20].goal) == 100 and not Game.BOSS.has(20) and Ui.BUILT.has(20) and Ui.NODE_AT[20] == [4, 3] and Ui.NODE_AT[19] == [4, 2] and Ui.TRACKS.has([19, 20]) and Ui.board_rows() == 5 and Ui.NOTE.has(20)
@@ -13797,7 +13797,7 @@ func _living() -> void:
 	var tv_in := [RoomArt.tv_mats.size() > 40, RoomArt.tv_mats.all(func(m: ShaderMaterial) -> bool: return (m.get_shader_parameter("tv_at") as Vector3).is_equal_approx(LivingFx.TV_LIGHT.at)),
 		RoomArt.tv_mats.all(func(m: ShaderMaterial) -> bool: return absf(float((m.get_shader_parameter("tv_k") as Vector2).y) - cos(deg_to_rad(float(LivingFx.TV_LIGHT.angle)))) < 1e-4),
 		not RoomArt.tv_mats.is_empty() and (RoomArt.tv_mats[0].get_shader_parameter("tv_col") as Vector3).length() > 0.001]
-	check("5-3 is played in the living room (ToyLiving), the sweep of its hundred toys alone (no team mode offered there): drawn and lit as the living room (RoomArt's and RoomLight's map), indoors (the dome only the plain sky), no toy room's rug in it; the low sun %.1f° over the floor (the guide's 13°), two lights of its own (the fire, the arc lamp) and the television's in the room's own materials (the guide's 10.3 sixth step: where it stands, how far and wide it reaches, its colour lit), more than 300 things in the way; its six parts named on the maps" % sun_deg,
+	final_check("5-3 is played in the living room (ToyLiving), the sweep of its hundred toys alone (no team mode offered there): drawn and lit as the living room (RoomArt's and RoomLight's map), indoors (the dome only the plain sky), no toy room's rug in it; the low sun %.1f° over the floor (the guide's 13°), two lights of its own (the fire, the arc lamp) and the television's in the room's own materials (the guide's 10.3 sixth step: where it stands, how far and wide it reaches, its colour lit), more than 300 things in the way; its six parts named on the maps" % sun_deg,
 		K != null and K.tm == null and gm.tm == null and not ToyMatch.offered(20) and RoomArt.map == "living" and RoomLight.map == "living" and not ToyRoom.rug_on and gm.goal == 100
 		and w.dome.material_override == w.sky_mat and absf(sun_deg - 13.0) < 0.6 and lights.size() == 2 and tv_in.size() == 4 and bool(tv_in[0]) and bool(tv_in[1]) and bool(tv_in[2]) and bool(tv_in[3]) and Phys.colliders.size() > 300 and ToyLiving.NAMES.size() == 6,
 		["%d ms" % build_ms, Phys.colliders.size(), lights.size(), RoomArt.tv_mats.size(), tv_in, sun_deg, RoomArt.map, RoomLight.map, ToyRoom.rug_on, gm.goal])
@@ -14160,7 +14160,7 @@ func _living() -> void:
 		for nn: Array in P.NAMES:
 			if nn[0] != nm[0] and Vector2(float(nn[1]) - float(nm[1]), float(nn[2]) - float(nm[2])).length() < 20.0: nm_bad.push_back([nm[0], nn[0]])
 	var plan_l := ToyHud.plan_image("living"); var plan_bt := ToyHud.plan_image("bathroom"); var plan_r := ToyHud.plan_image("room"); var plan_k := ToyHud.plan_image("kitchen")
-	check("the map's six names, each over what it names (the TV and its console, the clock and the shelf, the fireplace, the windows, the round rug, the sofa and the piano: each nearer its own name than any other), 20 m and more apart; the paper map is the living room's own plan (%d pieces), not the room's, the kitchen's nor the bathroom's" % P.PLAN.size(),
+	final_check("the map's six names, each over what it names (the TV and its console, the clock and the shelf, the fireplace, the windows, the round rug, the sofa and the piano: each nearer its own name than any other), 20 m and more apart; the paper map is the living room's own plan (%d pieces), not the room's, the kitchen's nor the bathroom's" % P.PLAN.size(),
 		nm_bad.is_empty() and P.NAMES.size() == 6 and plan_l != null and plan_l.get_width() == plan_r.get_width() and plan_l.get_data() != plan_r.get_data() and plan_l.get_data() != plan_k.get_data()
 		and plan_l.get_data() != plan_bt.get_data() and P.PLAN.size() >= 20, nm_bad)
 	# ---- the piano (L-14): its 52 white keys from G3 at the west end to G5 at the east, all in G major; a key goes down 0.25 under
@@ -16307,7 +16307,7 @@ func _savanna_music() -> void:
 			var p: AudioStreamPlayer = M._s[d][k]; var st: AudioStream = p.stream
 			if not (st is AudioStreamOggVorbis) or absf(st.get_length() - 96.0 * 60.0 / 122.0) > 1e-4 or not (st as AudioStreamOggVorbis).loop or p.bus != &"Music" or st != M._s[0][k].stream: bad.push_back([d, k])
 	var cl: AudioStream = M._s_call.stream; var whole: Array = Music.S_PARTS.values()
-	check(H + "its files (tools/make_savanna_music.py): the band, the choir, the flute and the fight's band, 24 bars at 122 beats a minute each to the sample, going round whole on the music's bus, the two decks on the same four; the tamed one's call once, under 4 s; the song's four parts (the dawn, the song, the fight, the whistle) are the guide's, bars 1, 5, 13 and 21 on, all 24 of them",
+	final_check(H + "its files (tools/make_savanna_music.py): the band, the choir, the flute and the fight's band, 24 bars at 122 beats a minute each to the sample, going round whole on the music's bus, the two decks on the same four; the tamed one's call once, under 4 s; the song's four parts (the dawn, the song, the fight, the whistle) are the guide's, bars 1, 5, 13 and 21 on, all 24 of them",
 		bad.is_empty() and Music.S_STEMS == ["band", "choir", "flute", "war"] and absf(Music.S_LOOP - 96.0 * 60.0 / 122.0) < 1e-4 and cl is AudioStreamOggVorbis and not (cl as AudioStreamOggVorbis).loop and cl.get_length() < 4.0 and M._s_call.bus == &"Music"
 		and whole == [[0, 4], [4, 12], [12, 20], [20, 24]] and Music.S_PARTS.keys() == ["dawn", "song", "fight", "whistle"], [bad, cl.get_length() if cl != null else -1.0, Music.S_PARTS])
 	# ---- its numbers, read from the tool that made it
@@ -16328,11 +16328,11 @@ func _savanna_music() -> void:
 		if a.size() != b.size() or not a.keys().all(func(k: String) -> bool: return b.has(k) and absf(float(a[k][0]) - float(b[k][0])) < 1e-9 and absf(float(a[k][1]) - float(b[k][1])) < 1e-9): same = false
 	for n: String in Music.S_PARTS:
 		if not py_parts.has(n) or float(py_parts[n][0]) != Music.S_PARTS[n][0] or float(py_parts[n][1]) != Music.S_PARTS[n][1]: same = false
-	check(H + "the two states' mix, the parts' bars, its loudness in the game and the silence before the call are tools/make_savanna_music.py's, number for number (read from the tool itself: so what it and tools/check_savanna_music.py measure is the game's)",
+	final_check(H + "the two states' mix, the parts' bars, its loudness in the game and the silence before the call are tools/make_savanna_music.py's, number for number (read from the tool itself: so what it and tools/check_savanna_music.py measure is the game's)",
 		same and Music.S_MIX.keys() == ["calm", "fight"] and number.call("S_GAIN") == Music.S_GAIN and number.call("CALL_PRE") == Music.S_CALL_PRE, [py_mix, py_parts, number.call("S_GAIN"), number.call("CALL_PRE")])
 	# ---- going in
 	run.call({}, 2.5); M.log.clear(); M.update(dt, calm, dt); var s0: Dictionary = M.status(); var first: Array = Music.S_STEMS.map(func(k: String) -> float: return snappedf(heard.call(0, k), 0.01))
-	check(H + "going in (the lab's lift, the helicopter over the savanna): the song from its first bar, the dawn, whole on its first beat: the band at 0.8, the choir at 0.55, the flute at 0.6, the fight's band going round at nothing; the second deck not playing",
+	final_check(H + "going in (the lab's lift, the helicopter over the savanna): the song from its first bar, the dawn, whole on its first beat: the band at 0.8, the choir at 0.55, the flute at 0.6, the fight's band going round at nothing; the second deck not playing",
 		s0.what == "savanna" and s0.s_on and s0.s_part == "dawn" and s0.s_state == "calm" and absf(float(s0.s_time)) < 1e-6 and s0.playing == ["s_band", "s_choir", "s_flute", "s_war"] and s0.s_decks == [true, false] and first == [0.8, 0.55, 0.6, 0.0], [s0, first])
 	# ---- nobody after you: the dawn, the song, the whistle, round and round
 	var seen := []; var t := 0.0; var both := 0.0; var sins := []; var jumps := []
@@ -16863,7 +16863,7 @@ func _v3_kept() -> void:
 			else: Store.settings[["view3", "hero"][i]] = q[i]
 		Store.fix_settings(d0); got.push_back([Store.settings.view3, Store.settings.hero])
 	var s0 := Store.save0(); reset_test_state()
-	check("1.95.0 (the owner's: \"3인칭으로도 바꿀수있게하고 … 남자,여자 2개\"): a new player sees the fight in 1인칭, as the man; both choices are kept with this device's settings (not in the save an account carries, so an older game on it has nothing to lose there); settings from before them, or with anything else written there, come out as they began",
+	final_check("1.95.0 (the owner's: \"3인칭으로도 바꿀수있게하고 … 남자,여자 2개\"): a new player sees the fight in 1인칭, as the man; both choices are kept with this device's settings (not in the save an account carries, so an older game on it has nothing to lose there); settings from before them, or with anything else written there, come out as they began",
 		[d0.view3, d0.hero, t0.view3, t0.hero] == [false, "man", false, "man"] and got == [[false, "man"], [false, "man"], [true, "man"], [true, "woman"], [false, "man"]] and not s0.has("view3") and not s0.has("hero"), [[d0.view3, d0.hero, t0.view3, t0.hero], got])
 
 ## the two bodies as they are made: their bones, how tall they are, which way they face, every corner on bones that are there
@@ -20869,8 +20869,8 @@ func _law_huge(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: Camer
 			else: C._begin(blow); step.call(6.6 if blow == "roar" else 1.9, true, watch)
 			C._end_roar(); row.append_array([most[0] > 50.0, most[1] > 0.1, snappedf(most[2], 0.01)])
 		hold[way[0]] = row
-	check("전쟁의 포효 before him (\"슈퍼아머(경직,밀림없음)\"): his roar neither slows nor pushes you, his shoulder and his fist do not throw you, and all of them hurt as they did; the dwarf's 룬 갑주 keeps off the slowing (상태이상) and not the push",
-		hold["none"].slice(0, 5) == [true, true, 0.6, true, true] and hold["none"][6] and hold["none"][7] and hold["ward"].slice(0, 5) == [true, true, 1.0, true, true] and hold["cry"] == [true, false, 1.0, true, false, 1.0, true, false, 1.0], hold)
+	check("전쟁의 포효 before him (\"슈퍼아머(경직,밀림없음)\"): his roar neither slows nor pushes you, his shoulder and his fist do not throw you, and all of them hurt as they did; the dwarf's 룬 갑주 keeps off nothing of it, in a stage of the undead (C-ㅂ-12, the owner's: \"좀비스테이지에서는 패시브가 없는것과 똑같아\")",
+		hold["none"].slice(0, 5) == [true, true, 0.6, true, true] and hold["none"][6] and hold["none"][7] and hold["ward"] == hold["none"] and hold["cry"] == [true, false, 1.0, true, false, 1.0, true, false, 1.0], hold)
 	Store.save.law.won = []; gm.begin(1)
 
 ## 악마의 날개, what the demon's run leaves the 주인공 to have always (1.107.0, the owner's, C-ㄷ-10: "패시브 스킬이고 점프하면 기존보다 몇배의 높이로 점프한다.한4~5m정도.
@@ -21136,16 +21136,16 @@ func _law_whisper2(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: C
 			seed(2202); gm.begin(Store.ST_GIANT); var C: Colossus = en.colossus; C.mode = "fight"; C.rig.place(Vector3(0, 0, -6.0), 0.0); C.rig.play("", false, 1.0, 0.01); C.e.alert = true; C.e.awake = true; C.wait = 1e9; C.next = ""; C.spawn_t = 1e9
 			for k: String in ["roar", "name", "eat", "slam", "throw", "charge", "stomp", "tear", "sweep"]: C.told[k] = true
 			pl.reset(0.0, 14.0, 0.0); pl.pos.y = Phys.ground_at(0.0, 2.0, 14.0, 0.4); pl.hp = pl.max_hp; pl.held = false; pl.chute = false; pl.stun_t = 0.0; gm.infected = false; var at := pl.pos; var W := en.whisper; Whisper.pick(way if way != "" else "ball"); if act == "tear": for i in 3: C._one(Vector3(-2.0 + 2.0 * i, 0, -12.0), true)
-			C._begin(act); var pressed := way == ""; var harm := 0.0; var T := 0.0; var h0: float = C.e.hp
+			C._begin(act); var pressed := way == ""; var harm := 0.0; var T := 0.0; var h0: float = C.e.hp; var sent := {}
 			for i in roundi(7.0 / DT):
-				C.wait = 1e9; C.next = ""; T += DT; pl.invuln = 0.0; pl.vel = Vector3.ZERO; pl.pos = at; pl.launched = false; cam.position = at + Vector3(0.0, Player.EYE, 0.0); en.update(DT, T); pr.update(DT); W.update(DT); w.ruins.update(DT); gm.fx.update(DT); harm += pl.max_hp - pl.hp; pl.hp = pl.max_hp; gm.infected = false
+				C.wait = 1e9; C.next = ""; T += DT; pl.invuln = 0.0; pl.vel = Vector3.ZERO; pl.pos = at; pl.launched = false; cam.position = at + Vector3(0.0, Player.EYE, 0.0); en.update(DT, T); _law_thrown(C, at, sent); pr.update(DT); W.update(DT); w.ruins.update(DT); gm.fx.update(DT); harm += pl.max_hp - pl.hp; pl.hp = pl.max_hp; gm.infected = false
 				var up := C.fly.filter(func(f): return not f.hit).size() + C.herd.filter(func(d): return d.st == Colossus.FLY and not d.hit).size()
 				if not pressed and up >= (1 if act == "throw" or way == "ball" else 3): pressed = W.press()
 			row.append_array([roundi(harm), roundi(h0 - C.e.hp), W.total])
 		huge[act] = row
 	check("...2-2's giant (1.102.0): the car or the piece of road he throws, and the three dead he tears off himself and throws, go back into him in both ways: nothing of it is yours, and he has what you would have had",
 		huge["throw"][0] == int(Colossus.CAR[0]) and huge["throw"][1] == 0 and huge["throw"][3] == 0 and huge["throw"][4] >= int(Colossus.CAR[0]) and huge["throw"][5] == 1 and huge["throw"][6] == 0 and huge["throw"][7] >= int(Colossus.CAR[0]) and huge["throw"][8] == 1
-		and huge["tear"][0] >= int(Colossus.TORN) and huge["tear"][1] == 0 and huge["tear"][3] == 0 and huge["tear"][4] >= int(Colossus.TORN) and huge["tear"][6] == 0 and huge["tear"][7] >= int(Colossus.TORN) * 3 and huge["tear"][8] == 3, huge)
+		and huge["tear"][0] >= int(Colossus.TORN) and huge["tear"][1] == 0 and huge["tear"][3] == 0 and huge["tear"][4] >= int(Colossus.TORN) * 3 and huge["tear"][5] == 3 and huge["tear"][6] == 0 and huge["tear"][7] >= int(Colossus.TORN) * 3 and huge["tear"][8] == 3, huge)
 	var team := {}
 	for way: String in ["ball", "all"]:
 		Whisper.pick(way); Store.settings.toyMode = "rush"; gm.begin(9); pl.chute = false; pl.held = false; pl.pos = Vector3(20.0, 0.0, 20.0); var M: ModeRush = gm.tm.mode; M.phase = "play"; var row := []
@@ -21248,6 +21248,14 @@ func _law_whisper3(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: C
 		bad.is_empty() and got.size() == 14 + KitchenShots.KINDS.size() and got["1 bullet"][0][2] == 11.0 and got["4-2 arrow"][0][2] == 35.0 and got["4-3 stars"][0].slice(2) == [120.0, 10, true], [got.size(), bad if not bad.is_empty() else got])
 	Whisper.pick("ball"); Store.settings.wings = true; Store.settings.toyMode = "sweep"; Store.save.law.won = []; gm.begin(1)
 
+## the dead 2-2's giant has just thrown, each sent at the very middle of you and none turning, one on its feet, one on its side, one on its head: as they
+## are thrown one of the three comes near you, and whether it strikes you goes by how it tumbles
+func _law_thrown(C: Colossus, at: Vector3, sent: Dictionary) -> void:
+	for d: Colossus.Dead in C.herd:
+		if d.st != Colossus.FLY or sent.has(d): continue
+		var B := Basis(Vector3.RIGHT, [0.0, PI / 2.0, PI][sent.size() % 3]); sent[d] = true; d.spin = Vector3.ZERO; d.e.g.global_basis = B
+		var to := at + Vector3(0, 0.9, 0) - B.y * 0.9 * d.e.scale; const T := 0.9; d.v = (to - d.e.g.global_position) / T + Vector3(0, 0.5 * 14.0 * T, 0)
+
 ## ...2-2's giant and stage 5's team battles; what does not stop; its five seconds, its thirty, its words and sounds
 func _law_whisper4(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: Camera3D) -> void:
 	Store.save = Store.save0(); Store.save.cleared = Array(Store.playable()); Store.fix_save(); Store.settings.god = false; Store.settings.realmMode = "solo"; Store.settings.toyMode = "sweep"; Store.settings.wings = false; Law.swear("orc"); Store.save.law.won = ["demon"]; const DT := 1.0 / 60.0
@@ -21261,9 +21269,9 @@ func _law_whisper4(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: C
 			for k: String in ["roar", "name", "eat", "slam", "throw", "charge", "stomp", "tear", "sweep"]: C.told[k] = true
 			pl.reset(0.0, 14.0, 0.0); pl.pos.y = Phys.ground_at(0.0, 2.0, 14.0, 0.4); pl.hp = pl.max_hp; pl.held = false; pl.chute = false; pl.stun_t = 0.0; gm.infected = false; var at := pl.pos; var W := en.whisper; if act == "tear": for i in 3: C._one(Vector3(-2.0 + 2.0 * i, 0, -12.0), true)
 			if late: W.press(); W.left = 99.0
-			C._begin(act); var need := 1 if act == "throw" else 3; var harm := [0.0, 0.0]; var T := 0.0; var from := {}; var far := 0.0; var stood := 0; var went := -1.0
+			C._begin(act); var need := 1 if act == "throw" else 3; var harm := [0.0, 0.0]; var T := 0.0; var from := {}; var far := 0.0; var stood := 0; var went := -1.0; var sent := {}
 			for i in roundi(11.0 / DT):
-				C.wait = 1e9; C.next = ""; T += DT; pl.invuln = 0.0; pl.vel = Vector3.ZERO; pl.pos = at; pl.launched = false; cam.position = at + Vector3(0.0, Player.EYE, 0.0); en.update(DT, T); pr.update(DT); W.update(DT); w.ruins.update(DT); gm.fx.update(DT); harm[1 if went >= 0.0 else 0] += pl.max_hp - pl.hp; pl.hp = pl.max_hp; gm.infected = false
+				C.wait = 1e9; C.next = ""; T += DT; pl.invuln = 0.0; pl.vel = Vector3.ZERO; pl.pos = at; pl.launched = false; cam.position = at + Vector3(0.0, Player.EYE, 0.0); en.update(DT, T); _law_thrown(C, at, sent); pr.update(DT); W.update(DT); w.ruins.update(DT); gm.fx.update(DT); harm[1 if went >= 0.0 else 0] += pl.max_hp - pl.hp; pl.hp = pl.max_hp; gm.infected = false
 				var L := W.theirs()
 				if not W.on and went < 0.0 and L.size() >= need: W.press(); W.left = 99.0
 				if W.on:

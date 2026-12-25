@@ -1260,7 +1260,7 @@ func _view3_check() -> void:
 	var beside: Array = []
 	for kd: String in HeroArt.KINDS:
 		Store.settings.hero = kd; Store.settings.view3 = true; main.apply_settings()
-		main.command("start 9"); await _frames(4); pl.invuln = 1e9; await _until(func() -> bool: return pl.grounded and not pl.chute, 20.0); await _wait(0.5); main.game.stats.time = 200.0; main.game.finish(); main.game._result_t = 0.05
+		main.command("start 9"); await _frames(4); pl.invuln = 1e9; await _until(func() -> bool: return pl.grounded and not pl.chute, 20.0); await _wait(0.5); main.game.stats.time = 200.0; main.game.finish(); main.game.enemies.clear(); main.game._result_t = 0.05   # (no toy is left once the stage is won: one of those left alive here drove before the camera now and then and hid her, 1.107.0)
 		await _until(func() -> bool: return main.state == "gameover", 12.0); await _wait(2.4)
 		var sheet: Rect2 = (ui.screens.over.get_meta("panel") as Control).get_global_rect(); var h: Hero = v.hero; var is_: Array = [main.state, main.game.result, main.vcam == v.cam, h.kind]
 		var head := v.cam.unproject_position(h.at + Vector3(0, 1.8, 0)); var feet := v.cam.unproject_position(h.at); main.set_process(false); await _frames(2)
@@ -1402,6 +1402,7 @@ func _ship_check() -> void:
 	var gfx := str(Store.settings.gfx); var hud_: bool = main.hud.visible; var cam: Camera3D = main.cam; var out := {}
 	var stand := func(stage: int) -> void:
 		main.command("start %d" % stage); await _frames(3); main.set_process(false); main.view.visible = false; main.ui.visible = false; main.hud.visible = false; for e in main.enemies.list: e.g.visible = false; e.bar.visible = false
+		for n: Node3D in [main.laser, main.laser_body, main.beam_dot, main.laser_dot]: n.visible = false   # (the pointer of 응애's laser rifle, which the whole run leaves in your hands: seen from elsewhere its beam hung the length of the corridor)
 		if main.cut != null and main.cut.has_method("skip"): main.cut.skip()
 	var look := func(eye: Vector3, at: Vector3, fov := 74.0) -> Image: cam.fov = fov; cam.global_position = eye; cam.look_at(at); await _frames(4); cam.global_position = eye; cam.look_at(at); await _frames(2); return _picture()
 	var gold := func(c: Color) -> bool: return c.r > 0.35 and c.g > c.r * 0.35 and c.g < c.r * 0.85 and c.b < c.r * 0.45

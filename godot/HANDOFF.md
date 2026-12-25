@@ -1,4 +1,4 @@
-# HANDOFF · 세션 B → C · 1.92.0 · 2026-12-22 (KST) · 1.93.0 ~ 1.106.0 (세션 C) 에서 고친 줄에는 그 번호를 적음
+# HANDOFF · 세션 B → C · 1.92.0 · 2026-12-22 (KST) · 1.93.0 ~ 1.107.0 (세션 C) 에서 고친 줄에는 그 번호를 적음
 
 <!-- 기계용 인계 요약. 주인: "인간의 언어를 쓰지 않아도 좋아" (B-88).
      우선순위: CLAUDE.md > 이 파일 > README·AUDIO·REVIEW. 숫자와 이름은 1.92.0 코드에서 확인한 것.
@@ -7,7 +7,7 @@
 ## 0 · meta
 
 ```yaml
-version: 1.106.0                 # godot/export_presets.cfg (version/name, file_version, product_version "1.106.0.0"), godot/project.godot (config/version); 이 파일을 쓴 때는 1.92.0
+version: 1.107.0                 # godot/export_presets.cfg (version/name, file_version, product_version "1.107.0.0", 안드로이드의 version/code 1107000 은 build_android.sh 가 셈), godot/project.godot (config/version); 이 파일을 쓴 때는 1.92.0
 bump: {feature: minor, fix: patch}
 head: "main == demon-maps (2d67364 다음의 이 파일 커밋)"
 session_from:
@@ -31,7 +31,7 @@ live:
     read: public                 # 올릴 때 shared_live=public, artifact_title="Yarr 07 Godot"
     version_at_handoff: 1798182289-564a   # 1.106.0 (1.105.0 은 1798160660-66db, 1.104.1 은 1798126245-9fb6, 1.104.0 은 1798124986-b1c4, 1.103.0 은 1798111407-2da3, 1.102.0 은 1798092828-453d, 1.101.0 은 1798052607-3446, 1.100.1 은 1798047500-aeac, 1.100.0 은 1798045340-f358, 1.99.1 은 1798040496-2190, 1.99.0 은 1798027994-c0e8, 1.98.0 은 1798013473-fed2, 1.97.0 은 1797991535-0e0b, 1.96.0 은 1797966784-d6d2, 1.95.1 은 1797960636-e68d, 1.95.0 은 1797958895-a323, 1.94.0 은 1797942702-9f19, 1.93.0 은 1797937718-b18f, B 가 넘길 때는 1797913328-8f05, 1.92.0); 올리기 전 list_files 로 지금 판 확인
     url: https://claude.ai/artifact/JwrYiMwk3xpzqHehckcnXq
-  apk: "1.81.0 에서 멈춤 (PC 전용 정책; 지우지 않음)"
+  apk: https://github.com/wonbin641/legendary-octo-waffle/releases/latest/download/Yarr07.apk   # 1.107.0 부터 다시, 테스트용 (주인의 말 C-26; 서비스는 PC 만). 저장소의 download/Yarr07.apk 는 1.81.0 그대로 두고 지우지 않음
 ```
 
 ## 1 · boot
@@ -272,6 +272,7 @@ counts_1_97_0: {run: 402, aim: 47, touch: 19, web_sound: 48, final_run: 1335}   
 counts_1_98_0: {run: 417, aim: 47, touch: 19, web_sound: 48, final_run: 1335}   # 스테이지 3 의 코뿔소 run 14 (rhino) 와 하늘 run 1 (sky) 더함; 관련 묶음만 돌림 (417 은 셈으로 낸 수)
 counts_1_99_0: {run: 410, aim: 47, touch: 19, web_sound: 48, final_run: 1364}   # 스테이지 3 의 얼룩말 run 13 (zebra), 동물의 피 run 9 (blood), 코뿔소의 걸음 run 1 (rhino) 더함, 예전 얼룩말의 모양을 보던 최종 1 지움, 50번을 채운 30 (1.77.1 의 화염방사기 1, 1.78.0 의 4-1, 1.80.0 의 코인 등) 을 최종으로 옮김; run 은 통째로 돌림 (410, 12월 23일)
 counts_1_99_1: {run: 410, aim: 48, touch: 19, web_sound: 48, final_run: 1366}   # 하늘과 3-1 의 먼 산 run 2 (sky) · aim 1 (sky; vulkan 으로도 따로) 더함, run 2 (roomlook 1, coin 1) 를 최종으로 옮김; run 과 aim 을 통째로 돌림 (aim 719 s, LIMIT_S 900)
+counts_1_107_0: {run: 842, aim: 66, touch: 30, fight: 91, web_sound: 56, final_run: 1517, final_aim: 9, final_touch: 21, final_fight: 6}   # 관련 시험만의 차례지만 다섯 세션을 합쳐 run·fight·touch 를 통째로, aim 은 통째로(opengl3)와 묶음마다(vulkan) 돌림. 합친 세션들의 run 201 (스테이지 1·1-2 의 사람과 1-3 결투, 2-N, 4 의 우주선과 순찰 로봇, 6 의 보상과 비기) 더함, 50번을 채운 run 17 을 최종으로 옮김. aim 의 patrol·worn·pc·finest 는 통째로 돌릴 때는 안 나옴
 counts_1_106_0: {run: 646, aim: 58, touch: 25, fight: 68, web_sound: 56, final_run: 1512, final_touch: 21, final_fight: 6}   # 관련 시험만의 차례지만 그림과 총·손을 모든 스테이지에서 고쳐 run·fight 를 통째로, aim 은 묶음마다 두 렌더러로 돌림. 설치판의 최고 run 7 · aim 3 (finest; vulkan 만, 통째로 돌릴 때는 안 나옴), 1인칭의 두 팔 run 4 (arms), 끌 때 run 1 (shut), 싸우는 화면의 숫자와 빛을 더하는 셰이더 run 2 (edge), 켜지는 동안과 처음 가는 스테이지 run 2 (starting) 더함, 50번을 채운 run 13 (코뿔소 9 등) 과 touch 1 (초기화면) 을 최종으로 옮김
 counts_1_105_0: {run: 643, aim: 58, touch: 26, fight: 68, web_sound: 56, final_run: 1499, final_fight: 6}   # 관련 시험만의 차례지만 그리는 방식을 거의 모든 곳에서 고쳐 run·fight 를 통째로, aim 은 묶음마다 두 렌더러로 돌림. PC 판의 낮음 run 37 (pc) · aim 4 (pc; opengl3 4, vulkan 3; 통째로 돌릴 때는 안 나옴), 광선검 조직원의 소매뼈 run 1 (saber) 더함, 50번을 채운 run 11 (5-2 욕실의 적·놀이·보스·화면) 을 최종으로 옮김; 최종 검사 하나 (낮음 아래의 단계) 의 기대값을 주인의 말대로 바꿈
 counts_1_104_1: {run: 613, aim: 58, touch: 26, fight: 68, web_sound: 56, final_run: 1488, final_fight: 6}   # 관련 시험만: 기린·코끼리의 다리가 몸에 이어지는지 run 1 (tame) 더함; run 은 tame·blood·view3, fight 는 3·7·8·view3 places, aim 은 tame (두 렌더러)
@@ -434,10 +435,10 @@ skills: ["game-detail-bar (SKILL.md 59 KB, 무거움)", "game-asset-pipeline"]
   owner_decides: "1-2 칼빛 (빨강 한 자루 / 파랑 두 자루 그대로?), 샛별-4 의 날개 길이 28.4 m (그림) 또는 35 m 쯤 (분석), 샛별-9 의 소리, 2-2 보스의 음악, 5-2 거인의 싸움, 오크·악마의 보상"
   next: "사자 (C-19 의 뒷부분) 는 1.103.0 에 함 (아래)"
 - id: merge_1_107_0
-  what: "C-26 (주인의 말 \"… 안드로이드 앱은 상업용이 아니로 테스트용으로라도 있어야겠어. 다시 내놓아. claude/tender-newton-nwjyf3 브랜치 합쳐. 지금 작업 완료된 세션 브랜치 합쳐.\"): ㄱ claude/tender-newton-nwjyf3, C-ㄷ stage6-race (오크·악마의 보상, 비기의 범위 표시, 스테이지 6 의 이지모드), C-ㄱ stage4-drone-a (우주선의 모습, 격투 순찰 로봇), C-ㅁ stage1 (스테이지 1·1-1·1-2 의 모든 조직원, 1-3 광선검 결투, 낡은 컨테이너·크레인), B 의 버그 노트를 합침. 그때 일하던 세 브랜치는 합치지 않음: C-ㅂ claude/focused-cannon-ue6a4b, C-ㄹ stage5, C-ㄴ stage-final"
+  what: "C-26 (주인의 말 \"… 안드로이드 앱은 상업용이 아니로 테스트용으로라도 있어야겠어. 다시 내놓아. claude/tender-newton-nwjyf3 브랜치 합쳐. 지금 작업 완료된 세션 브랜치 합쳐.\"): ㄱ claude/tender-newton-nwjyf3, C-ㄷ stage6-race (오크·악마의 보상, 비기의 범위 표시, 스테이지 6 의 이지모드), C-ㄱ stage4-drone-a (우주선의 모습, 격투 순찰 로봇), C-ㅁ stage1 (스테이지 1·1-1·1-2 의 모든 조직원, 1-3 광선검 결투, 낡은 컨테이너·크레인), C-ㅂ claude/focused-cannon-ue6a4b (2-N 무한 웨이브, 2-1 의 지는 법을 스테이지 2 와 같게, 좀비 스테이지에서 룬 갑주 없음, 2-2 의 넓어진 도시와 한 발에 터지는 머리), B 의 버그 노트를 합침. 그때 아직 일하던 두 브랜치는 합치지 않음: C-ㄹ stage5 (1e10ebc 까지 봄: 5-2 거인의 싸움과 컷씬), C-ㄴ stage-final (3a54a93 까지 봄: 최종장 1·2)"
   state: done
-  code: {android: "tools/build_android.sh + tools/release/apk.py·apk.sig, release.sh 의 app (README '릴리스'); 서명 키는 이 컴퓨터에만", light: "Gfx.pic·light_pics, tools/half_pictures.py, export_presets.cfg 의 Web·Android exclude_filter (README '묶음의 크기'); 웹판의 데이터가 한도까지 1.7 MB 남음"}
-  met: "스테이지 6 의 액티브 스킬 셋과 악마의 날개와 드워프의 포탑은 1-3 결투에서 쓸 수 없게 함 (주인의 말 '주인공은 광선검밖에 못씀'); 저절로 되는 룬 갑주와 피의 갈증은 됨. 최고에서 우주선의 바닥판은 서 있는 것을 비춤 (ShipArt.mirror), 휴대폰의 우주선은 낮음의 모습"
+  code: {android: "tools/build_android.sh + tools/release/apk.py·apk.sig, release.sh 의 app (README '릴리스'); 서명 키는 이 컴퓨터에만", light: "Gfx.pic·light_pics, tools/half_pictures.py, export_presets.cfg 의 Web·Android exclude_filter (README '묶음의 크기'); 웹판의 데이터가 한도까지 1.2 MB 남음"}
+  met: "스테이지 6 의 액티브 스킬 셋과 악마의 날개와 드워프의 포탑은 1-3 결투에서 쓸 수 없게 함 (주인의 말 '주인공은 광선검밖에 못씀'); 저절로 되는 룬 갑주와 피의 갈증은 됨. 최고에서 우주선의 바닥판은 서 있는 것을 비춤 (ShipArt.mirror), 휴대폰의 우주선은 낮음의 모습. 바람걸음은 1.106.0 의 두 팔도 투명하게 함 (cloak.gd _arms). 2-2 의 거인에게 준 피해는 Enemies._yours 한 곳에서 피의 갈증과 포탑의 게이지로 감 (C-ㅂ 의 _fill 과 겹쳐서 하나만 남김). 숨은 나를 좀비가 찾는 자리는 Game._flow_at 과 Colossus._you (마지막으로 본 자리)"
   known_weak: ["앱을 진짜 휴대폰에서 해 보지 못함 (여기에는 에뮬레이터가 없음)", "합친 것 모두 봇과 자동 조작으로만 봄", "순찰 로봇이 무거움: 로봇 여섯을 앞에 두면 웹판 낮음 518 → 755 ms (이 컨테이너)", "최종 검사 스물 남짓 바뀜: 최종 시험을 권함"]
   owner_decides: "악마의 속삭임의 세 방식 가운데 하나 (C-ㄷ 는 시간정지를 권함), 순찰 로봇의 옆차기를 더 자주?, 바닥의 노란 선과 07 도 바래게?"
 - id: pc_high_1_106_0

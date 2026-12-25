@@ -37,6 +37,7 @@ class Dead:
 	var e: Enemies.Foe; var of: Colossus; var st := COME; var t := 0.0; var wild := true; var way := 1.0; var r := 8.0; var sp := 4.6
 	var to := Vector3.ZERO; var v := Vector3.ZERO; var spin := Vector3.ZERO; var slot := 0; var off := Vector3.ZERO; var stuck := 0.0; var path := PackedVector2Array(); var at := 0; var moan := 0.0; var cry := 0.0; var hit := false; var back := false; var stop = null; var grown := 1.0; var std: Array = []   # (std: where a shot meets it as it stands: Enemies._build's parts)
 	func held() -> bool: return st == HAND or st == MOUTH or st == FLY
+	func middle() -> Vector3: return e.g.global_position + e.g.global_basis.y * 0.9   # (of its body, whichever way up it is in the air)
 
 var en: Enemies; var e: Enemies.Foe; var game = null; var player: Player; var fx: Fx; var ruins: Ruins = null
 var body: ColossusArt.Body; var rig: ColossusRig; var R := RandomNumberGenerator.new(); var root: Node3D
@@ -1005,7 +1006,7 @@ func _run(d: Dead, dt: float) -> void:
 func _air(d: Dead, dt: float) -> void:
 	if d.back: _home(d)
 	if not d.hit and _halt() != null: d.e.pos = _halt().still(d, d.e.g.global_position, d.v, dt); d.e.g.global_position = d.e.pos; return
-	var f := d.e; d.t += dt; d.v.y -= 14.0 * dt; var p := f.g.global_position; var v := d.v * dt; var l := v.length(); var q := p + v; var mid := p + f.g.global_basis.y * 0.9
+	var f := d.e; d.t += dt; d.v.y -= 14.0 * dt; var p := f.g.global_position; var v := d.v * dt; var l := v.length(); var q := p + v; var mid := d.middle()
 	if l > 0.0001 and Phys.raycast_static(mid, v / l, l + 0.3): d.v = Vector3(-d.v.x * 0.2, minf(d.v.y, 0.0), -d.v.z * 0.2); q = p
 	if d.back: q.y = maxf(q.y, Phys.ground_at(q.x, q.y + 0.6, q.z, 0.3) + 0.3)   # (on his way back he skims the ground, he does not lie down on it)
 	if player != null and not d.hit and f.alive and (player.pos + Vector3(0, 0.9, 0)).distance_to(q + f.g.global_basis.y * 0.9) < 1.25: d.hit = true; _hit_you(TORN, p, 5.0, 3.0, "torn")

@@ -285,7 +285,9 @@ func _gather(all: bool, dt: float) -> int:
 			if not (all or _comes(at, f.v, R, c, dt)): continue
 			C.fly.remove_at(i); en.animals.unwarn(); _send({"p": at, "v": f.v, "n": f.node, "by": C.e, "src": at, "dmg": float(Colossus.CAR[0]), "r": 0.0, "nose": 0.0, "spin": f.w, "car": f, "w": 1.1}, all, c)
 		for d: Colossus.Dead in C.herd:
-			if d.st == Colossus.FLY and not d.hit and not d.back and (all or _comes(d.e.pos + Vector3(0, 0.9, 0), d.v, 0.0, c, dt)): d.back = true; d.hit = true; d.t = 0.0; _count(d.e.pos + Vector3(0, 0.9, 0), c, all)   # (one of the dead he threw: he flies back as he is, Colossus._air)
+			if d.st != Colossus.FLY or d.hit or d.back: continue
+			var m := d.middle()   # (it tumbles as it comes: with the place 0.9 m over its feet taken for its middle, as at first, one that came upside down went through the ball)
+			if all or _comes(m, d.v, 0.01, c, dt): d.back = true; d.hit = true; d.t = 0.0; _count(m, c, all)   # (one of the dead he threw: he flies back as he is, Colossus._air)
 	for S: Array in [KitchenShots.list, LivingShots.list]:
 		var kit := is_same(S, KitchenShots.list)
 		for i in range(S.size() - 1, -1, -1):
