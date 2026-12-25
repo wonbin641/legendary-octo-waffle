@@ -9,7 +9,7 @@
 ```yaml
 version: 1.106.0                 # godot/export_presets.cfg (version/name, file_version, product_version "1.106.0.0"), godot/project.godot (config/version); 이 파일을 쓴 때는 1.92.0
 bump: {feature: minor, fix: patch}
-head: "main == demon-maps (a7b649a 다음의 이 파일 커밋)"
+head: "main == demon-maps (2d67364 다음의 이 파일 커밋)"
 session_from:
   letter: B
   id: session_01Kp9ZNhnbGpidhnYuQazbVY
@@ -29,7 +29,7 @@ live:
     title: "Yarr 07 Godot"
     slug: 91540e1a-2863-4929-bd3d-66d61eaccad8
     read: public                 # 올릴 때 shared_live=public, artifact_title="Yarr 07 Godot"
-    version_at_handoff: 1798160660-66db   # 1.105.0 (1.104.1 은 1798126245-9fb6, 1.104.0 은 1798124986-b1c4, 1.103.0 은 1798111407-2da3, 1.102.0 은 1798092828-453d, 1.101.0 은 1798052607-3446, 1.100.1 은 1798047500-aeac, 1.100.0 은 1798045340-f358, 1.99.1 은 1798040496-2190, 1.99.0 은 1798027994-c0e8, 1.98.0 은 1798013473-fed2, 1.97.0 은 1797991535-0e0b, 1.96.0 은 1797966784-d6d2, 1.95.1 은 1797960636-e68d, 1.95.0 은 1797958895-a323, 1.94.0 은 1797942702-9f19, 1.93.0 은 1797937718-b18f, B 가 넘길 때는 1797913328-8f05, 1.92.0); 올리기 전 list_files 로 지금 판 확인
+    version_at_handoff: 1798182289-564a   # 1.106.0 (1.105.0 은 1798160660-66db, 1.104.1 은 1798126245-9fb6, 1.104.0 은 1798124986-b1c4, 1.103.0 은 1798111407-2da3, 1.102.0 은 1798092828-453d, 1.101.0 은 1798052607-3446, 1.100.1 은 1798047500-aeac, 1.100.0 은 1798045340-f358, 1.99.1 은 1798040496-2190, 1.99.0 은 1798027994-c0e8, 1.98.0 은 1798013473-fed2, 1.97.0 은 1797991535-0e0b, 1.96.0 은 1797966784-d6d2, 1.95.1 은 1797960636-e68d, 1.95.0 은 1797958895-a323, 1.94.0 은 1797942702-9f19, 1.93.0 은 1797937718-b18f, B 가 넘길 때는 1797913328-8f05, 1.92.0); 올리기 전 list_files 로 지금 판 확인
     url: https://claude.ai/artifact/JwrYiMwk3xpzqHehckcnXq
   apk: "1.81.0 에서 멈춤 (PC 전용 정책; 지우지 않음)"
 ```
@@ -324,6 +324,7 @@ only_groups: [accounts, font, ladder, toyroom, skill, toyorder, noshop, steady, 
 glare_one_room: "aim.tscn -- --only=toy|fplus --room=kitchen|bath|living (1.97.0; fplus 는 방마다 2분쯤, 셋 모두면 10분 넘게); 연기만은 fplus --room=smoke (1.99.1)"
 glare_rule: "거의 흰 픽셀 (밝기 > 0.92) 화면 3% 미만, 두 렌더러 모두; 평균 밝기 하한 MEAN_*; 칠·플라스틱은 *Art.WHITE_CAP / RoomKit.cap"
 times_min: {run_full: 6, final: 4, aim_full: 13, touch_full: 7, web_sound: 6, living_bots: 7}   # 1.100.0 에 다른 시험과 나란히 돌려 잰 것 (final 은 1.90.0)
+sizes_1_106_0: {setup_exe: 124640032, index_pck: 93084984, artifact_MiB: 94.9}   # 늘어난 것은 1인칭의 두 팔 (고운 메시와 그림은 설치 파일에만). 1.105.0 은 113005637, 91554320, 93.4
 sizes_1_103_0: {setup_exe: 112956570, index_pck: 91509244, myzak_zip: 97673082, artifact_MiB: 93.4}   # (1.105.0 부터 마이작 ZIP 을 만들지 않아 그 한도 100 MB 는 상관없음)
 sizes_1_102_0: {setup_exe: 111611715, index_pck: 90014744, myzak_zip: 96329619, artifact_MiB: 92.1}   # 크기를 줄인 길은 README '묶음의 크기'
 sizes_1_101_0: {setup_exe: 81660197, index_pck: 59591500, myzak_zip: 66322535, artifact_MiB: 63.5}   # 1.100.1 은 80601728, 58335808, 65233229, 62.4; 1.100.0 은 80602124 (릴리스의 것), 58335776, 65233274; 1.99.1 은 71280373, 48652700, 55789761
