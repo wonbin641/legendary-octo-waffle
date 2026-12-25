@@ -4,7 +4,7 @@
 #
 #   1. 릴리스의 설치 파일을 받아 시험한 것과 같은지 보고, 묻지 않고 설치 (/S)
 #   2. 화면 없이 모든 스테이지를 2초씩 (--headless -- --smoke)
-#   3. 처음 켜는 사람처럼 창을 띄워서: Enter로 초기화면, 메인메뉴, 작전 판을 지나 스테이지 1까지 들어가고, 단계마다 화면을 찍음
+#   3. 처음 켜는 사람처럼(탐색기에서 골라 Enter로 켬): 게임이 다른 창들 앞에 뜨는지 보고, Enter로 초기화면, 메인메뉴, 작전 판을 지나 스테이지 1까지 들어가고, 단계마다 화면을 찍음
 #      (고화질 렌더러 Forward+). 이 컴퓨터에는 그래픽 카드가 없어서 Direct3D의 소프트웨어 렌더러(WARP)로 그림
 #   4. 그래픽 설정을 낮음으로 두고 다시: 게임이 스스로 다시 켜져 가벼운 렌더러(OpenGL)로 그리는지, 다음부터 그렇게 켜지게 적어 두는지
 #   5. 낮음으로 한 번 더: 두 번째부터는 멈칫하지 않는지 (셰이더를 저장해 두었는지)
@@ -37,8 +37,7 @@ rm -f "$U"/logs/*.log
 
 window() {   # $1 what it is called, $2 what the log of the game that was seen says of its renderer, $3 the seconds at each step
 	local n=$1 want=$2 t=$SECONDS i
-	"$EXE" &
-	N=$n O=$O T=$3 powershell -NoProfile -ExecutionPolicy Bypass -File tools/release/windows_look.ps1 | tr -d '\r' | tee -a "$OUT/result.txt"
+	N=$n O=$O T=$3 E=$(cygpath -w "$EXE") powershell -NoProfile -ExecutionPolicy Bypass -File tools/release/windows_look.ps1 | tr -d '\r' | tee -a "$OUT/result.txt"
 	grep -q "^NOT OK: $n" "$OUT/result.txt" && bad=1
 	for i in $(seq 1 120); do running || break; sleep 1; done
 	if running; then no "$n: still in the computer two minutes after its window was closed"; taskkill //F //IM Yarr07.exe; else say "ok: $n: closed, $((SECONDS - t)) s after it was started"; fi

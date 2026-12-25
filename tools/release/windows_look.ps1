@@ -1,8 +1,17 @@
-# Called by windows.sh: goes through the menus of the running game with the Enter key, tells second by second whether the
-# screen moves, takes a picture of the screen at each step, and closes the game's window at the end.
-# (environment: N its name, O the folder for the pictures, T the seconds at each step: "40 40 60 60")
+# Called by windows.sh: starts the game as a player does (picked in an Explorer window, Enter), goes through its menus with
+# the Enter key, tells second by second whether the screen moves and whether the game is in front of the other windows, takes
+# a picture of the screen at each step, and closes the game's window at the end.
+# (environment: N its name, E the game's file, O the folder for the pictures, T the seconds at each step: "40 40 60 60")
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();'
+Add-Type -Namespace W -Name U -MemberDefinition @'
+[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+[DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);
+[DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, int[] r);
+[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+[DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, UIntPtr e);
+[DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+'@
 [void][W.U]::SetProcessDPIAware()
 $who = $env:N; $to = $env:O; $secs = $env:T.Split(' ') | ForEach-Object { [int]$_ }
 
@@ -27,6 +36,26 @@ function Shot([string]$name) {
 	$s.Save("$to\${who}-${name}.jpg", ([System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq 'image/jpeg' }), $e); $s.Dispose(); $i.Dispose()
 	$c = @{}; foreach ($k in (Grid)) { $c[$k] = 1 }; return $c.Count
 }
+# whose window is in front of the others: a program's name and number
+function Front {
+	$q = [uint32]0; [void][W.U]::GetWindowThreadProcessId([W.U]::GetForegroundWindow(), [ref]$q)
+	$p = Get-Process -Id $q -ErrorAction SilentlyContinue
+	if ($null -eq $p -or $q -eq 0) { return 'nothing' }; return "$($p.ProcessName) $q"
+}
+# the game picked in an Explorer window that a mouse has been clicked on, and Enter: so Windows takes it for the player's own doing
+function Start-AsPlayer {
+	Start-Process explorer.exe "/select,`"$($env:E)`""
+	for ($n = 0; $n -lt 60; $n++) {
+		Start-Sleep -Milliseconds 500
+		$x = (New-Object -ComObject Shell.Application).Windows() | Where-Object { $_.FullName -like '*explorer.exe' } | Select-Object -Last 1
+		if ($null -ne $x -and -not $x.Busy) { break }
+	}
+	if ($null -eq $x) { "NOT OK: ${who}: no Explorer window"; return }
+	Start-Sleep 3; $r = New-Object int[] 4; [void][W.U]::GetWindowRect([IntPtr]$x.HWND, $r)
+	[void][W.U]::SetForegroundWindow([IntPtr]$x.HWND); [void][W.U]::SetCursorPos([int](($r[0] + $r[2]) / 2), $r[1] + 14); [W.U]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); [W.U]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
+	Start-Sleep 1; "${who}: before it is started, in front: $(Front)"
+	[System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+}
 # the game's process, once it has a window (it may just be starting itself again)
 function Game([int]$wait) {
 	for ($n = 0; $n -le $wait; $n++) {
@@ -36,7 +65,7 @@ function Game([int]$wait) {
 	}
 }
 # what the screen does for so many seconds: "moves", "a little" (a clock, a light), "still", "stuck" (the window does not
-# answer: the game is at work on something), "gone", each with the seconds it lasted
+# answer: the game is at work on something), "gone", each with the seconds it lasted; "behind": another window is in front
 function Watch([int]$secs) {
 	$t = [Diagnostics.Stopwatch]::StartNew(); $was = Grid; $said = @(); $now = ''; $from = 0
 	while ($t.Elapsed.TotalSeconds -lt $secs) {
@@ -44,21 +73,28 @@ function Watch([int]$secs) {
 		$p = Get-Process Yarr07 -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -Last 1
 		$g = Grid; $d = 0; for ($k = 0; $k -lt $g.Length; $k++) { if ($g[$k] -ne $was[$k]) { $d++ } }; $was = $g
 		$w = if ($null -eq $p) { 'gone' } elseif (-not $p.Responding) { 'stuck' } elseif ($d -gt $g.Length * 0.04) { 'moves' } elseif ($d -gt 0) { 'a little' } else { 'still' }
+		if ($null -ne $p -and -not (Front).StartsWith('Yarr07 ')) { $w += ' behind' }
 		if ($w -ne $now) { $s = [int]$t.Elapsed.TotalSeconds; if ($now -ne '') { $said += "$now $($s - $from)" }; $now = $w; $from = $s }
 	}
 	return ($said + "$now $([int]$t.Elapsed.TotalSeconds - $from)") -join ', '
 }
 
-$t = Get-Date
+Start-AsPlayer
+$t = Get-Date; $c = [Diagnostics.Stopwatch]::StartNew(); $f = ''; $fs = @()
+while ($c.Elapsed.TotalSeconds -lt 15) { $g = Front; if ($g -ne $f) { $fs += "$($c.Elapsed.TotalSeconds.ToString('0.0')) $g"; $f = $g }; Start-Sleep -Milliseconds 100 }
+"${who}: in front (after so many seconds): $($fs -join ', ')"
 if ($null -eq (Game 180)) { "NOT OK: ${who}: no window in three minutes"; Get-Process Yarr07 -ErrorAction SilentlyContinue | Stop-Process -Force; exit }
-"${who}: a window after $([int]((Get-Date) - $t).TotalSeconds) s"
+if ((Front).StartsWith('Yarr07 ')) { "ok: ${who}: the game is in front" } else { "NOT OK: ${who}: the game is behind $(Front)" }
 $n = 0
 foreach ($s in @('title', 'menu', 'brief', 'play')) {
 	$p = Game 60; if ($null -eq $p) { "NOT OK: ${who}: gone before $s"; exit }
-	if ($s -ne 'title') { [void][W.U]::SetForegroundWindow($p.MainWindowHandle); Start-Sleep -Milliseconds 500; [System.Windows.Forms.SendKeys]::SendWait('{ENTER}') }
+	if ($s -ne 'title') {
+		if (-not (Front).StartsWith('Yarr07 ')) { "${who}: brought to the front before $s" }
+		[void][W.U]::SetForegroundWindow($p.MainWindowHandle); Start-Sleep -Milliseconds 500; [System.Windows.Forms.SendKeys]::SendWait('{ENTER}') }
 	$m = Watch $secs[$n]; $n++
 	$k = Shot $s; $p = Game 60; if ($null -eq $p) { "NOT OK: ${who}: gone at $s"; exit }
 	"${who}: ${s}: $k colours on the screen, processor $([int]$p.CPU) s, memory $([int]($p.WorkingSet64 / 1MB)) MB; the screen (seconds): $m"
 	if ($k -lt 12) { "NOT OK: ${who}: $s shows next to nothing" }
 }
 $p = Game 60; if ($null -ne $p) { [void]$p.CloseMainWindow() }
+(New-Object -ComObject Shell.Application).Windows() | Where-Object { $_.FullName -like '*explorer.exe' } | ForEach-Object { $_.Quit() }
