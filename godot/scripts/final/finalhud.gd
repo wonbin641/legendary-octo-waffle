@@ -112,7 +112,8 @@ func draw(H: Hud, ci, s: Vector2, c: Vector2, touch: bool, kin: float) -> void:
 	var vw := minf(280.0, s.x * 0.42); var by := s.y - 26.0; var y0 := by - 40.0; var hw := H._t(ci, m.f_mono, str(ceili(pl.hp)), 16.0, y0, 34, Hud.INK); H._t(ci, m.f_mono, "체력", 16.0 + hw + 10.0, y0 + 18.0, 10, Hud.STEEL)
 	ci.draw_rect(Rect2(16, by, vw, 8), Color(Hud.INK, 0.12)); ci.draw_rect(Rect2(16, by, vw * H.ghost, 8), Color(1, 82 / 255.0, 96 / 255.0, 0.55)); ci.draw_rect(Rect2(16, by, vw * pct / 100.0, 8), Hud.bar_color(pct / 100.0, m.time, H.heal_t)); ci.draw_rect(Rect2(16, by, vw, 8), Hud.LINE, false, 1.0)
 	# the belt (or how long till the next is in) and the heat, bottom right
-	var ax := s.x - 16.0; var ay := s.y - 18.0; var low := seat.belt <= LOW; var wait := seat.reload_t > 0.0; var rw := H._t(ci, m.f_mono, "뒤에 새 탄띠" if wait else "/ %d" % Flak.BELT, ax, ay - 20.0, 13, Hud.STEEL, "right"); H._t(ci, m.f_mono, "%d초" % ceili(seat.reload_t) if wait else str(seat.belt), ax - rw - 8.0, ay - 40.0, 40, Hud.STEEL if wait else (Hud.ALARM if low else Hud.INK), "right"); H._t(ci, m.f_title, "%d번 발칸" % seat.gun.n + (" · 과열" if seat.hot else (" · 탄띠 교체 중" if wait else "")), ax, ay - 68.0, 18, Hud.ALARM if seat.hot else Hud.SODIUM, "right")
+	var ax := s.x - 16.0; var ay := s.y - 18.0; var low := seat.belt <= LOW; var wait := seat.reload_t > 0.0; var tell: bool = raid.worn() and (raid.lull() > 0.0 or seat.asked("belt")); var key := "R" if not m.pad_on else Pad.label(JOY_BUTTON_X, m.ui.pad_ps).trim_suffix(" 버튼")
+	var rw := H._t(ci, m.f_mono, "뒤에 새 탄띠" if wait else ("/ %d" % Flak.BELT if not tell else (key + " 한 번 더" if seat.asked("belt") else key + " 두 번 · 탄띠 갈기")), ax, ay - 20.0, 13, Hud.STEEL if not tell else Hud.VITAL, "right"); H._t(ci, m.f_mono, "%d초" % ceili(seat.reload_t) if wait else str(seat.belt), ax - rw - 8.0, ay - 40.0, 40, Hud.STEEL if wait else (Hud.ALARM if low else Hud.INK), "right"); H._t(ci, m.f_title, "%d번 발칸" % seat.gun.n + (" · 과열" if seat.hot else (" · 탄띠 교체 중" if wait else "")), ax, ay - 68.0, 18, Hud.ALARM if seat.hot else Hud.SODIUM, "right")
 	_heat(H, ci, Rect2(ax - 190.0, ay - 76.0, 190.0, 5.0), seat, m.time)
 	if kin < 1.0: ci.draw_set_transform(Vector2.ZERO)
 
@@ -206,7 +207,7 @@ func face(m, k: String, c: Vector2, r: float, name: String) -> void:
 			m._tlabel(c + Vector2(-r, 7), str(seat.belt), r * 2.0, 22, Hud.ALARM if low else Hud.INK); m._tlabel(c + Vector2(-r, 22), "과열" if seat.hot else name, r * 2.0, 11, Hud.ALARM if seat.hot else Hud.INK)
 		"reload":
 			if seat.reload_t > 0.0: ui.draw_arc(c, r - 3.0, -PI / 2.0, -PI / 2.0 + TAU * (1.0 - seat.reload_t / Flak.RELOAD), 40, Hud.SODIUM, 3.0)
-			elif seat.belt <= LOW: ui.draw_arc(c, r + 2.5, 0, TAU, 40, Color(Hud.SODIUM, 0.6 + 0.3 * sin(m.time * 6.0)), 2.0)
+			elif seat.belt <= LOW or raid.lull() > 0.0 and raid.worn(): ui.draw_arc(c, r + 2.5, 0, TAU, 40, Color(Hud.SODIUM, 0.6 + 0.3 * sin(m.time * 6.0)), 2.0)
 			m._two_line(c, r, "%d초" % ceili(seat.reload_t) if seat.reload_t > 0.0 else ("한 번 더" if seat.asked("belt") else "1분"), name, Hud.SODIUM if seat.asked("belt") else Hud.STEEL, 12)
 		"crew":
 			var L := crew_line(raid); var on := str(L[0]) == "발사 가능"; ui.draw_arc(c, r - 3.0, -PI / 2.0, -PI / 2.0 + TAU * float(L[2]), 40, Hud.VITAL if on else Hud.SODIUM, 3.0); if on: ui.draw_arc(c, r + 2.5, 0, TAU, 40, Color(Hud.VITAL, 0.6 + 0.3 * sin(m.time * 6.0)), 2.0)

@@ -23110,7 +23110,7 @@ func _ab_card() -> void:
 		AirRaid.total() == 100 and int(G.goal) == 100 and AirRaid.WAVES.size() == 5 and Airbase.ASSETS.size() == 6 and note.contains("다섯 파") and note.contains("100대") and note.contains("건물 여섯") and str(G.intro).contains("100대") and str(G.intro).contains("다섯 번")
 		and cards.size() == AirRaid.KINDS.size() and bad.is_empty() and str(by.get("낙하산병")).contains("%d명" % men) and str(by.get("AN-2")).contains("%d명" % AirRaid.MEN), [AirRaid.total(), C, cards.size(), bad])
 	var tips := [Ui.fail_tip("breach", ST, false), Ui.fail_tip("dead", ST, false), Ui.fail_tip("breach", Store.ST_WALL, false)]
-	check(AB + "falling there says what to do about it: the base's own tip where it is the base that fell (not 2-1's wall's), another where it is you", str(tips[0]).contains("건물") and tips[1] != tips[0] and tips[1] != "" and tips[2] != tips[0] and tips[2] != "", tips)
+	check(AB + "falling there says what to do about it: the base's own tip where it is the base that fell (not 2-1's wall's): the belt to change in the lull and the gun to have beside it, another where it is you", str(tips[0]).contains("탄띠") and str(tips[0]).contains("발칸을 더") and tips[1] != tips[0] and tips[1] != "" and tips[2] != tips[0] and tips[2] != "", tips)
 
 # ---------------- how it is drawn: what the two renderers do each in its own way ----------------
 func _ab_look() -> void:
@@ -23430,8 +23430,8 @@ func _bt_minute() -> void:
 	for q: Mount in [ab.posts[0], q1, q2]: q.belt = 0; q.reload_t = 30.0; pace_.push_back(r.tempo())
 	q1.reload_t = 0.0; q1.belt = 900; q1.man = Gunner.new(s, 0); pace_.push_back(r.tempo()); q1.man = null; pace_.push_back(r.tempo()); r.revived(false); var coin := ab.posts.slice(0, 3).all(func(q: Mount) -> bool: return q.belt == Flak.BELT and q.reload_t <= 0.0)
 	var lull := []; for b: int in [900, 500]: r.wave = 1; r.rest = 4.0; q1.belt = b; lull.push_back(snappedf(r.lull(), 0.1))
-	check(BT + "while no gun of yours is loaded the waves come on at two fifths of their pace, and at half while only hired men's are, so that a belt run dry is a hard minute and not the end; the pause between two waves is counted down, twice as fast once every belt is as good as whole; and a coin fills every belt you have",
-		pace_ == [1.0, 1.0, 1.0, AirRaid.SLACK[0], AirRaid.SLACK[1], 1.0] and coin and lull == [5.0, 10.0], [pace_, coin, lull]); _ab_done(m); await get_tree().process_frame
+	check(BT + "while no gun of yours is loaded the waves come on at two fifths of their pace, at half while only hired men's are, and at four fifths while you have another to sit at, so that a belt run dry is a hard minute and not the end; the pause between two waves is counted down, twice as fast once every belt is as good as whole; and a coin fills every belt you have",
+		pace_ == [1.0, AirRaid.SLACK[2], AirRaid.SLACK[2], AirRaid.SLACK[0], AirRaid.SLACK[1], AirRaid.SLACK[2]] and coin and lull == [5.0, 10.0], [pace_, coin, lull]); _ab_done(m); await get_tree().process_frame
 
 ## the hired men
 func _bt_men() -> void:
