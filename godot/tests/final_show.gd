@@ -1,9 +1,9 @@
 extends Node
 ## 최종장1 ((다음 버전)) to be looked at, in the game itself (its picture, haze and shade). Not a test. A real window:
 ## xvfb-run -a -s "-screen 0 1600x900x24" godot --rendering-driver vulkan --resolution 1600x900 --path godot res://tests/final_show.tscn -- --out=<dir> --cams=seat,left
-## --film=<s,s,…>: the opening film (FinalFilm) as it is on the screen at those seconds (--touch: a phone's), with what it costs a frame; with --stage=24 최종장2's (FieldFilm), with --close too its ending.
+## --film=<s,s,…>: the opening film (FinalFilm) as it is on the screen at those seconds (--touch: a phone's), with what it costs a frame; with --stage=26 최종장2's (FieldFilm), with --close too its ending.
 ## --cam=x,y,z,x,y,z,fov  --strike=0..1 (how far the bombing has got) --down=tower,fuel (what is destroyed) --nogun (no gun drawn, nor the men at them) --time
-## --stage=24: 최종장2's place instead (Field).  --spots=name:x,y,z,x,y,z,fov;… (as many cameras as you like in one run)  --gfx=high (the 그래픽 setting: Store.CHOICES)
+## --stage=26: 최종장2's place instead (Field).  --spots=name:x,y,z,x,y,z,fov;… (as many cameras as you like in one run)  --gfx=high (the 그래픽 setting: Store.CHOICES)
 ## --tarps (the guns not bought yet under their tarpaulins, also with --nogun)  --pulled=0..1 (how far these have been pulled off)
 const VIEWS := {
 	"seat": [0.0, 17.6, 1.2, 0.0, 17.6, -100.0, 70], "left": [0.0, 17.6, 1.2, -100.0, 18.0, -30.0, 70], "right": [0.0, 17.6, 1.2, 100.0, 18.0, -10.0, 70], "back": [0.0, 17.6, 1.2, 0.0, 17.0, 100.0, 70], "up": [0.0, 17.6, 1.2, 40.0, 60.0, -80.0, 70],
@@ -21,8 +21,8 @@ func _go() -> void:
 	var out: String = args.get("out", "."); DirAccess.make_dir_recursive_absolute(out); await get_tree().process_frame
 	if args.has("gfx"): Store.settings.gfx = str(args.gfx); main.apply_settings()
 	if args.has("film"): await _film(out); return
-	var no := int(args.get("stage", "23")); var t0 := Time.get_ticks_msec(); main.world.build_stage(no); var t1 := Time.get_ticks_msec(); var ab: Airbase = main.world.field if no == 24 else main.world.airbase
-	if no == 24: pass
+	var no := int(args.get("stage", "25")); var t0 := Time.get_ticks_msec(); main.world.build_stage(no); var t1 := Time.get_ticks_msec(); var ab: Airbase = main.world.field if no == 26 else main.world.airbase
+	if no == 26: pass
 	elif not args.has("nogun"): ab.man()
 	elif args.has("tarps"): for m in ab.posts: if m.i > 0: m.cover = Tarp.new(); m.cover.make(ab.G, m.at)
 	if args.has("pulled"): for m in ab.posts: if m.cover != null: m.cover.mat.set_shader_parameter("k", float(args.pulled))
@@ -109,18 +109,18 @@ func _quad() -> QuadMesh: var q := QuadMesh.new(); q.size = Vector2(2, 2); retur
 func _film(out: String) -> void:
 	Store.ephemeral = true; Cloud.mute(); Store.save = Store.save0(); Store.fix_save(); main.set_process(false); main.set_physics_process(false)
 	if args.has("touch"): main.look_mode = "touch"; main.is_touch = true; main.ui.is_touch = true; main.guns.look_mode = "touch"; main.apply_settings(); main._zoom_touch()
-	var no := int(args.get("stage", "23")); main.command("start %d intro" % no); if args.has("gfx"): Store.settings.gfx = str(args.gfx); main.apply_settings()
+	var no := int(args.get("stage", "25")); main.command("start %d intro" % no); if args.has("gfx"): Store.settings.gfx = str(args.gfx); main.apply_settings()
 	if args.has("close"): main.cut.finish(); main.game.ended = true; main.world.field.fight.sk.blind = true; main._on_result("clear")
 	var want := Array((args.film as String).split_floats(",")); var worst := 0.0; var all := 0.0; var n := 0
 	while main.state == "cutscene" and not want.is_empty():
-		var q := Time.get_ticks_usec(); main._cut_step(1.0 / 30.0); main.cut.tick_fade(1.0 / 30.0); var ms := (Time.get_ticks_usec() - q) / 1000.0; var f = main.cut.final_film if no == 23 else main.cut.field_film
+		var q := Time.get_ticks_usec(); main._cut_step(1.0 / 30.0); main.cut.tick_fade(1.0 / 30.0); var ms := (Time.get_ticks_usec() - q) / 1000.0; var f = main.cut.final_film if no == 25 else main.cut.field_film
 		if f == null: continue
 		if f.shot >= 0:
 			worst = maxf(worst, ms); all += ms; n += 1
 			if ms > 5.0: print("  %.2f s: %.1f ms" % [f.t, ms])
 		else: await get_tree().process_frame
 		if f.t < float(want[0]): continue
-		if args.has("nogun"): var ab: Airbase = main.world.field if no == 24 else main.world.airbase; _hide(ab.posts.map(func(m: Mount) -> Node3D: return m.rig.root)); _hide([ab.crew.mi, ab.crew.stand, ab.crew.under, ab.crew.gunner.mi, ab.crew.gunner.stand])
+		if args.has("nogun"): var ab: Airbase = main.world.field if no == 26 else main.world.airbase; _hide(ab.posts.map(func(m: Mount) -> Node3D: return m.rig.root)); _hide([ab.crew.mi, ab.crew.stand, ab.crew.under, ab.crew.gunner.mi, ab.crew.gunner.stand])
 		for i in 3: await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		var at: float = want.pop_front(); get_viewport().get_texture().get_image().save_png("%s/f%05.2f.png" % [out, at]); print("film %.2f s: draws %d tris %d" % [at, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])

@@ -88,10 +88,10 @@ const STAGE_STYLE := {
 		"lamp": ["ff8a3c", 1.9], "seed": 227, "sunOff": [-34, 42, -60]},
 	# 최종장1, the air base by the sea ((다음 버전), the owner's): early morning, the sun low over the water at your right, a thin
 	# haze that takes what is a kilometre off by half; seen as far as three (far)
-	23: {"day": true, "airbase": true, "fog": [0.705, 0.760, 0.812], "density": 0.00080, "horizon": [0.60, 0.68, 0.74], "zenith": [0.13, 0.25, 0.46], "glow": [0.10, 0.08, 0.05], "hemi": ["bcd3ee", "6d6852", 0.92], "moon": ["ffe2bb", 2.05], "exposure": 0.95,
+	25: {"day": true, "airbase": true, "fog": [0.705, 0.760, 0.812], "density": 0.00080, "horizon": [0.60, 0.68, 0.74], "zenith": [0.13, 0.25, 0.46], "glow": [0.10, 0.08, 0.05], "hemi": ["bcd3ee", "6d6852", 0.92], "moon": ["ffe2bb", 2.05], "exposure": 0.95,
 		"lamp": ["ffffff", 0.0], "seed": 231, "sunOff": [80.66, 40.67, -42.89], "shadowFar": 46.0, "near": 0.12, "far": 3000.0},
 	# 최종장2 ((다음 버전)): the same morning, the same base, on foot in it (Field); its live shadow reaches further
-	24: {"day": true, "airbase": true, "field": true, "fog": [0.705, 0.760, 0.812], "density": 0.00080, "horizon": [0.60, 0.68, 0.74], "zenith": [0.13, 0.25, 0.46], "glow": [0.10, 0.08, 0.05], "hemi": ["bcd3ee", "6d6852", 0.92], "moon": ["ffe2bb", 2.05], "exposure": 0.95,
+	26: {"day": true, "airbase": true, "field": true, "fog": [0.705, 0.760, 0.812], "density": 0.00080, "horizon": [0.60, 0.68, 0.74], "zenith": [0.13, 0.25, 0.46], "glow": [0.10, 0.08, 0.05], "hemi": ["bcd3ee", "6d6852", 0.92], "moon": ["ffe2bb", 2.05], "exposure": 0.95,
 		"lamp": ["ffffff", 0.0], "seed": 241, "sunOff": [80.66, 40.67, -42.89], "shadowFar": 72.0, "near": 0.06, "far": 3000.0, "ao": [0.55, 0.9, 34.0, 40.0, 0.45]},   # (ao weaker than elsewhere: what stands still has its shade baked)
 	# inside the spaceship: dark plating, cold blue-white light
 	4: {"indoor": true, "ship": true, "fog": [0.012, 0.016, 0.026], "density": 0.011, "zenith": [0.004, 0.006, 0.012], "glow": [0.02, 0.03, 0.05], "hemi": ["8aa0d0", "34363e", 0.85], "moon": ["e2ecff", 0.75], "lamp": ["9fd4ff", 1.5],

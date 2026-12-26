@@ -27,7 +27,7 @@ static func spec(stage: int) -> Dictionary:
 		15: return {"all": _all_but(["pistol", "shotgun"]), "any": []}   # (4-3 as they were, and the jetpack: MUST, 1.57.0)
 		9, 17, 19, 20: return {"all": [], "any": []}   # (5-1's kitchen, 5-2's bathroom and 5-3's living room as the room: its own toy guns, 1.87.0, 1.89.0, 1.90.0; the yard's too till it went, 1.92.0)
 		# (stage 6, 6-1 too since 1.30.0: no gun won from a boss and no helmet, vest or jetpack is wanted there, its peoples' own weapons are)
-		24: return {"all": ["vest"], "any": [["rifle", "smg", "lmg"]]}   # (최종장2, (다음 버전): on foot against many rifles)
+		26: return {"all": ["vest"], "any": [["rifle", "smg", "lmg"]]}   # (최종장2, (다음 버전): on foot against many rifles)
 	return {"all": [], "any": []}
 
 ## what a stage cannot go without (1.57.0, the owner's: 4-3's jetpack, for its second phase without gravity, where it flies you

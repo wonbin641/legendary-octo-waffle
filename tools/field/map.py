@@ -2,7 +2,7 @@
 FieldMap.HALF(가운데에서 172 m)만큼 잘라, 그 위의 표시와 글씨가 읽히도록 조금 어둡고 옅게 해서 godot/art/field/map.webp로 적습니다.
 
     xvfb-run -a -s "-screen 0 1400x1400x24" godot --rendering-driver vulkan --resolution 1400x1400 --path godot res://tests/final_show.tscn -- \
-        --stage=24 --nogun --gfx=high --map=<찍은 그림.png>
+        --stage=26 --nogun --gfx=high --map=<찍은 그림.png>
     python3 -I tools/field/map.py <찍은 그림.png>
 """
 import sys
