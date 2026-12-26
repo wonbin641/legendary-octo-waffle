@@ -24495,6 +24495,22 @@ func _gb_sounds(_C: Dictionary) -> void:
 	var none: Array = heard.keys().filter(func(n: String) -> bool: return not files.has(n) or Snd.takes(n).is_empty()); var idle: Array = files.keys().filter(func(n: String) -> bool: return not called.has(n)); var s := load(GiantSong.PATH) as AudioStreamOggVorbis
 	check("his fight's sounds and its own song ((다음 버전); tools/make_giant_fight_sounds.py, tools/make_giant_song.py): each the fight calls for is a file, none of his lies there uncalled; the song is a minute and a quarter long and goes round",
 		none.is_empty() and idle.is_empty() and heard.size() >= 18 and s != null and absf(s.get_length() - 76.19) < 0.05, [none, idle, heard.size(), files.size(), s.get_length() if s != null else 0.0])
+	# (each file's own highest point, against GiantBoss.TOP; what comes of it at your ear, from no distance to the far wall)
+	var tops_bad: Array = []; var over: Array = []; var most := 0.0; var near := [0.0, 0.0]
+	for nm: String in heard:
+		var by := FileAccess.get_file_as_bytes("res://sounds/%s.wav" % nm); var top := 0
+		for i in (by.size() - 44) / 2: top = maxi(top, absi(by.decode_s16(44 + i * 2)))
+		var pk := top / 32768.0; var told: float = GiantBoss.TOP.get(nm, 0.0)
+		if pk > told or told - pk > 0.03: tops_bad.push_back([nm, pk, told])
+		for gain: float in [0.3, 0.9, 1.4, 1.85]:
+			var was := INF
+			for far: float in [0.0, 6.0, 12.0, 20.0, 30.0, 45.0]:
+				var out := GiantBoss.eased(nm, gain, far) * clampf(1.6 / (1.0 + far * 0.09), 0.04, 1.0) * pk / Snd.SCALE; most = maxf(most, out)
+				if out > 0.97 or out > was + 0.0001: over.push_back([nm, gain, far, out, was])
+				if nm == "giant_smash" and gain == 1.4 and (far == 0.0 or far == 30.0): near[0 if far == 0.0 else 1] = out
+				was = out
+	check("none of his sounds goes past what a loudspeaker can give, however near the blow (at your feet one came to more than twice that and was heard as a rasp), and a near one is still louder than a far one (a smash at your feet by a third and more than one thirty metres off)",
+		tops_bad.is_empty() and over.is_empty() and near[0] > near[1] * 1.33, [tops_bad, over, most, near])
 
 ## what the screen shows of him: the enemy book's card, the words, his bar, the map
 func _gb_screens(C: Dictionary) -> void:

@@ -150,7 +150,17 @@ func fury() -> int:
 	var s := 0.0
 	for i in 4: s += hp[i] / full[i]
 	var k := minf(left(), 0.5 * left() + 0.125 * s + 0.12); return 0 if k > 0.66 else 1 if k > 0.33 else 2
-func hear(nm: String, gain: float, at: Vector3, pitch := 1.0) -> void: Snd.toy(nm, gain, at, pitch)
+func hear(nm: String, gain: float, at: Vector3, pitch := 1.0) -> void: Snd.toy(nm, eased(nm, gain, at.distance_to(Snd.listener)), at, pitch)
+## how loud one of his sounds is let be. A blow at your feet came to more than twice what a loudspeaker can give: its tops were cut off
+## flat, half a second of rasp in place of a thud. What reaches your ear of a sound (its gain, the distance as Snd.toy reckons it, the
+## file's own highest point: TOP) grows ever more slowly from SOFT on, as through a compressor: the loudest of them all stays under the
+## top at no distance at all, and near is still louder than far
+const TOP := {"giant_block": 0.35, "giant_burn": 0.74, "giant_burst": 0.75, "giant_charge": 0.79, "giant_dash": 0.76, "giant_die": 0.64, "giant_flood": 0.44, "giant_grunt": 0.34, "giant_guard": 0.76, "giant_hit": 0.36,
+	"giant_land": 0.79, "giant_plunge": 0.64, "giant_roar": 0.56, "giant_roar_s": 0.53, "giant_shock": 0.75, "giant_smash": 0.79, "giant_step": 0.76, "giant_swing": 0.48, "giant_thunder": 0.36, "giant_zap": 0.75}
+const SOFT := 0.40
+const SLOPE := 0.435
+static func eased(nm: String, gain: float, far: float) -> float:
+	var p := gain * clampf(1.6 / (1.0 + far * 0.09), 0.04, 1.0) * float(TOP.get(nm, 0.5)) / Snd.SCALE; return gain if p <= SOFT else gain * pow(p / SOFT, SLOPE - 1.0)
 func flash(k: float, at: Vector3) -> void: _glare = maxf(_glare, k * clampf(1.4 - at.distance_to(you()) / 70.0, 0.25, 1.0) * (0.45 if bool(Store.settings.get("flashLess", false)) else 1.0))
 func shake(k: float, at: Vector3) -> void: var p := body(); p.shake = maxf(p.shake, k * clampf(1.15 - at.distance_to(p.pos) / 60.0, 0.0, 1.0))
 ## is he before your eyes, turned yaw's way (a man of forty-three metres needs no arrow then: Hud.aims)
