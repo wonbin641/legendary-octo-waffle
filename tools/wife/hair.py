@@ -10,7 +10,9 @@ EAR = (69., -26., 14.5, 21.)                         # the ear seen from there: 
 rng = np.random.default_rng(16)
 def dirs(az, el): az, el = np.radians(az), np.radians(el); return np.stack([np.sin(az) * np.cos(el), np.sin(el), np.cos(az) * np.cos(el)], -1)
 def angs(d): return np.degrees(np.arctan2(d[..., 0], d[..., 2])), np.degrees(np.arcsin(np.clip(d[..., 1], -1, 1)))
-def hairline(az): a = np.abs(az); return np.interp(a, [h[0] for h in HAIR], [h[1] for h in HAIR])
+def hairline(az):
+    """where the hair begins: nobody's is drawn with a ruler (a small peak in front, over the forehead a few millimetres up and down)"""
+    a = np.abs(az); return np.interp(a, [h[0] for h in HAIR], [h[1] for h in HAIR]) + np.clip((60 - a) / 14, 0, 1) * (1.1 * np.sin(az * .155 + .9) + .8 * np.sin(az * .37 + 2.3) + .5 * np.sin(az * .83 + .4) - 1.7 * np.exp(-((az - 2) / 7.5) ** 2))
 class Skull:
     """how far out the head is each way, the ears smoothed away"""
     def __init__(s):
@@ -44,7 +46,7 @@ def comb(d0, n=34, wild=1.0, seed=0, end=17.0):
 def lay(p, base, gain, crown, seed=0):
     """paths lifted off the skull: a hair that comes from further in front lies over those behind it"""
     r = np.random.default_rng(seed + 7); n = p.shape[1]; t = np.linspace(0, 1, n)[None]; q = SK.at(p, np.zeros(p.shape[:2])); run = np.cumsum(np.r_['1', np.zeros((len(p), 1)), np.linalg.norm(np.diff(q, axis=1), axis=2)], axis=1)
-    az, el = angs(p); h = base * np.minimum(run / .012, 1) + gain * (1 - np.exp(-run / .055)) + crown * np.exp(-((el - 62) / 26) ** 2) * np.minimum(run / .05, 1); h = h + r.normal(0, .0009, len(p))[:, None] * np.minimum(run / .02, 1) + (r.normal(0, .0011, len(p))[:, None] * np.sin(t * 9 + r.uniform(0, 6, len(p))[:, None])) * np.minimum(run / .02, 1)
+    az, el = angs(p); h = base * np.minimum(run / .012, 1) + gain * (1 - np.exp(-run / .055)) + crown * np.exp(-((el - 62) / 26) ** 2) * np.minimum(run / .05, 1); h = h + r.normal(0, .0006, len(p))[:, None] * np.minimum(run / .02, 1) + (r.normal(0, .0007, len(p))[:, None] * np.sin(t * 9 + r.uniform(0, 6, len(p))[:, None])) * np.minimum(run / .02, 1)
     h = h * (1 - .45 * np.clip((t - .82) / .18, 0, 1)); return SK.at(p, h), run
 def strips(Q, nrm, w, col, tone, seed=0, vs=None, taper=(.55, 1., .75), bow=.16, wide=3):
     """rows of points -> strips three points wide (or two), a little bowed. -> points, normals, the way of the strands, place in the picture, tone, quads"""
@@ -56,21 +58,21 @@ def strips(Q, nrm, w, col, tone, seed=0, vs=None, taper=(.55, 1., .75), bow=.16,
 def join(L): o = {k: [] for k in ('V', 'N', 'T', 'U', 'C', 'F')}; b = 0; [([o[k].append(q[k]) for k in o if k != 'F'], o['F'].append(q['F'] + b), (b := b + len(q['V']))) for q in L]; return {k: np.concatenate(v) for k, v in o.items()}
 def silver(d0, r):
     """how silver a strip is: a streak that starts at the hairline on the left of the parting, a few hairs at the temples"""
-    az, el = angs(d0); near = np.clip((58 - el) / 14, 0, 1); s = np.exp(-((az - 20.5) / 4.6) ** 4) * near; return np.clip(s * r.uniform(.75, 1.05, len(d0)) + (r.random(len(d0)) < .035) * .30 + .22 * np.exp(-((np.abs(az) - 47) / 6) ** 2) * (r.random(len(d0)) < .3), 0, 1)
-def tones(d0, seed): r = np.random.default_rng(seed + 3); return np.stack([np.clip(r.normal(.5, .20, len(d0)), 0, 1), silver(d0, r)], 1)
+    az, el = angs(d0); near = np.clip((58 - el) / 14, 0, 1); s = np.exp(-((az - 20.5) / 5.4) ** 2) * near; return np.clip(s * r.uniform(.45, 1.1, len(d0)) + (r.random(len(d0)) < .035) * .30 + .22 * np.exp(-((np.abs(az) - 47) / 6) ** 2) * (r.random(len(d0)) < .3), 0, 1)
+def tones(d0, seed, how=.20): r = np.random.default_rng(seed + 3); return np.stack([np.clip(r.normal(.5, how, len(d0)), 0, 1), silver(d0, r)], 1)
 def roots():
     """where the strips begin: [ways from the head's middle, width, column of the picture, base, gain, crown]"""
     r = np.random.default_rng(5); out = []
     def line(n, inn, jit): a = np.linspace(-178, 178, n) + r.normal(0, jit, n); return dirs(a, np.minimum(hairline(a) + inn + r.normal(0, .8, n), 88))
-    out.append(('under', scalp(230, 3, 1.0), (.021, .028), (7,), .0010, .0020, .0040))
-    for name, inn, n, w, c, g in (('line', .9, 190, (.005, .009), (4, 5), .0050), ('line', 2.3, 200, (.007, .011), (3, 4), .0055), ('in', 4.6, 130, (.009, .014), (0, 1, 2), .0060), ('in', 8.6, 110, (.010, .015), (0, 1, 2), .0062)): out.append((name, line(n, inn, 1.2), w, c, .0011, g, .0090))
-    out.append(('baby', line(330, -.5, .8), (.004, .008), (8, 8, 6), .0006, .0028, .003))
+    out.append(('under', scalp(230, 3, 1.0, front=6.5), (.021, .028), (7,), .0010, .0020, .0040))   # (the shut ones stay well behind the hairline of the forehead, which grows denser little by little)
+    for name, inn, n, w, c, g in (('line', 1.4, 190, (.005, .009), (5, 5, 4), .0050), ('line', 3.4, 200, (.007, .011), (4, 4, 5), .0055), ('line', 5.4, 130, (.007, .011), (3, 4), .0057), ('in', 7.0, 130, (.009, .014), (0, 1, 2), .0060), ('in', 10.6, 110, (.010, .015), (0, 1, 2), .0062)): out.append((name, line(n, inn, 1.2), w, c, .0011, g, .0090))
+    for inn, n in ((-.3, 190), (.9, 190)): out.append(('baby', line(n, inn, .8), (.004, .007), (8, 8, 6), .0006, .0028, .003))
     p = np.linspace(0, 1, 92); y = p * 122; pd = []   # (along the parting, both sides of it)
     for s in (-1, 1): e = np.radians(28.5 + y); x = PART * np.clip((np.cos(e) + .55) / 1.2, 0, 1) + s * (.030 + r.uniform(0, .03, len(p))); pd.append(M.unit(np.stack([x, np.sin(e), np.cos(e)], 1)))
     out.append(('part', np.concatenate(pd), (.009, .014), (0, 1, 2), .0012, .0070, .0085)); out.append(('top', scalp(230, 6, 4.0, lo=20), (.009, .014), (0, 1, 2), .0022, .0070, .0088)); out.append(('fly', scalp(64, 9, 0.5), (.006, .010), (5, 6), .0016, .0078, .0095)); return out
-def scalp(n, seed, inn, lo=-90):
-    """points spread evenly over where hair grows"""
-    r = np.random.default_rng(seed); i = np.arange(n * 5) + .5; el = np.degrees(np.arcsin(1 - 2 * i / (n * 5))); az = (i * 137.50776) % 360 - 180; ok = (el > hairline(az) + inn) & (el > lo); d = dirs(az[ok], el[ok]); return d[r.permutation(len(d))[:n]]
+def scalp(n, seed, inn, lo=-90, front=0.):
+    """points spread evenly over where hair grows (front: how much further in over the forehead)"""
+    r = np.random.default_rng(seed); i = np.arange(n * 5) + .5; el = np.degrees(np.arcsin(1 - 2 * i / (n * 5))); az = (i * 137.50776) % 360 - 180; ok = (el > hairline(az) + inn + front * np.clip((66 - np.abs(az)) / 18, 0, 1)) & (el > lo); d = dirs(az[ok], el[ok]); return d[r.permutation(len(d))[:n]]
 def bun(k_=1.0):
     """a coil of two ropes wound flat round its middle, each rope of strips that turn about it"""
     L = []; r = np.random.default_rng(11); ax = BUN_N; x = np.array([1., 0, 0]); y = np.cross(ax, x); turns = 2.35; n = int(26 + 34 * k_)
@@ -107,7 +109,7 @@ def strands(size=1024, seed=3, sup=2):
                 if k <= 0: continue
                 e = 1 - .45 * (d / max(h, .5)) ** 2; al[y, x] = al[y, x] + (1 - al[y, x]) * k; col[y, x, 0] += (br * e - col[y, x, 0]) * k; col[y, x, 1] += (dp - col[y, x, 1]) * k; col[y, x, 2] += (idn - col[y, x, 2]) * k
     y = np.linspace(0, 1, S)
-    for c, (n, wd, root, tip, edge) in enumerate(((150, (1.5, 3.2), .05, .03, .10),) * 3 + ((92, (1.4, 2.8), .045, .06, .10), (70, (1.4, 2.8), .055, .06, .10), (32, (1.3, 2.4), .07, .12, .10), (9, (1.2, 2.1), .10, .25, .16), (260, (1.8, 3.6), .0, .0, -.02), (17, (1.1, 1.8), .16, .45, .12))):
+    for c, (n, wd, root, tip, edge) in enumerate(((150, (1.5, 3.2), .05, .03, .10),) * 3 + ((92, (1.4, 2.8), .060, .06, .10), (70, (1.3, 2.6), .075, .06, .10), (32, (1.2, 2.3), .10, .12, .10), (9, (1.2, 2.1), .10, .25, .16), (260, (1.8, 3.6), .0, .0, -.02), (17, (1.0, 1.7), .18, .45, .12))):
         x0, x1 = c * cw, (c + 1) * cw; dep = np.sort(r.random(n))
         for i in range(n):
             u = r.uniform(edge, 1 - edge) if c != 7 else r.uniform(-.02, 1.02); u = u if c == 7 else .5 + (u - .5) * (1 - .15 * r.random()); wob = r.normal(0, .010) * np.sin(y * r.uniform(2, 6) + r.uniform(0, 6)) + r.normal(0, .004) * np.sin(y * r.uniform(9, 18) + r.uniform(0, 6)) + r.normal(0, .03) * (y - .5); xs = (x0 + (u + wob) * cw).astype(np.float32); w = np.full(S, r.uniform(*wd), np.float32) * sup * .5
@@ -123,7 +125,7 @@ def make(k=1.0, n=26):
     SK = SK or Skull(); L = []
     for i, (name, d, w, cols, base, gain, crown) in enumerate(roots()):
         r = np.random.default_rng(i * 13 + 1); m = max(int(len(d) * k), 4); d = d[np.linspace(0, len(d) - 1, m).round().astype(int)]; p = comb(d, wild=1.8 if name == 'fly' else 1.0 if name != 'under' else .5, seed=i, n=n * 3 if name == 'baby' else n); p = p[:, :n] if name == 'baby' else p; Q, run = lay(p, base, gain, crown, seed=i); c = r.choice(cols, len(d)).astype(float); w0 = r.uniform(*w, len(d)) * min(k ** -.8, 1.8)
-        L.append(strips(Q, p, w0, c, tones(d, i), taper=(.75 if name == 'line' else .9, 1., .70), vs=(np.zeros(len(d)) if name in ('line', 'part', 'fly', 'baby') else np.full(len(d), .12), np.ones(len(d))), wide=2 if name in ('line', 'fly', 'baby') or k < .5 else 3))
+        L.append(strips(Q, p, w0, c, tones(d, i, .09 if name in ('line', 'baby') else .20), taper=(.75 if name == 'line' else .9, 1., .70), vs=(np.zeros(len(d)) if name in ('line', 'part', 'fly', 'baby') else np.full(len(d), .12), np.ones(len(d))), wide=2 if name in ('line', 'fly', 'baby') or k < .5 else 3))
     L += [bun(min(k, 1.)), loose()]; return join(L)
 if __name__ == '__main__':
     from PIL import Image

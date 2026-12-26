@@ -110,7 +110,7 @@ void fragment() {
 		float a = UV.x * 3.14159; float w = UV.y * 6.28318; vec2 d = vec2(cos(w), sin(w)) * a; vec3 tv = vec3(dot(VIEW, TANGENT), dot(VIEW, BINORMAL), nv); float ir = 1.0 - smoothstep(0.455, 0.50, a); vec2 m = d / 0.50; float l = length(m); vec3 iris = lin(texture(skin_tex, (vec2(736.0, 1150.0) + (vec2(m.x, -m.y) * 0.5 + 0.5) * 240.0) / vec2(1152.0, 1408.0)).rgb);
 		iris *= 0.85 * (1.0 - 0.75 * smoothstep(0.80, 1.0, l)); iris *= 0.75 + 0.7 * smoothstep(0.9, -0.6, m.y * 0.0 + dot(normalize(vec3(d, 0.3)), vec3(0.0, 0.6, 0.2)));
 		vec3 white = mix(vec3(0.62, 0.56, 0.52), vec3(0.50, 0.24, 0.19), smoothstep(0.70, 1.35, a) * (0.65 + 0.35 * sin(w * 31.0 + sin(a * 26.0 + w * 9.0) * 1.7))); base = mix(white, iris, ir); ao = COLOR.r; float lid = smoothstep(0.42, 0.05, d.y) * 0.65 + 0.35; base *= lid * mix(0.55, 1.0, ao); ROUGHNESS = 0.05; wet_ = vec4(0.10, 0.05, 0.04, 0.035); em = about(r, 0.02) * (0.022 + 0.5 * pow(1.0 - nv, 5.0)) * lid * smoothstep(0.1, 0.6, ao);
-	} else if (kind > 0.89) { base = mix(vec3(dot(base, vec3(0.3, 0.6, 0.1))), base, 0.6) * vec3(0.86, 0.80, 0.72); wet_ = vec4(0.30, 0.22, 0.16, 0.030); ROUGHNESS = 0.30; ao = 0.6; em = base * vec3(1.08, 1.0, 0.90) * dot(mix(side_, up_, 0.35), vec3(0.33)) * 1.5;   // (a tooth; the gums are in the same colours)
+	} else if (kind > 0.89) { base = mix(vec3(dot(base, vec3(0.3, 0.6, 0.1))), base, 0.6) * vec3(0.92, 0.82, 0.68); wet_ = vec4(0.30, 0.22, 0.16, 0.030); ROUGHNESS = 0.30; ao = 0.6; em = base * vec3(1.08, 1.0, 0.90) * dot(mix(side_, up_, 0.35), vec3(0.33)) * 3.6;   // (a tooth; the gums are in the same colours. Lit well: left to the light that comes in between her lips they were as grey as a stone)
 	} else { ROUGHNESS = 0.35; ao = 0.4; wet_.w = 0.025; }
 	ALBEDO = albedo_of(base); EMISSION = albedo_of(em); AO = ao; AO_LIGHT_AFFECT = 0.35; if (wild(ALBEDO) || wild(EMISSION) || isnan(ao)) discard;
 }
@@ -196,9 +196,9 @@ void vertex() {
 }
 void fragment() {
 	if (lost(NORMAL) || lost(VIEW) || lost(TANGENT) || UV.x < -0.01 || UV.x > 1.01 || UV.y < -0.05 || UV.y > 1.05) discard;
-	vec4 col = clamp(COLOR, 0.0, 1.0); vec2 at = UV; vec4 s = texture(hair_tex, at); float a = s.a;
+	vec4 col = clamp(COLOR, 0.0, 1.0); vec2 at = UV; vec4 s = texture(hair_tex, at); float a = s.a; float thin_ = 1.0;   // (thin_: how much of a gleam)
 #ifdef FRINGE
-	a *= still.y > 40.45 ? 1.0 : still.y < 39.70 ? 0.55 : 0.85;
+	a *= UV.y < 0.5 ? 1.0 : still.y < 39.70 ? 0.55 : 0.85;   // (her brows lie in the upper half of the picture, her lashes in the lower: the lower lid's thinner)
 #endif
 	float far_ = clamp(length(fwidth(UV * vec2(1536.0, 1024.0))) * 0.35 - 0.3, 0.0, 1.0); a = clamp(a * (1.0 + far_ * 0.6), 0.0, 1.0);
 #ifdef BLOWN
@@ -210,12 +210,13 @@ void fragment() {
 	if (a >= 0.52 || a < 0.02) discard; ALPHA = a / 0.52 * 0.9;
 #endif
 #ifdef FRINGE
-	bool brow = still.y > 40.45; float hairs = sin(still.x * 95.0 + still.y * 38.0) * sin(still.x * 41.0 - still.y * 73.0); vec3 base = (brow ? vec3(0.036, 0.0165, 0.0095) : vec3(0.008, 0.005, 0.004)) * (1.0 + 0.35 * hairs); if (brow) a *= 0.86 + 0.14 * hairs; float ao = 0.12; float hoar = 0.0;   // (ao: hardly any gleam on these)
+	bool brow = UV.y < 0.5; float hairs = sin(dot(UV, vec2(620.0, 1500.0)) + 2.0 * sin(UV.x * 210.0)); vec3 base = (brow ? vec3(0.066, 0.031, 0.0175) : vec3(0.008, 0.005, 0.004)) * (1.0 + 0.35 * hairs); if (brow) a *= 0.74 + 0.16 * hairs; float ao = 0.12; float hoar = 0.0;   // (ao: hardly any gleam on these)
 #else
-	float hoar = col.g; float ao = col.r * mix(0.40, 1.0, s.g) * mix(0.42, 1.0, smoothstep(0.0, 0.16, UV.y));   // (dark at the roots)
-	 vec3 base = mix(vec3(0.036, 0.0145, 0.0070), vec3(0.128, 0.056, 0.0245), clamp(col.b * 0.55 + s.b * 0.55 - 0.05, 0.0, 1.0)) * (0.55 + 0.70 * s.r); float grey = clamp(hoar * 1.5 - 0.45 + s.b * 0.8, 0.0, 1.0) * step(0.02, hoar); base = mix(base, vec3(0.44, 0.43, 0.42) * (0.55 + 0.7 * s.r), grey); hoar = grey;
+	float root_ = smoothstep(0.0, 0.16, UV.y); bool line_ = UV.x > 0.296 && UV.x < 0.519 || UV.x > 0.593;   // (line_: the thin hairs of the hairline, which the light goes through; the thick ones are dark at their roots)
+	thin_ = line_ ? mix(0.15, 1.0, root_) : 1.0; float hoar = col.g; float ao = col.r * mix(0.40, 1.0, s.g) * mix(line_ ? 0.62 : 0.42, 1.0, root_);
+	 vec3 base = mix(vec3(0.036, 0.0145, 0.0070), vec3(0.128, 0.056, 0.0245), clamp(col.b * 0.55 + s.b * 0.55 - 0.05, 0.0, 1.0)) * (0.55 + 0.70 * s.r); if (line_) base *= 1.0 + 0.25 * (1.0 - root_); float grey = smoothstep(0.20, 0.62, hoar * 0.95 + (s.b - 0.5) * 0.9) * step(0.02, hoar); base = mix(base, vec3(0.43, 0.42, 0.405) * (0.36 + 0.88 * s.r), grey); hoar = grey;
 #endif
-	vec3 n = NORMAL; vec3 T = TANGENT - n * dot(n, TANGENT); float tl_ = dot(T, T); T = tl_ > 0.0001 ? T / sqrt(tl_) : normalize(cross(n, vec3(0.31, 0.2, 0.93))); way_ = normalize(T + n * (s.b - 0.5) * 0.22); col_ = vec4(mix(base * 3.2 + 0.02, vec3(0.75), hoar), ao < 0.2 ? 0.10 : mix(0.25, 1.0, ao));
+	vec3 n = NORMAL; vec3 T = TANGENT - n * dot(n, TANGENT); float tl_ = dot(T, T); T = tl_ > 0.0001 ? T / sqrt(tl_) : normalize(cross(n, vec3(0.31, 0.2, 0.93))); way_ = normalize(T + n * (s.b - 0.5) * 0.22); col_ = vec4(mix(base * 3.2 + 0.02, vec3(0.75), hoar), (ao < 0.2 ? 0.10 : mix(0.25, 1.0, ao)) * thin_);
 	vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, n), 0.0)).xyz; vec3 out_ = (INV_VIEW_MATRIX * vec4(n, 0.0)).xyz; float tv = dot(way_, VIEW); float gl = pow(max(1.0 - tv * tv, 0.0), 6.0);
 	ALBEDO = albedo_of(base); EMISSION = albedo_of(about(r, 0.45) * gl * 0.045 * col_.a + col_.rgb * about(out_, 1.0) * 0.05 * col_.a); AO = mix(0.10, 1.0, ao); AO_LIGHT_AFFECT = 0.55; ROUGHNESS = 0.5; SPECULAR = 0.3;
 #ifdef FRINGE
