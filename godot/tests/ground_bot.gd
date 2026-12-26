@@ -41,11 +41,13 @@ func play() -> Dictionary:
 	var f: Assault = main.world.field.fight; var sk := f.sk; var pl: Player = main.player; var g: Game = main.game; var guns: Guns = main.guns; var skill := float(args.get("skill", "0.7")); sk.rng.seed = 24000 + int(args.get("seed", "1"))
 	if args.has("trace"): sk.on_wake = func(s: Skirmish.Squad) -> void: print("  WOKE %s at %.1f s, you at %.0f,%.0f by %s" % [s.name, g.stats.time, pl.pos.x, pl.pos.z, ", ".join(get_stack().slice(1, 5).map(func(q: Dictionary) -> String: return str(q.function)))])
 	const DT := 1.0 / 30.0; var last := f.at; var t1 := Time.get_ticks_msec(); var n := 0; var worst := 0.0; var work := 0.0; var foe: Skirmish.Man = null; var react := 0.0; var notice := 0.0; var off := Vector2.ZERO; var hp0 := pl.hp; var shot_at := 0.0; var up_t := 0.0; var down_t := 0.0; var hide := -1; var spent := {}; var hurts := 0.0; var from_goal := [g.stats.time, pl.hp, 0]; var idle := 0.0; var burst := 0.0; var seen_n := 0; var coins := 0; var wait_t := 0.0; var strafe := 0.0; var most_seen := 0; var cover_t := 0.0; var stage_hurt := 0.0
-	main.look_mode = "drag"; guns.look_mode = "drag"; var film := args.has("movie"); var since := float(args.get("since", "0"))
+	main.look_mode = "drag"; guns.look_mode = "drag"; var up := false; var film := args.has("movie"); var since := float(args.get("since", "0"))
 	while Time.get_ticks_msec() - t1 < int(args.get("ms", "3600000" if film else "100000")) and g.stats.time < float(args.get("secs", "1500")):
-		if f.at != last or f.out_t >= 0.0:
+		if f.at != last or (f.out_t >= 0.0 and each.size() < 5 and not up):
+			up = f.out_t >= 0.0
 			print("%6.1f s goal %d done: took %.0f s, hurt by %.0f, killed %d, hp %.0f, rounds left %s" % [g.stats.time, last + 1, g.stats.time - from_goal[0], stage_hurt, g.kills - from_goal[2], pl.hp, str(guns.st())]); each.push_back([roundi(g.stats.time - from_goal[0]), roundi(stage_hurt), int(g.kills - from_goal[2])]); from_goal = [g.stats.time, pl.hp, g.kills]; last = f.at; stage_hurt = 0.0; way = PackedVector2Array()
-			if f.out_t >= 0.0 or f.at > int(args.get("to", "9")): break
+			if f.at > int(args.get("to", "9")): break
+		if f.out_t >= 0.0 and g.loot.pending() == null: break      # (the flag up before the commander's chest was opened: to that first, as the game says)
 		if g.ended or g.cont_on or main.state in ["cont", "down", "gameover"]:
 			if coins < int(args.get("coins", "0")): coins += 1; main.cont_use(); print("%6.1f s a coin" % g.stats.time); await get_tree().process_frame; continue
 			print("%6.1f s FELL at goal %d (%s), killed %d" % [g.stats.time, f.at + 1, str(g.result), g.kills]); fell = str(g.result); break

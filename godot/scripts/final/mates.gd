@@ -72,13 +72,13 @@ class Pal extends Skirmish.Man:
 		elif st == "run" and then == "open" and sees and t > 0.6 and p2().distance_to(_you()) < NEAR + 4.0: way = PackedVector2Array(); go("open"); seek_t = R.randf_range(2.4, 3.6); shows = 2; left = 0; rest = 0.0; react = _ready() * 0.7      # (on his way after you, and one of theirs before him: down on a knee)
 		if st == "open" and sees and shows > 0: seek_t = maxf(seek_t, 0.3)      # (first what he has come to shoot, then something to hide behind)
 		if sees and foe is Skirmish.Man and (foe as Skirmish.Man).e != null: ms.marked[(foe as Skirmish.Man).e] = TELL
-		super.step(dt)
+		super.step(dt); if role == 1 and st != "work_": _round(ms.men[0].e.pos, 0.8, dt)
 	func _you() -> Vector2: return Vector2(w.player.pos.x, w.player.pos.z)
 	## after you: to a place to hide by you if somebody is about, else a few steps behind you, each on his own side
 	func _after() -> void:
 		var y := w.player.yaw; var b := Vector2(sin(y), cos(y)); var q := _you() + b * 4.5 + b.orthogonal() * (3.2 if role == 0 else -3.2); var c := w.ways.near(q.x, q.y, 4); if c.x < 0: return
 		if lost < 6.0 or idle > 1:      # (one he can see them from: behind the others he would be no use to you)
-			var k := w.covers.best(self, w.player.pos, at, 9.0, clampf(off(), 8.0, 40.0), 5.0, 70.0, R)
+			var k := w.covers.best(self, w.player.pos, at, 9.0, clampf(off(), 8.0, 40.0), 5.0, 70.0, R, 0, sq.within)
 			if not k.is_empty() and k[2] and k[0] != spot: idle = 0; to_spot = k[0]; to_how = k[1]; w.covers.take(to_spot, self); _ask(w.covers.at[to_spot], "low"); return
 		_leave(); _ask(Vector2(FieldWays._m(c.x), FieldWays._m(c.y)), "open")
 	## he has stood up twice and seen nobody: somewhere else by you, or down on a knee in the open

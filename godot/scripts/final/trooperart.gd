@@ -175,9 +175,13 @@ class Rig:
 		go(dt, cam, e.dist * e.lens, shown)
 	## and any other's: by what he was told
 	func go(dt: float, cam: Transform3D, d: float, shown := true) -> void:
-		tick += 1; acc += dt; clock += dt; far = d; shade(); if (tick + shift) % (band() + 1) != 0: return
+		tick += 1; acc += dt; clock += dt; far = d; shade(); var clear := fell >= 0.0 or act == "hang" or not within(cam.origin); if mi.visible != clear: mi.visible = clear
+		if (tick + shift) % (band() + 1) != 0: return
 		if (not shown or (pos - cam.origin).dot(-cam.basis.z) < -5.0) and not fresh: return      # (behind you, or outside the picture: he waits)
 		var real := acc; acc = 0.0; var st := minf(real, 0.1); fresh = false; _feet(st, real); _hands(st); _springs(st); _pose(st); _skin()
+
+	## whether an eye is inside him: he is not drawn to it then (it would see him from within), only the shade he throws
+	func within(o: Vector3) -> bool: return absf(o.x - pos.x) < 0.42 * size and absf(o.z - pos.z) < 0.42 * size and o.y > pos.y - 0.2 and o.y < pos.y + 2.0 * size
 
 	func _springs(dt: float) -> void:
 		var n := int(ceil(dt / 0.02)); var h := dt / maxf(1.0, n)

@@ -174,5 +174,5 @@ func _now(H: Hud, ci, r: Rect2, f: Assault, touch: bool) -> void:
 			var tx := "기관총 진지 · 옆이나 뒤로 돌아가세요" if f.manned() else ("다른 병사가 총을 잡으러 갑니다" if f.taken() else "총이 비었습니다 · 진지를 무너뜨리세요")
 			H._t(ci, m.f_bold, cut(H, m.f_bold, tx, fs, r.size.x), r.position.x, y + 2.0, fs, Hud.INK, "left", false)
 		"tower":
-			var tx := "강하 대대장을 찾으세요" if f.phase == 0 else ("강하 대대장을 쓰러뜨리세요" if f.chief != null else ("깃대에 태극기를 올리세요" if f.out_t < 0.0 else "기지를 되찾았습니다")); H._t(ci, m.f_bold, cut(H, m.f_bold, tx, fs, r.size.x), r.position.x, y + 2.0, fs, Hud.INK, "left", false)
+			var tx := "강하 대대장을 찾으세요" if f.phase == 0 else ("강하 대대장을 쓰러뜨리세요" if f.chief != null else ("깃대에 태극기를 올리세요" if f.out_t < 0.0 else ("보물상자를 여세요" if m.game._chest_wait else "기지를 되찾았습니다"))); H._t(ci, m.f_bold, cut(H, m.f_bold, tx, fs, r.size.x), r.position.x, y + 2.0, fs, Hud.INK, "left", false)
 static func _bar(ci, r: Rect2, k: float, col: Color) -> void: ci.draw_rect(r, Color(Hud.INK, 0.14)); ci.draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(k, 0.0, 1.0), r.size.y)), col)
