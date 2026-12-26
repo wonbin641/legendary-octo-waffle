@@ -181,6 +181,7 @@ func rocket_lock():
 		var a := acos(clampf(v.dot(f) / d, -1.0, 1.0)) if not lens.on else maxf(0.0, atan2(v.cross(f).length(), v.dot(f)) - atan(maxf(e.R, e.H * 0.5) / d))   # (through the elf's scope a body is wide: anywhere on it is on it)
 		if a >= best_a or not Phys.line_of_sight(o, c): continue
 		best = e; best_a = a
+	if sky != null: var up_ = sky.lock(o, f, best_a, SKY_FAR); if up_ != null: best = up_   # (최종장1: a drone or an aircraft, (다음 버전))
 	return best
 
 # ---------- the jab: V or the mouse's back button; 120 to the body, twice that to the head; it breaks crates ----------

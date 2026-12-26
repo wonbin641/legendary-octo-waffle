@@ -9,6 +9,7 @@ var fx: Fx
 var stage := 1
 var hitmark: Callable = Callable()
 var tm = null   # stage 5's team modes: the ToyMatch (whose toys the enemies' rounds and ours can hit)
+var sky = null   # (최종장1, (다음 버전)) what flies there is no Foe (AirRaid): your rockets and grenades burst on it
 var on_wet: Callable = Callable()   # (stage 5: a toy's water gun has hit you: water on the glass)
 var list: Array = []
 var by = null   # whose turn it is: what is launched now is his (a Foe; Enemies.update, ToyMatch.unit), kept with it as `by` (1.107.0, Whisper sends it back to him)
@@ -195,11 +196,12 @@ func blast(c: Vector3, radius: float, dmg: float, hits_enemies: bool) -> void:
 	if hits_enemies: enemies.splash(c, radius, dmg)
 
 ## what something in the air meets there (Phys.collide_at), but for your giant turret's box: that is for whoever walks. What is
-## theirs meets its pillar (Enemies.tower.takes), what is yours goes by it (1.102.0)
+## theirs meets its pillar (Enemies.tower.takes), what is yours goes by it (1.102.0). Nor is it stopped where there is nothing to be
+## seen, over a wall nobody jumps from (Box.air): a rocket fired out over 2-1's burst in your face there, as over 최종장1's ridge ((다음 버전))
 func _meets(x: float, y: float, z: float, r: float, h: float) -> Phys.Box:
 	var b := Phys.collide_at(x, y, z, r, h)
-	if b == null or enemies.tower == null or b != enemies.tower.box: return b
-	var top := b.maxy; b.maxy = -INF; var o := Phys.collide_at(x, y, z, r, h); b.maxy = top; return o   # (whatever else is there)
+	if b == null or not b.air and (enemies.tower == null or b != enemies.tower.box): return b
+	var top := b.maxy; b.maxy = -INF; var o := _meets(x, y, z, r, h); b.maxy = top; return o   # (whatever else is there)
 
 func rocket_centre(e) -> Vector3:
 	if e.big != null: return e.big.mark()   # (2-2's giant: his breast, wherever he has it now)
@@ -224,11 +226,17 @@ func _rocket_hit(p: Dictionary, e) -> void:
 		enemies.blast = true; enemies.yours = true; var fell: bool = enemies.damage(e, p.dmg, c, (p.vel as Vector3).normalized(), false); enemies.blast = false   # (the rocket's own hit is a blast's too)
 		enemies.yours = false; hitmark.call(fell, false)
 	enemies.yours = e == null; enemies.splash(c, p.radius, p.splash_dmg, e); enemies.yours = false   # (the number over the one it struck, else the one nearest)
+	_up(p, float(p.splash_dmg), p.get("met"), float(p.dmg))
 	_crates_near(c, p.radius)
 	if tm != null and tm.mode.blast(c, p.radius, p.dmg, p.splash_dmg, "you") and hitmark.is_valid() and e == null: hitmark.call(false, false)   # (the rush's robots and fortresses)
 	# the blast does not spare you either: 35-100% of 500 inside 6 m, nothing through a wall
 	var body := Vector3(player.pos.x, player.pos.y + 0.9, player.pos.z); var pd := c.distance_to(body); var pr: float = p.radius + Player.R
 	if pd < pr and Phys.line_of_sight(c, body): player.hurt(roundf(p.splash_dmg * (0.35 + 0.65 * (1.0 - pd / pr))), c, "body", true)
+
+## what a burst of yours does to what flies (최종장1, AirRaid.blast)
+func _up(p: Dictionary, dmg: float, met = null, own := 0.0) -> void:
+	var n: int = sky.blast(p.pos, float(p.radius), dmg, met, own) if sky != null else 0
+	if n > 0 and hitmark.is_valid(): hitmark.call(n > 1, false)
 
 func _explode(p: Dictionary) -> void:
 	var c: Vector3 = p.pos
@@ -245,7 +253,7 @@ func _explode(p: Dictionary) -> void:
 	Music.blast(c)   # (the toy room's music: the tape stretches; stage 1's theme ducks)
 	player.shake = maxf(player.shake, clampf(0.5 - c.distance_to(player.pos) * 0.02, 0.0, 0.5))
 	enemies.yours = true; enemies.splash(c, p.radius, p.dmg); enemies.yours = false
-	_crates_near(c, p.radius)
+	_crates_near(c, p.radius); _up(p, float(p.dmg))
 	if tm != null and tm.mode.blast(c, p.radius, p.dmg, p.dmg, "you") and hitmark.is_valid(): hitmark.call(false, false)   # (the rush's robots and fortresses)
 	var d := c.distance_to(Vector3(player.pos.x, player.pos.y + 0.9, player.pos.z))
 	if d < p.radius and stage == 1: player.hurt(p.dmg * 0.35 * (1.0 - d / p.radius), c, "body", true)
@@ -279,7 +287,8 @@ func update(dt: float) -> void:
 						continue
 					if p.pos.y < e.pos.y - 0.1 or p.pos.y > e.pos.y + e.H + 0.2: continue
 					if Vector2(e.pos.x - p.pos.x, e.pos.z - p.pos.z).length() < e.R * 0.95 + 0.25: hit_e = e; break
-				if hit_e != null or p.pos.y <= Phys.floor_y(p.pos.x, p.pos.z) + 0.05 or _meets(p.pos.x, p.pos.y - 0.06, p.pos.z, 0.06, 0.12) != null: _rocket_hit(p, hit_e); dead = true
+				if sky != null and hit_e == null: p.met = sky.touched(p.pos)
+				if hit_e != null or p.get("met") != null or p.pos.y <= Phys.floor_y(p.pos.x, p.pos.z) + 0.05 or _meets(p.pos.x, p.pos.y - 0.06, p.pos.z, 0.06, 0.12) != null: _rocket_hit(p, hit_e); dead = true
 			if not dead and not Store.is_toy(stage) and fx: fx.puff(p.pos, 1, 0.75, 0.32); fx.glow(p.pos - rd * 0.3, Vector3.ZERO, 0.07, 0.35, 0.1, Color(1, 0.6, 0.25, 0.9))   # smoke and the tail of fire
 			if not dead and p.life <= 0.0: _rocket_hit(p, null); dead = true
 			if not dead and Store.is_toy(stage):   # its fire and smoke, from where its tail was to where it is
@@ -402,6 +411,7 @@ func update(dt: float) -> void:
 							if (e.pos as Vector3).distance_to(p.pos) < e.R + 0.3: impact = true; break
 							continue
 						if p.pos.y >= e.pos.y - 0.1 and p.pos.y <= e.pos.y + e.H + 0.1 and Vector2(e.pos.x - p.pos.x, e.pos.z - p.pos.z).length() < e.R + 0.25: impact = true; break
+					if sky != null and sky.touched(p.pos) != null: impact = true
 				if impact:
 					if armed: _explode(p); dead = true
 					elif not p.bounced:

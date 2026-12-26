@@ -3,9 +3,10 @@ extends RefCounted
 ## Stage 최종장1's place ((다음 버전), the owner's: "강릉 공군 기지에서 적 항공기들이 관찰되고 대규모 폭격 후 드론공습이
 ## 시작되는것이 한 30초간나오고 각종드론을막는스테이지이다"): an air base by the East Sea early in the morning, seen from the
 ## earth ridge the Vulcans stand on, which the player never leaves: five places along it (AirbaseArt.PLACES, Mount), yours in
-## the middle, a way between them. Runway, taxiway and apron lie before it, the sea behind them, the mountains at its back. Six of the buildings are what the raid is after, each with its health; the big hangars,
-## the jets on the apron and the runway are what the first bombing takes (BOMBS: where and when; the film plays it, and a
-## skipped film sets it done). A made-up base: its lie, its size and its buildings are nobody's.
+## the middle, a way between them. Runway, taxiway and apron lie before it, the sea behind them, the mountains at its back. Six
+## of the buildings are what the raid is after, each with its health; the big hangars, the jets on the apron and the runway are
+## what the first bombing takes (BOMBS: where and when; the film plays it, and a skipped film sets it done). A made-up base: its
+## lie, its size and its buildings are nobody's.
 ##
 ## (u, v) is the base's own reckoning: AirbaseArt.A.
 

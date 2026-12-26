@@ -15,7 +15,9 @@ extends "res://tests/fight.gd"
 ## shaders were made for the first time, and when). --first tells the looks (a material's shader, by what sets it apart) that are
 ## shown for the first time in the middle of the fight, and on what: the light renderer makes a look's shaders as it is first
 ## drawn, so each of these can hold the game up a moment (no picture needed; slower than play). --arms: every gun in turn and
-## stage 5's things thrown; --bare: without what is drawn ahead (Rehearsal); --ends: the stage brought to its end
+## stage 5's things thrown; --bare: without what is drawn ahead (Rehearsal); --ends: the stage brought to its end;
+## --every=30, with --draw: only every thirtieth frame's picture is drawn, where a renderer in software is too slow for them all
+## (the most of its draw calls and triangles, and its memory, are right then; its means and its times are not; (다음 버전))
 var o := {"stage": "1", "secs": "60", "level": "high", "out": "", "skip": "0"}
 func _ready() -> void:
 	OS.add_logger(watch); Store.ephemeral = true; Cloud.mute()
@@ -87,6 +89,8 @@ func _ready() -> void:
 		stuck = stuck + fd if (pl.pos as Vector3).distance_to(last) < 0.01 and keys.get(KEY_W, false) else 0.0
 		if stuck > 0.6: stuck = 0.0; _tap(KEY_SPACE)
 		last = Vector3(pl.pos)
+		if o.has("every"):   # (--every: the picture, and the one its shade in the corners is made of)
+			for v: SubViewport in [main.picture.scene_vp, main.world.ao]: if v != null and (v != main.world.ao or v.blur_h.render_target_update_mode != SubViewport.UPDATE_DISABLED): v.render_target_update_mode = SubViewport.UPDATE_ALWAYS if i % int(o.every) == 0 else SubViewport.UPDATE_DISABLED
 		var a := Time.get_ticks_usec(); main._process(fd); var b := Time.get_ticks_usec()
 		await get_tree().process_frame
 		var c := Time.get_ticks_usec(); var now := _note()

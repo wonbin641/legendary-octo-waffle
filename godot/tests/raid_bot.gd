@@ -12,6 +12,8 @@ const GunCover := preload("res://tests/gun_cover.gd")
 ## --movie [--secs=<s>] [--since=<s>] [--nofilm] with Godot's own --write-movie <dir>/x.png --fixed-fps 30: the opening film and so much of the fight, a picture and
 ## its sound for every frame (--since: only from then on; the picture it begins with is told). --gfx=high: at that picture quality. --late=<m>: it leaves the big ones alone till they are so near. Printed: every wave's end, for how much of each nobody was in the gun's reach, and how it came out.
 var args := {}; var main; var R := RandomNumberGenerator.new()
+## every Vulcan of the ridge drawn, or none of them (--nogun)
+func _guns(on: bool) -> void: for m: Mount in main.world.airbase.posts: m.rig.root.visible = on
 var to: Mount = null; var way: Array = []; var walked := 0.0; var on_foot := 0.0; var by_hand := 0; var swaps := 0
 
 func _ready() -> void:
@@ -31,13 +33,13 @@ func _go() -> void:
 	if args.has("screens"): await _screens(); get_tree().quit(); return
 	if args.has("cover"): _cover(); get_tree().quit(); return
 	const DT := 1.0 / 30.0; var last := -1; var target = null; var react := 0.0; var notice := 0.0; var off := Vector2.ZERO; var was := Vector2.ZERO; var was_on = null; var rate := Vector2.ZERO; var worst := 0.0; var work := 0.0; var n := 0; var t1 := Time.get_ticks_msec(); var shots0 := 0
-	var idle := {}; var gap := 0.0; var film := args.has("movie"); var told := 0; var late := float(args.get("late", "1900")); var since := float(args.get("since", "0")); if film: main.world.airbase.gun.root.visible = not args.has("nogun")
+	var idle := {}; var gap := 0.0; var film := args.has("movie"); var told := 0; var late := float(args.get("late", "1900")); var since := float(args.get("since", "0")); if film: _guns(not args.has("nogun"))
 	while film and not args.has("nofilm") and main.state == "cutscene": main._process(DT); await get_tree().process_frame
 	if main.state != "playing": main.cut.finish() if main.state == "cutscene" else main._go_play()
 	var shots: Array = str(args.get("shots", "")).split(",", false); if args.has("touch"): main.touch_ui.visible = true
 	while Time.get_ticks_msec() - t1 < int(args.get("ms", "3600000" if film else "100000")) and g.stats.time < float(args.get("secs", "9999")):
 		while not shots.is_empty() and g.stats.time >= float(shots[0]):
-			var at: String = shots.pop_front(); raid.ab.gun.root.visible = not args.has("nogun"); main.hudd.in_t = 9.0; main.hud.queue_redraw(); main.touch_ui.queue_redraw()
+			var at: String = shots.pop_front(); _guns(not args.has("nogun")); main.hudd.in_t = 9.0; main.hud.queue_redraw(); main.touch_ui.queue_redraw()
 			for i in 4: await get_tree().process_frame
 			get_viewport().get_texture().get_image().save_png(str(args.get("out", "/tmp")).path_join("r%s.png" % at)); print("shot at %s s: %d in the air" % [at, raid.list.size()])
 		if args.has("shots") and shots.is_empty(): break
@@ -104,7 +106,7 @@ func _feet(seat: Flak, raid: AirRaid, pl: Player, dt: float) -> bool:
 
 ## the menus that show the stage, one after the other
 func _screens() -> void:
-	var ui = main.ui; var out := str(args.get("out", "/tmp")); var raid: AirRaid = main.world.airbase.raid; main.world.airbase.gun.root.visible = false
+	var ui = main.ui; var out := str(args.get("out", "/tmp")); var raid: AirRaid = main.world.airbase.raid; _guns(false)
 	if args.has("notch"): notch()
 	var snap := func(n: String) -> void:
 		await _on(1.2)
@@ -120,7 +122,7 @@ func _screens() -> void:
 	await snap.call("won"); main.to_menu(); await get_tree().process_frame; main.command("select 25"); await snap.call("board")
 	var fp: FinalPack = ui.final_ui; ui.open_sub("getting"); fp.got = 41400000; fp.size = 64700000; fp.state = FinalPack.GETTING; fp._paint(); await snap.call("getting"); fp._fail("a test"); await snap.call("failed"); fp.quit(); ui.back(); await get_tree().process_frame
 	main.command("brief 25"); await snap.call("brief"); ui.back(); await get_tree().process_frame; ui.cx_tab = "enemy"; ui.cx_st = Store.STAGE_TAG[25]; ui.open_sub("codex"); await snap.call("codex"); ui.back()
-	main.command("start 25"); main._go_play() if main.state != "playing" else null; main.world.airbase.gun.root.visible = false; await get_tree().process_frame
+	main.command("start 25"); main._go_play() if main.state != "playing" else null; _guns(false); await get_tree().process_frame
 	main.player.hp = 500.0; main.world.airbase.raid._cost(200.0, Vector3(80, 0, 0), 0.0); main.game.kills = 41; main.game.conts = 0; main.game.give_up() if main.game.cont_on else null
 	await _on(14.0)
 	await snap.call("lost")

@@ -5,3 +5,4 @@ cd "$(dirname "$0")/../.."; W=build/airbase; mkdir -p $W; G=${GODOT:-godot}; PY=
 $G --headless --path godot -s ../tools/airbase/cover.gd -- dump "$PWD/$W/gun.bin"
 $PY tools/airbase/cover.py $W/gun.bin $W/cover.bin "$@"
 $G --headless --path godot -s ../tools/airbase/cover.gd -- pack "$PWD/$W/cover.bin"
+GODOT=$G ./tools/pack_res.sh godot/art/airbase/cover.res   # (내용은 그대로 두고 더 작게)
