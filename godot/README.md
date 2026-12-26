@@ -1561,7 +1561,7 @@ xvfb-run ... --resolution 480x270 ... res://tests/bench.tscn -- --stage=1 --secs
 
 ### 릴리스 (1.100.1)
 
-Windows 설치 파일은 저장소가 아니라 [GitHub 릴리스](https://github.com/wonbin641/legendary-octo-waffle/releases)에 있습니다(이 판의 주인이 정함, 1.100.0 뒤(12월 24일), 주인의 말 "릴리스로 옮기기"). 저장소가 5.2 GB까지 커졌고, 내놓을 때마다 두 파일(그때는 마이작 ZIP도)로 140 MB쯤 늘었고, 파일 하나가 100 MiB를 넘으면 GitHub이 받지 않기 때문입니다. 받는 주소는 늘 가장 새 버전입니다: <https://github.com/wonbin641/legendary-octo-waffle/releases/latest/download/Yarr07-Setup.exe>. 마이작 ZIP은 1.104.1의 릴리스에 있는 것이 마지막입니다(1.105.0부터 만들지 않음).
+Windows 설치 파일은 저장소가 아니라 [GitHub 릴리스](https://github.com/wonbin641/legendary-octo-waffle/releases)에 있습니다(이 판의 주인이 정함, 1.100.0 뒤(12월 24일), 주인의 말 "릴리스로 옮기기"). 저장소가 5.2 GB까지 커졌고, 내놓을 때마다 두 파일(그때는 마이작 ZIP도)로 140 MB쯤 늘었고, 파일 하나가 100 MiB를 넘으면 GitHub이 받지 않기 때문입니다. 받는 주소는 늘 가장 새 버전입니다: <https://github.com/wonbin641/legendary-octo-waffle/releases/latest/download/Yarr07-Setup.exe>. 마이작 ZIP은 1.104.1이 마지막이고(1.105.0부터 만들지 않음), 릴리스에 있던 것도 1.109.0 뒤에 지웠습니다(아래의 "GitHub 용량과 지난 기록").
 
 - **누가 만드나**: 클라우드 세션은 릴리스를 만들 수 없어서 GitHub의 컴퓨터가 만듭니다(주인의 말 "GitHub이 올리게 하기"). `main`에 새 버전(`export_presets.cfg`의 `version/name`)이 올라오면 `.github/workflows/release.yml`이 `tools/release/release.sh`를 차례로 부릅니다: 이미 나온 버전인지, Godot 4.7과 템플릿과 NSIS 받기, Windows판 만들기(1.104.1까지는 웹판도), 견주기, 릴리스 `v버전` 만들기. `main`에 올린 뒤 릴리스가 나오기까지 4분쯤 걸리고(1.100.0: 3분 36초), 저장소가 공개라 돈은 들지 않습니다.
 - **시험한 파일만 올라감**: 메인 세션이 만들고 시험한 설치 파일의 SHA-256을 `tools/release/sha256.txt`에 적어 함께 올리고(`release.sh tested`), GitHub의 컴퓨터가 만든 것이 바이트까지 같지 않으면 릴리스를 만들지 않고 실패로 끝납니다. 만든 게임(Linux)이 모든 스테이지를 시작하는지도 봅니다. 올라간 뒤에는 `release.sh status`가 릴리스의 파일과 받는 주소를 봅니다.
@@ -1586,7 +1586,7 @@ Windows 설치 파일은 저장소가 아니라 [GitHub 릴리스](https://githu
 
 용량은 거의 모두 지난 커밋에 남은 큰 파일입니다: 옛 Windows 설치 파일 4.09 GB(84개, 1.31.0~1.100.0), 마이작 ZIP 0.98 GB(42개), 게임 자신의 파일 0.51 GB, 웹판의 데이터 0.51 GB(175개), 앱 0.14 GB(93개), 코드 리뷰 묶음 0.12 GB(29개). 릴리스의 파일은 여기에 들어가지 않습니다. 파일을 지우고 커밋해도 지난 커밋이 그대로 갖고 있어서 줄지 않습니다.
 
-- **지운 것**: 저장소의 `download/Yarr07.apk`(1.81.0), `download/Yarr07-myzak.zip/`, `tools/build_myzak.sh`, `tools/myzak.html`, `tests/web_myzak.js`.
+- **지운 것**: 저장소의 `download/Yarr07.apk`(1.81.0), `download/Yarr07-myzak.zip/`, `tools/build_myzak.sh`, `tools/myzak.html`, `tests/web_myzak.js`. 릴리스의 마이작 ZIP 7개(1.100.0~1.104.1)와 1.107.0·1.108.0의 앱(모두 893 MB)은 릴리스를 만드는 자동 작업에 한 번만 지우게 했습니다(이름과 해시가 모두 맞는 것만; 다 지운 뒤 그 스크립트는 뺌). 그 릴리스들의 글에는 그 파일을 말하는 줄이 남아 있습니다.
 - **그대로 둔 것**: 지금 열려 있는 웹판(새 버전마다 계속 만듦), 지금 버전의 앱과 그것을 만드는 것, Windows 설치 파일(릴리스의 것, 그리고 기록 속의 옛 것).
 - **지난 기록에서 빼는 일은 아직 하지 않았습니다.** 도구는 `tools/slim_history.py`입니다. 12월 26일에 복사본에서 연습했습니다: 커밋 807개 가운데 787개의 번호가 바뀌고, 파일 480개(1.52 GB)가 빠져서 새로 받으면 4.84 GB입니다. 1분 15초 걸렸고, 커밋마다 견주어 다른 것은 하나도 달라지지 않았습니다. GitHub 대신 쓴 가짜 저장소에 올려 보니, 그사이에 바뀐 브랜치가 있거나 강제 push가 막혀 있으면 아무것도 바뀌지 않았고, 아니면 모두 한 번에 바뀌었습니다.
 
