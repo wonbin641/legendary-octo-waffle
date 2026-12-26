@@ -1,0 +1,10 @@
+{
+  "note": "stage 2: the seven kinds tried, second half",
+  "stage": 2, "seed": 2, "from": 28, "who": "man", "hand": 1.7,
+  "shots": [
+    {"kind": "still", "secs": 2.5, "on": "hero", "dist": 5, "up": 2.6, "fov": [50, 44]},
+    {"kind": "third", "secs": 2, "hud": true},
+    {"kind": "orbit", "secs": 2, "on": "new", "turn": 50, "slow": 0.25, "dof": true},
+    {"kind": "follow", "secs": 2, "back": 3.0, "side": -0.9, "up": 2.4}
+  ]
+}
