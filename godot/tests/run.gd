@@ -25373,8 +25373,16 @@ func _ab_sounds() -> void:
 	check(AB + "its music goes with it: made ready in the briefing, its own piece under the film, which runs into the fight's first beat; the deep part alone while nothing comes, the chase over it as the raid comes, the tune as it swarms, and down again only some seconds after; lower in the pause; an end for a win and one for a loss, each told once; silence out of the stage",
 		told[0] == {"warm": "final"} and told[1] != null and told[2] and told[3] == "" and told[4] == "won" and told[5] == "lost" and told[6] == null and told[7] == null and told[8] == null and in_film == ["film", false, true] and joined == [true, true]
 		and calm[0] > 0.25 and calm[1] < 0.02 and calm[2] < 0.02 and busy[1] > 0.25 and busy[2] < 0.02 and full[2] > 0.25 and held > 0.2 and down[1] < 0.02 and down[2] < 0.02 and quiet > 0.3 and quiet < 0.5 and end1 == ["won", false] and over == "" and end2 == "lost" and none.is_empty(), [told, in_film, joined, calm, busy, full, held, down, quiet, end1, over, end2, none])
+	# the small drones (their buzz was never heard at first: an `else:` of the wrong `if`): each of the four nearest from where it is, all
+	# four a hundred metres off under your own gun, one that comes down on you as loud as it (an ear hears the buzz 0.65 as loud as the gun for the same number)
+	var m := _ab_main("easy"); var r := _ab_alone(m); var four := []; for i in 5: var f = r.send("dart", 0.0); f.at = Snd.listener + Vector3(sin(i - 2.0), 0.1, -cos(i - 2.0)) * (100.0 if i < 4 else 300.0); f.at_you = false; four.push_back(f)
+	r.voice._sky(1.0 / 30.0); var hums := Snd._hums.map(func(h: Object) -> Array: return [h.name, snappedf(h.want, 0.001)]); var all4 := 0.0; for h in Snd._hums: all4 += h.want * h.want
+	for f in four: f.gone = true
+	four[0].gone = false; four[0].at_you = true; four[0].state = "dive"; four[0].at = Snd.listener + Vector3(0, 24, -32); r.voice._sky(1.0 / 30.0); var diver := 0.0; for h in Snd._hums: diver = maxf(diver, h.want if h.name == "f1_buzz" and Snd._hums.find(h) == r.voice._who.find(four[0]) else 0.0)
+	var over_ := [sqrt(all4) * 0.65 / RaidVoice.GUN, diver * 0.65 / RaidVoice.GUN]
+	check(AB + "the four small drones nearest you buzz, each from where it is; together at a hundred metres they are under your own gun, one that comes down on you is as loud as it", hums.all(func(q: Array) -> bool: return q[0] == "f1_buzz" and q[1] > 0.0) and hums.size() == 4 and over_[0] > 0.5 and over_[0] < 0.95 and over_[1] > 0.9 and over_[1] < 1.3, [hums, over_])
 	# hushed: in the pause, and out of the stage
-	var m := _ab_main("easy"); var r := _ab_alone(m); r.send("an2", 0.0).at = Vector3(60, 60, -120); m.guns.trigger = true; _ab_run(m, 1.5); var loud := func() -> Array: return Snd._loops.keys().filter(func(n: String) -> bool: return Snd._loops[n] != null and Snd._loops[n].playing) + Snd._hums.filter(func(h: Object) -> bool: return h.p.playing).map(func(h: Object) -> String: return h.name)
+	r = _ab_alone(m); r.send("an2", 0.0).at = Vector3(60, 60, -120); m.guns.trigger = true; _ab_run(m, 1.5); var loud := func() -> Array: return Snd._loops.keys().filter(func(n: String) -> bool: return Snd._loops[n] != null and Snd._loops[n].playing) + Snd._hums.filter(func(h: Object) -> bool: return h.p.playing).map(func(h: Object) -> String: return h.name)
 	var fade := func() -> void:      # (a voice nobody renews dies away within a few frames: Snd.hum)
 		for i in 5: await get_tree().process_frame
 		for i in 12: Snd._process(0.05)
