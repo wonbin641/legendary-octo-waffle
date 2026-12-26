@@ -7,7 +7,7 @@
 ## 0 · meta
 
 ```yaml
-version: 1.107.0                 # godot/export_presets.cfg (version/name, file_version, product_version "1.107.0.0", 안드로이드의 version/code 1107000 은 build_android.sh 가 셈), godot/project.godot (config/version); 이 파일을 쓴 때는 1.92.0
+version: 1.109.0                 # godot/export_presets.cfg (version/name, file_version, product_version "1.109.0.0", 안드로이드의 version/code 1109000 은 build_android.sh 가 셈), godot/project.godot (config/version); 이 파일을 쓴 때는 1.92.0
 bump: {feature: minor, fix: patch}
 head: "main == demon-maps (8b185d1 다음의 이 파일 커밋)"
 session_from:
@@ -261,7 +261,7 @@ version_rule:                     # CLAUDE.md '어떤 시험을 돌릴지'
   "1.120.0": "대규모 + 최종 (final.tscn, final_aim.tscn, final_touch.tscn, final_fight.tscn, web_sound.js --final)"
   owner_says: "'최종 테스트 돌려' 이면 언제든"
   last_large: 1.100.0               # 1.91.0 ~ 1.99.1 은 관련 시험만; 1.100.0 이 대규모; 1.100.1 ~ 1.106.0 은 관련만
-recommend_final: "1.92.0 이 최종 검사 둘의 기대값을 바꿈 (run.gd:600 스테이지 19 / 할 수 있는 18, :607 STAGE_ORDER.slice(14) == [10,11,12,13,16]); 최종 시험에서는 아직 안 돌림 (1.93.0 ~ 1.99.0 도 관련 시험만; 1.99.0 은 얼룩말의 최종 검사 하나를 지우고 둘의 읽는 곳을 바꿈; 1.100.0 은 대규모지만 30의 배수가 아니라 최종은 안 돌림). 1.93.0 의 6줄, 1.95.0 의 31줄, 1.96.0 의 2줄, 1.99.0 의 30줄, 1.99.1 의 2줄, 1.100.0 의 36줄, 1.100.1 의 7줄, 1.101.0 의 21줄, 1.102.0 의 36줄, 1.103.0 의 36줄과 자동 플레이의 1줄, 1.104.0 의 자동 플레이 3줄은 최종 시험으로 옮긴 뒤 아직 거기서 안 돌았음. 1.101.0 은 스테이지 6 의 법칙으로 최종 검사 18곳 (run 14, touch 4) 을 평소 검사로 다시 쓰고, 그 밖의 스테이지 6 최종 검사와 적 도감의 장수 (67 → 77) 의 기대값을 바꿈 (godot/tests/final/README.md '1.101.0'). 주인은 1.100.0 전에 돌릴지 묻자 \"나중에\"라고 했음 (C-11): 다음은 1.120.0, 또는 주인이 말할 때"
+recommend_final: "1.109.0 이 최종 검사 다섯 (기관총의 예비탄 1,200 넷, 로켓 11 하나: 1.84.0 까지의 값) 의 기대값을 바꿈; 1.92.0 이 최종 검사 둘의 기대값을 바꿈 (run.gd:600 스테이지 19 / 할 수 있는 18, :607 STAGE_ORDER.slice(14) == [10,11,12,13,16]); 최종 시험에서는 아직 안 돌림 (1.93.0 ~ 1.99.0 도 관련 시험만; 1.99.0 은 얼룩말의 최종 검사 하나를 지우고 둘의 읽는 곳을 바꿈; 1.100.0 은 대규모지만 30의 배수가 아니라 최종은 안 돌림). 1.93.0 의 6줄, 1.95.0 의 31줄, 1.96.0 의 2줄, 1.99.0 의 30줄, 1.99.1 의 2줄, 1.100.0 의 36줄, 1.100.1 의 7줄, 1.101.0 의 21줄, 1.102.0 의 36줄, 1.103.0 의 36줄과 자동 플레이의 1줄, 1.104.0 의 자동 플레이 3줄은 최종 시험으로 옮긴 뒤 아직 거기서 안 돌았음. 1.101.0 은 스테이지 6 의 법칙으로 최종 검사 18곳 (run 14, touch 4) 을 평소 검사로 다시 쓰고, 그 밖의 스테이지 6 최종 검사와 적 도감의 장수 (67 → 77) 의 기대값을 바꿈 (godot/tests/final/README.md '1.101.0'). 주인은 1.100.0 전에 돌릴지 묻자 \"나중에\"라고 했음 (C-11): 다음은 1.120.0, 또는 주인이 말할 때"
 counts_1_92_0: {run: 366, aim: 42, aim_fplus: 5, touch: 15, web_sound: 33, final_run: 1296, final_aim: 9, final_touch: 24}
 counts_1_93_0: {run: 375, aim: 44, touch: 17, final_run: 1302}   # 기록과 순위 run 15 · aim 2 · touch 2 더함, run 6 을 최종으로
 counts_1_94_0: {run: 391, web_sound: 40, final_run: 1302}   # 스테이지 2 음악 run 16 · fight 2 에 1 · web_sound 7 더함; run 은 통째로 돌림 (391, 159 s)
@@ -272,6 +272,7 @@ counts_1_97_0: {run: 402, aim: 47, touch: 19, web_sound: 48, final_run: 1335}   
 counts_1_98_0: {run: 417, aim: 47, touch: 19, web_sound: 48, final_run: 1335}   # 스테이지 3 의 코뿔소 run 14 (rhino) 와 하늘 run 1 (sky) 더함; 관련 묶음만 돌림 (417 은 셈으로 낸 수)
 counts_1_99_0: {run: 410, aim: 47, touch: 19, web_sound: 48, final_run: 1364}   # 스테이지 3 의 얼룩말 run 13 (zebra), 동물의 피 run 9 (blood), 코뿔소의 걸음 run 1 (rhino) 더함, 예전 얼룩말의 모양을 보던 최종 1 지움, 50번을 채운 30 (1.77.1 의 화염방사기 1, 1.78.0 의 4-1, 1.80.0 의 코인 등) 을 최종으로 옮김; run 은 통째로 돌림 (410, 12월 23일)
 counts_1_99_1: {run: 410, aim: 48, touch: 19, web_sound: 48, final_run: 1366}   # 하늘과 3-1 의 먼 산 run 2 (sky) · aim 1 (sky; vulkan 으로도 따로) 더함, run 2 (roomlook 1, coin 1) 를 최종으로 옮김; run 과 aim 을 통째로 돌림 (aim 719 s, LIMIT_S 900)
+counts_1_109_0: {run: 799, aim: 61, touch: 27, fight: 91, web_sound: 36, final_run: 1567, final_aim: 14, final_touch: 24, final_fight: 6, final_web_sound: 21}   # 관련 시험만: 총의 예비탄 run 3 (rounds) 더함, 최종 다섯의 기대값을 고침, 50번을 채운 run 29 (coinlog 16, zmusic 11, rhino 2) 를 최종으로 (799 는 셈으로 낸 수: 828 - 29); run 은 통째로, fight 는 1·2-1·2-N·2-2·5, aim 은 guns
 counts_1_108_0: {run: 825, aim: 61, touch: 27, fight: 91, web_sound: 36, final_run: 1538, final_aim: 14, final_touch: 24, final_fight: 6, final_web_sound: 21}   # 관련 시험만: 새 제목과 저장 폴더 run 4 (name) · web_sound 1 더함, 50번을 채운 run 21 (smusic 8, view3 13) · touch 3 · aim 5 (초기화면) · web_sound 21 (소리 섞기, 스테이지 5 음악, 스테이지 1 노래; 최종 모드 --final 을 새로 만듦) 을 최종으로; run 은 name·accounts·font·starting·release·packs·coinshop·smusic·view3, touch 와 aim 은 title, 서버 시험을 돌림 (825·61·27 은 셈으로 낸 수)
 counts_1_107_0: {run: 842, aim: 66, touch: 30, fight: 91, web_sound: 56, final_run: 1517, final_aim: 9, final_touch: 21, final_fight: 6}   # 관련 시험만의 차례지만 다섯 세션을 합쳐 run·fight·touch 를 통째로, aim 은 통째로(opengl3)와 묶음마다(vulkan) 돌림. 합친 세션들의 run 201 (스테이지 1·1-2 의 사람과 1-3 결투, 2-N, 4 의 우주선과 순찰 로봇, 6 의 보상과 비기) 더함, 50번을 채운 run 17 을 최종으로 옮김. aim 의 patrol·worn·pc·finest 는 통째로 돌릴 때는 안 나옴
 counts_1_106_0: {run: 646, aim: 58, touch: 25, fight: 68, web_sound: 56, final_run: 1512, final_touch: 21, final_fight: 6}   # 관련 시험만의 차례지만 그림과 총·손을 모든 스테이지에서 고쳐 run·fight 를 통째로, aim 은 묶음마다 두 렌더러로 돌림. 설치판의 최고 run 7 · aim 3 (finest; vulkan 만, 통째로 돌릴 때는 안 나옴), 1인칭의 두 팔 run 4 (arms), 끌 때 run 1 (shut), 싸우는 화면의 숫자와 빛을 더하는 셰이더 run 2 (edge), 켜지는 동안과 처음 가는 스테이지 run 2 (starting) 더함, 50번을 채운 run 13 (코뿔소 9 등) 과 touch 1 (초기화면) 을 최종으로 옮김

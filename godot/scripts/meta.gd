@@ -126,13 +126,13 @@ static func cancel_rent(id: String) -> String:
 	Store.save.rented.erase(id); refund(fee); Snd.play("reload0")
 	return Weapons.LIST[id].name + " 대여를 취소했습니다 · " + Store.won(fee) + " 돌려받음"
 
-## how many more rounds a gun can take in the middle of a stage: a rocket up to its 6 (in the tube and carried; 12 till 1.85.0, when every
-## reserve was halved: the owner's "모든 총 예비탄창 절반으로 줄여"), the other guns
-## up to their full reserve (the browser game sells them without end; this port stops at the reserve: the owner's rule, 1.6.2)
+## how many more rounds a gun can take in the middle of a stage: a rocket up to its 12 (in the tube and carried), the other guns
+## up to their full reserve (the browser game sells them without end; this port stops at the reserve: the owner's rule, 1.6.2);
+## the pistol none, its rounds not being for sale (they had no end till 1.109.0)
 static func ammo_room(id: String, guns: Guns) -> int:
 	var W: Dictionary = Weapons.LIST[id]; var st: Dictionary = guns.wstate[id]
 	if W.get("rocket", false): return int(maxf(0.0, W.reserve + W.mag - st.mag - st.reserve))
-	if W.reserve == INF or st.reserve == INF: return 0   # (the pistol's rounds never run out: none to buy)
+	if not Weapons.AMMO100.has(id): return 0   # (no price for the pistol's: none to buy)
 	return int(maxf(0.0, W.reserve - st.reserve))
 ## the next pack for a gun: [rounds, price] (100 rounds, or what still fits for its share of the price; one rocket)
 static func ammo_pack(id: String, guns: Guns) -> Array:
