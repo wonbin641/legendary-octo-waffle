@@ -202,7 +202,7 @@ static func flag_net() -> ArrayMesh:
 const PROP := """
 shader_type spatial;
 %s
-uniform sampler2D prop_tex : filter_linear_mipmap_anisotropic, repeat_disable; uniform sampler2D prop_nor : filter_linear_mipmap, repeat_disable;
+uniform sampler2D prop_tex : filter_linear_mipmap_anisotropic, repeat_disable; uniform sampler2D prop_nor : filter_linear_mipmap, repeat_disable; uniform float by_bake = 0.0;
 varying vec4 up; varying vec4 side; varying float ny;
 %s
 void vertex() { up = INSTANCE_CUSTOM; side = COLOR; ny = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz).y; }
@@ -210,10 +210,14 @@ void fragment() {
 	vec3 c = lin(texture(prop_tex, UV).rgb); vec3 r = texture(prop_nor, UV).rgb; float far = length(VERTEX); float nk = 1.0 - smoothstep(8.0, 26.0, far);
 	vec3 LI = seen(mix(side.rgb * side.rgb * (0.70 + 0.30 * min(ny + 1.0, 1.0)), up.rgb * up.rgb, clamp(ny, 0.0, 1.0)) * FULL) * side.a;
 	if (fine > 0.5) NORMAL = normalize(mix(NORMAL, raised(NORMAL, VERTEX, UV, (r.rg - 0.5) * 2.0), nk));
-	v_sun = mix(1.0, up.a, smoothstep(0.72, 0.96, far / shade_far)); ALBEDO = albedo_of(c); EMISSION = albedo_of(c * LI); ROUGHNESS = clamp(r.b, 0.12, 1.0); SPECULAR = 0.45; HAZE
+	v_sun = mix(1.0, up.a, max(smoothstep(0.72, 0.96, far / shade_far), by_bake)); ALBEDO = albedo_of(c); EMISSION = albedo_of(c * LI); ROUGHNESS = clamp(r.b, 0.12, 1.0); SPECULAR = 0.45; HAZE
 }
 """
-static func prop() -> ShaderMaterial: return _mat("prop", PROP % [AirbaseArt.HEAD + Gfx.ALBEDO_GLSL + TOP, LIGHT], {"prop_tex": flat("props"), "prop_nor": flat("props_n")})
+## (inside: what stands in a room where the stage's shadow is a layer over the picture, for the reason stone() gives)
+static func prop(inside := false) -> ShaderMaterial:
+	var code := PROP % [AirbaseArt.HEAD + Gfx.ALBEDO_GLSL + TOP, LIGHT]
+	if inside: code = code.replace("shader_type spatial;", "shader_type spatial;\nstencil_mode write, compare_always, 2;")
+	return _mat("prop%s" % ("_in" if inside else ""), code, {"prop_tex": flat("props"), "prop_nor": flat("props_n"), "by_bake": 1.0 if inside else 0.0})
 
 # ---------------- the fence's wire ----------------
 ## chain link: two sets of thin lines across one another, reckoned from where on the panel (in metres) a point is, and as far off as
@@ -285,7 +289,7 @@ shader_type spatial;
 %s
 render_mode cull_disabled%s;
 uniform sampler2D leaf_tex : filter_linear_mipmap_anisotropic, repeat_disable; uniform sampler2D light_map : filter_linear, repeat_disable; uniform sampler2D grow_map : filter_linear, repeat_disable; uniform sampler2D land_map : filter_linear, repeat_disable; uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable; uniform float reach = 40.0;
-varying vec3 wn; varying vec4 lt; varying vec3 dye; varying float leafy; varying float foot; varying float own;
+varying vec3 wn; varying vec4 lt; varying vec3 dye; varying float leafy; varying float foot; varying float wide; varying float own;
 const vec4 CELL[9] = vec4[9](vec4(512.0, 512.0, 256.0, 256.0), vec4(768.0, 512.0, 256.0, 256.0), vec4(1024.0, 512.0, 256.0, 256.0), vec4(512.0, 768.0, 256.0, 256.0), vec4(768.0, 768.0, 256.0, 256.0), vec4(1024.0, 768.0, 256.0, 256.0), vec4(1280.0, 512.0, 384.0, 512.0), vec4(1664.0, 512.0, 384.0, 256.0), vec4(1664.0, 768.0, 384.0, 256.0));
 const vec4 KIND[7] = vec4[7](vec4(0.37, 0.155, 0.0, 1.0), vec4(0.34, 0.125, 1.0, 2.0), vec4(0.38, 0.175, 3.0, 2.0), vec4(0.35, 0.140, 4.0, 5.0), vec4(0.54, 0.64, 6.0, 6.0), vec4(0.40, 0.20, 7.0, 7.0), vec4(0.36, 0.22, 8.0, 8.0));
 %s
@@ -303,14 +307,15 @@ void vertex() {
 	vec3 col = mix(lin(vec3(0.300, 0.350, 0.185)), lin(vec3(0.415, 0.435, 0.250)), smoothstep(0.20, 0.80, a.b * 0.42 + a2.b * 0.33 + b.b * 0.15 + c.b * 0.10));
 	col = mix(col, lin(vec3(0.485, 0.450, 0.305)), smoothstep(0.50, 0.80, a2.b * 0.35 + b.b * 0.30 + c.b * 0.20 + a.g * 0.15) * 0.42) * (0.80 + 0.40 * c.b);
 	lt = textureLod(light_map, at_, 0.0); dye = (own > 0.5 ? vec3(0.95) : col / 0.20) * (0.92 + 0.36 * INSTANCE_CUSTOM.a) * (1.0 - 0.75 * smoothstep(0.1, 0.6, lt.b));
-	foot = UV.y; float t = TIME * 1.9 + o.x * 0.8 + o.z * 0.5; vec3 v = mat3(MODEL_MATRIX) * (VERTEX * vec3(kd.x, kd.y, kd.x)) * s; v.y -= dot(up.xz, v.xz) / up.y;
+	foot = UV.y; wide = UV.x * 2.0 - 1.0; float t = TIME * 1.9 + o.x * 0.8 + o.z * 0.5; vec3 v = mat3(MODEL_MATRIX) * (VERTEX * vec3(kd.x, kd.y, kd.x)) * s; v.y -= dot(up.xz, v.xz) / up.y;
 	v.xz += vec2(sin(t) + 0.4 * sin(t * 2.7), cos(t * 0.9)) * 0.022 * UV.y * UV.y * (0.5 + kd.y * 2.0) * s; wn = up; leafy = 0.22;
 	UV = (q.xy + 2.0 + (q.zw - 4.0) * vec2(UV.x, 1.0 - UV.y)) / vec2(2048.0, 1024.0); VERTEX = (VIEW_MATRIX * vec4(o + v, 1.0)).xyz; NORMAL = (VIEW_MATRIX * vec4(up, 0.0)).xyz;
 }
 void fragment() {
 	vec4 t = texture(leaf_tex, UV); vec2 px = UV * vec2(2048.0, 1024.0); float lod = max(0.0, 0.5 * log2(max(dot(dFdx(px), dFdx(px)), dot(dFdy(px), dFdy(px)))));
 	vec3 c = lin(t.rgb) * dye * mix(0.50, 1.12, smoothstep(0.0, 0.7, foot)); vec3 LI = seen(mix(DOWN, UP, 0.5 + 0.5 * wn.y) * min(lt.r * 2.0, 1.06)); v_sun = %s; NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
-	ALBEDO = albedo_of(c); EMISSION = albedo_of(c * LI); ROUGHNESS = 1.0; SPECULAR = 0.0; ALPHA = clamp(t.a * (1.0 + lod * 0.24), 0.0, 1.0); ALPHA_SCISSOR_THRESHOLD = 0.42; %s HAZE
+	float stem = 1.0 - smoothstep(0.0, 0.16, abs(wide) - 0.40 - foot * 2.2 + 0.22 * abs(fract(wide * 6.5 + own * 0.3) - 0.5));      // (a tuft comes out of the ground narrower than it is: no straight card's foot to be seen)
+	ALBEDO = albedo_of(c); EMISSION = albedo_of(c * LI); ROUGHNESS = 1.0; SPECULAR = 0.0; ALPHA = clamp(t.a * (1.0 + lod * 0.24), 0.0, 1.0) * stem; ALPHA_SCISSOR_THRESHOLD = 0.42; %s HAZE
 }
 """
 static func grass(reach: float) -> ShaderMaterial:
