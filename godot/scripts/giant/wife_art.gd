@@ -55,7 +55,7 @@ void vertex() {
 }
 """
 ## what is too fine for a shadow map (the lashes and brows, the wire of her glasses) throws none: it lay in dashes on her cheek
-const THIN := {"fringe": "if (IN_SHADOW_PASS) v = vec4(0.0, 40.0, 0.0, 1.0);", "cloth": "if (IN_SHADOW_PASS) v = still.y > 37.6 ? vec4(0.0, 40.0, 0.0, 1.0) : v - vec4(n * 0.075, 0.0);"}   # (the cloth's shadow is cast from three millimetres under it: it is the coarser mesh that casts it, and where that stood over the bottom of a fold of the finest one the fold was a black slit, like a cut)
+const THIN := {"fringe": "if (IN_SHADOW_PASS) v = vec4(0.0, 40.0, 0.0, 1.0);", "cloth": "if (IN_SHADOW_PASS) v = still.y > 37.6 || (COLOR.g > 0.11 && still.y > 34.0) ? vec4(0.0, 40.0, 0.0, 1.0) : v - vec4(n * 0.075, 0.0);"}   # (the cloth's shadow is cast from three millimetres under it: it is the coarser mesh that casts it, and where that stood over the bottom of a fold of the finest one the fold was a black slit, like a cut. Nor does her brooch cast any: with the light from her left it lay on the other shoulder, a round stain)
 ## what lies under another cloth (the sleeves and shoulders of the dress under the shawl, the skirt under the apron) is counted as
 ## lying a little deeper than it is drawn (not quite two centimetres; more in the coarser meshes): as she moves, one cloth now and then
 ## comes a little way through the other
