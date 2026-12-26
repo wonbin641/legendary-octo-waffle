@@ -65,24 +65,25 @@ static func blur_shader() -> Shader:
 	if _blur_shader == null: _blur_shader = Shader.new(); _blur_shader.code = BLUR_SHADER.replace("$ALBEDO", Gfx.ALBEDO_GLSL).replace("$SHOWN", Gfx.SHOWN_GLSL).replace("$HALL", HALL_GLSL)
 	return _blur_shader
 
-## what the ship looks like from where the drone is, for its shine: the dark ceiling with its row of lit panels where they hang
-## (Ship._corridor: 1.2 x 3.2 m every 6 m), the blue walls with their strip of light, the floor. r: how rough what shows it is
+## what the ship looks like from where the drone is, for its shine: gold walls under a dark ceiling with its two long lights, broken
+## at every rib (tools/ship/corridor.py: 3.2 m of each 4 m bay, 2.1 m out from the middle), an amber line along the foot of the
+## walls, the brown floor (blue walls and lit panels until 1.107.0). r: how rough what shows it is
 const HALL_GLSL := """
-uniform vec4 hall = vec4(0.0, -41.75, 5.97, 2.0);   // which way its lamps run (1: along x), the middle across, the ceiling, where the panels start
-uniform vec2 hall_w = vec2(4.8, 1.0);               // half its width, how bright its panels are
+uniform vec4 hall = vec4(0.0, -41.75, 5.97, 2.0);   // which way its lamps run (1: along x), the middle across, the ceiling, where a bay's middle lies
+uniform vec2 hall_w = vec2(4.8, 1.0);               // half its width, how bright its lamps are
 vec3 hall_at(vec3 d, vec3 p, float r) {
-	vec3 wall = vec3(0.050, 0.078, 0.135); vec3 c = mix(wall, vec3(0.010, 0.014, 0.024), smoothstep(0.05 - r * 0.4, 0.55 + r * 0.3, d.y));
-	c = mix(c, vec3(0.034, 0.048, 0.078), smoothstep(-0.02 + r * 0.3, -0.45 - r * 0.2, d.y));
+	vec3 wall = vec3(0.150, 0.068, 0.019); vec3 c = mix(wall, vec3(0.017, 0.010, 0.005), smoothstep(0.20 - r * 0.4, 0.62 + r * 0.3, d.y));
+	c = mix(c, vec3(0.070, 0.033, 0.014), smoothstep(-0.02 + r * 0.3, -0.45 - r * 0.2, d.y));
 	bool ax = hall.x > 0.5; float across = ax ? p.z : p.x; float da = ax ? d.z : d.x; float along = ax ? p.x : p.z; float dl = ax ? d.x : d.z;
-	if (d.y > 0.03) {   // a panel overhead
-		float t = max(hall.z - p.y, 0.4) / d.y; float s = 0.05 + r * r * t * 1.5 + r * 0.25; float a = abs(across + da * t - hall.y);
-		float l = abs(fract((along + dl * t - hall.w) / 6.0 + 0.5) - 0.5) * 6.0;
-		float k = smoothstep(0.6 + s, 0.6 - s, a) * smoothstep(1.6 + s, 1.6 - s, l) * min(1.0, 0.6 / s + 0.12) * min(1.0, 1.6 / s + 0.12);
-		c += vec3(0.80, 0.95, 1.15) * (k * 4.2 * hall_w.y / (1.0 + t * t * 0.004));
+	if (d.y > 0.03) {   // a long light overhead
+		float t = max(hall.z - p.y, 0.4) / d.y; float s = 0.05 + r * r * t * 1.5 + r * 0.25; float a = abs(abs(across + da * t - hall.y) - hall_w.x * 0.4375);
+		float l = abs(fract((along + dl * t - hall.w) / 4.0 + 0.5) - 0.5) * 4.0;
+		float k = smoothstep(0.14 + s, 0.14 - s, a) * smoothstep(1.6 + s, 1.6 - s, l) * min(1.0, 0.14 / s + 0.05) * min(1.0, 1.6 / s + 0.12);
+		c += vec3(1.22, 0.83, 0.42) * (k * 7.0 * hall_w.y / (1.0 + t * t * 0.004));
 	}
-	if (abs(da) > 0.04) {   // the strip of light along the wall it looks at
+	if (abs(da) > 0.04) {   // the line of light at the foot of the wall it looks at
 		float t = (da > 0.0 ? hall.y + hall_w.x - across : across - hall.y + hall_w.x) / abs(da);
-		if (t > 0.0) { float s = 0.05 + r * t * 0.9; float y = p.y + d.y * t - 2.4; c += vec3(0.04, 0.28, 1.0) * (exp(-y * y / (s * s)) * 0.07 / s / (1.0 + t * 0.12)); }
+		if (t > 0.0) { float s = 0.05 + r * t * 0.9; float y = p.y + d.y * t - 0.1; c += vec3(1.0, 0.50, 0.13) * (exp(-y * y / (s * s)) * 0.07 / s / (1.0 + t * 0.12)); }
 	}
 	return c;
 }
@@ -150,7 +151,7 @@ void fragment() {
 	float a004 = min(r4.x * r4.x, exp2(-9.28 * nv)) * r4.x + r4.y; vec2 brdf = vec2(-1.04, 1.04) * a004 + r4.zw; vec3 d = reflect(-v, n);
 	float so = clamp(pow(nv + ao, exp2(-16.0 * rough - 1.0)) - 1.0 + ao, 0.0, 1.0);   // (what the corners' shade leaves of a reflection)
 	emis += hall_at(d, wp, rough) * (f0 * brdf.x + brdf.y) * so;
-	emis += vec3(0.30, 0.38, 0.50) * (pow(1.0 - nv, 2.5) * so * 0.42 * smoothstep(4.0, 15.0, length(VERTEX)) * (1.0 - char_k));   // (far off, more of the lamps along its edges: it is dark, and so is the ceiling behind it)
+	emis += vec3(0.50, 0.34, 0.17) * (pow(1.0 - nv, 2.5) * so * 0.42 * smoothstep(4.0, 15.0, length(VERTEX)) * (1.0 - char_k));   // (far off, more of the lamps along its edges: it is dark, and so is the ceiling behind it)
 	emis += vec3(1.0, 0.035, 0.018) * (m.b * eye * 3.2);
 	emis += vec3(0.319, 0.1, 0.033) * flash;
 	EMISSION = albedo_of(emis);
@@ -226,7 +227,7 @@ static func make(e, parent: Node3D, crew_) -> Rig:
 	r.tilt = Node3D.new(); r.tilt.name = "Tilt"; parent.add_child(r.tilt)
 	r.mi = MeshInstance3D.new(); r.mi.name = "Drone"; r.mi.mesh = meshes()[3]; r.mi.set_meta("body", true)
 	r.mat = ShaderMaterial.new(); r.mat.shader = shader(); var m := r.mat
-	m.set_shader_parameter("col_tex", load("res://art/drone/drone_col.webp")); m.set_shader_parameter("nrm_tex", load("res://art/drone/drone_nrm.webp")); m.set_shader_parameter("mat_tex", load("res://art/drone/drone_mat.webp")); m.set_shader_parameter("noise_tex", RaceArt.noise_tex())
+	m.set_shader_parameter("col_tex", Gfx.pic("res://art/drone/drone_col.webp")); m.set_shader_parameter("nrm_tex", Gfx.pic("res://art/drone/drone_nrm.webp")); m.set_shader_parameter("mat_tex", Gfx.pic("res://art/drone/drone_mat.webp")); m.set_shader_parameter("noise_tex", RaceArt.noise_tex())
 	m.set_shader_parameter("seed", r.rng.randf() * 7.0); r.mi.material_override = m; r.tilt.add_child(r.mi)
 	r.disc = MeshInstance3D.new(); r.disc.name = "Blur"; r.disc.mesh = discs(); r.dmat = ShaderMaterial.new(); r.dmat.shader = blur_shader(); r.disc.material_override = r.dmat; r.disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; r.disc.layers = 1 << (Gfx.MAIN_ONLY - 1); r.tilt.add_child(r.disc)
 	# its shadow is cast from a light mesh, moved by the same numbers (as ZombieArt's and RhinoArt's)
@@ -295,7 +296,7 @@ class Rig:
 	## where it is in the ship, for what its metal shows (HALL_GLSL)
 	func _hall() -> void:
 		var p: Vector3 = e.pos; var h := Vector4(0.0, -41.75, 5.97, 2.0); var w := Vector2(4.75, 1.0)
-		if p.z < -60.0 and p.x < 58.0 and p.z > -70.5: h = Vector4(1.0, -65.0, 5.97, 2.0); w.x = 5.0
+		if p.z < -60.0 and p.x < 58.0 and p.z > -70.5: h = Vector4(1.0, -65.0, 5.97, 0.0); w.x = 5.0
 		elif p.x >= 58.0: h = Vector4(1.0, -65.0, 16.0, 0.0); w = Vector2(20.0, 1.6)
 		if h != hall: hall = h; mat.set_shader_parameter("hall", h); dmat.set_shader_parameter("hall", h); mat.set_shader_parameter("hall_w", w); dmat.set_shader_parameter("hall_w", w)
 
@@ -327,7 +328,7 @@ class Rig:
 		for i in 8: props[i].x = spin * float(TURN[i]) + i
 		var aim := Vector2(sin(clock * 0.55 + nth) * 1.1, 0.35 + 0.25 * sin(clock * 0.37))
 		if e.alert:   # the camera on you
-			var q := tilt.global_transform.affine_inverse() * cam.origin - BALL_AT; aim = Vector2(clampf(atan2(q.x, q.z), -2.4, 2.4), clampf(atan2(-q.y, Vector2(q.x, q.z).length()), -0.5, 1.35))
+			var q: Vector3 = tilt.global_transform.affine_inverse() * (e.eyes(cam.origin) as Vector3) - BALL_AT; aim = Vector2(clampf(atan2(q.x, q.z), -2.4, 2.4), clampf(atan2(-q.y, Vector2(q.x, q.z).length()), -0.5, 1.35))
 		gaze += (aim - gaze) * (1.0 - exp(-st * (9.0 if e.alert else 2.0)))
 		mat.set_shader_parameter("props", props); mat.set_shader_parameter("look", Vector4(gaze.x, gaze.y - LOOK_DOWN, lean_v.x * 0.05 - lean.x * 0.25, -lean_v.y * 0.05 - lean.y * 0.25))
 

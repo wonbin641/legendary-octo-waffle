@@ -31,7 +31,7 @@ PY=$PWD/build/rhino/venv/bin/python GODOT=godot ./tools/rhino/build.sh
 | blend | `blend.py` | 사진 속 빛을 지우고 이어 붙여 색을 만듭니다. 사진에 없는 곳(입안, 다리 안쪽)은 둘레의 살로 |
 | maps | `maps.py` | 마지막 색 그림과 결 그림(기울기 둘과 그늘) |
 | final | `final.py` | 거울로 붙이고 눈알·눈꺼풀·귀와 꼬리의 털을 더해, 거리마다의 메시 셋을 `rhino.bin`으로 |
-| game | `pictures.py` `pack.gd` | 그림을 webp로, 메시를 Godot의 `.res`로 |
+| game | `pictures.py` `pack.gd` | 그림을 webp로, 메시를 Godot의 `.res`로. 그림이 바뀌면 저장소 맨 위에서 `python3 tools/half_pictures.py godot/art/rhino/rhino_bump.webp`도 돌림(웹판·앱·낮음이 쓰는 절반 크기, 1.107.0) |
 
 그림 둘의 `.import`(손실 압축, 밉맵)는 저장소에 함께 있습니다(`godot/.gitignore`에서 뺌). 새로 받은 저장소에서도 같은 설정으로 들어가야 하기 때문입니다.
 

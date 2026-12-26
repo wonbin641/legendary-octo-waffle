@@ -1,6 +1,6 @@
-# 새 버전이 main에 올라오면 GitHub의 컴퓨터가 Windows 설치 파일을 만들어 릴리스에 올립니다.
+# 새 버전이 main에 올라오면 GitHub의 컴퓨터가 Windows 설치 파일과 안드로이드 앱(1.107.0부터, 테스트용)을 만들어 릴리스에 올립니다.
 # (이 판의 주인이 정함, 1.100.0 뒤(12월 24일), 주인의 말 "GitHub이 올리게 하기") 하는 일은 모두 tools/release/release.sh 에 있습니다.
-# 이미 나온 버전이면 아무것도 하지 않습니다. 시험한 파일과 바이트까지 같을 때만 올립니다(tools/release/sha256.txt).
+# 이미 나온 버전이면 아무것도 하지 않습니다(그 릴리스에 시험한 앱만 빠져 있으면 앱만 만들어 더합니다). 시험한 파일과 바이트까지 같을 때만 올립니다(tools/release/sha256.txt).
 name: Release
 
 on:
@@ -30,7 +30,7 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
         run: tools/release/release.sh new
       - name: Godot, its export templates, NSIS
-        if: steps.new.outputs.yes == '1'
+        if: steps.new.outputs.yes == '1' || steps.new.outputs.app == '1'
         run: tools/release/release.sh engine
       - name: The Windows version and its installer
         if: steps.new.outputs.yes == '1'
@@ -38,7 +38,40 @@ jobs:
       - name: The same file as the tested one, and the game starts
         if: steps.new.outputs.yes == '1'
         run: tools/release/release.sh check
+      - name: The Android app, for testing (left out when it is not the tested one)
+        if: steps.new.outputs.yes == '1' || steps.new.outputs.app == '1'
+        continue-on-error: true   # (it never holds the installer back)
+        timeout-minutes: 12
+        run: tools/release/release.sh app
       - name: The release
         if: steps.new.outputs.yes == '1'
         env: { GH_TOKEN: "${{ github.token }}" }
         run: tools/release/release.sh publish
+      - name: The app, put into the release that went out without it
+        if: steps.new.outputs.app == '1'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: tools/release/release.sh add
+
+  # 나온 설치 파일을 진짜 Windows에서 설치하고 켜 봅니다(1.106.0). 릴리스가 나온 뒤에 도니 막지는 않습니다. 하는 일은 tools/release/windows.sh 에 있습니다.
+  windows:
+    needs: release
+    runs-on: windows-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    defaults:
+      run: { shell: bash }
+    steps:
+      - name: The release's scripts of this commit
+        run: |
+          git init -q . && git config core.autocrlf false && git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          git sparse-checkout set --no-cone tools/release/ godot/export_presets.cfg   # (Git Bash가 앞의 빗금을 Windows 경로로 바꾸니 빗금 없이)
+          git sparse-checkout list
+          git fetch -q --depth 1 --filter=blob:none origin "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
+      - name: Installed, played, taken away again
+        run: tools/release/windows.sh
+      - name: What it looked like
+        if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: windows-check, path: windows-check, if-no-files-found: ignore }

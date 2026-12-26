@@ -6,12 +6,14 @@ extends Node
 ## Game.party_t holds the stage's clear back until it has been seen. Its own random numbers: the game's are not drawn.
 
 const LONG := 4.8           # how long it is on, seconds (Game.PARTY waits as long)
+const LONG_SABER := 3.6     # 1-1's light-saber's (Game.PARTY_SABER): the gun's card, if the chest held one, comes after it
 const COLS := ["f2c14e", "ff5260", "5ed6b0", "5f9cff", "ffffff", "f78fb3", "ffa94d"]
 const GOLD := Color("f2c14e"); const GOLD_DEEP := Color("b8862a"); const NIGHT := Color(0.04, 0.06, 0.12, 0.93); const INK := Color("ece6d8")
 
 var m                       # main: the fonts
 var id := ""                # the gun won ("" when nothing is on; "spoils" for 6-A's)
-var kind := "gun"           # gun, or spoils: 6-A's spoils, a row for each thing (RaidLoot.grant's list)
+var kind := "gun"           # gun, or spoils: 6-A's spoils, a row for each thing (RaidLoot.grant's list), or saber: 1-1's light-saber
+var then := ""              # the gun whose card comes after the light-saber's
 var rows: Array = []        # the spoils' rows: {kind, id, n, name}
 var head := ""; var sub_head := ""
 var t := 0.0                # how long it has been on
@@ -33,6 +35,14 @@ func start(gun: String, screen: Vector2) -> void:
 	_party(screen)
 	_show_gun()
 	Snd.play("reward_fanfare")
+
+## 1-1's boss beaten for the first time: his light-saber is yours (1.107.0, the owner's: "1-1에서얻은 광선검을 한손에 들고 싸운다"), and then
+## the gun the chest held, if it held one
+func start_saber(gun: String, screen: Vector2) -> void:
+	kind = "saber"; id = "saber"; then = gun
+	_party(screen)
+	_show_saber()
+	Snd.play("reward_fanfare"); Snd.play("duel_on", 0.8)
 
 ## 6-A won: the spoils, a row each, under the rank (and the difficulty past the Normal)
 func start_spoils(list: Array, rank: String, diff: String, screen: Vector2) -> void:
@@ -64,13 +74,16 @@ func _party(screen: Vector2) -> void:
 	for i in 14: stars.push_back([_R.randf(), _R.randf(), _R.randf() * TAU])
 
 func stop() -> void:
-	id = ""; kind = "gun"; bits.clear(); booms.clear()
+	id = ""; kind = "gun"; then = ""; bits.clear(); booms.clear()
 	if vp != null: vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 
 func update(dt: float) -> void:
 	if not on(): return
 	t += dt
-	if t >= LONG: stop(); return
+	if t >= long():
+		var g := then; stop()
+		if g != "": start(g, _size)
+		return
 	var k := _size.y / 720.0
 	for b: Array in bits:   # thrown, slowed by the air, falling and fluttering
 		b[3] += 520.0 * k * dt; var drag := exp(-dt * 2.4); b[2] *= drag; b[3] = minf(b[3] * drag, 150.0 * k) if b[3] > 0.0 else b[3] * drag
@@ -81,8 +94,9 @@ func update(dt: float) -> void:
 ## how far in it is: 0 to 1 over its first half second (a little past 1 on the way: a pop), back to 0 over its last 0.6 s
 func _in() -> float:
 	var u := clampf(t / 0.45, 0.0, 1.0); var pop := 1.0 + 2.2 * pow(u - 1.0, 3) + 1.2 * pow(u - 1.0, 2)   # (an ease out with a little overshoot)
-	return pop * clampf((LONG - t) / 0.6, 0.0, 1.0)
-func _alpha() -> float: return clampf(t / 0.25, 0.0, 1.0) * clampf((LONG - t) / 0.6, 0.0, 1.0)
+	return pop * clampf((long() - t) / 0.6, 0.0, 1.0)
+func _alpha() -> float: return clampf(t / 0.25, 0.0, 1.0) * clampf((long() - t) / 0.6, 0.0, 1.0)
+func long() -> float: return LONG_SABER if kind == "saber" else LONG
 
 ## the card's rectangle on a screen this big
 static func card_rect(s: Vector2, n_rows := 0) -> Rect2:
@@ -137,21 +151,24 @@ func draw(ci) -> void:
 		var xa := Vector2(cos(ang), sin(ang)); var ya := Vector2(-xa.y, xa.x)
 		ci.draw_colored_polygon(PackedVector2Array([p - xa * hw - ya * hh, p + xa * hw - ya * hh, p + xa * hw + ya * hh, p - xa * hw + ya * hh]), Color(col.r, col.g, col.b, a))
 
+## the light-saber's: its ribbon, its name, whose it was, what it is for
+const SABER := ["광선검 획득!", "붉은 광선검", "1-1 보스가 쓰던 광선검", "한 손에 들고 1-3의 결투에서 씁니다 · 살아서 나가면"]
 ## the gun's card: "새 총 획득!" on the ribbon, the gun's name big, its model and kind, the gun itself turning
 func _gun_card(ci, Rc: Rect2, rib: Rect2, a: float) -> void:
-	var W: Dictionary = Weapons.LIST[id]; var f_t: Font = m.f_title; var f_b: Font = m.f_bold; var h := Rc.size.y; var c := Rc.get_center(); var rib_h := rib.size.y
-	_text(ci, f_t, "새 총 획득!", c.x, rib.position.y + rib_h * 0.12, int(rib_h * 0.66), Color(0.1, 0.07, 0.02, a), false)
+	var L: Array = SABER if kind == "saber" else ["새 총 획득!", str(Weapons.LIST[id].name), "%s · %s" % [str(Weapons.LIST[id].model), str(Weapons.LIST[id].cls)], "영구히 내 총 · 살아서 나가면 · 모든 총 탄약 가득"]
+	var f_t: Font = m.f_title; var f_b: Font = m.f_bold; var h := Rc.size.y; var c := Rc.get_center(); var rib_h := rib.size.y
+	_text(ci, f_t, L[0], c.x, rib.position.y + rib_h * 0.12, int(rib_h * 0.66), Color(0.1, 0.07, 0.02, a), false)
 	var big := int(maxf(h * 0.2, 26.0)); var name_y := rib.end.y + h * 0.04
-	_text(ci, f_t, str(W.name), c.x, name_y, big, Color(1, 1, 1, a), true, Color(GOLD_DEEP.r, GOLD_DEEP.g, GOLD_DEEP.b, a))
+	_text(ci, f_t, L[1], c.x, name_y, big, Color(1, 1, 1, a), true, Color(GOLD_DEEP.r, GOLD_DEEP.g, GOLD_DEEP.b, a))
 	var sub_y := name_y + big * 1.08
-	_text(ci, f_b, "%s · %s" % [str(W.model), str(W.cls)], c.x, sub_y, int(maxf(h * 0.07, 13.0)), Color(GOLD.r, GOLD.g, GOLD.b, a), true)
+	_text(ci, f_b, L[2], c.x, sub_y, int(maxf(h * 0.07, 13.0)), Color(GOLD.r, GOLD.g, GOLD.b, a), true)
 	var pic_top := sub_y + h * 0.1; var pic_h := Rc.end.y - h * 0.14 - pic_top
 	if vp != null and pic_h > 20.0:
 		var pw := minf(Rc.size.x * 0.94, pic_h * 3.0); var pr := Rect2(c.x - pw / 2.0, pic_top, pw, pw / 3.0)
 		if pr.size.y > pic_h: pr = Rect2(c.x - pic_h * 1.5, pic_top, pic_h * 3.0, pic_h)
 		ci.draw_texture_rect(_glow_tex(), Rect2(pr.get_center() - Vector2(pr.size.x * 0.42, pr.size.y * 0.62), Vector2(pr.size.x * 0.84, pr.size.y * 1.24)), false, Color(1, 1, 1, 0.75 * a))
 		ci.draw_texture_rect(vp.get_texture(), pr, false, Color(1, 1, 1, a))
-	_text(ci, m.f_mono, "영구히 내 총 · 살아서 나가면 · 모든 총 탄약 가득", c.x, Rc.end.y - h * 0.11, int(maxf(h * 0.05, 11.0)), Color(INK.r, INK.g, INK.b, 0.85 * a), false)
+	_text(ci, m.f_mono, L[3], c.x, Rc.end.y - h * 0.11, int(maxf(h * 0.05, 11.0)), Color(INK.r, INK.g, INK.b, 0.85 * a), false)
 
 ## 6-A's spoils: a row for each, its mark and its line, one after another; a relic, a choice box, a look or a title in gold
 func _spoils(ci, Rc: Rect2, rib: Rect2, a: float) -> void:
@@ -210,17 +227,20 @@ func _star(ci, at: Vector2, r: float, col: Color) -> void:
 
 ## the gun in its little world: made the first time (all eight, as the hands' are), then only the one won shown, painted and
 ## fitted out as you have it, without the hands, middled and sized to fill the picture
+func _stage() -> void:
+	if vp != null: return
+	vp = SubViewport.new(); vp.own_world_3d = true; vp.transparent_bg = true; vp.size = Vector2i(768, 256); vp.msaa_3d = Viewport.MSAA_4X
+	add_child(vp)
+	var cam := Camera3D.new(); cam.fov = 24.0; cam.position = Vector3(0, 0.08, 2.2); vp.add_child(cam); cam.look_at(Vector3.ZERO); cam.current = true
+	var env := Environment.new(); env.background_mode = Environment.BG_CLEAR_COLOR; env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.5, 0.53, 0.62); env.ambient_light_energy = 0.4; var we := WorldEnvironment.new(); we.environment = env; vp.add_child(we)
+	var key := DirectionalLight3D.new(); key.rotation = Vector3(-0.75, 0.55, 0.0); key.light_energy = 2.2; vp.add_child(key)
+	var rim := DirectionalLight3D.new(); rim.rotation = Vector3(-0.2, PI - 0.6, 0.0); rim.light_color = Color("ffd27a"); rim.light_energy = 2.0; vp.add_child(rim)
+	var under := DirectionalLight3D.new(); under.rotation = Vector3(0.9, 0.0, 0.0); under.light_color = Color("9fb6ff"); under.light_energy = 0.5; vp.add_child(under)
+	turn = Node3D.new(); vp.add_child(turn); models = GunModels.new(); models.build(turn)
+
 func _show_gun() -> void:
-	if vp == null:
-		vp = SubViewport.new(); vp.own_world_3d = true; vp.transparent_bg = true; vp.size = Vector2i(768, 256); vp.msaa_3d = Viewport.MSAA_4X
-		add_child(vp)
-		var cam := Camera3D.new(); cam.fov = 24.0; cam.position = Vector3(0, 0.08, 2.2); vp.add_child(cam); cam.look_at(Vector3.ZERO); cam.current = true
-		var env := Environment.new(); env.background_mode = Environment.BG_CLEAR_COLOR; env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-		env.ambient_light_color = Color(0.5, 0.53, 0.62); env.ambient_light_energy = 0.4; var we := WorldEnvironment.new(); we.environment = env; vp.add_child(we)
-		var key := DirectionalLight3D.new(); key.rotation = Vector3(-0.75, 0.55, 0.0); key.light_energy = 2.2; vp.add_child(key)
-		var rim := DirectionalLight3D.new(); rim.rotation = Vector3(-0.2, PI - 0.6, 0.0); rim.light_color = Color("ffd27a"); rim.light_energy = 2.0; vp.add_child(rim)
-		var under := DirectionalLight3D.new(); under.rotation = Vector3(0.9, 0.0, 0.0); under.light_color = Color("9fb6ff"); under.light_energy = 0.5; vp.add_child(under)
-		turn = Node3D.new(); vp.add_child(turn); models = GunModels.new(); models.build(turn)
+	_stage(); if saber != null: saber.visible = false
 	for gid in models.models: (models.models[gid].g as Node3D).visible = gid == id
 	if laser != null: laser.visible = id == "laser"
 	var g: Node3D = null
@@ -238,6 +258,15 @@ func _show_gun() -> void:
 	g.scale = Vector3.ONE * k; g.position = -bb.get_center() * k
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	update(0.0)
+
+## the light-saber lying across the picture, its blade lit (SaberArt's own, as your hand holds it: SaberHand)
+var saber: Node3D = null
+func _show_saber() -> void:
+	_stage()
+	for gid in models.models: (models.models[gid].g as Node3D).visible = false
+	if laser != null: laser.visible = false
+	if saber == null: saber = SaberHand.shown(); turn.add_child(saber)
+	saber.visible = true; vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; update(0.0)
 
 ## what a gun's shown meshes take up, in its own space
 static func _bounds(n: Node3D, xf: Transform3D) -> AABB:

@@ -247,7 +247,7 @@ static func act(t: ToyFoes, e: Enemies.Foe, dt: float, dist: float, to: Vector2,
 					LivingFoes.start(e, "butt", 0, 0.75, "cone", e.pos, BUTT.r, LivingFoes.world_of(e, Vector3(0.0, 0.0, BUTT.r))); k.hit_done = false
 				elif float(k.band) >= SLAM.wait and e.los:
 					LivingFoes.start(e, "slam", 0, 3.0, "ring", e.pos, SLAM.r); k.hit_done = false; k.band = 0.0
-			if dist < e.R + Player.R + 0.2 and WaltzClock.game_t - float(k.roll_t) > ROLL.gap:   # rolled into you
+			if WaltzClock.game_t - float(k.roll_t) > ROLL.gap and LivingFoes.strikes(e, dist, to, e.R + Player.R + 0.2):   # rolled into you
 				k.roll_t = WaltzClock.game_t; LivingFoes.hit_you(e, ROLL.dmg, e.pos, ROLL.kb); LivingFx.sfx_near("toy_tumb_knock", e.pos, 0.7, 0.1)
 		else:
 			LivingFoes.ground(e, 0.0, 0.0, dt)
@@ -270,7 +270,7 @@ static func _butt(_t: ToyFoes, e: Enemies.Foe, dt: float, dist: float, to: Vecto
 	k.vt = float(k.vt) + dt
 	if not bool(k.hit_done):
 		k.hit_done = true; LivingFx.sfx_near("toy_tumb_knock", e.pos, 1.0, 0.05, 0.85)
-		if dist < BUTT.r + 0.4 and LivingFoes.faces(e, to, BUTT.half + 0.15) and LivingFoes.tf.player.pos.y < e.pos.y + 3.2:
+		if LivingFoes.strikes(e, dist, to, BUTT.r + 0.4, BUTT.half + 0.15) and LivingFoes.tf.player.pos.y < e.pos.y + 3.2:
 			LivingFoes.hit_you(e, BUTT.dmg, e.pos, BUTT.kb); LivingFoes.thud(e.pos, 0.2)
 	if float(k.vt) < 0.3: k.drive = drive.lerp(Vector2(0.0, BUTT.fwd), 1.0 - exp(-22.0 * dt))
 	else: k.drive = drive.lerp(Vector2.ZERO, 1.0 - exp(-4.0 * dt))
@@ -292,8 +292,7 @@ static func _slam(t: ToyFoes, e: Enemies.Foe, dt: float) -> void:
 	else: k.drive = drive.lerp(Vector2.ZERO, 1.0 - exp(-3.0 * dt))
 	if not bool(k.hit_done) and LivingFoes.due(e):
 		k.hit_done = true; LivingFx.sfx_near("toy_tumb_slam", e.pos, 1.0, 0.1); LivingFoes.thud(e.pos, 0.28, 16.0)
-		var p := t.player
-		if LivingFoes.reaches(e.pos, SLAM.r, 1.2) and p.grounded: LivingFoes.hit_you(e, SLAM.dmg, e.pos, 2.5)
+		if LivingFoes.reaches(e.pos, SLAM.r, 1.2) and t.player.grounded: LivingFoes.hit_you(e, SLAM.dmg, e.pos, 2.5)
 		for i in 16:
 			var a := TAU * i / 16.0; var d := Vector3(cos(a), 0.0, sin(a))
 			t.brk.bit(e.pos + d * 1.7 + Vector3(0.0, 0.08, 0.0), Color("d8cbb8"), LivingFoes.fx_rng.randf_range(0.5, 0.8), d * 6.0 + Vector3(0.0, 0.8, 0.0), 0.12, 0.34, -0.4, false, 3.0)

@@ -36,8 +36,9 @@ func drop(kind: String, x: float, z: float, y_hint := 0.0) -> void:
 	g.position = Vector3(x, y, z)
 	list.push_back({"g": g, "kind": kind, "t": randf() * TAU, "life": INF, "base_y": y})
 
-## prize: the gun this chest holds for you, if you have not got it yet (응애's laser rifle at 4-3, 1.54.0; Game.open_chest)
-func chest(x: float, z: float, y_hint := 0.0, prize := "") -> void:
+## prize: the gun this chest holds for you, if you have not got it yet (응애's laser rifle at 4-3, 1.54.0; Game.open_chest). wait: not seen
+## yet, nor to be opened, for so long (s): 1-3's boss is let fall first (1.107.0); the way out waits for it all the same (pending)
+func chest(x: float, z: float, y_hint := 0.0, prize := "", wait := 0.0) -> void:
 	var g := Node3D.new(); add_child(g)
 	var body := MeshInstance3D.new(); body.mesh = Gfx.merge_boxes([[1.1, 0.6, 0.75, 0, 0.3, 0, "6b4423"], [1.14, 0.62, 0.08, 0, 0.3, 0.2, "d9a531"], [1.14, 0.62, 0.08, 0, 0.3, -0.2, "d9a531"]]); g.add_child(body)
 	var lid := Node3D.new(); lid.position = Vector3(0, 0.6, -0.375); g.add_child(lid)
@@ -46,12 +47,19 @@ func chest(x: float, z: float, y_hint := 0.0, prize := "") -> void:
 	var l := OmniLight3D.new(); l.light_color = Color(1, 0.8, 0.4); l.light_energy = 2.0; l.omni_range = 6.0; l.position.y = 1.0; g.add_child(l)
 	var y := Phys.ground_at(x, y_hint + 0.6, z, 0.6)
 	g.position = Vector3(x, y, z); g.rotation.y = randf() * TAU
-	chests.push_back({"g": g, "lid": lid, "open": false, "t": 0.0, "x": x, "z": z, "y": y, "prize": prize})
-	if fx: fx.sparks(Vector3(x, y + 0.6, z), 30, [1.0, 0.85, 0.4], 4.0)
+	chests.push_back({"g": g, "lid": lid, "open": false, "t": 0.0, "x": x, "z": z, "y": y, "prize": prize, "wait": wait})
+	g.visible = wait <= 0.0
+	if fx and wait <= 0.0: fx.sparks(Vector3(x, y + 0.6, z), 30, [1.0, 0.85, 0.4], 4.0)
 
 func update(dt: float) -> void:
 	for i in range(chests.size() - 1, -1, -1):
 		var c: Dictionary = chests[i]; c.t += dt
+		if float(c.wait) > 0.0:
+			c.wait = float(c.wait) - dt
+			if float(c.wait) <= 0.0:
+				(c.g as Node3D).visible = true
+				if fx: fx.sparks(Vector3(c.x, c.y + 0.6, c.z), 30, [1.0, 0.85, 0.4], 4.0)
+			continue
 		if not c.open and Vector2(c.x - player.pos.x, c.z - player.pos.z).length() < 1.9 and absf(player.pos.y - c.y) < 1.8:
 			c.open = true; c.t = 0.0
 			if open_chest.is_valid(): open_chest.call(str(c.prize))

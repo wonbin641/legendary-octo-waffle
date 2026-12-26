@@ -9,7 +9,7 @@ var _lights: Array = []
 var _tmat: StandardMaterial3D; var _tmat_s: Material   # (the tracers' material, and as Forward+ draws it: Gfx.see_through)
 var _glow: Pool
 var _smoke: Pool
-var _gore: Pool = null   # stage 2's zombies hit: blood and bits (ZombieArt.gore), laid over as the smoke; made the first time
+var _gore: Pool = null   # stage 2's zombies hit: blood and bits (ZombieArt.gore), laid over as the smoke; and the motes of 피의 갈증 (sip); made the first time
 var _dust: Pool = null   # what a rhino's feet throw up (RhinoArt, 1.98.0); made with the first rhino
 var heads: HeadPop = null   # stage 2's heads bursting: the pieces and the splats (HeadPop, 1.102.0); made as a stage with zombies begins
 var blood: Blood = null  # what an animal bleeds when it is hit (1.99.0); made with the first animal
@@ -153,6 +153,16 @@ static func shown(c: Color) -> Color:
 
 func glow(at: Vector3, vel: Vector3, life: float, s0: float, s1: float, col: Color, grav := 0.0, drag := 0.0) -> void:
 	_glow.emit(at, vel, life, s0, s1, col, grav, drag)
+
+## health drawn out of one you hurt into you (피의 갈증, Hud._sips, 1.107.0): a few red motes from him to you, there the sooner the nearer,
+## rising a little on the way; to where you will be then, going as you go now (run). Laid over as blood is, a glow round each:
+## light alone, added to snow or a pale wall, does not show
+const SIP_G := 5.0
+func sip(from: Vector3, to: Vector3, run: Vector3, n: int) -> void:
+	for i in n:
+		var at := from + Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 0.24; var T := clampf(from.distance_to(to) / 15.0, 0.16, 0.6) * randf_range(0.85, 1.2)
+		var v := (to + run * T - at) / T + Vector3(0.0, SIP_G * T * 0.5, 0.0)
+		gore(at, v, T, 0.2, 0.08, Color(0.86, 0.03, 0.07, 0.95), SIP_G, 0.0); glow(at, v, T, 0.34, 0.14, Color(1.0, 0.13, 0.18, 0.4), SIP_G)
 
 ## a speck of blood or a bit off a zombie (ZombieArt.gore, 1.84.0): its own pool, laid over, so the blood never crowds out the
 ## sparks and smoke (nor they it); nothing drawn from the game's random numbers here
@@ -752,10 +762,15 @@ func chunks(p: Vector3, n: int, size: float, kind: String) -> void:
 		_metal_mat = StandardMaterial3D.new(); _metal_mat.albedo_color = World.lin("6a7280"); _metal_mat.roughness = 0.5; _metal_mat.metallic = 0.6
 	for i in n:
 		if _debris.size() >= 48: var old: Array = _debris.pop_front(); (old[0] as Node3D).queue_free()
-		var m := MeshInstance3D.new(); var b := BoxMesh.new(); m.mesh = b; m.material_override = _wood_mat if kind == "wood" else (_stone() if kind == "stone" else _metal_mat)
+		var m := MeshInstance3D.new(); var b := BoxMesh.new(); m.mesh = b; m.material_override = _wood_mat if kind == "wood" else (_stone() if kind == "stone" else (_old_wood() if kind == "oldwood" else _metal_mat))
 		var s := size * randf_range(0.5, 1.2); m.scale = Vector3(s, s * randf_range(0.4, 1.0), s * randf_range(0.6, 1.4)); m.position = p + Vector3(randf_range(-0.3, 0.3), randf_range(-0.2, 0.3), randf_range(-0.3, 0.3)); add_child(m)
 		_debris.push_back([m, Vector3(randf_range(-4, 4), randf_range(3, 8), randf_range(-4, 4)), Vector3(randf_range(-10, 10), randf_range(-10, 10), randf_range(-10, 10)), randf_range(2.5, 4.0)])
 
+## (the docks' crates gone grey: what flies off them is, too, 1.107.0, C-ㅁ-13)
+var _old_mat: StandardMaterial3D = null
+func _old_wood() -> StandardMaterial3D:
+	if _old_mat == null: _old_mat = StandardMaterial3D.new(); _old_mat.albedo_color = Color("6f624d"); _old_mat.roughness = 0.95   # (crate_worn.webp's middle colour, as it is written: as light as the crate it flew off)
+	return _old_mat
 ## (stage 2-2: broken concrete, 1.102.0)
 var _stone_mat: StandardMaterial3D = null
 func _stone() -> StandardMaterial3D:
@@ -773,16 +788,20 @@ func puff(p: Vector3, n: int, shade: float, size: float, seen := true) -> void:
 		if seen: _smoke.emit(at, v, life, size * 0.5, s1, c, -0.4, 1.5)
 
 ## bullet holes (FX.decal): 64 dark marks on what the shots struck, the oldest reused first; drawn as one mesh, made again
-## when a mark is added
+## when a mark is added. (1.106.0) A hole broken into the wall, its edge chipped and cracks running from it, one of four
+## (tools/make_holes.py: only darker or less dark, since nothing lights it), where a soft round blot was; and at 최고 the
+## last Finest.HOLES of them stay
 const HOLES := 64
+const HOLE_TEX := "res://art/fx/holes.webp"
 var _holes: ArrayMesh
 var _hole_n := 0
 var hole_xf: Array = []   # where each mark lies
+var _hv := PackedVector3Array(); var _hu := PackedVector2Array(); var _hi := PackedInt32Array()   # (their corners: only the new one's are worked out)
 var _hole_m: Material = null
 func _hole_mat() -> Material:
 	if _hole_m == null:
 		var mat := StandardMaterial3D.new(); mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.albedo_texture = Gfx.glow_tex(Color8(8, 8, 10, 242), Color8(20, 20, 24, 153)); mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED; _hole_m = Gfx.see_through(mat)
+		mat.albedo_texture = load(HOLE_TEX); mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC; mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED; _hole_m = Gfx.see_through(mat)
 	return _hole_m
 func decal(p: Vector3, n: Vector3) -> void:
 	if _holes == null:
@@ -791,15 +810,14 @@ func decal(p: Vector3, n: Vector3) -> void:
 		mi.custom_aabb = AABB(Vector3(-2000, -2000, -2000), Vector3(4000, 4000, 4000)); add_child(mi)
 	var b := Basis.looking_at(-n, Vector3.UP if absf(n.y) < 0.99 else Vector3.FORWARD) * Basis(Vector3.BACK, randf() * TAU)   # its face along the surface's normal, turned at random
 	var xf := Transform3D(b.scaled(Vector3.ONE * randf_range(0.7, 1.3)), p + n * 0.02)
-	if hole_xf.size() < HOLES: hole_xf.push_back(xf)
-	else: hole_xf[_hole_n % HOLES] = xf
+	var most := Finest.HOLES if Finest.on else HOLES; var i := hole_xf.size() if hole_xf.size() < most else _hole_n % hole_xf.size(); var j := i * 4
+	if i == hole_xf.size(): hole_xf.push_back(xf); _hv.resize(j + 4); _hu.resize(j + 4); _hi.append_array([j, j + 2, j + 1, j, j + 3, j + 2])
+	else: hole_xf[i] = xf
+	var r := xf.basis.x * 0.08; var u := xf.basis.y * 0.08; var o := xf.origin; var q := Vector2(_hole_n % 2, _hole_n / 2 % 2) * 0.5
+	_hv[j] = o - r - u; _hv[j + 1] = o + r - u; _hv[j + 2] = o + r + u; _hv[j + 3] = o - r + u
+	_hu[j] = q + Vector2(0, 0.5); _hu[j + 1] = q + Vector2(0.5, 0.5); _hu[j + 2] = q + Vector2(0.5, 0); _hu[j + 3] = q
 	_hole_n += 1
-	var vx := PackedVector3Array(); var uv := PackedVector2Array(); var idx := PackedInt32Array()
-	for i in hole_xf.size():
-		var h: Transform3D = hole_xf[i]; var r := h.basis.x * 0.08; var u := h.basis.y * 0.08; var o := h.origin; var j := i * 4
-		vx.append_array([o - r - u, o + r - u, o + r + u, o - r + u]); uv.append_array([Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)])
-		idx.append_array([j, j + 2, j + 1, j, j + 3, j + 2])
-	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = vx; arr[Mesh.ARRAY_TEX_UV] = uv; arr[Mesh.ARRAY_INDEX] = idx
+	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = _hv; arr[Mesh.ARRAY_TEX_UV] = _hu; arr[Mesh.ARRAY_INDEX] = _hi
 	_holes.clear_surfaces(); _holes.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 
 func chips(at: Vector3) -> void:
@@ -859,5 +877,5 @@ func clear() -> void:
 	if heads != null: heads.clear()
 	if blood != null: blood.clear()
 	_boom_t = 0.0; _boom.light_energy = 0.0; _boom.visible = false
-	_hole_n = 0; hole_xf.clear()
+	_hole_n = 0; hole_xf.clear(); _hv.clear(); _hu.clear(); _hi.clear()
 	if _holes != null: _holes.clear_surfaces()

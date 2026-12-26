@@ -8,7 +8,7 @@ extends Node
 ## a computer's touch screen and the game pad: -- --only=input; the shop's on a computer's screen: -- --only=shop; 1.74.0's,
 ## the skill game-detail-bar's in the whole game: -- --only=skill; 1.93.0's records: -- --only=records; 1.95.0's 3인칭 and the hero: -- --only=view3; the elf's scope, stage 6's law, (1.101.0): -- --only=law (with --rendering-driver vulkan: --only=law --fplus); stage 4-2's queen bee, her charge and her honey, 1.102.0: -- --only=queen, and stage 4's 드론 A and how it goes up, 1.100.0: -- --only=drone (with --rendering-driver vulkan as the computer draws it); the green line round a tamed animal, 1.104.0: -- --only=tame (with both renderers too); stage 5's room and the toys in your hands, its glare, the
 ## rubber bands, the water and the ruler's wobble, and 5-1's kitchen's glare: -- --only=toy, 1.81.0; the guns of stage 1 aimed, their heat, the health bars, the laser's light: -- --only=guns, 1.102.0; the kitchen, 1.87.0; the sky
-## from the edges of the wide maps: -- --only=sky, 1.99.1, with this driver and with vulkan; the computer's own game at 낮음, and the edges of its picture: -- --only=pc, 1.105.0, with both). The computer's renderer, Forward+, alone (1.78.0: the smoke
+## from the edges of the wide maps: -- --only=sky, 1.99.1, with this driver and with vulkan; the computer's own game at 낮음, and the edges of its picture: -- --only=pc, 1.105.0, with both; the docks' containers, worn and dull: -- --only=worn, 1.107.0, with both). The computer's renderer, Forward+, alone (1.78.0: the smoke
 ## over a wall the muzzle lights; 1.87.0: 5-1's kitchen's glare): ... godot --rendering-driver vulkan ... res://tests/aim.tscn -- --only=fplus (lavapipe will do; --room=kitchen, bath or living after it, or after --only=toy: that room alone, 1.97.0; --room=smoke after it: the smoke alone, 1.99.1)
 ## Its final checks (run 50 times or more and never failed: final_check) are told only by the final test, which runs only when
 ## the owner says "최종 테스트 돌려" or with the full tests of a version whose middle number is a multiple of 30: the same command with res://tests/final/final_aim.tscn (final/README.md)
@@ -40,7 +40,7 @@ func _tell(name: String, ok: bool, info) -> void:
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1 and G-3): an error no check
 ## expected fails the run, as does a run that told no check (an --only that names no block of it) or one that never ends
 var watch = preload("res://tests/watch.gd").new()
-const ONLY := ["title", "guns", "input", "shop", "skill", "fplus", "toy", "records", "view3", "sky", "drone", "law", "queen", "tame", "pc"]
+const ONLY := ["title", "guns", "input", "shop", "skill", "fplus", "toy", "records", "view3", "sky", "drone", "law", "queen", "tame", "pc", "finest", "ship", "patrol", "worn"]
 const LIMIT_S := 900.0
 ## the run's own checks (watch.verdicts): told in both modes, not in the ledger
 func _harness(name: String, ok: bool, info = "") -> void:
@@ -105,13 +105,17 @@ func _ready() -> void:
 	if only == "view3": await _view3_check()
 	if only == "sky": await _sky_check()   # (to be run with both renderers: the full run, opengl3, has it too, but the flaw it was made for was Forward+'s)
 	if only == "drone": await _drone_check()
-	if only == "law": await _law_check(); await _forge_check()
+	if only == "law": await _law_check(); await _forge_check(); await _cloak_check(); await _ball_check(); await _ult_check()
 	if only == "queen": await _queen_check()
 	if only == "tame": await _tame_check()
+	if only == "finest": await _finest_check()   # (Forward+ only: what 최고 adds is drawn by nothing else; 1.106.0)
 	if only == "pc": await _pc_check()   # (to be run with both renderers: 낮음 is drawn by either on a computer)
+	if only == "ship": await _ship_check()
+	if only == "patrol": await _patrol_check()
+	if only == "worn": await _worn_check()   # (to be run with both renderers: what shines and how strong a colour comes out is each one's own)
 	if only == "fplus":   # (Forward+ only: the full run's driver, opengl3, draws with the compatibility renderer; 5-1's kitchen's glare as the computer draws it, 1.87.0, 5-2's bathroom's, 1.89.0, and 5-3's living room's and its television's light, 1.90.0)
 		if room in ["", "smoke"]: await _fplus_check()   # (--room=smoke: this one alone, 1.99.1; the whole block takes 13 minutes here)
-		await _rooms_glare(room)
+		main.command("gfx high"); await _rooms_glare(room)   # (at 최고, chosen by hand: the floors that mirror the lights are the most dazzling a computer draws. 1.106.0; one room alone was looked at on 자동 until then)
 	if only == "toy":   # (as the full run has them, the ruler's after the water gun's; 5-1's kitchen, 1.87.0, 5-2's bathroom, 1.89.0, and 5-3's living room and its television's light, 1.90.0, last)
 		if room == "": await _toy_glare_check(); await _gatling_check(); await _water_check(); await _ruler_check()
 		await _rooms_glare(room)
@@ -156,8 +160,12 @@ func _ready() -> void:
 	await _drone_check()   # (1.100.0: stage 4's 드론 A drawn, after them all)
 	await _law_check()   # (1.101.0: the elf's scope, after them all)
 	await _forge_check()   # (1.102.0: the dwarf's giant turret and hammer, drawn)
+	await _cloak_check()   # (1.107.0: 바람걸음 drawn on you)
+	await _ball_check()   # (1.107.0: the ball of 악마의 속삭임's way 1)
+	await _ult_check()   # (1.107.0: stage 6's ultimates, and how far they reach)
 	await _queen_check()   # (1.102.0: stage 4-2's queen bee drawn, after them all)
 	await _tame_check()   # (1.104.0: the green line round the animals you have tamed, drawn, after them all)
+	await _ship_check()   # (1.107.0: stage 4's ship drawn, after them all)
 	main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 	_end()
 
@@ -504,7 +512,8 @@ func _rooms_glare(room: String) -> void:
 ## the stove's counter, the fridge's top, the table, the sink's counter and the floor, its toys hidden (the kitchen's light and
 ## paint are what is judged; a sniper on the fridge's top would stand in the picture). By the renderer it is run with: the
 ## compatibility renderer (the web's) in the full run and --only=toy, Forward+ (the computer's) in --only=fplus. Run last, so
-## no check before it sees anything else
+## no check before it sees anything else. The hidden toys' warnings are put out too (1.106.0): gold rings round where you come down, a
+## disc of light as one strikes, 1.7 to 4.4% of the screen by the moment the fight was stopped at, where the kitchen itself has under 1%
 func _kitchen_glare_check() -> void:
 	Store.settings.toyMode = "sweep"; main.command("start 17"); await _frames(3)
 	if main.state == "cutscene": main.command("skip"); await _frames(3)
@@ -512,7 +521,7 @@ func _kitchen_glare_check() -> void:
 	var out := {}; var ok := true
 	for v: Array in [["start", "0 1.7 58 0 0"], ["island top", "0 16.7 6 0 -0.15"], ["stove counter", "-20 16.7 -48 -1.2 -0.15"], ["fridge top", "-54 24.7 -22 -0.7 -0.3"],
 			["table", "0 11.2 47 0 -0.1"], ["sink counter", "40 16.7 -30 1.0 -0.2"], ["floor", "30 1.7 30 0.6 0.05"]]:
-		main.command("cam " + str(v[1])); await _frames(20)
+		main.command("cam " + str(v[1])); LivingFx.cur._tel_clear(); await _frames(20)
 		var img := get_viewport().get_texture().get_image(); var n := 0; var white := 0; var sum := 0.0
 		for y in range(0, img.get_height(), 4):
 			for x in range(0, img.get_width(), 4):
@@ -566,7 +575,7 @@ func _living_glare_check() -> void:
 	await _wait(2.0); main.player.invuln = 1e9; main.command("hudoff"); main.enemies.visible = false
 	var out := {}; var ok := true
 	for v: Array in LIVING_VIEWS:
-		main.command("cam " + str(v[1])); await _frames(20)
+		main.command("cam " + str(v[1])); LivingFx.cur._tel_clear(); await _frames(20)
 		var img := get_viewport().get_texture().get_image(); var n := 0; var white := 0; var sum := 0.0
 		for y in range(0, img.get_height(), 4):
 			for x in range(0, img.get_width(), 4):
@@ -612,16 +621,21 @@ func _living_tv_check() -> void:
 	sv.queue_free()
 	check("5-3's television (L-15): the colour of the light it throws (LivingFx.tv_mean, from its sea's, sky's and boat's shares) is its cartoon's: the shader drawn by itself at 0, 12 and 24 bars of the waltz, its mean in the shader's own values within 0.05 on each channel (both scaled to their brightest)", ok, out)
 
+## stage 5's toys gone from its room without a kill told, so nothing but what is looked at moves or stands in the picture
+func _no_toys() -> void:
+	for e in main.enemies.list.duplicate(): main.enemies.vanish(e)
+
 ## stage 5's rubber-band gatling (1.55.0) in the whole game: its band sets off from where the top barrel's tip is drawn; held
 ## down at the floor its bands come to lie there, and they are seen (a band's strip is a few millimetres: Bands draws it no
 ## thinner than a pixel or so); its reload brings it up before you, its muzzle up, your right hand at the barrels, and leaves
 ## it full and at your hip again
 func _gatling_check() -> void:
+	var gfx := str(Store.settings.gfx); main.command("gfx good")   # (one quality held, as _tame_check's: left to itself the picture is drawn at half to three quarters of its size on a machine without a graphics card, 1.105.0, and there a band is now and then too thin to be told from the rug, 1.107.0)
 	Store.settings.toyMode = "sweep"; main.command("start 9"); await _frames(3)
 	if main.state == "cutscene": main.command("skip"); await _frames(3)
-	# (the game held still between its steps here, and stepped by hand: the room's toys take ten seconds to reach where you
-	# start, and nothing of them is in these pictures; set down on the rug at once rather than under the parachute)
-	Engine.time_scale = 0.0; main.player.invuln = 1e9; main.command("at 0 56 0 0"); main.command("sim 0.3"); main.guns.switch_to("lmg"); main.command("sim 0.8"); await _frames(3)
+	# (the game held still between its steps here, and stepped by hand, and the room's toys taken away: a remote-controlled car
+	# is on you in three seconds, shoves you, and may stand before a band, 1.107.0; until then this said they take ten; set down on the rug at once rather than under the parachute)
+	Engine.time_scale = 0.0; main.player.invuln = 1e9; main.command("at 0 56 0 0"); _no_toys(); main.command("sim 0.3"); main.guns.switch_to("lmg"); main.command("sim 0.8"); _no_toys(); await _frames(3)
 	var g = main.guns; var cam: Camera3D = main.cam; var m: Node3D = main.toy_models.lmg; var W: Dictionary = g.w()
 	var size := Vector2(get_viewport().get_texture().get_size()); var sc := size / cam.get_viewport().get_visible_rect().size
 	var eye := cam.global_position; var mz: Vector3 = g.muzzle_at
@@ -630,6 +644,7 @@ func _gatling_check() -> void:
 		main.state == "playing" and main.player.grounded and g.cur == "lmg" and m.is_visible_in_tree() and absf(mz.distance_to(eye) - GatlingArt.SHOT_OUT) < 1e-3 and tip_px.distance_to(mz_px) < 1.5
 		and tip_px.y > size.y * 0.5 and tip_px.y < size.y * 0.8 and absf(tip_px.x - size.x * 0.5) < size.x * 0.2, [main.state, main.player.grounded, g.cur, snappedf(mz.distance_to(eye), 0.001), tip_px.round(), mz_px.round()])
 	# the trigger held for a second, the muzzle down at the floor a few steps off; then the room with its bands, and without
+	_no_toys()
 	main.player.pitch = -0.42; main.command("sim 0.3"); g.cooldown = 0.0; g.trigger = true; main.command("sim 1.0"); g.trigger = false; main.command("sim 2.0")
 	main.command("hudoff"); await _frames(4)
 	var a := get_viewport().get_texture().get_image(); (g.bands._rest as Node3D).visible = false; await _frames(4)
@@ -679,15 +694,17 @@ func _gatling_check() -> void:
 		and parts == [true, true, false, GatlingArt.LOOPS, 0, 1] and share > 0.08 and int(g.st().mag) == int(W.mag) and g.reload_t == 0.0 and back.length() < 0.03 and back_p.length() < 0.01
 		and (m.get_node("rhand") as Node3D).visible and not (m.get_node("pinch") as Node3D).visible,
 		[d_rot.snapped(Vector3.ONE * 0.001), d_pos.snapped(Vector3.ONE * 0.001), tip2.round(), hand2.round(), parts, snappedf(share, 0.001), g.st().mag, g.reload_t, back.snapped(Vector3.ONE * 0.001), back_p.snapped(Vector3.ONE * 0.001), (m.get_node("rhand") as Node3D).visible, (m.get_node("pinch") as Node3D).visible])
+	main.command("gfx " + gfx)
 
 ## stage 5's pump water gun (1.56.0) in the whole game: its water sets off from its nozzle as drawn and stays on it as it
 ## squirts; shot at the floor, its jet is seen (light: clear water), and where its water landed the floor is seen wet (darker);
 ## its reload, stopped as the bottle pours: the gun up before you, the bottle, its stream and the tank's neck in the picture
 ## (your forearm not over the neck); let run to its end it is full and at your hip again
 func _water_check() -> void:
+	var gfx := str(Store.settings.gfx); main.command("gfx good")   # (as the gatling's above: drawn at half its size, your forearm's edge ran into the pixel looked at on the tank's neck, 1.107.0)
 	Store.settings.toyMode = "sweep"; main.command("start 9"); await _frames(3)
 	if main.state == "cutscene": main.command("skip"); await _frames(3)
-	Engine.time_scale = 0.0; main.player.invuln = 1e9; main.command("at 0 56 0 0"); main.command("sim 0.3"); main.guns.switch_to("shotgun"); main.command("sim 0.8"); await _frames(3)
+	Engine.time_scale = 0.0; main.player.invuln = 1e9; main.command("at 0 56 0 0"); _no_toys(); main.command("sim 0.3"); main.guns.switch_to("shotgun"); main.command("sim 0.8"); _no_toys(); await _frames(3)
 	var g = main.guns; var cam: Camera3D = main.cam; var m: Node3D = main.toy_models.shotgun; var W: Dictionary = g.w()
 	var size := Vector2(get_viewport().get_texture().get_size()); var sc := size / cam.get_viewport().get_visible_rect().size
 	var eye := cam.global_position; var mz: Vector3 = g.muzzle_at
@@ -750,6 +767,7 @@ func _water_check() -> void:
 		d_rot.distance_to(WaterArt.HOLD_ROT) < 0.03 and d_pos.distance_to(WaterArt.HOLD_POS) < 0.01 and view.has_point(neck) and view.has_point(mouth) and view.has_point(foot) and mouth.distance_to(neck) < 40.0 and foot.x < mouth.x and foot.y < mouth.y
 		and parts == [true, true, true, false, true] and bare and int(g.st().mag) == int(W.mag) and g.reload_t == 0.0 and back.length() < 0.03 and back_p.length() < 0.01 and not (m.get_node("bottle") as Node3D).visible,
 		[d_rot.snapped(Vector3.ONE * 0.001), d_pos.snapped(Vector3.ONE * 0.001), neck.round(), mouth.round(), foot.round(), parts, bare, g.st().mag, g.reload_t, back.snapped(Vector3.ONE * 0.001), back_p.snapped(Vector3.ONE * 0.001)])
+	main.command("gfx " + gfx)
 
 ## stage 5's jab (1.60.0): once its blow lands the ruler wobbles as its sound flutters, bent by its shaders. At one point of the
 ## swing (u 0.3) it is drawn straight (its blow not landed yet) and bent (as main poses it 15 ms after the blow: RulerArt.flap_at):
@@ -1078,7 +1096,7 @@ func _fplus_check() -> void:
 ## pixels of it is no pixel of the sky's alone and is not judged): none may differ between the first two. And from 3-1's
 ## corner the hills across it stand in the picture's middle. The clock is stopped for each view
 const SKY_VIEWS := [[7, Vector3(-170, 1.7, -170)], [7, Vector3(0, 1.7, 20)], [13, Vector3(0, 9.7, 186)], [11, Vector3(66, 1.7, 66)], [1, Vector3(-55, 1.7, 55)],
-	[21, Vector3(36, 6.2, 1.9)], [22, Vector3(3, 1.7, 46), 1.3]]   # (2-1's own overcast sky, along the top of its wall; 2-2's storm, looking up from its street: lower down the wires and the bars over the ruins, thinner than a pixel, are fogged as they should be, 1.102.0)
+	[21, Vector3(36, 6.2, 1.9)], [22, Vector3(3, 1.7, 46), 1.3], [23, Vector3(-36, 6.2, 1.9)]]   # (2-1's own overcast sky, along the top of its wall, and the same at dusk in 2-N (1.107.0); 2-2's storm, looking up from its street: lower down the wires and the bars over the ruins, thinner than a pixel, are fogged as they should be, 1.102.0)
 func _sky_check() -> void:
 	main.command("gfx high"); var w: World = main.world; var seen := []; var over := {}; var last := 0
 	var shot := func() -> Image:
@@ -1116,7 +1134,7 @@ func _sky_check() -> void:
 				if d > 3: off += 1
 				worst = maxi(worst, d)
 		seen.push_back([Store.STAGE_TAG[q[0]], str(q[1]), snappedf(float(sky) / all, 0.01), snappedf(float(off) / maxi(sky, 1), 0.0001), worst])
-	check("1.99.1: the sky is behind everything, from the edge of a wide map as from its middle: none of it takes the fog, the shade or a shadow (3-1 from a corner and from its middle, 6-A, 6-2 and stage 1 from their edges, 2-1 from up on its wall, 2-2 looking up from its street), and from 3-1's corner the hills across it stand under it",
+	check("1.99.1: the sky is behind everything, from the edge of a wide map as from its middle: none of it takes the fog, the shade or a shadow (3-1 from a corner and from its middle, 6-A, 6-2 and stage 1 from their edges, 2-1 and 2-N from up on the wall, 2-2 looking up from its street), and from 3-1's corner the hills across it stand under it",
 		seen.size() == SKY_VIEWS.size() and seen.all(func(v): return float(v[2]) > 0.05 and float(v[3]) <= 0.0005) and float(over.get("across", 0.0)) > 0.6, [RenderingServer.get_current_rendering_method(), over, seen])
 	main.to_menu(); await _frames(2)
 
@@ -1190,6 +1208,13 @@ func _apart(a: Image, b: Image, part: Rect2) -> float:
 			n += 1; var p := a.get_pixel(x, y); var q := b.get_pixel(x, y)
 			if absf(p.r - q.r) + absf(p.g - q.g) + absf(p.b - q.b) > 0.08: hit += 1
 	return snappedf(float(hit) / maxf(1.0, n), 0.0001)
+## the same of what was not so in another picture of the place (1.107.0: stage 4's walls are gold, as bright and warm as a fire before them)
+func _share_new(a: Image, b: Image, part: Rect2, is_it: Callable) -> float:
+	var W := a.get_width(); var H := a.get_height(); var n := 0; var hit := 0
+	for y in range(int(part.position.y * H), int(part.end.y * H), 2):
+		for x in range(int(part.position.x * W), int(part.end.x * W), 2):
+			n += 1; if is_it.call(a.get_pixel(x, y)) and not is_it.call(b.get_pixel(x, y)): hit += 1
+	return snappedf(float(hit) / maxf(1.0, n), 0.0001)
 func _picture() -> Image: return get_viewport().get_texture().get_image()
 ## a click at a point of the screen
 func _click_at(at: Vector2) -> void:
@@ -1244,7 +1269,7 @@ func _view3_check() -> void:
 	var beside: Array = []
 	for kd: String in HeroArt.KINDS:
 		Store.settings.hero = kd; Store.settings.view3 = true; main.apply_settings()
-		main.command("start 9"); await _frames(4); pl.invuln = 1e9; await _until(func() -> bool: return pl.grounded and not pl.chute, 20.0); await _wait(0.5); main.game.stats.time = 200.0; main.game.finish(); main.game._result_t = 0.05
+		main.command("start 9"); await _frames(4); pl.invuln = 1e9; await _until(func() -> bool: return pl.grounded and not pl.chute, 20.0); await _wait(0.5); main.game.stats.time = 200.0; main.game.finish(); main.game.enemies.clear(); main.game._result_t = 0.05   # (no toy is left once the stage is won: one of those left alive here drove before the camera now and then and hid her, 1.107.0)
 		await _until(func() -> bool: return main.state == "gameover", 12.0); await _wait(2.4)
 		var sheet: Rect2 = (ui.screens.over.get_meta("panel") as Control).get_global_rect(); var h: Hero = v.hero; var is_: Array = [main.state, main.game.result, main.vcam == v.cam, h.kind]
 		var head := v.cam.unproject_position(h.at + Vector3(0, 1.8, 0)); var feet := v.cam.unproject_position(h.at); main.set_process(false); await _frames(2)
@@ -1273,7 +1298,7 @@ func _drone_check() -> void:
 		await _frames(3); pics[until] = _picture()
 	var hot := func(c: Color) -> bool: return c.r > 0.75 and c.r > c.b * 1.15 and c.r >= c.g
 	var wall := Rect2(0.02, 0.5, 0.1, 0.4)   # (the wall to the left, out of the fire's reach: what its light does)
-	var fire := [_share(pics[0.05], mid, func(c: Color) -> bool: return c.r + c.g + c.b > 2.5), _share(pics[0.35], mid, hot), _share(pics[1.3], mid, hot)]; var lit := _mean(pics[0.05], none, wall); var left := [_apart(pics[1.3], none, all), _apart(pics[5.2], none, all)]
+	var fire := [_share_new(pics[0.05], none, mid, func(c: Color) -> bool: return c.r + c.g + c.b > 2.5), _share_new(pics[0.35], none, mid, hot), _share_new(pics[1.3], none, mid, hot)]; var lit := _mean(pics[0.05], none, wall); var left := [_apart(pics[1.3], none, all), _apart(pics[5.2], none, all)]
 	check("stage 4's drone (1.100.0) as it is drawn (%s): its body stands before you, the blades' blur over it, the lens in its nose red" % RenderingServer.get_current_rendering_method(), float(look[0]) > 0.05 and float(look[1]) > 0.0004 and float(look[2]) > 0.01, look)
 	check("...and as it goes up: a white flash and its light on the walls, a third of a second on a ball of fire, a second later smoke and pieces; five seconds on nothing of it is left in the air", float(fire[0]) > 0.1 and float(fire[1]) > 0.12 and float(fire[2]) < 0.01 and lit.x > 0.03 and float(left[0]) > 0.01 and float(left[1]) < 0.002, [fire, lit, left])
 	main.set_process(true); main.view.visible = true; main.ui.visible = true; main.to_menu(); await _frames(2)
@@ -1311,14 +1336,14 @@ func _queen_check() -> void:
 	var gold := func(c: Color) -> bool: return c.r > 0.8 and c.g > 0.5 and c.b < c.r * 0.8
 	var hot := func(c: Color) -> bool: return c.r > 0.9 and c.g > 0.45 and c.r > c.b * 1.2
 	var L := {}
-	lead.call("charge", 0.0, 2.2); var a: Array = await with_and_without.call(fx); L.gather = [_apart(a[0], a[1], all), _share(a[0], all, gold) - _share(a[1], all, gold)]
+	lead.call("charge", 0.0, 2.2); var a: Array = await with_and_without.call(fx); L.gather = [_apart(a[0], a[1], all), _share_new(a[0], a[1], all, gold)]
 	lead.call("charge", 2.2, 2.55); a = await with_and_without.call(fx); L.burst = [_apart(a[0], a[1], all), _mean(a[0], a[1], all).snappedf(0.0001)]
-	lead.call("charge", 2.55, 3.3); a = await with_and_without.call(fx); L.fly = [_apart(a[0], a[1], all), _share(a[0], all, hot) - _share(a[1], all, hot)]
+	lead.call("charge", 2.55, 3.3); a = await with_and_without.call(fx); L.fly = [_apart(a[0], a[1], all), _share_new(a[0], a[1], all, hot)]   # (what the fire turned hot, 1.107.0: the wall behind her is gold itself since then, and what it took from the wall was counted against it)
 	q.pos = at; cam.position = at + Vector3(-2.9, 0.35, 0.2); lead.call("", 0.0, 2.5)   # (nearer, for the honey)
 	lead.call("honey", 0.0, 1.5); a = await with_and_without.call(fx.pot); L.pot = _apart(a[0], a[1], mid)
 	lead.call("honey", 1.5, 2.8); a = await with_and_without.call(fx.thread); L.thread = _apart(a[0], a[1], mid); a = await with_and_without.call(fx.petals); L.petals = _apart(a[0], a[1], all)
 	# (the green of its strength by itself: her own pixels with it and without it. While this was first made the petals, the gold dust and the honey's amber stood in the one picture and not in the other, and how green that came out hung on how much of them there was)
-	lead.call("honey", 2.8, 5.0); fx.visible = false; var strong: Image = await pic.call(); r.aura(0.0); var weak: Image = await pic.call(); q.g.visible = false; var hall: Image = await pic.call(); q.g.visible = true; fx.visible = true; L.green = _mean(strong, weak, mid, hall).snappedf(0.0001)
+	lead.call("honey", 2.8, 5.0); fx.visible = false; var strong: Image = await pic.call(); r.aura(0.0); var weak: Image = await pic.call(); q.g.visible = false; var hall: Image = await pic.call(); q.g.visible = true; fx.visible = true; L.green = _mean(strong, weak, mid, hall, 0.9).snappedf(0.0001)   # (where there is room for it, 1.107.0: in the golden hall more of her yellow is as green as a pixel gets, and only its blue rose)
 	q.k.buff_t = 0.0; cam.position = eye; lead.call("", 0.0, 2.5); en.damage(q, 1e7, at, Vector3(1, 0, 0), false); var t2 := 0.0; var pics := []
 	for until: float in [0.3, 5.2]:
 		while t2 < until: t2 += DT; en.update_dying(DT); en.robots.tick(DT); main.fx.update(DT)
@@ -1335,6 +1360,7 @@ func _queen_check() -> void:
 ## 테두리로 알아볼수있게 표시해줘."): whole and green round yours, though another of yours stands behind it, none round a wild one; not through a wall; seen from far off;
 ## and none while you ride
 func _tame_check() -> void:
+	var gfx := str(Store.settings.gfx); main.command("gfx good")   # (one quality held: left to itself the picture starts at the least of them on a machine that draws without a graphics card, 1.105.0, and there an eighth of the line is too thin to be read as green)
 	main.command("start 7"); await _frames(4); main.set_process(false); main.view.visible = false; main.ui.visible = false; var hud_: bool = main.hud.visible; main.hud.visible = false
 	var en = main.enemies; var T: TameLine = main.world.tame; var cam: Camera3D = main.cam; var eye := Vector3(0, 1.62, 20.0); var who := {}; var W := 0; var H := 0
 	for e in en.list:
@@ -1377,13 +1403,140 @@ func _tame_check() -> void:
 		none == [0.0, 0] and float(one[0]) > 0.93 and int(one[1]) > 300 and float(one[2]) == 0.0 and off < 2.6 and tint.distance_to(TameLine.COL) < 0.08, [none, one])
 	check("...with another of yours behind it, both have theirs, the nearer one's as whole as alone; none through a wall; it is seen on one 45 m off; and there is none while you ride",
 		float(both[0]) > 0.93 and float(both[1]) > float(both[2]) * 1.4 and int(both[3]) == 2 and float(behind[0]) == 0.0 and float(behind[1]) > 0.02 and float(behind[2]) > 0.0002 and far > 0.03 and ride == [0.0, 0, true], [both, behind, far, ride])
-	who.giraffe.ridden = false; main.set_process(true); main.view.visible = true; main.ui.visible = true; main.hud.visible = hud_; main.to_menu(); await _frames(2)
+	who.giraffe.ridden = false; main.set_process(true); main.view.visible = true; main.ui.visible = true; main.hud.visible = hud_; main.command("gfx " + gfx); main.to_menu(); await _frames(2)
+
+## 1.107.0 stage 4's ship as it is drawn, in the whole game, by the renderer it is run with (the owner's, with a corridor of their own: "전체적으로 우주선 내부를 이런 테마로 바꿔.
+## 스테이지4,4-1,4-2도"): in every part of it gold between dark ribs in warm light, nothing blown out and nothing left black; stars beyond its windows and a blue world beyond the control
+## room's; a shot's flash on its walls, though their own light is a picture of it; at 낮음 the same room, plainer; and the gravity device wrecked, the hall dim and red
+func _ship_check() -> void:
+	var gfx := str(Store.settings.gfx); var hud_: bool = main.hud.visible; var cam: Camera3D = main.cam; var out := {}
+	var stand := func(stage: int) -> void:
+		main.command("start %d" % stage); await _frames(3); main.set_process(false); main.view.visible = false; main.ui.visible = false; main.hud.visible = false; for e in main.enemies.list: e.g.visible = false; e.bar.visible = false
+		for n: Node3D in [main.laser, main.laser_body, main.beam_dot, main.laser_dot]: n.visible = false   # (the pointer of 응애's laser rifle, which the whole run leaves in your hands: seen from elsewhere its beam hung the length of the corridor)
+		if main.cut != null and main.cut.has_method("skip"): main.cut.skip()
+	var look := func(eye: Vector3, at: Vector3, fov := 74.0) -> Image: cam.fov = fov; cam.global_position = eye; cam.look_at(at); await _frames(4); cam.global_position = eye; cam.look_at(at); await _frames(2); return _picture()
+	var gold := func(c: Color) -> bool: return c.r > 0.35 and c.g > c.r * 0.35 and c.g < c.r * 0.85 and c.b < c.r * 0.45
+	var dark := func(c: Color) -> bool: return maxf(c.r, maxf(c.g, c.b)) < 0.16
+	var white := func(c: Color) -> bool: return minf(c.r, minf(c.g, c.b)) > 0.93
+	var blue := func(c: Color) -> bool: return c.b > 0.3 and c.b > c.r * 1.3
+	var all := Rect2(0, 0, 1, 1)
+	var tell := func(a: Image) -> Array:   # how bright; how much of it gold, dark, burnt out; how much redder than it is blue
+		var v := Vector3.ZERO; var n := 0
+		for y in range(0, a.get_height(), 4):
+			for x in range(0, a.get_width(), 4): var c := a.get_pixel(x, y); v += Vector3(c.r, c.g, c.b); n += 1
+		v /= n; return [snappedf((v.x + v.y + v.z) / 3.0, 0.001), _share(a, all, gold), _share(a, all, dark), _share(a, all, white), snappedf(v.x / maxf(v.z, 1e-3), 0.01)]
+	main.command("gfx good"); await stand.call(4); var a: Image = await look.call(Vector3(-41.75, 1.62, 22.6), Vector3(-41.75, 1.9, 0.0)); out.corridor = tell.call(a)
+	main.world.ship.door_open = 0.0; main.world.ship.closing = false; main.world.ship.anim_door(0.0); var back: Image = await look.call(Vector3(-41.75, 2.25, 17.0), Vector3(-41.75, 2.25, 25.0), 36.0); var door := Rect2(0.36, 0.2, 0.28, 0.6)   # (the airlock's door, looked back at)
+	var lock := [_share(back, door, func(c: Color) -> bool: return c.r > 0.55 and c.g < c.r * 0.3 and c.b < c.r * 0.3), _share(back, door, gold), _share(back, door, dark)]
+	var turn: Image = await look.call(Vector3(-41.75, 1.62, -55.0), Vector3(-36.0, 2.4, -69.0)); out.turn = tell.call(turn); var glass: Image = await look.call(Vector3(-43.6, 1.9, -65.0), Vector3(-47.0, 2.4, -65.0), 40.0)
+	var stars := 0; var mid := Rect2(0.35, 0.3, 0.3, 0.4); var sky := _share(glass, mid, dark)
+	for y in range(int(glass.get_height() * 0.3), int(glass.get_height() * 0.7)):
+		for x in range(int(glass.get_width() * 0.35), int(glass.get_width() * 0.65)): var c := glass.get_pixel(x, y); stars += 1 if c.get_luminance() > 0.35 else 0
+	# a flash by the wall: a light of the game's own kind, as a gun's or an explosion's
+	var dim: Image = await look.call(Vector3(-41.75, 1.62, -8.0), Vector3(-46.5, 1.8, -8.0)); var fl := OmniLight3D.new(); fl.light_color = Color(1.0, 0.8, 0.5); fl.light_energy = 3.0; fl.omni_range = 7.0; fl.position = Vector3(-44.4, 1.8, -8.0); main.world.add_child(fl)
+	var lit: Image = await look.call(Vector3(-41.75, 1.62, -8.0), Vector3(-46.5, 1.8, -8.0)); fl.queue_free(); var flash := _mean(lit, dim, Rect2(0.3, 0.3, 0.4, 0.4)).snappedf(0.001)
+	# what is said under the crosshair, before that wall: as amber as it, so on a dark plate
+	var room: Vector2 = main.hud.size; var words := "M 키로 작전 지도를 볼 수 있습니다"; var wide: float = main.hudd._w(main.f_mono, words, 12); var line := Rect2(0.5 - wide * 0.5 / room.x, 0.5 + 56.0 / room.y, wide / room.x, 20.0 / room.y)
+	dim = await look.call(Vector3(-41.75, 1.62, 6.0), Vector3(-46.5, 1.2, 6.0)); main.hudd.hint(words, 9.0); main.hud.visible = true; main.hud.queue_redraw(); var said: Image = await look.call(Vector3(-41.75, 1.62, 6.0), Vector3(-46.5, 1.2, 6.0)); main.hud.visible = false; main.hudd.hint("", 0.0)
+	var read := [_share(dim, line, func(c: Color) -> bool: return c.get_luminance() > 0.35), _share(said, line, func(c: Color) -> bool: return c.get_luminance() < 0.3), _share(said, line, func(c: Color) -> bool: return c.r > 0.75 and c.g > c.r * 0.5 and c.b < c.r * 0.5)]
+	main.command("gfx low"); for i in 3: main.world.ship._look()
+	var low: Image = await look.call(Vector3(-41.75, 1.62, 22.6), Vector3(-41.75, 1.9, 0.0)); out.low = tell.call(low); var part := _mean(a, low, all).snappedf(0.001); main.command("gfx good")
+	await stand.call(14); a = await look.call(Vector3(60.5, 1.62, -65.0), Vector3(89.0, 5.0, -65.0)); out.control = tell.call(a); var world_ := _share(a, Rect2(0.3, 0.2, 0.4, 0.4), blue); a = await look.call(Vector3(71.5, 1.62, -87.5), Vector3(71.5, 2.0, -99.5)); out.passage = tell.call(a)
+	await stand.call(15); a = await look.call(Vector3(71.5, 1.62, -102.5), Vector3(66.5, 4.0, -150.0)); out.hall = tell.call(a); var sh: Ship = main.world.ship
+	# 응애's saucer over the hall, looked down on: its white hull, part by part of it (what is not there without it, and is pale)
+	var disc := Node3D.new(); main.world.add_child(disc); MiteArt.saucer(disc); disc.position = Vector3(54.0, 9.0, -133.0); disc.visible = false; var hull := []
+	for from: Vector3 in [Vector3(1.5, 6.5, 5.5), Vector3(5.0, 2.6, 7.5)]:
+		var bare: Image = await look.call(disc.position + from, disc.position + Vector3(0, 0.6, 0)); disc.visible = true; var with_: Image = await look.call(disc.position + from, disc.position + Vector3(0, 0.6, 0)); disc.visible = false; var n := 0; var burnt := 0; var tone := 0.0
+		for y in range(0, with_.get_height(), 3):
+			for x in range(0, with_.get_width(), 3):
+				var c := with_.get_pixel(x, y); var b := bare.get_pixel(x, y); var hi := maxf(c.r, maxf(c.g, c.b)); var lo := minf(c.r, minf(c.g, c.b))
+				if lo > 0.4 and hi - lo < 0.24 and absf(c.r - b.r) + absf(c.g - b.g) + absf(c.b - b.b) > 0.15: n += 1; tone += (hi + lo) * 0.5; burnt += 1 if lo > 0.97 else 0
+		hull.push_back([n, snappedf(tone / maxf(n, 1.0), 0.001), snappedf(burnt / maxf(n, 1.0), 0.001)])
+	disc.queue_free(); sh.break_gravity(); main.player.zero_g = false
+	for i in 300: sh.update(1.0 / 30.0, 1.0 + i / 30.0)
+	sh.update(0.0, TAU * 0.75 / 5.5); var gone: Image = await look.call(Vector3(71.5, 1.62, -102.5), Vector3(66.5, 4.0, -150.0)); out.wrecked = tell.call(gone); sh.update(0.0, TAU * 0.25 / 5.5); var red: Image = await look.call(Vector3(71.5, 1.62, -102.5), Vector3(66.5, 4.0, -150.0)); out.alarm = tell.call(red); var beat := _mean(red, gone, all).snappedf(0.001)
+	var ok := true
+	for k: String in ["corridor", "turn", "low", "control", "passage", "hall"]: var q: Array = out[k]; ok = ok and q[0] > 0.10 and q[0] < 0.45 and q[1] > 0.18 and q[2] < 0.70 and q[3] < 0.07 and q[4] > 1.4
+	check("stage 4's ship (1.107.0) as it is drawn (%s): the corridor and its turn, the control room, the passage and the main hall in gold and brown, warm, neither black nor burnt out; the airlock's door, looked back at, gold with its red name; stars in the corner's window, a blue world beyond the control room's" % RenderingServer.get_current_rendering_method(),
+		ok and lock[0] > 0.015 and lock[1] > 0.25 and lock[2] < 0.6 and sky > 0.6 and stars > 12 and world_ > 0.03, [out, lock, sky, stars, world_])
+	check("...a flash by its wall lights it up; at 낮음 the same corridor, as bright and as warm; the gravity device wrecked, the hall is dimmer, and goes red with each turn of the warning lights; what is said under the crosshair is amber on a dark plate, not on the gold",
+		read[0] > 0.5 and read[1] > 0.55 and read[2] > 0.06 and flash.x > 0.05 and absf(part.x) < 0.04 and absf(part.y) < 0.04 and absf(part.z) < 0.04 and out.wrecked[0] < out.hall[0] * 0.9 and beat.x > 0.025 and beat.x > beat.y * 2.0 and beat.x > beat.z * 2.0, [read, flash, part, out.hall, out.wrecked, out.alarm, beat])
+	check("4-3 (1.107.0, the owner's \"비행접시 흰 몸통도 번지지 않게 고쳐\"): the saucer's white hull keeps its shape in the hall's lamplight, light and shade on it, only its highlight burnt out, and is white, not grey", hull.all(func(q: Array) -> bool: return q[0] > 1500 and q[1] > 0.78 and q[1] < 0.88 and q[2] < 0.12), hull)
+	main.command("gfx " + gfx); main.apply_settings(); main.hud.visible = hud_; main.set_process(true); main.view.visible = true; main.ui.visible = true; main.to_menu(); await _frames(2)
+
+## 1.107.0 stage 4's 격투 순찰 로봇 as it is drawn, in the whole game, by the renderer it is run with (the owner's: "사진을 최고화질로 3D모델로 만들고 동영상처럼
+## 이펙트가 나게 해"): itself before you in 4-1's corridor, white shells over dark joints and two blue lights for eyes, nothing of it burnt out; a bullet's mark on it; the gold its kicking foot
+## draws, the burst of its front and its side kick and of its flying one with their light on the floor, the dust it stamps up; at 낮음 the same robot in the same place; shot down it lies there
+## with its eyes out, and five seconds on nothing of it is left
+func _patrol_check() -> void:
+	var gfx := str(Store.settings.gfx); main.command("gfx good"); main.command("start 4"); await _frames(4); main.set_process(false); main.view.visible = false; main.ui.visible = false; var hud_: bool = main.hud.visible; main.hud.visible = false
+	var en = main.enemies; var cam: Camera3D = main.cam; var e = null; var DT := 1.0 / 60.0; var told_: Callable = en.on_kill; en.on_kill = Callable()
+	for q in en.list:
+		if q.type == "patrol" and e == null: e = q
+		q.g.visible = q == e; q.bar.visible = false
+	var at := Vector3(-41.75, 0.0, 8.0); e.pos = at; e.yaw = 0.0; e.alert = true; e.los = true; e.dist = 3.0; e.lod = 99.0; e.g.position = at; e.g.rotation = Vector3.ZERO; var r = e.art; var fx = en.robots.kicks()
+	var pic := func() -> Image: await _frames(3); return _picture()
+	var lead := func(mode: String, from: float, to: float) -> void:   # (its clock led on by hand from one moment of what it is at to another)
+		var t := from
+		while t < to - 0.001: t += DT; e.k.mode = mode; e.k.t = t; e.k.n = 9; r.sync(DT, cam.global_transform); en.robots.tick(DT); main.fx.update(DT)
+	var with_and_without := func(n: Node3D) -> Array: var a: Image = await pic.call(); n.visible = false; var b: Image = await pic.call(); n.visible = true; return [a, b]
+	var stand := func(o: Vector3, to: Vector3, fov: float) -> void: cam.fov = fov; cam.position = at + o; cam.look_at(at + to)
+	var all := Rect2(0, 0, 1, 1); var W := get_viewport().get_visible_rect().size
+	# what of the picture is the robot (not there without it), and of what colours: pale shells, dark joints, burnt out
+	var tell := func(a: Image, none: Image) -> Array:
+		var n := 0; var pale := 0; var dark := 0; var burnt := 0; var tone := Vector3.ZERO
+		for y in range(0, a.get_height(), 2):
+			for x in range(0, a.get_width(), 2):
+				var c := a.get_pixel(x, y); var b := none.get_pixel(x, y)
+				if absf(c.r - b.r) + absf(c.g - b.g) + absf(c.b - b.b) <= 0.06: continue
+				var hi := maxf(c.r, maxf(c.g, c.b)); var lo := minf(c.r, minf(c.g, c.b)); n += 1; pale += 1 if lo > 0.42 and hi - lo < 0.25 else 0; dark += 1 if hi < 0.22 else 0; burnt += 1 if lo > 0.97 else 0; tone += Vector3(c.r, c.g, c.b)
+		var m := maxf(n, 1.0); return [n, snappedf(pale / m, 0.001), snappedf(dark / m, 0.001), snappedf(burnt / m, 0.001), (tone / m).snappedf(0.001)]
+	var blue := func(c: Color) -> bool: return c.b > 0.6 and c.b > c.r * 1.25 and c.b >= c.g
+	var gold := func(c: Color) -> bool: return c.r > 0.85 and c.g > 0.5 and c.b < c.r * 0.85
+	var eyes := func() -> Rect2: var p := cam.unproject_position(r.body.global_transform * (r.M[PatrolArt.HEAD] * Vector3(0, 1.845, 0.09))) / W; return Rect2(p - Vector2(0.035, 0.04), Vector2(0.07, 0.08))
+	# ---- itself, its fists up
+	stand.call(Vector3(0.25, 1.45, 2.5), Vector3(0, 1.02, 0), 50.0); lead.call("", 0.0, 1.2); var whole: Image = await pic.call(); r.mi.visible = false; var none: Image = await pic.call(); r.mi.visible = true
+	var look: Array = tell.call(whole, none); var eye: float = _share(whole, eyes.call(), blue)
+	# ---- a bullet's mark on its chest (the flash of the hit gone by, the clock held)
+	var chest: Vector3 = r.body.global_transform * (r.M[PatrolArt.CHEST] * Vector3(0.05, 1.44, 0.16)); var spot := cam.unproject_position(chest) / W; var near := Rect2(spot - Vector2(0.012, 0.02), Vector2(0.024, 0.04))
+	for k in 3: r.wound_f = -1; e.hit_at = Engine.get_process_frames(); r.hit(chest + Vector3(0, 0.012 * (k - 1), 0) - (chest - cam.position).normalized() * 0.1, (chest - cam.position).normalized(), false, 0.0, null)
+	var shot: Image = await pic.call(); var mark := _mean(shot, whole, near).snappedf(0.001)
+	# ---- 낮음: the same robot from the same place
+	main.command("gfx low"); lead.call("", 1.2, 1.25); var low: Image = await pic.call(); r.mi.visible = false; var low0: Image = await pic.call(); r.mi.visible = true; var plain: Array = tell.call(low, low0); var plain_eye: float = _share(low, eyes.call(), blue); main.command("gfx good")
+	# ---- its kicks, from the side; and by another light, the floor before it
+	var L := {}; stand.call(Vector3(2.9, 1.25, 1.1), Vector3(0, 1.0, 0.75), 58.0); var floor_ := Rect2(0.2, 0.8, 0.5, 0.18)
+	lead.call("combo", 1.0, 1.60); var a: Array = await with_and_without.call(fx); L.trail = [_apart(a[0], a[1], all), snappedf(_share(a[0], all, gold) - _share(a[1], all, gold), 0.0001)]
+	a = await with_and_without.call(fx.tq); var more := Vector3.ZERO; L.pale = [0, 0.0]   # (the strands alone, where they lighten what is behind them: at how many points, and how much more blue they bring for each green)
+	for y in range(0, a[0].get_height(), 2):
+		for x in range(0, a[0].get_width(), 2):
+			var c: Color = a[0].get_pixel(x, y); var b: Color = a[1].get_pixel(x, y); if c.r + c.g + c.b > b.r + b.g + b.b + 0.15: L.pale[0] += 1; more += Vector3(c.r - b.r, c.g - b.g, c.b - b.b)
+	L.pale[1] = snappedf(more.z / maxf(more.y, 0.01), 0.001)
+	lead.call("combo", 1.60, 1.70); a = await with_and_without.call(fx); L.front = [_apart(a[0], a[1], all), snappedf(_share(a[0], all, gold) - _share(a[1], all, gold), 0.0001)]
+	lead.call("combo", 1.70, 2.42); a = await with_and_without.call(fx.dq); L.dust = _apart(a[0], a[1], all)
+	lead.call("combo", 2.42, 3.24); a = await with_and_without.call(fx); L.side = [_apart(a[0], a[1], all), snappedf(_share(a[0], all, gold) - _share(a[1], all, gold), 0.0001), _mean(a[0], a[1], floor_).snappedf(0.001)]
+	lead.call("combo", 3.24, 4.2); lead.call("", 0.0, 2.0); lead.call("leap", 0.0, 0.34); a = await with_and_without.call(fx); L.fly = [_apart(a[0], a[1], all), snappedf(_share(a[0], all, gold) - _share(a[1], all, gold), 0.0001), _mean(a[0], a[1], floor_).snappedf(0.001)]
+	lead.call("leap", 0.34, 1.9); lead.call("", 0.0, 2.5); var after: Array = await with_and_without.call(fx); L.after = _apart(after[0], after[1], all)
+	# ---- shot down
+	stand.call(Vector3(0.25, 1.45, 2.5), Vector3(0, 0.75, -0.2), 62.0); e.g.visible = false; var bare: Image = await pic.call(); e.g.visible = true; var up: Array = tell.call(await pic.call(), bare)
+	e.k.mode = ""; en.damage(e, 1e7, at + Vector3(0, 1.3, 0.2), Vector3(0, 0, -1), false); var t2 := 0.0; var down := []
+	for until: float in [2.4, 5.2]:
+		while t2 < until: t2 += DT; en.update_dying(DT); en.robots.tick(DT); main.fx.update(DT)
+		var p: Image = await pic.call(); down.push_back(tell.call(p, bare)); if until < 5.0: down.push_back(_share(p, all, blue)); down.push_back(_apart(p, bare, Rect2(0.0, 0.0, 1.0, 0.42)))
+	check("stage 4's fighting patrol robot (1.107.0) as it is drawn (%s): it stands before you with its fists up, white shells over dark joints, its two eyes alight blue, nothing of it burnt out; a bullet leaves a dark mark on its chest; at 낮음 the same robot from the same place, as big and as bright" % RenderingServer.get_current_rendering_method(),
+		look[0] > 9000 and look[1] > 0.12 and look[2] > 0.15 and look[3] < 0.015 and eye > 0.004 and mark.x < -0.04 and mark.y < -0.04 and absf(float(plain[0]) / float(look[0]) - 1.0) < 0.12 and (plain[4] - look[4] as Vector3).length() < 0.08 and plain[3] < 0.015 and plain_eye > 0.003, [look, eye, mark, plain, plain_eye])
+	check("...the strands pale gold going over into smoke, as on the film: before the ship's orange walls they bring as much blue as green, or near it, and so stay pale, not a loud yellow", L.pale[0] > 300 and L.pale[1] > 0.9, L.pale)
+	check("...its kicks as in the owner's film: gold strands after its foot, a burst of sparks at the top of the front kick, a bigger one with a flash on the floor for the side kick and the flying one, dust as its foot stamps down; all gone two seconds after; shot down it lies on the floor, its eyes out, and five seconds on nothing of it is left",
+		L.trail[0] > 0.004 and L.trail[1] > 0.0008 and L.front[0] > 0.008 and L.front[1] > 0.0015 and L.dust > 0.004 and L.side[0] > 0.02 and L.side[1] > 0.003 and (L.side[2] as Vector3).x > 0.01 and L.fly[0] > 0.02 and L.fly[1] > 0.003 and (L.fly[2] as Vector3).x > 0.01 and L.after < 0.002
+		and up[0] > 6000 and down[0][0] > 1500 and down[1] < 0.0005 and down[2] < 0.01 and down[3][0] < 200, [L, up, down])
+	en.on_kill = told_; main.command("gfx " + gfx); main.apply_settings(); main.hud.visible = hud_; main.set_process(true); main.view.visible = true; main.ui.visible = true; main.to_menu(); await _frames(2)
+
 ## how much brighter part of picture a is than b, on the whole (each colour); with a third picture, only where b is another than that (what stands before it)
-func _mean(a: Image, b: Image, part: Rect2, but: Image = null) -> Vector3:
+func _mean(a: Image, b: Image, part: Rect2, but: Image = null, full := 9.0) -> Vector3:   # (full: none of those whose green has already come so far)
 	var W := a.get_width(); var H := a.get_height(); var s := Vector3.ZERO; var n := 0
 	for y in range(int(part.position.y * H), int(part.end.y * H), 3):
 		for x in range(int(part.position.x * W), int(part.end.x * W), 3):
 			var p := a.get_pixel(x, y); var q := b.get_pixel(x, y)
+			if q.g > full: continue
 			if but != null: var o := but.get_pixel(x, y); if absf(q.r - o.r) + absf(q.g - o.g) + absf(q.b - o.b) <= 0.08: continue
 			s += Vector3(p.r - q.r, p.g - q.g, p.b - q.b); n += 1
 	return s / maxf(1.0, n)
@@ -1455,6 +1608,149 @@ func _forge_check() -> void:
 	check("거대 룬 포탑 as it is drawn (X, the gauge full): from twelve metres off it stands in the picture from the ground to three people's height (5.4 m), solid, blue on it; V before it is the rune hammer, in the right half of your view with the gun gone from it, and it gives the turret 300 of its health; then the gun is back",
 		B != null and B.k == 1.0 and absf(tall - 5.4) < 0.45 and seen[0] > 0.9 and seen[1] > 0.02 and seen[1] > float(seen[2]) * 3.0 and ham.slice(0, 4) == [true, true, true, false] and ham[4] > 0.03 and ham[4] > float(ham[5]) * 3.0 and ham.slice(6) == [1300.0, false, true], [snappedf(tall, 0.01), seen, ham])
 	_draws(true); main.to_menu(); Store.save = keep; Store.persist(); main.command("gfx " + gfx); main.apply_settings(); await _frames(2)
+## 바람걸음 (1.107.0, WindWalk; the owner's, C-ㄷ-6: "투명") as this renderer draws it on you (Cloak): before a board of red and
+## white squares the pistol in your hands, and in 3인칭 the 주인공, cover what is behind them; the skill on, the squares show through
+## them, and enough of them is left to see that they are there; the skill over, they cover it as they did
+func _cloak_check() -> void:
+	var P: Player = main.player; var keep: Dictionary = Store.save.duplicate(true); var gfx := str(Store.settings.gfx); var third: bool = Store.settings.view3; main.command("gfx low"); _draws(false)
+	Store.save.law = Law.blank(); Store.save.law.won = ["elf"]; Store.save.loadout = ["pistol", null, null, null, null, null, null]
+	main.command("start 1"); await _game(0.9); P.invuln = 1e9; main.v3.choose(false, "man"); await _game(0.3)
+	for e in main.enemies.list: e.pos = Vector3(500.0, 0.0, 500.0); e.alert = false
+	P.pos = Vector3(0.0, 0.0, 6.0); P.yaw = 0.0; P.pitch = 0.0; await _game(0.6); var board := MeshInstance3D.new(); board.mesh = QuadMesh.new(); (board.mesh as QuadMesh).size = Vector2(9.0, 6.0)
+	var sh := Shader.new(); sh.code = "shader_type spatial; render_mode unshaded, fog_disabled, cull_disabled; void fragment() { vec2 q = floor(UV * vec2(45.0, 30.0)); ALBEDO = mod(q.x + q.y, 2.0) < 0.5 ? vec3(0.8) : vec3(0.7, 0.02, 0.02); }"
+	var mt := ShaderMaterial.new(); mt.shader = sh; board.material_override = mt; board.position = Vector3(0.0, 1.6, 3.2); main.add_child(board)
+	var apart_ := func(p: Color, o: Color) -> float: return absf(p.r - o.r) + absf(p.g - o.g) + absf(p.b - o.b)
+	var seen := {}; var w: WindWalk = main.enemies.wind
+	for behind: bool in [false, true]:
+		main.v3.choose(behind, "man"); await _game(0.8); var it: Node3D = main.v3.hero if behind else main.view; var row := []; var mask := []; w.cd = 0.0
+		for step in 3:
+			if step == 1: w.press(); await _game(0.8)
+			elif step == 2: w.left = 0.01; await _game(0.8)
+			var two: Array = await _with_and_without(it); var a: Image = two[0]; var b: Image = two[1]; var sum := 0.0
+			if step == 0:   # (the places it covers)
+				for y in range(0, a.get_height(), 3):
+					for x in range(0, a.get_width(), 3):
+						if apart_.call(a.get_pixel(x, y), b.get_pixel(x, y)) > 0.3: mask.push_back(Vector2i(x, y))
+			for q: Vector2i in mask: sum += apart_.call(a.get_pixelv(q), b.get_pixelv(q))
+			row.push_back(snappedf(sum / maxf(1.0, mask.size()), 0.001))   # (how far the picture with it is from the one without there, 0 to 3)
+		row.push_back(mask.size()); seen["the hero" if behind else "the pistol"] = row
+	check("바람걸음 as it is drawn on you, before a board of red and white squares: the pistol in your hands, and from behind the hero, solid before it; while it is on the squares show through them, their edges still there to be seen; over, as solid as before",
+		seen.values().all(func(q): return q[3] > 900 and q[1] < q[0] * 0.55 and q[1] > q[0] * 0.03 and absf(q[2] / q[0] - 1.0) < 0.15), seen)
+	board.queue_free(); main.v3.choose(third, "man"); _draws(true); main.to_menu(); Store.save = keep; Store.persist(); main.command("gfx " + gfx); main.apply_settings(); await _frames(2)
+
+## 악마의 속삭임's ball and 악마의 날개 (1.107.0, the demon's, C-ㄷ-8, C-ㄷ-10; WhisperArt, WingArt) as this renderer draws them. Let down
+## slowly by the wings, their ends are seen at both edges of the picture and nowhere near where you aim, not at all while you do; from
+## behind they stand to both sides of him and leave the place round the crosshair clear. The ball up, there is from within a violet veil at
+## the edges and next to nothing in the middle, and from behind it is about him, he seen in it; it over, nothing of it is left. With time
+## stopped each shot that hangs has its dial and its streak, and once it goes on they are gone
+func _ball_check() -> void:
+	var P: Player = main.player; var keep: Dictionary = Store.save.duplicate(true); var gfx := str(Store.settings.gfx); var third: bool = Store.settings.view3; var set0 := [Store.settings.get("wings", true), Store.settings.get("whisper", "ball")]; main.command("gfx low"); _draws(false)
+	Store.save.law = Law.blank(); Store.save.law.won = ["demon"]; Store.save.loadout = ["pistol", null, null, null, null, null, null]; Store.settings.wings = true; Store.settings.whisper = "ball"
+	main.command("start 1"); await _game(0.9); P.invuln = 1e9; main.v3.choose(false, "man"); await _game(0.3)
+	for e in main.enemies.list: e.pos = Vector3(500.0, 0.0, 500.0); e.alert = false
+	P.pos = Vector3(0.0, 0.0, 6.0); P.yaw = 0.0; P.pitch = 0.0; await _game(0.6)
+	var far := func(two: Array, part: Rect2) -> Array:   # (how far the picture with it is from the one without there, 0 to 3; and how much more violet it is: red and blue over green)
+		var a: Image = two[0]; var b: Image = two[1]; var W := a.get_width(); var H := a.get_height(); var n := 0; var sum := 0.0; var hue := 0.0
+		for y in range(int(part.position.y * H), int(part.end.y * H), 3):
+			for x in range(int(part.position.x * W), int(part.end.x * W), 3):
+				var p := a.get_pixel(x, y); var q := b.get_pixel(x, y); n += 1; sum += absf(p.r - q.r) + absf(p.g - q.g) + absf(p.b - q.b); hue += (p.r + p.b) * 0.5 - p.g - ((q.r + q.b) * 0.5 - q.g)
+		return [snappedf(sum / maxf(1.0, n), 0.001), snappedf(hue / maxf(1.0, n), 0.001)]
+	var mask: Array[Vector2i] = []; var plain := 0.0; var apart := func(two: Array) -> float:   # (how far the two are from each other over the places he covers)
+		var sum := 0.0
+		for q in mask: var p: Color = (two[0] as Image).get_pixelv(q); var o: Color = (two[1] as Image).get_pixelv(q); sum += absf(p.r - o.r) + absf(p.g - o.g) + absf(p.b - o.b)
+		return sum / maxf(1.0, mask.size())
+	var mid := Rect2(0.47, 0.45, 0.06, 0.1); var w: Whisper = main.enemies.whisper; var seen := {}
+	for behind: bool in [false, true]:
+		main.v3.choose(behind, "man"); await _game(0.8); var row := []; var air := []
+		P.pos = Vector3(0.0, 9.0, 6.0); P.vel = Vector3.ZERO; P.grounded = false; await _game(0.9); var wg: Array = await _with_and_without(main.v3.hero.wings if behind else main.v3.ends); air = [P.glide, _other(wg, Rect2(0.1, 0.1, 0.8, 0.8)), _other(wg, mid), _other(wg, Rect2(0.0, 0.0, 0.2, 1.0)), _other(wg, Rect2(0.8, 0.0, 0.2, 1.0)), _other(wg, Rect2(0.3, 0.0, 0.4, 1.0))]
+		if not behind: P.pos.y = 9.0; _mouse_at(MOUSE_BUTTON_RIGHT, true); await _game(0.8); wg = await _with_and_without(main.v3.ends); air.append_array([P.glide, main.guns.ads > 0.95, _other(wg, Rect2(0.0, 0.0, 1.0, 1.0))]); _mouse_at(MOUSE_BUTTON_RIGHT, false)
+		P.pos = Vector3(0.0, 0.0, 6.0); P.vel = Vector3.ZERO; P.grounded = true; await _game(0.9); seen["the wings from behind" if behind else "their ends"] = air
+		if behind:
+			var bare: Array = await _with_and_without(main.v3.hero); var a: Image = bare[0]; var b: Image = bare[1]
+			for y in range(0, a.get_height(), 3):
+				for x in range(0, a.get_width(), 3): if absf(a.get_pixel(x, y).r - b.get_pixel(x, y).r) + absf(a.get_pixel(x, y).g - b.get_pixel(x, y).g) + absf(a.get_pixel(x, y).b - b.get_pixel(x, y).b) > 0.3: mask.push_back(Vector2i(x, y))
+			plain = apart.call(bare)
+		w.cd = 0.0; w.press(); await _game(0.7); var two: Array = await _with_and_without(w.art); row.append_array([w.on, far.call(two, Rect2(0.0, 0.0, 1.0, 0.16)), far.call(two, Rect2(0.0, 0.2, 0.14, 0.6)), far.call(two, mid), _other(two, Rect2(0.0, 0.0, 1.0, 1.0))])
+		if behind:   # (where he was in the picture, now that the ball is about him: with him and without, against the same with no ball)
+			var him: Array = await _with_and_without(main.v3.hero); row.push_back([mask.size(), snappedf(apart.call(him) / maxf(0.001, plain), 0.01)])
+		w.left = 0.01; await _game(0.9); two = await _with_and_without(w.art); row.append_array([w.on, _other(two, Rect2(0.0, 0.0, 1.0, 1.0))]); seen["from behind" if behind else "from within"] = row
+	main.v3.choose(false, "man"); Store.settings.whisper = "all"; await _game(0.6); w.cd = 0.0; var him: Enemies.Foe = main.enemies.list[0]; him.pos = Vector3(0.0, 0.0, -12.0)   # (way 2: twelve shots of one of theirs held in the air before you, the wave going out over them and they back along it)
+	main.proj.by = him
+	for i in 12: main.proj.bullet(Vector3(-5.5 + i, 1.2 + 0.25 * (i % 4), -3.0), Vector3(-5.5 + i, 1.2 + 0.25 * (i % 4), 40.0), 3.0, 9.0, 0.0)
+	main.proj.by = null; w.press(); await _game(0.12); var wv: Array = await _with_and_without(w.art.wave); await _game(0.33); var back := w.turned.size(); var tr: Array = await _with_and_without(w.art.trails)
+	seen["the wave, the streaks"] = [_other(wv, Rect2(0.0, 0.0, 1.0, 1.0)), back, _other(tr, Rect2(0.2, 0.3, 0.6, 0.35))]
+	Store.settings.whisper = "stop"; w.leave(); main.proj.clear(); await _game(0.9); w.cd = 0.0; main.proj.by = him   # (way 3: twelve of one of theirs in full flight, across the view, stopped)
+	for i in 12: main.proj.bullet(Vector3(-5.5 + i, 1.2 + 0.25 * (i % 4), -3.0), Vector3(24.5 + i, 1.2 + 0.25 * (i % 4), 5.0), 40.0, 9.0, 0.0)
+	main.proj.by = null; w.press(); await _game(1.2); var dl: Array = await _with_and_without(w.art.dials); var sk: Array = await _with_and_without(w.art.trails); var hangs := [w.halts(), w.n, main.proj.list.size(), _other(dl, Rect2(0.1, 0.3, 0.8, 0.4)), far.call(dl, Rect2(0.1, 0.3, 0.8, 0.4))[1], _other(sk, Rect2(0.1, 0.3, 0.8, 0.4))]
+	w.left = 0.01; await _game(0.4); dl = await _with_and_without(w.art.dials); sk = await _with_and_without(w.art.trails); hangs.append_array([w.on, _other(dl, Rect2(0.0, 0.0, 1.0, 1.0)), _other(sk, Rect2(0.0, 0.0, 1.0, 1.0))]); seen["time stopped"] = hangs
+	var A: Array = seen["from within"]; var B: Array = seen["from behind"]; var E: Array = seen["their ends"]; var G_: Array = seen["the wings from behind"]; var S_: Array = seen["time stopped"]
+	check("악마의 날개 as they are drawn: let down slowly by them you see their ends at both edges of the picture, nothing of them in the middle two fifths of it, and none of them at all while you aim; from behind the 주인공's stand to both sides of him, the place round the crosshair clear of them",
+		E[0] and E[3] > 0.02 and E[4] > 0.02 and E[2] == 0.0 and E[5] < 0.002 and E[6] and E[7] and E[8] < 0.001 and G_[0] and G_[1] > 0.05 and G_[2] < 0.02, [E, G_])
+	check("악마의 속삭임's ball as it is drawn: from within a violet veil at the edges of the picture and nothing of it in the middle, where you aim; from behind it is about him, he plain to see in it, the crosshair clear of that too; over, nothing of it is left. The second way: its wave over the whole picture, and a streak behind each of the twelve shots on their way back. The third: a violet dial and a streak at each of twelve that hang in the air, and none of either once time goes on",
+		A[0] and A[1][0] > 0.03 and A[1][0] < 0.45 and A[1][1] > 0.02 and A[2][0] > 0.03 and A[2][1] > 0.02 and A[3][0] < 0.02 and A[4] > 0.3 and not A[5] and A[6] < 0.002
+		and B[0] and B[2][0] > 0.1 and B[2][1] > 0.05 and B[3][0] < 0.05 and B[4] > 0.25 and B[5][0] > 900 and B[5][1] > 0.4 and not B[6] and B[7] < 0.002
+		and seen["the wave, the streaks"][0] > 0.2 and seen["the wave, the streaks"][1] == 12 and seen["the wave, the streaks"][2] > 0.004
+		and S_[0] and S_[1] >= 12 and S_[2] == S_[1] and S_[3] > 0.004 and S_[4] > 0.0 and S_[5] > 0.001 and not S_[6] and S_[7] == 0.0 and S_[8] < 0.001, seen)
+	main.v3.choose(third, "man"); _draws(true); main.to_menu(); Store.save = keep; Store.settings.wings = set0[0]; Store.settings.whisper = set0[1]; Store.persist(); main.command("gfx " + gfx); main.apply_settings(); await _frames(2)
+
+## stage 6's ultimates (1.107.0, UltArt; the owner's, C-ㄷ-14: "이펙트가 불분명하고 범위도 잘 모르겠어. 좀 눈에 띄게 해봐") as this renderer
+## draws them. Looked at from straight above, the last of the line's own light, whichever way from the middle, is where the ultimate
+## ends by the rules (RealmKit.inside: run.gd's _law_ults), over whatever lies there; in your people's colour, or the danger red. And
+## from where you stand, in it and twenty metres off, there is no missing it: the arrows, the flames, the blade's wave as well
+func _ult_check() -> void:
+	var P: Player = main.player; var gfx := str(Store.settings.gfx); main.command("gfx low"); _draws(false); main.command("start 1"); await _game(0.9); _as_large(); P.invuln = 1e9
+	for e in main.enemies.list: e.pos = Vector3(500.0, 0.0, 500.0); e.alert = false
+	P.pos = Vector3(0.0, 0.0, 6.0); P.yaw = 0.0; P.pitch = 0.0; await _game(0.6); var at := Vector3(0.0, 0.0, 6.0); UltArt.plain = true
+	# (over a part of the yard where the line has something to lie on nearly all round, for the widest of them too: not the sea, nor under a roof, nor up on what is higher than it is drawn)
+	var over := at; var most := -1
+	for x in range(-48, 49, 6):
+		for z in range(-48, 49, 6):
+			var n := 0
+			for r: float in [6.0, 9.0, 10.0, 14.2]:
+				for i in 40:
+					var w := Vector3(x + cos(i * TAU / 40.0) * (r - 0.1), 20.0, z + sin(i * TAU / 40.0) * (r - 0.1)); if Phys.raycast_static(w, Vector3.DOWN, 40.0) and absf(20.0 - Phys.rh_t) < 0.4: n += 1
+			if n > most: most = n; over = Vector3(x, 0.0, z)
+	var top := Camera3D.new(); main.add_child(top); top.projection = Camera3D.PROJECTION_ORTHOGONAL; top.near = 0.1; top.far = 80.0; top.environment = main.cam.environment; top.attributes = main.cam.attributes; top.cull_mask = main.cam.cull_mask
+	top.global_position = over + Vector3(0.0, 40.0, 0.0); top.rotation = Vector3(-PI / 2.0, 0.0, 0.0); var follow = main.picture.follow; main.picture.follow = top; main.view.visible = false
+	var rings := {}
+	for q: Array in [["star", false], ["dome", false], ["furnace", false], ["rage", false], ["star", true], ["dome", true], ["furnace", true], ["rage", true]]:
+		var U: Dictionary = Races.ULT; var r: float = {"star": U.elf.r, "dome": U.dwarf.r, "furnace": U.demon.r, "rage": 14.2}[q[0]]; top.size = 2.0 * r + 3.0
+		var a := UltArt.Area.new(q[0], q[1], r, {"star": 14.0, "dome": 7.0, "furnace": 6.0, "rage": 4.0}[q[0]]); main.add_child(a); main.picture.scene_cam.size = top.size   # (FarScope.copy hands on a frustum's size only)
+		for i in 60: a.step(over, 1.0, 5.0, 1.0 / 60.0)
+		var two: Array = await _with_and_without(a); var A: Image = two[0]; var B: Image = two[1]; var m := top.size / A.get_height(); var far := []; var hue := Vector3.ZERO
+		for i in 40:   # (the last place on the way out that is lighter for it in any colour, or, where the ground is white already, of its colour: the hem past the line is only darker)
+			var w := Vector2(cos(i * TAU / 40.0), sin(i * TAU / 40.0)); var d := r + 1.2
+			while d > 0.0:
+				var x := roundi(A.get_width() / 2.0 + w.x * d / m); var y := roundi(A.get_height() / 2.0 + w.y * d / m); d -= m * 0.5
+				if x < 0 or y < 0 or x >= A.get_width() or y >= A.get_height(): continue
+				var p := A.get_pixel(x, y); var o := B.get_pixel(x, y)
+				var dr := p.r - o.r; var dg := p.g - o.g; var db := p.b - o.b
+				if maxf(dr, maxf(dg, db)) > 0.12 or maxf(absf(dr - db), maxf(absf(dr - dg), absf(dg - db))) > 0.15: break
+			far.push_back(d)
+			for u: float in [0.04, 0.08, 0.12]: var p := A.get_pixel(clampi(roundi(A.get_width() / 2.0 + w.x * (r - u) / m), 0, A.get_width() - 1), clampi(roundi(A.get_height() / 2.0 + w.y * (r - u) / m), 0, A.get_height() - 1)); hue += Vector3(p.r, p.g, p.b) / 3.0   # (its colour: on the line itself)
+		far.sort(); hue /= 40.0; rings["%s%s" % ["their " if q[1] else "", q[0]]] = [snappedf(far[4] - r, 0.01), snappedf(far[35] - r, 0.01), snappedf(far[39] - r, 0.01), snappedf(m, 0.001), hue.snappedf(0.01)]; a.queue_free()
+	main.picture.follow = follow; top.queue_free()
+	# from where you stand: in the middle of one of theirs; before your own, twenty metres off
+	var seen := {}
+	for q: Array in [["star", true, 0.0], ["dome", true, 0.0], ["furnace", true, 0.0], ["star", false, 20.0], ["dome", false, 20.0], ["furnace", false, 20.0], ["aim", false, 20.0], ["rage", false, 0.0]]:
+		var a := UltArt.Area.new(q[0], q[1], {"star": 9.0, "dome": 6.0, "furnace": 10.0, "aim": 9.0, "rage": 14.2}[q[0]], {"star": 14.0, "dome": 7.0, "furnace": 6.0, "aim": 14.0, "rage": 4.0}[q[0]]); main.add_child(a); P.pitch = -0.2 if q[2] == 0.0 else -0.05; await _frames(2)
+		for i in 60: a.step(at - Vector3(0.0, 0.0, q[2]), 1.0, 5.0, 1.0 / 60.0)
+		seen["%s%s %d m" % ["their " if q[1] else "", q[0], q[2]]] = _other(await _with_and_without(a), Rect2(0.0, 0.0, 1.0, 1.0)); a.queue_free()
+	P.pitch = 0.0; var rain := UltArt.Rain.new(); main.add_child(rain)
+	for i in 6: rain.fall(at + Vector3(i - 2.5, 13.5, -14.0), at + Vector3(i - 2.5, 0.0, -14.0), false, 1.0, 0.34)
+	rain.step(0.1); seen["six arrows"] = _other(await _with_and_without(rain), Rect2(0.0, 0.0, 1.0, 1.0)); rain.queue_free()
+	for k: String in ["flames", "wave"]:
+		var n: MeshInstance3D = UltArt.coat(false) if k == "flames" else UltArt.wave(false, false); main.add_child(n); n.global_position = at + Vector3(0.0, 0.0 if k == "flames" else 1.2, -5.0); n.scale = Vector3.ONE * (2.1 if k == "flames" else 1.0)
+		if k == "flames": (n.material_override as ShaderMaterial).set_shader_parameter("u_clock", 1.0)
+		seen[k] = _other(await _with_and_without(n), Rect2(0.0, 0.0, 1.0, 1.0)); n.queue_free()
+	main.view.visible = true
+	var hue_ok := func(k: String) -> bool: var c: Vector3 = rings[k][4]; return (c.x > c.y + 0.15 and c.x > c.z + 0.1) if k.begins_with("their") else {"star": c.z > c.x + 0.05, "dome": c.x > c.z + 0.2 and c.y > c.z + 0.1, "furnace": c.x > c.z + 0.2, "rage": c.x > c.z + 0.2}[k]
+	check("stage 6's ultimates as they are drawn, from straight above: whichever way from the middle, the last of the line's light is where the ultimate ends, to a few centimetres (the star 9 m, the steam 6, the fire 10, the orc's waves 14.2), over the ground and what lies on it; your people's own colour, one of theirs red",
+		rings.size() == 8 and rings.values().all(func(k: Array) -> bool: return k[0] > -0.12 and k[1] < 0.09 and k[2] < 0.15) and rings.keys().all(hue_ok), [rings, over, most])
+	check("...and there is no missing it: from within one of theirs, and twenty metres from your own, a good part of the picture is another with it; the dashed line of where the elves' would come down is seen from as far; the arrows, the orc's flames and his sword's wave are drawn", seen["their star 0 m"] > 0.4 and seen["their dome 0 m"] > 0.5 and seen["their furnace 0 m"] > 0.3 and seen["star 20 m"] > 0.08 and seen["dome 20 m"] > 0.03 and seen["furnace 20 m"] > 0.015
+		and seen["aim 20 m"] > 0.01 and seen["rage 0 m"] > 0.012 and seen["six arrows"] > 0.015 and seen.flames > 0.014 and seen.wave > 0.01, seen)
+	_draws(true); main.to_menu(); main.command("gfx " + gfx); main.apply_settings(); await _frames(2)
+
 ## the picture with something in it, and without (the HUD off it, the fight held still)
 func _with_and_without(n: Node3D) -> Array:
 	main.hold = true; main.hud.visible = false; _draws(true); await _frames(4); var a := _picture(); n.visible = false; await _frames(4); var b := _picture()
@@ -1470,6 +1766,9 @@ func _other(two: Array, part: Rect2) -> float:
 
 ## whether the world is drawn (the HUD over it always is)
 func _draws(on: bool) -> void: main.picture.scene_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
+## at 낮음 as large as 낮음 is drawn, however slow this computer's frames are, till main.apply_settings(): the steps below it (1.105.0) made the picture coarser in the
+## midst of a measurement, sooner or later by how busy the computer was (1.107.0: the ends of the ultimates' lines were read off a picture of 544 × 306)
+func _as_large() -> void: main.world.gfx_pace = 0.5; main.world.gfx_set_under(0)
 ## so many seconds of the game's own time (a slow window's frames are capped: Main)
 func _game(t: float) -> void:
 	var t0: float = main.time
@@ -1502,6 +1801,57 @@ func _gap(a: Image, b: Image) -> float:
 		for x in a.get_width(): var p := a.get_pixel(x, y); var q := b.get_pixel(x, y); d += (absf(p.r - q.r) + absf(p.g - q.g) + absf(p.b - q.b)) / 3.0; n += 1
 	return d / maxf(1.0, n)
 
+## (1.106.0) what 최고 adds as it is seen: the grass hides nothing that lies on the ground, the floors mirror what stands on
+## them, the lamps' shadows fall; and none of it a level lower
+func _finest_check() -> void:
+	var w: World = main.world; var how := RenderingServer.get_current_rendering_method(); var W := get_window().size.x; var H := get_window().size.y
+	if how != "forward_plus": _harness("--only=finest draws with Forward+ (run it with --rendering-driver vulkan)", false, how); return
+	var still := func(st: int, cam: String) -> void:
+		seed(7000 + st); main.command("start %d" % st); await _frames(3); main.command("hudoff"); main.hold = true; Engine.time_scale = 0.0; main.command("cam " + cam); w._lamp_t = 0.0; w.update_world(0.0, 0.0, main.cam.global_position.x, main.cam.global_position.z); await _frames(2)
+	var strong := func(img: Image, is_it: Callable) -> int:
+		var n := 0
+		for y in range(0, H, 2):
+			for x in range(0, W, 2): n += int(is_it.call(img.get_pixel(x, y)))
+		return n
+	var kept := OS.get_environment("SHOTS"); var n_shot := [0]   # (SHOTS=<folder>: the pictures it looks at are kept there)
+	var shot := func() -> Image:
+		await _frames(3); var im := get_viewport().get_texture().get_image()
+		if kept != "": im.save_png("%s/finest_%d.png" % [kept, n_shot[0]]); n_shot[0] += 1
+		return im
+	# ---- a ring as flat as a warning's and a small thing, on the plain of 3-1: as much of them to be seen with the grass as without
+	main.command("gfx high"); await still.call(7, "90 1.62 90 0 -0.3"); var on: bool = Finest.on and w.lawn != null; var laid := Node3D.new(); w.group.add_child(laid)
+	var pink := Gfx.unlit(Color(1, 0, 1), true); var ring := MeshInstance3D.new(); var tm := TorusMesh.new(); tm.inner_radius = 1.0; tm.outer_radius = 1.25; ring.mesh = tm; ring.scale.y = 0.02; ring.material_override = pink; ring.position = Vector3(90, 0.06, 84.6); laid.add_child(ring)
+	var small := MeshInstance3D.new(); small.mesh = Gfx.box(Vector3(0.3, 0.05, 0.1)); small.material_override = pink; small.position = Vector3(90, 0.03, 87.2); laid.add_child(small); var is_pink := func(c: Color) -> bool: return c.r > 0.7 and c.b > 0.7 and c.g < 0.35
+	var a: Image = await shot.call(); w.lawn.visible = false; var b: Image = await shot.call(); w.lawn.visible = true; var pa: int = strong.call(a, is_pink); var pb: int = strong.call(b, is_pink)
+	var grass := 0; var all := 0
+	for y in range(int(H * 0.62), H, 5):
+		for x in range(0, W, 5): all += 1; var p := a.get_pixel(x, y); var q := b.get_pixel(x, y); grass += int(absf(p.r - q.r) + absf(p.g - q.g) + absf(p.b - q.b) > 0.06)
+	laid.free(); var seen := snappedf(float(grass) / all, 0.01)
+	check("최고 (1.106.0): the grass of 3-1 is there at your feet, and hides neither a warning's ring nor a small thing lying in it", on and seen > 0.35 and pb > 300 and pa > pb * 0.97, [on, seen, pa, pb])
+	# ---- a red block on stage 3's floor: seen in the floor before it, and not a level lower
+	# (and on the ship's since 1.107.0: its plates mirror a picture of the bare room made beforehand, and at 최고 who stands there too; dull ones, and the carpet between them not at all)
+	var red := []; Engine.time_scale = 1.0; main.hold = false
+	for on_it: Array in [["high", 3, "0 1.62 0 0 -0.35"], ["great", 3, "0 1.62 0 0 -0.35"], ["high", 4, "-43.4 1.62 13.4 0 -0.35"], ["great", 4, "-43.4 1.62 13.4 0 -0.35"]]:
+		main.command("gfx " + on_it[0]); await still.call(on_it[1], on_it[2]); var e: Vector3 = main.cam.global_position; var d: Vector3 = -main.cam.global_basis.z; var far := 4.5; Phys.raycast_static(e, Vector3(d.x, 0, d.z).normalized(), 8.0); far = minf(far, Phys.rh_t - 0.6)
+		var at := e + Vector3(d.x, 0, d.z).normalized() * far; var box := MeshInstance3D.new(); box.mesh = Gfx.box(Vector3(0.8, 1.2, 0.3)); box.material_override = Gfx.unlit(Color(1, 0, 0), true); box.position = Vector3(at.x, 0.62, at.z); w.group.add_child(box)
+		var img: Image = await shot.call(); var foot: Vector2 = main.cam.unproject_position(Vector3(at.x, 0.0, at.z)) * float(W) / float(main.cam.get_viewport().get_visible_rect().size.x)
+		var ruddy := func(x0: int, x1: int) -> float:   # how much redder than green the floor is, just before the block or to the side of it (of 255)
+			var t := 0.0; var n := 0
+			for y in range(int(foot.y + H * 0.045), int(foot.y + H * 0.11), 2):
+				for x in range(x0, x1, 2): var c := img.get_pixel(x, y); t += c.r - c.g; n += 1
+			return t / n * 255.0
+		var fx := int(foot.x); var wide := int(H * 0.04); red.push_back([snappedf(ruddy.call(fx - wide, fx + wide) - ruddy.call(fx - wide * 8, fx - wide * 5), 0.1), w.env.ssr_enabled]); box.free(); Engine.time_scale = 1.0; main.hold = false
+	check("...stage 3's floor shows a red block standing on it, upside down, and does not a level lower", red[0][0] > 6.0 and red[0][1] and absf(red[1][0]) < 2.0 and not red[1][1], red)
+	check("...and the ship's plates show it too, dull as they are (1.107.0)", red[2][0] - red[3][0] > 2.0 and red[2][1] and not red[3][1], red.slice(2))
+	# ---- the docks' lamps: with their shadows some of what they light is darker, none of it lighter. (they had none at first: the
+	# engine finds a lamp no place in a shadow map whose quarters are left whole, and does not say so)
+	main.command("gfx high"); await still.call(1, "18 2.2 -4 -1.047 -0.21"); var with_them: Image = await shot.call(); for l: OmniLight3D in w.lights: l.shadow_enabled = false
+	var without: Image = await shot.call(); var darker := 0; var lighter := 0; all = 0
+	for y in range(int(H * 0.45), H, 3):
+		for x in range(0, W, 3): all += 1; var k := with_them.get_pixel(x, y).get_luminance() - without.get_pixel(x, y).get_luminance(); darker += int(k < -0.02); lighter += int(k > 0.05)
+	check("...and the four nearest lamps of stage 1 cast shadows on the snow and the containers", float(darker) / all > 0.05 and float(lighter) / all < 0.005, [snappedf(float(darker) / all, 0.001), snappedf(float(lighter) / all, 0.001)])
+	Engine.time_scale = 1.0; main.hold = false; main.command("hudon"); main.to_menu(); await _frames(2)
+
 ## 1.105.0, the computer's own game: what 낮음 gives up for its speed is hardly to be seen, and two flaws of the picture stay
 ## mended. With both renderers (opengl3, what 낮음 is drawn with; vulkan, every other level's)
 func _pc_shot(n := 3) -> PackedByteArray:   # (the finished picture in greys)
@@ -1520,6 +1870,13 @@ func _pc_check() -> void:
 			for k in range(0, now.size(), 2): stir = maxi(stir, absi(now[k] - still[k]))
 	check("1.105.0: every look of a stage drawn ahead behind its briefing (%s): begun with the stage, over within a second or so of frames, and nothing of it seen in the picture" % how, waited and R.shown > 60 and steps < 80 and stir < 6 and R.get_child_count() == 0, [waited, R.shown, steps, stir, R.get_child_count()])
 	Engine.time_scale = 1.0; main.hold = false; main.set_process(true); main.command("hudon")
+	# ---- and what the briefing says of it the first time after the game was installed (Ui.making, 1.106.0): in one line beside
+	# the buttons, inside the window, and nothing moves for it
+	main.to_menu(); await _frames(2); main.command("brief 1"); await _wait(0.5); main.set_process(false); var ui: Ui = main.ui; ui.making(-1.0); await _frames(2); var go: Rect2 = ui.br_go.get_global_rect(); ui.making(0.34); await _frames(3)
+	var line: Rect2 = ui.br_wait.get_global_rect(); var frame: Rect2 = (ui.screens.brief.get_meta("panel") as Control).get_global_rect(); var amiss: Array = ui.audit()
+	check("1.106.0: how far a stage's looks are, on its first briefing (%s): one line beside the buttons, inside the window, and nothing moves for it" % how,
+		ui.cur == "brief" and ui.br_wait.text.contains("34%") and ui.br_wait.get_line_count() == 1 and frame.encloses(line) and absf(line.get_center().y - go.get_center().y) < 24.0 and ui.br_go.get_global_rect() == go and amiss.is_empty(), [ui.cur, ui.br_wait.text, ui.br_wait.get_line_count(), line, go, frame, amiss])
+	ui.making(-1.0); main.set_process(true); main.to_menu(); await _frames(2)
 	# ---- the edges of things, four samples a pixel: no black dots along them. A dot: a point darker by more than 20 of 255 than
 	# all nine about it in the same picture with one sample a pixel (an edge smoothed lies between what it parts)
 	main.command("gfx good"); main.command("start 1"); await _frames(6); main.command("cam -6 1.7 30 0.35 0.18"); await _frames(2); main.command("hudoff"); main.hold = true; Engine.time_scale = 0.0; main.grade.visible = false
@@ -1567,4 +1924,69 @@ func _pc_check() -> void:
 		if tones.size() < 24: bad.push_back(Store.STAGE_TAG[st])
 		seen[Store.STAGE_TAG[st]] = q; Engine.time_scale = 1.0; main.hold = false; main.command("hudon")
 	check("1.105.0: 낮음 drawn the light way in every stage: each comes out whole, and where the moon's shadow lies it is the light layer's, as dark as the whole one's or nearly (its mean difference there under 9 of 255)", bad.is_empty() and seen.size() == Store.playable().size(), [bad, seen])
+	main.to_menu(); await _frames(2)
+
+## 1.107.0: the docks' containers as they are seen, the owner's "스테이지 1,1-1,1-2 모두 컨테이너 박스가 너무 새것같고 반짝거리고 채도가 너무
+## 높아. 고쳐" (YardUltra.CONT_SHADER; their paint and their pictures: run.gd's --only=worn). In the finished picture of each of the
+## four stages at the docks, wherever a container is (found by the same picture with them in flat magenta): how strong their
+## colours are, how much of them is a strong one, how much glares white; and in stage 1 how much of them their wear changes.
+## As they were before, by the compatibility renderer: 0.84, 0.87 and 0.20 in stage 1's view
+const WORN_VIEWS := {1: [Vector3(0, 1.6, 11.5), Vector3(-1.5, 1.4, 17.0)], 6: [Vector3(6, 1.7, 9.5), Vector3(-2, 1.9, 18.3)], 5: [Vector3(-14, 1.7, 13), Vector3(-24, 2.0, 3.7)], 24: [Vector3(4, 1.7, 2), Vector3(13.8, 2.2, 6.2)]}
+## and at the yellow cranes and the wooden crates (C-ㅁ-13): one of each from nearby, in the snow and on the plain night
+const WORN_YARD_VIEWS := {1: {"crane": [Vector3(12.5, 1.7, 11.5), Vector3(15.5, 3.2, 15.4)], "crate": [Vector3(-13.9, 1.5, 8.9), Vector3(-15.3, 0.55, 10.4)]},
+	5: {"crane": [Vector3(14, 1.7, 11), Vector3(24, 2.4, 20.8)], "crate": [Vector3(-11.3, 1.5, 29.7), Vector3(-9.9, 0.55, 31.1)]}}
+func _worn_check() -> void:
+	var w: World = main.world; var how := RenderingServer.get_current_rendering_method(); var size := get_window().size; get_window().size = Vector2i(640, 360)   # (areas of colour are measured: a small picture will do, and Forward+ is slow without a graphics card)
+	main.command("gfx high"); var seen := {}; var wear := 0.0; var ok := true; var yard := {}; var yard_ok := true
+	var flat := StandardMaterial3D.new(); flat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; flat.albedo_color = Color(1, 0, 1); flat.disable_fog = true
+	var shot := func() -> Image:
+		for f in 2: await RenderingServer.frame_post_draw
+		var im := _picture(); im.convert(Image.FORMAT_RGB8); return im
+	# how they come out in the picture a: [their share of it, their colour's mean strength, the share of them that is strong, the share that
+	# glares, the share that is another colour in the picture b if there is one]. Where they are: the same picture with them in flat magenta
+	var measure := func(them: Array, a: Image, b: Image) -> Array:
+		var on := [main.grade.visible, w.fog_layer.visible, w.ao_layer.visible, w.shadow_layer.visible]; main.grade.visible = false; w.fog_layer.visible = false; w.ao_layer.visible = false; w.shadow_layer.visible = false
+		var was := them.map(func(n: GeometryInstance3D) -> Material: return n.material_override)
+		for n: GeometryInstance3D in them: n.material_override = flat
+		var at: Image = await shot.call()
+		for i in them.size(): (them[i] as GeometryInstance3D).material_override = was[i]
+		main.grade.visible = on[0]; w.fog_layer.visible = on[1]; w.ao_layer.visible = on[2]; w.shadow_layer.visible = on[3]
+		var its := func(x: int, y: int) -> bool: var c := at.get_pixel(x, y); return c.r > 0.75 and c.b > 0.75 and c.g < 0.35
+		var here := 0; var lit := 0; var sum := 0.0; var strong := 0; var glare := 0; var other := 0; var all := 0
+		for y in range(1, a.get_height() - 1, 2):
+			for x in range(1, a.get_width() - 1, 2):
+				all += 1
+				if not (its.call(x, y) and its.call(x - 1, y) and its.call(x + 1, y) and its.call(x, y - 1) and its.call(x, y + 1)): continue
+				var c := a.get_pixel(x, y); here += 1; glare += int(c.v > 0.85)
+				if c.v > 0.1: lit += 1; sum += c.s; strong += int(c.s > 0.6)   # (where it is all but black its colour is nobody's to see)
+				if b != null: var d := b.get_pixel(x, y); other += int(maxf(absf(c.r - d.r), maxf(absf(c.g - d.g), absf(c.b - d.b))) > 0.04)
+		return [snappedf(float(here) / all, 0.01), snappedf(sum / maxi(lit, 1), 0.001), snappedf(float(strong) / maxi(lit, 1), 0.001), snappedf(float(glare) / maxi(here, 1), 0.001), snappedf(float(other) / maxi(here, 1), 0.01), lit > here * 0.4]
+	var look := func(from: Vector3, to: Vector3) -> void:
+		var cam: Camera3D = main.cam; cam.fov = 75.0; cam.position = from; cam.look_at(to); main.player.pos = Vector3(from.x, 0.0, from.z)
+		for i in 5: w.update_world(0.2, 1.0, 0, 9.0)
+	for st: int in WORN_VIEWS:
+		seed(7100 + st); main.set_process(true); main.command("start %d" % st); await _frames(3); main.set_process(false); main.view.visible = false; main.ui.visible = false; main.hud.visible = false
+		for e in main.enemies.list: e.g.visible = false; e.bar.visible = false
+		look.call(WORN_VIEWS[st][0], WORN_VIEWS[st][1])
+		var them := w.group.get_children().filter(func(n: Node) -> bool: return n is MultiMeshInstance3D and (n as MultiMeshInstance3D).multimesh.mesh.get_surface_count() == 3)
+		var a: Image = await shot.call(); var b: Image = null
+		if st == 1:   # (the same with nothing on the paint: no rust, no dirt, no scrapes)
+			var none := Image.create_empty(4, 4, false, Image.FORMAT_RGBA8); none.fill(Color(0.5, 0.5, 0.5, 0.0)); var clean := ImageTexture.create_from_image(none); var worn := {}
+			for n: MultiMeshInstance3D in them:
+				for si in 3:
+					var m := n.multimesh.mesh.surface_get_material(si) as ShaderMaterial
+					if m != null: worn[m] = m.get_shader_parameter("wear"); m.set_shader_parameter("wear", clean)
+			b = await shot.call()
+			for m: ShaderMaterial in worn: m.set_shader_parameter("wear", worn[m])
+		var q: Array = await measure.call(them, a, b)
+		seen[Store.STAGE_TAG[st]] = q.slice(0, 4); ok = ok and q[0] > 0.15 and q[5] and q[1] < 0.33 and q[2] < 0.06 and q[3] < 0.02
+		if b != null: wear = q[4]
+		for what: String in WORN_YARD_VIEWS.get(st, {}):   # (the cranes are found by how big they are, so that any look of theirs can be put to this)
+			var those := [w.crate_mmi] if what == "crate" else w.group.get_children().filter(func(n: Node) -> bool: return n is MeshInstance3D and (n as MeshInstance3D).mesh.get_aabb().size.is_equal_approx(Vector3(19.0, 23.6, 14.5)))
+			look.call(WORN_YARD_VIEWS[st][what][0], WORN_YARD_VIEWS[st][what][1]); var y: Array = await measure.call(those, await shot.call(), null)
+			yard["%s, %s" % [Store.STAGE_TAG[st], what]] = y.slice(0, 4); yard_ok = yard_ok and y[0] > 0.10 and y[5] and y[1] < 0.42 and y[2] < 0.06 and y[3] < 0.08
+	get_window().size = size; main.set_process(true); main.view.visible = true; main.ui.visible = true; main.hud.visible = true
+	check("1.107.0: the docks' containers (%s) are faded and dull in the finished picture of 1, 1-1, 1-2 and 1-3 (the owner's: \"너무 새것같고 반짝거리고 채도가 너무 높아\"): their colour a third of the strongest at most, hardly any of it strong (0.6), hardly any of them glaring white (the share of the picture, the mean strength, the share that is strong, the share that glares)" % how, ok and seen.size() == 4, seen)
+	check("1.107.0: and old (%s): rust, dirt, scrapes and patches change what is seen on a fifth of them and more in stage 1's view" % how, wear > 0.2, wear)
+	check("1.107.0: the yellow cranes and the wooden crates beside them (%s) are as faded and dull (the owner's \"어\" to \"이것도 같은 느낌으로 낡게 만들까요?\"): their colour's strength 0.42 at most, hardly any of it strong, next to none glaring (measured as the containers are, in 1 and 1-2)" % how, yard_ok and yard.size() == 4, yard)
 	main.to_menu(); await _frames(2)

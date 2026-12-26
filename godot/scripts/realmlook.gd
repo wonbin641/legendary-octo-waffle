@@ -30,6 +30,11 @@ var shield_nodes: Array = []
 var _mats := {}
 var _meshes := {}
 var _ghosts: Array = []    # what is left a moment where someone fell: {n, t}
+# the ultimates (1.107.0, C-ㄷ-14: UltArt)
+var _leaving: Array = []   # those that are over, fading away
+var _rages := {}           # an orc in his rage (his id) -> [the line about him or null, his flames or null]
+var _aim: UltArt.Area = null    # where your rain of stars would come down
+var _rain: UltArt.Rain = null   # the arrows
 
 func _root() -> Node3D:
 	if root == null or not is_instance_valid(root):
@@ -42,6 +47,7 @@ func clear() -> void:
 	root = null
 	if view != null and is_instance_valid(view): view.queue_free()
 	view = null; models.clear(); shield_nodes.clear(); _ghosts.clear(); _gone.clear(); hammer = {}
+	_leaving.clear(); _rages.clear(); _aim = null; _rain = null
 
 func _unlit(key: String, col: Color, add := false) -> Material:
 	if not _mats.has(key):
@@ -55,6 +61,10 @@ func first() -> Array:
 	_view(); var box := BoxMesh.new(); var l: Array = [[box, _unlit("first", Color.WHITE)], [box, _unlit("first+", Color.WHITE, true)], [Rehearsal.tri(Rehearsal.ART), RaceArt.body_mat()]]
 	for t: String in ["us", "them"]:   # (a dwarf's giant turret)
 		if rm.all.any(func(f: Realm.Fighter) -> bool: return f.race == "dwarf" and f.team == t): l.append_array(TurretArt.first(t))
+	UltArt.plain = rm.en == null or rm.en.gfx <= 0
+	var races := {}
+	for f: Realm.Fighter in rm.all: races[f.race] = true
+	l.append_array(UltArt.first(races.keys()))   # (the ultimates: the first of each is seen in the thick of the fight)
 	return l
 
 func _box(key: String, size: Vector3) -> Mesh:
@@ -484,9 +494,6 @@ func shot(s: Dictionary) -> Dictionary:
 			if s.get("over", false): size = Vector3(0.17, 0.17, 0.42); col = Color(0.75, 0.05, 0.1, 1.0); key = "ember_over"   # (the eclipse overload's: deep red, longer)
 		"gren": size = Vector3(0.22, 0.22, 0.22); col = Color(0.3, 0.9, 0.75, 1.0)
 		"flask": size = Vector3(0.18, 0.24, 0.18); col = {"oil": Color(0.2, 0.55, 0.5, 1.0), "gravity": Color(0.45, 0.2, 0.8, 1.0), "smoke": Color(0.7, 0.5, 1.0, 1.0)}[s.bomb]; key = "flask_" + str(s.bomb)
-		"wave":
-			size = Vector3(2.6, 0.1, 0.5); col = Color(1.0, 0.16, 0.12, 0.8)
-			if s.get("skin", false): col = Color(0.06, 0.01, 0.03, 0.92); key = "wave_skin"   # (the magma sword's: a black eclipse with lava along it)
 		"axe": size = Vector3(0.5, 0.08, 0.4); col = Color(0.8, 0.84, 0.9, 1.0)
 		"bolt": size = Vector3(0.09, 0.09, 0.5); col = Color(0.75, 0.9, 1.0, 1.0)
 	if s.has("size"): size = s.size   # (6-A's demons' missiles: each its own size and colour)
@@ -502,6 +509,9 @@ func shot(s: Dictionary) -> Dictionary:
 		m = TurretArt.shell(); _root().add_child(m); m.scale = Vector3.ONE * float((s.tower as Dictionary).get("k", 1.0))
 		var tr: TurretArt.Rig = (s.tower as Dictionary).get("rig")
 		if tr != null: s.vis = tr.fire() - (s.pos as Vector3); s.vis_t = 0.3
+	elif s.kind == "wave":   # (an arc of blood across its way, as wide as it strikes; the magma sword's a black eclipse with lava along it; each blow of the three leans its own way)
+		m = Node3D.new(); _root().add_child(m); var arc := UltArt.wave(str(s.team) != "us", bool(s.get("skin", false))); m.add_child(arc)
+		arc.rotation.z = [-0.38, 0.38, 0.0][int(s.get("atk", 0)) % 3]; arc.scale = Vector3.ONE * (1.25 if s.get("giant", false) else 1.0)
 	else: m = _mi(_box("shot_" + str(s.kind), size), _unlit("shot_" + key, col, s.kind != "axe" and s.kind != "flask" and s.kind != "gren"))
 	m.position = s.pos; s.node = m; s.age = 0.0
 	var by: Realm.Fighter = s.by
@@ -557,6 +567,9 @@ func _ball(r: float, key: String, col: Color, half := false, parent: Node3D = nu
 
 func field(fd: Dictionary) -> Dictionary:
 	if rm.en == null: return fd
+	if UltArt.KIND.has(fd.kind):   # (an ultimate: UltArt's, its line where it ends)
+		var a := _area(str(fd.kind), str(fd.team) != "us", float(fd.r), float(fd.get("h", 4.0)), UltArt.flat(float(Races.ULT.dwarf.reach), float((fd.thing as Dictionary).get("top", 1.5)) - 1.0) if fd.kind == "dome" else 0.0)
+		a.position = fd.pos; fd.node = a; return fd
 	var g := Node3D.new(); _root().add_child(g); g.position = fd.pos; fd.node = g
 	_dress(fd)
 	return fd
@@ -571,9 +584,6 @@ func _dress(fd: Dictionary) -> void:
 		"frost": m = _flat(r, "f_frost", Color(0.7, 0.92, 1.0, 0.55))
 		"smoke": m = _ball(r, "f_smoke", Color(0.5, 0.32, 0.78, 0.62)); m.position.y = 1.2
 		"gravity": m = _ball(1.0, "f_grav", Color(0.12, 0.04, 0.25, 0.9)); m.position.y = 1.0
-		"dome": m = _ball(r, "f_dome", Color(0.72, 0.9, 1.0, 0.2), true)
-		"star": m = _flat(r, "f_star", Color(0.7, 0.6, 1.0, 0.22))
-		"furnace": m = _flat(r, "f_furnace", Color(0.45, 0.05, 0.02, 0.26))
 		"trail": m = _flat(1.0, "f_trail", Color(1.0, 0.4, 0.1, 0.6))
 	if m == null: return
 	m.get_parent().remove_child(m); g.add_child(m)
@@ -585,7 +595,9 @@ func field_changed(fd: Dictionary) -> void:
 	if fd.has("node") and is_instance_valid(fd.node): _dress(fd)
 
 func field_gone(fd: Dictionary) -> void:
-	if fd.has("node") and is_instance_valid(fd.node): (fd.node as Node).queue_free()
+	if fd.has("node") and is_instance_valid(fd.node):
+		if fd.node is UltArt.Area: (fd.node as UltArt.Area).close(); _leaving.push_back([fd.node, fd.pos])
+		else: (fd.node as Node).queue_free()
 	fd.erase("node")
 
 func _fields(dt: float) -> void:
@@ -593,7 +605,9 @@ func _fields(dt: float) -> void:
 	for fd: Dictionary in rm.kit.fields:
 		if not fd.has("node") or not is_instance_valid(fd.node): continue
 		var g: Node3D = fd.node; var c: Vector3 = fd.pos; var r := float(fd.r)
-		if fd.kind != "trail": g.position = c
+		if g is UltArt.Area:
+			var U: Dictionary = Races.ULT.elf; (g as UltArt.Area).step(c, clampf((float(U.warn) + float(U.t) - float(fd.t)) / float(U.warn), 0.0, 1.0) if fd.kind == "star" else 1.0, float(fd.t), dt)
+		elif fd.kind != "trail": g.position = c
 		if fx == null: continue
 		var a := randf() * TAU; var q := sqrt(randf()) * r; var p := c + Vector3(cos(a) * q, 0.1, sin(a) * q)
 		match fd.kind:
@@ -609,20 +623,80 @@ func _fields(dt: float) -> void:
 					var o := Vector3(cos(a + i * 2.0), randf_range(-0.2, 0.8), sin(a + i * 2.0)) * r
 					fx.glow(c + Vector3(0, 1.0, 0) + o, -o * 2.2, 0.4, 0.08, 0.16, Color(0.6, 0.35, 1.0, 0.8))
 			"furnace":
-				for i in 3: fx.glow(c + Vector3(cos(a + i * 2.1) * q, 0.1, sin(a + i * 2.1) * q), Vector3(0, randf_range(1.0, 2.6), 0), 0.6, 0.3, 0.04, Color(1.0, randf_range(0.15, 0.45), 0.05, 0.8), 0.0, 0.4)
+				if randf() < dt * (30.0 if UltArt.plain else 90.0): fx.glow(p, Vector3(randf_range(-0.4, 0.4), randf_range(1.2, 3.2), randf_range(-0.4, 0.4)), 0.8, 0.1, 0.015, Color(1.0, randf_range(0.25, 0.6), 0.08, 0.95), -0.4, 0.4)   # (sparks going up off the burning floor)
 			"trail":
 				var ab: Vector3 = (fd.b as Vector3) - (fd.a as Vector3)
 				fx.glow((fd.a as Vector3) + ab * randf() + Vector3(0, 0.1, 0), Vector3(0, randf_range(1.2, 2.4), 0), 0.4, 0.4, 0.04, Color(1.0, 0.45, 0.1, 0.8))
-			"star":
-				if float(fd.t) > float(Races.ULT.elf.t) and randf() < dt * 30.0: fx.glow(c + Vector3(cos(a) * r, 0.15, sin(a) * r), Vector3(0, 1.2, 0), 0.5, 0.2, 0.03, Color(0.85, 0.75, 1.0, 0.9))
 			"dome":
 				if randf() < dt * 12.0: fx.glow(c + Vector3(cos(a) * r, randf_range(0.2, 2.0), sin(a) * r), Vector3(0, 0.6, 0), 0.8, 0.5, 0.8, Color(0.9, 0.97, 1.0, 0.3))
 
-## a star arrow comes down (on someone, or on the bare ground)
-func star(at: Vector3, hit: bool) -> void:
+## a star arrow comes down (on someone, or on the bare ground): out of the circle in the sky, the light of it left all the way
+## down; two more beside it that strike nobody, so that the whole place is seen to be under it (fewer of them on 낮음)
+func star(at: Vector3, hit: bool, foe := false, area := {}) -> void:
+	if rm.en == null: return
+	if _rain == null or not is_instance_valid(_rain): _rain = UltArt.Rain.new(); _root().add_child(_rain)
+	var end := at + Vector3(0, 0.9 if hit else 0.0, 0); var up := UltArt.SKY
+	if area.has("node") and is_instance_valid(area.node) and area.node is UltArt.Area: up = (area.node as UltArt.Area).roof()
+	var calm := bool(Store.settings.get("flashLess", false)); _rain.fall(at + Vector3(randf_range(-0.9, 0.9), up, randf_range(-0.9, 0.9)), end, foe, 0.6 if calm else 1.0, 0.34)
+	if not area.is_empty():
+		for i in (1 if UltArt.plain else 2):
+			var a := randf() * TAU; var q := sqrt(randf()) * float(area.r) * 0.97; var c: Vector3 = area.pos; var p := Vector3(c.x + cos(a) * q, 0.0, c.z + sin(a) * q); p.y = Phys.ground_at(p.x, c.y + 1.6, p.z, 0.1)
+			_rain.fall(p + Vector3(randf_range(-0.9, 0.9), up, randf_range(-0.9, 0.9)), p, foe, 0.6, 0.2)
 	if rm.fx == null: return
-	rm.fx.streak(at + Vector3(randf_range(-0.6, 0.6), 13.0, randf_range(-0.6, 0.6)), at + Vector3(0, 0.9 if hit else 0.0, 0), Color(0.8, 0.7, 1.0, 0.9), 0.05, 0.16)
-	rm.fx.sparks(at + Vector3(0, 0.9 if hit else 0.1, 0), 4, [0.75, 0.65, 1.0], 2.5)
+	rm.fx.sparks(end + Vector3(0, 0.1, 0), 6, [0.75, 0.65, 1.0], 3.5)
+	if not calm and (third > 0.5 or rm.me == null or not rm.me.alive or end.distance_to(rm.me.eye_at()) > 2.2):   # (not into your own eyes)
+		rm.fx.glow(end + Vector3(0, 0.25, 0), Vector3.ZERO, 0.24, 1.1, 0.15, Color(1.0, 0.45, 0.6, 0.9) if foe else Color(0.72, 0.62, 1.0, 0.95))
+
+func _area(kind: String, foe: bool, r: float, h: float, far := 0.0) -> UltArt.Area:
+	UltArt.plain = rm.en == null or rm.en.gfx <= 0
+	var a := UltArt.Area.new(kind, foe, r, h, far); _root().add_child(a); return a
+
+## the ultimates each frame, but for those that lie in a field of their own (_fields): the arrows, the orcs' rage, where your
+## own rain of stars would come down, and those that are over
+func _ults(dt: float) -> void:
+	if _rain != null and is_instance_valid(_rain): _rain.step(dt)
+	for i in range(_leaving.size() - 1, -1, -1):
+		var a: UltArt.Area = _leaving[i][0] if is_instance_valid(_leaving[i][0]) else null
+		if a != null: a.step(_leaving[i][1], 1.0, 0.0, dt)
+		if a == null or a.done:
+			if a != null: a.queue_free()
+			_leaving.remove_at(i)
+	if rm.en == null: return
+	for f: Realm.Fighter in rm.all:
+		var on := f.alive and f.race == "orc" and f.ult_t > 0.0 and f.cast_t <= 0.0
+		if not on:
+			if _rages.has(f.id): _calm(f.id)
+			continue
+		if not _rages.has(f.id):   # (yours and theirs have their line, whom his sword's waves reach: within yours they are sure to be struck; past one of theirs you are sure not to be, so a body and a frame's flight farther; one of yours only his flames)
+			var foe := f.team != "us"; var fire := UltArt.coat(foe); _root().add_child(fire); _rages[f.id] = [_area("rage", foe, rm.kit.wave_reach(f) + (rm.me.R + 0.6 if foe and rm.me != null else 0.0), 4.0) if f.me or foe else null, fire, 0.0]
+		var q: Array = _rages[f.id]; q[2] = float(q[2]) + dt; var n: MeshInstance3D = q[1]; var m := n.material_override as ShaderMaterial
+		if q[0] != null: (q[0] as UltArt.Area).step(f.pos, 1.0, f.ult_t, dt)
+		n.visible = not f.me or third > 0.5; n.position = f.pos; n.scale = Vector3.ONE * f.H; m.set_shader_parameter("u_clock", q[2]); m.set_shader_parameter("u_k", minf(1.0, float(q[2]) * 4.0) * minf(1.0, f.ult_t * 3.0))
+		if rm.fx != null and randf() < dt * (10.0 if UltArt.plain else 26.0):   # (embers of blood off him; about your own eyes, before you and to the sides)
+			var a := randf() * TAU; var w := randf_range(0.7, 1.5) if f.me and third <= 0.5 else 0.45
+			rm.fx.glow(f.pos + Vector3(cos(a) * w, randf_range(0.2, 1.2), sin(a) * w), Vector3(0, randf_range(1.2, 2.8), 0), 0.7, 0.07, 0.01, Color(1.0, randf_range(0.08, 0.35), 0.06, 0.95), 0.0, 0.5)
+	for id in _rages.keys():
+		if rm.by_id(int(id)) == null: _calm(int(id))
+	_preview(dt)
+
+func _calm(id: int) -> void:
+	var q: Array = _rages[id]; _rages.erase(id)
+	if q[0] != null and is_instance_valid(q[0]): (q[0] as UltArt.Area).close(); _leaving.push_back([q[0], (q[0] as UltArt.Area).position])
+	if is_instance_valid(q[1]): (q[1] as Node).queue_free()
+
+## an elf's own, ready: a dashed line about the place his crosshair would call it down on; plainer once one of theirs is in it
+func _preview(dt: float) -> void:
+	var f := rm.me; var on := f != null and f.alive and f.race == "elf" and f.gauge >= float(Races.GAUGE.max) and f.ult_t <= 0.0 and not rm.mode.held(f)
+	if on and (_aim == null or not is_instance_valid(_aim)): _aim = _area("aim", false, float(Races.ULT.elf.r), 14.0)
+	if _aim == null or not is_instance_valid(_aim): return
+	if not on:
+		if f != null and f.ult_t > 0.0: _aim.queue_free(); _aim = null   # (called down: the star itself lies there now)
+		else:
+			_aim.step(_aim.position, 1.0, 0.0, dt, 0.0)
+			if _aim.faded(): _aim.queue_free(); _aim = null
+		return
+	var at := rm.kit.star_at(f); var full := rm.all.any(func(e: Realm.Fighter) -> bool: return e.alive and e.team != f.team and rm.kit.inside({"pos": at, "r": float(Races.ULT.elf.r), "h": 14.0}, e.pos))
+	_aim.step(at, 1.0, 0.0, dt, 1.0 if full else 0.75)
 
 # ---------------- made things, and the modes' own ----------------
 func thing(th: Dictionary) -> Dictionary:
@@ -804,6 +878,7 @@ func landed(f: Realm.Fighter) -> void:
 func ulted(f: Realm.Fighter) -> void:
 	if f.me or (rm.me != null and f.pos.distance_to(rm.me.pos) < 30.0): rm.duck_t = float(Races.DUCK.t)   # (one called near you: the music steps back for its signature)
 	if rm.fx == null: return
+	if f.me and third <= 0.5: return   # (not before your own eyes: UltArt's light runs out from you over the ground)
 	var c := f.feet_mid(); var col := Color(str(Races.R[f.race].col))
 	for i in 24: var a := i * TAU / 24.0; rm.fx.glow(c, Vector3(cos(a), 0.4, sin(a)) * 6.0, 0.6, 0.3, 0.05, Color(col.r, col.g, col.b, 0.9), 0.0, 2.0)
 
@@ -945,7 +1020,7 @@ func update(dt: float) -> void:
 	for f: Realm.Fighter in rm.all:
 		if f.me: _mine(f, dt)
 		elif not rm.mode.place(f, dt): _place(f, dt)   # (6-A's demons: the mode draws its own)
-	_shots(dt); _fields(dt); _hands(dt); _turrets(dt)
+	_shots(dt); _fields(dt); _ults(dt); _hands(dt); _turrets(dt)
 	for i in range(_ghosts.size() - 1, -1, -1):
 		var q: Dictionary = _ghosts[i]; q.t = float(q.t) - dt
 		if not is_instance_valid(q.n): _ghosts.remove_at(i); continue

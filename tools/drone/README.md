@@ -23,7 +23,7 @@ PY=$PWD/build/drone/venv/bin/python GODOT=godot ./tools/drone/build.sh
 | unwrap | `kit.py` `model.py` `unwrap.py` | 부품을 짓고(블렌더, `bpy`) 한 장의 그림에 펼쳐 앉힙니다. 같은 부품(팔 넷, 모터 여덟, 날개 여덟, 나사 백여 개)은 한 번만 짓고 펼쳐 여러 자리에 놓습니다. 어디서도 안 보이는 면은 버립니다 |
 | paint | `paint.py` | 그림의 점마다 부품의 어디인지 알아내 색, 결(파인 줄, 나사, 탄소섬유 무늬, 긁힘), 재질(거칠기, 쇠붙이, 빛나는 렌즈)을 계산합니다. 글자는 게임의 글꼴로 씁니다 |
 | pack | `pack.py` | 거리마다의 메시 네 벌로 줄입니다(허용하는 어긋남 0 · 1.6 · 5 · 15 mm). 점마다 23개 부분 가운데 어느 것인지 적습니다 |
-| game | `pack.gd` `pictures.py` | 메시를 Godot의 `.res`로(부분마다 가장 바깥 점들도 함께: 부서진 조각이 바닥에 닿을 자리), 그림을 webp로 |
+| game | `pack.gd` `pictures.py` | 메시를 Godot의 `.res`로(부분마다 가장 바깥 점들도 함께: 부서진 조각이 바닥에 닿을 자리), 그림을 webp로. 그림이 바뀌면 저장소 맨 위에서 `python3 tools/half_pictures.py godot/art/drone/drone_{col,nrm,mat}.webp`도 돌림(웹판·앱·낮음이 쓰는 절반 크기, 1.107.0) |
 
 그림 셋의 `.import`(밉맵, 무손실)는 저장소에 함께 있습니다(`godot/.gitignore`에서 뺌). 새로 받은 저장소에서도 같은 설정으로 들어가야 하기 때문입니다.
 

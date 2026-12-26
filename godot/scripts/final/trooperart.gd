@@ -167,15 +167,15 @@ class Rig:
 		var f := kind_ == "flash"
 		if f != flash_on: flash_on = f; mat.set_shader_parameter("flash", 0.6 if f else 0.0)
 
-	## a foe's, each frame he is drawn (Enemies.update)
-	func sync(dt: float, cam: Transform3D) -> void:
+	## a foe's, each frame he is drawn (Enemies.update); shown: whether any of him can be in the picture (Enemies.in_picture)
+	func sync(dt: float, cam: Transform3D, shown := true) -> void:
 		pos = e.pos; yaw = e.yaw; size = e.scale; live = e.alive
 		if not led: aims = e.alive and e.state == "engage" and e.alert and float(e.hold_t) <= 0.0; if e.alert: mark = cam.origin
-		go(dt, cam, e.dist * e.lens)
+		go(dt, cam, e.dist * e.lens, shown)
 	## and any other's: by what he was told
-	func go(dt: float, cam: Transform3D, d: float) -> void:
+	func go(dt: float, cam: Transform3D, d: float, shown := true) -> void:
 		tick += 1; acc += dt; clock += dt; far = d; shade(); if (tick + shift) % (band() + 1) != 0: return
-		if (pos - cam.origin).dot(-cam.basis.z) < -5.0 and not fresh: return      # (behind you: he waits)
+		if (not shown or (pos - cam.origin).dot(-cam.basis.z) < -5.0) and not fresh: return      # (behind you, or outside the picture: he waits)
 		var real := acc; acc = 0.0; var st := minf(real, 0.1); fresh = false; _feet(st, real); _hands(st); _springs(st); _pose(st); _skin()
 
 	func _springs(dt: float) -> void:
