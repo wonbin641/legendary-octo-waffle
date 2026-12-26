@@ -7,7 +7,7 @@
 # export/android/android_sdk_path와 java_sdk_path; 없으면 release.sh의 engine이 적음).
 # 서명 키(android/app/yard07-release.jks와 keystore.properties, 저장소에 없음)가 있으면 서명하고 그 서명을 tools/release/apk.sig에 적습니다.
 # 키가 없으면(GitHub의 컴퓨터) 적어 둔 서명을 붙입니다: 바이트까지 같은 앱일 때만 맞습니다(tools/release/apk.py). 비밀번호는 환경 변수로만 건네고 어디에도 찍지 않습니다.
-# 내놓을 때는 설치 파일처럼 GitHub의 컴퓨터가 만들어 릴리스에 올립니다(tools/release/release.sh). download/Yarr07.apk는 1.81.0의 것이고 고치지 않습니다.
+# 내놓을 때는 설치 파일처럼 GitHub의 컴퓨터가 만들어 릴리스에 올립니다(tools/release/release.sh). 저장소의 download/에 있던 1.81.0의 앱은 1.109.0 뒤(12월 26일)에 지웠습니다(C-31).
 # 버전 코드는 버전에서 셉니다(1.107.0 → 1107000, 늘 커짐). 1.81.0까지는 두 자리씩이라(18100) 부 번호가 100을 넘은 지금 그대로 세면
 # 1.107.0(20700)이 2.0.0(20000)보다 커집니다. 그래서 1.107.0부터 세 자리씩 셉니다.
 set -e

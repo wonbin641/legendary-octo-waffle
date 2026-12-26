@@ -5,7 +5,7 @@
 #                          12 MB씩 나눠 g1_103_0-1.wasm, g1_103_0-2.wasm … 처럼 버전을 단 이름으로 (아티팩트는 파일 하나에 15 MB까지,
 #                          .pck 형식은 받지 않습니다). 페이지가 받으면서 이어 붙이고 풀어 Godot에 넘깁니다.
 #                          페이지의 claude:search 줄은 아티팩트 서버가 바라는 짧은 설명입니다(1.100.0; 게임이 달라지면 고침)
-# 마이작에 올리던 판(build/Yarr07-myzak.zip)은 1.104.1이 마지막입니다(이 판의 주인이 정함). 만들던 것은 tools/build_myzak.sh에 남겨 두었습니다.
+# 마이작에 올리던 판은 1.104.1이 마지막이고, 만들던 스크립트도 1.109.0 뒤(12월 26일)에 지웠습니다(이 판의 주인이 정함, C-31).
 set -e
 ROOT=$(cd "$(dirname "$0")/.." && pwd); G=${GODOT:-godot}
 OUT=$ROOT/build/godot-web; ART=$ROOT/build/godot-artifact; SITE=$ROOT/godot-web

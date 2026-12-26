@@ -7,7 +7,7 @@
 ## 0 · meta
 
 ```yaml
-version: 1.109.0                 # godot/export_presets.cfg (version/name, file_version, product_version "1.109.0.0", 안드로이드의 version/code 1109000 은 build_android.sh 가 셈), godot/project.godot (config/version); 이 파일을 쓴 때는 1.92.0
+version: 1.109.1                 # godot/export_presets.cfg (version/name, file_version, product_version "1.109.1.0", 안드로이드의 version/code 1109001 은 build_android.sh 가 셈), godot/project.godot (config/version); 이 파일을 쓴 때는 1.92.0
 bump: {feature: minor, fix: patch}
 head: "main == demon-maps (8b185d1 다음의 이 파일 커밋)"
 session_from:
@@ -24,14 +24,14 @@ session_next:
 live:
   web: https://wonbin641.github.io/legendary-octo-waffle/godot-web/
   windows: https://github.com/wonbin641/legendary-octo-waffle/releases/latest/download/Yarr07-Setup.exe   # GitHub 릴리스의 가장 새 버전 (1.100.1 부터; 옛 주소 …github.io/…/download/Yarr07-Setup.exe 의 쪽이 여기로 보냄)
-  myzak_zip: https://github.com/wonbin641/legendary-octo-waffle/releases/download/v1.104.1/Yarr07-myzak.zip   # 1.104.1 이 마지막 (1.105.0 부터 만들지 않음, 주인의 말 C-23)
+  myzak_zip: 없음   # 1.104.1 이 마지막 (1.105.0 부터 만들지 않음, 주인의 말 C-23); 만들던 것과 옛 주소의 쪽과 릴리스의 ZIP 7개 모두 1.109.0 뒤(12월 26일)에 지움 (주인의 말 C-31)
   artifact:
     title: "국방온라인: 야르07"      # 1.108.0 부터 (주인의 말 C-28); 1.107.0 까지 "Yarr 07 Godot"
     slug: 91540e1a-2863-4929-bd3d-66d61eaccad8
     read: public                 # 올릴 때 shared_live=public, artifact_title="국방온라인: 야르07"
     version_at_handoff: 1798194550-c8a4   # 1.107.0 (1.106.0 은 1798182289-564a, 1.105.0 은 1798160660-66db, 1.104.1 은 1798126245-9fb6, 1.104.0 은 1798124986-b1c4, 1.103.0 은 1798111407-2da3, 1.102.0 은 1798092828-453d, 1.101.0 은 1798052607-3446, 1.100.1 은 1798047500-aeac, 1.100.0 은 1798045340-f358, 1.99.1 은 1798040496-2190, 1.99.0 은 1798027994-c0e8, 1.98.0 은 1798013473-fed2, 1.97.0 은 1797991535-0e0b, 1.96.0 은 1797966784-d6d2, 1.95.1 은 1797960636-e68d, 1.95.0 은 1797958895-a323, 1.94.0 은 1797942702-9f19, 1.93.0 은 1797937718-b18f, B 가 넘길 때는 1797913328-8f05, 1.92.0); 올리기 전 list_files 로 지금 판 확인
     url: https://claude.ai/artifact/JwrYiMwk3xpzqHehckcnXq
-  apk: https://github.com/wonbin641/legendary-octo-waffle/releases/latest/download/Yarr07.apk   # 1.107.0 부터 다시, 테스트용 (주인의 말 C-26; 서비스는 PC 만). 저장소의 download/Yarr07.apk 는 1.81.0 그대로 두고 지우지 않음
+  apk: https://github.com/wonbin641/legendary-octo-waffle/releases/latest/download/Yarr07.apk   # 1.107.0 부터 다시, 테스트용 (주인의 말 C-26; 서비스는 PC 만). 저장소의 download/Yarr07.apk (1.81.0) 는 1.109.0 뒤에 지움 (주인의 말 C-31)
 ```
 
 ## 1 · boot
@@ -260,8 +260,8 @@ version_rule:                     # CLAUDE.md '어떤 시험을 돌릴지'
   "1.100.0": "대규모 (평소 시험 모두, 웹·계정까지) — 바로 전 판이 대규모였으면 관련만"
   "1.120.0": "대규모 + 최종 (final.tscn, final_aim.tscn, final_touch.tscn, final_fight.tscn, web_sound.js --final)"
   owner_says: "'최종 테스트 돌려' 이면 언제든"
-  last_large: 1.100.0               # 1.91.0 ~ 1.99.1 은 관련 시험만; 1.100.0 이 대규모; 1.100.1 ~ 1.106.0 은 관련만
-recommend_final: "1.109.0 이 최종 검사 다섯 (기관총의 예비탄 1,200 넷, 로켓 11 하나: 1.84.0 까지의 값) 의 기대값을 바꿈; 1.92.0 이 최종 검사 둘의 기대값을 바꿈 (run.gd:600 스테이지 19 / 할 수 있는 18, :607 STAGE_ORDER.slice(14) == [10,11,12,13,16]); 최종 시험에서는 아직 안 돌림 (1.93.0 ~ 1.99.0 도 관련 시험만; 1.99.0 은 얼룩말의 최종 검사 하나를 지우고 둘의 읽는 곳을 바꿈; 1.100.0 은 대규모지만 30의 배수가 아니라 최종은 안 돌림). 1.93.0 의 6줄, 1.95.0 의 31줄, 1.96.0 의 2줄, 1.99.0 의 30줄, 1.99.1 의 2줄, 1.100.0 의 36줄, 1.100.1 의 7줄, 1.101.0 의 21줄, 1.102.0 의 36줄, 1.103.0 의 36줄과 자동 플레이의 1줄, 1.104.0 의 자동 플레이 3줄은 최종 시험으로 옮긴 뒤 아직 거기서 안 돌았음. 1.101.0 은 스테이지 6 의 법칙으로 최종 검사 18곳 (run 14, touch 4) 을 평소 검사로 다시 쓰고, 그 밖의 스테이지 6 최종 검사와 적 도감의 장수 (67 → 77) 의 기대값을 바꿈 (godot/tests/final/README.md '1.101.0'). 주인은 1.100.0 전에 돌릴지 묻자 \"나중에\"라고 했음 (C-11): 다음은 1.120.0, 또는 주인이 말할 때"
+  last_large: 1.100.0               # 1.91.0 ~ 1.99.1 은 관련 시험만; 1.100.0 이 대규모; 1.100.1 ~ 1.109.1 은 관련만
+recommend_final: "1.109.1 이 최종 검사 하나 (설정의 '그래픽' 에 적힌 글) 를 평소 검사로 다시 씀; 1.109.0 이 최종 검사 다섯 (기관총의 예비탄 1,200 넷, 로켓 11 하나: 1.84.0 까지의 값) 의 기대값을 바꿈; 1.92.0 이 최종 검사 둘의 기대값을 바꿈 (run.gd:600 스테이지 19 / 할 수 있는 18, :607 STAGE_ORDER.slice(14) == [10,11,12,13,16]); 최종 시험에서는 아직 안 돌림 (1.93.0 ~ 1.99.0 도 관련 시험만; 1.99.0 은 얼룩말의 최종 검사 하나를 지우고 둘의 읽는 곳을 바꿈; 1.100.0 은 대규모지만 30의 배수가 아니라 최종은 안 돌림). 1.93.0 의 6줄, 1.95.0 의 31줄, 1.96.0 의 2줄, 1.99.0 의 30줄, 1.99.1 의 2줄, 1.100.0 의 36줄, 1.100.1 의 7줄, 1.101.0 의 21줄, 1.102.0 의 36줄, 1.103.0 의 36줄과 자동 플레이의 1줄, 1.104.0 의 자동 플레이 3줄은 최종 시험으로 옮긴 뒤 아직 거기서 안 돌았음. 1.101.0 은 스테이지 6 의 법칙으로 최종 검사 18곳 (run 14, touch 4) 을 평소 검사로 다시 쓰고, 그 밖의 스테이지 6 최종 검사와 적 도감의 장수 (67 → 77) 의 기대값을 바꿈 (godot/tests/final/README.md '1.101.0'). 주인은 1.100.0 전에 돌릴지 묻자 \"나중에\"라고 했음 (C-11): 다음은 1.120.0, 또는 주인이 말할 때"
 counts_1_92_0: {run: 366, aim: 42, aim_fplus: 5, touch: 15, web_sound: 33, final_run: 1296, final_aim: 9, final_touch: 24}
 counts_1_93_0: {run: 375, aim: 44, touch: 17, final_run: 1302}   # 기록과 순위 run 15 · aim 2 · touch 2 더함, run 6 을 최종으로
 counts_1_94_0: {run: 391, web_sound: 40, final_run: 1302}   # 스테이지 2 음악 run 16 · fight 2 에 1 · web_sound 7 더함; run 은 통째로 돌림 (391, 159 s)
@@ -272,6 +272,7 @@ counts_1_97_0: {run: 402, aim: 47, touch: 19, web_sound: 48, final_run: 1335}   
 counts_1_98_0: {run: 417, aim: 47, touch: 19, web_sound: 48, final_run: 1335}   # 스테이지 3 의 코뿔소 run 14 (rhino) 와 하늘 run 1 (sky) 더함; 관련 묶음만 돌림 (417 은 셈으로 낸 수)
 counts_1_99_0: {run: 410, aim: 47, touch: 19, web_sound: 48, final_run: 1364}   # 스테이지 3 의 얼룩말 run 13 (zebra), 동물의 피 run 9 (blood), 코뿔소의 걸음 run 1 (rhino) 더함, 예전 얼룩말의 모양을 보던 최종 1 지움, 50번을 채운 30 (1.77.1 의 화염방사기 1, 1.78.0 의 4-1, 1.80.0 의 코인 등) 을 최종으로 옮김; run 은 통째로 돌림 (410, 12월 23일)
 counts_1_99_1: {run: 410, aim: 48, touch: 19, web_sound: 48, final_run: 1366}   # 하늘과 3-1 의 먼 산 run 2 (sky) · aim 1 (sky; vulkan 으로도 따로) 더함, run 2 (roomlook 1, coin 1) 를 최종으로 옮김; run 과 aim 을 통째로 돌림 (aim 719 s, LIMIT_S 900)
+counts_1_109_1: {run: 801, aim: 61, touch: 27, fight: 91, web_sound: 36, final_run: 1566, final_aim: 14, final_touch: 24, final_fight: 6, final_web_sound: 21}   # 관련 시험만: 설정의 "그래픽"에 적힌 화질 기준 (주인의 말 C-32; ladder 의 최종 하나를 평소로 다시 쓰고 pc 에 하나 더함; 셈으로 낸 수)
 counts_1_109_0: {run: 799, aim: 61, touch: 27, fight: 91, web_sound: 36, final_run: 1567, final_aim: 14, final_touch: 24, final_fight: 6, final_web_sound: 21}   # 관련 시험만: 총의 예비탄 run 3 (rounds) 더함, 최종 다섯의 기대값을 고침, 50번을 채운 run 29 (coinlog 16, zmusic 11, rhino 2) 를 최종으로 (799 는 셈으로 낸 수: 828 - 29); run 은 통째로, fight 는 1·2-1·2-N·2-2·5, aim 은 guns
 counts_1_108_0: {run: 825, aim: 61, touch: 27, fight: 91, web_sound: 36, final_run: 1538, final_aim: 14, final_touch: 24, final_fight: 6, final_web_sound: 21}   # 관련 시험만: 새 제목과 저장 폴더 run 4 (name) · web_sound 1 더함, 50번을 채운 run 21 (smusic 8, view3 13) · touch 3 · aim 5 (초기화면) · web_sound 21 (소리 섞기, 스테이지 5 음악, 스테이지 1 노래; 최종 모드 --final 을 새로 만듦) 을 최종으로; run 은 name·accounts·font·starting·release·packs·coinshop·smusic·view3, touch 와 aim 은 title, 서버 시험을 돌림 (825·61·27 은 셈으로 낸 수)
 counts_1_107_0: {run: 842, aim: 66, touch: 30, fight: 91, web_sound: 56, final_run: 1517, final_aim: 9, final_touch: 21, final_fight: 6}   # 관련 시험만의 차례지만 다섯 세션을 합쳐 run·fight·touch 를 통째로, aim 은 통째로(opengl3)와 묶음마다(vulkan) 돌림. 합친 세션들의 run 201 (스테이지 1·1-2 의 사람과 1-3 결투, 2-N, 4 의 우주선과 순찰 로봇, 6 의 보상과 비기) 더함, 50번을 채운 run 17 을 최종으로 옮김. aim 의 patrol·worn·pc·finest 는 통째로 돌릴 때는 안 나옴
@@ -331,12 +332,12 @@ sizes_1_106_0: {setup_exe: 124640032, index_pck: 93084984, artifact_MiB: 94.9}  
 sizes_1_103_0: {setup_exe: 112956570, index_pck: 91509244, myzak_zip: 97673082, artifact_MiB: 93.4}   # (1.105.0 부터 마이작 ZIP 을 만들지 않아 그 한도 100 MB 는 상관없음)
 sizes_1_102_0: {setup_exe: 111611715, index_pck: 90014744, myzak_zip: 96329619, artifact_MiB: 92.1}   # 크기를 줄인 길은 README '묶음의 크기'
 sizes_1_101_0: {setup_exe: 81660197, index_pck: 59591500, myzak_zip: 66322535, artifact_MiB: 63.5}   # 1.100.1 은 80601728, 58335808, 65233229, 62.4; 1.100.0 은 80602124 (릴리스의 것), 58335776, 65233274; 1.99.1 은 71280373, 48652700, 55789761
-sizes_limit: "GitHub 은 파일 하나가 100 MiB(104,857,600) 를 넘으면 push 를 거절함; 아티팩트는 한 번에 64 MiB 까지 (넘으면 바뀌지 않은 engine.wasm 을 빼거나 두 번에 나눠 올림). 1.102.0 에 보조 세션 여섯을 모두 합침: 모델·구운 빛의 .res 를 한 덩어리로 묶고 (tools/pack_res.sh, 모델을 만들거나 빛을 구운 뒤 돌림) 최종장의 모델과 소리 (art/vulcan, art/an2, art/saetbyol, sounds/s4_*; 25 MB 쯤) 는 쓰는 스테이지가 없어 내보내지 않음 (export_presets.cfg 네 설정의 exclude_filter; run.gd _packs 가 봄). 최종장의 스테이지를 만들면 그 줄에서 빼야 하고, 그때 웹판의 index.pck 이 100 MiB 를 넘으니 웹판을 지운 뒤이거나 웹판의 내보내기에서만 큰 그림을 뺌. 아껴 둔 것: 큰 그림 열 장의 lossy_quality 0.94 → 0.90 이면 3 MB 쯤. 저장소 전체는 5.2 GB (12월 23일, gh api repos/… .size; GitHub 의 권장은 5 GB 아래, 많아야 10 GB). 설치 파일은 1.100.1 부터 저장소에 넣지 않으므로 (아래 releases) 내놓을 때마다 웹판(index.pck)만큼, 60 MB 쯤만 늘어남. Setup.exe 는 릴리스에 있으니 100 MiB 를 넘어도 됨 (릴리스의 파일은 2 GiB 까지); 이제 먼저 차는 것은 index.pck (push 의 100 MiB)"
+sizes_limit: "GitHub 은 파일 하나가 100 MiB(104,857,600) 를 넘으면 push 를 거절함; 아티팩트는 한 번에 64 MiB 까지 (넘으면 바뀌지 않은 engine.wasm 을 빼거나 두 번에 나눠 올림). 1.102.0 에 보조 세션 여섯을 모두 합침: 모델·구운 빛의 .res 를 한 덩어리로 묶고 (tools/pack_res.sh, 모델을 만들거나 빛을 구운 뒤 돌림) 최종장의 모델과 소리 (art/vulcan, art/an2, art/saetbyol, sounds/s4_*; 25 MB 쯤) 는 쓰는 스테이지가 없어 내보내지 않음 (export_presets.cfg 네 설정의 exclude_filter; run.gd _packs 가 봄). 최종장의 스테이지를 만들면 그 줄에서 빼야 하고, 그때 웹판의 index.pck 이 100 MiB 를 넘으니 웹판을 지운 뒤이거나 웹판의 내보내기에서만 큰 그림을 뺌. 아껴 둔 것: 큰 그림 열 장의 lossy_quality 0.94 → 0.90 이면 3 MB 쯤. 저장소 전체는 6.4 GB (12월 26일, gh api repos/… .size; 12월 23일에는 5.2; GitHub 의 권장은 5 GB 아래, 많아야 10 GB). 거의 모두 지난 버전의 기록이고, 줄이는 법은 README 'GitHub 용량과 지난 기록' (C-31). 설치 파일은 1.100.1 부터 저장소에 넣지 않으므로 (아래 releases) 내놓을 때마다 웹판(index.pck)만큼, 60 MB 쯤만 늘어남. Setup.exe 는 릴리스에 있으니 100 MiB 를 넘어도 됨 (릴리스의 파일은 2 GiB 까지); 이제 먼저 차는 것은 index.pck (push 의 100 MiB)"
 ```
 
 ```yaml
 releases:   # 1.100.1 부터 (주인의 말 C-14 '릴리스로 옮기기', C-15 'GitHub이 올리게 하기')
-  what: "Yarr07-Setup.exe 는 GitHub Releases v<버전> 에만; 저장소의 download/ 에는 그 이름의 폴더(옛 주소로 온 사람을 보내는 쪽)만. Yarr07-myzak.zip 은 v1.104.1 의 것이 마지막 (1.105.0, 주인의 말 C-23 '이제 마이작판은 아에 만들지도 말고'; 만들던 tools/build_myzak.sh, tools/myzak.html, tests/web_myzak.js 는 남겨 둠)"
+  what: "Yarr07-Setup.exe 는 GitHub Releases v<버전> 에만; 저장소의 download/ 에는 그 이름의 폴더(옛 주소로 온 사람을 보내는 쪽)만. Yarr07-myzak.zip 은 v1.104.1 의 것이 마지막 (1.105.0, 주인의 말 C-23 '이제 마이작판은 아에 만들지도 말고'; 만들던 tools/build_myzak.sh, tools/myzak.html, tests/web_myzak.js 는 1.109.0 뒤에 지움, 주인의 말 C-31)"
   why_actions: "클라우드 세션은 릴리스를 만들거나 고칠 수 없음 (gh api -X POST repos/…/releases 가 403 'Creating, editing, or deleting releases is not permitted for this session type'). 보고 받는 것(GET)은 됨"
   how: "main 에 새 version/name 이 올라오면 .github/workflows/release.yml → tools/release/release.sh new·engine·build·check·publish; 시험한 파일(tools/release/sha256.txt)과 바이트까지 같을 때만 냄"
   same_bytes: "music/*.import 61개를 저장소에 (그 안의 uid 는 처음 들여온 때의 내용으로 정해지고 곡을 다시 만들어도 그대로라 폴더마다 다름); main.tscn 의 노드에 unique_id (없으면 내보낼 때마다 난수); SOURCE_DATE_EPOCH = notes.md 첫 줄의 날짜; tools/windows_icon.ico. 새 곡은 .import 도 커밋. 1.101.0 부터 fonts/*.import 8개도 저장소에 (글자를 더한 글꼴은 여기서는 옛 uid, 새 폴더에서는 새 uid 라 1.101.0 의 첫 실행이 멈췄음), 나머지 .import 와 godot/.godot 은 build_godot.sh 가 지우고 새로 들여옴 (그동안 시험을 돌리지 않음)"
@@ -373,7 +374,7 @@ tools/release/release.sh windows                     # 그 뒤 15분쯤: 진짜 
 
 ```yaml
 speech: "한국어 해요체; 라벨은 답의 첫 글 첫 줄에 한 번; 상태 줄·보고서에는 다시 안 씀"
-pc_only: "서비스는 PC만; Android 앱은 1.107.0부터 테스트용으로 다시 만들어 릴리스에 올림(주인의 말 C-26), 옛 파일은 지우지 않음; 휴대폰 브라우저 막지 않음; 1.81.0 앱이 같은 클라우드 저장을 읽고 다시 올려도 진행이 사라지지 않게"
+pc_only: "서비스는 PC만; Android 앱은 1.107.0부터 테스트용으로 다시 만들어 릴리스에 올림(주인의 말 C-26), 옛 앱은 1.109.0 뒤에 지움(주인의 말 C-31); 휴대폰 브라우저 막지 않음; 1.81.0 앱이 같은 클라우드 저장을 읽고 다시 올려도 진행이 사라지지 않게"
 no_touch: ["src/", "맨 위 index.html, game.js", "android/"]
 tests: "돌린 시험은 모두 통과; 지우거나 느슨하게 하지 않음; 기대값은 요청된 동작일 때만 바꾸고 보고서에 적음; 새 기능엔 새 검사"
 secrets: "키·비밀값은 저장소·채팅에 적지 않음 (환경 변수로만)"
@@ -436,6 +437,19 @@ skills: ["game-detail-bar (SKILL.md 59 KB, 무거움)", "game-asset-pipeline"]
   known_weak: ["모두 사람이 해 보지 않음 (봇과 자동 조작), 소리는 사람 귀로 못 들어 봄", "드워프의 보상이 있으면 스테이지 2 에서 거의 지지 않음 (감염·중독 면역)", "2-2 는 코인 없이 봇 열둘 가운데 둘만 이김", "1-2 의 광선검 열다섯이 한꺼번에 나오면 칼 든 조직원의 1.8~1.9배, 여왕벌은 4 m 앞에서 가장 높은 화질일 때 한 프레임 159 → 484 ms (이 컨테이너; 화질을 낮추면 가벼운 여왕벌이 나옴)", "최종 검사 열 곳 넘게 바뀜: 최종 시험을 권함"]
   owner_decides: "1-2 칼빛 (빨강 한 자루 / 파랑 두 자루 그대로?), 샛별-4 의 날개 길이 28.4 m (그림) 또는 35 m 쯤 (분석), 샛별-9 의 소리, 2-2 보스의 음악, 5-2 거인의 싸움, 오크·악마의 보상"
   next: "사자 (C-19 의 뒷부분) 는 1.103.0 에 함 (아래)"
+- id: gfx_standards_1_109_1
+  what: "C-32 (주인의 말 \"… 화질 기준을 claude.md에도 적고 게임 안에도 적어놔. '최고(고정)' 이렇게 적혀있는걸 '최고(가능한 최고의 그래픽)' 이렇게 적어. …\"): 단계마다의 기준 (매우 높음 RTX 5060, 높음 4060, 보통 3060, 낮음 2060 에서 144Hz) 을 CLAUDE.md '그래픽의 목표와 화질 기준' 의 표와 설정의 '그래픽' 에 적음"
+  state: "글은 done. 기준에 맞는지는 아직 모름 (카드가 없어 못 잼)"
+  code: "ui.gd GFX·GFX_WEB·PC_NOTE, main.gd perf_format ('직접 고름'), run.gd _ladder·_pc_screen"
+  measured: "그림 없이 셈만: 붐비는 다섯 곳 (1, 2-1, 3-1, 5-1, 5-3) 의 느린 프레임이 이 컨테이너의 2.1 GHz Xeon 에서 7 ~ 8.4 ms; 144Hz 는 6.9 ms (README '화질 기준')"
+  waits_for: "RTX 5060·4060·3060·2060 이 있는 컴퓨터에서 F3 을 누른 화면 (주인)"
+  owner_decides: "프레임 우선을 모니터의 주사율 (144) 에 맞추게 바꿀지: 지금은 자동과 똑같이 60 에 맞추고 맨 위만 보통"
+- id: old_versions_after_1_109_0
+  what: "C-31 (주인의 말 \"깃허브 용량이 부족하다는데 웹버전,마이작,안드로이드 옛버전 다 삭제해.\"; 물어본 것의 답: 기록에서는 '말씀하신 셋만', 웹판은 '옛 버전만 삭제', 릴리스 파일은 'GitHub 자동 작업으로') (README 'GitHub 용량과 지난 기록')"
+  state: "저장소와 릴리스의 옛 파일은 지움. 지난 기록에서 빼는 일은 아직 (6.36 → 4.84 GB; 복사본에서 연습함)"
+  waits_for: ["C-ㄹ stage5 와 C-ㄴ stage-final 을 합치고 내놓기", "주인이 GitHub 의 'main 보호' 규칙을 잠깐 끄기"]
+  code: tools/slim_history.py
+  unknown: "클라우드 세션이 태그를 옮겨 올릴 수 있는지 (막히면 아무것도 안 바뀜)"
 - id: merge_1_107_0
   what: "C-26 (주인의 말 \"… 안드로이드 앱은 상업용이 아니로 테스트용으로라도 있어야겠어. 다시 내놓아. claude/tender-newton-nwjyf3 브랜치 합쳐. 지금 작업 완료된 세션 브랜치 합쳐.\"): ㄱ claude/tender-newton-nwjyf3, C-ㄷ stage6-race (오크·악마의 보상, 비기의 범위 표시, 스테이지 6 의 이지모드), C-ㄱ stage4-drone-a (우주선의 모습, 격투 순찰 로봇), C-ㅁ stage1 (스테이지 1·1-1·1-2 의 모든 조직원, 1-3 광선검 결투, 낡은 컨테이너·크레인), C-ㅂ claude/focused-cannon-ue6a4b (2-N 무한 웨이브, 2-1 의 지는 법을 스테이지 2 와 같게, 좀비 스테이지에서 룬 갑주 없음, 2-2 의 넓어진 도시와 한 발에 터지는 머리), B 의 버그 노트를 합침. 그때 아직 일하던 두 브랜치는 합치지 않음: C-ㄹ stage5 (1e10ebc 까지 봄: 5-2 거인의 싸움과 컷씬), C-ㄴ stage-final (3a54a93 까지 봄: 최종장 1·2)"
   state: done
