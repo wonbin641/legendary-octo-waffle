@@ -1,0 +1,7 @@
+{"note": "1: the old men of the snowy docks", "stage": 1, "seed": 0, "from": 34, "who": "man",
+ "shots": [
+  {"kind": "rail", "secs": 2.5, "points": [[-6, 5, 8], [-2, 3.4, 5.5], [2, 2.2, 3.6]], "at": "hero", "look": "hero", "fov": [62, 50]},
+  {"kind": "orbit", "secs": 2, "on": "new", "turn": 60, "slow": 0.25, "dof": true},
+  {"kind": "follow", "secs": 2, "back": 3.0, "up": 2.0},
+  {"kind": "hero", "secs": 1.5, "turn": 40}
+ ]}

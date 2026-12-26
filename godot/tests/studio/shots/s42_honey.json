@@ -1,0 +1,6 @@
+{"note": "4-2: the queen bee drone's honey", "stage": 14, "seed": 0, "from": 1, "who": "man",
+ "shots": [
+  {"kind": "orbit", "secs": 3.5, "on": "boss", "turn": 60},
+  {"kind": "orbit", "secs": 3, "on": "boss", "turn": -50, "dist": 8, "up": 1.5, "fov": 50}
+ ],
+ "do": [[1, "queen honey"]]}

@@ -1,0 +1,6 @@
+{"note": "5: the toy army on the bedroom's carpet", "stage": 9, "seed": 1, "from": 12, "who": "man",
+ "shots": [
+  {"kind": "orbit", "secs": 2.5, "on": "soldier", "turn": 50, "dist": 3.4},
+  {"kind": "orbit", "secs": 2.5, "on": "enemy", "turn": 60, "slow": 0.35, "dof": true},
+  {"kind": "follow", "secs": 2.5}
+ ]}

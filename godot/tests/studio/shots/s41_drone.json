@@ -1,0 +1,5 @@
+{"note": "4-1: drones fall and burst", "stage": 4, "seed": 3, "from": 13, "who": "man",
+ "shots": [
+  {"kind": "orbit", "secs": 3, "on": "enemy", "turn": 70, "slow": 0.35, "dof": true},
+  {"kind": "hero", "secs": 3, "turn": 60}
+ ]}

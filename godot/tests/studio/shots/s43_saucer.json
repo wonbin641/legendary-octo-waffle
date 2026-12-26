@@ -1,0 +1,6 @@
+{"note": "4-3: 응애's saucer and its stars", "stage": 15, "seed": 0, "from": 10, "who": "man",
+ "shots": [
+  {"kind": "still", "secs": 3, "on": "mite", "dist": 12, "up": -1, "fov": 55},
+  {"kind": "orbit", "secs": 3.5, "on": "mite", "turn": 50, "dist": 12, "fov": 55}
+ ],
+ "do": [[0, "mite p2"], [11, "mite stars"]]}

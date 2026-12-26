@@ -217,6 +217,7 @@
     - 웹 페이지: `node godot/tests/web_sound.js`.
     - 모델과 구운 빛의 파일, 내보내기에서 빼는 것(1.102.0; `tools/pack_res.sh`, `export_presets.cfg`의 `exclude_filter`): `run.tscn -- --only=packs`(몇 초). 모델을 새로 만들거나 빛을 다시 굽거나 그런 브랜치를 합치면 `./tools/pack_res.sh`를 돌리고 커밋합니다. 웹판과 앱에는 가벼운 그림만 담고 낮음도 그것을 씁니다(1.107.0): 로봇·드론 A·광선검 조직원·코뿔소의 큰 그림을 새로 만들면 `tools/half_pictures.py`로 절반 크기의 짝(`*_s.webp`)도 다시 만듭니다. 웹판의 데이터(`godot-web/index.pck`)는 100 MiB(104,857,600바이트)를 넘으면 GitHub이 받지 않습니다. 최종장의 모델·그림·소리·음악은 "Web" 설정에서만 빼고(`FinalPack.OWN`과 같은 줄) 웹판이 최종장을 처음 시작할 때 `final.pck`로 따로 받습니다(1.110.0, `godot/README.md`의 "묶음의 크기").
     - 설치 파일을 받는 주소(메뉴의 링크, 옛 주소의 쪽)와, 마이작 묶음을 더 만들지 않고 지운 것(마이작, 1.81.0의 앱)이 되살아나지 않았는지: `run.tscn -- --only=release`(1.100.1, 1.105.0, 1.109.0 뒤). 만드는 스크립트를 바꾸면 새 폴더에서도 같은 파일이 나오는지 봅니다(`godot/README.md`의 "릴리스").
+    - 촬영소((다음 버전); 트레일러를 찍는 도구, `godot/tests/studio/`): `godot --headless --fixed-fps 60 --path godot res://tests/studio/studio.tscn -- --shot=s2_horde --level=low --trace --check`를 두 번 돌려 `CHECK … ok`이고 `TRACE`가 같은지, 촬영 모드를 바꾸면 `res://tests/studio/livetest.tscn`(윈도우에서는 `studio.sh check`와 `studio.sh live`). 게임만 바꿀 때는 돌리지 않아도 됩니다: 싸움이 달라지면 다시 찍기 전에 봅니다.
     - 관련된 묶음에 선택지가 없으면 그 시험을 통째로 돌리거나 선택지를 더합니다.
   - 돌린 시험과 건너뛴 시험, 그리고 그렇게 고른 까닭(중간 숫자, 바로 전 버전이 대규모 시험을 돌렸는지)을 보고서의 "확인한 것"에 적습니다.
 - 주요 명령(자세한 목록은 `godot/README.md`의 "만들기와 시험"):

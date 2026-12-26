@@ -1,0 +1,7 @@
+{"note": "3-1: the great migration", "stage": 7, "seed": 0, "from": 12, "who": "man",
+ "shots": [
+  {"kind": "still", "secs": 3.5, "on": "new", "dist": 11, "up": 2.5, "fov": 55},
+  {"kind": "follow", "secs": 2.5, "back": 4.5, "up": 2.6},
+  {"kind": "orbit", "secs": 2, "on": "new", "turn": 40, "slow": 0.4, "dof": true}
+ ],
+ "do": [[0, "stampede"]]}
