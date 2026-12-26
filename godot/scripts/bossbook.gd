@@ -69,10 +69,11 @@ static func _colossus() -> Dictionary:
 			["울부짖기", "", "%s m까지" % Codex.num(C.ROAR_R), "", "1초에 최대 " + n.call(C.ROAR_DPS), "걸음이 %s로 느려짐" % pct(C.ROAR_SLOW), "벽이나 차 바로 뒤에 숨기"]],
 		"notes": [
 			["단계가 바뀔 때", "체력이 %s와 %s가 되는 순간 곧바로 울부짖습니다. 그때 모든 총의 예비탄이 %d분의 1 찹니다." % [pct(C.LINES[1]), pct(C.LINES[2]), roundi(1.0 / C.SUPPLY)]],
-			["울부짖은 뒤", "%s에 있고 길이 트여 있으면 언제나 돌진합니다." % metres(C.RUSH_FROM)],
+			["울부짖은 뒤", "내가 %s에 있고 길이 트여 있으면 언제나 돌진합니다." % metres(C.RUSH_FROM)],
 			["먹을 때", "한 번에 %d마리까지 먹습니다. 산 좀비 하나에 체력 %s(죽은 좀비는 %s)과 잃은 머리 %d개를 되찾습니다. 먹는 동안 손이나 입에 %s을 맞히면 떨어뜨립니다." % [C.HANDFUL, n.call(C.SWALLOW[0] * C.HP), n.call(C.SWALLOW[1] * C.HP), C.REGROW, n.call(C.CHOKE)]],
 			["몸의 머리 %d개" % ColossusArt.HEADS, "터뜨릴수록 울부짖기가 약해집니다. 다 터뜨리면 피해가 %s로 줄어듭니다." % pct(C.ROAR_LEAST)],
 			["붉은 상처와 입", "피해 %s을 모으면 %d초쯤 무릎을 꿇습니다. 모은 피해는 1초에 %s씩 줄어들고, 꿇을 때마다 필요한 피해가 %s씩 늘어납니다." % [n.call(C.POISE), roundi(ColossusRig.LONG.stagger), n.call(C.POISE_OFF), pct(C.POISE_UP)]],
+			["건물 안에 숨을 때", "거인은 들어오지 못하지만, 밖에서 주먹으로 천장을 뚫고 내리칩니다. 오래 숨어 있을 수는 없습니다."],
 			["자고 있을 때", "%s m 안으로 다가가거나, 쏘거나, %s초가 지나면 일어납니다. 일어나는 동안에는 피해를 %s만 받습니다." % [Codex.num(C.WAKE[0]), Codex.num(C.WAKE[1]), pct(C.RISING)]]]}
 
 # ---------------- the way in and out ----------------

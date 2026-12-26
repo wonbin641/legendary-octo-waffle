@@ -872,7 +872,8 @@ func _posts_check() -> void:
 ## by a finger: the book dragged down to 자세히 보기 at the foot of the giant's card, the button tapped, his page dragged through to its
 ## end, 돌아가기 tapped, and the phone's own back. Alone: -- --only=boss
 func _boss_check() -> void:
-	var ui = main.ui; main.to_menu(); await _frames(2); ui.cx_tab = "enemy"; ui.cx_st = "2-2"; ui.open_sub("codex"); await get_tree().create_timer(0.5).timeout
+	var ui = main.ui; var keyed: bool = ui.key_mode; ui.key_mode = false   # (a phone no key has been pressed on: in a whole run the checks before this have, and the focus is shown from then on)
+	main.to_menu(); await _frames(2); ui.cx_tab = "enemy"; ui.cx_st = "2-2"; ui.open_sub("codex"); await get_tree().create_timer(0.5).timeout
 	var book := _list(); var more: Button = ui.cx_list.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return str(b.get_meta("cx", "")).begins_with("more"))[0]
 	var mid := book.get_global_rect().get_center(); var drags := 0
 	while drags < 14 and not book.get_global_rect().encloses(more.get_global_rect()): await _drag(mid, Vector2(0, -70)); await get_tree().create_timer(0.35).timeout; drags += 1
@@ -891,4 +892,4 @@ func _boss_check() -> void:
 	check("a boss's page on the phone (다음 버전, the owner's: \"… 밑에 자세히 보기를 누르면 …\"): a finger drags the enemy book down to 자세히 보기 at the foot of the giant's card, and a drag begun on it only drags; a tap opens his page at its top, nothing off it, squeezed, small or on another, no ring round anything; dragged through to its last row; 돌아가기 tapped is back in the book where it was, and so is the phone's own back, and once more the 메인메뉴",
 		there == [true, true, true] and dragged == ["codex", true] and up == ["boss", 0, true] and issues.is_empty() and moved[0] > 40 and foot == [true, true] and back == ["codex", true, true] and again == ["boss", 0] and b1 == "codex" and ui.cur == "menu",
 		[there, dragged, up, issues, moved, foot, n, back, again, b1, ui.cur])
-	ui.cx_tab = "gun"; ui.cx_st = "all"
+	ui.cx_tab = "gun"; ui.cx_st = "all"; ui.key_mode = keyed
