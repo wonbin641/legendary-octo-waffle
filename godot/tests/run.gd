@@ -5095,7 +5095,7 @@ func _ready() -> void:
 	var cx_all := Codex.foes(); var cx_by := {}
 	for e in cx_all: cx_by[e.name] = e
 	var cx_fields := cx_all.all(func(e): return e.has("st") and e.has("hp") and e.has("speed") and e.has("arms") and e.has("dmg") and e.has("trait") and e.has("skill"))
-	check("the enemy book: every enemy of the stages, 95 cards (the browser game's eight stages' 35 and 4-2's drone bees since 1.29.0, then stage 5's toys, 6-1's elves, 6-A's and 6-B's demons, the dead of 2-1 and 2-2; 1-2's two light-saber men gone from it, 1-3's boss and 2-N's three come, 1.107.0; the final chapter's eight and five, 1.110.0), each with health, speed, arms, damage, traits and skills", cx_all.size() == 95 and cx_fields, cx_all.size())
+	check("the enemy book: every enemy of the stages, 104 cards (the browser game's eight stages' 35 and 4-2's drone bees since 1.29.0, then stage 5's toys, 6-1's elves, 6-A's and 6-B's demons, the dead of 2-1 and 2-2; 1-2's two light-saber men gone from it, 1-3's boss and 2-N's three come, 1.107.0; the final chapter's eight and five, 1.110.0; stage 8's nine, (다음 버전)), each with health, speed, arms, damage, traits and skills", cx_all.size() == 104 and cx_fields, cx_all.size())
 	var cx_of := func(tag: String) -> Array: return cx_all.filter(func(e): return (e.st as Array).has(tag))
 	var cx_one6 := func(tag: String, nm: String) -> Dictionary:
 		for e in cx_of.call(tag):
@@ -28727,11 +28727,25 @@ func _korea_desk() -> void:
 	check("H clears the picture, the desk and the towns' names gone; again the film's wide frame; again it is all back", names == [true, false, false, true, true] and wide == 2 and D.frame == 0, [names, wide])
 	# ---- the camera by itself: in every way it has, over the ground
 	var low := []; for i in 600: W.step(1.0 / 30.0)
-	for k: String in ["auto", "front", "unit", "plane", "ride", "city", "sea"]:
+	for k: String in ["auto", "map", "front", "unit", "plane", "ride", "city", "sea"]:
 		if k == "ride": W.order_missile(0, Korea.at(125.72, 39.06))
 		D.film(k); if D.wc.mode != k: low.push_back([k, D.wc.mode])
 		for i in 240: D.step(1.0 / 30.0); var P := D.wc.p; if not P.is_finite() or P.y < W.ground(P.x, P.z) + 0.05: low.push_back([k, P])
 	check("the camera finds its own pictures: the front, a unit, an aeroplane, a missile, a town and all in turn, never under the ground", low.is_empty(), low.slice(0, 6))
+	# ---- all of the peninsula in one picture
+	var out := []; var hazy := 0.0; var tops := []; var rims := {"제주": [126.27, 33.12], "온성": [129.9, 42.95], "신의주": [124.3, 40.0], "백령도": [124.6, 37.95], "독도": [131.87, 37.24]}
+	for z: Array in [[Vector2(1280, 720), 0], [Vector2(1280, 720), 1], [Vector2(1280, 720), 2], [Vector2(1920, 1080), 0], [Vector2(915, 412), 0]]:
+		box.size = z[0]; D.size = z[0]; D.film("auto"); while D.frame != z[1]: D.framed()
+		for i in 3: await get_tree().process_frame
+		D.step(0.1); D.film("map"); for i in 150: D.step(1.0 / 30.0)
+		var hs: Vector2 = D._pic.size; var tn := tan(deg_to_rad(D.wc.fov) * 0.5); var X := D.wc.xform().affine_inverse(); tops.push_back(roundi(D.wc.p.y))
+		var y1 := D._bar.position.y if z[1] == 0 else (hs.y if z[1] == 1 else (hs.y + hs.x / WarUi.WIDE) * 0.5); var y0 := (hs.y - hs.x / WarUi.WIDE) * 0.5 if z[1] == 2 else 0.0
+		for q: String in rims: var g := Korea.at(rims[q][0], rims[q][1]); var v := X * Vector3(g.x, 0.0, g.y); var c := Vector2(hs.x * 0.5 + v.x / -v.z / tn * hs.y * 0.5, hs.y * 0.5 - v.y / -v.z / tn * hs.y * 0.5); if v.z >= 0.0 or c.x < 0.0 or c.x > hs.x or c.y < y0 or c.y > y1: out.push_back([z, q, c.round(), y0, y1])
+		var kd: float = float(S.w.style.density) * float(S.w._thin) * D.wc.p.y; hazy = maxf(hazy, 1.0 - exp(-kd * kd))
+	check("\"전도\": Jeju, Onseong, Sinuiju, Baengnyeongdo and Dokdo all in the one picture, over the desk, in the film's frame and on a phone, from as high as that takes, and no more than a quarter of the land gone in the haze", out.is_empty() and tops.min() > 340 and tops.max() <= int(WarCam.HIGH) and hazy < 0.27, [out, tops, hazy])
+	var few: int = S.w.korea.name_tags.filter(func(l: Label3D) -> bool: return l.visible).size(); D.film("free"); D.wc.p = Vector3(0, 2000, 0); D.step(0.03); var cap := D.wc.p.y; D.wc.p = Vector3(0, 40, 40); D.step(0.03); var all: int = S.w.korea.name_tags.filter(func(l: Label3D) -> bool: return l.visible).size()
+	check("the camera of one's own flies to 420 m and over; from up there only the great towns are named, larger, and back near the ground every name and the stage's own haze are there again", cap >= 420.0 and few >= 6 and few < 16 and all == S.w.korea.name_tags.size() and S.w._thin == 1.0, [cap, few, all, S.w._thin])
+	box.size = Vector2(1280, 720); D.size = box.size; await get_tree().process_frame; D.step(0.0)
 	# ---- pressed on the map
 	D.film("free"); D.wc.p = Vector3(0, 40, 40); D.wc.yaw = 0.0; D.wc.pitch = -0.9; D.pick("shell"); var n0 := W.orders.size(); var mid0 := D._pic.size * 0.5
 	for down in [true, false]: var e := InputEventScreenTouch.new(); e.index = 0; e.position = mid0; e.pressed = down; D.input(e)

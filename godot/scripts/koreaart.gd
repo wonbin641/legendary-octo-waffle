@@ -113,7 +113,7 @@ varying vec3 wp;
 %s
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
-	if (length(VERTEX) > 600.0) discard;   // (short of the farthest the camera sees and of the sheet's own edge: either was a line along the horizon)
+	if (length(VERTEX) > 2200.0) discard;   // (short of the farthest the camera sees and of the sheet's own edge: either was a line along the horizon)
 	vec2 uv = (wp.xz - vec2(-160.0, -336.0)) / vec2(320.0, 480.0); vec4 s = texture(shore, uv);
 	if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) s = vec4(1.0, 0.0, 0.0, 1.0);
 	float d = s.r * 16.0; float far = length(VERTEX);
@@ -126,7 +126,7 @@ void fragment() {
 	float grey = max(snow, wet); col = mix(col, vec3(dot(col, vec3(0.3, 0.55, 0.15))) * vec3(0.92, 1.0, 1.08), grey * 0.55); float ice = smoothstep(0.35, 0.75, s.g) * smoothstep(0.25, 0.8, snow + (b.b - 0.5) * 0.4);
 	col = mix(col, vec3(0.50, 0.58, 0.64) * (0.8 + 0.4 * a.b) * (0.75 + 0.35 * smoothstep(0.03, 0.10, abs(c.r - 0.5))), ice); g *= (1.0 - ice) * (1.0 + 0.5 * wet);   // (the rivers freeze, cracked here and there)
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(vec3(g.x * k, 1.0, g.y * k)), 0.0)).xyz);
-	ALBEDO = albedo_of(col); ROUGHNESS = mix(mix(0.16, 0.85, foam), 0.35, ice); SPECULAR = 0.5; METALLIC = 0.0;
+	ALBEDO = albedo_of(col); ROUGHNESS = mix(mix(0.16, 0.85, foam), 0.35, ice); SPECULAR = 0.5 * (1.0 - 0.94 * smoothstep(90.0, 330.0, CAMERA_POSITION_WORLD.y)); METALLIC = 0.0;   // (from high above, the sun in the sea was a white patch as large as a province)
 }
 """
 const WATER_Y := 0.1
@@ -249,7 +249,7 @@ static func sea(G: Node3D) -> void:
 		for c in n: by[c * 2] = clampi(int(d[c] / 16.0 * 255.0), 0, 255); by[c * 2 + 1] = 255 if Korea.RIVER[c] != 0 else 0
 		var sh := Shader.new(); sh.code = SEA % Gfx.ALBEDO_GLSL
 		_sea = ShaderMaterial.new(); _sea.shader = sh; _sea.set_shader_parameter("noise_tex", RaceArt.noise_tex()); _sea.set_shader_parameter("shore", ImageTexture.create_from_image(Image.create_from_data(Korea.NX, Korea.NZ, false, Image.FORMAT_RG8, by)))
-	var pm := PlaneMesh.new(); pm.size = Vector2(1500, 1500); pm.subdivide_width = 7; pm.subdivide_depth = 7
+	var pm := PlaneMesh.new(); pm.size = Vector2(5600, 5600); pm.subdivide_width = 7; pm.subdivide_depth = 7
 	var mi := MeshInstance3D.new(); mi.mesh = pm; mi.material_override = _sea; mi.position = Vector3(0, WATER_Y, -96); mi.name = "Sea"; G.add_child(mi)
 
 # ---------------- what stands on it ----------------
@@ -452,7 +452,7 @@ static func names(K: Korea) -> void:
 		var c := Korea.at(q[1], q[2]); _name(K, f, q[0], Vector3(c.x, Korea.top(c.x, c.y) + maxf(3.4, float(q[4]) + 1.6), c.y), 1.5 if int(q[3]) > 4 else 1.05, Color("ffffff"))
 	for q: Array in Korea.PEAKS: var c := Korea.at(q[1], q[2]); _name(K, f, q[0], Vector3(c.x, Korea.top(c.x, c.y) + (5.2 if q[0].begins_with("한라") else 3.0), c.y), 0.9, Color("ffe2a0"))
 static func _name(K: Korea, f: Font, text: String, at: Vector3, tall: float, col: Color) -> void:
-	var l := Label3D.new(); l.font = f; l.text = text; l.font_size = 72; l.pixel_size = tall / 72.0; l.outline_size = 18; l.modulate = col; l.outline_modulate = Color("0d1c2c"); l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.position = at; l.name = "Name"; K.G.add_child(l); K.name_tags.push_back(l)
+	var l := Label3D.new(); l.font = f; l.text = text; l.font_size = 72; l.pixel_size = tall / 72.0; l.outline_size = 18; l.modulate = col; l.outline_modulate = Color("0d1c2c"); l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.position = at; l.name = "Name"; l.set_meta("tall", tall); l.set_meta("great", tall >= 1.5); K.G.add_child(l); K.name_tags.push_back(l)
 
 # ---------------- the map's picture ----------------
 ## the land from above, a dot a cell, lit from the north-west: under the tactical map

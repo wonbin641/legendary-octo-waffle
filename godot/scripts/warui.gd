@@ -9,7 +9,7 @@ extends Control
 ##   the frame   H: the desk away, H again: and the film's wide picture with it, H again: back
 ## The keys are in KEYS, said in the briefing and the pause.
 
-const KEYS := "1~7 공격 고르기 · Tab 편 바꾸기 · V 자동 연출 · F 자유 시점 · N 다음 장면 · K 경로에 점 찍기 · L 경로 재생 · Space 멈춤 · [ ] 빠르기 · H 화면 정리 · T 지휘관 · M 지도"
+const KEYS := "1~7 공격 고르기 · Tab 편 바꾸기 · V 자동 연출 · C 전도 · F 자유 시점 · N 다음 장면 · K 경로에 점 찍기 · L 경로 재생 · Space 멈춤 · [ ] 빠르기 · H 화면 정리 · T 지휘관 · M 지도"
 const TOOLS := [["shell", "포격"], ["raid", "공습"], ["missile", "미사일"], ["nuke", "핵폭탄"], ["go", "진격"], ["raze", "붕괴"], ["land", "상륙"]]
 const SAY := {"shell": "포탄이 떨어질 곳을 누르세요", "raid": "폭격기가 칠 곳을 누르세요", "missile": "미사일이 떨어질 곳을 누르세요", "nuke": "핵폭탄이 터질 곳을 누르세요", "go": "가까운 부대 12개를 보낼 곳을 누르세요", "raze": "무너뜨릴 도시나 명소를 누르세요", "land": "상륙할 바닷가나 항구 도시를 누르세요"}
 const SPEEDS := [0.1, 0.25, 0.5, 1.0, 2.0, 4.0]
@@ -19,6 +19,7 @@ const LIGHT := {"noon": {},
 	"night": {"day": false, "fog": [0.030, 0.042, 0.075], "density": 0.0036, "zenith": [0.004, 0.007, 0.02], "glow": [0.0, 0.0, 0.0], "hemi": ["6d84b6", "1f2128", 0.55], "moon": ["b4c8ff", 0.5], "sunOff": [34, 52, 30], "exposure": 1.15}}
 const TUNES := [["auto", "음악 자동"], ["open", "음악 개전"], ["turn", "음악 총반격"], ["win", "음악 점령"], ["off", "음악 끔"]]
 const BLUE := Color("6fa8ff"); const RED := Color("ff7466")
+const AIR := 0.54                   # the haze straight down at most: a quarter of what is there gone into it (from 150 m up on a clear day)
 const WIDE := 2.39                  # the film's picture, its width to its height
 
 var ui: Ui; var m: Node             # (Main)
@@ -154,7 +155,9 @@ func step(dt: float) -> void:
 	war.win.beat = Music.war.at if speed == 3 and not held and slow == 1.0 and Music.war.on and Music.war.cue == "win" else -1.0   # (the parade's step on the music's beat)
 	while left > 0.0001: var q := minf(left, 0.05); war.step(q); left -= q
 	sky.step(dt, wdt, wc.steady); subs.step(dt, wc)
+	var hs := maxf(_pic.size.y, 1.0); var crop := maxf(0.0, (1.0 - _pic.size.x / WIDE / hs) * 0.5) if frame == 2 else 0.0; wc.aspect = _pic.size.x / hs; wc.room = Vector2(76.0 * big / hs, _bar.position.y / hs - 0.01) if frame == 0 else Vector2(crop, 1.0 - crop)
 	var was: String = wc.mode; wc.step(dt, wdt); if wc.mode != was: _lit()
+	war.world.thin_air(minf(1.0, AIR / (float(war.world.style.density) * maxf(wc.p.y, 1.0))), wc.p.y); war.K.tags_from(wc.p.y)   # (from high up the air is thinner and the names are larger: the land shows through)
 	for s: Array in says: s[2] -= dt
 	says = says.filter(func(s: Array) -> bool: return s[2] > 0.0)
 	if tool != "" and not ui.is_touch: _spot = _under(get_local_mouse_position())
@@ -231,6 +234,7 @@ func press(k: int) -> bool:
 		KEY_TAB: side = 1 - side; _lit()
 		KEY_V: film("auto")
 		KEY_F: film("free")
+		KEY_C: film("map")
 		KEY_N:
 			if wc.mode in ["free", "track"]: film("auto")
 			else: wc.next()

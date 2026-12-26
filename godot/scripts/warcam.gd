@@ -6,15 +6,18 @@ extends RefCounted
 ##   plane, ride, front, city, unit   the same, but only shots of that kind
 ##   win      the flags over the towns taken, and once it is over the parade, those who look on, those who gave up (WarWin); auto too, then
 ##   sea      the ships, the boats that run in to land, the shore they come to (WarSea)
+##   map      all of the peninsula at once from straight above, north at the top, Jeju to the Tumen in whatever part of the screen the
+##            desk and the film's frame leave free (room)
 ##   free     your own: held keys and a turned mouse, two fingers, a pad's sticks
 ##   track    along the points set down (add_key), smoothly, from one to the next in its own time; kept in user://war_track.json,
 ##            for the film scene (tests/war_film.tscn) too
 ## It goes by real time, not the war's: slow motion slows the war and what is followed, not the hand that holds the camera.
 
 const FILE := "user://war_track.json"
-const MODES := ["auto", "free", "front", "unit", "plane", "ride", "city", "sea", "win", "track"]
-const NAME := {"auto": "자동 연출", "free": "자유 시점", "front": "전선", "unit": "부대", "plane": "비행기", "ride": "미사일", "city": "도시", "sea": "바다", "win": "점령", "track": "경로 재생"}
+const MODES := ["auto", "free", "map", "front", "unit", "plane", "ride", "city", "sea", "win", "track"]
+const NAME := {"auto": "자동 연출", "free": "자유 시점", "map": "전도", "front": "전선", "unit": "부대", "plane": "비행기", "ride": "미사일", "city": "도시", "sea": "바다", "win": "점령", "track": "경로 재생"}
 const LENS := [[62.0, "넓게"], [44.0, "보통"], [24.0, "망원"]]
+const HIGH := 740.0                 # as high as it goes: all of the land in one picture, with a phone's desk over the bottom of it (260 at first, where it was cut off)
 const GREAT := 20.0                 # an event this weighty cuts in
 
 var war: War
@@ -24,7 +27,9 @@ var cuts := 0; var _turn_ := 0       # (_turn_: which of the end's scenes is nex
 var at := 0.0                       # the war's time as the first point was set down (the film starts there: tests/war_film.gd)
 var keys: Array = []; var tk := 0.0; var playing := false; var loop := false
 var held := Vector3.ZERO; var fast := false; var turn := Vector2.ZERO   # what is held: x right, y up, z ahead; a stick's turn
+var room := Vector2(0.0, 1.0)       # the part of the picture's height nothing lies over, from its top (WarUi)
 var steady := false                 # 움직임 줄이기: no shaking
+var aspect := 16.0 / 9.0            # (the picture's width to its height)
 var focus := Vector3.ZERO           # what is looked at, for the shadow picture and the sharp distance
 var _look := Vector3.ZERO; var _fresh := true; var _v := Vector3.ZERO; var _seen := 0.0; var _shake := 0.0; var _t := 0.0; var R := RandomNumberGenerator.new()
 
@@ -32,6 +37,7 @@ func setup(w: War) -> void: war = w; S = {}; _turn_ = 0; _fresh = true; _seen = 
 func dir() -> Vector3: return Basis.from_euler(Vector3(pitch, yaw, 0), EULER_ORDER_YXZ) * Vector3.FORWARD
 func set_mode(m: String) -> void:
 	if m == "track" and keys.size() < 2: return
+	if m == "map": lens = 0   # (the wide lens: all of it fits)
 	mode = m; S = {}; _v = Vector3.ZERO; playing = m == "track"; if playing: tk = 0.0
 func zoom(i: int) -> void: lens = posmod(i, LENS.size())
 ## the shot let go, another taken
@@ -43,10 +49,11 @@ func step(dt: float, wdt: float) -> void:
 	match mode:
 		"free": _free(dt)
 		"track": _track(dt)
+		"map": _map(dt)
 		_: _film(dt, wdt)
 	if mode != "track": p.y = maxf(p.y, floor_at(p) + 0.45)
-	p.x = clampf(p.x, -330.0, 330.0); p.z = clampf(p.z, -520.0, 330.0); p.y = minf(p.y, 260.0)
-	var o := _hit(p, dir(), 420.0); focus = o if o.is_finite() else p + dir() * 60.0
+	p.x = clampf(p.x, -330.0, 330.0); p.z = clampf(p.z, -520.0, 330.0); p.y = minf(p.y, HIGH)
+	var o := _hit(p, dir(), HIGH * 1.7); focus = o if o.is_finite() else p + dir() * 60.0
 ## the camera as it stands, shaken
 func xform() -> Transform3D:
 	var k := 0.0 if steady else _shake * _shake * 0.035
@@ -65,7 +72,7 @@ func _hit(o: Vector3, d: Vector3, far: float) -> Vector3:
 		if d.y >= 0.0 and q.y > 12.0: break
 		s = clampf((q.y - y) * 0.35, 0.25, 6.0); t += s
 	return Vector3.INF
-func hit(o: Vector3, d: Vector3) -> Vector3: return _hit(o, d, 700.0)
+func hit(o: Vector3, d: Vector3) -> Vector3: return _hit(o, d, HIGH * 1.7)
 
 # ---------------- by hand ----------------
 func _free(dt: float) -> void:
@@ -82,6 +89,15 @@ func pan(d: Vector2, h: float) -> void:
 ## a hand on it: from whatever it was filming, free from there
 func _take() -> void:
 	if mode != "free": set_mode("free")
+
+# ---------------- all of it ----------------
+const MAP_N := -326.0; const MAP_S := 132.0; const MAP_W := 300.0   # (from beyond the Tumen's bend to south of Jeju; from the Yalu's mouth to Dokdo)
+## from straight above, as high as shows it all: slowly up to it from where the camera was
+func _map(dt: float) -> void:
+	var t := tan(deg_to_rad(float(LENS[lens][0])) * 0.5); var free := clampf(room.y - room.x, 0.3, 1.0)
+	var h := minf(maxf((MAP_S - MAP_N) / free, MAP_W / maxf(aspect, 0.4)) / (2.0 * t), HIGH); var a := 2.0 * t * h
+	var to := Vector3(-12.0, h, (MAP_N + MAP_S) * 0.5 + (0.5 - (room.x + room.y) * 0.5) * a)
+	var k := 1.0 - exp(-dt * 2.2); p = to if _fresh else p.lerp(to, k); yaw = 0.0 if _fresh else lerp_angle(yaw, 0.0, k); pitch = -PI * 0.5 + 0.0005 if _fresh else lerpf(pitch, -PI * 0.5 + 0.0005, k); _fresh = false
 
 # ---------------- filming ----------------
 func _aim(to: Vector3, look_at_: Vector3, dt: float, k := 3.0, kl := 5.0) -> void:

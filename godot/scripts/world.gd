@@ -325,10 +325,10 @@ const SKY_K := 1.18   # the sky dome's size, of the browser game's 380 m
 ## how far the camera sees: the browser game's 460 m until 1.99.1, when 3-1's hills (their tops 366 m from its middle at most,
 ## and one can stand 250 m out the other way) were cut off by it, or hidden by the sky, from the far side of the savanna
 const FAR := 640.0
-static var far_now := FAR   # ...and on the stage that is built (the palace is 700 m high: further, (다음 버전))
+static var far_now := FAR   # ...and on the stage that is built (the palace is 700 m high, and all of Korea is seen from 500 m up: further, (다음 버전))
 func _process(_dt: float) -> void:
 	var eye := get_viewport().get_camera_3d()
-	if eye: dome.position = Vector3(eye.global_position.x, clampf(eye.global_position.y - 60.0, 0.0, 2000.0) if palace != null else 0.0, eye.global_position.z)
+	if eye: dome.position = Vector3(eye.global_position.x, clampf(eye.global_position.y - 60.0, 0.0, 2000.0) if palace != null or korea != null else 0.0, eye.global_position.z)
 	if sun_spr.visible:
 		var sc := get_viewport().get_camera_3d(); var so: Array = style.get("sunOff", [-30, 50, -20])
 		if sc: sun_spr.global_position = sc.global_position + Vector3(so[0], so[1], so[2]).normalized() * 330.0
@@ -735,6 +735,7 @@ func thin_air(k: float, far := 0.0) -> void:
 
 ## the stage's light and air (a stage built, or lit again: relight)
 func _light(S: Dictionary, U: bool) -> void:
+	_thin = 1.0
 	# light and air, as the browser game sets them for the stage
 	var e: float = S.get("exposure", 1.15); var fogc := Vector3(S.fog[0], S.fog[1], S.fog[2])
 	env.tonemap_exposure = Gfx.exposure(e); env.tonemap_white = Gfx.TONE_WHITE; Fx.exposure = e
@@ -776,7 +777,7 @@ func _build_stage(stage: int) -> void:
 	dispose(); built = stage; hooks.clear()
 	var key := Store.map_of(stage)
 	var S: Dictionary = BROWSER_DOCKS[key] if browser_docks and BROWSER_DOCKS.has(key) else STAGE_STYLE[key]; style = S   # (4-2 and 4-3: 4-1's ship)
-	forget_textures(stage_kind(stage)); far_now = 1700.0 if S.get("palace", false) else FAR
+	forget_textures(stage_kind(stage)); far_now = 1700.0 if S.get("palace", false) else (2300.0 if S.get("korea", false) else FAR)
 	var U: bool = S.get("ultra", false); _ultra_on = U   # (1.82.0: stage 1 as the owner's file draws it, YardUltra; 1-1 and 1-2 too since 1.83.0)
 	var snow := YardUltra.snowy(S)   # (its mood: stage 1's snowy night, or 1-1's and 1-2's plain night, 1.85.0)
 	if snow and U and prints == null: prints = BootPrints.new(); add_child(prints)

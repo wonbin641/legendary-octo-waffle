@@ -93,6 +93,7 @@ var marks: Array = []               # the landmarks: {name, node, at, r, h, topp
 var flags: Array = []               # {node, at, w (how wide), was, north (whose it was and is)} (KoreaArt.hoist)
 var fence: MultiMeshInstance3D = null; var fence_at := PackedVector2Array()   # the line's fence, a piece at a time (what drives through takes it down)
 var war: War = null                # the war on it (muster)
+var tags_on := true; var _tag_k := 1.0
 var name_tags: Array = []           # the towns' and the peaks' names
 
 static func px(lon: float) -> float: return (lon - LON0) * KX
@@ -370,6 +371,14 @@ func build(w: World, group: Node3D, S: Dictionary) -> void:
 	for i in range(0, parade().size(), 12): var p := parade()[i]; props.push_back([p.x, p.y, 1.9 if p.x > -92.5 else (0.55 if p.y > -149.0 else 1.2)])   # (no house and no tree on the parade's way)
 	KoreaArt.avenue(self); _towns(); KoreaArt.fence(self); KoreaArt.names(self); KoreaArt.woods(self)
 	Phys.index_colliders(); Phys.build_nav()
+
+## the names, as seen from y metres up: larger the higher, and from very high the great towns' alone
+func tags_from(y: float) -> void:
+	var k := clampf(y / 60.0, 1.0, 7.0); if absf(k - _tag_k) < 0.03 * _tag_k and (k > 1.0 or _tag_k == 1.0): return
+	_tag_k = k
+	for l: Label3D in name_tags: l.pixel_size = float(l.get_meta("tall")) / 72.0 * k; l.visible = _tag_seen(l)
+func _tag_seen(l: Label3D) -> bool: return tags_on and (_tag_k < 3.0 or bool(l.get_meta("great")))
+func show_tags(on: bool) -> void: tags_on = on; for l: Label3D in name_tags: l.visible = _tag_seen(l)
 
 ## the two armies stood on it, ready (Game, as the stage is set up)
 func muster(plan := "all", s := 1) -> War:

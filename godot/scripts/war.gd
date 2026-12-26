@@ -145,7 +145,7 @@ func _marks_up() -> void:
 		for i in K.fence_at.size(): if K.has_meta("f%d" % i): K.fence.multimesh.set_instance_transform(i, K.get_meta("f%d" % i)); K.remove_meta("f%d" % i)
 	_ground_set("glows", [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO])
 func _ground_set(k: String, v) -> void: KoreaArt.ground().set_shader_parameter(k, v)
-func hold_shown(on: bool) -> void: show_hold = on; _ground_set("hold", 1.0 if on else 0.0); for l in K.name_tags: (l as Node3D).visible = on
+func hold_shown(on: bool) -> void: show_hold = on; _ground_set("hold", 1.0 if on else 0.0); K.show_tags(on)
 
 ## the hundred of each side: half of them along the line, the rest about their leaders' home towns
 func _muster() -> void:
