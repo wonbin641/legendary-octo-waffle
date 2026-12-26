@@ -52,7 +52,7 @@ class Town:
 	var i: int; var name: String; var p: Vector2; var side: int; var was: int; var hold := 1.0; var r := 6.0; var main := true; var n := 0
 
 ## who holds what, and the burnt ground: two small pictures over the whole map (KoreaArt.ground)
-class Field:
+class Relief:
 	const W := 80; const H := 120
 	var hold := PackedFloat32Array(); var _hold_b := PackedByteArray()   # (whose, and whether it is anybody's here at all)
 	var burn := PackedByteArray(); var _ht: ImageTexture; var _bt: ImageTexture; var _burnt := true; var _t := 0.0
@@ -88,7 +88,7 @@ class Field:
 		if _burnt: _burnt = false; _bt.update(Image.create_from_data(Korea.NX, Korea.NZ, false, Image.FORMAT_RG8, burn))
 
 var K: Korea; var world: World
-var fx: WarFx; var town: WarTown; var air: WarAir; var field: Field; var win: WarWin; var sea: WarSea
+var fx: WarFx; var town: WarTown; var air: WarAir; var field: Relief; var win: WarWin; var sea: WarSea
 var units: Array[Unit] = []; var towns: Array[Town] = []; var shots: Array[Shot] = []; var nukes: Array[WarNuke] = []; var fires: Array = []; var craters: Array = []
 var events: Array = []               # [{at, w, t, kind, ref}] the latest last
 var plan := "all"; var seed_ := 1; var R := RandomNumberGenerator.new()
@@ -112,7 +112,7 @@ func start(plan_: String, s: int) -> void:
 	for c in get_children(): remove_child(c); c.free()
 	plan = plan_; seed_ = s; R.seed = s * 7919 + 17; time = 0.0; over = -1; turned = -1.0; lost = [0, 0]; razed = 0; bombs = 0; jolt = 0.0; fighting = 0.0; orders = []; _doom = 0.0; _heard = {}; _late = []; _net_t = 0.0; _town_t = 0.0; _burn_t = 0.0; _far = 0.0; _mm = {}; _shot_mm = {}; _net = {}
 	units.clear(); towns.clear(); shots.clear(); nukes.clear(); fires.clear(); craters.clear(); events.clear(); tale.clear()
-	fx = WarFx.new(); add_child(fx); fx.rng.seed = s; field = Field.new(); _marks_up()
+	fx = WarFx.new(); add_child(fx); fx.rng.seed = s; field = Relief.new(); _marks_up()
 	town = WarTown.new(); add_child(town); town.war = self; town.setup(K, fx); air = WarAir.new(); add_child(air); air.setup(self); win = WarWin.new(); add_child(win); sea = WarSea.new(); add_child(sea)
 	var all := Korea.towns()
 	for i in all.size():

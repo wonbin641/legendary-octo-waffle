@@ -744,7 +744,7 @@ static func _sleep(t: ToyFoes, e: Enemies.Foe) -> void:
 	var p := t.player; var why := ""
 	if LivingFoes.kills >= int(WAKE.kills): why = "kills"
 	elif int(k.hits) >= int(WAKE.hits): why = "hits"
-	elif p != null and _flat(p.pos, e.pos) < float(WAKE.near) and absf(p.pos.y - e.pos.y) < 8.0: why = "near"
+	elif p != null and not t.en.unseen() and _flat(p.pos, e.pos) < float(WAKE.near) and absf(p.pos.y - e.pos.y) < 8.0: why = "near"
 	elif t.world != null and t.world.toy is ToyLiving and float(t.world.toy.play_t) >= ToyLiving.SEVEN_AT: why = "seven"
 	if why != "": wake_up(e, why)
 
@@ -929,15 +929,15 @@ static func _roll(t: ToyFoes, e: Enemies.Foe, dt: float) -> void:
 	var k := e.k; var sp := float(ROLL.speed); var r := 0.42 * e.H
 	var dir := Vector3(sin(e.yaw), 0.0, cos(e.yaw)); var p0 := e.pos
 	var res: Array = Phys.move_xz(e.pos, dir.x * sp * dt, dir.z * sp * dt, r, 0.69 * e.H, 0.45)
-	var np: Vector3 = res[0]; var gy := Phys.ground_at(np.x, np.y, np.z, r * 0.5)
+	var np := LivingFoes.held(p0, res[0], dir.x * sp * dt, dir.z * sp * dt, r, 0.69 * e.H); var gy := Phys.ground_at(np.x, np.y, np.z, r * 0.5)
 	np.y = gy if np.y - gy < 0.05 else np.y - minf(np.y - gy, 14.0 * dt)
 	np.x = clampf(np.x, -Phys.HALF + r, Phys.HALF - r); np.z = clampf(np.z, -Phys.HALF + r, Phys.HALF - r)
 	e.pos = np
 	var moved := _flat(p0, np); k.psi = float(k.psi) + moved / (0.345 * e.H)
 	if not bool(k.rhit):   # (rolled over: thrown)
-		var lo := LivingFoes.local_of(e, t.player.pos)
-		if absf(lo.x) <= 0.5 * e.H + Player.R and absf(lo.z) <= 0.345 * e.H + Player.R and t.player.pos.y < e.pos.y + 0.69 * e.H:
-			k.rhit = true; LivingFoes.hit_you(e, float(ROLL.dmg), e.pos - dir, float(ROLL.kb))
+		var me := t.en.body().pos; var lo := LivingFoes.local_of(e, me)
+		if absf(lo.x) <= 0.5 * e.H + Player.R and absf(lo.z) <= 0.345 * e.H + Player.R and me.y < e.pos.y + 0.69 * e.H:
+			k.rhit = true; t.en.here(); LivingFoes.hit_you(e, float(ROLL.dmg), e.pos - dir, float(ROLL.kb))
 	var blocked := bool(res[1]) or moved < sp * dt * 0.25
 	if blocked:
 		LivingFx.sfx("toy_lv_hit_lacquer", 1.0, e.pos + Vector3(0.0, 1.5, 0.0), 0.7); LivingFoes.thud(e.pos, 0.4, 24.0)
@@ -1107,16 +1107,8 @@ static func _game_again(e: Enemies.Foe) -> void:
 ## three plain dolls out of nowhere: a puff, and the four go out to the corners of a square 5.5 m round its middle (as near
 ## her as the room has the floor for it)
 static func _game_out(e: Enemies.Foe) -> void:
-	var k := e.k; var r := float(SHELL_GAME.r); var C := e.pos
-	for i in 8:
-		var ok := true
-		for s in 4:
-			if not _clear_at(C + Vector3(cos(float(s) * PI * 0.5), 0.0, sin(float(s) * PI * 0.5)) * r, 1.5, 4.0): ok = false; break
-		if ok: break
-		var d := Vector3(-C.x, 0.0, -C.z)
-		if d.length() < 3.0: break
-		C += d.normalized() * 3.0
-	k.C = C; k.a0 = 0.0
+	var k := e.k
+	k.C = _game_place(e.pos); k.a0 = 0.0
 	_fakes.clear()   # (those cracked before: their meshes went with them)
 	var mine := LivingFoes.rng.randi_range(0, 3); var others: Array = [0, 1, 2, 3]; others.erase(mine)
 	for i in 3:
@@ -1126,6 +1118,38 @@ static func _game_out(e: Enemies.Foe) -> void:
 	k.gs = mine; k.gp0 = e.pos; k.gp1 = _slot_at(k, mine); k.gctrl = (e.pos + _slot_at(k, mine)) * 0.5; k.gmov = true; k.ghit = false
 	k.mv = "out"; k.m0 = WaltzClock.game_t
 	LivingFx.sfx("toy_puff", 0.9, e.pos + Vector3(0.0, 2.0, 0.0)); _dust_ring(e.pos, 1.5, 14, 3.5)
+
+## the square's middle: where she stands, or on toward the room's middle, or (1.110.0) anywhere round her, the nearest first. Till 1.109.1 it was
+## the last one tried where none on the way to the middle would do: by the sofa the four went about through it and through the cushions heaped
+## before it, not to be hit in there, and the baby, come out in there, not to be found
+static func _game_place(at: Vector3) -> Vector3:
+	var C := at
+	for i in 8:
+		if _game_fits(C): return C
+		var d := Vector3(-C.x, 0.0, -C.z)
+		if d.length() < 3.0: break
+		C += d.normalized() * 3.0
+	for i in range(1, 17):
+		for j in 16:
+			var q := at + Vector3(sin(j * PI * 0.125), 0.0, cos(j * PI * 0.125)) * 3.0 * i
+			if _game_fits(q): return q
+	return C
+## whether the four can go about it: its corners clear for them to stand on, and nothing of the room's in the ways they take between them
+## (_game_next's: all round by one, the inner way of two side by side, two across), the middle of each looked at first
+static func _game_fits(C: Vector3) -> bool:
+	var at: Array[Vector3] = []
+	for s in 4:
+		at.push_back(C + Vector3(cos(s * PI * 0.5), 0.0, sin(s * PI * 0.5)) * float(SHELL_GAME.r))
+		if not _clear_at(at[s], 1.5, 4.0): return false
+	var own: Array = []   # (what is left of the bigger ones: they go through that)
+	for h: Dictionary in _halves: own.append_array(h.boxes)
+	for i: int in [4, 2, 6, 1, 3, 5, 7]:
+		for s in 4:
+			var b := at[(s + 1) % 4]; var side := (at[s] + b) * 0.5 - C
+			for w: Array in [[b, side * 1.829], [b, side * 0.3], [at[(s + 2) % 4], (b - C) * 0.4]]:
+				var q := _bez(at[s], C + w[1], w[0], i * 0.125); var hit := Phys.collide_at(q.x, q.y + 0.46, q.z, 0.345 * SIZE[3], SIZE[3] - 0.5)
+				if hit != null and not own.has(hit): return false
+	return true
 
 static func _slot_at(k: Dictionary, s: int) -> Vector3:
 	var a := float(k.a0) + float(s) * PI * 0.5; var C: Vector3 = k.C
@@ -1226,10 +1250,10 @@ static func _fakes_step(t: ToyFoes, e: Enemies.Foe, dt: float) -> void:
 			(ms[0] as MeshInstance3D).mesh = KeepsakeArt.mesh("mat_bot3", func(a: ArtKit) -> void: _bottom(a, 3), lod)
 			(ms[1] as MeshInstance3D).mesh = KeepsakeArt.mesh("mat_top3", func(a: ArtKit) -> void: _top(a, 3), lod)
 		if p == null: continue
-		var d := Vector2(p.pos.x - at.x, p.pos.z - at.z); var l := d.length(); var rr := 0.3 * H + Player.R
-		if l < rr and p.pos.y < at.y + H * 0.92 and p.pos.y + Player.HEIGHT > at.y:
+		var me := t.en.body(); var d := Vector2(me.pos.x - at.x, me.pos.z - at.z); var l := d.length(); var rr := 0.3 * H + Player.R
+		if l < rr and me.pos.y < at.y + H * 0.92 and me.pos.y + Player.HEIGHT > at.y:
 			var push := d / l * (rr - l) if l > 0.01 else Vector2(rr, 0.0)
-			p.pos = Phys.move_xz(p.pos, push.x, push.y, Player.R, Player.HEIGHT, 0.45)[0]
+			me.pos = Phys.move_xz(me.pos, push.x, push.y, Player.R, Player.HEIGHT, 0.45)[0]
 
 ## a doll standing on its foot H tall, leaning phi to its right (rocking on its foot's edge)
 static func _stand(H: float, phi: float) -> Transform3D:
@@ -1394,7 +1418,14 @@ static func _emerge_spot(t: ToyFoes, e: Enemies.Foe, cup: Vector3, dist: float, 
 	for off: float in [0.0, 0.785, -0.785, 1.571, -1.571, 2.356, -2.356, PI]:
 		var a := base + off; var q := Vector3(cup.x + sin(a) * dist, cup.y, cup.z + cos(a) * dist)
 		if _clear_at(q, 0.345 * e.H + 0.2, e.H, true) and _flat(q, p.pos) > 0.345 * e.H + 1.0: return q
-	return Vector3(cup.x + sin(base) * dist, cup.y, cup.z + cos(base) * dist)
+	# (no side of her with room to spare: a little farther off, clear of the furniture, of what is left of the bigger ones and of you. Till
+	# 1.109.1 she came down on the first side whatever stood there: into the console, or into the cushions heaped before the sofa, where nobody
+	# could get at her)
+	for i in 12:
+		for j: int in [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7, 8]:
+			var a := base + j * PI * 0.125; var q := cup + Vector3(sin(a), 0.0, cos(a)) * (dist + float(i))
+			if _clear_at(q, e.R + 0.05, e.H, true) and _flat(q, p.pos) > e.R + 0.6: return q
+	return cup
 
 static func _half_node(key: String, s: int, top: bool, lod: int) -> MeshInstance3D:
 	var n := MeshInstance3D.new(); n.mesh = _half_mesh(s, top, lod); n.material_override = KeepsakeArt.mat()
@@ -1443,14 +1474,14 @@ static func _top_landed(t: ToyFoes, h: Dictionary) -> void:
 	LivingFx.sfx("toy_mat_clunk", 0.9, at + Vector3(0.0, 1.0, 0.0), 0.75)
 	LivingFx.sfx_near("toy_lv_hit_lacquer", at + Vector3(0.0, 1.0, 0.0), 0.7, 0.05, 0.8)
 	LivingFoes.thud(at, 0.3, 22.0); _dust_ring(at, 0.3 * H, 14, 3.0)
-	var p := t.player
+	var p := t.en.body()
 	if p != null and _flat(at, p.pos) < float(h.r) + Player.R and p.pos.y < at.y + float(h.h) and _me != null:
-		LivingFoes.hit_you(_me, 20.0, at, 6.0)
+		t.en.here(); LivingFoes.hit_you(_me, 20.0, at, 6.0)
 
 ## a half's boxes (three crossed for each round tier: the floor plan's boxes are square to the room), once neither you nor a
 ## toy stands where they go
 static func _box_try(t: ToyFoes, h: Dictionary) -> void:
-	var at: Vector3 = h.at; var r := float(h.r) * 1.07; var p := t.player
+	var at: Vector3 = h.at; var r := float(h.r) * 1.07; var p := t.en.body()
 	if p != null and _flat(at, p.pos) < r + Player.R + 0.05: return
 	for o: Enemies.Foe in t.en.list:
 		if o.alive and _flat(at, o.pos) < r + o.R: return
@@ -1520,7 +1551,7 @@ static func _shock(at: Vector3, r: float, e: Enemies.Foe) -> void:
 	n.visible = true
 	_shocks.push_back({"n": n, "at": at, "y0": at.y, "r": 0.2, "rmax": r, "hit": false, "e": e})
 static func _shocks_step(t: ToyFoes, dt: float) -> void:
-	var p := t.player
+	var p := t.en.body()   # (seen or not: WindWalk)
 	for i in range(_shocks.size() - 1, -1, -1):
 		var s: Dictionary = _shocks[i]; var n: MeshInstance3D = s.n
 		s.r = float(s.r) + float(SLAM.speed) * dt; var r := float(s.r); var rmax := float(s.rmax)
@@ -1534,7 +1565,7 @@ static func _shocks_step(t: ToyFoes, dt: float) -> void:
 		if not bool(s.hit) and p != null and p.hp > 0.0:
 			var d := _flat(at, p.pos)
 			if absf(d - r) < float(SLAM.band) * 0.5 + Player.R and absf(p.pos.y - float(s.y0)) < 0.6:
-				s.hit = true; var e: Enemies.Foe = s.e
+				s.hit = true; t.en.here(); var e: Enemies.Foe = s.e
 				if e != null: LivingFoes.hit_you(e, float(SLAM.dmg), at, float(SLAM.kb))
 
 # ---------------- the cat ----------------

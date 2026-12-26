@@ -493,7 +493,7 @@ func update(dt: float) -> void:
 			continue
 		_state(f, dt)
 		if f.brain.has("mon"): mode.turn(f, dt)   # (6-A's demons: their minds are the mode's)
-		elif f.me and not auto: kit.act(f, _hands(), dt)
+		elif f.me and not auto: kit.act(f, _hands(dt), dt)
 		elif ai_off: kit.act(f, {}, dt)
 		else: ai.turn(f, dt)
 	press.clear()
@@ -559,14 +559,15 @@ func _you_in() -> void:
 		else: kit.landed(me)
 	_was_grounded = player.grounded
 
-func _hands() -> Dictionary:
+func _hands(dt: float) -> Dictionary:
 	var held: bool = mode.held(me) or player.out or bool(game.ended) if game != null else false
 	var hung := altar != null and (altar.climb_on or altar.climbing())   # (6-B: on a soul chain, nothing in your hands but the dagger)
 	var mv := Vector3.ZERO
 	if player != null:
 		var sy := sin(player.yaw); var cy := cos(player.yaw)
 		mv = Vector3(-sy * player.in_f + cy * player.in_s, 0, -cy * player.in_f - sy * player.in_s)
-	return {"fire": guns.trigger and not held and not hung, "alt": guns.ads_held and not held and not hung, "reload": press.has("reload"), "skill": press.has("skill") and not held and not hung, "bomb": press.has("bomb") and not held and not hung,
+	var bent = kit.by_itself(me, dt) if guns.auto_fire and not guns.trigger and not guns.ads_held and not held and not hung else null   # (이지모드: your people's weapon goes off by itself)
+	return {"fire": (guns.trigger or bent != null) and not held and not hung, "bent": bent, "alt": guns.ads_held and not held and not hung, "reload": press.has("reload"), "skill": press.has("skill") and not held and not hung, "bomb": press.has("bomb") and not held and not hung,
 		"ult": press.has("ult") and not held and not hung, "slash": press.has("slash") and not held, "parry": press.has("parry") and not held, "move": mv}
 
 ## your fighter, back into the player: health, speed, the push of a shove, a dash

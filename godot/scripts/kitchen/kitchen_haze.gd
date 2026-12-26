@@ -60,7 +60,7 @@ void fragment() {
 """
 const FLAME := """
 shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, skip_vertex_transform;
+render_mode unshaded, blend_add, fog_disabled, depth_draw_never, cull_disabled, shadows_disabled, skip_vertex_transform;
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 varying vec3 sd; varying float vd;
 void vertex() {
@@ -94,7 +94,7 @@ void fragment() {
 }
 """
 static func _mat(code: String, prio := 0) -> ShaderMaterial:
-	var sh := Shader.new(); sh.code = code; var m := ShaderMaterial.new(); m.shader = sh; m.set_shader_parameter("noise_tex", RaceArt.noise_tex()); m.render_priority = prio; return m
+	var m := ShaderMaterial.new(); m.shader = Gfx.shader(code); m.set_shader_parameter("noise_tex", RaceArt.noise_tex()); m.render_priority = prio; return m
 static func _multi(n: int, mesh: Mesh, m: Material) -> MultiMesh:
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = mesh; mm.instance_count = n; mm.visible_instance_count = 0
 	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -173,7 +173,7 @@ static func _bang(t: ToyFoes, c: Dictionary) -> void:
 	LivingFx.sfx("toy_k_dustboom", 1.0, at); LivingFoes.thud(at, 0.7, 20.0); KitchenFoes.note("dust bang")
 	var was := t.en.cause; t.en.cause = "dust"; t.en.splash(at, BOOM.r, BOOM.dmg); t.en.cause = was
 	var p := t.player
-	if p != null and p.hp > 0.0 and (p.pos + Vector3(0, 1, 0)).distance_to(at) < float(c.r) + 1.0 and not p.slip(at): p.hurt(BOOM.you, at, "body", true); p.launch((p.pos - at) * Vector3(1, 0, 1) * 1.2 + Vector3(0, 4.0, 0))
+	if p != null and p.hp > 0.0 and (p.pos + Vector3(0, 1, 0)).distance_to(at) < float(c.r) + 1.0 and not p.slip(at): p.hurt(BOOM.you, at, "body", true); if not p.firm: p.launch((p.pos - at) * Vector3(1, 0, 1) * 1.2 + Vector3(0, 4.0, 0))
 	for o: Dictionary in clouds:
 		if o != c and float(o.lit) < 0.0 and (o.p as Vector3).distance_to(at) < float(o.r) + float(c.r): o.lit = 0.14
 

@@ -35,13 +35,13 @@ func shot() -> void:
 	if fx != null and e.g.visible and e.dist < 60.0: fx.glow(muzzle(), -gun.global_basis.z * 1.5, 0.06, 0.2, 0.36, Color(1.0, 0.88, 0.6, 0.95))
 func muzzle() -> Vector3: return gun.global_transform * (TroopArt.MUZZLE[arm] as Vector3)
 
-## each frame he is drawn (Enemies.update)
-func sync(dt: float, cam: Transform3D) -> void:
+## each frame he is drawn (Enemies.update); seen: whether any of him can be in the picture (Enemies.in_picture)
+func sync(dt: float, cam: Transform3D, seen := true) -> void:
 	tick += 1; acc += dt; clock += dt; var d: float = e.dist * e.lens; var b := 0 if d < MID else (1 if d < FAR else 2); shade()
 	if b != lod: lod = b; h.mi.mesh = far_mesh if b == 2 and not leader else near_mesh; h.under.visible = b < 2
 	if tick % (b + 1) != 0: return
 	var to: Vector3 = (e.pos as Vector3) - cam.origin
-	if to.dot(-cam.basis.z) < -4.0 and tick > 3: last = e.pos; acc = 0.0; return
+	if (not seen or to.dot(-cam.basis.z) < -4.0) and tick > 3: last = e.pos; acc = 0.0; return
 	var real := maxf(acc, 0.001); acc = 0.0; var st := minf(real, 0.1); var v: Vector3 = ((e.pos as Vector3) - last) / real; last = e.pos
 	h.vel = h.vel.lerp(Vector3(v.x, 0.0, v.z).limit_length(9.0), 1.0 - exp(-st * 12.0)); var aims: bool = e.alive and e.state == "engage" and e.alert and float(e.hold_t) <= 0.0
 	up = move_toward(up, 1.0 if aims else 0.0, st / 0.35); kick = maxf(0.0, kick - st * 9.0); nod = nod.lerp(Vector3.ZERO, 1.0 - exp(-st * 9.0)); h.jolt = nod

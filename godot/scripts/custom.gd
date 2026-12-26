@@ -84,9 +84,18 @@ static func mods(s: Dictionary) -> Dictionary:
 		for k in m: mul[k] = float(mul.get(k, 1.0)) * float(m[k])
 	return mul
 
-## the weapon's numbers with its parts applied: what firing, the shop and the codex read
+## the weapon's numbers with its parts applied: what firing, the shop and the codex read. Asked a dozen times a frame, so each
+## gun's are kept as last worked out, with what was chosen then (1.105.0): nobody changes the numbers it is handed (a gun with
+## no parts always was its own line of Weapons.LIST)
+static var _made := {}
 static func weapon(id: String) -> Dictionary:
 	if Weapons.EXTRA.has(id): return Weapons.EXTRA[id]
+	var all = Store.save.get("custom"); var c = all.get(id) if all is Dictionary else null; var far := Law.scope_gun() == id
+	var m = _made.get(id)
+	if m != null and m[1] == far and typeof(m[0]) == typeof(c) and m[0] == c: return m[2]
+	var w := _weapon(id); _made[id] = [c.duplicate(true) if c is Dictionary else c, far, w]
+	return w
+static func _weapon(id: String) -> Dictionary:
 	var base: Dictionary = Weapons.LIST[id]; var set := setup(id); var mul := mods(set)
 	if mul.is_empty() and set.sight != "far": return base
 	var w := base.duplicate()

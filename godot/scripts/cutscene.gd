@@ -24,9 +24,13 @@ var fade_to := 0.0
 var cap_t := 0.0; var card_t := 0.0
 # the film (5-2's): itself while it is on; over its picture, under the bars, its own black and its flashes; and what is said, in the lower bar
 var film: GiantFilm; var veil: ColorRect; var say: Label
+var final_film: FinalFilm = null   # 최종장1's (1.110.0)
+var field_film: FieldFilm = null   # 최종장2's two
 var say_t := 0.0
 
 func active() -> bool: return not C.is_empty()
+## how far 최종장's film has got, for its music (FinalMusic); under 0 when it is not on
+func final_at() -> float: return final_film.t if kind() == "final" and final_film != null and final_film.shot >= 0 else (field_film.t if kind() == "field" and field_film != null and field_film.shot >= 0 else -1.0)
 func kind() -> String: return str(C.get("kind", ""))
 
 static func ease_(t: float) -> float: return t * t * (3.0 - 2.0 * t)
@@ -463,7 +467,16 @@ func wall_shots() -> Array:
 	return [
 		{"dur": 3.4, "from0": Vector3(-15.0, 6.4, -119.0), "from1": Vector3(-8.0, 4.6, -113.5), "at0": Vector3(-6.0, 1.2, -96.0), "at1": Vector3(2.0, 3.6, -40.0), "sub": "들판 건너편에 좀비 %d마리" % Horde.COUNT},
 		{"dur": 3.0, "from0": Vector3(-35.0, 1.5, -8.5), "from1": Vector3(-25.0, 1.9, -7.0), "at0": Vector3(-8.0, 3.4, -0.4), "at1": Vector3(4.0, 3.8, -0.2), "sub": "높이 5m 콘크리트 방벽 · 서로를 밟고 쌓아 올라옵니다"},
-		_home(2.6, 9.0, 4.0, "벽 위에서 막으세요 · 벽 안에 %d마리가 들어오면 방벽이 무너집니다" % Horde.BREACH)]
+		_home(2.6, 9.0, 4.0, "벽 위에서 막으세요 · 물리면 5초 안에 해독약을 맞아야 합니다")]
+
+## 2-N (1.107.0): the first wave out at dusk; the guns up on the wall; the yard behind it, its nests and its twin guns before
+## the three gates; and down to you. how: what takes hold of a gun here ("E 키로")
+func endless_shots(how: String) -> Array:
+	return [
+		{"dur": 3.0, "from0": Vector3(13.0, 6.0, -119.0), "from1": Vector3(7.0, 4.4, -113.5), "at0": Vector3(6.0, 1.2, -96.0), "at1": Vector3(0.0, 3.6, -40.0), "sub": "웨이브마다 더 많은 좀비가 끝없이 몰려옵니다"},
+		{"dur": 3.0, "from0": Vector3(-23.6, 7.0, 4.4), "from1": Vector3(-21.6, 6.5, 2.7), "at0": Vector3(-17.0, 5.2, -3.4), "at1": Vector3(-14.0, 5.0, -4.6), "sub": "방벽 위와 양쪽 초소에 고정 기관총 다섯 자루 · 가까이에서 %s 잡습니다" % how},
+		{"dur": 3.4, "from0": Vector3(-7.5, 3.4, 26.5), "from1": Vector3(-3.4, 2.5, 24.4), "at0": Vector3(2.0, 0.9, 13.0), "at1": Vector3(3.4, 1.3, 8.0), "sub": "마당에는 쌍열 포대와 엎드려 쏘는 진지 세 곳 · 관문이 부서지면 여기서 막습니다"},
+		_home(2.6, 9.0, 4.0, "벽 안에 살아 있는 좀비가 %d마리가 되면 끝 · 몇 웨이브까지 버틸 수 있을까요?" % Endless.INSIDE)]
 
 ## 2-2 (1.102.0): over the dead city in its storm; low along the avenue to the hill that lies across it, which is them, and
 ## breathes; and back to you at the army's last line
@@ -527,25 +540,65 @@ func _giant(dt: float) -> void:
 		film = GiantFilm.new(); film.phone = touch; film.flash_k = 0.4 if bool(Store.settings.get("flashLess", false)) else 1.0; film.shake_k = player.shake_k * player.calm_k
 		get_parent().add_child(film); film.begin(cam, world.env, world.moon, world.fill)   # (beside this, not under it: what is under it casts the moon's shadow its own way, World._flush_fresh)
 	var over := film.step(dt)
-	if veil != null:
-		veil.color = Color(0, 0, 0, film.black) if film.black > 0.0 else Color(1.0, 0.97, 0.90, film.white)
-		if film.line != str(C.get("line", "")): C.line = film.line; say_t = 0.0; if film.line != "": say.text = film.line; C.long = say_long(film.line)
-		say_t += dt; var on := clampf(say_t / 0.35, 0.0, 1.0) * clampf((float(C.get("long", 0.0)) - say_t) / 0.35, 0.0, 1.0)
-		say.modulate.a = on if film.line != "" else maxf(say.modulate.a - dt / 0.15, 0.0)
-		if film.card and not card.visible: card.text = GIANT_NAME; card.add_theme_color_override("font_color", GIANT_COL); card.visible = true; card_t = 0.0
+	_film_screen(dt, film.black, film.white, film.line)
+	if veil != null and film.card and not card.visible: card.text = GIANT_NAME; card.add_theme_color_override("font_color", GIANT_COL); card.visible = true; card_t = 0.0
 	if over: finish()
+## what a film has over its picture: how black, how white, and what is said
+func _film_screen(dt: float, black: float, white: float, line: String) -> void:
+	if veil == null: return
+	veil.color = Color(0, 0, 0, black) if black > 0.0 else Color(1.0, 0.97, 0.90, white)
+	if line != str(C.get("line", "")):
+		C.line = line; say_t = 0.0
+		if line != "": say.text = line; C.long = say_long(line)
+	say_t += dt; var on := clampf(say_t / 0.35, 0.0, 1.0) * clampf((float(C.get("long", 0.0)) - say_t) / 0.35, 0.0, 1.0)
+	say.modulate.a = on if line != "" else maxf(say.modulate.a - dt / 0.15, 0.0)
 ## how long a line stands: long enough to be read twice over by most
 static func say_long(line: String) -> float: return maxf(2.8, 1.2 + line.length() * 0.115)
+## 1-3's boss saying his words before the duel (1.107.0, DuelOpen)
+var duel: DuelOpen = null
+func start_duel(on_done: Callable) -> void: C = {"kind": "duel", "t": 0.0, "dur": DuelOpen.LONG, "done": on_done}; duel = DuelOpen.new(self, game.duel)
 ## the film put away and the stage back in sight (over, skipped, or left for the menu)
 func end_film() -> void:
 	if veil != null: veil.visible = false; say.visible = false
 	for n in C.get("hid", []): if is_instance_valid(n): (n as Node3D).visible = true
 	if film != null: film.end(); film = null
+	if final_film != null: final_film.end(); final_film = null
+	if field_film != null: field_film.end(); field_film = null
+
+# ---------------- the first morning of the war (최종장1) ----------------
+## (1.110.0, the owner's) half a minute before the fight at the Vulcan (FinalFilm), in the stage itself. Its first frames make what is its
+## own, under the black: a sortie skipped at once makes nothing. The stage's name stands over its first shot
+func start_final(on_done: Callable) -> void:
+	C = {"kind": "final", "t": 0.0, "dur": FinalFilm.length(), "done": on_done}
+	heli.visible = false; rope.visible = false; fig.visible = false; pool.visible = false
+	_show(_title(game.stage), FinalFilm.SUB); set_fade(0.0, 0.0); say_t = 99.0
+	if veil != null: veil.color = Color.BLACK; veil.visible = true; say.text = ""; say.visible = true
+func _final(dt: float) -> void:
+	if final_film == null:
+		final_film = FinalFilm.new(); final_film.phone = touch; final_film.flash_k = 0.4 if bool(Store.settings.get("flashLess", false)) else 1.0; final_film.shake_k = player.shake_k * player.calm_k
+		get_parent().add_child(final_film); final_film.begin(world.airbase, cam, player)
+		if veil != null: veil.add_child(final_film.lens)
+	var over := final_film.step(dt); _film_screen(dt, final_film.black, final_film.white, final_film.line)
+	if final_film.shot > 0 and cap_title != null and cap_title.visible: _show("", "")
+	if over: finish()
+## 최종장2's two (FieldFilm): how the paratroopers came down on the base and you left your seat; and, once it is won, the flag over it
+func start_field(which: String, on_done: Callable) -> void:
+	C = {"kind": "field", "t": 0.0, "dur": FieldFilm.length(which), "done": on_done, "which": which}
+	heli.visible = false; rope.visible = false; fig.visible = false; pool.visible = false
+	var T: Array = [_title(game.stage), FieldFilm.SUB] if which == "open" else FieldFilm.WON; _show(T[0], T[1]); set_fade(0.0, 0.0); say_t = 99.0
+	if veil != null: veil.color = Color.BLACK; veil.visible = true; say.text = ""; say.visible = true
+func _field(dt: float) -> void:
+	if field_film == null:
+		field_film = FieldFilm.new(); field_film.phone = touch; field_film.flash_k = 0.4 if bool(Store.settings.get("flashLess", false)) else 1.0; field_film.shake_k = player.shake_k * player.calm_k
+		get_parent().add_child(field_film); field_film.begin(str(C.which), game, cam)
+	var over := field_film.step(dt); _film_screen(dt, field_film.black, field_film.white, field_film.line)
+	if field_film.shot > 0 and cap_title != null and cap_title.visible: _show("", "")
+	if over: finish()
 
 ## a press while a scene is on: it is skipped. (The film's first moments, black while it is built, take none: the press that sent you out,
 ## made twice, would skip it unseen)
 func press() -> void:
-	if kind() == "giant" and float(C.t) < 0.7: return
+	if kind() in ["giant", "duel", "final", "field"] and float(C.t) < 0.7: return
 	skip()
 
 # ---------------- every frame, and the end ----------------
@@ -565,6 +618,9 @@ func update(dt: float) -> void:
 		"tour": _tour(dt, t)
 		"card": _card(dt, t)
 		"giant": _giant(dt)
+		"duel": if duel.step(dt, t): finish()
+		"final": _final(dt)
+		"field": _field(dt)
 		"in": _heli_in(dt, t)
 		"out": _heli_out(dt, t)
 	if not C.is_empty() and (C.kind == "in" or C.kind == "out"): _wash(dt)
@@ -635,6 +691,7 @@ func tick_fade(dt: float) -> void:
 
 ## leaving for the menu in the middle of one: everything put away, nothing more happens
 func abort() -> void:
+	if duel != null: duel.over(); duel = null
 	end_film(); C = {}; heli.visible = false; rope.visible = false; fig.visible = false; pool.visible = false
 	if overlay != null: overlay.visible = false; card.visible = false
 	Snd.loop("rotor", 0.0); set_fade(0.0, 0.0)
@@ -647,11 +704,14 @@ func finish() -> void:
 	if k == "boss":
 		var be: Enemies.Foe = C.e
 		if be != null and is_instance_valid(be.bar): be.bar.visible = bool(C.get("bar", false)) and be.alive
-	if k == "giant": end_film(); set_fade(1.0, 0.0)   # (from black into the bathroom)
+	if k == "giant" or k == "final": end_film(); set_fade(1.0, 0.0)   # (from black into the bathroom; into the seat)
+	if duel != null: duel.over(); duel = null
+	if k == "field":   # (seen to its end, the opening's last picture is the fight's first; cut short, or the ending: from black)
+		var whole := field_film != null and field_film.over and str(C.which) == "open"; end_film(); set_fade(0.0 if whole else 1.0, 0.0)
 	C = {}; heli.visible = false; rope.visible = false; fig.visible = false; pool.visible = false
 	if overlay != null: overlay.visible = false; card.visible = false
 	Snd.loop("rotor", 0.0)
-	if k == "in" or k == "lab" or k == "ship" or k == "shipdoor" or k == "tour": fade_to = 0.0
+	if k == "in" or k == "lab" or k == "ship" or k == "shipdoor" or k == "tour" or k == "duel": fade_to = 0.0
 	if k == "ship": world.ship.door_open = maxf(world.ship.door_open, 1.0); world.ship.closing = true   # the airlock shuts behind you
 	if k == "beedoor": _bee_at(keep, BEE_DOOR_T, 1.0, 1.0, 0.0); (keep.D as Dictionary).mode = "open"; fade_to = 1.0   # (skipped or not: the door open, the bee in it, black)
 	if k == "leftdoor":   # (skipped or not: the left door open for good, black)

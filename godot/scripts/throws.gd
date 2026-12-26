@@ -94,23 +94,23 @@ func busy() -> bool: return kind != "" or back > 0.0
 ## start throwing one (Guns.throw_start, which knows whether your hands are free)
 func start(k: String) -> void:
 	kind = k; t = 0.0; _gone = false; left[k] = int(left[k]) - 1; live = self
-	if k == SODA: Snd.play("toy_can_shake")
+	if k == SODA: Snd.mine("toy_can_shake")
 
 ## how far into its throw (of the whole throw: ThrowArt.T)
 func u() -> float: return t / float(ThrowArt.T[kind]) if kind != "" else 1.0
 
 func update(dt: float) -> void:
-	clock += dt
+	clock += dt; var qt := dt * (player.haste if player != null else 1.0)   # (전쟁의 포효, 1.107.0: your arm is quicker, what it throws is not)
 	for k in KINDS:   # one more comes every so often while you have fewer
 		if int(left[k]) >= int(MAX[k]): refill[k] = 0.0; continue
 		refill[k] = float(refill[k]) + dt
 		if float(refill[k]) >= float(EVERY[k]): refill[k] = 0.0; left[k] = int(left[k]) + 1
 	if kind != "":
-		var T: float = ThrowArt.T[kind]; var was := t / T; t += dt; var now := t / T
-		if was < float(ThrowArt.SWING[kind]) and now >= float(ThrowArt.SWING[kind]): Snd.play("toy_throw")
+		var T: float = ThrowArt.T[kind]; var was := t / T; t += qt; var now := t / T
+		if was < float(ThrowArt.SWING[kind]) and now >= float(ThrowArt.SWING[kind]): Snd.mine("toy_throw")
 		if not _gone and now >= float(ThrowArt.REL[kind]): _gone = true; _release(kind)
 		if now >= 1.0: kind = ""; back = AFTER
-	elif back > 0.0: back = maxf(0.0, back - dt)
+	elif back > 0.0: back = maxf(0.0, back - qt)
 	if root == null: return
 	_items(dt); _drops_update(dt); _puddles(dt); _clouds(dt)
 	veil_now = veil(eye) if eye.is_finite() else 0.0
@@ -374,6 +374,13 @@ const FOAM_COL := Color(0.94, 0.87, 0.72)                                       
 var drops: Array = []     # [where, its velocity, life left, radius, colour (linear; alpha: its roughness), the floor under it]
 var _drop_mm: MultiMeshInstance3D = null
 static var _dsh: Shader = null
+static func _drop_shader() -> Shader:
+	if _dsh == null: _dsh = Shader.new(); _dsh.code = DROP_SHADER % Gfx.ALBEDO_GLSL
+	return _dsh
+static func _of(sh: Shader) -> ShaderMaterial: var m := ShaderMaterial.new(); m.shader = sh; return m
+## what comes of a throw, for Rehearsal (1.105.0): the soda's drops and its puddle, the chalk's cloud
+func first() -> Array:
+	var R := Rehearsal; return [[R.tri(R.ART), ThrowArt.mat(false)], [BoxMesh.new(), _of(_drop_shader()), 3], [R.tri(R.PATCH), _of(_puddle_shader())], [R.tri(R.PUFF), _of(_cloud_shader())]]
 
 func _soda_drop(p: Vector3, v: Vector3, life: float, r: float, foam: bool, fl: float) -> void:
 	if drops.size() >= DROP_MAX: drops.pop_front()
@@ -398,8 +405,7 @@ func _drops_update(dt: float) -> void:
 		mm.instance_count = DROP_MAX; mm.visible_instance_count = 0
 		_drop_mm = MultiMeshInstance3D.new(); _drop_mm.multimesh = mm; _drop_mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_drop_mm.custom_aabb = AABB(Vector3(-2000, -2000, -2000), Vector3(4000, 4000, 4000))   # (never culled: the drops are anywhere)
-		if _dsh == null: _dsh = Shader.new(); _dsh.code = DROP_SHADER % Gfx.ALBEDO_GLSL
-		var mat := ShaderMaterial.new(); mat.shader = _dsh; _drop_mm.material_override = mat
+		_drop_mm.material_override = _of(_drop_shader())
 		root.add_child(_drop_mm)
 	var m := _drop_mm.multimesh; m.visible_instance_count = drops.size()
 	for i in drops.size():

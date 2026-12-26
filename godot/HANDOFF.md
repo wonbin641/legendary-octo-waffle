@@ -1,4 +1,4 @@
-# HANDOFF · 세션 B → C · 1.92.0 · 2026-12-22 (KST) · 1.93.0 ~ 1.102.0 (세션 C) 에서 고친 줄에는 그 번호를 적음
+# HANDOFF · 세션 B → C · 1.92.0 · 2026-12-22 (KST) · 1.93.0 ~ 1.107.0 (세션 C) 에서 고친 줄에는 그 번호를 적음
 
 <!-- 기계용 인계 요약. 주인: "인간의 언어를 쓰지 않아도 좋아" (B-88).
      우선순위: CLAUDE.md > 이 파일 > README·AUDIO·REVIEW. 숫자와 이름은 1.92.0 코드에서 확인한 것.
@@ -7,9 +7,9 @@
 ## 0 · meta
 
 ```yaml
-version: 1.102.0                 # godot/export_presets.cfg (version/name, file_version, product_version "1.102.0.0"), godot/project.godot (config/version); 이 파일을 쓴 때는 1.92.0
+version: 1.110.0                 # godot/export_presets.cfg (version/name, file_version, product_version "1.110.0.0", 안드로이드의 version/code 1110000 은 build_android.sh 가 셈), godot/project.godot (config/version); 이 파일을 쓴 때는 1.92.0
 bump: {feature: minor, fix: patch}
-head: "main == demon-maps (ebb2a71 다음의 이 파일 커밋)"
+head: "main == demon-maps (8b185d1 다음의 이 파일 커밋)"
 session_from:
   letter: B
   id: session_01Kp9ZNhnbGpidhnYuQazbVY
@@ -24,14 +24,14 @@ session_next:
 live:
   web: https://wonbin641.github.io/legendary-octo-waffle/godot-web/
   windows: https://github.com/wonbin641/legendary-octo-waffle/releases/latest/download/Yarr07-Setup.exe   # GitHub 릴리스의 가장 새 버전 (1.100.1 부터; 옛 주소 …github.io/…/download/Yarr07-Setup.exe 의 쪽이 여기로 보냄)
-  myzak_zip: https://github.com/wonbin641/legendary-octo-waffle/releases/latest/download/Yarr07-myzak.zip   # 주인이 마이작에 올리는 묶음
+  myzak_zip: 없음   # 1.104.1 이 마지막 (1.105.0 부터 만들지 않음, 주인의 말 C-23); 만들던 것과 옛 주소의 쪽과 릴리스의 ZIP 7개 모두 1.109.0 뒤(12월 26일)에 지움 (주인의 말 C-31)
   artifact:
-    title: "Yarr 07 Godot"
+    title: "국방온라인: 야르07"      # 1.108.0 부터 (주인의 말 C-28); 1.107.0 까지 "Yarr 07 Godot"
     slug: 91540e1a-2863-4929-bd3d-66d61eaccad8
-    read: public                 # 올릴 때 shared_live=public, artifact_title="Yarr 07 Godot"
-    version_at_handoff: 1798092828-453d   # 1.102.0 (1.101.0 은 1798052607-3446, 1.100.1 은 1798047500-aeac, 1.100.0 은 1798045340-f358, 1.99.1 은 1798040496-2190, 1.99.0 은 1798027994-c0e8, 1.98.0 은 1798013473-fed2, 1.97.0 은 1797991535-0e0b, 1.96.0 은 1797966784-d6d2, 1.95.1 은 1797960636-e68d, 1.95.0 은 1797958895-a323, 1.94.0 은 1797942702-9f19, 1.93.0 은 1797937718-b18f, B 가 넘길 때는 1797913328-8f05, 1.92.0); 올리기 전 list_files 로 지금 판 확인
+    read: public                 # 올릴 때 shared_live=public, artifact_title="국방온라인: 야르07"
+    version_at_handoff: 1798311692-796c   # 1.110.0 (1.109.1 은 1798295095-8225, 1.107.0 은 1798194550-c8a4, 1.106.0 은 1798182289-564a, 1.105.0 은 1798160660-66db, 1.104.1 은 1798126245-9fb6, 1.104.0 은 1798124986-b1c4, 1.103.0 은 1798111407-2da3, 1.102.0 은 1798092828-453d, 1.101.0 은 1798052607-3446, 1.100.1 은 1798047500-aeac, 1.100.0 은 1798045340-f358, 1.99.1 은 1798040496-2190, 1.99.0 은 1798027994-c0e8, 1.98.0 은 1798013473-fed2, 1.97.0 은 1797991535-0e0b, 1.96.0 은 1797966784-d6d2, 1.95.1 은 1797960636-e68d, 1.95.0 은 1797958895-a323, 1.94.0 은 1797942702-9f19, 1.93.0 은 1797937718-b18f, B 가 넘길 때는 1797913328-8f05, 1.92.0); 올리기 전 list_files 로 지금 판 확인
     url: https://claude.ai/artifact/JwrYiMwk3xpzqHehckcnXq
-  apk: "1.81.0 에서 멈춤 (PC 전용 정책; 지우지 않음)"
+  apk: https://github.com/wonbin641/legendary-octo-waffle/releases/latest/download/Yarr07.apk   # 1.107.0 부터 다시, 테스트용 (주인의 말 C-26; 서비스는 PC 만). 저장소의 download/Yarr07.apk (1.81.0) 는 1.109.0 뒤에 지움 (주인의 말 C-31)
 ```
 
 ## 1 · boot
@@ -258,10 +258,11 @@ gaps: ["주방·욕실 장치 소리는 모두 다시 쓴 것 (주방의 싱크�
 version_rule:                     # CLAUDE.md '어떤 시험을 돌릴지'
   "1.93.0 ~ 1.99.x": 관련 시험만
   "1.100.0": "대규모 (평소 시험 모두, 웹·계정까지) — 바로 전 판이 대규모였으면 관련만"
-  "1.120.0": "대규모 + 최종 (final.tscn, final_aim.tscn, final_touch.tscn, final_fight.tscn)"
+  "1.120.0": "대규모 + 최종 (final.tscn, final_aim.tscn, final_touch.tscn, final_fight.tscn, web_sound.js --final)"
   owner_says: "'최종 테스트 돌려' 이면 언제든"
-  last_large: 1.100.0               # 1.91.0 ~ 1.99.1 은 관련 시험만; 1.100.0 이 대규모; 1.100.1 과 1.101.0 과 1.102.0 은 관련만
-recommend_final: "1.92.0 이 최종 검사 둘의 기대값을 바꿈 (run.gd:600 스테이지 19 / 할 수 있는 18, :607 STAGE_ORDER.slice(14) == [10,11,12,13,16]); 최종 시험에서는 아직 안 돌림 (1.93.0 ~ 1.99.0 도 관련 시험만; 1.99.0 은 얼룩말의 최종 검사 하나를 지우고 둘의 읽는 곳을 바꿈; 1.100.0 은 대규모지만 30의 배수가 아니라 최종은 안 돌림). 1.93.0 의 6줄, 1.95.0 의 31줄, 1.96.0 의 2줄, 1.99.0 의 30줄, 1.99.1 의 2줄, 1.100.0 의 36줄, 1.100.1 의 7줄, 1.101.0 의 21줄은 최종 시험으로 옮긴 뒤 아직 거기서 안 돌았음. 1.101.0 은 스테이지 6 의 법칙으로 최종 검사 18곳 (run 14, touch 4) 을 평소 검사로 다시 쓰고, 그 밖의 스테이지 6 최종 검사와 적 도감의 장수 (67 → 77) 의 기대값을 바꿈 (godot/tests/final/README.md '1.101.0'). 주인은 1.100.0 전에 돌릴지 묻자 \"나중에\"라고 했음 (C-11): 다음은 1.120.0, 또는 주인이 말할 때"
+  last_large: 1.110.0               # 1.100.0 다음; 1.100.1 ~ 1.109.1 은 관련만
+  last_final: 1.110.0               # 주인의 말 "최종시험도 돌려." (C-33); 그 전에는 1.90.0 (final.tscn 만은 1.103.0 에서도)
+recommend_final: "1.110.0 에 다섯 모두 돌림 (옛 기대값을 보던 8 을 고쳐 평소로): 지금은 권할 것 없음. 그 뒤 최종 검사가 지키는 동작을 바꾸면 여기에 적음"
 counts_1_92_0: {run: 366, aim: 42, aim_fplus: 5, touch: 15, web_sound: 33, final_run: 1296, final_aim: 9, final_touch: 24}
 counts_1_93_0: {run: 375, aim: 44, touch: 17, final_run: 1302}   # 기록과 순위 run 15 · aim 2 · touch 2 더함, run 6 을 최종으로
 counts_1_94_0: {run: 391, web_sound: 40, final_run: 1302}   # 스테이지 2 음악 run 16 · fight 2 에 1 · web_sound 7 더함; run 은 통째로 돌림 (391, 159 s)
@@ -272,6 +273,15 @@ counts_1_97_0: {run: 402, aim: 47, touch: 19, web_sound: 48, final_run: 1335}   
 counts_1_98_0: {run: 417, aim: 47, touch: 19, web_sound: 48, final_run: 1335}   # 스테이지 3 의 코뿔소 run 14 (rhino) 와 하늘 run 1 (sky) 더함; 관련 묶음만 돌림 (417 은 셈으로 낸 수)
 counts_1_99_0: {run: 410, aim: 47, touch: 19, web_sound: 48, final_run: 1364}   # 스테이지 3 의 얼룩말 run 13 (zebra), 동물의 피 run 9 (blood), 코뿔소의 걸음 run 1 (rhino) 더함, 예전 얼룩말의 모양을 보던 최종 1 지움, 50번을 채운 30 (1.77.1 의 화염방사기 1, 1.78.0 의 4-1, 1.80.0 의 코인 등) 을 최종으로 옮김; run 은 통째로 돌림 (410, 12월 23일)
 counts_1_99_1: {run: 410, aim: 48, touch: 19, web_sound: 48, final_run: 1366}   # 하늘과 3-1 의 먼 산 run 2 (sky) · aim 1 (sky; vulkan 으로도 따로) 더함, run 2 (roomlook 1, coin 1) 를 최종으로 옮김; run 과 aim 을 통째로 돌림 (aim 719 s, LIMIT_S 900)
+counts_1_110_0: {run: 920, aim: 72, touch: 27, fight: 95, web_sound: 36, living_bots: 4, server: 70, final_run: 1565, final_aim: 14, final_touch: 24, final_fight: 6, final_web_sound: 21}   # 대규모 시험 + 최종 시험 (주인의 말 C-33). 최종장 run 109 · fight 4, 프레임 우선·자동 run 5 (pc), 그림을 들여오는 설정 run 1 (packs), 5-3 의 튕김과 인형의 자리 run 3 (lfoes) 더함; 최종 14줄을 평소로 되돌리고 50번을 채운 13 을 최종으로; run 은 tools/run_side.py 로 넷에 나눠, 그리고 하나로 한 번
+counts_1_109_1: {run: 801, aim: 61, touch: 27, fight: 91, web_sound: 36, final_run: 1566, final_aim: 14, final_touch: 24, final_fight: 6, final_web_sound: 21}   # 관련 시험만: 설정의 "그래픽"에 적힌 화질 기준 (주인의 말 C-32; ladder 의 최종 하나를 평소로 다시 쓰고 pc 에 하나 더함; 셈으로 낸 수)
+counts_1_109_0: {run: 799, aim: 61, touch: 27, fight: 91, web_sound: 36, final_run: 1567, final_aim: 14, final_touch: 24, final_fight: 6, final_web_sound: 21}   # 관련 시험만: 총의 예비탄 run 3 (rounds) 더함, 최종 다섯의 기대값을 고침, 50번을 채운 run 29 (coinlog 16, zmusic 11, rhino 2) 를 최종으로 (799 는 셈으로 낸 수: 828 - 29); run 은 통째로, fight 는 1·2-1·2-N·2-2·5, aim 은 guns
+counts_1_108_0: {run: 825, aim: 61, touch: 27, fight: 91, web_sound: 36, final_run: 1538, final_aim: 14, final_touch: 24, final_fight: 6, final_web_sound: 21}   # 관련 시험만: 새 제목과 저장 폴더 run 4 (name) · web_sound 1 더함, 50번을 채운 run 21 (smusic 8, view3 13) · touch 3 · aim 5 (초기화면) · web_sound 21 (소리 섞기, 스테이지 5 음악, 스테이지 1 노래; 최종 모드 --final 을 새로 만듦) 을 최종으로; run 은 name·accounts·font·starting·release·packs·coinshop·smusic·view3, touch 와 aim 은 title, 서버 시험을 돌림 (825·61·27 은 셈으로 낸 수)
+counts_1_107_0: {run: 842, aim: 66, touch: 30, fight: 91, web_sound: 56, final_run: 1517, final_aim: 9, final_touch: 21, final_fight: 6}   # 관련 시험만의 차례지만 다섯 세션을 합쳐 run·fight·touch 를 통째로, aim 은 통째로(opengl3)와 묶음마다(vulkan) 돌림. 합친 세션들의 run 201 (스테이지 1·1-2 의 사람과 1-3 결투, 2-N, 4 의 우주선과 순찰 로봇, 6 의 보상과 비기) 더함, 50번을 채운 run 17 을 최종으로 옮김. aim 의 patrol·worn·pc·finest 는 통째로 돌릴 때는 안 나옴
+counts_1_106_0: {run: 646, aim: 58, touch: 25, fight: 68, web_sound: 56, final_run: 1512, final_touch: 21, final_fight: 6}   # 관련 시험만의 차례지만 그림과 총·손을 모든 스테이지에서 고쳐 run·fight 를 통째로, aim 은 묶음마다 두 렌더러로 돌림. 설치판의 최고 run 7 · aim 3 (finest; vulkan 만, 통째로 돌릴 때는 안 나옴), 1인칭의 두 팔 run 4 (arms), 끌 때 run 1 (shut), 싸우는 화면의 숫자와 빛을 더하는 셰이더 run 2 (edge), 켜지는 동안과 처음 가는 스테이지 run 2 (starting) 더함, 50번을 채운 run 13 (코뿔소 9 등) 과 touch 1 (초기화면) 을 최종으로 옮김
+counts_1_105_0: {run: 643, aim: 58, touch: 26, fight: 68, web_sound: 56, final_run: 1499, final_fight: 6}   # 관련 시험만의 차례지만 그리는 방식을 거의 모든 곳에서 고쳐 run·fight 를 통째로, aim 은 묶음마다 두 렌더러로 돌림. PC 판의 낮음 run 37 (pc) · aim 4 (pc; opengl3 4, vulkan 3; 통째로 돌릴 때는 안 나옴), 광선검 조직원의 소매뼈 run 1 (saber) 더함, 50번을 채운 run 11 (5-2 욕실의 적·놀이·보스·화면) 을 최종으로 옮김; 최종 검사 하나 (낮음 아래의 단계) 의 기대값을 주인의 말대로 바꿈
+counts_1_104_1: {run: 613, aim: 58, touch: 26, fight: 68, web_sound: 56, final_run: 1488, final_fight: 6}   # 관련 시험만: 기린·코끼리의 다리가 몸에 이어지는지 run 1 (tame) 더함; run 은 tame·blood·view3, fight 는 3·7·8·view3 places, aim 은 tame (두 렌더러)
+counts_1_104_0: {run: 612, aim: 58, touch: 26, fight: 68, web_sound: 56, final_run: 1488, final_fight: 6}   # 관련 시험만: 길들인 동물의 초록 테두리 run 4 · aim 2 (tame) 더함, 50번을 채운 fight 2곳·3줄 (6-B 의 건물 소환전 둘, 6-A) 을 최종으로 (FINAL_PIECES 에 판 셋); run 은 tame·zebra·lion·rhino·blood·closing·sky·view3, fight 는 3·7·8·view3 places 와 옮긴 셋, aim 은 tame·sky 를 두 렌더러로 돌림 (612·58·68 은 셈으로 낸 수)
 counts_1_103_0: {run: 608, aim: 56, touch: 26, fight: 71, web_sound: 56, final_run: 1488, final_fight: 3}   # 관련 시험만: 스테이지 3 의 사자 run 19 (lion) 과 끌 때의 층·다시 시작할 때의 메모리 run 2 (closing) 더함, 50번을 채운 run 36 (코인 상점 16, 동료 응애 8, 발자국 5, 1-1·1-2 의 모습 3, 좀비 2, 거실 예고 1, 작전 판 1) 과 fight 1 (keys) 을 최종으로; run 과 fight 는 통째로 (여러 번), aim 은 sky·drone·queen, 웹 시험 둘을 돌림. 마지막 run 뒤에 50번을 채운 fight 2곳 (6-B 소환전 fight.gd:390, 6-A fight.gd:415) 은 다음 버전에 옮김 (FINAL_PIECES 에 그 판의 이름도)
 counts_1_102_0: {run: 623, aim: 56, touch: 26, fight: 72, web_sound: 56, final_run: 1452, final_touch: 20, final_aim: 9, final_fight: 2}   # 관련 시험만의 차례지만 보조 세션 여섯을 합쳐 모두 돌림 (최종만 안 돌림). 더한 묶음: queen, saucer, saber, vulcan, an2, saetbyol, headpop, rampart, colossus, giant, packs, torn; law 는 55; 50번을 채운 run 36곳을 최종으로
 counts_1_101_0: {run: 486, aim: 53, touch: 25, fight: 64, final_run: 1416, final_touch: 20, final_fight: 2}   # 관련 시험만이지만 두 브랜치가 거의 모든 곳을 건드려 run·fight·aim·touch 를 통째로 돌림. 주방 적 run 55 (kfoes; 합치며 더한 바람걸음 2 까지), 스테이지 6 의 법칙 run 39 (law) + 다시 쓴 12 · aim 3 · fight 의 lonekeys·law 더함, 50번을 채운 run 21 (zombie 13, accounts 5, living 3) 과 fight 2 (flame, sling) 를 최종으로 옮기고 fight 의 최종 모드를 만듦
@@ -287,6 +297,13 @@ by_area:
   savanna_music: ["run.tscn -- --only=smusic (22, 14 s; 1.96.0; 모든 음악의 층이 함께 시작하는지도)", 'fight 3', 'fight 7', 'fight 8', "node godot/tests/web_sound.js", "음악을 다시 만들면 python3 tools/check_savanna_music.py", "music.gd 의 _begin·_warm_set·_let_go 를 바꾸면 --only=smusic,zmusic,lmusic"]
   rhino: ["run.tscn -- --only=rhino (15, 20 s; 1.98.0)", 'fight 3', 'fight 7', 'fight 8', "소리를 바꾸면 node godot/tests/web_sound.js", "모양·피부를 바꾸면 tools/rhino/build.sh (주인의 사진 다섯 장 필요)"]
   zebra: ["run.tscn -- --only=zebra (13, 20 s; 1.99.0)", 'fight 3', 'fight 7', 'fight 8', "타는 모습이면 fight 'view3 places'", "소리를 바꾸면 node godot/tests/web_sound.js", "모양·줄무늬를 바꾸면 tools/zebra/build.sh (주인의 영상 둘 필요)"]
+  pc: ["run.tscn -- --only=pc,ladder (43+3, 1 min; 1.105.0, 1.110.0; 설치 파일의 낮음·PC 설정·미리 그려 두기)", "aim.tscn -- --only=pc 를 opengl3 와 vulkan 둘 다로 (5 / 4, 2~3 min; aim 을 통째로 돌릴 때는 안 나옴)", "얼마나 무거운지: bench.tscn (README '얼마나 무거운지 재기')"]
+  finest: ["run.tscn -- --only=finest (7, 30 s; 1.106.0; 설치판의 최고: 다른 단계·자동·웹에서는 모든 값이 제자리인지, 풀이 나지 않는 곳, 등불의 그림자, 총알 자국, 스테이지 6 의 불, 멀리 있는 장난감의 키·맞는 자리·총구가 그려진 자세의 것인지)", "aim.tscn -- --only=finest 를 vulkan 으로만 (3; 풀이 고리와 물건을 가리지 않는지, 바닥에 비치는지, 그림자)", "스테이지 5 의 방의 재질이면 aim.tscn -- --only=fplus --room=… (눈부심)"]
+  arms: ["run.tscn -- --only=arms,view3,packs (4; 1.106.0; 1인칭의 두 팔)", 'fight "view3 hands"', "총의 모양·손의 자리를 바꾸면 tools/arms/build.sh"]
+  shut: ["run.tscn -- --only=shut (1, 15 s; 1.106.0; 엔진이 셰이더를 만드는 중에 꺼도 끝나는지; tests/close.tscn 을 따로 켬)"]
+  edge: ["run.tscn -- --only=edge (2, 몇 초; 1.106.0; hud.gd 의 큰 글의 어두운 테두리, 빛을 더하는 셰이더마다 fog_disabled)"]
+  starting: ["run.tscn -- --only=starting (2, 몇 초; 1.106.0; 시작 그림 boot.png, 작전 판의 '처음 한 번만 그림을 준비합니다')", "시작 그림은 python3 tools/make_boot.py"]
+  tame: ["run.tscn -- --only=tame (5, 15 s; 1.104.0, 1.104.1; 길들인 동물의 초록 테두리, 기린·코끼리의 다리가 몸에 이어지는지)", "aim.tscn -- --only=tame 을 opengl3 와 vulkan 둘 다로 (2, 52 s 와 107 s)", 'fight 3', 'fight 7', 'fight 8', "타는 것을 바꾸면 fight 'view3 places'", "탈 수 있는 동물의 몸 (메시의 body 표시, 안장 ZebraTack), 카메라의 층, Gfx.PRIO_* 를 바꿀 때도"]
   blood: ["run.tscn -- --only=blood (9, 20 s; 1.99.0)", 'fight 3', 'fight 7', 'fight 8']
   sky: ["run.tscn -- --only=sky (3, 15 s; 1.98.0, 1.99.1)", "aim.tscn -- --only=sky 를 opengl3 와 vulkan 둘 다로 (1, 2~3 min; 1.99.1)", "안개·그늘·반투명한 것의 셰이더 (gfx.gd FOG_SHADER·SHOWN_GLSL·SKY_BACK, aoview.gd) 나 World.FAR 를 바꿀 때도", "Forward+ 의 연기만: aim.tscn -- --only=fplus --room=smoke"]
   drone: ["run.tscn -- --only=drone (18, 25 s; 1.100.0; 스테이지 4-1·4-2 의 드론 A)", "aim.tscn -- --only=drone 을 opengl3 와 vulkan 둘 다로 (2, 20~50 s)", 'fight 4', "소리를 바꾸면 node godot/tests/web_sound.js", "모양·칠을 바꾸면 tools/drone/build.sh (사진 없이도 됨)"]
@@ -295,13 +312,13 @@ by_area:
   queen: ["run.tscn -- --only=queen (20; 1.102.0; 4-2 의 여왕벌드론)", "aim.tscn -- --only=queen 을 opengl3 와 vulkan 둘 다로", 'fight 4', 'fight 14', "드론 A 와 함께 쓰는 것이면 --only=drone,queen", "소리·음악이면 node godot/tests/web_sound.js", "모양을 바꾸면 tools/queen/build.sh"]
   saucer: ["run.tscn -- --only=saucer (5, 30 s; 1.102.0; 4-3 응애의 비행접시·별·레이저 라이플)", "응애의 얼굴·몸을 바꾸면 --only=pal 도"]
   torn: ["run.tscn -- --only=torn (1; 1.102.0; 스테이지 5 브리핑의 뜯긴 포장)"]
-  closing: ["run.tscn -- --only=closing (2; 1.103.0; 그림자용 메시와 3인칭에서 감추는 것이 Forward+ 에서 layers 0 이 되지 않는지: Gfx.stand_layers; 스테이지를 다시 시작하면 앞 판의 적·몸·떼·거인·스테이지 6 의 싸움과 맵이 메모리에서 사라지는지, 열 스테이지: Foe.gone, World.dispose, Realm.clear; BUGS.md 의 1.103.0)"]
-  saber: ["run.tscn -- --only=saber (22; 1.102.0; 1-2 의 광선검 조직원)", 'fight 5', "할아버지와 함께 쓰는 것이면 --only=saber,elder", "모양·칠·몸짓을 바꾸면 tools/saber/build.sh (주인의 그림 셋 등 필요)"]
+  closing: ["run.tscn -- --only=closing (3; 1.103.0; 2-2 의 거인은 1.105.0; 그림자용 메시와 3인칭에서 감추는 것이 Forward+ 에서 layers 0 이 되지 않는지: Gfx.stand_layers; 스테이지를 다시 시작하면 앞 판의 적·몸·떼·거인·스테이지 6 의 싸움과 맵이 메모리에서 사라지는지, 열 스테이지: Foe.gone, World.dispose, Realm.clear; BUGS.md 의 1.103.0)"]
+  saber: ["run.tscn -- --only=saber (23; 1.102.0, 1.105.0; 1-2 의 광선검 조직원)", 'fight 5', "할아버지와 함께 쓰는 것이면 --only=saber,elder", "모양·칠·몸짓을 바꾸면 tools/saber/build.sh (주인의 그림 셋 등 필요)"]
   headpop: ["run.tscn -- --only=headpop,zombie (10 + ; 1.102.0)", 'fight 2']
   rampart: ["run.tscn -- --only=rampart (23, 30 s; 1.102.0; 2-1)", 'fight 21', "벽·초소의 모양이면 'view3 camera'", "수를 바꾸면 ui.gd NOTE[21] 과 codex.gd 도"]
   colossus: ["run.tscn -- --only=colossus (32, 90 s; 1.102.0; 2-2)", 'fight 22', "하늘·안개면 --only=sky 두 렌더러로", "모양·칠을 바꾸면 tools/colossus/build.sh"]
   giant: ["run.tscn -- --only=giant (12; 1.102.0; 5-2 의 보스와 컷씬)", 'fight.tscn -- --one="giant"', "대사면 --only=font", "모양·칠을 바꾸면 tools/giant/build.sh (주인의 그림 넷 필요)"]
-  final_chapter: ["run.tscn -- --only=vulcan,an2,saetbyol (7 + 10 + 10; 1.102.0; 쓰는 스테이지는 아직 없음)", "눈으로: vulcan_show.tscn, an2_show.tscn, saetbyol_show.tscn"]
+  final_chapter: ["run.tscn -- --only=vulcan,an2,saetbyol,singung,troops (7 + 11 + 11 + 11 + 7; 모델들)", "최종장1: run.tscn -- --only=airbase,battery,afilm,ascreens (24 + 15 + 3 + 12, 3 min), fight.tscn --one=\"fight 25\"", "최종장2: run.tscn -- --only=ground,goals,gscreens (11 + 9 + 10, 2 min), fight.tscn --one=\"fight 26\"", "화질 두 끝: --only=grades (5)", "봇: raid_bot.tscn, ground_bot.tscn", "눈으로: vulcan_show, an2_show, saetbyol_show, singung_show, troop_show, final_show .tscn"]
   packs: ["run.tscn -- --only=packs (3, 몇 초; 1.102.0)", "모델을 만들거나 빛을 구우면 ./tools/pack_res.sh 부터"]
   view3: ["run.tscn -- --only=view3 (18; 1.95.1)", 'fight.tscn --one="view3 camera" / "view3 hands" / "view3 keys" / "view3 places" / "third 1" "third 2" "third 4" "third 9"', "aim.tscn -- --only=view3 (3)", "touch.tscn -- --only=view3 (2)",
           "총·장난감 총의 모양이나 재장전을 바꾸면 'view3 hands' (손이 총에 붙어 있는지)"]
@@ -309,39 +326,42 @@ by_area:
   march_music: "검사는 run.gd _music() (6403줄부터, Main.music_for 와 Music 상태) — 전용 --only 묶음 없음 → run.tscn 전체 (3 min) 또는 _only 에 묶음을 새로; node godot/tests/web_sound.js 도"
   screen_text: "run.tscn -- --only=font; 스테이지 5 손글씨 글꼴에 없는 글자면 tools/make_toy_font.py"
   always: "build/linux/Yarr07.x86_64 --headless -- --smoke → 'smoke: ok' (스테이지마다 2초씩; 내놓는 판을 export 한 뒤)"
-only_groups: [accounts, font, ladder, toyroom, skill, toyorder, noshop, steady, pal, coin, coinshop, coinlog, records, roomlook, ultra, zombie, replay, steps, kitchen, kfoes, bath, living, lscreens, lmusic, lfoes, zmusic, smusic, view3, rhino, sky, zebra, lion, blood, drone, elder, release, law, queen, saucer, vulcan, an2, saetbyol, saber, headpop, rampart, colossus, packs, giant, torn, closing]   # noshop 은 1.93.0 부터 최종 시험에만: final.tscn -- --only=noshop; records 와 view3 는 run·touch·aim 에 (1.93.0, 1.95.0); sky 와 drone 은 run 과 aim 에 (1.99.1, 1.100.0; aim 의 것은 opengl3 와 vulkan 둘 다로)
+only_groups: [accounts, font, ladder, toyroom, skill, toyorder, noshop, steady, pal, coin, coinshop, coinlog, records, roomlook, ultra, zombie, replay, steps, kitchen, kfoes, bath, living, lscreens, lmusic, lfoes, zmusic, smusic, view3, rhino, sky, zebra, lion, blood, drone, elder, release, law, queen, saucer, vulcan, an2, saetbyol, saber, headpop, rampart, colossus, packs, giant, torn, closing, tame, pc, arms, finest, shut, edge, starting, men, ship, duel, duelyou, duelhim, duelsee, endless, patrol, worn, undead, name, bugs, rounds, singung, airbase, battery, afilm, ascreens, troops, ground, goals, gscreens, grades]   # noshop 은 1.93.0 부터 최종 시험에만: final.tscn -- --only=noshop; records 와 view3 는 run·touch·aim 에 (1.93.0, 1.95.0); sky 와 drone 은 run 과 aim 에 (1.99.1, 1.100.0; aim 의 것은 opengl3 와 vulkan 둘 다로); tame 과 pc 도 run 과 aim 에 (1.104.0, 1.105.0; aim 의 pc 는 --only=pc 라고 할 때만); finest 도 run 과 aim 에 (1.106.0; aim 의 것은 vulkan 으로 --only=finest 라고 할 때만)
 glare_one_room: "aim.tscn -- --only=toy|fplus --room=kitchen|bath|living (1.97.0; fplus 는 방마다 2분쯤, 셋 모두면 10분 넘게); 연기만은 fplus --room=smoke (1.99.1)"
 glare_rule: "거의 흰 픽셀 (밝기 > 0.92) 화면 3% 미만, 두 렌더러 모두; 평균 밝기 하한 MEAN_*; 칠·플라스틱은 *Art.WHITE_CAP / RoomKit.cap"
-times_min: {run_full: 6, final: 4, aim_full: 13, touch_full: 7, web_sound: 6, living_bots: 7}   # 1.100.0 에 다른 시험과 나란히 돌려 잰 것 (final 은 1.90.0)
-sizes_1_103_0: {setup_exe: 112956570, index_pck: 91509244, myzak_zip: 97673082, artifact_MiB: 93.4}   # 마이작 ZIP 의 한도 100 MB 까지 2.3 MB 남음: 다음에 큰 모델을 더하려면 그림을 줄이거나 웹판의 묶음을 나눌 것 (README '묶음의 크기')
+times_min: {run_full: 15, run_side: 7, final: 5, fight: 8, aim_full: 13, touch_full: 7, web_sound: 6, living_bots: 7}   # run·final·fight 는 1.110.0 에, 나머지는 1.100.0 에 다른 시험과 나란히 돌려 잰 것
+sizes_1_110_0: {setup_exe: 281034737, app: 218741775, index_pck: 104191308, final_pck: 65126868}   # 1.109.1 은 152173747, 153498804, 103693744. index.pck 은 한도까지 666292 바이트 남음: 다음 브랜치를 합치면 넘을 수 있음 (12월 27일의 stage5 만 해도 게임에 20 MB 쯤을 더함: art/wife 9.7, sounds/vault_* 4)
+sizes_1_106_0: {setup_exe: 124640032, index_pck: 93084984, artifact_MiB: 94.9}   # 늘어난 것은 1인칭의 두 팔 (고운 메시와 그림은 설치 파일에만). 1.105.0 은 113005637, 91554320, 93.4
+sizes_1_103_0: {setup_exe: 112956570, index_pck: 91509244, myzak_zip: 97673082, artifact_MiB: 93.4}   # (1.105.0 부터 마이작 ZIP 을 만들지 않아 그 한도 100 MB 는 상관없음)
 sizes_1_102_0: {setup_exe: 111611715, index_pck: 90014744, myzak_zip: 96329619, artifact_MiB: 92.1}   # 크기를 줄인 길은 README '묶음의 크기'
 sizes_1_101_0: {setup_exe: 81660197, index_pck: 59591500, myzak_zip: 66322535, artifact_MiB: 63.5}   # 1.100.1 은 80601728, 58335808, 65233229, 62.4; 1.100.0 은 80602124 (릴리스의 것), 58335776, 65233274; 1.99.1 은 71280373, 48652700, 55789761
-sizes_limit: "GitHub 은 파일 하나가 100 MiB(104,857,600) 를 넘으면 push 를 거절함; 아티팩트는 한 번에 64 MiB 까지 (넘으면 바뀌지 않은 engine.wasm 을 빼거나 두 번에 나눠 올림); 마이작 ZIP 은 100 MB. 1.102.0 에 보조 세션 여섯을 모두 합침: 모델·구운 빛의 .res 를 한 덩어리로 묶고 (tools/pack_res.sh, 모델을 만들거나 빛을 구운 뒤 돌림) 최종장의 모델과 소리 (art/vulcan, art/an2, art/saetbyol, sounds/s4_*; 25 MB 쯤) 는 쓰는 스테이지가 없어 내보내지 않음 (export_presets.cfg 네 설정의 exclude_filter; run.gd _packs 가 봄). 최종장의 스테이지를 만들면 그 줄에서 빼야 하고, 그때 마이작 ZIP 이 100 MB 를 넘으니 그림을 줄이거나 최종장을 따로 받게 나눔. 아껴 둔 것: 큰 그림 열 장의 lossy_quality 0.94 → 0.90 이면 3 MB 쯤. 저장소 전체는 5.2 GB (12월 23일, gh api repos/… .size; GitHub 의 권장은 5 GB 아래, 많아야 10 GB). 설치 파일과 마이작 ZIP 은 1.100.1 부터 저장소에 넣지 않으므로 (아래 releases) 내놓을 때마다 웹판(index.pck)만큼, 60 MB 쯤만 늘어남. Setup.exe 는 릴리스에 있으니 100 MiB 를 넘어도 됨 (릴리스의 파일은 2 GiB 까지); 이제 먼저 차는 것은 index.pck (push 의 100 MiB) 와 마이작 ZIP (100 MB)"
+sizes_limit: "GitHub 은 파일 하나가 100 MiB(104,857,600) 를 넘으면 push 를 거절함; 아티팩트는 한 번에 64 MiB 까지 (넘으면 바뀌지 않은 engine.wasm 을 빼거나 두 번에 나눠 올림). 1.102.0 에 보조 세션 여섯을 모두 합침: 모델·구운 빛의 .res 를 한 덩어리로 묶고 (tools/pack_res.sh, 모델을 만들거나 빛을 구운 뒤 돌림) 최종장의 모델·그림·소리·음악은 1.110.0 부터 설치 파일과 앱에는 들어가고, 웹판만 따로 받음 (final.pck, tools/final_pack.sh, FinalPack.OWN = \"Web\" 의 exclude_filter; run.gd _packs 가 봄). 아껴 둔 것: 큰 그림 열 장의 lossy_quality 0.94 → 0.90 이면 3 MB 쯤. 저장소 전체는 6.4 GB (12월 26일, gh api repos/… .size; 12월 23일에는 5.2; GitHub 의 권장은 5 GB 아래, 많아야 10 GB). 거의 모두 지난 버전의 기록이고, 줄이는 법은 README 'GitHub 용량과 지난 기록' (C-31). 설치 파일은 1.100.1 부터 저장소에 넣지 않으므로 (아래 releases) 내놓을 때마다 웹판(index.pck)만큼, 60 MB 쯤만 늘어남. Setup.exe 는 릴리스에 있으니 100 MiB 를 넘어도 됨 (릴리스의 파일은 2 GiB 까지); 이제 먼저 차는 것은 index.pck (push 의 100 MiB)"
 ```
 
 ```yaml
 releases:   # 1.100.1 부터 (주인의 말 C-14 '릴리스로 옮기기', C-15 'GitHub이 올리게 하기')
-  what: "Yarr07-Setup.exe 와 Yarr07-myzak.zip 은 GitHub Releases v<버전> 에만; 저장소의 download/ 에는 그 이름의 폴더(옛 주소로 온 사람을 보내는 쪽)만"
+  what: "Yarr07-Setup.exe 는 GitHub Releases v<버전> 에만; 저장소의 download/ 에는 그 이름의 폴더(옛 주소로 온 사람을 보내는 쪽)만. Yarr07-myzak.zip 은 v1.104.1 의 것이 마지막 (1.105.0, 주인의 말 C-23 '이제 마이작판은 아에 만들지도 말고'; 만들던 tools/build_myzak.sh, tools/myzak.html, tests/web_myzak.js 는 1.109.0 뒤에 지움, 주인의 말 C-31)"
   why_actions: "클라우드 세션은 릴리스를 만들거나 고칠 수 없음 (gh api -X POST repos/…/releases 가 403 'Creating, editing, or deleting releases is not permitted for this session type'). 보고 받는 것(GET)은 됨"
   how: "main 에 새 version/name 이 올라오면 .github/workflows/release.yml → tools/release/release.sh new·engine·build·check·publish; 시험한 파일(tools/release/sha256.txt)과 바이트까지 같을 때만 냄"
   same_bytes: "music/*.import 61개를 저장소에 (그 안의 uid 는 처음 들여온 때의 내용으로 정해지고 곡을 다시 만들어도 그대로라 폴더마다 다름); main.tscn 의 노드에 unique_id (없으면 내보낼 때마다 난수); SOURCE_DATE_EPOCH = notes.md 첫 줄의 날짜; tools/windows_icon.ico. 새 곡은 .import 도 커밋. 1.101.0 부터 fonts/*.import 8개도 저장소에 (글자를 더한 글꼴은 여기서는 옛 uid, 새 폴더에서는 새 uid 라 1.101.0 의 첫 실행이 멈췄음), 나머지 .import 와 godot/.godot 은 build_godot.sh 가 지우고 새로 들여옴 (그동안 시험을 돌리지 않음)"
   look: "tools/release/release.sh status; 안 나왔으면 gh api repos/wonbin641/legendary-octo-waffle/actions/runs/<id>/jobs 와 그 기록"
+  on_windows: "릴리스 뒤에 같은 workflow 의 두 번째 일 windows 가 GitHub 의 Windows 컴퓨터 (그래픽 카드 없음, WARP) 에서 tools/release/windows.sh 를 부름: 설치 /S, --headless -- --smoke, 세 번 켜기 (탐색기에서 파일을 골라 Enter; 고화질 · 처음 켠 낮음 = 스스로 한 번 다시 켜짐 · 두 번째 낮음), 저마다 Enter 로 스테이지 1 까지 가며 화면마다 몇 초 움직이고 멈췄는지 (moves/a little/still/stuck) 와 맨 앞에 온 때를 적음, 제거; 막지는 않음. 결과는 tools/release/release.sh windows (그림은 일의 기록에 실려 와 build/windows-check 에 풀림; 그래픽 카드가 없어 시간은 앞 버전의 기록과만 견줌; 1.106.0)"
 ```
 
 ## 7 · release (CLAUDE.md '브랜치와 내놓기' 순서)
 
 ```sh
 # 1 버전: godot/export_presets.cfg (version/name, file_version, product_version "x.y.z.0") + godot/project.godot (config/version) + tools/release/notes.md (첫 줄 "# x.y.z (한국 날짜)", 새로워진 것 두세 줄)
-GODOT=$(which godot) ./tools/build_godot.sh          # godot-web/, build/godot-artifact/ (12 MB 조각 자동), build/Yarr07-myzak.zip (한도: ZIP 100 MB, 풀어서 300 MB, 파일 2,000)
+GODOT=$(which godot) ./tools/build_godot.sh          # godot-web/, build/godot-artifact/ (12 MB 조각 자동)
 ./tools/build_windows.sh                             # GODOT 없으면 PATH 의 godot; NSIS 필요; 길면 백그라운드
-tools/release/release.sh tested                      # 두 파일의 해시 → tools/release/sha256.txt (notes.md 첫 줄이 이 버전이어야 함)
+tools/release/release.sh tested                      # 설치 파일의 해시 → tools/release/sha256.txt (notes.md 첫 줄이 이 버전이어야 함)
 godot --headless --path godot --export-release "Linux" "$PWD/build/linux/Yarr07.x86_64"
 build/linux/Yarr07.x86_64 --headless -- --smoke      # smoke: ok
-# 아티팩트: list_files → publish_files 두 번 (한 번에 64 MiB 까지; base_version = 지금 판, shared_live=public, artifact_title="Yarr 07 Godot", label=x.y.z): 첫 번에 build/godot-artifact 의 새 조각 다섯 (g버전-1 ~ 5.wasm), 둘째 번에 나머지 조각과 index.html 을 올리고 옛 조각은 remove. 조각의 이름에 버전이 있어 (1.103.0) 올리는 사이에도 열려 있는 판이 온전함. engine.wasm · index.js · 소리 파일 둘은 엔진이 바뀔 때만
+# 아티팩트: list_files → publish_files 두세 번 (한 번에 64 MiB 까지; base_version = 지금 판, shared_live=public, artifact_title="국방온라인: 야르07", label=x.y.z): 첫 번에 build/godot-artifact 의 새 조각 다섯 (g버전-1 ~ 5.wasm), 다음 번에 나머지 조각과 최종장의 묶음 (f<해시 8자>-1 ~ 6.wasm, 1.110.0 부터; 최종장의 파일이 그대로면 이름도 그대로라 다시 올리지 않음), 마지막 번에 index.html 을 올리고 옛 조각은 remove. 올린 결과의 warnings 에 "can't be reviewed" 가 있으면 조직 밖에서는 아티팩트가 통째로 열리지 않음: 그 파일을 고쳐 다시 올림 (1.110.0 에 조각 하나가 '<' 로 시작해 그랬음; build_godot.sh 의 cut_up 이 막음). 조각의 이름에 버전이 있어 (1.103.0) 올리는 사이에도 열려 있는 판이 온전함. engine.wasm · index.js · 소리 파일 둘은 엔진이 바뀔 때만
 #   페이지의 <meta name="claude:search"> 는 서버가 바라는 짧은 설명 (tools/build_godot.sh 가 넣음, 1.100.0; 게임이 달라지면 고침)
 python3 tools/make_review_bundle.py                  # 스크립트가 바뀌었으면 download/yarr07-code-review.zip 다시
 git commit -F feature.txt                            # "Stage 5-1: … (x.y.z)" 영어, 본문에 무엇·왜; ledger.json·리뷰 묶음 포함
-git add tools/release/sha256.txt godot-web/index.html godot-web/index.pck
+git add tools/release/sha256.txt tools/release/apk.sig godot-web   # (index.html, index.pck, final.pck)
 git commit -m "Release x.y.z: web and Windows installer"
 git push origin demon-maps:main && git push origin demon-maps   # 50 MB 넘는다는 GitHub 경고(index.pck)는 평소. 파일 하나 100 MiB 부터는 push 가 거절됨: 위 sizes_limit
 # 세션 브랜치: 그 세션 시스템 프롬프트가 정한 이름. 강제 push 없이:
@@ -349,6 +369,7 @@ git push origin demon-maps:main && git push origin demon-maps   # 50 MB 넘는�
 gh api "repos/wonbin641/legendary-octo-waffle/actions/runs?per_page=1" --jq '.workflow_runs[] | [.head_sha[0:7], .status, .conclusion]'
 curl -sI https://wonbin641.github.io/legendary-octo-waffle/godot-web/index.pck   # content-length == godot-web/index.pck 크기
 tools/release/release.sh status                      # push 하고 4분쯤 뒤: 릴리스가 나왔는지, 시험한 파일과 같은지, 받는 주소가 열리는지
+tools/release/release.sh windows                     # 그 뒤 15분쯤: 진짜 Windows 에서 설치하고 켜 본 결과와 그림
 # 커밋 꼬리줄은 그 세션의 지시대로. 그다음 한국어 보고서 (CLAUDE.md '보고서 형식')
 ```
 
@@ -356,7 +377,7 @@ tools/release/release.sh status                      # push 하고 4분쯤 뒤: 
 
 ```yaml
 speech: "한국어 해요체; 라벨은 답의 첫 글 첫 줄에 한 번; 상태 줄·보고서에는 다시 안 씀"
-pc_only: "Android 앱 만들지 않음, 지우지 않음; 휴대폰 브라우저 막지 않음; 1.81.0 앱이 같은 클라우드 저장을 읽고 다시 올려도 진행이 사라지지 않게"
+pc_only: "서비스는 PC만; Android 앱은 1.107.0부터 테스트용으로 다시 만들어 릴리스에 올림(주인의 말 C-26), 옛 앱은 1.109.0 뒤에 지움(주인의 말 C-31); 휴대폰 브라우저 막지 않음; 1.81.0 앱이 같은 클라우드 저장을 읽고 다시 올려도 진행이 사라지지 않게"
 no_touch: ["src/", "맨 위 index.html, game.js", "android/"]
 tests: "돌린 시험은 모두 통과; 지우거나 느슨하게 하지 않음; 기대값은 요청된 동작일 때만 바꾸고 보고서에 적음; 새 기능엔 새 검사"
 secrets: "키·비밀값은 저장소·채팅에 적지 않음 (환경 변수로만)"
@@ -419,6 +440,63 @@ skills: ["game-detail-bar (SKILL.md 59 KB, 무거움)", "game-asset-pipeline"]
   known_weak: ["모두 사람이 해 보지 않음 (봇과 자동 조작), 소리는 사람 귀로 못 들어 봄", "드워프의 보상이 있으면 스테이지 2 에서 거의 지지 않음 (감염·중독 면역)", "2-2 는 코인 없이 봇 열둘 가운데 둘만 이김", "1-2 의 광선검 열다섯이 한꺼번에 나오면 칼 든 조직원의 1.8~1.9배, 여왕벌은 4 m 앞에서 가장 높은 화질일 때 한 프레임 159 → 484 ms (이 컨테이너; 화질을 낮추면 가벼운 여왕벌이 나옴)", "최종 검사 열 곳 넘게 바뀜: 최종 시험을 권함"]
   owner_decides: "1-2 칼빛 (빨강 한 자루 / 파랑 두 자루 그대로?), 샛별-4 의 날개 길이 28.4 m (그림) 또는 35 m 쯤 (분석), 샛별-9 의 소리, 2-2 보스의 음악, 5-2 거인의 싸움, 오크·악마의 보상"
   next: "사자 (C-19 의 뒷부분) 는 1.103.0 에 함 (아래)"
+- id: final_chapter_1_110_0
+  what: "C-33 (주인의 말 \"응 프레임 우선을 모니터 주사율에 맞추게 바꿔. 그리고 자동은60hz에 맞추고. 둘다 claude.md와 인게임내 똑같이 적어 놔야한다. 그리고 C-ㄱ,ㄴ,ㄷ,ㅁ 과 메타세션인 ㄱ까지 체크해서 브랜치합쳐. 용량부족하면 말하고. 최종시험도 돌려.\"): C-ㄴ stage-final 을 합침 (최종장1·최종장2, 신궁과 두 군인, 군인들; README '스테이지 최종장1', '스테이지 최종장2'), 프레임 우선과 자동 (README '프레임 우선은 모니터 주사율에, 자동은 60Hz에'). C-ㄱ·C-ㄷ·C-ㅁ·ㄱ 의 브랜치에는 1.107.0 뒤의 새 일이 없었음"
+  state: done
+  code: {pace: "main.gd pace()·_paced(), world.gd gfx_pace·gfx_aim·govern·SPARE, ui.gd GFX·GFX_SAY", chapter: "scripts/final/ (최종장1: battery·airraid·finalfilm …, 최종장2: field*·assault*·skirmish·mates·covers), finalpack.gd (웹판이 따로 받는 final.pck)", tests: "tools/run_side.py (평소 시험을 나눠 함께 돌림), run.gd 의 body_only (-- --body)"}
+  met: "최종장의 그림 열다섯 장의 .import 가 godot/.gitignore 에 빠져 있어서 새로 받은 폴더에서는 최종장2 에 땅이 없었음 (BUGS.md 1.110.0) → 넣고 packs 가 보게 함. 주인공의 예전 이름이 든 커밋은 합치지 않고, 지금 이름 (봉준서) 으로 다시 만든 같은 일을 합침: origin/stage-final 은 그대로라 C-ㄴ 은 다음 일을 main 의 새 브랜치에서 시작할 것. 거실의 균형 봇이 총알이 모자라 실패한 것 (1.109.0 의 권총 1,080발) 을 고치다가 5-3 의 버그 둘을 찾아 고침: 벽에 겹친 장난감이 방 반대편으로 튕김 (LivingFoes.kept), 마트료시카의 다음 인형과 숨바꼭질이 가구 속으로 (KsMatryoshka._emerge_spot · _game_place) (BUGS.md 1.110.0). C-ㄹ 의 stage5 도 이 파일들을 고치니 합칠 때 살필 것"
+  known_weak: ["최종장 둘은 사람이 해 보지 않음 (봇만), 소리는 사람 귀로 못 들어 봄", "최종장의 밝은 활주로와 구름 위에서는 주황색 안내 글씨가 잘 안 보임 (글자의 테두리가 얇음)", "어느 그래픽 카드에서도 재지 못함", "144Hz: 붐비는 곳은 프로세서의 셈만 7 ~ 8.4 ms 라 (이 컨테이너) 144 를 못 채울 수 있음; 그때는 단계를 내리지 않음"]
+  released: "2026-12-27 04:05 (한국): 릴리스 v1.110.0 의 두 파일이 시험한 것과 바이트까지 같음; GitHub 의 Windows 컴퓨터에서 설치하고 세 번 켠 점검 통과; 아티팩트는 조각 하나를 고쳐 다시 올림 (BUGS.md 1.110.0)"
+  owner_decides: "최종장의 전쟁이 실제 전쟁인지, 2028년 가상현실 훈련 속의 일인지 (C-ㄴ 의 질문; C-28 의 설정과 이어짐)"
+  not_merged: ["C-ㅂ claude/focused-cannon-ue6a4b (도감의 보스마다 '자세히 보기' 쪽, 커밋 5; 끝남, 주인이 부르지 않음)", "C-ㄹ stage5 (일하는 중)"]
+- id: gfx_standards_1_109_1
+  what: "C-32 (주인의 말 \"… 화질 기준을 claude.md에도 적고 게임 안에도 적어놔. '최고(고정)' 이렇게 적혀있는걸 '최고(가능한 최고의 그래픽)' 이렇게 적어. …\"): 단계마다의 기준 (매우 높음 RTX 5060, 높음 4060, 보통 3060, 낮음 2060 에서 144Hz) 을 CLAUDE.md '그래픽의 목표와 화질 기준' 의 표와 설정의 '그래픽' 에 적음"
+  state: "글은 done. 기준에 맞는지는 아직 모름 (카드가 없어 못 잼)"
+  code: "ui.gd GFX·GFX_WEB·PC_NOTE, main.gd perf_format ('직접 고름'), run.gd _ladder·_pc_screen"
+  measured: "그림 없이 셈만: 붐비는 여섯 곳 (1, 2-1, 3-1, 5-1, 5-3, 1.110.0 의 최종장2) 의 느린 프레임이 이 컨테이너의 2.1 GHz Xeon 에서 7 ~ 8.4 ms; 144Hz 는 6.9 ms (README '화질 기준')"
+  waits_for: "RTX 5060·4060·3060·2060 이 있는 컴퓨터에서 F3 을 누른 화면 (주인)"
+  owner_decided: "프레임 우선은 모니터의 주사율에, 자동은 60Hz 에 (C-33, 1.110.0; 아래 final_chapter_1_110_0)"
+- id: old_versions_after_1_109_0
+  what: "C-31 (주인의 말 \"깃허브 용량이 부족하다는데 웹버전,마이작,안드로이드 옛버전 다 삭제해.\"; 물어본 것의 답: 기록에서는 '말씀하신 셋만', 웹판은 '옛 버전만 삭제', 릴리스 파일은 'GitHub 자동 작업으로') (README 'GitHub 용량과 지난 기록')"
+  state: "저장소와 릴리스의 옛 파일은 지움. 지난 기록에서 빼는 일은 아직 (6.36 → 4.84 GB; 복사본에서 연습함)"
+  waits_for: ["C-ㄹ stage5 를 합치고 내놓기 (C-ㄴ stage-final 은 1.110.0 에 합침)", "주인이 GitHub 의 'main 보호' 규칙을 잠깐 끄기"]
+  code: tools/slim_history.py
+  unknown: "클라우드 세션이 태그를 옮겨 올릴 수 있는지 (막히면 아무것도 안 바뀜)"
+- id: merge_1_107_0
+  what: "C-26 (주인의 말 \"… 안드로이드 앱은 상업용이 아니로 테스트용으로라도 있어야겠어. 다시 내놓아. claude/tender-newton-nwjyf3 브랜치 합쳐. 지금 작업 완료된 세션 브랜치 합쳐.\"): ㄱ claude/tender-newton-nwjyf3, C-ㄷ stage6-race (오크·악마의 보상, 비기의 범위 표시, 스테이지 6 의 이지모드), C-ㄱ stage4-drone-a (우주선의 모습, 격투 순찰 로봇), C-ㅁ stage1 (스테이지 1·1-1·1-2 의 모든 조직원, 1-3 광선검 결투, 낡은 컨테이너·크레인), C-ㅂ claude/focused-cannon-ue6a4b (2-N 무한 웨이브, 2-1 의 지는 법을 스테이지 2 와 같게, 좀비 스테이지에서 룬 갑주 없음, 2-2 의 넓어진 도시와 한 발에 터지는 머리), B 의 버그 노트를 합침. 그때 아직 일하던 두 브랜치는 합치지 않음: C-ㄹ stage5 (1e10ebc 까지 봄: 5-2 거인의 싸움과 컷씬), C-ㄴ stage-final (3a54a93 까지 봄: 최종장 1·2)"
+  state: done
+  code: {android: "tools/build_android.sh + tools/release/apk.py·apk.sig, release.sh 의 app (README '릴리스'); 서명 키는 이 컴퓨터에만", light: "Gfx.pic·light_pics, tools/half_pictures.py, export_presets.cfg 의 Web·Android exclude_filter (README '묶음의 크기'); 웹판의 데이터가 한도까지 1.2 MB 남음"}
+  met: "스테이지 6 의 액티브 스킬 셋과 악마의 날개와 드워프의 포탑은 1-3 결투에서 쓸 수 없게 함 (주인의 말 '주인공은 광선검밖에 못씀'); 저절로 되는 룬 갑주와 피의 갈증은 됨. 최고에서 우주선의 바닥판은 서 있는 것을 비춤 (ShipArt.mirror), 휴대폰의 우주선은 낮음의 모습. 바람걸음은 1.106.0 의 두 팔도 투명하게 함 (cloak.gd _arms). 2-2 의 거인에게 준 피해는 Enemies._yours 한 곳에서 피의 갈증과 포탑의 게이지로 감 (C-ㅂ 의 _fill 과 겹쳐서 하나만 남김). 숨은 나를 좀비가 찾는 자리는 Game._flow_at 과 Colossus._you (마지막으로 본 자리)"
+  known_weak: ["앱을 진짜 휴대폰에서 해 보지 못함 (여기에는 에뮬레이터가 없음)", "합친 것 모두 봇과 자동 조작으로만 봄", "순찰 로봇이 무거움: 로봇 여섯을 앞에 두면 웹판 낮음 518 → 755 ms (이 컨테이너)", "최종 검사 스물 남짓 바뀜: 최종 시험을 권함"]
+  owner_decides: "악마의 속삭임의 세 방식 가운데 하나 (C-ㄷ 는 시간정지를 권함), 순찰 로봇의 옆차기를 더 자주?, 바닥의 노란 선과 07 도 바래게?"
+- id: pc_high_1_106_0
+  what: "C-23 의 뒷부분 (주인의 말은 아래 pc_low_1_105_0): 설치 파일의 최고를 사양 상관없이 가장 좋은 그림으로 (README 'PC 판의 최고'), 모든 단계의 1인칭 두 팔·총알 자국·스테이지 6 의 불 (README '모든 단계에서 달라진 것'), 끌 때 멈추던 것 (BUGS.md 1.106.0)"
+  state: done
+  code: {all: "finest.gd (Finest.dress: 단계를 정한 뒤와 스테이지를 지은 뒤; polish·room = 비치는 바닥, fade = 등불의 그림자가 옮겨 갈 때)", grass: "lawn.gd (Lawn.Plot: 스테이지가 땅을 지으며 말함; village·safari·elfwood·plain·demonroad.gd)", ao: "aoview.gd set_fine", arms: "armart.gd + tools/arms/ (build.sh 10분쯤; MakeHuman 의 자료 필요, 사진은 쓰지 않음)", holes: "fx.gd decal + tools/make_holes.py", fires: "Village.build_fires 를 demonroad.gd·plain.gd 도 씀 (자기 주사위 R)", quit: "gfx.gd wait_looks, main.gd NOTIFICATION_EXIT_TREE", far_toys: "toyfoes.gd _far_as (멀리 있는 장난감의 키·맞는 자리·총구 = 그려진 자세의 것)", numbers: "hud.gd _t, EDGE_FROM (16 px 이상의 글에 어두운 테두리)", starting: "project.godot boot_splash/*.pc + boot.png (tools/make_boot.py); rehearsal.gd share·LONG → ui.gd making (작전 판의 br_wait)", boxes: "living_fx.gd·kitchen_haze.gd·saetbyolart.gd fog_disabled", third_person_hand: "hero.gd short"}
+  choices: ["최고를 직접 고를 때만 (gfx_mode == high): 자동은 싸우는 중에 오르내려서, 켜질 때마다 엔진이 셰이더를 다시 만들고 바닥이 눈앞에서 바뀜", "풀은 땅의 깊이로 그림: 경고 고리·떨어진 물건을 가리지 않음 (난이도가 단계마다 같게)", "스테이지 1 의 하얀 눈과 가림은 주인의 파일 그대로"]
+  gotchas: ["스테이지를 짓는 코드에서 randf/randi 를 더 쓰면 전체 난수 차례가 밀림 (스테이지 2 의 불: randf() 와 randf_range() 는 뽑는 수가 다름)", "GDScript 의 재질을 polish 에 맡기면 제 값도 기억함: 스테이지 밖에서 그 재질의 값을 바꾸면 되돌릴 때 옛 값이 됨", "MultiMesh 의 vertex() 에서 MODEL_MATRIX 는 이미 하나하나의 자리를 품음", "색 그림을 source_color 로 읽고 Gfx.albedo_of 에 넣으면 하얘짐: 직접 선형으로 바꾸기 (lin)", "엔진의 WorkerThreadPool 은 낮은 순위의 일이 둘 넘게 남은 채 닫으면 끝나지 않음 (tests/close.gd -- bare)", "사방으로 비추는 등 (OmniLight3D) 하나는 그림자 지도에서 이웃한 두 칸을 씀: 사분면을 나누지 않으면 (SUBDIV_1) 말없이 그림자가 없음 (finest.gd _picture 는 SUBDIV_4 = 등 여덟 몫)", "멀리 있는 것으로 바뀌는 거리는 단계마다 다름 (Gfx.seem_far; 28 m 가 낮음 21.5, 최고 56): 멀 때 멈추는 셈이 싸움에 닿으면 단계마다 난이도가 달라짐 (장난감은 고침; 다른 스테이지의 사람·동물·로봇은 멀리서도 같은 자리로 맞음)"]
+  known_weak: ["진짜 그래픽 카드에서는 재지 못함", "Windows 파일은 GitHub 의 Windows 컴퓨터 (그래픽 카드와 소리 없음) 에서만 켜 봄: release.sh windows", "풀·반사는 자동 조작과 그림으로만 봄"]
+  next: "주인이 고르면 배경 모델을 스테이지마다 새로 (스테이지 2 의 고깔 나무 등)"
+- id: pc_low_1_105_0
+  what: "C-23 의 앞부분 (주인의 말 \"이제 마이작판은 아에 만들지도 말고 사실 최종은 스팀에 올릴거라 pc다운로드 판이 아닌 웹버전은 삭제될거야. 그러니까 pc다운로드 판에 많은 노력을 기울여. 최고그래픽은 화질과 그래픽을 사양상관없이 최고로 하는것에 신경쓰고 낮은 그래픽은 최적화에 신경을 많이써. 렉이 안걸리고 낮은 사양에서도 원활하게 돌아가도록\"): 마이작 묶음을 그만두고, 설치 파일의 낮음을 가볍게, PC 설정 셋 (README 'PC 판의 낮음과 PC 설정')"
+  state: done
+  code: {levels: "world.gd (GFX_PC, UNDER_PC, SEEM, govern, card_step, gfx_pace; 웹과 함께 쓰는 GFX_LEVELS·UNDER_SHARE 는 최종 검사가 지키는 값이라 그대로)", light_renderer: "renderer.gd + project.godot 의 project_settings_override=user://renderer.cfg", picture: "picture.gd (LAID_SHADER 윤곽, most 화소의 한도)", shadow: "moonshadow.gd (LIGHT_SHADER, GREYS, be_calm)", first_use: "rehearsal.gd + 각 클래스의 first()", cpu: "enemies.gd _separate, phys.gd flow_thread, custom.gd _made, animals.gd _gait", settings: "ui.gd _pc_rows, store.gd CHOICES (vsync, fpsCap, draw)"}
+  gotchas: ["renderer.cfg 가 저장 폴더 (~/.local/share/godot/app_userdata/Yarr! 07) 에 남으면 그 컴퓨터의 모든 실행이 OpenGL 이 됨: 시험은 Renderer.path 를 바꾸고 pretend = true", "--rendering-method gl_compatibility 와 --headless 를 함께 주면 가벼운 쪽의 모습으로 돌아감 (화면 없이)", "무슨 일이 생겨야 나오는 재질을 새로 만들면 first() 에 넣기: 빠진 것은 bench.tscn 의 --first --arms, 스테이지의 끝은 --ends", "Forward+ 는 MSAA 그림의 깊이를 평균 내어 내줌 (yard_edges)", "extra_cull_margin 은 노드의 크기를 곱한 뒤에 셈: 아주 작게 그린 것은 custom_aabb 로", "SubViewport 의 등 그림자 (positional_shadow_atlas_size) 는 기본이 0"]
+  known_weak: ["진짜 그래픽 카드에서는 재지 못함 (이 컨테이너에는 없음; F3 의 다섯째 줄이 카드가 일한 시간)", "낮음으로 처음 켤 때 게임이 스스로 한 번 다시 켜짐 (창이 닫혔다 열림)", "설치한 뒤 스테이지마다 처음 한 번은 작전 판이 잠깐 끊김 (셰이더를 만드는 동안)"]
+  steam: "Valve 의 안내로는 스팀판의 게임 안 결제는 스팀 지갑 (마이크로트랜잭션 API) 으로만: 지금의 토스페이먼츠 코인 상점은 스팀판에 그대로 쓸 수 없음 (12월 24일에 봄; 주인이 계약하기 전에 알려야 함)"
+  next: "최고는 1.106.0 에 함 (위의 pc_high_1_106_0)"
+  left_out: "아래 tame_line_1_104_0 의 left_out (여섯 브랜치는 합치지 않음)"
+- id: tame_line_1_104_0
+  what: "C-22 (주인의 말 \"길들여진 동물은 초록색 테두리로 알아볼수있게 표시해줘.\") 로 한 일: 스테이지 3·3-1·3-2 에서 한 번 탄 동물 (얼룩말·기린·코끼리) 둘레에 초록 선 (README '길들인 동물의 초록 테두리')"
+  state: done
+  code: {all: "tameline.gd (TameLine: World 의 자식, Picture 보다 먼저 만듦)", hooks: "world.gd (tame, stage, clear), main.gd (카메라가 층 14 를 뺌, tame.en), game.gd (warm), gfx.gd (PRIO_LINE 125)"}
+  layer: "렌더 층 14 = TameLine.LAYER (길들인 동물의 메시가 자기 층에 더해 가짐; 게임 세계를 보는 카메라는 모두 이 층을 뺌: 새 카메라를 만들면 main.cam 의 cull_mask 를 베끼거나 set_cull_mask_value(TameLine.LAYER, false)). 쓰는 층: 1 세계, 11 MoonShadow.CASTER, 12 LAMPLESS, 14 여기, 15 C-ㄱ 의 BAKED (안 합침), 16 STAND_IN, 17 AoView, 18 IN_HAND, 19 MAIN_ONLY, 20 MoonShadow.ENCODE"
+  then: "1.104.1: 기린·코끼리 (브라우저판의 상자 모델) 의 다리가 몸에서 떨어져 선이 조각마다 둘러지던 것을 어깨·엉덩이 공으로 이음 (animals.gd quad_spec; HITS 는 그대로)"
+  choices: ["가린 것 너머로는 안 보임", "타고 있는 동물에는 없음 (조준을 가림), 처음 탄 순간에만 1초쯤 반짝임", "화면에 길들인 동물이 없으면 아무것도 더 그리지 않음"]
+  gotchas: ["호환 렌더러의 PROJECTION_MATRIX[1][1] 은 음수 (위아래를 뒤집어 그림): abs()", "Gfx.SHOWN_GLSL 안의 이름 (far_m …) 과 겹치는 uniform 은 Forward+ 에서만 'Redefinition'", "밝은 순 초록은 톤 매핑 (ACES) 에서 연두가 됨: (0.27, 0.785, 0.2) 가 거의 끝"]
+  known_weak: ["사람 손으로 해 보지 못함 (자동 조작과 그림으로 봄)", "소프트웨어 렌더러에서만 잼: 길들인 셋이 앞에 보일 때 한 프레임이 웹 렌더러 +0.6 %, Forward+ +11 % (거친 값; README 의 성능)"]
+  left_out: "1.103.0 뒤에 올라온 보조 세션들의 새 일은 합치지 않음 (12월 24일 14:55 UTC 에 봄; 여섯 모두 도는 중): C-ㄷ stage6-race b58c433 (엘프의 바람걸음을 Q 로 쓰는 스킬로, 오크의 보상 피의 갈증·전쟁의 포효, 악마의 보상 날개·속삭임, 한 판은 한 종족으로), C-ㄹ stage5 5155586 (5-2 의 전격의 거인과 싸우는 규칙과 봇 셋), C-ㅂ claude/focused-cannon-ue6a4b 8464a75 (2-N; 최종 검사 여덟의 셈이 바뀌니 합치면 최종 시험을 권함), C-ㄱ stage4-drone-a 7da2b8f (스테이지 4 우주선 안을 주인의 복도 모습으로), C-ㅁ stage1 43a7b2a (스테이지 1·1-1·1-2 의 모든 사람을 깎은 몸으로 = d5f5fb6 까지; 1-3 의 광선검 결투는 만드는 중), C-ㄴ stage-final 48f76c8 (신궁과 두 병사, 공군기지 습격은 만드는 중)"
+  when_merging: ["층 14 를 쓰는 브랜치는 아직 없음 (6개 모두 봄)", "C-ㄷ 의 animals.gd 가 타고 내리는 곳 (ride_on·get_off) 을 바꾸면 --only=tame 의 '언제' 를 봄", "여섯을 모두 합치면 모델과 소리가 19 MB 쯤 늘어 GitHub 의 파일 하나 (100 MiB, 웹판의 index.pck) 를 넘음: 웹판 데이터를 둘로 나누거나 웹판의 내보내기에서만 큰 그림을 빼는 길 (해 보지는 않음; 마이작 ZIP 은 1.105.0 부터 만들지 않음)"]
 - id: lion_1_103_0
   what: "C-19 의 뒷부분 (주인의 말 \"2. 스테이지3의 사자이다. 최고화질3d 모델링으로 만들어.  동영상은 사자가 스킬인 포효를 쓰는 순간이다.\") 으로 한 일: 스테이지 3·3-1·3-2 의 모든 숫사자를 주인의 사진 다섯 장대로 깎은 모델로, 포효의 몸짓과 소리는 동영상대로 (README '스테이지 3의 사자')"
   state: done
@@ -426,7 +504,7 @@ skills: ["game-detail-bar (SKILL.md 59 KB, 무거움)", "game-asset-pipeline"]
   known_weak: ["가까이서 무거움: 사자 하나가 고운 메시로 9만 4천 삼각형 (그래서 12 m 안에서만 씀)", "소리는 사람 귀로 못 들어 봄", "갈기는 아주 가까이서 보면 사진의 가는 털보다 굵은 묶음으로 보임 (묶음 하나가 삼각형 여덟에서 열둘)"]
   shade: "MoonShadow.FUR (5): 스테이지의 그늘은 받고 AO 는 비켜 감 (사자의 몸과 털, 코뿔소). 웹판은 World.shadow_fur 가 그늘 층의 둘째 번 그리기 (style 의 ride 인 3·3-1·3-2 만). 그늘 층의 값은 World._shade_set 으로 넣어야 둘에 다 들어감. 얼룩말은 예전 그대로 (AO 받음)"
   met: "사자를 넣다가 찾은 예전 버그 셋도 고침 (BUGS.md 의 1.103.0): 끌 때 엔진이 멈추던 것 (Gfx.stand_layers), 다시 시작할 때마다 앞 판이 메모리에 남던 것 (Foe.gone, World.dispose, Realm.clear), 가장 좋은 화질에서 코뿔소의 접힌 살이 검은 띠가 되던 것 (위의 shade). 검사 --only=closing, lion"
-  left_out: "1.102.0 뒤에 올라온 보조 세션들의 새 일은 합치지 않음 (12월 24일 13:41 UTC 에 다시 봄): C-ㄷ stage6-race b58c433 (엘프의 바람걸음을 Q 로 쓰는 스킬로, 오크의 보상 피의 갈증·전쟁의 포효, 악마의 보상 날개·속삭임, 한 판은 한 종족으로), C-ㄹ stage5 8009fe7 (5-2 의 전격의 거인과 싸우는 규칙과 봇 셋), C-ㅂ claude/focused-cannon-ue6a4b e1c1eb1 (2-N; 최종 검사 여덟의 셈이 바뀌니 합치면 최종 시험을 권함), C-ㄱ stage4-drone-a 812bb1b (스테이지 4 우주선 안을 주인의 복도 모습으로), C-ㅁ stage1 은 d5f5fb6 까지 (스테이지 1·1-1·1-2 의 모든 사람을 깎은 몸으로; 그 뒤의 47238c1 은 1-3 을 만드는 중이라 '아직 합치지 말 것' 이라고 적혀 있음), C-ㄴ stage-final 96f9867 (신궁과 두 병사)"
+  left_out: "아래 tame_line_1_104_0 의 left_out (더 새로 봄)"
   when_merging: ["C-ㄷ: 바람걸음 때 동물이 나를 못 보는 것 (Foe.eyes·gaze, WindWalk) 을 lionart.gd 에도 넣음 (_mind 에 주는 cam.origin 과 near 두 곳: 그 브랜치가 zebraart.gd 에 한 것 그대로), 포효는 animals.gd 에 이미 있음", "C-ㅁ: 그 브랜치의 BUGS.md 에 '남은 문제' 로 있는 둘 (메모리에 남음, 끌 때의 엔진 경고) 은 여기서 고쳤으니 지움; 할아버지·광선검의 shade() 는 같은 뜻을 풀어 쓴 것이라 그쪽 것을 받음", "새 스테이지나 새 몸은 --only=closing 의 목록에 더함"]
   next: "주인이 악마의 보상, C-ㄹ 의 5-2 거인 싸움 규칙, 2-2 보스의 음악을 정하면 그것부터. C-ㄷ·C-ㅁ 은 주인이 합치라고 하면 다음 버전에"
 - id: readme_phase_wording
@@ -445,7 +523,7 @@ skills: ["game-detail-bar (SKILL.md 59 KB, 무거움)", "game-asset-pipeline"]
 - id: bath_balance
   what: "욕실이 주방 바로 다음이 된 뒤의 난이도 (fight 19: 봇 6~11개 잡고 16~34 s 에 쓰러짐)"
 - id: bugs
-  what: "BUGS.md '한눈에': 진짜 문제 남은 21건, 리뷰 밖 3건 (1.100.0 에 제트팩의 작은 틱 소리: 주인이 고치지 말고 적어만 두라고 함), 확인 못 한 14건 (스테이지 5 방들에 걸린 열린 항목은 없음)"
+  what: "BUGS.md '한눈에': 진짜 문제 남은 19건, 리뷰 밖 12건 (1.100.0 에 제트팩의 작은 틱 소리: 주인이 고치지 말고 적어만 두라고 함), 확인 못 한 16건 (1.107.0)"
 ```
 
 ## 10 · recipes
@@ -462,7 +540,7 @@ route  → main.gd music_ctx: Store.TOY_MAP 으로 고름 (living_for 를 일반
 feed   → To<Room>.music(player, foes) (ToyLiving.music 처럼: 숨는 곳 = ToyRoom.hiding, 가까운 적, 싸움 열기)
 tests  → run.gd _only 에 새 묶음 (예: kmusic, bmusic; 본보기 _living_music 15460줄, 두 벌을 넘나드는 곡은 _village_music 15846줄 (1.94.0)); kitchen / bath 묶음의 "the march's quiet verse plays under …" 검사 (12973, 13239줄) 는 ToyRoom.hiding 을 봄 → 새 곡도 숨는 곳을 쓰면 그대로, 행진곡이 아니게 되면 그 글만 고치고 보고서에 적음; _music() 의 행진곡 검사는 방 (9) 에 그대로; web_sound.js 에 층 동시 시작·멈춤 검사
 docs   → AUDIO.md 새 절 (파일·바이트), README 그 방 절과 음악 절, CLAUDE.md 관련 시험 줄
-size   → pck 가 커지면 조각은 자동; 마이작 한도 확인
+size   → pck 가 커지면 조각은 자동; 웹판의 index.pck 은 100 MiB 아래
 ```
 
 ### R2 · 효과음·바탕 소리 (예: 욕실 물방울, 환풍기)

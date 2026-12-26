@@ -412,6 +412,7 @@ static func struck(_b: ToyBreak, e: Enemies.Foe, at: Vector3, _dir: Vector3, _we
 	if str((e.k.get("hit", {}) as Dictionary).get("id", "")) == "sac": LivingFx.sfx_near("toy_frog_tongue", at, 0.5, 0.05, 1.3)
 
 ## the materials and meshes made ahead (behind the loading card): its giant bubble's, the films', its sac's
+static func looks() -> Array: return [LivingFx.film_inside()]   # (the bubble round you, seen from in it)
 static func extras() -> void:
 	KeepsakeArt.mesh("frog_giant", _giant_mesh, 0); LivingFx.film_mat(); LivingFx.film_inside(); _sac_mat()
 
@@ -500,8 +501,8 @@ static func _hop(e: Enemies.Foe, d: Vector2) -> void:
 ## on whatever it comes down on with a clank, squashed
 static func _flight(e: Enemies.Foe, dt: float) -> void:
 	var k := e.k; k.hop_t = float(k.hop_t) + dt
-	var hv: Vector2 = k.h_v; var y0 := e.pos.y
-	var res: Array = Phys.move_xz(e.pos, hv.x * dt, hv.y * dt, e.R * 0.8, e.H * 0.8, 0.0); e.pos = res[0]
+	var hv: Vector2 = k.h_v; var y0 := e.pos.y; var was := e.pos
+	var res: Array = Phys.move_xz(e.pos, hv.x * dt, hv.y * dt, e.R * 0.8, e.H * 0.8, 0.0); e.pos = res[0]; LivingFoes.kept(e, was, hv.x * dt, hv.y * dt)
 	if bool(res[1]): k.h_v = hv * 0.3
 	e.vy -= HOP_G * dt; e.pos.y += e.vy * dt
 	var c := Phys.ceil_at(e.pos.x, y0, e.pos.z, e.R * 0.7, e.H)
@@ -540,7 +541,7 @@ static func _slap(t: ToyFoes, e: Enemies.Foe) -> void:
 	var to := Vector2(p.pos.x - e.pos.x, p.pos.z - e.pos.z); var d := to.length()
 	k.tng_t = 0.0; k.tng_l = clampf(d - TONGUE_P.z - Player.R * 0.5, 0.5, float(TONGUE.reach) + 0.3)
 	LivingFx.sfx_near("toy_frog_tongue", LivingFoes.world_of(e, TONGUE_P), 1.0, 0.05)
-	if d < TONGUE_P.z + float(TONGUE.reach) + Player.R and LivingFoes.faces(e, to, 0.6) and absf(p.pos.y - e.pos.y) < 1.5:
+	if LivingFoes.strikes(e, d, to, TONGUE_P.z + float(TONGUE.reach) + Player.R, 0.6, 1.5):
 		LivingFoes.hit_you(e, float(TONGUE.dmg), e.pos, 2.5)
 	LivingFoes.done(e, 1.0)
 ## shot in its sac while it swells: it goes down, no giant bubble this time

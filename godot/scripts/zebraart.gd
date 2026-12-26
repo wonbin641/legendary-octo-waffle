@@ -293,7 +293,7 @@ class Rig:
 	var tack: MeshInstance3D = null; var tmat: ShaderMaterial = null   # the saddle and rein, from when you first get on it
 	var under: MeshInstance3D = null; var umat: ShaderMaterial = null; var spots := PackedVector4Array([Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO])   # (the shade on the ground)
 	var rng := RandomNumberGenerator.new()   # its own: how it looks never draws on the fights' numbers
-	var lod := -1; var tick := 0; var acc := 0.0; var clock := 0.0; var fresh := true
+	var lod := -1; var tick := 0; var shift := 0; var acc := 0.0; var clock := 0.0; var fresh := true   # (shift: not everyone further off is worked out in the same frame, 1.105.0)
 	var phone := false   # (drawn on a phone: Enemies.phone)
 	# the bones
 	var lp := ZebraArt._lp   # (each joint from its parent's, at rest)
@@ -329,7 +329,7 @@ class Rig:
 	## how far off it is: 0 close, 1, 2 far; and how finely it is drawn there (a phone never its finest mesh, as the rhino's)
 	func band() -> int:
 		var s: float = e.scale
-		var d: float = e.dist * e.lens; return 0 if d < NEAR_R * s else (1 if d < MID_R * s else 2)
+		var d: float = e.dist * e.lens * Gfx.seem; return 0 if d < NEAR_R * s else (1 if d < MID_R * s else 2)
 	func want_lod() -> int: return maxi(band(), 1 if phone else 0)
 	func _meshed() -> void:
 		var lw := want_lod()
@@ -367,12 +367,12 @@ class Rig:
 	func sync(dt: float, cam: Transform3D) -> void:
 		tick += 1; acc += dt; clock += dt
 		shade(); _meshed()
-		if tick % (band() + 1) != 0: return
+		if (tick + shift) % (band() + 1) != 0: return
 		var to: Vector3 = (e.pos as Vector3) - cam.origin
 		if to.dot(-cam.basis.z) < -4.0 and not fresh: return   # (behind you: it waits)
 		fresh = false
 		var real := acc; acc = 0.0; var st := minf(real, 0.1)
-		_go(st, real); _mind(st, cam.origin); _springs(st); _put(); _skin(); _shade_ground(0.0); wound.age(mat, st)
+		_go(st, real); _mind(st, e.eyes(cam.origin)); _springs(st); _put(); _skin(); _shade_ground(0.0); wound.age(mat, st)   # (eyes: Foe.gaze, 1.107.0)
 
 	# ---- how it goes: the prints of its feet, and the feet in the air ----
 	## where a foot stands beside the middle at this pace: nearer the middle line the faster it goes; standing, a little out of line
@@ -515,7 +515,7 @@ class Rig:
 	# ---- what it is at ----
 	## what the fight has it doing, as a pose to go to and how quickly
 	func _mind(dt: float, eye: Vector3) -> void:
-		var bs: String = e.bs; var st: String = e.state; var near: float = e.dist; var see := 0.0; var rate := 5.0
+		var bs: String = e.bs; var st: String = e.state; var near: float = e.dist if not e.gaze.is_finite() else 99.0; var see := 0.0; var rate := 5.0   # (near: nobody is, while it cannot see you: 바람걸음)
 		var by := "run" if pace > 5.6 else ("trot" if pace > 2.3 else ("walk" if pace > 0.35 else "stand")); var m := by; var still := by == "stand"; var left := 9.0   # (left: how much longer it stays at it)
 		if e.caged: see = 1.0 if near < 16.0 else 0.0
 		elif e.release_t > 0.0: m = "alert"; see = 0.8; rate = 7.0

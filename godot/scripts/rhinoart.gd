@@ -237,7 +237,7 @@ static func make(e, parent: Node3D, fx_, lab: bool) -> Rig:
 	r.mi = MeshInstance3D.new(); r.mi.name = "Rhino"; r.mi.mesh = meshes()[2]; r.mi.set_meta("body", true)
 	r.mi.custom_aabb = AABB(Vector3(-2.6, -1.2, -2.8), Vector3(5.2, 4.4, 5.8))   # (what the bones can reach, lying on its side too)
 	r.mat = ShaderMaterial.new(); r.mat.shader = shader(); var m := r.mat; var rg := r.rng
-	m.set_shader_parameter("skin_tex", load("res://art/rhino/rhino_skin.webp")); m.set_shader_parameter("bump_tex", load("res://art/rhino/rhino_bump.webp")); m.set_shader_parameter("noise_tex", RaceArt.noise_tex())
+	m.set_shader_parameter("skin_tex", load("res://art/rhino/rhino_skin.webp")); m.set_shader_parameter("bump_tex", Gfx.pic("res://art/rhino/rhino_bump.webp")); m.set_shader_parameter("noise_tex", RaceArt.noise_tex())
 	var tone := rg.randf_range(0.7, 0.84) if lab else rg.randf_range(0.9, 1.08); var warm := rg.randf_range(-0.035, 0.035)   # (each its own grey, a little warmer or colder; under the laboratory's bright lamps a darker one, as the photographs have it)
 	m.set_shader_parameter("tint", Vector3(tone * (1.0 + warm), tone, tone * (1.0 - warm * 1.3)))
 	m.set_shader_parameter("seed", Vector3(rg.randf() * 10.0, rg.randf() * 10.0, rg.randf() * 10.0))
@@ -281,7 +281,7 @@ class Rig:
 	var mi: MeshInstance3D; var mat: ShaderMaterial; var stand: MeshInstance3D = null   # (stand: what casts its shadow)
 	var under: MeshInstance3D = null; var umat: ShaderMaterial = null; var spots := PackedVector4Array([Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO])   # (the shade on the ground)
 	var rng := RandomNumberGenerator.new()   # its own: how it looks never draws on the fights' numbers
-	var lod := -1; var tick := 0; var acc := 0.0; var clock := 0.0; var fresh := true
+	var lod := -1; var tick := 0; var shift := 0; var acc := 0.0; var clock := 0.0; var fresh := true   # (shift: not everyone further off is worked out in the same frame, 1.105.0)
 	var phone := false   # (drawn on a phone: Enemies.phone)
 	# the bones
 	var lp := RhinoArt._lp   # (each joint from its parent's, at rest)
@@ -315,7 +315,7 @@ class Rig:
 	## how far off it is: 0 close, 1, 2 far; and how finely it is drawn there (a phone never its finest mesh, as the toys')
 	func band() -> int:
 		var s: float = e.scale
-		var d: float = e.dist * e.lens; return 0 if d < NEAR_R * s else (1 if d < MID_R * s else 2)
+		var d: float = e.dist * e.lens * Gfx.seem; return 0 if d < NEAR_R * s else (1 if d < MID_R * s else 2)
 	func want_lod() -> int: return maxi(band(), 1 if phone else 0)
 
 	## what casts its shadow: the stand-in while it casts at all (Enemies.cast_shadow), its own body never (as ZombieArt.Rig.shade),
@@ -339,12 +339,12 @@ class Rig:
 		shade()
 		var lw := want_lod()
 		if lw != lod: lod = lw; mi.mesh = RhinoArt.meshes()[lod]; stand.mesh = RhinoArt.meshes()[1 if lod == 0 else 2]
-		if tick % (band() + 1) != 0: return
+		if (tick + shift) % (band() + 1) != 0: return
 		var to: Vector3 = (e.pos as Vector3) - cam.origin
 		if to.dot(-cam.basis.z) < -5.0 and not fresh: return   # (behind you: it waits)
 		fresh = false
 		var real := acc; acc = 0.0; var st := minf(real, 0.1)
-		_go(st, real); _mind(st, cam.origin); _springs(st); _put(st); _skin(); _shade_ground(0.0); wound.age(mat, st)
+		_go(st, real); _mind(st, e.eyes(cam.origin)); _springs(st); _put(st); _skin(); _shade_ground(0.0); wound.age(mat, st)   # (eyes: Foe.gaze, 1.107.0)
 
 	# ---- how it goes: the prints of its feet, and the feet in the air ----
 	## where a foot stands beside the middle at this pace: nearer the middle line the faster it goes, and the hind feet under

@@ -272,7 +272,9 @@ static func flocks_tick(t: ToyFoes, dt: float) -> void:
 		if (f.birds as Array).is_empty(): continue
 		_brain(t, f, dt, now)
 		for e: Enemies.Foe in (f.birds as Array).duplicate():
-			if e.alive: _bird(t, f, e, dt, now)
+			if not e.alive: continue
+			if t.en.unseen(): t.en.wind.turn(e)
+			_bird(t, f, e, dt, now)
 	_apart(all)
 	_fire(t, all)
 
@@ -556,7 +558,7 @@ static func _launch(e: Enemies.Foe, body: Vector3, you: Vector3, late := 0.0) ->
 	LivingFx.sfx_near("toy_crane_dive", body, 1.0, 0.03)
 
 static func _dive(t: ToyFoes, e: Enemies.Foe, dt: float) -> void:
-	var k := e.k; var d: Vector3 = k.ddir; var d0: Vector3 = k.d0; var p := t.player; e.vel = Vector3.ZERO
+	var k := e.k; var d: Vector3 = k.ddir; var d0: Vector3 = k.d0; var p := t.en.body(); e.vel = Vector3.ZERO
 	var r0 := float(k.drun); var r1 := minf(r0 + DIVE * dt + float(k.get("dlate", 0.0)), float(k.dlen)); k.dlate = 0.0
 	if not bool(k.dhit) and p.hp > 0.0:   # its nose along this frame's way: you in reach of it?
 		var n := maxi(1, ceili((r1 - r0) / 0.35))
@@ -564,7 +566,7 @@ static func _dive(t: ToyFoes, e: Enemies.Foe, dt: float) -> void:
 			var r := lerpf(r0, r1, float(i + 1) / n); var nose := d0 + d * (r + NOSE * e.scale)
 			if _touches(p, nose, NOSE_R):
 				k.dhit = true; _set_body(e, d0 + d * r)
-				LivingFoes.hit_you(e, DIVE_HIT, nose - d * 1.5, 2.0); LivingFoes.thud(nose, 0.07, 5.0)
+				t.en.here(); LivingFoes.hit_you(e, DIVE_HIT, nose - d * 1.5, 2.0); LivingFoes.thud(nose, 0.07, 5.0)
 				LivingFx.sfx_near("toy_lv_hit_paper", nose, 1.0, 0.03, 0.85)
 				LivingFoes.done(e, 0.0)   # (its line flashes on its beat by itself)
 				k.cst = "fly"; k.fv = Vector3(d.x * 3.0, 7.5, d.z * 3.0); k.flap = 1.0

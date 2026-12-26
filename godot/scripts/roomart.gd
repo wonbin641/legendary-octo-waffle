@@ -178,6 +178,7 @@ uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_e
 uniform vec2 uv_scale = vec2(1.0, 1.0);
 uniform float rough = 0.8;
 uniform float metal = 0.0;
+uniform float spec = 0.5;   // (more at 최고, where it mirrors the room: Finest.room, 1.106.0)
 //AO
 varying vec3 wp;
 varying vec3 wn;
@@ -191,7 +192,7 @@ void vertex() {
 void fragment() {
 	ALBEDO = COLOR.rgb * texture(tex, UV * uv_scale).rgb;
 	METALLIC = metal;
-	SPECULAR = 0.5;
+	SPECULAR = spec;
 	ROUGHNESS = rough;
 	AO = room_ao(wp, normalize(wn));
 	AO_LIGHT_AFFECT = ao_light;

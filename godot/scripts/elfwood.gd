@@ -37,6 +37,7 @@ var world: World; var G: Node3D
 var kits: Array = []          # what is lit: a mesh for each stretch of the map (so the far end is not drawn from the near one)
 var glow := MeshKit.new()     # what shines by itself: runes, crystals, windows
 var clear := MeshKit.new()    # what is seen through: water, glass
+var lawn: Lawn.Plot = null    # where the short grass of 최고 grows (1.106.0)
 var mirrors := {}             # the silverwoods' trunks (their boxes): an elf's bolt glances off them
 var posts: Array = []         # where the elves stand: {type, x, y, z, yaw, perch}
 var trees: Array = []         # [x, z, r] (the map draws them)
@@ -164,6 +165,9 @@ func _meshes() -> void:
 func _ground() -> void:
 	for seg: Array in [[X0, -66.0, C_MOSS], [-66.0, 22.0, C_MOSS2], [22.0, PIT_X0, C_MOSS], [PIT_X1, 112.0, C_ROCK2.lerp(C_MOSS, 0.5)], [112.0, X1, C_STONE2]]:
 		slab(seg[0], -0.6, -WZ - 6.0, seg[1], 0.0, WZ + 6.0, seg[2])
+	# (1.106.0: the short grass of 최고, Lawn: on the moss west of the ravine)
+	lawn = Lawn.Plot.new(X0, -WZ - 6.0, PIT_X0, WZ + 6.0, C_MOSS); lawn.tall = 0.24; lawn.level = 0.028; lawn.straw = Color(Color("6fae8a"), 0.5); world.plot = lawn
+	lawn.rect(-66.0, -WZ - 6.0, 22.0, WZ + 6.0, C_MOSS2, 1.0); lawn.rect(PIT_X0 - 0.9, -WZ - 6.0, PIT_X0, WZ + 6.0, C_ROCK)
 	slab(PIT_X0, PIT_Y - 0.6, -WZ - 6.0, PIT_X1, PIT_Y, WZ + 6.0, C_ROCK2.darkened(0.15))
 	# the ravine's two faces (you cannot walk through them from below)
 	block(PIT_X0 - 0.8, PIT_Y, -WZ - 6.0, PIT_X0, 0.0, WZ + 6.0, C_ROCK)
@@ -172,7 +176,7 @@ func _ground() -> void:
 	var pts := [[-128.0, 0.0], [-108.0, -2.0], [-90.0, 2.5], [-70.0, -1.0], [-44.0, 0.0], [-6.0, 0.0], [20.0, 1.0], [46.0, 0.0], [PIT_X0, 0.0]]
 	for i in pts.size() - 1:
 		var a := Vector3(pts[i][0], 0.03, pts[i][1]); var b := Vector3(pts[i + 1][0], 0.03, pts[i + 1][1])
-		_k((a.x + b.x) * 0.5).strip(a, b, 3.2, C_PATH)
+		_k((a.x + b.x) * 0.5).strip(a, b, 3.2, C_PATH); lawn.strip(Vector2(a.x, a.z), Vector2(b.x, b.z), 3.3, C_PATH)
 	_k(96.0).strip(Vector3(PIT_X1, 0.03, 0), Vector3(113.0, 0.03, 0), 3.6, C_PATH)
 
 ## what grows on the ground west of the ravine: moss in lighter and darker patches (off the path and the pavilion's floor),
@@ -182,7 +186,8 @@ func _meadow() -> void:
 	for i in 150:
 		var x: float = R.rng(X0 + 20.0, PIT_X0 - 3.0); var z: float = R.rng(-WZ + 1.0, WZ - 1.0); var r: float = R.rng(1.2, 3.4)
 		if absf(z) < r + 3.0 or Vector2(x - WELL.x, z - WELL.z).length() < 15.5 + r: continue
-		_k(x).disc(x, 0.01 + (i % 4) * 0.005, z, r, [C_MOSS.darkened(0.2), C_MOSS2.lightened(0.08), C_MOSS.lerp(C_LEAF2, 0.4)][i % 3], 9)
+		var dc: Color = [C_MOSS.darkened(0.2), C_MOSS2.lightened(0.08), C_MOSS.lerp(C_LEAF2, 0.4)][i % 3]
+		_k(x).disc(x, 0.01 + (i % 4) * 0.005, z, r, dc, 9); lawn.disc(x, z, r, dc, [0.85, 1.15, 1.0][i % 3])
 	for i in 60:
 		var x: float = R.rng(X0 + 22.0, PIT_X0 - 3.0); var z: float = R.rng(-WZ + 1.5, WZ - 1.5); var col: Color = [C_CYAN, C_RUNE, C_VIOLET, Color("ffe9a8")][i % 4]
 		if Vector2(x - WELL.x, z - WELL.z).length() < 9.0: continue
@@ -256,7 +261,7 @@ func _border() -> void:
 ## 2-4, the Moonwell glade: open ground, the pavilion over the pond, low walls, the first decks at its far edge
 func _glade() -> void:
 	var k := _k(WELL.x); var wx := WELL.x; var wz := WELL.z
-	k.disc(wx, 0.04, wz, 15.0, C_MARBLE2.darkened(0.12), 28, 8.2)
+	k.disc(wx, 0.04, wz, 15.0, C_MARBLE2.darkened(0.12), 28, 8.2); lawn.disc(wx, wz, 15.2, C_MARBLE2)
 	# the pavilion's foot (two steps), its eight columns, its roof (which stops what comes down from above)
 	k.cyl(wx, 0.0, wz, 8.0, 8.0, 0.25, C_MARBLE2, 28); k.cyl(wx, 0.25, wz, 7.0, 7.0, 0.25, C_MARBLE, 28)
 	for b: Array in [[8.0, 3.3], [5.7, 5.7], [3.3, 8.0]]: wall(wx - b[0], 0.0, wz - b[1], wx + b[0], 0.25, wz + b[1])

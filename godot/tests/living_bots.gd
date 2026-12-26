@@ -4,16 +4,21 @@ extends Node
 ## "-- --one=<bot> <seed>"; a few at once, as tests/fight.gd's pieces):
 ##   skilled   0.5° of wobble in the hands, 0.25 s to react, shoots the weak parts when they are open (a tumbler's base at its
 ##             swing, a jack's head out, a top's sticker only from above, a marionette's strings first, a nutcracker's head or
-##             lever, a ballerina's key, a frog's sac), steps out of every warning before it strikes, jumps the matryoshka's shock
+##             lever, a ballerina's key, a frog's sac), steps out of every warning before it strikes, jumps the matryoshka's shock;
+##             spares its darts (1.110.0): aims down its sights at what is over 14 m off, and where darts glance off (SPARE: a top
+##             at full spin, a jack's shut box, the matryoshka turning) waits for a better moment, or turns to another
 ##   average   1.5°, 0.45 s, the body's middle, steps out of rings only, side-steps while it fights (as the fight bot)
 ##   careless  4°, 0.7 s, the nearest body, never dodges
 ## They cannot fall: each frame's loss is counted and the health put back (the damage they would have taken, which no
 ## invincibility lets them count: Store.god() keeps every blow off before it is summed). No vest and no helmet, so the count
-## is the toys' own. A blaster (AR-7: 270 darts) and the dart pistol, whose darts never run out, which they turn to when the
-## blaster is dry, as a person would.
+## is the toys' own. A blaster (AR-7: 510 darts) and the dart pistol, 1,092 more, which they turn to when the blaster is dry, as a
+## person would. (Till 1.108.0 the pistol's never ran out: since 1.109.0, the owner's "권총탄예비탄1080개로 해", all there is is 1,602,
+## and the skilled bot, shooting from the hip, a third of it past them, stood there with nothing left and three to five toys to go.
+## It aims now, as anyone good at it would with so many darts and no more. What is asked of it has not changed.)
 ## All three walk as a person does, on the walking grid searched from where they stand: to the nearest toy on foot, and to
 ## where it shows from (one up on the piano's top shows from across the room, not from under its keys; _vantage); out of a
-## corner the grid counts shut (the sofa's back and the side table, half a metre off both).
+## corner the grid counts shut (the sofa's back and the side table, half a metre off both; behind the radiator, a metre from the
+## wall and twenty long, out at its end: 1.110.0).
 ## The bounds (the guide's, 11.3), each with its reason: the skilled bot clears the room, all 100 with the matryoshka, within
 ## 900 s (the room can be finished, her five shells give way to a bot, so to a person; L-34); the average bot brings down 50
 ## within 300 s (an average player wakes her by the kills, before seven o'clock, 6.11; L-35); the careless one 20 within 300 s,
@@ -23,9 +28,9 @@ extends Node
 ## Run: godot --headless --path godot res://tests/living_bots.tscn   (one: ... res://tests/living_bots.tscn -- --one="skilled 7020")
 
 const BOTS := {
-	"skilled":  {"aim_err_deg": 0.5, "react": 0.25, "weak_parts": true,  "dodge": "all",   "turn": 9.0, "strafe": false, "near": 6.0, "far": 20.0},
-	"average":  {"aim_err_deg": 1.5, "react": 0.45, "weak_parts": false, "dodge": "rings", "turn": 6.0, "strafe": true,  "near": 6.0, "far": 24.0},
-	"careless": {"aim_err_deg": 4.0, "react": 0.70, "weak_parts": false, "dodge": "none",  "turn": 4.0, "strafe": false, "near": 0.0, "far": 26.0},
+	"skilled":  {"aim_err_deg": 0.5, "react": 0.25, "weak_parts": true,  "dodge": "all",   "turn": 9.0, "strafe": false, "near": 6.0, "far": 20.0, "sights": 14.0},
+	"average":  {"aim_err_deg": 1.5, "react": 0.45, "weak_parts": false, "dodge": "rings", "turn": 6.0, "strafe": true,  "near": 6.0, "far": 24.0, "sights": INF},
+	"careless": {"aim_err_deg": 4.0, "react": 0.70, "weak_parts": false, "dodge": "none",  "turn": 4.0, "strafe": false, "near": 0.0, "far": 26.0, "sights": INF},
 }
 const SEEDS := [7020, 7021, 7022]   # the first three of fight 20's ten
 const LIMITS := {
@@ -37,6 +42,12 @@ const DT := 1.0 / 30.0
 const SIGHT := 60.0          # how far a bot looks for a toy to shoot
 const WOBBLE_T := 0.35       # how often the hands' wobble is drawn again
 const LOST_T := 12.0         # walking at one it never sees: tried again later, the next nearest first
+## darts that do next to nothing: this many in a row that took less than this much of what they should, and the skilled bot holds
+## its fire at that one so long (s; about a bar of the waltz), and counts it so much further off (m) than it is. A weak part open
+## to it, and a string, are always worth a dart. And this many darts in a row that never reached the one they were for (the edge of the
+## coffee table was in their way, once, and it stood there till it had none left): it leaves that one be so long (s), and goes on to
+## another, or walks on till it sees it from elsewhere
+const SPARE := {"hits": 3, "under": 0.25, "t": 1.5, "m": 10.0, "past": 15, "leave": 3.0}
 var main
 var fails := 0
 var told := 0
@@ -136,7 +147,13 @@ func _fire(on: bool) -> void:
 	var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.pressed = on; main._unhandled_input(e)
 func _let_go() -> void:
 	for k in keys.keys(): _key(k, false)
-	_fire(false)
+	_fire(false); _sights(false)
+## the right button: down its sights, or up from them
+var _sighted := false
+func _sights(on: bool) -> void:
+	if on == _sighted: return
+	_sighted = on
+	var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_RIGHT; e.pressed = on; main._unhandled_input(e)
 ## turns the view by up to `rate` radians a second, as a hand on a mouse
 func _turn(pl, dyaw: float, dpitch: float, rate: float) -> void:
 	var s: float = pl.sens * 0.0021 * pl.sens_mul; var lim := rate * DT
@@ -151,7 +168,7 @@ func _walk_dir(pl, d: Vector2) -> void:
 func _play(bot: String, sd: int) -> Dictionary:
 	var B: Dictionary = BOTS[bot]
 	seed(sd); rng.seed = sd * 31 + BOTS.keys().find(bot)
-	_van.clear(); _side.clear()
+	_van.clear(); _side.clear(); _wait.clear(); _leave.clear()
 	KsMatryoshka._shown = false   # (every run the session's first meeting with her: she wakes as she does the first time)
 	main.command("start 20"); main.game.flow_budget = -1
 	var pl = main.player; var g = main.game; var en = main.enemies
@@ -164,6 +181,8 @@ func _play(bot: String, sd: int) -> Dictionary:
 	var wander := Vector2.ZERO; var wander_t := 0.0; var prog_t := 0.0; var prog_p := Vector3(pl.pos)
 	var mid_t := -1.0; var click := false; var hurt_by := {}; var on_kind := {}
 	var t_aim := 0.0; var t_fire := 0.0; var t_walk := 0.0; var t_dodge := 0.0; var tens: Array = []   # (where its time went; when each tenth kill came)
+	var open_part := false; var felt = null; var landed := 0; var took := 0.0; var hits1: int = hits0; var held := 0   # (what its last darts did to the one it is on; how often it held its fire)
+	var past := 0; var past_at = null; var shots1: int = shots0
 	for i in int(secs / DT):
 		if main.state == "cutscene":
 			if main.cut.kind() == "card": main.cut.skip()
@@ -184,11 +203,11 @@ func _play(bot: String, sd: int) -> Dictionary:
 			if got.is_empty(): cur = null
 			else:
 				if not is_same(got[0], cur): on_t = 0.0
-				cur = got[0]; aim_p = got[1]; aim_r = got[2]
+				cur = got[0]; aim_p = got[1]; aim_r = got[2]; open_part = got[3]
 		elif cur != null:
 			var again: Array = _aim_point(B, en, cur, eye)
 			if again.is_empty(): cur = null
-			else: aim_p = again[0]; aim_r = again[1]
+			else: aim_p = again[0]; aim_r = again[1]; open_part = again[2]
 		# the warnings: out of the way before they strike (the matryoshka's shock jumped)
 		var esc := _escape(B, pl)
 		if esc != Vector2.ZERO: t_dodge += DT
@@ -196,16 +215,17 @@ func _play(bot: String, sd: int) -> Dictionary:
 		var W: Dictionary = main.guns.w(); var st: Dictionary = main.guns.st()
 		if int(st.mag) == 0:
 			if float(st.reserve) > 0.0: _tap(KEY_R)
-			elif main.guns.cur != "pistol": _tap(KEY_2)   # (the blaster dry: the dart pistol, whose darts never run out)
+			elif main.guns.cur != "pistol": _tap(KEY_2)   # (the blaster dry: the dart pistol)
 		if cur != null:
 			on_t += DT; lost_t = 0.0
 			var to: Vector3 = aim_p - eye; var dist := to.length()
 			var want_yaw := atan2(-to.x, -to.z) + wob.x; var want_pitch := asin(clampf(to.y / maxf(dist, 0.001), -1.0, 1.0)) + wob.y
 			var dy: float = wrapf(want_yaw - pl.yaw, -PI, PI); var dp: float = want_pitch - pl.pitch
 			_turn(pl, dy, dp, float(B.turn))
+			_sights(dist > float(B.sights) and int(st.mag) > 0 and esc == Vector2.ZERO)   # (up from them to get out of the way: aiming, you walk at 0.6)
 			var lim := float(B.turn) * DT   # (what is still off once this frame's turn is made: the shot goes after it)
 			var settled := Vector2(dy - clampf(dy, -lim, lim), dp - clampf(dp, -lim, lim)).length() < clampf(0.6 * aim_r / maxf(dist, 0.5), 0.004, 0.05)
-			var go := settled and on_t >= float(B.react)
+			var go := settled and on_t >= float(B.react) and (open_part or not _waits(cur))
 			if go and not bool(W.get("auto", false)): click = not click; _fire(click)   # (one at a time: a press, a let go)
 			else: _fire(go)
 			t_aim += DT; on_kind[str(cur.type)] = float(on_kind.get(str(cur.type), 0.0)) + DT
@@ -220,7 +240,7 @@ func _play(bot: String, sd: int) -> Dictionary:
 					_key(side, true)
 				else: _key(KEY_A, false); _key(KEY_D, false)
 		else:
-			_fire(false)
+			_fire(false); _sights(false)
 			if esc != Vector2.ZERO: _walk_dir(pl, esc)
 			else:
 				t_walk += DT
@@ -248,7 +268,18 @@ func _play(bot: String, sd: int) -> Dictionary:
 		if stuck_t > 0.6: stuck_t = 0.0; _tap(KEY_SPACE)
 		last = Vector3(pl.pos)
 		var hp0: float = pl.hp
+		if not is_same(felt, cur) or open_part: felt = cur; landed = 0; took = 0.0
+		var its: float = float(felt.hp) if felt != null else 0.0
 		main.tick(DT)
+		if bool(B.weak_parts) and felt != null and not open_part:
+			landed += int(g.stats.hits) - hits1; took += its - float(felt.hp)
+			if landed >= int(SPARE.hits):
+				if felt.alive and took < float(SPARE.under) * float(W.dmg) * landed: _wait[felt.sid] = WaltzClock.game_t + float(SPARE.t); held += 1
+				landed = 0; took = 0.0
+		if not is_same(past_at, cur) or int(g.stats.hits) > hits1: past_at = cur; past = 0
+		elif cur != null: past += int(g.stats.shots) - shots1
+		if bool(B.weak_parts) and past >= int(SPARE.past): _leave[cur.sid] = WaltzClock.game_t + float(SPARE.leave); past = 0; cur = null
+		hits1 = int(g.stats.hits); shots1 = int(g.stats.shots)
 		if pl.hp < hp0:
 			dmg += hp0 - pl.hp; blows += 1
 			var by := _nearest_kind(en, pl); hurt_by[by] = snappedf(float(hurt_by.get(by, 0.0)) + hp0 - pl.hp, 1.0)
@@ -259,10 +290,20 @@ func _play(bot: String, sd: int) -> Dictionary:
 	var t := ticks * DT
 	var r := {"bot": bot, "seed": sd, "kills": int(g.kills), "cleared": g.ended and g.result == "clear", "mid_dead": mid_t >= 0.0 or (g.ended and g.result == "clear"),
 		"seconds": snappedf(t, 0.1), "mid_at": snappedf(mid_t, 0.1), "dmg": snappedf(dmg, 1.0), "blows": blows, "dpm": snappedf(dmg / maxf(t / 60.0, 0.001), 0.1),
-		"shots": int(g.stats.shots) - shots0, "hits": int(g.stats.hits) - hits0, "left": _left(en),
+		"shots": int(g.stats.shots) - shots0, "hits": int(g.stats.hits) - hits0, "held": held, "darts": _darts(), "left": _left(en),
 		"aiming": snappedf(t_aim, 0.1), "firing": snappedf(t_fire, 0.1), "walking": snappedf(t_walk, 0.1), "dodging": snappedf(t_dodge, 0.1), "tens": tens, "hurt_by": hurt_by, "on_kind": _snapped(on_kind), "where": _where(en)}
 	main.command("menu")
 	return r
+
+## whether it holds its fire at this one just now (SPARE), and which ones it leaves be
+var _leave := {}
+var _wait := {}
+func _waits(e) -> bool: return WaltzClock.game_t < float(_wait.get(e.sid, -1.0))
+## how many darts are left in both guns
+func _darts() -> int:
+	var n := 0
+	for id: String in ["rifle", "pistol"]: n += int(main.guns.wstate[id].mag) + int(main.guns.wstate[id].reserve)
+	return n
 
 ## the matryoshka broken for good (her last shell down)
 func _mid_down(en) -> bool:
@@ -300,15 +341,16 @@ func _where(en) -> Array:
 		if e.alive and out.size() < 12: out.push_back([str(e.type), int(roundf(e.pos.x)), int(roundf(e.pos.y)), int(roundf(e.pos.z))])
 	return out
 
-## the toy to shoot and where: [foe, point, its radius], or [] with none in sight
+## the toy to shoot and where: [foe, point, its radius, whether that is a weak part or a string], or [] with none in sight
 func _pick(B: Dictionary, en, eye: Vector3, cur) -> Array:
 	var best: Array = []; var bs := INF
 	if cur != null and cur.alive and not bool(B.weak_parts):   # (the one it is on, while it is in sight: as a person keeps to it)
 		var still: Array = _aim_point(B, en, cur, eye)
-		if not still.is_empty(): return [cur, still[0], still[1]]
+		if not still.is_empty(): return [cur, still[0], still[1], still[2]]
 	for e in en.list:
 		if not e.alive or e.ridden or e.tamed or e.caged: continue
 		if str(e.type) == "matryoshka": _met_her = true
+		if WaltzClock.game_t < float(_leave.get(e.sid, -1.0)): continue
 		var d := eye.distance_to(e.pos)
 		if d > SIGHT: continue
 		var ap: Array = _aim_point(B, en, e, eye)
@@ -318,8 +360,9 @@ func _pick(B: Dictionary, en, eye: Vector3, cur) -> Array:
 		if bool(B.weak_parts):
 			if bool(ap[2]): sc -= 12.0                       # (an open weak part, a string: that one first)
 			if str(e.k.get("verb", "")) != "": sc -= 6.0      # (one winding up a blow: before it lands)
+			if not bool(ap[2]) and _waits(e): sc += float(SPARE.m)   # (its darts glanced off this one a moment ago: another first)
 		if is_same(e, cur): sc -= 8.0                         # (stays on the one it is on, unless another pays far better)
-		if sc < bs: bs = sc; best = [e, ap[0], ap[1]]
+		if sc < bs: bs = sc; best = [e, ap[0], ap[1], ap[2]]
 	return best
 
 ## where on a toy the bot aims, its radius there, and whether that is a weak part (or a string) open to it now: [] when none
@@ -372,7 +415,8 @@ func _aim_at(e) -> Vector3:
 
 var _side := {}
 ## the way out of the warnings that will strike soon (a ring, a line, a cone), on the floor: ZERO when none has it in reach.
-## The skilled bot reads them all from their first beat; the average one rings only, and later
+## The skilled bot reads them all from their first beat, and gets out of the way of a top on its dash (1.110.0); the average one rings
+## only, and later
 func _escape(B: Dictionary, pl) -> Vector2:
 	var how := str(B.dodge)
 	if how == "none" or LivingFx.cur == null: return Vector2.ZERO
@@ -397,6 +441,11 @@ func _escape(B: Dictionary, pl) -> Vector2:
 				if not _side.has(w.id): _side[w.id] = 1.0 if off >= 0.0 else -1.0
 				away = n * float(_side[w.id])
 		if away != Vector2.ZERO and left < soon: soon = left; best = away
+	if how == "all":   # (and out of the way of a top on its dash as it comes: it bends, and glances off things, past the line it drew)
+		for e in main.enemies.list:
+			if str(e.type) != "spintop" or not e.alive or str(e.k.get("verb", "")) != "rush" or not LivingFoes.due(e) or bool(e.k.hit_done): continue
+			var u := Vector2(e.k.rdir.x, e.k.rdir.z); var v := P - Vector2(e.pos.x, e.pos.z); var n := Vector2(-u.y, u.x); var off := v.dot(n); var left := v.dot(u) / KsSpintop.DASH
+			if left > -0.1 and left < 0.7 and absf(off) < float(e.R) + 0.9 and left < soon: soon = left; best = n * (1.0 if off >= 0.0 else -1.0)
 	return best
 
 ## the matryoshka's shock running out along the floor about to reach the bot, or a big ring striking now it stands in: a jump
@@ -485,6 +534,17 @@ func _open_near(x: float, z: float, r: int, reached: bool) -> Array:
 			if d < bd: bd = d; best = [cx, cz]
 	return best
 
+## the open cell with a way (_open_near's) nearest a point that shows from it at chest height, within r cells: the way out of a gap the
+## grid counts shut all along (behind the radiator, whose foot is open for the eye but not for a person)
+func _open_seen(p: Vector3, r: int) -> Array:
+	var i0 := Phys.nav_i(p.x); var j0 := Phys.nav_i(p.z); var best: Array = []; var bd := INF
+	for j in range(maxi(j0 - r, 0), mini(j0 + r, Phys.nav_n - 1) + 1):
+		for i in range(maxi(i0 - r, 0), mini(i0 + r, Phys.nav_n - 1) + 1):
+			if Phys.nav_blocked[j * Phys.nav_n + i] != 0 or _field(i, j) < 0: continue
+			var cx := (i + 0.5) * Phys.nav_cs - Phys.nav_off; var cz := (j + 0.5) * Phys.nav_cs - Phys.nav_off; var d := Vector2(cx - p.x, cz - p.z).length()
+			if d < bd and Phys.line_of_sight(Vector3(p.x, p.y + 1.4, p.z), Vector3(cx, p.y + 1.4, cz)): bd = d; best = [cx, cz]
+	return best
+
 ## which way to walk to a toy: the walking grid's flow from where it shows (_vantage), read where the bot stands; stood where the grid counts shut (a corner as the sofa's back and the side table make, the grid
 ## keeping its half a metre off both), out to the nearest cell with a way; the grid put back to flow towards the player
 ## straight after, as the toys use it. Straight at it when there is no way at all
@@ -494,6 +554,7 @@ func _path_to(e, pl) -> Vector2:
 	Phys.update_flow(goal.x, goal.y); var f: Vector2 = Phys.flow_dir(pl.pos.x, pl.pos.z)
 	if f == Vector2.ZERO:
 		var out: Array = _open_near(pl.pos.x, pl.pos.z, 2, true)
+		if out.is_empty(): out = _open_seen(pl.pos, 14)
 		if not out.is_empty(): f = Vector2(float(out[0]) - pl.pos.x, float(out[1]) - pl.pos.z).normalized()
 	Phys.update_flow(pl.pos.x, pl.pos.z)
 	if f == Vector2.ZERO: f = Vector2(e.pos.x - pl.pos.x, e.pos.z - pl.pos.z).normalized()

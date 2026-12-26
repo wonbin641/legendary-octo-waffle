@@ -69,6 +69,11 @@ const STAGE_STYLE := {
 		"seed": 11, "crates": 40, "singles": 14, "empty": 0.12, "fill": ["ffb578", 0.14], "fillOff": [45, 22, 55],
 		"water": [[0.012, 0.028, 0.052], [0.75, 0.58, 0.35]], "cone": 0.10, "pool": 0.75, "rough": 0.93, "stars": 0.82,
 		"post": {"threshold": 0.68, "knee": 0.18, "strength": 0.62, "vig": 0.52, "sat": 1.12, "split": 1.0, "curve": 0.18}, "ao": [0.92, 1.4, 48.0, 50.0, 0.85]},
+	24: {"ultra": true, "mood": "night", "fog": [0.026, 0.033, 0.052], "density": 0.014, "zenith": [0.006, 0.008, 0.017], "horizon": [0.026, 0.033, 0.052], "glow": [0.06, 0.036, 0.022],   # (1-3, 1.107.0: the same night, DuelRing)
+		"cloud": [0.06, 0.08, 0.13], "hemi": ["5d6f96", "2b2420", 0.62], "moon": ["a8bcff", 0.42], "lamp": ["ffa548", 1.85], "exposure": 1.15,
+		"seed": 24, "crates": 24, "singles": 8, "empty": 0.12, "fill": ["ffb578", 0.14], "fillOff": [45, 22, 55],
+		"water": [[0.012, 0.028, 0.052], [0.75, 0.58, 0.35]], "cone": 0.10, "pool": 0.75, "rough": 0.93, "stars": 0.82,
+		"post": {"threshold": 0.68, "knee": 0.18, "strength": 0.62, "vig": 0.52, "sat": 1.12, "split": 1.0, "curve": 0.18}, "ao": [0.92, 1.4, 48.0, 50.0, 0.85]},
 	6: {"ultra": true, "mood": "night", "fog": [0.026, 0.033, 0.052], "density": 0.016, "zenith": [0.006, 0.008, 0.017], "horizon": [0.026, 0.033, 0.052], "glow": [0.06, 0.036, 0.022],
 		"cloud": [0.06, 0.08, 0.13], "hemi": ["5d6f96", "2b2420", 0.62], "moon": ["a8bcff", 0.42], "lamp": ["ffa548", 1.85], "exposure": 1.15,
 		"seed": 19, "crates": 40, "singles": 12, "empty": 0.1, "fill": ["ffb578", 0.14], "fillOff": [45, 22, 55],
@@ -90,13 +95,24 @@ const STAGE_STYLE := {
 	# at your back, so that the wall's outer face and what heaps up at it stand in shade and the open ground lies pale before you
 	21: {"day": true, "rampart": true, "fog": [0.54, 0.56, 0.55], "density": 0.0064, "horizon": [0.60, 0.62, 0.60], "zenith": [0.33, 0.37, 0.41], "glow": [0.30, 0.27, 0.20], "hemi": ["d3dce2", "8b7c62", 0.9], "moon": ["fff0d6", 0.72], "exposure": 0.9,
 		"lamp": ["ffffff", 0.0], "seed": 211, "sunOff": [22, 52, 40]},
+	# 2-N, the wall again as the sun goes down (1.107.0): it is low in the west, along the field, and lies copper on whatever comes
+	23: {"day": true, "rampart": true, "endless": true, "fog": [0.40, 0.27, 0.20], "density": 0.0058, "horizon": [0.72, 0.42, 0.24], "zenith": [0.13, 0.15, 0.26], "glow": [0.62, 0.30, 0.10], "hemi": ["a9a6c4", "7a5a40", 0.62], "moon": ["ffb878", 1.0], "exposure": 0.92,
+		"lamp": ["ffd9a0", 1.6], "seed": 211, "sunOff": [-62, 24, -30]},
 	# 2-2, the ruined city (1.102.0, the owner's picture of him over it and the video of him in its street): a storm at dusk, its
 	# one bright hole in the north-west behind him (RuinsArt.PATCH: the light comes from there, so what faces you is lit by the
 	# grey sky and the fires), the towers gone in the haze, rain, lightning
-	22: {"day": true, "ruins": true, "fire": true, "fog": [0.225, 0.268, 0.282], "density": 0.0118, "horizon": [0.225, 0.268, 0.282], "zenith": [0.03, 0.04, 0.05], "glow": [0.1, 0.1, 0.08], "hemi": ["93a5b2", "37342f", 0.85], "moon": ["c3d6de", 0.8], "exposure": 1.1,
+	22: {"day": true, "ruins": true, "fire": true, "fog": [0.225, 0.268, 0.282], "density": 0.0102, "horizon": [0.225, 0.268, 0.282], "zenith": [0.03, 0.04, 0.05], "glow": [0.1, 0.1, 0.08], "hemi": ["93a5b2", "37342f", 0.85], "moon": ["c3d6de", 0.8], "exposure": 1.1,
 		"lamp": ["ff8a3c", 1.9], "seed": 227, "sunOff": [-34, 42, -60]},
-	# inside the spaceship: dark plating, cold blue-white light
-	4: {"indoor": true, "ship": true, "fog": [0.012, 0.016, 0.026], "density": 0.011, "zenith": [0.004, 0.006, 0.012], "glow": [0.02, 0.03, 0.05], "hemi": ["8aa0d0", "34363e", 0.85], "moon": ["e2ecff", 0.75], "lamp": ["9fd4ff", 1.5],
+	# 최종장1, the air base by the sea (1.110.0, the owner's): early morning, the sun low over the water at your right, a thin
+	# haze that takes what is a kilometre off by half; seen as far as three (far)
+	25: {"day": true, "airbase": true, "fog": [0.705, 0.760, 0.812], "density": 0.00080, "horizon": [0.60, 0.68, 0.74], "zenith": [0.13, 0.25, 0.46], "glow": [0.10, 0.08, 0.05], "hemi": ["bcd3ee", "6d6852", 0.92], "moon": ["ffe2bb", 2.05], "exposure": 0.95,
+		"lamp": ["ffffff", 0.0], "seed": 231, "sunOff": [80.66, 40.67, -42.89], "shadowFar": 46.0, "near": 0.12, "far": 3000.0},
+	# 최종장2 (1.110.0): the same morning, the same base, on foot in it (Field); its live shadow reaches further
+	26: {"day": true, "airbase": true, "field": true, "fog": [0.705, 0.760, 0.812], "density": 0.00080, "horizon": [0.60, 0.68, 0.74], "zenith": [0.13, 0.25, 0.46], "glow": [0.10, 0.08, 0.05], "hemi": ["bcd3ee", "6d6852", 0.92], "moon": ["ffe2bb", 2.05], "exposure": 0.95,
+		"lamp": ["ffffff", 0.0], "seed": 241, "sunOff": [80.66, 40.67, -42.89], "shadowFar": 72.0, "near": 0.06, "far": 3000.0, "ao": [0.55, 0.9, 34.0, 40.0, 0.45]},   # (ao weaker than elsewhere: what stands still has its shade baked)
+	# inside the spaceship: gold and brass in warm lamplight (1.107.0, the owner's corridor; until then dark plating in a cold blue-white
+	# light). These light what moves there and the crates; the ship itself is lit by its own maps (ShipArt)
+	4: {"indoor": true, "ship": true, "fog": [0.030, 0.017, 0.007], "density": 0.0075, "zenith": [0.004, 0.006, 0.012], "glow": [0.02, 0.03, 0.05], "hemi": ["dcb27c", "5a3c22", 0.85], "moon": ["ffe6c0", 0.75], "lamp": ["ffc478", 1.5],
 		"seed": 61, "crates": 24, "sunOff": [-18, 70, 22], "exposure": 1.12},
 	# the sealed lab: cold fluorescent light from above, a pale tiled floor
 	3: {"indoor": true, "lab": true, "ride": true, "fog": [0.02, 0.026, 0.032], "density": 0.008, "zenith": [0.004, 0.006, 0.01], "glow": [0.02, 0.03, 0.04], "hemi": ["dfe8f0", "5a6066", 0.95], "moon": ["f4f8ff", 0.95], "lamp": ["e6f2ff", 2.2],
@@ -159,14 +175,18 @@ var sky_mat: ShaderMaterial
 var fog_mat: ShaderMaterial
 var grade: Grade = null   # the computer's finishing pass, tuned per stage
 var picture: Picture = null   # the 3D picture of its own (main makes it)
+var plot: Lawn.Plot = null    # what the stage said of its ground, for the short grass of 최고 (Lawn, 1.106.0), and the grass itself
+var lawn: Lawn = null
 var moon_shadow: MoonShadow          # the moon's shadow picture (see MoonShadow)
 var shadow_mat: ShaderMaterial       # and the layer that lays it over the frame
+var tame: TameLine                   # (1.104.0) the green line round the animals you have tamed: 3, 3-1, 3-2
 var shadow_fur: ShaderMaterial       # (1.103.0) its second pass, over the lion and the rhino (MoonShadow.FUR), where there are any
 var shadow_layer: MeshInstance3D
 var ao: AoView                       # the computer's ambient occlusion (see AoView), and its layer
 var ao_mat: ShaderMaterial
 var ao_layer: MeshInstance3D
 var use_ao := true                   # phones go without, as the browser game's
+var phone := false                   # a phone or a tablet (main): it has no quality ladder, so what is lighter at 낮음 asks this too (1.107.0)
 var hand_root: Node = null           # the gun in hand: its drawn things go on their own render layer
 static var shadow_map_size := 2048   # as the browser game's computer setting; phones use 1024 there and here
 var caster_roots: Array = []         # drawn things added under these cast the moon's shadow (people, animals, robots, loot)
@@ -198,6 +218,8 @@ var korea: Korea = null   # stage 8's map of Korea ((다음 버전))
 var palace: Palace = null     # stage 8-1's palace ((다음 버전))
 var barracks: Barracks = null   # stage 8-2's barracks ((다음 버전))
 var ruins: Ruins = null       # stage 2-2's ruined city (1.102.0)
+var airbase: Airbase = null   # 최종장1's air base (1.110.0)
+var field: Field = null       # 최종장2's: the same base, on foot (1.110.0)
 var lab: Lab = null
 var ship: Ship = null
 var safari: Safari = null
@@ -267,16 +289,33 @@ func _ready() -> void:
 	var aq := QuadMesh.new(); aq.size = Vector2(2, 2)
 	ao_layer = MeshInstance3D.new(); ao_layer.name = "AoLayer"; ao_layer.mesh = aq; ao_layer.material_override = ao_mat
 	ao_layer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ao_layer.extra_cull_margin = 16384.0; add_child(ao_layer)
+	tame = TameLine.new(); add_child(tame); tame.setup(self)   # (1.104.0: the green line round the animals you have tamed)
 	# the full-screen layers and the sky are for the main camera only (the shadow and occlusion cameras would run them too)
 	for n: VisualInstance3D in [shadow_layer, fog_layer, ao_layer, dome]: n.layers = 1 << (Gfx.MAIN_ONLY - 1)
+	# (1.107.0) none of these is for the ship's insides, whose light was traced beforehand (ShipArt); on Forward+ the moon is, for the
+	# shade of what moves under it
+	for l: DirectionalLight3D in [hemi_up, hemi_dn, fill] + ([] if Gfx.fplus else [moon]): l.light_cull_mask = 0xFFFFF ^ (1 << (Gfx.BAKED - 1))
 	# the lamps: three.js point lights reaching 30 m with (1 - d/30)^2; Godot's falloff fitted to it from 6 to 30 m (within 0.035, 0.012 past 8 m).
 	# Six of them go to the six lamps nearest you; stage 1 as the owner's file draws it has ten (1.82.0: YardUltra.LAMP)
 	for i in YardUltra.LIGHTS:
-		var l := OmniLight3D.new(); l.omni_range = LAMP_RANGE; l.omni_attenuation = LAMP_ATTEN; l.light_energy = 0.0; l.shadow_enabled = false; l.light_specular = 0.5; l.light_cull_mask = 0xFFFFF ^ (1 << (Gfx.LAMPLESS - 1)); add_child(l); lights.push_back(l)   # (gloss 0.5 is the physical amount for a point light, doubled inside; 1.0 for the moon)
+		var l := OmniLight3D.new(); l.omni_range = LAMP_RANGE; l.omni_attenuation = LAMP_ATTEN; l.light_energy = 0.0; l.shadow_enabled = false; l.light_specular = 0.5; l.light_cull_mask = 0xFFFFF ^ (1 << (Gfx.LAMPLESS - 1)) ^ (1 << (Gfx.BAKED - 1)); add_child(l); lights.push_back(l)   # (gloss 0.5 is the physical amount for a point light, doubled inside; 1.0 for the moon)
 	get_tree().node_added.connect(_on_node_added)
 	_tex.asphalt = Gfx.asphalt_tex(); _tex.concrete = Gfx.concrete_tex(); _tex.crate = Gfx.crate_tex()
 	_tex.pool = Gfx.glow_tex(Color(1, 0.784, 0.549, 0.5), Color(1, 0.627, 0.314, 0.16))
 	_build_backdrop()
+
+## (1.105.0) the shadow layer and its picture as 낮음 has them on a computer drawn with OpenGL (MoonShadow's calm and
+## LIGHT_SHADER), or as everywhere else
+var _shade_code: Array = []   # [the whole one's two shaders, the light one's two]
+var shade_light := false
+func set_shade_light(on: bool) -> void:
+	moon_shadow.be_calm(on)
+	if on == shade_light: return
+	shade_light = on
+	if _shade_code.is_empty():
+		var a := Shader.new(); a.code = MoonShadow.light_code(); var b := Shader.new(); b.code = a.code.replace("compare_greater, 2;", "compare_equal, %d;" % MoonShadow.FUR)
+		_shade_code = [shadow_mat.shader, shadow_fur.shader, a, b]
+	shadow_mat.shader = _shade_code[2 if on else 0]; shadow_fur.shader = _shade_code[3 if on else 1]
 
 ## a number of the shadow layer's, for both its passes
 func _shade_set(k: String, v: Variant) -> void:
@@ -313,9 +352,10 @@ func _process(_dt: float) -> void:
 ## too big a step for a computer between them, so here it is four steps, cheapest first: enemies' shadows to 45 m, the shadow
 ## picture at 4096, the occlusion, then the pixel ratio (높음 +1 to +3 between). On "자동" the ladder starts at the top (or
 ## where it last settled), steps down one at a time while most frames of two seconds come slower than 50 a second, climbs
-## again after three spells above 57, and keeps below a step that did not hold (the ceiling, below). "프레임 우선" goes no
-## higher than 보통; a fixed level keeps its own (최고 the browser game's "최고 화질"). A computer drawing without its
-## graphics card keeps 낮음 unless told a level. Phones keep their own settings, as there
+## again after three spells above 57, and keeps below a step that did not hold (the ceiling, below). "프레임 우선" is the same
+## ladder gone up and down by the monitor's own rate in place of 60 (1.110.0, the owner's: gfx_pace; on the web, which cannot
+## tell that rate, by 60 and no higher than 보통, as it was); a fixed level keeps its own (최고 the browser game's "최고
+## 화질"). A computer drawing without its graphics card keeps 낮음 unless told a level. Phones keep their own settings, as there
 const GFX_LEVELS := [
 	{"name": "낮음", "pr": 0.85, "post": false, "shadow": 1024, "esh": 0.0, "ao": false, "filter": 0},
 	{"name": "보통", "pr": 1.0, "post": false, "shadow": 2048, "esh": 28.0, "ao": false, "filter": 0},
@@ -327,6 +367,15 @@ const GFX_LEVELS := [
 	{"name": "최고", "pr": 2.0, "post": true, "shadow": 4096, "esh": 45.0, "ao": true, "filter": 3},
 ]
 const TOP := 7   # (the ladder's last step)
+## (1.105.0, the owner's: "낮은 그래픽은 최적화에 신경을 많이써. 렉이 안걸리고 낮은 사양에서도 원활하게 돌아가도록") what each step asks
+## besides of the computer's own game (the installer; the web keeps to the table above). aa: how the edges are smoothed, 4 or
+## 2 samples a pixel, or 0, none of that (half of what 낮음 cost) but a quick filter over the finished picture. px: the most
+## pixels the picture has, in millions (0: as many as the step's ratio asks): on a 4K screen 낮음 drew six million
+const GFX_PC := [
+	{"aa": 0, "px": 1.5}, {"aa": 2, "px": 3.7}, {"aa": 4, "px": 0.0}, {"aa": 4, "px": 0.0}, {"aa": 4, "px": 0.0}, {"aa": 4, "px": 0.0}, {"aa": 4, "px": 0.0}, {"aa": 4, "px": 0.0},
+]
+## ...and how far off things look to what chooses their meshes (Gfx.seem, seem_far); 1 at the levels not named
+const SEEM := {0: [1.6, 1.3], 1: [1.2, 1.0], 6: [0.75, 1.0], 7: [0.5, 0.75]}
 ## the 그래픽 setting's fixed levels (1.71.1, the owner's), each by the word the setting keeps: 낮음, 보통, 높음, 매우 높음,
 ## and 최고 as "high" (the browser game's 최고 화질 always was)
 const GFX_FIXED := {"low": 0, "medium": 1, "good": 2, "great": 6, "high": TOP}
@@ -337,15 +386,19 @@ var on_level: Callable = Callable()   # main: what a level asks of the picture i
 ## below the ladder's lowest, on 자동 or 프레임 우선: a frame rate level 0 still cannot carry draws the picture smaller (one
 ## step: three quarters of level 0's size, two: three fifths), without the 4x smoothing, and gets it back, a step per three
 ## good spells, before the ladder climbs. Not the browser game's (its ladder ends at level 0): Godot draws the same scene in
-## more passes, and a computer that cannot carry them is better off with a softer picture than a juddering one
+## more passes, and a computer that cannot carry them is better off with a softer picture than a juddering one. On the web
+## alone until 1.105.0; the computer's own game goes below 낮음 too since then, one step further, on 낮음 fixed as well
 const UNDER_SHARE := [1.0, 0.75, 0.6]
+const UNDER_PC := [1.0, 0.75, 0.6, 0.5]
+func unders() -> Array: return UNDER_SHARE if web else UNDER_PC
 var gfx_under := 0
 var on_under: Callable = Callable()   # main: the picture's size and smoothing again
-## the web build is the taster: 자동 starts at level 0 there and climbs as the frame rate allows, and only there does it go
-## below level 0. The computer's game (the installer) has the browser game's whole ladder, from the top
+## the web build is the taster: 자동 starts at level 0 there and climbs as the frame rate allows. The computer's game (the
+## installer) has the browser game's whole ladder, from the top, or from where its graphics card is likely to hold (gfx_from)
 var web := OS.has_feature("web")
 func gfx_set_under(u: int) -> void:
-	gfx_under = clampi(u, 0, UNDER_SHARE.size() - 1)
+	gfx_under = clampi(u, 0, unders().size() - 1); _sure = false
+	if not web: Store.save_under(gfx_under)   # (the next game begins with a picture of this size: World.gfx_init)
 	if on_under.is_valid(): on_under.call(gfx_under)
 var _gv := {"acc": 0.0, "n": 0, "good": 0, "t": 0.0, "up_at": -1e9}   # (the spell: its time, frames, good spells in a row; the ladder's clock, its last step up)
 ## each frame of the spell being judged, at most 0.05 s (as the browser game counts a frame: BUGS.md 21, 1.71.1)
@@ -359,12 +412,34 @@ var gfx_cap := TOP
 var _fails := 0           # how many times in a row the step above the ceiling has not held
 var _retry_at := INF      # the ladder's clock (_gv.t) when that step may be tried again
 var _trying := -1         # that step, its wait over, until it holds or fails again
+## (1.105.0) where 자동 starts on a computer that has not played yet: the top, or what its card can be expected to hold (main:
+## card_step), from where the ladder finds its own way up or down. Starting at the top, a laptop with no graphics card of its
+## own went down a step every two seconds, juddering all the way
+var gfx_from := TOP
+static func card_step(kind: int, soft: bool) -> int:
+	if soft or kind == RenderingDevice.DEVICE_TYPE_CPU: return 0
+	return 0 if kind == RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU else TOP - 1   # (built into the processor: 낮음, and up from there; a card of its own: 매우 높음)
+## the frames a second the ladder goes by (Main.pace): 자동 by 60, 프레임 우선 by as many as the monitor shows (1.110.0, the
+## owner's, C-33: "프레임 우선을 모니터 주사율에 맞추게 바꿔. 그리고 자동은60hz에 맞추고"), or by fewer where the player's limit or the
+## screen has no more to give: a frame is slow and a spell good measured by it, or a limit of 30 would send it to the bottom
+var gfx_pace := 60.0
+## another pace from now on. The spell being judged begins anew; and where fewer frames are asked than before, what did not
+## hold at more of them may well hold now: no ceiling, no wait below 낮음
+func gfx_aim(p: float) -> void:
+	if is_equal_approx(p, gfx_pace): return
+	var eased := p < gfx_pace; gfx_pace = p; _gv.acc = 0.0; _gv.n = 0; _gv.good = 0; _sure = false; _shy = 0
+	if not eased: return
+	_u = {"at": -1e9, "keep": 0, "till": -1e9, "fails": 0}
+	if gfx_cap < TOP: gfx_cap = TOP; _fails = 0; _trying = -1; _retry_at = INF; Store.save_cap(TOP, 0)
+## the step back up from below 낮음 that did not hold is not tried again at once either (the ladder's ceiling, for those steps):
+## the lowest step tried, until when, and how many times in a row
+var _u := {"at": -1e9, "keep": 0, "till": -1e9, "fails": 0}
 ## the level a fixed setting keeps; -1 on 자동 and 프레임 우선
 func gfx_fixed() -> int:
 	return int(GFX_FIXED.get(gfx_mode, -1))
 func gfx_max() -> int:
 	var f := gfx_fixed()
-	return f if f >= 0 else (0 if gfx_soft else mini(1 if gfx_mode == "fast" else TOP, gfx_cap))
+	return f if f >= 0 else (0 if gfx_soft else mini(1 if gfx_mode == "fast" and web else TOP, gfx_cap))
 ## the moon's own shadow filter last asked of Forward+ (a level's "filter"; -1: none yet), and how many times it was asked.
 ## Asked only when it changes (1.71.1): each ask rebuilds every pipeline of the scene, even when it asks the same (measured
 ## on a CPU-drawn Vulkan: the next frame took 6 to 16 s where it took 0.17), and every step of the ladder asked it. Now
@@ -373,52 +448,88 @@ var filter_q := -1
 var filter_asks := 0
 func gfx_apply(l: int) -> void:
 	var f := gfx_fixed()
-	gfx_level = f if f >= 0 else clampi(l, 0, gfx_max()); var L: Dictionary = GFX_LEVELS[gfx_level]; gfx_under = 0
-	set_shadow_size(int(L.shadow)); use_ao = L.ao; set_ao(use_ao and toy == null)
+	gfx_level = f if f >= 0 else clampi(l, 0, gfx_max()); var L: Dictionary = GFX_LEVELS[gfx_level]; gfx_under = 0; _sure = false
+	set_shadow_size(int(L.shadow)); use_ao = L.ao; set_ao(use_ao and _ao_fits())
+	set_shade_light(gfx_level == 0 and not web and not Gfx.fplus)
+	var sm: Array = SEEM.get(gfx_level, [1.0, 1.0]) if not web and (gfx_level < 6 or Gfx.fplus) else [1.0, 1.0]
+	Gfx.seem = sm[0]; Gfx.seem_far = sm[1]
+	ArmArt.set_fine(get_tree() if is_inside_tree() else null, gfx_level >= 1 and not web)   # (your own arms: 1.106.0)
+	Gfx.light_pics = gfx_level == 0; Gfx.step = gfx_level   # (1.107.0: the pictures half as wide, of whatever is made from now on)
+	RenderingServer.global_shader_parameter_set("yard_plain", 1.0 if gfx_level == 0 and not web else 0.0)   # (the ruins', the wall's, the ship's and stage 6's patterns, and the far zombies': read once in place of three times)
 	if int(L.filter) != filter_q:
 		filter_q = int(L.filter); filter_asks += 1
 		if Gfx.fplus:   # (Forward+: the moon's own shadow, filtered more finely up the ladder)
 			var q: int = [RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH, RenderingServer.SHADOW_QUALITY_SOFT_ULTRA][filter_q]
 			RenderingServer.directional_soft_shadow_filter_set_quality(q)
 	if on_level.is_valid(): on_level.call(L)
+	Finest.dress(self)   # (what 최고, chosen by hand, has besides: 1.106.0)
+	for b: Airbase in [airbase, field]: if b != null: b.regrade()   # (최종장's base: its grass, and how far off its small things are drawn, 1.110.0)
 	Store.save_level(gfx_level)
 ## at start: a fixed level's own, 낮음 without a graphics card or on the web, else where the ladder last settled (the top at
 ## first), no higher than the ceiling kept ([the ceiling, its failures in a row]; [-1, 0]: none)
 func gfx_init(saved: int, cap: Array = [-1, 0]) -> void:
 	gfx_cap = clampi(int(cap[0]), 0, TOP) if int(cap[0]) >= 0 else TOP; _fails = clampi(int(cap[1]), 0, 4); _trying = -1
 	_retry_at = float(_gv.t) + RETRY * pow(2.0, maxi(_fails, 1) - 1) if gfx_cap < TOP else INF
-	gfx_apply(0 if (gfx_soft or web) else (saved if saved >= 0 else TOP))
-## the setting changed: start the count again, 자동 from the top (낮음 on the web; no higher than the ceiling), 프레임 우선 no
-## higher than 보통, a fixed level at its own
+	gfx_apply(0 if (gfx_soft or web) else (saved if saved >= 0 else gfx_from))
+	if not web and gfx_level == 0 and Store.under_saved() > 0:   # (it was below 낮음 when last played: begin there, 1.105.0)
+		gfx_under = mini(Store.under_saved(), unders().size() - 1)
+		if on_under.is_valid(): on_under.call(gfx_under)
+## the setting changed: start the count again, 자동 from the top (낮음 on the web, and where its card can be expected to hold on
+## a computer; no higher than the ceiling), 프레임 우선 from 보통 at most, and up only as the frames hold, a fixed level at its own
 func gfx_set_mode(m: String) -> void:
-	gfx_mode = m; _gv.good = 0; _gv.acc = 0.0; _gv.n = 0; _gv.up_at = -1e9
-	gfx_apply(mini(gfx_level, 1) if m == "fast" else (0 if web else TOP))
+	gfx_mode = m; _gv.good = 0; _gv.acc = 0.0; _gv.n = 0; _gv.up_at = -1e9; _u = {"at": -1e9, "keep": 0, "till": -1e9, "fails": 0}; _shy = 0
+	if not web: Store.save_under(0)
+	gfx_apply(mini(gfx_level, 1) if m == "fast" else (0 if web else gfx_from))
 ## every frame while you play (main: the frame's own time). A spell of two seconds is judged by its middle frame: a few long
 ## ones (a shader made the first time it is needed, a save point's retry) move nothing. Down one step while most frames come
 ## slower than 50 a second; a good spell has most frames, and the spell as a whole, faster than 57
-func govern(delta: float) -> void:
-	if gfx_fixed() >= 0: return
-	var G := _gv; var d := minf(delta, 0.05)
+## (1.105.0) gpu: how long the graphics card itself was at work on a frame (seconds; 0: not known). A frame slow because the
+## card is counts in full, not 0.05 s of it: at three frames a second a step down took thirteen seconds, now two. And the
+## ladder does not climb where the next step would clearly not hold (it climbs all the same after a while: a card with
+## little to do runs slower than it can, and what it says of itself is then too much). A step that has not gone well for a
+## spell yet, and that the card needs more than twice its time for, is judged after 0.7 s (five frames at least): a card far
+## too weak for where it starts is at its own step in a few seconds. One that has gone well keeps its two seconds (a big
+## explosion before your eyes is over by then)
+## (1.110.0) gone by a fast monitor (프레임 우선 at 144), it may be the processor that cannot keep up, and no plainer picture
+## makes up for that: a crowded fight took all of 낮음's looks away and gave no frame back. So frames that still come 50 a
+## second or more, and that the card had done in time (SPARE of what it has for one: main's gpu_time leaves out the words and
+## bars over the picture), leave the level as it is; nor is the picture made smaller then for a card that says nothing of
+## itself. Right after a step up they do not: it was the step
+const DEARER := [1.8, 1.3, 1.1, 1.1, 1.15, 2.0, 1.8]   # what each step costs the card, times the one before
+const SPARE := 0.75
+var _shy := 0        # good spells let pass so
+var _sure := false   # a spell at this step has gone well
+func govern(delta: float, gpu := 0.0) -> void:
+	var fx := gfx_fixed()
+	if fx > 0 or (fx == 0 and web): return   # (낮음 fixed, on a computer: the steps below it only, 1.105.0)
+	var G := _gv; var d := minf(delta, maxf(0.05, minf(gpu, 0.5))); var slow := 1.2 / gfx_pace; var fast := 60.0 / 57.0 / gfx_pace; var least: int = unders().size() - 1
 	if int(G.n) == 0: _ft.clear()
 	G.t += d; G.acc += d; G.n += 1; _ft.push_back(d)
-	if G.acc < 2.0: return
+	if G.acc < (0.7 if not _sure and gpu * gfx_pace > 2.0 and int(G.n) >= 5 else 2.0): return
 	var mean: float = G.acc / G.n; _ft.sort(); var mid: float = _ft[_ft.size() >> 1]; G.acc = 0.0; G.n = 0
+	if mid <= slow: _sure = true
 	if gfx_cap < TOP and G.t >= _retry_at: gfx_cap += 1; _trying = gfx_cap; _retry_at = INF   # its wait over: the step above, once more
 	if _trying >= 0 and gfx_level >= _trying and G.t - G.up_at >= 10.0:   # it held: the whole ladder open again
 		_trying = -1; _fails = 0; gfx_cap = TOP; Store.save_cap(TOP, 0)
-	if mid > 1.0 / 50.0 and gfx_level > 0:
+	if mid > slow and mid <= 1.2 / 60.0 and gpu < SPARE / gfx_pace and (gpu > 0.0 or gfx_level == 0) and G.t - G.up_at >= 10.0 and G.t - _u.at >= 10.0: G.good = 0; return   # (the processor's doing)
+	if mid > slow and gfx_level > 0:
 		if G.t - G.up_at < 10.0:   # the last step up did not hold: the ceiling below it, for a while (longer if it failed before)
 			_fails = mini(_fails + 1, 4) if gfx_level == _trying else 1
 			gfx_cap = gfx_level - 1; _trying = -1; _retry_at = G.t + RETRY * pow(2.0, _fails - 1); Store.save_cap(gfx_cap, _fails)
 		gfx_apply(gfx_level - 1); G.good = 0
-	elif mid > 1.0 / 50.0 and web and gfx_under < UNDER_SHARE.size() - 1:   # (at 낮음 already: below it, on the web)
+	elif mid > slow and gfx_under < least:   # (at 낮음 already: below it)
+		if G.t - _u.at < 10.0:   # (the last step back up did not hold: keep to the one below it, for a while)
+			_u.fails = mini(_u.fails + 1, 4); _u.keep = gfx_under + 1; _u.till = G.t + RETRY * pow(2.0, _u.fails - 1); _u.at = -1e9
 		gfx_set_under(gfx_under + 1); G.good = 0
-	elif mid < 1.0 / 57.0 and mean < 1.0 / 57.0 and (gfx_under > 0 or gfx_level < gfx_max()):
+	elif mid < fast and mean < fast and (gfx_under > 0 or gfx_level < gfx_max()):
 		G.good += 1
 		if G.good >= 3:
 			G.good = 0
-			if gfx_under > 0: gfx_set_under(gfx_under - 1)
-			else: gfx_apply(gfx_level + 1); G.up_at = G.t
+			if gfx_under > 0:
+				if G.t < _u.till and gfx_under <= _u.keep: return
+				gfx_set_under(gfx_under - 1); _u.at = G.t
+			elif gpu > 0.0 and gpu * float(DEARER[gfx_level]) > 0.9 / gfx_pace and _shy < 4: _shy += 1   # (clearly too dear yet)
+			else: _shy = 0; gfx_apply(gfx_level + 1); G.up_at = G.t
 	else: G.good = 0
 
 ## the moon's shadow picture at this many texels a side (the browser game's shadowSize)
@@ -426,29 +537,35 @@ func set_shadow_size(n: int) -> void:
 	if Gfx.fplus: RenderingServer.directional_shadow_atlas_set_size(n, true)   # (Forward+: the moon's own shadow map)
 	elif toy != null: RenderingServer.directional_shadow_atlas_set_size(mini(n, shadow_map_size), true)   # (stage 5's sun on the web and the phone app: the ladder's size, no bigger than the device's own)
 	if moon_shadow.size.x == n: return
-	moon_shadow.size = Vector2i(n, n); _shade_set("map_size", float(n))
+	moon_shadow.size = Vector2i(n, n); _shade_set("map_size", float(n)); moon_shadow._calm_at = Vector2(INF, INF)
 
 ## the size the occlusion is worked out at half of: the picture's own, as the browser game's. Stage 1 (1.82.0) keeps to the
 ## owner's file: its picture is at most the screen's own pixels (pixel ratio 2 at most, the screen's at most), so its
-## occlusion is half the window's size even at 최고, where the computer draws its picture at twice the window's. That file
+## occlusion is half the window's size even at 최고, where the computer draws its picture at twice the window's. (That file
 ## reads its depth at the nearest pixel but works out each point from where it looked, so a surface seen slantwise darkens
-## itself a little further off (half way, some 30 m away, looking down from a crane's height); at the window's half size
-## this game's occlusion does the same, measured within 0.05 of the file's from above (at twice it, half as much)
+## itself a little further off, in stripes; so did this game's until 1.105.0: AoView.vpos)
 func _ao_base() -> Vector2i:
 	var rs: Vector2i = picture.render_size() if picture else Vector2i(Vector2(get_viewport().size) * get_viewport().scaling_3d_scale)
 	if not _ultra_on: return rs
 	var win: Vector2i = get_viewport().size
 	return Vector2i(mini(rs.x, win.x), mini(rs.y, win.y))
 
-## the computer's ambient occlusion on or off (phones, stage 5's own room, or a frame rate that cannot carry it)
+## the computer's ambient occlusion on or off (phones, stage 5's own room, stage 4's ship, or a frame rate that cannot carry it)
 func set_ao(on: bool) -> void:
 	ao_layer.visible = on; ao.blur_on(on)
+## stage 5's rooms and (since 1.107.0) stage 4's ship go without: their light was worked out beforehand with every nook's own dark in it (put over that, it left soot round each rib,
+## screen and lamp)
+func _ao_fits() -> bool: return toy == null and not style.get("ship", false)
 
 func _on_node_added(n: Node) -> void:
 	if n is GeometryInstance3D:
 		if not RenderingServer.frame_pre_draw.is_connected(_flush_fresh): RenderingServer.frame_pre_draw.connect(_flush_fresh, CONNECT_ONE_SHOT)
+		if _fresh.is_empty(): _flush_fresh.call_deferred()
 		_fresh.push_back(n)
-## right before each frame is drawn, everything added since gets three.js's material rules (its materials are set by then)
+## everything added gets three.js's material rules before it is drawn: once what added it is done with it (its materials are set
+## by then) and before the engine makes ready the shaders of the frame's new materials; what comes later still, right before the
+## frame is drawn. (Until 1.105.0 always the latter, a frame late: a new material was drawn once with a shader of the engine's own
+## rules, which had to be made for that one frame: the game stopped a moment)
 func _flush_fresh() -> void:
 	for n in _fresh:
 		if not is_instance_valid(n): continue
@@ -487,7 +604,7 @@ var _port: Array[Node3D] = []   # the harbour backdrop: skyline, its windows, wa
 var moon_spr: MeshInstance3D
 var sun_spr: MeshInstance3D   # the low sun of 3-1: a glow 70 across, kept 330 m off along the sunlight from wherever you look
 
-static func is_yard(n: int) -> bool: return n == 1 or n == 5 or n == 6
+static func is_yard(n: int) -> bool: return n == 1 or n == 5 or n == 6 or n == Store.ST_DUEL   # (1-3: the same docks, DuelRing, 1.107.0)
 
 func _build_backdrop() -> void:
 	var sunq := QuadMesh.new(); sunq.size = Vector2(70, 70); var sunm := StandardMaterial3D.new(); sunm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -557,6 +674,7 @@ static func stage_kind(stage: int) -> String:
 	if S.get("altar", false): return "altar"
 	if S.get("rampart", false): return "rampart"
 	if S.get("ruins", false): return "ruins"
+	if S.get("airbase", false): return "airbase"
 	if S.get("korea", false): return "korea"
 	if S.get("palace", false): return "palace"
 	if S.get("barracks", false): return "barracks"
@@ -569,23 +687,27 @@ static func forget_textures(keep: String) -> void:
 	if keep != "docks": Gfx.forget_cached(["side:", "door:"]); YardUltra.forget()   # (the yard's ground, walls and crates are every stage's: kept)
 	if keep != "lab": Lab._tx.clear()
 	if keep != "safari": Safari._tx.clear()
-	if keep != "ship": Ship._tx.clear()
+	if keep != "ship": Ship._tx.clear(); ShipArt.forget()
 	if keep != "korea": KoreaArt.forget()
 	if keep != "palace": PalaceArt.forget()
 
 func dispose() -> void:
 	if group: group.queue_free(); group = null
-	if rampart != null: rampart.horde = null   # (the wall and the horde before it held each other in memory for good: 1.103.0)
+	lawn = null; plot = null   # (it went with the stage)
+	if field != null: field.gone(); field = null
+	if airbase != null: airbase.gone()   # (the base, the seat and the raid know one another: let go of here, 1.110.0)
+	tame.clear()
+	if rampart != null: rampart.horde = null; rampart.gates = null; rampart.posts = null   # (the wall and the horde before it held each other in memory for good: 1.103.0; its gates and its guns likewise, 1.107.0)
 	if palace != null: palace.close(); palace = null
 	if barracks != null: barracks.close(); barracks = null
 	if korea != null and korea.war != null: korea.war.close()   # (stage 8's units and aeroplanes hold one another, (다음 버전))
-	Phys.clear(); crates.clear(); lamps.clear(); _air.clear(); blink = _backdrop_blink.duplicate(); crate_mm = null; crate_mmi = null; crate_xf = []; _crate_dirty = false; toy = null; LivingFx.cur = null; wood = null; plain = null; road = null; altar = null; village = null; rampart = null; ruins = null; korea = null; lab = null; safari = null; ship = null; fire_mats.clear()
+	Phys.clear(); crates.clear(); lamps.clear(); _air.clear(); blink = _backdrop_blink.duplicate(); crate_mm = null; crate_mmi = null; crate_xf = []; _crate_dirty = false; toy = null; LivingFx.cur = null; wood = null; plain = null; road = null; altar = null; village = null; rampart = null; ruins = null; airbase = null; korea = null; lab = null; safari = null; ship = null; fire_mats.clear()
 
 ## the stage's fog, its colour as shown (`fogc`) and its density: the fog layer over everything solid, Godot's own for what is
 ## see-through, and the globals Forward+'s see-through layers read
 func _set_fog(fogc: Vector3, density: float) -> void:
 	var e: float = style.get("exposure", 1.15); var fog_scene := Gfx.scene_for(fogc, e)   # (three.js mixed the fog colour into the finished picture; this scene colour tone maps to it)
-	fog_mat.set_shader_parameter("col", Gfx.albedo_of(fog_scene)); fog_mat.set_shader_parameter("density", density)
+	fog_mat.set_shader_parameter("col", Gfx.albedo_of(fog_scene)); fog_mat.set_shader_parameter("density", 0.0 if Gfx.fplus and style.get("airbase", false) else density)   # (the final chapter's things mix it in themselves there: AirbaseArt.HAZE_GLSL)
 	fog_mat.set_shader_parameter("disp", fogc); fog_mat.set_shader_parameter("exposure", Gfx.exposure(e))   # (Forward+: mixed as shown)
 	env.fog_light_color = Color(fog_scene.x, fog_scene.y, fog_scene.z).linear_to_srgb(); env.fog_depth_end = sqrt(3.0) / density
 	Gfx.set_view_globals(Gfx.exposure(e), Gfx.TONE_WHITE, density, fogc, fog_scene, env.fog_depth_end)   # (Forward+'s see-through layers)
@@ -606,7 +728,7 @@ func air_k() -> float: return _air_k
 var _thin := 1.0
 func thin_air(k: float, far := 0.0) -> void:
 	if style.is_empty() or style.get("toy", false): return
-	if Gfx.fplus: moon.directional_shadow_max_distance = maxf(float(style.get("shadowFar", 80.0)), minf(far + 40.0, 400.0) if k < 1.0 else 0.0)
+	if Gfx.fplus: moon.directional_shadow_max_distance = maxf(Finest.moon_far(self), minf(far + 40.0, 400.0) if k < 1.0 else 0.0)
 	if absf(k - _thin) < 0.01 * _thin and k != 1.0 or k == _thin: return
 	_thin = k; _set_fog(Vector3(style.fog[0], style.fog[1], style.fog[2]), float(style.density) * k)
 	if _ultra_on and ultra: ultra.water.set_shader_parameter("fog_density", float(style.density) * k)   # (the docks' sea has its own)
@@ -637,6 +759,7 @@ func _light(S: Dictionary, U: bool) -> void:
 	_shade_set("moon_dir", Vector3(off[0], off[1], off[2]).normalized())
 	_shade_set("hemi_sky", Vector3(hs.r, hs.g, hs.b) * hi); _shade_set("hemi_ground", Vector3(hg.r, hg.g, hg.b) * hi)
 	var lamp_c := Color(S.lamp[0]); _shade_set("lamp_col", Vector3(lamp_c.r, lamp_c.g, lamp_c.b)); _shade_set("exposure", Gfx.exposure(e))
+	_shade_set("grey", MoonShadow.GREYS.get(built, MoonShadow.GREY))   # (the light one's: MoonShadow.LIGHT_SHADER)
 	if U:   # (stage 1's faint warm light from the city: in the shadow layer's reckoning too, as light the moon's shadow leaves be)
 		var fo: Array = S.fillOff; var fc := Color(S.fill[0])
 		fill.light_color = lin(fc); fill.light_energy = S.fill[1]; fill.light_specular = 1.0; fill.look_at_from_position(Vector3(fo[0], fo[1], fo[2]), Vector3.ZERO, Vector3.UP)
@@ -648,6 +771,8 @@ func relight(over: Dictionary) -> void:
 	var S: Dictionary = STAGE_STYLE[Store.map_of(built)].duplicate(); S.merge(over, true); style = S; _light(S, false); _shadow_off = S.get("sunOff", [-30, 50, -20]); sun_spr.visible = S.get("day", false)
 
 func build_stage(stage: int) -> void:
+	Finest.mirrors = false; _build_stage(stage); Finest.dress(self)
+func _build_stage(stage: int) -> void:
 	dispose(); built = stage; hooks.clear()
 	var key := Store.map_of(stage)
 	var S: Dictionary = BROWSER_DOCKS[key] if browser_docks and BROWSER_DOCKS.has(key) else STAGE_STYLE[key]; style = S   # (4-2 and 4-3: 4-1's ship)
@@ -669,7 +794,8 @@ func build_stage(stage: int) -> void:
 		moon.shadow_enabled = true; moon.shadow_caster_mask = 1 << (MoonShadow.CASTER - 1); shadow_layer.visible = false; moon_shadow.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	else: moon.shadow_enabled = false; shadow_layer.visible = true; moon_shadow.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	shadow_mat.next_pass = shadow_fur if S.get("ride", false) else null   # (the stages with animals: 3, 3-1, 3-2)
-	_ao_strength = ao.tune(S); ao_mat.set_shader_parameter("strength", _ao_strength); ao_mat.set_shader_parameter("exposure", Gfx.exposure(e)); set_ao(use_ao)
+	tame.stage(S.get("ride", false), Gfx.exposure(e))
+	_ao_strength = ao.tune(S); ao_mat.set_shader_parameter("strength", _ao_strength); ao_mat.set_shader_parameter("exposure", Gfx.exposure(e)); set_ao(use_ao and _ao_fits())
 	ao_mat.set_shader_parameter("shown_mul", 1.0 if U else 0.0)   # (stage 1: multiplied into what shows, as the owner's file does)
 	_lamp_n = YardUltra.LIGHTS if U else 6; _lamp_fit = YardUltra.LAMP if U else [LAMP_K, LAMP_RANGE, LAMP_ATTEN]
 	for i in lights.size():   # (stage 5 has no lamps: its lights are not there to be looked up for every thing drawn; nor the four stage 1 alone uses)
@@ -699,7 +825,7 @@ func build_stage(stage: int) -> void:
 			"bathroom": toy = ToyBathroom.new()
 			"living": toy = ToyLiving.new()
 			_: toy = ToyRoom.new()
-		toy.tm = toy_tm; toy.build(self, G)
+		toy.tm = toy_tm; toy.build(self, G); Finest.room(Store.toy_map(stage))
 		if not Gfx.fplus: RenderingServer.directional_shadow_atlas_set_size(mini(int(GFX_LEVELS[gfx_level].shadow), shadow_map_size), true)   # (as set_shadow_size, for the room just made)
 		return
 	(get_node("Night") as Node3D).visible = not S.get("day", false) and not S.get("indoor", false) and not U   # (stage 1: its own, YardUltra's)
@@ -720,6 +846,10 @@ func build_stage(stage: int) -> void:
 		dome.material_override = RampartArt.sky(S); sun_spr.visible = false; rampart = Rampart.new(); rampart.build(self, G, S); return
 	if S.get("ruins", false):   # (2-2: the storm over the city, no sun in it either)
 		dome.material_override = RuinsArt.sky(S); sun_spr.visible = false; ruins = Ruins.new(); ruins.build(self, G, S); return
+	if S.get("airbase", false):   # (최종장1: the painted morning, the sun in it)
+		dome.material_override = AirbaseArt.sky(S); sun_spr.visible = false
+		if S.get("field", false): field = Field.new(); field.build(self, G, S); return   # (최종장2: on foot in it)
+		airbase = Airbase.new(); airbase.build(self, G, S); return
 	if S.get("palace", false): palace = Palace.new(); palace.build(self, G, S); return   # (8-1: 700 m each way, (다음 버전))
 	if S.get("barracks", false): barracks = Barracks.new(); barracks.build(self, G, S); return   # (8-2)
 	if S.get("korea", false): korea = Korea.new(); korea.build(self, G, S); return   # (8: the relief map of Korea, its sea to wade in)
@@ -729,6 +859,7 @@ func build_stage(stage: int) -> void:
 	var gm := PlaneMesh.new(); gm.size = Vector2(240, 240)
 	var gmat := YardUltra.ground(S) if U else Gfx.std(Color.WHITE, 0.93, 0.0, _tex.asphalt)   # (the owner's file's: snow on stage 1, wet asphalt on 1-1 and 1-2)
 	if not U: gmat.uv1_scale = Vector3(22, 22, 1)
+	elif not YardUltra.snowy(S): Finest.polish(gmat, 0.25, 0.0, 0.6)   # (1.106.0: truly wet at 최고, the lamps and the ships in it)
 	var ground := MeshInstance3D.new(); ground.mesh = gm; ground.material_override = gmat; G.add_child(ground)
 
 	# perimeter: concrete walls on three sides, the quay edge to the east
@@ -750,7 +881,7 @@ func build_stage(stage: int) -> void:
 	if U: MoonShadow.caster(bolm)
 
 	# blocks of container stacks with lanes between them
-	var place := []
+	var place := []; var duel := stage == Store.ST_DUEL   # (1-3: a square in the middle shut in with them, and nothing in it: DuelRing, 1.107.0)
 	var stack := func(x: float, z: float, long: bool, axis: String, h: int) -> void:
 		var L := 12.19 if long else 6.06
 		var hx := L / 2 if axis == "x" else 1.22; var hz := 1.22 if axis == "x" else L / 2
@@ -760,7 +891,7 @@ func build_stage(stage: int) -> void:
 		Phys.add_collider(x - hx, 0, z - hz, x + hx, h * 2.59, z + hz, "metal")
 	for bx_: float in [-48.0, -24.0, 0.0, 24.0, 48.0]:
 		for bz: float in [-44.0, -22.0, 0.0, 22.0, 44.0]:
-			if (bx_ == 0.0 and bz == 0.0) or R.next() < S.empty: continue
+			if (bx_ == 0.0 and bz == 0.0) or (duel and DuelRing.gone(bx_, bz)) or R.next() < S.empty: continue
 			for k in 4:
 				var z := bz - 3.66 + k * 2.44; var p := R.next()
 				if p < 0.12: continue
@@ -769,8 +900,11 @@ func build_stage(stage: int) -> void:
 					if R.next() > 0.15: stack.call(bx_ + 3.05, z, false, "x", 0)
 				else: stack.call(bx_, z, true, "x", 0)
 
+	if duel:
+		for f: Array in DuelRing.FENCE: stack.call(f[0], f[1], true, f[2], f[3])
+
 	# rubber-tyred gantry cranes straddling some blocks
-	var crane_mat := YardUltra.crane() if U else Gfx.std(lin("c9a227"), 0.6, 0.3); var blink_mat := Gfx.backdrop(Gfx.unlit(lin("ff3b3b" if U else "ff3a3a"), false))
+	var crane_mat: Material = YardUltra.crane() if U else Gfx.std(lin("c9a227"), 0.6, 0.3); var blink_mat := Gfx.backdrop(Gfx.unlit(lin("ff3b3b" if U else "ff3a3a"), false))
 	for c: Array in ([[-24.0, -22.0], [24.0, 22.0], [-48.0, 22.0], [48.0, -22.0]] if stage == 1 else [[24.0, 22.0], [-24.0, -22.0], [48.0, 22.0]]):
 		var cx: float = c[0]; var cz: float = c[1]; var parts := []
 		for sx: int in [-1, 1]:
@@ -782,7 +916,7 @@ func build_stage(stage: int) -> void:
 		var tx := R.rng(-5, 5)   # (where the trolley is along the beam: drawn from the stage's numbers as it always was)
 		parts.append_array([[4, 2, 4, tx, 22.6, 0], [2.2, 2.2, 2.2, 8.5, 17.5, -4.8], [1.6, 0.6, 3.6, -8.5, 0.6, 0], [1.6, 0.6, 3.6, 8.5, 0.6, 0]])
 		hooks.push_back(Vector3(cx + tx, 21.6, cz - 2.0))   # (its underside's near edge: what a camera before it and below sees)
-		var m := MeshInstance3D.new(); m.mesh = Gfx.merge_boxes(parts); m.material_override = crane_mat; m.position = Vector3(cx, 0, cz); G.add_child(m); MoonShadow.caster(m)
+		var m := MeshInstance3D.new(); m.mesh = YardUltra.crane_mesh(parts, Vector2(cx, cz)) if U else Gfx.merge_boxes(parts); m.material_override = crane_mat; m.position = Vector3(cx, 0, cz); G.add_child(m); MoonShadow.caster(m)
 		var bl := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 0.42 if U else 0.4; sm.height = sm.radius * 2.0; sm.radial_segments = 12 if U else 8; sm.rings = 8 if U else 6
 		bl.mesh = sm; bl.material_override = blink_mat; bl.position = Vector3(cx, 22.3, cz - 6.6); G.add_child(bl); blink.push_back(bl)
 		if U: YardUltra.halo(bl, 5.5)   # (a red glow round it, on and off with it)
@@ -792,14 +926,15 @@ func build_stage(stage: int) -> void:
 	for x: float in [-36.0, -12.0, 12.0, 36.0]:
 		for z: float in [-33.0, -11.0, 11.0, 33.0]:
 			if not Phys.occupied(x - 0.3, z - 0.3, x + 0.3, z + 0.3, 0.5): lamp_spots.push_back([x, z])
+	if duel: lamp_spots.append_array(DuelRing.LAMPS)
 	var pole_x := []; var head_x := []; var cone_x := []; var pool_x := []; var glow_at := []
 	for s: Array in lamp_spots:
-		var lx: float = s[0]; var lz: float = s[1]
+		var lx: float = s[0]; var lz: float = s[1]; var out: float = s[2] if s.size() > 2 else 0.6
 		pole_x.push_back(Transform3D(Basis.IDENTITY, Vector3(lx, 8, lz))); Phys.add_collider(lx - 0.25, 0, lz - 0.25, lx + 0.25, 16, lz + 0.25, "metal")
-		head_x.push_back(Transform3D(Basis.IDENTITY, Vector3(lx + 0.6, 15.9, lz)))
-		cone_x.push_back(Transform3D(Basis.IDENTITY, Vector3(lx + 0.6, 8.2, lz)))
-		pool_x.push_back(Transform3D(Basis.IDENTITY, Vector3(lx + 0.6, 0.03, lz))); glow_at.push_back(Vector3(lx + 0.6, 15.5, lz))
-		lamps.push_back({"x": lx + 0.6, "y": 15.2, "z": lz})
+		head_x.push_back(Transform3D(Basis.IDENTITY, Vector3(lx + out, 15.9, lz)))
+		cone_x.push_back(Transform3D(Basis.IDENTITY, Vector3(lx + out, 8.2, lz)))
+		pool_x.push_back(Transform3D(Basis.IDENTITY, Vector3(lx + out, 0.03, lz))); glow_at.push_back(Vector3(lx + out, 15.5, lz))
+		lamps.push_back({"x": lx + out, "y": 15.2, "z": lz})
 	var pm := CylinderMesh.new(); pm.top_radius = 0.16; pm.bottom_radius = 0.23 if U else 0.22; pm.height = 16; pm.radial_segments = 12 if U else 8
 	var poles := Gfx.multimesh(pm, pole_x); poles.material_override = YardUltra.pole() if U else Gfx.std(lin("3a3f48"), 0.6, 0.6); G.add_child(poles); MoonShadow.caster(poles)
 	var hm := BoxMesh.new(); hm.size = Vector3(1.5, 0.34, 0.78) if U else Vector3(1.4, 0.3, 0.7)
@@ -833,15 +968,15 @@ func build_stage(stage: int) -> void:
 		tries += 1
 		var x := R.rng(-58, 58); var z := R.rng(-58, 58); var axis := "z" if R.next() < 0.5 else "x"
 		var hx := 3.05 if axis == "x" else 1.22; var hz := 1.22 if axis == "x" else 3.05
-		if Vector2(x, z - 6).length() < 14 or Phys.occupied(x - hx, z - hz, x + hx, z + hz, 3): continue
+		if Vector2(x, z - 6).length() < 14 or (duel and DuelRing.inside(x, z, 3.5)) or Phys.occupied(x - hx, z - hz, x + hx, z + hz, 3): continue
 		stack.call(x, z, false, axis, 1 if R.next() < 0.6 else 2); i += 1
 	# jersey barriers: a ring around the plaza plus some in the lanes
-	var bar := [[-6.0, -3.0, "x"], [6.0, -3.0, "x"], [-9.0, 6.0, "z"], [9.0, 6.0, "z"], [0.0, 13.0, "x"], [-3.0, -12.0, "x"], [4.0, -14.0, "z"]]
+	var bar := [[-6.0, -3.0, "x"], [6.0, -3.0, "x"], [-9.0, 6.0, "z"], [9.0, 6.0, "z"], [0.0, 13.0, "x"], [-3.0, -12.0, "x"], [4.0, -14.0, "z"]] if not duel else []
 	i = 0; tries = 0
 	while i < 16 and tries < 300:
 		tries += 1
 		var x := R.rng(-60, 60); var z := R.rng(-60, 60); var a := "x" if R.next() < 0.5 else "z"
-		if Phys.occupied(x - 1.6, z - 1.6, x + 1.6, z + 1.6, 1.2): continue
+		if Phys.occupied(x - 1.6, z - 1.6, x + 1.6, z + 1.6, 1.2) or (duel and DuelRing.inside(x, z, 1.5)): continue
 		bar.push_back([x, z, a]); i += 1
 	var bar_x := []
 	for b: Array in bar:
@@ -856,7 +991,7 @@ func build_stage(stage: int) -> void:
 
 	# wooden crates all over the yard
 	_place_crates(G, S.crates, func() -> Array: return [R.rng(-62, 62), R.rng(-62, 62)],
-		func(x: float, z: float) -> bool: return Vector2(x, z - 6).length() >= 5 and not Phys.occupied(x - 0.6, z - 0.6, x + 0.6, z + 0.6, 0.35),
+		func(x: float, z: float) -> bool: return Vector2(x, z - 6).length() >= 5 and not (duel and DuelRing.inside(x, z, 0.8)) and not Phys.occupied(x - 0.6, z - 0.6, x + 0.6, z + 0.6, 0.35),
 		false, YardUltra.box(Vector3(1.2, 1.2, 1.2)) if U else null, YardUltra.crate(snow) if U else null)
 
 	# lane paint
@@ -869,6 +1004,7 @@ func build_stage(stage: int) -> void:
 			if not Phys.occupied(x - 0.1, t - 0.1, x + 0.1, t + 0.1, 0): dash_x.push_back(Transform3D(Basis(Vector3.UP, PI / 2), Vector3(x, 0.012, t)))
 	var dmesh := PlaneMesh.new(); dmesh.size = Vector2(2.2, 0.17) if U else Vector2(2.2, 0.16)
 	var dashes := Gfx.multimesh(dmesh, dash_x); dashes.material_override = YardUltra.paint() if U else Gfx.std(lin("c9962c"), 0.85); dashes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; G.add_child(dashes)
+	if duel: DuelRing.paint(G)
 	# the yard number painted on the ground: the browser game's canvas "07", lit like the asphalt it lies on
 	# (stage 1: the owner's file's, sprayed through a stencil and worn)
 	var lm: Material = YardUltra.stencil(snow) if U else null
@@ -970,7 +1106,7 @@ func damage_crate(c: Dictionary, dmg: float, _at: Vector3) -> void:
 	Phys.remove_collider(c.b); Phys.nav_patch(c.b.minx, c.b.minz, c.b.maxx, c.b.maxz)  # just round it, not the whole grid
 	var at := Vector3(c.x, c.y + 0.6, c.z)
 	if not c.get("puff", false):   # (a puffball is no crate: it bursts its own way, see ElfWood.puffed)
-		if fx: fx.chunks(at, 9, 0.28, "wood"); fx.puff(at, 4, 0.35, 0.6)
+		if fx: fx.chunks(at, 9, 0.28, "oldwood" if _ultra_on else "wood"); fx.puff(at, 4, 0.35, 0.6)
 		Snd.play("crack", 1.0, at)
 	if on_crate.is_valid(): on_crate.call(c)
 
@@ -982,8 +1118,10 @@ func update_world(dt: float, t: float, px: float, pz: float) -> void:
 		var near := lamps.duplicate()
 		near.sort_custom(func(a, b): return (a.x - px) * (a.x - px) + (a.z - pz) * (a.z - pz) < (b.x - px) * (b.x - px) + (b.z - pz) * (b.z - pz))
 		for i in lights.size():
-			lights[i].set_meta("on", i < near.size() and i < _lamp_n)
+			var on := i < near.size() and i < _lamp_n; lights[i].set_meta("on", on)
+			lights[i].visible = on   # (2-1, 3-1 and 6-2 have no lamps: six unlit lights stood at their middle, reckoned with for every point drawn within 30 m. 1.105.0)
 			if i < near.size(): lights[i].position = Vector3(near[i].x, near[i].y, near[i].z)
+		if Finest.on: Finest.fade(self, near, px, pz)
 	for i in lights.size():
 		var k: float = style.lamp[1] if lights[i].get_meta("on", false) else 0.0
 		if style.get("flicker", false) and k > 0.0: k *= 0.85 if steady else (0.2 if sin(t * 17.0 + i * 5.3) > 0.94 else 1.0) * (0.85 + 0.15 * sin(t * 2.7 + i))

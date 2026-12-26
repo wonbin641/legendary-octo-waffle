@@ -8,7 +8,7 @@ extends SubViewport
 ## depth, packed beside it) is blurred and multiplied in by World's AO layer. Phones go without, as there.
 
 const LAYER := 17       # the quad that works the occlusion out, seen by this viewport's camera only (render layers run 1 to 20)
-const SOLID := (1 << 0) | (1 << (Gfx.LAMPLESS - 1)) | (1 << (MoonShadow.CASTER - 1))   # what it sees besides: the world (not the gun in hand)
+const SOLID := (1 << 0) | (1 << (Gfx.LAMPLESS - 1)) | (1 << (Gfx.BAKED - 1)) | (1 << (MoonShadow.CASTER - 1))   # what it sees besides: the world (not the gun in hand)
 
 var cam: Camera3D
 var mat: ShaderMaterial
@@ -20,29 +20,33 @@ render_mode unshaded, blend_mix, depth_draw_never, depth_test_disabled, cull_dis
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 uniform float radius = 0.85; uniform float intensity = 1.3; uniform float bias = 0.012;
 uniform float max_dist = 42.0; uniform float max_px = 48.0;
+uniform int taps = 12; uniform float soft = 0.0;   // (1.106.0: more of them at 최고, and there it darkens toward black without ever reaching it)
 %s
-vec3 vpos(vec2 uv, mat4 ipm) { float d = texture(depth_tex, uv).r; vec4 c = ipm * vec4(uv * 2.0 - 1.0, ndc_z(d), 1.0); return c.xyz / c.w; }
+// (1.105.0: the point in the middle of the texel that was read. Until then the point looked at, with the depth of the texel
+// it fell in: that lies off its own surface, and a surface seen slantwise shaded itself, in stripes across the ground and
+// blotches on the crane's beams)
+vec3 vpos(vec2 at, vec2 vsize, mat4 ipm) { vec2 uv = (floor(at * vsize) + 0.5) / vsize; float d = texture(depth_tex, uv).r; vec4 c = ipm * vec4(uv * 2.0 - 1.0, ndc_z(d), 1.0); return c.xyz / c.w; }
 // the occlusion and the distance, as the browser game's aoMat (depth is reversed here: 0 is nothing drawn)
 vec2 occl(vec2 suv, vec2 vsize, vec2 fc, mat4 ipm, mat4 pm) {
 	if (texture(depth_tex, suv).r <= 0.000001) return vec2(1.0, 499.0);
-	vec3 P = vpos(suv, ipm); float dist = -P.z;
+	vec3 P = vpos(suv, vsize, ipm); float dist = -P.z;
 	if (dist > max_dist) return vec2(1.0, dist);
 	vec2 tx = 1.0 / vsize;
-	vec3 pr = vpos(suv + vec2(tx.x, 0.0), ipm) - P, pl = P - vpos(suv - vec2(tx.x, 0.0), ipm);
-	vec3 pu = vpos(suv + vec2(0.0, tx.y), ipm) - P, pd = P - vpos(suv - vec2(0.0, tx.y), ipm);
+	vec3 pr = vpos(suv + vec2(tx.x, 0.0), vsize, ipm) - P, pl = P - vpos(suv - vec2(tx.x, 0.0), vsize, ipm);
+	vec3 pu = vpos(suv + vec2(0.0, tx.y), vsize, ipm) - P, pd = P - vpos(suv - vec2(0.0, tx.y), vsize, ipm);
 	vec3 N = normalize(cross(abs(pr.z) < abs(pl.z) ? pr : pl, abs(pu.z) < abs(pd.z) ? pu : pd));
 	if (dot(N, -P) < 0.0) N = -N;
 	float rpx = min(max_px, radius * pm[1][1] * 0.5 * vsize.y / dist), r2 = radius * radius, sum = 0.0;
 	float phi = 6.2831853 * fract(52.9829189 * fract(dot(fc, vec2(0.06711056, 0.00583715))));
-	for (int i = 0; i < 12; i++) {
-		float a = (float(i) + 0.5) / 12.0, ang = a * 6.2831853 * 7.0 + phi;
+	for (int i = 0; i < taps; i++) {
+		float a = (float(i) + 0.5) / float(taps), ang = a * 6.2831853 * 7.0 + phi;
 		vec2 uv = suv + vec2(cos(ang), sin(ang)) * (a * rpx) * tx;
 		if (texture(depth_tex, uv).r <= 0.000001) continue;
-		vec3 v = vpos(uv, ipm) - P; float vv = dot(v, v), vn = dot(v, N);
+		vec3 v = vpos(uv, vsize, ipm) - P; float vv = dot(v, v), vn = dot(v, N);
 		float f = max(r2 - vv, 0.0);
 		sum += f * f * f * max((vn - bias) / (0.01 + vv), 0.0);
 	}
-	float A = max(0.0, 1.0 - sum * intensity / pow(radius, 6.0) * (5.0 / 12.0));
+	float dark = sum * intensity / pow(radius, 6.0) * (5.0 / float(taps)); float A = mix(max(0.0, 1.0 - dark), exp(-dark), soft);
 	return vec2(mix(1.0, A, smoothstep(max_dist, max_dist * 0.6, dist)), dist);
 }
 void vertex() { POSITION = vec4(VERTEX.xy, 0.0, 1.0); }
@@ -62,6 +66,7 @@ func setup() -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR; env.tonemap_exposure = 1.0
 	cam = Camera3D.new(); cam.cull_mask = SOLID | (1 << (LAYER - 1)); cam.environment = env; add_child(cam); cam.current = true
 	mat = ShaderMaterial.new(); var sh := Shader.new(); sh.code = SHADER % Gfx.ALBEDO_GLSL; mat.shader = sh
+	mat.render_priority = 127   # (last of what this camera sees: stage 2's fires and smoke, drawn after it, lay over what it had worked out. 1.105.0)
 	var q := QuadMesh.new(); q.size = Vector2(2, 2)
 	_quad = MeshInstance3D.new(); _quad.mesh = q; _quad.material_override = mat; _quad.layers = 1 << (LAYER - 1)
 	_quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _quad.extra_cull_margin = 16384.0; cam.add_child(_quad); _quad.position = Vector3(0, 0, -1)
@@ -100,9 +105,15 @@ func blur_on(on: bool) -> void:
 	render_target_update_mode = mode
 	if blur_h: blur_h.render_target_update_mode = mode; blur_v.render_target_update_mode = mode
 
+## (1.106.0) 최고's: as large as the window, 40 taps for 12 (no stripes where a thing meets the ground), and softer in the
+## corners, but on stage 1, whose occlusion is the owner's own file's
+var fine := false; var _px := 48.0; var _own := false
+func set_fine(on: bool) -> void:
+	fine = on; mat.set_shader_parameter("taps", 40 if on else 12); mat.set_shader_parameter("max_px", _px * (2.0 if on else 1.0)); mat.set_shader_parameter("soft", 1.0 if on and not _own else 0.0)
+
 ## follow the main camera, at half the window's size, as the browser game's half-size depth pass
 func follow(main_cam: Camera3D, window: Vector2i) -> void:
-	var s := Vector2i(maxi(1, window.x / 2), maxi(1, window.y / 2))
+	var s := window if fine else Vector2i(maxi(1, window.x / 2), maxi(1, window.y / 2))
 	if size != s:
 		size = s
 		if blur_h:
@@ -115,6 +126,7 @@ func follow(main_cam: Camera3D, window: Vector2i) -> void:
 func tune(style: Dictionary) -> float:
 	var day: bool = style.get("day", false) or style.get("lab", false)
 	var a: Array = style.get("ao", [])
+	_own = not a.is_empty(); _px = float(a[3]) if _own else 48.0
 	if not a.is_empty():
 		mat.set_shader_parameter("radius", a[0]); mat.set_shader_parameter("intensity", a[1]); mat.set_shader_parameter("max_dist", a[2]); mat.set_shader_parameter("max_px", a[3])
 		return a[4]

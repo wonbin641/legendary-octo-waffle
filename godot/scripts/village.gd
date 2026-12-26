@@ -126,8 +126,25 @@ func build(w: World, G: Node3D, S: Dictionary, rng: World.Rng) -> void:
 	# fire: flames, sparks and smoke drawn as camera-facing cards; each fire also lends one of the six flickering lights
 	w.fire_mats = build_fires(G, fires, float(S.density), Gfx.exposure(float(S.get("exposure", 1.15))))
 	for f in fires: w.lamps.push_back({"x": f[0], "y": f[1] + 0.9 + f[3] * 0.3, "z": f[2]})
+	w.plot = grass(huts)
 	Phys.index_colliders(); Phys.build_nav()
 	w.start = {"x": 0.0, "z": 8.0, "yaw": 0.0}; w.spawns.clear()
+
+## what grass is left, dry and in patches (at 최고: Lawn, 1.106.0): none round the bonfire, in the huts, close by a burning one,
+## nor where feet went from a door to the fire. (With dice of its own: the village's and the game's are not touched)
+static func grass(at: Array) -> Lawn.Plot:
+	var L := Lawn.Plot.new(-67, -67, 67, 67, Color("3b3224"), 0.12); L.tex = Gfx.dirt_tex(); L.rep = Vector2.ONE * 24.0 / 260.0; L.tall = 0.34; L.foot = 0.7; L.tip = 1.7; L.straw = Color(Color("a08f58"), 0.7)
+	var D := RandomNumberGenerator.new(); D.seed = 2106; var spots := []
+	for i in 190: spots.push_back(Vector3(D.randf_range(-67, 67), D.randf_range(-67, 67), D.randf_range(1.8, 6.5)))
+	for q: Array in [[1.2, 0.24], [1.0, 0.42], [0.8, 0.7], [0.5, 1.0]]:   # (lower and lower toward a patch's rim, and stubble between them)
+		for c: Vector3 in spots: L.disc(c.x, c.y, c.z * q[0], L.base, q[1])
+	L.disc(0.0, -5.0, 8.5, L.base)
+	for h in at:
+		var c := Vector2(h.x, h.z); var out := Vector2(sin(h.yaw), cos(h.yaw)); var side: Vector2 = out.orthogonal() * (h.W * 0.5 + 0.25); var deep: Vector2 = out * (h.D * 0.5 + 0.25)
+		if h.kind == "burn": L.disc(c.x, c.y, 5.6, L.base)
+		L.quad(PackedVector2Array([c - side - deep, c + side - deep, c + side + deep, c - side + deep]), L.base)
+		var door: Vector2 = c + out * (h.D * 0.5 + 3.0); L.strip(c, door, 2.0, L.base); L.disc(door.x, door.y, 1.0, L.base); L.strip(door, Vector2(0, -5), 1.7, L.base)
+	return L
 
 
 ## a pine's crown: three cones stacked (the browser game's crownGeo), its foot at 0
@@ -203,14 +220,18 @@ vec4 shade(vec2 p, float seed, float k, float fogv) {
 """
 
 ## the cards round each fire [x, y, z, power]; returns the three layers' materials (World sets their time each frame)
-static func build_fires(G: Node3D, list: Array, density: float, exposure: float) -> Array:
-	var flames := []; var embers := []; var smoke := []
+## (1.106.0) stage 6's fires too (6-A's camp, braziers and torches, the orcs' pit): [.., true] a small one, without smoke and
+## with few sparks; their chances from a dice of their own (R), so that nothing else in the game rolls otherwise for them
+static func build_fires(G: Node3D, list: Array, density: float, exposure: float, R: RandomNumberGenerator = null) -> Array:
+	var flames := []; var embers := []; var smoke := []; var rr := func(a: float, b: float) -> float: return randf_range(a, b) if R == null else R.randf_range(a, b)
+	var r1 := func() -> float: return randf() if R == null else R.randf()   # (not rr(0, 1): that takes other steps of the game's own dice)
 	for f in list:
-		var x: float = f[0]; var y: float = f[1]; var z: float = f[2]; var p: float = f[3]
+		var x: float = f[0]; var y: float = f[1]; var z: float = f[2]; var p: float = f[3]; var small: bool = f.size() > 4 and f[4]
 		for i in roundi(4 + p * 4):
-			var s := randf_range(0.6, 1.1) * p; flames.push_back([x + randf_range(-0.45, 0.45) * p, y - 0.1, z + randf_range(-0.45, 0.45) * p, s * 0.7, s * 1.25, randf()])
-		for i in roundi(6 + p * 8): embers.push_back([x + randf_range(-0.4, 0.4) * p, y + 0.2, z + randf_range(-0.4, 0.4) * p, 0.07, 0.07, randf()])
-		for i in roundi(5 + p * 5): smoke.push_back([x + randf_range(-0.3, 0.3), y + 0.8 * p, z + randf_range(-0.3, 0.3), 1.4 * p, 1.4 * p, randf()])
+			var s: float = rr.call(0.6, 1.1) * p; flames.push_back([x + rr.call(-0.45, 0.45) * p, y - 0.1 * (p if small else 1.0), z + rr.call(-0.45, 0.45) * p, s * 0.7, s * 1.25, r1.call()])
+		for i in (2 if small else roundi(6 + p * 8)): embers.push_back([x + rr.call(-0.4, 0.4) * p, y + 0.2, z + rr.call(-0.4, 0.4) * p, 0.07, 0.07, r1.call()])
+		for i in (0 if small else roundi(5 + p * 5)): smoke.push_back([x + rr.call(-0.3, 0.3), y + 0.8 * p, z + rr.call(-0.3, 0.3), 1.4 * p, 1.4 * p, r1.call()])
+	if smoke.is_empty(): return [_fire_layer(G, flames, FLAME_FS, true, {}, 3, density, exposure), _fire_layer(G, embers, EMBER_FS, true, {"rise": 5.0, "life": 2.2, "spread": 1.4}, 4, density, exposure)]
 	return [_fire_layer(G, smoke, SMOKE_FS, false, {"rise": 9.0, "life": 6.5, "spread": 2.2}, 2, density, exposure),
 		_fire_layer(G, flames, FLAME_FS, true, {}, 3, density, exposure),
 		_fire_layer(G, embers, EMBER_FS, true, {"rise": 5.0, "life": 2.2, "spread": 1.4}, 4, density, exposure)]
@@ -225,7 +246,7 @@ static func _fire_layer(G: Node3D, list: Array, fs: String, add: bool, opts: Dic
 	var arr := []; arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = vs; arr[Mesh.ARRAY_TEX_UV] = uvs; arr[Mesh.ARRAY_CUSTOM0] = cu; arr[Mesh.ARRAY_INDEX] = idx
 	var mesh := ArrayMesh.new(); mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
-	var sh := Shader.new(); sh.code = FIRE_SHADER % ["#define SHOWN_ADD" if add else "", "blend_add" if add else "blend_mix", "blend_add" if add else "blend_mix", Gfx.ALBEDO_GLSL, Gfx.UNSHOW_GLSL, Gfx.SHOWN_GLSL, fs]
+	var sh := Gfx.shader(FIRE_SHADER % ["#define SHOWN_ADD" if add else "", "blend_add" if add else "blend_mix", "blend_add" if add else "blend_mix", Gfx.ALBEDO_GLSL, Gfx.UNSHOW_GLSL, Gfx.SHOWN_GLSL, fs])   # (one for the game: a new one each time would be compiled again)
 	var mat := ShaderMaterial.new(); mat.shader = sh; mat.render_priority = order
 	mat.set_shader_parameter("rise", float(opts.get("rise", 0.0))); mat.set_shader_parameter("life", float(opts.get("life", 1.0))); mat.set_shader_parameter("spread", float(opts.get("spread", 0.0)))
 	mat.set_shader_parameter("fogD", density); mat.set_shader_parameter("exposure", exposure)

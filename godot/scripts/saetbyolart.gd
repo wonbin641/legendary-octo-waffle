@@ -40,14 +40,14 @@ const REPAINT := ["skin", "skin_edge", "skin_rivet", "lip", "radome", "wing", "w
 static var _shader: Shader = null; static var _whirl: Shader = null; static var _cast: Shader = null; static var _flame: Shader = null; static var _table := {}
 
 ## the meshes (their finest, with the lighter ones the engine takes by distance in them), the light ones that cast their shadows, and the second's missile by itself (its middle at nought)
-static func mesh(kind: int) -> ArrayMesh: return load(DIR + "%s.res" % KEY[kind])
+static func mesh(kind: int) -> ArrayMesh: return Gfx.shape(DIR + "%s.res" % KEY[kind])
 static func shade_mesh(kind: int) -> ArrayMesh: return load(DIR + "%s_shade.res" % KEY[kind])
 static func round_mesh() -> ArrayMesh: return load(DIR + "s9_round.res")
 static func round_shade() -> ArrayMesh: return load(DIR + "s9_round_shade.res")
 
 static func shader() -> Shader:
 	# (its own corners are shaded in its picture, as the Vulcan's: on the computer the game's occlusion leaves it be, on the web its shade is eased)
-	if _shader == null: _shader = Shader.new(); _shader.code = BODY_SHADER % ["stencil_mode write, compare_always, %d;" % MoonShadow.HAND if Gfx.fplus else "", Gfx.ALBEDO_GLSL]
+	if _shader == null: _shader = Shader.new(); _shader.code = BODY_SHADER % ["stencil_mode write, compare_always, %d;" % MoonShadow.HAND if Gfx.fplus else "", Gfx.ALBEDO_GLSL + AirbaseArt.HAZE_GLSL]
 	return _shader
 
 ## the bones, and the wings' bend: a wing's tip lifts by flex, the square of the way out to it (tools/saetbyol/rig.py's bend)
@@ -205,7 +205,7 @@ void fragment() {
 	float so = clamp(pow(nv + shade, exp2(-16.0 * rough - 1.0)) - 1.0 + shade, 0.0, 1.0);
 	emis += rad * (f0 * ab.x + ab.y * clamp(50.0 * f0.g, 0.0, 1.0)) * so;
 	emis += base * (1.0 - metal) * ground * clamp(0.5 - 0.5 * wn.y, 0.0, 1.0) * shade;   // (what the ground gives back to its underside: the game's own light from round about is the same from above and below)
-	ALBEDO = albedo_of(base); METALLIC = metal; ROUGHNESS = rough; SPECULAR = spec; AO = shade; AO_LIGHT_AFFECT = 0.0; EMISSION = albedo_of(emis);
+	ALBEDO = albedo_of(base); METALLIC = metal; ROUGHNESS = rough; SPECULAR = spec; AO = shade; AO_LIGHT_AFFECT = 0.0; EMISSION = albedo_of(emis); HAZE
 }
 """ + VulcanArt.LIGHT_GLSL
 
@@ -243,7 +243,7 @@ void fragment() { ALBEDO = vec3(0.0); }
 ## a missile's fire: a cone of it behind, white at its root
 const FLAME_SHADER := """
 shader_type spatial;
-render_mode blend_add, depth_draw_never, cull_disabled, shadows_disabled, unshaded;
+render_mode blend_add, fog_disabled, depth_draw_never, cull_disabled, shadows_disabled, unshaded;
 uniform float burn = 1.0;
 varying float along;
 %s
@@ -268,8 +268,8 @@ static func _rows(kind: int) -> Dictionary:   # MATS and the markings as the sha
 
 static func _material(kind: int) -> ShaderMaterial:
 	var mat := ShaderMaterial.new(); mat.shader = shader(); var t := _rows(kind); for k: String in t: mat.set_shader_parameter(k, t[k])
-	for k: String in ["mask", "lines"]: mat.set_shader_parameter(k + "_tex", load(DIR + "%s_%s.webp" % [KEY[kind], k]))
-	mat.set_shader_parameter("mark_tex", load(DIR + "mark.webp")); mat.set_shader_parameter("grain_tex", load(VulcanArt.DIR + "vulcan_grain.webp")); mat.set_shader_parameter("chart", mesh(kind).get_meta("chart"))
+	mat.set_shader_parameter("mask_tex", Gfx.pic(DIR + "%s_mask.webp" % KEY[kind])); mat.set_shader_parameter("lines_tex", load(DIR + "%s_lines.webp" % KEY[kind]))
+	mat.set_shader_parameter("mark_tex", Gfx.pic(DIR + "mark.webp")); mat.set_shader_parameter("grain_tex", load(VulcanArt.DIR + "vulcan_grain.webp")); mat.set_shader_parameter("chart", mesh(kind).get_meta("chart"))
 	if not Gfx.fplus: mat.set_shader_parameter("eased", 0.6)
 	return mat
 

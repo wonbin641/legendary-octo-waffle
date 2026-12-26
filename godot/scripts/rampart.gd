@@ -6,6 +6,10 @@ extends RefCounted
 ## up, with a yard at your back; before you, north, the open field they come across. By day, under cloud, as in the video.
 ## The world: x along the wall, its outer face at z = 0, the field where z is below 0, the yard above. What the two hundred
 ## do out there is the Horde's (horde.gd).
+## Stage 2-N, the endless waves (1.107.0, the owner's: "2-N좀비 무한웨이브 만들어. 2-1의 맵을 기반으로 영내에 기관총
+## 진지같은 것도 만들어서 엎드려서 쏠수있게해. 고정형 기관총 포대같은거 여러개 설치해놔"), is held at the same wall (more): with
+## three gates through it (gates.gd), gaps in its wire for the guns on the step, the two hung nests open in front, and what
+## lay about the yard moved out of the way of the guns behind it (gunposts.gd).
 
 const HALF := 118.0
 const TOP := 5.0                    # the wall's top
@@ -23,11 +27,15 @@ const PANEL := 2.5
 const BRACES := [-35.0, -20.0, -15.0, 0.0, 15.0, 20.0, 35.0]
 const STAIRS := [[-17.0, 1.0], [17.0, -1.0]]   # the two stairs up from the yard: where each starts, the way it climbs (15 steps of 0.4 m, then a landing 2 m long)
 const STEP_W := 0.4; const STEP_H := 0.3
+# 2-N's own
+const DOORS := [-38.5, 0.0, 38.5]   # the three gates' middles: one under the step, one past each end of it
+const DOOR_W := 1.5; const DOOR_H := 3.1   # ...half as wide, and as high
+const GAPS := [-33.75, 1.25, 33.75]        # the lengths without wire, a gun behind each
 
 var world: World; var G: Node3D
 var player: Player = null; var game = null; var enemies: Enemies = null; var fx: Fx = null
 var horde: Horde = null
-var kits := {}
+var kits := {}; var roofs: Array = []   # (2-N: the hung nests' roofs, west and east: {box, mi, cut})
 var R := RandomNumberGenerator.new()
 var rocks: Array = []               # what stands out in the field: [x, z, radius], for the horde to run round
 var deck_crates: Array = []
@@ -35,6 +43,9 @@ var ground_mat: ShaderMaterial
 var wire_mi: MultiMeshInstance3D; var wire_xf: Array = []; var wire_k := PackedFloat32Array()   # the razor wire, a length to each panel, and how far down each is trodden (0..1)
 var _wire_new := false
 var deck_rects: Array = []          # (the map's: what is up on the wall)
+var more := false                   # 2-N's
+var posts: GunPosts = null; var gates: Gates = null
+var lit: Array = []                 # ...and its lamps, where they are and which way they shine
 
 static func on_deck(p: Vector3) -> bool: return p.y > 3.5 and p.z < DECK_Z + 0.4
 
@@ -51,19 +62,30 @@ func bars(x0: float, y0: float, z0: float, x1: float, y1: float, z1: float) -> P
 	var b := Phys.add_collider(x0, y0, z0, x1, y1, z1, "metal"); b.grate = true; b.step = true; b.air = y1 >= AIR; return b
 
 func build(w: World, group: Node3D, S: Dictionary) -> void:
-	world = w; G = group; R.seed = int(S.seed)
+	world = w; G = group; R.seed = int(S.seed); more = bool(S.get("endless", false))
 	Phys.set_world_size(HALF); Phys.set_nav(84, 1.0)
 	var gm := PlaneMesh.new(); gm.size = Vector2(560, 560); gm.subdivide_width = 7; gm.subdivide_depth = 7
 	var ground := MeshInstance3D.new(); ground.mesh = gm; ground_mat = RampartArt.ground(); ground.material_override = ground_mat; ground.name = "Earth"; G.add_child(ground)
 	_wall(); _wire(); _deck(); _nests(); _stairs(); _bounds(); _yard(); _field(); _far(); _grass()
+	if more: posts = GunPosts.new(); posts.build(self); gates = Gates.new(); gates.build(self); _lamps()
 	for n: String in kits:
 		if (kits[n] as ArtKit).is_empty(): continue
-		var mi: MeshInstance3D = (kits[n] as ArtKit).node(RampartArt.mat(), G, "Rampart_" + n)
+		var roof := n.begins_with("roof"); var mi: MeshInstance3D = (kits[n] as ArtKit).node(RampartArt.cut_mat() if roof else RampartArt.mat(), G, "Rampart_" + n)
+		if roof: roofs[0 if n == "roofw" else 1].mi = mi
 		if n != "far": MoonShadow.caster(mi)
 	kits.clear()
 	_crates()
 	Phys.index_colliders(); Phys.nav_mask = walkable; Phys.build_nav()
 	w.start = {"x": 0.0, "z": 1.9, "yaw": 0.0, "y": DECK}; w.spawns.clear()
+
+## (3인칭, each frame) the camera behind you at the gun in a hung nest is above its roof as you shoot down: that roof is left out of
+## the picture (not its shadow) and is not in the camera's way as long as you are there. which: 0 the west one, 1 the east, -1 neither
+func see_in(dt: float, which: int) -> void:
+	for i in roofs.size():
+		var r: Dictionary = roofs[i]; var to := 1.0 if i == which else 0.0
+		if r.cut == to or r.mi == null: continue
+		r.cut = move_toward(float(r.cut), to, dt / 0.25); var b: Phys.Box = r.box; b.grate = r.cut > 0.0; b.air = b.grate
+		var mi: MeshInstance3D = r.mi; View3._seen(mi, r.cut < 1.0); (mi.material_override as ShaderMaterial).set_shader_parameter("cut", r.cut)
 
 ## where those who have got over may walk, for the way they find to you (one height to each square metre): the firing step but
 ## its inner edge (only the landings of the stairs lead off it), the nests, the stairs, the yard
@@ -74,12 +96,29 @@ func walkable(x: float, z: float) -> bool:
 		for n: float in NESTS:
 			if absf(x - n) < NEST_W and z > NEST_Z: return true
 		return false
+	if absf(x) > END and absf(x) < YARD_X: return z < YARD_Z   # (the yard's corners past the step's ends, 2-N's corner gates in them; clear of its end over them)
+	if absf(x) > END - 1.0 and z < DECK_Z: return false
+	if posts != null and posts.in_way(x, z): return false   # (2-N: round the guns' posts)
 	if z < 3.0: return absf(x) < END
 	var st := stair_at(x, z)
 	if z < DECK_Z: return st == 2
 	if z < 7.0 and st == 0 and absf(x) < 17.0 and absf(x) > 8.0: return false   # (under a stair, and past its landing's end: a rail there, and the yard far below it)
 	if st > 0: return z < 6.0
 	return absf(x) < YARD_X and z < YARD_Z
+
+## a place inside the wall as that grid is to be asked about it, yours (the way to you starts there) and theirs (1.107.0): along
+## the step's inner edge and at its ends its cells are shut and the yard's, 4.5 m down, lie right beside them, so whoever was down
+## there came to stand under you; from the step itself instead
+static func flow_at(p: Vector3) -> Vector2:
+	if p.y > 3.5 and p.z < DECK_Z + 0.6 and absf(p.x) < END + 0.6 and stair_at(p.x, maxf(p.z, 3.1)) == 0: return Vector2(clampf(p.x, -END + 1.1, END - 1.1), minf(p.z, 2.9))
+	return Vector2(p.x, p.z)
+
+## whether one of them at a may leave that way and go straight for you at b: from your own height only, and not through the rail
+## along the step (but where a stair's landing comes in)
+static func straight(a: Vector3, b: Vector3) -> bool:
+	if absf(a.y - b.y) >= 0.3: return false
+	if a.y < 3.5 or (a.z < DECK_Z) == (b.z < DECK_Z): return true
+	var x := lerpf(a.x, b.x, (DECK_Z - a.z) / (b.z - a.z)); return stair_at(x - 0.4, 5.0) == 2 and stair_at(x + 0.4, 5.0) == 2
 
 ## which part of a stair a place is over (its landing's square goes on over the step's edge): 0 none, 1 its steps, 2 its landing
 static func stair_at(x: float, z: float) -> int:
@@ -119,8 +158,11 @@ func panels(name: String, x0: float, x1: float, z: float, top: float, thick: flo
 func _wall() -> void:
 	# the panels: whole ones along the field, but for the two nests, where the wall stops at the step's height
 	var x := -YARD_X
-	for n: float in NESTS: panels("wall", x, n - NEST_W, 0.0, TOP, THICK); x = n + NEST_W
-	panels("wall", x, YARD_X, 0.0, TOP, THICK)
+	if more:
+		for q: Array in [[-END, NESTS[0] - NEST_W], [NESTS[0] + NEST_W, -DOOR_W], [DOOR_W, NESTS[1] - NEST_W], [NESTS[1] + NEST_W, END]]: panels("wall", q[0], q[1], 0.0, TOP, THICK)
+	else:
+		for n: float in NESTS: panels("wall", x, n - NEST_W, 0.0, TOP, THICK); x = n + NEST_W
+		panels("wall", x, YARD_X, 0.0, TOP, THICK)
 	for n: float in NESTS: panels("wall", n - NEST_W, n + NEST_W, 0.0, DECK - 0.02, THICK, false)
 	# and on past the yard, east and west, as far as you can see
 	panels("far", YARD_X, 115.0, 0.0, TOP, THICK, false); panels("far", -115.0, -YARD_X, 0.0, TOP, THICK, false)
@@ -128,6 +170,7 @@ func _wall() -> void:
 	var prof := PackedVector2Array([Vector2(0.02, 0.0), Vector2(0.02, 0.92), Vector2(-0.36, 0.92), Vector2(-0.44, 0.6), Vector2(-0.72, 0.24), Vector2(-0.72, 0.0)])
 	for i in 64:
 		var c := -80.0 + (i + 0.5) * 2.5; var k := kit(("wall" if absf(c) < YARD_X else "far") + str(int(floorf((c + 200.0) / 20.0))))
+		if by_door(c, 1.2): continue
 		k.paint(Color("8f918b").darkened(R.randf_range(0.0, 0.12)), 0.0, 0.92, RampartArt.CONC)
 		k.at(Vector3(c + R.randf_range(-0.02, 0.02), 0, R.randf_range(-0.02, 0.01)), Vector3(0, -PI / 2.0 + R.randf_range(-0.006, 0.006), 0))   # (its outline: out from the wall, up)
 		var out := PackedVector2Array()
@@ -137,7 +180,7 @@ func _wall() -> void:
 	var P := RampartArt.STEEL; var blue := Color("4c6272"); var rusty := Color("6a4a38")
 	for i in 23:
 		var px := -55.0 + i * 5.0; var k := kit(("wall" if absf(px) < YARD_X else "far") + str(int(floorf((px + 200.0) / 20.0))))
-		if NESTS.any(func(n: float) -> bool: return absf(px - n) < NEST_W + 0.2): continue
+		if NESTS.any(func(n: float) -> bool: return absf(px - n) < NEST_W + 0.2) or by_door(px, -0.1): continue
 		k.paint(rusty if i % 3 == 0 else blue.darkened(R.randf() * 0.2), 0.55, 0.6, P)
 		RampartArt.ibeam(k, Vector3(px, 0, -0.17), Vector3(px, 5.3, -0.17), 0.3, 0.3, Vector3.BACK)
 	for i in 11:
@@ -146,25 +189,36 @@ func _wall() -> void:
 		k.slab(a - 0.16, 3.24, -0.6, a + 0.16, 3.48, -0.57, true)   # (the plate that joins two lengths)
 		for j in 2:
 			var b := a + j * 5.0
-			if NESTS.any(func(n: float) -> bool: return b < n + NEST_W + 0.2 and b + 5.0 > n - NEST_W - 0.2): continue
+			if NESTS.any(func(n: float) -> bool: return b < n + NEST_W + 0.2 and b + 5.0 > n - NEST_W - 0.2) or by_door(b + 2.5, 2.4): continue
 			k.paint(blue.darkened(R.randf() * 0.25), 0.55, 0.62, P)
 			var up := (i + j) % 2 == 0
 			RampartArt.ibeam(k, Vector3(b + 0.2, 3.2 if up else 0.95, -0.44), Vector3(b + 4.8, 0.95 if up else 3.2, -0.44), 0.16, 0.12)
-	for b: float in BRACES:
+	var braces: Array = BRACES.filter(func(b: float) -> bool: return not by_door(b, 0.4))
+	for b: float in braces:
 		var k := kit("wall" + str(int(floorf((b + 200.0) / 20.0))))
 		k.paint(blue.lerp(rusty, R.randf() * 0.6), 0.55, 0.62, P)
 		RampartArt.ibeam(k, Vector3(b, 3.28, -0.6), Vector3(b, 0.2, -2.7), 0.24, 0.2); RampartArt.ibeam(k, Vector3(b, 0.13, -0.7), Vector3(b, 0.13, -3.05), 0.22, 0.24)
 		k.slab(b - 0.3, 0.0, -3.1, b + 0.3, 0.04, -2.5)
 		rocks.push_back([b, -1.9, 0.55])
 	# in the way: the wall, its foot, the air over it
-	for q: Array in [[-HALF, -NESTS[1] - NEST_W, TOP], [-NESTS[1] - NEST_W, -NESTS[1] + NEST_W, DECK], [-NESTS[1] + NEST_W, NESTS[1] - NEST_W, TOP], [NESTS[1] - NEST_W, NESTS[1] + NEST_W, DECK], [NESTS[1] + NEST_W, HALF, TOP]]:
+	var segs := [[-HALF, -NESTS[1] - NEST_W, TOP], [-NESTS[1] - NEST_W, -NESTS[1] + NEST_W, DECK], [-NESTS[1] + NEST_W, NESTS[1] - NEST_W, TOP], [NESTS[1] - NEST_W, NESTS[1] + NEST_W, DECK], [NESTS[1] + NEST_W, HALF, TOP]]
+	var foot := [[-HALF, HALF]]
+	if more:
+		segs = [[-HALF, -YARD_X, TOP], [-END, -NESTS[1] - NEST_W, TOP], segs[1], [-NESTS[1] + NEST_W, -DOOR_W, TOP], [DOOR_W, NESTS[1] - NEST_W, TOP], segs[3], [NESTS[1] + NEST_W, END, TOP], [YARD_X, HALF, TOP]]
+		foot = [[-HALF, DOORS[0] - DOOR_W], [DOORS[0] + DOOR_W, DOORS[1] - DOOR_W], [DOORS[1] + DOOR_W, DOORS[2] - DOOR_W], [DOORS[2] + DOOR_W, HALF]]
+		for d: float in DOORS: Phys.add_collider(d - DOOR_W, DOOR_H, 0, d + DOOR_W, TOP, THICK, "concrete"); bars(d - DOOR_W, TOP, 0.0, d + DOOR_W, AIR, THICK)
+	for q: Array in segs:
 		var c := Phys.add_collider(q[0], 0, 0, q[1], q[2], THICK, "concrete")
 		if q[2] < TOP: c.step = true
 		else: bars(q[0], TOP, 0.0, q[1], AIR, THICK)
-	Phys.add_collider(-HALF, 0, -0.72, HALF, 0.24, 0, "concrete"); Phys.add_collider(-HALF, 0.24, -0.44, HALF, 0.92, 0, "concrete")
-	for b: float in BRACES:   # (a brace: for shots, in four pieces down its slope)
+	for q: Array in foot:   # (step: off the walking grid. It is far under the step up there, where its cells cut the nests off: whoever had got in and was after you in one stood in the yard below for good, 1.107.0)
+		Phys.add_collider(q[0], 0, -0.72, q[1], 0.24, 0, "concrete").step = true; Phys.add_collider(q[0], 0.24, -0.44, q[1], 0.92, 0, "concrete").step = true
+	for b: float in braces:   # (a brace: for shots, in four pieces down its slope)
 		for j in 4: Phys.add_collider(b - 0.1, 0.2 + j * 0.77, -2.75 + j * 0.525, b + 0.1, 0.97 + j * 0.77, -2.15 + j * 0.525, "metal")
 	Phys.add_collider(-YARD_X, 3.21, -0.57, YARD_X, 3.51, -0.35, "metal")
+
+## (2-N) whether a thing at x, so far to either side, would stand in a gate
+func by_door(x: float, m: float) -> bool: return more and DOORS.any(func(d: float) -> bool: return absf(x - d) < DOOR_W + m)
 
 ## the razor wire along the top on its forked brackets: a length to each panel, so that where they go over it is trodden down
 func _wire() -> void:
@@ -172,22 +226,26 @@ func _wire() -> void:
 	var n := int(YARD_X * 2.0 / PANEL)
 	for i in n + 1:
 		var x := -YARD_X + i * PANEL
-		if _nest_gap(x, 0.1): continue
+		if _nest_gap(x, 0.1) or gun_gap(x, -0.1): continue
 		RampartArt.bar(k, Vector3(x, 4.8, THICK * 0.5), Vector3(x, 5.12, THICK * 0.5), 0.05)
 		for s: float in [-1.0, 1.0]: RampartArt.bar(k, Vector3(x, 5.1, THICK * 0.5), Vector3(x, 5.6, THICK * 0.5 + s * 0.34), 0.036)
 	for y: float in [5.22, 5.56]:   # the straining wires
-		for q: Array in [[-YARD_X, NESTS[0] - NEST_W], [NESTS[0] + NEST_W, NESTS[1] - NEST_W], [NESTS[1] + NEST_W, YARD_X]]:
+		for q: Array in ([[-YARD_X, GAPS[0] - PANEL * 0.5], [GAPS[0] + PANEL * 0.5, NESTS[0] - NEST_W], [NESTS[0] + NEST_W, GAPS[1] - PANEL * 0.5], [GAPS[1] + PANEL * 0.5, NESTS[1] - NEST_W], [NESTS[1] + NEST_W, GAPS[2] - PANEL * 0.5], [GAPS[2] + PANEL * 0.5, YARD_X]] if more
+				else [[-YARD_X, NESTS[0] - NEST_W], [NESTS[0] + NEST_W, NESTS[1] - NEST_W], [NESTS[1] + NEST_W, YARD_X]]):
 			for s: float in ([-1.0, 1.0] if y > 5.4 else [0.0]): RampartArt.bar(k, Vector3(q[0], y, THICK * 0.5 + s * 0.3), Vector3(q[1], y, THICK * 0.5 + s * 0.3), 0.007)
 	wire_xf.clear(); wire_k = PackedFloat32Array(); wire_k.resize(n)
-	for i in n: wire_xf.push_back(_wire_at(i, 0.0))
+	for i in n:
+		if gun_gap(-YARD_X + (i + 0.5) * PANEL, -0.1): wire_k[i] = 1.0   # (none there: nothing to tread down)
+		wire_xf.push_back(_wire_at(i, 0.0))
 	wire_mi = Gfx.multimesh(RampartArt.wire(), wire_xf); var m := Gfx.std(World.lin("a3a9ab"), 0.42, 0.75); m.cull_mode = BaseMaterial3D.CULL_DISABLED; wire_mi.material_override = m; wire_mi.name = "RazorWire"; G.add_child(wire_mi)
 	wire_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func _nest_gap(x: float, m := 0.0) -> bool: return NESTS.any(func(n: float) -> bool: return absf(x - n) < NEST_W + m)
+func gun_gap(x: float, m := 0.0) -> bool: return more and GAPS.any(func(g: float) -> bool: return absf(x - g) < PANEL * 0.5 + m)
 
 func _wire_at(i: int, down: float) -> Transform3D:
 	var x := -YARD_X + (i + 0.5) * PANEL; var h := RampartArt.COIL_R
-	if _nest_gap(x, PANEL * 0.4): return Transform3D(Basis.from_scale(Vector3.ZERO), Vector3(x, 0, 0))
+	if _nest_gap(x, PANEL * 0.4) or gun_gap(x, -0.1): return Transform3D(Basis.from_scale(Vector3.ZERO), Vector3(x, 0, 0))
 	var tw := float(i * 7 % 5) * 0.3
 	return Transform3D(Basis(Vector3.RIGHT, tw * (1.0 - down)).scaled(Vector3(1.0, 1.0 - 0.86 * down, 1.0 + 0.5 * down)), Vector3(x, TOP + 0.02 + h * (1.0 - 0.84 * down), THICK * 0.5 - 0.05 * down))
 
@@ -198,6 +256,11 @@ func tread(x: float, by: float) -> void:
 	if wire_k[i] >= 1.0: return
 	wire_k[i] = minf(1.0, wire_k[i] + by); wire_xf[i] = _wire_at(i, wire_k[i])
 	if not _wire_new: _wire_new = true; _wire_draw.call_deferred()
+## (2-N, between two waves) put up again
+func mend() -> void:
+	for i in wire_k.size():
+		if not gun_gap(-YARD_X + (i + 0.5) * PANEL, -0.1): wire_k[i] = 0.0; wire_xf[i] = _wire_at(i, 0.0)
+	_wire_draw()
 func _wire_draw() -> void:   # (a new MultiMesh each time: one changed in place does not always reach the screen on the web, World._redraw_crates)
 	_wire_new = false
 	if not is_instance_valid(wire_mi): return
@@ -211,6 +274,7 @@ func _deck() -> void:
 	var rows := 3; var cols := 50; var cw := END * 2.0 / cols; var ch := DECK / rows
 	for i in cols:
 		var x0 := -END + i * cw; var k := kit("deck" + str(int(floorf((x0 + 200.0) / 20.0))))
+		if by_door(x0 + cw * 0.5, -0.1) and absf(x0) < END - cw: continue   # (2-N: the way in under it)
 		for j in rows:
 			k.paint(Color("a3906a").lerp(Color("8f8262"), R.randf()), 0.0, 0.95, RampartArt.HESCO)
 			var b := R.randf_range(0.05, 0.12); var ring: Array = []
@@ -238,7 +302,8 @@ func _deck() -> void:
 	for i in 4:   # and the beam along their edge
 		var xa := -END + i * END * 0.5; var k := kit("deck" + str(int(floorf((xa + 201.0) / 20.0)))); k.paint(Color("5f5342"), 0.0, 0.9, RampartArt.DECK)
 		k.slab(xa, DECK - 0.22, DECK_Z - 0.06, xa + END * 0.5 - 0.02, DECK + 0.02, DECK_Z + 0.05)
-	var top := Phys.add_collider(-END, 0, THICK, END, DECK, DECK_Z, "wood"); top.step = true
+	for q: Array in ([[-END, 0.0, -DOOR_W], [-DOOR_W, DOOR_H, DOOR_W], [DOOR_W, 0.0, END]] if more else [[-END, 0.0, END]]):
+		var top := Phys.add_collider(q[0], q[1], THICK, q[2], DECK, DECK_Z, "wood"); top.step = true
 	for s: float in [-1.0, 1.0]:   # shut at both ends by a stack of sandbags
 		var k := kit("deck" + str(int(floorf((s * (END - 1.0) + 200.0) / 20.0))))
 		bags(k, Vector3(s * (END - 0.35), DECK, 0.7), Vector3(s * (END - 0.35), DECK, DECK_Z - 0.35), 8)
@@ -280,22 +345,34 @@ func _nests() -> void:
 			k.slab(bx - 0.16, 2.2, -0.05, bx + 0.16, 2.8, 0.0)
 		k.paint(green, 0.35, 0.65, P)
 		var ry := DECK + NEST_RIM
-		for q: Array in [[x0, NEST_Z, x1, NEST_Z + 0.05], [x0, NEST_Z, x0 + 0.05, 0.02], [x1 - 0.05, NEST_Z, x1, 0.02]]:   # its rim, of steel plate, with bags on it
+		if more: _open_nest(k, n)
+		for q: Array in ([[x0, -0.85, x0 + 0.05, 0.02], [x1 - 0.05, -0.85, x1, 0.02]] if more else [[x0, NEST_Z, x1, NEST_Z + 0.05], [x0, NEST_Z, x0 + 0.05, 0.02], [x1 - 0.05, NEST_Z, x1, 0.02]]):   # its rim, of steel plate, with bags on it
 			solid(k, q[0], DECK, q[1], q[2], ry, q[3], "metal"); bars(q[0], ry, q[1], q[2], AIR, q[3])
-		for i in 5: k.slab(lerpf(x0, x1, i / 4.0) - 0.03, DECK - 0.3, NEST_Z - 0.05, lerpf(x0, x1, i / 4.0) + 0.03, ry + 0.02, NEST_Z)
-		k.at(Vector3(0, ry - DECK - 0.02, 0)); bags(k, Vector3(x0 + 0.1, DECK, NEST_Z + 0.03), Vector3(x1 - 0.1, DECK, NEST_Z + 0.03), 1, 0.2); k.pop()
+		if not more:
+			for i in 5: k.slab(lerpf(x0, x1, i / 4.0) - 0.03, DECK - 0.3, NEST_Z - 0.05, lerpf(x0, x1, i / 4.0) + 0.03, ry + 0.02, NEST_Z)
+			k.at(Vector3(0, ry - DECK - 0.02, 0)); bags(k, Vector3(x0 + 0.1, DECK, NEST_Z + 0.03), Vector3(x1 - 0.1, DECK, NEST_Z + 0.03), 1, 0.2); k.pop()
 		var fl := Phys.add_collider(x0, DECK - 0.28, NEST_Z, x1, DECK, 0.0, "metal"); fl.step = true
-		# a tin roof on two posts at the wall, leaning out over it
+		# a tin roof on two posts at the wall, leaning out over it (2-N: a mesh of its own, see_in)
+		var kr := kit("roofw" if n < 0.0 else "roofe") if more else k
 		for s: float in [-1.0, 1.0]:
 			var px := n + s * (NEST_W + 0.1); k.paint(green.darkened(0.15), 0.4, 0.6, P); k.slab(px - 0.05, DECK, 0.05, px + 0.05, 7.3, 0.15); Phys.add_collider(px - 0.05, DECK, 0.05, px + 0.05, 7.3, 0.15, "metal").step = true
-			RampartArt.bar(k, Vector3(px, 6.3, 0.1), Vector3(px, 7.0, -1.2), 0.05); RampartArt.bar(k, Vector3(px, 7.28, 0.9), Vector3(px, 6.86, -2.5), 0.07)
-		k.paint(Color("6d7467"), 0.5, 0.6, P); var rows: Array = []
+			kr.paint(green.darkened(0.15), 0.4, 0.6, P); RampartArt.bar(kr, Vector3(px, 6.3, 0.1), Vector3(px, 7.0, -1.2), 0.05); RampartArt.bar(kr, Vector3(px, 7.28, 0.9), Vector3(px, 6.86, -2.5), 0.07)
+		kr.paint(Color("6d7467"), 0.5, 0.6, P); var rows: Array = []
 		for j in 2:
 			var row := PackedVector3Array(); var z := lerpf(1.0, -2.6, float(j))
 			for i in 49: var u := i / 48.0; row.push_back(Vector3(lerpf(x0 - 0.35, x1 + 0.35, u), lerpf(7.36, 6.92, float(j)) + 0.022 * sin(u * TAU * 12.0), z))
 			rows.push_back(row)
-		k.sheet(rows, Vector3.UP); Phys.add_collider(x0 - 0.35, 6.95, -2.6, x1 + 0.35, 7.35, 1.0, "metal").step = true
+		kr.sheet(rows, Vector3.UP); var rb := Phys.add_collider(x0 - 0.35, 6.95, -2.6, x1 + 0.35, 7.35, 1.0, "metal"); rb.step = true
+		if more: roofs.push_back({"box": rb, "mi": null, "cut": 0.0})
 		deck_rects.push_back([x0, NEST_Z, x1, THICK])
+
+## (2-N) a nest's front as a low kerb and a pipe rail to its sides: the gun there shoots over them, straight down and along the wall
+func _open_nest(k: ArtKit, n: float) -> void:
+	var x0 := n - NEST_W; var x1 := n + NEST_W; k.slab(x0, DECK - 0.12, NEST_Z - 0.03, x1, DECK + 0.07, NEST_Z + 0.02, true)
+	for q: Array in [[x0, NEST_Z, x1, NEST_Z + 0.05], [x0, NEST_Z, x0 + 0.05, -0.85], [x1 - 0.05, NEST_Z, x1, -0.85]]: bars(q[0], DECK, q[1], q[2], AIR, q[3])
+	for s: float in [-1.0, 1.0]:
+		var x := n + s * (NEST_W - 0.025)
+		k.slab(x - 0.025, DECK - 0.12, NEST_Z, x + 0.025, DECK + 0.07, -0.85, true); k.tube(PackedVector3Array([Vector3(x, DECK + 0.02, NEST_Z + 0.03), Vector3(x, DECK + 0.32, NEST_Z + 0.03), Vector3(x, DECK + 0.34, NEST_Z + 0.06), Vector3(x, DECK + 0.60, -0.87)]), 0.02, 6)
 
 func _stairs() -> void:
 	for s: Array in STAIRS:
@@ -347,15 +424,15 @@ func _yard() -> void:
 	for q: Vector2 in [Vector2(-1.1, -1.1), Vector2(1.1, -1.1), Vector2(1.1, 1.1), Vector2(-1.1, 1.1)]: RampartArt.bar(k, Vector3(-36.5 + q.x, 0, 24.5 + q.y), Vector3(-36.5 + q.x * 0.9, 2.6, 24.5 + q.y * 0.9), 0.1)
 	k.slab(-37.7, 2.55, 23.3, -35.3, 2.65, 25.7, true); k.paint(Color("6d7a80"), 0.3, 0.55, RampartArt.STEEL); k.at(Vector3(-36.5, 2.65, 24.5)); k.cyl(1.1, 1.1, 1.7, 20); k.pop()
 	Phys.add_collider(-37.7, 0, 23.3, -35.3, 4.35, 25.7, "metal")
-	for q: Array in [[-2.8, 12.4, 0.12], [-1.2, 12.2, -0.06], [20.0, 12.0, 0.4]]: pallet(k, q[0], q[1], q[2])
+	for q: Array in ([[-7.6, 7.2, 0.1], [7.4, 8.0, -0.2], [13.4, 19.6, 0.3]] if more else [[-2.8, 12.4, 0.12], [-1.2, 12.2, -0.06], [20.0, 12.0, 0.4]]): pallet(k, q[0], q[1], q[2])
 	for i in 12:
 		var a := i / 12.0 * TAU
-		if absf(wrapf(a - PI * 0.5, -PI, PI)) < 0.45: continue
+		if absf(wrapf(a - PI * 0.5, -PI, PI)) < (0.8 if more else 0.45): continue   # (2-N's is wider: the way in behind the gun there)
 		var c := Vector3(10.0 + cos(a) * 2.2, 0, 13.6 + sin(a) * 2.2); var t := Vector3(-sin(a), 0, cos(a)) * 0.6; bags(k, c - t, c + t, 4, 0.34); Phys.add_collider(c.x - 0.45, 0, c.z - 0.45, c.x + 0.45, 0.64, c.z + 0.45, "dirt")
-	for q: Array in [[-24.0, 8.4, -20.6, 8.4], [21.0, 8.4, 24.4, 8.4], [-33.0, 14.0, -33.0, 16.6]]:
+	for q: Array in ([[-12.4, 9.4, -9.0, 9.4], [27.6, 18.6, 31.0, 18.6], [-33.0, 18.0, -33.0, 20.6]] if more else [[-24.0, 8.4, -20.6, 8.4], [21.0, 8.4, 24.4, 8.4], [-33.0, 14.0, -33.0, 16.6]]):
 		bags(k, Vector3(q[0], 0, q[1]), Vector3(q[2], 0, q[3]), 6, 0.34); Phys.add_collider(minf(q[0], q[2]) - 0.17, 0, minf(q[1], q[3]) - 0.17, maxf(q[0], q[2]) + 0.17, 0.98, maxf(q[1], q[3]) + 0.17, "dirt")
 	# what the watch left on the step: ammunition boxes, a folding chair
-	for q: Array in [[-31.0, 3.45, 0.1], [-13.2, 3.5, -0.2], [2.4, 3.4, 0.15], [13.0, 3.5, 0.3], [30.2, 3.45, -0.1]]:
+	for q: Array in [[-31.0, 3.45, 0.1], [-13.2, 3.5, -0.2], [3.4 if more else 2.4, 3.4, 0.15], [13.0, 3.5, 0.3], [30.2, 3.45, -0.1]]:
 		var kd := kit("deck" + str(int(floorf((float(q[0]) + 200.0) / 20.0)))); ammo(kd, Vector3(q[0], DECK, q[1]), q[2]); ammo(kd, Vector3(q[0] + 0.05, DECK + 0.2, q[1] - 0.02), q[2] + 0.25)
 		Phys.add_collider(q[0] - 0.26, DECK, q[1] - 0.16, q[0] + 0.26, DECK + 0.4, q[1] + 0.16, "metal")
 
@@ -441,15 +518,27 @@ func truck(k: ArtKit, x: float, z: float, yaw: float) -> void:
 	for q: Vector2 in [Vector2(-0.92, -2.55), Vector2(0.92, -2.55), Vector2(-0.92, 1.1), Vector2(0.92, 1.1), Vector2(-0.92, 2.3), Vector2(0.92, 2.3)]: wheel(k, Vector3(q.x, 0.52, q.y), 0.52, 0.34)
 	k.pop(); Phys.add_collider(x - 3.75, 0, z - 1.25, x + 3.75, 2.9, z + 1.25, "metal")
 
-## a lamp tower on its trailer (off: it is day), its lamps turned over the wall
+## a lamp tower on its trailer (off: it is day), its lamps turned over the wall. In 2-N, at dusk, they are lit, and every other
+## one of them is turned round to the yard (1.107.0)
 func light_mast(k: ArtKit, x: float, z: float, lean: float) -> void:
 	k.at(Vector3(x, 0, z)); var P := RampartArt.STEEL
 	k.paint(Color("a5862f"), 0.35, 0.6, P); k.slab(-0.55, 0.42, -0.8, 0.55, 1.25, 0.8, true); k.paint(Color("3b3e3c"), 0.4, 0.7, P); k.slab(-0.6, 0.3, -1.1, 0.6, 0.42, 1.1, true); k.slab(-0.05, 0.3, 1.1, 0.05, 0.38, 1.9, true)
 	for s: float in [-1.0, 1.0]: wheel(k, Vector3(s * 0.7, 0.32, 0), 0.32, 0.18)
 	k.paint(Color("8b8f8e"), 0.6, 0.5, P); k.slab(-0.06, 1.25, -0.06, 0.06, 4.6, 0.06, true); k.slab(-0.04, 4.6, -0.04, 0.04, 7.6, 0.04, true); k.slab(-0.8, 7.5, -0.05, 0.8, 7.58, 0.05, true)
 	for i in 4:
-		k.at(Vector3(-0.66 + i * 0.44, 7.78, -0.05), Vector3(-0.35, lean * 0.3, 0)); k.paint(Color("33373a"), 0.4, 0.6, P); k.slab(-0.19, -0.16, -0.02, 0.19, 0.16, 0.1, true); k.paint(Color("dfe2dc"), 0.0, 0.15, RampartArt.GLASS); k.slab(-0.165, -0.135, -0.035, 0.165, 0.135, -0.02, true); k.pop()
+		var at := Vector3(-0.66 + i * 0.44, 7.78, -0.05); var turn := Vector3(-0.35, lean * 0.3, 0) if not more or i % 2 == 0 else Vector3(-0.5, PI - lean * 0.5, 0)
+		k.at(at, turn); k.paint(Color("33373a"), 0.4, 0.6, P); k.slab(-0.19, -0.16, -0.02, 0.19, 0.16, 0.1, true); k.paint(Color("dfe2dc"), 0.0, 0.15, RampartArt.GLASS); k.slab(-0.165, -0.135, -0.035, 0.165, 0.135, -0.02, true); k.pop()
+		if more: lit.push_back(Transform3D(Basis.from_euler(turn), Vector3(x, 0, z) + at))
 	k.pop(); Phys.add_collider(x - 0.65, 0, z - 1.1, x + 0.65, 1.3, z + 1.1, "metal"); Phys.add_collider(x - 0.07, 1.3, z - 0.07, x + 0.07, 7.6, z + 0.07, "metal")
+	if more: world.lamps.push_back({"x": x - lean * 1.2, "y": 7.3, "z": z})
+
+## 2-N's lamps, lit: their glass, and a glow over each
+func _lamps() -> void:
+	var face := ArtKit.new(); face.slab(-0.165, -0.135, -0.05, 0.165, 0.135, -0.036, true); var a := Gfx.multimesh(face.mesh(), lit); a.material_override = Gfx.unlit(Color(1.0, 0.86, 0.62)); a.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; a.name = "Lit"; G.add_child(a)
+	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_texture = Gfx.glow_tex(Color(1, 0.93, 0.78, 0.85), Color(1, 0.7, 0.36, 0.16)); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; m.disable_fog = true; m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED; var q := QuadMesh.new(); q.size = Vector2(1.7, 1.7); var out: Array = []
+	for t: Transform3D in lit: out.push_back(Transform3D(Basis.IDENTITY, t * Vector3(0, 0, -0.16)))
+	var g := Gfx.multimesh(q, out); g.material_override = Gfx.see_through(m); g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; g.name = "Glow"; G.add_child(g)
 
 # ---------------- the field ----------------
 func _field() -> void:
@@ -531,13 +620,16 @@ func _grass() -> void:
 func _crates() -> void:
 	var at := [[-34.4, 3.2, DECK], [-6.6, 3.2, DECK], [6.6, 3.2, DECK], [34.4, 3.2, DECK],
 		[-23.0, 11.0, 0.0], [-13.2, 12.4, 0.0], [-5.6, 17.5, 0.0], [3.0, 17.0, 0.0], [15.6, 16.0, 0.0], [24.0, 13.6, 0.0], [31.0, 17.4, 0.0], [-33.0, 11.4, 0.0], [-23.2, 24.6, 0.0], [18.8, 24.6, 0.0]]
+	if more: at = [[-29.0, 3.2, DECK], [-6.6, 3.2, DECK], [6.6, 3.2, DECK], [29.0, 3.2, DECK], [-14.0, 11.0, 0.0], [-13.0, 17.6, 0.0], [-5.6, 23.6, 0.0], [14.6, 17.6, 0.0], [32.6, 13.0, 0.0], [31.0, 20.6, 0.0], [-36.6, 13.6, 0.0], [-23.2, 24.6, 0.0], [18.8, 24.6, 0.0], [6.0, 18.4, 0.0]]
 	world._place_crates(G, at.size(), func() -> Array: return at.pop_front(), func(_x: float, _z: float, _y: float) -> bool: return true, true)
 	for c: Dictionary in world.crates:
 		if float(c.y) > 1.0: deck_crates.push_back(c)
 
 # ---------------- the fight ----------------
 func populate(put: Callable, SR: World.Rng) -> void:
-	horde = Horde.new(); horde.setup(self, enemies, player, fx, game); enemies.horde = horde; horde.populate(put, SR)
+	horde = Endless.new() if more else Horde.new(); horde.setup(self, enemies, player, fx, game); enemies.horde = horde; horde.populate(put, SR)
 
 func update(dt: float) -> void:
 	if horde != null: ground_mat.set_shader_parameter("soak", horde.soak())
+	if gates != null: gates.update(dt)
+	if posts != null: posts.idle(dt)

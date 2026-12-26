@@ -11,6 +11,7 @@ from scipy.interpolate import PchipInterpolator
 
 W, T = form.WINGS['wing'], form.WINGS['tail']
 X0 = 0.70                          # 날개 자리 x=0이 놓인 곳
+far = lambda x: float(F.far(x))    # (그림에서 잰 자리를 넓힌 날개의 자리로)
 Z = lambda d: NOSE - np.asarray(d, float)
 # 큰 바퀴다리(자리는 s4_gear.py와 함께 씀): 위 축, 바퀴 축, 접는 방향은 안쪽
 PIV = np.array([2.630, 0.0, NOSE - 7.500])
@@ -191,22 +192,22 @@ def trim(b):
         q.co = q.co * [0.020, 0.024, 0.052]
         b.add(q.at(*(W.at(x, 0.10, 1) * [sd, 1, 1] * [1, 0.5, 1] + W.at(x, 0.10, -1) * [0, 0.5, 0])), m, 'wing_l' if sd > 0 else 'wing_r')
     b.both(box(0.012, 0.016, 0.075, 0.004).at(*((W.at(x + 0.012, 0.52, 1) + W.at(x + 0.012, 0.52, -1)) / 2)), 'white', 'wing_l')
-    for x in (13.42, 13.06):
+    for x in (far(13.42), far(13.06)):
         wick(b, (W.at(x, 0.995, 1) + W.at(x, 0.995, -1)) / 2, (0.0, -0.05, -1), 0.24)
-    for x in (10.95, 9.6, 8.2):
+    for x in (far(10.95), far(9.6), far(8.2)):
         wick(b, (W.at(x, 0.995, 1) + W.at(x, 0.995, -1)) / 2, (0.0, -0.05, -1), 0.15, 'ail_l')
     # 윗면의 점검창(뿌리 판 속의 둘, 플랩 안쪽의 하나, 바깥의 하나)
     for X, cc, hx, hc, n, sc in ((2.30, 0.37, 0.090, 0.060, 5, 8), (1.20, 0.355, 0.090, 0.060, 5, 8), (1.70, 0.775, 0.150, 0.118, 6, 16), (11.95, 0.42, 0.11, 0.11, 5, 12)):
-        patch(b, up, oval(X - X0, cc, hx, hc * 1.0, n, 60), mat='wing_edge', bone='wing_l', screws=sc, step=0.02, inset=0.018 / 1.9)
+        patch(b, up, oval(far(X - X0), cc, hx, hc * 1.0, n, 60), mat='wing_edge', bone='wing_l', screws=sc, step=0.02, inset=0.018 / 1.9)
     # 아랫면의 점검창
     for X, c0, c1, x0, x1, sc in ((11.90, 0.34, 0.61, 11.70, 12.10, 16), (8.32, 0.35, 0.54, 8.12, 8.53, 14), (3.00, 0.28, 0.50, 2.81, 3.19, 16), (2.33, 0.25, 0.51, 1.94, 2.72, 22)):
-        patch(b, lo, oval(X - X0, (c0 + c1) / 2, (x1 - x0) / 2, (c1 - c0) / 2, 7, 60), mat='wing_edge', bone='wing_l', screws=sc, step=0.02, inset=0.012)
+        patch(b, lo, oval(far(X - X0), (c0 + c1) / 2, (x1 - x0) / 2, (c1 - c0) / 2, 7, 60), mat='wing_edge', bone='wing_l', screws=sc, step=0.02, inset=0.012)
     # 경첩 자리의 덮개: 스포일러의 앞(위), 플랩과 에일러론(아래)
     for X in (3.25, 4.45, 5.45, 6.70):
-        x = X - X0
+        x = far(X - X0)
         patch(b, up, [(x - 0.045, SPOIL[0] - 0.003), (x + 0.045, SPOIL[0] - 0.003), (x + 0.028, SPOIL[0] + 0.021), (x - 0.028, SPOIL[0] + 0.021)], h=0.0045, mat='wing_edge', bone='wing_l', gap=0.0030, step=0.02)
     for X, bone in ((3.55, 'wing_l'), (4.85, 'wing_l'), (6.05, 'wing_l'), (7.00, 'wing_l'), (8.30, 'wing_l'), (9.75, 'wing_l'), (11.35, 'wing_l')):
-        x = X - X0
+        x = far(X - X0)
         h = HINGE['wing'] if X > 7.5 else 0.700
         k = float(W.c(x))
         q = ball(1.0, 24, 14)
@@ -214,8 +215,7 @@ def trim(b):
         q.co[:, 0] *= 1 - 0.55 * np.clip(-q.co[:, 2] / 0.165, 0, 1)
         b.both(q.at(*W.at(x, h - 0.030, -1, -0.004)), 'wing_edge', bone)
     # 아래의 흰 지느러미
-    r = W.at(5.15, 0.62, -1) + [0, 0.01, 0]
-    k = float(W.c(5.15))
+    r = W.at(far(5.15), 0.62, -1) + [0, 0.01, 0]
     b.both(blade(r + [0, 0, 0.42], (0, -1, 0), (0, 0, -1), 0.37, 0.20, 0.36, 0.215, 0.075, 26, 5, 0.18), 'white', 'wing_l')
     b.both(prism(slot2(0.055, 0.47), 0.008, b=0.0025).mat3(rot('x', 90)).at(*(r + [0, -0.012, 0.235])), 'white', 'wing_l')
 

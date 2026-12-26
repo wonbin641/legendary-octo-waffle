@@ -409,15 +409,21 @@ static func bake(mesh: Mesh, xforms: Array, colors := []) -> ArrayMesh:
 	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	return m
 
+## one shader for one text: made anew each time (as every floor mark of the toy rooms' was until 1.105.0), the renderer has to
+## make it ready each time too, and holds the game up for it
+static var _of_text := {}
+static func shader(code: String) -> Shader:
+	if not _of_text.has(code): var sh := Shader.new(); sh.code = code; _of_text[code] = sh
+	return _of_text[code]
+
 static func points(list: PackedVector3Array, color: Color, size: float, alpha := 1.0, fog := false) -> MeshInstance3D:
 	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = list
 	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_POINTS, a)
-	var sh := Shader.new()   # (Forward+: mixed in as shown, SHOWN_GLSL)
-	sh.code = "shader_type spatial;\n" + ("#define FOG\n" if fog else "") + "#if CURRENT_RENDERER == RENDERER_COMPATIBILITY\nrender_mode unshaded, " + ("" if fog else "fog_disabled, ") + "blend_mix, depth_draw_never;\n" \
+	var code := "shader_type spatial;\n" + ("#define FOG\n" if fog else "") + "#if CURRENT_RENDERER == RENDERER_COMPATIBILITY\nrender_mode unshaded, " + ("" if fog else "fog_disabled, ") + "blend_mix, depth_draw_never;\n" \
 		+ "#else\nrender_mode unshaded, fog_disabled, blend_mix, depth_draw_never;\n#endif\nuniform vec4 col : source_color; uniform float size; varying float dist; varying float depth;\n" + SHOWN_GLSL \
 		+ "void vertex(){ POINT_SIZE = size; vec3 vp = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; dist = length(vp); depth = -vp.z; }\nvoid fragment(){\n#if CURRENT_RENDERER == RENDERER_COMPATIBILITY\n\tALBEDO = col.rgb; ALPHA = col.a;\n#else\n" \
 		+ "#ifdef FOG\n\tvec3 sc = sh_show_fog(col.rgb, dist, depth);\n#else\n\tvec3 sc = sh_show(col.rgb);\n#endif\n\tvec4 s = shown(sc, col.a, SCREEN_UV, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX); ALBEDO = s.rgb; ALPHA = s.a;\n#endif\n}"
-	var mat := ShaderMaterial.new(); mat.shader = sh; mat.set_shader_parameter("col", Color(color.r, color.g, color.b, alpha)); mat.set_shader_parameter("size", size)
+	var mat := ShaderMaterial.new(); mat.shader = shader(code); mat.set_shader_parameter("col", Color(color.r, color.g, color.b, alpha)); mat.set_shader_parameter("size", size)   # (Forward+: mixed in as shown, SHOWN_GLSL)
 	var n := MeshInstance3D.new(); n.mesh = m; n.material_override = mat; n.custom_aabb = AABB(Vector3(-400, -20, -400), Vector3(800, 500, 800))
 	return n
 
@@ -433,10 +439,38 @@ const TONE_WHITE := 14.26
 ## colour work above was fitted to. Forward+ blends everything in linear light and tone maps once at the end: what this
 ## file and the layers do differently there hangs on this (set by main at start from the renderer in use; false in tests)
 static var fplus := false
+## (1.105.0, the owner's: "최고그래픽은 화질과 그래픽을 사양상관없이 최고로 … 낮은 그래픽은 최적화에 신경을 많이써") how far off things look to
+## whatever chooses how finely one of them is drawn, a share of how far they are, by the quality level (World.gfx_apply): 1 as
+## each model has it; more at 낮음 on a computer, plainer meshes sooner; less at 최고, the finest kept farther out. seem_far: the
+## same for the one baked mesh of those far off. What they do, see and are hit by never goes by it
+static var seem := 1.0
+static var seem_far := 1.0
+## a mesh of one surface with at most so many triangles, near enough the same to look at, its points' own numbers (colours,
+## bones) kept: the engine's own simplifier (some milliseconds), and only the points it still uses
+static func thinned(m: ArrayMesh, most: int) -> ArrayMesh:
+	var A := m.surface_get_arrays(0); var im := ImporterMesh.new(); var f := m.surface_get_format(0)
+	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, A, [], {}, null, "", f & ~((1 << Mesh.ARRAY_MAX) - 1)); im.generate_lods(180.0, 60.0, [])
+	var ix: PackedInt32Array = A[Mesh.ARRAY_INDEX]
+	for i in im.get_surface_lod_count(0):
+		if ix.size() / 3 > most: ix = im.get_surface_lod_indices(0, i)
+	var n: int = (A[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(); var to := PackedInt32Array(); to.resize(n); to.fill(-1); var keep := PackedInt32Array(); var out := PackedInt32Array()
+	for i in ix:
+		if to[i] < 0: to[i] = keep.size(); keep.push_back(i)
+		out.push_back(to[i])
+	var B := []; B.resize(Mesh.ARRAY_MAX)
+	for k in Mesh.ARRAY_MAX:
+		if A[k] == null or k == Mesh.ARRAY_INDEX: continue
+		var each: int = A[k].size() / n; var v = A[k].duplicate(); v.resize(keep.size() * each)
+		for i in keep.size():
+			for j in each: v[i * each + j] = A[k][keep[i] * each + j]
+		B[k] = v
+	B[Mesh.ARRAY_INDEX] = out
+	var o := ArrayMesh.new(); o.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, B, [], {}, f & ~((1 << Mesh.ARRAY_MAX) - 1)); return o
 const PRIO_SHADOW := -128    # the moon's shadow layer (MoonShadow), first in the see-through pass, straight after the solid world
 const PRIO_FOG := -127       # then the fog layer
 const PRIO_AO := 126         # the computer's ambient occlusion (AoView): multiplied over everything drawn, see-through things too, as the
                              # browser game multiplies its whole picture after the world (only the gun in hand, PRIO_HAND, comes after)
+const PRIO_LINE := 125        # the green line round a tamed animal (TameLine, 1.104.0): after everything see-through, and marked so that the occlusion leaves it be
 const PRIO_HAND := 127       # what is see-through on the gun in hand (the muzzle flash, a scope's glass, a laser): after the occlusion
 const PRIO_SKY := -125       # then the sky dome and what stands in front of it without fog (skyline, red mast lights)
 const PRIO_BACKDROP := -124
@@ -445,6 +479,7 @@ const PRIO_POOL := -101      # (1.85.0) stage 1's pools of lamplight on the grou
 const PRIO_PRINTS := -100    # (1.85.0) then the boot prints in stage 1's snow (BootPrints): they darken the pools' light, and nothing in the air
 const MAIN_ONLY := 19        # render layer of the full-screen layers: drawn for the main camera alone
 const LAMPLESS := 12         # render layer of what the stage's lamps leave alone: 2-2's giant works the fires' light on him out himself (ColossusArt, 1.102.0)
+const BAKED := 15        # render layer of the ship's insides (1.107.0, ShipArt): lit by light traced beforehand, so the stage's lamps pass them by
 const IN_HAND := 18          # render layer of the gun in hand: not in the occlusion's depth picture
 const STAND_IN := 16         # render layer of what stands in for a body in the moon's shadow picture alone (MoonShadow's camera;
                              # the main camera leaves it out): stage 2's zombie casts its shadow from its plain mesh (ZombieArt, 1.84.0)
@@ -454,6 +489,17 @@ const STAND_IN := 16         # render layer of what stands in for a body in the 
 static func stand_layers(casts: bool) -> int:
 	if fplus: return (1 << (MoonShadow.CASTER - 1) if casts else 0) | (1 << (STAND_IN - 1))
 	return 1 << (STAND_IN - 1) if casts else 0
+
+## a model's picture; at 낮음, and in the web version and the app, which hold no other, the one half as wide that tools/half_pictures.py
+## makes beside it (its name with _s): a quarter of the video memory (1.107.0)
+static var light_pics := false
+static var step := 3      # the ladder's step the picture stands at (World.gfx_level: 0 낮음 ... 7 최고), for what is made plainer or finer by it (1.110.0)
+static func pic(path: String) -> Texture2D:
+	var s := path.get_basename() + "_s." + path.get_extension()
+	return load(s if light_pics or not ResourceLoader.exists(path) else path)
+## a model's shape the same way: the light one beside it, without its finest grades (tools/light_mesh.gd: its name with _low, 1.110.0)
+static func shape(path: String) -> ArrayMesh:
+	return load(path.get_basename() + "_low.res" if light_pics or not ResourceLoader.exists(path) else path)
 
 static func exposure(e: float) -> float:
 	return e / 0.6 / 1.8
@@ -605,13 +651,11 @@ const SKY_BACK := """	vec4 at = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VER
 	POSITION = at;   // (depth is reversed: 0 is behind everything)
 """
 static func sky_shader() -> Shader:
-	var sh := Shader.new()
-	sh.code = "shader_type spatial;\n#if CURRENT_RENDERER == RENDERER_COMPATIBILITY\nrender_mode unshaded, fog_disabled, cull_front, depth_draw_never, shadows_disabled;\n" \
+	return shader("shader_type spatial;\n#if CURRENT_RENDERER == RENDERER_COMPATIBILITY\nrender_mode unshaded, fog_disabled, cull_front, depth_draw_never, shadows_disabled;\n" \
 		+ "#else\nrender_mode unshaded, fog_disabled, cull_front, shadows_disabled;\n#endif\n" \
 		+ "uniform vec3 horizon; uniform vec3 zenith; uniform vec3 glow;\nvarying vec3 dir;\n" + ALBEDO_GLSL \
 		+ "void vertex() {\n\tdir = VERTEX;\n" + SKY_BACK + "}\nvoid fragment() {\n\tfloat h = normalize(dir).y; vec3 c = mix(horizon, zenith, smoothstep(0.0, 0.6, h));\n" \
-		+ "\tc += glow * exp(-max(h, 0.0) * 12.0) * smoothstep(-0.08, 0.0, h);\n\tALBEDO = albedo_of(c);\n#if CURRENT_RENDERER == RENDERER_COMPATIBILITY\n\tALPHA = 1.0;\n#endif\n}\n"
-	return sh
+		+ "\tc += glow * exp(-max(h, 0.0) * 12.0) * smoothstep(-0.08, 0.0, h);\n\tALBEDO = albedo_of(c);\n#if CURRENT_RENDERER == RENDERER_COMPATIBILITY\n\tALPHA = 1.0;\n#endif\n}\n")
 
 ## the fog over solid things, from the depth buffer: three.js r128's FogExp2 on the view depth, mixed over the finished
 ## picture. The colour given is the scene colour that tone maps to the fog colour, so the blend lands on it exactly
@@ -635,17 +679,29 @@ vec3 show(vec3 l) {
 	vec3 y = clamp(((x * (x + FA) - FB) / (x * (FC * x + FD) + FE)) * ODT, 0.0, 1.0);
 	return mix(y * 12.92, 1.055 * pow(y, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), y));
 }
+global uniform float yard_edges;
 #endif
+float fog(float d, vec2 suv, mat4 ipm) {
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	vec4 v = ipm * vec4(suv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
+#else
+	vec4 v = ipm * vec4(suv * 2.0 - 1.0, d, 1.0);
+#endif
+	float z = -v.z / v.w;
+	return d <= 0.000001 ? 0.0 : 1.0 - exp(-density * density * z * z);   // (depth is reversed: 0 is nothing drawn, and the sky is next to it)
+}
 void vertex() { POSITION = vec4(VERTEX.xy, 0.0, 1.0); }
 void fragment() {
 	float d = texture(depth_tex, SCREEN_UV).r;
-#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
-	vec4 v = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
-#else
-	vec4 v = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, d, 1.0);
+	float f = fog(d, SCREEN_UV, INV_PROJECTION_MATRIX);
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+	if (yard_edges > 0.5) {   // (on an edge: Gfx.SHOWN_GLSL, sh_fog_m)
+		vec2 t = 1.0 / VIEWPORT_SIZE;
+		vec4 n = vec4(texture(depth_tex, SCREEN_UV + vec2(t.x, 0.0)).r, texture(depth_tex, SCREEN_UV - vec2(t.x, 0.0)).r, texture(depth_tex, SCREEN_UV + vec2(0.0, t.y)).r, texture(depth_tex, SCREEN_UV - vec2(0.0, t.y)).r);
+		float lo = min(min(n.x, n.y), min(n.z, n.w)); float hi = max(max(n.x, n.y), max(n.z, n.w));
+		if (d > lo && d < hi && hi > lo * 1.2 + 0.000002) f = mix(fog(lo, SCREEN_UV, INV_PROJECTION_MATRIX), fog(hi, SCREEN_UV, INV_PROJECTION_MATRIX), (d - lo) / (hi - lo));
+	}
 #endif
-	float z = -v.z / v.w;
-	float f = d <= 0.000001 ? 0.0 : 1.0 - exp(-density * density * z * z);   // (depth is reversed: 0 is nothing drawn, and the sky is next to it)
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	ALBEDO = col; ALPHA = f;
 #else
@@ -681,6 +737,8 @@ global uniform float yard_fog_shown;
 global uniform float yard_ao_mul;
 global uniform sampler2D yard_ao_tex : filter_linear, repeat_disable;
 uniform float sh_ao = 0.0;
+// (1.105.0) 1 while the picture has several samples a pixel (main: the level's smoothing)
+global uniform float yard_edges;
 const mat3 SH_RRT = mat3(vec3(0.59719 * 1.8, 0.35458 * 1.8, 0.04823 * 1.8), vec3(0.07600 * 1.8, 0.90834 * 1.8, 0.01566 * 1.8), vec3(0.02840 * 1.8, 0.13383 * 1.8, 0.83777 * 1.8));
 const mat3 SH_ODT = mat3(vec3(1.60475, -0.53108, -0.07367), vec3(-0.10208, 1.10813, -0.00605), vec3(-0.00327, -0.07276, 1.07602));
 // (their inverses, worked out once)
@@ -709,14 +767,27 @@ vec3 sh_show_fog(vec3 l, float far_m, float depth_m) {
 }
 // what the screen shows under this pixel when the see-through things come: the solid world and the sky, and the fog layer's
 // fog over the world (not over the sky, behind everything: Gfx.SKY_BACK)
-vec3 sh_under(vec2 suv, mat4 ipm, mat4 iv) {
-	vec3 b = sh_show(texture(sh_screen, suv).rgb);
+float sh_fog_at(float d, vec2 suv, mat4 ipm) {
+	if (d <= 0.000001) return 0.0;
+	vec4 v = ipm * vec4(suv * 2.0 - 1.0, d, 1.0); float z = v.z / v.w;
+	return 1.0 - exp(-yard_fog_density * yard_fog_density * z * z);
+}
+// (1.105.0) how much fog that is. With several samples a pixel the depth of a pixel on an edge is the mean of its samples':
+// of a beam before the sky, some point far behind the beam, and it was fogged as far off as that, a dotted line of the
+// fog's dark colour round everything that stood against the sky. The pixels beside it tell what stands in front and what
+// is behind it, and the mean how much of each there is in it
+float sh_fog_m(vec2 suv, mat4 ipm) {
 	float d = texture(sh_depth, suv).r;
-	if (d > 0.000001) {
-		vec4 v = ipm * vec4(suv * 2.0 - 1.0, d, 1.0); float z = v.z / v.w;
-		b = mix(b, yard_fog_disp, 1.0 - exp(-yard_fog_density * yard_fog_density * z * z));
+	if (yard_edges > 0.5) {
+		vec2 t = 1.0 / vec2(textureSize(sh_depth, 0));
+		vec4 n = vec4(texture(sh_depth, suv + vec2(t.x, 0.0)).r, texture(sh_depth, suv - vec2(t.x, 0.0)).r, texture(sh_depth, suv + vec2(0.0, t.y)).r, texture(sh_depth, suv - vec2(0.0, t.y)).r);
+		float lo = min(min(n.x, n.y), min(n.z, n.w)); float hi = max(max(n.x, n.y), max(n.z, n.w));
+		if (d > lo && d < hi && hi > lo * 1.2 + 0.000002) return mix(sh_fog_at(lo, suv, ipm), sh_fog_at(hi, suv, ipm), (d - lo) / (hi - lo));
 	}
-	return b;
+	return sh_fog_at(d, suv, ipm);
+}
+vec3 sh_under(vec2 suv, mat4 ipm, mat4 iv) {
+	return mix(sh_show(texture(sh_screen, suv).rgb), yard_fog_disp, sh_fog_m(suv, ipm));
 }
 // (1.82.0) the AO layer's m under this pixel, for a see-through thing of stage 1's own while that layer multiplies what
 // shows (1 for everything else, and where it leaves the picture alone: nothing drawn, the sky, too faint to matter)
@@ -847,6 +918,17 @@ static func get_tint(m: Material) -> Color:
 	return Color.WHITE
 static func set_alpha(m: Material, a: float) -> void:
 	var c := get_tint(m); c.a = a; tint(m, c)
+
+## (1.106.0) the game closing: what the engine still makes behind it (Forward+'s looks, a few at a time on its other threads)
+## is waited for. Told to close while some still stood in line, the engine never did: its threads went to sleep before the
+## last of them was done, and nothing woke them, so that the game stayed in the computer without a window for good. One job
+## of our own at the end of that line, done, says that it is empty. A long wait is not to be seen: the window goes down
+static func wait_looks(closing := true) -> void:
+	var id := WorkerThreadPool.add_task(func() -> void: pass, false, "the end of the line"); var t := Time.get_ticks_msec(); var down := false
+	while not WorkerThreadPool.is_task_completed(id):
+		OS.delay_msec(4)
+		if closing and not down and Time.get_ticks_msec() - t > 250: down = true; DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MINIMIZED)
+	WorkerThreadPool.wait_for_task_completion(id)
 
 ## three.js's MeshStandardMaterial lights with Lambert's diffuse; and solid things take their fog from World's fog layer
 static func three_like(n: GeometryInstance3D) -> void:

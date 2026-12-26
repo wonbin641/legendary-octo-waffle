@@ -18,7 +18,11 @@ uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 varying vec3 wp; varying vec3 wn;
 %s
 vec3 lin(vec3 s) { return mix(s / 12.92, pow((s + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), s)); }
+global uniform float yard_plain;
 vec4 tri(vec3 p, vec3 n) {
+	if (yard_plain > 0.5) {   // (낮음: read once, on the plane the surface faces most: World.gfx_apply, 1.105.0)
+		vec3 a = abs(n); vec2 q = a.y >= max(a.x, a.z) ? p.xz + 0.37 : (a.x > a.z ? p.yz : p.xy + 0.71); return texture(noise_tex, q);
+	}
 	vec3 w = pow(abs(n), vec3(4.0)); w /= (w.x + w.y + w.z + 1e-5);
 	return texture(noise_tex, p.yz) * w.x + texture(noise_tex, p.xz + 0.37) * w.y + texture(noise_tex, p.xy + 0.71) * w.z;
 }
@@ -97,6 +101,25 @@ static func mat() -> ShaderMaterial:
 		var sh := Shader.new(); sh.code = SOLID % ["", Gfx.ALBEDO_GLSL]
 		_mat = ShaderMaterial.new(); _mat.shader = sh; _mat.set_shader_parameter("noise_tex", RaceArt.noise_tex())
 	return _mat
+## the same for what moves (2-N's gates, 1.107.0): its patterns are its own, not the place's, so they go with it
+## the same with some of it left out, dot by dot (a roof the camera from behind you looks in through, 2-N): cut, 0 (all of it there) to 1
+static func cut_mat() -> ShaderMaterial:
+	if _cut == null:
+		_cut = Shader.new(); _cut.code = (SOLID % ["", Gfx.ALBEDO_GLSL]).replace("void fragment() {", """uniform float cut = 0.0;
+void fragment() {
+	if (cut > 0.004) {
+		ivec2 px = ivec2(FRAGCOORD.xy) % 4; int bx = px.x ^ px.y; int bay = ((bx & 1) << 3) | ((px.y & 1) << 2) | (bx & 2) | ((px.y & 2) >> 1);
+		if ((float(bay) + 0.5) / 16.0 < cut) discard;
+	}""")
+	var m := ShaderMaterial.new(); m.shader = _cut; m.set_shader_parameter("noise_tex", RaceArt.noise_tex()); return m
+static var _cut: Shader = null
+
+static var _own: ShaderMaterial = null
+static func own_mat() -> ShaderMaterial:
+	if _own == null:
+		var sh := Shader.new(); sh.code = (SOLID % ["", Gfx.ALBEDO_GLSL]).replace("wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);", "wp = VERTEX; wn = NORMAL;")
+		_own = ShaderMaterial.new(); _own.shader = sh; _own.set_shader_parameter("noise_tex", RaceArt.noise_tex())
+	return _own
 
 ## the earth of the field (north of the wall, z below 0): tan and trampled, wheel ruts, dry grass in patches, stones, dark and
 ## damp along the wall's foot, and the blood that soaks into it where they fall (soak: one for each place they heap up at);

@@ -57,6 +57,7 @@ var ledges: Array = []        # the stone shelves on the stair's outer wall: {a,
 var crates: Array = []        # the camp's supply crates: Vector3
 var bless_at := Vector3(-162.0, 0.0, -9.0); var altar_at := Vector3(-170.0, 0.0, 7.0)
 var braziers: Array = []      # {at, node, t}
+var flames: Array = []        # its fires, as Village.build_fires takes them (1.106.0: plain yellow cones until then)
 var lava_n: MeshInstance3D = null; var _lava_t := 0.0
 var t := 0.0
 
@@ -139,6 +140,7 @@ func _meshes() -> void:
 	if not glow.is_empty(): var gn := glow.node(_mat_glow, G); gn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_mat_clear = Gfx.unlit(Color.WHITE, false); _mat_clear.vertex_color_use_as_albedo = true; _mat_clear.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; _mat_clear.cull_mode = BaseMaterial3D.CULL_DISABLED
 	if not clear.is_empty(): var cn := clear.node(Gfx.see_through(_mat_clear), G); cn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var R := RandomNumberGenerator.new(); R.seed = 613; world.fire_mats = Village.build_fires(G, flames, float(world.style.density), Gfx.exposure(float(world.style.get("exposure", 1.15))), R)
 
 ## the sides: the wood close along the camp and the gate, the caldera's walls beyond, a wall at each end
 func _edges() -> void:
@@ -146,9 +148,14 @@ func _edges() -> void:
 	wall(X0 - 4.0, LAVA - 2.0, -WZ - 4.0, X0, 70.0, WZ + 4.0); wall(X1, LAVA - 2.0, -WZ - 4.0, X1 + 4.0, 70.0, WZ + 4.0)
 	# the ground west of the chasm: grass in the camp, ash towards the gate
 	slab(X0, -0.6, -WZ, -128.0, 0.0, WZ, C_GRASS); slab(-128.0, -0.6, -WZ, CLIFF, 0.0, WZ, C_ASH2)
+	# (1.106.0: the short grass of 최고, Lawn: the camp's, trodden down on the way and round the fire, dying where the ash begins)
+	var lawn := Lawn.Plot.new(X0, -WZ, -112.0, WZ, C_GRASS); lawn.tall = 0.21; lawn.level = 0.022; lawn.straw = Color(Color("8a8a52"), 0.5); world.plot = lawn
 	for i in 70:
 		var x := X0 + 4.0 + fposmod(i * 37.3, 54.0); var z := -WZ + 2.0 + fposmod(i * 23.7, 2.0 * WZ - 4.0); var r := 1.2 + fposmod(i * 0.77, 2.2)
-		_k(x).disc(x, 0.012 + (i % 3) * 0.004, z, r, [C_GRASS2, C_GRASS.darkened(0.15), C_DIRT.lerp(C_GRASS, 0.5)][i % 3], 8)
+		var dc: Color = [C_GRASS2, C_GRASS.darkened(0.15), C_DIRT.lerp(C_GRASS, 0.5)][i % 3]
+		_k(x).disc(x, 0.012 + (i % 3) * 0.003, z, r, dc, 8); lawn.disc(x, z, r, dc, [1.1, 1.0, 0.45][i % 3])
+	lawn.rect(-134.0, -WZ, -128.0, WZ, C_GRASS.lerp(C_ASH2, 0.4), 0.5); lawn.rect(-128.0, -WZ, -112.0, WZ, C_ASH2)
+	lawn.strip(Vector2(X0 + 6.0, 0.0), Vector2(-128.0, 0.0), 3.5, C_DIRT); lawn.disc(-160.0, 0.0, 2.6, C_DIRT)
 	_k(-150.0).strip(Vector3(X0 + 6.0, 0.02, 0.0), Vector3(-128.0, 0.02, 0.0), 3.4, C_DIRT)
 	_k(-90.0).strip(Vector3(-128.0, 0.02, 0.0), Vector3(CLIFF, 0.02, 0.0), 3.6, C_ASH.darkened(0.1))
 	# the wood: dark pines along both sides of the camp, thinning out and burnt towards the gate
@@ -186,7 +193,9 @@ func _camp() -> void:
 	# the fire in the middle
 	k.cyl(-160.0, 0.0, 0.0, 1.4, 1.4, 0.3, C_ASH2, 10, true)
 	for i in 8: var a := i * TAU / 8.0; k.box(0.5, 0.35, 0.35, -160.0 + cos(a) * 1.5, 0.17, sin(a) * 1.5, C_ASH, -a)
-	glow.cyl(-160.0, 0.3, 0.0, 0.8, 0.0, 1.4, C_LAVA2, 6, false); world.lamps.push_back({"x": -160.0, "y": 2.0, "z": 0.0})
+	for i in 5:   # (its logs, leaning together, and the embers under them)
+		var a := i * TAU / 5.0 + 0.3; k.beam(Vector3(-160.0 + cos(a) * 0.95, 0.3, sin(a) * 0.95), Vector3(-160.0 - cos(a) * 0.16, 1.0, -sin(a) * 0.16), 0.2, C_BARK.darkened(0.25))
+	glow.disc(-160.0, 0.32, 0.0, 0.75, C_EMBER, 10); flames.push_back([-160.0, 0.35, 0.0, 1.3]); world.lamps.push_back({"x": -160.0, "y": 2.0, "z": 0.0})
 	wall(-161.2, 0.0, -1.2, -158.8, 0.4, 1.2)
 	# the rune altar: a stone table with glowing runes (B opens it while you stand near it)
 	block(altar_at.x - 1.2, 0.0, altar_at.z - 0.8, altar_at.x + 1.2, 1.0, altar_at.z + 0.8, C_OBS3)
@@ -205,7 +214,14 @@ func _tent(x: float, z: float, yaw: float) -> void:
 	var k := _k(x); var d := Vector3(cos(yaw), 0, sin(yaw)); var s := Vector3(-d.z, 0, d.x)
 	var a := Vector3(x, 0, z); var top := Vector3(x, 2.6, z)
 	for sd: float in [-1.0, 1.0]:
-		k.quad(a + s * sd * 2.0 - d * 2.2, a + s * sd * 2.0 + d * 2.2, top + d * 2.2, top - d * 2.2, C_CANVAS if sd < 0.0 else C_CANVAS2, (s * sd + Vector3.UP).normalized())
+		var c := C_CANVAS if sd < 0.0 else C_CANVAS2; var n := (s * sd + Vector3.UP).normalized(); var f := a + s * sd * 2.0
+		k.quad(f - d * 2.2, f + d * 2.2, top + d * 2.2, top - d * 2.2, c, n)
+		# (1.106.0: its inside, its closed back, the flaps folded aside in front and its poles; seen from behind, a side was not there)
+		k.quad(f - d * 2.2 - n * 0.03, f + d * 2.2 - n * 0.03, top + d * 2.2 - n * 0.03, top - d * 2.2 - n * 0.03, c.darkened(0.5), -n)
+		for e: Array in [[-2.16, 0.0], [2.16, 0.55]]:   # (how far along, and how far in from the edge its cloth begins to be open)
+			var q0 := f + d * float(e[0]); var q1 := a.lerp(f, float(e[1])) + d * float(e[0]); var tp := top + d * float(e[0]) - Vector3(0, 0.05, 0)
+			for o: float in [-1.0, 1.0]: k.quad(q0 + d * o * 0.02, q1 + d * o * 0.02, tp + d * o * 0.02, tp + d * o * 0.02, c.darkened(0.12 if o * float(e[0]) > 0.0 else 0.5), d * o)
+	for e: float in [-2.25, 2.25]: k.cyl(x + d.x * e, 0.0, z + d.z * e, 0.05, 0.05, 2.75, C_BARK, 6, true)
 	wall(x - 2.0, 0.0, z - 2.0, x + 2.0, 1.6, z + 2.0, "wood")
 
 ## 1, the ruined gate: a square of obsidian ramparts, its corner towers, broken in places; rubble to hide behind inside
@@ -244,7 +260,7 @@ func _brazier(at: Vector3) -> void:
 	var k := _k(at.x)
 	k.cyl(at.x, at.y, at.z, 0.18, 0.18, 1.2, C_IRON, 6, false); k.cyl(at.x, at.y + 1.2, at.z, 0.4, 0.7, 0.4, C_IRON2, 8, true)
 	wall(at.x - 0.5, at.y, at.z - 0.5, at.x + 0.5, at.y + 1.6, at.z + 0.5)
-	glow.cyl(at.x, at.y + 1.6, at.z, 0.55, 0.0, 1.0, C_LAVA2, 6, false)
+	glow.disc(at.x, at.y + 1.61, at.z, 0.58, C_EMBER, 8); flames.push_back([at.x, at.y + 1.66, at.z, 0.85, true])
 	world.lamps.push_back({"x": at.x, "y": at.y + 2.4, "z": at.z}); braziers.push_back({"at": at, "t": 0.0})
 
 ## 2, the chain bridge: planks hung between iron rails, a landing of stone half way, broken rails where you could fall
@@ -297,7 +313,7 @@ func _bridge() -> void:
 	# torches at both ends
 	for tx: float in [CLIFF + 1.5, BR_X1 - 1.5]:
 		for s: float in [-1.0, 1.0]:
-			_k(tx).cyl(tx, y, s * (BR_W + 0.7), 0.14, 0.12, 2.6, C_IRON, 6, false); glow.cyl(tx, y + 2.6, s * (BR_W + 0.7), 0.3, 0.0, 0.6, C_LAVA2, 6, false)
+			_k(tx).cyl(tx, y, s * (BR_W + 0.7), 0.14, 0.12, 2.6, C_IRON, 6, false); glow.disc(tx, y + 2.61, s * (BR_W + 0.7), 0.12, C_EMBER, 6); flames.push_back([tx, y + 2.62, s * (BR_W + 0.7), 0.5, true])
 			world.lamps.push_back({"x": tx, "y": y + 3.0, "z": s * (BR_W + 0.7)})
 
 ## 3, the tower: its rock, the round wall with the door to the west, the hall, the stair round the inside up to the top floor
@@ -374,7 +390,7 @@ func _tower() -> void:
 	var fu := 40.0
 	while fu < SPIRAL - 10.0:
 		var fa := deg_to_rad(ST_A0 + fu); var fy := stair_y_at(ST_A0 + fu) + 2.2; var fx := cx + cos(fa) * (T_IN - 0.25); var fz := cz + sin(fa) * (T_IN - 0.25)
-		k.box(0.5, 0.14, 0.5, fx, fy - 0.1, fz, C_IRON2, -fa); glow.cyl(fx, fy, fz, 0.28, 0.0, 0.55, C_LAVA2, 6, false)
+		k.box(0.5, 0.14, 0.5, fx, fy - 0.1, fz, C_IRON2, -fa); glow.box(0.42, 0.02, 0.42, fx, fy - 0.02, fz, C_EMBER, -fa); flames.push_back([fx, fy + 0.02, fz, 0.5, true])
 		world.lamps.push_back({"x": cx + cos(fa) * 12.5, "y": fy + 0.6, "z": cz + sin(fa) * 12.5})
 		fu += 64.0
 

@@ -140,11 +140,11 @@ static func walk(_t: ToyFoes, _e: Enemies.Foe, _sp: float, _dt: float, _aim: boo
 
 ## looked at a few times a second: far off one mesh, near its parts at its finest or a little coarser; the sun's shadow near
 static func lod(t: ToyFoes, e: Enemies.Foe, phone: bool, esh: float) -> void:
-	var far := e.far != null and e.alive and not e.k.has("dead") and e.dist > (FAR_PHONE if phone else FAR)
+	var far := e.far != null and e.alive and not e.k.has("dead") and e.dist * Gfx.seem_far > (FAR_PHONE if phone else FAR)
 	if far != e.is_far: e.is_far = far; t.show(e)
 	var near := NEAR if e.H < 6.0 else e.H * 2.5   # (the matryoshka's big dolls: finest out to 2.5 times their height)
-	var coarse := e.far == null and e.dist > maxf(FAR_PHONE if phone else FAR, near * 2.0)   # (one with no far mesh, the marionette and the matryoshka: its coarsest parts out there)
-	if not far and e.alive: KeepsakeArt.set_lod(e, 2 if coarse else (1 if (phone or e.dist > near) else 0))
+	var coarse := e.far == null and e.dist * Gfx.seem_far > maxf(FAR_PHONE if phone else FAR, near * 2.0)   # (one with no far mesh, the marionette and the matryoshka: its coarsest parts out there)
+	if not far and e.alive: KeepsakeArt.set_lod(e, 2 if coarse else (1 if (phone or e.dist * Gfx.seem > near) else 0))
 	var sh := not phone and e.dist < esh
 	if e.casts != (1 if sh else 0): t.cast(e, sh)
 
@@ -216,15 +216,29 @@ static func hit_you(e: Enemies.Foe, dmg: float, from: Vector3, kb := 0.0, zone :
 	if p == null or p.hp <= 0.0: return true
 	if not sure and p.slip(from): return false
 	p.hurt(dmg * e.dmg_mul, from, zone, true)
-	if kb > 0.0 and not p.held and p.invuln <= 0.0:
+	if kb > 0.0 and not p.held and p.invuln <= 0.0 and not p.firm:   # (전쟁의 포효: hurt, and not moved)
 		var d := Vector3(p.pos.x - from.x, 0.0, p.pos.z - from.z)
 		d = d.normalized() if d.length() > 0.05 else Vector3(sin(e.yaw), 0.0, cos(e.yaw))
 		p.launch(d * kb + Vector3(0.0, KB_UP, 0.0))
 	return true
 ## whether you are within r of `at` on the floor plan, your height and h's overlapping (h: how tall the reach is)
+## Unseen (바람걸음) your body is where it is all the same: in reach, it is you yourself it has to do with (Enemies.here)
 static func reaches(at: Vector3, r: float, h := 3.0) -> bool:
-	var p := tf.player; var d := Vector2(p.pos.x - at.x, p.pos.z - at.z).length()
+	if tf.en.unseen() and _on(tf.en.wind.you, at, r, h): tf.en.here()
+	return near(at, r, h)
+## ...and by where it takes you to be, for one making up its mind
+static func near(at: Vector3, r: float, h := 3.0) -> bool: return _on(tf.player, at, r, h)
+static func _on(p: Player, at: Vector3, r: float, h: float) -> bool:
+	var d := Vector2(p.pos.x - at.x, p.pos.z - at.z).length()
 	return d < r + Player.R and p.pos.y < at.y + h and p.pos.y + Player.HEIGHT > at.y - 0.3
+## ...for a blow measured by its own turn's way to you and distance (to, dist): whether it strikes, you within `reach` before it and
+## less than `high` above or below its feet. Unseen, it is measured to your real body, and in it, you are whom it has to do with
+static func strikes(e: Enemies.Foe, dist: float, to: Vector2, reach: float, half := PI, high := INF) -> bool:
+	var p := tf.en.body(); var gone := p != tf.player
+	if gone: to = Vector2(p.pos.x - e.pos.x, p.pos.z - e.pos.z); dist = to.length()
+	if dist >= reach or (half < PI and not faces(e, to, half)) or absf(p.pos.y - e.pos.y) >= high: return false
+	if gone: tf.en.here()
+	return true
 ## whether you are within `half` radians of where it faces (to: from it to you on the floor plan)
 static func faces(e: Enemies.Foe, to: Vector2, half: float) -> bool:
 	if to.length() < 0.01: return true
@@ -253,6 +267,27 @@ static func you() -> Vector3: return tf.player.pos + Vector3(0.0, 1.25, 0.0)
 static func ground(e: Enemies.Foe, vx: float, vz: float, dt: float) -> bool:
 	var blocked := tf.en._ground_move(e, vx + e.vel.x, vz + e.vel.z, dt); e.vel *= exp(-dt * 6.0)
 	return blocked
+## it has gone no farther along the floor than the step it took (1.110.0). Phys.move_xz puts one that is already a little inside something out
+## at the end it was going from, and of a wall of this room that end is up to 140 m away. These toys can be: the frog is narrower in the air than
+## on its feet, so it lands with its side in the wall. Its next step, or another toy at its elbow, had it at the far end of the room in a
+## frame (ten times in seven minutes of one fight), and the second doll, come out over the console's edge, stood outside in the wall, where
+## nobody finds her and the stage has no end. Now such a one is put out the shortest way, and stays in the room
+static func kept(e: Enemies.Foe, was: Vector3, dx: float, dz: float) -> void: e.pos = held(was, e.pos, dx, dz, e.R, e.H)
+## the same for one r wide and h tall that Phys.move_xz has taken from was to now
+static func held(was: Vector3, now: Vector3, dx: float, dz: float, r: float, h: float) -> Vector3:
+	var x := now.x - was.x; var z := now.z - was.z
+	return now if x * x + z * z <= dx * dx + dz * dz + 0.01 else clear_near(was, r, h)
+## the place nearest p, in the room, where one r wide and h tall has nothing in it but what it can step on: p itself where it is so, or where
+## there is none within OUT_MOST
+static func clear_near(p: Vector3, r: float, h: float) -> Vector3:
+	var lim := Phys.HALF - r; var q := Vector3(clampf(p.x, -lim, lim), p.y, clampf(p.z, -lim, lim)); var tall := maxf(h - 0.5, 0.3)
+	if Phys.collide_at(q.x, q.y + 0.46, q.z, r, tall) == null: return q
+	for i in range(1, ceili(OUT_MOST / 0.25) + 1):
+		for j: int in [0, 2, 4, 6, 1, 3, 5, 7]:
+			var a := j * PI * 0.25; var x := q.x + sin(a) * 0.25 * i; var z := q.z + cos(a) * 0.25 * i
+			if absf(x) <= lim and absf(z) <= lim and Phys.collide_at(x, q.y + 0.46, z, r, tall) == null: return Vector3(x, q.y, z)
+	return q
+const OUT_MOST := 5.0   # m
 ## turning toward a heading at `rate` radians a second
 static func turn(e: Enemies.Foe, yaw: float, rate: float, dt: float) -> void: tf.en._turn_toward(e, yaw, rate, dt)
 ## its speed now (a ballerina's music)
@@ -267,10 +302,12 @@ static func tick(t: ToyFoes, dt: float) -> void:
 	LivingShots.tick(t, dt)
 	blind = maxf(0.0, blind - dt)
 	KsBubblefrog.trap_tick(t, dt)
+	if t.en.unseen(): t.en.wind.mask(dt)   # (what they do together, they do about where they take you to be: WindWalk)
 	KsNutcracker.squads_tick(t, dt)
 	KsOrigami.flocks_tick(t, dt)
 	KsSpintop.tops_tick(t, dt)
 	KsMatryoshka.watch(t, dt)
+	t.en.here()
 	KsBallerina.music_tick(t, dt)
 	for e in t.en.list:
 		if not e.toy or not e.k.has("lv"): continue

@@ -335,7 +335,7 @@ static func act(t: ToyFoes, e: Enemies.Foe, dt: float, _dist: float, _to: Vector
 		var top := 6.0 if st == "idle" else float(e.T.speed) * LivingFoes.quick(e) * (1.8 if st == "drop" else 1.0)
 		if ov.length() > top: ov = ov.normalized() * top
 		var at := Vector3(hub.x + off.x, fy, hub.z + off.z)
-		var mv: Array = Phys.move_xz(at, ov.x * dt, ov.z * dt, e.R, e.H, 0.0); var np: Vector3 = mv[0]
+		var mv: Array = Phys.move_xz(at, ov.x * dt, ov.z * dt, e.R, e.H, 0.0); var np := LivingFoes.held(at, mv[0], ov.x * dt, ov.z * dt, e.R, e.H)
 		if bool(mv[1]): ov *= 0.5
 		off = Vector3(np.x - hub.x, 0.0, np.z - hub.z)
 	else: ov = Vector3.ZERO
@@ -377,7 +377,7 @@ static func act(t: ToyFoes, e: Enemies.Foe, dt: float, _dist: float, _to: Vector
 				LivingFx.sfx_near("toy_mar_whirl", e.pos + Vector3(0.0, 2.0, 0.0), 0.55, 0.1, 1.5)
 		"slack":
 			if now >= float(k.slack_until):
-				if LivingFoes.reaches(e.pos, WHIRL.r + 1.0, 3.0): _start_whirl(e)
+				if LivingFoes.near(e.pos, WHIRL.r + 1.0, 3.0): _start_whirl(e)
 				else: k.mst = "hunt"
 		"whirl": _whirl_tick(e)
 
