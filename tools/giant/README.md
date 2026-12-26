@@ -35,9 +35,11 @@ PY=$PWD/build/giant/venv/bin/python GODOT=godot ./tools/giant/build.sh
 
 그림 일곱의 `.import`(손실 압축, 밉맵)는 저장소에 함께 있습니다(`godot/.gitignore`에서 뺌).
 
+게임에 담는 표는 둘입니다((다음 버전)): `giant_looks.res`(메시 셋의 것 모두)와 `giant_looks_s.res`(중간과 먼 메시의 것만). 그래픽 낮음과 웹판·앱은 가까운 메시 대신 중간 메시를 쓰고(`GiantArt.fine()`), 이 표와 반 크기 그림(`*_s.webp`, `tools/half_pictures.py`)만 씁니다. 그림을 다시 만들면 반 크기도 다시 만듭니다.
+
 `round.gd`((다음 버전))는 메시 셋과 표에서 눈에 보이지 않는 자릿수를 떼어 냅니다. 숫자의 끝자리는 잡음이라 묶이지 않아서, 이것만으로 네 파일이 5.5 MB에서 3.8 MB가 됩니다. 남기는 것은 점의 자리 1/1024 m(키 43 m의 거인이니 사람으로는 0.04 mm), 움직임의 표 1/512 m, 그림의 자리 1/16화소, 살갗이 향하는 쪽 0.2도 안입니다. 고친 앞뒤를 같은 자리에서 찍어 견주면 차이가 45~74 dB입니다. 여러 번 돌려도 같은 파일이 나옵니다.
 
-눈으로 볼 때: `look.py`(새긴 모양), `tex.py`(칠한 모습), `facelook.py`(표정). 그림은 `build/giant/out/`에 남습니다. `place.py`는 자리, `human.py`는 바탕 메시, `ras.py`는 카메라와 그리기입니다.
+눈으로 볼 때: `look.py`(새긴 모양), `tex.py`(칠한 모습), `facelook.py`(표정). 그림은 `build/giant/out/`에 남습니다. `place.py`는 자리, `human.py`는 바탕 메시, `ras.py`는 카메라와 그리기입니다. `manbase.py`는 사람이던 때의 거인을 만들 때 쓰는, 그림에 맞춘 몸과 뼈와 얼굴입니다(`build.sh`가 `head`까지 끝난 뒤 한 번; 옷을 입히는 것은 `tools/wife/man.py`).
 
 ## 틀
 
