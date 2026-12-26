@@ -1,3 +1,3 @@
-# 1.107.0
-9f426dd054ebb9dd67c56db15056bef9a7c3b9c5e89206894bdc3d012e61f75a  build/windows/Yarr07-Setup.exe
-4058ace34bc2c11fa75ca6f3e7eb8dbdb1c94bc2bc210c0ba670bafde5a6869d  build/android/Yarr07.apk
+# 1.108.0
+493916b42ad3a73fa4397676d56d3ebe1a865c132511a999290b24fd6dffca82  build/windows/Yarr07-Setup.exe
+46eb86b3f6d560ec69d3e1e10cef6026ea46069236d46a6427214a02311ab8ec  build/android/Yarr07.apk
