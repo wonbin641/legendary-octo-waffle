@@ -28,7 +28,7 @@ const MATS := {
 	"mask": [[0.70, 0.71, 0.72], 0.88, 0.0, 0.6, 0.35, CLOTH]}
 
 static var _shaders := {}
-static func mesh(who: String) -> ArrayMesh: return load(DIR + who + ".res")
+static func mesh(who: String) -> ArrayMesh: return Gfx.shape(DIR + who + ".res")
 static func shade_mesh(who: String) -> ArrayMesh: return load(DIR + who + "_shade.res")
 
 ## the bones, four to a point, and (the mate's) how the cloth lies when he has his binoculars up (TWO)
@@ -181,7 +181,7 @@ static func make(parent: Node3D, who: String) -> Rig:
 	for n: String in m.get_meta("mats"): var q: Array = MATS[n]; var c: Array = q[0]; a.push_back(Vector4(c[0], c[1], c[2], q[1])); b.push_back(Vector4(q[2], q[3], q[4], q[5]))
 	while a.size() < 32: a.push_back(Vector4.ZERO); b.push_back(Vector4.ZERO)
 	r.mat.set_shader_parameter("mat_a", a); r.mat.set_shader_parameter("mat_b", b); var t: PackedFloat32Array = m.get_meta("tile"); r.mat.set_shader_parameter("tile", Vector2(t[0], t[1])); r.mat.set_shader_parameter("strap", (m.get_meta("mats") as PackedStringArray).find("strap"))
-	for k: String in ["mask", "skin"]: r.mat.set_shader_parameter(k + "_tex", load(DIR + "%s_%s.webp" % [who, k]))
+	for k: String in ["mask", "skin"]: r.mat.set_shader_parameter(k + "_tex", Gfx.pic(DIR + "%s_%s.webp" % [who, k]))
 	for k: String in ["camo", "cloth"]: r.mat.set_shader_parameter(k + "_tex", load(DIR + "%s.webp" % k))
 	r.mat.set_shader_parameter("grain_tex", load(VulcanArt.DIR + "vulcan_grain.webp")); if not Gfx.fplus: r.mat.set_shader_parameter("eased", 0.45)
 	r.mi.set_surface_override_material(0, r.mat); parent.add_child(r.mi); r.mats = [r.mat]

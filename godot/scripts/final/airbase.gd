@@ -55,7 +55,7 @@ static func top() -> float: return AirbaseArt.HILL + AirbaseArt.PAD
 func build(w: World, group: Node3D, S: Dictionary) -> void:
 	world = w; G = group; R.seed = int(S.seed); AirbaseArt.TURN = AirbaseArt.TURNED
 	Phys.set_world_size(60.0); Phys.set_nav(24, 1.0)
-	boom = AirBoom.new(); G.add_child(boom); boom.setup(S, World.shadow_map_size < 2048)
+	boom = AirBoom.new(); G.add_child(boom); boom.setup(S, FieldArt.low())
 	_ground(); _sea(); _buildings(); _far_side(); _trees(); _hilltop(); _pictures(); _solid()
 	Phys.index_colliders(); Phys.nav_mask = func(_x: float, _z: float) -> bool: return true
 	Phys.build_nav()      # (on its own line: a one-line lambda would swallow it)
@@ -238,7 +238,13 @@ func _slopes() -> void:
 		gx.push_back(Transform3D(Basis(Vector3.UP, Q.randf() * TAU) * Basis.from_scale(Vector3.ONE * Q.randf_range(0.7, 1.6)), Vector3(x, AirbaseArt.lay(x, z) - 0.02, z)))
 	gm.instance_count = gx.size()
 	for i in gx.size(): gm.set_instance_transform(i, gx[i]); gm.set_instance_color(i, Color(Q.randf_range(0.75, 1.15), Q.randf_range(0.85, 1.1), Q.randf_range(0.6, 0.9)))
-	var gi := MultiMeshInstance3D.new(); gi.multimesh = gm; gi.material_override = RampartArt.mat(); gi.name = "Grass"; gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; G.add_child(gi)
+	var gi := MultiMeshInstance3D.new(); gi.multimesh = gm; gi.material_override = RampartArt.mat(); gi.name = "Grass"; gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; G.add_child(gi); _slope = gm; regrade()
+## what is less at 낮음, there and then when the ladder's step changes (World.gfx_apply): under half the tufts on the slopes, and
+## every sandbag the plainer one
+var _slope: MultiMesh = null; var _sacks: Array = []
+func regrade() -> void:
+	var low := FieldArt.low(); if _slope != null: _slope.visible_instance_count = _slope.instance_count * 2 / 5 if low else -1
+	for q: Array in _sacks: (q[0] as GeometryInstance3D).visibility_range_end = 0.1 if low else BAG_FAR; (q[1] as GeometryInstance3D).visibility_range_begin = 0.1 if low else BAG_FAR
 ## sandbags, each where it lies: from near by as they are, from further off (another place's) plainer
 func _bags(list: Array, mid: Vector3) -> void:
 	var tint: Array = list.map(func(_q: Transform3D) -> Color: var g := Q.randf_range(0.80, 1.08); return Color(g, g * Q.randf_range(0.96, 1.02), g * Q.randf_range(0.90, 1.0)))
@@ -246,8 +252,9 @@ func _bags(list: Array, mid: Vector3) -> void:
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = AirbaseArt.bag(plain); mm.instance_count = list.size()
 		for i in list.size(): var q: Transform3D = list[i]; q.origin -= mid; mm.set_instance_transform(i, q); mm.set_instance_color(i, tint[i])
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = AirbaseArt.solid(); mi.name = "BagsFar" if plain else "Bags"; mi.position = mid; mi.custom_aabb = AABB(Vector3(-5, -0.2, -5), Vector3(10, 1.2, 10)); G.add_child(mi); MoonShadow.caster(mi)
-		if plain: mi.visibility_range_begin = BAG_FAR
-		else: mi.visibility_range_end = BAG_FAR
+		if plain: _sacks[-1].push_back(mi)
+		else: _sacks.push_back([mi])
+	regrade()
 const BAG_FAR := 7.5
 ## one gun's place: the ring of bags open toward the places beside it, the pad's boards, and what lies about inside
 func _place(m: Mount, k: ArtKit) -> void:
@@ -329,6 +336,7 @@ func populate() -> void:
 	strike(1.0, 16.0); raid.begin(game)   # (the first bombing done: the film, when it is played, winds it back)
 ## the stage left: what holds one another let go of (World.dispose)
 func gone() -> void:
+	_slope = null; _sacks.clear()
 	if raid != null: raid.gone(); raid = null
 	if men != null: men.gone(); men = null
 	if player != null: player.seat = null

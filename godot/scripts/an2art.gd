@@ -45,7 +45,7 @@ const MATS := {
 static var _shader: Shader = null; static var _pane: Shader = null; static var _whirl: Shader = null; static var _cast: Shader = null; static var _table := {}
 
 ## the mesh (its finest, with the lighter ones the engine takes by distance in it), its panes, and the light one that casts its shadow
-static func mesh() -> ArrayMesh: return load(DIR + "an2.res")
+static func mesh() -> ArrayMesh: return Gfx.shape(DIR + "an2.res")
 static func pane_mesh() -> ArrayMesh: return load(DIR + "an2_pane.res")
 static func shade_mesh() -> ArrayMesh: return load(DIR + "an2_shade.res")
 
@@ -308,7 +308,7 @@ static func make(parent: Node3D, where := Transform3D.IDENTITY) -> Rig:
 	var box: AABB = (mesh().get_meta("box") as AABB).grow(0.3); var grain: Texture2D = load(VulcanArt.DIR + "vulcan_grain.webp")
 	r.mi = MeshInstance3D.new(); r.mi.name = "Body"; r.mi.mesh = mesh(); r.mi.custom_aabb = box
 	r.mat = ShaderMaterial.new(); r.mat.shader = shader(); var t := _rows(); for k: String in t: r.mat.set_shader_parameter(k, t[k])
-	for k: String in ["mask", "camo", "lines", "index", "mark"]: r.mat.set_shader_parameter(k + "_tex", load(DIR + "an2_%s.webp" % k))
+	for k: String in ["mask", "camo", "lines", "index", "mark"]: r.mat.set_shader_parameter(k + "_tex", load(DIR + "an2_%s.webp" % k) if k in ["lines", "index"] else Gfx.pic(DIR + "an2_%s.webp" % k))
 	var way: PackedFloat32Array = mesh().get_meta("door"); r.mat.set_shader_parameter("doorway", Vector4((way[2] + way[3]) / 2.0, (way[0] + way[1]) / 2.0, absf(way[3] - way[2]) / 2.0, absf(way[0] - way[1]) / 2.0))
 	r.mat.set_shader_parameter("grain_tex", grain); if not Gfx.fplus: r.mat.set_shader_parameter("eased", 0.6)
 	r.mi.material_override = r.mat; r.root.add_child(r.mi)

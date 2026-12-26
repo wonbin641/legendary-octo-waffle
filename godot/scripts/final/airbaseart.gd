@@ -48,7 +48,7 @@ static func lay(x: float, z: float, pad := true) -> float:
 	var k := sin(clampf((d - 26.0) / 36.0, 0.0, 1.0) * PI)
 	return lerpf(0.36, 0.0, (d - 26.0) / 36.0) + k * (1.5 + 0.7 * sin(q.x / 23.0) + 0.5 * sin(q.x / 9.7 + 2.0))
 
-static func tex(n: String) -> Texture2D: return load(DIR + n + ".webp")
+static func tex(n: String) -> Texture2D: return Gfx.pic(DIR + n + ".webp") if n == "sky" else load(DIR + n + ".webp")
 static func _mat(key: String, code: String, set := {}) -> ShaderMaterial:
 	if not _m.has(key):
 		var sh := Shader.new(); sh.code = code; var m := ShaderMaterial.new(); m.shader = sh

@@ -1153,7 +1153,8 @@ func shake(c: Control) -> void:
 	Snd.play("empty"); var x0 := c.position.x; c.set_meta("shaking", true)
 	var tw := c.create_tween() if c.is_inside_tree() else create_tween()   # (bound to what shakes: gone with it, as a list drawn again frees a button mid-shake, 1.86.0)
 	for dx: float in [-5.0, 5.0, -3.0, 2.0, 0.0]: tw.tween_property(c, "position:x", x0 + dx, 0.064)
-	tw.tween_callback(func() -> void: c.remove_meta("shaking"))
+	tw.tween_callback(func() -> void:
+		c.remove_meta("shaking"); if c.get_parent() is Container: (c.get_parent() as Container).queue_sort())   # (laid out anew meanwhile, the window drawn wider or the phone turned: not left where it had been, (다음 버전))
 
 ## the UI kit's frame on a panel (a stand-in for painted art, 1.66.0): a bracket 7 long and 2 thick at each corner
 func _brackets(ci: CanvasItem, r: Rect2) -> void:

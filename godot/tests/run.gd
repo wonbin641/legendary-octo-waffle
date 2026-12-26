@@ -40,7 +40,7 @@ var told := 0   # the checks told in this run (ok or FAIL)
 var final_mode := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "closing", "tame", "pc", "arms", "finest", "shut", "edge", "starting", "ship", "patrol", "men", "bugs", "duel", "duelyou", "duelhim", "duelsee", "worn", "endless", "undead", "singung", "airbase", "afilm", "ascreens", "battery", "troops", "ground", "goals", "gscreens"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "closing", "tame", "pc", "arms", "finest", "shut", "edge", "starting", "ship", "patrol", "men", "bugs", "duel", "duelyou", "duelhim", "duelsee", "worn", "endless", "undead", "singung", "airbase", "afilm", "ascreens", "battery", "troops", "ground", "goals", "gscreens", "grades"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -278,6 +278,7 @@ func _only(names: String) -> void:
 			"ground": await _ground()   # (최종장2: its base to be walked, how the paratroopers fight, how you keep down)
 			"goals": await _goals()   # (its five goals, what a run leaves behind it, the two airmen)
 			"gscreens": await _gscreens()   # (its screens, its two films, its music and sounds)
+			"grades": await _grades()   # (its light forms at 낮음, its thick grass at 최고)
 	if told == 0 and not final_mode: print("nothing told: the checks of these blocks are all the final test's now (noshop's since 1.93.0): res://tests/final/final.tscn -- --only=" + names)
 	_finish()
 
@@ -5702,6 +5703,7 @@ func _ready() -> void:
 	await _battery()   # (its ridge: the belt's minute, the Vulcans to buy and the men to hire, on your feet between them)
 	await _troops()   # (the final chapter's soldiers: the airmen and the paratroopers, their files, their bodies' motion)
 	await _ground(); await _goals(); await _gscreens()   # ((다음 버전): 최종장2, the same base on foot: the place and the fight in it, the five goals, its screens and films)
+	await _grades()   # ((다음 버전): the final chapter's light forms at 낮음, its thick grass at 최고)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -23743,13 +23745,14 @@ func _packs() -> void:
 	# the final chapter's own models, pictures, sounds and songs: on the web a pack of their own, fetched as the chapter is begun (FinalPack, (다음 버전);
 	# until then no build had them, as no stage showed them); in the other three builds they are in the game like the rest
 	# (1.106.0: your own arms' fine meshes and pictures, which the web version goes without, ArmArt.fine; 1.107.0: the drone's, stage 4's robot's and the ship's pictures and the robot's finest mesh too, and the app as well)
-	const LIGHT := ["art/arms/arm_col.webp", "art/arms/arm_nrm.webp", "art/arms/*_r.res", "art/arms/*_l.res", "art/patrol/patrol_0.res", "art/patrol/patrol_col.webp", "art/patrol/patrol_nrm.webp", "art/patrol/patrol_mat.webp", "art/drone/drone_col.webp", "art/drone/drone_nrm.webp", "art/drone/drone_mat.webp", "art/ship/mats.webp", "art/saber/saber_bump.webp", "art/rhino/rhino_bump.webp"]
+	const LIGHT := ["art/arms/arm_col.webp", "art/arms/arm_nrm.webp", "art/arms/*_r.res", "art/arms/*_l.res", "art/patrol/patrol_0.res", "art/patrol/patrol_col.webp", "art/patrol/patrol_nrm.webp", "art/patrol/patrol_mat.webp", "art/drone/drone_col.webp", "art/drone/drone_nrm.webp", "art/drone/drone_mat.webp", "art/ship/mats.webp", "art/saber/saber_bump.webp", "art/rhino/rhino_bump.webp",
+		"art/vulcan/vulcan.res", "art/vulcan/vulcan_mask.webp", "art/vulcan/vulcan_label.webp", "art/an2/an2.res", "art/an2/an2_mask.webp", "art/an2/an2_camo.webp", "art/an2/an2_mark.webp", "art/saetbyol/s4.res", "art/saetbyol/s9.res", "art/saetbyol/s4_mask.webp", "art/saetbyol/s9_mask.webp", "art/saetbyol/mark.webp", "art/singung/singung.res", "art/singung/gunner.res", "art/singung/helper.res", "art/singung/singung_mask.webp", "art/singung/singung_label.webp", "art/singung/gunner_mask.webp", "art/singung/gunner_skin.webp", "art/singung/helper_mask.webp", "art/singung/helper_skin.webp", "art/troops/airman.res", "art/troops/para.res", "art/troops/airman_mask.webp", "art/troops/airman_skin.webp", "art/troops/para_mask.webp", "art/troops/para_skin.webp", "art/airbase/sky.webp"]      # (the last twenty-eight: the final chapter's, (다음 버전))
 	var cfg := ConfigFile.new(); cfg.load("res://export_presets.cfg"); var filters := {}; const REST := ["tests/*", "*.txt"]
 	for sec in cfg.get_sections(): if cfg.has_section_key(sec, "exclude_filter"): filters[str(cfg.get_value(sec, "name"))] = Array(str(cfg.get_value(sec, "exclude_filter")).split(", "))
 	var web_too: bool = ["Web", "Android"].all(func(k: String) -> bool: return filters.has(k) and (filters[k] as Array).slice(-LIGHT.size()) == LIGHT); if web_too: for k: String in ["Web", "Android"]: filters[k] = (filters[k] as Array).slice(0, -LIGHT.size())
 	# what stands for each there is in the game: the light one beside it
 	for q: String in LIGHT:
-		var at := "res://" + q; var small := at.get_basename() + ("_low.res" if q.ends_with("*_r.res") or q.ends_with("*_l.res") else "_s.webp")
+		var at := "res://" + q; var small := at.get_basename() + ("_low.res" if q.ends_with(".res") else "_s.webp")
 		if q.contains("*"):
 			var tail := q.get_slice("*", 1); var of := Array(DirAccess.get_files_at(at.get_base_dir())).filter(func(f: String) -> bool: return f.ends_with(tail))
 			if of.is_empty() or not of.all(func(f: String) -> bool: return FileAccess.file_exists(at.get_base_dir() + "/" + f.get_basename() + "_low.res")): web_too = false
@@ -25363,6 +25366,9 @@ func _ab_pack() -> void:
 	while P.state == FinalPack.READING and n < 4000: n += 1; shares.push_back(P.share()); await get_tree().process_frame
 	var up := range(1, shares.size()).all(func(i: int) -> bool: return shares[i] >= shares[i - 1]); var files := FinalPack.files(); var again := P.asks(25, next); var held := FinalPack.kept.size(); AirbaseArt.tex("sea"); RaidArt.dart(); P.asks(3, next); var let := [FinalPack.ready, FinalPack.kept.size(), AirbaseArt._m.size() + RaidArt._m.size() + JetArt._m.size()]
 	check(AB + "its models and sounds are read in before it is built, a little in every frame behind a window that says how far it is, once: begun again it is there at once; any other stage lets go of them, and of what was made of them", not other and asks and sheet[0] == "getting" and sheet[1] and went[0] == 1 and n > 2 and up and shares[-2] > shares[0] and not again and held == files.size() and files.size() > 90 and let == [0, 0, 0], [sheet, went, n, up, files.size(), held, let])
+	# another 그래픽 chosen since: the light form of it is read in where the whole one was, and the other way about (Gfx.pic, Gfx.shape)
+	FinalPack.ready = 25; FinalPack.light = Gfx.light_pics; var calm := P.asks(25, next); Gfx.light_pics = not Gfx.light_pics; var anew := P.asks(25, next); var none := FinalPack.ready; P.quit(); Gfx.light_pics = not Gfx.light_pics; FinalPack.let_go()
+	check(AB + "begun again after 낮음 was chosen, or left, it is read in anew in the form that one shows", not calm and anew and none == 0, [calm, anew, none])
 	# given up on the way: nothing begins
 	u.back_stack.clear(); u.show_screen("menu"); P.asks(25, next); await get_tree().process_frame; P.stop.pressed.emit(); 
 	for i in 12: await get_tree().process_frame
@@ -25857,9 +25863,19 @@ func _gr_menus() -> void:
 			await get_tree().process_frame; await get_tree().process_frame; var a := _cs_look(u, z[0], z[1], "brief"); if not a.is_empty(): odd.push_back([z[0], step, a.slice(0, 3)])
 			for b: Button in card.cells: if b.size.y < 44.0 or b.size.x < 44.0: odd.push_back([z[0], "a cell too small", b.size])
 			if z[0] == Vector2(1280, 720): said.push_back([Assault.from, card.note.text])
+			if step < 2 or z[0] == Vector2(1280, 720): continue      # (one shaken while the window is drawn to another size does not stay where it was)
+			while card.cells[4].has_meta("shaking"): await get_tree().process_frame
 		card.cells[2].pressed.emit()
 	check(GR + "출동 준비 has the five goals on a card: it opens on the one your last run had got to, with the time and the coins it took; the first can be picked too, and no other, which it says; whole and pressed with a thumb on every screen",
 		odd.is_empty() and said.size() == 3 and said[0][0] == 2 and str(said[0][1]).contains("레이더") and str(said[0][1]).contains("5:12") and str(said[0][1]).contains("코인 1개") and said[1][0] == 0 and str(said[1][1]).contains("처음부터 다시") and said[2][0] == 0 and str(said[2][1]).contains("처음이나 마지막에"), [odd.slice(0, 6), said])
+	# the window drawn to another size while a refused press still shakes: the button ends where the row now has it
+	u.size = Vector2(1920, 1080); u.safe = Z; u.is_touch = false; u.zoom = 1.0; u.layout(); u.open_brief(26)
+	for i in 4: await get_tree().process_frame
+	var wide := card.cells[4].position.x; u.shake(card.cells[4]); u.size = Vector2(740, 320); u.is_touch = true; u.layout(); u.open_brief(26)
+	while card.cells[4].has_meta("shaking"): await get_tree().process_frame
+	for i in 3: await get_tree().process_frame
+	var rest := card.cells[4].position.x; card.cells[4].get_parent().queue_sort(); await get_tree().process_frame
+	check(GR + "a button shaken as the window changes its size ends where the new row has it, not where it was", absf(rest - card.cells[4].position.x) < 0.5 and absf(rest - wide) > 1.0, [wide, rest, card.cells[4].position.x])
 	u.size = at0; u.zoom = zoom0; u.is_touch = false; u.safe = Z; u.layout(); _ab_done(m); await get_tree().process_frame
 
 ## its sounds and its music
@@ -25902,6 +25918,54 @@ func _gr_packs() -> void:
 	var first: Array = m.game.enemies.first() if m.game.enemies.has_method("first") else []; var n := W.size(); for q: Node in W: q.free()
 	for q in first: if q is Node and not (q as Node).is_inside_tree(): (q as Node).free()
 	check(GR + "of the final chapter's own files each part reads in what it needs and leaves the other's; whatever it makes only when it happens (the charges, the lamps, the flag, the jets, the biplane, the canopies) is drawn once before it begins", odd.is_empty() and n >= 6 and kinds.size() >= 5, [odd, one.size(), two.size(), n, kinds.keys()]); _ab_done(m); await get_tree().process_frame
+
+# ---- (다음 버전) the final chapter at both ends of the ladder: at 낮음 its light shapes and pictures, its thin grass, its things drawn less far; from 높음 +2 up its thick grass
+const GD := "the final chapter at 낮음 and at 최고 ((다음 버전)): "
+func _grades() -> void:
+	reset_test_state(); var was := [Gfx.step, Gfx.light_pics, World.shadow_map_size]; var RS := RenderingServer
+	# ---- the light shapes: each the whole one without its finest grades, not a point of it moved
+	const FROM := {"vulcan/vulcan": 2, "an2/an2": 2, "saetbyol/s4": 2, "saetbyol/s9": 2, "singung/singung": 2, "singung/gunner": 1, "singung/helper": 1, "troops/airman": 2, "troops/para": 2}
+	var odd := []; var kb := [0, 0]; var most := 0
+	for n: String in FROM:
+		var a: ArrayMesh = load("res://art/%s.res" % n); var b: ArrayMesh = load("res://art/%s_low.res" % n); var A: Dictionary = a.get("_surfaces")[0]; var B: Dictionary = b.get("_surfaces")[0]; var k := int(FROM[n]); most = maxi(most, B.index_count / 3)
+		var ia: PackedByteArray = A.lods[k * 2 - 1]; var ib: PackedByteArray = B.index_data; var wa := 4 if int(A.vertex_count) > 65536 else 2; var wb := 4 if int(B.vertex_count) > 65536 else 2; var c := ia.size() / wa; var pa: PackedByteArray = A.vertex_data; var pb: PackedByteArray = B.vertex_data
+		var st: int = RS.mesh_surface_get_format_vertex_stride(A.format, 1); var ta: PackedByteArray = A.attribute_data; var tb: PackedByteArray = B.attribute_data; var sa: int = ta.size() / A.vertex_count; var bad := 0
+		if c != ib.size() / wb or A.format != B.format or A.aabb != B.aabb or tb.size() / int(B.vertex_count) != sa: odd.push_back([n, "another make", c, ib.size() / wb]); continue
+		for i in range(0, c, 5):
+			var u := ia.decode_u32(i * 4) if wa == 4 else ia.decode_u16(i * 2); var v := ib.decode_u32(i * 4) if wb == 4 else ib.decode_u16(i * 2)
+			if pa.decode_u32(u * st) != pb.decode_u32(v * st) or pa.decode_u16(u * st + 4) != pb.decode_u16(v * st + 4) or ta.decode_u32(u * sa) != tb.decode_u32(v * sa): bad += 1
+		if bad > 0 or (B.get("lods", []) as Array).size() != (A.lods as Array).size() - k * 2: odd.push_back([n, bad, "points astray"])
+		for q in a.get_meta_list(): if not b.has_meta(q) or var_to_bytes(a.get_meta(q)) != var_to_bytes(b.get_meta(q)): odd.push_back([n, q])
+		for i in 2: kb[i] += FileAccess.open("res://art/%s%s.res" % [n, ["", "_low"][i]], FileAccess.READ).get_length() / 1024
+	check(GD + "its nine models each have a light shape beside them: the whole one's triangles from its second or third grade on, not a point of it moved, all that is told of it the same; none over 110,000 triangles, all nine under half the size", odd.is_empty() and most < 110000 and kb[1] * 2 < kb[0], [odd, most, kb])
+	# ---- which of the two is asked for, and read in before the stage begins
+	var asked := {}; var lists := {}
+	for low: bool in [false, true]:
+		Gfx.light_pics = low; asked[low] = [VulcanArt.mesh().resource_path.get_file(), SaetbyolArt.mesh(1).resource_path.get_file(), SoldierArt.mesh("gunner").resource_path.get_file(), AirbaseArt.tex("sky").resource_path.get_file(), Gfx.pic("res://art/troops/para_mask.webp").resource_path.get_file()]
+		var L := Array(FinalPack.files(25)) + Array(FinalPack.files(26)); lists[low] = L; TrooperArt.forget(); asked[low].push_back(TrooperArt.man("para").mesh.resource_path.get_file())
+	var both: Array = lists[true].filter(func(f: String) -> bool: return lists[false].has(f)); var light: Array = lists[true].filter(func(f: String) -> bool: return not lists[false].has(f)); var whole: Array = lists[false].filter(func(f: String) -> bool: return not lists[true].has(f)); TrooperArt.forget()
+	var pairs: bool = light.all(func(f: String) -> bool: return whole.has(f.replace("_low.res", ".res").replace("_s.webp", ".webp")))
+	check(GD + "at 낮음 the light shapes and pictures are the ones asked for and the ones read in, elsewhere the whole ones; never both", asked[false] == ["vulcan.res", "s9.res", "gunner.res", "sky.webp", "para_mask.webp", "para.res"] and asked[true] == ["vulcan_low.res", "s9_low.res", "gunner_low.res", "sky_s.webp", "para_mask_s.webp", "para_low.res"] and pairs and light.size() == whole.size() and light.size() >= 28 and both.size() > 150, [asked, light.size(), whole.size(), both.size(), pairs])
+	# ---- the ladder's step decides, on a computer too (it went by the shadow picture's size at first, which is a phone's or a computer's and nothing else)
+	var by := []; for i in World.TOP + 1: Gfx.step = i; by.push_back(FieldArt.grade())
+	World.shadow_map_size = 1024; var phone := FieldArt.grade(); World.shadow_map_size = 2048
+	# ---- 최종장2's base built at 낮음, and the ladder climbing while it stands
+	Gfx.step = 0; Gfx.light_pics = true; FieldArt.forget(); AirbaseArt.forget(); var S := _beast_set(); var w: World = S.w; w.build_stage(26); var F: Field = w.field
+	var look := func() -> Dictionary:
+		var g: Array = F._tufts.filter(func(n: Node) -> bool: return is_instance_valid(n) and not n.is_queued_for_deletion()); var counts := {}; for n: MultiMeshInstance3D in g: counts[n.multimesh.instance_count] = snappedf(n.visibility_range_end, 0.1)
+		var near := INF; for q: Array in F._reach: near = minf(near, ((q[0].visibility_range_begin if q[3] else q[0].visibility_range_end) - q[2]) / q[1])
+		return {"tufts": counts, "near": snappedf(near, 0.01), "wide": [FieldArt.flat("signs").get_width(), FieldArt._col.get_width(), FieldArt._nor.get_width()]}
+	var low_: Dictionary = look.call(); var once: bool = FieldArt.flat("signs") == FieldArt.flat("signs") and (F.G.find_child("signs", true, false) as MeshInstance3D).material_override.get_shader_parameter("sign_tex") == FieldArt.flat("signs")
+	w.gfx_mode = "high"; w.gfx_apply(World.TOP); var up: Dictionary = look.call(); var t0 := Time.get_ticks_usec(); w.gfx_mode = "low"; w.gfx_apply(0); var ms := (Time.get_ticks_usec() - t0) / 1000.0; var down: Dictionary = look.call(); w.gfx_mode = "medium"; w.gfx_apply(1); var mid: Dictionary = look.call()
+	# ---- and 최종장1's ridge
+	w.gfx_mode = "low"; w.gfx_apply(0); w.build_stage(25); var A1: Airbase = w.airbase; var ridge := func() -> Array: return [snappedf(float(A1._slope.visible_instance_count) / A1._slope.instance_count, 0.01), A1._sacks.size(), snappedf(A1._sacks[0][0].visibility_range_end, 0.1), snappedf(A1._sacks[0][1].visibility_range_begin, 0.1)]
+	var r0: Array = ridge.call(); w.gfx_mode = "high"; w.gfx_apply(World.TOP); var r1: Array = ridge.call()
+	check(GD + "on 최종장1's ridge two tufts in five and the plain sandbags at 낮음, all of them and the full ones above it", r0[0] == 0.4 and r0[1] == 6 and r0[2] == 0.1 and r0[3] == 0.1 and A1._slope.visible_instance_count == -1 and r1[2] == Airbase.BAG_FAR and r1[3] == Airbase.BAG_FAR, [r0, r1])
+	check(GD + "grade 0 at 낮음 and on phones, 1 from 보통 to 높음 +1, 2 from 높음 +2 to 최고: at 낮음 only the tall grass, thin and near, small things to three fifths as far, every picture half as wide, and each of them there once; when the ladder moves while the base stands its grass and its distances go along", by == [0, 1, 1, 1, 2, 2, 2, 2] and phone == 0
+		and low_.tufts == {280: 30.0} and low_.near == 0.6 and low_.wide == [1024, 512, 128] and once
+		and up.tufts == {1100: 52.0, 1000: 23.0} and up.near == 1.0 and down.tufts == low_.tufts and down.near == 0.6 and mid.tufts == {700: 42.0, 420: 17.0} and mid.near == 1.0, [by, phone, low_, up, down, mid, once, snappedf(ms, 0.1)])
+	w.dispose(); FieldArt.forget(); AirbaseArt.forget(); FinalPack.let_go(); Gfx.step = was[0]; Gfx.light_pics = was[1]; World.shadow_map_size = was[2]
+	_beast_free(S); for i in 4: await get_tree().process_frame
 
 # ---- (1.106.0, the owner's, C-23: "최고그래픽은 화질과 그래픽을 사양상관없이 최고로 하는것에 신경쓰고") what 최고 adds (scripts/finest.gd, lawn.gd)
 const FI := "최고 (1.106.0): "

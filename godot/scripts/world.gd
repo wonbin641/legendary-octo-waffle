@@ -431,7 +431,8 @@ func gfx_apply(l: int) -> void:
 	var sm: Array = SEEM.get(gfx_level, [1.0, 1.0]) if not web and (gfx_level < 6 or Gfx.fplus) else [1.0, 1.0]
 	Gfx.seem = sm[0]; Gfx.seem_far = sm[1]
 	ArmArt.set_fine(get_tree() if is_inside_tree() else null, gfx_level >= 1 and not web)   # (your own arms: 1.106.0)
-	Gfx.light_pics = gfx_level == 0   # (1.107.0: the pictures half as wide, of whatever is made from now on)
+	Gfx.light_pics = gfx_level == 0; Gfx.step = gfx_level   # (1.107.0: the pictures half as wide, of whatever is made from now on)
+	for b: Airbase in [airbase, field]: if b != null: b.regrade()   # (최종장's base: its grass, and how far off its small things are drawn, (다음 버전))
 	RenderingServer.global_shader_parameter_set("yard_plain", 1.0 if gfx_level == 0 and not web else 0.0)   # (the ruins', the wall's, the ship's and stage 6's patterns, and the far zombies': read once in place of three times)
 	if int(L.filter) != filter_q:
 		filter_q = int(L.filter); filter_asks += 1

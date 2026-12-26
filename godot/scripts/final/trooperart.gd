@@ -39,7 +39,7 @@ class Man:
 	var toe := PackedFloat32Array(); var ankle := 0.096; var ball := 0.136; var eye := Vector3.ZERO; var tall := 1.75; var reach := 0.86
 
 	func _init(w: String) -> void:
-		who = w; mesh = load(DIR + w + ".res"); shade = load(DIR + w + "_shade.res"); J = mesh.get_meta("joint"); up = mesh.get_meta("up"); part = mesh.get_meta("part"); var m: Dictionary = mesh.get_meta("man")
+		who = w; mesh = Gfx.shape(DIR + w + ".res"); shade = load(DIR + w + "_shade.res"); J = mesh.get_meta("joint"); up = mesh.get_meta("up"); part = mesh.get_meta("part"); var m: Dictionary = mesh.get_meta("man")
 		for b in NB: off.push_back(J[b] if up[b] < 0 else J[b] - J[up[b]])
 		for i in 4:
 			var a := J[LIMBS[i][0]]; var c := J[LIMBS[i][1]]; var e := J[LIMBS[i][2]]; var u := (e - a).normalized(); var p := c - (a + u * (c - a).dot(u)) if i < 2 else (m["kneecap" + "LR"[i - 2]][0] as Vector3)
@@ -50,6 +50,7 @@ class Man:
 			var h: PackedVector3Array = m["hand" + "LR"[i]]; bar.push_back(g0 + R0 * (hold if i == 0 else Vector3.ZERO)); bar_i.push_back(TrooperArt.axes2(R0 * (Vector3.BACK if i == 0 else m.haft[0]), h[3]).transposed()); free_i.push_back(TrooperArt.axes2(h[3], h[2]).transposed()); close.push_back(h[3].cross(h[2]).normalized())
 		ankle = J[FTL].y; ball = Vector2(J[TOEL].x - J[FTL].x, J[TOEL].z - J[FTL].z).length(); reach = (ln[4] + ln[5]) * 0.988
 
+static func forget() -> void: _men.clear()
 static func man(who: String) -> Man:
 	if not _men.has(who): _men[who] = Man.new(who)
 	return _men[who]
@@ -91,7 +92,7 @@ static func make(parent: Node3D, kind: String, fx = null, e = null) -> Rig:
 	for n: String in M.mesh.get_meta("mats"): var q: Array = PARA[n] if who == "para" and PARA.has(n) else MATS[n] if MATS.has(n) else SoldierArt.MATS[n]; var c: Array = q[0]; a.push_back(Vector4(c[0], c[1], c[2], q[1])); b.push_back(Vector4(q[2], q[3], q[4], q[5]))
 	while a.size() < 32: a.push_back(Vector4.ZERO); b.push_back(Vector4.ZERO)
 	r.mat.set_shader_parameter("mat_a", a); r.mat.set_shader_parameter("mat_b", b); var t: PackedFloat32Array = M.mesh.get_meta("tile"); r.mat.set_shader_parameter("tile", Vector2(t[0], t[1]))
-	for k: String in ["mask", "skin"]: r.mat.set_shader_parameter(k + "_tex", load(DIR + "%s_%s.webp" % [who, k]))
+	for k: String in ["mask", "skin"]: r.mat.set_shader_parameter(k + "_tex", Gfx.pic(DIR + "%s_%s.webp" % [who, k]))
 	r.mat.set_shader_parameter("camo_tex", load(DIR + "para_camo.webp") if who == "para" else load(SoldierArt.DIR + "camo.webp")); r.mat.set_shader_parameter("cloth_tex", load(SoldierArt.DIR + "cloth.webp")); r.mat.set_shader_parameter("grain_tex", load(VulcanArt.DIR + "vulcan_grain.webp"))
 	if not Gfx.fplus: r.mat.set_shader_parameter("eased", 0.45)
 	var w := r.rng.randf_range(0.88, 1.10); r.mat.set_shader_parameter("dye", Vector3(w * r.rng.randf_range(0.97, 1.04), w, w * r.rng.randf_range(0.94, 1.03))); r.mat.set_shader_parameter("tint", Vector3.ONE * r.rng.randf_range(0.80, 1.08)); r.mat.set_shader_parameter("dust", r.rng.randf_range(0.45, 0.85))

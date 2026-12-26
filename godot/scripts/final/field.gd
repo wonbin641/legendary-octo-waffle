@@ -30,7 +30,7 @@ func build(w: World, group: Node3D, S: Dictionary) -> void:
 	world = w; G = group; R.seed = int(S.seed); AirbaseArt.TURN = 0.0
 	plan = (load(FieldArt.DIR + "plan.res") as Resource).get_meta("info")
 	Phys.set_world_size(HALF); Phys.set_nav(352, 1.0); land = FieldLand.new(plan.craters); Phys.land = land
-	boom = AirBoom.new(); G.add_child(boom); boom.setup(S, World.shadow_map_size < 2048)
+	boom = AirBoom.new(); G.add_child(boom); boom.setup(S, FieldArt.low())
 	FieldArt.sheets(FieldArt.low()); FieldArt.tell("shade_far", float(S.shadowFar) if Gfx.fplus else 40.0); FieldArt.tell("exposure", Gfx.exposure(float(S.exposure)))
 	_ground(); _sea(); _meshes(); _things(); _woods(); _grass(); _flags(); _jets(); _beyond(); _hilltop(); _solid(); _alight()
 	Phys.index_colliders(); Phys.nav_mask = _nav; Phys.build_nav(); _rooms()
@@ -56,7 +56,7 @@ func _rooms() -> void:
 func gone() -> void:
 	if fight != null: fight.gone(); fight = null
 	for q: Array in sitters: q[0].gone()
-	sitters.clear(); Phys.land = null; super.gone()
+	sitters.clear(); _tufts.clear(); _reach.clear(); Phys.land = null; super.gone()
 ## a run begun (Game.populate): the ridge manned once, and the fight at the goal it is begun from
 func populate() -> void:
 	if gun == null: man()
@@ -82,6 +82,19 @@ func _land_at(p: Vector2) -> Vector3: return Vector3(p.x, -9.0 if p.y - AirbaseA
 
 # ---------------- what stands on it ----------------
 func _near() -> float: return 0.6 if FieldArt.low() else 1.0
+## what is drawn only so far, or only from so far on: `far` metres and `more` besides, the first of them less at 낮음 (regrade)
+var _reach: Array = []
+func _upto(mi: GeometryInstance3D, far: float, more: float, from := false) -> void:
+	_reach.push_back([mi, far, more, from]); var d := far * _near() + more
+	if from: mi.visibility_range_begin = d
+	else: mi.visibility_range_end = d
+## the ladder's step changed while the place stands (World.gfx_apply): the grass that belongs to it, and how far its things are drawn
+var _grade := -1
+func regrade() -> void:
+	if _grade < 0 or FieldArt.grade() == _grade: super.regrade(); return
+	_grade = FieldArt.grade(); var old := _reach; _reach = []
+	for q: Array in old: _upto(q[0], q[1], q[2], q[3])
+	_grass(); super.regrade()
 func _mesh(mesh: Mesh, m: Material, name: String) -> MeshInstance3D:
 	var mi := MeshInstance3D.new(); mi.mesh = mesh; mi.material_override = m; mi.name = name; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; G.add_child(mi); return mi
 ## a stand-in that is never seen itself and casts the shadow of what is drawn, or not drawn, in its place
@@ -90,7 +103,7 @@ func _shade_of(mesh: Mesh, m: Material, name: String) -> MeshInstance3D:
 	if Gfx.fplus: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	return mi
 func _meshes() -> void:
-	stone = FieldArt.stone(); stone_in = FieldArt.stone(true); var near := _near(); var pairs := {}
+	stone = FieldArt.stone(); stone_in = FieldArt.stone(true); var pairs := {}
 	for e: Dictionary in plan.meshes:
 		var nm: String = e.name; var lod := int(e.lod)
 		if nm == "ground" or nm.begins_with("prop_") or nm.begins_with("plant_"): continue
@@ -103,16 +116,16 @@ func _meshes() -> void:
 			pairs[z][lod] = [mesh, stone_in if int(e.inside) == 1 else stone, nm]; continue
 		var mi := _mesh(mesh, stone_in if int(e.inside) == 1 else stone, nm)
 		if lod == 0: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON; MoonShadow.caster(mi)
-		if int(e.inside) == 1: mi.visibility_range_end = 90.0 * near + r
-		elif lod > 0: mi.visibility_range_end = REACH[lod] * near + r
+		if int(e.inside) == 1: _upto(mi, 90.0, r)
+		elif lod > 0: _upto(mi, REACH[lod], r)
 	for z: String in pairs:       # (one box for the two of a pair, so that one goes where the other comes)
 		var box := AABB(); var on := false
 		for l: int in pairs[z]: var b: AABB = pairs[z][l][0].get_aabb(); box = box.merge(b) if on else b; on = true
-		var cut := FINE * near + box.size.length() * 0.5
+		var more := box.size.length() * 0.5
 		for l: int in pairs[z]:
 			var q: Array = pairs[z][l]; var mi := _mesh(q[0], q[1], q[2]); mi.custom_aabb = box
-			if l == 3: mi.visibility_range_end = cut; continue
-			mi.visibility_range_begin = cut; _shade_of(q[0], q[1], q[2])
+			_upto(mi, FINE, more, l != 3)
+			if l != 3: _shade_of(q[0], q[1], q[2])
 	_hearts()
 ## the big houses' insides are not built: with nothing in there the sun came in by the cracks round the windows at the back and lay in
 ## stripes on the shaded ground before the door. A block in each, a little smaller than the house, that only throws a shadow
@@ -125,7 +138,7 @@ func _hearts() -> void:
 	_shade_of(st.commit(), StandardMaterial3D.new(), "Hearts")
 ## the things that stand and lie about: of each kind a crowd in every quarter of the base
 func _things() -> void:
-	var m := FieldArt.prop(); var near := _near(); var dim := not Gfx.fplus
+	var m := FieldArt.prop(); var dim := not Gfx.fplus; var m_in := FieldArt.prop(true) if dim else m
 	for k: String in plan.props:
 		var mesh: Mesh = load(FieldArt.DIR + "prop_" + k.to_lower() + ".res"); var by := {}
 		for q: Dictionary in plan.props[k]:
@@ -141,9 +154,9 @@ func _things() -> void:
 			for i in list.size():
 				var q: Dictionary = list[i]; var a: Array = q.m; var t := Transform3D(Vector3(a[0], a[1], a[2]), Vector3(a[3], a[4], a[5]), Vector3(a[6], a[7], a[8]), Vector3(a[9], a[10], a[11]) - mid); r = maxf(r, t.origin.length())
 				mm.set_instance_transform(i, t); mm.set_instance_color(i, Color8(int(q.side[0]), int(q.side[1]), int(q.side[2]))); mm.set_instance_custom_data(i, Color(q.up[0] / 255.0, q.up[1] / 255.0, q.up[2] / 255.0, q.sun))
-			var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = FieldArt.prop(true) if inside else m; mi.name = "Prop_%s_%s" % [k, z]; mi.position = mid; G.add_child(mi)
+			var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = m_in if inside else m; mi.name = "Prop_%s_%s" % [k, z]; mi.position = mid; G.add_child(mi)
 			if not inside: MoonShadow.caster(mi)
-			mi.visibility_range_end = clampf(mesh.get_aabb().size.length() * SEEN, 22.0, 220.0) * near + r
+			_upto(mi, clampf(mesh.get_aabb().size.length() * SEEN, 22.0, 220.0), r)
 
 func in_room(x: float, y: float, z: float) -> bool: return plan.rooms.any(func(r: Array) -> bool: return x > r[0] and x < r[3] and z > r[2] and z < r[5] and y < r[4])
 ## the light of a thing in a room: its sides get twice as much, as from walls close by, and its top is not left black where
@@ -192,25 +205,35 @@ func _far_trees() -> Array:
 	return _tree_list().filter(func(q: Array) -> bool: var p: Vector3 = q[0]; return absf(p.x) > 181.0 or p.z > 176.0 or p.z < -200.0).map(func(q: Array) -> Array: return q + [false])
 ## the grass: one square with tufts strewn over it, laid all over the base, turned this way and that; the shader takes away those
 ## where nothing grows (FieldArt.GRASS). Squares with none at all are not made. Thick at your feet, thinner further off
+var _tufts: Array[Node] = []
 func _grass() -> void:
-	var lv := World.shadow_map_size
-	if FieldArt.low(): _strew(16.0, 280, 18.0)
-	elif lv < 4096: _strew(16.0, 700, 30.0); _strew(8.0, 420, 11.0)
-	else: _strew(16.0, 1100, GRASS_NEAR); _strew(8.0, 1000, 17.0)
+	for n in _tufts: n.queue_free()
+	_tufts.clear(); _grade = FieldArt.grade()
+	match _grade:
+		0: _strew(16.0, 280, 18.0)
+		1: _strew(16.0, 700, 30.0); _strew(8.0, 420, 11.0)
+		2: _strew(16.0, 1100, GRASS_NEAR); _strew(8.0, 1000, 17.0)
+## the squares of one size where anything grows, and how low and high the ground is there: [the middle, lowest, highest]
+var _plots := {}
+func _squares(patch: float) -> Array:
+	if not _plots.has(patch):
+		var im: Image = load(FieldArt.DIR + "grow.webp"); var px := im.get_width() / (2.0 * FieldArt.HALF); var half := ceili(FieldArt.HALF / patch); var w := int(patch); var list: Array = []; _plots[patch] = list
+		for j in range(-half, half):
+			for i in range(-half, half):
+				var mid := Vector3((i + 0.5) * patch, 0, (j + 0.5) * patch); var any := false; var hi := -9.0; var lo := 9.0
+				for q in w * w:
+					var x := mid.x + (q % w + 0.5 - patch * 0.5); var z := mid.z + (q / w + 0.5 - patch * 0.5); var u := int((x + FieldArt.HALF) * px); var v := int((z + FieldArt.HALF) * px)
+					if u < 0 or v < 0 or u >= im.get_width() or v >= im.get_height() or im.get_pixel(u, v).r < 0.06: continue
+					var y := land.y(x, z); hi = maxf(hi, y); lo = minf(lo, y); any = true
+				if any: list.push_back([mid, lo, hi, i, j])
+	return _plots[patch]
 func _strew(patch: float, n: int, reach: float) -> void:
 	var r := RandomNumberGenerator.new(); r.seed = 77 + n; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = FieldArt.tuft(); mm.instance_count = n; var side := ceili(sqrt(float(n))); var cell := patch / side
 	for i in n: mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, r.randf() * TAU), Vector3((i % side + r.randf()) * cell - patch * 0.5, 0, (i / side + r.randf()) * patch / ceili(float(n) / side) - patch * 0.5))); mm.set_instance_custom_data(i, Color(r.randf(), r.randf(), r.randf(), r.randf()))
-	var im: Image = load(FieldArt.DIR + "grow.webp"); var m := FieldArt.grass(reach); var px := im.get_width() / (2.0 * FieldArt.HALF); var half := ceili(FieldArt.HALF / patch); var w := int(patch)
-	for j in range(-half, half):
-		for i in range(-half, half):
-			var mid := Vector3((i + 0.5) * patch, 0, (j + 0.5) * patch); var any := false; var hi := -9.0; var lo := 9.0
-			for q in w * w:
-				var x := mid.x + (q % w + 0.5 - patch * 0.5); var z := mid.z + (q / w + 0.5 - patch * 0.5); var u := int((x + FieldArt.HALF) * px); var v := int((z + FieldArt.HALF) * px)
-				if u < 0 or v < 0 or u >= im.get_width() or v >= im.get_height() or im.get_pixel(u, v).r < 0.06: continue
-				var y := land.y(x, z); hi = maxf(hi, y); lo = minf(lo, y); any = true
-			if not any: continue
-			var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = m; mi.name = "Grass_%d_%d" % [i, j]; mi.transform = Transform3D(Basis(Vector3.UP, PI * 0.5 * r.randi_range(0, 3)), mid); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			mi.custom_aabb = AABB(Vector3(-patch * 0.53, lo - 0.3, -patch * 0.53), Vector3(patch * 1.06, hi - lo + 1.3, patch * 1.06)); mi.visibility_range_end = reach + patch * 0.75; G.add_child(mi)
+	var m := FieldArt.grass(reach)
+	for q: Array in _squares(patch):
+		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = m; mi.name = "Grass_%d_%d" % [q[3], q[4]]; mi.transform = Transform3D(Basis(Vector3.UP, PI * 0.5 * r.randi_range(0, 3)), q[0]); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.custom_aabb = AABB(Vector3(-patch * 0.53, q[1] - 0.3, -patch * 0.53), Vector3(patch * 1.06, q[2] - q[1] + 1.3, patch * 1.06)); mi.visibility_range_end = reach + patch * 0.75; G.add_child(mi); _tufts.push_back(mi)
 
 # ---------------- what is 최종장1's own ----------------
 ## past the fence: the hangars further along, burnt, the barracks and the villages, the masts of the apron's lights
