@@ -255,7 +255,7 @@ def build(only=None):
                     c = S.mat('burlap', ('565b3c', '8a8c80', 'b8b6a6')[r.integers(3)], kind=CLOTH, scale=1.5)
                     S.skin([[(x + q, 1.80 - .02 * math.sin(q * 5), z), ] * 1 + [(x + q, 1.2, z + .05 * math.sin(q * 9 + i)), (x + q, .95, z + .08 * math.sin(q * 9 + i))] for q in np.linspace(-.32, .32, 6)], c, close=False, two=True)
             cars.chute(S, r, 20.0, 88.4, 3.9, G=G)
-            cars.chute(S, r, -14.6, 84.0, 5.2, tint='8f9276', G=G)
+            cars.chute(S, r, -14.6, 84.0, 5.2, tint='74765a', G=G)
             lying('oil', 36.6, 87.0, 2.4, 2.2, .3)
             lying('oil', 42.6, 74.2, 1.6, 1.6, 1.3)
             lying('tread', 47, 85.0, 13, 1.4, .1)
@@ -396,7 +396,7 @@ def build(only=None):
             bags(S, r, [(-46.0, -86.0), (-44.0, -85.2), (-42.2, -86.2)], 7)
             crates(-6.0, -119.0, .1, 4, r)
             cars.chute(S, r, -52.0, -117.0, .4, G=G)
-            cars.chute(S, r, 6.0, -126.0, 2.4, tint='8f9276', G=G)
+            cars.chute(S, r, 6.0, -126.0, 2.4, tint='74765a', G=G)
         with S.of(zone='apron_w'):
             works.mast(S, -66, -90, a=.1)
             for x, z, a, k in ((-60.0, -102.0, 1.4, 0), (-60.2, -100.2, 1.5, 0), (-78.0, -92.0, .1, 0), (-79.7, -92.1, 0, 0), (-90.0, -97.0, -.2, 1), (-58.0, -84.0, .8, 1)):
