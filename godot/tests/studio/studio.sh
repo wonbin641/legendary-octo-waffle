@@ -8,6 +8,7 @@
 #   check [이름 ...]         shots/의 장면 파일을 창 없이 두 번씩 돌려 기준을 봄 (없으면 모두)
 #   find <스테이지> [씨앗 수] <선택지>   볼만한 때 다섯
 #   shot <이름> [선택지]     장면 파일 하나를 찍기 (film <이름> --shot=<이름>)
+#   live                     촬영 모드의 시험: 키로 길을 만들어 저장한 파일이 같은 싸움을 다시 내는지
 #   sheet <이름>             아홉 장을 모은 작은 그림 -> ../film/<이름>.jpg
 #   bench <스테이지> <화질>  이 컴퓨터에서 재기 -> ../film/bench.txt에 한 줄
 # 늘 게임과 다른 설정 폴더를 쓰고(플레이어의 저장을 건드리지 않음), 시간이 지나면 멈춥니다(LIMIT=초).
@@ -60,9 +61,12 @@ check) [ $# = 0 ] && set -- $(cd "$S/godot/tests/studio/shots" && ls *.json | se
 find) ST="$1"; shift; K=4; case "$1" in [0-9]*) K="$1"; shift ;; esac; W="$(mktemp -d)"   # (씨앗마다 엔진 하나씩, 나란히)
   for i in $(seq 0 $((K - 1))); do ( LOG="$W/$i"; godot "userdata-studio$i" 400 --headless --fixed-fps 60 res://tests/studio/find.tscn -- --stage="$ST" --seed="$i" --level=low "$@" ) & done; wait
   for f in "$W"/?; do LOG="$f"; wrong; done; grep -h '^FIND' "$W"/? | tr -d '\r' | sort -t= -k8,8 -rn | head -5; rm -rf "$W" ;;
+live) godot userdata-studio 200 --headless --fixed-fps 60 res://tests/studio/livetest.tscn || exit 1; grep '^LIVE' "$LOG"; wrong || exit 1; A="$(grep '^TRACE' "$LOG" | tr -d '\r' | tr ' ' '\n' | grep :)"
+  godot userdata-studio 200 --headless --fixed-fps 60 "$SCENE" -- --shot=user://livetest.json --level=medium --trace --check || exit 1; told | grep -v TRACE; B="$(grep '^TRACE' "$LOG" | tr -d '\r' | tr ' ' '\n' | grep :)"
+  K="$(echo "$B" | wc -l)"; [ "$K" -gt 5 ] && [ "$(echo "$A" | head -$K)" = "$B" ] && echo "LIVE ok: 저장한 파일이 같은 싸움을 냄 (${K}초)" || { echo "LIVE BAD: 싸움이 다름"; diff <(echo "$A" | head -$K) <(echo "$B") | head -6; exit 1; } ;;
 sheet) s="$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$FILM/$1.mp4" | tr -dc '0-9.')"
   ffmpeg -v error -y -i "$FILM/$1.mp4" -vf "fps=9/$s,scale=320:-2,tile=3x3" -frames:v 1 "$FILM/$1.jpg" && echo "../film/$1.jpg" ;;
 bench) size; R=(); [ "$2" = low ] && R=(--rendering-method gl_compatibility)   # (낮음은 게임도 가벼운 렌더러로 그림)
   godot userdata-film 300 "${R[@]}" res://tests/studio/pcbench.tscn -- --stage="$1" --draw --level="$2" --secs="${SECS:-20}"; told | tee -a "$P/film/bench.txt" ;;
-*) sed -n '2,14p' "$0" ;;
+*) sed -n '2,15p' "$0" ;;
 esac

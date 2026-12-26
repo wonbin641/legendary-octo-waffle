@@ -6,6 +6,7 @@ extends RefCounted
 ##   orbit   round one of them: on, from (degrees from its front; without it the clearest way round is found), turn, dist, up
 ##   rail    along points: points, at ("hero" or whom: the points are from there, x to its right, z behind it; else the stage's own)
 ##   still   stood somewhere: pos and at as rail's (without pos a clear place is found), dist, up
+##   path    the way flown by hand in the live mode: keys, each [frame of the fight, x, y, z, yaw, pitch, fov]
 ## whom (on, look): "hero", "enemy" (whom the bot shoots at), "new" (the nearest sculpted one), "boss", a type ("rhino"), or a place [x, y, z].
 ## rail may look at a list of places too. All: fov (a number, or [first, last]), slow, dof, shake (1), hud, ease (false: no slow start and stop),
 ## raise (metres above its middle that is looked at).
@@ -75,7 +76,21 @@ func blocked(from: Vector3, to: Vector3) -> bool:
 
 func around(c: Vector3, a: float, d: float, up: float) -> Vector3: return c + Vector3(sin(a) * d, up, cos(a) * d)
 
+## between the points flown through, each at its own frame, without corners: [x, y, z, yaw, pitch, fov]
+static func along(keys: Array, f: float) -> Array:
+	var i := 0
+	while i < keys.size() - 2 and f >= float(keys[i + 1][0]): i += 1
+	var a: Array = keys[i]; var b: Array = keys[mini(i + 1, keys.size() - 1)]; var p: Array = keys[maxi(i - 1, 0)]; var q: Array = keys[mini(i + 2, keys.size() - 1)]
+	var span := maxf(float(b[0]) - float(a[0]), 1.0); var w := clampf((f - float(a[0])) / span, 0.0, 1.0); var out: Array = []
+	for j in range(1, 7):
+		var m0 := 0.0 if i == 0 else (float(b[j]) - float(p[j])) / maxf(float(b[0]) - float(p[0]), 1.0) * span; var m1 := 0.0 if i + 2 >= keys.size() else (float(q[j]) - float(a[j])) / maxf(float(q[0]) - float(a[0]), 1.0) * span
+		var w2 := w * w; var w3 := w2 * w; out.push_back((2.0 * w3 - 3.0 * w2 + 1.0) * float(a[j]) + (w3 - 2.0 * w2 + w) * m0 + (3.0 * w2 - 2.0 * w3) * float(b[j]) + (w3 - w2) * m1)
+	return out
+func fly(keys: Array, f: float) -> void:
+	var q := along(keys, f); lens.position = v(q); lens.rotation = Vector3(q[4], q[3], 0.0); lens.fov = q[5]; lens.attributes = null
+
 func shoot(s: Dictionary, k: float, cut: bool) -> void:
+	if s.kind == "path": fly(s.keys, float(studio.gf - 1)); return
 	var kind: String = s.kind; var target = s.get("on", s.get("look", "hero" if kind in ["hero", "follow"] else "enemy")); var w := k if s.get("ease", true) == false else smoothstep(0.0, 1.0, k)
 	if cut: _begin(s, kind, target)
 	clock += STEP

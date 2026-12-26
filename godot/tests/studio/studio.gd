@@ -17,6 +17,7 @@ const DIR := "res://tests/studio/shots/"
 var o := {"stage": "1", "seed": "0", "from": "0", "secs": "9", "shots": "eye,orbit,rail", "who": "", "level": "high", "music": "0", "bot": "fight", "hand": "2.5"}
 var plan: Array = []          # the shots: {"kind", "secs", ...}
 var speeds: Array = []        # [frame of the fight, how fast it goes from there on] (the live mode's files)
+var views: Array = []         # [frame of the fight, whose back is seen from there on: "man", "woman", or "" for 1인칭] (the same)
 var todo: Array = []          # [second of the fight, a word for Main.command]
 var lens: Camera3D; var rig; var on := false
 var gf := 0                   # the frames of the fight gone by, those passed over too
@@ -49,9 +50,9 @@ func _options() -> void:
 		if got is Dictionary: file = got
 		else: print("CHECK %s BAD: the file cannot be read" % given.shot); get_tree().quit(1)
 	for k in file:
-		if not k in ["shots", "do", "speeds", "note"]: o[k] = file[k]
+		if not k in ["shots", "do", "speeds", "views", "note"]: o[k] = file[k]
 	for k in given: o[k] = given[k]
-	speeds = (file.get("speeds", []) as Array).duplicate(true)
+	speeds = (file.get("speeds", []) as Array).duplicate(true); views = (file.get("views", []) as Array).duplicate(true)
 	for q in file.get("do", []): todo.push_back([float(q[0]), str(q[1])])
 	if given.has("do"):
 		todo.clear()
@@ -98,6 +99,7 @@ func _process(delta: float) -> void:
 func _before(dt: float) -> void:
 	while not todo.is_empty() and gf >= int(todo[0][0] * 60.0): print("DO %s at %.2f s" % [todo[0][1], gf * STEP]); main.command(todo.pop_front()[1])
 	while not speeds.is_empty() and gf >= int(speeds[0][0]): _speed(float(speeds.pop_front()[1]))   # (from the next frame on)
+	while not views.is_empty() and gf >= int(views[0][0]): var w := str(views.pop_front()[1]); _third(w != "", w if w != "" else "man")
 	if gf % 60 == 0 and main.state == "playing": mark.push_back(_stand_now())
 	_hands(dt); gf += 1
 
@@ -211,7 +213,7 @@ func film() -> void:
 	else:
 		rig.shoot(s, k, cut); _look(lens); _light(lens.position); look = lens; seen += 1
 		if _cam_in_wall(lens): walls += 1
-		if rig.hidden(lens.position): hid += 1   # (a wall, or somebody, before whom it looks at)
+		if s.kind != "path" and rig.hidden(lens.position): hid += 1   # (a wall, or somebody, before whom it looks at)
 	var dir: Vector3 = -look.global_basis.z
 	if was != null and not cut and s.kind != "eye": var a := rad_to_deg(dir.angle_to(was)); if a > most: most = a; most_at = frames
 	was = dir; var b: Vector3 = -main.cam.global_basis.z
