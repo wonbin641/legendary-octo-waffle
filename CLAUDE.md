@@ -121,7 +121,7 @@
 - 사용자가 요청한 동작으로 바뀐 경우에만 기대값을 고칠 수 있습니다. 그때는 보고서에 적습니다.
 - 새 기능에는 시험을 더합니다(보통 `godot/tests/run.gd`).
 - **최종 시험 (이 판의 주인이 정함, 1.74.0 뒤; 앞으로도 계속 적용하는 규칙)**: 50번 넘게 돌고 한 번도 실패하지 않은 시험은 `godot/tests/final/`의 최종 시험으로 옮깁니다. 한 번 옮기고 끝나는 것이 아니라 시험이 50번을 채울 때마다 옮깁니다. 최종 시험은 주인이 "최종 테스트 돌려"라고 할 때와, 중간 숫자가 30의 배수인 버전에서 대규모 시험을 돌릴 때(아래 "어떤 시험을 돌릴지") 돌리고, 그 밖에는 돌리지 않습니다.
-  - 돌리기: `godot --headless --path godot res://tests/final/final.tscn` (1,538개, 4분쯤), 조준 시험의 최종 시험 `xvfb-run ... res://tests/final/final_aim.tscn` (14개, 진짜 창 필요), 손가락 시험의 최종 시험 `xvfb-run ... res://tests/final/final_touch.tscn` (24개, 2400 × 1080 창; 1.90.0), 자동 플레이의 최종 시험 `godot --headless --path godot res://tests/final/final_fight.tscn` (6개, 1분쯤; 1.101.0), 웹판 소리 시험의 최종 시험 `node godot/tests/web_sound.js --final` (21개, 5분쯤; 1.108.0). 무엇을 옮겼고 어떻게 셌는지는 `godot/tests/final/README.md`.
+  - 돌리기: `godot --headless --path godot res://tests/final/final.tscn` (1,567개, 4분쯤), 조준 시험의 최종 시험 `xvfb-run ... res://tests/final/final_aim.tscn` (14개, 진짜 창 필요), 손가락 시험의 최종 시험 `xvfb-run ... res://tests/final/final_touch.tscn` (24개, 2400 × 1080 창; 1.90.0), 자동 플레이의 최종 시험 `godot --headless --path godot res://tests/final/final_fight.tscn` (6개, 1분쯤; 1.101.0), 웹판 소리 시험의 최종 시험 `node godot/tests/web_sound.js --final` (21개, 5분쯤; 1.108.0). 무엇을 옮겼고 어떻게 셌는지는 `godot/tests/final/README.md`.
   - 세기: 모든 시험이 끝날 때 검사마다 돈 횟수와 실패를 `godot/tests/final/ledger.json`에 적습니다(`tests/ledger.gd`, `tests/ledger.js`). 시험을 돌려 바뀐 이 파일은 그 작업의 커밋에 함께 넣습니다(메인 세션만).
   - 옮기기: 평소 시험 끝에 `N checks have run 50 times or more and never failed`가 나오면 `python3 tools/final_tests.py`로 보고, `python3 tools/final_tests.py move`로 옮기고, 평소 시험을 다시 돌려 통과를 확인한 뒤 보고서에 적습니다. 최종 시험에서 실패한 최종 검사는 규칙대로 평소 시험으로 되돌립니다(`back`). `run` 말고 다른 시험에서 처음으로 옮길 검사가 생기면 그 시험에도 최종 모드를 만듭니다(`godot/tests/final/README.md`의 "옮기기"). 지금 최종 모드가 있는 시험은 `run`, `aim`, `touch`(1.90.0), `fight`(1.101.0), `web_sound`(1.108.0)입니다.
   - 아래의 "대규모 시험"(모든 시험)과 주요 명령은 평소 시험입니다. `run.tscn`은 평소 검사(`check`)만 알리고, 최종 검사(`final_check`)와 그것에만 필요한 준비(`if final_mode:` 아래, `final.gd`의 함수)는 건너뜁니다. `aim.tscn`과 `touch.tscn`, `fight.tscn`도 최종 검사는 알리지 않습니다(그 일은 평소에도 함).
@@ -144,6 +144,7 @@
     - 화면의 글: `run.tscn -- --only=font`.
     - 게임의 제목과 저장 폴더(1.108.0; `ui.gd`의 `GAME`·`_draw_name`·`_draw_mark`, `project.godot`, 설치 파일의 바로 가기): `run.tscn -- --only=name`(15초쯤), 웹판은 `node godot/tests/web_sound.js`가 봅니다.
     - 버그 노트(`godot/BUGS.md`): `run.tscn -- --only=bugs`(바로 끝남; 1.107.0).
+    - 총의 예비탄(1.109.0; `weapons.gd`의 `reserve`, 권총 1,080발, 총알이 다 떨어졌을 때의 안내): `run.tscn -- --only=rounds,rampart,colossus,endless`(좀비 스테이지의 보급도 이 수로 셈). 브라우저판과 다른 수는 `godot/tests/balance_overrides.json`에도 적습니다(`run.tscn`을 통째로 돌릴 때 견줌).
     - 스테이지·적·싸움: 그 판만 `fight.tscn -- --one="fight 5"`처럼.
     - 스테이지 5 방의 모습(빛·재질·모양): `run.tscn -- --only=roomlook,toyroom`, `aim.tscn -- --only=toy`(눈부심 기준 포함; 1.81.0).
     - 5-1·5-2·5-3의 눈부심은 방 하나만 볼 수 있습니다: `--only=toy`나 `--only=fplus` 뒤에 `--room=kitchen`(`bath`, `living`)(1.97.0; Forward+는 이 컨테이너에서 방마다 2분쯤).
@@ -199,11 +200,11 @@
     - 관련된 묶음에 선택지가 없으면 그 시험을 통째로 돌리거나 선택지를 더합니다.
   - 돌린 시험과 건너뛴 시험, 그리고 그렇게 고른 까닭(중간 숫자, 바로 전 버전이 대규모 시험을 돌렸는지)을 보고서의 "확인한 것"에 적습니다.
 - 주요 명령(자세한 목록은 `godot/README.md`의 "만들기와 시험"):
-  - `godot --headless --path godot res://tests/run.tscn` (평소 시험 825개, 9분쯤)
+  - `godot --headless --path godot res://tests/run.tscn` (평소 시험 799개, 9분쯤)
   - `godot --headless --path godot res://tests/fight.tscn` (자동 플레이; 한 판만은 `-- --one="fight 5"`)
   - `xvfb-run ... res://tests/touch.tscn`, `res://tests/aim.tscn` (진짜 창 필요)
   - `node godot/tests/web_sound.js`, `(cd server && npm test)`
-  - 최종 시험 `godot --headless --path godot res://tests/final/final.tscn` (1,538개, 4분쯤), `xvfb-run ... res://tests/final/final_aim.tscn` (14개), `xvfb-run ... res://tests/final/final_touch.tscn` (24개, 1.90.0), `godot --headless --path godot res://tests/final/final_fight.tscn` (6개, 1.101.0), `node godot/tests/web_sound.js --final` (21개, 1.108.0): 주인이 "최종 테스트 돌려"라고 할 때와, 중간 숫자가 30의 배수인 버전의 대규모 시험에서만
+  - 최종 시험 `godot --headless --path godot res://tests/final/final.tscn` (1,567개, 4분쯤), `xvfb-run ... res://tests/final/final_aim.tscn` (14개), `xvfb-run ... res://tests/final/final_touch.tscn` (24개, 1.90.0), `godot --headless --path godot res://tests/final/final_fight.tscn` (6개, 1.101.0), `node godot/tests/web_sound.js --final` (21개, 1.108.0): 주인이 "최종 테스트 돌려"라고 할 때와, 중간 숫자가 30의 배수인 버전의 대규모 시험에서만
 
 ## 스킬과 터치 UI 규칙 (이 판의 주인이 정함, 1.71.0; 1.74.0 뒤에 더함)
 
