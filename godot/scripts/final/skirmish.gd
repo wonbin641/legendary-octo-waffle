@@ -188,7 +188,7 @@ class Squad:
 	var think := 0.0; var flank_t := 8.0; var push_t := 6.0; var hunt_t := 5.0; var woke := false; var ours := false; var deaf := false      # (deaf: they keep to their posts, whatever they hear, till you come near or shoot at them)
 	func saw(p: Vector3) -> void: mark = p; lost = 0.0
 	## where they may go
-	func within(x: float, z: float) -> bool: var c := Vector2(w.player.pos.x, w.player.pos.z) if ours else at; return Vector2(x, z).distance_to(c) < r
+	func within(x: float, z: float) -> bool: var c := Vector2(w.player.pos.x, w.player.pos.z) if ours else at; var d := Vector2(x, z).distance_to(c); return d < r and not (ours and d < 1.6)      # (your own two: by you, not where you stand)
 	func wake(p: Vector3, slow := 0.0) -> void:
 		if mode == "fight": return
 		if mode == "siege":      # (they turn round to you one after the other, the nearest two first: the rest have the house to watch)
@@ -291,6 +291,7 @@ class Man:
 					"throw": _throw(dt)
 					"lay": _lay(dt)
 					"down": _down_(dt)
+		if st != "hang" and st != "work_": _round(w.player.pos, KEEP, dt)
 		vel = vel.lerp((e.pos - p0) / maxf(dt, 0.001), 1.0 - exp(-dt * 8.0)); tell()
 
 	## what his body is told, and where it can be hit
@@ -375,6 +376,16 @@ class Man:
 	func _turn(yaw: float, rate: float, dt: float) -> void: w.en._turn_toward(e, yaw, rate, dt)
 	func _face(dt: float, rate := 9.0) -> void: _turn(atan2(at.x - e.pos.x, at.z - e.pos.z), rate, dt)
 	func _walk(v: Vector2, dt: float) -> bool: return w.en._ground_move(e, v.x, v.y, dt)
+	## nobody runs through q (you; and one of your two, the other): he goes round it, on the side he is on already, and gives way to you
+	## as you come at him. Your own two ran through your eyes, and you saw them from within
+	const KEEP := 1.05
+	func _round(q: Vector3, keep: float, dt: float) -> void:
+		if absf(q.y - e.pos.y) > 1.5: return
+		var n := p2() - Vector2(q.x, q.z); var d := n.length(); if d >= keep: return
+		n = n / d if d > 0.02 else Vector2(cos(e.yaw), -sin(e.yaw))
+		var go := (way[wi] - p2()).normalized() * float(K.speed) if st in ["run", "aid"] and wi < way.size() else Vector2(vel.x, vel.z)
+		var into := -go.dot(n); var by := go + n * into; if by.length_squared() < 0.09: by = n.orthogonal() * (1.0 if no % 2 == 0 else -1.0)
+		_walk(n * minf((keep - d) / maxf(dt, 0.001), 9.0) + by.normalized() * clampf(into, 0.0, 4.0), dt)
 	## a step or two to q, still facing whom he fights
 	func _creep(q: Vector2, v: float, dt: float) -> bool:
 		var to := q - p2(); var d := to.length(); if d < 0.06: return true
@@ -402,7 +413,7 @@ class Man:
 	func _run(dt: float) -> void:
 		if wi >= way.size(): _there(); return
 		var to := way[wi] - p2(); var d := to.length()
-		if d < (0.14 if wi == way.size() - 1 else 0.5):
+		if d < (0.14 if wi == way.size() - 1 else 0.5) or (d < KEEP * 2.0 and way[wi].distance_to(Vector2(w.player.pos.x, w.player.pos.z)) < KEEP):      # (there; or you stand there)
 			wi += 1
 			if wi >= way.size(): _there()
 		else:

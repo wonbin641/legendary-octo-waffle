@@ -25703,7 +25703,7 @@ func _gr_third(m: Node) -> void:
 
 # ================= (다음 버전): 최종장2's five goals, what a run leaves behind it, the two airmen =================
 func _goals() -> void:
-	var m := _gr_main("hard"); _gr_hq(m); _gr_store(m); _gr_radar(m); _gr_nest(m); _gr_two(m); _gr_left(m); _gr_tower(m); _gr_again(m); _ab_done(m); await get_tree().process_frame; reset_test_state()
+	var m := _gr_main("hard"); _gr_hq(m); _gr_store(m); _gr_radar(m); _gr_nest(m); _gr_two(m); _gr_round(m); _gr_left(m); _gr_tower(m); _gr_again(m); _ab_done(m); await get_tree().process_frame; reset_test_state()
 ## what is said across the screen and among the notices while a check goes on: [the titles, the notices]
 func _gr_hear(m: Node) -> Array:
 	var said := [[], []]; var g: Game = m.game
@@ -25779,6 +25779,23 @@ func _gr_two(m: Node) -> void:
 	var s := sk.squad("one", 40.0, 66.0, 30.0); var b := sk.ways.open_at(Vector2(34.0, 66.0)); var q := sk.put(s, "para", b.x, b.y, {"yaw": -PI * 0.5, "hp": 4000.0}); s.wake(p.pos); q.fixed = b; var seen := [false]; _ab_run(m, 12.0, func() -> bool: seen[0] = seen[0] or f.mates.marked.has(q.e); return false); var dealt: float = q.e.max_hp - q.e.hp
 	check(GR + "your two airmen keep by you; the medic comes and gives you 260 health when you are under two fifths of it, then not again for forty seconds on hard (twenty-six on easy); struck down one kneels nine seconds and is whole again; they call out whom they see and hit him now and then",
 		by.max() < Mates.NEAR + 5.0 and aid == [660.0, true] and waits == 300.0 and well == 430.0 and down[0] == "down" and down[1] and str(down[2]).begins_with("통신병 쓰러짐") and up == [true, true] and seen[0] and dealt > 20.0 and dealt < 1500.0, [by, aid, waits, well, down, up, seen, dealt])
+
+## where you stand nobody else does: a comrade whose way leads through you goes round you and on to where he was going; one you come at
+## gives way; the two of yours keep out of each other; and one the eye is in all the same (you have him against a wall) is not drawn
+func _gr_round(m: Node) -> void:
+	var f := _gr_from(m, 1); var sk := _gr_empty(m); var p: Player = m.player; var a: Array = f.mates.men; var out := []; var ok := true
+	var s := sk.squad("one", 40.0, -74.0, 60.0); var b := sk.ways.open_at(Vector2(33.0, -74.0)); var foe := sk.put(s, "para", b.x, b.y, {"yaw": PI * 0.5, "hp": 9000.0})
+	for who: Skirmish.Man in [a[0], foe]:
+		_gr_go(m, 40.0, -74.0, 60.0, -74.0); a[1].e.pos = Vector3(40.0, 0.0, -62.0); a[0].e.pos = Vector3(40.0, 0.0, -66.0); foe.e.pos = Vector3(40.0, 0.0, -50.0); who.e.pos = Vector3(b.x, Covers.foot(b), b.y); var to := sk.ways.open_at(Vector2(47.0, -74.0)); _ab_run(m, 0.1); who.way = PackedVector2Array([to]); who.wi = 0; who.pace = 1.0; who.stuck = 0.0; who.was = who.e.pos; who.then = "open"; who.go("run")
+		var least := [99.0, -99.0]; _ab_run(m, 4.0, func() -> bool: least[0] = minf(least[0], who.p2().distance_to(Vector2(p.pos.x, p.pos.z))); least[1] = maxf(least[1], who.e.pos.x - p.pos.x); return least[1] > 6.4, 1.0 / 60.0); out.push_back([who.e.type, snappedf(least[0], 0.01), snappedf(least[1], 0.01)]); ok = ok and least[0] > 0.80 and (least[1] > 3.0 or who == foe)      # (past you by so much; one of theirs may stop before you to shoot)
+	sk.en.vanish(foe.e); foe.over(); sk.men.clear()
+	# at a run into one who stands there; and the two set down in one another
+	_gr_go(m, 30.0, -74.0, 60.0, -74.0); a[0].go("down"); a[0].e.pos = Vector3(34.0, 0.0, -74.0); a[1].e.pos = Vector3(40.0, 0.0, -62.0); m.joy = Vector2(0, -1); m.pad_sprint = true; var near := [99.0]; _ab_run(m, 1.6, func() -> bool: near[0] = minf(near[0], a[0].p2().distance_to(Vector2(p.pos.x, p.pos.z))); return false, 1.0 / 60.0); m.joy = Vector2.ZERO; m.pad_sprint = false; var past: float = p.pos.x - 30.0
+	_gr_go(m, 32.0, -74.0, 60.0, -74.0); a[0].e.pos = Vector3(40.0, 0.0, -74.0); a[1].e.pos = Vector3(40.1, 0.0, -74.0); a[0].go("open"); a[1].go("open"); _ab_run(m, 0.25, Callable(), 1.0 / 60.0); var two: float = a[0].p2().distance_to(a[1].p2())
+	# the eye in him
+	var rig = a[0].rig; var cam: Camera3D = sk.en.cam; a[0].st = "work_"; a[0].e.pos = Vector3(p.pos.x, p.pos.y, p.pos.z); m.tick(1.0 / 60.0); var seen := [rig.mi.visible]; a[0].e.pos = p.pos + Vector3(1.4, 0, 0); m.tick(1.0 / 60.0); seen.push_back(rig.mi.visible); a[0].go("open")
+	check(GR + "nobody runs through you: a comrade whose way leads there goes round you and on, one of theirs round you or stops before you; one on his knee whom you run at gives way; your two keep out of each other; and one the eye is inside of is not drawn",
+		ok and near[0] > 0.55 and past > 6.0 and two > 0.6 and seen == [false, true] and cam != null, [out, snappedf(near[0], 0.01), snappedf(past, 0.1), snappedf(two, 0.01), seen])
 
 ## what they leave, and the crates
 func _gr_left(m: Node) -> void:
