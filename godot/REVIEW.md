@@ -166,7 +166,7 @@
 - 묶음에 없는 것: 소리(`sounds/*.wav`)·음악(`music/*.ogg`)·글꼴·아이콘 같은 바이너리(만드는 도구는 묶음 20), 브라우저판 원본(`src/`)과
   그 빌드 도구, 예전 웹뷰 앱(`android/`), 서명 키(저장소에도 없음). 시험의 기준 자료(`tests/reference_stage1.json`,
   `tests/balance_overrides.json`), 시험 기록(`tests/final/ledger.json`)과 문서(`godot/README.md`, `godot/BUGS.md`, `godot/AUDIO.md`)는 압축 파일에만 있습니다.
-- 돌려 보기: `godot --headless --path godot res://tests/run.tscn`(자동 시험의 평소 시험; 최종 시험은 `res://tests/final/final.tscn`, 조준 시험의 것은 `res://tests/final/final_aim.tscn`, 터치 시험의 것은 `res://tests/final/final_touch.tscn`, 자동 플레이의 것은 `res://tests/final/final_fight.tscn`),
+- 돌려 보기: `godot --headless --path godot res://tests/run.tscn`(자동 시험의 평소 시험; 최종 시험은 `res://tests/final/final.tscn`, 조준 시험의 것은 `res://tests/final/final_aim.tscn`, 터치 시험의 것은 `res://tests/final/final_touch.tscn`, 자동 플레이의 것은 `res://tests/final/final_fight.tscn`, 웹판 소리의 것은 `node godot/tests/web_sound.js --final`),
   `godot --headless --path godot res://tests/fight.tscn`(자동 플레이), 웹 빌드 뒤 `node godot/tests/web_sound.js`. 전체 프로젝트(바이너리 포함)는 GitHub에 있습니다.
 
 ## 리뷰를 부탁할 점 (제안)

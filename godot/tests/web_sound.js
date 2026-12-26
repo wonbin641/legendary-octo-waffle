@@ -19,10 +19,15 @@ const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const DIR = path.resolve(__dirname, '..', '..', 'build', 'godot-web');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm', '.pck': 'application/octet-stream', '.png': 'image/png', '.svg': 'image/svg+xml' };
-let fails = 0;
+let fails = 0, told = 0;
 const { Ledger } = require('./ledger.js');
 const ledger = new Ledger('web_sound');   // the ledger of test runs (tests/ledger.js): each check told
-const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name + (info !== undefined ? ' ' + JSON.stringify(info) : '')); if (!ok) fails++; ledger.note(name, ok); };
+// The final test's (since 1.108.0, when its first checks had run 50 times and never failed: tests/final/README.md): node godot/tests/web_sound.js --final
+// tells the final checks and not the everyday ones; an everyday run leaves them out but does their work all the same, so every other check hears what it always heard
+const FINAL = process.argv.includes('--final');
+const tell = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name + (info !== undefined ? ' ' + JSON.stringify(info) : '')); told++; if (!ok) fails++; ledger.note(name, ok); };
+const check = (name, ok, info) => { if (!FINAL) tell(name, ok, info); };
+const final_check = (name, ok, info) => { if (FINAL) tell(name, ok, info); };
 
 (async () => {
   if (!fs.existsSync(path.join(DIR, 'index.pck'))) { console.log('FAIL no web build in build/godot-web (run tools/build_godot.sh)'); process.exit(1); }
@@ -57,7 +62,7 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
   await y('start 1'); await until('stage 1 to be under way', async () => (await y('state')).state === 'playing');
   await y('music off'); await until('stage 1\'s theme to be off (the sounds are listened to alone)', async () => (await playing()) === 0, 20000);
   const first = await y('sound coin'); await until('the coin to be heard to its end', async () => (await playing()) === 0);
-  check('the web build plays sounds as samples, with the browser game\'s own nodes in its mix', first.web_mix === true && first.playback === 1, first);
+  final_check('the web build plays sounds as samples, with the browser game\'s own nodes in its mix', first.web_mix === true && first.playback === 1, first);
   noErrors('starting a stage and playing a sound');
   await y('hold 1');   // (the game's clock stands still: nothing else makes a sound)
   // both ears at Godot's master output (after the voices' panners and the mix's compressor), summed on the audio thread
@@ -80,16 +85,16 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
     const [left, right] = await p.evaluate(() => window.__ears()); return { out, left, right };
   };
   const routes = await p.evaluate(() => { const S = window.__yarrSnd, A = S.A; return { mix: S.mix, to: A.buses.map((b) => A.buses.indexOf(b._send)) }; });
-  check('the web build\'s buses in Godot\'s order, each sending where Godot sends it (Master out, Mix to Master, the twelve voices to Mix, the music to Master)',
+  final_check('the web build\'s buses in Godot\'s order, each sending where Godot sends it (Master out, Mix to Master, the twelve voices to Mix, the music to Master)',
     routes.to.length === routes.mix + 14 && routes.to[0] === -1 && routes.to[routes.mix] === 0 && routes.to.slice(routes.mix + 1, routes.mix + 13).every((t) => t === routes.mix) && routes.to[routes.mix + 13] === 0, routes);
   const right = await hear('sound spawn 6 0'), left = await hear('sound spawn -6 0'), mid = await hear('sound coin');
   await idle(); await p.evaluate(() => window.__ears()); await p.waitForTimeout(1500); const [qL, qR] = await p.evaluate(() => window.__ears());
   const want = Math.pow(Math.tan(((0.75 + 1) / 2) * Math.PI / 2), 2);   // the browser game's pan at 6 m to the side: 6 / (6 + 2) = 0.75
-  check('a sound 6 m to the right is heard on the right as the browser game pans it (equal power, pan 0.75)',
+  final_check('a sound 6 m to the right is heard on the right as the browser game pans it (equal power, pan 0.75)',
     right.right > 0 && Math.abs(right.right / right.left / want - 1) < 0.2 && Math.abs(right.out.pan - 0.75) < 1e-4, { ratio: right.right / right.left, want, pan: right.out.pan });
-  check('and one 6 m to the left on the left', left.left > 0 && Math.abs(left.left / left.right / want - 1) < 0.2, { ratio: left.left / left.right, left: left.left, right: left.right, pan: left.out.pan });
-  check('a sound without a place is heard alike in both ears', mid.left > 0 && Math.abs(mid.left / mid.right - 1) < 0.01, { ratio: mid.left / mid.right, left: mid.left, right: mid.right });
-  check('and after them nothing: the mix does not feed round on itself', qL + qR < 1e-3, { left: qL, right: qR });
+  final_check('and one 6 m to the left on the left', left.left > 0 && Math.abs(left.left / left.right / want - 1) < 0.2, { ratio: left.left / left.right, left: left.left, right: left.right, pan: left.out.pan });
+  final_check('a sound without a place is heard alike in both ears', mid.left > 0 && Math.abs(mid.left / mid.right - 1) < 0.01, { ratio: mid.left / mid.right, left: mid.left, right: mid.right });
+  final_check('and after them nothing: the mix does not feed round on itself', qL + qR < 1e-3, { left: qL, right: qR });
   // a sound that keeps going: the whole of it loops, and a new level while it plays reaches it (the jetpack eases between two)
   const loudness = async () => { await p.evaluate(() => window.__ears()); await p.waitForTimeout(1500); const [l, r] = await p.evaluate(() => window.__ears()); return l + r; };
   const n0 = await p.evaluate(() => window.__started); await y('loop rotor 0.6');
@@ -97,13 +102,13 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
   await p.waitForTimeout(500); const loud = await loudness(); await y('loop rotor 0.15'); await p.waitForTimeout(800); const soft = await loudness();
   const looped = await p.evaluate(() => { const A = window.__yarrSnd.A; for (const s of A.samples.values()) if (s.loopMode !== 'disabled' && Math.abs(s._audioBuffer.length / s.sampleRate - 6) < 0.05) return { mode: s.loopMode, begin: s.loopBegin, end: s.loopEnd, frames: s._audioBuffer.length, rate: s.sampleRate }; return null; });   // (the rotor's: stage 1's music, looping too, is in the list as well)
   await y('loop rotor 0'); await p.waitForTimeout(1200); const after = await loudness();
-  check('a loop (the rotor) goes round all its 6 s, a lower level while it plays reaches it, and it stops',
+  final_check('a loop (the rotor) goes round all its 6 s, a lower level while it plays reaches it, and it stops',
     looped !== null && looped.mode === 'forward' && looped.begin === 0 && Math.abs(looped.end / looped.rate - 6) < 0.01 && loud > 0 && loud / soft > 6 && after < 1e-3, { looped, loud, soft, after });
   const mix = await p.evaluate(() => {
     const S = window.__yarrSnd, c = S.A.buses[S.mix].__yarr;
     return c instanceof DynamicsCompressorNode ? { threshold: c.threshold.value, ratio: c.ratio.value, knee: c.knee.value, attack: c.attack.value, release: c.release.value } : null;
   });
-  check('the browser game\'s master compressor on the mix (threshold -14 dB, ratio 6, Web Audio\'s knee, attack and release)',
+  final_check('the browser game\'s master compressor on the mix (threshold -14 dB, ratio 6, Web Audio\'s knee, attack and release)',
     mix !== null && mix.threshold === -14 && mix.ratio === 6 && mix.knee === 30 && Math.abs(mix.attack - 0.003) < 1e-6 && mix.release === 0.25, mix);
   noErrors('panning, looping and the compressor');
   // the music: stage 1's theme, then stage 5's
@@ -118,18 +123,18 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
     const s = n._source; out.push({ dur: +s.buffer.duration.toFixed(2), loop: s.loop, from: s.loopStart, to: +s.loopEnd.toFixed(2), bus: [...n._sampleNodeBuses.keys()].map((b) => A.buses.indexOf(b)) }); } return out; });
   await until('stage 1\'s theme', async () => (await song()).some((n) => Math.abs(n.dur - 102) < 0.02), 20000);
   const yd = await song(); const yLoud = await loudness(); const y0 = await y('music');
-  check('stage 1\'s theme: one song (102 s) on the music\'s bus, looped by the browser itself from its opening\'s end (30 s) to its end, and nothing else of the music on',
+  final_check('stage 1\'s theme: one song (102 s) on the music\'s bus, looped by the browser itself from its opening\'s end (30 s) to its end, and nothing else of the music on',
     yd.length === 1 && yd[0].loop && Math.abs(yd[0].from - 30) < 1e-6 && Math.abs(yd[0].to - yd[0].dur) < 0.01 && yd[0].bus[0] === mbus && yLoud > 0 && y0.what === 'yard' && y0.playing.join() === 'y_song', { yd, yLoud, playing: y0.playing });
   const yf = () => p.evaluate((b) => { const f = window.__yarrSnd.A.buses[b].__yarr; return f instanceof BiquadFilterNode ? { type: f.type, q: f.Q.value, hz: f.frequency.value } : null; }, mbus);
   await until('the music\'s filter to be up', async () => (await yf()) !== null, 10000); const yq = await yf();
-  check('the music\'s low-pass under it: open (20 kHz), with the filter\'s usual resonance (0.7 dB): the theme has none of its own now',
+  final_check('the music\'s low-pass under it: open (20 kHz), with the filter\'s usual resonance (0.7 dB): the theme has none of its own now',
     yq !== null && yq.type === 'lowpass' && Math.abs(yq.q - 0.7) < 1e-3 && yq.hz > 19000, yq);
   const now = () => p.evaluate(() => window.__yarrSnd.now());
   const yb = await y('music blast'); let t1 = await now(); await until('half a second of the song after a blast', async () => (await now()) - t1 > 0.5, 10000); const yb2 = await y('music');
-  check('a blast right by you: the song goes on as it was (nothing ducks it)', yb.what === 'yard' && Math.abs(yb.y_db - y0.y_db) < 0.01 && Math.abs(yb2.y_db - y0.y_db) < 0.01, { before: y0.y_db, blast: yb.y_db, after: yb2.y_db });
+  final_check('a blast right by you: the song goes on as it was (nothing ducks it)', yb.what === 'yard' && Math.abs(yb.y_db - y0.y_db) < 0.01 && Math.abs(yb2.y_db - y0.y_db) < 0.01, { before: y0.y_db, blast: yb.y_db, after: yb2.y_db });
   await y('hurt 800'); t1 = await now(); await until('a second and a half of the song at 20% of your health', async () => (await now()) - t1 > 1.5, 10000);
   const yh = await y('music'); const yq2 = await yf();
-  check('your health at 20%: the music\'s filter stays open and the song as loud as before', yq2 !== null && yq2.hz > 19000 && Math.abs(yh.y_db - y0.y_db) < 0.01 && yh.playing.includes('y_song'), { yq2, y_db: yh.y_db });
+  final_check('your health at 20%: the music\'s filter stays open and the song as loud as before', yq2 !== null && yq2.hz > 19000 && Math.abs(yh.y_db - y0.y_db) < 0.01 && yh.playing.includes('y_song'), { yq2, y_db: yh.y_db });
   noErrors('in stage 1\'s theme');
   await y('menu'); await until('the theme to stop at the menu', async () => (await music()).length === 0, 20000);
   // stage 2's music (1.94.0, the owner's guide), "the night they knock": the night's set (88 beats a minute) and the wind; bitten, the
@@ -239,43 +244,43 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
   await y('menu'); await until('stage 2\'s music to stop at the menu again', async () => (await music()).length === 0, 20000);
   // stage 5's music
   await y('brief 9'); await until('the briefing\'s music box to play', async () => (await music()).some((n) => n.dur === 24)); const lob = await music(); const lobLoud = await loudness();
-  check('stage 5\'s briefing: its music box plays on the music\'s bus, looped by the browser itself', lob.length === 1 && lob[0].loop && lob[0].dur === 24 && lob[0].bus[0] === mbus && lobLoud > 0, { lob, lobLoud });
+  final_check('stage 5\'s briefing: its music box plays on the music\'s bus, looped by the browser itself', lob.length === 1 && lob[0].loop && lob[0].dur === 24 && lob[0].bus[0] === mbus && lobLoud > 0, { lob, lobLoud });
   await y('toymode escort'); await y('dev 1 1'); await y('start 9');
   await until('the march (after the drum)', async () => (await y('music')).what === 'march' && (await music()).filter((n) => n.dur === 32).length === 6, 40000); await y('hold 1');
   const mar = (await music()).filter((n) => n.dur === 32); const spread = mar.length ? Math.max(...mar.map((n) => n.at)) - Math.min(...mar.map((n) => n.at)) : 99;
   const marLoud = await loudness(); const st = await y('music');
-  check('the match: after the drum the march\'s six layers, started in the one moment and each looped by the browser (they go round together)',
+  final_check('the match: after the drum the march\'s six layers, started in the one moment and each looped by the browser (they go round together)',
     mar.length === 6 && mar.every((n) => n.loop && n.bus[0] === mbus) && spread < 0.003 && st.what === 'march' && marLoud > 0, { n: mar.length, spread, what: st.what, marLoud });
   // the layers are not started "now" one after another (the clock can tick between two of them on a busy page): the drum and
   // the six were given the one moment, a little ahead on the browser's audio clock
   const group = () => p.evaluate(() => { const g = window.__yarrSnd.group; return { at: g.at, asked: g.asked, n: g.n, late: g.late, lead: window.__yarrSnd.lead }; });
   const g1 = await group();
-  check('the drum and the march\'s six layers were given the one moment to begin at, 0.05 s ahead on the browser\'s audio clock',
+  final_check('the drum and the march\'s six layers were given the one moment to begin at, 0.05 s ahead on the browser\'s audio clock',
     g1.n === 7 && Math.abs(g1.lead - 0.05) < 1e-6 && Math.abs(g1.at - g1.asked - g1.lead) < 1e-9 && mar.length === 6 && mar.every((n) => n.at === g1.at), g1);
   const ms = await p.evaluate(() => { const f = window.__yarrSnd.musicStart; return [f(10, 10.05, 28, 1, 32), f(10.2, 10.05, 28, 1, 32), f(10.2, 10.05, 31.9, 1, 32), f(10.2, 10.05, 28, 0.62, 32), f(10.049, 10.05, 0, 1, 32)]; });
   const near = (a, b) => Math.abs(a - b) < 1e-9;
-  check('a layer whose turn comes after the moment has gone by (a page held up that long) begins from as far on as the others have got to: in step all the same',
+  final_check('a layer whose turn comes after the moment has gone by (a page held up that long) begins from as far on as the others have got to: in step all the same',
     ms[0][0] === 10.05 && ms[0][1] === 28 && ms[0][2] === false && near(ms[1][0], 10.203) && near(ms[1][1], 28.153) && ms[1][2] === true && near(ms[2][1], 0.053)
     && near(ms[3][1], 28 + 0.153 * 0.62) && near(ms[4][0], 10.052) && near(ms[4][1], 0.002) && ms[4][2] === true, ms);
   await y('at 30 0 0');
   const lpOf = () => p.evaluate((b) => { const f = window.__yarrSnd.A.buses[b].__yarr; return f instanceof BiquadFilterNode ? { type: f.type, hz: f.frequency.value } : null; }, mbus);
   await until('the music to settle under the bed', async () => { const l = await lpOf(); return (await y('music')).state === 'bed' && l !== null && Math.abs(l.hz - 900) < 30; }, 40000);
   const lp = await p.evaluate((b) => { const f = window.__yarrSnd.A.buses[b].__yarr; return f instanceof BiquadFilterNode ? { type: f.type, hz: f.frequency.value } : null; }, mbus);
-  check('under the bed: the music\'s bus through the browser\'s own low-pass, at 900 Hz', lp !== null && lp.type === 'lowpass' && Math.abs(lp.hz - 900) < 30 && (await y('music')).state === 'bed', lp);
+  final_check('under the bed: the music\'s bus through the browser\'s own low-pass, at 900 Hz', lp !== null && lp.type === 'lowpass' && Math.abs(lp.hz - 900) < 30 && (await y('music')).state === 'bed', lp);
   await y('music blast'); let sag = [];
   await until('the tape to sag after the blast', async () => { sag = (await music()).map((n) => n.rate); return sag.length >= 6 && sag.every((r) => r < 0.8); }, 5000);
   let up = []; await until('the tape to come back', async () => { up = (await music()).map((n) => n.rate); return up.length >= 6 && up.every((r) => r === 1); }, 10000);
-  check('a blast by you: the music\'s tape sags (its layers slower together) and comes back', sag.length >= 6 && sag.every((r) => r < 0.8 && Math.abs(r - sag[0]) < 1e-6) && up.every((r) => r === 1), { sag, up });
+  final_check('a blast by you: the music\'s tape sags (its layers slower together) and comes back', sag.length >= 6 && sag.every((r) => r < 0.8 && Math.abs(r - sag[0]) < 1e-6) && up.every((r) => r === 1), { sag, up });
   await y('tmc time 25');
   await until('the overtime\'s set to take over', async () => { const m = await music(); return m.filter((n) => n.dur === 25.6).length === 7 && m.every((n) => n.dur !== 32); }, 20000);
   const ot = await music(); const ots = ot.filter((n) => n.dur === 25.6); const ospread = ots.length ? Math.max(...ots.map((n) => n.at)) - Math.min(...ots.map((n) => n.at)) : 99;
-  check('the last 30 seconds: the overtime\'s seven layers take over, started together and looped by the browser, the march\'s stopped',
+  final_check('the last 30 seconds: the overtime\'s seven layers take over, started together and looped by the browser, the march\'s stopped',
     ots.length === 7 && ots.every((n) => n.loop) && ospread < 0.003 && ot.every((n) => n.dur !== 32) && (await y('music')).ot === true, { n: ots.length, ospread, all: ot.length });
   const g2 = await group();
-  check('the overtime\'s seven were given one moment of their own', g2.n === 7 && g2.at > g1.at && ots.length === 7 && ots.every((n) => n.at === g2.at), g2);
+  final_check('the overtime\'s seven were given one moment of their own', g2.n === 7 && g2.at > g1.at && ots.length === 7 && ots.every((n) => n.at === g2.at), g2);
   noErrors('in stage 5\'s music');
   await y('menu'); await until('the music to stop at the menu', async () => (await music()).length === 0, 20000);
-  check('back at the menu: no music', (await music()).length === 0, await music());
+  final_check('back at the menu: no music', (await music()).length === 0, await music());
   noErrors('back at the menu');
   // stage 5-3's waltz (1.90.0, the owner's guide 7.5 and 11.5: W-01, W-02): its six layers begun at the one moment and looped by
   // the browser itself, heard where the room's clock says they are (Music's l_time: the beat its toys keep, WaltzClock.now());
@@ -394,5 +399,5 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
   const stored = (await p.evaluate(() => Object.keys(localStorage))).sort(), called = await p.title();
   check('the page is called 국방온라인: 야르07 (1.108.0, the owner\'s), and the browser keeps the save and the settings under the keys they have always had', called === '국방온라인: 야르07' && ['yarr07.godot.save', 'yarr07.godot.settings'].every((k) => stored.includes(k)), { called, stored });
   await b.close(); server.close();
-  ledger.save(); console.log(fails ? fails + ' FAILED' : 'ALL OK'); process.exitCode = fails ? 1 : 0;
+  console.log(`${told} ${FINAL ? 'final' : 'everyday'} checks told`); ledger.save(FINAL); console.log(fails ? fails + ' FAILED' : 'ALL OK'); process.exitCode = fails ? 1 : 0;
 })();
