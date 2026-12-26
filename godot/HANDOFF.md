@@ -29,7 +29,7 @@ live:
     title: "국방온라인: 야르07"      # 1.108.0 부터 (주인의 말 C-28); 1.107.0 까지 "Yarr 07 Godot"
     slug: 91540e1a-2863-4929-bd3d-66d61eaccad8
     read: public                 # 올릴 때 shared_live=public, artifact_title="국방온라인: 야르07"
-    version_at_handoff: 1798194550-c8a4   # 1.107.0 (1.106.0 은 1798182289-564a, 1.105.0 은 1798160660-66db, 1.104.1 은 1798126245-9fb6, 1.104.0 은 1798124986-b1c4, 1.103.0 은 1798111407-2da3, 1.102.0 은 1798092828-453d, 1.101.0 은 1798052607-3446, 1.100.1 은 1798047500-aeac, 1.100.0 은 1798045340-f358, 1.99.1 은 1798040496-2190, 1.99.0 은 1798027994-c0e8, 1.98.0 은 1798013473-fed2, 1.97.0 은 1797991535-0e0b, 1.96.0 은 1797966784-d6d2, 1.95.1 은 1797960636-e68d, 1.95.0 은 1797958895-a323, 1.94.0 은 1797942702-9f19, 1.93.0 은 1797937718-b18f, B 가 넘길 때는 1797913328-8f05, 1.92.0); 올리기 전 list_files 로 지금 판 확인
+    version_at_handoff: 1798311692-796c   # 1.110.0 (1.109.1 은 1798295095-8225, 1.107.0 은 1798194550-c8a4, 1.106.0 은 1798182289-564a, 1.105.0 은 1798160660-66db, 1.104.1 은 1798126245-9fb6, 1.104.0 은 1798124986-b1c4, 1.103.0 은 1798111407-2da3, 1.102.0 은 1798092828-453d, 1.101.0 은 1798052607-3446, 1.100.1 은 1798047500-aeac, 1.100.0 은 1798045340-f358, 1.99.1 은 1798040496-2190, 1.99.0 은 1798027994-c0e8, 1.98.0 은 1798013473-fed2, 1.97.0 은 1797991535-0e0b, 1.96.0 은 1797966784-d6d2, 1.95.1 은 1797960636-e68d, 1.95.0 은 1797958895-a323, 1.94.0 은 1797942702-9f19, 1.93.0 은 1797937718-b18f, B 가 넘길 때는 1797913328-8f05, 1.92.0); 올리기 전 list_files 로 지금 판 확인
     url: https://claude.ai/artifact/JwrYiMwk3xpzqHehckcnXq
   apk: https://github.com/wonbin641/legendary-octo-waffle/releases/latest/download/Yarr07.apk   # 1.107.0 부터 다시, 테스트용 (주인의 말 C-26; 서비스는 PC 만). 저장소의 download/Yarr07.apk (1.81.0) 는 1.109.0 뒤에 지움 (주인의 말 C-31)
 ```
@@ -357,7 +357,7 @@ GODOT=$(which godot) ./tools/build_godot.sh          # godot-web/, build/godot-a
 tools/release/release.sh tested                      # 설치 파일의 해시 → tools/release/sha256.txt (notes.md 첫 줄이 이 버전이어야 함)
 godot --headless --path godot --export-release "Linux" "$PWD/build/linux/Yarr07.x86_64"
 build/linux/Yarr07.x86_64 --headless -- --smoke      # smoke: ok
-# 아티팩트: list_files → publish_files 두세 번 (한 번에 64 MiB 까지; base_version = 지금 판, shared_live=public, artifact_title="국방온라인: 야르07", label=x.y.z): 첫 번에 build/godot-artifact 의 새 조각 다섯 (g버전-1 ~ 5.wasm), 다음 번에 나머지 조각과 최종장의 묶음 (f<해시 8자>-1 ~ 6.wasm, 1.110.0 부터; 최종장의 파일이 그대로면 이름도 그대로라 다시 올리지 않음), 마지막 번에 index.html 을 올리고 옛 조각은 remove. 조각의 이름에 버전이 있어 (1.103.0) 올리는 사이에도 열려 있는 판이 온전함. engine.wasm · index.js · 소리 파일 둘은 엔진이 바뀔 때만
+# 아티팩트: list_files → publish_files 두세 번 (한 번에 64 MiB 까지; base_version = 지금 판, shared_live=public, artifact_title="국방온라인: 야르07", label=x.y.z): 첫 번에 build/godot-artifact 의 새 조각 다섯 (g버전-1 ~ 5.wasm), 다음 번에 나머지 조각과 최종장의 묶음 (f<해시 8자>-1 ~ 6.wasm, 1.110.0 부터; 최종장의 파일이 그대로면 이름도 그대로라 다시 올리지 않음), 마지막 번에 index.html 을 올리고 옛 조각은 remove. 올린 결과의 warnings 에 "can't be reviewed" 가 있으면 조직 밖에서는 아티팩트가 통째로 열리지 않음: 그 파일을 고쳐 다시 올림 (1.110.0 에 조각 하나가 '<' 로 시작해 그랬음; build_godot.sh 의 cut_up 이 막음). 조각의 이름에 버전이 있어 (1.103.0) 올리는 사이에도 열려 있는 판이 온전함. engine.wasm · index.js · 소리 파일 둘은 엔진이 바뀔 때만
 #   페이지의 <meta name="claude:search"> 는 서버가 바라는 짧은 설명 (tools/build_godot.sh 가 넣음, 1.100.0; 게임이 달라지면 고침)
 python3 tools/make_review_bundle.py                  # 스크립트가 바뀌었으면 download/yarr07-code-review.zip 다시
 git commit -F feature.txt                            # "Stage 5-1: … (x.y.z)" 영어, 본문에 무엇·왜; ledger.json·리뷰 묶음 포함
@@ -445,7 +445,8 @@ skills: ["game-detail-bar (SKILL.md 59 KB, 무거움)", "game-asset-pipeline"]
   state: done
   code: {pace: "main.gd pace()·_paced(), world.gd gfx_pace·gfx_aim·govern·SPARE, ui.gd GFX·GFX_SAY", chapter: "scripts/final/ (최종장1: battery·airraid·finalfilm …, 최종장2: field*·assault*·skirmish·mates·covers), finalpack.gd (웹판이 따로 받는 final.pck)", tests: "tools/run_side.py (평소 시험을 나눠 함께 돌림), run.gd 의 body_only (-- --body)"}
   met: "최종장의 그림 열다섯 장의 .import 가 godot/.gitignore 에 빠져 있어서 새로 받은 폴더에서는 최종장2 에 땅이 없었음 (BUGS.md 1.110.0) → 넣고 packs 가 보게 함. 주인공의 예전 이름이 든 커밋은 합치지 않고, 지금 이름 (봉준서) 으로 다시 만든 같은 일을 합침: origin/stage-final 은 그대로라 C-ㄴ 은 다음 일을 main 의 새 브랜치에서 시작할 것. 거실의 균형 봇이 총알이 모자라 실패한 것 (1.109.0 의 권총 1,080발) 을 고치다가 5-3 의 버그 둘을 찾아 고침: 벽에 겹친 장난감이 방 반대편으로 튕김 (LivingFoes.kept), 마트료시카의 다음 인형과 숨바꼭질이 가구 속으로 (KsMatryoshka._emerge_spot · _game_place) (BUGS.md 1.110.0). C-ㄹ 의 stage5 도 이 파일들을 고치니 합칠 때 살필 것"
-  known_weak: ["최종장 둘은 사람이 해 보지 않음 (봇만), 소리는 사람 귀로 못 들어 봄", "어느 그래픽 카드에서도 재지 못함", "144Hz: 붐비는 곳은 프로세서의 셈만 7 ~ 8.4 ms 라 (이 컨테이너) 144 를 못 채울 수 있음; 그때는 단계를 내리지 않음"]
+  known_weak: ["최종장 둘은 사람이 해 보지 않음 (봇만), 소리는 사람 귀로 못 들어 봄", "최종장의 밝은 활주로와 구름 위에서는 주황색 안내 글씨가 잘 안 보임 (글자의 테두리가 얇음)", "어느 그래픽 카드에서도 재지 못함", "144Hz: 붐비는 곳은 프로세서의 셈만 7 ~ 8.4 ms 라 (이 컨테이너) 144 를 못 채울 수 있음; 그때는 단계를 내리지 않음"]
+  released: "2026-12-27 04:05 (한국): 릴리스 v1.110.0 의 두 파일이 시험한 것과 바이트까지 같음; GitHub 의 Windows 컴퓨터에서 설치하고 세 번 켠 점검 통과; 아티팩트는 조각 하나를 고쳐 다시 올림 (BUGS.md 1.110.0)"
   owner_decides: "최종장의 전쟁이 실제 전쟁인지, 2028년 가상현실 훈련 속의 일인지 (C-ㄴ 의 질문; C-28 의 설정과 이어짐)"
   not_merged: ["C-ㅂ claude/focused-cannon-ue6a4b (도감의 보스마다 '자세히 보기' 쪽, 커밋 5; 끝남, 주인이 부르지 않음)", "C-ㄹ stage5 (일하는 중)"]
 - id: gfx_standards_1_109_1

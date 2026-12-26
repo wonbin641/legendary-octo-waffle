@@ -34,11 +34,23 @@ for f in index.html index.js index.pck final.pck index.png index.audio.worklet.j
 # the artifact
 cp "$OUT/index.js" "$OUT/index.audio.worklet.js" "$OUT/index.audio.position.worklet.js" "$ART/"
 gzip -9 -n -c "$OUT/index.wasm" > "$ART/engine.wasm"
+# a gzipped file cut in pieces of 12 MB. A piece that happens to begin with "<", as 1.110.0's sixth did, looks like a web page to the check that every
+# file of a public artifact goes through: it could not read that "page", and the whole artifact was shut to everyone outside. So such a byte (and a
+# blank, which that kind of check skips) goes to the end of the piece before it; joined, they are the same file
+cut_up() {
+  split -b 12000000 -d -a 2 "$1" "$2"; rm "$1"; local p q=""
+  for p in "$2"*; do
+    while [ -n "$q" ] && [[ " 3c 09 0a 0c 0d 20 " == *" $(head -c 1 "$p" | od -An -tx1 | tr -d ' \n') "* ]]; do
+      head -c 1 "$p" >> "$q"; tail -c +2 "$p" > "$ART/cut.tmp"; mv "$ART/cut.tmp" "$p"
+    done
+    if [ -s "$p" ]; then q=$p; else rm "$p"; fi
+  done
+}
 # the game data outgrew one artifact file at 1.9.0: gzipped too, and cut in parts (game.wasm, game2.wasm, ...)
-gzip -9 -n -c "$OUT/index.pck" > "$ART/game.gz"; split -b 12000000 -d -a 2 "$ART/game.gz" "$ART/part"; rm "$ART/game.gz"
+gzip -9 -n -c "$OUT/index.pck" > "$ART/game.gz"; cut_up "$ART/game.gz" "$ART/part"
 PARTS=""; n=0
 for p in "$ART"/part*; do n=$((n+1)); name=game.wasm; [ $n -gt 1 ] && name=game$n.wasm; mv "$p" "$ART/$name"; PARTS="$PARTS${PARTS:+, }'$name'"; done
-gzip -9 -n -c "$OUT/final.pck" > "$ART/final.gz"; H=f$(sha256sum < "$OUT/final.pck" | cut -c1-8); split -b 12000000 -d -a 2 "$ART/final.gz" "$ART/fpart"; rm "$ART/final.gz"
+gzip -9 -n -c "$OUT/final.pck" > "$ART/final.gz"; H=f$(sha256sum < "$OUT/final.pck" | cut -c1-8); cut_up "$ART/final.gz" "$ART/fpart"
 FINAL=""; n=0; FSIZE=$(wc -c < "$OUT/final.pck")
 for p in "$ART"/fpart*; do n=$((n+1)); mv "$p" "$ART/$H-$n.wasm"; FINAL="$FINAL${FINAL:+, }'$H-$n.wasm'"; done
 CFG=$(grep -o 'const GODOT_CONFIG = {.*};' "$OUT/index.html" || true)
