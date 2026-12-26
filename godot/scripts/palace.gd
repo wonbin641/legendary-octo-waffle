@@ -132,6 +132,10 @@ func _square() -> void:
 			_planter(k, s * 15.0, z, 6.4, 1.8)
 			if i % 2 == 0: _planter(k, s * 34.0, z - 8.0, 1.8, 6.4)
 			_planter(k, s * 58.0, z, 6.4, 1.8)
+	# ...and about the statues to the foot of the stair, ninety metres that had nothing to get behind
+	for s: float in [-1.0, 1.0]:
+		for q: Array in [[11.0, 172.0], [48.0, 166.0], [10.0, 149.0], [14.0, 127.0], [50.0, 146.0], [27.0, 112.0]]: _planter(k, s * q[0], q[1], 6.4, 1.8)
+		_planter(k, s * 25.0, 159.0, 1.8, 6.4)
 	for s: float in [-1.0, 1.0]:
 		for i in 6: var p := Vector2(s * 22.0, 300.0 - i * 38.0); k.at(Vector3(p.x, 0, p.y)); PalaceArt.lamp(k); k.pop(); block(p.x - 0.35, 0, p.y - 0.35, p.x + 0.35, 7.4, p.y + 0.35, false, "metal"); world.lamps.push_back({"x": p.x, "y": 6.4, "z": p.y})
 		_fountain(Vector2(s * 88.0, 165.0))
@@ -451,7 +455,7 @@ func populate(put: Callable, B: Dictionary) -> void:
 	var o := {"yaw": 0.0, "troop": "leader", "y": THRONE.y}; o.merge(B); o.boss = true; o.troop = "leader"; boss = put.call("thug", {"x": THRONE.x, "z": THRONE.z + 1.4, "y": THRONE.y}, o)
 	var post := func(x: float, y: float, z: float, yaw := 0.0, kit_ := "rifle") -> void: put.call("thug", {"x": x, "z": z, "y": y}, {"yaw": yaw, "kit": kit_, "troop": "guard2" if (int(absf(x)) + int(absf(z))) % 3 == 0 else "guard", "hp": 100})
 	for s: float in [-1.0, 1.0]:
-		for q: Array in [[8, 232], [27, 224], [46, 205], [66, 180], [20, 188], [30, 152], [12, 142], [60, 140], [80, 120]]: post.call(s * q[0], 0.0, float(q[1]), 0.0, "smg" if int(q[1]) % 4 == 0 else "rifle")   # the square
+		for q: Array in [[8, 232], [27, 224], [44, 208], [46, 184], [20, 188], [30, 152], [12, 142], [46, 142], [40, 118]]: post.call(s * q[0], 0.0, float(q[1]), 0.0, "smg" if int(q[1]) % 4 == 0 else "rifle")   # the square (none far out to the sides, where one had to go looking for the last of them)
 		for q: Array in [[10, 68], [32, 66], [58, 66]]: post.call(s * q[0], F1, float(q[1]))                              # the portico
 		for q: Array in [[14, 24], [33, 12], [16, -12], [32, -28], [10, -34]]: post.call(s * q[0], F1, float(q[1]), 0.0, "smg" if q[0] == 16 else "rifle")   # the grand hall
 		for q: Array in [[62, 28], [104, 8], [74, -40], [110, -44]]: post.call(s * q[0], F1, float(q[1]), -s * PI * 0.5)         # the wings
