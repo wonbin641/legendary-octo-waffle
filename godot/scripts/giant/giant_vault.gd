@@ -28,6 +28,7 @@ var root: Node3D; var mats: Array[ShaderMaterial] = []; var juices: Array[Shader
 # ---------------- how it is lit ----------------
 ## (tags, in a corner's alpha: what it is of)
 const P := 1.0 / 8.0
+const PAINT := 0.0                     # (painted: the door's leaf)
 const WOOD := 1.0 * P; const BRASS := 2.0 * P; const STONE := 3.0 * P; const SKY := 4.0 * P; const PAPER := 5.0 * P; const COPPER := 6.0 * P; const SLATE := 7.0 * P; const LIT := 1.0
 const LIGHT := """
 uniform vec3 home; uniform float lit = 1.0; uniform float clock = 0.0; uniform vec4 who = vec4(0.0, 0.0, -99.0, 1.7);   // (who: the 주인공's feet, and how tall)
@@ -105,7 +106,8 @@ void fragment() {
 	if (past > 0.0) { e = mix(e, (BLUE * strip(p, n, FX) * 0.10 + GOLD * strip(p, n, -FX) * 0.30) + lamps(p, n) * 1.25 + vec3(1.0, 0.72, 0.44) * (0.34 + 0.70 * max(dot(n, vec3(-0.45, 0.55, -0.70)), 0.0)), past); }
 	e += in_ * own * near(p, n, side) * 2.6 * (1.0 - 0.72 * past); e += vec3(0.010, 0.011, 0.016); vec3 gl = vec3(0.0);
 	if (candle.w > 0.0) { vec2 q = p.xz - cage.xy; float in_cage = (1.0 - smoothstep(cage.z * 0.93, cage.z * 0.985, length(q))) * step(p.y, 13.5); e *= 1.0 - 0.66 * in_cage; vec3 w = wick(p, n); e += w; if (kind > 2.5 && kind < 3.5) em += w * vec3(0.105, 0.085, 0.070); } float shine = 0.0; float rough = 0.3; vec3 spec = vec3(1.0);
-	if (kind < 1.5) {   // walnut
+	if (kind < 0.5) { shine = 0.05; rough = 0.45; }   // painted
+	else if (kind < 1.5) {   // walnut
 		vec4 g = texture(noise_tex, u * vec2(0.020, 0.20)); float f = g.r * 0.6 + texture(noise_tex, u * vec2(0.05, 0.9) + 0.3).b * 0.5; c *= 0.52 + 0.78 * f; shine = 0.045; rough = 0.50;
 		if (in_ > 0.5 && n.y > 0.5) { float zc = place(p.z, 0.0); float r = length(vec2(p.z - zc, abs(p.x) - FX - 1.55)); e += own * (exp(-pow((r - 0.62) / 0.20, 2.0)) * 1.0 + exp(-r * r / 0.12) * 1.7) * 1.3; } }   // (the light a round of glass gathers under itself)
 	else if (kind < 2.5 || abs(kind - 6.0) < 0.5) { bool cu = kind > 5.0; shine = 1.0; rough = cu ? 0.30 : 0.16; spec = c * 1.7; c *= cu ? 0.30 : 0.11; float d = texture(noise_tex, u * 0.31).b; rough += 0.10 * d; spec *= 0.75 + 0.45 * d; gl = gleam(p, reflect(-v, n), rough) * (cu ? 0.8 : 1.5); }   // brass, copper
@@ -135,7 +137,12 @@ void vertex() {
 	vec3 c = MODEL_MATRIX[3].xyz; float s = length(MODEL_MATRIX[0].xyz); MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], vec4(c, 1.0)); VERTEX = vec3(VERTEX.xy * s, 0.0);
 	float z = -(MODELVIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).z; al = smoothstep(2.0, 14.0, z) * (0.86 + 0.14 * sin(clock * (0.7 + INSTANCE_CUSTOM.y) + INSTANCE_CUSTOM.y * 40.0));
 }
-void fragment() { float r = length(UV * 2.0 - 1.0); float k = pow(max(1.0 - r, 0.0), 2.4); ALBEDO = show(tint * k * al * lit); }
+void fragment() {
+	float r = length(UV * 2.0 - 1.0); float k = pow(max(1.0 - r, 0.0), 2.4); ALBEDO = show(tint * k * al * lit);
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	ALBEDO *= 0.42;   // (added to the finished picture there: a whole wall of them, one before the other, went from gold to a pale yellow)
+#endif
+}
 """
 ## dust in the air: each its own slow way, lit by the side it is nearer to
 const MOTE := """
@@ -282,6 +289,15 @@ static func shell() -> ArrayMesh:
 	for q: Array in [[R.position.x - 0.9, R.position.y - 0.9, R.end.x + 0.9, R.position.y], [R.position.x - 0.9, R.end.y, R.end.x + 0.9, R.end.y + 0.9], [R.position.x - 0.9, R.position.y, R.position.x, R.end.y], [R.end.x, R.position.y, R.end.x + 0.9, R.end.y]]: k.box(Vector3(q[0], q[1], z - 0.35), Vector3(q[2], q[3], END), w, 0, 0.10, Vector2(q[0], q[1]), 16)
 	k.box(Vector3(R.position.x, R.position.y - 0.9, z - 1.1), Vector3(R.end.x, R.position.y - 0.62, z - 0.3), w, 0, 0.06); for i in 3: k.box(Vector3(-4.0 + i * 1.7, R.position.y - 0.62, z - 0.85), Vector3(-3.0 + i * 1.7, R.position.y - 0.42, z - 0.65), _c([Color("6d77e8"), Color("e8e6dd"), Color("e6b04a")][i], WOOD), 0, 0.06)
 	return k.mesh()
+## the door's leaf shut, as it is seen from in here: BathArt.door's own four panels on this side too, its lever. (Only where he locks her
+## in is it looked at: everywhere else the leaf is open, and the bathroom's own is what is seen)
+static func leaf() -> ArrayMesh:
+	var k := RoomKit.new(); var c := _c(BathArt.TRIM_C, PAINT); var b := _c(GILT, BRASS); var h := 32.0; var f := -0.35
+	k.quad(Vector3(-9.0, 0.0, f), Vector3(9.0, 0.0, f), Vector3(9.0, h, f), Vector3(-9.0, h, f), Vector3.BACK, _c(BathArt.TRIM_C.darkened(0.10), PAINT))
+	for q: Array in [[-8.9, -6.9, 0.15, h - 0.1], [6.9, 8.9, 0.15, h - 0.1], [-6.9, 6.9, h - 2.1, h - 0.1], [-6.9, 6.9, 14.6, 16.6], [-6.9, 6.9, 0.15, 3.4], [-1.0, 1.0, 3.4, 14.6], [-1.0, 1.0, 16.6, h - 2.1]]: k.box(Vector3(q[0], q[2], f), Vector3(q[1], q[3], f + 0.16), c, 0, 0.07)
+	for q: Array in [[-6.9, -1.0, 3.4, 14.6], [1.0, 6.9, 3.4, 14.6], [-6.9, -1.0, 16.6, h - 2.1], [1.0, 6.9, 16.6, h - 2.1]]: k.box(Vector3(q[0] + 0.9, q[2] + 0.9, f), Vector3(q[1] - 0.9, q[3] - 0.9, f + 0.10), c, 0, 0.09)
+	k.box(Vector3(7.6, 14.2, f + 0.16), Vector3(8.3, 18.4, f + 0.28), b, 0, 0.06); k.box(Vector3(5.6, 15.25, f + 0.75), Vector3(8.1, 15.62, f + 1.05), b, 0, 0.10); k.box(Vector3(7.75, 15.2, f + 0.2), Vector3(8.12, 15.66, f + 0.9), b, 0, 0.05)
+	return k.mesh()
 ## (a part of their own: they hang where the heads of those as big as he is are, in the film of what once was)
 static func lights() -> ArrayMesh:
 	var k := RoomKit.new(); var b := _c(GILT, BRASS)
@@ -296,7 +312,7 @@ static func _moon(k: RoomKit, z: float, n: Vector3, c: Color) -> void:   # (the 
 
 func make(parent: Node3D, at: Vector3, phone_ := false) -> void:
 	phone = phone_; root = Node3D.new(); root.name = "GiantVault"; parent.add_child(root); root.global_position = at; var m := _mat("hall", HALL); m.set_shader_parameter("board", load("res://art/potion/vault.webp"))
-	_put("Shell", shell(), m); _put("Lamps", lights(), m); var bm := MultiMesh.new(); bm.transform_format = MultiMesh.TRANSFORM_3D; bm.mesh = bay(); bm.instance_count = BAYS * 2
+	_put("Shell", shell(), m); _put("Lamps", lights(), m); _put("Leaf", leaf(), m).visible = false; var bm := MultiMesh.new(); bm.transform_format = MultiMesh.TRANSFORM_3D; bm.mesh = bay(); bm.instance_count = BAYS * 2
 	for i in BAYS:
 		var z := FROM + BAY * i; bm.set_instance_transform(i, Transform3D(Basis(), Vector3(0, 0, z))); bm.set_instance_transform(BAYS + i, Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, z + BAY + POST)))
 	_many("Bays", bm, m); _put("Posts", posts(), m); _put("Bench", bench(false), m); _put("BenchGlass", bench(true), PotionArt.glass_mat()).layers = 1 << (Gfx.MAIN_ONLY - 1); _bottles(true); _bottles(false); _row(); _motes()

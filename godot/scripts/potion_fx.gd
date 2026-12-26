@@ -49,6 +49,9 @@ float at(float i, vec2 uv) { return texture(puff, (vec2(mod(i, 8.0), floor(i / 8
 void fragment() {
 	float x = mix(at(fr.x, UV), at(fr.x + 1.0, UV), fr.y); x = smoothstep(0.012, 1.10, x) * 1.05; float a = al * power * smoothstep(0.0, 0.14, up);   // (soft where it meets the ground)
 	ALBEDO = albedo_of(ramp(x * 0.94) * (x + 0.10 * smoothstep(0.0, 0.2, x)) * a * 1.10); ALPHA = clamp(x * a * 1.45, 0.0, 1.0);
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	ALBEDO *= 0.78;   // (PotionArt.LIGHTER)
+#endif
 }
 """
 

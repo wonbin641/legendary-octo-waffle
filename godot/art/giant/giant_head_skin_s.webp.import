@@ -2,6 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://ci3dwr2kq1rta"
+path="res://.godot/imported/giant_head_skin_s.webp-69a49619e90a793268dadb4f1b8ae24f.ctex"
 metadata={
 "vram_texture": false
 }
@@ -9,6 +11,7 @@ metadata={
 [deps]
 
 source_file="res://art/giant/giant_head_skin_s.webp"
+dest_files=["res://.godot/imported/giant_head_skin_s.webp-69a49619e90a793268dadb4f1b8ae24f.ctex"]
 
 [params]
 

@@ -2,6 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://bqrj7oonj0y02"
+path="res://.godot/imported/man_hair_s.webp-6e2709f66b740e039ce76893e7401e16.ctex"
 metadata={
 "vram_texture": false
 }
@@ -9,6 +11,7 @@ metadata={
 [deps]
 
 source_file="res://art/giant/man_hair_s.webp"
+dest_files=["res://.godot/imported/man_hair_s.webp-6e2709f66b740e039ce76893e7401e16.ctex"]
 
 [params]
 

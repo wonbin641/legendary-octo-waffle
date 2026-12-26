@@ -2,6 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://cj2b3ndg2vvq6"
+path="res://.godot/imported/wife_wool_s.webp-b89a7e6849eb270def140774a31122e9.ctex"
 metadata={
 "vram_texture": false
 }
@@ -9,6 +11,7 @@ metadata={
 [deps]
 
 source_file="res://art/wife/wife_wool_s.webp"
+dest_files=["res://.godot/imported/wife_wool_s.webp-b89a7e6849eb270def140774a31122e9.ctex"]
 
 [params]
 

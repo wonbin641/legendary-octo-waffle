@@ -2,6 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://0ad26to22npa"
+path="res://.godot/imported/near_grain_s.webp-7118361d94d5fde39d5788a8a3975d4c.ctex"
 metadata={
 "vram_texture": false
 }
@@ -9,6 +11,7 @@ metadata={
 [deps]
 
 source_file="res://art/wife/near_grain_s.webp"
+dest_files=["res://.godot/imported/near_grain_s.webp-7118361d94d5fde39d5788a8a3975d4c.ctex"]
 
 [params]
 

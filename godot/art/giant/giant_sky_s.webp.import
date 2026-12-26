@@ -2,6 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://dj3a5cngefi0g"
+path="res://.godot/imported/giant_sky_s.webp-a7b8bfe8231fd48130e396280f9ad901.ctex"
 metadata={
 "vram_texture": false
 }
@@ -9,6 +11,7 @@ metadata={
 [deps]
 
 source_file="res://art/giant/giant_sky_s.webp"
+dest_files=["res://.godot/imported/giant_sky_s.webp-a7b8bfe8231fd48130e396280f9ad901.ctex"]
 
 [params]
 

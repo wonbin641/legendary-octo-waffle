@@ -84,8 +84,10 @@ void fragment() {
 """
 const CORK := Color("b98a57")
 static var _sh := {}
+## (the light renderer adds a light to the finished picture, not to the light in it: the same one is about twice as much there)
+const LIGHTER := "#if CURRENT_RENDERER == RENDERER_COMPATIBILITY\n	ALBEDO *= 0.50;\n#endif"
 static func _shader(n: String, code: String) -> Shader:
-	if not _sh.has(n): var s := Shader.new(); s.code = code.replace("//ALBEDO", Gfx.ALBEDO_GLSL + SHOW); _sh[n] = s
+	if not _sh.has(n): var s := Shader.new(); s.code = code.replace("//ALBEDO", Gfx.ALBEDO_GLSL + SHOW).replace("//LIGHTER", LIGHTER); _sh[n] = s
 	return _sh[n]
 static var _glass := {}
 ## the glass: in your hands after everything else, as the gun's (Gfx.PRIO_HAND)
@@ -324,6 +326,7 @@ void fragment() {
 	vec2 p = (SCREEN_UV - 0.5) * 2.0; float r = length(p * vec2(0.86, 0.98));   // (down is +)
 	 float g = atan(p.y, p.x); float n = texture(noise_tex, vec2(g * 0.318 + clock * 0.05, r * 0.35 - clock * 0.22)).r;
 	float x = smoothstep(0.62, 1.40, r + (n - 0.5) * 0.45) * k; x += low * exp(-dot(vec2(p.x * 0.9, p.y - 1.12), vec2(p.x * 0.9, p.y - 1.12)) * 5.5) * (0.8 + 0.4 * n); x = min(x, 1.0); ALBEDO = albedo_of(col * x); ALPHA = x * 0.8;
+//LIGHTER
 }
 """
 ## the light of it on your hands and the glass: at their edges
@@ -332,7 +335,9 @@ shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, fog_disabled, shadows_disabled;
 uniform vec3 col = vec3(0.4, 0.6, 1.0); uniform float k = 0.0;
 //ALBEDO
-void fragment() { float x = pow(1.0 - clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0), 1.8); ALBEDO = albedo_of(col * (x * 0.62 + 0.05) * k); ALPHA = 1.0; }
+void fragment() { float x = pow(1.0 - clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0), 1.8); ALBEDO = albedo_of(col * (x * 0.62 + 0.05) * k); ALPHA = 1.0;
+//LIGHTER
+}
 """
 
 static func make(m) -> PotionArt: var a := PotionArt.new(); a.name = "PotionArt"; a.main_ = m; m.add_child(a); a._build(); return a

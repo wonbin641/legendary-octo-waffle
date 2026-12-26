@@ -15,5 +15,3 @@ const HEEL := Vector3(2.09156, 0.20000, -0.27432)
 const REACH := 19.638
 ## how much of each bone her waist has: all that is tied about it goes with these
 const WAIST := {1: 0.173, 2: 0.827}
-## where the shifts of each of the three begin in their table, how many each point of it has, which is the first (GiantArt has the like)
-const SHIFTS := [[0, 6, 0], [123540, 5, 6], [308100, 3, 11]]

@@ -1325,6 +1325,20 @@ func _potion_run() -> void:
 		_tap(KEY_Y); _frames(part); fell.push_back(pl.size < 0.9 and pl.size > 0.1); pl.invuln = 0.0; pl.hp = 0.0; _frames(60); fell.append_array([main.state, pt.on, snappedf(pl.size, 0.001)]); _tap(KEY_SPACE); _frames(30); fell.append_array([main.state, snappedf(pl.size, 0.001), pl.hp == pl.max_hp, gun.call()])
 	check("...where there are animals to ride it is the D-pad's right; the next stage begins with you whole, and leaving for the 메인메뉴 in the middle of a change leaves nothing of it on the screen; fallen in the middle you are one size or the other, whole while it is short of done and small after that, and stay it when a coin has you up, the gun in your hands",
 		pads == [false, true, true, 0.1, false, 1.0, false, false] and half == [true, true, true, "menu", 1.0, false, false, false] and fell == [true, "cont", false, 1.0, "playing", 1.0, true, true, true, "cont", false, 0.1, "playing", 0.1, true, true], [pads, half, fell])
+	# ---- the D-pad's arm is another's: an orc's 전쟁의 포효 or a demon's wings have its up in stage 5 and its right elsewhere, 2-N's guns and waves have both; and there the dwarf's turret has the right stick
+	var row := []; pl.set_size(1.0)
+	for q: Array in [["orc", 1, JOY_BUTTON_DPAD_RIGHT], ["orc", 9, JOY_BUTTON_DPAD_UP], ["demon", 3, JOY_BUTTON_DPAD_RIGHT], ["", 23, JOY_BUTTON_DPAD_UP], ["dwarf", 23, JOY_BUTTON_RIGHT_STICK]]:
+		Store.settings.dev = q[0] != ""; Store.settings.tryRace = q[0]; main.command("start %d" % q[1])
+		if main.state == "cutscene": main.cut.skip()
+		main.look_mode = "drag"; G.look_mode = "drag"; _alone(); pl.chute = false; pl.invuln = 1e9; _frames(6)
+		if q[1] == 23: main.world.rampart.horde.rest_t = 1e9
+		pt = main.game.potion; var b: int = main.potion_pad(); _pad_tap(q[2]); _frames(3); var other: bool = pt.on; _frames(40); var o := [b, other]
+		if q[1] == 23:   # (at one of its guns it is refused, with a word)
+			var gp: GunPosts = main.world.rampart.posts; gp.take(gp.list[0]); _frames(4); main.hudd.hint_text = ""; main.hudd.hint_t = 0.0; _pad_tap(b); _frames(2); o.append_array([pt.on, str(main.hudd.hint_text)]); gp.leave(); _frames(40)
+		_pad_tap(b); _frames(3); o.append_array([pt.on, pt.to_small]); till.call(); o.push_back(snappedf(pl.size, 0.001)); row.push_back(o); pl.set_size(1.0)
+	Store.settings.dev = false; Store.settings.tryRace = ""; var not_there := "총을 놓은 뒤에 마실 수 있습니다"
+	check("...where the D-pad's arm is another's the potion has a button of its own: beside the orc's cry it keeps the D-pad's up in the yard and has the right stick's press in stage 5, beside the demon's wings the same in the savanna; in 2-N the right stick, and the D-pad's down with the dwarf's turret on that; the arm it gave up never drinks; at one of 2-N's guns it is refused with a word until you let go of it",
+		row == [[JOY_BUTTON_DPAD_UP, false, true, true, 0.1], [JOY_BUTTON_RIGHT_STICK, false, true, true, 0.1], [JOY_BUTTON_RIGHT_STICK, false, true, true, 0.1], [JOY_BUTTON_RIGHT_STICK, false, false, not_there, true, true, 0.1], [JOY_BUTTON_DPAD_DOWN, false, false, not_there, true, true, 0.1]], row)
 	main.command("menu")
 
 ## what the orc's run leaves the 주인공 to use, and in another game the elf's (1.107.0, the owner's, C-ㄷ-6; one people to a game,

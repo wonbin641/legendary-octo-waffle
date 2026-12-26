@@ -2,6 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://b04ep5f0mhhrk"
+path="res://.godot/imported/giant_pore_s.webp-2f775098b049747764f231c56854381c.ctex"
 metadata={
 "vram_texture": false
 }
@@ -9,6 +11,7 @@ metadata={
 [deps]
 
 source_file="res://art/giant/giant_pore_s.webp"
+dest_files=["res://.godot/imported/giant_pore_s.webp-2f775098b049747764f231c56854381c.ctex"]
 
 [params]
 

@@ -289,7 +289,8 @@ func _shove() -> void:
 func _vapour(dt: float) -> void:
 	_steam -= dt
 	if _steam > 0.0: return
-	var f := fury(); _steam = [0.075, 0.05, 0.034][f]; var ch := rig.pose.G[GiantBones.B_CHEST]; var x := rng.randf_range(3.2, 6.0) * (1.0 if rng.randf() < 0.5 else -1.0); fx.steam(rig.pose.P[GiantBones.B_CHEST] + ch * Vector3(x, 8.4 - absf(x) * 0.18, -1.4), ch * Vector3(signf(x) * 1.2, 0, -2.4) + Vector3(0, 5.6 + f, 0), 0.72, 0.42)
+	var f := fury(); if f == 2: GiantSecret.fetch()
+	_steam = [0.075, 0.05, 0.034][f]; var ch := rig.pose.G[GiantBones.B_CHEST]; var x := rng.randf_range(3.2, 6.0) * (1.0 if rng.randf() < 0.5 else -1.0); fx.steam(rig.pose.P[GiantBones.B_CHEST] + ch * Vector3(x, 8.4 - absf(x) * 0.18, -1.4), ch * Vector3(signf(x) * 1.2, 0, -2.4) + Vector3(0, 5.6 + f, 0), 0.72, 0.42)
 	if f > 0 and rng.randf() < [0.0, 0.05, 0.11][f]: spark_off()
 ## the current about him: a bolt from one part of him to another, or into the air
 func spark_off(n := 1, r := 9.0) -> void:

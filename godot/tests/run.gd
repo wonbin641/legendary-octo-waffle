@@ -25551,16 +25551,19 @@ func _secret_film() -> void:
 	check("in the stage: skipped before its first frame nothing of it is built; a press in its first two and a half seconds (you may be shooting still) does not skip it, one after that does; left for the menu nothing more happens; each time the bathroom is as it was: its door shut and in its own paint, its lights, its picture's settings",
 		at_once == [true, 1, false, true] and up == [true, true, false, true] and mid == [true, true, true, true] and pressed == [true, 2, false, true, false, false, true, 1.0] and far == [false] and left_ == [2, false, true, true], [at_once, up, mid, pressed, far, left_])
 	seed(4711); var draw0 := randi(); seed(4711); ct.start_secret(end); var said := []; var card := []; var t0 := Time.get_ticks_msec(); var steps := 0
-	var gone := []
+	var gone := []; var behind := {}
 	while ct.active() and steps < 2800:
 		ct.update(1.0 / 30.0); steps += 1
 		if ct.film == null: break
+		if ct.film.shot >= 0 and ct.film.vault != null: behind[GiantSecret.shot_of(ct.film.shot).name] = [w.env.background_color == Color.BLACK, (ct.film.vault.parts.Leaf as Node3D).visible]
 		if ct.say.text != "" and not said.has(ct.say.text): said.push_back(ct.say.text)
 		if ct.cap_title.visible and card.is_empty(): card = [ct.cap_title.text, ct.cap_sub.text]
 		if not card.is_empty() and gone.is_empty() and not ct.cap_title.visible: gone = [ct.say.text, ct.cap_sub.visible]
 	var draw1 := randi(); var ms := (Time.get_ticks_msec() - t0) / maxf(steps, 1)
 	check("watched to its end it says its seventeen lines in the lower bar, and as you hold your two what they are called and how to drink them, till she takes hers; the stage is as it was, and the game's random numbers are not touched",
 		said == SF_LINES and card == ["작아지는 약 · 돌아오는 약", "Y 키로 마시면 5초 뒤 키가 10분의 1로 · 다시 마시면 돌아옵니다"] and gone == [SF_LINES[14], false] and done[0] == 3 and not ct.active() and stage.call() == was and draw0 == draw1, [said, card, gone, done[0], stage.call() == was, draw0 == draw1, "%d steps, %d ms each" % [steps, ms]])
+	check("where he shuts her in, the door behind him is shut, as it is seen from in there; everywhere but in the bathroom itself what is past the sets is black (the bathroom's own pale sky stood in the doorway)",
+		behind.size() == SF_SHOTS.size() and behind.keys().all(func(k: String) -> bool: return k in ["door", "enter"] or behind[k] == [true, k == "locked"]), behind)
 	# ---- the question at its end ((다음 버전)): whether his wife may guide you
 	var ask := func() -> void: done.push_back("asked")
 	var word := []
@@ -25577,6 +25580,18 @@ func _secret_film() -> void:
 	var held := [_sf_held("man"), _sf_held("woman")]
 	check("the two bottles lie in the 주인공's hands, theirs and hers: the fingers round the flask, none of them in its glass; the little one standing on the open palm, neither over it nor in it",
 		held.all(func(h: Array) -> bool: return absf(h[0]) < 0.0035 and absf(h[1]) < 0.0045), held)
+	# ---- what it is made of at 낮음, in the web version and in the app, and what the fight reads ahead for it
+	var lp := Gfx.light_pics; var forms := []
+	for low: bool in [true, false]:
+		Gfx.light_pics = low; GiantSecret.fetch(); var sought := GiantSecret._asked.size(); var hold := Node3D.new(); add_child(hold); var on := {"env": Environment.new(), "kind": "man", "cam": Camera3D.new(), "sun": DirectionalLight3D.new(), "fill": DirectionalLight3D.new()}; for k: String in ["cam", "sun", "fill"]: hold.add_child(on[k])
+		var film := GiantSecret.new(); hold.add_child(film); film.begin(on); var held_ahead := [sought, GiantSecret._kept.size(), GiantSecret._kept.has(null)]; GiantSecret._kept.clear()
+		while film.ready_ < GiantSecret.MADE: film.step(0.0)
+		film._cut_to(SF_SHOTS.find("couple"), 0.0); film._frame(0.01); var files := Array(GiantSecret.files()); var of_: Array = [[film.rig, "looks_tex"], [film.rig, "skin_tex"], [film.wife, "shifts"], [film.wife, "skin_tex"]].map(func(q: Array) -> String: return ((q[0].mats[0] as ShaderMaterial).get_shader_parameter(q[1]) as Resource).resource_path.get_file())
+		forms.push_back([held_ahead == [files.size(), files.size(), false], files.filter(func(f: String) -> bool: return not ResourceLoader.has_cached(f)), GiantArt.meshes()[0] == GiantArt.meshes()[1], WifeArt.meshes()[0] == WifeArt.meshes()[1], GiantMan._mesh[0] == GiantMan._mesh[1], [film.rig.least, film.wife.least, film.man.least], of_])
+		film.end(); hold.queue_free()
+	Gfx.light_pics = lp
+	check("at 낮음 (as in the web version and the app, which hold nothing else of theirs) the giant, his wife and the man he was are their middle meshes with the short tables and the half-size pictures, at every other quality the finest with the whole of them; and what the fight has read ahead for the film from the disk is all there and is just what the film then uses",
+		forms == [[true, [], true, true, true, [1, 1, 1], ["giant_looks_s.res", "giant_body_skin_s.webp", "wife_shifts_s.res", "wife_skin_s.webp"]], [true, [], false, false, false, [0, 0, 0], ["giant_looks.res", "giant_body_skin.webp", "wife_shifts.res", "wife_skin.webp"]]], forms)
 	Snd.played.clear(); Snd.keep_log = keep[0]; Snd.listener = keep[1]; Snd.listener_yaw = keep[2]
 	for n: Node in [w, cam, en, pr, fxn, lt, ct, glass]: n.queue_free()
 	reset_test_state()

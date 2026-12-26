@@ -49,10 +49,13 @@ void vertex() {
 	if (w.y > 0.0) { r0 += bones[b.y] * w.y; r1 += bones[b.y + 1] * w.y; r2 += bones[b.y + 2] * w.y; }
 	if (w.z > 0.0) { r0 += bones[b.z] * w.z; r1 += bones[b.z + 1] * w.z; r2 += bones[b.z + 2] * w.z; }
 	if (w.w > 0.0) { r0 += bones[b.w] * w.w; r1 += bones[b.w + 1] * w.w; r2 += bones[b.w + 2] * w.w; }
+	//THIN
 	VERTEX = vec3(dot(r0, v), dot(r1, v), dot(r2, v)); NORMAL = normalize(vec3(dot(r0.xyz, n), dot(r1.xyz, n), dot(r2.xyz, n))); TANGENT = normalize(vec3(dot(r0.xyz, t), dot(r1.xyz, t), dot(r2.xyz, t))); BINORMAL = cross(NORMAL, TANGENT) * bw;
 	//UNDER
 }
 """
+## what is too fine for a shadow map (the lashes and brows, the wire of her glasses) throws none: it lay in dashes on her cheek
+const THIN := {"fringe": "if (IN_SHADOW_PASS) v = vec4(0.0, 40.0, 0.0, 1.0);", "cloth": "if (IN_SHADOW_PASS && still.y > 37.6) v = vec4(0.0, 40.0, 0.0, 1.0);"}
 ## what lies under another cloth (the sleeves and shoulders of the dress under the shawl, the skirt under the apron) is counted as
 ## lying a little deeper than it is drawn (not quite two centimetres; more in the coarser meshes): as she moves, one cloth now and then
 ## comes a little way through the other
@@ -107,7 +110,7 @@ void fragment() {
 		float a = UV.x * 3.14159; float w = UV.y * 6.28318; vec2 d = vec2(cos(w), sin(w)) * a; vec3 tv = vec3(dot(VIEW, TANGENT), dot(VIEW, BINORMAL), nv); float ir = 1.0 - smoothstep(0.455, 0.50, a); vec2 m = d / 0.50; float l = length(m); vec3 iris = lin(texture(skin_tex, (vec2(736.0, 1150.0) + (vec2(m.x, -m.y) * 0.5 + 0.5) * 240.0) / vec2(1152.0, 1408.0)).rgb);
 		iris *= 0.85 * (1.0 - 0.75 * smoothstep(0.80, 1.0, l)); iris *= 0.75 + 0.7 * smoothstep(0.9, -0.6, m.y * 0.0 + dot(normalize(vec3(d, 0.3)), vec3(0.0, 0.6, 0.2)));
 		vec3 white = mix(vec3(0.62, 0.56, 0.52), vec3(0.50, 0.24, 0.19), smoothstep(0.70, 1.35, a) * (0.65 + 0.35 * sin(w * 31.0 + sin(a * 26.0 + w * 9.0) * 1.7))); base = mix(white, iris, ir); ao = COLOR.r; float lid = smoothstep(0.42, 0.05, d.y) * 0.65 + 0.35; base *= lid * mix(0.55, 1.0, ao); ROUGHNESS = 0.05; wet_ = vec4(0.10, 0.05, 0.04, 0.035); em = about(r, 0.02) * (0.022 + 0.5 * pow(1.0 - nv, 5.0)) * lid * smoothstep(0.1, 0.6, ao);
-	} else if (kind > 0.89) { base = mix(vec3(dot(base, vec3(0.3, 0.6, 0.1))), base, 0.6) * vec3(0.86, 0.80, 0.72); wet_ = vec4(0.30, 0.22, 0.16, 0.030); ROUGHNESS = 0.30; ao = 0.5;   // (a tooth; the gums are in the same colours)
+	} else if (kind > 0.89) { base = mix(vec3(dot(base, vec3(0.3, 0.6, 0.1))), base, 0.6) * vec3(0.86, 0.80, 0.72); wet_ = vec4(0.30, 0.22, 0.16, 0.030); ROUGHNESS = 0.30; ao = 0.6; em = base * vec3(1.08, 1.0, 0.90) * dot(mix(side_, up_, 0.35), vec3(0.33)) * 1.5;   // (a tooth; the gums are in the same colours)
 	} else { ROUGHNESS = 0.35; ao = 0.4; wet_.w = 0.025; }
 	ALBEDO = albedo_of(base); EMISSION = albedo_of(em); AO = ao; AO_LIGHT_AFFECT = 0.35; if (wild(ALBEDO) || wild(EMISSION) || isnan(ao)) discard;
 }
@@ -187,6 +190,7 @@ uniform vec4 gust = vec4(0.0); uniform float clock_ = 0.0;
 varying vec3 way_; varying vec4 col_;
 void vertex() {
 #ifdef BLOWN
+	if (IN_SHADOW_PASS && UV.x > 0.370 && UV.x < 0.519) VERTEX = vec3(0.0, 1.4, -0.4);   // (single hairs and the locks that have come free: too fine for a shadow map, theirs lay in dashes across her cheek like a scar)
 	float out_ = smoothstep(2.9, 4.2, length(VERTEX - vec3(0.0, 1.4, -0.4))) + smoothstep(-0.2, -1.4, VERTEX.y) * 0.6; VERTEX += gust.xyz * gust.w * out_ * (1.0 + 0.6 * sin(clock_ * 13.0 + VERTEX.x * 2.0 + VERTEX.y * 3.0));
 #endif
 }
@@ -224,7 +228,7 @@ void light() {
 """
 static func shader(which: String) -> Shader:
 	if not _sh.has(which):
-		var s := Shader.new(); var v := VERTEX; var r := Gfx.ALBEDO_GLSL + ROOM
+		var s := Shader.new(); var v := VERTEX.replace("//THIN", THIN.get(which.trim_suffix("_soft"), "")); var r := Gfx.ALBEDO_GLSL + ROOM
 		match which:
 			"skin": s.code = (SKIN % [v, r]).replace("vec3(40.0)", "vec3(9.0)")   # (no glint brighter than white needs: a lens out of focus makes a blot of whatever is, and she stands a centimetre tall before one)
 			"parts": s.code = (PARTS % [v, r]).replace("vec3(40.0)", "vec3(9.0)")

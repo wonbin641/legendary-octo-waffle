@@ -955,6 +955,7 @@ func title_view(T: Vector3) -> Transform3D:
 
 func enter_play(intro := false) -> void:
 	v3.ready_body(); v3.begin()
+	if game.potion != null and potion_art == null: potion_art = PotionArt.make(self)   # (작아지는 약 and 돌아오는 약 in your hands: made here, not in the fight's first step, (다음 버전))
 	if potion_art != null: potion_art.hide_all()
 	if enemies.wind != null: cloak.warm(cam)
 	for gid in Weapons.ORDER: gm_models.show_hands(gid, true)

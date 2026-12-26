@@ -2,6 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://cq5upibe0q04v"
+path="res://.godot/imported/wife_hair_s.webp-ba95a7fa2d9359894c9dcea9f5358375.ctex"
 metadata={
 "vram_texture": false
 }
@@ -9,6 +11,7 @@ metadata={
 [deps]
 
 source_file="res://art/wife/wife_hair_s.webp"
+dest_files=["res://.godot/imported/wife_hair_s.webp-ba95a7fa2d9359894c9dcea9f5358375.ctex"]
 
 [params]
 

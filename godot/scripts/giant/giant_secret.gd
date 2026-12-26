@@ -159,14 +159,15 @@ const YOU := {
 	"yours": [[4.2, Vector3(13.05, 0, 79.82), 1.62], [11.1, Vector3(13.05, 0, 79.82), 1.62]],
 	"sip": [[0.0, Vector3(-0.50, 0, 90.22), PI + 0.42], [0.9, Vector3(-0.50, 0, 90.22), PI + 0.42], [1.9, Vector3(-0.62, 0, 90.06), PI + 0.55], [5.0, Vector3(-0.62, 0, 90.06), PI + 0.55]],
 }
-## the light of each place, as GiantFilm's: around, the sun, the light from the other side, the exposure, the grade, how he takes it
+## the light of each place, as GiantFilm's: around, the sun (its colour, how strong it is on the light renderer, how many times that on Forward+: a
+## light with shadows is added to the finished picture there), the light from the other side, the exposure, the grade, how he takes it
 const LIGHT := {
 	"den": {"hemi": ["b9bfce", 0.30], "sun": ["fff0dc", 0.44, 3.0, [-34, 70, 52]], "fill": ["9fb6e8", 0.10, [1.0, 0.42, -0.5]], "exposure": 0.95, "grade": [1.06, 1.05], "far": 240.0, "tone": [0.70, 0.80, 0.77], "pale": 0.42, "rim": [0.10, 0.12, 0.17], "lamps": 1.0},
 	"home": {"hemi": ["ffe4c4", 0.36], "sun": ["fff0dc", 0.26, 3.0, [-34, 70, 52]], "fill": ["ffe2bc", 0.36, [0.35, 0.62, 1.0]], "exposure": 0.95, "grade": [1.06, 1.05], "far": 90.0, "tone": [0.92, 1.02, 1.00], "pale": 0.42, "rim": [0.12, 0.09, 0.05], "lamps": 0.52},
 	"hall": {"hemi": ["736b99", 0.55], "sun": ["6b73ff", 1.3, 1.0, [1.0, 0.45, 0.25]], "fill": ["ffa842", 1.2, [-1.0, 0.40, 0.25]], "exposure": 0.80, "grade": [1.0, 1.0], "far": 40.0, "plain": true},
-	"cage": {"hemi": ["8d84b4", 0.46], "sun": ["ffcb92", 1.55, 1.0, [-0.85, 0.62, -1.0]], "fill": ["6f7bff", 0.95, [1.0, 0.35, 0.15]], "exposure": 0.80, "grade": [1.0, 1.0], "far": 9.0, "room": [Vector3(0.10, 0.085, 0.10), Vector3(0.30, 0.20, 0.20), Vector3(0.05, 0.04, 0.05), Vector3(-0.75, 0.45, 0.50), Vector3(1.1, 0.72, 0.36)]},
+	"cage": {"hemi": ["8d84b4", 0.46], "sun": ["ffcb92", 0.55, 2.82, [-0.85, 0.62, -1.0]], "fill": ["6f7bff", 0.95, [1.0, 0.35, 0.15]], "exposure": 0.80, "grade": [1.0, 1.0], "far": 9.0, "room": [Vector3(0.10, 0.085, 0.10), Vector3(0.30, 0.20, 0.20), Vector3(0.05, 0.04, 0.05), Vector3(-0.75, 0.45, 0.50), Vector3(1.1, 0.72, 0.36)]},
 	"locked": {"hemi": ["8d84b4", 0.30], "sun": ["ffcb92", 0.52, 2.4, [-0.62, 0.85, 1.0]], "fill": ["6f7bff", 0.55, [1.0, 0.55, -0.55]], "exposure": 0.80, "grade": [1.0, 1.04], "far": 60.0, "lumps": 0.25, "tone": [0.70, 0.76, 0.80], "pale": 0.36, "rim": [0.10, 0.10, 0.20], "room": [Vector3(0.10, 0.085, 0.10), Vector3(0.24, 0.17, 0.17), Vector3(0.05, 0.04, 0.05), Vector3(-0.45, 0.62, -0.62), Vector3(0.9, 0.62, 0.34)]},
-	"past": {"hemi": ["ffdfbc", 0.40], "sun": ["ffdca6", 0.62, 3.0, [-0.55, 0.62, -0.80]], "fill": ["a8b6e8", 0.30, [0.9, 0.5, 0.75]], "exposure": 0.86, "grade": [0.94, 1.04], "far": 130.0, "room": [Vector3(0.40, 0.33, 0.25), Vector3(0.18, 0.14, 0.11), Vector3(0.06, 0.047, 0.036), Vector3(-0.50, 0.62, -0.60), Vector3(1.2, 0.92, 0.6)]},
+	"past": {"hemi": ["ffdfbc", 0.40], "sun": ["ffdca6", 0.50, 3.72, [-0.55, 0.62, -0.80]], "fill": ["a8b6e8", 0.30, [0.9, 0.5, 0.75]], "exposure": 0.86, "grade": [0.94, 1.04], "far": 130.0, "room": [Vector3(0.40, 0.33, 0.25), Vector3(0.18, 0.14, 0.11), Vector3(0.06, 0.047, 0.036), Vector3(-0.50, 0.62, -0.60), Vector3(1.2, 0.92, 0.6)]},
 	"hill": {"hemi": ["a3a0b4", 0.30], "sun": ["ffd0a4", 0.26, 2.6, [-55, 40, 34]], "fill": ["ff5a48", 0.05, [0.10, 0.42, -1.0]], "exposure": 0.72, "grade": [0.96, 1.06], "far": 130.0, "tone": [0.46, 0.50, 0.55], "pale": 0.36, "rim": [0.44, 0.17, 0.12], "room": [Vector3(0.13, 0.115, 0.12), Vector3(0.16, 0.10, 0.09), Vector3(0.03, 0.025, 0.025), Vector3(0.10, 0.35, 0.95), Vector3(0.8, 0.20, 0.14)]},
 	"city": {"hemi": ["b0a6a8", 0.36], "sun": ["ffdcb4", 0.30, 2.6, [-55, 62, 46]], "fill": ["ffa055", 0.16, [-0.35, 0.45, -1.0]], "exposure": 0.66, "grade": [0.92, 1.06], "far": 260.0, "tone": [0.46, 0.50, 0.55], "pale": 0.36, "rim": [0.42, 0.26, 0.12]},
 	"out": {"hemi": ["9a8cb0", 0.44], "sun": ["ffd09a", 0.85, 2.6, [-0.78, 0.72, 0.26]], "fill": ["7f8aff", 0.60, [0.50, 0.55, -0.70]], "exposure": 0.86, "grade": [1.02, 1.03], "far": 34.0, "turn": 0.0, "room": [Vector3(0.12, 0.10, 0.11), Vector3(0.28, 0.20, 0.18), Vector3(0.06, 0.045, 0.045), Vector3(-0.75, 0.50, -0.42), Vector3(1.2, 0.80, 0.42)]},
@@ -191,10 +192,27 @@ var _saved: Array = []; var _shake := 0.0; var _score: AudioStreamPlayer; var _s
 var city: GiantCity; var hill: GiantHill; var tiny: GiantTiny; var _lens: CameraAttributesPractical; var _flash := 0.0; var cage: GiantCage; var wife: WifeArt.Rig; var hers: GiantMoves; var ruby: Node3D; var man: GiantMan.Rig; var his: GiantMoves   # (his wife, what she is kept in, and the bottle that is empty)
 const MADE := 14                                                # (in how many frames it is built, under the black before it)
 
+## what it reads from the disk: read by the engine's own threads while the giant still fights (GiantBoss, once he is far gone), so that the
+## black before the film is the shorter: a quarter of it went on these. Not on the web, which has no threads to spare
+static var _asked := PackedStringArray(); static var _kept: Array = []
+static func files() -> PackedStringArray:
+	var f := GiantArt.fine(); var o := PackedStringArray(["art/potion/vault.webp", "art/potion/past.webp", "art/potion/potion_smoke.webp", "art/giant/man_1.res", "art/giant/man_hair.res"])
+	for i in 3: o.append_array(["art/wife/wife_%d.res" % (i if f else maxi(i, 1)), "art/wife/wife_hair_%d.res" % (i if f else maxi(i, 1))])
+	o.append_array(["art/giant/man_0.res", "art/wife/wife_shifts.res", "art/wife/near_hand.res", "art/wife/near_ear.res"] if f else ["art/wife/wife_shifts_s.res", "art/wife/near_hand_low.res", "art/wife/near_ear_low.res"])
+	for nm: String in ["wife/wife_skin", "wife/wife_bump", "wife/wife_hair", "wife/wife_wool", "wife/wife_linen", "wife/wife_knit", "wife/near_grain", "giant/man_hair", "giant/giant_sky"]: o.push_back("art/%s%s.webp" % [nm, "_s" if Gfx.light_pics or not ResourceLoader.exists("res://art/%s.webp" % nm) else ""])
+	var once := {}; for q in o: once["res://" + q] = true
+	return PackedStringArray(once.keys())
+static func fetch() -> void:
+	if not _asked.is_empty() or OS.has_feature("web"): return
+	_asked = files(); for p in _asked: ResourceLoader.load_threaded_request(p)
+static func _fetched() -> void:
+	for p in _asked: _kept.push_back(ResourceLoader.load_threaded_get(p))
+	_asked.clear()
+
 ## st: what of the stage it plays with: cam, env, sun, fill; room: all of the bathroom, and drawn: its meshes by their names (none, for a
 ## picture of the rest); kind: the 주인공's
 func begin(st: Dictionary) -> void:
-	stage = st; cam = st.cam; env = st.env; sun = st.sun; fill = st.fill; R.seed = 7321; name = "GiantSecret"
+	stage = st; cam = st.cam; env = st.env; sun = st.sun; fill = st.fill; R.seed = 7321; name = "GiantSecret"; _fetched()
 	for q: Array in [[cam, ["fov", "near", "far", "global_transform", "attributes"]], [env, ["ambient_light_color", "ambient_light_energy", "tonemap_exposure", "tonemap_white", "adjustment_enabled", "adjustment_saturation", "adjustment_contrast", "adjustment_brightness", "fog_enabled", "background_color"]], [sun, ["light_color", "light_energy", "light_specular", "global_transform", "visible", "shadow_enabled", "directional_shadow_max_distance"]], [fill, ["light_color", "light_energy", "light_specular", "global_transform", "visible"]]]:
 		for p: String in q[1]: _saved.push_back([q[0], p, (q[0] as Object).get(p)])
 	if st.get("room") != null: _saved.push_back([st.room, "visible", (st.room as Node3D).visible])
@@ -204,7 +222,7 @@ func end() -> void:
 	_saved.clear(); _globals()
 	if not over: for f: String in ["vault_", "pot_", "giant_"]: Snd.hush(f)   # (left in the middle: nothing of it rings on)
 	if OS.has_feature("web"): var all: Array = []; for nm in heard(): if nm.begins_with("vault_"): all.append_array(Snd.takes(nm)); Snd.music_let_go.call_deferred(all)
-	over = true
+	over = true; _kept.clear()
 	if door != null: door.free_()
 	if vault != null: vault.free_()
 	if den != null: den.free_()
@@ -275,6 +293,7 @@ func _light(where: String) -> void:
 	if where == "bath":   # (the room as the fight left it, but dimmer: the day is going, and what light there is comes through the door)
 		for s: Array in _saved: if s[0] != cam: (s[0] as Object).set(s[1], s[2])
 		env.fog_enabled = false; env.adjustment_enabled = true; env.tonemap_exposure *= 0.50; sun.light_energy *= 0.10; _globals(); return
+	(vault.parts.Leaf as Node3D).visible = where == "locked"; env.background_color = Color.BLACK   # (the bathroom's own sky was seen through the doorway behind him)
 	var L: Dictionary = LIGHT[where]; env.ambient_light_color = Color(L.hemi[0]); env.ambient_light_energy = L.hemi[1]; env.tonemap_white = 1.0; env.tonemap_exposure = L.exposure; env.adjustment_brightness = 1.0; env.adjustment_saturation = L.grade[0]; env.adjustment_contrast = L.grade[1]; _globals()
 	var o: Array = L.sun[3]; sun.visible = true; sun.shadow_enabled = not L.has("plain"); sun.light_color = Color(L.sun[0]); sun.light_energy = float(L.sun[1]) * (float(L.sun[2]) if Gfx.fplus else 1.0); sun.look_at_from_position(Vector3(o[0], o[1], o[2]), Vector3.ZERO); sun.directional_shadow_max_distance = L.far
 	var f: Array = L.fill[2]; fill.visible = true; fill.light_specular = 0.0; fill.light_color = Color(L.fill[0]); fill.light_energy = L.fill[1]; fill.look_at_from_position(Vector3(f[0], f[1], f[2]), Vector3.ZERO); fx.sun = Vector3(o[0], o[1], o[2]).normalized(); fx.top = 1000.0

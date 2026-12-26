@@ -15,7 +15,8 @@ extends "res://tests/fight.gd"
 ## shaders were made for the first time, and when). --first tells the looks (a material's shader, by what sets it apart) that are
 ## shown for the first time in the middle of the fight, and on what: the light renderer makes a look's shaders as it is first
 ## drawn, so each of these can hold the game up a moment (no picture needed; slower than play). --arms: every gun in turn and
-## stage 5's things thrown; --bare: without what is drawn ahead (Rehearsal); --ends: the stage brought to its end
+## stage 5's things thrown; --bare: without what is drawn ahead (Rehearsal); --ends: the stage brought to its end; --pots: the two
+## potions drunk by turns, every seven seconds ((다음 버전))
 var o := {"stage": "1", "secs": "60", "level": "high", "out": "", "skip": "0"}
 func _ready() -> void:
 	OS.add_logger(watch); Store.ephemeral = true; Cloud.mute()
@@ -28,6 +29,7 @@ func _ready() -> void:
 	Store.save = Store.save0(); Store.save.owned = ["rifle"]; Store.save.loadout = ["rifle", "pistol", null, null, null, null, null]
 	if o.has("arms"): Store.save.owned = Weapons.ORDER.duplicate(); Store.save.loadout = ["rifle", "shotgun", "smg", "sniper", "gl", "lmg", "rocket"]
 	Store.save.items.helmet = 1; Store.save.items.vest = 10; Store.fix_save()
+	if o.has("pots"): (Store.save.cleared as Array).push_back(Store.ST_TOY_BATH)   # (whose store they are out of)
 	main.command("gfx " + str(o.level)); main.set_process(false)
 	if o.has("under"): main.world.gfx_set_under(int(o.under))   # (--under=0..3: below 낮음)
 	if o.has("first") and main.game.rehearsal == null: main.game.rehearsal = Rehearsal.new(); main.add_child(main.game.rehearsal)
@@ -71,6 +73,7 @@ func _ready() -> void:
 		if g.rm == null:
 			t = _target(en, eye) if i % 6 == 0 or cur == null or not cur.alive else cur
 			if int(main.guns.st().mag) == 0: _tap(KEY_R)
+			if o.has("pots") and i % 420 == 60: _tap(KEY_Y)
 			if o.has("arms") and i % 150 == 149: _tap(KEY_1 + (i / 150 + 1) % 7)   # (--arms: every gun in turn, and stage 5's things thrown)
 			if o.has("arms") and i % 150 == 75 and main.guns.throws.on: _tap([KEY_G, KEY_T, KEY_Z][(i / 150) % 3])
 		if g.rm != null: pass
