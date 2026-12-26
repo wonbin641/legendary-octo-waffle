@@ -5,7 +5,7 @@ import numpy as np, trimesh, sys
 import woman as M
 C = np.array([0, 1.545, .025])                       # the head's middle, from which every point of the skull is seen
 BUN = np.array([0, 1.500, -.0385]); BUN_N = np.array([0, -.10, -1.]) / np.hypot(.10, 1)
-HAIR = [(0, 18.5), (14, 19.5), (27, 22.5), (36, 21), (43, 14), (48, 4), (52, -7), (55, -13.5), (59, -6), (68, -3), (76, -5), (84, -13), (91, -28), (102, -42), (125, -52), (150, -57), (180, -58)]   # the hairline: turned from the front, up from level (degrees)
+HAIR = [(0, 20.2), (8, 20.4), (15, 19.4), (21, 17.6), (27, 15.0), (33, 11.2), (39, 6.2), (44, .6), (48, -5), (52, -10), (56, -13.5), (60, -6.5), (68, -3), (76, -5), (84, -13), (91, -28), (102, -42), (125, -52), (150, -57), (180, -58)]   # the hairline: turned from the front, up from level (degrees)
 EAR = (69., -26., 14.5, 21.)                         # the ear seen from there: its middle, its half axes
 rng = np.random.default_rng(16)
 def dirs(az, el): az, el = np.radians(az), np.radians(el); return np.stack([np.sin(az) * np.cos(el), np.sin(el), np.cos(az) * np.cos(el)], -1)
@@ -88,9 +88,9 @@ def loose():
     """a few locks that have come free: two before the ears, some at the nape"""
     r = np.random.default_rng(21); L = []; n = 22; t = np.linspace(0, 1, n)
     for s in (1., -1.):
-        for i in range(7):
-            a0 = s * (50 + r.uniform(-3, 4)); d = dirs(np.array(a0), np.array(hairline(a0) + 1.5 + i * 1.1)); p0 = SK.at(d[None], np.array([.001]))[0]; ln = (.105 if i < 4 else .075) * r.uniform(.8, 1.1); out = M.unit(np.array([s * 1.0, 0, .35])); q = p0 + out * (.010 * np.sin(np.minimum(t * 2.2, 1.57)) + .008 * np.sin(t * 3.6 + i * .3))[:, None] + np.array([0, -1, 0]) * (ln * t)[:, None] + np.array([0, 0, 1.]) * (.010 * np.sin(t * 4.2 + i * .25) - .012 * t)[:, None] + np.array([s, 0, 0]) * (-.010 * t ** 2)[:, None]
-            nr = np.repeat(out[None], n, 0); L.append(strips(q[None], nr[None], np.array([r.uniform(.004, .0075)]), np.array([5. if i % 2 else 6.]), np.array([[r.uniform(.4, .8), .35 * (r.random() < .4)]]), taper=(.6, 1., .25)))
+        for i in range(5):   # (thin ones: seen from the side, broad strips looked scratched onto her cheek)
+            a0 = s * (56 + r.uniform(-2.5, 3)); d = dirs(np.array(a0), np.array(hairline(a0) + 3.0 + i * 1.1)); p0 = SK.at(d[None], np.array([.001]))[0]; ln = (.098 if i < 3 else .065) * r.uniform(.8, 1.1); out = M.unit(np.array([s * 1.0, 0, .35])); q = p0 + out * (.010 * np.sin(np.minimum(t * 2.2, 1.57)) + .008 * np.sin(t * 3.6 + i * .3))[:, None] + np.array([0, -1, 0]) * (ln * t)[:, None] + np.array([0, 0, 1.]) * (.010 * np.sin(t * 4.2 + i * .25) - .012 * t)[:, None] + np.array([s, 0, 0]) * (-.010 * t ** 2)[:, None]
+            nr = np.repeat(out[None], n, 0); L.append(strips(q[None], nr[None], np.array([r.uniform(.0028, .0048)]), np.array([6.]), np.array([[r.uniform(.65, 1.), .30 * (r.random() < .3)]]), taper=(.6, 1., .25)))
     for i in range(16):
         a0 = r.uniform(125, 235); a0 = a0 - 360 if a0 > 180 else a0; d = dirs(np.array(a0), np.array(hairline(a0) + r.uniform(0, 3))); p0 = SK.at(d[None], np.array([.0005]))[0]; ln = r.uniform(.020, .045); out = M.unit(np.array([d[0], 0, d[2]])); q = p0 + out * (.004 * np.sin(t * 2.5) + .002)[:, None] + np.array([0, -1, 0]) * (ln * t)[:, None] + np.array([np.sign(d[0]), 0, 0]) * (.006 * t ** 2 * r.uniform(-1, 1))[:, None]; L.append(strips(q[None], np.repeat(out[None], n, 0)[None], np.array([r.uniform(.003, .006)]), np.array([6.]), np.array([[r.uniform(.3, .7), 0.]]), taper=(.7, 1., .2)))
     return join(L)

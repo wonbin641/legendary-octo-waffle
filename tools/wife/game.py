@@ -77,7 +77,7 @@ def hairpic():
     Image.fromarray(o).save(M.W + 'wife_hair.webp', quality=92, method=6, exact=True)
 LOOKS = {   # her six looks, in the order of the giant's: how much of each of MakeHuman's units (his "rage" is her worry, his "roar" her round lips; her mouth opens by these alone, no jaw bone turns)
     'worry': {'eyebrows-left-inner-up': 1.0, 'eyebrows-right-inner-up': 1.0, 'eyebrows-left-down': .25, 'eyebrows-right-down': .25, 'mouth-depression': .45, 'eye-left-slit': .18, 'eye-right-slit': .18},
-    'open': {'mouth-part-later': .22, 'mouth-open': .42}, 'round': {'mouth-protusion': .55, 'mouth-pursing': .50, 'mouth-open': .05},
+    'open': {'mouth-part-later': .04, 'mouth-open': .52}, 'round': {'mouth-protusion': .55, 'mouth-pursing': .50, 'mouth-open': .05},
     'smile': {'mouth-corner-puller': .52, 'mouth-retraction': .10, 'eye-left-slit': .30, 'eye-right-slit': .30, 'mouth-elevation': .08},
     'blink': {'eye-left-closure': 1.0, 'eye-right-closure': 1.0}, 'wide': {'eye-left-opened-up': 1.0, 'eye-right-opened-up': 1.0, 'eyebrows-left-up': .7, 'eyebrows-right-up': .7}}
 def units(mix):

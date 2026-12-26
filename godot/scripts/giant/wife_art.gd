@@ -55,7 +55,7 @@ void vertex() {
 }
 """
 ## what is too fine for a shadow map (the lashes and brows, the wire of her glasses) throws none: it lay in dashes on her cheek
-const THIN := {"fringe": "if (IN_SHADOW_PASS) v = vec4(0.0, 40.0, 0.0, 1.0);", "cloth": "if (IN_SHADOW_PASS && still.y > 37.6) v = vec4(0.0, 40.0, 0.0, 1.0);"}
+const THIN := {"fringe": "if (IN_SHADOW_PASS) v = vec4(0.0, 40.0, 0.0, 1.0);", "cloth": "if (IN_SHADOW_PASS) v = still.y > 37.6 ? vec4(0.0, 40.0, 0.0, 1.0) : v - vec4(n * 0.075, 0.0);"}   # (the cloth's shadow is cast from three millimetres under it: it is the coarser mesh that casts it, and where that stood over the bottom of a fold of the finest one the fold was a black slit, like a cut)
 ## what lies under another cloth (the sleeves and shoulders of the dress under the shawl, the skirt under the apron) is counted as
 ## lying a little deeper than it is drawn (not quite two centimetres; more in the coarser meshes): as she moves, one cloth now and then
 ## comes a little way through the other
@@ -151,11 +151,11 @@ void fragment() {
 	} else if (kind == 4) { vec3 g = texture(grain_tex, at * 11.0).rgb; s = (g.rg - 0.5) * 0.18; base = vec3(0.03, 0.018, 0.006); shine_ = vec3(0.90, 0.60, 0.22) * mix(0.55, 1.0, ao); rough = 0.24 + 0.16 * g.b;
 	} else if (kind >= 8 && kind <= 10) { base = kind == 8 ? vec3(0.008, 0.055, 0.62) : kind == 9 ? vec3(0.80, 0.40, 0.02) : vec3(0.05, 0.42, 0.13); float in_ = pow(clamp(dot(N, VIEW), 0.0, 1.0), 1.5); em = base * (0.25 + 0.75 * in_) * 0.9 * glow; rough = 0.08; shine_ = vec3(0.04); }
 	else { vec3 g = texture(grain_tex, at * 40.0).rgb; base = vec3(0.30, 0.165, 0.075) * (0.6 + 0.8 * g.b); s = (g.rg - 0.5) * 0.7; rough = 0.82; }
-	if (side < 0.0) { base *= 0.62; ao *= 0.62; }   // (the wrong side of a cloth, away from the light)
+	if (side < 0.0) { base *= kind == 2 ? 0.85 : 0.62; ao *= kind == 2 ? 0.85 : 0.62; }   // (the wrong side of a cloth, away from the light)
 	s *= mix(0.25, 1.0, near); vec3 T = TANGENT; vec3 B = BINORMAL;
 	if (COLOR.a < 0.5) { T = normalize(cross(N, vec3(0.31, 0.2, 0.93))); B = cross(N, T); }
 	vec3 n = normalize(N + T * s.x + B * s.y); NORMAL = n; float nv = clamp(dot(n, VIEW), 0.0, 1.0); vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, n), 0.0)).xyz; vec3 out_ = (INV_VIEW_MATRIX * vec4(n, 0.0)).xyz;
-	vec3 f = shine_ + (1.0 - shine_) * pow(1.0 - nv, 5.0) * (1.0 - rough) * 0.8; em += about(r, rough) * f * (kind == 4 ? 1.0 : 0.55) * smoothstep(0.05, 0.8, ao); em += fuzz_.rgb * about(out_, 1.0) * pow(1.0 - nv, 3.0) * ao * 0.9;
+	vec3 f = shine_ + (1.0 - shine_) * pow(1.0 - nv, 5.0) * (1.0 - rough) * 0.8; em += about(r, rough) * f * (kind == 4 ? 1.0 : 0.55) * smoothstep(0.05, 0.8, ao); em += fuzz_.rgb * about(out_, 1.0) * pow(1.0 - nv, 3.0) * ao * 0.9; if (side < 0.0 && kind == 2) em += base * (about(-out_, 1.0) + about(out_, 1.0) * 0.5) * vec3(0.62, 0.50, 0.42);   // (what light comes through a knitted thing: behind her neck it stood open like a black hole)
 	base *= mix(vec3(0.55, 0.56, 0.60), vec3(1.0), ao); ROUGHNESS = rough; AO = mix(0.18, 1.0, ao); AO_LIGHT_AFFECT = 0.40; SPECULAR = 0.4; ALBEDO = albedo_of(base); EMISSION = albedo_of(em); if (wild(ALBEDO) || wild(EMISSION) || lost(n)) discard;
 }
 void light() {

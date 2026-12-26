@@ -345,6 +345,7 @@ static func you_at(nm: String, at: float) -> Array:
 func _you(dt: float) -> void:
 	var nm: String = shot_of(shot).name; hero.visible = YOU.has(nm) or nm == "face"; for g: Node3D in mine: g.visible = nm in ["find", "yours"]
 	if not hero.visible: return
+	hero.stand.visible = nm != "face"   # (what casts their shadow is a plainer body than the one that is seen: from as near as that its edges lay across their own face like cuts)
 	if nm == "face": _over_her(dt); return
 	hero.size = 1.0
 	if _whose != nm: _whose = nm; hero.reset(); for i in 24: _walk(nm, ct - 0.4 + i / 60.0, 1.0 / 60.0)   # (cut to: already on their way)
