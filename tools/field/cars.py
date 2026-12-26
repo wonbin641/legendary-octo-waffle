@@ -314,8 +314,8 @@ def tug(S, rng, tint='b8942e'):
     S.solid(-.9, 0, -1.8, .9, 1.02, 1.8, 'metal')
 
 
-def chute(S, rng, x, z, a=0.0, r=3.4, tint='a3a487', h=.62, G=None):
-    """땅에 내려앉은 낙하산: 주름진 천, 줄, 벗어 놓은 멜빵."""
+def chute(S, rng, x, z, a=0.0, r=3.4, tint='7e7d5e', h=.62, G=None):
+    """땅에 내려앉은 낙하산: 주름진 천, 줄, 벗어 놓은 멜빵. 천의 색은 하늘에 떠 있는 것(raidart.gd의 canopy)의 두 색 가운데."""
     m = S.mat('burlap', tint, rough=1.1, kind=CLOTH, scale=2.2)
     K, N = 10, 84
     ph = rng.uniform(0, 6.28, 6)
