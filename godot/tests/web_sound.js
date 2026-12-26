@@ -216,6 +216,9 @@ const final_check = (name, ok, info) => { if (FINAL) tell(name, ok, info); };
   const oneCopy = () => p.evaluate(() => { const S = window.__yarrSnd, A = S.A; let own = 0, more = 0; for (const n of A.sampleNodes.values()) if (S.musicIds.has(String(n.streamObjectId)) && n._source) (n._source.buffer === A.samples.get(n.streamObjectId)._audioBuffer ? own++ : more++); return [own, more]; });
   const held = () => p.evaluate(() => [...window.__yarrSnd.A.samples.values()].map((s) => +(s._audioBuffer ? s._audioBuffer.duration : 0).toFixed(2)));
   const many = (r, d) => r.filter((x) => x === d).length;
+  // (in a small window, 1.110.0: without a graphics card a frame of the savanna at 1280 x 720 takes 0.35 to 0.6 s on the test's computer, and what is
+  // measured here begins at a moment the game tells the browser 0.35 s before it (Music.S_TELL): in a frame that long it is gone by. Here 0.11 to 0.25 s)
+  await p.setViewportSize({ width: 480, height: 270 });
   await y('dev 1 1'); await y('brief 3');
   await until('stage 3\'s five samples to be ready in its briefing', async () => { ready = await held(); return many(ready, 47.21) === 4 && many(ready, 3.56) === 1 && many(ready, 43.64) === 0; }, 60000);
   check('stage 3\'s briefing (1.96.0) makes its music ready, nothing of it heard yet: the song\'s four files and the call; and the page holds stage 2\'s decoded no more', many(ready, 47.21) === 4 && many(ready, 3.56) === 1 && many(ready, 43.64) + many(ready, 30.97) + many(ready, 3.9) === 0 && (await y('music')).s_on === false, ready);
@@ -236,7 +239,7 @@ const final_check = (name, ok, info) => { if (FINAL) tell(name, ok, info); };
   const note1 = cl ? lineOf(td, 20) - (cl.at + (0.06 - cl.off) / cl.rate) : 0;   // (its first note, 0.06 s into the file, before the whistle's line)
   check('stage 3: one lets you on its back: the call begun by the browser at its own moment, its first note on the last beat before a bar line, the whistle\'s bars from that line (each within 5 ms on the browser\'s clock)',
     f3.decks.length >= 2 && whole(td) && offLine(tp, td, 20, 4) < 0.005 && f3.calls.length === 1 && !cl.loop && Math.abs(cl.dur - 3.56) < 0.01 && Math.abs(note1 - beat) < 0.005, { onBar: f3.decks.length > 1 ? offLine(tp, td, 20, 4) : null, call: cl, note1, beat });
-  noErrors('in stage 3\'s music'); await y('hold 0');
+  noErrors('in stage 3\'s music'); await y('hold 0'); await p.setViewportSize({ width: 1280, height: 720 });
   await y('menu'); await until('stage 3\'s music to stop at the menu', async () => (await music()).length === 0, 20000);
   await y('brief 2'); await until('stage 2\'s samples to be ready again', async () => { ready = await held(); return many(ready, 43.64) === 3 && many(ready, 30.97) === 4 && many(ready, 3.9) === 1 && many(ready, 47.21) === 0; }, 60000);
   await y('start 2'); await until('stage 2\'s night to be up again', async () => { zs = await y('music'); return zs.z_on && zs.z_fade === 1; }, 20000); const zb = await sources(zs.l_ids, 'z'), zb1 = await loudness();

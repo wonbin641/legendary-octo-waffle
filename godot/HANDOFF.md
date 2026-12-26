@@ -330,11 +330,12 @@ only_groups: [accounts, font, ladder, toyroom, skill, toyorder, noshop, steady, 
 glare_one_room: "aim.tscn -- --only=toy|fplus --room=kitchen|bath|living (1.97.0; fplus 는 방마다 2분쯤, 셋 모두면 10분 넘게); 연기만은 fplus --room=smoke (1.99.1)"
 glare_rule: "거의 흰 픽셀 (밝기 > 0.92) 화면 3% 미만, 두 렌더러 모두; 평균 밝기 하한 MEAN_*; 칠·플라스틱은 *Art.WHITE_CAP / RoomKit.cap"
 times_min: {run_full: 15, run_side: 7, final: 5, fight: 8, aim_full: 13, touch_full: 7, web_sound: 6, living_bots: 7}   # run·final·fight 는 1.110.0 에, 나머지는 1.100.0 에 다른 시험과 나란히 돌려 잰 것
+sizes_1_110_0: {setup_exe: 281034737, app: 218741775, index_pck: 104191308, final_pck: 65126868}   # 1.109.1 은 152173747, 153498804, 103693744. index.pck 은 한도까지 666292 바이트 남음: 다음 브랜치를 합치면 넘을 수 있음 (12월 27일의 stage5 만 해도 게임에 20 MB 쯤을 더함: art/wife 9.7, sounds/vault_* 4)
 sizes_1_106_0: {setup_exe: 124640032, index_pck: 93084984, artifact_MiB: 94.9}   # 늘어난 것은 1인칭의 두 팔 (고운 메시와 그림은 설치 파일에만). 1.105.0 은 113005637, 91554320, 93.4
 sizes_1_103_0: {setup_exe: 112956570, index_pck: 91509244, myzak_zip: 97673082, artifact_MiB: 93.4}   # (1.105.0 부터 마이작 ZIP 을 만들지 않아 그 한도 100 MB 는 상관없음)
 sizes_1_102_0: {setup_exe: 111611715, index_pck: 90014744, myzak_zip: 96329619, artifact_MiB: 92.1}   # 크기를 줄인 길은 README '묶음의 크기'
 sizes_1_101_0: {setup_exe: 81660197, index_pck: 59591500, myzak_zip: 66322535, artifact_MiB: 63.5}   # 1.100.1 은 80601728, 58335808, 65233229, 62.4; 1.100.0 은 80602124 (릴리스의 것), 58335776, 65233274; 1.99.1 은 71280373, 48652700, 55789761
-sizes_limit: "GitHub 은 파일 하나가 100 MiB(104,857,600) 를 넘으면 push 를 거절함; 아티팩트는 한 번에 64 MiB 까지 (넘으면 바뀌지 않은 engine.wasm 을 빼거나 두 번에 나눠 올림). 1.102.0 에 보조 세션 여섯을 모두 합침: 모델·구운 빛의 .res 를 한 덩어리로 묶고 (tools/pack_res.sh, 모델을 만들거나 빛을 구운 뒤 돌림) 최종장의 모델과 소리 (art/vulcan, art/an2, art/saetbyol, sounds/s4_*; 25 MB 쯤) 는 쓰는 스테이지가 없어 내보내지 않음 (export_presets.cfg 네 설정의 exclude_filter; run.gd _packs 가 봄). 최종장의 스테이지를 만들면 그 줄에서 빼야 하고, 그때 웹판의 index.pck 이 100 MiB 를 넘으니 웹판을 지운 뒤이거나 웹판의 내보내기에서만 큰 그림을 뺌. 아껴 둔 것: 큰 그림 열 장의 lossy_quality 0.94 → 0.90 이면 3 MB 쯤. 저장소 전체는 6.4 GB (12월 26일, gh api repos/… .size; 12월 23일에는 5.2; GitHub 의 권장은 5 GB 아래, 많아야 10 GB). 거의 모두 지난 버전의 기록이고, 줄이는 법은 README 'GitHub 용량과 지난 기록' (C-31). 설치 파일은 1.100.1 부터 저장소에 넣지 않으므로 (아래 releases) 내놓을 때마다 웹판(index.pck)만큼, 60 MB 쯤만 늘어남. Setup.exe 는 릴리스에 있으니 100 MiB 를 넘어도 됨 (릴리스의 파일은 2 GiB 까지); 이제 먼저 차는 것은 index.pck (push 의 100 MiB)"
+sizes_limit: "GitHub 은 파일 하나가 100 MiB(104,857,600) 를 넘으면 push 를 거절함; 아티팩트는 한 번에 64 MiB 까지 (넘으면 바뀌지 않은 engine.wasm 을 빼거나 두 번에 나눠 올림). 1.102.0 에 보조 세션 여섯을 모두 합침: 모델·구운 빛의 .res 를 한 덩어리로 묶고 (tools/pack_res.sh, 모델을 만들거나 빛을 구운 뒤 돌림) 최종장의 모델·그림·소리·음악은 1.110.0 부터 설치 파일과 앱에는 들어가고, 웹판만 따로 받음 (final.pck, tools/final_pack.sh, FinalPack.OWN = \"Web\" 의 exclude_filter; run.gd _packs 가 봄). 아껴 둔 것: 큰 그림 열 장의 lossy_quality 0.94 → 0.90 이면 3 MB 쯤. 저장소 전체는 6.4 GB (12월 26일, gh api repos/… .size; 12월 23일에는 5.2; GitHub 의 권장은 5 GB 아래, 많아야 10 GB). 거의 모두 지난 버전의 기록이고, 줄이는 법은 README 'GitHub 용량과 지난 기록' (C-31). 설치 파일은 1.100.1 부터 저장소에 넣지 않으므로 (아래 releases) 내놓을 때마다 웹판(index.pck)만큼, 60 MB 쯤만 늘어남. Setup.exe 는 릴리스에 있으니 100 MiB 를 넘어도 됨 (릴리스의 파일은 2 GiB 까지); 이제 먼저 차는 것은 index.pck (push 의 100 MiB)"
 ```
 
 ```yaml
@@ -356,11 +357,11 @@ GODOT=$(which godot) ./tools/build_godot.sh          # godot-web/, build/godot-a
 tools/release/release.sh tested                      # 설치 파일의 해시 → tools/release/sha256.txt (notes.md 첫 줄이 이 버전이어야 함)
 godot --headless --path godot --export-release "Linux" "$PWD/build/linux/Yarr07.x86_64"
 build/linux/Yarr07.x86_64 --headless -- --smoke      # smoke: ok
-# 아티팩트: list_files → publish_files 두 번 (한 번에 64 MiB 까지; base_version = 지금 판, shared_live=public, artifact_title="국방온라인: 야르07", label=x.y.z): 첫 번에 build/godot-artifact 의 새 조각 다섯 (g버전-1 ~ 5.wasm), 둘째 번에 나머지 조각과 index.html 을 올리고 옛 조각은 remove. 조각의 이름에 버전이 있어 (1.103.0) 올리는 사이에도 열려 있는 판이 온전함. engine.wasm · index.js · 소리 파일 둘은 엔진이 바뀔 때만
+# 아티팩트: list_files → publish_files 두세 번 (한 번에 64 MiB 까지; base_version = 지금 판, shared_live=public, artifact_title="국방온라인: 야르07", label=x.y.z): 첫 번에 build/godot-artifact 의 새 조각 다섯 (g버전-1 ~ 5.wasm), 다음 번에 나머지 조각과 최종장의 묶음 (f<해시 8자>-1 ~ 6.wasm, 1.110.0 부터; 최종장의 파일이 그대로면 이름도 그대로라 다시 올리지 않음), 마지막 번에 index.html 을 올리고 옛 조각은 remove. 조각의 이름에 버전이 있어 (1.103.0) 올리는 사이에도 열려 있는 판이 온전함. engine.wasm · index.js · 소리 파일 둘은 엔진이 바뀔 때만
 #   페이지의 <meta name="claude:search"> 는 서버가 바라는 짧은 설명 (tools/build_godot.sh 가 넣음, 1.100.0; 게임이 달라지면 고침)
 python3 tools/make_review_bundle.py                  # 스크립트가 바뀌었으면 download/yarr07-code-review.zip 다시
 git commit -F feature.txt                            # "Stage 5-1: … (x.y.z)" 영어, 본문에 무엇·왜; ledger.json·리뷰 묶음 포함
-git add tools/release/sha256.txt godot-web/index.html godot-web/index.pck
+git add tools/release/sha256.txt tools/release/apk.sig godot-web   # (index.html, index.pck, final.pck)
 git commit -m "Release x.y.z: web and Windows installer"
 git push origin demon-maps:main && git push origin demon-maps   # 50 MB 넘는다는 GitHub 경고(index.pck)는 평소. 파일 하나 100 MiB 부터는 push 가 거절됨: 위 sizes_limit
 # 세션 브랜치: 그 세션 시스템 프롬프트가 정한 이름. 강제 push 없이:
