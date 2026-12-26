@@ -32,7 +32,7 @@ SUITES = {   # a suite and its sources (a suite's final test in final/ as well: 
     'web_touch': ['godot/tests/web_touch.js'], 'server': ['server/test/server.test.mjs'],
     'server_web': ['server/test/web.test.mjs'], 'live': ['server/test/live.py'],
 }
-FINAL_MODE = {'run', 'aim', 'touch', 'fight'}   # the suites that have a final test of their own (final_check and a final run; touch since 1.90.0, fight since 1.101.0)
+FINAL_MODE = {'run', 'aim', 'touch', 'fight', 'web_sound'}   # the suites that have a final test of their own (final_check and a final run; touch since 1.90.0, fight since 1.101.0, web_sound since 1.108.0: --final)
 NUM = re.compile(r'[0-9]+(?:\.[0-9]+)*')
 
 

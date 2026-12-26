@@ -1,4 +1,4 @@
-# 야르 07 · Godot판 코드 리뷰 안내
+# 국방온라인: 야르07 · Godot판 코드 리뷰 안내
 
 다른 AI(또는 사람)에게 코드 리뷰를 맡길 때 함께 주는 안내입니다. 코드는 GitHub에 공개되어 있고
 (<https://github.com/wonbin641/legendary-octo-waffle/tree/main/godot>), `python3 tools/make_review_bundle.py`로
@@ -12,7 +12,7 @@
 
 ## 한눈에
 
-- 브라우저 1인칭 슈팅 게임 「야르 07」(three.js, 저장소의 `src/`)을 Godot 4.7(GDScript)로 옮긴 판입니다. 브라우저판의
+- 브라우저 1인칭 슈팅 게임 「야르 07」(three.js, 저장소의 `src/`)을 Godot 4.7(GDScript)로 옮긴 판입니다(1.108.0부터 제목은 「국방온라인: 야르07」). 브라우저판의
   스테이지 8개(1, 1-1, 1-2, 2, 3, 3-1, 3-2, 4)는 브라우저판과 같게 맞췄고(시험이 브라우저판에서 뽑은 기준 자료와 비교합니다),
   4는 이 판에서 4-1·4-2·4-3으로 나뉩니다(4-2의 벌과 4-3의 응애는 Godot판에서 더한 것). 스테이지 1-3(광선검 결투, 1.107.0), 스테이지 5(장난감 방과 팀 모드
   세 가지), 스테이지 6(네 종족의 세계: 6-1, 6-2, 6-A, 6-B)과 그 배경 음악은 Godot판에만 있습니다.
@@ -166,7 +166,7 @@
 - 묶음에 없는 것: 소리(`sounds/*.wav`)·음악(`music/*.ogg`)·글꼴·아이콘 같은 바이너리(만드는 도구는 묶음 20), 브라우저판 원본(`src/`)과
   그 빌드 도구, 예전 웹뷰 앱(`android/`), 서명 키(저장소에도 없음). 시험의 기준 자료(`tests/reference_stage1.json`,
   `tests/balance_overrides.json`), 시험 기록(`tests/final/ledger.json`)과 문서(`godot/README.md`, `godot/BUGS.md`, `godot/AUDIO.md`)는 압축 파일에만 있습니다.
-- 돌려 보기: `godot --headless --path godot res://tests/run.tscn`(자동 시험의 평소 시험; 최종 시험은 `res://tests/final/final.tscn`, 조준 시험의 것은 `res://tests/final/final_aim.tscn`, 터치 시험의 것은 `res://tests/final/final_touch.tscn`, 자동 플레이의 것은 `res://tests/final/final_fight.tscn`),
+- 돌려 보기: `godot --headless --path godot res://tests/run.tscn`(자동 시험의 평소 시험; 최종 시험은 `res://tests/final/final.tscn`, 조준 시험의 것은 `res://tests/final/final_aim.tscn`, 터치 시험의 것은 `res://tests/final/final_touch.tscn`, 자동 플레이의 것은 `res://tests/final/final_fight.tscn`, 웹판 소리의 것은 `node godot/tests/web_sound.js --final`),
   `godot --headless --path godot res://tests/fight.tscn`(자동 플레이), 웹 빌드 뒤 `node godot/tests/web_sound.js`. 전체 프로젝트(바이너리 포함)는 GitHub에 있습니다.
 
 ## 리뷰를 부탁할 점 (제안)
