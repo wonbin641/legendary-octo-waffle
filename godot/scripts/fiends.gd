@@ -34,7 +34,8 @@ const KARNOK := {"jav": 85.0, "jav_speed": 42.0, "jav_cd": 3.2, "jav_back": 450.
 	"anchor_hp": 1100.0, "anchor_regen": 200.0, "phase2": 0.5, "roar": 2.0,
 	"spin_r": 7.0, "spin_dmg": 28.0, "spin_t": 4.0, "spin_cd": 13.0, "spin_speed": 5.5,
 	"hook_range": 30.0, "hook_cd": 17.0, "hook_warn": 0.7, "hook_wind": 2.2, "hook_axe": 420.0, "hook_cancel": 700.0, "hook_bomb_r": 4.5, "stagger": 2.0,
-	"behind": 1.5, "core_ult": 1000.0, "core_shards": 400}
+	"behind": 1.5, "core_ult": 1000.0, "core_shards": 400,
+	"axe": 48.0, "axe_from": 3.2, "axe_reach": 3.4, "axe_cd": 1.6, "spin_every": 0.5, "hurt_more": 1.3, "sees": 70.0}   # (named for his page in the enemy book: BossPages, 다음 버전, C-ㅂ-16)
 # Baal
 const BAAL := {"barrier_regen": 80.0, "barrier_wait": 4.0, "turned_cut": 400.0, "phase2": 0.65, "phase3": 0.30, "eclipse_at": 0.10,
 	"fan_cd": 9.0, "fan_n": 7, "fan_arc": 120.0, "fan_speed": 24.0, "fan_dmg": 34.0, "fan_waves": 3, "fan_gap": 0.5,
@@ -457,7 +458,7 @@ func _karnok(f: Realm.Fighter, dt: float) -> void:
 			f.vel = Vector3.ZERO
 			if float(b.st) >= float(K.roar): _karnok_down(f)
 			return
-		var tg := _target(f, 70.0)
+		var tg := _target(f, float(K.sees))
 		if tg != null: _face(f, tg.feet_mid(), dt, 5.0)
 		b.jav_t = float(b.jav_t) - dt; b.wave_t = float(b.wave_t) - dt
 		if str(b.state) == "slam":
@@ -482,7 +483,7 @@ func _karnok(f: Realm.Fighter, dt: float) -> void:
 			if tg != null: _walk(f, Vector2(tg.pos.x - f.pos.x, tg.pos.z - f.pos.z).normalized(), float(K.spin_speed) * _slowed(f), dt)
 			b.tick = float(b.get("tick", 0.0)) - dt
 			if float(b.tick) <= 0.0:
-				b.tick = 0.5
+				b.tick = K.spin_every
 				for e: Realm.Fighter in rm.all:
 					if e.alive and e.team != f.team and not is_mon(e) and e.pos.distance_to(f.pos) < float(K.spin_r) + e.R and absf(e.pos.y - f.pos.y) < 3.0:
 						rm.hurt(e, float(K.spin_dmg), "fire", f, {"aoe": true, "src": "spin"})
@@ -532,9 +533,9 @@ func _karnok(f: Realm.Fighter, dt: float) -> void:
 			Snd.play("rd_chain", 1.0, f.eye_at()); return
 	if float(b.spin_t) <= 0.0: b.state = "spin"; b.st = 0.0; b.tick = 0.0; Snd.play("rd_roar", 1.0, f.feet_mid()); return
 	var dist := tg2.pos.distance_to(f.pos)
-	if dist < 3.2 and float(b.cd) <= 0.0:
-		b.cd = 1.6; Snd.play("rd_swing", 1.0, f.feet_mid())
-		for e: Realm.Fighter in rm.kit.arc(f, 3.4, 1.0): rm.hurt(e, 48.0, "physical", f, {"melee": true, "src": "axe"})
+	if dist < float(K.axe_from) and float(b.cd) <= 0.0:
+		b.cd = K.axe_cd; Snd.play("rd_swing", 1.0, f.feet_mid())
+		for e: Realm.Fighter in rm.kit.arc(f, K.axe_reach, 1.0): rm.hurt(e, K.axe, "physical", f, {"melee": true, "src": "axe"})
 	if dist > 2.4: _stalk(f, tg2, float(KINDS.karnok.speed) * _slowed(f), dt)
 	else: f.vel = Vector3.ZERO
 
@@ -577,7 +578,7 @@ func dmg_mul(by: Realm.Fighter, v: Realm.Fighter) -> float:
 			if int(b.get("phase", 1)) == 2 and by.pos.distance_to(v.pos) < 12.0:
 				var to := Vector3(by.pos.x - v.pos.x, 0, by.pos.z - v.pos.z).normalized()
 				if to.dot(Vector3(v.aim.x, 0, v.aim.z).normalized()) < -0.4: m *= float(KARNOK.behind)   # (his back, where a blink takes a demon)
-			if float(b.get("stagger", 0.0)) > 0.0: m *= 1.3
+			if float(b.get("stagger", 0.0)) > 0.0: m *= float(KARNOK.hurt_more)
 		"baal":
 			if float(b.get("crash", 0.0)) > 0.0: m *= float(BAAL.crash_mul)
 			if str(b.state) == "eclipse": m *= float(BAAL.eclipse_mul)

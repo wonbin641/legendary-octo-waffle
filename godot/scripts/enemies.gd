@@ -277,7 +277,7 @@ func spawn(type: String, x: float, z: float, opts := {}) -> Foe:
 	e.name = opts.get("name", e.T.name); e.scale = sc; e.R = e.T.r * sc; e.H = e.T.h * sc
 	e.hp = Animals.hp_of(type, opts.get("hp", e.T.hp)) if beast else roundf(opts.get("hp", e.T.hp)); e.max_hp = e.hp; e.diff = opts.get("diff", 0.0); e.dmg_mul = opts.get("dmgMul", 1.0)   # (an animal: two thirds, 1.43.3)
 	e.speed = e.T.speed * randf_range(0.9, 1.1) * (0.9 if e.boss else 1.0)
-	if type == "zombie": e.speed = 1.7 if e.boss else randf_range(1.25, 2.0)
+	if type == "zombie": e.speed = BIG_ZOMBIE.walk if e.boss else randf_range(1.25, 2.0)
 	e.pos = Vector3(x, opts.get("y", 0.0), z); e.yaw = opts.get("yaw", randf() * TAU)
 	e.lod = randf() * 0.5; e.los_t = randf() * 0.3; e.fire_t = randf_range(0.8, 1.6); e.strafe = 1.0 if randf() < 0.5 else -1.0; e.strafe_t = randf_range(1, 2.5); e.walk = randf() * TAU
 	if not bot and not tk and not beast and not fk and not pk: e.muzzle = Vector3(0.2, 1.42, e.K.end)   # robots, toys and stage 6's peoples carry their own
@@ -503,7 +503,7 @@ func damage(e: Foe, dmg: float, _at: Vector3, dir: Vector3, weak: bool, quiet :=
 	else:
 		alarm(e); e.los = true; e.react = minf(e.react, 0.3)
 		for o in list:
-			if Vector2(o.pos.x - e.pos.x, o.pos.z - e.pos.z).length() < 18.0: alarm(o)
+			if Vector2(o.pos.x - e.pos.x, o.pos.z - e.pos.z).length() < float(NOTICE.hit): alarm(o)
 	if e.hp <= 0.0:
 		if weak and e.zb != null: _behead(e, dir); return true
 		if e.type == "zombie" and not sure and not (horde != null and e.revived) and not (e.herd != null and e.herd.held()): _down(e, dir); return false   # (stage 2-1's get up again but once; one in the giant's hand does not: 1.102.0)
@@ -554,7 +554,7 @@ func _update_downed(e: Foe, dt: float) -> void:
 		e.g.rotation = Vector3(e.fall_dir * (1.0 - ease2) * 1.45, e.yaw, 0)
 	else:
 		e.downed = false; e.rising = false; e.hp = e.max_hp; e.dash_used = false; e.revived = true   # too late for the bonus
-		e.state = "move"; e.alert = true; e.charge_cd = 3.0
+		e.state = "move"; e.alert = true; e.charge_cd = BIG_ZOMBIE.up
 		e.g.rotation = Vector3(0, e.yaw, 0); e.bar.set_color(BAR_GREEN); e.bar.reset(); e.bar.visible = false
 		if e.boss and banner.is_valid(): banner.call(e.name + " 부활", "쓰러지면 3초 안에 한 번 더 쏘세요", 2.2)
 		return
@@ -562,11 +562,16 @@ func _update_downed(e: Foe, dt: float) -> void:
 	e.bar.visible = e.g.visible; e.bar.position = Vector3(e.pos.x, e.pos.y + 0.7 * e.scale, e.pos.z)
 	e.bar.reset(1.0 - t / REVIVE)   # (a countdown, not a wound: nothing left pale)
 
+## stage 2's boss (its page in the enemy book reads these, BossPages; 다음 버전, C-ㅂ-16): how fast it walks; from this much of its health
+## down it rages: so many times faster, its first charge so soon after and then every so often, from so far off; how long it rears up
+## before one, how fast it comes and for how long; how long after getting up again till the next
+const BIG_ZOMBIE := {"walk": 1.7, "rage": 0.5, "fast": 1.9, "first": 1.6, "every": [5.0, 8.0], "from": [3.5, 26.0], "rear": 0.65, "charge": 13.0, "t": 1.4, "up": 3.0}
+const BITE := {"lunge": 0.35, "every": 1.4}   # any zombie's bite: how long it reaches for you first, how often
 ## zombie skills. ordinary zombies dash once when down to 30% health, and that dash poisons;
 ## the boss enrages at half health (red, much faster) and every few seconds rears up and charges, which stuns you
 func _zombie_skill(e: Foe, dt: float, dist: float, to: Vector2) -> bool:
-	if e.boss and not e.rage and e.hp <= e.max_hp * 0.5:
-		e.rage = true; e.speed *= 1.9; e.charge_cd = 1.6
+	if e.boss and not e.rage and e.hp <= e.max_hp * float(BIG_ZOMBIE.rage):
+		e.rage = true; e.speed *= float(BIG_ZOMBIE.fast); e.charge_cd = BIG_ZOMBIE.first
 		if e.zb != null: e.zb.enrage()   # (its own shader turns it red, the glow pulsing on top: ZombieArt)
 		else:
 			var rm: StandardMaterial3D = _mat.duplicate(); rm.albedo_color = World.lin(Color(1, 0.4, 0.36))   # it turns red (the glow pulses on top)
@@ -580,14 +585,14 @@ func _zombie_skill(e: Foe, dt: float, dist: float, to: Vector2) -> bool:
 		Snd.play("scream", 1.0, e.pos)
 	if e.boss and e.rage and e.state == "move":
 		e.charge_cd -= dt
-		if e.charge_cd <= 0.0 and dist > 3.5 and dist < 26.0 and e.los: e.state = "windup"; e.state_t = 0.65; Snd.play("rage", 1.0, e.pos)
+		if e.charge_cd <= 0.0 and dist > float(BIG_ZOMBIE.from[0]) and dist < float(BIG_ZOMBIE.from[1]) and e.los: e.state = "windup"; e.state_t = BIG_ZOMBIE.rear; Snd.play("rage", 1.0, e.pos)
 	if e.state == "windup":
 		e.state_t -= dt; _turn_toward(e, atan2(to.x, to.y), 7.0, dt)
 		e.upper.rotation.x = -0.32; e.arm_l.rotation.x = -2.6; e.arm_r.rotation.x = -2.6; e.leg_l.rotation.x = 0.35; e.leg_r.rotation.x = -0.35
-		if e.state_t <= 0.0: e.state = "charge"; e.state_t = 1.4; e.hit_done = false; e.cx = sin(e.yaw); e.cz = cos(e.yaw)
+		if e.state_t <= 0.0: e.state = "charge"; e.state_t = BIG_ZOMBIE.t; e.hit_done = false; e.cx = sin(e.yaw); e.cz = cos(e.yaw)
 		return true
 	if e.state == "dash" or e.state == "charge":
-		var charge := e.state == "charge"; var sp := 13.0 if charge else 8.5
+		var charge := e.state == "charge"; var sp: float = BIG_ZOMBIE.charge if charge else 8.5
 		e.state_t -= dt
 		var blocked := _ground_move(e, e.cx * sp, e.cz * sp, dt)
 		_animate(e, sp, dt, false)
@@ -598,7 +603,7 @@ func _zombie_skill(e: Foe, dt: float, dist: float, to: Vector2) -> bool:
 				if on_stun.is_valid(): on_stun.call(e)
 			elif on_poison.is_valid(): on_poison.call(e)
 		if charge and fx and randf() < dt * 18.0: fx.puff(Vector3(e.pos.x, 0.25, e.pos.z), 1, 0.55, 0.35)
-		if e.state_t <= 0.0 or blocked or e.hit_done: e.state = "move"; e.charge_cd = randf_range(5, 8)
+		if e.state_t <= 0.0 or blocked or e.hit_done: e.state = "move"; e.charge_cd = randf_range(BIG_ZOMBIE.every[0], BIG_ZOMBIE.every[1])
 		return true
 	return false
 
@@ -617,7 +622,7 @@ func _zombie(e: Foe, dt: float, dist: float, to: Vector2, face_yaw: float) -> vo
 		if e.state_t <= 0.0:
 			e.state = "move"
 			if dist < maxf(1.75, sd + 0.6) and level and on_bite.is_valid(): on_bite.call(e)
-	elif dist < maxf(1.35, sd + 0.25) and e.attack_cd <= 0.0 and level: e.state = "lunge"; e.state_t = 0.35; e.attack_cd = 1.4
+	elif dist < maxf(1.35, sd + 0.25) and e.attack_cd <= 0.0 and level: e.state = "lunge"; e.state_t = BITE.lunge; e.attack_cd = BITE.every
 	if dist < sd + 0.05 and e.state != "lunge": sp = 0.0   # pressed against you: stop pushing, just claw
 	mvx *= sp; mvz *= sp
 	_turn_toward(e, face_yaw if near or dist < 2.0 else atan2(mvx, mvz), 3.5, dt)
@@ -1030,6 +1035,14 @@ func _held(e: Foe, dt: float) -> void:
 	if e.hold_t <= 0.0: e.held_big = false; e.g.position = e.pos
 	if e.bar.visible: e.bar.position = Vector3(e.pos.x, e.pos.y + (e.bar_y * e.scale if (e.robot and e.bar_y > -90.0) else e.H + 0.4 * e.scale), e.pos.z)
 
+## (named for the bosses' pages in the enemy book, BossPages, 다음 버전, C-ㅂ-16) when one notices you: in sight and so near (a zombie nearer),
+## in sight or not so near, a boss from so far through anything; how far from him his mates are who come too, and those of one hit; how
+## long out of sight and how far past his gun's range lets you go
+const NOTICE := {"sees": 30.0, "near": 7.0, "zombie_sees": 16.0, "zombie_near": 5.0, "boss": 24.0, "mates": 15.0, "hit": 18.0, "lost": 1.6, "past": 6.0}
+## how a boss with a gun is worse than his men: from so many times as far, the next burst so much sooner; and with a pistol always so many rounds, so much closer together
+const BOSS_GUN := {"far": 1.2, "again": 0.7, "shots": 4, "close": 0.62}
+## a light-saber's cut: what it costs, how long the blade is up first, how often (and with two), how near he begins one and how near it lands (past where he stops), and how much higher or lower than him it still reaches
+const SABER := {"dmg": 300.0, "tell": 0.28, "every": 1.25, "twice": 0.62, "from": 0.9, "reach": 1.3, "high": 1.8}
 ## how each kit fights once it has you in sight. returns true while it is busy (and moves slower)
 func _fight(e: Foe, dt: float, dist: float) -> bool:
 	var kit := e.kit; var m := e.dmg_mul; e.fire_t -= dt; var sd := stop_dist(e); var dy := absf(player.pos.y - e.pos.y)
@@ -1038,10 +1051,10 @@ func _fight(e: Foe, dt: float, dist: float) -> bool:
 			var dual := kit == "saber2"; e.swing_cd -= dt
 			if e.swing_t > 0.0:
 				e.swing_t -= dt; var arm := e.arm_l if e.swing_l else e.arm_r
-				arm.rotation = Vector3(-2.6 + (0.28 - e.swing_t) * 9.0, 0, 0.4 * (1.0 if e.swing_l else -1.0))
-				if e.swing_t <= 0.0 and dist < sd + 1.3 and dy < 1.8 and not player.slip(e.pos): player.hurt(300.0 * m, e.pos, "head", true); Snd.play("saber_hit", 1.0, e.pos)   # an overhead chop
+				arm.rotation = Vector3(-2.6 + (float(SABER.tell) - e.swing_t) * 9.0, 0, 0.4 * (1.0 if e.swing_l else -1.0))
+				if e.swing_t <= 0.0 and dist < sd + float(SABER.reach) and dy < float(SABER.high) and not player.slip(e.pos): player.hurt(float(SABER.dmg) * m, e.pos, "head", true); Snd.play("saber_hit", 1.0, e.pos)   # an overhead chop
 				return true
-			if dist < sd + 0.9 and e.swing_cd <= 0.0: e.swing_t = 0.28; e.swing_cd = 0.62 if dual else 1.25; e.swing_l = dual and not e.swing_l; Snd.play("saber_swing", 1.0, e.pos)
+			if dist < sd + float(SABER.from) and e.swing_cd <= 0.0: e.swing_t = SABER.tell; e.swing_cd = SABER.twice if dual else SABER.every; e.swing_l = dual and not e.swing_l; Snd.play("saber_swing", 1.0, e.pos)
 			if e.fire_t <= 0.0:
 				e.fire_t = randf_range(1.2, 2.0)
 				if dist < 25.0: Snd.play("saber_hum", 1.0, e.pos)
@@ -1125,7 +1138,7 @@ func _fight(e: Foe, dt: float, dist: float) -> bool:
 	if e.burst > 0:
 		e.burst_t -= dt
 		if e.burst_t <= 0.0:
-			e.burst -= 1; e.burst_t = G[2] * (0.62 if (e.boss and kit == "pistol") else 1.0)
+			e.burst -= 1; e.burst_t = G[2] * (float(BOSS_GUN.close) if (e.boss and kit == "pistol") else 1.0)
 			var mz := muzzle_of(e); var lead := 120.0 if kit == "shotgun" else 150.0
 			var aim := Vector3(player.pos.x + player.vel.x * dist / lead, player.pos.y + 1.25, player.pos.z + player.vel.z * dist / lead)
 			if e.at_pal and pal != null and pal.up: aim = pal.pos   # (at 응애 by you, this burst: MitePal.lure)
@@ -1136,7 +1149,7 @@ func _fight(e: Foe, dt: float, dist: float) -> bool:
 			if e.el != null: e.el.shot()   # (what his pistol does as it goes off: only seen)
 		return true
 	if e.fire_t <= 0.0:
-		e.burst = 4 if (e.boss and kit == "pistol") else randi_range(G[0], G[1]); e.burst_t = 0.0; e.fire_t = randf_range(G[4], G[5]) * (0.7 if e.boss else 1.0)
+		e.burst = BOSS_GUN.shots if (e.boss and kit == "pistol") else randi_range(G[0], G[1]); e.burst_t = 0.0; e.fire_t = randf_range(G[4], G[5]) * (float(BOSS_GUN.again) if e.boss else 1.0)
 		e.at_pal = pal != null and pal.lure(e)   # (now and then at 응애, when it is the nearer and he sees it, 1.77.0)
 	return false
 
@@ -1356,10 +1369,10 @@ func update(dt: float, _time: float) -> void:
 			continue
 		var zombie := e.type == "zombie"
 		if not e.alert:
-			if (e.los and dist < (16.0 if zombie else 30.0)) or dist < (5.0 if zombie else 7.0) or (e.boss and dist < 24.0):
+			if (e.los and dist < (NOTICE.zombie_sees if zombie else NOTICE.sees)) or dist < (NOTICE.zombie_near if zombie else NOTICE.near) or (e.boss and dist < float(NOTICE.boss)):
 				alarm(e)
 				for o in list:
-					if not zombie and not o.alert and Vector2(o.pos.x - e.pos.x, o.pos.z - e.pos.z).length() < 15.0: alarm(o)
+					if not zombie and not o.alert and Vector2(o.pos.x - e.pos.x, o.pos.z - e.pos.z).length() < float(NOTICE.mates): alarm(o)
 			else:
 				if e.idle_t <= 0.0 and not e.has_idle_yaw: e.idle_t = randf_range(2, 6)
 				e.idle_t -= dt
@@ -1381,7 +1394,7 @@ func update(dt: float, _time: float) -> void:
 			if fd != Vector2.ZERO: mvx = fd.x * e.speed; mvz = fd.y * e.speed
 			else: mvx = to.x / dist * e.speed; mvz = to.y / dist * e.speed
 			_turn_toward(e, face_yaw if (e.los and dist < 34.0) else atan2(mvx, mvz), 6.0, dt)
-			if e.los and dist < e.K.range * (1.2 if e.boss else 1.0):
+			if e.los and dist < e.K.range * (float(BOSS_GUN.far) if e.boss else 1.0):
 				e.state = "engage"; e.react = (0.15 if e.K.get("melee", false) else randf_range(0.45, 0.9)) * (1.0 - e.diff * 0.35)
 				e.seen_t = e.react; e.seen0 = e.react   # (its "!" for as long as it really waits: Hud._noticed)
 				if first_met.is_valid(): first_met.call(e)   # (his kind's first meeting taught once: Main._first_met)
@@ -1397,7 +1410,7 @@ func update(dt: float, _time: float) -> void:
 				mvx = (fx * fwd - fz * e.strafe * 0.6) * e.speed * 0.55; mvz = (fz * fwd + fx * e.strafe * 0.6) * e.speed * 0.55
 			_turn_toward(e, face_yaw, 9.0 if melee else 7.0, dt)
 			e.react -= dt; e.seen_t = maxf(0.0, e.seen_t - dt)
-			if (e.no_los > 1.6 or dist > e.K.range + 6.0) and e.fuse <= 0.0:   # (a bomber's lit fuse burns on to its end whether he sees you or not: it stood still where it was, and he walked on with his arms up and his vest flashing to go off far from you whenever he saw you again, 1.76.1, the review's D-10)
+			if (e.no_los > float(NOTICE.lost) or dist > e.K.range + float(NOTICE.past)) and e.fuse <= 0.0:   # (a bomber's lit fuse burns on to its end whether he sees you or not: it stood still where it was, and he walked on with his arms up and his vest flashing to go off far from you whenever he saw you again, 1.76.1, the review's D-10)
 				e.state = "move"; e.flame_on = 0.0; e.seen_t = 0.0; e.aim_t = 0.0   # (a sniper's aim let go with you: seen again he aims afresh, his laser the whole 1.3 s before the shot; it went on from what was left, 0.3 to 0.5 s, 1.76.1, D-10)
 				if e.laser: e.laser.visible = false
 			if e.react <= 0.0 and (e.los or melee) and e.alive and _fight(e, dt, dist): mvx *= 0.4; mvz *= 0.4

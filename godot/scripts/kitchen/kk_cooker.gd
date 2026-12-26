@@ -18,6 +18,7 @@ const HALF := 0.5                 # from here it rattles, and water counts
 const NEED := [14, 18, 22]        # drops of the water gun that open the lid, the first time, the next, from then on (9 a shot)
 const OPEN := 6.5                 # s the lid stays up
 const ANGRY := 0.45               # under this much health it rests less and throws more
+const HURRY := 0.65               # ...so much of a rest left, and half as much off a warning; it walks and its gauge creeps up as many times quicker
 const BLOW := {"wind": 1.6, "r": 12.0, "dmg": 45.0, "kb": 15.0, "rest": 2.6}
 const SMACK := {"far": 6.2, "wind": 0.6, "half": 1.05, "dmg": 26.0, "kb": 14.0, "after": 0.45, "rest": 1.0}
 const BREATH := {"far": 10.5, "wind": 0.95, "secs": 1.3, "half": 0.42, "dmg": 8.0, "every": 0.22, "turn": 0.55, "rest": 1.2}
@@ -61,7 +62,7 @@ static func rig(_t: ToyFoes, e: Enemies.Foe, _opts: Dictionary) -> void:
 
 # ---------------- its mind ----------------
 static func on_top(p: Vector3) -> bool: return p.y > ToyKitchen.COUNTER_Y - 1.0 and p.y < ToyKitchen.COUNTER_Y + 5.0 and absf(p.x) < 23.0 and p.z > -17.0 and p.z < 15.0
-static func hurry(e: Enemies.Foe) -> float: return 0.65 if e.hp < e.max_hp * ANGRY else 1.0
+static func hurry(e: Enemies.Foe) -> float: return HURRY if e.hp < e.max_hp * ANGRY else 1.0
 static func room(t: ToyFoes, _dt: float) -> void:   # (it hears how many have been broken, wherever you are)
 	if me != null and me.alive and str(me.k.mode) == "doze" and KitchenFoes.kills >= WAKE_KILLS: _wake(t, me)
 static func _wake(t: ToyFoes, e: Enemies.Foe) -> void:

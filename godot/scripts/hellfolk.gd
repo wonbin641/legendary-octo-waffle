@@ -31,7 +31,8 @@ const ARMOUR := 0.75   # what a warden's plates let through of a shot to the bod
 ## the inquisitor: three parts by his health; his numbers
 const INQ := {"p2": 0.6, "p3": 0.3, "act": [3.2, 2.6, 2.0], "lance": 40.0, "lance_aim": 0.8, "lance_speed": 120.0, "brand": 50.0, "brand_fuse": 1.3, "brand_r": 2.6,
 	"fan_n": 7, "fan_arc": 0.11, "fan_dmg": 16.0, "fan_speed": 34.0, "fan_waves": 3, "port": [0.0, 8.0, 0.0], "imps": [2, 3, 2], "call": [22.0, 20.0, 15.0], "imp_cap": 8,
-	"sweep_r": 5.0, "sweep_dmg": 45.0, "sweep_cd": 3.0, "hold": 10.0, "rage": 1.4, "rouse": 26.0}
+	"sweep_r": 5.0, "sweep_dmg": 45.0, "sweep_cd": 3.0, "hold": 10.0, "rage": 1.4, "rouse": 26.0,
+	"lances": 3, "lance_gap": 0.25, "lance_burn": 3.0, "brands": 3, "brand_gap": 0.15, "brand_off": [2.5, 4.5], "brand_burn": 4.0, "fan_gap": 0.5, "sweep_shove": 7.0, "sweep_burn": 3.0}   # (named for his page in the enemy book: BossPages, 다음 버전, C-ㅂ-16)
 const C_FIRE := Color(1.0, 0.5, 0.12, 0.95); const C_LANCE := Color(1.0, 0.28, 0.1, 0.95); const C_SEAL := Color(1.0, 0.25, 0.12, 0.9); const C_AIM := Color(1.0, 0.12, 0.08, 0.7)
 
 var fk: Folk
@@ -442,7 +443,7 @@ func _inquisitor(e: Enemies.Foe, dt: float, dist: float, _to: Vector2, face_yaw:
 		k.sweep = float(k.sweep) - dt
 		if dist < float(INQ.sweep_r) and absf(fk.player.pos.y - e.pos.y) < 2.0 and float(k.sweep) <= 0.0:
 			k.sweep = float(INQ.sweep_cd); Snd.play("rd_chain_spin", 1.0, e.pos)
-			fk._hurt("sweep", float(INQ.sweep_dmg) * e.dmg_mul, e.pos, "body"); _shove(e.pos, 7.0, 3.5); _burn(3.0)
+			fk._hurt("sweep", float(INQ.sweep_dmg) * e.dmg_mul, e.pos, "body"); _shove(e.pos, INQ.sweep_shove, 3.5); _burn(INQ.sweep_burn)
 		fk.en._ground_move(e, mv.x, mv.y, dt)
 		if e.pos.y < c.y - 0.5: e.pos = c   # (never down in the lava)
 	else: fk.en._ground_move(e, 0.0, 0.0, dt)
@@ -451,16 +452,16 @@ func _inquisitor(e: Enemies.Foe, dt: float, dist: float, _to: Vector2, face_yaw:
 		k.burst_t = float(k.burst_t) - dt * quick
 		if float(k.burst_t) <= 0.0:
 			k.burst = int(k.burst) - 1
-			if str(k.get("run", "")) == "lance": _judge(e); k.burst_t = float(INQ.lance_aim) + 0.25
-			else: _fan(e); k.burst_t = 0.5
+			if str(k.get("run", "")) == "lance": _judge(e); k.burst_t = float(INQ.lance_aim) + float(INQ.lance_gap)
+			else: _fan(e); k.burst_t = INQ.fan_gap
 	elif near and float(k.act) <= 0.0:
 		var pick := randi() % (2 if ph == 1 else 3)
 		match pick:
-			0: k.run = "lance"; k.burst = 3; k.burst_t = 0.0
+			0: k.run = "lance"; k.burst = INQ.lances; k.burst_t = 0.0
 			1:
-				for i in 3:
-					var a := randf() * TAU; var r := 0.0 if i == 0 else randf_range(2.5, 4.5)
-					fk._rune(fk.player.pos + Vector3(cos(a) * r, 0, sin(a) * r), float(INQ.brand_r), float(INQ.brand_fuse) + i * 0.15, float(INQ.brand) * e.dmg_mul, {"col": C_SEAL, "burn": 4.0, "snd": "rd_seal"})
+				for i in int(INQ.brands):
+					var a := randf() * TAU; var r := 0.0 if i == 0 else randf_range(INQ.brand_off[0], INQ.brand_off[1])
+					fk._rune(fk.player.pos + Vector3(cos(a) * r, 0, sin(a) * r), float(INQ.brand_r), float(INQ.brand_fuse) + i * float(INQ.brand_gap), float(INQ.brand) * e.dmg_mul, {"col": C_SEAL, "burn": float(INQ.brand_burn), "snd": "rd_seal"})
 			2: k.run = "fan"; k.burst = int(INQ.fan_waves); k.burst_t = 0.0
 		k.act = float(INQ.act[ph - 1])
 	fk._pose(e, 0.0, dt, "cast" if (int(k.burst) > 0 or float(k.act) > 1.6) else "rest")
@@ -470,7 +471,7 @@ func _judge(e: Enemies.Foe) -> void:
 	var from := fk.en.muzzle_of(e); var tgt := _chest(); var dmg := float(INQ.lance) * e.dmg_mul
 	fk.line(from, tgt, float(INQ.lance_aim), C_AIM); Snd.play("rd_aim", 0.9, from)
 	fk._later.push_back({"t": float(INQ.lance_aim), "f": func() -> void:
-		if e.alive: fk.shoot("lance", from, (tgt - from).normalized() * float(INQ.lance_speed), dmg, 0, "judge", {"burn": 3.0}); Snd.play("rd_lance", 1.0, from)})
+		if e.alive: fk.shoot("lance", from, (tgt - from).normalized() * float(INQ.lance_speed), dmg, 0, "judge", {"burn": float(INQ.lance_burn)}); Snd.play("rd_lance", 1.0, from)})
 
 ## a fan of fire bolts at you
 func _fan(e: Enemies.Foe) -> void:

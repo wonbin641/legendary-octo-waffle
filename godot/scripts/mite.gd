@@ -32,6 +32,7 @@ const WALK := [3.0, 5.0]        # its speed whole, and nearly down to the split
 const STRIDE := 2.6             # a foot steps once its place has moved this far from it
 const STEP_T := 0.34
 const CD := [3.0, 4.6]          # between its attacks (x0.7 near the split)
+const HASTE := 1.4              # ...so many times sooner there than whole
 const BABIES := {"n": [4, 6], "max": 12, "gap": 0.3, "bite": 18.0, "every": 0.9, "speed": 6.6, "reach": 1.35}
 const SPIKE := {"n": [6, 9], "gap": 0.12, "windup": 0.9, "speed": 17.0, "turn": 1.6, "hold": 0.5, "dmg": 60.0, "blast": 2.6, "life": 7.0, "regrow": 5.5}
 ## its stomp (1.42.0): when its front feet come down, s after it starts (one, the other, then both), how long a foot takes to come
@@ -48,7 +49,7 @@ const RING_BAND := 1.1          # a shock's glow on the floor behind its front
 ## top): the glow, the wall's lower and upper parts, two triangles each (+4: the next point's)
 const RING_QUADS := [0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6]
 # ---- phase 2: the saucer, without gravity ----
-const FLY := {"thrust": 12.0, "top": 13.0, "drag": 0.35, "near": 11.0, "far": 22.0, "cd": [2.2, 3.4], "bump": 35.0, "rise": 2.4, "dash": 20.0}
+const FLY := {"thrust": 12.0, "top": 13.0, "drag": 0.35, "near": 11.0, "far": 22.0, "cd": [2.2, 3.4], "bump": 35.0, "rise": 2.4, "dash": 20.0, "dash_t": 1.2}   # (dash_t: how long a dash goes on)
 ## its laser rifle, the one its chest gives you (1.102.0, the owner's: "응애 2페이즈에서 응애가 레이저라이플을 가지고 쏘게하고"), in its
 ## hand all through this phase, pointed at you as far as it turns (MiteArt.hold). Its attack with it (the first once it is up, then
 ## one of its four): the pointer's green beam finds you and stays on, `aim` s, the rifle whining up: get behind something, or keep
@@ -58,6 +59,7 @@ const FLY := {"thrust": 12.0, "top": 13.0, "drag": 0.35, "near": 11.0, "far": 22
 const LASER := {"aim": 1.0, "bursts": 3, "shots": 4, "every": 0.09, "gap": 0.5, "rest": 0.4, "dmg": 15.0, "lag": 0.22, "spread": 0.02, "r": 0.1, "reach": 160.0}
 const DIP := 0.9   # how far the saucer tips its nose down (or up) at you, for its rifle to look over its rim (rad)
 const STAR := {"speed": 14.0, "dmg": 12.0, "r": 0.55, "life": 6.5, "waves": 3, "gap": 0.6, "max": 420, "size": 0.9}   # (a wave's shape: SPIRAL)
+const SPRAY := {"t": 2.6, "every": 0.09, "arms": 5, "slow": 0.85}   # its turning spray: how long, how often each arm lets one go, how many arms, how fast of STAR's
 # ---- the end ----
 const BEG_T := 2.2              # the bare mite comes up to you; then the question
 const BREAK_SIZE := 0.7
@@ -189,7 +191,7 @@ func _robot(e: Enemies.Foe, dt: float, dist: float, face_yaw: float) -> void:
 			var step := sp * dt; var dv := Vector3(goal.x - e.pos.x, 0, goal.z - e.pos.z)
 			if dv.length() > 0.05: dv = dv.limit_length(step); e.pos.x += dv.x; e.pos.z += dv.z
 			R._turn(e, face_yaw, 1.3, dt); _stand(e, dt, {}, _breath(k))
-			k.cd = float(k.cd) - dt * lerpf(1.4, 1.0, frac)
+			k.cd = float(k.cd) - dt * lerpf(HASTE, 1.0, frac)
 			if float(k.cd) <= 0.0: _choose(e)
 		"babies":
 			R._turn(e, face_yaw, 0.8, dt); _stand(e, dt)
@@ -658,7 +660,7 @@ func _attack(e: Enemies.Foe, dt: float, dist: float) -> void:
 			if float(k.t) >= int(STAR.waves) * float(STAR.gap) + 0.5: k.mode = "fly"; k.cd = rnd(FLY.cd[0], FLY.cd[1])
 		"spiral":
 			k.emit = float(k.emit) - dt
-			while float(k.emit) <= 0.0 and float(k.t) < 2.6: k.emit = float(k.emit) + 0.09; _spiral(e, float(k.t))
+			while float(k.emit) <= 0.0 and float(k.t) < float(SPRAY.t): k.emit = float(k.emit) + float(SPRAY.every); _spiral(e, float(k.t))
 			if float(k.t) >= 3.0: k.mode = "fly"; k.cd = rnd(FLY.cd[0], FLY.cd[1])
 		"laser":   # (its bolts: _gun)
 			MiteArt.face(M, "angry")
@@ -673,7 +675,7 @@ func _attack(e: Enemies.Foe, dt: float, dist: float) -> void:
 			if not k.hit and e.pos.distance_to(P.pos + Vector3(0, 0.9, 0)) < 3.6:
 				k.hit = true; var push: Vector3 = ((P.pos + Vector3(0, 0.9, 0)) - e.pos).normalized()
 				if not P.slip(e.pos): P.hurt(float(FLY.bump), e.pos, "body", true); P.vel += push * 9.0; P.shake = maxf(P.shake, 0.5); Snd.play("mite_bump", 1.0, e.pos)
-			if float(k.t) >= 1.2: k.mode = "fly"; k.cd = rnd(FLY.cd[0], FLY.cd[1]); k.v = (k.v as Vector3) * 0.3
+			if float(k.t) >= float(FLY.dash_t): k.mode = "fly"; k.cd = rnd(FLY.cd[0], FLY.cd[1]); k.v = (k.v as Vector3) * 0.3
 		_:
 			k.cd = float(k.cd) - dt
 			if float(k.cd) <= 0.0 and e.los:
@@ -756,10 +758,10 @@ func _spiral(e: Enemies.Foe, t: float) -> void:
 	var P = R.player; var f: Vector3 = (P.pos + Vector3(0, 1.1, 0) - e.pos).normalized()
 	var right: Vector3 = f.cross(Vector3.UP).normalized() if absf(f.y) < 0.98 else Vector3.RIGHT; var up: Vector3 = right.cross(f).normalized()
 	var o := _mouth(e, f)
-	for a in 5:
-		var ang := t * 2.3 + a * TAU / 5.0; var cone := 0.42
-		_star(o, (f + (right * cos(ang) + up * sin(ang)) * cone).normalized() * float(STAR.speed) * 0.85, Color(1.0, 0.85, 0.4) if a % 2 else Color(1.0, 0.6, 0.9))
-	if int(t / 0.09) % 4 == 0: Snd.play("mite_star", 0.7, e.pos)
+	for a in int(SPRAY.arms):
+		var ang := t * 2.3 + a * TAU / float(SPRAY.arms); var cone := 0.42
+		_star(o, (f + (right * cos(ang) + up * sin(ang)) * cone).normalized() * float(STAR.speed) * float(SPRAY.slow), Color(1.0, 0.85, 0.4) if a % 2 else Color(1.0, 0.6, 0.9))
+	if int(t / float(SPRAY.every)) % 4 == 0: Snd.play("mite_star", 0.7, e.pos)
 ## a star bullet from p at v; one of a big spiral (1.57.0) turns at w rad/s about the line from p along ax, with the rest of its wave
 func _star(p: Vector3, v: Vector3, c: Color, ax := Vector3.ZERO, w := 0.0) -> void:
 	if stars.size() >= int(STAR.max): return

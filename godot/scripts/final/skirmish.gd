@@ -37,12 +37,15 @@ static func cards() -> Array:
 	card.call("para_mg", {"arms": "경기관총", "trait": "%d명 · 멀리서 자리를 지킴 · 탄띠가 비면 오래 장전함" % C.para_mg, "skill": "%d~%d발씩 길게 쏘아 고개를 들지 못하게 함" % [KINDS.para_mg.burst[0], KINDS.para_mg.burst[1]]})
 	card.call("para_sap", {"arms": "자동소총 · 수류탄 2개", "trait": "%d명 · 탄약고 문 앞에서 폭약을 지킴" % C.para_sap, "skill": "다른 병사보다 가까이 붙어 싸움"})
 	card.call("para_snipe", {"arms": "저격소총", "trait": "%d명 · 관제탑 난간을 떠나지 않음" % C.para_snipe, "skill": "한 발씩 멀리서 쏨 · 쏘고 나면 %s초쯤 쉼" % Codex.num(K_REST)})
-	card.call("para_chief", {"name": "강하 대대장 (보스)", "arms": "큰 탄창 자동소총 · 수류탄", "trait": "관제탑 앞 · 머리 명중 1.5배 · 보물상자를 떨어뜨림", "skill": "체력 60%에서 연막 속으로 물러나며 증원을 부르고, 28%에서 돌진함", "pay": int(KINDS.para_chief.money) * 20})
+	card.call("para_chief", {"boss": 1, "more": "chief", "arms": "큰 탄창 자동소총 · 수류탄", "trait": "관제탑 앞 · 머리가 약점 · 보물상자를 떨어뜨림", "skill": "체력 %s에서 연막 속으로 물러나며 증원을 부르고, %s에서 또 부름" % [BossBook.pct(Assault.CHIEF_AT[0]), BossBook.pct(Assault.CHIEF_AT[1])], "pay": int(KINDS.para_chief.money) * 20})
 	return out
 const K_REST := 2.7
 
 const TOKENS := [3, 3]            # how many aim at you in earnest at a time: easy, hard
 const HARM := [0.50, 1.0]         # what a round takes off you, of the kind's own
+## a grenade for one who will not leave a corner: how long you have been within so many metres of one spot; from how near and how far one of
+## them throws; s till one of them may throw again (half as long again on the easy mode)
+const NADE := {"still": 4.5, "spot": 3.0, "near": 9.0, "far": 30.0, "wait": [7.0, 10.0]}
 const EYE := 1.58; const EYE_LOW := 1.02
 const STEP_V := 2.5               # m/s, out from behind a corner and back
 const PIN := 1.0                  # s a man keeps his head down after a round has gone by it
@@ -84,7 +87,7 @@ static func limbs(e: Enemies.Foe) -> void: e.parts = [{"o": Vector3(0, 1.66, 0.0
 ## (before Enemies.update: what is between them all)
 func tick(dt: float) -> void:
 	clock += dt; ticks += 1; covers.tick(dt); ways.step(); picks = 3; nade_t -= dt; bark_t -= dt; hard = Store.mode() == "hard"
-	if still_at.distance_squared_to(player.pos) > 9.0: still_at = player.pos; still_t = 0.0
+	if still_at.distance_squared_to(player.pos) > NADE.spot * NADE.spot: still_at = player.pos; still_t = 0.0
 	else: still_t += dt
 	for s in squads: s.step(dt)
 	_boots(dt)
@@ -209,8 +212,8 @@ class Squad:
 			hunt_t = lost + R.randf_range(3.0, 5.0) * slow; var a := pick(func(m: Man) -> float: return -m.off()); if a != null: a.order = "hunt"; a.say = "저쪽을 살펴라!"
 			return
 		if lost < 1.0: hunt_t = R.randf_range(4.0, 6.0) * slow
-		if w.nade_t <= 0.0 and w.still_t > 4.5 and lost < 6.0:
-			var b := pick(func(m: Man) -> float: return -INF if m.nades <= 0 or m.off() < 9.0 or m.off() > 30.0 else R.randf()); if b != null: b.order = "nade"; w.nade_t = R.randf_range(7.0, 10.0) * slow; return
+		if w.nade_t <= 0.0 and w.still_t > NADE.still and lost < 6.0:
+			var b := pick(func(m: Man) -> float: return -INF if m.nades <= 0 or m.off() < NADE.near or m.off() > NADE.far else R.randf()); if b != null: b.order = "nade"; w.nade_t = R.randf_range(NADE.wait[0], NADE.wait[1]) * slow; return
 		if flank_t <= 0.0 and n >= 3:
 			flank_t = R.randf_range(8.0, 13.0) * slow; var c := pick(func(m: Man) -> float: return -INF if m.K.has("blind") else R.randf()); if c != null: c.order = "flank"; c.side = 1 if R.randf() < 0.5 else -1; c.say = "옆으로 돌아라!" if R.randf() < 0.6 else "엄호해!"
 			return
