@@ -276,11 +276,19 @@ def bake(T, extra, ground, lamps, rays=360, log=print):
     mid = np.stack([np.bincount(inv, C[:, j]) / cnt for j in range(3)], 1)
     p, q = P[first], N[first]
     d = mid - p
+    d -= np.minimum(0, (d * q).sum(1))[:, None] * q          # (둥근 것의 점은 이웃 면들의 가운데가 살 속에 있음: 그쪽으로는 옮기지 않음)
     l = np.linalg.norm(d, axis=1)
     far = np.repeat(T['l'] == 4, 3)[first]
     p = p + d * (np.minimum(.07, .3 * l) / np.maximum(l, 1e-9))[:, None] + q * np.where(far, .06, .015)[:, None]
     e, z, b = at(p, q)
     log(f'  점 {len(p)}: {time.time() - t0:.0f}초')
+    # 얇은 것(이음매의 살, 표지판)에 덮인 점은 그 위에서 한 번 더
+    w = np.flatnonzero(b >= .35)
+    if len(w):
+        e2, z2, b2 = at(p[w] + q[w] * .055, q[w])
+        g = b2 < .35
+        e[w[g]], z[w[g]], b[w[g]] = e2[g], z2[g], b2[g]
+        log(f'  묻힌 점 {len(w)} 가운데 {int(g.sum())}은 바로 위에서: {time.time() - t0:.0f}초')
     # 다른 것 속에 묻힌 점은 이웃의 빛을
     ok = b < .35
     F = inv.reshape(-1, 3)
@@ -295,6 +303,14 @@ def bake(T, extra, ground, lamps, rays=360, log=print):
             e[~ok, j] = (np.bincount(F[g].ravel(), np.repeat(me[g, j], 3), len(ok)) / np.maximum(num, 1))[~ok]
         z[~ok] = (np.bincount(F[g].ravel(), np.repeat(mz[g], 3), len(ok)) / np.maximum(num, 1))[~ok]
         ok = ok | (num > 0)
+    # 둥글게 이어진 면은 둘레 면들의 해와 고르게: 점마다 들거나 안 들거나이면 그늘의 가장자리가 면의 모서리를 따라 톱니가 됨
+    c = use & ((nn * nn[:, [1, 2, 0]]).sum(2).min(1) < .9999)
+    st, to = np.zeros(len(v)), np.zeros(len(v), bool)
+    st[use], to[use] = sun[:use.sum()], n[:use.sum()] @ TO_SUN > .01
+    c &= to                                       # (해를 등진 면은 셈에 넣지 않음)
+    w = np.bincount(F[c].ravel(), minlength=len(z))
+    s = np.bincount(F[c].ravel(), np.repeat(st[c], 3), len(z))
+    z = np.where(w > 0, .3 * z + .7 * s / np.maximum(w, 1), z)
     return e[inv].reshape(-1, 3, 3), z[inv].reshape(-1, 3), at
 
 

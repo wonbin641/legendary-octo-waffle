@@ -12,7 +12,7 @@ extends Node
 var args := {}; var main; var R := RandomNumberGenerator.new()
 var way := PackedVector2Array(); var wi := 0; var way_t := 0.0; var goal := Vector3.INF
 
-var hired := false
+var with_us := {}; var hired := false
 func _ready() -> void:
 	if hired: return
 	for a: String in OS.get_cmdline_user_args(): var k := a.trim_prefix("--").split("=", true, 1); args[k[0]] = k[1] if k.size() > 1 else "1"
@@ -92,11 +92,14 @@ func play() -> Dictionary:
 					_walk(pl, false, false)
 		else:
 			cover_t = 0.0; wait_t = 0.0; hide = -1; if pl.duck: main.duck()
-			var to := f.spot(); var dry: bool = float(guns.st().reserve) < 45.0 and is_finite(float(guns.st().reserve))
+			var to := f.spot(); var dry: bool = float(guns.st().reserve) < minf(45.0, float(Custom.weapon(guns.cur).reserve) * 0.25) and is_finite(float(guns.st().reserve))
 			if dry or pl.hp < pl.max_hp * 0.75:      # (rounds or health to be had near by: there first)
 				var b := INF
 				for L: Dictionary in g.loot.list: var lp: Vector3 = L.g.position; var ld := lp.distance_to(pl.pos); if (L.kind == "hp" and pl.hp < pl.max_hp * 0.9 or L.kind == "ammo" and dry) and ld < minf(b, 30.0): b = ld; to = lp
 				if dry: for i in Assault.AMMO.size(): var ad: float = Assault.AMMO[i].distance_to(pl.pos); if f.full[i] and ad < minf(b, 90.0): b = ad; to = Assault.AMMO[i]
+			if f.at == 2 and f.lull > 0 and not dry:      # (somebody in the radar's ring whom one does not see: to look for him, as the line at the top says)
+				var b := INF
+				for m: Skirmish.Man in sk.men.values(): var ld := m.e.pos.distance_to(pl.pos); if m.st != "hang" and Vector2(m.e.pos.x - 146.0, m.e.pos.z - 26.0).length() < Assault.RING and ld < b: b = ld; to = m.e.pos
 			var box = g.loot.pending(); if box != null: to = Vector3(box.x, 0.0, box.z)      # (the commander's chest, before the flag)
 			if way_t <= 0.0 or wi >= way.size() or goal.distance_to(to) > 3.0: goal = to; way_t = 3.0; way = sk.ways.find(pl.pos, to); wi = 0
 			_walk(pl, bare, true)
@@ -109,6 +112,9 @@ func play() -> Dictionary:
 		var held_ := guns.trigger; guns.trigger = fire and burst > 0.0 and (guns.cur != "pistol" or n % 6 < 3); if guns.trigger and not held_: guns.trigger_edge = true
 		guns.ads_held = foe != null and see and foe.off() > 9.0
 		for m: Skirmish.Man in sk.men.values(): if m.e.alert: spent[m.st] = float(spent.get(m.st, 0.0)) + DT
+		if f.mates.with_you():
+			var hot := sk.men.values().any(func(q: Skirmish.Man) -> bool: return q.e.alert and q.e.dist < 60.0)
+			for q: Skirmish.Man in f.mates.men: var k: String = ["m ", "s "][q.role] + (("hot " + q.st + (" sees" if q.sees else "")) if hot else "calm"); with_us[k] = float(with_us.get(k, 0.0)) + DT
 		var q := Time.get_ticks_usec(); main.tick(DT); var ms := (Time.get_ticks_usec() - q) / 1000.0; worst = maxf(worst, ms); work += ms; n += 1; main.hudd.update(DT)
 		if args.has("trace") and n % 60 == 0:
 			var by := {}; for m: Skirmish.Man in sk.men.values(): if m.e.alert: by[m.st] = int(by.get(m.st, 0)) + 1
@@ -116,6 +122,8 @@ func play() -> Dictionary:
 		if args.has("trace") and n % 150 == 0: print("        squads: " + ", ".join(f.squads.keys().filter(func(k: String) -> bool: return f.squads[k].mode != "guard" or f.squads[k].men.is_empty()).map(func(k: String) -> String: return "%s %s %d" % [k, f.squads[k].mode, f.squads[k].men.size()])))
 		if n % 300 == 0: await get_tree().process_frame
 	print("END %s mode %s skill %.2f seed %s: %.0f s, goal %d, kills %d, hp %.0f, hurt %.0f, earned %d, shots %d hits %d heads %d | %.2f ms a tick, %.1f worst | ways %d, %.2f ms most | men's time %s | most seen at once %d" % [g.result if g.result != "" else ("WON" if f.out_t >= 0.0 else "(still on)"), mode, skill, str(args.get("seed", "1")), g.stats.time, f.at + 1, g.kills, pl.hp, hurts, g.stats.earned, guns.shots, guns.hits, g.stats.heads, work / maxi(1, n), worst, sk.ways.count, sk.ways.most / 1000.0, ", ".join(spent.keys().map(func(k: String) -> String: return "%s %.0f" % [k, spent[k]])), most_seen])
+	var wu := with_us.keys(); wu.sort(); print("YOURS " + ", ".join(wu.map(func(k: String) -> String: return "%s %.0f" % [k, with_us[k]])))
+	print("ORDERS %s | yours: %s" % [str(sk.did), str(f.mates.men.map(func(q: Skirmish.Man) -> Array: return [q.role, q.shots, q.idle, q.st]))])
 	return {"goal": f.at, "won": f.out_t >= 0.0, "fell": fell, "by": each, "time": float(g.stats.time), "kills": int(g.kills), "hurt": hurts, "shots": guns.shots, "hits": guns.hits, "worst": worst}
 
 ## along its way: facing where it goes while there is nobody to look at
@@ -141,7 +149,7 @@ func _snap(n: String, wait := 1.2, menu := false) -> void:
 	get_viewport().get_texture().get_image().save_png(str(args.get("out", "/tmp")).path_join(n + ".png")); print("screen %s%s" % [n, ": " + str(main.ui.audit()) if menu else ""])
 ## at the k-th goal, standing at x, z and looking at tx, tz
 func _at(k: int, x: float, z: float, tx: float, tz: float) -> Assault:
-	var f: Assault = main.world.field.fight; f.clear(); Assault.from = k; f.begin(main.game); f.opened(); f.mates.join(Vector3(x, 0, z)) if k > 0 else null
+	var f: Assault = main.world.field.fight; main.game.enemies.clear(); f.clear(); Assault.from = k; f.begin(main.game); f.opened(); f.mates.join(Vector3(x, 0, z)) if k > 0 else null
 	var p: Player = main.player; p.reset(x, z, atan2(-(tx - x), -(tz - z))); p.pos.y = Phys.ground_at(x, main.world.field.land.y(x, z) + 0.5, z, Player.R); p.invuln = 1e9; main.hudd.banner_t = 0.0; main.hudd.banner_a = 0.0; main.hudd.hint_t = 0.0; main.hudd.feed.clear(); return f
 func _screens() -> void:
 	_want = str(args.screens).split(","); TrooperArt.bare = not args.has("guns"); var g: Game = main.game; var ui: Ui = main.ui; Store.save.cleared.push_back(23); Store.save.money = int(args.get("money", "1234000")); seed(5)
@@ -169,6 +177,12 @@ func _screens() -> void:
 	if _asks("store"): var f := _at(1, 57.5, 119.8, 58.0, 122.0); f.clock = 27.0; await _snap("store", 0.8); f.press(); await _snap("store_work", 1.0)
 	if _asks("radar"): var f := _at(2, 139.0, 36.0, 146.0, 24.0); f.told["radar"] = true; f.held = 24.0; await _snap("radar", 1.0)
 	if _asks("nest"): _at(3, 104.0, -52.0, 120.0, -87.0); await _snap("nest", 1.2)
+	if _want.has("plate"):      # (the nest from behind with nobody left at it: its plate up, going over, down)
+		var f := _at(3, 121.2, -88.6, 119.8, -85.6)
+		for n: String in ["nest", "shed"]:
+			for m: Skirmish.Man in f.squads[n].men.duplicate(): main.game.enemies.damage(m.e, 1e6, m.chest(), Vector3(0, 0, 1), false, true)
+		main.player.pitch = -0.16; await _snap("plate_up", 2.0); f.press(); await _on(1.7); await _snap("plate_over", 0.3); await _snap("plate_down", 1.4)
+	if _want.has("beacon"): var f := _at(2, 126.0, 44.0, 146.0, 26.0); f.told["radar"] = true; f.held = 52.0; f.drops = 3; f.hums = 1.0; main.player.pitch = 0.34; await _snap("beacon", 1.0); await _snap("beacon2", 0.45)
 	if _asks("tower"): var f := _at(4, -100.0, -88.0, -112.0, -66.0); f.squads.guard.wake(main.player.pos, 0.0); await _snap("tower", 4.0)
 	if _asks("map"): _at(1, 20.0, 100.0, 60.0, 118.0); await _on(1.5); main.command("map"); await _snap("map", 0.6, true); main.command("mapclose")
 	if _asks("pause"): _at(1, 20.0, 100.0, 60.0, 118.0); await _on(0.4); main.pause_game(); await _snap("pause", 0.8, true); main.resume_game()

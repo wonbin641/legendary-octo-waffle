@@ -24,22 +24,74 @@ func sight(H: Hud, ci, s: Vector2, c: Vector2, touch: bool) -> void:
 	if f.out_t >= 0.0: return
 	# the mark: a post with a flag's point at its foot, the number of the goal in a lozenge, how far; at the edge an arrow instead
 	# (while a hint stands under the crosshair a mark behind it goes up to stand over it: one of the two could not be read)
-	var spots: Array = f.spots(); var tip: float = H._w(m.f_mono, H.hint_text, 12) / 2.0 + 26.0 if H.hint_t > 0.0 and H.hint_at != "map" else 0.0
+	var spots: Array = f.spots(); var tip: float = H._w(m.f_mono, H.hint_text, 12) / 2.0 + 26.0 if H.hint_t > 0.0 and H.hint_at != "map" else 0.0; var side := sides(m, s) if touch else Vector2(INF, INF); var put: Array = []      # (where one stands already: of two in the same place only the nearest)
 	for i in spots.size():
 		var at: Vector3 = spots[i]; var d := Vector2(at.x - pl.pos.x, at.z - pl.pos.z).length(); var p := _at(cam, at); var a := 1.0 if i == 0 else 0.6
 		if d < 3.2: continue
 		if absf(p.x - c.x) < tip and p.y > c.y + 30.0 and p.y < c.y + 90.0: p.y = c.y + 30.0
 		if p != Vector2.INF and room.has_point(p):
+			if put.any(func(q: Vector2) -> bool: return q.distance_to(p) < 30.0): continue
+			put.push_back(p)
 			var r := 11.0 if i == 0 else 8.0; var dim := a * (0.35 if p.distance_to(c) < 46.0 and (m.guns.ads > 0.3 or d < 45.0) else 0.95); _lozenge(ci, p, r + 1.5, Color(0, 0, 0, 0.5 * dim)); _lozenge(ci, p, r, Color(GO, dim))
 			H._t(ci, m.f_bold, str(f.at + 1), p.x, p.y - 8.5, 12 if i == 0 else 11, Color(Hud.NIGHT, dim), "center", false); H._t(ci, m.f_mono, "%dm" % roundi(d), p.x, p.y + r + 3.0, 11 if touch else 12, Color(GO, dim), "center")
 		elif i == 0 or d < 60.0:
-			var yaw := pl.yaw; var dx := at.x - pl.pos.x; var dz := at.z - pl.pos.z; var rot := atan2(dx * cos(yaw) - dz * sin(yaw), -dx * sin(yaw) - dz * cos(yaw)); var w := Vector2(sin(rot), -cos(rot)); var R := Vector2(s.x * 0.30, s.y * (0.30 if not touch else 0.26)); var q := c + Vector2(w.x * R.x, w.y * R.y); var n := w.orthogonal()
+			var yaw := pl.yaw; var dx := at.x - pl.pos.x; var dz := at.z - pl.pos.z; var rot := atan2(dx * cos(yaw) - dz * sin(yaw), -dx * sin(yaw) - dz * cos(yaw)); var w := Vector2(sin(rot), -cos(rot)); var R := Vector2(minf(s.x * 0.30, (side.x if w.x < 0.0 else side.y) - 20.0), s.y * (0.30 if not touch else 0.26)); var q := c + Vector2(w.x * R.x, w.y * R.y); var n := w.orthogonal()
+			if put.any(func(o: Vector2) -> bool: return o.distance_to(q) < 44.0): continue
+			put.push_back(q)
 			var tri := PackedVector2Array([q + w * 13.0, q - w * 6.0 + n * 9.0, q - w * 6.0 - n * 9.0]); ci.draw_colored_polygon(PackedVector2Array([tri[0] + w * 3.0, tri[1] + n * 3.0 - w * 2.0, tri[2] - n * 3.0 - w * 2.0]), Color(0, 0, 0, 0.45 * a)); ci.draw_colored_polygon(tri, Color(GO, 0.95 * a))
-			H._t(ci, m.f_mono, "%dm" % roundi(d), q.x - w.x * 22.0, q.y - w.y * 20.0 - 7.0, 11 if touch else 12, Color(GO, a), "center")
+			H._t(ci, m.f_mono, "%dm" % roundi(d), q.x - w.x * 30.0, q.y - w.y * 22.0 - 7.0, 11 if touch else 12, Color(GO, a), "center")
 	# what your hands are at: a ring round the crosshair filling
 	if f.work:
 		ci.draw_arc(c, 30.0, 0, TAU, 48, Color(0, 0, 0, 0.45), 7.0); ci.draw_arc(c, 30.0, 0, TAU, 48, Color(Hud.INK, 0.25), 4.0); ci.draw_arc(c, 30.0, -PI / 2.0, -PI / 2.0 + TAU * clampf(f.use_k, 0.0, 1.0), 48, GO, 4.0)
 		H._t(ci, m.f_bold, {"charge": "폭약을 걷어내는 중", "nest": "진지를 무너뜨리는 중"}.get(f.what, "태극기를 올리는 중"), c.x, c.y + 40.0, 13, Hud.INK, "center")
+
+# ---------------- on a touch screen: between the arrows and the round buttons (both parts of the final chapter) ----------------
+const SAY := 15.0
+static var _rows: Array = []      # (worked out once for a line: [what it was worked out for, its rows])
+## how far the arrows are to the left of the crosshair, and the nearest button to its right, at the crosshair's own height
+static func sides(m, s: Vector2) -> Vector2:
+	var c := s / 2.0; var out := Vector2(c.x - (m._touch_rects().pad as Rect2).end.x, c.x)
+	for b: Array in m._touch_buttons().values():
+		var at: Vector2 = b[0]; if at.x > c.x and absf(at.y - c.y) < float(b[1]) + s.y * 0.26: out.y = minf(out.y, at.x - float(b[1]) - c.x)
+	return out
+## what is said under the crosshair, in as many rows as it needs there
+static func say(H: Hud, ci, s: Vector2, tx: String, x: float) -> void:
+	var m = H.m; var pad: Rect2 = m._touch_rects().pad; var key := [tx, s, pad]
+	if _rows.is_empty() or _rows[0] != key: _rows = [key, rows(H, tx, 12, s, pad, m._touch_buttons())]
+	for i in _rows[1].size(): H._t(ci, m.f_mono, _rows[1][i], x, s.y / 2.0 + 58.0 + SAY * i, 12, Hud.SODIUM, "center")
+static func rows(H: Hud, tx: String, fs: int, s: Vector2, pad: Rect2, buttons: Dictionary) -> Array:
+	var c := s / 2.0; var y := c.y + 58.0; var out: Array = [tx]
+	for n in range(1, 5):   # (the room beside n rows: enough if it takes no more than that)
+		var foot := y + SAY * n; var left := 8.0; var right := s.x - 8.0
+		if pad.position.y < foot and pad.end.y > y: left = maxf(left, pad.end.x + 8.0)
+		for b: Array in buttons.values():
+			var at: Vector2 = b[0]; var r := float(b[1])
+			if at.y - r >= foot or at.y + r <= y: continue
+			if at.x > c.x: right = minf(right, at.x - r - 8.0)
+			else: left = maxf(left, at.x + r + 8.0)
+		out = broken(H.m.f_mono, tx, fs, 2.0 * minf(c.x - left, right - c.x))
+		if out.size() <= n: break
+	return out
+## a line in rows no wider than `room`: broken at its dots, and between the words of one part only if it must
+static func broken(f: Font, tx: String, fs: int, room: float) -> Array:
+	var out := [""]; var wide := func(q: String) -> bool: return f.get_string_size(q, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room
+	for part: String in tx.split(" · "):
+		var more: String = part if out[-1] == "" else str(out[-1]) + " · " + part
+		if not wide.call(more):
+			out[-1] = more; continue
+		if out[-1] != "": out.push_back("")
+		for w: String in part.split(" "):
+			var on_: String = w if out[-1] == "" else str(out[-1]) + " " + w
+			if out[-1] == "" or not wide.call(on_): out[-1] = on_
+			else: out.push_back(w)
+	return out
+## the big title's size: no wider than what is free on both sides of the middle beside the plate of your health
+static func title(H: Hud, s: Vector2, fs: float) -> float:
+	var room := s.x - 2.0 * ((Hud.vitals_rect(H.m.safe_in) as Rect2).end.x + 8.0); var w := H._w(H.m.f_title, H.banner_big, int(fs)); return fs if w <= room else maxf(26.0, floorf(fs * room / w))
+## where that title begins while it stands there: the notices beside it end short of it
+static func beside(H: Hud, s: Vector2) -> float:
+	if H.banner_a <= 0.0 or H.banner_big == "": return INF
+	var b := Hud.banner_box(s, true, H.top_y); return s.x / 2.0 - maxf(H._w(H.m.f_title, H.banner_big, int(title(H, s, b.y))), H._w(H.m.f_mono, H.banner_small, 13)) / 2.0
 
 static func _lozenge(ci, p: Vector2, r: float, k: Color) -> void: ci.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -r), p + Vector2(r, 0), p + Vector2(0, r), p + Vector2(-r, 0)]), k)
 
@@ -70,7 +122,7 @@ const H1 := 26.0; const H2 := 30.0
 ## the five goals as cells with the one you are at written out; how far down it all reaches
 func box(H: Hud, ci, s: Vector2, c: Vector2, touch: bool) -> float:
 	var m = H.m; var f: Assault = m.world.field.fight; var ins: Array = m.safe_in; var g: Game = m.game; var G: Dictionary = Assault.GOALS[f.at]; var fs := 12 if touch else 13
-	var w := width(s, ins, touch); var r := Rect2(c.x - w / 2.0, 14.0, w, H1 + H2); H._panel(ci, r, Color(Hud.NIGHT, 0.88) if touch else Hud.PANEL)
+	var w := width(s, ins, touch); var r := Rect2(c.x - w / 2.0, 14.0 + (float(ins[1]) if touch else 0.0), w, H1 + H2); H._panel(ci, r, Color(Hud.NIGHT, 0.88) if touch else Hud.PANEL)
 	if _last != f.at:
 		if _last >= 0 and f.at == _last + 1: _pop[_last] = 1.0
 		_last = f.at

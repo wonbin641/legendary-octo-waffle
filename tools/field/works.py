@@ -30,6 +30,79 @@ def vault(S, rows, zs, m, inside=False, smooth=True):
     S.skin(r, m, close=False, flip=((f * out).sum() < 0) != inside, smooth=smooth)
 
 
+def round_solid(S, cx, cz, r, y0, y1, what, body=.36, gap=.12):
+    """둥근 것의 부딪치는 상자들: 몸(반지름 body)이 벽에 붙어 서도 눈이 겉면보다 gap만큼 밖에 있게 여러 겹으로."""
+    a, b = r + gap - body, 0.0
+    while a > .8:
+        b = math.sqrt(max(.04, (r + .2) ** 2 - a * a))
+        S.solid(cx - a, y0, cz - b, cx + a, y1, cz + b, what)
+        q = (r + gap) ** 2 - (b + body) ** 2
+        if q <= body * body:
+            break
+        a = min(a - .1, math.sqrt(q) - body)
+
+
+def mound(S, rows, zs, what, step=1.5, eye=1.62, body=.36, gap=.12):
+    """흙언덕의 부딪치는 상자들: 겉면(rows, zs)을 층마다 따라가, 붙어 서도 눈이 흙 속으로 들어가지 않게."""
+    z = np.arange(zs[0], zs[-1], -.25)
+    R = [np.array(q, float) for q in rows]
+    i = np.clip(np.searchsorted(-np.array(zs, float), -z, side='right') - 1, 0, len(zs) - 2)
+    t = (z - np.array(zs)[i]) / (np.array(zs)[i + 1] - np.array(zs)[i])
+    L = [R[k] * (1 - u) + R[k + 1] * u for k, u in zip(i, t)]
+    peak = max(float(q[:, 1].max()) for q in L)
+
+    def half(q, y):
+        """그 높이에서 겉면의 반너비(왼쪽과 오른쪽 가운데 넓은 쪽)."""
+        w = np.abs(q[:, 0][q[:, 1] >= y])
+        if len(w) == 0:
+            return 0.0
+        k = int(np.argmax(np.where(q[:, 1] >= y, np.abs(q[:, 0]), -1)))
+        o = k - 1 if q[k, 0] < 0 else k + 1
+        if 0 <= o < len(q) and q[o, 1] < y:
+            u = (y - q[o, 1]) / max(1e-6, q[k, 1] - q[o, 1])
+            return float(abs(q[o, 0] + (q[k, 0] - q[o, 0]) * u))
+        return float(w.max())
+    y0 = 0.0
+    while y0 < peak - .5:
+        last = y0 + step + .5 > peak - .15
+        y1 = peak - .15 if last else y0 + step
+        need = min(y0 + eye, y1 - .35)
+        W = np.array([half(q, need) for q in L]) + gap - body
+        on = W > .3
+        k = 0
+        while k < len(z):
+            if not on[k]:
+                k += 1
+                continue
+            e = k
+            while e + 1 < len(z) and on[e + 1] and e + 1 - k < 24 and abs(W[k:e + 2].max() - W[k:e + 2].min()) < .22:
+                e += 1
+            w = float(W[k:e + 1].max())
+            end = z[e] - (.125 if e + 1 < len(z) and on[e + 1] else gap - body + .125)
+            S.solid(-w, y0, min(end, z[k] - .1), w, y1, z[k] + (.125 if k else 0), what)
+            k = e + 1
+        y0 = y1
+
+
+def switch_box(S, x, y, z):
+    """벽에 건 전기함(겉이 z): 두 짝 문, 손잡이, 켜진 작은 등 둘, 위로 들어가는 관."""
+    m, d = S.mat('metal', '8f9a8c', rough=.7, metal=.25), S.mat('metal', '5b635a', rough=.8, metal=.3)
+    S.box(x - .38, y, z, x + .38, y + .80, z + .22, m, b=.015, skip='z')
+    S.box(x - .41, y + .80, z, x + .41, y + .83, z + .27, d, b=.008, skip='z')
+    with S.of(lod=1):
+        for s in (-1, 1):
+            a, b = sorted((x + s * .012, x + s * .355))
+            S.box(a, y + .035, z + .22, b, y + .765, z + .236, m, b=.006, skip='z')
+            S.box(x + s * .045 - .012, y + .33, z + .236, x + s * .045 + .012, y + .47, z + .262, d, b=.005, skip='z')
+            for h in (.12, .66):
+                S.cyl(x + s * .368, y + h - .04, z + .225, .012, y + h + .04, d, n=8)
+        for i in range(5):                            # 바람 구멍
+            S.box(x + .10, y + .10 + i * .032, z + .236, x + .29, y + .112 + i * .032, z + .243, d, skip='z')
+        for i, c in enumerate(('7dff8a', 'ff5a3c')):
+            S.lathe([(.020, 0), (.020, .010), (.012, .020), (.001, .022)], S.mat('metal', c, rough=1.0, kind=LAMP), n=12, c=(x - .25 + i * .07, y + .68, z + .236), ax='z')
+        S.box(x - .30, y + .50, z + .236, x - .13, y + .62, z + .2385, S.mat('plaster', 'e2b437'), skip='z')      # 노란 딱지
+
+
 def ring_face(S, out, inn, z, m, front=1):
     """두 옆모습 사이를 메운 앞면(front 1: +z를 봄)."""
     for i in range(len(out) - 1):
@@ -87,7 +160,7 @@ def block(S, rng, X, Z, floors=2, fh=3.2, base=.45, wallc=IVORY, bandc=BAND, bay
     conc, cope, band = S.mat('concrete', 'a9a598'), S.mat('concrete', 'bdb8aa'), S.mat('plaster', bandc)
     H = base + floors * fh
     tp = H + (top if roof == 'flat' else 0)
-    S.box(-X - .05, -.3, -Z - .05, X + .05, base, Z + .05, conc, skip='yY')
+    S.box(-X - .05, -.3, -Z - .05, X + .05, base, Z + .05, conc, skip='y')
     for nm, hw, d, a in (('f', X, Z, 0), ('r', Z, X, PI / 2), ('b', X, Z, PI), ('l', Z, X, -PI / 2)):
         with S.at(0, 0, 0, a), S.at(0, 0, d):
             holes, burnt = [], []
@@ -345,7 +418,7 @@ def water_tower(S, rng):
     S.lathe([(.5, 17.4), (3.4, 18.2), (4.5, 19.6), (4.6, 20.4), (4.6, 23.2), (4.4, 23.9), (3.2, 24.7), (0.02, 25.3)], t, n=36)
     S.lathe([(4.64, 21.3), (4.64, 22.2)], S.mat('metal', '3d5f88', rough=.8), n=36)
     R = [(5.4 * math.cos(q), 19.5, 5.4 * math.sin(q)) for q in np.linspace(0, 2 * PI, 25)[:-1]]
-    S.lathe([(4.3, 19.42), (5.5, 19.42), (5.5, 19.5), (4.3, 19.5)][::-1], m, n=36, smooth=False)
+    S.lathe([(4.3, 19.42), (5.5, 19.42), (5.5, 19.5), (4.3, 19.5)], m, n=36, smooth=False)
     rail(S, R, 1.0, True)
     with S.at(4.1, 0, 0, PI / 2):
         ladder(S, 0, .5, 19.6, .1)
@@ -358,17 +431,19 @@ def garage(S, rng):
     X, Z, H = 6.6, 3.8, 3.9
     m, c = S.mat('plaster', 'cbc7b6'), S.mat('concrete', 'a9a598')
     k, sh = S.mat('plaster', '8f8d84'), S.mat('corrugated', '7d8a86')
+    S.box(-X, -.2, -Z, X, .13, Z + .7, S.mat('concrete', '9b978b'), skip='y', b=.02)            # 시멘트 바닥(0.12보다 높아야 풀이 나지 않음)
+    S.solid(-X, 0, -Z, X, .13, Z + .7, 'floor')
     for a, hw, d in ((PI / 2, Z, X), (PI, X, Z), (-PI / 2, Z, X)):
         with S.at(0, 0, 0, a), S.at(0, 0, d):
-            hs = [(-1.0, 1.7, 2.0, .9, 'broken')] if a != PI else [(-5.2, 2.2, 1.6, .8, 'slide'), (-.8, 2.2, 1.6, .8, 'broken'), (3.6, 2.2, 1.6, .8, 'slide')]
-            wall(S, -hw, hw, 0, H, m, hs, rng, back=k)
+            hs = [(-1.0, 1.7, 2.0, .9, 'open')] if a != PI else [(-5.2, 2.2, 1.6, .8, 'slide'), (-.8, 2.2, 1.6, .8, 'open'), (3.6, 2.2, 1.6, .8, 'slide')]
+            wall(S, -hw, hw, 0, H, m, hs, rng, back=k, two=True)
             wall_solid(S, -hw, hw, 0, H, hs)
             S.box(-hw, 0, 0, hw, .5, .04, c, skip='z', b=.01)
     with S.at(0, 0, Z):
         for x in (-6.5, -2.2, 2.2, 6.5):
             S.box(max(-X, x - .24), 0, -.34, min(X, x + .24), H, 0, m, b=.02, skip='y')
             S.solid(max(-X, x - .24), 0, -.34, min(X, x + .24), H, 0, 'concrete')
-        S.box(-X, 3.2, -.26, X, H, .02, m, skip='yY')
+        S.box(-X, 3.2, -.26, X, H, .02, m, skip='Y')
         for x in (-4.35, 0, 4.35):
             S.box(x - 1.95, 2.86, -.24, x + 1.95, 3.24, -.08, sh, b=.05)
     S.box(-X - .35, H, -Z - .35, X + .35, H + .22, Z + .75, S.mat('concrete', 'bdb8aa'), b=.03)
@@ -455,10 +530,9 @@ def magazine(S, rng, n, W=9.6, H=5.4, D=17.0):
         k = 1 - max(0, (-z - 9) / (D + 1.6 - 9)) ** 2.1
         q = arc(W + 1.25 - .4 * (1 - k), H + .45, .9, 22) * [1, 1]
         q = np.stack([q[:, 0] * (.86 + .14 * k), q[:, 1] * max(k, 0) + rng.normal(0, .05, len(q)) * (q[:, 1] > .5)], 1)
-        rows.append(q - [0, .05])
+        rows.append(q * [1, .9 if i == 0 else 1] - [0, .05])          # (맨 앞은 앞벽의 비스듬한 어깨 뒤로 숨게 낮춤)
     vault(S, rows, zs, g)
-    for y0, y1, w, d1 in ((0, 1.5, W * .93, D - .5), (1.5, 3.2, W * .78, D - 2), (3.2, 4.6, W * .55, D - 4), (4.6, H + .3, W * .3, D - 6)):
-        S.solid(-w, y0, -d1, w, y1, -.5, 'dirt')
+    mound(S, rows, zs, 'dirt')
     # 환기통
     v = S.mat('metal', '8f9690', rough=.7, metal=.4)
     for z in (-6.0, -12.0):
@@ -486,9 +560,15 @@ def blast_wall(S, rng, L=12.0, h=3.0):
             row.append((x + rng.normal(0, .04) * (0 < t < 1), max(-.06, (h - .45) * (1 - t) ** 1.15 * e + rng.normal(0, .03) * (0 < t < 1) - .06 * (t == 1 or e == 0)), .2 + t * 3.2 * (.35 + .65 * e)))
         rows.append(row)
     S.skin(rows, g, close=False, flip=True)
+    top = rows[0]                          # (벽의 끝보다 밖으로 흘러내린 흙의 등)
+    for a, b in zip(top, top[1:]):
+        if max(abs(a[0]), abs(b[0])) > L / 2 - .3:
+            S.poly([(b[0], -.06, .2), (a[0], -.06, .2), (a[0], max(-.06, a[1]), .2), (b[0], max(-.06, b[1]), .2)], g)
     S.solid(-L / 2, 0, -.2, L / 2, h, .2, 'concrete')
     for y0, y1, z in ((0, .8, 2.5), (.8, 1.7, 1.6), (1.7, h - .5, .8)):
         S.solid(-L / 2, y0, .2, L / 2, y1, z, 'dirt')
+    for s in (-1, 1):                      # (양 끝으로 흘러내린 흙)
+        S.solid(*sorted((s * L / 2, s * (L / 2 + .95)))[:1], 0, .05, sorted((s * L / 2, s * (L / 2 + .95)))[1], 1.5, 1.2, 'dirt')
     S.sign('noentry', -L / 2 + 1.5, 1.7, -.214, 1.3, .87, PI)
     S.sign('pock2', 1.8, 1.5, -.214, 1.5, 1.5, PI)
     S.sign('scorch2', L / 2 - 2.2, 1.0, -.213, 3.4, 2.6, PI)
@@ -580,10 +660,11 @@ def radar(S, rng):
             S.tube([(-.6, 0, z), (-.6, 4.62, z)], .05, st, n=8, caps=False)
     ladder(S, -4.2, 0, y + 1.0, X + .95 - .12)
     S.sign('radar', 0, 3.0, X + .11, 2.6, 1.0)
-    lamp_box(S, 0, 2.86 - .02, X)
+    lamp_box(S, 0, 3.72, X)                          # (간판을 비추는 등은 간판 위에)
     with S.of(lod=1):
         for x in (-2.6, -2.45, -2.3):
-            S.tube([(x, .5, X + .05), (x, 9.3, X + .05)], .03, S.mat('metal', '8b908c', rough=.8), n=6)
+            S.tube([(x, 1.72, X + .05), (x, 9.3, X + .05)], .03, S.mat('metal', '8b908c', rough=.8), n=6)
+    switch_box(S, -2.45, .92, X)                     # 통신병이 레이더를 다시 켜는 전기함(mates.gd의 BOX가 그 앞자리)
     S.sign('pock2', 3.6, 3.9, X + .06, 1.7, 1.7)
     S.sign('scorch1', -3.4, 6.3, X + .055, 3.6, 2.4)
     with S.at(0, 0, X):
@@ -649,7 +730,7 @@ def shelter(S, rng, n, stuff=0):
     vault(S, rows, zz, g)
     ring_face(S, rows[0], O, zf - 3.0, dirt, 1)
     # 뒷벽: 콘크리트, 가운데에 배기 창살, 옆에 사람 문
-    B = arc(12.4, 9.2, .84, 26)
+    B = arc(12.75, 9.55, .84, 26)          # (흙등의 끝을 가리게 조금 크게)
     dx, dw, dh = 6.5, 1.3, 2.25
     for sg, z, mm, W_ in ((-1, zb - .8, conc, B), (1, zb, din, I)):
         top = lambda x, W_=W_: float(np.interp(x, W_[:, 0], W_[:, 1]))
@@ -659,7 +740,8 @@ def shelter(S, rng, n, stuff=0):
             q = [(a, y0, z), (b, y0, z), (b, max(y0, top(b)), z), (a, max(y0, top(a)), z)]
             S.poly(q if sg > 0 else q[::-1], mm)
     vault(S, [B, B], [zb - .5, zb - .8], conc)
-    for q in ([(dx - dw / 2, 0, zb), (dx - dw / 2, 0, zb - .8), (dx - dw / 2, dh, zb - .8), (dx - dw / 2, dh, zb)][::-1], [(dx + dw / 2, 0, zb - .8), (dx + dw / 2, 0, zb), (dx + dw / 2, dh, zb), (dx + dw / 2, dh, zb - .8)][::-1],
+    ring_face(S, B, arc(12.3, 9.1, .84, 26), zb - .5, conc, 1)
+    for q in ([(dx - dw / 2, 0, zb), (dx - dw / 2, 0, zb - .8), (dx - dw / 2, dh, zb - .8), (dx - dw / 2, dh, zb)], [(dx + dw / 2, 0, zb - .8), (dx + dw / 2, 0, zb), (dx + dw / 2, dh, zb), (dx + dw / 2, dh, zb - .8)],
               [(dx - dw / 2, dh, zb - .8), (dx + dw / 2, dh, zb - .8), (dx + dw / 2, dh, zb), (dx - dw / 2, dh, zb)]):
         S.poly(q, conc)
     f = S.mat('metal', '6d776a', rough=.8, metal=.2)
@@ -674,7 +756,7 @@ def shelter(S, rng, n, stuff=0):
             with S.at(-1.8, 1.8 + i * .27, zb + .12, R=turn('x', -.6)):
                 S.box(-2.3, -.1, -.012, 2.3, .1, .012, S.mat('metal', '666c66', rough=.8))
     # 안벽과 갈비뼈
-    zi = [zf - .0, 11, 7, 3, -1, -5, -9, -12.5, zb]
+    zi = [zf, 14.3, 13.6, 12.9, 12.2, 11.5, 10.8, 10, 9.2, 8.4, 7.5, 6.5, 5, 3, -1, -5, -9, -12.5, zb]          # (해가 드는 앞쪽은 촘촘히: 빛의 가장자리가 톱니가 되지 않게)
     vault(S, [I] * len(zi), zi, din, inside=True)
     J = arc(8.98, 7.58, .82, 26)
     for z in (11.5, 7.5, 3.5, -.5, -4.5, -8.5, -12.5):
@@ -719,12 +801,15 @@ def shelter(S, rng, n, stuff=0):
     def half(y, q):
         return float(np.interp(y, q[:14, 1], -q[:14, 0]))
     for y0, y1 in ((0, 1.6), (1.6, 3.4), (3.4, 5.0), (5.0, 6.3)):
-        a, b = half(min(7.7, y0 + (y1 - y0) * .6), I), 11.7
-        for s in (-1, 1):
-            S.solid(*((s * a, y0, zb, s * b, y1, zf) if s > 0 else (-b, y0, zb, -a, y1, zf)), 'concrete')
-    S.solid(-8, 6.3, zb, 8, 9.3, zf, 'concrete')
-    S.solid(-12, 0, zb - .8, dx - dw / 2, 7, zb, 'concrete')
-    S.solid(dx + dw / 2, 0, zb - .8, 12, 7, zb, 'concrete')
+        a = half(min(7.7, y0 + (y1 - y0) * .6), I)
+        for z0, z1, w in ((zf - 3, zf, 11.5), (4, zf - 3, 12.1), (zb, 4, 12.55)):          # (흙등은 뒤로 갈수록 벌어짐)
+            b = min(w - .24, max(11.0, w * math.cos(math.asin(min(1, (y0 + 1.62) / 9.4) ** (1 / .84))) + .12))
+            for s in (-1, 1):
+                S.solid(*((s * a, y0, z0, s * b, y1, z1) if s > 0 else (-b, y0, z0, -a, y1, z1)), 'concrete')
+    for y0, y1, w in ((6.3, 7.5, 9.6), (7.5, 8.5, 7.6), (8.5, 9.25, 4.6)):
+        S.solid(-w, y0, zb, w, y1, zf, 'concrete')
+    S.solid(-12.5, 0, zb - .8, dx - dw / 2, 7, zb, 'concrete')
+    S.solid(dx + dw / 2, 0, zb - .8, 12.5, 7, zb, 'concrete')
     S.solid(dx - dw / 2, dh, zb - .8, dx + dw / 2, 7, zb, 'concrete')
     # 안의 것들
     for i, (nm, x, z, a, sd) in enumerate((('metal_tool_chest', -7.4, 6.0, PI / 2, 1), ('Barrel_01', -7.5, -11.0, .4, 1), ('Barrel_01', -7.6, -11.8, 1.4, 1), ('old_military_compressor', 7.0, 4.2, .1, 1), ('korean_fire_extinguisher_01', -8.1, 11.2, 1.4, 0),
@@ -864,18 +949,26 @@ def fuel(S, rng):
                 r = 7.2 - (1.7 * cr + (.5 if j == 0 else .16) * math.sin(a * 6 + t * 3)) * t * t * 1.4
                 row.append((cx + r * math.cos(a), top * t, cz + r * math.sin(a)))
             rings.append(row)
-        with S.of(soot=.72 if j == 0 else .4):
-            S.skin(rings, S.mat('metal', 'b9aca0' if j else '8a7466', rough=1.1))
-            inn = [[(cx + (x - cx) * .988, y, cz + (z - cz) * .988) for x, y, z in r][::-1] for r in rings]
+        k0 = len(S.soup)
+        S.skin(rings, S.mat('metal', 'b9aca0' if j else '8a7466', rough=1.1))
+        # 그을음: 터진 쪽과 위에서 짙고, 혀처럼 아래로 내려옴
+        c = S.o + S.R @ np.array([cx, 0, cz])
+        v, nn, uv, mt, l, zn, _ = S.soup[k0]
+        w = np.arctan2(*np.moveaxis((v - c) @ S.R, -1, 0)[[2, 0]])
+        tongue = .5 + .5 * np.sin(w * 5 + ph) * np.sin(w * 11 + ph * 3)
+        up = np.clip(v[..., 1] / 9.0, 0, 1)
+        near = (.5 + .5 * np.cos(w - ph)) ** 2
+        S.soup[k0] = (v, nn, uv, mt, l, zn, np.clip((.55 + .5 * up if j == 0 else -.10 + 1.15 * up ** 1.4 * (.45 + .55 * tongue)) + .45 * near * (.3 + .7 * up), 0, 1))
+        inn = [[(cx + (x - cx) * .988, y, cz + (z - cz) * .988) for x, y, z in r][::-1] for r in rings]
         with S.of(soot=.95):
             S.skin(inn, S.mat('metal', '4a3a30', rough=1.2))
+            S.skin([rings[-1], inn[-1][::-1]], S.mat('metal', '4a3a30', rough=1.2))       # 찢긴 가장자리의 두께
         if j:                                 # 주저앉은 지붕
             with S.of(soot=.6):
                 a = -np.arange(n) * 2 * PI / n
                 R = [[(cx + r * math.cos(w) * 7.0, h + .3 * math.sin(5 * w + r * 4), cz + r * math.sin(w) * 7.0) for w in a] for r, h in ((1.0, 8.2), (.75, 7.0), (.4, 6.1), (.04, 5.9))]
-                S.skin(R, S.mat('metal', '8f8378', rough=1.1))
-        S.solid(cx - 6.6, 0, cz - 4.4, cx + 6.6, 7, cz + 4.4, 'steel')
-        S.solid(cx - 4.4, 0, cz - 6.6, cx + 4.4, 7, cz + 6.6, 'steel')
+                S.skin(R, S.mat('metal', '8f8378', rough=1.1), two=True)
+        round_solid(S, cx, cz, 7.2, 0, 7, 'steel')
         with S.of(lod=1):
             st = S.mat('metal', '6f6a66', rough=.9, metal=.3)
             for i in range(24):

@@ -52,7 +52,7 @@ static func draw(tac: TacMap, ci, r: Rect2) -> void:
 	ci.draw_rect(r, Color(236 / 255.0, 230 / 255.0, 216 / 255.0, 0.5), false, maxf(1.0, 1.2 * u))
 	# north, and how long fifty metres are
 	var e := 9.0 * big; ci.draw_rect(Rect2(o.x + e, o.y + e, 30.0 * big, 34.0 * big), TacMap.CHIP); var m0 := o + Vector2(e + 12.0 * big, e + 17.0 * big); BaseMap._arrow(ci, m0 + Vector2(0, 11.0) * big, m0 - Vector2(0, 11.0) * big, TacMap.INKC, 1.8 * big, 6.0 * big); tac._text(ci, tac.f_mono, "N", m0.x + 10.0 * big, m0.y, roundi(11.0 * big), TacMap.INKC)
-	var w := 50.0 * k; ci.draw_rect(Rect2(r.end.x - e - w - 16.0 * big, r.end.y - e - 27.0 * big, w + 16.0 * big, 27.0 * big), TacMap.CHIP); ci.draw_rect(Rect2(r.end.x - e - 8.0 * big - w, r.end.y - e - 8.0 * big, w, 2.5 * big), TacMap.INKC); tac._text(ci, tac.f_mono, "50m", r.end.x - e - 8.0 * big, r.end.y - e - 17.0 * big, roundi(11.0 * big), TacMap.INKC, "right")
+	var w := 50.0 * k; var foot := o.y + e + 27.0 * big; ci.draw_rect(Rect2(r.end.x - e - w - 16.0 * big, o.y + e, w + 16.0 * big, 27.0 * big), TacMap.CHIP); ci.draw_rect(Rect2(r.end.x - e - 8.0 * big - w, foot - 8.0 * big, w, 2.5 * big), TacMap.INKC); tac._text(ci, tac.f_mono, "50m", r.end.x - e - 8.0 * big, foot - 17.0 * big, roundi(11.0 * big), TacMap.INKC, "right")      # (up there: at the foot it lay over the second goal on a small phone)
 
 static func legend() -> Array:
 	return [["me", "나 · 바라보는 방향", TacMap.ME, ""], ["lz", "목표 · 1번부터 차례로", GO, "1"], ["lz", "이미 되찾은 곳", DONE, ""], ["en", "의무병 · 통신병", PAL, ""], ["en", str(KINDS[0][2]), FOE, ""], ["bo", "강하 대대장", FOE, ""], ["cr", "탄약 상자 · 탄약을 채움", AMMO, ""], ["al", "점선 · 다음 목표로 가는 차례", GO, ""]]

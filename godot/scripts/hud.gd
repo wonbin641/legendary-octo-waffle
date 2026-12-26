@@ -287,6 +287,7 @@ func draw(ci) -> void:
 	var hx: float = c.x + (_w(f_mono, ht, 13) * 0.5 + 10.0 if ht != "" and m.v3.up_now else 0.0)   # (3인칭, 1.95.0: to the right of the crosshair, off the hero)
 	if ht != "" and toy_on and touch: toy.line(ci, ht, s, m.v3.up_now, m._touch_rects().pad, m._touch_buttons())
 	elif ht != "" and toy_on: toy.words(ci, ht, hx, c.y + 58, 13)
+	elif ht != "" and touch and (fin or AssaultHud.on(m)): AssaultHud.say(self, ci, s, ht, hx)   # (the final chapter: kept between the arrows and the round buttons, (다음 버전))
 	elif ht != "": _t(ci, f_mono, ht, hx, c.y + 58, 12, SODIUM, "center")
 	# the banner a quarter of the way down; the status line over it; infection's countdown under it
 	if banner_a > 0.0 and banner_big != "":
@@ -294,6 +295,7 @@ func draw(ci) -> void:
 		if toy_on: ToyKit.text(ci, banner_big, c.x, s.y * 0.24, bf, Color(1, 1, 1, banner_a), "center", maxi(4, bf / 7), Color(ToyKit.INK, banner_a)); toy.words(ci, banner_small, c.x, s.y * 0.24 + bf * 1.15 + 6, 15, ToyKit.INK, "center", banner_a)
 		else:
 			var b2 := banner_box(s, touch and g.rm == null, top_y)
+			if touch and (fin or AssaultHud.on(m)): b2.y = AssaultHud.title(self, s, b2.y)   # (its long titles clear of your health, (다음 버전))
 			_t(ci, f_title, banner_big, c.x, b2.x, int(b2.y), bc, "center"); _t(ci, f_mono, banner_small, c.x, b2.x + b2.y * 1.15 + 6, 13, sc2, "center")
 	var stt := _status(pl, g, touch)
 	if stt != "" and toy_on:
@@ -323,7 +325,7 @@ func draw(ci) -> void:
 	if kin < 1.0 and not fin: ci.draw_set_transform(Vector2(0.0, -(1.0 - kin) * 90.0))
 	if not fin: top_y = _topbox(ci, s, c, g, f_mono, f_bold, f_title, touch)
 	if touch:   # (1.65.0: health at the top left, the kill lines under it; the gun's rounds and name are on its buttons)
-		_feed(ci, s, touch, f_body, f_mono, _vitals_touch(ci, g, pl, pct), (m._touch_rects().pad as Rect2).position.y - 4.0, wall_x - 6.0)
+		_feed(ci, s, touch, f_body, f_mono, _vitals_touch(ci, g, pl, pct), (m._touch_rects().pad as Rect2).position.y - 4.0, minf(wall_x, AssaultHud.beside(self, s) if AssaultHud.on(m) else INF) - 6.0)
 		if kin < 1.0: ci.draw_set_transform(Vector2.ZERO)
 		return
 	if not fin: _feed(ci, s, touch, f_body, f_mono)

@@ -46,6 +46,8 @@ const NEST := Vector3(120, 0, -87.6); const PLATE := Vector3(120, 0, -85.92); co
 const AMMO := [Vector3(-64.6, 0, 97.0), Vector3(27.0, 0, 108.0), Vector3(66.5, 0, 103.4), Vector3(127.4, 0, 44.6), Vector3(123.4, 0, -29.0), Vector3(-71.6, 0, -84.0)]
 
 var fd: Field; var game = null; var player: Player; var en: Enemies; var guns: Guns; var sk: Skirmish = null; var mates: Mates = null
+var covers: Covers = null; var ways: FieldWays = null      # the place's, kept from one run to the next
+var tell_t := -1.0
 var film := false                              # (the opening film has them, or the ending has the stage: FieldFilm)
 var at := 0; var t := 0.0; var on := false; var ended := false; var hard := true; var R := RandomNumberGenerator.new()
 static var from := 0                           # the goal the next run begins with (Field.populate: the one the last run had got to; AssaultCard: the one picked)
@@ -95,10 +97,10 @@ func lends() -> bool: return Assault.lends_to(game.bonus_guns)
 
 ## a run begun, from the goal `from`: whoever belongs to what is already done is not there
 func begin(g) -> void:
-	game = g; player = g.player; en = g.enemies; guns = g.guns; hard = Store.mode() == "hard"; R.seed = 2402; on = true; ended = false; t = 0.0; phase = 0; chief = null; told = {}; planes.clear(); folds.clear(); drops = 0; held = 0.0; flag_up = 0.0; out_t = -1.0; jet_t = -1.0; fell_n = 0; g.loot.shape = {"ammo": pouch}
+	game = g; player = g.player; en = g.enemies; guns = g.guns; hard = Store.mode() == "hard"; R.seed = 2402; on = true; ended = false; t = 0.0; tell_t = -1.0; phase = 0; chief = null; told = {}; planes.clear(); folds.clear(); drops = 0; held = 0.0; flag_up = 0.0; out_t = -1.0; jet_t = -1.0; fell_n = 0; g.loot.shape = {"ammo": pouch}
 	var A: Dictionary = Store.save.asl; first = clampi(from, 0, GOALS.size() - 1); paid_from = int(A.at); var goes := first > 0 and first == int(A.at); base_t = float(A.time) if goes else 0.0; base_c = int(A.coins) if goes else 0; banked = 0
 	if first > 0 and not goes: Store.god_run = true      # (a start picked in developer mode: no record of it, and nothing kept)
-	sk = Skirmish.new(en, player, g.proj, fd.world); en.skirmish = sk; sk.game = g; sk.on_fell = _fell; sk.on_land = _landed; squads = {}; charges.clear(); at = first
+	sk = Skirmish.new(en, player, g.proj, fd.world, covers, ways); covers = sk.covers; ways = sk.ways; en.skirmish = sk; sk.game = g; sk.on_fell = _fell; sk.on_land = _landed; squads = {}; charges.clear(); at = first
 	for n: String in SQUADS:
 		var S: Dictionary = SQUADS[n]; if int(S.goal) >= at and not (S.get("comes", false) and int(S.goal) > at): _squad(n)
 	_stand_plate(at < 4); ring0 = maxi(1, left(["ring_l", "ring_r", "inside"])); mates = Mates.new(); mates.setup(self)
@@ -127,7 +129,7 @@ func clear() -> void:
 	for q: Dictionary in planes: _put_by(q.rig)
 	planes.clear(); folds.clear(); squads.clear(); charges.clear(); chief = null; sk = null; jet_t = -1.0; if chute != null and is_instance_valid(chute.mi): chute.begin(); chute.end()
 	hush(); hums = 0.0; runs = false; for m in packs + lamps + jets + [flag, beacon]: if is_instance_valid(m): m.visible = false
-func gone() -> void: clear(); packs.clear(); lamps.clear(); jets.clear(); spare.clear(); plates.clear(); shield = null; fallen = null; flag = null; beacon = null; chute = null; fd = null; game = null; player = null; en = null; guns = null
+func gone() -> void: clear(); packs.clear(); lamps.clear(); jets.clear(); spare.clear(); covers = null; ways = null; plates.clear(); shield = null; fallen = null; flag = null; beacon = null; chute = null; fd = null; game = null; player = null; en = null; guns = null
 
 # ---------------- the goals ----------------
 func now() -> Dictionary: return GOALS[at]
@@ -156,11 +158,14 @@ func _done() -> void:
 	if k + 1 < GOALS.size() and k + 1 >= int(A.at) and not Store.no_record(): A.at = k + 1; A.time = int(base_t + game.stats.time); A.coins = base_c + int(game.conts)
 	Store.persist(); player.hp = minf(player.max_hp, player.hp + 300.0); guns.supply(0.5); Snd.play("clear", 0.6)
 	if k + 1 >= GOALS.size(): out_t = 0.0; return
-	game.say_feed("%s 확보%s · 체력 +300 · 탄약 보급" % [GOALS[k].name, " · +" + Store.won(pay) if pay > 0 else ""]); _goal(k + 1); tell_goal()
+	game.say_feed("%s 확보%s · 체력 +300 · 탄약 보급" % [GOALS[k].name, " · +" + Store.won(pay) if pay > 0 else ""]); _goal(k + 1); tell_t = 2.4      # (what it gave first, then where to go next: one thing at a time)
 	if str(GOALS[k].k) == "apron": _over_you()
+	if str(GOALS[k].k) == "radar": mates.end_radar()
 
 func update(dt: float) -> void:
 	if not on: return
+	if tell_t > 0.0 and not film:
+		tell_t -= dt; if tell_t <= 0.0: tell_goal()
 	t += dt; hard = Store.mode() == "hard"; sk.tick(dt); mates.update(dt); _planes(dt); _canopies(dt); _jets(dt); _packs(dt)
 	if film: return
 	_hums(dt)
@@ -178,12 +183,12 @@ func update(dt: float) -> void:
 ## where to go now: what the mark on the screen stands on
 func spot() -> Vector3:
 	match str(GOALS[at].k):
-		"hq": return GOALS[0].at if left(["ring_l", "ring_r"]) > 0 else Vector3(-80.5, 1.2, 129.6)
+		"hq": return GOALS[0].at if left(["ring_l", "ring_r"]) > 0 else Vector3(mates.spots[0].x, 1.2, mates.spots[0].y)
 		"store":
 			var best: Vector3 = GOALS[1].at; var b := INF
 			for c: Dictionary in charges: if not c.done and player.pos.distance_to(c.at) < b: b = player.pos.distance_to(c.at); best = c.at + Vector3(0, 1.2, 0)
 			return best
-		"radar": return Vector3(146, 1.6, 26) if away else GOALS[2].at
+		"radar": return Vector3(Mates.BOX.x, 2.3, Mates.BOX.y) if told.has("radar") else GOALS[2].at      # (the signaller at his box is who you keep them from)
 		"tower": return chief.e.pos + Vector3(0, 2.3, 0) if chief != null and phase > 0 else GOALS[4].at
 	return GOALS[at].at
 ## all there is to go to now, that one first
@@ -345,7 +350,7 @@ func _put_by(rig) -> void: if is_instance_valid(rig.root): rig.root.visible = fa
 func _planes(dt: float) -> void:
 	for i in range(planes.size() - 1, -1, -1):
 		var q: Dictionary = planes[i]; q.at += q.d * 52.0 * dt; var along: float = (q.at - q.to).dot(q.d); var rig = q.rig; rig.spin = fposmod(rig.spin + dt * 2200.0, 360.0); rig.root.global_transform = Transform3D(AirRaid.facing(q.d), q.at); rig.pose(); q.next -= dt
-		if q.n > 0 and along > -q.w * 1.6 - 14.0 and q.next <= 0.0 and sk != null: q.next = 0.42; q.n -= 1; _jump(q)
+		if q.n > 0 and along > -(q.all - 1) * 0.42 * 52.0 * 0.5 - 12.0 and q.next <= 0.0 and sk != null: q.next = 0.42; q.n -= 1; _jump(q)      # (the middle of their row over the place itself)
 		if along > 700.0: _put_by(rig); planes.remove_at(i)
 func _jump(q: Dictionary) -> void:
 	var side: Vector3 = q.d.cross(Vector3.UP); var land: Vector3 = q.at + side * R.randf_range(-q.w, q.w) * 0.7 + q.d * 12.0; var p := sk.ways.open_at(Vector2(land.x, land.z)); var kind := "para" if q.n != 1 else "para_mg"
@@ -384,9 +389,22 @@ func _things() -> void:
 		var l := MeshInstance3D.new(); l.mesh = bulb; l.material_override = red; l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; l.position = Vector3(0.03, 0.705, 0.02); m.add_child(l); lamps.push_back(l)
 	shield = fd._mesh(_shield_mesh(), own, "Shield"); MoonShadow.caster(shield); _stand_plate()
 	var F: Array = fd.plan.get("flags", []); flag = fd.raise(POLE + Vector3(0, 1.9, 0), float(F[0][3]) if not F.is_empty() else 2.4); flag.visible = false
-	var top := SphereMesh.new(); top.radius = 0.24; top.height = 0.48; top.radial_segments = 14; top.rings = 7; beacon = fd._mesh(top, Gfx.unlit(Color("ff3a28"), false), "Beacon"); beacon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; beacon.position = Vector3(DISH.x, fd.land.y(DISH.x, DISH.z) + 21.2, DISH.z); beacon.visible = false
+	var foot := Vector3(DISH.x, fd.land.y(DISH.x, DISH.z), DISH.z); var mast := fd._mesh(_mast_mesh(), own, "Mast"); mast.position = foot; beacon = fd._mesh(_beacon_mesh(), Gfx.unlit(Color("ff3a28"), false), "Beacon"); beacon.position = foot; beacon.visible = false
+	for m: MeshInstance3D in [mast, beacon]: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	pouch = [_pouch_mesh(), own]
 	for i in 2: var j := fd._mesh(JetNear.flying(), own, "Ours"); j.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; j.visible = false; jets.push_back(j); spare.push_back(_an2())
+## the radar's lamps: one on a mast above its dome, seen from all over the base (on the dome itself the dome hides it from below), and one
+## at each corner of its roof for whoever stands at its foot. The posts with their dark glass; the light in all five, which blink as one
+const BULBS := [[Vector3(0, 23.25, 0), 0.25, 20.9], [Vector3(6.6, 11.2, 6.6), 0.12, 9.75], [Vector3(-6.6, 11.2, 6.6), 0.12, 9.75], [Vector3(6.6, 11.2, -6.6), 0.12, 9.75], [Vector3(-6.6, 11.2, -6.6), 0.12, 9.75]]
+static func _mast_mesh() -> ArrayMesh:
+	var k := ArtKit.new()
+	for b: Array in BULBS:
+		var p: Vector3 = b[0]; var r: float = b[1]; k.paint("c9c8c0", 0.3, 0.6, AirbaseArt.STEEL); BaseKit.rod(k, Vector3(p.x, b[2], p.z), p - Vector3(0, r, 0), r * 0.22); k.paint("4a100c", 0.0, 0.25, AirbaseArt.PLAIN, 0, 0.06); k.ball(p, Vector3.ONE * r * 0.9, 12, 7)
+	return k.mesh()
+static func _beacon_mesh() -> ArrayMesh:
+	var k := ArtKit.new(); k.paint("ff3a28")
+	for b: Array in BULBS: k.ball(b[0], Vector3.ONE * float(b[1]), 14, 7)
+	return k.mesh()
 ## rounds left behind: a canvas pouch, its flap open, brass showing; lit a little of itself, to be seen in the grass
 static func _pouch_mesh() -> ArrayMesh:
 	var k := ArtKit.new(); k.paint("6d7446", 0.0, 0.9, AirbaseArt.CANVAS, 0, 0.30); k.rbox(Vector3(0.34, 0.22, 0.15), Vector3(0, -0.02, 0), 0.03, 2); k.at(Vector3(0, 0.09, -0.075), Vector3(-0.9, 0, 0)); k.rbox(Vector3(0.34, 0.15, 0.022), Vector3(0, 0.075, 0), 0.01, 1); k.pop()

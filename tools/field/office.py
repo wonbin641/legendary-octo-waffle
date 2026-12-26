@@ -30,7 +30,7 @@ def build(S, rng):
     H1 = [(c - 1.3, 1.2, 2.6, 1.5, k) for c, k in G]
     door = (-1.6, P, 3.2, 2.62, 'glassdoor')
     with S.at(0, 0, Z):
-        wall(S, -X, X, P, 3.40, ivory, H1 + [door], rng, back=back, rows=(.9,))
+        wall(S, -X, X, P, 3.40, ivory, H1 + [door], rng, back=back, rows=(.9,), two=True)
         wall(S, CUT, X, 3.40, TOP, ivory, H2, rng, rows=(3.95, 6.2))
         wall_solid(S, -X, X, P, C1, H1 + [door])
         S.solid(CUT, C1, -Z * 2, X, TOP, 0, 'concrete')                       # 위층은 통째로 하나
@@ -39,7 +39,8 @@ def build(S, rng):
                 continue
             top = TOP if x > CUT + .1 else 3.3 + rng.uniform(-.6, .2)
             S.box(max(-X, x - .2), P, 0, min(X, x + .2), top, .09, pale, b=.012, skip='zy')
-        S.box(-X, .3, 0, X, .86, .05, S.mat('concrete', '8f8f88'), skip='z', b=.01)     # 걸레받이
+        for a, b in ((-X, -1.62), (1.62, X)):                                 # 걸레받이(문은 비움)
+            S.box(a, .3, 0, b, .86, .05, S.mat('concrete', '8f8f88'), skip='z', b=.01)
         S.box(CUT, 3.36, 0, X, 3.94, .045, band, skip='z', b=.008)
         S.box(CUT, 6.62, 0, X, 6.74, .07, cope, skip='z', b=.01)
         for x in (-4.4, 8.8, 21.72):
@@ -56,7 +57,7 @@ def build(S, rng):
     B1 = [(-c - 1.2, 1.35, 2.4, 1.3, k) for c, k in ((-19.8, 'slide'), (-15.4, 'broken'), (-11.0, 'slide'), (-4.4, 'slide'), (0.4, 'slide'), (8.4, 'open'), (13.4, 'open'), (17.8, 'open'))]
     B2 = [(-c - 1.2, 4.55, 2.4, 1.35, k) for c, k in ((-11, 'slide'), (-6.6, 'slide'), (-2.2, 'broken'), (2.2, 'slide'), (6.6, 'slide'), (11, 'slide'), (15.4, 'slide'), (19.8, 'slide'))]
     with S.at(0, 0, -Z, math.pi):
-        wall(S, -X, X, P, 3.40, pale, B1, rng, back=back)
+        wall(S, -X, X, P, 3.40, pale, B1, rng, back=back, two=True)
         wall(S, -X, -CUT, 3.40, TOP, pale, B2, rng)
         wall_solid(S, -X, X, P, C1, B1)
         S.box(-X, 3.40, 0, -CUT, 3.70, .04, band, skip='z', b=.008)
@@ -293,7 +294,7 @@ def inside(S, rng):
     # ---- 상황실(상황판, 책상들, 무전기)
     S.sign('map', 13.9, P + 1.75, -iz + .03, 4.4, 1.9)
     S.sign('screen', 20.0 + .0, P + 1.8, -iz + .03, 1.7, 1.05)
-    S.box(11.55, P + .75, -iz, 16.25, P + 2.75, -iz + .025, S.mat('wood', '5d4a38'), skip='z')
+    S.box(11.55, P + .75, -iz, 16.25, P + 2.75, -iz + .025, S.mat('wood', '5d4a38'))      # (뒤의 창을 막은 판: 밖에서도 보임)
     for i, (x, z, a) in enumerate(((9.4, -5.6, 0), (12.1, -4.9, 0), (14.8, -4.9, 0), (17.5, -5.2, .12), (12.1, -2.9, math.pi), (15.2, -3.0, math.pi - .1))):
         S.prop('metal_office_desk', x, P, z, a, solid='metal')
         S.prop('SchoolChair_01', x + rng.uniform(-.4, .4), P, z + (.85 if abs(a) < 1 else -.85), a + math.pi + rng.uniform(-.7, .7))

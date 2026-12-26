@@ -50,7 +50,8 @@ const PIN := 1.0                  # s a man keeps his head down after a round ha
 var en: Enemies; var player: Player; var proj: Proj; var game = null; var world: World = null
 var covers: Covers; var ways: FieldWays; var rng := RandomNumberGenerator.new()
 var squads: Array[Squad] = []; var ours: Squad = null; var men := {}       # (men: a foe -> his Man)
-var hard := true; var clock := 0.0; var tokens := {}; var nade_t := 6.0; var picks := 0; var bark_t := 0.0
+var hard := true; var clock := 0.0; var tokens := {}; var nade_t := 6.0; var picks := 0; var did := {}      # (did: an order -> [how often given, how often somebody went])
+var bark_t := 0.0
 var still_at := Vector3.ZERO; var still_t := 0.0                             # how long you have not left a spot
 var blind := false                                                           # (a film is on: nobody sees you, FieldFilm)
 var ticks := 0                                                               # (frames counted here, so that a fight goes the same however fast it is drawn)
@@ -58,8 +59,9 @@ var aloft := {}                                                              # t
 var barks: Array = []                                                        # what they shout, over their heads: [man, words, s left]
 var on_wake := Callable(); var on_fell := Callable(); var on_land := Callable()  # (squad); (man); (where, his yaw: he is down and his parachute falls together): the stage's
 
-func _init(e: Enemies, p: Player, pr: Proj, w: World) -> void:
-	en = e; player = p; proj = pr; world = w; rng.seed = 24002; covers = Covers.new(); ways = FieldWays.new(); hard = Store.mode() == "hard"
+## (c, y: the place's covers and ways, from the fight before this one in it: Assault.begin)
+func _init(e: Enemies, p: Player, pr: Proj, w: World, c: Covers = null, y: FieldWays = null) -> void:
+	en = e; player = p; proj = pr; world = w; rng.seed = 24002; covers = c if c != null else Covers.new(); ways = y if y != null else FieldWays.new(); hard = Store.mode() == "hard"; covers.fresh(); ways.asked.clear()
 
 ## a squad that holds the ground r m round x, z
 func squad(name: String, x: float, z: float, r: float) -> Squad: var s := Squad.new(); s.w = self; s.name = name; s.at = Vector2(x, z); s.r = r; s.R.seed = rng.randi(); squads.push_back(s); return s
@@ -81,7 +83,7 @@ static func limbs(e: Enemies.Foe) -> void: e.parts = [{"o": Vector3(0, 1.66, 0.0
 # ---------------- each frame ----------------
 ## (before Enemies.update: what is between them all)
 func tick(dt: float) -> void:
-	clock += dt; ticks += 1; covers.tick(dt); ways.step(); picks = 2; nade_t -= dt; bark_t -= dt; hard = Store.mode() == "hard"
+	clock += dt; ticks += 1; covers.tick(dt); ways.step(); picks = 3; nade_t -= dt; bark_t -= dt; hard = Store.mode() == "hard"
 	if still_at.distance_squared_to(player.pos) > 9.0: still_at = player.pos; still_t = 0.0
 	else: still_t += dt
 	for s in squads: s.step(dt)
@@ -204,21 +206,23 @@ class Squad:
 		if next != null and not stay and n0 >= 4 and n <= int(n0 * 0.4) and not next.men.is_empty(): fall_back(); return
 		if go >= maxi(1, (n + 1) / 2): return
 		if lost > hunt_t:      # (nobody has seen you for a while: one goes to look, the others with him a little way)
-			hunt_t = lost + R.randf_range(3.0, 5.0) * slow; var a := pick(func(m: Man) -> float: return -m.off()); if a != null: a.order = "hunt"; w.bark(a, "저쪽을 살펴라!")
+			hunt_t = lost + R.randf_range(3.0, 5.0) * slow; var a := pick(func(m: Man) -> float: return -m.off()); if a != null: a.order = "hunt"; a.say = "저쪽을 살펴라!"
 			return
 		if lost < 1.0: hunt_t = R.randf_range(4.0, 6.0) * slow
 		if w.nade_t <= 0.0 and w.still_t > 4.5 and lost < 6.0:
 			var b := pick(func(m: Man) -> float: return -INF if m.nades <= 0 or m.off() < 9.0 or m.off() > 30.0 else R.randf()); if b != null: b.order = "nade"; w.nade_t = R.randf_range(7.0, 10.0) * slow; return
 		if flank_t <= 0.0 and n >= 3:
-			flank_t = R.randf_range(8.0, 13.0) * slow; var c := pick(func(m: Man) -> float: return -INF if m.K.has("blind") else R.randf()); if c != null: c.order = "flank"; c.side = 1 if R.randf() < 0.5 else -1; w.bark(c, "옆으로 돌아라!" if R.randf() < 0.6 else "엄호해!")
+			flank_t = R.randf_range(8.0, 13.0) * slow; var c := pick(func(m: Man) -> float: return -INF if m.K.has("blind") else R.randf()); if c != null: c.order = "flank"; c.side = 1 if R.randf() < 0.5 else -1; c.say = "옆으로 돌아라!" if R.randf() < 0.6 else "엄호해!"
 			return
 		if push_t <= 0.0:
 			push_t = R.randf_range(4.5, 8.0) * slow / bold; if w.player.hp < w.player.max_hp * 0.35: push_t *= 0.5
-			var d := pick(func(m: Man) -> float: return -INF if m.K.has("blind") else m.off()); if d != null and d.off() > 11.0: d.order = "push"; w.bark(d, "앞으로!")
+			var d := pick(func(m: Man) -> float: return -INF if m.K.has("blind") else m.off()); if d != null and d.off() > 11.0: d.order = "push"; d.say = "앞으로!"
 	func pick(f: Callable) -> Man:
 		var best: Man = null; var b := -INF
-		for m in men: if m.st in ["low", "open", "up"] and m.order == "" and not m.fixed.is_finite() and m.then != "gun": var s: float = f.call(m); if s > b: b = s; best = m
+		for m in men: if m.st in ["low", "open", "up"] and m.order == "" and m.held <= 0.0 and not m.fixed.is_finite() and m.then != "gun": var s: float = f.call(m); if s > b: b = s; best = m
 		return best
+	## whether one more of them may be on his feet and running (no more than half are at once)
+	func may_run() -> bool: return men.filter(func(m: Man) -> bool: return m.st == "run").size() < maxi(1, (men.size() + 1) / 2)
 	func fall_back() -> void:
 		for m in men.duplicate(): men.erase(m); m.sq = next; m.no = next.men.size(); next.men.push_back(m); next.n0 += 1; m.order = "back"
 		if next.men.size() > 0: w.bark(next.men[-1], "물러나라!", 1.6, true)
@@ -235,9 +239,9 @@ class Man:
 	# where he goes: his way; what he has asked for; what then
 	var way := PackedVector2Array(); var wi := 0; var asked := false; var pace := 1.0; var stuck := 0.0; var was := Vector3.ZERO; var vel := Vector3.ZERO; var to_spot := -1; var to_how := 0; var then := ""; var tries := 0
 	# his rifle, and the rest
-	var left := 0; var gap := 0.0; var rest := 0.0; var shows := 0; var mag := 30; var nades := 0; var tossed := false; var order := ""; var side := 0; var pin := 0.0; var wait := 0.0; var wake_t := -1.0; var shots := 0
+	var left := 0; var gap := 0.0; var rest := 0.0; var shows := 0; var mag := 30; var nades := 0; var tossed := false; var order := ""; var side := 0; var say := ""; var held := 0.0; var pin := 0.0; var wait := 0.0; var wake_t := -1.0; var shots := 0
 	# at his post; under his parachute
-	var trod := 0; var nest := false; var fixed := Vector2.INF; var mad := false      # (at a gun that stays where it is; in one spot, whatever comes; the commander's last rush)
+	var idle := 0; var trod := 0; var nest := false; var fixed := Vector2.INF; var mad := false      # (at a gun that stays where it is; in one spot, whatever comes; the commander's last rush)
 	var late := 0.0                              # s he still has the house to watch, though others of his squad fight you
 	var post := Vector3.ZERO; var post_yaw := 0.0; var beat := PackedVector2Array(); var bi := 0; var bt := 0.0; var notice := 0.0; var sway := 0.0; var sink := 5.4; var drift := Vector3.ZERO; var dead_air := false
 
@@ -268,7 +272,7 @@ class Man:
 	func furious() -> void: mad = true; e.speed *= 1.25; _leave(); go("open")
 
 	func step(dt: float) -> void:
-		t += dt; pin = maxf(0.0, pin - dt); var p0 := e.pos
+		t += dt; pin = maxf(0.0, pin - dt); held -= dt; var p0 := e.pos
 		if late > 0.0: late -= dt; if e.dist < 13.0 or pin > 0.0: late = 0.0
 		if wake_t >= 0.0: wake_t -= dt; if wake_t < 0.0: _awake()
 		if e.vel.length_squared() > 0.02 and st != "hang": w.en._ground_move(e, e.vel.x, e.vel.z, dt); e.vel *= exp(-dt * 6.0)
@@ -350,7 +354,7 @@ class Man:
 		var near: Array = []      # (yours: the nearest few of theirs that are up)
 		for m: Man in w.men.values(): if m.e.alert or m.st == "hang" or w.player.pos.distance_squared_to(m.e.pos) < 400.0: var d := me.distance_squared_to(m.e.pos); if d < reach * reach: near.push_back([d - (64.0 if m == foe else 0.0), m])
 		near.sort_custom(func(a: Array, c: Array) -> bool: return a[0] < c[0])
-		for k in mini(4, near.size()): var m: Man = near[k][1]; if Phys.line_of_sight(me, m.chest()) and not w.smoked(me, m.chest()): return m
+		for k in mini(4, near.size()): var m: Man = near[k][1]; if Phys.line_of_sight(me, m.eye()) and not w.smoked(me, m.eye()): return m      # (his head over the sandbags is enough, as yours is for them)
 		return null
 	## what drives him out of where he is: a grenade by him
 	func _heed(_dt: float) -> void:
@@ -376,12 +380,13 @@ class Man:
 		var to := q - p2(); var d := to.length(); if d < 0.06: return true
 		_walk(to / d * minf(v, d / maxf(dt, 0.001)), dt); return d < 0.12
 	func _leave() -> void: w.covers.leave(self); spot = -1; how = 0
-	## a place to hide, and the way there: whether there was one to try
-	func seek(rad: float, want: float, lo: float, hi: float, sd := 0) -> bool:
+	## a place to hide, and the way there: whether there was one to try. apart: another than he is in, at least so far off, from which
+	## he can see whom he fights
+	func seek(rad: float, want: float, lo: float, hi: float, sd := 0, apart := 0.0) -> bool:
 		if fixed.is_finite(): return false
 		if asked or w.picks <= 0: return false
-		w.picks -= 1; var c := w.covers.best(self, e.pos, at, rad, want, lo, hi, R, sd, sq.within if sq != null else Callable(), not (sq != null and sq.mode == "siege"))
-		if c.is_empty() or c[0] == spot: return false
+		w.picks -= 1; var c := w.covers.best(self, e.pos, at, rad, want, lo, hi, R, sd, sq.within if sq != null else Callable(), not (sq != null and sq.mode == "siege"), apart)
+		if c.is_empty() or c[0] == spot or ((apart > 0.0 or us) and not c[2]): return false
 		to_spot = c[0]; to_how = c[1]; w.covers.take(to_spot, self); _ask(w.covers.at[to_spot], "low"); return true
 	func _ask(q: Vector2, then_: String) -> void: asked = true; then = then_; w.ways.ask(e.pos, Vector3(q.x, Covers.foot(q, e.pos.y), q.y), _told)
 	func _told(p: PackedVector2Array) -> void:
@@ -413,6 +418,7 @@ class Man:
 		way = PackedVector2Array(); tries = 0; var th := then; then = ""
 		if to_spot >= 0 and th == "low":
 			spot = to_spot; how = to_how; to_spot = -1; hid = w.covers.at[spot]; out = w.covers.stand(spot, how, Vector2(at.x, at.z)); wait = R.randf_range(0.15, 0.7); bare_t = 0.0; go("low")
+		elif th == "bound": go("open"); seek_t = R.randf_range(1.2, 2.0); shows = 1; left = 0; rest = 0.0; react = _ready() * 0.7
 		elif th == "guard": go("guard")
 		elif th == "lay": go("lay")
 		elif th == "gun":
@@ -430,12 +436,14 @@ class Man:
 			else: bare_t = 0.0
 		if bare_t > 0.45: bare_t = 0.0; _leave(); go("open"); seek_t = 0.0; return
 		if order != "" and t > 0.25 and pin <= 0.4: if _obey(): return
+		if idle > 1 and t > 0.25 and pin <= 0.0 and not asked and _shift(): return
 		wait -= dt * (0.45 if pin > 0.0 else 1.0); if wait > 0.0 or asked: return
 		if lost > 9.0 and not (sq != null and sq.mode == "siege"): wait = 0.6; return      # (nobody knows where you are: he waits)
 		out = w.covers.stand(spot, how, Vector2(at.x, at.z)); shows = R.randi_range(K.show[0], K.show[1]); left = 0; rest = 0.0; react = _ready(); go("up")
 	func _up(dt: float) -> void:
 		if how != Covers.OVER: _creep(out, STEP_V, dt)
-		_face(dt); if not _fire(dt) and t > 0.8: _hide()
+		if sees: idle = 0
+		_face(dt); if not _fire(dt) and t > 0.8: idle += 1; var D: Array = w.did.get_or_add("up", [0, 0]); D[0] += 1; D[1] += 1 if idle > 1 else 0; _hide()
 		elif t > 6.0: _hide()
 	func _hide() -> void: wait = R.randf_range(0.7, 1.7) * (1.0 if w.hard else 1.25); w.tokens.erase(self); go("low")
 	## out in the open: down on a knee and shooting, till he has found something to get behind
@@ -453,17 +461,41 @@ class Man:
 		if mag <= 0 and rig.mag_t < 0.0: rig.reload(); mag = K.mag; rest = TrooperArt.MAG_T
 		_fire(dt)
 	func _obey() -> bool:
-		var o := order; var d := off(); order = ""
+		var o := order; var went := _go_as_told(o); var gone_ := went or asked; var D: Array = w.did.get_or_add(o, [0, 0]); D[0] += 1; D[1] += 1 if gone_ else 0
+		if gone_:
+			if say != "": w.bark(self, say)
+		elif sq != null:      # (he cannot: another may try)
+			held = 7.0; sq.think = minf(sq.think, 0.2)
+			if o == "push": sq.push_t = minf(sq.push_t, 0.8)
+			if o == "flank": sq.flank_t = minf(sq.flank_t, 0.8)
+		say = ""; return went
+	func _go_as_told(o: String) -> bool:
+		var d := off(); order = ""
 		match o:
-			"push": return seek(24.0, clampf(d - 9.0, 8.0, 40.0), 6.0, maxf(8.0, d - 2.0))
-			"flank": return seek(34.0, clampf(d - 3.0, 9.0, 26.0), 6.5, 40.0, side)
+			"push": return seek(24.0, clampf(d - 9.0, 8.0, 40.0), 6.0, maxf(8.0, d - 2.0), 0, 4.0) or _bound()
+			"flank":      # (round to that side, else to the other: from one thing to hide behind to another, or over open ground)
+				for sd: int in [side, -side]: if seek(34.0, clampf(d - 3.0, 9.0, 26.0), 6.5, 40.0, sd, 6.0): return true
+				return _bound(side) or _bound(-side)
 			"hunt":
-				if seek(30.0, 7.0, 3.0, maxf(10.0, d - 3.0)): return true
+				if seek(30.0, 7.0, 3.0, maxf(10.0, d - 3.0), 0, 3.0): return true
 				if d > 5.0 and not asked: _ask(Vector2(at.x, at.z), "open"); return false
 			"back":
 				_leave(); var q := sq.at + Vector2.from_angle(R.randf() * TAU) * minf(sq.r * 0.4, 7.0); var c := w.ways.near(q.x, q.y, 4); if c.x >= 0 and not asked: _ask(Vector2(FieldWays._m(c.x), FieldWays._m(c.y)), "open")
 				return false
 			"nade": tossed = false; rig.toss(); go("throw"); w.bark(self, "수류탄 투척!", 1.2, true); return true
+		return false
+	## he has stood up twice and seen nobody from there, though they know where you are: somewhere he can see you from
+	func _shift() -> bool:
+		if sq == null or sq.mode != "fight" or sq.lost > 8.0 or not sq.may_run(): return false
+		idle = 0; var d := off(); return seek(30.0, clampf(d - 4.0, 8.0, K.want + 8.0), 5.0, maxf(20.0, d + 4.0), 0, 3.0) or _bound()
+	## nothing stands there to hide behind: a rush over open ground, and down on a knee to shoot; nearer to you, or round to a side
+	func _bound(sd := 0) -> bool:
+		var d := off(); if d < (15.0 if sd == 0 else 9.0) or asked or pin > 0.0 or fixed.is_finite() or K.has("blind") or not chance(0.7 if w.hard else 0.5): return false
+		var to := (Vector2(at.x, at.z) - p2()) / d
+		for k in 4:
+			var q := p2() + to.rotated(([0.0, 0.5, -0.5, 0.9][k] if sd == 0 else -sd * [1.1, 0.8, 1.35, 0.6][k]) + R.randf_range(-0.2, 0.2)) * R.randf_range(7.0, 11.0); if not sq.within(q.x, q.y) or not w.ways.fits(q, 0.45): continue
+			var y := Covers.foot(q, e.pos.y); if absf(y - e.pos.y) > 2.5 or not Phys.line_of_sight(Vector3(q.x, y + 1.1, q.y), at + Vector3(0, 1.25, 0)): continue
+			to_spot = -1; _ask(q, "bound"); return true
 		return false
 	func _throw(dt: float) -> void:
 		_face(dt, 12.0)

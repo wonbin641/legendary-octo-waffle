@@ -21,6 +21,7 @@ EDGE = 173.4                 # 기지의 울타리
 def build(only=None):
     S, G = Site(), Ground()
     S.trees, S.flags, S.hedges, S.bare = [], [], [], []
+    S.ground = G.height
 
     def want(k):
         return only is None or k in only
