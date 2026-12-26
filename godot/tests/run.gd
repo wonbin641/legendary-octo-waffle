@@ -39,7 +39,7 @@ var told := 0   # the checks told in this run (ok or FAIL)
 var final_mode := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "closing", "tame", "pc", "arms", "finest", "shut", "edge", "starting", "ship", "patrol", "men", "bugs", "duel", "duelyou", "duelhim", "duelsee", "worn", "endless", "undead", "gfight", "potion", "secret", "guide"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "closing", "tame", "pc", "arms", "finest", "shut", "edge", "starting", "ship", "patrol", "men", "bugs", "duel", "duelyou", "duelhim", "duelsee", "worn", "endless", "undead", "name", "gfight", "potion", "secret", "guide"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -268,6 +268,7 @@ func _only(names: String) -> void:
 			"duelsee": _duel_seen()    # (what is seen of it: the screen, your hand, 응애)
 			"worn": _worn()   # (the docks' containers, cranes and crates grown old: their paint, their rust, nothing that shines)
 			"endless": await _endless()   # (stage 2-N: the endless waves, the guns that stay where they are)
+			"name": _name108()   # (the game's name, wherever it is said, and the folder its saves stay in)
 			"gfight": await _giant_fight()   # (5-2's boss fight)
 			"potion": await _potions()   # (작아지는 약 and 돌아오는 약)
 			"secret": await _secret_film()   # (the film once 5-2 is cleared: his medicine store)
@@ -5036,7 +5037,7 @@ func _ready() -> void:
 		var ms := Store.save0(); ms.cleared = [1, 6]; ms.money = 119000; var mcode := SaveCode.encode(ms)
 		var mt := SaveCode.mail_text(ms, mcode, "2026-11-16 09:30"); var mlines: PackedStringArray = str(mt.body).split("\r\n")
 		final_check("the mail: the code, when it was saved, the stages cleared and the bag, as the browser game writes it",
-			mt.subject == "야르 07 저장 코드 · 2026-11-16 09:30" and mlines[0] == "야르 07 저장 코드" and mlines[2] == mcode and mlines[4] == "저장한 때: 2026-11-16 09:30" and mlines[5] == "깬 스테이지: 1, 1-1"
+			mt.subject == "국방온라인: 야르07 저장 코드 · 2026-11-16 09:30" and mlines[0] == "국방온라인: 야르07 저장 코드" and mlines[2] == mcode and mlines[4] == "저장한 때: 2026-11-16 09:30" and mlines[5] == "깬 스테이지: 1, 1-1"
 			and mlines[6] == "가방: 119,000원" and mlines[8].begins_with("게임 메인 메뉴의 '불러오기'"), mlines)
 		var ml := SaveCode.mail_links(" someone@example.com ", mt.subject, mt.body); var mn := SaveCode.mail_links("not an address", mt.subject, mt.body)
 		final_check("the mail app and Gmail links: to the address when it is one, the code in the body",
@@ -5690,6 +5691,7 @@ func _ready() -> void:
 	_worn()   # (1.107.0: the docks' containers, cranes and crates grown old, in yards of their own)
 	await _endless()   # (1.107.0: stage 2-N, the dead without end, the guns that stay where they are and the gates, on a wall of its own)
 	await _undead_rules()   # (1.107.0: 2-1 lost as stage 2 is, and the dwarf's passive worth nothing in the zombies' stages, in stages of its own)
+	_name108()   # (1.108.0: the game's new name wherever it is said, and the saves where they always were)
 	await _giant_fight()   # ((다음 버전): the fight with him, stage 5-2's, in a bathroom of its own)
 	await _potions()   # ((다음 버전): 작아지는 약 and 돌아오는 약, yours once 5-2 is cleared)
 	await _secret_film()   # ((다음 버전): the film once 5-2 is cleared: the door in the bathroom's wall, his medicine store, and what he did with it)
@@ -10787,7 +10789,7 @@ func _skill174() -> void:
 			if (b as Button).text == t and (b as Button).is_visible_in_tree(): (b as Button).pressed.emit(); return true
 		return false
 	su.show_screen("menu"); su.show_error([{"msg": "boom", "at": "guns.gd:10 fire()"}], "9.9.9", "menu")
-	var e_card := [su.cur, su.er_again.visible, su.er_detail.begins_with("야르 07 9.9.9 · "), su.er_detail.contains("\nboom\nguns.gd:10 fire()\n위치: menu"), su.er_more.text]
+	var e_card := [su.cur, su.er_again.visible, su.er_detail.begins_with("국방온라인: 야르07 9.9.9 · "), su.er_detail.contains("\nboom\nguns.gd:10 fire()\n위치: menu"), su.er_more.text]
 	su.show_error([{"msg": "again", "at": ""}], "9.9.9", "menu"); var e_more: String = su.er_more.text
 	var e_btns := [press.call("계속하기"), press.call("메인 메뉴로"), press.call("내용 복사"), su.er_msg.text.contains("복사했습니다")]
 	final_check("a script error's card: what happened in a line, its details (the version, the time, the error and where, the screens on the way there, the device) to copy for a bug report; 다시 시도 in a fight only; a second error while it is up counts on it, not a card over it; 계속하기 and 메인 메뉴로 say so to Main",
@@ -16370,7 +16372,7 @@ func _savanna_music() -> void:
 		if M.s_part != "fight" or w > 2.0 * BEAT + 0.05 + 2.0 * dt or float(off_grid.call(line, 2.0 * BEAT)) > 0.002 or absf(M.s_time - 12.0 * BAR) > dt or (M.s_deck == deck and absf(line - 12.0 * BAR) > 0.002): slow.push_back([i, w, line, M.s_time, M.s_deck])
 	check(H + "an animal after you, whenever it comes (33 moments through the song): the fight's first bar, its band whole on the first blow, at the song's next half bar: 0.98 s at the most, half of that as a rule", slow.is_empty() and waits.size() == 33 and loud > 0.54 and absf(waits.reduce(func(a, b): return a + b) / 33.0 - BEAT) < 0.1, [slow, waits.max(), waits.reduce(func(a, b): return a + b) / 33.0, loud])
 	fresh.call(12.0 * BAR - 0.4); var on_way: Dictionary = M._s_cue.duplicate(); var dk: int = M.s_deck; var by_itself: float = until.call(at.call({"threat": true, "close": 2}), part.call("fight"), 3.0)
-	check(H + "one that comes as the song is about to pass the fight's bars over: the turn on its way is called off, and the song goes on into them by itself", int(on_way.get("to", -1)) == 20 and by_itself < 0.4 + 2.0 * dt and M.s_deck == dk and M.log.has("savanna cue off") and M.s_time < 12.0 * BAR + 0.03 and M.s_time >= 12.0 * BAR - 0.001, [on_way, by_itself, M.s_time, M.log])
+	final_check(H + "one that comes as the song is about to pass the fight's bars over: the turn on its way is called off, and the song goes on into them by itself", int(on_way.get("to", -1)) == 20 and by_itself < 0.4 + 2.0 * dt and M.s_deck == dk and M.log.has("savanna cue off") and M.s_time < 12.0 * BAR + 0.03 and M.s_time >= 12.0 * BAR - 0.001, [on_way, by_itself, M.s_time, M.log])
 	# ---- the fight going on
 	fresh.call(2.0); var many: Dictionary = at.call({"threat": true, "close": 6}); until.call(many, part.call("fight"), 3.0); run.call(many, 6.0); var lap := []; var t0 := 0.0; var low := 9.0
 	for i in roundi(70.0 / dt):
@@ -16386,13 +16388,13 @@ func _savanna_music() -> void:
 	var lv := []
 	for q: Array in [[{"close": 0}, 0.0], [{"close": 3}, 0.5], [{"close": 6}, 1.0], [{"close": 11}, 1.0], [{"close": 0, "boss": true}, 0.8], [{"close": 6, "boss": true}, 1.0], [{"close": 0, "siege": true}, 1.0], [{"close": 0}, 0.0]]:
 		var c: Dictionary = at.call({"threat": true}); c.merge(q[0], true); hold.call(c, 7.0); lv.push_back([M.s_state, mix_is.call("fight", q[1]), snappedf(heard.call(M.s_deck, "war"), 0.01)])
-	check(H + "how loud the fight's band is: 0.55 to 1 by how many are within 12 m (all of it at six); at least 0.91 with the great gorilla awake about you; all of it in the stampede", lv.all(func(q: Array) -> bool: return q[0] == "fight" and q[1]) and lv[0][2] == 0.55 and lv[4][2] == 0.91, lv)
+	final_check(H + "how loud the fight's band is: 0.55 to 1 by how many are within 12 m (all of it at six); at least 0.91 with the great gorilla awake about you; all of it in the stampede", lv.all(func(q: Array) -> bool: return q[0] == "fight" and q[1]) and lv[0][2] == 0.55 and lv[4][2] == 0.91, lv)
 	# ---- out of it
 	fresh.call(2.0); until.call(many, part.call("fight"), 3.0); run.call(many, 5.0); run.call(calm, 3.0); var still := M.s_state; run.call(many, 1.0); M.log.clear()
 	var t_let: float = until.call(calm, func() -> bool: return M.s_state == "calm", 9.0); var was2 := 0.0; var t_out := 0.0; var war_c: float = heard.call(M.s_deck, "war")
 	while M.s_part != "whistle" and t_out < 4.0: was2 = M.s_time; M.update(dt, calm, dt); t_out += dt
 	var line2: float = was2 + dt - (M.s_time - 20.0 * BAR); var war0: float = heard.call(M.s_deck, "war"); run.call(calm, 1.8); var war2: float = heard.call(M.s_deck, "war"); var then: float = until.call(calm, func() -> bool: return M.s_part != "whistle", 9.0)
-	check(H + "nothing after you any more: the fight three and a half seconds longer (one that comes back within them finds it going on, its band sinking as they are gone), then at the next bar line the whistle, the last of its heart dying away under it, and the dawn",
+	final_check(H + "nothing after you any more: the fight three and a half seconds longer (one that comes back within them finds it going on, its band sinking as they are gone), then at the next bar line the whistle, the last of its heart dying away under it, and the dawn",
 		still == "fight" and absf(t_let - Music.S_LET) <= 2.0 * dt and t_out <= BAR + 0.05 + 2.0 * dt and float(off_grid.call(line2, BAR)) < 0.002 and war_c > 0.54 and war_c < 0.65 and absf(war0 - maxf(0.0, war_c - Music.S_DOWN * t_out)) < 0.03 and war2 < 0.01 and M.s_part == "dawn" and absf(then - 4.0 * BAR + 1.8) < 3.0 * dt, [still, t_let, t_out, line2, war_c, war0, war2, M.s_part, then])
 	fresh.call(2.0); until.call(many, part.call("fight"), 3.0); until.call(many, part.call("song"), 20.0); run.call(many, 0.5); dk = M.s_deck; until.call(calm, func() -> bool: return M.s_state == "calm", 9.0); M.log.clear(); run.call(calm, 3.0); var in_song := [M.s_part, M.s_deck == dk, snappedf(heard.call(M.s_deck, "war"), 0.01), M.log.duplicate()]; until.call(calm, func() -> bool: return M.s_part != "song", 20.0)
 	check(H + "over while the song is on: it goes on as it was, the fight's band alone gone from under it, and then the whistle in its turn", in_song == ["song", true, 0.0, []] and M.s_part == "whistle", [in_song, M.s_part])
@@ -16413,7 +16415,7 @@ func _savanna_music() -> void:
 	fresh.call(2.0); until.call(many, part.call("fight"), 3.0); run.call(many, 3.0); M.log.clear(); var won: Dictionary = at.call({"won": true, "threat": true, "close": 4}); M.update(dt, won, dt); var w_st := M.s_state; until.call(won, part.call("whistle"), 4.0); var w_call := M.log.has("savanna call"); hold.call(won, 5.0); var w_mix: bool = mix_is.call("calm", 1.0)
 	run.call({}, 1.0); var f_mid := M.s_fade; var f_on: Array = on.call(); run.call({}, 1.1); var s_end: Dictionary = M.status()
 	fresh.call(2.0); until.call(many, part.call("fight"), 3.0); run.call({}, 1.9); var l_on := M.s_on; run.call({}, 0.2); var lost := [l_on, M.s_on, M.status().playing.filter(func(n: String) -> bool: return n != "s_call")]
-	check(H + "won: the call and the whistle over the last scene, all of the calm's levels, whatever is still after you; on the results it fades over two seconds and stops; lost or left, the same from where it was; nothing of it anywhere else",
+	final_check(H + "won: the call and the whistle over the last scene, all of the calm's levels, whatever is still after you; on the results it fades over two seconds and stops; lost or left, the same from where it was; nothing of it anywhere else",
 		w_st == "calm" and w_call and w_mix and absf(f_mid - 0.5) < 0.02 and f_on == ["s_band", "s_choir", "s_flute", "s_war"] and s_end.what == "" and not s_end.s_on and s_end.playing.is_empty() and lost == [true, false, []], [w_st, w_call, w_mix, f_mid, f_on, s_end.what, s_end.playing, lost])
 	fresh.call(2.0); until.call(many, part.call("fight"), 3.0); run.call(many, 6.0); var p0b: float = heard.call(M.s_deck, "war"); var p_t := M.s_time; var stop: Dictionary = at.call({"paused": true}); run.call(stop, 6.0); var p1b: float = heard.call(M.s_deck, "war"); var p_st := [M.s_state, M.s_part, absf(M.s_time - p_t - 6.0) < 1e-3]; run.call(many, 0.1); var p2b: float = heard.call(M.s_deck, "war")
 	check(H + "paused (and on the continue screen): all of it at 0.4 as the rest of the music is, going on as it stood; let go, as before", absf(p1b / p0b - 0.4) < 0.01 and absf(p2b / p0b - 1.0) < 0.01 and p_st == ["fight", "fight", true], [p0b, p1b, p2b, p_st])
@@ -16441,7 +16443,7 @@ func _savanna_music() -> void:
 		if not M._s_cue.is_empty() and c_l.is_empty(): c_l = M._s_cue.duplicate()
 		was4 = M.s_time; M.update(dt, many, dt); t_l += dt
 	var ld_line: float = was4 + dt - (M.s_time - 12.0 * BAR); M.lead = 0.0
-	check(H + "the web's lead (there what starts in one frame begins a moment after, all at the one moment): the first bar comes that much later; the second deck is started from that much further on, for a line no nearer than the lead, so it still falls on it",
+	final_check(H + "the web's lead (there what starts in one frame begins a moment after, all at the one moment): the first bar comes that much later; the second deck is started from that much further on, for a line no nearer than the lead, so it still falls on it",
 		absf(ld0 + 0.3) < 1e-6 and absf(ld1 - 1.7) < 1e-4 and ld_dawn and not c_l.is_empty() and float(c_l.left) > 0.3 and absf(float(c_l.from) - fposmod(12.0 * BAR - float(c_l.left) + 0.3, Music.S_LOOP)) < dt + 1e-6 and float(off_grid.call(ld_line, 2.0 * BEAT)) < 0.002, [ld0, ld1, c_l, ld_line])
 	run.call({}, 2.5)
 	# ---- Main's word to it, and what the animals tell it
@@ -16450,7 +16452,7 @@ func _savanna_music() -> void:
 		mn.savanna_for("cutscene", 0, st, false, true, true), mn.savanna_for("playing", 0, st, false, true, false), mn.savanna_for("menu", 0, st, false, false, false), mn.savanna_for("gameover", 0, st, false, true, false)])
 	var others := [1, 2, 4, 5, 6, 9, 10, 11, 13, 14, 15, 16, 17, 19, 20].filter(func(st: int) -> bool: return mn.savanna_for("brief", st, 3, false, false, false) != null or mn.savanna_for("playing", 0, st, false, false, false) != null)
 	var play := {"what": "savanna", "paused": false, "won": false}
-	check(H + "Main's word to it: the briefings of stage 3, 3-1 and 3-2 make it ready; there it plays from the first scene on, paused or not, and over the last scene of one that is won; gone once lost; no other stage's, nor the menu's",
+	final_check(H + "Main's word to it: the briefings of stage 3, 3-1 and 3-2 make it ready; there it plays from the first scene on, paused or not, and over the last scene of one that is won; gone once lost; no other stage's, nor the menu's",
 		sf.all(func(q: Array) -> bool: return q == [{"warm": "savanna"}, play, play, {"what": "savanna", "paused": true, "won": false}, play, {"what": "savanna", "paused": false, "won": true}, {}, null, null]) and others.is_empty(), [sf, others])
 	_savanna_told(mn, H)
 	M.volume = keep[0]; Snd.volume = keep[1]; M.keep_log = keep[2]; M.lead = keep[3]; M.exact = keep[4]; M.log.clear()
@@ -16485,14 +16487,14 @@ func _savanna_told(mn, H: String) -> void:
 		clear.call(); put.call(0, 5.0, {"angry": true, "fury": true, "state": "charge"}); put.call(0, 5.0, q); calmed.push_back(now.call())
 	clear.call(); zebras[0].pos = me + Vector3(0.0, 0.0, 7.0); zebras[0].angry = true; var zeb: Array = now.call()
 	clear.call(); great.pos = me + Vector3(44.0, 0.0, 0.0); great.angry = true; var gr: Array = [now.call()]; great.pos = me + Vector3(46.0, 0.0, 0.0); gr.push_back(now.call()); great.pos = me + Vector3(44.0, 0.0, 0.0); great.caged = true; gr.push_back(now.call())
-	check(H + "what the animals tell it: one is after you within 22 m (28 while one already was), or at a charge within 40; how many of them are within 12 m; one you have ridden, one still in its cage or just let out, a fallen one and a zebra are nobody's danger; the great gorilla awake within 45 m; how far the nearest you could ride is; and nothing as the stage begins",
+	final_check(H + "what the animals tell it: one is after you within 22 m (28 while one already was), or at a charge within 40; how many of them are within 12 m; one you have ridden, one still in its cage or just let out, a fallen one and a zebra are nobody's danger; the great gorilla awake within 45 m; how far the nearest you could ride is; and nothing as the stage begins",
 		start.threat == false and start.close == 0 and not start.boss and none.slice(0, 3) == [false, 0, false] and none[3] > 500.0 and far.slice(0, 2) == [true, 0] and further.map(func(q: Array) -> bool: return q[0]) == [false, true, false] and charge.map(func(q: Array) -> bool: return q[0]) == [true, true, false]
 		and three.slice(0, 2) == [true, 2] and calmed.all(func(q: Array) -> bool: return q[0] == false and q[1] == 0) and zeb == [false, 0, false, 7.0] and gr.map(func(q: Array) -> Array: return [q[0], q[2]]) == [[true, true], [false, false], [false, false]],
 		[start, none, far, further, charge, three, calmed, zeb, gr])
 	# looked over five times a second; the one under you, the stampede and the tamed told each frame
 	clear.call(); var m = mn.new(); m.player.pos = me; pl.pos = me; m.enemies = en; m.world = w; m.game = gm; m.guns = g; gm.calm = 0
 	var t0: Dictionary = m._savanna_music(0.2); put.call(0, 5.0, {"angry": true}); gm.calm = 1; en.animals.m = beasts[1]; var t1: Dictionary = m._savanna_music(0.05); var t2: Dictionary = m._savanna_music(0.2); en.animals.m = null; put.call(0, 25.0); var t3: Dictionary = m._savanna_music(0.2); m.player = null; m.free()
-	check(H + "they are looked over five times a second, and the one under you and how many have let you on told each frame; one already after you is after you till it is 28 m off",
+	final_check(H + "they are looked over five times a second, and the one under you and how many have let you on told each frame; one already after you is after you till it is 28 m off",
 		[t0.threat, t0.riding, t0.tamed, t0.siege] == [false, false, 0, false] and [t1.threat, t1.riding, t1.tamed] == [false, true, 1] and [t2.threat, t2.close] == [true, 1] and t3.threat == true and t3.riding == false, [t0, t1, t2, t3])
 	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
 
@@ -16899,7 +16901,7 @@ func _v3_bodies() -> void:
 		if (R[HeroArt.TO_L] as Vector3).z > (R[HeroArt.FT_L] as Vector3).z - 0.08 or (R[HeroArt.HA_R] as Vector3).x < 0.2 or (R[HeroArt.HA_L] as Vector3).x > -0.2: bad.push_back([kd, "faces the other way"])
 		if int(tris[0]) > 22000 or int(tris[1]) * 4 > int(tris[0]): bad.push_back([kd, "too fine", tris])
 		said[kd] = [tris, tall]
-	check("the hero's two bodies (stand-ins till the owner's photographs; HeroArt): a man of 1.80 m and a woman of 1.72 m, each one mesh of 22,000 triangles at most on the same 23 bones (every corner on bones that are there, its weights 1 in all, every bone with something on it but his ponytail's two) and a plain one of a fifth of that for its shadow, on their feet, facing the way the guns point; the same numbers in both looks, to be changed for the photographs; made once each",
+	final_check("the hero's two bodies (stand-ins till the owner's photographs; HeroArt): a man of 1.80 m and a woman of 1.72 m, each one mesh of 22,000 triangles at most on the same 23 bones (every corner on bones that are there, its weights 1 in all, every bone with something on it but his ponytail's two) and a plain one of a fifth of that for its shadow, on their feet, facing the way the guns point; the same numbers in both looks, to be changed for the photographs; made once each",
 		bad.is_empty() and said.man[1][0] == 1.8 and said.woman[1][0] == 1.72 and HeroArt.mesh("man") != HeroArt.mesh("woman") and HeroArt.KINDS == ["man", "woman"], [bad, said])
 
 ## each of them moving: the feet, the legs, the hands; turning, off the ground, falling and getting up
@@ -16963,12 +16965,12 @@ func _v3_moves() -> void:
 			if t_up < 0 and h.fall == 0.0: t_up = i
 		fell.push_back([kd, snappedf(hips, 0.01), snappedf(head, 0.01), snappedf(lowest, 0.001), t_up, snappedf(h.P[HeroArt.HIPS].y, 0.01)]); fell_ok = fell_ok and hips < 0.16 and head < 0.35 and lowest > 0.025 and t_up > 0 and t_up <= 30 and h.P[HeroArt.HIPS].y > 0.85 and h.ft[0].on and h.ft[1].on
 		h.free()
-	check("the hero's feet carry it (both bodies; ahead, back, to the sides and between, at 1.5 to 8.2 m/s): a foot put down stays just where it is until the body has gone over it, its leg reaching it all the while (2 cm at most out), one foot after the other, as many steps as the way is long, none through the ground",
+	final_check("the hero's feet carry it (both bodies; ahead, back, to the sides and between, at 1.5 to 8.2 m/s): a foot put down stays just where it is until the body has gone over it, its leg reaching it all the while (2 cm at most out), one foot after the other, as many steps as the way is long, none through the ground",
 		walk_bad.is_empty() and walk.size() == 16, [walk_bad, walk])
-	check("the hero's palms are on what they are given to hold (1.8 cm at most off, looking steeply up), standing, running, sprinting, looking up and down", hold.size() == 10 and hold.all(func(d: float) -> bool: return d < 0.018), hold)
-	check("standing, the hero turns to 0.6 rad on feet that do not move; farther round, it steps after with one foot and then the other, never both off the ground, and stands as it stood", turn_ok, turn)
-	check("a jump takes both its feet off the ground, and both are down on it within half a second of landing", air_ok, air)
-	check("fallen, the hero lies on the ground within 1.2 s, no joint of it in the floor (till this check a knee went 16 cm through it, an elbow 11); a coin's rise has it on its feet again within half a second", fell_ok, fell)
+	final_check("the hero's palms are on what they are given to hold (1.8 cm at most off, looking steeply up), standing, running, sprinting, looking up and down", hold.size() == 10 and hold.all(func(d: float) -> bool: return d < 0.018), hold)
+	final_check("standing, the hero turns to 0.6 rad on feet that do not move; farther round, it steps after with one foot and then the other, never both off the ground, and stands as it stood", turn_ok, turn)
+	final_check("a jump takes both its feet off the ground, and both are down on it within half a second of landing", air_ok, air)
+	final_check("fallen, the hero lies on the ground within 1.2 s, no joint of it in the floor (till this check a knee went 16 cm through it, an elbow 11); a coin's rise has it on its feet again within half a second", fell_ok, fell)
 
 ## what is under the crosshair, looked for every frame from behind you: just what a shot's own ray would find, but nobody marked
 func _v3_sight(en: Enemies) -> void:
@@ -16987,7 +16989,7 @@ func _v3_sight(en: Enemies) -> void:
 		if absf(a - b) > 0.021:   # (raycast keeps a part it met first over one up to 2 cm nearer)
 			differ += 1
 			if first.is_empty(): first = [o, d, a, b, r.enemy.type if r != null else ""]
-	check("3인칭: what the crosshair lies on is found (Enemies.sight, every frame) just where a shot's own ray would meet it, on every kind of enemy there is (1,500 rays, the great mite's legs and the living room's toys among them), and nobody is marked as hit by it",
+	final_check("3인칭: what the crosshair lies on is found (Enemies.sight, every frame) just where a shot's own ray would meet it, on every kind of enemy there is (1,500 rays, the great mite's legs and the living room's toys among them), and nobody is marked as hit by it",
 		differ == 0 and marked == 0 and hits > 600 and types.size() == 47, [types.size(), hits, differ, marked, first])   # ((다음 버전): 47 kinds, 5-2's giant of lightning among them, his limbs ten metres long; 1.102.0: 46, 2-2's giant, his 200 heads and all; 1.101.0: 45, 5-1's ten among them; 35 before it)
 
 func _v3_sums() -> void:
@@ -16997,7 +16999,7 @@ func _v3_sums() -> void:
 		var from := Vector3(randf_range(-3, 3), 1.6, randf_range(-3, 3)); var side := randf_range(0.0, 1.3); var up := randf_range(-0.1, 0.7); var y0 := randf_range(-PI, PI); var p0 := randf_range(-0.8, 0.8)
 		var to := from + View3.turn(y0, p0) * Vector3(randf_range(-0.4, 0.4), randf_range(-0.4, 0.4), -1.0).normalized() * randf_range(2.5, 60.0); var q := View3.sight_to(to, from, side, up, y0, p0)
 		var B := View3.turn(q.x, q.y); worst = maxf(worst, (-B.z).angle_to(to - (from + B.x * side + B.y * up)))
-	check("3인칭: the view turned to bring a place under the crosshair brings it there (within a hundredth of a degree), from 2.5 m to 60, whatever the shoulder", worst < 0.00018, snappedf(rad_to_deg(worst), 0.00001))
+	final_check("3인칭: the view turned to bring a place under the crosshair brings it there (within a hundredth of a degree), from 2.5 m to 60, whatever the shoulder", worst < 0.00018, snappedf(rad_to_deg(worst), 0.00001))
 	# who is in the way of the camera (behind you to the right, 2.35 m back)
 	var c := Vector3(0.54, 1.72, 2.35); var f := Vector3(0, 0, -1); var me := Vector3.ZERO
 	var way := func(p: Vector3, was := false, r := 0.35, h := 1.8) -> bool: return View3.in_way(c, f, me, p, r, h, was)
@@ -17028,13 +17030,13 @@ func _v3_hud(gm: Game, cam: Camera3D) -> void:
 	var H := Hud.new(); H.m = M; M.hud = H; H.reset(); var words := "3인칭 시점 · H 키로 1인칭"; var at: Array = []; var w := H._w(M.f_mono, words, 12)
 	for third in [false, true]:
 		M.v3.up_now = third; H.hint(words, 9.0); var r := DrawRec.new(); H.draw(r); at.push_back(snappedf((r.spots.get(words, Vector2(-1, -1)) as Vector2).x - 640.0, 0.1))
-	check("3인칭: what the fight's screen says under the crosshair stands to the right of it, clear of the hero (in 1인칭 in the middle, as ever)", absf(float(at[0]) + w * 0.5) < 1.0 and float(at[1]) >= 8.0 and float(at[1]) < 30.0, [at, w])
+	final_check("3인칭: what the fight's screen says under the crosshair stands to the right of it, clear of the hero (in 1인칭 in the middle, as ever)", absf(float(at[0]) + w * 0.5) < 1.0 and float(at[1]) >= 8.0 and float(at[1]) < 30.0, [at, w])
 	var mid := get_viewport().get_visible_rect().size * 0.5; cam.position = Vector3(0, 30, 0); cam.rotation = Vector3.ZERO; cam.fov = 75.0; var red: Array = []
 	for q: Array in [[INF, 0.0], [0.0, 10.0], [30.0, 0.0], [0.0, 30.0], [170.0, 0.0]]:   # (none; a hair off; well to the side; well up; behind the camera)
 		M.v3.miss = Vector3.INF if q[0] == INF else cam.position + Basis(Vector3.UP, -deg_to_rad(q[0])) * Basis(Vector3.RIGHT, deg_to_rad(q[1])) * Vector3(0, 0, -5)
 		var r := DrawRec.new(); H._scope_and_cross(r, mid * 2.0, mid, M.guns.w(), M.guns, M.player); red.push_back(r.line_cols.count(Hud.ALARM))
 	var per := 16.0 / (mid.y / tan(deg_to_rad(37.5)))   # (the tangent that 16 points are, here)
-	check("3인칭: something close by in the way of a shot that the camera sees past: a red cross where the shot would stop, once that is 16 points or more from the crosshair; none with nothing in the way, nor behind the camera",
+	final_check("3인칭: something close by in the way of a shot that the camera sees past: a red cross where the shot would stop, once that is 16 points or more from the crosshair; none with nothing in the way, nor behind the camera",
 		red == [0, 0, 2, 2, 0] and tan(deg_to_rad(10.0)) < per and tan(deg_to_rad(30.0)) > per, [red, mid, snappedf(per, 0.01)])
 	M.v3.miss = Vector3.INF
 
@@ -17056,7 +17058,7 @@ func _v3_screens(gm: Game) -> void:
 	add_child(u); u.build(); u.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT); u.size = Vector2(1280, 720); u.safe = [0.0, 0.0, 0.0, 0.0]; u.is_touch = false; u.layout()
 	u.show_screen("menu"); var rail := [u.rail_btns.size(), str(u.rail_btns[8].get_meta("label")), str(u.rail_btns[8].get_meta("num"))]; u.rail_btns[8].pressed.emit(); await get_tree().process_frame; await get_tree().process_frame
 	var pic: HeroStage = u.hero_pic; var opened := [u.cur, _v3_rows(u.hero_two), pic.kind, pic.men.size(), pic.is_processing(), pic.vp.render_target_update_mode]
-	check("the 메인메뉴 rail's ninth row (09 주인공) opens 주인공 · 남자와 여자: the two of them side by side in a picture of their own, 남자 and 여자, 1인칭 and 3인칭 to choose from, what is on marked",
+	final_check("the 메인메뉴 rail's ninth row (09 주인공) opens 주인공 · 남자와 여자: the two of them side by side in a picture of their own, 남자 and 여자, 1인칭 and 3인칭 to choose from, what is on marked",
 		rail == [9, "주인공", "09"] and opened == ["hero", [["주인공", ["남자*", "여자"]], ["시점", ["1인칭*", "3인칭"]]], "man", 2, true, SubViewport.UPDATE_ALWAYS], [rail, opened])
 	_v3_btn(u.hero_two, "여자").pressed.emit(); var she := [Store.settings.hero, pic.kind, _v3_rows(u.hero_two)[0][1], told_[0]]
 	_v3_btn(u.hero_two, "3인칭").pressed.emit(); var from_behind := [Store.settings.view3, _v3_rows(u.hero_two)[1][1], Store.settings.seen.get("view", false), told_[0]]
@@ -17071,12 +17073,12 @@ func _v3_screens(gm: Game) -> void:
 	for i in 70: pic._process(1.0 / 30.0)   # (2.3 s: he has come forward onto his ring, she has gone back)
 	var stood := [snappedf(pic.men.man.at.z, 0.02), snappedf(pic.men.woman.at.z, 0.02)]
 	u.back(); var shut := [u.cur, pic.is_processing(), pic.vp.render_target_update_mode]
-	check("on that screen 여자 pressed is the hero from then on and 3인칭 the view (kept, the game told each time, the mark on them); a press on one of the two in the picture picks that one, who steps forward as the other goes back; drawn sideways they turn round and nobody is picked; shut, the picture costs nothing",
+	final_check("on that screen 여자 pressed is the hero from then on and 3인칭 the view (kept, the game told each time, the mark on them); a press on one of the two in the picture picks that one, who steps forward as the other goes back; drawn sideways they turn round and nobody is picked; shut, the picture costs nothing",
 		she == ["woman", "woman", ["남자", "여자*"], 1] and from_behind == [true, ["1인칭", "3인칭*"], true, 2] and turned == [true, "woman"] and he == ["man", "man", ["남자*", "여자"]] and stood == [HeroStage.FRONT, snappedf(HeroStage.BACK, 0.02)] and shut == ["menu", false, SubViewport.UPDATE_DISABLED], [she, from_behind, turned, he, stood, shut])
 	# the settings, and a fight's pause menu
 	u.open_sub("settings"); await get_tree().process_frame; var in_set := _v3_rows(u.screens["settings"]); _v3_btn(u.screens["settings"], "1인칭").pressed.emit(); _v3_btn(u.screens["settings"], "여자").pressed.emit(); var set_now := [Store.settings.view3, Store.settings.hero]; u.close_sub()
 	u.in_stage = true; u.show_screen("pause"); await get_tree().process_frame; var in_pause := _v3_rows(u.screens["pause"]); var said_pc: String = u.view_note(); u.is_touch = true; var said_touch: String = u.view_note(); u.is_touch = false; u.in_stage = false
-	check("the settings and a fight's pause menu have the same two rows, as things stand; the words under them tell of the H key on a computer and not on a touch screen",
+	final_check("the settings and a fight's pause menu have the same two rows, as things stand; the words under them tell of the H key on a computer and not on a touch screen",
 		in_set == [["시점", ["1인칭", "3인칭*"]], ["주인공", ["남자*", "여자"]]] and set_now == [false, "woman"] and in_pause == [["시점", ["1인칭*", "3인칭"]], ["주인공", ["남자", "여자*"]]] and said_pc.contains("H 키") and not said_touch.contains("H 키") and said_touch.contains("3인칭"), [in_set, set_now, in_pause, said_pc, said_touch])
 	# ---- (1.95.1) a button lifts under the mouse (Ui.LIFT) with its edge whole: the scroller of a sheet has room round its list, and
 	# the list is where it was: at the corner of its place in the sheet's column and as wide (less the scroll bar, when there is one)
@@ -27812,3 +27814,72 @@ func _undead_rules() -> void:
 	en.queue_free(); pr.queue_free(); w.queue_free(); cam.queue_free(); fxn.queue_free(); lt.queue_free()
 	for i in 4: await get_tree().process_frame
 	reset_test_state()
+
+# ================= 1.108.0: the game's name ==========
+
+## The owner's (C-28): "이 게임의 제목을 바꾼다. 국방온라인 :야르07 로." That it is this one name wherever a person reads it (the window, the screens, the mail and the
+## error's card, the installer and its shortcuts, the app, the pages, the coin shop, the release); that it fits where it is drawn, at every size of screen; and that
+## the save is still looked for where it has always been, in the folder of the old name: Godot calls that folder after the game, and a new one would be empty
+## (the web's is not in it: the browser keeps it under keys of its own, web_sound.js).
+## Alone too ("-- --only=name")
+func _name108() -> void:
+	reset_test_state(); var root: String = ProjectSettings.globalize_path("res://").path_join("..").simplify_path(); const NAME := "국방온라인: 야르07"; const CF := "application/config/"
+	var read := func(p: String) -> String: return FileAccess.get_file_as_string(root.path_join(p))
+	# where it is written, and the old name nowhere in what is made of it
+	var says := {
+		"godot/export_presets.cfg": ["application/product_name=\"%s\"" % NAME, "application/company_name=\"%s\"" % NAME, "application/file_description=\"%s\"" % NAME, "package/name=\"%s\"" % NAME],
+		"tools/release/release.sh": ["--title \"%s $V\"" % NAME], "tools/build_godot.sh": ["<title>%s</title>" % NAME],
+		"download/Yarr07-Setup.exe/index.html": ["<title>%s · " % NAME, "<h1>%s</h1>" % NAME], "download/Yarr07-myzak.zip/index.html": ["<title>%s · " % NAME, "<h1>%s</h1>" % NAME],
+		"server/src/shop.js": ["`%s 코인 ${r.coins}개`" % NAME, "· %s 코인</title>" % NAME, ">%s<b>07</b> · 코인 상점<" % NAME.trim_suffix("07")]}
+	var bad: Array = []
+	for f: String in says:
+		var t: String = read.call(f)
+		for n: String in says[f]:
+			if not t.contains(n): bad.push_back([f, n])
+		for l: String in t.split("\n"):
+			if (l.contains("야르 07") or l.contains("Yarr! 07")) and not l.contains("before)"): bad.push_back([f, "old", l.strip_edges().left(80)])
+	var mail := SaveCode.mail_text(Store.save0(), "CODE", "2026-12-26 09:30"); var u := _ui(); u.size = Vector2(1280, 720); add_child(u); u._build_title(); u._build_menu(); u._build_error(); u.show_error([{"msg": "boom", "at": "x.gd:1 f()"}], "9.9.9", "menu")
+	var shown := [ProjectSettings.get_setting(CF + "name"), ProjectSettings.has_setting(CF + "name_localized") and not (ProjectSettings.get_setting(CF + "name_localized") as Dictionary).is_empty(), Ui.GAME, Ui.GAME_A + ": " + Ui.GAME_B + Ui.GAME_C,
+		str(mail.subject).begins_with(NAME + " 저장 코드 · "), str(mail.body).begins_with(NAME + " 저장 코드\r\n"), u.er_detail.begins_with(NAME + " 9.9.9 · ")]
+	check("the game is 국방온라인: 야르07 (1.108.0, the owner's) wherever it says its name: its window, its screens, the save code's mail and an error's card, the app, the pages, the coin shop, the release; the name it had is on none of them",
+		bad.is_empty() and shown == [NAME, false, NAME, NAME, true, true, true], [bad, shown])
+	# the installer: the new name, shortcuts Windows can keep a file by (no colon), the old ones taken away, the same place as before
+	var nsi: String = read.call("tools/windows_installer.nsi"); var defs := {}
+	for l: String in nsi.split("\n"):
+		if l.begins_with("!define "): defs[l.get_slice(" ", 1)] = l.get_slice("\"", 1)
+	var acts: Array = Array(nsi.split("\n")).map(func(l: String) -> String: return l.strip_edges()); var into := acts.find("Section \"Install\""); var out := acts.find("Section \"Uninstall\""); var lnk: Array = []
+	for d: String in ["$SMPROGRAMS", "$DESKTOP"]:
+		var gone := acts.find("Delete \"%s\\${OLD}.lnk\"" % d); var made := acts.find("CreateShortcut \"%s\\${LINK}.lnk\" \"$INSTDIR\\Yarr07.exe\" \"\" \"$INSTDIR\\icon.ico\"" % d); var off := acts.find("Delete \"%s\\${LINK}.lnk\"" % d)
+		lnk.push_back(into >= 0 and gone > into and made > gone and out > made and off > out)
+	check("the installer names it so too; its shortcuts, whose names are files', without the colon; the two it made under the old name are taken away, so there are never two of each; where it installs and what it is filed under stay as they were, so it goes over an older version",
+		defs.get("APP") == NAME and defs.get("LINK") == "국방온라인 야르07" and str(defs.LINK).is_valid_filename() and defs.get("OLD") == "야르 07" and lnk == [true, true] and str(defs.get("KEY")).ends_with("\\Uninstall\\Yarr07") and nsi.contains("InstallDir \"$LOCALAPPDATA\\Programs\\Yarr07\""), [defs, lnk])
+	# the save's folder
+	var kept := [ProjectSettings.get_setting(CF + "use_custom_user_dir"), ProjectSettings.get_setting(CF + "custom_user_dir_name"), ProjectSettings.get_setting(CF + "custom_user_dir_name.windows")]
+	check("the saves, the settings and the logs stay in the folder they have always had, of the old name, so an update finds them again (1.108.0)",
+		kept == [true, "godot/app_userdata/Yarr! 07", "Godot/app_userdata/Yarr! 07"] and (OS.get_name() != "Linux" or OS.get_user_data_dir().ends_with("/godot/app_userdata/Yarr! 07")), [kept, OS.get_user_data_dir()])
+	# where it is drawn: letters 0.76 of their size high at most (Black Han Sans), the numerals 0.64
+	var none: Array = []; var tight: Array = []; var seen := 0
+	for ch in NAME:
+		for f: Font in [u.f_title, u.f_body, u.f_bold]:
+			if not f.has_char(ch.unicode_at(0)): none.push_back(ch)
+	for eo in [false, true]:
+		Store.easy_only = eo
+		for s: Array in [[Vector2(1280, 720), 1.0, false], [Vector2(1366, 768), 1.0, false], [Vector2(1920, 1080), 1.0, false], [Vector2(1024, 600), 1.0, false], [Vector2(915, 412), 1.0, true], [Vector2(780, 360), 1.0, true], [Vector2(412, 915), 1.0, true], [Vector2(360, 740), 1.0, true], [Vector2(800, 500), 1.6, true]]:
+			u.size = s[0]; u.zoom = s[1]; u.is_touch = s[2]; u.refresh_title(); var tag := "%dx%d%s" % [s[0].x, s[0].y, " app" if eo else ""]; var lay: Dictionary = u.title_lay
+			if not lay.shown: tight.push_back([tag, "not shown"]); continue
+			var box: Vector2 = (lay.rect as Rect2).size; var fs: int = lay.fs; var at := u.name_at(box, fs); var w1 := u._tw(u.f_title, NAME.trim_suffix("07"), fs); var w2 := u._tw(u.f_title, "07", fs); seen += 1
+			var ink := [Rect2(at.x, at.y - fs * 0.76, w1, fs * 0.76), Rect2(at.x + w1, at.y - fs * 0.64, w2, fs * 0.66)]; var rim := Rect2(Vector2.ZERO, box).grow_individual(-box.x * 0.03, -box.y * 0.12, -box.x * 0.03, -box.y * 0.12)
+			if not ink.all(func(r: Rect2) -> bool: return rim.encloses(r)) or fs < 20 or absf(ink[0].position.x - (box.x - ink[1].end.x)) > 3.0: tight.push_back([tag, box, fs, ink])
+			if lay.code:
+				for l: Array in u.code_at(box):
+					var r := Rect2(l[2].x, l[2].y - l[1] * 0.75, u._tw(u.f_mono, l[0], l[1]), l[1] * 0.77).grow(1.0)
+					if ink.any(func(q: Rect2) -> bool: return q.intersects(r)): tight.push_back([tag, "on its code", l, ink])
+	Store.easy_only = false; u.zoom = 1.0; u.is_touch = false
+	var R: Array = Ui.MARK_RAIL; var S: Array = Ui.MARK_STRIP; var wide := func(m: Array) -> Array: return [u._tw(u.f_title, Ui.GAME_A, m[1]), u._tw(u.f_title, Ui.GAME_B + Ui.GAME_C, m[3])]
+	var a: Array = wide.call(R); var b: Array = wide.call(S)
+	u.size = Vector2(1280, 720); u._layout_menu(); var rail: Array = [absf(a[0] - a[1]) < 3.0, R[0] + maxf(a[0], a[1]) <= u.rail.size.x - 12.0, R[4] - R[3] * 0.76 - R[2] >= 6.0, R[4] <= u.brand.custom_minimum_size.y - 24.0, R[2] - R[1] * 0.76 >= 12.0]
+	u.size = Vector2(740, 320); u._layout_menu(); var line: Array = [absf(b[0] - b[1]) < 2.0, maxf(b[0], b[1]) <= u.strip_brand.custom_minimum_size.x, S[1] >= 11, Ui.TOP / 2.0 + S[2] - S[1] * 0.76 >= 4.0, Ui.TOP / 2.0 + S[4] <= Ui.TOP - 4.0, S[4] - S[3] * 0.76 - S[2] >= 2.0]
+	u.size = Vector2(360, 740); u._layout_menu(); var tall: bool = 14.0 + u._tw(u.f_title, NAME, 26) <= u.size.x - 14.0
+	check("the name fits where it is drawn, at every size of screen (1.108.0): in the middle of its container on the 초기화면, clear of the rim and of the container's own code; on a computer's rail and in a phone's top line in two lines as wide as each other; on an upright phone in one",
+		none.is_empty() and tight.is_empty() and seen == 18 and rail.all(func(o): return o) and line.all(func(o): return o) and tall, [none, tight, seen, a, rail, b, line, tall])
+	u.free()

@@ -36,8 +36,8 @@ for p in "$ART"/part*; do n=$((n+1)); name=game.wasm; [ $n -gt 1 ] && name=game$
 CFG=$(grep -o 'const GODOT_CONFIG = {.*};' "$OUT/index.html" || true)
 [ -n "$CFG" ] || { echo "no GODOT_CONFIG in $OUT/index.html (has Godot's web page changed?): the artifact cannot be made"; exit 1; }
 cat > "$ART/index.html" <<HTML
-<title>Yarr 07 Godot</title>
-<meta name="claude:search" content="야르 07 (Yarr 07): a shooting game played in the browser, in Korean, seen from the first or the third person. You choose easy or hard mode and a stage on a map, then fight through a snowy container yard at night, a village of zombies, a savanna, a spaceship of drones and robots, a house where the toys are the enemies, and a world of elves, dwarves, orcs and demons. Guns to buy and fit out, bosses, records, music and sound. Other names: FPS, 3D shooter, action game, 총게임, 슈팅 게임, 1인칭 슈팅, Godot web game.">
+<title>국방온라인: 야르07</title>
+<meta name="claude:search" content="국방온라인: 야르07 (Yarr 07): a shooting game played in the browser, in Korean, seen from the first or the third person. You choose easy or hard mode and a stage on a map, then fight through a snowy container yard at night, a village of zombies, a savanna, a spaceship of drones and robots, a house where the toys are the enemies, and a world of elves, dwarves, orcs and demons. Guns to buy and fit out, bosses, records, music and sound. Other names: FPS, 3D shooter, action game, 총게임, 슈팅 게임, 1인칭 슈팅, Godot web game.">
 <style>
 :root { --night: #0d1220; --ink: #ece6d8; --sodium: #f2a33a; color-scheme: dark; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --night: #0d1220; --ink: #ece6d8; --sodium: #f2a33a; } }
