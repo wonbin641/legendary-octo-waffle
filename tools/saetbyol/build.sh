@@ -10,4 +10,5 @@ for k in $kinds; do
 	if [ "$from" != game ]; then "$PY" pictures.py "$W/$k" "$A"; fi
 done
 "$GODOT" --headless --path "$R/godot" -s ../tools/saetbyol/pack.gd -- "${bins[@]}"
+GODOT="$GODOT" "$R/tools/pack_res.sh" "$A"/*.res          # (메시 파일을 내용은 그대로 두고 더 작게)
 "$GODOT" --headless --path "$R/godot" --import

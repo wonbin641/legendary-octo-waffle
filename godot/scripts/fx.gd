@@ -90,7 +90,7 @@ class Pool:
 			var k: float = 1.0 - s[0] / s[1]
 			var v: Vector3 = s[3]; v.y -= s[7] * dt; v *= exp(-s[8] * dt)
 			var q: Vector3 = s[2] + v * dt
-			var fy := 0.0 if Phys.PIT == null else Phys.floor_y(q.x, q.z)
+			var fy := 0.0 if Phys.PIT == null and Phys.land == null else Phys.floor_y(q.x, q.z)
 			if q.y < fy + 0.02: q.y = fy + 0.02; v.y *= -0.35; v.x *= 0.6; v.z *= 0.6
 			s[2] = q; s[3] = v
 			var c: Color = s[6]; var z: float = lerpf(s[4], s[5], k); var r := rx * z; var u := uy * z; var o := n * 4

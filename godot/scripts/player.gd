@@ -100,6 +100,15 @@ var hp := 1000.0
 const MAX_HP := 1000.0
 var max_hp := MAX_HP    # (a realm battle: your people's health)
 var eye := EYE          # (and its height)
+## crouching (최종장2's fight among sandbags, 1.110.0): only where the stage lets you. C goes down and up again (duck), Ctrl holds
+## you down (duck_held); a run or a jump gets you up. How far down you are: low (0..1); the eye, what a round can strike and the
+## pace go with it
+const DUCK_EYE := 0.98; const DUCK_H := 1.14; const DUCK_V := 0.5; const DUCK_T := 0.17
+var may_duck := false; var duck := false; var duck_held := false; var low := 0.0
+func height() -> float: return lerpf(HEIGHT, DUCK_H, low)
+func _crouch(dt: float) -> void:
+	if (in_run and in_f > 0.3 and not no_sprint) or jump_buf > 0.0 or jet_on or not grounded: duck = false
+	low = move_toward(low, 1.0 if (duck or duck_held) and grounded and not sprinting and not jet_on else 0.0, dt / DUCK_T); eye = lerpf(EYE, DUCK_EYE, smoothstep(0.0, 1.0, low))
 var realm := false      # in a realm battle: the fight there does its own sums; no jetpack, helmet or vest
 var air_max := 0        # jumps you may take in the air (an elf: one)
 var air_n := 0
@@ -133,6 +142,10 @@ var carry_mul := 1.0    # stage 5's battery in your arms: a little slower
 var held := false       # stage 5's bedtime: in the owner's hand (it moves you; you can only look about)
 var post = null         # (2-N, 1.107.0) GunPosts, while you are at one of its guns: it holds you there, and you look within its arc
 var view_at := Vector3.ZERO; var view_off := Vector3.ZERO   # (where your eye was at it; and what is left of the way back up from it)
+## the eye coming over from where it was to where it now is, in `s` seconds (getting down from 최종장1's Vulcan, 1.110.0): the picture only; none with 움직임 줄이기
+var _eye_from := Vector3.ZERO; var _eye_t := 0.0; var _eye_s := 1.0
+func come_from(p: Vector3, s: float) -> void: _eye_from = p; _eye_s = s; _eye_t = s if calm_k > 0.0 else 0.0
+var seat = null   # what you sit at all through a stage (Flak, 최종장1's Vulcan): it puts you, your eye and the camera where they are, (1.110.0)
 var say: Callable = Callable()       # a line for the feed (helmet broken, vest worn out, jetpack)
 # the jetpack: double-tap jump to lift off; jump goes up, Ctrl or C down; 10 seconds, one use
 ## (4-3, 1.39.0, the owner's) the hall without gravity: you float (_float), moved only by your guns' kick, each shot pushing you
@@ -235,7 +248,7 @@ func hurt(dmg: float, from: Vector3, zone := "body", sure := false) -> void:
 		if realm_hurt.is_valid() and invuln <= 0.0 and hp > 0.0: realm_hurt.call(dmg, from, zone)
 		return
 	if invuln > 0.0 or hp <= 0.0: return
-	if not sure and zone != "fire" and zone != "fall" and slip(from): return
+	if not sure and zone != "fire" and zone != "fall" and seat == null and slip(from): return
 	if no_hp:
 		shake = maxf(shake, 0.2)
 		if on_hurt.is_valid(): on_hurt.call(20.0, from)
@@ -243,7 +256,7 @@ func hurt(dmg: float, from: Vector3, zone := "body", sure := false) -> void:
 	if cover.is_valid(): dmg = float(cover.call(dmg, from))
 	dmg = _ward_take(dmg, from)   # (룬 갑주's shield, outermost)
 	if dmg <= 0.0: return
-	var items: Dictionary = Store.save.items
+	var items: Dictionary = Store.save.items if seat == null else {"helmet": 0, "vest": 0}   # (최종장1: what you bought stays in the bag, the army's helmet is on you, 1.110.0)
 	# a motorcycle helmet takes one blow to the head for you, then it is gone
 	if zone == "head" and int(items.helmet) > 0:
 		items.helmet = 0; Store.persist(); shake = maxf(shake, 0.3); Snd.play("ping", 1.0, Snd.listener); Snd.buzz(60)
@@ -269,7 +282,7 @@ func jet_tap(now: float) -> void:
 	var dbl := now - jet_last_tap < 0.35; jet_last_tap = now
 	# not on an animal or thrown (as there), nor down or held in stage 5: it would burn its one go for nothing. (4-3's hall without
 	# gravity refused it too until 1.57.0; now it flies you there every way at will, JET_ZG)
-	if not dbl or jet_on or int(Store.save.items.jet) == 0 or stun_t > 0.0 or (rider != null and rider.m != null) or toss_on or out or held or realm: return
+	if not dbl or jet_on or int(Store.save.items.jet) == 0 or stun_t > 0.0 or (rider != null and rider.m != null) or toss_on or out or held or realm or seat != null: return
 	jet_on = true; jet_t = 10.0; Store.save.items.jet = 0; Store.persist(); Snd.jet(0.8); jet_last_tap = -9.0
 	if zero_g:
 		if say.is_valid(): say.call("제트백팩 · 무중력 비행 · " + jet_zg_hint(Snd.touch))
@@ -311,7 +324,8 @@ func reset(x: float, z: float, yaw_: float) -> void:
 	jump_mul = 1.0; slow_mul = 1.0; grip = 1.0; launched = false; chute = false; since_zip = 9.0
 	hp = max_hp; ward = 0.0; ward_t = 0.0; air_n = 0; dash_t = 0.0; _dash_done = false; invuln = 0.0; stun_t = 0.0; fear_t = 0.0; toss_on = false; ads = 0.0; jet_on = false; jet_t = 0.0; jet_last_tap = -9.0; Snd.jet(0.0)
 	swift = 1.0; dodge = 0.0; firm = false; haste = 1.0; wings = false; glide = false; home = false; sway = 0.0
-	out = false; carry_mul = 1.0; held = false; zero_g = false; grav_k = 1.0; touch_t = 9.0; post = null; view_off = Vector3.ZERO
+	duck = false; duck_held = false; if low > 0.0: low = 0.0; eye = EYE
+	out = false; carry_mul = 1.0; held = false; seat = null; _eye_t = 0.0; zero_g = false; grav_k = 1.0; touch_t = 9.0; post = null; view_off = Vector3.ZERO
 	step_phase = 0.0; step_dist = 0.0; sprint_blend = 0.0   # (the stride starts afresh: the first step's sound comes as far in as on a first start)
 
 func update(dt: float, cam: Camera3D, time: float) -> void:
@@ -325,6 +339,7 @@ func update(dt: float, cam: Camera3D, time: float) -> void:
 	look_dx = 0.0; look_dy = 0.0
 	pitch = clampf(pitch + in_pitch * 1.6 * dt, -1.5, 1.5)
 	if post != null: post.hold(self, dt, cam, time); return
+	if seat != null: seat.hold(self, dt, cam, time); return   # (최종장1: sat at the Vulcan all through it, Flak, 1.110.0)
 	if held:   # carried by the hand: whatever holds you puts you where you are; you look about
 		vel = Vector3.ZERO; grounded = false; speed_xz = 0.0; sprinting = false; glide = false; _ward_step(dt)
 		if cam != null: cam.position = Vector3(pos.x, pos.y + EYE, pos.z); cam.rotation = Vector3(pitch, yaw, 0.0)
@@ -350,7 +365,8 @@ func update(dt: float, cam: Camera3D, time: float) -> void:
 	if m > 1.0: f /= m; sd /= m
 	sprint_lock = maxf(0.0, sprint_lock - dt)
 	sprinting = in_run and f > 0.3 and sprint_lock <= 0.0 and not no_sprint
-	var speed := (8.2 if sprinting else 5.4) * move_mul * ads_slow * slow_mul * carry_mul * swift   # (swift: 바람걸음's)
+	if may_duck: _crouch(dt)
+	var speed := (8.2 if sprinting else 5.4) * (1.0 - (1.0 - DUCK_V) * low) * move_mul * ads_slow * slow_mul * carry_mul * swift   # (swift: 바람걸음's)
 	var sy := sin(yaw); var cy := cos(yaw)
 	var tx := (-sy * f + cy * sd) * speed; var tz := (-cy * f - sy * sd) * speed
 	if fear_t > 0.0 and not stunned and not toss_on: tx = fear_x * 8.2; tz = fear_z * 8.2; jump_buf = 0.0
@@ -388,6 +404,7 @@ func update(dt: float, cam: Camera3D, time: float) -> void:
 	pos = Phys.move_xz(pos, vel.x * dt, vel.z * dt, R, HEIGHT, 0.5 if (grounded or glide) else 0.2)[0]
 	pos.x = clampf(pos.x, -Phys.HALF + R, Phys.HALF - R); pos.z = clampf(pos.z, -Phys.HALF + R, Phys.HALF - R)
 	var gy := Phys.ground_at(pos.x, pos.y, pos.z, R)
+	if Phys.land != null and grounded and vel.y <= 0.0 and pos.y > gy and pos.y - gy < 0.35 and not jet_on: pos.y = gy   # (down a slope: the feet stay on it, 최종장2, 1.110.0)
 	pos.y += vel.y * dt
 	if vel.y > 0.0:
 		var c := Phys.ceil_at(pos.x, pos.y - vel.y * dt, pos.z, R, HEIGHT)
@@ -414,12 +431,13 @@ func update(dt: float, cam: Camera3D, time: float) -> void:
 	land_dip *= exp(-dt * 8)
 	invuln = maxf(0.0, invuln - dt); since_hurt += dt; _ward_step(dt)
 	if cam == null: return
-	var bob := absf(sin(step_phase)) * 0.045 * clampf(speed_xz / 6.0, 0.0, 1.3) * (1.0 - ads * 0.7) if grounded else 0.0
+	var bob := absf(sin(step_phase)) * 0.045 * clampf(speed_xz / 6.0, 0.0, 1.3) * (1.0 - ads * 0.7) * (1.0 - 0.4 * low) if grounded else 0.0
 	var sh := shake; shake *= exp(-dt * 7)
 	cam.position = Vector3(pos.x, pos.y + (0.45 if out else eye) - (bob + land_dip) * steady, pos.z)   # (down: the view lies on the floor)
 	if view_off != Vector3.ZERO:   # (up from a gun you were at, 2-N)
 		cam.position += view_off; view_off *= exp(-dt * 9.0)
 		if view_off.length_squared() < 1e-6: view_off = Vector3.ZERO
+	if _eye_t > 0.0: _eye_t = maxf(0.0, _eye_t - dt); cam.position = cam.position.lerp(_eye_from, smoothstep(0.0, 1.0, _eye_t / _eye_s))   # (up from the Vulcan's seat, come_from)
 	var sw := clampf(stun_t, 0.0, 1.0) if stunned else 0.0   # knocked out: the view sags and swims
 	randf_range(-1, 1); randf_range(-1, 1)   # (the shake's two numbers, drawn each frame until 1.74.0: still drawn, the fights' random numbers as they were)
 	feel_v = feel(dt, time, sh); _feel_due = true

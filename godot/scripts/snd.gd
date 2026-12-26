@@ -299,7 +299,8 @@ const PER_FRAME := 3
 const JITTER := 0.03
 const NO_JIT := ["clear", "reward_fanfare", "horn", "siren", "wall_siren", "alarm", "laser_siren1", "laser_siren2", "laser_siren3", "heart", "ring", "rotor", "jet_hi", "jet_lo", "saber_hum",
 	"queen_shimmer", "queen_star", "queen_twirl", "queen_heal",   # (the queen bee's: in tune with her music, 1.102.0)
-	"wave_tick", "wave_horn", "wave_clear", "gate_bell"]   # (2-N's: in tune with stage 2's music, 1.107.0)
+	"wave_tick", "wave_horn", "wave_clear", "gate_bell",   # (2-N's: in tune with stage 2's music, 1.107.0)
+	"f1_siren", "f1_klaxon"]   # (최종장1's, 1.110.0)
 var _jit := RandomNumberGenerator.new()
 var _frame_of := {}; var _frame_n := {}
 func _crowded(name: String) -> bool:
@@ -395,6 +396,13 @@ func hum_ready() -> void:
 	for i in HUM:
 		var h := Hum.new(); h.bus = b + i; AudioServer.set_bus_name(h.bus, "Hum%d" % i); AudioServer.set_bus_send(h.bus, "Mix"); h.pan = AudioEffectPanner.new(); AudioServer.add_bus_effect(h.bus, h.pan)
 		h.p = AudioStreamPlayer.new(); h.p.bus = "Hum%d" % i; add_child(h.p); _hums.push_back(h)
+## loops that a fight will want, made ready before it (1.110.0): read in, and on the web made the browser's own (the first of
+## each would hold the picture up as it came)
+func rounds_ready(names: Array) -> void:
+	hum_ready()
+	for n: String in names:
+		for s: AudioStream in _round(n):
+			if OS.has_feature("web") and not AudioServer.is_stream_registered_as_sample(s): AudioServer.register_stream_as_sample(s)
 func _round(name: String) -> Array:
 	if not _rounds.has(name):
 		_rounds[name] = takes(name).map(func(s: AudioStreamWAV) -> AudioStreamWAV: var w := s.duplicate() as AudioStreamWAV; w.loop_mode = AudioStreamWAV.LOOP_FORWARD; w.loop_begin = 0; w.loop_end = roundi(w.get_length() * w.mix_rate) - 1; return w)   # (less one: the engine plays the sample at loop_end too, in place of the first, and past the end of a packed file that is one from elsewhere in it: a tick each time round)

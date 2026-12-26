@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://bp4bmbwrc0q7r"
+path="res://.godot/imported/map.webp-34034e83d7f3c7666647b9f0aff62371.image"
+
+[deps]
+
+source_file="res://art/field/map.webp"
+dest_files=["res://.godot/imported/map.webp-34034e83d7f3c7666647b9f0aff62371.image"]
+
+[params]
+

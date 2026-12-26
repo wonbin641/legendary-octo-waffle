@@ -94,6 +94,13 @@ const STAGE_STYLE := {
 	# grey sky and the fires), the towers gone in the haze, rain, lightning
 	22: {"day": true, "ruins": true, "fire": true, "fog": [0.225, 0.268, 0.282], "density": 0.0102, "horizon": [0.225, 0.268, 0.282], "zenith": [0.03, 0.04, 0.05], "glow": [0.1, 0.1, 0.08], "hemi": ["93a5b2", "37342f", 0.85], "moon": ["c3d6de", 0.8], "exposure": 1.1,
 		"lamp": ["ff8a3c", 1.9], "seed": 227, "sunOff": [-34, 42, -60]},
+	# 최종장1, the air base by the sea (1.110.0, the owner's): early morning, the sun low over the water at your right, a thin
+	# haze that takes what is a kilometre off by half; seen as far as three (far)
+	25: {"day": true, "airbase": true, "fog": [0.705, 0.760, 0.812], "density": 0.00080, "horizon": [0.60, 0.68, 0.74], "zenith": [0.13, 0.25, 0.46], "glow": [0.10, 0.08, 0.05], "hemi": ["bcd3ee", "6d6852", 0.92], "moon": ["ffe2bb", 2.05], "exposure": 0.95,
+		"lamp": ["ffffff", 0.0], "seed": 231, "sunOff": [80.66, 40.67, -42.89], "shadowFar": 46.0, "near": 0.12, "far": 3000.0},
+	# 최종장2 (1.110.0): the same morning, the same base, on foot in it (Field); its live shadow reaches further
+	26: {"day": true, "airbase": true, "field": true, "fog": [0.705, 0.760, 0.812], "density": 0.00080, "horizon": [0.60, 0.68, 0.74], "zenith": [0.13, 0.25, 0.46], "glow": [0.10, 0.08, 0.05], "hemi": ["bcd3ee", "6d6852", 0.92], "moon": ["ffe2bb", 2.05], "exposure": 0.95,
+		"lamp": ["ffffff", 0.0], "seed": 241, "sunOff": [80.66, 40.67, -42.89], "shadowFar": 72.0, "near": 0.06, "far": 3000.0, "ao": [0.55, 0.9, 34.0, 40.0, 0.45]},   # (ao weaker than elsewhere: what stands still has its shade baked)
 	# inside the spaceship: gold and brass in warm lamplight (1.107.0, the owner's corridor; until then dark plating in a cold blue-white
 	# light). These light what moves there and the crates; the ship itself is lit by its own maps (ShipArt)
 	4: {"indoor": true, "ship": true, "fog": [0.030, 0.017, 0.007], "density": 0.0075, "zenith": [0.004, 0.006, 0.012], "glow": [0.02, 0.03, 0.05], "hemi": ["dcb27c", "5a3c22", 0.85], "moon": ["ffe6c0", 0.75], "lamp": ["ffc478", 1.5],
@@ -199,6 +206,8 @@ const TOY_FPLUS_SUN := 3.0   # (the toy room's sun on Forward+: see build_stage)
 var village: Village = null
 var rampart: Rampart = null   # stage 2-1's wall (1.102.0)
 var ruins: Ruins = null       # stage 2-2's ruined city (1.102.0)
+var airbase: Airbase = null   # 최종장1's air base (1.110.0)
+var field: Field = null       # 최종장2's: the same base, on foot (1.110.0)
 var lab: Lab = null
 var ship: Ship = null
 var safari: Safari = null
@@ -422,7 +431,7 @@ func gfx_apply(l: int) -> void:
 	var sm: Array = SEEM.get(gfx_level, [1.0, 1.0]) if not web and (gfx_level < 6 or Gfx.fplus) else [1.0, 1.0]
 	Gfx.seem = sm[0]; Gfx.seem_far = sm[1]
 	ArmArt.set_fine(get_tree() if is_inside_tree() else null, gfx_level >= 1 and not web)   # (your own arms: 1.106.0)
-	Gfx.light_pics = gfx_level == 0   # (1.107.0: the pictures half as wide, of whatever is made from now on)
+	Gfx.light_pics = gfx_level == 0; Gfx.step = gfx_level   # (1.107.0: the pictures half as wide, of whatever is made from now on)
 	RenderingServer.global_shader_parameter_set("yard_plain", 1.0 if gfx_level == 0 and not web else 0.0)   # (the ruins', the wall's, the ship's and stage 6's patterns, and the far zombies': read once in place of three times)
 	if int(L.filter) != filter_q:
 		filter_q = int(L.filter); filter_asks += 1
@@ -431,6 +440,7 @@ func gfx_apply(l: int) -> void:
 			RenderingServer.directional_soft_shadow_filter_set_quality(q)
 	if on_level.is_valid(): on_level.call(L)
 	Finest.dress(self)   # (what 최고, chosen by hand, has besides: 1.106.0)
+	for b: Airbase in [airbase, field]: if b != null: b.regrade()   # (최종장's base: its grass, and how far off its small things are drawn, 1.110.0)
 	Store.save_level(gfx_level)
 ## at start: a fixed level's own, 낮음 without a graphics card or on the web, else where the ladder last settled (the top at
 ## first), no higher than the ceiling kept ([the ceiling, its failures in a row]; [-1, 0]: none)
@@ -634,6 +644,7 @@ static func stage_kind(stage: int) -> String:
 	if S.get("altar", false): return "altar"
 	if S.get("rampart", false): return "rampart"
 	if S.get("ruins", false): return "ruins"
+	if S.get("airbase", false): return "airbase"
 	return "village" if stage == 2 else "docks"
 
 ## the painted textures the other kinds keep are let go once a stage of another kind is built (the one played again, as after
@@ -648,15 +659,17 @@ static func forget_textures(keep: String) -> void:
 func dispose() -> void:
 	if group: group.queue_free(); group = null
 	lawn = null; plot = null   # (it went with the stage)
+	if field != null: field.gone(); field = null
+	if airbase != null: airbase.gone()   # (the base, the seat and the raid know one another: let go of here, 1.110.0)
 	tame.clear()
 	if rampart != null: rampart.horde = null; rampart.gates = null; rampart.posts = null   # (the wall and the horde before it held each other in memory for good: 1.103.0; its gates and its guns likewise, 1.107.0)
-	Phys.clear(); crates.clear(); lamps.clear(); _air.clear(); blink = _backdrop_blink.duplicate(); crate_mm = null; crate_mmi = null; crate_xf = []; _crate_dirty = false; toy = null; LivingFx.cur = null; wood = null; plain = null; road = null; altar = null; village = null; rampart = null; ruins = null; lab = null; safari = null; ship = null; fire_mats.clear()
+	Phys.clear(); crates.clear(); lamps.clear(); _air.clear(); blink = _backdrop_blink.duplicate(); crate_mm = null; crate_mmi = null; crate_xf = []; _crate_dirty = false; toy = null; LivingFx.cur = null; wood = null; plain = null; road = null; altar = null; village = null; rampart = null; ruins = null; airbase = null; lab = null; safari = null; ship = null; fire_mats.clear()
 
 ## the stage's fog, its colour as shown (`fogc`) and its density: the fog layer over everything solid, Godot's own for what is
 ## see-through, and the globals Forward+'s see-through layers read
 func _set_fog(fogc: Vector3, density: float) -> void:
 	var e: float = style.get("exposure", 1.15); var fog_scene := Gfx.scene_for(fogc, e)   # (three.js mixed the fog colour into the finished picture; this scene colour tone maps to it)
-	fog_mat.set_shader_parameter("col", Gfx.albedo_of(fog_scene)); fog_mat.set_shader_parameter("density", density)
+	fog_mat.set_shader_parameter("col", Gfx.albedo_of(fog_scene)); fog_mat.set_shader_parameter("density", 0.0 if Gfx.fplus and style.get("airbase", false) else density)   # (the final chapter's things mix it in themselves there: AirbaseArt.HAZE_GLSL)
 	fog_mat.set_shader_parameter("disp", fogc); fog_mat.set_shader_parameter("exposure", Gfx.exposure(e))   # (Forward+: mixed as shown)
 	env.fog_light_color = Color(fog_scene.x, fog_scene.y, fog_scene.z).linear_to_srgb(); env.fog_depth_end = sqrt(3.0) / density
 	Gfx.set_view_globals(Gfx.exposure(e), Gfx.TONE_WHITE, density, fogc, fog_scene, env.fog_depth_end)   # (Forward+'s see-through layers)
@@ -787,6 +800,10 @@ func _build_stage(stage: int) -> void:
 		dome.material_override = RampartArt.sky(S); sun_spr.visible = false; rampart = Rampart.new(); rampart.build(self, G, S); return
 	if S.get("ruins", false):   # (2-2: the storm over the city, no sun in it either)
 		dome.material_override = RuinsArt.sky(S); sun_spr.visible = false; ruins = Ruins.new(); ruins.build(self, G, S); return
+	if S.get("airbase", false):   # (최종장1: the painted morning, the sun in it)
+		dome.material_override = AirbaseArt.sky(S); sun_spr.visible = false
+		if S.get("field", false): field = Field.new(); field.build(self, G, S); return   # (최종장2: on foot in it)
+		airbase = Airbase.new(); airbase.build(self, G, S); return
 	Phys.set_world_size(66.0); Phys.set_nav(140, 1.0)
 	if stage == 2: village = Village.new(); village.build(self, G, S, R); return
 

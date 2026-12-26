@@ -138,7 +138,7 @@ func ready_body(kd := "") -> void:
 
 ## a stage begun, or you put somewhere else: nothing followed over from where you were
 func begin() -> void:
-	_fresh = true; _kept = false; k = 1.0 if on else 0.0; par = Vector2.ZERO; par_s = Vector2.ZERO; miss = Vector3.INF; _low = 0.0; _dip = 0.0; _swing = 0.0; _holding = false; _won = -1.0; _tight = false; _tight_t = 9.0; _left = false; _clear_way(false)
+	_fresh = true; _kept = false; k = 1.0 if on and m.player.seat == null else 0.0; par = Vector2.ZERO; par_s = Vector2.ZERO; miss = Vector3.INF; _low = 0.0; _dip = 0.0; _swing = 0.0; _holding = false; _won = -1.0; _tight = false; _tight_t = 9.0; _left = false; _clear_way(false)
 
 ## the hero's own feet make the steps' sounds and prints (else yours, by how far you have gone: Player.on_step)
 func steps() -> bool: return up_now and k >= 0.5 and hero != null and m.game.rm == null
@@ -183,7 +183,7 @@ func watching() -> bool: return m.game != null and m.game.rm != null and m.game.
 
 ## one view going over into the other; a scope is looked through with your own eye, so aiming one goes in to it
 func _go(dt: float) -> void:
-	var to := 1.0 if (on and not _tight) or watching() else 0.0
+	var to := 1.0 if (on and not _tight and m.player.seat == null) or watching() else 0.0   # (최종장1's Vulcan is sat at with your own eyes, 1.110.0)
 	k = to if m.calm_ui else move_toward(k, to, dt / GO)
 	if k > 0.0 and (m.guns.w().get("scope", false) or m.guns.far()): k = minf(k, 1.0 - clampf(m.guns.ads / 0.55, 0.0, 1.0))
 
@@ -432,7 +432,7 @@ func body(dt: float) -> void:
 	h.yaw = _view.y + par_s.x; h.pitch = clampf(_view.x + par_s.y, -1.45, 1.45)
 	var gone := h.at - _was_pos; _was_pos = h.at; var by := Vector2(gone.x, gone.z) / maxf(dt, 0.001); var sp := by.length()   # (its feet go as far as you do: against a wall it does not run on the spot)
 	h.vel = Vector3.ZERO if st != "playing" else Vector3(by.x, pl.vel.y, by.y) if pl.grounded and sp < 20.0 else pl.vel
-	h.ground = pl.grounded; h.sprint = pl.sprint_blend * (clampf(sp / maxf(1.0, pl.speed_xz), 0.0, 1.0) if pl.grounded else 1.0); h.ads = a; h.dip = pl.land_dip; h.stun = clampf(pl.stun_t, 0.0, 1.0)
+	h.crouch = smoothstep(0.0, 1.0, pl.low); h.ground = pl.grounded; h.sprint = pl.sprint_blend * (clampf(sp / maxf(1.0, pl.speed_xz), 0.0, 1.0) if pl.grounded else 1.0); h.ads = a; h.dip = pl.land_dip; h.stun = clampf(pl.stun_t, 0.0, 1.0)
 	var mt = pl.rider.m if pl.rider != null else null; var fallen_: bool = st in ["down", "cont", "gameover"] or pl.out
 	var gun = pl.post.on if pl.post != null and not fallen_ else null
 	if gun != null:   # (round it as it is swung: small steps, and walking only when it goes fast)
@@ -517,7 +517,7 @@ func _at_gun(dt: float) -> Vector3:
 
 ## how near the camera is to the hero's head and chest
 func _near() -> float:
-	var pl: Player = m.player; var a := pl.pos + Vector3(0, 0.9, 0); var b := pl.pos + Vector3(0, 1.62, 0)
+	var pl: Player = m.player; var down := pl.eye / EYE_H if pl.may_duck else 1.0; var a := pl.pos + Vector3(0, 0.9 * down, 0); var b := pl.pos + Vector3(0, 1.62 * down, 0)
 	if hero.prone > 0.6: a = hero.at + Vector3(0, 0.2, 0); b = hero.at + Basis(Vector3.UP, hero.yaw) * Vector3(0, 0.45, -0.55)
 	if m.state in ["down", "cont", "gameover"]: return 9.0
 	return cam.position.distance_to(Geometry3D.get_closest_point_to_segment(cam.position, a, b))

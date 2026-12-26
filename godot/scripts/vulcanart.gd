@@ -38,7 +38,7 @@ const MATS := {
 static var _shader: Shader = null; static var _gshader: Shader = null; static var _table := {}
 
 ## the mesh (its finest, with the lighter ones the engine takes by distance in it), and the light one that casts its shadow
-static func mesh() -> ArrayMesh: return load(DIR + "vulcan.res")
+static func mesh() -> ArrayMesh: return Gfx.shape(DIR + "vulcan.res")
 static func shade_mesh() -> ArrayMesh: return load(DIR + "vulcan_shade.res")
 
 static func shader() -> Shader:
@@ -209,7 +209,8 @@ static func make(parent: Node3D, at := Vector3.ZERO, yaw := 0.0) -> Rig:
 	var box: AABB = (mesh().get_meta("box") as AABB).grow(0.25)
 	r.mi = MeshInstance3D.new(); r.mi.name = "Body"; r.mi.mesh = mesh(); r.mi.custom_aabb = box
 	r.mat = ShaderMaterial.new(); r.mat.shader = shader(); var t := _rows(); r.mat.set_shader_parameter("mat_a", t[0]); r.mat.set_shader_parameter("mat_b", t[1])
-	for k: String in ["mask", "label", "grain"]: r.mat.set_shader_parameter(k + "_tex", load(DIR + "vulcan_%s.webp" % k))
+	for k: String in ["mask", "label"]: r.mat.set_shader_parameter(k + "_tex", Gfx.pic(DIR + "vulcan_%s.webp" % k))
+	r.mat.set_shader_parameter("grain_tex", load(DIR + "vulcan_grain.webp"))
 	if not Gfx.fplus: r.mat.set_shader_parameter("eased", 0.6)
 	r.mi.material_override = r.mat; r.root.add_child(r.mi)
 	# its shadow from the light mesh, posed by the same bones (as the rhino's): on the computer the engine's own, on the web

@@ -169,7 +169,7 @@ func _ready() -> void:
 
 ## a check of a built copy of the game (... --headless -- --smoke): every stage started and played two seconds, then out
 func _smoke() -> void:
-	for st in ["1", "6", "5", "24", "2", "21", "22", "23", "3", "8", "7", "4", "14", "15", "9", "17", "19", "20", "10", "16"]:   # (16: 6-B, the caldera alone with your guns; 17: 5-1, the kitchen; 19: 5-2, the bathroom; 20: 5-3, the living room; 1.92.0: the yard, 18, gone; 21: 2-1, the wall, 1.102.0; 23: 2-N, the wall without end, 1.107.0)
+	for st in ["1", "6", "5", "24", "2", "21", "22", "23", "3", "8", "7", "4", "14", "15", "9", "17", "19", "20", "10", "16", "25", "26"]:   # (25, 26: 최종장1 and 최종장2, the air base, 1.110.0; 16: 6-B, the caldera alone with your guns; 17: 5-1, the kitchen; 19: 5-2, the bathroom; 20: 5-3, the living room; 1.92.0: the yard, 18, gone; 21: 2-1, the wall, 1.102.0; 23: 2-N, the wall without end, 1.107.0)
 		command("start " + st); command("sim 2")
 		print("smoke: stage %s %s, %d enemies" % [Store.STAGE_TAG.get(int(st), st), state, enemies.list.size()])
 	var was := ToyMatch.picked()
@@ -642,6 +642,11 @@ func _draw_hud() -> void:
 
 ## what the keys would do now, for the hint under the crosshair: mend your turret, get on, change over, get off
 func key_hint() -> String:
+	if world.airbase != null and world.airbase.raid != null:   # (최종장1, 1.110.0: the gun you stand by, bought or not, and a man for it; in the seat, down from it while its belt is changed)
+		var q: Flak = world.airbase.raid.seat; var a := q.act() if not q.on or q.reload_t > 0.0 else ""; var h := q.hire_act()
+		return ("탄띠 %d초 · " % ceili(q.reload_t) if q.on and q.reload_t > 0.0 else "") + (press_by("ride") + " " + a if a != "" else "") + (" · " if a != "" and h != "" else "") + (press_by("pal") + " " + h if h != "" else "")
+	if world.field != null and world.field.fight != null:   # (최종장2, 1.110.0: a charge to clear, the flag, a crate of ammunition)
+		var what := world.field.fight.act(); return press_by("ride") + " " + what if what != "" else ""
 	if enemies.turret != null and enemies.turret.within() and enemies.turret.health() < 0.999: return press_by("melee") + " 망치질 · 포탑 체력 +%d%%" % roundi(float(Races.HAMMER.mend) * 100.0)
 	if world.rampart != null and world.rampart.more: return _post_hint()
 	if int(guns.st().mag) <= 0 or not world.style.get("ride", false): return ""
@@ -677,13 +682,25 @@ func feed(text: String, pay := 0, red := false) -> void:
 
 ## what E (or the button) would do now: get on, change over, or get off
 func _ride_act() -> String:
+	if world.airbase != null: return world.airbase.raid.seat.act() if world.airbase.raid != null and not world.airbase.raid.seat.on else ""   # (최종장1: its guns, 1.110.0)
+	if world.field != null: return world.field.fight.act() if world.field.fight != null else ""   # (최종장2, 1.110.0)
 	var an := enemies.animals; var tg := an.target if (an.target != null and an.target.alive) else null
 	if tg != null: var nm: String = Animals.SEAT[tg.type].name; return nm + (Animals.euro(nm) + " 옮겨 타기" if an.m != null else " 타기")
 	return "내리기" if an.m != null else ""
 
+## what E (G, a pad's Y, the pill) does: on and off an animal, or at 최종장1 into a gun's seat, out of it, or a gun bought (1.110.0)
+func _ride() -> void:
+	if world.airbase != null: world.airbase.raid.seat.press()
+	elif world.field != null: world.field.fight.press()   # (최종장2: what your hands can do there, 1.110.0)
+	else: enemies.animals.ride_toggle()
+
 ## the touch layout of the browser game: the D-pad at the left middle, the pause button top left, the map top right
 ## (in the toy room the map button is the little paper map itself, a little bigger: ToyHud.touch_map)
-func _touch_rects() -> Dictionary: return touch_rects_for(hud.size, safe_in, Store.is_toy(game.stage))
+func _touch_rects() -> Dictionary:
+	var r := touch_rects_for(hud.size, safe_in, Store.is_toy(game.stage))
+	if world.airbase != null: r.map = Rect2(-999, -999, 0, 0)   # (최종장1: no map: its radar is up there; at the gun no arrows either, 1.110.0)
+	if player.seat != null: r.pad = Rect2(-999, hud.size.y / 2.0, 0, 0)
+	return r
 static func touch_rects_for(s: Vector2, ins: Array, toy := false) -> Dictionary:
 	return {"pad": Rect2(10 + ins[0], s.y / 2.0 - 78.0, 156, 156), "pause": Rect2(14 + ins[0], 14 + ins[1], 46, 46), "map": ToyHud.touch_map(s, ins) if toy else Rect2(s.x - 14.0 - 46.0 - ins[2], 14 + ins[1], 46, 46)}
 
@@ -700,7 +717,7 @@ func down_card() -> bool: return game.rm != null and game.rm.me != null and hudd
 
 ## whether the arrows are yours: not in 6-A while you are down for good and look on with an ally (nowhere for you to walk, 1.101.0)
 ## (nor at one of 2-N's guns, 1.107.0)
-func on_foot() -> bool: return guns.post == null and (game.rm == null or game.rm.watched == null)
+func on_foot() -> bool: return guns.post == null and player.seat == null and (game.rm == null or game.rm.watched == null)
 
 ## the round buttons on the right: [centre, radius, label] (a little smaller and closer on a very short screen)
 func _touch_buttons() -> Dictionary:
@@ -716,8 +733,11 @@ static func zoom_buttons_for(s: Vector2, ins: Array) -> Dictionary:   # (one ove
 	return {"zin": [Vector2(x, s.y / 2.0 - off), 24.0, "+"], "zout": [Vector2(x, s.y / 2.0 + off), 24.0, "-"]}
 func _touch_buttons_all() -> Dictionary:
 	if game.duel != null: return DuelHud.buttons(hud.size, safe_in)   # (1-3: the cut, the guard and the step, 1.107.0)
+	if player.seat != null: return FinalHud.buttons(hud.size, safe_in)   # (최종장1, 1.110.0)
 	var tw: HeroTower = enemies.turret if game.rm == null else null
 	var b := touch_buttons_for(hud.size, safe_in, player.jet_on or (player.wings and not player.grounded), game.rm != null, game.rm != null and game.rm.mode is ModeRaid and (game.rm.mode as ModeRaid).watching(), guns.throws.on, tw != null, my_skills())
+	if world.airbase != null: b.merge(FinalHud.walk_buttons(hud.size, safe_in))   # (최종장1 on your feet: the Singung's two beside your own gun's, 1.110.0)
+	if player.may_duck: b["duck"] = duck_button(hud.size, safe_in)   # (최종장2, 1.110.0)
 	if tw != null and tw.within(): b.melee[2] = "망치"   # (before your own giant turret the jab is the rune hammer, 1.102.0)
 	if guns.throws.on:   # (stage 5's things to throw: how many of each you have)
 		for k: String in Throws.KINDS: b[k][2] = "%s %d" % [Throws.NAME[k], int(guns.throws.left[k])]
@@ -729,6 +749,10 @@ func _touch_buttons_all() -> Dictionary:
 	return b
 ## the skills that are yours to press in this fight (Hud.SKILL's keys: one people's, Law)
 func my_skills() -> Array: return Hud.SKILL.keys().filter(func(k: String) -> bool: return enemies.get(k) != null)
+## 숙이기 (최종장2, 1.110.0): at the top of the next column, where a giant turret's button would be; lit while you are down
+static func duck_button(s: Vector2, ins: Array) -> Array:
+	var r := 25.0 if s.y <= 340.0 else 27.0; var at := Vector2(180, 160) if s.y <= 340.0 else Vector2(198, 170)
+	return [Vector2(s.x - at.x - float(ins[2]) - r, s.y - at.y - float(ins[3]) - r), r, "숙이기"]
 static func touch_buttons_for(s: Vector2, ins: Array, jet: bool, realm := false, party := false, throws := false, turret := false, skills := []) -> Dictionary:
 	var short := s.y <= 340.0
 	var at := func(right: float, bottom: float, d: float) -> Vector2: return Vector2(s.x - right - ins[2] - d / 2.0, s.y - bottom - ins[3] - d / 2.0)
@@ -775,6 +799,9 @@ func _touch_pills(all := false) -> Dictionary:
 	var pa := _post_act(); var wa := _wave_act()   # (2-N: its guns, and the next wave called)
 	if pa != "" and not all: p["post"] = [pill.call(pa, 16, 50, 26, 15, row + 116.0), pa]
 	if wa != "" and not all: p["wave"] = [pill.call(wa, 78, 44, 22, 14, row + 58.0), wa]
+	if world.airbase != null and world.airbase.raid != null:   # (최종장1: a man for the gun you stand by, over the other; lower and closer on the lowest screens, to leave the crosshair free, 1.110.0)
+		var low := s.y <= 340.0; if act != "" and low: p["car"] = [pill.call(act, 10, 46, 26, 15, row + 116.0), act]
+		var hire := world.airbase.raid.seat.hire_act(); if hire != "": p["hire"] = [pill.call(hire, 60 if low else 76, 44, 18, 13, row + 60.0), hire]
 	if all or (enemies.animals.m != null and enemies.animals.target != null): p["off"] = [pill.call("내리기", 76, 40, 18, 13, row + 64.0), "내리기"]
 	if game.tm != null and game.tm.key == "freeze" and not all:   # bedtime: the soda cans left
 		var ct := "탄산 캔 %d" % game.tm.mode.cans; p["can"] = [pill.call(ct, 16, 46, 22, 15, row + 116.0), ct]
@@ -801,11 +828,12 @@ func _draw_touch() -> void:
 		var tb := _touch_buttons(); var gun_face := game.rm == null and not Store.is_toy(game.stage)   # (the gun's rounds and name on its buttons; the toy room and a realm battle show theirs on their own screens)
 		for k in tb:
 			var b: Array = tb[k]; var held: bool = btn_down.has(k) or time - float(btn_tap.get(k, -9.0)) < TAP_SHOW
-			var on: bool = (k == "fire" and guns.trigger) or (k == "ads" and guns.ads_held) or held
+			var on: bool = (k == "fire" and guns.trigger) or (k == "ads" and guns.ads_held) or (k == "duck" and player.duck) or held
 			var rad: float = b[1] * ((0.89 if k == "fire" else 0.93) if held else 1.0)   # (pressed: a little smaller, lit)
 			touch_ui.draw_circle(b[0], rad, Color(SODIUM, 0.45) if on else Color(NIGHT, 0.6))
 			touch_ui.draw_arc(b[0], rad, 0, TAU, 40, SODIUM if on else Color(INK, 0.35), 1.5)
 			if game.duel != null: hudd.duel.face(touch_ui, k, b[0], rad, b[2], _tlabel)
+			elif player.seat != null or k == "crew": hudd.final.face(self, k, b[0], rad, b[2])
 			elif gun_face and k == "fire": _fire_face(b[0], rad, b[2])
 			elif gun_face and k == "reload": _reload_face(b[0], rad, b[2])
 			elif gun_face and k == "swap": _two_line(b[0], rad, Custom.weapon(guns.pending if guns.pending != null else guns.cur).short, b[2])   # (the gun in your hands over its name)
@@ -822,10 +850,10 @@ func _draw_touch() -> void:
 			var bg := Color(242 / 255.0, 163 / 255.0, 58 / 255.0, 0.9) if k == "car" or k == "post" else (Color(94 / 255.0, 214 / 255.0, 176 / 255.0, 0.4) if k == "anti" else Color(13 / 255.0, 18 / 255.0, 32 / 255.0, 0.55))
 			var ln := SODIUM if k == "car" or k == "post" else (VITAL if k == "anti" else Color(236 / 255.0, 230 / 255.0, 216 / 255.0, 0.35))
 			touch_ui.draw_style_box(_sbox(bg, ln, int(pr.size.y / 2.0)), pr)
-			touch_ui.draw_string(f_bold, Vector2(pr.position.x, pr.get_center().y + 5), q[1], HORIZONTAL_ALIGNMENT_CENTER, pr.size.x, 13 if k == "off" else 15, NIGHT if k == "car" or k == "post" else INK)
+			touch_ui.draw_string(f_bold, Vector2(pr.position.x, pr.get_center().y + 5), q[1], HORIZONTAL_ALIGNMENT_CENTER, pr.size.x, 13 if k == "off" or k == "hire" else 15, NIGHT if k == "car" or k == "post" else INK)
 	var q2: Rect2 = r.pause; touch_ui.draw_style_box(_sbox(Color(NIGHT, 0.6), Color(INK, 0.35), 6), q2)
 	_tlabel(Vector2(q2.position.x, q2.get_center().y + 5), "II", q2.size.x, 14)
-	if Store.is_toy(game.stage): return   # (the toy room's paper map is the map button: ToyHud draws it)
+	if Store.is_toy(game.stage) or world.airbase != null: return   # (the toy room's paper map is the map button: ToyHud draws it)
 	var mq: Rect2 = r.map; touch_ui.draw_style_box(_sbox(Color(NIGHT, 0.6), Color(INK, 0.35), 6), mq)
 	_tlabel(Vector2(mq.position.x, mq.get_center().y + 5), "지도", mq.size.x, 12, INK, f_bold)
 
@@ -884,6 +912,8 @@ func _reload_face(c: Vector2, r: float, name: String) -> void:
 # ---------------- states ----------------
 func _set_state(s: String) -> void:
 	state = s
+	if s != "playing" and world != null and world.airbase != null: world.airbase.hush()   # (최종장1: the gun, the wind, 1.110.0)
+	if s != "playing" and world != null and world.field != null: world.field.hush()
 	if s != "playing": _pad_let_go(); LivingFx.hush()   # (out of the fight: nothing the pad held stays held, 1.71.0; the living room's humming toys quiet, 1.90.0)
 	hud.visible = s == "playing" or s == "down" or s == "ask"; touch_ui.visible = s == "playing" and look_mode == "touch"   # (fallen: the screen as it was, the touch controls gone, as there. The continue's count: the HUD stepped back, the count alone over the dimmed world, and slid in again with a coin, 1.80.0)
 	if s != "playing" and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -909,6 +939,8 @@ func to_menu(screen := "menu") -> void:
 	game.return_rentals(); Store.money_lock = null; Store.ivory_lock = null; Store.own_lock = null
 	if Store.align(): Store.persist(); apply_settings()   # (a mode the account brought while a stage was on: its progress now, 1.70.0)
 	enemies.clear(); proj.clear(); loot.clear(); fx.clear(); player.jet_end()
+	if world.airbase != null: world.airbase.raid.clear()   # (최종장1: nothing left hanging in the sky behind the menu, 1.110.0)
+	if world.field != null and world.field.fight != null: world.field.fight.clear()
 	if world.prints != null: world.prints.reset(world.prints.on)   # (the stage's boot prints gone with it, 1.85.0)
 	# the 초기화면 before the crane in the yard of stage 1 (1.75.0): the world built again where a stage played since has left another
 	if screen == "title" and world.built != 1: world.build_stage(1)
@@ -937,7 +969,7 @@ func enter_play(intro := false) -> void:
 	guns.look_mode = look_mode; apply_settings(); hudd.reset(); reward.stop(); ui.in_stage = true
 	if world.ship != null: world.ship.on_cut = _boss_cut
 	if game.duel != null: fx.unseen(my_saber().warm())   # (1-3: its light ready before you draw it, 1.107.0)
-	if intro and game.duel == null and world.toy == null and world.wood == null and world.plain == null and world.road == null and world.altar == null and world.rampart == null and world.ruins == null:   # (the toy room has its own way in: you come down under a parachute; stage 6 begins where you stand)
+	if intro and game.duel == null and world.toy == null and world.wood == null and world.plain == null and world.road == null and world.altar == null and world.rampart == null and world.ruins == null and world.airbase == null and world.field == null:   # (the toy room has its own way in: you come down under a parachute; stage 6 begins where you stand)
 		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_intro(game.stage, _go_play)
 	elif intro and (world.road != null or (world.altar != null and game.team_rm() == null) or world.rampart != null or world.ruins != null):   # (6-A, 6-B on your own, 2-1's wall and 2-2's city: a look over the place first)
 		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_tour(game.stage, cut.road_shots() if world.road != null else (cut.endless_shots("화면의 버튼으로" if look_mode == "touch" else press_by("ride")) if world.rampart != null and world.rampart.more else cut.wall_shots() if world.rampart != null else (cut.ruins_shots() if world.ruins != null else cut.caldera_shots())), _go_play)
@@ -945,17 +977,24 @@ func enter_play(intro := false) -> void:
 		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_duel(_go_play)
 	elif intro and world.toy is ToyBathroom and game.tm == null:   # (1.102.0, the owner's: 5-2 on your own opens with the giant of lightning's film)
 		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_giant(_go_play)
+	elif intro and world.airbase != null:   # (1.110.0, the owner's: 최종장1 opens with the base bombed)
+		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_final(_go_play)
+	elif intro and world.field != null and world.field.fight.first == 0:   # (최종장2: how they came down on it, and you left the Vulcan's seat; begun again from a later goal, at once)
+		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_field("open", _go_play)
 	else: _go_play()
 
 ## the fight starts (after the opening scene, or at once)
 func _go_play() -> void:
 	_set_state("playing"); request_lock(); player.invuln = maxf(player.invuln, 1.5); hudd.slide_in()   # (the HUD in from its edges, 1.71.0)
+	if world.field != null and world.field.fight != null: world.field.fight.opened()   # (최종장2: its first goal, 1.110.0)
 	if game.boss_msg != "" and game.duel == null: banner("스테이지 " + Store.STAGE_TAG[game.stage], game.boss_msg, 3.5, true)   # (closed by the first press, 1.71.0)
 	if game.has_flask(): game.say_feed("연금술 폭탄 · " + ("아래 버튼으로" if look_mode == "touch" else press_by("throw")) + " 던집니다 · %d초마다 하나" % int(Game.FLASK.cd))   # (stage 6's shared throwable)
 	_stuck_t = 0.0; _stuck_kills = game.kills
 	if game.duel != null: return   # (1-3: he has said what there is to say, and the screen says the rest: DuelHud)
 	if world.lab != null: hint(start_hint(world.lab.seq), 3.5)
 	elif look_mode == "drag": hint("마우스 이동으로 조준 · Q/E로 회전 · M 키로 지도", 3.5)
+	elif player.seat != null: hint("노란 표시를 겨누면 맞습니다" + ("" if look_mode == "touch" else " · F 신궁 · 오른쪽 버튼 확대 · E 내리기"), 5.0)   # (최종장1, 1.110.0)
+	elif world.field != null: hint("노란 표시를 따라가세요" + ("" if look_mode == "touch" else " · " + press_by("map") + " 지도"), 5.0)   # (최종장2, 1.110.0)
 	elif not seen("map"): map_tip()   # (the map's hint until you have opened it once, 1.74.0: every stage's start till then)
 	elif not seen("view") and look_mode == "lock" and not pad_on: mark_seen("view"); hint("H 키로 3인칭 시점으로 바꿀 수 있습니다", 4.0)   # (said once, 1.95.0)
 
@@ -1018,8 +1057,11 @@ const FIRST_MET := {
 	"helmet": "헬멧 · 첫 헤드샷을 한 번 막고 벗겨집니다",
 }
 var _met_t := -1.0   # (the fight's clock when a first meeting was last told)
+const DUCK_TIP := "몸을 숙이면 모래주머니 뒤에서 총알을 피합니다"
 func _first_met(e: Enemies.Foe) -> void:
 	if enemies.unseen(): return   # (바람걸음: he has not seen you; the next of his kind to do so is told of)
+	if e.para and hudd.hint_t > 0.0 and hudd.hint_text.contains(DUCK_TIP): return
+	if e.para and not seen("duck"): mark_seen("duck"); hint(("숙이기 버튼으로 " if look_mode == "touch" else press_by("duck") + " ") + DUCK_TIP, 6.0); return   # (최종장2: the first who sees you teaches you to keep down, 1.110.0)
 	if met_waits(_met_t, game.stats.time, hudd.hint_text if hudd.hint_t > 0.0 else ""): return
 	var t := first_met_line(e, game.rm != null or game.tm != null)
 	if t != "": hint(t, 5.0); _met_t = game.stats.time
@@ -1028,6 +1070,9 @@ func _first_met(e: Enemies.Foe) -> void:
 static func met_waits(told_at: float, now: float, showing: String) -> bool: return told_at == now and showing.begins_with("처음 보는 적 · ")
 ## the line for a man met (marked as told), or "" (told before, nothing to tell of his kind, or in a team match)
 static func first_met_line(e: Enemies.Foe, team: bool) -> String:
+	if e.para:   # (최종장2's, 1.110.0)
+		if team or not Skirmish.FIRST_MET.has(e.type) or seen("foe_" + e.type): return ""
+		mark_seen("foe_" + e.type); return "처음 보는 적 · " + str(Skirmish.FIRST_MET[e.type])
 	if LivingFoes.owns(e.type):   # 1.90.0: the living room's nine, from their own table (seen "foe_" + its type)
 		if team or not LivingFoes.FIRST_MET.has(e.type) or seen("foe_" + e.type): return ""
 		mark_seen("foe_" + e.type); return "처음 보는 적 · " + str(LivingFoes.FIRST_MET[e.type])
@@ -1075,13 +1120,17 @@ func _card_cut(title: String, col: Color, at: Vector3, h: float) -> void:
 	cut.start_card(title, col, mid, from, _back_to_play)
 
 func _on_result(kind: String) -> void:
-	if kind == "clear" and state == "playing" and world.toy == null and world.wood == null and world.plain == null and world.road == null and world.altar == null:   # out by helicopter (the lab's door, the ship's airlock), then the result
+	if kind == "clear" and state == "playing" and world.toy == null and world.wood == null and world.plain == null and world.road == null and world.altar == null and world.airbase == null and world.field == null:   # out by helicopter (the lab's door, the ship's airlock), then the result
 		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_outro(func() -> void: _show_result("clear")); return
+	if kind == "clear" and state == "playing" and world.field != null:   # (최종장2: the flag over the tower, then the result)
+		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_field("close", func() -> void: _show_result("clear")); return
 	_show_result(kind)
 
 ## you have fallen (not in a team mode): as the browser game's, the fight stops there and then (no one walks or shoots, no
 ## chest is opened, no key taken), and the result follows when the game's second is up (_fallen_step, Game.result_tick)
 func _on_down(kind: String) -> void:
+	if game.cont_on and world.airbase != null: _cont_open("기지가 무너졌습니다 · 일어나면 기지 방어도 45로 다시 버팁니다" if kind == "breach" else ""); return
+	if game.cont_on and world.field != null: _cont_open("탄약고가 폭발했습니다 · 일어나면 폭약의 시계가 1분으로 돌아갑니다" if kind == "breach" else ""); return
 	if game.cont_on: _cont_open("방벽이 뚫렸습니다 · 벽 안에 좀비 %d마리 · 일어나면 %d마리 더 버팁니다" % [world.rampart.horde.inside(), Horde.MORE] if kind == "breach" else ""); return   # (on your own: the continue screen first, 1.80.0)
 	_set_state("down")
 
@@ -1130,8 +1179,11 @@ func _revived() -> void:
 func _fallen_step(dt: float) -> void:
 	if enemies.wings != null: enemies.wings.falls(dt)   # (shot out of the air: down to the ground)
 	time += dt; fx.update(dt); enemies.update_dying(dt); world.update_world(dt, time, player.pos.x, player.pos.z); v3.fallen(dt)
+	if world.airbase != null: world.airbase.idle(dt)   # (what burns goes on burning, 1.110.0)
+	if world.field != null: world.field.idle(dt)
 	var k := 1.0 - exp(-dt * 3.0)
-	cam.position.y = lerpf(cam.position.y, player.pos.y + 0.4, k); cam.rotation.z = lerpf(cam.rotation.z, 0.5, k)
+	var low := 0.4 if player.seat == null else Player.EYE - 0.22   # (at the Vulcan you sink forward in the seat, not onto the floor through it, 1.110.0)
+	cam.position.y = lerpf(cam.position.y, player.pos.y + low, k); cam.rotation.z = lerpf(cam.rotation.z, 0.5 if player.seat == null else 0.16, k)
 
 func _show_result(kind: String) -> void:
 	_set_state("gameover"); ui.in_stage = false; ui.show_result(kind); cut.fade_to = 0.0
@@ -1153,6 +1205,7 @@ func pause_game(msg := "") -> void:
 var map_from := ""
 func open_map(from: String) -> void:
 	if from == "play" and state != "playing": return
+	if world.airbase != null: return   # (최종장1: the round radar on the screen is its map, 1.110.0)
 	if from == "pause" and state != "paused": return
 	map_from = from; guns.trigger = false
 	if hudd.hint_at == "map": hudd.hint_t = 0.0   # (the map found: its hint is done)
@@ -1271,8 +1324,10 @@ func _unhandled_input(e: InputEvent) -> void:
 				"ads":
 					if game.rm != null or game.duel != null: guns.ads_held = true; set_meta("alt_id", e.index)   # (a realm battle: held, as the right button is)
 					else: guns.ads_held = not guns.ads_held
+				"crew": world.airbase.raid.call_crew()   # (최종장1: the Singung's two, 1.110.0)
 				"reload":
-					if game.rm != null: game.rm.press["reload"] = true
+					if player.seat != null: player.seat.want_reload()
+					elif game.rm != null: game.rm.press["reload"] = true
 					else: guns.want_reload()
 				"melee":
 					if game.rm != null: game.rm.press["slash"] = true
@@ -1281,9 +1336,10 @@ func _unhandled_input(e: InputEvent) -> void:
 					if game.rm != null: game.rm.press[hit] = true
 				"altar": open_altar()
 				"anti": game.use_antidote()
-				"car": enemies.animals.ride_toggle()
+				"car": _ride()
 				"post": _post_press()
 				"wave": _wave_press()
+				"hire": world.airbase.raid.seat.press_hire()
 				"off": enemies.animals.ride_off(false)
 				"swap":
 					if game.rm != null: game.rm.press["parry"] = true
@@ -1293,6 +1349,7 @@ func _unhandled_input(e: InputEvent) -> void:
 				"snap", "soda", "chalk": guns.throw_start(hit)
 				"turret": if enemies.turret != null: enemies.turret.press()
 				"wind", "cry", "whisper", "wings": use_skill(hit)   # (Hud.SKILL's)
+				"duck": duck()
 				"zin", "zout": guns.lens.turn(1.0 if hit == "zin" else -1.0)
 			if tb.has(hit): btn_down[hit] = e.index; btn_tap[hit] = time   # (drawn pressed while the finger is on it)
 			if hit != "": touch_ui.queue_redraw(); return
@@ -1319,6 +1376,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		if e.index == joy_id: _pad_steer(e.position); touch_ui.queue_redraw()
 		elif e.index == look_id: player.look_dx += e.relative.x * 1.7; player.look_dy += e.relative.y * 1.7
 
+## crouched, or up again (최종장2, 1.110.0): C, a pad's right stick, the touch screen's 숙이기
+func duck() -> void:
+	if player.may_duck and not player.jet_on: player.duck = not player.duck; mark_seen("duck"); Assault.ducked()
 ## a key pressed (its place on the keyboard), or the pad's button standing for it (Pad's tables): what it does in the fight, the
 ## pause, the map, the rune altar and the menus
 func press_key(k: int) -> void:
@@ -1328,17 +1388,24 @@ func press_key(k: int) -> void:
 		if k == KEY_SPACE: player.jump_buf = 0.15; if game.duel == null: player.jet_tap(Time.get_ticks_msec() / 1000.0)
 		if game.duel != null and game.duel.key(k, look_mode == "drag"): return   # (1-3: nothing but the light-saber, 1.107.0)
 		if k == KEY_SHIFT and bool(Store.settings.get("runToggle", false)): run_on = not run_on   # (달리기 전환: Shift once runs, again walks)
+		if player.seat != null and seat_key(k): return   # (최종장1: sat at the Vulcan, its own few keys, 1.110.0)
 		if k == KEY_H: toggle_view()   # (1인칭 or 3인칭, 1.95.0)
 		if k in [KEY_EQUAL, KEY_KP_ADD, KEY_MINUS, KEY_KP_SUBTRACT] and zooming(): guns.lens.turn(1.0 if k in [KEY_EQUAL, KEY_KP_ADD] else -1.0)
 		if game.rm != null and realm_key(k): return   # (a realm battle has its own keys)
+		if k == KEY_C: duck()   # (최종장2: down behind the sandbags and up again, 1.110.0)
 		if k == KEY_R: guns.want_reload()
 		if k == KEY_V: guns.melee_start()
+		if world.airbase != null and k in [KEY_F, KEY_T, KEY_M]:   # (최종장1 on your feet: the Singung's two, a man for the gun you stand by, the radar for a map, 1.110.0)
+			if k == KEY_F: world.airbase.raid.call_crew()
+			elif k == KEY_T: world.airbase.raid.seat.press_hire()
+			else: hint("지도 대신 오른쪽 위의 레이더를 보세요", 1.8)
+			return
 		if k == KEY_F: game.use_antidote()
 		if k == KEY_G and game.tm != null and game.tm.key == "freeze": game.tm.mode.throw_can()   # (bedtime: a soda can)
 		elif k == KEY_G and game.has_flask(): game.throw_flask()   # (stage 6: the alchemist's bomb)
 		elif k == KEY_G and guns.throws.on: guns.throw_start(Throws.SNAP)   # (stage 5: a snap, 1.61.0)
 		elif (k == KEY_E and look_mode != "drag") or k == KEY_G:
-			if not _post_press(): enemies.animals.ride_toggle()   # (2-N: a gun that stays where it is taken hold of, or let go, 1.107.0)
+			if not _post_press(): _ride()   # (2-N: a gun that stays where it is taken hold of, or let go, 1.107.0)
 		if k == KEY_N or k == KEY_Z: _wave_press()   # (...and the next wave called at once; a pad's D-pad right)
 		if k == KEY_X and enemies.animals.m != null: enemies.animals.ride_off(false)
 		elif k == KEY_X and enemies.turret != null: enemies.turret.press()   # (stages 1 to 5: 거대 룬 포탑, once yours, 1.102.0; a pad's right stick pressed too)
@@ -1416,12 +1483,14 @@ func _pad_input(e: InputEvent) -> void:
 				if game.duel != null and b in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]: return
 				if b in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]:
 					var to := 1 if b == JOY_BUTTON_RIGHT_SHOULDER else -1
-					if zooming(): guns.lens.turn(to)
+					if player.seat != null: world.airbase.raid.call_crew()   # (최종장1: the Singung's two, 1.110.0)
+					elif zooming(): guns.lens.turn(to)
 					else: guns.cycle(to)
 					return
 				if b == JOY_BUTTON_B and (player.jet_on or player.zero_g): return   # (the way down while you fly: held)
 				if b == JOY_BUTTON_B and player.wings and not player.grounded: _pad_b = time; return   # (in the air on wings of your own: held, they shut and you drop; let go at once, the jab)
 				if b == JOY_BUTTON_DPAD_RIGHT and enemies.animals.m != null: press_key(KEY_X); return   # (riding: get off)
+				if b == JOY_BUTTON_RIGHT_STICK and player.may_duck: press_key(KEY_C); return   # (최종장2: crouched, 1.110.0)
 				if b == JOY_BUTTON_RIGHT_STICK and enemies.turret != null: enemies.turret.press(); return   # (거대 룬 포탑, once yours: the jab stays on B, 1.102.0)
 				for sk: String in my_skills():
 					if b == skill_pad(sk): use_skill(sk); return
@@ -1449,8 +1518,8 @@ func _pad_let_go() -> void:
 	_pad_rt = false; _pad_lt = false; pad_run = false; _pad_up = false; _pad_down = false; _pad_b = -1.0
 
 ## how to do it now, for the hints: "R 키로", "X 버튼으로" (the pad last used: its names), "□ 버튼으로" (a PlayStation pad)
-const PRESS_KEY := {"wave": "N", "reload": "R", "map": "M", "ride": "E", "off": "X", "throw": "G", "pal": "T", "turret": "X", "melee": "V"}
-const PRESS_PAD := {"wave": JOY_BUTTON_DPAD_RIGHT, "reload": JOY_BUTTON_X, "map": JOY_BUTTON_BACK, "ride": JOY_BUTTON_DPAD_UP, "off": JOY_BUTTON_DPAD_RIGHT, "throw": JOY_BUTTON_Y, "pal": JOY_BUTTON_DPAD_LEFT, "turret": JOY_BUTTON_RIGHT_STICK, "melee": JOY_BUTTON_B}
+const PRESS_KEY := {"wave": "N", "reload": "R", "map": "M", "ride": "E", "off": "X", "throw": "G", "pal": "T", "turret": "X", "melee": "V", "duck": "C"}
+const PRESS_PAD := {"wave": JOY_BUTTON_DPAD_RIGHT, "reload": JOY_BUTTON_X, "map": JOY_BUTTON_BACK, "ride": JOY_BUTTON_DPAD_UP, "off": JOY_BUTTON_DPAD_RIGHT, "throw": JOY_BUTTON_Y, "pal": JOY_BUTTON_DPAD_LEFT, "turret": JOY_BUTTON_RIGHT_STICK, "melee": JOY_BUTTON_B, "duck": JOY_BUTTON_RIGHT_STICK}
 func press_by(act: String) -> String:
 	if Hud.SKILL.has(act):   # (the skills': by where you are)
 		if not pad_on: return OS.get_keycode_string(skill_key(act)) + " 키로"
@@ -1506,6 +1575,7 @@ func _read_keys(dt := 0.0) -> void:
 		zm = maxf(k.call(KEY_EQUAL), k.call(KEY_KP_ADD)) - maxf(k.call(KEY_MINUS), k.call(KEY_KP_SUBTRACT)) + float(btn_down.has("zin")) - float(btn_down.has("zout"))
 		if pad_dev >= 0: zm += float(Input.is_joy_button_pressed(pad_dev, JOY_BUTTON_RIGHT_SHOULDER)) - float(Input.is_joy_button_pressed(pad_dev, JOY_BUTTON_LEFT_SHOULDER))
 	guns.lens.slide = clampf(zm, -1.0, 1.0)
+	player.duck_held = player.may_duck and Input.is_physical_key_pressed(KEY_CTRL)
 	if look_mode != "touch": player.in_up = Input.is_physical_key_pressed(KEY_SPACE) or pu; player.in_down = Input.is_physical_key_pressed(KEY_CTRL) or Input.is_physical_key_pressed(KEY_C) or pd
 	else:   # (the touch buttons hold them as fingers do: the pad's only as it presses and lets go)
 		if pu or _pad_up: player.in_up = pu
@@ -1552,7 +1622,7 @@ func _tick(dt: float) -> void:
 	if world.altar: world.altar.update(dt, player)   # (6-B: the lava and its tide, the gates, the chains, the braziers, the ash)
 	guns.update(dt); enemies.update(dt, time); proj.update(dt); loot.update(dt); game.update(dt); fx.update(dt)
 	if world.toy is ToyKitchen: _sink()
-	if state == "playing": _coach(dt)
+	if state == "playing" and world.airbase == null: _coach(dt)
 	var seen := guns.lens.focus(player.pos, cam)   # (you; through the elf's scope the place looked at)
 	world.update_world(dt, time, seen.x, seen.z)
 	if world.lab != null: world.lab.anim(dt, time)
@@ -1572,6 +1642,17 @@ func _sink() -> void:
 	if w.soak <= 0.0: return
 	for i in 1 + roundi(2.0 * w.soak): hudd.toy.splash()
 	w.soak = 0.0
+
+## 최종장1's keys in the seat (1.110.0): R a fresh belt, F the Singung's two, E (G) down from it; what is for feet and guns does nothing. true: the key was the seat's
+func seat_key(k: int) -> bool:
+	match k:
+		KEY_R: player.seat.want_reload()
+		KEY_E, KEY_G: if k == KEY_G or look_mode != "drag": _ride()
+		KEY_F: world.airbase.raid.call_crew()
+		KEY_M: hint("지도 대신 오른쪽 위의 레이더를 보세요", 1.8)
+		KEY_H, KEY_V, KEY_X, KEY_T, KEY_Z, KEY_SPACE, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9: pass
+		_: return false
+	return true
 
 ## a realm battle's keys: R load, V the dagger, F the parry, Shift your people's step, Q (or G) a bomb, X the ultimate,
 ## B the rune altar while the round is being made ready. true: the key was the battle's
@@ -1619,6 +1700,13 @@ func music_ctx(dt: float) -> Dictionary:
 	if st == "brief" and ui.sel == Store.ST_ALTAR: return {"warm": "rt"}   # (6-B's battles: the tower's set, on your own too since 1.101.0)
 	if st == "brief" and ui.sel == Store.ST_PLAIN and game.rm != null: return {"warm": game.rm.mode.music_set()}
 	if st == "brief" and ui.sel == 14: return {"warm": "queen"}   # (4-2: the queen bee's ways' own, QueenMusic)
+	var fc = final_for(st, ui.sel, game.stage, world.airbase != null or world.field != null, game.ended and not game.cont_on, game.result == "clear")
+	if fc != null:
+		if fc.get("what", "") == "final": fc.mood = world.airbase.raid.mood() if world.airbase.raid != null else 0.0; fc.film = cut.final_at()
+		elif fc.get("what", "") == "final2":
+			var closing := cut.field_film != null and cut.field_film.which == "close"; fc.mood = world.field.fight.mood() if world.field.fight != null else 0.0; fc.film = -1.0 if closing else cut.final_at()
+			if fc.end == "won" and state == "playing": fc.end = "wait"      # (its song is laid on the ending's film, which comes as the banner has been read)
+		return fc
 	var lc = living_for(state, ui.sel, game.stage, game.ended, game.result == "clear", _living_music())
 	if lc != null: return lc
 	var yc = yard_for(st, ui.sel, game.stage, world.toy != null, game.ended and not game.cont_on)
@@ -1638,6 +1726,14 @@ func music_ctx(dt: float) -> Dictionary:
 		for e in enemies.list:   # (a team match's are all theirs and all fighting; the sweep's count once they are after you)
 			if e.alive and (game.tm != null or e.alert) and Vector2(e.pos.x - player.pos.x, e.pos.z - player.pos.z).length() < 20.0: _near += 1
 	return music_for(st, true, game.tm, game.ended and not game.cont_on, player.pos, player.out, _near, guns.shots, player.hp)
+
+## 최종장's music (FinalMusic, 1.110.0): made ready in the briefing; its film's own, then the fight's by how pressed the base is, on
+## to the end's, which plays out under the result sheet. null: not the final chapter's to say
+static func final_for(st: String, sel: int, stage: int, there: bool, ended: bool, won: bool):
+	var of := {Store.ST_FINAL: "final", Store.ST_FINAL2: "final2"}
+	if st == "brief": return {"warm": of[sel]} if of.has(sel) else null
+	if not of.has(stage) or not there or not (st in ["playing", "paused", "down", "cutscene", "gameover"]): return null
+	return {"what": of[stage], "paused": st == "paused", "end": ("won" if won else "lost") if ended or st == "gameover" else ""}
 
 ## stage 1's theme (scripts/music.gd): made ready in the briefing; from the helicopter's landing to the end (gone as the stage is
 ## won), an ordinary song (1.51.0, the owner's): nothing of the fight is told it. null: not stage 1's to say
@@ -1795,8 +1891,10 @@ func _process(delta: float) -> void:
 		time += dt; menu_t += dt * 0.04
 		# behind the menu the camera circles the yard; behind the 초기화면 it stands before the crane (title_view: 1.75.0), and
 		# between the two it glides (CAM_GLIDE; at once with 움직임 줄이기)
-		var orbit := 58.0 if world.toy else 42.0; var oh := 34.0 if world.toy else 16.0   # the toy room is seen from higher up
-		var circle := Transform3D(Basis.IDENTITY, Vector3(cos(menu_t) * orbit, oh + sin(menu_t * 2.0) * 2.0, sin(menu_t) * orbit)).looking_at(Vector3(0, 6 if world.toy else 3, 0), Vector3.UP)
+		var hill := world.airbase != null or world.field != null; var orbit := 58.0 if world.toy else (74.0 if hill else 42.0); var oh := 34.0 if world.toy or hill else 16.0   # the toy room is seen from higher up, the gun's hill of 최종장1 too (1.110.0)
+		var circle := Transform3D(Basis.IDENTITY, Vector3(cos(menu_t) * orbit, oh + sin(menu_t * 2.0) * 2.0, sin(menu_t) * orbit)).looking_at(Vector3(0, 6 if world.toy else (17 if hill else 3), 0), Vector3.UP)
+		if world.airbase != null: world.airbase.idle(dt)   # (what burns goes on burning, 1.110.0)
+		if world.field != null: world.field.idle(dt)
 		var hook: Vector3 = world.title_hook(); var at_title := (ui.cur == "title" or (ui.cur == "account" and ui.title_login)) and is_finite(hook.x)
 		if at_title != cam_title: cam_title = at_title; cam_from = cam.transform; cam_k = 0.0
 		cam_k = 1.0 if calm_ui else minf(1.0, cam_k + dt / CAM_GLIDE)
@@ -1964,6 +2062,7 @@ func command(line: String) -> Dictionary:
 	var a := line.split(" ")
 	match a[0]:
 		"start":   # straight into a stage, mouse aim without the pointer lock
+			if a.size() > 1 and FinalPack.is_final(int(a[1])) and not FinalPack.here(): ui.sel = int(a[1]); ui.final_ui.asks(ui.sel, command.bind(line)); return {"getting": true}   # (최종장 on the web: begun once its files are there, 1.110.0)
 			cut.end_film(); ui.sel = int(a[1]) if a.size() > 1 else 1; state = "brief"; ui.open_brief(ui.sel); ui._deploy(); ever_locked = false; lock_wait = -1.0
 			if not (a.size() > 2 and a[2] == "intro"): cut.skip(); cut.set_fade(0.0, 0.0)
 			if look_mode == "lock": look_mode = "drag"; guns.look_mode = "drag"
@@ -2173,7 +2272,7 @@ func command(line: String) -> Dictionary:
 			for k in out: var q: Rect2 = out[k]; res[k] = [q.position.x, q.position.y, q.size.x, q.size.y]
 			return res
 		"again": ui.do_again.call(game.stage)
-		"ride": enemies.animals.ride_toggle()
+		"ride": _ride()
 		"stampede": world.safari.t = Safari.T_STAMPEDE - 0.5
 		"labt": world.lab.t = float(a[1])
 		"key": player.in_f = float(a[1])
