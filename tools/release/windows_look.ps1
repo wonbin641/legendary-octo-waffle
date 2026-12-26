@@ -11,6 +11,7 @@ Add-Type -Namespace W -Name U -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
 [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, UIntPtr e);
 [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+[DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr h, int n);
 '@
 [void][W.U]::SetProcessDPIAware()
 $who = $env:N; $to = $env:O; $secs = $env:T.Split(' ') | ForEach-Object { [int]$_ }
@@ -53,14 +54,18 @@ function Start-AsPlayer {
 	}
 	if ($null -eq $x) { "NOT OK: ${who}: no Explorer window"; return }
 	Start-Sleep 2; $file = $x.Document.Folder.ParseName((Split-Path $env:E -Leaf)); $r = New-Object int[] 4
-	for ($n = 1; $n -le 3; $n++) {
+	for ($n = 1; $n -le 4; $n++) {
 		[void][W.U]::GetWindowRect([IntPtr]$x.HWND, $r); [void][W.U]::SetForegroundWindow([IntPtr]$x.HWND)
 		[void][W.U]::SetCursorPos([int](($r[0] + $r[2]) / 2), $r[1] + 14); [W.U]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); [W.U]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
-		Start-Sleep 1; $x.Document.SelectItem($file, 29); Start-Sleep 1   # (picked, alone, in sight, the keys' own)
+		Start-Sleep 1
+		# another window lay over Explorer's and took the click, as it would the Enter (the machine's own terminal, at 1.108.0's
+		# second start: then the game was not started by a player's key, and Windows left it behind): put away, as a player would
+		$g = Front; if (-not $g.StartsWith('explorer ')) { "${who}: $g lay over the Explorer window, put away"; [void][W.U]::ShowWindowAsync([W.U]::GetForegroundWindow(), 6); Start-Sleep 1; continue }
+		$x.Document.SelectItem($file, 29); Start-Sleep 1   # (picked, alone, in sight, the keys' own)
 		$script:first = Front; $script:clock = [Diagnostics.Stopwatch]::StartNew(); [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
 		for ($k = 0; $k -lt 40; $k++) { if (Get-Process Yarr07 -ErrorAction SilentlyContinue) { return }; Start-Sleep -Milliseconds 100 }
 	}
-	"${who}: opened by the window's menu, not by Enter"; $script:clock = [Diagnostics.Stopwatch]::StartNew(); $file.InvokeVerb('open')
+	"${who}: opened by the window's menu, not by Enter"; $script:first = Front; $script:clock = [Diagnostics.Stopwatch]::StartNew(); $file.InvokeVerb('open')
 }
 # the game's process, once it has a window (it may just be starting itself again)
 function Game([int]$wait) {
