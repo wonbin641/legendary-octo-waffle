@@ -28,7 +28,7 @@ BAR = 50
 SUITES = {   # a suite and its sources (a suite's final test in final/ as well: final.gd for run, final_aim.gd for aim, final_touch.gd for touch, final_fight.gd for fight)
     'run': ['godot/tests/run.gd', 'godot/tests/final/final.gd'],
     'fight': ['godot/tests/fight.gd', 'godot/tests/final/final_fight.gd'], 'touch': ['godot/tests/touch.gd', 'godot/tests/final/final_touch.gd'], 'aim': ['godot/tests/aim.gd', 'godot/tests/final/final_aim.gd'],
-    'cloud': ['godot/tests/cloud.gd'], 'web_sound': ['godot/tests/web_sound.js'], 'web_myzak': ['godot/tests/web_myzak.js'],
+    'cloud': ['godot/tests/cloud.gd'], 'web_sound': ['godot/tests/web_sound.js'],
     'web_touch': ['godot/tests/web_touch.js'], 'server': ['server/test/server.test.mjs'],
     'server_web': ['server/test/web.test.mjs'], 'live': ['server/test/live.py'],
 }

@@ -5656,7 +5656,7 @@ func _ready() -> void:
 	_sky_back()   # (1.99.1: the sky behind everything, and 3-1's hills)
 	await _drone_a()   # (1.100.0: stage 4's 드론 A, in stages 4-1 and 4-2 of its own)
 	await _elder()   # (1.100.0: stage 1's old man, in a stage 1 of its own)
-	_release_links()   # (1.100.1: the installer on GitHub's releases; 1.105.0: the myzak ZIP no longer made)
+	_release_links()   # (1.100.1: the installer on GitHub's releases; 1.105.0: the myzak ZIP no longer made; after 1.109.0: nothing of it left, nor of the old app)
 	await _kitchen_foes()   # (1.101.0: stage 5-1's ten kinds, each one's own rule, in a kitchen of its own)
 	await _law()   # (1.101.0: stage 6's law, one people to the end; its rules, its battles, its screens, on a docks of its own)
 	_queen_bee()   # (1.102.0: 4-2's queen bee, in stages 4-2 of its own)
@@ -18428,8 +18428,8 @@ func _elder_gone(gm: Game, en: Enemies) -> void:
 	check(ELDER + "the stage begun again, the 100 of before are gone from memory, body and all", refs.size() == 100 and left == 0, [refs.size(), left])
 
 # ---------------- the installer on GitHub's releases (1.100.1), and the myzak ZIP no longer made (1.105.0) ----------------
-## The owner's word after 1.100.0: the two files go to GitHub's releases in place of the repository. The menu's link and the pages at
-## the two old addresses (the menus of older copies and old posts still call those) lead to the newest release's own files
+## The owner's word after 1.100.0: the installer goes to GitHub's releases in place of the repository. The menu's link and the page at
+## its old address (the menus of older copies and old posts still call that) lead to the newest release's own file
 func _release_links() -> void:
 	const NEW := "https://github.com/wonbin641/legendary-octo-waffle/releases/latest/download/"
 	var root: String = ProjectSettings.globalize_path("res://").path_join("..").simplify_path(); var u: String = NEW + "Yarr07-Setup.exe"
@@ -18437,17 +18437,17 @@ func _release_links() -> void:
 	var said := [page.contains("http-equiv=\"refresh\" content=\"0; url=%s\"" % u), page.contains("<a class=\"main\" href=\"%s\">" % u), page.contains("href=\"../../godot-web/\""), page.count("https://") == page.count(u)]
 	check("the Windows installer is on GitHub's releases: the menu's link asks for the newest one, and the page at its old address leads on there by itself, with a button for it and the web version beside it",
 		Ui.LINK_WINDOWS == u and said.all(func(b): return b), [Ui.LINK_WINDOWS, said])
-	# (1.105.0, the owner's: "이제 마이작판은 아에 만들지도 말고") the last one made is 1.104.1's: its old address says so, and offers the
-	# Windows game and that last one, neither by itself; and nothing that makes a release makes another
-	const LAST := "https://github.com/wonbin641/legendary-octo-waffle/releases/download/v1.104.1/Yarr07-myzak.zip"
-	var old: String = FileAccess.get_file_as_string(root.path_join("download/Yarr07-myzak.zip/index.html")); var makes: Array = []
+	# (1.105.0, the owner's: "이제 마이작판은 아에 만들지도 말고"; after 1.109.0, the owner's C-31: "웹버전,마이작,안드로이드 옛버전 다 삭제해")
+	# nothing that makes a release makes another, and what made it, its page and the app of 1.81.0 are gone from the repository. The app
+	# of now is on the releases and what makes it stays
+	const GONE := ["download/Yarr07-myzak.zip", "download/Yarr07.apk", "tools/build_myzak.sh", "tools/myzak.html", "godot/tests/web_myzak.js"]
+	var makes: Array = []; var left: Array = GONE.filter(func(f: String) -> bool: return FileAccess.file_exists(root.path_join(f)) or DirAccess.dir_exists_absolute(root.path_join(f)))
 	for f: String in ["tools/build_godot.sh", "tools/build_windows.sh", "tools/release/release.sh", ".github/workflows/release.yml"]:
 		var t: String = FileAccess.get_file_as_string(root.path_join(f))
 		for l: String in t.split("\n"):
 			if t == "" or (not l.strip_edges().begins_with("#") and "myzak" in l.to_lower()): makes.push_back([f, l.strip_edges()]); break
-	var told := [not old.contains("http-equiv"), old.contains("<a class=\"main\" href=\"%s\">" % u), old.contains("<a href=\"%s\">" % LAST), not old.contains(NEW + "Yarr07-myzak.zip"), old.contains("1.104.1")]
-	check("no myzak ZIP is made any more: neither the web build, nor the installer's, nor the release makes one, and the page at its old address offers the Windows game and the last ZIP (1.104.1's), fetching neither by itself",
-		makes.is_empty() and told.all(func(b): return b), [makes, told])
+	check("no myzak ZIP is made any more: neither the web build, nor the installer's, nor the release makes one, and neither it nor the app of 1.81.0 is left in the repository (the app of now is still made)",
+		makes.is_empty() and left.is_empty() and FileAccess.file_exists(root.path_join("tools/build_android.sh")), [makes, left])
 
 # ---------------- stage 5-1's toys (1.101.0, the owner's "스테이지5-1 주방의 적들을 다 다르게할거야") ----------------
 const KF_DT := 1.0 / 60.0
@@ -26712,7 +26712,7 @@ func _name108() -> void:
 	var says := {
 		"godot/export_presets.cfg": ["application/product_name=\"%s\"" % NAME, "application/company_name=\"%s\"" % NAME, "application/file_description=\"%s\"" % NAME, "package/name=\"%s\"" % NAME],
 		"tools/release/release.sh": ["--title \"%s $V\"" % NAME], "tools/build_godot.sh": ["<title>%s</title>" % NAME],
-		"download/Yarr07-Setup.exe/index.html": ["<title>%s · " % NAME, "<h1>%s</h1>" % NAME], "download/Yarr07-myzak.zip/index.html": ["<title>%s · " % NAME, "<h1>%s</h1>" % NAME],
+		"download/Yarr07-Setup.exe/index.html": ["<title>%s · " % NAME, "<h1>%s</h1>" % NAME],
 		"server/src/shop.js": ["`%s 코인 ${r.coins}개`" % NAME, "· %s 코인</title>" % NAME, ">%s<b>07</b> · 코인 상점<" % NAME.trim_suffix("07")]}
 	var bad: Array = []
 	for f: String in says:

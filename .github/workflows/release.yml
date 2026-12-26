@@ -25,6 +25,9 @@ jobs:
           git init -q .
           git fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_SHA"
           git checkout -q FETCH_HEAD
+      - name: The old files the owner asked to take away (once, C-31)
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: tools/release/clear_old.sh
       - name: Is this version out already?
         id: new
         env: { GH_TOKEN: "${{ github.token }}" }
