@@ -298,7 +298,8 @@ static func pan_as_web(pan: float) -> Vector2:
 const PER_FRAME := 3
 const JITTER := 0.03
 const NO_JIT := ["clear", "reward_fanfare", "horn", "siren", "wall_siren", "alarm", "laser_siren1", "laser_siren2", "laser_siren3", "heart", "ring", "rotor", "jet_hi", "jet_lo", "saber_hum",
-	"queen_shimmer", "queen_star", "queen_twirl", "queen_heal"]   # (the queen bee's: in tune with her music, 1.102.0)
+	"queen_shimmer", "queen_star", "queen_twirl", "queen_heal",   # (the queen bee's: in tune with her music, 1.102.0)
+	"wave_tick", "wave_horn", "wave_clear", "gate_bell"]   # (2-N's: in tune with stage 2's music, 1.107.0)
 var _jit := RandomNumberGenerator.new()
 var _frame_of := {}; var _frame_n := {}
 func _crowded(name: String) -> bool:
@@ -341,6 +342,12 @@ func play(name: String, gain := 1.0, at = null, own := false) -> void:
 func hush(family: String) -> void:
 	for p in _players: if p.playing and p.stream != null and p.stream.resource_path.get_file().begins_with(family): p.stop()
 	for h in _hums: if h.name.begins_with(family): h.want = 0.0
+## a sound that you make yourself, your feet and your guns: heard as ever (play), but for 바람걸음, while which there is none of it
+## ("발,총기 소리0이 됨", 1.107.0: WindWalk sets quiet). Nothing is played then, nor drawn from any random numbers
+var quiet := false
+func mine(name: String, gain := 1.0) -> void:
+	if quiet: last_take = 0; last_pitch = 1.0; return
+	play(name, gain)
 
 ## one of stage 5's sounds at a pitch the caller picks, its first take: nothing is drawn from the game's random numbers
 ## (the breakages' sounds: ToyBreak, which keeps the fights as they were)

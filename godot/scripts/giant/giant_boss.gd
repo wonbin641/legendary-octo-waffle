@@ -20,6 +20,7 @@ const THROUGH := 0.55                        # of a shot at his body that his ar
 const PAST := 0.35                           # of a hit on a limb with nothing left, this much goes on into his body
 const SURE := 1.5                            # what a hit on his head counts for, whatever the gun
 const DMG := {"stomp": 220.0, "ring": 70.0, "slam": 220.0, "sweep": 160.0, "dash": 260.0, "flood": 60.0, "strike": 80.0, "spear": 80.0, "burst": 120.0, "tread": 110.0, "step": 30.0}
+const STEP := [2.6, 9.0, 12.0]                 # the shock of a step of his: how far out it begins, where it dies away, how fast it runs
 const UP_T := 0.32; const DOWN_T := 0.45     # his arms come up before him, and go down again
 const KEEP := 2.2                            # nobody has shot at his body for so long: they go down
 const LONGEST := 5.0; const OPEN := 3.2      # so long he stays behind them at most, before he throws them apart; and so long he cannot put them up again then
@@ -133,7 +134,11 @@ func near(p: Vector3) -> Array:
 	var out := p - c; var l := out.length(); return [q, c + out / maxf(l, 0.01) * minf(q.r, l), best]
 
 # ---------------- how he is ----------------
-func you() -> Vector3: return tf.player.pos
+## where you stand, for what meets you, what you hear and what you see of him; and where he takes you to be, for whatever he does about you: the
+## same place, but while 바람걸음 hides you, when for his turn a ghost stands where he last knew of you and then tries (WindWalk.lose, 1.107.0)
+func body() -> Player: return tf.en.body()
+func you() -> Vector3: return body().pos
+func aim() -> Vector3: return tf.player.pos
 func has_arm(s: int) -> bool: return not lost[s]
 func arms() -> int: return (0 if lost[0] else 1) + (0 if lost[1] else 1)
 ## which of his legs end at the knee: 1 the left, 2 the right, 3 both
@@ -147,7 +152,7 @@ func fury() -> int:
 	var k := minf(left(), 0.5 * left() + 0.125 * s + 0.12); return 0 if k > 0.66 else 1 if k > 0.33 else 2
 func hear(nm: String, gain: float, at: Vector3, pitch := 1.0) -> void: Snd.toy(nm, gain, at, pitch)
 func flash(k: float, at: Vector3) -> void: _glare = maxf(_glare, k * clampf(1.4 - at.distance_to(you()) / 70.0, 0.25, 1.0) * (0.45 if bool(Store.settings.get("flashLess", false)) else 1.0))
-func shake(k: float, at: Vector3) -> void: var p := tf.player; p.shake = maxf(p.shake, k * clampf(1.15 - at.distance_to(p.pos) / 60.0, 0.0, 1.0))
+func shake(k: float, at: Vector3) -> void: var p := body(); p.shake = maxf(p.shake, k * clampf(1.15 - at.distance_to(p.pos) / 60.0, 0.0, 1.0))
 ## is he before your eyes, turned yaw's way (a man of forty-three metres needs no arrow then: Hud.aims)
 static func plain(f: Enemies.Foe, yaw: float) -> bool: return on(f) and absf(wrapf(atan2(me.you().x - f.pos.x, me.you().z - f.pos.z) - yaw, -PI, PI)) < 0.95
 ## what his bar on the screen shows (GiantBar): {} until he roars, {"dead": the part that ended it} once he has fallen
@@ -162,12 +167,12 @@ static func bar_ctx() -> Dictionary:
 func note(what: String, n := 1.0) -> void: stats[what] = float(stats.get(what, 0.0)) + n
 ## what he does to you: false if you slipped it (바람걸음), or are still in the air from the last one
 func hurt(dmg: float, from: Vector3, kb := 0.0, up := 0.0, why := "") -> bool:
-	var p := tf.player
+	var p := body()
 	if p.hp <= 0.0 or dead or (clock - _hurt_at < 0.4 and why != "flood"): return false
 	if p.slip(from): return false
 	var was := p.hp; p.hurt(dmg * e.dmg_mul, from, "body", true); note("hurt_" + why, was - p.hp); note("hits_" + why)
 	if why != "flood": _hurt_at = clock
-	if (kb > 0.0 or up > 0.0) and not p.held and p.invuln <= 0.0: var d := Vector3(p.pos.x - from.x, 0, p.pos.z - from.z); p.launch((d.normalized() if d.length() > 0.05 else Vector3.BACK) * kb + Vector3(0, up, 0))
+	if (kb > 0.0 or up > 0.0) and not p.held and p.invuln <= 0.0 and not p.firm: var d := Vector3(p.pos.x - from.x, 0, p.pos.z - from.z); p.launch((d.normalized() if d.length() > 0.05 else Vector3.BACK) * kb + Vector3(0, up, 0))
 	return true
 
 # ---------------- what is done to him ----------------
@@ -266,12 +271,12 @@ func _tread(f: Dictionary) -> void:
 	if h >= 2.0 or mind.stage < 2 or mind.act.get("nm", "") == "crash": return   # (a stamp does its own; and the foot he saves himself with as he falls on a knee is not meant for you)
 	var d := Vector2(you().x - at.x, you().z - at.z).length(); smash(at, 3.2, DMG.tread, 2.0)
 	if d < 3.2 and you().y < 1.6: hurt(DMG.tread, at, 8.0, 5.0, "tread")
-	elif d < 13.0: storm.wave(at, 2.6, 9.0, 12.0, DMG.step, "step")
+	elif d < 13.0: storm.wave(at, STEP[0], STEP[1], STEP[2], DMG.step, "step")
 ## what a blow of his does to your giant turret, while one stands (HeroTower: what stage 6 finished as the dwarf leaves you): as 2-2's giant's
 func smash(at: Vector3, out: float, dmg: float, full := 0.0) -> void: if tf.en.tower != null: tf.en.tower.blast(at + Vector3(0, 0.6, 0), out, dmg, full, 0.4)
 ## you are kept out of what of him is down at your height
 func _shove() -> void:
-	var p := tf.player
+	var p := body()
 	if p.hp <= 0.0 or p.held or p.pos.y > 16.0: return
 	for q: Dictionary in e.parts:
 		if q.off or not q.has("o2"): continue

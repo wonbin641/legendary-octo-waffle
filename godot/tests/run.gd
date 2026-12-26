@@ -23,7 +23,13 @@ extends Node
 ## drone: stage 4's 드론 A, its model, how it flies, how it comes down, its bursts and its sounds (1.100.0), half a minute;
 ## law: stage 6's law, one people to the end, and what finishing with the elf leaves (1.101.0), a minute or so;
 ## vulcan: the final chapter's Vulcan, its mesh, its pictures and how its parts move (1.102.0), a few seconds
-## giant: the giant of lightning, his model, and the film stage 5-2 begins with (1.102.0), half a minute)
+## giant: the giant of lightning, his model, and the film stage 5-2 begins with (1.102.0), half a minute;
+## men: what the sculpted men of stages 1, 1-1 and 1-2 hold and wear, and how their poses are shared out (1.107.0), half a minute; bugs: the day
+## each bug in godot/BUGS.md was first seen (1.107.0), at once; duel: stage 1-3, the duel with light-sabers (1.107.0), a minute or so,
+## or its three parts side by side: duelyou (its ring, your cuts, guard, throwing back and step), duelhim (its boss), duelsee (the screen, your hand, 응애, 1-1's gift);
+## headpop: a zombie's head bursting; rampart: stage 2-1's wall and its two hundred; colossus: stage 2-2's giant of the dead and
+## his ruins (1.102.0), half a minute to a minute and a half; endless: stage 2-N, its nine guns, its three gates and its waves without
+## an end (1.107.0), a minute or so)
 
 var fails := 0
 var told := 0   # the checks told in this run (ok or FAIL)
@@ -33,7 +39,7 @@ var told := 0   # the checks told in this run (ok or FAIL)
 var final_mode := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "closing", "tame", "pc", "gfight", "potion", "secret"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "closing", "tame", "pc", "arms", "finest", "shut", "edge", "starting", "ship", "patrol", "men", "bugs", "duel", "duelyou", "duelhim", "duelsee", "worn", "endless", "undead", "gfight", "potion", "secret", "guide"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -125,7 +131,7 @@ class DrawRec:
 
 ## stands in for the view from behind you (View3, 1.95.0) where the fight's screen asks after it: first person, unless a check says
 class HudView3:
-	var up_now := false; var miss := Vector3.INF
+	var up_now := false; var miss := Vector3.INF; var k := 0.0
 ## stands in for Main where the fight's screen asks it things: the game's parts, the fonts, the look mode, the phone's edges
 class HudMain:
 	var v3 := HudView3.new()
@@ -133,10 +139,13 @@ class HudMain:
 		get: return vcam if vcam != null else cam
 	var game: Game; var player: Player; var guns: Guns; var enemies: Enemies; var world: World; var loot; var proj; var cam: Camera3D; var hud = null
 	var state := "playing"; var time := 0.0; var look_mode := "mouse"; var safe_in := [0.0, 0.0, 0.0, 0.0]; var calm_ui := false
+	var pad_on := false; var pad_ps := false; var hudd = null; var view: Node3D = null; var sway := Vector2.ZERO   # (what 1-3's light-saber asks after too, 1.107.0)
 	var f_title: Font; var f_body: Font; var f_bold: Font; var f_mono: Font
 	func key_hint() -> String: return ""
-	func press_by(what: String) -> String: return {"turret": "X 키로"}.get(what, what)   # (Main.press_by's words on a keyboard)
-	func _touch_rects() -> Dictionary: return load("res://scripts/main.gd").touch_rects_for(Vector2(915, 412), safe_in)   # (a phone's)
+	func press_by(what: String) -> String: return {"turret": "X 키로", "wind": "Q 키로", "cry": "B 키로", "whisper": "Q 키로", "wings": "B 키로"}.get(what, what)   # (Main.press_by's words on a keyboard)
+	var page := Vector2(915, 412)   # (a phone's)
+	func _touch_rects() -> Dictionary: return load("res://scripts/main.gd").touch_rects_for(page, safe_in)
+	func anti_pill(held := false) -> Rect2: return load("res://scripts/main.gd").anti_pill_for(page, safe_in, f_bold.get_string_size("해독약 사용 (2)" if game.antidotes > 0 or held else "해독약 없음", HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x)
 	func get_process_delta_time() -> float: return 1.0 / 60.0
 
 ## an everyday check: told in an everyday run, not in the final test
@@ -223,7 +232,7 @@ func _only(names: String) -> void:
 			"zebra": _zebra199()   # (stage 3's zebra)
 			"blood": _blood199()   # (what the animals bleed)
 			"drone": await _drone_a()   # (stage 4's 드론 A)
-			"elder": await _elder()   # (stage 1's old man)
+			"elder": await _elder()   # (stage 1's old man, and 1-1's)
 			"release": _release_links()   # (where the installer is, and what became of the myzak ZIP)
 			"kfoes": await _kitchen_foes()   # (the kitchen's ten kinds)
 			"law": await _law()   # (stage 6's law)
@@ -234,18 +243,35 @@ func _only(names: String) -> void:
 			"vulcan": _vulcan()   # (the final chapter's Vulcan)
 			"an2": _an2()         # (the final chapter's AN-2)
 			"saetbyol": await _saetbyol()   # (its two drones)
-			"saber": await _saber()   # (stage 1-2's light-saber men)
+			"saber": await _saber()   # (the light-saber man: 1-2's men, 1-1's boss)
 			"headpop": _headpop()   # (a zombie's head bursting)
 			"rampart": await _rampart()   # (stage 2-1: the wall and the two hundred)
+			"undead": await _undead_rules()   # (how the zombies' stages are lost, and the dwarf's passive in them)
 			"colossus": await _colossus()   # (stage 2-2: the giant and his city)
 			"packs": _packs()   # (what the builds leave out, and the models' files)
 			"giant": await _giant()   # (the giant of lightning and 5-2's film)
 			"torn": await _torn_pack()   # (a mode's package torn open on stage 5's briefing)
 			"tame": await _tame104()   # (the green line round the animals you have tamed)
 			"pc": await _pc105()   # (the computer's own game: below 낮음, which way it is drawn, its three settings)
+			"arms": _arms106()   # (your own two arms on the eight real guns)
+			"finest": await _finest106()   # (what 최고 adds: mirrors, lamps' shadows, grass, fires, bullet holes)
+			"shut": await _shut106()   # (the game told to close while the engine is still at work behind it)
+			"edge": _edge106()   # (the play screen's numbers over a white floor)
+			"starting": _starting106()   # (what the computer's own game shows while it is at work and nothing can be drawn)
+			"ship": _ship_look()   # (stage 4's ship: the owner's corridor all through it)
+			"patrol": _patrol_bot()   # (stage 4's fighting patrol robot)
+			"men": _men()   # (what the yard's sculpted men hold and wear, their helmets, how their poses are shared out)
+			"bugs": _bug_note()   # (the day each bug in godot/BUGS.md was first seen)
+			"duel": _duel()   # (stage 1-3: the duel with light-sabers)
+			"duelyou": _duel_rules()   # (its ring and what you do there alone)
+			"duelhim": _duel_man()     # (its boss alone)
+			"duelsee": _duel_seen()    # (what is seen of it: the screen, your hand, 응애)
+			"worn": _worn()   # (the docks' containers, cranes and crates grown old: their paint, their rust, nothing that shines)
+			"endless": await _endless()   # (stage 2-N: the endless waves, the guns that stay where they are)
 			"gfight": await _giant_fight()   # (5-2's boss fight)
 			"potion": await _potions()   # (작아지는 약 and 돌아오는 약)
 			"secret": await _secret_film()   # (the film once 5-2 is cleared: his medicine store)
+			"guide": await _guide()   # (the giant's wife in your ear, and the choices)
 	if told == 0 and not final_mode: print("nothing told: the checks of these blocks are all the final test's now (noshop's since 1.93.0): res://tests/final/final.tscn -- --only=" + names)
 	_finish()
 
@@ -265,6 +291,18 @@ func _hand_font(hand: Font) -> void:
 		for i in txt.length():
 			var ch := txt.unicode_at(i)
 			if ch >= 0xAC00 and ch <= 0xD7A3 and not ff.has_char(ch): missing[String.chr(ch)] = true
+	# ---- the Hanja (1.107.0, C-ㄷ-8: "악마의 속삭임:관계역전(한자로표기)"): none of the game's fonts has them, two small ones do (tools/make_hanja_font.py)
+	var want := {}; var lack := []; var small: Array = ["text", "brush"].map(func(q: String) -> Font: return load("res://fonts/yarrhanja_%s.ttf" % q))
+	for path: String in files:
+		var txt := FileAccess.get_file_as_string(path)
+		for i in txt.length():
+			var ch := txt.unicode_at(i)
+			if ch >= 0x4E00 and ch <= 0x9FFF: want[String.chr(ch)] = true
+	WhisperArt.lettered(); var lines: Array = [load("res://fonts/ibmplexsanskr_IBMPlexSansKR-Regular.ttf"), load("res://fonts/ibmplexsanskr_IBMPlexSansKR-SemiBold.ttf"), hand]
+	for c: String in want:
+		for q: Font in small + lines: if not q.has_char(c.unicode_at(0)): lack.push_back([c, q.get_font_name()])
+	check("關係逆轉 and 時間停止 (C-ㄷ-10), and whatever other Hanja the scripts have: in both of the small fonts made for them, a printed one that the body's two and the hand fall back to in a line of text, and a brush's",
+		lack.is_empty() and WhisperArt.LETTERS == "關係逆轉" and WhisperArt.STILL == "時間停止" and WhisperArt.LETTERS.split("").size() == 4 and Array((WhisperArt.LETTERS + WhisperArt.STILL).split("")).all(func(c: String) -> bool: return want.has(c)) and WhisperArt.brush() == small[1] and small.all(func(q: Font) -> bool: return not q.has_char("가".unicode_at(0))), [want.keys(), lack])
 	check("the hand (Jua, cut down to the game's own letters by tools/make_toy_font.py) has every Korean letter the scripts use; what it has not (the middle dot) the body font draws",
 		missing.is_empty() and ff.has_char("가".unicode_at(0)) and not ff.has_char("·".unicode_at(0)) and (hand as FontFile).fallbacks.size() == 1, "".join(missing.keys()))
 
@@ -644,15 +682,15 @@ func _ready() -> void:
 	Store.save.cleared = [10, 11]; ul_6.append_array([Store.stage_open(13), Store.stage_open(16)]); ul_6n.push_back(Store.next_stages(11))
 	Store.save.cleared = [13]; ul_6.push_back(Store.stage_open(16)); ul_6n.push_back(Store.next_stages(13)); Store.save.cleared = []
 	Store.save.cleared = [4]; var ul_4 := [Store.stage_open(14), Store.stage_open(15)]; Store.save.cleared = [4, 14]; ul_4.push_back(Store.stage_open(15)); var ul_4n := [Store.next_stages(4), Store.next_stages(14), Store.next_stages(15)]; Store.save.cleared = []
-	final_check("the five main stages (1 to 5) and stage 6's first place (6-1) are open from the start; a side stage opens when the one before it is cleared (1-1 after 1, 1-2 after 1-1, 3-1 after 3, 3-2 after 3-1), and a stage once cleared stays open",
-		Store.STAGE_ORDER.size() == 21 and Store.playable().size() == 20 and ul_open == [1, 2, 3, 4, 9, 10] and ul_1 == [true, false, true] and ul_3 == [true, false, true] and ul_kept == [true, true, false, false] and not Store.stage_open(17), [ul_open, ul_1, ul_3, ul_kept])
+	final_check("the five main stages (1 to 5) and stage 6's first place (6-1) are open from the start; a side stage opens when the one before it is cleared (1-1 after 1, 1-2 after 1-1, 3-1 after 3, 3-2 after 3-1), and a stage once cleared stays open",   # (twenty-three of them with 1-3 and 2-N, 1.107.0: _duel_place, _endless)
+		Store.STAGE_ORDER.size() == 23 and Store.playable().size() == 22 and ul_open == [1, 2, 3, 4, 9, 10] and ul_1 == [true, false, true] and ul_3 == [true, false, true] and ul_kept == [true, true, false, false] and not Store.stage_open(17), [ul_open, ul_1, ul_3, ul_kept])
 	final_check("stage 4 is three parts on the one ship (4-1 the corridor, 4-2 the bridge, 4-3 the main hall): 4-1 is open as a main stage is (it keeps stage 4's own number: a stage 4 cleared before is 4-1's), 4-2 opens once 4-1 is cleared, 4-3 once 4-2 is; after 4-3 comes stage 5",
 		[4, 14, 15].map(func(s4): return Store.STAGE_TAG[s4]) == ["4-1", "4-2", "4-3"] and [4, 14, 15].map(func(s4): return Store.ship(s4)) == ["corr", "bridge", "hall"] and [4, 14, 15].all(func(s4): return Store.map_of(s4) == 4)
 		and Store.map_of(9) == 9 and Store.ship(9) == "" and not Store.NEEDS.has(4) and Store.NEEDS[14] == 4 and Store.NEEDS[15] == 14 and ul_4 == [true, false, true] and ul_4n == [[14], [15], [9]]
-		and Store.STAGE_ORDER.slice(9, 12) == [4, 14, 15] and Game.STAGES[14].enemy == "robot" and Game.STAGES[15].enemy == "robot" and Game.BOSS.has(15) and not Game.BOSS.has(4) and not Game.BOSS.has(14), [ul_4, ul_4n])
+		and Store.STAGE_ORDER.slice(11, 14) == [4, 14, 15] and Game.STAGES[14].enemy == "robot" and Game.STAGES[15].enemy == "robot" and Game.BOSS.has(15) and not Game.BOSS.has(4) and not Game.BOSS.has(14), [ul_4, ul_4n])
 	final_check("stage 6 is the peoples' places (6-1 the elves' wood, 6-2 the plain where all four peoples meet, 6-3 the orcs', and the demons' two: 6-A the road to the fallen tower, 6-B the obsidian altar): 6-2 opens once 6-1 is cleared, 6-A once 6-2 is, 6-B once 6-A is; 6-3, not made yet, is named on the board and does not open",
 		[10, 11, 12, 13, 16].map(func(s6): return Store.STAGE_TAG[s6]) == ["6-1", "6-2", "6-3", "6-A", "6-B"] and [10, 11, 12, 13, 16].map(func(s6): return Store.realm(s6)) == ["elf", "plain", "orc", "demon", "demon"] and Store.realm(9) == ""
-		and Store.ST_ROAD == 13 and Store.ST_ALTAR == 16 and Store.STAGE_ORDER.slice(16) == [10, 11, 12, 13, 16]
+		and Store.ST_ROAD == 13 and Store.ST_ALTAR == 16 and Store.STAGE_ORDER.slice(18) == [10, 11, 12, 13, 16]
 		and not Store.NEEDS.has(10) and Store.NEEDS[11] == 10 and Store.NEEDS[12] == 11 and Store.NEEDS[13] == 11 and Store.NEEDS[16] == 13 and Store.SOON == [12]
 		and ul_6 == [true, true, false, false, false, true, false, true] and ul_6n == [[10], [11], [13], [16]]
 		and Game.STAGES[10].enemy == "elf" and Game.STAGES[11].enemy == "realm" and Game.STAGES[12].enemy == "orc" and Game.STAGES[13].enemy == "demon" and Game.STAGES[16].enemy == "demon", [ul_6, ul_6n])
@@ -1458,8 +1496,8 @@ func _ready() -> void:
 	var ud_sign: MeshInstance3D = null
 	for ud_n in w.group.find_children("*", "MeshInstance3D", true, false):
 		var ud_m := ud_n as MeshInstance3D
-		if ud_m.mesh is QuadMesh and (ud_m.mesh as QuadMesh).size.is_equal_approx(Vector2(4.4, 4.4 * 0.3125)) and absf(ud_m.position.x - one_lm.x) < 0.01 and absf(ud_m.position.z - ud_BR.z0) < 0.1: ud_sign = ud_m
-	var ud_sign_ok: bool = ud_sign != null and (ud_sign.material_override as StandardMaterial3D).albedo_texture == Ship.sign_tex("메인홀", "down", Color("5ed6b0")) and ud_sign.position.y - 4.4 * 0.3125 / 2.0 > ud_BR.gy + 0.8
+		if ud_m.mesh is QuadMesh and (ud_m.mesh as QuadMesh).size.is_equal_approx(Vector2(4.4, 4.4 * 0.3125)) and absf(ud_m.position.x - one_lm.x) < 0.21 and absf(ud_m.position.z - ud_BR.z0) < 0.37: ud_sign = ud_m   # (on a board of its own since 1.107.0, off the wall and clear of the rib beside it)
+	var ud_sign_ok: bool = ud_sign != null and (ud_sign.material_override as StandardMaterial3D).albedo_texture == Ship.sign_tex("메인홀", "down", Color("ffd98a")) and ud_sign.position.y - 4.4 * 0.3125 / 2.0 > ud_BR.gy + 0.8
 	final_check("4-2: the way under the left stair (the owner's, 1.57.0): its top seven steps on a roof 3.8 m up (the lower nine solid to the floor), nothing in the way from the room's floor to the door under it, the door 3.5 m high with the wall over it up to the passage's ceiling, a lamp in it, its sign high on the wall over the stair pointing down",
 		ud_roof and ud_low and not ud_blocked and ud_walk.z < ud_BR.z0 + 0.8 and is_equal_approx(float(one_LD.h), 3.5) and is_equal_approx(float(ud_U.top), 3.8) and is_equal_approx(float(ud_U.x0), ud_BR.stairLo + (int(ud_U.k) - 1) * ud_run)
 		and is_equal_approx(float(ud_U.x1), ud_BR.stairHi) and float(one_LD.x0) >= float(ud_U.x0) and float(one_LD.x1) <= float(ud_U.x1) and float(one_LD.x1) - float(one_LD.x0) >= 4.0 and ud_wall == [3.4, 3.4, 3.4] and ud_lamp and ud_sign_ok,
@@ -1936,7 +1974,7 @@ func _ready() -> void:
 	var m4_rise: Array = [str(boss4.k.form), str(boss4.k.mode), boss4.fly, boss4.hp]
 	en.damage(boss4, 300.0, boss4.pos, Vector3(0, 0, 1), false); var m4_hp_rise: float = boss4.hp
 	Store.save.items.jet = 1; pl.jet_tap(50.0); pl.jet_tap(50.1); var m4_jet := pl.jet_on; pl.jet_end(); Store.save.items.jet = 0   # (lit there since 1.57.0: below)
-	var m4_core: Color = s4_sh.core_mat.albedo_color
+	var m4_core: Color = s4_sh.core_now
 	final_check("4-3: at 30% 응애 (a stomp under way finished first) falters, turns on the gravity device, rears up and brings both front feet down on its dais either side of its column, and blows up with it: the device goes out (its column a dull red), its shocks die with the floor's gravity, the hall loses its gravity and you float off the floor (the jetpack lights there: since 1.57.0 it flies you every way, the owner's); its saucer comes up out of the wreck, nothing getting through while it rises",
 		m4_modes == ["stomp", "walk", "smash", "blowup", "rise"] and m4_smashed and m4_rings_pre > 0 and m4_rings_p2 == 0 and m4_rise == ["saucer", "rise", true, 8100.0] and m4_hp_rise == 8100.0 and s4_sh.gravity_broken and s4_sh.zero_g and pl.zero_g and pl.vel.y > 0.0 and m4_jet and m4_core.r > m4_core.b * 2.0,
 		[m4_modes, m4_feet_dev, m4_rings_pre, m4_rings_p2, m4_rise, m4_hp_rise, s4_sh.zero_g, pl.zero_g, m4_jet, m4_core])
@@ -1984,12 +2022,14 @@ func _ready() -> void:
 	var spi_one: Dictionary = m4_mt.stars[spi_SP.per / 2 - 1] if m4_w1 > 0 else {}; var spi_a0: float = spi_ang.call(spi_one) if m4_w1 > 0 else 0.0; var spi_l0: float = spi_one.get("life", 0.0)
 	m4_run.call(0.5); var spi_turned := fposmod(spi_ang.call(spi_one) - spi_a0 + PI, TAU) - PI if m4_w1 > 0 else 0.0; var spi_dt: float = spi_l0 - float(spi_one.get("life", 0.0))
 	m4_run.call(0.8); var m4_w3 := m4_mt.stars.size()
-	m4_mt.stars.clear(); boss4.k.mode = "spiral"; boss4.k.t = 0.0; boss4.k.emit = 0.0
+	# the spray, the saucer put back where it began: nothing of the hall stands in the way from there. (A star bursts on what it meets
+	# since 1.102.0, the owner's: from where its flight had brought it by now, nine of the thirty burst on one of the inner pillars)
+	m4_mt.stars.clear(); boss4.pos = m4_mid + Vector3(0, 0, -16.0); boss4.k.v = Vector3.ZERO; boss4.k.mode = "spiral"; boss4.k.t = 0.0; boss4.k.emit = 0.0
 	m4_run.call(0.5); var m4_sp1 := m4_mt.stars.size()
 	m4_mt.stars.clear(); boss4.k.mode = "fly"; boss4.k.cd = 99.0
 	pl.invuln = 0.0; pl.hp = Player.MAX_HP; m4_mt.stars.push_back({"p": pl.pos + Vector3(0, 1.0, 0), "v": Vector3(0.1, 0, 0), "life": 1.0, "c": Color.WHITE})
 	m4_run.call(1.0 / 30.0); var m4_star_hit := Player.MAX_HP - pl.hp; pl.invuln = 1e9
-	final_check("4-3: 응애's star barrage (the owner's, 1.57.0: a big spiral, the star of 60 before): a flat disc of 66 stars at you, three arms of 22 wound a turn and a quarter out to a rim twice the star's (0.62), coming on together and turning slowly about the middle as they spread (between two arms is the way out), three waves 0.6 s apart; a turning spray of five streams; a star that meets you hurts (12)",
+	check("4-3: 응애's star barrage (the owner's, 1.57.0: a big spiral, the star of 60 before): a flat disc of 66 stars at you, three arms of 22 wound a turn and a quarter out to a rim twice the star's (0.62), coming on together and turning slowly about the middle as they spread (between two arms is the way out), three waves 0.6 s apart; a turning spray of five streams, seen where nothing stands in its way; a star that meets you hurts (12)",
 		m4_w1 == int(spi_SP.arms) * int(spi_SP.per) and m4_w1 == 66 and m4_spd and spi_ax.angle_to(m4_aim2) < 0.02 and absf(m4_cone - atan(float(spi_SP.spread))) < 1e-3 and spi_flat.y - spi_flat.x < 1e-3 and spi_arms == 3
 		and spi_dt > 0.2 and absf(spi_turned + float(spi_SP.swirl) * spi_dt) < 0.01 and m4_w3 > 2 * m4_w1 and m4_sp1 >= 25 and m4_sp1 <= 40 and m4_star_hit == Mite.STAR.dmg,
 		[m4_w1, m4_spd, spi_ax.angle_to(m4_aim2), m4_cone, spi_flat, spi_arms, spi_turned, spi_dt, m4_w3, m4_sp1, m4_star_hit])
@@ -2474,9 +2514,8 @@ func _ready() -> void:
 	if final_mode:
 		# 1-1: the helmet takes the first shot to the head
 		gm.begin(6); var hm = en.list[3]; var hd9: Vector3 = en.part_centre(hm, hm.parts[0])
-		var hm_mi: MeshInstance3D = (hm.helmet_node as Node3D).get_child(0); var hm_mat: StandardMaterial3D = hm_mi.material_override
-		final_check("1-1: the helmet is the browser game's MotoHelmet: its fourteen boxes, glossy (roughness 0.18, metalness 0.35)",
-			(hm_mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() == 14 * 24 and absf(hm_mat.roughness - 0.18) < 1e-6 and absf(hm_mat.metallic - 0.35) < 1e-6)
+		final_check("1-1: the helmet is a full-face one made for a sculpted head, on his (1.107.0, with the men themselves; until then the browser game's MotoHelmet, fourteen boxes)",
+			hm.helmet_node is MeshInstance3D and hm.helmet_node == hm.el.hat and hm.helmet_node.mesh == WieldArt.mesh("helmet") and hm.helmet_node.material_override == WieldArt.hat_mat() and hm.helmet_node.get_parent() == hm.g)
 		var k9 := en.damage(hm, 85, hd9, Vector3(0, 0, -1), true)
 		final_check("1-1: the first shot to the head only knocks the helmet off", not k9 and hm.alive and hm.hp == 100.0 and not hm.helmet and en.flying.size() == 1)
 		en.damage(hm, 85, hd9, Vector3(0, 0, -1), true); final_check("1-1: after that the head is hit as usual", hm.hp == 15.0)
@@ -2484,28 +2523,24 @@ func _ready() -> void:
 	# 1-2: who is there
 	gm.begin(5); var count := {}
 	for e9 in en.list: count[e9.kit] = int(count.get(e9.kit, 0)) + 1
-	final_check("1-2: 5 snipers, 9 desert eagles, 10 bombers, 3 flamethrowers, 12 rifles, 20 knives, 10 + 5 lightsabers, 10 grenadiers, 15 bats, a machine-gun boss",
-		count == {"sniper": 5, "deagle": 9, "bomber": 10, "flame": 3, "rifle": 12, "dagger": 20, "saber": 10, "saber2": 5, "nade": 10, "bat": 15, "lmg": 1} and gm.boss.kit == "lmg" and gm.boss.max_hp == 2600.0, count)
+	final_check("1-2: 5 snipers, 9 desert eagles, 10 bombers, 3 flamethrowers, 12 rifles, 27 knives, 10 grenadiers, 23 bats, a machine-gun boss (1.107.0, the owner's \"양손 광선검은 1-2에서 빼고1-3보스로 넣어\": where 15 men with lightsabers were, 7 more knives and 8 more bats)",
+		count == {"sniper": 5, "deagle": 9, "bomber": 10, "flame": 3, "rifle": 12, "dagger": 27, "nade": 10, "bat": 23, "lmg": 1} and gm.boss.kit == "lmg" and gm.boss.max_hp == 2600.0, count)
 	var sn = en.list.filter(func(e8): return e8.kit == "sniper")
 	final_check("1-2: the snipers stand up on container stacks", sn.all(func(e8): return e8.pos.y > 2.0))
-	# 1-2's looks, as the browser game's build: the gold desert eagle in gold metal apart from the arm, the lightsabers' blades in a halo, the vest's red light
-	var vcount9 := func(n: Node3D) -> int: return ((n.get_child(0) as MeshInstance3D).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
-	var dg9 = en.list.filter(func(e8): return e8.kit == "deagle")[0]
-	var gold9: Array = dg9.arm_r.get_children().filter(func(ch9): return ch9 is MeshInstance3D and ch9.material_override is StandardMaterial3D and ch9.material_override.metallic > 0.5)
-	var gmat9: StandardMaterial3D = gold9[0].material_override if gold9.size() == 1 else null
-	final_check("1-2: the gold desert eagle is gold metal, not a tint (e2b23c, roughness 0.22, metalness 0.9, a 4a3300 glow at 0.55), apart from the arm's boxes",
-		gmat9 != null and gmat9.albedo_color.is_equal_approx(World.lin("e2b23c")) and absf(gmat9.roughness - 0.22) < 1e-6 and absf(gmat9.metallic - 0.9) < 1e-6 and gmat9.emission_enabled
-		and gmat9.emission.is_equal_approx(World.lin("4a3300")) and absf(gmat9.emission_energy_multiplier - 0.55) < 1e-6 and vcount9.call(dg9.arm_r) == 2 * 24 and not gmat9.vertex_color_use_as_albedo)
-	# (the two men with lightsabers are SaberArt's since 1.102.0, from the owner's pictures and films: their blades are drawn by their own shader, not as boxes)
-	var blade9 := func(kit9: String) -> Array: var r9 = en.list.filter(func(e8): return e8.kit == kit9)[0].el; return [r9 is SaberArt.Rig, r9.two, r9.hilts.size(), r9.bmat.get_shader_parameter("hue"), r9.blade.material_override == r9.bmat, r9.blade.cast_shadow]
-	final_check("1-2: a lightsaber is a blade of light in a halo of its own: the man with one has a red one, the man with two two blue ones (1.102.0, the owner's films; until then a thin blue box, and two red ones)",
-		blade9.call("saber") == [true, false, 1, SaberArt.HUE[0], true, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF] and blade9.call("saber2") == [true, true, 2, SaberArt.HUE[1], true, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF]
-		and SaberArt.HUE[0].x > SaberArt.HUE[0].z * 4.0 and SaberArt.HUE[1].z > SaberArt.HUE[1].x * 4.0, [blade9.call("saber"), blade9.call("saber2")])
+	# 1-2's looks, as the browser game's build: the gold desert eagle in gold metal apart from the arm, the vest's red light
+	var dg9 = en.list.filter(func(e8): return e8.kit == "deagle")[0]; var gmat9: ShaderMaterial = dg9.el.hmat; var gold9: Color = gmat9.get_shader_parameter("paint")
+	final_check("1-2: the gold desert eagle is gold metal, not a tint (1.107.0: the player's own D-50, plated; until then two boxes, e2b23c, roughness 0.22, metalness 0.9)",
+		dg9.el.hilts[0].mesh == WieldArt.mesh("deagle") and dg9.el.hilts[0].material_override == gmat9 and gmat9.shader == WieldArt.mat().shader and gmat9.get_shader_parameter("paint_on") == 1.0 and gmat9.get_shader_parameter("paint_metal") > 0.9 and gold9.r > gold9.b * 3.0, gold9)
+	# (the lightsabers are SaberArt's since 1.102.0, from the owner's pictures and films: blades drawn by their own shader, not as boxes. Nobody in 1-2 has one since 1.107.0, the owner's: the man
+	# with two is 1-3's boss, a body like his made here by itself, off the stage, so that the draws of the checks after this stay as they are; the one with a single red blade is 1-1's boss: _saber_who)
+	var ds9 := Enemies.Foe.new(); ds9.kit = "duel"; ds9.K = Enemies.KITS.duel; ds9.g = Node3D.new(); en.add_child(ds9.g)
+	var r9 = SaberArt.make(ds9, ds9.g, null); var blade9 := [r9 is SaberArt.Rig, r9.two, r9.hilts.size(), r9.bmat.get_shader_parameter("hue"), r9.blade.material_override == r9.bmat, r9.blade.cast_shadow]; ds9.g.queue_free()
+	final_check("a lightsaber is a blade of light in a halo of its own: two blue ones, one in each hand (1.102.0, the owner's films; until then thin boxes), 1-3's boss's (1.107.0, the owner's; till then fifteen of 1-2's men had them, now nobody there)",
+		blade9 == [true, true, 2, SaberArt.HUE[1], true, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF] and SaberArt.HUE[1].z > SaberArt.HUE[1].x * 4.0 and en.list.all(func(e8): return not e8.K.get("blade", false)), blade9)
 	var vb9 = en.list.filter(func(e8): return e8.kit == "bomber")[0]
 	final_check("1-2: a bomber's vest light is the browser game's red (ff2a1a)", (vb9.vest_light.material_override as StandardMaterial3D).albedo_color.is_equal_approx(World.lin("ff2a1a")))
-	en._glow(dg9, "flash"); var fl9: StandardMaterial3D = (dg9.arm_r.get_child(0) as MeshInstance3D).material_overlay
-	final_check("1-2: a hit's flash (the browser game's 0.6, 0.35, 0.2 glow) lights the body, not the gold gun",
-		fl9 != null and fl9.albedo_color.is_equal_approx(World.lin(Color(0.6, 0.35, 0.2))) and gold9[0].material_overlay == null and (dg9.upper.get_child(0) as MeshInstance3D).material_overlay == fl9)
+	en._glow(dg9, "flash"); var fl9 := [dg9.el.mat.get_shader_parameter("flash"), gmat9.get_shader_parameter("flash"), dg9.el.mi.material_overlay, dg9.el.hilts[0].material_overlay]
+	final_check("1-2: a hit's flash (the browser game's 0.6, 0.35, 0.2 glow) lights the body, not the gold gun", fl9 == [1.0, 0.0, null, null] and SaberArt._shader("body").code.contains("vec3(0.6, 0.35, 0.2)"), fl9)
 	en._glow(dg9, "")
 	# a bomber's vest: shot in the bomb it goes off at once and the kill pays; reaching you he blows himself up and pays nothing
 	var bm9 = en.list.filter(func(e8): return e8.kit == "bomber"); var b1 = bm9[0]; var m0: int = Store.save.money; pl.invuln = 1e9
@@ -2556,16 +2591,16 @@ func _ready() -> void:
 	final_check("1-2: a sniper who loses you lets his aim go (his laser off); seen again he aims afresh, his laser on you the whole 1.3 s before the shot (till 1.76.1 his aim went on from what was left, his laser shown 0.3 to 0.5 s, the review's D-10)",
 		s10_first == [true, true] and s10_lost.size() == 3 and s10_lost[0] == "move" and (float(s10_lost[1]) == 0.0 or is_equal_approx(float(s10_lost[1]), 1.3)) and not s10_lost[2] and s10_shot and s10_lit >= 36, [s10_at, s10_first, s10_lost, s10_shot, s10_lit])   # (his aim: none left, or the whole 1.3 s begun afresh as he turned away, never what was left of the last)
 	pl.invuln = 0.0
-	# a lightsaber and a bat hit hard and aim at the head; a helmet you wear stops one such blow
-	var sb9 = en.list.filter(func(e8): return e8.kit == "saber")[0]; Store.save.items.helmet = 1
+	# a bat hits hard and aims at the head, as a lightsaber does; a helmet you wear stops one such blow (1.107.0: with a lightsaber till nobody in 1-2 had one any more, the owner's; 1-1's boss's: _saber_fight)
+	var sb9 = en.list.filter(func(e8): return e8.kit == "bat")[0]; Store.save.items.helmet = 1
 	pl.reset(sb9.pos.x + 1.0, sb9.pos.z, 0.0); pl.pos.y = sb9.pos.y; pl.hp = 1000.0; pl.invuln = 0.0; pl.update(0.0, cam, 0.0); en.alarm(sb9); sb9.state = "engage"; sb9.react = 0.0
 	sb9.lod = 0.0   # (he wakes as anyone near you does, at his next look round: the sniper's check just before put everyone but its sniper to sleep, him too, and from 1.76.1 till 1.77.1 he slept through this one and never swung)
 	for e8 in en.list:
 		if e8 != sb9: e8.awake = false; e8.lod = 99.0; e8.alert = false
 	for i in 20: en.update(1.0 / 30.0, 0.0)
-	check("1-2: your motorcycle helmet takes the first lightsaber cut", pl.hp == 1000.0 and int(Store.save.items.helmet) == 0, pl.hp)
-	for i in 50: en.update(1.0 / 30.0, 0.0)
-	check("1-2: the next cut is 300", pl.hp == 700.0 or pl.hp == 400.0, pl.hp)
+	check("1-2: your motorcycle helmet takes the first blow of a bat (1.107.0: of a lightsaber till they left 1-2)", pl.hp == 1000.0 and int(Store.save.items.helmet) == 0, pl.hp)
+	for i in 40: en.update(1.0 / 30.0, 0.0)
+	check("1-2: the next blow is 150", pl.hp == 850.0, pl.hp)
 	if final_mode:
 		# a grenade thrown by a grenadier: it bounces, beeps and bursts
 		pr.clear(); pl.reset(0.0, 0.0, 0.0); pl.hp = 1000.0; pl.invuln = 0.0; pr.egrenade(Vector3(8, 1.5, 0), Vector3(0, 0.3, 0), "nade")
@@ -5011,7 +5046,7 @@ func _ready() -> void:
 	var cx_all := Codex.foes(); var cx_by := {}
 	for e in cx_all: cx_by[e.name] = e
 	var cx_fields := cx_all.all(func(e): return e.has("st") and e.has("hp") and e.has("speed") and e.has("arms") and e.has("dmg") and e.has("trait") and e.has("skill"))
-	final_check("the enemy book: every enemy of the stages, 77 cards (the browser game's eight stages' 35 and 4-2's drone bees since 1.29.0, then stage 5's toys, 6-1's elves, 6-A's and 6-B's demons), each with health, speed, arms, damage, traits and skills", cx_all.size() == 77 and cx_fields, cx_all.size())
+	check("the enemy book: every enemy of the stages, 83 cards (the browser game's eight stages' 35 and 4-2's drone bees since 1.29.0, then stage 5's toys, 6-1's elves, 6-A's and 6-B's demons, the dead of 2-1 and 2-2; 1-2's two light-saber men gone from it, 1-3's boss and 2-N's three come, 1.107.0; 5-2's giant, (다음 버전)), each with health, speed, arms, damage, traits and skills", cx_all.size() == 83 and cx_by.has("전격의 거인") and cx_fields, cx_all.size())
 	var cx_of := func(tag: String) -> Array: return cx_all.filter(func(e): return (e.st as Array).has(tag))
 	var cx_one6 := func(tag: String, nm: String) -> Dictionary:
 		for e in cx_of.call(tag):
@@ -5049,12 +5084,12 @@ func _ready() -> void:
 		and str(cx_by["CCTV 포탑"].dmg) == "한 발 4 · 1발씩, 1~1.6초마다", [cx_by["조직 두목"].dmg, cx_by["코끼리"].dmg, cx_by["CCTV 포탑"].dmg])
 	var cx_g := Codex.guns(); var cx_rk: Dictionary = cx_g[Weapons.ORDER.find("rocket")]; var cx_rkw := Custom.weapon("rocket")
 	var cx_dps := Codex.n(float(cx_rkw.dmg) / (float(cx_rkw.rate) + float(cx_rkw.reload)))
-	final_check("the gun book: a one-round magazine counts its reload in the DPS, and every gun shows DPS with the reload too", cx_g.size() == 9 and str(cx_rk.rows[2][1]) == cx_dps + " · 재장전 포함 " + cx_dps
-		and str(cx_g[0].rows[2][1]).contains(" · 재장전 포함 ") and cx_g[8].name == "근접 공격", [cx_rk.rows[2][1], cx_dps])
+	final_check("the gun book: a one-round magazine counts its reload in the DPS, and every gun shows DPS with the reload too", cx_g.size() == 12 and str(cx_rk.rows[2][1]) == cx_dps + " · 재장전 포함 " + cx_dps
+		and str(cx_g[0].rows[2][1]).contains(" · 재장전 포함 ") and cx_g[8].name == "근접 공격" and cx_g.slice(9).map(func(c): return c.name) == ["고정 기관총", "쌍열 기관총", "거치 기관총"], [cx_rk.rows[2][1], cx_dps])
 	var cx_own: Array = (Store.save.owned as Array).duplicate(); Store.save.owned = cx_own + ["laser"]; var cx_g2 := Codex.guns(); Store.save.owned = cx_own
 	var cx_lz: Array = cx_g2.filter(func(q): return q.name == "레이저 포인터 라이플")
 	final_check("응애's laser pointer rifle is in the gun book only once it is yours (1.54.0: what finishing 응애 brings is kept a secret till then), after the eight, marked as the chest's",
-		not cx_g.any(func(q): return q.name == "레이저 포인터 라이플") and cx_g2.size() == 10 and cx_lz.size() == 1 and str(cx_lz[0].tag).begins_with("영구 소유 (보물상자)") and cx_g2[8].name == "레이저 포인터 라이플",
+		not cx_g.any(func(q): return q.name == "레이저 포인터 라이플") and cx_g2.size() == 13 and cx_lz.size() == 1 and str(cx_lz[0].tag).begins_with("영구 소유 (보물상자)") and cx_g2[8].name == "레이저 포인터 라이플",
 		[cx_g2.size(), cx_lz])
 	var cx_keep: Dictionary = Store.save; var cx_dev: bool = Store.settings.dev; Store.settings.dev = false; Store.save = Store.save0()
 	var cx_fresh := Codex.ready() and cx_all.all(func(e): return Codex.seen(e.st)) and Codex.seen(["3", "3-2"]) and Codex.seen(["6-B"])
@@ -5358,86 +5393,15 @@ func _ready() -> void:
 	if final_mode:
 		gm.begin(1); var sv_night := not w.sun_spr.visible; gm.begin(7); gm.begin(9); var sv_toyroom := not w.sun_spr.visible; gm.begin(1)
 		final_check("the sun is for the day: gone again by night, and not in stage 5's room", sv_night and sv_toyroom)
-	# ---- E 4: the ship and its crew, as the browser game draws them (the one ship of all three parts since 1.37.0; 4-1 played on it after) ----
-	gm.begin(14); var e4_find := func(nm: String) -> Node: return w.group.find_child(nm, true, false)
-	var e4_w := []
-	for t: ImageTexture in [Ship.plate_tex(), Ship.hall_tex(), Ship.panel_tex(), Ship.grate_tex(), Ship.carpet_tex(), Ship.ceil_tex(), Ship.step_tex(), Ship.space_tex(0.62), Ship.shaft_tex()]: e4_w.push_back(t.get_width())
-	var e4_pn := Ship.panel_tex().get_image(); var e4_yl := e4_pn.get_pixel(128, 249); var e4_sp := Ship.space_tex(0.62).get_image(); var e4_pl := e4_sp.get_pixel(int(1024 * 0.62), 250)
-	final_check("4: the ship's pictures at the browser game's sizes, the wall panels with their yellow line near the foot, space with a blue planet rising",
-		e4_w == [512, 512, 256, 128, 256, 256, 256, 1024, 4] and e4_yl.r > e4_yl.b + 0.1 and e4_yl.g > e4_yl.b and e4_pl.b > 0.45 and e4_pl.b > e4_pl.r and Ship.grate_tex().get_image().get_pixel(1, 1).is_equal_approx(Color("4a5260")), [e4_w, e4_yl, e4_pl])
-	# the doors as the owner of this port drew them: a blue seam down the middle that crosses the black ring in the middle in an S;
-	# the bridge's and the hall's two leaves part along it
-	var dr_w := 10.0; var dr_h := 6.0; var dr_R := Ship.RING_R * dr_h
-	var dr_s := [Ship.seam_u(dr_h * 0.5 + dr_R * 0.5, dr_w, dr_h) - dr_w * 0.5, Ship.seam_u(dr_h * 0.5 - dr_R * 0.5, dr_w, dr_h) - dr_w * 0.5, Ship.seam_u(dr_h * 0.9, dr_w, dr_h) - dr_w * 0.5]
-	var dr_img: Image = (Ship.door_face(dr_w, dr_h)[0] as ImageTexture).get_image(); var dr_pw := dr_img.get_width(); var dr_ph := dr_img.get_height()
-	var dr_top := dr_img.get_pixel(dr_pw / 2, int(dr_ph * 0.15)); var dr_ring := dr_img.get_pixel(dr_pw / 2 + roundi(dr_ph * Ship.RING_R), dr_ph / 2); var dr_panel := dr_img.get_pixel(int(dr_pw * 0.25), int(dr_ph * 0.3))
-	var dr_D: Dictionary = w.ship.doors[0]; var dr_o0: float = dr_D.open; dr_D.open = 1.0; w.ship._slide(dr_D); var dr_gap: float = (dr_D.b as Node3D).position.z - (dr_D.a as Node3D).position.z
-	dr_D.open = dr_o0; w.ship._slide(dr_D)
-	var al_img: Image = Ship.airlock_tex().get_image(); var al_mat = (w.ship.air_door as MeshInstance3D).material_override
-	var al_foot := al_img.get_pixel(5, 250); var al_red := 0
-	for al_y in range(95, 112):
-		for al_x in range(70, 186): var al_c := al_img.get_pixel(al_x, al_y); al_red += 1 if al_c.r > 0.8 and al_c.g < 0.4 and al_c.b < 0.35 else 0
-	final_check("4: the door you start at (the airlock's inner door) wears its own face again, as before 1.2.0 (the owner's wish): striped yellow at its foot, 에어록 in red; the others keep the drawn face",
-		al_mat is StandardMaterial3D and (al_mat as StandardMaterial3D).albedo_texture == Ship.airlock_tex() and al_img.get_width() == 256 and al_foot.r > 0.8 and al_foot.g > 0.6 and al_foot.b < 0.4 and al_red > 150
-		and (dr_D.a as MeshInstance3D).material_override != al_mat, [al_foot, al_red])
-	final_check("4: the doors as drawn: a blue seam down the middle, crossing the black ring in the middle in an S; the bridge's and the hall's two leaves part along it, all the way",
-		dr_s[0] > 0.2 and dr_s[1] < -0.2 and absf(dr_s[2]) < 1e-6 and dr_pw == 640 and dr_top.b > dr_top.r + 0.3 and dr_ring.r < 0.1 and dr_ring.b < 0.1 and absf(dr_panel.r - Color("434a5a").r) < 0.02
-		and absf(dr_gap - dr_w) < 0.01 and (dr_D.a as MeshInstance3D).mesh.get_faces().size() > 100, [dr_s, dr_top, dr_ring, dr_panel, dr_gap])
+	# ---- E 4: the ship's crew, as the browser game draws them (the one ship of all three parts since 1.37.0; 4-1 played on it after) ----
+	# (the ship itself, drawn until 1.107.0 as the browser game draws it, is the owner's corridor all through since then: _ship_look at the end of this file has what stood here)
+	gm.begin(14)
 	var e4_sg := Ship.sign_tex("운전실", "up", Color("f2a33a")).get_image(); var e4_or := 0
 	for e4_y in range(70, 260, 3):
 		for e4_x in range(100, 640, 3): var e4_c := e4_sg.get_pixel(e4_x, e4_y); e4_or += 1 if e4_c.r > 0.8 and e4_c.g > 0.5 and e4_c.b < 0.4 else 0
 	var e4_ar := e4_sg.get_pixel(836, 110); var e4_fr := e4_sg.get_pixel(20, 160)
 	final_check("4: the signs in the browser game's letters (its own six-letter font), framed, with a block arrow", e4_or > 400 and e4_ar.r > 0.8 and e4_ar.b < 0.4 and e4_fr.r > 0.8 and e4_fr.b < 0.4, [e4_or, e4_ar, e4_fr])
-	var e4_wm: MeshInstance3D = e4_find.call("Walls"); var e4_wa: Array = e4_wm.mesh.surface_get_arrays(0); var e4_uv_ok := true
-	for e4_i in range(0, (e4_wa[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(), 97):
-		var e4_v: Vector3 = e4_wa[Mesh.ARRAY_VERTEX][e4_i]; var e4_n: Vector3 = e4_wa[Mesh.ARRAY_NORMAL][e4_i]; var e4_u: Vector2 = e4_wa[Mesh.ARRAY_TEX_UV][e4_i]
-		var e4_want := Vector2(e4_v.z, e4_v.y) if absf(e4_n.x) > 0.5 else (Vector2(e4_v.x, e4_v.z) if absf(e4_n.y) > 0.5 else Vector2(e4_v.x, e4_v.y))
-		e4_uv_ok = e4_uv_ok and e4_u.distance_to(Vector2(e4_want.x / 3.0, 1.0 - e4_want.y / 3.0)) < 1e-4
-	var e4_fc: MeshInstance3D = e4_find.call("Floor_corr")
-	final_check("4: walls in panels laid by the metre (3 m a picture on every face, as uvBox), the corridor's floor in plates, the passage's a grating, the control room carpeted",
-		e4_uv_ok and (e4_wm.material_override as StandardMaterial3D).albedo_texture == Ship.panel_tex() and (e4_fc.material_override as StandardMaterial3D).albedo_texture == Ship.plate_tex()
-		and ((e4_find.call("Floor_pass") as MeshInstance3D).material_override as StandardMaterial3D).albedo_texture == Ship.grate_tex() and ((e4_find.call("Floor_bridge") as MeshInstance3D).material_override as StandardMaterial3D).albedo_texture == Ship.carpet_tex())
-	var e4_pm: MeshInstance3D = e4_find.call("Pipes"); var e4_pmat := e4_pm.material_override as StandardMaterial3D; var e4_gl: MeshInstance3D = e4_find.call("Glow")
-	final_check("4: pipes along the corridor and the passage (from the west leg's wall, x -46.4), the control room's railings with posts (to x 84.0, its gallery before the windows), rings up the reactor's column from the bottom of the pit to 40 m (steel, no shadow on them); the glowing strips unlit and unshadowed",
-		absf(e4_pm.mesh.get_aabb().position.x + 46.36) < 0.01 and absf(e4_pm.mesh.get_aabb().end.x - 84.04) < 0.01 and absf(e4_pm.mesh.get_aabb().position.y + 9.254) < 0.01 and absf(e4_pm.mesh.get_aabb().end.y - 40.454) < 0.01 and e4_pmat.albedo_color.is_equal_approx(World.lin("59627a")) and is_equal_approx(e4_pmat.roughness, 0.45) and is_equal_approx(e4_pmat.metallic, 0.6)
-		and e4_pmat.stencil_reference == MoonShadow.UNSHADOWED and (e4_gl.material_override as StandardMaterial3D).shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED and (e4_gl.material_override as StandardMaterial3D).stencil_reference == MoonShadow.UNSHADOWED,
-		e4_pm.mesh.get_aabb())
-	var e4_bw: MeshInstance3D = e4_find.call("BridgeWindow"); var e4_hw: MeshInstance3D = e4_find.call("HallWindow"); var e4_signs := 0
-	for e4_n2 in w.group.find_children("*", "MeshInstance3D", true, false):
-		var e4_q = (e4_n2 as MeshInstance3D).mesh
-		if e4_q is QuadMesh and ((e4_q as QuadMesh).size.is_equal_approx(Vector2(4.3, 4.3 * 0.3125)) or (e4_q as QuadMesh).size.is_equal_approx(Vector2(4.4, 4.4 * 0.3125))): e4_signs += 1
-	var e4_hwW: MeshInstance3D = e4_find.call("HallWindowW"); var e4_hwE: MeshInstance3D = e4_find.call("HallWindowE"); var e4_HR: Array = Ship.ROOMS[2]
-	final_check("4: windows onto space across the control room's far end (27 x 11) and on three sides of the hall (46 x 10 across from its door, 40 x 7 west and east), four signs (one at the top of the corridor's west leg, one hung before each of the two doors you go in at, one over the control room's left door), six red lamps blinking (four along the corridor, two before the hall's door)",
-		(e4_bw.mesh as QuadMesh).size == Vector2(27, 11) and (e4_hw.mesh as QuadMesh).size == Vector2(46, 10) and (e4_hwW.mesh as QuadMesh).size == Vector2(40, 7) and (e4_hwE.mesh as QuadMesh).size == Vector2(40, 7) and (e4_bw.material_override as StandardMaterial3D).albedo_texture == Ship.space_tex(0.62)
-		and absf(e4_bw.position.x - (Ship.BRIDGE.x1 - 0.03)) < 1e-4 and absf(e4_hw.position.z - (e4_HR[1] + 0.03)) < 1e-4 and absf(e4_hwW.position.x - (e4_HR[0] + 0.03)) < 1e-4 and absf(e4_hwE.position.x - (e4_HR[2] - 0.03)) < 1e-4
-		and e4_signs == 4 and w.blink.size() == 6, [e4_signs, w.blink.size()])
-	var e4_sh: Ship = w.ship; e4_sh.update(0.01, 0.3); var e4_k := 0.85 + 0.15 * sin(4.3 * 0.3); var e4_ry0: float = e4_sh.ring.rotation.y; var e4_ry2: float = e4_sh.ring2.rotation.y; e4_sh.update(0.5, 0.8)
-	var e4_rt: TorusMesh = (e4_sh.ring as MeshInstance3D).mesh; var e4_rt2: TorusMesh = (e4_sh.ring2 as MeshInstance3D).mesh
-	final_check("4: the control room's screens flicker, two rings of light over the reactor (9 and 3.6 m round, 31.7 and 41 m up, lamps on them) turn slowly opposite ways, the key is a gold bow and shaft with an added glow",
-		e4_sh.screens_mat.albedo_color.is_equal_approx(World.lin(Color(0.85 + 0.15 * sin(4.3 * 0.8), 0.85 + 0.15 * sin(4.3 * 0.8), 0.85 + 0.15 * sin(4.3 * 0.8)))) and e4_k > 0.0
-		and is_equal_approx(e4_sh.ring.rotation.y - e4_ry0, 0.5 * 0.35) and is_equal_approx(e4_sh.ring2.rotation.y - e4_ry2, -0.5 * 0.6) and is_equal_approx(e4_rt.outer_radius, 9.2) and is_equal_approx(e4_rt2.outer_radius, 3.8)
-		and e4_sh.ring.position.distance_to(Vector3(Ship.HALL_C.x, 31.7, Ship.HALL_C.y)) < 1e-4 and e4_sh.ring2.position.distance_to(Vector3(Ship.HALL_C.x, 41, Ship.HALL_C.y)) < 1e-4 and e4_sh.ring.get_child_count() == 12 and e4_sh.ring2.get_child_count() == 6
-		and e4_sh.key_obj.get_child(0).mesh is TorusMesh and (e4_sh.key_glow.material_override as StandardMaterial3D).blend_mode == BaseMaterial3D.BLEND_MODE_ADD)
-	var e4_pit: Array = ["PitSteps", "PitLandings", "PitFloor", "Roof", "Core"].map(func(nm: String): return e4_find.call(nm))
-	var e4_rf: MeshInstance3D = e4_pit[3]; var e4_rfa: Array = e4_rf.mesh.surface_get_arrays(0); var e4_rfm := e4_rf.material_override as ShaderMaterial
-	e4_sh.open_hatch(0); e4_sh.open_hatch(7); e4_sh.update(1.0, 2.0); var e4_h0: Dictionary = e4_sh.hatches[0]; var e4_h7: Dictionary = e4_sh.hatches[7]
-	final_check("4: the hall's pit shown from the start (its steps, landings and floor), the reactor's column of light from its dais at the bottom to the roof, the pyramid roof's four faces of glass in a lattice with space beyond them (1.39.0: stars and planets, drawn after the fog, in no shadow), facing down into the hall; an open hatch stands up a column of red light, at the bottom of the pit too",
-		e4_pit.all(func(n): return n != null and (n as Node3D).visible) and absf((e4_pit[4] as MeshInstance3D).get_aabb().size.y - 56.05) < 1e-3 and (e4_rfa[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() == 12
-		and Array(e4_rfa[Mesh.ARRAY_NORMAL]).all(func(nv: Vector3): return nv.y < -0.8) and e4_rfm != null and e4_rfm.shader == Ship.roof_shader() and e4_rfm.shader.code.contains("cull_disabled") and e4_rfm.render_priority == Gfx.PRIO_BACKDROP and e4_rfm.get_shader_parameter("noise_tex") == RaceArt.noise_tex() and e4_rf.layers == 1 << (Gfx.MAIN_ONLY - 1)
-		and (e4_h0.shaft as Node3D).visible and (e4_h0.shaft as Node3D).scale.y > 0.5 and ((e4_h0.shaft as MeshInstance3D).mesh as CylinderMesh).cap_top == false and e4_sh.hatches.size() == 8
-		and float(e4_h7.y) == -12.0 and (e4_h7.shaft as Node3D).visible and absf((e4_h7.shaft as Node3D).position.y - (-12.0 + 1.7 * (e4_h7.shaft as Node3D).scale.y)) < 1e-4)
-	# 4-1 played on the same ship (1.37.0; a ship of its own from 1.27.0): the ┌ corridor from the airlock, the control room behind the door at its end, the hall beyond
-	gm.begin(4); var e41_signs := []
-	var e41_find := func(nm: String) -> Node: return w.group.find_child(nm, true, false)
-	for e4_n4 in w.group.find_children("*", "MeshInstance3D", true, false):
-		var e4_q4 = (e4_n4 as MeshInstance3D).mesh
-		if e4_q4 is QuadMesh and ((e4_q4 as QuadMesh).size.is_equal_approx(Vector2(4.3, 4.3 * 0.3125)) or (e4_q4 as QuadMesh).size.is_equal_approx(Vector2(4.4, 4.4 * 0.3125))): e41_signs.push_back(e4_n4)
-	var e41_fl := [e41_find.call("Floor_corr"), e41_find.call("Floor_lock"), e41_find.call("Floor_bridge")]
-	var e41_right: bool = e41_signs.any(func(n): return ((n as MeshInstance3D).material_override as StandardMaterial3D).albedo_texture == Ship.sign_tex("운전실", "right", Color("f2a33a")))
-	final_check("4-1's ship is the whole ship: plates down its corridor, the airlock's grating, carpet in the control room behind the door at its end with its window onto space, the hall and its pit beyond; the same four signs (at the top of the west leg the control room to the right) and six red lamps; the key unseen, no crates",
-		e41_fl.all(func(n): return n != null) and ((e41_fl[0] as MeshInstance3D).material_override as StandardMaterial3D).albedo_texture == Ship.plate_tex() and ((e41_fl[1] as MeshInstance3D).material_override as StandardMaterial3D).albedo_texture == Ship.grate_tex()
-		and ((e41_fl[2] as MeshInstance3D).material_override as StandardMaterial3D).albedo_texture == Ship.carpet_tex() and e41_find.call("BeeWindow") == null and e41_signs.size() == 4 and e41_right and w.blink.size() == 6
-		and e41_find.call("BridgeWindow") != null and e41_find.call("HallWindow") != null and e41_find.call("PitSteps") != null and w.ship.hatches.size() == 8 and not w.ship.key_obj.visible and w.crate_mmi == null, [e41_signs.size(), e41_right, w.blink.size()])
+	var e4_sh: Ship = w.ship; e4_sh.update(0.01, 0.3); e4_sh.update(0.5, 0.8); e4_sh.open_hatch(0); e4_sh.open_hatch(7); e4_sh.update(1.0, 2.0); gm.begin(4)
 	# the crew (4-1's corridor has neither the bee nor the boss: those two are put on board here to be looked at, as 4-2 and 4-3 put them)
 	var q4_t := {}
 	for q4_e in en.list:
@@ -5445,10 +5409,10 @@ func _ready() -> void:
 	if not q4_t.has("gdrone"): q4_t.gdrone = en.spawn("gdrone", Ship.BEE_AT.x, Ship.BEE_AT.z, {"y": Ship.BEE_AT.y, "scale": 1.25, "yaw": -PI / 2})
 	if not q4_t.has("mite"): var q4_bo: Dictionary = Game.BOSS[15].duplicate(); q4_bo.merge({"boss": true, "yaw": 0.0, "y": Ship.BOSS_AT.y}, true); q4_t.mite = en.spawn("mite", Ship.BOSS_AT.x, Ship.BOSS_AT.z, q4_bo)
 	var q4_body := 0; var q4_kit_ok := true
-	for q4_n in (q4_t.patrol.g as Node3D).find_children("*", "MeshInstance3D", true, false):
-		if q4_n == q4_t.patrol.far: continue   # (the whole baked for far away, which D10 checks below)
+	for q4_n in (q4_t.cctv.g as Node3D).find_children("*", "MeshInstance3D", true, false):   # (the camera's: the patrol has a body of its own since 1.107.0, _patrol_bot)
+		if q4_n == q4_t.cctv.far: continue   # (the whole baked for far away, which D10 checks below)
 		if q4_n.has_meta("body"): q4_body += 1; var q4_m := (q4_n as MeshInstance3D).material_override as StandardMaterial3D; q4_kit_ok = q4_kit_ok and is_equal_approx(q4_m.roughness, 0.42) and is_equal_approx(q4_m.metallic, 0.55)
-	final_check("4: the robots' plating as the browser game's (roughness 0.42, metalness 0.55), and it shows the hit flash", q4_body == 5 and q4_kit_ok, q4_body)
+	final_check("4: the robots' plating as the browser game's (roughness 0.42, metalness 0.55), and it shows the hit flash", q4_body == 2 and q4_kit_ok, q4_body)   # (the camera's two; the old patrol had five)
 	var q4_d = q4_t.droneA; var q4_ro: Node3D = q4_d.k.rotors[0]; var q4_ry := q4_ro.rotation.y; en.robots.update(q4_d, 0.1, 80.0, Vector2(1, 0), 0.0)
 	var q4_m2 = q4_t.mine; en.robots.update(q4_m2, 0.1, 80.0, Vector2(1, 0), 0.0)
 	final_check("4: the little drone's four propellers turn (and it flies level when it has not seen you); the spider mine's six legs lie folded while it is buried",
@@ -5501,8 +5465,8 @@ func _ready() -> void:
 		[sd_metal, sd_mite])
 	if final_mode:
 		# ---------------- D10: far away one baked mesh (the browser game's bakeFar and setFar); the moon's shadow as there ----------------
-		final_check("D10: the ship's crew is drawn baked far away, all but 응애 (its parts move each frame) and the queen bee (she has meshes of her own by distance, 1.102.0), the bake drawn with the plating's material",
-			q4_bs.far == null and q4_bs.no_far and q4_t.patrol.far != null and q4_t.patrol.far.material_override == en.robots._kit() and q4_t.cctv.far != null and q4_t.gdrone.far == null and q4_t.gdrone.no_far and q4_t.mine.far != null)
+		final_check("D10: the ship's crew is drawn baked far away, all but 응애 (its parts move each frame), the queen bee and the patrol (they have meshes of their own by distance, 1.102.0 and 1.107.0), the bake drawn with the plating's material",
+			q4_bs.far == null and q4_bs.no_far and q4_t.patrol.far == null and q4_t.patrol.no_far and q4_t.cctv.far != null and q4_t.cctv.far.material_override == en.robots._kit() and q4_t.gdrone.far == null and q4_t.gdrone.no_far and q4_t.mine.far != null)
 	gm.begin(1); en.phone = false; en.esh = 45.0
 	var d10_px := pl.pos.x; var d10_pz := pl.pos.z
 	var d10_a: Enemies.Foe = en.spawn("thug", d10_px + 27.0, d10_pz, {"kit": "pistol"})
@@ -5693,7 +5657,7 @@ func _ready() -> void:
 	_blood199()   # (1.99.0: what the animals bleed when they are hit)
 	_sky_back()   # (1.99.1: the sky behind everything, and 3-1's hills)
 	await _drone_a()   # (1.100.0: stage 4's 드론 A, in stages 4-1 and 4-2 of its own)
-	await _elder()   # (1.100.0: stage 1's old man, 24 of the hundred, in a stage 1 of its own)
+	await _elder()   # (1.100.0: stage 1's old man, in a stage 1 of its own)
 	_release_links()   # (1.100.1: the installer on GitHub's releases; 1.105.0: the myzak ZIP no longer made)
 	await _kitchen_foes()   # (1.101.0: stage 5-1's ten kinds, each one's own rule, in a kitchen of its own)
 	await _law()   # (1.101.0: stage 6's law, one people to the end; its rules, its battles, its screens, on a docks of its own)
@@ -5713,9 +5677,23 @@ func _ready() -> void:
 	await _closing()   # (1.103.0: what the engine forgot to part from the lamps, and stopped at as the game was closed in 4-2; and what a stage left in memory)
 	await _tame104()   # (1.104.0: the green line round the animals you have tamed: whose, when, round what)
 	await _pc105()   # (1.105.0: the computer's own game, light at 낮음: its ladder, its shadow, its two ways of being drawn, its settings)
+	_arms106()   # (1.106.0: your own two arms on the eight real guns)
+	await _finest106()   # (1.106.0: what 최고 adds, and that it is nowhere else)
+	await _shut106()   # (1.106.0: the game closes while the engine is still at work behind it)
+	_edge106()   # (1.106.0: the play screen's numbers over a white floor)
+	_starting106()   # (1.106.0: what the computer's own game shows while it is at work and nothing can be drawn)
+	_ship_look()   # (1.107.0: the spaceship's insides in the owner's corridor's manner, in all three parts of it)
+	_patrol_bot()   # (1.107.0: stage 4's 격투 순찰 로봇, in stages 4-1 to 4-3 of its own)
+	_men()   # (1.107.0: what the yard's sculpted men hold and wear, their helmets, how their poses are shared out)
+	_bug_note()   # (1.107.0: the bug note says of every bug the day it was first seen)
+	_duel()   # (1.107.0: stage 1-3, the duel with light-sabers, in a yard of its own)
+	_worn()   # (1.107.0: the docks' containers, cranes and crates grown old, in yards of their own)
+	await _endless()   # (1.107.0: stage 2-N, the dead without end, the guns that stay where they are and the gates, on a wall of its own)
+	await _undead_rules()   # (1.107.0: 2-1 lost as stage 2 is, and the dwarf's passive worth nothing in the zombies' stages, in stages of its own)
 	await _giant_fight()   # ((다음 버전): the fight with him, stage 5-2's, in a bathroom of its own)
 	await _potions()   # ((다음 버전): 작아지는 약 and 돌아오는 약, yours once 5-2 is cleared)
 	await _secret_film()   # ((다음 버전): the film once 5-2 is cleared: the door in the bathroom's wall, his medicine store, and what he did with it)
+	await _guide()   # ((다음 버전): the giant's wife in your ear, and what is put to you to choose)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -7021,8 +6999,8 @@ func _menu_board(gm: Game) -> void:
 	# 출동 with the boss's bounty, what the stage's briefing says it pays: none on a replay, in a team mode, for 4-3's 응애, or with no boss
 	Store.save = Store.save0(); Store.fix_save()
 	var bty := {}
-	for s9 in [1, 6, 5, 2, 3, 8, 14, 15, 10, 16, 4, 7, 9, 11, 13]: bty[s9] = Game.bounty(s9)
-	var bty_ok: bool = bty[1] == 40000 and bty[6] == 40000 and bty[5] == 40000 and bty[2] == 40000 and bty[3] == 100000 and bty[8] == 100000 and bty[14] == 30000 and bty[15] == 0 and bty[10] == 80000 and bty[16] == 80000 \
+	for s9 in [1, 6, 5, 24, 2, 3, 8, 14, 15, 10, 16, 4, 7, 9, 11, 13]: bty[s9] = Game.bounty(s9)
+	var bty_ok: bool = bty[1] == 40000 and bty[6] == 40000 and bty[5] == 40000 and bty[24] == 40000 and bty[2] == 40000 and bty[3] == 100000 and bty[8] == 100000 and bty[14] == 30000 and bty[15] == 0 and bty[10] == 80000 and bty[16] == 80000 \
 		and bty[4] == 0 and bty[7] == 0 and bty[9] == 0 and bty[11] == 0 and bty[13] == 0
 	Store.save.cleared = [1, 14]; Store.save.best = {"t10": 600}; var bty_replay: Array = [Game.bounty(1), Game.bounty(14), Game.bounty(10), Game.bounty(2)]
 	Store.save = Store.save0(); Store.fix_save(); Store.settings.realmMode = "siege"; Store.settings.altarMode = "sanctum"; var bty_team: Array = [Game.bounty(10), Game.bounty(16)]
@@ -7036,7 +7014,7 @@ func _menu_board(gm: Game) -> void:
 	mu.sel = 5; mu.refresh_menu(); var go_shut: bool = mu.d_gain == 0 and mu.d_go.disabled and mu.d_msg.visible
 	Store.save.cleared = [1]; mu.sel = 1; mu.refresh_menu(); var go_replay: bool = mu.d_gain == 0 and mu.d_go.get_theme_color("font_color").is_equal_approx(Ui.NIGHT) and not mu.d_msg.visible
 	Store.save = Store.save0(); Store.fix_save()
-	final_check("출동 with the boss's bounty (1.66.0): 40,000원 for 1, 1-1, 1-2 and 2, 100,000원 for 3 and 3-2, 30,000원 for 4-2's queen bee, 80,000원 for 5-1 and 6-B on your own, as their briefings say; none on a replay, in a team mode, for 4-3's 응애 or where there is no boss; nothing on a shut stage's",
+	final_check("출동 with the boss's bounty (1.66.0): 40,000원 for 1, 1-1, 1-2, 1-3 (1.107.0) and 2, 100,000원 for 3 and 3-2, 30,000원 for 4-2's queen bee, 80,000원 for 5-1 and 6-B on your own, as their briefings say; none on a replay, in a team mode, for 4-3's 응애 or where there is no boss; nothing on a shut stage's",
 		bty_ok and bty_replay == [0, 0, 0, 40000] and bty_team == [0, 0] and brief_same and go_gain and go_shut and go_replay, [bty, bty_replay, bty_team, brief_same, go_gain, go_shut, go_replay])
 	# the rail: the screen this is lit, with a bar; the rows a finger's size in ink (not amber); the workshop shut with a padlock and what
 	# opens it (its name as it was), a press on it shaking; as wide as its widest row on a phone's, the board starting past it
@@ -7545,15 +7523,17 @@ func _accounts() -> void:
 		await C.sign_out(); progress.call(100, [2])   # (the device holding what the account holds: signed out, it starts as a new player's since 1.85.1)
 		events.clear(); await C.sign_in("mina_07", "pass word 1")
 		final_check("signing in where both hold the same progress asks nothing and moves nothing", C.signed_in() and not C.asking() and not events.has("ask") and not events.has("applied") and C.rev == 4 and not C.dirty, [events, C.rev])
+	else:   # (an everyday run comes here signed out: signed in as the final run's checks leave it, this device's progress the account's)
+		progress.call(100, [2]); await C.sign_in("mina_07", "pass word 1"); await C.choose("device")
 	# ---- two devices
-	var other := func(money: int) -> void:   # another device of the same account plays on and saves
-		var d: Dictionary = Store.save0(); d.money = money; d.cleared = [1, 2]; srv.put("mina_07", d, int(acct.call().save.rev))
+	var other := func(money: int) -> void:   # another device of the same account plays on and saves, the account's coin record with it, as it came down there (with when the coins began, coin.t0, since 1.91.0)
+		var d: Dictionary = Store.save0(); d.money = money; d.cleared = [1, 2]; d.coin = (acct.call().save.data.coin as Dictionary).duplicate(true); srv.put("mina_07", d, int(acct.call().save.rev))
 	other.call(900)
 	C.idle = func() -> bool: return false   # (this device is in a stage)
 	await C.refresh(); var waits: bool = int(Store.save.money) == 100 and not C.incoming.is_empty()
 	C.idle = func() -> bool: return true
 	C._process(0.1)
-	final_check("another device has played on: its newer progress comes down here, but only when the game is at rest in the menu, never under a stage in play",
+	check("another device has played on: its newer progress comes down here and nothing has to go back up, but only when the game is at rest in the menu, never under a stage in play",
 		waits and int(Store.save.money) == 900 and Store.save.cleared == [1, 2] and C.rev == 5 and C.incoming.is_empty() and not C.asking() and not C.dirty, [waits, Store.save.money, C.rev])
 	other.call(1200); Store.save.money = 950; Store.persist(); C._process(3.0)   # both have played since
 	final_check("both devices have played since: this one's save is not written over the other's (the server refuses it), and the player is asked",
@@ -7591,6 +7571,7 @@ func _accounts() -> void:
 		final_check("deleting the account asks for the password again; then the id, its progress and its sign-ins are gone from the server, and the device, signed out, keeps its own progress",
 			not del_bad.ok and str(del_bad.error).contains("비밀번호가 맞지") and still and del.ok and not srv.users.has("mina_07") and srv.sessions.is_empty() and not C.signed_in() and not C.lost and int(Store.save.money) == mine and mine == 1100,
 			[del_bad, still, del, srv.users.keys()])
+	else: await C.sign_out()   # (the screens begin signed out)
 	# ---- the screens
 	var au := _ui(); au.f_title = load("res://fonts/blackhansans_BlackHanSans-Regular.ttf"); au.f_body = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-Regular.ttf")
 	au.f_bold = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-SemiBold.ttf"); au.f_mono = load("res://fonts/ibmplexmono_IBMPlexMono-SemiBold.ttf"); au.on_settings = func() -> void: pass
@@ -8061,10 +8042,12 @@ func _modes_apart() -> void:
 	for id in Weapons.LIST: big.custom[id] = {"sight": Custom.PARTS.sight.list[-1].id, "muzzle": Custom.PARTS.muzzle.list[-1].id, "under": Custom.PARTS.under.list[-1].id, "paint": Custom.PAINTS[-1].id}
 	big.raid = {"mat": {"heart": 99999, "shard": 99999, "sulfur": 99999}, "coins": 9999999, "relics": RaidLoot.RELICS.keys(), "looks": RaidLoot.LOOKS.keys(), "wear": RaidLoot.LOOKS.keys(), "boxes": 99,
 		"titles": RaidLoot.TITLES.keys(), "title": RaidLoot.TITLES.keys()[0], "cleared": RaidLoot.DIFF.keys(), "feats": RaidLoot.FEATS.keys() + RaidLoot.TITLES.keys(), "runs": 99999, "ward": "dwarf"}
+	big.runs = Store.runs_text(range(Store.REC_KEEP).map(func(i: int) -> Dictionary: return {"w": 999 - i, "c": 99, "k": 99999, "t": 99999, "s": 1799999999 + i}))
 	Store.save = Store.save0(); Store.replace_save(big.duplicate(true)); Store.set_mode("easy" if Store.mode() == "hard" else "hard"); Store.replace_save(big.duplicate(true))
 	var big_n: int = JSON.stringify(Store.stored()).to_utf8_buffer().size(); var big_bm: Dictionary = Store.by_mode(Store.save)
 	final_check("…both modes' progress full to the brim (every stage, gun, part, record and spoil) is still well under the 16 KB the account's server takes of a save",
-		big_n < 16384 * 0.75 and (big_bm.easy.cleared as Array).size() == Store.STAGE_ORDER.size() and (big_bm.hard.cleared as Array).size() == Store.STAGE_ORDER.size() and int(big_bm.hard.money) == 999999999, "%d bytes" % big_n)
+		big_n < 16384 * 0.75 and (big_bm.easy.cleared as Array).size() == Store.STAGE_ORDER.size() - 1 and (big_bm.hard.cleared as Array).size() == Store.STAGE_ORDER.size() - 1 and int(big_bm.hard.money) == 999999999
+		and [big_bm.easy, big_bm.hard].all(func(m): return Store.runs_read(m.get("runs")).size() == Store.REC_KEEP), "%d bytes" % big_n)   # (all but 2-N, which nobody clears: its runs, five to a mode, are in it (1.107.0))
 	Store.settings.autoFire = keep_af
 
 ## stage 5's things to throw (1.61.0, the owner's ask: the 콩알탄, the 탄산음료 캔 폭탄 and the 분필 가루 지우개 as models of the
@@ -11201,7 +11184,7 @@ func _steady() -> void:
 	pl.invuln = 0.0
 	var none_steady := (Weapons.LIST.values() + Weapons.EXTRA.values()).all(func(x): return not x.has("steady"))
 	final_check("1.77.1 (the owner's): every gun fires as often as its rate says at 144, 60, 30 and 20 frames a second, the trigger held or pressed as fast as it will take: over 40 of its waits it is never a frame behind (the pistol, the shotgun, the rifle, the submachine gun, the sniper rifle, the grenade launcher, the machine gun, the rocket launcher, 응애's laser rifle, the flamethrower)",
-		all_ok and ids.size() == 10 and none_steady, [late, every])
+		all_ok and ids.size() == 13 and none_steady, [late, every])   # (2-N's three in their mounts with them since 1.107.0: 10 until then)
 	# no time carried from before the trigger was pulled: one shot fired by hand waits its whole rate, every gun alike
 	g.reset(["rifle"]); g.trigger = true; g.update(1.0 / 60.0); g.trigger = false; var rf_cd := g.cooldown
 	g.reset(["smg"]); g.trigger = true; g.update(1.0 / 60.0); g.trigger = false; var sm_cd := g.cooldown
@@ -11226,9 +11209,9 @@ func _pal() -> void:
 	var tbl := {}
 	for st: int in Store.STAGE_ORDER: Store.save.mite = "spared"; tbl[st] = MitePal.joins(st)
 	Store.save.mite = "killed"; var j_killed := MitePal.joins(1); Store.save.mite = ""; var j_none := MitePal.joins(1)
-	var want_in := [1, 6, 5, 2, 21, 22, 3, 7, 8, 4, 14]; var tbl_ok := tbl.keys().all(func(st): return bool(tbl[st]) == want_in.has(st))
+	var want_in := [1, 6, 5, 24, 2, 21, 22, 23, 3, 7, 8, 4, 14]; var tbl_ok := tbl.keys().all(func(st): return bool(tbl[st]) == want_in.has(st))
 	gm.begin(1); var none_made := en.pal == null
-	final_check("1.77.0 (the owner's): 응애, spared in 4-3, fights beside you in stages 1 to 4 (1, 1-1, 1-2, 2, 3, 3-1, 3-2, 4-1 and 4-2): not in 4-3 (it is the boss there), stage 5 or stage 6; nowhere when it was finished in 4-3 the last time, or not met yet",
+	final_check("1.77.0 (the owner's): 응애, spared in 4-3, fights beside you in stages 1 to 4 (1, 1-1, 1-2, 2, 3, 3-1, 3-2, 4-1 and 4-2; in 1-3 it only looks on, 1.107.0: _duel_pal): not in 4-3 (it is the boss there), stage 5 or stage 6; nowhere when it was finished in 4-3 the last time, or not met yet",
 		tbl_ok and not j_killed and not j_none and none_made, [tbl, j_killed, j_none, none_made])
 	# ---- at your side on the docks: on the ground by you, walking after you (1.85.0, the owner's: "응애는 지상으로 걸어다니고")
 	Store.save.mite = "spared"; Store.settings.palAi = "coop"; gm.begin(1); pl.invuln = 1e9
@@ -11354,7 +11337,7 @@ func _pal() -> void:
 	var menu_free := [str(Store.settings.palAi), str(Store._mem.get("settings", "")).contains("\"palAi\":\"free\"")]; Store.settings.palAi = "coop"
 	Store.save.mite = ""; var r_none: Array = row_of.call(pu); Store.save.mite = "spared"
 	var pu2 := _ui(); add_child(pu2); pu2.game = Game.new(); pu2.in_stage = true; var r_out: Array = row_of.call(pu2)   # (a fight without it: stage 5's, 6's, 4-3)
-	check("1.85.0: its mind in the pause menu, the row 응애 AI (협동, 자율), while it fights beside you: a pick there switches it as T does (and it says so); among the menu's settings once it is your friend, kept with the settings; no row before it is, nor in a fight it is not in; the note under it says what each does, and the key",
+	final_check("1.85.0: its mind in the pause menu, the row 응애 AI (협동, 자율), while it fights beside you: a pick there switches it as T does (and it says so); among the menu's settings once it is your friend, kept with the settings; no row before it is, nor in a fight it is not in; the note under it says what each does, and the key",
 		r_in.size() == 4 and r_in[0] == ["협동", "자율"] and r_in[1] == 0 and in_free == ["free", ["응애 AI: 자율 · 스스로 적을 찾아 싸웁니다"]] and r_menu.size() == 4 and menu_free == ["free", true]
 		and r_none.is_empty() and r_out.is_empty() and str(r_in[3]).contains("협동: ") and str(r_in[3]).contains("자율: ") and str(r_in[3]).contains("T 키로도 바꿈"),
 		[r_in.slice(0, 2), in_free, r_menu.slice(0, 2), menu_free, r_none.size(), r_out.size(), r_in[3] if r_in.size() == 4 else ""])
@@ -11554,7 +11537,7 @@ func _coin() -> void:
 		[fell, used, gm.cont_on, gm.ended, pl.hp, pl.invuln, gm.safe_t, full, g.reload_t, g.throws.left, gm.infected, gm.poison_t, gm.burn_t, pl.jet_on, Store.coins(), coins0, lines, ups[0], gm.conts])
 	var logged: Array = Store.coin_fix(Store.save.coin, Store.today()).get("log", [])
 	var log_want := [int(floor(Store.now_unix() * 1000.0)), 1, "f" + ("h" if Store.mode() == "hard" else "e")]
-	check("1.91.0 (the owner's B-86: \"어디스테이지에서 몇시에 코인 몇개를 썼고\"): the coin used on the continue screen goes into the coin history with the second (to the millisecond) it was used, the stage it was used in (1, 컨테이너 부두), the mode and that it was a free one",
+	final_check("1.91.0 (the owner's B-86: \"어디스테이지에서 몇시에 코인 몇개를 썼고\"): the coin used on the continue screen goes into the coin history with the second (to the millisecond) it was used, the stage it was used in (1, 컨테이너 부두), the mode and that it was a free one",
 		used and not logged.is_empty() and logged.back() == log_want, [logged, log_want])
 	final_check("응애 at your side, fallen before you, stays fallen as you get up (the owner's: \"코인을 썼다고 응애는 살아나지 않아\")", pal_fell and not P.up, [pal_fell, P.up])
 	var bf = en.list[1] if en.list[0].boss else en.list[0]
@@ -12171,7 +12154,7 @@ func _records() -> void:
 	Store.save = Store.save0(); Store.fix_save(); var steps: Array = []
 	for q: Array in [[2, 300], [0, 500], [0, 400], [1, 100], [0, 400], [3, 50], [1, 90]]:
 		steps.push_back([Store.rec_add("t1", q[0], q[1]), best.call("t1"), text.call("t1")])
-	check("1.93.0 (the owner's: \"가장 적게 쓴 코인으로 하고 코인이 같으면 빨리깬 순으로\"): a stage's records stand by the fewest coins used, and of as many by the fastest: a clear without a coin goes over a faster one with two, the fastest of all with three coins is none of the five kept; as good as one there already, it goes after it; best[key], what the rest of the game asks, is always the first one's time",
+	final_check("1.93.0 (the owner's: \"가장 적게 쓴 코인으로 하고 코인이 같으면 빨리깬 순으로\"): a stage's records stand by the fewest coins used, and of as many by the fastest: a clear without a coin goes over a faster one with two, the fastest of all with three coins is none of the five kept; as good as one there already, it goes after it; best[key], what the rest of the game asks, is always the first one's time",
 		steps == [[0, 300, "2,300,6"], [0, 500, "0,500,6;2,300,6"], [0, 400, "0,400,6;0,500,6;2,300,6"], [2, 400, "0,400,6;0,500,6;1,100,6;2,300,6"], [1, 400, "0,400,6;0,400,6;0,500,6;1,100,6;2,300,6"],
 			[-1, 400, "0,400,6;0,400,6;0,500,6;1,100,6;2,300,6"], [3, 400, "0,400,6;0,400,6;0,500,6;1,90,6;1,100,6"]] and Store.REC_KEEP == 5, steps)
 	var was: String = text.call("t1"); var again: Dictionary = Store.save0(); again.merge(JSON.parse_string(JSON.stringify(Store.save)), true); Store.save = again; Store.fix_save(); Store.fix_save(); var back_same: Dictionary = (Store.save.rec as Dictionary).duplicate()
@@ -12195,7 +12178,7 @@ func _records() -> void:
 		return [gm.stats.coins, gm.stats.rank, gm.stats.record, best.call("t1"), text.call("t1")]
 	var runs: Array = [run.call(2, 250.0), run.call(0, 400.9), run.call(0, 300.0), run.call(1, 100.0)]
 	Store.settings.god = true; runs.push_back(run.call(0, 50.0)); var god_none: bool = Store.no_record(); Store.settings.god = false; runs.push_back(run.call(0, 300.0))
-	check("the game's own clears go in with the coins used in them and their whole seconds: the first (two coins, 4:10) is first and no record beaten; one without a coin, slower (6:40), beats it; faster still (5:00), too; the fastest of all with a coin (1:40) comes third and is no record; with 무적 on (a replay) none is kept; the same time again beats nothing",
+	final_check("the game's own clears go in with the coins used in them and their whole seconds: the first (two coins, 4:10) is first and no record beaten; one without a coin, slower (6:40), beats it; faster still (5:00), too; the fastest of all with a coin (1:40) comes third and is no record; with 무적 on (a replay) none is kept; the same time again beats nothing",
 		runs == [[2, 0, false, 250, "2,250,6"], [0, 0, true, 400, "0,400,6;2,250,6"], [0, 0, true, 300, "0,300,6;0,400,6;2,250,6"], [1, 2, false, 300, "0,300,6;0,400,6;1,100,6;2,250,6"],
 			[0, -1, false, 300, "0,300,6;0,400,6;1,100,6;2,250,6"], [0, 1, false, 300, "0,300,6;0,300,6;0,400,6;1,100,6;2,250,6"]] and god_none and Store.save.cleared == [1], runs)
 	# (a team mode won: its own records, the time alone)
@@ -12204,7 +12187,7 @@ func _records() -> void:
 		gm.tm = ToyMatch.create("rush"); gm.tm.game = gm; gm.ended = false; gm.conts = 0; gm.stats = {"shots": 0, "hits": 0, "kills": 0, "heads": 0, "earned": 0, "time": secs}; gm.replay = Store.save.best.has("t9r"); gm.win_match()
 		wins.push_back([gm.stats.rec, gm.stats.rank, gm.stats.record, best.call("t9r"), text.call("t9r")])
 	gm.tm = null; gm.stage = 1
-	check("a team mode won goes among its own records, the fastest first (no coin can be used in one)",
+	final_check("a team mode won goes among its own records, the fastest first (no coin can be used in one)",
 		wins == [["t9r", 0, false, 411, "0,411,6"], ["t9r", 0, true, 380, "0,380,6;0,411,6"], ["t9r", 2, false, 380, "0,380,6;0,411,6;0,500,6"]], wins)
 	# ---- a save from before the records: its best times go in, their coins none where that is sure, else not known
 	var old := {"t1": 201, "t5": 90, "t9r": 300, "t10": 640, "r13": 3, "t18": 50}
@@ -12222,23 +12205,23 @@ func _records() -> void:
 	var kept := {"t1": "0,300,2;1,200,3"}; var used := {"use": {"aa": 1}}
 	var a_same: Array = from.call(used, "hard", kept, {"t1": 300}); var a_fast: Array = from.call(used, "hard", kept, {"t1": 250}); var a_tie: Array = from.call(used, "hard", kept, {"t1": 200})
 	var a_sure: Array = from.call({}, "hard", {"t1": "0,300,2"}, {"t1": 250}); var a_slow: Array = from.call({}, "hard", {"t1": "0,300,2;0,310,2"}, {"t1": 400}); var a_gone: Array = from.call({}, "hard", kept, {})
-	check("an older game on the same account lowers the best time alone: a time none of the records has goes in among them (its coins not known: after those without a coin, before those with one), and the first record is the best again; one of them already: nothing new; surely without a coin: first; a best time slower than them all, as no game leaves it, stands alone; nothing won, no records",
+	final_check("an older game on the same account lowers the best time alone: a time none of the records has goes in among them (its coins not known: after those without a coin, before those with one), and the first record is the best again; one of them already: nothing new; surely without a coin: first; a best time slower than them all, as no game leaves it, stands alone; nothing won, no records",
 		a_same == [kept, {"t1": 300}] and a_fast == [{"t1": "0,300,2;?,250;1,200,3"}, {"t1": 300}] and a_tie == [kept, {"t1": 300}] and a_sure == [{"t1": "0,250;0,300,2"}, {"t1": 250}] and a_slow == [{"t1": "0,400"}, {"t1": 400}] and a_gone == [{}, {}], [a_same, a_fast, a_tie, a_sure, a_slow, a_gone])
 	# ---- a save code: the best times alone; the other mode's records stay
 	from.call({}, "hard", {"t1": "0,300,2;1,200,3", "t9r": "0,99,2"}, {"t1": 300, "t9r": 99, "t2": 77}); var code: String = SaveCode.encode(Store.save)
 	Store.set_mode("easy"); Store.rec_add("t1", 0, 60); Store.replace_save(SaveCode.decode(code)); var c_in: Dictionary = (Store.save.rec as Dictionary).duplicate(); var c_best := int(Store.save.best.t1); Store.rec_add("t1", 1, 10); var c_one: String = text.call("t1")
 	Store.set_mode("hard"); var c_hard: Dictionary = (Store.save.rec as Dictionary).duplicate(); Store.replace_save(); var c_wiped := [Store.save.rec, Store.save.best]
-	check("a save code brings the best times alone, the coins they took not known; the other mode's records stay its own; the progress wiped, no records",
+	final_check("a save code brings the best times alone, the coins they took not known; the other mode's records stay its own; the progress wiped, no records",
 		c_in == {"t1": "?,300", "t2": "?,77"} and c_best == 300 and c_one == "?,300;1,10,6" and c_hard == {"t1": "0,300,2;1,200,3", "t9r": "0,99,2", "t2": "0,77"} and c_wiped == [{}, {}], [c_in, c_best, c_one, c_hard, c_wiped])
 	# ---- the account: two devices that made different things of an old time's coins are not asked which to keep; a new record is new progress
 	var dev := func(coin: Dictionary, rec = null, b: Dictionary = {"t1": 201}) -> Dictionary: from.call(coin, "hard", rec, b); return Store.save.duplicate(true)
 	var d_sure: Dictionary = dev.call({}); var d_dark: Dictionary = dev.call(used); var d_new: Dictionary = dev.call({}, {"t1": "0,201;0,250,6"}); var d_old: Dictionary = d_sure.duplicate(true); d_old.erase("rec")
 	var d_far: Dictionary = dev.call({}, {"t1": "0,201;1,150,6"}, {"t1": 201}); var d_far2: Dictionary = dev.call(used, {"t1": "?,201;1,150,6"}, {"t1": 201})
-	check("two devices on one account that made different things of an old time's coins (one knows no coin was ever used) hold the same progress, as does the save as 1.92.0 wrote it: nothing to ask the player; a clear more is new progress",
+	final_check("two devices on one account that made different things of an old time's coins (one knows no coin was ever used) hold the same progress, as does the save as 1.92.0 wrote it: nothing to ask the player; a clear more is new progress",
 		Cloud.same(d_sure, d_dark) and Cloud.same(d_old, d_dark) and Cloud.same(d_far, d_far2) and not Cloud.same(d_sure, d_new) and not Cloud.same(d_sure, d_far), [Store.by_mode(d_sure).hard.rec, Store.by_mode(d_dark).hard.rec, Store.by_mode(d_new).hard.rec])
 	# ---- the names: every mode's own key is in its stage's list, under its name; coins where the game lets you go on with one
 	var keys_bad: Array = []; var all_keys: Array = []; var with_coins: Array = []
-	for s: int in Store.playable():
+	for s: int in Store.clearable():   # (1.107.0: not 2-N, which has no end to come first at: its runs are a list of their own, _endless)
 		for k: Array in Ui.rec_keys(s):
 			if all_keys.has(k[0]) or not Store._rec_key(k[0]): keys_bad.push_back(k)
 			all_keys.push_back(k[0])
@@ -12253,25 +12236,26 @@ func _records() -> void:
 		var pc: ModePlain = Realm.create("plain", true).mode; pc.mine = r; named.call(Store.ST_ALTAR, pc.record_key(), "건물 소환전 · " + str(Races.R[r].name))
 	for k: String in RaidLoot.DIFF_ORDER:
 		var rd: ModeRaid = Realm.create("raid").mode; rd.diff = k; named.call(Store.ST_ROAD, rd.record_key(), str(RaidLoot.DIFF[k].name))
-	check("every way to clear a stage has its records under its own name: stage 5's and 6-1's modes, 6-2's four peoples, 6-A's three difficulties, 6-B's battles (36 lists; 1.102.0: 2-1's and 2-2's too); coins in them only on the stages you clear on your own (17: not 6-1's, whose warriors are its lives)",
-		keys_bad.is_empty() and all_keys.size() == 36 and with_coins == ["t1", "t6", "t5", "t2", "t21", "t22", "t3", "t7", "t8", "t4", "t14", "t15", "t9", "t17", "t19", "t20", "t16"], [keys_bad, all_keys.size(), with_coins])
+	check("every way to clear a stage has its records under its own name: stage 5's and 6-1's modes, 6-2's four peoples, 6-A's three difficulties, 6-B's battles (37 lists; 1.102.0: 2-1's and 2-2's too; 1.107.0: 1-3's too); coins in them only on the stages you clear on your own (18: not 6-1's, whose warriors are its lives)",
+		keys_bad.is_empty() and all_keys.size() == 37 and with_coins == ["t1", "t6", "t5", "t24", "t2", "t21", "t22", "t3", "t7", "t8", "t4", "t14", "t15", "t9", "t17", "t19", "t20", "t16"], [keys_bad, all_keys.size(), with_coins])
 	# ---- the server takes 16 KB of a save: both modes' progress full, every list of records full and the coins' record as full as it gets
 	var guns: Array = Weapons.LIST.keys().filter(func(id): return id != "pistol")
 	var big: Dictionary = Store.save0(); big.money = 999999999; big.cleared = Array(Store.STAGE_ORDER).duplicate(); big.owned = guns.duplicate(); big.rented = guns.duplicate(); big.loadout = ["pistol"] + guns.slice(0, 6); big.items = {"helmet": 1, "vest": 10, "jet": 1, "ivory": 63}; big.mite = "spared"
 	for id in Weapons.LIST: big.custom[id] = {"sight": Custom.PARTS.sight.list[-1].id, "muzzle": Custom.PARTS.muzzle.list[-1].id, "under": Custom.PARTS.under.list[-1].id, "paint": Custom.PAINTS[-1].id}
-	big.law = {"race": "demon", "done": Law.stages().slice(1), "won": Races.ORDER.duplicate(), "scope": "shotgun"}   # (stage 6's law, 1.101.0)
+	big.law = {"race": "elf", "done": Law.stages(), "won": ["elf"], "scope": "shotgun"}   # (stage 6's law, 1.101.0: a finished run is the fullest it gets, one people to a game since 1.107.0)
 	big.raid = {"mat": {"heart": 99999, "shard": 99999, "sulfur": 99999}, "coins": 9999999, "relics": RaidLoot.RELICS.keys(), "looks": RaidLoot.LOOKS.keys(), "wear": RaidLoot.LOOKS.keys(), "boxes": 99,
 		"titles": RaidLoot.TITLES.keys(), "title": RaidLoot.TITLES.keys()[0], "cleared": RaidLoot.DIFF.keys(), "feats": RaidLoot.FEATS.keys() + RaidLoot.TITLES.keys(), "runs": 99999, "ward": "dwarf"}
 	for k: String in all_keys: big.rec[k] = ";".join(PackedStringArray(range(5).map(func(i): return "%d,%d,%d" % [10 + i, 5990 + i, 3650 + i]))); big.best[k] = 5990   # (ten coins and more, over an hour and a half, ten years on)
 	for k: String in RaidLoot.DIFF_ORDER: big.best[RaidLoot.rank_key(k)] = 4
+	big.runs = Store.runs_text(range(5).map(func(i: int) -> Dictionary: return {"w": 40 - i, "c": 10 + i, "k": 9000 + i, "t": 9000 + i, "s": 1797346800 + i}))   # (1.107.0: 2-N's five longest)
 	Store.save = Store.save0(); Store.replace_save(big.duplicate(true)); Store.set_mode("easy" if Store.mode() == "hard" else "hard"); Store.replace_save(big.duplicate(true))
 	var cn := {"d0": E, "use": {}, "spent": {}, "buy": {}, "log": [], "t0": 0}
 	for i in 100: (cn.log as Array).push_back([1797346800000 + i * 1000, 15, "bh"])
 	for i in 16: cn.use["%012x" % (i + 0xabcdef000)] = 999; cn.spent["%012x" % (i + 0xabcdef000)] = 99
 	for i in 64: cn.buy["y7%024x" % (i + 0xabcdef)] = 100
 	Store.save.coin = cn; Store.fix_save(); var big_rec: int = JSON.stringify(Store.save.rec).length(); var big_n: int = JSON.stringify(Store.stored()).to_utf8_buffer().size()
-	check("…and all of it goes in the 16 KB the account's server takes of a save: both modes with every stage, gun, part and spoil, five records in each of their 36 lists, 100 coins used, 16 devices and 64 orders",
-		big_n < 16384 and (Store.save.law.won as Array).size() == 4 and (Store.save.rec as Dictionary).size() == 36 and str(Store.save.rec.t16pelf).count(";") == 4 and (Store.save.coin.log as Array).size() == 100, "%d bytes, a mode's records %d" % [big_n, big_rec])
+	check("…and all of it goes in the 16 KB the account's server takes of a save: both modes with every stage, gun, part and spoil, five records in each of their 37 lists, 2-N's five longest runs, 100 coins used, 16 devices and 64 orders",
+		big_n < 16384 and str(Store.save.runs) == str(big.runs) and str(big.runs).count(";") == 4 and Store.save.law == {"race": "elf", "done": Law.stages(), "won": ["elf"], "scope": "shotgun"} and (Store.save.rec as Dictionary).size() == 37 and str(Store.save.rec.t16pelf).count(";") == 4 and (Store.save.coin.log as Array).size() == 100, "%d bytes, a mode's records %d" % [big_n, big_rec])
 	await _records_screens(gm)
 	cam.queue_free(); w.queue_free(); en.queue_free(); pr.queue_free(); fxn.queue_free(); lt.queue_free()
 	Store.clock = Callable(); reset_test_state()
@@ -12320,7 +12304,7 @@ func _records_screens(gm: Game) -> void:
 	clear_.call("t1", 0, 199.0); var in_rows: Array = (u.ov.recs as Node).find_children("*", "PanelContainer", true, false); var in_was: bool = in_rows.all(func(r): return (r as Control).modulate.a == 0.0)
 	u.settle_motion(); var in_now: bool = in_rows.all(func(r): return (r as Control).modulate.a == 1.0)
 	u.calm = true; clear_.call("t1", 0, 199.0); var in_calm: bool = (u.ov.recs as Node).find_children("*", "PanelContainer", true, false).all(func(r): return (r as Control).modulate.a == 1.0); u.calm = false
-	check("the records come in one after another as the sheet opens; with 움직임 줄이기 on they are there at once; three on a very low screen, this clear always among them (rec_pick)",
+	final_check("the records come in one after another as the sheet opens; with 움직임 줄이기 on they are there at once; three on a very low screen, this clear always among them (rec_pick)",
 		in_was and in_now and in_calm and Ui.rec_pick(5, 3, 3) == [0, 2, 3] and Ui.rec_pick(5, 1, 3) == [0, 1, 2] and Ui.rec_pick(2, 1, 3) == [0, 1] and Ui.rec_pick(5, 4, 4) == [0, 1, 3, 4] and Ui.rec_pick(5, -1, 4) == [0, 1, 2, 3], [in_was, in_now, in_calm])
 	# ---- at every size the touch rules name: nothing off the screen, squeezed, cut short or too small; the whole list in sight on the result sheet
 	var sizes := [[Vector2(915, 412), [0.0, 0.0, 0.0, 0.0], true, 1.0], [Vector2(780, 360), [0.0, 0.0, 0.0, 0.0], true, 1.0], [Vector2(740, 320), [0.0, 0.0, 0.0, 0.0], true, 1.0],
@@ -12426,7 +12410,7 @@ func _ultra() -> void:
 	var gmat1 = ground1[0].material_override if ground1.size() == 1 else null
 	var bars1: Array = grp.call(func(n: Node): return n is MultiMeshInstance3D and n.material_override is ShaderMaterial and (n.material_override as ShaderMaterial).shader.code == YardUltra.JERSEY_SHADER)
 	var conts1: Array = grp.call(func(n: Node): return n is MultiMeshInstance3D and (n as MultiMeshInstance3D).multimesh.mesh.get_surface_count() == 3)
-	var sides1: bool = not conts1.is_empty() and conts1.all(func(n: MultiMeshInstance3D): var sm := n.multimesh.mesh.surface_get_material(2) as StandardMaterial3D; return sm != null and sm.normal_enabled and sm.roughness_texture != null)
+	var sides1: bool = not conts1.is_empty() and conts1.all(func(n: MultiMeshInstance3D): var sm := n.multimesh.mesh.surface_get_material(2) as ShaderMaterial; return sm != null and ["steel", "shape", "wear", "names"].all(func(k: String) -> bool: return sm.get_shader_parameter(k) is Texture2D))   # (worn since 1.107.0: _worn)
 	var o7: Array = grp.call(func(n: Node): return n is MeshInstance3D and (n as MeshInstance3D).mesh is PlaneMesh and ((n as MeshInstance3D).mesh as PlaneMesh).size == Vector2(10, 5))
 	var o7_tex = (o7[0].material_override as StandardMaterial3D).albedo_texture if o7.size() == 1 and o7[0].material_override is StandardMaterial3D else null
 	var snow_n: Array = w._air.map(func(s: MeshInstance3D): return (s.mesh as ArrayMesh).surface_get_array_len(0))
@@ -12447,7 +12431,7 @@ func _ultra() -> void:
 	final_check("stage 1's occlusion is the file's (radius 0.92, intensity 1.4, reach 48 m and 50 px, strength 0.85), worked out at half the window's size even where the picture is drawn at twice it (the file's pixel ratio is the screen's at most); elsewhere at half the picture's own",
 		ao_t == [0.92, 1.4, 48.0, 50.0, 0.85] and ao1 == win and ao5 == pc.render_size() and pc.render_size() == win * 2, [ao_t, ao1, ao5, win, pc.render_size()])
 	final_check("stage 1's see-through things are told the occlusion's strength while it is on (0 when off, and 0 on the browser game's docks)", is_equal_approx(am_on, 0.85) and am_off == 0.0 and am5 == 0.0, [am_on, am_off, am5])
-	final_check("stage 1 is made of the file's things: the snowy ground with its bump, barriers of the file's own concrete material, container sides with bump and roughness maps, the stenciled 07, two layers of snow (1,100 and 1,500 flakes), cones and pools of lamplight; the browser game's docks keep its own",
+	final_check("stage 1 is made of the file's things: the snowy ground with its bump, barriers of the file's own concrete material, container sides worn, with a shape, wear and a mark of their own (1.107.0), the stenciled 07, two layers of snow (1,100 and 1,500 flakes), cones and pools of lamplight; the browser game's docks keep its own",
 		made1 == [true, 1, true, true, [1100, 1500], true, true] and made5 == [true, 0, 0, false], [made1, made5])
 	# the barrier as the file's: its concrete picture held at its edges (only its bump repeats), its texture coordinates as
 	# three.js's ExtrudeGeometry gives them and three.js reads a picture (turned upside down as it takes it in)
@@ -12494,7 +12478,7 @@ func _ultra() -> void:
 		var walls: Array = grp.call(func(n: Node): return n is MeshInstance3D and n.material_override is StandardMaterial3D and (n.material_override as StandardMaterial3D).albedo_texture == YardUltra.tex("concrete_color.webp") and (n.material_override as StandardMaterial3D).uv1_scale == Vector3(34, 1, 1))
 		var bars: Array = grp.call(func(n: Node): return n is MultiMeshInstance3D and n.material_override is ShaderMaterial and (n.material_override as ShaderMaterial).shader.code == YardUltra.JERSEY_SHADER)
 		var conts: Array = grp.call(func(n: Node): return n is MultiMeshInstance3D and (n as MultiMeshInstance3D).multimesh.mesh.get_surface_count() == 3)
-		var roofs_bare: bool = not conts.is_empty() and conts.all(func(n: MultiMeshInstance3D): var r := n.multimesh.mesh.surface_get_material(1) as StandardMaterial3D; return r.albedo_color == Color.WHITE and is_equal_approx(r.roughness, 0.64))
+		var roofs_bare: bool = not conts.is_empty() and conts.all(func(n: MultiMeshInstance3D): var r := n.multimesh.mesh.surface_get_material(1) as ShaderMaterial; return r != null and r.get_shader_parameter("over") == null)
 		var cone_m := (w.group.find_child("UltraCones", false, false) as GeometryInstance3D).material_override as ShaderMaterial
 		var pool_m = (w.group.find_child("UltraPools", false, false) as GeometryInstance3D).material_override
 		var lc := Color(SS.lamp[0]); var pool_c: Color = pool_m.albedo_color if pool_m is StandardMaterial3D else Color.BLACK
@@ -12507,20 +12491,20 @@ func _ultra() -> void:
 			"ground": gm is StandardMaterial3D and gm.albedo_texture == YardUltra.tex("asphalt_color.webp") and gm.normal_enabled and gm.roughness_texture == YardUltra.tex("asphalt_rough.png") and gm.uv1_scale == Vector3(22, 22, 1)
 				and is_equal_approx(gm.roughness, SS.rough) and is_equal_approx(gm.metallic, 0.08),
 			"bare": [walls.size() == 3 and walls.all(func(n: Node): return (n.material_override as StandardMaterial3D).albedo_color == Color.WHITE),
-				bars.size() == 1 and (bars[0].material_override as ShaderMaterial).get_shader_parameter("albedo") == World.lin(Color("dedad2")), (w.crate_mmi.material_override as StandardMaterial3D).albedo_color == Color.WHITE, roofs_bare],
+				bars.size() == 1 and (bars[0].material_override as ShaderMaterial).get_shader_parameter("albedo") == World.lin(Color("dedad2")), w.crate_mmi.material_override == YardUltra.crate(false) and YardUltra.crate(false).get_shader_parameter("over") == null, roofs_bare],
 			"light": [is_equal_approx(float(cone_m.get_shader_parameter("op")), SS.cone * 1.45), (cone_m.get_shader_parameter("col") as Vector3).is_equal_approx(Vector3(lc.r, lc.g, lc.b)),
 				is_equal_approx(pool_c.a, SS.pool), Color(pool_c.r, pool_c.g, pool_c.b).is_equal_approx(World.lin(lc))],
 			"drift": [w._air.size(), w._air.map(func(n: MeshInstance3D): return str(n.name)), w._air.map(func(n: MeshInstance3D): return (n.mesh as ArrayMesh).surface_get_array_len(0))]}
 	w.build_stage(1)   # (and stage 1 in its snow again after them: its roofs kept apart, its stars, its snow)
 	var conts1b: Array = grp.call(func(n: Node): return n is MultiMeshInstance3D and (n as MultiMeshInstance3D).multimesh.mesh.get_surface_count() == 3)
 	var ground1b: Array = grp.call(func(n: Node): return n is MeshInstance3D and (n as MeshInstance3D).mesh is PlaneMesh and ((n as MeshInstance3D).mesh as PlaneMesh).size.x >= 239.0)
-	var back1 := [not conts1b.is_empty() and conts1b.all(func(n: MultiMeshInstance3D): var r := n.multimesh.mesh.surface_get_material(1) as StandardMaterial3D; return r.albedo_color == World.lin(Color("e6effc")) and is_equal_approx(r.roughness, 0.88)),
+	var back1 := [not conts1b.is_empty() and conts1b.all(func(n: MultiMeshInstance3D): var r := n.multimesh.mesh.surface_get_material(1) as ShaderMaterial; return r != null and r.get_shader_parameter("over") == Color("e6effc")),
 		u.stars.all(func(s: MeshInstance3D): return is_equal_approx(((s.material_override as ShaderMaterial).get_shader_parameter("col") as Color).a, 0.42)),
 		w._air.map(func(n: MeshInstance3D): return (n.mesh as ArrayMesh).surface_get_array_len(0)), ground1b.size() == 1 and (ground1b[0].material_override as StandardMaterial3D).albedo_texture == YardUltra.tex("snow_color.webp")]
 	final_check("1-1 and 1-2 (the owner's file's plain night, 1.85.0) draw as stage 1 does (1.83.0): its night round the yard, sky and ten lamp lights, the occlusion multiplied into what shows, each in its mood's light and air (the lamps' colour, the exposure, the fog, the sky's horizon and clouds, the sea, the stars at 0.82; stage 1's 0.42 again after them)",
 		look[6].night == [true, true, false, true, 1.0, true] and look[5].night == look[6].night and look[6].lamps == [YardUltra.LIGHTS, true] and look[5].lamps == look[6].lamps
 		and look[6].air == [true, true] and look[5].air == [true, true] and look[6].sky == [true, true, true, true] and look[5].sky == [true, true, true, true] and back1[1], [look, back1])
-	final_check("1-1 and 1-2 are made of the owner's file's things in its moods without snow (1.83.0): the wet asphalt (its picture 22 times across with its bump and roughness maps, rough 0.93 on the plain night (1.85.0), metalness 0.08), the walls and crates white, the barriers dedad2, bare roofs (white, 0.64), the cones and pools of lamplight in their moods' strength and colour, the mist's 340 motes and no snow; stage 1 its snow and its snowy roofs again after them",
+	final_check("1-1 and 1-2 are made of the owner's file's things in its moods without snow (1.83.0): the wet asphalt (its picture 22 times across with its bump and roughness maps, rough 0.93 on the plain night (1.85.0), metalness 0.08), the walls white, the barriers dedad2, bare crates and roofs (no snow's tint on the old wood nor on the worn paint, 1.107.0), the cones and pools of lamplight in their moods' strength and colour, the mist's 340 motes and no snow; stage 1 its snow and its snowy roofs again after them",
 		look[6].ground and look[5].ground and look[6].bare == [true, true, true, true] and look[5].bare == [true, true, true, true] and look[6].light == [true, true, true, true] and look[5].light == [true, true, true, true]
 		and look[6].drift == [1, ["Motes"], [340]] and look[5].drift == [1, ["Motes"], [340]] and back1[0] and back1[2] == [1100, 1500] and back1[3], [look, back1])
 	# the mist's motes: the file's own, from its generator
@@ -12861,7 +12845,7 @@ func _replay_line() -> void:
 	var again_gun: Array = sheet.call("clear", true, 0, Weapons.PRIZE[0])
 	var fell_again: Array = sheet.call("dead", true, 0)
 	var fell: Array = sheet.call("dead", false, 26000)
-	check("a stage cleared before (3, played again: no pay) ends on a sheet whose small line says nothing of money, gone altogether (no \"번 돈을 챙겼습니다\", no bag), back from the shop too; a new gun from a boss's chest alone still said; the first clear and a fall that lost money as before (1.85.0, the owner's word)",
+	final_check("a stage cleared before (3, played again: no pay) ends on a sheet whose small line says nothing of money, gone altogether (no \"번 돈을 챙겼습니다\", no bag), back from the shop too; a new gun from a boss's chest alone still said; the first clear and a fall that lost money as before (1.85.0, the owner's word)",
 		first[0] and str(first[1]).contains("번 돈을 챙겼습니다") and str(first[1]).ends_with("가방 " + Store.won(300000)) and first[2]
 		and again == [false, "", false] and shop_back == ["over", "over", false, ""]
 		and again_gun == [true, "보물상자 · 새 총 %s %s 획득" % [gun.model, gun.name], false] and fell_again == [false, "", false]
@@ -12974,7 +12958,7 @@ func _kitchen() -> void:
 	Store.save.cleared = [17]; st_open.push_back(Store.stage_open(17)); var nx17: Array = Store.next_stages(17)
 	Store.settings.dev = true; var dev_open := [Store.stage_open(17), Store.stage_open(19), Store.stage_open(20), Store.stage_open(18)]; Store.settings.dev = false
 	Store.save = keep_save; Store.settings.dev = keep_dev
-	check("stage 5-1 (1.87.0, the owner's guide): the kitchen, stage 17, of the toys' world as the room is; next after the room in the order, its tag 5-1; it opens once the room is cleared and stays open once cleared itself; after it 5-2 (the bathroom, made in 1.89.0, the owner's guide: it opens once the kitchen is cleared since the yard, 5-2 till then, went in 1.92.0), after that 5-3 (the living room, 1.90.0); no stage 18 left, not even in developer mode; on the 작전 board under 5 (five rows since 1.89.0)",
+	final_check("stage 5-1 (1.87.0, the owner's guide): the kitchen, stage 17, of the toys' world as the room is; next after the room in the order, its tag 5-1; it opens once the room is cleared and stays open once cleared itself; after it 5-2 (the bathroom, made in 1.89.0, the owner's guide: it opens once the kitchen is cleared since the yard, 5-2 till then, went in 1.92.0), after that 5-3 (the living room, 1.90.0); no stage 18 left, not even in developer mode; on the 작전 board under 5 (five rows since 1.89.0)",
 		Store.ST_TOY_KITCHEN == 17 and Store.is_toy(17) and Store.toy_map(17) == "kitchen" and Store.toy_map(9) == "room" and not Store.is_toy(10)
 		and Store.STAGE_ORDER.find(17) == Store.STAGE_ORDER.find(9) + 1 and Store.STAGE_TAG[17] == "5-1" and Store.STAGE_TAG[19] == "5-2" and Store.STAGE_TAG[20] == "5-3" and not Store.STAGE_TAG.has(18)
 		and st_open == [false, true, true] and nx9 == [10, 17] and nx17 == [19] and dev_open == [true, true, true, false] and Store.playable().has(17) and Store.STAGE_ORDER.find(19) == Store.STAGE_ORDER.find(17) + 1 and Store.STAGE_ORDER.find(20) == Store.STAGE_ORDER.find(19) + 1 and not Store.STAGE_ORDER.has(18)
@@ -13497,7 +13481,7 @@ func _bath() -> void:
 				if int(G.lines) == 2 and "".join(fit[1]).contains("…"): grid_bad.push_back(["name", z[0], shown[i], fit])
 			for t: Array in Ui.TRACKS:
 				if not shown.has(t[0]) or not shown.has(t[1]): continue
-				var pts := Ui.track_pts(mu._node_pos(t[0]), mu._node_pos(t[1]))
+				var pts: PackedVector2Array = mu.track_way(t[0], t[1])
 				if pts.size() > 2: bent += 1
 				for s9 in shown:
 					if s9 == t[0] or s9 == t[1]: continue
@@ -13510,7 +13494,7 @@ func _bath() -> void:
 					if under: grid_bad.push_back(["under", z[0], t, s9])
 		if seen.size() != Store.STAGE_ORDER.size(): grid_bad.push_back(["missing", z[0], seen.size()])
 	mu.zoom = 1.0; mu.queue_free(); Store.save = keep_b; Store.settings = keep_s
-	check("the 작전 board with 5-3 under 5-2 (1.89.0): five rows (6-A a row lower again, under 5-3; 6-B to its left), three columns at a time on two pages on a phone's and a tablet's enlarged, all six on a computer's; at each size every stage on a page, inside the board, none over another, each 44 points or more, a line of its name whole in its label (on a low phone's too: it had 14 points for 18), the names whole where two lines fit; and no track under another stage's box (6-2's to 6-A bent along its row, down the gap between the columns and along 6-A's row)",
+	final_check("the 작전 board with 5-3 under 5-2 (1.89.0): five rows (6-A a row lower again, under 5-3; 6-B to its left), three columns at a time on two pages on a phone's and a tablet's enlarged, all six on a computer's; at each size every stage on a page, inside the board, none over another, each 44 points or more, a line of its name whole in its label (on a low phone's too: it had 14 points for 18), the names whole where two lines fit; and no track under another stage's box (6-2's to 6-A bent along its row, down the gap between the columns and along 6-A's row)",
 		grid_bad.is_empty() and bent >= 5, grid_bad if not grid_bad.is_empty() else [rows_h, bent])
 	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
 	reset_test_state()
@@ -13544,7 +13528,7 @@ func _living_screens() -> void:
 			if r.position.x < -0.5 or r.end.x > mu.board.size.x + 0.5 or r.position.y < float(G.head) - 0.5 or r.end.y > mu.board.size.y - float(G.foot) + 0.5: box_bad.push_back(["out", z[0], r])
 		if not on_page: box_bad.push_back(["on no page", z[0]])
 	mu.zoom = 1.0; mu.queue_free()
-	check("stage 5-3 (1.90.0, the owner's guide; 5-4 till 1.92.0): U-01, its place on the 작전 board: [4, 3] under 5-2 (beside it till the yard went), its track from 5-2, among the stages built, the board five rows, no two stages on one cell, 6-A and 6-B where they were ([4, 4], [3, 4]); at the five sizes (a phone's, a Galaxy's, a low phone's, a tablet's enlarged, a computer's) its box on a page, inside the board, 44 points or more each way",
+	final_check("stage 5-3 (1.90.0, the owner's guide; 5-4 till 1.92.0): U-01, its place on the 작전 board: [4, 3] under 5-2 (beside it till the yard went), its track from 5-2, among the stages built, the board five rows, no two stages on one cell, 6-A and 6-B where they were ([4, 4], [3, 4]); at the five sizes (a phone's, a Galaxy's, a low phone's, a tablet's enlarged, a computer's) its box on a page, inside the board, 44 points or more each way",
 		Ui.NODE_AT[20] == [4, 3] and Ui.TRACKS.has([19, 20]) and Ui.BUILT.has(20) and Ui.board_rows() == 5 and shared.is_empty() and Ui.NODE_AT[13] == [4, 4] and Ui.NODE_AT[16] == [3, 4] and box_bad.is_empty(),
 		box_bad if not box_bad.is_empty() else [shared, box_at])
 	# ---- U-02: the enemy book: the nine cards, each from the kinds' tables; the "5-3" chip (5-4's till 1.92.0) at the five sizes
@@ -13787,7 +13771,7 @@ func _living() -> void:
 	Store.save.cleared = [20]; st_open.push_back(Store.stage_open(20)); var nx19: Array = Store.next_stages(19); var nx20: Array = Store.next_stages(20)
 	Store.settings.dev = true; var dev_open := Store.stage_open(20); Store.settings.dev = false
 	Store.save = keep_save; Store.settings.dev = keep_dev
-	check("stage 5-3 (1.90.0, the owner's guide; 5-4 till the yard went, 1.92.0): the living room, stage 20, of the toys' world as the room, the kitchen and the bathroom are; next after the bathroom in the order, its tag 5-3; it opens once the bathroom is cleared and stays open once cleared itself, nothing after it; on the 작전 board in the fourth row under 5-2, its notes and its track from 5-2; nothing to win but the stage (Meta), no boss stage; its light baked to a file of its own, its names, colours and kinds on the tactical map",
+	final_check("stage 5-3 (1.90.0, the owner's guide; 5-4 till the yard went, 1.92.0): the living room, stage 20, of the toys' world as the room, the kitchen and the bathroom are; next after the bathroom in the order, its tag 5-3; it opens once the bathroom is cleared and stays open once cleared itself, nothing after it; on the 작전 board in the fourth row under 5-2, its notes and its track from 5-2; nothing to win but the stage (Meta), no boss stage; its light baked to a file of its own, its names, colours and kinds on the tactical map",
 		Store.ST_TOY_LIVING == 20 and Store.is_toy(20) and Store.toy_map(20) == "living" and Store.TOY_MAP[20] == "living" and Store.STAGE_ORDER.find(20) == Store.STAGE_ORDER.find(19) + 1 and Store.STAGE_TAG[20] == "5-3"
 		and st_open == [false, false, true, true] and nx19 == [20] and nx20.is_empty() and dev_open and Store.playable().has(20) and int(Store.NEEDS[20]) == 19 and Store.SOON == [12]
 		and int(Game.STAGES[20].goal) == 100 and not Game.BOSS.has(20) and Ui.BUILT.has(20) and Ui.NODE_AT[20] == [4, 3] and Ui.NODE_AT[19] == [4, 2] and Ui.TRACKS.has([19, 20]) and Ui.board_rows() == 5 and Ui.NOTE.has(20)
@@ -13810,7 +13794,7 @@ func _living() -> void:
 	var tv_in := [RoomArt.tv_mats.size() > 40, RoomArt.tv_mats.all(func(m: ShaderMaterial) -> bool: return (m.get_shader_parameter("tv_at") as Vector3).is_equal_approx(LivingFx.TV_LIGHT.at)),
 		RoomArt.tv_mats.all(func(m: ShaderMaterial) -> bool: return absf(float((m.get_shader_parameter("tv_k") as Vector2).y) - cos(deg_to_rad(float(LivingFx.TV_LIGHT.angle)))) < 1e-4),
 		not RoomArt.tv_mats.is_empty() and (RoomArt.tv_mats[0].get_shader_parameter("tv_col") as Vector3).length() > 0.001]
-	check("5-3 is played in the living room (ToyLiving), the sweep of its hundred toys alone (no team mode offered there): drawn and lit as the living room (RoomArt's and RoomLight's map), indoors (the dome only the plain sky), no toy room's rug in it; the low sun %.1f° over the floor (the guide's 13°), two lights of its own (the fire, the arc lamp) and the television's in the room's own materials (the guide's 10.3 sixth step: where it stands, how far and wide it reaches, its colour lit), more than 300 things in the way; its six parts named on the maps" % sun_deg,
+	final_check("5-3 is played in the living room (ToyLiving), the sweep of its hundred toys alone (no team mode offered there): drawn and lit as the living room (RoomArt's and RoomLight's map), indoors (the dome only the plain sky), no toy room's rug in it; the low sun %.1f° over the floor (the guide's 13°), two lights of its own (the fire, the arc lamp) and the television's in the room's own materials (the guide's 10.3 sixth step: where it stands, how far and wide it reaches, its colour lit), more than 300 things in the way; its six parts named on the maps" % sun_deg,
 		K != null and K.tm == null and gm.tm == null and not ToyMatch.offered(20) and RoomArt.map == "living" and RoomLight.map == "living" and not ToyRoom.rug_on and gm.goal == 100
 		and w.dome.material_override == w.sky_mat and absf(sun_deg - 13.0) < 0.6 and lights.size() == 2 and tv_in.size() == 4 and bool(tv_in[0]) and bool(tv_in[1]) and bool(tv_in[2]) and bool(tv_in[3]) and Phys.colliders.size() > 300 and ToyLiving.NAMES.size() == 6,
 		["%d ms" % build_ms, Phys.colliders.size(), lights.size(), RoomArt.tv_mats.size(), tv_in, sun_deg, RoomArt.map, RoomLight.map, ToyRoom.rug_on, gm.goal])
@@ -14173,7 +14157,7 @@ func _living() -> void:
 		for nn: Array in P.NAMES:
 			if nn[0] != nm[0] and Vector2(float(nn[1]) - float(nm[1]), float(nn[2]) - float(nm[2])).length() < 20.0: nm_bad.push_back([nm[0], nn[0]])
 	var plan_l := ToyHud.plan_image("living"); var plan_bt := ToyHud.plan_image("bathroom"); var plan_r := ToyHud.plan_image("room"); var plan_k := ToyHud.plan_image("kitchen")
-	check("the map's six names, each over what it names (the TV and its console, the clock and the shelf, the fireplace, the windows, the round rug, the sofa and the piano: each nearer its own name than any other), 20 m and more apart; the paper map is the living room's own plan (%d pieces), not the room's, the kitchen's nor the bathroom's" % P.PLAN.size(),
+	final_check("the map's six names, each over what it names (the TV and its console, the clock and the shelf, the fireplace, the windows, the round rug, the sofa and the piano: each nearer its own name than any other), 20 m and more apart; the paper map is the living room's own plan (%d pieces), not the room's, the kitchen's nor the bathroom's" % P.PLAN.size(),
 		nm_bad.is_empty() and P.NAMES.size() == 6 and plan_l != null and plan_l.get_width() == plan_r.get_width() and plan_l.get_data() != plan_r.get_data() and plan_l.get_data() != plan_k.get_data()
 		and plan_l.get_data() != plan_bt.get_data() and P.PLAN.size() >= 20, nm_bad)
 	# ---- the piano (L-14): its 52 white keys from G3 at the west end to G5 at the east, all in G major; a key goes down 0.25 under
@@ -14296,7 +14280,7 @@ func _lf_meshes(C: Dictionary) -> void:
 		e.dist = float(keep[0]); KeepsakeArt.set_lod(e, int(keep[1]))
 		if e.is_far != bool(keep[2]): e.is_far = bool(keep[2]); T.show(e)
 		if e.casts != int(keep[3]): T.cast(e, int(keep[3]) == 1)
-	check("the toys' fineness (the guide's 5.2): one of each of the nine kinds near (lod 0), out to FAR (lod 1: its parts showing at most MID_TRIS triangles together, the matryoshka BIG times it, or each at its last step), past it (its far mesh alone, at most FAR_TRIS, the ballerina's FAR_BAL; the marionette, the matryoshka and the crane, with none, at lod 2), never more each step out, and near again as they were",
+	final_check("the toys' fineness (the guide's 5.2): one of each of the nine kinds near (lod 0), out to FAR (lod 1: its parts showing at most MID_TRIS triangles together, the matryoshka BIG times it, or each at its last step), past it (its far mesh alone, at most FAR_TRIS, the ballerina's FAR_BAL; the marionette, the matryoshka and the crane, with none, at lod 2), never more each step out, and near again as they were",
 		ok and got.size() == 9, got)
 
 ## the n-th toy of a kind in the fight (in the order they were placed)
@@ -16320,7 +16304,7 @@ func _savanna_music() -> void:
 			var p: AudioStreamPlayer = M._s[d][k]; var st: AudioStream = p.stream
 			if not (st is AudioStreamOggVorbis) or absf(st.get_length() - 96.0 * 60.0 / 122.0) > 1e-4 or not (st as AudioStreamOggVorbis).loop or p.bus != &"Music" or st != M._s[0][k].stream: bad.push_back([d, k])
 	var cl: AudioStream = M._s_call.stream; var whole: Array = Music.S_PARTS.values()
-	check(H + "its files (tools/make_savanna_music.py): the band, the choir, the flute and the fight's band, 24 bars at 122 beats a minute each to the sample, going round whole on the music's bus, the two decks on the same four; the tamed one's call once, under 4 s; the song's four parts (the dawn, the song, the fight, the whistle) are the guide's, bars 1, 5, 13 and 21 on, all 24 of them",
+	final_check(H + "its files (tools/make_savanna_music.py): the band, the choir, the flute and the fight's band, 24 bars at 122 beats a minute each to the sample, going round whole on the music's bus, the two decks on the same four; the tamed one's call once, under 4 s; the song's four parts (the dawn, the song, the fight, the whistle) are the guide's, bars 1, 5, 13 and 21 on, all 24 of them",
 		bad.is_empty() and Music.S_STEMS == ["band", "choir", "flute", "war"] and absf(Music.S_LOOP - 96.0 * 60.0 / 122.0) < 1e-4 and cl is AudioStreamOggVorbis and not (cl as AudioStreamOggVorbis).loop and cl.get_length() < 4.0 and M._s_call.bus == &"Music"
 		and whole == [[0, 4], [4, 12], [12, 20], [20, 24]] and Music.S_PARTS.keys() == ["dawn", "song", "fight", "whistle"], [bad, cl.get_length() if cl != null else -1.0, Music.S_PARTS])
 	# ---- its numbers, read from the tool that made it
@@ -16341,11 +16325,11 @@ func _savanna_music() -> void:
 		if a.size() != b.size() or not a.keys().all(func(k: String) -> bool: return b.has(k) and absf(float(a[k][0]) - float(b[k][0])) < 1e-9 and absf(float(a[k][1]) - float(b[k][1])) < 1e-9): same = false
 	for n: String in Music.S_PARTS:
 		if not py_parts.has(n) or float(py_parts[n][0]) != Music.S_PARTS[n][0] or float(py_parts[n][1]) != Music.S_PARTS[n][1]: same = false
-	check(H + "the two states' mix, the parts' bars, its loudness in the game and the silence before the call are tools/make_savanna_music.py's, number for number (read from the tool itself: so what it and tools/check_savanna_music.py measure is the game's)",
+	final_check(H + "the two states' mix, the parts' bars, its loudness in the game and the silence before the call are tools/make_savanna_music.py's, number for number (read from the tool itself: so what it and tools/check_savanna_music.py measure is the game's)",
 		same and Music.S_MIX.keys() == ["calm", "fight"] and number.call("S_GAIN") == Music.S_GAIN and number.call("CALL_PRE") == Music.S_CALL_PRE, [py_mix, py_parts, number.call("S_GAIN"), number.call("CALL_PRE")])
 	# ---- going in
 	run.call({}, 2.5); M.log.clear(); M.update(dt, calm, dt); var s0: Dictionary = M.status(); var first: Array = Music.S_STEMS.map(func(k: String) -> float: return snappedf(heard.call(0, k), 0.01))
-	check(H + "going in (the lab's lift, the helicopter over the savanna): the song from its first bar, the dawn, whole on its first beat: the band at 0.8, the choir at 0.55, the flute at 0.6, the fight's band going round at nothing; the second deck not playing",
+	final_check(H + "going in (the lab's lift, the helicopter over the savanna): the song from its first bar, the dawn, whole on its first beat: the band at 0.8, the choir at 0.55, the flute at 0.6, the fight's band going round at nothing; the second deck not playing",
 		s0.what == "savanna" and s0.s_on and s0.s_part == "dawn" and s0.s_state == "calm" and absf(float(s0.s_time)) < 1e-6 and s0.playing == ["s_band", "s_choir", "s_flute", "s_war"] and s0.s_decks == [true, false] and first == [0.8, 0.55, 0.6, 0.0], [s0, first])
 	# ---- nobody after you: the dawn, the song, the whistle, round and round
 	var seen := []; var t := 0.0; var both := 0.0; var sins := []; var jumps := []
@@ -16544,7 +16528,7 @@ func _rhino198() -> void:
 			if not (e.body as Node3D).find_children("*", "MeshInstance3D", true, false).is_empty() or not e.legs.is_empty(): odd.push_back([st, "some of the old body"]); break
 			if e.max_hp != 480.0 or e.R != 1.0 or e.H != 1.9 or e.foot != {"x0": -0.638, "x1": 0.638, "z0": -1.255375, "z1": 2.180825} or e.mass != 7.0: odd.push_back([st, "its numbers", e.max_hp, e.R, e.H, e.foot, e.mass]); break
 	var T: Dictionary = Animals.ANIMALS.rhino
-	check(RHINO + "the owner's \"이 코뿔소를 최고화질 3D모델로 만들고 뿔로 받는 모션과 달리는 모션도 만들어. 스테이지3 종류 에 있는거야.\": every rhino of stages 3, 3-1 and 3-2 is one sculpted body of the owner's photographs on bones of its own (RhinoArt), none of the old boxes left and no baked mesh for far off; the other animals as they were. Only its looks: 480 health, 13.5 m/s, its 1 m round and 1.9 m tall for the walls, its outline for you and its weight all as before",
+	final_check(RHINO + "the owner's \"이 코뿔소를 최고화질 3D모델로 만들고 뿔로 받는 모션과 달리는 모션도 만들어. 스테이지3 종류 에 있는거야.\": every rhino of stages 3, 3-1 and 3-2 is one sculpted body of the owner's photographs on bones of its own (RhinoArt), none of the old boxes left and no baked mesh for far off; the other animals as they were. Only its looks: 480 health, 13.5 m/s, its 1 m round and 1.9 m tall for the walls, its outline for you and its weight all as before",
 		who == {"3": 6, "3-2": 12, "3-1": 12} and odd.is_empty() and T.speed == 2.0 and T.run == 13.5 and T.dmg == 100.0 and T.reach == 2.6, [who, odd])
 	var rhs := RhinoArt.meshes() + [RhinoArt._patch]   # (of what is drawn unseen, the rhinos' own: the zebras and the blood have theirs there too since 1.99.0)
 	_rhino_ready(fxn, fxn._unseen.get_children().filter(func(m: MeshInstance3D) -> bool: return rhs.has(m.mesh)) if fxn._unseen != null else [], bare, en.list.filter(func(e): return e.type == "rhino")[0].art)
@@ -16637,7 +16621,7 @@ func _rhino_mesh() -> void:
 	var pics := []
 	for q: String in ["skin", "bump"]:
 		var t: Texture2D = load("res://art/rhino/rhino_%s.webp" % q); pics.push_back([t.get_width(), t.get_height(), t.get_image().has_mipmaps()])
-	check(RHINO + "its three meshes by distance: the near one of some 40,000 triangles, each next one a third of it or less, all on the same 42 bones (every corner on bones that are there, its weights 1 in all, kept as floats, which the web's renderer reads right), one surface each (one call a rhino); 1.75 m at the hump, 3.9 m from the tail to the horn's tip, its soles on the ground; its hide and its wrinkles two pictures of 2,048 a side, with their smaller copies for far off",
+	final_check(RHINO + "its three meshes by distance: the near one of some 40,000 triangles, each next one a third of it or less, all on the same 42 bones (every corner on bones that are there, its weights 1 in all, kept as floats, which the web's renderer reads right), one surface each (one call a rhino); 1.75 m at the hump, 3.9 m from the tail to the horn's tip, its soles on the ground; its hide and its wrinkles two pictures of 2,048 a side, with their smaller copies for far off",
 		bad.is_empty() and M.size() == 3 and int(said[0][0]) > 36000 and int(said[0][0]) < 42000 and int(said[1][0]) * 3 < int(said[0][0]) and int(said[2][0]) * 3 < int(said[1][0]) and pics == [[2048, 2048, true], [2048, 2048, true]] and RhinoArt.BODY_SHADER.contains("uniform vec4 bones[%d];" % (RhinoArt.NB * 3)), [bad, said, pics])
 
 ## its feet, from a walk to the charge: each stands where it came down, the legs reach them, and they fall in the films' order
@@ -16697,9 +16681,9 @@ func _rhino_hook(en: Enemies) -> void:
 		if tip[t] > top: top = tip[t]; top_t = t
 		feet = maxf(feet, fore[t])
 	var lv := [level.min(), level.max()]
-	check(RHINO + "the horn: at the charge the head is carried steady with the horn forward; as it brakes the horn goes down, to %.2f m; when the blow lands (0.12 s into the fight's flick) it is on its way up past %.2f m, at the top %.2f m, %.2f s in, the whole forehand thrown up behind it (the forefeet %.2f m off the ground); a second on it stands on all four again, its head where it was; and nothing of it goes into the ground" % [low, blow, top, top_t, feet - RA.ANKLE],
+	final_check(RHINO + "the horn: at the charge the head is carried steady with the horn forward; as it brakes the horn goes down, to %.2f m; when the blow lands (0.12 s into the fight's flick) it is on its way up past %.2f m, at the top %.2f m, %.2f s in, the whole forehand thrown up behind it (the forefeet %.2f m off the ground); a second on it stands on all four again, its head where it was; and nothing of it goes into the ground" % [low, blow, top, top_t, feet - RA.ANKLE],
 		dip < 1.05 and low < 1.05 and blow > dip + 0.25 and top > 2.0 and top_t > 0.13 and top_t < 0.30 and feet > RA.ANKLE + 0.18 and fore[0.6] < RA.ANKLE + 0.03 and absf(float(tip[1.2]) - 1.1) < 0.25 and lv[1] - lv[0] < 9.0 and under > -0.045, [snappedf(dip, 0.01), lv, under, fore[0.6], tip[1.2]])
-	check(RHINO + "the ball the bullets meet for its head goes with the head as it dips and is thrown up (it is where the head is drawn), the size it always was; the body's two the same, the legs' one now two that cover no more, one at each pair",
+	final_check(RHINO + "the ball the bullets meet for its head goes with the head as it dips and is thrown up (it is where the head is drawn), the size it always was; the body's two the same, the legs' one now two that cover no more, one at each pair",
 		ball < 0.001 and Animals.HITS.rhino.map(func(h: Array) -> Array: return [h[3], h.size() > 4 and bool(h[4]), h[5] if h.size() > 5 else 1.0]) == [[0.38, true, 1.0], [0.7, false, 1.0], [0.68, false, 1.0], [0.36, false, 0.7], [0.36, false, 0.7]] and 2.0 * 0.36 * 0.36 < 0.51 * 0.51, ball)
 	_rhino_gone(en, e)
 
@@ -16725,7 +16709,7 @@ func _rhino_ground(en: Enemies, fxn: Fx) -> void:
 	_rhino_run(e, 12.0, 1.0, func(_t: float) -> void: pass); var now := randi()
 	check(RHINO + "standing, getting ready (its nose to the ground, a forefoot raking it), knocked silly, down on its knees and grazing it stands on the ground, no part of it under it; grazing and getting ready its nose is down by the grass",
 		bad.is_empty() and nose.graze < 0.2 and nose.low < 0.25 and nose.stand > 0.35, [bad, said, nose])
-	check(RHINO + "how it moves, starts at a hit, raises the dust and is heard draws nothing from the fight's random numbers: the same fight, shot for shot, as before it had them", now == want, [want, now])
+	final_check(RHINO + "how it moves, starts at a hit, raises the dust and is heard draws nothing from the fight's random numbers: the same fight, shot for shot, as before it had them", now == want, [want, now])
 	_rhino_gone(en, e)
 
 ## drawn by distance, its shadow, the shade under it, a hit's glow
@@ -16769,7 +16753,7 @@ func _rhino_heard(en: Enemies) -> void:
 	RhinoArt._step_at = 0.0; Snd.played.clear(); var left := Snd.spare(); RhinoArt.tread("rhino_step", 1.0, e.pos); var crowded := Snd.played.count("rhino_step")
 	for p: AudioStreamPlayer in list: p.stop()
 	Snd.volume = keep
-	check(RHINO + "heard: its footfalls (four takes), its snort (three) and its fall, sounds of its own; however many rhinos run, no two footfalls closer than the ear parts them, and none while fewer than half the voices are free, so they never cut a shot's sound short",
+	final_check(RHINO + "heard: its footfalls (four takes), its snort (three) and its fall, sounds of its own; however many rhinos run, no two footfalls closer than the ear parts them, and none while fewer than half the voices are free, so they never cut a shot's sound short",
 		n == [4, 3, 1] and once == 1 and free0 == list.size() and left < 6 and crowded == 0, [n, once, free0, left, crowded])
 	_rhino_gone(en, e)
 
@@ -16785,7 +16769,7 @@ func _rhino_fight(en: Enemies, pl: Player) -> void:
 		t += 1.0 / 60.0; en.cam.global_transform = Transform3D(Basis.looking_at(e.pos + Vector3(0, 1, 0) - pl.pos - Vector3(0, 1.62, 0)), pl.pos + Vector3(0, 1.62, 0)); en.update(1.0 / 60.0, t)
 		seen[e.bs] = true; seen["m_" + str(e.art.mode)] = true; fast = maxf(fast, e.art.pace)
 	hook = e.art.hook; tip = _rhino_at(e.art, RhinoArt.HEAD, HORN_TIP).y; gone = Vector2(e.pos.x - pl.pos.x, e.pos.z - pl.pos.z).length()
-	check(RHINO + "in the fight: it gallops at you (%.1f m/s), brakes with the horn down, and throws you up as before (13 m/s, off the ground); at that moment the horn is %.2f s into its hook and %.2f m up, %.1f m from you" % [fast, hook, tip, gone],
+	final_check(RHINO + "in the fight: it gallops at you (%.1f m/s), brakes with the horn down, and throws you up as before (13 m/s, off the ground); at that moment the horn is %.2f s into its hook and %.2f m up, %.1f m from you" % [fast, hook, tip, gone],
 		pl.toss_on and pl.vel.y > 12.5 and seen.has("rush") and seen.has("brake") and seen.has("m_rush") and seen.has("m_brace") and fast > 12.0 and hook > 0.09 and hook < 0.16 and tip > 1.2, [t, seen.keys()])
 	pl.toss_on = false; pl.vel = Vector3.ZERO; pl.pos = Vector3(0, 0, 60.0); pl.invuln = 1e9; en.animals.bleed_stop(); pl.stun_t = 0.0; _rhino_gone(en, e)
 
@@ -16800,13 +16784,13 @@ func _rhino_dies(en: Enemies, fxn: Fx) -> void:
 			if absf(t - 2.0) < 0.009: lay = _rhino_span(r, far); up = absf((r.g[RhinoArt.CHEST] as Transform3D).basis.y.y); way = (r.g[RhinoArt.CHEST] as Transform3D).basis.y.x
 		said.push_back({"gone": snappedf(t, 0.01), "low": snappedf(lay.x, 0.01), "high": snappedf(lay.y, 0.01), "upright": snappedf(up, 0.01), "its back to": snappedf(way, 0.01), "slid": snappedf(e.pos.z - z0, 0.1)})
 		if e.alive or absf(t - 4.8) > 0.1 or up > 0.2 or lay.x < -0.12 or lay.x > 0.05 or lay.y < 0.9 or lay.y > 1.5 or signf(way) != signf((q[1] as Vector3).x) or Snd.played.count("rhino_fall") != 1: bad.push_back(q)
-	check(RHINO + "shot down it goes over on its side, away from the shot (running, it ploughs on first), its fall heard once, and lies on the ground till it sinks and is gone, 4.8 s on; nothing left of it",
+	final_check(RHINO + "shot down it goes over on its side, away from the shot (running, it ploughs on first), its fall heard once, and lies on the ground till it sinks and is gone, 4.8 s on; nothing left of it",
 		bad.is_empty() and float(said[1].slid) > 1.5 and absf(float(said[0].slid)) < 0.3 and en.dying.is_empty(), [bad, said])
 	# its dust its own specks: the smoke's pool never short for it; the old charge's grey puff not drawn, its random numbers used up as before
 	var sm0: int = fxn._smoke.p.size(); seed(5); fxn.puff(Vector3.ZERO, 1, 0.5, 0.35); var sm1: int = fxn._smoke.p.size(); var a := randi(); seed(5); fxn.puff(Vector3.ZERO, 1, 0.5, 0.35, false); var same := randi() == a and fxn._smoke.p.size() == sm1 and sm1 == sm0 + 1
 	var e2 := _rhino_new(en, Vector3(-30.0, 0, -60.0), 0.0); fxn._dust.reset(); e2.bs = "rush"; _rhino_run(e2, 13.5, 1.5, func(_t: float) -> void: pass); var raised: int = fxn.dust_live(); _rhino_gone(en, e2)
 	fxn.clear()
-	check(RHINO + "the dust its feet throw up has specks of its own (360 of them, made with the first rhino, each a torn puff at an angle of its own), so the smoke never goes short: %d in a second and a half of the charge; the old grey puff behind it no longer drawn, the fight's numbers used up all the same; and it is gone with a new stage" % raised,
+	final_check(RHINO + "the dust its feet throw up has specks of its own (360 of them, made with the first rhino, each a torn puff at an angle of its own), so the smoke never goes short: %d in a second and a half of the charge; the old grey puff behind it no longer drawn, the fight's numbers used up all the same; and it is gone with a new stage" % raised,
 		fxn._dust != null and fxn._dust != fxn._gore and fxn._dust.node.get_parent() == fxn and fxn._dust.cap == 360 and fxn._dust.whirl and not fxn._smoke.whirl and same and raised > 40 and raised < 200 and fxn.dust_live() == 0, [sm0, sm1, raised])
 
 # ---------------- 1.98.0: the sky over the wide maps ----------------
@@ -16876,7 +16860,7 @@ func _v3_kept() -> void:
 			else: Store.settings[["view3", "hero"][i]] = q[i]
 		Store.fix_settings(d0); got.push_back([Store.settings.view3, Store.settings.hero])
 	var s0 := Store.save0(); reset_test_state()
-	check("1.95.0 (the owner's: \"3인칭으로도 바꿀수있게하고 … 남자,여자 2개\"): a new player sees the fight in 1인칭, as the man; both choices are kept with this device's settings (not in the save an account carries, so an older game on it has nothing to lose there); settings from before them, or with anything else written there, come out as they began",
+	final_check("1.95.0 (the owner's: \"3인칭으로도 바꿀수있게하고 … 남자,여자 2개\"): a new player sees the fight in 1인칭, as the man; both choices are kept with this device's settings (not in the save an account carries, so an older game on it has nothing to lose there); settings from before them, or with anything else written there, come out as they began",
 		[d0.view3, d0.hero, t0.view3, t0.hero] == [false, "man", false, "man"] and got == [[false, "man"], [false, "man"], [true, "man"], [true, "woman"], [false, "man"]] and not s0.has("view3") and not s0.has("hero"), [[d0.view3, d0.hero, t0.view3, t0.hero], got])
 
 ## the two bodies as they are made: their bones, how tall they are, which way they face, every corner on bones that are there
@@ -17957,7 +17941,7 @@ func _da_crew(gm: Game, en: Enemies, fxn: Fx) -> void:
 		if st == 4: ready_ = _da_ready(en, fxn)
 		for e in en.list:
 			if e.type != "droneA":
-				if e.art != null and e.type != "gdrone": odd.push_back([st, e.type, "a drone's body"])   # (the queen's is her own since 1.102.0: _queen_bee)
+				if e.art is DroneArt.Rig: odd.push_back([st, e.type, "a drone's body"])   # (the queen's is her own since 1.102.0, the patrol's since 1.107.0: _queen_bee, _patrol_bot)
 				continue
 			var r = e.art
 			if not (r is DroneArt.Rig) or r.mi.material_override != r.mat or r.mat.shader != DroneArt.shader() or r.dmat.shader != DroneArt.blur_shader() or not e.no_far or e.far != null: odd.push_back([st, "its body"]); break
@@ -17977,7 +17961,7 @@ func _da_crew(gm: Game, en: Enemies, fxn: Fx) -> void:
 	check(DRONE + "a burst's fire, smoke, sparks and scorch and the propellers' blur are drawn for your eyes alone, not over again in the moon's shadow picture (where each spark was thirty metres wide) or the occlusion's",
 		quads.size() == DroneBoom.POOL * 2 + 2 and quads.all(func(n: MeshInstance3D) -> bool: return n.layers == eyes), quads.map(func(n: MeshInstance3D) -> int: return n.layers))
 func _da_ready(en: Enemies, fxn: Fx) -> Array:
-	var M := DroneArt.meshes(); var one: DroneArt.Rig = en.list.filter(func(e): return e.type == "droneA")[0].art; var like := func(l: Array) -> Array: return l.map(func(m: MeshInstance3D): return [M.find(m.mesh) if m.mesh != DroneArt.discs() else 9, m.scale.x < 0.0011, m.extra_cull_margin > 0.0])
+	var M := DroneArt.meshes(); var one: DroneArt.Rig = en.list.filter(func(e): return e.type == "droneA")[0].art; var like := func(l: Array) -> Array: return l.filter(func(m: MeshInstance3D) -> bool: return m.mesh in M or m.mesh == DroneArt.discs()).map(func(m: MeshInstance3D): return [M.find(m.mesh) if m.mesh != DroneArt.discs() else 9, m.scale.x < 0.0011, m.extra_cull_margin > 0.0])   # (the patrol makes its own ready beside it since 1.107.0)
 	var full := []; var small := []
 	for lit in [true, false]:
 		for k in [0, 1, 2, 3, 3, 9]: full.push_back([k, true, lit])
@@ -18099,7 +18083,7 @@ func _da_down(gm: Game, en: Enemies, e: Enemies.Foe, way: String, arm := 1) -> D
 
 func _da_falls(gm: Game, en: Enemies, pl: Player) -> void:
 	pl.invuln = 0.0; pl.hp = Player.MAX_HP; pl.vel = Vector3.ZERO; var bad := []; var said := {}; var n := 0; var rolling := 0; var pieces := 0; var other := _da_new(en, Vector3(-43.0, 2.6, 1.2)); var bot: Enemies.Foe = en.spawn("patrol", -40.6, 0.6, {"yaw": 0.0}); var hp0 := [other.hp, bot.hp]
-	var where := [Vector3(-41.75, 3.0, 0.0), Vector3(-46.0, 3.4, -20.0), Vector3(-37.5, 5.3, -31.0), Vector3(-42.0, 1.9, -8.0)]   # (in the open, by the left wall (one that drifts into it goes up there), by the right one under the ceiling, low)
+	var where := [Vector3(-41.75, 3.0, 0.0), Vector3(-46.0, 3.4, -20.0), Vector3(-38.1, 5.3, -31.0), Vector3(-42.0, 1.9, -8.0)]   # (in the open, by the left wall (one that drifts into it goes up there), by the right one under the ceiling (clear of the cut there since 1.107.0), low)
 	for way: String in ["camera", "blast", "body", "arm", "queen"]:
 		for k in 8:
 			var e := _da_new(en, where[k % 4], 0.4 + k); var r: DroneArt.Rig = e.art; r.rng.seed = 9000 + n; n += 1; pl.pos = Vector3(e.pos.x, 0, e.pos.z) + Vector3(0.4, 0, 1.4); r.vel = Vector3(k % 3 - 1, 0, 1) * 2.0; var s := _da_down(gm, en, e, way, k % 4); rolling += int(s.get("moving", 0)); pieces += int(s.get("pieces", 0))
@@ -18192,7 +18176,7 @@ func _da_heard(gm: Game, en: Enemies) -> void:
 		walled < open_ * 0.5 and walled > open_ * 0.3 and pit[0] > pit[1] + 0.03 and wail == "drone_wail" and heard.has("drone_hit") and next_.has(4) and not next_.has(1) and spare_ == 4, [open_, walled, pit, wail, heard, next_, spare_])
 	check(DRONE + "the hums stop in a moment once the fight does (nothing has to stop them), with the sound turned off, and with a new stage; and are there again when it goes on", hush == [false, false, false, false] and again == [true, true, true, true] and mute == [false, false, false, false] and back == [true, true, true, true] and none_ and on.call() == [false, false, false, false], [hush, again, mute, back, none_, on.call()])
 
-# ---------------- 1.100.0: stage 1's old man, 24 of the yard's hundred men, from the owner's pictures and film (ElderArt) ----------------
+# ---------------- 1.100.0: stage 1's old man, from the owner's pictures and film (ElderArt); 1.107.0: the whole of stage 1 and 1-1's 99 men ----------------
 const ELDER := "stage 1's old man (1.100.0): "
 func _elder() -> void:
 	reset_test_state(); seed(2400)
@@ -18202,25 +18186,26 @@ func _elder() -> void:
 	var fxn := Fx.new(); add_child(fxn); w.fx = fxn; g.fx = fxn; pr.fx = fxn; en.fx = fxn; var lt := Loot.new(); add_child(lt); lt.player = pl
 	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn; en.on_kill = gm.on_kill
 	_elder_mesh()
-	var others := {}
-	for st: int in [2, 6, 5]: gm.begin(st); others[Store.STAGE_TAG[st]] = en.list.filter(func(e): return e.el is ElderArt.Rig or e.elder).size()   # (1-2's light-saber men have a body of this kind as well: SaberArt)
-	gm.begin(1); _elder_who(en, others); _elder_warm(fxn, en.list.filter(func(e): return e.el != null)[0].el)
+	_elder_who(gm, en); gm.begin(1); _elder_warm(fxn, en.list.filter(func(e): return e.el != null)[0].el)
 	# (from here one of him taken about by hand, out in the open)
 	for e in en.list.duplicate(): en.list.erase(e); e.g.queue_free(); e.bar.queue_free()
-	pl.invuln = 1e9; pl.pos = Vector3(0, 0, 60.0); _elder_same(en, pr, pl, fxn); _elder_steps(en); _elder_hands(en); _elder_shot(en, fxn); _elder_far(en, w, cam); _elder_dies(en, fxn, gm)
+	pl.invuln = 1e9; pl.pos = Vector3(0, 0, 60.0); _elder_same(en, pr, pl, fxn); _elder_steps(en); _elder_off_from(en); _elder_hands(en); _elder_shot(en, fxn); _elder_far(en, w, cam); _elder_dies(en, fxn, gm)
 	await _elder_gone(gm, en)
 	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
 	reset_test_state()
 
 ## one of him of its own, facing +z, awake, to be led about by hand
 func _elder_new(en: Enemies, at := Vector3.ZERO, yaw := 0.0) -> Enemies.Foe:
-	var e: Enemies.Foe = en.spawn("thug", at.x, at.z, {"yaw": yaw, "elder": true}); e.pos = at; e.g.position = at; e.dist = 6.0; return e
+	var e: Enemies.Foe = en.spawn("thug", at.x, at.z, {"yaw": yaw, "look": "elder"}); e.pos = at; e.g.position = at; e.dist = 6.0; e.awake = true; return e
 func _elder_eye(e: Enemies.Foe, off := 0.0, far := 6.0) -> Transform3D:   # (where you look from: before him, `off` round to his left)
 	var at: Vector3 = e.pos + Vector3(sin(e.yaw + off), 0, cos(e.yaw + off)) * far + Vector3(0, 1.62, 0); return Transform3D(Basis.looking_at(e.pos + Vector3(0, 1.62, 0) - at), at)
 func _elder_run(e: Enemies.Foe, v: float, way: float, sec: float, each := Callable()) -> void:
 	for i in roundi(sec * 60.0):
-		e.pos += Vector3(sin(e.yaw + way), 0, cos(e.yaw + way)) * v / 60.0; (e.g.get_parent() as Enemies)._animate(e, v, 1.0 / 60.0, e.state == "engage"); e.el.sync(1.0 / 60.0, _elder_eye(e))
+		ManRig.tally(); e.pos += Vector3(sin(e.yaw + way), 0, cos(e.yaw + way)) * v / 60.0; (e.g.get_parent() as Enemies)._animate(e, v, 1.0 / 60.0, e.state == "engage"); e.el.sync(1.0 / 60.0, _elder_eye(e))
 		if each.is_valid(): each.call()
+## a third of a second of frames, nobody moving (far off he is posed, and his mesh chosen, ten times a second: ManRig)
+func _men_wait(r, eye: Transform3D) -> void:
+	for i in 20: ManRig.tally(); r.sync(1.0 / 60.0, eye)
 func _elder_off(en: Enemies, e: Enemies.Foe) -> void: en.list.erase(e); en.dying.erase(e); e.g.queue_free(); e.bar.queue_free()
 ## a point of a bone's, given where it is at rest, as it is now (his own frame)
 func _elder_at(r, b: int, p: Vector3) -> Vector3: return (r.P[b] as Vector3) + (r.G[b] as Basis) * (p - (ElderArt.REST[b] as Vector3))
@@ -18259,23 +18244,22 @@ func _elder_mesh() -> void:
 	check(ELDER + "his three meshes by distance: the near one of some 23,000 triangles, the next a third of it, the last under half of that, all on the same 43 bones (every corner on bones that are there, its weights 1 in all, kept as floats, which the web's renderer reads right), one surface each (one call a man), standing on the ground at a person's height; two pictures of 2048 across; the shader takes three rows a bone",
 		bad.is_empty() and M.size() == 3 and int(said[0][0]) > 20000 and int(said[0][0]) < 24000 and int(said[1][0]) * 3 < int(said[0][0]) and int(said[2][0]) * 2 < int(said[1][0]) and pics == [[2048, 2048, true], [2048, 2048, true]] and ElderArt.BODY_SHADER.contains("uniform vec4 bones[%d];" % (ElderArt.NB * 3)), [bad, said, pics])
 
-## who he is: 24 of the hundred, in stage 1 alone, and as strong, as fast and as big as the rest
-func _elder_who(en: Enemies, others: Dictionary) -> void:
-	var him: Array = en.list.filter(func(e): return e.el != null); var rest: Array = en.list.filter(func(e): return e.el == null and not e.boss); var quarters := [0, 0, 0, 0]; var odd := []; var boss: Array = en.list.filter(func(e): return e.boss)
-	var same := func(e) -> Array: return [e.type, e.name, e.kit, e.max_hp, e.hp, e.R, e.H, e.scale, e.mass, e.foot, e.foot_r, e.muzzle, e.parts, e.dmg_mul, e.T, e.K, e.helmet]
-	var like: Array = same.call(rest[0]); var posts := {}
-	for e in him:
-		quarters[(e.sid - 1) / 25] += 1
-		if same.call(e) != like: odd.push_back([e.sid, "his numbers"])
-		if not ElderArt.is_him(e.sid) or not e.elder or e.el.mi.get_parent() != e.g or e.el.mi.material_override != e.el.mat or e.el.mat.shader != ElderArt.shader() or not e.no_far or e.far != null: odd.push_back([e.sid, "his body"])
-		for piv: Node3D in [e.upper, e.leg_l, e.leg_r, e.arm_l, e.arm_r]:
-			if not piv.find_children("*", "MeshInstance3D", true, false).is_empty(): odd.push_back([e.sid, "some of the old body"]); break
-		for o in him:
-			if o != e and (o.pos as Vector3).distance_to(e.pos) < 5.0: odd.push_back([e.sid, "two of him together"])
-	for e in rest:
-		if ElderArt.is_him(e.sid) or e.elder or same.call(e) != like or e.upper.find_children("*", "MeshInstance3D", true, false).is_empty(): odd.push_back([e.sid, "another man"])
-	check(ELDER + "the owner's \"백명의 야쿠자중 24명을 이 할아버지모습으로 만들어.\": 24 of stage 1's hundred men are him, the same ones each time, six or so in every 25, never two of him together, never the boss; one sculpted body each (ElderArt), nothing of the old one under its pivots; health, speed, size, weight, pistol, what the bullets meet and where his own set off from are the others'; none of him in stages 2, 1-1 and 1-2",
-		en.list.size() == 100 and him.size() == ElderArt.HOW_MANY and him.size() == 24 and rest.size() == 75 and quarters.min() >= 5 and quarters.max() <= 7 and boss.size() == 1 and boss[0].el == null and odd.is_empty() and others == {"2": 0, "1-1": 0, "1-2": 0}, [him.size(), quarters, odd, others])
+## who he is: every man of stage 1 and its boss, and 1-1's 99 men; each as strong, as fast and as big as the man of boxes he was
+func _elder_who(gm: Game, en: Enemies) -> void:
+	var odd := []; var said := []; var others := {}; var tall := []
+	var same := func(e) -> Array: return [e.type, e.name, e.kit, e.max_hp, e.hp, e.R, e.H, e.scale, e.mass, e.foot, e.foot_r, e.muzzle, e.parts, e.dmg_mul, e.T, e.K]
+	for st: int in [1, 6]:
+		gm.begin(st); var men: Array = en.list.filter(func(e): return not e.boss); var B: Array = en.list.filter(func(e): return e.boss); var plain := en.spawn("thug", 0.0, 0.0, {"look": ""}); var like: Array = same.call(plain); _elder_off(en, plain)
+		for e in men + (B if st == 1 else []):
+			if not e.boss and (same.call(e) != like or e.helmet != (st == 6)): odd.push_back([st, e.sid, "his numbers"])
+			if not e.el is ElderArt.Rig or e.look != "elder" or e.el.mi.get_parent() != e.g or e.el.mi.material_override != e.el.mat or e.el.mat.shader != ElderArt.shader() or not e.no_far or e.far != null: odd.push_back([st, e.sid, "his body"]); continue
+			for piv: Node3D in [e.upper, e.leg_l, e.leg_r, e.arm_l, e.arm_r]:
+				if not piv.find_children("*", "MeshInstance3D", true, false).is_empty(): odd.push_back([st, e.sid, "some of the old body"]); break
+		var b = B[0]; var top: float = (_elder_span(b.el) if st == 1 else _saber_span(b.el)).y * b.scale; tall.push_back(snappedf(top, 0.01)); said.push_back([men.size(), B.size(), b.name, b.scale, b.max_hp, b.dmg_mul, b.kit, b.helmet, b.look])
+	for st: int in [2, 5]: gm.begin(st); others[Store.STAGE_TAG[st]] = en.list.filter(func(e): return e.el is ElderArt.Rig).size()
+	check(ELDER + "(1.107.0, the owner's \"스테이지1은 그냥 24마리있는 그 남자를 99명으로 늘리고 보스1명도 얘를 크기를 키워서 만들어. 그리고1-1일반 적 까지도 다  그남자로 만들고\") all 99 of stage 1's men are him and so is their boss, 1.35 times as big as before and as strong; all 99 of 1-1's too, each with his helmet; one sculpted body each (ElderArt), nothing of the men of boxes under its pivots; health, speed, size, weight, pistol, what the bullets meet and where his own set off from are what theirs were; none of him in stages 2 and 1-2",
+		odd.is_empty() and said == [[99, 1, "조직 두목", 1.35, 1600.0, 1.6, "pistol", false, "elder"], [99, 1, "헬멧 두목", 1.11, 1600.0, 1.0, "saber", true, "saber"]] and tall[0] > 2.35 and tall[0] < 2.6 and others == {"2": 0, "1-2": 0}, [odd.slice(0, 6), said, tall, others])
+	check(ELDER + "(1.107.0, the owner's \"1-1보스를 한손에광선검 든 그 남자를 크기를 키워서 만들어. 그데 지금1-1보스보단 좀 작게. 키2M정도되게.\") 1-1's boss is the man with one light-saber, two metres tall (it was 1.35 times a man, 2.4 m)", tall[1] > 1.93 and tall[1] < 2.07 and said[1][3] < 1.35, [tall, said[1]])
 
 ## made ready as the stage begins
 func _elder_warm(fxn: Fx, one) -> void:
@@ -18292,7 +18276,7 @@ func _elder_warm(fxn: Fx, one) -> void:
 func _elder_same(en: Enemies, pr: Proj, pl: Player, fxn: Fx) -> void:
 	var made := []; var shot := []; var seen := []
 	for him: bool in [false, true]:
-		seed(77); var e: Enemies.Foe = en.spawn("thug", 3.0, -4.0, {"elder": him}); made.push_back([e.speed, e.yaw, e.lod, e.los_t, e.fire_t, e.strafe, e.strafe_t, e.walk, randi()])
+		seed(77); var e: Enemies.Foe = en.spawn("thug", 3.0, -4.0, {"look": "elder" if him else ""}); made.push_back([e.speed, e.yaw, e.lod, e.los_t, e.fire_t, e.strafe, e.strafe_t, e.walk, randi()])
 		e.pos = Vector3(3.0, 0.0, -4.0); e.yaw = 0.7; e.alert = true; e.state = "engage"; e.burst = 1; e.burst_t = 0.0; pl.pos = Vector3(12.0, 0.0, 7.0); e.dist = 14.0
 		if him: _elder_run(e, 0.0, 0.0, 0.8)
 		seed(78); pr.clear(); en._fight(e, 1.0 / 60.0, 14.0); var b: Dictionary = pr.list[-1]; shot.push_back([b.pos, b.src, b.vel, b.dmg, b.life, b.team, e.burst, e.burst_t, randi()])
@@ -18345,6 +18329,16 @@ func _elder_steps(en: Enemies) -> void:
 	_elder_run(e, 0.0, 0.0, 1.0); var d0: float = absf(wrapf(r.turned[0] - e.yaw, -PI, PI)); turned.push_back(d0 < 0.6 and r.on[0] and r.on[1])
 	check(ELDER + "standing, his feet stay where they are as he turns a little, and step round after him when he turns far", turned == [true, true], [turned, d0]); _elder_off(en, e)
 
+## setting off from standing, each way, slowly and at once at full speed: his hips stay up (1.107.0: half the time he sank 30 cm over the foot he had left behind)
+func _elder_off_from(en: Enemies) -> void:
+	var low := []; var odd := []
+	for q: Array in [[4.4, 0.0], [3.0, 0.0], [1.6, 0.0], [3.4, 0.6], [2.2, PI * 0.5], [1.8, -PI * 0.5], [1.8, PI]]:
+		for k in 3:
+			var e := _elder_new(en, Vector3(-6.0, 0, -6.0), 0.3); var r = e.el; e.alert = true; e.state = "engage" if k == 1 else "move"; r.rng.seed = k * 7 + 1; _elder_run(e, 0.0, 0.0, 0.7 + 0.1 * k); var L := [9.0]
+			_elder_run(e, q[0], q[1], 1.2, func() -> void: L[0] = minf(L[0], (r.P[ElderArt.B_HIPS] as Vector3).y)); var G := [9.0]; _elder_run(e, q[0], q[1], 1.2, func() -> void: G[0] = minf(G[0], (r.P[ElderArt.B_HIPS] as Vector3).y)); low.push_back([snappedf(L[0], 0.01), snappedf(G[0], 0.01)]); _elder_off(en, e)
+			if L[0] < 0.66 or L[0] < G[0] - 0.09: odd.push_back([q, k, low[-1]])
+	check(ELDER + "(1.107.0) he sets off with the foot that is behind him and takes quick steps till both are under him: whichever way he goes, his hips (0.93 m up as he stands) sink no more than 9 cm lower than they go anyway once he is under way, never below 0.66 m (half the time he sank to 0.62 before)", odd.is_empty(), low)
+
 ## the pistol: by his thigh, up into both hands and at you before he can fire, and down again
 func _elder_hands(en: Enemies) -> void:
 	var EA := ElderArt; var e := _elder_new(en, Vector3(-6.0, 0, -6.0), 0.4); var r = e.el; e.alert = false; e.state = "move"; _elder_run(e, 0.0, 0.0, 1.2); var hang := [snappedf(r.bore().y, 0.01), snappedf(r._own(r.muzzle()).y, 0.01), snappedf(r._own(r.muzzle()).x, 0.01)]
@@ -18389,16 +18383,16 @@ func _elder_shot(en: Enemies, fxn: Fx) -> void:
 ## by distance, through a scope, on a phone; and what casts his shadow
 func _elder_far(en: Enemies, w: World, cam: Camera3D) -> void:
 	var M := ElderArt.meshes(); var e := _elder_new(en, Vector3(-6.0, 0, -6.0), 0.4); var r = e.el; var lods := []; cam.make_current(); cam.fov = 74.0; ElderArt._k_frame = -1
-	for d: float in [5.0, 10.0, 18.0, 40.0]: e.dist = d; for i in 4: r.sync(1.0 / 60.0, _elder_eye(e)); if i == 3: lods.push_back([r.lod, r.mi.mesh == M[r.lod], r.lens.visible])
+	for d: float in [5.0, 10.0, 18.0, 40.0]: e.dist = d; _saber_you(en, e, d); _men_wait(r, _elder_eye(e)); lods.push_back([r.lod, r.mi.mesh == M[r.lod], r.lens.visible])
 	cam.fov = 16.0; ElderArt._k_frame = -1; var scope := []
-	for d: float in [40.0, 90.0, 170.0]: e.dist = d; r.sync(1.0 / 60.0, _elder_eye(e)); scope.push_back(r.lod)
-	var aside := _elder_eye(e); aside.basis = aside.basis.rotated(Vector3.UP, 1.2); e.dist = 40.0; r.sync(1.0 / 60.0, aside); scope.push_back(r.lod); cam.fov = 74.0; ElderArt._k_frame = -1
-	r.phone = true; e.dist = 5.0; r.sync(1.0 / 60.0, _elder_eye(e)); var ph := [r.lod, r.lens.visible]; r.phone = false
+	for d: float in [40.0, 90.0, 170.0]: e.dist = d; _saber_you(en, e, d); _men_wait(r, _elder_eye(e)); scope.push_back(r.lod)
+	var aside := _elder_eye(e); aside.basis = aside.basis.rotated(Vector3.UP, 1.2); e.dist = 40.0; _saber_you(en, e, 40.0); _men_wait(r, aside); scope.push_back(r.lod); cam.fov = 74.0; ElderArt._k_frame = -1
+	r.phone = true; e.dist = 5.0; _saber_you(en, e, 5.0); _men_wait(r, _elder_eye(e)); var ph := [r.lod, r.lens.visible]; r.phone = false
 	check(ELDER + "drawn by distance: the finest mesh within 11 m, the middle one to 27 m, the plainest beyond, his glasses' lenses within 8 m; whom the sniper's scope is on by how near it brings him (at 40 m the finest), nobody else; on a phone never the finest, and no lenses",
 		lods == [[0, true, true], [0, true, false], [1, true, false], [2, true, false]] and scope == [0, 1, 2, 2] and ph == [1, false], [lods, scope, ph])
 	var sh := []
 	for d: float in [5.0, 40.0]:
-		e.dist = d
+		e.dist = d; _saber_you(en, e, d)
 		for i in 2: r.sync(1.0 / 60.0, _elder_eye(e))
 		en.cast_shadow(e, true); sh.push_back([r.stand.visible, r.stand.layers == 1 << (Gfx.STAND_IN - 1), r.stand.mesh == M[2], r.stand.material_override == r.mat, r.mi.get_layer_mask_value(MoonShadow.CASTER), r.lens.get_layer_mask_value(MoonShadow.CASTER)])
 	en.cast_shadow(e, false); sh.push_back([r.stand.visible, r.stand.layers])
@@ -18424,7 +18418,7 @@ func _elder_gone(gm: Game, en: Enemies) -> void:
 	gm.begin(1); var refs := en.list.filter(func(e): return e.el != null).map(func(e): return [weakref(e), weakref(e.el), weakref(e.el.mat)]); gm.begin(1)
 	for i in 3: await get_tree().process_frame
 	var left: int = refs.filter(func(q: Array) -> bool: return q.any(func(x: WeakRef) -> bool: return x.get_ref() != null)).size()
-	check(ELDER + "the stage begun again, the 24 of before are gone from memory, body and all", refs.size() == 24 and left == 0, [refs.size(), left])
+	check(ELDER + "the stage begun again, the 100 of before are gone from memory, body and all", refs.size() == 100 and left == 0, [refs.size(), left])
 
 # ---------------- the installer on GitHub's releases (1.100.1), and the myzak ZIP no longer made (1.105.0) ----------------
 ## The owner's word after 1.100.0: the two files go to GitHub's releases in place of the repository. The menu's link and the pages at
@@ -19285,7 +19279,8 @@ func _kf_fight(C: Dictionary) -> void:
 		bad.is_empty() and int(info[0]["halves of the hundred"]) == 200 and int(info[0].hits) > 5 and int(info[0].kills) > 5 and won[0] == 0 and won[1] == 100 and won[2] == true, [bad.slice(0, 6), info, won])
 	check("...the same kitchen from the same seeds, every toy where it was; and the looks' numbers from another seed change nothing of the fight: every toy where it was, what it was doing, its health, every blow on you", fills[0] == fills[1] and (fills[0] as Array).size() == 100 and runs[0] == runs[1], first)
 
-## what they do to you while 바람걸음 is yours (what stage 6's law leaves an elf: Player.slip, 1.101.0): each of the twenty ways they
+## what they do to you while 바람걸음 is on (what stage 6's law leaves an elf: Player.slip, 1.101.0; a skill of 20 s since 1.107.0, its
+## half of the attacks slipped the same: Player.dodge, set here as WindWalk sets it): each of the twenty ways they
 ## have of striking you is slipped whole or lands whole, with its knock, its shove, the king's laugh and all; what is slipped goes
 ## on past you and is not thrown for again, and so does each thing they throw, from one that stands or from nobody
 func _kf_slip(C: Dictionary) -> void:
@@ -19349,7 +19344,7 @@ func _kf_slip(C: Dictionary) -> void:
 	for b: String in blows:
 		var n := [0, 0, 0]; var q: Array = blows[b]   # (slipped, landed, neither the one nor the other)
 		for i in 24:
-			_kf_clear(C, q[1]); seen[0] = 0; on[0] = null; (q[2] as Callable).call(q[1]); var told := _kf_n(q[0]) if q[0] != "" else -1
+			_kf_clear(C, q[1]); pl.dodge = WindWalk.K().dodge; seen[0] = 0; on[0] = null; (q[2] as Callable).call(q[1]); var told := _kf_n(q[0]) if q[0] != "" else -1
 			if seen[0] == 1 and pl.hp == 1000.0 and pl.vel == Vector3.ZERO and not pl.launched and told < 1 and on[0] != false: n[0] += 1
 			elif seen[0] == 0 and pl.hp < 1000.0 and told != 0 and on[0] != true: n[1] += 1
 			else: n[2] += 1
@@ -19360,7 +19355,7 @@ func _kf_slip(C: Dictionary) -> void:
 	for kind: String in KitchenShots.KINDS:
 		var n := [0, 0, 0]
 		for i in 24:
-			_kf_clear(C, KF_AT); KitchenShots.clear(); seen[0] = 0; var by: Enemies.Foe = put.call("candybox", KF_AT - X * 5.0) if i % 2 == 0 else null; var far := -99.0
+			_kf_clear(C, KF_AT); pl.dodge = WindWalk.K().dodge; KitchenShots.clear(); seen[0] = 0; var by: Enemies.Foe = put.call("candybox", KF_AT - X * 5.0) if i % 2 == 0 else null; var far := -99.0
 			var s := KitchenShots.fire(kind, by, KF_AT + Vector3(-3.0, 1.2, 0.0), X * 16.0)
 			for j in 36:
 				if KitchenShots.list.has(s): far = maxf(far, (s.p as Vector3).x - KF_AT.x)
@@ -19369,7 +19364,7 @@ func _kf_slip(C: Dictionary) -> void:
 			elif seen[0] == 0 and pl.hp < 1000.0 and far < 1.0 and _kf_n("hit " + kind) == 1: n[1] += 1
 			else: n[2] += 1
 		flew[kind] = n
-	KitchenShots.clear(); pl.on_slip = Callable(); Store.save.law.won = was
+	KitchenShots.clear(); pl.on_slip = Callable(); pl.dodge = 0.0; Store.save.law.won = was
 	check("...and each of the six things they throw, slipped, flies on past you and does nothing more (a rice ball's burst neither), or hits you and goes no further, whether whoever threw it still stands or not", flew.size() == 6 and flew.values().all(func(n: Array) -> bool: return n[2] == 0 and n[0] >= 4 and n[1] >= 4), flew)
 
 
@@ -19389,45 +19384,97 @@ func _law() -> void:
 	var g := Guns.new(); g.player = pl; g.cam = cam; g.world = w; g.enemies = en; g.proj = pr; g.auto_reload = false; pr.player = pl; pr.world = w; pr.enemies = en
 	var fxn := Fx.new(); add_child(fxn); var lt := Loot.new(); add_child(lt); lt.player = pl
 	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn; en.on_kill = gm.on_kill
-	_law_fields(gm); _law_deck(gm, en); _law_lone(gm, pl, w, cam); _law_party(gm, pl, w, cam); _law_gift(gm, pl, en, pr, cam); _law_scope(gm, pl, en, pr, w, cam); _law_near(gm, pl, en, cam); _law_lens(gm, pl, en, cam); await _law_screens(gm)
-	_law_ward(gm, pl, en, w, cam); _law_turret(gm, pl, en, pr, cam); _law_turret2(gm, pl, en, w, cam); _law_forge(gm, pl, en, cam)   # (1.102.0: the dwarf's reward, and his turret and hammer in stage 6)
+	var gap := get_tree().process_frame   # (a frame between them: what a stage leaves behind is freed at a frame's end only, and all of these in one had 5 GB of it waiting)
+	_law_fields(gm); _law_deck(gm, en); _law_lone(gm, pl, w, cam); await gap; _law_party(gm, pl, w, cam); await gap; _law_gift(gm, pl, en, pr, cam); await gap; _law_scope(gm, pl, en, pr, w, cam); await gap; _law_near(gm, pl, en, cam); await gap; _law_lens(gm, pl, en, cam); await _law_screens(gm)
+	_law_ward(gm, pl, en, w, cam); await gap; _law_turret(gm, pl, en, pr, cam); await gap; _law_turret2(gm, pl, en, w, cam); await gap; _law_forge(gm, pl, en, cam); await gap   # (1.102.0: the dwarf's reward, and his turret and hammer in stage 6)
+	_law_unseen(gm, pl, en, pr, w, cam); await gap; _law_thirst(gm, pl, en, pr, w, cam); await gap; _law_cry(gm, pl, en, pr, w, cam); await gap; _law_allies(gm, pl, en, pr, w, cam); await gap; _law_skills(gm, pl, en, w, cam); await gap; _law_fresh(gm, pl, en, pr, w, cam); await gap; _law_huge(gm, pl, en, pr, w, cam); await gap   # (...the elf's skill, and what the orc leaves)
+	_law_wings(gm, pl, en, w, cam); await gap; _law_whisper(gm, pl, en, pr, w, cam); await gap; _law_whisper2(gm, pl, en, pr, w, cam); await gap; _law_whisper3(gm, pl, en, pr, w, cam); await gap; _law_whisper4(gm, pl, en, pr, w, cam); await gap; _law_whisper5(gm, pl, en, pr, w, cam); await gap; _law_whisper6(gm, pl, en, pr, w, cam); await gap   # (...and the demon's two)
+	_law_easy(gm, pl, en, pr, w, cam); await gap; _law_ults(gm, pl, en, cam); await gap   # (이지모드 in stage 6, and its ultimates as they are shown)
+	await _law_gone(gm, pl, en, pr, w, cam)
 	gm.begin(1)
 	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
 	reset_test_state()
 
+## 1.103.0's rule (_closing) for what stage 6 leaves you (1.107.0): a stage begun again in the middle of a skill, with shots, missiles and what was
+## turned back on their way, leaves nothing of the last in memory: neither the skill nor those it had to do with
+func _law_gone(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: Camera3D) -> void:
+	var left := {}; var many := []; var going := []
+	for q: Array in [["elf", 1, ""], ["dwarf", 1, ""], ["orc", 3, ""], ["demon", 1, "ball"], ["demon", 1, "all"], ["demon", 22, "ball"], ["demon", 9, "all"], ["demon", 1, "stop"], ["demon", 22, "stop"], ["demon", 9, "stop"]]:
+		Store.save = Store.save0(); Store.save.cleared = Array(Store.playable()); Store.fix_save(); Store.settings.god = false; Store.settings.toyMode = "sweep"; Store.settings.wings = true; Store.save.law = Law.fix({"race": q[0], "done": Law.stages()})
+		if q[2] != "": Whisper.pick(q[2])
+		gm.begin(q[1]); pl.chute = false; if q[1] == 9: pl.reset(0.0, 40.0, 0.0)
+		pl.hp = 1000.0; var it: Node = {"elf": en.wind, "dwarf": en.turret, "orc": en.cry, "demon": en.whisper}[q[0]]; var near := en.list.filter(func(e: Enemies.Foe) -> bool: return e.alive and (e.type != "giant" or q[1] == 22)).slice(0, 6)
+		for i in near.size(): var e: Enemies.Foe = near[i]; e.pos = pl.pos + Vector3((i - 2.5) * 2.0, 0.0, -11.0 if q[1] != 22 else -30.0); e.alert = true; e.awake = true; e.angry = true
+		if q[0] == "dwarf": (it as HeroTower).gauge = (it as HeroTower).full()
+		var ok: bool = it.press() if q[2] != "all" else true
+		for i in near.size(): pr.by = near[i]; pr.bullet(pl.pos + Vector3((i - 2.5) * 0.4, 1.2, -6.0), pl.pos + Vector3(0, 1.2, 0), 40.0, 3.0, 0.0); pr.by = null
+		_law_steps(gm, pl, en, pr, cam, 0.06)
+		if q[2] == "all": ok = it.press()
+		_law_steps(gm, pl, en, pr, cam, 0.08); going.push_back([ok, ((it as Whisper).turned.size() if q[2] != "stop" else (it as Whisper).theirs().size()) if it is Whisper else 0]); var were := _whose(gm, en, w) + [["skill", weakref(it)]]
+		if en.wings != null: were.push_back(["wings", weakref(en.wings)])
+		if en.wind != null: were.push_back(["ghost", weakref(en.wind.ghost)])
+		it = null; near = []; Store.save.law = Store.save0().law; gm.begin(1)
+		for f in 3: await get_tree().process_frame
+		var last := {}
+		for h: Array in were: if (h[1] as WeakRef).get_ref() != null: last[h[0]] = int(last.get(h[0], 0)) + 1
+		if not last.is_empty(): left["%s in %d %s" % q] = last
+		many.push_back(were.size())
+	check("a stage begun again in the middle of a skill stage 6 left you leaves nothing of it in memory (1.103.0's rule): not the skill, nor its turret or its walker's ghost, nor anybody whose shot was on its way to you, or back to him, or hung in the air", left.is_empty() and many.min() >= 5 and many[0] > 100 and going.all(func(g: Array) -> bool: return g[0]) and going.slice(3).all(func(g: Array) -> bool: return g[1] > 0), [left, many, going])
+
 func _law_rules() -> void:
 	Store.save = Store.save0(); Store.fix_save(); Store.settings.realmRace = "orc"
-	var at0 := [Law.stages(), Law.race(), Law.done(), Law.left(), Law.won(), Law.scope_gun(), Law.speed_mul(), Law.dodge(), Law.has_part("farscope"), Law.mount("rifle"), Law.win(10, "elf"), Realm.picked_race()]
-	Law.swear("elf"); var sworn := [Law.race(), Store.settings.realmRace]; Store.settings.realmRace = "dwarf"; sworn.push_back(Realm.picked_race())
+	var at0 := [Law.stages(), Law.race(), Law.done(), Law.left(), Law.won(), Law.scope_gun(), Law.has_active("wind"), Law.steals(), Law.has_part("farscope"), Law.mount("rifle"), Law.win(10, "elf"), Realm.picked_race(), Law.open_to(), Law.whose(), Law.line()]
+	var sworn := [Law.swear("nobody"), Law.race(), Law.swear("elf"), Law.race(), Store.settings.realmRace]; Store.settings.realmRace = "dwarf"; sworn.push_back(Realm.picked_race())
 	var none := [Law.win(10, "dwarf"), Law.win(1, "elf"), Law.win(Store.ST_ELF + 2, "elf"), Law.win(99, "elf"), Law.win(10, "")]; var none_n := Law.done().size()
 	var one := [Law.win(16, "elf"), Law.win(16, "elf"), Law.win(10, "elf")]; var one_d := Law.done().duplicate(); var said := Law.line()
-	var two := [Law.win(13, "elf"), Law.race(), Law.win(11, "elf")]
-	var end := [Law.race(), Law.done(), Law.won(), Law.left().size(), Law.speed_mul(), Law.dodge(), Law.has_part("farscope"), Law.scope_gun()]
-	check("stage 6's law (the owner's): the four stages of 6 there are (6-1, 6-2, 6-A, 6-B; 6-3 once it is made) to be won as one people; nobody sworn to at first and nothing won or given; sworn to the elf, the elf it is whatever the briefing's setting says; only a stage of 6 won as the elf counts, once, in any order; with the last of the four the run is done and the oath lifted",
-		at0 == [[10, 11, 13, 16], "", [], [10, 11, 13, 16], [], "", 1.0, 0.0, false, false, false, "orc"] and sworn == ["elf", "elf", "elf"] and none == [false, false, false, false, false] and none_n == 0
-		and one == [false, false, false] and one_d == [10, 16] and said == "엘프로 2/4 · 남은 곳 6-2, 6-A" and two == [false, "elf", true] and end.slice(0, 4) == ["", [], ["elf"], 4], [at0, sworn, none, one, one_d, said, two, end])
-	check("the elf's run done leaves the 주인공 what the owner set for now: a tenth faster, half of the attacks slipped, and the scope, on no gun yet",
-		is_equal_approx(end[4], 1.1) and is_equal_approx(end[5], 0.5) and end[6] and end[7] == "" and Law.REWARD.keys() == ["elf", "dwarf"] and Law.ward() == 0.0 and not Law.immune() and not Law.has_active("tower"), [end])
+	# (on the way: nobody else can be sworn to, nor the same again)
+	var kept := [Law.open_to(), Races.ORDER.map(func(r: String) -> bool: return Law.swear(r)), Law.race(), Law.done().duplicate(), Law.win(13, "orc")]
+	var two := [Law.win(13, "elf"), Law.race(), Law.ended(), Law.win(11, "elf")]
+	var end := [Law.race(), Law.done(), Law.won(), Law.left().size(), Law.has_active("wind"), Law.steals(), Law.has_part("farscope"), Law.scope_gun(), Law.whose(), Law.line()]
+	check("stage 6's law (the owner's): the four stages of 6 there are (6-1, 6-2, 6-A, 6-B; 6-3 once it is made) to be won as one people; nobody sworn to at first and nothing won or given; sworn to the elf, the elf it is whatever the briefing's setting says; only a stage of 6 won as the elf counts, once, in any order; with the last of the four the run is done",
+		at0 == [[10, 11, 13, 16], "", [], [10, 11, 13, 16], [], "", false, false, false, false, false, "orc", Races.ORDER, "", "아직 고르지 않음"] and sworn == [false, "", true, "elf", "elf", "elf"] and none == [false, false, false, false, false] and none_n == 0
+		and one == [false, false, false] and one_d == [10, 16] and said == "엘프로 2/4 · 남은 곳 6-2, 6-A" and two == [false, "elf", false, true] and end.slice(0, 4) == ["elf", [10, 11, 13, 16], ["elf"], 0] and end.slice(8) == ["elf", "엘프로 완주"], [at0, sworn, none, one, one_d, said, two, end])
+	check("the elf's run done leaves the 주인공 what the owner set: 바람걸음, a skill of theirs to use since 1.107.0 (C-ㄷ-6; with them always till then: a tenth faster, half of the attacks slipped), and the scope, on no gun yet",
+		end[4] and not end[5] and end[6] and end[7] == "" and Law.REWARD.keys() == ["elf", "dwarf", "demon", "orc"] and not Law.REWARD.elf.has("passive") and Law.ward() == 0.0 and not Law.immune() and not Law.has_active("tower") and not Law.has_active("cry"), [end])
 	var set_on := [Law.mount("no such gun"), Law.mount("rifle"), Law.scope_gun(), Law.mount("sniper"), Law.mount("rifle"), Law.scope_gun()]
-	for s: int in Law.stages():
-		if s == 10: Law.swear("elf")
-		Law.win(s, "elf")
-	set_on.push_back(Law.scope_gun()); set_on.push_back(Law.won().duplicate())
-	check("the scope goes on one gun and stays there for good (the owner's: \"총기하나에만 장착가능하고 못바꿈\"): none that is no gun of the game's, then the rifle, then nothing moves it, a second run as the elf neither",
-		set_on == [false, true, "rifle", false, false, "rifle", "rifle", ["elf"]], [set_on])
-	Law.swear("dwarf"); Law.win(10, "dwarf"); Law.win(11, "dwarf"); var had := Law.done().size(); Law.swear("orc"); var gone := [had, Law.race(), Law.done().size(), Law.won().duplicate()]
-	Law.swear("nobody"); gone.push_back(Law.race())
-	for s: int in Law.stages(): Law.win(s, "orc")
-	check("another people sworn to on the way: the run before it goes for nothing, what a finished one left stays; a people with nothing set down for it yet is played to the end and kept as won all the same (its reward is there from the day it is set down)",
-		gone == [2, "orc", 0, ["elf"], "orc"] and Law.won() == ["elf", "orc"] and is_equal_approx(Law.speed_mul(), 1.1) and is_equal_approx(Law.dodge(), 0.5), [gone, Law.won(), Law.speed_mul(), Law.dodge()])
+	check("the scope goes on one gun and stays there for good (the owner's: \"총기하나에만 장착가능하고 못바꿈\"): none that is no gun of the game's, then the rifle, then nothing moves it",
+		set_on == [false, true, "rifle", false, false, "rifle"], [set_on])
+	# ---- one people to a game (1.107.0, C-ㄷ-8), on the way (above) and behind it
+	var law: Dictionary = Store.save.law.duplicate(true); var after := [Law.open_to(), Races.ORDER.map(func(r: String) -> bool: return Law.swear(r))]
+	for s: int in Law.stages(): after.push_back(Law.win(s, "orc") or Law.win(s, "elf"))
+	after.push_back(Store.save.law == law); var gifts := {}
+	for r: String in Races.ORDER:   # (each run in a game of its own: what it leaves is that people's alone)
+		Store.save.law = Law.blank(); Law.swear(r)
+		for s: int in Law.stages(): Law.win(s, r)
+		gifts[r] = ["wind", "tower", "cry", "whisper"].filter(func(id: String) -> bool: return Law.has_active(id)) + (["scope"] if Law.has_part("farscope") else []) + (["ward"] if Law.ward() > 0.0 and Law.immune() else []) + (["steal"] if Law.steals() else []) + (["wings"] if Law.has_passive("wings") else [])
+	Store.save = Store.save0(); Store.fix_save(); after.append_array([Law.race(), Law.open_to(), Law.whose()])
+	check("one people to a game (the owner's, C-ㄷ-8: \"플레이어는 절대 한 게임에서 여러종족의 스킬을 얻지 못한다. 처음선택한 종족으로 끝까지 가는거야\"): nobody else can be sworn to on the way, nor once the run is finished, and nothing won afterwards changes it; each people's run leaves its own things alone; a new game, and the choice is there again",
+		kept == [[], [false, false, false, false], "elf", [10, 16], false] and after == [[], [false, false, false, false], false, false, false, false, true, "", Races.ORDER, ""]
+		and gifts == {"elf": ["wind", "scope"], "dwarf": ["tower", "ward"], "orc": ["cry", "steal"], "demon": ["whisper", "wings"]}, [kept, after, gifts])
+	# ---- developer mode's try: one people's things at a time, in place of your own; nothing of it in the save, nor without that mode
+	Store.save.law = Law.fix({"race": "elf", "done": Law.stages(), "won": ["elf"], "scope": "rifle"}); law = Store.save.law.duplicate(true); Store.settings.tryRace = "orc"; var tries := [Law.whose(), Law.scope_gun()]
+	Store.settings.dev = true; tries.append_array([Law.whose(), Law.has_active("cry"), Law.steals(), Law.has_active("wind"), Law.scope_gun(), Law.mount("sniper"), Law.race(), Law.open_to()]); Store.settings.tryRace = "nobody"; tries.push_back(Law.whose())
+	Store.settings.tryRace = ""; tries.push_back(Law.whose()); Store.settings.dev = false; Store.settings.tryRace = ""
+	check("developer mode's try of a people's things (for the owner to look at one without a run of its own): that people's alone and none of your own meanwhile; nothing of it in the save, nor without developer mode",
+		tries == ["elf", "rifle", "orc", true, true, false, "", false, "elf", [], "elf", "elf"] and Store.save.law == law, tries)
 
 func _law_kept() -> void:
-	var b := Law.blank()
+	var b := Law.blank(); var all4 := Law.stages()
 	var junk := [Law.fix(null), Law.fix("x"), Law.fix({"race": "human", "done": [10], "won": ["human", 3], "scope": "rifle"}), Law.fix({"race": 5, "won": "elf"})]
-	var shaped := Law.fix({"race": "demon", "done": [16.0, 10, 10, 99, "11", 12, NAN], "won": ["orc", "elf", "elf"], "scope": "sniper"})
+	var shaped := Law.fix({"race": "demon", "done": [16.0, 10, 10, 99, "11", 12, NAN], "won": [], "scope": "sniper"})
 	var full := Law.fix({"race": "dwarf", "done": [10, 11, 13, 16], "won": [], "scope": "sniper"}); var no_gun := Law.fix({"race": "", "done": [10], "won": ["elf"], "scope": "spoon"})
 	check("a save's law brought into shape: anything else is none; known peoples, stages and guns only, each once, in the game's order; every stage won is a finished run; no scope on a gun before the elf's run is done, none on what is no gun; nothing won without a people",
-		junk == [b, b, b, b] and shaped == {"race": "demon", "done": [10, 16], "won": ["elf", "orc"], "scope": "sniper"} and full == {"race": "", "done": [], "won": ["dwarf"], "scope": ""} and no_gun == {"race": "", "done": [], "won": ["elf"], "scope": ""}, [junk, shaped, full, no_gun])
+		junk == [b, b, b, b] and shaped == {"race": "demon", "done": [10, 16], "won": [], "scope": ""} and full == {"race": "dwarf", "done": all4, "won": ["dwarf"], "scope": ""} and no_gun == {"race": "elf", "done": all4, "won": ["elf"], "scope": ""}, [junk, shaped, full, no_gun])
+	# ---- a save from before 1.107.0, when a finished run lifted the oath and another people could be sworn to
+	var lifted := Law.fix({"race": "", "done": [], "won": ["elf"], "scope": "rifle"}); var other := Law.fix({"race": "orc", "done": [10, 11], "won": ["elf"], "scope": "rifle"}); var same := Law.fix(other)
+	Store.save = Store.save0(); Store.fix_save(); Store.save.law = {"race": "demon", "done": [10], "won": ["orc", "elf"], "scope": "rifle"}; Store.fix_save(); var several: Dictionary = Store.save.law.duplicate(true)
+	var waits := [Law.due(), Law.won(), Law.ended(), Law.whose(), Law.has_active("wind"), Law.steals(), Law.has_part("farscope"), Law.scope_gun(), Law.open_to(), Law.line(), Law.win(10, "elf"), Law.swear("dwarf"), Law.swear("demon"), Store.save.law == several]
+	var one := []
+	for r: String in ["elf", "orc"]: Store.save.law = several.duplicate(true); one.append_array([Law.swear(r), Store.save.law.duplicate(true), Law.due(), Law.has_active("wind"), Law.steals(), Law.scope_gun()])
+	check("a save from before with a finished run and another people sworn to since goes on as the one it finished; with several runs finished none of them counts until one is kept, one of those alone, and what the others left is gone, the elf's scope off its gun",
+		lifted == {"race": "elf", "done": all4, "won": ["elf"], "scope": "rifle"} and other == lifted and same == lifted and several == {"race": "", "done": [], "won": ["elf", "orc"], "scope": "rifle"}
+		and waits == [true, [], false, "", false, false, false, "", ["elf", "orc"], "끝까지 깬 종족 중 하나를 고를 차례", false, false, false, true]
+		and one == [true, lifted, false, true, false, "rifle", true, {"race": "orc", "done": all4, "won": ["orc"], "scope": ""}, false, false, true, ""], [lifted, other, several, waits, one])
 	# kept with the rest of a mode's progress; through the file (whose numbers come back as floats) and the account; not in the save code
 	Store.save = Store.save0(); Store.fix_save(); Store.save.cleared = [10, 11]; Store.save.erase("law"); Store.fix_save(); var before: Dictionary = Store.save.law.duplicate(true)
 	Store.set_mode("hard"); Law.swear("elf"); Law.win(10, "elf"); Law.win(13, "elf"); var hard: Dictionary = Store.save.law.duplicate(true)
@@ -19460,10 +19507,11 @@ func _law_fields(gm: Game) -> void:
 	gm.begin(13); gm.lose_match(); note_.call()
 	gm.begin(16); gm.finish(); note_.call()
 	gm.begin(13); gm.win_match(); note_.call()
+	gm.begin(10); gm.finish(); note_.call()   # (played again afterwards: as that people still, and nothing is finished twice)
 	var at := func(n: int, end := false) -> Dictionary: return {"race": "orc", "done": n, "of": 4, "end": end}
-	check("what counts for the run: a stage of 6 won as the people sworn to, a replay too (6-1 on your own, not its team battles; 6-2; 6-A; 6-B on your own), not a fall nor a win with 무적 on; the result sheet is told how far it is, and at the fourth that it is done",
-		res == [[{}, [], "clear"], [{}, [], "dead"], [at.call(1), [10], "clear"], [at.call(1), [10], "clear"], [{}, [10], "clear"], [at.call(2), [10, 11], "clear"], [{}, [10, 11], "lost"], [at.call(3), [10, 11, 16], "clear"], [at.call(4, true), [], "clear"]]
-		and god_on and Law.race() == "" and Law.won() == ["orc"], [res, god_on, Law.race(), Law.won()])
+	check("what counts for the run: a stage of 6 won as the people sworn to, a replay too (6-1 on your own, not its team battles; 6-2; 6-A; 6-B on your own), not a fall nor a win with 무적 on; the result sheet is told how far it is, and at the fourth that it is done; and the people stays the one it was",
+		res == [[{}, [], "clear"], [{}, [], "dead"], [at.call(1), [10], "clear"], [at.call(1), [10], "clear"], [{}, [10], "clear"], [at.call(2), [10, 11], "clear"], [{}, [10, 11], "lost"], [at.call(3), [10, 11, 16], "clear"], [at.call(4, true), [10, 11, 13, 16], "clear"], [at.call(4), [10, 11, 13, 16], "clear"]]
+		and god_on and Law.race() == "orc" and Law.won() == ["orc"], [res, god_on, Law.race(), Law.won()])
 	Store.settings.god = false; Store.god_run = false
 
 ## an elf's leap stops at what is over its head (1.101.0): a blade dancer in the ravine of 6-1, whose wind step took her up into the
@@ -19500,6 +19548,232 @@ func _law_lone(gm: Game, pl: Player, w: World, cam: Camera3D) -> void:
 	# a potion: a tenth of the warrior's own health
 	gm.begin(16); me = gm.rm.me; me.hp = 300.0; pl.hp = 300.0; var got := [gm.take_loot("hp"), me.hp, pl.hp]; me.hp = me.max_hp; pl.hp = me.hp; got.push_back(gm.take_loot("hp"))
 	check("a potion there gives a tenth of the warrior's own health (the orc's 1000: 100), and is left lying by one that is whole", got == [true, 400.0, 400.0, false], got)
+
+## 이지모드 in stage 6 (1.107.0, C-ㄷ-14, the owner's: "근데 6스테이지는 왜 이지모드가 적용안되는거지?"): your people's weapon goes off by
+## itself as the guns do. One elf of the wood alone on open ground, `off` metres before you and the crosshair `past` radians past
+## his edge; how many times you struck out, and what he lost
+func _law_loose(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: Camera3D, race: String, off: float, o := {}) -> Dictionary:
+	var rm: Realm = gm.rm; var me: Realm.Fighter = rm.me; var g: Guns = gm.guns; var kit := rm.kit
+	_wood_alone(en); kit.clear(); g.trigger = false; g.ads_held = false; g.auto_fire = false
+	if me.race != race: rm.become(me, race)
+	me.max_hp = float(ModeLone.HP[race]); me.hp = me.max_hp; me.inv = 0.0; me.ult_t = 0.0; me.gauge = 0.0; me.combo = 0; me.since_swing = 9.0; me.swing_t = 0.0; me.shield = 0.0; rm.refit(me); me.idle_t = 9.0
+	pl.reset(-78.0, -4.0, -PI / 2.0); pl.invuln = 0.0   # (fifty metres of flat, open ground beside the path)
+	var e := _wood_elf(en, "elf_mage", -78.0 + off, 0.0, -4.0); e.T = e.T.duplicate(); e.T.sight = 0.0; e.max_hp = float(o.get("hp", 5000.0)); e.hp = e.max_hp
+	_wood_tick(gm, en, pl, g, pr, w, cam, 0.1); var past := float(o.get("past", 0.0)); var run := float(o.get("run", 0.0))
+	if o.has("smoke"): kit.lay("smoke", Vector3(-78.0 + off * 0.5, 0.0, -4.0), me, 3.0, 60.0)
+	if o.has("combo"): me.combo = int(o.combo); me.since_swing = 0.0
+	if o.has("ult"): me.ult_t = 60.0
+	if o.has("inv"): (rm.mode as ModeLone).proxies[e.get_instance_id()].inv = 60.0
+	if o.has("dagger"): (rm.mode as ModeLone).proxies[e.get_instance_id()].parry_t = 60.0
+	var wall_: Phys.Box = Phys.add_collider(-78.0 + off * 0.5, 0.0, -7.0, -77.6 + off * 0.5, 4.0, -1.0) if o.has("wall") else null
+	g.auto_fire = bool(o.get("easy", true)); g.trigger = bool(o.get("pull", false)); g.ads_held = bool(o.get("alt", false))
+	var atk0 := me.atk; var hit0 := me.atk_hits; var most := 0.0; var sealed := false; var z0 := e.pos.z; var way := 1.0
+	for i in roundi(float(o.get("t", 1.2)) * 60.0):
+		if run > 0.0:   # (to and fro across your sight, the crosshair on him all the while)
+			e.pos.z += way * run / 60.0
+			if absf(e.pos.z - z0) > 6.0: way = -signf(e.pos.z - z0)
+		var to := e.pos + Vector3(0, e.H * 0.6, 0) - pl.pos - Vector3(0, pl.eye, 0); var turn := (atan(e.R / off) + past) if past > 0.0 else 0.0
+		pl.yaw = atan2(-to.x, -to.z) + turn; pl.pitch = atan2(to.y, Vector2(to.x, to.z).length()); pl.update(0.0, cam, 0.0)
+		w.wood.update(1.0 / 60.0, pl); g.update(1.0 / 60.0); gm.update(1.0 / 60.0)
+		most = maxf(most, me.heat); sealed = sealed or me.seal_t > 0.0
+	g.auto_fire = false; g.trigger = false; g.ads_held = false
+	if wall_ != null: Phys.remove_collider(wall_)
+	var out := {"n": me.atk - atk0, "hits": me.atk_hits - hit0, "lost": e.max_hp - e.hp, "heat": most, "sealed": sealed, "charge": me.charge, "ammo": me.ammo}
+	return out
+
+func _law_easy(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: Camera3D) -> void:
+	Store.save = Store.save0(); Store.save.cleared = Array(Store.playable()); Store.fix_save(); Law.swear("elf"); Store.settings.realmMode = "solo"
+	gm.begin(10); var go := func(race: String, off: float, o := {}) -> Dictionary: return _law_loose(gm, pl, en, pr, w, cam, race, off, o)
+	var near := {"elf": 30.0, "dwarf": 8.0, "orc": 2.2, "demon": 20.0}; var by_it := {}; var hard := {}
+	for r: String in Races.ORDER:
+		by_it[r] = go.call(r, near[r], {"past": 0.02 if r != "orc" else 0.0}); hard[r] = go.call(r, near[r], {"easy": false})
+	check("이지모드 in stage 6 (1.107.0, C-ㄷ-14; it had none until then): each of the four peoples' weapons goes off by itself at an elf the crosshair is all but on (0.02 past his edge) within its reach, bent onto him as the guns' shots are, and strikes him; in 하드모드 (and with the app's and a tablet's switch off) none does",
+		Races.ORDER.all(func(r: String) -> bool: return int(by_it[r].n) >= 1 and int(by_it[r].hits) >= 1 and float(by_it[r].lost) > 30.0 and int(hard[r].n) == 0 and float(hard[r].lost) == 0.0), [by_it, hard])
+	var not_so := {"far off his edge": go.call("elf", 30.0, {"past": 0.06}), "smoke between": go.call("elf", 30.0, {"smoke": true}), "a wall between": go.call("elf", 30.0, {"wall": true}), "a wall before the sword": go.call("orc", 9.0, {"combo": 2, "t": 0.9, "wall": true}), "his dagger held up": go.call("elf", 30.0, {"dagger": true}), "out of harm's way still": go.call("elf", 30.0, {"inv": true}), "the cannon at 20 m": go.call("dwarf", 20.0), "the staff at 48 m": go.call("demon", 48.0), "the sword at 6 m": go.call("orc", 6.0)}
+	check("...and not when he is out of it: the crosshair 0.06 off, smoke or a wall between, his dagger held up to turn it back at you, one just stepped in whom nothing can hurt, farther than the weapon is any use (the cannon at 20 m, the staff at 48, the sword at 6)",
+		not_so.values().all(func(q: Dictionary) -> bool: return int(q.n) == 0), [not_so])
+	var wave := [go.call("orc", 9.0, {"combo": 2, "t": 0.9}), go.call("orc", 9.0, {"ult": true, "t": 1.5})]
+	check("...the sword is swung at one 9 m off when the blow to come sends its wave: the third, and every one of the warlord's", int(wave[0].n) == 1 and int(wave[0].hits) == 1 and int(wave[1].n) >= 2 and int(wave[1].hits) >= 2, wave)
+	var run := [go.call("elf", 35.0, {"run": 5.0, "t": 6.0}), go.call("demon", 25.0, {"run": 5.0, "t": 6.0})]
+	check("...an arrow and an ember are sent where one on the run will be: he runs to and fro at 5 m/s across your sight, 35 m and 25 m off, the crosshair on him, and most of them strike", run.all(func(q: Dictionary) -> bool: return int(q.n) >= 12 and float(q.hits) >= 0.75 * float(q.n)), run)
+	var hot: Dictionary = go.call("demon", 12.0, {"t": 9.0}); var mine: Dictionary = go.call("demon", 12.0, {"t": 9.0, "pull": true})
+	check("...the demon's staff rests by itself before it would seal itself, and goes on (nine seconds of it); with the trigger held it is yours, and seals as ever", not bool(hot.sealed) and float(hot.heat) >= 90.0 and int(hot.n) >= 35 and bool(mine.sealed), [hot, mine])
+	var draw: Dictionary = go.call("elf", 30.0, {"alt": true, "t": 1.5})
+	check("...nothing goes off by itself while the right button is held: the elf's heavy shot is drawn, yours to let go", int(draw.n) == 0 and float(draw.charge) > 1.0, draw)
+	# what is theirs but not a person: a giant turret yes, one the wood's puffballs no
+	var kit: RealmKit = gm.rm.kit; go.call("elf", 30.0, {"easy": false, "t": 0.1}); _wood_alone(en); var at := pl.pos + Vector3(9.0, 0, 0); var foe := Realm.Fighter.new(); foe.team = "them"
+	pl.yaw = -PI / 2.0; pl.pitch = -0.02; pl.update(0.0, cam, 0.0); gm.update(1.0 / 60.0); var seen := []
+	for kind: String in ["puff", "turret", "crystal"]:
+		var th := kit.add_thing({"kind": "puff" if kind == "puff" else kind + "x", "pos": at, "r": 0.8, "h": 2.4, "hp": 900.0, "max": 900.0, "team": "them"})
+		if kind == "crystal": th.elems = ["physical"]
+		gm.rm.me.fire_t = 0.0; seen.push_back(kit.by_itself(gm.rm.me, 0.0) != null); kit.things.erase(th)
+	check("...something of theirs right under the crosshair is shot at too, but not a puffball of the wood's (yours to time), nor what your people's blows do nothing to (6-A's crystals)", seen == [false, true, false], seen)
+	gm.guns.auto_fire = false
+
+## the four peoples' ultimates of stage 6 as they are shown (1.107.0, C-ㄷ-14, the owner's: "솔직히 각 종족들의 궁극기가 이펙트가 불분명하고
+## 범위도 잘 모르겠어. 좀 눈에 띄게 해봐."; UltArt): each one's line is where it ends by the rules, on the ground there, in your side's
+## colour or the danger red; it comes and goes with what it shows. (How it is drawn: aim.tscn's _ult_check)
+func _law_ults(gm: Game, pl: Player, en: Enemies, cam: Camera3D) -> void:
+	Store.save = Store.save0(); Store.save.cleared = Array(Store.playable()); Store.fix_save(); Law.swear("elf"); Store.settings.realmMode = "sanctum"; seed(620)
+	gm.begin(10); var rm: Realm = gm.rm; var kit := rm.kit; var look := rm.look; var md: ModeSanctum = rm.mode; var me: Realm.Fighter = rm.me; rm.ai_off = true; rm.log_on = true
+	var A := Vector3(-78.0, 0.0, -4.0); var DT := 1.0 / 60.0; var g: Guns = gm.guns   # (fifty metres of flat, open ground beside the path)
+	var step := func(secs: float) -> void:
+		for i in maxi(1, roundi(secs / DT)): pl.update(DT, cam, 0.0); gm.rm.update(DT)
+	# everyone whole and far off, nothing lying about; you one of a people on the path, looking east
+	var set_up := func(race: String, at := A) -> void:
+		kit.clear(); md.overtime = false; md.set_phase("fight"); var i := 0
+		for f: Realm.Fighter in rm.all:
+			f.runes = {"a": "", "b": "", "c": ""}; rm.mend(f); f.gauge = 0.0; f.ult_t = 0.0; f.cast_t = 0.0; f.max_hp = 9000.0; f.hp = 9000.0; f.brain.erase("ult_at")
+			if not f.me: f.pos = Vector3(-132.0 + i * 3.0, 0.0, 18.0 if f.team == "us" else -18.0); f.vel = Vector3.ZERO; i += 1
+		rm.become(me, race); rm.mend(me); me.gauge = 0.0; me.ult_t = 0.0; me.pos = at; pl.reset(at.x, at.z, -PI / 2.0); pl.pos = at; g.trigger = false; g.ads_held = false; rm.press.clear(); pl.in_f = 0.0; step.call(0.7); rm.log.clear()
+	var one := func(team: String, race: String) -> Realm.Fighter:
+		if team == "me": return me
+		for f: Realm.Fighter in rm.all: if f.team == team and f.race == race and not f.me: return f
+		return null
+	var areas := func() -> Array: return look.root.get_children().filter(func(n: Node) -> bool: return n is UltArt.Area and not n.is_queued_for_deletion())
+	var told := func(a: UltArt.Area, what: String) -> Variant: return (a.mark.material_override as ShaderMaterial).get_shader_parameter(what)
+	# whether that is where it ends by the rules, all round: two centimetres within its line one is in it, two past it not
+	var ends := func(fd: Dictionary, r: float) -> bool:
+		var c: Vector3 = fd.pos
+		return range(16).all(func(i: int) -> bool: var d := Vector3(cos(i * TAU / 16.0), 0.0, sin(i * TAU / 16.0)); return kit.inside(fd, c + d * (r - 0.02)) and not kit.inside(fd, c + d * (r + 0.02)))
+	# ---- the three that lie on the ground, yours and one of theirs
+	var lines := {}
+	for q: Array in [["elf", "star", 9.0], ["dwarf", "dome", 6.0], ["demon", "furnace", 10.0]]:
+		for team: String in ["me", "them"]:
+			set_up.call(q[0]); var f: Realm.Fighter = one.call(team, q[0]); pl.pitch = -0.12
+			if team == "them": f.pos = A + Vector3(24.0, 0, 0); f.aim = Vector3(-1, 0, 0); f.yaw = PI / 2.0; f.brain.ult_at = A + Vector3(30.0, 0, 0)
+			step.call(0.05); f.gauge = 1000.0; kit.ult(f); step.call(0.25); var fd: Dictionary = kit.fields.filter(func(x): return UltArt.KIND.has(x.kind)).back(); var a: UltArt.Area = fd.node
+			lines["%s %s" % [team, q[1]]] = [a.kind == q[1] and fd.kind == q[1], a.r == q[2], ends.call(fd, a.r), a.position.distance_to(fd.pos) < 0.001 and a.mark.scale.x > a.r and a.mark.scale.y >= 4.5, a.foe == (team == "them"),
+				told.call(a, "u_line") == UltArt.rgb(Tele.DANGER if team == "them" else UltArt.OWN[q[1]][0]) and told.call(a, "u_foe") == (1.0 if team == "them" else 0.0), told.call(a, "u_k") == 1.0 and a.visible]
+	check("stage 6's ultimates (the owner's: \"범위도 잘 모르겠어. 좀 눈에 띄게 해봐\", C-ㄷ-14): the line of each of the three that lie on the ground (the elves' star 9 m, the dwarves' steam 6, the demons' fire 10), yours and one of theirs, is where it ends by the rules, all round: two centimetres within it one is in it, two past it not; in your people's own colour, one of theirs in the danger red with its stripes",
+		lines.size() == 6 and lines.values().all(func(l: Array) -> bool: return l.all(func(ok) -> bool: return ok == true)), lines)
+	# ---- the orc's: as far as his sword's waves strike
+	var waves := {}
+	for rune: String in ["", "orc_giant"]:
+		set_up.call("orc"); me.runes.a = rune; me.gauge = 1000.0; kit.ult(me); step.call(0.3); var early: int = areas.call().size(); step.call(0.5); var a: UltArt.Area = look._rages[me.id][0] if look._rages.has(me.id) else null
+		var e: Realm.Fighter = one.call("them", "elf"); var hits := []; var far := kit.wave_reach(me)
+		for d: float in [far - 0.05, far + e.R + 0.65]:   # (his body's width, and a frame of the wave's flight)
+			e.pos = A + Vector3(d, 0, 0); me.ult_t = 8.0; me.swing_t = 0.0; me.fire_t = 0.0; rm.log.clear(); g.trigger = true; step.call(0.9); g.trigger = false; step.call(1.0)
+			hits.push_back(rm.log.filter(func(x): return x[0] == "hurt" and int(x[1]) == e.id and str(x[5]) == "wave").size())
+		waves[rune] = [early, a != null and a.kind == "rage" and is_equal_approx(a.r, far) and not a.foe, roundi(far * 10.0), hits[0] >= 1, hits[1]]
+	set_up.call("elf"); var ork: Realm.Fighter = one.call("them", "orc"); ork.pos = A + Vector3(20.0, 0, 0); ork.yaw = PI / 2.0; ork.aim = Vector3(-1, 0, 0); ork.gauge = 1000.0; kit.ult(ork); step.call(0.8); var his: UltArt.Area = look._rages[ork.id][0]; var safe := [his.foe, his.r - kit.wave_reach(ork) < 1.0]
+	for k: float in [-0.95, 0.02]:
+		me.pos = ork.pos - Vector3(his.r + k, 0, 0); pl.pos = me.pos; me.inv = 0.0; ork.ult_t = 8.0; rm.log.clear()
+		for i in 60: ork.aim = Vector3(-1, 0, 0); kit.act(ork, {"fire": true}, 0.0); step.call(DT)
+		step.call(0.8); safe.push_back(rm.log.filter(func(x): return x[0] == "hurt" and int(x[1]) == me.id and str(x[5]) == "wave").size() > 0)
+	check("...the orc's, once he has roared, is as far off as the waves of his sword strike: whoever of theirs stands within yours is met by them (14.2 m; 20.2 with the giant's rune), whoever is a body's width and more past it is not; past the line of one of theirs none of his strikes you",
+		waves[""] == [0, true, 142, true, 0] and waves["orc_giant"] == [0, true, 202, true, 0] and safe == [true, true, true, false], [waves, safe])
+	# ---- how far the dwarf's turret shoots: its dashed line
+	set_up.call("dwarf"); me.gauge = 1000.0; kit.ult(me); step.call(0.1); var dm: Dictionary = kit.fields.filter(func(x): return x.kind == "dome").back(); var T: Vector3 = dm.pos; var past: float = told.call(dm.node, "u_far"); var mark_e: Realm.Fighter = one.call("them", "orc"); var shoots := []
+	for d: float in [past - 0.3, past + 0.4]:   # (east of it, along the open ground)
+		mark_e.pos = T + Vector3(d, 0, 0); step.call(0.1); shoots.push_back((dm.thing as Dictionary).aim != null)
+	check("...and a dashed line as far from the dwarf's turret as it shoots, over the ground (its 26 m are from its eye, four metres up): it turns on one a step within it, not on one a step past it", past > 25.0 and past < 26.0 and shoots == [true, false], [past, shoots, (dm.thing as Dictionary).get("top")])
+	# ---- on uneven ground what stands on the line stands on the ground there; and it goes with the demon, who walks
+	var at := Vector3.ZERO; var most := 0.0
+	for x in range(-70, 71, 7):
+		for z in range(-42, 43, 7):
+			var c := Vector3(x, 0, z); c.y = Phys.ground_at(c.x, 1.0, c.z, 0.3); var hh := range(24).map(func(i: int) -> float: return Phys.ground_at(c.x + cos(i * TAU / 24.0) * 10.0, c.y + 1.6, c.z + sin(i * TAU / 24.0) * 10.0, 0.12) - c.y); var d: float = hh.max() - hh.min()
+			if c.y < 0.6 and hh.min() > -2.0 and d < 1.7 and hh.filter(func(v: float) -> bool: return absf(v) > 0.2).size() > most: most = hh.filter(func(v: float) -> bool: return absf(v) > 0.2).size(); at = c
+	var lies := func(a: UltArt.Area) -> int:   # (at how many of its 72 places it is on what a ray from over them meets)
+		return range(UltArt.SIDES).filter(func(i: int) -> bool:
+			var w := a.position + Vector3(cos(i * TAU / UltArt.SIDES) * a.r, 1.6, sin(i * TAU / UltArt.SIDES) * a.r); var y: float = w.y - Phys.rh_t if Phys.raycast_static(w, Vector3.DOWN, 6.0) else 0.0; return absf(a.position.y + a.hs[i] - y) < 0.06).size()
+	set_up.call("demon"); me.gauge = 1000.0; kit.ult(me); step.call(0.2); var fire: UltArt.Area = kit.fields.filter(func(x): return x.kind == "furnace").back().node; var goes := []; pl.in_f = 1.0
+	for i in 60: step.call(DT); goes.push_back(fire.position.distance_to(me.pos))
+	pl.in_f = 0.0; var walked: float = me.pos.distance_to(A); me.pos = at; pl.pos = at; pl.vel = Vector3.ZERO; step.call(0.4)
+	var uneven := [most, lies.call(fire), fire.position.distance_to(me.pos) < 0.05, told.call(fire, "u_mid").distance_to(me.pos) < 0.05]
+	check("...what stands on the line stands on the ground there: where a good part of the ring is on steps and roots, all but the very edges of them; and the demon's goes with him as he walks", most >= 4 and uneven[1] >= 62 and uneven[2] and uneven[3] and walked > 3.0 and goes.max() < 0.15, [at, uneven, walked, goes.max()])
+	# ---- it goes when what it shows is over, and is out of the world soon after
+	var over := {}; var gone := func(why: String) -> void: step.call(0.05); var n: int = areas.call().size(); step.call(0.6); over[why] = [n, areas.call().size()]
+	set_up.call("elf"); pl.pitch = -0.1; me.gauge = 1000.0; step.call(0.1); kit.ult(me); step.call(3.7); gone.call("the star, its arrows down")
+	set_up.call("dwarf"); me.gauge = 1000.0; kit.ult(me); step.call(0.5); kit.hurt_thing(kit.things.filter(func(x): return x.kind == "turret").back(), 1e9, "physical", one.call("them", "orc")); gone.call("the turret broken")
+	set_up.call("demon"); me.gauge = 1000.0; kit.ult(me); step.call(0.5); me.inv = 0.0; rm.slay(me, null); gone.call("the demon down")
+	for why: String in ["its time over", "he falls", "another people", "all of it cleared"]:
+		set_up.call("orc"); me.gauge = 1000.0; kit.ult(me); step.call(0.8); var was: int = look._rages.size()
+		match why:
+			"its time over": me.ult_t = 0.04
+			"he falls": me.inv = 0.0; rm.slay(me, null)
+			"another people": rm.become(me, "elf"); me.ult_t = 0.0
+			"all of it cleared": kit.clear(); me.ult_t = 0.0
+		gone.call("the orc: " + why); over["the orc: " + why].append_array([was, look._rages.size()])
+	set_up.call("orc"); var al: Realm.Fighter = one.call("us", "demon"); rm.become(al, "orc"); al.gauge = 1000.0; kit.ult(al); var th_: Realm.Fighter = one.call("them", "orc"); th_.gauge = 1000.0; kit.ult(th_); step.call(0.9)
+	var others := [look._rages.has(al.id) and look._rages[al.id][0] == null, look._rages.has(th_.id) and look._rages[th_.id][0] != null and (look._rages[th_.id][0] as UltArt.Area).foe, look._rages.has(me.id)]; rm.become(al, "demon")
+	check("...each is over with what it shows (fading for less than half a second, then out of the world): the star when its arrows are down, the steam when the turret is broken, the fire when the demon falls, the orc's when his rage is out, or he is down, or another people, or all of it is cleared away; one of theirs in his rage has his line as well, one of yours only his flames",
+		over.values().all(func(o: Array) -> bool: return o[0] <= 1 and o[1] == 0) and over.size() == 7 and over.values().slice(3).all(func(o: Array) -> bool: return o[2] == 1 and o[3] == 0) and others == [true, true, false], [over, others])
+	# ---- where the elves' would come down, before it is called
+	var there := []; var not_there := []
+	for q: Array in [[0.0, -0.35], [0.0, -0.1], [0.0, 0.0], [0.4, 0.25], [-0.6, -0.05], [2.2, -0.02]]:
+		set_up.call("elf"); pl.yaw = -PI / 2.0 + q[0]; pl.pitch = q[1]; me.gauge = 1000.0; step.call(0.3); var a: UltArt.Area = look._aim
+		if a == null or not told.call(a, "u_k") > 0.5: there.push_back("none"); continue
+		var place := a.position; kit.ult(me); var fd: Dictionary = kit.fields.filter(func(x): return x.kind == "star").back(); step.call(0.05); there.push_back([a.r == float(fd.r) and a.kind == "aim", snappedf(place.distance_to(fd.pos), 0.001), look._aim == null, areas.call().size() == 1])
+	set_up.call("elf"); me.gauge = 990.0; step.call(0.3); not_there.push_back(look._aim == null); me.gauge = 1000.0; md.set_phase("wait"); step.call(0.3); not_there.push_back(look._aim == null or not rm.mode.held(me)); md.set_phase("fight")
+	for r: String in ["dwarf", "orc", "demon"]: set_up.call(r); me.gauge = 1000.0; step.call(0.3); not_there.push_back(look._aim == null)
+	set_up.call("elf"); pl.pitch = -0.15; me.gauge = 1000.0; step.call(0.5); var lit := [snappedf(told.call(look._aim, "u_k"), 0.01)]; one.call("them", "orc").pos = look._aim.position + Vector3(5.0, 0, 0); step.call(0.3); lit.push_back(told.call(look._aim, "u_k")); rm.slay(me, null); step.call(0.5); lit.push_back(look._aim == null)
+	check("...with the elf's gauge full a dashed line shows where his rain of stars would come down, and it comes down just there, whether he looks at the ground before him, far off, up or at a wall; brighter once one of theirs is in it, gone once it is called or he is down; none before the gauge is full, nor for the other peoples",
+		there.all(func(t) -> bool: return t is Array and t[0] and t[1] < 0.01 and t[2] and t[3]) and not_there == [true, true, true, true, true] and lit == [0.75, 1.0, true], [there, not_there, lit])
+	# ---- its arrows: each that strikes someone comes down on him, others about it, all within the line, out of the circle in the sky
+	set_up.call("elf"); pl.pitch = -0.1; me.gauge = 1000.0; step.call(0.1); kit.ult(me); var st: Dictionary = kit.fields.filter(func(x): return x.kind == "star").back(); step.call(0.3); var v: Realm.Fighter = one.call("them", "orc"); v.pos = (st.pos as Vector3) + Vector3(4.0, 0, 0); look._rain = null; look.star(v.pos, true, false, st); var rain: Array = look._rain.list if look._rain != null else []
+	var falls := [rain.size(), rain.size() > 0 and (rain[0][1] as Vector3).distance_to(v.pos + Vector3(0, 0.9, 0)) < 0.01, rain.all(func(x: Array) -> bool: return Vector2(x[1].x - st.pos.x, x[1].z - st.pos.z).length() < 9.0 and absf(x[0].y - x[1].y) > 11.0 and x[5] == 0.0)]
+	look.star(v.pos, true, true, st); falls.push_back(look._rain.list.back()[5]); step.call(4.5); falls.append_array([look._rain.list.size(), look._rain.arrows.visible, look._rain.rings.visible])
+	check("...its arrows are seen to fall: the one that strikes somebody all the way down onto him, two more beside it (one on 낮음) that strike nobody, every one of them within the line; red from one of theirs; none left when it is over", falls == [3 if not UltArt.plain else 2, true, true, 1.0, 0, false, false], [falls, UltArt.plain])
+	# ---- what the settings ask of it
+	var calm := []
+	for q: Array in [[false, false], [true, true]]:
+		Store.settings.flashLess = q[0]; Store.settings.motionLess = q[1]; set_up.call("demon"); var fo: Realm.Fighter = one.call("them", "demon"); fo.pos = A + Vector3(20, 0, 0); fo.gauge = 1000.0; kit.ult(fo); var beats := {}; var turns := {}; var a: UltArt.Area = kit.fields.back().node
+		for i in 40: step.call(DT); beats[snappedf(told.call(a, "u_beat"), 0.01)] = true; turns[snappedf(told.call(a, "u_turn"), 0.01)] = true
+		calm.push_back([beats.size() > 1, turns.size() > 1])
+	Store.settings.flashLess = false; Store.settings.motionLess = false
+	check("...with 번쩍임 줄이기 and 움직임 줄이기 the line of one of theirs does not beat, and nothing within it turns", calm == [[true, true], [false, false]], calm)
+	# ---- in words
+	var said := {}; var hu := RealmHud.new()
+	for r: String in Races.ORDER: set_up.call(r); me.gauge = 1000.0; said[r] = [RealmHud.reach(rm, me), hu.prompt(rm, me, false).ends_with(" · " + RealmHud.reach(rm, me)), hu.prompt(rm, me, true) == "비기 버튼 · %s\n%s" % [Races.R[r].ult, RealmHud.reach(rm, me)], hu.chips(rm, me)[5][3]]
+	set_up.call("orc"); me.runes.a = "orc_giant"; said["the giant's rune"] = [RealmHud.reach(rm, me)]
+	var M = load("res://scripts/main.gd"); var bold: FontFile = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-SemiBold.ttf"); var mono: FontFile = load("res://fonts/ibmplexmono_IBMPlexMono-SemiBold.ttf").duplicate(); mono.fallbacks = [bold]; var meets := []; var widest := 0.0
+	for r: String in Races.ORDER + ["star", "dome", "furnace"]:   # (as _prompt draws them, the ready line and the danger line, at every size of phone and tablet and beside a camera hole)
+		var ready := Races.ORDER.has(r); var words := "적 %s 안 · 바깥까지 10 m" % RealmHud.PERIL[r] if not ready else ""
+		if ready: set_up.call(r); me.runes.a = "orc_giant" if r == "orc" else ""; me.gauge = 1000.0; words = hu.prompt(rm, me, true)
+		var wide := (Array(words.split("\n")).map(func(l: String) -> float: return mono.get_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x).max() as float) + 16.0 if ready else bold.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 26.0; widest = maxf(widest, wide)
+		for q: Array in [[Vector2(915, 412), [0.0, 0.0, 0.0, 0.0]], [Vector2(780, 360), [0.0, 0.0, 0.0, 0.0]], [Vector2(740, 320), [0.0, 0.0, 0.0, 0.0]], [Vector2(915, 572), [0.0, 0.0, 0.0, 0.0]], [Vector2(915, 412), [32.0, 0.0, 24.0, 0.0]], [Vector2(780, 360), [32.0, 0.0, 24.0, 0.0]], [Vector2(740, 320), [32.0, 0.0, 24.0, 0.0]]]:
+			var s: Vector2 = q[0]; var box := Rect2(s.x / 2.0 - wide / 2.0, s.y / 2.0 + (55.0 if ready else 50.0), wide, 39.0 if ready else 27.0); var b: Dictionary = M.touch_buttons_for(s, q[1], false, true); var pad: Rect2 = M.touch_rects_for(s, q[1]).pad
+			for k: String in b: if (b[k][0] as Vector2).clamp(box.position, box.end).distance_to(b[k][0]) < float(b[k][1]) + 2.0: meets.push_back([r, s, k, snappedf(wide, 1.0)])
+			if box.intersects(pad): meets.push_back([r, s, "pad", snappedf(wide, 1.0)])
+	check("...and on a phone or a tablet neither those words nor the danger's meet a button or the arrows, at any size, nor beside a camera hole", meets.is_empty() and widest > 100.0, [meets, widest])
+	var red := []; set_up.call("elf"); var fe: Realm.Fighter = one.call("them", "elf"); fe.brain.ult_at = A + Vector3(4.0, 0, 0); red.push_back(RealmHud.peril(rm, me)); fe.gauge = 1000.0; kit.ult(fe); step.call(0.1); red.push_back(RealmHud.peril(rm, me))
+	me.pos = A + Vector3(-4.95, 0, 0); red.push_back(RealmHud.peril(rm, me)); me.pos = A + Vector3(-5.05, 0, 0); red.push_back(RealmHud.peril(rm, me)); me.pos = A; me.alive = false; red.push_back(RealmHud.peril(rm, me)); me.alive = true
+	set_up.call("elf"); me.gauge = 1000.0; pl.pitch = -1.2; step.call(0.1); kit.ult(me); step.call(0.1); red.push_back(RealmHud.peril(rm, me))
+	check("...and the screen says how far: each people's own once its gauge is full (after its name under the crosshair, on a phone under it, and on its key's square), and, in one of theirs, which it is and how far it is to its edge, there as soon as you are in it and gone as you step out",
+		said == {"elf": ["점선 안 반지름 9 m", true, true, "준비 · 9 m"], "dwarf": ["방벽 6 m · 사격 26 m", true, true, "준비 · 6 m"], "orc": ["검기 14 m", true, true, "준비 · 14 m"], "demon": ["내 둘레 10 m", true, true, "준비 · 10 m"], "the giant's rune": ["검기 20 m"]}
+		and red == ["", "적 별빛 유성우 안 · 바깥까지 5 m", "적 별빛 유성우 안 · 바깥까지 1 m", "", "", ""], [said, red])
+	# ---- what is first seen in the thick of the fight is made ready before it (1.105.0's rule, Rehearsal)
+	var kept := {}; var bows := []; var need := {"elf": ["arrow", "mark", "ring", "sky", "wall"], "dwarf": ["dome", "mark"], "orc": ["coat", "mark", "wall", "wave"], "demon": ["mark", "wall"]}
+	for q: Array in [["elf", 10], ["dwarf", 10], ["orc", 16], ["demon", 16]]:
+		Store.save.law = Law.blank(); Law.swear(q[0]); Store.settings.realmMode = "solo"; gm.begin(q[1]); rm = gm.rm; me = rm.me; var ready := {}; var used := {}
+		for it: Array in rm.look.first(): if it[1] is ShaderMaterial: ready[UltArt._shaders.find_key((it[1] as ShaderMaterial).shader)] = true
+		var led := en.first(); bows.push_back([en.list.any(func(x: Enemies.Foe) -> bool: return Folk.KINDS.has(x.type)), ["aim0", "aim1"].all(func(k: String) -> bool: return led.any(func(it: Array) -> bool: return it[1] == en.folk._mats.get(k)))])
+		me.max_hp = 1e6; me.hp = 1e6; pl.pitch = -0.2; me.gauge = 1000.0; step.call(0.2); rm.kit.ult(me)
+		for i in 90:
+			g.trigger = q[0] == "orc"; me.hp = 1e6; step.call(DT)
+			for n: Node in rm.look._root().find_children("*", "GeometryInstance3D", true, false):
+				var k = UltArt._shaders.find_key((n as GeometryInstance3D).material_override.shader) if (n as GeometryInstance3D).material_override is ShaderMaterial else null
+				if k != null: used[k] = true
+		g.trigger = false; var u := used.keys(); u.sort(); kept[q[0]] = [u == need[q[0]], used.keys().all(func(k) -> bool: return ready.has(k)), u]
+	Store.save.law.won = ["dwarf"]; gm.begin(1); var HT := en.turret; var mine := {}
+	for it: Array in en.first(): if it[1] is ShaderMaterial: mine[UltArt._shaders.find_key((it[1] as ShaderMaterial).shader)] = true
+	check("...everything of them that is first seen in the middle of a fight is drawn behind the briefing beforehand: each people's own in stage 6, the line of light its archers aim with, and the wall of the turret the dwarf leaves you", kept.values().all(func(k: Array) -> bool: return k[0] and k[1]) and mine.has("dome") and mine.has("mark") and bows.any(func(b: Array) -> bool: return b[0]) and bows.all(func(b: Array) -> bool: return b[0] == b[1]), [kept, mine.keys(), bows])
+	# ---- the dwarf's reward has the same wall (HeroTower, stages 1 to 5)
+	for x in en.list.duplicate(): if x.type != "thug" or x.boss or x.helmet or en.list.size() > 1 and x != en.list[0]: en.vanish(x)
+	var him: Enemies.Foe = en.list[0]; him.hp = 1e6; him.pos = Vector3(60.0, 0.0, 60.0); pl.reset(0.0, 6.0, 0.0); pl.grounded = true; HT.gauge = HeroTower.full(); var up := HT.press(); HT.update(DT); var D := HT.dome; var B := HT.body
+	var wall := [up, D != null and D.r == float(Races.ULT.dwarf.r) and D.kind == "dome" and not D.foe, range(16).all(func(i: int) -> bool: var d := Vector3(cos(i * TAU / 16.0), 0.0, sin(i * TAU / 16.0)); return HT.inside(B.pos + d * 5.98) and not HT.inside(B.pos + d * 6.02)), told.call(D, "u_far")]
+	var shot_at := []; var line_: float = told.call(D, "u_far"); var eye := B.pos + Vector3(0.0, TurretArt.EYE * B.k, 0.0); var open_ := Vector3.ZERO
+	for i in 48:   # (a way over the yard with nothing between)
+		var d := Vector3(cos(i * TAU / 48.0), 0.0, sin(i * TAU / 48.0))
+		if open_ == Vector3.ZERO and [-0.35, 0.35].all(func(k: float) -> bool: var at_ := B.pos + d * (line_ + k); return absf(Phys.ground_at(at_.x, 3.0, at_.z, 0.3) - B.pos.y) < 0.01 and Phys.line_of_sight(eye, at_ + Vector3(0.0, him.H * 0.55, 0.0))): open_ = d
+	for k: float in [-0.35, 0.35]:
+		him.pos = B.pos + open_ * (line_ + k); him.alert = true; HT.near = null; HT._look_t = 0.0; HT.update(DT); shot_at.push_back(HT.near == him)
+	HT.left = 0.01; HT.update(DT); wall.append_array([HT.dome == null, HT._thin.size()])
+	for i in 40: HT.update(DT)
+	wall.push_back(HT._thin.size())
+	check("...and the turret the dwarf leaves you stands in the same wall: six metres round it, where it ends for whoever is scalded in it; its dashed line as far off as it shoots; thinned out and gone when the turret is", wall.slice(0, 3) == [true, true, true] and absf(float(wall[3]) - past) < 0.05 and shot_at == [true, false] and wall.slice(4) == [true, 1, 0], [wall, shot_at, open_])
+	Store.save.law = Law.blank(); gm.begin(1)
 
 ## 6-A: you are the one of the party you swore to be, to the end; down for good, you look on with one still standing
 func _law_party(gm: Game, pl: Player, w: World, cam: Camera3D) -> void:
@@ -19539,23 +19813,24 @@ func _law_party(gm: Game, pl: Player, w: World, cam: Camera3D) -> void:
 	check("...what the others win with you down is the raid won, your people's run a stage further; the last of them down as well, it is lost",
 		won == ["won", "clear", false, {"race": "orc", "done": 1, "of": 4, "end": false}, [13]] and lost == ["lost", "lost", [13]], [won, lost])
 
-## what the elf's run leaves the 주인공, 바람걸음 (the owner's: "주인공이속10프로 회피율50프로"): a tenth faster on their feet, and half of the
-## attacks on them slipped, each whole or not at all
+## what the elf's run leaves the 주인공, 바람걸음, while it is on (WindWalk; the owner's, C-ㄷ-6: "이속30프로 증가,회피율 50프로"; until 1.107.0 it
+## was with them always, "이속10프로 회피율50프로"): faster on their feet, and half of the attacks on them slipped, each whole or not at all
 func _law_gift(gm: Game, pl: Player, en: Enemies, pr: Proj, cam: Camera3D) -> void:
 	Store.save = Store.save0(); Store.save.cleared = Array(Store.playable()); Store.fix_save(); Store.settings.god = false
 	var seen := []; pl.on_slip = func(from: Vector3) -> void: seen.push_back(from)
 	var F := Vector3(6, 1, 0); var pace := func(run: bool, aim := false) -> float:   # (how fast the ground goes by, walking a second and a half straight on)
-		pl.reset(0.0, 6.0, 0.0); pl.ads_slow = 0.6 if aim else 1.0; pl.in_f = 1.0; pl.in_run = run; pl.sprint_lock = 0.0; pl.no_sprint = false; pl.move_mul = 1.0
+		pl.reset(0.0, 6.0, 0.0); _law_wind(pl, en); pl.ads_slow = 0.6 if aim else 1.0; pl.in_f = 1.0; pl.in_run = run; pl.sprint_lock = 0.0; pl.no_sprint = false; pl.move_mul = 1.0
 		var top := 0.0
 		for i in 90: pl.update(1.0 / 60.0, cam, 0.0); top = maxf(top, Vector2(pl.vel.x, pl.vel.z).length())
 		pl.in_f = 0.0; pl.in_run = false; pl.ads_slow = 1.0; return top
 	gm.begin(1); var slow := [pace.call(false), pace.call(true), pace.call(false, true)]
 	seed(77); for i in 50: pl.hp = 1000.0; pl.hurt(10.0, F)
 	var drawn := randi(); seed(77); var fresh := [drawn == randi(), seen.size(), pl.hp]
-	Store.save.law.won = ["elf"]; Store.persist(); gm.begin(1); var fast := [pace.call(false), pace.call(true), pace.call(false, true)]
-	pl.realm = true; var folk_: float = pace.call(true); pl.realm = false
-	check("바람걸음, what the elf's run leaves the 주인공 (the owner's: \"주인공이속10프로\"): a tenth faster walking (5.94 m/s for 5.4), running (9.02 for 8.2) and aiming; not as one of stage 6's peoples, nor without it",
-		absf(slow[0] - 5.4) < 0.02 and absf(slow[1] - 8.2) < 0.03 and range(3).all(func(i): return absf(fast[i] / slow[i] - 1.1) < 0.002) and absf(folk_ - 8.2) < 0.03, [slow, fast, folk_])
+	Store.save.law.won = ["elf"]; Store.persist(); gm.begin(1); var before := [pace.call(false), pace.call(true), pace.call(false, true)]; seed(77); for i in 50: pl.hp = 1000.0; pl.hurt(10.0, F)
+	drawn = randi(); seed(77); fresh.append_array([drawn == randi(), seen.size(), pl.hp]); pl.hp = 1000.0
+	en.wind.press(); var fast := [pace.call(false), pace.call(true), pace.call(false, true)]
+	check("바람걸음, what the elf's run leaves the 주인공, while it is on (the owner's: \"이속30프로 증가\"): three tenths faster walking (7.02 m/s for 5.4), running (10.66 for 8.2) and aiming; before it is used not at all",
+		absf(slow[0] - 5.4) < 0.02 and absf(slow[1] - 8.2) < 0.03 and range(3).all(func(i): return absf(fast[i] / slow[i] - 1.3) < 0.002 and absf(before[i] - slow[i]) < 1e-3), [slow, before, fast])
 	seen.clear(); var hits := 0
 	for i in 4000:
 		pl.hp = 1000.0; pl.hurt(10.0, F)
@@ -19572,10 +19847,10 @@ func _law_gift(gm: Game, pl: Player, en: Enemies, pr: Proj, cam: Camera3D) -> vo
 	Store.settings.god = false; Store.settings.dev = false; pl.realm = true; var went := [0]; pl.realm_hurt = func(_d, _f, _z): went[0] += 1
 	for i in 40: pl.hurt(10.0, F)
 	pl.realm = false; pl.realm_hurt = Callable()
-	check("...and half of the attacks on them slipped (\"회피율50프로\"): 4000 of them, each slipped or landed; not a fall, a fire, a trap or a blast of your own; nor safe from harm already, nor as one of the peoples; without it not a random number is drawn (every fight goes as it always has)",
-		absf(rate - 0.5) < 0.03 and both == 4000 and plain == 180 and seen.is_empty() and went[0] == 40 and fresh == [true, 0, 990.0], [rate, both, plain, seen.size(), went, fresh])
+	check("...and half of the attacks on them slipped (\"회피율50프로\"): 4000 of them, each slipped or landed; not a fall, a fire, a trap or a blast of your own; nor safe from harm already, nor as one of the peoples; without it, and with it yours but not used, not a random number is drawn (every fight goes as it always has)",
+		absf(rate - 0.5) < 0.03 and both == 4000 and plain == 180 and seen.is_empty() and went[0] == 40 and fresh == [true, 0, 990.0, true, 0, 990.0], [rate, both, plain, seen.size(), went, fresh])
 	# with all that comes with it: a bite's infection, a dash's poison, a charge's stun, the horn's toss, a claw's wound, the slam's end
-	gm.begin(3); var an: Animals = en.animals; var by: Enemies.Foe = null
+	gm.begin(3); en.wind.press(); var an: Animals = en.animals; var by: Enemies.Foe = null
 	for e in en.list:
 		if e.alive and not e.boss: by = e; break
 	var still := func() -> bool: return pl.hp == 1000.0 and pl.vel == Vector3.ZERO and pl.stun_t == 0.0 and not pl.toss_on and not pl.launched and an.bleed_n == 0 and not gm.infected and gm.poison_t == 0.0 and not gm.ended
@@ -19594,15 +19869,15 @@ func _law_gift(gm: Game, pl: Player, en: Enemies, pr: Proj, cam: Camera3D) -> vo
 	calm_.call(); var ends := [0, 0, 0]
 	for i in 12:
 		seen.clear(); gm.slam(by); ends[0 if seen.size() == 1 and still.call() else (1 if seen.is_empty() and gm.ended else 2)] += 1
-		if gm.ended or gm.cont_on or pl.hp <= 0.0: gm.begin(3); by = en.list[0]; calm_.call()
+		if gm.ended or gm.cont_on or pl.hp <= 0.0: gm.begin(3); en.wind.press(); by = en.list[0]; calm_.call()
 	whole["slam"] = ends
 	LivingFoes.tf = tf0
 	check("...with all that comes with them: a bite's infection, a zombie's poison, a charge's stun, the horn's toss, a claw's bleeding, a shove, the giant gorilla's leap: each slipped whole or landed whole", whole.size() == 12 and whole.values().all(func(n): return n[2] == 0 and n[0] > 0 and n[1] > 0), whole)
 	# a round slipped flies on past you, and is not thrown for again
-	gm.begin(1); var past := [0, 0, 0]
+	gm.begin(1); en.wind.press(); var past := [0, 0, 0]
 	for e in en.list.duplicate(): en.vanish(e)
 	for i in 40:
-		pl.reset(0.0, 6.0, 0.0); pr.list.clear(); seen.clear(); pr.bullet(Vector3(0.0, 1.0, 2.0), Vector3(0.0, 1.0, 6.0), 40.0, 30.0, 0.0); var beyond := false
+		pl.reset(0.0, 6.0, 0.0); _law_wind(pl, en); pr.list.clear(); seen.clear(); pr.bullet(Vector3(0.0, 1.0, 2.0), Vector3(0.0, 1.0, 6.0), 40.0, 30.0, 0.0); var beyond := false
 		for j in 12:
 			pr.update(1.0 / 60.0)
 			for q in pr.list:
@@ -19613,7 +19888,7 @@ func _law_gift(gm: Game, pl: Player, en: Enemies, pr: Proj, cam: Camera3D) -> vo
 	for kind: String in ["cork", "ball", "bubble", "flower"]:
 		var n := [0, 0, 0]
 		for i in 30:
-			LivingShots.clear(); pl.reset(0.0, 6.0, 0.0); pl.hp = 1000.0; seen.clear(); var shot := LivingShots.fire(kind, thrower, Vector3(0.0, 1.0, 3.0), Vector3(0.0, 0.0, 12.0), {}); var far_ := 0.0
+			LivingShots.clear(); pl.reset(0.0, 6.0, 0.0); _law_wind(pl, en); pl.hp = 1000.0; seen.clear(); var shot := LivingShots.fire(kind, thrower, Vector3(0.0, 1.0, 3.0), Vector3(0.0, 0.0, 12.0), {}); var far_ := 0.0
 			for j in 36: LivingShots.tick(T1, 1.0 / 60.0); far_ = maxf(far_, (shot.p as Vector3).z)
 			n[0 if seen.size() == 1 and far_ > 7.0 and pl.hp == 1000.0 else (1 if seen.is_empty() and far_ < 6.6 and pl.hp < 1000.0 else 2)] += 1
 		flew[kind] = n
@@ -19631,6 +19906,10 @@ func _law_gift(gm: Game, pl: Player, en: Enemies, pr: Proj, cam: Camera3D) -> vo
 		for k in rr: if word.intersects(rr[k]): on_btn.push_back([q[0], k])
 	check("...and said so: 회피 and a thin arc towards where it came from, half a second, clear of a phone's round buttons and pad; its breath of wind once for a burst, not for each round of it", said == [0, true, false, false, true, 2, 2, true, 0] and on_btn.is_empty(), [said, on_btn])
 	pl.on_slip = Callable(); Store.save.law.won = []
+
+## 바람걸음 on, what it does to your feet and to what is thrown at you set as WindWalk sets it (a player laid down afresh loses it)
+func _law_wind(pl: Player, en: Enemies) -> void:
+	if en.wind != null and en.wind.on: pl.swift = WindWalk.K().speed; pl.dodge = WindWalk.K().dodge
 
 ## 천리안 조준경 (scripts/farscope.gd; the owner's: "총기하나에만 장착가능하고 못바꿈. 무한사거리와무한줌을가진 조준경. 마우스휠로 확대가능"):
 ## the one gun it sits on, looked through and turned up without end, let go of, and shot through as far off as there is anything
@@ -19716,7 +19995,7 @@ func _law_near(gm: Game, pl: Player, en: Enemies, cam: Camera3D) -> void:
 		for r in [e.zb, e.art, e.el]:
 			if r != null: return r.lod
 		return 1 if e.is_far else 0
-	var kinds := {1: {"old man": func(e): return e.el != null, "any other": func(e): return e.el == null and e.far != null}, 2: {"zombie": func(e): return e.zb != null}, 4: {"drone": func(e): return e.art is DroneArt.Rig},
+	var kinds := {1: {"old man": func(e): return e.el != null}, 5: {"light-saber man": func(e): return e.kit == "dagger"}, 2: {"zombie": func(e): return e.zb != null}, 4: {"drone": func(e): return e.art is DroneArt.Rig},
 		3: {"rhino": func(e): return e.art is RhinoArt.Rig, "zebra": func(e): return e.art is ZebraArt.Rig, "another beast": func(e): return e.art == null and e.far != null}}
 	for st: int in kinds:
 		gm.begin(st); g.reset(["rifle"]); pl.invuln = 1e9; pl.pos = Vector3(0.0, 60.0, 0.0); pl.speed_xz = 0.0; cam.position = Vector3(0.0, 61.7, 0.0); var all := []; var names: Array = kinds[st].keys()
@@ -19735,7 +20014,7 @@ func _law_near(gm: Game, pl: Player, en: Enemies, cam: Camera3D) -> void:
 			var after: Array = hold.call(false, 0.8)
 			if after != bare: odd.push_back([names[k], "let go of", bare, after])
 	g.ads_held = false; gm.begin(1)
-	check("...whoever is in its glass is drawn as finely as if they stood where it brings them, 140 m off at ×60, whatever they are: stage 1's old man and any other of the gang, a zombie, a rhino, a zebra, another beast, a drone (their finest body, where the bare eye has their plainest or none at all); nobody beside it, and all as before once it is let go of",
+	check("...whoever is in its glass is drawn as finely as if they stood where it brings them, 140 m off at ×60, whatever they are: stage 1's old man, 1-2's light-saber man, a zombie, a rhino, a zebra, another beast, a drone (their finest body, where the bare eye has their plainest or none at all); nobody beside it, and all as before once it is let go of",
 		got.size() == 7 and odd.is_empty(), [got, odd])
 
 ## what is seen of it over the fight (FarScope.draw), the two buttons a finger turns it with, and the sounds it makes
@@ -19790,18 +20069,20 @@ func _law_ward(gm: Game, pl: Player, en: Enemies, w: World, cam: Camera3D) -> vo
 	var told := heard.duplicate(); pl.hurt(50.0, F, "fire"); pl.hurt(50.0, F, "fall"); run.push_back(now.call())
 	check("룬 갑주, what the dwarf's run leaves the 주인공 (the owner's: \"5초간 안맞으면 방어막 200이 생성돼\"): five seconds without a blow and a shield of 200 is there, no more of it however long; it takes a blow before their health does (a fall and flames too), what it cannot hold goes on to them, and every blow starts the five seconds again, held or not; without the reward none of it",
 		bare == [850.0, 0.0, 0.0, false, 0] and run == [[1000.0, 0.0], [1000.0, 200.0], [1000.0, 200.0], [1000.0, 50.0], [1000.0, 50.0], [950.0, 0.0], [940.0, 0.0], [940.0, 0.0], [940.0, 200.0], [940.0, 100.0]] and told == ["up", "hit", "gone", "up"], [bare, run, told])
-	# before the vest and the helmet; none in stage 2, nor for one of stage 6's peoples; an attack slipped (the elf's gift, both runs done) is no blow
+	# before the vest and the helmet; none of it in the zombies' stages (_undead_rules), nor for one of stage 6's peoples; an attack slipped is no blow (nobody has both since 1.107.0: the dodge set by hand)
 	gm.begin(1); go.call(5.1); Store.save.items.vest = 10; Store.save.items.helmet = 1; pl.hurt(60.0, F); pl.hurt(60.0, F, "head"); var worn := [pl.hp, pl.ward, int(Store.save.items.vest), int(Store.save.items.helmet)]
 	pl.hurt(100.0, F); worn.append_array([pl.hp, pl.ward, int(Store.save.items.vest)]); Store.save.items.vest = 0; Store.save.items.helmet = 0
-	gm.begin(2); go.call(6.0); var two := [pl.ward, pl.ward_max(), pl.immune()]; gm.begin(1); pl.realm = true; two.append_array([pl.ward_max(), pl.immune()]); pl.realm = false
-	Store.save.law.won = ["elf", "dwarf"]; gm.begin(1); pl.invuln = 0.0; var slips := [0]; pl.on_slip = func(_f: Vector3) -> void: slips[0] += 1
+	gm.begin(2); go.call(6.0); var two := [pl.ward, pl.ward_max(), pl.immune()]
+	for s in [21, 22]: gm.begin(s); pl.chute = false; pl.held = false; go.call(6.0); two.append_array([pl.ward, pl.ward_max(), pl.immune()])   # (at the wall no more than in the village; before the giant, whose blows have a number, 200)
+	gm.begin(1); pl.realm = true; two.append_array([pl.ward_max(), pl.immune()]); pl.realm = false
+	gm.begin(1); pl.dodge = 0.5; pl.invuln = 0.0; var slips := [0]; pl.on_slip = func(_f: Vector3) -> void: slips[0] += 1
 	var both := [0, 0, 0]
 	for i in 200:
 		pl.hp = 1000.0; pl.ward = 0.0; pl.ward_t = 3.0; slips[0] = 0; pl.hurt(10.0, F)
 		both[0 if slips[0] == 1 and pl.ward_t == 3.0 and pl.hp == 1000.0 else (1 if slips[0] == 0 and pl.ward_t == 0.0 and pl.hp == 990.0 else 2)] += 1
-	pl.on_slip = Callable(); both.append_array([Law.speed_mul(), Law.dodge(), Law.ward(), Law.has_part("farscope"), Law.has_active("tower")])
-	check("...outermost: what it holds wears down neither the vest nor the helmet; none in stage 2, where there is no health to spare, and none for one of stage 6's peoples; with the elf's run done too the 주인공 has both, and an attack slipped is no blow",
-		worn == [1000.0, 80.0, 10, 1, 990.0, 0.0, 9] and two == [0.0, 0.0, true, 0.0, false] and both[2] == 0 and both[0] > 60 and both[1] > 60 and both.slice(3) == [1.1, 0.5, 200.0, true, true], [worn, two, both])
+	pl.on_slip = Callable(); pl.dodge = 0.0; Store.save.law.won = ["elf", "dwarf"]; gm.begin(1); both.append_array([Law.has_active("wind"), Law.ward(), Law.has_part("farscope"), Law.has_active("tower"), en.wind == null and en.turret == null])
+	check("...outermost: what it holds wears down neither the vest nor the helmet; none of it in the zombies' stages (neither shield nor immunity in 2, at 2-1's wall and before 2-2's giant, where there is health to spare: the owner's, \"좀비스테이지에서는 패시브가 없는것과 똑같아\"), and none for one of stage 6's peoples; an attack slipped is no blow; and a save from before with the elf's run done too has nothing of either till one is kept",
+		worn == [1000.0, 80.0, 10, 1, 990.0, 0.0, 9] and two == [0.0, 0.0, false, 0.0, 0.0, false, 0.0, 0.0, false, 0.0, false] and both[2] == 0 and both[0] > 60 and both[1] > 60 and both.slice(3) == [false, 0.0, false, false, true], [worn, two, both])
 	# ---- what takes hold of a body, each as it comes in the game: whether it did, without the reward and with it, and the word for it on the screen
 	gm.begin(3); var an: Animals = en.animals; var by: Enemies.Foe = null; var said := []; pl.on_resist = func(what: String) -> void: said.push_back(what)
 	for e in en.list:
@@ -19831,9 +20112,11 @@ func _law_ward(gm: Game, pl: Player, en: Enemies, w: World, cam: Camera3D) -> vo
 		for won: Array in [[], ["dwarf"]]:
 			Store.save.law.won = won; calm_.call(); (ails[k][0] as Callable).call(); q.append_array([(ails[k][1] as Callable).call(), said.duplicate(), pl.hp, pl.vel != Vector3.ZERO])
 		got[k] = q
-	calm_.call(); frog.g.queue_free(); LivingFoes.tf = tf0; KitchenFoes.tf = tf1
-	check("...and nothing that takes hold of a body takes hold of theirs (the owner's: \"상태이상을 안당해. 기절, 화상, 출혈 등등\"): a charge's stun, a fire, a bleeding wound, a bite's infection, a poison, a roar's fright, a light in the eyes, a frog's bubble, pepper up the nose: each does without the reward and does not with it, and says so; the blow it came with still hurts, and still throws them back",
-		got.size() == 9 and got.keys().all(func(k): return got[k][0] == true and got[k][1] == [] and got[k][4] == false and (got[k][5] as Array).size() >= 1 and (got[k][5] as Array).all(func(t): return t == k) and got[k][2] == got[k][6] and got[k][3] == got[k][7]) and got["기절"][6] == 970.0 and got["기절"][7] and got["감염"][7], got)
+	calm_.call(); frog.g.queue_free(); LivingFoes.tf = tf0; KitchenFoes.tf = tf1; var ill := ["감염", "중독"]
+	check("...and nothing that takes hold of a body takes hold of theirs (the owner's: \"상태이상을 안당해. 기절, 화상, 출혈 등등\"): a charge's stun, a fire, a bleeding wound, a roar's fright, a light in the eyes, a frog's bubble, pepper up the nose: each does without the reward and does not with it, and says so; the blow it came with still hurts, and still throws them back",
+		got.size() == 9 and got.keys().all(func(k): return ill.has(k) or got[k][0] == true and got[k][1] == [] and got[k][4] == false and (got[k][5] as Array).size() >= 1 and (got[k][5] as Array).all(func(t): return t == k) and got[k][2] == got[k][6] and got[k][3] == got[k][7]) and got["기절"][6] == 970.0 and got["기절"][7], got)
+	check("(1.107.0) ...but for a zombie's bite and its poison (the owner's: \"드워프도 감염과 중독을 막지 못해\"): those take hold of the dwarf's 주인공 as of anyone, and nothing says otherwise",
+		ill.all(func(k): return got[k] == [true, [], got[k][2], got[k][3], true, [], got[k][2], got[k][3]]) and got["감염"][3] and got["감염"][7], [got["감염"], got["중독"]])
 	pl.on_resist = Callable(); pl.on_ward = Callable()
 	# ---- underfoot, in stage 5's rooms: tacks, a burner, hot water and bristles, a fire and a cactus; and the penguins' ice
 	var feet := {}
@@ -20045,6 +20328,1163 @@ func _law_forge(gm: Game, pl: Player, en: Enemies, cam: Camera3D) -> void:
 		lost[0] > 0.0 and gone == [true, 0, true] and team.size() == 5 and team[0] == 450.0 and team[1] == 5.4 and float(team[2]) >= 330.0 and team[3] in [2, 3] and team[4], [lost, gone, team])
 	Store.settings.realmMode = "solo"; Store.save.law = Law.blank(); gm.begin(1)
 
+## 바람걸음, the elf's skill (1.107.0, C-ㄷ-6; the owner's: "지속시간20초에 지속시간지난이후로 쿨타임 3분. 투명 … 발,총기 소리0이 됨. 그렇지만 몸에
+## 맞는 피격판정은 그대로임. 즉 적은 자신을 인식 못하지만 허공에 쏘다가 내가 맞을수 있음"; WindWalk): its time, who makes you out, what meets your body
+## all the same, what there is to hear (how much faster, how much slipped: _law_gift)
+func _law_unseen(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: Camera3D) -> void:
+	Store.save = Store.save0(); Store.save.cleared = Array(Store.playable()); Store.fix_save(); Store.settings.god = false; Store.settings.realmMode = "solo"; var g: Guns = gm.guns; var dt := 1.0 / 30.0; Law.swear("orc")
+	var have := []; var some := [1, 2, 21, 22, 3, 4, 17]
+	for s: int in some: gm.begin(s); have.push_back(en.wind == null and not en.unseen())
+	Store.save.law.won = ["elf"]
+	for s: int in some: gm.begin(s); have.push_back(en.wind != null and en.wind.ready() and not en.unseen() and pl.swift == 1.0 and pl.dodge == 0.0)
+	gm.begin(10); have.push_back(en.wind == null); gm.begin(1)
+	# ---- its twenty seconds, and three minutes from their end; its time waits while you lie fallen
+	var W := en.wind; var no := []; var fed := []; gm.feed = func(t: String, _n = 0, _b = false) -> void: fed.push_back(t)
+	for k: String in ["hp", "out", "held", "chute", "stun_t", "toss_on"]:
+		var was = pl.get(k); pl.set(k, 0.0 if k == "hp" else (1.0 if k == "stun_t" else true)); no.push_back(W.press()); pl.set(k, was)
+	var on := [W.press(), W.on, W.left, pl.swift, pl.dodge, Snd.quiet, en.unseen(), W.press()]; W.update(19.9); on.append_array([W.on, snappedf(W.left, 0.01)]); W.update(0.2)
+	var off := [W.on, W.cd, pl.swift, pl.dodge, Snd.quiet, en.unseen(), W.press(), W.share()]; W.update(179.9); off.append_array([W.ready(), W.press()]); W.update(0.2); off.append_array([W.ready(), fed.filter(func(t): return str(t).begins_with("바람걸음 준비 완료")).size(), W.press(), W.left])
+	W.update(5.0); gm.ended = true; gm.result = "dead"; W.update(7.0); var lay := [W.on, W.left]; gm.ended = false; gm.result = ""; W.update(1.0); lay.append_array([W.left, pl.swift]); W.update(14.5); gm.ended = true; gm.result = "dead"; W.update(50.0); lay.append_array([W.on, W.cd]); gm.ended = false; gm.result = ""
+	W.cd = 0.0; W.press(); gm.begin(1); lay.append_array([Snd.quiet, pl.swift, pl.dodge, en.wind.ready(), en.wind != W, en.player == pl]); W = en.wind
+	check("바람걸음, once the elf's run is won, is a skill to use in stages 1 to 5, not in 6 (the owner's: \"지속시간20초에 지속시간지난이후로 쿨타임 3분\"): twenty seconds of it, then three minutes counted from its end, and ready again, told once; not while it is on or coming back, nor while you are down, held, thrown, stunned or under a parachute; its time stands still while you lie fallen and a coin is counted for; a new fight has it ready, nothing of the old one left on you",
+		have.all(func(q): return q) and have.size() == 15 and no == [false, false, false, false, false, false] and on == [true, true, 20.0, 1.3, 0.5, true, true, false, true, 0.1] and off == [false, 180.0, 1.0, 0.0, false, false, false, 0.0, false, false, true, 1, true, 20.0]
+		and lay == [true, 15.0, 14.0, 1.3, false, 180.0, false, 1.0, 0.0, true, true, true], [have, no, on, off, lay])
+	# ---- who makes you out: six of theirs about you, turned to you, not after you yet; the same with it and without
+	var AT := LAW_AT; var six := func(s: int, alert: bool, r: float) -> Array: return _law_six(gm, pl, en, w, s, alert, r)
+	var run_ := func(secs: float) -> float:   # (what they do to you meanwhile)
+		var harm := 0.0
+		for i in roundi(secs / dt):
+			pl.hp = 1000.0; pl.vel = Vector3.ZERO; pl.stun_t = 0.0; pl.toss_on = false; pl.launched = false; gm.infected = false; gm.ended = false; _law_turn(pl, en, cam, dt, i); pr.update(dt); harm += 1000.0 - pl.hp + (1.0 if gm.infected else 0.0)
+		return harm
+	en.on_bite = gm.bitten; en.on_poison = gm.poison; en.on_stun = gm.stun; var saw := {}
+	for s: int in [1, 2, 3, 4, 9]:
+		var row := []
+		for unseen_: bool in [false, true]:
+			var near: Array = six.call(s, false, 7.0)
+			if unseen_: en.wind.press()
+			var harm: float = run_.call(5.0); row.append_array([near.filter(func(e): return e.alive and WindWalk._after(e)).size(), roundi(harm)])
+			if unseen_: en.wind._end(); run_.call(4.0); row.push_back(near.filter(func(e): return e.alive and WindWalk._after(e)).size())
+		saw[Store.STAGE_TAG[s]] = row
+	check("...nobody of theirs makes you out while it is on (\"투명\", \"적은 자신을 인식 못하지만\"): six of the gang, of the zombies, of the beasts, of the robots and of stage 5's toys round you, turned to you seven metres off, five seconds long: none comes after you and nothing is done to you, where without it they do; over, they find you again",
+		saw.size() == 5 and saw.values().all(func(q): return q[0] > 0 and q[2] == 0 and q[3] == 0 and q[4] > 0) and saw.values().any(func(q): return q[1] > 0), saw)
+	# ---- whoever was after you already: he shoots at where he last knew of you, and tries about; you ten metres to the side
+	var lines := func(secs: float) -> Array:   # [harm, how many rounds, how near the nearest of their lines came to you]
+		var harm := 0.0; var n := 0; var by := 99.0; var known := {}
+		for i in roundi(secs / dt):
+			pl.hp = 1000.0; pl.vel = Vector3.ZERO; _law_turn(pl, en, cam, dt, i)
+			for q: Dictionary in pr.list:
+				if q.kind != "bullet" or known.has(q.m): continue
+				known[q.m] = true; n += 1; var a := Vector2(q.src.x, q.src.z); var v := Vector2(q.vel.x, q.vel.z).normalized(); var me := Vector2(pl.pos.x, pl.pos.z) - a; by = minf(by, (me - v * maxf(0.0, me.dot(v))).length())
+			pr.update(dt); harm += 1000.0 - pl.hp
+		return [harm, n, snappedf(by, 0.1)]
+	var after := []
+	for unseen_: bool in [false, true]:
+		var near: Array = six.call(1, true, 12.0); run_.call(1.0); pr.list.clear()
+		for i in near.size(): near[i].pos = AT + Vector3(-5.0 + 2.0 * i, 0.0, -13.0)
+		if unseen_: en.wind.press()
+		pl.pos = AT + Vector3(11.0, 0.0, 0.0); after.push_back(lines.call(6.0)); after[-1].push_back(near.filter(func(e): return e.pos.distance_to(pl.pos) < 3.0).size())
+	# ...and your body where it is all the same: in the way of what he throws at the empty air you are hit; a step aside, not
+	var body_ := []
+	for aside: float in [0.0, 3.5]:
+		var near: Array = six.call(1, true, 12.0); for e in near.slice(1): en.vanish(e)
+		var e: Enemies.Foe = near[0]; en.wind.press(); pl.dodge = 0.0; e.pos = AT + Vector3(0.0, 0.0, -9.0); pl.pos = AT + Vector3(aside, 0.0, 0.0); var harm := 0.0; var n := 0
+		for i in 240: e.gone_at = AT + Vector3(0.0, 0.0, 7.0); e.gone_t = 9.0; e.pos = AT + Vector3(0.0, 0.0, -9.0); var r: Array = lines.call(dt); harm += r[0]; n += r[1]
+		body_.append_array([harm > 0.0, n > 3])
+	check("...whoever was after you already goes on at where he last knew of you and looks about there: his rounds go into the empty air, none near you ten metres off, where without it they find you; but your body is where it is (\"몸에 맞는 피격판정은 그대로임\", \"허공에 쏘다가 내가 맞을수 있음\"): stood in the way of those rounds you are hit by them, a few steps aside not",
+		after[0][0] > 0.0 and after[0][2] < 1.5 and after[1][0] == 0.0 and after[1][1] > 5 and after[1][2] > 3.0 and after[1][3] == 0 and body_ == [true, true, false, true], [after, body_])
+	# ---- a zombie's bite: at the place you vanished from; stood there still you are bitten, gone from it not
+	var bites := []
+	for away: float in [0.0, 8.0]:
+		var near: Array = six.call(2, true, 1.4); en.wind.press(); pl.dodge = 0.0; pl.pos = AT + Vector3(away, 0.0, 0.0); var n := 0
+		for i in 150:
+			pl.vel = Vector3.ZERO; pl.pos.x = AT.x + away; pl.pos.z = AT.z; gm.infected = false; _law_turn(pl, en, cam, dt, i)
+			if gm.infected: n += 1
+		bites.push_back(n)
+	# ---- nothing to hear: every gun fired, one loaded, the jab; nobody hears of it. A shot that strikes tells them roughly where you are; a blast is heard where it goes off
+	var loud := []
+	for unseen_: bool in [false, true]:
+		var near: Array = six.call(1, false, 14.0); if unseen_: en.wind.press()
+		for e: Enemies.Foe in near: e.yaw += PI   # (turned away)
+		Snd.keep_log = true; Snd.played.clear(); var heard_ := []; cam.position = pl.pos + Vector3(0.0, Player.EYE, 0.0); cam.rotation = Vector3(1.2, 0.0, 0.0)
+		for id: String in Weapons.ORDER:
+			g.reset([id]); g.cur = id; g.fire(-cam.global_basis.z)
+		heard_.push_back(Snd.played.filter(func(n): return str(n).begins_with("shot_")).size()); g.reset(["rifle"]); g.cur = "rifle"; g.wstate["rifle"].mag = 3; g.start_reload(); g.melee_cd = 0.0; g.reload_t = 0.0; g.melee_start(); heard_.append_array([Snd.played.has("reload0"), Snd.played.has("swing")])
+		heard_.push_back(near.filter(func(e): return WindWalk._after(e)).size()); loud.push_back(heard_)
+	Snd.keep_log = false; W = en.wind; var tell := []; var e1: Enemies.Foe = en.list[0]; W.known = Vector3(30.0, 0.0, 30.0); W.since = 9.0; e1.hp = 500.0; en.yours = true; en.damage(e1, 20.0, e1.pos, Vector3.FORWARD, false); en.yours = false
+	tell.append_array([W.known.distance_to(pl.pos) > 0.5 and W.known.distance_to(pl.pos) < 5.0, W.since, e1.alert, e1.gone_at == W.known]); pr.blast(pl.pos + Vector3(20.0, 0.5, 0.0), 4.0, 10.0, true); tell.push_back(Vector2(W.known.x - pl.pos.x, W.known.z - pl.pos.z).distance_to(Vector2(20.0, 0.0)) < 0.1)
+	pr.clear(); check("...a zombie bites where you vanished: stood there still you are bitten, gone from it never; and there is nothing to hear of you (\"발,총기 소리0\"): each gun fired, one loaded, the jab, no sound of any, not to you either, and nobody fourteen metres off hears; a shot that strikes tells them roughly where it came from, a blast is heard where it goes off",
+		bites[0] > 0 and bites[1] == 0 and loud[0][0] == Weapons.ORDER.size() and loud[0].slice(1, 3) == [true, true] and loud[0][3] > 0 and loud[1] == [0, false, false, 0] and tell == [true, 0.0, true, true, true], [bites, loud, tell])
+	gm.feed = Callable(); Store.save.law.won = []; Snd.quiet = false; gm.begin(1)
+
+## one turn of theirs, the camera at your eye as in play: it is where they look for you (another group may have left it anywhere)
+func _law_turn(pl: Player, en: Enemies, cam: Camera3D, dt: float, i: int) -> void:
+	cam.position = pl.pos + Vector3(0.0, Player.EYE, 0.0); en.update(dt, i * dt)
+
+## six of a stage's own on their feet in a ring round you, r metres off and turned to you, and nobody else: [Foe]
+const LAW_AT := Vector3(0.0, 0.0, 6.0)
+func _law_six(gm: Game, pl: Player, en: Enemies, w: World, s: int, alert: bool, r: float) -> Array:
+	seed(41); gm.begin(s); pl.reset(LAW_AT.x, LAW_AT.z, 0.0); pl.pos = LAW_AT; pl.pos.y = Phys.ground_at(LAW_AT.x, 0.6, LAW_AT.z, 0.3); pl.grounded = true; pl.held = false; pl.chute = false; var near: Array = []
+	if w.safari != null: w.safari.on = false
+	for e: Enemies.Foe in en.list.duplicate():
+		e.caged = false
+		if near.size() < 6 and not e.boss and not e.fly and not e.kong and e.type != "zebra": near.push_back(e)   # (a zebra is after nobody)
+		else: en.vanish(e)
+	for i in near.size(): var e: Enemies.Foe = near[i]; var a := TAU * i / 6.0; e.pos = LAW_AT + Vector3(sin(a), 0.0, cos(a)) * r; e.pos.y = Phys.ground_at(e.pos.x, 1.0, e.pos.z, 0.3); e.yaw = atan2(LAW_AT.x - e.pos.x, LAW_AT.z - e.pos.z); e.alert = alert; e.g.visible = true
+	return near
+
+## 피의 갈증, what the orc's run leaves the 주인공 to have always (1.107.0, C-ㄷ-6; the owner's: "자신의 반경 10M내에서 생명력 흡수함. 자신과 근접한
+## 적에게는 100퍼센트. 10미터에서는 10퍼센트. 가까울수록 흡수율 높아짐. 상대가 받은데미지(자신이 가한데미지 아님. 드론체력이 100이면 생명력흡수
+## 100%일때 로켓런처 쏴도 최대한 체력100만 흡수함.)"; Enemies.drain, Law.steal)
+func _law_thirst(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: Camera3D) -> void:
+	Store.save = Store.save0(); Store.save.cleared = Array(Store.playable()); Store.fix_save(); Store.settings.god = false; Store.settings.realmMode = "solo"; Law.swear("orc"); var g: Guns = gm.guns; var dt := 1.0 / 60.0; var AT := Vector3(0.0, 0.0, 6.0)
+	var none := [Law.steals(), Law.steal(0.0)]; Store.save.law.won = ["orc"]; none.push_back(Law.steals()); var rate := range(25).map(func(i): return Law.steal(i * 0.5))
+	var one := func(gap: float, hp := 5000.0, up := 0.0) -> Enemies.Foe:   # (one of theirs left, his body so far from yours straight before you)
+		var e: Enemies.Foe = null
+		for q in en.list.duplicate():
+			if e == null and q.alive and not q.boss and not q.helmet and not q.fly: e = q
+			else: en.vanish(q)
+		pl.reset(AT.x, AT.z, 0.0); pl.pos = AT; pl.hp = 1.0; pl.invuln = 99.0; e.burn_t = 0.0; e.pos = AT + Vector3(0.0, up, -(gap + e.R + Player.R)); e.hp = hp; e.max_hp = maxf(hp, e.max_hp); e.caged = false; e.g.visible = true; cam.position = AT + Vector3(0.0, Player.EYE, 0.0); return e
+	var aim := func(e: Enemies.Foe) -> Vector3: cam.look_at(en.part_centre(e, e.parts[1])); return -cam.global_basis.z
+	# ---- by how near he stands, of what he has really lost
+	gm.begin(1); var part := []; var lost := []
+	for gap: float in [0.2, 1.5, 4.0, 7.0, 9.99, 10.2]:
+		var e: Enemies.Foe = one.call(gap); g.reset(["rifle"]); g.cur = "rifle"; g.fire(aim.call(e)); lost.push_back(5000.0 - e.hp); part.push_back(snappedf((pl.hp - 1.0) / maxf(5000.0 - e.hp, 0.001), 0.001))
+	var over := []   # (over your head: how high, and not how near on the floor)
+	for up: float in [1.75, 5.7, 12.5]: var e: Enemies.Foe = one.call(-e_r(en), 5000.0, up); en.yours = true; en.damage(e, 100.0, e.pos, Vector3.UP, false); en.yours = false; over.push_back(snappedf((pl.hp - 1.0) / 100.0, 0.01))
+	check("피의 갈증, what the orc's run leaves the 주인공 (the owner's: \"자신의 반경 10M내에서 생명력 흡수함. 자신과 근접한 적에게는 100퍼센트. 10미터에서는 10퍼센트. 가까울수록 흡수율 높아짐\"): of what a shot of yours takes from him all of it comes to you skin to skin and up to a step and a half away, then less and less, a tenth at ten metres, beyond them nothing; over your head it is how high he is; without the reward none",
+		none == [false, 0.0, true] and rate[0] == 1.0 and rate[3] == 1.0 and is_equal_approx(rate[20], 0.1) and rate[21] == 0.0 and range(4, 21).all(func(i): return rate[i] < rate[i - 1]) and lost.all(func(v): return v > 20.0)
+		and part.slice(0, 2) == [1.0, 1.0] and absf(part[2] - 0.735) < 0.002 and absf(part[3] - 0.418) < 0.002 and absf(part[4] - 0.101) < 0.002 and part[5] == 0.0 and over[0] == 1.0 and absf(over[1] - 0.735) < 0.02 and over[2] == 0.0, [none, rate, part, lost, over])
+	# ---- never more than he had, nor than you lack: a rocket, a grenade, the jab, each gun, his flames after it
+	var mark := pr.hitmark; pr.hitmark = func(_fell: bool, _head: bool) -> void: pass   # (as Main has it)
+	var most := []; var e: Enemies.Foe = one.call(1.0, 100.0); pr.rocket(AT + Vector3(0, 1.2, 0), Vector3(0, 0, -1), Weapons.LIST.rocket, null)
+	for i in 30: pr.update(dt)
+	most.append_array([e.alive, pl.hp - 1.0]); gm.begin(1); e = one.call(1.0, 100.0); pl.hp = 960.0; en.yours = true; en.damage(e, 900.0, e.pos, Vector3.FORWARD, true); en.yours = false; most.append_array([e.alive, pl.hp])
+	gm.begin(1); var crowd: Array = en.list.filter(func(q): return q.alive and not q.boss and not q.fly).slice(0, 4)   # (one blast on four of them, a hundred each, at each one's own distance)
+	for q in en.list.duplicate():
+		if not crowd.has(q): en.vanish(q)
+	pl.reset(AT.x, AT.z, 0.0); pl.pos = AT; pl.hp = 1.0; pl.invuln = 99.0; var due := 0.0
+	for i in 4: var q: Enemies.Foe = crowd[i]; q.pos = AT + Vector3(-1.5 + i, 0.0, -3.0 - q.R); q.hp = 100.0; due += 100.0 * Law.steal(Enemies._gap(q, pl))
+	en.yours = true; en.splash(AT + Vector3(0.0, 1.0, -3.4), 6.0, 5000.0); en.yours = false; most.append_array([crowd.filter(func(q): return q.alive).size(), absf(pl.hp - 1.0 - due) < 0.01, due > 200.0])
+	var each := {}
+	for id: String in Weapons.ORDER + ["laser"]:
+		gm.begin(1); e = one.call(1.0 if id != "gl" else 9.0); g.reset([id]); g.cur = id; g.fire(aim.call(e))   # (a grenade goes off once it has flown eight metres)
+		for i in 400:
+			pr.update(dt)
+			if pr.list.is_empty(): break
+		each[id] = [snappedf((5000.0 - e.hp) * Law.steal(Enemies._gap(e, pl)), 0.1), snappedf(pl.hp - 1.0, 0.1)]
+	gm.begin(1); e = one.call(0.4); g.reset(["pistol"]); aim.call(e); g.melee_start()
+	for i in 30: g.update(dt)
+	each["melee"] = [snappedf(5000.0 - e.hp, 0.1), snappedf(pl.hp - 1.0, 0.1)]; e = one.call(0.4); en.ignite(e); var b0 := e.hp
+	for i in 60: en._burns(dt)
+	each["burn"] = [snappedf(b0 - e.hp, 0.1), snappedf(pl.hp - 1.0, 0.1)]; pr.hitmark = mark
+	check("...of what he has lost and not of what you dealt (\"드론체력이 100이면 생명력흡수 100%일때 로켓런처 쏴도 최대한 체력100만 흡수함\"): a rocket into one of a hundred health brings a hundred, a blast among four of them what each had, by how near each was; no more than you lack; each gun, the jab and the flames you have set him in all bring it",
+		most[0] == false and is_equal_approx(most[1], 100.0) and most.slice(2, 4) == [false, 1000.0] and most.slice(4) == [0, true, true] and each.values().all(func(v): return v[0] > 0.0 and absf(minf(v[0], 999.0) - v[1]) < 0.2), [most, each])
+	# ---- nobody else's: your turret's, 응애's; not in 2 and 2-1, where there is no health; not in stage 6; not once you are down
+	Store.save.law.won = ["dwarf"]; Store.save.mite = "spared"; gm.begin(1); e = one.call(5.0); e.pos = AT + Vector3(0.0, 0.0, -7.0); var T := en.turret; T.gauge = 1000.0; T.press(); Store.save.law.won = ["orc"]; var others := [T.up(), en.pal != null]   # (no game has the two: told apart all the same)
+	for i in 240: T.update(dt)
+	others.append_array([T.struck_n > 2, e.hp < 5000.0, pl.hp]); gm.begin(1); e = one.call(5.0); e.alert = true; var P := en.pal; P.roll = func() -> float: return 0.0
+	for i in 240: P.update(dt)
+	others.append_array([P.landed > 2, e.hp < 5000.0, pl.hp]); Store.save.mite = ""
+	for s: int in [2, Store.ST_WALL]: gm.begin(s); e = one.call(1.0); var hp2 := pl.hp; en.yours = true; en.damage(e, 50.0, e.pos, Vector3.FORWARD, false); en.yours = false; others.push_back(pl.hp - hp2)
+	gm.begin(1); e = one.call(1.0); pl.hp = 0.0; en.yours = true; en.damage(e, 50.0, e.pos, Vector3.FORWARD, false); en.yours = false; others.push_back(pl.hp); pl.hp = 1.0; en.damage(e, 50.0, e.pos, Vector3.FORWARD, false); others.push_back(pl.hp)
+	gm.begin(10); var rm: Realm = gm.rm; var foe := Enemies.Foe.new(); foe.pos = pl.pos; foe.hp = 100.0; rm.me.hp = 50.0; pl.hp = 50.0; en.drain(foe, 80.0); others.append_array([pl.realm, pl.hp, rm.me.hp])
+	check("...only what you do yourself: not what your giant turret does, nor 응애, nor a hurt that is not yours; none in 2 and 2-1, where there is no health, none in stage 6's battles, and once you are down it does not raise you",
+		others == [true, true, true, true, 1.0, true, true, 1.0, 0.0, 0.0, 0.0, 1.0, true, 50.0, 50.0], others)
+	# ---- how it is seen and heard: red motes from him to you, a short sound, not one for each round of a burst
+	gm.begin(1); var hu := Hud.new(); var hm := HudMain.new(); hm.game = gm; hm.player = pl; hm.guns = g; hm.enemies = en; hm.f_bold = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-SemiBold.ttf"); hu.m = hm; var told := []; en.on_drain = func(got: float, from: Vector3) -> void: told.push_back([got, from]); hu.drained(got, from)
+	e = one.call(1.0); Snd.keep_log = true; Snd.played.clear(); var sips := 0
+	for i in 60:   # (a burst: a hit every other frame for a second)
+		if i % 2 == 0: en.yours = true; en.damage(e, 10.0, e.pos, Vector3.FORWARD, false); en.yours = false
+		hu._sips(dt)
+	sips = Snd.played.count("dr_sip"); Snd.keep_log = false; en.on_drain = Callable()
+	var fxm := Fx.new(); add_child(fxm); var off := []   # (the motes: how far from you each is as it goes out, you standing and running; near and far)
+	for way: Array in [[2.0, Vector3.ZERO], [9.5, Vector3.ZERO], [9.5, Vector3(7.0, 0.0, 3.0)]]:
+		var to := AT + Vector3(0.0, 1.05, 0.0); fxm.sip(to + Vector3(0.0, 0.2, -way[0]), to, way[1], 8); var fly: Array = fxm._gore.p.duplicate(); var lit: int = fxm._glow.p.size()
+		for i in 120: fxm._gore.step(1.0 / 120.0, Basis.IDENTITY); fxm._glow.step(1.0 / 120.0, Basis.IDENTITY)
+		off.push_back([fly.size(), lit, fxm._gore.p.size(), snappedf(fly.map(func(s): return (s[2] as Vector3).distance_to(to + way[1] * s[1])).max(), 0.01), snappedf(fly.map(func(s): return s[1]).max(), 0.01)])
+	remove_child(fxm); fxm.free()
+	check("...seen and heard: each time how much and from where (red motes fly from him to you, and get there also when you run), its sound five times a second at the most through a burst", told.size() == 30 and is_equal_approx(told[0][0], 10.0) and (told[0][1] as Vector3).distance_to(e.pos) < 2.0 and sips >= 4 and sips <= 6
+		and off.all(func(o): return o[0] == 8 and o[1] == 8 and o[2] == 0 and o[3] < 0.35 and o[4] < 0.8), [told.size(), told[0], sips, off])
+	Store.save.law.won = []; gm.begin(1)
+func e_r(en: Enemies) -> float: return en.list[0].R + Player.R   # (so that he stands right over you: _law_thirst)
+
+## 전쟁의 포효, the orc's skill (1.107.0, C-ㄷ-6; the owner's: "크게 포효하여 모든 아군들이 사기를 얻는다. 30초간 슈퍼아머(경직,밀림없음.총기
+## 반동없음.)공격속도50%증가.초당 체력 50 회복. 스테이지당 한번만쓸수있음"; WarCry)
+func _law_cry(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: Camera3D) -> void:
+	Store.save = Store.save0(); Store.save.cleared = Array(Store.playable()); Store.fix_save(); Store.settings.god = false; Store.settings.realmMode = "solo"; Law.swear("elf"); var g: Guns = gm.guns; var dt := 1.0 / 60.0; var AT := LAW_AT
+	var have := []; var some := [1, 2, 21, 22, 3, 4, 17]
+	for s: int in some: gm.begin(s); have.push_back(en.cry == null)
+	Store.save.law.won = ["orc"]
+	for s: int in some: gm.begin(s); have.push_back(en.cry != null and en.cry.ready() and not pl.firm and pl.haste == 1.0)
+	gm.begin(10); have.push_back(en.cry == null); gm.begin(1)
+	# ---- once in a stage, thirty seconds; a coin gives back your health and not the cry; the next fight has it again
+	var Y := en.cry; var no := []; pl.reset(AT.x, AT.z, 0.0); pl.pos = AT; pl.hp = 100.0; pl.invuln = 0.0
+	for k: String in ["hp", "out", "held", "chute", "stun_t", "toss_on"]:
+		var was = pl.get(k); pl.set(k, 0.0 if k == "hp" else (1.0 if k == "stun_t" else true)); no.push_back(Y.press()); pl.set(k, was)
+	var on := [Y.press(), Y.on, Y.left, pl.firm, pl.haste, Y.press()]; Y.update(1.0); on.push_back(pl.hp); Y.update(2.5); on.push_back(pl.hp); Y.update(20.0); on.push_back(pl.hp); Y.update(6.4); on.append_array([Y.on, snappedf(Y.left, 0.01)])
+	gm.ended = true; gm.result = "dead"; Y.update(9.0); on.append_array([Y.on, snappedf(Y.left, 0.01)]); gm.cont_on = true; pl.hp = 0.0; gm.revive(); on.append_array([pl.hp, pl.firm]); Y.update(0.2)
+	var off := [Y.on, Y.left, pl.firm, pl.haste, Y.ready(), Y.press()]; pl.hp = 400.0; Y.update(5.0); off.append_array([pl.hp, Y.used]); gm.ended = true; gm.result = "dead"; gm.cont_on = true; pl.hp = 0.0; gm.revive(); off.append_array([Y.ready(), Y.press()])
+	gm.begin(1); off.append_array([en.cry != Y, en.cry.ready()]); en.cry.press(); gm.begin(1); off.append_array([pl.firm, pl.haste]); for s: int in [2, Store.ST_WALL]: gm.begin(s); pl.held = false; pl.chute = false; var hp2 := pl.hp; en.cry.press(); en.cry.update(3.0); off.append_array([en.cry.on and pl.firm, pl.hp == hp2])
+	gm.begin(Store.ST_GIANT); pl.held = false; pl.chute = false; pl.hp = 400.0; en.cry.press(); en.cry.update(3.0); off.push_back(pl.hp)
+	check("전쟁의 포효, once the orc's run is won, in stages 1 to 5 and not in 6 (the owner's: \"30초간\", \"초당 체력 50 회복\", \"스테이지당 한번만쓸수있음\"): thirty seconds of it, fifty health in each up to all of yours (none in 2 and 2-1, which have no health; in 2-2 as anywhere), then over, and used up for this fight, a coin's getting up again included; its time stands still while you lie fallen; the next fight has it again; not while you are down, held, thrown, stunned or under a parachute",
+		have.all(func(q): return q) and have.size() == 15 and no == [false, false, false, false, false, false] and on == [true, true, 30.0, true, 1.5, false, 150.0, 275.0, 1000.0, true, 0.1, true, 0.1, 1000.0, true]
+		and off == [false, 0.0, false, 1.0, false, false, 400.0, 1, false, false, true, true, false, 1.0, true, true, true, true, 550.0], [have, no, on, off])
+	# ---- 슈퍼아머: six of the gang, the zombies, the beasts, the robots (these nine metres off) and stage 5's toys at arm's length, eight seconds: nothing staggers you, throws or moves you; it hurts as ever
+	en.on_bite = gm.bitten; en.on_poison = gm.poison; en.on_stun = gm.stun; var felt := {}; var sum := [0, 0, 0.0]
+	for s: int in [1, 2, 3, 4, 9]:
+		var row := []
+		for cried: bool in [false, true]:
+			_law_six(gm, pl, en, w, s, true, 9.0 if s == 4 else 2.2); pl.invuln = 0.0; var shoved := 0.0; var out_ := 0; var harm := 0.0   # (stage 4's robots: what throws you is their flying kick, begun 5 to 15 m off, 1.107.0)
+			if cried: en.cry.press()
+			for i in 480:
+				pl.hp = 900.0; pl.vel = Vector3.ZERO; pl.grounded = true; pl.pos.x = AT.x; pl.pos.z = AT.z; gm.infected = false; gm.poison_t = 0.0; gm.ended = false; en.animals.bleed_stop(); _law_turn(pl, en, cam, dt, i); pr.update(dt); harm += maxf(0.0, 900.0 - pl.hp)
+				shoved = maxf(shoved, pl.vel.length()); out_ += int(pl.stun_t > 0.0 or pl.toss_on or pl.launched or pl.fear_t > 0.0); pl.stun_t = 0.0; pl.toss_on = false; pl.launched = false; pl.fear_t = 0.0
+				if gm.infected or gm.poison_t > 0.0: harm += 1.0
+			row.append_array([snappedf(shoved, 0.1), out_, roundi(harm)])
+		felt[Store.STAGE_TAG[s]] = row
+	var hold := {}; gm.begin(3); pl.chute = false; var by: Enemies.Foe = en.list.filter(func(e): return e.alive and not e.boss and float(e.T.dmg) > 0.0)[0]   # (down from the parachute they begin under)
+	for cried: bool in [false, true]:
+		pl.stun_t = 0.0; pl.toss_on = false
+		if cried: en.cry.press()
+		var ways := {"stun": func(): gm.stun(by, 2.0, 30.0), "toss": func(): en.animals.toss(by), "horn": func(): en.animals.hit(by, "gore")}
+		for k: String in ways:
+			pl.hp = 900.0; pl.invuln = 0.0; pl.vel = Vector3.ZERO; pl.stun_t = 0.0; pl.toss_on = false; pl.launched = false; pl.pos = by.pos + Vector3(2.0, 0, 0); (ways[k] as Callable).call(); hold[k + ("+" if cried else "")] = [pl.stun_t > 0.0, pl.toss_on, pl.hp < 900.0]
+		hold["resists" + ("+" if cried else "")] = ["기절", "공포", "거품", "감염", "중독", "화상", "출혈"].map(func(q): return pl.resists(q))
+	check("...its 슈퍼아머 (\"경직,밀림없음\"): beset for eight seconds by six of the gang, of the zombies, of the beasts, of the robots and of stage 5's toys, nothing stuns you, throws you or moves you by a hair, where without it they do; what strikes you hurts as ever, and a bite, a poison, a fire and a wound still take hold",
+		felt.values().all(func(q): return q[3] == 0.0 and q[4] == 0 and q[5] > 0 and q[2] > 0) and felt.values().filter(func(q): return q[0] > 1.0).size() >= 3 and hold["stun"] == [true, false, true] and hold["stun+"] == [false, false, true] and hold["toss"][1] and hold["toss+"] == [false, false, true] and hold["horn+"] == [false, false, true]
+		and hold["resists"].count(true) == 0 and hold["resists+"] == [true, true, true, false, false, false, false], [felt, hold])
+	# ---- your hands: no gun kicks, each shoots half as often again, the jab and stage 5's throws likewise; a reload takes what it took
+	var kick := {}; var pace := {}
+	for cried: bool in [false, true]:
+		gm.begin(1)
+		if cried: en.cry.press()
+		for id: String in Weapons.ORDER + ["laser"]:
+			g.reset([id]); g.cur = id; pl.reset(AT.x, AT.z, 0.0); pl.pos = AT; pl.shake = 0.0; pl.recoil_pitch = 0.0
+			if cried: en.cry._brace()
+			g.kick_z = 0.0; g.kick_rot = 0.0; g.bloom = 0.0; var yaw0 := pl.yaw; var pitch0 := pl.pitch; cam.position = AT + Vector3(0.0, Player.EYE, 0.0); cam.rotation = Vector3(0.5, 0.0, 0.0); g.fire(-cam.global_basis.z)
+			kick[id + ("+" if cried else "")] = [pl.recoil_pitch, pl.pitch - pitch0, absf(pl.yaw - yaw0), g.kick_z, g.bloom, pl.shake]; pace[id + ("+" if cried else "")] = g.cooldown
+		pr.clear(); g.reset(["rifle"]); g.cur = "rifle"; g.trigger = true; var n0 := g.shots; pl.pitch = 1.2
+		for i in 120: g.update(dt)   # (two seconds of the rifle, the trigger held)
+		g.trigger = false; var long := [g.shots - n0]; g.wstate["rifle"].mag = 2; g.cooldown = 0.0; g.start_reload(); long.push_back(snappedf(g.reload_t, 0.001)); var t := 0.0
+		while g.reload_t > 0.0 and t < 9.0: g.update(dt); t += dt
+		long.push_back(snappedf(t, 0.01)); g.melee_cd = 0.0; g.melee_start(); t = 0.0
+		while g.melee_on and t < 3.0: g.update(dt); t += dt
+		long.push_back(snappedf(t, 0.01)); Store.settings.toyMode = "sweep"; gm.begin(9); pl.chute = false; pl.held = false
+		if cried: en.cry.press()
+		g.throws.start("snap"); t = 0.0
+		while g.throws.busy() and t < 5.0: g.throws.update(dt); t += dt
+		long.push_back(snappedf(t, 0.01)); pace["long" + ("+" if cried else "")] = long
+	check("...no gun of yours kicks (\"총기 반동없음\"): not the view, not the gun, not its spread, nor does the view shake with it; and you attack half as fast again (\"공격속도50%증가\"): each gun's shots, two seconds of the rifle's, the jab, what you throw in stage 5; loading takes as long as ever",
+		(Weapons.ORDER + ["laser"]).all(func(id): return kick[id + "+"] == [0.0, 0.0, 0.0, 0.0, 0.0, 0.0] and kick[id][3] > 0.0 and absf(pace[id] / pace[id + "+"] - 1.5) < 0.001) and kick["rifle"][0] > 0.0 and kick["rifle"][4] > 0.0
+		and absf(float(pace["long+"][0]) / float(pace["long"][0]) - 1.5) < 0.07 and pace["long"][1] == pace["long+"][1] and absf(pace["long"][2] - pace["long+"][2]) < 0.03 and absf(pace["long"][3] / pace["long+"][3] - 1.5) < 0.12 and absf(pace["long"][4] / pace["long+"][4] - 1.5) < 0.12, [kick, pace])
+	gm.begin(1); Store.save.law.won = []
+
+## ...모든 아군: whoever fights on your side takes heart with you; and whoever of theirs is near hears you
+func _law_allies(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: Camera3D) -> void:
+	Store.save = Store.save0(); Store.save.cleared = Array(Store.playable()); Store.fix_save(); Store.settings.god = false; Store.save.law.won = ["orc"]; Store.save.mite = "spared"; var dt := 1.0 / 60.0; var AT := LAW_AT; var ours := {}
+	for cried: bool in [false, true]:
+		gm.begin(1); var P := en.pal; var e: Enemies.Foe = null; var row := []
+		for q in en.list.duplicate():
+			if e == null and q.type == "thug" and not q.boss: e = q
+			else: en.vanish(q)
+		pl.reset(AT.x, AT.z, 0.0); pl.pos = AT; pl.hp = 900.0; e.pos = AT + Vector3(0.0, 0.0, -14.0); e.hp = 1e9; e.max_hp = 1e9; e.alert = true; P.hp = 300.0; P.roll = func() -> float: return 0.0
+		if cried: en.cry.press()
+		row.append_array([(P._cheer > 1.0) if cried else true, en.cry.friends().size()]); var p0 := P.fired
+		for i in 600: en.cry.update(dt); P.update(dt)   # (ten seconds)
+		row.append_array([P.fired - p0, roundi(P.hp - 300.0)]); P.hurt(5000.0, P.pos); en.cry.update(1.0); row.append_array([P.up, en.cry.friends().size()]); ours["1" + ("+" if cried else "")] = row
+		# up on an animal; the blue toys of stage 5's team battles, and the reds
+		gm.begin(7); var m: Enemies.Foe = en.list.filter(func(q): return q.alive and q.type == "zebra")[0]; m.caged = false; pl.pos = m.pos + Vector3(1.2, 0, 0); en.animals.ride_on(m); m.hp = 20.0
+		if cried: en.cry.press()
+		en.cry.update(1.0); row = [roundi(m.hp - 20.0)]; Store.settings.toyMode = "rush"; gm.begin(9); pl.chute = false; pl.held = false; var tm := gm.tm; var us: Enemies.Foe = tm.units("us").filter(func(u): return not u.fly)[0]; var them: Enemies.Foe = tm.units("them")[0]; us.hp = 5.0; them.hp = 5.0
+		if cried: en.cry.press()
+		en.cry.update(0.5); row.append_array([roundi(us.hp - 5.0), roundi(them.hp - 5.0), tm.spirit(us), tm.spirit(them)]); us.max_hp = 1e6; us.hp = 1e6; them.max_hp = 1e6; them.hp = 1e6; tm.hurt_ally(us, 3.0, us.pos + Vector3(0, 1, 3)); row.push_back(us.flinch); var n := 0; var known := {}
+		for u in tm.allies.duplicate():
+			if u != us: tm.allies.erase(u); u.g.queue_free()
+		for q in en.list.duplicate():
+			if q != them: en.vanish(q)
+		seed(9); us.pos = Vector3(0, 0, 40); them.pos = Vector3(0, 0, 32); pl.pos = Vector3(30, 0, 60)
+		for i in 900:   # (fifteen seconds of one of ours at one of theirs who stands and does nothing)
+			us.pos = Vector3(0, 0, 40); us.hp = 1e6; them.hp = 1e6; en.cry.left = 9.0; en.cry.update(dt); tm.unit(us, dt)
+			for q: Dictionary in pr.list:
+				if not known.has(q.m) and str(q.get("team", "")) == "us": known[q.m] = true; n += 1
+			pr.update(dt)
+		row.push_back(n); ours["7, 5" + ("+" if cried else "")] = row
+	Store.settings.toyMode = "sweep"; var a: Array = ours["1"]; var b: Array = ours["1+"]; var c: Array = ours["7, 5"]; var d: Array = ours["7, 5+"]
+	check("...and so do all who fight on your side (\"모든 아군들이 사기를 얻는다\"): 응애 cheers, shoots half as fast again and mends fifty a second; the animal under you mends too, and in stage 5's team battles the blue toys, who shoot faster and do not flinch, and not the reds; one who has fallen is not raised",
+		b[0] and b[1] == 1 and absf(float(b[2]) / float(a[2]) - 1.5) < 0.12 and a[3] == 0 and b[3] == 500 and a.slice(4) == [false, 0] and b.slice(4) == [false, 0]
+		and c.slice(0, 6) == [0, 0, 0, 1.0, 1.0, 1.0] and d.slice(0, 6) == [50, 25, 0, 1.5, 1.0, 0.0] and c[6] > 5 and absf(float(d[6]) / float(c[6]) - 1.5) < 0.35, ours)
+	# ---- heard: forty metres
+	gm.begin(1); pl.reset(AT.x, AT.z, 0.0); pl.pos = AT; var far_ := 0; var near_ := 0; var i_ := 0
+	for e: Enemies.Foe in en.list: e.alert = false; e.pos = AT + Vector3(0.0, 0.0, -(39.0 if i_ % 2 == 0 else 41.5)); i_ += 1
+	Snd.keep_log = true; Snd.played.clear(); en.cry.press(); var roar := Snd.played.count("wc_roar"); Snd.keep_log = false; i_ = 0
+	for e: Enemies.Foe in en.list:
+		if e.alert: near_ += int(i_ % 2 == 0); far_ += int(i_ % 2 == 1)
+		i_ += 1
+	check("...a roar is a roar: heard forty metres round, and then they know where you are", roar == 1 and near_ > 5 and far_ == 0, [roar, near_, far_, i_])
+	Store.save.mite = ""; Store.save.law.won = []; gm.begin(1)
+
+## the skills on the fight's screen, a finger's buttons for them at every size, their sounds
+func _law_skills(gm: Game, pl: Player, en: Enemies, w: World, cam: Camera3D) -> void:
+	Store.save = Store.save0(); Store.save.cleared = Array(Store.playable()).filter(func(n: int) -> bool: return n != Store.ST_TOY_BATH); Store.fix_save();   # (5-2's medicines have a line of their own among these: _pt_screen)
+	Store.settings.god = false; Store.save.law.won = ["elf"]; gm.begin(1); var W := en.wind
+	var hu := Hud.new(); var hm := HudMain.new(); hm.game = gm; hm.player = pl; hm.guns = gm.guns; hm.enemies = en; hm.world = w; hm.cam = cam; hm.loot = gm.loot; hm.proj = gm.proj; hu.m = hm; hm.hud = hu
+	hm.f_title = load("res://fonts/blackhansans_BlackHanSans-Regular.ttf"); hm.f_body = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-Regular.ttf"); hm.f_bold = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-SemiBold.ttf"); hm.f_mono = load("res://fonts/ibmplexmono_IBMPlexMono-SemiBold.ttf")
+	pl.reset(LAW_AT.x, LAW_AT.z, 0.0); pl.pos = LAW_AT; pl.hp = 1000.0; var row := func(touch: bool) -> String:
+		var rc := DrawRec.new(); rc.size = Vector2(915, 412) if touch else Vector2(1280, 720); hm.look_mode = "touch" if touch else "lock"; hu.draw(rc); return ", ".join(hu._items(touch, gm).map(func(q): return str(q[0]) + ("!" if q[1] == "jet" else ""))) + (" | " + hu._skill_line() if rc.has(hu._skill_line()) and hu._skill_line() != "" else "")
+	var both := func() -> Array: return [row.call(false), row.call(true)]
+	var says := []; says.append_array(both.call()); W.press(); W.left = 13.2; says.append_array(both.call()); W._end(); W.cd = 160.4; says.append_array(both.call()); W.cd = 38.0; says.append_array(both.call())
+	var edge := []; W.cd = 0.0; W.press(); W.left = 10.0; var settle := func() -> void:
+		for i in 40: hu.update(1.0 / 60.0)
+		edge.append_array([hu.veil_a, hu.heart_a])
+	settle.call(); W._end(); settle.call()
+	Store.save.law.won = ["orc"]; gm.begin(1); pl.reset(LAW_AT.x, LAW_AT.z, 0.0); pl.pos = LAW_AT; pl.hp = 1000.0; var Y := en.cry; var one := [en.wind == null, W == null or not is_instance_valid(W) or W.is_queued_for_deletion()]
+	says.append_array(both.call()); Y.press(); Y.left = 21.6; says.append_array(both.call()); settle.call(); Y._end(); says.append_array(both.call()); settle.call()
+	check("the skill on the fight's screen, the elf's or the orc's, never the two: ready, in amber and by which key; while it is on, how long it has yet, once, by the crosshair, and the edges of the view in its colour; then how long till 바람걸음 is back, and no more of a cry cried out; a phone's button says it itself",
+		says == ["바람걸음 준비 · Q!", "", " | 바람걸음 14초", "", "바람걸음 2:41", "", "바람걸음 38초", "", "전쟁의 포효 준비 · B!", "", " | 전쟁의 포효 22초", "", "", ""] and edge == [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0] and one == [true, true], [says, edge, one])
+	# ---- the demon's two (C-ㄷ-8): which of its ways the skill has, by it; the wings' switch as it stands; the four letters over the view as it is said, and gone
+	Store.save.law.won = ["demon"]; Store.settings.wings = true; Whisper.pick("ball"); gm.begin(1); pl.reset(LAW_AT.x, LAW_AT.z, 0.0); pl.pos = LAW_AT; pl.hp = 1000.0; var H := en.whisper; var two: Array = both.call(); var hush := []
+	var sees := func(touch: bool, since: float) -> int:   # (how many of the four letters stand in the view so long after)
+		var rc := DrawRec.new(); rc.size = Vector2(915, 412) if touch else Vector2(1280, 720); hm.look_mode = "touch" if touch else "lock"; H.since = since; hu.draw(rc); return Array(H.letters().split("")).filter(func(c: String) -> bool: return rc.texts.any(func(q): return q[0] == c and q[1] == WhisperArt.brush() and (q[3] as Color).a > 0.5)).size()
+	var said := [sees.call(false, H.since)]; H.press(); H.left = 3.3
+	for since: float in [0.05, 0.2, 0.7, 2.0]: said.append_array([sees.call(false, since), sees.call(true, since)])
+	hm.calm_ui = true; said.append_array([sees.call(false, 0.14)]); hm.calm_ui = false; H.since = 0.7; two.append_array(both.call()); H.since = 9.0; two.append_array(both.call())
+	for i in 40: hu.update(1.0 / 60.0)
+	hush.push_back(hu.hush_a); H._end(); two.append_array(both.call())
+	for i in 40: hu.update(1.0 / 60.0)
+	hush.push_back(hu.hush_a); Whisper.pick("all"); en.wings.press(); two.append_array(both.call()); en.wings.press(); hush.push_back(H.cd > 39.0)
+	H.cd = 0.0; Whisper.pick("stop"); two.append_array(both.call()); H.press(); H.left = 3.3; said.append_array([H.letters(), sees.call(false, 0.7), sees.call(true, 0.7), sees.call(false, 2.0)]); H.since = 9.0; two.append_array(both.call()); H._end(); two.append_array(both.call()); H.cd = 0.0; Whisper.pick("ball")
+	check("...and the demon's two: the skill with which of its ways it has now and by which key, how long it has yet while the ball is up, by the crosshair once the letters have left the place, then how long till it is back, while the second way is ready all the same; the wings' switch as it stands; the four letters 關係逆轉 written over the view one after another as it is said and gone within two seconds (움직임 줄이기: all at once), or 時間停止 for the third, which is called by its own name while it is on; on a phone the buttons say the rest",
+		two == ["악마의 속삭임 (방식 1) 준비 · Q!, 악마의 날개 켜짐 · B", "", "악마의 속삭임 (방식 1) 4초, 악마의 날개 켜짐 · B", "", "악마의 날개 켜짐 · B | 악마의 속삭임 4초", "", "악마의 속삭임 (방식 1) 40초, 악마의 날개 켜짐 · B", "", "악마의 속삭임 (방식 2) 준비 · Q!, 악마의 날개 꺼짐 · B", "",
+			"악마의 속삭임 (방식 3) 준비 · Q!, 악마의 날개 켜짐 · B", "", "악마의 날개 켜짐 · B | 시간정지 4초", "", "악마의 속삭임 (방식 3) 30초, 악마의 날개 켜짐 · B", ""]
+		and hush == [1.0, 0.0, true] and said == [0, 0, 0, 2, 2, 4, 4, 0, 0, 4, "時間停止", 4, 4, 0] and en.cry == null and en.wind == null, [two, hush, said])
+	# ---- a finger's: 투명, 포효, or 속삭임 and 날개, with everything else there may be
+	var M = load("res://scripts/main.gd"); var bad := []; var n_ := 0
+	for q: Array in [[Vector2(915, 412), [0.0, 0.0, 0.0, 0.0]], [Vector2(780, 360), [0.0, 0.0, 0.0, 0.0]], [Vector2(740, 320), [0.0, 0.0, 0.0, 0.0]], [Vector2(915, 572), [0.0, 0.0, 0.0, 0.0]], [Vector2(412, 915), [0.0, 0.0, 0.0, 0.0]], [Vector2(915, 412), [32.0, 0.0, 24.0, 0.0]], [Vector2(780, 360), [32.0, 0.0, 24.0, 0.0]], [Vector2(740, 320), [32.0, 0.0, 24.0, 0.0]]]:
+		for more: Array in [[false, false], [false, true], [true, false], [true, true]]:   # (stage 5's things to throw, the jetpack's way down)
+			for mine: Array in [["wind"], ["cry"], ["whisper", "wings"]]:
+				var s: Vector2 = q[0]; var was: Dictionary = M.touch_buttons_for(s, q[1], more[1], false, false, more[0]); var b: Dictionary = M.touch_buttons_for(s, q[1], more[1], false, false, more[0], false, mine); n_ += 1
+				if b.size() != was.size() + mine.size() or was.keys().any(func(k): return b[k] != was[k]): bad.push_back([q, more, "the others moved"])
+				var rr: Dictionary = M.touch_rects_for(s, q[1], more[0]); var half := 42.0 if more[0] else 60.0   # (stage 5: 회피 and 재채기 면역 are the longest there, for its hint line lays itself between the buttons, below)
+				rr["words"] = Rect2(s * 0.5 + Vector2(-half, 40.0), Vector2(half * 2.0, 76.0)); rr["cross"] = Rect2(s * 0.5 - Vector2.ONE * 30.0, Vector2.ONE * 60.0)
+				if more[0]:
+					for behind: bool in [false, true]:
+						for l: Array in ToyHud.line_rows("전쟁의 포효는 스테이지마다 한 번만 쓸 수 있습니다", s, behind, rr.pad, b):
+							var wide := ToyKit.width(str(l[0]), ToyHud.LINE_FS); var at := Rect2(float(l[1]) - wide * 0.5, float(l[2]), wide, ToyHud.LINE_ROW)
+							for k: String in b: if s.x > s.y and (b[k][0] as Vector2).clamp(at.position, at.end).distance_to(b[k][0]) < float(b[k][1]): bad.push_back([q, more, "the hint line", behind, k])
+				if not more[0]: var z: Dictionary = M.zoom_buttons_for(s, q[1]); for k: String in z: rr[k] = Rect2(z[k][0] - Vector2.ONE * float(z[k][1]), Vector2.ONE * float(z[k][1]) * 2.0)
+				for me: String in mine:
+					var p: Vector2 = b[me][0]; var r: float = b[me][1]
+					if r * 2.0 < 44.0 or not Rect2(Vector2.ZERO, s).encloses(Rect2(p - Vector2.ONE * r, Vector2.ONE * r * 2.0)): bad.push_back([q, more, me, "size or off the screen"])
+					for k: String in b: if k != me and p.distance_to(b[k][0]) < r + float(b[k][1]) + 4.0: bad.push_back([q, more, me, k, p.distance_to(b[k][0]) - r - float(b[k][1])])
+					for k: String in rr: if p.clamp((rr[k] as Rect2).position, (rr[k] as Rect2).end).distance_to(p) < r: bad.push_back([q, more, me, k])
+					if hm.f_bold.get_string_size(str(b[me][2]), HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x > r * 1.6: bad.push_back([q, me, "its word"])
+	var heard := ["ww_on", "ww_off", "ww_ready", "wc_roar", "wc_end", "dr_sip", "dw_flap", "dw_flap__1", "dw_flap__2", "dw_open", "dw_fold", "dw_leap", "wh_ball", "wh_beat", "wh_turn", "wh_turn__1", "wh_turn__2", "wh_all", "wh_end", "wh_ready", "wh_stop", "wh_tick", "wh_go"].map(func(k): var st = load("res://sounds/%s.wav" % k); return st is AudioStreamWAV and (st as AudioStreamWAV).get_length() > 0.2)
+	check("...a button of its own for a finger, 투명 or 포효, or the demon's 속삭임 and 날개: 50 across and more, at every size of phone and tablet, beside a camera hole, clear of everything else there may be, none of which moved for it; and the skills' twenty-three sounds are there", bad.is_empty() and n_ == 96 and heard.size() == 23 and heard.all(func(q): return q), [bad.slice(0, 12), n_, heard])
+	Store.save.law.won = []; gm.begin(1)
+
+## the three skills against 1.102.0's new foes (1.107.0, C-ㄷ-6): the horde at 2-1's wall, 응애's laser rifle, and the heads, eyes and pistols of
+## all the sculpted ones, which looked at the camera itself
+func _law_fresh(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: Camera3D) -> void:
+	Store.save = Store.save0(); Store.save.cleared = Array(Store.playable()); Store.fix_save(); Store.settings.god = false; Store.settings.realmMode = "solo"; Store.save.law.won = ["elf"]; var dt := 1.0 / 30.0
+	en.on_bite = gm.bitten; en.on_poison = gm.poison; en.on_stun = gm.stun
+	# ---- 2-1: one hanging from the wall's edge right before you snaps at you; not while it does not know you are there; a snap begun finds you all the same. One that has got over
+	var snaps := []; var inside := []
+	for way: String in ["seen", "unseen", "late"]:
+		gm.begin(Store.ST_WALL); pl.reset(0.0, 1.1, 0.0); pl.pos.y = Rampart.DECK; pl.held = false; pl.chute = false; pl.grounded = true; pl.invuln = 0.0; var h: Horde = en.horde; var m: Horde.Mob = h.mobs[0]; for q in h.mobs: q.delay = 1e9
+		h._go(m); h._grab(m, Horde.col(0.0)); m.e.pos = Vector3(m.hx, 3.0, -0.47); pl.pos.x = m.hx; var begun := 0; var bit := 0
+		if way == "unseen": en.wind.press(); pl.dodge = 0.0
+		for i in 150:
+			m.t = 0.0; gm.infected = false; pl.vel = Vector3.ZERO; pl.pos = Vector3(m.hx, Rampart.DECK, 1.1); var was := m.lunge; _law_turn(pl, en, cam, dt, i); begun += int(was <= 0.0 and m.lunge > 0.0); bit += int(gm.infected)
+			if way == "late" and begun == 1 and not en.unseen(): en.wind.press(); pl.dodge = 0.0
+		snaps.append_array([begun, bit])
+	for unseen_: bool in [false, true]:
+		gm.begin(Store.ST_WALL); pl.reset(0.0, 2.2, 0.0); pl.pos.y = Rampart.DECK; pl.held = false; pl.chute = false; pl.grounded = true; pl.invuln = 0.0; var h: Horde = en.horde; for q in h.mobs: q.delay = 1e9
+		var got: Array = h.mobs.slice(0, 3).map(func(q: Horde.Mob) -> Enemies.Foe: return q.e); var i_ := 0; var bit := 0; var at := pl.pos
+		for q: Horde.Mob in h.mobs.slice(0, 3): h._go(q); h._free(q); q.e.pos = Vector3(-2.0 + 2.0 * i_, Rampart.DECK, 2.0); i_ += 1
+		if unseen_: en.wind.press(); pl.dodge = 0.0
+		pl.pos = at + Vector3(9.0, 0.0, 0.0); at = pl.pos
+		for i in 180: gm.infected = false; pl.vel = Vector3.ZERO; pl.pos = at; _law_turn(pl, en, cam, dt, i); bit += int(gm.infected)
+		inside.append_array([h.inside(), bit > 0, got.filter(func(e: Enemies.Foe) -> bool: return Vector2(e.pos.x - at.x, e.pos.z - at.z).length() < 1.6).size()])
+	check("바람걸음 at 2-1's wall (1.102.0's horde): one that hangs from its edge right before you snaps at you and bites, and does not while it cannot make you out, but a snap begun before finds you where you stand; those who have got over it come and bite you nine metres off, and look for you where you vanished instead",
+		snaps[0] >= 2 and snaps[1] >= 1 and snaps.slice(2, 4) == [0, 0] and snaps[4] >= 1 and snaps[5] == 1 and inside == [3, true, 3, 3, false, 0], [snaps, inside])
+	# ---- 응애's laser rifle (4-3): its light and its bolts fall where it takes you to be; on you if you stand in their way
+	var shots := {}; var A: Dictionary = Mite.LASER
+	for way: Array in [["seen", false, 0.0], ["aside", true, 9.0], ["in the way", true, 0.0]]:
+		var e := _ms_new(gm); var at := Vector3(45.0, 7.0, -125.0); pl.invuln = 0.0; pl.stun_t = 0.0; pl.held = false; _ms_put(gm, e, at + Vector3(0, 3, -16), at)
+		for i in 30: e.pos = at + Vector3(0, 3, -16); _ms_step(gm, cam, at)
+		if way[1]: en.wind.press(); pl.dodge = 0.0
+		var you := at + Vector3(float(way[2]), 0.0, 0.0); e.k.mode = "laser"; e.k.t = 0.0; e.k.n = 0; var b0 := gm.fx.bolts; var hits := 0; var by := 99.0; var t := 0.0
+		while str(e.k.mode) == "laser" and t < 6.0:
+			t += dt; e.pos = at + Vector3(0, 3, -16); e.k.v = Vector3.ZERO; e.gone_at = at; e.gone_t = 9.0; pl.hp = Player.MAX_HP; pl.invuln = 0.0; var n0 := int(e.k.n); _ms_step(gm, cam, you); hits += int(pl.hp < Player.MAX_HP)
+			if int(e.k.n) > n0: by = minf(by, (e.k.aim as Vector3).distance_to(you + Vector3(0, 1.0, 0)))
+		shots[way[0]] = [gm.fx.bolts - b0, hits, snappedf(by, 0.1)]
+	pl.invuln = 0.0
+	check("...and before 응애's laser rifle (4-3, 1.102.0): it goes on at where it last knew of you, all its twelve bolts into the empty air nine metres off you and none in you; stood in their way still, they find you as they did",
+		shots["seen"][0] == 12 and shots["seen"][1] >= 9 and shots["aside"][0] == 12 and shots["aside"][1] == 0 and shots["aside"][2] > 7.0 and shots["in the way"][0] == 12 and shots["in the way"][1] >= 9, shots)
+	# ---- the men of 1-2 with a knife or a bat round you (light sabres until 1.107.0), and the queen's dash (4-2): at where they last knew of you; and one of either that meets you on its way
+	var cuts := {}
+	for way: Array in [["seen", false, 8.0], ["aside", true, 8.0], ["there", true, 0.0]]:
+		var got := []
+		gm.begin(5); pl.reset(LAW_AT.x, LAW_AT.z, 0.0); pl.pos = LAW_AT; pl.pos.y = Phys.ground_at(LAW_AT.x, 0.6, LAW_AT.z, 0.3); pl.held = false; pl.chute = false; pl.grounded = true; var men: Array = []
+		for e: Enemies.Foe in en.list.duplicate():
+			if men.size() < 4 and e.el is SaberArt.Rig and (e.kit == "dagger" or e.kit == "bat"): men.push_back(e)   # (the light sabres went to 1-3 in 1.107.0: a knife or a bat comes as near)
+			else: en.vanish(e)
+		for i in men.size(): var e: Enemies.Foe = men[i]; e.pos = pl.pos + Vector3(sin(i * TAU / 4.0), 0.0, cos(i * TAU / 4.0)) * 5.0; e.pos.y = pl.pos.y; e.alert = true; e.g.visible = true
+		if way[1]: en.wind.press(); pl.dodge = 0.0
+		pl.pos.x += float(way[2]); var at := pl.pos; var harm := 0.0; var near := 0
+		for i in 150:   # (they keep at that one place, for the check)
+			for e: Enemies.Foe in men: e.gone_at = LAW_AT; e.gone_t = 9.0
+			pl.hp = 1000.0; pl.invuln = 0.0; pl.vel = Vector3.ZERO; pl.pos = at; _law_turn(pl, en, cam, dt, i); harm += 1000.0 - pl.hp
+		near = men.filter(func(e: Enemies.Foe) -> bool: return Vector2(e.pos.x - at.x, e.pos.z - at.z).length() < 2.6).size(); got.append_array([men.size(), harm > 0.0, near])
+		var q := _qb_new(gm, en); var you := pl.pos; pl.stun_t = 0.0; pl.held = false; pl.chute = false
+		if way[1]: en.wind.press(); pl.dodge = 0.0
+		pl.pos = you + Vector3(0.0, 0.0, float(way[2])); at = pl.pos; q.k.mode = "wind"; q.k.t = -0.2; q.k.dash = {"mode": "wind", "at": you, "hit": false, "v": Vector3.ZERO}; harm = 0.0; var thrown := 0.0; var by := 99.0
+		for i in 120:
+			q.gone_at = you; q.gone_t = 9.0; pl.hp = 1000.0; pl.invuln = 0.0; pl.vel = Vector3.ZERO; pl.pos = at; _law_turn(pl, en, cam, dt, i); harm += 1000.0 - pl.hp; thrown = maxf(thrown, pl.vel.length()); by = minf(by, Vector2(q.pos.x - at.x, q.pos.z - at.z).length())
+			if str(q.k.mode) == "rest": break
+		got.append_array([roundi(harm), thrown > 5.0, by < q.R + 0.8]); cuts[way[0]] = got
+	_qb_hush()
+	check("...and before the men with a knife or a bat (1-2) and the queen's dash (4-2, 1.102.0): they strike and she charges at where they last knew of you, eight metres off you, and nothing of it is yours; stood there still, it all is",
+		cuts["seen"] == [4, true, 4, int(Bees.QUEEN.dash_dmg), true, true] and cuts["aside"] == [4, false, 0, 0, false, false] and cuts["there"] == cuts["seen"], cuts)
+	# ---- where their heads turn: the old men's (and their pistols), the sabres', the zombies', the rhinos', the lions', the drones', the queen's; each as it is drawn
+	var turned := {}
+	for c: Array in [[1, "gunner"], [5, "saber"], [2, "zombie"], [3, "rhino"], [3, "lion"], [4, "drone"], [14, "queen"]]:
+		var row := []
+		for unseen_: bool in [false, true]:
+			_law_six(gm, pl, en, w, 1, true, 6.0); seed(52); gm.begin(int(c[0])); pl.held = false; pl.chute = false; pl.stun_t = 0.0; var e: Enemies.Foe = null
+			for q: Enemies.Foe in en.list.duplicate():
+				var it: bool = {"gunner": q.el is ElderArt.Rig, "saber": q.el is SaberArt.Rig, "zombie": q.zb != null and not q.boss, "rhino": q.type == "rhino", "lion": q.art is LionArt.Rig, "drone": q.art is DroneArt.Rig, "queen": q.art is QueenArt.Rig}[str(c[1])]
+				if e == null and it and q.alive: e = q
+				else: en.vanish(q)
+			if e == null: row.push_back("none"); continue
+			pl.pos = Vector3(e.pos.x, e.pos.y if not e.fly else e.pos.y - 1.5, e.pos.z + 7.0); e.alert = true; e.awake = true; e.g.visible = true; e.caged = false; e.yaw = 0.0; e.lod = 9.0; e.dist = 7.0; e.lens = 1.0; e.g.position = e.pos; e.g.rotation.y = 0.0
+			if c[1] in ["rhino", "lion"]: e.fury = true; e.bs = "seek"; e.charge_cd = 9.0
+			# (nobody's turn goes by: only what is drawn of him, as he stands; you a step to his left, then to his right)
+			if unseen_: en.wind.on = true; e.gone_at = pl.pos + Vector3(-6.0, 0.0, 0.0)
+			var looks := []
+			for side: float in [-6.0, 6.0]:
+				cam.position = Vector3(e.pos.x + side, pl.pos.y + Player.EYE, e.pos.z + 7.0); pl.pos.x = cam.position.x
+				for i in 40:
+					if unseen_: e.gaze = en.wind.looks(e)
+					if e.zb != null: e.zb.sync(dt, cam.global_transform)
+					if e.art != null: e.art.sync(dt, cam.global_transform)
+					if e.el != null: e.el.sync(dt, cam.global_transform)
+				looks.push_back(snappedf(_law_look(e), 0.01))
+			en.wind.on = false; row.append_array(looks)
+		turned[c[1]] = row
+	check("...no head, no eye and no pistol of theirs turns after you meanwhile, as they are drawn (the old men, the sabres, the zombies, the rhinos, the lions, the drones and the queen): from your one side to your other each of them turns with you, and with it on none does",
+		turned.values().all(func(q: Array) -> bool: return q.size() == 4 and q[1] is float and absf(q[1] - q[0]) > 0.3 and absf(q[3] - q[2]) < 0.06), turned)
+	Store.save.law.won = []; gm.begin(1)
+
+## which way he looks, as he is drawn: how far his head (a drone's camera, the queen's eyes) is turned to his left or right (rad)
+func _law_look(e: Enemies.Foe) -> float:
+	if e.el is SaberArt.Rig: return (e.el as SaberArt.Rig).look
+	if e.el is ElderArt.Rig: return (e.el as ElderArt.Rig).look + (e.el as ElderArt.Rig).side
+	if e.zb != null: return (e.zb as ZombieArt.Rig).look
+	if e.art is DroneArt.Rig: return (e.art as DroneArt.Rig).gaze.x
+	if e.art is QueenArt.Rig: return deg_to_rad((e.art as QueenArt.Rig).turn.x)
+	if e.art is LionArt.Rig: return (e.art as LionArt.Rig).look
+	return (e.art as RhinoArt.Rig).look
+
+## ...and against 2-2's giant and the dead about him (1.102.0; its health is a thousand there, and its rules stage 2's)
+func _law_huge(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: Camera3D) -> void:
+	Store.save = Store.save0(); Store.save.cleared = Array(Store.playable()); Store.fix_save(); Store.settings.god = false; Law.swear("dwarf"); const DT := 1.0 / 30.0; const ST := Store.ST_GIANT; var T := [0.0]; en.on_bite = gm.bitten; en.on_poison = gm.poison; en.on_stun = gm.stun
+	# (him up and at nothing, at `at` and turned to +z; you at `you`, whole)
+	var still := func(won: Array, you: Vector3) -> Colossus:
+		Store.save.law.won = won; seed(2202); gm.begin(ST); var c: Colossus = en.colossus; c.mode = "fight"; c.rig.place(Vector3(0, 0, -6.0), 0.0); c.rig.play("", false, 1.0, 0.01); c.e.alert = true; c.e.awake = true; c.wait = 1e9; c.next = ""; c.spawn_t = 1e9
+		for k: String in ["roar", "name", "eat", "slam", "throw", "charge", "stomp", "tear", "sweep"]: c.told[k] = true
+		pl.reset(you.x, you.z, 0.0); pl.pos.y = you.y; pl.hp = Player.MAX_HP; pl.invuln = 0.0; pl.vel = Vector3.ZERO; pl.held = false; pl.chute = false; pl.stun_t = 0.0; gm.infected = false; return c
+	var step := func(secs: float, alone: bool, each := Callable()) -> void:
+		var c: Colossus = en.colossus
+		for i in roundi(secs / DT):
+			if alone: c.wait = 1e9; c.next = ""
+			T[0] += DT; cam.position = pl.pos + Vector3(0.0, Player.EYE, 0.0); en.update(DT, T[0]); w.ruins.update(DT); gm.fx.update(DT)
+			if each.is_valid(): each.call()
+	# ---- his mind: left to himself for fourteen seconds, you walked off to the side meanwhile
+	var hunt := []
+	for unseen_: bool in [false, true]:
+		var c: Colossus = still.call(["elf"], Vector3(0, 0, 9.0)); c.wait = 0.4
+		for k: String in c.cd: c.cd[k] = 1e9 if k in ["roar", "eat", "throw", "tear"] else 0.0
+		if unseen_: en.wind.press(); pl.dodge = 0.0
+		pl.pos = Vector3(17.0, 0, 9.0); var off := [99.0]; var acts := {}; var harm := [0.0]; var head := [99.0]
+		step.call(14.0, false, func() -> void:
+			pl.pos = Vector3(17.0, 0, 9.0); pl.vel = Vector3.ZERO; harm[0] += Player.MAX_HP - pl.hp; pl.hp = Player.MAX_HP; pl.invuln = 0.0; off[0] = minf(off[0], c._you().distance_to(pl.pos)); head[0] = minf(head[0], c._look().distance_to(cam.position))
+			if c.rig.act != "": acts[c.rig.act] = true)
+		hunt.push_back([snappedf(off[0], 0.1), snappedf(head[0], 0.1), acts.size() > 0, harm[0] > 0.0, snappedf(c.rig.pos.distance_to(pl.pos), 0.1)])
+	# ---- your body: his fist, his foot's ring, his shoulder and his roar meet it where it is; a blow slipped is nothing, not even the throw
+	var met := {}
+	for way: String in ["seen", "unseen", "slipped"]:
+		var row := []
+		for blow: String in ["fist", "charge", "roar"]:
+			var c: Colossus = still.call(["elf"], Vector3(0, 0, 9.0) if blow != "charge" else Vector3(0, 0, 2.0)); var at := pl.pos; var most := [0.0, 0.0]
+			if way != "seen": en.wind.press(); pl.dodge = 0.0 if way == "unseen" else 1.0; c.e.gone_at = at + Vector3(0, 0, 6.0); c.e.gone_t = 99.0
+			var watch := func() -> void: most[0] = maxf(most[0], Player.MAX_HP - pl.hp); most[1] = maxf(most[1], pl.vel.length()); pl.vel = Vector3.ZERO; pl.pos = at; pl.launched = false
+			match blow:
+				"fist": c._land(at + Vector3(0.6, 0, 0), Colossus.SLAM, 0.0, 0.0, 1.0); watch.call()
+				"charge": c._begin("charge"); step.call(1.9, true, watch)
+				"roar": c.rig.stop(0.01); c._begin("roar"); step.call(6.6, true, watch); c._end_roar()
+			row.append_array([roundi(most[0]), most[1] > 0.1])
+		met[way] = row
+	check("바람걸음 before 2-2's giant (1.102.0): left to himself he goes where he last knew of you and strikes there, his head turned that way, and you seventeen metres to the side have nothing of it, where without it he comes and hurts you; but his fist, his shoulder and his roar are for whoever is there, seen or not, and a fist that is slipped neither hurts nor throws you",
+		hunt[0][0] == 0.0 and hunt[0][1] == 0.0 and hunt[0][2] and hunt[0][3] and hunt[1][0] > 6.0 and hunt[1][1] > 6.0 and hunt[1][2] and not hunt[1][3] and met["seen"][0] > 200 and met["seen"][1] and met["seen"][2] > 200 and met["seen"][3] and met["seen"][4] > 100 and met["seen"][5]
+		and met["unseen"] == met["seen"] and met["slipped"].slice(0, 2) == [0, false] and met["slipped"].slice(2, 4) == [0, false], [hunt, met])
+	# ---- the dead about him: none sets out after you, and those already after you go where they last knew of you
+	var pack := []
+	for unseen_: bool in [false, true]:
+		var c: Colossus = still.call(["elf"], Vector3(0, 0, 16.0)); for i in 6: c._one(Vector3(-5.0 + 2.0 * i, 0, 4.0), true)
+		var one: Colossus.Dead = c._one(Vector3(0.0, 0, 9.0), true); c._wild(one, Colossus.HUNT); one.e.gone_at = pl.pos; c.hunt_t = 0.5
+		if unseen_: en.wind.press(); pl.dodge = 0.0
+		var off := Vector3(0.0, 0, 32.0); pl.pos = off; var set_out := [0]; var bit := [0]; var near := [99.0]
+		step.call(12.0, true, func() -> void:
+			pl.pos = off; pl.vel = Vector3.ZERO; bit[0] += int(gm.infected); gm.infected = false; set_out[0] = maxi(set_out[0], c.herd.filter(func(d: Colossus.Dead) -> bool: return d != one and d.st == Colossus.HUNT).size())
+			if one.e.alive: near[0] = minf(near[0], one.e.pos.distance_to(pl.pos)))
+		pack.push_back([set_out[0], bit[0] > 0, snappedf(near[0], 0.1)])
+	check("...nor do the dead about him: none of them sets out after you while it is on, and one that was after you already looks for you where you were, where without it more and more of them come and bite",
+		pack[0][0] >= 1 and pack[0][1] and pack[0][2] < 2.0 and pack[1][0] == 0 and not pack[1][1] and pack[1][2] > 5.0, pack)
+	# ---- 피의 갈증: what he has really lost, by how near his nearest flesh is to you; a blast's with the heads it burst; and to the dwarf the turret's gauge as from anybody
+	var part := []; var C: Colossus = still.call(["dwarf"], Vector3(0, 0, 9.0)); step.call(0.3, true); var g0 := en.turret.gauge; en.yours = true; en.damage(C.e, 80.0, C.mark(), Vector3.FORWARD, false); en.yours = false; var fills := [en.turret.gauge > g0, pl.hp]
+	C = still.call(["orc"], Vector3(0, 0, 9.0)); fills.push_back(en.turret == null); step.call(0.3, true); var foot := C.near(Vector3(0.0, 0.8, 9.0)); var fwd := Vector3((foot[1] as Vector3).x, 0.0, (foot[1] as Vector3).z)
+	for gap: float in [0.2, 1.2, 4.0, 7.0, 9.7, 11.0]:
+		pl.pos = Vector3(fwd.x, 0.0, fwd.z + 0.5); for i in 60: pl.pos.z += (gap - Enemies._gap(C.e, pl)) * 0.7
+		pl.hp = 1.0; var hp0: float = C.e.hp; en.yours = true; en.damage(C.e, 80.0, C.mark(), Vector3.FORWARD, false); en.yours = false; var lost: float = hp0 - C.e.hp
+		part.append_array([snappedf(Enemies._gap(C.e, pl), 0.1), snappedf((pl.hp - 1.0) / maxf(lost, 0.001) - Law.steal(Enemies._gap(C.e, pl)), 0.001), snappedf(Law.steal(Enemies._gap(C.e, pl)), 0.01), lost > 50.0])
+	pl.pos = Vector3(fwd.x, 0.0, fwd.z + 0.5); for i in 60: pl.pos.z += (1.0 - Enemies._gap(C.e, pl)) * 0.7
+	pl.hp = 1.0; var hp1: float = C.e.hp; var n1 := C.left; en.yours = true; en.splash(C.head_at(40), 5.0, 300.0); en.yours = false; var burst := [n1 - C.left, hp1 - C.e.hp, pl.hp - 1.0]
+	pl.hp = 1.0; en.splash(C.head_at(80), 5.0, 300.0); burst.push_back(pl.hp)   # (somebody else's blast)
+	C.e.hp = 40.0; pl.hp = 1.0; en.yours = true; en.damage(C.e, 900.0, C.mark(), Vector3.FORWARD, false); en.yours = false; var last := [C.e.alive, pl.hp - 1.0]
+	check("피의 갈증 from him (and to the dwarf's 주인공 his wounds fill the giant turret's gauge, which they did not till now): by how near you his nearest flesh is and not his middle, of what he has lost; a blast's with the heads it bursts on him; no more than he had left",
+		fills == [true, 1000.0, true] and range(6).all(func(i: int) -> bool: return absf(part[i * 4 + 1]) < 0.002 and part[i * 4 + 3]) and range(6).all(func(i: int) -> bool: return absf(part[i * 4] - [0.2, 1.2, 4.0, 7.0, 9.7, 11.0][i]) < 0.06) and part[2] == 1.0 and part[22] == 0.0
+		and burst[0] >= 2 and burst[1] > 300.0 and absf(minf(burst[1], 999.0) - burst[2]) < 0.5 and burst[3] == 1.0 and last[0] == false and is_equal_approx(last[1], 40.0), [fills, part, burst, last])
+	# ---- 전쟁의 포효 and the dwarf's 룬 갑주: his roar does not hold you fast; the cry's 슈퍼아머 lets nothing of his move you
+	var hold := {}
+	for way: Array in [["none", [], false], ["ward", ["dwarf"], false], ["cry", ["orc"], true]]:
+		var row := []
+		for blow: String in ["roar", "charge", "fist"]:
+			C = still.call(way[1], Vector3(0, 0, 9.0) if blow != "charge" else Vector3(0, 0, 2.0)); var at := pl.pos; var most := [0.0, 0.0, 1.0]
+			if way[2]: en.cry.press()
+			if way[0] == "ward": pl.ward = 0.0
+			var watch := func() -> void: most[0] = maxf(most[0], Player.MAX_HP - pl.hp); most[1] = maxf(most[1], pl.vel.length()); most[2] = minf(most[2], pl.slow_mul); pl.vel = Vector3.ZERO; pl.pos = at; pl.launched = false; pl.grounded = true
+			if blow == "fist": C.rig.act = "slam"; C._begin("slam"); step.call(2.4, true, watch)
+			else: C._begin(blow); step.call(6.6 if blow == "roar" else 1.9, true, watch)
+			C._end_roar(); row.append_array([most[0] > 50.0, most[1] > 0.1, snappedf(most[2], 0.01)])
+		hold[way[0]] = row
+	check("전쟁의 포효 before him (\"슈퍼아머(경직,밀림없음)\"): his roar neither slows nor pushes you, his shoulder and his fist do not throw you, and all of them hurt as they did; the dwarf's 룬 갑주 keeps off nothing of it, in a stage of the undead (C-ㅂ-12, the owner's: \"좀비스테이지에서는 패시브가 없는것과 똑같아\")",
+		hold["none"].slice(0, 5) == [true, true, 0.6, true, true] and hold["none"][6] and hold["none"][7] and hold["ward"] == hold["none"] and hold["cry"] == [true, false, 1.0, true, false, 1.0, true, false, 1.0], hold)
+	Store.save.law.won = []; gm.begin(1)
+
+## 악마의 날개, what the demon's run leaves the 주인공 to have always (1.107.0, the owner's, C-ㄷ-10: "패시브 스킬이고 점프하면 기존보다 몇배의 높이로 점프한다.한4~5m정도.
+## 그리고 이단점프가 가능하다. 이단점프하면 10m는 올라가겠지. 높은곳에서 떨어져도 자동으로 날개가 펴져서 서서히 내려온다"; and C-ㄷ-8's "끌 수도 있고"; Wings,
+## Player._leap and ._spreads)
+func _law_wings(gm: Game, pl: Player, en: Enemies, w: World, cam: Camera3D) -> void:
+	Store.save = Store.save0(); Store.save.cleared = Array(Store.playable()); Store.fix_save(); Store.settings.god = false; Store.settings.realmMode = "solo"; Store.settings.toyMode = "sweep"; Store.settings.wings = true; var dt := 1.0 / 60.0; var AT := LAW_AT; Law.swear("orc")
+	pl.move_mul = 1.0; pl.ads_slow = 1.0; pl.slow_mul = 1.0; pl.carry_mul = 1.0   # (your own pace: not the last gun's of the checks before)
+	var have := []; var some := [1, 2, 21, 22, 3, 4, 15, 17]
+	for s: int in some: gm.begin(s); have.push_back(en.wings == null and not pl.wings)
+	Store.save.law.won = ["demon"]
+	for s: int in some: gm.begin(s); have.push_back(en.wings != null and en.wings.on)
+	gm.begin(10); have.push_back(en.wings == null and not pl.wings)
+	var fed := []; gm.feed = func(t: String, _n = 0, _b = false) -> void: fed.push_back(t)
+	var start := func(s := 1, at := AT) -> void: gm.begin(s); pl.reset(at.x, at.z, 0.0); pl.pos = at; pl.hp = 1000.0; fed.clear(); Snd.touch = false; en.wings._out()
+	var over := func() -> float: return snappedf(pl.pos.y - Phys.ground_at(pl.pos.x, pl.pos.y, pl.pos.z, Player.R), 0.01)
+	# (so many seconds: jump pressed at those moments, 내려가기 held, W; what `each` sees after each step; at another frame rate)
+	var go := func(secs: float, jumps := [], down := false, ahead := 0.0, each := Callable(), step := 1.0 / 60.0) -> void:
+		pl.in_down = down; pl.in_f = ahead
+		for i in roundi(secs / step):
+			for t: float in jumps: if roundi(t / step) == i: pl.jump_buf = 0.15
+			pl.update(step, cam, 0.0); en.wings.update(step)
+			if each.is_valid(): each.call()
+		pl.in_down = false; pl.in_f = 0.0
+	# ---- on your feet till you jump; how high one goes, and two, at any frame rate; a third press does nothing more
+	start.call(); var W := en.wings; go.call(1.0); var stands := [pl.wings, pl.grounded, over.call(), W.open, fed.duplicate()]; var highs := []; var top := [0.0]; var up_ := func() -> void: top[0] = maxf(top[0], pl.pos.y - AT.y)
+	for fps: float in [30.0, 60.0, 144.0]:
+		for q: Array in [[0.1], [0.1, 0.825], [0.1, 0.62], [0.1, 1.05], [0.1, 0.825, 1.3, 1.6], [0.1, 0.17], [0.1, 0.4]]: start.call(); top[0] = 0.0; go.call(3.0, q, false, 0.0, up_, 1.0 / fps); highs.push_back(snappedf(top[0], 0.01))
+	Snd.keep_log = true; Snd.played.clear(); start.call(); go.call(0.1); var l0 := pl.leaps; go.call(1.2, [0.0, 0.7]); var beats := [pl.leaps - l0, Snd.played.count("dw_leap"), Snd.played.count("dw_open")]; go.call(5.2); beats.append_array([Snd.played.count("dw_open"), Snd.played.count("dw_flap"), pl.grounded]); Snd.keep_log = false
+	Store.settings.wings = false; start.call(); top[0] = 0.0; go.call(1.5, [0.1, 0.5], false, 0.0, up_); var foot: float = snappedf(top[0], 0.01); Store.settings.wings = true
+	check("악마의 날개, once the demon's run is won (1.107.0, C-ㄷ-10): in stages 1 to 5 (not in 6, nor without it), and you are told how: you stand and walk as anybody, a jump takes you five metres up (on foot 1.1), one more in the air to ten and over, struck at once after the first, half way up, at the top or a fifth of a second past it, at any frame rate; a third press takes you no further; each is one great beat with its sound",
+		have.all(func(q): return q) and have.size() == 17 and stands == [true, true, 0.0, 0.0, ["악마의 날개 켜짐 · 점프 5 m · 공중에서 한 번 더 10 m · C 빨리 내려가기"]]
+		and range(21).all(func(n): return absf(highs[n] - 5.0) < 0.05 if n % 7 == 0 else highs[n] >= 10.0 and highs[n] <= 10.6) and [4, 11, 18].all(func(n): return absf(highs[n] - highs[n - 3]) < 0.02 and absf(highs[n + 1] - 10.5) < 0.04 and absf(highs[n + 2] - 10.5) < 0.04 and absf(highs[n - 2] - 10.5) < 0.04) and absf(foot - 1.09) < 0.05 and beats.slice(0, 4) == [2, 2, 0, 1] and beats[4] >= 1 and beats[4] <= 3 and beats[5], [have, stands, highs, foot, beats])
+	# ---- the fall: from high they open by themselves and let you down; from under two metres they do not; 내려가기 held shuts them, let go of they brake; steered as on foot, the aim as steady
+	var falls := {}; for q: Array in [["5", 0.0, [0.0], 0.0], ["10", 0.0, [0.0, 0.725], 0.0], ["30", 30.0, [], 0.0], ["2.5", 2.5, [], 0.0], ["1.6", 1.6, [], 0.0], ["held", 30.0, [], 9.0], ["late", 30.0, [], 0.8]]:
+		start.call(); if q[1] > 0.0: pl.pos.y = AT.y + q[1]; pl.grounded = false
+		var saw := [0.0, 0.0, 0.0]; var watch := func() -> void: saw[0] = minf(saw[0], pl.vel.y); saw[1] += dt * float(pl.glide); saw[2] += dt * float(not pl.grounded)
+		if q[3] > 0.0: go.call(q[3], [], true, 0.0, watch); go.call(0.7, [], false, 0.0, watch); saw.push_back(pl.vel.y)
+		go.call(13.0, q[2], false, 0.0, watch); falls[q[0]] = saw.map(func(v): return snappedf(v, 0.01)) + [pl.grounded, W.open]
+	start.call(); pl.pos.y = AT.y + 20.0; pl.grounded = false; go.call(1.0, [], false, 1.0); var a0 := pl.pos; go.call(1.0, [], false, 1.0); var air_v := snappedf(Vector2(pl.pos.x - a0.x, pl.pos.z - a0.z).length(), 0.1); var g := gm.guns; g.reset(["rifle"]); g.cur = "rifle"; pl.speed_xz = 0.0
+	var sp := [pl.glide, g.current_spread()]; pl.glide = false; sp.push_back(g.current_spread()); pl.grounded = true; sp.push_back(g.current_spread()); pl.grounded = false
+	check("...falling from high the wings open by themselves and let you slowly down, two and a half metres a second and never faster (from thirty metres, from a jump's top, from ten; under two metres they stay shut), till you stand; 내려가기 held they are shut and you drop as anybody, let go of they catch you; steered through the air as fast as on foot, your aim as steady as standing",
+		["5", "10", "30", "2.5"].all(func(k): return absf(falls[k][0] + 2.5) < 0.02) and absf(falls["30"][2] - 12.0) < 0.2 and absf(falls["5"][1] - 2.0) < 0.15 and absf(falls["10"][1] - 4.2) < 0.25 and falls["2.5"][1] > 0.8 and falls["1.6"][1] == 0.0 and falls["1.6"][0] < -7.0 and falls["held"][0] < -30.0 and falls["held"][1] == 0.0
+		and falls["late"][0] < -14.5 and absf(falls["late"][3] + 2.5) < 0.15 and falls["late"][1] > 8.0 and falls.values().all(func(q): return q[-2] and q[-1] == 0.0) and absf(air_v - 5.4) < 0.15 and sp[0] and sp[1] == sp[3] and sp[2] > sp[3], [falls, air_v, sp])
+	# ---- the switch: off, a jump and a fall are anybody's; so it stays, the next stage too; on again in the middle of a fall, they catch you
+	start.call(); W = en.wings; fed.clear(); var sw := [W.press(), W.on, Store.settings.wings, W.says(), fed.duplicate()]; top[0] = 0.0; go.call(1.4, [0.0, 0.4], false, 0.0, up_); sw.push_back(snappedf(top[0], 0.1)); pl.pos.y = AT.y + 12.0; pl.grounded = false; go.call(0.8); sw.append_array([pl.vel.y < -14.0, pl.glide])
+	start.call(); go.call(0.1); sw.append_array([en.wings.on, pl.wings, fed.duplicate()]); fed.clear(); pl.pos.y = AT.y + 12.0; pl.grounded = false; go.call(0.5); en.wings.press(); go.call(0.7); sw.append_array([pl.glide, absf(pl.vel.y + 2.5) < 0.15, Store.settings.wings, fed.duplicate()])
+	check("...and to be switched off (\"끌 수도 있고\"): you jump and fall as anybody; off it stays in the next stage, which says so and how to have it on again; and on again in the middle of a fall, they catch you",
+		sw.slice(0, 4) == [true, false, false, "꺼짐"] and str(sw[4]).contains("악마의 날개 꺼짐 · B 키로 다시 켜기") and sw.slice(5, 10) == [1.1, true, false, false, false] and str(sw[10]).contains("악마의 날개 꺼짐") and sw.slice(11, 14) == [true, true, true] and str(sw[14]).contains("악마의 날개 켜짐"), sw)
+	# ---- folded by themselves: held, thrown, fallen, with a beast under you; nobody's switch then. Fallen in the air you come down; won, too
+	start.call(); W = en.wings; pl.pos.y = AT.y + 8.0; pl.grounded = false; go.call(0.3); var shut := []
+	for k: String in ["held", "toss_on", "out", "chute", "hp"]:
+		var was = pl.get(k); pl.set(k, 0.0 if k == "hp" else true); shut.push_back(W.can()); pl.set(k, was)
+	en.animals.m = en.list[0]; shut.push_back(W.can()); en.animals.m = null; shut.push_back(W.can()); pl.hp = 0.0; shut.push_back(W.press()); var high: float = over.call(); shut.push_back(pl.glide)
+	for i in 150: W.falls(dt)
+	shut.append_array([high > 6.0, over.call(), pl.wings]); pl.hp = 500.0; go.call(0.2); shut.push_back(pl.wings); pl.pos.y = AT.y + 9.0; pl.grounded = false; go.call(0.2); gm.ended = true; gm.result = "clear"; go.call(2.2); shut.append_array([over.call(), pl.wings]); gm.ended = false; gm.result = ""; gm.begin(1); shut.push_back(pl.home)
+	check("...they fold by themselves while something holds you, throws you or carries you, under a parachute and once you have fallen: shot out of the air you come down to the ground, and up again with a coin they are yours; the stage won, they set you down at once, gliding only the last of it, where the way out finds you",
+		shut == [false, false, false, false, false, false, true, false, true, true, 0.0, false, true, 0.0, true, false], shut)
+	# ---- the jetpack with them: both jumps first, then two presses more; without them two presses as ever. Without gravity (4-3): a harder kick off what you touch, and one beat in the middle of the air
+	var jets := []
+	for on: bool in [true, false]:
+		Store.save.items.jet = 1; Store.settings.wings = on; start.call(); go.call(0.1); var lit := []
+		for t: float in [0.0, 0.2, 0.4, 0.6]: pl.jump_buf = 0.15; pl.jet_tap(100.0 + t); go.call(0.2); lit.push_back(pl.jet_on)
+		jets.push_back(lit); pl.jet_on = false; Snd.jet(0.0)
+	Store.save.items.jet = 0; Store.settings.wings = true
+	gm.begin(15); pl.reset(50.0, -110.0, 0.0); pl.pos = Vector3(50.0, 8.0, -110.0); pl.zero_g = true; pl.grounded = false; pl.pitch = 0.0; go.call(0.1); var float_ := []
+	var shove := func(touch: bool) -> float: pl.vel = Vector3.ZERO; pl.touch_t = 0.1 if touch else 9.0; pl.touch_n = Vector3(0, 0, 1); pl.jump_buf = 0.15; go.call(dt); return snappedf(pl.vel.length(), 0.1)
+	pl.air_n = 0; float_.push_back(shove.call(false)); float_.push_back(shove.call(false)); float_.push_back(shove.call(true)); pl.air_n = 1; pl.touch_t = 0.0; go.call(dt * 2.0); pl.touch_t = 9.0; float_.push_back(shove.call(false)); float_.push_back(pl.glide)
+	en.wings.press(); go.call(dt); pl.air_n = 0; float_.push_back(shove.call(false)); float_.push_back(shove.call(true)); en.wings.press(); pl.zero_g = false
+	check("...with the jetpack bought, the first two presses are the wings' and two more light it (switched off, two, as ever); without gravity (4-3) they do not fly you about: a kick off what you touch is twice as hard with them, and once in the middle of the air a beat sends you the way you look, until you touch something again",
+		jets == [[false, false, false, true], [false, true, true, true]] and absf(float_[0] - 10.4) < 0.3 and float_[1] == 0.0 and absf(float_[2] - 10.4) < 0.3 and absf(float_[3] - 10.4) < 0.3 and not float_[4] and float_[5] == 0.0 and absf(float_[6] - 5.0) < 0.2, [jets, float_])
+	# ---- stage 5: down on them where a parachute would let you down, as fast, caught once the floor is near, or at a press of jump; switched off, the parachute
+	gm.begin(9); W = en.wings; var y0 := pl.pos.y; go.call(1.0); var glide := [pl.chute, W.drop, snappedf(pl.vel.y, 0.1), W.open > 0.9]; for i in 1500: if W.drop: go.call(dt)
+	glide.append_array([pl.chute, y0 > 20.0, absf(over.call() - Wings.FLOOR) < 0.2]); go.call(0.5); glide.append_array([pl.glide, absf(pl.vel.y + 2.5) < 0.2]); go.call(1.0); glide.push_back(pl.grounded)
+	gm.begin(9); W = en.wings; go.call(0.5); var y1 := pl.pos.y; pl.in_up = true; go.call(0.05, [0.0]); pl.in_up = false; go.call(0.6); glide.append_array([W.drop, pl.chute, pl.wings, pl.pos.y > y1 + 3.0]); Store.settings.wings = false; gm.begin(9); go.call(0.5); glide.append_array([pl.chute, pl.wings, en.wings.drop]); Store.settings.wings = true
+	check("...into stage 5's room you come down on them, no faster than by the parachute, and are caught once the floor is near; a press of jump ends that and beats you up again (switched off, it is the parachute)", glide == [true, true, -7.0, true, false, true, true, true, true, true, false, false, true, true, true, false, false], glide)
+	# ---- a head against a ceiling: leaping up against the ship's and steered about, on the wings, by the jetpack and without gravity. (The rounding put your head
+	# just inside the ceiling's box, and the next step threw you out through the walls, over the ship's roof; the jetpack did it too, in the released 1.103.0)
+	var roofs := []; var turns := RandomNumberGenerator.new(); turns.seed = 9
+	for q: Array in [[4, "wings"], [4, "jet"], [15, "wings"], [15, "jet"], [15, "float"]]:
+		gm.begin(q[0]); var from := pl.pos if q[0] == 4 else Vector3(71.5, 8.0, -65.0); var leap := 0.0; var head := 0.0; var by_jet: bool = q[1] == "jet"
+		for i in 1200:
+			if i % 240 == 0: pl.pos = from; pl.vel = Vector3.ZERO; pl.stun_t = 0.0; pl.zero_g = q[1] == "float"; pl.wings = not by_jet; pl.jet_on = by_jet; pl.jet_t = 10.0
+			if i % 40 == 0: pl.yaw = turns.randf() * TAU
+			if not by_jet and i % 30 == 0: pl.jump_buf = 0.15
+			if q[1] == "float": pl.pitch = 0.9; pl.air_n = 0
+			var was := pl.pos; pl.in_up = by_jet and i % 240 < 200; pl.in_f = 1.0; pl.update(dt, cam, 0.0); head = maxf(head, pl.pos.y + Player.HEIGHT)
+			if i % 240 > 0: leap = maxf(leap, Vector2(pl.pos.x - was.x, pl.pos.z - was.z).length())
+		pl.in_up = false; pl.in_f = 0.0; pl.pitch = 0.0; pl.zero_g = false; pl.jet_on = false; roofs.push_back([snappedf(leap, 0.01), snappedf(head, 0.01)])
+	check("...up against the ship's ceilings, steered about on the wings, by the jetpack or without gravity, you stay in the ship: no step of yours is a leap through a wall, your head never over the ceiling (6 m in 4-1's corridor, 16 m in 4-3's control room)",
+		roofs.all(func(q): return q[0] < 0.4) and roofs.map(func(q): return q[1]) == [6.0, 6.0, 16.0, 16.0, 16.0], roofs)
+	# ---- 2-1: from the yard up over the rail onto the wall in two beats, and nobody over it, however high; out of the reach of those who hang at its edge. (They asked only that you were up there, however high)
+	gm.begin(21); en.wings._out(); var Z := en.horde; var wall := []; pl.reset(5.0, 8.5, 0.0); en.wings._out(); go.call(0.2); wall.append_array([pl.grounded, over.call(), pl.pos.y]); go.call(1.6, [0.0, 0.6], false, 1.0); go.call(3.0); wall.append_array([pl.grounded, snappedf(pl.pos.y, 0.1), Rampart.on_deck(pl.pos)])
+	go.call(6.6, [0.0, 0.7], false, 1.0, func() -> void: wall[-1] = wall[-1] and pl.pos.z > Rampart.THICK); wall.append_array([pl.grounded, snappedf(pl.pos.y, 0.1)])
+	var M: Horde.Mob = Z.mobs[0]; var bites := [0]; var snaps := []; var bitten := en.on_bite
+	en.on_bite = func(_e) -> void: bites[0] += 1
+	for up: float in [0.0, 0.45, 1.1, 1.6, 5.0]:
+		bites[0] = 0; M.hx = 0.0; M.t = 0.0; M.d = 99.0; M.lunge = 0.0; M.e.attack_cd = 0.0; M.e.pos = Vector3(0.0, Horde.HANG_Y, -0.47); pl.pos = Vector3(0.0, Rampart.DECK + up, 1.0)
+		for i in 240: Z._hanging(M, dt)
+		snaps.push_back(bites[0])
+	en.on_bite = bitten
+	check("...2-1: a jump and one more in the air take you from the yard up onto the wall (4.5 m, and the rail along it) without the stairs, but nobody out over it; one hanging at its edge snaps at you as you stand at the rail or jump on foot (1.1 m), three times in four seconds; a metre and a half up its hands do not reach you", wall == [true, 0.0, 0.0, true, 4.5, true, true, 4.5] and snaps == [3, 3, 3, 0, 0], [wall, snaps])
+	gm.feed = Callable(); Store.save.law.won = []; Store.settings.toyMode = "sweep"; gm.begin(1)
+
+## 악마의 속삭임: 關係逆轉, what the demon's run leaves to use (1.107.0, C-ㄷ-8; the owner's, to be chosen between: "하나는 악마가 5초간 360도 구를만들어
+## 자신을 감싸는 배리어를 만들고 자신에게 오는 모든 투사체들을 쏜 물체에게로 돌려주는거야. 두번째 방식은 스킬을 쓴 순간 전 맵에 있는 모든 투사체들이 다시
+## 자신을 발사한 존재에게 돌아가서 데미지를 주는거임. 두 방식 각각 토글식으로 만들어봐"; Whisper)
+func _law_whisper(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: Camera3D) -> void:
+	Store.save = Store.save0(); Store.save.cleared = Array(Store.playable()); Store.fix_save(); Store.settings.god = false; Store.settings.realmMode = "solo"; Store.settings.toyMode = "sweep"; Store.settings.wings = false; var AT := LAW_AT; Law.swear("orc")
+	var have := []; var some := [1, 2, 21, 22, 3, 4, 14, 17]
+	for s: int in some: gm.begin(s); have.push_back(en.whisper == null)
+	Store.save.law.won = ["demon"]
+	for s: int in some: gm.begin(s); have.push_back(en.whisper != null and en.whisper.ready())
+	gm.begin(10); have.push_back(en.whisper == null)
+	var one := func() -> Enemies.Foe:   # (one of the gang fourteen metres before you, who does nothing of himself)
+		gm.begin(1); pl.reset(AT.x, AT.z, 0.0); pl.pos = AT; pl.hp = 1000.0; var got: Enemies.Foe = null
+		for q in en.list.duplicate():
+			if got == null and q.type == "thug" and not q.boss: got = q
+			else: en.vanish(q)
+		got.pos = AT + Vector3(0.0, 0.0, -14.0); got.hp = 5000.0; got.max_hp = 5000.0; got.awake = false; got.lod = 9.0; got.fire_t = 99.0; return got
+	var shot := func(by: Enemies.Foe, dmg := 11.0) -> void: pr.by = by; pr.bullet(pr.rocket_centre(by), pl.pos + Vector3(0.0, 1.1, 0.0), 80.0, dmg, 0.0); pr.by = null
+	# ---- the ways (three since C-ㄷ-10), one of them on at a time, kept; the next taken (J), not while the ball is up
+	var e: Enemies.Foe = one.call(); var W := en.whisper; var fed := []; gm.feed = func(t: String, _n = 0, _b = false) -> void: fed.push_back(t)
+	var hints := []; gm.hint = func(t: String, _s: float) -> void: hints.push_back(t)
+	var ways := [Whisper.way(), Store.settings0(false).whisper]; W.other(); ways.append_array([Whisper.way(), Store.settings.whisper, fed[-1]]); W.other(); ways.append_array([Whisper.way(), fed[-1]]); W.other(); ways.append_array([Whisper.way(), fed[-1]]); Whisper.pick("what is this"); ways.push_back(Whisper.way()); var K := Whisper.K()
+	# ---- 방식 1's five seconds, and forty from their end; its time stands still while you lie fallen
+	var no := []
+	for k: String in ["hp", "out", "held", "chute", "stun_t", "toss_on"]:
+		var was = pl.get(k); pl.set(k, 0.0 if k == "hp" else (1.0 if k == "stun_t" else true)); no.push_back(W.press()); pl.set(k, was)
+	var on := [W.press(), W.on, W.left, W.press(), W.other()]; W.update(4.9); on.append_array([W.on, snappedf(W.left, 0.01)]); W.update(0.2)
+	var off := [W.on, W.cd, W.press()]; W.update(39.9); off.append_array([W.ready(), W.press()]); fed.clear(); W.update(0.2); off.append_array([W.ready(), fed.size() == 1 and str(fed[0]).begins_with("악마의 속삭임 준비 완료"), W.press()])
+	W.update(1.0); gm.ended = true; gm.result = "dead"; W.update(9.0); off.append_array([W.on, W.left]); gm.ended = false; gm.result = ""; W.update(9.0); W.cd = 5.0; gm.begin(1); off.append_array([en.whisper != W, en.whisper.ready()])
+	# ---- 방식 2: with nothing in the air there is nothing to say it to; else at once, and at once again: it has no wait (C-ㄷ-12; the more of it: _law_whisper5)
+	e = one.call(); W = en.whisper; Whisper.pick("all"); hints.clear(); var all_ := [W.press(), W.ready(), hints.duplicate()]; shot.call(e); all_.append_array([W.press(), W.on, W.cd, W.n, W.ready(), W.press()]); shot.call(e); all_.append_array([W.press(), W.n, W.ready()]); W.leave(); pr.clear()
+	check("악마의 속삭임: 關係逆轉, once the demon's run is won, is a skill to use in stages 1 to 5, not in 6, in one of its ways at a time (\"두 방식 각각 토글식으로\", and a third, \"하나더 추가해봐\", C-ㄷ-10): the first until another is taken, which is kept and said, one after another by the same key, and not while the first is on; 방식 1: five seconds, then forty counted from their end; 방식 2: at once, and at once again, without any wait (C-ㄷ-12: \"쿨타임을 아에 없애\"), only not where nothing flies; neither while you are down, held, thrown, stunned or under a parachute; its time stands still while you lie fallen; a new fight has it ready",
+		have.all(func(q): return q) and have.size() == 17 and ways == ["ball", "ball", "all", "all", "악마의 속삭임 방식 2 · 전체 되돌리기", "stop", "악마의 속삭임 방식 3 · 시간정지", "ball", "악마의 속삭임 방식 1 · 구체 배리어", "ball"] and K.t == 5.0 and K.cd == 40.0 and not K.has("all_cd") and no == [false, false, false, false, false, false]
+		and on == [true, true, 5.0, false, false, true, 0.1] and off == [false, 40.0, false, false, false, true, true, true, true, 4.0, true, true] and all_ == [false, true, ["지금 날아다니는 적의 투사체가 없습니다"], true, false, 0.0, 1, true, false, true, 1, true], [have, ways, no, on, off, all_])
+	# ---- each thing the gang shoots or throws: without it you are hurt; with either way none of it is yours, and he who shot it has the harm it would have done you
+	var kinds := {"bullet": func(e): shot.call(e), "a sniper's": func(e): pr.by = e; pr.bullet(pr.rocket_centre(e), pl.pos + Vector3(0, 1.1, 0), 160.0, 140.0, 0.0); pr.by = null,
+		"a shotgun's seven": func(e):
+			for i in 7: shot.call(e),
+		"a grenade shot": func(e): pr.by = e; pr.egrenade(pr.rocket_centre(e) + Vector3(0, 0.6, 0), pl.pos + Vector3(0, 1.0, 0), "gl"); pr.by = null,
+		"a grenade thrown": func(e): pr.by = e; pr.egrenade(pr.rocket_centre(e) + Vector3(0, 0.6, 0), pl.pos + Vector3(1.0, 0, 0), "nade"); pr.by = null}
+	var got := {}
+	for k: String in kinds:
+		var row := []
+		for way: String in ["", "ball", "all"]: e = one.call(); var r: Array = _law_say(gm, pl, en, pr, cam, e, way, (kinds[k] as Callable).bind(e), 4.2 if k == "a grenade thrown" else 2.6); row.append_array([roundi(r[0]), roundi(r[1]), r[2]])
+		got[k] = row
+	check("...each thing the gang shoots or throws, in both ways: his rounds, a sniper's, a shotgun's seven at once, a grenade shot and one thrown: without it you are hurt and he is not; with it nothing of it is yours, and he who sent it has the harm it would have done you",
+		got.values().all(func(q: Array) -> bool: return q[0] > 0 and q[1] == 0 and q[2] == 0 and q[3] == 0 and q[6] == 0) and got["bullet"].slice(4, 6) + got["bullet"].slice(7) == [11, 1, 11, 1] and got["a sniper's"].slice(4, 6) + got["a sniper's"].slice(7) == [140, 1, 140, 1] and got["a shotgun's seven"].slice(4, 6) + got["a shotgun's seven"].slice(7) == [77, 7, 77, 7]
+		and got["a grenade shot"].slice(4, 6) + got["a grenade shot"].slice(7) == [120, 1, 120, 1] and got["a grenade thrown"].slice(4, 6) + got["a grenade thrown"].slice(7) == [100, 1, 100, 1], got)
+	# ---- to whom: each to his own shooter, wherever he has gone, a wall between too; one fallen meanwhile: nobody has it. From every side, over and under you; what does not come at you flies on (방식 1), or goes back as all of theirs does (방식 2)
+	var whose := {}
+	for way: String in ["ball", "all"]:
+		e = one.call(); Whisper.pick(way); W = en.whisper; W.cd = 0.0; var row := []; var men: Array = [e]
+		for i in 2: var m: Enemies.Foe = en.spawn("thug", AT.x + 8.0 - 16.0 * i, AT.z - 9.0); m.hp = 5000.0; m.max_hp = 5000.0; m.awake = false; m.lod = 9.0; m.fire_t = 99.0; men.push_back(m)
+		if way == "ball": W.press()
+		for i in 3: shot.call(men[0])
+		for i in 2: shot.call(men[1])
+		shot.call(men[2]); en.whisper._show(0.0); if way == "all": W.press()
+		men[1].pos += Vector3(0.0, 0.0, 21.0); var wall := Phys.add_collider(AT.x - 9.0, 0.0, AT.z - 6.0, AT.x + 9.0, 5.0, AT.z - 5.5) if way == "all" else null; var gone_ := [false]
+		_law_steps(gm, pl, en, pr, cam, 2.5, func() -> void:
+			if not gone_[0] and W.turned.size() > 0: gone_[0] = true; en.kill(men[2], false, Vector3.FORWARD))
+		row.append_array(men.slice(0, 2).map(func(m): return roundi(5000.0 - m.hp))); row.append_array([1000.0 - pl.hp, W.total, W.turned.size()]); if wall != null: Phys.colliders.erase(wall)
+		for c in Phys.cells: c.erase(wall)
+		whose[way] = row
+	var round_ := []; e = one.call(); Whisper.pick("ball"); W = en.whisper; W.press(); _law_steps(gm, pl, en, pr, cam, 0.3)
+	for d: Vector3 in [Vector3.FORWARD, Vector3.BACK, Vector3.LEFT, Vector3.RIGHT, Vector3.UP, Vector3(1, 1, 1).normalized(), Vector3(-1, 2, -1).normalized()]:
+		pr.by = e; pr.bullet(pl.pos + Vector3(0, 0.9, 0) + d * 9.0, pl.pos + Vector3(0, 0.9, 0), 80.0, 11.0, 0.0); pr.by = null
+	_law_steps(gm, pl, en, pr, cam, 1.4); round_.append_array([W.n, 1000.0 - pl.hp]); pr.by = e; pr.bullet(pl.pos + Vector3(-9.0, 1.1, -5.0), pl.pos + Vector3(9.0, 1.1, -5.0), 80.0, 11.0, 0.0); pr.by = null; _law_steps(gm, pl, en, pr, cam, 0.15); round_.append_array([W.n, pr.list.size()]); pr.clear()
+	e = one.call(); Whisper.pick("all"); W = en.whisper; pr.by = e; pr.bullet(pl.pos + Vector3(-60.0, 1.1, -40.0), pl.pos + Vector3(60.0, 1.1, -40.0), 80.0, 11.0, 0.0); pr.by = null; W.press(); round_.append_array([W.n, W.turned.size()]); W.leave()
+	check("...each goes to whoever shot it, wherever he has gone meanwhile and through a wall between; one who has fallen has nothing more of it, nor has anybody else in his stead; round you on every side, over you too (\"360도 구\"); what does not come at you flies on, in 방식 1, while 방식 2 has everything of theirs on the map (\"전 맵\")",
+		whose == {"ball": [33, 22, 0.0, 6, 0], "all": [33, 22, 0.0, 6, 0]} and round_ == [7, 0.0, 7, 1, 1, 1], [whose, round_])
+	# ---- what is no projectile comes through: a blow, a blast gone off beside you, a fire. Your own shots go out through the ball, and 방식 2 leaves them to fly on (C-ㄷ-13; the more of it: _law_whisper6)
+	var thru := []; e = one.call(); Whisper.pick("ball"); W = en.whisper; W.press(); _law_steps(gm, pl, en, pr, cam, 0.3); pl.invuln = 0.0; pl.hurt(30.0, e.pos); thru.push_back(1000.0 - pl.hp); pl.hp = 1000.0; pl.invuln = 0.0; pr.blast(pl.pos + Vector3(2.4, 0.2, 0.0), 4.0, 100.0, true); _law_steps(gm, pl, en, pr, cam, 0.1); thru.push_back(pl.hp < 1000.0); pl.hp = 1000.0
+	var Rk: Dictionary = Weapons.LIST.rocket; var mark := pr.hitmark; pr.hitmark = func(_fell: bool, _head: bool) -> void: pass   # (as Main has it: a rocket of yours hurts nobody without)
+	pr.rocket(pl.pos + Vector3(0, 1.5, -0.6), Vector3.FORWARD, Rk, null); _law_steps(gm, pl, en, pr, cam, 2.0); thru.append_array([W.n, 5000.0 - e.hp > 300.0, pl.hp])
+	e = one.call(); Whisper.pick("all"); W = en.whisper; pr.rocket(pl.pos + Vector3(0, 1.5, -0.6), Vector3.FORWARD, Rk, null); shot.call(e); _law_steps(gm, pl, en, pr, cam, 0.12); pl.invuln = 0.0; W.press(); thru.append_array([W.n, pr.list.size()]); _law_steps(gm, pl, en, pr, cam, 3.0); thru.append_array([pl.hp, 5000.0 - e.hp > 311.0]); pr.hitmark = mark
+	check("...a blow and a blast beside you come through the ball, for they are no projectiles, and your own rocket goes out through it to him; 방식 2 turns what is theirs alone (the owner's, C-ㄷ-13: \"아군과 나는 해당 안돼게 해\"): a rocket of yours in the air flies on to him, and he has his own shot besides",
+		thru == [30.0, true, 0, true, 1000.0, 1, 1, 1000.0, true], thru)
+	gm.feed = Callable(); gm.hint = Callable(); Whisper.pick("ball"); Store.settings.wings = true; Store.save.law.won = []; gm.begin(1)
+
+## so many seconds of a fight round you who stand still, whole: theirs, what flies, the skill
+func _law_steps(gm: Game, pl: Player, en: Enemies, pr: Proj, cam: Camera3D, secs: float, each := Callable()) -> void:
+	var dt := 1.0 / 60.0; var at := pl.pos
+	for i in roundi(secs / dt):
+		pl.pos = at; pl.vel = Vector3.ZERO; pl.invuln = 0.0; cam.position = at + Vector3(0.0, Player.EYE, 0.0); en.update(dt, i * dt); pr.update(dt)
+		if en.whisper != null: en.whisper.update(dt)
+		gm.fx.update(dt)
+		if each.is_valid(): each.call()
+	pl.pos = at
+## one thing (make) sent at you by e, who does nothing else, without the skill ("") or in one of its ways: [your harm, his, how many were turned]
+func _law_say(gm: Game, pl: Player, en: Enemies, pr: Proj, cam: Camera3D, e: Enemies.Foe, way: String, make: Callable, secs := 2.6, wait := 0.06) -> Array:
+	var W := en.whisper; W.leave(); W.cd = 0.0; pl.hp = pl.max_hp; pl.invuln = 0.0; var h0: float = e.hp; var n0 := W.total
+	if way != "": Whisper.pick(way)
+	if way == "ball": W.press(); _law_steps(gm, pl, en, pr, cam, 0.05)
+	make.call()
+	if way == "all": _law_steps(gm, pl, en, pr, cam, wait); W.press()
+	var harm := [0.0]; _law_steps(gm, pl, en, pr, cam, secs, func() -> void: harm[0] += pl.max_hp - pl.hp; pl.hp = pl.max_hp)
+	return [harm[0], h0 - maxf(0.0, e.hp), W.total - n0]
+
+## ...against everything else that flies in stages 1 to 5: the drone bees' arrows (4-2), 응애's spikes, stars and laser rifle (4-3), stage 5's
+## toys, the kitchen's and the living room's, 2-2's giant and what the team battles of stage 5 throw
+func _law_whisper2(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: Camera3D) -> void:
+	Store.save = Store.save0(); Store.save.cleared = Array(Store.playable()); Store.fix_save(); Store.settings.god = false; Store.settings.realmMode = "solo"; Store.settings.toyMode = "sweep"; Store.settings.wings = false; Law.swear("orc"); Store.save.law.won = ["demon"]; const DT := 1.0 / 60.0
+	en.on_bite = gm.bitten; en.on_poison = gm.poison; en.on_stun = gm.stun
+	var you := func() -> Vector3: return pl.pos + Vector3(0.0, 1.1, 0.0)
+	# (one of a stage's own, alone, still and d metres before you: he does nothing of himself)
+	var one := func(s: int, type: String, d: float) -> Enemies.Foe:
+		seed(1700 + s); gm.begin(s); pl.held = false; pl.chute = false; pl.zero_g = false; pl.stun_t = 0.0; pl.hp = pl.max_hp; var got: Enemies.Foe = null
+		for q: Enemies.Foe in en.list.duplicate():
+			if got == null and q.alive and not q.boss and q.type == type: got = q
+			else: en.vanish(q)
+		if got == null: got = en.spawn(type, 0.0, 0.0)
+		var at := _law_room(pl, d); pl.pos = at[0]; pl.yaw = 0.0; got.pos = at[1]; got.hp = 5000.0; got.max_hp = 5000.0; got.awake = false; got.lod = 9.0; got.speed = 0.0; got.fire_t = 1e9; got.vel = Vector3.ZERO; return got
+	# ---- each thing that flies, without it and in both ways: [yours, his, how many turned] x 3
+	var got := {}; var three := func(name_: String, make_foe: Callable, make: Callable, secs := 2.6, wait := 0.15) -> void:
+		var row := []
+		for way: String in ["", "ball", "all"]: var e: Enemies.Foe = make_foe.call(); row.append_array(_law_say(gm, pl, en, pr, cam, e, way, make.bind(e), secs, wait).map(func(v): return snappedf(v, 0.1)))
+		got[name_] = row
+	var at_ := func(e: Enemies.Foe) -> Vector3: return pr.rocket_centre(e)
+	var bee := func() -> Enemies.Foe: return one.call(14, "mbee", 12.0)
+	three.call("4-2 arrow", bee, func(e): en.robots.bees.shoot(at_.call(e), (you.call() - at_.call(e)).normalized() * 46.0, 35.0, e))
+	var toy := func() -> Enemies.Foe: return one.call(9, "soldier", 12.0)
+	three.call("5 dart", toy, func(e): pr.by = e; pr.bullet(at_.call(e), you.call(), 62.0, 9.0, 0.0, "them", "blaster"); pr.by = null)
+	three.call("5 grenade", toy, func(e): pr.by = e; pr.toy_nade(at_.call(e), pl.pos + Vector3(0.5, 0, 0), Color("5fbf8f"), 60.0, 3.5); pr.by = null, 3.4)
+	three.call("5 missile", toy, func(e): pr.by = e; pr.toy_missile(at_.call(e), Vector3.UP, pl.pos, 45.0, 3.0, Vector3.ZERO, "them", pl); pr.by = null, 4.0, 0.4)
+	var cook := func() -> Enemies.Foe: return one.call(17, "candybox", 9.0)
+	for k: String in KitchenShots.KINDS: three.call("5-1 " + k, cook, func(e): KitchenShots.fire(k, e, at_.call(e), KitchenShots.lob(at_.call(e), you.call(), at_.call(e).distance_to(you.call()) / 14.0, float(KitchenShots.KINDS[k].g))))
+	var frog := func() -> Enemies.Foe: return one.call(20, "nutcracker", 9.0)
+	three.call("5-3 cork", frog, func(e): LivingShots.fire("cork", e, at_.call(e), (you.call() - at_.call(e)).normalized() * 28.0, {"range": 30.0}))
+	three.call("5-3 ball", frog, func(e): LivingShots.fire("ball", e, at_.call(e), KitchenShots.lob(at_.call(e), you.call(), 1.0, 16.0)))
+	three.call("5-3 bubble", frog, func(e): LivingShots.fire("bubble", e, you.call() + (at_.call(e) - you.call()).normalized() * 4.0, (you.call() - at_.call(e)).normalized() * 6.0), 3.4)
+	three.call("5-3 flower", frog, func(e): LivingShots.fire("flower", e, at_.call(e) + (you.call() - at_.call(e)).normalized() * (e.R + 0.5), (you.call() - at_.call(e)).normalized() * 12.0, {"curve": 0.0}))
+	# ---- 응애, in its saucer: a spike; ten stars; its laser rifle's bolt, which only a ball can meet
+	var mite := func() -> Enemies.Foe:
+		var e := _ms_new(gm); var at := Vector3(45.0, 7.0, -125.0); pl.zero_g = false; pl.pos = at; pl.held = false; pl.chute = false; pl.stun_t = 0.0; _ms_put(gm, e, at + Vector3(0, 3, -16), at); e.hp = 20000.0; return e
+	var stay := func(e: Enemies.Foe) -> void: e.pos = Vector3(45.0, 10.0, -141.0); e.k.v = Vector3.ZERO; e.k.mode = "fly"; e.k.cd = 99.0
+	var send := func(k: String, e: Enemies.Foe) -> void:
+		var M := en.robots._mite(); var d: Vector3 = (you.call() - at_.call(e)).normalized()
+		if k == "spike": M.spikes.push_back({"p": at_.call(e), "v": d * 17.0, "life": 6.0, "hold": 0.0, "sees": true, "see_t": 0.0})
+		elif k == "laser": M._bolt(e, at_.call(e), d)
+		else:
+			for i in 10: M.stars.push_back({"p": at_.call(e) + d * 0.1 * i, "v": d * 14.0, "life": 6.0, "c": Color.WHITE})
+	for k: String in ["spike", "ten stars", "laser"]:
+		var row := []
+		for way: String in ["", "ball", "all"] if k != "laser" else ["", "ball"]:
+			var e: Enemies.Foe = mite.call(); stay.call(e); row.append_array(_law_say(gm, pl, en, pr, cam, e, way, send.bind(k, e), 3.0, 0.3).map(func(v): return snappedf(v, 0.1)))
+		got["4-3 " + k] = row
+	var bad := []
+	for k: String in got:   # (yours, his, how many: nothing for you with it, the harm it would have done you, or more where it bursts, for him)
+		var q: Array = got[k]
+		if q[0] <= 0.0 or q[1] != 0.0 or q[2] != 0.0: bad.push_back([k, "without it", q])
+		for i in range(3, q.size(), 3):
+			if q[i] != 0.0 or q[i + 1] <= 0.0 or q[i + 2] < 1.0: bad.push_back([k, i, q])
+	check("악마의 속삭임 against all else that flies in stages 1 to 5, each without it (you are hurt and he is not) and in both ways (nothing of it is yours, and he has it): the drone bees' arrows, 응애's spikes, stars and laser rifle, stage 5's darts, grenades and missiles, whatever the kitchen's toys and the living room's throw",
+		bad.is_empty() and got.size() == 13 + KitchenShots.KINDS.size() - 2 and got["4-2 arrow"].slice(3) == [0.0, 35.0, 1.0, 0.0, 35.0, 1.0] and got["5 dart"].slice(3) == [0.0, 9.0, 1.0, 0.0, 9.0, 1.0] and got["5 grenade"][4] == 60.0 and got["5 missile"][4] == 45.0 and got["4-3 spike"][4] == float(Mite.SPIKE.dmg) and got["4-3 ten stars"].slice(3) == [0.0, 120.0, 10.0, 0.0, 120.0, 10.0], [bad, got])
+	# ---- 2-2's giant: the car he throws and the three dead he tears off, back into him; and the rush's robots, the freeze's soda cans, a toy of your own side's dart (stage 5's team battles)
+	var huge := {}
+	for act: String in ["throw", "tear"]:
+		var row := []
+		for way: String in ["", "ball", "all"]:
+			seed(2202); gm.begin(Store.ST_GIANT); var C: Colossus = en.colossus; C.mode = "fight"; C.rig.place(Vector3(0, 0, -6.0), 0.0); C.rig.play("", false, 1.0, 0.01); C.e.alert = true; C.e.awake = true; C.wait = 1e9; C.next = ""; C.spawn_t = 1e9
+			for k: String in ["roar", "name", "eat", "slam", "throw", "charge", "stomp", "tear", "sweep"]: C.told[k] = true
+			pl.reset(0.0, 14.0, 0.0); pl.pos.y = Phys.ground_at(0.0, 2.0, 14.0, 0.4); pl.hp = pl.max_hp; pl.held = false; pl.chute = false; pl.stun_t = 0.0; gm.infected = false; var at := pl.pos; var W := en.whisper; Whisper.pick(way if way != "" else "ball"); if act == "tear": for i in 3: C._one(Vector3(-2.0 + 2.0 * i, 0, -12.0), true)
+			C._begin(act); var pressed := way == ""; var harm := 0.0; var T := 0.0; var h0: float = C.e.hp; var sent := {}
+			for i in roundi(7.0 / DT):
+				C.wait = 1e9; C.next = ""; T += DT; pl.invuln = 0.0; pl.vel = Vector3.ZERO; pl.pos = at; pl.launched = false; cam.position = at + Vector3(0.0, Player.EYE, 0.0); en.update(DT, T); _law_thrown(C, at, sent); pr.update(DT); W.update(DT); w.ruins.update(DT); gm.fx.update(DT); harm += pl.max_hp - pl.hp; pl.hp = pl.max_hp; gm.infected = false
+				var up := C.fly.filter(func(f): return not f.hit).size() + C.herd.filter(func(d): return d.st == Colossus.FLY and not d.hit).size()
+				if not pressed and up >= (1 if act == "throw" or way == "ball" else 3): pressed = W.press()
+			row.append_array([roundi(harm), roundi(h0 - C.e.hp), W.total])
+		huge[act] = row
+	check("...2-2's giant (1.102.0): the car or the piece of road he throws, and the three dead he tears off himself and throws, go back into him in both ways: nothing of it is yours, and he has what you would have had",
+		huge["throw"][0] == int(Colossus.CAR[0]) and huge["throw"][1] == 0 and huge["throw"][3] == 0 and huge["throw"][4] >= int(Colossus.CAR[0]) and huge["throw"][5] == 1 and huge["throw"][6] == 0 and huge["throw"][7] >= int(Colossus.CAR[0]) and huge["throw"][8] == 1
+		and huge["tear"][0] >= int(Colossus.TORN) and huge["tear"][1] == 0 and huge["tear"][3] == 0 and huge["tear"][4] >= int(Colossus.TORN) * 3 and huge["tear"][5] == 3 and huge["tear"][6] == 0 and huge["tear"][7] >= int(Colossus.TORN) * 3 and huge["tear"][8] == 3, huge)
+	var team := {}
+	for way: String in ["ball", "all"]:
+		Whisper.pick(way); Store.settings.toyMode = "rush"; gm.begin(9); pl.chute = false; pl.held = false; pl.pos = Vector3(20.0, 0.0, 20.0); var M: ModeRush = gm.tm.mode; M.phase = "play"; var row := []
+		for u in gm.tm.units("them").duplicate(): en.vanish(u)
+		for u in gm.tm.allies.duplicate(): gm.tm.allies.erase(u); u.g.queue_free()
+		for kind: String in ["missile", "fist"]:   # (their robot's foam missile, on its way to you; its fist, into yours: which only 방식 2 reaches)
+			var W := en.whisper; W.cd = 0.0; W.on = false; var n0 := W.total; var h0 := [float(M.robots.us.hp), float(M.robots.them.hp)]; pl.hp = pl.max_hp; if way == "ball": W.press(); _law_steps(gm, pl, en, pr, cam, 0.3)
+			var from: Vector3 = (M.robots.them.pos as Vector3) + Vector3(0, 6, 0)
+			if kind == "missile": M.flying.push_back({"kind": "missile", "team": "them", "node": pr._mesh(Vector3.ONE * 0.3, "e63946"), "from": from, "to": pl.pos, "t": 0.0, "dur": 1.6, "h": 6.0})
+			else: M._launch_fist("them", 0, (M.robots.us.pos as Vector3) + Vector3(0, 5, 0), "robot")
+			var fly := func() -> void: M._shots(DT)
+			if way == "all": _law_steps(gm, pl, en, pr, cam, 0.15, fly); pr.by = null; pr.bullet(pl.pos + Vector3(0, 9, -9), pl.pos + Vector3(0, 30, -9), 5.0, 1.0, 0.0); W.press()
+			_law_steps(gm, pl, en, pr, cam, 3.4, fly); row.append_array([roundi(h0[0] - float(M.robots.us.hp)), roundi(h0[1] - float(M.robots.them.hp)), roundi(pl.max_hp - pl.hp), W.total - n0 - int(way == "all")]); pr.clear()
+		# (the freeze: his can of soda bursts by him, and not by you)
+		Store.settings.toyMode = "freeze"; gm.begin(9); pl.chute = false; pl.held = false; pl.pos = Vector3(-20.0, 0.0, 40.0); var F: ModeFreeze = gm.tm.mode; var u: Enemies.Foe = gm.tm.units("them")[0]
+		for q in gm.tm.units("them").duplicate(): if q != u: en.vanish(q)
+		for q in gm.tm.allies.duplicate(): gm.tm.allies.erase(q); q.g.queue_free()
+		u.pos = pl.pos + Vector3(0, 0, -13.0); u.pos.y = Phys.ground_at(u.pos.x, 1.0, u.pos.z, 0.4); u.awake = false; u.lod = 9.0; u.speed = 0.0; u.fire_t = 1e9; var fw := en.whisper; if way == "ball": fw.press(); _law_steps(gm, pl, en, pr, cam, 0.3)
+		var from2: Vector3 = u.pos + Vector3(0, 1.6, 0); var d2 := pl.pos + Vector3(0, 0.6, 0) - from2; F._can(from2, Vector3(d2.x, d2.y + 7.5, d2.z), "them", u); var cans := func() -> void: F._cans(DT)
+		if way == "all": _law_steps(gm, pl, en, pr, cam, 0.2, cans); fw.press()
+		_law_steps(gm, pl, en, pr, cam, 2.6, cans); row.append_array([fw.total, F.puddles.size(), F.puddles.size() == 1 and (F.puddles[0].pos as Vector3).distance_to(u.pos) < 2.0])
+		# (the escort: a dart of one of your own side's, in the air: it flies on, in 방식 2 too since C-ㄷ-13)
+		Store.settings.toyMode = "escort"; gm.begin(9); pl.chute = false; pl.held = false; pl.pos = Vector3(-20.0, 0.0, 40.0); var a: Enemies.Foe = gm.tm.allies[0]
+		for q in gm.tm.units("them").duplicate(): en.vanish(q)
+		for q in gm.tm.allies.duplicate(): if q != a: gm.tm.allies.erase(q); q.g.queue_free()
+		a.pos = pl.pos + Vector3(0, 0, -9.0); a.max_hp = 500.0; a.hp = 500.0; var ew := en.whisper; if way == "ball": ew.press(); _law_steps(gm, pl, en, pr, cam, 0.3)
+		pr.by = a; pr.bullet(pr.rocket_centre(a), pl.pos + Vector3(0, 1.1, 0), 62.0, 9.0, 0.0, "us", "blaster"); pr.by = null
+		if way == "all": pr.bullet(pl.pos + Vector3(0, 9, -9), pl.pos + Vector3(0, 30, -9), 5.0, 1.0, 0.0); ew.press()
+		_law_steps(gm, pl, en, pr, cam, 1.6); row.append_array([ew.total - int(way == "all"), roundi(500.0 - a.hp)]); team[way] = row
+	check("...and in stage 5's team battles: the red robot's foam missiles go back into it, its rocket fist too in 방식 2; a can of soda bursts by him who threw it; your own side's darts fly on in both, and hurt nobody of yours",
+		team == {"ball": [0, 300, 0, 1, 1400, 0, 0, 0, 1, 1, true, 0, 0], "all": [0, 300, 0, 1, 0, 1400, 0, 1, 1, 1, true, 0, 0]}, team)
+	# ---- a zombie's bite is no projectile, and there is none in stages 2 and 3: the ball does not keep him off, 방식 2 has nothing to do
+	var near: Array = _law_six(gm, pl, en, w, 2, true, 1.4); var Z := en.whisper; Whisper.pick("ball"); Z.press(); var bit := 0; var alive_ := near.size()
+	for i in 150: pl.vel = Vector3.ZERO; pl.pos = Vector3(LAW_AT.x, pl.pos.y, LAW_AT.z); gm.infected = false; _law_turn(pl, en, cam, 1.0 / 30.0, i); bit += int(gm.infected)
+	Z.cd = 0.0; Z.on = false; Whisper.pick("all"); var idle := [bit > 0, alive_, Z.press(), Z.ready()]
+	# ---- hundreds at once: five hundred and twenty is the most it holds, the rest are gone; none stays behind when the fight does
+	gm.begin(1); pl.pos = LAW_AT; for i in 700: pr.bullet(LAW_AT + Vector3(sin(i * 0.7) * 30.0, 2.0 + (i % 9), cos(i * 0.7) * 30.0), LAW_AT + Vector3(0, 40, 0), 5.0, 1.0, 0.0)
+	Whisper.pick("all"); var lots := en.whisper; lots.press(); idle.append_array([lots.turned.size(), pr.list.size()]); gm.begin(1); idle.append_array([en.whisper.turned.size(), en.whisper.ready()])
+	check("...a zombie bites through the ball, for he throws nothing, and with nothing in the air in stage 2 방식 2 is not used up; hundreds of shots at once are held to 520, and nothing of it outlasts the fight", idle == [true, 6, false, true, 520, 0, 0, true], idle)
+	Whisper.pick("ball"); Store.settings.wings = true; Store.settings.toyMode = "sweep"; Store.save.law.won = []; gm.begin(1)
+
+## 시간정지, the third way (1.107.0, the owner's, C-ㄷ-10: "시간정지. 모든 적의 투사체를 멈춘다. 5초간. 그때 적이 발사해도 1m를 못가고 멈춤. 쿨타임은
+## 30초"): what make sends at you, with time stopped while it is in the air (late false) or as it is sent (late true): [how far any of it went
+## while time stood still, your harm meanwhile, your harm once it went on, how many it stopped, whether they were all there to the end]
+func _law_still(gm: Game, pl: Player, en: Enemies, pr: Proj, cam: Camera3D, make: Callable, late: bool, secs := 3.0, wait := 0.15, each := Callable(), hold := 1.2) -> Array:
+	var W := en.whisper; W.leave(); W.cd = 0.0; Whisper.pick("stop"); pl.hp = pl.max_hp; pl.invuln = 0.0; var n0 := W.total; var most := [0.0]; var harm := [0.0, 0.0]; var also := func() -> void: if each.is_valid(): each.call()
+	var where := func() -> Array: return W.theirs().map(func(q: Array) -> Vector3: return q[1]) + W.hung.map(func(b: Array) -> Vector3: return b[3])
+	if late: W.press(); _law_steps(gm, pl, en, pr, cam, 0.1, also)
+	make.call()
+	if not late: _law_steps(gm, pl, en, pr, cam, wait, also); W.press()
+	var first: Array = W.theirs().map(func(q: Array) -> Vector3: return q[1]) + W.hung.map(func(b: Array) -> Vector3: return b[1]); var all := [not first.is_empty()]; W.left = hold; pl.hp = pl.max_hp
+	_law_steps(gm, pl, en, pr, cam, hold - 0.05, func() -> void:
+		also.call(); harm[0] += pl.max_hp - pl.hp; pl.hp = pl.max_hp; var now: Array = where.call(); all[0] = all[0] and now.size() == first.size() and W.halts()
+		for i in mini(now.size(), first.size()): most[0] = maxf(most[0], (now[i] as Vector3).distance_to(first[i])))
+	_law_steps(gm, pl, en, pr, cam, secs, func() -> void: also.call(); harm[1] += pl.max_hp - pl.hp; pl.hp = pl.max_hp)
+	return [snappedf(most[0], 0.01), snappedf(harm[0], 0.1), snappedf(harm[1], 0.1), W.total - n0, all[0] and not W.on]
+## ...over everything of theirs that flies in stages 1 to 5
+func _law_whisper3(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: Camera3D) -> void:
+	Store.save = Store.save0(); Store.save.cleared = Array(Store.playable()); Store.fix_save(); Store.settings.god = false; Store.settings.realmMode = "solo"; Store.settings.toyMode = "sweep"; Store.settings.wings = false; Law.swear("orc"); Store.save.law.won = ["demon"]; const DT := 1.0 / 60.0
+	en.on_bite = gm.bitten; en.on_poison = gm.poison; en.on_stun = gm.stun
+	var you := func() -> Vector3: return pl.pos + Vector3(0.0, 1.1, 0.0)
+	var at_ := func(e: Enemies.Foe) -> Vector3: return pr.rocket_centre(e)
+	var one := func(s: int, type: String, d: float) -> Enemies.Foe:
+		seed(1700 + s); gm.begin(s); pl.held = false; pl.chute = false; pl.zero_g = false; pl.stun_t = 0.0; pl.hp = pl.max_hp; var it: Enemies.Foe = null
+		for q: Enemies.Foe in en.list.duplicate():
+			if it == null and q.alive and not q.boss and q.type == type: it = q
+			else: en.vanish(q)
+		if it == null: it = en.spawn(type, 0.0, 0.0)
+		var at := _law_room(pl, d); pl.pos = at[0]; pl.yaw = 0.0; it.pos = at[1]; it.hp = 5000.0; it.max_hp = 5000.0; it.awake = false; it.lod = 9.0; it.speed = 0.0; it.fire_t = 1e9; it.vel = Vector3.ZERO; return it
+	var got := {}; var both := func(name_: String, foe: Callable, make: Callable, secs := 3.0, wait := 0.15) -> void:
+		var row := []
+		for late: bool in [false, true]: var e: Enemies.Foe = foe.call(); row.append(_law_still(gm, pl, en, pr, cam, make.bind(e), late, secs, wait))
+		got[name_] = row
+	var gun := func() -> Enemies.Foe: return one.call(1, "thug", 14.0)
+	both.call("1 bullet", gun, func(e): pr.by = e; pr.bullet(at_.call(e), you.call(), 60.0, 11.0, 0.0); pr.by = null)
+	both.call("1 grenade", gun, func(e): pr.by = e; pr.egrenade(at_.call(e), pl.pos + Vector3(0, 0.2, 0), "gl"); pr.by = null)
+	both.call("1 thrown", gun, func(e): pr.by = e; pr.egrenade(at_.call(e), pl.pos + Vector3(0.6, 0.2, 0), "nade"); pr.by = null, 3.6)
+	var bee := func() -> Enemies.Foe: return one.call(14, "mbee", 12.0)
+	both.call("4-2 arrow", bee, func(e): en.robots.bees.shoot(at_.call(e), (you.call() - at_.call(e)).normalized() * 46.0, 35.0, e), 3.0, 0.1)
+	var toy := func() -> Enemies.Foe: return one.call(9, "soldier", 12.0)
+	both.call("5 dart", toy, func(e): pr.by = e; pr.bullet(at_.call(e), you.call(), 62.0, 9.0, 0.0, "them", "blaster"); pr.by = null, 3.0, 0.1)
+	both.call("5 grenade", toy, func(e): pr.by = e; pr.toy_nade(at_.call(e), pl.pos + Vector3(0.5, 0, 0), Color("5fbf8f"), 60.0, 3.5); pr.by = null, 3.6)
+	both.call("5 missile", toy, func(e): pr.by = e; pr.toy_missile(at_.call(e), Vector3.UP, pl.pos, 45.0, 3.0, Vector3.ZERO, "them", pl); pr.by = null, 4.0, 0.5)
+	var cook := func() -> Enemies.Foe: return one.call(17, "candybox", 9.0)
+	for k: String in KitchenShots.KINDS: both.call("5-1 " + k, cook, func(e): KitchenShots.fire(k, e, at_.call(e), KitchenShots.lob(at_.call(e), you.call(), at_.call(e).distance_to(you.call()) / 14.0, float(KitchenShots.KINDS[k].g))))
+	var frog := func() -> Enemies.Foe: return one.call(20, "nutcracker", 9.0)
+	both.call("5-3 cork", frog, func(e): LivingShots.fire("cork", e, at_.call(e), (you.call() - at_.call(e)).normalized() * 28.0, {"range": 30.0}))
+	both.call("5-3 ball", frog, func(e): LivingShots.fire("ball", e, at_.call(e), KitchenShots.lob(at_.call(e), you.call(), 1.0, 16.0)))
+	both.call("5-3 bubble", frog, func(e): LivingShots.fire("bubble", e, you.call() + (at_.call(e) - you.call()).normalized() * 4.0, (you.call() - at_.call(e)).normalized() * 6.0), 3.6)
+	both.call("5-3 flower", frog, func(e): LivingShots.fire("flower", e, at_.call(e) + (you.call() - at_.call(e)).normalized() * (e.R + 0.5), (you.call() - at_.call(e)).normalized() * 12.0, {"curve": 0.0}))
+	var mite := func() -> Enemies.Foe: var e := _ms_new(gm); var at := Vector3(45.0, 7.0, -125.0); pl.zero_g = false; pl.pos = at; pl.held = false; pl.chute = false; pl.stun_t = 0.0; _ms_put(gm, e, at + Vector3(0, 3, -16), at); e.hp = 20000.0; e.k.mode = "fly"; e.k.cd = 99.0; return e
+	both.call("4-3 spike", mite, func(e): en.robots._mite().spikes.push_back({"p": at_.call(e), "v": (you.call() - at_.call(e)).normalized() * 17.0, "life": 6.0, "hold": 0.0, "sees": true, "see_t": 0.0}), 3.4, 0.3)
+	both.call("4-3 stars", mite, func(e): for i in 10: en.robots._mite().stars.push_back({"p": at_.call(e) + Vector3(0.02 * i, 0, 0), "v": (you.call() - at_.call(e)).normalized() * 14.0, "life": 6.0, "c": Color.WHITE}), 3.0, 0.3)
+	both.call("4-3 laser", mite, func(e): en.robots._mite()._bolt(e, at_.call(e), (you.call() - at_.call(e)).normalized()))
+	var bad := {}
+	for k: String in got:
+		var a: Array = got[k][0]; var b: Array = got[k][1]; var ok_a: bool = k == "4-3 laser" or (a[0] <= 0.02 and a[1] == 0.0 and a[2] > 0.0 and a[3] >= 1 and a[4])
+		if not (ok_a and b[0] > 0.05 and b[0] < 1.0 and b[1] == 0.0 and b[2] > 0.0 and b[3] >= 1 and b[4]): bad[k] = got[k]
+	check("악마의 속삭임, 방식 3 · 시간정지 (1.107.0, C-ㄷ-10: \"모든 적의 투사체를 멈춘다. 5초간. 그때 적이 발사해도 1m를 못가고 멈춤\"): what is in the air as it is said stops where it is, and what they fire meanwhile stops before it has gone a metre: rounds, grenades, what they throw, 4-2's arrows, stage 5's darts, grenades and missiles, everything the toys of 5-1 and 5-3 shoot and throw, 응애's spikes, stars and laser rifle; nothing of it harms you meanwhile, all of it is still there, and afterwards it flies on and harms you as it would have",
+		bad.is_empty() and got.size() == 14 + KitchenShots.KINDS.size() and got["1 bullet"][0][2] == 11.0 and got["4-2 arrow"][0][2] == 35.0 and got["4-3 stars"][0].slice(2) == [120.0, 10, true], [got.size(), bad if not bad.is_empty() else got])
+	Whisper.pick("ball"); Store.settings.wings = true; Store.settings.toyMode = "sweep"; Store.save.law.won = []; gm.begin(1)
+
+## the dead 2-2's giant has just thrown, each sent at the very middle of you and none turning, one on its feet, one on its side, one on its head: as they
+## are thrown one of the three comes near you, and whether it strikes you goes by how it tumbles
+func _law_thrown(C: Colossus, at: Vector3, sent: Dictionary) -> void:
+	for d: Colossus.Dead in C.herd:
+		if d.st != Colossus.FLY or sent.has(d): continue
+		var B := Basis(Vector3.RIGHT, [0.0, PI / 2.0, PI][sent.size() % 3]); sent[d] = true; d.spin = Vector3.ZERO; d.e.g.global_basis = B
+		var to := at + Vector3(0, 0.9, 0) - B.y * 0.9 * d.e.scale; const T := 0.9; d.v = (to - d.e.g.global_position) / T + Vector3(0, 0.5 * 14.0 * T, 0)
+
+## ...2-2's giant and stage 5's team battles; what does not stop; its five seconds, its thirty, its words and sounds
+func _law_whisper4(gm: Game, pl: Player, en: Enemies, pr: Proj, w: World, cam: Camera3D) -> void:
+	Store.save = Store.save0(); Store.save.cleared = Array(Store.playable()); Store.fix_save(); Store.settings.god = false; Store.settings.realmMode = "solo"; Store.settings.toyMode = "sweep"; Store.settings.wings = false; Law.swear("orc"); Store.save.law.won = ["demon"]; const DT := 1.0 / 60.0
+	en.on_bite = gm.bitten; en.on_poison = gm.poison; en.on_stun = gm.stun; Whisper.pick("stop")
+	# ---- 2-2's giant: the car he throws and the three dead he tears off himself, in the air as it is said, and thrown while time stands still: [how far, your harm meanwhile, afterwards, how many stood still]
+	var huge := {}
+	for act: String in ["throw", "tear"]:
+		var row := []
+		for late: bool in [false, true]:
+			seed(2202); gm.begin(Store.ST_GIANT); var C: Colossus = en.colossus; C.mode = "fight"; C.rig.place(Vector3(0, 0, -6.0), 0.0); C.rig.play("", false, 1.0, 0.01); C.e.alert = true; C.e.awake = true; C.wait = 1e9; C.next = ""; C.spawn_t = 1e9
+			for k: String in ["roar", "name", "eat", "slam", "throw", "charge", "stomp", "tear", "sweep"]: C.told[k] = true
+			pl.reset(0.0, 14.0, 0.0); pl.pos.y = Phys.ground_at(0.0, 2.0, 14.0, 0.4); pl.hp = pl.max_hp; pl.held = false; pl.chute = false; pl.stun_t = 0.0; gm.infected = false; var at := pl.pos; var W := en.whisper; if act == "tear": for i in 3: C._one(Vector3(-2.0 + 2.0 * i, 0, -12.0), true)
+			if late: W.press(); W.left = 99.0
+			C._begin(act); var need := 1 if act == "throw" else 3; var harm := [0.0, 0.0]; var T := 0.0; var from := {}; var far := 0.0; var stood := 0; var went := -1.0; var sent := {}
+			for i in roundi(11.0 / DT):
+				C.wait = 1e9; C.next = ""; T += DT; pl.invuln = 0.0; pl.vel = Vector3.ZERO; pl.pos = at; pl.launched = false; cam.position = at + Vector3(0.0, Player.EYE, 0.0); en.update(DT, T); _law_thrown(C, at, sent); pr.update(DT); W.update(DT); w.ruins.update(DT); gm.fx.update(DT); harm[1 if went >= 0.0 else 0] += pl.max_hp - pl.hp; pl.hp = pl.max_hp; gm.infected = false
+				var L := W.theirs()
+				if not W.on and went < 0.0 and L.size() >= need: W.press(); W.left = 99.0
+				if W.on:
+					for q: Array in L:
+						var id := str((q[0] as Object).get_instance_id()) if q[0] is Colossus.Dead else "car"
+						if not from.has(id): from[id] = q[1]
+						far = maxf(far, (q[1] as Vector3).distance_to(from[id]))
+					if L.size() >= need: stood += 1
+					if stood >= 90: W.left = 0.0; went = T
+			row.append_array([snappedf(far, 0.01), roundi(harm[0]), roundi(harm[1]), W.total])
+		huge[act] = row
+	check("...2-2's giant: the car he throws and the three dead he tears off himself hang where they are too, or stop within a metre of his hand; you are not touched till time goes on, and then they come",
+		["throw", "tear"].all(func(k: String) -> bool: var q: Array = huge[k]; var n := 1 if k == "throw" else 3; return q[0] <= 0.02 and q[1] == 0 and q[2] > 0 and q[3] == n and q[4] > 0.05 and q[4] < 1.0 and q[5] == 0 and q[6] > 0 and q[7] == n), huge)
+	# ---- stage 5's team battles: the red robot's missile and rocket fist, their can of soda; not your own side's, nor the fist that opens their own gate as the battle starts
+	var team := {}; Store.settings.toyMode = "rush"; var alone := func() -> void:
+		for u in gm.tm.units("them").duplicate(): en.vanish(u)
+		for u in gm.tm.allies.duplicate(): gm.tm.allies.erase(u); u.g.queue_free()
+	for late: bool in [false, true]:   # (their robot out of its fortress, before you: its own salvo of six, one after another, and its fist)
+		gm.begin(9); pl.chute = false; pl.held = false; pl.pos = Vector3(20.0, 0.0, 20.0); var M: ModeRush = gm.tm.mode; M.phase = "play"; alone.call(); var W := en.whisper; var fly := func() -> void: M._shots(DT)
+		for t: String in ["them", "us"]: var r: Dictionary = M.robots[t]; r.state = "fight"; r.pos = Vector3(0, 0, -14.0 if t == "them" else 14.0); M._place(t)
+		var h0 := float(M.robots.us.hp); if late: W.press(); W.left = 2.6; _law_steps(gm, pl, en, pr, cam, 0.1, fly)
+		for t: String in ["them", "us"]: var r: Dictionary = M.robots[t]; r.missile_cd = 0.0; M._fire_missiles(t, r, DT)
+		M._launch_fist("them", 0, (M.robots.us.pos as Vector3) + Vector3(0, 5, 0), "robot"); M._launch_fist("them", 1, Vector3(0, 2.4, -44.0), "gate")
+		if not late: _law_steps(gm, pl, en, pr, cam, 0.2, fly); W.press(); W.left = 2.6
+		var mine: Array = M.flying.filter(func(q): return str(q.team) == "them" and str(q.get("what", "")) != "gate"); var from: Array = mine.map(func(q): return (q.node as Node3D).position); var up: Array = mine.map(func(q): return float(q.t) >= 0.0); var far := [0.0, 0.0]
+		_law_steps(gm, pl, en, pr, cam, 2.4, func() -> void:
+			fly.call()
+			for i in mine.size(): far[1 if late or not up[i] else 0] = maxf(far[1 if late or not up[i] else 0], ((mine[i].node as Node3D).position).distance_to(from[i])))
+		var row := [W.on, snappedf(far[0], 0.01), snappedf(far[1], 0.01), h0 - float(M.robots.us.hp), M.flying.size(), up.count(true), W.total]   # (your own side's six have hit, the gate's fist is back on its wrist: theirs are left)
+		_law_steps(gm, pl, en, pr, cam, 3.4, fly); row.append_array([W.on, h0 - float(M.robots.us.hp), M.flying.size(), float(M.robots.them.hp) < float(M.robots.them.max_hp) if (M.robots.them as Dictionary).has("max_hp") else true]); team["rush late" if late else "rush"] = row
+	Store.settings.toyMode = "freeze"
+	for side: String in ["them", "us"]:
+		gm.begin(9); pl.chute = false; pl.held = false; pl.pos = Vector3(-20.0, 0.0, 40.0); var F: ModeFreeze = gm.tm.mode; alone.call(); var W := en.whisper; W.press(); W.left = 2.0; var cans := func() -> void: F._cans(DT)
+		var from2 := pl.pos + Vector3(0, 1.6, -13.0); F._can(from2, Vector3(0, 6.5, 12.4), side, null); _law_steps(gm, pl, en, pr, cam, 1.8, cans); var row := [F.flying.size(), F.puddles.size(), F.flying.size() == 1 and (F.flying[0].pos as Vector3).distance_to(from2) < 1.0]; _law_steps(gm, pl, en, pr, cam, 2.4, cans); row.append_array([F.flying.size(), F.puddles.size()]); team["can " + side] = row
+	check("...and in stage 5's team battles: the red robot's missile and rocket fist, their can of soda, in the air or fired meanwhile; your own side's missile and can fly on, and so does the fist that breaks a gate open",
+		team["rush"] == [true, 0.0, team["rush"][2], 0.0, 7, team["rush"][5], 7, false, 3200.0, 0, true] and team["rush"][5] >= 2 and team["rush"][2] > 0.05 and team["rush"][2] < 1.0 and team["rush late"] == [true, 0.0, team["rush late"][2], 0.0, 7, team["rush late"][5], 7, false, 3200.0, 0, true] and team["rush late"][2] > 0.05 and team["rush late"][2] < 1.0 and team["can them"] == [1, 0, true, 0, 1] and team["can us"] == [0, 1, false, 0, 1], team)
+	# ---- what does not stop: they themselves and their blows; your own rocket and grenade; your side's toy's dart; a blast gone off already. One that hangs harms nobody who walks into it
+	var free_ := {}; Store.settings.toyMode = "sweep"; seed(1701); gm.begin(1); pl.reset(LAW_AT.x, LAW_AT.z, 0.0); pl.pos = LAW_AT; pl.hp = pl.max_hp; var e: Enemies.Foe = null
+	for q in en.list.duplicate():
+		if e == null and q.type == "thug" and not q.boss: e = q
+		else: en.vanish(q)
+	e.pos = LAW_AT + Vector3(0, 0, -14.0); e.hp = 5000.0; e.max_hp = 5000.0; e.awake = false; e.lod = 9.0; e.fire_t = 1e9; var V := en.whisper; var K := Whisper.K()
+	V.press(); V.left = 60.0; var mark := pr.hitmark; pr.hitmark = func(_fell: bool, _head: bool) -> void: pass
+	pr.rocket(pl.pos + Vector3(0, 1.5, -0.6), Vector3.FORWARD, Weapons.LIST.rocket, null); _law_steps(gm, pl, en, pr, cam, 1.4); free_["your rocket"] = [5000.0 - e.hp > 300.0, V.total]; e.hp = 5000.0
+	pr.grenade(pl.pos + Vector3(0, 1.5, -0.6), Vector3.FORWARD, Weapons.LIST.gl); _law_steps(gm, pl, en, pr, cam, 1.4); free_["your grenade"] = [5000.0 - e.hp > 100.0, V.total]; e.hp = 5000.0; pr.hitmark = mark
+	pr.by = null; pr.bullet(pl.pos + Vector3(0, 1.4, -2.0), e.pos + Vector3(0, 1.1, 0), 62.0, 9.0, 0.0, "us", "blaster"); _law_steps(gm, pl, en, pr, cam, 1.0); free_["your side's"] = [pr.list.size(), V.total]
+	pl.invuln = 0.0; pl.hp = pl.max_hp; pl.hurt(30.0, e.pos); free_["a blow"] = pl.max_hp - pl.hp; pl.hp = pl.max_hp; pl.invuln = 0.0; pr.blast(pl.pos + Vector3(2.4, 0.2, 0), 4.0, 100.0, true); _law_steps(gm, pl, en, pr, cam, 0.1); free_["a blast"] = pl.hp < pl.max_hp; pl.hp = pl.max_hp
+	pr.by = e; pr.bullet(e.pos + Vector3(0, 1.1, 3.0), pl.pos + Vector3(0, 1.1, 0), 80.0, 11.0, 0.0); pr.egrenade(e.pos + Vector3(0, 1.1, 3.0), pl.pos + Vector3(0, 0.2, 0), "nade"); pr.by = null; _law_steps(gm, pl, en, pr, cam, 0.6); var hangs: Vector3 = pr.list[0].pos if not pr.list.is_empty() else Vector3.INF; pl.pos = Vector3(hangs.x, LAW_AT.y, hangs.z); _law_steps(gm, pl, en, pr, cam, 4.0); free_["into it"] = [pr.list.size(), pl.max_hp - pl.hp]
+	# (they go about their business: one of them walks to you, and fires)
+	pr.clear(); pl.pos = LAW_AT; e.awake = true; e.alert = true; e.lod = 0.0; e.fire_t = 0.0; var p0 := e.pos; var shots := V.total; for i in 240: pl.vel = Vector3.ZERO; pl.pos = LAW_AT; en.update(DT, i * DT); pr.update(DT); V.update(DT)
+	free_["they go on"] = [e.pos.distance_to(p0) > 0.5 or V.total > shots, pl.max_hp - pl.hp]
+	check("...it is their projectiles that stop, nothing else (\"모든 적의 투사체를 멈춘다\"): they themselves go on; a blow and a blast beside you do their harm; your own rocket and grenade and your side's darts fly as ever; and what hangs in the air harms nobody who walks into it, nor burns its fuse",
+		free_ == {"your rocket": [true, 0], "your grenade": [true, 0], "your side's": [0, 0], "a blow": 30.0, "a blast": true, "into it": [2, 0.0], "they go on": [true, 0.0]}, free_)
+	# ---- five seconds, then thirty from their end; nothing need be in the air; not a second time, nor another way, while it lasts; its time waits while you lie fallen; said, heard; a new fight has it ready and nothing hanging
+	var fed := []; var hints := []; gm.feed = func(t: String, _n = 0, _b = false) -> void: fed.push_back(t)
+	gm.hint = func(t: String, _s: float) -> void: hints.push_back(t)
+	gm.begin(1); pl.reset(LAW_AT.x, LAW_AT.z, 0.0); pl.hp = pl.max_hp; for q in en.list.duplicate(): en.vanish(q)
+	var U := en.whisper; var log_ := Snd.keep_log; Snd.keep_log = true; fed.clear(); Snd.played.clear(); var run := [U.ready(), U.press(), U.halts(), U.balled(), U.left, U.called(), U.letters(), fed.duplicate(), U.press(), hints.duplicate(), U.other(), Whisper.way()]; hints.clear()
+	for i in 294: U.update(DT)
+	run.append_array([U.on, Snd.played.count("wh_tick")]); fed.clear(); for i in 8: U.update(DT)
+	run.append_array([U.on, snappedf(U.cd, 0.1), U.press(), fed.duplicate(), Snd.played.count("wh_stop"), Snd.played.count("wh_go")]); fed.clear(); U.update(29.7); run.append_array([U.ready(), fed.size()]); U.update(0.4); run.append_array([U.ready(), fed.size() == 1 and str(fed[0]).begins_with("악마의 속삭임 준비 완료"), Snd.played.count("wh_ready")])
+	pr.bullet(pl.pos + Vector3(0, 9, -20), pl.pos + Vector3(0, 1.1, 0), 60.0, 11.0, 0.0); fed.clear(); U.press(); run.append_array([U.n, fed.duplicate()]); gm.ended = true; gm.result = "dead"; U.update(9.0); run.append_array([U.on, U.left]); gm.ended = false; gm.result = ""; gm.begin(1); run.append_array([en.whisper != U, en.whisper.ready(), pr.list.size()]); Snd.keep_log = log_
+	check("...\"5초간\", \"쿨타임은 30초\": five seconds and then thirty counted from their end; with nothing in the air too; no second time nor another way while it lasts; said and heard as it begins, ticks and ends; its time stands still while you lie fallen; a new fight has it ready",
+		run == [true, true, true, false, 5.0, "시간정지", "時間停止", ["악마의 속삭임: 時間停止 · 5초 동안 적의 투사체가 멈춥니다"], false, ["시간정지 · 5초 남음"], false, "stop", true, 4, false, 30.0, false, ["시간정지 끝 · 멈췄던 투사체가 다시 날아갑니다"], 1, 1, false, 0, true, true, 1, 1, ["악마의 속삭임: 時間停止 · 5초 동안 적의 투사체가 멈춥니다 (1개)"], true, 5.0, true, true, 0] and K.stop_t == 5.0 and K.stop_cd == 30.0 and K.stop_d < 1.0, run)
+	# ---- hundreds at once hang where they are, and go on
+	gm.begin(1); pl.pos = LAW_AT; for q in en.list.duplicate(): en.vanish(q)
+	for i in 700: pr.bullet(LAW_AT + Vector3(sin(i * 0.7) * 30.0, 40.0 + (i % 9), cos(i * 0.7) * 30.0), LAW_AT + Vector3(0, 90, 0), 5.0, 1.0, 0.0)
+	var many := en.whisper; many.press(); var was: Array = pr.list.map(func(p: Dictionary) -> Vector3: return p.pos); for i in 60: pr.update(DT); many.update(DT)
+	var stood_: bool = pr.list.size() == 700 and range(700).all(func(i: int) -> bool: return (pr.list[i].pos as Vector3) == was[i]); many.left = 0.0; many.update(DT); for i in 6: pr.update(DT); many.update(DT)
+	var lots := [many.n, stood_, pr.list.size(), (pr.list[0].pos as Vector3).distance_to(was[0]) > 0.3]; gm.begin(1); lots.append_array([pr.list.size(), en.whisper.hung.size()])
+	check("...seven hundred shots at once hang where they are, every one, and go on again; nothing of it outlasts the fight", lots == [700, true, 700, true, 0, 0], lots)
+	gm.feed = Callable(); gm.hint = Callable(); Whisper.pick("ball"); Store.settings.wings = true; Store.settings.toyMode = "sweep"; Store.save.law.won = []; gm.begin(1)
+
+## 방식 2 without a wait (1.107.0, the owner's, C-ㄷ-12: "방식2 적에게 되돌리는걸 쿨타임을 아에 없애"): pressed as fast as a finger can, in the
+## middle of the other two's wait, and with nothing there for it
+func _law_whisper5(gm: Game, pl: Player, en: Enemies, pr: Proj, _w: World, cam: Camera3D) -> void:
+	Store.save = Store.save0(); Store.save.cleared = Array(Store.playable()); Store.fix_save(); Store.settings.god = false; Store.settings.realmMode = "solo"; Store.settings.toyMode = "sweep"; Store.settings.wings = false; Law.swear("orc"); Store.save.law.won = ["demon"]
+	var fed := []; var hints := []; gm.feed = func(t: String, _n = 0, _b = false) -> void: fed.push_back(t)
+	gm.hint = func(t: String, _s: float) -> void: hints.push_back(t)
+	var one := func() -> Enemies.Foe:   # (one of the gang fourteen metres before you, who does nothing of himself)
+		gm.begin(1); pl.reset(LAW_AT.x, LAW_AT.z, 0.0); pl.pos = LAW_AT; pl.hp = 1000.0; var got: Enemies.Foe = null
+		for q in en.list.duplicate():
+			if got == null and q.type == "thug" and not q.boss: got = q
+			else: en.vanish(q)
+		got.pos = LAW_AT + Vector3(0.0, 0.0, -14.0); got.hp = 5000.0; got.max_hp = 5000.0; got.awake = false; got.lod = 9.0; got.fire_t = 1e9; return got
+	var shot := func(by: Enemies.Foe) -> void: pr.by = by; pr.bullet(pr.rocket_centre(by), pl.pos + Vector3(0.0, 1.1, 0.0), 80.0, 11.0, 0.0); pr.by = null
+	# ---- six shots a second at you for ten seconds, and the key six times a second: every one of them is his, once
+	var e: Enemies.Foe = one.call(); var W := en.whisper; Whisper.pick("all"); fed.clear(); var log_ := Snd.keep_log; Snd.keep_log = true; Snd.played.clear(); var k := [0, 0, 0, 0.0]; var light := []; var glow := func() -> float: return W.art.wave_k * (1.0 - W.art.wave_t / WhisperArt.WAVE_T) if W.art.wave_t >= 0.0 else 0.0
+	_law_steps(gm, pl, en, pr, cam, 10.0, func() -> void:
+		var was: float = glow.call()
+		if k[0] % 10 == 0: shot.call(e); k[1] += 1
+		if k[0] % 10 == 5:
+			k[2] += int(W.press())
+			if k[2] == 1: pl.shake = 0.0; pl.fov_v = 0.0; light.push_back(glow.call())   # (the first one's shake is over with)
+			else: light.push_back(glow.call() - was)
+		k[0] += 1; k[3] += 1000.0 - pl.hp; pl.hp = 1000.0)
+	var mash := [k[1], k[2], W.used, W.total, roundi(k[3]), W.cd]; var quiet := [Snd.played.count("wh_all"), Snd.played.count("wh_turn"), W.since > 9.5, pl.shake, pl.fov_v, light[0], light.slice(1).all(func(v: float) -> bool: return v < 0.1), glow.call() < 0.36]
+	_law_steps(gm, pl, en, pr, cam, 3.5); mash.append_array([roundi(5000.0 - e.hp), W.turned.size(), roundi(W.dealt)]); var tell := fed.duplicate(); var told_ := 0
+	for t: String in tell: told_ += int(t.get_slice(" · ", 1))
+	quiet.append_array([tell.size(), str(tell[0]), str(tell[1]).ends_with("개를 더 돌려보냈습니다"), told_])
+	_law_steps(gm, pl, en, pr, cam, 6.0); shot.call(e); W.press(); quiet.append_array([Snd.played.count("wh_all"), W.since < 0.1, str(fed[-1])]); Snd.keep_log = log_
+	check("방식 2 has no wait at all (1.107.0, the owner's, C-ㄷ-12: \"방식2 적에게 되돌리는걸 쿨타임을 아에 없애\"): six shots a second at you and the key six times a second, sixty of each: every press does it, not one of them is yours, each goes back once, for what is on its way back is not turned again, and he has the harm of all sixty",
+		mash == [60, 60, 60, 60, 0, 0.0, 660, 0, 660], mash)
+	check("...and pressed on and on it is not in your way: the four letters, the long sound, the shake and the wave's whole light are the first one's; after it a short sound, a wave a third as bright that never flashes up, and the news of them together, a line in three seconds and every shot told; after eight seconds' rest it is a first one again",
+		quiet == [1, 59, true, 0.0, 0.0, 1.0, true, true, 5, "악마의 속삭임: 關係逆轉 · 1개를 돌려보냅니다", true, 60, 2, true, "악마의 속삭임: 關係逆轉 · 1개를 돌려보냅니다"], [quiet, tell, light.slice(0, 8)])
+	# ---- the ball's forty seconds are the ball's: 방식 2 is ready in the middle of them, uses up nothing of them, and they run out unsaid; not while the ball is up
+	e = one.call(); W = en.whisper; Whisper.pick("ball"); W.press(); Whisper.pick("all"); shot.call(e); var wait := [W.on, W.ready(), W.press()]; pr.clear(); W.update(5.1); Whisper.pick("ball"); wait.append_array([W.ready(), W.says(), W.share() < 0.01, W.press()])
+	Whisper.pick("all"); wait.append_array([W.ready(), W.says(), W.share()]); shot.call(e); wait.append_array([W.press(), W.cd]); fed.clear(); W.update(39.0); wait.append_array([snappedf(W.cd, 0.1), W.ready()]); shot.call(e); wait.push_back(W.press()); W.update(1.1); wait.append_array([W.cd, fed.any(func(t): return str(t).contains("준비 완료"))]); Whisper.pick("ball"); wait.append_array([W.ready(), W.press()])
+	check("...in the middle of the ball's forty seconds too, which go on as they were and run out unsaid, for 방식 2 was ready all along; but not while the ball is up", wait == [true, false, false, false, "40초", true, false, true, "준비", 1.0, true, 40.0, 1.0, true, true, 0.0, false, true, true], wait)
+	# ---- nothing of theirs that flies, nothing to do: your own rocket alone in the air, the rush's fist on its way home and a missile still in its pod, the frog's bubbles that are only to be seen; pressed on in a fight it says so once, not each time
+	var none := []; e = one.call(); W = en.whisper; Whisper.pick("all"); hints.clear(); pr.rocket(pl.pos + Vector3(0, 1.5, -0.6), Vector3(0, 1, -0.2).normalized(), Weapons.LIST.rocket, null); none.append_array([W.press(), pr.list.size(), hints.size()]); shot.call(e); none.append_array([W.press(), W.n]); shot.call(e); none.append_array([W.press(), W.n, W.press(), hints.size()]); W.leave(); pr.clear()
+	Store.settings.toyMode = "rush"; gm.begin(9); pl.chute = false; pl.held = false; var M: ModeRush = gm.tm.mode; M.phase = "play"; W = en.whisper; W._ago = 99.0; for q in M.flying: (q.node as Node).queue_free()
+	M.flying.clear(); pr.clear(); M._launch_fist("them", 0, (M.robots.us.pos as Vector3) + Vector3(0, 5, 0), "robot"); M.flying[0].back = true; none.push_back(W.press()); M.flying[0].back = false; none.append_array([W.press(), W.press()])
+	M.flying.push_back({"kind": "missile", "team": "them", "node": pr._mesh(Vector3.ONE * 0.3, "e63946"), "from": pl.pos + Vector3(0, 6, -20), "to": pl.pos, "t": -0.3, "dur": 1.6, "h": 6.0}); none.push_back(W.press()); M.flying[-1].t = 0.1; none.append_array([W.press(), W.n])
+	Store.settings.toyMode = "sweep"; gm.begin(20); pl.chute = false; pl.held = false; pr.clear(); W = en.whisper; var frog: Enemies.Foe = en.list.filter(func(q): return q.alive)[0]; LivingShots.fire("bubble", null, pl.pos + Vector3(0, 1.2, -3), Vector3(0, 1, 0), {"dmg": 0.0}); none.push_back(W.press()); LivingShots.fire("bubble", frog, pl.pos + Vector3(0, 1.2, -4), Vector3(0, 0, 1)); none.append_array([W.press(), W.n, LivingShots.list.size()])
+	check("...and where nothing of theirs flies it does nothing, however often: with your own rocket alone in the air, which stays yours, a fist of the red robot's on its way home, a missile still in its pod, bubbles that are nobody's; what it has turned once the next press leaves alone; the words are said once and not at each press in a fight",
+		none == [false, 1, 1, true, 1, true, 1, false, 1, false, true, false, false, true, 1, false, true, 1, 1], none)
+	# ---- hundreds, and again: never more than it holds, and nothing of it left when the fight is over
+	gm.begin(1); pl.pos = LAW_AT; for q in en.list.duplicate(): en.vanish(q)
+	W = en.whisper; var most := 0; var t0 := Time.get_ticks_usec()
+	for r in 6:
+		for i in 300: pr.bullet(LAW_AT + Vector3(sin(i * 0.7) * 30.0, 2.0 + (i % 9), cos(i * 0.7) * 30.0), LAW_AT + Vector3(0, 40, 0), 5.0, 1.0, 0.0)
+		W.press(); W.update(1.0 / 60.0); most = maxi(most, W.turned.size())
+	var lots := [most, pr.list.size(), W.used]; gm.begin(1); lots.append_array([en.whisper.turned.size(), en.whisper.ready()])
+	check("...three hundred shots, six times over one after another: never more than 520 on their way, and nothing of it outlasts the fight", lots == [520, 0, 6, 0, true], [lots, (Time.get_ticks_usec() - t0) / 1000])
+	gm.feed = Callable(); gm.hint = Callable(); Whisper.pick("ball"); Store.settings.wings = true; Store.settings.toyMode = "sweep"; Store.save.law.won = []; gm.begin(1)
+
+## 방식 2 turns what is theirs and nothing else (1.107.0, the owner's, C-ㄷ-13: "아군과 나는 해당 안돼게 해"): what you have fired, and what your side
+## has, flies on as if nothing had been said; and what goes back to one of them harms neither you nor yours, however near him you stand
+func _law_whisper6(gm: Game, pl: Player, en: Enemies, pr: Proj, _w: World, cam: Camera3D) -> void:
+	Store.save = Store.save0(); Store.save.cleared = Array(Store.playable()); Store.fix_save(); Store.settings.god = false; Store.settings.realmMode = "solo"; Store.settings.toyMode = "sweep"; Store.settings.wings = false; Law.swear("orc"); Store.save.law.won = ["demon"]; Whisper.pick("all"); const DT := 1.0 / 60.0
+	var mark := pr.hitmark; pr.hitmark = func(_fell: bool, _head: bool) -> void: pass   # (as Main has it: a rocket of yours hurts nobody without)
+	var still := func(q: Enemies.Foe, at: Vector3) -> void: q.pos = at; q.hp = 5000.0; q.max_hp = 5000.0; q.awake = false; q.lod = 9.0; q.speed = 0.0; q.fire_t = 1e9; q.vel = Vector3.ZERO
+	var one := func(s: int, type: String, d: float) -> Enemies.Foe:   # (one of a stage's own, alone, d metres before you, who does nothing of himself)
+		seed(4100 + s); gm.begin(s); pl.held = false; pl.chute = false; pl.hp = 1000.0; var got_: Enemies.Foe = null
+		for q: Enemies.Foe in en.list.duplicate():
+			if got_ == null and q.type == type and not q.boss: got_ = q
+			else: en.vanish(q)
+		var at := _law_room(pl, d); pl.pos = at[0]; pl.yaw = 0.0; still.call(got_, at[1]); return got_
+	var shot := func(by: Enemies.Foe) -> void: pr.by = by; pr.bullet(pr.rocket_centre(by), pl.pos + Vector3(0.0, 1.1, 0.0), 80.0, 11.0, 0.0); pr.by = null
+	# ---- yours: a grenade and a rocket on their way to him, in stage 1 and as stage 5 has them, with a shot of his in the air: with the skill and without, the same flight to the end of it, the same blast; only his own shot is his and not yours
+	var mine := {}
+	for way: Array in [[1, "thug"], [9, "soldier"]]:
+		for kind: String in ["grenade", "rocket"]:
+			var both := []
+			for say: bool in [false, true]:
+				var e: Enemies.Foe = one.call(way[0], way[1], 14.0); var from := pl.pos + Vector3(0, 1.5, -0.6); var d := (pr.rocket_centre(e) - from).normalized(); var W := en.whisper
+				if kind == "grenade": pr.grenade(from, (d + Vector3(0, 0.07, 0)).normalized(), Weapons.LIST.gl)
+				else: pr.rocket(from, d, Weapons.LIST.rocket, null)
+				var it: Dictionary = pr.list[-1]; shot.call(e); _law_steps(gm, pl, en, pr, cam, 0.1)
+				if say: W.press()
+				var path := []; var harm := [0.0]
+				_law_steps(gm, pl, en, pr, cam, 2.6, func() -> void:
+					if pr.list.any(func(p: Dictionary) -> bool: return is_same(p, it)): path.push_back(it.pos)
+					harm[0] += 1000.0 - pl.hp; pl.hp = 1000.0)
+				both.push_back([path, roundi(harm[0]), roundi(5000.0 - e.hp), W.n, pr.list.size()])
+			mine["%s in %d" % [kind, way[0]]] = [both[0][0].size() > 5 and both[0][0] == both[1][0], both[0][1], both[1][1], both[0][2] > 100, both[1][2] - both[0][2], both[1][3], both[1][4]]
+	check("방식 2 is theirs alone (1.107.0, the owner's, C-ㄷ-13: \"아군과 나는 해당 안돼게 해\"): a grenade and a rocket of yours in the air as you say it, in stage 1 and in the toy room, fly on to the same end to a hair and burst on him as they would have; the shot of his among them is the one that goes back",
+		mine.size() == 4 and mine.values().all(func(q: Array) -> bool: return q == [true, 11, 0, true, 11, 1, 0]), mine)
+	# ---- your side's, in the team battles: an ally's dart, his grenade and a robot's missile (the escort), your big robot's foam missile and its fist (the rush), a can of soda an ally threw (the freeze): with it and without, the same
+	var ours := {}
+	for mode: String in ["escort", "rush", "freeze"]:
+		var both := []
+		for say: bool in [false, true]:
+			Store.settings.toyMode = mode; seed(77); gm.begin(9); pl.chute = false; pl.held = false; pl.hp = 1000.0; pl.pos = Vector3(-20.0, 0.0, 40.0); var T = gm.tm; var M = T.mode; var a: Enemies.Foe = T.allies[0]; var u: Enemies.Foe = T.units("them")[0]; var W := en.whisper
+			for q in T.units("them").duplicate(): if q != u: en.vanish(q)
+			for q in T.allies.duplicate(): if q != a: T.allies.erase(q); q.g.queue_free()
+			still.call(a, pl.pos + Vector3(2.0, 0, -4.0)); still.call(u, pl.pos + Vector3(0, 0, -16.0)); pr.clear(); var body: Vector3 = pr.rocket_centre(u); var hand: Vector3 = pr.rocket_centre(a); var air := func() -> void: pass
+			if mode != "escort":
+				for q in M.flying: (q.node as Node).queue_free()
+				M.flying.clear()
+			if mode == "escort":
+				pr.by = a; pr.bullet(hand, body, 30.0, 9.0, 0.0, "us", "blaster"); pr.toy_nade(hand, body, Color.GREEN, 40.0, 3.0, null, null, "us"); pr.toy_missile(hand, Vector3.UP, body, 45.0, 2.5, Vector3.ZERO, "us", u); pr.by = null
+			elif mode == "rush":
+				M.phase = "play"; var foe: Vector3 = (M.robots.them.pos as Vector3) + Vector3(0, 5, 0); air = func() -> void: M._shots(DT)
+				M.flying.push_back({"kind": "missile", "team": "us", "node": pr._mesh(Vector3.ONE * 0.3, "3d8bff"), "from": foe + Vector3(0, 3, 25), "to": foe, "t": 0.0, "dur": 1.6, "h": 6.0}); M._launch_fist("us", 0, foe, "robot")
+			else:
+				air = func() -> void: M._cans(DT)
+				M._can(hand, Vector3((body.x - hand.x), 7.5, (body.z - hand.z)), "us", a)
+			shot.call(u); var h0 := [float(M.robots.us.hp), float(M.robots.them.hp)] if mode == "rush" else [0.0, 0.0]; _law_steps(gm, pl, en, pr, cam, 0.12, air)
+			var fly := func() -> Array: return pr.list.filter(func(p: Dictionary) -> bool: return Whisper.side_of(p) == "us").map(func(p: Dictionary) -> Array: return [p.pos, p.vel]) + (M.flying.map(func(q: Dictionary) -> Array: return [str(q.team), (q.node as Node3D).position, q.get("vel"), q.get("back")]) if mode != "escort" else [])
+			var was: Array = fly.call()
+			if say: W.press()
+			var same: bool = fly.call() == was; _law_steps(gm, pl, en, pr, cam, 3.4, air)
+			both.push_back([was.size(), same, roundi(5000.0 - a.hp), roundi(5000.0 - u.hp), roundi(h0[0] - float(M.robots.us.hp)) if mode == "rush" else 0, roundi(h0[1] - float(M.robots.them.hp)) if mode == "rush" else 0, (M.puddles.map(func(q: Dictionary) -> Vector3: return (q.pos as Vector3).snappedf(0.01)) if mode == "freeze" else []), roundi(1000.0 - pl.hp), W.n])
+		var A: Array = both[0]; var B: Array = both[1]
+		ours[mode] = [A[0], A[1] and B[1], A[2], B[2], B[3] - A[3], A[4], B[4], A[5] == B[5], A[6] == B[6], A[7], B[7], B[8], {"escort": A[3] > 0, "rush": A[5] > 0, "freeze": A[6].size() == 1}[mode]]
+	check("...and so does your side's in stage 5's team battles: an ally's dart, his grenade and his missile, your big robot's foam missile and its fist, a can of soda: all of it stays in the air and does what it would have done, to them, and nobody of yours is hurt",
+		ours == {"escort": [3, true, 0, 0, 11, 0, 0, true, true, 11, 0, 1, true], "rush": [2, true, 0, 0, 11, 0, 0, true, true, 11, 0, 1, true], "freeze": [1, true, 0, 0, 11, 0, 0, true, true, 11, 0, 1, true]}, ours)
+	# ---- what goes back bursts on him: you two metres from him, an ally as near, have none of it, whoever else of theirs is by him does; the same blast in their hands would have hurt you both
+	var near := []; var e: Enemies.Foe = one.call(1, "thug", 2.2); var mate: Enemies.Foe = en.spawn("thug", e.pos.x + 1.6, e.pos.z - 1.0); still.call(mate, e.pos + Vector3(1.6, 0, -1.0)); var V := en.whisper
+	pr.by = e; pr.egrenade(pr.rocket_centre(e) + Vector3(0, 1.0, 0), pl.pos + Vector3(0, 0, 9.0), "gl"); pr.by = null; _law_steps(gm, pl, en, pr, cam, 0.15); V.press(); _law_steps(gm, pl, en, pr, cam, 2.0)
+	near.append_array([V.n, 1000.0 - pl.hp, 5000.0 - e.hp >= 120.0, mate.hp < 5000.0]); pl.invuln = 0.0; pr.blast(pr.rocket_centre(e), 5.5, 120.0, false); near.push_back(pl.hp < 1000.0); pl.hp = 1000.0
+	Store.settings.toyMode = "escort"; seed(78); gm.begin(9); pl.chute = false; pl.held = false; pl.hp = 1000.0; pl.pos = Vector3(-20.0, 0.0, 40.0); var pal: Enemies.Foe = gm.tm.allies[0]; var foe_: Enemies.Foe = gm.tm.units("them")[0]
+	for q in gm.tm.units("them").duplicate(): if q != foe_: en.vanish(q)
+	for q in gm.tm.allies.duplicate(): if q != pal: gm.tm.allies.erase(q); q.g.queue_free()
+	still.call(foe_, pl.pos + Vector3(0, 0, -2.4)); still.call(pal, pl.pos + Vector3(1.5, 0, -1.6)); pr.clear(); V = en.whisper; pr.by = foe_; pr.toy_missile(pr.rocket_centre(foe_) + Vector3(0, 1.0, 0), Vector3.UP, pl.pos + Vector3(0, 0, 12.0), 45.0, 3.5, Vector3.ZERO, "them", null); pr.by = null
+	_law_steps(gm, pl, en, pr, cam, 0.2); V.press(); _law_steps(gm, pl, en, pr, cam, 2.0); near.append_array([V.n, 1000.0 - pl.hp, 5000.0 - pal.hp, 5000.0 - foe_.hp >= 45.0]); pl.invuln = 0.0; pr.toy_blast(pr.rocket_centre(foe_), 3.5, 45.0, [1.0, 0.55, 0.2], "them"); near.append_array([pl.hp < 1000.0, pal.hp < 5000.0])
+	check("...and what goes back harms none of you, however near him you stand: a grenade bursts on him who fired it two metres before you, and one of his by him is hurt and you are not; a toy's missile likewise, with an ally beside him as well; the same two blasts in their hands would have hurt you, and the ally",
+		near == [1, 0.0, true, true, true, 1, 0.0, 0.0, true, true, true], near)
+	# ---- what the three ways look like is made ready behind the briefing (Rehearsal, 1.105.0), hidden as it is then
+	var R := Rehearsal.new(); gm.fx.get_parent().add_child(R); gm.rehearsal = R; Store.settings.toyMode = "sweep"; gm.begin(1); R._gather(); var art := en.whisper.art; var made := [art.ball, art.wave, art.trails, art.dials].map(func(n: GeometryInstance3D) -> Array: return [n.visible, R.left.any(func(q: Array) -> bool: return q.size() > 1 and q[1] == n.material_override)]); gm.rehearsal = null; R.queue_free()
+	check("...and the ball, the wave, the streaks and the dials are all made ready behind the briefing, so that the game does not stop as the first shot is turned", made == [[false, true], [false, true], [false, true], [false, true]], made)
+	pr.hitmark = mark; Whisper.pick("ball"); Store.settings.wings = true; Store.settings.toyMode = "sweep"; Store.save.law.won = []; gm.begin(1)
+
+## an open straight of so many metres in the stage there is, with room over it: [where you stand, where he does (to -z of you)]
+func _law_room(pl: Player, d: float, about := Vector3.INF) -> Array:
+	var rng := RandomNumberGenerator.new(); rng.seed = 77; var o := about if about != Vector3.INF else pl.pos
+	for i in 6000:
+		var a := rng.randf() * TAU; var p := o + Vector3(cos(a), 0.0, sin(a)) * sqrt(rng.randf()) * 40.0; p.y = Phys.ground_at(p.x, o.y + 0.6, p.z, 0.4); var q := p + Vector3(0.0, 0.0, -d); q.y = Phys.ground_at(q.x, p.y + 0.6, q.z, 0.4)
+		if absf(q.y - p.y) > 0.2 or Phys.collide_at(p.x, p.y + 0.05, p.z, 0.6, 4.0) != null or Phys.collide_at(q.x, q.y + 0.05, q.z, 0.8, 4.0) != null: continue
+		if [0.5, 1.4, 3.0, 6.0].all(func(h: float) -> bool: return [-0.7, 0.0, 0.7].all(func(x: float) -> bool: return Phys.line_of_sight(p + Vector3(x, h, 0.0), q + Vector3(x, h, 0.0)))): return [p, q]
+	return [o, o + Vector3(0.0, 0.0, -d)]
+
 ## the law's screens, and what the others say of it
 func _law_screens(gm: Game) -> void:
 	reset_test_state(); Store.save.cleared = Array(Store.playable()); Store.fix_save(); gm.begin(1); var u := _ui(); u.game = gm; u.guns = gm.guns; u.on_settings = func() -> void: pass
@@ -20060,14 +21500,18 @@ func _law_screens(gm: Game) -> void:
 	u.show_screen("menu"); u.sel = 10; u.refresh_menu(); var note0: String = u.d_note.text; u.start_now(1); var other := [u.cur, out.duplicate()]; out.clear()
 	u.show_screen("menu"); u.sel = 10; u.start_now(10); await get_tree().process_frame; var held := [u.cur, out.duplicate(), L.go.text, L.shut.visible, Law.race()]
 	pick.call("dwarf"); await get_tree().process_frame; var looked := [L.look, L.pic.race, L.go.text, Law.race()]; var dwarf_says := _words(L.side)
-	pick.call("orc"); var orc_says := _words(L.side); pick.call("elf"); var elf_says := _words(L.side); u.back(); var turned := [u.cur, out.duplicate(), Law.race()]
-	u.start_now(10); pick.call("elf"); L.go.pressed.emit(); var went := [Law.race(), out.duplicate(), u.cur]; out.clear()
-	check("before the first sortie of stage 6 the oath's screen (the other stages start as ever): the four peoples to look at, what each is and what finishing with it leaves the 주인공, one of them to swear to; gone back from, nothing is begun and nobody is sworn to; sworn to, the sortie it held back goes on",
-		other == ["", [1, "go"]] and held == ["oath", [], "엘프로 시작", true, ""] and looked == ["dwarf", "dwarf", "드워프로 시작", ""] and turned == ["menu", [], ""] and went == ["elf", [10, "go"], ""] and note0.contains("법칙 · 출동 전에 네 종족 중 하나를 골라"), [other, held, looked, turned, went, note0])
-	check("what the oath's screen says the elf leaves is what the owner set (스피드, 회피, 조준경: on one gun, never changed, the mouse's wheel), and what the dwarf does (1.102.0, C-ㄷ-4: his ultimate, three people tall, the hammer, the shield of 200 after five seconds, no ailment); a people whose reward is not set down yet says it is to come",
-		["바람걸음", "이동 속도 +10%", "회피율 50%", "천리안 조준경", "마우스 휠로 확대", "총 하나에만", "바꾸거나 뗄 수 없습니다"].all(func(t): return elf_says.contains(t)) and orc_says.contains("보상은 아직 준비 중입니다") and not orc_says.contains("조준경")
-		and ["액티브 스킬", "거대 룬 포탑", "사람 키 3배", "X 키로", "망치", "포탑의 체력이 회복", "룬 갑주", "5초 동안 맞지 않으면 방어막 200", "기절, 화상, 출혈"].all(func(t): return dwarf_says.contains(t)) and not dwarf_says.contains("조준경"), [elf_says, dwarf_says, orc_says])
-	# ---- on the way: the briefing's people shut but for the one sworn to; the main menu's line; another people only by throwing the run away, asked first
+	pick.call("orc"); var orc_says := _words(L.side); pick.call("demon"); var demon_says := _words(L.side); pick.call("elf"); var elf_says := _words(L.side); u.back(); var turned := [u.cur, out.duplicate(), Law.race()]
+	u.start_now(10); pick.call("elf"); L.go.pressed.emit(); await get_tree().process_frame; var once := [u.cur, u.dlg_title.text, ["이 게임에서 종족은 한 번만 고릅니다", "엘프의 것만 받습니다", "진행 상황을 초기화해야"].all(func(t): return u.dlg_text.text.contains(t)), u.dlg_ok.text, u.dlg_cancel.text, Law.race()]
+	u.dlg_cancel.pressed.emit(); once.append_array([u.cur, Law.race(), out.duplicate()]); L.go.pressed.emit(); u.dlg_ok.pressed.emit(); var went := [Law.race(), out.duplicate(), u.cur]; out.clear()
+	check("before the first sortie of stage 6 the oath's screen (the other stages start as ever): the four peoples to look at, what each is and what finishing with it leaves the 주인공, one of them to swear to; gone back from, nothing is begun and nobody is sworn to; the button asks first, for it is for the whole game (1.107.0, C-ㄷ-8: \"처음선택한 종족으로 끝까지 가는거야\"): no, and nobody is; yes, and the sortie it held back goes on",
+		other == ["", [1, "go"]] and held == ["oath", [], "엘프로 시작", true, ""] and looked == ["dwarf", "dwarf", "드워프로 시작", ""] and turned == ["menu", [], ""] and once == ["dlg", "엘프로 시작할까요?", true, "엘프로 시작", "더 생각하기", "", "oath", "", []] and went == ["elf", [10, "go"], ""] and note0.contains("법칙 · 출동 전에 네 종족 중 하나를 고르고, 그 종족으로 끝까지 갑니다 (한 번만 고름)"), [other, held, looked, turned, once, went, note0])
+	check("what the oath's screen says the elf leaves is what the owner set (1.107.0, C-ㄷ-6: a skill to use, 20 seconds unseen, 30 % faster, half slipped, no sound of your feet or your guns, your body still to be hit, three minutes from its end; and the scope: on one gun, never changed, the mouse's wheel), what the dwarf does (1.102.0, C-ㄷ-4: his ultimate, three people tall, the hammer, the shield of 200 after five seconds, no ailment) and what the orc does (C-ㄷ-6: the roar for all of your side, 30 seconds of no stagger, no throw and no recoil, half as fast again, 50 health a second, once a stage; health out of the foes within 10 m, all of it close by, a tenth at 10 m, no more than they had), and the demon (C-ㄷ-8 and C-ㄷ-10: a jump of 5 m and 10 with a second, the wings opening by themselves on the way down, to be switched off; 關係逆轉 in its three ways, one of them chosen in the settings: five seconds and forty, at once and with no wait (C-ㄷ-12), all of theirs stopped for five and thirty)",
+		["액티브 스킬", "바람걸음", "Q 키로 20초 동안 투명해져", "이동 속도 +30%", "회피율 50%", "발소리와 총소리 없음", "몸은 그대로라", "맞을 수 있습니다", "끝나고 3분 뒤에", "천리안 조준경", "마우스 휠로 확대", "총 하나에만", "바꾸거나 뗄 수 없습니다"].all(func(t): return elf_says.contains(t))
+		and ["액티브 스킬", "전쟁의 포효", "B 키로 크게 포효해", "모든 아군", "30초 동안 슈퍼아머", "경직과 밀림, 총기 반동 없음", "공격 속도 +50%", "초당 체력 50 회복", "스테이지마다 한 번만", "패시브", "피의 갈증", "반경 10 m", "100%", "10 m에서는 10%", "실제로 잃은 체력까지만"].all(func(t): return orc_says.contains(t)) and not orc_says.contains("조준경")
+		and ["액티브 스킬", "악마의 속삭임: 關係逆轉", "Q 키로 씁니다", "방식 1: 5초 동안 구체가 온몸을 감싸고", "방식 2: 쓰는 순간 전 맵에 떠 있는 적의 투사체가 모두 쏜 적에게", "방식 3(시간정지): 5초 동안 적의 투사체가 모두 멈추고, 그동안 쏜 것도 1 m를 못 감", "방식은 설정에서", "쿨타임은 방식 1이 40초, 방식 3이 30초, 방식 2는 없음", "패시브", "악마의 날개",
+			"점프하면 %d m까지 뛰어오르고, 공중에서 한 번 더 뛰면 %d m까지" % [roundi(float(Player.WING.leap)), floori(float(Player.WING.leap) + float(Player.WING.again))], "날개가 저절로 펴져 천천히 내려옵니다", "B 키로 끄고 켤 수 있습니다"].all(func(t): return demon_says.contains(t))
+		and ["액티브 스킬", "거대 룬 포탑", "사람 키 3배", "X 키로", "망치", "포탑의 체력이 회복", "룬 갑주", "5초 동안 맞지 않으면 방어막 200", "기절, 화상, 출혈"].all(func(t): return dwarf_says.contains(t)) and not dwarf_says.contains("조준경"), [elf_says, dwarf_says, orc_says, demon_says])
+	# ---- on the way: the briefing's people shut but for the one sworn to; the main menu's line; nobody else to be had any more
 	Law.win(10, "elf"); u.show_screen("menu"); u.sel = 11; u.refresh_menu(); var note1: String = u.d_note.text; var briefs := {}
 	for s: int in [10, 11, 13, 16]:
 		u.back_stack.clear(); gm.begin(s); u.open_brief(s); var open_ := []
@@ -20076,35 +21520,83 @@ func _law_screens(gm: Game) -> void:
 		briefs[s] = [open_, _words(u.br_modes).contains("스테이지 6의 법칙 · 엘프로 1/4 · 남은 곳 6-2, 6-A, 6-B"), u.br_modes.find_children("*", "Button", true, false).filter(func(b): return b.has_meta("law")).size()]
 	var raid_gear: String = u.br_gear.text; gm.begin(13); u.open_brief(13); raid_gear = u.br_gear.text; var raid_note: String = u.br_note.text
 	(u.br_modes.find_children("*", "Button", true, false).filter(func(b): return b.has_meta("law"))[0] as Button).pressed.emit(); var from_brief := [u.cur, L.look, L.go.text, L.shut.visible]
-	pick.call("orc"); var other_btn: String = L.go.text; L.go.pressed.emit(); await get_tree().process_frame; var asked := [u.cur, u.dlg_title.text, u.dlg_text.text.contains("6-1 진행이 사라지고"), u.dlg_ok.text, u.dlg_cancel.text, Law.race()]
-	u.dlg_cancel.pressed.emit(); var kept := [u.cur, Law.race(), Law.done().duplicate()]; L.go.pressed.emit(); u.dlg_ok.pressed.emit(); var thrown := [u.cur, Law.race(), Law.done().duplicate()]
+	var mine_says := _words(L.side); pick.call("orc"); var others := [L.look, L.go.text, L.go.disabled, L.shut.visible]; var others_say := _words(L.side); L.go.pressed.emit(); await get_tree().process_frame; others.append_array([u.cur, Law.race(), Law.done().duplicate()])
 	check("on the way the briefings of 6 leave only the people sworn to to be picked and say how the run stands, as the 메인메뉴 does; 6-A's says you go as that one, the others by themselves, and has no word of Tab",
 		briefs.values().all(func(q): return q == [["elf"], true, 1]) and note1.contains("법칙 · 엘프로 1/4 · 남은 곳 6-2, 6-A, 6-B") and raid_gear.contains("엘프로 출전") and raid_gear.contains("인공지능 동료") and not (raid_gear + raid_note).contains("Tab") and not (raid_gear + raid_note).contains("교대")
 		and raid_note.contains("고른 종족 하나로 끝까지"), [briefs, note1, raid_gear, raid_note])
-	check("...another people only by starting over: from the briefing to the oath's screen, the other looked at and its button, and a question first (what is lost, what stays; no by default); no, and nothing is changed; yes, and the run is the new one's from its beginning",
-		from_brief == ["oath", "elf", "확인", false] and other_btn == "오크로 새로 시작" and asked == ["dlg", "오크로 새로 시작할까요?", true, "새로 시작", "그대로 두기", "elf"] and kept == ["oath", "elf", [10]] and thrown == ["brief", "orc", []], [from_brief, other_btn, asked, kept, thrown])
+	check("...and nobody else is to be had any more: from the briefing to the oath's screen, which says the game goes on as the elf to its end and that only the elf's things are given; the others are there to be looked at, theirs marked as not to be had in this game, and the button only shuts it, whoever is looked at",
+		from_brief == ["oath", "elf", "확인", false] and mine_says.contains("이 게임은 엘프로 끝까지 갑니다") and mine_says.contains("보상도 이 종족의 것만 받습니다") and not mine_says.contains("이 게임에서는 받지 않음") and others == ["orc", "확인", false, false, "brief", "elf", [10]] and others_say.contains("오크로 끝까지 깨면 · 주인공에게 남는 것 (이 게임에서는 받지 않음)"), [from_brief, mine_says, others, others_say])
 	# ---- a win on the way, and the last of them
-	u.back_stack.clear(); Law.swear("elf"); gm.begin(10); gm.stats.law = {"race": "elf", "done": 1, "of": 4, "end": false}; Law.win(10, "elf"); u.show_result("clear"); var on_way := [u.cur, L.said != null and L.said.is_inside_tree(), L.said.text if L.said != null else ""]
+	u.back_stack.clear(); gm.begin(10); gm.stats.law = {"race": "elf", "done": 1, "of": 4, "end": false}; u.show_result("clear"); var on_way := [u.cur, L.said != null and L.said.is_inside_tree(), L.said.text if L.said != null else ""]
 	gm.stats.erase("law"); u.show_result("dead"); on_way.push_back(L.said != null)
 	for s: int in [11, 13, 16]: Law.win(s, "elf")
 	gm.stats.law = {"race": "elf", "done": 4, "of": 4, "end": true}; Snd.keep_log = true; Snd.played.clear(); u.show_result("clear"); await get_tree().process_frame
 	var boon := [u.cur, L.b_go.visible, L.b_go.text, Snd.played.has("reward_fanfare")]; var boon_says := _words(L.b_body); Snd.keep_log = false
 	L.b_no.pressed.emit(); boon.push_back(u.cur); boon.push_back(L.said.text); L.boon("elf"); L.b_go.pressed.emit(); boon.push_back(u.cur)
-	Law.mount("rifle"); L.boon("elf"); boon.push_back(L.b_go.visible); u.back_stack.clear(); u.show_screen("menu"); u.sel = 10; u.refresh_menu(); boon.push_back(u.d_note.text.contains("법칙 · 완주 엘프 · 출동 전에"))
-	check("a stage of 6 won on the way, the result sheet says how the run stands (a fall says nothing of it); the last of them won, what the run leaves is shown over it with a fanfare, and the way to the gun the scope is to sit on (gone once it sits on one); the 메인메뉴 has the people finished, and the next run is to be chosen",
-		on_way == ["over", true, "스테이지 6의 법칙 · 엘프로 1/4 · 남은 곳 6-2, 6-A, 6-B", false] and boon == ["boon", true, "조준경 달러 가기", true, "over", "엘프로 스테이지 6을 끝까지 깼습니다", "custom", false, true]
-		and ["완주", "바람걸음", "천리안 조준경", "총기 커스텀"].all(func(t): return boon_says.contains(t)), [on_way, boon, boon_says])
+	Law.mount("rifle"); L.boon("elf"); boon.push_back(L.b_go.visible); u.back_stack.clear(); u.show_screen("menu"); u.sel = 10; u.refresh_menu(); boon.push_back(u.d_note.text.contains("법칙 · 엘프로 완주")); out.clear(); u.start_now(10); boon.append_array([u.cur, out.duplicate(), Law.race()]); out.clear()
+	check("a stage of 6 won on the way, the result sheet says how the run stands (a fall says nothing of it); the last of them won, what the run leaves is shown over it with a fanfare, and the way to the gun the scope is to sit on (gone once it sits on one); the 메인메뉴 has the people finished, and stage 6 goes on as it: no other is asked for",
+		on_way == ["over", true, "스테이지 6의 법칙 · 엘프로 1/4 · 남은 곳 6-2, 6-A, 6-B", false] and boon == ["boon", true, "조준경 달러 가기", true, "over", "엘프로 스테이지 6을 끝까지 깼습니다", "custom", false, true, "", [10, "go"], "elf"]
+		and ["완주", "바람걸음", "천리안 조준경", "총기 커스텀", "이 게임은 끝까지 이 종족입니다"].all(func(t): return boon_says.contains(t)), [on_way, boon, boon_says])
+	# ---- a save from before 1.107.0 with two runs finished: which one it keeps, asked on the 메인메뉴 once, nothing of either till then
+	Store.save.law = {"race": "demon", "done": [10], "won": ["elf", "dwarf"], "scope": ""}; Store.fix_save(); L.due_asked = false; u.back_stack.clear(); u.show_screen("menu"); await get_tree().process_frame; await get_tree().process_frame
+	var due_ := [u.cur, L.look, L.go.text, L.go.disabled, L.shut.visible, L.pic.over, Law.whose()]; var due_says := _words(L.side); pick.call("orc"); due_.append_array([L.go.text, L.go.disabled]); L.go.pressed.emit(); due_.push_back(u.cur); u.back(); due_.push_back(u.cur); u.show_screen("menu"); await get_tree().process_frame; await get_tree().process_frame; due_.append_array([u.cur, Law.due()])
+	u.sel = 10; u.start_now(10); pick.call("dwarf"); L.go.pressed.emit(); await get_tree().process_frame; var keeps := [u.cur, u.dlg_title.text, u.dlg_text.text.contains("드워프의 보상만 남고, 함께 깬 엘프의 보상은 사라집니다"), u.dlg_ok.text]; u.dlg_ok.pressed.emit(); keeps.append_array([Law.race(), Law.won(), Law.due(), Law.has_active("tower"), Law.has_part("farscope"), out.duplicate()]); out.clear()
+	check("a save from before with two runs finished is asked on the 메인메뉴, once a start of the game, which of them it keeps (what the other left goes, and it says so); put off, neither counts, and the next sortie of 6 asks again; nobody else is to be had",
+		due_ == ["oath", "elf", "엘프 남기기", false, true, {"elf": "완주", "dwarf": "완주"}, "", "끝까지 깬 종족만", true, "oath", "menu", "menu", true] and due_says.contains("한 게임에서는 한 종족의 보상만") and keeps == ["dlg", "드워프로 이어 갈까요?", true, "드워프 남기기", "dwarf", ["dwarf"], false, true, false, [10, "go"]], [due_, due_says, keeps])
 	# ---- the dwarf's run finished (1.102.0, C-ㄷ-4): the turret turning over what it leaves, and nothing to go and set; the 주인공 screen, the keys and the codex
 	Store.save.law = Law.blank(); var hero_rows := func() -> Array: return (u.screens.hero as Control).find_children("*", "HBoxContainer", true, false).filter(func(r): return r.has_meta("gift")).map(func(r): return _words(r))
 	u.back_stack.clear(); u.show_screen("menu"); u.open_sub("hero"); var plain := [hero_rows.call().size()]; u.back(); u.open_sub("settings"); plain.append_array([_words(u.set_body).contains("거대 룬 포탑"), Codex.guns().any(func(c): return c.name == "거대 룬 포탑")]); u.back()
 	Store.save.law.won = ["dwarf"]; gm.begin(16); gm.stats.law = {"race": "dwarf", "done": 4, "of": 4, "end": true}; u.show_result("clear"); await get_tree().process_frame; var forged := [u.cur, L.b_pic.visible, L.b_pic.what, L.b_go.visible]; var forged_says := _words(L.b_body); L.b_no.pressed.emit(); forged.append_array([u.cur, L.said.text])
-	Store.save.law.won = ["elf", "dwarf"]; L.boon("dwarf"); forged.append_array([L.b_go.visible, _words(L.b_body).contains("조준경")]); L.boon("elf"); await get_tree().process_frame; forged.append_array([L.b_pic.what, L.b_go.visible]); u.back_stack.clear(); u.show_screen("menu"); u.open_sub("hero"); var rows: Array = hero_rows.call(); u.back(); u.open_sub("settings"); var keys2 := _words(u.set_body); u.is_touch = true; u.render_settings(); var keys3 := _words(u.set_body); var by_hand := L._turned(str(Law.REWARD.dwarf.active.text)); u.is_touch = false; u.back()
+	Store.save.law.won = ["elf"]; L.boon("elf"); await get_tree().process_frame; forged.append_array([L.b_pic.what, L.b_go.visible]); Store.save.law.won = ["dwarf"]; u.back_stack.clear(); u.show_screen("menu"); u.open_sub("hero"); var rows: Array = hero_rows.call(); u.back(); u.open_sub("settings"); var keys2 := _words(u.set_body); u.is_touch = true; u.render_settings(); var keys3 := _words(u.set_body); var by_hand := L._turned(str(Law.REWARD.dwarf.active.text)); u.is_touch = false; u.back()
 	var card: Array = Codex.guns().filter(func(c): return c.name == "거대 룬 포탑"); var numbers := ", ".join((card[0].rows as Array).map(func(r): return "%s %s" % [r[0], r[1]])) if card.size() == 1 else ""
-	check("the dwarf's run finished: the giant turret turns over what it leaves (nothing to go and set on a gun, nor a word of the elf's scope while that is on none), the scope over the elf's; the 주인공 screen has a row for each gift of both runs, the settings its keys (a finger's buttons on a touch screen), the codex its numbers; none of it before",
-		plain == [0, false, false] and forged == ["boon", true, "tower", false, "over", "드워프로 스테이지 6을 끝까지 깼습니다", false, false, "farscope", true] and ["완주", "거대 룬 포탑", "룬 갑주", "방어막 200"].all(func(t): return forged_says.contains(t)) and not forged_says.contains("조준경")
-		and rows.size() == 3 and str(rows[0]).contains("바람걸음") and str(rows[1]).contains("액티브 스킬") and str(rows[1]).contains("거대 룬 포탑") and str(rows[2]).contains("룬 갑주 · 5초 동안 안 맞으면 방어막 200 · 상태 이상 면역")
-		and keys2.contains("게이지가 가득 차면 X 세우기") and keys2.contains("V 망치질") and keys2.contains("마우스 휠 또는") and keys3.contains("포탑 버튼 세우기") and by_hand.contains("포탑 버튼으로") and by_hand.contains("근접 버튼은") and not by_hand.contains("키로") and not by_hand.contains("키는")
+	check("the dwarf's run finished: the giant turret turns over what it leaves (nothing to go and set on a gun, nor a word of the elf's scope), the scope over the elf's; the 주인공 screen has a row for each of its gifts, the settings its keys (a finger's buttons on a touch screen), the codex its numbers; none of it before",
+		plain == [0, false, false] and forged == ["boon", true, "tower", false, "over", "드워프로 스테이지 6을 끝까지 깼습니다", "farscope", true] and ["완주", "거대 룬 포탑", "룬 갑주", "방어막 200"].all(func(t): return forged_says.contains(t)) and not forged_says.contains("조준경")
+		and rows.size() == 2 and str(rows[0]).contains("액티브 스킬") and str(rows[0]).contains("거대 룬 포탑") and str(rows[1]).contains("룬 갑주 · 5초 동안 안 맞으면 방어막 200 · 상태 이상 면역")
+		and keys2.contains("게이지가 가득 차면 X 세우기") and keys2.contains("V 망치질") and not keys2.contains("마우스 휠 또는") and not keys2.contains("바람걸음") and keys3.contains("포탑 버튼 세우기") and by_hand.contains("포탑 버튼으로") and by_hand.contains("근접 버튼은") and not by_hand.contains("키로") and not by_hand.contains("키는")
 		and ["미사일 28 · 0.6초마다", "2,000", "+300", "26 m", "12초", "반경 6 m"].all(func(t): return numbers.contains(t)), [plain, forged, forged_says, rows, keys2.contains("X 세우기"), by_hand, numbers])
+	# ---- the orc's run finished (1.107.0, C-ㄷ-6), and the elf's: the skills and what is always there, their keys, their numbers; each its own alone
+	Store.save.law = Law.blank(); u.back_stack.clear(); u.show_screen("menu"); var bare_ := [Codex.guns().any(func(c): return c.name in ["바람걸음", "전쟁의 포효"])]; u.open_sub("settings"); bare_.push_back(_words(u.set_body).contains("전쟁의 포효") or _words(u.set_body).contains("바람걸음")); u.back()
+	Store.save.law.won = ["orc"]; gm.begin(16); gm.stats.law = {"race": "orc", "done": 4, "of": 4, "end": true}; u.show_result("clear"); await get_tree().process_frame; var roared := [u.cur, L.b_pic.visible, L.b_pic.what, L.b_go.visible]; var roared_says := _words(L.b_body); L.b_no.pressed.emit(); roared.append_array([u.cur, L.said.text])
+	var has := {}; var nums := {}
+	for r: String in ["elf", "orc"]:
+		Store.save.law.won = [r]; u.back_stack.clear(); u.show_screen("menu"); u.open_sub("hero"); var rows5: Array = hero_rows.call(); u.back(); u.open_sub("settings"); var keys5 := _words(u.set_body); u.is_touch = true; u.render_settings(); var keys6 := _words(u.set_body); var turned_ := L._turned(str(Law.REWARD[r].active.text), str(Law.REWARD[r].active.id)); u.is_touch = false; u.back(); has[r] = [rows5, keys5, keys6, turned_]
+		for c: Dictionary in Codex.guns():
+			if c.name in ["바람걸음", "전쟁의 포효", "거대 룬 포탑"]: nums[r + " " + str(c.name)] = ", ".join((c.rows as Array).map(func(q): return "%s %s" % [q[0], q[1]]))
+	var E5: Array = has.elf; var O5: Array = has.orc
+	check("the orc's run finished: he roars over what it leaves; the 주인공 screen has a row for each of his gifts, or of the elf's, the settings the key of the skill (a finger's button on a touch screen), the codex the numbers it goes by, and none of them a word of another people's; none of it before",
+		bare_ == [false, false] and roared == ["boon", true, "cry", false, "over", "오크로 스테이지 6을 끝까지 깼습니다"] and ["완주", "전쟁의 포효", "피의 갈증", "슈퍼아머", "초당 체력 50", "스테이지마다 한 번만", "10 m"].all(func(t): return roared_says.contains(t)) and not roared_says.contains("바람걸음")
+		and E5[0].size() == 1 and str(E5[0][0]).contains("액티브 스킬") and str(E5[0][0]).contains("바람걸음 · Q 키로 20초 투명 · 이동 속도 +30% · 회피율 50%") and O5[0].size() == 2 and str(O5[0][0]).contains("액티브 스킬") and str(O5[0][0]).contains("전쟁의 포효") and str(O5[0][1]).contains("패시브") and str(O5[0][1]).contains("피의 갈증")
+		and E5[1].contains("바람걸음 Q") and E5[1].contains("마우스 휠 또는") and not E5[1].contains("전쟁의 포효") and O5[1].contains("전쟁의 포효 B") and not O5[1].contains("바람걸음") and not O5[1].contains("마우스 휠 또는") and E5[2].contains("투명 버튼 (끝나고 3분 뒤 다시)") and O5[2].contains("포효 버튼 (스테이지마다 한 번)") and E5[3].contains("투명 버튼으로") and O5[3].contains("포효 버튼으로") and not (E5[3] + O5[3]).contains("키로")
+		and nums.keys() == ["elf 바람걸음", "orc 전쟁의 포효"] and ["20초", "3분", "+%d%%" % roundi((float(WindWalk.K().speed) - 1.0) * 100.0), "%d%%" % roundi(float(WindWalk.K().dodge) * 100.0)].all(func(t): return str(nums.get("elf 바람걸음", "")).contains(t)) and ["%d초" % int(WarCry.K().t), "한 번", "+%d%%" % roundi((float(WarCry.K().rate) - 1.0) * 100.0), "초당 %d" % int(WarCry.K().heal)].all(func(t): return str(nums.get("orc 전쟁의 포효", "")).contains(t)),
+		[bare_, roared, roared_says, has, nums])
+	# ---- the demon's (1.107.0, C-ㄷ-8, C-ㄷ-10: "두 방식 각각 토글식으로 만들어봐", "하나더 추가해봐", "끌 수도 있고"): the three ways to choose between, the one taken told under them, and the wings' switch, in the settings and in a fight's pause menu
+	var switches := func(in_: Control) -> Dictionary:   # (each of the two rows there: its buttons' words, and which of them is on)
+		var out_ := {}
+		for q in in_.find_children("*", "HBoxContainer", true, false):
+			if str(q.get_meta("two", "")).begins_with("악마의"): out_[q.get_meta("two")] = q.find_children("*", "Button", true, false).map(func(b): return (b as Button).text + (" *" if bool(b.get_meta("on", false)) else ""))
+		return out_
+	var press_ := func(in_: Control, word: String) -> void:
+		for b in in_.find_children("*", "Button", true, false): if (b as Button).text == word: (b as Button).pressed.emit(); return
+	Store.save.law = Law.blank(); u.back_stack.clear(); u.show_screen("menu"); u.open_sub("settings"); var sw := [switches.call(u.set_body).size()]; u.back(); sw.push_back(Codex.guns().any(func(c): return str(c.name).begins_with("악마의")))
+	Store.save.law.won = ["demon"]; gm.begin(16); gm.stats.law = {"race": "demon", "done": 4, "of": 4, "end": true}; u.show_result("clear"); await get_tree().process_frame; var whispered := [u.cur, L.b_pic.visible, L.b_pic.what, L.b_go.visible]; var whispered_says := _words(L.b_body); L.b_no.pressed.emit(); whispered.append_array([u.cur, L.said.text])
+	u.back_stack.clear(); u.show_screen("menu"); u.open_sub("hero"); var rows7: Array = hero_rows.call(); u.back(); u.open_sub("settings"); var keys7 := _words(u.set_body); sw.push_back(switches.call(u.set_body)); press_.call(u.set_body, "방식 2 · 전체"); press_.call(u.set_body, "끄기"); sw.append_array([switches.call(u.set_body), Whisper.way(), Store.settings.wings]); u.render_settings(); sw.push_back(switches.call(u.set_body))
+	var told := func(in_: Control) -> String: return "".join(in_.find_children("*", "Label", true, false).filter(func(q): return q.has_meta("whisper_note") and not q.is_queued_for_deletion()).map(func(q): return (q as Label).text))
+	var tells := [told.call(u.set_body)]; press_.call(u.set_body, "방식 3 · 시간정지"); tells.append_array([told.call(u.set_body), Whisper.way(), switches.call(u.set_body)["악마의 속삭임"]]); u.back(); u.open_sub("hero"); tells.push_back(str((hero_rows.call() as Array)[0])); u.back(); u.open_sub("settings"); press_.call(u.set_body, "방식 2 · 전체"); tells.push_back(Whisper.way())
+	u.is_touch = true; u.render_settings(); var keys8 := _words(u.set_body); var hand7 := L._turned(str(Law.REWARD.demon.active.text), "whisper") + L._turned(str(Law.REWARD.demon.passive.text), "wings"); u.is_touch = false; u.pad = true; var pad7 := L._turned(str(Law.REWARD.demon.active.text), "whisper") + L._turned(str(Law.REWARD.demon.passive.text), "wings"); u.pad = false; u.back()
+	gm.begin(1); u.in_stage = true; u.show_screen("pause"); await get_tree().process_frame; var pz: Control = u.screens["pause"]; sw.append_array([switches.call(pz), gm.enemies.wings.on]); press_.call(pz, "방식 1 · 구체"); press_.call(pz, "켜기"); sw.append_array([switches.call(pz), Whisper.way(), gm.enemies.wings.on, Store.settings.wings])
+	gm.begin(10); u.show_screen("pause"); await get_tree().process_frame; sw.push_back(switches.call(pz).size()); u.in_stage = false; u.cur = ""; gm.begin(1); u.back_stack.clear(); u.show_screen("menu")
+	var on1 := {"악마의 속삭임": ["방식 1 · 구체 *", "방식 2 · 전체", "방식 3 · 시간정지"], "악마의 날개": ["켜기 *", "끄기"]}; var on2 := {"악마의 속삭임": ["방식 1 · 구체", "방식 2 · 전체 *", "방식 3 · 시간정지"], "악마의 날개": ["켜기", "끄기 *"]}
+	var cards := {}; for c: Dictionary in Codex.guns(): if str(c.name).begins_with("악마의"): cards[c.name] = ", ".join((c.rows as Array).map(func(q): return "%s %s" % [q[0], q[1]])) + " " + str(c.note)
+	check("the demon's run finished: in the ball with its letters, floating, over what it leaves; two rows on the 주인공 screen, their keys in the settings (a finger's buttons on a touch screen, a pad's), the codex their numbers; the three ways of the skill to choose between, by a button each and the one taken told under them at once, and the wings to switch off, in the settings and in a fight's pause menu, there at once and kept (not before it is yours, nor in stage 6)",
+		whispered == ["boon", true, "whisper", false, "over", "악마로 스테이지 6을 끝까지 깼습니다"] and ["완주", "악마의 속삭임: 關係逆轉", "시간정지", "악마의 날개", "점프하면 5 m까지"].all(func(t): return whispered_says.contains(t)) and not whispered_says.contains("조준경")
+		and sw == [0, false, on1, on2, "all", false, on2, on2, false, on1, "ball", true, true, 0]
+		and rows7.size() == 2 and str(rows7[0]).contains("액티브 스킬") and str(rows7[0]).contains("악마의 속삭임: 關係逆轉 · Q 키로 투사체를 쏜 적에게 되돌리기 · 방식 1 · 구체 배리어") and str(rows7[1]).contains("패시브") and str(rows7[1]).contains("악마의 날개 · 점프 5 m · 공중에서 한 번 더 10 m · 높은 곳에서 떨어지면 저절로 펴져 천천히 내려옴 · B 키로 끄고 켜기")
+		and tells.size() == 6 and str(tells[0]).begins_with("방식 2: ") and str(tells[0]).contains("쿨타임 없음") and str(tells[1]).begins_with("방식 3: 5초 동안 적의 투사체가 모두 그 자리에 멈추고, 그동안 쏜 것도 1 m를 못 가고 멈춥니다") and str(tells[1]).contains("쿨타임 30초") and str(tells[1]).ends_with("J 키로도 바꿈") and tells[2] == "stop" and tells[3] == ["방식 1 · 구체", "방식 2 · 전체", "방식 3 · 시간정지 *"] and str(tells[4]).contains("악마의 속삭임: 關係逆轉 · Q 키로 5초 동안 적의 투사체 멈추기 · 방식 3 · 시간정지") and tells[5] == "all"
+		and keys7.contains("악마의 속삭임 Q") and keys7.contains("방식 바꾸기 J") and keys7.contains("악마의 날개 점프 5 m · 공중에서 한 번 더 10 m · C 누르고 있기 빨리 내려가기 · B 끄고 켜기") and not keys7.contains("바람걸음") and keys8.contains("악마의 속삭임 · 속삭임 버튼") and keys8.contains("악마의 날개 · 점프 5 m · 공중에서 한 번 더 10 m · 내려가기 버튼 빨리 내려가기 · 날개 버튼 끄고 켜기") and not keys8.contains("J 키")
+		and hand7.contains("속삭임 버튼으로 씁니다") and hand7.contains("내려가기 버튼을 누르고 있으면 빨리 내려갑니다") and hand7.contains("날개 버튼으로 끄고") and not hand7.contains("키로") and not hand7.contains("C 키") and pad7.contains("십자 아래로 씁니다") and pad7.contains("B 버튼을 누르고 있으면 빨리 내려갑니다") and pad7.contains("십자 오른쪽(스테이지 5는 위)으로 끄고") and not pad7.contains("키로")
+		and cards.keys() == ["악마의 속삭임: 關係逆轉", "악마의 날개"] and ["%d초" % int(Whisper.K().t), "반경 %d m" % int(Whisper.K().r), "%d초" % int(Whisper.K().cd), "전 맵의 적 투사체를 모두 쏜 적에게", "J 키로도", "내가 쏜 것과 아군이 쏜 것은 그대로", "투사체를 쏘지 않습니다", "방식 3 시간정지 · %d초 · 전 맵의 적 투사체가 멈춤 · 그동안 쏜 것도 1 m를 못 감" % int(Whisper.K().stop_t), "쿨타임 방식 1 %d초 · 방식 2 없음 · 방식 3 %d초" % [int(Whisper.K().cd), int(Whisper.K().stop_cd)], "멈춘 투사체는 닿아도 다치지 않고"].all(func(t): return str(cards.get("악마의 속삭임: 關係逆轉", "")).contains(t))
+		and ["점프 %d m" % int(Player.WING.leap), "이단 점프 공중에서 한 번 더 · %d m까지" % int(float(Player.WING.leap) + float(Player.WING.again)), "%d m보다 높은 데서 떨어지면 저절로 · 초속 2.5 m" % int(Player.WING.open), "C 키를 누르고 있는 동안", "낙하산 대신", "이단 점프까지 쓴 뒤에"].all(func(t): return str(cards.get("악마의 날개", "")).contains(t)),
+		[whispered, whispered_says, sw, rows7, tells, keys7, keys8, hand7, pad7, cards])
 	# ---- the scope set on its gun, in 총기 커스텀
 	var set_on := func() -> Array: return u.cu_body.find_children("*", "Button", true, false).filter(func(b): return b.has_meta("mount"))
 	var sight_of := func() -> Array: return u.cu_body.find_children("*", "OptionButton", true, false).map(func(o): return (o as OptionButton).item_count)
@@ -20136,18 +21628,21 @@ func _law_screens(gm: Game) -> void:
 		u.size = z[0]; u.safe = z[1]; u.is_touch = z[2]; u.zoom = z[3]; u.back_stack.clear(); u.show_screen("menu"); u.layout()
 		Store.save.law = Law.blank(); L.open(10)
 		for r: String in Races.ORDER: pick.call(r); await look_at.call(z, "oath", "oath " + r)
-		u.back(); Law.swear("elf"); Law.win(10, "elf"); L.open(); await look_at.call(z, "oath", "on the way"); pick.call("orc"); await look_at.call(z, "oath", "another"); L.go.pressed.emit(); await look_at.call(z, "dlg", "asked"); u.back(); u.back()
+		L.go.pressed.emit(); await look_at.call(z, "dlg", "asked"); u.back(); u.back(); Law.swear("elf"); Law.win(10, "elf"); L.open(); await look_at.call(z, "oath", "on the way"); pick.call("orc"); await look_at.call(z, "oath", "another"); u.back()
 		for s: int in [10, 13, 16]: gm.begin(s); u.back_stack.clear(); u.open_brief(s); await look_at.call(z, "brief", "briefing %d" % s)
 		for s: int in [11, 13, 16]: Law.win(s, "elf")
 		gm.begin(16); gm.stats.law = {"race": "elf", "done": 4, "of": 4, "end": true}; u.show_result("clear"); await look_at.call(z, "boon", "boon"); u.back(); await look_at.call(z, "over", "result")
-		var elf_run: Dictionary = Store.save.law; Store.save.law = Law.blank(); Store.save.law.won = ["elf", "dwarf"]; gm.stats.law = {"race": "dwarf", "done": 4, "of": 4, "end": true}; u.show_result("clear"); await look_at.call(z, "boon", "the dwarf's boon"); u.back_stack.clear(); u.show_screen("menu"); u.open_sub("hero"); await look_at.call(z, "hero", "all their gifts"); u.open_sub("settings"); await look_at.call(z, "settings", "all their keys"); u.back()
+		var elf_run: Dictionary = Store.save.law
+		for r: String in ["dwarf", "orc", "demon"]:   # (each people's run finished: its boon, its rows on the 주인공 screen, its keys)
+			Store.save.law = Law.fix({"race": r, "done": Law.stages(), "won": [r]}); gm.stats.law = {"race": r, "done": 4, "of": 4, "end": true}; u.show_result("clear"); await look_at.call(z, "boon", r + "'s boon"); u.back_stack.clear(); u.show_screen("menu"); u.open_sub("hero"); await look_at.call(z, "hero", r + "'s gifts"); u.open_sub("settings"); await look_at.call(z, "settings", r + "'s keys"); u.back()
+		Store.save.law = Law.fix({"won": ["elf", "orc"]}); L.due_asked = true; u.back_stack.clear(); u.show_screen("menu"); L.open(); await look_at.call(z, "oath", "one to keep"); L.go.pressed.emit(); await look_at.call(z, "dlg", "asked which"); u.back(); u.back(); Store.save.law = Law.fix({"race": "dwarf", "done": Law.stages()})
 		if z[0] in [Vector2(740, 320), Vector2(412, 915), Vector2(1280, 720)]: u.cx_tab = "gun"; u.open_sub("codex"); await look_at.call(z, "codex", "the turret's card")   # (a page of every gun: once low, once narrow, once wide)
 		Store.save.law = elf_run
 		u.back_stack.clear(); u.show_screen("menu"); u.cu_gun = "rocket"; u.open_sub("custom"); await look_at.call(z, "custom", "the scope to be set on a gun"); (set_on.call()[0] as Button).pressed.emit(); await look_at.call(z, "dlg", "asked of the gun"); u.dlg_ok.pressed.emit(); await look_at.call(z, "custom", "on it")
 		u.cu_gun = "smg"; u.render_custom(); await look_at.call(z, "custom", "on another"); u.open_sub("settings"); await look_at.call(z, "settings", "its keys")
 		u.back_stack.clear(); u.show_screen("menu")
-	check("the law's screens at every size the touch rules name and on a phone held upright (the oath with each people, on the way and on another; the question; 6-1's, 6-A's and 6-B's briefings; a finished run and the result sheet under it; the scope to be set on a gun, asked, on it, on another; its keys in the settings; and (1.102.0) the dwarf's run finished, both runs' gifts on the 주인공 screen, their keys, the turret's card in the codex): nothing off the screen, over another or squeezed, every button a finger's size, every word whole and 11 or more (143 looks)",
-		bad.is_empty() and looks.size() == 20 * 7 + 3, [bad, looks.size()])
+	check("the law's screens at every size the touch rules name and on a phone held upright (the oath with each people, on the way and on another; the question; 6-1's, 6-A's and 6-B's briefings; a finished run and the result sheet under it; the scope to be set on a gun, asked, on it, on another; its keys in the settings; and (1.107.0) the dwarf's run finished, the orc's and the demon's, the gifts of each on the 주인공 screen, their keys (and the demon's two switches), the giant turret's card in the codex, and of a save with two runs finished which one is kept): nothing off the screen, over another or squeezed, every button a finger's size, every word whole and 11 or more",
+		bad.is_empty() and looks.size() == 28 * 7 + 3, [bad, looks.size()])
 	u.free(); await get_tree().process_frame
 
 # ---------------- 1.102.0: 4-2's queen bee drone, modelled from the owner's pictures, her two ways as the owner's films (QueenArt, QueenFx, QueenMusic) ----------------
@@ -21060,14 +22555,12 @@ func _saetbyol() -> void:
 	var quiet := Snd._hums.map(func(h: Variant) -> bool: return h.p.playing); Snd.volume = vol[0]; Snd.sfx = vol[1]; Snd.listener = vol[2]; Snd.listener_yaw = vol[3]
 	check(SAETBYOL + "it is played on three of the four voices the game keeps for what hums as it flies, from the one it is given on, each from the side it is on; and once it is not told of any more it falls silent by itself", on.slice(1) == [["s4_whine", true, true, true], ["s4_roar", true, true, true], ["s4_far", on[3][1], true, on[3][3]]] and on[0][0] == "" and quiet == [false, false, false, false], [on, quiet])
 
-# ---------------- 1.102.0: stage 1-2's light-saber men, one man with one blade or two, from the owner's pictures and films (SaberArt) ----------------
-const SABER := "stage 1-2's light-saber men (1.102.0): "
+# ---------------- 1.102.0: the light-saber man, from the owner's pictures and films (SaberArt): since 1.107.0 1-1's boss with one blade, 1-3's with two (Duelist: his own checks are _duel_man's), and the body of every man of 1-2 (WieldArt: the other weapons) ----------------
+const SABER := "the light-saber man (1.102.0): "
 func _saber() -> void:
 	reset_test_state(); seed(2500); var S := _beast_set(); var en: Enemies = S.en; var gm: Game = S.gm; var pl: Player = S.pl
 	_saber_mesh(); _saber_moves()
-	var others := {}
-	for st: int in [1, 6, 2]: gm.begin(st); others[Store.STAGE_TAG[st]] = en.list.filter(func(e): return e.el is SaberArt.Rig).size()
-	gm.begin(5); _saber_who(en, others); _saber_told(); _saber_warm(S.fx, en)
+	_saber_who(gm, en); _saber_told(); _saber_warm(gm, S.fx, en)
 	# (from here one of him at a time, out in the open)
 	for e in en.list.duplicate(): en.list.erase(e); e.g.queue_free(); e.bar.queue_free()
 	pl.invuln = 1e9; _saber_same(en, S.fx); _saber_fight(S); _saber_steps(en); _saber_lit(en); _saber_struck(en); _saber_far(en, S.cam); _saber_dies(en, gm)
@@ -21075,11 +22568,11 @@ func _saber() -> void:
 
 ## one of him of its own, facing `yaw`, to be led about by hand; you stand `off` metres before him
 func _saber_new(en: Enemies, kit: String, at := Vector3(-6.0, 0, -6.0), yaw := 0.4) -> Enemies.Foe:
-	var e: Enemies.Foe = en.spawn("thug", at.x, at.z, {"yaw": yaw, "kit": kit}); e.pos = at; e.g.position = at; e.dist = 6.0; e.el.rng.seed = 7; _saber_you(en, e, 6.0); return e
+	var e: Enemies.Foe = en.spawn("thug", at.x, at.z, {"yaw": yaw, "kit": kit, "look": "saber"}); e.pos = at; e.g.position = at; e.dist = 5.0; e.awake = true; e.el.rng.seed = 7; _saber_you(en, e, 6.0); return e
 func _saber_you(en: Enemies, e: Enemies.Foe, off: float) -> void: en.player.pos = e.pos + Vector3(sin(e.yaw), 0, cos(e.yaw)) * off
 func _saber_run(en: Enemies, e: Enemies.Foe, v: float, way: float, sec: float, off := 6.0, each := Callable()) -> void:
 	for i in roundi(sec * 60.0):
-		e.pos += Vector3(sin(e.yaw + way), 0, cos(e.yaw + way)) * v / 60.0; en._animate(e, v, 1.0 / 60.0, e.state == "engage"); e.g.position = e.pos; _saber_you(en, e, off); e.el.sync(1.0 / 60.0, _elder_eye(e))
+		ManRig.tally(); e.pos += Vector3(sin(e.yaw + way), 0, cos(e.yaw + way)) * v / 60.0; en._animate(e, v, 1.0 / 60.0, e.state == "engage"); e.g.position = e.pos; _saber_you(en, e, off); e.el.sync(1.0 / 60.0, _elder_eye(e))
 		if each.is_valid(): each.call()
 ## the lowest and the highest of him as he is now (the third mesh, its corners moved by the bones as the shader does)
 func _saber_span(r) -> Vector2:
@@ -21096,15 +22589,21 @@ func _saber_odd(r) -> int:
 	var n := 0; var cloth := [SaberArt.B_SHOL, SaberArt.B_PITL, SaberArt.B_UAHL, SaberArt.B_SLVL, SaberArt.B_CUFL, SaberArt.B_SHOR, SaberArt.B_PITR, SaberArt.B_UAHR, SaberArt.B_SLVR, SaberArt.B_CUFR]
 	for b in SaberArt.NB:
 		var g: Basis = r.G[b]
-		if not (r.P[b] as Vector3).is_finite() or not g.is_finite() or (not cloth.has(b) and absf(g.determinant() - 1.0) > 0.003): n += 1
+		if not (r.P[b] as Vector3).is_finite() or not g.is_finite() or (absf(g.determinant() - 1.0) > 0.003 if not cloth.has(b) else g.determinant() < 0.004): n += 1   # (the cloth's are drawn in here and there, never to nothing: 0.017 at the least)
 	return n
 ## his head's middle as it is now (his own space), and his joints in the world: what should go evenly
 func _saber_head(r) -> Vector3: return r.P[SaberArt.B_HEAD] + (r.G[SaberArt.B_HEAD] as Basis) * (Vector3(0.0, 1.70, 0.02) - (SaberArt.REST[SaberArt.B_HEAD] as Vector3))
+## where a point of one of his bones (p, as at rest) is drawn, his own space: from one pose to the next the shader takes him on (ManRig)
+func _men_shown(r, b: int, p: Vector3) -> Vector3:
+	var to: PackedVector4Array = r.mat.get_shader_parameter("bones"); var fro = r.mat.get_shader_parameter("was"); var k: float = r.mixed if fro != null else 1.0; var v := Vector4(p.x, p.y, p.z, 1.0); var o := Vector3.ZERO
+	for i in 3: o[i] = to[b * 3 + i].dot(v) if k >= 1.0 else lerpf(fro[b * 3 + i].dot(v), to[b * 3 + i].dot(v), k)
+	return o
 func _saber_joints(e: Enemies.Foe) -> Dictionary:
-	var r = e.el; var A := SaberArt; var W := Transform3D(Basis(Vector3.UP, e.yaw), e.pos); var now := {"head": W * _saber_head(r), "hips": W * (r.P[A.B_HIPS] as Vector3), "chest": W * (r.P[A.B_CHEST] as Vector3)}
+	var r = e.el; var A := SaberArt; var W := Transform3D(Basis(Vector3.UP, e.yaw), e.pos); var shown := func(b: int, p: Vector3) -> Vector3: return W * _men_shown(r, b, p)
+	var now := {"head": shown.call(A.B_HEAD, Vector3(0.0, 1.70, 0.02)), "hips": shown.call(A.B_HIPS, A.REST[A.B_HIPS]), "chest": shown.call(A.B_CHEST, A.REST[A.B_CHEST])}
 	for q: Array in [["hands", A.B_HANDL, A.B_HANDR], ["elbows", A.B_FAL, A.B_FAR], ["knees", A.B_SHL, A.B_SHR], ["feet", A.B_FTL, A.B_FTR]]:
-		for i in 2: now["%s %d" % [q[0], i]] = W * (r.P[q[1 + i]] as Vector3)
-	for i in r.hilts.size(): now["blades %d" % i] = r.hm[i][0]
+		for i in 2: now["%s %d" % [q[0], i]] = shown.call(q[1 + i], A.REST[q[1 + i]])
+	for i in r.hilts.size(): now["blades %d" % i] = W * ((r.hilts[i] as Node3D).transform * Vector3(0.0, A.MOUTH[1 if r.two else 0], 0.0))
 	return now
 
 ## the four meshes, the hilts and the two pictures (tools/saber makes them)
@@ -21147,52 +22646,84 @@ func _saber_moves() -> void:
 	check(SABER + "his moves are all there and whole: five cuts, each raised over half a second and more before it lands and gone through a third of one after it, a way to stand and a guard for one blade and for two, a jog and a run; and the 120 numbers his sleeves hang by, learnt from cloth",
 		bad.is_empty() and ends.size() == 5 and ends.values().all(func(q: Array) -> bool: return q[0] <= -0.55 and q[1] >= 0.3) and ["idle1", "guard1", "run1", "idle2", "guard2", "run2", "run", "jog"].all(func(k: String) -> bool: return t.has(k)) and SaberArt._hang.size() == 120, [bad.slice(0, 5), t.keys(), ends, SaberArt._hang.size()])
 
-func _saber_who(en: Enemies, others: Dictionary) -> void:
-	var one: Array = en.list.filter(func(e): return e.kit == "saber"); var two: Array = en.list.filter(func(e): return e.kit == "saber2"); var him: Array = one + two; var rest: Array = en.list.filter(func(e): return not him.has(e)); var odd := []; var like: Array = rest.filter(func(e): return e.kit == "dagger")
-	for e in him:
-		var r = e.el; var n := 2 if e.kit == "saber2" else 1
-		if not r is SaberArt.Rig or r.two != (n == 2) or r.hilts.size() != n or r.mi.get_parent() != e.g or r.mi.material_override != r.mat or r.mat.shader != SaberArt._shader("body") or not e.no_far or e.far != null: odd.push_back([e.sid, "his body"]); continue
-		if r.bmat.get_shader_parameter("hue") != SaberArt.HUE[n - 1] or r.mat.get_shader_parameter("light") != SaberArt.LIGHT[n - 1] or r.hilts.any(func(h: MeshInstance3D) -> bool: return h.mesh != SaberArt._hilts[n - 1][0] and h.mesh != SaberArt._hilts[n - 1][1]): odd.push_back([e.sid, "his blade"])
+## who he is: 1-2's hundred, each with a weapon of his own; 1-1's boss, with one red blade; and 1-3's, with two blue ones
+func _saber_who(gm: Game, en: Enemies) -> void:
+	var want := {"sniper": 5, "deagle": 9, "bomber": 10, "flame": 3, "rifle": 12, "dagger": 27, "nade": 10, "bat": 23}; var others := {}; var odd := []; var count := {}; var tall := {}
+	var same := func(e) -> Array: return [e.type, e.name, e.kit, e.max_hp, e.hp, e.R, e.H, e.scale, e.mass, e.foot, e.foot_r, e.muzzle, e.parts, e.dmg_mul, e.helmet, e.eye_h, e.T, e.K, en.stop_dist(e)]
+	for st: int in [1, 2, 6, 24]: gm.begin(st); others[Store.STAGE_TAG[st]] = en.list.filter(func(e): return e.el is SaberArt.Rig).map(func(e): return [e.boss, e.kit, e.el is WieldArt.Rig, e.el.two, e.el.bmat.get_shader_parameter("hue") == SaberArt.HUE[0]])
+	# (1-3's, 1.107.0: the man with two blades, whole as the others are: his body, his blades, their blue light on him)
+	var z: Enemies.Foe = en.list[0]; var zr = z.el; var two_ := [en.list.size(), z.look, zr is Duelist, zr.mi.get_parent() == z.g and zr.mi.material_override == zr.mat and zr.mat.shader == SaberArt._shader("body"), zr.hilts.size(), zr.bmat.get_shader_parameter("hue") == SaberArt.HUE[1],
+		zr.mat.get_shader_parameter("light") == SaberArt.LIGHT[1], zr.hilts.all(func(h: MeshInstance3D) -> bool: return h.mesh == SaberArt._hilts[1][0] or h.mesh == SaberArt._hilts[1][1]), z.no_far and z.far == null, [z.upper, z.leg_l, z.leg_r, z.arm_l, z.arm_r].all(func(n: Node3D) -> bool: return n.find_children("*", "MeshInstance3D", true, false).is_empty())]
+	gm.begin(5); var men: Array = en.list.filter(func(e): return not e.boss); var B: Array = en.list.filter(func(e): return e.boss); var like := {}
+	for k: String in want: var p := en.spawn("thug", 0.0, 0.0, {"kit": k, "look": ""}); like[k] = same.call(p); _elder_off(en, p)
+	for e in men + B:
+		var r = e.el
+		if not e.boss: count[e.kit] = int(count.get(e.kit, 0)) + 1
+		if not r is SaberArt.Rig or e.look != "saber" or r.mi.get_parent() != e.g or r.mi.material_override != r.mat or r.mat.shader != SaberArt._shader("body") or not e.no_far or e.far != null: odd.push_back([e.sid, e.kit, "his body"]); continue
 		for piv: Node3D in [e.upper, e.leg_l, e.leg_r, e.arm_l, e.arm_r]:
-			if not piv.find_children("*", "MeshInstance3D", true, false).is_empty(): odd.push_back([e.sid, "some of the old body"]); break
-	for e in rest:
-		if e.el != null or e.upper.find_children("*", "MeshInstance3D", true, false).is_empty(): odd.push_back([e.sid, "another man"])
-	check(SABER + "in 1-2 the ten with one lightsaber (a red blade) and the five with two (blue ones) are him, whole, with nothing left of the men of boxes they were; the other 85 there are as they were, and he is in no other stage of the harbour or the city",
-		one.size() == 10 and two.size() == 5 and rest.size() == 85 and odd.is_empty() and others.size() == 3 and others.values().all(func(n: int) -> bool: return n == 0), [one.size(), two.size(), rest.size(), odd.slice(0, 5), others])
-	var same := func(e) -> String: return str([e.type, e.name, e.max_hp, e.hp, e.R, e.H, e.scale, e.mass, e.foot, e.foot_r, e.parts, e.dmg_mul, e.helmet, e.eye_h, en.stop_dist(e)])
-	check(SABER + "to the fight he is the man he was: his health, his size, his weight, how near he comes and the balls the bullets meet are those of the man with a knife beside him", same.call(one[0]) == same.call(like[0]) and same.call(two[0]) == same.call(like[0]), same.call(one[0]))
+			if not piv.find_children("*", "MeshInstance3D", true, false).is_empty(): odd.push_back([e.sid, e.kit, "some of the old body"]); break
+		if not e.boss and same.call(e) != like[e.kit]: odd.push_back([e.sid, e.kit, "his numbers"])
+		var H: Dictionary = WieldArt.HOLD[e.kit]   # (his own weapon in his hand, and what he wears)
+		if not r is WieldArt.Rig or r.kit != e.kit or r.hilts.map(func(h: MeshInstance3D) -> Mesh: return h.mesh) != ([] if H.of == "" else [WieldArt.mesh(H.of)]) or r.worn.map(func(q: Array) -> Mesh: return (q[0] as MeshInstance3D).mesh) != H.get("on", []).map(func(q: Array) -> Mesh: return WieldArt.mesh(q[0])): odd.push_back([e.sid, e.kit, "his weapon"])
+	var b = B[0]; tall = {"boss": snappedf(_saber_span(b.el).y * b.scale, 0.01), "a man": snappedf(_saber_span(men.filter(func(e): return e.kit == "rifle")[0].el).y, 0.01)}
+	check(SABER + "(1.107.0, the owner's \"1-2엔 한손광선검은 빼고 양손광선검으로 대체해. 그리고 적들다 모델링을 양손광선검든 남자로 바꾸고\") all 99 men of 1-2 are him, whole, with nothing left of the men of boxes they were, each with his own weapon in his hands (rifle, long rifle, gold pistol, flamethrower with its tanks, bat, knife, grenades with their pouch) or on him (the vest); nobody there has a light-saber any more (\"양손 광선검은 1-2에서 빼고1-3보스로 넣어\"): the man with two, blue ones, is alone in 1-3, its boss",
+		men.size() == 99 and count == want and odd.is_empty() and two_ == [1, "saber", true, true, 2, true, true, true, true, true], [men.size(), count, odd.slice(0, 6), two_])
+	check(SABER + "(1.107.0, the owner's \"보스도 크기와 무기는 그대로지만 모델은 양손광선검든 남자로해\") and so is its boss, 1.4 times as big and with the machine gun as before",
+		B.size() == 1 and [b.name, b.kit, b.scale, b.max_hp, b.dmg_mul] == ["무장 두목", "lmg", 1.4, 2600.0, 1.0] and b.el is WieldArt.Rig and b.el.hilts[0].mesh == WieldArt.mesh("lmg") and tall.boss > 2.35 and tall.boss < 2.75, [tall, b.name, b.kit, b.scale, b.max_hp, b.dmg_mul])
+	check(SABER + "to the fight each is the man he was: his health, his size, his weight, how near he comes, where his shots are reckoned from and the balls the bullets meet are those of the man of boxes with the same weapon; and he is nowhere else in the harbour or the city but as 1-1's boss, with one red blade, and as 1-3's, with two blue ones",
+		odd.is_empty() and others == {"1": [], "2": [], "1-1": [[true, "saber", false, false, true]], "1-3": [[true, "duel", false, true, false]]}, [odd.slice(0, 4), others])
 
 func _saber_told() -> void:
-	var foes: Array = Codex.foes().filter(func(q): return q.has("arms") and str(q.arms).contains("광선검")).map(func(q): return [q.name, q.arms, q.dmg]); var dots := {}
+	var foes: Array = Codex.foes().filter(func(q): return q.has("arms") and str(q.arms).contains("광선검")).map(func(q): return [q.st, q.name, q.arms, q.dmg, q.trait]); var dots := {}
 	for q: Array in TacMap.KINDS[5]: dots[q[0]] = [q[2], Color(str(q[1]))]
-	var red: Color = dots.saber[1]; var blue: Color = dots.saber2[1]
-	check(SABER + "the codex, the tactical map, the stage's opening words and its note tell the colours of the blades you see: one red, two blue (on the map one is pink: red is the gunmen's there)",
-		foes.size() == 2 and foes[0].slice(0, 2) == ["광선검", "빨간 광선검"] and foes[1].slice(0, 2) == ["쌍광선검", "파란 광선검 두 자루"] and str(foes[0][2]).begins_with("베기 300") and str(foes[1][2]).begins_with("베기 300") and dots.saber[0] == "빨간 광선검" and dots.saber2[0] == "파란 쌍광선검" and red.r > red.b and blue.b > blue.r * 2.0
-		and str(Game.STAGES[5].intro).contains("빨간 광선검 10 · 쌍광선검 5") and str(Ui.NOTE[5]).contains("빨간 광선검 10 · 쌍광선검"), [foes, dots.saber, dots.saber2])
+	var words5 := str(Game.STAGES[5].intro) + str(Ui.NOTE[5]); var M := Duel.MOVES; var men5 := {}   # (how many of each kind the codex says there are in 1-2)
+	for q in Codex.foes():
+		if q.st == ["1-2"] and not q.get("boss", 0): men5[q.name] = str(q.trait)
+	check(SABER + "the codex, the tactical map, the stages' opening words and their notes tell of the men there are: 1-1's boss with one red blade, 2 m tall, 1-3's with two blue ones, 2.2 m, his four blows as hard as they are (1.107.0); nobody with a light-saber in 1-2, and 27 knives and 23 bats there",
+		foes == [[["1-1"], "헬멧 두목", "빨간 광선검 · 오토바이 헬멧", "베기 300 · 1.25초마다", "보스 · 키 2 m · 헬멧이 첫 헤드샷을 막음 · 보물상자"],
+			[["1-3"], "쌍검 두목", "파란 광선검 두 자루", "번갈아 베기 한 번에 %d · 함께 내려 베기 %d · 스쳐 가는 돌진 %d · 회전 베기 %d" % [M.twin.dmg, M.cross.dmg, M.rush.dmg, M.whirl.dmg], "보스 · 키 2.2 m · 부하 없이 혼자 · 여기서는 1-1에서 얻은 광선검만 씀 · 보물상자"]]
+		and not dots.has("saber2") and not dots.has("saber") and TacMap.KINDS[24] == [] and not words5.contains("광선검") and str(Game.STAGES[5].intro).contains("단검 27") and str(Game.STAGES[5].intro).contains("야구방망이 23") and str(Ui.NOTE[5]).contains("단검 27") and str(Ui.NOTE[5]).contains("방망이 23")
+		and men5.values().any(func(q: String) -> bool: return q.contains("27명")) and men5.values().any(func(q: String) -> bool: return q.contains("23명")) and not str(men5).contains("광선검")
+		and str(Game.STAGES[6].intro).ends_with("보스는 광선검") and str(Ui.NOTE[6]).ends_with("보스는 광선검"), [foes, dots.keys(), men5, words5])
+	# the first of each kind you meet: 1-1's boss is told of as a man with a light-saber once you know what a helmet does
+	var mn = load("res://scripts/main.gd"); var was: Dictionary = (Store.settings.get("seen", {}) as Dictionary).duplicate(); Store.settings.seen = {}; var f := Enemies.Foe.new(); f.type = "thug"; f.kit = "saber"; f.helmet = true; var p := Enemies.Foe.new(); p.type = "thug"; p.kit = "pistol"; p.helmet = true
+	var met := [mn.first_met_line(f, false), mn.first_met_line(f, false), mn.first_met_line(f, false), mn.first_met_line(p, false)]; Store.settings.seen = was
+	check(SABER + "met for the first time, 1-1's boss is told of by his helmet if you have seen none yet, and then by his light-saber; the men with him by their helmets alone",
+		met == ["처음 보는 적 · " + str(mn.FIRST_MET.helmet), "처음 보는 적 · " + str(mn.FIRST_MET.saber), "", ""], met)
 
-## what the stage draws unseen as it opens, so that nothing of him is made ready in the fight (Fx.unseen)
-func _saber_warm(fxn: Fx, en: Enemies) -> void:
-	var M := SaberArt.meshes(); var un: Array = fxn._unseen.get_children() if fxn._unseen != null else []; var r = en.list.filter(func(e): return e.kit == "saber2")[0].el; var bit := 1 << ((MoonShadow.CASTER if Gfx.fplus else Gfx.STAND_IN) - 1)
-	var lack := func(l: Array) -> Array:
-		var no := []; var has := func(m: Mesh, b: int) -> bool: return l.any(func(n: MeshInstance3D) -> bool: return n.mesh == m and (b == 0 or n.layers == b) and n.scale.x < 0.0011)
-		for k in 4:
-			if not has.call(M[k], r.mi.layers): no.push_back("mesh %d" % k)
-		if not has.call(M[3], bit): no.push_back("his shadow's")
-		for k in 2:
+## what the stages draw unseen as they open, so that nothing of him is made ready in the fight (Fx.unseen)
+func _saber_warm(gm: Game, fxn: Fx, en: Enemies) -> void:
+	var M := SaberArt.meshes(); var bit := 1 << ((MoonShadow.CASTER if Gfx.fplus else Gfx.STAND_IN) - 1); var no := {}; var few := {}
+	var lack := func(l: Array, r, k: int) -> Array:   # (k: whose hilts, the red one's 0, the blue ones' 1; -1: another weapon's man)
+		var out := []; var has := func(m: Mesh, b: int) -> bool: return l.any(func(n: MeshInstance3D) -> bool: return n.mesh == m and (b == 0 or n.layers == b) and n.scale.x < 0.0011)
+		for i in 4:
+			if not has.call(M[i], r.mi.layers): out.push_back("mesh %d" % i)
+		if not has.call(M[3], bit): out.push_back("his shadow's")
+		if k >= 0:
 			for j in 2:
-				if not has.call(SaberArt._hilts[k][j], 0): no.push_back("hilt %d %d" % [k, j])
-		for q: Array in [["blade", SaberArt._blade], ["fan", SaberArt._fan], ["pool", SaberArt._pool]]:
-			if not has.call(q[1], 0): no.push_back(q[0])
-		return no
-	r.phone = true; var few := SaberArt.warm(r); r.phone = false; var ph: Array = lack.call(few)
-	for m: MeshInstance3D in few: m.free()
-	check(SABER + "every mesh of his, his hilts, his blade, the light it leaves behind and the light on the ground are drawn once, unseen, as the stage opens; on a phone all but the finest mesh, the shadow's and the ground's light, which it never draws",
-		(lack.call(un) as Array).is_empty() and ph == ["mesh 0", "his shadow's", "hilt 0 0", "hilt 0 1", "pool"], [un.size(), lack.call(un), ph])
+				if not has.call(SaberArt._hilts[k][j], 0): out.push_back("hilt %d" % j)
+			for q: Array in [["blade", SaberArt._blade], ["fan", SaberArt._fan], ["pool", SaberArt._pool]]:
+				if not has.call(q[1], 0): out.push_back(q[0])
+		else:
+			for q: Array in r.things(0):
+				if not has.call(q[0], 0): out.push_back("his " + r.kit)
+		if r.hat != null and not has.call(WieldArt.mesh("helmet"), 0): out.push_back("helmet")
+		return out
+	for st: int in [24, 6, 5]:
+		gm.begin(st); var un: Array = fxn._unseen.get_children() if fxn._unseen != null else []; var seen := {}
+		for e in en.list:
+			if not e.el is SaberArt.Rig or seen.has(e.kit): continue
+			seen[e.kit] = true; var k: int = {"saber": 0, "duel": 1}.get(e.kit, -1); no["%s %s" % [Store.STAGE_TAG[st], e.kit]] = lack.call(un, e.el, k)
+			if k < 0: continue
+			e.el.phone = true; var ph := SaberArt.warm(e.el); e.el.phone = false; few[e.kit] = lack.call(ph, e.el, k)
+			for m: MeshInstance3D in ph: m.free()
+	check(SABER + "every mesh of his, his hilts, his blade, the light it leaves behind and the light on the ground, the weapon each has instead and what he wears are drawn once, unseen, as 1-1 (its boss), 1-2 (the eight kinds of men, the boss) and 1-3 (1.107.0, its boss) open; on a phone all but the finest mesh, the shadow's and the ground's light, which it never draws",
+		no.size() == 11 and no.values().all(func(l: Array) -> bool: return l.is_empty()) and few == {"saber": ["mesh 0", "his shadow's", "pool"], "duel": ["mesh 0", "his shadow's", "pool"]}, [no, few])
 
 func _saber_same(en: Enemies, fxn: Fx) -> void:
 	var made := []
 	for k: String in ["dagger", "saber", "saber2"]:
-		seed(77); var e: Enemies.Foe = en.spawn("thug", 3.0, -4.0, {"kit": k}); made.push_back([e.yaw, e.lod, e.los_t, e.fire_t, e.strafe, e.strafe_t, e.walk, randi()]); made.push_back(is_equal_approx(e.speed, maxf(e.speed, float(e.K.run) * 0.9))); _elder_off(en, e)
+		seed(77); var e: Enemies.Foe = en.spawn("thug", 3.0, -4.0, {"kit": k, "look": "" if k == "dagger" else "saber"}); made.push_back([e.yaw, e.lod, e.los_t, e.fire_t, e.strafe, e.strafe_t, e.walk, randi()]); made.push_back(is_equal_approx(e.speed, maxf(e.speed, float(e.K.run) * 0.9))); _elder_off(en, e)
 	var own := []
 	for k: String in ["saber", "saber2"]:   # (all he does: a run, a cut, two hits, a fall)
 		var e := _saber_new(en, k); var r = e.el; e.alert = true; e.state = "engage"; seed(4242); var r0 := randi(); seed(4242); _saber_run(en, e, 4.3, 0.0, 0.8, 3.0); e.swing_t = 0.28
@@ -21207,7 +22738,7 @@ func _saber_same(en: Enemies, fxn: Fx) -> void:
 func _saber_watch(S: Dictionary, kit: String, about: bool) -> Dictionary:
 	var en: Enemies = S.en; var pl: Player = S.pl; var cam: Camera3D = S.cam; var A := SaberArt; Store.save.items.helmet = 0; seed(31)
 	var e := _saber_new(en, kit, Vector3(0, 0, -5.6), 0.0); var r = e.el; pl.pos = Vector3(0, 0, 3.4); pl.invuln = 0.0; pl.hp = 1e6; en.alarm(e); e.lod = 0.0; cam.rotation = Vector3.ZERO
-	var m := {"starts": [], "blows": [], "jump": {}, "odd": 0, "head": 0.0, "grip": 0.0}; var was := []; var t := 0.0; var up := [0.0, 0.0]; var path := 0.0; var tip := Vector3.INF; var gone := []
+	var m := {"starts": [], "blows": [], "jump": {}, "off": {}, "odd": 0, "head": 0.0, "grip": 0.0}; var was := []; var t := 0.0; var up := [0.0, 0.0]; var path := 0.0; var tip := Vector3.INF; var gone := []
 	for i in 60 * 9:
 		if about: pl.pos += Vector3(sin(t * 1.3 + 1.0) * 2.2, 0.0, cos(t * 0.9) * 1.6) / 60.0
 		var eye := pl.pos + Vector3(0, Player.EYE, 0); cam.global_transform = Transform3D(Basis.looking_at(e.pos + Vector3(0, 1.4, 0) - eye), eye)
@@ -21222,7 +22753,7 @@ func _saber_watch(S: Dictionary, kit: String, about: bool) -> Dictionary:
 		if was.size() > 3: was.pop_front()
 		if i > 12:   # (each step of his against the one before it, cm: 0 as he goes evenly)
 			for n: String in was[2]:
-				var j: float = ((was[2][n] - was[1][n]) - (was[1][n] - was[0][n])).length() * 100.0; var k := n.get_slice(" ", 0); m.jump[k] = maxf(m.jump.get(k, 0.0), snappedf(j, 0.1))
+				var j: float = ((was[2][n] - was[1][n]) - (was[1][n] - was[0][n])).length() * 100.0; var k := n.get_slice(" ", 0); var into: Dictionary = m.jump if r.far < 5.0 else m.off; into[k] = maxf(into.get(k, 0.0), snappedf(j, 0.1))
 		m.odd += _saber_odd(r); var off := _saber_head(r).distance_to(Vector3(0, 1.72, 0.01)); gone.push_back(off); m.head = maxf(m.head, snappedf(off, 0.001))
 		if kit == "saber" and r.al > 0.98: m.grip = maxf(m.grip, (r.P[A.B_HANDL] + (r.G[A.B_HANDL] as Basis) * (A._hilt0[1].origin as Vector3)).distance_to(r.hx[0].origin + r.hx[0].basis.y * A.LOW))
 	gone.sort(); m.head_half = snappedf(gone[gone.size() / 2], 0.001); _elder_off(en, e); return m
@@ -21234,10 +22765,11 @@ func _saber_fight(S: Dictionary) -> void:
 		check(SABER + "in the game's own fight %s cuts as he did, 300 of your health every %.2f s; now each cut is up in time (raised a quarter of a second or more before it falls), and as you lose it the blade is on you, its tip come a metre and more" % [one, gap],
 			T.size() >= (6 if kit == "saber" else 11) and even and B.size() >= T.size() - 1 and B.all(func(q: Array) -> bool: return q[0] == 300.0 and absf(q[1]) < 0.035 and q[2] < 0.35 and q[3] > 1.0) and T.all(func(q: Array) -> bool: return q[1] >= 0.25), [T, B])
 		var w := _saber_watch(S, kit, true)
-		for q: Array in [["you stand still", m, {"head": 5.0, "hips": 5.0, "chest": 5.0, "hands": 9.0, "elbows": 8.0, "knees": 13.0, "feet": 13.0, "blades": 9.0}], ["you walk about before him", w, {"head": 7.0, "hips": 7.0, "chest": 7.0, "hands": 10.0, "elbows": 9.0, "knees": 24.0, "feet": 20.0, "blades": 11.0}]]:
-			var j: Dictionary = q[1].jump; var most: Dictionary = q[2]
-			check(SABER + "%s runs, stops, turns and cuts evenly while %s: from one frame to the next no part of him changes its step by more than %s cm (the man who fights starts and stops dead, 7 cm a frame), no bone of him is odd, his head stays by the ball that bullets meet" % [one, q[0], most],
-				most.keys().all(func(n: String) -> bool: return j[n] < most[n]) and q[1].odd == 0 and q[1].head < 0.30 and q[1].head_half < 0.17 and q[1].grip < 0.01, [j, q[1].head, q[1].head_half, q[1].grip])
+		var far_most := {"head": 9.0, "hips": 8.0, "chest": 8.0, "hands": 12.0, "elbows": 12.0, "knees": 16.0, "feet": 23.0, "blades": 12.0}
+		for q: Array in [["you stand still", m, {"head": 5.0, "hips": 5.0, "chest": 5.0, "hands": 9.0, "elbows": 8.0, "knees": 13.0, "feet": 13.0, "blades": 9.0}], ["you walk about before him", w, {"head": 7.0, "hips": 7.0, "chest": 7.0, "hands": 10.0, "elbows": 9.0, "knees": 15.0, "feet": 13.0, "blades": 11.0}]]:
+			var j: Dictionary = q[1].jump; var most: Dictionary = q[2]; var o: Dictionary = q[1].off
+			check(SABER + "%s runs, stops, turns and cuts evenly while %s: from one frame to the next no part of him changes its step by more than %s cm within 5 m of you, nor by more than %s farther off, where he is posed twenty times a second and taken on in between, and starts to run as dead as the man who fights does (7 cm a frame); no bone of him is odd, his head stays by the ball that bullets meet" % [one, q[0], most, far_most],
+				most.keys().all(func(n: String) -> bool: return j[n] < most[n] and o.get(n, 0.0) < far_most[n]) and q[1].odd == 0 and q[1].head < 0.30 and q[1].head_half < 0.17 and q[1].grip < 0.01, [j, o, q[1].head, q[1].head_half, q[1].grip])
 
 ## his feet: where they come down they stay, whichever way he goes, and the legs reach them
 func _saber_steps(en: Enemies) -> void:
@@ -21299,18 +22831,18 @@ func _saber_struck(en: Enemies) -> void:
 func _saber_far(en: Enemies, cam: Camera3D) -> void:
 	var M := SaberArt.meshes(); var e := _saber_new(en, "saber2"); var r = e.el; var lods := []; cam.make_current(); cam.fov = 74.0; ElderArt._k_frame = -1
 	for d: float in [4.0, 10.0, 25.0, 60.0]:
-		e.dist = d
-		for i in 6: r.sync(1.0 / 60.0, _elder_eye(e))
+		e.dist = d; _saber_you(en, e, d)
+		_men_wait(r, _elder_eye(e))
 		lods.push_back([r.lod, r.mi.mesh == M[r.lod], r.hilts.all(func(h: MeshInstance3D) -> bool: return h.mesh == SaberArt._hilts[1][0 if r.lod == 0 else 1]), r.pool.visible])
 	cam.fov = 16.0; ElderArt._k_frame = -1; var scope := []
-	for d: float in [20.0, 60.0, 120.0, 190.0]: e.dist = d; r.sync(1.0 / 60.0, _elder_eye(e)); scope.push_back(r.lod)
-	var aside := _elder_eye(e); aside.basis = aside.basis.rotated(Vector3.UP, 1.2); e.dist = 60.0; r.sync(1.0 / 60.0, aside); scope.push_back(r.lod); cam.fov = 74.0; ElderArt._k_frame = -1
-	r.phone = true; e.dist = 4.0; r.sync(1.0 / 60.0, _elder_eye(e)); var ph := [r.lod, r.pool.visible]; r.phone = false
+	for d: float in [20.0, 60.0, 120.0, 190.0]: e.dist = d; _saber_you(en, e, d); _men_wait(r, _elder_eye(e)); scope.push_back(r.lod)
+	var aside := _elder_eye(e); aside.basis = aside.basis.rotated(Vector3.UP, 1.2); e.dist = 60.0; _saber_you(en, e, 60.0); _men_wait(r, aside); scope.push_back(r.lod); cam.fov = 74.0; ElderArt._k_frame = -1
+	r.phone = true; e.dist = 4.0; _saber_you(en, e, 4.0); _men_wait(r, _elder_eye(e)); var ph := [r.lod, r.pool.visible]; r.phone = false
 	check(SABER + "he is drawn finely near you and plainly far off (within 5.5, 15, 34 m and beyond), finer again through a scope that is on him, never the finest on a phone",
 		lods == [[0, true, true, true], [1, true, true, true], [2, true, true, false], [3, true, true, false]] and scope == [0, 1, 2, 3, 3] and ph == [1, false], [lods, scope, ph])
 	var sh := []; var bits := (1 << (Gfx.STAND_IN - 1)) | ((1 << (MoonShadow.CASTER - 1)) if Gfx.fplus else 0)   # (on the computer's renderer on two layers: SaberArt.Rig.shade)
 	for d: float in [4.0, 40.0]:
-		e.dist = d
+		e.dist = d; _saber_you(en, e, d)
 		for i in 2: r.sync(1.0 / 60.0, _elder_eye(e))
 		en.cast_shadow(e, true); sh.push_back([r.stand.visible, r.stand.layers == bits, r.stand.mesh == M[3], r.stand.material_override == r.mat, ([r.mi, r.blade, r.fan, r.pool] + r.hilts).filter(func(n: MeshInstance3D) -> bool: return n.get_layer_mask_value(MoonShadow.CASTER)).size()])
 	en.cast_shadow(e, false); sh.push_back(r.stand.visible)
@@ -21346,7 +22878,8 @@ func _saber_gone(gm: Game, en: Enemies) -> void:
 	gm.begin(5); var refs := en.list.filter(func(e): return e.el != null).map(func(e): return [weakref(e), weakref(e.el), weakref(e.el.mat), weakref(e.el.fan)]); gm.begin(5)
 	for i in 3: await get_tree().process_frame
 	var left: int = refs.filter(func(q: Array) -> bool: return q.any(func(x: WeakRef) -> bool: return x.get_ref() != null)).size()
-	check(SABER + "the stage begun again, the 15 of before are gone from memory, body, blades and all", refs.size() == 15 and left == 0, [refs.size(), left])
+	check(SABER + "the stage begun again, the 100 of before are gone from memory, body, blades and all", refs.size() == 100 and left == 0, [refs.size(), left])
+
 
 # ---------------- stage 2-1 (1.102.0, the owner's: "스테이지 2-1 만들어. 저런 5M정도의 방벽에 좀비들이 몰려오고 점점 위로
 # 쌓아올라가는데 주인공은 벽 반대편에 있고 막아야하는 입장임. 좀비는 일단 200마리로 설정해놔") ----------------
@@ -21449,14 +22982,14 @@ func _rampart() -> void:
 	var hung := Array(h.edge).count(1); var reds := 0
 	for c: Color in strip[1]:
 		if c.is_equal_approx(Color(Hud.ALARM, c.a)): reds += 1
-	check("the box at the top: 벽 안 · 좀비 · how many are in of the fifteen that bring the wall down, and under it how high they stand all along the wall (red where one is up at the edge); on a phone no letter of it under 11 pixels",
-		words.has("벽 안") and words.has("좀비") and words.has("%d / 15" % h.inside()) and words.has("벽 앞 높이") and (strip[0] as PackedVector2Array).size() >= 20 and reds >= hung and small.is_empty(), [words, (strip[0] as PackedVector2Array).size(), hung, reds, small])
+	check("the box at the top: 벽 안 · 좀비 · how many are in (of no number: none ends it, 1.107.0), and under it how high they stand all along the wall (red where one is up at the edge); on a phone no letter of it under 11 pixels",
+		words.has("벽 안") and words.has("좀비") and words.has(str(h.inside())) and words.filter(func(q: String) -> bool: return q.contains(" / ")) == ["%d / 200" % gm.kills] and words.has("벽 앞 높이") and (strip[0] as PackedVector2Array).size() >= 20 and reds >= hung and small.is_empty(), [words, (strip[0] as PackedVector2Array).size(), hung, reds, small])
 	# (phones, in the game's own fonts: the plate where nothing else is; what is said beside it; a banner under it)
 	M.f_mono = load("res://fonts/ibmplexmono_IBMPlexMono-SemiBold.ttf"); M.f_body = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-Regular.ttf"); M.f_bold = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-SemiBold.ttf"); var amiss := []; var plates := []; var MainGd = load("res://scripts/main.gd")
 	for q: Array in [[Vector2(915, 412), 0.0, 0.0], [Vector2(780, 360), 0.0, 0.0], [Vector2(780, 360), 32.0, 24.0], [Vector2(740, 320), 0.0, 0.0]]:
 		var s: Vector2 = q[0]; var ins := [q[1], 0.0, q[2], 0.0]; M.safe_in = ins; var rec := DrawRec.new(); rec.size = s; hud.banner_a = 0.0; hud.banner_big = "좀비 떼가 더 몰려옵니다"; var end := hud._topbox(rec, s, s / 2.0, gm, M.f_mono, M.f_bold, M.f_title, true)
 		var box: Rect2 = rec.rects[0][0]; var at := rec.rects.map(func(r): return r[0]).filter(func(r: Rect2) -> bool: return absf(r.position.y - box.end.y - 3.0) < 0.1 and r.size.x > 100.0); var plate: Rect2 = at[0] if not at.is_empty() else Rect2(); plates.push_back(plate)
-		if not is_equal_approx(plate.position.x, box.position.x) or not is_equal_approx(plate.size.x, box.size.x) or plate.end.y != end or not rec.texts.map(func(t): return t[0]).has("%d/15" % h.inside()): amiss.push_back([s, "plate", box, plate, end])
+		if not is_equal_approx(plate.position.x, box.position.x) or not is_equal_approx(plate.size.x, box.size.x) or plate.end.y != end or not rec.texts.map(func(t): return t[0]).has(str(h.inside())): amiss.push_back([s, "plate", box, plate, end])
 		var touch: Array = (MainGd.touch_rects_for(s, ins) as Dictionary).values() + [Hud.vitals_rect(ins)]; var bt: Dictionary = MainGd.touch_buttons_for(s, ins, false)
 		for k in bt: touch.push_back(Rect2(bt[k][0] - Vector2.ONE * float(bt[k][1]), Vector2.ONE * float(bt[k][1]) * 2.0))
 		if touch.any(func(r: Rect2) -> bool: return r.grow(4.0).intersects(plate)): amiss.push_back([s, "a button", plate])
@@ -21513,17 +23046,20 @@ func _rampart() -> void:
 		if h.zn[i] > bn: bn = h.zn[i]; bx = h.zx[i]
 	var near_ := h.mobs.filter(func(m): return m.e.alive and m.st in Horde.HEAPED and m.e.pos.distance_to(Vector3(bx, 0.6, -1.4)) < 3.0); h.blast(Vector3(bx, 0.6, -1.4), 5.0)
 	check("a blast in a heap throws all of them round it off", near_.size() >= 6 and near_.all(func(m): return m.st == Horde.FALL), [bn, near_.size(), near_.filter(func(m): return m.st != Horde.FALL).size()])
-	# ---- how it is lost: fifteen of them alive inside at once; told as they come in, the siren at five and at ten; a coin has it hold for ten more
+	# ---- how many are in: told as they come in, with the siren at five and at ten; no number of them ends it (1.107.0, the owner's: "스테이지 2와
+	# 같은 규칙을 적용하라는거였어"; fifteen had until then), only what ends stage 2 does (_undead_rules)
 	Store.settings.god = false; Store.settings.dev = false; gm.begin(ST); h = en.horde; said.clear(); lines.clear(); Snd.played.clear(); downs[0] = 0; var steps := []
 	var let_in := func(n: int) -> void:
 		for i in n:
 			var m = h.mobs.filter(func(q): return q.st != Horde.GONE and q.e.mob != null)[0]; m.e.pos = Vector3(-24.0 + 3.0 * (h.over.size() % 17), Rampart.DECK, 2.0); h._free(m); h.mobs.erase(m)
 		h._told = 0.0; h._within(0.4); steps.push_back([h.inside(), Snd.played.count("wall_siren"), gm.ended])
-	for n: int in [4, 1, 5, 4, 1]: let_in.call(n)   # (each time that many more)
-	var why: String = gm.cont_why; var held := [gm.cont_on, downs.duplicate()]; var told_in := lines.duplicate(); var told_big := said.duplicate(); gm.revive(); var after := [gm.ended, h.limit]; let_in.call(4); let_in.call(1); let_in.call(4); let_in.call(1)
-	check("fifteen of them alive inside at once and the wall has fallen (the continue screen comes up); each that gets in is told of, with a siren and a banner at five and at ten. A coin has you up again and the wall holds till ten more than those are in",
-		steps == [[4, 0, false], [5, 1, false], [10, 2, false], [14, 2, false], [15, 2, true], [19, 3, false], [20, 4, false], [24, 4, false], [25, 4, true]] and why == "breach" and held == [true, [1, "breach"]] and after == [false, 25]
-		and told_in.has("좀비 4마리가 넘어왔습니다") and told_in.has("좀비가 넘어왔습니다") and told_big == ["벽 안에 좀비 5마리 / 15마리가 되면 방벽이 무너집니다 · 들어온 좀비부터 잡으세요", "벽 안에 좀비 10마리 / 15마리가 되면 방벽이 무너집니다 · 들어온 좀비부터 잡으세요"], [steps, why, held, after, told_in, told_big])
+	for n: int in [4, 1, 5, 4, 1, 45]: let_in.call(n)   # (each time that many more)
+	var told_in := lines.duplicate(); var told_big := said.duplicate(); var alone := [gm.cont_why, downs[0], h.limit]
+	for e: Enemies.Foe in h.over.slice(2): en.vanish(e); h.over.erase(e)
+	let_in.call(0); let_in.call(3)
+	check("however many of them are inside, that does not end 2-1 (the owner's: \"스테이지 2와 같은 규칙\"; until then fifteen did): sixty of them in, and the fight goes on. Each that gets in is told of, with a siren and a banner at five and at ten, which say what does end it; cleared out and let in again, the siren again",
+		steps == [[4, 0, false], [5, 1, false], [10, 2, false], [14, 2, false], [15, 2, false], [60, 2, false], [2, 2, false], [5, 3, false]] and alone == ["", 0, 0]
+		and told_in.has("좀비 4마리가 넘어왔습니다") and told_in.has("좀비가 넘어왔습니다") and told_big == ["벽 안에 좀비 5마리 / 들어온 좀비부터 잡으세요 · 물리면 5초 안에 해독약", "벽 안에 좀비 10마리 / 들어온 좀비부터 잡으세요 · 물리면 5초 안에 해독약"], [steps, alone, told_in, told_big])
 	# ---- those inside find you wherever you are: down the stairs, into the yard
 	Store.settings.dev = true; Store.settings.god = true; gm.begin(ST); h = en.horde; var six: Array = []
 	for i in 6: six.push_back(h.mobs[i])
@@ -21577,7 +23113,7 @@ func _rampart() -> void:
 	gm.begin(ST); Store.settings.god = false; Store.settings.dev = false; Store.save.cleared = [2]; var res := [""]; gm.on_result = func(k: String) -> void: res[0] = k
 	for e: Enemies.Foe in en.list.duplicate(): en.damage(e, 500.0, e.pos + Vector3(0, 1.7, 0), Vector3(0, 0, -1), true)
 	for i in 240: gm.update(DT); en.update_dying(DT)
-	check("the two hundredth down and it is won, with no boss and no chest to wait for; 2-2 is next, and after it stage 3", gm.kills == 200 and gm.ended and gm.result == "clear" and res[0] == "clear" and Store.save.cleared.has(ST) and Store.next_stages(ST) == [Store.ST_GIANT] and Store.next_stages(Store.ST_GIANT) == [3], [gm.kills, gm.ended, gm.result, res, Store.save.cleared, Store.next_stages(ST)])
+	check("the two hundredth down and it is won, with no boss and no chest to wait for; 2-2 and the endless 2-N are next, and after 2-2 stage 3", gm.kills == 200 and gm.ended and gm.result == "clear" and res[0] == "clear" and Store.save.cleared.has(ST) and Store.next_stages(ST) == [Store.ST_GIANT, Store.ST_ENDLESS] and Store.next_stages(Store.ST_GIANT) == [3] and Store.next_stages(Store.ST_ENDLESS) == [], [gm.kills, gm.ended, gm.result, res, Store.save.cleared, Store.next_stages(ST)])
 	# ---- the opening: a look over the place, down to your eyes
 	gm.begin(ST); var ct := Cut.new(); add_child(ct); ct.cam = cam; ct.player = pl; ct.game = gm; ct.world = w; ct.enemies = en; ct.fx = fxn; var c_ov := Control.new(); c_ov.size = Vector2(1280, 720); add_child(c_ov); ct.build_overlay(c_ov, ThemeDB.fallback_font, ThemeDB.fallback_font)
 	var shots: Array = ct.wall_shots(); var done := [0]; var c_dur := 0.0; var c_in := 0; var eye := pl.pos + Vector3(0, pl.eye, 0); var c_n := 0
@@ -21590,12 +23126,12 @@ func _rampart() -> void:
 		if Phys.collide_at(cam.global_position.x, cam.global_position.y - 0.25, cam.global_position.z, 0.2, 0.5) != null: c_in += 1
 	var subs := shots.map(func(q): return str(q.sub))
 	check("it opens with a look over the place: the two hundred out across the field, the wall from its foot, then down to your eyes; the camera in no wall; its lines with the numbers the fight has",
-		done[0] == 1 and shots.size() == 3 and c_dur < 10.0 and c_in == 0 and cam.global_position.distance_to(eye) < 0.02 and str(subs[0]).contains("좀비 200마리") and str(subs[1]).contains("5m") and str(subs[2]).contains("15마리"), [done, c_dur, c_n, c_in, cam.global_position, eye, subs])
+		done[0] == 1 and shots.size() == 3 and c_dur < 10.0 and c_in == 0 and cam.global_position.distance_to(eye) < 0.02 and str(subs[0]).contains("좀비 200마리") and str(subs[1]).contains("5m") and str(subs[2]).contains("물리면 5초 안에 해독약") and not str(subs).contains("15마리"), [done, c_dur, c_n, c_in, cam.global_position, eye, subs])
 	ct.queue_free(); c_ov.queue_free()
 	# ---- what the menu, the book and the continue screen say of it is what it is
 	var note: String = Ui.NOTE[ST]; var card: Array = Codex.foes().filter(func(q): return q.get("st", []) == ["2-1"]); var txt := str(card)
-	check("what the menu and the book say of it is so: 200 of them, four waves, a wall of 5 m, fifteen inside and it is lost, ammunition for each fifty, 84 health; the book has a button for 2-1",
-		["5 m", "200마리", "네 번", "두 곳", "15마리", "50마리"].all(func(q): return note.contains(q)) and str(S.intro).contains("200마리") and card.size() == 1 and txt.contains("몰려오는 좀비") and str(card[0].hp) == "84" and txt.contains("200마리") and txt.contains("4번") and txt.contains("5 m") and Codex.CHIPS.has(["2-1", "2-1"]), [note, S.intro, txt])
+	check("what the menu and the book say of it is so: 200 of them, four waves, a wall of 5 m, lost as stage 2 is, by infection and poison and by no number inside, ammunition for each fifty, 84 health; the book has a button for 2-1",
+		["5 m", "200마리", "네 번", "두 곳", "스테이지 2처럼 체력 없이 감염과 중독만", "50마리"].all(func(q): return note.contains(q)) and not [note, str(S.intro), txt].any(func(q: String) -> bool: return q.contains("15마리") or q.contains("패배")) and txt.contains("물리면 감염 (5초 안에 해독약)") and str(S.intro).contains("200마리") and card.size() == 1 and txt.contains("몰려오는 좀비") and str(card[0].hp) == "84" and txt.contains("200마리") and txt.contains("4번") and txt.contains("5 m") and Codex.CHIPS.has(["2-1", "2-1"]), [note, S.intro, txt])
 	en.queue_free(); pr.queue_free(); w.queue_free(); cam.queue_free(); fxn.queue_free(); lt.queue_free(); Snd.keep_log = false
 	for i in 4: await get_tree().process_frame
 	for i in 30: Snd._process(1.0 / 60.0)
@@ -21605,12 +23141,12 @@ func _rampart() -> void:
 	for sz: Array in [[Vector2(915, 412), [0.0, 0.0, 0.0, 0.0], true], [Vector2(780, 360), [0.0, 0.0, 0.0, 0.0], true], [Vector2(740, 320), [0.0, 0.0, 0.0, 0.0], true], [Vector2(915, 572), [0.0, 0.0, 0.0, 0.0], true], [Vector2(1280, 720), [0.0, 0.0, 0.0, 0.0], false], [Vector2(915, 412), [32.0, 0.0, 24.0, 0.0], true]]:
 		u.size = sz[0]; u.safe = sz[1]; u.is_touch = sz[2]
 		for have: int in [3, 0]:
-			u.show_cont(have, 10, Callable(), Callable(), "방벽이 뚫렸습니다 · 벽 안에 좀비 25마리 · 일어나면 10마리 더 버팁니다"); await get_tree().process_frame; await get_tree().process_frame
+			u.show_cont(have, 10, Callable(), Callable(), "방벽이 뚫렸습니다 · 벽 안에 좀비 30마리 · 일어나면 10마리 더 버팁니다"); await get_tree().process_frame; await get_tree().process_frame
 			u._cont_settle(); u._layout_cont(); await get_tree().process_frame
 			var ou := []; var pr_ := []; var vp: Vector2 = sz[0]; var sf: Array = sz[1]; u._audit_walk(u.cont_root, vp, ou, pr_, false, Rect2(Vector2.ZERO, vp))
 			if not ou.is_empty() or not Rect2(sf[0], sf[1], vp.x - sf[0] - sf[2], vp.y - sf[1] - sf[3]).encloses(u.cont_box.get_global_rect()) or not u.cont_sub.text.begins_with("방벽이 뚫렸습니다"): bad_at.push_back([sz[0], sf, have, ou, u.cont_box.get_global_rect()])
 	u.show_cont(3, 10, Callable(), Callable()); var plain := u.cont_sub.text == Ui.CONT_SUB
-	check("the continue screen says why, when it is the wall that has fallen (you may be unhurt), at every size the touch rules name, nothing off it or squeezed; in any other fall the line is not there", bad_at.is_empty() and plain, [bad_at, plain])
+	check("the continue screen says why, when it is the wall that has fallen (2-N's; you may be unhurt), at every size the touch rules name, nothing off it or squeezed; in any other fall the line is not there", bad_at.is_empty() and plain, [bad_at, plain])
 	u.free(); reset_test_state()
 
 # ---------------- stage 2-2 (1.102.0, the owner's: "이 거대 좀비 보스가 스테이지2-2의 보스이고 굉장히 세. 최고화질 3d모델링으로
@@ -21665,8 +23201,10 @@ func _colossus() -> void:
 	check("1.102.0 (the owner's: \"이 거대 좀비 보스가 스테이지2-2의 보스이고 굉장히 세\"): 2-2 comes after 2-1 on the board and opens once that is cleared (and stays cleared through the last phone app, which does not know it); there is him alone, 시체 거인, thirty thousand health, more than any other in the game and thirteen times stage 2's own boss; you have a thousand here, and the bites besides",
 		Store.STAGE_TAG[ST] == "2-2" and Store.STAGE_ORDER.find(ST) == Store.STAGE_ORDER.find(Store.ST_WALL) + 1 and not shut and open_ and kept == [2, 21, 22] and en.list.size() == 1 and gm.boss == C.e and gm.goal == 1 and C.e.hp == Colossus.HP and B.name == Colossus.NAME and float(B.scale) == Colossus.SIZE and float(B.hp) == Colossus.HP
 		and Colossus.HP >= 13.0 * float(Game.BOSS[2].hp) and Game.BOSS.values().all(func(q: Dictionary) -> bool: return float(q.hp) <= Colossus.HP) and pl.hp == 1000.0 and Store.undead(ST) and not Store.bodiless(ST), [shut, open_, kept, en.list.size(), gm.goal, C.e.hp, pl.hp])
-	# ---- the city: you in the open, every way in free; nowhere he cannot reach you; from anywhere in it something to hide behind is near
-	var way_in := []; var ok := {}; var q0 := Vector2i(roundi(C.rig.pos.x / 2.0), roundi(C.rig.pos.z / 2.0)); var qs: Array[Vector2i] = [q0]; ok[q0] = true
+	# ---- the city (1.107.0, C-ㅂ-14, the owner's: "맵이 너무 작다. 보이는 맵은 넓은데 갈 수 있는곳은 보이는곳보다 작다. 보이는곳 다 갈 수 있게
+	# 만들어. 맵의 경계를 분명히 해야해"; till then 124 m of it, shut in by walls nobody saw): every way in free; nowhere he cannot reach you; from anywhere in it something to hide behind is near
+	const OUT := 45   # (two-metre squares from its middle to the wall)
+	var way_in := []; var ok := {}; var q0 := Vector2i(roundi(C.rig.pos.x / 2.0), roundi(C.rig.pos.z / 2.0)); var qs: Array[Vector2i] = [q0]; ok[q0] = true; var held_ := []
 	for q: Array in Ruins.GATES:
 		var a := Vector3(q[0], 0, q[1])
 		if Phys.collide_at(a.x, 0.05, a.z, 0.4, 1.7) != null or not R.walkable(a.x, a.z) or R.trail(a, Ruins.START).size() < 20: way_in.push_back(q)
@@ -21674,12 +23212,13 @@ func _colossus() -> void:
 		var c: Vector2i = qs.pop_back()
 		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 			var n: Vector2i = c + d
-			if not ok.has(n) and absi(n.x) < 32 and absi(n.y) < 32 and R.free_for_him(Vector3(n.x * 2.0, 0, n.y * 2.0)): ok[n] = true; qs.push_back(n)
+			if not ok.has(n) and absi(n.x) <= OUT and absi(n.y) <= OUT and R.free_for_him(Vector3(n.x * 2.0, 0, n.y * 2.0)): ok[n] = true; qs.push_back(n)
 	var mine: Array[Vector3] = []; var safe := []
-	for z in range(-30, 31):
-		for x in range(-30, 31):
+	for z in range(-OUT, OUT + 1):
+		for x in range(-OUT, OUT + 1):
 			var p := Vector3(x * 2.0, 0, z * 2.0)
-			if not R.walkable(p.x, p.z) or Phys.collide_at(p.x, 0.05, p.z, 0.4, 1.7) != null: continue
+			if Phys.collide_at(p.x, 0.05, p.z, 0.4, 1.7) != null: continue
+			if not R.walkable(p.x, p.z): held_.push_back(p); continue
 			mine.push_back(p)
 			if ok.has(Vector2i(x, z)): continue
 			var near_ := false
@@ -21687,6 +23226,60 @@ func _colossus() -> void:
 				for dz in range(-5, 6):
 					if not near_ and dx * dx + dz * dz <= 36 and ok.has(Vector2i(x + dx, z + dz)): near_ = true
 			if not near_: safe.push_back(p)
+	var reach_ := {}; var r0 := Vector2i(Phys.nav_i(Ruins.START.x), Phys.nav_i(Ruins.START.z)); qs = [r0]; reach_[r0] = true   # (metre by metre from where you start)
+	while not qs.is_empty():
+		var c: Vector2i = qs.pop_back()
+		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n: Vector2i = c + d
+			if not reach_.has(n) and n.x >= 0 and n.y >= 0 and n.x < Phys.nav_n and n.y < Phys.nav_n and not Phys.nav_blocked[n.y * Phys.nav_n + n.x]: reach_[n] = true; qs.push_back(n)
+	var there_ := func(x: float, z: float) -> bool: return range(4).any(func(k: int) -> bool: return reach_.has(Vector2i(Phys.nav_i(x + (k % 2) - 0.5), Phys.nav_i(z + (k / 2) - 0.5))))
+	var out_of := func(p: Vector3) -> bool:   # (a corner the metre squares are too coarse for: can you get out of it, a quarter of a metre at a time?)
+		var been := {Vector2i.ZERO: true}; var e_: Array[Vector2i] = [Vector2i.ZERO]
+		while not e_.is_empty() and been.size() < 3000:
+			var c: Vector2i = e_.pop_front()
+			for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var k := c + d; var v := p + Vector3(k.x, 0, k.y) * 0.25
+				if been.has(k) or Phys.collide_at(v.x, 0.05, v.z, Player.R, 1.7) != null: continue
+				if reach_.has(Vector2i(Phys.nav_i(v.x), Phys.nav_i(v.z))): return true
+				been[k] = true; e_.push_back(k)
+		return false
+	var cut := mine.filter(func(p: Vector3) -> bool: return not there_.call(p.x, p.z) and not out_of.call(p)); var rooms := []   # (rooms: of each building's ground floor, how much of it you can walk; its middle's worst place for him, how far he is from that)
+	for q: Array in R.plan:
+		if q[4] != "open": continue
+		var all_ := 0; var mine_ := 0; var deep := [0.0, Vector3.ZERO, Vector3.ZERO]
+		for x in range(ceili(q[0]) + 1, floori(q[2])):
+			for z in range(ceili(q[1]) + 1, floori(q[3])):
+				all_ += 1
+				if Phys.collide_at(x, 0.05, z, 0.4, 1.7) != null or not there_.call(x, z): continue
+				mine_ += 1; var bd := 1e9; var by_ := Vector3.ZERO
+				for dx in range(-9, 10):
+					for dz in range(-9, 10):
+						var n := Vector2i(roundi(x / 2.0) + dx, roundi(z / 2.0) + dz); var dd := Vector2(n.x * 2.0 - x, n.y * 2.0 - z).length()
+						if dd < bd and ok.has(n): bd = dd; by_ = Vector3(n.x * 2.0, 0, n.y * 2.0)
+				if bd > float(deep[0]): deep = [bd, Vector3(x, 0, z), by_]
+		rooms.push_back([snappedf(float(mine_) / all_, 0.01), snappedf(deep[0], 0.1), deep[1], deep[2]])
+	check("the city, twice as large as it was: from where you start you can walk to all of it, right up to the wall round it and right through each of its seven buildings; nothing that is not to be seen stops you anywhere; and every one of the %d ways in is free and leads to you" % Ruins.GATES.size(),
+		Ruins.HALF >= 92.0 and mine.size() > 5400 and cut.is_empty() and held_.is_empty() and rooms.size() == 7 and rooms.all(func(q: Array) -> bool: return float(q[0]) > 0.6) and way_in.is_empty(), [mine.size(), cut.size(), cut.slice(0, 6), held_.slice(0, 4), rooms, way_in])
+	# (where it ends: at every five metres of its four sides, what stops you is the wall you see, eleven metres of it with a warning band along its top and another
+	# at its foot, a gate barred and written over where a street came; over its top there is only what a shot goes through and nobody does; and from as high as you can stand you do not see over it)
+	var lines_ := {}; var no_wall := []
+	for mi: Node in R.G.find_children("Ruins_wall*", "MeshInstance3D", true, false):
+		var arr_ := (mi as MeshInstance3D).mesh.surface_get_arrays(0); var V: PackedVector3Array = arr_[Mesh.ARRAY_VERTEX]; var P: PackedVector2Array = arr_[Mesh.ARRAY_TEX_UV2]
+		for i in V.size():
+			if int(P[i].x) == RuinsArt.HAZARD and maxf(absf(V[i].x), absf(V[i].z)) < Ruins.HALF + 2.0: lines_[[0 if absf(V[i].z) > absf(V[i].x) else 1, signf(V[i].z if absf(V[i].z) > absf(V[i].x) else V[i].x), roundi((V[i].x if absf(V[i].z) > absf(V[i].x) else V[i].z) / 5.0), V[i].y > 8.0]] = true
+	for ax in 2:
+		for sg: float in [-1.0, 1.0]:
+			for k in range(-17, 18):
+				var o := Vector3(k * 5.0, 1.6, sg * 80.0) if ax == 0 else Vector3(sg * 80.0, 1.6, k * 5.0); var d := Vector3(0, 0, sg) if ax == 0 else Vector3(sg, 0, 0); var got_ := []
+				for y: float in [6.4, 10.4]: got_.push_back(Phys.raycast_static(Vector3(o.x, y, o.z), d, 40.0) and absf(80.0 + Phys.rh_t - Ruins.HALF) < 2.6)
+				var over := Phys.raycast_static(Vector3(o.x, 13.0, o.z), d, 40.0); var body_in := Phys.collide_at(o.x + d.x * 13.5, 13.0, o.z + d.z * 13.5, 0.4, 1.7) != null; var barred := absf(k * 5.0 - (0.0 if ax == 0 else -8.0)) < 10.6; var seen_ := (barred or range(-1, 2).any(func(m: int) -> bool: return lines_.has([ax, sg, k + m, true]))) and range(-1, 2).any(func(m: int) -> bool: return lines_.has([ax, sg, k + m, false]))
+				if got_ != [true, true] or over or not body_in or not seen_: no_wall.push_back([ax, sg, k * 5, got_, over, body_in, seen_])
+	var beyond := 0
+	var sky_ := R.G.find_children("Ruins_far?", "MeshInstance3D", true, false)   # (in four, one to each side, so that only those before you are drawn)
+	for mi: Node in sky_:
+		for v: Vector3 in ((mi as MeshInstance3D).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array): if maxf(absf(v.x), absf(v.z)) < Ruins.HALF + 4.0: beyond += 1
+	check("...and where it ends there is no mistaking: all round it the wall the army shut it in with, eleven metres high, a yellow and black band along its top and its foot, %d red lamps on it; what is beyond stands outside it, and from the highway itself you do not see over it" % R.beacons.size(),
+		no_wall.is_empty() and R.beacons.size() >= 40 and sky_.size() == 4 and beyond == 0 and Ruins.DECK + Player.EYE + 1.2 < RuinsArt.WALL_H, [no_wall.slice(0, 4), no_wall.size(), R.beacons.size(), beyond])
 	var far_ := []; var tried := 0; var sum_ := 0.0
 	for i in 48:
 		var p := mine[(i * 131 + 17) % mine.size()]; var he := Vector3.INF
@@ -21707,8 +23300,8 @@ func _colossus() -> void:
 				if not C.in_the_open(v): best = l2
 		sum_ += minf(best, 14.0)
 		if best > 12.0: far_.push_back([p, he, best])
-	check("the city: every one of the eight ways in is free and leads to you; there is next to nowhere you can stand that he cannot come within twelve metres of (he wades through what is waist high, and the wave his fists throw up runs farther than that); and with him eighteen metres off, wherever you are, something his roar does not reach behind is a second and a half's run away, less than five and a half metres on the average",
-		way_in.is_empty() and mine.size() > 1200 and safe.size() <= 8 and tried >= 40 and far_.size() <= 1 and sum_ / tried < 5.5, [way_in, mine.size(), ok.size(), safe, tried, far_, snappedf(sum_ / maxf(1.0, tried), 0.01)])
+	check("there is next to nowhere in it you can stand, in the buildings or out, that he cannot come within twelve metres of (he wades through what is waist high, and the wave his fists throw up runs farther than that); and with him eighteen metres off, wherever you are, something his roar does not reach behind is a second and a half's run away, less than five and a half metres on the average",
+		safe.size() <= 8 and tried >= 40 and far_.size() <= 1 and sum_ / tried < 5.5, [ok.size(), safe, tried, far_, snappedf(sum_ / maxf(1.0, tried), 0.01)])
 	var hung := 0; var on_it := 0
 	for w_: String in ["w0", "w1", "w2"]:
 		for v: Vector3 in ((R.G.find_child("Ruins_" + w_, true, false) as MeshInstance3D).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
@@ -21729,6 +23322,13 @@ func _colossus() -> void:
 	check("(the owner's: \"최고화질 3d모델링으로 만들어\"): he is made of three hundred thousand triangles and more as you stand by him, his skin four thousand dots across; two hundred heads all over him, from his shins to the dome of his own, fourteen metres up as he stoops, each on his flesh wherever his bones have it; not half as many triangles from forty-five metres, a seventh from seventy-five; and on a phone a skin of half the size, which holds a quarter as much",
 		ColossusArt.HEADS == 200 and C._hp.size() == 200 and int(sm[0]) >= 300000 and int(sm[1]) < int(sm[0]) * 0.4 and int(sm[2]) < int(sm[0]) * 0.15 and int(worn.skin[0]) == 4096 and int(worn.bump[0]) == 4096 and int(worn.skin[1]) <= 2048 and off_.is_empty() and tall > 13.0 and tall < 17.0 and spread.position.y < 3.0
 		and body_.want(20.0) == 0 and body_.want(60.0) == 1 and body_.want(90.0) == 2 and body_.part.size() == 3, [fine, sm, worn, off_.slice(0, 4), off_.size(), snappedf(tall, 0.1), snappedf(spread.position.y, 0.1)])
+	# (1.107.0, the owner's of 1.105.0: "낮은 그래픽은 최적화에 신경을 많이써": twice the city to be drawn)
+	Gfx.seem = World.SEEM[0][0]; var near_ := [body_.want(4.0), body_.want(12.0), body_.want(60.0)]; Gfx.seem = 1.0; var far_off := {"Wreck": [], "bus": [], "Tank": []}
+	for mi: Node in R.G.find_children("*", "MeshInstance3D", true, false):
+		var kn := str(mi.name).rstrip("0123456789").replace("@", ""); if not far_off.has(kn): continue
+		var sd := RenderingServer.mesh_get_surface((mi as MeshInstance3D).mesh.get_rid(), 0); var whole := int(sd.index_count); far_off[kn].push_back((sd.lods as Array).any(func(l: Dictionary) -> bool: return (l.index_data as PackedByteArray).size() / (2 if int(sd.vertex_count) <= 65536 else 4) < whole * 0.3))
+	check("at 낮음 on a computer he is drawn with his middle meshes however near he stands, not half the triangles; and what stands about the city many times over has plainer ones of itself for far off, not a third of it: %d cars, %d buses and lorries, %d tanks" % [far_off.Wreck.size(), far_off.bus.size(), far_off.Tank.size()],
+		near_ == [1, 1, 2] and far_off.values().all(func(l: Array) -> bool: return l.size() >= 6 and not l.has(false)), [near_, far_off])
 	# ---- asleep, a hill in the street, till you come near, shoot him or six seconds have gone by; up he gets, and his first roar has his name over it and does you no harm
 	gm.begin(ST); C = en.colossus; R = w.ruins; pl.reset(0.0, 46.0, 0.0); pl.invuln = 0.0; pl.hp = 1000.0; cards.clear(); Snd.played.clear(); var low := C.mark().y; step.call(5.0, false); var wakes := [C.mode, C.herd.size()]; step.call(1.4, false); wakes.append(C.mode)
 	gm.begin(ST); C = en.colossus; pl.reset(0.0, 35.0, 0.0); pl.invuln = 0.0; pl.hp = 1000.0; step.call(1.0, false); wakes.append(C.mode)
@@ -21824,6 +23424,44 @@ func _colossus() -> void:
 	Snd.played.clear(); var pop: int = hit_h[hit_h.size() / 2]; var hp1 := C.e.hp; var where_ := C.head_at(pop); var p1: Dictionary = shot.call(where_, 42.0); var after1 := C.ray(o_, (where_ - o_).normalized(), 200.0); step.call(0.2); var gone_1: float = C.body.gone.h[pop]
 	check("a shot meets what it is seen to meet: the heads on the side he has to you, each by itself, or the flesh, sore or limb before it; past him it goes by. One round of the rifle and that head bursts as a zombie's does and is gone, one roars less, and it costs him %d besides the shot" % int(Colossus.HEAD_PAY),
 		hit_h.size() >= 45 and int(kinds_.get("none", 0)) == 0 and missed == 0 and p1.get("kind", "") == "head" and int(p1.get("i", -1)) == pop and C.left == 199 and gone_1 == 1.0 and absf(hp1 - C.e.hp - 42.0 - Colossus.HEAD_PAY) < 0.5 and Snd.played.has("zombie_pop") and (after1.get("kind", "") != "head" or int(after1.i) != pop) and is_equal_approx(C.rig.roar_k, 0.995), [hit_h.size(), kinds_, missed, p1, C.left, gone_1, hp1 - C.e.hp, after1])
+	# (and so it goes with every one of them, with whatever gun: 1.107.0, C-ㅂ-14, the owner's: "보스좀비의 몸에 작은 좀비들의 머리 맞추면 머리 터지면서
+	# 머리 사라지게 만들어". Till then the smaller guns needed two or three rounds in the same one, and a shot was measured against a ball twice as wide as the
+	# head it stood for: where they are thick on him a third of the shots at one took its neighbour)
+	var kinds8 := {}; var one8 := {}; var rows8 := ColossusArt.rows_of("h"); var arr8 := ColossusArt.mesh("h", 0).surface_get_arrays(0); var v8: PackedVector3Array = arr8[Mesh.ARRAY_VERTEX]; var u8: PackedVector2Array = arr8[Mesh.ARRAY_TEX_UV2]; var c8: PackedColorArray = arr8[Mesh.ARRAY_COLOR]; var wrong8 := []
+	for i in ColossusArt.HEADS:
+		var k := int(rows8[i * 5 + 4].x + 0.5)
+		if not kinds8.has(k): kinds8[k] = [Vector3.ONE * 9.0, Vector3.ONE * -9.0]; one8[i] = k
+	for i in v8.size():   # (of the first of each kind, as it is modelled: how far the head itself goes each way, without its neck)
+		var h8 := int(u8[i].x)
+		if one8.has(h8) and c8[i].g > 0.9: var b8: Array = kinds8[one8[h8]]; b8[0] = (b8[0] as Vector3).min(v8[i]); b8[1] = (b8[1] as Vector3).max(v8[i])
+	for k: int in kinds8:
+		var b8: Array = kinds8[k]; var mid8: Vector3 = (b8[0] + b8[1]) * 0.5; var half8: Vector3 = (b8[1] - b8[0]) * 0.5
+		if mid8.distance_to(Colossus.SKULL[k][0]) > 0.004 or half8.distance_to(Colossus.SKULL[k][1]) > 0.004: wrong8.push_back([k, mid8, half8])
+	var bursts := []; var amiss8 := []; var seen8 := 0; var guns8 := ["smg", "shotgun", "lmg", "pistol", "laser", "rifle", "sniper"]
+	for you8: Array in [[Vector3(0, 0, 8.0), 0.0], [Vector3(0, 0, 18.0), 0.7], [Vector3(0, 0, 32.0), -1.1], [Vector3(0, 0, 14.0), PI]]:
+		C = still.call(Vector3(0, 0, -6.0), you8[1], you8[0]); C.body.gone.h.fill(0.0); C.hh.fill(Colossus.HEAD_HP); C.left = 200; for i in ColossusArt.HEADS: C.body._off("h", i, 0.0)
+		step.call(0.3); C._heads(); C._rods(); var eye8 := pl.pos + Vector3(0, pl.eye, 0); var saw8 := []
+		for i in ColossusArt.HEADS:
+			var m := C.ray(eye8, (C.head_at(i) - eye8).normalized(), 200.0)
+			if m.get("kind", "") == "head" and int(m.i) == i: saw8.push_back(i)
+		seen8 += saw8.size()
+		for j in range(0, saw8.size(), 5):
+			var i: int = saw8[j]; var g8: String = guns8[(j / 5) % guns8.size()]; var dmg8 := float(Weapons.LIST[g8].dmg); var had8 := C.e.hp; var left8 := C.left; var at8 := C.head_at(i); C.poise = 0.0; var now8 := C.ray(eye8, (at8 - eye8).normalized(), 200.0)
+			if now8.get("kind", "") != "head" or int(now8.i) != i: continue   # (he breathes and sways: another has come before it since)
+			var p8: Dictionary = shot.call(at8, dmg8)
+			var again := C.ray(eye8, (at8 - eye8).normalized(), 200.0); var cost8 := had8 - C.e.hp; var due8 := dmg8 + Colossus.HEAD_PAY * minf(1.0, dmg8 * 2.2 / Colossus.HEAD_HP); step.call(0.1); bursts.push_back(i)
+			if int(p8.get("skull", -1)) != i or C.left != left8 - 1 or absf(cost8 - due8) > 0.5 or C.body.gone.h[i] < 1.0 or int(again.get("skull", -1)) == i: amiss8.push_back([g8, i, p8, left8 - C.left, cost8, due8, C.body.gone.h[i]])
+	check("(the owner's: \"보스좀비의 몸에 작은 좀비들의 머리 맞추면 머리 터지면서 머리 사라지게 만들어\"): shoot at the head of any of those on him that you can see, from in front, beside or behind, from eight metres or from thirty-two, with any gun down to one pellet of the shotgun, and that very one bursts and is gone from him, one round one head; a round goes by the head as it is drawn, not by a ball round it",
+		wrong8.is_empty() and kinds8.size() == 8 and seen8 >= 180 and bursts.size() >= 36 and amiss8.is_empty(), [wrong8, seen8, bursts.size(), amiss8.slice(0, 4), amiss8.size()])
+	# (one before a sore of his: it bursts, and the round is in the sore too, as it is seen to be)
+	var both := []
+	for a8 in 24:
+		if not both.is_empty(): break
+		C = still.call(Vector3(0, 0, -6.0), a8 * TAU / 24.0, Vector3(0, 0, 9.0)); step.call(0.2); C._heads(); C._rods(); var eye8 := pl.pos + Vector3(0, pl.eye, 0)
+		for i in ColossusArt.HEADS:
+			var at8 := C.head_at(i); var m := C.ray(eye8, (at8 - eye8).normalized(), 200.0)
+			if m.get("kind", "") == "sore" and int(m.skull) == i and C.hh[i] > 0.0: var l8 := C.left; C.poise = 0.0; shot.call(at8, 42.0); both = [l8 - C.left, C.poise, C.hh[i]]; break
+	check("one of them that sits over a sore of his bursts too, and the round counts for the sore behind it as well", both == [1, 42.0, 0.0], both)
 	var into_ := func(c: Colossus) -> Array:   # (rounds into whatever sore of his shows, till he is down)
 		var k := 0; var spot := 0.0
 		while c.rig.act != "stagger" and k < 300:
@@ -21861,6 +23499,15 @@ func _colossus() -> void:
 	check("stand and take them and each costs you what the book says (%d, %d, %d, %d and %d of your thousand), once; and each can be got out of: run as his fists go up and they come down behind you, a jump over the wave the road throws up, a few steps to the side of his charge" % [int(Colossus.SLAM[0]), int(Colossus.PUNCH[0]), int(Colossus.STOMP[0]), int(Colossus.SWEEP), int(Colossus.CHARGE)],
 		absf(stand.slam[0] - Colossus.SLAM[0]) < 60.0 and absf(stand.punch[0] - Colossus.PUNCH[0]) < 90.0 and stand.stomp[0] >= 150.0 and stand.stomp[0] <= Colossus.STOMP[0] and stand.sweep[0] == Colossus.SWEEP and stand.charge[0] == Colossus.CHARGE and stand.keys().all(func(k: String) -> bool: return stand[k][1] == k) and flee.values().all(func(x: float) -> bool: return x == 0.0) and waits > 60.0 and waits < 180.0 and ring_[1] == "ring",
 		[stand.keys().map(func(k: String) -> Array: return [k, stand[k][0], stand[k][1]]), flee, ring_.slice(0, 2)])
+	# (in a building, in its very middle, as far from all he can stand on as you can get: his fists come through what is over you)
+	var in_there := []
+	for q: Array in rooms:
+		var c: Colossus = still.call(q[3], atan2(q[2].x - q[3].x, q[2].z - q[3].z), q[2]); var hid_ := R.indoors(q[2]); var picks := {}
+		for i in 60:
+			c.last_act = ""; c.rig.play("", false, 1.0, 0.01)
+			if c._choose(Vector2(q[2].x - q[3].x, q[2].z - q[3].z).length(), c.rig.own_of(pl.pos)): picks[c.rig.act] = true
+		c.rig.play("", false, 1.0, 0.01); c.next = ""; pl.hp = 1000.0; c._begin("slam"); step.call(1.7, true, func() -> void: pl.pos = q[2]); in_there.push_back([hid_, picks.has("slam"), snappedf(1000.0 - pl.hp, 1.0)])
+	check("you can go into the buildings, but there is no sitting it out in one: in the middle of any of them, as far from him as there is, his fists come down on you through what is over your head", in_there.size() == 7 and in_there.all(func(q: Array) -> bool: return q[0] and q[1] and float(q[2]) >= 100.0), in_there)
 	# (one that has had you does not have you twice: no second punch after a first that struck; one missed, and in his wilder phases the other comes after it)
 	var twice := []
 	for miss: bool in [false, true]:
@@ -21894,7 +23541,7 @@ func _colossus() -> void:
 		walls >= 10 and cars >= 12 and hid.filter(func(q: Array) -> bool: return not q[0]).size() >= walls * 0.8 and hid.all(func(q: Array) -> bool: return q[1] and q[2] and q[3]) and flat == [true, true, true, true], [walls, cars, hid.filter(func(q: Array) -> bool: return q[0]).size(), flat])
 	# ---- a car he takes up and throws: a red ring where it will come down
 	gm.begin(ST); C = en.colossus; R = w.ruins; var thrown := []
-	var went_up := 0
+	var went_up := 0; var waits_ := []
 	for miss: bool in [false, true]:
 		var car1: Ruins.Thing = null; var he := Vector3.INF; var yaw_ := 0.0
 		for q: Ruins.Thing in R.wrecks:   # (one he can stand by with open road before him)
@@ -21903,16 +23550,21 @@ func _colossus() -> void:
 				var a := k * TAU / 16.0; var p := q.at - Vector3(sin(a), 0, cos(a)) * 7.4; var y := a + 0.53; var you := p + Vector3(sin(y), 0, cos(y)) * 22.0
 				if R.free_for_him(p) and R.straight(p, you) and Phys.collide_at(you.x, 0.05, you.z, 0.5, 1.7) == null and R.walkable(you.x, you.z) and absf(you.x) < 40.0 and absf(you.z) < 50.0: he = p; yaw_ = y; car1 = q; break
 		if car1 == null: thrown.push_back(["none"]); continue
-		var you_ := he + Vector3(sin(yaw_), 0, cos(yaw_)) * 22.0; C = still.call(he, yaw_, you_); C.cd.throw = 0.0; C._begin("throw"); var saw := {}; var seen_ring := []
+		var you_ := he + Vector3(sin(yaw_), 0, cos(yaw_)) * 22.0; C = still.call(he, yaw_, you_); C.cd.throw = 0.0; C._begin("throw"); var saw := {}; var late := [0.0, 0.0, 0.0]
 		step.call(4.6, true, func() -> void:
+			if en.animals.ring != null and en.animals.ring.visible:   # (how long the ring has lain still before it comes down in it; and how far off he let go)
+				var here8 := Vector2(en.animals.ring.position.x, en.animals.ring.position.z)
+				if C.rig.act == "throw" and C.held_car != null: late[0] = t[0]; late[2] = (C.held_car.node as Node3D).global_position.distance_to(Vector3(here8.x, 0, here8.y)) if C.held_car.node != null else 0.0
+			if saw.has("fly") and not saw.has("land") and C.fly.is_empty(): late[1] = t[0] - late[0]
 			if C.held_car != null and C.held_car.node != null: saw.held = C.held_car.kind; saw.top = maxf(float(saw.get("top", 0.0)), (C.held_car.node as Node3D).global_position.y)
 			if C.rig.act == "throw" and C.rig.act_t > 1.6 and C.rig.act_t < 2.02: saw.ring = en.animals.ring != null and en.animals.ring.visible; saw.at = Vector2(en.animals.ring.position.x, en.animals.ring.position.z) if en.animals.ring != null else Vector2.INF
 			if not C.fly.is_empty() and not saw.has("fly"): saw.fly = true
 			if saw.has("fly") and not saw.has("land"): if C.fly.is_empty(): saw.land = Vector2(car1.node.global_position.x, car1.node.global_position.z)
-			if miss and C.rig.act_t > 2.02: pl.pos = you_ + Vector3(cos(yaw_), 0, -sin(yaw_)) * 7.0)
-		went_up += C.boom.bursts if C.boom != null else 0; thrown.push_back([saw.get("held", ""), snappedf(float(saw.get("top", 0.0)), 0.1), saw.get("ring", false), snappedf((saw.get("land", Vector2.INF) as Vector2).distance_to(saw.get("at", Vector2.ZERO)), 0.1), 1000.0 - pl.hp, C.blow])
-	check("far from him, he takes up the car at his feet, lifts it over his head and throws it: a red ring on the road shows where it will come down before it leaves his hand, and it does come down there, flat, in a ball of fire (stage 4's drones', a car's size); in the ring it is worth half your health, seven metres off nothing",
+			if miss and saw.has("fly") and t[0] - late[0] > 0.3 and not saw.has("land"): pl.yaw = atan2(-cos(yaw_), sin(yaw_)); pl.in_f = 1.0; pl.in_run = true)   # (you see it leave his hand, and run to one side)
+		pl.in_f = 0.0; pl.in_run = false; went_up += C.boom.bursts if C.boom != null else 0; waits_.push_back([snappedf(late[1], 0.01), snappedf(late[1] - clampf(float(late[2]) / 25.0, 0.5, 1.5), 0.01), snappedf(pl.pos.distance_to(you_), 0.1)]); thrown.push_back([saw.get("held", ""), snappedf(float(saw.get("top", 0.0)), 0.1), saw.get("ring", false), snappedf((saw.get("land", Vector2.INF) as Vector2).distance_to(saw.get("at", Vector2.ZERO)), 0.1), 1000.0 - pl.hp, C.blow])
+	check("far from him, he takes up the car at his feet, lifts it over his head and throws it: a red ring on the road shows where it will come down before it leaves his hand, and it does come down there, flat, in a ball of fire (stage 4's drones', a car's size); in the ring it is worth half your health, and run off to one side as it leaves his hand and it does you nothing",
 		thrown.size() == 2 and thrown.all(func(q: Array) -> bool: return q.size() == 6 and q[0] == "car" and q[1] > 8.0 and q[2] and q[3] < 3.2) and thrown[0][4] >= 200.0 and thrown[0][4] <= Colossus.CAR[0] and thrown[0][5] == "car" and thrown[1][4] == 0.0 and went_up >= 2, [thrown, went_up])
+	check("(1.107.0, the owner's: \"바닥에 표시된후 0.3초정도만 더 늦게 떨어지게하고\"): and from when the ring lies still on the road it is three tenths of a second longer in the air than it was: 0.8 s from close by, 1.8 s from as far as he throws", Colossus.LATE == 0.3 and waits_.size() == 2 and waits_.all(func(q: Array) -> bool: return absf(float(q[1]) - 0.3) < 0.13 and float(q[0]) > 1.0), waits_)
 	# ---- the dead about him: where they come in, how many, what they leave
 	gm.begin(ST); C = en.colossus; R = w.ruins; still.call(Vector3(0, 0, -6.0), 0.0, Vector3(0, 0, 24.0)); C.spawn_t = 0.0; pl.invuln = 1e9; var known := {}; var born := []; var most_ := [0, 0]; var round_ := [0, 0]
 	var kills0 := gm.kills; var money0: int = Store.save.money; gm.antidotes = 0
@@ -21928,6 +23580,12 @@ func _colossus() -> void:
 	for L: Dictionary in lt.list: left_.push_back(L.kind)
 	check("the dead come running in at the city's edges, twenty metres and more from you, never at a place you are looking at with a clear view of it if another is free, %d at most about him and %d after you at once in his first phase; the rest run round his feet, where his hand finds them. They count for nothing and pay nothing; every third you kill leaves something, an antidote while you have fewer than two; and with none left to you and none lying about, the very next one does" % [Colossus.FLOCK[0], Colossus.HUNTERS[0]],
 		born.size() >= Colossus.FLOCK[0] and born.all(func(q: Array) -> bool: return q[0] > 18.0 and q[1]) and most_[0] <= Colossus.FLOCK[0] and most_[1] <= Colossus.HUNTERS[0] and most_[1] >= 1 and round_[0] > round_[1] * 0.85 and six.size() == 6 and left_ == ["anti", "anti", "anti"] and gm.kills == kills0 and int(Store.save.money) == money0, [born.size(), born.filter(func(q: Array) -> bool: return q[0] <= 18.0 or not q[1]), most_, round_, left_, gm.kills, Store.save.money])
+	var band := C.herd.filter(func(d) -> bool: return d.e.alive and not d.held()); var met_ := []   # (one of them that runs into you with as many after you as may be)
+	for turn in 2:   # (three on their way to you; then three that have you already)
+		for d in band: C._wild(d, Colossus.RUN); d.e.pos = Vector3(30.0, 0, -30.0)
+		for i in 3: C._wild(band[i], Colossus.HUNT); band[i].e.pos = pl.pos + Vector3(0, 0, 9.0 + i * 5.0); if turn == 1: C._tame(band[i])
+		band[3].e.pos = pl.pos + Vector3(1.5, 0, 0); C._run(band[3], 0.016); met_.push_back([band.slice(0, 4).map(func(d) -> bool: return d.st == Colossus.HUNT), C.hunters()])
+	check("(1.107.0) one that runs into you on its way round him goes for you in place of the one after you that is farthest off; with all that may be after you at you already it runs on: never more of them than may be", band.size() >= 5 and met_ == [[[true, true, false, true], 3], [[true, true, true, false], 3]], met_)
 	# ---- a coin: he is held where he is for half a second, and no more; what you have done to him stays done
 	gm.begin(ST); C = en.colossus; R = w.ruins; Store.settings.god = false; still.call(Vector3(0, 0, -6.0), 0.0, Vector3(0, 0, 9.0), 0.5, 1); C._begin("sweep"); step.call(0.6); pl.hp = 0.0; gm.over("dead"); var on_ := gm.cont_on; var h_was := C.e.hp; var used := gm.use_coin(); var t_was := C.rig.act_t; step.call(0.4); var slow_ := C.rig.act_t - t_was; pl.pos = Vector3(0, 0, 30.0); step.call(0.6)
 	check("fallen to him, a coin has you up again where you lie, whole, with him held for half a second; his health is what you had left him, and he goes on",
@@ -21942,7 +23600,7 @@ func _colossus() -> void:
 	for i in range(0, mine.size(), 9):
 		if not R.free_for_him(mine[i]): continue
 		falls_ += 1; C.rig.place(mine[i], (i % 8) * PI / 4.0); var s_: Vector3 = C.chest_spot()
-		if Phys.collide_at(s_.x, 0.05, s_.z, 0.6, 1.2) != null or R.trail(Vector3(0, 0, 46), s_).size() < 2: shut_in.push_back([mine[i], s_])
+		if Phys.collide_at(s_.x, 0.05, s_.z, 0.6, 1.2) != null or (R.trail(Vector3(0, 0, 46), s_).size() < 2 and s_.distance_to(Vector3(0, 0, 46)) > 2.0): shut_in.push_back([mine[i], s_])
 	C.rig.place(was_at[0], was_at[1])
 	if chest != null: pl.pos = Vector3(chest.x + 1.2, 0, chest.z)
 	for i in 300:
@@ -21985,7 +23643,7 @@ func _colossus() -> void:
 		ct.update(DT)
 		if not ct.active(): break
 		var cp := cam.global_position
-		if Phys.collide_at(cp.x, cp.y - 0.25, cp.z, 0.2, 0.5) != null or R.plan.any(func(q: Array) -> bool: return str(q[4]) == "shell" and cp.x > q[0] and cp.x < q[2] and cp.z > q[1] and cp.z < q[3] and cp.y < 14.0): c_in.push_back(cp)
+		if Phys.collide_at(cp.x, cp.y - 0.25, cp.z, 0.2, 0.5) != null or R.plan.any(func(q: Array) -> bool: return str(q[4]) == "open" and cp.x > q[0] and cp.x < q[2] and cp.z > q[1] and cp.z < q[3] and cp.y < 14.0): c_in.push_back(cp)
 		near_him = minf(near_him, float(C.near(cp)[0]))
 	check("it opens with a look over the city, then at the hill from close by, breathing, then down to your eyes: the camera in no wall and not in him, he asleep all the while; what is said over it is so",
 		done[0] == 1 and shots.size() == 3 and c_dur < 10.0 and c_in.is_empty() and near_him > 1.5 and C.mode == "heap" and cam.global_position.distance_to(eye) < 0.02 and str(shots[1].sub).contains("좀비 수백 마리") and str(shots[2].sub).contains("체력을 되찾습니다"), [done, c_dur, c_in.slice(0, 3), snappedf(near_him, 0.1), C.mode, cam.global_position, eye])
@@ -22020,6 +23678,30 @@ func _colossus() -> void:
 		foe_.call(); C.rig.place(b.pos + Vector3(0, 0, -2.4), 0.0); C.rig.play("", false, 1.0, 0.01); C._begin("charge"); step.call(1.6, true); tr.charge = roundi(whole - ht.hp)
 		ht.hp = 60.0; b.pos = Vector3(3.0, 0, 5.0); C._land(b.pos, Colossus.SLAM, 0.0, 0.0, 0.4); ht.update(DT); tr.gone = ht.body == null and en.tower == null
 	check("your giant turret (stage 6 finished as the dwarf) stands in his way here as 응애 does: his fist and his foot on it, his arm and his shoulder against it cost it what they cost you, a fist nine metres off nothing, and one too many breaks it", ht != null and bool(tr.up) and int(tr.near) == int(Colossus.SLAM[0]) and int(tr.far) == 0 and int(tr.foot) == int(Colossus.TREAD) and int(tr.sweep) == int(Colossus.SWEEP) and int(tr.charge) >= int(Colossus.CHARGE) and bool(tr.gone), tr)
+	# ---- and what you take off him fills its gauge (1.107.0, C-ㄹ-14: till then none of it did, for he has his own way of being hurt)
+	var fed := {}; var gives := func(what: String, mine: bool, do_: Callable, has := 1.0) -> void:   # (what came off his health, how much of it the gauge was given for, how many heads burst; has: how much of his health he has, first)
+		var c: Colossus = still.call(Vector3(0, 0, -6.0), 0.0, Vector3(0, 0, 14.0), has, 0 if has > 0.66 else 2); pl.invuln = 1e9; face.call(c.mark()); step.call(DT); ht.gauge = 0.0; var h0 := c.e.hp; var l0 := c.left
+		en.yours = mine; do_.call(c, c.near(cam.position)[1]); en.yours = false; fed[what] = [roundi(h0 - c.e.hp), roundi(ht.gauge * HeroTower.K), l0 - c.left]
+	if ht != null:
+		pr.hitmark = func(_k: bool, _h: bool) -> void: pass
+		gives.call("round", false, func(_c: Colossus, _at: Vector3) -> void: g.reset(["rifle"]); g.cur = "rifle"; g.fire(-cam.global_basis.z))   # (your own gun says itself that it is you)
+		var seen_head := func(c: Colossus) -> Vector3:
+			for i in ColossusArt.HEADS:
+				var o := pl.pos + Vector3(0, pl.eye, 0); var m := c.ray(o, (c.head_at(i) - o).normalized(), 200.0)
+				if m.get("kind", "") == "head" and int(m.i) == i: return c.head_at(i)
+			return Vector3.ZERO
+		gives.call("head", true, func(c: Colossus, _at: Vector3) -> void: shot.call(seen_head.call(c), 42.0))
+		gives.call("rise", true, func(c: Colossus, at: Vector3) -> void: c.mode = "rise"; en.damage(c.e, 100.0, at, Vector3.FORWARD, false))
+		gives.call("blast", true, func(c: Colossus, _at: Vector3) -> void: en.splash(seen_head.call(c) + Vector3(0, 0, 0.2), 6.0, 300.0))
+		gives.call("rocket", false, func(c: Colossus, _at: Vector3) -> void:
+			pr.list.clear(); pr.rocket(cam.position - cam.global_basis.z, -cam.global_basis.z, Weapons.LIST.rocket, c.e)
+			for i in 120: if not pr.list.is_empty(): pr.update(1.0 / 60.0))
+		gives.call("others'", false, func(c: Colossus, at: Vector3) -> void: en.damage(c.e, 34.0, at, Vector3.FORWARD, false); en.splash(at + Vector3(0, 0, 0.5), 6.0, 300.0); ht._wound(c.e, 28.0, at, Vector3.FORWARD, false, "turret"))
+		gives.call("last", true, func(c: Colossus, at: Vector3) -> void: en.damage(c.e, 500.0, at, Vector3.FORWARD, false), 30.0 / Colossus.HP)   # (and one more down, as anyone else: Game.on_kill)
+		pr.hitmark = Callable()
+	check("what you take off him fills the turret's gauge as what you do to any other of them does (%d of it a full one): your gun's round, a round that bursts one of his heads with what its loss costs him, half of it while he gets up, your blast and your rocket with every head they burst; not what 응애, another's blast or the turret itself does to him, nor more than he had left" % ceili(1000.0 * HeroTower.K),
+		fed.size() == 7 and ["round", "blast", "rocket"].all(func(k: String) -> bool: return absi(int(fed[k][0]) - int(fed[k][1])) <= 1) and int(fed.round[0]) >= 30 and fed.head == [42 + int(Colossus.HEAD_PAY), 42 + int(Colossus.HEAD_PAY), 1] and fed.rise == [50, 50, 0]
+		and int(fed.blast[0]) > 200 and int(fed.blast[2]) >= 1 and int(fed.rocket[0]) > int(Weapons.LIST.rocket.dmg) and int(fed.rocket[2]) >= 5 and int(fed["others'"][0]) > 200 and int(fed["others'"][1]) == 0 and fed.last == [30, roundi(30.0 + float(Races.GAUGE.kill) * HeroTower.K), 0], fed)
 	Store.save.law = Law.blank()
 	gm.begin(1); check("and with another stage begun nothing of him is left", en.colossus == null and get_tree().root.find_child("ColossusThings", true, false) == null or not is_instance_valid(C.root) or C.root.is_queued_for_deletion(), en.colossus)
 	en.queue_free(); pr.queue_free(); w.queue_free(); cam.queue_free(); fxn.queue_free(); lt.queue_free(); Snd.keep_log = false
@@ -22031,9 +23713,21 @@ func _colossus() -> void:
 ## stage shows yet. Here all of it is there, in the builds none of it, so nothing else in the game may ask for it: the day a stage
 ## does, its line comes off the filter (all four of them) and this check is told so by OWN
 func _packs() -> void:
+	# (1.106.0: your own arms' fine meshes and pictures, which the web version goes without, ArmArt.fine; 1.107.0: the drone's, stage 4's robot's and the ship's pictures and the robot's finest mesh too, and the app as well)
+	const LIGHT := ["art/arms/arm_col.webp", "art/arms/arm_nrm.webp", "art/arms/*_r.res", "art/arms/*_l.res", "art/patrol/patrol_0.res", "art/patrol/patrol_col.webp", "art/patrol/patrol_nrm.webp", "art/patrol/patrol_mat.webp", "art/drone/drone_col.webp", "art/drone/drone_nrm.webp", "art/drone/drone_mat.webp", "art/ship/mats.webp", "art/saber/saber_bump.webp", "art/rhino/rhino_bump.webp"]
 	const OWN := {"art/vulcan/*": ["VulcanArt", "vulcanart"], "art/an2/*": ["An2Art", "an2art"], "art/saetbyol/*": ["SaetbyolArt", "saetbyolart"], "sounds/s4_*": ["JetVoice", "jetvoice"]}
 	var cfg := ConfigFile.new(); cfg.load("res://export_presets.cfg"); var filters := []
 	for sec in cfg.get_sections(): if cfg.has_section_key(sec, "exclude_filter"): filters.push_back(cfg.get_value(sec, "exclude_filter"))
+	var fine := ", " + ", ".join(LIGHT); var web_too: bool = filters.size() == 4 and [0, 3].all(func(i: int) -> bool: return str(filters[i]).ends_with(fine)); if web_too: for i: int in [0, 3]: filters[i] = str(filters[i]).trim_suffix(fine)
+	# what stands for each there is in the game: the light one beside it
+	for q: String in LIGHT:
+		var at := "res://" + q; var small := at.get_basename() + ("_low.res" if q.ends_with("*_r.res") or q.ends_with("*_l.res") else "_s.webp")
+		if q.contains("*"):
+			var tail := q.get_slice("*", 1); var of := Array(DirAccess.get_files_at(at.get_base_dir())).filter(func(f: String) -> bool: return f.ends_with(tail))
+			if of.is_empty() or not of.all(func(f: String) -> bool: return FileAccess.file_exists(at.get_base_dir() + "/" + f.get_basename() + "_low.res")): web_too = false
+		else:
+			small = {"art/patrol/patrol_0.res": "res://art/patrol/patrol_1.res", "art/ship/mats.webp": "res://art/ship/mats_low.webp"}.get(q, small)
+			if not FileAccess.file_exists(at) or not FileAccess.file_exists(small): web_too = false
 	var left_out := Array(str(filters[0]).split(", ")).filter(func(q: String) -> bool: return q != "tests/*" and q != "*.txt")
 	var scripts := {}; var dirs: Array[String] = ["res://scripts"]
 	while not dirs.is_empty():
@@ -22046,8 +23740,8 @@ func _packs() -> void:
 		if not OWN.has(q) or not Array(DirAccess.get_files_at("res://" + at)).any(func(f: String) -> bool: return f.begins_with(head)): stale.push_back(q); continue
 		var re := RegEx.new(); re.compile("\\b%s\\b|%s" % [OWN[q][0], (at + "/") if head == "" else ("\"" + head)])
 		for f: String in scripts: if not owners.has(f) and re.search(scripts[f]) != null: asked.push_back([f + ".gd", q])
-	check("what the builds leave out (the final chapter's models and sounds, which no stage shows yet) nothing else in the game asks for; all four builds leave out the same. Failing here means a stage now uses one: take its line off exclude_filter in all of export_presets.cfg, and off OWN here",
-		filters.size() == 4 and filters.all(func(q: String) -> bool: return q == filters[0]) and asked.is_empty() and stale.is_empty() and left_out.size() == OWN.size(), [filters.size(), asked, stale])
+	check("what the builds leave out (the final chapter's models and sounds, which no stage shows yet) nothing else in the game asks for; all four builds leave out the same, the web version and the app the finest of your arms, the drone, stage 4's robot and the ship besides, for each of which they have a light one. Failing here means a stage now uses one: take its line off exclude_filter in all of export_presets.cfg, and off OWN here",
+		filters.size() == 4 and web_too and filters.all(func(q: String) -> bool: return q == filters[0]) and asked.is_empty() and stale.is_empty() and left_out.size() == OWN.size(), [filters.size(), asked, stale])
 	# the models' files: each squeezed whole (tools/pack_res.sh), which makes them a quarter smaller
 	var loose := []; dirs = ["res://art", "res://data"]
 	while not dirs.is_empty():
@@ -22264,7 +23958,7 @@ func _giant_fight() -> void:
 		gm.hint = func(t: String, _s: float) -> void: said.push_back(t)
 		var C := {"en": en, "T": en.toys, "pl": pl, "g": g, "gm": gm, "cam": cam, "w": w, "pr": pr, "lt": lt, "t": 0.0, "at": Vector3(0, 0, 58), "said": said, "still": true}
 		var some := ""; for a in OS.get_cmdline_user_args(): if a.begins_with("--part="): some = "," + a.trim_prefix("--part=") + ","
-		for part: Array in [["waits", _gb_waits], ["six", _gb_six], ["guards", _gb_guards], ["limbs", _gb_limbs], ["told", _gb_told], ["flood", _gb_flood], ["hides", _gb_hides], ["walks", _gb_walks], ["guns", _gb_guns], ["turret", _gb_turret], ["coin", _gb_coin], ["ends", _gb_ends], ["sounds", _gb_sounds], ["screens", _gb_screens]]:
+		for part: Array in [["waits", _gb_waits], ["six", _gb_six], ["guards", _gb_guards], ["limbs", _gb_limbs], ["told", _gb_told], ["flood", _gb_flood], ["hides", _gb_hides], ["walks", _gb_walks], ["guns", _gb_guns], ["turret", _gb_turret], ["unseen", _gb_unseen], ["herword", _gb_herword], ["coin", _gb_coin], ["ends", _gb_ends], ["sounds", _gb_sounds], ["screens", _gb_screens]]:
 			if some == "" or some.contains("," + part[0] + ","): (part[1] as Callable).call(C)   # (waits first: he as the stage begins)
 		_gb_new(C)
 	else: check("the boss fight of 5-2: the bathroom built for it, and he in it", false, [w.toy, GiantBoss.me])
@@ -22605,6 +24299,65 @@ func _gb_turret(C: Dictionary) -> void:
 		pts == [[100.0, true], [100.0, true], [pts[2][0], true]] and pts[2][0] > 100.0 and shot == [true, true, true, true, true, false] and step == [false, true] and GB_FAR.keys().all(func(k: String) -> bool: return cost[k] >= roundi(GB_HURTS[k] * 0.4) and off[k] == 0) and int(cost.sweep) == 160 and int(cost.dash) >= 260 and ward == [0.0, 980.0, true], [pts, shot, [t.fired, t.struck_n], step, cost, off, ward])
 	Store.save.law = law; _gb_new(C)
 
+## what stage 6 finished as the elf, and as the orc, leaves you (1.107.0), against him: unseen, he goes for the places where he last knew of you and
+## then thinks you to be, wherever you really are, and what comes down on your very body strikes it all the same (바람걸음: half of it slipped);
+## under 전쟁의 포효 a blow of his hurts and does not carry you off
+func _gb_unseen(C: Dictionary) -> void:
+	var en: Enemies = C.en; var pl: Player = C.pl; var b := _gb_new(C, Vector3(4, 0, 30)); seed(1107); var from: Vector3 = C.at; en.wind = WindWalk.make(C.gm); var w := en.wind; var on := w.press()
+	C.at = Vector3(-46, 0, 12); _kf_stay(C); C.still = false; b.mind.rest = 0.0; b.mind.free = 0.0; var far := [0.0, 99.0]; var did := {}
+	_gb_go(C, 9.0, func() -> bool:
+		far = [maxf(far[0], b.mind._was.distance_to(from)), minf(far[1], b.mind._was.distance_to(pl.pos))]; if not b.mind.act.is_empty(): did[b.mind.act.nm] = true
+		return false)
+	var gone := [on, en.unseen(), en.player == pl, far[0] < 10.0, far[1] > 30.0, did.size() > 0, _kf_lost(C)]
+	b = _gb_new(C, Vector3(-46, 0, 12)); en.wind = WindWalk.make(C.gm); w = en.wind; w.press(); C.at = Vector3(-30, 0, 40); _kf_stay(C); var felt := 0
+	for i in 24:
+		pl.hp = pl.max_hp; b.storm.strike(pl.pos, 3.2, 0.1, GiantBoss.DMG.strike); _gb_go(C, 0.5); felt += int(pl.hp < pl.max_hp)
+	w._end(); _gb_go(C, 0.1); var found := [b.mind._was.distance_to(pl.pos) < 0.01, pl.dodge]
+	b = _gb_new(C); pl.hp = 1000.0; pl.firm = true; b._hurt_at = -9.0; pl.vel = Vector3.ZERO; b.hurt(GiantBoss.DMG.stomp, b.e.pos, 9.0, 7.0, "stomp"); var firm := [pl.hp < 1000.0, pl.vel, pl.launched, pl.toss_on]; pl.firm = false
+	check("the giant and what stage 6 leaves you (1.107.0): nobody of theirs makes you out under 바람걸음, he no more than the rest: he goes for where you were as you vanished and tries round about it, nothing of it finds you at the other end of the room, and once it is over he knows where you are; a bolt that comes down on the very place where you stand strikes you, half of them; under 전쟁의 포효 his blow hurts and leaves you standing",
+		gone == [true, true, true, true, true, true, 0.0] and felt >= 6 and felt <= 18 and found == [true, 0.0] and firm == [true, Vector3.ZERO, false, false], [gone, far, did.keys(), felt, found, firm])
+	_gb_new(C)
+
+## his wife in your ear on his blows (Guide, GuideGiant): you, who see nothing of them, do what she says three tenths of a second after she has begun
+## to say it (as long as _gb_told gives you to see the mark), at a walk, at a run where she says so, or with a jump, and none of them has you, at his quickest neither
+func _gb_herword(C: Dictionary) -> void:
+	var gm: Game = C.gm; var pl: Player = C.pl; var had: Array = (Store.save.cleared as Array).duplicate(); Store.save.cleared = [Store.ST_TOY_BATH]; Guide.answer(true); var got := {}; var bad := []; var words := {}
+	for blow: Array in GB_FAR.keys().map(func(k: String) -> Array: return [k, GB_FAR[k]]):
+		var nm: String = blow[0]; got[nm] = []
+		for f in 3:
+			var b := _gb_face(C, nm, blow[1])
+			if nm == "flop":
+				for i in [0, 1, 2]: _gb_cut(C, i)
+			b.hp[GiantBoss.TORSO] = b.full[GiantBoss.TORSO] * [1.0, 0.5, 0.2][f]; var S := b.mv.stands(); var P := GiantWay.middle(S)
+			if nm == "flop": C.at = Vector3(P.x, 0, P.z) + Vector3(sin(b.mind.yaw), 0, cos(b.mind.yaw)) * float(blow[1]); _kf_stay(C)
+			_gb_go(C, 0.1); pl.hp = pl.max_hp; pl.yaw = atan2(P.x - C.at.x, P.z - C.at.z) + PI; var w := b.mind._make(nm, P, blow[1], S); if w.is_empty(): bad.push_back([nm, f, "cannot"]); continue
+			var G := _gd_new(C); G.rules.push_back(GuideGiant.new()); G.rules[0].G = G; G.rules[0].g = gm; G.rules[0].you = pl; b.mind.begin(w); var H := {"n": 0, "go": Vector3.ZERO, "fast": 0.0, "from": 0.0, "till": 0.0, "up": -1.0}; var due := []; var y0: float = C.at.y
+			_gb_go(C, float(w.marks[0].d) + 3.0, func() -> bool:
+				var T := float(C.t); var way: Vector3 = H.go * (GB_WALK if T < float(H.from) else float(H.fast)); pl.vel = way if T < float(H.till) else Vector3.ZERO; G.update(GB_DT); pl.yaw = atan2(b.e.pos.x - C.at.x, b.e.pos.z - C.at.z) + PI
+				while int(H.n) < G.told.size(): var q: Array = G.told[H.n]; due.push_back([T + 0.3, q[1], q[2]]); words[q[2]] = true; H.n += 1
+				while not due.is_empty() and T >= float(due[0][0]):
+					var d: Array = due.pop_front(); var r := Vector3(cos(pl.yaw), 0, -sin(pl.yaw)); var a := Vector3(-sin(pl.yaw), 0, -cos(pl.yaw))
+					if d[1] == "dodge":
+						var run: bool = str(d[2]).contains("달리"); var k = (GuideRules.RUN if run else GuideRules.WAY).find_key(d[2])
+						H.go = {"left": -r, "right": r, "back": -a, "ahead": a}.get(k, Vector3.ZERO); H.fast = GB_RUN if run else GB_WALK; H.from = T + (0.15 if k != "ahead" else 0.0); H.till = T + 2.5   # (you run where you look: a step aside as you turn to it)
+					elif d[1] == "jump": H.up = T
+				var at: Vector3 = C.at; var air := T - float(H.up)
+				if T < float(H.till) and not w.marks.any(func(m: Dictionary) -> bool: return GiantStorm.on_mark(m, at, 1.0)): H.till = 0.0   # (out of it, and a metre: he stands)
+				if T < float(H.till): var q: Vector3 = at + way * GB_DT; if Phys.collide_at(q.x, y0 + 0.4, q.z, Player.R, 1.2) == null: at = q
+				at.y = y0 + (maxf(0.0, 6.6 * air - 9.5 * air * air) if float(H.up) >= 0.0 else 0.0); C.at = at
+				return b.mind.act.is_empty() and not b.storm.waves.any(func(v: Dictionary) -> bool: return str(v.why) == "ring"))   # (the blow, and the shock it sent)
+			got[nm].push_back(_kf_lost(C)); if _kf_lost(C) > 0.0: bad.push_back([nm, f, _kf_lost(C), G.told])
+			G.leave()
+	var warned := {}   # (what comes too quickly at his last for a word as it comes)
+	for q: Array in [["far", [], 8.0], ["flop", [0, 1, 2, 3], 16.0]]:
+		var b := _gb_new(C, GiantBoss.START + Vector3(0, 0, q[2])); for i: int in q[1]: _gb_cut(C, i)
+		b.hp[GiantBoss.TORSO] = b.full[GiantBoss.TORSO] * 0.2; var G := _gd_new(C); G.rules.push_back(GuideGiant.new()); G.rules[0].G = G; G.rules[0].g = gm; G.rules[0].you = pl; pl.yaw = 0.0
+		_gb_go(C, 24.0, func() -> bool: G.update(GB_DT); return G.told.any(func(t: Array) -> bool: return t[1] == q[0])); warned[q[0]] = G.told.any(func(t: Array) -> bool: return t[1] == q[0]); G.leave()
+	Store.save.cleared = had; Store.settings.guide = false; C.at = Vector3(4, 0, 30)
+	check("his wife in your ear, on his blows ((다음 버전)): you do what she says, three tenths of a second after she has begun, seeing nothing of them yourself: walk the way she calls, or turn to it and run where she says so, and jump on her word; none of the seven has you, whole, hurt or at his last, but for all of him thrown down at the very last, which is over you before you can have turned and run: of that, and of his foot when you stand close by him, she warns you beforehand",
+		got.size() == 7 and got.keys().all(func(k: String) -> bool: return got[k] == [0.0, 0.0, 0.0] or (k == "flop" and got[k].slice(0, 2) == [0.0, 0.0])) and words.has(GuideGiant.LINES.jump) and warned == {"far": true, "flop": true}, [bad, got, words.keys(), warned])
+	_gb_new(C)
+
 ## a coin used beside him: he stands still for half a second, wherever about him you fell (the owner's "중간보스나 보스에겐 약간의 경직(0.5초정도)")
 func _gb_coin(C: Dictionary) -> void:
 	var en: Enemies = C.en; var r := {}
@@ -22714,7 +24467,7 @@ func _gb_screens(C: Dictionary) -> void:
 func _closing() -> void:
 	reset_test_state(); seed(1030); var S := _beast_set(); var en: Enemies = S.en; var gm: Game = S.gm; var was := Gfx.fplus
 	var own := 1 << (Gfx.STAND_IN - 1); var cast := 1 << (MoonShadow.CASTER - 1); var seen := {}; var bad := []
-	for st: int in [2, 3, 14, 1, 5]:
+	for st: int in [2, 3, 14, 1, 5, 4]:
 		gm.begin(st)
 		for e in en.list:
 			var r = e.zb if e.zb != null else (e.art if e.art != null else e.el); if r == null: continue
@@ -22736,7 +24489,7 @@ func _closing() -> void:
 		way.push_back(row); bare.free()
 	Gfx.fplus = was; hand.free(); body.free(); v.free(); var ih := 1 << (Gfx.IN_HAND - 1); var lamps: Array = S.w.lights.map(func(l: Light3D) -> bool: return l.light_cull_mask & own != 0)
 	check("the game closed on a computer (1.103.0; till then the engine stopped there in stage 4-2, and complained after stages 2, 3, 3-2 and 4-1 and in 3인칭): whatever is left out of the picture by its layers stays on one the lamps know and no camera sees: every kind of body's stand-in that casts no shadow just now, the first person's hands in 3인칭, a body before that camera; on the web, where nothing went wrong, on none, as before",
-		seen == {"zombie": 2, "zebra": 3, "rhino": 3, "lionM": 3, "queen": 14, "droneA": 14, "thug": 1, "saber": 5} and bad.is_empty() and way == [[own, ih, cast | own, 1 | cast, own, 1], [0, ih, cast, 1 | cast, 0, 1]] and lamps.size() > 0 and lamps.all(func(q: bool) -> bool: return q)
+		seen == {"zombie": 2, "zebra": 3, "rhino": 3, "lionM": 3, "queen": 14, "droneA": 14, "thug": 1, "saber": 5, "patrol": 4} and bad.is_empty() and way == [[own, ih, cast | own, 1 | cast, own, 1], [0, ih, cast, 1 | cast, 0, 1]] and lamps.size() > 0 and lamps.all(func(q: bool) -> bool: return q)
 		and AoView.SOLID & own == 0 and FileAccess.get_file_as_string("res://scripts/main.gd").contains("cam.set_cull_mask_value(Gfx.STAND_IN, false)"), [seen, bad.slice(0, 6), way, lamps.size()])
 	# ---- 2-2's giant (1.105.0), whose body the lamps leave alone: as he was added he was put on the casters' layer too, which
 	# they light, and taken off it a frame later; closed then, the engine had ten lamps still holding him
@@ -22748,8 +24501,8 @@ func _closing() -> void:
 	for k: String in gi.part: on_him[gi.part[k].layers] = true
 	check("...and 2-2's giant (1.105.0): his body is on the one layer the lamps leave alone from its first frame on, and nothing puts it on the casters' beside, which they light (his stand-in casts for him): put there and taken off again, the engine had the lamps hold him for good",
 		on_him.keys() == [alone] and S.w.lights.all(func(l: Light3D) -> bool: return l.light_cull_mask & alone == 0 and l.light_cull_mask & cast != 0), [on_him.keys(), alone])
-	# ---- a stage begun after another: nothing of the last is left in memory (stage 5's four rooms too since (다음 버전): 5-3's and its light and fire held each other)
-	var were := {}; var left := {}; var stages := [2, 3, 7, 8, 21, 22, Store.ST_ELF, Store.ST_PLAIN, Store.ST_ROAD, Store.ST_ALTAR, Store.ST_TOY, Store.ST_TOY_KITCHEN, Store.ST_TOY_BATH, Store.ST_TOY_LIVING]
+	# ---- a stage begun after another: nothing of the last is left in memory
+	var were := {}; var left := {}; var stages := [2, 3, 7, 8, 21, 22, Store.ST_ELF, Store.ST_PLAIN, Store.ST_ROAD, Store.ST_ALTAR, 4, 15, Store.ST_DUEL, Store.ST_ENDLESS, Store.ST_TOY, Store.ST_TOY_KITCHEN, Store.ST_TOY_BATH, Store.ST_TOY_LIVING]   # (4-1, 4-3, 1-3's duel and 2-N since 1.107.0; stage 5's four rooms since (다음 버전): 5-3's and its light and fire held each other)
 	for i in stages.size() + 1:
 		gm.begin(stages[i] if i < stages.size() else 1)
 		for f in 3: await get_tree().process_frame
@@ -22759,7 +24512,7 @@ func _closing() -> void:
 			if not last.is_empty(): left[stages[i - 1]] = last
 		if i < stages.size(): were[stages[i]] = _whose(gm, en, S.w)
 	var many := stages.map(func(st: int) -> int: return were[st].size())
-	check("a stage begun again leaves nothing of the one before in memory (1.103.0; till then every enemy of 2, 2-1, 3, 3-1 and 3-2, the giant of 2-2, and stage 6's battles with their maps stayed for good, 2 to 8 MB each time): the enemies, their sculpted bodies, the cages', the horde and its wall, the giant, a battle's mode, its map and its people", left.is_empty() and many.min() >= 3 and many[0] >= 200 and many[1] >= 60 and many[4] >= 600 and many[6] > 60, [left, many])
+	check("a stage begun again leaves nothing of the one before in memory (1.103.0; till then every enemy of 2, 2-1, 3, 3-1 and 3-2, the giant of 2-2, and stage 6's battles with their maps stayed for good, 2 to 8 MB each time): the enemies, their sculpted bodies, the cages', the horde and its wall, the giant, a battle's mode, its map and its people; 4-1 and 4-3 with their robots, and 1-3's duel with its one man (1.107.0)", left.is_empty() and many.min() >= 3 and many[0] >= 200 and many[1] >= 60 and many[4] >= 600 and many[6] > 60 and many[10] >= 150 and many[11] >= 37, [left, many])
 	_beast_free(S)
 ## what a stage has made that is counted by who holds it, each [what it is, a weak hold on it]: the enemies and their bodies, the horde and the giant, a
 ## battle of stage 6 with its parts and its fighters, and the stage's own map
@@ -22768,7 +24521,8 @@ func _whose(gm: Game, en: Enemies, w: World) -> Array:
 	for e in en.list:
 		a.push_back([e.type, weakref(e)])
 		for r in [e.zb, e.art, e.el, e.mob, e.big]: if r != null: a.push_back([e.type + "'s", weakref(r)])
-	for q in [["horde", en.horde], ["lab", w.lab], ["safari", w.safari], ["wood", w.wood], ["plain", w.plain], ["road", w.road], ["altar", w.altar], ["rampart", w.rampart], ["ruins", w.ruins], ["battle", gm.rm], ["toy room", w.toy]]: if q[1] != null: a.push_back([q[0], weakref(q[1])])
+	for q in [["horde", en.horde], ["lab", w.lab], ["safari", w.safari], ["wood", w.wood], ["plain", w.plain], ["road", w.road], ["altar", w.altar], ["rampart", w.rampart], ["ruins", w.ruins], ["battle", gm.rm], ["duel", gm.duel], ["toy room", w.toy]]: if q[1] != null: a.push_back([q[0], weakref(q[1])])
+	if w.rampart != null and w.rampart.more: a.push_back(["gates", weakref(w.rampart.gates)]); a.push_back(["posts", weakref(w.rampart.posts)])   # (2-N's, 1.107.0)
 	if GiantBoss.me != null:   # (5-2's, (다음 버전))
 		for q in [GiantBoss.me, GiantBoss.me.rig, GiantBoss.me.mv, GiantBoss.me.way, GiantBoss.me.blows, GiantBoss.me.mind]: a.push_back(["the giant of lightning's", weakref(q)])
 	if gm.rm != null:
@@ -23354,6 +25108,169 @@ func _pc_screen() -> void:
 	check(PC + "the FPS readout has a fifth line there: how long the graphics card was at work on a frame, and which way it is drawn", line == ["그래픽 카드가 일한 시간 12.3ms · 고화질 (Vulkan)", "가벼움 (OpenGL)", "그래픽 카드가 일한 시간 8.0ms · 고화질 (Direct3D 12)"], line)
 	u.free(); await get_tree().process_frame
 
+# ---------------- the giant's wife in your ear, and the choices ((다음 버전)) ----------------
+## 거인의 부인 as a guide (scripts/guide.gd, scripts/guide/), and what is put to you to choose (scripts/choice.gd), the owner's: her lines, in
+## whose hands it lies whether she speaks, when she does and when she keeps quiet, which way she sends you, where her plate lies on the screen;
+## a question and its answers. That what she says before each of the giant's blows keeps him from having you is _giant_fight's ("herword"), the
+## question as the film ends _secret_film's, and with the game's own keys it is all fight.tscn's "secret". Alone too ("-- --only=guide")
+const GD_FILES := {"common": GuideCommon.LINES, "toys": GuideToys.LINES, "kitchen": GuideKitchen.LINES, "giant": GuideGiant.LINES, "living": GuideLiving.LINES}
+const GD_HOT := {"common": ["cover", "behind", "left", "right"], "toys": ["missile", "ram"], "kitchen": ["jump", "bul", "pepper", "hide", "away", "open", "stop"], "giant": ["jump", "sponge", "rain", "open", "out"], "living": ["jump", "bubble", "throat", "mirror", "dizzy"]}   # (said with a blow on its way, or a moment to be used)
+const GD_SIZES := [[Vector2(1280, 720), false, 0.0], [Vector2(1920, 1080), false, 0.0], [Vector2(3840, 2160), false, 0.0], [Vector2(1024, 600), false, 0.0], [Vector2(915, 412), true, 0.0], [Vector2(780, 360), true, 0.0], [Vector2(740, 320), true, 0.0], [Vector2(915, 572), true, 0.0], [Vector2(412, 915), true, 0.0], [Vector2(915, 412), true, 1.0], [Vector2(780, 360), true, 1.0], [Vector2(740, 320), true, 1.0]]   # (the screen, touched?, a camera hole?)
+func _guide() -> void:
+	reset_test_state(); seed(5221); var keep := Snd.keep_log; Store.save.cleared = [Store.ST_TOY_BATH]; Store.fix_save()
+	var w := World.new(); add_child(w); w.build_stage(1); var cam := Camera3D.new(); add_child(cam)
+	var pl := Player.new(); var en := Enemies.new(); add_child(en); var pr := Proj.new(); add_child(pr); en.player = pl; en.proj = pr; en.cam = cam
+	var g := Guns.new(); g.player = pl; g.cam = cam; g.world = w; g.enemies = en; g.proj = pr; pr.player = pl; pr.world = w; pr.enemies = en
+	var fxn := Fx.new(); add_child(fxn); var lt := Loot.new(); add_child(lt); lt.player = pl
+	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn; en.on_kill = gm.on_kill; lt.open_chest = gm.open_chest
+	var C := {"w": w, "cam": cam, "pl": pl, "en": en, "pr": pr, "g": g, "gm": gm, "said": [], "t": 0.0, "at": Vector3.ZERO, "boxes": []}
+	_gd_words(); _gd_plate(C); _gd_talk(C); _gd_way(C); await _gd_choice(); await _gd_with(C)
+	Snd.played.clear(); Snd.keep_log = keep; gm.begin(1)
+	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
+	await get_tree().process_frame; reset_test_state()
+
+## all her lines, by file and key, the names and the numbers put into those that have them
+func _gd_lines() -> Dictionary:
+	var o := {}
+	for f: String in GD_FILES: o[f] = (GD_FILES[f] as Dictionary).duplicate()
+	o.common.last = str(o.common.last) % GuideRules.COUNT[5]
+	for k: String in ["next", "almost"]: var l: String = o.giant[k]; o.giant.erase(k); for i in 4: o.giant["%s %s" % [k, GiantBoss.NAMES[i]]] = GuideGiant.josa(l, i)
+	o["ways"] = GuideRules.WAY.duplicate(); o["runs"] = GuideRules.RUN.duplicate(); o["well"] = {}; for t: String in Guide.WELL: o.well[t] = t
+	return o
+func _gd_words() -> void:
+	var all := _gd_lines(); var bad := []; var n := 0; var hot := 0
+	for f: String in all: for k: String in all[f]:
+		var t: String = all[f][k]; n += 1; var short: bool = f in ["ways", "runs"] or k in GD_HOT.get(f, []); hot += int(short)
+		if t.length() > (Guide.SHORT if short else Guide.LONGEST) or not t.contains("요") or t.contains("니다") or t.contains("%") or t != t.strip_edges(): bad.push_back([f, k, t, t.length()])
+	var arm := [GuideGiant.josa(GuideGiant.LINES.next, 0), GuideGiant.josa(GuideGiant.LINES.almost, 2)]
+	check("the giant's wife in your ear ((다음 버전)): each of her lines is read at a glance, 28 letters at most, one told with a blow on its way 16; polite, her own way of talking (해요), not the game's; the names in them with the right endings",
+		bad.is_empty() and n > 90 and hot == 33 and arm == ["다음은 %s이에요. 여기를 쏘세요" % GiantBoss.NAMES[0], "%s가 거의 부서졌어요. 더 쏘세요" % GiantBoss.NAMES[2]], [bad, n, hot, arm])
+
+## whether she is with you: once 5-2 is cleared, asked once, and the settings' two buttons; in stage 5's rooms and where a stage has rules of its own for her, not in a team mode
+func _gd_with(C: Dictionary) -> void:
+	var gm: Game = C.gm; var o := []; Store.settings = Store.settings0(false); var how := func() -> void: o.push_back([Guide.has(), Guide.asked(), Guide.due(), Guide.on()]); Store.settings = Store.settings0(false)
+	Store.save.cleared = []; how.call(); Store.save.cleared = [Store.ST_TOY_BATH]; how.call(); Guide.answer(true); how.call(); Guide.answer(false); how.call(); Store.save.cleared = []; Guide.answer(true); how.call()
+	check("she is there once 5-2 is cleared; you are asked once, whichever way you answer; and she speaks only if you said yes",
+		o == [[false, false, false, false], [true, false, true, false], [true, true, false, true], [true, true, false, false], [false, true, false, false]], o)
+	Store.save.cleared = [Store.ST_TOY_BATH]; Store.settings.toyMode = "sweep"; Guide.answer(true); var rooms := Store.playable().filter(func(id: int) -> bool: return Guide.covers(id)); var at := {}
+	gm.begin(2); at["2"] = gm.guide != null; var looks := [0]; var look := func(_G: Guide) -> void: looks[0] += 1
+	Guide.rule(2, look); gm.begin(2); (C.en as Enemies).clear(); at["2, with a rule of its own"] = gm.guide != null; (C.pl as Player).chute = false
+	for i in 60: gm.guide.update(1.0 / 60.0)
+	Guide._more.erase(2)
+	for m: String in ["sweep", "rush"]: Store.settings.toyMode = m; gm.begin(Store.ST_TOY); at["5, " + m] = gm.guide != null
+	Store.settings.toyMode = "sweep"; gm.begin(1); at["and gone with the stage"] = Guide.me == null
+	check("she speaks in stage 5's four rooms alone in them, and wherever a stage has rules of its own for her (looked at five times a second); not in a team mode",
+		rooms == [Store.ST_TOY, Store.ST_TOY_KITCHEN, Store.ST_TOY_BATH, Store.ST_TOY_LIVING] and at == {"2": false, "2, with a rule of its own": true, "5, sweep": true, "5, rush": false, "and gone with the stage": true} and looks[0] in [5, 6], [rooms, at, looks])
+	var u := _ui(); u.game = gm; u.guns = gm.guns; u.on_settings = func() -> void: pass
+	add_child(u); u.build(); u.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT); u.size = Vector2(1280, 720); var rows := []; Store.settings.seen = {}; Store.settings.guide = true
+	for had: Array in [[], [Store.ST_TOY_BATH]]:
+		Store.save.cleared = had; u.back_stack.clear(); u.show_screen("menu"); u.open_sub("settings"); await get_tree().process_frame; var r := u.set_body.find_children("*", "HBoxContainer", true, false).filter(func(c: Node) -> bool: return c.has_meta("guide")); rows.push_back(r.size())
+		if r.is_empty(): continue
+		for t: String in ["끄기", "켜기", "끄기"]: (r[0].get_children().filter(func(b: Node) -> bool: return b is Button and (b as Button).text == t)[0] as Button).pressed.emit(); rows.push_back([t, Guide.on(), Guide.asked()])
+	check("the settings (a fight's pause menu too) have her two buttons, 켜기 and 끄기, once she is there; pressed, she speaks or is quiet from that moment, and it is an answer too: she does not ask again",
+		rows == [0, 1, ["끄기", false, true], ["켜기", true, true], ["끄기", false, true]], rows)
+	u.free(); await get_tree().process_frame
+
+## she anew, with no rule but what a check puts forward; and `secs` of it, a twentieth at a time
+func _gd_new(C: Dictionary) -> Guide:
+	if Guide.me != null: Guide.me.leave()
+	var G := Guide.make(C.gm); G.rules.clear(); (C.pl as Player).hp = (C.pl as Player).max_hp; G._hp = (C.pl as Player).hp; (C.pl as Player).chute = false; return G
+func _gd_go(G: Guide, secs: float, each := Callable()) -> void:
+	for i in roundi(secs / 0.05):
+		if each.is_valid(): each.call()
+		G.update(0.05)
+static func _gd_near(a: Array, b: Array, by: float) -> bool: return a.size() == b.size() and range(a.size()).all(func(i: int) -> bool: return absf(float(a[i]) - float(b[i])) <= by)
+static func _gd_at(G: Guide, key: String) -> Array: return G.told.filter(func(q: Array) -> bool: return q[1] == key).map(func(q: Array) -> float: return snappedf(q[0], 0.1))
+## when she speaks: one calm line after another with quiet between, an urgent one at once, the same one ever more seldom, and what matters most every time
+func _gd_talk(C: Dictionary) -> void:
+	var gm: Game = C.gm; gm.begin(1); (C.en as Enemies).clear(); Guide.answer(true); var pl: Player = C.pl; var hot := {"urgent": true}
+	var G := _gd_new(C); _gd_go(G, 60.0, func() -> void: G.order("a", "먼저 이걸 하세요", 1.0); G.order("b", "그보다 이걸 하세요", 2.0))
+	var calm := [_gd_at(G, "b"), _gd_at(G, "a")]; var least := INF; for i in G.told.size() - 1: least = minf(least, float(G.told[i + 1][0]) - float(G.told[i][0]))
+	check("of two calm lines that are due the weightier comes first, the other after it and a quiet of 2.4 s; each again 16 s later at the soonest, then 26 s after that: the more often you have heard it, the more seldom",
+		_gd_near(calm[0], [0.1, 16.1, 41.7], 0.3) and _gd_near(calm[1], [5.1, 21.2, 46.8], 0.4) and least >= Guide.LEAST + Guide.GAP - 0.06, [calm, least])
+	G = _gd_new(C); G.order("a", "먼저 이걸 하세요", 1.0); _gd_go(G, 1.0); G.order("u", "뒤로 피하세요!", 8.0, hot); _gd_go(G, 0.05); var cut := [G.now.key, G.now.urgent]
+	_gd_go(G, 6.0, func() -> void: G.order("v", "피하세요!", 8.0, hot)); cut.append_array([_gd_at(G, "u"), _gd_at(G, "v")]); G.order("w", "앞으로 달리세요!", 8.0, hot); _gd_go(G, 0.05); cut.push_back(_gd_at(G, "w")); _gd_go(G, 2.0, func() -> void: G.order("h", "지금 뛰세요!", 9.0, hot)); cut.push_back(_gd_at(G, "h"))
+	check("an urgent line cuts in on a calm one; the next urgent one that matters no more waits till 4.6 s have gone by since that began, so that she does not talk without end; one that matters most (a boss's blow, a jump) waits for none but the half second in which the last is read",
+		cut[0] == "u" and cut[1] and _gd_near(cut[2], [1.0], 0.11) and _gd_near(cut[3], [5.7], 0.2) and cut[4] == [] and cut[5].size() == 1 and absf(float(cut[5][0]) - 7.1) < 0.2, cut)
+	G = _gd_new(C); _gd_go(G, 20.0, func() -> void: G.order("h", "지금 뛰세요!", 9.0, {"urgent": true, "every": 2.0})); var each_ := _gd_at(G, "h")
+	G = _gd_new(C); _gd_go(G, 24.0, func() -> void: G.order("u", "뒤로 피하세요!", 8.0, hot)); var tired := _gd_at(G, "u"); pl.hp -= 50.0; _gd_go(G, 14.0, func() -> void: G.order("u", "뒤로 피하세요!", 8.0, hot)); var sore := _gd_at(G, "u").slice(tired.size())
+	check("a jump is told every time, the fourth as the first; a lighter danger ever more seldom (4.6 s, 7.4 s, 10.1 s), and once it has hurt you in spite of that, soon again",
+		each_.size() in [9, 10] and _gd_near(tired, [0.1, 4.7, 12.1, 22.2], 0.4) and sore.size() == 2 and absf(float(sore[1]) - float(sore[0]) - 7.4) < 0.4 and absf(float(sore[0]) - float(tired[-1]) - 4.7) < 0.3, [each_, tired, sore])
+	var well := []
+	for hurt: bool in [false, true]:
+		G = _gd_new(C); _gd_go(G, 26.0); G.order("u", "뒤로 피하세요!", 8.0, hot); _gd_go(G, 0.5); if hurt: pl.hp -= 40.0   # (none in the first half minute)
+		_gd_go(G, 6.0); G.order("u", "뒤로 피하세요!", 8.0, hot); _gd_go(G, 6.0); well.append_array(_gd_at(G, "well"))
+	G = _gd_new(C); G.order("a", "먼저 이걸 하세요", 1.0); _gd_go(G, 0.5); var off := [G.now.is_empty()]; Guide.answer(false); _gd_go(G, 8.0, func() -> void: G.order("b", "그보다 이걸 하세요", 2.0)); off.append_array([G.now.is_empty(), G.told.size()]); Guide.answer(true); _gd_go(G, Guide.GAP + 0.2, func() -> void: G.order("b", "그보다 이걸 하세요", 2.0)); off.push_back(G.told.size()); Guide.tell("이리 오세요", {"key": "tale"}); off.push_back(G.now.text)
+	check("out of a danger she has told you of, unhurt, you hear a word of praise as soon as she has said her line, once in 45 s; hurt, none for it. Turned off she is still at the next moment and stays so, on again she speaks; a stage's own line is said at once, over hers",
+		_gd_near(well, [28.1, 34.6], 0.4) and off == [false, true, 1, 2, "이리 오세요"], [well, off])
+	G.leave()
+
+## the way she sends you: out of what is coming, the short way as you look, never into a wall; behind what to go
+func _gd_way(C: Dictionary) -> void:
+	_pt_new(C); (C.gm as Game).guide = null; var pl: Player = C.pl; var R := GuideRules.new(); R.G = _gd_new(C); R.g = C.gm; R.you = pl; var bad := []; var short := 0; var n := 0
+	for i in 300:
+		pl.yaw = randf() * TAU; var B: Array = []
+		for j in 1 + i % 2: var r := randf_range(1.2, 3.4); var a := randf() * TAU; B.push_back([pl.pos + Vector3(sin(a), 0, cos(a)) * r * randf_range(0.0, 0.9), r])
+		var hit := func(p: Vector3) -> bool: return B.any(func(b: Array) -> bool: return R.flat(b[0], p) < float(b[1]))
+		var word := R.aside(hit); var way = GuideRules.WAY.find_key(word); var to := {"left": -R.right(), "right": R.right(), "back": -R.ahead(), "ahead": R.ahead()}; var out := {}
+		for k: String in to: for d in range(9, 67, 7): if not out.has(k) and not hit.call(pl.pos + (to[k] as Vector3) * d * 0.1): out[k] = d * 0.1
+		n += 1; if not out.has(way): bad.push_back([word, out])
+		elif float(out[way]) <= float(out.values().min()) + 1.01: short += 1
+	check("the way she calls out leads out of what is coming, out of two at once too, by the shortest of the four (a metre more rather to the side than back or ahead)", bad.is_empty() and short == n and n == 300, [bad.slice(0, 5), short, n])
+	pl.yaw = 0.0; var at: Vector3 = pl.pos; var one := func(p: Vector3) -> bool: return p.x - at.x > -1.9 and p.x - at.x < 2.6 and absf(p.z - at.z) < 3.5
+	var says := [R.aside(one)]; _pt_box(C, Vector3(-1.4, 0, -4), Vector3(-1.1, 2.6, 4)); says.push_back(R.aside(one)); _pt_box(C, Vector3(1.1, 0, -4), Vector3(1.4, 2.6, 4)); says.push_back(R.aside(one)); _pt_box(C, Vector3(-1.4, 0, 1.0), Vector3(1.4, 2.6, 1.3)); says.push_back(R.aside(one)); _pt_box(C, Vector3(-1.4, 0, -1.3), Vector3(1.4, 2.6, -1.0)); says.push_back(R.aside(one))
+	var sides := [Vector3(0, 0, -5), Vector3(5, 0, 0), Vector3(0, 0, 5), Vector3(-5, 0, 0)].map(func(d: Vector3) -> String: return R.side(at + d))
+	_pt_new(C); _pt_box(C, Vector3(-0.2, 0, 2.0), Vector3(0.2, 2.4, 6.6)); var from: Vector3 = C.at + Vector3(-6.0, 2.0, 0.0); var hid := R.cover(from); var safe: bool = hid != Vector3.INF and not Phys.line_of_sight(from, hid) and R.flat(hid, C.at) < 6.7
+	_pt_new(C); var none := R.cover(from)
+	check("...never into a wall: what is walled off is left out, and with every way walled off she only says to get out; and behind what to go when something is about to burst: a place it does not see, none where there is none",
+		says == ["왼쪽으로 피하세요!", "오른쪽으로 피하세요!", "뒤로 피하세요!", "앞으로 달리세요!", "피하세요!"] and sides == ["앞", "오른쪽", "뒤", "왼쪽"] and safe and none == Vector3.INF, [says, sides, hid - (C.at as Vector3), none])
+	Guide.me.leave()
+
+## where her plate lies: whole on the screen, over nothing that lies low there, each line in it whole, at every size of screen
+func _gd_plate(_C: Dictionary) -> void:
+	var M = load("res://scripts/main.gd"); var font: Font = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-SemiBold.ttf"); var all := _gd_lines(); var bad := []; var n := 0; var small := 99; var rows := 0; var low := INF
+	for q: Array in GD_SIZES:
+		var s: Vector2 = q[0]; var ins: Array = [32.0, 0.0, 24.0, 0.0] if q[2] == 1.0 else [0.0, 0.0, 0.0, 0.0]
+		for own: Array in ([[]] if not q[1] else [[], ["turret"], ["wind"], ["cry"], ["whisper", "wings"]]):
+			var lay := ToyHud.layout(s, q[1], ins); var avoid: Array = [lay.battery, lay.tray]
+			if q[1]: avoid.push_back(M.touch_rects_for(s, ins, true).pad)
+			if q[1]: for b: Array in M.touch_buttons_for(s, ins, false, false, false, true, own.has("turret"), own.filter(func(k: String) -> bool: return k != "turret"), true).values(): avoid.push_back(Rect2((b[0] as Vector2) - Vector2.ONE * float(b[1]), Vector2.ONE * float(b[1]) * 2.0))
+			var heat := Hud.heat_rect(s, q[1])
+			for f: String in all: for k: String in all[f]:
+				var L := GuideUi.lay(s, all[f][k], font, avoid, heat.position.y - 30.0); var p: Rect2 = L[0]; var fs: int = L[2]; n += 1; small = mini(small, fs); rows = maxi(rows, L[1].size()); low = minf(low, p.position.y / s.y)
+				if not Rect2(Vector2.ZERO, s).encloses(p): bad.push_back([s, own, k, "off the screen", p])
+				if p.intersects(heat): bad.push_back([s, own, k, "the heat bar", p])
+				for a: Rect2 in avoid: if a.size.x > 0.0 and p.intersects(a): bad.push_back([s, q[2], own, k, "over", a, p])
+				for t: String in L[1]: if font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > p.size.x - (p.size.y - 10.0) - 16.0: bad.push_back([s, own, k, "cut short", t])
+				if "".join(L[1]).replace(" ", "") != str(all[f][k]).replace(" ", ""): bad.push_back([s, own, k, "words lost", L[1]])
+	var lips := range(6).map(func(i: int) -> int: return GuideUi.mouth("아어우 !", i * GuideUi.SYLLABLE + 0.01))
+	check("her plate lies low in the middle, whole, clear of the battery, the tray, a gun's heat, a touch screen's arrows and every button of it (whatever stage 6 left you), on computers, phones, a tablet, upright and beside a camera hole; each line whole in one or two rows, its letters 12 at the least; her lips go with its syllables",
+		bad.is_empty() and n > 4000 and small >= 12 and rows == 2 and low > 0.5 and lips == [2, 2, 1, 0, 0, 0], [bad.slice(0, 8), bad.size(), n, small, rows, low, lips])
+
+## something put to you to choose (Main.ask_choice's Choice): what is seen of it, at every size of screen, how it is answered, and her advice
+func _gd_choice() -> void:
+	var u := _ui(); add_child(u); var c := Choice.make(u); c.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT); c.size = Vector2(1280, 720); Store.save.cleared = [Store.ST_TOY_BATH]; Store.settings.guide = false; Choice.made = {}; var got := []; var then := func(i: int) -> void: got.push_back(i)
+	var Q := {"title": "문이 둘 있습니다. 어디로 갈까요?", "text": "한 번 고르면 되돌아올 수 없습니다", "of": ["왼쪽 문으로 들어갑니다", ["오른쪽 문으로 들어갑니다", "안에서 물소리가 들립니다"], "돌아갑니다"], "advice": 1, "why": "물이 있으면 로봇들이 약해져요", "key": "door"}
+	c.open(Q, then); c.take(1); c._process(Choice.GUARD * 0.5); c.take(0); var early := [got.duplicate(), c.on()]; c._process(Choice.GUARD); c.take(7); c.key(KEY_5); c.key(KEY_A); early.push_back(got.duplicate()); c.key(KEY_2); var by := [got.duplicate(), c.on(), Choice.made.duplicate()]
+	c.open({"title": "가", "of": ["나", "다"]}, then); c._process(1.0); c.key(KEY_KP_1); c.open({"title": "가", "of": ["나", "다"]}, then); c._process(1.0); c.bs[1].pressed.emit(); by.append_array([got.duplicate(), Choice.made.duplicate()]); c.open(Q, then); c.shut(); c.take(0); by.push_back(got.size())
+	check("a choice ((다음 버전), for the last chapter's endings): 1 to 4, the keypad's, a press on an answer; nothing answers it in its first 0.6 s (a shot, a skipped film), nor any other key; what was answered is kept under its name; the stage left in the middle of it, nothing is answered",
+		early == [[], true, []] and by == [[1], false, {"door": 1}, [1, 0, 1], {"door": 1}, 3], [early, by])
+	var bad := []; var her := []
+	for on: bool in [false, true]:
+		Store.settings.guide = on
+		for q: Array in GD_SIZES:
+			for of: Array in [Guide.ASK.of, Q.of, ["한 명도 두고 가지 않습니다", "먼저 폭탄부터 멈춥니다", "거인에게 도움을 청합니다", ["아무것도 하지 않습니다", "시간이 다 되면 문이 닫힙니다"]]]:
+				var s: Vector2 = q[0]; c.size = s; u.is_touch = q[1]; var ask: Dictionary = Q.duplicate(); ask.of = of; c.open(ask, then); await get_tree().process_frame; c.layout(); await get_tree().process_frame; var P := c.panel.get_global_rect(); var full := Rect2(Vector2.ZERO, s)
+				if not full.encloses(P): bad.push_back([s, of.size(), on, "off the screen", P])
+				for i in c.bs.size():
+					var b := c.bs[i]; var r := b.get_global_rect(); if r.size.y < 44.0 or r.size.x < 60.0 or not P.encloses(r): bad.push_back([s, on, "answer", i, r, P])
+					if u.f_bold.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x > r.size.x - 8.0: bad.push_back([s, on, "cut short", b.text, r])
+					for j in i: if c.bs[j].get_global_rect().intersects(r): bad.push_back([s, on, "one on another", i, j])
+				if q == GD_SIZES[0] and of == Q.of: her.push_back(c.panel.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == Q.why))
+				c.shut()
+	check("...at every size of screen it is whole, its answers 44 high and more, beside one another where there is room and else one under another, none cut short; what the giant's wife would choose and why only for whoever lets her guide them", bad.is_empty() and her == [false, true], [bad.slice(0, 6), bad.size(), her])
+	Choice.made = {}; c.free(); u.free(); await get_tree().process_frame
+
 # ---------------- 작아지는 약 and 돌아오는 약 ((다음 버전)) ----------------
 ## what the 주인공 brings out of the giant's medicine store (scripts/potion.gd): when the two are theirs, how long a change takes and
 ## what it holds up, what of you becomes a tenth and what stays as it was (the owner's: "변신하는 시간5초가 걸리고 체력은 변하지
@@ -23365,7 +25282,7 @@ func _potions() -> void:
 	var pl := Player.new(); var en := Enemies.new(); add_child(en); var pr := Proj.new(); add_child(pr); en.player = pl; en.proj = pr; en.cam = cam
 	var g := Guns.new(); g.player = pl; g.cam = cam; g.world = w; g.enemies = en; g.proj = pr; pr.player = pl; pr.world = w; pr.enemies = en
 	var fxn := Fx.new(); add_child(fxn); var lt := Loot.new(); add_child(lt); lt.player = pl; var said := []
-	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn; en.on_kill = gm.on_kill; lt.open_chest = gm.open_chest; gm.potion_how = func() -> String: return "B 키로"
+	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn; en.on_kill = gm.on_kill; lt.open_chest = gm.open_chest; gm.potion_how = func() -> String: return "Y 키로"
 	gm.hint = func(t: String, _s: float) -> void: said.push_back(t)
 	var C := {"w": w, "cam": cam, "pl": pl, "en": en, "pr": pr, "g": g, "gm": gm, "said": said, "t": 0.0, "at": Vector3.ZERO, "boxes": []}
 	_pt_yours(C); _pt_drunk(C); _pt_body(C); _pt_hit(C); _pt_room(C); _pt_ends(C); _pt_screen(C); await _pt_told(C)
@@ -23520,22 +25437,22 @@ func _pt_screen(C: Dictionary) -> void:
 	for q: Array in [[Vector2(915, 412), [0.0, 0.0, 0.0, 0.0]], [Vector2(780, 360), [0.0, 0.0, 0.0, 0.0]], [Vector2(740, 320), [0.0, 0.0, 0.0, 0.0]], [Vector2(915, 572), [0.0, 0.0, 0.0, 0.0]], [Vector2(412, 915), [0.0, 0.0, 0.0, 0.0]], [Vector2(915, 412), [32.0, 0.0, 24.0, 0.0]], [Vector2(780, 360), [32.0, 0.0, 24.0, 0.0]], [Vector2(740, 320), [32.0, 0.0, 24.0, 0.0]]]:
 		for throws: bool in [false, true]:
 			for jet: bool in [false, true]:
-				for tower: bool in [false, true]:
-					var s: Vector2 = q[0]; var b: Dictionary = M.touch_buttons_for(s, q[1], jet, false, false, throws, tower, true); var was: Dictionary = M.touch_buttons_for(s, q[1], jet, false, false, throws, tower); var c: Vector2 = b.potion[0]; var r: float = b.potion[1]; n += 1
+				for tower: Array in [[], ["turret"], ["wind"], ["cry"], ["whisper", "wings"]]:   # (nobody's, then what each people's run of stage 6 leaves you: one people to a game)
+					var s: Vector2 = q[0]; var own: Array = tower.filter(func(k: String) -> bool: return k != "turret"); var b: Dictionary = M.touch_buttons_for(s, q[1], jet, false, false, throws, tower.has("turret"), own, true); var was: Dictionary = M.touch_buttons_for(s, q[1], jet, false, false, throws, tower.has("turret"), own); var c: Vector2 = b.potion[0]; var r: float = b.potion[1]; n += 1
 					if b.size() != was.size() + 1 or was.keys().any(func(k: String) -> bool: return b[k] != was[k]): bad.push_back([q, throws, jet, tower, "the others moved"])
 					if r * 2.0 < 44.0 or not Rect2(Vector2.ZERO, s).encloses(Rect2(c - Vector2.ONE * r, Vector2.ONE * r * 2.0)): bad.push_back([q, throws, jet, tower, "size or off the screen"])
 					for k: String in was: if c.distance_to(was[k][0]) < r + float(was[k][1]) + 2.0: bad.push_back([s, q[1][0], throws, jet, tower, k, c.distance_to(was[k][0]) - r - float(was[k][1])])
 					var rr: Dictionary = M.touch_rects_for(s, q[1], throws); rr["words"] = Rect2(s * 0.5 + Vector2(-60.0, 40.0), Vector2(120.0, 76.0)); rr["cross"] = Rect2(s * 0.5 - Vector2.ONE * 30.0, Vector2.ONE * 60.0)
 					if throws: rr["cans"] = Rect2(16.0 + q[1][0], s.y / 2.0 + 218.0, cans, 46.0) if s.y > s.x * 1.1 else Rect2((s.x + q[1][0] - q[1][2] - cans) / 2.0, s.y - 62.0, cans, 46.0)   # (stage 5's bedtime: 탄산 캔 12, Main._touch_pills)
 					for k: String in rr: if c.clamp((rr[k] as Rect2).position, (rr[k] as Rect2).end).distance_to(c) < r: bad.push_back([s, q[1][0], throws, jet, tower, k])
-	check("...and that button, 약: 50 across and more, at every size of phone and tablet, clear of all the others (the turret's, the jetpack's way down, stage 5's things to throw), of the arrows, the map, the words under the crosshair and bedtime's cans; none of them moved for it", bad.is_empty() and n == 64, [bad.slice(0, 12), bad.size(), n])
+	check("...and that button, 약: 50 across and more, at every size of phone and tablet, clear of all the others (the turret's or whatever else stage 6 left you, the jetpack's and the wings' way down, stage 5's things to throw), of the arrows, the map, the words under the crosshair and bedtime's cans; none of them moved for it", bad.is_empty() and n == 160, [bad.slice(0, 12), bad.size(), n])
 
 ## what tells you of them besides the film, which may be skipped: the result sheet of the clear that gave you them, the settings' keys, the codex
 func _pt_told(C: Dictionary) -> void:
 	var gm: Game = C.gm; var had: Array = (Store.save.cleared as Array).duplicate(); Store.save.cleared = []; gm.begin(19); (C.en as Enemies).clear(); var u := _ui(); u.game = gm; u.guns = gm.guns; u.on_settings = func() -> void: pass
 	add_child(u); u.build(); u.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT); u.size = Vector2(1280, 720); u.safe = [0.0, 0.0, 0.0, 0.0]; u.is_touch = false; var L: LawUi = u.law_ui
 	var look := func(touch: bool) -> Array:
-		u.is_touch = touch; u.back_stack.clear(); u.show_screen("menu"); u.open_sub("settings"); var t := _words(u.set_body); u.back(); u.is_touch = false; return [t.contains("작아지는 약 · 돌아오는 약 · 약 버튼 마시기"), t.contains("작아지는 약 · 돌아오는 약 · B 마시기"), Codex.guns().filter(func(c: Dictionary) -> bool: return str(c.name) == "작아지는 약").size()]
+		u.is_touch = touch; u.back_stack.clear(); u.show_screen("menu"); u.open_sub("settings"); var t := _words(u.set_body); u.back(); u.is_touch = false; return [t.contains("작아지는 약 · 돌아오는 약 · 약 버튼 마시기"), t.contains("작아지는 약 · 돌아오는 약 · Y 마시기"), Codex.guns().filter(func(c: Dictionary) -> bool: return str(c.name) == "작아지는 약").size()]
 	var o := [look.call(false), look.call(true)]; Store.save.cleared = [Store.ST_TOY_BATH]; gm.result = "clear"; var bad := []
 	for q: Array in [[Vector2(1280, 720), [0.0, 0.0, 0.0, 0.0]], [Vector2(915, 412), [32.0, 0.0, 24.0, 0.0]], [Vector2(780, 360), [32.0, 0.0, 24.0, 0.0]], [Vector2(740, 320), [0.0, 0.0, 0.0, 0.0]], [Vector2(412, 915), [0.0, 0.0, 0.0, 0.0]]]:
 		u.size = q[0]; u.safe = q[1]; u.is_touch = q[0].x < 1000.0; u.layout(); u.back_stack.clear(); u.show_result("clear"); await get_tree().process_frame; await get_tree().process_frame; for t: String in _cs_look(u, q[0], q[1], "over"): bad.push_back([q[0], t])
@@ -23545,7 +25462,7 @@ func _pt_told(C: Dictionary) -> void:
 	u.is_touch = false; u.size = Vector2(1280, 720); u.safe = [0.0, 0.0, 0.0, 0.0]; u.layout(); o.append_array([u.cur, L.said.text if L.said != null else ""]); gm.result = "dead"; u.show_result("dead"); o.push_back(L.said != null)
 	gm.begin(19); (C.en as Enemies).clear(); gm.result = "clear"; u.show_result("clear"); o.push_back(L.said != null); gm.result = ""; o.append_array([look.call(false), look.call(true)]); var card: Dictionary = Codex.guns()[-1]; var rows := " / ".join((card.rows as Array).map(func(q: Array) -> String: return "%s %s" % [q[0], q[1]]))
 	check("the clear that gives you the two says so on its result sheet too, and how to drink them (whoever skipped the film knows), at every size of screen; not a fall, nor a clear with them yours already; from then on they are among the settings' keys, a finger's button on a touch screen, and in the codex with their numbers",
-		o == [[false, false, 0], [false, false, 0], "over", "작아지는 약과 돌아오는 약을 얻었습니다 · 다음 싸움부터 B 키로 마십니다", false, false, [false, true, 1], [true, false, 1]] and bad.is_empty() and ["10분의 1", "5초", "체력 · 이동속도", "스테이지 1부터 5까지"].all(func(t: String) -> bool: return rows.contains(t)), [o, bad, rows])
+		o == [[false, false, 0], [false, false, 0], "over", "작아지는 약과 돌아오는 약을 얻었습니다 · 다음 싸움부터 Y 키로 마십니다", false, false, [false, true, 1], [true, false, 1]] and bad.is_empty() and ["10분의 1", "5초", "체력 · 이동속도", "스테이지 1부터 5까지"].all(func(t: String) -> bool: return rows.contains(t)), [o, bad, rows])
 	u.queue_free(); Store.save.cleared = had; gm.begin(1)
 
 # ---------------- the film once 5-2 is cleared ((다음 버전)) ----------------
@@ -23584,7 +25501,7 @@ func _secret_film() -> void:
 	var pl := Player.new(); var en := Enemies.new(); add_child(en); var pr := Proj.new(); add_child(pr); en.player = pl; en.proj = pr; en.cam = cam; pr.player = pl; pr.world = w; pr.enemies = en
 	var g := Guns.new(); g.player = pl; g.cam = cam; g.world = w; g.enemies = en; g.proj = pr; var fxn := Fx.new(); add_child(fxn); var lt := Loot.new(); add_child(lt); lt.player = pl
 	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn; en.on_kill = gm.on_kill; gm.begin(19); en.clear()
-	gm.potion_how = func() -> String: return "B 키로"
+	gm.potion_how = func() -> String: return "Y 키로"
 	var ct := Cut.new(); add_child(ct); ct.cam = cam; ct.player = pl; ct.game = gm; ct.world = w; ct.enemies = en; ct.fx = fxn; var glass := Control.new(); add_child(glass); ct.build_overlay(glass, ThemeDB.fallback_font, ThemeDB.fallback_font)
 	var room: Dictionary = (w.toy as ToyBathroom).art.drawn; var done := [0]; var end := func() -> void: done[0] += 1
 	var stage := func() -> Array:
@@ -23610,7 +25527,18 @@ func _secret_film() -> void:
 		if not card.is_empty() and gone.is_empty() and not ct.cap_title.visible: gone = [ct.say.text, ct.cap_sub.visible]
 	var draw1 := randi(); var ms := (Time.get_ticks_msec() - t0) / maxf(steps, 1)
 	check("watched to its end it says its seventeen lines in the lower bar, and as you hold your two what they are called and how to drink them, till she takes hers; the stage is as it was, and the game's random numbers are not touched",
-		said == SF_LINES and card == ["작아지는 약 · 돌아오는 약", "B 키로 마시면 5초 뒤 키가 10분의 1로 · 다시 마시면 돌아옵니다"] and gone == [SF_LINES[14], false] and done[0] == 3 and not ct.active() and stage.call() == was and draw0 == draw1, [said, card, gone, done[0], stage.call() == was, draw0 == draw1, "%d steps, %d ms each" % [steps, ms]])
+		said == SF_LINES and card == ["작아지는 약 · 돌아오는 약", "Y 키로 마시면 5초 뒤 키가 10분의 1로 · 다시 마시면 돌아옵니다"] and gone == [SF_LINES[14], false] and done[0] == 3 and not ct.active() and stage.call() == was and draw0 == draw1, [said, card, gone, done[0], stage.call() == was, draw0 == draw1, "%d steps, %d ms each" % [steps, ms]])
+	# ---- the question at its end ((다음 버전)): whether his wife may guide you
+	var ask := func() -> void: done.push_back("asked")
+	var word := []
+	for yes: bool in [true, false]:
+		done.resize(1); done[0] = 0; ct.start_secret(end, ask); go.call(3.0); var fi: GiantSecret = ct.film; fi._cut_to(SF_SHOTS.size() - 1, 0.0); go.call(3.0); var before := [done.size(), GiantSecret.shot_of(fi.shot).name]; go.call(3.0); go.call(9.0); var asked := [done.slice(1), GiantSecret.shot_of(fi.shot).name, fi.asking, ct.active(), done[0], ct.fade.color.a if ct.fade != null else 0.0, ct.veil.color.a if ct.veil.visible else 0.0]
+		ct.press(); go.call(0.5); var held_ := [ct.active(), done[0], fi.asking]; Snd.played.clear(); ct.answered(yes); go.call(1.0); var now := [GiantSecret.shot_of(fi.shot).name, ct.say.text]; go.call(4.4); word.push_back([before, asked, held_, now, done[0], ct.active(), ct.film == null, stage.call() == was, Snd.played.count("guide_yes"), Snd.played.count("guide_no"), done.slice(1)])
+	done.resize(1); done[0] = 0; ct.start_secret(end, ask); go.call(3.0); ct.press(); go.call(0.1); var sk := [ct.active(), ct.film != null and ct.film.asking, done.slice(1), done[0]]; go.call(2.0); sk.append_array([done.slice(1), ct.veil.color.a if ct.veil.visible else 0.0]); ct.abort(); sk.append_array([ct.active(), done[0], stage.call() == was])
+	done.resize(1); done[0] = 0; ct.start_secret(end, ask); ct.skip(); sk.append_array([done.duplicate(), ct.active()]); done.resize(1); done[0] = 0
+	check("whoever has still to say whether she may guide them is asked as it ends: she sits in the ear and waits, as long as it takes, nothing answers but the question itself; to a yes and to a no she says a word of her own, and it is over. A press before it goes straight to the question; before the film is built it is simply over (Main asks then)",
+		word == [[[1, "ear"], [["asked"], "ask", true, true, 0, 0.0, 0.0], [true, 0, true], ["yes", GiantTale.YES], 1, false, true, true, 1, 0, ["asked"]], [[1, "ear"], [["asked"], "ask", true, true, 0, 0.0, 0.0], [true, 0, true], ["no", GiantTale.NO], 1, false, true, true, 0, 1, ["asked"]]]
+		and sk == [true, true, ["asked"], 0, ["asked"], 0.0, false, 0, true, [1], false], [word, sk])
 	await get_tree().create_timer(0.6).timeout
 	check("the storage's hum fades by itself once the film is over", Snd._hums.all(func(h) -> bool: return not h.p.playing), Snd._hums.map(func(h) -> Array: return [h.name, h.p.playing]))
 	var held := [_sf_held("man"), _sf_held("woman")]
@@ -23723,3 +25651,2116 @@ func _sf_top(m: ArrayMesh, at: Vector3) -> float:
 			var hit = Geometry3D.ray_intersects_triangle(at + Vector3(0, 1, 0), Vector3.DOWN, a, b, c)
 			if hit != null: top = maxf(top, hit.y)
 	return top
+# ---- (1.106.0, the owner's, C-23: "최고그래픽은 화질과 그래픽을 사양상관없이 최고로 하는것에 신경쓰고") what 최고 adds (scripts/finest.gd, lawn.gd)
+const FI := "최고 (1.106.0): "
+func _finest106() -> void:
+	reset_test_state(); seed(1106); var was := Gfx.fplus; var S := _beast_set(); var gm: Game = S.gm; var w: World = S.w; var fxn: Fx = S.fx
+	# ---- on where 최고 is chosen by hand, and only there; and all as it was wherever it is not
+	var state := func() -> Dictionary:
+		var m := w.moon; var own := Finest._own.map(func(q: Array) -> Array: var o = q[0].get_ref(); return [] if o == null else (q[1] as Dictionary).keys().map(func(k: String) -> Variant: return o.get(k)))
+		return {"ssr": w.env.ssr_enabled, "moon": [m.directional_shadow_mode, m.directional_shadow_max_distance, m.directional_shadow_blend_splits, m.light_angular_distance], "lamps": w.lights.filter(func(l: OmniLight3D) -> bool: return l.shadow_enabled).size(), "wide": w.lights[0].light_size,
+			"lawn": w.lawn != null, "seem": [Gfx.seem, Gfx.seem_far], "ao": [w.ao.fine, w.ao.mat.get_shader_parameter("taps"), w.ao.mat.get_shader_parameter("max_px")], "own": own, "ship": ShipArt.mirror}
+	var set_to := func(mode: String, level: int, fp := true, web := false) -> Dictionary: Gfx.fplus = fp; w.web = web; w.gfx_mode = mode; w.gfx_apply(level); return state.call()
+	set_to.call("great", 6); Finest._own.clear()   # (what earlier checks' rooms gave it to polish: with its own numbers now)
+	var rows := {}; var odd := []; var shone := {}
+	for st: int in [1, 6, 3, 7, 4, 17]:
+		Gfx.fplus = true; w.gfx_mode = "great"; w.gfx_apply(6); gm.begin(st); var a: Dictionary = state.call(); var b: Dictionary = set_to.call("high", 7)
+		rows[st] = [b.ssr, b.lawn, b.lamps, b.moon[0], b.moon[1], b.seem, b.ao[0]]; if not b.ship: odd.push_back([st, "the ship's floor does not mirror"])   # (3-1 and the ship polish nothing: what counts there is what is left of the stages before)
+		shone[st] = Finest._own.filter(func(q: Array) -> bool: return q[0].get_ref() != null and (q[2] as Dictionary).keys().any(func(k: String) -> bool: return q[1][k] != q[2][k])).size()
+		if a.own == b.own and shone[st] > 0: odd.push_back([st, "the floor does not shine"])
+		for other: Array in [["great", 6, true, false], ["auto", 7, true, false], ["high", 7, false, false], ["high", 7, true, true], ["low", 0, true, false]]:
+			if not other[2]: set_to.call("great", 6)   # (a game keeps to one renderer from its start)
+			var c: Dictionary = set_to.callv(other); set_to.call("great", 6); var back: Dictionary = state.call()
+			if c.ssr or c.lawn or c.lamps > 0 or c.wide > 0.0 or c.ao[0] or c.ship or c.own != a.own or c.seem == Finest.SEEM: odd.push_back([st, other, c])
+			if back != a: odd.push_back([st, other, "not as it was", a, back])
+			set_to.call("high", 7)
+		set_to.call("high", 7); gm.begin(st); var again: Dictionary = state.call()   # (a stage begun at 최고, as it is when it is chosen in the menu)
+		if again.ssr != b.ssr or again.lawn != b.lawn or again.lamps != b.lamps or again.moon != b.moon: odd.push_back([st, "begun at 최고", again])
+	var room := DirectionalLight3D.SHADOW_ORTHOGONAL; var open := DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	check(FI + "chosen by hand on the computer's own renderer, it brings mirrors where floors shine (1-1's wet docks, stage 3's tiles, the ship's floors (since 1.107.0 by a shader of their own, ShipArt.mirrors), the kitchen), the shadows of the four nearest lamps, the moon's and the sun's as far as 160 m in the open, finer meshes farther off and finer occlusion; not on 자동's highest step, on another level, on the light renderer nor on the web, where every number is what it was",
+		odd.is_empty() and rows == {1: [false, false, 4, open, 160.0, Finest.SEEM, true], 6: [true, false, 4, open, 160.0, Finest.SEEM, true], 3: [true, false, 4, open, rows[3][4], Finest.SEEM, true], 7: [false, true, 4, open, 160.0, Finest.SEEM, true], 4: [true, false, 4, open, rows[4][4], Finest.SEEM, true],
+			17: [true, false, 4, room, rows[17][4], Finest.SEEM, true]} and shone[6] == 1 and shone[3] > 0 and shone[4] == shone[7] and shone[17] > 6, [odd.slice(0, 3), rows, shone])
+	var named := []
+	for r: String in Finest.ROOMS:
+		for n: String in Finest.ROOMS[r]:
+			var plain := RoomArt.mat("no such stuff") as BaseMaterial3D; var m := RoomArt.mat(n)   # (a name RoomArt does not know gives the plain stuff, 0.8 rough)
+			if m is BaseMaterial3D and is_equal_approx((m as BaseMaterial3D).roughness, plain.roughness) and (m as BaseMaterial3D).albedo_texture == null: named.push_back([r, n])
+	RoomArt._mats.erase("no such stuff")
+	check(FI + "what shines in stage 5's rooms are stuffs RoomArt has", named.is_empty(), named)
+	# ---- the grass: where it grows and where not
+	set_to.call("high", 7); var share := {}; var bare := []; var grown := []
+	var tall := func(img: Image, P: Lawn.Plot, x: float, z: float) -> float: return img.get_pixel(clampi(int((x - P.x0) / (P.x1 - P.x0) * img.get_width()), 0, img.get_width() - 1), clampi(int((z - P.z0) / (P.z1 - P.z0) * img.get_height()), 0, img.get_height() - 1)).a * 2.0
+	for st: int in [2, 7, 10, 11, 13]:
+		gm.begin(st); var P := w.plot
+		if P == null or w.lawn == null or w.lawn.parts.size() != 3 or not w.lawn.is_inside_tree(): bare.push_back([st, "no grass"]); continue
+		var img := P.image(); var n := 0; var no := []; var yes := []
+		for i in 1024: n += int(img.get_pixel((i % 32) * 16 + 8, i / 32 * 16 + 8).a > 0.1)
+		share[st] = snappedf(n / 1024.0, 0.01)
+		match st:
+			2: no = [Vector2(0, -5), Vector2(3, -8), Vector2(0, 0)]; no.append_array(w.village.huts.map(func(h: Dictionary) -> Vector2: return Vector2(h.x, h.z)))
+			7: no = [Vector2(0, 0), Vector2(2.5, -2.5), Vector2(Safari.WATER.x, Safari.WATER.z)]; yes = [Vector2(90, 90), Vector2(-120, 60)]
+			10: no = [Vector2(ElfWood.PIT_X0 - 0.4, 0)]
+			11:
+				for r: String in BannerPlain.SPOT: var c := w.plain.at(r) + w.plain.front(r) * (float(BannerPlain.BODY[r][0]) + 6.0); no.push_back(Vector2(c.x, c.z)); no.push_back(Vector2.from_angle(TAU * no.size() / 9.0) * BannerPlain.RING)
+			13: no = [Vector2(-160, 0), Vector2(-150, 0), Vector2(-120, 20)]
+		for q: Vector2 in no: if tall.call(img, P, q.x, q.y) > 0.001: bare.push_back([st, q, tall.call(img, P, q.x, q.y)])
+		for q: Vector2 in yes: if tall.call(img, P, q.x, q.y) < 0.5: grown.push_back([st, q])
+	check(FI + "short grass grows in stage 2's village, on stage 3-1's plain and in stage 6's wood, field and camp, and none in a hut, round a fire, on a road or a track, in the water or on the ash", bare.is_empty() and grown.is_empty() and share.size() == 5 and share.values().all(func(k: float) -> bool: return k > 0.25), [bare, grown, share])
+	# ---- the lamps' shadows: none springs up or goes out as you walk by (stage 1-1's sixteen lamps, the length of the docks)
+	set_to.call("high", 7); gm.begin(6); var last := {}; var jump := 0.0; var dark := 0.0; var lit := {}
+	for i in 1200:
+		var at := Vector2(-60.0 + i * 0.1, 18.0 * sin(i * 0.01)); w._lamp_t = 0.0; w.update_world(0.0, 0.0, at.x, at.y); var now := {}
+		for k in Finest.LAMPS: now[w.lights[k].position.snapped(Vector3.ONE * 0.01)] = w.lights[k].shadow_opacity
+		for p: Vector3 in now:
+			dark = maxf(dark, now[p]); lit[p] = true
+			if i > 0: jump = maxf(jump, absf(now[p] - float(last.get(p, 0.0))))
+		for p: Vector3 in last: if not now.has(p): jump = maxf(jump, last[p])
+		last = now
+	var pic := SubViewport.new(); Finest._picture(pic); var places := 0   # (a light all round takes two places side by side in its quarter of the shadow map: a quarter left whole holds none)
+	for q in 4: var cut := pic.get_positional_shadow_atlas_quadrant_subdiv(q); places += [0, 0, 4, 16, 64, 256, 1024][cut]
+	pic.free()
+	check(FI + "the four nearest lamps' shadows fade in and out with the way to them: walking the docks end to end past a dozen lamps, none changes by more than a twentieth in a step of ten centimetres; and each has the two places in the shadow map that a light all round takes", jump < 0.05 and dark > 0.75 * Finest.LAMP_DARK and lit.size() > 10 and places >= Finest.LAMPS * 2, [snappedf(jump, 0.001), snappedf(dark, 0.01), lit.size(), places])
+	# ---- bullet holes: many more of them stay, and each is one of the picture's four
+	fxn.clear(); for i in Finest.HOLES + 30: fxn.decal(Vector3(i * 0.2, 1, 5), Vector3(0, 0, -1))
+	var arr: Array = fxn._holes.surface_get_arrays(0); var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]; var kinds := {}; var held := fxn.hole_xf.size()
+	for i in held: kinds[uv[i * 4 + 3]] = int(kinds.get(uv[i * 4 + 3], 0)) + int(uv[i * 4 + 1] == uv[i * 4 + 3] + Vector2(0.5, 0.5))
+	var gone: bool = not fxn.hole_xf.any(func(q: Transform3D) -> bool: return q.origin.x < 5.9) and arr[Mesh.ARRAY_INDEX].size() == held * 6
+	set_to.call("great", 6); fxn.clear(); for i in 100: fxn.decal(Vector3(i * 0.2, 1, 5), Vector3(0, 0, -1))
+	check(FI + "a bullet leaves a hole broken into the wall, one of four at every level, and at 최고 the last four hundred of them stay (64 below)", held == Finest.HOLES and gone and kinds.size() == 4 and kinds.values().all(func(n: int) -> bool: return n == held / 4) and fxn.hole_xf.size() == 64
+		and (fxn._hole_mat() as Material) != null and ResourceLoader.exists(Fx.HOLE_TEX), [held, gone, kinds, fxn.hole_xf.size()])
+	# ---- stage 6's fires are the village's flames, and stage 2's take as many steps of the game's dice as they did
+	var box := Node3D.new(); add_child(box); seed(77); Village.build_fires(box, [[1.0, 0.0, 2.0, 1.0], [5.0, 0.0, 2.0, 0.6], [9.0, 1.0, 2.0, 1.7]], 0.01, 1.15); var dice := randi()
+	seed(77); var before := randi(); seed(77); var R := RandomNumberGenerator.new(); R.seed = 1; Village.build_fires(box, [[1.0, 0.0, 2.0, 1.0, true]], 0.01, 1.15, R); var same: bool = randi() == before; box.queue_free()
+	var burn := {}
+	for st: int in [11, 13]: gm.begin(st); burn[st] = w.fire_mats.size()
+	var small := w.road.flames.filter(func(f: Array) -> bool: return f.size() > 4 and f[4]).size(); var t0: Variant = w.fire_mats[0].get_shader_parameter("ft"); w.update_world(0.1, 12.5, 0.0, 0.0); var t1: Variant = w.fire_mats[0].get_shader_parameter("ft")
+	check(FI + "6-A's camp fire, braziers and torches and the orcs' pit in 6-2 burn with stage 2's flames (at every level), which move; and stage 2's own draw as many of the game's random numbers as ever", dice == 9409244 and same and burn[11] >= 2 and burn[13] == 3 and small > 8 and w.road.flames.size() == small + 1 and t0 != t1, [dice, same, burn, small, w.road.flames.size(), t0, t1])
+	# ---- and a toy far off, which 최고 draws posed twice as far out, is hit and fires as it is drawn there, whatever the level
+	Store.settings.toyMode = "sweep"; gm.begin(9); var T: ToyFoes = S.en.toys; var apart := []; var told := {}
+	for ty: String in ["soldier", "figure", "brick", "rc"]:
+		var e: Enemies.Foe = S.en.list.filter(func(q: Enemies.Foe) -> bool: return q.type == ty and not bool(q.k.get("rig", {}).get("sniper", false)))[0]; e.alert = true; e.flinch = 0.0
+		var doing := func(far: bool, sp: float, aim: bool) -> Array:   # (half a second of it: one pose has gone over into the next)
+			e.is_far = far; e.dist = 60.0 if far else 4.0
+			for n in 15:
+				if ty == "rc": T._bot_pose(e, "aim" if aim else "drive", 1.0 / 30.0)
+				else: T._walk(e, sp, 1.0 / 30.0, aim)
+			return [e.H, e.eye_h, e.muzzle, e.parts[0].o.y]
+		var fires: Array = doing.call(false, 0.0, true); var runs: Array = doing.call(false, 5.0, false); var stood: Array = doing.call(false, 0.0, false)   # (standing last: a soldier who has gone is off his base)
+		var far_stood: Array = doing.call(true, 0.0, false); var far_fires: Array = doing.call(true, 0.0, true); var far_runs: Array = doing.call(true, 5.0, false)
+		for c: Array in [[stood, far_stood, 0.02, "stands"], [fires, far_fires, 0.02 if ty != "rc" else 0.3, "fires"], [runs, far_runs, 0.4, "runs"]]:   # (a robot's arm goes up and down after you, near; far off it is level)
+			if absf(c[0][0] - c[1][0]) > 0.02 + c[2] * 0.2 or absf(c[0][1] - c[1][1]) > 0.02 + c[2] * 0.2 or absf(c[0][3] - c[1][3]) > 0.02 + c[2] * 0.2 or (c[0][2] as Vector3).distance_to(c[1][2]) > c[2]: apart.push_back([ty, c[3], c[0], c[1]])
+		told[ty] = [snappedf(stood[0], 0.01), snappedf(far_fires[0], 0.01), snappedf((stood[2] as Vector3).distance_to(far_fires[2]), 0.01)]
+		if ty == "soldier":   # (struck down out there on his knee: it is a kneeling soldier that breaks)
+			doing.call(true, 0.0, true); T.near(e); var knelt := ToyArt.head_y(e.k.rig) / ToyArt.STAND_HEAD
+			if absf(knelt - float(e.k.sy)) > 0.01 or knelt > 0.8: apart.push_back(["broke", knelt, e.k.sy])
+	check(FI + "a toy far off (one mesh from 22 m to 56 m out, by the level) is as tall, is hit and fires where it is drawn, whatever it did as it went there: a soldier on his knee is hit on his knee, and his shots leave his rifle", apart.is_empty() and told.soldier[1] < told.soldier[0] * 0.8, [told, apart.slice(0, 3)])
+	Finest._own.clear(); set_to.call("auto", 7); Gfx.fplus = was; w.gfx_apply(7); _beast_free(S)
+
+## (1.106.0) the game told to close while the engine still makes looks behind it: Godot 4.7 stayed in the computer for good, without
+## a window (tests/close.gd: a game of its own, five slow jobs in line, then told to close)
+func _shut106() -> void:
+	var t := Time.get_ticks_msec(); var pid := OS.create_process(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"), "res://tests/close.tscn"]); var over := false
+	while pid > 0 and Time.get_ticks_msec() - t < 90000:
+		if not OS.is_process_running(pid): over = true; break
+		await get_tree().create_timer(0.1, true, false, true).timeout
+	var secs := (Time.get_ticks_msec() - t) / 1000.0
+	if not over and pid > 0: OS.kill(pid)
+	check("the game told to close while looks are still being made behind it waits for them and is gone (1.106.0; the engine never ended then, and the game stayed in the computer without a window)", over, [pid, snappedf(secs, 0.1)])
+
+
+# ---------------- your own two arms on the eight real guns (1.106.0, ArmArt) ----------------
+const AR := "your own arms (1.106.0): "
+func _arms106() -> void:
+	reset_test_state(); var was := ArmArt.fine; ArmArt.set_fine(get_tree(), true); var holder := Node3D.new(); add_child(holder); var G := GunModels.new(); G.build(holder)
+	var dressed := []; var near := {}; var lit := {}; var clear := {}
+	for fine: bool in [true, false]:
+		ArmArt.set_fine(get_tree(), fine)
+		for id: String in Weapons.ORDER:
+			var M: Dictionary = G.models[id]; var at := G.ads(id); var least := 9.0
+			for i in 4:
+				var box: MeshInstance3D = M.hands[i]; var o: MeshInstance3D = box.get_child(0) if box.get_child_count() == 1 else null; var side := "r" if i < 2 else "l"
+				var want := ("%s_%s" % [id, side] if i % 2 == 0 else "sleeve_" + side) + ("" if fine else "_low")
+				if o == null or box.mesh != null or o.mesh.resource_path != ArmArt.DIR + want + ".res" or o.mesh.get_surface_count() != 1: dressed.push_back([id, i, fine]); continue
+				var X := box.transform * o.transform
+				for v: Vector3 in o.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+					var p := X * v + at
+					if p.z < -0.05: least = minf(least, maxf(absf(p.x), -p.y) / -p.z)
+			clear[id] = minf(float(clear.get(id, 9.0)), least)
+	for m: ShaderMaterial in [ArmArt.mat()] + G.models.rifle.hands.map(func(h: Node3D) -> Material: return (h.get_child(0) as MeshInstance3D).material_override):
+		for k in ["col_tex", "nrm_tex"]: lit[(m.get_shader_parameter(k) as Texture2D).resource_path.get_file()] = true
+	check(AR + "every one of the eight has its own two hands bent round it, and a sleeve at each wrist, where the plain boxes were: fine meshes from 보통 up on the installed game, light ones at 낮음 and on the web, and the smaller pictures with those",
+		dressed.is_empty() and Weapons.ORDER.size() == 8 and lit.keys() == ["arm_col_s.webp", "arm_nrm_s.webp"], [dressed.slice(0, 4), lit.keys()])
+	var bad := clear.keys().filter(func(id: String) -> bool: return clear[id] < GunModels.CLEAR)
+	check(AR + "aimed, no arm comes near the middle of what you see (GunModels.CLEAR, the guns' own rule)", bad.is_empty(), clear.values().map(func(k: float) -> float: return snappedf(k, 0.001)))
+	# held: each hand's skin lies on the gun (corners within 6 mm of the gun's own), the palm and the fingers of both hands
+	for id: String in Weapons.ORDER:
+		var M: Dictionary = G.models[id]; var g: Node3D = M.g; var grid := {}
+		for n: MeshInstance3D in g.find_children("*", "MeshInstance3D", true, false):
+			if n.mesh == null or n.has_meta("arm") or n in M.hands: continue
+			var X := Transform3D.IDENTITY; var up: Node = n
+			while up != g: X = (up as Node3D).transform * X; up = up.get_parent()
+			for s in n.mesh.get_surface_count():
+				for v: Vector3 in n.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]: grid[Vector3i((X * v / 0.006).floor())] = true
+		var r := []
+		for i in [0, 2]:
+			var o: MeshInstance3D = M.hands[i].get_child(0); var X: Transform3D = M.hands[i].transform * o.transform; var hit := 0; var all := 0
+			for v: Vector3 in o.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+				var c := Vector3i((X * v / 0.006).floor()); all += 1
+				for q in 27:
+					if grid.has(c + Vector3i(q % 3 - 1, q / 3 % 3 - 1, q / 9 - 1)): hit += 1; break
+			r.push_back(snappedf(float(hit) / all, 0.001))
+		near[id] = r
+	check(AR + "...and every hand lies on its gun: a fifth of its skin or more within 6 mm of the gun (the palm and the bent fingers), none held in the air", near.values().all(func(r: Array) -> bool: return r[0] > 0.18 and r[1] > 0.18), near)
+	# moved: whatever a reload or the bolt does with a hand, its sleeve stays joined to it at the wrist, and the wrist bends no more than a wrist does
+	var far := {"apart": 0.0, "bend": 0.0}; var moved := {}
+	var look := func(id: String) -> void:
+		var M: Dictionary = G.models[id]
+		for i in [0, 2]:
+			var h: MeshInstance3D = M.hands[i].get_child(0); var s: MeshInstance3D = M.hands[i + 1].get_child(0); var s0: Transform3D = s.get_meta("lies"); var H: Transform3D = M.hands[i].transform * h.transform; var S: Transform3D = M.hands[i + 1].transform * s.transform
+			var j := H * s0.origin; far.apart = maxf(far.apart, j.distance_to(S.origin)); far.bend = maxf(far.bend, (H.basis * s0.basis.z).angle_to(S.basis.z))
+			if H.origin.length() > 0.02: moved[id + ("_r" if i == 0 else "_l")] = true
+	for k in 41:
+		var t := k / 40.0
+		G.pistol("pistol", 9.0, t); look.call("pistol"); G.revolver("gl", 9.0, 2, 12, t); look.call("gl"); G.bolt("sniper", t * 1.3); look.call("sniper"); G.lmg("lmg", 9.0, 0, t, 0.05, 0.0); look.call("lmg"); G.load_rocket("rocket", t, true); look.call("rocket")
+	var who := moved.keys(); who.sort()
+	check(AR + "a hand taken off its place (the magazine, the rounds, the bolt, the belt, the rocket) keeps its sleeve at the wrist, the forearm coming from an elbow that stays where an elbow is, and the wrist never bends past what a wrist does (0.7)",
+		far.apart < 0.0005 and far.bend < ArmArt.BEND + 0.01 and far.bend > 0.2 and who == ["gl_r", "lmg_l", "pistol_l", "rocket_l", "sniper_r"], [snappedf(far.apart, 0.0001), snappedf(far.bend, 0.01), who])
+	holder.queue_free(); ArmArt.set_fine(null, was)
+
+# ---------------- the play screen's numbers over a white floor or snow (1.106.0, Hud._t) ----------------
+class EdgeRec extends DrawRec:
+	var edges := {}   # the words that got an edge -> [its width, its colour, whether it was laid before the words]
+	func draw_string_outline(_f: Font, _p: Vector2, t: String, _a := 0, _w := -1.0, _s := 16, o := 1, c := Color.WHITE) -> void: edges[t] = [o, c, not texts.any(func(q: Array) -> bool: return q[0] == t)]
+func _edge106() -> void:
+	reset_test_state(); var S := _beast_set(); var gm: Game = S.gm; var M := HudMain.new(); M.game = gm; M.player = gm.player; M.guns = gm.guns; M.enemies = gm.enemies; M.world = gm.world; M.loot = gm.loot; M.proj = gm.proj; M.cam = S.cam
+	M.f_title = load("res://fonts/blackhansans_BlackHanSans-Regular.ttf"); M.f_body = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-Regular.ttf"); M.f_bold = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-SemiBold.ttf"); M.f_mono = load("res://fonts/ibmplexmono_IBMPlexMono-SemiBold.ttf")
+	var H := Hud.new(); H.m = M; gm.begin(3); H.reset()
+	for i in 90: H.update(1.0 / 60.0)   # (the screen's own slide in over)
+	var R := EdgeRec.new(); H.draw(R); var lum := func(c: Color) -> float: var l := c.srgb_to_linear(); return 0.2126 * l.r + 0.7152 * l.g + 0.0722 * l.b + 0.05
+	var bare := []; var smeared := []; var least := 99.0; var had := []
+	for q: Array in R.texts:
+		var drop: bool = q[3].r + q[3].g + q[3].b < 0.01   # (a drop shadow: only what lies straight on the view has one, not the words on a dark box)
+		if not R.edges.has(q[0]):
+			if drop and int(q[2]) >= Hud.EDGE_FROM: bare.push_back([q[0], q[2]])
+			continue
+		var e: Array = R.edges[q[0]]
+		if int(q[2]) < Hud.EDGE_FROM: smeared.push_back(q[0])
+		if not drop: least = minf(least, lum.call(q[3]) / lum.call(e[1]))
+		if int(e[0]) < 3 or not e[2] or e[1].a < 0.7: bare.push_back([q[0], e])
+		if not had.has(q[0]): had.push_back(q[0])
+	var mag := str(int(gm.guns.st().mag)); var hp := str(ceili(gm.player.hp))
+	check("the play screen's numbers can be read over anything (1.106.0): whatever is as big as 16 px and lies straight on the view, your health, your rounds and what is left of them, has a dark edge under it that its own colour stands out from (4.5 to 1 or more), over stage 3's white floor and stage 1's snow too; smaller words keep to their drop shadow",
+		bare.is_empty() and smeared.is_empty() and least >= 4.5 and had.has(mag) and had.has(hp) and had.any(func(t: String) -> bool: return t.begins_with("/ ")), [bare, smeared, snappedf(least, 0.1), had])
+	_beast_free(S)
+	# a look that adds its light and says nothing of its alpha brings the engine's own fog with it by its whole quad: a pale box stood
+	# about every star and ring that warns of a toy's strike in 5-1 and 5-3, and about their bubbles and flames
+	var boxed := []; var adds := 0; var dirs: Array[String] = ["res://scripts"]
+	while not dirs.is_empty():
+		var d: String = dirs.pop_back()
+		for sub in DirAccess.get_directories_at(d): dirs.push_back(d + "/" + sub)
+		for f in DirAccess.get_files_at(d):
+			if not f.ends_with(".gd"): continue
+			for l: String in FileAccess.get_file_as_string(d + "/" + f).split("\n"):
+				if not l.strip_edges().begins_with("render_mode ") or not l.contains("blend_add"): continue
+				adds += 1
+				if not l.contains("fog_disabled"): boxed.push_back(f)
+	check("whatever adds its light to the picture is drawn without the engine's fog (1.106.0; only the docks' motes have it, as the owner's file does)", adds > 4 and boxed == ["yard_ultra.gd"], [adds, boxed])
+
+## 1.106.0 (seen on a real Windows machine, which had never been looked at before: a dark empty window for as long as the game took to
+## start, and a first briefing that stood still for seconds on end with nothing said): the game's name while it starts, and beside
+## 출동 how far the stage's looks are. The computer's own game only
+func _starting106() -> void:
+	reset_test_state(); var at := "application/boot_splash/"; var img := Image.new(); var ok := img.load_png_from_buffer(FileAccess.get_file_as_bytes("res://boot.png")) == OK; var ink := 0; var amber := 0; var out := 0
+	if ok:
+		for y in range(0, img.get_height(), 4):
+			for x in range(0, img.get_width(), 4):
+				var c := img.get_pixel(x, y)
+				if c.a < 0.02: continue
+				if x < 480 or x >= 1440 or y < 270 or y >= 810: out += 1   # (nothing near the rim, however narrow the window)
+				if c.a > 0.9 and absf(c.r - Ui.INK.r) + absf(c.g - Ui.INK.g) + absf(c.b - Ui.INK.b) < 0.05: ink += 1
+				if c.a > 0.9 and absf(c.r - Ui.SODIUM.r) + absf(c.g - Ui.SODIUM.g) + absf(c.b - Ui.SODIUM.b) < 0.05: amber += 1
+	var asks := [ProjectSettings.get_setting(at + "show_image"), ProjectSettings.get_setting(at + "show_image.pc"), ProjectSettings.get_setting(at + "image.pc")]
+	check("the computer's own game shows its name while it starts (1.106.0), in the menus' two colours on their dark blue, clear all round and nothing near the rim; the web's page has its own",
+		ok and asks == [false, true, "res://boot.png"] and img.get_size() == Vector2i(1920, 1080) and img.get_pixel(0, 0).a == 0.0 and ink > 1000 and amber > 500 and out == 0 and (ProjectSettings.get_setting(at + "bg_color") as Color).to_html(false) == Ui.NIGHT.to_html(false), [asks, img.get_size(), ink, amber, out])
+	var S := _beast_set(); var gm: Game = S.gm; var R := Rehearsal.new(); add_child(R); gm.rehearsal = R; var u := _ui(); add_child(u); u._build_brief(); var told := []
+	for ms: int in [400, 12]:   # (each frame so long: the looks' shaders being made, or made before)
+		gm.begin(1); var timed := R._at > 0; var said: Array[String] = []; var most := 0; var steps := 0
+		while R.busy() and steps < 600:
+			var had := R.shown; R._at = Time.get_ticks_msec() - ms; R.step(); u.making(R.share()); steps += 1; most = maxi(most, R.shown - had); said.push_back(u.br_wait.text)
+		var parts := said.filter(func(t: String) -> bool: return t != ""); var nums: Array = parts.map(func(t: String) -> int: return int(t.get_slice(" · ", 1)))
+		var up := true
+		for i in range(1, nums.size()): up = up and nums[i] >= nums[i - 1]
+		told.push_back([timed, most, said.find(parts[0]) if not parts.is_empty() else -1, null if nums.is_empty() else nums[0], null if nums.is_empty() else nums[-1], up, u.br_wait.text])
+	check("the first time a stage is come to after the game was installed its briefing says beside 출동 how far its looks are, from the second long frame on till they are done, one look a frame; made before, it is over in a moment and says nothing (1.106.0)",
+		told[0][0] and told[0][1] == 1 and told[0][2] == 1 and told[0][3] != null and told[0][3] <= 5 and told[0][4] >= 95 and told[0][5] and told[0][6] == "" and told[1].slice(0, 4) == [true, Rehearsal.A_FRAME, -1, null] and told[1][6] == "", told)
+	gm.rehearsal = null; R.queue_free(); u.queue_free(); _beast_free(S)
+
+# ================= 1.107.0: the spaceship's insides, the owner's corridor all through it (ShipArt; tools/ship makes what it draws) ==========
+
+## The owner's (C-ㄱ-7), with a corridor of their own: "전체적으로 우주선 내부를 이런 테마로 바꿔. 스테이지4,4-1,4-2도". That you walk, hide and shoot in it as you did; that
+## what is drawn has no hole in it and nothing you could see is left out; where a shot leaves its mark; its doors, signs, windows, lamps and screens; the gravity device's
+## light over the hall; that it is lighter at a lower picture quality; that it is let go of as you leave. Seen for real it is aim.tscn's (-- --only=ship). Alone too
+## ("-- --only=ship")
+const SHIP_LOOK := "stage 4's ship (1.107.0, the owner's corridor all through it): "
+func _ship_look() -> void:
+	reset_test_state(); seed(4747); var fp := Gfx.fplus; Gfx.fplus = false   # (as the web draws it, whatever ran before; the computer's renderer sees it in aim.tscn)
+	var w := World.new(); add_child(w); var cam := Camera3D.new(); cam.rotation_order = EULER_ORDER_YXZ; cam.fov = 74.0; add_child(cam)
+	var pl := Player.new(); var en := Enemies.new(); add_child(en); var pr := Proj.new(); add_child(pr); en.player = pl; en.proj = pr; en.cam = cam
+	var g := Guns.new(); g.player = pl; g.cam = cam; g.world = w; g.enemies = en; g.proj = pr; g.auto_reload = false; pr.player = pl; pr.world = w; pr.enemies = en
+	var fxn := Fx.new(); add_child(fxn); w.fx = fxn; g.fx = fxn; pr.fx = fxn; en.fx = fxn; var lt := Loot.new(); add_child(lt); lt.player = pl
+	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn; en.on_kill = gm.on_kill; pl.invuln = 1e9
+	_sl_boxes(gm); _sl_seen(gm); _sl_marks(gm); _sl_flown(gm); _sl_doors(gm); _sl_fittings(gm); _sl_floors(gm); _sl_drawn(); _sl_device(gm); _sl_lighter(gm); _sl_let_go(gm)
+	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
+	Gfx.fplus = fp; reset_test_state()
+
+## what you walk on, hide behind and shoot at (a sum of every box in its order, as 1.101.0's ship gave it)
+func _sl_boxes(gm: Game) -> void:
+	var was := {4: [400, 464022714], 14: [428, 974262001], 15: [418, 570097305]}; var got := {}; var cuts := []; var cut_ok := true
+	for s: int in was:
+		gm.begin(s); var n := 0; var sum := 0; var past := 0
+		for b: Phys.Box in Phys.colliders:
+			if n == int(was[s][0]): past += 1; cut_ok = cut_ok and b.grate and b.maxy == float(Ship.room_at((b.minx + b.maxx) / 2.0, (b.minz + b.maxz) / 2.0)[4]) and b.miny > 5.0; continue
+			n += 1
+			for v: float in [b.minx, b.miny, b.minz, b.maxx, b.maxy, b.maxz, 1.0 if b.grate else 0.0, 1.0 if b.door else 0.0, 1.0 if b.step else 0.0]: sum = (sum * 31 + roundi(v * 1000.0) + 1000003) % 1000000007
+		got[s] = [n, sum]; cuts.push_back(past)
+	check(SHIP_LOOK + "you walk, hide and shoot in it as before: every wall, step, door, console, barricade, crate and pillar where 1.101.0 had it, in all three parts (400, 428 and 418 boxes); new are only twenty under its cut ceilings, for bodies alone",
+		got == was and cuts == [20, 20, 20] and cut_ok, [got, cuts])
+
+## a mesh's triangles, sorted for a line to find: at its finest, or its lightest
+static var _sl_tm := {}
+static func _sl_faces(m: Mesh, light: bool) -> TriangleMesh:
+	if light: return ShipArt._faces_of(m)
+	if not _sl_tm.has(m): var t := TriangleMesh.new(); t.create_from_faces(m.get_faces()); _sl_tm[m] = t
+	return _sl_tm[m]
+## how far on a line from a to b meets a side of something that is turned to it (a face is drawn from its front alone, you look through its back); INF: nowhere
+static var _sl_tri := {}
+static func _sl_front(list: Array, a: Vector3, b: Vector3) -> float:
+	var d := (b - a).normalized(); var from := a
+	for i in 24:
+		var best := INF; var front := false
+		for q: Array in list:
+			if not (q[1] as AABB).intersects_segment(from, b): continue
+			var into: Transform3D = q[0]; var m: Mesh = q[2]; var h: Dictionary = _sl_faces(m, false).intersect_segment(into * from, into * b)
+			if h.is_empty(): continue
+			var l := (into.affine_inverse() * (h.position as Vector3)).distance_to(a)
+			if l >= best: continue
+			if not _sl_tri.has(m): _sl_tri[m] = m.get_faces()
+			var f: PackedVector3Array = _sl_tri[m]; var j := int(h.face_index) * 3; best = l; front = (into.basis.transposed() * (f[j] - f[j + 2]).cross(f[j] - f[j + 1])).dot(d) < 0.0
+		if best == INF or front: return best
+		from = a + d * (best + 0.0003)
+	return INF
+## the ship's pieces as they stand now: [into it from the world, what it fills, its mesh, it]
+static func _sl_stand() -> Array:
+	return ShipArt._skins.map(func(q: Dictionary) -> Array: var xf: Transform3D = (q.n as Node3D).global_transform * (q.at as Transform3D); return [xf.affine_inverse(), (xf * (q.m as Mesh).get_aabb()).grow(0.01), q.m, q.n])
+## the first of them that a line from a to b meets: how far on, and it (seen: only of those drawn now)
+static func _sl_first(list: Array, a: Vector3, b: Vector3, light := false, seen := false) -> Array:
+	var best := INF; var who: Node3D = null
+	for q: Array in list:
+		if not (q[1] as AABB).intersects_segment(a, b) or (seen and not (q[3] as Node3D).is_visible_in_tree()): continue
+		var into: Transform3D = q[0]; var h: Dictionary = _sl_faces(q[2], light).intersect_segment(into * a, into * b)
+		if h.is_empty(): continue
+		var l := (into.affine_inverse() * (h.position as Vector3)).distance_to(a)
+		if l < best: best = l; who = q[3]
+	return [best, who]
+## somewhere in the ship an eye can be
+static func _sl_eye(rng: RandomNumberGenerator) -> Vector3:
+	for i in 200:
+		var R: Array = Ship.ROOMS[rng.randi() % Ship.ROOMS.size()]; var o := Vector3(rng.randf_range(R[0] + 0.3, R[2] - 0.3), 0, rng.randf_range(R[1] + 0.3, R[3] - 0.3)); o.y = Ship.hall_floor(o.x, o.z) if R[5] == "hall" else 0.0
+		o.y += rng.randf_range(0.5, 2.4) if rng.randf() < 0.7 else rng.randf_range(0.5, float(R[4]) - 0.4)
+		if Phys.collide_at(o.x, o.y - 0.15, o.z, 0.25, 0.3) == null: return o
+	return Vector3.INF
+
+## no holes, nothing left out (the walls once stopped 23 cm short of the passage's doors, and through it you saw the stars)
+func _sl_seen(gm: Game) -> void:
+	gm.begin(4); var sh: Ship = gm.world.ship; var rng := RandomNumberGenerator.new(); rng.seed = 31; var holes := []; var gone := []; var n := 0; var out := 0; var eyes := 0; var many := ShipArt.pieces().size()
+	for open: float in [0.0, 1.0]:
+		for D: Dictionary in sh.doors: D.open = open; sh._slide(D)
+		var list := _sl_stand()
+		for k in 150:
+			var o := _sl_eye(rng); var light := k % 2 == 1; sh._seen_key = []; sh.see(o); eyes += 1; out += sh._seen.filter(func(q: Dictionary) -> bool: return not (q.n as Node3D).is_visible_in_tree()).size()
+			for j in 24:
+				var d := Vector3(rng.randfn(), rng.randfn() * 0.8, rng.randfn()).normalized(); var got := _sl_first(list, o, o + d * 260.0, light, true); var all := _sl_first(list, o, o + d * 260.0, light); n += 1
+				if got[1] == null: holes.push_back([o.snappedf(0.01), d.snappedf(0.001)])
+				elif float(all[0]) < float(got[0]) - 0.01: gone.push_back([o.snappedf(0.01), d.snappedf(0.001), (all[1] as Node).name])
+	for D: Dictionary in sh.doors: D.open = 0.0; sh._slide(D)
+	sh._seen_key = []; sh.see(Vector3(0, 90, 0)); var whole: bool = sh._seen.all(func(q: Dictionary) -> bool: return (q.n as Node3D).is_visible_in_tree())
+	sh.see(Vector3(-41.75, 1.6, 0.0)); var hall_off: bool = sh._seen.all(func(q: Dictionary) -> bool: return int(q.a) < 3 or not (q.n as Node3D).is_visible_in_tree()); sh.doors[0].open = 1.0; sh.see(Vector3(40.0, 1.6, -65.0)); var room_on: bool = (sh.key_obj.get_parent().find_child("BridgeWindow", true, false) as Node3D).is_visible_in_tree(); sh.doors[0].open = 0.0
+	check(SHIP_LOOK + "no hole in it: %d lines from %d places all over it, its doors shut and open, its meshes at their finest and their lightest, and each meets something drawn; nor is what it meets left out of the picture (only what can be seen from where you are is drawn: %d of its %d pieces a view left out; the control room there once its door opens, all of it from outside)" % [n, eyes, out / maxi(eyes, 1), many],
+		n >= 7000 and holes.is_empty() and gone.is_empty() and out > eyes * 60 and whole and hall_off and room_on, [holes.size(), holes.slice(0, 5), gone.size(), gone.slice(0, 5), whole, hall_off, room_on])
+
+## a shot's mark, on what is drawn where it went: a window's pane lies half a metre behind the flat wall that stops you, a rib or the slope at a wall's foot before it
+func _sl_marks(gm: Game) -> void:
+	gm.begin(14); var sh: Ship = gm.world.ship; var rng := RandomNumberGenerator.new(); rng.seed = 77; var list := _sl_stand(); var n := 0; var off := []; var back := 0; var crates := 0
+	for k in 1500:
+		var o := _sl_eye(rng); var d := Vector3(rng.randfn(), rng.randfn() * 0.6, rng.randfn()).normalized()
+		if not Phys.raycast_static(o, d, 150.0): continue
+		var t := Phys.rh_t; var b := Phys.rh_box; var was := Phys.rh_n; var at := sh.struck(o, d, t, was, b); var l := (at - o).dot(d)
+		if b != null and b.ref != null: crates += 1; back += 1 if absf(l - t) > 1e-4 or Phys.rh_n != was else 0; continue
+		if Phys.rh_n.dot(d) >= 0.0 or absf(Phys.rh_n.length() - 1.0) > 0.01: back += 1
+		var from := maxf(0.02, t - 1.5); var real := float(_sl_first(list, o + d * from, o + d * (t + 1.0))[0]); n += 1; off.push_back(absf(from + real - l) if real < INF else absf(l - t))
+	off.sort(); var near_: float = off[int(off.size() * 0.95)]; var P := gm.player; var g := gm.guns; g.cur = "rifle"; var marks := {}; var ribz := 22.0 - 4.0 * 5 + 2.0
+	for q: Array in [["pane", Vector3(-41.75, 1.8, 14.0), Vector3(1, 0, 0)], ["rib", Vector3(-41.75, 2.6, ribz), Vector3(1, 0, 0)], ["slope", Vector3(-41.75, 0.2, 5.9), Vector3(-1, 0, 0)], ["cut", Vector3(-41.75, 1.6, 12.9), Vector3(1.0, 0.93, 0.0).normalized()], ["floor", Vector3(-41.75, 1.6, 12.9), Vector3(0, -1, 0)]]:
+		P.pos = q[1] - Vector3(0, Player.EYE, 0); g.cam.global_position = q[1]; g.cam.rotation = Vector3.ZERO; g.busy = 0.0; g.cooldown = 0.0; g.switch_t = 0.0; g.reload_t = 0.0; g.st().mag = 30; gm.fx.hole_xf.clear(); gm.fx._hole_n = 0; g.fire(q[2])
+		marks[q[0]] = Vector3.INF if gm.fx.hole_xf.is_empty() else ((gm.fx.hole_xf[0] as Transform3D).origin - (gm.fx.hole_xf[0] as Transform3D).basis.z.normalized() * 0.02).snappedf(0.001)
+	var m_ok: bool = absf(marks.pane.x + 36.525) < 0.01 and marks.rib.x > -37.20 and marks.rib.x < -37.10 and marks.slope.x > -46.35 and marks.slope.x < -46.15 and absf(marks.floor.y) < 0.03 and absf((-37.0 - marks.cut.x) / 0.95 + 6.0 - marks.cut.y - 1.3) < 0.1
+	check(SHIP_LOOK + "a shot's mark lies on what is drawn where it went: on a window's pane half a metre past the wall that stops you, on a rib before it, on the slope at its foot, on the cut under the ceiling; 95 in 100 of %d shots all over it within %.1f cm of its finest shape, every one facing you; a crate's where it was" % [n, near_ * 100.0],
+		n > 1000 and near_ < 0.025 and back == 0 and crates > 3 and m_ok, [snappedf(near_, 0.001), snappedf(off[-1], 0.01), back, crates, marks])
+
+## its ceilings are cut off along the walls: nobody flies in there, no camera hangs in there, a shot does go there
+func _sl_flown(gm: Game) -> void:
+	gm.begin(4); var rng := RandomNumberGenerator.new(); rng.seed = 5; var n := 0; var bad := []; var stopped := 0; var deep := 9.0
+	for q: Array in [[Ship.LEG_W, 6.0, 1.3, "x"], [Ship.LEG_E, 6.0, 1.3, "z"], [Ship.PASS, 6.0, 0.72, "x"], [0, 16.0, 2.6, "z"]]:   # (a room, its ceiling, how much is cut off, across which way)
+		var R: Array = Ship.ROOMS[q[0]]; var hi: float = q[1]; var cut: float = q[2]; var ax: bool = q[3] == "x"
+		for k in 500:
+			var side := -1.0 if k % 2 == 0 else 1.0; var u := rng.randf_range(Player.R, cut + 0.6); var y := hi - Player.HEIGHT - rng.randf_range(0.0, cut + 0.3); var along := rng.randf_range(R[1] + 12.0, R[3] - 2.0) if ax else rng.randf_range(R[0] + 12.0, R[2] - 2.0)   # (past the corner)
+			var x: float = ((R[0] + u) if side < 0.0 else (R[2] - u)) if ax else along; var z: float = along if ax else ((R[1] + u) if side < 0.0 else (R[3] - u))
+			if Phys.collide_at(x, y, z, Player.R, Player.HEIGHT) != null: stopped += 1; continue
+			n += 1; var over := u + (hi - (y + Player.EYE)) - cut; deep = minf(deep, over)   # (how far his eyes are before the cut)
+			if over < 0.12: bad.push_back([q[0], snappedf(u, 0.01), snappedf(y, 0.01)])
+	var shot: bool = Phys.raycast_static(Vector3(-41.75, 3.0, -10.0), Vector3(4.6, 2.5, 0.0).normalized(), 20.0) and absf((Vector3(-41.75, 3.0, -10.0) + Vector3(4.6, 2.5, 0.0).normalized() * Phys.rh_t).x + 37.0) < 0.01
+	var cams: Array = gm.enemies.list.filter(func(e: Enemies.Foe) -> bool: return e.type == "cctv"); var hung: bool = cams.size() == 20 and cams.all(func(e: Enemies.Foe) -> bool: var R := Ship.room_at(e.pos.x, e.pos.z); return minf(minf(e.pos.x - R[0], R[2] - e.pos.x) if int(Ship.ROOMS.find(R)) == Ship.LEG_W else 9.0, minf(e.pos.z - R[1], R[3] - e.pos.z) if int(Ship.ROOMS.find(R)) == Ship.LEG_E else 9.0) > 1.5)
+	check(SHIP_LOOK + "nobody flies in behind the cut under its ceilings (%d places a body has room in, its eyes %d cm before the cut at the least), a shot goes there; the corridor's twenty cameras hang from the flat of its ceiling" % [n, roundi(deep * 100.0)],
+		n > 400 and stopped > 200 and bad.is_empty() and shot and hung, [n, stopped, bad.size(), bad.slice(0, 4), snappedf(deep, 0.01), shot, hung, cams.size()])
+
+## its doors as their owner drew them: a ring in the middle, the seam of light down the middle crossing it in an S; the leaves part along it
+func _sl_doors(gm: Game) -> void:
+	gm.begin(14); var sh: Ship = gm.world.ship; var out := []; var ok := true
+	for i in 3:
+		var D: Dictionary = sh.doors[i]; var h: float = D.h; var half := Ship.door_half(D); var R := 0.215 * h; var row := []   # (the ring's radius)
+		for y: float in [h * 0.5 + R * 0.5, h * 0.5 - R * 0.5, h * 0.85]:   # where the two leaves meet: in the ring's upper half, its lower, over it
+			var meet := []
+			for nm: String in ["a", "b"]:
+				var e := -INF; var f: PackedVector3Array = ShipArt.mesh("d%d%s_out" % [i, nm]).get_faces()
+				for j in f.size():   # (a leaf's edges at that height)
+					var p := f[j]; var q := f[j + 1 if j % 3 < 2 else j - 2]
+					if (p.y - y) * (q.y - y) < 0.0: var z := lerpf(p.z, q.z, (y - p.y) / (q.y - p.y)); e = maxf(e, z if nm == "a" else -z)
+				meet.push_back(e if nm == "a" else -e)
+			row.push_back(meet.map(func(x: float) -> float: return snappedf(x / R, 0.01)))
+		var o0: float = D.open; D.open = 1.0; sh._slide(D); var gap := (D.b as Node3D).position - (D.a as Node3D).position; D.open = o0; sh._slide(D); var shut := (D.b as Node3D).position.distance_to((D.a as Node3D).position)
+		out.push_back([row, snappedf(gap.length(), 0.01), shut]); ok = ok and row[0][0] * row[1][0] < 0.0 and absf(row[0][0]) > 0.15 and absf(row[1][0]) > 0.15 and absf(row[2][0]) < 0.03 and row.all(func(m: Array) -> bool: return absf(float(m[0]) - float(m[1])) < 0.12) and absf(gap.length() - half * 2.0) < 0.01 and shut < 0.001
+	var pic: Image = Ship.airlock_tex().get_image(); var wide := pic.get_width(); var foot := pic.get_pixel(roundi(wide * 0.10), roundi(wide * 0.94)); var red := 0; var gold := 0
+	for y in range(int(wide * 0.36), int(wide * 0.48), 4):
+		for x in range(int(wide * 0.27), int(wide * 0.73), 4): var c := pic.get_pixel(x, y); red += 1 if c.a > 0.5 and c.r > 0.8 and c.g < 0.4 and c.b < 0.35 else 0
+	for x in range(int(wide * 0.06), int(wide * 0.94), 4): var c := pic.get_pixel(x, int(wide * 0.93)); gold += 1 if c.a > 0.5 and c.r > 0.8 and c.g > 0.5 and c.b < 0.4 else 0
+	var faces: Array = sh.air_door.get_children().filter(func(n: Node) -> bool: return n is MeshInstance3D and (n as MeshInstance3D).mesh is QuadMesh and ((n as MeshInstance3D).material_override as StandardMaterial3D).albedo_texture == Ship.airlock_tex()); var y0 := sh.air_door.position.y; sh.door_open = 1.0; sh.closing = false; sh.anim_door(0.0); var y1 := sh.air_door.position.y; sh.door_open = 0.0; sh.anim_door(0.0)
+	var sealed := 0
+	for n: Node in sh.key_obj.get_parent().find_child("Corridor", true, false).get_children(): if n is MeshInstance3D and ((n as MeshInstance3D).mesh == ShipArt.mesh("left_d") or (n as MeshInstance3D).mesh == ShipArt.mesh("right_d")): sealed += 1
+	var list := _sl_stand(); var before := []   # (each looked at from both its sides: what stands in the way of it? the airlock's was once behind the backing of the wall about it, all black from the corridor)
+	for q: Array in [[sh.doors[0].a, sh.doors[0].b, Ship.door_mid(sh.doors[0]), Ship.door_in(sh.doors[0]), Ship.door_half(sh.doors[0]), sh.doors[0].h], [sh.doors[1].a, sh.doors[1].b, Ship.door_mid(sh.doors[1]), Ship.door_in(sh.doors[1]), Ship.door_half(sh.doors[1]), sh.doors[1].h], [sh.doors[2].a, sh.doors[2].b, Ship.door_mid(sh.doors[2]), Ship.door_in(sh.doors[2]), Ship.door_half(sh.doors[2]), sh.doors[2].h], [sh.air_door, sh.air_door, Vector2(-41.75, Ship.DOOR_Z), Vector2(0, 1), 2.25, 4.5]]:
+		for side: float in [-1.0, 1.0]:
+			var eye := Vector3(q[2].x + q[3].x * 3.0 * side, 1.62, q[2].y + q[3].y * 3.0 * side)
+			for i in 25:
+				var u: float = (i % 5 - 2) * 0.4 * q[4]; var p := Vector3(q[2].x + q[3].y * u, float(q[5]) * (0.14 + 0.18 * (i / 5)), q[2].y + q[3].x * u); var n = _sl_first(list, eye, eye + (p - eye) * 1.3)[1]
+				if n == null or not (n == q[0] or n == q[1] or (q[0] as Node).is_ancestor_of(n) or (q[1] as Node).is_ancestor_of(n)): before.push_back([p.snappedf(0.1), side, "nothing" if n == null else str((n as Node).name)])
+	var slits := []; var lines := 0   # (and the slots they slide into: through a gap 6 to 36 mm wide behind an open leaf's edge the void once shone, a blue thread; so too at a joint of the threshold)
+	for D: Dictionary in sh.doors: D.open = 1.0; sh._slide(D)
+	list = _sl_stand()
+	for i in 3:
+		var c := Ship.door_mid(sh.doors[i]); var inw := Ship.door_in(sh.doors[i]); var into := Vector3(inw.x, 0, inw.y); var across := Vector3(inw.y, 0, inw.x)
+		for k in 141:   # (4 mm apart, through the wall's thickness: to either side, up, down and at the corners)
+			var o := Vector3(c.x, 1.6, c.y) + into * (k - 70) * 0.004
+			for to: Vector2 in [Vector2(-1, 0), Vector2(1, 0), Vector2(-1, -0.35), Vector2(1, -0.35), Vector2(-1, 1), Vector2(1, 1), Vector2(-1, 2.2), Vector2(1, 2.2), Vector2(0, 1), Vector2(0, -1)]:
+				lines += 1
+				if _sl_front(list, o, o + (across * to.x + Vector3.UP * to.y).normalized() * 9.0) == INF: slits.push_back([i, (o - Vector3(c.x, 0, c.y)).snappedf(0.001), to])
+		for k in 700:   # (2 mm apart, on the threshold, from before it and from behind)
+			for side: float in [-1.0, 1.0]:
+				var p := Vector3(c.x, 0, c.y) + across * 0.43 + into * (k - 350) * 0.002; lines += 1
+				if _sl_front(list, p + into * side * 0.9 + Vector3.UP * 0.7, p - into * side * 0.45 + Vector3.DOWN * 0.35) == INF: slits.push_back([i, p.snappedf(0.001), side])
+	for D: Dictionary in sh.doors: D.open = 0.0; sh._slide(D)
+	check(SHIP_LOOK + "its doors as their owner drew them: a ring in the middle, which the seam between the two leaves crosses in an S; they part along it, all the way; eight sealed ones along the corridor with the same face. The airlock's keeps its own: 에어록 in red, yellow stripes at its foot, on both its sides, and it rises in one piece. Nothing stands before any of them, from either side; past the edge of an open one you look into its slot, shut and dark, not out of the ship (%d lines)" % lines,
+		slits.is_empty() and before.is_empty() and ok and sealed == 8 and faces.size() == 2 and red > 60 and gold > 60 and foot.a >= 0.0 and is_equal_approx(y0, 2.25) and is_equal_approx(y1, 2.25 + 4.3), [out, sealed, faces.size(), red, gold, y0, y1, before.size(), before.slice(0, 6), slits.size(), slits.slice(0, 6)])
+
+## its signs, lamps, windows, screens, rings, key, pit and hatches, whichever part is played
+func _sl_fittings(gm: Game) -> void:
+	var bad := []; var many := []
+	for s: int in [4, 14, 15]:
+		gm.begin(s); var sh: Ship = gm.world.ship; var G: Node3D = sh.key_obj.get_parent(); var signs := {}; var find := func(nm: String) -> Node3D: return G.find_child(nm, true, false) as Node3D
+		for n: Node in G.find_children("*", "MeshInstance3D", true, false):
+			var q := (n as MeshInstance3D).mesh as QuadMesh
+			if q != null and (q.size.is_equal_approx(Vector2(4.3, 4.3 * 0.3125)) or q.size.is_equal_approx(Vector2(4.4, 4.4 * 0.3125))): signs[((n as MeshInstance3D).material_override as StandardMaterial3D).albedo_texture] = (n as Node3D).global_position.snappedf(0.1)
+		if signs.size() != 4 or not signs.has(Ship.sign_tex("운전실", "right", Color("f2a33a"))) or not signs.has(Ship.sign_tex("운전실", "up", Color("f2a33a"))) or not signs.has(Ship.sign_tex("메인홀", "down", Color("ffd98a"))) or not signs.has(Ship.sign_tex("메인홀", "up", Color("ffd98a"))): bad.push_back([s, "signs", signs.values()])
+		if gm.world.blink.size() != 6: bad.push_back([s, "red lamps", gm.world.blink.size()])
+		for nm: String in ["WindowsW", "WindowsE", "CornerWindow", "HatchWindow", "BridgeWindow", "HallWindowN", "HallWindowW", "HallWindowE"]:
+			var p := find.call(nm) as MeshInstance3D
+			if p == null or not (p.material_override as ShaderMaterial).shader.code.contains("stars("): bad.push_back([s, nm])
+		var worlds: Array = ["BridgeWindow", "HallWindowN", "HallWindowW", "HallWindowE", "WindowsW"].map(func(nm: String) -> float: return ((find.call(nm) as MeshInstance3D).material_override as ShaderMaterial).get_shader_parameter("globe").w)
+		if not (worlds.slice(0, 4).all(func(r: float) -> bool: return r > 0.1) and worlds[4] == 0.0): bad.push_back([s, "worlds beyond its windows", worlds])
+		var odd := []; var maps := {}
+		for q: Dictionary in ShipArt._skins:
+			var n := q.n as GeometryInstance3D; var m := n.material_override
+			var bar: bool = q.m == ShipArt.mesh("bar"); var apart: bool = n.name in ["Roof", "Core"]   # (a barricade stands in the way of the light on whoever hides behind it)
+			var lit := (not n.get_layer_mask_value(1) and n.get_layer_mask_value(Gfx.BAKED) and n.get_layer_mask_value(MoonShadow.CASTER)) if bar else (apart or n.layers == 1 << (Gfx.BAKED - 1))
+			if not lit or (n.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF) != bar: odd.push_back([n.name, n.layers, n.cast_shadow, (q.m as Mesh).resource_path])
+			if m is ShaderMaterial and (m as ShaderMaterial).get_shader_parameter("light_map") != null: maps[(m as ShaderMaterial).get_shader_parameter("light_map")] = true
+		if not odd.is_empty() or maps.size() != 4: bad.push_back([s, "its own light", odd.slice(0, 4), maps.size()])
+		many.push_back(ShipArt.pieces().size()); sh.update(0.01, 0.3); var a0 := sh.ring.rotation.y; var b0 := sh.ring2.rotation.y; sh.update(0.5, 0.8); var k := float((ShipArt.mat(ShipArt.BRIDGE, "bridge") as ShaderMaterial).get_shader_parameter("screens"))
+		if not is_equal_approx(k, 0.93 + 0.07 * sin(0.8 * 4.3)): bad.push_back([s, "its screens' flicker", k])
+		if not (is_equal_approx(sh.ring.rotation.y - a0, 0.175) and is_equal_approx(sh.ring2.rotation.y - b0, -0.3) and sh.ring.position.distance_to(Vector3(Ship.HALL_C.x, 31.7, Ship.HALL_C.y)) < 0.01 and sh.ring2.position.distance_to(Vector3(Ship.HALL_C.x, 41.0, Ship.HALL_C.y)) < 0.01): bad.push_back([s, "the rings", sh.ring.position, sh.ring2.position])
+		if not (sh.key_obj.visible == (s == 14) and (sh.key_obj.get_child(0) as MeshInstance3D).mesh is TorusMesh and (sh.key_glow.material_override as StandardMaterial3D).blend_mode == BaseMaterial3D.BLEND_MODE_ADD): bad.push_back([s, "the key"])
+		sh.open_hatch(0); sh.open_hatch(7); sh.update(1.0, 2.0); var h7: Dictionary = sh.hatches[7]
+		if not (sh.hatches.size() == 8 and (h7.shaft as Node3D).visible and absf((h7.shaft as Node3D).position.y - (-12.0 + 1.7 * (h7.shaft as Node3D).scale.y)) < 1e-4 and absf((h7.b as Node3D).position.x - (h7.a as Node3D).position.x - 1.2 - 2.0 * h7.k * 1.15) < 1e-4 and not (sh.hatches[1].shaft as Node3D).visible): bad.push_back([s, "the hatches", h7.k])
+		var roof := find.call("Roof") as MeshInstance3D; var core := find.call("Core") as MeshInstance3D; var ra: Array = roof.mesh.surface_get_arrays(0)
+		if not ((ra[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() == 12 and Array(ra[Mesh.ARRAY_NORMAL]).all(func(nv: Vector3) -> bool: return nv.y < -0.8) and (roof.material_override as ShaderMaterial).shader == Ship.roof_shader() and roof.material_override.render_priority == Gfx.PRIO_BACKDROP and absf(core.get_aabb().size.y - 56.05) < 1e-3): bad.push_back([s, "the hall's roof and column"])
+	check(SHIP_LOOK + "the same in all three parts (%d pieces, each lit by its own picture of light, not by the stage's lamps): four signs, six red lamps, windows onto space on every side with a world beyond the control room's and the hall's, screens that flicker, two rings of light turning opposite ways over the hall, its glass roof and column, eight hatches; the key on its console in 4-2" % int(many[0]),
+		bad.is_empty() and many[0] == many[2] and many[1] == many[0] + 4, [bad.slice(0, 8), many])
+
+## the light on its floors: dark only by what stands there (the crate that the crates' own light had been found with once left its shade on two of them, a black spot with nothing over it)
+func _sl_floors(gm: Game) -> void:
+	gm.begin(14); var lit := {}; var pics := {}; var lids := []; var plan := ShipArt.hall_plan(); var G := 0.4
+	for q: Dictionary in ShipArt._skins:
+		var node := q.n as GeometryInstance3D; var m := node.material_override as ShaderMaterial; var t: Texture2D = null if m == null else m.get_shader_parameter("light_map") as Texture2D
+		if q.moves: lids.push_back((node.global_transform * (q.at as Transform3D) * (q.m as Mesh).get_aabb()).grow(0.45))   # (a hatch's leaf: the floor under it is not seen)
+		if t == null or q.moves: continue
+		if not pics.has(t): pics[t] = t.get_image(); if (pics[t] as Image).is_compressed(): (pics[t] as Image).decompress()
+		var pic: Image = pics[t]; var size := Vector2(pic.get_size()); var xf: Transform3D = node.global_transform * (q.at as Transform3D); var spot := Vector2.ZERO
+		for r: Array in plan.get((q.m as Mesh).resource_path.get_file().get_basename(), []): if (r[0] as Transform3D).is_equal_approx(q.at): spot = ((r[1] as Vector2) * size).round()   # (the hall's copies: each has a patch of its own)
+		var a: Array = (q.m as Mesh).surface_get_arrays(0); var V: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var L: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2]; var I: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		for j in range(0, I.size(), 3):
+			var A := xf * V[I[j]]; var B := xf * V[I[j + 1]]; var C := xf * V[I[j + 2]]; var d := (B.x - A.x) * (C.z - A.z) - (C.x - A.x) * (B.z - A.z)
+			if absf(A.y - B.y) + absf(A.y - C.y) > 0.004 or absf(d) < 1e-5 or (C - A).cross(B - A).y <= 0.0: continue
+			for x in range(ceili(minf(A.x, minf(B.x, C.x)) / G), floori(maxf(A.x, maxf(B.x, C.x)) / G) + 1):
+				for z in range(ceili(minf(A.z, minf(B.z, C.z)) / G), floori(maxf(A.z, maxf(B.z, C.z)) / G) + 1):
+					var u := ((x * G - A.x) * (C.z - A.z) - (C.x - A.x) * (z * G - A.z)) / d; var v := ((B.x - A.x) * (z * G - A.z) - (x * G - A.x) * (B.z - A.z)) / d
+					if u < 0.0 or v < 0.0 or u + v > 1.0: continue
+					var l := (L[I[j]] * (1.0 - u - v) + L[I[j + 1]] * u + L[I[j + 2]] * v) * size + spot; var at := Vector3i(x, roundi(A.y * 10.0), z); var e := 0.0
+					for k in 9: var c := pic.get_pixel(clampi(int(l.x) + k % 3 - 1, 0, int(size.x) - 1), clampi(int(l.y) + k / 3 - 1, 0, int(size.y) - 1)); e += (c.r * c.r * 0.3 + c.g * c.g * 0.59 + c.b * c.b * 0.11) / 9.0   # (a hand's breadth: not the joint between two plates)
+					lit[at] = maxf(lit.get(at, 0.0), e)
+	var n := 0; var bad := []
+	for at: Vector3i in lit:
+		var p := Vector3(at.x * G, at.y * 0.1, at.z * G); var round_ := []
+		for d: Vector2i in [Vector2i(4, 0), Vector2i(-4, 0), Vector2i(0, 4), Vector2i(0, -4), Vector2i(3, 3), Vector2i(3, -3), Vector2i(-3, 3), Vector2i(-3, -3)]: var o := at + Vector3i(d.x, 0, d.y); if lit.has(o): round_.push_back(lit[o])
+		if round_.size() < 7 or lids.any(func(b: AABB) -> bool: return b.has_point(p)) or Phys.collide_at(p.x, p.y + 0.05, p.z, 0.9, 2.0) != null: continue
+		round_.sort(); n += 1
+		if float(lit[at]) < float(round_[1]) * 0.8: bad.push_back([p.snappedf(0.1), snappedf(float(lit[at]) / float(round_[3]), 0.01)])
+	check(SHIP_LOOK + "its floors are lit evenly: at %d places on them with nothing standing near, none is darker than all that lies round it" % n, n > 5000 and bad.is_empty(), [lit.size(), n, bad.size(), bad.slice(0, 8)])
+
+## its dark frames' grain on the sides of a hole: as fine there as on their fronts (it was drawn out into hairs on every side of a window or a door that ran upright)
+func _sl_drawn() -> void:
+	var n := 0; var bad := {}
+	for nm in DirAccess.get_files_at("res://art/ship"):
+		var m := (load("res://art/ship/" + nm) as ArrayMesh) if nm.ends_with(".res") else null
+		if m == null: continue
+		for q: ArrayMesh in [m] + m.get_meta("cut", []):
+			var a := q.surface_get_arrays(0); var P: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var U: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]; var C: PackedColorArray = a[Mesh.ARRAY_COLOR]; var I: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+			for i in range(0, I.size(), 3):
+				var k := I[i]
+				if C[k].r8 >> 4 != 1: continue   # (tools/ship/kit.py's FRAME)
+				var e1 := P[I[i + 1]] - P[k]; var e2 := P[I[i + 2]] - P[k]; var ar := e1.cross(e2).length()
+				if ar < 0.042 * maxf(maxf(e1.length(), e2.length()), (e2 - e1).length()): continue   # (narrower than 4.2 cm: a line)
+				n += 1
+				if absf((U[I[i + 1]] - U[k]).cross(U[I[i + 2]] - U[k])) < ar * 0.15: bad[nm] = int(bad.get(nm, 0)) + 1
+	check(SHIP_LOOK + "the grain of its dark frames is as fine on the sides of a window or a door as on their fronts, not drawn out into hairs: on all %d of their faces wider than 4 cm" % n, n > 5000 and bad.is_empty(), [n, bad])
+	var lock := load("res://art/ship/lock.res") as ArrayMesh; var la := lock.surface_get_arrays(0); var hid := []   # (two dark sheets, meant to stand behind a wall that leans, stood before this one, which is upright)
+	for x: float in [-1.4, -0.9, -0.4, 0.1, 0.6, 1.1]:
+		for y: float in [0.1, 0.2, 4.1, 4.2, 4.3]:
+			var h := _sl_faces(lock, false).intersect_segment(Vector3(x, y, 1.2), Vector3(x, y, 2.4))
+			if h.is_empty() or (la[Mesh.ARRAY_COLOR] as PackedColorArray)[(la[Mesh.ARRAY_INDEX] as PackedInt32Array)[int(h.face_index) * 3]].r8 >> 4 != 0: hid.push_back([x, y])   # (kit.py's GOLD)
+	check(SHIP_LOOK + "the airlock's outer wall, round its window, is gold from the floor to the ceiling, with nothing dark before it", hid.is_empty(), hid)
+
+## the gravity device lights the hall: warm while it runs; broken, its lamps falter and stay low and the red lights go over everything
+func _sl_device(gm: Game) -> void:
+	gm.begin(15); var sh: Ship = gm.world.ship; var m: ShaderMaterial = ShipArt.mat(ShipArt.HALL, "hall"); var now := func() -> Array: return [sh.core_now, m.get_shader_parameter("core_col"), m.get_shader_parameter("lamps"), sh.strobe_mat.albedo_color]
+	sh.update(0.02, 1.0); var on: Array = now.call(); var plain := (ShipArt.mat(ShipArt.BRIDGE, "bridge") as ShaderMaterial).shader.code.contains("core_col"); sh.break_gravity(); var low := 9.0; var red := 0.0; var flash := 0.0
+	for i in 400:
+		sh.update(0.02, 1.0 + i * 0.02)
+		if i > 200: var q: Array = now.call(); low = minf(low, float(q[2])); red = maxf(red, (q[1] as Vector3).x / maxf((q[1] as Vector3).z, 1e-4)); flash = maxf(flash, (q[3] as Color).r)
+	var off: Array = now.call(); gm.player.zero_g = false
+	check(SHIP_LOOK + "the gravity device's light on everything in the hall, warm while it runs; once it is broken the lamps falter and stay at two thirds, its column goes dark red and the red lights turning go over it all",
+		on[0].r > on[0].b * 2.0 and on[0].b > on[0].r * 0.2 and float(on[2]) == 1.0 and (on[1] as Vector3).x > 0.8 and (on[3] as Color).srgb_to_linear().r < 0.05 and not plain and absf(low - 0.66) < 0.01 and off[0].r > off[0].b * 8.0 and off[0].r < on[0].r * 0.4 and red > 12.0 and flash > 0.6, [on, off, low, red, flash])
+
+## the lower the picture quality, the lighter: simpler shaders, the lighter meshes from nearer by; and all of it drawn once for a moment as it changes (its shaders made ready then, not as
+## a door opens)
+func _sl_lighter(gm: Game) -> void:
+	gm.begin(15); var w := gm.world; var sh: Ship = w.ship; var cam := gm.guns.cam; cam.current = true; cam.global_position = Vector3(66.5, 1.6, -104.0); var rows := []; var keep := [w.gfx_level, w.gfx_under]; var none := true
+	var tris := func(near_: float, d: float) -> int:   # (as drawn from d metres off, 1080 points high: World's own rule for which of a mesh's levels)
+		var n := 0
+		for nm: String in ["bay_w", "bay_s", "turn", "br_shell", "br_console", "hl_a", "hl_dais", "hl_pil1"]:
+			var s := RenderingServer.mesh_get_surface(ShipArt.mesh(nm).get_rid(), 0); var ni := int(s.index_count); var two := 2 if int(s.vertex_count) <= 65535 else 4
+			for l: Dictionary in s.get("lods", []): if float(l.edge_length) * 717.0 * near_ / d < 1.0: ni = (l.index_data as PackedByteArray).size() / two
+			n += ni / 3
+		return n
+	for q: Array in [[0, 1], [0, 0], [1, 0], [2, 0], [5, 0], [7, 0]]:   # (level, how far under it)
+		w.gfx_level = q[0]; w.gfx_under = q[1]; for i in 5: sh._look()
+		var m: ShaderMaterial = ShipArt.mat(ShipArt.HALL, "hall"); var kit: ShaderMaterial = ShipArt.mat(ShipArt.WEST, "kit"); var part := sh._seen.filter(func(p: Dictionary) -> bool: return not (p.n as Node3D).visible).size(); none = none and part > 60
+		rows.push_back([ShipArt.fine, m.shader.code.contains("const int FINE = %d;" % ShipArt.fine) and kit.shader.code.contains("const int FINE = %d;" % ShipArt.fine), snappedf((ShipArt.pieces()[0] as GeometryInstance3D).lod_bias, 0.01), [4.0, 12.0, 40.0].map(func(d: float) -> int: return tris.call((ShipArt.pieces()[0] as GeometryInstance3D).lod_bias, d))])
+	var soot := []   # (the occlusion of the top qualities: not aboard, where the light has its own; on elsewhere)
+	for st: int in [15, 1]: gm.begin(st); w.gfx_apply(World.TOP); soot.push_back(w.ao_layer.visible); w.gfx_apply(2); soot.push_back(w.ao_layer.visible)
+	gm.begin(15); sh = w.ship; cam.global_position = Vector3(66.5, 1.6, -104.0); w.gfx_level = 1; w.gfx_under = 0; for i in 5: sh._look()
+	w.gfx_level = 0; w.gfx_under = 0; sh._look(); var all_now: bool = sh._seen.all(func(p: Dictionary) -> bool: return (p.n as Node3D).visible); w.gfx_level = keep[0]; w.gfx_under = keep[1]; for i in 5: sh._look()
+	var down := true
+	for i in range(1, rows.size()): for k in 3: down = down and int(rows[i - 1][3][k]) <= int(rows[i][3][k])
+	check(SHIP_LOOK + "lighter at a lower picture quality: at 낮음 no relief and nothing mirrored, at 보통 both more simply, all of it from 높음 up; the lighter meshes from nearer by (some of its pieces 12 m off: %d triangles at 낮음, %d at 보통, %d from 높음 up, never more at a step than at the one above it); as it changes all of it is drawn for a moment, then again only what can be seen; and none of the top qualities' occlusion aboard, whose light has every nook's dark in it" % [rows[1][3][1], rows[2][3][1], rows[3][3][1]],
+		rows.map(func(r: Array) -> int: return r[0]) == [0, 0, 1, 2, 2, 2] and rows.all(func(r: Array) -> bool: return r[1]) and rows[0][2] == 0.3 and rows[2][2] == 0.6 and rows[3][2] == 1.0 and down and int(rows[1][3][1]) < int(rows[3][3][1]) * 0.75 and all_now and none and soot == [false, false, true, false], [rows, all_now, none, soot])
+
+## none of it kept once you are elsewhere (its pictures and meshes are some 80 MB)
+func _sl_let_go(gm: Game) -> void:
+	gm.begin(14); var had := [ShipArt._mats.size(), ShipArt._tx.size(), ShipArt._res.size(), ShipArt._skins.size()]; var tx: Resource = ShipArt._tx.mats; gm.begin(15); var same := is_same(ShipArt._tx.get("mats"), tx) and ShipArt._skins.size() == int(had[3]) - 4; tx = null
+	gm.begin(2); check(SHIP_LOOK + "its pictures and meshes are kept while you go from one of its parts to the next, and let go of once you are elsewhere",
+		had.all(func(n: int) -> bool: return n > 0) and same and ShipArt._mats.is_empty() and ShipArt._tx.is_empty() and ShipArt._res.is_empty() and ShipArt._skins.is_empty() and ShipArt._faces.is_empty() and Ship._tx.is_empty(), [had, same]); _sl_tm.clear()
+
+# ---------------- 1.107.0: stage 4's 격투 순찰 로봇 ----------------
+## The owner, with two sheets of pictures and a film: "순찰로봇을 이렇게 바꿔. 사진을 최고화질로 3D모델로 만들고 동영상처럼 이펙트가 나게
+## 해. 이제 이름은 격투 순찰 로봇이다. 영상 마지막의 날라차기는 이 로봇이 주인공과 멀리 떨어져있으면 달려와서 하는 공격이고 다른 동작은
+## 복싱의 원투원 에다가 앞차기 옆차기인데 이게 하나의 연계기이다. 가까이 있으면 쓰는 스킬로 펀치의 데미지는 약하지만 발차기의 데미지는 세고
+## 옆차기가 가장 데미지가 세다. 날라차기는 주인공이 약간 뒤로 밀려나지만 데미지는 중간수준이다." Its model, its name, its two attacks frame
+## by frame as the game runs them, its feet on the floor, what shows and what is heard when, how it goes down, how light it is as the
+## quality goes down. What it looks like is seen in a window, by both renderers (aim.tscn -- --only=patrol). Alone too ("-- --only=patrol")
+const PATROL := "stage 4's fighting patrol robot (1.107.0): "
+func _patrol_bot() -> void:
+	reset_test_state(); seed(4110); var S := _beast_set(); var pl: Player = S.pl; S.cam.fov = 74.0; S.t = 0.0; S.log = []; pl.invuln = 1e9
+	_pb_model(); _pb_files(); _pb_crew(S)
+	S.gm.begin(4); S.en.clear(); pl.on_hurt = func(dmg: float, from: Vector3) -> void: S.log.push_back([S.t, dmg, from])
+	_pb_string(S); _pb_breaks(S); _pb_flying(S); _pb_turns(S); _pb_feet(S); _pb_balls(S); _pb_shows(S); _pb_heard(S); _pb_draws(S); _pb_falls(S); _pb_coin(S); _pb_lighter(S)
+	pl.on_hurt = Callable(); _beast_free(S)
+
+## one of them alone in 4-1's west leg (or where at says), awake and minding you, who stand d metres before it and look back at it, whole
+func _pb_new(S: Dictionary, d: float, at := Vector3(-41.75, 0, -6.0), yaw := 0.0) -> Enemies.Foe:
+	var pl: Player = S.pl; S.en.clear(); S.log.clear(); pl.reset(at.x + sin(yaw) * d, at.z + cos(yaw) * d, yaw); pl.invuln = 0.0; pl.hp = Player.MAX_HP; pl.in_f = 0.0; pl.in_s = 0.0; pl.in_run = false
+	return _pb_more(S, at, yaw)
+func _pb_more(S: Dictionary, at: Vector3, yaw := 0.0) -> Enemies.Foe:
+	var e: Enemies.Foe = S.en.spawn("patrol", at.x, at.z, {"yaw": yaw, "y": at.y}); e.awake = true; e.alert = true; e.los = true; e.g.visible = true; e.dist = Vector2(S.pl.pos.x - at.x, S.pl.pos.z - at.z).length(); e.k.fly = 0.0; return e
+## the game's frames for sec seconds (you, then them): you stand, or go by the keys (x ahead, y to your right, z: running); each is called after every one, and ends it by answering true
+func _pb_run(S: Dictionary, sec: float, each := Callable(), keys := Vector3.ZERO) -> void:
+	var pl: Player = S.pl
+	for i in roundi(sec * 60.0):
+		S.t += 1.0 / 60.0; pl.in_f = keys.x; pl.in_s = keys.y; pl.in_run = keys.z > 0.0; pl.update(1.0 / 60.0, S.cam, S.t); S.en.update(1.0 / 60.0, S.t); S.en.update_dying(1.0 / 60.0)
+		if each.is_valid() and each.call() == true: return
+## where a place in its own axes is in the world, by its bones as they are
+func _pb_wrist(r: PatrolArt.Rig, i: int) -> Vector3: return r.body.global_transform * (r.M[PatrolArt.HAND + i * PatrolArt.SIDE] * PatrolArt.wri0[i])
+func _pb_foot(r: PatrolArt.Rig, i: int) -> Vector3: return (r.heel(i) + r.toes(i)) * 0.5
+
+## the five meshes and the three pictures (tools/patrol)
+func _pb_model() -> void:
+	var said := []; var bad := []; var lv := 0
+	for m: ArrayMesh in PatrolArt.meshes():
+		var a := m.surface_get_arrays(0); var c: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]; var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var n := {}; var out := 0
+		for i in vs.size():
+			var b := int(c[i * 4] + 0.5); n[b] = n.get(b, 0) + 1
+			if b < 0 or b >= PatrolArt.NB or c[i * 4 + 1] < 0.0 or c[i * 4 + 1] > PatrolArt.NB or c[i * 4 + 2] < 0.0 or c[i * 4 + 2] > 1.0: out += 1
+		var bx := m.get_aabb(); said.push_back([(a[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3, vs.size(), n.size(), snappedf(bx.end.y, 0.01), snappedf(bx.size.x, 0.01)])
+		if m.get_surface_count() != 1 or out > 0 or n.size() < 19 or not m.surface_get_format(0) & Mesh.ARRAY_FORMAT_TANGENT or absf(bx.end.y - 1.95) > 0.02 or absf(bx.position.y) > 0.01 or absf(bx.get_center().x) > 0.01: bad.push_back([lv, out, n, bx])
+		lv += 1
+	var pics := ["col", "nrm", "mat"].map(func(n: String) -> Array: var t: Texture2D = load("res://art/patrol/patrol_%s.webp" % n); return [t.get_width(), t.get_height(), t.get_image().has_mipmaps()])
+	check(PATROL + "the owner's \"사진을 최고화질로 3D모델로\": its model in five meshes by distance (%d, %d, %d, %d and %d triangles), one surface each, 1.95 m tall as the robot was, every point told which of its bones it goes with; its paint and its surface 2048 across, what is metal, worn or alight 1024, all with mipmaps" % said.map(func(q): return q[0]),
+		bad.is_empty() and int(said[0][0]) > 75000 and int(said[1][0]) < 32000 and int(said[2][0]) < 12000 and int(said[3][0]) < 9500 and int(said[4][0]) < 2200 and int(said[3][1]) * 2 < int(said[2][1]) and pics == [[2048, 2048, true], [2048, 2048, true], [1024, 1024, true]], [said, pics, bad])
+
+func _pb_files() -> void:
+	var got := _sound_files({"patrol_die": [2, 1.35], "patrol_fall": [3, 0.95], "patrol_fly": [2, 1.7], "patrol_jab": [4, 0.42], "patrol_kick": [3, 0.95], "patrol_land": [2, 1.9], "patrol_leap": [2, 0.62], "patrol_ready": [2, 0.62], "patrol_side": [2, 1.4], "patrol_step": [4, 0.26], "patrol_stomp": [2, 0.72], "patrol_turn": [2, 0.66], "patrol_wind": [2, 0.52]}, [], 0.004)
+	check(PATROL + "sounds of its own after the film's: a punch in four takes, the front kick in three with the leg's wind before it, the turn and the side kick, the leap, the flying kick and the landing, a foot put down, its steps, its waking, its end and its fall; one channel at 44.1 kHz, each from silence to silence, none louder than 0.4 (they strike a step from you), no two takes alike",
+		got[0].is_empty() and (got[1] as Dictionary).values().max() <= 0.4, got)
+
+## in 4-1 and 4-3 and nowhere else, called what the owner calls it wherever it is named; made ready as its stage begins
+func _pb_crew(S: Dictionary) -> void:
+	var en: Enemies = S.en; var gm: Game = S.gm; var fxn: Fx = S.fx; gm.begin(1); var bare: bool = _bare(fxn) and en.robots._kicks == null; var who := {}; var odd := []; var ready_ := []
+	for st: int in [4, 14, 15]:
+		gm.begin(st); who[Store.STAGE_TAG[st]] = en.list.filter(func(e): return e.type == "patrol").size()
+		if st == 4: ready_ = _pb_ready(S)
+		for e in en.list:
+			if e.type != "patrol":
+				if e.art is PatrolArt.Rig: odd.push_back([st, e.type, "its body"])
+				continue
+			var r = e.art
+			if not (r is PatrolArt.Rig) or r.mi.material_override != r.mat or r.mat.shader != PatrolArt.shader() or r.stand.mesh != PatrolArt.meshes()[4] or not e.no_far or e.far != null: odd.push_back([st, "its body"]); break
+			if (e.g as Node3D).find_children("*", "MeshInstance3D", true, false) != [r.mi, r.stand]: odd.push_back([st, "some of the old body"]); break
+			if e.max_hp != 160.0 or e.R != 0.4 or e.H != 1.95 or e.fly or e.parts.size() != 7 or not e.parts[0].weak or e.parts.slice(1).any(func(p): return p.weak): odd.push_back([st, "its numbers"]); break
+	var T: Dictionary = Robots.ROBOTS.patrol; var old := []; var named := 0; var dir := DirAccess.get_files_at("res://scripts")
+	for f in dir:
+		if not f.ends_with(".gd"): continue
+		var txt := FileAccess.get_file_as_string("res://scripts/" + f); var all := txt.count("순찰 로봇") + txt.count("순찰로봇"); var own := txt.count("격투 순찰 로봇"); named += own
+		if f != "patrolart.gd" and all != own: old.push_back([f, all, own])
+	check(PATROL + "the eighteen of 4-1 and the eight of 4-3's hall are this one model, no other of the ship's robots is, none of the old boxes is left and there is no baked mesh for far off; as strong, as tall and as broad as it was, its walk and its ₩1,000 too (160, 1.95 m, 0.4 m, 1.6 m/s)",
+		who == {"4-1": 18, "4-2": 0, "4-3": 8} and odd.is_empty() and T.hp == 160 and T.speed == 1.6 and T.money == 1000 and T.sight == 26.0 and not T.has("dmg"), [who, odd])
+	check(PATROL + "\"이제 이름은 격투 순찰 로봇이다\": so it is called wherever the game names it (the codex, the map's list, the stage's briefing and its first words), nowhere the old name",
+		T.name == "격투 순찰 로봇" and old.is_empty() and named >= 5 and str(Game.STAGES[4].intro).contains("격투 순찰 로봇") and str(Ui.NOTE[4]).contains("격투 순찰 로봇"), [T.name, old, named])
+	check(PATROL + "made ready as its stage begins, so the game does not stop at the first sight of one or at its first kick: its five meshes and its shadow's drawn too small to see for the first frames, lit and unlit, with its sparks, dust, rings, trails and their lights; then all gone (a phone: only what it draws); not in a stage without it",
+		bare and ready_ == [true, true, true, true, true], [bare, ready_])
+func _pb_ready(S: Dictionary) -> Array:
+	var en: Enemies = S.en; var fxn: Fx = S.fx; var M := PatrolArt.meshes(); var one: PatrolArt.Rig = en.list.filter(func(e): return e.type == "patrol")[0].art; var fx := en.robots.kicks()
+	var like := func(l: Array) -> Array: return l.filter(func(m: MeshInstance3D) -> bool: return m.mesh in M).map(func(m: MeshInstance3D) -> Array: return [M.find(m.mesh), m.scale.x < 0.0011, m.extra_cull_margin > 0.0])
+	var full := []; var small := []
+	for lit in [true, false]:
+		for k in [0, 1, 2, 3, 4, 4]: full.push_back([k, true, lit])
+		for k in [3, 4]: small.push_back([k, true, lit])
+	var got: Array = like.call(fxn._unseen.get_children()); var quads := [fx.sq, fx.dq, fx.mq, fx.tq]; var up := []
+	for i in 8:
+		fxn.update(1.0 / 60.0); fx.step(1.0 / 60.0); up.push_back(quads.all(func(q: MeshInstance3D) -> bool: return q.visible) and fx.lamps.all(func(l: OmniLight3D) -> bool: return l.visible))
+	var after := not quads.any(func(q: MeshInstance3D) -> bool: return q.visible) and not fx.lamps.any(func(l: OmniLight3D) -> bool: return l.visible) and fxn._unseen == null
+	one.phone = true; var ph: Array = PatrolArt.warm(one); var few := ph.map(func(q) -> int: return M.find(q.mesh if q is MeshInstance3D else q[0])); one.phone = false
+	for q in ph: if q is Node: q.free()
+	return [got == full, up[0] and up[1], after, few.all(func(k: int) -> bool: return k >= 3), fx.bursts == 0 and fx.lands == 0]
+
+## near you: one string of blows, one-two-one, the front kick, the side kick
+func _pb_string(S: Dictionary) -> void:
+	var said := []; var bad := []; var T: Dictionary = Robots.ROBOTS.patrol; var B := Robots.BLOWS
+	for d: float in [1.3, 1.9]:
+		for yaw: float in [0.0, PI, 0.5]:
+			var e := _pb_new(S, d, Vector3(-41.75, 0, -6.0), yaw); var r: PatrolArt.Rig = e.art; var pl: Player = S.pl; var k := e.k; var got := []; var modes := {}; var at0 := [-1.0]; var limb := []
+			_pb_run(S, 6.0, func() -> bool:
+				modes[k.mode] = true
+				if at0[0] < 0.0 and k.mode == "combo": at0[0] = S.t - float(k.t)
+				while got.size() < S.log.size():   # (struck: when, how hard; how near you what struck you with is, and how much nearer than its other three limbs)
+					var q: Array = S.log[got.size()]; var i := got.size(); got.push_back([snappedf(float(q[0]) - at0[0], 0.001), q[1]])
+					if i < 5:
+						var ends := [_pb_wrist(r, 0), _pb_wrist(r, 1), _pb_foot(r, 0), _pb_foot(r, 1)].map(func(p: Vector3) -> float: return Vector2(p.x - pl.pos.x, p.z - pl.pos.z).length()); var which: int = [0, 1, 0, 2, 3][i]; var up: float = [_pb_wrist(r, 0), _pb_wrist(r, 1), _pb_foot(r, 0), _pb_foot(r, 1)][which].y; var own: float = ends[which]; ends.remove_at(which); limb.push_back([snappedf(own, 0.01), snappedf(float(ends.min()) - own, 0.01), snappedf(up, 0.01)])
+				return at0[0] >= 0.0 and k.mode == "")
+			var took: float = S.t - at0[0]; said.push_back([got, limb, snappedf(took, 0.01)])
+			if modes.keys().filter(func(m): return m != "") != ["combo"] or got.size() != 5 or absf(took - Robots.COMBO_T) > 0.03 or pl.hp != Player.MAX_HP - 220.0: bad.push_back(["string", d, yaw, modes, pl.hp]); continue
+			for i in 5:
+				if absf(got[i][0] - float(B[i][0])) > 0.018 or got[i][1] != T[B[i][3]]: bad.push_back(["blow", d, yaw, i, got[i]])
+				if limb[i][0] > 0.62 or limb[i][1] < 0.12 or limb[i][2] < 0.75 or limb[i][2] > 1.75: bad.push_back(["reach", d, yaw, i, limb[i]])
+	check(PATROL + "\"복싱의 원투원 에다가 앞차기 옆차기인데 이게 하나의 연계기\", near you: one, two, one with its left and its right, the front kick with its left foot, the turning side kick with its right, all in one string of 4.3 s and always in that order, each hurting you as that fist or foot is at you (0.17, 0.48, 0.84, 1.60 and 3.20 s into it)",
+		bad.is_empty(), [bad.slice(0, 4), said[0]])
+	check(PATROL + "\"펀치의 데미지는 약하지만 발차기의 데미지는 세고 옆차기가 가장 데미지가 세다. 날라차기는 … 데미지는 중간수준이다\": 15 a punch, 45 the flying kick, 70 the front kick, 105 the side kick of your 1,000 (220 a whole string; the old one's glow baton took 60)",
+		[T.punch, T.fly, T.front, T.side] == [15.0, 45.0, 70.0, 105.0], [T.punch, T.fly, T.front, T.side])
+
+## broken off when you get away, no blow through a wall, behind it or over your head, and it does not hurry back at once
+func _pb_breaks(S: Dictionary) -> void:
+	var pl: Player = S.pl; var en: Enemies = S.en; var out := {}
+	for keys: Vector3 in [Vector3(-1, 0, 0), Vector3(1, 0, 1)]:   # (walking backward from it; turned and running)
+		var e := _pb_new(S, 1.5); var k := e.k; var ended := [-1.0]
+		if keys.z > 0.0: pl.yaw = PI
+		_pb_run(S, 4.0, func() -> bool:
+			if k.mode == "combo": ended[0] = float(k.t)
+			return ended[0] >= 0.0 and k.mode != "combo", keys)
+		out["back" if keys.z == 0.0 else "run"] = [snappedf(ended[0], 0.01), S.log.map(func(q: Array) -> float: return q[1]), snappedf(e.dist, 0.1)]
+	# a wall of the corridor between you: it knows of you and stands a step and a half away
+	var w := _pb_new(S, 1.7, Vector3(-37.45, 0, -10.0), PI / 2); w.los = false; _pb_run(S, 3.0); out["wall"] = [S.log.size(), w.k.mode]
+	# by itself: whom it can strike
+	var e2 := _pb_new(S, 1.5); var R := en.robots; var hit := func(dist: float, to: Vector2) -> bool: return R._blow(e2, dist, to, 1.70, 0.65, 15.0)
+	var can := [hit.call(1.5, Vector2(0, 1.5)), hit.call(1.5, Vector2(0.8, 1.27)), hit.call(1.5, Vector2(1.2, 0.9)), hit.call(1.5, Vector2(0, -1.5)), hit.call(1.75, Vector2(0, 1.75))]
+	pl.pos.y = 1.9; can.push_back(hit.call(1.5, Vector2(0, 1.5))); pl.pos.y = 0.0; e2.los = false; can.push_back(hit.call(1.5, Vector2(0, 1.5))); en.clear()
+	check(PATROL + "the string is broken off when you get away from it (further than 3.4 m when the punches or the front kick are done), and it strikes only what stands before it within its reach: not behind it, not two metres over it, not through a wall",
+		out.back[0] > 0.9 and out.back[0] < 3.2 and (out.back[1] as Array).size() < 5 and out.run[0] > 0.9 and out.run[0] < 1.1 and (out.run[1] as Array).size() <= 2 and out.wall[0] == 0 and can == [true, true, false, false, false, false, false], [out, can])
+
+## far from you: the run-up and the flying kick
+func _pb_flying(S: Dictionary) -> void:
+	var pl: Player = S.pl; var en: Enemies = S.en; var F := Robots.FLY; var bad := []; var said := []
+	for d: float in [6.0, 9.0, 13.0]:
+		var e := _pb_new(S, d); var k := e.k; var from := pl.pos; var seen := []; var top := [0.0]; var high := [0.0]; var up := [INF]; var r: PatrolArt.Rig = e.art; var t0: float = S.t; var leapt := [-1.0]; var at := [-1.0, 0.0]
+		_pb_run(S, 6.0, func() -> bool:
+			if seen.is_empty() or seen[-1] != k.mode: seen.push_back(k.mode)
+			if k.mode == "dash": top[0] = maxf(top[0], float(k.v))
+			if k.mode == "leap":
+				if leapt[0] < 0.0: leapt[0] = e.dist
+				high[0] = maxf(high[0], minf(r.heel(0).y, r.heel(1).y))
+				if S.log.size() > 0 and at[0] < 0.0: at[0] = float(k.t); var f := _pb_foot(r, 0); at[1] = Vector2(f.x - pl.pos.x, f.z - pl.pos.z).length()
+			return k.mode == "" and seen.has("leap"))
+		var back := (pl.pos - from).length(); said.push_back([seen, S.log.map(func(q: Array) -> float: return q[1]), snappedf(top[0], 0.1), snappedf(high[0], 0.01), snappedf(at[0], 0.01), snappedf(at[1], 0.01), snappedf(back, 0.01), snappedf(S.t - t0, 0.01), snappedf(e.dist, 0.1), k.fly])
+		if seen.slice(-3) != ["dash", "leap", ""] or S.log.size() != 1 or S.log[0][1] != 45.0 or top[0] < 5.0 or high[0] < 0.25 or at[0] < F.a - 0.01 or at[0] > F.b + 0.01 or at[1] > 0.75 or back < 0.7 or back > 1.6 or pl.pos.z < from.z or float(k.fly) < 6.0: bad.push_back(said[-1])
+	check(PATROL + "\"날라차기는 이 로봇이 주인공과 멀리 떨어져있으면 달려와서 하는 공격\", \"주인공이 약간 뒤로 밀려나지만\": from 6, 9 and 13 m it runs up to you, leaps with both feet off the floor and strikes you once with its left foot (45), and you go back about a metre; the next one no sooner than six seconds later",
+		bad.is_empty(), [bad, said])
+	# ---- how you get out of its way, and when it does not come flying
+	var miss := []
+	for side: float in [1.0, -1.0]:
+		var e := _pb_new(S, 9.0); var k := e.k; var went := [false]
+		_pb_run(S, 4.0, func() -> bool: return k.mode == "leap"); var from := pl.pos; _pb_run(S, 1.4, func() -> bool: went[0] = went[0] or k.mode == "leap"; return k.mode == "", Vector3(0, side, 1)); miss.push_back([went[0], S.log.size(), snappedf((pl.pos - from).length(), 0.1)])
+	var near := _pb_new(S, 4.0); var modes := {}; _pb_run(S, 1.5, func() -> bool: modes[near.k.mode] = true; return false)
+	var e3 := _pb_new(S, 9.0, Vector3(-38.7, 0, 4.5), PI); var bar: bool = en.robots._open_way(e3, Vector2(0, -9), 9.0); pl.pos = Vector3(-41.75, 0, -4.5); var clear_: bool = en.robots._open_way(e3, Vector2(-3.05, 0.0), 3.05)
+	check(PATROL + "slip aside as it leaps and it goes past you; from four metres it walks up and boxes, no flying; nor does it run at a barricade between you",
+		miss.all(func(q: Array) -> bool: return q[0] and q[1] == 0) and not modes.has("dash") and not modes.has("leap") and modes.has("combo") and not bar and clear_, [miss, modes, bar, clear_])
+
+## not all of them at once: four at nine metres, and one that walks its beat until it sees you
+func _pb_turns(S: Dictionary) -> void:
+	var pl: Player = S.pl; var en: Enemies = S.en; _pb_new(S, 14.0); for x: float in [-43.0, -40.5]: _pb_more(S, Vector3(x, 0, -6.0))
+	pl.hp = 1e6; var at := []; var was := {}; _pb_run(S, 9.0, func() -> bool:
+		for e in en.list:
+			if e.k.mode == "dash" and was.get(e, "") != "dash": at.push_back(S.t)
+			was[e] = e.k.mode
+		return false)
+	var gaps := range(1, at.size()).map(func(i: int) -> float: return snappedf(at[i] - at[i - 1], 0.01))
+	# ---- its beat, and its waking
+	en.clear(); pl.reset(-41.75, 40.0, 0.0); pl.invuln = 1e9; var b: Enemies.Foe = en.spawn("patrol", -41.75, -10.0, {"yaw": PI}); b.k.wp = [Vector2(-41.75, -6.0), Vector2(-41.75, -14.0)]; b.k.wi = 1; b.k.waitT = 0.0; b.awake = true; var other: Enemies.Foe = en.spawn("patrol", -43.0, -22.0, {"yaw": PI}); other.awake = true; var past: Enemies.Foe = en.spawn("patrol", -43.0, -40.0, {"yaw": PI}); past.awake = true
+	var ends := [INF, -INF]; var fast := [0.0]; var last := [b.pos]; Snd.keep_log = true; Snd.played.clear()
+	_pb_run(S, 14.0, func() -> bool: ends[0] = minf(ends[0], b.pos.z); ends[1] = maxf(ends[1], b.pos.z); fast[0] = maxf(fast[0], (b.pos - (last[0] as Vector3)).length() * 60.0); last[0] = b.pos; return false)
+	var beat := [snappedf(ends[0], 0.1), snappedf(ends[1], 0.1), snappedf(fast[0], 0.01), b.alert, Snd.played.count("patrol_ready")]
+	pl.reset(-41.75, b.pos.z + 12.0, 0.0); b.yaw = 0.0; b.los_t = 0.0; b.lod = 0.0; _pb_run(S, 0.7); var woke := [b.alert, other.alert, past.alert, Snd.played.count("patrol_ready")]; Snd.keep_log = false; Snd.played.clear(); en.clear()
+	check(PATROL + "three of them never run up together: each a second or more after the one before; before they have seen you they walk their beats to and fro at 1.6 m/s, and the first to see you wakes, with a sound, and calls those within 16 m",
+		at.size() >= 2 and gaps.min() >= 1.05 and beat[0] < -13.2 and beat[1] > -6.8 and beat[2] < 1.65 and beat[2] > 1.4 and not beat[3] and beat[4] == 0 and woke[0] and woke[1] and not woke[2] and woke[3] >= 1, [at.size(), gaps, beat, woke])
+
+## its feet: where one comes down it stays, on the floor, whatever the rest of it does
+func _pb_feet(S: Dictionary) -> void:
+	var pl: Player = S.pl; var en: Enemies = S.en; var said := {}; var bad := []; var g := en.gfx; en.gfx = 7
+	for what: String in ["walk", "run", "combo", "leap", "guard"]:
+		var e: Enemies.Foe; var slid := [0.0, 0]; var low := [INF]; var over := [0.0]; var on := [0, 0]; var was := [null, null]; S.cam.fov = 12.0   # (through a sight: posed every frame, however far off)
+		if what == "walk":
+			en.clear(); S.log.clear(); pl.reset(-41.75, 3.0, 0.0); e = en.spawn("patrol", -41.75, -4.0, {"yaw": PI}); e.k.wp = [Vector2(-41.75, 0.0), Vector2(-41.75, -30.0)]; e.k.wi = 1; e.k.waitT = 0.0; e.awake = true; e.los_t = 99.0; e.los = false
+		else: e = _pb_new(S, {"run": 26.0, "combo": 1.7, "leap": 9.0, "guard": 2.6}[what])
+		pl.invuln = 1e9; var r: PatrolArt.Rig = e.art; r.tick = 9
+		if what == "run": e.k.fly = 99.0
+		if what == "guard": e.k.rest = 99.0
+		if what in ["walk", "run", "guard"]: _pb_run(S, 0.9)
+		_pb_run(S, 5.0 if what != "run" else 2.0, func() -> bool:
+			if what == "walk": pl.pos.z = e.pos.z + 7.0   # (behind it, not seen: no further off, or it would be posed less often)
+			if what in ["combo", "leap"] and e.k.mode != what: was[0] = null; was[1] = null; return e.k.mode == "" and int(on[0]) > 40
+			for i in 2:
+				var y := minf(r.heel(i).y, r.toes(i).y); low[0] = minf(low[0], y)
+				if not r.held[i] or r.go_t[i] >= 0.0: was[i] = null; continue   # (in the air, or stepping over)
+				over[0] = maxf(over[0], y); on[i] += 1; var ball: Vector3 = r.body.global_transform * (r.M[PatrolArt.FOOT + i * PatrolArt.SIDE] * PatrolArt.toe0[i])
+				if was[i] != null:
+					var v := Vector2(ball.x - (was[i] as Vector3).x, ball.z - (was[i] as Vector3).z).length() * 60.0; slid[0] = maxf(slid[0], v); slid[1] += 1 if v > 0.5 else 0
+				was[i] = ball
+			return false)
+		said[what] = [snappedf(slid[0], 0.01), slid[1], snappedf(low[0], 0.001), snappedf(over[0], 0.001), on.duplicate()]
+		if slid[1] > 6 or slid[0] > 2.0 or low[0] < -0.03 or over[0] > 0.05 or on[0] < 10 or on[1] < 10: bad.push_back([what, said[what]])
+	S.cam.fov = 74.0; en.gfx = g
+	check(PATROL + "it stands on its feet: walking, running at you, boxing, kicking and landing, a foot that is down is on the floor (within 5 cm) and stays where it came down while its body goes on over it, none goes into the floor (3 cm)", bad.is_empty(), [bad, said])
+
+## where the bullets meet it: as big a target as before, its head its weak spot, all of it going with its body as it fights
+func _pb_balls(S: Dictionary) -> void:
+	var en: Enemies = S.en; var e := _pb_new(S, 6.0, Vector3(-41.75, 0, 0.0), 0.0); S.pl.invuln = 1e9; var r: PatrolArt.Rig = e.art; r.tick = 9; e.alert = false; for i in 8: r.sync(1.0 / 60.0, S.cam.global_transform)
+	var now: Array = e.parts; var old := [{"o": Vector3(0, 1.81, 0), "r": 0.17, "mult": 1.0, "weak": true}, {"o": Vector3(0, 1.33, 0), "r": 0.33, "mult": 1.0, "weak": false}, {"o": Vector3(0, 0.98, 0), "r": 0.25, "mult": 0.9, "weak": false}, {"o": Vector3(0, 0.5, 0), "r": 0.26, "mult": 0.7, "weak": false}]
+	var sum := [[0, 0], [0, 0]]; var step := 0.02
+	for az: float in [0.0, 0.6, 1.4]:
+		var d := Vector3(-sin(az), 0, -cos(az)); var side := d.cross(Vector3.UP)
+		for k in 2:
+			e.parts = old if k == 0 else now
+			for i in 105: for j in 60:
+				var h = en.raycast(e.pos + side * ((j - 29.5) * step) + Vector3(0, i * step + 0.01, 0) - d * 5.0, d, 20.0)
+				if h != null: sum[k][0] += 1; if h.weak: sum[k][1] += 1
+	e.parts = now; var A := sum.map(func(q: Array) -> Array: return q.map(func(n: int) -> float: return snappedf(n * step * step / 3.0, 0.001)))
+	# ---- the mark a bullet leaves: on its skin, on the side it came from, as high as it was aimed
+	var marks := []; var mk := r.mat
+	for q: Array in [[0.0, 0.06, 1.42], [PI, 0.06, 1.5], [PI / 2, 0.0, 1.36], [0.0, 0.0, 1.86], [0.0, 0.13, 0.4]]:   # (its waist is open between its struts: a shot from behind goes through there and meets its front from inside)
+		var d := Vector3(-sin(q[0]), 0, -cos(q[0])); var o: Vector3 = e.pos + d.cross(Vector3.UP) * float(q[1]) + Vector3(0, q[2], 0) - d * 5.0; var h = en.raycast(o, d, 20.0); var n := r.wound_n; r.wound_f = -1
+		if h != null: en.damage(e, 0.1, o + d * float(h.t), d, h.weak)
+		var m: Vector4 = (mk.get_shader_parameter("wounds") as PackedVector4Array)[n % 6]; marks.push_back([r.wound_n - n, snappedf(Vector3(m.x, m.y, m.z).dot(-d), 0.01), snappedf(m.y - q[2], 0.01), m.w > 0.01])
+	# ---- and as it moves: a shot at where its head, its chest and its kicking foot's shin are seen
+	var f := _pb_new(S, 1.7); S.pl.invuln = 1e9; r = f.art; var got := {}; var at := func(p: Vector3) -> Array: var d := Vector3(1, 0, 0); var h = en.raycast(p - d * 4.0, d, 9.0); return [-1, false] if h == null else [f.parts.find(h.part), h.weak]
+	_pb_run(S, 4.6, func() -> bool:
+		var t: float = f.k.t
+		if f.k.mode != "combo": return false
+		for q: Array in [["guard", 0.05], ["front", 1.60], ["side", 3.20]]:
+			if not got.has(q[0]) and t >= q[1]: got[q[0]] = [at.call(r.body.global_transform * (r.M[PatrolArt.HEAD] * Vector3(0, 1.83, 0.02))), at.call(r.body.global_transform * (r.M[PatrolArt.CHEST] * Vector3(0, 1.42, 0))), at.call(r.body.global_transform * (r.M[PatrolArt.SHIN + (PatrolArt.SIDE if q[0] == "side" else 0)] * ((PatrolArt.knee0[1 if q[0] == "side" else 0] + PatrolArt.ankle0[1 if q[0] == "side" else 0]) * 0.5)))]
+		return false)
+	check(PATROL + "as big a target as the old robot was (%.2f m² then, %.2f now; its head %.3f and %.3f), its head still its weak spot; and what the bullets meet goes with its body: at the top of the front kick and of the side kick a shot at its head, its chest or the leg that is out hits just that" % [A[0][0], A[1][0], A[0][1], A[1][1]],
+		absf(float(A[1][0]) / float(A[0][0]) - 1.0) < 0.08 and absf(float(A[1][1]) / float(A[0][1]) - 1.0) < 0.12 and got.size() == 3 and got.values().all(func(q: Array) -> bool: return q[0] == [0, true] and q[1][0] == 1) and got.front[2][0] == 5 and got.side[2][0] == 6, [A, got])
+	check(PATROL + "a bullet leaves its mark on the robot's skin where it met it: on the side it came from (its chest's front, its back, its shoulder, its face, a shin), as high as it was aimed (within 4 cm)", marks.all(func(q: Array) -> bool: return q[0] == 1 and q[1] > 0.03 and absf(q[2]) < 0.04 and q[3]), marks)
+
+## what shows as it fights: the film's, each at its moment
+func _pb_shows(S: Dictionary) -> void:
+	var en: Enemies = S.en; var log_ := {}; var fx := en.robots.kicks(); en.gfx = 6; fx.level(6, false); var share0 := fx.share; fx.clear()
+	for what: String in ["combo", "leap"]:
+		var e := _pb_new(S, 1.7 if what == "combo" else 9.0); S.pl.invuln = 0.0; var r: PatrolArt.Rig = e.art; r.tick = 9; var had := [fx.bursts, fx.rings, fx.lands]; var l := []; var drawn := {}; var smoke := [0]; var hot := [0.0]; var sweep := {}; var off := [0.0, 0.0, 0]; var was := {}
+		_pb_run(S, 7.0, func() -> bool:
+			if e.k.mode != what: return not l.is_empty() and e.k.mode == "" and float(e.k.rest) > 0.0
+			var now := [fx.bursts, fx.rings, fx.lands]; var t: float = e.k.t
+			for i in 3: if now[i] != had[i]: l.push_back([["burst", "ring", "land"][i], now[i] - had[i], snappedf(t, 0.01)]); had[i] = now[i]
+			hot[0] = maxf(hot[0], r.row[PatrolArt.EYES])
+			for tr in fx.trails: if tr.by == r and tr.fed == fx.now or (tr.by == r and fx.now - tr.fed < 0.02): var q: Array = drawn.get(tr.side, [t, t]); drawn[tr.side] = [q[0], t]
+			if r.row[PatrolArt.HOT] > 0.2: smoke[0] += 1
+			var own := r.body.global_transform.affine_inverse() * _pb_foot(r, 1)   # (the side kick's foot in the robot's own axes; and the trails' picture as the frame about to be drawn has it)
+			for k: float in [2.86, 3.02, 3.10, 3.20]: if t >= k and not sweep.has(k): sweep[k] = own.snappedf(0.01)
+			for k: float in [2.0, 2.05, 2.1]: if t >= k and not sweep.has(k): sweep[k] = snappedf((r.M[PatrolArt.THIGH] * PatrolArt.hip0[0]).distance_to(r.M[PatrolArt.FOOT] * PatrolArt.ankle0[0]) / (PatrolArt.L1 + PatrolArt.L2), 0.001)   # (how straight the leg that kicked first is on its way down)
+			fx._process(1.0 / 60.0)
+			for i in fx.trails.size():
+				var tr = fx.trails[i]; if tr.by != r or tr.fed != fx.now or not fx.tq.visible or fx.info[i].x < 2.0: continue
+				var c0 := fx.ti.get_pixel(0, i); var foot := r.heel(tr.side); off[0] = maxf(off[0], Vector3(c0.r, c0.g, c0.b).distance_to(foot)); off[1] = maxf(off[1], foot.distance_to(was.get(tr.side, foot))); off[2] += 1; was[tr.side] = foot
+			return false)
+		log_[what + " feet"] = [sweep, off]
+		log_[what] = [l, drawn.keys(), drawn.values().map(func(q: Array) -> Array: return q.map(func(v: float) -> float: return snappedf(v, 0.01))), smoke[0], snappedf(hot[0], 0.01)]
+	var c: Array = log_.combo; var f: Array = log_.leap; var when := func(l: Array, n: String) -> Array: return l.filter(func(q: Array) -> bool: return q[0] == n).map(func(q: Array) -> float: return q[2])
+	check(PATROL + "\"동영상처럼 이펙트가 나게 해\", the string: golden trails after the left foot from its lifting to the front kick's top and after the right through the side kick, a ring of shaken air as the front kick lands (1.6 s), a burst of sparks as the turning leg swings and one with its ring as the side kick lands (3.2 s)",
+		c[1].has(0) and c[1].has(1) and when.call(c[0], "burst").size() == 2 and absf(when.call(c[0], "burst")[1] - 3.20) < 0.04 and when.call(c[0], "ring").any(func(t: float) -> bool: return absf(t - 1.60) < 0.04) and when.call(c[0], "ring").any(func(t: float) -> bool: return absf(t - 3.20) < 0.04) and when.call(c[0], "land").is_empty(), c)
+	check(PATROL + "the flying kick: the trail after the foot that leads, the great burst as it strikes with its two rings, then the ring that runs out over the floor and the dust as it comes down on three points (0.72 s), its eyes flaring up and steam off its neck as it stays down",
+		f[1] == [0] and when.call(f[0], "burst").size() == 1 and when.call(f[0], "burst")[0] > 0.2 and when.call(f[0], "burst")[0] < 0.47 and f[0].any(func(q: Array) -> bool: return q[0] == "ring" and q[1] == 2) and when.call(f[0], "land").size() == 1 and absf(when.call(f[0], "land")[0] - 0.73) < 0.03 and f[3] > 20 and f[4] > 1.8, f)
+	var sw: Dictionary = log_["combo feet"][0]; var gaps := [log_["combo feet"][1], log_["leap feet"][1]]
+	check(PATROL + "the leg of the front kick comes down straight, as on the film, its knee giving only as the foot lands (from hip to ankle %.1f, %.1f and %.1f%% of its length on the way)" % [sw[2.0] * 100.0, sw[2.05] * 100.0, sw[2.1] * 100.0], minf(sw[2.0], minf(sw[2.05], sw[2.1])) > 0.965, sw)
+	check(PATROL + "the side kick sweeps up as on the film, low over the floor and round to you, not knee first: its foot %.2f m up and %.2f m ahead 0.18 s before it lands, %.2f m up and %.2f m ahead as it does; and a strand begins at the foot as it is drawn that very frame, however fast (up to %.2f m a frame)" % [sw[3.02].y, sw[3.02].z, sw[3.20].y, sw[3.20].z, maxf(gaps[0][1], gaps[1][1])],
+		sw[2.86].z < 0.0 and sw[3.02].y < 0.55 and sw[3.02].z > 0.35 and sw[3.10].y < sw[3.20].y - 0.25 and sw[3.10].z > 0.60 and sw[3.20].y > 1.15 and sw[3.20].z > 0.85 and gaps.all(func(q: Array) -> bool: return q[2] > 15 and q[0] < 0.002 and q[1] > 0.06), [sw, gaps])
+	# ---- fewer of them as the quality goes down
+	var n := {}
+	for g: int in [-1, 0, 1, 2, 7]:
+		fx.level(g, false); fx.clear(); fx.sn = 0; fx.dn = 0; fx.burst(Vector3(0, 1, 0), Vector3(0, 0, 1), 1.0); var sp := fx.sn; fx.land(Vector3.ZERO); n[g] = [sp, fx.dn, Array(fx.lamp_e).max() > 0.0, fx.bright]
+	fx.level(7, true); var ph := fx.share; fx.level(en.gfx, false); fx.clear(); en.clear()
+	check(PATROL + "and lighter as the quality is turned down: half the sparks and the dust at 낮음, no lamps of their own there and plainer smoke, three quarters at 보통, all of it from 높음 up; a phone as below 낮음",
+		share0 == 1.0 and n[0][0] < n[2][0] * 0.55 and n[1][0] < n[2][0] * 0.8 and n[2] == n[7] and n[0][1] < n[2][1] * 0.6 and not n[0][2] and not n[0][3] and n[1][2] and n[1][3] and n[-1][0] < n[0][0] and ph == 0.4, [n, ph])
+
+## what is heard, and when
+func _pb_heard(S: Dictionary) -> void:
+	var en: Enemies = S.en; var out := {}; Snd.keep_log = true; Snd.listener = Vector3(-41.75, 1.6, -4.0)
+	for what: String in ["combo", "leap", "miss"]:
+		var e := _pb_new(S, 1.7 if what == "combo" else 9.0); var l := []; var n := [0]; Snd.played.clear()
+		if what == "miss": S.pl.invuln = 1e9
+		_pb_run(S, 7.0, func() -> bool:
+			Snd.step(1.0 / 60.0) if Snd.has_method("step") else null
+			if e.k.mode in ["combo", "leap"]:
+				for q: String in Snd.played.slice(n[0]): if q != "patrol_step": l.push_back([q.trim_prefix("patrol_"), snappedf(float(e.k.t), 0.02)])
+			n[0] = Snd.played.size(); return e.k.mode == "" and not l.is_empty())
+		out[what] = l
+	Snd.keep_log = false; Snd.played.clear(); en.clear(); var names := func(l: Array) -> Array: return l.map(func(q: Array) -> String: return q[0])
+	check(PATROL + "the string is heard as the film's: a crack at each punch, the leg's wind before the front kick, its boom, the foot stamped down, the turn, the side kick's boom, the foot down again; a blow that strikes you is heard on you as well; each at its moment",
+		names.call(out.combo) == ["jab", "bat_hit", "jab", "bat_hit", "jab", "bat_hit", "wind", "kick", "bat_hit", "stomp", "turn", "side", "bat_hit", "stomp"], out.combo)
+	check(PATROL + "the flying kick: the leap, the kick with its long boom as it strikes you and the landing after it",
+		names.call(out.leap).slice(0, 1) == ["leap"] and names.call(out.leap).has("fly") and names.call(out.leap).has("bat_hit") and names.call(out.leap)[-1] == "land" and out.leap[-1][1] > 0.70 and out.leap[-1][1] < 0.76, out.leap)
+
+## the fights' random numbers: how it stands, fights, shows, sounds and falls draws on numbers of its own
+func _pb_draws(S: Dictionary) -> void:
+	var en: Enemies = S.en; var bad := []; var fx := en.robots.kicks()
+	for what: String in ["walk", "run", "combo", "leap"]:
+		var e := _pb_new(S, 6.0); var r: PatrolArt.Rig = e.art; seed(77); var a := randi(); seed(77)
+		if what in ["combo", "leap"]: e.k.mode = what
+		for i in 150:
+			if what in ["combo", "leap"]: e.k.t = i / 60.0; en.robots._heard(e, (i - 1) / 60.0, i / 60.0)
+			else: e.alert = what == "run"; e.pos.z += (1.6 if what == "walk" else 6.0) / 60.0; e.g.position = e.pos
+			r.sync(1.0 / 60.0, S.cam.global_transform); fx.step(1.0 / 60.0)
+		r.struck("punch"); r.struck("front"); r.struck("fly"); r.hit(e.pos + Vector3(0, 1.4, 0), Vector3(0, 0, -1), false, 34.0, null)
+		if randi() != a: bad.push_back(what)
+	for how: String in ["shot", "head", "blast"]:
+		var e := _pb_new(S, 6.0); seed(78); var a := randi(); seed(78); en.blast = how == "blast"; e.art.die(how == "head", Vector3(0, 0, -1)); en.blast = false; e.dead_t = 0.0
+		for i in 290: e.dead_t += 1.0 / 60.0; e.art.fall(1.0 / 60.0, S.cam.global_transform); fx.step(1.0 / 60.0)
+		if randi() != a: bad.push_back(how)
+	en.clear(); check(PATROL + "how it walks, runs, boxes, kicks, shows, sounds, is thrown about by a hit and falls draws nothing from the fights' random numbers", bad.is_empty(), bad)
+
+## shot down: how it goes, and where it lies
+func _pb_falls(S: Dictionary) -> void:
+	var en: Enemies = S.en; var gm: Game = S.gm; var pl: Player = S.pl; var bad := []; var said := {}; var n := 0; var told_: Callable = en.on_kill; en.on_kill = gm.on_kill; Snd.keep_log = true
+	var where := [Vector3(-41.75, 0, 0.0), Vector3(-45.9, 0, -20.0), Vector3(-37.6, 0, -31.0), Vector3(-43.6, 0, -11.0)]   # (in the open, by the left wall, by the right one, beside a barricade)
+	for way: String in ["shot", "head", "blast", "combo", "leap"]:
+		for k in 6:
+			var at: Vector3 = where[k % 4]; var e := _pb_new(S, 1.7 if way != "leap" else 8.5, at, 0.4 + k * 1.05 if way != "leap" else 0.0); var r: PatrolArt.Rig = e.art; r.rng.seed = 7000 + n; n += 1; pl.invuln = 1e9
+			if way in ["combo", "leap"]: var to: float = 0.3 + 0.62 * k if way == "combo" else 0.1 + 0.1 * k; _pb_run(S, 6.0, func() -> bool: return e.k.mode == way and float(e.k.t) >= to)
+			else: _pb_run(S, 0.1 + 0.1 * k)
+			var room: Array = Ship.room_at(e.pos.x, e.pos.z); var kills := gm.kills; Snd.played.clear(); S.log.clear(); pl.invuln = 0.0; pl.hp = Player.MAX_HP; pl.vel = Vector3.ZERO; var p := e.pos; var d := Vector3(sin(k * 1.3), 0.05, cos(k * 1.3)).normalized(); r.tick = maxi(r.tick, 9)
+			match way:
+				"blast": en.splash(p + Vector3(0.5 if p.x < -41.0 else -0.5, 0.3, 0.4), 1.2, 900.0)
+				"head": en.damage(e, 900.0, r.body.global_transform * (r.M[PatrolArt.HEAD] * Vector3(0, 1.82, 0.1)), d, true)
+				_: en.damage(e, 900.0, p + Vector3(0, 1.35, 0), d, false)
+			var s := {"how": r.how, "counted": not e.alive and gm.kills == kills + 1 and en.dying.has(e) and not en.list.has(e)}; var t := 0.0; var out := 0; var top := 0.0; var worst := 0.0; var moved := 0.0; var lay := PackedVector3Array()
+			while en.dying.has(e) and t < 6.0:
+				t += 1.0 / 60.0; en.update_dying(1.0 / 60.0); en.robots.tick(1.0 / 60.0)
+				if t < 3.1:
+					for i in r.rag.p.size():
+						var q: Vector3 = r.at0 + r.rag.p[i]; top = maxf(top, q.y); worst = minf(worst, q.y - float(PatrolArt.Rag.ROUND[i]))
+						if q.x < float(room[0]) - 0.02 or q.x > float(room[2]) + 0.02 or q.z < float(room[1]) - 0.02 or q.z > float(room[3]) + 0.02: out += 1
+				if absf(t - 2.6) < 0.009: lay = r.rag.p.duplicate()
+				if absf(t - 3.1) < 0.009:
+					for i in lay.size(): moved = maxf(moved, lay[i].distance_to(r.rag.p[i]))
+					var hs := range(r.rag.p.size()).map(func(i: int) -> float: return r.at0.y + r.rag.p[i].y); hs.sort(); s.high = snappedf(hs[-1], 0.01); s.mid = snappedf(hs[8], 0.01)
+			s.gone = snappedf(t, 0.01); s.top = snappedf(top, 0.01); s.under = snappedf(worst, 0.003); s.moved = snappedf(moved, 0.01); s.out = out; s.die = Snd.played.count("patrol_die"); s.falls = Snd.played.count("patrol_fall"); s.old = Snd.played.count("thud") + Snd.played.count("robot_die"); s.you = [pl.hp, S.log.size()]
+			said[way] = said.get(way, []) + [[s.how, s.get("high", -1.0), s.top, s.falls, s.moved]]
+			if not s.counted or s.how != {"shot": "shot", "head": "head", "blast": "blown", "combo": "shot", "leap": "shot"}[way] or s.gone < 4.7 or s.gone > 4.9 or s.die != 1 or s.falls < 1 or s.falls > 3 or float(s.get("high", 9.0)) > (1.5 if way == "blast" and k % 4 == 3 else 0.75) or float(s.get("mid", 9.0)) > (1.2 if way == "blast" and k % 4 == 3 else 0.30) or s.under < -0.03 or s.moved > (0.15 if way == "blast" and k % 4 == 3 else 0.05) or out > 0 or s.top > float(room[4]) or pl.hp != Player.MAX_HP: bad.push_back([way, k, s])
+	check(PATROL + "shot down it falls as it was going, its joints giving, thrown the way the shot went (a blast throws it over): thirty of them, standing, boxing and kicking, in the open, by the walls and beside a barricade; each kill counts at the shot, is heard once and comes down with one to three knocks, lies on the floor a moment later, still, no limb through the floor or a wall, and is gone at 4.8 s; none of it hurts you",
+		bad.is_empty() and n == 30, [bad.slice(0, 3), said])
+	# ---- nothing of it left in memory, nor in the next stage
+	var e3 := _pb_new(S, 4.0); var ref: WeakRef = weakref(e3); var ref_art: WeakRef = weakref(e3.art); en.damage(e3, 900.0, e3.pos + Vector3(0, 1.3, 0), Vector3(0, 0, -1), false); for i in 40: en.update_dying(1.0 / 60.0); en.robots.tick(1.0 / 60.0)
+	var fx := en.robots.kicks(); var had := fx.d_until > fx.now; e3 = null; en.struck = null; gm.begin(4); for i in 6: en.robots.tick(1.0 / 60.0)
+	var clean := fx.d_until < 0.0 and not fx.trails.any(func(t): return t.by != null) and ref.get_ref() == null and ref_art.get_ref() == null
+	check(PATROL + "a new stage begun with one still falling: nothing of it left, not its smoke, nor itself in memory", had and clean, [had, clean, ref.get_ref() == null, ref_art.get_ref() == null, fx.d_until])
+	Snd.keep_log = false; Snd.played.clear(); en.clear(); en.on_kill = told_
+
+## a coin's burst throws it back whatever it is at, and it begins anew
+func _pb_coin(S: Dictionary) -> void:
+	var en: Enemies = S.en; var pl: Player = S.pl; var out := []
+	for what: String in ["combo", "dash"]:
+		var e := _pb_new(S, 1.7 if what == "combo" else 4.6); var k := e.k; var from := 0.0
+		if what == "combo": _pb_run(S, 2.0, func() -> bool: return k.mode == "combo" and float(k.t) > 1.4)
+		else: en.robots._begin(e, "dash"); k.v = 6.0; _pb_run(S, 0.05)
+		var was: String = k.mode; S.log.clear(); pl.hp = Player.MAX_HP; from = e.dist; var d0 := Vector2(e.pos.x - pl.pos.x, e.pos.z - pl.pos.z).length(); var n: Array = en.coin_push(pl.pos, Game.CONT_PUSH, Game.CONT_REEL, Game.CONT_STUN); var then: String = k.mode; _pb_run(S, 0.2); var acts: String = e.art.act; _pb_run(S, 0.3); var d1 := Vector2(e.pos.x - pl.pos.x, e.pos.z - pl.pos.z).length()
+		out.push_back([was, n[0], then, acts, snappedf(d1 - d0, 0.1), S.log.size(), from > 0.0])
+	en.clear(); check(PATROL + "a coin's burst in the middle of its string or its run-up throws it back, reeling, and the blow it was at never lands",
+		out.size() == 2 and out[0][0] == "combo" and out[1][0] == "dash" and out.all(func(q: Array) -> bool: return q[1] == 1 and q[2] == "" and q[3] == "reel" and q[4] > 0.5 and q[5] == 0), out)
+
+## its mesh by how big it looks and by the computer's quality; posed as often as it is worth it; its shadow
+func _pb_lighter(S: Dictionary) -> void:
+	var en: Enemies = S.en; var R := en.robots; var e := _pb_new(S, 6.0); var r: PatrolArt.Rig = e.art; var got := {}; var was := en.gfx; S.cam.fov = 74.0; R.tick(1.0 / 60.0); var M := PatrolArt.meshes()
+	for g: int in [-1, 0, 1, 2, 4, 6, 7]:
+		en.gfx = g; var l := []
+		for d: float in [1.5, 6.0, 15.0, 30.0, 50.0]: e.dist = d; r.lod = 9; l.push_back(r.want_lod())
+		got[g] = l
+	en.gfx = 7; S.cam.fov = 18.0; R.tick(1.0 / 60.0); e.dist = 30.0; r.lod = 9; var scoped := r.want_lod(); S.cam.fov = 74.0; R.tick(1.0 / 60.0); r.phone = true; e.dist = 1.5; var ph := r.want_lod(); r.phone = false
+	var turns := []
+	for line: float in PatrolArt.LOD_R:   # (a hair past a line it keeps the one it has)
+		for from: float in [0.9, 1.15]:
+			e.dist = line * from; r.tick = 9; r.sync(1.0 / 60.0, S.cam.global_transform); var w := r.lod; var n := 0
+			for i in 12: e.dist = line * (1.01 + 0.03 * (i % 2)); r.sync(1.0 / 60.0, S.cam.global_transform); n += 1 if r.lod != w else 0; w = r.lod
+			turns.push_back(n)
+	check(PATROL + "the finest mesh within 4 m, the next ones past 4, 10, 22 and 40, the finer through a sight, none by turns on a line; and lighter as the quality is turned down: at 높음 and 보통 the second is the finest, at 낮음 and on a phone the fourth, and each gives way to the next one nearer to you",
+		got[7] == [0, 1, 2, 3, 4] and got[6] == got[7] and got[4] == [0, 2, 3, 4, 4] and got[2] == [1, 1, 2, 3, 4] and got[1] == [1, 2, 3, 4, 4] and got[0] == [3, 3, 3, 4, 4] and got[-1] == [3, 3, 4, 4, 4] and scoped <= 2 and ph == 3 and turns.max() == 0, [got, scoped, ph, turns])
+	# ---- how often its bones are put: up close every frame, further off, behind you or behind a wall less often (its fight goes on all the same: that is Robots')
+	var often := {}; var eye := Transform3D(Basis.IDENTITY, e.pos + Vector3(0, 1.6, 5.0))
+	for q: Array in [["near", 3.0, true, eye], ["far", 30.0, true, eye], ["behind you", 3.0, true, eye.rotated_local(Vector3.UP, PI)], ["behind a wall", 12.0, false, eye]]:
+		e.dist = q[1]; e.los = q[2]; r.lod = r.want_lod(); r.tick = 60; var n := 0; var last := r.clock
+		for i in 60:
+			r.sync(1.0 / 60.0, q[3]); if r.clock != last: n += 1; last = r.clock
+		often[q[0]] = n
+	e.dist = 3.0; e.los = true; var sh := []
+	for on: bool in [true, false]: en.cast_shadow(e, on); r.sync(1.0 / 60.0, eye); sh.push_back([r.stand.visible, r.mi.get_layer_mask_value(MoonShadow.CASTER), M.find(r.stand.mesh)])
+	en.gfx = was; en.clear()
+	check(PATROL + "posed every frame up close, a third as often at thirty metres and a sixth behind your back or a wall; its shadow is cast by its lightest mesh, near you only",
+		often == {"near": 60, "far": 20, "behind you": 10, "behind a wall": 10} and sh == [[true, false, 4], [false, false, 4]], [often, sh])
+
+# ---------------- 1.107.0: the bug note (godot/BUGS.md): of every bug the day it was first seen ----------------
+## the owner's rule: "참고로 발생한 날짜도 같이 기록하도록.이건 모든버그에 적용". An entry's title is a line of its own in bold, or a number and a
+## bold sentence in the two lists of what was not made sure of; the day follows it at once
+func _bug_note() -> void:
+	var note := FileAccess.get_file_as_string("res://BUGS.md"); var sect := ""; var dated := 0; var bare := []; var fixed := []
+	var title := RegEx.create_from_string("^\\*\\*.+?\\*\\* · 발생 20\\d\\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])( |$)"); var item := RegEx.create_from_string("^\\d+\\. \\*\\*.+?\\*\\* \\(발생 20\\d\\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])\\)")
+	var done := RegEx.create_from_string("^### .+에서 (고친|지운) 것 \\("); var on := RegEx.create_from_string("^### (\\(다음 버전\\)|\\d+\\.\\d+\\.\\d+)에서 (고친|지운) 것 \\((20\\d\\d-\\d\\d-\\d\\d, )?"); var numbered := RegEx.create_from_string("^\\d+\\. \\*\\*")
+	for l in note.split("\n"):
+		if l.begins_with("## "): sect = l
+		if done.search(l) != null:   # (and of what is solved, the day it was: known once a version has gone out)
+			var m := on.search(l)
+			if m == null or (m.get_string(3) == "") != (m.get_string(1) == "(다음 버전)"): fixed.push_back(l)
+		var lists := sect.begins_with("## 그럴 수 있지만") or sect.begins_with("## 버그로 보지")
+		if not (l.begins_with("**") or (lists and numbered.search(l) != null)): continue
+		if title.search(l) != null or (lists and item.search(l) != null): dated += 1
+		else: bare.push_back(l.left(60))
+	check("the bug note (1.107.0, the owner's \"참고로 발생한 날짜도 같이 기록하도록.이건 모든버그에 적용\"): every bug in it, open or solved, has the day it was first seen beside its title, the December review its one day for them all, and what is solved the day that version went out",
+		note.length() > 1000 and dated >= 100 and bare.is_empty() and fixed.is_empty() and note.contains("모두 같은 날에 봤어요: 발생 2026-12-15"), [dated, bare, fixed])
+
+# ---------------- 1.107.0: the yard's sculpted men: what they hold and wear (WieldArt), their helmets, and how their poses are shared out (ManRig) ----------------
+const YARD := "the yard's sculpted men (1.107.0): "
+const ARMS := ["rifle", "sniper", "deagle", "lmg", "flame", "bat", "dagger", "nade", "bomber"]
+func _men() -> void:
+	reset_test_state(); seed(2600); var S := _beast_set(); var en: Enemies = S.en; S.cam.make_current()
+	_men_many(S); S.gm.begin(5)
+	for e in en.list.duplicate(): en.list.erase(e); e.g.queue_free(); e.bar.queue_free()   # (from here one of them at a time)
+	S.pl.invuln = 1e9; _men_hold(en); _men_fire(S); _men_fall(en); _men_hats(S); _men_first(en); _beast_free(S)
+
+## the middle of a hand's fist (0 the right one, 1 the left), and how far that hand is bent from its forearm (degrees; the pose he is made in: straight)
+func _men_fist(r, h: int) -> Vector3:
+	var b: int = SaberArt.B_HANDR if h == 0 else SaberArt.B_HANDL; return (r.P[b] as Vector3) + (r.G[b] as Basis) * (SaberArt._hilt0[h].origin as Vector3)
+func _men_wrist(r, h: int) -> float:
+	var A := SaberArt; var fa: int = A.B_FAR if h == 0 else A.B_FAL; var ha: int = A.B_HANDR if h == 0 else A.B_HANDL; var lies: Vector3 = ((A.REST[ha] as Vector3) - (A.REST[fa] as Vector3)).normalized()
+	return rad_to_deg(lies.angle_to((r.G[fa] as Basis).transposed() * (r.G[ha] as Basis) * lies))
+
+## each weapon in his hands: waiting, on his guard, at a run
+func _men_hold(en: Enemies) -> void:
+	var said := {}; var odd := []
+	for k: String in ARMS:
+		var e := _saber_new(en, k); var r = e.el; var H: Dictionary = r.H; var l := []; e.los = true; e.fire_t = 9.0; e.swing_cd = 9.0
+		for st in 3:
+			e.alert = st > 0; e.state = "engage" if st == 1 else "move"; var m := {"grip": 0.0, "wrist": 0.0, "odd": 0, "low": 9.0, "aim": 0.0}; var n := [0]; _saber_run(en, e, 4.4 if st == 2 else 0.0, 0.0, 1.2, 9.0)
+			_saber_run(en, e, 4.4 if st == 2 else 0.0, 0.0, 0.8, 9.0, func() -> void:
+				if H.has("at"):   # (a gun: the right hand always on it, the left one too, but on a pistol only as he aims)
+					for h in 2:
+						if h == 0 or not H.get("one", false) or st == 1: m.grip = maxf(m.grip, _men_fist(r, h).distance_to(r.hx[0] * (H.at[h][0] as Vector3)))
+					if st == 1: m.aim = maxf(m.aim, rad_to_deg((-(r.hx[0] as Transform3D).basis.z).angle_to(r.mark - (r.hx[0] as Transform3D) * (H.mz as Vector3))))
+				elif H.of != "": m.grip = maxf(m.grip, _men_fist(r, 0).distance_to(r.hx[0].origin))
+				if k == "bat" and st == 1: m.grip = maxf(m.grip, _men_fist(r, 1).distance_to(r.hx[0].origin + r.hx[0].basis.y * SaberArt.LOW))
+				for h in 2: m.wrist = maxf(m.wrist, _men_wrist(r, h))
+				m.odd += _saber_odd(r); n[0] += 1
+				if n[0] % 8 == 0: m.low = minf(m.low, _saber_span(r).x))
+			l.push_back([snappedf(m.grip * 1000.0, 0.1), snappedf(m.aim, 0.1), roundi(m.wrist), snappedf(m.low * 100.0, 0.1)])
+			if m.grip > 0.012 or m.aim > 2.0 or m.wrist > 72.0 or m.odd > 0 or m.low < -0.03 or m.low > 0.02: odd.push_back([k, ["waiting", "on his guard", "running"][st], m])
+		said[k] = l; _elder_off(en, e)
+	check(YARD + "whatever he has, waiting, on his guard and running, his hands are closed on it where its grip and its fore end are (within 12 mm; on the gold pistol the left one only as he aims, on the bat too), no wrist is bent past 72 degrees, no bone of him is odd and his feet are on the ground; on his guard a gun points at you, within two degrees",
+		odd.is_empty(), [odd, said])
+
+## the game's own fight with each of them, frame by frame: his shots leave the gun in his hands, his blows land as the bat or the knife is on you, a grenade leaves the hand that throws it
+func _men_fire(S: Dictionary) -> void:
+	var en: Enemies = S.en; var pl: Player = S.pl; var pr: Proj = S.pr; var said := {}; var ok := {}; Store.save.items.helmet = 0
+	for k: String in ARMS:
+		var m := _men_bout(S, k, "saber"); var box := _men_bout(S, k, ""); var same: bool = m.fought == box.fought; m.fought = m.fought.size(); m.same = same; said[k] = m; var fine: bool = m.odd == 0 and same
+		match k:
+			"rifle", "deagle", "lmg": fine = fine and m.shots >= (2 if k == "deagle" else 3) and m.off < 0.05
+			"sniper": fine = fine and m.shots >= 1 and m.off < 0.05 and m.laser > 0.0 and m.laser < 0.05
+			"nade": fine = fine and m.shots >= 2 and m.off < 0.12 and m.hand and m.empty > 15 and m.back
+			"bat", "dagger": fine = fine and m.blows.size() >= 2 and m.blows.all(func(q: Array) -> bool: return q[0] == (150.0 if k == "bat" else 70.0) and q[1] < (0.35 if k == "bat" else 0.5))
+			"bomber": fine = fine and m.arms > 1.7
+		ok[k] = fine
+	check(YARD + "in the game's own fight every shot is seen to leave the muzzle of the gun in his hands (the long rifle's laser too); the bat is on you and the knife's point at your chest as you lose the 150 or the 70; a grenade is thrown out of his hand, a grenade like the one he held, and in a moment he has taken the next; the bomber's arms are up over his head as his vest counts down; and with each weapon the fight is the box man's own to the last digit, frame by frame: where he goes, every shot's start, way and hurt, all you lose",
+		ok.values().all(func(b: bool) -> bool: return b), [ok, said])
+	pr.clear(); pl.invuln = 1e9
+## he comes at you with this weapon and fights you for some seconds: what the fight does (fought: every frame's numbers), and what is seen of it
+func _men_bout(S: Dictionary, k: String, look: String) -> Dictionary:
+	var en: Enemies = S.en; var pl: Player = S.pl; var pr: Proj = S.pr; var cam: Camera3D = S.cam; var melee: bool = Enemies.KITS[k].get("melee", false); var known := {}; var t := 0.0
+	var m := {"fought": [], "shots": 0, "off": 0.0, "blows": [], "hand": false, "empty": 0, "back": false, "arms": 0.0, "laser": 0.0, "odd": 0}
+	seed(61); pr.clear(); var e: Enemies.Foe = en.spawn("thug", 0.0, -5.6, {"yaw": 0.0, "kit": k, "look": look}); var r = e.el; e.pos = Vector3(0, 0, -5.6); e.g.position = e.pos; e.dist = 9.0; seed(61)
+	pl.pos = Vector3(0, 0, -1.2 if melee else 3.4); pl.vel = Vector3.ZERO; pl.speed_xz = 0.0; pl.invuln = 0.0; pl.hp = 1e6; en.alarm(e); e.lod = 0.0; if r != null: r.rng.seed = 7
+	for i in 60 * (9 if k == "nade" else 5):
+		var eye := pl.pos + Vector3(0, Player.EYE, 0); cam.global_transform = Transform3D(Basis.looking_at(e.pos + Vector3(0, 1.4, 0) - eye), eye); var hp0: float = pl.hp; var at0: Vector3 = r.muzzle() if r != null and k != "bomber" else Vector3.ZERO; pl.pos = Vector3(0, 0, pl.pos.z)
+		en.update(1.0 / 60.0, t); t += 1.0 / 60.0; var row := [e.pos, e.yaw, e.state, e.swing_t, e.swing_cd, e.fuse, pl.hp, pr.list.size()]
+		for p: Dictionary in pr.list:
+			if known.has(p.m): continue
+			known[p.m] = true; m.shots += 1; m.off = maxf(m.off, (p.m as Node3D).position.distance_to(at0)); row.append_array([p.src, p.vel, p.get("dmg", 0.0)])
+			if k == "nade" and r != null: m.hand = (p.m as MeshInstance3D).mesh == WieldArt.mesh("grenade")
+		m.fought.push_back(row)
+		if not e.alive: break
+		if r != null: _men_seen(m, S, e, k, at0, hp0 - pl.hp)
+		pr.update(1.0 / 60.0)
+	if e.alive: _elder_off(en, e)
+	en.clear(); return m
+func _men_seen(m: Dictionary, S: Dictionary, e: Enemies.Foe, k: String, at0: Vector3, lost: float) -> void:
+	var r = e.el; var pl: Player = S.pl; m.odd += _saber_odd(r)
+	if k == "sniper" and e.laser != null and e.laser.visible: m.laser = maxf(m.laser, (e.laser.global_transform * Vector3(0, 0, 0.5)).distance_to(at0))
+	if k in ["bat", "dagger"] and lost > 1.0:   # (how far what he holds is from the line down the middle of you as you lose your health)
+		var T: Transform3D = e.g.global_transform * (r.hx[0] as Transform3D); var q := Geometry3D.get_closest_points_between_segments(T.origin, T * (r.H.ends[1] as Vector3), pl.pos + Vector3(0, 0.8, 0), pl.pos + Vector3(0, 1.62, 0)); m.blows.push_back([lost, snappedf(q[0].distance_to(q[1]), 0.01)])
+	if k == "nade":
+		if not r.hilts[0].visible: m.empty += 1
+		elif m.shots > 0: m.back = true
+	if k == "bomber" and e.fuse > 0.0: m.arms = maxf(m.arms, minf((r.P[SaberArt.B_HANDL] as Vector3).y, (r.P[SaberArt.B_HANDR] as Vector3).y))
+
+## killed, each lets go of what he has: it drops, comes to rest on the ground on its side, not far from him
+func _men_fall(en: Enemies) -> void:
+	var said := []; var odd := []
+	for k: String in ARMS:
+		for way: float in [-1.0, 1.0]:
+			var e := _saber_new(en, k); var r = e.el; e.alert = true; e.state = "engage"; e.fire_t = 9.0; e.swing_cd = 99.0; _saber_run(en, e, 0.0, 0.0, 1.0, 9.0)
+			en.damage(e, 500.0, e.pos + Vector3(0, 1.0, 0), Basis(Vector3.UP, e.yaw) * Vector3(0, 0, way), false); var m := {"t": 0.0, "odd": 0, "low": 9.0}
+			while en.dying.has(e) and m.t < 5.0:
+				en.update_dying(1.0 / 60.0); m.t += 1.0 / 60.0
+				if m.t < 2.5: m.odd += _saber_odd(r)
+				if m.t < 2.5 and int(m.t * 60.0) % 6 == 0: m.low = minf(m.low, _saber_span(r).x)
+			var fine: bool = m.odd == 0 and m.low > -0.13 and m.t > 3.0 and m.t < 4.0
+			if r.H.of != "":
+				var T: Transform3D = r.hx[0]; var lo := 9.0; var fl: Vector3 = r.H.flat
+				for q: Vector3 in r.H.ends: lo = minf(lo, (T * q).y)
+				m.lies = [snappedf(lo, 0.001), snappedf(absf((T.basis * fl).y) if fl != Vector3.ZERO else absf(T.basis.y.y), 0.01), snappedf(Vector2(T.origin.x, T.origin.z).length(), 0.01)]
+				fine = fine and absf(lo - 0.022) < 0.012 and (m.lies[1] > 0.97 if fl != Vector3.ZERO else m.lies[1] < 0.2) and m.lies[2] < 3.0
+			for q: Array in r.worn: fine = fine and (q[0] as Node3D).position.distance_to((r.P[q[1]] as Vector3) - (r.G[q[1]] as Basis) * (SaberArt.REST[q[1]] as Vector3)) < 0.001   # (the vest, the pouch, the tanks: on him to the last)
+			said.push_back([k, way, m])
+			if not fine: odd.push_back([k, way, m])
+	check(YARD + "killed, forwards or backwards, each lets go of his weapon: it lies on the ground on its side by the time he does, within three metres of him; what he wears stays on him; no bone of him is odd, and he is gone as the others are", odd.is_empty(), odd if not odd.is_empty() else said.slice(0, 3))
+
+## the first time he is posed, however far off, he is all there at once; so he is too who is struck down before anyone has seen him
+func _men_first(en: Enemies) -> void:
+	var cloth := [SaberArt.B_SHOL, SaberArt.B_UAHL, SaberArt.B_SLVL, SaberArt.B_CUFL, SaberArt.B_SHOR, SaberArt.B_UAHR, SaberArt.B_SLVR, SaberArt.B_CUFR]; var odd := []; var n := 0; var said: int = watch.engine_n; var least := 9.0
+	for look: String in ["saber", "elder"]:
+		for d: float in [3.0, 9.0, 25.0, 60.0]:
+			for k in 3:   # (posed standing; come upon at a run; struck down unseen)
+				var e := _saber_new(en, "saber2") if look == "saber" else _elder_new(en, Vector3(-6.0, 0, -6.0), 0.4); var r = e.el; var o := func() -> int: return _saber_odd(r) if look == "saber" else (range(ElderArt.NB).filter(func(b: int) -> bool: return absf((r.G[b] as Basis).determinant() - 1.0) > 0.003) as Array).size()
+				e.dist = d; en.player.pos = e.pos + Vector3(sin(e.yaw), 0, cos(e.yaw)) * d; ManRig.tally(); n += 1; e.alert = true; e.state = "engage"; var bad := 0
+				if k == 2:
+					en.damage(e, 900.0, e.pos + Vector3(0, 1.0, 0), Vector3(0, 0, 1), false)
+					for i in 40: en.update_dying(1.0 / 60.0); bad += o.call()
+				else:
+					if k == 1: r.here = e.pos - Vector3(sin(e.yaw), 0, cos(e.yaw)) * 4.0 / 60.0
+					r.sync(1.0 / 60.0, _elder_eye(e, 0.0, d)); bad = o.call(); var g0 := cloth.map(func(b: int) -> float: return (r.G[b] as Basis).determinant()) if look == "saber" else []
+					if look == "saber" and k == 0:
+						_saber_run(en, e, 0.0, 0.0, 0.6, d)
+						for i in cloth.size(): var q: float = g0[i] / (r.G[cloth[i]] as Basis).determinant(); least = minf(least, minf(q, 1.0 / q))
+					_elder_off(en, e)
+				if bad > 0: odd.push_back([look, d, k, bad])
+	check(YARD + "posed for the first time, standing or come upon at a run, near by or far off, he is all there at once, both his sleeves as they hang a moment later (the right one used to grow out of nothing); and so is one struck down before anyone has seen him, without a word from the engine", odd.is_empty() and n == 24 and least > 0.6 and watch.engine_n == said, [odd, snappedf(least, 0.01), watch.engine_n - said])
+
+## stage 1-1's helmets: on his head, which is drawn in under it; the first shot to the head knocks it off
+func _men_hats(S: Dictionary) -> void:
+	var en: Enemies = S.en; var V: PackedVector3Array = WieldArt.mesh("helmet").surface_get_arrays(0)[Mesh.ARRAY_VERTEX]; var said := []; var ok := true
+	var size := func(r, b: int) -> float: var R: PackedVector4Array = r.mat.get_shader_parameter("bones"); return Vector3(R[b * 3].x, R[b * 3 + 1].x, R[b * 3 + 2].x).length()
+	for q: Array in [["pistol", "elder", 1.0], ["saber", "saber", 1.11]]:
+		var e: Enemies.Foe = en.spawn("thug", -6.0, -6.0, {"yaw": 0.3, "kit": q[0], "look": q[1], "scale": q[2], "helmet": true, "hp": 1600}); var r = e.el; e.dist = 5.0; e.awake = true; e.alert = true; e.state = "move"; var hat: MeshInstance3D = r.hat; var skull: Array = r._skull(); var hb: int = skull[1][0]; var off := [0.0]
+		_elder_run(e, 3.0, 0.0, 1.5, func() -> void: off[0] = maxf(off[0], hat.position.distance_to(_men_shown(r, hb, skull[0]))))
+		var on := [e.helmet_node == hat, hat.get_parent() == e.g, hat.mesh == WieldArt.mesh("helmet"), is_equal_approx(size.call(r, hb), ManRig.IN_HAT), (skull[2] as Array).all(func(b: int) -> bool: return size.call(r, b) < 0.01), q[1] != "elder" or not r.lens.visible]
+		var hp0: float = e.hp; var before := hat.global_transform; en.damage(e, 60.0, e.pos + Vector3(0, 1.7, 0), Basis(Vector3.UP, e.yaw) * Vector3(0, 0, -1), true)
+		var off_ := [e.hp == hp0, not e.helmet, e.helmet_node == null, r.hat == null, hat.get_parent() == en, hat.global_transform.origin.distance_to(before.origin) < 0.001, en.flying.size() == 1 and en.flying[0][0] == hat]; _elder_run(e, 0.0, 0.0, 0.1); off_.push_back(is_equal_approx(size.call(r, hb), 1.0)); off_.push_back(q[1] != "elder" or r.lens.visible)
+		en.damage(e, 60.0, e.pos + Vector3(0, 1.7, 0), Basis(Vector3.UP, e.yaw) * Vector3(0, 0, -1), true); off_.push_back(e.hp == hp0 - 60.0)
+		var lowest := func() -> float:
+			var y := INF
+			for i in range(0, V.size(), 3): y = minf(y, (hat.transform * V[i]).y)
+			return y
+		var way := []; var t := 0.0; var high := 0.0; var step := 0.0
+		while not en.flying.is_empty() and t < 6.0:
+			var p0 := hat.position; en.update_dying(1.0 / 60.0); t += 1.0 / 60.0
+			if en.flying.is_empty(): break
+			high = maxf(high, hat.position.y)
+			if absf(t - 3.2) < 0.009: step = hat.position.distance_to(p0) * 60.0
+			if absf(t - 1.0) < 0.009 or absf(t - 2.0) < 0.009 or absf(t - 3.2) < 0.009: way.push_back(snappedf(lowest.call(), 0.001))
+			if t > 3.95 and way.size() < 4: way.push_back(snappedf(hat.position.y, 0.01))
+		said.push_back([q[1], snappedf(off[0], 0.0001), on, off_, way, snappedf(high, 0.01), snappedf(step, 0.01), snappedf(t, 0.01)])
+		ok = ok and off[0] < 0.002 and not on.has(false) and not off_.has(false) and way.size() == 4 and absf(way[2]) < 0.03 and way[1] > -0.03 and way[3] < 0.12 and high > 1.9 and step < 0.6 and t > 3.9 and t < 4.1; _elder_off(en, e)
+	check(YARD + "stage 1-1's helmet sits on his head wherever that goes, his head drawn in under it, no hair, knot or glasses through the shell; the first shot to it hurts nothing but sends it off from where it sat, his head as it is again; it goes up, comes down, rolls and lies on the ground, on whichever side it has down, and sinks away after four seconds; the next shot to his head hurts",
+		ok, said)
+
+## a hundred of them at once: whose turn it is to be posed, and how evenly he goes in between
+func _men_many(S: Dictionary) -> void:
+	var en: Enemies = S.en; var gm: Game = S.gm; var pl: Player = S.pl; var cam: Camera3D = S.cam; var pr: Proj = S.pr; var said := {}; var ok := true; var F := 160
+	for st: int in [1, 5]:
+		seed(3); gm.begin(st); pl.invuln = 1e9; pl.pos = Vector3(0, 0, 6.0); pl.pos.y = Phys.ground_at(0.0, 3.0, 6.0, 0.3); Phys.update_flow(pl.pos.x, pl.pos.z); var i := 0; var W := {}; var by := {}
+		for e in en.list: var d := 1.2 + i * 0.12 if i < 12 else 27.0 * sqrt(i / 99.0) + 3.0; var a := i * 2.399963; e.pos = Vector3(pl.pos.x + cos(a) * d, 0, pl.pos.z + sin(a) * d); e.g.position = e.pos; en.alarm(e); i += 1
+		var m := {"most": 0, "sum": 0, "near": 0, "late": 0, "same": 0, "way": 0, "apart": []}
+		for f in F:
+			cam.fov = 74.0; cam.global_position = pl.pos + Vector3(0, Player.EYE, 0); cam.rotation = Vector3(0, f * 0.4 / 60.0, 0); pl.yaw = cam.rotation.y; en.update(1.0 / 60.0, f / 60.0); pl.hp = 1000.0; pr.clear(); var pic := en._picture()
+			if f > 40: m.most = maxi(m.most, ManRig.done); m.sum += ManRig.done
+			for e in en.list:
+				if not e.alive or not e.g.visible or not Enemies.in_picture(e, pic): W.erase(e); continue
+				var r = e.el; var B: PackedVector4Array = r.mat.get_shader_parameter("bones"); var A = r.mat.get_shader_parameter("was"); var k: float = r.mixed; var X: Transform3D = e.g.global_transform; var at := Vector3.ZERO
+				by[e] = by.get(e, 0) + 1 if e.awake and e.dist < ManRig.by * 0.9 * e.scale else 0
+				if by[e] > 45: m.near += 1; m.late += 0 if r.acc == 0.0 and k == 1.0 else 1   # (three quarters of a second beside you: up to the present by then)
+				if k < 1.0: m.way += 1; m.same += 1 if A == B else 0
+				for ax in 3:
+					var q: float = B[ax].dot(Vector4(0.0, 0.95, 0.0, 1.0))   # (his hips, as they are shown)
+					at[ax] = q if k >= 1.0 or A == null else lerpf(A[ax].dot(Vector4(0.0, 0.95, 0.0, 1.0)), q, k)
+				at = X * at; var h: Array = W.get(e, []); h.push_back(at)
+				if h.size() > 3: h.pop_front()
+				W[e] = h
+				if h.size() == 3 and f > 40 and r.band() > 0: m.apart.push_back((h[2] - h[1] - (h[1] - h[0])).length() * 100.0)
+		m.apart.sort(); var n: int = m.apart.size(); m.apart = [n, snappedf(m.apart[n / 2], 0.01), snappedf(m.apart[int(n * 0.99)], 0.1), snappedf(m.apart[-1], 0.1)]; m.sum = snappedf(m.sum / float(F - 41), 0.1); said[Store.STAGE_TAG[st]] = m
+		ok = ok and m.most <= ManRig.MOST * 2 and m.sum < ManRig.MOST * 1.2 and m.near > 200 and m.late == 0 and m.way > 2000 and m.same == 0 and m.apart[1] < 1.0 and m.apart[2] < 7.0
+	check(YARD + "a hundred of them round you, all awake: no more than about sixteen are posed anew in a frame (twice that at the very most), those beside you (within three metres, or the eight nearest of them) in every frame; the rest wait their turns, and between two poses the shader takes each on from the one to the other, so that he goes evenly (his hips' step changes by less than a centimetre from frame to frame, by less than seven in all but one frame of a hundred, which is what the fight's own start and stop make it)",
+		ok, said)
+	# one who has been running where you did not look: you turn to him, and he is running
+	var bad := []; var frames := 0; var leap := {"hand": 0.0, "foot": 0.0}
+	for q: Array in [[1, "pistol"], [5, "dagger"], [5, "rifle"]]:
+		gm.begin(q[0]); var e = en.list.filter(func(x): return x.kit == q[1] and not x.boss)[0]; var r = e.el; pl.invuln = 1e9
+		for x in en.list.duplicate():
+			if x != e: _elder_off(en, x)
+		for k in 4:
+			seed(k); r.rng.seed = k; e.pos = Vector3(0, 0, -11.0); e.yaw = 0.0; e.g.position = e.pos; e.g.rotation = Vector3.ZERO; e.state = "move"; e.alert = true; e.awake = true; pl.pos = Vector3(0, 0, 9); en.alarm(e); e.swing_cd = 9.0; Phys.update_flow(pl.pos.x, pl.pos.z)
+			cam.global_position = pl.pos + Vector3(0, Player.EYE, 0); cam.rotation = Vector3(0, PI, 0)
+			for i in 70 + k * 9: en.update(1.0 / 60.0, i / 60.0)
+			cam.rotation = Vector3.ZERO; var A = ElderArt if q[0] == 1 else SaberArt; var limbs := {"hand": A.B_HANDR, "foot": A.B_FTR}; var at := {}
+			for i in 10:
+				var p0: Vector3 = e.pos; en.update(1.0 / 60.0, 3.0 + i / 60.0); var v: float = (e.pos - p0).length() * 60.0; frames += 1
+				for n: String in limbs:
+					var p := _men_shown(r, limbs[n], A.REST[limbs[n]])
+					if i > 0: leap[n] = maxf(leap[n], snappedf(p.distance_to(at[n]), 0.001))
+					at[n] = p
+				if v > 2.0 and (not r.moving or r.run_k < 0.5): bad.push_back([q, k, i, snappedf(v, 0.1), r.moving, snappedf(r.run_k, 0.01)])
+	check(YARD + "one who has been running where you did not look is running as you turn to him, from the first frame on, and goes on from there: no hand or foot of his is seen to leap back to where it was when you last saw him", bad.is_empty() and frames == 120 and leap.hand < 0.12 and leap.foot < 0.2, [bad.slice(0, 6), leap]); pr.clear(); pl.invuln = 0.0
+
+# ---------------- 1.107.0: stage 1-3, the duel with light-sabers (Duel, Duelist, DuelRing, DuelHud, SaberHand, DuelOpen) ----------------
+## the owner's: "1-3 에 보스 스테이지로 하고 양손 광선검은 1-2에서 빼고1-3보스로 넣어. 보스가 정정당당하게 검으로 싸우자고해서 1-1에서얻은 광선검을 한손에
+## 들고 싸운다. 주인공은 광선검밖에 못씀. 응애도 지켜만 봄."
+const DUEL := "1-3's duel (1.107.0): "
+const DT := 1.0 / 60.0
+var _duel_t := 0.0
+func _duel() -> void: _duel_rules(); _duel_man(); _duel_seen()
+## the ring, and what you can do there
+func _duel_rules() -> void:
+	reset_test_state(); seed(2700); var S := _beast_set(); S.cam.make_current(); _duel_mode("hard")
+	_duel_place(S); _duel_ring(S); _duel_only(S); _duel_cuts(S); _duel_guard(S); _duel_parry(S); _duel_step(S)
+	_beast_free(S); _duel_mode("hard")
+
+func _duel_mode(m: String) -> void: Store.save.mode = m; Store.save.top = m
+## a frame of it, and another, as the game's own (Main._tick)
+func _duel_go(S: Dictionary, sec: float, each := Callable()) -> void:
+	var gm: Game = S.gm
+	for i in roundi(sec * 60.0):
+		if gm.duel != null: gm.duel.before(DT)
+		S.pl.update(DT, S.cam, _duel_t); S.g.update(DT); S.en.update(DT, _duel_t); S.pr.update(DT); S.lt.update(DT); gm.update(DT); S.fx.update(DT); _duel_t += DT
+		if each.is_valid(): each.call()
+## the two of them put `gap` metres apart, face to face
+func _duel_put(S: Dictionary, gap: float) -> void:
+	var d: Duel = S.gm.duel; var pl: Player = S.pl; pl.pos = Vector3(0, 0, gap * 0.5); pl.vel = Vector3.ZERO; pl.yaw = 0.0; pl.pitch = -0.05; pl.dash_t = 0.0; d.e.pos = Vector3(0, 0, -gap * 0.5); d.e.yaw = 0.0; d.v = Vector2.ZERO; d.vel = Vector2.ZERO; d.push = Vector2.ZERO; d._my = Vector2.INF
+## he only stands there (as one who gets his breath, but closed), till a check has him do something
+func _duel_hold(d: Duel) -> void: d.mode = "rest"; d.move = ""; d.open = false; d.t = 0.0; d.rest_for = 1e9; d.guard_t = 0.0; d.mark = {}; d.el.leave(); d.el.glide = ""; d.el.hold_as("")
+## the stage anew, the fight on, both blades out, he held still, you whole
+func _duel_new(S: Dictionary, gap := 2.3) -> Duel:
+	var pl: Player = S.pl; S.gm.begin(Store.ST_DUEL); var d: Duel = S.gm.duel; d.rng.seed = 5; d.begin(); pl.invuln = 0.0; pl.in_f = 0.0; pl.in_s = 0.0; pl.jump_buf = 0.0; S.g.trigger = false; S.g.trigger_edge = false; S.g.ads_held = false; S.g.auto_fire = false
+	_duel_hold(d); _duel_put(S, gap); _duel_go(S, 0.8); _duel_put(S, gap); pl.hp = 1000.0; return d
+
+## where it is among the stages, and who is in it
+func _duel_place(S: Dictionary) -> void:
+	var gm: Game = S.gm; var en: Enemies = S.en; var was: Array = Store.save.cleared; Store.save.cleared = [1, 6]; var shut := Store.stage_open(24); Store.save.cleared = [1, 6, 5]; var open_ := Store.stage_open(24); Store.save.cleared = was
+	check(DUEL + "it comes after 1-2, which opens it, and before 2; its number inside the game is 24, 23 being another branch's; it wants no gun of you, pays as the yard's other bosses do, 40,000원, and is on the menu's board under 1-2, in the codex, on the tactical map and in the briefing",
+		Store.ST_DUEL == 24 and Store.STAGE_ORDER.slice(0, 5) == [1, 6, 5, 24, 2] and Store.STAGE_TAG[24] == "1-3" and Store.NEXT[5] == [24] and Store.NEXT[24] == [2] and not shut and open_ and Meta.fits(24) and Game.bounty(24) == 40000
+		and Ui.BUILT.has(24) and Ui.NODE_AT[24] == [0, 3] and Ui.TRACKS.has([5, 24]) and str(Ui.NOTE[24]).length() > 20 and str(Ui.STAGE_TIP[24]).length() > 10 and TacMap.KINDS.has(24) and Codex.CHIPS.any(func(q): return q[0] == "1-3") and World.is_yard(24),
+		[Store.STAGE_ORDER.slice(0, 5), shut, open_, Game.bounty(24), Ui.NODE_AT.get(24)])
+	gm.begin(24); var d := gm.duel; var e: Enemies.Foe = en.list[0]; var tall := _saber_span(e.el).y * e.scale
+	check(DUEL + "he is alone there, the man with a blue light-saber in each hand (\"양손 광선검은 1-2에서 빼고1-3보스로 넣어\"), 2.2 m tall, with 5,000 of health, his mind the duel's; you face each other across the ring, 12 m apart, and nobody else is in the yard",
+		en.list.size() == 1 and gm.goal == 1 and e == gm.boss and e.boss and e.name == "쌍검 두목" and e.kit == "duel" and e.hp == 5000.0 and e.max_hp == 5000.0 and tall > 2.1 and tall < 2.35 and e.el is Duelist and e.el.two and e.el.hilts.size() == 2 and e.el.bmat.get_shader_parameter("hue") == SaberArt.HUE[1]
+		and d != null and d.e == e and e.duel == d and en.duel == d and S.g.duel == d and Vector2(S.pl.pos.x, S.pl.pos.z).distance_to(Vector2(0, 6)) < 0.2 and Vector2(e.pos.x, e.pos.z).distance_to(Vector2(0, -6)) < 0.2 and absf(wrapf(e.yaw, -PI, PI)) < 0.2,
+		[en.list.size(), e.name, e.kit, e.hp, tall, S.pl.pos, e.pos, e.yaw])
+	gm.begin(5); var none := [gm.duel == null, S.g.duel == null, en.duel == null, en.find_children("DuelMarks", "", true, false).filter(func(n: Node) -> bool: return not n.is_queued_for_deletion()).size()]
+	check(DUEL + "nothing of it is left in the next stage: your guns are yours again", none == [true, true, true, 0] and not (S.g.slots as Array).is_empty(), [none, S.g.slots])
+
+## the ring: nothing to hide behind, no way out, for you or for him
+func _duel_ring(S: Dictionary) -> void:
+	var gm: Game = S.gm; var pl: Player = S.pl; var d := _duel_new(S); var inner := DuelRing.IN - 0.05
+	var inside := Phys.colliders.filter(func(b) -> bool: return b.maxy > 0.05 and b.minx < inner - 1.3 and b.maxx > -inner + 1.3 and b.minz < inner - 1.3 and b.maxz > -inner + 1.3)
+	var holes := []; var far := [0.0, 0.0, 0.0]   # (how far you got, how high, how far he did)
+	for k in 32:   # (the way out is looked for low, at the knee and at the head, all round)
+		var a := TAU * k / 32.0 + 0.03; var dir := Vector3(sin(a), 0.0, cos(a))
+		for y: float in [0.3, 1.1, 2.2]:
+			if not Phys.raycast_static(Vector3(0, y, 0), dir, 22.0) or Phys.rh_t > 18.6: holes.push_back([k, y])
+	for k in 12:   # (you run at the fence, stepping as you go: over it nobody gets)
+		_duel_hold(d); d.e.pos = Vector3(0, 0, -3.0) if k < 6 else Vector3(0, 0, 3.0); pl.pos = Vector3.ZERO; pl.vel = Vector3.ZERO; pl.yaw = TAU * k / 12.0; pl.in_f = 1.0
+		for i in 5: pl.jump_buf = 0.15; _duel_go(S, 0.6, func() -> void: pl.yaw = TAU * k / 12.0; far[0] = maxf(far[0], maxf(absf(pl.pos.x), absf(pl.pos.z))); far[1] = maxf(far[1], pl.pos.y))
+	pl.in_f = 0.0
+	for k in 12:   # (and he is thrown at it, as hard as he ever is and harder)
+		var a := TAU * k / 12.0; pl.pos = Vector3.ZERO; d.e.pos = Vector3(sin(a), 0, cos(a)) * 6.0; d.push = Vector2(sin(a), cos(a)) * 60.0
+		_duel_go(S, 1.0, func() -> void: far[2] = maxf(far[2], maxf(absf(d.e.pos.x), absf(d.e.pos.z))))
+	check(DUEL + "the ring is shut in with containers and empty: nothing stands in it to hide behind, no gap in the fence at the knee, the chest or the head, and running and stepping at it from all sides you do not leave it or the ground, nor does he, thrown at it",
+		inside.is_empty() and holes.is_empty() and far[0] < DuelRing.IN and far[0] > DuelRing.IN - 1.0 and far[1] < 0.02 and far[2] < DuelRing.IN - 0.5 and far[2] > DuelRing.IN - 1.2, [inside.size(), holes, far])
+
+## "주인공은 광선검밖에 못씀": no gun, nothing thrown, no flask, no turret, no jetpack; whatever would use one says so
+func _duel_only(S: Dictionary) -> void:
+	var gm: Game = S.gm; var g: Guns = S.g; var pl: Player = S.pl; Store.save.owned = Weapons.ORDER.duplicate(); Store.save.loadout = Weapons.ORDER.slice(0, 9) + []; Store.save.items.jet = 3; Store.save.items.grenade = 5; Store.save.items.flash = 5
+	var d := _duel_new(S, 9.0); var hints := []; gm.hint = func(t: String, s := 1.6, _a := "") -> void: hints.push_back([t, s])
+	var empty := g.slots.is_empty() and g.none and g.loadout.all(func(id) -> bool: return id == null); var hp0: float = d.e.hp; var keys := []
+	for k in [KEY_1, KEY_2, KEY_9, KEY_R, KEY_F, KEY_G, KEY_X, KEY_Z, KEY_E]: d._no = -9999; var n := hints.size(); keys.push_back([d.key(k), hints.size() - n])
+	var mine := [d.key(KEY_W), d.key(KEY_SPACE), d.key(KEY_TAB), d.key(KEY_M), d.key(KEY_H), d.key(KEY_E, true)]; d._no = -9999; var n1 := hints.size(); for i in 5: d.key(KEY_R)
+	var once := hints.size() - n1; var hold := [0, 0.0]; g.trigger = true; g.trigger_edge = true
+	_duel_go(S, 3.0, func() -> void: hold[0] = maxi(hold[0], S.pr.list.size()); hold[1] = maxf(hold[1], pl.pos.y)); g.trigger = false
+	pl.jet_tap(1.0); var jet0 := pl.jet_on; pl.jump_buf = 0.15; _duel_go(S, 0.2); pl.jump_buf = 0.15; _duel_go(S, 0.4); var jet := [jet0, pl.jet_on, int(Store.save.items.jet)]
+	g.melee_start(); _duel_go(S, 0.1); var v_cuts := d.cut >= 0
+	check(DUEL + "(\"주인공은 광선검밖에 못씀\") every gun you own stays outside: no slot is filled, the trigger held for three seconds sends nothing across the ring, whoever stands 9 m off is not hurt, two presses of jump light no jetpack; the keys of the guns, the reload, the throws, the flask, the turret and the ride do nothing but say \"이 결투에서는 광선검만 쓸 수 있습니다\", once in a while and not at every press; walking, looking, the map and the view are as ever",
+		empty and keys.all(func(q: Array) -> bool: return q == [true, 1]) and hints.all(func(q: Array) -> bool: return q[0] == "이 결투에서는 광선검만 쓸 수 있습니다") and mine == [false, false, false, false, false, false] and once == 1 and hold[0] == 0 and hold[1] < 0.02 and d.e.hp == hp0 and not jet[1] and jet[2] == 3 and v_cuts and g.shots > 3,
+		[empty, keys, mine, once, hold, d.e.hp, jet, v_cuts, hints.slice(0, 2)])
+	# what stage 6 finished leaves the 주인공 to use, whichever people it was: none of it here, and the same said of its keys; to who has none of it they say nothing
+	var kept_law: Dictionary = (Store.save.law as Dictionary).duplicate(true); var left := {}; d._no = -9999; var none_: Array = [KEY_Q, KEY_B, KEY_J, KEY_N].map(func(k: int) -> bool: return d.key(k))
+	for race: String in ["elf", "dwarf", "orc", "demon"]:
+		Store.save.law = Law.fix({"race": race, "done": Law.stages()}); hints.clear(); d = _duel_new(S, 9.0); var E_: Enemies = S.en; d._no = -9999
+		left[race] = [E_.wind == null and E_.cry == null and E_.wings == null and E_.whisper == null and E_.turret == null and not pl.wings, Law.whose() == race, d.key(KEY_Q), hints.size(), d.key(KEY_Q, true)]
+	Store.save.law = kept_law
+	check(DUEL + "...nor what stage 6 leaves you to use (1.107.0): not the elf's walk, the dwarf's turret, the orc's cry, the demon's wings or its whisper is there, whoever's game it was; their keys say the same (Q turns you where the mouse can not be held), and nothing to who has none of them",
+		none_ == [false, false, false, false] and left.values().all(func(q: Array) -> bool: return q[0] and q[1]) and left.elf.slice(2) == [true, 1, false] and left.orc.slice(2) == [true, 1, false] and left.demon.slice(2) == [true, 1, false] and left.dwarf.slice(2) == [false, 0, false], [none_, left])
+	gm.hint = Callable(); Store.save.items.jet = 0; Store.save.items.grenade = 0; Store.save.items.flash = 0; Store.save.owned = ["pistol"]; Store.save.loadout = Store.save0().loadout
+
+## your cuts: when each lands, how hard, how far, how far to the side
+func _duel_cuts(S: Dictionary) -> void:
+	var g: Guns = S.g; var pl: Player = S.pl; var said := {}; var ok := true
+	# three in a row, the trigger held
+	var d := _duel_new(S, 2.0); var L := []; var hp := [d.e.hp]; var t := [0.0]; g.trigger = true; g.trigger_edge = true
+	_duel_go(S, 2.6, func() -> void:
+		t[0] += DT * d.slowed()
+		if d.e.hp < hp[0]: L.push_back([snappedf(t[0], 0.001), roundi(hp[0] - d.e.hp), d.cut]); hp[0] = d.e.hp)
+	g.trigger = false; said.row = L
+	var C := Duel.CUTS; var due := []; var at := 0.0
+	for i in L.size(): due.push_back(at + float(C[i % 3].at)); at += float(C[i % 3].next)
+	ok = ok and L.size() >= 5 and L.size() <= 7 and range(L.size()).all(func(i: int) -> bool: return L[i][1] == [90, 90, 150][i % 3] and L[i][2] == i % 3 and absf(L[i][0] - due[i]) < 0.045 + 0.02 * i)
+	# one press is one cut, and a pause begins them anew
+	d = _duel_new(S, 2.0); g.trigger_edge = true; _duel_go(S, 1.2); var one := [roundi(5000.0 - d.e.hp), g.shots, d.combo]; g.trigger_edge = true; _duel_go(S, 1.2); one.append_array([roundi(5000.0 - d.e.hp), d.combo]); said.one = one; ok = ok and one == [90, 1, 0, 180, 0]
+	# how far, how far to the side (you stand; he is not where the blade goes), open, caught, in 이지모드
+	var hit := func(gap: float, aside: float, open_ := false, stalks := false) -> int:
+		var q := _duel_new(S, gap); q.open = open_; pl.yaw = aside; if stalks: q.mode = "stalk"; q.cool = 99.0
+		g.trigger_edge = true; _duel_go(S, 0.35); return roundi(5000.0 - q.e.hp)
+	said.reach = [hit.call(1.6, 0.0), hit.call(2.6, 0.0), hit.call(3.7, 0.0), hit.call(6.0, 0.0)]; said.side = [hit.call(1.8, 0.7), hit.call(1.8, 1.3), hit.call(1.8, PI)]; said.open = hit.call(2.0, 0.0, true); said.caught = hit.call(2.2, 0.0, false, true)
+	_duel_mode("easy"); said.easy = [hit.call(2.0, 0.0), hit.call(2.0, 0.0, true), hit.call(2.2, 0.0, false, true)]; _duel_mode("hard")
+	ok = ok and said.reach == [90, 90, 0, 0] and said.side == [90, 0, 0] and said.open == 135 and said.caught == 31 and said.easy == [117, 176, 70]
+	check(DUEL + "a press of the trigger is a cut, up to three in a row and on as long as it is held, 90, 90 and 150, each landing as the blade is on him; he is reached from about 2.6 m and only before you; open he takes half as much again, and with his blades crossed a third of it; in 이지모드 all of it is 1.3 times as hard and more gets past his blades", ok, said)
+
+## the guard: what gets through it, how it wears down and comes back, and what goes through it whole
+func _duel_guard(S: Dictionary) -> void:
+	var g: Guns = S.g; var pl: Player = S.pl; Store.save.items.vest = 5; Store.save.items.helmet = 0; var said := {}
+	# his own blows, with the guard up from the start
+	var d := _duel_new(S, 2.4); g.ads_held = true; _duel_go(S, 0.3); var slow := [pl.move_mul]; d._begin("twin"); _duel_go(S, 1.5); said.twin = [pl.hp, d.tally.guard, d.tally.parry, d.tally.hurt, d.meter < 60.0 and d.meter > 45.0, int(Store.save.items.vest)]
+	_duel_hold(d); _duel_go(S, 0.7); var m0 := d.meter; _duel_go(S, 1.0); var m1 := d.meter; g.ads_held = false; _duel_go(S, 1.0); var m2 := d.meter; _duel_go(S, 3.0); said.back = [snappedf(m1 - m0, 0.1), snappedf(m2 - m1, 0.1), d.meter]
+	_duel_put(S, 2.4); g.ads_held = true; _duel_go(S, 0.4); Store.save.items.vest = 0; pl.hp = 1000.0; d._begin("cross"); _duel_go(S, 1.05); said.cross = [pl.hp, d.broken > 0.5, d.guard, d.tally.hurt, d.meter]
+	# worn down: blow after blow on it
+	d = _duel_new(S, 2.4); g.ads_held = true; _duel_go(S, 0.5); var four := []
+	for i in 5: d._at_you(170.0, false); four.push_back([1000.0 - pl.hp, roundi(d.meter), d.broken > 0.0]); pl.vel = Vector3.ZERO
+	said.four = four; _duel_go(S, 0.5); var down := [d.guard, d.broken > 0.0]; _duel_go(S, 0.6); down.push_back(d.guard); said.down = down
+	# from behind, and without it
+	d = _duel_new(S, 2.4); g.ads_held = true; pl.yaw = PI; _duel_go(S, 0.5); d._at_you(170.0, false); said.behind = pl.hp; g.ads_held = false; d = _duel_new(S, 2.4); d._at_you(170.0, false); said.bare = pl.hp
+	Store.save.items.vest = 2; pl.hp = 1000.0; d._at_you(170.0, false); said.vest = [pl.hp, int(Store.save.items.vest)]; Store.save.items.vest = 0
+	_duel_mode("easy"); d = _duel_new(S, 2.4); d._at_you(170.0, false); said.easy = [pl.hp]; g.ads_held = true; _duel_go(S, 0.5); pl.hp = 1000.0; d._at_you(170.0, false); said.easy.append_array([pl.hp, d.meter]); _duel_mode("hard"); g.ads_held = false
+	check(DUEL + "the aim button held is your guard: of a yellow blow a tenth gets through (17 of 170), no vest is worn out by it, and you walk at half your pace; each blow wears it down by a quarter, the fourth breaks it, and for 0.9 s you have none; left alone it comes back, slower while you hold it",
+		said.twin == [966.0, 2, 0, 0, true, 5] and slow[0] < 0.6 and said.back[0] > 7.0 and said.back[0] < 12.0 and said.back[1] > 20.0 and said.back[1] < 24.0 and said.back[2] == 100.0
+		and four == [[17.0, 75, false], [34.0, 50, false], [51.0, 25, false], [51.0, 0, true], [221.0, 0, true]] and down == [false, true, true], [said, slow])
+	check(DUEL + "a red blow goes through the guard whole and breaks it, and so does any from behind or without it: 300 and 170, a vest taking its half as everywhere; in 이지모드 a blow is half as hard and wears the guard less",
+		said.cross[0] == 700.0 and said.cross[1] and not said.cross[2] and said.cross[3] == 1 and said.behind == 830.0 and said.bare == 830.0 and said.vest == [915.0, 1] and said.easy == [915.0, 991.0, 85.0], said)
+
+## 받아치기: the guard brought up just before a yellow blow throws his blades aside
+func _duel_parry(S: Dictionary) -> void:
+	var g: Guns = S.g; var pl: Player = S.pl; var got := {"hard": [], "easy": []}
+	for md: String in ["hard", "easy"]:
+		_duel_mode(md)
+		for k in 14:   # (how long before the blow it comes up, s)
+			var before := 0.015 + 0.035 * k; var d := _duel_new(S, 2.4); d._begin("twin"); _duel_go(S, d.lead0 - before); g.ads_held = true; _duel_go(S, before + 0.10)
+			got[md].push_back([snappedf(before, 0.001), d.tally.parry == 1 and d.mode == "reel" and d.open and pl.hp == 1000.0, d.tally.guard == 1]); g.ads_held = false
+	_duel_mode("hard"); var window := {}
+	for md: String in got: var yes: Array = got[md].filter(func(q: Array) -> bool: return q[1]).map(func(q: Array) -> float: return q[0]); window[md] = [yes.min(), yes.max(), yes.size()]
+	# what it does to him; and pressed over and over it is no parry
+	var d2 := _duel_new(S, 2.4); d2._begin("twin"); _duel_go(S, d2.lead0 - 0.12); g.ads_held = true; _duel_go(S, 0.3); g.ads_held = false; var reel := [d2.mode, d2.open, d2.el.stance, d2.blows.size() - d2.bi > 0]; g.trigger_edge = true; var hp0: float = d2.e.hp; _duel_go(S, 0.4); reel.push_back(roundi(hp0 - d2.e.hp)); _duel_go(S, 1.6); reel.append_array([d2.mode, d2.open])
+	var tapped := 0
+	for k in 8:
+		var d := _duel_new(S, 2.4); d._begin("twin"); var T := d.lead0 + 0.6; var f := [k]
+		_duel_go(S, T, func() -> void: f[0] += 1; g.ads_held = int(f[0]) % 12 < 6); tapped += d.tally.parry; g.ads_held = false
+	check(DUEL + "받아치기: the guard brought up 0.22 s or less before a yellow blow lands (0.32 s in 이지모드) throws it back, nothing of it reaching you, and any sooner it is a guard like any other; he reels, his second blow undone, and a cut then goes half as deep again, till he has his feet under him after 1.4 s; hammering on the button five times a second throws back none",
+		window.hard[0] < 0.02 and window.hard[1] <= Duel.PARRY + 0.01 and window.hard[1] > Duel.PARRY - 0.045 and window.easy[1] <= Duel.PARRY_EASY + 0.01 and window.easy[1] > Duel.PARRY_EASY - 0.045 and range(14).all(func(i: int) -> bool: return got.hard[i][1] != got.hard[i][2] and got.easy[i][1] != got.easy[i][2])
+		and reel.slice(0, 5) == ["reel", true, "open", true, 135] and reel[5] == "stalk" and not reel[6] and tapped == 0, [window, reel, tapped, got.hard.slice(4, 9)])
+
+## 피하기: a quick step the way you walk
+func _duel_step(S: Dictionary) -> void:
+	var g: Guns = S.g; var pl: Player = S.pl; var said := {}; var went := []
+	for q: Array in [[0.0, 0.0, Vector2(0, 1)], [1.0, 0.0, Vector2(0, -1)], [-1.0, 0.0, Vector2(0, 1)], [0.0, 1.0, Vector2(1, 0)], [0.0, -1.0, Vector2(-1, 0)]]:   # (how you walk, and which way that is; standing: back)
+		var d := _duel_new(S, 8.0); pl.pos = Vector3.ZERO; d.e.pos = Vector3(0, 0, -8.0); pl.in_f = q[0]; pl.in_s = q[1]; var p0 := pl.pos; pl.jump_buf = 0.15; var high := [0.0]; _duel_go(S, 0.3, func() -> void: high[0] = maxf(high[0], pl.pos.y)); pl.in_f = 0.0; pl.in_s = 0.0
+		var by := pl.pos - p0; went.push_back([snappedf(by.length(), 0.01), snappedf(Vector2(by.x, by.z).normalized().dot(q[2]), 0.01), high[0] < 0.01])
+	said.went = went
+	# nothing reaches you while it lasts; the next one only after a while
+	var d := _duel_new(S, 2.4); pl.jump_buf = 0.15; var safe := [0]; _duel_go(S, 0.5, func() -> void: safe[0] += 1 if d.safe() else 0); said.safe = safe[0] / 60.0
+	_duel_go(S, 0.5); var n := [0, d.step_t]; _duel_go(S, 2.0, func() -> void: pl.jump_buf = 0.15; n[0] += 1 if d.step_t < float(n[1]) else 0; n[1] = d.step_t); said.again = n[0]
+	# out of each red blow, in its last moment, and into none
+	var out := {}
+	for nm: String in ["cross", "rush", "whirl"]:
+		d = _duel_new(S, 2.4 if nm != "rush" else 6.0); d._begin(nm); var lead := d.lead0; _duel_go(S, lead - 0.12); pl.in_s = 1.0 if nm != "whirl" else 0.0; pl.in_f = 0.0 if nm != "whirl" else -1.0; pl.jump_buf = 0.15; _duel_go(S, 0.35)
+		_duel_go(S, 0.3); pl.in_s = 0.0; if nm == "whirl": pl.jump_buf = 0.15; _duel_go(S, 0.8)
+		pl.in_f = 0.0; out[nm] = [pl.hp, d.tally.hurt]
+		d = _duel_new(S, 2.4 if nm != "rush" else 6.0); d._begin(nm); _duel_go(S, d.lead0 + 0.7); out[nm + ", standing"] = [pl.hp, d.tally.hurt, d.blow]
+	said.out = out; var M := Duel.MOVES
+	check(DUEL + "피하기: jump is a quick step on the ground the way you walk, back if you stand, 2.5 to 4 m of it in 0.3 s; nothing reaches you for its 0.28 s, and the next comes no sooner than 0.55 s after it",
+		went.all(func(q: Array) -> bool: return q[0] > 2.5 and q[0] < 4.2 and q[1] > 0.97 and q[2]) and absf(said.safe - 0.28) < 0.03 and said.again >= 3 and said.again <= 4, said)
+	check(DUEL + "each of his red blows is got out of by one step in its last tenth of a second or so (the whirl by a step back and on), and whoever stands there is struck by it as hard as it is told",
+		["cross", "rush", "whirl"].all(func(nm: String) -> bool: return out[nm] == [1000.0, 0] and out[nm + ", standing"][0] <= 1000.0 - float(M[nm].dmg) and out[nm + ", standing"][2] == nm), out)
+
+## 1-3's boss: what he does over some minutes of it, how it is told, how evenly he goes
+func _duel_man() -> void:
+	reset_test_state(); seed(2710); var S := _beast_set(); S.cam.make_current(); _duel_mode("hard"); Store.save.cleared = [1, 6, 5]
+	_duel_moves(S); _duel_stands(S); _duel_falls(S)
+	_beast_free(S); _duel_mode("hard")
+
+## you go round him in the ring, now near, now far, whole again after each blow; each move of his is written down, what was told
+## of it, what it did to you, and how evenly each joint of his goes. half_at: when he has lost half his health
+func _duel_watch(S: Dictionary, sd: int, sec: float, half_at := 0.0) -> Dictionary:
+	var pl: Player = S.pl; var d := _duel_new(S, 7.0); d.rng.seed = sd; d._calm(0.4); var e := d.e
+	var m := {"moves": [], "blows": [], "him": 0.0, "odd": 0, "says": [], "lit": [0.0, 0.0], "joints": {}}
+	var t := [0.0, 0, 0.0, "", ""]; var A := [[], []]; var K := {"red": null, "me": false, "at": -9.0}   # (t: now, moves begun, since when this warning is up, which one, what he said last)
+	_duel_go(S, sec, func() -> void:
+		t[0] += DT; var a: float = t[0] * 0.55; var far: float = 2.6 + 4.6 * pow(0.5 - 0.5 * cos(t[0] * 0.37), 2.0); var by := Vector3(sin(a), 0, cos(a)) * far - pl.pos; by.y = 0.0
+		if d.mode == "move" and d.move == "rush": by = Vector3.ZERO   # (out of its way you would walk: here you stand and look at it)
+		pl.pos += by.limit_length(4.4 * DT); pl.vel = Vector3.ZERO; pl.yaw = atan2(-(e.pos.x - pl.pos.x), -(e.pos.z - pl.pos.z)); pl.shake = 0.0
+		if half_at > 0.0 and t[0] >= half_at and e.hp > 2400.0: e.hp = 2400.0
+		if d.begun > int(t[1]): t[1] = d.begun; m.moves.push_back([d.move, d.angry, d.lead0])
+		if d.said != str(t[4]) and d.said_t < 0.1: t[4] = d.said; m.says.push_back([d.said, d.begun, d.angry])
+		var k := d.mark; var id := "" if k.is_empty() else "%s %d %d" % [d.move, d.bi, d.begun]
+		if pl.hp < 1000.0: m.blows.push_back([d.move, str(t[3]).split(" ")[1] == "0", d.angry, roundi(1000.0 - pl.hp), snappedf(t[0] - float(t[2]), 0.001), K.red, K.me]); pl.hp = 1000.0
+		if id != "" and id != str(t[3]): t[3] = id; t[2] = t[0]
+		if not k.is_empty(): var near: bool = K.me and t[0] - float(K.at) < 0.09; K.red = k.red; K.me = k.me or near; K.at = t[0]
+		m.him = maxf(m.him, maxf(absf(e.pos.x), absf(e.pos.z))); m.odd += _saber_odd(e.el); var now := _saber_joints(e); (A[0] as Array).push_back(now)
+		if A[0].size() > 3: A[0].pop_front()
+		if A[0].size() < 3: return
+		for n: String in now:
+			var q: Array = A[0].map(func(j: Dictionary) -> Vector3: return j[n]); var g := n.split(" ")[0]
+			if not m.joints.has(g): m.joints[g] = [[], []]
+			(m.joints[g][1 if d.move == "rush" else 0] as Array).push_back(((q[2] as Vector3) - q[1] - ((q[1] as Vector3) - q[0])).length() * 100.0))
+	return m
+
+func _duel_moves(S: Dictionary) -> void:
+	var M := Duel.MOVES; var L := {"hard": _duel_watch(S, 11, 75.0, 34.0)}; _duel_mode("easy"); L.easy = _duel_watch(S, 12, 22.0); _duel_mode("hard"); var bad := []; var said := {}
+	for md: String in L:
+		var m: Dictionary = L[md]; var ez := 1.3 if md == "easy" else 1.0; var mv: Array = m.moves; var kinds := {}; var hurts := {}
+		for i in mv.size():
+			var q: Array = mv[i]; var due: float = float(M[q[0]].tell) * ez * (0.92 if q[1] else 1.0); kinds[q[0]] = kinds.get(q[0], 0) + 1
+			if (i < 2 and q[0] != "twin") or (q[0] == "whirl" and not q[1]) or (i > 1 and q[0] == mv[i - 1][0] and q[0] == mv[i - 2][0]) or absf(q[2] - due) > 0.001: bad.push_back([md, "move", i, q, due])
+		for b: Array in m.blows:
+			var W: Dictionary = M[b[0]]; var due: float = float(W.tell) * ez * (0.92 if b[2] else 1.0) if b[1] else float(W.gap) * (1.15 if md == "easy" else 1.0); hurts[b[0]] = hurts.get(b[0], 0) + 1
+			if b[4] < due - 0.02 or b[5] != W.red or not b[6] or b[3] != roundi(float(W.dmg) * (0.5 if md == "easy" else 1.0)): bad.push_back([md, "blow", b, due])
+		said[md] = [kinds, hurts, m.says, snappedf(m.him, 0.1), m.odd]
+		if m.him > DuelRing.IN - 0.5 or m.odd > 0: bad.push_back([md, "him", m.him, m.odd])
+	var half: Array = L.hard.says; var all_: Dictionary = said.hard[0]
+	check(DUEL + "his four attacks: two or three cuts in a row, both blades out of a leap, a rush past you, a whirl. The first two times he comes with the cuts your blade can hold off, the whirl comes only once he has lost half his health, and nothing three times running; at half he leaps back and says so",
+		bad.filter(func(q: Array) -> bool: return q[1] != "blow").is_empty() and all_.size() == 4 and mv_count(L.hard) >= 14 and half.size() == 1 and half[0][0] == Duel.SAYS.half and half[0][2], [bad, said])
+	check(DUEL + "every blow is told before it falls, on the ground and over his blades, for as long as it says (cuts 0.55 s, the leap 0.95, the rush 0.85, the whirl 1.25; a tenth shorter when he is angry, a third longer in 이지모드), yellow for what the guard holds, red for what it does not, and told to you who stand in it; none comes untold",
+		bad.filter(func(q: Array) -> bool: return q[1] == "blow").is_empty() and (L.hard.blows as Array).size() >= 14 and (said.hard[1] as Dictionary).size() == 4 and (L.easy.blows as Array).size() >= 4, [bad, said.hard[1], said.easy[1]])
+	var worst := {}; var ok := true
+	for g: String in L.hard.joints:
+		var l := []
+		for i in 2: var a: Array = (L.hard.joints[g][i] as Array) + (L.easy.joints[g][i] as Array); a.sort(); l += [snappedf(a[-1], 0.1), snappedf(a[int(a.size() * 0.99)], 0.1)]
+		worst[g] = l; ok = ok and l[0] < 18.0 and l[1] < 11.0 and l[2] < 28.0
+	check(DUEL + "he goes evenly through all of it (\"모션도 부드럽게 만들어\"): from one sixtieth of a second to the next no joint of his nor the root of a blade is off its way by more than 18 cm, as his cuts and his whirl need, or 28 as he shoots off into the rush, 8 m in 0.4 s; 99 of 100 times by less than 11", ok, [["worst", "99 of 100", "rush: worst", "99 of 100"], worst])
+
+func mv_count(m: Dictionary) -> int: return (m.moves as Array).size()
+
+## how he stands before, between and after his cuts (Duelist.STANDS): his fists on the hilts, no wrist broken, his feet on the ground
+func _duel_stands(S: Dictionary) -> void:
+	var d := _duel_new(S, 5.0); var r: Duelist = d.el; var said := {}; var bad := []
+	for nm: String in Duelist.STANDS:
+		r.glide = "dash" if nm == "dash" else "spin" if nm == "whirl" else ""; r.hold_as(nm); _duel_go(S, 1.3); var m := {"grip": 0.0, "wrist": 0.0, "odd": 0, "low": 9.0, "turn": 0.0}; var n := [0]
+		_duel_go(S, 0.4, func() -> void:
+			n[0] += 1; m.odd += _saber_odd(r)
+			for h in 2:
+				m.grip = maxf(m.grip, _men_fist(r, h).distance_to(r.hx[h].origin)); m.wrist = maxf(m.wrist, _men_wrist(r, h))
+				var w: Array = Duelist.STANDS[nm].r if h == 0 or not Duelist.STANDS[nm].has("l") else Duelist.STANDS[nm].l; var to: Vector3 = w[1]
+				if h == 1 and not Duelist.STANDS[nm].has("l"): to.x = -to.x
+				m.turn = maxf(m.turn, rad_to_deg((r.hx[h] as Transform3D).basis.y.angle_to(to)))
+			if n[0] % 8 == 0: m.low = minf(m.low, _saber_span(r).x))
+		said[nm] = [snappedf(m.grip * 1000.0, 0.1), roundi(m.wrist), snappedf(m.low * 100.0, 0.1), roundi(m.turn), m.odd]
+		if m.grip > 0.012 or m.wrist > 72.0 or m.odd > 0 or m.low < -0.03 or (m.low > 0.02 and nm != "dash" and nm != "whirl"): bad.push_back([nm, said[nm]])
+	check(DUEL + "however he stands, blades crossed, crouched before the rush, wound up, reeling, out of breath, his fists are closed on both hilts (within 12 mm), no wrist is bent past 72 degrees, no bone of him is odd and his feet are on the ground", bad.is_empty(), [bad, said])
+	r.glide = ""
+
+## thrown down by your last cut: his fall, his blades, his last words
+func _duel_falls(S: Dictionary) -> void:
+	var gm: Game = S.gm; var said := []; var ok := true
+	for st: String in ["", "tired", "open"]:
+		var d := _duel_new(S, 2.2); var e := d.e; var r := d.el; r.hold_as(st); _duel_go(S, 0.5); e.hp = 20.0; S.g.trigger_edge = true; var L := {"t": 0.0, "down": 0.0, "dark": 0.0, "jump": 0.0, "odd": 0, "lo": 9.0}; var was := []; var n := [0]
+		_duel_go(S, 2.6, func() -> void:
+			if e.alive: return
+			L.t += DT; n[0] += 1
+			if not is_instance_valid(e.g) or L.t > 1.9: return
+			if r.blade.visible: L.dark = L.t
+			if n[0] % 4 == 0:
+				var q := _saber_span(r); L.lo = minf(L.lo, q.x)
+				if q.y > 0.7: L.down = L.t
+			L.odd += _saber_odd(r); was.push_back([SaberArt.B_HEAD, SaberArt.B_HIPS, SaberArt.B_HANDR, SaberArt.B_HANDL, SaberArt.B_FTL, SaberArt.B_FTR].map(func(b: int) -> Vector3: return r.P[b]))
+			if was.size() > 2:
+				for i in 6: L.jump = maxf(L.jump, ((was[-1][i] - was[-2][i]) - (was[-2][i] - was[-3][i])).length() * 100.0))
+		said.push_back([st, L, d.said, d.mark.is_empty(), e.bar.visible if is_instance_valid(e.bar) else false])
+		ok = ok and not e.alive and L.down > 0.2 and L.down < 1.0 and L.dark > 0.1 and L.dark < 0.6 and L.odd == 0 and L.lo > -0.12 and L.jump < 9.0 and d.said == Duel.SAYS.end and d.mark.is_empty()
+	check(DUEL + "your last cut throws him down from however he stood, in under a second and evenly, his blades go out as he falls, no warning of his is left, and he says you have won", ok, said)
+
+## what is seen of it: the screen, a finger's buttons, your hand; and what goes with it: 응애, a coin, the win, 1-1's gift
+func _duel_seen() -> void:
+	reset_test_state(); seed(2720); var S := _beast_set(); S.cam.make_current(); _duel_mode("hard"); Store.save.cleared = [1, 6, 5]
+	_duel_told(S); _duel_screen(S); _duel_touch(); _duel_hand(S); _duel_onlooker(S); _duel_coin(S); _duel_won(S); _duel_gift(S); _duel_warm(S)
+	_beast_free(S); _duel_mode("hard")
+
+func _duel_main(S: Dictionary) -> HudMain:
+	var M := HudMain.new(); M.game = S.gm; M.player = S.pl; M.guns = S.g; M.enemies = S.en; M.world = S.w; M.loot = S.lt; M.proj = S.pr; M.cam = S.cam
+	M.f_title = load("res://fonts/blackhansans_BlackHanSans-Regular.ttf"); M.f_body = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-Regular.ttf"); M.f_bold = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-SemiBold.ttf"); M.f_mono = load("res://fonts/ibmplexmono_IBMPlexMono-SemiBold.ttf")
+	var H := Hud.new(); H.m = M; M.hudd = H; return M
+
+## what is to be done now is said three ways: a word with its mark, a colour, and on the ground a shape (a red one striped)
+func _duel_told(S: Dictionary) -> void:
+	var d := _duel_new(S, 2.6); var said := {}; var pl: Player = S.pl; pl.invuln = 1e9
+	for nm: String in Duel.MOVES:
+		_duel_hold(d); _duel_put(S, 2.6); d.angry = nm == "whirl"; d.last = ["", ""]; d._begin(nm); _duel_go(S, 0.3); var L := DuelHud.told(d); var mt: ShaderMaterial = d.marks.mat
+		said[nm] = [L.act, L.word, L.col, L.me, ["fan", "lane", "ring"][int(mt.get_shader_parameter("shape"))], float(mt.get_shader_parameter("stripes")), mt.get_shader_parameter("hue"), d.marks.sheet.visible, snappedf(L.left, 0.01)]
+	var red := func(q: Array) -> bool: return q[0] == "step" and q[1] == "피하기" and q[2] == Tele.DANGER and q[5] > 0.5
+	var yellow := func(q: Array) -> bool: return q[0] == "guard" and q[1] == "막기" and q[2] == Tele.NOTICE and q[5] < 0.5
+	_duel_hold(d); d.open = true; d.rest_for = 1.0; var gap := DuelHud.told(d); d._reel(1.4); var thrown := DuelHud.told(d); _duel_hold(d); _duel_go(S, 0.4); var none := DuelHud.told(d); d.angry = false
+	check(DUEL + "a blow that can be held off is told as 막기 in yellow, one that can not as 피하기 in red, its mark on the ground striped too, so that none of it is told by its colour alone; the shape is where it falls: a fan before him, a lane, a ring; while he is open to you 빈틈! is said, thrown back 받아치기!, and else nothing",
+		yellow.call(said.twin) and red.call(said.cross) and red.call(said.rush) and red.call(said.whirl) and said.twin[4] == "fan" and said.cross[4] == "fan" and said.rush[4] == "lane" and said.whirl[4] == "ring" and said.values().all(func(q: Array) -> bool: return q[3] and q[7] and Color(q[6].x, q[6].y, q[6].z).is_equal_approx(Color(q[2], 1.0)) if q[6] is Vector3 else q[3] and q[7])
+		and gap.act == "cut" and gap.word == "빈틈!" and thrown.word == "받아치기!" and none.is_empty(), [said, gap, thrown, none])
+	var M := _duel_main(S); var by := {}
+	for how: String in ["mouse", "pad", "touch"]: M.pad_on = how == "pad"; M.look_mode = how if how == "touch" else "mouse"; by[how] = ["cut", "guard", "step"].map(func(a: String) -> String: return DuelHud.by(M, a))
+	check(DUEL + "each is named by what you hold: the mouse's buttons and Space, a pad's, or the button on a touch screen", by.mouse == ["왼쪽 클릭", "오른쪽 클릭", "Space 키"] and by.touch == ["베기 버튼", "막기 버튼", "피하기 버튼"] and by.pad == [Pad.label(-2, false), Pad.label(-1, false), Pad.label(JOY_BUTTON_A, false)], by)
+
+## the whole of the fight's screen drawn, on a computer, a tablet and three phones, at every moment that matters
+func _duel_screen(S: Dictionary) -> void:
+	var M := _duel_main(S); var H: Hud = M.hudd; var pl: Player = S.pl; var said := []; var bad := []; pl.invuln = 1e9
+	for at: Array in [[Vector2(1280, 720), "mouse"], [Vector2(1920, 1080), "pad"], [Vector2(1280, 800), "touch"], [Vector2(915, 412), "touch"], [Vector2(780, 360), "touch"], [Vector2(740, 320), "touch"]]:
+		M.look_mode = at[1] if at[1] == "touch" else "mouse"; M.pad_on = at[1] == "pad"; var touch: bool = at[1] == "touch"; var words := {}
+		for when: String in ["rest", "yellow", "red", "open", "broken", "talk"]:
+			var d := _duel_new(S, 2.6); pl.invuln = 1e9; H.reset(); d.said_t = 9.0
+			match when:
+				"yellow": d._begin("twin")
+				"red": d._begin("cross")
+				"open": d._to_rest(1.0, true)
+				"broken": d.meter = 0.0; d._broken()
+				"talk": d._talk()
+			for i in 14: _duel_go(S, DT); H.update(DT)
+			var rc := DrawRec.new(); rc.size = at[0]; H.draw(rc); words[when] = rc.texts.map(func(q: Array) -> String: return q[0])
+			for q: Array in rc.texts:
+				if int(q[2]) < 11 and not ["스테이지", "시간", "가방", "체력"].has(q[0]): bad.push_back([at, when, "small", q[0], q[2]])
+				if str(q[0]).contains("장전") or str(q[0]).contains("탄창") or str(q[0]).contains("재장전") or str(q[0]).contains("발"): bad.push_back([at, when, "a gun's", q[0]])
+			if not rc.has("쌍검 두목"): bad.push_back([at, when, "no name"])
+			if rc.has("광선검") == touch: bad.push_back([at, when, "the corner", rc.has("광선검")])
+			var word: String = {"yellow": "막기", "red": "피하기", "open": "빈틈!", "talk": Duel.SAYS.half}.get(when, "쌍검 두목")
+			if not rc.has(word): bad.push_back([at, when, "not said", word])
+			if rc.spots.has(word) and word != "쌍검 두목" and when != "talk":
+				var w: Vector2 = rc.spots[word]; var box: Vector2 = M.f_title.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 24); var R := Rect2(w - Vector2(0, box.y), box); var pads: Dictionary = load("res://scripts/main.gd").touch_rects_for(at[0], M.safe_in)
+				if touch and (R.intersects(pads.pad) or DuelHud.buttons(at[0], M.safe_in).values().any(func(b: Array) -> bool: return Geometry2D.get_closest_point_to_segment(b[0], R.position, R.end).distance_to(b[0]) < b[1])): bad.push_back([at, when, "on a button", R])
+		said.push_back([at, words.rest])
+	check(DUEL + "the screen has what the duel needs and nothing of a gun's: his name, his health and what he says along the top, what to do now under the middle, in the corner of a computer's the light-saber and what each button does with it, on a touch screen not (its buttons say it); no letter of it is under 11 px, and the word is on no button, on a computer, a tablet and three phones",
+		bad.is_empty(), [bad.slice(0, 6), said])
+
+## a finger's three buttons: big enough, on the screen, clear of each other and of what else there is
+func _duel_touch() -> void:
+	var bad := []; var said := {}; var Mn: GDScript = load("res://scripts/main.gd")
+	for s: Vector2 in [Vector2(915, 412), Vector2(780, 360), Vector2(740, 320), Vector2(1280, 800), Vector2(640, 360)]:
+		for ins: Array in [[0.0, 0.0, 0.0, 0.0], [32.0, 0.0, 24.0, 0.0]]:
+			var B := DuelHud.buttons(s, ins); var R: Dictionary = Mn.touch_rects_for(s, ins); var ks := B.keys(); var pill := DuelHud.pill_rect(s, true, 150.0); var bar := DuelHud.bar_rect(s, 40.0)
+			for i in ks.size():
+				var a: Array = B[ks[i]]; var c: Vector2 = a[0]; var r: float = a[1]
+				if r * 2.0 < 44.0 or c.x + r > s.x - ins[2] or c.y + r > s.y or c.y - r < 0.0: bad.push_back([s, ins, ks[i], "small or off the screen", c, r])
+				for j in range(i + 1, ks.size()):
+					var b: Array = B[ks[j]]
+					if c.distance_to(b[0]) < r + float(b[1]) + 6.0: bad.push_back([s, ins, ks[i], ks[j], "too near", c.distance_to(b[0]) - r - float(b[1])])
+				for q: Array in [["pad", R.pad], ["pause", R.pause], ["map", R.map], ["the word", pill], ["his health", bar]]:
+					var box: Rect2 = q[1]; var p := Vector2(clampf(c.x, box.position.x, box.end.x), clampf(c.y, box.position.y, box.end.y))
+					if p.distance_to(c) < r + 4.0: bad.push_back([s, ins, ks[i], q[0]])
+			for q: String in ["pad", "pause", "map"]:
+				if pill.intersects(R[q]) or bar.intersects(R[q]): bad.push_back([s, ins, q, "under the word or his health"])
+			said[str(s) + str(ins[0])] = B.values().map(func(b: Array) -> Array: return [b[2], b[0], b[1]])
+	var one: Dictionary = DuelHud.buttons(Vector2(915, 412), [0, 0, 0, 0])
+	check(DUEL + "on a touch screen three round buttons, 베기 the biggest, 막기 and 피하기 by the thumb, and no gun's: each 44 px or more, on the screen, clear of one another, of the arrows, of the pause and map buttons, of the word under the middle and of his health, with a camera's hole too",
+		bad.is_empty() and one.size() == 3 and one.fire[2] == "베기" and one.ads[2] == "막기" and one.jump[2] == "피하기" and one.fire[1] > one.ads[1] and one.fire[1] > one.jump[1], [bad.slice(0, 6), said])
+
+## your own blade: red, 1-1's, in the one hand, through everything you can do with it evenly, and across the middle as it lands
+func _duel_hand(S: Dictionary) -> void:
+	var M := _duel_main(S); M.view = Node3D.new(); add_child(M.view); var h := SaberHand.new(M); var d := _duel_new(S, 2.3); var g: Guns = S.g; var pl: Player = S.pl; var L := {"jump": 0.0, "turn": 0.0, "off": [], "seen": {}, "all": []}; var A := []; var t := [0.0]
+	var arms := M.view.find_children("*", "MeshInstance3D", true, false).filter(func(n: Node) -> bool: return str(n.name).begins_with("arm") or str(n.name).begins_with("hand")).size()
+	var hue: Array = [h.bmat.get_shader_parameter("hue"), h.fmat.get_shader_parameter("hue"), SaberArt.HUE[0]]
+	var watch := func() -> void:
+		h.step(DT, d, 1.0); t[0] += DT; var y := h.at.basis.y; A.push_back([h.at.origin, y]); L.seen[h._id.rstrip("0123456789") + (str(d.cut) if d.cut >= 0 else "")] = true
+		if A.size() > 3: A.pop_front()
+		if d.stop > 0.0 or d.jolt > 0.02: A.clear()   # (blades have met: that is a jolt, and meant)
+		if A.size() == 3:
+			var a0: Vector3 = A[2][0] - A[1][0] - (A[1][0] - A[0][0]); var a1: Vector3 = A[2][1] - A[1][1] - (A[1][1] - A[0][1]); L.all.push_back([snappedf(a0.length() * 100.0, 0.1), roundi(rad_to_deg(a1.length())), h._id, snappedf(h._t, 0.01), snappedf(t[0], 0.01)]); L.jump = maxf(L.jump, a0.length() * 100.0); L.turn = maxf(L.turn, rad_to_deg(a1.length()))
+	_duel_go(S, 0.6, watch); g.trigger = true; var was := [false]
+	_duel_go(S, 2.6, func() -> void:   # (three cuts and three more: where the blade is as each lands)
+		watch.call()
+		if d.cut >= 0 and d.landed and not was[0]: var y := h.at.basis.y; L.off.push_back([d.cut, roundi(rad_to_deg(y.angle_to(Vector3.FORWARD))), h.at.origin.snapped(Vector3.ONE * 0.01)])
+		was[0] = d.cut >= 0 and d.landed)
+	g.trigger = false; _duel_go(S, 0.8, watch); g.ads_held = true; _duel_go(S, 0.5, watch); var gd := [h.at.origin, h.at.basis.y]; g.ads_held = false; _duel_go(S, 0.5, watch)
+	pl.in_s = 1.0; pl.jump_buf = 0.1; _duel_go(S, 0.7, watch); pl.in_s = 0.0
+	g.ads_held = false; _duel_go(S, 0.5, watch); _duel_put(S, 2.6); d._begin("twin"); _duel_go(S, 0.55 - 0.12, watch); g.ads_held = true; _duel_go(S, 0.8, watch); var parried: int = d.tally.parry; g.ads_held = false
+	_duel_hold(d); _duel_go(S, 0.6, watch); d.meter = 0.0; d._broken(); _duel_go(S, 1.3, watch); pl.hp = 1000.0; _duel_go(S, 0.8, func() -> void: M.v3.k = move_toward(M.v3.k, 1.0, DT / 0.3); watch.call()); var low := [h.at.origin, h.at.basis.y]; h.gone(); M.view.queue_free()
+	check(DUEL + "your blade is 1-1's (\"1-1에서얻은 광선검을 한손에 들고 싸운다\"): red, in the one hand, no other hand on the screen; each cut has it across the middle of your view as it lands, held up it lies over the middle and leaves the crosshair free, from behind it hangs low at your side",
+		arms == 2 and hue[0] == hue[2] and hue[1] == hue[2] and L.off.size() >= 5 and L.off.all(func(q: Array) -> bool: return q[1] < 34) and gd[0].y + gd[1].y * 0.35 > 0.0 and absf(gd[1].y) < 0.6 and low[0].y < -0.35 and low[1].y < -0.3, [arms, hue, L.off, gd, low])
+	check(DUEL + "it goes evenly from one thing into the next, cut after cut, guard, step, a blow thrown back, the guard broken: from one sixtieth of a second to the next the fist is off its way by no more than 4.5 cm nor the blade by more than 14 degrees, at the height of a cut",
+		L.jump < 4.5 and L.turn < 14.0 and parried == 1 and ["rest", "cut0", "cut1", "cut2", "guard", "parry", "broken"].all(func(k: String) -> bool: return L.seen.has(k)), [L.jump, L.turn, parried, L.seen.keys(), _duel_top(L.all, 0), _duel_top(L.all, 1)])
+
+func _duel_top(a: Array, k: int) -> Array: var b := a.duplicate(); b.sort_custom(func(p: Array, q: Array) -> bool: return p[k] > q[k]); return b.slice(0, 8)
+## "응애도 지켜만 봄": it stands at the ring's edge, out of both your ways, shoots nobody, is hurt by nothing, and is glad or afraid for you
+func _duel_onlooker(S: Dictionary) -> void:
+	var gm: Game = S.gm; var en: Enemies = S.en; var pl: Player = S.pl; var lines := []; Store.save.mite = "spared"; gm.feed = func(s: String, _a = 0, _b = false) -> void: lines.push_back(s)
+	var d := _duel_new(S, 3.0); var p := en.pal; var L := {"near": 9.0, "far": 0.0, "shots": 0, "mode": {}, "lost": 0.0}; var hp0: float = p.hp if p != null else 0.0; var e := d.e; e.hp = 5000.0
+	if p == null: check(DUEL + "응애 is there to watch", false, Store.save.mite); return
+	var start := [p.looks_on, p.rifle.visible, p.start_line()]; var t := [0.0]; pl.invuln = 1e9; d._calm(0.3)
+	_duel_go(S, 24.0, func() -> void:   # (the two of you all over the ring, right up to where it stands)
+		t[0] += DT; var a: float = t[0] * 0.5; var to := Vector3(sin(a), 0, cos(a)) * (4.0 + 6.5 * absf(sin(t[0] * 0.31))) - pl.pos; to.y = 0.0; pl.pos += to.limit_length(4.4 * DT); pl.vel = Vector3.ZERO; pl.yaw = atan2(-(e.pos.x - pl.pos.x), -(e.pos.z - pl.pos.z))
+		if t[0] > 1.0: L.near = minf(L.near, minf(Vector2(p.pos.x - pl.pos.x, p.pos.z - pl.pos.z).length(), Vector2(p.pos.x - e.pos.x, p.pos.z - e.pos.z).length()))
+		L.far = maxf(L.far, maxf(absf(p.foot.x), absf(p.foot.z))); L.shots = maxi(L.shots, S.pr.list.size()); L.lost = maxf(L.lost, hp0 - p.hp))
+	var his := roundi(5000.0 - e.hp); lines.clear(); d.key(KEY_T); var asked := lines.duplicate(); gm.pal_toggle(); var again := lines.size(); d.tally.parry += 1; _duel_go(S, 0.1); var glad: float = p._cheer; p._cheer = 0.0; pl.invuln = 0.0; pl.hp = 1000.0; d.tally.hurt += 1; _duel_go(S, 0.1); var sorry: float = p._scare; var lured := p.lure(e, 0.0)
+	check(DUEL + "응애 only watches too (\"응애도 지켜만 봄\"): its rifle put away, from the ring's edge; it fires nothing, he does not go for it and nothing hurts it, it keeps clear of you both as you fight all over the ring; asked to fight (T, or in the pause menu) it says that it only watches; it cheers as you throw a blow back and is afraid for you when you are struck",
+		start == [true, false, "응애는 지켜만 봅니다"] and L.shots == 0 and his == 0 and L.lost == 0.0 and not lured and L.near > 1.6 and L.far < DuelRing.IN - 0.5 and asked == ["응애는 지켜만 봅니다 · 둘만의 결투라 끼어들지 않습니다"] and again == 2 and glad > 1.0 and sorry > 1.0, [start, L, his, asked, again, glad, sorry, lured])
+	Store.save.mite = ""; gm.feed = func(_t: String, _a = 0, _b = false) -> void: pass
+
+## struck down, a coin: he stands back from you till you are ready
+func _duel_coin(S: Dictionary) -> void:
+	var gm: Game = S.gm; var pl: Player = S.pl; var d := _duel_new(S, 2.2); var e := d.e; e.hp = 3000.0; pl.hp = 40.0; d._begin("twin"); d.meter = 12.0; _duel_go(S, 1.2); var fell := [pl.hp, d.blow, gm.conts]
+	pl.hp = 0.0; gm.revive(); var L := {"first": 0.0, "gap": 9.0, "t": 0.0, "hurt": 0.0}; var b0 := d.begun
+	_duel_go(S, 3.5, func() -> void:
+		L.t += DT; L.hurt = maxf(L.hurt, 1000.0 - pl.hp)
+		if L.t < 1.6: L.gap = minf(L.gap, d.gap if L.t > 0.4 else 9.0)
+		if d.begun > b0 and L.first == 0.0: L.first = L.t)
+	check(DUEL + "struck down you can go on with a coin as elsewhere: whole again with your guard whole, his health as it was; he stands back, says so, and does nothing for two seconds", fell[1] == "twin" and gm.conts == fell[2] + 1 and pl.hp > 0.0 and e.hp == 3000.0 and d.said == Duel.SAYS.again and (L.first == 0.0 or L.first > 1.9) and L.gap > 2.4 and d.meter == 100.0, [fell, gm.conts, pl.hp, e.hp, d.said, L, d.meter])
+	var tips: Dictionary = Ui.DUEL_TIP; check(DUEL + "and the sheet, if you do not, has a line for the blow that felled you", ["twin", "cross", "rush", "whirl", "broken"].all(func(k: String) -> bool: return str(tips.get(k, "")).length() > 12), tips)
+
+## won: his chest lies beside him once he is down, and with it the stage is cleared, 40,000원 are yours and 2 is open
+func _duel_won(S: Dictionary) -> void:
+	var gm: Game = S.gm; var pl: Player = S.pl; var lt: Loot = S.lt; Store.save.owned = Weapons.ORDER.duplicate(); Store.save.cleared = [1, 6, 5]; Store.save.bag = 0; lt.take = gm.take_loot; lt.open_chest = gm.open_chest; var d := _duel_new(S, 2.2); var e := d.e; e.hp = 60.0; S.g.trigger_edge = true
+	var L := {"t": 0.0, "chest": 0.0, "at": Vector3.ZERO, "end": 0.0, "was": gm.earned if "earned" in gm else 0}; var paid := []; gm.feed = func(s: String, a = 0, _b = false) -> void: paid.push_back([s, a])
+	_duel_go(S, 14.0, func() -> void:
+		if e.alive: return
+		L.t += DT; var c = lt.pending()
+		if c != null and L.chest == 0.0 and c.g.visible: L.chest = L.t; L.at = c.g.position
+		if c != null and L.t > 2.6: pl.pos = Vector3(c.g.position.x, 0.0, c.g.position.z)
+		if gm.ended and L.end == 0.0: L.end = L.t)
+	var off := Vector2(L.at.x - e.pos.x, L.at.z - e.pos.z).length()
+	check(DUEL + "won: his chest comes down beside him once he lies there, 1.6 s on, inside the ring and within your reach; opened, the stage is cleared, 40,000원 are yours and stage 2 is open",
+		not e.alive and L.chest > 1.4 and L.chest < 2.0 and off > 1.5 and off < 3.2 and absf(L.at.x) < DuelRing.IN - 0.8 and absf(L.at.z) < DuelRing.IN - 0.8 and gm.ended and gm.result == "clear" and paid.any(func(q: Array) -> bool: return q[1] == 40000), [L, off, gm.result, paid])
+	gm.feed = func(_t: String, _a = 0, _b = false) -> void: pass
+
+## 1-1's boss leaves you his blade: once, the first time
+func _duel_gift(S: Dictionary) -> void:
+	var gm: Game = S.gm; var said := []; var got := []; gm.feed = func(s: String, _a = 0, _b = false) -> void: said.push_back(s); gm.on_saber = func(id: String) -> void: got.push_back(id); gm.on_reward = func(id: String) -> void: got.push_back("only " + id)
+	Store.save.owned = Weapons.ORDER.duplicate(); Store.save.cleared = [1]; gm.begin(6); gm.open_chest(); var first := [got.duplicate(), said.duplicate(), gm.stats.get("saber", false), gm.party_t]; got.clear(); said.clear()
+	Store.save.owned = ["pistol", "rifle"]; gm.begin(6); gm.open_chest(); var gun := [got.duplicate(), gm.stats.get("saber", false), gm.party_t, gm.stats.get("prize", "")]; got.clear(); said.clear()
+	Store.save.owned = Weapons.ORDER.duplicate(); Store.save.cleared = [1, 6]; gm.begin(6); gm.open_chest(); var later := [got.duplicate(), said.duplicate(), gm.stats.get("saber", false), gm.party_t]; got.clear(); said.clear()
+	Store.save.cleared = [1, 6, 5]; gm.begin(5); gm.open_chest(); var other := [got.duplicate(), gm.stats.get("saber", false)]; gm.on_saber = Callable(); gm.on_reward = Callable(); gm.feed = func(_t: String, _a = 0, _b = false) -> void: pass
+	check(DUEL + "1-1's chest has its boss's light-saber in it the first time (\"1-1에서얻은 광선검\"): shown big, before the gun if there is one, told where it is used, the stage waiting for it; never again, and in no other stage's",
+		first[0] == [""] and first[1].has("보물상자 · 광선검 획득 · 1-3의 결투에서 씁니다") and first[2] and first[3] >= Game.PARTY_SABER and gun[0].size() == 1 and gun[0][0] == gun[3] and gun[3] != "" and gun[1] and gun[2] > Game.PARTY_SABER + 1.0 and later[0].is_empty() and not later[2] and later[3] < first[3] and other == [[], false], [first, gun, later, other])
+
+## nothing of it is drawn for the first time in the middle of the fight
+func _duel_warm(S: Dictionary) -> void:
+	var fxn: Fx = S.fx; var M := _duel_main(S); M.view = Node3D.new(); add_child(M.view); S.gm.begin(24); var n0 := fxn._unseen.get_child_count() if fxn._unseen != null else 0; var h := SaberHand.new(M); var L := h.warm(); fxn.unseen(L); var n1 := fxn._unseen.get_child_count(); var keep: Node = fxn._unseen; fxn.update(0.016); fxn.unseen([] as Array); var n2 := fxn._unseen.get_child_count()   # (a batch asked for in a later frame is the next stage's own: the first one goes)
+	check(DUEL + "his body, the marks on the ground, your blade, its light and its trail are made ready as the stage begins, too small to see, all in the one batch: none waits for a shader in the middle of the fight", n0 >= 5 and L.size() >= 4 and n1 == n0 + L.size() and n2 == 0 and keep != fxn._unseen, [n0, L.size(), n1, n2])
+	h.gone(); M.view.queue_free()
+
+# ---------------- 1.107.0: the docks' containers grown old (YardUltra.CONT_SHADER, tools/stage1_ultra/worn.py), the owner's
+# "스테이지 1,1-1,1-2 모두 컨테이너 박스가 너무 새것같고 반짝거리고 채도가 너무 높아. 고쳐". How they look in the finished picture is
+# measured in tests/aim.gd (--only=worn) ----------------
+const WORN := "1.107.0, the docks' containers (the owner's: \"너무 새것같고 반짝거리고 채도가 너무 높아. 고쳐\"): "
+const WORN_YARD := "1.107.0, the docks' yellow cranes and wooden crates (the owner's \"어\" to \"이것도 같은 느낌으로 낡게 만들까요?\"): "
+func _worn() -> void:
+	# ---- the paint: each colour the file's own still, faded
+	var paints := []; var faded := YardUltra.PAINT.size() == YardUltra.COLORS.size()
+	for i in YardUltra.PAINT.size():
+		var was := Color(YardUltra.COLORS[i]); var now := Color(YardUltra.PAINT[i]); var turn := absf(was.h - now.h); turn = minf(turn, 1.0 - turn) * 360.0
+		paints.push_back([YardUltra.PAINT[i], snappedf(was.s, 0.01), snappedf(now.s, 0.01), roundi(turn), snappedf(now.v, 0.01)])
+		faded = faded and now.s <= 0.31 and now.s <= was.s * 0.46 and turn < 12.0 and now.v < 0.56
+	check(WORN + "the paint is each of the file's eight colours faded: the same hue, less than half as strong and never strong (0.31 at most), none bright", faded, paints)
+	# ---- nothing shines: what the shader says of all of it
+	var sh := YardUltra.CONT_SHADER; var num := func(pat: String) -> float: var re := RegEx.create_from_string(pat); var m := re.search(sh); return m.get_string(1).to_float() if m != null and re.search_all(sh).size() == 1 else -1.0
+	var dull := [num.call("ROUGHNESS = ([0-9.]+) \\+"), num.call("METALLIC = ([0-9.]+);"), num.call("SPECULAR = ([0-9.]+);"), sh.contains("#if CURRENT_RENDERER == RENDERER_COMPATIBILITY\nrender_mode diffuse_lambert, specular_disabled, fog_disabled;\n") and sh.contains("#else\nrender_mode diffuse_lambert, fog_disabled;\n") and sh.count("render_mode ") == 2]
+	check(WORN + "nothing on them shines: no metal, rough all over, next to no highlight, and none at all on the light renderer", dull[0] >= 0.85 and dull[1] == 0.0 and dull[2] >= 0.0 and dull[2] <= 0.2 and dull[3], dull)
+	# the light renderer reckons with colours as they are written, the fine one with light: each step is told in both, and comes
+	# to the same (at first both had the fine one's numbers, and the paint came out 2.4 times as light on the light one)
+	var lin := func(x: float) -> float: return Color(x, x, x).srgb_to_linear().r
+	var pair := func(name: String) -> Array:
+		var a := []
+		for m in RegEx.create_from_string("const (?:float|vec2|vec3) " + name + " = ([^;]+);").search_all(sh): a.push_back(Array(m.get_string(1).trim_prefix("vec2(").trim_prefix("vec3(").trim_suffix(")").split_floats(",")))
+		return a
+	var plain: Array = pair.call("PLAIN"); var pale: Array = pair.call("PALE"); var mud: Array = pair.call("MUD"); var worst := 1.0
+	if plain.size() == 2 and pale.size() == 2 and mud.size() == 2:
+		worst = maxf(absf(plain[0][0] * 0.80 - 1.0), absf(plain[1][0] * lin.call(0.80) - 1.0))
+		for y: float in [0.0, 1.0]: worst = maxf(worst, absf(pow(pale[0][0] + pale[0][1] * y, 2.2) / (pale[1][0] + pale[1][1] * y) - 1.0))
+		for i in 3: worst = maxf(worst, absf(lin.call(mud[0][i]) / mud[1][i] - 1.0))
+	check(WORN + "both renderers come to the same paint: every number that is another one in each is the same step of light", worst < 0.02, [snappedf(worst, 0.001), plain, pale, mud])
+	# ---- every container of the four stages at the docks, drawn a batch at a time as ever
+	var w := World.new(); add_child(w); var seen := {}; var ok := true; var marks := {}; var tints := {}; var yard := {}; var yard_ok := true
+	for st: int in [1, 6, 5, 24]:
+		w.build_stage(st); var n := 0; var kinds := {}; var b := 0; var all_ok := true
+		for c: Node in w.group.get_children():
+			if not (c is MultiMeshInstance3D and (c as MultiMeshInstance3D).multimesh.mesh.get_surface_count() == 3): continue
+			var mm := (c as MultiMeshInstance3D).multimesh; n += mm.instance_count; b += 1
+			for si in 3:
+				var m := mm.mesh.surface_get_material(si) as ShaderMaterial; var kind: String = ["DOOR", "ROOF", "SIDE"][si]
+				all_ok = all_ok and m != null and m.shader == Gfx.shader(YardUltra.CONT_SHADER % kind) and ["steel", "shape", "wear"].all(func(k: String) -> bool: return m.get_shader_parameter(k) is Texture2D) and (m.get_shader_parameter("grain") is Texture2D) == Gfx.fplus
+				if m == null: continue
+				var p: Color = m.get_shader_parameter("paint"); all_ok = all_ok and YardUltra.PAINT.has(p.to_html(false)) and (si == 1 and st == 1) == (m.get_shader_parameter("over") != null)
+				if si == 2: var mark: String = (m.get_shader_parameter("names") as Texture2D).resource_path.get_file(); kinds[mark] = true; marks[mark] = true; tints[mark] = tints.get(mark, p); all_ok = all_ok and tints[mark] == p
+		seen[st] = [n, b, kinds.size()]; ok = ok and all_ok and b == kinds.size()
+		var cr := w.group.get_children().filter(func(q: Node) -> bool: return q is MeshInstance3D and (q as MeshInstance3D).material_override == YardUltra.crane())
+		var wood := w.crate_mmi.material_override as ShaderMaterial; yard[st] = [cr.size(), w.crate_mm.instance_count, wood != null and wood.get_shader_parameter("over") != null]
+		yard_ok = yard_ok and wood == YardUltra.crate(st == 1) and w.crate_mm.mesh.get_aabb().size.is_equal_approx(Vector3.ONE * 1.2) and cr.all(func(q: MeshInstance3D) -> bool: var bb := q.mesh.get_aabb(); return (q.mesh as ArrayMesh).surface_get_array_len(0) == 14 * 24 and (q.mesh as ArrayMesh).surface_get_array_index_len(0) == 14 * 36 and bb.position.is_equal_approx(Vector3(-9.4, 0.0, -7.25)) and bb.size.is_equal_approx(Vector3(19.0, 23.6, 14.5)))
+	# (a crate of these breaks into its own old wood, another stage's into what it did)
+	var bits := []; var fx1 := Fx.new(); add_child(fx1); w.fx = fx1
+	for on: bool in [true, false]: w._ultra_on = on; w.damage_crate(w.crates[0 if on else 1], 1e6, Vector3.ZERO); bits.push_back([fx1._debris.size(), ((fx1._debris.back()[0] as MeshInstance3D).material_override as StandardMaterial3D).albedo_color])
+	w.fx = null; fx1.queue_free(); w.queue_free()
+	check(WORN + "every one in 1, 1-1, 1-2 and 1-3 is painted so (196, 159, 150 and 201 of them), a batch of a colour and a length drawn at once as before with its own of the sixteen marks; snow's tint on the roofs in stage 1 alone",
+		ok and marks.size() == 16 and [seen[1][0], seen[6][0], seen[5][0], seen[24][0]] == [196, 159, 150, 201], [seen, marks.size()])
+	# ---- the pictures: the steel has no colour of its own (the paint gives it), what lies on it no strong one, and there is plenty of it
+	var strong := func(img: Image, least: float) -> Array:   # (the mean and the strongest twentieth of the colour's strength, where there is something to see)
+		var s := []; img.convert(Image.FORMAT_RGBA8)
+		for y in range(3, img.get_height(), 7):
+			for x in range(2, img.get_width(), 7):
+				var c := img.get_pixel(x, y)
+				if c.a >= least and c.v > 0.08: s.push_back(c.s)
+		s.sort(); return [snappedf(s.reduce(func(a: float, q: float) -> float: return a + q, 0.0) / maxf(1.0, s.size()), 0.01), snappedf(s[int(s.size() * 0.95)], 0.01)]
+	var pic := func(n: String) -> Image: return (load("res://art/stage1/" + n) as Texture2D).get_image()
+	var steel := []; var on := []; var cover := []
+	for n: String in ["side_long", "side_short", "door", "roof"]: steel.push_back(strong.call(pic.call("cont_%s.webp" % n), 0.9)[1])
+	for n: String in ["long", "short", "door", "roof"]:
+		var img: Image = pic.call("cont_wear_%s.webp" % n); on.push_back(strong.call(img, 0.3))
+		for half in (1 if n == "roof" else 2):   # (how much of a face is more than half covered)
+			var h := img.get_height() / (1 if n == "roof" else 2); var k := 0; var of := 0
+			for y in range(half * h + 2, (half + 1) * h, 5):
+				for x in range(2, img.get_width(), 5): of += 1; k += 1 if img.get_pixel(x, y).a > 0.5 else 0
+			cover.push_back(snappedf(float(k) / of, 0.01))
+	var ink := []
+	for ci in 8: var a: Array = strong.call(pic.call("cont_name_%d_1.webp" % ci), 0.4); ink.push_back(a[0])
+	check(WORN + "in the pictures the steel is grey (the paint colours it), rust, soot and mud are brown and never strong, the marks have faded; rust and dirt cover a tenth to a half of every face, one lot of it more than the other",
+		steel.all(func(x: float) -> bool: return x < 0.06) and on.all(func(a: Array) -> bool: return a[0] < 0.40 and a[1] < 0.52) and ink.all(func(x: float) -> bool: return x < 0.30)
+		and cover.all(func(x: float) -> bool: return x > 0.08 and x < 0.55) and cover[1] > cover[0] and cover[3] > cover[2] and cover[5] > cover[4], [steel, on, ink, cover])
+	check(WORN + "the new ones' pictures are gone (each colour painted whole, with its stripe and its sheen)", ["side_0_1.webp", "side_7_0.webp", "door_0.webp", "roof_0.webp", "side_rough_long.png", "door_rough.png", "side_bump_long.png"].all(func(n: String) -> bool: return not FileAccess.file_exists("res://art/stage1/" + n) and not ResourceLoader.exists("res://art/stage1/" + n)))
+
+	# ---------------- the cranes and the crates beside them (C-ㅁ-13)
+	var gold := Color("cfa72c"); var ochre := Color(YardUltra.CRANE); var turned := absf(gold.h - ochre.h) * 360.0; var given: Vector3 = YardUltra.crane().get_shader_parameter("paint")
+	check(WORN_YARD + "the cranes' yellow is faded as the containers' colours are: the same hue, less than half as strong and never strong, not bright (the file's cfa72c)", ochre.s <= 0.31 and ochre.s <= gold.s * 0.46 and turned < 12.0 and ochre.v < 0.56 and given.is_equal_approx(Vector3(ochre.r, ochre.g, ochre.b)), [YardUltra.CRANE, snappedf(gold.s, 0.01), snappedf(ochre.s, 0.01), snappedf(turned, 0.1), snappedf(ochre.v, 0.01)])
+	var flat := []
+	for code: String in [YardUltra.CRANE_SHADER, YardUltra.CRATE_SHADER]:
+		var of := func(pat: String) -> float: var hits := RegEx.create_from_string(pat).search_all(code); return hits[0].get_string(1).to_float() if hits.size() == 1 else -1.0
+		flat.push_back([of.call("ROUGHNESS = ([0-9.]+)"), of.call("METALLIC = ([0-9.]+);"), of.call("SPECULAR = ([0-9.]+);"), code.contains("#if CURRENT_RENDERER == RENDERER_COMPATIBILITY\nrender_mode diffuse_lambert, specular_disabled, fog_disabled;\n#define LIT(c) (c)\n#else\nrender_mode diffuse_lambert, fog_disabled;\n#define LIT(c)") and code.count("render_mode ") == 2 and code.count("ALBEDO = LIT(") == 1 and code.count("ALBEDO") == 1 and not code.contains("source_color")])
+	check(WORN_YARD + "nothing on them shines (no metal, rough all over, next to no highlight, none at all on the light renderer), and both renderers reckon with the same numbers and make light of them once, at the end", flat.all(func(q: Array) -> bool: return q[0] >= 0.85 and q[1] == 0.0 and q[2] >= 0.0 and q[2] <= 0.2 and q[3]), flat)
+	# a crane's boxes: where they were, turned out as they were, and measured in metres for its rust
+	var parts := [[0.9, 21, 0.9, -8.5, 10.5, -6.6], [18.8, 1.3, 1.3, 0, 21, 6.6], [1.3, 1.3, 14.5, 8.5, 21, 0], [4, 2, 4, 1.7, 22.6, 0]]
+	seed(4711); var n0 := randi(); seed(4711); var ours := YardUltra.crane_mesh(parts, Vector2(24, 22)); var n1 := randi()
+	var corners := func(m: ArrayMesh) -> Array:
+		var q := m.surface_get_arrays(0); var s := []; var out := 0
+		for i in (q[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(): s.push_back("%s %s" % [(q[Mesh.ARRAY_VERTEX][i] as Vector3).snappedf(0.001) + Vector3.ZERO, (q[Mesh.ARRAY_NORMAL][i] as Vector3).round() + Vector3.ZERO])
+		for i in range(0, (q[Mesh.ARRAY_INDEX] as PackedInt32Array).size(), 3):
+			var o: Vector3 = q[Mesh.ARRAY_VERTEX][q[Mesh.ARRAY_INDEX][i]]; out += int(((q[Mesh.ARRAY_VERTEX][q[Mesh.ARRAY_INDEX][i + 1]] as Vector3) - o).cross((q[Mesh.ARRAY_VERTEX][q[Mesh.ARRAY_INDEX][i + 2]] as Vector3) - o).dot(q[Mesh.ARRAY_NORMAL][q[Mesh.ARRAY_INDEX][i]]) < 0.0)
+		s.sort(); return [s, (q[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3, out]
+	var is_now: Array = corners.call(ours); var was_then: Array = corners.call(Gfx.merge_boxes(parts)); var A := ours.surface_get_arrays(0); var off := 0.0
+	for i in range(0, is_now[0].size(), 4):   # (a face's four corners: as far from one another in its measure as in the yard, the measure down from its top, its size told with it)
+		var top := -1e9
+		for j in 4: top = maxf(top, (A[Mesh.ARRAY_VERTEX][i + j] as Vector3).y)
+		for j in 4:
+			off = maxf(off, absf((A[Mesh.ARRAY_TEX_UV][i + j] as Vector2).distance_to(A[Mesh.ARRAY_TEX_UV][i]) - (A[Mesh.ARRAY_VERTEX][i + j] as Vector3).distance_to(A[Mesh.ARRAY_VERTEX][i])))
+			if absf((A[Mesh.ARRAY_NORMAL][i] as Vector3).y) < 0.5: off = maxf(off, absf((A[Mesh.ARRAY_TEX_UV][i + j] as Vector2).y - (top - (A[Mesh.ARRAY_VERTEX][i + j] as Vector3).y)))
+		off = maxf(off, (A[Mesh.ARRAY_TEX_UV][i + 3] as Vector2).distance_to(A[Mesh.ARRAY_TEX_UV2][i]))
+	var again: PackedColorArray = YardUltra.crane_mesh(parts, Vector2(24, 22)).surface_get_arrays(0)[Mesh.ARRAY_COLOR]; var other: PackedColorArray = YardUltra.crane_mesh(parts, Vector2(-24, -22)).surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+	check(WORN_YARD + "a crane is the same boxes as ever (each corner, each side, twelve triangles a box, all facing out), measured in metres from each side's top left corner; always as old in the same place and another age in another; none of the game's own chances used up", is_now == was_then and is_now[1] == 48 and is_now[2] == 48 and off < 0.001 and again == A[Mesh.ARRAY_COLOR] and other != A[Mesh.ARRAY_COLOR] and n0 == n1, [is_now == was_then, is_now[1], is_now[2], snappedf(off, 0.0001)])
+	check(WORN_YARD + "all of them are old in 1, 1-1, 1-2 and 1-3 (4, 3, 3 and 3 cranes, 40, 40, 40 and 24 crates 1.2 m wide), snow's tint on the crates in stage 1 alone; one that breaks flies apart in its own grey wood, another stage's in 8a6238 as before",
+		yard_ok and yard == {1: [4, 40, true], 6: [3, 40, false], 5: [3, 40, false], 24: [3, 24, false]} and bits[0][0] == 9 and bits[1][0] == 18 and bits[0][1] == Color("6f624d") and bits[1][1] == World.lin("8a6238"), [yard, bits])
+	# the wood: grey-brown, four sides no two alike; the steel's rust: a threshold on the picture is that share of the steel
+	var wood: Image = pic.call("crate_worn.webp"); var tone: Array = strong.call(wood, 0.9); var apart := []; var h2 := wood.get_width() / 2
+	for q: Array in [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]]:
+		var d := 0.0; var k := 0
+		for y in range(5, h2, 37):
+			for x in range(3, h2, 37): d += absf(wood.get_pixel(x + h2 * (q[0] % 2), y + h2 * (q[0] / 2)).v - wood.get_pixel(x + h2 * (q[1] % 2), y + h2 * (q[1] / 2)).v); k += 1
+		apart.push_back(snappedf(d / k, 0.001))
+	var rusty: Image = pic.call("crane_worn.webp"); var over := [0, 0, 0]; var of_all := 0
+	for y in range(0, rusty.get_height(), 3):
+		for x in range(0, rusty.get_width(), 3): var v := rusty.get_pixel(x, y).r; of_all += 1; over[0] += int(v > 0.5); over[1] += int(v > 0.8); over[2] += int(v > 0.95)
+	var share := over.map(func(x: int) -> float: return snappedf(float(x) / of_all, 0.01))
+	check(WORN_YARD + "in the pictures the wood has gone grey-brown (the file's was 0.59 strong), its four sides are no two alike, and the steel's rust begins on as much of it as the shader asks (half over 0.5, a fifth over 0.8, a twentieth over 0.95)",
+		tone[0] < 0.38 and tone[1] < 0.55 and apart.all(func(x: float) -> bool: return x > 0.05) and absf(share[0] - 0.5) < 0.04 and absf(share[1] - 0.2) < 0.03 and absf(share[2] - 0.05) < 0.02, [tone, apart, share])
+	check(WORN_YARD + "the new wood's pictures are gone", ["crate_color.webp", "crate_bump.png"].all(func(n: String) -> bool: return not FileAccess.file_exists("res://art/stage1/" + n) and not ResourceLoader.exists("res://art/stage1/" + n)))
+
+## (2-N's guns) of the points of a hand of yours on one: how many are in the picture (74° up and down, 16:9; 0 to 1), and how near its middle the nearest comes (radians)
+func _in_sight(n: MeshInstance3D, cam: Camera3D) -> Array:
+	if not n.visible: return [0.0, PI]
+	var V: PackedVector3Array = n.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]; var T := cam.global_transform.affine_inverse() * n.global_transform; var c := 0; var m := PI
+	for v in V:
+		var q := T * v
+		if q.z > -0.05: continue
+		m = minf(m, Vector3.FORWARD.angle_to(q))
+		if absf(q.y) < -q.z * 0.7536 and absf(q.x) < -q.z * 1.34: c += 1
+	return [snappedf(float(c) / V.size(), 0.01), snappedf(m, 0.01)]
+
+# ---------------- stage 2-N (1.107.0, the owner's: "2-N좀비 무한웨이브 만들어. 2-1의 맵을 기반으로 영내에 기관총 진지같은 것도
+# 만들어서 엎드려서 쏠수있게해. 고정형 기관총 포대같은거 여러개 설치해놔") ----------------
+## 2-1's wall at dusk and the dead without end (Endless): its nine guns (GunPosts: taken hold of, shot, let go), its three gates
+## (Gates), the waves and what a rest between them brings, how it ends, and what of it is kept; then its screens. The whole of it
+## played through the keys, and the guns seen from behind you, are fight.tscn's ("endless", "view3 posts")
+func _endless() -> void:
+	reset_test_state(); seed(2300)
+	var w := World.new(); add_child(w)
+	var cam := Camera3D.new(); cam.rotation_order = EULER_ORDER_YXZ; add_child(cam); cam.make_current()
+	var pl := Player.new(); var en := Enemies.new(); add_child(en); var pr := Proj.new(); add_child(pr); en.player = pl; en.proj = pr; en.cam = cam
+	var g := Guns.new(); g.player = pl; g.cam = cam; g.world = w; g.enemies = en; g.proj = pr; g.auto_reload = false; g.calm = true
+	pr.player = pl; pr.world = w; pr.enemies = en
+	var fxn := Fx.new(); add_child(fxn); w.fx = fxn; g.fx = fxn; pr.fx = fxn; en.fx = fxn; var lt := Loot.new(); add_child(lt); lt.player = pl
+	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn; en.on_kill = gm.on_kill; gm.flow_budget = -1
+	var said: Array = []; var lines: Array = []; en.banner = func(a: String, b: String, _s: float) -> void: said.push_back(a + " / " + b)
+	gm.banner = en.banner; g.banner = en.banner; gm.feed = func(a: String, _a = 0, _b = false) -> void: lines.push_back(a)
+	var downs := [0, ""]; gm.on_down = func(k: String) -> void: downs[0] += 1; downs[1] = k
+	const ST := Store.ST_ENDLESS; const DT := 1.0 / 30.0; var S: Dictionary = Game.STAGES[ST]; var t := [0.0]
+	var run := func(sec: float) -> void:   # (the game's own steps, in their order)
+		for i in maxi(1, roundi(sec / DT)): t[0] += DT; pl.update(DT, cam, t[0]); g.update(DT); en.update(DT, t[0]); en.update_dying(DT); gm.update(DT)
+	var far_off := func() -> void:   # (nobody about: those there are, out of the way and kept there)
+		for m in en.horde.mobs: m.st = Horde.WAIT; m.e.pos = Vector3(m.e.pos.x, 0.0, -108.0)
+	# ---- the stage itself: where it is on the board, what opens it, what it opens and what it is left out of
+	Store.settings.dev = false; Store.save.cleared = [2]; var shut := Store.stage_open(ST); Store.save.cleared = [2, 21]; var open_ := Store.stage_open(ST)
+	Store.save.cleared = [2, 21, 22, 23]; Store.save.best = {"t2": 300, "t21": 400}; Store.fix_save(); var kept: Array = Store.save.cleared; Store.save = Store.save0(); Store.save.owned = ["rifle"]; Store.save.loadout = ["rifle", "pistol", null, null, null, null, null]; Store.fix_save()
+	gm.begin(ST); var h: Endless = en.horde; var gp: GunPosts = w.rampart.posts; var gt: Gates = w.rampart.gates; var there := h.mobs.map(func(m): return m.e.pos)
+	check("(1.107.0) (the owner's: \"2-N좀비 무한웨이브 만들어. 2-1의 맵을 기반으로 …\"): 2-N stands after 2-2 on the board and opens once 2-1 is cleared, on 2-1's own wall of 5 m; it opens nothing, and is never itself cleared (left out of the stages counted as cleared); no goal and no boss: the first wave's thirty stand out beyond the low wall from the start, and you have fourteen seconds",
+		Store.STAGE_TAG[ST] == "2-N" and Store.STAGE_ORDER.find(ST) == Store.STAGE_ORDER.find(Store.ST_GIANT) + 1 and not shut and open_ and kept == [2, 21, 22] and Store.next_stages(ST) == [] and Store.playable().has(ST) and not Store.clearable().has(ST) and Store.clearable().size() == Store.playable().size() - 1
+		and Store.undead(ST) and S.enemy == "zombie" and int(S.goal) == 0 and gm.goal == 0 and gm.boss == null and w.rampart != null and w.rampart.more and Rampart.TOP == 5.0 and h.resting and h.n == 0 and absf(h.rest_t - 14.0) < 1e-6 and h.mobs.size() == 30 and en.list.size() == 30
+		and there.all(func(p: Vector3) -> bool: return p.z < -96.0 and Phys.collide_at(p.x, 0.05, p.z, 0.3, 1.6) == null) and h.mobs.all(func(m) -> bool: return m.st == Horde.WAIT), [shut, open_, kept, gm.goal, h.rest_t, h.mobs.size()])
+	# ---- the waves' numbers: more, tougher and faster each time, without end; the gates from the second, sprinters from the fourth, big ones from the sixth
+	var P: Array = range(1, 61).map(func(k: int) -> Dictionary: return Endless.plan(k)); var grow := true
+	for i in range(1, 60):
+		for key: String in ["hp", "pace", "door", "fast"]: grow = grow and float(P[i][key]) >= float(P[i - 1][key])
+		grow = grow and (int(P[i].count) > int(P[i - 1].count) or int(P[i - 1].n) % 5 == 0 or int(P[i].count) == 240)
+	var far_w := Endless.plan(100000)
+	check("(1.107.0) the waves: 30, 40, 50, 60, 88 (each fifth a quarter more), 80 …, each tougher (4 % more health a wave) and faster than the last; some make for the gates from the second on, sprinters come from the fourth, big ones from the sixth; up to a ceiling (240 at once, 280 each fifth, three times the health), so there is always a next one that can be stood up to",
+		P.slice(0, 10).map(func(q) -> int: return q.count) == [30, 40, 50, 60, 88, 80, 90, 100, 110, 150] and grow and P[0].hp == 1.0 and absf(float(P[1].hp) - 1.04) < 1e-6 and P[0].door == 0.0 and P[1].door > 0.0 and P[2].fast == 0.0 and P[3].fast > 0.0 and P[4].big == 0 and P[5].big == 1
+		and far_w.count == 280 and Endless.plan(100001).count == 240 and far_w.hp == 3.0 and absf(float(far_w.pace) - 1.35) < 1e-6 and far_w.big == 14, [P.slice(0, 12).map(func(q) -> Array: return [q.count, snappedf(q.hp, 0.01), snappedf(q.pace, 0.01), snappedf(q.door, 0.01), snappedf(q.fast, 0.01), q.big]), grow, far_w])
+	# ---- the guns: where they stand; you can walk to every one of them
+	Store.settings.dev = true; Store.settings.god = true; Snd.keep_log = true; h.rest_t = 1e9; far_off.call()
+	var L: Array = gp.list; var kinds := L.map(func(p) -> String: return p.kind); var in_yard := L.filter(func(p) -> bool: return p.pin.y < 2.0); var walked: Array = []; var lost_ := []
+	pl.reset(w.start.x, w.start.z, w.start.yaw); pl.pos.y = Rampart.DECK; pl.invuln = 1e9
+	for p in L:   # (the way the walking grid shows, as the dead find you by it, run along it from the one before)
+		var to: Vector3 = p.spot(p.yaw0) + Vector3(sin(p.yaw0), 0, cos(p.yaw0)) * (0.9 if p.prone() else 0.2); to.y = 0.0; var steps := 0; var out_ := Vector3(pl.pos)
+		Phys.update_flow(to.x, to.z)
+		while gp.near() != p and steps < 60 * 40:
+			var q := Rampart.flow_at(pl.pos); var d := Phys.flow_dir(q.x, q.y); var dd := Vector2(to.x - pl.pos.x, to.z - pl.pos.z)
+			if d == Vector2.ZERO or (dd.length() < 1.5 and Rampart.straight(pl.pos, p.spot(p.yaw0))): d = dd.normalized()
+			pl.yaw = atan2(-d.x, -d.y); pl.in_f = 1.0; pl.in_run = true; pl.update(1.0 / 60.0, cam, 0.0); steps += 1
+		pl.in_f = 0.0; pl.in_run = false; walked.push_back([p.where, snappedf(steps / 60.0, 0.1)])
+		if gp.near() != p: lost_.push_back([p.where, pl.pos, out_])
+	check("(1.107.0) (the owner's: \"영내에 기관총 진지같은 것도 만들어서 엎드려서 쏠수있게해. 고정형 기관총 포대같은거 여러개 설치해놔\"): nine guns that stay where they are: three on the step up on the wall and one in each of the two nests hung on it, a twin one in the yard, and three nests in the yard to lie down in, each before one of the three gates; and you can walk to every one of them from where you start",
+		kinds == ["heavy", "heavy", "heavy", "heavy", "heavy", "twin", "light", "light", "light"] and in_yard.size() == 4 and in_yard.all(func(p) -> bool: return p.pin.z > Rampart.DECK_Z + 4.0 and p.pin.z < Rampart.YARD_Z and absf(p.pin.x) < Rampart.YARD_X) and L.filter(func(p) -> bool: return p.prone()) == L.slice(6)
+		and range(3).all(func(i: int) -> bool: var p = L[6 + i]; var d := Vector2(Rampart.DOORS[i] - p.pin.x, 0.2 - p.pin.z).normalized(); return d.dot(Vector2(-sin(p.yaw0), -cos(p.yaw0))) > 0.999) and lost_.is_empty(), [walked, lost_])
+	# ---- taken hold of, each of them: your eye at its sights (low over the ground where you lie), your look within its arc, nothing of what stands round it in the way; and off it, on your feet where you were
+	var bad := []; var eyes := {}; var arcs := []
+	for p in L:
+		pl.pos = p.spot(p.yaw0); pl.pos.y = Phys.ground_at(pl.pos.x, p.level() + 0.4, pl.pos.z, 0.3); pl.vel = Vector3.ZERO; pl.grounded = true; pl.yaw = p.yaw0 + 0.2; pl.pitch = 0.0; run.call(0.1); var own_: Dictionary = g.wstate.rifle; var had := [g.cur, own_.mag, own_.reserve]
+		if gp.near() != p or not gp.press() or gp.on != p or pl.post != gp or g.post != gp or g.cur != p.id or g.st() != p.st: bad.push_back([p.where, "not taken", gp.near()]); continue
+		run.call(1.0); eyes[p.where] = snappedf(cam.global_position.y - p.level(), 0.01); var lim: float = p.arc if is_finite(p.arc) else PI
+		if absf(gp.hold_k() - 1.0) > 1e-6 or not p.rig.root.visible: bad.push_back([p.where, "hold", gp.hold_k()])
+		gp.pose(DT, true); var hip_ := [_in_sight(p.rig.hands[0], cam), _in_sight(p.rig.hands[2], cam)]; g.ads_held = true; run.call(0.8); gp.pose(DT, true); var aim_ := [_in_sight(p.rig.hands[0], cam), _in_sight(p.rig.hands[2], cam)]; g.ads_held = false; run.call(0.8)
+		if hip_[1][0] < 0.15 or minf(minf(hip_[0][1], hip_[1][1]), minf(aim_[0][1], aim_[1][1])) < 0.3: bad.push_back([p.where, "hands", hip_, aim_])   # (at the lying ones a fifth of your left one is: over the stock's small)
+		for yi in 9:
+			var off := lerpf(-lim, lim, yi / 8.0)
+			for pi in 5:
+				pl.yaw = p.yaw0 + off; pl.pitch = lerpf(p.low(off), p.hi, pi / 4.0); run.call(DT * 2.0); var o := cam.global_position; var d := -cam.global_basis.z
+				if Phys.raycast_static(o, d, 2.5) or Phys.raycast_static(gp.muzzle(), d, 1.5): bad.push_back([p.where, "in the way", snappedf(off, 0.01), snappedf(pl.pitch, 0.01), snappedf(Phys.rh_t, 0.01)])
+				if p.rig.root.global_position.distance_to(p.pin) > 1e-3 or pl.pos.distance_to(p.spot(pl.yaw)) > 1e-3: bad.push_back([p.where, "moved"])
+		var far_y := []
+		for s: float in [-1.0, 1.0]: pl.yaw = p.yaw0 + s * 2.9; pl.pitch = s * 1.4; run.call(DT * 2.0); far_y.push_back(snappedf(absf(wrapf(pl.yaw - p.yaw0, -PI, PI)), 0.01)); far_y.push_back(snappedf(pl.pitch, 0.01))
+		arcs.push_back(far_y)
+		if (is_finite(p.arc) and (absf(far_y[0] - p.arc) > 0.011 or absf(far_y[2] - p.arc) > 0.011)) or (not is_finite(p.arc) and far_y[0] < 2.8) or absf(far_y[3] - p.hi) > 0.011 or far_y[1] < p.lo - 0.011: bad.push_back([p.where, "arc", far_y])
+		pl.in_f = 1.0; pl.in_s = 1.0; run.call(0.5); pl.in_f = 0.0; pl.in_s = 0.0   # (the walking keys do nothing at it)
+		if gp.on != p or pl.pos.distance_to(p.spot(pl.yaw)) > 1e-3: bad.push_back([p.where, "walked off"])
+		var at := Vector3(pl.pos); gp.press(); run.call(0.6); var off_ := 0.0; var up_ := Vector3(pl.pos); var ey := cam.global_position.y - pl.pos.y - pl.eye; var gr := pl.grounded
+		for i in 8:   # (and from there you can walk off)
+			pl.yaw = i * PI / 4.0; pl.in_f = 1.0
+			for j in 15: pl.update(DT, cam, 0.0)
+			pl.in_f = 0.0; off_ = maxf(off_, pl.pos.distance_to(up_)); pl.pos = up_; pl.vel = Vector3.ZERO
+		if gp.on != null or pl.post != null or g.post != null or [g.cur, g.wstate.rifle.mag, g.wstate.rifle.reserve] != had or up_.distance_to(at) > 0.05 or not gr or off_ < 1.0 or absf(ey) > 0.05: bad.push_back([p.where, "not let go", g.cur, up_, at, off_, ey])
+	check("(1.107.0) at every one of the nine: E takes hold of it from where you stand by it, your eye goes to its sights (0.6 m or less over the ground at the three you lie down at, 1.3 m and more standing), and what you see turns within its arc and no farther (the twin guns' all round); over the whole of it nothing of what stands round the gun is in the way of your eye nor its muzzle; your hands are seen on it, never before its sights; the walking keys do nothing there; E again and you are on your feet where you were, your own gun in your hands with the rounds it had",
+		bad.is_empty() and L.all(func(p) -> bool: return float(eyes[p.where]) <= 0.6 if p.prone() else float(eyes[p.where]) >= 1.3), [bad.slice(0, 6), bad.size(), eyes, arcs])
+	# ---- their rounds and their heat: each its own, by the machine gun's rules; what you carry waits as you left it
+	var hints := []; g.hint = func(a: String, _s: float) -> void: hints.push_back(a)
+	var at_gun := func(i: int) -> GunPosts.Post:
+		if gp.on != null: gp.leave()
+		var p: GunPosts.Post = L[i]; pl.pos = p.spot(p.yaw0); pl.pos.y = maxf(0.0, p.level()); pl.yaw = p.yaw0; pl.pitch = 0.0; pl.vel = Vector3.ZERO; pl.grounded = true; g.trigger = false; gp.take(p); run.call(1.0); return p
+	g.reset(["rifle", "pistol"]); gp.fill(); gp.cold(); var jams := {}
+	for q: Array in [[1, 5.0], [5, 5.0], [7, 4.5]]:
+		var p: GunPosts.Post = at_gun.call(q[0]); p.st.mag = 1000; pl.pitch = p.hi; said.clear(); var s0: int = g.shots; var n := 0; g.trigger = true
+		while not p.st.hot and n < 900: run.call(DT); n += 1
+		var till: int = g.shots - s0; run.call(1.0); var more_: int = g.shots - s0 - till; g.trigger = false; var left_ := snappedf(g.jam_left(), 0.1); gp.leave(); run.call(float(q[1]) - 1.4); var still: bool = p.st.hot; run.call(0.8)
+		jams[p.id] = [till, more_, left_, still, p.st.hot, snappedf(p.st.heat, 0.01), said.any(func(x: String) -> bool: return x.begins_with("기관총 과열 / %d초 동안" % roundi(q[1]))), p.st.mag == 1000 - till]
+	check("(1.107.0) held on, a gun of 2-N's jams from the heat: the one on the wall after 63 shots (seven seconds of it), the twin one after 125, the ones you lie down at after 143; nothing comes out of it for its five seconds (four and a half), which pass while you are at another one or on your feet too, and then it is cold",
+		str(jams) == str({"hmg": [63, 0, 4.0, true, false, 0.0, true, true], "hmg2": [125, 0, 4.0, true, false, 0.0, true, true], "gpmg": [143, 0, 3.5, true, false, 0.0, true, true]}), jams)
+	gp.fill(); gp.cold(); var own2 := [g.wstate.rifle.mag, g.wstate.rifle.reserve]; var p1: GunPosts.Post = at_gun.call(1); pl.pitch = p1.hi; Snd.played.clear(); var belt := []
+	g.trigger = true; run.call(1.2); var shot_n: int = g.shots; g.trigger = false; run.call(0.5); belt.push_back([p1.st.mag, p1.st.reserve]); g.want_reload(); g.trigger = true; run.call(4.2); belt.push_back([p1.st.mag, p1.st.reserve, g.shots == shot_n]); run.call(0.5); g.trigger = false; belt.push_back([p1.st.reserve, p1.st.mag >= 96])
+	var steps_ := Snd.played.filter(func(x: String) -> bool: return x.begins_with("mg_")); g.want_reload(); run.call(1.5); var half_: int = p1.st.mag; gp.leave(); run.call(4.0); var lost: bool = p1.st.mag == half_ and p1.st.reserve == belt[2][0]
+	p1.st.mag = 0; p1.st.reserve = 0; at_gun.call(1); var dry: bool = not p1.ready(); shot_n = g.shots; g.trigger = true; run.call(0.5); g.trigger = false; dry = dry and g.shots == shot_n; gp.leave(); gp.fill()
+	check("(1.107.0) and its belt: R changes it in 4.6 s with every step heard (the cover up, the empty can off, the full one on, the belt laid in, the cover down, the slide back and home), nothing fired meanwhile, and only what was missing taken from what it has over; let go of half way, nothing is changed; run dry it does not fire until a wave held brings it more; and all that while your own rifle's rounds are as they were",
+		belt[0][0] < 100 and belt[0][0] >= 88 and belt[0][1] == 400 and belt[1] == [belt[0][0], 400, true] and belt[2] == [400 - (100 - int(belt[0][0])), true] and steps_ == ["mg_cover", "mg_can_off", "mg_can_on", "mg_belt", "mg_shut", "mg_rack_back", "mg_rack"] and lost and dry and p1.ready() and [g.wstate.rifle.mag, g.wstate.rifle.reserve] == own2, [belt, steps_, lost, dry, own2])
+	# ---- what a round does: through the first and on into those behind it; and what the 12.7 mm fells stays down
+	var through := {}; var fresh: Array = h.mobs.duplicate()
+	for q: Array in [[1, 4, 0], [5, 3, 5], [7, 3, 10]]:   # (five of them for each gun that no other has struck)
+		var p: GunPosts.Post = at_gun.call(q[0]); var row: Array = fresh.slice(q[2], q[2] + 5); var eye := cam.global_position
+		for i in 5:
+			var e: Enemies.Foe = row[i].e; e.hp = 1000.0; e.max_hp = 1000.0; e.yaw = p.yaw0; e.downed = false; e.alive = true; var f := Vector3(-sin(p.yaw0), 0, -cos(p.yaw0))
+			e.pos = Vector3.ZERO; h._place(row[i]); e.zb.balls(); e.pos = eye + f * (4.0 + i * 1.2) - en.part_centre(e, e.parts[1]); h._place(row[i])   # (its chest on the line, wherever its bones have it)
+		g.cooldown = 0.0; g.fire(Vector3(-sin(p.yaw0), 0, -cos(p.yaw0))); var got := row.map(func(m) -> float: return 1000.0 - m.e.hp)
+		var fell_ := []; row[0].e.hp = 1.0; row[0].e.revived = false; g.cooldown = 0.0; g.fire(Vector3(-sin(p.yaw0), 0, -cos(p.yaw0))); fell_ = [row[0].e.alive, row[0].e.downed]
+		through[p.id] = [got.filter(func(x: float) -> bool: return x > 0.0).size(), got.slice(0, 4).map(func(x: float) -> float: return snappedf(x / maxf(got[0], 0.01), 0.01)), snappedf(got[0] / float(g.w().dmg), 0.01), fell_]
+		for m in row: m.e.pos = Vector3(0, 0, -108.0); m.e.hp = 100.0; h._place(m)
+	check("(1.107.0) a round of the 12.7 mm goes through the first and on into up to three behind it (the twin guns' and the 7.62 mm into two), 15 % weaker for each and each struck once; and what the 12.7 mm fells is dead at once, where the 7.62 mm's gets up again like any other",
+		through.hmg[0] == 4 and through.hmg[1] == [1.0, 0.85, 0.72, 0.61] and through.hmg2[0] == 3 and through.gpmg[0] == 3 and through.hmg[3] == [false, false] and through.hmg2[3] == [false, false] and through.gpmg[3] == [true, true], through)
+	# ---- letting go of it any other way
+	var offs := {}; g.reset(["rifle", "pistol"]); gp.fill(); gp.cold()
+	at_gun.call(7); pl.jump_buf = 0.1; run.call(0.3); offs["jump"] = [gp.on == null, g.cur]
+	at_gun.call(7); g.cycle(1); run.call(0.2); offs["wheel"] = [gp.on != null, g.cur]; g.switch_slot(1); run.call(0.6); offs["slot"] = [gp.on == null, g.cur]; g.switch_slot(0); run.call(0.6)
+	at_gun.call(7); g.melee_start(); offs["jab"] = [gp.on == null, g.melee_on]; run.call(1.0)
+	at_gun.call(6); gm.antidotes = 2; gm.infected = true; gm.infect_t = 5.0; gm.use_antidote(); offs["antidote"] = [gp.on == null, gm.inject_on, gm.antidotes]; run.call(1.6)
+	Store.settings.god = false; pl.invuln = 0.0; gm.safe_t = 0.0; var p8: GunPosts.Post = at_gun.call(8); Snd.played.clear(); var biter: Enemies.Foe = h.mobs[0].e; biter.pos = pl.pos + Vector3(0.8, 0, 0.8); var was_at := Vector3(pl.pos); gm.bitten(biter); offs["bitten"] = [gp.on == null, gm.infected, Snd.played.has("mg_off")]; run.call(0.3); offs.bitten.push_back(pl.pos.distance_to(was_at) > 0.4)
+	gm.infected = false; gm.infect_t = 0.0; biter.pos = Vector3(0, 0, -108.0); Store.settings.god = true; pl.invuln = 1e9; pl.pos = Vector3(0.0, 0.0, 9.0); var none_near := gp.near() == null and not gp.press(); pl.pos = p8.spot(p8.yaw0); pl.grounded = false; pl.vel.y = 3.0; gp.press(); var not_air := gp.on == null
+	check("(1.107.0) a jump lets go of the gun, so does a slot's number (that gun comes up), a jab, an antidote (both hands for it) and a bite (thrown off it, bitten as ever); the wheel does nothing there; and it is taken hold of only from beside it, with your feet on the ground",
+		offs.jump == [true, "rifle"] and offs.wheel == [true, "gpmg"] and offs.slot == [true, "pistol"] and offs.jab == [true, true] and offs.antidote == [true, true, 1] and offs.bitten == [true, true, false, true] and none_near and not_air, [offs, none_near, not_air])
+	pl.vel = Vector3.ZERO; pl.grounded = true
+	# ---- the first wave comes; a gate beaten on, told, burst, and those who come through it
+	var some := func(k: int) -> Array: return h.mobs.filter(func(m) -> bool: return m.e.alive).slice(0, k)
+	var at_gate := func(gi: int, k: int) -> Array:   # (k of them before a gate, in their places, the front row first)
+		var got: Array = some.call(k)
+		for i in k: var m: Horde.Mob = got[i]; h._unseat(m); m.door = gi; m.seat = i; h.seats[gi][i] = m; m.st = Endless.DOOR; m.claw = 0.1 + 0.05 * i; var q: Vector2 = h._seat_at(m); m.e.pos = Vector3(q.x, 0, q.y); m.e.hp = 1e6; m.e.max_hp = 1e6
+		return got
+	var stood: int = h.out(); pl.pos = Vector3(-18.0, Rampart.DECK, -0.7); pl.vel = Vector3.ZERO; said.clear(); lines.clear(); Snd.played.clear(); h.rest_t = 0.02; run.call(0.1)
+	var begun := [h.n, h.resting, h.left(), said.duplicate(), Snd.played.has("wave_horn") and Snd.played.has("horde_roar"), h.mobs.all(func(m) -> bool: return m.st == Horde.RUN or fresh.slice(0, 15).has(m))]   # (those shot at out there came at once)
+	far_off.call(); var eight: Array = at_gate.call(1, 8); var G1: Gates.Gate = gt.list[1]; var shut_ := Phys.raycast_static(Vector3(0, 1.4, 3.0), Vector3(0, 0, -1), 6.0); run.call(10.0)
+	var ten := 2400.0 - G1.hp; var told1 := [lines.duplicate(), Snd.played.count("gate_bell"), Snd.played.has("gate_bang")]; G1.hp = 1215.0; run.call(1.0); var told2 := [lines.duplicate(), Snd.played.count("gate_bell")]; said.clear(); G1.hp = 20.0; run.call(1.0)
+	var burst_ := [G1.open, gt.open_n(), said.duplicate(), Snd.played.has("gate_burst") and Snd.played.has("wall_siren"), Phys.raycast_static(Vector3(0, 1.4, 3.0), Vector3(0, 0, -1), 6.0)]; run.call(8.0)
+	var in_ := [h.inside(), eight.all(func(m) -> bool: return m.e.mob == null and m.e.alive), h.near_you().worst]; var came := 0.0; var close := func() -> bool: return eight.any(func(m) -> bool: return m.e.pos.distance_to(pl.pos) < 1.8)
+	while came < 45.0 and not close.call(): run.call(0.2); came += 0.2
+	check("(1.107.0) fourteen seconds on, the first wave: \"웨이브 1 · 좀비 30마리\", the horn and their howl. Eight of them at a gate have beaten a quarter to a third of it down in ten seconds, told on the left with a bell by it at the first blows and again when it is half through; then it bursts (its banner, the siren), nothing stands in the way through any more, and they run on into the yard and come up the stairs to you, in the nest hung on the wall too (until then they stood under it for good, in 2-1 as well)",
+		begun[0] == 1 and not begun[1] and begun[2] == stood and stood == 28 and begun[3] == ["웨이브 1 / 좀비 30마리"] and begun[4] and begun[5] and shut_ and ten > 550.0 and ten < 850.0 and told1 == [["중앙 관문을 좀비가 두드립니다"], 1, true] and told2 == [["중앙 관문을 좀비가 두드립니다", "중앙 관문이 절반 부서졌습니다"], 2]
+		and burst_[0] and burst_[1] == 1 and burst_[2] == ["중앙 관문이 뚫렸습니다 / 좀비가 마당으로 들어옵니다 · 진지의 기관총으로 막으세요"] and burst_[3] and not burst_[4] and in_[0] == 8 and in_[1] and in_[2] and came < 45.0, [begun, ten, told1, told2, burst_, in_, came])
+	# ---- a wave held, and what the rest after it brings
+	for i in 8: en.damage(eight[i].e, 1e9, eight[i].e.pos, Vector3.FORWARD, true)
+	Store.save.money = 5000; Store.money_lock = 5000; gm.stats.earned = 0; var alive_: Array = some.call(99); var pays := []
+	for i in alive_.size() - 3:
+		var had_m: int = Store.save.money; alive_[i].e.revived = true; en.damage(alive_[i].e, 1e9, alive_[i].e.pos, Vector3.FORWARD, i % 2 == 0); pays.push_back(int(Store.save.money) - had_m)
+	for p in L: p.st.mag = 3; p.st.reserve = 5
+	gp.on = null; g.wstate.rifle.reserve = 0; gm.antidotes = 2; run.call(1.0); var not_yet: bool = h.resting; h.mobs.map(func(m) -> void: m.e.hp = 1e6); said.clear(); Snd.played.clear(); run.call(6.0); var earned: int = Store.save.money
+	var held_ := [h.won, h.resting, said.duplicate(), Snd.played.has("wave_clear") and Snd.played.has("pickup_ammo"), gm.antidotes, g.wstate.rifle.reserve, L.all(func(p) -> bool: var W: Dictionary = Weapons.EXTRA[p.id]; return p.st.mag == W.mag and p.st.reserve == W.reserve), Store.money_lock == earned, h.can_call()]
+	run.call(4.0); var mended := [gt.open_n(), G1.hp, Phys.raycast_static(Vector3(0, 1.4, 3.0), Vector3(0, 0, -1), 6.0), Snd.played.has("gate_shut")]; run.call(2.5)
+	var ready_ := [h.now.count, h.todo.size(), some.call(999).filter(func(m) -> bool: return m.wave == 1).size(), h.dead.n if "n" in h.dead else -1, h.mound.count(0.0) == h.mound.size(), h.can_call()]
+	check("(1.107.0) with three left of it for six seconds the wave is held (they do not hold the next one up): \"웨이브 1 방어 성공\", every one of the nine guns full again, half of what your own guns can carry, an antidote (three at the most), the wire and the gates mended, the field's dead sunk into the ground, and the next forty standing out beyond the low wall; what it paid is yours from there on",
+		not not_yet and held_ == [1, true, ["웨이브 1 방어 성공 / 탄약 보급 · 해독약 +1 · 철조망과 관문 수리 · 20초 뒤 다음 웨이브"], true, 3, ceili(Custom.weapon("rifle").reserve * 0.5), true, true, false] and mended == [0, 2400.0, true, true] and ready_[0] == 40 and ready_[1] == 0 and ready_[4] and ready_[5], [not_yet, held_, mended, ready_])
+	var full_pay := roundi(1000 * 0.25) * Store.PAY; var head_pay := roundi(1000 * 1.5 * 0.25) * Store.PAY
+	check("(1.107.0) one of 2-N's pays a quarter of what one of 2-1's does (there is no end to them): 500원 that had been down once, half as much again to the head", pays.size() == 17 and pays.count(head_pay) == 9 and pays.count(full_pay) == 8 and gm.stats.earned == earned - 5000 and gm.stats.kept == gm.stats.earned, [pays, head_pay, full_pay, gm.stats])
+	# ---- the next wave called early; the count to it; what it says of itself; and ammunition for every fifty, in a wave
+	said.clear(); Snd.played.clear(); var rest0: float = h.rest_t; h.call_now(); var called := [rest0 > 10.0, h.rest_t, h.can_call()]; run.call(3.2); var ticks := Snd.played.count("wave_tick"); var two := [h.n, h.resting, said.duplicate(), h.left()]
+	said.clear(); far_off.call(); var worded := []
+	for k: int in [4, 5, 6, 7]: h.n = k - 1; h.now = Endless.plan(k); h._begin(); worded.push_back(said[-1])
+	far_off.call(); h.n = 2; h.wave = 2; h.now = Endless.plan(2); said.clear(); h.given = 0; g.wstate.rifle.reserve = 0; gm.kills = 49; h._supply(); var res_ := [g.wstate.rifle.reserve]; gm.kills = 50; h._supply(); res_.push_back(g.wstate.rifle.reserve); h.resting = true; gm.kills = 100; h._supply(); res_.push_back(g.wstate.rifle.reserve); h.resting = false; h._supply(); res_.push_back(g.wstate.rifle.reserve)
+	var third := ceili(float(Custom.weapon("rifle").reserve) / 3.0)
+	check("(1.107.0) in a rest the next wave can be called at once (N, the pad's right, the pill): three seconds of ticks and it comes; it says what is new in it: the gates from the second, sprinters in the fourth, a large attack each fifth, the big ones who break the gates in the sixth; and every fifty of them down in a wave bring a third of what your own guns can carry",
+		called == [true, 3.0, false] and ticks == 3 and two == [2, false, ["웨이브 2 / 좀비 40마리 · 관문으로도 몰려옵니다"], 43]
+		and worded == ["웨이브 4 / 좀비 60마리 · 질주하는 좀비가 섞였습니다", "웨이브 5 / 좀비 88마리 · 대규모 습격", "웨이브 6 / 좀비 80마리 · 덩치 좀비가 관문을 부숩니다", "웨이브 7 / 좀비 90마리"] and res_[0] == 0 and absi(int(res_[1]) - third) <= 1 and res_[2] == res_[1] and absi(int(res_[3]) - third * 2) <= 2, [called, ticks, two, worded, res_, third])
+	# ---- how it ends: thirty of them alive behind the wall; a coin has you up again with ten more to go; and what is yours of it then
+	Store.settings.god = false; Store.settings.dev = false; Store.save.coin = {"d0": Store.today(), "use": {}}; pl.pos = Vector3(30.0, Rampart.DECK, 1.6); pl.vel = Vector3.ZERO; gm.infected = false; gm.poison_t = 0.0; gm.safe_t = 0.0; pl.invuln = 1e9; said.clear(); Snd.played.clear(); lines.clear(); h.warned = 0; h.limit = Endless.INSIDE
+	var pool_ := h.mobs.filter(func(m) -> bool: return m.e.alive); var put_in := func(k: int) -> void:
+		for i in k: var m = pool_.pop_back(); h.mobs.erase(m); m.e.pos = Vector3(-36.0 + 0.6 * (i % 6), 0.0, 24.0); h._own(m); m.e.awake = false; m.e.hp = 1e6
+	put_in.call(19); run.call(0.5); var quiet_ := said.size(); put_in.call(1); run.call(0.5); put_in.call(5); run.call(0.5); put_in.call(4); run.call(0.5); var before := [gm.ended, h.inside(), said.duplicate(), Snd.played.count("wall_siren")]
+	at_gun.call(2); for p in L: p.st.mag = 1; p.st.heat = 0.9
+	gm.kills = 63; Store.save.money = Store.money_lock + 4000; gm.stats.earned = gm.stats.kept + 4000; var bank: int = Store.money_lock; put_in.call(1); run.call(0.5)
+	var fell_1 := [gm.ended, gm.cont_on, gm.cont_why, downs.duplicate(), gp.on == null, Store.save.money == bank + 4000]; var had_c := Store.coins(); var up_ := gm.use_coin(); run.call(1.0)
+	var again_ := [up_, Store.coins() == had_c - 1, gm.ended, h.limit, L.all(func(p) -> bool: return p.st.mag == int(Weapons.EXTRA[p.id].mag) and p.st.heat <= 0.0), gm.conts]; put_in.call(9); run.call(0.5); again_.push_back(gm.ended); put_in.call(1); run.call(0.5); again_.push_back(gm.ended and gm.cont_on); gm.give_up()
+	var runs_: Array = Store.runs(); var over_ := [Store.save.money == bank, gm.stats.waves, gm.stats.kept, runs_.size(), runs_[0].w if not runs_.is_empty() else -1, runs_[0].c if not runs_.is_empty() else -1, gm.stats.rank, gm.stats.record]
+	check("(1.107.0) it is over with thirty of them alive behind the wall (told at twenty and at twenty-five, with the siren): off the gun you were at, and the continue screen; a coin has you up again, every one of the nine guns full and cold, till ten more are in; then, given up, what the waves you held paid stays yours and what came after them is lost, and the wave you held is kept among your runs",
+		quiet_ == 0 and before == [false, 29, ["벽 안에 좀비 20마리 / 30마리가 되면 방벽이 무너집니다 · 들어온 좀비부터 잡으세요", "벽 안에 좀비 25마리 / 30마리가 되면 방벽이 무너집니다 · 들어온 좀비부터 잡으세요"], 2] and fell_1 == [true, true, "breach", [1, "breach"], true, true]
+		and again_ == [true, true, false, 40, true, 1, false, true] and over_ == [true, 1, gm.stats.kept, 1, 1, 0, 0, false] and int(gm.stats.kept) > 0, [quiet_, before, fell_1, again_, over_, runs_])
+	# ---- what is kept: the most waves, then the fewest coins, then the most killed; five of them, each mode its own
+	Store.save.runs = ""; var order_ := []; var put_ := func(wv: int, c: int, k: int, s: int) -> int: return Store.run_put({"w": wv, "c": c, "k": k, "t": 100, "s": s})
+	for q: Array in [[5, 0, 200, 10], [7, 3, 300, 11], [7, 1, 290, 12], [7, 1, 310, 13], [2, 0, 60, 14], [1, 0, 20, 15], [5, 0, 200, 9], [9, 2, 500, 16]]: order_.push_back(put_.call(q[0], q[1], q[2], q[3]))
+	var kept_ := Store.runs().map(func(e: Dictionary) -> Array: return [e.w, e.c, e.k, e.s]); var on_ := [put_.call(10, 2, 560, 16), Store.runs_best(), Store.runs().size()]; var text_ := str(Store.save.runs)
+	Store.save.runs = text_ + ";x,1,2;;3,4;-1,0,0,0,0"; var clean := Store.runs_text(Store.runs()) == text_; Store.save.runs = 17; var odd := Store.runs(); Store.save.runs = text_
+	Store.replace_save({"money": 5}); var code_keeps := str(Store.save.runs) == text_; Store.replace_save({}); var wiped := str(Store.save.runs) == ""
+	check("(1.107.0) of 2-N the best five runs of each mode are kept: the most waves first, as many the fewest coins, and then the most killed; a run going on is the same one all along; a save code loaded leaves them as they are and the progress wiped takes them too; a broken line of them costs that line only",
+		order_ == [0, 0, 0, 0, 4, -1, 3, 0] and kept_ == [[9, 2, 500, 16], [7, 1, 310, 13], [7, 1, 290, 12], [7, 3, 300, 11], [5, 0, 200, 9]] and on_ == [0, 10, 5] and clean and odd.is_empty() and code_keeps and wiped, [order_, kept_, on_, text_, clean, code_keeps, wiped])
+	# ---- its screens: the box at the top in a rest and in a wave, the plate of the wall with the gates in it, on a computer and on phones
+	Store.settings.dev = true; Store.settings.god = true; Store.save = Store.save0(); Store.save.owned = ["rifle"]; Store.save.loadout = ["rifle", "pistol", null, null, null, null, null]; Store.save.cleared = [2, 21]; Store.save.runs = "9,2,500,900,1798000000;7,1,310,700,1797900000"; Store.fix_save()
+	gm.begin(ST); h = en.horde; gp = w.rampart.posts; gt = w.rampart.gates; L = gp.list
+	var M := HudMain.new(); M.game = gm; M.player = pl; M.guns = g; M.enemies = en; M.world = w; M.cam = cam; M.f_title = load("res://fonts/blackhansans_BlackHanSans-Regular.ttf"); M.f_body = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-Regular.ttf"); M.f_bold = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-SemiBold.ttf"); M.f_mono = load("res://fonts/ibmplexmono_IBMPlexMono-SemiBold.ttf")
+	var hud := Hud.new(); hud.m = M; var MainGd = load("res://scripts/main.gd"); var top_ := func(s: Vector2, touch: bool) -> DrawRec: var r := DrawRec.new(); r.size = s; hud._topbox(r, s, s / 2.0, gm, M.f_mono, M.f_bold, M.f_title, touch); return r
+	var says := func(r: DrawRec) -> Array: return r.texts.map(func(q): return q[0])
+	h.rest_t = 13.4; var hd1: Array = says.call(top_.call(Vector2(1280, 720), false)); h.now = Endless.plan(3); h.n = 3; h.won = 2; h.resting = false; far_off.call(); gt.list[0].hp = 900.0; gt.list[2].open = true; gt.list[2].hp = 0.0
+	var pc_r: DrawRec = top_.call(Vector2(1280, 720), false); var hd2: Array = says.call(pc_r); h.resting = true; h.rest_t = 2.2; var hd3: Array = says.call(top_.call(Vector2(1280, 720), false)); h.resting = false; var amiss := []; var plates := []
+	for q: Array in [[Vector2(915, 412), 0.0, 0.0], [Vector2(780, 360), 0.0, 0.0], [Vector2(780, 360), 32.0, 24.0], [Vector2(740, 320), 0.0, 0.0]]:
+		var s: Vector2 = q[0]; var ins := [q[1], 0.0, q[2], 0.0]; M.safe_in = ins; hud.banner_a = 0.0; hud.banner_big = "웨이브 12 방어 성공"
+		for rest_: bool in [false, true]:
+			h.resting = rest_; var rec: DrawRec = top_.call(s, true); var box: Rect2 = rec.rects[0][0]; var at_ := rec.rects.map(func(r): return r[0]).filter(func(r: Rect2) -> bool: return absf(r.position.y - box.end.y - 3.0) < 0.1 and r.size.x > 100.0); var plate: Rect2 = at_[0] if not at_.is_empty() else Rect2(); plates.push_back(plate.size)
+			var touch: Array = (MainGd.touch_rects_for(s, ins) as Dictionary).values() + [Hud.vitals_rect(ins)]; var bt: Dictionary = MainGd.touch_buttons_for(s, ins, false)
+			for k in bt: touch.push_back(Rect2(bt[k][0] - Vector2.ONE * float(bt[k][1]), Vector2.ONE * float(bt[k][1]) * 2.0))
+			if plate.size == Vector2.ZERO or touch.any(func(r: Rect2) -> bool: return r.grow(4.0).intersects(plate) or r.grow(4.0).intersects(box)) or rec.texts.any(func(t_): return int(t_[2]) < 11): amiss.push_back([s, rest_, box, plate, rec.texts])
+			hud.banner_a = 1.0; var up := DrawRec.new(); up.size = s; var bb := Hud.banner_box(s, true, hud._topbox(up, s, s / 2.0, gm, M.f_mono, M.f_bold, M.f_title, true)); hud.banner_a = 0.0
+			if bb.x + bb.y * 1.15 + 6.0 + 16.0 > s.y / 2.0 - 20.0: amiss.push_back([s, "the banner", bb])
+	h.resting = false
+	check("(1.107.0) the box at the top: in a rest how many waves you have held (before the first, the most you ever did) and the seconds to the next; in a wave which it is and how many are left; under it those inside of the thirty, how high they stand at the wall, and the three gates, each as far as it still holds or 뚫림; on phones one row of it, clear of every button, a banner still above the crosshair",
+		hd1.slice(0, 8) == ["스테이지", "2-N", "최고 웨이브", "9", "첫 웨이브까지", "14초", "가방", Store.won(Store.save.money)] and hd2.slice(2, 6) == ["웨이브", "3", "남은 좀비", str(h.left())] and hd3.slice(2, 6) == ["막은 웨이브", "2", "다음 웨이브", "3초"]
+		and ["벽 안", "0 / 30", "벽 앞 높이", "서문", "중문", "동문", "뚫림"].all(func(q: String) -> bool: return hd2.has(q)) and hd2.count("뚫림") == 1 and amiss.is_empty() and plates.size() == 8, [hd1, hd2, hd3, amiss, plates])
+	# ---- the map: the three gates and the nine guns on it, each its mark
+	var tm := TacMap.new(); tm.game = gm; tm.cam = cam; tm.f_mono = M.f_mono; tm.f_bold = M.f_bold; var rc := MapRec.new(); tm.setup(ST); tm.draw(rc, Vector2(600, 600)); var frame := Rect2(-1, -1, 602, 602); var off_ := rc.rects.filter(func(q): return not frame.encloses(q[0])).size(); var barrels := rc.lines.filter(func(q): return (q[2] as Color).is_equal_approx(TacMap.GUN_C)).size(); var leg: Array = tm.legend(true).map(func(q): return q[1])
+	check("(1.107.0) the map: each of the three gates with how much of it is left, the nine guns where they stand, each pointing as it does (two barrels in the yard's, a bar behind those you lie at), and all of that in its legend; nothing past its edge",
+		["서문 38%", "중문 100%", "동문 뚫림"].all(func(q: String) -> bool: return rc.texts.has(q)) and barrels == 10 + 3 and leg.has("고정 기관총 포대 · 서서 쏨") and leg.has("기관총 진지 · 엎드려서 쏨") and leg.has("관문 · 남은 내구도") and off_ == 0, [rc.texts, barrels, leg, off_])
+	# ---- the opening, and what is said of it in the menu and the book
+	gm.begin(ST); h = en.horde; var ct := Cut.new(); add_child(ct); ct.cam = cam; ct.player = pl; ct.game = gm; ct.world = w; ct.enemies = en; ct.fx = fxn; var c_ov := Control.new(); c_ov.size = Vector2(1280, 720); add_child(c_ov); ct.build_overlay(c_ov, ThemeDB.fallback_font, ThemeDB.fallback_font)
+	var shots: Array = ct.endless_shots("E 키로"); var done := [0]; var c_dur := 0.0; var c_in := 0; var eye_ := pl.pos + Vector3(0, pl.eye, 0)
+	for q: Dictionary in shots: c_dur += float(q.dur)
+	ct.start_tour(ST, shots, func() -> void: done[0] += 1)
+	for i in 540:
+		ct.update(DT)
+		if not ct.active(): break
+		if Phys.collide_at(cam.global_position.x, cam.global_position.y - 0.25, cam.global_position.z, 0.2, 0.5) != null: c_in += 1
+	var subs := shots.map(func(q): return str(q.sub)); ct.queue_free(); c_ov.queue_free()
+	check("(1.107.0) it opens with a look over it: the dead out in the field, the guns up on the wall, those in the yard, then down to your eyes, in twelve seconds; the camera in no wall, and its lines with the numbers the fight has",
+		done[0] == 1 and shots.size() == 4 and absf(c_dur - 12.0) < 0.01 and c_in == 0 and cam.global_position.distance_to(eye_) < 0.02 and str(subs[1]).contains("고정 기관총 다섯 자루") and str(subs[1]).contains("E 키로 잡습니다") and str(subs[2]).contains("엎드려 쏘는 진지 세 곳") and str(subs[3]).contains("%d마리" % Endless.INSIDE), [done, c_dur, c_in, cam.global_position, eye_, subs])
+	var note: String = Ui.NOTE[ST]; var cards_: Array = Codex.foes().filter(func(q): return q.get("st", []) == ["2-N"]); var guns_: Array = Codex.guns().filter(func(q): return str(q.get("tag", "")).begins_with("스테이지 2-N")); var txt := str(cards_); var gtxt := guns_.map(func(q) -> String: return str(q))
+	check("(1.107.0) what the menu and the book say of it is so: six guns that stand and three to lie down at, three gates, thirty inside and it is over, antidotes and rounds between the waves; the book has a button for 2-N with its three kinds (84 health and 4 % more a wave; sprinters; big ones) and its three guns, their numbers the fight's",
+		["6곳", "3곳", "관문 셋", "30마리", "해독약"].all(func(q): return note.contains(q)) and str(S.intro).contains("6곳") and str(S.intro).contains("3곳") and cards_.size() == 3 and str(cards_[0].hp) == "84 · 웨이브마다 +4%" and str(cards_[1].hp).begins_with("46") and str(cards_[2].hp).begins_with("504") and txt.contains("30마리") and Codex.CHIPS.has(["2-N", "2-N"])
+		and guns_.size() == 3 and str(gtxt[0]).contains("쉬지 않고 63발") and str(gtxt[1]).contains("쉬지 않고 125발") and str(gtxt[2]).contains("쉬지 않고 143발") and str(gtxt[0]).contains("뒤에 있는 3마리까지") and str(gtxt[2]).contains("뒤에 있는 2마리까지"), [note, S.intro, txt, gtxt])
+	# ---- the 메인메뉴's cell and the sheet it opens; a fall's result: at every size the touch rules name
+	Store.clock = func() -> float: return 1798107140.0
+	Store.save.runs = "9,2,500,900,1798000000;7,1,310,700,1797900000;7,3,300,650,1797800000;5,0,200,500,1797700000;2,0,71,200,1797600000"; Store.fix_save()
+	var u := _ui(); u.game = gm; u.guns = gm.guns; u.on_settings = func() -> void: pass
+	add_child(u); u.build(); u.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT); u.size = Vector2(1280, 720); u.safe = [0.0, 0.0, 0.0, 0.0]; u.is_touch = false
+	u.show_screen("menu"); u.sel = ST; u.refresh_menu(); var cell_ := [u.d_best.text, u.d_rec.disabled, u._status(ST)]; u.d_rec.pressed.emit(); var rows_ := _rec_said(u.rc_body); var rule_: String = (u.rc_body.find_children("*", "Label", true, false)[3] as Label).text; u.back()
+	var fell_ := func(held: int, coins: int, kills_: int, kept__: int, earned__: int) -> void:
+		gm.stage = ST; gm.conts = coins; gm.replay = false; gm.kills = kills_; gm.run = {}; gm.stats = {"shots": 900, "hits": 610, "kills": kills_, "heads": 40, "earned": earned__, "time": 640.0, "coins": coins}
+		if held > 0: gm.ended = false; Store.money_lock = 0; gm.stats.earned = kept__; gm.wave_held(held); gm.stats.earned = earned__; gm.ended = true; gm._run_end()
+		u.show_result("breach")
+	var kept_runs := str(Store.save.runs); fell_.call(10, 1, 520, 90000, 120000); u.settle_motion(); var sh1 := [(u.ov.stamp as Label).text, (u.ov.title as Label).text, (u.ov.earn as Label).text, _rec_said(u.ov.recs), str(u.ov.best_head), (u.ov.next as Button).visible, (u.ov.tip as Label).text != ""]
+	Store.save.runs = kept_runs; fell_.call(1, 0, 33, 3000, 3000); var sh2 := [(u.ov.stamp as Label).text, (u.ov.title as Label).text, _rec_said(u.ov.recs), str(u.ov.best_head)]; Store.save.runs = kept_runs; fell_.call(0, 0, 9, 0, 2000); var sh3 := [(u.ov.title as Label).text, _rec_said(u.ov.recs)[-1], str(u.ov.best_head)]
+	check("(1.107.0) 2-N in the 메인메뉴: the most waves you have held, on the board and in its cell with the coins they took; pressed, the best five runs; and a fall's result sheet says how far you held (새 기록 when it is the most), what you keep of the money and what you lost, and where the run stands among the five",
+		cell_ == ["웨이브 9 · 코인 2개", false, ["open", "최고 웨이브 9"]] and rule_ == Ui.RUN_RULE and rows_.size() == 5 and str(rows_[0]).begins_with("1위 | 웨이브 9 | 2개 | 500마리 | ") and str(rows_[1]).begins_with("2위 | 웨이브 7 | 1개") and str(rows_[2]).begins_with("3위 | 웨이브 7 | 3개")
+		and sh1.slice(0, 3) == ["새 기록", "웨이브 10까지 막았습니다", Store.won(90000)] and sh1[3][0] == "1위 | 웨이브 10 | 1개 | 520마리 | 이번 · 새 기록 *" and str(sh1[4]).contains(Store.won(90000) + "을 챙겼습니다") and str(sh1[4]).contains(Store.won(30000) + "은 잃었습니다") and not sh1[5] and sh1[6]
+		and sh2.slice(0, 2) == ["방벽 붕괴", "웨이브 1까지 막았습니다"] and str(sh2[2][-1]).ends_with("이번 · 5위 밖 *") and sh2[2].size() == 6 and not str(sh2[3]).contains("잃었습니다") and sh3[0] == "첫 웨이브에서 무너졌습니다" and str(sh3[1]).ends_with("이번 *"), [cell_, rule_, rows_, sh1, sh2, sh3])
+	var n_was := h.n; var told := []
+	for q: Array in [[0, 0], [7, 212]]:   # (before the first wave, and in the seventh)
+		h.n = q[0]; gm.kills = q[1]; u.open_map(false); var head_: String = u.mp_code.text; u.render_pause(); told.push_back([head_, u.pa_body.find_children("*", "Label", true, false).map(func(l) -> String: return l.text).filter(func(q2: String) -> bool: return q2.contains(" · 가방 "))])
+	h.n = n_was; u.show_screen("menu")
+	check("(1.107.0) the map's heading and the pause say which wave of 2-N it is and how many have fallen, not so many out of none: there is no end to count to",
+		told == [["스테이지 2-N · 처치 0", ["처치 0 · 가방 " + Store.won(Store.save.money)]], ["스테이지 2-N · 웨이브 7 · 처치 212", ["웨이브 7 · 처치 212 · 가방 " + Store.won(Store.save.money)]]], told)
+	var bad_at := []
+	for z: Array in [[Vector2(915, 412), [0.0, 0.0, 0.0, 0.0], true, 1.0], [Vector2(780, 360), [0.0, 0.0, 0.0, 0.0], true, 1.0], [Vector2(740, 320), [0.0, 0.0, 0.0, 0.0], true, 1.0], [Vector2(915, 572), [0.0, 0.0, 0.0, 0.0], true, 1.4], [Vector2(1280, 720), [0.0, 0.0, 0.0, 0.0], false, 1.0], [Vector2(915, 412), [32.0, 0.0, 24.0, 0.0], true, 1.0]]:
+		u.size = z[0]; u.safe = z[1]; u.is_touch = z[2]; u.zoom = z[3]; u.layout(); Store.save.runs = kept_runs
+		for what: String in ["menu", "records", "over", "brief"]:
+			if what == "brief" and float(z[1][0]) > 0.0: continue   # (every stage's briefing alike has its button 8 pixels into a camera hole's side: not 2-N's own)
+			if what == "over": fell_.call(10, 1, 520, 90000, 120000)
+			else:
+				u.show_screen("menu"); u.sel = ST; u.refresh_menu()
+				if what == "records": u.open_records()
+				elif what == "brief": u.open_brief(ST)
+			await get_tree().process_frame; await get_tree().process_frame; var a := _cs_look(u, z[0], z[1], what)
+			for n in u.screens[what].find_children("*", "Label", true, false):
+				var l := n as Label
+				if l.is_visible_in_tree() and l.text != "" and l.get_theme_font_size("font_size") < 11: a.push_back("small " + u._who(l))
+			if what == "menu" and u._tw(u.f_bold, u.d_best.text, u.d_best.get_theme_font_size("font_size")) > u.d_best.size.x + 1.0: a.push_back("the cell cut")
+			if not a.is_empty(): bad_at.push_back([z[0], z[1], what, a])
+			if u.cur != "menu" and what != "over": u.back()
+	check("(1.107.0) and those screens at every size the touch rules name: nothing off them, squeezed, over another or under 11 pixels", bad_at.is_empty(), bad_at.slice(0, 6))
+	u.free(); Store.clock = Callable()
+	# ---- those who are in find you wherever you stand, here and in 2-1 (in 1.102.0 those down in the yard never came up to you in a nest, at the step's inner edge or into the yard's corners)
+	Store.save.cleared = [2, 21]; Store.settings.dev = true; Store.settings.god = true; var never := []; var ways := 0; var longest := 0.0
+	for st_: int in [Store.ST_WALL, ST]:
+		gm.begin(st_); pl.invuln = 1e9; var hd: Horde = en.horde; hd.clock = -1e9
+		if hd is Endless: (hd as Endless).rest_t = 1e9
+		var two_: Array = []
+		for i in 2: var m: Horde.Mob = hd.mobs[0]; m.e.pos = Vector3(0, 0, 12.0); hd._own(m); m.e.hp = 1e6; hd.mobs.erase(m); two_.push_back(m.e)
+		for m in hd.mobs: m.st = Horde.WAIT; m.e.pos = Vector3(0, 0, -108.0)
+		for spot: Vector3 in [Vector3(-18.9, 4.5, -0.7), Vector3(18.9, 4.5, -0.7), Vector3(-27.0, 4.5, 3.4), Vector3(-36.0, 4.5, 1.0), Vector3(36.0, 4.5, 2.2), Vector3(-38.5, 0.0, 2.5), Vector3(38.5, 0.0, 2.5), Vector3(-34.0, 0.0, 20.0)]:
+			if Phys.collide_at(spot.x, spot.y + 0.05, spot.z, 0.3, 1.6) != null: never.push_back([st_, spot, "no room"]); continue
+			var from := [Vector3(26.0 if spot.x < 0.0 else -26.0, 0.0, 12.0), Vector3(4.0, 4.5, 1.5)]; var at := {}; var sec := 0.0
+			for i in 2: var e: Enemies.Foe = two_[i]; e.pos = from[i]; e.vel = Vector3.ZERO; e.awake = true; e.alert = true; e.state = "move"; e.los = false; e.los_t = 0.0; e.way_t = 0.0; e.hp = 1e6
+			while sec < 50.0 and at.size() < 2:
+				pl.pos = spot; pl.vel = Vector3.ZERO; run.call(DT); sec += DT; gm.infected = false
+				for i in 2:
+					var e: Enemies.Foe = two_[i]
+					if not at.has(i) and Vector2(e.pos.x - spot.x, e.pos.z - spot.z).length() < 1.8 and absf(e.pos.y - spot.y) < 1.5: at[i] = sec; e.awake = false; e.pos = Vector3(i * 2.0, 0.0, -100.0)
+			ways += 2; longest = maxf(longest, sec)
+			if at.size() < 2: never.push_back([st_, spot, at, two_.map(func(e) -> Vector3: return e.pos.snappedf(0.1))])
+	check("(1.107.0) in 2-1 and in 2-N alike those who are in the yard or up on the step find their way to you wherever you stand: in a nest hung on the wall, at the step's inner edge and its ends, in the yard's corners", never.is_empty() and ways == 32 and longest < 50.0, [never, ways, snappedf(longest, 0.1)])
+	Snd.keep_log = false; en.queue_free(); pr.queue_free(); w.queue_free(); cam.queue_free(); fxn.queue_free(); lt.queue_free()
+	for i in 4: await get_tree().process_frame
+	reset_test_state()
+
+# ---------------- the zombies' stages: how they are lost (1.107.0, the owner's: "아 스테이지 2와 같은 규칙을 적용하라는거였어. 그리고
+# 드워프도 감염과 중독을 막지 못해. 좀비스테이지에서는 패시브가 없는것과 똑같아") ----------------
+## stage 2-1 by stage 2's own rules, step for step: a bite's five seconds, a dash's eight, the antidote, the coin; and 룬 갑주, what the
+## dwarf's run leaves, as good as not worn in 2, 2-1, 2-2 and 2-N. Alone too ("-- --only=undead"). (That no number inside ends 2-1:
+## _rampart; the whole game played so: fight.tscn's "fight 21")
+func _undead_rules() -> void:
+	reset_test_state(); seed(2102)
+	var w := World.new(); add_child(w)
+	var cam := Camera3D.new(); cam.rotation_order = EULER_ORDER_YXZ; add_child(cam); cam.make_current()
+	var pl := Player.new(); var en := Enemies.new(); add_child(en); var pr := Proj.new(); add_child(pr); en.player = pl; en.proj = pr; en.cam = cam
+	var g := Guns.new(); g.player = pl; g.cam = cam; g.world = w; g.enemies = en; g.proj = pr; g.auto_reload = false; g.calm = true
+	pr.player = pl; pr.world = w; pr.enemies = en
+	var fxn := Fx.new(); add_child(fxn); w.fx = fxn; g.fx = fxn; pr.fx = fxn; en.fx = fxn; var lt := Loot.new(); add_child(lt); lt.player = pl
+	var gm := Game.new(); gm.world = w; gm.player = pl; gm.enemies = en; gm.guns = g; gm.proj = pr; gm.loot = lt; gm.fx = fxn; gm.flow_budget = -1
+	en.on_kill = gm.on_kill; en.on_bite = gm.bitten; en.on_poison = gm.poison; en.on_stun = gm.stun
+	var lines: Array = []; var hints: Array = []; var downs: Array = []; var said: Array = []
+	gm.feed = func(a: String, _a = 0, _b = false) -> void: lines.push_back(a)
+	gm.hint = func(a: String, _s = 0.0) -> void: hints.push_back(a)
+	gm.on_down = func(k: String) -> void: downs.push_back(k)
+	pl.on_resist = func(what: String) -> void: said.push_back(what)
+	const DT := 1.0 / 30.0; var F := Vector3(6, 1, 0); Store.settings.dev = false; Store.settings.god = false; Store.save.cleared = [2]
+	var begin := func(st: int) -> void: gm.begin(st); pl.invuln = 0.0; gm.safe_t = 0.0; gm.antidotes = 1; lines.clear(); hints.clear(); downs.clear(); said.clear()
+	var wait := func(sec: float) -> void:   # (your own time and the game's go by, and nobody else moves)
+		for i in roundi(sec / DT):
+			if not gm.ended: pl.update(DT, cam, 0.0); gm.update(DT)
+	var now := func() -> Array: return [gm.infected, snappedf(gm.infect_t, 0.1), snappedf(gm.poison_t, 0.1), gm.antidotes, gm.ended, gm.cont_why]
+	# ---- 2-1 is lost as stage 2 is: each step of it in the one and in the other
+	var how := {}
+	for st: int in [2, Store.ST_WALL]:
+		var q := []; var e: Enemies.Foe
+		begin.call(st); e = en.list[0]; gm.use_antidote(); q.push_back([now.call(), hints.duplicate()])   # (nothing to cure)
+		gm.bitten(e); q.push_back([now.call(), lines.duplicate()]); wait.call(1.0); gm.bitten(e); q.push_back(now.call()); gm.use_antidote(); wait.call(1.6); q.push_back(now.call())   # (bitten; again a second later; the antidote)
+		gm.bitten(e); wait.call(4.8); q.push_back(now.call()); wait.call(0.4); q.append_array([now.call(), downs.duplicate()])   # (none left)
+		gm.revive(); q.push_back([gm.ended, gm.infected]); gm.safe_t = 0.0; pl.invuln = 0.0; gm.bitten(e); q.push_back(now.call())   # (a coin, and the next bite)
+		begin.call(st); e = en.list[0]; gm.poison(e); q.push_back(now.call()); gm.use_antidote(); wait.call(1.6); q.push_back(now.call()); gm.poison(e); wait.call(7.8); q.push_back(now.call()); wait.call(0.4); q.append_array([now.call(), downs.duplicate()])
+		how[st] = q
+	check("(1.107.0) 2-1 is lost as stage 2 is (the owner's: \"스테이지 2와 같은 규칙을 적용하라는거였어\"): bitten there are five seconds for the antidote, a second less with another bite; a dash's poison, eight; with none in time it is the end, and a coin has you up again free of it. Step for step the same in both",
+		how[2] == how[Store.ST_WALL] and how[2] == [[[false, 0.0, 0.0, 1, false, ""], ["감염되지도 중독되지도 않았습니다 · 해독약 1개"]], [[true, 5.0, 0.0, 1, false, ""], ["좀비에게 물렸습니다 · 5초"]], [true, 3.0, 0.0, 1, false, ""], [false, 0.0, 0.0, 0, false, ""],
+			[true, 0.2, 0.0, 0, false, ""], [true, 0.0, 0.0, 0, true, "zombie"], ["zombie"], [false, false], [true, 5.0, 0.0, 0, false, "zombie"], [false, 0.0, 8.0, 1, false, ""], [false, 0.0, 0.0, 0, false, ""], [false, 0.0, 0.2, 0, false, ""], [false, 0.0, 0.0, 0, true, "poison"], ["poison"]], how)
+	# ---- 룬 갑주 in each of them, against a 주인공 who never finished as the dwarf; and in a stage with none of the dead, where it holds
+	var worn := {}
+	for st: int in [2, Store.ST_WALL, Store.ST_GIANT, Store.ST_ENDLESS, 1]:
+		for won: Array in [[], ["dwarf"]]:
+			Store.save.law.won = won; begin.call(st); wait.call(5.2) if st == 1 else pl._ward_step(6.0); var e: Enemies.Foe = en.list[0]; var q := [pl.ward, pl.ward_max(), pl.immune()]
+			pl.hurt(150.0, F); q.push_back(pl.hp); pl.hp = pl.max_hp; gm.stun(e, 2.0, 30.0); q.append_array([snappedf(pl.stun_t, 0.1), said.duplicate()]); pl.stun_t = 0.0
+			gm.bitten(e); q.push_back(gm.infected); gm.poison(e); q.append_array([gm.poison_t, said.size()]); worn[[st, won.size()]] = q
+	Store.save.law.won = []; var dead := [2, Store.ST_WALL, Store.ST_GIANT, Store.ST_ENDLESS]
+	check("(1.107.0) in every stage of the dead (2, 2-1, 2-2, 2-N) 룬 갑주 is as good as not worn (the owner's: \"드워프도 감염과 중독을 막지 못해. 좀비스테이지에서는 패시브가 없는것과 똑같아\"): infected by a bite, poisoned, knocked out, with no shield (nor in 2-2, which has health to shield), and nothing said of an immunity; elsewhere (stage 1) the shield and the immunity hold",
+		dead.all(func(st: int) -> bool: return worn[[st, 1]] == worn[[st, 0]] and worn[[st, 1]].slice(0, 3) == [0.0, 0.0, false] and worn[[st, 1]].slice(4) == [2.0, [], true, 8.0, 0]) and worn[[Store.ST_GIANT, 1]][3] == worn[[1, 0]][3]
+		and worn[[1, 1]].slice(0, 3) == [200.0, 200.0, true] and worn[[1, 1]][3] == 1000.0 and worn[[1, 1]][4] == 0.0 and worn[[1, 1]][5] == ["기절"] and Store.playable().filter(func(q: int) -> bool: return Store.undead(q)) == dead, worn)
+	var line := LawUi.gift_line(Law.REWARD.dwarf.passive); var elf := LawUi.gift_line(Law.REWARD.elf.active)
+	check("(1.107.0) ...and its card and the 주인공 screen say so; the elf's 바람걸음 is as it was, there too",
+		str(Law.REWARD.dwarf.passive.text).ends_with("좀비 스테이지에서는 효과 없음") and line.ends_with("상태 이상 면역 · 좀비 스테이지 제외") and not elf.contains("좀비"), [line, elf])
+	# ---- the countdown and a banner, both big letters in the middle of the screen: never the one over the other
+	var HM := HudMain.new(); HM.game = gm; HM.player = pl; HM.guns = g; HM.enemies = en; HM.world = w; HM.cam = cam; HM.loot = lt; HM.proj = pr; HM.f_title = ThemeDB.fallback_font; HM.f_body = HM.f_title; HM.f_bold = HM.f_title; HM.f_mono = HM.f_title
+	var hud := Hud.new(); hud.m = HM; var B := "벽 안에 좀비 5마리"; var ways := []
+	for touch: bool in [false, true]:
+		HM.look_mode = "touch" if touch else "mouse"; begin.call(Store.ST_WALL); hud.reset(); hud.banner(B, "", 2.6); var q := []
+		for step: Array in [[0.4, func() -> void: pass], [0.13, func() -> void: gm.bitten(en.list[0])], [0.4, func() -> void: gm.infected = false], [0.13, func() -> void: gm.poison(en.list[0])], [3.0, func() -> void: gm.poison_t = 0.0]]:
+			(step[1] as Callable).call()
+			for i in ceili(float(step[0]) / DT): hud.update(DT)
+			var rec := DrawRec.new(); rec.size = Vector2(915, 412) if touch else Vector2(1280, 720); hud.draw(rec); q.push_back([rec.has(B), rec.has("5.0") or rec.has("8.0")])
+		ways.push_back(q)
+	check("(1.107.0) bitten or poisoned with a banner up (the siren's: five are in), the banner is off within 0.13 s and the countdown for the antidote stands clear, on a computer and on a phone; cured, the banner has the rest of its time",
+		ways[0] == [[true, false], [false, true], [true, false], [false, true], [false, false]] and ways[1] == ways[0], ways)
+	# ---- on phones, in the game's own letters: the seconds beside the antidote's pill, what it is under it (in the middle, as on a computer, they lay over the crosshair and under the pill)
+	HM.f_title = load("res://fonts/blackhansans_BlackHanSans-Regular.ttf"); HM.f_body = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-Regular.ttf"); HM.f_bold = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-SemiBold.ttf"); HM.f_mono = load("res://fonts/ibmplexmono_IBMPlexMono-SemiBold.ttf")
+	var MainGd = load("res://scripts/main.gd"); var amiss := []; var looked := 0
+	for q: Array in [[Vector2(915, 412), 0.0, 0.0], [Vector2(780, 360), 0.0, 0.0], [Vector2(780, 360), 32.0, 24.0], [Vector2(740, 320), 0.0, 0.0], [Vector2(915, 572), 0.0, 0.0]]:   # (the last: a tablet's 1280 × 800 as Main.touch_zoom has it)
+		var s: Vector2 = q[0]; var ins := [q[1], 0.0, q[2], 0.0]; HM.page = s; HM.safe_in = ins
+		var theirs: Dictionary = MainGd.touch_rects_for(s, ins); theirs["health"] = Hud.vitals_rect(ins); theirs["crosshair"] = Rect2(s / 2.0 - Vector2(16, 16), Vector2(32, 32)); var bt: Dictionary = MainGd.touch_buttons_for(s, ins, false, false, false, false, true)
+		for k: String in bt: theirs[k] = Rect2(bt[k][0] - Vector2.ONE * float(bt[k][1]), Vector2.ONE * float(bt[k][1]) * 2.0)
+		for st: int in dead:
+			for have: int in [2, 0]:
+				begin.call(st); hud.reset(); gm.poison(en.list[0]); gm.bitten(en.list[0]); gm.antidotes = have; var line_ := "감염 + 중독 · 해독약 버튼을 누르세요" if have > 0 else "감염 + 중독 · 해독약이 없습니다! 상자를 부수세요"
+				var seen := func(words: Array) -> Dictionary:   # (where their letters are; drawn twice, as the box's foot is the last picture's)
+					var rec: DrawRec; var out := {}
+					for i in 2: rec = DrawRec.new(); rec.size = s; hud.draw(rec)
+					for t: Array in rec.texts:
+						if words.has(t[0]): var at: Vector2 = rec.spots[t[0]]; out[t[0]] = Rect2(at.x, at.y - int(t[2]) * 0.8, (t[1] as Font).get_string_size(t[0], HORIZONTAL_ALIGNMENT_LEFT, -1, t[2]).x, int(t[2]) * 0.84)
+					return out
+				var at_: Dictionary = seen.call(["5.0", line_]); theirs["pill"] = HM.anti_pill()
+				if at_.size() != 2: amiss.push_back([s, st, have, "not said", at_])
+				for k: String in at_:
+					looked += 1; var r: Rect2 = at_[k]
+					if not Rect2(Vector2.ZERO, s).grow(-4.0).encloses(r): amiss.push_back([s, st, k, r, "off the screen"])
+					for n: String in theirs:
+						if (theirs[n] as Rect2).intersects(r): amiss.push_back([s, st, k, r, n, theirs[n]])
+				if have > 0:   # (and as the needle goes in, the pill gone: the word for it under the box at the top, clear of the seconds)
+					gm.use_antidote(); var in_: Dictionary = seen.call(["5.0", "해독약 주사 중"]); looked += 1
+					if in_.size() != 2 or (in_["해독약 주사 중"] as Rect2).position.y < hud.top_y or in_["해독약 주사 중"].intersects(in_["5.0"]) or in_["해독약 주사 중"].intersects(theirs.crosshair) or absf(in_["5.0"].position.x - at_["5.0"].position.x) > 1.0: amiss.push_back([s, st, "the needle in", in_, hud.top_y])
+	check("(1.107.0) on phones (915 × 412, 780 × 360 with and without a camera hole, 740 × 320) and a tablet, in every stage of the dead, with antidotes and with none: the seconds left stand beside the antidote's pill and what it is right under it, over neither the crosshair nor the pill, the arrows, a button or your health; while the needle goes in they stay there, the word for it clear of the box at the top",
+		amiss.is_empty() and looked == 5 * 4 * 5, [amiss.slice(0, 6), amiss.size(), looked])
+	en.queue_free(); pr.queue_free(); w.queue_free(); cam.queue_free(); fxn.queue_free(); lt.queue_free()
+	for i in 4: await get_tree().process_frame
+	reset_test_state()

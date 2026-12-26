@@ -35,6 +35,7 @@ var in_t := 9.0           # seconds since the HUD began to slide in at the start
 var banner_quit := false; var banner_age := 0.0; var banner_out := 0.35   # the stage's opening banner: the first press closes it, faster than it came (1.71.0)
 var seg_n := 0; var seg_t := 0.0   # the kill track: its cells full as last seen, and the flash of the one just filled (1.71.0)
 var realm := RealmHud.new()   # stage 6's team battles: their own screen (scripts/realmhud.gd)
+var duel := DuelHud.new()     # stage 1-3's duel: its part of the screen (scripts/duelhud.gd, 1.107.0)
 
 func _init() -> void:
 	toy.hud = self
@@ -45,7 +46,7 @@ func reset() -> void:
 	feed.clear(); pops.clear(); hit_t = 0.0; hurt_t = 0.0; hint_t = 0.0; banner_t = 0.0; banner_a = 0.0; ghost = 1.0; toy.reset(); heal_t = 0.0; _hp_f = 1.0
 	banner_quit = false; banner_out = 0.35; seg_n = 0; seg_t = 0.0
 	for A in arcs: A[0] = 0.0
-	slip_t = 0.0; resist_t = 0.0; ward_hit_t = 0.0; ward_up_t = 0.0
+	slip_t = 0.0; resist_t = 0.0; ward_hit_t = 0.0; ward_up_t = 0.0; veil_a = 0.0; heart_a = 0.0; hush_a = 0.0; sip = 0.0
 
 # ---------------- what the game tells it ----------------
 func hurt(dmg: float, from) -> void:
@@ -77,7 +78,11 @@ func resist(what: String) -> bool:
 	var loud := resist_t <= 0.0 or resist_word != what; resist_t = RESIST; resist_word = what; return loud
 func _resisted(ci, c: Vector2, toy_on: bool) -> void:
 	if resist_t <= 0.0: return
-	var word := resist_word + " 면역"; var y := c.y + 99.0; var x: float = c.x + (_w(m.f_bold, word, 14) * 0.5 + 10.0 if m.v3.up_now else 0.0)
+	var word := resist_word + " 면역"; var y := c.y + 99.0; var half := _w(m.f_bold, word, 15) * 0.5; var x: float = c.x + (half + 10.0 if m.v3.up_now else 0.0)
+	if m.v3.up_now and m.look_mode == "touch":   # (and on a low phone back from the buttons that stand there)
+		for b: Array in m._touch_buttons().values():
+			var at: Vector2 = b[0]; var r := float(b[1])
+			if at.x > c.x and at.y - r < y + 20.0 and at.y + r > y: x = minf(x, at.x - r - 4.0 - half)
 	if toy_on: toy.words(ci, word, x, y, 15)
 	else: _t(ci, m.f_bold, word, x, y, 14, Color(WARD, clampf(resist_t / 0.3, 0.0, 1.0)), "center")
 
@@ -105,6 +110,55 @@ func _warded(ci, c: Vector2, pl: Player) -> void:
 	if d.length() < 0.2: return
 	var a := clampf(ward_hit_t / SLIP * 1.7, 0.0, 1.0); var rot := atan2(d.x * cos(pl.yaw) - d.y * sin(pl.yaw), -d.x * sin(pl.yaw) - d.y * cos(pl.yaw)); var w := 0.8 if ward_broke else 0.55
 	for q: Array in [[9.0 if ward_broke else 6.0, 0.28], [3.0, 0.95]]: ci.draw_arc(c, 68.0, -PI * 0.5 - w + rot, -PI * 0.5 + w + rot, 22, Color(WARD, a * float(q[1])), float(q[0]))
+
+## 바람걸음 and 전쟁의 포효 while they are on (1.107.0, WindWalk, WarCry): the edges of the view cool and pale, or warm with embers,
+## coming and going once a second in their last three; and how long they have yet, by the crosshair (_status; a touch screen's
+## buttons say it themselves, Main._skill_face)
+## The demon's two likewise: 악마의 속삭임 (Whisper) and the switch of 악마의 날개 (Wings: a passive, on for good, with no time to run out)
+const SKILL := {"wind": ["바람걸음", Color("7be3cf"), "투명"], "cry": ["전쟁의 포효", Color("a8d06a"), "포효"],
+	"whisper": ["악마의 속삭임", Color("c77dff"), "속삭임"], "wings": ["악마의 날개", Color("e8647c"), "날개"]}   # (each skill's name, its colour, the word on its button: a long name does not fit one)
+const SKILL_LAST := 3.0
+var veil_a := 0.0; var heart_a := 0.0; var hush_a := 0.0; var _lined := false   # (the line by the crosshair is theirs now: their chips need not say it again)
+func _skill(k: String): return m.enemies.get(k) if (m != null and m.get("enemies") != null) else null   # (null: not yours, or no fight)
+func _edge(w) -> float:
+	if w == null or not w.on: return 0.0
+	return 1.0 if w.left > SKILL_LAST or calm() else 0.6 + 0.4 * cos((SKILL_LAST - w.left) * TAU)
+func _skill_line() -> String:
+	for k: String in SKILL:   # (never more than one people's: Law)
+		var w = _skill(k)
+		if w != null and w.on and w.left > 0.0: return "%s %d초" % [SKILL[k][0] if k != "whisper" else w.called(), ceili(w.left)]
+	return ""
+## 關係逆轉, or 時間停止 (1.107.0, Whisper): as it is said the four letters come down on the view one after another as a brush's, over the
+## crosshair in the view's upper third, stand, and go; under every piece of the glass. 움직임 줄이기: all four at once, only coming and going
+const SAID := {"each": 0.09, "down": 0.13, "stay": 1.05, "out": 0.4}
+var _said_y := 0.0; var _said_n := 0   # (where they stand: under the box at the top as it was when they were said; for which time of its use)
+func _said(ci, s: Vector2) -> void:
+	var w = _skill("whisper")
+	if w == null or w.since > float(SAID.stay) + float(SAID.out): return
+	if _said_n != w.used or w.since < 0.02: _said_n = w.used; _said_y = maxf(maxf(s.y * 0.172, 92.0) if Store.is_toy(m.game.stage) else s.y * 0.076, top_y + 2.0)   # (the toy room: under its clock)
+	var t: float = w.since; var f: Font = WhisperArt.brush(); var fs := int(clampf(s.y * 0.14, 46.0, 160.0)); var step := fs * 1.06; var out := clampf(1.0 - (t - float(SAID.stay)) / float(SAID.out), 0.0, 1.0)
+	var say: String = w.letters()
+	for i in say.length():
+		var u := clampf((t - (0.0 if calm() else i * float(SAID.each))) / float(SAID.down), 0.0, 1.0)
+		if u <= 0.0: continue
+		var k := 1.0 if calm() else 1.0 + 0.8 * pow(1.0 - u, 2.0); var a := u * out; var ch := say[i]; var at := Vector2(s.x * 0.5 + (i - 1.5) * step, _said_y + fs * 0.5)
+		ci.draw_set_transform(at, 0.0, Vector2(k, k)); var p := Vector2(-f.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x * 0.5, f.get_ascent(fs) - (f.get_ascent(fs) + f.get_descent(fs)) * 0.5)
+		ci.draw_string_outline(f, p, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, maxi(6, fs / 7), Color(0.12, 0.02, 0.24, 0.62 * a)); ci.draw_string(f, p, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.9, 0.78, 1.0, a))
+	ci.draw_set_transform(Vector2.ZERO)
+## the key of it for its chip (" · Q"), nothing while the pad has no button free for it
+func _skill_key(k: String) -> String: var t: String = m.press_by(k).trim_suffix(" 키로").trim_suffix("으로"); return "" if t.contains(" 뒤 ") else " · " + t
+
+## 피의 갈증 (1.107.0, Enemies.drain): health drawn into you out of whom you hurt, seen as red motes from him to you (a shotgun's
+## balls and a machine gun's rounds together, not one by one) and softly heard. The health bar's own glow says how it grew
+const SIP := 0.07; const SIP_SND := 0.2
+var sip := 0.0; var sip_from := Vector3.ZERO; var sip_t := 0.0; var sip_snd := 0.0
+func drained(got: float, from: Vector3) -> void: sip += got; sip_from = from
+func _sips(dt: float) -> void:
+	sip_t = maxf(0.0, sip_t - dt); sip_snd = maxf(0.0, sip_snd - dt)
+	if sip < 0.5 or sip_t > 0.0: return
+	if m.get("fx") != null: m.fx.sip(sip_from, m.player.pos + Vector3(0.0, 1.05 * m.player.size, 0.0), m.player.vel, clampi(3 + roundi(sip / 12.0), 4, 12))
+	if sip_snd <= 0.0: sip_snd = SIP_SND; Snd.play("dr_sip", clampf(0.3 + sip / 260.0, 0.3, 0.7), null, true)
+	sip = 0.0; sip_t = SIP
 
 func hitmark(kill: bool, head: bool) -> void:
 	hit_t = 0.35 if kill else (0.26 if head else 0.16); hit_kill = kill; hit_head = head
@@ -137,6 +191,7 @@ func hint(text: String, sec := 1.6, at := "") -> void: hint_text = text; hint_t 
 
 func update(dt: float) -> void:
 	hit_t = maxf(0.0, hit_t - dt); hurt_t = maxf(0.0, hurt_t - dt); slip_t = maxf(0.0, slip_t - dt); resist_t = maxf(0.0, resist_t - dt); ward_hit_t = maxf(0.0, ward_hit_t - dt); ward_up_t = maxf(0.0, ward_up_t - dt)
+	veil_a = move_toward(veil_a, _edge(_skill("wind")), dt / 0.25); heart_a = move_toward(heart_a, _edge(_skill("cry")), dt / 0.25); hush_a = move_toward(hush_a, _edge(_skill("whisper")), dt / 0.25); _sips(dt)
 	for A in arcs: A[0] = maxf(0.0, A[0] - dt)
 	for i in range(pops.size() - 1, -1, -1):
 		pops[i][1] += dt
@@ -146,13 +201,15 @@ func update(dt: float) -> void:
 		if feed[i][2] > 2.85: feed.remove_at(i)
 	if banner_t > 0.0: banner_t -= dt
 	banner_age += dt; in_t += dt
-	banner_a = move_toward(banner_a, 1.0 if banner_t > banner_out else 0.0, dt / banner_out)
+	if m != null and m.game != null and m.game.duel != null: duel.update(dt, m.game.duel)
+	var sick: bool = m != null and m.game != null and (m.game.infected or m.game.poison_t > 0.0)   # (the antidote's countdown stands where a banner's big letters do, and is the one to read: the banner steps aside while it runs, 1.107.0)
+	banner_a = move_toward(banner_a, 1.0 if banner_t > banner_out and not sick else 0.0, dt / (minf(0.12, banner_out) if sick else banner_out))
 	if m != null and m.game != null:   # the kill track: a cell as it fills flashes (1.71.0)
-		var kf := clampf(float(m.game.kills + m.game.calm) / maxf(1.0, float(m.game.goal)), 0.0, 1.0); var full := int(floorf(kf * 10.0 + 1e-4))
+		var el := waves(); var kf := clampf(float(m.game.kills + m.game.calm) / maxf(1.0, float(m.game.goal)), 0.0, 1.0) if el == null else el.done(); var full := int(floorf(kf * 10.0 + 1e-4))
 		if full > seg_n: seg_t = SEG_FLASH
 		seg_n = full; seg_t = maxf(0.0, seg_t - dt)
 	var hg: Guns = m.guns if m != null else null   # the heat bar: up at once while the machine gun is warm in your hands, gone in half a second once cold
-	var hw := 1.0 if (hg != null and not hg.none and hg.cur == "lmg" and (float(hg.wstate.lmg.heat) > 0.0 or hg.wstate.lmg.hot)) else 0.0
+	var hw := 1.0 if hg != null and hg.warm() else 0.0
 	heat_a = move_toward(heat_a, hw, dt / (0.1 if hw > heat_a else 0.5))
 	if hint_t > 0.0: hint_t -= dt
 	# the red behind health: it waits a quarter second, then slides down to the health in 0.6 s
@@ -195,6 +252,9 @@ const GLOW_STOPS := {
 	"watch": [[0.0, Color(1, 0.85, 0.5, 0)], [0.6, Color(1, 0.85, 0.5, 0.0)], [1.0, Color(1, 0.75, 0.35, 0.4)]],
 	"wind": [[0.0, Color(70 / 255.0, 1, 150 / 255.0, 0)], [0.5, Color(70 / 255.0, 1, 150 / 255.0, 0)], [1.0, Color(70 / 255.0, 1, 150 / 255.0, 0.24)]],
 	"burn": [[0.0, Color(1, 110 / 255.0, 20 / 255.0, 0)], [0.5, Color(1, 110 / 255.0, 20 / 255.0, 0)], [1.0, Color(1, 90 / 255.0, 10 / 255.0, 0.5)]],
+	"veil": [[0.0, Color(0.42, 0.9, 0.82, 0)], [0.5, Color(0.42, 0.9, 0.82, 0.03)], [1.0, Color(0.36, 0.82, 0.78, 0.32)]],
+	"heart": [[0.0, Color(1, 0.62, 0.3, 0)], [0.6, Color(1, 0.62, 0.3, 0)], [1.0, Color(1, 0.56, 0.24, 0.3)]],
+	"hush": [[0.0, Color(0.6, 0.3, 1, 0)], [0.6, Color(0.6, 0.3, 1, 0)], [1.0, Color(0.5, 0.18, 0.95, 0.4)]],
 }
 
 ## a radial glow over the whole view, as the browser's "radial-gradient(ellipse at center, ...)", from its stops in GLOW_STOPS
@@ -230,11 +290,19 @@ func blind_tex() -> GradientTexture2D:
 func _w(font: Font, text: String, fs: int) -> float: return font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 
 ## text with its top at y (the browser places boxes by their top), left/centre/right of x
+## (what is big enough to be read at a glance, your health, your rounds, has a dark edge too, not the drop shadow alone: over
+## stage 3's white floor and stage 1's snow the pale numbers were lost. Smaller words would only be smeared by one. 1.106.0)
+const EDGE_FROM := 16
 func _t(ci, font: Font, text: String, x: float, y: float, fs: int, col: Color, align := "left", shadow := true) -> float:
 	var w := _w(font, text, fs); var px := x if align == "left" else (x - w / 2.0 if align == "center" else x - w); var py := y + font.get_ascent(fs)
+	if shadow and fs >= EDGE_FROM: ci.draw_string_outline(font, Vector2(px, py), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5 if fs >= 30 else 3, Color(NIGHT, 0.8 * col.a))
 	if shadow: ci.draw_string(font, Vector2(px + 1, py + 1.5), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0, 0, 0, 0.75 * col.a))
 	ci.draw_string(font, Vector2(px, py), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col); return w
 
+## 1.107.0 stage 4's ship is gold inside, as the owner's corridor is, and so is what is said under the crosshair: aboard it a dark plate
+## lies behind that, as behind the rest of the display. Nowhere else
+func _dark(ci, g: Game, r: Rect2, a := 1.0) -> void:
+	if Store.ship(g.stage) != "": _panel(ci, r, Color(PANEL, PANEL.a * a), Color(LINE, LINE.a * a))
 func _panel(ci, r: Rect2, bg := PANEL, line := LINE) -> void:
 	ci.draw_rect(r, bg); ci.draw_rect(r, line, false, 1.0)
 
@@ -248,6 +316,7 @@ func draw(ci) -> void:
 	if g.rm == null: realm.veil_off()   # (a realm battle's black-and-white over: never over another stage's view)
 	# ---- over the view ----
 	_wind(ci, s, c)
+	_glow(ci, "veil", veil_a); _glow(ci, "heart", heart_a); _glow(ci, "hush", hush_a); _said(ci, s)
 	_glow(ci, "hurt", hurt_t * 2.2 * flash_k)
 	if not Store.bodiless(g.stage) and pct < 35.0 and not (g.rm != null and pl.out): _glow(ci, "low", (0.55 + sin(t * 6.0) * 0.25 * flash_k) * (1.0 - pct / 35.0) + 0.2)
 	var inf := g.infected; var poi := g.poison_t > 0.0; var T := 0.0
@@ -267,42 +336,54 @@ func draw(ci) -> void:
 	_noticed(ci)
 	if foe_view and Store.settings.dev: _foe_view(ci)
 	_lock(ci, s, W, guns, st)
+	if g.duel != null: duel.m = m; duel.view(self, ci, s, c, touch)   # (1-3, 1.107.0: the light-saber's part of the screen, DuelHud)
 	if toy_on: toy.stickers_draw(ci, c)   # (the toy room: star stickers instead)
 	elif hit_t > 0.0:   # the hit mark: white, orange for the head, red for a kill
 		var hc := ALARM if hit_kill else (SODIUM if hit_head else Color.WHITE); var sc := (1.75 if hit_head else 1.35) if hit_kill else (1.3 if hit_head else 1.0); hc.a = clampf(hit_t * 6.0, 0.0, 1.0)
 		for d in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]: ci.draw_line(c + d.normalized() * 2.0 * sc, c + d.normalized() * 16.0 * sc, hc, 2.0)
 	if guns.reload_t > 0.0 and toy_on: toy.reload_bar(ci, c, 1.0 - guns.reload_t / float(W.reload))
 	elif guns.reload_t > 0.0:
+		_dark(ci, g, Rect2(c.x - 63, c.y + 41, 126, 10))
 		ci.draw_rect(Rect2(c.x - 60, c.y + 44, 120, 4), Color(233 / 255.0, 228 / 255.0, 216 / 255.0, 0.15)); ci.draw_rect(Rect2(c.x - 60, c.y + 44, 120.0 * (1.0 - guns.reload_t / float(W.reload)), 4), SODIUM)
 	# the hint under the crosshair: what was said, or what to press now
 	var ht := hint_text if hint_t > 0.0 else ""
 	if ht != "" and hint_at == "map" and touch and not toy_on: _map_tip(ci, s, ht); ht = ""
-	if ht == "" and int(st.mag) == 0 and float(st.reserve) > 0.0 and guns.reload_t <= 0.0: ht = "장전 버튼을 누르세요" if touch else m.press_by("reload") + " 재장전"
+	if ht == "" and g.duel == null and int(st.mag) == 0 and float(st.reserve) > 0.0 and guns.reload_t <= 0.0: ht = "장전 버튼을 누르세요" if touch else m.press_by("reload") + " 재장전"
 	if ht == "" and not touch: ht = m.key_hint()
 	var hx: float = c.x + (_w(f_mono, ht, 13) * 0.5 + 10.0 if ht != "" and m.v3.up_now else 0.0)   # (3인칭, 1.95.0: to the right of the crosshair, off the hero)
 	if ht != "" and toy_on and touch: toy.line(ci, ht, s, m.v3.up_now, m._touch_rects().pad, m._touch_buttons())
 	elif ht != "" and toy_on: toy.words(ci, ht, hx, c.y + 58, 13)
-	elif ht != "": _t(ci, f_mono, ht, hx, c.y + 58, 12, SODIUM, "center")
+	elif ht != "": _dark(ci, g, Rect2(hx - _w(f_mono, ht, 12) * 0.5 - 9.0, c.y + 55, _w(f_mono, ht, 12) + 18.0, 22)); _t(ci, f_mono, ht, hx, c.y + 58, 12, SODIUM, "center")
 	# the banner a quarter of the way down; the status line over it; infection's countdown under it
 	if banner_a > 0.0 and banner_big != "":
 		var bf := int(clampf(s.x * 0.09, 40, 92)); var bc := INK; bc.a = banner_a; var sc2 := SODIUM; sc2.a = banner_a
 		if toy_on: ToyKit.text(ci, banner_big, c.x, s.y * 0.24, bf, Color(1, 1, 1, banner_a), "center", maxi(4, bf / 7), Color(ToyKit.INK, banner_a)); toy.words(ci, banner_small, c.x, s.y * 0.24 + bf * 1.15 + 6, 15, ToyKit.INK, "center", banner_a)
 		else:
 			var b2 := banner_box(s, touch and g.rm == null, top_y)
+			if banner_small != "": _dark(ci, g, Rect2(c.x - _w(f_mono, banner_small, 13) * 0.5 - 10.0, b2.x + b2.y * 1.15 + 2, _w(f_mono, banner_small, 13) + 20.0, 25), banner_a)
 			_t(ci, f_title, banner_big, c.x, b2.x, int(b2.y), bc, "center"); _t(ci, f_mono, banner_small, c.x, b2.x + b2.y * 1.15 + 6, 13, sc2, "center")
-	var stt := _status(pl, g, touch)
+	var stt := _status(pl, g, touch); _lined = stt != "" and stt == _skill_line()
+	if _lined and _skill("whisper") != null and _skill("whisper").since < float(SAID.stay) + float(SAID.out) * 0.6: stt = ""; _lined = false   # (the four letters stand where its line does, on a low screen or with the boss's bar over them: its chip says how long meanwhile)
 	if stt != "" and toy_on:
 		if g.tm != null and (pl.out or stt == "움직이지 마세요!"): toy.words(ci, stt, c.x, s.y * 0.36, int(clampf(s.x * 0.05, 24, 40)), ToyKit.RED if stt == "움직이지 마세요!" else ToyKit.INK)
 		else: toy.words(ci, stt, c.x, status_y(s, touch), int(clampf(s.x * 0.036, 15, 20)), ToyKit.INK)
 	elif stt != "":
-		if pl.stun_t > 0.0: _t(ci, f_title, stt, c.x, s.y * 0.23, int(clampf(s.x * 0.08, 30, 52)), Color.WHITE, "center")
+		var sy := maxf(s.y * 0.23, top_y + 4.0) if touch else s.y * 0.23   # (a phone's box at the top with a row under it, 2-1's and 2-N's, comes down past it: under that, 1.107.0)
+		if pl.stun_t > 0.0: _t(ci, f_title, stt, c.x, sy, int(clampf(s.x * 0.08, 30, 52)), Color.WHITE, "center")
 		elif g.tm != null and (pl.out or stt == "움직이지 마세요!"): _t(ci, f_title, stt, c.x, s.y * 0.36, int(clampf(s.x * 0.05, 24, 40)), ALARM if stt == "움직이지 마세요!" else INK, "center")
-		else: _t(ci, f_bold, stt, c.x, s.y * 0.23, int(clampf(s.x * 0.036, 15, 20)), Color("b9f5a8"), "center")
+		else:
+			var sf := int(clampf(s.x * 0.036, 15, 20)); var sw := _w(f_bold, stt, sf); if banner_a <= 0.0: _dark(ci, g, Rect2(c.x - sw * 0.5 - 10.0, sy - 3.0, sw + 20.0, sf * 1.5 + 6.0))
+			_t(ci, f_bold, stt, c.x, sy, sf, Color("b9f5a8"), "center")
 	if inf or poi:
 		var what := "감염 + 중독" if (inf and poi) else ("감염됨" if inf else "중독됨"); var pulse := 1.0 + 0.06 * (0.5 + 0.5 * sin(t * PI * 2.0))
 		var msg := (what + (" · 해독약 버튼을 누르세요" if touch else " · F 키로 해독약 사용")) if g.antidotes > 0 else what + " · 해독약이 없습니다! 상자를 부수세요"
-		var bfs := int(clampf(s.x * 0.12, 48, 84) * pulse)
-		_t(ci, f_title, "%.1f" % maxf(0.0, T), c.x, s.y * 0.30, bfs, Color("9be88f"), "center"); _t(ci, f_mono, msg, c.x, s.y * 0.30 + bfs * 1.1, 13, Color("d9f5d2"), "center")
+		var left := "%.1f" % maxf(0.0, T); var pill: Rect2 = m.anti_pill(g.inject_on) if touch and s.x >= s.y else Rect2()
+		if pill.size.x > 0.0:   # (a phone on its side, 1.107.0: in the middle, as on a computer, they lay over the crosshair and under the antidote's pill; the seconds stand beside the pill now, what it is right under it)
+			var ps := int(46.0 * pulse); _t(ci, f_title, left, pill.position.x - 10.0, pill.get_center().y - ps * 0.79, ps, Color("9be88f"), "right")
+			if ht == "" or absf(pill.end.y + 5.0 - c.y - 58.0) > 15.0: _t(ci, f_mono, msg, pill.get_center().x, pill.end.y + 5.0, 13, Color("d9f5d2"), "center")   # (a hint said there goes first)
+		else:
+			var bfs := int(clampf(s.x * 0.12, 48, 84) * pulse)
+			_t(ci, f_title, left, c.x, s.y * 0.30, bfs, Color("9be88f"), "center"); _t(ci, f_mono, msg, c.x, s.y * 0.30 + bfs * 1.1, 13, Color("d9f5d2"), "center")
 	if g.burn_t > 0.0:   # (6-B) what burns on you, and how long it has left
 		_t(ci, f_bold, "화상 %.1f초 · 냉각 수조를 지나면 꺼집니다" % g.burn_t, c.x, c.y + 78, 13, Color("ffb070"), "center")
 	if g.rm == null: heat_bar(ci, s, touch, guns, t)   # (the machine gun's heat: the toy room's rubber-band gatling's too)
@@ -344,10 +425,15 @@ func draw(ci) -> void:
 		var tw := _w(f_bold, it[0], 11) + 14.0; var col: Color = ALARM if it[1] == "low" else (SODIUM if it[1] == "jet" else INK)
 		_panel(ci, Rect2(cx, s.y - bottom - 18, tw, 18), Color(13 / 255.0, 18 / 255.0, 32 / 255.0, 0.55), Color(col, 0.55) if it[1] != "" else Color(INK, 0.3)); _t(ci, f_bold, it[0], cx + 7, s.y - bottom - 17, 11, col, "left", false); cx += tw + 5.0
 	# ---- the gun, bottom right; the slots above it (not on a phone) ----
+	if g.duel != null:   # (1-3: no gun there, 1.107.0)
+		duel.corner(self, ci, s)
+		if kin < 1.0: ci.draw_set_transform(Vector2.ZERO)
+		return
 	var ax := s.x - 16.0; var ay := s.y - bottom
 	var mag := str(int(st.mag)); var res := "/ " + ("∞" if float(st.reserve) == INF else str(int(st.reserve)))
 	var rw := _w(f_mono, res, 18); _t(ci, f_mono, res, ax, ay - 22, 18, STEEL, "right"); _t(ci, f_mono, mag, ax - rw - 8, ay - 40, 40, ALARM if int(st.mag) <= ceili(float(W.mag) * 0.25) else INK, "right")
 	var wn: String = Toys.NAMES[guns.cur] if Store.is_toy(g.stage) else str(W.model) + " " + str(W.name) + (" · 이동 -%d%%" % roundi((1.0 - float(W.moveMul)) * 100.0) if W.get("heavy", false) else "") + (" · 과열" if (W.get("heat", false) and st.get("hot", false)) else "")
+	_dark(ci, g, Rect2(ax - _w(f_title, wn, 18) - 7.0, ay - 40 - 6 - 24, _w(f_title, wn, 18) + 14.0, 27))
 	_t(ci, f_title, wn, ax, ay - 40 - 6 - 22, 18, SODIUM, "right")
 	if not touch:
 		var x := ax; var sy := s.y - 96.0 - 18.0
@@ -401,9 +487,9 @@ func heat_avoid(s: Vector2, touch: bool) -> Array:
 func heat_where(s: Vector2, touch: bool) -> Rect2: return heat_place(s, touch, heat_avoid(s, touch))
 func heat_bar(ci, s: Vector2, touch: bool, guns: Guns, t: float) -> void:
 	if heat_a <= 0.01: return
-	var r := heat_where(s, touch); var jam: bool = guns.wstate.lmg.hot; var k: float = clampf(guns.heat_deg() / Guns.HEAT_MAX, 0.0, 1.0)
+	var r := heat_where(s, touch); var jam: bool = guns._hot().hot; var k: float = clampf(guns.heat_deg() / Guns.HEAT_MAX, 0.0, 1.0)
 	var col := heat_color(1.0 if jam else k); var pulse := (0.7 + 0.3 * sin(t * 14.0)) if jam else 1.0
-	if jam: k = guns.jam_left() / Guns.JAM_T   # (jammed: the red runs down with the seconds left)
+	if jam: k = guns.jam_left() / guns.jam_all()   # (jammed: the red runs down with the seconds left)
 	var glow := 1.0 if jam else clampf((k - 0.75) / 0.25, 0.0, 1.0)   # (near the top it glows round its edge)
 	if glow > 0.0:
 		ci.draw_rect(r.grow(5.0), Color(col, 0.16 * glow * pulse * heat_a)); ci.draw_rect(r.grow(2.5), Color(col, 0.3 * glow * pulse * heat_a))
@@ -414,12 +500,24 @@ func heat_bar(ci, s: Vector2, touch: bool, guns: Guns, t: float) -> void:
 	if jam: _t(ci, m.f_bold, "과열 · %.1f초" % guns.jam_left(), r.get_center().x, r.position.y - 24.0, 15, Color(col.lightened(0.25), heat_a), "center")
 	else: _t(ci, m.f_mono, "%d°C" % roundi(guns.heat_deg()), r.end.x + 8.0, r.position.y + r.size.y / 2.0 - 8.0, 12, Color(col, heat_a))
 
+## 2-N's waves while it is the stage (1.107.0), null elsewhere; and what the box at the top says there: the wave and how many of
+## it are left (the track under them: how much of it is down); in a rest how many you have held, and the seconds to the next
+func waves() -> Endless: return m.world.rampart.horde as Endless if m != null and m.get("world") != null and m.world.rampart != null and m.world.rampart.more else null
+func _wave_cells(el: Endless, cells: Array) -> Array:
+	var best := Store.runs_best()
+	if not el.resting: return [cells[0], ["웨이브", str(el.n), INK], ["남은 좀비", str(el.left()), INK], cells[2]]
+	var s := ceili(maxf(0.0, el.rest_t)); var at := ["막은 웨이브", str(el.won), INK] if el.won > 0 else ["최고 웨이브", str(best) if best > 0 else "—", INK]
+	return [cells[0], at, ["첫 웨이브까지" if el.n == 0 else "다음 웨이브", "%d초" % s, ALARM if s <= 3 else SODIUM], cells[2]]
+
 ## the stage, kills and bag; the kill bar; then the safari's or the lab's clock, the bleeding and the boss, stacked under it
 func _topbox(ci, s: Vector2, c: Vector2, g: Game, f_mono: Font, f_bold: Font, f_title: Font, touch := false) -> float:
 	var done := g.kills + g.calm
 	var cells := [["스테이지", Store.STAGE_TAG[g.stage], SODIUM], ["처치", "%d / %d" % [done, g.goal], INK], ["가방", Store.won(Store.save.money), INK]]
 	var big: Colossus = g.boss.big if g.boss != null else null
 	if big != null: cells[1] = ["거인에게 붙은 머리" if not touch else "붙은 머리", "%d / %d" % [big.left, ColossusArt.HEADS], INK]   # (2-2: one to kill, and he is under the box: how much of the pack is left on him instead)
+	if g.duel != null: var sec_ := int(g.stats.time); cells[1] = ["시간", "%d:%02d" % [sec_ / 60, sec_ % 60], INK]   # (1-3: one man to fell, his health in full under the box, 1.107.0)
+	var el := waves()
+	if el != null: cells = _wave_cells(el, cells)
 	if touch: cells.remove_at(0)   # (a touch screen, 1.65.0: the stage is on the banner and the pause; the box narrower)
 	if g.tm != null: cells = g.tm.mode.hud_cells()   # stage 5's team modes: their own cells
 	var ws := []; var total := 0.0; var lf := 11 if touch else 10
@@ -427,11 +525,12 @@ func _topbox(ci, s: Vector2, c: Vector2, g: Game, f_mono: Font, f_bold: Font, f_
 	for q in cells: var w: float = maxf(74.0 if hd == null else 236.0 / cells.size(), maxf(_w(f_mono, q[0], lf), _w(f_mono, q[1], 18)) + 28.0); ws.push_back(w); total += w
 	var x0 := c.x - total / 2.0; var y0 := 14.0; var h := BOX_H
 	_panel(ci, Rect2(x0, y0, total, h), Color(NIGHT, 0.88) if touch else PANEL)
-	var x := x0; var kill_i := (0 if touch else 1) if g.tm == null else -1   # (the kill cell: its track inside it, 1.71.0)
+	var x := x0; var kill_i := ((0 if touch else 1) + int(el != null)) if g.tm == null and g.duel == null else -1   # (the kill cell: its track inside it, 1.71.0)
+	var track := (clampf(float(done) / maxf(1.0, g.goal), 0.0, 1.0) if big == null else float(big.left) / ColossusArt.HEADS) if el == null else (el.rest() if el.resting else el.done())
 	for i in cells.size():
 		if i > 0: ci.draw_line(Vector2(x, y0), Vector2(x, y0 + h), LINE, 1.0)
 		_t(ci, f_mono, cells[i][0], x + ws[i] / 2.0, y0 + 5, lf, STEEL, "center", false); _t(ci, f_mono, cells[i][1], x + ws[i] / 2.0, y0 + 20, 18, cells[i][2], "center", false)
-		if i == kill_i: _kill_track(ci, kill_track_rect(x, ws[i], y0, h), clampf(float(done) / maxf(1.0, g.goal), 0.0, 1.0) if big == null else float(big.left) / ColossusArt.HEADS)
+		if i == kill_i: _kill_track(ci, kill_track_rect(x, ws[i], y0, h), track)
 		x += ws[i]
 	var y := y0 + h + 3.0
 	if g.tm != null:   # (a team mode's own bar under the whole box, as before)
@@ -471,7 +570,8 @@ func _topbox(ci, s: Vector2, c: Vector2, g: Game, f_mono: Font, f_bold: Font, f_
 	# the boss, once it has noticed you (4-2's, the gold commander: the bee)
 	var B: Enemies.Foe = g.boss
 	if g.mid != null and g.mid.alive and g.mid.alert and (B == null or not B.alive or not B.alert or g.mid.dist < B.dist): B = g.mid
-	if B != null and B.big != null: y = _giant_rows(ci, x0, y, total, B.big, touch)
+	if g.duel != null: duel.m = m; y = duel.rows(self, ci, s, y)
+	elif B != null and B.big != null: y = _giant_rows(ci, x0, y, total, B.big, touch)
 	elif B != null and B.alive and (B.alert or B.angry or B.hp < B.max_hp) and B.dist < 110.0:
 		y += 4.0; var nm := "보스 · " + B.name + (" · " + str(MITE_FORM.get(str(B.k.get("form", "")), "")) if B.type == "mite" else "")
 		var nw := _t(ci, f_title, nm, x0, y, 13, Color("ffb3a8")); var bx := x0 + nw + 8.0; var bwid := maxf(120.0, x0 + total - bx)
@@ -503,20 +603,21 @@ func _giant_rows(ci, x: float, y: float, w: float, C: Colossus, touch: bool) -> 
 	return y
 
 ## 2-1 (1.102.0): how it stands at the wall, on a plate under the box and as wide (the field behind it is busy): how many have got
-## in, of how many that bring the wall down, and how high they stand against it all along. Two rows on a computer. On a phone one:
+## in (in 2-N of how many that bring the wall down), and how high they stand against it all along. Two rows on a computer. On a phone one:
 ## two would have brought the banners down over the crosshair, and a low phone's one gives way to a banner while it is up (a: how
 ## much of the plate is seen; the banner has its place from the first)
 func _wall_rows(ci, x: float, y: float, w: float, hd: Horde, touch: bool, a: float) -> float:
 	if a <= 0.0: return y
-	var fm: Font = m.f_mono; var k := hd.inside(); var soon := k >= hd.limit / 2; var hot := Color(ALARM if soon else SODIUM, a); var lx := x + 9.0; var h := 26.0 if touch else 62.0
+	var fm: Font = m.f_mono; var k := hd.inside(); var soon: bool = k >= (hd.limit / 2 if hd.limit > 0 else int(Horde.ALARM[0])); var said := ("%d/%d" if touch else "%d / %d") % [k, hd.limit] if hd.limit > 0 else str(k); var hot := Color(ALARM if soon else SODIUM, a); var lx := x + 9.0; var gt: Gates = hd.wall.gates; var h := 26.0 if touch else (62.0 if gt == null else 82.0)
 	var fs := int((16 if touch else 18) * (1.0 + (0.06 * (0.5 + 0.5 * sin(m.time * PI / 0.35)) if soon else 0.0))); wall_x = x
 	_panel(ci, Rect2(x, y, w, h), Color(NIGHT, 0.88 * a) if touch else Color(PANEL, PANEL.a * a), Color(LINE, LINE.a * a))
 	if touch:
-		lx += _t(ci, fm, "벽 안", lx, y + 7, 11, Color(SODIUM, a), "left", false) + 7.0; _t(ci, fm, "%d/%d" % [k, hd.limit], lx, y + 2, fs, hot, "left", false); lx += _w(fm, "00/00", 16) + 11.0
+		lx += _t(ci, fm, "벽 안", lx, y + 7, 11, Color(SODIUM, a), "left", false) + 7.0; _t(ci, fm, said, lx, y + 2, fs, hot, "left", false); lx += _w(fm, "00/00" if hd.limit > 0 else "00", 16) + 11.0
 		lx += _t(ci, fm, "벽 앞", lx, y + 7, 11, Color(STEEL, a), "left", false) + 7.0; _heaped(ci, Rect2(lx, y + 4.0, x + w - 9.0 - lx, 14.0), hd, a)
 	else:
-		lx += _t(ci, fm, "벽 안", lx, y + 9, 10, Color(SODIUM, a), "left", false) + 8.0; lx += _t(ci, m.f_bold, "좀비", lx, y + 5, 13, Color(INK, a), "left", false) + 8.0; _t(ci, fm, "%d / %d" % [k, hd.limit], lx, y + 2, fs, hot, "left", false)
+		lx += _t(ci, fm, "벽 안", lx, y + 9, 10, Color(SODIUM, a), "left", false) + 8.0; lx += _t(ci, m.f_bold, "좀비", lx, y + 5, 13, Color(INK, a), "left", false) + 8.0; _t(ci, fm, said, lx, y + 2, fs, hot, "left", false)
 		lx = x + 9.0; lx += _t(ci, fm, "벽 앞 높이", lx, y + 34, 10, Color(STEEL, a), "left", false) + 8.0; _heaped(ci, Rect2(lx, y + 31.0, x + w - 9.0 - lx, 20.0), hd, a)
+		if gt != null: _gate_row(ci, x + 9.0, y + 62.0, w - 18.0, gt, a)
 	return y + h if a >= 1.0 else y
 ## how high they stand all along the wall, as you would see it from behind: left to right, the wall's top the line over the strip.
 ## White till they near the top, red from there on, one that hangs from the edge right up to it and beating; the mark under it
@@ -532,8 +633,30 @@ func _heaped(ci, r: Rect2, hd: Horde, al: float) -> void:
 		var q := Color(ALARM, beat) if up else Color(INK, 0.8).lerp(ALARM, clampf((h - 0.5) / 0.3, 0.0, 1.0)); q.a *= al; col.push_back(q)
 	if not a.is_empty(): ci.draw_multiline_colors(a, col, r.size.x / n + 0.3)
 	ci.draw_line(r.position, Vector2(r.end.x, r.position.y), Color(INK, 0.75 * al), 1.5); ci.draw_line(Vector2(r.position.x, r.end.y), r.end, Color(LINE, LINE.a * al), 1.0)
+	if hd.wall.gates != null: _gates_in(ci, r, hd.wall.gates, al)
 	var px: float = r.position.x + r.size.x * clampf((m.player.pos.x + Rampart.END) / (2.0 * Rampart.END), 0.0, 1.0)
 	ci.draw_colored_polygon(PackedVector2Array([Vector2(px, r.end.y + 1.0), Vector2(px + 4.5, r.end.y + 7.0), Vector2(px - 4.5, r.end.y + 7.0)]), Color(INK, al))
+
+## 2-N's three gates (1.107.0): in the strip of the wall, where each of them is, a door filled as high as it still holds; it
+## beats while they are at it, and is a red gap once it is burst. On a computer a row under it says the same in words
+func gate_col(g: Gates.Gate) -> Color:
+	var f := g.hp / Gates.HP; var c := STEEL if f >= 0.995 else (SODIUM if f > 0.4 else ALARM)
+	if g.open: c = ALARM
+	return c.lerp(Color.WHITE, 0.55 * (0.5 + 0.5 * sin(m.time * PI / 0.16))) if g.hurt > 0.0 and not g.open and not calm() else c
+func _gates_in(ci, r: Rect2, gt: Gates, al: float) -> void:
+	var w := maxf(6.0, r.size.x * 0.045); var h := r.size.y * 0.64
+	for g in gt.list:
+		var cx := r.position.x + r.size.x * clampf((g.x + Rampart.END) / (2.0 * Rampart.END), 0.0, 1.0); var d := Rect2(clampf(cx - w / 2.0, r.position.x, r.end.x - w), r.end.y - h, w, h); var c := gate_col(g)
+		ci.draw_rect(d.grow(1.0), Color(NIGHT, 0.85 * al))
+		if g.open: ci.draw_rect(d, Color(c, (0.35 + 0.35 * (0.0 if calm() else sin(m.time * PI / 0.3))) * al))
+		else: var f := clampf(g.hp / Gates.HP, 0.0, 1.0); ci.draw_rect(Rect2(d.position.x, d.end.y - h * f, w, h * f), Color(c, 0.9 * al))
+		ci.draw_rect(d, Color(c, al), false, 1.0)
+func _gate_row(ci, x: float, y: float, w: float, gt: Gates, al: float) -> void:
+	var cw := (w - 16.0) / 3.0
+	for g in gt.list:
+		var x0 := x + g.i * (cw + 8.0); var c := gate_col(g); var lx := x0 + _t(ci, m.f_mono, Gates.SHORT[g.i], x0, y, 10, Color(c if g.open or g.hurt > 0.0 else STEEL, al), "left", false) + 6.0
+		if g.open: _t(ci, m.f_bold, "뚫림", lx, y - 2.0, 12, Color(ALARM, al), "left", false); continue
+		var b := Rect2(lx, y + 4.0, x0 + cw - lx, 5.0); ci.draw_rect(b, Color(INK, 0.14 * al)); ci.draw_rect(Rect2(b.position, Vector2(b.size.x * clampf(g.hp / Gates.HP, 0.0, 1.0), 5.0)), Color(c if g.hp < Gates.HP * 0.995 else INK, 0.9 * al))
 
 ## the kill track (1.71.0, from the bar under the whole box): ten cells along the bottom of the kill cell, under its number, each a
 ## tenth of the goal and filling as you go; the cell just filled flashes white a pixel taller for SEG_FLASH (the skill's
@@ -671,13 +794,16 @@ func _items(touch: bool, g: Game = null) -> Array:
 	var tw: HeroTower = m.enemies.turret if (m != null and m.get("enemies") != null) else null   # (거대 룬 포탑, once yours, 1.102.0: how near it is, or how it stands. A touch screen's button says the first)
 	if tw != null and tw.up(): chips.push_back([("포탑 체력 %d%%" % ceili(tw.health() * 100.0)) if touch else "룬 포탑 %d초 · 체력 %d%%" % [ceili(tw.left), ceili(tw.health() * 100.0)], "low" if tw.health() <= 0.3 else ""])
 	elif tw != null and not touch: chips.push_back(["룬 포탑 준비 · " + m.press_by("turret").trim_suffix(" 키로").trim_suffix("으로") if tw.ready() else "룬 포탑 %d%%" % tw.pct(), "jet" if tw.ready() else ""])
+	for k: String in ([] if touch else SKILL.keys()):   # (바람걸음 or 전쟁의 포효, 1.107.0: the same; the cry's gone once cried and over. Its button says it on a touch screen)
+		var w = _skill(k)
+		if w != null and not (w.on and w.left > 0.0 and _lined) and not (k == "cry" and w.spent and not w.on): chips.push_back(["%s %s" % [SKILL[k][0] + (" (%s)" % Whisper.WAYS[Whisper.way()][0] if k == "whisper" else ""), w.says()] + (_skill_key(k) if w.ready() else ""), "jet" if w.ready() and k != "wings" else ""])
 	if g != null and g.potion != null and not touch:   # (작아지는 약 and 돌아오는 약, once yours, (다음 버전): which of them the key is now. A touch screen's button says so itself)
 		chips.push_back(["변신 중 %d초" % ceili(Potion.T - g.potion.t), "jet"] if g.potion.on else [("돌아오는 약 · " if g.potion.small() else "작아지는 약 · ") + m.press_by("potion").trim_suffix(" 키로").trim_suffix("으로"), "jet" if g.potion.small() else ""])
 	if g != null and g.has_flask(): chips.push_back([("연금술 폭탄 준비" if touch else "연금술 폭탄 · G") if g.flask_cd <= 0.0 else "연금술 폭탄 %d초" % ceili(g.flask_cd), "jet" if g.flask_cd <= 0.0 else ""])
 	if g != null and Store.undead(g.stage) and not Store.bodiless(g.stage): chips.push_back(["해독약 %d개" % g.antidotes, "low" if g.antidotes == 0 else ""])   # (2-2, 1.102.0: your health, and what is for the bites)
 	if int(it.helmet) > 0: chips.push_back(["헬멧", ""])
 	if int(it.vest) > 0: chips.push_back(["조끼 %d/10" % int(it.vest), "low" if int(it.vest) <= 3 else ""])
-	if int(it.jet) > 0: chips.push_back(["제트팩 · 점프 두 번" if touch else "제트팩 · Space 두 번", "jet"])
+	if int(it.jet) > 0 and (g == null or g.duel == null): chips.push_back(["제트팩 · 점프 두 번" if touch else "제트팩 · Space 두 번", "jet"])
 	if int(it.ivory) > 0: chips.push_back(["상아 %d" % int(it.ivory), ""])
 	if Store.failing: chips.push_back(["저장 안 됨", "low"])   # (the storage refusing what is written: 1.74.0, the skill's 12)
 	return chips
@@ -710,7 +836,7 @@ func _status(pl: Player, g: Game, touch: bool) -> String:
 		var sp := "%.1f m/s" % pl.vel.length()
 		return "무중력 · 총 반동으로 이동 · " + sp + (" · 벽에 닿으면 점프로 박차기" if pl.touch_t < 0.3 else "")
 	if g.tm != null and not g.ended: return g.tm.mode.status()
-	return ""
+	return "" if touch else _skill_line()
 
 ## where hits came from: a red arc round the crosshair, turned towards it, fading over a second
 func _dmgdir(ci, c: Vector2, pl: Player) -> void:
@@ -731,8 +857,11 @@ func aims(g: Game) -> Array:
 	var chest = m.loot.pending() if g._chest_wait else null
 	if chest != null: out.push_back([Vector2(chest.x, chest.z), 0.95])
 	else:
-		var left := g.goal - g.kills - g.calm
-		if left > 0 and left <= 10 and not g.ended and Store.ship(g.stage) in ["", "corr"]:
+		var el := waves(); var left := g.goal - g.kills - g.calm if el == null else (0 if el.resting else el.left())
+		if el != null and not g.ended:   # (2-N: a gate that is half through, and still being beaten on)
+			for q in el.gates.list:
+				if not q.open and q.hurt > 0.0 and q.hp < Gates.HP * 0.5: out.push_back([Vector2(q.x, 0.2), 0.9, ALARM])
+		if left > 0 and left <= 10 and not g.ended and Store.ship(g.stage) in ["", "corr"] and (g.duel == null or g.duel.off_look() > 0.75):   # (1-3: the one man there, only when you look away from him)
 			var near: Array = m.enemies.list.filter(func(e): return e.alive and not e.tamed and not e.extra and not GiantBoss.plain(e, m.player.yaw))   # (5-2's giant only while he is behind you, (다음 버전))
 			near.sort_custom(func(a, b): return a.dist < b.dist)
 			for i in mini(3, near.size()): out.push_back([Vector2(near[i].pos.x, near[i].pos.z), 0.95 if i == 0 else 0.55])
@@ -744,6 +873,7 @@ func _targets(ci, c: Vector2, g: Game, pl: Player) -> void:
 		var p: Vector2 = a[0]; var dx := p.x - pl.pos.x; var dz := p.y - pl.pos.z; var rot := atan2(dx * cy - dz * sy, -dx * sy - dz * cy)
 		var tri := PackedVector2Array([Vector2(0, -96), Vector2(7, -83), Vector2(-7, -83)])
 		for i in 3: tri[i] = c + tri[i].rotated(rot)
+		if Store.ship(g.stage) != "": ci.draw_circle(c + Vector2(0, -88.0).rotated(rot), 13.0, Color(PANEL, PANEL.a * a[1]))
 		ci.draw_colored_polygon(PackedVector2Array([tri[0] + Vector2(1, 1.5), tri[1] + Vector2(1, 1.5), tri[2] + Vector2(1, 1.5)]), Color(0, 0, 0, 0.5 * a[1]))
 		ci.draw_colored_polygon(tri, Color(a[2] if a.size() > 2 else SODIUM, a[1]))
 
@@ -752,7 +882,7 @@ func _targets(ci, c: Vector2, g: Game, pl: Player) -> void:
 ## to come (Tele, 1.74.0: a man's first shot came out of nowhere). Not over the far away (past 45 m) nor behind the lens
 const NOTICE_FAR := 45.0
 func _noticed(ci) -> void:
-	if m.enemies == null or m.vcam == null: return
+	if m.enemies == null or m.vcam == null or m.enemies.unseen(): return   # (바람걸음: nobody has seen you)
 	var cam: Camera3D = m.vcam; var room := Rect2(Vector2.ZERO, ci.size)
 	for e: Enemies.Foe in m.enemies.list:
 		if not e.alive or e.seen_t <= 0.0 or e.dist > NOTICE_FAR or not e.g.visible: continue

@@ -16,7 +16,7 @@ extends Node
 
 const LEAST := 2.6; const LETTER := 0.09        # how long a line stays: a second and so much for each of its letters, LEAST at least (s)
 const GAP := 2.4                                # quiet between two calm lines
-const HOLD := 0.9                               # an urgent one is not cut short by another urgent one for so long
+const HOLD := 0.9                               # an urgent one is not cut short by another urgent one for so long; by one that matters more, 0.55 of that
 const BEAT := 4.6                               # ...and from one's beginning to the next one's so long, unless it matters more than that one did
 const HEAVY := 8.6                              # one that matters so much (its prio: a boss's blow, a jump) is told every time: it waits for no other, and never tires
 const SLOW := 0.2                               # how often the calm rules look
@@ -36,7 +36,7 @@ static var _more := {}                          # other stages' rules (rule())
 var game: Game; var you: Player
 var rules: Array[GuideRules] = []
 var clock := 0.0
-var now := {}                                   # what she is saying: {key, text, urgent, t, dur, at, foe}
+var now := {}                                   # what she is saying: {key, text, urgent, prio, t, dur, at, foe}
 var told: Array = []                            # everything she has said in this fight: [when, key, line] (the checks)
 var _rec := {}; var _seen := {}; var _best := {}; var _hp := 0.0; var _quiet := 9.0; var _slow := 0.0; var _praised := -20.0; var _danger := ""; var _danger_t := -99.0; var _hurt_t := -99.0; var _hot_t := -99.0; var _hot_p := 0.0
 
@@ -65,7 +65,7 @@ static func make(g: Game) -> Guide:
 ## the settings' row for her, once she is there to be asked (Ui._settings_rows)
 static func row(ui: Ui, into: VBoxContainer) -> void:
 	if not has(): return
-	var c := ui._check("거인의 부인의 안내", "guide"); c.set_meta("guide", true); into.add_child(c)
+	var r := ui._two_row(into, "부인의 안내", [[true, "켜기"], [false, "끄기"]], on(), func(v) -> void: answer(bool(v))); r.remove_meta("two"); r.set_meta("guide", true)   # (chosen here it is an answer as well: she does not ask again; "two": 시점 and 주인공)
 	into.add_child(ui.lbl("귓속에 앉은 거인의 부인이 피할 곳과 쏠 곳, 뛸 때를 그때그때 말해 줍니다 (지금은 스테이지 5의 방들). 싸우는 중에도 켜고 끌 수 있습니다.", ui.f_body, 12, Ui.STEEL, true))
 func leave() -> void:
 	if me == self: me = null
@@ -91,7 +91,7 @@ static func tell(text: String, o := {}) -> void:
 static func lasts(text: String) -> float: return maxf(LEAST, 1.0 + text.length() * LETTER)
 func _say(b: Dictionary) -> void:
 	var r: Dictionary = _rec.get(b.key, {"n": 0, "at": 0.0}); r.n += 1; r.at = clock; _rec[b.key] = r; told.push_back([clock, b.key, b.text]); if told.size() > 400: told.pop_front()
-	now = {"key": b.key, "text": b.text, "urgent": b.urgent, "t": 0.0, "dur": float(b.for) if float(b.for) > 0.0 else (1.7 if b.urgent and str(b.text).length() <= SHORT else lasts(b.text)), "at": b.at, "foe": b.foe}
+	now = {"key": b.key, "text": b.text, "urgent": b.urgent, "prio": float(b.prio), "t": 0.0, "dur": float(b.for) if float(b.for) > 0.0 else (1.7 if b.urgent and str(b.text).length() <= SHORT else lasts(b.text)), "at": b.at, "foe": b.foe}
 	if b.danger: _danger = b.key; _danger_t = clock
 	if b.urgent: _hot_t = clock; _hot_p = float(b.prio)
 	Snd.play("guide_now" if b.urgent else "guide_say", 0.62 if b.urgent else 0.5, null, true)
@@ -101,7 +101,7 @@ func _pick() -> void:
 	var b := _best; _best = {}
 	if now.is_empty():
 		if b.urgent or _quiet >= GAP: _say(b)
-	elif b.urgent and not (now.urgent and (float(now.t) < HOLD or (now.key == b.key and now.text == b.text))): _say(b)
+	elif b.urgent and not (now.urgent and (float(now.t) < HOLD * (0.55 if float(b.prio) > float(now.prio) else 1.0) or (now.key == b.key and now.text == b.text))): _say(b)
 
 # ---------------- once a frame ----------------
 func update(dt: float) -> void:
@@ -133,5 +133,6 @@ func _hurt() -> void:
 	for k: String in _seen: if clock - float(_seen[k]) < SORE and _rec.has(k): _rec[k].n = 1
 func _well() -> void:
 	if _danger == "" or clock - float(_seen.get(_danger, -99.0)) < 0.6: return
-	var done := _danger; _danger = ""
-	if _hurt_t < _danger_t and clock - _danger_t < 5.0 and clock - _praised > PRAISE and done != "": _praised = clock; order("well", WELL[told.size() % WELL.size()], 0.5, {"every": 0.0})
+	if _hurt_t >= _danger_t or clock - _danger_t > 5.0 or clock - _praised < PRAISE: _danger = ""; return
+	if not now.is_empty() or _quiet < 0.3: return   # (as soon as she is done with what she was saying)
+	_danger = ""; _praised = clock; _quiet = GAP; order("well", WELL[told.size() % WELL.size()], 9.0, {"every": 0.0})

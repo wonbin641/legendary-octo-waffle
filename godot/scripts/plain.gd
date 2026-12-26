@@ -32,6 +32,7 @@ var world: World; var G: Node3D
 var kit := MeshKit.new()           # the plain's own lit things, one mesh
 var glow := MeshKit.new()          # what shines by itself
 var clear := MeshKit.new()         # what is seen through (the banners' cloth)
+var lawn: Lawn.Plot = null         # where the short grass of 최고 grows (1.106.0)
 var halls := {}                    # race -> its landmark: {at, front, side, node, boxes, ruin, ruin_boxes, fallen, fall_t, spin, smoke, hurt}
 var trees: Array = []              # [x, z, r] (the map draws them)
 var rocks: Array = []              # [x, z, half w, half d] (the boulders)
@@ -115,10 +116,13 @@ func _node(lit: MeshKit, gl: MeshKit, cl: MeshKit, parent: Node3D) -> void:
 # ---------------- the ground ----------------
 func _ground() -> void:
 	kit.slab(-HALF - 2.0, -0.6, -HALF - 2.0, HALF + 2.0, 0.0, HALF + 2.0, C_GRASS)
+	# (1.106.0: where the short grass of 최고 grows, Lawn: the whole plain but its roads and the bare grounds of three corners)
+	lawn = Lawn.Plot.new(-IN - 1.0, -IN - 1.0, IN + 1.0, IN + 1.0, C_GRASS); lawn.tall = 0.22; lawn.level = 0.02; lawn.straw = Color(Color("b9bf6a"), 0.45); lawn.through = 0.7; world.plot = lawn
 	var R := World.Rng.new(6201)
 	for i in 170:   # the grass in lighter and darker drifts
 		var x: float = R.rng(-IN + 3.0, IN - 3.0); var z: float = R.rng(-IN + 3.0, IN - 3.0); var r: float = R.rng(2.0, 6.5)
-		kit.disc(x, 0.005 + (i % 4) * 0.003, z, r, [C_GRASS2, C_GRASS3, C_GRASS.lightened(0.06)][i % 3], 9)
+		var dc: Color = [C_GRASS2, C_GRASS3, C_GRASS.lightened(0.06)][i % 3]
+		kit.disc(x, 0.005 + (i % 4) * 0.003, z, r, dc, 9); lawn.disc(x, z, r, dc, [1.15, 0.8, 1.0][i % 3])
 	for i in 90:   # small flowers, as light specks in the grass
 		var x: float = R.rng(-IN + 4.0, IN - 4.0); var z: float = R.rng(-IN + 4.0, IN - 4.0); var col: Color = [Color("f2e6a8"), Color("e8c0e8"), Color("f4f4ee")][i % 3]
 		for j in 4: kit.disc(x + R.rng(-1.0, 1.0), 0.03, z + R.rng(-1.0, 1.0), 0.09, col, 5)
@@ -126,10 +130,10 @@ func _ground() -> void:
 	var GR := {"elf": [C_MOSS, C_MOSS.lightened(0.1)], "dwarf": [C_PAVE, C_PAVE.darkened(0.12)], "orc": [C_DIRT, C_DIRT.darkened(0.15)], "demon": [C_ASH, C_ASH.lightened(0.06)]}
 	for r: String in GR:
 		var c := at(r)
-		kit.disc(c.x, 0.012, c.z, 21.0, GR[r][0], 24)
+		kit.disc(c.x, 0.012, c.z, 21.0, GR[r][0], 24); lawn.disc(c.x, c.z, 21.0, GR[r][0], 0.8 if r == "elf" else 0.0)
 		for i in 26:
 			var a := i * 2.399963; var d := 5.0 + fposmod(i * 3.7, 15.0)
-			kit.disc(c.x + cos(a) * d, 0.018, c.z + sin(a) * d, 1.4 + (i % 3) * 0.7, GR[r][1], 8)
+			kit.disc(c.x + cos(a) * d, 0.018, c.z + sin(a) * d, 1.4 + (i % 3) * 0.7, GR[r][1], 8); lawn.disc(c.x + cos(a) * d, c.z + sin(a) * d, 1.4 + (i % 3) * 0.7, GR[r][1], 0.95 if r == "elf" else 0.0)
 		if r == "dwarf":   # flagstones
 			for i in 9:
 				for j in 9:
@@ -143,12 +147,13 @@ func _ground() -> void:
 func _roads() -> void:
 	for r: String in SPOT:
 		var c := at(r); var f := front(r); var a := c + f * (float(BODY[r][0]) + 2.0); var b := -f * (STONES + 3.0)
-		kit.strip(Vector3(a.x, 0.04, a.z), Vector3(b.x, 0.04, b.z), 4.6, C_ROAD)
+		kit.strip(Vector3(a.x, 0.04, a.z), Vector3(b.x, 0.04, b.z), 4.6, C_ROAD); lawn.strip(Vector2(a.x, a.z), Vector2(b.x, b.z), 4.7, C_ROAD)
 		kit.strip(Vector3(a.x, 0.045, a.z), Vector3(b.x, 0.045, b.z), 1.2, C_ROAD2)
 	var n := 28
 	for i in n:
 		var a0 := i * TAU / n; var a1 := (i + 1) * TAU / n
 		kit.strip(Vector3(cos(a0) * RING, 0.035, sin(a0) * RING), Vector3(cos(a1) * RING, 0.035, sin(a1) * RING), 3.6, C_ROAD)
+		lawn.strip(Vector2(cos(a0), sin(a0)) * RING, Vector2(cos(a1), sin(a1)) * RING, 3.8, C_ROAD)
 
 ## the old crossing stones: a low round dais and ten standing stones about it
 func _middle() -> void:
@@ -286,6 +291,8 @@ func _hall(race: String, place := {}) -> void:
 		"demon": _demon(H)
 	var n := Node3D.new(); n.name = "Hall_" + race; G.add_child(n); H.node = n
 	_node(lit, gl, cl, n)
+	if H.has("fire"):   # (1.106.0: real flames in the orcs' pit; they go with the hall)
+		var R := RandomNumberGenerator.new(); R.seed = 62; world.fire_mats.append_array(Village.build_fires(n, [H.fire], float(world.style.density), Gfx.exposure(float(world.style.get("exposure", 1.15))), R))
 	if not sp.is_empty():   # what turns: the elves' crystal, the demons' rift
 		var sn := Node3D.new(); n.add_child(sn); sn.position = H.spin_at; _node(MeshKit.new(), sp, MeshKit.new(), sn); H.spin = sn
 	_ruin(H)
@@ -426,7 +433,7 @@ func _orc(H: Dictionary) -> void:
 		k.cyl(p.x, gy, p.z, 0.7, 0.7, 1.0, C_RED.darkened(0.2), 10, true, false, 0.0, TAU, C_HIDE)
 	var pit := c + f * 11.0
 	for i in 9: k.box(0.5, 0.35, 0.4, pit.x + cos(i * TAU / 9.0) * 1.2, gy + 0.17, pit.z + sin(i * TAU / 9.0) * 1.2, C_ROCK2, i * 0.7)
-	gl.disc(pit.x, gy + 0.2, pit.z, 0.9, C_EMBER, 10); gl.cyl(pit.x, gy + 0.2, pit.z, 0.55, 0.0, 1.1, Color("ffb040"), 6, false)
+	gl.disc(pit.x, gy + 0.2, pit.z, 0.9, C_EMBER, 10); H.fire = [pit.x, gy + 0.22, pit.z, 1.0, true]
 	H.smoke.push_back(pit + Vector3(0, 1.0, 0))
 	for i in 6:
 		var bxx := c.x + cos(i * 1.3) * 10.5; var bzz := c.z + sin(i * 1.3) * 10.5

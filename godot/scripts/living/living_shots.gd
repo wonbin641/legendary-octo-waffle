@@ -145,9 +145,12 @@ static func out(e: Enemies.Foe, kind := "") -> int:
 	return n
 
 # ---------------- each frame ----------------
-static func tick(_t: ToyFoes, dt: float) -> void:
+static func tick(t: ToyFoes, dt: float) -> void:
+	var halt: Whisper = t.en.whisper if t != null and t.en.whisper != null and t.en.whisper.halts() else null
 	for i in range(list.size() - 1, -1, -1):
-		var s: Dictionary = list[i]; s.t = float(s.t) + dt
+		var s: Dictionary = list[i]
+		if halt != null: s.p = halt.still(s, s.p, s.v, dt); _place(s); continue   # (시간정지, 1.107.0)
+		s.t = float(s.t) + dt
 		var over := false
 		match str(s.k):
 			"cork": over = _cork(s, dt)

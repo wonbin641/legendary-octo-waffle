@@ -6,7 +6,7 @@ extends RefCounted
 ## demons are the party's foes: they pay the whole party shards, not you money). The book and every card in it are open from the
 ## start (1.37.0, the owner's: until then the book opened with your first clear, and an enemy's card once a stage it is in was cleared).
 
-const CHIPS := [["all", "전체"], ["1", "1"], ["1-1", "1-1"], ["1-2", "1-2"], ["2", "2"], ["2-1", "2-1"], ["2-2", "2-2"], ["3", "3"], ["3-1", "3-1"], ["3-2", "3-2"], ["4-1", "4-1"], ["4-2", "4-2"], ["4-3", "4-3"], ["5", "5"], ["5-1", "5-1"], ["5-2", "5-2"], ["5-3", "5-3"], ["6-1", "6-1"], ["6-A", "6-A"], ["6-B", "6-B"]]
+const CHIPS := [["all", "전체"], ["1", "1"], ["1-1", "1-1"], ["1-2", "1-2"], ["1-3", "1-3"], ["2", "2"], ["2-1", "2-1"], ["2-2", "2-2"], ["2-N", "2-N"], ["3", "3"], ["3-1", "3-1"], ["3-2", "3-2"], ["4-1", "4-1"], ["4-2", "4-2"], ["4-3", "4-3"], ["5", "5"], ["5-1", "5-1"], ["5-2", "5-2"], ["5-3", "5-3"], ["6-1", "6-1"], ["6-A", "6-A"], ["6-B", "6-B"]]
 const INFO_GUN := "DPS는 탄창을 쏘는 동안의 초당 데미지, 재장전 포함은 탄창 하나를 쏘고 다시 넣기까지 평균입니다. 막대는 무기끼리 비교한 값입니다."
 const INFO_FOE := "동물 데미지는 절반, 체력은 3분의 2로 줄어든 실제 값입니다 (보스 고릴라와 졸개는 둘 다 그대로, 3-1의 로랜드고릴라는 체력만 그대로). 탈것 위에서는 동물의 공격을 탈것이 대신 맞습니다. 처치 보상은 기본값이고, 머리로 잡으면 1.5배, 이미 깬 스테이지는 0원입니다. 6-A는 일반 난이도에서 네 종족 파티가 받는 수치이고, 처치하면 돈 대신 파티 모두에게 마력 파편을 줍니다. 6-B의 화상은 꺼질 때까지 0.5초마다 탑니다 (초당 8, 최대 6초, 냉각 수조에 들어가면 꺼짐)."
 
@@ -69,6 +69,14 @@ static func guns() -> Array:
 	out.push_back({"name": "근접 공격", "sub": "PC 전용 · V 키 또는 마우스 뒤로 버튼", "tag": "무료", "own": false,
 		"rows": [["데미지", num(Weapons.MELEE_DMG) + " · 머리 ×2"], ["공격 시간", f1(Weapons.MELEE_T) + "초"], ["사거리", num(Weapons.MELEE_REACH) + " m"], ["이동속도", "100%"]],
 		"note": "총을 든 채로 바로 휘두릅니다. 나무 상자도 부술 수 있습니다."})
+	for id: String in ["hmg", "hmg2", "gpmg"]:   # (2-N's guns, which stay where they are: GunPosts, 1.107.0)
+		var w: Dictionary = Weapons.EXTRA[id]; var rpm := 60.0 / float(w.rate); var dps := float(w.dmg) / float(w.rate); var rows := ceili(Guns.HEAT_MAX / float(w.heat_shot))
+		out.push_back({"name": w.name, "sub": str(w.model) + " · " + str(w.cls), "tag": "스테이지 2-N · " + {"hmg": "방벽 위 3곳과 양쪽 초소", "hmg2": "마당 포대 1곳", "gpmg": "마당 진지 3곳 · 엎드려서 쏨"}[id], "own": false,
+			"rows": [["연사속도", n(rpm) + "발/분 · 자동", rpm / top.rpm], ["데미지", num(w.dmg) + " · 머리 ×" + num(w.head) + " · 뒤에 있는 %d마리까지 꿰뚫음" % int(w.pierce), sqrt(float(w.dmg) / top.shot)],
+				["DPS", n(dps) + " · 재장전 포함 " + n(float(w.mag) * float(w.dmg) / (float(w.mag) * float(w.rate) + float(w.reload))), sqrt(dps / top.dps)], ["탄띠", n(w.mag) + "발 · 예비 " + n(w.reserve) + "발 (웨이브 사이마다 가득 참)"],
+				["재장전", f1(w.reload) + "초"], ["과열", "쉬지 않고 %d발을 쏘면 %s초 동안 멈춤" % [rows, num(w.jam)]], ["사거리", num(w.range) + " m", float(w.range) / top.range]],
+			"note": {"hmg": "맞고 쓰러진 좀비는 다시 일어나지 못합니다. 초소의 것은 벽 바로 밑과 관문 앞을 옆에서 쏩니다.", "hmg2": "어느 쪽으로든 돌고, 벽을 넘어오는 좀비를 올려다보고 쏩니다. 맞고 쓰러진 좀비는 다시 일어나지 못합니다.",
+				"gpmg": "저마다 관문 하나를 마주 봅니다. 모래주머니 뒤에 엎드려 관문을 부수고 들어오는 좀비를 막습니다."}[id] + " 잡고 놓기는 E 키이고, 총알과 열은 자리마다 따로입니다."})
 	if Law.has_active("tower"):   # (what stage 6 finished as the dwarf leaves the 주인공, 1.102.0: HeroTower)
 		var U: Dictionary = Races.ULT.dwarf; var G: Dictionary = Races.GAUGE; var K := HeroTower.K
 		out.push_back({"name": str(Law.REWARD.dwarf.active.name), "sub": "액티브 스킬 · X 키", "tag": "드워프로 완주한 보상", "own": true,
@@ -76,9 +84,30 @@ static func guns() -> Array:
 				["사거리", num(U.reach) + " m"], ["서 있는 시간", num(U.t) + "초"], ["증기 방벽", "반경 " + num(U.r) + " m · 안의 적 이동 -%d%% · 밖에서 오는 피해 -%d%% · 방어막 초당 %d" % [roundi((1.0 - float(U.slow)) * 100.0), roundi((1.0 - float(U.cut)) * 100.0), roundi(float(U.shield) * K)]],
 				["게이지", "처치 하나에 %d%% · 준 피해 %s마다 1%% · 가만히 있어도 %s초마다 1%%" % [roundi(float(G.kill) / float(G.max) * 100.0), n(float(G.max) * 0.01 * K / float(G.dmg)), num(float(G.max) * 0.01 / float(G.sec))]]],
 			"note": "드워프의 궁극기를 그대로 씁니다. 스테이지 1부터 5까지 싸우면 게이지가 차고, 적은 포탑도 노립니다."})
+	if Law.has_active("wind"):    # (...as the elf: WindWalk, 1.107.0)
+		var W := WindWalk.K()
+		out.push_back({"name": str(W.name), "sub": "액티브 스킬 · Q 키", "tag": "엘프로 완주한 보상", "own": true,
+			"rows": [["지속 시간", num(W.t) + "초"], ["쿨타임", "%s분 (끝난 뒤부터)" % num(float(W.cd) / 60.0)], ["이동 속도", "+%d%%" % roundi((float(W.speed) - 1.0) * 100.0)], ["회피율", "%d%%" % roundi(float(W.dodge) * 100.0)], ["소리", "발소리와 총소리 없음"]],
+			"note": "적이 알아보지 못합니다. 쫓던 적은 마지막으로 본 자리를 쏘고 그 둘레를 찾아다닙니다. 몸은 그대로라 그 총알과 폭발에 맞을 수 있고, 총에 맞은 적은 총알이 온 쪽을 대강 압니다."})
+	if Law.has_active("cry"):     # (...and as the orc: WarCry)
+		var Y := WarCry.K()
+		out.push_back({"name": str(Y.name), "sub": "액티브 스킬 · B 키", "tag": "오크로 완주한 보상", "own": true,
+			"rows": [["지속 시간", num(Y.t) + "초"], ["횟수", "스테이지마다 한 번"], ["공격 속도", "+%d%%" % roundi((float(Y.rate) - 1.0) * 100.0)], ["체력 회복", "초당 " + num(Y.heal)], ["슈퍼아머", "경직과 밀림, 총기 반동 없음"], ["받는 아군", "나 · 응애 · 타고 있는 동물 · 팀 모드의 장난감 동료"]],
+			"note": "포효는 %s m 안의 적에게 들립니다. 코인으로 이어해도 다시 쓸 수는 없습니다." % num(WarCry.HEARD)})
+	if Law.has_active("whisper"):   # (...and as the demon: Whisper, all three of its ways, and Wings)
+		var H := Whisper.K()
+		out.push_back({"name": str(H.name), "sub": "액티브 스킬 · Q 키", "tag": "악마로 완주한 보상", "own": true,
+			"rows": [["방식 1", "구체 배리어 · %s초 · 반경 %s m · 날아오는 투사체를 쏜 적에게" % [num(H.t), num(H.r)]], ["방식 2", "전체 되돌리기 · 쓰는 순간 전 맵의 적 투사체를 모두 쏜 적에게"], ["방식 3", "시간정지 · %s초 · 전 맵의 적 투사체가 멈춤 · 그동안 쏜 것도 1 m를 못 감" % num(H.stop_t)],
+				["쿨타임", "방식 1 %s초 · 방식 2 없음 · 방식 3 %s초 (끝난 뒤부터)" % [num(H.cd), num(H.stop_cd)]],
+				["피해", "그 투사체가 가진 피해 그대로 · 터지는 것은 둘레의 적에게도 (방식 3은 피해 없음)"], ["안 통하는 것", "근접 공격 · 불 · 물줄기 · 이미 터진 폭발"]],
+			"note": "방식은 설정과 일시정지 화면에서, 싸우는 중에는 J 키로도 바꿉니다. 세 방식 모두 적의 투사체에만 통하고, 내가 쏜 것과 아군이 쏜 것은 그대로 날아갑니다. 방식 3 동안에도 적은 계속 움직입니다. 멈춘 투사체는 닿아도 다치지 않고, 끝나면 다시 날아갑니다. 좀비와 동물(스테이지 2, 2-1, 3, 3-1, 3-2)은 투사체를 쏘지 않습니다."})
+	if Law.has_passive("wings"):
+		out.push_back({"name": str(Law.REWARD.demon.passive.name), "sub": "패시브 스킬 · B 키로 끄고 켬", "tag": "악마로 완주한 보상", "own": true,
+			"rows": [["점프", "%s m · 발로 뛸 때(1.1 m)의 네 배 남짓" % num(Player.WING.leap)], ["이단 점프", "공중에서 한 번 더 · %d m까지" % floori(float(Player.WING.leap) + float(Player.WING.again))], ["활강", "%s m보다 높은 데서 떨어지면 저절로 · 초속 %s m" % [num(Player.WING.open), num(Player.WING.fall)]], ["빨리 내려가기", "C 키를 누르고 있는 동안"]],
+			"note": "활강하는 동안에는 땅에서처럼 방향을 바꾸고 총도 흔들리지 않습니다. 탈것을 타거나 붙잡히면 접힙니다. 스테이지 5에는 낙하산 대신 날개로 내려앉습니다. 제트백팩은 이단 점프까지 쓴 뒤에 점프를 두 번 더 누르면 켜집니다. 4-3의 무중력에서는 두 배로 세게 박차고, 공중에서도 한 번 날갯짓으로 나아갑니다."})
 	if Potion.has():   # (out of the giant's medicine store, 5-2: (다음 버전), Potion)
 		var small := "%d분의 1" % roundi(1.0 / Potion.TINY)
-		out.push_back({"name": "작아지는 약", "sub": "아이템 · 돌아오는 약과 한 쌍 · B 키", "tag": "5-2를 깬 보상", "own": true,
+		out.push_back({"name": "작아지는 약", "sub": "아이템 · 돌아오는 약과 한 쌍 · Y 키", "tag": "5-2를 깬 보상", "own": true,
 			"rows": [["키", small + " · 돌아오는 약을 마시면 원래대로"], ["변신하는 시간", num(Potion.T) + "초 · 그동안 걷기와 점프만"], ["피격 판정", "키와 너비 모두 " + small], ["그대로인 것", "체력 · 이동속도 · 점프 · 총의 데미지와 사거리"], ["개수", "제한 없음"], ["쓰는 곳", "스테이지 1부터 5까지"]],
 			"note": "변신하는 동안 맞아도 끊기지 않습니다. 커지려면 머리 위와 둘레에 자리가 있어야 합니다."})
 	return out
@@ -118,31 +147,36 @@ static func foes() -> Array:
 	var demon := func(t: String, o: Dictionary) -> Dictionary:
 		var e := {"st": ["6-B"], "name": FK[t].name, "hp": n(FK[t].hp), "speed": ms(FK[t].speed), "pay": FK[t].money}; e.merge(o, true); return e
 	return [
-		# stage 1 and 1-1: men with pistols
+		# stage 1 and 1-1: men with pistols; 1-1's boss has a light-saber (1.107.0, the owner's)
 		{"st": ["1"], "name": T.name, "hp": n(T.hp), "speed": thug, "arms": "권총", "dmg": "한 발 9 · 1~3발씩 끊어 쏨", "trait": "부두 곳곳에 미리 자리 잡고 있음 · 보거나 총소리를 들으면 공격", "skill": "없음", "pay": 1000},
 		{"st": ["1"], "boss": 1, "name": B1.name, "hp": n(B1.hp), "speed": slow, "arms": "권총", "dmg": "한 발 " + n(9 * float(B1.dmgMul)) + " · 4발 연사, 쉬는 시간이 짧음", "trait": "보스 · 크고 단단함 · 처치하면 보물상자 (총을 영구 소유)", "skill": "4연발 사격", "pay": 20000},
 		{"st": ["1-1"], "name": "헬멧 " + str(T.name), "hp": n(T.hp), "speed": thug, "arms": "권총 · 오토바이 헬멧", "dmg": "한 발 9 · 1~3발씩", "trait": "검은 풀페이스 헬멧이 첫 헤드샷을 한 번 막고 벗겨짐", "skill": "없음", "pay": 1000},
-		{"st": ["1-1"], "boss": 1, "name": Game.BOSS[6].name, "hp": n(Game.BOSS[6].hp), "speed": slow, "arms": "권총 · 오토바이 헬멧", "dmg": "한 발 " + n(9 * float(Game.BOSS[6].dmgMul)) + " · 4발 연사", "trait": "보스 · 헬멧이 첫 헤드샷을 막음 · 보물상자", "skill": "4연발 사격", "pay": 20000},
-		# stage 1-2: ten kits and the machine-gun boss
+		{"st": ["1-1"], "boss": 1, "name": Game.BOSS[6].name, "hp": n(Game.BOSS[6].hp), "speed": "달리기 " + ms(K.saber.run), "arms": "빨간 광선검 · 오토바이 헬멧", "dmg": "베기 " + n(300 * float(Game.BOSS[6].dmgMul)) + " · 1.25초마다", "trait": "보스 · 키 2 m · 헬멧이 첫 헤드샷을 막음 · 보물상자", "skill": "없음", "pay": 20000},
+		# stage 1-2: nine kits and the machine-gun boss
 		{"st": ["1-2"], "name": "저격수", "hp": n(T.hp), "speed": "제자리 (컨테이너 위)", "arms": "저격총", "dmg": "한 발 140 · 머리를 노림", "trait": "가운데 높은 컨테이너 위에 5명", "skill": "빨간 레이저로 1.3초 조준한 뒤 사격", "pay": 1000},
 		{"st": ["1-2"], "name": "황금 " + str(K.deagle.name), "hp": n(T.hp), "speed": thug, "arms": "황금 데저트 이글", "dmg": "한 발 45 · 정확함", "trait": "9명 · 한 발씩 묵직하게", "skill": "없음", "pay": 1000},
 		{"st": ["1-2"], "name": K.bomber.name, "hp": n(T.hp), "speed": "달리기 " + ms(K.bomber.run), "arms": "폭탄 조끼", "dmg": "폭발 300 (반경 7 m, 멀수록 약함) · 주변 적도 휘말림", "trait": "10명 · 조끼를 쏘면 그 자리에서 터짐 · 스스로 터지면 돈 없음", "skill": "가까이 오면 팔을 들고 0.6초 뒤 자폭", "pay": 1000},
 		{"st": ["1-2"], "name": K.flame.name, "hp": n(T.hp), "speed": thug, "arms": "화염방사기", "dmg": "초당 75 (9.5 m 원뿔) · 방탄조끼로 못 막음", "trait": "3명", "skill": "1.6~2.4초씩 불을 뿜음", "pay": 1000},
 		{"st": ["1-2"], "name": K.rifle.name, "hp": n(T.hp), "speed": thug, "arms": "돌격소총", "dmg": "한 발 11 · 3~5발 점사", "trait": "12명 · 8~22 m 거리를 유지", "skill": "없음", "pay": 1000},
-		{"st": ["1-2"], "name": K.dagger.name, "hp": n(T.hp), "speed": "달리기 " + ms(K.dagger.run), "arms": "단검", "dmg": "찌르기 70 · 초당 약 2번", "trait": "20명 · 곧장 달려듦", "skill": "없음", "pay": 1000},
-		{"st": ["1-2"], "name": K.saber.name, "hp": n(T.hp), "speed": "달리기 " + ms(K.saber.run), "arms": "빨간 광선검", "dmg": "베기 300 · 1.25초마다", "trait": "10명", "skill": "없음", "pay": 1000},
-		{"st": ["1-2"], "name": K.saber2.name, "hp": n(T.hp), "speed": "달리기 " + ms(K.saber2.run), "arms": "파란 광선검 두 자루", "dmg": "베기 300 · 양손 번갈아 0.62초마다", "trait": "5명", "skill": "없음", "pay": 1000},
+		{"st": ["1-2"], "name": K.dagger.name, "hp": n(T.hp), "speed": "달리기 " + ms(K.dagger.run), "arms": "단검", "dmg": "찌르기 70 · 초당 약 2번", "trait": "27명 · 곧장 달려듦", "skill": "없음", "pay": 1000},
 		{"st": ["1-2"], "name": str(K.nade.name) + "병", "hp": n(T.hp), "speed": thug, "arms": "수류탄", "dmg": "폭발 100 (반경 5.5 m)", "trait": "10명 · 9~20 m 거리를 유지", "skill": "삑삑 소리가 나는 수류탄을 2.4~3.6초마다 던짐", "pay": 1000},
-		{"st": ["1-2"], "name": K.bat.name, "hp": n(T.hp), "speed": "달리기 " + ms(K.bat.run), "arms": "알루미늄 방망이", "dmg": "머리 높이 휘두르기 150 + 밀쳐냄", "trait": "15명", "skill": "없음", "pay": 1000},
+		{"st": ["1-2"], "name": K.bat.name, "hp": n(T.hp), "speed": "달리기 " + ms(K.bat.run), "arms": "알루미늄 방망이", "dmg": "머리 높이 휘두르기 150 + 밀쳐냄", "trait": "23명", "skill": "없음", "pay": 1000},
 		{"st": ["1-2"], "boss": 1, "name": B5.name, "hp": n(B5.hp), "speed": slow, "arms": "기관총", "dmg": "한 발 10 · 12~18발 연사", "trait": "보스 · 처치하면 보물상자", "skill": "긴 연사", "pay": 20000},
+		# stage 1-3: the man of two light-sabers, alone (1.107.0, Duel)
+		{"st": ["1-3"], "boss": 1, "name": Game.BOSS[24].name, "hp": n(Game.BOSS[24].hp), "speed": "걷기 2.3~2.7 m/s · 달리기 " + ms(K.duel.run), "arms": "파란 광선검 두 자루", "dmg": "번갈아 베기 한 번에 " + n(Duel.MOVES.twin.dmg) + " · 함께 내려 베기 " + n(Duel.MOVES.cross.dmg) + " · 스쳐 가는 돌진 " + n(Duel.MOVES.rush.dmg) + " · 회전 베기 " + n(Duel.MOVES.whirl.dmg), "trait": "보스 · 키 2.2 m · 부하 없이 혼자 · 여기서는 1-1에서 얻은 광선검만 씀 · 보물상자", "skill": "노란 신호의 번갈아 베기는 막기, 닿기 직전에 막으면 받아쳐서 휘청거림 · 빨간 신호는 막을 수 없어 피하기 · 두 검을 엇갈려 내 베기를 막음 · 체력 절반부터 빨라지고 회전 베기를 더함", "pay": 20000},
 		# stage 2: zombies (no health there: a bite infects, a dash poisons)
 		{"st": ["2"], "name": Z.name, "hp": n(Z.hp), "speed": "1.3~2.0 m/s · 돌진 8.5 m/s", "arms": "없음", "dmg": "스테이지 2는 체력 대신 · 물리면 감염 (5초 안에 해독약)", "trait": "쓰러져도 3초 안에 한 번 더 쏘지 않으면 다시 일어남 · 머리를 맞혀 잡으면 머리가 터지고 다시 일어나지 못함 · 일어나기 전에 처치하면 돈 1.5배", "skill": "체력 30% 이하에서 한 번 돌진 · 맞으면 중독 (8초 안에 해독약)", "pay": 1000},
 		{"st": ["2"], "boss": 1, "name": B2.name, "hp": n(B2.hp), "speed": "1.7 m/s · 폭주 ×1.9 · 돌진 13 m/s", "arms": "없음", "dmg": "물리면 감염 · 돌진에 맞으면 2초 기절", "trait": "보스 · 보물상자", "skill": "체력 절반에서 폭주 (빨갛게 변하고 빨라짐) · 5~8초마다 돌진", "pay": 20000},
 		# stage 2-1, the wall (1.102.0): the two hundred (Horde)
-		{"st": ["2-1"], "name": "몰려오는 좀비", "hp": n(Horde.HP), "speed": "달리기 4.4~6.4 m/s · 벽 안에서는 2.1~3.0 m/s · 돌진 8.5 m/s", "arms": "없음", "dmg": "물리면 감염 (5초 안에 해독약) · 벽 끝에 매달려서도 팔이 닿는 사람을 묾", "trait": str(Horde.COUNT) + "마리가 " + str(Horde.WAVES.size()) + "번에 나눠 몰려와 서로를 밟고 5 m 방벽을 올라옴 · 아래에 깔린 좀비를 쏘면 위의 좀비들이 무너져 떨어짐 · 죽은 좀비는 벽 아래에 쌓여 다음 좀비의 발판이 됨 · 몸을 맞고 쓰러지면 3초 뒤 한 번만 다시 일어남 · 벽 안에 " + str(Horde.BREACH) + "마리가 들어오면 패배", "skill": "벽을 넘은 뒤에는 스테이지 2의 좀비와 같음: 체력 30%가 되면 한 번 돌진 (중독)", "pay": 1000},
+		{"st": ["2-1"], "name": "몰려오는 좀비", "hp": n(Horde.HP), "speed": "달리기 4.4~6.4 m/s · 벽 안에서는 2.1~3.0 m/s · 돌진 8.5 m/s", "arms": "없음", "dmg": "물리면 감염 (5초 안에 해독약) · 벽 끝에 매달려서도 팔이 닿는 사람을 묾", "trait": str(Horde.COUNT) + "마리가 " + str(Horde.WAVES.size()) + "번에 나눠 몰려와 서로를 밟고 5 m 방벽을 올라옴 · 아래에 깔린 좀비를 쏘면 위의 좀비들이 무너져 떨어짐 · 죽은 좀비는 벽 아래에 쌓여 다음 좀비의 발판이 됨 · 몸을 맞고 쓰러지면 3초 뒤 한 번만 다시 일어남", "skill": "벽을 넘은 뒤에는 스테이지 2의 좀비와 같음: 체력 30%가 되면 한 번 돌진 (중독)", "pay": 1000},
 		# stage 2-2, the ruined city (1.102.0): the dead about the giant's feet, and he (Colossus)
 		{"st": ["2-2"], "name": "거인을 따르는 좀비", "hp": n(Colossus.DEAD_HP), "speed": "달리기 4.2~5.6 m/s · 돌진 8.5 m/s", "arms": "없음", "dmg": "물리면 감염 (5초 안에 해독약)", "trait": "거인 둘레에 %d~%d마리 · 부서진 건물 사이에서 계속 모여듦 · 거인에게 먹히면 거인의 체력이 됨 · %d마리를 쓰러뜨릴 때마다 해독약이나 회복 물약을 하나 떨어뜨림(해독약이 하나도 없으면 바로)" % [Colossus.FLOCK[0], Colossus.FLOCK[2], Colossus.LEAVES], "skill": "몇 마리씩 무리를 떠나 당신을 쫓음 · 체력 30% 이하에서 한 번 돌진 (중독)", "reward": "없음 (거인이 부르는 대로 끝없이 옴)"},
-		{"st": ["2-2"], "boss": 1, "name": Colossus.NAME, "hp": n(Colossus.HP), "speed": "걷기 %.1f~%.1f m/s · 멀면 %.2f배 · 돌진 10.4~12.6 m/s" % [Colossus.PACE[0], Colossus.PACE[2], Colossus.JOG], "arms": "맨손 · 길에 버려진 차", "dmg": "내리치기 %s · 주먹 %s · 발 %s · 팔 휘두르기 %s · 돌진 %s · 던진 차 %s · 울부짖기 1초에 %s" % [n(Colossus.SLAM[0]), n(Colossus.PUNCH[0]), n(Colossus.STOMP[0]), n(Colossus.SWEEP), n(Colossus.CHARGE), n(Colossus.CAR[0]), n(Colossus.ROAR_DPS)], "trait": "보스 · 보물상자 · 좀비 수백 마리가 뭉친 16 m 거인 · 몸의 머리 %d개는 하나씩 터뜨릴 수 있고, 터진 만큼 무리의 울부짖음이 약해짐 · 빨간 상처와 벌린 입이 약점: 계속 맞히면 한쪽 무릎을 꿇음 · 체력 66%%와 33%%에서 사나워지고, 그때마다 모든 총의 예비탄 1/3을 보급받음" % ColossusArt.HEADS, "skill": "좀비 셋이나 넷을 움켜쥐어 먹고 하나에 최대 체력의 %.1f%%씩 회복 (손이나 입을 쏘면 떨어뜨림) · 온몸의 좀비가 함께 울부짖음 (벽이나 차 바로 뒤에서는 다치지 않음) · 차 던지기 · 제 몸의 좀비를 뜯어 던지기 · 바닥을 내리친 물결은 점프로" % (Colossus.SWALLOW[0] * 100.0), "pay": int(Enemies.ETYPES.giant.money) * 20},
+		{"st": ["2-2"], "boss": 1, "name": Colossus.NAME, "hp": n(Colossus.HP), "speed": "걷기 %.1f~%.1f m/s · 멀면 %.2f배, 아주 멀면 %.2f배 · 돌진 10.4~12.6 m/s" % [Colossus.PACE[0], Colossus.PACE[2], Colossus.JOG, Colossus.JOG * Colossus.HURRY], "arms": "맨손 · 길에 버려진 차", "dmg": "내리치기 %s · 주먹 %s · 발 %s · 팔 휘두르기 %s · 돌진 %s · 던진 차 %s · 울부짖기 1초에 %s" % [n(Colossus.SLAM[0]), n(Colossus.PUNCH[0]), n(Colossus.STOMP[0]), n(Colossus.SWEEP), n(Colossus.CHARGE), n(Colossus.CAR[0]), n(Colossus.ROAR_DPS)], "trait": "보스 · 보물상자 · 좀비 수백 마리가 뭉친 16 m 거인 · 몸의 머리 %d개는 맞히면 한 발에 하나씩 터져 사라지고, 사라진 만큼 무리의 울부짖음이 약해짐 · 빨간 상처와 벌린 입이 약점: 계속 맞히면 한쪽 무릎을 꿇음 · 체력 66%%와 33%%에서 사나워지고, 그때마다 모든 총의 예비탄 1/3을 보급받음" % ColossusArt.HEADS, "skill": "좀비 셋이나 넷을 움켜쥐어 먹고 하나에 최대 체력의 %.1f%%씩 회복 (손이나 입을 쏘면 떨어뜨림) · 온몸의 좀비가 함께 울부짖음 (벽이나 차 바로 뒤에서는 다치지 않음) · 차 던지기 · 제 몸의 좀비를 뜯어 던지기 · 바닥을 내리친 물결은 점프로" % (Colossus.SWALLOW[0] * 100.0), "pay": int(Enemies.ETYPES.giant.money) * 20},
+		# stage 2-N, the same wall wave after wave (1.107.0): Endless's three kinds
+		{"st": ["2-N"], "name": "끝없이 몰려오는 좀비", "hp": n(Horde.HP) + " · 웨이브마다 +%d%%" % roundi((float(Endless.plan(2).hp) - 1.0) * 100.0), "speed": "달리기 4.4~6.4 m/s · 웨이브마다 빨라짐 (최대 %s배) · 벽 안에서는 2.1~3.0 m/s" % num(Endless.plan(99).pace), "arms": "없음", "dmg": "물리면 감염 (5초 안에 해독약) · 기관총을 잡고 있으면 떨어져 나감",
+			"trait": "첫 웨이브 %d마리, 그 뒤로 %d마리씩 더 · 5웨이브마다 대규모 습격 · 2웨이브부터 일부는 관문(체력 %s)을 두드려 부수고 마당으로 들어옴 · 벽 안에 살아 있는 좀비가 %d마리가 되면 끝" % [int(Endless.plan(1).count), int(Endless.plan(2).count) - int(Endless.plan(1).count), n(Gates.HP), Endless.INSIDE], "skill": "벽을 넘은 뒤에는 스테이지 2의 좀비와 같음: 체력 30%가 되면 한 번 돌진 (중독) · 이미 막아 본 웨이브의 좀비는 돈을 주지 않음", "pay": 1000.0 * Endless.PAY},
+		{"st": ["2-N"], "name": "질주하는 좀비", "hp": n(Horde.HP * Endless.TOUGH[Endless.FAST]) + " · 웨이브마다 늘어남", "speed": "다른 좀비의 %s배" % num(Endless.QUICK[Endless.FAST]), "arms": "없음", "dmg": "물리면 감염", "trait": "4웨이브부터 섞여 나와 맨 먼저 벽과 관문에 닿음 · 약해서 몇 발이면 쓰러짐", "skill": "벽 안에서도 1.5배로 달려듦", "pay": 1000.0 * Endless.PAY},
+		{"st": ["2-N"], "name": "덩치 좀비", "hp": n(Horde.HP * Endless.TOUGH[Endless.BIG]) + " · 웨이브마다 늘어남", "speed": "다른 좀비의 %s배" % num(Endless.QUICK[Endless.BIG]), "arms": "없음", "dmg": "물리면 감염 · 관문을 다른 좀비의 %d배로 부숨" % int(Endless.BIG_BLOW), "trait": "6웨이브부터 관문으로만 옴 · 총알에는 느려질 뿐 넘어지지 않고, 폭발이나 한 발 %d이 넘는 총에만 넘어짐" % int(Endless.BIG_FALL), "skill": "없음", "pay": 1000.0 * Endless.PAY},
 		# stage 3, 3-1 and 3-2: animals
 		animal.call("zebra", ALL3, {"dmg": "없음", "trait": "싸우지 않음 · 맞으면 옆 얼룩말과 함께 지그재그로 달아남 · 3-1에서는 감시탑 둘레를 맴돌며 방해", "skill": "바닥에서 바로 올라탈 수 있음 (탈것 1단계)"}),
 		animal.call("buffalo", ALL3, {"dmg": "들이받기 " + beast.call("buffalo") + " + 3초 기절 + " + BLEED, "trait": "무리 지어 다님" + siege.call("buffalo"), "skill": "발을 구른 뒤 일직선 돌진 · 비스듬한 벽은 타고 미끄러짐"}),
@@ -157,8 +191,9 @@ static func foes() -> Array:
 		{"st": LAB, "name": "고릴라 졸개", "hp": n(float(B3.hp) / 4.0), "speed": "달리기 " + ms(KM.run) + " · 돌진 " + ms(KM.charge), "arms": "없음", "dmg": "주먹 " + n(KM.punch) + " · 돌진 " + n(KM.chargeDmg) + " + " + num(KM.stun) + "초 기절 + " + BLEED, "trait": "보스가 가슴을 두드리면 " + str(Animals.MINIONS_AT) + "마리가 위에서 떨어짐 · 보스 체력의 1/4", "skill": "주먹 · 느린 돌진 (회복이 김) · 점프는 안 함", "pay": 1000},
 		{"st": LAB, "boss": 1, "name": B3.name, "hp": n(B3.hp), "speed": "달리기 " + ms(KB.run) + " · 돌진 " + ms(KB.charge), "arms": "없음", "dmg": "주먹 " + n(KB.punch) + " · 돌진 " + n(KB.chargeDmg) + " + " + num(KB.stun) + "초 기절 · 내려찍기 즉사 · 출혈 없음", "trait": "보스 · 방탄유리 우리 (3: 9번 우리가 열리고 15초 뒤 · 3-2: 마지막 차례)", "skill": "번갈아 훅 · 잦은 돌진 · 내가 선 자리로 큰 점프 (빨간 원 " + num(Animals.SLAM_R) + " m 안이면 즉사) · 가슴 치기로 졸개 소환 (최대 " + str(Animals.SUMMON_MAX) + "번)", "pay": int(A.gorilla.money) * 20},
 		# stage 4: the ship's crew
-		bot.call("cctv", {"speed": "고정 (천장)", "arms": "볼트 포", "dmg": shot.call(R.cctv.shot), "trait": "복도 벽 위 천장 모서리 · 시야 " + num(R.cctv.sight) + " m", "skill": "없음"}),
-		bot.call("patrol", {"speed": ms(R.patrol.speed), "arms": "전기 곤봉", "dmg": "곤봉 " + num(R.patrol.dmg) + " + 밀쳐냄", "trait": "4-1 복도 12대, 4-3 메인홀 8대 (메인홀 문이 열려야 깨어남) · 정해진 길을 왕복 순찰 · 머리가 약점", "skill": "없음", "st": ["4-1", "4-3"]}),
+		bot.call("cctv", {"speed": "고정 (천장)", "arms": "볼트 포", "dmg": shot.call(R.cctv.shot), "trait": "복도 천장의 양옆 · 시야 " + num(R.cctv.sight) + " m", "skill": "없음"}),
+		bot.call("patrol", {"speed": "순찰 " + ms(R.patrol.speed) + " · 덤빌 때 " + ms(Robots.FLY.run), "arms": "맨손 격투 (주먹 · 발차기)", "dmg": "주먹 " + num(R.patrol.punch) + " × 3 · 앞차기 " + num(R.patrol.front) + " · 옆차기 " + num(R.patrol.side) + " · 날아차기 " + num(R.patrol.fly) + " + 조금 밀쳐냄", "st": ["4-1", "4-3"], "trait": "4-1 복도 18대 (운전실 문 앞의 경비 4대 포함), 4-3 메인홀 8대 (메인홀 문이 열려야 깨어남) · 사람처럼 생긴 흰 로봇 · 정해진 길을 왕복 순찰 · 머리가 약점",
+			"skill": "연계기: 가까이 있으면 원투원 주먹에 이어 앞차기, 옆차기 (주먹은 약하고 옆차기가 가장 셈 · 거리를 벌리면 도중에 끊김) · 날아차기: " + num(Robots.FLY.from) + "~" + num(Robots.FLY.to) + " m 떨어져 있으면 달려와서 날아 차고, 맞으면 조금 뒤로 밀려남 (옆으로 비키면 빗나감)"}),
 		bot.call("droneA", {"name": "드론 A", "speed": ms(R.droneA.speed), "arms": "볼트 포", "dmg": shot.call(R.droneA.shot), "st": ["4-1", "4-2"], "trait": "4-1 복도에 많음 · 4-2 운전실에서 10대가 여왕벌 둘레를 떼 지어 맴돌며 지킴 (나를 쫓지 않고 나와 여왕 사이를 가림 · 여왕벌이 쓰러지면 함께 떨어짐) · 메인홀엔 없음 · 총 한 방에 터짐", "skill": "없음"}),
 		bot.call("mine", {"speed": "튀어나오면 " + ms(R.mine.speed), "arms": "폭약", "dmg": "폭발 " + num(R.mine.dmg) + " (반경 3.5 m) · 옆 마인도 연쇄 폭발", "st": ["4-1", "4-3"], "trait": "4-1 복도와 4-3 메인홀 바닥에 묻혀 있음", "skill": num(R.mine.sight) + " m 안에 오면 튀어나와 달려들어 터짐"}),
 		bot.call("mbee", {"speed": ms(R.mbee.speed), "arms": "장궁", "dmg": "화살 " + num(Bees.ARROW.dmg) + " (조금씩 떨어지며 날아가고, 맞은 자리에 박힘)", "st": ["4-2"], "trait": "4-2 운전실에 5마리 · 여왕벌의 벌집에서 3마리씩 더 나옴 (작게 나와 커짐, 동시에 최대 " + str(Bees.QUEEN.cap) + "마리) · 투구 쓴 궁수 벌 · 투구가 약점 · 여왕벌이 쓰러지면 함께 떨어짐", "skill": "거리를 두고 머리 위에서 활을 " + num(Bees.DRONE.draw) + "초 당겨 (시위에 화살이 보임) 쏘고, 어깨 너머 화살통에서 다음 화살을 꺼냄"}),

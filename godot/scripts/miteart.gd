@@ -21,6 +21,10 @@ const SPIKES := [[2.6, 0.18], [-2.6, 0.18], [1.95, 0.2], [-1.95, 0.2], [1.25, 0.
 
 const BRONZE := Color("9a5d2b"); const DARK := Color("5a361a"); const RUST := Color("7c3c1c"); const IRON := Color("3c3936"); const STEEL := Color("8e8a84")
 const EYE := Color("ff2a14"); const FANG := Color("c8c0b0"); const CABLE := Color("161618")
+## the saucer's white, its yellow band and its lavender collar, as dark as paint in full lamplight is: any lighter and the hall's
+## warm lamps burnt them out, and from 높음 up the whole hull glowed (1.107.0, the owner's: "비행접시 흰 몸통도 번지지 않게 고쳐").
+## The white a little blue, so that it is white in that warm light; darker (9a9998) it looked grey
+const HULL := Color("abacaf"); const BAND := Color("dda722"); const COLLAR := Color("8d72c4")
 
 ## the dome's outline (radius, height over the rim) from its rim to its top
 const DOME := [[5.25, 0.0], [5.15, 0.55], [4.75, 1.25], [4.05, 1.95], [3.05, 2.5], [1.9, 2.85], [0.7, 3.02], [0.0, 3.05]]
@@ -35,7 +39,7 @@ static func robot_mat() -> ShaderMaterial:
 ## the saucer's: glossy paint; its portholes glow (group 0), its jets' mouths in group 2
 static func saucer_mat() -> ShaderMaterial:
 	if not _mats.has("saucer"):
-		var m := RaceArt.mat(false, {2: [Color("7ff0ff"), 1.2]}); m.set_shader_parameter("pscale", 2.0); m.set_shader_parameter("far", 70.0); m.set_shader_parameter("env_k", 0.75)
+		var m := RaceArt.mat(false, {2: [Color("7ff0ff"), 1.2]}); m.set_shader_parameter("pscale", 2.0); m.set_shader_parameter("far", 70.0); m.set_shader_parameter("env_k", 0.45)
 		_mats.saucer = m
 	return _mats.saucer
 ## the mite's: fur (cloth's pattern, fine), its eyes glossy
@@ -200,9 +204,9 @@ static func baby(parent: Node3D) -> Dictionary:
 ## with cones; three jets behind (their mouths in group 2); a console and a wheel inside the dome; facing +z
 static func _saucer(k: ArtKit) -> void:
 	k.paint(Color("8b5cd6"), 0.35, 0.3); k.lathe(PackedVector2Array([Vector2(0.0, -0.95), Vector2(0.95, -0.92), Vector2(1.9, -0.78), Vector2(2.65, -0.5), Vector2(3.18, -0.18)]), 40)
-	k.paint(Color("ffcf33"), 0.3, 0.28); k.lathe(PackedVector2Array([Vector2(3.18, -0.18), Vector2(3.38, -0.05), Vector2(3.4, 0.08), Vector2(3.26, 0.2)]), 40)
-	k.paint(Color("f3f0ea"), 0.25, 0.25); k.lathe(PackedVector2Array([Vector2(3.26, 0.2), Vector2(2.75, 0.38), Vector2(2.15, 0.5), Vector2(1.78, 0.56), Vector2(0.0, 0.57)]), 40)
-	k.paint(Color("c9a8ff"), 0.4, 0.3); k.at(Vector3(0, 0.58, 0)); k.torus(1.74, 0.1, 40, 8); k.pop()
+	k.paint(BAND, 0.3, 0.28); k.lathe(PackedVector2Array([Vector2(3.18, -0.18), Vector2(3.38, -0.05), Vector2(3.4, 0.08), Vector2(3.26, 0.2)]), 40)
+	k.paint(HULL, 0.25, 0.25); k.lathe(PackedVector2Array([Vector2(3.26, 0.2), Vector2(2.75, 0.38), Vector2(2.15, 0.5), Vector2(1.78, 0.56), Vector2(0.0, 0.57)]), 40)
+	k.paint(COLLAR, 0.4, 0.3); k.at(Vector3(0, 0.58, 0)); k.torus(1.74, 0.1, 40, 8); k.pop()
 	k.paint(Color("6a3fb8"), 0.35, 0.35); k.at(Vector3(0, -0.95, 0), Vector3(PI, 0, 0)); k.cyl(0.85, 0.55, 0.35, 24); k.pop()
 	k.paint(Color("7ff0ff"), 0.0, 0.4, ArtKit.PLAIN, 0, 0.8); k.at(Vector3(0, -1.0, 0)); k.torus(0.72, 0.06, 24, 5); k.pop()
 	for i in 12:   # the portholes round the yellow band
@@ -210,10 +214,10 @@ static func _saucer(k: ArtKit) -> void:
 		k.toward(c, d); k.at(Vector3.ZERO, Vector3(-PI / 2, 0, 0)); k.paint(Color("3b2a6a"), 0.5, 0.4); k.torus(0.17, 0.04, 14, 5)
 		k.paint(Color("fff1a8") if i % 2 else Color("9ff6ff"), 0.0, 0.4, ArtKit.PLAIN, 0, 1.0); k.cyl(0.15, 0.15, 0.02, 14); k.pop(); k.pop()
 	for sx: float in [-1.0, 1.0]:   # the wings, and a cone on each
-		k.paint(Color("f3f0ea"), 0.25, 0.25); k.rbox(Vector3(1.6, 0.18, 1.4), Vector3(sx * 3.75, 0.0, -0.35), 0.08)
+		k.paint(HULL, 0.25, 0.25); k.rbox(Vector3(1.6, 0.18, 1.4), Vector3(sx * 3.75, 0.0, -0.35), 0.08)
 		k.paint(Color("8b5cd6"), 0.35, 0.3); k.rbox(Vector3(1.62, 0.05, 1.42), Vector3(sx * 3.75, -0.1, -0.35), 0.02)
 		k.toward(Vector3(sx * 4.45, 0.12, -0.2), Vector3(0, 0, 1)); k.at(Vector3.ZERO, Vector3(-PI / 2, 0, 0))
-		k.paint(Color("f3f0ea"), 0.25, 0.25); k.lathe(PackedVector2Array([Vector2(0.28, -0.5), Vector2(0.3, 0.0), Vector2(0.18, 0.55)]), 14)
+		k.paint(HULL, 0.25, 0.25); k.lathe(PackedVector2Array([Vector2(0.28, -0.5), Vector2(0.3, 0.0), Vector2(0.18, 0.55)]), 14)
 		k.paint(Color("b48cff"), 0.3, 0.3); k.lathe(PackedVector2Array([Vector2(0.18, 0.55), Vector2(0.08, 0.85), Vector2(0.0, 0.95)]), 14); k.pop(); k.pop()
 	for q in [[-1.05, -0.38], [0.0, -0.48], [1.05, -0.38]]:   # the jets behind
 		k.toward(Vector3(q[0], q[1], -2.75), Vector3(0, 0, -1)); k.at(Vector3.ZERO, Vector3(-PI / 2, 0, 0))

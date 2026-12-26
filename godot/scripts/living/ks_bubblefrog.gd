@@ -541,7 +541,7 @@ static func _slap(t: ToyFoes, e: Enemies.Foe) -> void:
 	var to := Vector2(p.pos.x - e.pos.x, p.pos.z - e.pos.z); var d := to.length()
 	k.tng_t = 0.0; k.tng_l = clampf(d - TONGUE_P.z - Player.R * 0.5, 0.5, float(TONGUE.reach) + 0.3)
 	LivingFx.sfx_near("toy_frog_tongue", LivingFoes.world_of(e, TONGUE_P), 1.0, 0.05)
-	if d < TONGUE_P.z + float(TONGUE.reach) + Player.R and LivingFoes.faces(e, to, 0.6) and absf(p.pos.y - e.pos.y) < 1.5:
+	if LivingFoes.strikes(e, d, to, TONGUE_P.z + float(TONGUE.reach) + Player.R, 0.6, 1.5):
 		LivingFoes.hit_you(e, float(TONGUE.dmg), e.pos, 2.5)
 	LivingFoes.done(e, 1.0)
 ## shot in its sac while it swells: it goes down, no giant bubble this time

@@ -71,6 +71,10 @@ var _off := [Vector3.ZERO, Vector3.ZERO]; var _had := [false, false]; var _pt :=
 var _blink_t := 2.0; var _blink := 0.0
 var _q := [Vector3.ZERO, Vector3.ZERO]; var _qv := [Vector3.ZERO, Vector3.ZERO]   # the ponytail's middle and tip, in the world
 var fall := 0.0                # fallen: 0 on its feet .. 1 on the ground
+var prone := 0.0               # (2-N, 1.107.0) lying behind a gun: 0 on its feet .. 1 flat on its front, up on its elbows
+var bed := 0.0                 # ...and how high what its elbows are on is over the ground
+var braced := 0.0              # standing at a gun on its post: squared up to it, a foot back, the knees given (0 to 1)
+var squat := 0.0               # ...and how much lower than it stands, under one that points up (m)
 var fade := 1.0
 var _axes: Array = []          # each hand's own axes at rest (its knuckles' way, its palm's, its thumb's)
 var _fr := {}                  # each limb bone's frame at rest
@@ -95,7 +99,7 @@ func set_kind(k: String) -> void:
 	if k == kind: return
 	kind = k; L = HeroArt.LOOKS[k]; R = HeroArt.rest(k); fade = 1.0; _room = false; _blink = 0.0
 	mat = HeroArt.material(k); cast = HeroArt.material(k); mi.visible = true
-	mi.mesh = HeroArt.mesh(k); mi.material_override = mat; stand.mesh = HeroArt.mesh(k, true); stand.material_override = cast
+	mi.mesh = HeroArt.mesh(k); mi.material_override = cloak if cloak != null else mat; stand.mesh = HeroArt.mesh(k, true); stand.material_override = cast
 	_axes = []
 	for sx: float in [-1.0, 1.0]:
 		var ha := HeroArt.HA_L if sx < 0.0 else HeroArt.HA_R; var D := ((R[ha] as Vector3) - (R[ha - 1] as Vector3)).normalized()
@@ -143,7 +147,7 @@ func _ground(x: float, y: float, z: float, nap := false) -> float:
 	return g if size == 1.0 else at.y + (g - _feet.y) / size
 
 ## stood afresh (a stage begun, moved somewhere else at once): nothing of the way it was before is left in it
-func reset() -> void: _new = true; fall = 0.0; low = 0.0; lean = Vector2.ZERO; run_k = 0.0; moving = false; air_t = 0.0; open = 1.0 if how == "chute" else 0.0
+func reset() -> void: _new = true; fall = 0.0; prone = 0.0; braced = 0.0; squat = 0.0; low = 0.0; lean = Vector2.ZERO; run_k = 0.0; moving = false; air_t = 0.0; open = 1.0 if how == "chute" else 0.0
 
 ## how the body is drawn and what casts its shadow. room: stage 5, whose sun casts everything's own shadow (the body itself
 ## then); else the moon's, cast by the plain body alone: on its own layers, as the zombies' (ZombieArt)
@@ -166,12 +170,25 @@ func make_canopy() -> void:
 	if canopy != null: return
 	canopy = MeshInstance3D.new(); canopy.name = "HeroChute"; canopy.mesh = FigureArt.part("chute", 0, CHUTE_TINT); canopy.material_override = ToyBot.mat(); canopy.visible = false; add_child(canopy)
 
+## 악마의 날개 on its back (1.107.0, Wings, WingArt), or none: how far they are spread, how many beats they have made, how still they
+## are held, and how far round the crosshair is to be kept clear of them (WingArt.look), as its driver says each frame
+var wings: WingArt = null
+var wing_open := 0.0; var wing_beat := 0.0; var wing_calm := 0.0; var wing_hole := 0.0
+func wear_wings(on_: bool) -> void:
+	if on_ and wings == null: wings = WingArt.new(); add_child(wings)
+	elif not on_ and wings != null: wings.queue_free(); wings = null
+func _wing(dt: float) -> void:
+	if wings == null: return
+	wings.visible = fade > 0.02; wings.look(fade, wing_hole, _room)
+	wings.pose(Transform3D(G[CHEST], P[CHEST]), wing_open, wing_beat, clampf(vel.y / 5.0, -1.0, 2.0), Vector2(vel.x, vel.z).length(), dt, wing_calm)
+
 ## a speck before the eye with every part of it drawn: the first frame it is seen in finds its shaders ready (View3.pick)
 func speck(eye: Transform3D) -> void:
 	visible = true; fade = 1.0; mat.set_shader_parameter("fade", 1.0); mi.visible = true; global_transform = Transform3D(Basis.from_scale(Vector3.ONE * 0.001), eye * Vector3(0, 0, -0.6))
 	under.visible = true; under.global_transform = global_transform
 	for i in 3: under.multimesh.set_instance_transform(i, Transform3D.IDENTITY); under.multimesh.set_instance_color(i, Color(0, 0, 0, 0.02))
 	if canopy != null: canopy.visible = true; canopy.transform = Transform3D.IDENTITY
+	if wings != null: wings.visible = true; wings.look(1.0, 0.0, _room)
 
 var open := 0.0; var _sway := 0.0
 func _glide(dt: float) -> void:
@@ -202,7 +219,7 @@ static func _under_mat() -> Material:
 func _shade_under() -> void:
 	under.visible = under_k > 0.0 and fade > 0.4 and how != "ride" and how != "chute"
 	if not under.visible: return
-	under.global_transform = Transform3D(Basis.IDENTITY, at) if size == 1.0 else Transform3D(Basis.from_scale(Vector3.ONE * size), _feet); var mm := under.multimesh; var hp := at + Basis(Vector3.UP, yaw) * P[HIPS]; var lie := smoothstep(0.4, 1.0, fall)
+	under.global_transform = Transform3D(Basis.IDENTITY, at) if size == 1.0 else Transform3D(Basis.from_scale(Vector3.ONE * size), _feet); var mm := under.multimesh; var hp := at + Basis(Vector3.UP, yaw) * P[HIPS]; var lie := smoothstep(0.4, 1.0, maxf(fall, prone))
 	for i in 3:
 		var p := hp if i == 2 else ft[i].p; var g := _ground_under(p); var h := clampf(p.y - g - (float((R[HIPS] as Vector3).y) if i == 2 and lie <= 0.0 else 0.0), 0.0, 3.0)
 		var y := yaw + hip_y if i == 2 else ft[i].y; var sz := Vector3(0.24, 1.0, 0.42) if i < 2 else Vector3(0.95, 1.0, 0.8).lerp(Vector3(1.0, 1.0, 1.9), lie); var a := (0.62 if i < 2 else 0.4) * exp(-h * (9.0 if i < 2 else 2.2)) * under_k * fade
@@ -215,6 +232,13 @@ func _ground_under(p: Vector3) -> float:
 func set_fade(f: float) -> void:
 	if absf(f - fade) < 0.004 and not (f == 1.0 and fade != 1.0) and not (f == 0.0 and fade != 0.0): return
 	fade = f; mat.set_shader_parameter("fade", f); mi.visible = f > 0.0
+	if cloak != null: cloak.set_shader_parameter("there", f)
+
+## 바람걸음's glass over it (1.107.0, Cloak), its own look given back with null
+var cloak: ShaderMaterial = null
+func wrap(m: ShaderMaterial) -> void:
+	cloak = m; mi.material_override = m if m != null else mat
+	if m != null: m.set_shader_parameter("bones", rows); m.set_shader_parameter("there", fade)
 
 # =====================================================================================================================
 # sums
@@ -276,12 +300,15 @@ func step(dt: float) -> void:
 		"ride": _ride(dt)
 		"float", "chute", "held": _hang(dt)
 		"down": _lie(dt)
+		"prone": _prone(dt)
 		_:
 			if fall > 0.0: fall = maxf(0.0, fall - dt / 0.45)
+			if prone > 0.0: prone = maxf(0.0, prone - dt / 0.5)
 			if ground: _walk(dt, s, lv)
 			else: _air(dt)
 			_hips(dt, s)
 			if fall > 0.0: var u := smoothstep(0.0, 1.0, fall); var l := _lain(); P[HIPS] = P[HIPS].lerp(l.origin, u); G[HIPS] = Basis(G[HIPS].get_rotation_quaternion().slerp(l.basis.get_rotation_quaternion(), u))   # (up off the ground, the way it went down)
+			if prone > 0.0: var u := smoothstep(0.0, 1.0, prone); var l := _flat(); P[HIPS] = P[HIPS].lerp(l.origin, u); G[HIPS] = Basis(G[HIPS].get_rotation_quaternion().slerp(l.basis.get_rotation_quaternion(), u))
 	_trunk(dt)
 	_arms(dt)
 	_legs()
@@ -289,7 +316,7 @@ func step(dt: float) -> void:
 	_face(dt)
 	_skin()
 	_shade_under()
-	_glide(dt)
+	_glide(dt); _wing(dt)
 
 func _start() -> void:
 	_new = false; base_y = at.y; stood = yaw; hip_y = 0.0; _v0 = vel; low = 0.0; phase = 0.2; moving = false; _had = [false, false]; _off = [Vector3.ZERO, Vector3.ZERO]
@@ -305,7 +332,7 @@ func _floor(p: Vector3) -> float:
 ## where a foot stands when the hero does: [its place, its yaw], the left foot ahead and the right one back and turned out
 ## as far as the chest is turned for the weapon
 func _stance(f: Foot) -> Array:
-	var bl := clampf(blade / 0.5, 0.0, 1.0); var w := 0.125 * lerpf(1.0, float(L.k), 0.8)
+	var bl := maxf(clampf(blade / 0.5, 0.0, 1.0), 0.75 * braced); var w := 0.125 * lerpf(1.0, float(L.k), 0.8) * (1.0 + 0.35 * braced + 0.5 * squat)
 	var o := Vector3(-w, 0.0, -0.015 - 0.14 * bl) if f.sx < 0.0 else Vector3(w + 0.015 * bl, 0.0, 0.02 + 0.13 * bl)
 	var p := at + Basis(Vector3.UP, stood) * o; p.y = _floor(p)
 	return [p, stood + (0.14 - 0.12 * bl if f.sx < 0.0 else -0.16 - 0.42 * bl)]
@@ -387,7 +414,7 @@ func _hang_feet(dt: float, H: Basis, l: Vector3, r: Vector3, tl: float, tr: floa
 ## where the hips are over the feet: lower running than standing, up and down with each step, down as far as a planted leg asks
 func _hips(dt: float, s: float) -> void:
 	var bl := clampf(blade / 0.5, 0.0, 1.0); var du := duty(maxf(s, 0.5))
-	var drop := lerpf(0.035 + 0.03 * bl, 0.07, run_k) + 0.02 * sprint + dip * 1.5 + stun * 0.07
+	var drop := lerpf(0.035 + 0.03 * bl, 0.07, run_k) + 0.02 * sprint + dip * 1.5 + stun * 0.07 + 0.035 * braced + squat
 	var amp := lerpf(-0.014, lerpf(0.026, 0.036, sprint), smoothstep(1.8, 3.6, s)) * (run_k if moving else 0.0)   # (walking, the hips are highest over the foot; running, lowest)
 	var bounce := -amp * cos(TAU * 2.0 * (phase - du * 0.5))
 	var idle := 0.004 * sin(clock * 1.7) * (1.0 - run_k)
@@ -442,6 +469,7 @@ func _hang(dt: float) -> void:
 
 ## fallen (the fight lost, or the ten seconds of a coin): the knees go, then it topples forward onto its side, and lies there
 func _lie(dt: float) -> void:
+	if prone > 0.0: fall = maxf(fall, 0.75 * prone); prone = maxf(0.0, prone - dt / 0.3)   # (it lay already)
 	fall = minf(1.0, fall + dt / 0.85); moving = false; low = 0.0; run_k = lerpf(run_k, 0.0, 1.0 - exp(-dt * 6.0))
 	var a := smoothstep(0.0, 0.45, fall); var b := smoothstep(0.3, 0.95, fall); b *= b
 	var l := _lain(); P[HIPS] = l.origin; G[HIPS] = l.basis
@@ -456,6 +484,24 @@ func _lain() -> Transform3D:
 	var y0: float = (R[HIPS] as Vector3).y - 0.05; var y := lerpf(lerpf(y0, 0.47 * k, a), 0.135, b)
 	return Transform3D(Basis(Vector3.UP, hip_y * (1.0 - b) + 0.25 * b) * Basis(Vector3.RIGHT, -0.18 * a * (1.0 - b) - 1.36 * b) * Basis(Vector3.UP, 0.55 * b), Vector3(-0.05 * b, y, lerpf(0.04 * a, -0.2, b)))
 
+## down behind a gun that stands on the ground (2-N): onto a knee, then flat on its front, up on its elbows, the legs out behind,
+## which come after as it is swung round
+var _trail := 0.0
+func _prone(dt: float) -> void:
+	if fall > 0.0: fall = maxf(0.0, fall - dt / 0.45)
+	moving = false; low = 0.0; run_k = lerpf(run_k, 0.0, 1.0 - exp(-dt * 6.0)); stood = yaw; _mid = _mid.lerp(Vector3.ZERO, 1.0 - exp(-dt * 6.0))
+	if prone < 0.3: _trail = yaw
+	_trail = yaw + clampf(wrapf(lerp_angle(_trail, yaw, 1.0 - exp(-dt * 3.2)) - yaw, -PI, PI), -0.34, 0.34); hip_y = lerpf(hip_y, wrapf(_trail - yaw, -PI, PI), 1.0 - exp(-dt * 10.0))
+	var l := _flat(); P[HIPS] = l.origin; G[HIPS] = l.basis; var a := smoothstep(0.0, 0.5, prone); var b := smoothstep(0.35, 1.0, prone); var H := Basis(Vector3.UP, yaw + hip_y); var k: float = L.k
+	for f in ft:   # (the left leg straight out behind, the right one a little drawn up beside it)
+		var knee := Vector3(f.sx * 0.14, 0.0, 0.12 + 0.16 * f.sx); var out := Vector3(-0.17, 0.0, 1.0 * k) if f.sx < 0.0 else Vector3(0.33, 0.0, 0.90 * k); var g := at + H * knee.lerp(out, b); g.y = _floor(g) + 0.03 * b
+		f.on = false; f.u = 1.0; f.p = f.p.lerp(g, 1.0 - exp(-dt * 14.0)) if prone < 1.0 else f.p.lerp(g, 1.0 - exp(-dt * 7.0)); f.y = lerp_angle(f.y, yaw + hip_y - f.sx * 0.42 * b, 1.0 - exp(-dt * 8.0)); f.tilt = lerpf(f.tilt, 0.6 * a + 0.72 * b, 1.0 - exp(-dt * 11.0))
+
+## where the hips are, lying behind a gun as far as `prone`
+func _flat() -> Transform3D:
+	var a := smoothstep(0.0, 0.5, prone); var b := smoothstep(0.35, 1.0, prone); var k: float = L.k
+	return Transform3D(Basis(Vector3.UP, hip_y) * Basis(Vector3.RIGHT, -0.34 * a * (1.0 - b) - 1.44 * b), Vector3(0.0, lerpf(lerpf((R[HIPS] as Vector3).y - 0.05, 0.50 * k, a), 0.148, b), 0.10 * a * (1.0 - b)))
+
 # ---------------- the trunk ----------------
 func _trunk(dt: float) -> void:
 	var sw := cos(TAU * phase) * (run_k if moving else 0.0); var br := sin(clock * 1.7) * (1.0 - run_k)
@@ -465,13 +511,16 @@ func _trunk(dt: float) -> void:
 	var hp := clampf(pitch * 0.92, -1.05, 0.95); var hr := -0.17 * cheek; var hy := 0.05 * cheek
 	if how == "ride": cy = clampf(cy, hip_y - 1.0, hip_y + 1.0)
 	if stun > 0.0: cp -= 0.16 * stun; hp -= (0.35 + 0.1 * sin(clock * 3.1)) * stun; hr += 0.22 * sin(clock * 2.3) * stun; cy += 0.12 * sin(clock * 1.7) * stun
-	cp += 0.012 * br - 0.05 * sprint - jolt.x * 3.0; var cr := -jolt.z * 4.0
+	cp *= 1.0 - 0.55 * braced; cp += 0.012 * br - 0.05 * sprint - jolt.x * 3.0 - (0.13 + 0.10 * ads) * braced; var cr := -jolt.z * 4.0
 	if stoop != 0.0 or chin != 0.0: cp += 0.22 * chin - stoop; hp += chin - 0.62 * stoop
 	var chest := _tilt(1.0) * Basis(Vector3.UP, cy) * Basis(Vector3.RIGHT, cp) * Basis(Vector3.BACK, cr)
 	var head := _tilt(0.2) * Basis(Vector3.UP, hy) * Basis(Vector3.RIGHT, hp - 0.07 * cheek + jolt.x * 2.0) * Basis(Vector3.BACK, hr + cr * 0.6)
 	if down > 0.0:   # (limp: along with the hips, the head turned to one side)
 		chest = Basis(chest.get_rotation_quaternion().slerp((G[HIPS] * Basis(Vector3.RIGHT, -0.28 * (1.0 - down)) * Basis(Vector3.UP, 0.12)).get_rotation_quaternion(), minf(1.0, down * 1.6)))
 		head = Basis(head.get_rotation_quaternion().slerp((chest * Basis(Vector3.UP, 0.75) * Basis(Vector3.RIGHT, 0.12)).get_rotation_quaternion(), minf(1.0, down * 1.6)))
+	if prone > 0.0:   # (up on its elbows behind the gun, its head up along it)
+		var u := smoothstep(0.12, 1.0, prone); var up := Basis(Vector3.UP, hip_y * 0.35) * Basis(Vector3.RIGHT, -0.88 + pitch * 0.45 - jolt.x * 2.0 + 0.008 * br) * Basis(Vector3.BACK, -0.05 * ads); var to := Basis(Vector3.UP, 0.05 * ads) * Basis(Vector3.RIGHT, hp - 0.06 + jolt.x) * Basis(Vector3.BACK, -0.15 * ads)
+		chest = Basis(chest.get_rotation_quaternion().slerp(up.get_rotation_quaternion(), u)); head = Basis(head.get_rotation_quaternion().slerp(to.get_rotation_quaternion(), u))
 	G[CHEST] = chest; G[HEAD] = head
 	G[SPINE] = Basis(G[HIPS].get_rotation_quaternion().slerp(chest.get_rotation_quaternion(), 0.5)); G[NECK] = Basis(chest.get_rotation_quaternion().slerp(head.get_rotation_quaternion(), 0.45))
 	for b: int in [SPINE, CHEST, NECK, HEAD]: _on(b)
@@ -516,7 +565,7 @@ func _arms(dt: float) -> void:
 		if over > 0.0:   # (the shoulder goes with it: up to 6 cm)
 			var arm := s0 - P[cl]; var mv := to.normalized() * minf(over, 0.062); mv -= arm.normalized() * mv.dot(arm.normalized())
 			G[cl] = Basis(Quaternion(arm.normalized(), (arm + mv).normalized())) * ch; s0 = P[cl] + G[cl] * ((R[ua] as Vector3) - (R[cl] as Vector3))
-		var e := bend(s0, w2, l1, l2, pole); var wr: Vector3 = e[1]; var el: Vector3 = e[0] if fall <= 0.0 else off_floor(s0, e[0], wr, 0.05 + _floor(at) - at.y); var d1 := (wr - s0).normalized(); var bulge := (el - s0) - d1 * (el - s0).dot(d1)
+		var e := bend(s0, w2, l1, l2, pole); var wr: Vector3 = e[1]; var el: Vector3 = e[0] if fall <= 0.0 and prone <= 0.0 else off_floor(s0, e[0], wr, 0.05 + _floor(at) - at.y + bed * smoothstep(0.5, 1.0, prone)); var d1 := (wr - s0).normalized(); var bulge := (el - s0) - d1 * (el - s0).dot(d1)
 		if bulge.length_squared() < 1e-6: bulge = pole
 		P[ua] = s0; G[ua] = _frame(el - s0, bulge) * (_fr[ua] as Basis); P[ua + 1] = el; var fa := _frame(wr - el, bulge) * (_fr[ua + 1] as Basis)
 		# (the forearm rolls half as far as the hand does)
@@ -530,9 +579,9 @@ func _hand_now(i: int) -> Basis: return G[HeroArt.HA_L if i == 0 else HeroArt.HA
 ## has come `had` already: 0 within reach (the arm all but straight, its shoulder a little forward with it: _arms)
 func short(i: int, g: Array, back: Vector3, had: float) -> float:
 	var cl := HeroArt.CL_L if i == 0 else HeroArt.CL_R; var hs: float = L.hand; var d: Vector3 = (g[1] as Vector3).normalized(); var pn: Vector3 = g[2]; pn = (pn - d * pn.dot(d)).normalized()
-	var s0 := P[cl] + G[CHEST] * ((R[cl + 1] as Vector3) - (R[cl] as Vector3)); var at_: Vector3 = g[0]
-	if size == 1.0: s0 = global_transform * s0
-	else: var T := global_transform.affine_inverse(); at_ = T * at_; d = (T.basis * d).normalized(); pn = (T.basis * pn).normalized(); back = (T.basis * back).normalized()   # (small: in the body's own space, where its arms are as long as ever)
+	var s0 := P[cl] + G[CHEST] * ((R[cl + 1] as Vector3) - (R[cl] as Vector3)); var at_: Vector3 = g[0]   # (where it faces now: what it holds has turned already, and the step that turns the body comes after this. 1.106.0)
+	if size == 1.0: s0 = at + Basis(Vector3.UP, yaw) * s0
+	else: var T := Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3.ONE * size), at).affine_inverse(); at_ = T * at_; d = (T.basis * d).normalized(); pn = (T.basis * pn).normalized(); back = (T.basis * back).normalized()   # (small: in the body's own space, where its arms are as long as ever)
 	var w := at_ - back * had - (d * 0.068 + pn * 0.031) * hs
 	var l := ((R[cl + 1] as Vector3).distance_to(R[cl + 2]) + (R[cl + 2] as Vector3).distance_to(R[cl + 3])) * 0.955 + 0.045; var v := w - s0
 	if v.length() <= l: return 0.0
@@ -562,7 +611,8 @@ func _legs() -> void:
 		var l1 := (R[th] as Vector3).distance_to(R[th + 1]); var l2 := (R[th + 1] as Vector3).distance_to(R[th + 2])
 		var ky := lerp_angle(hip_y, fy, 0.55); var pole := Basis(Vector3.UP, ky) * Vector3(f.sx * (0.12 if how != "ride" else 0.9), 0.0, -1.0)
 		if how == "down" or fall > 0.0: pole = pole.lerp(G[HIPS] * Vector3(f.sx * 0.35, 0.0, -1.0), smoothstep(0.3, 0.9, fall))
-		var e := bend(j, an, l1, l2, pole); var ank: Vector3 = e[1]; var kn: Vector3 = e[0] if fall <= 0.0 else off_floor(j, e[0], ank, 0.075 + _floor(at) - at.y); var d1 := (ank - j).normalized(); var bulge := (kn - j) - d1 * (kn - j).dot(d1)
+		if prone > 0.0: pole = pole.lerp(G[HIPS] * Vector3(0.35 * f.sx if f.sx < 0.0 else 1.1, 0.0, -1.0), smoothstep(0.4, 0.95, prone))
+		var e := bend(j, an, l1, l2, pole); var ank: Vector3 = e[1]; var kn: Vector3 = e[0] if fall <= 0.0 and prone <= 0.0 else off_floor(j, e[0], ank, 0.075 + _floor(at) - at.y); var d1 := (ank - j).normalized(); var bulge := (kn - j) - d1 * (kn - j).dot(d1)
 		if bulge.length_squared() < 1e-6: bulge = pole
 		G[th] = _frame(kn - j, bulge) * (_fr[th] as Basis); P[th + 1] = kn; G[th + 1] = _frame(ank - kn, bulge) * (_fr[th + 1] as Basis); P[th + 2] = ank
 		var F := Basis(Vector3.UP, fy); G[th + 2] = F * Basis(Vector3.RIGHT, -f.tilt); P[th + 3] = ank + G[th + 2] * ((R[th + 3] as Vector3) - (R[th + 2] as Vector3))
@@ -600,3 +650,4 @@ func _skin() -> void:
 		var bs := G[b]; var o := P[b] - bs * (R[b] as Vector3); var k := b * 3
 		rows[k] = Vector4(bs.x.x, bs.y.x, bs.z.x, o.x); rows[k + 1] = Vector4(bs.x.y, bs.y.y, bs.z.y, o.y); rows[k + 2] = Vector4(bs.x.z, bs.y.z, bs.z.z, o.z)
 	mat.set_shader_parameter("bones", rows); cast.set_shader_parameter("bones", rows)
+	if cloak != null: cloak.set_shader_parameter("bones", rows)

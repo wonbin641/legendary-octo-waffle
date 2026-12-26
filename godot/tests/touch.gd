@@ -5,7 +5,7 @@ extends Node
 ## box, and on the fire button in a fight. It needs a real window (a phone's size cannot be had headless):
 ## xvfb-run -a -s "-screen 0 2400x1080x24" godot --rendering-driver opengl3 --resolution 2400x1080 --path godot res://tests/touch.tscn
 ## (the 초기화면's checks alone, for a version that runs only the checks of what it changed (CLAUDE.md) and changed only it: ... res://tests/touch.tscn -- --only=title; 1.74.0's,
-## the skill game-detail-bar's on the phone: -- --only=skill, after the 초기화면's; 1.93.0's records: -- --only=records, after them too; 1.95.0's 3인칭 and the hero: -- --only=view3, the same; stage 6: -- --only=realm, the same; the elf's scope, stage 6's law: -- --only=law, the same; 작아지는 약's button: -- --only=potion, the same, (다음 버전))
+## the skill game-detail-bar's on the phone: -- --only=skill, after the 초기화면's; 1.93.0's records: -- --only=records, after them too; 1.95.0's 3인칭 and the hero: -- --only=view3, the same; stage 6: -- --only=realm, the same; the elf's scope, stage 6's law: -- --only=law, the same; 1-3's duel, 1.107.0: -- --only=duel, the same; 2-N's machine guns, 1.107.0: -- --only=posts, the same; 작아지는 약's button: -- --only=potion, the same, (다음 버전))
 ## Its final checks (run 50 times or more and never failed: final_check, 1.90.0) are told only by the final test, which runs only when
 ## the owner says "최종 테스트 돌려" or with the full tests of a version whose middle number is a multiple of 30: the same command with res://tests/final/final_touch.tscn (final/README.md)
 
@@ -36,7 +36,7 @@ func _tell(name: String, ok: bool, info) -> void:
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): an error no check expected
 ## fails the run, as does a run that told no check, an --only that names no block of it, or a run that never ends
 var watch = preload("res://tests/watch.gd").new()
-const ONLY := ["title", "skill", "records", "view3", "realm", "law", "potion"]
+const ONLY := ["title", "skill", "records", "view3", "realm", "law", "duel", "posts", "potion"]
 const LIMIT_S := 900.0
 ## the run's own checks (watch.verdicts): not in the ledger
 func _harness(name: String, ok: bool, info = "") -> void:
@@ -137,7 +137,7 @@ func _ready() -> void:
 	await _tap((tbs[1] as Rect2).get_center()); await _frames(3)
 	var t_hard: bool = ui.cur == "menu" and Store.mode() == "hard" and not main.guns.auto_fire and not main.guns.corpse_shot
 	main._back(); await _frames(); var t_back: bool = ui.cur == "title" and main.state == "menu"
-	check("the 초기화면 on the phone (1.68.0): the game opens on it, its three boxes on the screen, apart and big enough for a finger; a tap on 이지모드 goes into the 메인메뉴 with auto-fire and the corpse shot on, on 하드모드 with both off; the top line's chip and the back button go back to it",
+	final_check("the 초기화면 on the phone (1.68.0): the game opens on it, its three boxes on the screen, apart and big enough for a finger; a tap on 이지모드 goes into the 메인메뉴 with auto-fire and the corpse shot on, on 하드모드 with both off; the top line's chip and the back button go back to it",
 		t_open and t_issues.is_empty() and tbs.all(func(r): return (r as Rect2).size.x >= 300.0 and (r as Rect2).size.y >= 60.0) and t_easy and t_chip and t_hard and t_back, [t_open, t_issues, tbs, t_easy, t_chip, t_hard, t_back])
 	# (on in 이지모드, as the phone app has always played: the finger pressed on its box and moved a little before it is lifted.
 	# The words a mouse over the box brings, 1.69.0, do not come with a finger, which Godot passes on as a mouse's too)
@@ -181,12 +181,14 @@ func _ready() -> void:
 		oo_q == ["dlg", "old_out"] and oo_issues.is_empty() and oo_btns.all(func(r): return (r as Rect2).size.x >= 44.0 and (r as Rect2).size.y >= 44.0) and oo_kept == ["menu", 500, false],
 		[oo_q, oo_issues, oo_btns, oo_kept])
 	Store.save = oo_keep; Store.persist()
-	if "--only=title" in OS.get_cmdline_user_args() or "--only=skill" in OS.get_cmdline_user_args() or "--only=records" in OS.get_cmdline_user_args() or "--only=view3" in OS.get_cmdline_user_args() or "--only=realm" in OS.get_cmdline_user_args() or "--only=law" in OS.get_cmdline_user_args() or "--only=potion" in OS.get_cmdline_user_args():   # (CLAUDE.md: a version that doesn't run the full tests runs the checks of what it changed: here the 초기화면's, or 1.74.0's or 1.93.0's after them)
+	if "--only=title" in OS.get_cmdline_user_args() or "--only=skill" in OS.get_cmdline_user_args() or "--only=records" in OS.get_cmdline_user_args() or "--only=view3" in OS.get_cmdline_user_args() or "--only=realm" in OS.get_cmdline_user_args() or "--only=law" in OS.get_cmdline_user_args() or "--only=duel" in OS.get_cmdline_user_args() or "--only=posts" in OS.get_cmdline_user_args() or "--only=potion" in OS.get_cmdline_user_args():   # (CLAUDE.md: a version that doesn't run the full tests runs the checks of what it changed: here the 초기화면's, or 1.74.0's or 1.93.0's after them)
 		if "--only=skill" in OS.get_cmdline_user_args(): await _skill_check()
 		if "--only=records" in OS.get_cmdline_user_args(): await _records_check()
 		if "--only=view3" in OS.get_cmdline_user_args(): await _view3_check()
 		if "--only=realm" in OS.get_cmdline_user_args(): await _realm_check()
-		if "--only=law" in OS.get_cmdline_user_args(): await _law_check(); await _forge_check()
+		if "--only=law" in OS.get_cmdline_user_args(): await _law_check(); await _forge_check(); await _skills_check(); await _demon_check()
+		if "--only=duel" in OS.get_cmdline_user_args(): await _duel_check()
+		if "--only=posts" in OS.get_cmdline_user_args(): await _posts_check()
 		if "--only=potion" in OS.get_cmdline_user_args(): await _potion_check()
 		main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 		_end(); return
@@ -403,6 +405,9 @@ func _ready() -> void:
 	await _view3_check()   # (1.95.0: 3인칭 and the hero, after them all)
 	await _law_check()   # (1.101.0: the elf's scope)
 	await _forge_check()   # (1.102.0: the dwarf's giant turret)
+	await _skills_check()   # (1.107.0: the elf's 바람걸음 and the orc's 전쟁의 포효)
+	await _duel_check()   # (1-3's duel, 1.107.0)
+	await _posts_check()   # (1.107.0: 2-N's machine guns)
 	await _potion_check()   # ((다음 버전): 작아지는 약 and 돌아오는 약)
 	main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 	_end()
@@ -756,4 +761,131 @@ func _potion_check() -> void:
 	await _tap(main._touch_buttons().fire[0]); await game_.call(0.4); did.push_back(main.game.stats.shots > shots); await _tap(at); await game_.call(0.4); did.append_array([pt.on, pt.to_small]); await game_.call(5.0); did.append_array([pt.on, P.size, P.hp])
 	check("작아지는 약 on the phone: a button more in a fight once 5-2 is cleared, in the toys' room too, a finger's size and clear of every other and the arrows; tapped it drinks the blue one, and for its five seconds the arrows walk you, 사격 shoots nothing and another tap is no second bottle; a tenth of your height with the same health, you shoot, and the same button brings you back",
 		names == [false, true, true] and clash.is_empty() and sizes.all(func(d: float) -> bool: return d >= 44.0) and did == [true, true, 1, true, 0, 1, false, 0.1, 700.0, true, true, false, false, 1.0, 700.0], [names, clash, sizes, did])
+
+## 악마의 날개 and 악마의 속삭임 (1.107.0, the demon's, C-ㄷ-8, C-ㄷ-10; Wings, Whisper) by a finger: their two buttons, and 내려가기 while you are
+## in the air, a finger's size and clear of everything, in stage 1 and among stage 5's things to throw; a tap of jump throws you five
+## metres up, another there ten, 내려가기 held brings you down at once; the wings' button switches them off and on; the whisper's puts
+## the ball up, and says how long it has yet, or stops time
+func _demon_check() -> void:
+	var game_ := func(t: float) -> void:   # (so many seconds of the game's own time)
+		var t0: float = main.time
+		while main.time - t0 < t: await _frames(1)
+	main.to_menu(); await _frames(2); var keep: Dictionary = Store.save.duplicate(true); var set0 := [Store.settings.get("wings", true), Store.settings.get("whisper", "ball")]; main.picture.scene_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	var P: Player = main.player; var en: Enemies = main.enemies; var names := []; var clash := []; var did := []; Store.settings.wings = true; Store.settings.whisper = "ball"
+	for st: int in [9, 1]:
+		Store.save.law = Law.fix({"race": "demon", "done": Law.stages()}); Store.save.loadout = ["pistol", null, null, null, null, null, null]; main.command("touch"); main.command("start %d" % st); P.invuln = 1e9; await game_.call(0.8); await _tap(Vector2(450, 200)); await game_.call(0.3)
+		if st == 9: P.chute = false; en.wings.drop = false; P.pos = Vector3(0.0, 0.0, 20.0)
+		else: P.pos = Vector3(0.0, 0.0, 6.0)
+		for e in en.list: e.pos = Vector3(500.0, 0.0, 500.0); e.alert = false
+		P.vel = Vector3.ZERO; P.yaw = 0.0; P.pitch = 0.0; await game_.call(0.8); var row := [P.grounded, main._touch_buttons().has("down")]; await _tap(main._touch_buttons().jump[0]); await game_.call(0.4); var b: Dictionary = main._touch_buttons(); clash.append_array(_apart(b))
+		for k: String in ["whisper", "wings", "down"]: row.append_array([b.has(k) and float(b[k][1]) * 2.0 >= 44.0, b[k][2] if b.has(k) else ""])
+		names.push_back(row); P.pos.y = 0.0; P.vel = Vector3.ZERO; await game_.call(0.4)
+	var high := func() -> float: return P.pos.y - Phys.ground_at(P.pos.x, P.pos.y, P.pos.z, Player.R)
+	var at := func(k: String) -> Vector2: return main._touch_buttons()[k][0]
+	var lands := func() -> void: for i in 60: if not P.grounded: await game_.call(0.1)
+	var jump: Vector2 = at.call("jump"); await _tap(jump); await game_.call(0.55); var one: float = high.call(); await _tap(jump); await game_.call(0.6); var two: float = high.call(); did.append_array([one > 4.0 and one < 5.2, two > 8.0 and two < 10.8]); await game_.call(0.4); did.push_back(P.glide)
+	two = high.call(); await _press(at.call("down")); await game_.call(0.5); var low: float = high.call(); await _lift(at.call("down")); did.push_back(low < two - 1.8); await lands.call(); await game_.call(0.1); did.append_array([P.grounded, main._touch_buttons().has("down")])
+	await _tap(at.call("wings")); await game_.call(0.3); did.push_back(en.wings.on); await _tap(jump); await game_.call(0.25); did.push_back(high.call() > 0.4 and high.call() < 1.3); await game_.call(0.8); await _tap(at.call("wings")); await game_.call(0.3); did.append_array([en.wings.on, P.wings])
+	var w: Whisper = en.whisper; await _tap(at.call("whisper")); await game_.call(0.2); did.append_array([w.on, main.hudd.feed.any(func(f): return str(f[0]).begins_with("악마의 속삭임: 關係逆轉"))]); await _tap(at.call("whisper")); await game_.call(0.1); did.append_array([w.on, main.hudd.hint_text])
+	w.leave(); w.cd = 0.0; Whisper.pick("stop"); await _tap(at.call("whisper")); await game_.call(0.2); did.append_array([w.halts(), main.hudd.feed.any(func(f): return str(f[0]).begins_with("악마의 속삭임: 時間停止"))])
+	var yaw0: float = P.yaw; await _drag(Vector2(main.hud.size.x * 0.62, main.hud.size.y * 0.35), Vector2(90, 0)); await _frames(3); did.push_back(wrapf(P.yaw - yaw0, -PI, PI) < -0.05)
+	check("악마의 날개 and 악마의 속삭임 on the phone: once they are yours a button each, 날개 and 속삭임, and 내려가기 with them while you are in the air, a finger's size and clear of every other and the arrows, among stage 5's things to throw too; a tap of jump throws you five metres up and another ten, then you come slowly down; 내려가기 held brings you down at once, gone again on the ground; the wings' button off, you jump as anybody, and on again; the whisper's puts the ball up, and says how long it has yet, or stops time; a finger drawn over the screen still turns the view",
+		names == [[true, false, true, "속삭임", true, "날개", true, "내려가기"], [true, false, true, "속삭임", true, "날개", true, "내려가기"]] and clash.is_empty() and did == [true, true, true, true, true, false, false, true, true, true, true, true, true, "악마의 속삭임 · 5초 남음", true, true, true], [names, clash, did, one, two, low])
+	main.picture.scene_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; main.to_menu(); Store.save = keep; Store.settings.wings = set0[0]; Store.settings.whisper = set0[1]; Store.persist(); main.apply_settings(); await _frames(2)
+
+## 바람걸음 or 전쟁의 포효 (1.107.0, the elf's and the orc's, each in a game of its own; WindWalk, WarCry) by a finger: a button for it
+## once it is yours, 투명 or 포효, a finger's size and clear of everything, in stage 1 and among stage 5's things to throw; a tap
+## uses it, the next says how long it has yet or that it is used up; the view still turns under a finger there
+func _skills_check() -> void:
+	var game_ := func(t: float) -> void:   # (so many seconds of the game's own time)
+		var t0: float = main.time
+		while main.time - t0 < t: await _frames(1)
+	main.to_menu(); await _frames(2); var keep: Dictionary = Store.save.duplicate(true); main.picture.scene_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	var names := []; var clash := []; var sizes := []; var P: Player = main.player; var en: Enemies = main.enemies; var did := []
+	for q: Array in [["", 1, ""], ["elf", 9, "wind"], ["elf", 1, "wind"], ["orc", 9, "cry"], ["orc", 1, "cry"]]:
+		Store.save.law = Law.fix({"race": q[0], "done": Law.stages()}); Store.save.loadout = ["pistol", null, null, null, null, null, null]; main.command("touch"); main.command("start %d" % q[1]); P.invuln = 1e9; await game_.call(0.8); await _tap(Vector2(450, 200)); await game_.call(0.3)
+		var b: Dictionary = main._touch_buttons(); names.push_back([b.has("wind"), b.has("cry")]); clash.append_array(_apart(b))
+		if q[2] != "": sizes.append_array([float(b[q[2]][1]) * 2.0 >= 44.0, b[q[2]][2]])
+		if q[1] != 1 or q[2] == "": continue
+		for e in en.list: e.pos = Vector3(500.0, 0.0, 500.0); e.alert = false
+		P.chute = false; P.pos = Vector3(0.0, 0.0, 6.0); P.yaw = 0.0; P.pitch = 0.0; await game_.call(0.1); var at: Vector2 = main._touch_buttons()[q[2]][0]; var w = en.get(q[2])
+		await _tap(at); await game_.call(0.2); did.append_array([w.on, P.swift, P.firm, main.hudd.feed.any(func(f): return str(f[0]).begins_with(Hud.SKILL[q[2]][0]))]); await _tap(at); await game_.call(0.1); did.append_array([w.on, str(main.hudd.hint_text).begins_with(Hud.SKILL[q[2]][0] + " · ") and str(main.hudd.hint_text).ends_with("초 남음")])
+		if q[2] == "cry": w.left = 0.01; await game_.call(0.2); await _tap(at); await game_.call(0.1); did.append_array([w.on, main.hudd.hint_text])
+	var yaw0: float = P.yaw; await _drag(Vector2(main.hud.size.x * 0.62, main.hud.size.y * 0.35), Vector2(90, 0)); await _frames(3); did.push_back(wrapf(P.yaw - yaw0, -PI, PI) < -0.05)
+	check("바람걸음 or 전쟁의 포효 on the phone: once it is yours a button for it, 투명 or 포효, a finger's size and clear of every other and the arrows, among stage 5's things to throw too; a tap uses it, another says how long it has yet, or that it is once a stage; a finger drawn over the screen still turns the view",
+		names == [[false, false], [true, false], [true, false], [false, true], [false, true]] and clash.is_empty() and sizes == [true, "투명", true, "투명", true, "포효", true, "포효"] and did == [true, 1.3, false, true, true, true, true, 1.0, true, true, true, true, false, "전쟁의 포효는 스테이지마다 한 번만 쓸 수 있습니다", true], [names, clash, sizes, did])
+
+## 1-3's duel by finger (1.107.0, the owner's: "주인공은 광선검밖에 못씀. 응애도 지켜만 봄"): the menu, the briefing and the pause with it; its opening, a
+## tap past it; its three buttons, pressed, held, two at once with the arrows; the view by a finger; a coin's screen
+func _finger(i: int, p: Vector2, down: bool) -> void:
+	var e := InputEventScreenTouch.new(); e.index = i; e.position = p * K; e.pressed = down; Input.parse_input_event(e); await _frames()
+func _duel_check() -> void:
+	var ui = main.ui; main.to_menu(); await _frames(2); var keep: Dictionary = Store.save.duplicate(true); Store.save.cleared = [1, 6, 5]; Store.save.mite = "spared"; Store.persist(); var bad := {}
+	var game_ := func(t: float) -> void:   # (so many seconds of the game's own time)
+		var t0: float = main.time
+		while main.time - t0 < t: await _frames(1)
+	ui.sel = Store.ST_DUEL; ui.refresh_menu(); await _frames(3); bad.menu = ui.audit(); ui.open_brief(Store.ST_DUEL); await _frames(3); bad.brief = ui.audit(); var says: String = ui.br_gear.text; ui.back(); await _frames(2)
+	main.picture.scene_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED; main.command("touch"); main.command("start 24 intro"); await _frames(3); var state0: String = main.state; var words := ""; var t0 := Time.get_ticks_msec()
+	while main.state == "cutscene" and float(main.cut.C.t) < 2.8 and Time.get_ticks_msec() - t0 < 20000: await _frames(1)
+	words = main.cut.say.text; await _tap(Vector2(450, 200)); await _frames(3); var began := [state0, words, main.state]
+	var d: Duel = main.game.duel; var P: Player = main.player; var b: Dictionary = main._touch_buttons(); var clash := _apart(b); var free := {"on": true}
+	# (he only stands there while the buttons are looked at)
+	var hold_him := func() -> void:
+		while free.on: d._calm(9.0); d.e.pos = Vector3(0.0, 0.0, -6.0); P.hp = P.max_hp; await get_tree().process_frame
+	hold_him.call(); P.pos = Vector3(0.0, 0.0, 3.0); await game_.call(0.6)
+	var n0: int = d.tally.cuts; await _tap(b.fire[0]); await game_.call(0.8); var one: int = int(d.tally.cuts) - n0; n0 = d.tally.cuts; await _press(b.fire[0]); await game_.call(1.3); await _lift(b.fire[0]); await game_.call(0.8); var on := int(d.tally.cuts) - n0
+	var pad: Rect2 = main._touch_rects().pad; var up_at := Vector2(pad.get_center().x, pad.position.y + pad.size.y * 0.14); var z0: float = P.pos.z
+	await _finger(1, up_at, true); await _finger(2, b.ads[0], true); await game_.call(0.5); var both := [d.guard, z0 - P.pos.z > 0.4, main.btn_down.has("ads")]; await _finger(2, b.ads[0], false); await game_.call(0.15); both.append_array([d.guard, main.joy.y < 0.0])
+	d.step_t = 9.0; var at0: Vector3 = P.pos; await _finger(2, b.jump[0], true); await _finger(2, b.jump[0], false); await game_.call(0.4); var stepped := at0.distance_to(P.pos); await _finger(1, up_at, false)
+	await game_.call(0.4); var yaw0: float = P.yaw; await _press(Vector2(main.hud.size.x * 0.5, main.hud.size.y * 0.4)); var far := 0.0
+	for i in 8:
+		var m := InputEventScreenDrag.new(); m.position = (Vector2(main.hud.size.x * 0.5, main.hud.size.y * 0.4) + Vector2(12.0 * (i + 1), 0.0)) * K; m.relative = Vector2(12.0, 0.0) * K; Input.parse_input_event(m); await _frames(1); far = minf(far, wrapf(P.yaw - yaw0, -PI, PI))
+	await _lift(Vector2(main.hud.size.x * 0.5 + 96.0, main.hud.size.y * 0.4)); await game_.call(1.6); var back := absf(d.off_look())
+	free.on = false; await _frames(2); main.pause_game(); await _frames(3); bad.pause = ui.audit(); var row: bool = ui.screens["pause"].find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == "응애는 이 결투를 지켜만 봅니다" and l.is_visible_in_tree()); main.resume_game(); await _frames(2)
+	d.blow = "twin"; P.hp = 0.0; await _frames(20); bad.coin = ui.audit(); var fell: String = main.state
+	check("1-3's duel on the phone (1.107.0): the menu, the briefing, the pause and the coin's screen with it hold together (nothing off the screen, squeezed, under a finger's size or on another); a tap goes past his words; 베기, 막기 and 피하기 are its only buttons, clear of one another and of the arrows",
+		bad.values().all(func(v: Array) -> bool: return v.is_empty()) and says.contains("광선검") and began == ["cutscene", "총은 내려놔라.", "playing"] and b.keys().size() == 3 and [b.fire[2], b.ads[2], b.jump[2]] == ["베기", "막기", "피하기"] and clash.is_empty() and row and fell == "cont", [bad, began, b.keys(), clash, says, row, fell])
+	check("...a tap on 베기 is one cut, held it goes on; 막기 is up as long as a finger is on it, with another on the arrows walking; 피하기 is a step; a finger drawn over the screen turns the view, and let go it comes softly back to him",
+		one == 1 and on >= 3 and both == [true, true, true, false, true] and stepped > 2.0 and far < -0.05 and back < 0.12, [one, on, both, stepped, far, back])
+	main.picture.scene_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; main.to_menu(); Store.save = keep; Store.persist(); main.apply_settings(); await _frames(2)
+
+## 2-N's machine guns (1.107.0, the owner's: "영내에 기관총 진지같은 것도 만들어서 엎드려서 쏠수있게해. 고정형 기관총 포대같은거 여러개
+## 설치해놔") by a finger: from where you start, the pill low in the middle takes hold of the gun on the wall; the fire button held
+## shoots it, not your rifle, and a finger drawn over the screen turns it; there are no arrows there; the same pill lets go and
+## the arrows answer again; the other pill calls the first wave; in the yard the pill lies you down behind a gun, and 점프 gets
+## you up. Every pill a finger's size, on the screen and clear of the round buttons, the arrows and one another
+func _posts_check() -> void:
+	var game_ := func(t: float) -> void:   # (so many seconds of the game's own time)
+		var t0: float = main.time
+		while main.time - t0 < t: await _frames(1)
+	main.to_menu(); await _frames(2); var keep: Dictionary = Store.save.duplicate(true); main.picture.scene_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	Store.save.owned = ["rifle"]; Store.save.loadout = ["rifle", "pistol", null, null, null, null, null]; main.command("touch"); main.command("start %d" % Store.ST_ENDLESS); await game_.call(0.8); await _tap(Vector2(450, 150)); await game_.call(0.3)
+	var P: Player = main.player; var G: Guns = main.guns; var gp: GunPosts = main.world.rampart.posts; var h: Endless = main.world.rampart.horde; var clash := []; var said := []; var pad: Rect2 = main._touch_rects().pad
+	h.rest_t = 60.0; var look := func() -> void:
+		var b: Dictionary = main._touch_buttons(); var pills: Dictionary = main._touch_pills(); clash.append_array(_apart(b)); said.push_back(pills.values().map(func(v: Array) -> String: return v[1]))
+		for k: String in pills:
+			var r: Rect2 = pills[k][0]
+			if r.size.y < 44.0 or not Rect2(Vector2.ZERO, main.hud.size).encloses(r): clash.push_back([k, r])
+			if main.on_foot() and pad.intersects(r): clash.push_back([k, "arrows"])
+			for n: String in b:
+				if r.grow(float(b[n][1])).has_point(b[n][0]): clash.push_back([k, n])
+			for n: String in pills:
+				if n != k and r.intersects(pills[n][0]): clash.push_back([k, n])
+	var post := func() -> void: await _tap((main._touch_pills().post[0] as Rect2).get_center())
+	var arrow := func() -> bool: await _press(pad.get_center() + Vector2(0, -52)); var j: bool = main.joy != Vector2.ZERO; await _lift(pad.get_center() + Vector2(0, -52)); return j
+	var shoot := func(sec: float) -> void: var at: Vector2 = main._touch_buttons().fire[0]; await _press(at); await game_.call(sec); await _lift(at)
+	look.call(); await post.call(); await game_.call(0.6); look.call(); var did := [gp.on == gp.list[1], G.cur]; var rounds := [int(G.wstate.rifle.mag), int(gp.list[1].st.mag)]
+	await shoot.call(0.6); var fired := [int(G.wstate.rifle.mag) == rounds[0], rounds[1] - int(gp.list[1].st.mag)]; var yaw0 := gp.list[1].yaw
+	await _drag(Vector2(main.hud.size.x * 0.62, main.hud.size.y * 0.35), Vector2(90, 0)); await game_.call(0.1); var turned := wrapf(gp.list[1].yaw - yaw0, -PI, PI); did.push_back(await arrow.call())
+	await post.call(); await game_.call(0.3); did.append_array([gp.on == null, G.cur, await arrow.call()]); P.vel = Vector3.ZERO; await _tap((main._touch_pills().wave[0] as Rect2).get_center()); await game_.call(0.1); did.append_array([h.rest_t <= 3.0 and h.rest_t > 2.0, main._touch_pills().has("wave")])
+	h.rest_t = 60.0; var g7: GunPosts.Post = gp.list[7]; P.pos = g7.spot(g7.yaw0) + Vector3(0, 0, 0.4); P.pos.y = 0.0; P.yaw = 0.0; await game_.call(0.1); look.call(); await post.call(); await game_.call(0.8); look.call(); var eye: float = main.cam.global_position.y; var m7 := int(g7.st.mag)
+	await shoot.call(0.6); did.append_array([gp.on == g7, m7 - int(g7.st.mag) >= 4]); await _tap(main._touch_buttons().jump[0]); await game_.call(0.8); did.append_array([gp.on == null, main.cam.global_position.y > 1.4])
+	check("2-N (1.107.0) on the phone: the pill low in the middle takes hold of the gun you start by, the fire button held shoots it and leaves your rifle's rounds alone, a finger over the screen turns it, no arrows meanwhile; the pill again lets go and the arrows answer; 첫 웨이브 시작 tapped calls it in 3 s; in the yard the pill lies you down behind a gun (your eyes under 0.7 m), it shoots, 점프 gets you up; every pill a finger's size and clear of everything",
+		clash.is_empty() and said == [["고정 기관총 잡기", "첫 웨이브 시작"], ["기관총 놓기", "첫 웨이브 시작"], ["엎드려서 기관총 잡기", "첫 웨이브 시작"], ["일어나기", "첫 웨이브 시작"]] and did == [true, "hmg", false, true, "rifle", true, true, false, true, true, true, true] and fired[0] and fired[1] >= 4 and turned < -0.05 and eye < 0.7,
+		[clash, said, did, fired, turned, eye])
+	# ---- bitten there: the antidote's pill under the finger (the seconds beside it: run.tscn's _undead_rules)
+	var gm: Game = main.game; h.rest_t = 60.0; clash.clear(); said.clear(); gm.safe_t = 0.0; P.invuln = 0.0; gm.antidotes = 1; gm.bitten(main.enemies.list[0]); await game_.call(0.3); look.call(); var ill := [gm.infected, gm.infect_t < 4.9 and gm.infect_t > 4.0]
+	await _tap((main._touch_pills().anti[0] as Rect2).get_center()); await game_.call(0.1); ill.append_array([gm.inject_on, main._touch_pills().has("anti")]); await game_.call(1.8); ill.append_array([gm.inject_on, gm.infected, gm.antidotes, gm.ended])
+	check("(1.107.0) bitten on the phone: the antidote's pill comes up, clear of every button and of the two other pills by a gun; tapped, the needle goes in and the pill is gone; within two seconds you are well, with one antidote fewer",
+		clash.is_empty() and said == [["해독약 사용 (1)", "엎드려서 기관총 잡기", "첫 웨이브 시작"]] and ill == [true, true, true, false, false, false, 0, false], [clash, said, ill])
 	main.picture.scene_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; main.to_menu(); Store.save = keep; Store.persist(); main.apply_settings(); await _frames(2)

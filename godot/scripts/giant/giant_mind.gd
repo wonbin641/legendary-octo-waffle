@@ -29,7 +29,7 @@ func _stand(S: Array, over := 0.35) -> void:
 func _fore(s: int, y: float) -> Vector3: return Vector3(sin(y), 0, cos(y)) * GiantWay.FORE if GiantWay.short[1 - s] and not GiantWay.short[s] else Vector3.ZERO
 ## one step more: toward where he would have you before him, or only round to face you; false if he has none to take
 func _plan() -> bool:
-	var u := b.you(); var P := GiantWay.middle([[at_[0]], [at_[1]]]); var to := _goal(P); var d := to - P; d.y = 0.0; var l := d.length(); var want := atan2(u.x - P.x, u.z - P.z); var dir := Vector3.ZERO; var knee := b.legs() > 0
+	var u := b.aim(); var P := GiantWay.middle([[at_[0]], [at_[1]]]); var to := _goal(P); var d := to - P; d.y = 0.0; var l := d.length(); var want := atan2(u.x - P.x, u.z - P.z); var dir := Vector3.ZERO; var knee := b.legs() > 0
 	if not errand.is_empty(): want = errand.yaw
 	if l > 3.0: dir = b.way.toward(P, to); if l > 13.0 or not errand.is_empty() and l > 6.0: want = atan2(dir.x, dir.z)
 	var off := wrapf(want - yaw, -PI, PI)
@@ -42,11 +42,11 @@ func _plan() -> bool:
 		if p != Vector3.INF: break
 	if p == Vector3.INF: return false
 	var f := b.fury(); var T: float = (KNEE_T if knee else STEP_T) * [1.0, 0.90, 0.80][f] * (1.0 + 0.28 * ((1.0 if b.spent[2] else 0.0) + (1.0 if b.spent[3] else 0.0))); var a := maxf(free + 0.05, b.mv.t + 0.30)
-	var ex := {"hard": 0.8 if knee else 1.0 + 0.15 * f}; var m := GiantWay.mid(s, p, y); if Vector2(m.x - u.x, m.z - u.z).length() < 15.0 and stage == 2: ex.mark = b.storm.round_(m, 3.2, a + T - b.mv.t)
+	var ex := {"hard": 0.8 if knee else 1.0 + 0.15 * f}; var m := GiantWay.mid(s, p, y); if Vector2(m.x - u.x, m.z - u.z).length() < 15.0 and stage == 2: ex.mark = b.storm.round_(m, 3.2, a + T - b.mv.t); ex.mark.step = true
 	(b.mv.clip.steps as Array).push_back([s, a, a + T, p, y, 1.3 if knee else 5.6, ex]); at_[s] = p; yaw = y; side = o; free = a + T; return true
 func _goal(P: Vector3) -> Vector3:
 	if not errand.is_empty(): return errand.at
-	var u := b.you()
+	var u := b.aim()
 	if goal == Vector3.INF or goal_t > 1.1 or goal_you.distance_to(u) > 9.0:
 		goal_t = 0.0; goal_you = u; var g := b.way.post(P, u, 13.0 if b.legs() > 0 else 15.0); goal = P if g == Vector3.INF else g
 		if Vector2(P.x - u.x, P.z - u.z).length() < 19.0 and Vector2(P.x - u.x, P.z - u.z).length() > 9.0: goal = P   # (near enough as he is)
@@ -71,7 +71,7 @@ func busy() -> bool: return not act.is_empty() and b.mv.t < float(act.arms)
 func woken() -> void: if stage == 0: land_t = 9.0
 func think(dt: float) -> void:
 	for k: String in cool: cool[k] = float(cool[k]) - dt
-	rest -= dt; goal_t += dt; var u := b.you(); _vel = _vel.lerp((u - _was) / maxf(dt, 0.001), 1.0 - exp(-dt * 7.0)) if _was != Vector3.INF and _was.distance_to(u) < 3.0 else Vector3.ZERO; _was = u
+	rest -= dt; goal_t += dt; var u := b.aim(); _vel = _vel.lerp((u - _was) / maxf(dt, 0.001), 1.0 - exp(-dt * 7.0)) if _was != Vector3.INF and _was.distance_to(u) < 3.0 else Vector3.ZERO; _was = u
 	if stage == 2: _hiding(dt, u)
 	b.mv.watch = act.aim if act.has("aim") and b.mv.t < float(act.till) else u + Vector3(0, 1.0, 0)
 	if not act.is_empty():
@@ -81,12 +81,12 @@ func think(dt: float) -> void:
 		if next_.is_valid(): var c := next_; next_ = Callable(); c.call(); return
 	_prune()
 	if stage == 0:
-		var p := b.tf.player; if not p.chute and p.grounded: land_t += dt
+		var p := b.body(); if not p.chute and p.grounded: land_t += dt
 		if land_t > 0.7:
 			stage = 1; begin(b.blows.roar())
 			if b.tf.en.first_met.is_valid(): b.tf.en.first_met.call(b.e)   # (who he is, once: Main.first_met_line)
 		return
-	if b.tf.player.hp <= 0.0: return   # (you are down: he stands over you)
+	if b.body().hp <= 0.0: return   # (you are down: he stands over you)
 	var P := GiantWay.middle(b.mv.stands()); var d := Vector2(u.x - P.x, u.z - P.z).length(); away_t = away_t + dt if d > 23.0 else 0.0
 	if not errand.is_empty():
 		_go(P, dt)
@@ -131,7 +131,7 @@ func fall(s: int, S: Array) -> void:
 func _on_floor(u: Vector3) -> bool: return Phys.ground_at(u.x, u.y + 0.5, u.z, 0.3) < 1.2
 ## which blow: of those that reach you and are not worn out, one by how good each is just now
 func _choose(P: Vector3, d: float) -> bool:
-	var u := b.you(); var low := _on_floor(u); var up := b.raised or b.mv.guard > 0.3; var n := b.arms(); var feet := b.legs() == 0; var W: Array = []; var S := b.mv.stands(); var see := Phys.line_of_sight(b.mv.head_at, u + Vector3(0, 1.0, 0)); var f := b.fury()
+	var u := b.aim(); var low := _on_floor(u); var up := b.raised or b.mv.guard > 0.3; var n := b.arms(); var feet := b.legs() == 0; var W: Array = []; var S := b.mv.stands(); var see := Phys.line_of_sight(b.mv.head_at, u + Vector3(0, 1.0, 0)); var f := b.fury()
 	var add := func(nm: String, w: float) -> void: if w > 0.0 and float(cool.get(nm, 0.0)) <= 0.0: W.push_back([nm, w * (1.0 if last != nm else 0.45 if twice < 2 else 0.005) * (1.0 if b.stats.has("did_" + nm) else 1.8)])   # (what you have not seen of him yet sooner than what you have; the same a third time running only if there is nothing else he can do)
 	var near := d
 	if _roof: var o := _open(u, P); near = Vector2(o[0].x - P.x, o[0].z - P.z).length() if float(o[1]) > 0.0 else d   # (you are under something: it is the open floor before it he strikes, and the shock goes in to you)
@@ -158,10 +158,10 @@ func _choose(P: Vector3, d: float) -> bool:
 ## you have seen each once: they are what he is, and both are past him once a leg of his is gone
 func _due(nm: String) -> float: return clampf(-float(cool.get(nm, 0.0)) * 0.25, 0.0, 4.0) + (0.0 if b.stats.has("did_" + nm) else 40.0)
 ## where you will be in so long, if you go on as you go
-func ahead(secs: float, most := 3.2) -> Vector3: var v := Vector3(_vel.x, 0, _vel.z) * secs; return b.you() + (v.normalized() * most if v.length() > most else v)
+func ahead(secs: float, most := 3.2) -> Vector3: var v := Vector3(_vel.x, 0, _vel.z) * secs; return b.aim() + (v.normalized() * most if v.length() > most else v)
 func _hand(P: Vector3) -> int:
 	if b.arms() == 1: return 0 if b.has_arm(0) else 1
-	var u := b.you(); return 0 if wrapf(atan2(u.x - P.x, u.z - P.z) - yaw, -PI, PI) > 0.0 else 1
+	var u := b.aim(); return 0 if wrapf(atan2(u.x - P.x, u.z - P.z) - yaw, -PI, PI) > 0.0 else 1
 ## where a blow meant for a place can come down: there, or, with something over it (the vanity, the stool), on the open floor nearest to
 ## it on the way to him; and how much farther the shock of it must run to get in under there (below nought: nowhere)
 func _open(T: Vector3, P: Vector3) -> Array:
@@ -173,8 +173,8 @@ func _open(T: Vector3, P: Vector3) -> Array:
 		q += 1.0
 	return [T, -1.0]
 func _make(nm: String, P: Vector3, d: float, S: Array) -> Dictionary:
-	var f := b.fury(); var s := _hand(P); var T := ahead([0.0, 0.15, 0.25][f]); T.y = Phys.ground_at(T.x, b.you().y + 1.0, T.z, 0.3)
-	if T.y < b.you().y - 1.5: T = b.you(); T.y = Phys.ground_at(T.x, T.y + 0.5, T.z, 0.1)
+	var f := b.fury(); var s := _hand(P); var T := ahead([0.0, 0.15, 0.25][f]); T.y = Phys.ground_at(T.x, b.aim().y + 1.0, T.z, 0.3)
+	if T.y < b.aim().y - 1.5: T = b.aim(); T.y = Phys.ground_at(T.x, T.y + 0.5, T.z, 0.1)
 	if nm in ["slam", "slam2", "stomp", "sweep", "flop"]:
 		var o := _open(T, P); var far: float = o[1]
 		if far < 0.0 or (far > 0.0 and nm in ["sweep", "flop"]): return {}
@@ -195,7 +195,7 @@ func _blow(nm: String, P: Vector3, T: Vector3, s: int, f: int) -> Dictionary:
 	match nm:
 		"slam": return b.blows.slam(s, T, [1.25, 1.12, 1.0][f])
 		"slam2": return b.blows.slam(0, T, [1.70, 1.55, 1.40][f], true)
-		"sweep": return b.blows.sweep(s, Vector3(b.you().x, T.y, b.you().z), [1.20, 1.10, 1.0][f])
+		"sweep": return b.blows.sweep(s, Vector3(b.aim().x, T.y, b.aim().z), [1.20, 1.10, 1.0][f])
 		"flop": return b.blows.flop(T, [1.25, 1.15, 1.05][f])
 	var k := 0 if wrapf(atan2(T.x - P.x, T.z - P.z) - yaw, -PI, PI) > 0.0 else 1; var w := b.blows.stomp(k, T, [1.15, 1.05, 0.95][f]); return w if not w.is_empty() else b.blows.stomp(1 - k, T, [1.15, 1.05, 0.95][f])
 ## off to the bath: along it till he is there, turned to it, and then his hand goes in
@@ -231,11 +231,11 @@ func _do(ev: Array) -> void:
 		"slam":
 			var T: Vector3 = ev[2]; var r: float = ev[3]; _boom(T, 1.35 if ev[4] else 1.0); b.smash(T, r + 0.3, GiantBoss.DMG.slam * (1.25 if ev[4] else 1.0), r * 0.6)
 			if absf(p.y - T.y) < 3.5 and Vector2(p.x - T.x, p.z - T.z).length() < r + 0.3: b.hurt(GiantBoss.DMG.slam * (1.25 if ev[4] else 1.0), T, 9.0, 6.0, "slam")
-			b.storm.wave(T, r * 0.7, r + (13.0 if ev[4] else 8.0) + float(act.get("far", 0.0)), 14.0, GiantBoss.DMG.ring, "ring")
+			_ring(ev)
 		"stomp":
 			var T: Vector3 = ev[2]; _boom(T, 1.2); b.smash(T, 5.1, GiantBoss.DMG.stomp, 3.0)
 			if p.y < 2.2 and Vector2(p.x - T.x, p.z - T.z).length() < 5.1: b.hurt(GiantBoss.DMG.stomp, T, 9.0, 7.0, "stomp")
-			b.storm.wave(T, 3.6, 22.0 + float(act.get("far", 0.0)), 13.5, GiantBoss.DMG.ring, "ring")
+			_ring(ev)
 		"sweep": sweeping = {"s": ev[2], "m": ev[3], "c": ev[4], "ha": ev[5], "r0": ev[6], "r1": ev[7], "y": ev[8]}
 		"swept": sweeping = {}
 		"charge": b.hear("giant_charge", 1.5, C); b.spark_off(4, 14.0)
@@ -244,7 +244,7 @@ func _do(ev: Array) -> void:
 			for i in 7: var h := 1.0 + i * 5.2; fx.bolt((ev[2] as Vector3) + x * R.randf_range(-6, 6) + Vector3(0, h, 0), (ev[3] as Vector3) + x * R.randf_range(-7, 7) + Vector3(0, h * R.randf_range(0.6, 1.1), 0), R.randf_range(0.42, 0.62), 0.9, 0.07, 3, 1.3)   # (all of the way is lit at once, as lightning is)
 			b.hear("giant_dash", 1.6, C); b.flash(1.0, C); b.shake(0.35, C); b.fx.dust(b.e.pos + Vector3(0, 1, 0), 8, 14.0, 7.0, Color(0.95, 0.93, 0.90, 0.34), 1.6, 0.3)
 		"dashed":
-			dashing = {}; var T: Vector3 = ev[2]; b.hear("giant_land", 1.5, T); b.shake(0.45, T); fx.dust(T + Vector3(0, 0.5, 0), 10, 18.0, 7.0, Color(0.95, 0.93, 0.90, 0.36), 1.8, 0.25); b.storm.wave(T, 5.0, 19.0, 13.5, GiantBoss.DMG.ring, "ring"); b.spark_off(5, 12.0)
+			dashing = {}; var T: Vector3 = ev[2]; b.hear("giant_land", 1.5, T); b.shake(0.45, T); fx.dust(T + Vector3(0, 0.5, 0), 10, 18.0, 7.0, Color(0.95, 0.93, 0.90, 0.36), 1.8, 0.25); _ring(ev); b.spark_off(5, 12.0)
 		"plunge":
 			var T: Vector3 = ev[2]; b.hear("giant_plunge", 1.4, T); b.storm.flood(ev[3]); b.shake(0.2, T); fx.jet(T, T + Vector3(-9, 9, 0), 14, 2.6, Color(0.86, 0.94, 0.98, 0.5), 1.4); fx.jet(T, T + Vector3(4, 13, 3), 10, 2.4, Color(0.86, 0.94, 0.98, 0.5), 1.5)
 		"current": for i in 5: fx.bolt(b.mv.fists[0] if b.has_arm(0) else b.mv.fists[1], (ev[2] as Vector3) + Vector3(R.randf_range(-8, 14), -0.6, R.randf_range(-12, 12)), 0.5, 0.5, 0.2, 2)
@@ -255,17 +255,31 @@ func _do(ev: Array) -> void:
 		"burst":
 			b.hear("giant_burst", 1.5, C); _boom(Vector3(b.e.pos.x, 0, b.e.pos.z), 1.3, false); b.spark_off(9, 20.0); b.smash(Vector3(b.e.pos.x, 0, b.e.pos.z), 9.2, GiantBoss.DMG.burst, 6.0)
 			if p.y < 6.0 and Vector2(p.x - b.e.pos.x, p.z - b.e.pos.z).length() < 9.2: b.hurt(GiantBoss.DMG.burst, b.e.pos, 12.0, 6.0, "burst")
-			b.storm.wave(Vector3(b.e.pos.x, 0, b.e.pos.z), 8.0, 25.0, 15.0, GiantBoss.DMG.ring, "ring")
+			_ring(ev)
 		"roar":
 			b.hear("giant_roar", 1.6, b.mv.head_at); b.shake(0.4, C); b.flash(0.5, C); b.spark_off(5, 14.0)
-			if ev[2]: b.storm.wave(Vector3(b.e.pos.x, 0, b.e.pos.z), 5.0, 24.0, 13.0, GiantBoss.DMG.ring, "ring")
+			_ring(ev)
 		"howl": b.hear("giant_roar_s", 1.6, b.mv.head_at, R.randf_range(0.94, 1.02)); b.shake(0.25, C)
 		"crash":
 			var T: Vector3 = act.get("at", b.e.pos); b.hear("giant_land", 1.6, T, 0.85); b.shake(0.5, T); fx.dust(T + Vector3(0, 0.5, 0), 12, 17.0, 8.0, Color(0.95, 0.93, 0.90, 0.4), 2.0, 0.25); b.storm.wave(T, 3.0, 17.0, 12.0, 0.0)   # (only to look at: nothing told you of it, and it is you who brought him down)
 		"flop":
 			var T: Vector3 = ev[2]; _boom(T, 1.4); b.smash(T, 7.8, GiantBoss.DMG.slam, 5.0)
 			if p.y < 4.0 and Vector2(p.x - T.x, p.z - T.z).length() < 7.8: b.hurt(GiantBoss.DMG.slam, T, 10.0, 6.0, "slam")
-			b.storm.wave(T, 6.0, 20.0, 13.5, GiantBoss.DMG.ring, "ring")
+			_ring(ev)
+## the shock that runs out along the floor from what of a blow lands (an entry of its `ev`): [from where, how far out it begins, where it dies away, how
+## fast it runs], nothing for what sends none. His wife knows them too, and calls your jump by them (GuideGiant)
+func ring_of(ev: Array) -> Array:
+	var far := float(act.get("far", 0.0))
+	match str(ev[1]):
+		"slam": return [ev[2], float(ev[3]) * 0.7, float(ev[3]) + (13.0 if ev[4] else 8.0) + far, 14.0]
+		"stomp": return [ev[2], 3.6, 22.0 + far, 13.5]
+		"dashed": return [ev[2], 5.0, 19.0, 13.5]
+		"burst": return [Vector3(b.e.pos.x, 0, b.e.pos.z), 8.0, 25.0, 15.0]
+		"roar": return [Vector3(b.e.pos.x, 0, b.e.pos.z), 5.0, 24.0, 13.0] if ev[2] else []
+		"flop": return [ev[2], 6.0, 20.0, 13.5]
+	return []
+func _ring(ev: Array) -> void:
+	var q := ring_of(ev); if not q.is_empty(): b.storm.wave(q[0], q[1], q[2], q[3], GiantBoss.DMG.ring, "ring")
 ## a blow lands: what is seen, heard and felt of it
 func _boom(T: Vector3, k: float, sound := true) -> void:
 	var R := b.rng; b.shake(0.42 * k, T); b.flash(0.65 * k, T); b.fx.dust(T + Vector3(0, 0.6, 0), roundi(9 * k), 15.0 * k, 6.4 * k, Color(0.95, 0.93, 0.90, 0.38), 1.7, 0.3); b.fx.spark(T + Vector3(0, 0.6, 0), roundi(34 * k), 24.0, 0.17, 0.7, Vector3(0, 0.5, 0))
@@ -275,9 +289,9 @@ func _boom(T: Vector3, k: float, sound := true) -> void:
 func _rain(dt: float) -> void:
 	rain.t -= dt
 	if rain.t > 0.0: return
-	rain.t = rain.gap; rain.i += 1; var R := b.rng; var i: int = rain.i; var T := b.you()
+	rain.t = rain.gap; rain.i += 1; var R := b.rng; var i: int = rain.i; var T := b.aim()
 	if i % 3 != 1: var a := R.randf() * TAU; T += Vector3(sin(a), 0, cos(a)) * R.randf_range(4.5, 11.0)
-	T.y = Phys.ground_at(T.x, b.you().y + 1.0 if hid_t > HID else 45.0, T.z, 0.2)   # (whatever is over you takes it, till you have been under it too long)
+	T.y = Phys.ground_at(T.x, b.aim().y + 1.0 if hid_t > HID else 45.0, T.z, 0.2)   # (whatever is over you takes it, till you have been under it too long)
 	b.storm.strike(T, 3.2, 1.1, GiantBoss.DMG.strike)
 	if i >= int(rain.n): rain = {}
 ## before the charge: the current gathers on him, more and more of it, up out of the floor and over his back

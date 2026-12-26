@@ -4,7 +4,7 @@ extends Node3D
 ## opens in the bathroom's wall once 5-2 is cleared (GiantSecret shows it). Yours from then on, as many as you like, wherever
 ## the 주인공 fights: stages 1 to 5, stage 5's team modes too; not in stage 6, where you are one of the peoples yourself. Nothing
 ## of it is written into the save: having cleared 5-2 is having it (in each of the three modes on its own, as Law's rewards).
-## - B (a pad's D-pad, a button on a touch screen): at your full size the blue flask, which makes you a tenth of your height;
+## - Y (a pad's D-pad, a button on a touch screen: Main.press_by, potion_pad): at your full size the blue flask, which makes you a tenth of your height;
 ##   small, the gold bottle, which brings you back.
 ## - a change takes T seconds from the bottle in your hand to your gun back up; your body changes in GROW of them, as many
 ##   times smaller in each moment as in the one before it. Until it is over you can walk and jump, not run, shoot, load, change
@@ -38,7 +38,7 @@ var _want := 0.0; var _beat := 0
 ## the store found (in this mode)
 static func has() -> bool: return Store.save.has("cleared") and (Store.save.cleared as Array).has(Store.ST_TOY_BATH)
 ## ...and you the 주인공 in this stage
-static func joins(g: Game) -> bool: return g.rm == null and has()
+static func joins(g: Game) -> bool: return g.rm == null and g.stage != Store.ST_DUEL and has()   # (nor in 1-3's duel: nothing but the light-saber there)
 static func make(g: Game) -> Potion:
 	var p := Potion.new(); p.name = "Potion"; p.game = g; p.you = g.player; p.guns = g.guns
 	g.enemies.add_child(p); return p
@@ -57,6 +57,7 @@ func why() -> String:
 	if you.chute: return "땅에 내려선 뒤에 마실 수 있습니다"
 	if you.rider != null and you.rider.m != null: return "동물을 타고서는 마실 수 없습니다 · 내려서 마시세요"
 	if game.world.toy != null and game.world.toy.riding != null: return "줄을 타는 중에는 마실 수 없습니다"
+	if you.post != null: return "총을 놓은 뒤에 마실 수 있습니다"   # (2-N's guns, which stay where they are)
 	if you.carry_mul < 1.0: return "배터리를 들고서는 마실 수 없습니다"
 	if small() and you.room(1.0) == Vector3.INF: return "여기는 좁아서 커질 수 없습니다 · 넓은 곳으로 나가세요"
 	return ""

@@ -24,6 +24,7 @@ var cur := "pistol"
 var slots: Array = ["pistol"]
 var loadout: Array = ["pistol", null, null, null, null, null, null]
 var none := false
+var duel: Duel = null   # stage 1-3's duel (1.107.0): your buttons are the light-saber's there
 var busy := 0.0
 var cooldown := 0.0
 ## how long ago, within this frame, the gun's wait between shots ran out. The shot it fires now takes that off the next
@@ -87,6 +88,15 @@ func _init() -> void:
 	for id in Weapons.all_ids(): wstate[id] = {"mag": Custom.weapon(id).mag, "reserve": Custom.weapon(id).reserve, "heat": 0.0, "hot": false, "hot_t": 0.0, "cool_t": 0.0, "smoke_t": 0.0}
 
 func w() -> Dictionary: return Custom.weapon(cur)   # the gun as you have built it (parts change its numbers)
+## 2-N's guns that stay where they are (1.107.0, GunPosts): while you are at one it is the gun in play, with its own rounds and
+## heat (post.on.st), and what you carry waits as you left it. A slot's key, the jab and an antidote let go of it first
+var post: GunPosts = null; var _hand := ""; var _hand_none := false; var _own := {}
+func mount(p: GunPosts) -> void:
+	_let_go(); _hand = cur; _hand_none = none; post = p; none = false; cur = p.on.id; _own = wstate[cur]; wstate[cur] = p.on.st; cooldown = p.length()
+func unmount() -> void:
+	_let_go(); wstate[cur] = _own; post = null; cur = _hand; none = _hand_none; cooldown = 0.12; switch_t = 0.18   # (and the one you carry comes up again)
+func _let_go() -> void:
+	melee_on = false; reload_t = 0.0; switch_t = 0.0; pending = null; _pump_t = -1.0; _charge_t = -1.0; _auto_reload_t = -1.0; _reload_buf = 0.0; _reload_f = 0.0; ads = 0.0; bloom = 0.0; flash_t = 0.0; kick_z = 0.0; kick_rot = 0.0
 ## the elf's scope (1.101.0, FarScope): whether the gun in hand is the one it sits on, whether you are looking through it, by
 ## how much it magnifies then (1 else), and how far a shot of that gun goes
 var lens := FarScope.new()
@@ -114,7 +124,7 @@ func reset(layout: Array) -> void:
 		wstate[id].heat = 0.0; wstate[id].hot = false; wstate[id].smoke_t = 0.0; wstate[id].cool_t = 0.0
 	since_shot = 9.0; _reload_f = 0.0; shots = 0; hits = 0   # the result sheet's accuracy is this stage's alone, as the browser game's
 	busy = 0.0   # (an antidote's hands, left busy by a stage given up in the middle of its 1.35 s: every gun dead till a restart; 1.76.1, the bug notes' 2)
-	cooldown = 0.0; reload_t = 0.0; switch_t = 0.0; pending = null; ads = 0.0; ads_held = false; bloom = 0.0; kick_z = 0.0; kick_rot = 0.0; flash_t = 0.0
+	post = null; cooldown = 0.0; reload_t = 0.0; switch_t = 0.0; pending = null; ads = 0.0; ads_held = false; bloom = 0.0; kick_z = 0.0; kick_rot = 0.0; flash_t = 0.0
 	trigger = false; trigger_edge = false; _edge_t = 0.0; _reload_buf = 0.0; melee_on = false; melee_t = 0.0; melee_cd = 0.0; _melee_target = null; melee_landed = -1.0; melee_take = 0; melee_pitch = 1.0; melee_wall = false; _pump_t = -1.0; _auto_reload_t = -1.0; shot_by = ""; fuse_t = 0.0; shot_ages.clear(); _charge_t = -1.0
 	_cs_phase = ""; _cs = null; darts.clear(); tacks.clear(); bands.clear(); squirts.clear(); pdarts.clear(); throws.clear()
 	loadout = layout.duplicate(); slots = loadout.filter(func(x): return x != null); none = slots.is_empty(); lock_to = ""
@@ -154,7 +164,7 @@ static func reach_mul(W: Dictionary, t: float, glass := false) -> float:   # (gl
 func current_spread() -> float:
 	var W := w(); var mv := clampf(player.speed_xz / 6.0, 0.0, 1.4)
 	var s: float = lerpf(W.spread, W.adsSpread, ads) + bloom + W.moveSpread * mv * (1.0 - ads * 0.6)
-	if not player.grounded: s += 0.03
+	if not player.grounded and not player.glide: s += 0.03   # (let down by the demon's wings you are as steady as on your feet, 1.107.0)
 	return s / glass()   # (through the elf's scope: on the screen what it is to the bare eye)
 
 ## the rocket's lock: the enemy it may lock on to (Enemies.lockable) nearest the middle of the screen, within about 10 degrees,
@@ -178,11 +188,13 @@ func rocket_lock():
 ## hammer: it gives the turret back a part of its health, and strikes what the jab would have, as hard
 var ham := false   # this stroke (or the last) is the hammer's
 func melee_start(target = null) -> void:
+	if duel != null: duel.press(); return   # (1-3: another way to cut with the light-saber, 1.107.0)
+	if post != null: post.leave(); switch_t = 0.0
 	if melee_cd > 0.0 or none or busy > 0.0 or switch_t > 0.0 or player.out or fuse_t > 0.0 or throws.busy(): return   # (not with a fuse alight in your hands, nor throwing)
 	melee_on = true; melee_t = 0.0; melee_cd = 0.62; _melee_hit = false; _melee_target = target
 	ham = target == null and enemies != null and enemies.turret != null and enemies.turret.within()
 	reload_t = 0.0; trigger = false; ads_held = false
-	Snd.play("rm_hammer" if ham else ("toy_rswing" if toy else "swing")); melee_landed = -1.0; melee_take = Snd.last_take; melee_pitch = Snd.last_pitch; melee_wall = false
+	Snd.mine("rm_hammer" if ham else ("toy_rswing" if toy else "swing")); melee_landed = -1.0; melee_take = Snd.last_take; melee_pitch = Snd.last_pitch; melee_wall = false
 
 ## stage 5: throw one of your things (Throws: G the snap, T the soda can, Z the chalk eraser): not while you jab, change toys,
 ## light the bottle rocket's fuse or are out; a reload is let go of, your aim let down
@@ -230,7 +242,7 @@ func _cs_back() -> void:
 func _cs_lying(e) -> bool: return e != null and e.alive and e.downed and e.down_t < Enemies.REVIVE
 func _cs_ready() -> bool:
 	var W := w()
-	return not none and busy <= 0.0 and not melee_on and switch_t <= 0.0 and reload_t <= 0.0 and st().mag > 0 and not player.out and player.stun_t <= 0.0 \
+	return not none and post == null and busy <= 0.0 and not melee_on and switch_t <= 0.0 and reload_t <= 0.0 and st().mag > 0 and not player.out and player.stun_t <= 0.0 \
 		and not W.get("grenade", false) and not W.get("rocket", false)
 ## the middle of the body on the ground: its biggest part
 func _cs_point(e) -> Vector3:
@@ -251,7 +263,7 @@ func _cs_aim(e) -> Vector2:
 
 ## touch: a crate within the jab's reach and not behind you, while you are not busy with anything else, is jabbed by itself
 func _auto_crate() -> void:
-	if not auto_jab or melee_on or melee_cd > 0.0 or none or busy > 0.0 or reload_t > 0.0 or switch_t > 0.0 or trigger or ads_held or ads > 0.05 or throws.busy(): return
+	if not auto_jab or post != null or melee_on or melee_cd > 0.0 or none or busy > 0.0 or reload_t > 0.0 or switch_t > 0.0 or trigger or ads_held or ads > 0.05 or throws.busy(): return
 	if not player.grounded or player.jet_on: return
 	var o := cam.global_position; var fx_ := -sin(player.yaw); var fz := -cos(player.yaw); var best = null; var bd := Weapons.MELEE_REACH
 	for c in world.crates:
@@ -315,19 +327,34 @@ func _melee_strike() -> void:
 ## cooled it a fifth a second, and overheated it only once a full box was emptied in one go.) s.heat stays the share of HEAT_MAX
 const HEAT_MAX := 100.0; const HEAT_SHOT := 1.0; const HEAT_COOL := 40.0; const JAM_T := 6.0
 var _heat_cur := ""   # (the gun in hand when the heat was last seen to: another since, and the machine gun is cold)
-func heat_deg() -> float: return float(wstate.lmg.heat) * HEAT_MAX
-func jam_left() -> float: return maxf(0.0, JAM_T - float(wstate.lmg.hot_t)) if wstate.lmg.hot else 0.0
+func _hot() -> Dictionary: return st() if post != null else wstate.lmg   # (whose heat: the machine gun's, or that of 2-N's gun you are at)
+func heat_deg() -> float: return float(_hot().heat) * HEAT_MAX
+func jam_all() -> float: return float(w().get("jam", JAM_T)) if post != null else JAM_T
+func jam_left() -> float: return maxf(0.0, jam_all() - float(_hot().hot_t)) if _hot().hot else 0.0
+func warm() -> bool: return not none and (cur == "lmg" or post != null) and (float(_hot().heat) > 0.0 or _hot().hot)   # (the heat bar is up while it is)
+## a gun that stays where it is (2-N) cools by the same rule at its own pace, whether you are at it or not: true as its jam ends
+static func cool(s: Dictionary, W: Dictionary, dt: float) -> bool:
+	var over := false; s.cool_t -= dt
+	if s.hot:
+		s.hot_t += dt
+		if s.hot_t >= float(W.get("jam", JAM_T)): s.hot = false; s.hot_t = 0.0; over = true
+	if s.cool_t <= 0.0: s.heat = maxf(0.0, float(s.heat) - dt * float(W.get("cool", HEAT_COOL)) / HEAT_MAX)
+	s.smoke_t = 2.5 if s.hot else maxf(0.0, float(s.smoke_t) - dt)
+	return over
 func _heat_shot(W: Dictionary, s: Dictionary) -> void:
-	s.heat = minf(1.0, s.heat + HEAT_SHOT / HEAT_MAX); s.cool_t = maxf(0.15, float(W.rate) * 3.0)   # (it cools only between bursts, never between two shots of one, at any frame rate)
+	s.heat = minf(1.0, s.heat + float(W.get("heat_shot", HEAT_SHOT)) / HEAT_MAX); s.cool_t = maxf(0.15, float(W.rate) * 3.0)   # (it cools only between bursts, never between two shots of one, at any frame rate)
 	if s.heat >= 1.0 - 1e-6 and not s.hot:
-		s.hot = true; s.hot_t = 0.0; Snd.play("hiss"); Snd.buzz(120)
+		s.hot = true; s.hot_t = 0.0; Snd.mine("hiss"); Snd.buzz(120)
+		if post != null: _say(banner, ["기관총 과열", "%d초 동안 쏠 수 없습니다 · 그동안 다른 포대나 들고 온 총으로" % roundi(float(W.get("jam", JAM_T))), 2.2]); return
 		_say(banner, ["기관총 과열", "%d°C · %d초 동안 쏠 수 없습니다 · 다른 총으로 바꾸면 바로 식습니다" % [roundi(HEAT_MAX), roundi(JAM_T)], 2.6])
 
 ## the machine gun jammed: what is said when you try it
 func _jammed_hint() -> void:
+	if post != null: _say(hint, ["기관총 과열 · %.1f초 뒤에 다시 쏠 수 있습니다" % jam_left(), 1.0]); return
 	_say(hint, ["기관총 과열 · %.1f초 뒤에 다시 쏠 수 있습니다 · 다른 총으로 바꾸면 바로 식습니다" % jam_left(), 1.0])
 
 func _heat_update(dt: float) -> void:
+	if post != null and cool(st(), w(), dt) and auto_reload and int(st().mag) == 0: start_reload()   # (as the machine gun's below)
 	var s: Dictionary = wstate.lmg
 	if cur != _heat_cur:   # another gun in the hands: the machine gun is cold again, jam and all
 		_heat_cur = cur; s.heat = 0.0; s.hot = false; s.hot_t = 0.0; s.cool_t = 0.0
@@ -350,21 +377,22 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 	if world.altar != null and world.altar.climbing(): return   # (6-B: both hands on a soul chain)
 	if player.sprinting: player.sprint_lock = 0.25
 	if W.get("heat", false) and s.hot:   # (the machine gun jammed with heat: a dry click, and how long it has left)
-		Snd.play("empty"); cooldown = 0.4; _jammed_hint(); return
+		Snd.mine("empty"); cooldown = 0.4; _jammed_hint(); return
 	if s.mag <= 0:
-		Snd.play("empty"); cooldown = 0.3
+		Snd.mine("empty"); cooldown = 0.3
 		if s.reserve > 0: start_reload()
 		else: _say(hint, ["탄약 없음 · 다른 총으로", 2.0])   # (no shop in a fight since 1.76.0, so no "상점에서 채우거나")
 		return
-	s.mag -= 1; cooldown = W.rate - _late; _late = 0.0; shots += 1; since_shot = 0.0; shot_by = cur; var hit_snd := false
+	s.mag -= 1; cooldown = W.rate / player.haste - _late; _late = 0.0; shots += 1; since_shot = 0.0; shot_by = cur; var hit_snd := false
+	if post != null: post.fired()
 	shot_ages.insert(0, 0.0)
 	if shot_ages.size() > LaserArt.CASES: shot_ages.resize(LaserArt.CASES)
 	var lz := cur == "laser"   # 응애's laser pointer rifle (1.54.0): a bolt of green light, and where it strikes it burns (_laser_hit)
 	if lz: _charge_t = W.rate + 0.06
 	if W.get("heat", false): _heat_shot(W, s)
-	enemies.noise(cam.global_position, 42.0 * float(W.get("noise", 1.0)))   # a suppressor carries less far
+	if not Snd.quiet: enemies.noise(cam.global_position, 42.0 * float(W.get("noise", 1.0)))   # a suppressor carries less far (and 바람걸음 leaves nothing to hear, 1.107.0)
 	if toy and W.get("rocket", false):   # stage 5's bottle launcher: the hammer falls, the flint wheel lights the fuse, and the rocket goes off when it has burnt down (_launch)
-		fuse_t = BottleArt.LAUNCH; Snd.play("toy_shot_rocket"); Snd.play("toy_flint")
+		fuse_t = BottleArt.LAUNCH; Snd.mine("toy_shot_rocket"); Snd.mine("toy_flint")
 		if auto_reload and s.mag == 0 and s.reserve > 0: _auto_reload_t = BottleArt.LAUNCH + 0.26; _auto_reload_for = cur
 		return
 	var spr := current_spread() if exact == null else 0.0; var muz := muzzle(); var far_r := reach(W)
@@ -416,18 +444,20 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 					continue
 				if eh.get("bomb", false) and eh.enemy.alive: enemies.blow_vest(eh.enemy, d); killed = true
 				else:
-					enemies.cause = cur if toy else ""; enemies.yours = true   # (stage 5: what the toy in hand leaves on what it hits)
+					enemies.cause = cur if toy else ""; enemies.yours = true; enemies.sure = W.get("sure", false)   # (stage 5: what the toy in hand leaves on what it hits)
 					if enemies.damage(eh.enemy, dmg, at, d, eh.weak): killed = true
-					enemies.cause = ""; enemies.yours = false
+					if W.has("pierce") and _pierce(o, d, eh.t, s_t, W, eh.enemy): killed = true
+					enemies.cause = ""; enemies.yours = false; enemies.sure = false
 				if (W.get("flame", false) or amp > 1.0) and eh.enemy.alive: enemies.ignite(eh.enemy)   # and sets it alight: it burns on for a while
 				hit_any = true
-				if eh.weak: head = true
+				if eh.weak or int(eh.part.get("skull", -1)) >= 0: head = true   # (2-2: one of the giant's two hundred burst)
 				if toy: hit_snd = _toy_hit(muz, at, k, hit_snd, -d)
 				elif lz: hit_snd = _laser_hit(muz, at, hit_snd, -d)
 				elif k < 3 and fx: fx.tracer(muz, at, lens.thin(at.distance_to(o)) * thick())
 				if not toy and not lz and not hit_snd and (eh.enemy.zb != null or eh.enemy.big != null or Blood.of(eh.enemy)): hit_snd = true; Snd.play("zombie_hit" if eh.enemy.zb != null or eh.enemy.big != null else "beast_hit", 1.0, at, true)   # (stage 2: the wet smack of a bullet into a zombie, once a shot however many pellets land; its own take, 1.84.0. Stage 3's animals theirs, 1.99.0)
 			else:
 				var at := o + d * s_t
+				if s_hit and world.ship != null: at = world.ship.struck(o, d, s_t, s_n, s_box); s_n = Phys.rh_n   # (stage 4, 1.107.0: on the ship as it is drawn, a window's pane, a rib, the slope at a wall's foot)
 				if k == 0 and world.wood != null: world.wood.shot_by(o, d, s_t)   # (stage 6-1: a shot that misses sets the lanterns by its way swinging)
 				if k == 0 and world.toy is ToyKitchen: (world.toy as ToyKitchen).water.shot(o, d, s_t)   # (5-1, 1.97.0: a shot into the sink's water)
 				if k == 0 and world.altar != null: world.altar.shot_by(o, d, s_t)   # (6-B: a brazier knocked over, a cap burst, a cactus shattered)
@@ -453,30 +483,50 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 	if hit_any: hits += 1; _say(hitmark, [killed, head])
 	_kick(W)
 	player.push(f, cur)   # (4-3 without gravity: the kick pushes you back the other way)
-	kick_z += W.kick; kick_rot += W.kick * 1.6; bloom = minf(bloom + W.bloom, 0.05); flash_t = 0.045
-	Snd.play(("toy_shot_" + cur) if toy else ("shot_" + W.sound))
+	_jolt(W)
+	Snd.mine(("toy_shot_" + cur) if toy else ("shot_" + W.sound))
 	if not toy and not lz and fx and ads < 0.5: var sk := thick(); fx.glow(muz, (f * 2.0 + Vector3(0, 0.4, 0)) * sk, 0.5, 0.05 * sk, 0.18 * sk, Color(0.35, 0.33, 0.32, 0.35), -0.5 * sk, 3.0)   # gun smoke (none down the sights; the laser rifle's own: LaserArt.smoke)
 	var bolt: bool = W.get("scope", false) and not W.auto   # (a bolt to work after each shot: the sniper rifle's; not the laser rifle, whose scope sits on a gun firing bursts)
 	if (W.pellets > 1 or bolt) and not (toy and cur in ["sniper", "shotgun"]): _pump_t = (0.52 if bolt else 0.28)   # (stage 5's crossbow is drawn again by your hand, the water gun's pump worked by it, their sounds as it goes: Toys.SHOT_SND)
 	if auto_reload and s.mag == 0 and s.reserve > 0: _auto_reload_t = 0.26; _auto_reload_for = cur
-	if not calm: player.shake = maxf(player.shake, shot_shake(cur, W, toy))
+	if not calm and not player.firm: player.shake = maxf(player.shake, shot_shake(cur, W, toy))
+
+## a round of 2-N's guns goes on through the one it struck (first, t metres off) into those behind, a little weaker for each, and
+## strikes each once (its arm, then its chest behind it): whether it felled one of them
+func _pierce(o: Vector3, d: Vector3, t: float, most: float, W: Dictionary, first: Enemies.Foe) -> bool:
+	var felled := false; var dmg: float = W.dmg; var struck := [first]
+	while struck.size() <= int(W.pierce):
+		t += 0.6; var eh = enemies.raycast(o + d * t, d, most - t)
+		if eh == null: break
+		t += float(eh.t)
+		if struck.has(eh.enemy): continue
+		struck.push_back(eh.enemy); dmg *= 0.85
+		if enemies.damage(eh.enemy, dmg * (float(W.head) if eh.weak else float(eh.mult)), o + d * t, d, eh.weak): felled = true
+	return felled
 
 ## how big what your gun leaves in the air is, once you are small (작아지는 약: Potion, (다음 버전))
 func thick() -> float: return View3.hand_k(player.size)
 
 ## how hard a shot shakes the view (1.74.0, the skill's weight per action: until then 0.18 for a shotgun or a bolt and 0.05
 ## for the rest, so the rocket launcher's was the pistol's): the player's trauma, of which the view shakes the square (Player.feel)
-const SHOT_SHAKE := {"pistol": 0.06, "smg": 0.05, "rifle": 0.07, "lmg": 0.09, "shotgun": 0.18, "sniper": 0.18, "rocket": 0.26, "gl": 0.2, "flame": 0.03, "laser": 0.04}
+const SHOT_SHAKE := {"pistol": 0.06, "smg": 0.05, "rifle": 0.07, "lmg": 0.09, "shotgun": 0.18, "sniper": 0.18, "rocket": 0.26, "gl": 0.2, "flame": 0.03, "laser": 0.04, "hmg": 0.11, "hmg2": 0.09, "gpmg": 0.06}
 static func shot_shake(id: String, W: Dictionary, toy: bool) -> float:
 	var v: float = SHOT_SHAKE.get(id, 0.18 if int(W.get("pellets", 1)) > 1 else 0.05)
 	return v * (0.6 if toy else 1.0)
 
 ## a shot's kick on the view: it jumps up (part of it to stay) and a little aside. Not in 이지모드 on a computer (calm, 1.70.0):
 ## there the view stays where you hold it and does not shake; the gun still kicks in your hands
+## (nor under 전쟁의 포효, 1.107.0, the owner's "총기 반동없음": then the gun does not kick in your hands either, _jolt)
 func _kick(W: Dictionary) -> void:
-	if calm: return
+	if calm or player.firm: return
 	var rk: float = W.recoil * (1.0 - ads * 0.35) / glass()
 	player.recoil_pitch += rk; player.pitch += rk * 0.55; player.yaw += randf_range(-1, 1) * rk * 0.35
+
+## ...and on the gun: back and up in your hands, its next shots a little wider; its flash
+func _jolt(W: Dictionary) -> void:
+	flash_t = 0.045
+	if player.firm: return
+	kick_z += W.kick; kick_rot += W.kick * 1.6; bloom = minf(bloom + W.bloom, 0.05)
 
 ## the bottle launcher's rocket off out of its muzzle, its fuse burnt down: where you aim now (the enemy nearest the crosshair
 ## taken with it, as the rocket launcher's), and its kick
@@ -486,8 +536,8 @@ func _launch() -> void:
 	proj.rocket(muz, (f + b.y * 0.01).normalized(), W, rocket_lock())
 	_kick(W)
 	player.push(f, "rocket")
-	kick_z += W.kick; kick_rot += W.kick * 1.6; bloom = minf(bloom + W.bloom, 0.05); flash_t = 0.045
-	if not calm: player.shake = maxf(player.shake, 0.12)
+	_jolt(W)
+	if not calm and not player.firm: player.shake = maxf(player.shake, 0.12)
 
 ## what a toy's shot looks and sounds like where it lands (nrm: the way out of what it struck, none in the open air; mark:
 ## a wall or the floor, not an enemy); returns whether the landing sound has been played for this shot
@@ -592,7 +642,7 @@ func start_reload() -> void:
 	if W.get("heat", false) and s.hot: _jammed_hint(); return
 	if none or busy > 0.0 or melee_on or reload_t > 0.0 or switch_t > 0.0 or s.mag >= W.mag or s.reserve <= 0 or fuse_t > 0.0 or throws.busy(): return   # (the rocket still in the bottle, its fuse alight: not yet)
 	reload_t = W.reload; reload_half = false; _reload_f = 0.0
-	if not toy and cur != "laser": Snd.play("reload0")   # (the laser rifle's steps have their own: LaserArt.RELOAD_SND)
+	if not toy and cur != "laser" and post == null: Snd.mine("reload0")   # (the laser rifle's steps have their own: LaserArt.RELOAD_SND)
 
 ## R, the reload button, the pad's: a reload now if the hands are free; asked while they are busy (a jab, a swap, a throw,
 ## the rocket's fuse), it waits for them EDGE_BUF and begins as soon as they are (1.74.0, the skill's input buffer: until
@@ -611,9 +661,12 @@ func _finish_reload() -> void:
 func switch_to(id) -> void:
 	if lock_to != "" and id != lock_to and id != null:
 		_say(hint, ["건전지를 든 동안은 다트 권총과 30cm 자만 쓸 수 있습니다", 1.6]); return
+	if post != null:   # (2-N: a slot's key at one of its guns: off it, and that one up)
+		if id == null or not slots.has(id): return
+		post.leave(); switch_t = 0.0
 	if id == null or not slots.has(id) or id == cur or switch_t > 0.0 or busy > 0.0 or melee_on or throws.busy(): return   # (not in the middle of a jab or a throw)
 	if fuse_t > 0.0: _launch()   # (a lit fuse does not wait: the rocket goes as you put the launcher away)
-	reload_t = 0.0; _pump_t = -1.0; _charge_t = -1.0; pending = id; switch_t = 0.36; Snd.play("reload0")   # (the gun put away does not pump after it)
+	reload_t = 0.0; _pump_t = -1.0; _charge_t = -1.0; pending = id; switch_t = 0.36; Snd.mine("reload0")   # (the gun put away does not pump after it)
 
 ## straight to this gun, whatever you were doing with the one in hand (the battery comes into your arms)
 func force_to(id: String) -> void:
@@ -621,19 +674,21 @@ func force_to(id: String) -> void:
 	if fuse_t > 0.0: _launch()
 	melee_on = false; reload_t = 0.0; trigger = false; ads_held = false; _reload_buf = 0.0
 	if cur == id and pending == null: return
-	pending = id; switch_t = 0.36; Snd.play("reload0")
+	pending = id; switch_t = 0.36; Snd.mine("reload0")
 
 func switch_slot(i: int) -> void:
 	if i < loadout.size(): switch_to(loadout[i])
 
 func cycle(step: int) -> void:
 	var n := slots.size()
-	if n < 2: return
+	if n < 2 or post != null: return
 	var at := slots.find(pending if pending != null else cur)
 	switch_to(slots[(at + step + n) % n])
 
 func update(dt: float) -> void:
-	time += dt; since_shot += dt
+	var qt := dt * player.haste   # (전쟁의 포효, 1.107.0: what a shot, a blow and a throw take goes by half as fast again; a reload as ever)
+	time += dt; since_shot += qt
+	if duel != null: duel.you(dt); lens.step(dt, self); return   # (1-3: no gun, the light-saber alone, 1.107.0, the owner's: "주인공은 광선검밖에 못씀")
 	for i in shot_ages.size(): shot_ages[i] += dt
 	while not shot_ages.is_empty() and shot_ages[shot_ages.size() - 1] > 1.0: shot_ages.resize(shot_ages.size() - 1)
 	_rooted()
@@ -643,22 +698,22 @@ func update(dt: float) -> void:
 	if cam != null: throws.eye = cam.global_position
 	throws.update(dt)
 	var W := w()
-	_auto_crate(); _melee_update(dt); _heat_update(dt)
+	_auto_crate(); _melee_update(qt); _heat_update(dt)
 	var cd0 := cooldown; cooldown = maxf(0.0, cooldown - dt); _late = 0.0
 	if cd0 > 0.0 and cooldown <= STEADY_EPS: cooldown = 0.0; _late = clampf(dt - cd0, 0.0, dt)   # (its wait ran out partway through this frame: _late)
 	_corpse_shot(dt)
 	bloom = maxf(0.0, bloom - dt * (0.02 if (trigger and W.auto) else 0.09))
 	if _pump_t > 0.0:
-		_pump_t -= dt
-		if _pump_t <= 0.0: Snd.play("toy_pump" if toy else "pump")
+		_pump_t -= qt
+		if _pump_t <= 0.0: Snd.mine("toy_pump" if toy else "pump")
 	if _charge_t > 0.0:   # (the laser rifle's lights fill again once its burst is over, with their whine: LaserArt.charge_at)
-		_charge_t -= dt
-		if _charge_t <= 0.0 and cur == "laser": Snd.play("laser_charge")
+		_charge_t -= qt
+		if _charge_t <= 0.0 and cur == "laser": Snd.mine("laser_charge")
 	if toy and shot_by == cur and st().mag > 0:   # (a toy made ready again after its shot, step by step: the slingshot's next ball up into its pouch, drawn back; a reload begun meanwhile leaves out what your hand would do)
 		for cs in Toys.SHOT_SND.get(cur, []):
-			if since_shot - dt <= cs[0] and since_shot > cs[0] and (reload_t <= 0.0 or cs.size() > 2): Snd.play(cs[1])
+			if since_shot - qt <= cs[0] and since_shot > cs[0] and (reload_t <= 0.0 or cs.size() > 2): Snd.mine(cs[1])
 	if fuse_t > 0.0:   # the fuse burning down
-		fuse_t -= dt
+		fuse_t -= qt
 		if player.out: fuse_t = 0.0
 		elif fuse_t <= 0.0: _launch()
 	if _auto_reload_t > 0.0:
@@ -695,13 +750,13 @@ func update(dt: float) -> void:
 	_edge_t = maxf(0.0, _edge_t - dt)
 	if reload_t > 0.0:
 		reload_t -= dt
-		if toy or cur == "laser":   # each step of a toy's reload has its own sound (and of the laser rifle's, LaserArt.RELOAD_SND)
+		if toy or cur == "laser" or post != null:   # each step of a toy's reload has its own sound (and of the laser rifle's, LaserArt.RELOAD_SND)
 			var f: float = 1.0 - reload_t / float(W.reload); var mag0: float = st().mag   # (until it is done, the count is what it had)
 			var s0: float = (since_shot if shot_by == cur else 9.0) - f * float(W.reload)   # (the seconds since its shot as the reload began)
-			for st in (Toys.RELOAD_SND.get(cur, []) if toy else LaserArt.RELOAD_SND):
-				if _reload_f <= st[0] and f > st[0] and (st.size() < 3 or Toys.reload_step(cur, str(st[2]), mag0, s0)): Snd.play(st[1])   # (the slingshot's ball pops up into its pouch only if it had none; the crossbow's string drawn only if it was not, Toys.reload_step)
+			for st in (Toys.RELOAD_SND.get(cur, []) if toy else (MgArt.CHANGE_SND if post != null else LaserArt.RELOAD_SND)):
+				if _reload_f <= st[0] and f > st[0] and (st.size() < 3 or Toys.reload_step(cur, str(st[2]), mag0, s0)): Snd.mine(st[1])   # (the slingshot's ball pops up into its pouch only if it had none; the crossbow's string drawn only if it was not, Toys.reload_step)
 			_reload_f = f
-		elif not reload_half and reload_t < W.reload * 0.45: reload_half = true; Snd.play("reload1")
+		elif not reload_half and reload_t < W.reload * 0.45: reload_half = true; Snd.mine("reload1")
 		if reload_t <= 0.0: reload_t = 0.0; _finish_reload()
 	if switch_t > 0.0:
 		var before := switch_t; switch_t -= dt

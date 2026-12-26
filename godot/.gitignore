@@ -30,8 +30,16 @@
 !art/saber/*.import
 # 1.102.0 and the seven of 5-2's giant of lightning
 !art/giant/*.import
+# (1.106.0) and your own arms' four
+!art/arms/*.import
+# (1.106.0) and the bullet holes' (tools/make_holes.py)
+!art/fx/*.import
 # (1.103.0) and stage 3's lion's four
 !art/lion/*.import
+# (1.107.0) and stage 4's ship's: its materials go in as one picture of eight layers, its light maps without mipmaps
+!art/ship/*.import
+# (1.107.0) and stage 4's fighting patrol robot's three pictures likewise: with mipmaps
+!art/patrol/*.import
 # ((다음 버전)) and the two of the giant's store of potions (5-2's film, the smoke of growing small)
 !art/potion/*.import
 # ((다음 버전)) and the six of the giant's wife (lossy, with mipmaps)

@@ -503,7 +503,7 @@ func _blowup(e: Enemies.Foe, dt: float) -> void:
 		if R.fx: R.fx.explode(p, false); R.fx.sparks(p, 8, [1.0, 0.6, 0.3], 6.0)
 		Snd.play("boom_small", 0.8, p)
 	if t >= 0.5 and R.world.ship != null and not R.world.ship.gravity_broken:
-		R.world.ship.break_gravity(); R.player.vel.y = maxf(R.player.vel.y, 1.1); rings.clear(); _draw_rings()   # (no floor to shake any more)
+		R.en.here(); R.world.ship.break_gravity(); R.player.vel.y = maxf(R.player.vel.y, 1.1); rings.clear(); _draw_rings()   # (no floor to shake any more)
 	if t >= 1.25:   # the robot bursts: its pieces float off; its young and the hall's robots break down as the gravity goes
 		if R.fx: R.fx.explode(c, true); R.fx.explode(c + Vector3(2, 1, 0), true); R.fx.explode(c + Vector3(-2, -1, 1), true); R.fx.chunks(c, 30, 0.45, "metal")
 		Snd.play("boom", 1.0, c); R.player.shake = maxf(R.player.shake, 0.9)
@@ -710,16 +710,24 @@ var lit_n := Vector3.ZERO; var lit_you := false   # (_light: the way out of what
 func _light(o: Vector3, d: Vector3) -> Vector3:
 	var t := float(LASER.reach); lit_n = Vector3.ZERO; lit_you = false
 	if Phys.raycast_static(o, d, t): t = Phys.rh_t; lit_n = Phys.rh_n
-	var P: Vector3 = R.player.pos; var h := Enemies.ray_capsule(o, d, P + Vector3(0, 0.2 * R.player.size, 0), P + Vector3(0, Player.HEIGHT, 0), Player.R + float(LASER.r))
+	var P: Vector3 = R.en.body().pos; var h := Enemies.ray_capsule(o, d, P + Vector3(0, 0.2 * R.en.body().size, 0), P + Vector3(0, Player.HEIGHT, 0), Player.R + float(LASER.r))   # (light falls on whoever stands there, seen or not: 바람걸음, 1.107.0)
 	if h >= 0.0 and h < t: t = h; lit_n = Vector3.ZERO; lit_you = true
 	return o + d * t
-## one bolt: it hurts you, or burns where it falls on the hall
+## one bolt: out of its rifle; and on its way (from mz along d: the muzzle, or where 시간정지 held it): it hurts you, or burns where it falls on the hall
 func _bolt(e: Enemies.Foe, mz: Vector3, way: Vector3) -> void:
-	var k := e.k; var P = R.player; k.since = 0.0; k.kick = 1.0; Snd.play("shot_laser", 0.8, mz)
-	var d := (way + Vector3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)) * float(LASER.spread)).normalized(); var at := _light(mz, d); var hit := lit_you
+	var k := e.k; k.since = 0.0; k.kick = 1.0; Snd.play("shot_laser", 0.8, mz)
+	var d := (way + Vector3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)) * float(LASER.spread)).normalized()
+	if R.en.whisper != null and R.en.whisper.halts(): R.en.whisper.hang(e, mz, d); return   # (it stands before the muzzle till time goes on, 1.107.0)
+	go(e, mz, d)
+func go(e: Enemies.Foe, mz: Vector3, d: Vector3) -> void:
+	var P: Player = R.en.body(); var at := _light(mz, d); var hit := lit_you
 	if hit and P.slip(mz):   # (slipped: it goes on past you)
 		hit = false; lit_n = Vector3.ZERO; at = mz + d * float(LASER.reach)
 		if Phys.raycast_static(mz, d, float(LASER.reach)): at = mz + d * Phys.rh_t; lit_n = Phys.rh_n
+	if hit and R.en.whisper != null and R.en.whisper.balled():   # (악마의 속삭임: it goes back from the ball round you, 1.107.0)
+		at = R.en.whisper.ray(e, mz, at, float(LASER.dmg))
+		if R.fx != null: R.fx.laser_bolt(mz, at, false, true)
+		return
 	if hit: P.hurt(float(LASER.dmg), mz, "body", true)
 	if hit or lit_n != Vector3.ZERO: Snd.play("laser_hit", 0.8 if hit else 0.4, at)
 	if R.fx == null: return
@@ -911,14 +919,16 @@ func tick(dt: float) -> void:
 			if R.fx: R.fx.explode(at, false, [0.6, 0.85, 1.0]); R.fx.chunks(at, 6, 0.14, "metal")
 			Snd.play("boom_small", 0.7, at)
 	# the spikes: climbing a moment, then turning after you while they see you; they burst on what they meet, or on you
-	var target: Vector3 = P.pos + Vector3(0, 1.0 * P.size, 0) if P != null else Vector3.ZERO
+	var target: Vector3 = P.pos + Vector3(0, 1.0 * P.size, 0) if P != null else Vector3.ZERO; var halt: Whisper = R.en.whisper if R.en.whisper != null and R.en.whisper.halts() else null
 	for i in range(spikes.size() - 1, -1, -1):
-		var s: Dictionary = spikes[i]; s.life = float(s.life) - dt; s.hold = float(s.hold) - dt
+		var s: Dictionary = spikes[i]
+		if halt != null: s.p = halt.still(s, s.p, s.v, dt); continue   # (시간정지, 1.107.0)
+		s.life = float(s.life) - dt; s.hold = float(s.hold) - dt
 		var p: Vector3 = s.p; var v: Vector3 = s.v
 		if float(s.hold) > 0.0: v = v.lerp(v.normalized() * float(SPIKE.speed), 1.0 - exp(-dt * 2.0))
 		else:
 			s.see_t = float(s.see_t) - dt
-			if float(s.see_t) <= 0.0: s.see_t = 0.15; s.sees = Phys.line_of_sight(p, target)
+			if float(s.see_t) <= 0.0: s.see_t = 0.15; s.sees = not R.en.unseen() and Phys.line_of_sight(p, target)
 			var sp := maxf(v.length(), float(SPIKE.speed)); var vn := v / maxf(v.length(), 0.001)
 			if s.sees:
 				var want := (target - p).normalized(); var ang := vn.angle_to(want); var mx := float(SPIKE.turn) * dt
@@ -931,7 +941,9 @@ func tick(dt: float) -> void:
 	# the stars: what of the hall stands in a star's way this step is looked for first, then you (_strikes, _star_at_you)
 	var near := float(STAR.r) + Player.R; var px: float = P.pos.x if P != null else INF; var pz: float = P.pos.z if P != null else INF
 	for i in range(stars.size() - 1, -1, -1):
-		var t: Dictionary = stars[i]; t.life = float(t.life) - dt; var p1: Vector3 = t.p; var p2 := p1
+		var t: Dictionary = stars[i]; var p1: Vector3 = t.p; var p2 := p1
+		if halt != null: t.p = halt.still(t, p1, t.v, dt); continue
+		t.life = float(t.life) - dt
 		if t.has("w"):   # (a big spiral's: its whole wave turning about its middle line as it comes, 1.57.0)
 			var q := Quaternion(t.ax as Vector3, float(t.w) * dt); p2 = (t.o as Vector3) + q * (p1 - (t.o as Vector3)); t.v = q * (t.v as Vector3)
 		p2 += (t.v as Vector3) * dt

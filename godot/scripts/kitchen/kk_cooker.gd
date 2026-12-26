@@ -113,7 +113,7 @@ static func act(t: ToyFoes, e: Enemies.Foe, dt: float, dist: float, to: Vector2,
 			if not KitchenFoes.due(e): KitchenFoes.turn(e, face_yaw, 2.2, dt); return
 			if not bool(k.did):
 				k.did = true; LivingFx.sfx_near("toy_k_smack", e.pos, 1.0); KitchenFoes.note("smack")
-				if dist < float(SMACK.far) + 0.4 and absf(t.player.pos.y - e.pos.y) < 2.6 and KitchenFoes.faces(e, to, float(SMACK.half) + 0.1) and KitchenFoes.hit_you(e, SMACK.dmg, e.pos, SMACK.kb): KitchenFoes.note("smacked"); _laugh(e, 0.9)
+				if KitchenFoes.strikes(e, dist, to, float(SMACK.far) + 0.4, float(SMACK.half) + 0.1, 2.6) and KitchenFoes.hit_you(e, SMACK.dmg, e.pos, SMACK.kb): KitchenFoes.note("smacked"); _laugh(e, 0.9)
 			if now > float(k.strike) + float(SMACK.after): KitchenFoes.done(e, float(SMACK.rest) * hurry(e))
 			return
 		"breath":
@@ -170,7 +170,7 @@ static func _blow(t: ToyFoes, e: Enemies.Foe) -> void:
 	var k := e.k; var c := KitchenFoes.world_of(e, Vector3(0.0, 1.9, 0.0) * S); k.p = 0.1; k.hot = false; k.cool = 0.0; k.lid_v = 9.0; KitchenFoes.note("blow"); LivingFx.sfx_near("toy_k_blow", c, 1.0); LivingFoes.thud(e.pos, 1.0, 30.0)
 	for i in 46: var a := TAU * i / 46.0; var d := Vector3(cos(a), KitchenHaze._r(-0.06, 0.34), sin(a)); KitchenHaze.puff(c + d * 2.4, d * KitchenHaze._r(13.0, 21.0), KitchenHaze._r(0.8, 1.3), 0.9, 4.2, Color(0.97, 0.98, 1.0, 0.5), -0.9, 1.9)
 	for i in 12: KitchenHaze.puff(_vent(e), Vector3(KitchenHaze._r(-2.0, 2.0), KitchenHaze._r(7.0, 14.0), KitchenHaze._r(-2.0, 2.0)), KitchenHaze._r(0.9, 1.5), 0.7, 3.4, Color(0.97, 0.98, 1.0, 0.5), -0.6, 1.6)
-	var you := KitchenFoes.you(); var o := you - c
+	t.en.here(); var you := KitchenFoes.you(); var o := you - c   # (whoever really is by it: WindWalk)
 	if Vector2(o.x, o.z).length() < float(BLOW.r) + 0.3 and absf(o.y) < 6.0:
 		if not _open_to(e.pos + Vector3(0.0, 1.0, 0.0), t.player.pos + Vector3(0.0, 0.9 * t.player.size, 0.0)): KitchenFoes.note("behind cover")
 		elif KitchenFoes.hit_you(e, BLOW.dmg, e.pos, BLOW.kb): KitchenFoes.note("scalded"); _laugh(e, 1.2)
@@ -184,7 +184,7 @@ static func _breathe(_t: ToyFoes, e: Enemies.Foe, dist: float, to: Vector2) -> v
 	if float(k.next) <= 0.0: LivingFx.sfx_near("toy_k_steam", m, 1.0); KitchenFoes.note("breath")
 	k.next = now + 0.05; k.puffs = int(k.puffs) + 1
 	for i in 2: var s := KitchenHaze._r(-0.36, 0.36); KitchenHaze.puff(m, (f.rotated(Vector3.UP, s) + Vector3(0.0, KitchenHaze._r(-0.1, 0.1), 0.0)) * KitchenHaze._r(13.0, 18.0), KitchenHaze._r(0.6, 0.85), 0.5, 2.9, Color(0.97, 0.98, 1.0, 0.5), -0.8, 1.3)
-	if int(k.puffs) % int(round(float(BREATH.every) / 0.05)) == 0 and dist < float(BREATH.far) and absf(_t.player.pos.y - e.pos.y) < 3.0 and KitchenFoes.faces(e, to, float(BREATH.half) + 0.06) and _open_to(m, KitchenFoes.you()) and KitchenFoes.hit_you(e, BREATH.dmg, e.pos, 2.0): KitchenFoes.note("breathed on")
+	if int(k.puffs) % int(round(float(BREATH.every) / 0.05)) == 0 and KitchenFoes.strikes(e, dist, to, float(BREATH.far), float(BREATH.half) + 0.06, 3.0) and _open_to(m, KitchenFoes.you()) and KitchenFoes.hit_you(e, BREATH.dmg, e.pos, 2.0): KitchenFoes.note("breathed on")
 ## in the air, and down: everything on the island by it jumps
 static func _air(t: ToyFoes, e: Enemies.Foe, dt: float) -> void:
 	var k := e.k

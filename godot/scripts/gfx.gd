@@ -479,6 +479,7 @@ const PRIO_POOL := -101      # (1.85.0) stage 1's pools of lamplight on the grou
 const PRIO_PRINTS := -100    # (1.85.0) then the boot prints in stage 1's snow (BootPrints): they darken the pools' light, and nothing in the air
 const MAIN_ONLY := 19        # render layer of the full-screen layers: drawn for the main camera alone
 const LAMPLESS := 12         # render layer of what the stage's lamps leave alone: 2-2's giant works the fires' light on him out himself (ColossusArt, 1.102.0)
+const BAKED := 15        # render layer of the ship's insides (1.107.0, ShipArt): lit by light traced beforehand, so the stage's lamps pass them by
 const IN_HAND := 18          # render layer of the gun in hand: not in the occlusion's depth picture
 const STAND_IN := 16         # render layer of what stands in for a body in the moon's shadow picture alone (MoonShadow's camera;
                              # the main camera leaves it out): stage 2's zombie casts its shadow from its plain mesh (ZombieArt, 1.84.0)
@@ -488,6 +489,13 @@ const STAND_IN := 16         # render layer of what stands in for a body in the 
 static func stand_layers(casts: bool) -> int:
 	if fplus: return (1 << (MoonShadow.CASTER - 1) if casts else 0) | (1 << (STAND_IN - 1))
 	return 1 << (STAND_IN - 1) if casts else 0
+
+## a model's picture; at 낮음, and in the web version and the app, which hold no other, the one half as wide that tools/half_pictures.py
+## makes beside it (its name with _s): a quarter of the video memory (1.107.0)
+static var light_pics := false
+static func pic(path: String) -> Texture2D:
+	var s := path.get_basename() + "_s." + path.get_extension()
+	return load(s if light_pics or not ResourceLoader.exists(path) else path)
 
 static func exposure(e: float) -> float:
 	return e / 0.6 / 1.8
@@ -906,6 +914,17 @@ static func get_tint(m: Material) -> Color:
 	return Color.WHITE
 static func set_alpha(m: Material, a: float) -> void:
 	var c := get_tint(m); c.a = a; tint(m, c)
+
+## (1.106.0) the game closing: what the engine still makes behind it (Forward+'s looks, a few at a time on its other threads)
+## is waited for. Told to close while some still stood in line, the engine never did: its threads went to sleep before the
+## last of them was done, and nothing woke them, so that the game stayed in the computer without a window for good. One job
+## of our own at the end of that line, done, says that it is empty. A long wait is not to be seen: the window goes down
+static func wait_looks(closing := true) -> void:
+	var id := WorkerThreadPool.add_task(func() -> void: pass, false, "the end of the line"); var t := Time.get_ticks_msec(); var down := false
+	while not WorkerThreadPool.is_task_completed(id):
+		OS.delay_msec(4)
+		if closing and not down and Time.get_ticks_msec() - t > 250: down = true; DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MINIMIZED)
+	WorkerThreadPool.wait_for_task_completion(id)
 
 ## three.js's MeshStandardMaterial lights with Lambert's diffuse; and solid things take their fog from World's fog layer
 static func three_like(n: GeometryInstance3D) -> void:

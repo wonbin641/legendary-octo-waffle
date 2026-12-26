@@ -5,14 +5,14 @@ extends Control
 
 const NIGHT := Color("0d1220"); const INK := Color("ece6d8"); const STEEL := Color("8f9bb0"); const SODIUM := Color("f2a33a")
 const ALARM := Color("ff5260"); const VITAL := Color("5ed6b0"); const LINE := Color(0.56, 0.61, 0.69, 0.35)
-const NOTE := {22: "폭풍 속의 폐허 도시 · 좀비 수백 마리가 한 덩어리로 뭉친 16 m 거인 · 주변 좀비를 움켜쥐어 먹고 체력을 회복 · 온몸의 머리가 함께 울부짖으면 벽이나 차 바로 뒤로 · 빨간 상처를 맞혀 무릎 꿇리기 · 체력 1,000에 감염과 중독까지 · 해독약은 쓰러뜨린 좀비에게서", 21: "벌판과 5 m 방벽 · 좀비 200마리가 네 번에 나눠 몰려와 서로를 밟고 쌓아 올라옴 · 벽 위 난간과 튀어나온 초소 두 곳에서 막기 · 벽 안에 15마리가 들어오면 패배 · 50마리를 잡을 때마다 탄약 보급 · 체력 없이 감염과 중독만 · 벽 위 상자에 해독약", 1: "밀수 조직원 100명 · 총소리를 들으면 몰려옵니다", 6: "오토바이 헬멧 쓴 조직원 100명 · 헬멧은 헤드샷 한 번에 벗겨짐", 5: "단검 20 · 빨간 광선검 10 · 쌍광선검 · 야구방망이 · 자폭맨 · 저격 · 보스는 기관총 · 오른쪽 아래 구석에서 시작",
+const NOTE := {23: "해 질 녘의 방벽 · 좀비가 웨이브마다 더 많이, 더 질기고 빠르게 끝없이 몰려옴 · 고정 기관총 포대 6곳과 엎드려서 쏘는 진지 3곳 · 관문 셋이 부서지면 마당으로 들어옴 · 벽 안에 살아 있는 좀비가 30마리면 끝 · 웨이브를 막을 때마다 번 돈을 챙기고 탄약·해독약 보급과 수리 · 가장 많이 막은 웨이브가 기록", 22: "폭풍 속의 폐허 도시 · 좀비 수백 마리가 한 덩어리로 뭉친 16 m 거인 · 주변 좀비를 움켜쥐어 먹고 체력을 회복 · 온몸의 머리가 함께 울부짖으면 벽이나 차 바로 뒤로 · 빨간 상처를 맞혀 무릎 꿇리기 · 체력 1,000에 감염과 중독까지 · 해독약은 쓰러뜨린 좀비에게서", 21: "벌판과 5 m 방벽 · 좀비 200마리가 네 번에 나눠 몰려와 서로를 밟고 쌓아 올라옴 · 벽 위 난간과 튀어나온 초소 두 곳에서 막기 · 스테이지 2처럼 체력 없이 감염과 중독만 · 벽 위 상자에 해독약 · 50마리를 잡을 때마다 탄약 보급", 1: "밀수 조직원 100명 · 총소리를 들으면 몰려옵니다", 6: "오토바이 헬멧 쓴 조직원 100명 · 헬멧은 헤드샷 한 번에 벗겨짐 · 보스는 광선검", 5: "단검 27 · 야구방망이 23 · 자폭맨 · 저격 · 보스는 기관총 · 오른쪽 아래 구석에서 시작", 24: "컨테이너로 둘러싼 결투장 · 파란 광선검 두 자루를 든 쌍검 두목 하나 · 총은 못 쓰고 1-1에서 얻은 광선검 한 자루로만 싸움 · 노란 신호는 막기, 빨간 신호는 피하기",
 	2: "불타는 오두막 마을 · 좀비 100마리 · 체력 없이 감염과 중독만 · 해독약 상자는 오두막 안에만", 7: "넓은 사파리 · 5분 뒤 동물 93마리가 가운데 감시탑으로 습격 · 탑 체력 10,000", 8: "우리를 하나씩 · 앞 우리 동물을 다 잡아야 원숭이 박사가 다음 우리를 엶 · 모든 우리 방탄유리",
 	9: "아이 방 전체가 싸움터 · 장난감 100개 · 플라스틱 군인, 액션 피규어, 태엽·RC 유닛, 조립 블록 피규어",
 	17: "부엌 전체가 싸움터 · 장난감 100개 · 가스레인지 불판, 냉장고 꼭대기, 아일랜드 식탁 밑 굴, 싱크대 · 바닥을 도는 로봇 청소기 · 토스터 발사대",
 	19: "보스 전격의 거인 · 두 팔, 두 다리, 몸통, 머리의 체력이 따로 · 몸통을 쏘면 두 팔을 X자로 막음 · 팔다리는 절반이 깎이면 사라짐 · 바닥에 퍼지는 전격은 뛰어넘고, 물에 전기가 흐르면 스펀지나 높은 곳으로",
 	20: "거실 전체가 싸움터 · 장난감 100개 · 처음 보는 적 아홉 · 벽난로와 괘종시계, 책장의 책 계단, 소파 뒤 · 샹들리에를 도는 장난감 비행선 · 꼬마전구 줄과 풀무 발판 · 모든 공격은 왈츠의 박자에 떨어집니다",
 	3: "우리 10개가 차례로 열리는 연구소 · 얼룩말·기린·코끼리를 타고 싸움 · 보스 고릴라는 방탄유리 우리에",
-	4: "우주선 에어록과 ┌자로 꺾인 복도 · 로봇 100대: CCTV 포탑, 순찰 로봇, 드론 떼, 바리케이드 뒤에 숨은 스파이더 마인 · 상자·회복 물약 없음 · 복도 끝 운전실 문 앞까지 가면 클리어(경비 로봇 넷이 지킴), 로봇을 모두 처치해도 클리어 · 문 너머가 운전실(4-2)",
+	4: "우주선 에어록과 ┌자로 꺾인 복도 · 로봇 100대: CCTV 포탑, 격투 순찰 로봇, 드론 떼, 바리케이드 뒤에 숨은 스파이더 마인 · 상자·회복 물약 없음 · 복도 끝 운전실 문 앞까지 가면 클리어(경비 로봇 넷이 지킴), 로봇을 모두 처치해도 클리어 · 문 너머가 운전실(4-2)",
 	14: "복도 끝 2층 운전실 · 여왕벌드론과 호위 드론 15대 (드론 A 10대가 여왕벌 둘레에서 떼 지어 지킴) · 창 돌진 · 수컷벌 소환 · 꿀 · 쓰러뜨리면 메인홀 열쇠와 함께 클리어, 운전실 왼쪽 계단 아래 문이 열려 메인홀 가는 길이 열림",
 	15: "유리 천장 너머 우주가 보이는 메인홀 · 최종 보스 응애 · 구덩이 속 거대 로봇(내려찍기 충격파는 점프로 넘기) → 무중력 속 비행접시 → 살려 달라고 비는 맨몸의 응애",
 	10: "엘프의 숲 · 고른 종족의 전사들이 차례로 혼자 싸움 (모두 쓰러지면 끝) · 엘프 60명과 대마법사 · 회복은 달샘 (악마는 불 흡수도) · 보스전 총·헬멧·제트팩 필요 없음",
@@ -29,11 +29,11 @@ const NOTE := {22: "폭풍 속의 폐허 도시 · 좀비 수백 마리가 한 �
 # of 5-3, under 4-3 in its column (no track between them): still five rows, 6-A and 6-B where they were. 1.92.0: the yard gone,
 # 5-2 (the bathroom) and 5-3 (the living room) under 5-1 in its column, as 5-1 to 5-3 were in 1.89.0: still five rows, 6-A
 # under 5-3 and 6-B to its left where they were; under 4-3 empty again. 1.102.0: 2-1 (the wall) under 2, in the one column
-# that had no row under its first)
+# that had no row under its first; 2-2 under 2-1; 2-N under 2-2, its track from 2-1 (which opens it) down the gap beside 2-2: track_way, (1.107.0))
 const NODE_AT := {1: [0, 0], 2: [1, 0], 3: [2, 0], 4: [3, 0], 9: [4, 0], 10: [5, 0],
-	6: [0, 1], 5: [0, 2], 21: [1, 1], 22: [1, 2], 7: [2, 1], 8: [2, 2], 14: [3, 1], 15: [3, 2], 17: [4, 1], 19: [4, 2], 20: [4, 3], 11: [5, 2], 12: [5, 3], 13: [4, 4], 16: [3, 4]}
-const TRACKS := [[1, 2], [2, 3], [3, 4], [4, 9], [9, 10], [1, 6], [6, 5], [2, 21], [21, 22], [3, 7], [7, 8], [4, 14], [14, 15], [9, 17], [17, 19], [19, 20], [10, 11], [11, 12], [11, 13], [13, 16]]
-const BUILT := [1, 6, 5, 2, 21, 22, 3, 7, 8, 4, 14, 15, 9, 17, 19, 20, 10, 11, 13, 16]   # stages the Godot version can play so far
+	6: [0, 1], 5: [0, 2], 24: [0, 3], 21: [1, 1], 22: [1, 2], 23: [1, 3], 7: [2, 1], 8: [2, 2], 14: [3, 1], 15: [3, 2], 17: [4, 1], 19: [4, 2], 20: [4, 3], 11: [5, 2], 12: [5, 3], 13: [4, 4], 16: [3, 4]}
+const TRACKS := [[1, 2], [2, 3], [3, 4], [4, 9], [9, 10], [1, 6], [6, 5], [5, 24], [2, 21], [21, 22], [21, 23], [3, 7], [7, 8], [4, 14], [14, 15], [9, 17], [17, 19], [19, 20], [10, 11], [11, 12], [11, 13], [13, 16]]
+const BUILT := [1, 6, 5, 24, 2, 21, 22, 23, 3, 7, 8, 4, 14, 15, 9, 17, 19, 20, 10, 11, 13, 16]   # stages the Godot version can play so far
 static var _rows := 0
 ## the board's rows: as many as NODE_AT uses (four since 1.87.0, five since 1.89.0)
 static func board_rows() -> int:
@@ -73,6 +73,7 @@ var dlg_title: Label; var dlg_text: Label; var dlg_in: LineEdit; var dlg_msg: La
 var br_title: Label; var br_code: Label; var br_map: Control; var br_note: Label; var br_gear: Label; var br_go: Button
 var br_god: CheckBox; var br_god_note: Label   # 무적, where it can be on (developer mode, or a stage or mode won before: 1.51.0)
 var br_modes: HFlowContainer   # stage 5: the sweep, or one of the three team modes
+var br_wait: Label   # (making: how far the stage's looks are, the first time after the game was installed)
 # the tactical map: drawn on the briefing and on its own screen (M, the pause's map button, the touch map button)
 var tac: TacMap
 var br_body: VBoxContainer; var br_box: BoxContainer; var br_side: VBoxContainer; var br_leg_h: HFlowContainer; var br_leg_v: VBoxContainer
@@ -182,6 +183,7 @@ func layout() -> void:
 	_layout_maps(); _layout_ask(); _layout_cont()
 	if cur == "over" and ov.has("recs") and ov_most != _over_most(): _over_recs(false)   # (the screen turned or the window sized: as many of the records as it has room for, 1.93.0)
 	_layout_over(); _layout_hero(); law_ui.layout()
+	for q in rows3: if is_instance_valid(q): (q as BoxContainer).vertical = size.x < ROW3
 	for key in screens: _size_panel(screens[key])
 	_layout_menu(); _layout_title(); _place_note()
 	if shop_list != null and cur == "shop" and _shop_cols_drawn != shop_cols(): render_shop()   # (the window widened or narrowed past SHOP_WIDE: its rows one or two to a line again)
@@ -203,6 +205,7 @@ func show_screen(key: String) -> void:
 	if key == "title" or key == "menu": title_login = false   # (the account's screen left without signing in, or signed in: done either way)
 	if key == "menu" and Cloud.left_behind and not old_out_asked and not in_stage and not Cloud.signed_in():   # (1.85.1: asked once a run, on the 메인메뉴)
 		old_out_asked = true; open_dialog.call_deferred("old_out")
+	elif key == "menu" and Law.due() and not law_ui.due_asked and not in_stage: law_ui.due_asked = true; law_ui.open.call_deferred()   # (a save from before with several peoples' rewards: which one it keeps, asked once a run, 1.107.0)
 	match key:
 		"title": refresh_title()
 		"menu": page_to(sel); refresh_menu(); coin_told()   # (the board on the page with the stage picked)
@@ -995,6 +998,12 @@ static func track_pts(A: Vector2, B: Vector2) -> PackedVector2Array:
 	if absf(A.x - B.x) < 0.5 or absf(A.y - B.y) < 0.5: return PackedVector2Array([A, B])
 	var mx := roundf((A.x + B.x) / 2.0)
 	return PackedVector2Array([A, Vector2(mx, A.y), Vector2(mx, B.y), B])
+## ...and a track's as it is drawn: the same, but where another stage stands between its two in their column (2-1 to 2-N, past 2-2;
+## (1.107.0)) out to the gap at the column's right, down it and back, for the same reason
+func track_way(a: int, b: int) -> PackedVector2Array:
+	var A := _node_pos(a); var B := _node_pos(b); var ca: Array = NODE_AT[a]; var cb: Array = NODE_AT[b]
+	if int(ca[0]) != int(cb[0]) or absi(int(ca[1]) - int(cb[1])) < 2: return track_pts(A, B)
+	var x := roundf(A.x + float(geo.pitch) * 0.5); return PackedVector2Array([A, Vector2(x, A.y), Vector2(x, B.y), B])
 
 ## the board's tracks and stages on the page shown
 func _draw_view() -> void:
@@ -1010,7 +1019,7 @@ func _draw_view() -> void:
 			if on_a: B = Vector2(ex, inside.y)
 			else: A = Vector2(ex, inside.y)
 			var sg := signf(ex - inside.x); head = PackedVector2Array([Vector2(ex, inside.y), Vector2(ex - sg * 8.0, inside.y - 6.0), Vector2(ex - sg * 8.0, inside.y + 6.0)])
-		var pts := track_pts(A, B) if on_a and on_b else PackedVector2Array([A, B])
+		var pts := track_way(a, b) if on_a and on_b else PackedVector2Array([A, B])
 		if Store.stage_open(b): view.draw_polyline(pts, ink, 4.0 if pc else 3.0)   # (open: the console's ink, as the amber was until 1.66.0)
 		else:
 			for i in pts.size() - 1: view.draw_dashed_line(pts[i], pts[i + 1], Color(INK, 0.3), 3.0 if pc else 2.0, 6.0)
@@ -1076,6 +1085,7 @@ func _status(s: int) -> Array:   # [state, line]
 	if not open: return ["locked", "잠김 · %s 클리어 후" % Store.STAGE_TAG[Store.NEEDS[s]]] if Store.NEEDS.has(s) else ["locked", "잠김"]
 	if done and s == Store.ST_PLAIN: return ["done", "클리어 · 종족 %d/4" % ModePlain.cleared_by().size()]
 	if done: return ["done", "클리어" + (" " + Store.fmt_time(best) if best > 0 else "")]
+	if s == Store.ST_ENDLESS and Store.runs_best() > 0: return ["open", "최고 웨이브 %d" % Store.runs_best()]   # (2-N, 1.107.0: never cleared, always there to do better in)
 	return ["open", "도전 가능"]
 
 ## the board's page arrows (‹ ›: 44 points square); past the last page a press shakes
@@ -1201,7 +1211,7 @@ func _fit_text(text: String, font: Font, sizes: Array, max_w: float, max_lines: 
 ## (1.95.0: with every stage cleared the line ran 18 points off a phone's edge)
 func _strip_text() -> String:
 	if _mode() == "portrait": return "%s  코인 %d" % [Store.won(Store.save.money), Store.coins()]
-	return "가방 %s    코인 %d    클리어 %d / %d" % [Store.won(Store.save.money), Store.coins(), Store.save.cleared.size(), Store.playable().size()]
+	return "가방 %s    코인 %d    클리어 %d / %d" % [Store.won(Store.save.money), Store.coins(), Store.save.cleared.size(), Store.clearable().size()]
 
 func refresh_menu() -> void:
 	if strip == null: return
@@ -1888,7 +1898,7 @@ const GFX := [["auto", "자동"], ["fast", "프레임 우선"], ["low", "낮음 
 const DRAW := [["auto", "자동"], ["fine", "고화질 (Vulkan)"], ["light", "가벼움 (OpenGL)"]]
 const VSYNC := [["on", "켜기"], ["off", "끄기"], ["adaptive", "적응형"]]
 const FPS_CAP := [["0", "없음"], ["30", "30"], ["60", "60"], ["75", "75"], ["120", "120"], ["144", "144"], ["165", "165"], ["240", "240"]]
-const PC_NOTE := "그래픽: 낮음은 끊기지 않는 것이 먼저이고, 최고는 컴퓨터 사양과 상관없이 가장 좋은 그림입니다 · 그리는 방식: 자동이면 낮음에서 가벼움을, 나머지에서 고화질을 씁니다 · 수직 동기화: 화면이 가로로 찢어져 보이지 않게 함. 끄면 조작이 조금 더 빨리 보입니다 · 프레임 제한: 노트북이 덜 뜨거워지고 조용해집니다"
+const PC_NOTE := "그래픽: 낮음은 끊기지 않는 것이 먼저이고, 최고는 컴퓨터 사양과 상관없이 가장 좋은 그림입니다(비치는 바닥, 가로등의 그림자, 풀은 최고를 직접 고를 때만 나옵니다) · 그리는 방식: 자동이면 낮음에서 가벼움을, 나머지에서 고화질을 씁니다 · 수직 동기화: 화면이 가로로 찢어져 보이지 않게 함. 끄면 조작이 조금 더 빨리 보입니다 · 프레임 제한: 노트북이 덜 뜨거워지고 조용해집니다"
 var _pc_next: VBoxContainer = null
 func _pc_rows(into: VBoxContainer) -> void:
 	for row: Array in [["그리는 방식", "draw", DRAW], ["수직 동기화", "vsync", VSYNC], ["프레임 제한", "fpsCap", FPS_CAP]]:
@@ -1926,15 +1936,15 @@ func _settings_rows(into: VBoxContainer, _full: bool) -> void:
 	if Store.easy_only:
 		var er := hbox(16); er.set_meta("easy_row", true); into.add_child(er)
 		er.add_child(_check("자동 사격", "easyAuto", true)); er.add_child(_check("좀비 시체 자동 사격", "easyCorpse", true))
-		into.add_child(lbl("자동 사격: 조준선에 적이나 12 m 안의 나무 상자가 오면 총이 저절로 쏩니다. 좀비 시체 자동 사격(스테이지 2): 서 있는 좀비를 쓰러뜨리면 조준이 저절로 그 시신으로 가서 한 발 쏘고 원래 보던 곳으로 돌아옵니다.", f_body, 12, STEEL, true))
+		into.add_child(lbl("자동 사격: 조준선에 적이나 12 m 안의 나무 상자가 오면 총이 저절로 쏩니다. 스테이지 6에서는 고른 종족의 무기가 저절로 나갑니다. 좀비 시체 자동 사격(스테이지 2): 서 있는 좀비를 쓰러뜨리면 조준이 저절로 그 시신으로 가서 한 발 쏘고 원래 보던 곳으로 돌아옵니다.", f_body, 12, STEEL, true))
 	else:
 		var mr := hbox(10); mr.set_meta("mode_row", true); into.add_child(mr); var ml := lbl("모드", f_body, 14, INK); ml.custom_minimum_size = Vector2(96, 0); mr.add_child(ml)
 		var mv := lbl(Store.MODE_NAME[Store.mode()], f_bold, 14, SODIUM); mv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; mr.add_child(mv)
 		if not in_stage and do_title.is_valid(): mr.add_child(btn("초기화면에서 바꾸기", "small", func() -> void: do_title.call()))
 		if Store.mode() == "easy": var cr0 := hbox(16); cr0.set_meta("easy_row", true); into.add_child(cr0); cr0.add_child(_check("좀비 시체 자동 사격", "easyCorpse", true))
-		into.add_child(lbl("이지모드: 자동 사격(조준선에 적이나 12 m 안의 나무 상자가 오면 저절로 쏨)은 늘 켜져 있고, 좀비 시체 자동 사격(스테이지 2: 서 있는 좀비를 쓰러뜨리면 조준이 저절로 그 시신으로 가서 한 발 쏘고 원래 보던 곳으로 돌아옴)은 끌 수 있습니다. 하드모드: 둘 다 쓸 수 없습니다. 진행 상황(기록, 클리어, 가방의 돈, 무기)은 모드마다 따로입니다."
+		into.add_child(lbl("이지모드: 자동 사격(조준선에 적이나 12 m 안의 나무 상자가 오면 저절로 쏨, 스테이지 6에서는 고른 종족의 무기가 나감)은 늘 켜져 있고, 좀비 시체 자동 사격(스테이지 2: 서 있는 좀비를 쓰러뜨리면 조준이 저절로 그 시신으로 가서 한 발 쏘고 원래 보던 곳으로 돌아옴)은 끌 수 있습니다. 하드모드: 둘 다 쓸 수 없습니다. 진행 상황(기록, 클리어, 가방의 돈, 무기)은 모드마다 따로입니다."
 			+ ("" if not in_stage else " 모드는 초기화면에서 바꿉니다."), f_body, 12, STEEL, true))
-	_pal_row(into); _view_rows(into); Guide.row(self, into)
+	_pal_row(into); _demon_rows(into); _view_rows(into); Guide.row(self, into)
 	if not is_touch:
 		var gr := hbox(10); into.add_child(gr); var gl := lbl("그래픽", f_body, 14, INK); gl.custom_minimum_size = Vector2(96, 0); gr.add_child(gl)
 		var gi := 0
@@ -1956,6 +1966,7 @@ func _settings_rows(into: VBoxContainer, _full: bool) -> void:
 	if gn != null:
 		var gc := _check("무적", "god"); gc.set_meta("god", true); row.add_child(gc)
 		if gn != "": var gl := lbl(gn, f_body, 12, STEEL, true); gl.set_meta("god_note", true); into.add_child(gl)
+	law_ui.try_row(into)   # (developer mode: a people's reward to try, 1.107.0)
 	into.add_child(_head("상세 옵션"))
 	var hr := hbox(10); into.add_child(hr); var hl := lbl("체력 숫자", f_body, 14, INK); hl.custom_minimum_size = Vector2(96, 0); hr.add_child(hl)
 	var hi := 0
@@ -1973,6 +1984,7 @@ const PAL_AI := [["coop", "협동"], ["free", "자율"]]
 func _pal_row(into: VBoxContainer) -> void:
 	var here: bool = in_stage and game != null and game.enemies != null and game.enemies.pal != null
 	if not here and (in_stage or str(Store.save.get("mite", "")) != "spared"): return
+	if here and game.enemies.pal.looks_on: into.add_child(lbl("응애는 이 결투를 지켜만 봅니다", f_body, 13, STEEL, true)); return   # (1-3, 1.107.0)
 	var pr := hbox(10); pr.set_meta("pal_row", true); into.add_child(pr); var pl := lbl("응애 AI", f_body, 14, INK); pl.custom_minimum_size = Vector2(96, 0); pr.add_child(pl)
 	var pi := 1 if MitePal.mode() == "free" else 0
 	pr.add_child(_option(PAL_AI.map(func(a): return a[1]), pi, func(j: int) -> void:
@@ -1980,6 +1992,21 @@ func _pal_row(into: VBoxContainer) -> void:
 		else: Store.settings.palAi = PAL_AI[j][0]; Store.persist_settings()))
 	var how := "" if is_touch else (" · 싸우는 중에 " + (Pad.label(JOY_BUTTON_DPAD_LEFT, pad_ps) + "으로" if pad else "T 키로") + "도 바꿈")
 	into.add_child(lbl("협동: 곁에서 따라오며 나를 노리는 적만 쏩니다(내가 맞힌 적부터) · 자율: 혼자 다니며 눈에 띄는 적을 먼저 쏩니다" + how, f_body, 12, STEEL, true))
+
+## the demon's two (1.107.0, the owner's, C-ㄷ-8, C-ㄷ-10: "두 방식 각각 토글식으로 만들어봐", "하나더 추가해봐", "끌 수도 있고"): which of its three
+## ways 악마의 속삭임 has, the one that is on told under them, and the wings out or in; among the settings once they are yours, in the pause menu
+## of a fight they are there in
+func _demon_rows(into: VBoxContainer) -> void:
+	var en: Enemies = game.enemies if in_stage and game != null else null; var w: Wings = en.wings if en != null else null
+	if en.whisper != null if en != null else Law.has_active("whisper"):
+		var how := "" if is_touch or pad else " · 싸우는 중에 J 키로도 바꿈"; var told := lbl(Whisper.note() + how, f_body, 12, STEEL, true); told.set_meta("whisper_note", true)
+		_two_row(into, "악마의 속삭임", Whisper.WAYS.keys().map(func(k): return [k, "%s · %s" % [Whisper.WAYS[k][0], str(Whisper.WAYS[k][1]).get_slice(" ", 0)]]), Whisper.way(), func(v) -> void: Whisper.pick(str(v)); told.text = Whisper.note() + how)
+		into.add_child(told)
+	if w != null if en != null else Law.has_passive("wings"):
+		_two_row(into, "악마의 날개", [[true, "켜기"], [false, "끄기"]], bool(Store.settings.get("wings", true)), func(v) -> void:
+			if w != null and w.on != bool(v): w.press()
+			else: Store.settings.wings = bool(v); Store.persist_settings())
+		into.add_child(lbl(Wings.high() + " · 높은 곳에서 떨어지면 저절로 펴져 천천히 내려옵니다", f_body, 12, STEEL, true))
 
 ## 시점 and 주인공 (1.95.0, the owner's: "3인칭으로도 바꿀수있게하고, 주인공 … 3d 모델도 남자,여자 2개"): two buttons each, the
 ## one that is on in the amber (_seg_look); in the settings, the pause menu and on the 주인공 screen (render_hero)
@@ -1999,9 +2026,13 @@ func set_hero(kd: String) -> void:
 	Store.settings.hero = kd; Store.persist_settings(); on_settings.call()
 	if hero_pic != null: hero_pic.choose(kd)
 
-## a row of two buttons under one name: `now` is on. Pressed, that one is
+const ROW3 := 480.0         # (three to choose from, 악마의 속삭임's (1.107.0): on a screen narrower than this, a phone held upright, they stand under its name)
+var rows3: Array = []
+## a row of two buttons, or three, beside one name: `now` is on. Pressed, that one is
 func _two_row(into: Container, name: String, items: Array, now, cb: Callable) -> Control:
-	var r := hbox(8); r.set_meta("two", name); into.add_child(r); var l := lbl(name, f_body, 14, INK); l.custom_minimum_size = Vector2(96, 0); r.add_child(l); var bs: Array = []
+	var r := hbox(8); r.set_meta("two", name); var l := lbl(name, f_body, 14, INK); l.custom_minimum_size = Vector2(96, 0); var bs: Array = []
+	if items.size() > 2: var line := BoxContainer.new(); line.add_theme_constant_override("separation", 8); line.vertical = size.x < ROW3; into.add_child(line); line.add_child(l); line.add_child(r); r.size_flags_horizontal = Control.SIZE_EXPAND_FILL; rows3 = rows3.filter(func(q): return is_instance_valid(q)); rows3.push_back(line)
+	else: into.add_child(r); r.add_child(l)
 	for it: Array in items:
 		var b := btn(str(it[1]), "ghost"); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.set_meta("is", it[0]); r.add_child(b); bs.push_back(b); _seg_look(b, it[0] == now)
 		b.pressed.connect(func() -> void:
@@ -2046,6 +2077,7 @@ func _layout_hero() -> void:
 	var two: bool = size.y < 520.0 and size.x >= 640.0; hero_cols.vertical = not two; hero_cols.add_theme_constant_override("separation", 18 if two else 10)
 	((screens["hero"] as Control).get_meta("panel") as Control).set_meta("max_w", HERO_W2 if two else HERO_W)
 	hero_pic.custom_minimum_size = Vector2(0, clampf(size.y - 138.0, 150.0, 420.0) if two else clampf(minf(size.y - 296.0 - LawUi.GIFT_ROW * LawUi.gifts().size(), size.x * 1.1), 170.0, 620.0)); hero_pic.size_flags_stretch_ratio = 1.15 if two else 1.0
+	hero_pic.size_flags_vertical = Control.SIZE_SHRINK_BEGIN   # (beside a long column of what stage 6's law left them it keeps its height: stretched along, the two stood below the screen's edge, 1.107.0)
 	_size_panel(screens["hero"])
 
 ## 1.74.0 (the skill game-detail-bar's 9d and 10): how much the view shakes, the flashes and the motion toned down, and on a computer
@@ -2149,7 +2181,7 @@ func open_dialog(kind: String) -> void:
 			dlg_text.text = "저장할 때 받은 코드를 넣으세요. 지금 하는 " + Store.MODE_NAME[Store.mode()] + "의 진행 상황이 코드의 내용으로 바뀌고" + _other_mode_kept() + ", 대여 중인 무기는 반납됩니다(대여료는 돌려받지 않습니다)." + (" 로그인 중이라 계정의 진행 상황도 코드의 내용으로 바뀝니다." if Cloud.signed_in() else "")
 		"reset":
 			dlg_head.text = "진행 상황 초기화 · " + Store.MODE_NAME[Store.mode()]; dlg_title.text = "모두 지울까요?"; dlg_ok.text = "초기화"; dlg_cancel.text = "취소"
-			dlg_text.text = Store.MODE_NAME[Store.mode()] + "의 돈, 열린 스테이지, 깬 기록과 순위, 무기 편성, 대여 중인 무기, 가진 총, 아이템과 상아, 총기 커스텀을 모두 지우고 처음 상태로 돌아갑니다" + _other_mode_kept() + ". 되돌릴 수 없으니 필요하면 먼저 저장 코드를 받아 두세요. 설정(감도, 음량, 개발자 모드)은 그대로입니다." + (" 로그인 중이라 계정에 저장된 진행 상황도 함께 지워집니다." if Cloud.signed_in() else "")
+			dlg_text.text = Store.MODE_NAME[Store.mode()] + "의 돈, 열린 스테이지, 깬 기록과 순위, 무기 편성, 대여 중인 무기, 가진 총, 아이템과 상아, 총기 커스텀, 스테이지 6에서 고른 종족과 그 보상을 모두 지우고 처음 상태로 돌아갑니다" + _other_mode_kept() + ". 되돌릴 수 없으니 필요하면 먼저 저장 코드를 받아 두세요. 설정(감도, 음량, 개발자 모드)은 그대로입니다." + (" 로그인 중이라 계정에 저장된 진행 상황도 함께 지워집니다." if Cloud.signed_in() else "")
 		"quit":   # (1.74.0, the skill's 9a: quitting asks, with 계속하기 the answer the first key gives)
 			dlg_head.text = "작전 포기"; dlg_title.text = "작전을 포기할까요?"; dlg_ok.text = "작전 포기"; dlg_cancel.text = "계속하기"
 			dlg_text.text = quit_text()
@@ -2622,6 +2654,7 @@ func _coinlog_refocus(key: String) -> void:
 ## the rows have none, and the order is the time's alone
 const REC_RULE := "코인 적은 순 · 같으면 빠른 순"
 const REC_RULE_T := "빠른 순"   # (where no coin can be used)
+const RUN_RULE := "많이 막은 순 · 같으면 코인 적은 순"   # (2-N's runs: Store.runs)
 var rc_body: VBoxContainer
 
 ## a stage's records' keys, each with its name ("": the stage's own alone): stage 5's and 6-1's modes, 6-2's four peoples, 6-A's
@@ -2644,6 +2677,8 @@ func rec_top(s: int) -> Dictionary:
 ## a record in a few words: "코인 0개 · 3:21"; the time alone where no coin can be used, or nobody knows how many
 static func rec_words(e: Dictionary, coins: bool) -> String:
 	return ("코인 %d개 · " % int(e.c) if coins and int(e.c) >= 0 else "") + Store.fmt_time(float(e.t))
+## (2-N, 1.107.0) a run in a few words: "웨이브 9 · 코인 2개"
+static func run_words(e: Dictionary) -> String: return "웨이브 %d · 코인 %d개" % [int(e.w), int(e.c)]
 func _rec_day(d: int) -> String:
 	if d <= 0: return "예전 기록"   # (from before the days were kept)
 	var at := Time.get_date_dict_from_unix_time(d * 86400); var now := Time.get_date_dict_from_unix_time(Store.today() * 86400)
@@ -2666,6 +2701,7 @@ func _rec_cell() -> Button:
 func _rec_cell_say() -> void:
 	var top := rec_top(sel); var any: bool = rec_keys(sel).any(func(k: Array) -> bool: return Store.save.best.has(k[0]))
 	d_best.text = "—" if top.is_empty() else rec_words(top, Store.rec_coins(str(rec_keys(sel)[0][0])))
+	if sel == Store.ST_ENDLESS: var L := Store.runs(); any = not L.is_empty(); d_best.text = run_words(L[0]) if any else "—"   # (2-N: how far you have held)
 	d_rec.disabled = not any; d_rec.focus_mode = Control.FOCUS_ALL if any else Control.FOCUS_NONE; d_rec_more.visible = any
 ## its line at the largest size the cell has room for (18 down to 11 points)
 func _rec_cell_fit() -> void:
@@ -2687,6 +2723,10 @@ func render_records() -> void:
 	var head := vbox(2); rc_body.add_child(head)
 	head.add_child(lbl("스테이지 %s  ·  %s" % [Store.STAGE_TAG[sel], Store.MODE_NAME[Store.mode()]], f_mono, 12, STEEL))   # (each mode's records its own)
 	head.add_child(lbl(str(Game.STAGES[sel].name), f_title, 28 if size.y >= 520 else 22, INK, true))
+	if sel == Store.ST_ENDLESS and not Store.runs().is_empty():   # (2-N: its runs)
+		var box := vbox(0); rc_body.add_child(box); box.set_meta("rec", "runs"); box.add_child(_rec_head("", true, RUN_RULE)); var R := Store.runs()
+		for i in R.size():
+			var row := _rec_row(R[i], i, true); _rec_focus(row); box.add_child(row); all_rows.push_back(row)
 	for k: Array in keys:
 		var L := Store.records(str(k[0]))
 		if L.is_empty(): continue
@@ -2694,18 +2734,19 @@ func render_records() -> void:
 		box.add_child(_rec_head(str(k[1]), Store.rec_coins(str(k[0]))))
 		for i in L.size():
 			var row := _rec_row(L[i], i, Store.rec_coins(str(k[0]))); _rec_focus(row); box.add_child(row); all_rows.push_back(row)
-	if all_rows.is_empty(): rc_body.add_child(lbl("아직 깬 기록이 없어요.", f_body, 13, STEEL, true))
+	if all_rows.is_empty(): rc_body.add_child(lbl("아직 깬 기록이 없어요." if sel != Store.ST_ENDLESS else "아직 막은 웨이브가 없어요.", f_body, 13, STEEL, true))
 	_rec_in(all_rows)
 ## the line over a list of records: whose they are, and their order
-func _rec_head(name_: String, coins: bool) -> Control:
+func _rec_head(name_: String, coins: bool, rule := "") -> Control:
 	var h := hbox(10); h.custom_minimum_size.y = 28.0
 	var a := lbl(name_ if name_ != "" else "순위", f_bold, 15, INK); a.size_flags_horizontal = Control.SIZE_EXPAND_FILL; a.clip_text = true; a.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; h.add_child(a)
-	h.add_child(lbl(REC_RULE if coins else REC_RULE_T, f_body, 12, STEEL))
+	h.add_child(lbl(rule if rule != "" else (REC_RULE if coins else REC_RULE_T), f_body, 12, STEEL))
 	for l: Label in h.get_children(): l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; l.size_flags_vertical = Control.SIZE_FILL
 	var end := Control.new(); end.custom_minimum_size.x = 2.0; end.mouse_filter = Control.MOUSE_FILTER_IGNORE; h.add_child(end)   # (its words end where the rows' days do, clear of the scroll bar)
 	return h
 ## a row of the records: e, the record; i, its place (-1: this clear, not one of those kept); note, this clear's words where the
-## others have their day: it has a bar at its left and the vital green besides (never the colour alone)
+## others have their day: it has a bar at its left and the vital green besides (never the colour alone). One of 2-N's runs (w: the
+## waves held) has them before its coins, and how many it killed where the others have their time, if there is room for it
 func _rec_row(e: Dictionary, i: int, coins: bool, note := "") -> PanelContainer:
 	var low := size.y < 520; var now := note != ""   # (a phone's rows closer together)
 	var row := PanelContainer.new(); row.set_meta("rank", i); row.set_meta("now", now)
@@ -2716,12 +2757,15 @@ func _rec_row(e: Dictionary, i: int, coins: bool, note := "") -> PanelContainer:
 	var h := hbox(10); row.add_child(h)
 	var put := func(l: Label, w: float) -> void: l.custom_minimum_size.x = w; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; l.size_flags_vertical = Control.SIZE_FILL; h.add_child(l)
 	put.call(lbl("%d위" % (i + 1) if i >= 0 else "—", f_bold, 14 if low else 15, INK if i == 0 or now else STEEL), 34.0)
+	var run: bool = e.has("w")
+	if run: put.call(lbl("웨이브 %d" % int(e.w), f_bold, 15 if low else 17, INK), 84.0)
 	if coins:
 		var ic := Control.new(); ic.custom_minimum_size = Vector2(18, 18); ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER; ic.mouse_filter = Control.MOUSE_FILTER_IGNORE; h.add_child(ic)
 		ic.draw.connect(func() -> void: coin_draw(ic, ic.size / 2.0, 7.5, 1.0, 1.0 if int(e.c) >= 0 else 0.35))
 		put.call(lbl("%d개" % int(e.c) if int(e.c) >= 0 else "—", f_bold, 15 if low else 16, INK if int(e.c) >= 0 else STEEL), 48.0)
-	put.call(lbl(Store.fmt_time(float(e.t)), f_mono, 15 if low else 17, INK), 64.0)
-	var d := lbl(note if now else _rec_day(int(e.d)), f_bold if now else f_body, 13 if now else 12, VITAL if now else STEEL); d.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; d.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if not run: put.call(lbl(Store.fmt_time(float(e.t)), f_mono, 15 if low else 17, INK), 64.0)
+	elif size.x >= 560.0: put.call(lbl("%d마리" % int(e.k), f_body, 13, STEEL), 58.0)
+	var d := lbl(note if now else _rec_day(int(e.d) if not run else Store.kst_day(float(e.s))), f_bold if now else f_body, 13 if now else 12, VITAL if now else STEEL); d.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; d.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	d.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; put.call(d, 40.0)
 	return row
 ## a row that takes the focus (the arrows, a pad: the list scrolls to it), its ring only for a key's move
@@ -2757,6 +2801,7 @@ static func rec_pick(n: int, at: int, most: int) -> Array:
 	return range(most - 2) + [at - 1, at]
 func _over_recs(coming := true) -> void:
 	var box: VBoxContainer = ov.recs; clear(box)
+	if game.stage == Store.ST_ENDLESS: _over_runs(box, coming); return
 	var st: Dictionary = game.stats; var key := str(st.get("rec", "")); box.visible = ov.get("clear", false) and key != ""
 	if not box.visible: return
 	var coins := Store.rec_coins(key); var at := int(st.get("rank", -1)); var L := Store.records(key); var rows: Array = []
@@ -2765,6 +2810,17 @@ func _over_recs(coming := true) -> void:
 		rows.push_back(_rec_row(L[i], i, coins, ("이번 · 새 기록" if bool(st.get("record", false)) else "이번") if i == at else ""))
 	if at < 0:
 		rows.push_back(_rec_row({"c": int(st.get("coins", 0)), "t": int(st.time), "d": 0}, -1, coins, ("이번 · 무적" if size.y < 520.0 else "이번 · 무적이라 기록 안 함") if Store.no_record() else "이번 · %d위 밖" % Store.REC_KEEP))
+	for r: Control in rows: box.add_child(r)
+	if coming: _rec_in(rows, COUNT_SEC * 0.5)
+
+## (2-N, 1.107.0) the same of its runs: this one in its place among the best of them
+func _over_runs(box: VBoxContainer, coming: bool) -> void:
+	var st: Dictionary = game.stats; var L := Store.runs(); var held := int(st.get("waves", 0)); var at := int(st.get("rank", -1)) if held > 0 else -1; var rows: Array = []
+	box.visible = held > 0 or not L.is_empty()
+	if not box.visible: return
+	ov_most = _over_most(); box.add_child(_rec_head("기록", true, RUN_RULE))
+	for i: int in rec_pick(L.size(), at, ov_most - (1 if at < 0 else 0)): rows.push_back(_rec_row(L[i], i, true, ("이번 · 새 기록" if bool(st.get("record", false)) else "이번") if i == at else ""))
+	if at < 0: rows.push_back(_rec_row({"w": held, "c": int(st.get("coins", 0)), "k": int(st.kills), "s": 0}, -1, true, "이번 · 무적" if Store.no_record() else ("이번" if held == 0 else "이번 · %d위 밖" % Store.REC_KEEP)))
 	for r: Control in rows: box.add_child(r)
 	if coming: _rec_in(rows, COUNT_SEC * 0.5)
 
@@ -2995,12 +3051,19 @@ func _build_brief() -> void:
 	br_go = btn("출동", "primary", func() -> void: _deploy()); br_go.set_meta("first", true)
 	var b1 := btn("상점", "ghost", func() -> void: shop_ctx = sel; open_sub("shop")); var b2 := btn("무기 편성", "ghost", func() -> void: open_sub("loadout")); var b3 := btn("돌아가기", "ghost", func() -> void: do_menu.call())
 	for i in 4: s[2].add_child([br_go, b1, b2, b3][i]); s[2].move_child([br_go, b1, b2, b3][i], i)
+	br_wait = s[3]
+
+## the computer's own game, the first time it comes to a stage after it was installed: its looks are being made ready behind the
+## briefing (Rehearsal), and the frames are long. Beside 출동, how far that is (k: 0 to 1; below 0: nothing to tell), 1.106.0
+func making(k: float) -> void:
+	var t := "" if k < 0.0 else "처음 한 번만 그림을 준비합니다 · %d%% · 끝난 뒤 출동하면 끊기지 않습니다" % int(k * 100.0)
+	if br_wait.text != t: br_wait.text = t
 
 func open_brief(stage: int) -> void:
 	sel = stage; game.begin(stage); tac.setup(stage); back_stack.clear(); show_screen("brief"); _legend(br_leg_h, br_leg_v, false)
 	br_code.text = "스테이지 " + Store.STAGE_TAG[stage]; br_title.text = Game.STAGES[stage].name + (" · " + ToyMatch.SHORT[game.tm.key] if game.tm != null else (" · " + game.rm.mode.mode_name() if game.rm != null else ""))
 	if game.rm != null and game.rm.key == "plain": br_title.text = Game.STAGES[stage].name + " · " + str(Races.R[Realm.picked_race()].name) + "로 출전"
-	br_note.text = Game.STAGES[stage].intro + (("\n동물 %d마리 · 감시탑 체력 10,000" % game.goal if stage == 7 else ("\n" + game.boss_msg if Store.ship(stage) == "bridge" or stage == Store.ST_GIANT else ("\n적 %d%s" % [game.goal, Game.STAGES[stage].unit] if game.boss == null else "\n" + game.boss_msg + ("\n적 %d · 보스 1" % (game.goal - 1) if game.goal > 1 else "")))) if game.goal > 0 else "")   # (4-2: the gold bee alone; 2-2: the giant, 1.102.0)
+	br_note.text = Game.STAGES[stage].intro + (("\n동물 %d마리 · 감시탑 체력 10,000" % game.goal if stage == 7 else ("\n" + game.boss_msg if Store.ship(stage) == "bridge" or stage == Store.ST_GIANT or stage == Store.ST_DUEL else ("\n적 %d%s" % [game.goal, Game.STAGES[stage].unit] if game.boss == null else "\n" + game.boss_msg + ("\n적 %d · 보스 1" % (game.goal - 1) if game.goal > 1 else "")))) if game.goal > 0 else "")   # (4-2: the gold bee alone; 2-2: the giant, 1.102.0)
 	if game.tm != null: br_note.text = game.tm.mode.brief() + ("\n이미 이긴 모드라 다시 하기 보상은 없습니다" if game.replay else "\n첫 승리 보너스 " + Store.won(game.tm.mode.bonus()))
 	if game.team_rm() != null: br_note.text = "\n".join(PackedStringArray(game.rm.mode.brief())) + ("\n이미 이긴 모드라 다시 하기 보상은 없습니다" if game.replay else "\n첫 승리 보너스 " + Store.won(game.rm.mode.bonus()))
 	elif game.lone(): br_note.text += "\n" + "\n".join(PackedStringArray(game.rm.mode.brief()))   # (on your own: the stage as it was, fought as your people)
@@ -3077,6 +3140,9 @@ func _brief_gear() -> void:
 	if Store.is_toy(sel):   # (first: the toy room's nine toy guns are not the layout, and its flamethrower is no gun of Weapons.LIST; 5-1's kitchen the same, sweep only)
 		var k := ToyMatch.picked() if ToyMatch.offered(sel) else "sweep"
 		br_gear.text = "장난감 무기 9종 · 1-9번 키 · 1번 %s (차례는 무기 편성에서 바꿉니다)" % Toys.NAMES[Store.toys()[0]] + {"rush": " · 건전지를 들면 다트 권총과 30cm 자만", "escort": " · 화물칸 탄약 상자에서 보급", "freeze": " · 탄산 캔 G"}.get(k, ""); br_go.disabled = false; return
+	if sel == Store.ST_DUEL:   # (1-3: the light-saber alone, 1.107.0)
+		br_gear.text = "1-1에서 얻은 광선검 한 자루 · 총과 던지는 무기, 제트백팩은 못 씁니다" + (" · 응애는 지켜만 봅니다" if str(Store.save.get("mite", "")) == "spared" else "") + "\n" + ("오른쪽 버튼 셋 · 베기 · 막기(닿기 직전이면 받아치기) · 피하기" if is_touch else "%s 베기 · %s 막기(닿기 직전이면 받아치기) · %s 피하기" % ([Pad.label(-2, pad_ps), Pad.label(-1, pad_ps), Pad.label(JOY_BUTTON_A, pad_ps)] if pad else ["좌클릭", "우클릭", "Space"]))
+		br_gear.add_theme_color_override("font_color", SODIUM); br_go.disabled = false; return
 	var ready := []; var lo := game.layout()
 	for i in 7:
 		if lo[i] != null: ready.push_back("%d %s" % [i + 1, Weapons.LIST[lo[i]].short])
@@ -3087,7 +3153,7 @@ func _brief_gear() -> void:
 
 func _deploy() -> void:
 	game.guns.reset(game.layout())   # what the shop and the layout changed since the briefing opened
-	if game.guns.none and game.rm == null: return
+	if game.guns.none and game.rm == null and game.stage != Store.ST_DUEL: return   # (1-3: with the light-saber alone, 1.107.0)
 	game.deployed = true   # (from here on the rentals are used: they go back when the stage ends)
 	back_stack.clear(); show_screen(""); do_deploy.call()
 
@@ -3282,8 +3348,14 @@ func render_altar() -> void:
 			if sg.trap_pick.has(i): return
 			sg.trap_pick = [sg.trap_pick[1], int(i)]; sg._lay_traps())
 
+## how much of the stage is down, for the map's heading and the pause: of 2-N, which has no end to count to, the wave (1.107.0)
+func _tally() -> String:
+	var r: Rampart = game.world.rampart if game.world != null else null
+	if r == null or not r.more: return "처치 %d / %d" % [game.kills, game.goal]
+	var el := r.horde as Endless; return ("웨이브 %d · " % el.n if el.n > 0 else "") + "처치 %d" % game.kills
+
 func open_map(touch: bool) -> void:
-	tac.setup(game.stage); mp_code.text = ("스테이지 %s · %s" % [Store.STAGE_TAG[game.stage], ToyMatch.SHORT[game.tm.key]]) if game.tm != null else ("스테이지 %s · %s" % [Store.STAGE_TAG[game.stage], game.rm.mode.mode_name()]) if game.rm != null else "스테이지 %s · 처치 %d / %d" % [Store.STAGE_TAG[game.stage], game.kills, game.goal]
+	tac.setup(game.stage); mp_code.text = ("스테이지 %s · %s" % [Store.STAGE_TAG[game.stage], ToyMatch.SHORT[game.tm.key]]) if game.tm != null else ("스테이지 %s · %s" % [Store.STAGE_TAG[game.stage], game.rm.mode.mode_name()]) if game.rm != null else "스테이지 %s · %s" % [Store.STAGE_TAG[game.stage], _tally()]
 	mp_hint.text = "게임 중 오른쪽 위 지도 버튼으로 다시 열 수 있습니다" if touch else (Pad.label(JOY_BUTTON_BACK, pad_ps) + "으로 열고 닫기" if pad else "M 키로 열고 닫기")
 	_legend(mp_leg_h, mp_leg_v, true); show_screen("map"); mp_map.queue_redraw()
 
@@ -3325,7 +3397,7 @@ func _build_pause() -> void:
 func render_pause() -> void:
 	clear(pa_body); pa_body.add_child(lbl("일시정지", f_title, 48, INK))
 	if pa_note_text != "": pa_body.add_child(lbl(pa_note_text, f_body, 13, SODIUM, true))
-	pa_body.add_child(lbl((game.tm.summary() + " · 처치 %d" % game.kills if game.tm != null else (game.rm.mode.pause_line() + " · 처치 %d" % game.kills if game.team_rm() != null else ((game.rm.mode.pause_line() + " · ") if game.lone() else "") + "처치 %d / %d" % [game.kills, game.goal])) + " · 가방 %s" % Store.won(Store.save.money), f_mono, 13, INK, true))
+	pa_body.add_child(lbl((game.tm.summary() + " · 처치 %d" % game.kills if game.tm != null else (game.rm.mode.pause_line() + " · 처치 %d" % game.kills if game.team_rm() != null else ((game.rm.mode.pause_line() + " · ") if game.lone() else "") + _tally())) + " · 가방 %s" % Store.won(Store.save.money), f_mono, 13, INK, true))
 	if not guns.none: _gun_order(pa_body, render_pause)
 	_settings_rows(pa_body, false)
 var pa_note_text := ""
@@ -3458,15 +3530,17 @@ func show_result(kind: String) -> void:
 		var rd: ModeRaid = game.rm.mode
 		(ov.kills as Label).text = "파티 %d · 쓰러짐 %d%s" % [rd.score("us"), rd.deaths, (" · 등급 " + rd.rank) if rd.rank != "" else ""]
 	(ov.earn as Label).add_theme_color_override("font_color", ALARM if (not clear_ and st.earned > 0) else INK)
+	var el: bool = game.stage == Store.ST_ENDLESS; var held := int(st.get("waves", 0)); var kept := int(st.get("kept", 0)) if el else int(st.earned)
+	if el: _endless_said(st, held, kept)
 	(ov.acc as Label).text = "%d%%" % (roundi(100.0 * st.hits / st.shots) if st.shots > 0 else 0); (ov.time as Label).text = Store.fmt_time(st.time)
 	# 1.74.0 (the skill's 6 and 9c): the numbers count up from nothing and land with a pop, a tick as they go; a time beaten has
 	# its own sound as they land; a fall says what to try next (fail_tip). (A clear's three stars, 1.74.0, are gone: the owner had
 	# them taken out in 1.78.1, never having asked for them)
-	_count_from_zero([[ov.earn, int(st.earned), func(v: int) -> String: return Store.won(v)], [ov.hs, int(st.heads), func(v: int) -> String: return str(v)],
+	_count_from_zero([[ov.earn, kept, func(v: int) -> String: return Store.won(v)], [ov.hs, int(st.heads), func(v: int) -> String: return str(v)],
 		[ov.acc, roundi(100.0 * st.hits / st.shots) if st.shots > 0 else 0, func(v: int) -> String: return "%d%%" % v]])
-	if clear_ and bool(st.get("record", false)): _record_due = RECORD_AT
+	if (clear_ or el) and bool(st.get("record", false)): _record_due = RECORD_AT
 	else: _record_due = -1.0
-	var tip := "" if clear_ else fail_tip(kind, game.stage, md != null, game.enemies.colossus.blow if game.enemies != null and game.enemies.colossus != null else "")
+	var tip := "" if clear_ else fail_tip(kind, game.stage, md != null, game.enemies.colossus.blow if game.enemies != null and game.enemies.colossus != null else game.duel.blow if game.duel != null else "")
 	(ov.tip as Label).text = tip; (ov.tip as Label).visible = tip != ""
 	(ov.code as Label).text = "보고 번호 " + Store.iso_code("YRD", (game.stage * 100000 + st.kills * 997) % 1000000)
 	(ov.again as Button).text = "다시 하기" if clear_ else "다시 도전"
@@ -3474,13 +3548,16 @@ func show_result(kind: String) -> void:
 	for i in 2:
 		var b: Button = [ov.next, ov.next2][i]; b.visible = i < nx.size()
 		if i < nx.size(): b.set_meta("st", nx[i]); b.text = "스테이지 %s" % Races.josa(Store.STAGE_TAG[nx[i]], "으로"); b.disabled = not BUILT.has(nx[i])   # (으로 or 로 as the tag is said: "1-1로", "3으로", "6-1로"; 1.76.1, the review's E-6)
-	var all_done: bool = Store.playable().all(func(s): return Store.save.cleared.has(s))
+	var all_done: bool = Store.clearable().all(func(s): return Store.save.cleared.has(s))
 	# (1.85.0, B-73, the owner's "스테이지3에서 클리어한번하고 다시클리어했을때 돈을 못챙겨가지만 아래 작은글씨로 돈얼마 챙겼다고
 	# 나오는데 아에 작은글씨 삭제해") a replay pays nothing (Game.replay: a stage cleared before, a team mode won before), so the
 	# small line under the numbers says nothing of money there, neither "번 돈을 챙겼습니다" nor the bag (ov.no_bag): on a stage
 	# it is gone altogether (a new gun from a boss's chest alone still said), on a team mode too, but for 6-A's best rank
 	var paid_none: bool = game.replay; ov.no_bag = paid_none
 	ov.best_head = "" if paid_none else ((("모든 스테이지를 깼습니다 · " if all_done else ("탑을 떠나 번 돈을 챙겼습니다 · " if Store.realm(game.stage) != "" else "헬기로 탈출해 번 돈을 챙겼습니다 · ")) if clear_ else ("탈출하지 못해 이번에 번 %s을 잃었습니다 · " % Store.won(st.earned) if st.earned > 0 else "")))
+	if el:   # (2-N: what the waves you held paid is yours; what the one you fell in did, is not)
+		var gone := int(st.earned) - kept
+		ov.best_head = ("막아 낸 웨이브에서 번 %s을 챙겼습니다 · " % Store.won(kept) if kept > 0 else "") + ("무너진 웨이브의 %s은 잃었습니다 · " % Store.won(gone) if gone > 0 else "")
 	if md != null: ov.best_head = ("" if paid_none else "이겨서 번 돈을 챙겼습니다 · ") if clear_ else (("져서 이번에 번 %s을 잃었습니다" % Store.won(st.earned) if st.earned > 0 else "다시 도전해 보세요") + " · ")   # (its best time was said here till 1.93.0: at the top of its records now)
 	if md is ModeRaid and clear_: ov.best_head = str(ov.best_head) + "최고 등급 " + ModeRaid.best_rank((md as ModeRaid).diff) + " · "
 	(ov.loot as Label).visible = md is ModeRaid and clear_ and not game.spoils.is_empty()
@@ -3490,16 +3567,23 @@ func show_result(kind: String) -> void:
 		(ov.loot as Label).text = "토벌 보상 · " + " · ".join(PackedStringArray(game.spoils.map(func(r): return RaidLoot.line(r)))) + "\n보관 중 · " + " · ".join(PackedStringArray(have)) + " · 명성 주화 %d · 연금술 공방에서 연성과 외형" % int(d.coins)
 	if clear_ and Weapons.LIST.has(str(st.get("prize", ""))):   # a boss's chest gave you a new gun: said first
 		var PW: Dictionary = Weapons.LIST[str(st.prize)]; ov.best_head = "보물상자 · 새 총 %s %s 획득 · " % [PW.model, PW.name] + str(ov.best_head)
+	if clear_ and bool(st.get("saber", false)): ov.best_head = "광선검 획득 · 1-3의 결투에서 씁니다 · " + str(ov.best_head)   # (1-1's, the first time, 1.107.0)
 	var law: Dictionary = st.get("law", {}) if clear_ else {}; law_ui.on_result(law)   # (stage 6's law: how far its run is, a line of its own there only when it has something to say, 1.101.0)
 	ov.clear = clear_; _over_recs(); _layout_over()
 	back_stack.clear(); show_screen("over")   # (which writes the bag on the last line: _over_money)
 	if bool(law.get("end", false)): law_ui.boon(str(law.race))   # (the last of the run's stages: what it leaves, over this)
 
+## 2-N's sheet (1.107.0): it only ever ends in a fall, so what counts is how far you held: the title says that, and a run better
+## than all before it has the green stamp of a thing won; the numbers no goal to be of, and the money what you keep
+func _endless_said(st: Dictionary, held: int, kept: int) -> void:
+	if bool(st.get("record", false)): (ov.stamp as Label).text = "새 기록"; (ov.stamp as Label).add_theme_color_override("font_color", VITAL)
+	(ov.title as Label).text = "웨이브 %d까지 막았습니다" % held if held > 0 else "첫 웨이브에서 무너졌습니다"
+	(ov.kills as Label).text = str(st.kills); (ov.earn as Label).text = Store.won(kept); (ov.earn as Label).add_theme_color_override("font_color", INK)
+
 ## a fall's one tip (1.74.0, the skill's 9e: "the fail screen names the cause with one tip that fits it"): for what ended it
 ## (the stamp and the title say which), else for the stage; none for a team match (its own sheet says how it went)
 const FAIL_TIP := {"zombie": "좀비에게 물리면 5초 안에 해독약을 써야 합니다 · 해독약 상자는 오두막 안에만 있으니 미리 모아 두세요",
 	"poison": "달려드는 좀비에게 맞으면 중독되어 8초 안에 해독약을 써야 합니다 · 달려오는 좀비부터 쓰러뜨리세요",
-	"breach": "벽 끝에 매달린 좀비부터 떨어뜨리고, 높이 쌓인 곳은 아래에 깔린 좀비를 쏘아 무너뜨리세요",
 	"slam": "고릴라가 내려찍기 전에 바닥에 고리가 나타납니다 · 고리 밖으로 피하세요",
 	"bleed": "짐승에게 물릴 때마다 10초 동안 피를 흘리고, 겹치면 더 빨리 흘립니다 · 짐승과 거리를 두고 싸우세요"}
 const WALL_TIP := {"zombie": "벽 끝에 매달린 좀비는 팔이 닿는 사람을 뭅니다 · 매달린 곳에서 한 걸음 물러나 쏘고, 물리면 5초 안에 해독약을 쓰세요",
@@ -3512,10 +3596,19 @@ const GIANT_TIP := {"zombie": "물리면 5초 안에 해독약을 써야 합니�
 	"car": "거인이 차를 집어 들면 바닥에 붉은 원이 나타납니다 · 원 밖으로 달리세요",
 	"ring": "내리친 자리에서 물결이 퍼져 나옵니다 · 발밑에 닿기 직전에 뛰어넘으세요",
 	"stomp": "거인의 발밑에는 오래 머물지 마세요 · 발을 들면 그 자리를 벗어나세요"}
+# 1-3 (1.107.0): by which blow of his it was (Duel.blow)
+const DUEL_TIP := {"twin": "노란 신호가 뜨면 막기를 누르고 계세요 · 닿기 직전에 누르면 받아쳐서 두목이 휘청거립니다",
+	"cross": "두 검을 머리 위로 함께 들면 막을 수 없습니다 · 옆으로 피한 다음 빈틈에 베세요",
+	"rush": "두 검을 뒤로 빼고 몸을 낮추면 곧 달려듭니다 · 바닥의 빨간 길에서 옆으로 벗어나세요",
+	"whirl": "몸을 비틀어 검을 감으면 한 바퀴 돌며 벱니다 · 바닥의 빨간 고리 밖으로 물러나세요",
+	"broken": "막기를 오래 하면 무너집니다 · 노란 신호가 뜰 때만 막고, 빨간 신호는 피하세요"}
+const ENDLESS_TIP := {"zombie": "기관총을 잡고 있는 동안에는 등 뒤가 빕니다 · 벽 안에 들어온 좀비부터 쓰러뜨리고, 물리면 5초 안에 해독약을 쓰세요",
+	"poison": "달려드는 좀비에게 맞으면 8초 안에 해독약을 써야 합니다 · 해독약은 웨이브를 막을 때마다 하나씩, 3개까지 들어옵니다",
+	"breach": "관문이 뚫리면 마당으로 내려가 진지에 엎드리세요 · 관문 앞에 모인 좀비는 양쪽 초소의 기관총이 가장 잘 맞힙니다"}   # (2-N, 1.107.0)
 const STAGE_TIP := {22: "거인이 좀비를 움켜쥐면 그 손이나 입을 쏘아 떨어뜨리세요 · 먹은 만큼 체력이 돌아옵니다",
 	21: "양쪽 초소에서는 벽 바로 밑이 보입니다 · 높이 쌓인 곳부터 아래쪽을 쏘아 무너뜨리세요", 1: "총소리를 들으면 조직원들이 몰려옵니다 · 엄폐물 뒤에서 장전하고, 한자리에 오래 서 있지 마세요",
-	6: "헬멧은 머리를 한 번 맞히면 벗겨집니다 · 벗겨진 머리를 다시 노리세요",
-	5: "자폭맨은 다가오기 전에 멀리서 쓰러뜨리고, 칼과 광선검을 든 적과는 거리를 두세요",
+	6: "헬멧은 머리를 한 번 맞히면 벗겨집니다 · 벗겨진 머리를 다시 노리고, 광선검을 든 두목과는 거리를 두세요",
+	5: "자폭맨은 다가오기 전에 멀리서 쓰러뜨리고, 칼과 방망이를 든 적과는 거리를 두세요", 24: "노란 신호는 막기, 빨간 신호는 피하기 · 닿기 직전에 막으면 받아쳐서 두목이 휘청거립니다",
 	7: "5분 뒤 동물들이 가운데 감시탑으로 몰려옵니다 · 그 전에 장전해 두고 탑 가까이 자리를 잡으세요",   # (1.76.0: no ammo bought in a fight, so not "탄약을 채우고")
 	8: "앞 우리의 동물을 다 잡아야 다음 우리가 열립니다 · 우리가 열릴 때는 문에서 떨어져 기다리세요",
 	9: "장난감들은 무리 지어 옵니다 · 높은 곳에 올라 내려다보며 쏘세요",
@@ -3531,7 +3624,9 @@ const STAGE_TIP := {22: "거인이 좀비를 움켜쥐면 그 손이나 입을 �
 static func fail_tip(kind: String, stage: int, team: bool, blow := "") -> String:
 	if team: return ""
 	if stage == Store.ST_GIANT and GIANT_TIP.has(blow if kind == "dead" else kind): return GIANT_TIP[blow if kind == "dead" else kind]
+	if stage == Store.ST_DUEL and DUEL_TIP.has(blow): return DUEL_TIP[blow]
 	if stage == Store.ST_WALL and WALL_TIP.has(kind): return WALL_TIP[kind]
+	if stage == Store.ST_ENDLESS and ENDLESS_TIP.has(kind): return ENDLESS_TIP[kind]
 	return FAIL_TIP.get(kind, STAGE_TIP.get(stage, ""))
 ## the result's numbers counting up: [label, from, to, how it is written, time] each, run on real time (count_tick); faster as
 ## they go (COUNT_SEC), a tick each time one shows a new number (not more than one in 50 ms), a pop as it lands. 움직임 줄이기:

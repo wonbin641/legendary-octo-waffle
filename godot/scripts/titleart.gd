@@ -8,7 +8,7 @@ class_name TitleArt
 ## here line by line: the ribs, rust, streaks, grime, rails, corner castings and the light of Gfx._side's container sides).
 
 const GREEN := Color("356b45"); const RED := Color("8c3a2b"); const BLUE := Color("2c4f7c"); const ZINC := Color("454c57")
-const CRANE := Color("c9a227")
+const CRANE := Color("a89868")   # (c9a227 until the yard's cranes grew old behind it, 1.107.0, C-ㅁ-13: YardUltra.CRANE as the lamps show it)
 const CREAM := Color("ece6d6")   # the placards' face
 const TAG_TOP := Color("e2cc98"); const TAG_FOOT := Color("cdb279"); const TAG_EDGE := Color("8d7444"); const TAG_INK := Color("2a2116")
 const STICKER := Color("e9e3d3"); const STICKER_INK := Color("1d2229")

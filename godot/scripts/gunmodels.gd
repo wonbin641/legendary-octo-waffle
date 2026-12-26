@@ -163,6 +163,7 @@ func build(parent: Node3D) -> void:
 				for i in 4: (M.hands[i] as Node3D).set_meta("p0", (M.hands[i] as Node3D).position)
 		models[id] = M
 		_parts(id, M)
+		ArmArt.dress(id, M)   # (after the lifts are worked out: they are the boxes')
 
 ## the parts' materials: the same on every gun (nothing paints them or heats them), so made once for all eight
 var _pm := {}
@@ -337,6 +338,7 @@ func bolt(id: String, s: float) -> void:
 	for n: Node3D in M.bolt_slide: n.position = Vector3(0, 0, c.z * SniperArt.BOLT_BACK)
 	var reach: Vector3 = (xf * SniperArt.KNOB - ((M.hands[0] as Node3D).get_meta("p0") as Vector3)) * c.x
 	for i in 2: (M.hands[i] as Node3D).position = ((M.hands[i] as Node3D).get_meta("p0") as Vector3) + reach
+	ArmArt.follow(M, true)
 	var cs: Node3D = M.case; var te := s - SniperArt.EJECT_T
 	cs.visible = te >= 0.0 and te < 0.7
 	if cs.visible:
@@ -351,7 +353,7 @@ func load_rocket(id: String, k: float, loaded: bool) -> void:
 	var M: Dictionary = models[id]; var tip: Node3D = M.tip; var hand: Node3D = M.hands[2]; var arm: Node3D = M.hands[3]
 	var p0: Vector3 = hand.get_meta("p0"); var a0: Vector3 = arm.get_meta("p0")
 	if k < 0.0:
-		tip.visible = loaded; tip.position = Vector3.ZERO; hand.position = p0; arm.position = a0; return
+		tip.visible = loaded; tip.position = Vector3.ZERO; hand.position = p0; arm.position = a0; ArmArt.follow(M, false); return
 	var away := p0 + Vector3(-0.18, -0.22, 0.05)   # (down to the left, where the next rocket comes from)
 	var ahead := Vector3(0, 0, -RocketArt.LOAD_SLIDE); var side := ahead + Vector3(-0.15, 0, 0)
 	var r := (away - RocketArt.HOLD).lerp(side, smoothstep(0.22, 0.44, k))
@@ -359,7 +361,7 @@ func load_rocket(id: String, k: float, loaded: bool) -> void:
 	tip.visible = k >= 0.22; tip.position = r if k >= 0.22 else Vector3.ZERO
 	var grip := RocketArt.HOLD.lerp(RocketArt.PALM, smoothstep(0.48, 0.58, k))   # (carried under its body, then pushed by its nose)
 	var h := p0.lerp(away, smoothstep(0.0, 0.2, k)) if k < 0.22 else (r + grip if k < 0.82 else RocketArt.PALM.lerp(p0, smoothstep(0.82, 1.0, k)))
-	hand.position = h; arm.position = a0 + (h - p0)
+	hand.position = h; arm.position = a0 + (h - p0); ArmArt.follow(M, false)
 
 ## the pistol, every frame it is in your hands, as its first picture shows it: after each shot the slide comes back and home
 ## (PistolArt.blowback) and the empty case flies out of the port on its right, up and back; as you reload (k from 0 to 1;
@@ -387,7 +389,7 @@ func pistol(id: String, since_shot: float, k: float) -> void:
 		if k >= 0.14 and k < 0.52: hm.visible = true; hm.position = h - PistolArt.MAG_HOLD
 		if k >= 0.52: mag.position = Vector3.ZERO; mag.visible = true
 	for n: Node3D in M.bolt_slide: n.position = Vector3(0, 0, slide * PistolArt.SLIDE_BACK)
-	hand.position = h; arm.position = a0 + (h - p0)
+	hand.position = h; arm.position = a0 + (h - p0); ArmArt.follow(M, false)
 	var cs: Node3D = M.case; var te := since_shot - 0.02   # (the case: out of the port as the slide comes back)
 	cs.visible = k < 0.0 and te >= 0.0 and te < 0.6
 	if cs.visible:
@@ -450,6 +452,7 @@ func cases(id: String, shots: int, dt: float) -> void:
 const LMG_GRAB := Vector3(-0.072, -0.03, 0.03)   # (your left hand's place on a drum it holds, from the drum's middle: on its side toward you, at its back face)
 const LMG_AWAY := Vector3(-0.12, -0.34, 0.16)    # (your left hand's place off the gun as it fires, from its place under the handguard: down out of sight)
 const LMG_OUT := Vector3(-0.2, -0.42, 0.07)      # (the old drum pulled down and away out of sight, the next one brought up from there)
+const LMG_OVER := 2.3   # (your left hand turned over, palm down, as it works the charging handle from above: 1.106.0)
 const LMG_ELBOW := Vector3(-0.55, -0.3, 0.0)     # (your left elbow as your hand works about the gun: down to the left of it, so your forearm comes in from the lower left)
 func lmg(id: String, since_shot: float, shots: int, k: float, dt: float, aim: float) -> Array:
 	var M: Dictionary = models[id]
@@ -551,6 +554,7 @@ func lmg(id: String, since_shot: float, shots: int, k: float, dt: float, aim: fl
 		var along := (LMG_ELBOW - hp).normalized(); var turned := Transform3D(Basis.looking_at(along, Vector3.UP), hp + along * 0.2)
 		arm.transform = sits.interpolate_with(turned, reach)
 	else: arm.transform = sits
+	ArmArt.follow(M, false, LMG_ELBOW, reach, LMG_OVER * smoothstep(0.6, 0.68, k) * (1.0 - smoothstep(0.88, 0.96, k)))
 	var ak := 1.0 - aim * 0.6
 	var c: float = L.climb
 	return [((L.jolt_p as Vector3) + Vector3(0, -c * 0.6, c)) * ak + mv_p, ((L.jolt_r as Vector3) + Vector3(c, 0, 0)) * ak + mv_r]
@@ -656,7 +660,7 @@ func revolver(id: String, since_shot: float, mag: int, reserve: int, k: float) -
 	for j in 6:   # (chamber j's round: loaded if it comes under the hammer within the rounds there are)
 		var rd: Node3D = M.rounds[j]; rd.transform = xf; rd.visible = posmod(j - int(M.cyl_turn), 6) < loaded
 	(M.hands[0] as Node3D).position = hand_at
-	(M.hands[1] as Node3D).position = ((M.hands[1] as Node3D).get_meta("p0") as Vector3) + (hand_at - p0)
+	(M.hands[1] as Node3D).position = ((M.hands[1] as Node3D).get_meta("p0") as Vector3) + (hand_at - p0); ArmArt.follow(M, true)
 	for i in 2:   # the rounds in your hand: their noses at the chambers' mouths, then pushed in
 		var r: Node3D = M.hand_rounds[i]; r.visible = i < held.size()
 		if r.visible: r.position = (held[i] as Vector3) + Vector3(0, 0, ROUND_BACK * (1.0 - push))

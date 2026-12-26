@@ -5,7 +5,10 @@ extends RefCounted
 ## the nearest as you look now, what lies on which side of you, the warnings on the floor of 5-1's kitchen and 5-3's living room.
 
 const WAY := {"left": "왼쪽으로 피하세요!", "right": "오른쪽으로 피하세요!", "back": "뒤로 피하세요!", "ahead": "앞으로 달리세요!", "": "피하세요!"}
+const RUN := {"left": "왼쪽으로 달리세요!", "right": "오른쪽으로 달리세요!", "back": "뒤로 달리세요!", "ahead": "앞으로 달리세요!", "": "피하세요!"}   # (where a step aside, you still looking at what comes, would not take you out of it in time)
+const WALK := 5.4; const HEAR := 0.35   # how fast you walk (m/s), how long you take to do as she says (s)
 const COUNT := ["", "하나", "둘", "셋", "넷", "다섯"]
+const JUMP := 0.70                # a jump over a ring on the floor is called so long before the middle of it is under you: heard, and your feet are at their highest as it comes (s)
 var G: Guide; var g: Game; var you: Player
 
 func began() -> void: pass
@@ -25,17 +28,27 @@ func flat(a: Vector3, b: Vector3) -> float: return Vector2(a.x - b.x, a.z - b.z)
 func clear(p: Vector3) -> bool:
 	if Phys.collide_at(p.x, you.pos.y + 0.45, p.z, Player.R0, 1.0) != null: return false
 	var f := Phys.ground_at(p.x, you.pos.y + 0.5, p.z, 0.2); return f > you.pos.y - 1.3
-## the shortest way out of what is coming (bad(p): does it reach that place?), said as you look: "왼쪽으로 피하세요!"
-func aside(bad: Callable, reach := 6.6) -> String:
-	var best := ""; var least := INF; var v := Vector3(you.vel.x, 0, you.vel.z)
+## the shortest way out of what is coming (bad(p): does it reach that place?) in `left` seconds, said as you look: "왼쪽으로 피하세요!", or to run, where a walk would be too slow
+func aside(bad: Callable, reach := 6.6, left := INF) -> String:
+	var best := ""; var least := INF; var out := 0.0; var v := Vector3(you.vel.x, 0, you.vel.z)
 	for w: Array in [["left", -right(), 0.0], ["right", right(), 0.0], ["back", -ahead(), 0.7], ["ahead", ahead(), 1.0]]:
 		var d := 0.9; var more: float = w[2] - (0.8 if v.dot(w[1]) > 2.0 else 0.0)
 		while d <= reach and d + more < least:
 			var p: Vector3 = you.pos + (w[1] as Vector3) * d
 			if not clear(p): break
-			if not bad.call(p): least = d + more; best = w[0]; break
+			if not bad.call(p): least = d + more; out = d; best = w[0]; break
 			d += 0.7
-	return WAY[best]
+	return RUN[best] if HEAR + out / (WALK * you.swift) > left else WAY[best]
+
+## is it the moment to call a jump over a ring that runs out along the floor from `at`, the middle of it `r` m from there as it sets out (in
+## `soon` seconds; 0: it is on its way, and is there now), so fast, and gone `reach` m out? By how fast it closes on you as you move: running from
+## it you have longer. `stand`: you are running out of a blow, and that is where you will have come to stand as this one sets out
+func ring(at: Vector3, r: float, fast: float, reach: float, soon := 0.0, stand := Vector3.INF) -> bool:
+	var d := flat(at, you.pos); var off := 0.0 if d < 0.1 else (you.vel.x * (you.pos.x - at.x) + you.vel.z * (you.pos.z - at.z)) / d
+	if stand != Vector3.INF: d = flat(at, stand); off = 0.0
+	else: d = maxf(d + off * soon, 0.0)
+	if soon > 0.0 and d < r - 1.5: return false   # (within it as it sets out: it runs away from you)
+	var t := soon + maxf(d - r, 0.0) / maxf(fast - off, 3.0); return you.grounded and t > 0.06 and t < JUMP and d + maxf(off, 0.0) * (t - soon) < reach
 
 ## the nearest place with something between it and what is about to burst at `from`, or INF
 func cover(from: Vector3, reach := 9.0) -> Vector3:
@@ -82,11 +95,11 @@ static func tel_on(w: Dictionary, p: Vector3, more := 0.0) -> bool:
 ## the warnings you stand in that strike within `soon` seconds: out of all of them at once
 func tels(soon := 1.5, prio := 8.0) -> void:
 	if LivingFx.cur == null or G.waits("dodge", Guide.URGENT) or not G.may(prio): _tel_seen(soon); return
-	var t := LivingFx.play_t(); var due: Array = []; var on := false
+	var t := LivingFx.play_t(); var due: Array = []; var on := false; var left := INF
 	for w: Dictionary in LivingFx.cur._tels:
 		if float(w.t) >= 0.0 or str(w.kind) == "glint" or float(w.strike) - t > 2.2: continue
-		due.push_back(w); if float(w.strike) - t < soon and tel_on(w, you.pos, 0.35): on = true
-	if on: G.order("dodge", aside(func(p: Vector3) -> bool: return due.any(func(w: Dictionary) -> bool: return tel_on(w, p, 0.5))), prio, {"urgent": true})
+		due.push_back(w); if float(w.strike) - t < soon and tel_on(w, you.pos, 0.35): on = true; left = minf(left, float(w.strike) - t)
+	if on: G.order("dodge", aside(func(p: Vector3) -> bool: return due.any(func(w: Dictionary) -> bool: return tel_on(w, p, 0.5)), 6.6, left), prio, {"urgent": true})
 func _tel_seen(soon: float) -> void:   # (she keeps quiet about it: you know it by now; hurt by it, it is news again)
 	if LivingFx.cur == null: return
 	var t := LivingFx.play_t()

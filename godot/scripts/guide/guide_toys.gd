@@ -12,15 +12,15 @@ const LINES := {
 func hello() -> void: G.order("start", LINES.start, 3.0, {"every": INF})
 func quick(_dt: float) -> void:
 	if g.proj == null: return
-	var B: Array = []; var on := false; var soon := false
+	var B: Array = []; var on := false; var soon := false; var left := INF
 	for p: Dictionary in g.proj.list:
 		if str(p.get("team", "them")) == "us": continue
 		if p.kind == "egren" and p.has("ring") and float(p.fuse) < 1.9:
-			var at: Vector3 = p.pos; var r := float(p.get("radius", 5.5)); B.push_back([at, r]); if flat(at, you.pos) < r + 0.3 and absf(at.y - you.pos.y) < 3.0: on = true
+			var at: Vector3 = p.pos; var r := float(p.get("radius", 5.5)); B.push_back([at, r]); if flat(at, you.pos) < r + 0.3 and absf(at.y - you.pos.y) < 3.0: on = true; left = minf(left, float(p.fuse))
 		elif p.kind == "pod" and p.chase is Player and float(p.age) > float(p.T) * 0.35 and flat(p.target, you.pos) < float(p.radius) + 1.0: soon = true
 	if on:
 		if G.waits("dodge", Guide.URGENT) or not G.may(8.0): G._seen["dodge"] = G.clock
-		else: G.order("dodge", aside(func(q: Vector3) -> bool: return B.any(func(b: Array) -> bool: return flat(b[0], q) < float(b[1]) + 0.4)), 8.0, {"urgent": true})
+		else: G.order("dodge", aside(func(q: Vector3) -> bool: return B.any(func(b: Array) -> bool: return flat(b[0], q) < float(b[1]) + 0.4), 6.6, left), 8.0, {"urgent": true})
 	elif soon: G.order("missile", LINES.missile, 7.0, {"urgent": true, "every": 6.0})
 	for e in g.enemies.list:   # (a robot at speed, right at you)
 		if e.type != "rc" or not e.alive or e.dist > 11.0 or absf(float(e.k.get("v", 0.0))) < 6.0: continue

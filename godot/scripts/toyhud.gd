@@ -329,15 +329,16 @@ func line(ci, text: String, s: Vector2, behind: bool, pad: Rect2, buttons: Dicti
 static func line_rows(text: String, s: Vector2, behind: bool, pad: Rect2, buttons: Dictionary) -> Array:
 	var c := s / 2.0; var best: Array = []; var top := 0.0
 	for low in range(0, 41, 4):
-		var rows: Array = []; var y := c.y + LINE_AT + low
+		var rows: Array = []; var y := c.y + LINE_AT + low; var room := 0.0
 		for n in range(1, 9):   # (the room beside n rows: enough if it takes no more than that)
 			var left := 8.0; var right := s.x - 8.0; var foot := y + LINE_ROW * n
 			if pad.position.y < foot and pad.end.y > y: left = pad.end.x + 8.0
 			for b: Array in buttons.values():
 				var at: Vector2 = b[0]; var r := float(b[1])
 				if at.y - r < foot and at.y + r > y and at.x > c.x: right = minf(right, at.x - r - 8.0)
-			rows = broken(text, right - c.x - 10.0 if behind else 2.0 * minf(c.x - left, right - c.x))
+			room = right - c.x - 10.0 if behind else 2.0 * minf(c.x - left, right - c.x); rows = broken(text, room)
 			if rows.size() <= n: break
+		if behind and rows.any(func(r: String) -> bool: return K.width(r, LINE_FS) > room): continue   # (a word wider than the room beside the hero: not there, 1.107.0)
 		if y + LINE_ROW * rows.size() <= s.y - 4.0 and (best.is_empty() or rows.size() < best.size()): best = rows; top = y
 	if best.is_empty() and behind: return line_rows(text, s, false, pad, buttons)   # (no room beside the hero: in the middle after all)
 	if best.is_empty(): best = [text]; top = c.y + LINE_AT

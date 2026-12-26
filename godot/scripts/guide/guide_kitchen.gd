@@ -14,8 +14,7 @@ func hello() -> void: G.order("start", LINES.start, 3.0, {"every": INF})
 func quick(_dt: float) -> void:
 	tels()
 	for w: Dictionary in KkHangul.waves:   # 쿵's ring over the floor
-		if bool(w.hit) or not you.grounded: continue
-		var at: Vector3 = w.p; var gap := flat(at, you.pos) - float(w.r); if gap > -0.4 and gap / float(KkHangul.SLAM.speed) < GuideGiant.JUMP and gap + float(w.r) < float(KkHangul.SLAM.r) + 0.5 and absf(you.pos.y - at.y) < 1.2: G.order("jump", LINES.jump, 9.0, {"urgent": true, "every": 2.4}); break
+		if not bool(w.hit) and absf(you.pos.y - (w.p as Vector3).y) < 1.2 and ring(w.p, w.r, KkHangul.SLAM.speed, float(KkHangul.SLAM.r) + 0.5): G.order("jump", LINES.jump, 9.0, {"urgent": true, "every": 2.4}); break
 	if str(KkHangul.word.get("w", "")) == "불" and str(KkHangul.word.get("phase", "")) == "hold" and flat(KkHangul.word.p, you.pos) < 26.0: G.order("bul", LINES.bul, 7.5, {"urgent": true, "every": 5.0})
 	if KitchenHaze.in_pepper(you.pos + Vector3(0, 1.2, 0)): G.order("pepper", LINES.pepper, 6.0, {"urgent": true, "every": 10.0, "danger": false})
 	var c := KkCooker.me

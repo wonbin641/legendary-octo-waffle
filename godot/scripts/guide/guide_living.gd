@@ -13,9 +13,7 @@ func hello() -> void: G.order("start", LINES.start, 3.0, {"every": INF})
 func quick(_dt: float) -> void:
 	tels()
 	for w: Dictionary in KsMatryoshka._shocks:
-		if bool(w.get("hit", false)) or not you.grounded or absf(you.pos.y - float(w.y0)) > 0.6: continue
-		var gap := flat(w.at, you.pos) - float(KsMatryoshka.SLAM.band) * 0.5 - Player.R0 - float(w.r)
-		if gap > -0.4 and gap + float(w.r) < float(KsMatryoshka.SLAM.r) and gap / float(KsMatryoshka.SLAM.speed) < GuideGiant.JUMP: G.order("jump", LINES.jump, 9.0, {"urgent": true, "every": 2.4}); break
+		if not bool(w.get("hit", false)) and absf(you.pos.y - float(w.y0)) < 0.6 and ring(w.at, w.r, KsMatryoshka.SLAM.speed, float(KsMatryoshka.SLAM.r) + float(KsMatryoshka.SLAM.band) * 0.5 + Player.R0): G.order("jump", LINES.jump, 9.0, {"urgent": true, "every": 2.4}); break
 	if not LivingFoes.trap.is_empty(): G.order("bubble", LINES.bubble, 8.6, {"urgent": true, "every": 3.0})
 	var m := KsMatryoshka._me
 	if m != null and m.alive and str(m.k.get("mv", "")) == "dizzy" and m.los: G.order("dizzy", LINES.dizzy, 5.0, {"urgent": true, "every": 6.0, "danger": false, "foe": m})

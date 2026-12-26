@@ -277,22 +277,24 @@ func _loose(e: Enemies.Foe, _dist: float) -> void:
 	var player := R.player; var from := _bow_at(e); var sp: float = ARROW.speed
 	var chest := Vector3(player.pos.x, player.pos.y + 1.2 * player.size, player.pos.z); var t := from.distance_to(chest) / sp
 	var aim := chest + Vector3(player.vel.x, 0.0, player.vel.z) * t * 0.8 + Vector3(0.0, 0.5 * float(ARROW.grav) * t * t, 0.0)
-	shoot(from, (aim - from).normalized() * sp, float(ARROW.dmg) * e.dmg_mul)
+	shoot(from, (aim - from).normalized() * sp, float(ARROW.dmg) * e.dmg_mul, e)
 	Snd.play("elf_arrow", 1.0, from)
 
 # ---------------- arrows ----------------
-func shoot(from: Vector3, v: Vector3, dmg: float) -> void:
+func shoot(from: Vector3, v: Vector3, dmg: float, by = null) -> void:
 	if arrows.size() >= MAX_ARROWS: arrows.pop_front()
-	arrows.push_back({"p": from, "v": v, "life": float(ARROW.life), "stuck": false, "dmg": dmg, "whiz": false})
+	arrows.push_back({"p": from, "v": v, "life": float(ARROW.life), "stuck": false, "dmg": dmg, "whiz": false, "by": by, "src": from})
 
 func tick(dt: float) -> void:
 	if fx != null and is_instance_valid(fx): fx.run(dt)
 	if arrows.is_empty():
 		if _mm != null and is_instance_valid(_mm): _mm.multimesh.visible_instance_count = 0
 		return
-	var player := R.player; var foot := player.pos
+	var player := R.player; var foot := player.pos; var halt: Whisper = R.en.whisper if R.en.whisper != null and R.en.whisper.halts() else null
 	for i in range(arrows.size() - 1, -1, -1):
-		var a: Dictionary = arrows[i]; a.life = float(a.life) - dt
+		var a: Dictionary = arrows[i]
+		if halt != null and not a.stuck: a.p = halt.still(a, a.p, a.v, dt); continue   # (시간정지, 1.107.0)
+		a.life = float(a.life) - dt
 		if a.stuck:
 			if float(a.life) <= 0.0: arrows.remove_at(i)
 			continue

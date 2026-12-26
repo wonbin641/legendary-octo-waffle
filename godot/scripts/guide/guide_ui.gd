@@ -8,6 +8,7 @@ const BRASS := Color("e2b65c"); const PALE := Color("fff6e2"); const HOT := Colo
 const NAME := "거인의 부인"
 const SYLLABLE := 0.115             # how long her mouth takes for one (s)
 const FADE := Vector2(0.14, 0.30)   # in, out (s)
+const ROOM := 240.0                 # it lies where there is so much room from side to side at the least: lower down than that, over what leaves it less
 static var _tex: Texture2D = null
 
 var m                               # Main: its game, its camera, its safe edges
@@ -37,33 +38,37 @@ static func mouth(text: String, at: float) -> int:
 	@warning_ignore("integer_division") return 2 if ((u - 0xAC00) % 588) / 28 in [0, 1, 2, 3, 4, 5, 9, 10, 14, 15] else 1
 
 # ---------------- where the plate lies ----------------
-## on a screen of this size: [the plate, its line in one or two rows, the size of its letters]. avoid: what else lies low there now
+## on a screen of this size: [the plate, its line in one or two rows, the size of its letters]. avoid: what else lies low there now. It lies
+## as low as it can, in the middle, or as near to it as what lies to its left and its right lets it
 static func lay(s: Vector2, text: String, font: Font, avoid: Array, low := INF) -> Array:
-	var D := clampf(s.y * 0.082, 40.0, 62.0); var h := D + 10.0; var y := minf(minf(s.y * 0.885, low), s.y - 12.0) - h; var fs := clampi(int(s.y * 0.0245), 14, 20); var x0 := 12.0; var x1 := s.x - 12.0
-	for n in 6:   # (whatever lies in the middle: over it)
-		var up := INF
-		for q: Rect2 in avoid: if q.size.x > 0.0 and q.position.x < s.x * 0.5 + 60.0 and q.end.x > s.x * 0.5 - 60.0 and q.position.y < y + h + 4.0 and q.end.y > y - 4.0: up = minf(up, q.position.y)
-		if up == INF: break
-		y = up - 6.0 - h
-	for q: Rect2 in avoid:
-		if q.size.x <= 0.0 or q.position.y > y + h + 4.0 or q.end.y < y - 4.0: continue
-		if q.get_center().x < s.x * 0.5: x0 = maxf(x0, q.end.x + 8.0)
-		else: x1 = minf(x1, q.position.x - 8.0)
-	var most := maxf(2.0 * minf(s.x * 0.5 - x0, x1 - s.x * 0.5), 200.0); var room := most - D - 34.0; var rows: Array = [text]
+	var D := clampf(s.y * 0.082, 40.0, 62.0); var h := D + 10.0; var y := minf(minf(s.y * 0.885, low), s.y - 12.0) - h; var fs := clampi(int(s.y * 0.0245), 14, 20); var x0 := 12.0; var x1 := s.x - 12.0; var mid := s.x * 0.5; var best := [y, x0, x1, -1.0]
+	while y > s.y * 0.40:
+		x0 = 12.0; x1 = s.x - 12.0; var up := INF; var l := -INF; var r := -INF
+		for q: Rect2 in avoid:
+			if q.size.x <= 0.0 or q.position.y > y + h + 4.0 or q.end.y < y - 4.0: continue
+			if q.position.x < mid + 20.0 and q.end.x > mid - 20.0: up = minf(up, q.position.y)   # (right in the middle)
+			elif q.get_center().x < mid:
+				if q.end.x + 8.0 > x0: x0 = q.end.x + 8.0; l = q.position.y
+			elif q.position.x - 8.0 < x1: x1 = q.position.x - 8.0; r = q.position.y
+		if up == INF and x1 - x0 > float(best[3]): best = [y, x0, x1, x1 - x0]
+		if up == INF and x1 - x0 >= ROOM: break
+		y = (up if up < INF else maxf(l, r)) - 6.0 - h
+	y = best[0]; x0 = best[1]; x1 = best[2]; var room := x1 - x0 - D - 34.0; var rows: Array = [text]
 	while true:
 		rows = [text] if _w(font, text, fs) <= room else _halves(text, font, fs); var over := rows.any(func(r: String) -> bool: return _w(font, r, fs) > room)
 		if not over or fs <= 12: break
 		fs -= 1
 	var w := 0.0; for r: String in rows: w = maxf(w, _w(font, r, fs))
-	w = clampf(maxf(w, 96.0) + D + 34.0, 0.0, s.x - 16.0); var cx := clampf(s.x * 0.5, w * 0.5 + 8.0, s.x - w * 0.5 - 8.0); return [Rect2(cx - w * 0.5, y, w, h), rows, fs]
+	w = minf(maxf(w, 96.0) + D + 34.0, s.x - 16.0); var cx := clampf(mid, x0 + w * 0.5, maxf(x0, x1 - w * 0.5)); cx = clampf(cx, w * 0.5 + 8.0, s.x - w * 0.5 - 8.0); return [Rect2(cx - w * 0.5, y, w, h), rows, fs]
 static func _w(font: Font, r: String, fs: int) -> float: return font.get_string_size(r, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 static func _halves(text: String, font: Font, fs: int) -> Array:   # (broken at the space that leaves its two rows most alike, after a sentence rather)
 	var best := [text]; var least := INF
 	for i in text.length(): if text[i] == " ": var l := maxf(_w(font, text.substr(0, i), fs), _w(font, text.substr(i + 1), fs)) * (0.82 if text[i - 1] in ".!" else 1.0); if l < least: least = l; best = [text.substr(0, i), text.substr(i + 1)]
 	return best
-## what lies low on the screen now: the battery, the tray, what you carry, a touch screen's buttons and pills
+## what lies low on the screen now: the battery, the tray, what you carry, a touch screen's arrows, buttons and pills
 func _avoid() -> Array:
 	var touch: bool = m.look_mode == "touch"; var out: Array = m.hudd.heat_avoid(size, touch)
+	if touch: out.push_back(m._touch_rects().pad)
 	if touch: for b: Array in m._touch_buttons().values(): out.push_back(Rect2((b[0] as Vector2) - Vector2.ONE * float(b[1]), Vector2.ONE * float(b[1]) * 2.0))
 	return out
 
