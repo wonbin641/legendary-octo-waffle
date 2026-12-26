@@ -1,6 +1,6 @@
 class_name BossPages
 extends RefCounted
-## What is written on a boss's page in the enemy book, which BossBook draws: 2-2's giant (다음 버전, C-ㅂ-15) and every other boss who
+## What is written on a boss's page in the enemy book, which BossBook draws: 2-2's giant (1.111.0, C-ㅂ-15) and every other boss who
 ## has a card there (C-ㅂ-16, the owner's: "다른 보스들도 자세히 보기 만들어"). `page` is asked by the name his card has as its "more" in
 ## Codex.foes(). A page is:
 ##   name, st (its stages), boss (1, or 2: a middle boss, as on the card), hp (a number, or words), lead (how it goes about it, in a line or two)

@@ -346,7 +346,7 @@ func _flash(at: Vector3) -> void:
 ##   one third   quicker steps, fans of seven, two runes at a time, the beam with two arms
 var boss: Enemies.Foe = null; var beam_on := false; var beam_a := 0.0; var beam_t := 0.0; var beam_arms := 1; var _beam_nodes: Array = []; var _beam_hit := 0.0; var _beam_tw := 0.0
 const BEAM := {"y": 0.55, "len": 10.2, "turn": 0.85, "dmg": 60.0, "every": 0.25, "for": 6.5}
-## the rest of what is his (his page in the enemy book reads it, BossPages; 다음 버전, C-ㅂ-16). By his part, first to third: where each begins and
+## the rest of what is his (his page in the enemy book reads it, BossPages; 1.111.0, C-ㅂ-16). By his part, first to third: where each begins and
 ## ends of his health, how often he steps away, how many bolts a fan has, how many runes, how many arms the beam, and how long after a
 ## fan and a rune the next thing comes; then how many fans, how far apart, what a bolt does and how fast it goes; how wide a rune is,
 ## what it does, how long the first and the second take and how far before you the second is; how long after the beam the next thing

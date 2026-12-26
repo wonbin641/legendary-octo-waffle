@@ -1,5 +1,5 @@
 extends "res://tests/fight.gd"
-## 촬영소 (다음 버전): the auto-player (tests/fight.gd's bot) plays a stage in the real game while a camera of its own films
+## 촬영소 (1.111.0): the auto-player (tests/fight.gd's bot) plays a stage in the real game while a camera of its own films
 ## it. The fight goes on by the player's own eye (Main.cam); only what the picture is drawn from changes (_look). It is no part
 ## of the game that is given out (export_presets.cfg leaves tests/ out).
 ## A film is a file, shots/<name>.json (README.md tells what may stand in it): --shot=<name>. What is given here as well goes

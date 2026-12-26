@@ -34,7 +34,7 @@ const MOVES := {
 	"whirl": {"tell": 1.25, "spin": 1.05, "reach": 3.4, "dmg": 230.0, "rest": 1.25, "red": true},
 }
 const NEAR := 1.45                                    # (he steps no nearer to you than this)
-# (how he goes about it, named for his page in the enemy book, BossPages; 다음 버전, C-ㅂ-16. Of two numbers: till HALF of his health, and from then on)
+# (how he goes about it, named for his page in the enemy book, BossPages; 1.111.0, C-ㅂ-16. Of two numbers: till HALF of his health, and from then on)
 const HALF := 0.5
 const TEMPER := {"walk": [2.3, 2.7], "stand": [3.7, 3.3], "cool": [[1.0, 1.8], [0.55, 1.2]], "quick": [1.0, 0.92]}   # (how fast he walks, how far off he stands, how long till his next thing, how much of a warning and a rest is left)
 const EASY_HIM := {"cool": [1.4, 2.2], "tell": 1.3, "rest": 1.15}   # (이지모드: how long till his next thing before HALF; how much longer a warning, a rest)

@@ -1,5 +1,5 @@
 extends "res://tests/studio/live.gd"
-## 촬영소 (다음 버전): the filming mode's own check, without a window: real key events go in; three points, a change of speed and of
+## 촬영소 (1.111.0): the filming mode's own check, without a window: real key events go in; three points, a change of speed and of
 ## camera, the fight held still a while, keys the game would read itself pressed by hand; saved. studio.sh live plays the file.
 const DO := [[60, KEY_F2], [90, KEY_F2], [120, KEY_F2], [200, KEY_F2], [230, KEY_F2], [250, KEY_F2], [260, KEY_F2], [265, KEY_F2], [300, KEY_F9], [360, KEY_F6], [420, KEY_F7], [480, KEY_F7], [490, KEY_F9], [540, KEY_F6], [600, KEY_F9], [620, KEY_F10], [1000, KEY_F10], [1010, KEY_F1]]
 const HOLD := [[270, KEY_I, true], [330, KEY_I, false], [340, KEY_W, true], [345, KEY_SPACE, true], [380, KEY_W, false], [385, KEY_SPACE, false], [400, KEY_J, true], [470, KEY_J, false], [500, KEY_BRACKETLEFT, true], [560, KEY_BRACKETLEFT, false]]

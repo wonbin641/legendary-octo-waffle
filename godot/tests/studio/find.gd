@@ -1,5 +1,5 @@
 extends "res://tests/studio/studio.gd"
-## 촬영소 (다음 버전): when is there something to see? One stage and seed played without a picture for --span=60 seconds; each second
+## 촬영소 (1.111.0): when is there something to see? One stage and seed played without a picture for --span=60 seconds; each second
 ## it is written down who fell, how many sculpted ones are within 20 m and whether a boss is near, and each six seconds get
 ## points. The best of them, no two over one another: FIND stage=2 seed=3 from=34 kills=5 near=12 boss=0 score=41
 const SPAN := 6

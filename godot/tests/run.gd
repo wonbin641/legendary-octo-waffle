@@ -31,7 +31,7 @@ extends Node
 ## headpop: a zombie's head bursting; rampart: stage 2-1's wall and its two hundred; colossus: stage 2-2's giant of the dead and
 ## his ruins (1.102.0), half a minute to a minute and a half; endless: stage 2-N, its nine guns, its three gates and its waves without
 ## an end (1.107.0), a minute or so; rounds: every gun's rounds in reserve and the pistol's 1,080, what is said of them and what comes
-## after the last (1.109.0), a few seconds; the pages behind 자세히 보기 on the bosses' cards in the enemy book (다음 버전): bossbook: the
+## after the last (1.109.0), a few seconds; the pages behind 자세히 보기 on the bosses' cards in the enemy book (1.111.0): bossbook: the
 ## way in and out, and 2-2's giant's; bosspages: the others' on every screen, half a minute; bossfacts: that what they say is what each of
 ## them does in his own fight, a minute or so (one or some of them: with --boss=baal,karnok; tests/bossfights.gd))
 
@@ -5751,9 +5751,9 @@ func _ready() -> void:
 	await _ground(); await _goals(); await _gscreens()   # (1.110.0: 최종장2, the same base on foot: the place and the fight in it, the five goals, its screens and films)
 	await _grades()   # (1.110.0: the final chapter's light forms at 낮음, its thick grass at 최고)
 	_living_kept()   # (1.110.0: 5-3's toys are never thrown across the room, in a living room of its own)
-	await _bossbook()   # (다음 버전: the giant's page in the enemy book, and that what it says is what he does, in a stage 2-2 of its own)
-	await _bosspages()   # (다음 버전: every other boss's page there)
-	await _bossfacts()   # (다음 버전: ...and that what they say is what they do, in a whole game of its own, each in his own stage)
+	await _bossbook()   # (1.111.0: the giant's page in the enemy book, and that what it says is what he does, in a stage 2-2 of its own)
+	await _bosspages()   # (1.111.0: every other boss's page there)
+	await _bossfacts()   # (1.111.0: ...and that what they say is what they do, in a whole game of its own, each in his own stage)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -16969,7 +16969,7 @@ func _sky() -> void:
 		cam.global_position = q[1]; w._process(1.0 / 60.0); var d := w.dome.global_position; var off := Vector2(d.x - q[1].x, d.z - q[1].z).length()
 		seen.push_back([Store.STAGE_TAG[q[0]], snappedf(off + r, 0.1)])
 		if off + r > cam.far - 5.0 or r * cos(PI / 32.0) * cos(PI / 32.0) < 440.0 or absf(d.y) > 0.01: bad.push_back(q)
-	check("1.98.0: the sky goes with the eye: from any edge of the widest maps (3-1, 6-A, 6-1, 4-1) the whole of it lies within what the camera sees (460 m), so no black hole stands over the hills; and it is no nearer than 440 m, the hills all before it", bad.is_empty(), [bad, seen])
+	final_check("1.98.0: the sky goes with the eye: from any edge of the widest maps (3-1, 6-A, 6-1, 4-1) the whole of it lies within what the camera sees (460 m), so no black hole stands over the hills; and it is no nearer than 440 m, the hills all before it", bad.is_empty(), [bad, seen])
 	for n: Node in [w, cam, fxn]: n.queue_free()
 	reset_test_state()
 
@@ -28493,7 +28493,7 @@ func _rounds109() -> void:
 		all == 1092 and dry == [0, true, [], ["탄약 없음 · V 키로 근접 공격"], ["탄약 없음 · 근접 버튼으로 공격"]] and two == [false, ["탄약 없음 · 다른 총으로"], false, true, true, false, 12, 1080], [all, steps, dry, two])
 	g.hint = Callable(); _beast_free(S)
 
-# ---------------- a boss's page in the enemy book (다음 버전, C-ㅂ-15, the owner's: "도감에 보스칸에 지금 적어논거에서 밑에 자세히 보기를
+# ---------------- a boss's page in the enemy book (1.111.0, C-ㅂ-15, the owner's: "도감에 보스칸에 지금 적어논거에서 밑에 자세히 보기를
 # 누르면 네가 아까 설명한 보스의 패턴이 상세히 나오게해") ----------------
 ## 자세히 보기 at the foot of the giant's card, under all that stood there, and the page behind it (BossBook): his phases side by side, his
 ## blows and the way out of each, what else there is to know. That what it says is what he does, measured off him in a stage 2-2 of its
@@ -28564,7 +28564,7 @@ func _bossbook() -> void:
 				elif k == "둘째 주먹": by = 9.0 if ph == 0 else 0.0
 				if i >= (got[k] as Array).size() or absf(float(got[k][i]) - float(says[i])) > by: wrong.push_back([ph, k, says, got[k]]); break
 		if after != "rush": wrong.push_back([ph, "after a roar", after])
-	check("(다음 버전, the owner's: \"네가 아까 설명한 보스의 패턴이 상세히 나오게해\") what the giant's page says changes with his health is what he does, measured off him in each of his three phases: how fast he walks, near, far and very far; how long he rests after a blow, and after one that had you; how long till he throws, tears the dead off himself, charges, roars and eats again; how often he charges straight after a throw and how fast; how often the other fist follows one that missed; how many a roar brings; how soon the next one goes for you",
+	check("(1.111.0, the owner's: \"네가 아까 설명한 보스의 패턴이 상세히 나오게해\") what the giant's page says changes with his health is what he does, measured off him in each of his three phases: how fast he walks, near, far and very far; how long he rests after a blow, and after one that had you; how long till he throws, tears the dead off himself, charges, roars and eats again; how often he charges straight after a throw and how fast; how often the other fist follows one that missed; how many a roar brings; how soon the next one goes for you",
 		from != Vector3.ZERO and wrong.is_empty() and seen.size() == 3, [from, way, wrong, seen])
 	# (from how far he does what: every fifth of a metre along that road, and with you in a building)
 	var reach := [{}, {}, {}]; var inside := {}
@@ -28617,7 +28617,7 @@ func _bossbook() -> void:
 	u.cx_tab = "gun"; u.render_codex(); gun_with = (more_of.call(u.cx_list) as Array).size(); var bosses := foes.filter(func(q: Dictionary) -> bool: return int(q.get("boss", 0)) > 0)
 	var pages := bosses.map(func(q: Dictionary) -> Array: var g: Dictionary = BossPages.page(str(q.get("more", ""))); var hp = g.get("hp", 0); return [q.name, g.get("name") == q.name, str(q.hp).begins_with(hp if hp is String else Codex.n(float(hp))), g.get("st") == q.st, g.get("boss") == q.boss])
 	B.open("nobody"); var nobody := [BossPages.page("nobody").is_empty(), u.cur]
-	check("(다음 버전, the owner's: \"도감에 보스칸에 지금 적어논거에서 밑에 자세히 보기를 …\") the giant's card in the enemy book says all it said, word for word, and under it, along its foot, is the button 자세히 보기, big enough for a finger; so has every other boss's card (\"다른 보스들도 자세히 보기 만들어\"), and no other foe's, nor a gun's; the page behind it is of the boss whose card it is, his health and his stages what the card has",
+	check("(1.111.0, the owner's: \"도감에 보스칸에 지금 적어논거에서 밑에 자세히 보기를 …\") the giant's card in the enemy book says all it said, word for word, and under it, along its foot, is the button 자세히 보기, big enough for a finger; so has every other boss's card (\"다른 보스들도 자세히 보기 만들어\"), and no other foe's, nor a gun's; the page behind it is of the boss whose card it is, his health and his stages what the card has",
 		cards.size() == foes.size() and with_ == bosses.map(func(q: Dictionary) -> Array: return [q.name, q.get("more")]) and with_.size() == 16 and BossPages.ALL.all(func(k: String) -> bool: return with_.any(func(q: Array) -> bool: return q[1] == k)) and said == want and bare.call(last.text).begins_with("자세히 보기") and at_foot and gun_with == 0 and pages.all(func(q: Array) -> bool: return q.slice(1) == [true, true, true, true]) and nobody == [true, "codex"], [with_, said, want, last.text, last.get_global_rect(), his.get_global_rect(), gun_with, pages, nobody])
 
 	# ---- the way in, down the page and out: with the mouse, then with keys (a pad's D-pad is the same four)
@@ -28671,7 +28671,7 @@ func _bossbook() -> void:
 		await key.call(KEY_UP); var r: Rect2 = here.call(); if B.pin.visible and B.table.is_ancestor_of(vp.gui_get_focus_owner()) and r.position.y < B.pin.get_global_rect().end.y - 1.0: hid.push_back(["up", on.call(), r, B.pin.get_global_rect()])
 	await key.call(KEY_ESCAPE); walk.append_array([u.cur, on.call(), book.scroll_vertical == s1]); await key.call(KEY_DOWN); walk.push_back(on.call())
 	var all_rows := range(1, B.rows.size()).map(func(i: int) -> String: return "row %d" % i) + ["돌아가기"]
-	check("with keys alone (or a pad): a stage of the book picked, the focus stays on it and the arrows go on from there (until 다음 버전 it went with the old buttons, and no arrow did anything more); down to 자세히 보기, scrolled into sight; on the page down through every row of it, each in sight and none under the names along the top, to 돌아가기; Esc, and the focus is on 자세히 보기 again",
+	check("with keys alone (or a pad): a stage of the book picked, the focus stays on it and the arrows go on from there (until 1.111.0 it went with the old buttons, and no arrow did anything more); down to 자세히 보기, scrolled into sight; on the page down through every row of it, each in sight and none under the names along the top, to 돌아가기; Esc, and the focus is on 자세히 보기 again",
 		walk == ["돌아가기", "st 2-2", "2-2", "st 2-2", "more colossus", "boss", "돌아가기", "row 0", "codex", "more colossus", true, "돌아가기"] and sight and down_ == all_rows and hid.is_empty() and B.rows.size() == P.turns.size() + P.blows.size() + P.notes.size(), [walk, sight, down_, hid.slice(0, 4), B.rows.size()])
 
 	# ---- what is on it: all of it, in order, and at every size the touch rules name and on a phone held upright
@@ -28736,7 +28736,7 @@ func _boss_look(u: Ui, P: Dictionary, z: Array) -> Array:
 			was = l.text[i]
 	return a
 
-## the other bosses' pages (다음 버전, C-ㅂ-16, the owner's: "다른 보스들도 자세히 보기 만들어"): each opened over the book, on a phone lying and held upright, on a
+## the other bosses' pages (1.111.0, C-ㅂ-16, the owner's: "다른 보스들도 자세히 보기 만들어"): each opened over the book, on a phone lying and held upright, on a
 ## low one and on a computer. (The way in and out, and the giant's own page at every size there is: _bossbook.)
 func _bosspages() -> void:
 	reset_test_state(); seed(2216); Store.save.cleared = Array(Store.playable()); Store.fix_save()
@@ -28761,12 +28761,12 @@ func _bosspages() -> void:
 		if P.get("turns", []).any(func(q: Array) -> bool: return (q[2] as Array).size() != many) or (many > 0 and (L.size() != many + 1 or L[0] != 1.0 or L[-1] != 0.0 or range(1, L.size()).any(func(i: int) -> bool: return L[i] >= L[i - 1]))): parts.push_back([k, many, L])
 		for b: Array in P.blows: if b.size() != 7 and not (b.size() == 2 and int(b[0]) < many): parts.push_back([k, b])
 		for b: Array in P.blows: if b.size() == 7 and [0, 2, 4].any(func(i: int) -> bool: return str(b[i]) == ""): parts.push_back([k, b])
-	check("(다음 버전, the owner's: \"다른 보스들도 자세히 보기 만들어\") every other boss's page (fifteen) has all that is written for it, on a phone lying down and held upright, on a low phone and on a computer: nothing off the page, on top of another, cut or under 11 pixels, no word broken in two, no slip in a number, nothing orange that cannot be pressed; what each of his parts has stands under its name",
+	check("(1.111.0, the owner's: \"다른 보스들도 자세히 보기 만들어\") every other boss's page (fifteen) has all that is written for it, on a phone lying down and held upright, on a low phone and on a computer: nothing off the page, on top of another, cut or under 11 pixels, no word broken in two, no slip in a number, nothing orange that cannot be pressed; what each of his parts has stands under its name",
 		bad.is_empty() and n == 60 and parts.is_empty(), [n, bad, parts])
 	vp.queue_free(); await get_tree().process_frame; _beast_free(S); theme_.default_font = theme_font
 	for i in 3: await get_tree().process_frame
 
-## what those pages say, held to the fights (다음 버전, C-ㅂ-16; tests/bossfights.gd): the whole game started, each boss's stage begun, and he left to it with nobody
+## what those pages say, held to the fights (1.111.0, C-ㅂ-16; tests/bossfights.gd): the whole game started, each boss's stage begun, and he left to it with nobody
 ## fighting him. How many things are held to each: as many as when it was written, so that none is passed over in silence
 const BOSS_FACTS := {"thug": 6, "armed": 4, "helmet": 7, "duelist": 21, "zombie": 9, "gorilla": 17, "queen": 12, "mite": 18, "cooker": 13, "matryoshka": 19, "archmage": 11, "inquisitor": 11, "karnok": 15, "baal": 18, "chief": 25}
 func _bossfacts() -> void:
@@ -28775,6 +28775,6 @@ func _bossfacts() -> void:
 	for a: String in OS.get_cmdline_user_args(): if a.begins_with("--boss="): asked = a.substr(7).split(",")
 	for k: String in asked:
 		var q: Dictionary = F.of(k) if BOSS_FACTS.has(k) else {"n": 0, "bad": ["no boss of that name"]}
-		check("(다음 버전) what the enemy book's page says of %s is what he does when he is let: how often each of his blows comes, from how far, what it costs you, and whether the way out written there is one" % BossPages.page(k).get("name", k), q.bad.is_empty() and int(q.n) >= int(BOSS_FACTS.get(k, 0)), [q.n, q.bad])
+		check("(1.111.0) what the enemy book's page says of %s is what he does when he is let: how often each of his blows comes, from how far, what it costs you, and whether the way out written there is one" % BossPages.page(k).get("name", k), q.bad.is_empty() and int(q.n) >= int(BOSS_FACTS.get(k, 0)), [q.n, q.bad])
 	F.main = null; m.queue_free(); await get_tree().process_frame; th.default_font = was[0]; ThemeDB.fallback_font = was[1]; Gfx.fplus = was[2]; reset_test_state()
 	for i in 3: await get_tree().process_frame

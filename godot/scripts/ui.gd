@@ -69,7 +69,7 @@ var shop_list: VBoxContainer; var shop_msg: Label; var shop_head: Label; var sho
 var lo_list: VBoxContainer; var lo_sum: Label; var lo_msg: Label
 var cu_gun := "pistol"; var cu_body: VBoxContainer
 var cx_tab := "gun"; var cx_list: VBoxContainer; var cx_drawn := Vector2.ZERO   # (cx_drawn: the screen it was drawn for)
-var boss_ui: BossBook = null:   # the page behind a boss's card (자세히 보기, 다음 버전), there whichever of the menus are built
+var boss_ui: BossBook = null:   # the page behind a boss's card (자세히 보기, 1.111.0), there whichever of the menus are built
 	get:
 		if boss_ui == null: boss_ui = BossBook.new(self)
 		return boss_ui
@@ -229,9 +229,9 @@ func show_screen(key: String) -> void:
 		"loadout": render_loadout()
 		"custom": render_custom()
 		"codex":
-			if was != "boss" or cx_drawn != size: render_codex()   # (back from a page of it, 다음 버전: as it was left, not drawn again)
+			if was != "boss" or cx_drawn != size: render_codex()   # (back from a page of it, 1.111.0: as it was left, not drawn again)
 			boss_ui.back_in_book(was)
-		"boss": boss_ui.render()   # (a page of the book: 자세히 보기, 다음 버전)
+		"boss": boss_ui.render()   # (a page of the book: 자세히 보기, 1.111.0)
 		"workshop": render_workshop()
 		"settings": render_settings()
 		"account": render_account()

@@ -30,7 +30,7 @@ const DEAD_HP := 84.0                              # (as stage 2-1's: one round 
 const LEAVES := 3                                  # every how many of them killed leaves you something: an antidote while you have fewer than two, else a potion (and with none left to you, and none lying about, the very next one does)
 const REST := [[1.2, 2.0], [0.8, 1.4], [0.45, 0.95]]; const FAST := [1.0, 1.08, 1.2]; const PACE := [4.6, 5.2, 6.0]; const JOG := 1.45; const HURRY := 1.3   # (how fast he walks; far from you he comes on at so many times that, and from right across the city at so many times that again: the wide city of 1.107.0 is no way to be rid of him)
 const EAT_EVERY := [25.0, 20.0, 16.0]; const ROAR_EVERY := [36.0, 29.0, 23.0]
-# ---- the rest of what his phases change, and from how far he does what: named here since the enemy book tells it all (BossBook, 다음 버전), and reads it here ----
+# ---- the rest of what his phases change, and from how far he does what: named here since the enemy book tells it all (BossBook, 1.111.0), and reads it here ----
 const THROW_EVERY := [[8.0, 12.0], [6.0, 10.0], [4.0, 8.0]]; const TEAR_EVERY := [[15.0, 20.0], [12.0, 17.0], [9.0, 14.0]]; const CHARGE_EVERY := [[15.0, 21.0], [12.0, 18.0], [9.0, 15.0]]; const STOMP_EVERY := 2.6
 const TEAR_FROM := 1                               # (the phase he begins to tear the dead off himself in)
 const CHARGE_V := [10.4, 11.5, 12.6]; const RUSH := [0.2, 0.4, 0.6]; const RUSH_FROM := [8.0, 40.0]   # how fast he charges; how often he does so straight after a throw (always after a roar), and with you how far off

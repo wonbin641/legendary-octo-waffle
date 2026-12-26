@@ -408,7 +408,7 @@ func _ready() -> void:
 	await _skills_check()   # (1.107.0: the elf's 바람걸음 and the orc's 전쟁의 포효)
 	await _duel_check()   # (1-3's duel, 1.107.0)
 	await _posts_check()   # (1.107.0: 2-N's machine guns)
-	await _boss_check()   # (다음 버전: a boss's page in the enemy book)
+	await _boss_check()   # (1.111.0: a boss's page in the enemy book)
 	main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 	_end()
 
@@ -868,7 +868,7 @@ func _posts_check() -> void:
 		clash.is_empty() and said == [["해독약 사용 (1)", "엎드려서 기관총 잡기", "첫 웨이브 시작"]] and ill == [true, true, true, false, false, false, 0, false], [clash, said, ill])
 	main.picture.scene_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; main.to_menu(); Store.save = keep; Store.persist(); main.apply_settings(); await _frames(2)
 
-# ---------------- a boss's page in the enemy book (다음 버전, C-ㅂ-15, the owner's: "도감에 보스칸에 … 자세히 보기를 누르면 …") ----------------
+# ---------------- a boss's page in the enemy book (1.111.0, C-ㅂ-15, the owner's: "도감에 보스칸에 … 자세히 보기를 누르면 …") ----------------
 ## by a finger: the book dragged down to 자세히 보기 at the foot of the giant's card, the button tapped, his page dragged through to its
 ## end, 돌아가기 tapped, and the phone's own back. Alone: -- --only=boss
 func _boss_check() -> void:
@@ -889,7 +889,7 @@ func _boss_check() -> void:
 	var back := [ui.cur, book.scroll_vertical == at, get_viewport().gui_get_focus_owner() == null]
 	await _tap(more.get_global_rect().get_center()); await get_tree().create_timer(0.5).timeout; var again := [ui.cur, _list().scroll_vertical]
 	main._back(); await get_tree().create_timer(0.5).timeout; var b1: String = ui.cur; main._back(); await get_tree().create_timer(0.4).timeout
-	check("a boss's page on the phone (다음 버전, the owner's: \"… 밑에 자세히 보기를 누르면 …\"): a finger drags the enemy book down to 자세히 보기 at the foot of the giant's card, and a drag begun on it only drags; a tap opens his page at its top, nothing off it, squeezed, small or on another, no ring round anything; dragged through to its last row; 돌아가기 tapped is back in the book where it was, and so is the phone's own back, and once more the 메인메뉴",
+	check("a boss's page on the phone (1.111.0, the owner's: \"… 밑에 자세히 보기를 누르면 …\"): a finger drags the enemy book down to 자세히 보기 at the foot of the giant's card, and a drag begun on it only drags; a tap opens his page at its top, nothing off it, squeezed, small or on another, no ring round anything; dragged through to its last row; 돌아가기 tapped is back in the book where it was, and so is the phone's own back, and once more the 메인메뉴",
 		there == [true, true, true] and dragged == ["codex", true] and up == ["boss", 0, true] and issues.is_empty() and moved[0] > 40 and foot == [true, true] and back == ["codex", true, true] and again == ["boss", 0] and b1 == "codex" and ui.cur == "menu",
 		[there, dragged, up, issues, moved, foot, n, back, again, b1, ui.cur])
 	ui.cx_tab = "gun"; ui.cx_st = "all"; ui.key_mode = keyed

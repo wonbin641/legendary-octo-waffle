@@ -1,5 +1,5 @@
 extends RefCounted
-## Each boss's fight with nobody fighting it (다음 버전, C-ㅂ-16): you stand where you are put and cannot die, the rest of the stage is sent away, and
+## Each boss's fight with nobody fighting it (1.111.0, C-ㅂ-16): you stand where you are put and cannot die, the rest of the stage is sent away, and
 ## what he does, how often, from how far and what it costs you is held against what his page in the enemy book says of it (BossPages). Most of a
 ## page is the fight's own constants; what is held here is what came of playing it: how often a blow really comes, whether the way out written there
 ## is one, and the few numbers the fight has no name for. run.gd's _bossfacts asks `of` for each: {n: how many things were held, bad: [[what, the

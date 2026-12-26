@@ -1,5 +1,5 @@
 extends "res://tests/studio/studio.gd"
-## 촬영소 (다음 버전): the filming mode, for a person: the bot fights (or you do, F8) and you fly the camera, mark a way for it
+## 촬영소 (1.111.0): the filming mode, for a person: the bot fights (or you do, F8) and you fly the camera, mark a way for it
 ## and save it as a shot file. Nothing is filmed here: "studio.sh shot <name>" plays the same fight again and films it at its best.
 ## So all that changes the fight is written down with its frame: how fast it goes (F6), 1인칭 or 3인칭 (F2).
 const HELP := """촬영 모드

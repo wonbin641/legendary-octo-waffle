@@ -32,7 +32,7 @@ const ARMOUR := 0.75   # what a warden's plates let through of a shot to the bod
 const INQ := {"p2": 0.6, "p3": 0.3, "act": [3.2, 2.6, 2.0], "lance": 40.0, "lance_aim": 0.8, "lance_speed": 120.0, "brand": 50.0, "brand_fuse": 1.3, "brand_r": 2.6,
 	"fan_n": 7, "fan_arc": 0.11, "fan_dmg": 16.0, "fan_speed": 34.0, "fan_waves": 3, "port": [0.0, 8.0, 0.0], "imps": [2, 3, 2], "call": [22.0, 20.0, 15.0], "imp_cap": 8,
 	"sweep_r": 5.0, "sweep_dmg": 45.0, "sweep_cd": 3.0, "hold": 10.0, "rage": 1.4, "rouse": 26.0,
-	"lances": 3, "lance_gap": 0.25, "lance_burn": 3.0, "brands": 3, "brand_gap": 0.15, "brand_off": [2.5, 4.5], "brand_burn": 4.0, "fan_gap": 0.5, "sweep_shove": 7.0, "sweep_burn": 3.0}   # (named for his page in the enemy book: BossPages, 다음 버전, C-ㅂ-16)
+	"lances": 3, "lance_gap": 0.25, "lance_burn": 3.0, "brands": 3, "brand_gap": 0.15, "brand_off": [2.5, 4.5], "brand_burn": 4.0, "fan_gap": 0.5, "sweep_shove": 7.0, "sweep_burn": 3.0}   # (named for his page in the enemy book: BossPages, 1.111.0, C-ㅂ-16)
 const C_FIRE := Color(1.0, 0.5, 0.12, 0.95); const C_LANCE := Color(1.0, 0.28, 0.1, 0.95); const C_SEAL := Color(1.0, 0.25, 0.12, 0.9); const C_AIM := Color(1.0, 0.12, 0.08, 0.7)
 
 var fk: Folk

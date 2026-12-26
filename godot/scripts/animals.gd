@@ -50,7 +50,7 @@ const SLAM_R := 5.5
 const KONG_TOWER := 1000.0   # what his slam does to your giant turret (HeroTower): half of what it has, under him
 const SUMMON_MAX := 4
 const MINIONS_AT := 7
-## the boss's ways, named for his page in the enemy book (BossPages, 다음 버전, C-ㅂ-16): from how far he charges, and from how far he leaps, how
+## the boss's ways, named for his page in the enemy book (BossPages, 1.111.0, C-ㅂ-16): from how far he charges, and from how far he leaps, how
 ## long between two leaps and before the first, how long he gathers himself for one and is in the air, how many times SLAM_R from it still
 ## throws you, how long he stays down after; under how much of his health, or how long after it began, he calls the first of his minions,
 ## how long between two calls, and what part of his health each of them has

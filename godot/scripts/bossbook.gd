@@ -1,6 +1,6 @@
 class_name BossBook
 extends RefCounted
-## The page behind a boss's card in the enemy book (다음 버전, C-ㅂ-15, the owner's: "도감에 보스칸에 … 밑에 자세히 보기를 누르면 네가
+## The page behind a boss's card in the enemy book (1.111.0, C-ㅂ-15, the owner's: "도감에 보스칸에 … 밑에 자세히 보기를 누르면 네가
 ## 아까 설명한 보스의 패턴이 상세히 나오게해."; for every boss since C-ㅂ-16: "다른 보스들도 자세히 보기 만들어"): what changes as his
 ## health goes down, his phases side by side under the piece of his bar each of them is; every blow of his, from how far it comes,
 ## what it costs and the way out of it, those of one phase alone under its name; and what else there is to know. What a page has is

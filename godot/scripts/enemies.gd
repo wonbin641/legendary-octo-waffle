@@ -562,7 +562,7 @@ func _update_downed(e: Foe, dt: float) -> void:
 	e.bar.visible = e.g.visible; e.bar.position = Vector3(e.pos.x, e.pos.y + 0.7 * e.scale, e.pos.z)
 	e.bar.reset(1.0 - t / REVIVE)   # (a countdown, not a wound: nothing left pale)
 
-## stage 2's boss (its page in the enemy book reads these, BossPages; 다음 버전, C-ㅂ-16): how fast it walks; from this much of its health
+## stage 2's boss (its page in the enemy book reads these, BossPages; 1.111.0, C-ㅂ-16): how fast it walks; from this much of its health
 ## down it rages: so many times faster, its first charge so soon after and then every so often, from so far off; how long it rears up
 ## before one, how fast it comes and for how long; how long after getting up again till the next
 const BIG_ZOMBIE := {"walk": 1.7, "rage": 0.5, "fast": 1.9, "first": 1.6, "every": [5.0, 8.0], "from": [3.5, 26.0], "rear": 0.65, "charge": 13.0, "t": 1.4, "up": 3.0}
@@ -1035,7 +1035,7 @@ func _held(e: Foe, dt: float) -> void:
 	if e.hold_t <= 0.0: e.held_big = false; e.g.position = e.pos
 	if e.bar.visible: e.bar.position = Vector3(e.pos.x, e.pos.y + (e.bar_y * e.scale if (e.robot and e.bar_y > -90.0) else e.H + 0.4 * e.scale), e.pos.z)
 
-## (named for the bosses' pages in the enemy book, BossPages, 다음 버전, C-ㅂ-16) when one notices you: in sight and so near (a zombie nearer),
+## (named for the bosses' pages in the enemy book, BossPages, 1.111.0, C-ㅂ-16) when one notices you: in sight and so near (a zombie nearer),
 ## in sight or not so near, a boss from so far through anything; how far from him his mates are who come too, and those of one hit; how
 ## long out of sight and how far past his gun's range lets you go
 const NOTICE := {"sees": 30.0, "near": 7.0, "zombie_sees": 16.0, "zombie_near": 5.0, "boss": 24.0, "mates": 15.0, "hit": 18.0, "lost": 1.6, "past": 6.0}

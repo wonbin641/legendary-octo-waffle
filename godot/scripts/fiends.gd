@@ -35,7 +35,7 @@ const KARNOK := {"jav": 85.0, "jav_speed": 42.0, "jav_cd": 3.2, "jav_back": 450.
 	"spin_r": 7.0, "spin_dmg": 28.0, "spin_t": 4.0, "spin_cd": 13.0, "spin_speed": 5.5,
 	"hook_range": 30.0, "hook_cd": 17.0, "hook_warn": 0.7, "hook_wind": 2.2, "hook_axe": 420.0, "hook_cancel": 700.0, "hook_bomb_r": 4.5, "stagger": 2.0,
 	"behind": 1.5, "core_ult": 1000.0, "core_shards": 400,
-	"axe": 48.0, "axe_from": 3.2, "axe_reach": 3.4, "axe_cd": 1.6, "spin_every": 0.5, "hurt_more": 1.3, "sees": 70.0}   # (named for his page in the enemy book: BossPages, 다음 버전, C-ㅂ-16)
+	"axe": 48.0, "axe_from": 3.2, "axe_reach": 3.4, "axe_cd": 1.6, "spin_every": 0.5, "hurt_more": 1.3, "sees": 70.0}   # (named for his page in the enemy book: BossPages, 1.111.0, C-ㅂ-16)
 # Baal
 const BAAL := {"barrier_regen": 80.0, "barrier_wait": 4.0, "turned_cut": 400.0, "phase2": 0.65, "phase3": 0.30, "eclipse_at": 0.10,
 	"fan_cd": 9.0, "fan_n": 7, "fan_arc": 120.0, "fan_speed": 24.0, "fan_dmg": 34.0, "fan_waves": 3, "fan_gap": 0.5,

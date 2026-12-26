@@ -1,5 +1,5 @@
 extends RefCounted
-## 촬영소's cameras (다음 버전): where the lens of a shot is and where it looks, frame by frame. studio.gd asks (shoot).
+## 촬영소's cameras (1.111.0): where the lens of a shot is and where it looks, frame by frame. studio.gd asks (shoot).
 ## kinds: eye and third are the game's own cameras (studio.gd). Here:
 ##   follow  behind or beside the hero, softly: back, side, up; turn (degrees it goes round him meanwhile)
 ##   hero    round the hero from the front: from (degrees from his front), turn, dist, up

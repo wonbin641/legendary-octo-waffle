@@ -1,4 +1,4 @@
-# HANDOFF · 세션 B → C · 1.92.0 · 2026-12-22 (KST) · 1.93.0 ~ 1.107.0 (세션 C) 에서 고친 줄에는 그 번호를 적음
+# HANDOFF · 세션 B → C · 1.92.0 · 2026-12-22 (KST) · 1.93.0 ~ 1.111.0 (세션 C) 에서 고친 줄에는 그 번호를 적음
 
 <!-- 기계용 인계 요약. 주인: "인간의 언어를 쓰지 않아도 좋아" (B-88).
      우선순위: CLAUDE.md > 이 파일 > README·AUDIO·REVIEW. 숫자와 이름은 1.92.0 코드에서 확인한 것.
@@ -7,7 +7,7 @@
 ## 0 · meta
 
 ```yaml
-version: 1.110.0                 # godot/export_presets.cfg (version/name, file_version, product_version "1.110.0.0", 안드로이드의 version/code 1110000 은 build_android.sh 가 셈), godot/project.godot (config/version); 이 파일을 쓴 때는 1.92.0
+version: 1.111.0                 # godot/export_presets.cfg (version/name, file_version, product_version "1.111.0.0", 안드로이드의 version/code 1111000 은 build_android.sh 가 셈), godot/project.godot (config/version); 이 파일을 쓴 때는 1.92.0
 bump: {feature: minor, fix: patch}
 head: "main == demon-maps (8b185d1 다음의 이 파일 커밋)"
 session_from:
@@ -260,9 +260,9 @@ version_rule:                     # CLAUDE.md '어떤 시험을 돌릴지'
   "1.100.0": "대규모 (평소 시험 모두, 웹·계정까지) — 바로 전 판이 대규모였으면 관련만"
   "1.120.0": "대규모 + 최종 (final.tscn, final_aim.tscn, final_touch.tscn, final_fight.tscn, web_sound.js --final)"
   owner_says: "'최종 테스트 돌려' 이면 언제든"
-  last_large: 1.110.0               # 1.100.0 다음; 1.100.1 ~ 1.109.1 은 관련만
-  last_final: 1.110.0               # 주인의 말 "최종시험도 돌려." (C-33); 그 전에는 1.90.0 (final.tscn 만은 1.103.0 에서도)
-recommend_final: "1.110.0 에 다섯 모두 돌림 (옛 기대값을 보던 8 을 고쳐 평소로): 지금은 권할 것 없음. 그 뒤 최종 검사가 지키는 동작을 바꾸면 여기에 적음"
+  last_large: 1.110.0               # 1.100.0 다음; 1.100.1 ~ 1.109.1 과 1.111.0 은 관련만
+  last_final: 1.111.0               # 주인의 말 "그리고 최종시험 돌려" (C-34); 그 전에는 1.110.0 (C-33), 1.90.0 (final.tscn 만은 1.103.0 에서도)
+recommend_final: "1.111.0 에 다섯 모두 돌림 (모두 통과; 1.110.0 에는 옛 기대값을 보던 8 을 고쳐 평소로): 지금은 권할 것 없음. 그 뒤 최종 검사가 지키는 동작을 바꾸면 여기에 적음"
 counts_1_92_0: {run: 366, aim: 42, aim_fplus: 5, touch: 15, web_sound: 33, final_run: 1296, final_aim: 9, final_touch: 24}
 counts_1_93_0: {run: 375, aim: 44, touch: 17, final_run: 1302}   # 기록과 순위 run 15 · aim 2 · touch 2 더함, run 6 을 최종으로
 counts_1_94_0: {run: 391, web_sound: 40, final_run: 1302}   # 스테이지 2 음악 run 16 · fight 2 에 1 · web_sound 7 더함; run 은 통째로 돌림 (391, 159 s)
@@ -273,6 +273,7 @@ counts_1_97_0: {run: 402, aim: 47, touch: 19, web_sound: 48, final_run: 1335}   
 counts_1_98_0: {run: 417, aim: 47, touch: 19, web_sound: 48, final_run: 1335}   # 스테이지 3 의 코뿔소 run 14 (rhino) 와 하늘 run 1 (sky) 더함; 관련 묶음만 돌림 (417 은 셈으로 낸 수)
 counts_1_99_0: {run: 410, aim: 47, touch: 19, web_sound: 48, final_run: 1364}   # 스테이지 3 의 얼룩말 run 13 (zebra), 동물의 피 run 9 (blood), 코뿔소의 걸음 run 1 (rhino) 더함, 예전 얼룩말의 모양을 보던 최종 1 지움, 50번을 채운 30 (1.77.1 의 화염방사기 1, 1.78.0 의 4-1, 1.80.0 의 코인 등) 을 최종으로 옮김; run 은 통째로 돌림 (410, 12월 23일)
 counts_1_99_1: {run: 410, aim: 48, touch: 19, web_sound: 48, final_run: 1366}   # 하늘과 3-1 의 먼 산 run 2 (sky) · aim 1 (sky; vulkan 으로도 따로) 더함, run 2 (roomlook 1, coin 1) 를 최종으로 옮김; run 과 aim 을 통째로 돌림 (aim 719 s, LIMIT_S 900)
+counts_1_111_0: {run: 945, touch: 28, final_run: 1566}   # 관련 시험 + 최종 시험 (주인의 말 C-34). run 은 셈으로: 920 + 26 (bossbook 10, bosspages 1, bossfacts 15) - 1 (하늘 검사를 최종으로 옮김); 나머지는 1.110.0 과 같음
 counts_1_110_0: {run: 920, aim: 72, touch: 27, fight: 95, web_sound: 36, living_bots: 4, server: 70, final_run: 1565, final_aim: 14, final_touch: 24, final_fight: 6, final_web_sound: 21}   # 대규모 시험 + 최종 시험 (주인의 말 C-33). 최종장 run 109 · fight 4, 프레임 우선·자동 run 5 (pc), 그림을 들여오는 설정 run 1 (packs), 5-3 의 튕김과 인형의 자리 run 3 (lfoes) 더함; 최종 14줄을 평소로 되돌리고 50번을 채운 13 을 최종으로; run 은 tools/run_side.py 로 넷에 나눠, 그리고 하나로 한 번
 counts_1_109_1: {run: 801, aim: 61, touch: 27, fight: 91, web_sound: 36, final_run: 1566, final_aim: 14, final_touch: 24, final_fight: 6, final_web_sound: 21}   # 관련 시험만: 설정의 "그래픽"에 적힌 화질 기준 (주인의 말 C-32; ladder 의 최종 하나를 평소로 다시 쓰고 pc 에 하나 더함; 셈으로 낸 수)
 counts_1_109_0: {run: 799, aim: 61, touch: 27, fight: 91, web_sound: 36, final_run: 1567, final_aim: 14, final_touch: 24, final_fight: 6, final_web_sound: 21}   # 관련 시험만: 총의 예비탄 run 3 (rounds) 더함, 최종 다섯의 기대값을 고침, 50번을 채운 run 29 (coinlog 16, zmusic 11, rhino 2) 를 최종으로 (799 는 셈으로 낸 수: 828 - 29); run 은 통째로, fight 는 1·2-1·2-N·2-2·5, aim 은 guns
@@ -330,6 +331,7 @@ only_groups: [accounts, font, ladder, toyroom, skill, toyorder, noshop, steady, 
 glare_one_room: "aim.tscn -- --only=toy|fplus --room=kitchen|bath|living (1.97.0; fplus 는 방마다 2분쯤, 셋 모두면 10분 넘게); 연기만은 fplus --room=smoke (1.99.1)"
 glare_rule: "거의 흰 픽셀 (밝기 > 0.92) 화면 3% 미만, 두 렌더러 모두; 평균 밝기 하한 MEAN_*; 칠·플라스틱은 *Art.WHITE_CAP / RoomKit.cap"
 times_min: {run_full: 15, run_side: 7, final: 5, fight: 8, aim_full: 13, touch_full: 7, web_sound: 6, living_bots: 7}   # run·final·fight 는 1.110.0 에, 나머지는 1.100.0 에 다른 시험과 나란히 돌려 잰 것
+sizes_1_111_0: {setup_exe: 281091245, app: 218795327, index_pck: 104246848, final_pck: 65126868}   # index.pck 은 한도까지 610752 바이트 남음
 sizes_1_110_0: {setup_exe: 281034737, app: 218741775, index_pck: 104191308, final_pck: 65126868}   # 1.109.1 은 152173747, 153498804, 103693744. index.pck 은 한도까지 666292 바이트 남음: 다음 브랜치를 합치면 넘을 수 있음 (12월 27일의 stage5 만 해도 게임에 20 MB 쯤을 더함: art/wife 9.7, sounds/vault_* 4)
 sizes_1_106_0: {setup_exe: 124640032, index_pck: 93084984, artifact_MiB: 94.9}   # 늘어난 것은 1인칭의 두 팔 (고운 메시와 그림은 설치 파일에만). 1.105.0 은 113005637, 91554320, 93.4
 sizes_1_103_0: {setup_exe: 112956570, index_pck: 91509244, myzak_zip: 97673082, artifact_MiB: 93.4}   # (1.105.0 부터 마이작 ZIP 을 만들지 않아 그 한도 100 MB 는 상관없음)
@@ -440,6 +442,15 @@ skills: ["game-detail-bar (SKILL.md 59 KB, 무거움)", "game-asset-pipeline"]
   known_weak: ["모두 사람이 해 보지 않음 (봇과 자동 조작), 소리는 사람 귀로 못 들어 봄", "드워프의 보상이 있으면 스테이지 2 에서 거의 지지 않음 (감염·중독 면역)", "2-2 는 코인 없이 봇 열둘 가운데 둘만 이김", "1-2 의 광선검 열다섯이 한꺼번에 나오면 칼 든 조직원의 1.8~1.9배, 여왕벌은 4 m 앞에서 가장 높은 화질일 때 한 프레임 159 → 484 ms (이 컨테이너; 화질을 낮추면 가벼운 여왕벌이 나옴)", "최종 검사 열 곳 넘게 바뀜: 최종 시험을 권함"]
   owner_decides: "1-2 칼빛 (빨강 한 자루 / 파랑 두 자루 그대로?), 샛별-4 의 날개 길이 28.4 m (그림) 또는 35 m 쯤 (분석), 샛별-9 의 소리, 2-2 보스의 음악, 5-2 거인의 싸움, 오크·악마의 보상"
   next: "사자 (C-19 의 뒷부분) 는 1.103.0 에 함 (아래)"
+- id: boss_pages_1_111_0
+  what: "C-34 (주인의 말 \"studio 브랜치 합쳐 줘. … CLAUDE.md의 \\\"아직 어느 카드에서도 재지 못했습니다\\\"를 이 결과로 고쳐 줘. 그리고 C-ㅂ 도 합쳐 줘. 그리고 최종시험 돌려\"): studio (촬영소, 트레일러를 찍는 도구; 게임 코드는 그대로) 와 C-ㅂ claude/focused-cannon-ue6a4b (도감의 보스 칸마다 '자세히 보기') 를 합침"
+  state: done
+  code: {pages: "bosspages.gd (글), bossbook.gd (그림), codex.gd 의 more; 싸움의 식에 있던 수에 이름을 붙임 (값은 그대로)", tests: "tests/bossfights.gd (쪽에 적힌 것 206 가지를 싸움에서 잼), run.gd _bossbook·_bosspages·_bossfacts, touch.gd _boss_check", studio: "godot/tests/studio/ (README.md, PC_BENCH.md)"}
+  added_while_merging: "최종장2 의 강하 대대장 (C-ㅂ 이 갈라진 뒤에 생긴 보스) 의 쪽과 스물다섯 가지 (skirmish.gd NADE, assault.gd CHIEF_AT·CHIEF_MORE 로 이름만)"
+  measured: "주인의 RTX 4060 (i5-13600KF, 1.107.0 의 코드, 1920 × 1080, 자동 플레이 20 s): 스테이지 1 / 2 / 3 / 5-3 의 초당 장면이 낮음 210/235/274/189, 보통 223/248/300/211, 높음 216/236/292/210 (느린 1% 도 122 위 → 기준을 지킴), 매우 높음 152/167/157/210, 최고 38/18/23/57 (그래픽 카드가 막음)"
+  known_weak: ["보스의 쪽은 사람이 넘겨 보지 않음 (자동 조작과 그림)", "RTX 5060·3060·2060 과 약한 컴퓨터, 붐비는 2-1·3-1·5-1·최종장2, 1.107.0 뒤의 코드는 재지 못함"]
+  owner_decides: "적혀 있거나 알려 주는 것보다 싸움이 쉬운 네 곳을 고칠지 (고치면 어려워짐; BUGS.md): 5-3 마트료시카 대모의 구르기가 60 프레임 이상에서 밟고 지나가도 안 아픔, 6-A 바알의 부채꼴이 8 ~ 14 m 에 선 사람을 넘어감, 최종장2 대대장이 체력 28% 에서 '돌진합니다' 라고 하고 돌진하지 않음, 최종장2 의 적이 내 화면 밖에서는 총을 쏘지 않음"
+  released: "내놓은 뒤에 적음"
 - id: final_chapter_1_110_0
   what: "C-33 (주인의 말 \"응 프레임 우선을 모니터 주사율에 맞추게 바꿔. 그리고 자동은60hz에 맞추고. 둘다 claude.md와 인게임내 똑같이 적어 놔야한다. 그리고 C-ㄱ,ㄴ,ㄷ,ㅁ 과 메타세션인 ㄱ까지 체크해서 브랜치합쳐. 용량부족하면 말하고. 최종시험도 돌려.\"): C-ㄴ stage-final 을 합침 (최종장1·최종장2, 신궁과 두 군인, 군인들; README '스테이지 최종장1', '스테이지 최종장2'), 프레임 우선과 자동 (README '프레임 우선은 모니터 주사율에, 자동은 60Hz에'). C-ㄱ·C-ㄷ·C-ㅁ·ㄱ 의 브랜치에는 1.107.0 뒤의 새 일이 없었음"
   state: done
@@ -448,13 +459,13 @@ skills: ["game-detail-bar (SKILL.md 59 KB, 무거움)", "game-asset-pipeline"]
   known_weak: ["최종장 둘은 사람이 해 보지 않음 (봇만), 소리는 사람 귀로 못 들어 봄", "최종장의 밝은 활주로와 구름 위에서는 주황색 안내 글씨가 잘 안 보임 (글자의 테두리가 얇음)", "어느 그래픽 카드에서도 재지 못함", "144Hz: 붐비는 곳은 프로세서의 셈만 7 ~ 8.4 ms 라 (이 컨테이너) 144 를 못 채울 수 있음; 그때는 단계를 내리지 않음"]
   released: "2026-12-27 04:05 (한국): 릴리스 v1.110.0 의 두 파일이 시험한 것과 바이트까지 같음; GitHub 의 Windows 컴퓨터에서 설치하고 세 번 켠 점검 통과; 아티팩트는 조각 하나를 고쳐 다시 올림 (BUGS.md 1.110.0)"
   owner_decides: "최종장의 전쟁이 실제 전쟁인지, 2028년 가상현실 훈련 속의 일인지 (C-ㄴ 의 질문; C-28 의 설정과 이어짐)"
-  not_merged: ["C-ㅂ claude/focused-cannon-ue6a4b (도감의 보스마다 '자세히 보기' 쪽, 커밋 5; 끝남, 주인이 부르지 않음)", "C-ㄹ stage5 (일하는 중)"]
+  not_merged: ["C-ㄹ stage5 (일하는 중)"]   # C-ㅂ 은 1.111.0 에 합침
 - id: gfx_standards_1_109_1
   what: "C-32 (주인의 말 \"… 화질 기준을 claude.md에도 적고 게임 안에도 적어놔. '최고(고정)' 이렇게 적혀있는걸 '최고(가능한 최고의 그래픽)' 이렇게 적어. …\"): 단계마다의 기준 (매우 높음 RTX 5060, 높음 4060, 보통 3060, 낮음 2060 에서 144Hz) 을 CLAUDE.md '그래픽의 목표와 화질 기준' 의 표와 설정의 '그래픽' 에 적음"
-  state: "글은 done. 기준에 맞는지는 아직 모름 (카드가 없어 못 잼)"
+  state: "글은 done. RTX 4060 의 높음은 기준을 지킴 (1.111.0 에 적음); 나머지 세 카드는 아직 모름"
   code: "ui.gd GFX·GFX_WEB·PC_NOTE, main.gd perf_format ('직접 고름'), run.gd _ladder·_pc_screen"
   measured: "그림 없이 셈만: 붐비는 여섯 곳 (1, 2-1, 3-1, 5-1, 5-3, 1.110.0 의 최종장2) 의 느린 프레임이 이 컨테이너의 2.1 GHz Xeon 에서 7 ~ 8.4 ms; 144Hz 는 6.9 ms (README '화질 기준')"
-  waits_for: "RTX 5060·4060·3060·2060 이 있는 컴퓨터에서 F3 을 누른 화면 (주인)"
+  waits_for: "RTX 5060·3060·2060 이 있는 컴퓨터에서 studio.sh bench 또는 F3 을 누른 화면 (주인); RTX 4060 은 잼: 위의 boss_pages_1_111_0"
   owner_decided: "프레임 우선은 모니터의 주사율에, 자동은 60Hz 에 (C-33, 1.110.0; 아래 final_chapter_1_110_0)"
 - id: old_versions_after_1_109_0
   what: "C-31 (주인의 말 \"깃허브 용량이 부족하다는데 웹버전,마이작,안드로이드 옛버전 다 삭제해.\"; 물어본 것의 답: 기록에서는 '말씀하신 셋만', 웹판은 '옛 버전만 삭제', 릴리스 파일은 'GitHub 자동 작업으로') (README 'GitHub 용량과 지난 기록')"
