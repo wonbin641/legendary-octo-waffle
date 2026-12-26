@@ -25715,10 +25715,13 @@ func _gr_hear(m: Node) -> Array:
 func _gr_hq(m: Node) -> void:
 	var f := _gr_from(m, 0); var g: Game = m.game; var p: Player = m.player; var said := _gr_hear(m); f.tell_goal(); var first: Array = said[0].duplicate(); var had := int(Store.save.money); var room := f.mates.spots
 	var where := [f.spot().distance_to(Assault.GOALS[0].at) < 0.1]; _gr_fell(m, ["ring_l", "ring_r"]); _ab_run(m, 0.2); where.push_back(f.spot().distance_to(Vector3(room[0].x, 1.2, room[0].y)) < 0.1); _gr_fell(m, ["inside"]); _ab_run(m, 0.5); var not_yet := [f.at, f.mates.state]; had = int(Store.save.money)
+	# found with one of the ring still about: he is who is marked then
+	f = _gr_from(m, 0); _gr_fell(m, ["ring_r", "inside"]); _gr_fell(m, ["ring_l"], 1); f.mates.state = "with"; var lone: Skirmish.Man = f.squads.ring_l.men[0]; where.push_back(f.spot().distance_to(lone.e.pos + Vector3(0, 2.2, 0)) < 0.3)
+	f = _gr_from(m, 0); _gr_fell(m, ["ring_l", "ring_r", "inside"]); _ab_run(m, 0.5); had = int(Store.save.money)
 	# through a wall they are not found, from the room's door they are
 	_gr_go(m, -82.0, 135.25, room[0].x, room[0].y); p.pos.y = 0.05; _ab_run(m, 0.3); var out := f.mates.state; said[0].clear(); said[1].clear(); _gr_go(m, -84.5, 127.0, room[0].x, room[0].y); p.hp = 500.0; _ab_run(m, 0.2); var now := [f.at, f.mates.state, p.hp, int(Store.save.money) - had, int(Store.save.asl.at), Store.money_lock == Store.save.money]; var at_once: Array = said[0].map(func(q: Array) -> String: return q[0]); var words: Array = said[1].map(func(q: Array) -> String: return q[0]); _ab_run(m, 2.6); var then: Array = said[0].map(func(q: Array) -> String: return q[0])
-	check(GR + "goal 1 is said as you begin; it is done when the ring and those inside are down and you have found your two airmen (from the room, not through its wall): 15,000 won times the stage's pay at once and yours whatever comes, 300 health, and only then, after a breath, where to go next",
-		first == [["목표 1 · 작전본부", Assault.GOALS[0].do]] and where == [true, true] and not_yet == [0, "wait"] and out == "wait" and now == [1, "with", 800.0, 15000 * Store.PAY, 1, true] and at_once.is_empty() and words.any(func(w: String) -> bool: return w.begins_with("작전본부 확보")) and then == ["목표 2 · 탄약고"], [first, where, not_yet, out, now, at_once, words, then])
+	check(GR + "goal 1 is said as you begin; it is done when the ring and those inside are down and you have found your two airmen (from the room, not through its wall; found before that, the mark is on the nearest one left): 15,000 won times the stage's pay at once and yours whatever comes, 300 health, and only then, after a breath, where to go next",
+		first == [["목표 1 · 작전본부", Assault.GOALS[0].do]] and where == [true, true, true] and not_yet == [0, "wait"] and out == "wait" and now == [1, "with", 800.0, 15000 * Store.PAY, 1, true] and at_once.is_empty() and words.any(func(w: String) -> bool: return w.begins_with("작전본부 확보")) and then == ["목표 2 · 탄약고"], [first, where, not_yet, out, now, at_once, words, then])
 
 ## 2: the three charges, their clock
 func _gr_store(m: Node) -> void:
