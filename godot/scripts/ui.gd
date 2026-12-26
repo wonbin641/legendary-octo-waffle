@@ -1905,14 +1905,19 @@ const CROSS_COL := [["ece6d8", "흰색"], ["5ed6b0", "초록"], ["ff5260", "빨�
 ## for every gun (총기 커스텀): red as it always was, or another
 const ADS_COL := [["ff4b3a", "빨강 (기본)"], ["4cff7a", "초록"], ["4fd2ff", "하늘"], ["ffe14a", "노랑"], ["ff9a2a", "주황"], ["ff6ad5", "분홍"], ["b48cff", "보라"], ["ffffff", "흰색"]]
 ## the 그래픽 setting: the browser game's 자동 and 프레임 우선, and (1.71.1, the owner's) each of its five levels kept fixed
-## (World.GFX_FIXED), 최고 its "최고 화질" as before
-const GFX := [["auto", "자동"], ["fast", "프레임 우선"], ["low", "낮음 (고정)"], ["medium", "보통 (고정)"], ["good", "높음 (고정)"], ["great", "매우 높음 (고정)"], ["high", "최고 (고정)"]]
+## (World.GFX_FIXED), 최고 its "최고 화질" as before. Since 1.109.1 (the owner's, C-32) each says what it is meant for in place of
+## "(고정)": the card it is to run smoothly on at 144 Hz (a goal of the installed game's, CLAUDE.md "그래픽의 목표"; not yet
+## measured on those cards), and 자동 and 프레임 우선 the levels they choose among (World.gfx_max; both aim at 60 frames a second)
+const GFX := [["auto", "자동(낮음부터 최고까지 스스로 고름)"], ["fast", "프레임 우선(낮음과 보통 중에서 스스로 고름)"], ["low", "낮음(RTX 2060에서 144Hz로 원활히 실행)"],
+	["medium", "보통(RTX 3060에서 144Hz로 원활히 실행)"], ["good", "높음(RTX 4060에서 144Hz로 원활히 실행)"], ["great", "매우 높음(RTX 5060에서 144Hz로 원활히 실행)"], ["high", "최고(가능한 최고의 그래픽)"]]
+## (the web is drawn by a browser: its own word under the setting, so that the cards named there promise nothing about it)
+const GFX_WEB := "그래픽 카드 기준은 Windows 설치판의 것입니다. 웹판은 브라우저에서 돌아서 이보다 느릴 수 있습니다."
 ## the computer's own game (1.105.0, the owner's: "pc다운로드 판에 많은 노력을 기울여"): 그리는 방식, which of the two ways it is drawn in
 ## (Renderer; from the next start), 수직 동기화 and 프레임 제한 (Main._apply_pace)
 const DRAW := [["auto", "자동"], ["fine", "고화질 (Vulkan)"], ["light", "가벼움 (OpenGL)"]]
 const VSYNC := [["on", "켜기"], ["off", "끄기"], ["adaptive", "적응형"]]
 const FPS_CAP := [["0", "없음"], ["30", "30"], ["60", "60"], ["75", "75"], ["120", "120"], ["144", "144"], ["165", "165"], ["240", "240"]]
-const PC_NOTE := "그래픽: 낮음은 끊기지 않는 것이 먼저이고, 최고는 컴퓨터 사양과 상관없이 가장 좋은 그림입니다(비치는 바닥, 가로등의 그림자, 풀은 최고를 직접 고를 때만 나옵니다) · 그리는 방식: 자동이면 낮음에서 가벼움을, 나머지에서 고화질을 씁니다 · 수직 동기화: 화면이 가로로 찢어져 보이지 않게 함. 끄면 조작이 조금 더 빨리 보입니다 · 프레임 제한: 노트북이 덜 뜨거워지고 조용해집니다"
+const PC_NOTE := "그래픽: 자동과 프레임 우선은 초당 60프레임이 나오는 가장 좋은 단계를 스스로 고르고, 프레임 우선은 보통보다 높이 올리지 않습니다. 비치는 바닥, 가로등의 그림자, 풀은 최고를 직접 고를 때만 나옵니다 · 그리는 방식: 자동이면 낮음에서 가벼움을, 나머지에서 고화질을 씁니다 · 수직 동기화: 화면이 가로로 찢어져 보이지 않게 함. 끄면 조작이 조금 더 빨리 보입니다 · 프레임 제한: 노트북이 덜 뜨거워지고 조용해집니다"
 var _pc_next: VBoxContainer = null
 func _pc_rows(into: VBoxContainer) -> void:
 	for row: Array in [["그리는 방식", "draw", DRAW], ["수직 동기화", "vsync", VSYNC], ["프레임 제한", "fpsCap", FPS_CAP]]:
@@ -1964,8 +1969,10 @@ func _settings_rows(into: VBoxContainer, _full: bool) -> void:
 		var gi := 0
 		for i in GFX.size():
 			if GFX[i][0] == str(Store.settings.get("gfx", "auto")): gi = i
-		gr.add_child(_option(GFX.map(func(g): return g[1]), gi, func(j: int) -> void: Store.settings.gfx = GFX[j][0]; Store.persist_settings(); on_settings.call(); _pc_say()))
+		var gb := _option(GFX.map(func(g): return g[1]), gi, func(j: int) -> void: Store.settings.gfx = GFX[j][0]; Store.persist_settings(); on_settings.call(); _pc_say())
+		gb.fit_to_longest_item = false; gb.clip_text = true; gb.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; gb.set_meta("gfx", true); gr.add_child(gb)   # (its long words push no narrow window wider)
 		if can_full(): _pc_rows(into)
+		elif OS.has_feature("web"): into.add_child(lbl(GFX_WEB, f_body, 12, STEEL, true))
 	var cr := hbox(10); into.add_child(cr); cr.add_child(lbl("조준선", f_body, 14, INK))
 	var ci := 0; var cj := 0
 	for i in CROSS.size():

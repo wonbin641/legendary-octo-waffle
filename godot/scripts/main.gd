@@ -627,11 +627,11 @@ func perf_text(fps: float, ms: float, worst_ms: float, cpu_ms: float) -> String:
 ## it is drawn (Renderer), by the names the settings have for them
 static func perf_pc(gpu_ms: float, fine: bool, driver: String) -> String:
 	return ("그래픽 카드가 일한 시간 %.1fms · " % gpu_ms if gpu_ms > 0.0 else "") + ("고화질" if fine else "가벼움") + " (" + {"vulkan": "Vulkan", "d3d12": "Direct3D 12"}.get(driver, "OpenGL") + ")"
-## the four lines, word for word as the browser game's
+## the four lines, word for word as the browser game's (but 직접 고름 for a level picked by hand: 고정 there, and here till 1.109.0)
 static func perf_format(fps: float, ms: float, worst_ms: float, cpu_ms: float, phone: bool, level: String, mode: String, w: int, h: int, pr: float,
 		bloom: bool, ao: bool, shadow: int, calls: int, tris: int, gpu: String) -> String:
 	var t := "FPS %d · %.1fms (최악 %d) · CPU %.1fms\n" % [roundi(fps), ms, roundi(worst_ms), cpu_ms]
-	t += ("휴대폰 설정" if phone else "그래픽 " + level + (" (고정)" if World.GFX_FIXED.has(mode) else (" (프레임 우선)" if mode == "fast" else " (자동)")))
+	t += ("휴대폰 설정" if phone else "그래픽 " + level + (" (직접 고름)" if World.GFX_FIXED.has(mode) else (" (프레임 우선)" if mode == "fast" else " (자동)")))
 	t += " · 해상도 %d×%d (%.2f배)" % [w, h, pr] + (" · 블룸" if bloom else "") + (" · AO" if ao else "") + " · 그림자 %d\n" % shadow
 	t += "드로우콜 %d · 삼각형 %dk\n" % [calls, roundi(tris / 1000.0)]
 	return t + "GPU " + gpu_short(gpu) + (" · 그래픽 가속 꺼짐: CPU로 그리는 중" if gpu_soft(gpu) else "")

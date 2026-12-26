@@ -10522,14 +10522,21 @@ func _ladder() -> void:
 	w.gfx_cap = World.TOP; w.gfx_set_mode("auto")
 	final_check("프레임 우선 goes no higher than 보통 (and down a step on a slow computer); 낮음, 보통, 높음, 매우 높음 and 최고 fixed (1.71.1, the owner's) each hold whatever the frame rate, above a ceiling too",
 		lf2 == [1, 1, 0] and lx == [["low", 0, 0, 0], ["medium", 1, 1, 1], ["good", 2, 2, 2], ["great", 6, 6, 6], ["high", 7, 7, 7]], [lf2, lx])
-	# the settings screen's choices and the readout's word; the five fixed are the browser game's five levels
+	# the settings screen's choices and the readout's word; the five to be picked by hand are the browser game's five levels, each
+	# with what it is meant for (1.109.1, the owner's, C-32: "화질 기준을 … 게임 안에도 적어놔. … 최고는 가능한 최고의 그래픽이라고 적고, 매우 높음은
+	# gtx5060에서 144hz로 원활이 실행, …"), 자동 and 프레임 우선 with the levels they choose among by World's own rule
 	var lu_words: Array = Ui.GFX.map(func(g): return g[0]); var lu_ok := lu_words == ["auto", "fast", "low", "medium", "good", "great", "high"]
-	for g in Ui.GFX.slice(2): lu_ok = lu_ok and str(g[1]) == str(World.GFX_LEVELS[World.GFX_FIXED[g[0]]].name) + " (고정)"
+	var lu_for := {"low": "RTX 2060에서 144Hz로 원활히 실행", "medium": "RTX 3060에서 144Hz로 원활히 실행", "good": "RTX 4060에서 144Hz로 원활히 실행", "great": "RTX 5060에서 144Hz로 원활히 실행", "high": "가능한 최고의 그래픽"}
+	for g in Ui.GFX.slice(2): lu_ok = lu_ok and str(g[1]) == "%s(%s)" % [World.GFX_LEVELS[World.GFX_FIXED[g[0]]].name, lu_for[g[0]]]
+	var lu_tops := []
+	for word in ["auto", "fast"]: w.gfx_set_mode(word); lu_tops.push_back(str(World.GFX_LEVELS[w.gfx_max()].name))
+	w.gfx_set_mode("auto"); var lu_low := str(World.GFX_LEVELS[0].name)
+	lu_ok = lu_ok and str(Ui.GFX[0][1]) == "자동(%s부터 %s까지 스스로 고름)" % [lu_low, lu_tops[0]] and str(Ui.GFX[1][1]) == "프레임 우선(%s과 %s 중에서 스스로 고름)" % [lu_low, lu_tops[1]] and World.GFX_LEVELS.find_custom(func(L): return L.name == lu_tops[1]) == 1
 	var lu_main = load("res://scripts/main.gd")
 	var lu_txt: String = lu_main.perf_format(60.0, 16.7, 18.0, 3.0, false, "매우 높음", "great", 1280, 720, 1.5, true, true, 4096, 300, 120000, "")
 	var lu_txt2: String = lu_main.perf_format(60.0, 16.7, 18.0, 3.0, false, "높음 +2", "auto", 1280, 720, 1.0, true, false, 4096, 300, 120000, "")
-	final_check("the 그래픽 setting offers 자동, 프레임 우선 and the browser game's five levels fixed, each named as its level; the FPS readout says 고정 for them (and names the steps between as 높음 +1 to +3)",
-		lu_ok and World.GFX_FIXED.values() == Store.LEVEL_OF_FIVE and lu_txt.contains("그래픽 매우 높음 (고정)") and lu_txt2.contains("그래픽 높음 +2 (자동)"), [lu_words, lu_txt, lu_txt2])
+	check("the 그래픽 setting offers 자동, 프레임 우선 and the five levels, each with what it is meant for (1.109.1, the owner's: 최고 the best there can be, 매우 높음, 높음, 보통 and 낮음 smooth at 144 Hz on an RTX 5060, 4060, 3060 and 2060), 자동 and 프레임 우선 with the levels they really choose among; the FPS readout says 직접 고름 for one picked by hand (and names the steps between as 높음 +1 to +3)",
+		lu_ok and World.GFX_FIXED.values() == Store.LEVEL_OF_FIVE and lu_txt.contains("그래픽 매우 높음 (직접 고름)") and lu_txt2.contains("그래픽 높음 +2 (자동)"), [Ui.GFX, lu_tops, lu_txt, lu_txt2])
 	# each step between 높음 and 매우 높음 turns one thing on (the lag notes: the four of the browser game's jump, apart), and no
 	# step turns anything down
 	var lk_one := []; var lk_up := true
@@ -24571,13 +24578,19 @@ func _pc_screen() -> void:
 	check(PC + "under 그래픽 a computer's settings have 그리는 방식, 수직 동기화 and 프레임 제한 (a touch screen's do not), the choices the save knows, on at first: 자동, 켜기 and 없음; what is picked is kept and the game told",
 		names == ["draw", "vsync", "fpsCap"] and kept == [true, true, true] and set_ == ["off", "60", 2, true] and on_touch == 0, [names, kept, set_, on_touch])
 	# what stands under 그리는 방식, and at every size
-	var R := Renderer; var keep_path := R.path; R.path = "user://renderer_check.cfg"; R.pretend = true; R.drop(); Store._mem.erase("renderer"); var said := []; var bad := []
+	var R := Renderer; var keep_path := R.path; R.path = "user://renderer_check.cfg"; R.pretend = true; R.drop(); Store._mem.erase("renderer"); var said := []; var bad := []; var short := []
+	var gfx_box := func() -> OptionButton: return (u.screens["settings"] as Control).find_children("*", "OptionButton", true, false).filter(func(b: Node) -> bool: return b.has_meta("gfx"))[0]
 	for q: Array in [["low", true, false], ["low", true, true], ["high", true, false], ["high", false, false]]:
 		Store.settings.gfx = q[0]; Gfx.fplus = q[1]; u.in_stage = q[2]; u.show_screen("menu"); u.open_sub("settings"); await get_tree().process_frame; await get_tree().process_frame
 		said.push_back([u._pc_next.visible, u._pc_next.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text), u._pc_next.find_children("*", "Button", true, false).map(func(b: Button) -> String: return b.text)])
 		for z: Vector2 in [Vector2(1280, 720), Vector2(1920, 1080), Vector2(1024, 600)]:
 			u.size = z; u.layout(); await get_tree().process_frame; await get_tree().process_frame; var l := _cs_look(u, z, [0.0, 0.0, 0.0, 0.0], "settings")
 			if not l.is_empty(): bad.push_back([q, z, l])
+			var gb: OptionButton = gfx_box.call()   # (its words, longer since 1.109.1, and room for the arrow at its end)
+			for i in gb.item_count:
+				var wd := gb.get_theme_font("font").get_string_size(gb.get_item_text(i), HORIZONTAL_ALIGNMENT_LEFT, -1, gb.get_theme_font_size("font_size")).x
+				if wd + 40.0 > gb.size.x: short.push_back([z, gb.get_item_text(i), wd, gb.size.x])
+	check(PC + "each of the seven under 그래픽 is told in full in its box at 1280 x 720, 1920 x 1080 and 1024 x 600, and the long words push no window wider (1.109.1)", short.is_empty() and gfx_box.call().item_count == 7 and gfx_box.call().get_combined_minimum_size().x < 100.0, [short, gfx_box.call().get_combined_minimum_size()])
 	R.pretend = false; R.drop(); R.path = keep_path; Gfx.fplus = false; u.in_stage = false; Store._mem.erase("renderer"); var N: Dictionary = Ui.NEXT_SAY
 	check(PC + "under 그리는 방식 it says when the next start will be drawn the other way, with a button to start again at once (not in a fight); nothing where nothing changes; at 1280 x 720, 1920 x 1080 and 1024 x 600 nothing off the screen, squeezed or too small",
 		said == [[true, [N[1]], ["지금 다시 켜기"]], [true, [N[1]], []], [false, [], []], [true, [N[2]], ["지금 다시 켜기"]]] and bad.is_empty(), [said, bad])

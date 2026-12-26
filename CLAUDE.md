@@ -25,13 +25,22 @@
   - 힘은 **PC 다운로드판**(Windows 설치 파일)에 씁니다. 새 그림과 이펙트는 Windows판(Forward+)에서 먼저 보고 정합니다.
   - **웹판은 스팀에 올릴 때 지웁니다.** 그때까지는 지우지 않고 지금처럼 함께 만들어 내놓지만, 웹판만을 위한 새 일은 하지 않습니다. 지우는 때는 주인이 정합니다.
   - **마이작판은 만들지 않습니다.** 1.104.1이 마지막입니다. 만들던 스크립트와 틀과 시험, 옛 주소의 쪽은 1.109.0 뒤(12월 26일)에 지웠습니다(C-31, 아래의 "GitHub 용량").
-- **그래픽의 목표** (이 판의 주인이 정함, 1.107.0, C-26): 주인의 말 "최고그래픽은 사양 상관없이 화질과 그래픽을 최고로 하고 낮은 화질은 낮은 사양에서도 끊기지 않게하는것을 목표로 한다고claude.md에 적어놔."
-  - **최고**: 컴퓨터 사양과 상관없이 화질과 그래픽을 가장 좋게 하는 것이 목표입니다. 무거워도 됩니다.
-  - **매우 높음**(최고 바로 아래 단계): 그래픽 카드가 GeForce RTX 5060인 컴퓨터에서 원활하게 돌아가는 수준입니다 (이 판의 주인이 정함, 1.108.0, C-28): 주인의 말 "화질 최고 바로 아래단계는 5060으로 원활하게 돌아가는 수준이라고claude.md에 적어놔."
-    - "원활하게"는 게임의 자동 화질과 같은 잣대로 봅니다: 초당 60프레임이 나오고, 싸움이 붐벼도 50 아래로 내려가지 않는 것. 이것을 넘게 만드는 그림은 매우 높음에 넣지 말고 최고에만 넣습니다.
-    - 클라우드 세션에는 그래픽 카드가 없어 여기서는 확인할 수 없습니다. 5060이 있는 컴퓨터에서 F3을 눌러 찍은 화면이 있어야 압니다. 확인하지 못했으면 보고서에 그렇게 적습니다.
-  - **낮음**: 낮은 사양의 컴퓨터에서도 끊기지 않는 것이 목표입니다. 그림보다 이것이 먼저입니다.
-  - Windows판의 화질은 다섯 단계입니다: 낮음, 보통, 높음, 매우 높음, 최고. 설정에는 스스로 고르는 자동과 프레임 우선이 더 있어 고를 것은 일곱입니다.
+- **그래픽의 목표와 화질 기준** (이 판의 주인이 정함, 1.107.0, C-26; 단계마다의 기준은 1.109.1, C-32): 주인의 말 "최고그래픽은 사양 상관없이 화질과 그래픽을 최고로 하고 낮은 화질은 낮은 사양에서도 끊기지 않게하는것을 목표로 한다고claude.md에 적어놔."(C-26), "화질 기준을 claude.md에도 적고 게임 안에도 적어놔. … 최고는 가능한 최고의 그래픽이라고 적고, 매우 높음은 gtx5060에서 144hz로 원활이 실행, 높음은 gtx4060에서 144hz로 원활히 실행, 보통은 gtx3060에서 144hz로 원활히 실행, 낮음은 gtx2060에서 144hz로 원활히 실행."(C-32)
+
+    | 단계 | 기준 |
+    | --- | --- |
+    | 최고 | 가능한 최고의 그래픽. 컴퓨터 사양과 상관없고, 무거워도 됩니다 |
+    | 매우 높음 | GeForce RTX 5060에서 144Hz로 원활히 실행 |
+    | 높음 | GeForce RTX 4060에서 144Hz로 원활히 실행 |
+    | 보통 | GeForce RTX 3060에서 144Hz로 원활히 실행 |
+    | 낮음 | GeForce RTX 2060에서 144Hz로 원활히 실행. 더 약한 컴퓨터에서도 끊기지 않는 것이 그림보다 먼저입니다(C-26) |
+
+  - 게임에는 설정의 "그래픽"에 이 말로 적혀 있습니다(`Ui.GFX`). 기준을 바꾸면 이 표와 게임의 글과 시험(`run.tscn -- --only=ladder`)을 함께 고칩니다. 네 카드의 이름은 GTX가 아니라 RTX라서 RTX로 적었습니다.
+  - "144Hz로 원활히"의 잣대(주인이 말한 것은 144Hz까지이고 나머지는 세션이 정함): 1920 × 1080 창에서 초당 144프레임(한 프레임 6.9 ms)이 나오고, 싸움이 붐벼도 120 아래로 내려가지 않는 것. 단계를 이보다 무겁게 만드는 그림은 그 위 단계에 넣습니다. 1.109.0까지는 초당 60프레임(붐벼도 50)을 잣대로 보았습니다(매우 높음만, C-28).
+  - **아직 어느 카드에서도 재지 못했습니다.** 클라우드 세션에는 그래픽 카드가 없습니다. 그 카드가 있는 컴퓨터에서 F3을 눌러 찍은 화면이 있어야 압니다. 확인하지 못했으면 보고서에 그렇게 적습니다.
+  - 144Hz는 프로세서도 맞춰야 합니다. 그림 없이 게임의 셈만으로 붐비는 다섯 곳(1, 2-1, 3-1, 5-1, 5-3)의 느린 프레임이 클라우드의 컴퓨터에서 7~8 ms입니다(`godot/README.md`의 "화질 기준"). 적이나 장치를 더하면 이 시간도 봅니다(`tests/bench.tscn`을 그림 없이).
+  - 자동과 프레임 우선은 단계가 아니라 단계를 스스로 고르는 것입니다. 둘 다 초당 60프레임에 맞추고(144가 아님), 다른 것은 올라갈 수 있는 맨 위뿐입니다: 자동은 최고까지, 프레임 우선은 보통까지. 프레임 우선이 낮음보다 낮은 화질인 것은 아닙니다.
+  - Windows판의 화질은 다섯 단계입니다: 낮음, 보통, 높음, 매우 높음, 최고. 설정에서 고를 것은 자동과 프레임 우선까지 일곱입니다.
   - 새 스테이지나 새 모델을 넣거나 합치면 두 끝을 모두 봅니다: 최고의 그림과, 낮음에서 드는 시간(`tests/bench.tscn`, `godot/README.md`의 "얼마나 무거운지 재기").
 - **그래픽 오차는 5퍼센트포인트까지 허용합니다** (이 판의 주인이 정함, 1.107.0, C-26): 주인의 말 "그래픽 오차5퍼센트포인트까지 허용한다고 claude.md 에 적어놔."
   - 그림에서 재는 비율(하얗게 날아간 넓이, 참고 사진이나 목표와의 밝기·색 차이 같은 것)이 목표나 기준에서 벗어나도 5퍼센트포인트 안이면 괜찮은 것으로 봅니다. 그런 흠은 고치느라 내놓기를 미루지 않고 보고서에 한 줄로 적습니다.
@@ -126,7 +135,7 @@
 - 사용자가 요청한 동작으로 바뀐 경우에만 기대값을 고칠 수 있습니다. 그때는 보고서에 적습니다.
 - 새 기능에는 시험을 더합니다(보통 `godot/tests/run.gd`).
 - **최종 시험 (이 판의 주인이 정함, 1.74.0 뒤; 앞으로도 계속 적용하는 규칙)**: 50번 넘게 돌고 한 번도 실패하지 않은 시험은 `godot/tests/final/`의 최종 시험으로 옮깁니다. 한 번 옮기고 끝나는 것이 아니라 시험이 50번을 채울 때마다 옮깁니다. 최종 시험은 주인이 "최종 테스트 돌려"라고 할 때와, 중간 숫자가 30의 배수인 버전에서 대규모 시험을 돌릴 때(아래 "어떤 시험을 돌릴지") 돌리고, 그 밖에는 돌리지 않습니다.
-  - 돌리기: `godot --headless --path godot res://tests/final/final.tscn` (1,567개, 4분쯤), 조준 시험의 최종 시험 `xvfb-run ... res://tests/final/final_aim.tscn` (14개, 진짜 창 필요), 손가락 시험의 최종 시험 `xvfb-run ... res://tests/final/final_touch.tscn` (24개, 2400 × 1080 창; 1.90.0), 자동 플레이의 최종 시험 `godot --headless --path godot res://tests/final/final_fight.tscn` (6개, 1분쯤; 1.101.0), 웹판 소리 시험의 최종 시험 `node godot/tests/web_sound.js --final` (21개, 5분쯤; 1.108.0). 무엇을 옮겼고 어떻게 셌는지는 `godot/tests/final/README.md`.
+  - 돌리기: `godot --headless --path godot res://tests/final/final.tscn` (1,566개, 4분쯤), 조준 시험의 최종 시험 `xvfb-run ... res://tests/final/final_aim.tscn` (14개, 진짜 창 필요), 손가락 시험의 최종 시험 `xvfb-run ... res://tests/final/final_touch.tscn` (24개, 2400 × 1080 창; 1.90.0), 자동 플레이의 최종 시험 `godot --headless --path godot res://tests/final/final_fight.tscn` (6개, 1분쯤; 1.101.0), 웹판 소리 시험의 최종 시험 `node godot/tests/web_sound.js --final` (21개, 5분쯤; 1.108.0). 무엇을 옮겼고 어떻게 셌는지는 `godot/tests/final/README.md`.
   - 세기: 모든 시험이 끝날 때 검사마다 돈 횟수와 실패를 `godot/tests/final/ledger.json`에 적습니다(`tests/ledger.gd`, `tests/ledger.js`). 시험을 돌려 바뀐 이 파일은 그 작업의 커밋에 함께 넣습니다(메인 세션만).
   - 옮기기: 평소 시험 끝에 `N checks have run 50 times or more and never failed`가 나오면 `python3 tools/final_tests.py`로 보고, `python3 tools/final_tests.py move`로 옮기고, 평소 시험을 다시 돌려 통과를 확인한 뒤 보고서에 적습니다. 최종 시험에서 실패한 최종 검사는 규칙대로 평소 시험으로 되돌립니다(`back`). `run` 말고 다른 시험에서 처음으로 옮길 검사가 생기면 그 시험에도 최종 모드를 만듭니다(`godot/tests/final/README.md`의 "옮기기"). 지금 최종 모드가 있는 시험은 `run`, `aim`, `touch`(1.90.0), `fight`(1.101.0), `web_sound`(1.108.0)입니다.
   - 아래의 "대규모 시험"(모든 시험)과 주요 명령은 평소 시험입니다. `run.tscn`은 평소 검사(`check`)만 알리고, 최종 검사(`final_check`)와 그것에만 필요한 준비(`if final_mode:` 아래, `final.gd`의 함수)는 건너뜁니다. `aim.tscn`과 `touch.tscn`, `fight.tscn`도 최종 검사는 알리지 않습니다(그 일은 평소에도 함).
@@ -188,7 +197,7 @@
     - 그림자만 그리는 메시와 3인칭에서 감추는 것의 층(1.103.0; `gfx.gd`의 `stand_layers`; Windows판에서 어느 층에도 두지 않으면 게임을 끌 때 엔진이 멈출 수 있음): `run.tscn -- --only=closing`(25초쯤). 새 몸에 그림자용 메시를 만들면 `layers`를 0으로 하지 말고 `Gfx.stand_layers`를 씁니다.
     - 스테이지를 다시 시작할 때 앞 판의 것이 메모리에서 사라지는지(1.103.0; 열네 스테이지: 1.107.0에 4-1·4-3, 1-3, 2-N을 더함): `run.tscn -- --only=closing`. 적을 붙잡는 새 몸이나 떼, 맵을 만들면 서로 놓아주게 하고(`Foe.gone()`, `Rig.gone()`, `World.dispose()`, `Realm.clear()`), 새 스테이지는 이 검사의 목록(`_closing`, `_whose`)에 더합니다.
     - 총·조준·사격·게임패드: `aim.tscn`(스테이지 1의 총·열·체력 막대·레이저만은 `--only=guns`, 1.102.0). 터치 화면: `touch.tscn`.
-    - 설치 파일로 하는 게임의 낮음과 PC 설정(1.105.0; 화질 단계와 그 아래 단계, 가벼운 렌더러로 다시 켜기, 가벼운 그림자, 수직 동기화와 프레임 제한, 처음 보이는 것 미리 그려 두기: `world.gd`의 `GFX_LEVELS`·`GFX_PC`·`UNDER_PC`·`SEEM`·`govern`, `renderer.gd`, `moonshadow.gd`, `picture.gd`, `rehearsal.gd`): `run.tscn -- --only=pc,ladder`(1분쯤), `aim.tscn -- --only=pc`(두 렌더러 다: opengl3와 vulkan). 무슨 일이 생겨야 나오는 것(총알 자국, 파편, 새 이펙트)을 새로 만들면 그 클래스의 `first()`에 더합니다. 빠뜨리면 설치한 뒤 처음 나올 때 게임이 멈칫하니, `tests/bench.tscn`의 `--first`로 봅니다(`godot/README.md`의 "얼마나 무거운지 재기").
+    - 설치 파일로 하는 게임의 낮음과 PC 설정(1.105.0; 화질 단계와 설정에 적힌 그 기준(`Ui.GFX`, 1.109.1), 그 아래 단계, 가벼운 렌더러로 다시 켜기, 가벼운 그림자, 수직 동기화와 프레임 제한, 처음 보이는 것 미리 그려 두기: `world.gd`의 `GFX_LEVELS`·`GFX_PC`·`UNDER_PC`·`SEEM`·`govern`, `renderer.gd`, `moonshadow.gd`, `picture.gd`, `rehearsal.gd`): `run.tscn -- --only=pc,ladder`(1분쯤), `aim.tscn -- --only=pc`(두 렌더러 다: opengl3와 vulkan). 무슨 일이 생겨야 나오는 것(총알 자국, 파편, 새 이펙트)을 새로 만들면 그 클래스의 `first()`에 더합니다. 빠뜨리면 설치한 뒤 처음 나올 때 게임이 멈칫하니, `tests/bench.tscn`의 `--first`로 봅니다(`godot/README.md`의 "얼마나 무거운지 재기").
     - 설치 파일로 하는 게임의 최고(1.106.0; 비치는 바닥, 등불의 그림자, 먼 달·해 그림자, 짧은 풀, 고운 가림, 400개까지 남는 총알 자국: `finest.gd`, `lawn.gd`, `aoview.gd`의 `set_fine`, `fx.gd`의 `decal`): `run.tscn -- --only=finest`(30초쯤), `aim.tscn -- --only=finest`(vulkan으로만). 최고를 직접 고를 때만 켜지고 다른 단계의 모습과 빠르기는 그대로여야 합니다(시험이 봄). 스테이지의 땅·길·물·건물을 옮기면 풀이 나는 자리(`Lawn.Plot`을 만드는 곳: `village.gd`, `safari.gd`, `elfwood.gd`, `plain.gd`, `demonroad.gd`)도 고치고, 스테이지 5의 방의 재질을 바꾸면 `Finest.ROOMS`와 눈부심(`aim.tscn -- --only=fplus --room=…`)을 봅니다.
     - 1인칭의 두 팔(1.106.0; 진짜 총 여덟을 쥔 장갑과 소매, `armart.gd`): `run.tscn -- --only=arms,view3,packs`, `fight.tscn -- --one="view3 hands"`, `aim.tscn -- --only=law`(두 렌더러; 바람걸음 때 팔도 유리가 되는지, 1.107.0). 총의 모양이나 손의 자리(`gunmodels.gd`의 `M.hands`)를 바꾸면 `tools/arms/build.sh`로 다시 만듭니다(MakeHuman의 자료가 있어야 함, `tools/arms/README.md`).
     - 게임을 끌 때(1.106.0; 엔진이 셰이더를 만드는 중에 꺼도 게임이 끝나는지: `Gfx.wait_looks`): `run.tscn -- --only=shut`(15초쯤).
@@ -200,11 +209,11 @@
     - 관련된 묶음에 선택지가 없으면 그 시험을 통째로 돌리거나 선택지를 더합니다.
   - 돌린 시험과 건너뛴 시험, 그리고 그렇게 고른 까닭(중간 숫자, 바로 전 버전이 대규모 시험을 돌렸는지)을 보고서의 "확인한 것"에 적습니다.
 - 주요 명령(자세한 목록은 `godot/README.md`의 "만들기와 시험"):
-  - `godot --headless --path godot res://tests/run.tscn` (평소 시험 799개, 9분쯤)
+  - `godot --headless --path godot res://tests/run.tscn` (평소 시험 801개, 9분쯤)
   - `godot --headless --path godot res://tests/fight.tscn` (자동 플레이; 한 판만은 `-- --one="fight 5"`)
   - `xvfb-run ... res://tests/touch.tscn`, `res://tests/aim.tscn` (진짜 창 필요)
   - `node godot/tests/web_sound.js`, `(cd server && npm test)`
-  - 최종 시험 `godot --headless --path godot res://tests/final/final.tscn` (1,567개, 4분쯤), `xvfb-run ... res://tests/final/final_aim.tscn` (14개), `xvfb-run ... res://tests/final/final_touch.tscn` (24개, 1.90.0), `godot --headless --path godot res://tests/final/final_fight.tscn` (6개, 1.101.0), `node godot/tests/web_sound.js --final` (21개, 1.108.0): 주인이 "최종 테스트 돌려"라고 할 때와, 중간 숫자가 30의 배수인 버전의 대규모 시험에서만
+  - 최종 시험 `godot --headless --path godot res://tests/final/final.tscn` (1,566개, 4분쯤), `xvfb-run ... res://tests/final/final_aim.tscn` (14개), `xvfb-run ... res://tests/final/final_touch.tscn` (24개, 1.90.0), `godot --headless --path godot res://tests/final/final_fight.tscn` (6개, 1.101.0), `node godot/tests/web_sound.js --final` (21개, 1.108.0): 주인이 "최종 테스트 돌려"라고 할 때와, 중간 숫자가 30의 배수인 버전의 대규모 시험에서만
 
 ## 스킬과 터치 UI 규칙 (이 판의 주인이 정함, 1.71.0; 1.74.0 뒤에 더함)
 
