@@ -11,11 +11,13 @@ const LINES := {
 
 func hello() -> void: G.order("start", LINES.start, 3.0, {"every": INF})
 func quick(_dt: float) -> void:
-	tels()
-	for w: Dictionary in KsMatryoshka._shocks:
-		if not bool(w.get("hit", false)) and absf(you.pos.y - float(w.y0)) < 0.6 and ring(w.at, w.r, KsMatryoshka.SLAM.speed, float(KsMatryoshka.SLAM.r) + float(KsMatryoshka.SLAM.band) * 0.5 + Player.R0): G.order("jump", LINES.jump, 9.0, {"urgent": true, "every": 2.4}); break
+	var m := KsMatryoshka._me; var fast := float(KsMatryoshka.SLAM.speed); var far := float(KsMatryoshka.SLAM.r) + float(KsMatryoshka.SLAM.band) * 0.5 + Player.R0
+	var soon := strikes(m.k.get("tel")) if m != null and m.alive and str(m.k.get("verb", "")) == "slam" else INF; var hop := false
+	tels(1.5, 8.0, [m.k.tel] if soon < INF else [])
+	if soon < JUMP: hop = absf(you.pos.y - (m.k.q as Vector3).y) < 0.6 and ring(m.k.q, 0.2, fast, far, soon)   # (the ring she sends out as she comes down: before she has, close to her)
+	for w: Dictionary in KsMatryoshka._shocks: hop = hop or not bool(w.get("hit", false)) and absf(you.pos.y - float(w.y0)) < 0.6 and ring(w.at, w.r, fast, far)
+	if hop: G.order("jump", LINES.jump, 9.0, {"urgent": true, "every": 2.4})
 	if not LivingFoes.trap.is_empty(): G.order("bubble", LINES.bubble, 8.6, {"urgent": true, "every": 3.0})
-	var m := KsMatryoshka._me
 	if m != null and m.alive and str(m.k.get("mv", "")) == "dizzy" and m.los: G.order("dizzy", LINES.dizzy, 5.0, {"urgent": true, "every": 6.0, "danger": false, "foe": m})
 	for e in g.enemies.list:
 		if not e.alive or not e.los or e.dist > 20.0: continue

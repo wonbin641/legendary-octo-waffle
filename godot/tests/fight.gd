@@ -1228,14 +1228,16 @@ func _giant_film() -> void:
 		tune == {"the kitchen": [false, 0.0, false], "you jump": [true, 1.0, true], "paused": [true, 0.4, true], "on": [true, 1.0, true], "he has fallen": [false, 0.0, true], "again": [true, 1.0, true], "the menu": [false, 0.0, true]}, tune)   # (the 메인메뉴 has no music at all)
 	main.command("menu")
 
-## 5-2 cleared, as a player clears it ((다음 버전), C-ㄹ-11): the giant of lightning down and the chest he leaves opened, the film of
-## his medicine store (GiantSecret) comes before the result sheet. The shots and keys of the fight's last seconds leave it on; a key later
-## ends it, and the sheet says what is yours. Cleared once more it plays again, played out or left by a click, and nothing is given
-## twice; left for the 메인메뉴 half way, or by a fall instead of a clear, there is none of it
+## 5-2 cleared in the game itself: the film of his medicine store (what is in it: run.gd's _secret_film), the question whether his wife
+## may guide you, once, and then the result sheet ((다음 버전), C-ㄹ-11, C-ㄹ-16)
 func _secret_run() -> void:
-	Store.save.cleared = [9, 17]; Store.fix_save(); main.to_menu(); var ui = main.ui; var L: LawUi = ui.law_ui; var world: World = main.world
+	Store.save.cleared = [9, 17]; Store.fix_save(); Store.settings.guide = false; Store.settings.seen.erase("guide"); main.to_menu(); var ui = main.ui; var L: LawUi = ui.law_ui; var world: World = main.world
 	var sight := func() -> Array: var e := world.env; return [world.group.visible, world.dome.visible, main.enemies.visible, main.cut.film == null, snappedf(e.tonemap_exposure, 0.001), snappedf(world.moon.light_energy, 0.001), snappedf(world.fill.light_energy, 0.001), world.fill.visible, e.adjustment_enabled]
-	var go := func(sec: float) -> void: for i in roundi(sec / DT): if main.state == "cutscene": main._cut_step(DT); main.cut.tick_fade(DT)
+	var go := func(sec: float) -> void:
+		for i in roundi(sec / DT):
+			if main.state == "cutscene": main._cut_step(DT)
+			elif main.state == "choice": main._choice_step(DT); main.choice._process(DT)
+			main.cut.tick_fade(DT)
 	var shut := func() -> void:   # (the black the sheet comes up over, gone)
 		for i in 90: main._process(DT)
 	# the fight from its beginning to the last blow, and the chest: [the seconds from his fall to the film, what is on then]
@@ -1248,15 +1250,21 @@ func _secret_run() -> void:
 			if c != null and n % 30 == 0: chest = true; main.player.pos = Vector3(c.x, c.y, c.z + 0.6)
 		return [b.dead, chest, n < 1500, main.state, main.cut.kind()]
 	seed(1911); main.command("start 19"); _frames(1); var plain: Array = sight.call(); main.to_menu()
-	var won: Array = win.call(); var mine := [Potion.has(), main.game.potion == null]; go.call(0.5); _fire(true); _fire(false); _tap(KEY_SPACE); _pad_tap(JOY_BUTTON_A); var kept: String = main.state; go.call(12.0)
-	var midway := [main.cut.film != null and main.cut.film.t > 12.0, main.cut.say.text, world.group.visible]; _tap(KEY_SPACE); shut.call()
+	var won: Array = win.call(); var mine := [Potion.has(), main.game.potion == null]; go.call(0.5); _fire(true); _fire(false); _tap(KEY_SPACE); _pad_tap(JOY_BUTTON_A); var kept: String = main.state; go.call(13.5)
+	var midway := [main.cut.film != null and main.cut.film.t > 13.0, main.cut.say.text, world.group.visible]
+	# ---- a key: straight on to the question; it takes nothing in its first moment, then one of its keys; her word to it, and the sheet
+	_tap(KEY_SPACE); go.call(0.4); var ask := [main.state, main.choice.on(), main.choice.q.get("title", "") == Guide.ASK.title, main.cut.film != null and main.cut.film.asking]; _tap(KEY_1); ask.append_array([main.state, Guide.asked()]); go.call(1.0); _tap(KEY_SPACE); ask.push_back(main.state)
+	_tap(KEY_1); ask.append_array([main.state, main.choice.on(), Guide.asked(), Guide.on()]); go.call(1.0); ask.append_array([main.cut.say.text, world.group.visible]); var t1 := 0.0
+	while main.state == "cutscene" and t1 < 20.0: go.call(0.1); t1 += 0.1
+	shut.call()
 	var after := [main.state, main.cut.kind(), main.cut.film == null, ui.cur, L.said.text if L.said != null else "", ui.screens.over.visible, sight.call() == plain, main.player.size, main.enemies.list.filter(func(e) -> bool: return e.alive).size()]
-	# ---- again: played to its end; again: left by a click
-	main.to_menu(); var twice: Array = win.call(); var t0 := 0.0
-	while main.state == "cutscene" and t0 < 70.0: go.call(0.5); t0 += 0.5
-	shut.call(); twice.append_array([main.state, ui.cur, L.said == null, main.game.potion != null, sight.call() == plain]); main.to_menu(); win.call(); go.call(2.6); _fire(true); _fire(false); twice.append_array([main.state, ui.cur])
-	# ---- left for the 메인메뉴 half way (the window's own way out); a fall
+	# ---- again: played to its end, and nothing asked; again: left by a click
+	main.to_menu(); var twice: Array = win.call(); var t0 := 0.0; var again := false
+	while main.state in ["cutscene", "choice"] and t0 < GiantSecret.length() + 10.0: go.call(0.5); t0 += 0.5; again = again or main.choice.on()
+	shut.call(); twice.append_array([main.state, ui.cur, L.said == null, main.game.potion != null, main.game.guide != null, again, sight.call() == plain]); main.to_menu(); win.call(); go.call(2.6); _fire(true); _fire(false); twice.append_array([main.state, ui.cur])
+	# ---- left for the 메인메뉴 half way (the window's own way out), and with the question open; a fall
 	main.to_menu(); win.call(); go.call(33.0); var inside: bool = main.cut.film != null; main.to_menu(); _frames(2); var gone := [inside, main.state, main.cut.active(), main.cut.film == null, world.group.visible, world.dome.visible, main.player.size]
+	Store.settings.guide = false; Store.settings.seen.erase("guide"); win.call(); go.call(2.6); _tap(KEY_SPACE); go.call(1.0); var asks: bool = main.state == "choice" and main.choice.on(); main.to_menu(); _frames(2); gone.append_array([asks, main.state, main.choice.on(), main.cut.active(), main.cut.film == null, world.group.visible, Guide.asked()])
 	main.command("start 19"); _frames(20); main.player.invuln = 0.0; main.player.hp = 0.0; var seen := []
 	for i in 1500:
 		_frames(1)
@@ -1264,9 +1272,11 @@ func _secret_run() -> void:
 		if not seen.has(main.state): seen.push_back(main.state)
 		if main.state == "gameover": break
 	seen.push_back(ui.cur)
-	check("5-2 cleared in the game itself: the giant down and his chest opened, the film of his medicine store comes before the result sheet; a shot, a key and the pad's button in its first seconds leave it on, a key later ends it: the sheet, which says what is yours and how to drink it, and the bathroom as it was; cleared again it plays again, to its end or to a click, and nothing is given twice; left for the 메인메뉴 in the middle nothing of it stays, and a fall shows none of it",
-		won == [true, true, true, "cutscene", "secret"] and mine == [true, true] and kept == "cutscene" and midway[0] and not str(midway[1]).is_empty() and not midway[2] and after == ["gameover", "", true, "over", "작아지는 약과 돌아오는 약을 얻었습니다 · 다음 싸움부터 Y 키로 마십니다", true, true, 1.0, 0]
-		and twice == [true, true, true, "cutscene", "secret", "gameover", "over", true, true, true, "gameover", "over"] and absf(t0 - GiantSecret.length()) < 0.8 and gone == [true, "menu", false, true, true, true, 1.0] and not seen.has("cutscene") and seen[-1] == "over", [won, mine, kept, midway, after, twice, t0, gone, seen, plain])
+	check("5-2 cleared in the game itself: the giant down and his chest opened, the film of his medicine store comes before the result sheet; a shot, a key and the pad's button in its first seconds leave it on, a key later goes straight on to the question whether his wife may guide you, which takes no answer in its first half second, and then the key 1: she answers, and the sheet comes, which says what is yours and how to drink it, with the bathroom as it was",
+		won == [true, true, true, "cutscene", "secret"] and mine == [true, true] and kept == "cutscene" and midway[0] and not str(midway[1]).is_empty() and not midway[2] and ask == ["choice", true, true, true, "choice", false, "choice", "cutscene", false, true, true, GiantTale.YES, false] and absf(t1 + 1.0 - 4.0) < 0.5
+		and after == ["gameover", "", true, "over", "작아지는 약과 돌아오는 약을 얻었습니다 · 다음 싸움부터 Y 키로 마십니다", true, true, 1.0, 0], [won, mine, kept, midway, ask, t1, after, plain])
+	check("...cleared again the film plays again, to its end or to a click, nothing is given twice and nothing asked a second time, and she is in your ear for the fight; left for the 메인메뉴 in the middle of it, or with the question open, nothing of either stays (and it will be asked again), and a fall shows none of it",
+		twice == [true, true, true, "cutscene", "secret", "gameover", "over", true, true, true, false, true, "gameover", "over"] and absf(t0 - GiantSecret.length()) < 0.8 and gone == [true, "menu", false, true, true, true, 1.0, true, "menu", false, false, true, true, false] and not seen.has("cutscene") and seen[-1] == "over", [twice, t0, GiantSecret.length(), gone, seen])
 
 ## 작아지는 약 and 돌아오는 약 as a player drinks them ((다음 버전), C-ㄹ-11; what they do is run.gd's _potions): nothing by Y before 5-2 is
 ## cleared; then five seconds with the hands full, from your own eye and from behind, by the key and by the pad (its D-pad up, in the

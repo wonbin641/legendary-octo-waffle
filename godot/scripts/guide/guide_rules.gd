@@ -92,15 +92,19 @@ static func tel_on(w: Dictionary, p: Vector3, more := 0.0) -> bool:
 			var f := Vector2(to.x - at.x, to.z - at.z); if f.length() < 0.01 or d.length() < 0.01: return d.length() < r + more
 			return absf(p.y - at.y) < 3.0 and d.length() < r + more and absf(f.angle_to(d)) * d.length() < float(w.get("half", 0.87)) * d.length() + more
 	return false
-## the warnings you stand in that strike within `soon` seconds: out of all of them at once
-func tels(soon := 1.5, prio := 8.0) -> void:
-	if LivingFx.cur == null or G.waits("dodge", Guide.URGENT) or not G.may(prio): _tel_seen(soon); return
+## seconds until the warning `id` strikes (LivingFx.telegraph's), or INF
+func strikes(id: Variant) -> float:
+	if LivingFx.cur != null and id is int: for w: Dictionary in LivingFx.cur._tels: if w.id == id and float(w.t) < 0.0: return float(w.strike) - LivingFx.play_t()
+	return INF
+## the warnings you stand in that strike within `soon` seconds: out of all of them at once. `but`: those of a blow to be jumped (its ring), not run from
+func tels(soon := 1.5, prio := 8.0, but := []) -> void:
+	if LivingFx.cur == null or G.waits("dodge", Guide.URGENT) or not G.may(prio): _tel_seen(soon, but); return
 	var t := LivingFx.play_t(); var due: Array = []; var on := false; var left := INF
 	for w: Dictionary in LivingFx.cur._tels:
-		if float(w.t) >= 0.0 or str(w.kind) == "glint" or float(w.strike) - t > 2.2: continue
+		if float(w.t) >= 0.0 or str(w.kind) == "glint" or float(w.strike) - t > 2.2 or but.has(w.id): continue
 		due.push_back(w); if float(w.strike) - t < soon and tel_on(w, you.pos, 0.35): on = true; left = minf(left, float(w.strike) - t)
 	if on: G.order("dodge", aside(func(p: Vector3) -> bool: return due.any(func(w: Dictionary) -> bool: return tel_on(w, p, 0.5)), 6.6, left), prio, {"urgent": true})
-func _tel_seen(soon: float) -> void:   # (she keeps quiet about it: you know it by now; hurt by it, it is news again)
+func _tel_seen(soon: float, but: Array) -> void:   # (she keeps quiet about it: you know it by now; hurt by it, it is news again)
 	if LivingFx.cur == null: return
 	var t := LivingFx.play_t()
-	for w: Dictionary in LivingFx.cur._tels: if float(w.t) < 0.0 and str(w.kind) != "glint" and float(w.strike) - t < soon and tel_on(w, you.pos, 0.35): G._seen["dodge"] = G.clock; return
+	for w: Dictionary in LivingFx.cur._tels: if float(w.t) < 0.0 and str(w.kind) != "glint" and not but.has(w.id) and float(w.strike) - t < soon and tel_on(w, you.pos, 0.35): G._seen["dodge"] = G.clock; return

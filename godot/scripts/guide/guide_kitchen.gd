@@ -5,16 +5,18 @@ extends GuideRules
 
 const LINES := {
 	"start": "여긴 불과 물이 잘 통해요. 섞어 쓰세요", "jump": "지금 뛰세요!", "word": "글자가 모여요. 낱말이 되기 전에 쏘세요", "bul": "불이에요! 옆으로!", "pepper": "구름에서 나가세요!", "light": "후추 구름에 불을 붙이세요",
-	"cool": "솥이 뜨거워요. 물총으로 식히세요", "more": "계속 뿌리세요. 곧 뚜껑이 열려요", "soon": "곧 터져요. 숨을 곳을 봐 두세요", "hide": "터져요! 여기 숨으세요!", "away": "터져요! 멀리 가세요!", "open": "지금이에요! 속을 쏘세요!",
+	"cool": "솥이 뜨거워요. 물총으로 식히세요", "more": "계속 뿌리세요. 곧 뚜껑이 열려요", "soon": "곧 터져요. 숨을 곳을 봐 두세요", "hide": "터져요! 여기 숨으세요!", "away": "터져요! 멀리 가세요!", "open": "지금이에요! 속을 쏘세요!", "up": "솥은 식탁 위에 있어요. 올라가세요",
 	"cup": "저 새의 컵을 깨세요. 훨씬 약해져요", "pan": "프라이팬이 막아요. 뒤로 돌아가세요", "pan_fire": "프라이팬이 막아요. 불을 쓰세요", "stop": "그만! 되뱉으려 해요!", "gummy": "젤리 곰은 불로 녹이세요",
 	"ice_no": "펭귄에게 물은 안 돼요. 더 커져요", "ice": "얼음 펭귄은 불에 금방 녹아요", "candy": "사탕을 채우고 있어요. 지금 쏘세요", "half": "남은 반쪽도 부수세요. 다시 붙어요", "saucer": "접시는 물총에 미끄러져 떨어져요", "over": "머리 위 접시부터 쏘세요. 물총이 좋아요",
 }
 
 func hello() -> void: G.order("start", LINES.start, 3.0, {"every": INF})
 func quick(_dt: float) -> void:
-	tels()
-	for w: Dictionary in KkHangul.waves:   # 쿵's ring over the floor
-		if not bool(w.hit) and absf(you.pos.y - (w.p as Vector3).y) < 1.2 and ring(w.p, w.r, KkHangul.SLAM.speed, float(KkHangul.SLAM.r) + 0.5): G.order("jump", LINES.jump, 9.0, {"urgent": true, "every": 2.4}); break
+	var thud: bool = str(KkHangul.word.get("w", "")) == "쿵"; var soon := strikes(KkHangul.word.get("tel")) if thud else INF; var hop := false
+	tels(1.5, 8.0, [KkHangul.word.tel] if soon < INF else [])
+	if soon < JUMP: var f := Vector3(KkHangul.word.p.x, KkHangul.word.floor, KkHangul.word.p.z); hop = absf(you.pos.y - f.y) < 1.2 and ring(f, 0.8, KkHangul.SLAM.speed, float(KkHangul.SLAM.r) + 0.5, soon)   # (쿵's ring over the floor: before it has come down, close to it)
+	for w: Dictionary in KkHangul.waves: hop = hop or not bool(w.hit) and absf(you.pos.y - (w.p as Vector3).y) < 1.2 and ring(w.p, w.r, KkHangul.SLAM.speed, float(KkHangul.SLAM.r) + 0.5)
+	if hop: G.order("jump", LINES.jump, 9.0, {"urgent": true, "every": 2.4})
 	if str(KkHangul.word.get("w", "")) == "불" and str(KkHangul.word.get("phase", "")) == "hold" and flat(KkHangul.word.p, you.pos) < 26.0: G.order("bul", LINES.bul, 7.5, {"urgent": true, "every": 5.0})
 	if KitchenHaze.in_pepper(you.pos + Vector3(0, 1.2, 0)): G.order("pepper", LINES.pepper, 6.0, {"urgent": true, "every": 10.0, "danger": false})
 	var c := KkCooker.me
@@ -27,8 +29,9 @@ func slow(_dt: float) -> void:
 	var cur: String = g.guns.cur; var fire := has_gun("flame"); var water := has_gun("shotgun")
 	var c := KkCooker.me
 	if c != null and c.alive and str(c.k.mode) == "fight" and c.dist < 46.0 and str(c.k.verb) not in ["open", "blow"]:
-		if bool(c.k.hot) and water: G.order("more" if cur == "shotgun" and float(c.k.cool) > 0.0 else "cool", LINES.more if cur == "shotgun" and float(c.k.cool) > 0.0 else LINES.cool, 5.0, {"every": 11.0, "foe": c})
-		if float(c.k.p) > 0.86: G.order("soon", LINES.soon, 5.5, {"every": 16.0})
+		if not c.los and not KkCooker.on_top(you.pos): G.order("up", LINES.up, 4.6, {"every": 26.0, "foe": c})
+		elif bool(c.k.hot) and water: G.order("more" if cur == "shotgun" and float(c.k.cool) > 0.0 else "cool", LINES.more if cur == "shotgun" and float(c.k.cool) > 0.0 else LINES.cool, 5.0, {"every": 11.0, "foe": c})
+		if float(c.k.p) > 0.86 and KkCooker.on_top(you.pos): G.order("soon", LINES.soon, 5.5, {"every": 16.0})
 	if str(KkHangul.word.get("phase", "")) == "gather":
 		var L = KkHangul.by.get("ㅜ"); if L == null or not (L as Enemies.Foe).alive: L = (KkHangul.word.who as Array)[0]
 		G.order("word", LINES.word, 4.5, {"every": 14.0, "foe": L})

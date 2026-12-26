@@ -15324,6 +15324,19 @@ func _lf_matryoshka(C: Dictionary) -> void:
 	final_check("the matryoshka (L-31): her first shell's slam (you 8 m off): its gold ring a bar at least, up off the floor two beats before the downbeat it strikes on and down within a frame of it; its ring out along the floor 30 to you (her multiplier's), once",
 		str(sl.kind) == "ring" and _lf_down(float(sl.strike)) and float(sl.span) >= 0.75 * BAR - 0.000001 and _lf_at(float(sl.air), float(sl.strike) - 2.0 * BEAT)
 		and _lf_at(float(sl.land), float(sl.strike)) and absf(float(sl.dmg) - want30) < 0.001, [sl, want30])
+	# the same with the giant's wife in your ear ((다음 버전), Guide), however near you she comes down
+	var hers := {}; var had := [Store.save.cleared.duplicate(), Store.settings.guide]; Store.save.cleared = [Store.ST_TOY_BATH]; Store.settings.guide = true
+	for d: float in [3.6, 5.0, 6.5, 8.0]:
+		for deaf: bool in [false, true]:
+			LivingFoes.cancel(m); k.mv = ""; k.sqz_to = 0.0; LivingFoes.done(m, 0.0); k.roll_ok = 9999; _lf_stand(pl, _lf_mat_near(m, d)); pl.invuln = 0.0; var G := _gd_new(C); var R := GuideLiving.new(); R.G = G; R.g = gm; R.you = pl; G.rules.push_back(R); var H := {}; var y0 := pl.pos.y; var down := -1.0; hp0 = pl.hp
+			for i in 400:
+				var mv0 := str(k.mv); _lf_mat(C, m); var up := 0.0 if deaf else _gd_hop(H, G, LF_DT); pl.pos.y = y0 + up; pl.grounded = up <= 0.0
+				if mv0 == "air" and str(k.mv) != "air": down = WaltzClock.game_t
+				if down > 0.0 and WaltzClock.game_t > down + 0.9: break
+			pl.pos.y = y0; hers["%s%.1f m" % ["deaf, " if deaf else "", d]] = [hp0 - pl.hp, G.told.map(func(q: Array) -> String: return str(q[1])).filter(func(q: String) -> bool: return q in ["jump", "dodge"])]; G.leave()
+	Store.save.cleared = had[0]; Store.settings.guide = had[1]; k.roll_ok = 0
+	check("the matryoshka's slam with the giant's wife in your ear ((다음 버전), Guide): 3.6 to 8 m from where she comes down, you jump three tenths of a second after she says so (she says nothing of running from it), and her ring goes by under you; without her it has you every time",
+		hers.keys().all(func(q: String) -> bool: return (hers[q][0] == want30 and hers[q][1] == []) if q.begins_with("deaf") else (hers[q][0] == 0.0 and hers[q][1] == ["jump"])), [hers, want30])
 	# a coin's burst as she winds up the next: held 0.5 s, her wind-up called off, her clocks waiting
 	_lf_stand(pl, _lf_mat_near(m, 8.0)); hp0 = pl.hp
 	for i in 240:
@@ -18675,6 +18688,19 @@ func _kf_hangul(C: Dictionary) -> void:
 		return _kf_n("word 펑") > 0 and KkHangul.word.is_empty())
 	var out := [_kf_n("word 펑"), _kf_n("pop hit"), _kf_lost(C)]
 	check("...jump over 쿵's ring or run out from under 펑 and neither touches you", over == [1, 0, 0.0] and out == [1, 0, 0.0], [over, out])
+	# ...with the giant's wife in your ear ((다음 버전), Guide): however near you it comes down
+	var hers := {}; var had := [Store.save.cleared.duplicate(), Store.settings.guide]; Store.save.cleared = [Store.ST_TOY_BATH]; Store.settings.guide = true
+	for d: float in [2.0, 4.0, 6.0, 8.0, 10.0]:
+		for deaf: bool in [false, true]:
+			_kf_clear(C, KF_AT); letters.call(KkHangul.WORDS["쿵"].who); var G := _gd_new(C); var R := GuideKitchen.new(); R.G = G; R.g = C.gm; R.you = pl; G.rules.push_back(R); var H := {}
+			_kf_go(C, 16.0, func() -> bool:
+				if KkHangul.word.has("floor") and str(KkHangul.word.w) == "쿵": var f := Vector3(KkHangul.word.p.x, KkHangul.word.floor, KkHangul.word.p.z); H.at = f + Vector3(KF_AT.x - f.x, 0, KF_AT.z - f.z).normalized() * d; H.at.y = KF_AT.y
+				if H.has("at"): C.at = H.at + Vector3(0, 0.0 if deaf else _gd_hop(H, G, KF_DT), 0); H.seen = H.get("seen", false) or not KkHangul.waves.is_empty()
+				return bool(H.get("seen", false)) and KkHangul.waves.is_empty())
+			hers["%s%.0f m" % ["deaf, " if deaf else "", d]] = [_kf_n("word 쿵"), _kf_n("slam hit"), G.told.map(func(q: Array) -> String: return str(q[1]))]; G.leave()
+	Store.save.cleared = had[0]; Store.settings.guide = had[1]
+	check("...and with the giant's wife in your ear, 2 to 10 m from where it comes down, you jump three tenths of a second after she says so, and it never touches you, though you see nothing of it; without her it has you every time",
+		hers.keys().all(func(q: String) -> bool: return hers[q][0] == 1 and hers[q][1] == (1 if q.begins_with("deaf") else 0) and (hers[q][2] as Array).has("jump") != q.begins_with("deaf")), hers)
 	# ...shot while they gather: 60 in all throws the word apart; with ㅜ gone only 펑 is left; one no word needs comes at you itself
 	_kf_clear(C, KF_AT); var L: Array = letters.call(["ㅂ", "ㅜ", "ㄹ"]); _kf_go(C, 16.0, func() -> bool: return str(KkHangul.word.get("phase", "")) == "hold")
 	var cut := [_kf_hit(C, L[0], "lmg", 28.0), _kf_hit(C, L[2], "lmg", 28.0), KkHangul.word.is_empty(), _kf_hit(C, L[0], "smg", 19.0), KkHangul.word.is_empty(), L.map(func(e): return snappedf(e.k.stun, 0.1))]; _kf_go(C, 1.5); cut.push_back(_kf_n("word 불"))
@@ -25179,6 +25205,11 @@ func _gd_go(G: Guide, secs: float, each := Callable()) -> void:
 	for i in roundi(secs / 0.05):
 		if each.is_valid(): each.call()
 		G.update(0.05)
+## you, who see nothing of what comes, jumping three tenths of a second after she says so: how high your feet are, a step of `dt` on (`H` keeps it)
+func _gd_hop(H: Dictionary, G: Guide, dt: float) -> float:
+	G.update(dt); H.t = float(H.get("t", 0.0)) + dt
+	for i in range(int(H.get("n", 0)), G.told.size()): if G.told[i][1] == "jump" and float(H.t) > float(H.get("up", -9.0)) + 0.9: H.up = float(H.t) + 0.3
+	H.n = G.told.size(); var air := float(H.t) - float(H.get("up", INF)); return maxf(0.0, 6.6 * air - 9.5 * air * air) if air > 0.0 else 0.0
 static func _gd_near(a: Array, b: Array, by: float) -> bool: return a.size() == b.size() and range(a.size()).all(func(i: int) -> bool: return absf(float(a[i]) - float(b[i])) <= by)
 static func _gd_at(G: Guide, key: String) -> Array: return G.told.filter(func(q: Array) -> bool: return q[1] == key).map(func(q: Array) -> float: return snappedf(q[0], 0.1))
 ## when she speaks: one calm line after another with quiet between, an urgent one at once, the same one ever more seldom, and what matters most every time

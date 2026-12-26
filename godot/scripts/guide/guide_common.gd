@@ -15,7 +15,7 @@ const LOW := 0.35                 # so much of your health left: she looks for m
 const REACH := 70.0
 const IDLE := 45.0                # nobody felled for so long: she shows you the nearest
 const SORELY := 0.13              # so much of your health gone in a second or two...
-const WAYS := 14; const AT_ONCE := 3   # ...and she looks so many ways for a place out of their sight, so many of them a frame
+const WAYS := 12; const EYES := 5   # ...and she looks so many ways for a place out of the sight of so many of them, one way a frame (0.7 ms of a computer at the most: all at once it would be felt)
 var _kills := -1; var _idle := 0.0; var _quiet := 0.0; var _was := -1.0; var _lost := 0.0
 var _way := -1; var _who: Array[Vector3] = []; var _spot := Vector3.INF; var _least := INF
 
@@ -28,18 +28,16 @@ func _hide() -> void:
 	if _way < 0:
 		if _lost < you.max_hp * SORELY or not you.grounded or G.waits("cover", 8.0) or not G.may(8.1): return
 		_who.clear(); _spot = Vector3.INF; _least = INF
-		for e in g.enemies.list: if _who.size() < 6 and e.alive and e.alert and e.los and e.dist < 45.0: _who.push_back(e.pos + Vector3(0, maxf(0.5, e.eye_h * e.scale), 0))
+		for e in g.enemies.list: if _who.size() < EYES and e.alive and e.alert and e.los and e.dist < 45.0: _who.push_back(e.pos + Vector3(0, maxf(0.5, e.eye_h * e.scale), 0))
 		if _who.size() < 2: return
 		_way = 0
-	for n in AT_ONCE:
-		if _way >= WAYS: break
-		var a := TAU * _way / WAYS; var d := 2.0; _way += 1
-		while d < 9.5:
-			var p := you.pos + Vector3(sin(a) * d, 0, cos(a) * d); if not clear(p): break
-			var seen := 0; for q in _who: if Phys.line_of_sight(q, p + Vector3(0, 1.1, 0)): seen += 1
-			if seen <= _who.size() * 0.34 and seen * 4.0 + d * 0.5 < _least: _least = seen * 4.0 + d * 0.5; _spot = p + Vector3(0, 0.9, 0)
-			if seen == 0: break
-			d += 1.5
+	var a := TAU * _way / WAYS; var d := 2.0; _way += 1
+	while d < 9.5:
+		var p := you.pos + Vector3(sin(a) * d, 0, cos(a) * d); if not clear(p): break
+		var seen := 0; for q in _who: if Phys.line_of_sight(q, p + Vector3(0, 1.1, 0)): seen += 1
+		if seen <= _who.size() * 0.34 and seen * 4.0 + d * 0.5 < _least: _least = seen * 4.0 + d * 0.5; _spot = p + Vector3(0, 0.9, 0)
+		if seen == 0: break
+		d += 1.5
 	if _way < WAYS: return
 	_way = -1
 	if _spot != Vector3.INF: G.order("cover", LINES.cover, 8.1, {"urgent": true, "every": 8.0, "at": _spot, "for": 2.4, "danger": false})
