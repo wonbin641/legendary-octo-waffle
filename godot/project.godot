@@ -1,10 +1,14 @@
-; Yarr! 07 (야르 07) - Godot 4 port
+; 국방온라인: 야르07 - Godot 4 port (its name until 1.107.0: Yarr! 07, 야르 07)
 config_version=5
 
 [application]
-config/name="Yarr! 07"
-config/name_localized={"ko": "야르 07"}
-config/version="1.107.0"
+config/name="국방온라인: 야르07"
+; the save, the settings and the logs stay in the folder the game has had from the first, "Yarr! 07": Godot names it after
+; config/name, and the new name (1.108.0) would have opened an empty one. Never change these two
+config/use_custom_user_dir=true
+config/custom_user_dir_name="godot/app_userdata/Yarr! 07"
+config/custom_user_dir_name.windows="Godot/app_userdata/Yarr! 07"
+config/version="1.108.0"
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 config/icon="res://icon.png"

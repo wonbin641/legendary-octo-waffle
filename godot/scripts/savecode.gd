@@ -155,8 +155,8 @@ const DEV_HASH := 0x87114c2b
 ## the mail's subject and body: the code, when it was saved, the stages cleared and the bag. when: "YYYY-MM-DD HH:MM"
 static func mail_text(save: Dictionary, code: String, when: String) -> Dictionary:
 	var done: Array = Store.STAGE_ORDER.filter(func(st): return (save.cleared as Array).has(st)).map(func(st): return Store.STAGE_TAG[st])
-	var subject := "야르 07 저장 코드 · " + when
-	var body := "\r\n".join(["야르 07 저장 코드", "", code, "", "저장한 때: " + when, "깬 스테이지: " + (", ".join(done) if not done.is_empty() else "없음"), "가방: " + Store.won(save.money), "",
+	var subject := Ui.GAME + " 저장 코드 · " + when
+	var body := "\r\n".join([Ui.GAME + " 저장 코드", "", code, "", "저장한 때: " + when, "깬 스테이지: " + (", ".join(done) if not done.is_empty() else "없음"), "가방: " + Store.won(save.money), "",
 		"게임 메인 메뉴의 '불러오기'에 위 코드를 넣으면 이 진행 상황으로 돌아갑니다."])
 	return {"subject": subject, "body": body}
 

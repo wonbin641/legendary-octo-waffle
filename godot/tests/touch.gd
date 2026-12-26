@@ -145,7 +145,7 @@ func _ready() -> void:
 	var fd := InputEventScreenDrag.new(); fd.position = (e_at + Vector2(14, 4)) * K; fd.relative = Vector2(14, 4) * K; Input.parse_input_event(fd); await _frames(2)
 	var t_no_words: bool = ui.cur == "title" and not ui.title_hint.visible
 	await _lift(e_at + Vector2(14, 4)); await _frames(3)
-	check("a finger on the 초기화면's 이지모드, moved on it before it is lifted, brings none of the words a mouse over it does (1.69.0), and still goes in",
+	final_check("a finger on the 초기화면's 이지모드, moved on it before it is lifted, brings none of the words a mouse over it does (1.69.0), and still goes in",
 		t_no_words and ui.cur == "menu" and Store.mode() == "easy", [t_no_words, ui.cur, Store.mode()])
 	# (1.70.0, the owner's) on a phone's browser, who each mode is for in its box, small, under its name (no mouse to hold over it),
 	# whole; on the Android app and a tablet (Store.easy_only: 이지모드 alone there) one box, 게임시작, in the middle and big enough
@@ -153,7 +153,7 @@ func _ready() -> void:
 	# be turned off there (its auto-fire still has bugs on the app); the chip names the mode and offers no other
 	var p_lines: Array = ["easy", "hard"].map(func(k): return ui.title_sub(k)); var p_ss: int = ui._title_geo()[4]
 	var p_whole: bool = ["easy", "hard"].all(func(k): return ui._tw(ui.f_body, ui.TITLE_HINT[k], p_ss) <= (ui.title_btns[k] as Button).size.x - 28.0)
-	check("1.70.0 (the owner's): on a phone's browser the 초기화면's 이지모드 and 하드모드 have who each is for small under their names, whole",
+	final_check("1.70.0 (the owner's): on a phone's browser the 초기화면's 이지모드 and 하드모드 have who each is for small under their names, whole",
 		p_lines == ["초등학생, 유아 수준입니다", "일반적인 FPS를 해봤습니다"] and p_whole and p_ss <= 13 and ui.hint_in_box(), [p_lines, p_whole, p_ss])
 	Store.easy_only = true; main.to_title(); await _frames(3)
 	var s_keys: Array = ui.title_btns.keys().filter(func(k): return (ui.title_btns[k] as Button).is_visible_in_tree())
@@ -165,7 +165,7 @@ func _ready() -> void:
 	Store.settings.easyCorpse = false; main.apply_settings(); var s_both_off: bool = not main.guns.auto_fire and not main.guns.corpse_shot
 	Store.settings.easyAuto = true; Store.settings.easyCorpse = true; Store.easy_only = false; main.apply_settings(); main.to_title(); await _frames(2)
 	var s_back: bool = ui.title_btns.keys().filter(func(k): return (ui.title_btns[k] as Button).is_visible_in_tree()) == ["easy", "hard", "login"]
-	check("1.70.0 (the owner's): on the Android app and a tablet the 초기화면 is one box, 게임시작, in the middle and big enough for a finger, into the 메인메뉴 in 이지모드 (auto-fire and the corpse shot on as they start; each can be turned off there); the chip names the mode alone",
+	final_check("1.70.0 (the owner's): on the Android app and a tablet the 초기화면 is one box, 게임시작, in the middle and big enough for a finger, into the 메인메뉴 in 이지모드 (auto-fire and the corpse shot on as they start; each can be turned off there); the chip names the mode alone",
 		s_keys == ["start"] and s_word == "게임시작" and s_sub == "" and s_issues.is_empty() and s_r.size.x >= 300.0 and s_r.size.y >= 60.0 and s_r.get_center().distance_to(s_mid) < 2.0 \
 		and s_in and s_auto_off and s_both_off and s_back, [s_keys, s_word, s_sub, s_issues, s_r, s_mid, s_in, ui.mode_chip.text, s_auto_off, s_both_off, s_back])
 	await _tap((tbs[0] as Rect2).get_center()); await _frames(3)   # (into the 메인메뉴 in 이지모드 again, as the checks after go on)

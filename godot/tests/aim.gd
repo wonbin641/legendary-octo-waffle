@@ -216,7 +216,7 @@ func _title_check() -> void:
 		if h_seen.size() == 1: h_at.push_back(ui.audit())
 	var h_ok: bool = h_seen == [[true, "초등학생, 유아 수준입니다"], [true, "일반적인 FPS를 해봤습니다"], [false, ""], [false, ""]] and h_at[0] and (h_at[1] as Array).is_empty() and h_at[2] \
 		and ui.title_sub("easy") == "" and ui.title_sub("hard") == ""
-	check("the 초기화면's mode boxes on a computer (1.69.0): the mouse over 이지모드 shows '초등학생, 유아 수준입니다' beside the pointer, over 하드모드 '일반적인 FPS를 해봤습니다', on the screen and in the way of nothing; over 로그인 or off the boxes nothing; no line under the modes' names",
+	final_check("the 초기화면's mode boxes on a computer (1.69.0): the mouse over 이지모드 shows '초등학생, 유아 수준입니다' beside the pointer, over 하드모드 '일반적인 FPS를 해봤습니다', on the screen and in the way of nothing; over 로그인 or off the boxes nothing; no line under the modes' names",
 		h_ok, [h_seen, h_at])
 	# (the wait: none of it as the mouse comes onto a box; half of it, still none; once the words are up, they follow the mouse
 	# over the box at once, with no new wait)
@@ -224,7 +224,7 @@ func _title_check() -> void:
 	ui.set_process(false); ui.title_tick(ui.TITLE_WAIT * 0.5); var w_half: bool = ui.title_hint.visible; ui.title_tick(ui.TITLE_WAIT * 0.5 + 0.01); ui.set_process(true)
 	var w_up: bool = ui.title_hint.visible and ui.title_hint_key == "easy"; var w_from: Vector2 = ui.title_hint.position
 	_move_now(w_at + Vector2(40, 6)); var w_follow: bool = ui.title_hint.visible and ui.title_hint.position == w_from + Vector2(40, 6)
-	check("1.70.0 (the owner's): the mouse's words wait 0.3 s: none as it comes onto 이지모드 (from off the boxes), none after half of it, up at its end; then they follow the mouse over the box at once",
+	final_check("1.70.0 (the owner's): the mouse's words wait 0.3 s: none as it comes onto 이지모드 (from off the boxes), none after half of it, up at its end; then they follow the mouse over the box at once",
 		h_soon == [false, false, false, false] and not w0 and not w_half and w_up and w_follow, [h_soon, w0, w_half, w_up, w_from, ui.title_hint.position])
 	# (1.70.0, the owner's) the keyboard: a mode's box chosen with it has who it is for beside the box, at once, on the screen and
 	# over no box (on its right, level with it); 로그인 has none; the focus the screen gave its first box as it opened had none
@@ -241,7 +241,7 @@ func _title_check() -> void:
 			var kr: Rect2 = ui.title_hint.get_global_rect(); var br: Rect2 = rects[at]
 			k_beside.push_back(Rect2(Vector2.ZERO, vp).encloses(kr) and kr.position.x >= br.end.x and absf(kr.get_center().y - br.get_center().y) <= 1.0 \
 				and not rects.any(func(r): return (r as Rect2).intersects(kr)) and ui.audit().is_empty())
-	check("1.70.0 (the owner's): with the keyboard, 하드모드 chosen (↓) has '일반적인 FPS를 해봤습니다' beside it at once, 이지모드 (↑) '초등학생, 유아 수준입니다', on the screen right of the box and over none; 로그인 none; the first box's focus as the screen opened none",
+	final_check("1.70.0 (the owner's): with the keyboard, 하드모드 chosen (↓) has '일반적인 FPS를 해봤습니다' beside it at once, 이지모드 (↑) '초등학생, 유아 수준입니다', on the screen right of the box and over none; 로그인 none; the first box's focus as the screen opened none",
 		k_first and k_seen == [[1, true, "일반적인 FPS를 해봤습니다"], [0, true, "초등학생, 유아 수준입니다"], [1, true, "일반적인 FPS를 해봤습니다"], [2, false, ""]] and k_beside == [true, true, true],
 		[k_first, k_seen, k_beside])
 	await _key(KEY_UP); var k_again: bool = ui.title_hint.visible and ui.title_hint_by == "key" and ui.title_hint_key == "hard"   # (하드모드 again: its words beside it)
@@ -256,10 +256,10 @@ func _title_check() -> void:
 	await _click(ui.title_btns.easy); await _frames(3)
 	var easy: bool = ui.cur == "menu" and Store.mode() == "easy" and main.guns.auto_fire and main.guns.corpse_shot and not main.guns.auto_jab and main.look_mode != "touch" and main.guns.calm
 	await _click(ui.mode_chip); await _frames(3); var chip_back: bool = ui.cur == "title"
-	check("the 초기화면 on a computer (1.68.0): the game opens on it, its three boxes down the middle, nothing off the screen or on another; 하드모드 goes into the 메인메뉴 with no auto-fire, Esc comes back; 이지모드 goes in with auto-fire and the zombie corpse shot on (the mouse's aim, no jab at a crate) and, 1.70.0, the view calm as you shoot (none in 하드모드); the 메인메뉴's chip names the mode and comes back",
+	final_check("the 초기화면 on a computer (1.68.0): the game opens on it, its three boxes down the middle, nothing off the screen or on another; 하드모드 goes into the 메인메뉴 with no auto-fire, Esc comes back; 이지모드 goes in with auto-fire and the zombie corpse shot on (the mouse's aim, no jab at a crate) and, 1.70.0, the view calm as you shoot (none in 하드모드); the 메인메뉴's chip names the mode and comes back",
 		t_open and t_issues.is_empty() and down_mid and hard and m_issues.is_empty() and chip.begins_with("하드모드") and esc_back and easy and chip_back,
 		[t_open, t_issues, rects, hard, m_issues, chip, esc_back, easy, chip_back])
-	check("the words beside the mouse go with the 초기화면: up as a box was clicked, none are left there when Esc brings it back (1.69.0), nor any for the box Esc's return gives the focus (1.70.0); the mouse onto a box takes them from the keyboard", h_gone and k_mouse, [h_gone, k_mouse])
+	final_check("the words beside the mouse go with the 초기화면: up as a box was clicked, none are left there when Esc brings it back (1.69.0), nor any for the box Esc's return gives the focus (1.70.0); the mouse onto a box takes them from the keyboard", h_gone and k_mouse, [h_gone, k_mouse])
 	Store.save = keep_s; main.apply_settings(); main.to_menu(); await _frames()
 
 ## the menu's 출동 (1.76.1, the review's E-1): the briefing it opens is the game's briefing, as the one from the results' 다시 하기

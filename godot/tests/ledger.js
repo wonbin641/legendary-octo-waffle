@@ -6,7 +6,7 @@
 // tools/final_tests.py tells which checks have earned it. Keep the file's format in step with tools/final_tests.py and
 // tests/ledger.gd.
 // Use: const { Ledger } = require('./ledger.js'); const ledger = new Ledger('web_sound'); ledger.note(name, ok) in check;
-// ledger.save() at the end. (From an ES module: createRequire(import.meta.url) to require it.)
+// ledger.save() at the end (save(true) in a final run). (From an ES module: createRequire(import.meta.url) to require it.)
 'use strict';
 const fs = require('fs'), path = require('path');
 
@@ -75,10 +75,14 @@ class Ledger {
     if (!ok && this.told.get(k) !== true) { this.told.set(k, true); add({ [k]: true }); }
     else if (!this.told.has(k)) this.told.set(k, false);
   }
-  save() {
-    const ok = {};
-    for (const [k, failed] of this.told) if (!failed) ok[k] = false;
+  save(final = false) {
+    const ok = {}, failed = [];
+    for (const [k, f] of this.told) if (f) failed.push(k); else ok[k] = false;
     const earned = add(ok);
+    if (final) {
+      if (failed.length) console.log(`${failed.length} final checks failed: by the rule they go back to the everyday tests (python3 tools/final_tests.py)`);
+      return failed;
+    }
     if (earned.length) console.log(`${earned.length} checks have run ${BAR} times or more and never failed: they go to the final test (python3 tools/final_tests.py)`);
     return earned;
   }

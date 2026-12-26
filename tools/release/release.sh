@@ -98,7 +98,7 @@ notes() {
 publish() {
 	local f=("$EXE"); [ ! -f "$APK" ] || f+=("$APK")
 	if [ -n "${DRY:-}" ]; then echo "would make v$V of $(git rev-parse --short HEAD) with ${f[*]}:"; echo; notes; return; fi
-	notes | gh release create "v$V" "${f[@]}" --repo "$REPO" --target "${GITHUB_SHA:-$(git rev-parse HEAD)}" --title "야르 07 $V" --notes-file - --latest
+	notes | gh release create "v$V" "${f[@]}" --repo "$REPO" --target "${GITHUB_SHA:-$(git rev-parse HEAD)}" --title "국방온라인: 야르07 $V" --notes-file - --latest
 }
 
 add() {   # (the release is out, its installer in it: the app put beside it, and the line that tells of it)

@@ -14,12 +14,13 @@ W, H = 1920, 1080
 
 im = Image.new('RGBA', (W, H), (13, 18, 32, 0))   # (비치는 곳은 boot_splash/bg_color)
 d = ImageDraw.Draw(im)
-f = ImageFont.truetype(TITLE, 210)
-a, b = d.textlength('야르', f), d.textlength('07', f)
-gap = 46; x = (W - a - gap - b) / 2; y = 560
-d.text((x, y), '야르', INK + (255,), f, anchor='ls')
-d.text((x + a + gap, y), '07', SODIUM + (255,), f, anchor='ls')
-d.rectangle((x, y + 44, x + a + gap + b, y + 48), fill=SODIUM + (150,))
+# 두 줄의 표(메인메뉴의 것과 같음, ui.gd의 _draw_mark): "국방온라인" 아래에 "야르07", 두 줄의 폭이 같게 (1.108.0, 이 판의 주인이 정한 제목)
+f1, f2 = ImageFont.truetype(TITLE, 140), ImageFont.truetype(TITLE, 203)
+w = d.textlength('국방온라인', f1); x = (W - w) / 2; y = 582
+d.text((x, y - 192), '국방온라인', INK + (255,), f1, anchor='ls')
+d.text((x, y), '야르', INK + (255,), f2, anchor='ls')
+d.text((x + d.textlength('야르', f2), y), '07', SODIUM + (255,), f2, anchor='ls')
+d.rectangle((x + 8, y + 44, x + w - 8, y + 48), fill=SODIUM + (150,))
 d.text((W / 2, y + 112), '불러오는 중', STEEL + (255,), ImageFont.truetype(BODY, 34), anchor='ms')
 out = os.path.normpath(os.path.join(ROOT, 'boot.png'))
 im.save(out, optimize=True)
