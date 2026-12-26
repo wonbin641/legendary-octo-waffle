@@ -871,7 +871,7 @@ func _skill_face(k: String, c: Vector2, r: float, name: String) -> void:
 	if u > 0.0: touch_ui.draw_arc(c, r - 3.0, -PI / 2.0, -PI / 2.0 + TAU * clampf(u, 0.0, 1.0), 40, SODIUM if full else (Hud.SKILL[k][1] if w.on else Color(INK, 0.75)), 3.0)
 	if full: touch_ui.draw_arc(c, r + 2.5, 0, TAU, 40, Color(SODIUM, 0.6 + 0.3 * sin(time * 6.0)), 2.0)
 	_two_line(c, r, w.says(), name, SODIUM if full else INK, 13)
-## the reload button's face: the rounds in reserve over its name (∞: the pistol's never run out); reloading, an arc goes round as
+## the reload button's face: the rounds in reserve over its name; reloading, an arc goes round as
 ## the reload does; the magazine nearly empty with rounds to put in, an amber ring asks for it
 func _reload_face(c: Vector2, r: float, name: String) -> void:
 	var W: Dictionary = guns.w(); var st: Dictionary = guns.st(); var cap := int(W.get("mag", 0)); var res := float(st.reserve)

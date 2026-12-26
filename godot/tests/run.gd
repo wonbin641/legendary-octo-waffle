@@ -29,7 +29,8 @@ extends Node
 ## or its three parts side by side: duelyou (its ring, your cuts, guard, throwing back and step), duelhim (its boss), duelsee (the screen, your hand, 응애, 1-1's gift);
 ## headpop: a zombie's head bursting; rampart: stage 2-1's wall and its two hundred; colossus: stage 2-2's giant of the dead and
 ## his ruins (1.102.0), half a minute to a minute and a half; endless: stage 2-N, its nine guns, its three gates and its waves without
-## an end (1.107.0), a minute or so)
+## an end (1.107.0), a minute or so; rounds: every gun's rounds in reserve and the pistol's 1,080, what is said of them and what comes
+## after the last (1.109.0), a few seconds)
 
 var fails := 0
 var told := 0   # the checks told in this run (ok or FAIL)
@@ -39,7 +40,7 @@ var told := 0   # the checks told in this run (ok or FAIL)
 var final_mode := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "closing", "tame", "pc", "arms", "finest", "shut", "edge", "starting", "ship", "patrol", "men", "bugs", "duel", "duelyou", "duelhim", "duelsee", "worn", "endless", "undead", "name"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "closing", "tame", "pc", "arms", "finest", "shut", "edge", "starting", "ship", "patrol", "men", "bugs", "duel", "duelyou", "duelhim", "duelsee", "worn", "endless", "undead", "name", "rounds"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -142,7 +143,7 @@ class HudMain:
 	var pad_on := false; var pad_ps := false; var hudd = null; var view: Node3D = null; var sway := Vector2.ZERO   # (what 1-3's light-saber asks after too, 1.107.0)
 	var f_title: Font; var f_body: Font; var f_bold: Font; var f_mono: Font
 	func key_hint() -> String: return ""
-	func press_by(what: String) -> String: return {"turret": "X 키로", "wind": "Q 키로", "cry": "B 키로", "whisper": "Q 키로", "wings": "B 키로"}.get(what, what)   # (Main.press_by's words on a keyboard)
+	func press_by(what: String) -> String: return {"turret": "X 키로", "wind": "Q 키로", "cry": "B 키로", "whisper": "Q 키로", "wings": "B 키로", "melee": "V 키로"}.get(what, what)   # (Main.press_by's words on a keyboard)
 	var page := Vector2(915, 412)   # (a phone's)
 	func _touch_rects() -> Dictionary: return load("res://scripts/main.gd").touch_rects_for(page, safe_in)
 	func anti_pill(held := false) -> Rect2: return load("res://scripts/main.gd").anti_pill_for(page, safe_in, f_bold.get_string_size("해독약 사용 (2)" if game.antidotes > 0 or held else "해독약 없음", HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x)
@@ -269,6 +270,7 @@ func _only(names: String) -> void:
 			"worn": _worn()   # (the docks' containers, cranes and crates grown old: their paint, their rust, nothing that shines)
 			"endless": await _endless()   # (stage 2-N: the endless waves, the guns that stay where they are)
 			"name": _name108()   # (the game's name, wherever it is said, and the folder its saves stay in)
+			"rounds": _rounds109()   # (the rounds in reserve: as they were, and the pistol's 1,080)
 	if told == 0 and not final_mode: print("nothing told: the checks of these blocks are all the final test's now (noshop's since 1.93.0): res://tests/final/final.tscn -- --only=" + names)
 	_finish()
 
@@ -422,9 +424,8 @@ func _ready() -> void:
 		g.reset(all); pl.reset(0, 6, 0); pl.pitch = 1.2; pl.update(0.0, cam, 0.0); g.cur = f.id; g.cooldown = 0.0
 		g.trigger = true; g.trigger_edge = true; step.call(f.sec); g.trigger = false
 		var s2: Dictionary = g.wstate[f.id]
-		# (1.85.0, the owner's "모든 총 예비탄창 절반으로 줄여": the port's reserves half the browser game's, so what is left is what the
-		# browser game's had left less the half it never carried: balance_overrides.json)
-		var res_ok: bool = (s2.reserve == INF) if str(f.reserve) == "inf" else (s2.reserve == int(f.reserve) - (int(ref.weapons[f.id].reserve) - int(Weapons.LIST[f.id].reserve)))
+		# (the pistol's had no end there and are 1,080 here since 1.109.0, the owner's: none of them in the gun yet after its one shot)
+		var res_ok: bool = s2.reserve == (int(Weapons.LIST[f.id].reserve) if str(f.reserve) == "inf" else int(f.reserve))
 		var want_mag := int(f.mag); var want_hot: bool = f.hot; var want_rl: bool = f.reloading; var why := ""
 		if f.id == "lmg":   # (the owner's heat rule since 1.34.0, where the browser game emptied its box of 240 in one go and overheated; its box of 120 since
 			# 1.43.3 and the jam at 100°C since 1.45.0: at this step's 15 shots a second the 100th shot jams it at 6.7 s, 20 left in the box; free again at
@@ -467,10 +468,10 @@ func _ready() -> void:
 		final_check("jammed, another gun in the hands and back, and the machine gun is cold and fires again at once",
 			lh_jam2 and lh_after > 3 and absf(g.heat_deg() - float(lh_after)) < 1e-3, [lh_jam2, lh_after, g.heat_deg()])
 		g.wstate.lmg.mag = 0; g.start_reload()
-		# (1.85.0, the owner's "모든 총 예비탄창 절반으로 줄여": 600 carried, the 1200 of before halved)
-		step.call(5.3); final_check("the machine gun's reload takes 5.2 s and fills the box: 120 from the 600", g.reload_t == 0.0 and g.wstate.lmg.mag == 120 and g.wstate.lmg.reserve == 480, [g.wstate.lmg.mag, g.wstate.lmg.reserve])
-		final_check("the machine gun's box holds 120 (1.43.3, the owner's rule; the browser game's 240): a fresh one 120 and 600 more, and its words say so",
-			lmg_box == 120 and int(lh_fresh[0]) == 120 and float(lh_fresh[1]) == 600.0 and str(Weapons.LIST.lmg.note).begins_with("탄창 120발 · "), [lmg_box, lh_fresh, Weapons.LIST.lmg.note])
+		# (1200 carried again since 1.109.0, the owner's; 600 from 1.85.0 on)
+		step.call(5.3); final_check("the machine gun's reload takes 5.2 s and fills the box: 120 from the 1200", g.reload_t == 0.0 and g.wstate.lmg.mag == 120 and g.wstate.lmg.reserve == 1080, [g.wstate.lmg.mag, g.wstate.lmg.reserve])
+		final_check("the machine gun's box holds 120 (1.43.3, the owner's rule; the browser game's 240): a fresh one 120 and 1200 more, and its words say so",
+			lmg_box == 120 and int(lh_fresh[0]) == 120 and float(lh_fresh[1]) == 1200.0 and str(Weapons.LIST.lmg.note).begins_with("탄창 120발 · "), [lmg_box, lh_fresh, Weapons.LIST.lmg.note])
 		# (1.43.3: when the box's last shot is the one that jams it, the reload an emptied gun takes by itself a quarter second on waits the jam out, and
 		# comes then; since 1.45.0 a full box jams at its 100th, so here the box has 100 left, fired in one go from cold)
 		g.reset(all); pl.reset(0, 6, 0); pl.pitch = 1.2; pl.update(0.0, cam, 0.0); g.cur = "lmg"; g.cooldown = 0.0; g.wstate.lmg.mag = 100; g.trigger = true; lh_n = 0
@@ -480,7 +481,7 @@ func _ready() -> void:
 		step.call(4.8); var ar_still: bool = g.wstate.lmg.hot and g.reload_t == 0.0; step.call(0.4); var ar_on: bool = not g.wstate.lmg.hot and g.reload_t > 0.0
 		step.call(5.3)
 		final_check("100 left in the box, fired in one go from cold: its last shot jams the machine gun, the reload waits out the six seconds and then comes by itself (5.2 s), the box full again",
-			ar_shots == 100 and ar_wait and ar_still and ar_on and g.reload_t == 0.0 and g.wstate.lmg.mag == 120 and g.wstate.lmg.reserve == 480 and not g.wstate.lmg.hot, [ar_shots, ar_wait, ar_still, ar_on, g.wstate.lmg.mag, g.wstate.lmg.reserve])
+			ar_shots == 100 and ar_wait and ar_still and ar_on and g.reload_t == 0.0 and g.wstate.lmg.mag == 120 and g.wstate.lmg.reserve == 1080 and not g.wstate.lmg.hot, [ar_shots, ar_wait, ar_still, ar_on, g.wstate.lmg.mag, g.wstate.lmg.reserve])
 		g.auto_reload = false
 		var hb0 := Hud.heat_color(0.0); var hb5 := Hud.heat_color(0.5); var hb1 := Hud.heat_color(1.0); var hbr := Hud.heat_rect(Vector2(1280, 720), false); var hbt := Hud.heat_rect(Vector2(900, 405), true)
 		final_check("the machine gun's heat bar: a third of the screen wide, at the bottom middle (a phone's too); yellow when cool, orange halfway, a bright red at 100°C",
@@ -491,8 +492,8 @@ func _ready() -> void:
 	# only by 5.3 s)
 	g.reset(all); pl.reset(0, 6, 0); pl.update(0.0, cam, 0.0); g.cur = "lmg"; g.wstate.lmg.mag = 0; g.start_reload()
 	step.call(5.1); var lmgr_mid := [g.reload_t > 0.0, int(g.wstate.lmg.mag)]; step.call(0.2)
-	final_check("the machine gun's reload takes its 5.2 s: still at it at 5.1 s, its box empty; at 5.3 s done, 120 in it from the 600",
-		lmgr_mid == [true, 0] and g.reload_t == 0.0 and int(g.wstate.lmg.mag) == 120 and int(g.wstate.lmg.reserve) == 480, [lmgr_mid, g.wstate.lmg.mag, g.wstate.lmg.reserve])
+	final_check("the machine gun's reload takes its 5.2 s: still at it at 5.1 s, its box empty; at 5.3 s done, 120 in it from the 1200",
+		lmgr_mid == [true, 0] and g.reload_t == 0.0 and int(g.wstate.lmg.mag) == 120 and int(g.wstate.lmg.reserve) == 1080, [lmgr_mid, g.wstate.lmg.mag, g.wstate.lmg.reserve])
 	# a blow right after a gun's last shot: the reload the emptied gun takes by itself waits the blow out and comes then (1.76.1,
 	# the review's E-12: it was lost, the gun empty till the trigger or R)
 	g.reset(all); pl.reset(0, 6, 0); pl.update(0.0, cam, 0.0); g.auto_reload = true; g.cur = "pistol"; g.cooldown = 0.0; g.wstate.pistol.mag = 1
@@ -593,7 +594,7 @@ func _ready() -> void:
 		g.reset(all); pl.reset(0, 6, 0); pl.pitch = -0.7; pl.update(0.0, cam, 0.0); g.cur = "rocket"; g.cooldown = 0.0
 		g.trigger = true; g.trigger_edge = true; step.call(1.0); g.trigger = false
 		final_check("a rocket into the ground nearby hurts you (35-100% of 500)", pl.hp < 1000.0 and pl.hp >= 500.0, pl.hp)
-		final_check("one rocket in the tube, five carried (the browser game's eleven halved and put down, the owner's since 1.85.0: six in all)", Weapons.LIST.rocket.mag == 1 and Weapons.LIST.rocket.reserve == 5)
+		final_check("one rocket in the tube, eleven carried", Weapons.LIST.rocket.mag == 1 and Weapons.LIST.rocket.reserve == 11)
 	# a rocket fired at the ground at your feet: 35 to 100% of its 500 (1.76.1, the bug notes' 43: the final check beside it took any hurt)
 	g.reset(all); pl.reset(0, 6, 0); pl.pitch = -0.7; pl.update(0.0, cam, 0.0); g.cur = "rocket"; g.cooldown = 0.0
 	g.trigger = true; g.trigger_edge = true; step.call(1.0); g.trigger = false; var rk_lost := Player.MAX_HP - pl.hp
@@ -811,7 +812,7 @@ func _ready() -> void:
 			rg_own.ends_with("이미 가진 무기입니다") and rg_has.ends_with("이미 가진 무기입니다") and rg_twice.ends_with("이미 대여 중입니다") and rg_n == 1 and rg_m1 == rg_m - Weapons.rent("smg") and rg_m2 == rg_m1
 			and rg_none == "" and rg_m3 == rg_m and rg_dm == rg_m and rg_dc == rg_m and not Store.save.rented.has("shotgun"), [rg_own, rg_has, rg_twice, rg_n, rg_m1 - rg_m, rg_m3 - rg_m, rg_dm - rg_m, rg_dc - rg_m])
 		# ammo in a stage: no more than the gun's full reserve (the last pack only what still fits, for its share of the price); a rocket
-		# to 6 in all (12 till 1.85.0, when the owner had every reserve halved); the pistol's endless rounds: none to buy
+		# to 12 in all; the pistol's: not for sale (without end till 1.109.0)
 		var am_keep: Dictionary = g.wstate.smg.duplicate(); var am_res: int = int(Weapons.LIST.smg.reserve); g.wstate.smg.reserve = am_res - 30
 		var am_pk := Meta.ammo_pack("smg", g); var am_m0: int = Store.save.money; var am_msg := Meta.buy_ammo("smg", g); var am_m1: int = Store.save.money
 		var am_full: bool = int(g.wstate.smg.reserve) == am_res; var am_more := Meta.buy_ammo("smg", g)
@@ -5688,6 +5689,7 @@ func _ready() -> void:
 	await _endless()   # (1.107.0: stage 2-N, the dead without end, the guns that stay where they are and the gates, on a wall of its own)
 	await _undead_rules()   # (1.107.0: 2-1 lost as stage 2 is, and the dwarf's passive worth nothing in the zombies' stages, in stages of its own)
 	_name108()   # (1.108.0: the game's new name wherever it is said, and the saves where they always were)
+	_rounds109()   # (1.109.0: every gun's rounds in reserve as they were till 1.84.0, and the pistol's 1,080)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -11939,7 +11941,7 @@ func _coinlog() -> void:
 	var before := Store.coin_fix({"d0": D, "use": {"aa": 1}}, D)
 	var off_day := Store.coin_fix({"d0": D, "use": {}, "t0": T0 + 86400}, D + 1)
 	var kept_on := Store.coin_fix({"d0": D, "use": {}, "t0": float(T0)}, D + 4)
-	check("1.91.0: a new player's coins keep the second they began (t0: 10:00:00 in Korea on their first day); a record from before 1.91.0 has none, and stays as 1.80.0 wrote it; a t0 kept only while it falls on the coins' first day",
+	final_check("1.91.0: a new player's coins keep the second they began (t0: 10:00:00 in Korea on their first day); a record from before 1.91.0 has none, and stays as 1.80.0 wrote it; a t0 kept only while it falls on the coins' first day",
 		fresh == {"d0": D, "use": {}, "t0": T0} and before == {"d0": D, "use": {"aa": 1}} and off_day == {"d0": D, "use": {}} and kept_on == {"d0": D, "use": {}, "t0": T0}, [fresh, before, off_day, kept_on])
 	# ---- a coin used: when, where, in which mode, which coin
 	Store.save.coin = {"d0": D, "use": {}, "buy": {o1: 2}, "tbuy": {o2: 1}, "t0": T0}
@@ -11951,7 +11953,7 @@ func _coinlog() -> void:
 		oks.push_back(Store.use_coin(stages[i]))
 		if i < 8: want_log.push_back([int(floor(float(now[0]) * 1000.0)), stages[i], ["fe", "fe", "fe", "fe", "fe", "th", "bh", "bh"][i]])
 	var rec := Store.coin_fix(Store.save.coin, D)
-	check("1.91.0 (the owner's: \"어디스테이지에서 몇시에 코인 몇개를 썼고\"): each coin used goes into the coin history with the millisecond it was used, the stage (its inner number) and a word for its kind and mode (f free, t bought in a test, b bought; e 이지모드, h 하드모드), oldest first; none in hand, nothing used and nothing written",
+	final_check("1.91.0 (the owner's: \"어디스테이지에서 몇시에 코인 몇개를 썼고\"): each coin used goes into the coin history with the millisecond it was used, the stage (its inner number) and a word for its kind and mode (f free, t bought in a test, b bought; e 이지모드, h 하드모드), oldest first; none in hand, nothing used and nothing written",
 		oks == [true, true, true, true, true, true, true, true, false] and rec.get("log") == want_log and rec.use == {"cc": 5} and rec.get("tspent") == {"cc": 1} and rec.get("spent") == {"cc": 2}, [oks, rec.get("log"), want_log])
 	# ---- the history kept in shape: what a player could write into a save, the latest 100, each once
 	var junk := Store._log_fix([[1797382800000, 20, "fe"], [1797382800000, 20, "fe"], [-5, 1, "fe"], [1797382801000, 1000, "fe"], [1797382802000, 3, "FE"], [1797382803000, 3, "fe", 1],
@@ -11960,14 +11962,14 @@ func _coinlog() -> void:
 	for i in 130: lots.push_back([1797382800000 + i * 1000, 9, "fe"])
 	lots.shuffle()
 	var capped := Store._log_fix(lots)
-	check("the coins used, kept in shape (a player can edit the save): each [a time after 1970 and before the year 5000 in ms, a stage 0 to 999, 1 to 4 lower-case letters], each once, oldest first; whatever else goes; of 130 the latest 100 kept (Store.LOG_KEEP)",
+	final_check("the coins used, kept in shape (a player can edit the save): each [a time after 1970 and before the year 5000 in ms, a stage 0 to 999, 1 to 4 lower-case letters], each once, oldest first; whatever else goes; of 130 the latest 100 kept (Store.LOG_KEEP)",
 		junk == [[1797382799000, 0, "tex"], [1797382800000, 20, "fe"], [1797382804000, 3, "bh"]] and capped.size() == Store.LOG_KEEP and capped[0] == [1797382830000, 9, "fe"] and capped.back() == [1797382929000, 9, "fe"], [junk, capped.size(), capped.slice(0, 2)])
 	# ---- two records as one: all of both's coins used, each once, in any order; another's bought ones never come along
 	var a := {"d0": D + 1, "use": {"aa": 2}, "buy": {o1: 10}, "spent": {"aa": 1}, "t0": T0 + 86400 + 60, "log": [[1797469300000, 20, "fe"], [1797469400000, 17, "fe"], [1797469500000, 9, "be"]]}
 	var b := {"d0": D, "use": {"bb": 1}, "buy": {o1: 10}, "t0": T0 + 5, "log": [[1797469400000, 17, "fe"], [1797383000000, 4, "fh"]]}
 	var ab := Store.coin_merge(a, b); var ba := Store.coin_merge(b, a); var abab := Store.coin_merge(ab, ab); var paid_b := Store.coin_merge(a, b, true)
 	var own := Store.coin_own(ab); var own_none := Store.coin_own({"d0": D, "use": {}, "log": [[1797469500000, 9, "be"]]})
-	check("two records of one player's coins as one: the coins used, all of both's and each once (4), the earlier start and its second (the other's t0 falls on another day: gone), the same whichever is first and however often; another account's progress laid in this one's place (b_paid): its bought coins used alone (a's bought one goes), the free ones of both; a guest's record: the free ones' lines alone (none left: no log at all)",
+	final_check("two records of one player's coins as one: the coins used, all of both's and each once (4), the earlier start and its second (the other's t0 falls on another day: gone), the same whichever is first and however often; another account's progress laid in this one's place (b_paid): its bought coins used alone (a's bought one goes), the free ones of both; a guest's record: the free ones' lines alone (none left: no log at all)",
 		ab.get("log") == [[1797383000000, 4, "fh"], [1797469300000, 20, "fe"], [1797469400000, 17, "fe"], [1797469500000, 9, "be"]] and ab.get("t0") == T0 + 5 and ab.d0 == D
 		and ba.get("log") == ab.get("log") and ba.get("t0") == ab.get("t0") and abab == ab
 		and paid_b.get("log") == [[1797383000000, 4, "fh"], [1797469300000, 20, "fe"], [1797469400000, 17, "fe"]]
@@ -11978,7 +11980,7 @@ func _coinlog() -> void:
 		{"o": o1, "n": 10, "kept": 10, "cur": "KRW", "amount": "5000", "test": false, "state": "paid", "method": "카드", "paid": T0 + 125, "back": -1}]
 	var lines := Store.coin_history(hc, D + 3, orders)
 	var brief := lines.map(func(l): return [l.k, int(l.n), float(l.t) - MID, l.sure])
-	check("the coin history's lines, newest first: a coin used in 5 장난감 방 (13:45:30.25 on the fourth day) and that day's free coin at midnight; the 3 bought in dollars refunded (09:00) and bought (08:30); a free coin at midnight; one used in 5-3 거실 (21:15:07); a free coin; the 10 bought in won (10:02:05) and the five at first, the second the coins began (10:00:00); one used of which no time is kept (3 used, 2 written)",
+	final_check("the coin history's lines, newest first: a coin used in 5 장난감 방 (13:45:30.25 on the fourth day) and that day's free coin at midnight; the 3 bought in dollars refunded (09:00) and bought (08:30); a free coin at midnight; one used in 5-3 거실 (21:15:07); a free coin; the 10 bought in won (10:02:05) and the five at first, the second the coins began (10:00:00); one used of which no time is kept (3 used, 2 written)",
 		brief == [["use", -1, 3 * 86400.0 + 49530.25, true], ["day", 1, 3 * 86400.0, true], ["back", -3, 2 * 86400.0 + 32400.0, true], ["buy", 3, 2 * 86400.0 + 30600.0, true], ["day", 1, 2 * 86400.0, true],
 			["use", -1, 86400.0 + 76507.0, true], ["day", 1, 86400.0, true], ["buy", 10, 36125.0, true], ["start", 5, 36000.0, true], ["old", -1, Store.OLD_T - MID, false]]
 		and lines[0].st == 9 and lines[0].m == "h" and lines[0].p == "f" and lines[2].o == o2 and lines[2].cur == "USD", brief)
@@ -11992,12 +11994,12 @@ func _coinlog() -> void:
 		and Store.coin_used(gone_c) == 1, [gone_c.log, gone_l, gone_w])
 	var no_t0 := Store.coin_history({"d0": D, "use": {}}, D)
 	var long := Store.coin_history({"d0": D, "use": {}}, D + 3700)
-	check("the coins' start with no second kept (a record from before 1.91.0): at its day's midnight, not sure (시각 모름); a free coin a day for 3,700 days: the latest 3,660 a line each, the 40 before them as one line, not sure",
+	final_check("the coins' start with no second kept (a record from before 1.91.0): at its day's midnight, not sure (시각 모름); a free coin a day for 3,700 days: the latest 3,660 a line each, the 40 before them as one line, not sure",
 		no_t0.size() == 1 and no_t0[0].k == "start" and float(no_t0[0].t) == MID and not no_t0[0].sure
 		and long.size() == Store.DAY_LINES + 2 and long[Store.DAY_LINES].k == "day" and int(long[Store.DAY_LINES].n) == 40 and not long[Store.DAY_LINES].sure and float(long[Store.DAY_LINES].t) == MID + 86400.0
 		and float(long[0].t) == MID + 3700.0 * 86400.0 and long.slice(0, Store.DAY_LINES).all(func(l): return l.k == "day" and int(l.n) == 1 and l.sure), [no_t0, long.size(), long[Store.DAY_LINES]])
 	var words := [Ui.kst_text(MID + 36000.0 + 7.9), Ui.coinlog_words(lines[0]), Ui.coinlog_words(lines[2]), Ui.coinlog_words(lines[3]), Ui.coinlog_words(lines[7]), Ui.coinlog_words(lines[8]), Ui.coinlog_words(lines[9]), Ui.coinlog_words(no_t0[0]), Ui.coinlog_words(long[Store.DAY_LINES])]
-	check("the history in words, to the second in Korea's time (2026년 12월 16일 (수) 10:00:07): where (5 장난감 방), the mode, which coin; what was bought, its price and how it was paid (PayPal for dollars, Toss's word for won), refunded; the five at first; what has no time (시각 모름)",
+	final_check("the history in words, to the second in Korea's time (2026년 12월 16일 (수) 10:00:07): where (5 장난감 방), the mode, which coin; what was bought, its price and how it was paid (PayPal for dollars, Toss's word for won), refunded; the five at first; what has no time (시각 모름)",
 		words == [["2026년 12월 16일 (수)", "10:00:07"], ["코인 사용 · 5 장난감 방", "하드모드 · 무료 코인", "13:45:30"], ["환불 · 코인 3개", "결제가 취소되어 빠졌어요 · $1.00 · PayPal", "09:00:00"], ["코인 3개 구매", "$1.00 · PayPal", "08:30:00"],
 			["코인 10개 구매", "5,000원 · 카드", "10:02:05"], ["처음 받은 무료 코인", "코인을 처음 받은 때", "10:00:00"], ["시각이 남지 않은 사용", "1.91.0 전에 썼거나, 최근 100번보다 오래된 사용", ""],
 			["처음 받은 무료 코인", "받은 날만 남아 있어요 (1.91.0 전에 받음)", ""], ["매일 무료 코인 40일치", "오래된 것은 한 줄로 모았어요", ""]], words)
@@ -12013,7 +12015,7 @@ func _coinlog() -> void:
 	await C.order(o2, 3, "USD"); srv.pay(o2, int(MID) + 2 * 86400 + 30600); srv.refund(o2, 0, int(MID) + 2 * 86400 + 32400)
 	await C.order(o3, 30, "KRW")   # (never paid: not in the history)
 	var got: Dictionary = await C.orders()
-	check("the coins bought as the server has them (Cloud.orders, GET /shop/orders): signed out none asked for (401, nothing sent); signed in, the account's orders paid or refunded, newest first, each its coins, what it still holds, its money and price, how it was paid, when paid and when refunded (-1: not); one never paid, not there",
+	final_check("the coins bought as the server has them (Cloud.orders, GET /shop/orders): signed out none asked for (401, nothing sent); signed in, the account's orders paid or refunded, newest first, each its coins, what it still holds, its money and price, how it was paid, when paid and when refunded (-1: not); one never paid, not there",
 		out_ask == {"ok": false, "status": 401} and calls_out == 0 and up.ok and got == {"ok": true, "orders": orders}, [out_ask, calls_out, got])
 	# ---- the screen, from the coin shop's foot: the coins now, how they came and went, each day's lines
 	Store.set_mode("easy"); now[0] = MID + 86400.0 + 76507.0; Store.use_coin(20)
@@ -12029,10 +12031,10 @@ func _coinlog() -> void:
 	var opened := [u.cur, u.screens["coinlog"].get_meta("title").text, u.screens["coinlog"].get_meta("code").text]
 	var top: Array = u.cl_body.find_children("*", "Label", true, false).slice(0, 3).map(func(l): return (l as Label).text)
 	var rows := _cl_rows(u)
-	check("1.91.0: the coin shop's foot has 코인 내역 beside 닫기, and it opens the coin history (코인 내역, YRD-LOG): the coins now (16), how many came free (5 and one a day: 8), were bought (10) and used (2), that the times are Korea's and when the next free one comes",
+	final_check("1.91.0: the coin shop's foot has 코인 내역 beside 닫기, and it opens the coin history (코인 내역, YRD-LOG): the coins now (16), how many came free (5 and one a day: 8), were bought (10) and used (2), that the times are Korea's and when the next free one comes",
 		log_b.text == "코인 내역" and opened == ["coinlog", "코인 내역", "YRD-LOG"]
 		and top == ["지금 코인 16개", "받은 무료 코인 8개 · 산 코인 10개 · 쓴 코인 2개", "시각은 모두 한국 시각이에요 · 다음 무료 코인은 2026년 12월 20일 (일) 00:00:00"], [log_b.text, opened, top])
-	check("the coin history's lines under their days, newest first, each day's heading with what came and went that day: to the second (13:45:30), where (5 장난감 방, 5-3 거실), the mode and which coin; each day's free coin at midnight; bought (+10, 5,000원 · 카드; +3, $1.00 · PayPal) and refunded (−3); the five at first",
+	final_check("the coin history's lines under their days, newest first, each day's heading with what came and went that day: to the second (13:45:30), where (5 장난감 방, 5-3 거실), the mode and which coin; each day's free coin at midnight; bought (+10, 5,000원 · 카드; +3, $1.00 · PayPal) and refunded (−3); the five at first",
 		rows == ["# 2026년 12월 19일 (토) | +1  −1", "13:45:30 | 코인 사용 · 5 장난감 방 | 하드모드 · 무료 코인 | −1", "00:00:00 | 매일 무료 코인 | 한국 시각 자정마다 1개 | +1",
 			"# 2026년 12월 18일 (금) | +4  −3", "09:00:00 | 환불 · 코인 3개 | 결제가 취소되어 빠졌어요 · $1.00 · PayPal | −3", "08:30:00 | 코인 3개 구매 | $1.00 · PayPal | +3", "00:00:00 | 매일 무료 코인 | 한국 시각 자정마다 1개 | +1",
 			"# 2026년 12월 17일 (목) | +1  −1", "21:15:07 | 코인 사용 · 5-3 거실 | 이지모드 · 무료 코인 | −1", "00:00:00 | 매일 무료 코인 | 한국 시각 자정마다 1개 | +1",
@@ -12043,7 +12045,7 @@ func _coinlog() -> void:
 	(tab.call("buy") as Button).pressed.emit(); var r_buy := _cl_rows(u)
 	(tab.call("got") as Button).pressed.emit(); var r_got := _cl_rows(u); var got_on: bool = (tab.call("got") as Button).get_theme_stylebox("normal").bg_color == Ui.SODIUM
 	(tab.call("all") as Button).pressed.emit(); var r_all := _cl_rows(u)
-	check("the history's tabs: 쓴 코인 the coins used alone, 산 코인 those bought and refunded alone, 받은 코인 the free ones alone (the tab chosen in the amber), 전체 all again",
+	final_check("the history's tabs: 쓴 코인 the coins used alone, 산 코인 those bought and refunded alone, 받은 코인 the free ones alone (the tab chosen in the amber), 전체 all again",
 		r_use == ["# 2026년 12월 19일 (토) | −1", rows[1], "# 2026년 12월 17일 (목) | −1", rows[8]] and r_buy == ["# 2026년 12월 18일 (금) | +3  −3", rows[4], rows[5], "# 2026년 12월 16일 (수) | +10", rows[11]]
 		and r_got == ["# 2026년 12월 19일 (토) | +1", rows[2], "# 2026년 12월 18일 (금) | +1", rows[6], "# 2026년 12월 17일 (목) | +1", rows[9], "# 2026년 12월 16일 (수) | +5", rows[12]] and got_on and r_all == rows, [r_use, r_buy, r_got, r_all])
 	# ---- the rows take the focus, the list follows it; its ring only for a key's or a pad's move
@@ -12051,7 +12053,7 @@ func _coinlog() -> void:
 	u.title_keyed = false; row0.grab_focus(); var ring_mouse: bool = (row0.get_theme_stylebox("panel") as StyleBoxFlat).border_color == Ui.SODIUM
 	u.title_keyed = true; row0.release_focus(); row0.grab_focus(); var ring_key: bool = (row0.get_theme_stylebox("panel") as StyleBoxFlat).border_color == Ui.SODIUM
 	row0.release_focus(); var ring_gone: bool = (row0.get_theme_stylebox("panel") as StyleBoxFlat).border_color == Ui.SODIUM; u.title_keyed = false
-	check("the history's rows take the focus (a keyboard's arrows, a pad), the list following it to keep it in sight; its amber ring only for a key's or a pad's move, never a click's or a finger's, gone as the focus goes",
+	final_check("the history's rows take the focus (a keyboard's arrows, a pad), the list following it to keep it in sight; its amber ring only for a key's or a pad's move, never a click's or a finger's, gone as the focus goes",
 		row0.focus_mode == Control.FOCUS_ALL and (u.cl_body.get_parent() as ScrollContainer).follow_focus and not ring_mouse and ring_key and not ring_gone, [ring_mouse, ring_key, ring_gone])
 	# ---- 더 보기: 60 lines at a time
 	now[0] = MID + 100.0 * 86400.0 + 3600.0; u.cl_orders = {}; u.render_coinlog(); await get_tree().process_frame; await get_tree().process_frame
@@ -12061,7 +12063,7 @@ func _coinlog() -> void:
 	var more_said := more_b.text
 	more_b.pressed.emit(); var page2 := _cl_rows(u).filter(func(r): return not r.begins_with("# ")).size()
 	var more_left: bool = u.cl_body.find_children("*", "Button", true, false).any(func(x): return str(x.get_meta("cl", "")) == "more")
-	check("a long history drawn 60 lines at a time: 더 보기 says how many lines are left and brings the next 60 (106 lines: 60, then all; no 더 보기 left)",
+	final_check("a long history drawn 60 lines at a time: 더 보기 says how many lines are left and brings the next 60 (106 lines: 60, then all; no 더 보기 left)",
 		n_lines == 106 and page1 == Ui.CL_PAGE and more_said == "더 보기 · 46줄 남음" and page2 == 106 and not more_left, [n_lines, page1, more_said, page2, more_left])
 	now[0] = MID + 3.0 * 86400.0 + 50000.0; u.cl_show = Ui.CL_PAGE
 	# ---- the purchases' line: the server not reached (다시 시도), signed out (로그인), no account to have (none)
@@ -12071,7 +12073,7 @@ func _coinlog() -> void:
 	var retry: Button = u.cl_body.find_children("*", "Button", true, false).filter(func(x): return (x as Button).text == "다시 시도")[0]
 	retry.pressed.emit(); await get_tree().process_frame; await get_tree().process_frame
 	var r_back := _cl_rows(u)
-	check("the server not reached: the history says the coins bought could not be had, with 다시 시도 (the rest of it there all the same, nothing bought among it); tried again, they are",
+	final_check("the server not reached: the history says the coins bought could not be had, with 다시 시도 (the rest of it there all the same, nothing bought among it); tried again, they are",
 		w_down.has("산 코인 기록을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.") and w_down.has("[다시 시도]") and not r_down.any(func(r): return r.contains("구매") or r.contains("환불")) and r_down.has(rows[1]) and r_back == rows, [w_down, r_down, r_back])
 	# ---- at every size the touch rules name: as it stands, the server not reached, signed out
 	var sizes := [[Vector2(915, 412), [0.0, 0.0, 0.0, 0.0], true], [Vector2(780, 360), [0.0, 0.0, 0.0, 0.0], true], [Vector2(740, 320), [0.0, 0.0, 0.0, 0.0], true],
@@ -12086,7 +12088,7 @@ func _coinlog() -> void:
 		if not (a1.is_empty() and a2.is_empty()): bad.push_back([sz[0], sz[1], a1, a2])
 		for n in u.screens["coinlog"].find_children("*", "", true, false):
 			if (n is Label or n is Button) and (n as Control).is_visible_in_tree() and (n as Control).get_theme_font_size("font_size") < 11: small.push_back([sz[0], u._who(n)])
-	check("the coin history at every size the touch rules name (a phone 915 x 412, a Galaxy 780 x 360, a low phone 740 x 320, a tablet zoomed 915 x 572, a computer 1280 x 720, a camera hole 32 left and 24 right), as it stands and with the server not reached: nothing off the screen, squeezed, under 44 px or on another, nothing in the cut-outs, no letters under 11 px",
+	final_check("the coin history at every size the touch rules name (a phone 915 x 412, a Galaxy 780 x 360, a low phone 740 x 320, a tablet zoomed 915 x 572, a computer 1280 x 720, a camera hole 32 left and 24 right), as it stands and with the server not reached: nothing off the screen, squeezed, under 44 px or on another, nothing in the cut-outs, no letters under 11 px",
 		bad.is_empty() and small.is_empty(), [bad, small])
 	u.size = Vector2(1280, 720); u.safe = [0.0, 0.0, 0.0, 0.0]; u.is_touch = false
 	await C.sign_out(); u.cl_orders = {}; u.render_coinlog(); await get_tree().process_frame; await get_tree().process_frame
@@ -12103,7 +12105,7 @@ func _coinlog() -> void:
 	u.back(); var back_log := u.cur
 	C.base = ""; u.render_coinlog(); var w_none := _cl_said(u); C.base = "http://check"
 	u.back(); var backed := u.cur
-	check("signed out: the history keeps the free coins' lines (the coins used as well: 5 장난감 방, 5-3 거실), never the account's bought ones, and says the coins bought are the account's, with 로그인 (the account's screen, and back); with no account to have, no word of it; nothing off the screen at any size; 닫기 back to the coin shop",
+	final_check("signed out: the history keeps the free coins' lines (the coins used as well: 5 장난감 방, 5-3 거실), never the account's bought ones, and says the coins bought are the account's, with 로그인 (the account's screen, and back); with no account to have, no word of it; nothing off the screen at any size; 닫기 back to the coin shop",
 		w_out.has("산 코인은 계정에 들어가요. 로그인하면 산 기록도 볼 수 있어요.") and w_out.has("[로그인]") and r_out.has(rows[1]) and r_out.has(rows[8]) and not r_out.any(func(r): return r.contains("구매") or r.contains("환불"))
 		and bad_out.is_empty() and to_login == ["account", "in"] and back_log == "coinlog" and not w_none.any(func(w): return str(w).contains("로그인")) and backed == "coins", [w_out, r_out, bad_out, to_login, back_log, w_none, backed])
 	await get_tree().process_frame; await get_tree().process_frame
@@ -16101,7 +16103,7 @@ func _village_music() -> void:
 			var p: AudioStreamPlayer = M._z[s][k]; var st: AudioStream = p.stream
 			if not (st is AudioStreamOggVorbis) or absf(st.get_length() - 64.0 * (Z if s == "z" else ZH)) > 1e-4 or not (st as AudioStreamOggVorbis).loop or p.bus != &"Music": bad.push_back("%s_%s" % [s, k])
 	var wd: AudioStream = M._z_wind.stream; var sc: AudioStream = M._z_sting.stream
-	check(H + "its files (tools/make_village_music.py): the night's set at 88 beats a minute (a drone, a heartbeat) and the horde's at 124 (drone, heartbeat, iron, strings), 16 bars each to the sample, going round whole on the music's bus; one wind for both, as long as the night's; the metal's screech once, under 4 s",
+	final_check(H + "its files (tools/make_village_music.py): the night's set at 88 beats a minute (a drone, a heartbeat) and the horde's at 124 (drone, heartbeat, iron, strings), 16 bars each to the sample, going round whole on the music's bus; one wind for both, as long as the night's; the metal's screech once, under 4 s",
 		bad.is_empty() and Music.Z_SETS == {"z": ["drone", "pulse"], "zh": ["drone", "pulse", "perc", "strings"]} and wd is AudioStreamOggVorbis and (wd as AudioStreamOggVorbis).loop and absf(wd.get_length() - 64.0 * Z) < 1e-4
 		and sc is AudioStreamOggVorbis and not (sc as AudioStreamOggVorbis).loop and sc.get_length() < 4.0 and M._z_wind.bus == &"Music" and M._z_sting.bus == &"Music", [bad, wd.get_length() if wd != null else -1.0, sc.get_length() if sc != null else -1.0])
 	# ---- its mix, read from the tool that made it
@@ -16118,12 +16120,12 @@ func _village_music() -> void:
 		for st: String in Music.Z_MIX:
 			var a: Dictionary = Music.Z_MIX[st]; var b: Dictionary = (py_mix as Dictionary).get(st, {})
 			if a.size() != b.size() or not a.keys().all(func(k: String) -> bool: return b.has(k) and absf(float(a[k][0]) - float(b[k][0])) < 1e-9 and absf(float(a[k][1]) - float(b[k][1])) < 1e-9): same = false
-	check(H + "the four states' mix is tools/make_village_music.py's, number for number (read from the tool itself: so the loudness it and tools/check_village_music.py measure is the game's)", same and Music.Z_MIX.keys() == ["idle", "near", "hunt", "breach"], py_mix)
+	final_check(H + "the four states' mix is tools/make_village_music.py's, number for number (read from the tool itself: so the loudness it and tools/check_village_music.py measure is the game's)", same and Music.Z_MIX.keys() == ["idle", "near", "hunt", "breach"], py_mix)
 	# ---- going in
 	run.call({}, 2.5); M.log.clear(); M.update(dt, at.call(0, INF), dt); var s0: Dictionary = M.status()
 	var first: Array = [M._z.z.drone.volume_db, M._z_wind.volume_db]; var wind_pb := M._z_wind.get_stream_playback()
 	run.call(at.call(0, INF), 1.24); var half := M.z_fade; run.call(at.call(0, INF), 1.6); var s1: Dictionary = M.status()
-	check(H + "going in: the night's two and the wind from their start in the one frame, coming up from nothing over two and a half seconds; with nobody after you the drone and the wind only (the heartbeat going round at nothing); the horde's set not playing",
+	final_check(H + "going in: the night's two and the wind from their start in the one frame, coming up from nothing over two and a half seconds; with nobody after you the drone and the wind only (the heartbeat going round at nothing); the horde's set not playing",
 		s0.what == "village" and s0.z_on and s0.z_set == "z" and s0.playing == set_z and absf(float(s0.z_time)) < 1e-6 and first.all(func(v) -> bool: return float(v) < -40.0) and absf(half - 0.5) < 0.02 and s1.z_fade == 1.0 and s1.z_state == "idle"
 		and s1.playing == set_z and M._z.z.pulse.volume_db < -70.0 and absf(float(heard.call(M._z.z.drone)) - 0.75) < 0.01 and absf(float(heard.call(M._z_wind)) - 0.8) < 0.01, [s0, first, half, s1])
 	# ---- one of them near: the heartbeat
@@ -16132,7 +16134,7 @@ func _village_music() -> void:
 	var near_st := M.z_state; run.call(at.call(0, 28.1), 0.1); var far_st := M.z_state; run.call(at.call(1, 5.0), 6.0); var one_st := M.z_state
 	var up := true
 	for i in 4: up = up and float(pul[i + 1]) > float(pul[i]) + 0.05 and float(win[i + 1]) < float(win[i]) - 0.03
-	check(H + "one of them within 28 m: the heartbeat, louder the nearer it is (0.35 at 28 m to 0.85 at 8), and the wind stepping back (0.8 to 0.5); none that near, only the night again; one beside you is not a fight yet",
+	final_check(H + "one of them within 28 m: the heartbeat, louder the nearer it is (0.35 at 28 m to 0.85 at 8), and the wind stepping back (0.8 to 0.5); none that near, only the night again; one beside you is not a fight yet",
 		near_st == "near" and far_st == "idle" and one_st == "near" and up and absf(float(pul[0]) - 0.35) < 0.012 and absf(float(pul[4]) - 0.85) < 0.012 and absf(float(win[4]) - 0.5) < 0.012 and M.z_set == "z", [pul, win, near_st, far_st, one_st])
 	# ---- into a fight
 	run.call(at.call(0, 20.0), 6.0); M.log.clear(); var t_hunt := 0.0
@@ -16152,14 +16154,14 @@ func _village_music() -> void:
 	var h_mix := []
 	for q: Array in [[3, 0.3], [6, 0.6], [10, 1.0], [14, 1.0]]: run.call(at.call(q[0], 5.0), 6.0); h_mix.push_back([M.z_state, mix_is.call("hunt", q[1]), snappedf(M.z_level.perc, 0.001), snappedf(M.z_level.strings, 0.001)])
 	fire.call(0, 20.0, 8.0, 10.0); h_mix.push_back([M.z_state, mix_is.call("hunt", 0.0), snappedf(M.z_level.perc, 0.001), snappedf(M.z_level.strings, 0.001)])
-	check(H + "in a fight the iron and the strings are louder the more of them are close (0.6 to 0.9, 0.5 to 0.75, all of it at ten), and with none close but your gun going, at their least",
+	final_check(H + "in a fight the iron and the strings are louder the more of them are close (0.6 to 0.9, 0.5 to 0.75, all of it at ten), and with none close but your gun going, at their least",
 		h_mix.all(func(q: Array) -> bool: return q[0] == "hunt" and q[1]) and float(h_mix[0][2]) < float(h_mix[1][2]) and float(h_mix[1][3]) < float(h_mix[2][3]) and h_mix[4][2] == 0.6 and h_mix[4][3] == 0.5, h_mix)
 	M.log.clear(); var t_top: float = until.call(at.call(5, 4.0, true), func() -> bool: return mix_is.call("breach", 0.0), 3.0); var br_st := M.z_state
 	var t_sc: float = t_top + float(until.call(at.call(5, 4.0, true), func() -> bool: return M.log.has("screech"), 2.0)); var sc_at: float = off_grid.call(M.z_time, ZH); var sc_on := M._z_sting.playing
 	var t_hold: float = t_sc + float(until.call(at.call(3, 9.0), func() -> bool: return M.z_state != "breach", 12.0)); var br_after := M.z_state
 	run.call(at.call(5, 4.0, true), 6.0); var t_let: float = until.call(at.call(3, 9.0), func() -> bool: return M.z_state != "breach", 12.0); var once := M.log.count("screech")
 	run.call(at.call(3, 9.0), 14.0); run.call(at.call(5, 4.0, true), 1.0); var twice := M.log.count("screech")
-	check(H + "at the worst (the guide's broken barricade): every stem at its most in half a second, and the metal's screech on the horde's next beat; it lasts four seconds at the least and two and a half after the last of it, then the fight's levels again; the screech no sooner than 25 s after the last",
+	final_check(H + "at the worst (the guide's broken barricade): every stem at its most in half a second, and the metal's screech on the horde's next beat; it lasts four seconds at the least and two and a half after the last of it, then the fight's levels again; the screech no sooner than 25 s after the last",
 		br_st == "breach" and t_top <= 0.52 and t_sc <= maxf(t_top, ZH) + 2.0 * dt and sc_at <= 0.5 * dt + 1e-6 and sc_on and absf(t_hold - 4.0) <= 2.0 * dt and br_after == "hunt" and absf(t_let - 2.5) <= 2.0 * dt and once == 1 and twice == 2, [br_st, t_top, t_sc, sc_at, sc_on, t_hold, br_after, t_let, once, twice])
 	# ---- out of it, and into the next one
 	run.call(at.call(3, 9.0), 3.0); M.log.clear(); var t_cool: float = until.call(at.call(0, 40.0), func() -> bool: return M.z_state == "idle", 12.0)
@@ -16183,7 +16185,7 @@ func _village_music() -> void:
 		if waits: until.call(at.call(0, 40.0), func() -> bool: return float(M._z_cue.get("left", 9.0)) < 0.33, 6.0)
 		var n_off := M.log.count("cue off"); var z_t := M.z_time; var called: bool = not M._z_cue.is_empty(); run.call(at.call(4, 6.0), 3.0)
 		flares.push_back([called, M.log.count("cue off") - n_off, M.z_set, M.z_state, on.call() == set_zh, float(off_grid.call(M.z_time - z_t - 3.0, 64.0 * ZH)) < 1e-3])
-	check(H + "the next fight goes on from the horde's next four bars, not from the first again; one that flares up before the line has come goes on as it was, the horde's set never left: the change on its way (made ready only in the last 0.7 s) called off",
+	final_check(H + "the next fight goes on from the horde's next four bars, not from the first again; one that flares up before the line has come goes on as it was, the horde's set never left: the change on its way (made ready only in the last 0.7 s) called off",
 		next_cue == ["cue zh bar %d" % (((left_in + 1) % 4) * 4 + 1)] and flares.slice(1) == [[true, 1, "zh", "hunt", true, true], [true, 1, "zh", "hunt", true, true]] and flares[0][2] == "zh" and flares[0][3] == "hunt" and flares[0][5] and not M.log.has("village set z"),
 		[next_cue, left_in, flares, M.log])
 	# ---- your shots
@@ -16198,7 +16200,7 @@ func _village_music() -> void:
 			M.update(0.01, at.call(4, 6.0), 0.01); low = minf(low, M.z_duck)
 			if i >= 100: sum += M.z_duck; n += 1
 		held.push_back([snappedf(linear_to_db(sum / n), 0.01), snappedf(low, 0.001)])
-	check(H + "a shot of yours: the music out of its way for a tenth of a second (down at once by the guide's 0.65, back at its 4 a second: 1 dB under one shot), and under a held trigger 1 dB at 10 shots a second, 2 at 15: never a hole in it",
+	final_check(H + "a shot of yours: the music out of its way for a tenth of a second (down at once by the guide's 0.65, back at its 4 a second: 1 dB under one shot), and under a held trigger 1 dB at 10 shots a second, 2 at 15: never a hole in it",
 		one.min() < 0.9 and one.min() > 0.85 and one_back == 1.0 and absf(float(held[0][0]) + 1.0) < 0.25 and absf(float(held[1][0]) + 2.0) < 0.25 and held.all(func(q: Array) -> bool: return float(q[1]) > 0.65), [one, one_back, held])
 	# ---- paused, and out of the village
 	run.call(at.call(4, 6.0), 3.0); var p0: float = heard.call(M._z.zh.pulse); var p_t := M.z_time; var stop: Dictionary = at.call(0, INF); stop.paused = true
@@ -16220,7 +16222,7 @@ func _village_music() -> void:
 	var mn = load("res://scripts/main.gd")
 	var vf := [mn.village_for("brief", 2, 1, false, false), mn.village_for("brief", 3, 2, false, false), mn.village_for("playing", 0, 2, false, false), mn.village_for("paused", 0, 2, false, false), mn.village_for("down", 0, 2, false, false),
 		mn.village_for("cutscene", 0, 2, false, false), mn.village_for("playing", 0, 2, false, true), mn.village_for("playing", 0, 3, false, false), mn.village_for("menu", 0, 2, false, false), mn.village_for("gameover", 0, 2, false, true)]
-	check(H + "Main's word to it: stage 2's briefing makes it ready; in stage 2 it plays, paused or not; gone once it is won or lost; no other stage's, nor the menu's",
+	final_check(H + "Main's word to it: stage 2's briefing makes it ready; in stage 2 it plays, paused or not; gone once it is won or lost; no other stage's, nor the menu's",
 		vf == [{"warm": "village"}, null, {"what": "village", "paused": false}, {"what": "village", "paused": true}, {"what": "village", "paused": false}, {"what": "village", "paused": false}, {}, null, null, null], vf)
 	_village_told(mn, H)
 	M.volume = keep[0]; Snd.volume = keep[1]; Snd.listener = keep[2]; M.keep_log = keep[3]; M.lead = keep[4]; M.log.clear()
@@ -16251,7 +16253,7 @@ func _village_told(mn, H: String) -> void:
 	for i in 7: put.call(i, 7.9)
 	var seven: Array = now.call(); put.call(7, 8.1); var eighth_out: Array = now.call(); put.call(7, 7.9); var eight: Array = now.call()
 	clear.call(); giant.pos = me + Vector3(24.0, 0.0, 0.0); giant.alert = true; var g_calm: Array = now.call(); giant.rage = true; var g_rage: Array = now.call(); giant.pos = me + Vector3(26.0, 0.0, 0.0); var g_far: Array = now.call()
-	check(H + "what the village tells it: how many woken ones are within 12 m and how far the nearest is, woken or within 12 m unaware (one that has not noticed you further off is not told, nor the fallen); the worst with eight of them within 8 m, or the giant raging within 25",
+	final_check(H + "what the village tells it: how many woken ones are within 12 m and how far the nearest is, woken or within 12 m unaware (one that has not noticed you further off is not told, nor the fallen); the worst with eight of them within 8 m, or the giant raging within 25",
 		start.close == 0 and not start.worst and asleep and none == [0, INF, false] and woken_far == [0, 20.0, false] and asleep_far == [0, INF, false] and asleep_near == [0, 9.0, false] and three == [2, 6.0, false] and fallen == [0, 9.0, false]
 		and seven == [7, 7.9, false] and eighth_out == [8, 7.9, false] and eight == [8, 7.9, true] and g_calm == [0, 24.0, false] and g_rage == [0, 24.0, true] and g_far == [0, 26.0, false],
 		[start, asleep, none, woken_far, asleep_far, asleep_near, three, fallen, seven, eighth_out, eight, g_calm, g_rage, g_far])
@@ -16269,7 +16271,7 @@ func _village_told(mn, H: String) -> void:
 	clear.call(); var m = mn.new(); m.player.pos = me; pl.pos = me; m.enemies = en; m.world = w; m.game = gm; m.guns = g; g.shots = 7
 	var t0: Dictionary = m._village_music(0.2); gm.infected = true; var t1: Dictionary = m._village_music(0.01); gm.infected = false; gm.poison_t = 3.0; var t2: Dictionary = m._village_music(0.01); gm.poison_t = 0.0
 	put.call(0, 5.0); g.shots = 8; var t3: Dictionary = m._village_music(0.05); var t4: Dictionary = m._village_music(0.2); m.player = null; m.free()
-	check(H + "the worst too with a woken one in the cabin you are in (each of the %d cabins; not through its wall, nor one that has not noticed you), and while you are infected or poisoned; the zombies looked over five times a second, your shots told each frame" % huts.size(),
+	final_check(H + "the worst too with a woken one in the cabin you are in (each of the %d cabins; not through its wall, nor one that has not noticed you), and while you are infected or poisoned; the zombies looked over five times a second, your shots told each frame" % huts.size(),
 		huts.size() >= 8 and wrong.is_empty() and t0 == {"close": 0, "dist": INF, "breach": false, "shots": 7} and t1.breach and t2.breach and t3 == {"close": 0, "dist": INF, "breach": false, "shots": 8} and t4 == {"close": 1, "dist": 5.0, "breach": false, "shots": 8}, [huts.size(), wrong, t0, t1, t2, t3, t4])
 	for n: Node in [w, cam, en, pr, fxn, lt]: n.queue_free()
 
@@ -16729,7 +16731,7 @@ func _rhino_far(en: Enemies, _w: World) -> void:
 	r.phone = true; var ph := [true]
 	for i in 4: r.sync(1.0 / 60.0, _rhino_eye(e)); ph[0] = ph[0] and r.acc == 0.0   # (posed at every frame still)
 	ph.append_array([r.lod, r.mi.mesh == M[1]]); r.phone = false; r.sync(1.0 / 60.0, _rhino_eye(e)); ph.push_back(r.lod)
-	check(RHINO + "drawn by distance: the finest mesh within 13 m, the middle one to 30 m, the plainest beyond; the shade under it only as near as it can be told; its shadow cast by a plainer mesh in the same pose (by nothing else of it), and only when the quality gives the animals shadows; a hit's glow in its own shader; on a phone never the finest, as the toys, and its bones as often as ever",
+	final_check(RHINO + "drawn by distance: the finest mesh within 13 m, the middle one to 30 m, the plainest beyond; the shade under it only as near as it can be told; its shadow cast by a plainer mesh in the same pose (by nothing else of it), and only when the quality gives the animals shadows; a hit's glow in its own shader; on a phone never the finest, as the toys, and its bones as often as ever",
 		got == [[0, true, true, true], [1, true, true, true], [2, true, true, false]] and sh == [true, 1, 1, false] and gl == [1.0, 0.0] and r.mi.material_overlay == null and ph == [true, 1, true, 0], [got, sh, gl, ph])
 	_rhino_gone(en, e)
 
@@ -16744,7 +16746,7 @@ func _rhino_ready(fxn: Fx, un: Array, bare: bool, one: RhinoArt.Rig) -> void:
 	var up := []
 	for i in 5: up.push_back(fxn._unseen != null); fxn.update(1.0 / 60.0)
 	one.phone = true; fxn.unseen(RhinoArt.warm(one)); var ph := fxn._unseen.get_children().map(func(m: MeshInstance3D): return [M.find(m.mesh), m.layers]); fxn._drop_unseen(); one.phone = false
-	check(RHINO + "made ready as its stage begins, so the game does not stop at the first sight of one: its three meshes, what casts its shadow and the shade under it drawn too small to see for the first three frames, within every lamp's reach and where none reaches, then gone (a phone: only what it draws); not in a stage without rhinos",
+	final_check(RHINO + "made ready as its stage begins, so the game does not stop at the first sight of one: its three meshes, what casts its shadow and the shade under it drawn too small to see for the first three frames, within every lamp's reach and where none reaches, then gone (a phone: only what it draws); not in a stage without rhinos",
 		got == want and small and up == [true, true, true, true, false] and bare and ph == [[1, 1], [2, 1], [-1, 1], [1, 1], [2, 1], [-1, 1]], [got, small, up, bare, ph])
 
 ## heard: its own recordings-to-be (tools/make_sounds.py), a herd's feet never at a shot's cost
@@ -23108,10 +23110,10 @@ func _rampart() -> void:
 		P != null and P.up and blind and hops >= 5 and absf(air - MitePal.LEAP) < 0.12 and P.fired >= 12 and harmed and out_p.is_empty(), [P != null, blind, hops, air, P.fired, harmed, out_p.slice(0, 3)])
 	Store.save.mite = ""; Store.settings.palAi = "coop"
 	# ---- ammunition for every fifty of them you have killed: a third of each gun's full reserve, never past full
-	gm.begin(ST); h = en.horde; said.clear(); var st: Dictionary = g.wstate; st.rifle.reserve = 10; st.sniper.reserve = 45; st.smg.reserve = int(Weapons.LIST.smg.reserve); var sup := []
-	for k: int in [49, 50, 51, 100, 150, 199, 200]: gm.kills = k; h._supply(); sup.push_back([int(st.rifle.reserve), int(st.sniper.reserve), int(st.smg.reserve)])
-	check("for every fifty of them you kill there comes a third of every gun's full reserve (three times), told of; never past full, the pistol's as endless as ever",
-		sup == [[10, 45, 480], [90, 50, 480], [90, 50, 480], [170, 50, 480], [240, 50, 480], [240, 50, 480], [240, 50, 480]] and said == ["탄약 보급 / 좀비 50마리 처치 · 모든 총의 예비탄 1/3", "탄약 보급 / 좀비 100마리 처치 · 모든 총의 예비탄 1/3", "탄약 보급 / 좀비 150마리 처치 · 모든 총의 예비탄 1/3"] and is_inf(float(st.pistol.reserve)), [sup, said])
+	gm.begin(ST); h = en.horde; said.clear(); var st: Dictionary = g.wstate; st.rifle.reserve = 10; st.sniper.reserve = 45; st.smg.reserve = int(Weapons.LIST.smg.reserve); st.pistol.reserve = 100; var sup := []
+	for k: int in [49, 50, 51, 100, 150, 199, 200]: gm.kills = k; h._supply(); sup.push_back([int(st.rifle.reserve), int(st.sniper.reserve), int(st.smg.reserve), int(st.pistol.reserve)])
+	check("for every fifty of them you kill there comes a third of every gun's full reserve (three times), told of; never past full, and the pistol's among them since 1.109.0 (its 1,080 had no end before)",
+		sup == [[10, 45, 960, 100], [170, 79, 960, 460], [170, 79, 960, 460], [330, 100, 960, 820], [480, 100, 960, 1080], [480, 100, 960, 1080], [480, 100, 960, 1080]] and said == ["탄약 보급 / 좀비 50마리 처치 · 모든 총의 예비탄 1/3", "탄약 보급 / 좀비 100마리 처치 · 모든 총의 예비탄 1/3", "탄약 보급 / 좀비 150마리 처치 · 모든 총의 예비탄 1/3"], [sup, said])
 	# ---- all of them down: cleared, with no boss to wait for
 	gm.begin(ST); Store.settings.god = false; Store.settings.dev = false; Store.save.cleared = [2]; var res := [""]; gm.on_result = func(k: String) -> void: res[0] = k
 	for e: Enemies.Foe in en.list.duplicate(): en.damage(e, 500.0, e.pos + Vector3(0, 1.7, 0), Vector3(0, 0, -1), true)
@@ -23485,7 +23487,7 @@ func _colossus() -> void:
 		C.e.hp = C.e.max_hp * part; C.hurt(400.0, C.mark(), Vector3(0, 0, -1), false, false); ph.push_back([C.phase, C.next, int(st.rifle.reserve), int(st.sniper.reserve)])
 	var harder: bool = range(2).all(func(i: int) -> bool: return Colossus.FAST[i + 1] > Colossus.FAST[i] and Colossus.PACE[i + 1] > Colossus.PACE[i] and Colossus.REST[i + 1][1] < Colossus.REST[i][1] and Colossus.FLOCK[i + 1] > Colossus.FLOCK[i] and Colossus.HUNTERS[i + 1] > Colossus.HUNTERS[i] and Colossus.EAT_EVERY[i + 1] < Colossus.EAT_EVERY[i] and Colossus.ROAR_EVERY[i + 1] < Colossus.ROAR_EVERY[i])
 	check("at 66 % and at 33 % of his health he grows wilder, told as such, and roars at once: faster, less rest between his blows, more of the dead about him and after you, hungrier; and each time a third of every gun's reserve comes to you, never past full",
-		ph == [[1, "roar", 90, 50], [2, "roar", 170, 50]] and harder and said.size() == 2 and str(said[0]).begins_with("시체 거인 · 굶주림") and str(said[1]).begins_with("시체 거인 · 광란"), [ph, harder, said])
+		ph == [[1, "roar", 170, 79], [2, "roar", 330, 100]] and harder and said.size() == 2 and str(said[0]).begins_with("시체 거인 · 굶주림") and str(said[1]).begins_with("시체 거인 · 광란"), [ph, harder, said])
 	# ---- his blows: what each costs you if you stand and take it; and the way out of each
 	var take := func(act: String, you: Vector3, secs: float, each := Callable(), ph := 0) -> Array:
 		var c: Colossus = still.call(Vector3(0, 0, -6.0), 0.0, you, 1.0, ph); c._begin(act); step.call(secs, true, each); return [snappedf(1000.0 - pl.hp, 1.0), c.blow]
@@ -26764,3 +26766,46 @@ func _name108() -> void:
 	check("the name fits where it is drawn, at every size of screen (1.108.0): in the middle of its container on the 초기화면, clear of the rim and of the container's own code; on a computer's rail and in a phone's top line in two lines as wide as each other; on an upright phone in one",
 		none.is_empty() and tight.is_empty() and seen == 18 and rail.all(func(o): return o) and line.all(func(o): return o) and tall, [none, tight, seen, a, rail, b, line, tall])
 	u.free()
+
+# ---------------- the rounds in reserve (1.109.0, C-30, the owner's: "예비탄창 전에 반으로 줄였는데 롤백하고 권총탄예비탄1080개로 해") ----------------
+## Every gun carries again what it did till 1.84.0, the browser game's own number (from 1.85.0 to 1.108.0 half of it), and the pistol,
+## whose rounds had no end, 1,080: in a stage just begun, in the codex, in the shop and on the play screen; the pistol shot down to
+## its last round; and what you are told once no gun has one left. Alone too ("-- --only=rounds")
+func _rounds109() -> void:
+	reset_test_state(); var S := _beast_set(); var gm: Game = S.gm; var g: Guns = S.g; var pl: Player = S.pl; var cam: Camera3D = S.cam
+	var ref: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/reference_stage1.json")); gm.begin(1); var odd := []; var full := {"laser": 600, "flame": 480}
+	for id: String in ref.weapons: full[id] = 1080 if id == "pistol" else int(ref.weapons[id].reserve)
+	for id: String in full:
+		var W: Dictionary = Custom.weapon(id)
+		if full.get(id) != int(W.reserve) or int(g.wstate[id].reserve) != full.get(id) or int(g.wstate[id].mag) != int(W.mag): odd.push_back([id, full.get(id), W.reserve, g.wstate[id]])
+	var posts: Array = ["hmg", "hmg2", "gpmg"].map(func(id: String) -> int: return int(Weapons.EXTRA[id].reserve))
+	check("every gun carries what it did till 1.84.0 again, and the pistol 1,080 (1.109.0, the owner's: \"예비탄창 전에 반으로 줄였는데 롤백하고 권총탄예비탄1080개로 해\"): the shotgun and the rifle 480, the submachine gun 960, the sniper rifle 100, the grenade launcher 42, the machine gun 1,200, the rocket launcher 11 and one in its tube, 응애's laser rifle 600, the toy room's flamethrower 480, all there as a stage begins; 2-N's guns, never halved, as they were",
+		odd.is_empty() and full.size() == Weapons.LIST.size() + 1 and [full.shotgun, full.rifle, full.smg, full.sniper, full.gl, full.lmg, full.rocket] == [480, 480, 960, 100, 42, 1200, 11] and str(Weapons.LIST.rocket.note).ends_with("최대 12발") and posts == [400, 600, 800], [odd, full, posts])
+	# ---- what is said of them: the codex, the shop, the play screen
+	var card: Dictionary = Codex.guns()[Weapons.ORDER.find("pistol")]; var mags: Array = Codex.guns().filter(func(c: Dictionary) -> bool: return c.rows.any(func(r: Array) -> bool: return r[0] == "탄창")).map(func(c: Dictionary) -> String: return c.rows.filter(func(r: Array) -> bool: return r[0] == "탄창")[0][1])
+	var u := _ui(); add_child(u); var row: Control = u._gun_row("pistol"); var shop := _words(row); row.queue_free(); u.queue_free()
+	var M := HudMain.new(); M.game = gm; M.player = pl; M.guns = g; M.enemies = gm.enemies; M.world = gm.world; M.loot = gm.loot; M.proj = gm.proj; M.cam = cam
+	M.f_title = load("res://fonts/blackhansans_BlackHanSans-Regular.ttf"); M.f_body = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-Regular.ttf"); M.f_bold = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-SemiBold.ttf"); M.f_mono = load("res://fonts/ibmplexmono_IBMPlexMono-SemiBold.ttf")
+	var H := Hud.new(); H.m = M; H.reset(); var seen := func(touch := false) -> Array:
+		M.look_mode = "touch" if touch else "mouse"; H.hint_t = 0.0
+		for i in 90: H.update(1.0 / 60.0)
+		var R := DrawRec.new(); H.draw(R); M.look_mode = "mouse"; var once := {}
+		for q: Array in R.texts: once[q[0]] = true   # (each with its shadow: told once)
+		return once.keys()
+	g.reset(["pistol", null, null, null, null, null, null]); var fresh: Array = seen.call()
+	check("...and are called so: the codex has the pistol's 1,080 beside its magazine of 12, free and no longer \"총알 무한\", nor any other gun's without end; so has the shop; and the play screen has / 1080 where it had ∞",
+		card.tag == "무료" and mags.size() == Weapons.ORDER.size() and mags[0] == "12발 · 예비 1,080발" and not mags.any(func(t: String) -> bool: return t.contains("무한")) and shop.contains("총알 1080발") and not shop.contains("무제한") and fresh.has("/ 1080") and fresh.has("12") and not fresh.has("/ ∞"), [card.tag, mags, shop, fresh])
+	# ---- the pistol to its last round, and then
+	var said := []; g.hint = func(t: String, _sec: float) -> void: said.push_back(t)
+	var shoot := func(sec: float) -> void:
+		for i in ceili(sec * 30.0): g.trigger = true; g.trigger_edge = true; g.update(1.0 / 30.0)
+		g.trigger = false; g.trigger_edge = false
+	pl.reset(0.0, 6.0, 0.0); pl.pitch = 1.2; pl.update(0.0, cam, 0.0); g.auto_reload = true; var n0 := g.shots; var steps := 0; var P: Dictionary = g.wstate.pistol
+	while int(P.mag) + int(P.reserve) > 0 and steps < 600: shoot.call(1.0); steps += 1
+	var all := g.shots - n0; shoot.call(2.0); var dry := [g.shots - n0 - all, g.spent(), said.duplicate(), seen.call().filter(func(t: String) -> bool: return t.begins_with("탄약 없음")), seen.call(true).filter(func(t: String) -> bool: return t.begins_with("탄약 없음"))]
+	# a rifle beside it, with rounds: change guns. The battery in your arms, only the pistol to shoot with: blows. A coin: all of them back
+	g.reset(["pistol", "rifle", null, null, null, null, null]); P.mag = 0; P.reserve = 0; said.clear(); shoot.call(0.5); var two := [g.spent(), said.duplicate().slice(0, 1), seen.call().any(func(t: String) -> bool: return t.begins_with("탄약 없음"))]
+	g.lock_to = "pistol"; two.push_back(g.spent()); g.lock_to = ""; g.wstate.rifle.mag = 0; g.wstate.rifle.reserve = 0; two.push_back(g.spent()); g.refill(); two.append_array([g.spent(), int(P.mag), int(P.reserve)])
+	check("the pistol fires 12 and 1,080, 1,092 shots in all, and then clicks; with no round left in any gun you are told that blows are what is left (V, a finger's button), with rounds in another gun to change to it, and with the battery in your arms, which leaves you the pistol alone, blows again; a coin brings the 1,080 back",
+		all == 1092 and dry == [0, true, [], ["탄약 없음 · V 키로 근접 공격"], ["탄약 없음 · 근접 버튼으로 공격"]] and two == [false, ["탄약 없음 · 다른 총으로"], false, true, true, false, 12, 1080], [all, steps, dry, two])
+	g.hint = Callable(); _beast_free(S)
