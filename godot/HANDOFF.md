@@ -26,9 +26,9 @@ live:
   windows: https://github.com/wonbin641/legendary-octo-waffle/releases/latest/download/Yarr07-Setup.exe   # GitHub 릴리스의 가장 새 버전 (1.100.1 부터; 옛 주소 …github.io/…/download/Yarr07-Setup.exe 의 쪽이 여기로 보냄)
   myzak_zip: https://github.com/wonbin641/legendary-octo-waffle/releases/download/v1.104.1/Yarr07-myzak.zip   # 1.104.1 이 마지막 (1.105.0 부터 만들지 않음, 주인의 말 C-23)
   artifact:
-    title: "Yarr 07 Godot"
+    title: "국방온라인: 야르07"      # 1.108.0 부터 (주인의 말 C-28); 1.107.0 까지 "Yarr 07 Godot"
     slug: 91540e1a-2863-4929-bd3d-66d61eaccad8
-    read: public                 # 올릴 때 shared_live=public, artifact_title="Yarr 07 Godot"
+    read: public                 # 올릴 때 shared_live=public, artifact_title="국방온라인: 야르07"
     version_at_handoff: 1798194550-c8a4   # 1.107.0 (1.106.0 은 1798182289-564a, 1.105.0 은 1798160660-66db, 1.104.1 은 1798126245-9fb6, 1.104.0 은 1798124986-b1c4, 1.103.0 은 1798111407-2da3, 1.102.0 은 1798092828-453d, 1.101.0 은 1798052607-3446, 1.100.1 은 1798047500-aeac, 1.100.0 은 1798045340-f358, 1.99.1 은 1798040496-2190, 1.99.0 은 1798027994-c0e8, 1.98.0 은 1798013473-fed2, 1.97.0 은 1797991535-0e0b, 1.96.0 은 1797966784-d6d2, 1.95.1 은 1797960636-e68d, 1.95.0 은 1797958895-a323, 1.94.0 은 1797942702-9f19, 1.93.0 은 1797937718-b18f, B 가 넘길 때는 1797913328-8f05, 1.92.0); 올리기 전 list_files 로 지금 판 확인
     url: https://claude.ai/artifact/JwrYiMwk3xpzqHehckcnXq
   apk: https://github.com/wonbin641/legendary-octo-waffle/releases/latest/download/Yarr07.apk   # 1.107.0 부터 다시, 테스트용 (주인의 말 C-26; 서비스는 PC 만). 저장소의 download/Yarr07.apk 는 1.81.0 그대로 두고 지우지 않음
@@ -272,6 +272,7 @@ counts_1_97_0: {run: 402, aim: 47, touch: 19, web_sound: 48, final_run: 1335}   
 counts_1_98_0: {run: 417, aim: 47, touch: 19, web_sound: 48, final_run: 1335}   # 스테이지 3 의 코뿔소 run 14 (rhino) 와 하늘 run 1 (sky) 더함; 관련 묶음만 돌림 (417 은 셈으로 낸 수)
 counts_1_99_0: {run: 410, aim: 47, touch: 19, web_sound: 48, final_run: 1364}   # 스테이지 3 의 얼룩말 run 13 (zebra), 동물의 피 run 9 (blood), 코뿔소의 걸음 run 1 (rhino) 더함, 예전 얼룩말의 모양을 보던 최종 1 지움, 50번을 채운 30 (1.77.1 의 화염방사기 1, 1.78.0 의 4-1, 1.80.0 의 코인 등) 을 최종으로 옮김; run 은 통째로 돌림 (410, 12월 23일)
 counts_1_99_1: {run: 410, aim: 48, touch: 19, web_sound: 48, final_run: 1366}   # 하늘과 3-1 의 먼 산 run 2 (sky) · aim 1 (sky; vulkan 으로도 따로) 더함, run 2 (roomlook 1, coin 1) 를 최종으로 옮김; run 과 aim 을 통째로 돌림 (aim 719 s, LIMIT_S 900)
+counts_1_108_0: {run: 826, aim: 61, touch: 27, fight: 91, web_sound: 57, final_run: 1537, final_aim: 14, final_touch: 24, final_fight: 6}   # 관련 시험만: 새 제목과 저장 폴더 run 4 (name) · web_sound 1 더함, 50번을 채운 run 20 (smusic 7, view3 13) · touch 3 · aim 5 (초기화면) 를 최종으로; run 은 name·accounts·font·starting·release·packs·coinshop·smusic·view3, touch 와 aim 은 title, 서버 시험을 돌림 (826·61·27 은 셈으로 낸 수)
 counts_1_107_0: {run: 842, aim: 66, touch: 30, fight: 91, web_sound: 56, final_run: 1517, final_aim: 9, final_touch: 21, final_fight: 6}   # 관련 시험만의 차례지만 다섯 세션을 합쳐 run·fight·touch 를 통째로, aim 은 통째로(opengl3)와 묶음마다(vulkan) 돌림. 합친 세션들의 run 201 (스테이지 1·1-2 의 사람과 1-3 결투, 2-N, 4 의 우주선과 순찰 로봇, 6 의 보상과 비기) 더함, 50번을 채운 run 17 을 최종으로 옮김. aim 의 patrol·worn·pc·finest 는 통째로 돌릴 때는 안 나옴
 counts_1_106_0: {run: 646, aim: 58, touch: 25, fight: 68, web_sound: 56, final_run: 1512, final_touch: 21, final_fight: 6}   # 관련 시험만의 차례지만 그림과 총·손을 모든 스테이지에서 고쳐 run·fight 를 통째로, aim 은 묶음마다 두 렌더러로 돌림. 설치판의 최고 run 7 · aim 3 (finest; vulkan 만, 통째로 돌릴 때는 안 나옴), 1인칭의 두 팔 run 4 (arms), 끌 때 run 1 (shut), 싸우는 화면의 숫자와 빛을 더하는 셰이더 run 2 (edge), 켜지는 동안과 처음 가는 스테이지 run 2 (starting) 더함, 50번을 채운 run 13 (코뿔소 9 등) 과 touch 1 (초기화면) 을 최종으로 옮김
 counts_1_105_0: {run: 643, aim: 58, touch: 26, fight: 68, web_sound: 56, final_run: 1499, final_fight: 6}   # 관련 시험만의 차례지만 그리는 방식을 거의 모든 곳에서 고쳐 run·fight 를 통째로, aim 은 묶음마다 두 렌더러로 돌림. PC 판의 낮음 run 37 (pc) · aim 4 (pc; opengl3 4, vulkan 3; 통째로 돌릴 때는 안 나옴), 광선검 조직원의 소매뼈 run 1 (saber) 더함, 50번을 채운 run 11 (5-2 욕실의 적·놀이·보스·화면) 을 최종으로 옮김; 최종 검사 하나 (낮음 아래의 단계) 의 기대값을 주인의 말대로 바꿈
@@ -351,7 +352,7 @@ GODOT=$(which godot) ./tools/build_godot.sh          # godot-web/, build/godot-a
 tools/release/release.sh tested                      # 설치 파일의 해시 → tools/release/sha256.txt (notes.md 첫 줄이 이 버전이어야 함)
 godot --headless --path godot --export-release "Linux" "$PWD/build/linux/Yarr07.x86_64"
 build/linux/Yarr07.x86_64 --headless -- --smoke      # smoke: ok
-# 아티팩트: list_files → publish_files 두 번 (한 번에 64 MiB 까지; base_version = 지금 판, shared_live=public, artifact_title="Yarr 07 Godot", label=x.y.z): 첫 번에 build/godot-artifact 의 새 조각 다섯 (g버전-1 ~ 5.wasm), 둘째 번에 나머지 조각과 index.html 을 올리고 옛 조각은 remove. 조각의 이름에 버전이 있어 (1.103.0) 올리는 사이에도 열려 있는 판이 온전함. engine.wasm · index.js · 소리 파일 둘은 엔진이 바뀔 때만
+# 아티팩트: list_files → publish_files 두 번 (한 번에 64 MiB 까지; base_version = 지금 판, shared_live=public, artifact_title="국방온라인: 야르07", label=x.y.z): 첫 번에 build/godot-artifact 의 새 조각 다섯 (g버전-1 ~ 5.wasm), 둘째 번에 나머지 조각과 index.html 을 올리고 옛 조각은 remove. 조각의 이름에 버전이 있어 (1.103.0) 올리는 사이에도 열려 있는 판이 온전함. engine.wasm · index.js · 소리 파일 둘은 엔진이 바뀔 때만
 #   페이지의 <meta name="claude:search"> 는 서버가 바라는 짧은 설명 (tools/build_godot.sh 가 넣음, 1.100.0; 게임이 달라지면 고침)
 python3 tools/make_review_bundle.py                  # 스크립트가 바뀌었으면 download/yarr07-code-review.zip 다시
 git commit -F feature.txt                            # "Stage 5-1: … (x.y.z)" 영어, 본문에 무엇·왜; ledger.json·리뷰 묶음 포함

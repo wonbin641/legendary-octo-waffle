@@ -184,7 +184,7 @@ def main():
         ps = pieces(files)
         for j, segs in enumerate(ps):
             one = len(ps) == 1
-            lines = ['# 야르 07 Godot판 코드 · 묶음 %d · %s%s' % (p, label, '' if one else ' (%d/%d)' % (j + 1, len(ps))), '',
+            lines = ['# 국방온라인: 야르07 Godot판 코드 · 묶음 %d · %s%s' % (p, label, '' if one else ' (%d/%d)' % (j + 1, len(ps))), '',
                      '이 파일은 코드 묶음 %d개(0~%d) 가운데 %d번%s입니다. 세 버전(웹·다운로드·앱)이 한 코드라는 것과 읽는 법은 `00_REVIEW.md`를 먼저 봐 주세요.'
                      % (n, n - 1, p, '' if one else '의 %d/%d(한 번에 올리기 좋게 나눈 것)' % (j + 1, len(ps))), '',
                      about, '', '이 파일에 든 것:', '']

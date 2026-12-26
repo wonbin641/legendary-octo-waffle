@@ -120,6 +120,11 @@ func btn(text: String, kind := "ghost", cb: Callable = Callable()) -> Button:   
 
 ## the pages the menu links to: on the web the Windows version's installer, and in every build (the web, the Windows
 ## and Linux versions, the Android app) the game's post on FM Korea. [label, short label, address]
+## the game's name in a line (1.108.0, the owner's: "이 게임의 제목을 바꾼다. 국방온라인 :야르07 로"; until then 야르 07, in English Yarr! 07), and its parts
+## as they are drawn, 07 in the amber. The window's title and the page's are project.godot's; the installer's, the app's and the pages' are
+## written in export_presets.cfg and tools/ ("-- --only=name" holds them all together, and that the save's folder keeps its old name)
+const GAME := "국방온라인: 야르07"
+const GAME_A := "국방온라인"; const GAME_B := "야르"; const GAME_C := "07"
 const LINK_WINDOWS := "https://github.com/wonbin641/legendary-octo-waffle/releases/latest/download/Yarr07-Setup.exe"   # (GitHub's releases: the newest version's; until 1.100.1 the repository's download/)
 const LINK_POST := "https://www.fmkorea.com/10589972531"
 static func menu_links(web: bool) -> Array:
@@ -427,15 +432,15 @@ func title_keys() -> Array:
 ## 게임시작's width, [14] its height, [15] its word's size, [16] the room between the name's container and the boxes
 func _title_geo() -> Array:
 	match _mode():
-		"pc": return [400.0, 86.0, 14.0, 34, 13, 300.0, 56.0, 24, 12, 480.0, 108.0, 64, true, 420.0, 92.0, 36, 24.0]
+		"pc": return [400.0, 86.0, 14.0, 34, 13, 300.0, 56.0, 24, 12, 520.0, 108.0, 54, true, 420.0, 92.0, 36, 24.0]
 		"portrait":
 			var w := minf(360.0, size.x - 40.0)
-			return [w, 76.0, 14.0, 30, 12, minf(300.0, w), 60.0, 22, 12, minf(340.0, size.x - 40.0), 76.0, 46, false, minf(380.0, size.x - 40.0), 84.0, 34, 16.0]
-	return [340.0, 60.0, 8.0, 24, 11, 300.0, 60.0, 20, 11, 300.0, 62.0, 38, false, 380.0, 84.0, 34, 8.0]
+			return [w, 76.0, 14.0, 30, 12, minf(300.0, w), 60.0, 22, 12, minf(366.0, size.x - 40.0), 76.0, 43, false, minf(380.0, size.x - 40.0), 84.0, 34, 16.0]
+	return [340.0, 60.0, 8.0, 24, 11, 300.0, 60.0, 20, 11, 300.0, 62.0, 35, false, 380.0, 84.0, 34, 8.0]
 ## the name's container as the 초기화면 would have it at its biggest: [width, height, letters, code]. The Android app's and a
 ## tablet's (게임시작 alone: room to spare) bigger, as the mockup's
 func _name_geo(g: Array) -> Array:
-	if Store.easy_only and _mode() != "pc": return [340.0, 76.0, 52, false]
+	if Store.easy_only and _mode() != "pc": return [minf(366.0, size.x - 40.0), 76.0, 43, false]
 	return [g[9], g[10], g[11], g[12]]
 func _layout_title() -> void:
 	if title_btns.is_empty(): return
@@ -458,7 +463,8 @@ func _layout_title() -> void:
 	if shown:
 		var lw := roundf(float(ng[0]) * lh / float(ng[1])); r = Rect2(roundf((size.x - lw) / 2.0), bottom - lh, lw, lh)
 	var hook_y: float = maxf(hook_min, r.position.y - TitleArt.rig_h(lh) - roundf(size.y * 0.038)) if shown else hook_min
-	title_lay = {"rect": r, "fs": roundi(float(ng[2]) * lh / float(ng[1])) if shown else 0, "code": bool(ng[3]) and lh >= 90.0, "hook_y": hook_y, "shown": shown}
+	var fs := mini(roundi(float(ng[2]) * lh / float(ng[1])), floori(r.size.x * 92.0 / _tw(f_title, GAME, 100))) if shown else 0   # (a long name since 1.108.0: at most nine tenths of its container)
+	title_lay = {"rect": r, "fs": fs, "code": bool(ng[3]) and lh >= 90.0, "hook_y": hook_y, "shown": shown}
 	title_rig.visible = shown; title_rig.position = r.position; title_rig.size = r.size
 	for c in title_rig.get_children(): (c as Control).position = Vector2.ZERO; (c as Control).size = r.size
 	var nm: ShaderMaterial = (title_rig.get_node("Skin") as ColorRect).material; nm.set_shader_parameter("wh", r.size); nm.set_shader_parameter("rib", maxf(8.0, roundf(lh / 11.0)))
@@ -587,24 +593,33 @@ func _draw_rig() -> void:
 	var r: Rect2 = title_lay.get("rect", Rect2()); var sb := StyleBoxFlat.new(); sb.bg_color = Color(0, 0, 0, 0)
 	sb.shadow_color = Color(0, 0, 0, 0.4); sb.shadow_size = 16; sb.shadow_offset = Vector2(0, 14); title_rig.draw_style_box(sb, Rect2(Vector2.ZERO, r.size))
 	TitleArt.rig(title_rig, r.size.x, r.size.y, _rig_hook)
-## the game's name sprayed on its container, 야르 in the ink and 07 in the amber (the mockup's), and on a computer's screen its
+## the game's name in a line, from its foot's left end: 07 in the amber
+func _draw_game(c: Control, at: Vector2, fs: int, ink := INK, amber := SODIUM) -> void:
+	var a := GAME.trim_suffix(GAME_C)
+	c.draw_string(f_title, at, a, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ink); c.draw_string(f_title, at + Vector2(_tw(f_title, a, fs), 0), GAME_C, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, amber)
+## ...and as a mark of two lines as wide as each other (1.108.0): 국방온라인 over 야르07. Its left end, the upper line's size and foot, the lower's: on
+## a computer's rail, and in a phone's top line (there from the line's middle: 44 high, 7 clear over it and 6 under)
+const MARK_RAIL := [20.0, 46, 54.0, 67, 117.0]
+const MARK_STRIP := [0.0, 15, -4.0, 22, 16.0]
+func _draw_mark(c: Control, at: Array, down := 0.0) -> void:
+	var x: float = at[0]; var fs_a: int = at[1]; var y_a: float = down + at[2]; var fs_b: int = at[3]; var y_b: float = down + at[4]
+	c.draw_string(f_title, Vector2(x, y_a), GAME_A, HORIZONTAL_ALIGNMENT_LEFT, -1, fs_a, INK); c.draw_string(f_title, Vector2(x, y_b), GAME_B, HORIZONTAL_ALIGNMENT_LEFT, -1, fs_b, INK)
+	c.draw_string(f_title, Vector2(x + _tw(f_title, GAME_B, fs_b), y_b), GAME_C, HORIZONTAL_ALIGNMENT_LEFT, -1, fs_b, SODIUM)
+func _mark_w(at: Array) -> float: return ceilf(maxf(_tw(f_title, GAME_A, at[1]), _tw(f_title, GAME_B + GAME_C, at[3])))
+## the game's name sprayed on its container, 07 in the amber (the mockup's), and on a computer's screen its
 ## owner's code and type in the top right, as every container in the yard has
+func name_at(r: Vector2, fs: int) -> Vector2: return Vector2(roundf((r.x - _tw(f_title, GAME, fs)) / 2.0), roundf(r.y / 2.0 + fs * 0.375))   # (its letters, 0.75 of their size high, in the very middle)
 func _draw_name(c: Control) -> void:
 	if not title_lay.get("shown", false): return
-	var r: Rect2 = title_lay.rect; var fs: int = title_lay.fs; var w := r.size.x; var h := r.size.y
-	var w1 := _tw(f_title, "야르", fs); var gap := roundf(fs * 0.22); var w2 := _tw(f_title, "07", fs); var x := roundf((w - (w1 + gap + w2)) / 2.0)
-	var y := roundf(_base(f_title, fs, 0.0, h) - fs * 0.02)
-	for i in 2:
-		var d: Vector2 = Vector2(0, 2) if i == 0 else Vector2.ZERO
-		c.draw_string(f_title, Vector2(x, y) + d, "야르", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0, 0, 0, 0.28) if i == 0 else Color(INK, 0.92))
-		c.draw_string(f_title, Vector2(x + w1 + gap, y) + d, "07", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0, 0, 0, 0.28) if i == 0 else SODIUM)
+	var fs: int = title_lay.fs; var at := name_at((title_lay.rect as Rect2).size, fs)
+	_draw_game(c, at + Vector2(0, 2), fs, Color(0, 0, 0, 0.28), Color(0, 0, 0, 0.28)); _draw_game(c, at, fs, Color(INK, 0.92))
+## (each line of it: its words, their size, where they stand on a container this large)
+func code_at(r: Vector2) -> Array:
+	var cs := maxi(11, roundi(r.y * 0.105)); var cs2 := maxi(11, cs - 2); var right := r.x - roundf(r.y * 0.16); var b1 := roundf(r.y * 0.13) + f_mono.get_ascent(cs)
+	return [["YRDU 070007 0", cs, Vector2(right - _tw(f_mono, "YRDU 070007 0", cs), b1)], ["45G1", cs2, Vector2(right - _tw(f_mono, "45G1", cs2), b1 + roundf(cs * 1.15))]]
 func _draw_code(c: Control) -> void:
 	if not title_lay.get("shown", false) or not title_lay.code: return
-	var h: float = (title_lay.rect as Rect2).size.y; var w: float = (title_lay.rect as Rect2).size.x
-	var cs := maxi(11, roundi(h * 0.105)); var cs2 := maxi(11, cs - 2); var right := w - roundf(h * 0.16); var b1 := roundf(h * 0.13) + f_mono.get_ascent(cs)
-	var col := Color(0.941, 0.925, 0.886, 0.78)
-	c.draw_string(f_mono, Vector2(right - _tw(f_mono, "YRDU 070007 0", cs), b1), "YRDU 070007 0", HORIZONTAL_ALIGNMENT_LEFT, -1, cs, col)
-	c.draw_string(f_mono, Vector2(right - _tw(f_mono, "45G1", cs2), b1 + roundf(cs * 1.15)), "45G1", HORIZONTAL_ALIGNMENT_LEFT, -1, cs2, col)
+	for l: Array in code_at((title_lay.rect as Rect2).size): c.draw_string(f_mono, l[2], l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, l[1], Color(0.941, 0.925, 0.886, 0.78))
 ## who a mode is for, on its cargo tag; by the mouse, its twine to the pointer
 func _draw_tag() -> void:
 	TitleArt.tag(title_hint, title_hint.size, title_mouse - title_hint.position if title_hint_by == "mouse" else Vector2.INF)
@@ -733,7 +748,7 @@ func _build_menu() -> void:
 	var sb := _box(Color(NIGHT, 0.92), LINE, 0, 0); sb.content_margin_left = 12; sb.content_margin_right = 2   # (the links touched over the line's whole height: 1.65.0)
 	strip = PanelContainer.new(); strip.add_theme_stylebox_override("panel", sb); root.add_child(strip)
 	var sh := hbox(14); strip.add_child(sh)
-	strip_brand = Control.new(); strip_brand.custom_minimum_size = Vector2(ceilf(_tw(f_title, "야르 07", 22)) + 2.0, 0); strip_brand.mouse_filter = Control.MOUSE_FILTER_IGNORE; strip_brand.draw.connect(_draw_strip_brand); sh.add_child(strip_brand)
+	strip_brand = Control.new(); strip_brand.custom_minimum_size = Vector2(_mark_w(MARK_STRIP) + 2.0, 0); strip_brand.mouse_filter = Control.MOUSE_FILTER_IGNORE; strip_brand.draw.connect(_draw_strip_brand); sh.add_child(strip_brand)
 	mode_chip = _mode_btn(); sh.add_child(mode_chip)
 	strip_l = lbl("● 7번 야드 관제", f_mono, 12, STEEL); strip_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; strip_l.clip_text = true; strip_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; strip_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; sh.add_child(strip_l)
 	strip_r = lbl("", f_mono, 12, INK); strip_r.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; sh.add_child(strip_r)
@@ -794,10 +809,10 @@ static func mode_of(s: Vector2, k := 1.0) -> String:
 func _draw_brand() -> void:
 	var m := _mode()
 	if m == "pc":
-		brand.draw_string(f_title, Vector2(20, 62), "야르", HORIZONTAL_ALIGNMENT_LEFT, -1, 60, INK); brand.draw_string(f_title, Vector2(20, 116), "07", HORIZONTAL_ALIGNMENT_LEFT, -1, 60, SODIUM)
+		_draw_mark(brand, MARK_RAIL)
 		brand.draw_string(f_mono, Vector2(20, 140), "단독 작전 · 작업 지시서", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, STEEL)
 	else:
-		brand.draw_string(f_title, Vector2(14 + float(safe[0]), 32), "야르", HORIZONTAL_ALIGNMENT_LEFT, -1, 26, INK); brand.draw_string(f_title, Vector2(66 + float(safe[0]), 32), "07", HORIZONTAL_ALIGNMENT_LEFT, -1, 26, SODIUM)
+		_draw_game(brand, Vector2(14 + float(safe[0]), 32), 26)
 
 ## the mode played, at the top line's left (1.68.0): pressed, back to the 초기화면 to choose again. A finger's size (44), its word in
 ## a frame the line's own height less a margin, the console's ink
@@ -818,8 +833,7 @@ func _mode_chip_text(long: bool) -> String:
 	return Store.MODE_NAME[Store.mode()] + (" · 바꾸기" if long and not Store.easy_only else "")   # (the Android app and a tablet: 이지모드 alone, nothing to change)
 
 func _draw_strip_brand() -> void:
-	var y := _base(f_title, 22, 0.0, strip_brand.size.y); var w := _tw(f_title, "야르 ", 22)
-	strip_brand.draw_string(f_title, Vector2(0, y), "야르", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, INK); strip_brand.draw_string(f_title, Vector2(w, y), "07", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, SODIUM)
+	_draw_mark(strip_brand, MARK_STRIP, roundf(strip_brand.size.y / 2.0))
 
 func _layout_menu() -> void:
 	if strip == null: return
@@ -3433,7 +3447,7 @@ func show_error(errs: Array, version: String, where: String) -> void:
 	er_text.text = "게임 코드에 오류가 나서 방금 하던 일 하나가 끝나지 못했습니다. 진행 상황은 마지막으로 저장된 그대로 안전합니다. 계속하기로 이어서 하고, 이상하면 다시 시도하거나 메인 메뉴로 나가 주세요. 내용 복사를 눌러 버그 제보에 붙여 주시면 고치는 데 도움이 됩니다."
 	er_more.text = "오류 %d번 · %s" % [er_n, str(e.msg)]
 	er_again.visible = in_stage
-	er_detail = "야르 07 %s · %s\n%s\n%s\n위치: %s\n화면: %s · 지나온 화면: %s\n기기: %s %s" % [version, Time.get_datetime_string_from_system(), str(e.msg), str(e.get("at", "")), where, cur if cur != "" else "싸움", " > ".join(PackedStringArray(trail)), OS.get_name(), "웹" if OS.has_feature("web") else ""]
+	er_detail = "%s %s · %s\n%s\n%s\n위치: %s\n화면: %s · 지나온 화면: %s\n기기: %s %s" % [GAME, version, Time.get_datetime_string_from_system(), str(e.msg), str(e.get("at", "")), where, cur if cur != "" else "싸움", " > ".join(PackedStringArray(trail)), OS.get_name(), "웹" if OS.has_feature("web") else ""]
 	Snd.play("ui_error"); open_sub("error")
 func copy_error() -> void:
 	DisplayServer.clipboard_set(er_detail)

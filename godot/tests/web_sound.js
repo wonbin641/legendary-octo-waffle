@@ -390,6 +390,9 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
   await y('menu'); await until('her song to be gone at the menu', async () => (await music()).length === 0, 20000);
   check('...and none of it at the menu', (await music()).length === 0, await music()); noErrors('by stage 4-2\'s queen bee'); await y('dev 0');
   }
+  // the game's name on the page, and where the browser keeps the save and the settings (1.108.0): under the keys they have had from the first, or every save would seem gone
+  const stored = (await p.evaluate(() => Object.keys(localStorage))).sort(), called = await p.title();
+  check('the page is called 국방온라인: 야르07 (1.108.0, the owner\'s), and the browser keeps the save and the settings under the keys they have always had', called === '국방온라인: 야르07' && ['yarr07.godot.save', 'yarr07.godot.settings'].every((k) => stored.includes(k)), { called, stored });
   await b.close(); server.close();
   ledger.save(); console.log(fails ? fails + ' FAILED' : 'ALL OK'); process.exitCode = fails ? 1 : 0;
 })();

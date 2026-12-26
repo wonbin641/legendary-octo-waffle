@@ -124,7 +124,7 @@ export async function shopChecks({ check, startServer, keyOf }) {
   r = await call("GET", "/pay?o=" + o1);
   const csp = r.headers.get("content-security-policy") || "";
   check("the payment page shows what is bought and for how much, with Toss's window, and cannot be framed",
-    r.status === 200 && r.text.includes("야르 07 코인 3개") && r.text.includes("1,500원") && r.text.includes("시험 결제예요")
+    r.status === 200 && r.text.includes("국방온라인: 야르07 코인 3개") && r.text.includes("1,500원") && r.text.includes("시험 결제예요")
       && r.text.includes('src="https://js.tosspayments.com/v2/standard"') && r.text.includes(CK) && r.text.includes('"method"') === false
       && csp.includes("frame-ancestors 'none'") && r.headers.get("x-content-type-options") === "nosniff", [r.status, csp]);
   check("the secret key is never on a page", !r.text.includes(SK) && !r.text.includes(SK.slice(8)), "");

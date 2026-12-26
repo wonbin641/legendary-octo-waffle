@@ -1,9 +1,17 @@
-# 야르 07 (Yarr! 07) · Claude 작업 규칙
+# 국방온라인: 야르07 · Claude 작업 규칙
 
 이 파일은 새 세션이 시작될 때 자동으로 읽힙니다. 긴 세션 하나에 쌓여 있던 규칙을 여기로 옮겼습니다.
 
 ## 프로젝트
 
+- **게임의 제목은 "국방온라인: 야르07"입니다** (이 판의 주인이 정함, 1.108.0, C-28): 주인의 말 "이 게임의 제목을 바꾼다. 국방온라인 :야르07 로." 1.107.0까지는 야르 07, 영어로 Yarr! 07이었습니다. 쌍점은 앞말에 붙이고, 야르와 07은 붙여 씁니다. 게임 코드에서는 `Ui.GAME`을 씁니다.
+  - 사람이 읽는 곳은 모두 새 제목입니다(창과 화면, 설치 파일, 앱, 웹 페이지, 코인 상점의 결제 화면, 릴리스, 아티팩트). `run.tscn -- --only=name`이 봅니다.
+  - 이름이 아니라 주소나 자리인 것은 그대로 둡니다: `Yarr07-Setup.exe`·`Yarr07.apk`·`Yarr07.exe`, 받는 주소, 설치 폴더와 제거 목록의 자리(`Yarr07`), 앱의 고유 이름(`app.yard07.game`). 바꾸면 옛 판 위에 업데이트로 깔리지 않습니다.
+  - **저장 폴더의 이름(`Yarr! 07`)은 절대 바꾸지 않습니다**(`project.godot`의 `custom_user_dir_name` 두 줄). Godot는 PC의 저장 폴더를 게임 이름으로 만들어서, 이 두 줄이 없으면 모두의 저장이 사라진 것처럼 보입니다. 웹판의 저장은 브라우저의 `yarr07.godot.save`라 이름과 상관없지만, 이 열쇠도 바꾸지 않습니다.
+  - 영어 제목은 주인이 아직 정하지 않았습니다. 지어서 쓰지 않습니다(스팀에 올릴 때 필요하니 그때 묻습니다).
+- **이 게임의 전체 설정** (이 판의 주인이 정함, 1.108.0, C-28): 주인의 말 "이 게임의 전체 설정을 알려줄게. 2028년 가상현실로 들어갈수있는 VR기기가 나오고 2028년 국군은 훈련에 가상현실과 증강현실을 사용하게 됨."
+  - 스테이지, 적, 대사, 브리핑, 컷씬, 도감, 스토어 글을 새로 쓸 때 이 설정과 어긋나지 않게 합니다.
+  - 주인이 말한 것은 여기까지입니다. 플레이어가 누구인지, 스테이지들이 훈련 속의 일인지 같은 것은 정해진 것처럼 쓰지 말고 주인에게 묻습니다. 1.108.0의 게임 안에는 이 이야기가 아직 나오지 않습니다.
 - 지금 만드는 것은 `godot/`의 **Godot 4.7(GDScript) 판**입니다. 브라우저판(`src/`, three.js)을 옮긴 것이고, 스테이지 5·6 등은 Godot판에만 있습니다.
 - 웹판(`godot-web/`), Windows 설치 파일(GitHub 릴리스의 `Yarr07-Setup.exe`; 1.100.0까지는 `download/`), Android 앱(GitHub 릴리스의 `Yarr07.apk`, 1.107.0부터 테스트용; 1.81.0까지는 `download/`)은 같은 코드에서 내보내기 설정(`godot/export_presets.cfg`)만 바꿔 만듭니다.
 - **PC에서만 서비스** (이 판의 주인이 정함, 1.81.0 뒤(12월 17일)): 주인의 말 "이제 야르07은 Pc에서만 서비스할 생각이니까 모바일앱은 더이상 만들지 말고. 하지만 삭제는하지마."
@@ -19,7 +27,11 @@
   - **마이작판은 만들지 않습니다.** 1.104.1이 마지막입니다. 만들던 것(`tools/build_myzak.sh`, `tools/myzak.html`, `godot/tests/web_myzak.js`)은 지우지 않고 남겨 두며, 내놓을 때 돌리지 않습니다.
 - **그래픽의 목표** (이 판의 주인이 정함, 1.107.0, C-26): 주인의 말 "최고그래픽은 사양 상관없이 화질과 그래픽을 최고로 하고 낮은 화질은 낮은 사양에서도 끊기지 않게하는것을 목표로 한다고claude.md에 적어놔."
   - **최고**: 컴퓨터 사양과 상관없이 화질과 그래픽을 가장 좋게 하는 것이 목표입니다. 무거워도 됩니다.
+  - **매우 높음**(최고 바로 아래 단계): 그래픽 카드가 GeForce RTX 5060인 컴퓨터에서 원활하게 돌아가는 수준입니다 (이 판의 주인이 정함, 1.108.0, C-28): 주인의 말 "화질 최고 바로 아래단계는 5060으로 원활하게 돌아가는 수준이라고claude.md에 적어놔."
+    - "원활하게"는 게임의 자동 화질과 같은 잣대로 봅니다: 초당 60프레임이 나오고, 싸움이 붐벼도 50 아래로 내려가지 않는 것. 이것을 넘게 만드는 그림은 매우 높음에 넣지 말고 최고에만 넣습니다.
+    - 클라우드 세션에는 그래픽 카드가 없어 여기서는 확인할 수 없습니다. 5060이 있는 컴퓨터에서 F3을 눌러 찍은 화면이 있어야 압니다. 확인하지 못했으면 보고서에 그렇게 적습니다.
   - **낮음**: 낮은 사양의 컴퓨터에서도 끊기지 않는 것이 목표입니다. 그림보다 이것이 먼저입니다.
+  - Windows판의 화질은 다섯 단계입니다: 낮음, 보통, 높음, 매우 높음, 최고. 설정에는 스스로 고르는 자동과 프레임 우선이 더 있어 고를 것은 일곱입니다.
   - 새 스테이지나 새 모델을 넣거나 합치면 두 끝을 모두 봅니다: 최고의 그림과, 낮음에서 드는 시간(`tests/bench.tscn`, `godot/README.md`의 "얼마나 무거운지 재기").
 - **그래픽 오차는 5퍼센트포인트까지 허용합니다** (이 판의 주인이 정함, 1.107.0, C-26): 주인의 말 "그래픽 오차5퍼센트포인트까지 허용한다고 claude.md 에 적어놔."
   - 그림에서 재는 비율(하얗게 날아간 넓이, 참고 사진이나 목표와의 밝기·색 차이 같은 것)이 목표나 기준에서 벗어나도 5퍼센트포인트 안이면 괜찮은 것으로 봅니다. 그런 흠은 고치느라 내놓기를 미루지 않고 보고서에 한 줄로 적습니다.
@@ -76,7 +88,7 @@
   3. Windows: `./tools/build_windows.sh` → `build/windows/Yarr07-Setup.exe`
   4. Android(테스트용, 1.107.0부터 다시): `./tools/build_android.sh` → `build/android/Yarr07.apk`와 그 서명 `tools/release/apk.sig`. 그다음 `tools/release/release.sh tested`로 설치 파일과 앱의 해시를 `tools/release/sha256.txt`에 적음
   5. Linux 스모크 시험: `build/linux/Yarr07.x86_64 --headless -- --smoke`
-  6. claude.ai 아티팩트 "Yarr 07 Godot"을 `build/godot-artifact/`로 새 버전 올리기
+  6. claude.ai 아티팩트 "국방온라인: 야르07"(1.107.0까지 "Yarr 07 Godot")을 `build/godot-artifact/`로 새 버전 올리기
   7. 커밋은 지금까지처럼: 기능 커밋 하나("Stage 5: ... (1.48.0)", 영어, 본문에 무엇을 왜), 그다음 "Release x.y.z: web, Windows installer and Android app"(`godot-web/`과 `tools/release/sha256.txt`, `tools/release/apk.sig`)
   8. `main`에 올린 뒤: GitHub의 컴퓨터가 설치 파일과 앱을 만들어 릴리스 `v버전`에 올립니다(6분쯤). 앱이 시험한 것과 다르게 나오면 앱만 빠지고 설치 파일은 나옵니다: `status`가 "NOT the tested file: Yarr07.apk"라고 알립니다. 만드는 스크립트의 잘못이면(게임은 그대로) 고쳐서 `main`에 올리면 GitHub의 컴퓨터가 그 릴리스에 앱만 더하고(1.107.0에 그렇게 함), 게임을 고쳐야 하면 다음 패치로 냅니다. `tools/release/release.sh status`로 릴리스가 나왔는지, 올라간 파일이 시험한 것과 같은지, 받는 주소가 열리는지 봅니다. 릴리스가 나오지 않으면 받는 주소는 앞 버전을 가리키니, Actions의 기록을 보고 고쳐서 다시 올립니다. 그다음 GitHub의 Windows 컴퓨터가 그 설치 파일을 설치하고 켜 봅니다(1.106.0; 릴리스를 막지는 않음): `tools/release/release.sh windows`로 결과와 화면 그림을 보고, 잘못된 것이 있으면 고쳐서 다음 패치로 내놓습니다
 - **설치 파일은 GitHub 릴리스에 있습니다** (이 판의 주인이 정함, 1.100.0 뒤(12월 24일), 1.100.1부터): 주인의 말 "릴리스로 옮기기", "GitHub이 올리게 하기". 클라우드 세션은 릴리스를 만들 수 없어서(403) `main`에 새 버전이 올라오면 `.github/workflows/release.yml`이 `tools/release/release.sh`로 만들어 올립니다.
@@ -93,7 +105,7 @@
   - **메타 세션** (ㄱ, ㄴ, ㄷ…): 프로젝트의 세션들을 총괄합니다(규칙 정리, 세션들의 상태 보기, 세션 사이에 전할 말 만들기). 내놓지 않습니다.
 - **지금 메인 세션: C.** 메인 세션만 내놓습니다(주인의 말 "현재는세션C만 내놓게하자"). 메인은 주인만 바꾸고, 바뀌면 이 줄을 고칩니다. C가 끝난 것 같아도 다른 세션이 스스로 내놓지 말고 누가 내놓을지 주인에게 묻습니다.
 - 새 세션의 종류와 기호는 주인이 첫 말에서 정해 줍니다. 말이 없으면 보조 세션으로 보고, 아래 "답의 맨 앞에 라벨 한 번"의 표에서 다음 기호를 고릅니다(동시에 연 세션과 겹치지 않게 다른 브랜치의 표도 봄).
-- 메인 세션만 하는 일: `main`과 `demon-maps`에 push, 버전 올리기(`export_presets.cfg`, `project.godot`), 웹판·Windows·Android·리뷰 묶음 만들기(`godot-web/`, `download/`)와 릴리스 글·해시(`tools/release/`), 아티팩트 "Yarr 07 Godot" 올리기, 계정 서버 배포, `godot/tests/final/ledger.json`과 `godot/HANDOFF.md` 고치기.
+- 메인 세션만 하는 일: `main`과 `demon-maps`에 push, 버전 올리기(`export_presets.cfg`, `project.godot`), 웹판·Windows·Android·리뷰 묶음 만들기(`godot-web/`, `download/`)와 릴리스 글·해시(`tools/release/`), 아티팩트 "국방온라인: 야르07" 올리기, 계정 서버 배포, `godot/tests/final/ledger.json`과 `godot/HANDOFF.md` 고치기.
 - **보조 세션과 메타 세션**은 자기 브랜치에서 고치고 시험까지만 합니다.
   - 최신 `main`에서 브랜치를 만들고(예: `stage1`, 클라우드가 정해 준 `claude/…`도 됨) 커밋은 그 브랜치에만 올립니다.
   - 관련 시험만 돌립니다. 대규모 시험과 최종 시험은 메인 세션이 버전 번호에 따라 돌립니다. 시험이 바꾼 장부는 커밋하지 않고 되돌립니다: `git checkout -- godot/tests/final/ledger.json`.
@@ -109,7 +121,7 @@
 - 사용자가 요청한 동작으로 바뀐 경우에만 기대값을 고칠 수 있습니다. 그때는 보고서에 적습니다.
 - 새 기능에는 시험을 더합니다(보통 `godot/tests/run.gd`).
 - **최종 시험 (이 판의 주인이 정함, 1.74.0 뒤; 앞으로도 계속 적용하는 규칙)**: 50번 넘게 돌고 한 번도 실패하지 않은 시험은 `godot/tests/final/`의 최종 시험으로 옮깁니다. 한 번 옮기고 끝나는 것이 아니라 시험이 50번을 채울 때마다 옮깁니다. 최종 시험은 주인이 "최종 테스트 돌려"라고 할 때와, 중간 숫자가 30의 배수인 버전에서 대규모 시험을 돌릴 때(아래 "어떤 시험을 돌릴지") 돌리고, 그 밖에는 돌리지 않습니다.
-  - 돌리기: `godot --headless --path godot res://tests/final/final.tscn` (1,517개, 4분쯤), 조준 시험의 최종 시험 `xvfb-run ... res://tests/final/final_aim.tscn` (9개, 진짜 창 필요), 손가락 시험의 최종 시험 `xvfb-run ... res://tests/final/final_touch.tscn` (21개, 2400 × 1080 창; 1.90.0), 자동 플레이의 최종 시험 `godot --headless --path godot res://tests/final/final_fight.tscn` (6개, 1분쯤; 1.101.0). 무엇을 옮겼고 어떻게 셌는지는 `godot/tests/final/README.md`.
+  - 돌리기: `godot --headless --path godot res://tests/final/final.tscn` (1,537개, 4분쯤), 조준 시험의 최종 시험 `xvfb-run ... res://tests/final/final_aim.tscn` (14개, 진짜 창 필요), 손가락 시험의 최종 시험 `xvfb-run ... res://tests/final/final_touch.tscn` (24개, 2400 × 1080 창; 1.90.0), 자동 플레이의 최종 시험 `godot --headless --path godot res://tests/final/final_fight.tscn` (6개, 1분쯤; 1.101.0). 무엇을 옮겼고 어떻게 셌는지는 `godot/tests/final/README.md`.
   - 세기: 모든 시험이 끝날 때 검사마다 돈 횟수와 실패를 `godot/tests/final/ledger.json`에 적습니다(`tests/ledger.gd`, `tests/ledger.js`). 시험을 돌려 바뀐 이 파일은 그 작업의 커밋에 함께 넣습니다(메인 세션만).
   - 옮기기: 평소 시험 끝에 `N checks have run 50 times or more and never failed`가 나오면 `python3 tools/final_tests.py`로 보고, `python3 tools/final_tests.py move`로 옮기고, 평소 시험을 다시 돌려 통과를 확인한 뒤 보고서에 적습니다. 최종 시험에서 실패한 최종 검사는 규칙대로 평소 시험으로 되돌립니다(`back`). `run` 말고 다른 시험에서 처음으로 옮길 검사가 생기면 그 시험에도 최종 모드를 만듭니다(`godot/tests/final/README.md`의 "옮기기"). 지금 최종 모드가 있는 시험은 `run`, `aim`, `touch`(1.90.0), `fight`(1.101.0)입니다.
   - 아래의 "대규모 시험"(모든 시험)과 주요 명령은 평소 시험입니다. `run.tscn`은 평소 검사(`check`)만 알리고, 최종 검사(`final_check`)와 그것에만 필요한 준비(`if final_mode:` 아래, `final.gd`의 함수)는 건너뜁니다. `aim.tscn`과 `touch.tscn`, `fight.tscn`도 최종 검사는 알리지 않습니다(그 일은 평소에도 함).
@@ -130,6 +142,7 @@
     - 코인·이어하기·코인 상점·코인 내역: `run.tscn -- --only=coin,coinshop,coinlog,accounts`(1.91.0). 계정 코드(`cloud.gd`)나 서버를 바꾸면 `(cd server && npm test)`와 `GODOT=... node test/game.test.mjs`, 실제 서버에 올린 뒤에는 `python3 server/test/live.py https://accounts.yarr07.workers.dev`.
     - 기록·순위(결과 화면, 메인메뉴의 "최고 기록" 칸): `run.tscn -- --only=records,replay`, `touch.tscn -- --only=records`, `aim.tscn -- --only=records`(1.93.0). 저장의 모양을 바꾸면 `accounts`와 `(cd server && GODOT=... node test/game.test.mjs)`도.
     - 화면의 글: `run.tscn -- --only=font`.
+    - 게임의 제목과 저장 폴더(1.108.0; `ui.gd`의 `GAME`·`_draw_name`·`_draw_mark`, `project.godot`, 설치 파일의 바로 가기): `run.tscn -- --only=name`(15초쯤), 웹판은 `node godot/tests/web_sound.js`가 봅니다.
     - 버그 노트(`godot/BUGS.md`): `run.tscn -- --only=bugs`(바로 끝남; 1.107.0).
     - 스테이지·적·싸움: 그 판만 `fight.tscn -- --one="fight 5"`처럼.
     - 스테이지 5 방의 모습(빛·재질·모양): `run.tscn -- --only=roomlook,toyroom`, `aim.tscn -- --only=toy`(눈부심 기준 포함; 1.81.0).
@@ -181,11 +194,11 @@
     - 관련된 묶음에 선택지가 없으면 그 시험을 통째로 돌리거나 선택지를 더합니다.
   - 돌린 시험과 건너뛴 시험, 그리고 그렇게 고른 까닭(중간 숫자, 바로 전 버전이 대규모 시험을 돌렸는지)을 보고서의 "확인한 것"에 적습니다.
 - 주요 명령(자세한 목록은 `godot/README.md`의 "만들기와 시험"):
-  - `godot --headless --path godot res://tests/run.tscn` (평소 시험 842개, 9분쯤)
+  - `godot --headless --path godot res://tests/run.tscn` (평소 시험 826개, 9분쯤)
   - `godot --headless --path godot res://tests/fight.tscn` (자동 플레이; 한 판만은 `-- --one="fight 5"`)
   - `xvfb-run ... res://tests/touch.tscn`, `res://tests/aim.tscn` (진짜 창 필요)
   - `node godot/tests/web_sound.js`, `(cd server && npm test)`
-  - 최종 시험 `godot --headless --path godot res://tests/final/final.tscn` (1,517개, 4분쯤), `xvfb-run ... res://tests/final/final_aim.tscn` (9개), `xvfb-run ... res://tests/final/final_touch.tscn` (21개, 1.90.0), `godot --headless --path godot res://tests/final/final_fight.tscn` (6개, 1.101.0): 주인이 "최종 테스트 돌려"라고 할 때와, 중간 숫자가 30의 배수인 버전의 대규모 시험에서만
+  - 최종 시험 `godot --headless --path godot res://tests/final/final.tscn` (1,537개, 4분쯤), `xvfb-run ... res://tests/final/final_aim.tscn` (14개), `xvfb-run ... res://tests/final/final_touch.tscn` (24개, 1.90.0), `godot --headless --path godot res://tests/final/final_fight.tscn` (6개, 1.101.0): 주인이 "최종 테스트 돌려"라고 할 때와, 중간 숫자가 30의 배수인 버전의 대규모 시험에서만
 
 ## 스킬과 터치 UI 규칙 (이 판의 주인이 정함, 1.71.0; 1.74.0 뒤에 더함)
 

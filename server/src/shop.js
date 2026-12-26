@@ -282,14 +282,14 @@ export function forgetOrders(env, id, t) {
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const won = (n) => Number(n).toLocaleString("ko-KR") + "원";
 const priceText = (r) => (r.cur === "USD" ? "$" + Number(r.amount).toFixed(2) : won(r.amount));
-const nameOf = (r) => `야르 07 코인 ${r.coins}개`;
+const nameOf = (r) => `국방온라인: 야르07 코인 ${r.coins}개`;   // (the game's name since 1.108.0; 야르 07 before)
 
 function page(env, status, title, inner, opts = {}) {
   const seller = sellerLines(env);
   const html = `<!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">${opts.refresh ? `<meta http-equiv="refresh" content="${esc(opts.refresh)}">` : ""}
-<title>${esc(title)} · 야르 07 코인</title>
+<title>${esc(title)} · 국방온라인: 야르07 코인</title>
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
@@ -312,7 +312,7 @@ p{margin:8px 0}.small{font-size:13px;color:#8f9bb0}
 footer{width:min(520px,100% - 32px);border-top:1px solid rgba(143,155,176,.35);padding:14px 0 28px;font-size:12px;color:#8f9bb0}
 footer p{margin:3px 0}
 </style></head><body><main>
-<div class="brand">야르 <b>07</b> · 코인 상점</div>
+<div class="brand">국방온라인: 야르<b>07</b> · 코인 상점</div>
 <h1>${esc(title)}</h1>
 ${inner}
 </main>
