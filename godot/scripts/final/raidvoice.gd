@@ -10,7 +10,8 @@ const SOUND := 340.0; const LATE := 1.1
 const FAR := 330.0        # from here on a great explosion is the far one's take
 const GUN := 0.62         # the gun is on nearly all the time: under what goes off, over what flies
 const NEXT := 0.40        # another gun of the ridge, ten metres from you
-const BUZZ := {"dart": ["f1_buzz", 1.5, 1.0], "cross": ["f1_buzz", 1.3, 1.26], "hexa": ["drone_hum", 1.5, 0.92]}     # each drone's loop, how loud, how high
+const BUZZ := {"dart": ["f1_buzz", 0.75, 1.0], "cross": ["f1_buzz", 0.66, 1.26], "hexa": ["drone_hum", 0.90, 0.92]}   # each drone's loop, how loud, how high (four of them a hundred metres off: a little under your gun)
+const DIVE := 1.4         # ...and one that comes down on you, as loud as the gun by the time it is there
 const BIG := {"an2": "a2", "s9": "s9", "s4": "s4"}
 var raid
 var _late: Array = []     # [when, name, gain, at]: on their way
@@ -93,7 +94,7 @@ func _sky(dt: float) -> void:
 	for i in range(first, 4):
 		var f = _who[i]; if f == null: continue
 		var to: Vector3 = e - f.at; var d := maxf(to.length(), 1.0); var B: Array = BUZZ[f.kind]; _pit[i] = lerpf(_pit[i], 1.22 if f.state == "dive" else 1.0, 1.0 - exp(-dt * 4.0))
-		Snd.hum(i, B[0], float(B[1]) * JetVoice.level(d), f.at, float(B[2]) * _pit[i] / clampf(1.0 - f.vel.dot(to / d) / SOUND, 0.6, 1.7))
+		Snd.hum(i, B[0], float(B[1]) * JetVoice.level(d) * (DIVE if f.at_you and f.state == "dive" else 1.0), f.at, float(B[2]) * _pit[i] / clampf(1.0 - f.vel.dot(to / d) / SOUND, 0.6, 1.7))
 
 ## nothing goes on: a pause, the fall, the screen after it (what hums stops by itself when it is not asked for)
 func hush() -> void:
