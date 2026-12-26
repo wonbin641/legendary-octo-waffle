@@ -20,6 +20,7 @@ const OF := {"slam": "wave", "slam2": "wave", "stomp": "wave", "flop": "wave", "
 const SEC := 3.6
 static func gone(i: int) -> String: return "%s 사라졌습니다 · 탄약 가득" % (GiantBoss.NAMES[i] + ("이" if i < 2 else "가"))
 static func spent(i: int) -> String: return "%s의 힘이 다했습니다" % GiantBoss.NAMES[i]
+const SOME := "탄약 보급 · 모든 총의 예비탄 1/3"
 
 static func _seen(key: String) -> bool: return Store.settings.get("seen") is Dictionary and (Store.settings.seen as Dictionary).get(key, false) == true
 ## told once per player

@@ -75,7 +75,8 @@ func _crate() -> Vector3:
 func _gun(close: int) -> void:
 	var W := g.guns.w(); var s := g.guns.st(); var mag := int(s.get("mag", 1)); var more := int(s.get("reserve", 0)); var full := int(W.get("mag", 0))
 	if full <= 0 or g.guns.reload_t > 0.0: return
-	if mag <= 0 and more <= 0: G.order("empty", LINES.empty, 5.5, {"every": 10.0})
+	if mag <= 0 and more <= 0:
+		if not g.guns.spent(): G.order("empty", LINES.empty, 5.5, {"every": 10.0})   # (with not a round in any of them the game itself says what is left to do: 1.109.0)
 	elif g.stage != Store.ST_TOY_BATH and close == 0 and _quiet > 1.5 and more > 0 and full > 3 and mag <= full * 0.25: G.order("load", LINES.load, 2.0, {"every": 30.0})
 func _potion(close: int) -> void:
 	if g.potion == null or g.potion.on or not g.potion.why().is_empty(): return

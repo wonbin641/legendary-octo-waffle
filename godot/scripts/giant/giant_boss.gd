@@ -217,6 +217,16 @@ func _supply() -> void:
 	if g == null: return
 	for id in g.guns.slots: var W: Dictionary = Custom.weapon(id); g.guns.wstate[id].mag = W.mag; g.guns.wstate[id].reserve = W.reserve
 	Snd.play("pickup_ammo")
+## not a round left in any of your guns (the pistol's have an end too since 1.109.0): a little later a third of all they carry, as
+## 2-1 and 2-2 give. Nothing in this room lets ammunition fall, and no ruler reaches his body or his head: else the fight could
+## come to a stand
+const EMPTY_T := 3.0; const EMPTY_GIVES := 1.0 / 3.0
+var _empty_t := 0.0
+func _help(dt: float) -> void:
+	var g: Game = tf.game
+	if g == null or g.guns == null or not g.guns.spent(): _empty_t = 0.0; return
+	_empty_t += dt
+	if _empty_t >= EMPTY_T: _empty_t = 0.0; g.guns.supply(EMPTY_GIVES); Snd.play("pickup_ammo", 1.0, null, true); _say(GiantSays.SOME)
 func _burnt_out(i: int) -> void:
 	spent[i] = true; hear("giant_burn", 1.1, _edge(i, 0.0), 0.85); note("spent"); _say(GiantSays.spent(i)); mind.spent(i)
 ## a place along the end of a limb: 0 at the elbow or the knee, 1 at the wrist or the ankle
@@ -260,7 +270,7 @@ func _raise(dt: float) -> void:
 func _update(dt: float) -> void:
 	clock += dt; hit_t += dt; mind.think(dt); _raise(dt); mv.jolt *= exp(-dt * 6.5); var was := mv.t; mv.step(dt); mind.passed(was, mv.t, dt)
 	for f: Dictionary in mv.falls: _tread(f)
-	_burning(dt); _place(dt); storm.frame(dt); _shove(); _vapour(dt)
+	_burning(dt); _place(dt); storm.frame(dt); _shove(); _vapour(dt); _help(dt)
 func _place(dt: float) -> void:
 	var r := rig.pose.root; e.pos = Vector3(r.x, 0.0, r.z); e.yaw = 0.0; e.g.position = e.pos; e.g.rotation = Vector3.ZERO; rig.root.position = -e.pos; _lay()
 	if _boxed.distance_to(e.pos) > 4.0 or _boxed == Vector3.INF: _boxed = e.pos; for m in rig.mis: m.custom_aabb = AABB(e.pos - Vector3(38, 8, 38), Vector3(76, 66, 76))

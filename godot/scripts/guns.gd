@@ -144,6 +144,12 @@ func supply(part: float) -> void:
 		var full := float(Custom.weapon(id).reserve)
 		if is_finite(full): wstate[id].reserve = int(minf(full, float(wstate[id].reserve) + ceilf(full * part)))
 
+## whether no gun you could take in hand now has a round left, in it or in reserve (1.109.0: with the pistol's 1,080 that can
+## come about; till then its rounds had no end). Only blows are left then
+func spent() -> bool:
+	if none or post != null: return false
+	return (slots if lock_to == "" else [lock_to]).all(func(id): return int(wstate[id].mag) + int(wstate[id].reserve) <= 0)
+
 ## where a shot's tracer and smoke start: the gun in your hands' own muzzle, where its view knows it (the machine gun's,
 ## turned in at the hip: main sets muzzle_at), else a point ahead of you, out to the right as the browser game's
 var muzzle_at := Vector3.INF
@@ -381,7 +387,7 @@ func fire(exact = null) -> void:   # exact: a direction to send the shot along a
 	if s.mag <= 0:
 		Snd.mine("empty"); cooldown = 0.3
 		if s.reserve > 0: start_reload()
-		else: _say(hint, ["탄약 없음 · 다른 총으로", 2.0])   # (no shop in a fight since 1.76.0, so no "상점에서 채우거나")
+		elif not spent(): _say(hint, ["탄약 없음 · 다른 총으로", 2.0])   # (no shop in a fight since 1.76.0, so no "상점에서 채우거나"; not one round left in any: Hud says what is left to do)
 		return
 	s.mag -= 1; cooldown = W.rate / player.haste - _late; _late = 0.0; shots += 1; since_shot = 0.0; shot_by = cur; var hit_snd := false
 	if post != null: post.fired()

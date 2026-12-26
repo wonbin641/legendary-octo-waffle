@@ -349,6 +349,7 @@ func draw(ci) -> void:
 	var ht := hint_text if hint_t > 0.0 else ""
 	if ht != "" and hint_at == "map" and touch and not toy_on: _map_tip(ci, s, ht); ht = ""
 	if ht == "" and g.duel == null and int(st.mag) == 0 and float(st.reserve) > 0.0 and guns.reload_t <= 0.0: ht = "장전 버튼을 누르세요" if touch else m.press_by("reload") + " 재장전"
+	if ht == "" and g.duel == null and guns.spent(): ht = "탄약 없음 · " + ("근접 버튼으로 공격" if touch else m.press_by("melee") + " 근접 공격")   # (1.109.0: not a round left in any gun)
 	if ht == "" and not touch: ht = m.key_hint()
 	if GuideUi.over: ht = ""
 	var hx: float = c.x + (_w(f_mono, ht, 13) * 0.5 + 10.0 if ht != "" and m.v3.up_now else 0.0)   # (3인칭, 1.95.0: to the right of the crosshair, off the hero)
