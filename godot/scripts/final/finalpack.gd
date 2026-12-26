@@ -12,7 +12,7 @@ extends RefCounted
 const OWN := ["art/vulcan/*", "art/an2/*", "art/saetbyol/*", "art/singung/*", "art/airbase/*", "art/troops/*", "art/field/*", "sounds/s4_*", "sounds/s9_*", "sounds/a2_*", "sounds/f1_*", "sounds/f2_*", "music/f1_*", "music/f2_*"]     # what is in it: the very lines the web's exclude_filter leaves out (the tests compare them; tools/final_pack.gd packs by that filter)
 ## what of it one stage of the chapter has no use for: not read in before that one
 const NOT := {25: ["art/field/", "sounds/f2_", "music/f2_"], 26: ["art/saetbyol/", "sounds/s4_", "sounds/s9_", "music/f1_low", "music/f1_mid", "music/f1_high", "music/f1_film", "music/f1_won"]}
-const PROBE := "res://art/vulcan/vulcan.res"
+const PROBE := "res://art/vulcan/vulcan_low.res"      # (the light one: the web's pack and the app have no other)
 const HOME := "https://wonbin641.github.io/legendary-octo-waffle/godot-web/final.pck"
 const URLS := ["final.pck", HOME]       # beside the page; and the web version's own, for a page that has it not beside it
 const AT := "/tmp/final.pck"            # (the web's: in memory, as the game's own pack is; the browser keeps what it fetched)
@@ -50,30 +50,36 @@ var left: PackedStringArray = []; var all := 0    # what is still to be read in,
 var root: Control; var head: Label; var line: Label; var note: Label; var bar: Control; var again: Button; var stop: Button
 var _cb = null; var _took := 0.0
 static var kept: Array = []                       # what has been read in: held, so that a stage begun again finds it
-static var ready := 0                             # which stage's is in
+static var ready := 0; static var light := false # which stage's is in; whether in its light form (낮음)
 
 func _init(u: Ui) -> void: ui = u
 
 static func here() -> bool: return ResourceLoader.exists(PROBE)
 static func is_final(s: int) -> bool: return s == Store.ST_FINAL or s == Store.ST_FINAL2
 ## everything in it that is read in before the stage (pictures, meshes, sounds, songs)
+## of a picture or a shape that is there twice, whole and light, the one that will be asked for (Gfx.pic, Gfx.shape)
+static func _mine(at: String) -> bool:
+	var stem := at.get_basename(); var end := "." + at.get_extension(); var tail := "_low" if end == ".res" else "_s"
+	if not end in [".res", ".webp"]: return true
+	if stem.ends_with(tail) and (Gfx.light_pics or not ResourceLoader.exists(stem.trim_suffix(tail) + end)): return true
+	return not stem.ends_with(tail) and not (Gfx.light_pics and ResourceLoader.exists(stem + tail + end))
 static func files(s := Store.ST_FINAL) -> PackedStringArray:
 	var out := {}
 	for q: String in OWN:
 		var d := "res://" + q.get_base_dir(); var start := q.get_file().trim_suffix("*")
 		for f in DirAccess.get_files_at(d):
 			f = f.trim_suffix(".import").trim_suffix(".remap")
-			if f.begins_with(start) and f.get_extension() in ["res", "webp", "wav", "ogg"] and not (NOT.get(s, []) as Array).any(func(n: String) -> bool: return (d + "/" + f).begins_with("res://" + n)): out[d + "/" + f] = true
+			if f.begins_with(start) and f.get_extension() in ["res", "webp", "wav", "ogg"] and _mine(d + "/" + f) and not (NOT.get(s, []) as Array).any(func(n: String) -> bool: return (d + "/" + f).begins_with("res://" + n)): out[d + "/" + f] = true
 	var l := PackedStringArray(out.keys()); l.sort(); return l
 ## another stage begun: nothing of it is held any longer
-static func let_go() -> void: kept.clear(); ready = 0; AirbaseArt.forget(); RaidArt.forget(); JetArt.forget(); JetNear.forget(); FieldArt.forget()
+static func let_go() -> void: kept.clear(); ready = 0; AirbaseArt.forget(); RaidArt.forget(); JetArt.forget(); JetNear.forget(); FieldArt.forget(); TrooperArt.forget()
 
 ## whether the way into this stage waits for the pack: true: the window is up, and goes on with `next` once all is there
 func asks(s: int, next: Callable) -> bool:
 	if not is_final(s):
 		let_go(); return false
-	if ready == s: return false
-	if ready != 0: let_go()      # (the chapter's other stage: what only that one has goes)
+	if ready == s and light == Gfx.light_pics: return false
+	if ready != 0: let_go()      # (the chapter's other stage: what only that one has goes; or 낮음 chosen, or left, since)
 	want = s; then = next; ui.open_sub("getting"); begin(); return true
 
 func begin() -> void:
@@ -124,7 +130,7 @@ func _step() -> void:
 	while not left.is_empty() and Time.get_ticks_usec() - t0 < gap * 1e6:
 		var r := load(left[-1]); left.remove_at(left.size() - 1); if r != null: kept.push_back(r)
 	_took = (Time.get_ticks_usec() - t0) / 1e6; _paint(); if not left.is_empty(): return
-	ui.get_tree().process_frame.disconnect(_step); state = IDLE; ready = want
+	ui.get_tree().process_frame.disconnect(_step); state = IDLE; ready = want; light = Gfx.light_pics
 	var go := then; then = Callable(); if go.is_valid(): go.call()
 
 ## given up (its window closed, or its button): nothing is begun

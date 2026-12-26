@@ -25,7 +25,7 @@ const MATS := {
 static var _table := {}; static var _gshader: Shader = null; static var _plain: ImageTexture = null; static var _cast: Shader = null; static var _flame: Shader = null
 
 ## the launcher, the round that flies from it, and the light meshes that cast their shadows
-static func mesh() -> ArrayMesh: return load(DIR + "singung.res")
+static func mesh() -> ArrayMesh: return Gfx.shape(DIR + "singung.res")
 static func shade_mesh() -> ArrayMesh: return load(DIR + "singung_shade.res")
 static func round_mesh() -> ArrayMesh: return load(DIR + "round.res")
 static func round_shade() -> ArrayMesh: return load(DIR + "round_shade.res")
@@ -37,7 +37,7 @@ static func _material(mask: Texture2D) -> ShaderMaterial:
 		while a.size() < 40: a.push_back(Vector4.ZERO); b.push_back(Vector4.ZERO)
 		_table = {"a": a, "b": b}
 	var m := ShaderMaterial.new(); m.shader = VulcanArt.shader(); m.set_shader_parameter("mat_a", _table.a); m.set_shader_parameter("mat_b", _table.b); m.set_shader_parameter("mask_tex", mask)
-	m.set_shader_parameter("label_tex", load(DIR + "singung_label.webp")); m.set_shader_parameter("grain_tex", load(VulcanArt.DIR + "vulcan_grain.webp")); m.set_shader_parameter("dust", 0.55); m.set_shader_parameter("worn", 0.42)
+	m.set_shader_parameter("label_tex", Gfx.pic(DIR + "singung_label.webp")); m.set_shader_parameter("grain_tex", load(VulcanArt.DIR + "vulcan_grain.webp")); m.set_shader_parameter("dust", 0.55); m.set_shader_parameter("worn", 0.42)
 	if not Gfx.fplus: m.set_shader_parameter("eased", 0.6)
 	return m
 
@@ -74,7 +74,7 @@ void fragment() {
 ## one of them under parent, the tube level; with its crew of two or without
 static func make(parent: Node3D, at := Vector3.ZERO, yaw := 0.0, crew := true) -> Rig:
 	var r := Rig.new(); r.root = Node3D.new(); r.root.name = "Singung"; r.root.position = at; r.root.rotation.y = yaw; parent.add_child(r.root); var m := mesh()
-	r.mat = _material(load(DIR + "singung_mask.webp")); var s := _shown(r.root, m, shade_mesh(), r.mat, (m.get_meta("box") as AABB).grow(0.2)); r.mi = s[0]; r.stand = s[1]; r.smat = s[2]
+	r.mat = _material(Gfx.pic(DIR + "singung_mask.webp")); var s := _shown(r.root, m, shade_mesh(), r.mat, (m.get_meta("box") as AABB).grow(0.2)); r.mi = s[0]; r.stand = s[1]; r.smat = s[2]
 	if _gshader == null: _gshader = Shader.new(); _gshader.code = GROUND_SHADER
 	r.under = MeshInstance3D.new(); r.under.name = "Ground"; var pm := PlaneMesh.new(); pm.size = GROUND.size * 1.42; r.under.mesh = pm; r.under.position.y = 0.012; r.gmat = ShaderMaterial.new(); r.gmat.shader = _gshader; r.gmat.render_priority = -1
 	r.gmat.set_shader_parameter("tex", load(DIR + "singung_ground.webp")); r.gmat.set_shader_parameter("on", Vector3(1, 1, 1 if crew else 0)); r.under.material_override = r.gmat; r.under.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; r.root.add_child(r.under)

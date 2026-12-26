@@ -5,7 +5,7 @@ extends Node
 ## between its bursts. It walks the way the mark on the screen shows, fights whoever it can see, goes behind something when it is hurt,
 ## waits for the medic when it is badly hurt, and presses E where there is something to do. Printed: each goal's end, what it cost, how
 ## the paratroopers spent their time and what of them hurt it.
-## In a window instead, --screens=all (or some of brief,start,walk,siege,store,radar,nest,tower,map,pause,cont,lost,won,codex,board) with
+## In a window instead, --screens=all (or some of board,brief,start,walk,men,siege,store,box,radar,room,nest,plate,beacon,tower,map,pause,cont,lost,won,codex) with
 ## --out=<folder>: those screens pictured, nothing in anybody's hands (--guns: as they are), and what Ui.audit says of each menu.
 ## [--touch] [--notch: a camera hole] [--money=n]
 ## fight.tscn plays the stage with the same bot (hired: play() alone, in the game it is given).
@@ -176,6 +176,8 @@ func _screens() -> void:
 		await _snap("siege", 2.6); main.player.duck = true; await _snap("siege_low", 1.0); main.player.duck = false
 	if _asks("store"): var f := _at(1, 57.5, 119.8, 58.0, 122.0); f.clock = 27.0; await _snap("store", 0.8); f.press(); await _snap("store_work", 1.0)
 	if _asks("radar"): var f := _at(2, 139.0, 36.0, 146.0, 24.0); f.told["radar"] = true; f.held = 24.0; await _snap("radar", 1.0)
+	if _want.has("room"): _at(0, -83.0, 127.0, -78.6, 131.0); await _snap("room", 1.0)      # (the two shut in there)
+	if _want.has("box"): var f := _at(2, 146.4, 37.2, 143.4, 32.0); f.mates.start_radar(); await _snap("box", 7.0)      # (the signaller at the switch box)
 	if _asks("nest"): _at(3, 104.0, -52.0, 120.0, -87.0); await _snap("nest", 1.2)
 	if _want.has("plate"):      # (the nest from behind with nobody left at it: its plate up, going over, down)
 		var f := _at(3, 121.2, -88.6, 119.8, -85.6)

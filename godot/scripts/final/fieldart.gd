@@ -14,9 +14,14 @@ const LAYERS := 16
 static var _m := {}
 static var _col: Texture2DArray = null; static var _nor: Texture2DArray = null; static var _fine := -1
 
+## how the place is drawn: 0 at 낮음 and on phones, 1 from 보통 to 높음 +1, 2 from there up. (By the ladder's step: the size of the
+## moon's shadow picture, which this went by at first, never changes on a computer, so neither end was ever drawn)
+static func grade() -> int: return 0 if Gfx.step <= 0 or World.shadow_map_size < 2048 else 1 if Gfx.step < 4 else 2
+static func low() -> bool: return grade() == 0
 ## the photographed surfaces, each its own layer: `size` pixels across (1024 as they are; half of it where memory is short), and their relief
 static func sheets(low: bool) -> void:
 	if _fine == int(low) and _col != null: return
+	if _fine >= 0: _m.clear(); _flat.clear()       # (they hold the other grade's pictures: made anew as they are asked for)
 	_fine = int(low); _col = _sheet("surfaces", 512 if low else 1024); _nor = _sheet("surfaces_n", 128 if low else 512)
 	for k: String in _m: var m: ShaderMaterial = _m[k]; m.set_shader_parameter("surf", _col); m.set_shader_parameter("relief", _nor); m.set_shader_parameter("fine", 0.0 if low else 1.0)
 static func _sheet(n: String, size: int) -> Texture2DArray:
@@ -26,10 +31,15 @@ static func _sheet(n: String, size: int) -> Texture2DArray:
 		if size < c: q.resize(size, size, Image.INTERPOLATE_BILINEAR)
 		q.generate_mipmaps(); list.push_back(q)
 	var t := Texture2DArray.new(); t.create_from_images(list); return t
+## a picture of its own, once for all who show it; half as wide where memory is short
+static var _flat := {}
 static func flat(n: String, mips := true) -> ImageTexture:
-	var im: Image = (load(DIR + n + ".webp") as Image).duplicate()
-	if mips: im.generate_mipmaps()
-	return ImageTexture.create_from_image(im)
+	if not _flat.has(n):
+		var im: Image = (load(DIR + n + ".webp") as Image).duplicate()
+		if low() and im.get_width() > 1024: im.shrink_x2()
+		if mips: im.generate_mipmaps()
+		_flat[n] = ImageTexture.create_from_image(im)
+	return _flat[n]
 
 static func _mat(key: String, code: String, set := {}) -> ShaderMaterial:
 	if not _m.has(key):
@@ -40,8 +50,7 @@ static func _mat(key: String, code: String, set := {}) -> ShaderMaterial:
 		for k: String in _told: m.set_shader_parameter(k, _told[k])
 		_m[key] = m
 	return _m[key]
-static func low() -> bool: return World.shadow_map_size < 2048
-static func forget() -> void: _m.clear(); _col = null; _nor = null; _fine = -1
+static func forget() -> void: _m.clear(); _flat.clear(); _col = null; _nor = null; _fine = -1
 ## a value every one of them reads, those not made yet too
 static var _told := {}
 static func tell(k: String, v: Variant) -> void:
@@ -288,7 +297,7 @@ const GRASS := """
 shader_type spatial;
 %s
 render_mode cull_disabled%s;
-uniform sampler2D leaf_tex : filter_linear_mipmap_anisotropic, repeat_disable; uniform sampler2D light_map : filter_linear, repeat_disable; uniform sampler2D grow_map : filter_linear, repeat_disable; uniform sampler2D land_map : filter_linear, repeat_disable; uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable; uniform float reach = 40.0;
+uniform sampler2D leaf_tex : filter_linear_mipmap_anisotropic, repeat_disable; uniform sampler2D light_map : filter_linear, repeat_disable; uniform sampler2D grow_map : filter_linear, repeat_disable; uniform sampler2D land_map : filter_linear, repeat_disable; uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable; uniform float reach = 40.0; uniform float lawn = 1.0;      // (lawn 0: only where it stands tall; the few tufts 낮음 can afford on a mown lawn look like cabbages)
 varying vec3 wn; varying vec4 lt; varying vec3 dye; varying float leafy; varying float foot; varying float wide; varying float own;
 const vec4 CELL[9] = vec4[9](vec4(512.0, 512.0, 256.0, 256.0), vec4(768.0, 512.0, 256.0, 256.0), vec4(1024.0, 512.0, 256.0, 256.0), vec4(512.0, 768.0, 256.0, 256.0), vec4(768.0, 768.0, 256.0, 256.0), vec4(1024.0, 768.0, 256.0, 256.0), vec4(1280.0, 512.0, 384.0, 512.0), vec4(1664.0, 512.0, 384.0, 256.0), vec4(1664.0, 768.0, 384.0, 256.0));
 const vec4 KIND[7] = vec4[7](vec4(0.37, 0.155, 0.0, 1.0), vec4(0.34, 0.125, 1.0, 2.0), vec4(0.38, 0.175, 3.0, 2.0), vec4(0.35, 0.140, 4.0, 5.0), vec4(0.54, 0.64, 6.0, 6.0), vec4(0.40, 0.20, 7.0, 7.0), vec4(0.36, 0.22, 8.0, 8.0));
@@ -302,7 +311,7 @@ void vertex() {
 	float dry = smoothstep(0.42, 0.66, a2.b * 0.5 + b.b * 0.5) + (INSTANCE_CUSTOM.g - 0.5) * 0.5; int k = dry > 0.62 ? (r.z < 0.5 ? 2 : 3) : (r.z < 0.5 ? 0 : 1); float w = gw.g; own = 0.0;
 	if (r.y < 0.004 + 0.30 * w * w) { k = 4; own = 1.0; } else if (r.y < 0.014 + 0.40 * w * w) { k = 5; own = 1.0; } else if (r.y < 0.022 + 0.48 * w * w) { k = 6; own = 1.0; }
 	vec4 kd = KIND[k]; float ci = int(COLOR.r * 2.0 + 0.5) == 1 ? kd.w : kd.z; vec4 q = CELL[int(ci + 0.5)]; own = step(5.5, ci); float lush = smoothstep(0.30, 0.70, c.b * 0.6 + b.g * 0.4);
-	float s = step(r.x, gw.r * (0.30 + 0.80 * lush) + 0.5 * w) * step(0.06, gw.r) * smoothstep(reach, reach * 0.78, d + r.z * reach * 0.50) * (0.62 + 0.70 * INSTANCE_CUSTOM.b) * (0.85 + 0.30 * lush + 0.35 * w * (1.0 - own));
+	float s = step(r.x, gw.r * (0.30 + 0.80 * lush) * lawn + 0.5 * w) * step(0.06, gw.r) * smoothstep(reach, reach * 0.78, d + r.z * reach * 0.50) * (0.62 + 0.70 * INSTANCE_CUSTOM.b) * (0.85 + 0.30 * lush + 0.35 * w * (1.0 - own));
 	// the ground's own colour there
 	vec3 col = mix(lin(vec3(0.300, 0.350, 0.185)), lin(vec3(0.415, 0.435, 0.250)), smoothstep(0.20, 0.80, a.b * 0.42 + a2.b * 0.33 + b.b * 0.15 + c.b * 0.10));
 	col = mix(col, lin(vec3(0.485, 0.450, 0.305)), smoothstep(0.50, 0.80, a2.b * 0.35 + b.b * 0.30 + c.b * 0.20 + a.g * 0.15) * 0.42) * (0.80 + 0.40 * c.b);
@@ -320,7 +329,7 @@ void fragment() {
 """
 static func grass(reach: float) -> ShaderMaterial:
 	var code := (GRASS % [AirbaseArt.HEAD + Gfx.ALBEDO_GLSL + TOP + "render_mode skip_vertex_transform;\n", ", alpha_to_coverage" if Gfx.fplus else "", LEAFLIGHT, "mix(1.0, lt.g, smoothstep(0.72, 0.96, length(VERTEX) / shade_far))" if Gfx.fplus else "lt.g", "ALPHA_ANTIALIASING_EDGE = 0.32; ALPHA_TEXTURE_COORDINATE = px;" if Gfx.fplus else ""]).replace("shader_type spatial;", "shader_type spatial;\nstencil_mode write, compare_always, %d;" % MoonShadow.GRASS)
-	return _mat("grass%d" % int(reach), code, {"leaf_tex": flat("plants"), "light_map": flat("light"), "grow_map": flat("grow", false), "land_map": ImageTexture.create_from_image(load(DIR + "land.res")), "reach": reach})
+	return _mat("grass%d" % int(reach), code, {"leaf_tex": flat("plants"), "light_map": flat("light"), "grow_map": flat("grow", false), "land_map": ImageTexture.create_from_image(load(DIR + "land.res")), "reach": reach, "lawn": 0.0 if low() else 1.0})
 ## a tuft's three cards, 1 wide and 1 high; which of them it is in COLOR.r (0, a half, 1)
 static func tuft() -> ArrayMesh:
 	var vs := PackedVector3Array(); var uv := PackedVector2Array(); var col := PackedColorArray(); var ns := PackedVector3Array(); var ix := PackedInt32Array()

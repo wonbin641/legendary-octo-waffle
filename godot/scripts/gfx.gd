@@ -493,9 +493,13 @@ static func stand_layers(casts: bool) -> int:
 ## a model's picture; at 낮음, and in the web version and the app, which hold no other, the one half as wide that tools/half_pictures.py
 ## makes beside it (its name with _s): a quarter of the video memory (1.107.0)
 static var light_pics := false
+static var step := 3      # the ladder's step the picture stands at (World.gfx_level: 0 낮음 ... 7 최고), for what is made plainer or finer by it ((다음 버전))
 static func pic(path: String) -> Texture2D:
 	var s := path.get_basename() + "_s." + path.get_extension()
 	return load(s if light_pics or not ResourceLoader.exists(path) else path)
+## a model's shape the same way: the light one beside it, without its finest grades (tools/light_mesh.gd: its name with _low, (다음 버전))
+static func shape(path: String) -> ArrayMesh:
+	return load(path.get_basename() + "_low.res" if light_pics or not ResourceLoader.exists(path) else path)
 
 static func exposure(e: float) -> float:
 	return e / 0.6 / 1.8

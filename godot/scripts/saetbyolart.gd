@@ -40,7 +40,7 @@ const REPAINT := ["skin", "skin_edge", "skin_rivet", "lip", "radome", "wing", "w
 static var _shader: Shader = null; static var _whirl: Shader = null; static var _cast: Shader = null; static var _flame: Shader = null; static var _table := {}
 
 ## the meshes (their finest, with the lighter ones the engine takes by distance in them), the light ones that cast their shadows, and the second's missile by itself (its middle at nought)
-static func mesh(kind: int) -> ArrayMesh: return load(DIR + "%s.res" % KEY[kind])
+static func mesh(kind: int) -> ArrayMesh: return Gfx.shape(DIR + "%s.res" % KEY[kind])
 static func shade_mesh(kind: int) -> ArrayMesh: return load(DIR + "%s_shade.res" % KEY[kind])
 static func round_mesh() -> ArrayMesh: return load(DIR + "s9_round.res")
 static func round_shade() -> ArrayMesh: return load(DIR + "s9_round_shade.res")
@@ -268,8 +268,8 @@ static func _rows(kind: int) -> Dictionary:   # MATS and the markings as the sha
 
 static func _material(kind: int) -> ShaderMaterial:
 	var mat := ShaderMaterial.new(); mat.shader = shader(); var t := _rows(kind); for k: String in t: mat.set_shader_parameter(k, t[k])
-	for k: String in ["mask", "lines"]: mat.set_shader_parameter(k + "_tex", load(DIR + "%s_%s.webp" % [KEY[kind], k]))
-	mat.set_shader_parameter("mark_tex", load(DIR + "mark.webp")); mat.set_shader_parameter("grain_tex", load(VulcanArt.DIR + "vulcan_grain.webp")); mat.set_shader_parameter("chart", mesh(kind).get_meta("chart"))
+	mat.set_shader_parameter("mask_tex", Gfx.pic(DIR + "%s_mask.webp" % KEY[kind])); mat.set_shader_parameter("lines_tex", load(DIR + "%s_lines.webp" % KEY[kind]))
+	mat.set_shader_parameter("mark_tex", Gfx.pic(DIR + "mark.webp")); mat.set_shader_parameter("grain_tex", load(VulcanArt.DIR + "vulcan_grain.webp")); mat.set_shader_parameter("chart", mesh(kind).get_meta("chart"))
 	if not Gfx.fplus: mat.set_shader_parameter("eased", 0.6)
 	return mat
 
