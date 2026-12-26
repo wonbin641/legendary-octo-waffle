@@ -22963,6 +22963,17 @@ func _rampart() -> void:
 	pl.in_f = 0.0; pl.in_run = false; pl.reset(w.start.x, w.start.z, w.start.yaw); pl.pos.y = Rampart.DECK; pl.invuln = 1e9
 	check("the wall is five metres high and whole from one end to the other, and you stand up behind it, on the step half a metre under its top; whatever you do (run at it and jump, eleven places, the two nests out over it too) you do not get out over it",
 		Rampart.TOP == 5.0 and gaps.is_empty() and got_out.is_empty() and w.start.z > Rampart.THICK and absf(float(w.start.y) - 4.5) < 1e-6 and Phys.ground_at(0.0, 5.0, 1.9, 0.3) > 4.4, [gaps, got_out, w.start, Phys.ground_at(0.0, 5.0, 1.9, 0.3)])
+	var flew := []
+	for x_: float in [0.0, Rampart.NESTS[0], Rampart.NESTS[1]]:
+		for id: String in ["rocket", "gl"]:
+			var from_ := Vector3(x_, Rampart.DECK + Player.EYE, 1.6 if x_ == 0.0 else Rampart.NEST_Z + 0.4); var dir_ := Vector3(0, 0.15, -1).normalized(); pr.clear()
+			if id == "rocket": pr.rocket(from_, dir_, Weapons.LIST.rocket, null)
+			else: pr.grenade(from_, dir_, Weapons.LIST.gl)
+			for i in 40: pr.update(1.0 / 60.0)
+			flew.push_back(snappedf(pr.list[0].pos.z, 0.1) if pr.list.size() == 1 else INF)
+	pr.clear(); pl.hp = pl.max_hp
+	check("what you fire out over the wall flies on, from the step and out of both nests: a rocket and a grenade have twelve metres and more behind them (what keeps you from jumping out, of which there is nothing to be seen, stopped them: a rocket burst in your face there, 1.102.0 to 1.108.0)",
+		flew.size() == 6 and flew.all(func(z: float) -> bool: return z < -12.0), flew)
 	# ---- nobody shooting: they run in, shove, climb on each other, higher and higher, till those on top have the edge and are over
 	Store.settings.dev = true; Store.settings.god = true; Snd.keep_log = true; Snd.played.clear(); said.clear()
 	var tall: Array = []; var bad := []; var most_at := 0; var up_t := -1.0; var over_t := -1.0; var top := 0.0; var in_bad := []; var at_h := [-1.0, -1.0, -1.0]   # (at_h: when the tallest first stood 1.5, 3 and 5 m)
@@ -25209,6 +25220,19 @@ func _bt_feet() -> void:
 		hurt.push_back([x.gone, snappedf(h0 - p.hp, 1.0), snappedf(x.at.distance_to(s.you()), 0.1), snappedf(p.pos.x, 0.1)]); m.joy = Vector2.ZERO; m.pad_sprint = false
 	check(BT + "on your feet your own gun reaches what flies near by: a rifle has a 자폭 드론 down 118 m off in fewer than ten rounds; and what dives at you hits you only if you stand where you are: run, and it goes into the ground beside you",
 		not f.live and used > 1 and used < 10 and hurt[0][0] and hurt[0][1] > 60.0 and hurt[1][0] and hurt[1][1] < hurt[0][1] * 0.3, [f.live, used, n, hurt]); _ab_done(m); await get_tree().process_frame
+	# what bursts, out of your own hands: it does not go by what flies there
+	_bt_save([], 0, 0, true); Store.save.owned.append_array(["rocket", "gl"]); Store.save.loadout[2] = "rocket"; Store.save.loadout[3] = "gl"; Store.fix_save(); Store.persist(); m = _ab_main("easy"); m.look_mode = "drag"; m.guns.look_mode = "drag"; p = m.player; var burst := {}
+	for q: Array in [["rocket", "an2", Vector3(20, 60, -150), 0.12], ["gl", "hexa", Vector3(-6, 14, -44), 0.0]]:
+		r = _ab_alone(m); r.seat.off(); m.guns.switch_to(q[0]); _ab_run(m, 1.6); var big := r.send(q[1], 0.0); var small_ := r.send("dart", 0.0); e = p.pos + Vector3(0, Player.EYE, 0); var at: Vector3 = e + q[2]; var hold := func() -> void:
+			for w: Array in [[big, at], [small_, at - (q[2] as Vector3).normalized() * (6.0 if q[0] == "rocket" else 0.0) + Vector3(0, 5.0, 0)]]: w[0].at = w[1]; w[0].vel = Vector3.ZERO; w[0].goal = null
+			for w: AirRaid.Flyer in r.list.duplicate(): if w.kind == "man": w.live = false; w.gone = true   # (nobody of the AN-2's in the way)
+		hold.call(); d = q[2]; var flat_ := Vector2(d.x, d.z).length(); var up_: float = asin(d.normalized().y) if q[0] == "rocket" else atan((1600.0 - sqrt(2560000.0 - 9.8 * (9.8 * flat_ * flat_ + 3200.0 * d.y))) / (9.8 * flat_)) - 0.05
+		var hp0: float = big.hp; var had := int(m.guns.st().mag); p.yaw = atan2(-d.x, -d.z) + float(q[3]); p.pitch = up_; m.tick(1.0 / 60.0); var marked = m.guns.rocket_lock(); m.guns.trigger = true; m.guns.trigger_edge = true; m.tick(1.0 / 60.0); m.guns.trigger = false; var out_: bool = int(m.guns.st().mag) == had - 1
+		for i in 300: hold.call(); m.tick(1.0 / 60.0); if not small_.live or m.proj.list.is_empty(): break
+		burst[q[0]] = [out_, marked == big, snappedf(hp0 - big.hp, 0.1), big.live, small_.live, m.proj.list.size()]
+	r = _ab_alone(m); burst.none = m.guns.rocket_lock() == null
+	check(BT + "a rocket out of your own hands goes after the aircraft nearest your crosshair, seven degrees off it, and bursts on it, forty of an AN-2's hundred and fifty; the drone beside it goes down with the burst; a grenade bursts on the drone it meets, and has the one beside it as well",
+		burst.rocket == [true, true, 40.0, true, false, 0] and burst.gl[0] and not burst.gl[3] and not burst.gl[4] and burst.gl[5] == 0 and burst.none, burst); _ab_done(m); await get_tree().process_frame
 
 ## what the screen says of it: the guns side by side under the base's box, in the seat and on your feet, at every size; the card in 출동 준비
 func _bt_screens() -> void:
@@ -25513,7 +25537,7 @@ func _gr_fell(m: Node, names: Array, but := 0) -> void:
 		var L: Array = f.squads[n].men.duplicate(); for i in range(but, L.size()): _gr_down(m, L[i].e)
 
 func _ground() -> void:
-	var m := _gr_main("hard"); _gr_place(m); _gr_asleep(m); _gr_ring(m); _gr_cover(m); _gr_orders(m); _gr_heads(m); _gr_back(m); _gr_air(m); _gr_smoke(m); _gr_duck(m); _ab_done(m); await get_tree().process_frame; reset_test_state()
+	var m := _gr_main("hard"); _gr_place(m); _gr_asleep(m); _gr_ring(m); _gr_cover(m); _gr_orders(m); _gr_heads(m); _gr_back(m); _gr_air(m); _gr_smoke(m); _gr_duck(m); _gr_third(m); _ab_done(m); await get_tree().process_frame; reset_test_state()
 
 func _gr_place(m: Node) -> void:
 	var f: Assault = m.world.field.fight; var W := f.sk.ways; var C := f.sk.covers; var bad := []; var from := Vector3(Assault.STARTS[0][0], 0, Assault.STARTS[0][1]); var men := 0; var few := 99
@@ -25651,6 +25675,23 @@ func _gr_duck(m: Node) -> void:
 	p._crouch(1.0); var held := p.low; p.duck_held = false; m.press_key(KEY_C) if p.duck else null; _ab_run(m, 0.3)
 	check(GR + "C takes you down behind the sandbags and up again, Ctrl holds you down: your eye from 1.62 to 0.98 m, half as fast on your feet, a round at the height of your head goes over you; a jump or a run gets you up",
 		absf(stood[0] - Player.EYE) < 0.01 and absf(low[0] - Player.DUCK_EYE) < 0.01 and absf(low[1] - Player.DUCK_H) < 0.01 and low[2] and absf(v1 / v0 - Player.DUCK_V) < 0.06 and over == 0.0 and into > 0.0 and absf(up[0] - Player.EYE) < 0.01 and not up[1] and not jumped and not ran and held == 1.0, [stood, low, v0, v1, over, into, up, jumped, ran, held])
+## 3인칭: the body goes down with the eye (Hero.crouch), on the feet it stands on, and up again; walking so its feet do not slide
+func _gr_third(m: Node) -> void:
+	var f := _gr_from(m, 0); _gr_empty(m); var p: Player = m.player; var out := []; var ok := f != null; var bd := func() -> bool: m._pose_you(1.0 / 60.0); return false   # (the body is posed as a frame is drawn, not in a tick)
+	for kd: String in HeroArt.KINDS:
+		m.v3.choose(true, kd); _gr_go(m, -14.0, 74.0, -30.0, 90.0); p.duck = false; _ab_run(m, 1.2, bd, 1.0 / 60.0); var h: Hero = m.v3.hero; var y := func() -> Array: return [snappedf(h.P[HeroArt.HIPS].y, 0.01), snappedf(h.P[HeroArt.HEAD].y, 0.01)]
+		var up: Array = y.call(); var ft := [h.ft[0].p, h.ft[1].p]; p.duck = true; _ab_run(m, 0.8, bd, 1.0 / 60.0); var low: Array = y.call(); var stay := maxf(absf(h.ft[0].p.y - ft[0].y), absf(h.ft[1].p.y - ft[1].y))
+		var at := [null, null]; var slid := [0.0]; m.joy = Vector2(0, -1); _ab_run(m, 1.5, func() -> bool:
+			bd.call()
+			for j in 2:
+				if not h.ft[j].on: at[j] = null
+				elif at[j] == null: at[j] = h.ft[j].p
+				else: slid[0] = maxf(slid[0], h.ft[j].p.distance_to(at[j]))
+			return false, 1.0 / 60.0)
+		var went: Array = y.call(); m.joy = Vector2.ZERO; p.duck = false; _ab_run(m, 1.2, bd, 1.0 / 60.0); var again: Array = y.call(); out.push_back([kd, up, low, went, again, snappedf(stay, 0.001), snappedf(slid[0], 0.001)])
+		ok = ok and up[0] > 0.8 and low[0] < up[0] - 0.45 and low[1] < 1.05 and low[1] > low[0] + 0.4 and went[0] < up[0] - 0.45 and absf(again[0] - up[0]) < 0.03 and stay < 0.03 and slid[0] < 0.01
+	m.v3.choose(false, "man"); _ab_run(m, 0.1)
+	check(GR + "3인칭: both bodies go down with your eye, half a metre at the hips, the head no higher than the sandbags, on the feet they stand on, and up again; walking so their feet hold where they are set", ok, out)
 
 # ================= (다음 버전): 최종장2's five goals, what a run leaves behind it, the two airmen =================
 func _goals() -> void:
@@ -25921,10 +25962,10 @@ func _gr_packs() -> void:
 	for q in first: if q is Node and not (q as Node).is_inside_tree(): (q as Node).free()
 	check(GR + "of the final chapter's own files each part reads in what it needs and leaves the other's; whatever it makes only when it happens (the charges, the lamps, the flag, the jets, the biplane, the canopies) is drawn once before it begins", odd.is_empty() and n >= 6 and kinds.size() >= 5, [odd, one.size(), two.size(), n, kinds.keys()]); _ab_done(m); await get_tree().process_frame
 
-# ---- (다음 버전) the final chapter at both ends of the ladder: at 낮음 its light shapes and pictures, its thin grass, its things drawn less far; from 높음 +2 up its thick grass
+# ---- (다음 버전) the final chapter at both ends of the ladder: at 낮음 its light shapes and pictures, its thin grass, its things drawn less far; at 최고, chosen by hand, its thick grass
 const GD := "the final chapter at 낮음 and at 최고 ((다음 버전)): "
 func _grades() -> void:
-	reset_test_state(); var was := [Gfx.step, Gfx.light_pics, World.shadow_map_size]; var RS := RenderingServer
+	reset_test_state(); var was := [Gfx.step, Gfx.light_pics, World.shadow_map_size, Gfx.fplus, Finest.on]; var RS := RenderingServer
 	# ---- the light shapes: each the whole one without its finest grades, not a point of it moved
 	const FROM := {"vulcan/vulcan": 2, "an2/an2": 2, "saetbyol/s4": 2, "saetbyol/s9": 2, "singung/singung": 2, "singung/gunner": 1, "singung/helper": 1, "troops/airman": 2, "troops/para": 2}
 	var odd := []; var kb := [0, 0]; var most := 0
@@ -25949,24 +25990,32 @@ func _grades() -> void:
 	var pairs: bool = light.all(func(f: String) -> bool: return whole.has(f.replace("_low.res", ".res").replace("_s.webp", ".webp")))
 	check(GD + "at 낮음 the light shapes and pictures are the ones asked for and the ones read in, elsewhere the whole ones; never both", asked[false] == ["vulcan.res", "s9.res", "gunner.res", "sky.webp", "para_mask.webp", "para.res"] and asked[true] == ["vulcan_low.res", "s9_low.res", "gunner_low.res", "sky_s.webp", "para_mask_s.webp", "para_low.res"] and pairs and light.size() == whole.size() and light.size() >= 28 and both.size() > 150, [asked, light.size(), whole.size(), both.size(), pairs])
 	# ---- the ladder's step decides, on a computer too (it went by the shadow picture's size at first, which is a phone's or a computer's and nothing else)
-	var by := []; for i in World.TOP + 1: Gfx.step = i; by.push_back(FieldArt.grade())
+	var by := []; Finest.on = false; for i in World.TOP + 1: Gfx.step = i; by.push_back(FieldArt.grade())
 	World.shadow_map_size = 1024; var phone := FieldArt.grade(); World.shadow_map_size = 2048
 	# ---- 최종장2's base built at 낮음, and the ladder climbing while it stands
-	Gfx.step = 0; Gfx.light_pics = true; FieldArt.forget(); AirbaseArt.forget(); var S := _beast_set(); var w: World = S.w; w.build_stage(26); var F: Field = w.field
+	Gfx.step = 0; Gfx.light_pics = true; Gfx.fplus = false; FieldArt.forget(); AirbaseArt.forget(); var S := _beast_set(); var w: World = S.w; w.build_stage(26); var F: Field = w.field; var codes := {}
+	var gather := func(root: Node) -> void:
+		for n: GeometryInstance3D in root.find_children("*", "GeometryInstance3D", true, false):
+			var me: Mesh = n.multimesh.mesh if n is MultiMeshInstance3D and n.multimesh != null else n.mesh if n is MeshInstance3D else null; var ms_ := [n.material_override]; if me != null: for i in me.get_surface_count(): ms_.push_back(me.surface_get_material(i))
+			for x in ms_: if x is ShaderMaterial and x.shader != null: codes[x.shader.code] = str(n.name)
+	gather.call(F.G); w.gfx_mode = "medium"; w.gfx_apply(1); gather.call(F.G); w.gfx_mode = "low"; w.gfx_apply(0); Gfx.fplus = true; w.web = false
 	var look := func() -> Dictionary:
 		var g: Array = F._tufts.filter(func(n: Node) -> bool: return is_instance_valid(n) and not n.is_queued_for_deletion()); var counts := {}; for n: MultiMeshInstance3D in g: counts[n.multimesh.instance_count] = snappedf(n.visibility_range_end, 0.1)
 		var near := INF; for q: Array in F._reach: near = minf(near, ((q[0].visibility_range_begin if q[3] else q[0].visibility_range_end) - q[2]) / q[1])
 		return {"tufts": counts, "near": snappedf(near, 0.01), "wide": [FieldArt.flat("signs").get_width(), FieldArt._col.get_width(), FieldArt._nor.get_width()]}
 	var low_: Dictionary = look.call(); var once: bool = FieldArt.flat("signs") == FieldArt.flat("signs") and (F.G.find_child("signs", true, false) as MeshInstance3D).material_override.get_shader_parameter("sign_tex") == FieldArt.flat("signs")
-	w.gfx_mode = "high"; w.gfx_apply(World.TOP); var up: Dictionary = look.call(); var t0 := Time.get_ticks_usec(); w.gfx_mode = "low"; w.gfx_apply(0); var ms := (Time.get_ticks_usec() - t0) / 1000.0; var down: Dictionary = look.call(); w.gfx_mode = "medium"; w.gfx_apply(1); var mid: Dictionary = look.call()
+	w.gfx_mode = "high"; w.gfx_apply(World.TOP); var up: Dictionary = look.call(); var t0 := Time.get_ticks_usec(); w.gfx_mode = "low"; w.gfx_apply(0); var ms := (Time.get_ticks_usec() - t0) / 1000.0; var down: Dictionary = look.call(); w.gfx_mode = "medium"; w.gfx_apply(1); var mid: Dictionary = look.call(); w.gfx_mode = "great"; w.gfx_apply(6); var great: Dictionary = look.call(); w.gfx_mode = "auto"; w.gfx_apply(World.TOP); var auto_: Dictionary = look.call()
 	# ---- and 최종장1's ridge
 	w.gfx_mode = "low"; w.gfx_apply(0); w.build_stage(25); var A1: Airbase = w.airbase; var ridge := func() -> Array: return [snappedf(float(A1._slope.visible_instance_count) / A1._slope.instance_count, 0.01), A1._sacks.size(), snappedf(A1._sacks[0][0].visibility_range_end, 0.1), snappedf(A1._sacks[0][1].visibility_range_begin, 0.1)]
-	var r0: Array = ridge.call(); w.gfx_mode = "high"; w.gfx_apply(World.TOP); var r1: Array = ridge.call()
+	var r0: Array = ridge.call(); gather.call(A1.G); w.gfx_mode = "high"; w.gfx_apply(World.TOP); var r1: Array = ridge.call(); var dry := []; var rx := RegEx.create_from_string("varying\\s+(?:flat\\s+)?\\w+\\s+(\\w+)")
+	for c: String in codes:
+		for q in rx.search_all(c): if RegEx.create_from_string("\\b%s\\b(\\.\\w+|\\[[^\\]]*\\])?\\s*[-+*/]?=[^=]" % q.get_string(1)).search(c) == null: dry.push_back([codes[c], q.get_string(1)])
+	check(GD + "none of the two stages' shaders hands on to its light what it has not written: the light renderer draws such a thing black, and says nothing of it", dry.is_empty() and codes.size() >= 20, [dry, codes.size()])
 	check(GD + "on 최종장1's ridge two tufts in five and the plain sandbags at 낮음, all of them and the full ones above it", r0[0] == 0.4 and r0[1] == 6 and r0[2] == 0.1 and r0[3] == 0.1 and A1._slope.visible_instance_count == -1 and r1[2] == Airbase.BAG_FAR and r1[3] == Airbase.BAG_FAR, [r0, r1])
-	check(GD + "grade 0 at 낮음 and on phones, 1 from 보통 to 높음 +1, 2 from 높음 +2 to 최고: at 낮음 only the tall grass, thin and near, small things to three fifths as far, every picture half as wide, and each of them there once; when the ladder moves while the base stands its grass and its distances go along", by == [0, 1, 1, 1, 2, 2, 2, 2] and phone == 0
+	check(GD + "grade 0 at 낮음 and on phones, 2 at 최고 chosen by hand, 1 between and on 자동 however high: at 낮음 only the tall grass, thin and near, small things to three fifths as far, every picture half as wide, and each of them there once; when the ladder moves while the base stands its grass and its distances go along", by == [0, 1, 1, 1, 1, 1, 1, 1] and phone == 0 and great == mid and auto_ == mid
 		and low_.tufts == {280: 30.0} and low_.near == 0.6 and low_.wide == [1024, 512, 128] and once
 		and up.tufts == {1100: 52.0, 1000: 23.0} and up.near == 1.0 and down.tufts == low_.tufts and down.near == 0.6 and mid.tufts == {700: 42.0, 420: 17.0} and mid.near == 1.0, [by, phone, low_, up, down, mid, once, snappedf(ms, 0.1)])
-	w.dispose(); FieldArt.forget(); AirbaseArt.forget(); FinalPack.let_go(); Gfx.step = was[0]; Gfx.light_pics = was[1]; World.shadow_map_size = was[2]
+	w.dispose(); FieldArt.forget(); AirbaseArt.forget(); FinalPack.let_go(); Gfx.step = was[0]; Gfx.light_pics = was[1]; World.shadow_map_size = was[2]; Gfx.fplus = was[3]; Finest.on = was[4]
 	_beast_free(S); for i in 4: await get_tree().process_frame
 
 # ---- (1.106.0, the owner's, C-23: "최고그래픽은 화질과 그래픽을 사양상관없이 최고로 하는것에 신경쓰고") what 최고 adds (scripts/finest.gd, lawn.gd)

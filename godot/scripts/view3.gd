@@ -432,7 +432,7 @@ func body(dt: float) -> void:
 	h.yaw = _view.y + par_s.x; h.pitch = clampf(_view.x + par_s.y, -1.45, 1.45)
 	var gone := h.at - _was_pos; _was_pos = h.at; var by := Vector2(gone.x, gone.z) / maxf(dt, 0.001); var sp := by.length()   # (its feet go as far as you do: against a wall it does not run on the spot)
 	h.vel = Vector3.ZERO if st != "playing" else Vector3(by.x, pl.vel.y, by.y) if pl.grounded and sp < 20.0 else pl.vel
-	h.ground = pl.grounded; h.sprint = pl.sprint_blend * (clampf(sp / maxf(1.0, pl.speed_xz), 0.0, 1.0) if pl.grounded else 1.0); h.ads = a; h.dip = pl.land_dip; h.stun = clampf(pl.stun_t, 0.0, 1.0)
+	h.crouch = smoothstep(0.0, 1.0, pl.low); h.ground = pl.grounded; h.sprint = pl.sprint_blend * (clampf(sp / maxf(1.0, pl.speed_xz), 0.0, 1.0) if pl.grounded else 1.0); h.ads = a; h.dip = pl.land_dip; h.stun = clampf(pl.stun_t, 0.0, 1.0)
 	var mt = pl.rider.m if pl.rider != null else null; var fallen_: bool = st in ["down", "cont", "gameover"] or pl.out
 	var gun = pl.post.on if pl.post != null and not fallen_ else null
 	if gun != null:   # (round it as it is swung: small steps, and walking only when it goes fast)
@@ -517,7 +517,7 @@ func _at_gun(dt: float) -> Vector3:
 
 ## how near the camera is to the hero's head and chest
 func _near() -> float:
-	var pl: Player = m.player; var a := pl.pos + Vector3(0, 0.9, 0); var b := pl.pos + Vector3(0, 1.62, 0)
+	var pl: Player = m.player; var down := pl.eye / EYE_H if pl.may_duck else 1.0; var a := pl.pos + Vector3(0, 0.9 * down, 0); var b := pl.pos + Vector3(0, 1.62 * down, 0)
 	if hero.prone > 0.6: a = hero.at + Vector3(0, 0.2, 0); b = hero.at + Basis(Vector3.UP, hero.yaw) * Vector3(0, 0.45, -0.55)
 	if m.state in ["down", "cont", "gameover"]: return 9.0
 	return cam.position.distance_to(Geometry3D.get_closest_point_to_segment(cam.position, a, b))

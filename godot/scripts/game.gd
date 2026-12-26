@@ -203,7 +203,7 @@ func begin(stage_: int) -> void:
 	if world.ruins != null: world.ruins.player = player; world.ruins.game = self; world.ruins.enemies = enemies; world.ruins.fx = fx
 	if world.airbase != null: world.airbase.player = player; world.airbase.game = self; world.airbase.enemies = enemies; world.airbase.fx = fx
 	if world.field != null: world.field.player = player; world.field.game = self; world.field.enemies = enemies; world.field.fx = fx
-	guns.sky = null   # (최종장1: what flies, for a hand gun's shot: AirRaid.begin, (다음 버전))
+	guns.sky = null; proj.sky = null   # (최종장1: what flies, for a hand gun's shot: AirRaid.begin, (다음 버전))
 	var eye: Camera3D = guns.cam   # (how far and how near you see: the base goes on for kilometres, and nothing of it is held before your eye, (다음 버전))
 	if eye != null: eye.far = float(world.style.get("far", World.FAR)); eye.near = float(world.style.get("near", 0.05))
 	if world.safari != null: world.safari.player = player; world.safari.game = self; world.safari.enemies = enemies; world.safari.fx = fx

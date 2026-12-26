@@ -72,6 +72,9 @@ var prone := 0.0               # (2-N, 1.107.0) lying behind a gun: 0 on its fee
 var bed := 0.0                 # ...and how high what its elbows are on is over the ground
 var braced := 0.0              # standing at a gun on its post: squared up to it, a foot back, the knees given (0 to 1)
 var squat := 0.0               # ...and how much lower than it stands, under one that points up (m)
+var crouch := 0.0              # down behind something on its feet (최종장2, (다음 버전)): 0 to 1
+const CROUCH := 0.54           # (...how much lower then, and how far its back is bent over it)
+const CROUCH_LEAN := 0.34
 var fade := 1.0
 var _axes: Array = []          # each hand's own axes at rest (its knuckles' way, its palm's, its thumb's)
 var _fr := {}                  # each limb bone's frame at rest
@@ -107,7 +110,7 @@ func set_kind(k: String) -> void:
 	for b in NB: P[b] = R[b]; G[b] = Basis.IDENTITY
 
 ## stood afresh (a stage begun, moved somewhere else at once): nothing of the way it was before is left in it
-func reset() -> void: _new = true; fall = 0.0; prone = 0.0; braced = 0.0; squat = 0.0; low = 0.0; lean = Vector2.ZERO; run_k = 0.0; moving = false; air_t = 0.0; open = 1.0 if how == "chute" else 0.0
+func reset() -> void: _new = true; fall = 0.0; prone = 0.0; braced = 0.0; squat = 0.0; crouch = 0.0; low = 0.0; lean = Vector2.ZERO; run_k = 0.0; moving = false; air_t = 0.0; open = 1.0 if how == "chute" else 0.0
 
 ## how the body is drawn and what casts its shadow. room: stage 5, whose sun casts everything's own shadow (the body itself
 ## then); else the moon's, cast by the plain body alone: on its own layers, as the zombies' (ZombieArt)
@@ -293,7 +296,7 @@ func _floor(p: Vector3) -> float:
 ## where a foot stands when the hero does: [its place, its yaw], the left foot ahead and the right one back and turned out
 ## as far as the chest is turned for the weapon
 func _stance(f: Foot) -> Array:
-	var bl := maxf(clampf(blade / 0.5, 0.0, 1.0), 0.75 * braced); var w := 0.125 * lerpf(1.0, float(L.k), 0.8) * (1.0 + 0.35 * braced + 0.5 * squat)
+	var bl := maxf(clampf(blade / 0.5, 0.0, 1.0), 0.75 * braced); var w := 0.125 * lerpf(1.0, float(L.k), 0.8) * (1.0 + 0.35 * braced + 0.5 * squat + 0.35 * crouch)
 	var o := Vector3(-w, 0.0, -0.015 - 0.14 * bl) if f.sx < 0.0 else Vector3(w + 0.015 * bl, 0.0, 0.02 + 0.13 * bl)
 	var p := at + Basis(Vector3.UP, stood) * o; p.y = _floor(p)
 	return [p, stood + (0.14 - 0.12 * bl if f.sx < 0.0 else -0.16 - 0.42 * bl)]
@@ -375,7 +378,7 @@ func _hang_feet(dt: float, H: Basis, l: Vector3, r: Vector3, tl: float, tr: floa
 ## where the hips are over the feet: lower running than standing, up and down with each step, down as far as a planted leg asks
 func _hips(dt: float, s: float) -> void:
 	var bl := clampf(blade / 0.5, 0.0, 1.0); var du := duty(maxf(s, 0.5))
-	var drop := lerpf(0.035 + 0.03 * bl, 0.07, run_k) + 0.02 * sprint + dip * 1.5 + stun * 0.07 + 0.035 * braced + squat
+	var drop := lerpf(0.035 + 0.03 * bl, 0.07, run_k) + 0.02 * sprint + dip * 1.5 + stun * 0.07 + 0.035 * braced + squat + CROUCH * crouch
 	var amp := lerpf(-0.014, lerpf(0.026, 0.036, sprint), smoothstep(1.8, 3.6, s)) * (run_k if moving else 0.0)   # (walking, the hips are highest over the foot; running, lowest)
 	var bounce := -amp * cos(TAU * 2.0 * (phase - du * 0.5))
 	var idle := 0.004 * sin(clock * 1.7) * (1.0 - run_k)
@@ -471,7 +474,7 @@ func _trunk(dt: float) -> void:
 	var hp := clampf(pitch * 0.92, -1.05, 0.95); var hr := -0.17 * cheek; var hy := 0.05 * cheek
 	if how == "ride": cy = clampf(cy, hip_y - 1.0, hip_y + 1.0)
 	if stun > 0.0: cp -= 0.16 * stun; hp -= (0.35 + 0.1 * sin(clock * 3.1)) * stun; hr += 0.22 * sin(clock * 2.3) * stun; cy += 0.12 * sin(clock * 1.7) * stun
-	cp *= 1.0 - 0.55 * braced; cp += 0.012 * br - 0.05 * sprint - jolt.x * 3.0 - (0.13 + 0.10 * ads) * braced; var cr := -jolt.z * 4.0
+	cp *= 1.0 - 0.55 * braced; cp += 0.012 * br - 0.05 * sprint - jolt.x * 3.0 - (0.13 + 0.10 * ads) * braced - CROUCH_LEAN * crouch; var cr := -jolt.z * 4.0
 	var chest := _tilt(1.0) * Basis(Vector3.UP, cy) * Basis(Vector3.RIGHT, cp) * Basis(Vector3.BACK, cr)
 	var head := _tilt(0.2) * Basis(Vector3.UP, hy) * Basis(Vector3.RIGHT, hp - 0.07 * cheek + jolt.x * 2.0) * Basis(Vector3.BACK, hr + cr * 0.6)
 	if down > 0.0:   # (limp: along with the hips, the head turned to one side)

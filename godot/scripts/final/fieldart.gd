@@ -14,9 +14,10 @@ const LAYERS := 16
 static var _m := {}
 static var _col: Texture2DArray = null; static var _nor: Texture2DArray = null; static var _fine := -1
 
-## how the place is drawn: 0 at 낮음 and on phones, 1 from 보통 to 높음 +1, 2 from there up. (By the ladder's step: the size of the
-## moon's shadow picture, which this went by at first, never changes on a computer, so neither end was ever drawn)
-static func grade() -> int: return 0 if Gfx.step <= 0 or World.shadow_map_size < 2048 else 1 if Gfx.step < 4 else 2
+## how the place is drawn: 0 at 낮음 and on phones, 2 at 최고 chosen by hand (the thickest grass: a quarter of a picture's work, so where
+## Finest's own things are and nowhere else), 1 between. (By the ladder's step: the size of the moon's shadow picture, which this went by
+## at first, never changes on a computer, so neither end was ever drawn)
+static func grade() -> int: return 0 if Gfx.step <= 0 or World.shadow_map_size < 2048 else 2 if Finest.on else 1
 static func low() -> bool: return grade() == 0
 ## the photographed surfaces, each its own layer: `size` pixels across (1024 as they are; half of it where memory is short), and their relief
 static func sheets(low: bool) -> void:
@@ -254,6 +255,7 @@ void light() {
 	float nl = dot(NORMAL, LIGHT); float at = ATTENUATION;
 	if (LIGHT_IS_DIRECTIONAL) { if (abs(dot(LIGHT, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz)) > 0.999) at = 0.0; at *= v_sun; }
 	DIFFUSE_LIGHT += LIGHT_COLOR / PI * at * (max(nl, 0.0) * (1.0 - 0.3 * leafy) + leafy * (0.34 * max(-nl, 0.0) + 0.22 * pow(clamp(dot(-LIGHT, VIEW), 0.0, 1.0), 4.0)));
+	//@sheen
 }
 """
 ## the trees near by and the clipped hedges (tools/field/plants.py): photographed needles and leaves on cards, bark. Of each corner the
@@ -293,12 +295,18 @@ static func trees_shade() -> ShaderMaterial: return _mat("trees_shade", "shader_
 ## grows where (tools/field/plants.py's grow), by the land's height and by chance, is there or not, is one kind or another, taller at a
 ## wall's foot, greener or drier as the ground is there: it takes the ground's own colour (AirbaseArt.GROUND's grass) and the light
 ## baked on it, and shrinks into it further off. INSTANCE_CUSTOM: four numbers by chance
+## a tuft has the lawn's own sheen (LIGHT), half of it: with the sun before you the lawn is pale with it, and tufts without any stood
+## about on it as dark spots. (In the grass's shader alone: a varying that a shader does not write makes it black in the light renderer)
+const SHEEN := """if (nl > 0.0 && sheen.g > 0.0) {
+		vec3 h = normalize(LIGHT + VIEW); float nh = max(dot(NORMAL, h), 0.0); float nv = max(dot(NORMAL, VIEW), 0.05); float a = ROUGHNESS * ROUGHNESS; float a2 = a * a; float q = nh * nh * (a2 - 1.0) + 1.0; float k = (ROUGHNESS + 1.0) * (ROUGHNESS + 1.0) * 0.125;
+		float f = 0.0176 + 0.9824 * pow(clamp(1.0 - dot(LIGHT, h), 0.0, 1.0), 5.0); SPECULAR_LIGHT += sheen * LIGHT_COLOR / PI * at * nl * f * a2 / (q * q) * 0.25 / ((nl * (1.0 - k) + k) * (nv * (1.0 - k) + k));
+	}"""
 const GRASS := """
 shader_type spatial;
 %s
 render_mode cull_disabled%s;
 uniform sampler2D leaf_tex : filter_linear_mipmap_anisotropic, repeat_disable; uniform sampler2D light_map : filter_linear, repeat_disable; uniform sampler2D grow_map : filter_linear, repeat_disable; uniform sampler2D land_map : filter_linear, repeat_disable; uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable; uniform float reach = 40.0; uniform float lawn = 1.0;      // (lawn 0: only where it stands tall; the few tufts 낮음 can afford on a mown lawn look like cabbages)
-varying vec3 wn; varying vec4 lt; varying vec3 dye; varying float leafy; varying float foot; varying float wide; varying float own;
+varying vec3 wn; varying vec4 lt; varying vec3 dye; varying float leafy; varying float foot; varying float wide; varying float own; varying vec3 sheen;
 const vec4 CELL[9] = vec4[9](vec4(512.0, 512.0, 256.0, 256.0), vec4(768.0, 512.0, 256.0, 256.0), vec4(1024.0, 512.0, 256.0, 256.0), vec4(512.0, 768.0, 256.0, 256.0), vec4(768.0, 768.0, 256.0, 256.0), vec4(1024.0, 768.0, 256.0, 256.0), vec4(1280.0, 512.0, 384.0, 512.0), vec4(1664.0, 512.0, 384.0, 256.0), vec4(1664.0, 768.0, 384.0, 256.0));
 const vec4 KIND[7] = vec4[7](vec4(0.37, 0.155, 0.0, 1.0), vec4(0.34, 0.125, 1.0, 2.0), vec4(0.38, 0.175, 3.0, 2.0), vec4(0.35, 0.140, 4.0, 5.0), vec4(0.54, 0.64, 6.0, 6.0), vec4(0.40, 0.20, 7.0, 7.0), vec4(0.36, 0.22, 8.0, 8.0));
 %s
@@ -322,13 +330,13 @@ void vertex() {
 }
 void fragment() {
 	vec4 t = texture(leaf_tex, UV); vec2 px = UV * vec2(2048.0, 1024.0); float lod = max(0.0, 0.5 * log2(max(dot(dFdx(px), dFdx(px)), dot(dFdy(px), dFdy(px)))));
-	vec3 c = lin(t.rgb) * dye * mix(0.50, 1.12, smoothstep(0.0, 0.7, foot)); vec3 LI = seen(mix(DOWN, UP, 0.5 + 0.5 * wn.y) * min(lt.r * 2.0, 1.06)); v_sun = %s; NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
+	vec3 c = lin(t.rgb) * dye * mix(0.50 + 0.38 * smoothstep(5.0, 20.0, length(VERTEX)), 1.12, smoothstep(0.0, 0.7, foot)); vec3 LI = seen(mix(DOWN, UP, 0.5 + 0.5 * wn.y) * min(lt.r * 2.0, 1.06)); v_sun = %s; NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 	float stem = 1.0 - smoothstep(0.0, 0.16, abs(wide) - 0.40 - foot * 2.2 + 0.22 * abs(fract(wide * 6.5 + own * 0.3) - 0.5));      // (a tuft comes out of the ground narrower than it is: no straight card's foot to be seen)
-	ALBEDO = albedo_of(c); EMISSION = albedo_of(c * LI); ROUGHNESS = 1.0; SPECULAR = 0.0; ALPHA = clamp(t.a * (1.0 + lod * 0.24), 0.0, 1.0) * stem; ALPHA_SCISSOR_THRESHOLD = 0.42; %s HAZE
+	ALBEDO = albedo_of(c); EMISSION = albedo_of(c * LI); ROUGHNESS = 0.93; SPECULAR = 0.0; sheen = vec3(0.50, 0.52, 0.34) * (1.0 - own) * smoothstep(0.0, 0.9, foot); ALPHA = clamp(t.a * (1.0 + lod * 0.24), 0.0, 1.0) * stem; ALPHA_SCISSOR_THRESHOLD = 0.42; %s HAZE
 }
 """
 static func grass(reach: float) -> ShaderMaterial:
-	var code := (GRASS % [AirbaseArt.HEAD + Gfx.ALBEDO_GLSL + TOP + "render_mode skip_vertex_transform;\n", ", alpha_to_coverage" if Gfx.fplus else "", LEAFLIGHT, "mix(1.0, lt.g, smoothstep(0.72, 0.96, length(VERTEX) / shade_far))" if Gfx.fplus else "lt.g", "ALPHA_ANTIALIASING_EDGE = 0.32; ALPHA_TEXTURE_COORDINATE = px;" if Gfx.fplus else ""]).replace("shader_type spatial;", "shader_type spatial;\nstencil_mode write, compare_always, %d;" % MoonShadow.GRASS)
+	var code := (GRASS % [AirbaseArt.HEAD + Gfx.ALBEDO_GLSL + TOP + "render_mode skip_vertex_transform;\n", ", alpha_to_coverage" if Gfx.fplus else "", LEAFLIGHT.replace("//@sheen", SHEEN), "mix(1.0, lt.g, smoothstep(0.72, 0.96, length(VERTEX) / shade_far))" if Gfx.fplus else "lt.g", "ALPHA_ANTIALIASING_EDGE = 0.32; ALPHA_TEXTURE_COORDINATE = px;" if Gfx.fplus else ""]).replace("shader_type spatial;", "shader_type spatial;\nstencil_mode write, compare_always, %d;" % MoonShadow.GRASS)
 	return _mat("grass%d" % int(reach), code, {"leaf_tex": flat("plants"), "light_map": flat("light"), "grow_map": flat("grow", false), "land_map": ImageTexture.create_from_image(load(DIR + "land.res")), "reach": reach, "lawn": 0.0 if low() else 1.0})
 ## a tuft's three cards, 1 wide and 1 high; which of them it is in COLOR.r (0, a half, 1)
 static func tuft() -> ArrayMesh:

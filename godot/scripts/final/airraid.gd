@@ -30,6 +30,7 @@ const LED := 1.35; const OVER_T := [3.4, 4.2]      # how much harder all strike 
 const RICH := 0.6        # how full the explosions of what gets through are (AirBoom.bomb): many come, a hundred metres off
 const HELP := 0.034      # how near its mark (radians) the gun finds the rest of the way itself, where it helps
 const HAND := 1.0 / 48.0      # what a hand gun's harm comes to here, next to a round of the Vulcan's (1): a rifle's bullet about seven tenths
+const BLAST := 1.0 / 25.0     # ...and a rocket's or a grenade's: whatever small flies within its burst, and an AN-2 with four rockets
 const CHASE := 2.2        # m/s: what dives at you follows you, more slowly than you get along the ridge at a run (some 4.3, round the guns and through the bags' gaps): on your feet you can get out of its way
 const SLACK := [0.40, 0.50, 0.80]      # how fast the waves' clock runs while no gun of yours is loaded, while only hired men's are, and while you have a loaded one and another's belt is being changed: a belt takes a minute, and with nothing to shoot with for all of it at the full pace the base was gone
 const SPARE := 0.6        # a belt with less than this of it left is changed between two waves, not in the middle of the next
@@ -43,6 +44,12 @@ class Flyer:
 	var live := true; var gone := false; var counts := false; var heavy := false; var t := 0.0; var state := ""; var st := 0.0; var goal = null; var goal_at := Vector3.ZERO; var at_you := false
 	var alt := 80.0; var ph := 0.0; var flash := 0.0; var roll := 0.0; var rig = null; var round = null; var n := 0; var side := 1.0; var path := PackedVector3Array(); var smoke := 0.0; var fade := 1.0; var burst := 0.0; var voice: JetVoice = null
 	func go(s: String) -> void: state = s; st = 0.0
+	# (asked by a rocket in your own hands as a Foe is: Guns.rocket_lock, Proj)
+	var alive: bool:
+		get: return live
+	var pos: Vector3:
+		get: return at
+	var fly := true; var big = null
 
 var ab: Airbase; var seat: Flak; var game; var player: Player; var guns: Guns
 var list: Array[Flyer] = []; var on := false; var t := 0.0; var over := false
@@ -102,7 +109,7 @@ func _put_back(f: Flyer) -> void:
 ## the raid as it begins (with the stage, and each time it is begun again)
 func begin(g) -> void:
 	game = g; player = g.player; guns = g.guns; seat.player = player; seat.guns = guns; seat.game = g; clear(); R.seed = 2307; on = true; over = false; t = 0.0; wave = 0; wt = -3.0; rest = 0.0; _next = 0; _planes = 0; _queue.clear(); guard = GUARD; passed = 0; sent = 0; downed = {}; by_men = 0; crew_t = 4.0; said = {}
-	hard = Store.mode() == "hard"; early = false; mode_now(); guns.sky = self; seat.reset(); if ab.men != null: ab.men.begin()
+	hard = Store.mode() == "hard"; early = false; mode_now(); guns.sky = self; guns.proj.sky = self; seat.reset(); if ab.men != null: ab.men.begin()
 	voice.begin(); ab.crew.aiming = true; ab.crew.load_up(true)
 func mode_now() -> void: wide = 1.15 if hard else 1.4; pace = 0.8 if hard else 0.95; blow = 1.0 if hard else 0.85; help = 0.0 if hard else HELP
 func clear() -> void:
@@ -255,7 +262,7 @@ func revived(fallen: bool) -> void:
 	for f in list: if f.live and not f.heavy and f.kind != "man" and f.at.distance_to(player.pos) < 260.0: var out := f.at - player.pos; out.y = 0.0; out = out.normalized() if out.length() > 0.1 else Vector3.FORWARD; f.vel = out * 60.0 + Vector3(0, 26.0, 0); f.at += out * 40.0; if f.state == "dive": f.go("come")
 ## the stage left: nothing of it held any more
 func gone() -> void:
-	if guns != null: guns.sky = null
+	if guns != null: guns.sky = null; guns.proj.sky = null
 	on = false; voice.gone(); list.clear(); drops.clear(); spares = {}; crowds = {}; crew_on = null; shot_to = null; shot = null; ab = null; game = null; player = null; guns = null; seat.gone(); seat = null
 
 func _hexa(f: Flyer, dt: float) -> void:
@@ -394,6 +401,26 @@ func assist(o: Vector3, d: Vector3, ang: float, far: float) -> Variant:
 	return best
 ## struck by a hand gun: true if that was the end of it
 func by_hand(f: Flyer, dmg: float, p: Vector3) -> bool: return hit(f, dmg * HAND, p)
+## whom the next rocket goes after: the one nearest the way you look, within `ang` of it and `far`, nothing in between; or null
+func lock(o: Vector3, d: Vector3, ang: float, far: float) -> Flyer:
+	var best: Flyer = null; var b := ang
+	for f in list:
+		var to := f.at - o; var l := to.length()
+		if not f.live or l < 2.5 or l > far: continue
+		var a := d.angle_to(to); if a < b and Phys.line_of_sight(o, f.at): b = a; best = f
+	return best
+## who has this point (a rocket, a grenade) in him, or null
+func touched(p: Vector3) -> Flyer:
+	for f in list: if f.live and f.at.distance_to(p) < girth(f): return f
+	return null
+## something of yours bursting at c: `own` to the one it struck, `dmg` at the middle and a third of it at `r` to the others. 0 nobody, 1 struck, 2 the end of one
+func blast(c: Vector3, r: float, dmg: float, met: Flyer = null, own := 0.0) -> int:
+	var n := 0
+	for f: Flyer in list.duplicate():
+		if not f.live: continue
+		var d := maxf(0.0, f.at.distance_to(c) - f.r); if f != met and d > r: continue
+		n = maxi(n, 2 if hit(f, (own if f == met else dmg * (1.0 - 0.65 * d / r)) * BLAST, f.at) else 1)
+	return n
 
 ## the Singung's two. Asked (F), they turn on the big one nearest where you look, and fire when they have it
 func can_call() -> bool: return crew_t <= 0.0 and crew_on == null and shot == null and pointed() != null

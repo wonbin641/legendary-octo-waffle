@@ -42,7 +42,7 @@ extends Node
 # a seat, by a piece of its own (_seat_fight): over nine seeds (7023 to 7031) the bot, whose hand is surer than anybody's, brought
 # down 53 to 56 of the 58 to 65 sent in its three minutes, and the base was not touched till it took its hands off: 25 at least; and somebody was in the gun's reach for 71 to
 # 85% of every wave: two thirds at least. 최종장2 (26, (다음 버전)) is played whole, its five goals and both films, by its own bot
-# (tests/ground_bot.gd, a middling hand in 이지모드; _ground_fight): 81 to 84 fell of the 81 and more that stand and come down there
+# (tests/ground_bot.gd, a middling hand in 이지모드; _ground_fight): 81 to 92 fell of the 81 and more that stand and come down there
 const MIN_KILLS := {1: 5, 6: 4, 5: 10, 2: 3, 21: 5, 22: 0, 3: 3, 7: 4, 8: 6, 4: 2, 14: 7, 9: 1, 10: 7, 16: 4, 17: 4, 19: 3, 20: 3, 25: 25, 26: 60}
 const MOMENTS := {2: ["infected", "antidote"], 21: ["infected", "antidote"], 22: ["card", "roar", "wound", "herd"], 3: ["cage"], 7: ["stampede"], 8: ["cage"], 14: ["card", "wind", "go", "charge heard"]}
 const SECONDS := {8: 200.0}   # 3-2 lets its animals out one at a time, the first ones tame: it takes longer to be bitten
