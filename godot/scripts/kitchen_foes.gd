@@ -221,6 +221,7 @@ static func stun(e: Enemies.Foe, secs: float) -> void: cancel(e); e.k.stun = max
 ## false: you slipped it (바람걸음): what goes with a blow landing (its knock, his laugh, ice under your feet) goes with that too
 static func hit_you(e: Enemies.Foe, dmg: float, from: Vector3, kb := 0.0, zone := "body", sure := false) -> bool: return LivingFoes.hit_you(e, dmg, from, kb, zone, sure)
 static func reaches(at: Vector3, r: float, h := 3.0) -> bool: return LivingFoes.reaches(at, r, h)
+static func strikes(e: Enemies.Foe, dist: float, to: Vector2, reach: float, half := PI, high := INF) -> bool: return LivingFoes.strikes(e, dist, to, reach, half, high)
 static func faces(e: Enemies.Foe, to: Vector2, half: float) -> bool: return LivingFoes.faces(e, to, half)
 static func world_of(e: Enemies.Foe, o: Vector3) -> Vector3: return LivingFoes.world_of(e, o)
 static func local_of(e: Enemies.Foe, p: Vector3) -> Vector3: return LivingFoes.local_of(e, p)
@@ -414,10 +415,13 @@ static func tick(t: ToyFoes, dt: float) -> void:
 	if LivingFx.cur != null: LivingFx.cur.tel_turn(dt)
 	KitchenShots.tick(t, dt)
 	KitchenHaze.tick(t, dt)
+	var gone := t.en.unseen()   # (바람걸음: what they do together, about where they take you to be; nobody far off makes you out, WindWalk)
+	if gone: t.en.wind.mask(dt)
 	for type: String in KINDS:
 		var K = ks(type)
 		if K != null: K.room(t, dt)
-	_look(t); _press(t)
+	if gone: t.en.here()
+	else: _look(t); _press(t)
 ## the next of them called (PRESS)
 static func _press(t: ToyFoes) -> void:
 	var p := t.player

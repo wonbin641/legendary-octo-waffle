@@ -27,7 +27,7 @@ const LIFE := 0.9
 const LOOK := 0.12                  # how often it looks for whom to shoot at (s)
 const DOWN := 60.0                  # a zombie lying down is as good as this much farther off: only when nobody is up
 const AGAIN := Vector2(2.2, 3.6)    # how long one of them goes for it, or for you, before he thinks again (s: Folk._choose's)
-const BITE := 20.0                  # a zombie's teeth on it (in stage 2, where there is no health, a bite has no number): with the whole village at it, it stands about as long as its time
+const BITE := 20.0                  # a zombie's teeth on it (in stage 2 and at 2-1's wall, where there is no health, a bite has no number): with the whole village at it, it stands about as long as its time
 const HIGH := 7.0                   # how high its wall reaches (RealmKit.lay's "h")
 
 var game: Game; var en: Enemies; var you: Player; var fx: Fx
@@ -38,8 +38,9 @@ var near: Enemies.Foe = null        # whom it shoots at
 var shots: Array = []               # its missiles: {p, v, life, age, seek, off (from its mouth), node}
 var stand := Stand.new()
 var built := 0; var fired := 0; var struck_n := 0; var mended := 0.0; var lost := 0.0   # (for the checks and the bots: turrets, missiles, those that hit, health given back and lost)
-var rig: TurretArt.Rig; var bar: HpBar; var dome: MeshInstance3D
+var rig: TurretArt.Rig; var bar: HpBar; var dome: UltArt.Area = null   # (its wall, and the line where it ends: the dwarf's own ultimate's, 1.107.0)
 var _old: Array = []                # those folding away or lying broken, till they are gone
+var _thin: Array = []               # their walls, thinning out
 var _bolt_t := 0.0; var _look_t := 0.0; var _steam_t := 0.0
 
 ## You as one who goes for the turret finds you: at its side nearest him, and what he does to you done to it
@@ -56,7 +57,7 @@ static func U() -> Dictionary: return Races.ULT.dwarf
 static func full() -> float: return float(Races.GAUGE.max)
 static func most() -> float: return roundf(float(Races.ULT.dwarf.hp) * K)   # 2000
 ## whether you have it in this stage: won, and not in stage 6, where you are one of the peoples yourself
-static func joins(g: Game) -> bool: return g.rm == null and g.world.airbase == null and g.world.field == null and Law.has_active("tower")   # (not in 최종장1: you never leave the gun, (다음 버전))
+static func joins(g: Game) -> bool: return g.rm == null and g.stage != Store.ST_DUEL and g.world.airbase == null and g.world.field == null and Law.has_active("tower")   # (nor in 1-3's duel: nothing but the light-saber there, 1.107.0; nor in 최종장: two of your own airmen are with you there, (다음 버전))
 
 static func make(g: Game) -> HeroTower:
 	var t := HeroTower.new(); t.name = "HeroTower"; t.game = g; t.en = g.enemies; t.you = g.player; t.fx = g.fx; t.stand.of = t
@@ -87,6 +88,7 @@ func how() -> String: return str(game.turret_how.call()) if game.turret_how.is_v
 ## asked for: set up where you look, if it may be now
 func press() -> bool:
 	if game.ended or you.hp <= 0.0 or you.out or you.held or you.chute or you.stun_t > 0.0 or you.toss_on or en.animals.m != null: return false
+	if game.guns.post != null: game.say_hint("기관총을 놓고 세우세요", 1.2); return false   # (2-N, at one of its guns)
 	if body != null: game.say_hint("거대 룬 포탑 · %d초 남음" % ceili(left), 1.0); return false
 	if gauge < full(): game.say_hint("거대 룬 포탑 · 게이지 %d%%" % pct(), 1.0); Snd.play("empty", 0.5); return false
 	_build(); return true
@@ -109,7 +111,7 @@ func _build() -> void:
 	if is_instance_valid(rig_root()): _retire(true)
 	rig = TurretArt.make("us", body.k, fx); add_child(rig.root); rig.place(body.pos, float(sp.yaw))
 	bar = HpBar.new(HpBar.OURS); bar.base = 1.7; bar.top_level = true; add_child(bar); bar.global_position = body.pos + Vector3(0, body.top() + 0.4, 0)
-	dome = TurretArt.wall(); dome.top_level = true; add_child(dome); dome.global_position = body.pos; dome.scale = Vector3.ONE * 0.1
+	UltArt.plain = en.gfx <= 0; dome = UltArt.Area.new("dome", false, float(U().r), HIGH, UltArt.flat(float(U().reach), TurretArt.EYE * body.k - 1.0)); add_child(dome); dome.step(body.pos, 1.0, left, 0.0)
 	Snd.play("rm_ult_dwarf", 1.0, body.pos); Snd.play("tw_build", 0.9, body.pos); you.shake = maxf(you.shake, 0.2); en.noise(body.pos, 25.0)
 	game.say_feed("거대 룬 포탑을 세웠습니다 · %d초" % roundi(left))
 
@@ -130,7 +132,7 @@ func _retire(folds: bool) -> void:
 	else: rig.ruin()
 	_old.push_back(rig); rig = null
 	if bar != null: bar.queue_free(); bar = null
-	if dome != null: dome.queue_free(); dome = null
+	if dome != null: dome.close(); _thin.push_back(dome); dome = null
 
 ## the fight is over with, or another begins: all of it out of the world (Enemies.clear)
 func leave() -> void:
@@ -146,6 +148,10 @@ func update(dt: float) -> void:
 		if not is_instance_valid(r.root): _old.remove_at(i); continue
 		r.update(dt)
 		if r.done: _old.remove_at(i)
+	for i in range(_thin.size() - 1, -1, -1):
+		var a: UltArt.Area = _thin[i]
+		a.step(a.position, 1.0, 0.0, dt)
+		if a.done: a.queue_free(); _thin.remove_at(i)
 	if body == null: _charge(float(Races.GAUGE.sec) * dt); return
 	left -= dt
 	if hp <= 0.0 or left <= 0.0: _end(hp <= 0.0); return
@@ -164,7 +170,7 @@ func update(dt: float) -> void:
 	if near != null: rig.aim(MitePal.aim_at(near))
 	rig.update(dt)
 	bar.visible = health() < 0.999; bar.set_frac(health())
-	dome.scale = Vector3.ONE * float(U().r) * minf(1.0, maxf(0.1, rig.age / 0.45)); TurretArt.steam(fx, body.pos, float(U().r), dt)
+	dome.step(body.pos, 1.0, left, dt); TurretArt.steam(fx, body.pos, float(U().r), dt)
 
 ## inside its wall of steam
 func inside(p: Vector3) -> bool:
@@ -258,7 +264,8 @@ func lure(e: Enemies.Foe, eye: Vector3, your_eye: Vector3, dt: float) -> bool:
 	e.tower_t -= dt
 	if e.tower_t <= 0.0 and not busy(e):
 		e.tower_t = randf_range(AGAIN.x, AGAIN.y); var was := e.at_tower
-		e.at_tower = _tempts(e) and body.lures(eye, Vector2(you.pos.x - e.pos.x, you.pos.z - e.pos.z).length(), -1.0 if Phys.line_of_sight(eye, your_eye) else 0.0)
+		var gone := en.unseen()   # (바람걸음: the turret is all he can see, WindWalk)
+		e.at_tower = _tempts(e) and body.lures(eye, 99.0 if gone else Vector2(you.pos.x - e.pos.x, you.pos.z - e.pos.z).length(), -1.0 if not gone and Phys.line_of_sight(eye, your_eye) else 0.0)
 		if e.at_tower != was: e.los_t = 0.0; e.no_los = 0.0   # (he looks at once at what he now goes for)
 	if not e.at_tower: return false
 	# at its side on his way to its middle: whoever walks there stops before it, whoever shoots there meets its pillar

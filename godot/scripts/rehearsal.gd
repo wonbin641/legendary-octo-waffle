@@ -40,7 +40,7 @@ var lamp: OmniLight3D = null   # a lamp before your eye that lights nothing: wha
 
 ## a stage has begun (root: what everything in it hangs from): gone through with the first step, when it all stands there
 func begin(root: Node, g) -> void:
-	clear(); _root = root; _game = g
+	clear(); _root = root; _game = g; _at = Time.get_ticks_msec()   # (the first frame is one to go by too: a stage's own first picture, 1.106.0)
 	if root.get("v3") != null: root.v3.ready_body()   # (you as 3인칭 shows you: made here, not as the fight begins)
 	if lamp == null and not Gfx.fplus:
 		lamp = OmniLight3D.new(); lamp.omni_range = 0.01; lamp.light_energy = 0.001; lamp.position = Vector3(0, 0, -1.0)
@@ -73,7 +73,7 @@ func clear() -> void:
 	for q: Array in out: (q[0] as Node).queue_free()
 	for q: Array in left:
 		if q.size() == 1: (q[0] as Node).free()
-	out.clear(); left.clear(); told.clear(); shown = 0; _at = 0; _root = null; _game = null
+	out.clear(); left.clear(); told.clear(); shown = 0; _at = 0; _long = 0; _root = null; _game = null
 	if lamp != null: lamp.visible = false
 func _exit_tree() -> void: clear()
 
@@ -81,8 +81,13 @@ func busy() -> bool: return _root != null or not left.is_empty() or not out.is_e
 
 ## how many looks to begin in a frame when the last one took so long (ms): the first time after the game is installed every one
 ## of them has its shaders made, and the briefing should still answer
-static func count(ms: int) -> int: return A_FRAME if ms < 50 else (2 if ms < 150 else 1)
+static func count(ms: int) -> int: return A_FRAME if ms < 50 else (2 if ms < LONG else 1)
 var _at := 0
+## how far it is, 0 to 1, for the briefing to tell (Ui.making, 1.106.0): only where the shaders are being made, which a few
+## frames that long show; made before, all of it is over in a second, and nothing is told. Below 0: nothing to tell
+const LONG := 150      # ms
+var _long := 0         # frames that long so far
+func share() -> float: return -1.0 if _long < 2 or left.is_empty() else shown / float(shown + left.size())
 
 ## each frame, whatever the game is doing
 func step() -> void:
@@ -92,6 +97,7 @@ func step() -> void:
 		out[i][1] -= 1
 		if out[i][1] < 0: (out[i][0] as Node).queue_free(); out.remove_at(i)
 	var now := Time.get_ticks_msec(); var n := count(now - _at) if _at > 0 else A_FRAME
+	if _at > 0 and now - _at >= LONG: _long += 1
 	_at = now
 	for i in mini(n, left.size()):
 		var q: Array = left.pop_front(); shown += 1

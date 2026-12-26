@@ -467,7 +467,16 @@ func wall_shots() -> Array:
 	return [
 		{"dur": 3.4, "from0": Vector3(-15.0, 6.4, -119.0), "from1": Vector3(-8.0, 4.6, -113.5), "at0": Vector3(-6.0, 1.2, -96.0), "at1": Vector3(2.0, 3.6, -40.0), "sub": "들판 건너편에 좀비 %d마리" % Horde.COUNT},
 		{"dur": 3.0, "from0": Vector3(-35.0, 1.5, -8.5), "from1": Vector3(-25.0, 1.9, -7.0), "at0": Vector3(-8.0, 3.4, -0.4), "at1": Vector3(4.0, 3.8, -0.2), "sub": "높이 5m 콘크리트 방벽 · 서로를 밟고 쌓아 올라옵니다"},
-		_home(2.6, 9.0, 4.0, "벽 위에서 막으세요 · 벽 안에 %d마리가 들어오면 방벽이 무너집니다" % Horde.BREACH)]
+		_home(2.6, 9.0, 4.0, "벽 위에서 막으세요 · 물리면 5초 안에 해독약을 맞아야 합니다")]
+
+## 2-N (1.107.0): the first wave out at dusk; the guns up on the wall; the yard behind it, its nests and its twin guns before
+## the three gates; and down to you. how: what takes hold of a gun here ("E 키로")
+func endless_shots(how: String) -> Array:
+	return [
+		{"dur": 3.0, "from0": Vector3(13.0, 6.0, -119.0), "from1": Vector3(7.0, 4.4, -113.5), "at0": Vector3(6.0, 1.2, -96.0), "at1": Vector3(0.0, 3.6, -40.0), "sub": "웨이브마다 더 많은 좀비가 끝없이 몰려옵니다"},
+		{"dur": 3.0, "from0": Vector3(-23.6, 7.0, 4.4), "from1": Vector3(-21.6, 6.5, 2.7), "at0": Vector3(-17.0, 5.2, -3.4), "at1": Vector3(-14.0, 5.0, -4.6), "sub": "방벽 위와 양쪽 초소에 고정 기관총 다섯 자루 · 가까이에서 %s 잡습니다" % how},
+		{"dur": 3.4, "from0": Vector3(-7.5, 3.4, 26.5), "from1": Vector3(-3.4, 2.5, 24.4), "at0": Vector3(2.0, 0.9, 13.0), "at1": Vector3(3.4, 1.3, 8.0), "sub": "마당에는 쌍열 포대와 엎드려 쏘는 진지 세 곳 · 관문이 부서지면 여기서 막습니다"},
+		_home(2.6, 9.0, 4.0, "벽 안에 살아 있는 좀비가 %d마리가 되면 끝 · 몇 웨이브까지 버틸 수 있을까요?" % Endless.INSIDE)]
 
 ## 2-2 (1.102.0): over the dead city in its storm; low along the avenue to the hill that lies across it, which is them, and
 ## breathes; and back to you at the army's last line
@@ -530,6 +539,9 @@ func _film_screen(dt: float, black: float, white: float, line: String) -> void:
 	say.modulate.a = on if line != "" else maxf(say.modulate.a - dt / 0.15, 0.0)
 ## how long a line stands: long enough to be read twice over by most
 static func say_long(line: String) -> float: return maxf(2.8, 1.2 + line.length() * 0.115)
+## 1-3's boss saying his words before the duel (1.107.0, DuelOpen)
+var duel: DuelOpen = null
+func start_duel(on_done: Callable) -> void: C = {"kind": "duel", "t": 0.0, "dur": DuelOpen.LONG, "done": on_done}; duel = DuelOpen.new(self, game.duel)
 ## the film put away and the stage back in sight (over, skipped, or left for the menu)
 func end_film() -> void:
 	if veil != null: veil.visible = false; say.visible = false
@@ -571,7 +583,7 @@ func _field(dt: float) -> void:
 ## a press while a scene is on: it is skipped. (The film's first moments, black while it is built, take none: the press that sent you out,
 ## made twice, would skip it unseen)
 func press() -> void:
-	if kind() in ["giant", "final", "field"] and float(C.t) < 0.7: return
+	if kind() in ["giant", "duel", "final", "field"] and float(C.t) < 0.7: return
 	skip()
 
 # ---------------- every frame, and the end ----------------
@@ -591,6 +603,7 @@ func update(dt: float) -> void:
 		"tour": _tour(dt, t)
 		"card": _card(dt, t)
 		"giant": _giant(dt)
+		"duel": if duel.step(dt, t): finish()
 		"final": _final(dt)
 		"field": _field(dt)
 		"in": _heli_in(dt, t)
@@ -663,6 +676,7 @@ func tick_fade(dt: float) -> void:
 
 ## leaving for the menu in the middle of one: everything put away, nothing more happens
 func abort() -> void:
+	if duel != null: duel.over(); duel = null
 	end_film(); C = {}; heli.visible = false; rope.visible = false; fig.visible = false; pool.visible = false
 	if overlay != null: overlay.visible = false; card.visible = false
 	Snd.loop("rotor", 0.0); set_fade(0.0, 0.0)
@@ -676,12 +690,13 @@ func finish() -> void:
 		var be: Enemies.Foe = C.e
 		if be != null and is_instance_valid(be.bar): be.bar.visible = bool(C.get("bar", false)) and be.alive
 	if k == "giant" or k == "final": end_film(); set_fade(1.0, 0.0)   # (from black into the bathroom; into the seat)
+	if duel != null: duel.over(); duel = null
 	if k == "field":   # (seen to its end, the opening's last picture is the fight's first; cut short, or the ending: from black)
 		var whole := field_film != null and field_film.over and str(C.which) == "open"; end_film(); set_fade(0.0 if whole else 1.0, 0.0)
 	C = {}; heli.visible = false; rope.visible = false; fig.visible = false; pool.visible = false
 	if overlay != null: overlay.visible = false; card.visible = false
 	Snd.loop("rotor", 0.0)
-	if k == "in" or k == "lab" or k == "ship" or k == "shipdoor" or k == "tour": fade_to = 0.0
+	if k == "in" or k == "lab" or k == "ship" or k == "shipdoor" or k == "tour" or k == "duel": fade_to = 0.0
 	if k == "ship": world.ship.door_open = maxf(world.ship.door_open, 1.0); world.ship.closing = true   # the airlock shuts behind you
 	if k == "beedoor": _bee_at(keep, BEE_DOOR_T, 1.0, 1.0, 0.0); (keep.D as Dictionary).mode = "open"; fade_to = 1.0   # (skipped or not: the door open, the bee in it, black)
 	if k == "leftdoor":   # (skipped or not: the left door open for good, black)

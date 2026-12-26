@@ -733,7 +733,7 @@ static func act(t: ToyFoes, e: Enemies.Foe, dt: float, dist: float, to: Vector2,
 				k.jaw_to = 0.0; k.jaw_v = -16.0
 				LivingFx.sfx_near("toy_nut_chomp", LivingFoes.world_of(e, Vector3(0.0, 2.35, 0.45)), 1.0, 0.03, LivingFoes.fx_rng.randf_range(0.95, 1.05))
 				var fw := Vector3(sin(e.yaw), 0.0, cos(e.yaw)) * 0.6 * e.scale
-				if LivingFoes.reaches(e.pos + fw, CHOMP.reach * e.scale, 3.4 * e.scale) and LivingFoes.faces(e, to, 1.2): LivingFoes.hit_you(e, CHOMP.dmg, e.pos, CHOMP_KB)
+				if LivingFoes.reaches(e.pos + fw, CHOMP.reach * e.scale, 3.4 * e.scale) and LivingFoes.strikes(e, dist, to, INF, 1.2): LivingFoes.hit_you(e, CHOMP.dmg, e.pos, CHOMP_KB)
 				LivingFoes.done(e, 1.0)
 		"lunge":   # drawn back the while; on the downbeat a thrust, sliding at you
 			stand = true
@@ -776,11 +776,11 @@ static func act(t: ToyFoes, e: Enemies.Foe, dt: float, dist: float, to: Vector2,
 
 ## the thrust lands: you, within its reach (from where it began) and inside its fan
 static func _thrust(e: Enemies.Foe) -> void:
-	var p := LivingFoes.tf.player; var l0: Vector3 = e.k.l0; var ld: Vector2 = e.k.ld
+	var p := LivingFoes.tf.en.body(); var l0: Vector3 = e.k.l0; var ld: Vector2 = e.k.ld
 	var d := Vector2(p.pos.x - l0.x, p.pos.z - l0.z); var reach := (LUNGE.reach + LUNGE_SLIDE) * e.scale
 	if d.length() > reach + Player.R or absf(p.pos.y - e.pos.y) > 2.2 * e.scale: return
 	if d.length() > 0.4 and ld.dot(d.normalized()) < cos(LUNGE_HALF): return
-	LivingFoes.hit_you(e, LUNGE.dmg, l0, LUNGE_KB)
+	LivingFoes.tf.en.here(); LivingFoes.hit_you(e, LUNGE.dmg, l0, LUNGE_KB)
 
 # ---------------- its poses ----------------
 static func pose(_t: ToyFoes, e: Enemies.Foe, dt: float) -> void: _pose_now(e, dt)

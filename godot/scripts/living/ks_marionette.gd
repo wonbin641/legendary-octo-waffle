@@ -377,7 +377,7 @@ static func act(t: ToyFoes, e: Enemies.Foe, dt: float, _dist: float, _to: Vector
 				LivingFx.sfx_near("toy_mar_whirl", e.pos + Vector3(0.0, 2.0, 0.0), 0.55, 0.1, 1.5)
 		"slack":
 			if now >= float(k.slack_until):
-				if LivingFoes.reaches(e.pos, WHIRL.r + 1.0, 3.0): _start_whirl(e)
+				if LivingFoes.near(e.pos, WHIRL.r + 1.0, 3.0): _start_whirl(e)
 				else: k.mst = "hunt"
 		"whirl": _whirl_tick(e)
 

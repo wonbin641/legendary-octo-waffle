@@ -17,6 +17,8 @@ const LIFE := 5.2        # how long the pieces lie there before they are gone
 const SPLATS := 22       # splats at once (the oldest gives its place)
 const SPLAT_LIFE := 16.0
 const SEEN := 55.0       # farther off than this from the camera: no pieces, no splats
+const SCRAP := Color(0.45, 0.7, 0.12, 1.0)                                      # a zombie's green skin, in scraps
+const ASHEN := Vector3(0.62, 0.25, 9.2); const ASHEN_SCRAP := Color(0.36, 0.33, 0.30, 1.0)   # (1.107.0: stage 2-2's giant's, who are grey: what turns the pieces' green to it)
 
 ## where each piece is in the head as it bursts (the head's own frame, from its middle, metres at its drawn size), and how
 ## high its middle rests off the ground
@@ -261,9 +263,9 @@ func warm(fx) -> void:
 
 ## hc: the middle of the head in the world; hb: how it is turned; sc: its size; dir: the shot's way; tint: the zombie's skin;
 ## rng: the zombie's own numbers; fx: the blood's pool; from: what it leaves behind is not drawn farther off than SEEN from here
-func burst(hc: Vector3, hb: Basis, sc: float, dir: Vector3, tint: Vector3, rng: RandomNumberGenerator, fx, from := Vector3.INF) -> void:
+func burst(hc: Vector3, hb: Basis, sc: float, dir: Vector3, tint: Vector3, rng: RandomNumberGenerator, fx, from := Vector3.INF, scrap := SCRAP) -> void:
 	count += 1
-	blood(hc, sc, dir, rng, fx)
+	blood(hc, sc, dir, rng, fx, scrap)
 	if from.is_finite() and from.distance_to(hc) > SEEN: return
 	var p := PackedVector4Array(); var v := PackedVector4Array(); var w := PackedVector4Array(); var h := PackedVector4Array(); p.resize(N); v.resize(N); w.resize(N); h.resize(N)
 	var walls: Array = []   # the walls about it, as planes: [the way out of it, how far the head is from it]
@@ -297,7 +299,7 @@ static func _fall(vy: float, d: float) -> float: return (vy + sqrt(maxf(0.0, vy 
 
 ## the blood of it: a red mist that hangs a moment, strings of drops flung out every way (each string's drops along one line, the
 ## faster ahead), heavy gouts the way the shot went, green scraps
-func blood(hc: Vector3, sc: float, dir: Vector3, rng: RandomNumberGenerator, fx) -> void:
+func blood(hc: Vector3, sc: float, dir: Vector3, rng: RandomNumberGenerator, fx, scrap := SCRAP) -> void:
 	if fx == null: return
 	for i in 7:
 		var o := Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.7, 1), rng.randf_range(-1, 1)) * 0.1 * sc
@@ -308,7 +310,7 @@ func blood(hc: Vector3, sc: float, dir: Vector3, rng: RandomNumberGenerator, fx)
 	for i in 10:
 		fx.gore(hc, dir * rng.randf_range(1.0, 4.4) + Vector3(rng.randf_range(-1.3, 1.3), rng.randf_range(0.3, 2.4), rng.randf_range(-1.3, 1.3)), rng.randf_range(0.6, 1.0), rng.randf_range(0.06, 0.1) * sc, 0.02, Color(0.27, 0.01, 0.007, 0.97), 9.8, 0.5)
 	for i in 6:
-		fx.gore(hc, Vector3(rng.randf_range(-2.6, 2.6), rng.randf_range(0.8, 3.6), rng.randf_range(-2.6, 2.6)), rng.randf_range(0.6, 1.0), rng.randf_range(0.035, 0.06) * sc, 0.02, Color(0.45, 0.7, 0.12, 1.0) if i % 2 == 0 else Color(0.8, 0.5, 0.48, 1.0), 9.0, 0.9)
+		fx.gore(hc, Vector3(rng.randf_range(-2.6, 2.6), rng.randf_range(0.8, 3.6), rng.randf_range(-2.6, 2.6)), rng.randf_range(0.6, 1.0), rng.randf_range(0.035, 0.06) * sc, 0.02, scrap if i % 2 == 0 else Color(0.8, 0.5, 0.48, 1.0), 9.0, 0.9)
 
 ## where the spray lands: on the ground beyond it, and on a wall within reach behind it (the blood takes a moment to get there)
 func _throw_splats(hc: Vector3, sc: float, dir: Vector3, rng: RandomNumberGenerator) -> void:

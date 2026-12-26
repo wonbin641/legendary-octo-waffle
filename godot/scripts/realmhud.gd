@@ -286,7 +286,7 @@ func chips(rm: Realm, f: Realm.Fighter, drag := false) -> Array:
 	out.push_back(["V", "룬 망치" if f.race == "dwarf" else "룬 단검", 1.0 - f.dag_t / float(Races.DAGGER.cd), "고치기" if f.race == "dwarf" and not hurt_tower(rm, f).is_empty() else "처형 40"])
 	out.push_back(["F", "튕겨내기", 1.0 - f.parry_cd / float(Races.DAGGER.parry_cd), ("%d초" % ceili(f.parry_cd)) if f.parry_cd > 0.0 else "준비"])
 	var g := f.gauge / float(Races.GAUGE.max)
-	out.push_back(["X", str(Races.R[f.race].ult), g if f.ult_t <= 0.0 else 1.0, ("%.0f초" % f.ult_t) if f.ult_t > 0.0 else ("준비" if g >= 1.0 else "%d%%" % int(g * 100.0))])
+	out.push_back(["X", str(Races.R[f.race].ult), g if f.ult_t <= 0.0 else 1.0, ("%.0f초" % f.ult_t) if f.ult_t > 0.0 else ("준비 · %d m" % far(rm, f) if g >= 1.0 else "%d%%" % int(g * 100.0))])
 	return out
 
 func _chips(ci, s: Vector2, c: Vector2, rm: Realm, f: Realm.Fighter) -> void:
@@ -484,7 +484,7 @@ func prompt(rm: Realm, f: Realm.Fighter, touch: bool) -> String:
 	if H.get("in_zone", false): return "성소 안 · " + ("적과 대치 중" if int(H["in"].them) > 0 else "각인 중")
 	if f.race == "elf" and f.charged: return "차징 완료 · 놓으면 발사"
 	if not hurt_tower(rm, f).is_empty(): return ("망치 버튼" if touch else "V") + " · 망치로 포탑 고치기"
-	if f.gauge >= float(Races.GAUGE.max) and f.ult_t <= 0.0: return ("비기 버튼" if touch else "X 키") + " · " + str(Races.ULT[f.race].name)
+	if f.gauge >= float(Races.GAUGE.max) and f.ult_t <= 0.0: return ("비기 버튼 · " + str(Races.R[f.race].ult) + "\n" if touch else "X 키 · " + str(Races.ULT[f.race].name) + " · ") + reach(rm, f)   # (its short name and two lines on a phone: they keep clear of the buttons)
 	return ""
 
 ## his side's giant turret before a dwarf, when it has something to be mended (1.102.0)
@@ -493,5 +493,28 @@ static func hurt_tower(rm: Realm, f: Realm.Fighter) -> Dictionary:
 	return th if not th.is_empty() and float(th.hp) < float(th.max) - 0.5 else {}
 
 func _prompt(ci, _s: Vector2, c: Vector2, touch: bool, rm: Realm, f: Realm.Fighter) -> void:
+	var red := peril(rm, f)
+	if red != "":   # (first of all: get out of there)
+		var w: float = h._w(h.m.f_bold, red, 14) + 26.0; var beat: float = 1.0 if Store.settings.get("flashLess", false) else 0.65 + 0.35 * sin(float(h.m.time) * 11.0)
+		h._panel(ci, Rect2(c.x - w / 2.0, c.y + 50.0, w, 27.0), Color(0.30, 0.015, 0.045, 0.88), Color(RED, beat)); h._t(ci, h.m.f_bold, red, c.x, c.y + 55, 14, Color.WHITE, "center", false); return
 	var t := prompt(rm, f, touch)
-	if t != "" and h.hint_t <= 0.0: h._t(ci, h.m.f_mono, t, c.x, c.y + 58, 12, Hud.SODIUM if f.alive else Hud.INK, "center")
+	if t == "" or h.hint_t > 0.0: return
+	var y := c.y + 58.0; var wide := 0.0; var lines := t.split("\n")
+	for line: String in lines: wide = maxf(wide, h._w(h.m.f_mono, line, 12))
+	ci.draw_rect(Rect2(c.x - wide / 2.0 - 8.0, y - 3.0, wide + 16.0, 17.0 * lines.size() + 5.0), Color(0.03, 0.04, 0.08, 0.62))   # (to be read over white marble too)
+	for line: String in lines: h._t(ci, h.m.f_mono, line, c.x, y, 12, Hud.SODIUM if f.alive else Hud.INK, "center"); y += 17.0
+
+## how far your ultimate reaches, in words (1.107.0, C-ㄷ-14, the owner's: "범위도 잘 모르겠어"; on the ground: UltArt)
+static func far(rm: Realm, f: Realm.Fighter) -> int: return roundi(rm.kit.wave_reach(f) if f.race == "orc" else float(Races.ULT[f.race].r))
+static func reach(rm: Realm, f: Realm.Fighter) -> String:
+	return ({"elf": "점선 안 반지름 %d m", "dwarf": "방벽 %d m", "orc": "검기 %d m", "demon": "내 둘레 %d m"}[f.race] % far(rm, f)) + (" · 사격 %d m" % roundi(float(Races.ULT.dwarf.reach)) if f.race == "dwarf" else "")
+## you stand in one of theirs: which, and how far it is to its edge
+static func peril(rm: Realm, f: Realm.Fighter) -> String:
+	if not f.alive or not rm.mode.fighting(): return ""
+	var worst := 0.0; var out := ""
+	for fd: Dictionary in rm.kit.fields:
+		if not UltArt.KIND.has(fd.kind) or fd.team == f.team or not rm.kit.inside(fd, f.pos): continue
+		var c: Vector3 = fd.pos; var left := float(fd.r) - Vector2(f.pos.x - c.x, f.pos.z - c.z).length()
+		if left > worst: worst = left; out = "적 %s 안 · 바깥까지 %d m" % [PERIL[fd.kind], maxi(1, ceili(left))]
+	return out
+const PERIL := {"star": "별빛 유성우", "dome": "증기 방벽", "furnace": "지옥불 영역"}

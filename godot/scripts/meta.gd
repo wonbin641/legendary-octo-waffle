@@ -19,7 +19,7 @@ static func _all_but(skip: Array) -> Array:
 static func spec(stage: int) -> Dictionary:
 	match stage:
 		1: return {"all": ["pistol"], "any": []}
-		2, 6, 21: return {"all": ["gl"], "any": [["rifle", "smg", "lmg"]]}   # (2-1 as stage 2: a grenade throws a whole heap off the wall, 1.102.0)
+		2, 6, 21, 23: return {"all": ["gl"], "any": [["rifle", "smg", "lmg"]]}   # (2-1 as stage 2: a grenade throws a whole heap off the wall, 1.102.0)
 		5: return {"all": _all_but(["jet", "rocket", "shotgun", "pistol"]), "any": []}
 		3: return {"all": _all_but(["jet", "shotgun", "pistol"]), "any": []}
 		7, 8: return {"all": _all_but(["pistol"]), "any": []}

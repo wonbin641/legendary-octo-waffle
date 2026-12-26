@@ -61,7 +61,8 @@ def diff(one, two):
         if list(a) != list(b): print('the list of files is in another order')
         if sorted(a, key=lambda k: a[k][0]) != sorted(b, key=lambda k: b[k][0]): print('the files lie in another order in the pack')
 
-if sys.argv[1] == 'sort': [sort(p) for p in sys.argv[2:]]
-elif sys.argv[1] == 'diff': diff(sys.argv[2], sys.argv[3])
-elif sys.argv[1] == 'list': [print(hashlib.md5(e[3]).hexdigest()[:10], e[1], k) for k, e in sorted(load(sys.argv[2])[2].items())]
+if __name__ != '__main__': pass   # (apk.py takes numbers() from here)
+elif sys.argv[1:2] == ['sort']: [sort(p) for p in sys.argv[2:]]
+elif sys.argv[1:2] == ['diff']: diff(sys.argv[2], sys.argv[3])
+elif sys.argv[1:2] == ['list']: [print(hashlib.md5(e[3]).hexdigest()[:10], e[1], k) for k, e in sorted(load(sys.argv[2])[2].items())]
 else: sys.exit(__doc__)

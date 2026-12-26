@@ -24,21 +24,8 @@ const C_ALU := Color("46494d"); const C_ALU2 := Color("3d4044"); const C_STEEL :
 const C_RUBBER := Color("1e1f21"); const C_TAN := Color("9a8e6e"); const C_TAN2 := Color("847859"); const C_MARK := Color("c9c6bd"); const C_DARK := Color("0d0e10")
 const C_LENS := Color("1a2430"); const C_RED := Color("d0301e"); const C_ENGR := Color("5c5f62")
 
-const SHADER := """
-shader_type spatial;
-render_mode diffuse_lambert, specular_schlick_ggx, shadows_disabled;
-stencil_mode write, compare_always, 4;
-uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
-uniform vec3 paint = vec3(1.0);       // (a screen colour) the customisation's paint...
-uniform float paint_on = 0.0;         // ...on or off
-uniform float paint_metal = -1.0;     // its own metal and roughness (silver, gold), or the parts' own
-uniform float paint_rough = -1.0;
-uniform float env_k = 0.9;           // the soft studio in its reflections (the game has no sky reflections)
-uniform float wear_k = 1.0;
-uniform float heat = 0.0;            // the machine gun's heat (GunModels.heat): its metal reddens and glows
-varying vec3 opos; varying vec3 onrm;
-%s
-const vec3 S_TOP = vec3(0.86, 0.84, 0.8); const vec3 S_MID = vec3(0.34, 0.31, 0.28); const vec3 S_BOT = vec3(0.06, 0.055, 0.05);
+## the soft studio in the guns' reflections (the game has no sky reflections); your arms' too (ArmArt)
+const STUDIO_GLSL := """const vec3 S_TOP = vec3(0.86, 0.84, 0.8); const vec3 S_MID = vec3(0.34, 0.31, 0.28); const vec3 S_BOT = vec3(0.06, 0.055, 0.05);
 vec3 sky(vec3 d) { return d.y >= 0.0 ? mix(S_MID, S_TOP, pow(d.y, 0.7)) : mix(S_MID, S_BOT, pow(-d.y, 0.5)); }
 float panel(vec3 d, vec3 P, float w, float soft) {
 	float dist = length(P); vec3 n = P / dist; float c = dot(d, n);
@@ -54,7 +41,22 @@ vec3 studio(vec3 d, float r) {
 	c = mix(c, vec3(0.62, 0.78, 1.0), panel(d, vec3(3.0, -2.0, 7.0), 5.0, soft));
 	return c;
 }
-vec3 lin(vec3 s) { return mix(s / 12.92, pow((s + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), s)); }
+"""
+const SHADER := """
+shader_type spatial;
+render_mode diffuse_lambert, specular_schlick_ggx, shadows_disabled;
+stencil_mode write, compare_always, 4;
+uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
+uniform vec3 paint = vec3(1.0);       // (a screen colour) the customisation's paint...
+uniform float paint_on = 0.0;         // ...on or off
+uniform float paint_metal = -1.0;     // its own metal and roughness (silver, gold), or the parts' own
+uniform float paint_rough = -1.0;
+uniform float env_k = 0.9;           // the soft studio in its reflections (the game has no sky reflections)
+uniform float wear_k = 1.0;
+uniform float heat = 0.0;            // the machine gun's heat (GunModels.heat): its metal reddens and glows
+varying vec3 opos; varying vec3 onrm;
+%s
+%svec3 lin(vec3 s) { return mix(s / 12.92, pow((s + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), s)); }
 vec4 tri(vec3 p, vec3 n) {
 	vec3 w = pow(abs(n), vec3(4.0)); w /= (w.x + w.y + w.z + 1e-5);
 	return texture(noise_tex, p.yz) * w.x + texture(noise_tex, p.xz + 0.37) * w.y + texture(noise_tex, p.xy + 0.71) * w.z;
@@ -109,7 +111,7 @@ static var _meshes := {}
 
 ## the rifle's material: one for each gun of this make (its paint is its own)
 static func mat() -> ShaderMaterial:
-	if _shader == null: _shader = Shader.new(); _shader.code = SHADER % Gfx.ALBEDO_GLSL
+	if _shader == null: _shader = Shader.new(); _shader.code = SHADER % [Gfx.ALBEDO_GLSL, STUDIO_GLSL]
 	var m := ShaderMaterial.new(); m.shader = _shader; m.set_shader_parameter("noise_tex", RaceArt.noise_tex())
 	return m
 ## the parts' (never painted): one for all

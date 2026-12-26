@@ -64,6 +64,9 @@ func _mat(key: String, col: Color, add := true) -> Material:
 		if add: m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED; _mats[key] = Gfx.see_through(m)
 	return _mats[key]
+const AIM := [Color(0.45, 1.0, 0.85, 0.5), Color(1.0, 1.0, 0.95, 0.9)]   # an archer's line of light as the bow is drawn, and as the arrow is about to go
+## that line for Rehearsal (Enemies.first; 1.107.0): the second is put on in the thick of the fight, on a line already there, and had its shader made only then
+func first() -> Array: return [0, 1].map(func(i: int) -> Array: return [_unit_box(), _mat("aim%d" % i, AIM[i])])
 
 # ---------------- how they look ----------------
 const SKIN := "f1e3d0"; const HAIR := ["e4e9ef", "ecd893", "c9d6c2"]
@@ -306,7 +309,7 @@ func _sniper(e: Enemies.Foe, dt: float, dist: float, face_yaw: float, seen: bool
 func _aim_line(e: Enemies.Foe, a: Vector3, b: Vector3, f: float) -> void:
 	if e.laser == null:
 		e.laser = MeshInstance3D.new(); e.laser.mesh = _unit_box(); e.laser.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _root().add_child(e.laser)
-	e.laser.material_override = _mat("aim1" if f > 0.75 else "aim0", Color(1.0, 1.0, 0.95, 0.9) if f > 0.75 else Color(0.45, 1.0, 0.85, 0.5))
+	var i := int(f > 0.75); e.laser.material_override = _mat("aim%d" % i, AIM[i])
 	_stretch(e.laser, a, b, 0.02 + 0.03 * f); e.laser.visible = true
 func _aim_off(e: Enemies.Foe) -> void:
 	if e.laser != null and is_instance_valid(e.laser): e.laser.visible = false

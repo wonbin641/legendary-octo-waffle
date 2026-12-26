@@ -256,25 +256,25 @@ def _parts(expr, lang):
             k += 1
         toks.append(('code', e[j:k].strip())); j = k
     if not toks or (toks[0][0] != 'str' and not (len(toks) >= 3 and toks[0][0] == 'code' and toks[1] == ('op', '+'))): return None
+    terms = [[]]
+    for t in toks:   # (% binds more tightly than +: X + "a %s b" % x is X and then the words, since 1.106.0)
+        if t == ('op', '+'): terms.append([])
+        else: terms[-1].append(t)
     parts = []
-    if len(toks) >= 3 and toks[1] == ('op', '%'):   # "a %s b" % x
-        if toks[0][1].startswith('`'): return None
-        body, pos = _unescape(toks[0][1][1:-1]), 0
-        for m in re.finditer(r'%(%|[-+ 0#]*\d*(?:\.\d+)?[sdifxXeEgGc])', body):
-            if body[pos:m.start()]: parts.append(('lit', body[pos:m.start()]))
-            parts.append(('lit', '%') if m.group(1) == '%' else ('dyn', 'int' if m.group(1)[-1] in 'di' else 'any'))
-            pos = m.end()
-        if body[pos:]: parts.append(('lit', body[pos:]))
-        for t in toks[3:]:
-            if t[0] == 'str' and not t[1].startswith('`'): parts.append(('lit', _unescape(t[1][1:-1])))
-            elif t[0] == 'code': parts.append(('dyn', 'any'))
-        return _merge(parts)
-    for t in toks:
-        if t[0] == 'op':
-            if t[1] == '%': return None
+    for t in terms:
+        if len(t) >= 3 and t[0][0] == 'str' and t[1] == ('op', '%'):   # "a %s b" % x
+            if t[0][1].startswith('`') or ('op', '%') in t[2:]: return None
+            body, pos = _unescape(t[0][1][1:-1]), 0
+            for m in re.finditer(r'%(%|[-+ 0#]*\d*(?:\.\d+)?[sdifxXeEgGc])', body):
+                if body[pos:m.start()]: parts.append(('lit', body[pos:m.start()]))
+                parts.append(('lit', '%') if m.group(1) == '%' else ('dyn', 'int' if m.group(1)[-1] in 'di' else 'any'))
+                pos = m.end()
+            if body[pos:]: parts.append(('lit', body[pos:]))
             continue
-        if t[0] == 'str': parts += _template(t[1][1:-1]) if t[1].startswith('`') else [('lit', _unescape(t[1][1:-1]))]
-        else: parts.append(('dyn', 'any'))
+        for u in t:
+            if u[0] == 'op': return None
+            if u[0] == 'str': parts += _template(u[1][1:-1]) if u[1].startswith('`') else [('lit', _unescape(u[1][1:-1]))]
+            else: parts.append(('dyn', 'any'))
     return _merge(parts)
 
 

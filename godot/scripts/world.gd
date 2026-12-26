@@ -69,6 +69,11 @@ const STAGE_STYLE := {
 		"seed": 11, "crates": 40, "singles": 14, "empty": 0.12, "fill": ["ffb578", 0.14], "fillOff": [45, 22, 55],
 		"water": [[0.012, 0.028, 0.052], [0.75, 0.58, 0.35]], "cone": 0.10, "pool": 0.75, "rough": 0.93, "stars": 0.82,
 		"post": {"threshold": 0.68, "knee": 0.18, "strength": 0.62, "vig": 0.52, "sat": 1.12, "split": 1.0, "curve": 0.18}, "ao": [0.92, 1.4, 48.0, 50.0, 0.85]},
+	24: {"ultra": true, "mood": "night", "fog": [0.026, 0.033, 0.052], "density": 0.014, "zenith": [0.006, 0.008, 0.017], "horizon": [0.026, 0.033, 0.052], "glow": [0.06, 0.036, 0.022],   # (1-3, 1.107.0: the same night, DuelRing)
+		"cloud": [0.06, 0.08, 0.13], "hemi": ["5d6f96", "2b2420", 0.62], "moon": ["a8bcff", 0.42], "lamp": ["ffa548", 1.85], "exposure": 1.15,
+		"seed": 24, "crates": 24, "singles": 8, "empty": 0.12, "fill": ["ffb578", 0.14], "fillOff": [45, 22, 55],
+		"water": [[0.012, 0.028, 0.052], [0.75, 0.58, 0.35]], "cone": 0.10, "pool": 0.75, "rough": 0.93, "stars": 0.82,
+		"post": {"threshold": 0.68, "knee": 0.18, "strength": 0.62, "vig": 0.52, "sat": 1.12, "split": 1.0, "curve": 0.18}, "ao": [0.92, 1.4, 48.0, 50.0, 0.85]},
 	6: {"ultra": true, "mood": "night", "fog": [0.026, 0.033, 0.052], "density": 0.016, "zenith": [0.006, 0.008, 0.017], "horizon": [0.026, 0.033, 0.052], "glow": [0.06, 0.036, 0.022],
 		"cloud": [0.06, 0.08, 0.13], "hemi": ["5d6f96", "2b2420", 0.62], "moon": ["a8bcff", 0.42], "lamp": ["ffa548", 1.85], "exposure": 1.15,
 		"seed": 19, "crates": 40, "singles": 12, "empty": 0.1, "fill": ["ffb578", 0.14], "fillOff": [45, 22, 55],
@@ -81,10 +86,13 @@ const STAGE_STYLE := {
 	# at your back, so that the wall's outer face and what heaps up at it stand in shade and the open ground lies pale before you
 	21: {"day": true, "rampart": true, "fog": [0.54, 0.56, 0.55], "density": 0.0064, "horizon": [0.60, 0.62, 0.60], "zenith": [0.33, 0.37, 0.41], "glow": [0.30, 0.27, 0.20], "hemi": ["d3dce2", "8b7c62", 0.9], "moon": ["fff0d6", 0.72], "exposure": 0.9,
 		"lamp": ["ffffff", 0.0], "seed": 211, "sunOff": [22, 52, 40]},
+	# 2-N, the wall again as the sun goes down (1.107.0): it is low in the west, along the field, and lies copper on whatever comes
+	23: {"day": true, "rampart": true, "endless": true, "fog": [0.40, 0.27, 0.20], "density": 0.0058, "horizon": [0.72, 0.42, 0.24], "zenith": [0.13, 0.15, 0.26], "glow": [0.62, 0.30, 0.10], "hemi": ["a9a6c4", "7a5a40", 0.62], "moon": ["ffb878", 1.0], "exposure": 0.92,
+		"lamp": ["ffd9a0", 1.6], "seed": 211, "sunOff": [-62, 24, -30]},
 	# 2-2, the ruined city (1.102.0, the owner's picture of him over it and the video of him in its street): a storm at dusk, its
 	# one bright hole in the north-west behind him (RuinsArt.PATCH: the light comes from there, so what faces you is lit by the
 	# grey sky and the fires), the towers gone in the haze, rain, lightning
-	22: {"day": true, "ruins": true, "fire": true, "fog": [0.225, 0.268, 0.282], "density": 0.0118, "horizon": [0.225, 0.268, 0.282], "zenith": [0.03, 0.04, 0.05], "glow": [0.1, 0.1, 0.08], "hemi": ["93a5b2", "37342f", 0.85], "moon": ["c3d6de", 0.8], "exposure": 1.1,
+	22: {"day": true, "ruins": true, "fire": true, "fog": [0.225, 0.268, 0.282], "density": 0.0102, "horizon": [0.225, 0.268, 0.282], "zenith": [0.03, 0.04, 0.05], "glow": [0.1, 0.1, 0.08], "hemi": ["93a5b2", "37342f", 0.85], "moon": ["c3d6de", 0.8], "exposure": 1.1,
 		"lamp": ["ff8a3c", 1.9], "seed": 227, "sunOff": [-34, 42, -60]},
 	# 최종장1, the air base by the sea ((다음 버전), the owner's): early morning, the sun low over the water at your right, a thin
 	# haze that takes what is a kilometre off by half; seen as far as three (far)
@@ -93,8 +101,9 @@ const STAGE_STYLE := {
 	# 최종장2 ((다음 버전)): the same morning, the same base, on foot in it (Field); its live shadow reaches further
 	26: {"day": true, "airbase": true, "field": true, "fog": [0.705, 0.760, 0.812], "density": 0.00080, "horizon": [0.60, 0.68, 0.74], "zenith": [0.13, 0.25, 0.46], "glow": [0.10, 0.08, 0.05], "hemi": ["bcd3ee", "6d6852", 0.92], "moon": ["ffe2bb", 2.05], "exposure": 0.95,
 		"lamp": ["ffffff", 0.0], "seed": 241, "sunOff": [80.66, 40.67, -42.89], "shadowFar": 72.0, "near": 0.06, "far": 3000.0, "ao": [0.55, 0.9, 34.0, 40.0, 0.45]},   # (ao weaker than elsewhere: what stands still has its shade baked)
-	# inside the spaceship: dark plating, cold blue-white light
-	4: {"indoor": true, "ship": true, "fog": [0.012, 0.016, 0.026], "density": 0.011, "zenith": [0.004, 0.006, 0.012], "glow": [0.02, 0.03, 0.05], "hemi": ["8aa0d0", "34363e", 0.85], "moon": ["e2ecff", 0.75], "lamp": ["9fd4ff", 1.5],
+	# inside the spaceship: gold and brass in warm lamplight (1.107.0, the owner's corridor; until then dark plating in a cold blue-white
+	# light). These light what moves there and the crates; the ship itself is lit by its own maps (ShipArt)
+	4: {"indoor": true, "ship": true, "fog": [0.030, 0.017, 0.007], "density": 0.0075, "zenith": [0.004, 0.006, 0.012], "glow": [0.02, 0.03, 0.05], "hemi": ["dcb27c", "5a3c22", 0.85], "moon": ["ffe6c0", 0.75], "lamp": ["ffc478", 1.5],
 		"seed": 61, "crates": 24, "sunOff": [-18, 70, 22], "exposure": 1.12},
 	# the sealed lab: cold fluorescent light from above, a pale tiled floor
 	3: {"indoor": true, "lab": true, "ride": true, "fog": [0.02, 0.026, 0.032], "density": 0.008, "zenith": [0.004, 0.006, 0.01], "glow": [0.02, 0.03, 0.04], "hemi": ["dfe8f0", "5a6066", 0.95], "moon": ["f4f8ff", 0.95], "lamp": ["e6f2ff", 2.2],
@@ -157,6 +166,8 @@ var sky_mat: ShaderMaterial
 var fog_mat: ShaderMaterial
 var grade: Grade = null   # the computer's finishing pass, tuned per stage
 var picture: Picture = null   # the 3D picture of its own (main makes it)
+var plot: Lawn.Plot = null    # what the stage said of its ground, for the short grass of 최고 (Lawn, 1.106.0), and the grass itself
+var lawn: Lawn = null
 var moon_shadow: MoonShadow          # the moon's shadow picture (see MoonShadow)
 var shadow_mat: ShaderMaterial       # and the layer that lays it over the frame
 var tame: TameLine                   # (1.104.0) the green line round the animals you have tamed: 3, 3-1, 3-2
@@ -166,6 +177,7 @@ var ao: AoView                       # the computer's ambient occlusion (see AoV
 var ao_mat: ShaderMaterial
 var ao_layer: MeshInstance3D
 var use_ao := true                   # phones go without, as the browser game's
+var phone := false                   # a phone or a tablet (main): it has no quality ladder, so what is lighter at 낮음 asks this too (1.107.0)
 var hand_root: Node = null           # the gun in hand: its drawn things go on their own render layer
 static var shadow_map_size := 2048   # as the browser game's computer setting; phones use 1024 there and here
 var caster_roots: Array = []         # drawn things added under these cast the moon's shadow (people, animals, robots, loot)
@@ -268,10 +280,13 @@ func _ready() -> void:
 	tame = TameLine.new(); add_child(tame); tame.setup(self)   # (1.104.0: the green line round the animals you have tamed)
 	# the full-screen layers and the sky are for the main camera only (the shadow and occlusion cameras would run them too)
 	for n: VisualInstance3D in [shadow_layer, fog_layer, ao_layer, dome]: n.layers = 1 << (Gfx.MAIN_ONLY - 1)
+	# (1.107.0) none of these is for the ship's insides, whose light was traced beforehand (ShipArt); on Forward+ the moon is, for the
+	# shade of what moves under it
+	for l: DirectionalLight3D in [hemi_up, hemi_dn, fill] + ([] if Gfx.fplus else [moon]): l.light_cull_mask = 0xFFFFF ^ (1 << (Gfx.BAKED - 1))
 	# the lamps: three.js point lights reaching 30 m with (1 - d/30)^2; Godot's falloff fitted to it from 6 to 30 m (within 0.035, 0.012 past 8 m).
 	# Six of them go to the six lamps nearest you; stage 1 as the owner's file draws it has ten (1.82.0: YardUltra.LAMP)
 	for i in YardUltra.LIGHTS:
-		var l := OmniLight3D.new(); l.omni_range = LAMP_RANGE; l.omni_attenuation = LAMP_ATTEN; l.light_energy = 0.0; l.shadow_enabled = false; l.light_specular = 0.5; l.light_cull_mask = 0xFFFFF ^ (1 << (Gfx.LAMPLESS - 1)); add_child(l); lights.push_back(l)   # (gloss 0.5 is the physical amount for a point light, doubled inside; 1.0 for the moon)
+		var l := OmniLight3D.new(); l.omni_range = LAMP_RANGE; l.omni_attenuation = LAMP_ATTEN; l.light_energy = 0.0; l.shadow_enabled = false; l.light_specular = 0.5; l.light_cull_mask = 0xFFFFF ^ (1 << (Gfx.LAMPLESS - 1)) ^ (1 << (Gfx.BAKED - 1)); add_child(l); lights.push_back(l)   # (gloss 0.5 is the physical amount for a point light, doubled inside; 1.0 for the moon)
 	get_tree().node_added.connect(_on_node_added)
 	_tex.asphalt = Gfx.asphalt_tex(); _tex.concrete = Gfx.concrete_tex(); _tex.crate = Gfx.crate_tex()
 	_tex.pool = Gfx.glow_tex(Color(1, 0.784, 0.549, 0.5), Color(1, 0.627, 0.314, 0.16))
@@ -411,10 +426,12 @@ var filter_asks := 0
 func gfx_apply(l: int) -> void:
 	var f := gfx_fixed()
 	gfx_level = f if f >= 0 else clampi(l, 0, gfx_max()); var L: Dictionary = GFX_LEVELS[gfx_level]; gfx_under = 0; _sure = false
-	set_shadow_size(int(L.shadow)); use_ao = L.ao; set_ao(use_ao and toy == null)
+	set_shadow_size(int(L.shadow)); use_ao = L.ao; set_ao(use_ao and _ao_fits())
 	set_shade_light(gfx_level == 0 and not web and not Gfx.fplus)
 	var sm: Array = SEEM.get(gfx_level, [1.0, 1.0]) if not web and (gfx_level < 6 or Gfx.fplus) else [1.0, 1.0]
 	Gfx.seem = sm[0]; Gfx.seem_far = sm[1]
+	ArmArt.set_fine(get_tree() if is_inside_tree() else null, gfx_level >= 1 and not web)   # (your own arms: 1.106.0)
+	Gfx.light_pics = gfx_level == 0   # (1.107.0: the pictures half as wide, of whatever is made from now on)
 	RenderingServer.global_shader_parameter_set("yard_plain", 1.0 if gfx_level == 0 and not web else 0.0)   # (the ruins', the wall's, the ship's and stage 6's patterns, and the far zombies': read once in place of three times)
 	if int(L.filter) != filter_q:
 		filter_q = int(L.filter); filter_asks += 1
@@ -422,6 +439,7 @@ func gfx_apply(l: int) -> void:
 			var q: int = [RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH, RenderingServer.SHADOW_QUALITY_SOFT_ULTRA][filter_q]
 			RenderingServer.directional_soft_shadow_filter_set_quality(q)
 	if on_level.is_valid(): on_level.call(L)
+	Finest.dress(self)   # (what 최고, chosen by hand, has besides: 1.106.0)
 	Store.save_level(gfx_level)
 ## at start: a fixed level's own, 낮음 without a graphics card or on the web, else where the ladder last settled (the top at
 ## first), no higher than the ceiling kept ([the ceiling, its failures in a row]; [-1, 0]: none)
@@ -501,9 +519,12 @@ func _ao_base() -> Vector2i:
 	var win: Vector2i = get_viewport().size
 	return Vector2i(mini(rs.x, win.x), mini(rs.y, win.y))
 
-## the computer's ambient occlusion on or off (phones, stage 5's own room, or a frame rate that cannot carry it)
+## the computer's ambient occlusion on or off (phones, stage 5's own room, stage 4's ship, or a frame rate that cannot carry it)
 func set_ao(on: bool) -> void:
 	ao_layer.visible = on; ao.blur_on(on)
+## stage 5's rooms and (since 1.107.0) stage 4's ship go without: their light was worked out beforehand with every nook's own dark in it (put over that, it left soot round each rib,
+## screen and lamp)
+func _ao_fits() -> bool: return toy == null and not style.get("ship", false)
 
 func _on_node_added(n: Node) -> void:
 	if n is GeometryInstance3D:
@@ -552,7 +573,7 @@ var _port: Array[Node3D] = []   # the harbour backdrop: skyline, its windows, wa
 var moon_spr: MeshInstance3D
 var sun_spr: MeshInstance3D   # the low sun of 3-1: a glow 70 across, kept 330 m off along the sunlight from wherever you look
 
-static func is_yard(n: int) -> bool: return n == 1 or n == 5 or n == 6
+static func is_yard(n: int) -> bool: return n == 1 or n == 5 or n == 6 or n == Store.ST_DUEL   # (1-3: the same docks, DuelRing, 1.107.0)
 
 func _build_backdrop() -> void:
 	var sunq := QuadMesh.new(); sunq.size = Vector2(70, 70); var sunm := StandardMaterial3D.new(); sunm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -632,14 +653,15 @@ static func forget_textures(keep: String) -> void:
 	if keep != "docks": Gfx.forget_cached(["side:", "door:"]); YardUltra.forget()   # (the yard's ground, walls and crates are every stage's: kept)
 	if keep != "lab": Lab._tx.clear()
 	if keep != "safari": Safari._tx.clear()
-	if keep != "ship": Ship._tx.clear()
+	if keep != "ship": Ship._tx.clear(); ShipArt.forget()
 
 func dispose() -> void:
 	if group: group.queue_free(); group = null
+	lawn = null; plot = null   # (it went with the stage)
 	if field != null: field.gone(); field = null
 	if airbase != null: airbase.gone()   # (the base, the seat and the raid know one another: let go of here, (다음 버전))
 	tame.clear()
-	if rampart != null: rampart.horde = null   # (the wall and the horde before it held each other in memory for good: 1.103.0)
+	if rampart != null: rampart.horde = null; rampart.gates = null; rampart.posts = null   # (the wall and the horde before it held each other in memory for good: 1.103.0; its gates and its guns likewise, 1.107.0)
 	Phys.clear(); crates.clear(); lamps.clear(); _air.clear(); blink = _backdrop_blink.duplicate(); crate_mm = null; crate_mmi = null; crate_xf = []; _crate_dirty = false; toy = null; LivingFx.cur = null; wood = null; plain = null; road = null; altar = null; village = null; rampart = null; ruins = null; airbase = null; lab = null; safari = null; ship = null; fire_mats.clear()
 
 ## the stage's fog, its colour as shown (`fogc`) and its density: the fog layer over everything solid, Godot's own for what is
@@ -667,12 +689,14 @@ func air_k() -> float: return _air_k
 var _thin := 1.0
 func thin_air(k: float, far := 0.0) -> void:
 	if style.is_empty() or style.get("toy", false): return
-	if Gfx.fplus: moon.directional_shadow_max_distance = maxf(float(style.get("shadowFar", 80.0)), minf(far + 40.0, 400.0) if k < 1.0 else 0.0)
+	if Gfx.fplus: moon.directional_shadow_max_distance = maxf(Finest.moon_far(self), minf(far + 40.0, 400.0) if k < 1.0 else 0.0)
 	if absf(k - _thin) < 0.01 * _thin and k != 1.0 or k == _thin: return
 	_thin = k; _set_fog(Vector3(style.fog[0], style.fog[1], style.fog[2]), float(style.density) * k)
 	if _ultra_on and ultra: ultra.water.set_shader_parameter("fog_density", float(style.density) * k)   # (the docks' sea has its own)
 
 func build_stage(stage: int) -> void:
+	Finest.mirrors = false; _build_stage(stage); Finest.dress(self)
+func _build_stage(stage: int) -> void:
 	dispose(); built = stage; hooks.clear()
 	var key := Store.map_of(stage)
 	var S: Dictionary = BROWSER_DOCKS[key] if browser_docks and BROWSER_DOCKS.has(key) else STAGE_STYLE[key]; style = S   # (4-2 and 4-3: 4-1's ship)
@@ -724,7 +748,7 @@ func build_stage(stage: int) -> void:
 	else: moon.shadow_enabled = false; shadow_layer.visible = true; moon_shadow.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	shadow_mat.next_pass = shadow_fur if S.get("ride", false) else null   # (the stages with animals: 3, 3-1, 3-2)
 	tame.stage(S.get("ride", false), Gfx.exposure(e))
-	_ao_strength = ao.tune(S); ao_mat.set_shader_parameter("strength", _ao_strength); ao_mat.set_shader_parameter("exposure", Gfx.exposure(e)); set_ao(use_ao)
+	_ao_strength = ao.tune(S); ao_mat.set_shader_parameter("strength", _ao_strength); ao_mat.set_shader_parameter("exposure", Gfx.exposure(e)); set_ao(use_ao and _ao_fits())
 	ao_mat.set_shader_parameter("shown_mul", 1.0 if U else 0.0)   # (stage 1: multiplied into what shows, as the owner's file does)
 	_lamp_n = YardUltra.LIGHTS if U else 6; _lamp_fit = YardUltra.LAMP if U else [LAMP_K, LAMP_RANGE, LAMP_ATTEN]
 	for i in lights.size():   # (stage 5 has no lamps: its lights are not there to be looked up for every thing drawn; nor the four stage 1 alone uses)
@@ -754,7 +778,7 @@ func build_stage(stage: int) -> void:
 			"bathroom": toy = ToyBathroom.new()
 			"living": toy = ToyLiving.new()
 			_: toy = ToyRoom.new()
-		toy.tm = toy_tm; toy.build(self, G)
+		toy.tm = toy_tm; toy.build(self, G); Finest.room(Store.toy_map(stage))
 		if not Gfx.fplus: RenderingServer.directional_shadow_atlas_set_size(mini(int(GFX_LEVELS[gfx_level].shadow), shadow_map_size), true)   # (as set_shadow_size, for the room just made)
 		return
 	(get_node("Night") as Node3D).visible = not S.get("day", false) and not S.get("indoor", false) and not U   # (stage 1: its own, YardUltra's)
@@ -785,6 +809,7 @@ func build_stage(stage: int) -> void:
 	var gm := PlaneMesh.new(); gm.size = Vector2(240, 240)
 	var gmat := YardUltra.ground(S) if U else Gfx.std(Color.WHITE, 0.93, 0.0, _tex.asphalt)   # (the owner's file's: snow on stage 1, wet asphalt on 1-1 and 1-2)
 	if not U: gmat.uv1_scale = Vector3(22, 22, 1)
+	elif not YardUltra.snowy(S): Finest.polish(gmat, 0.25, 0.0, 0.6)   # (1.106.0: truly wet at 최고, the lamps and the ships in it)
 	var ground := MeshInstance3D.new(); ground.mesh = gm; ground.material_override = gmat; G.add_child(ground)
 
 	# perimeter: concrete walls on three sides, the quay edge to the east
@@ -806,7 +831,7 @@ func build_stage(stage: int) -> void:
 	if U: MoonShadow.caster(bolm)
 
 	# blocks of container stacks with lanes between them
-	var place := []
+	var place := []; var duel := stage == Store.ST_DUEL   # (1-3: a square in the middle shut in with them, and nothing in it: DuelRing, 1.107.0)
 	var stack := func(x: float, z: float, long: bool, axis: String, h: int) -> void:
 		var L := 12.19 if long else 6.06
 		var hx := L / 2 if axis == "x" else 1.22; var hz := 1.22 if axis == "x" else L / 2
@@ -816,7 +841,7 @@ func build_stage(stage: int) -> void:
 		Phys.add_collider(x - hx, 0, z - hz, x + hx, h * 2.59, z + hz, "metal")
 	for bx_: float in [-48.0, -24.0, 0.0, 24.0, 48.0]:
 		for bz: float in [-44.0, -22.0, 0.0, 22.0, 44.0]:
-			if (bx_ == 0.0 and bz == 0.0) or R.next() < S.empty: continue
+			if (bx_ == 0.0 and bz == 0.0) or (duel and DuelRing.gone(bx_, bz)) or R.next() < S.empty: continue
 			for k in 4:
 				var z := bz - 3.66 + k * 2.44; var p := R.next()
 				if p < 0.12: continue
@@ -825,8 +850,11 @@ func build_stage(stage: int) -> void:
 					if R.next() > 0.15: stack.call(bx_ + 3.05, z, false, "x", 0)
 				else: stack.call(bx_, z, true, "x", 0)
 
+	if duel:
+		for f: Array in DuelRing.FENCE: stack.call(f[0], f[1], true, f[2], f[3])
+
 	# rubber-tyred gantry cranes straddling some blocks
-	var crane_mat := YardUltra.crane() if U else Gfx.std(lin("c9a227"), 0.6, 0.3); var blink_mat := Gfx.backdrop(Gfx.unlit(lin("ff3b3b" if U else "ff3a3a"), false))
+	var crane_mat: Material = YardUltra.crane() if U else Gfx.std(lin("c9a227"), 0.6, 0.3); var blink_mat := Gfx.backdrop(Gfx.unlit(lin("ff3b3b" if U else "ff3a3a"), false))
 	for c: Array in ([[-24.0, -22.0], [24.0, 22.0], [-48.0, 22.0], [48.0, -22.0]] if stage == 1 else [[24.0, 22.0], [-24.0, -22.0], [48.0, 22.0]]):
 		var cx: float = c[0]; var cz: float = c[1]; var parts := []
 		for sx: int in [-1, 1]:
@@ -838,7 +866,7 @@ func build_stage(stage: int) -> void:
 		var tx := R.rng(-5, 5)   # (where the trolley is along the beam: drawn from the stage's numbers as it always was)
 		parts.append_array([[4, 2, 4, tx, 22.6, 0], [2.2, 2.2, 2.2, 8.5, 17.5, -4.8], [1.6, 0.6, 3.6, -8.5, 0.6, 0], [1.6, 0.6, 3.6, 8.5, 0.6, 0]])
 		hooks.push_back(Vector3(cx + tx, 21.6, cz - 2.0))   # (its underside's near edge: what a camera before it and below sees)
-		var m := MeshInstance3D.new(); m.mesh = Gfx.merge_boxes(parts); m.material_override = crane_mat; m.position = Vector3(cx, 0, cz); G.add_child(m); MoonShadow.caster(m)
+		var m := MeshInstance3D.new(); m.mesh = YardUltra.crane_mesh(parts, Vector2(cx, cz)) if U else Gfx.merge_boxes(parts); m.material_override = crane_mat; m.position = Vector3(cx, 0, cz); G.add_child(m); MoonShadow.caster(m)
 		var bl := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 0.42 if U else 0.4; sm.height = sm.radius * 2.0; sm.radial_segments = 12 if U else 8; sm.rings = 8 if U else 6
 		bl.mesh = sm; bl.material_override = blink_mat; bl.position = Vector3(cx, 22.3, cz - 6.6); G.add_child(bl); blink.push_back(bl)
 		if U: YardUltra.halo(bl, 5.5)   # (a red glow round it, on and off with it)
@@ -848,14 +876,15 @@ func build_stage(stage: int) -> void:
 	for x: float in [-36.0, -12.0, 12.0, 36.0]:
 		for z: float in [-33.0, -11.0, 11.0, 33.0]:
 			if not Phys.occupied(x - 0.3, z - 0.3, x + 0.3, z + 0.3, 0.5): lamp_spots.push_back([x, z])
+	if duel: lamp_spots.append_array(DuelRing.LAMPS)
 	var pole_x := []; var head_x := []; var cone_x := []; var pool_x := []; var glow_at := []
 	for s: Array in lamp_spots:
-		var lx: float = s[0]; var lz: float = s[1]
+		var lx: float = s[0]; var lz: float = s[1]; var out: float = s[2] if s.size() > 2 else 0.6
 		pole_x.push_back(Transform3D(Basis.IDENTITY, Vector3(lx, 8, lz))); Phys.add_collider(lx - 0.25, 0, lz - 0.25, lx + 0.25, 16, lz + 0.25, "metal")
-		head_x.push_back(Transform3D(Basis.IDENTITY, Vector3(lx + 0.6, 15.9, lz)))
-		cone_x.push_back(Transform3D(Basis.IDENTITY, Vector3(lx + 0.6, 8.2, lz)))
-		pool_x.push_back(Transform3D(Basis.IDENTITY, Vector3(lx + 0.6, 0.03, lz))); glow_at.push_back(Vector3(lx + 0.6, 15.5, lz))
-		lamps.push_back({"x": lx + 0.6, "y": 15.2, "z": lz})
+		head_x.push_back(Transform3D(Basis.IDENTITY, Vector3(lx + out, 15.9, lz)))
+		cone_x.push_back(Transform3D(Basis.IDENTITY, Vector3(lx + out, 8.2, lz)))
+		pool_x.push_back(Transform3D(Basis.IDENTITY, Vector3(lx + out, 0.03, lz))); glow_at.push_back(Vector3(lx + out, 15.5, lz))
+		lamps.push_back({"x": lx + out, "y": 15.2, "z": lz})
 	var pm := CylinderMesh.new(); pm.top_radius = 0.16; pm.bottom_radius = 0.23 if U else 0.22; pm.height = 16; pm.radial_segments = 12 if U else 8
 	var poles := Gfx.multimesh(pm, pole_x); poles.material_override = YardUltra.pole() if U else Gfx.std(lin("3a3f48"), 0.6, 0.6); G.add_child(poles); MoonShadow.caster(poles)
 	var hm := BoxMesh.new(); hm.size = Vector3(1.5, 0.34, 0.78) if U else Vector3(1.4, 0.3, 0.7)
@@ -889,15 +918,15 @@ func build_stage(stage: int) -> void:
 		tries += 1
 		var x := R.rng(-58, 58); var z := R.rng(-58, 58); var axis := "z" if R.next() < 0.5 else "x"
 		var hx := 3.05 if axis == "x" else 1.22; var hz := 1.22 if axis == "x" else 3.05
-		if Vector2(x, z - 6).length() < 14 or Phys.occupied(x - hx, z - hz, x + hx, z + hz, 3): continue
+		if Vector2(x, z - 6).length() < 14 or (duel and DuelRing.inside(x, z, 3.5)) or Phys.occupied(x - hx, z - hz, x + hx, z + hz, 3): continue
 		stack.call(x, z, false, axis, 1 if R.next() < 0.6 else 2); i += 1
 	# jersey barriers: a ring around the plaza plus some in the lanes
-	var bar := [[-6.0, -3.0, "x"], [6.0, -3.0, "x"], [-9.0, 6.0, "z"], [9.0, 6.0, "z"], [0.0, 13.0, "x"], [-3.0, -12.0, "x"], [4.0, -14.0, "z"]]
+	var bar := [[-6.0, -3.0, "x"], [6.0, -3.0, "x"], [-9.0, 6.0, "z"], [9.0, 6.0, "z"], [0.0, 13.0, "x"], [-3.0, -12.0, "x"], [4.0, -14.0, "z"]] if not duel else []
 	i = 0; tries = 0
 	while i < 16 and tries < 300:
 		tries += 1
 		var x := R.rng(-60, 60); var z := R.rng(-60, 60); var a := "x" if R.next() < 0.5 else "z"
-		if Phys.occupied(x - 1.6, z - 1.6, x + 1.6, z + 1.6, 1.2): continue
+		if Phys.occupied(x - 1.6, z - 1.6, x + 1.6, z + 1.6, 1.2) or (duel and DuelRing.inside(x, z, 1.5)): continue
 		bar.push_back([x, z, a]); i += 1
 	var bar_x := []
 	for b: Array in bar:
@@ -912,7 +941,7 @@ func build_stage(stage: int) -> void:
 
 	# wooden crates all over the yard
 	_place_crates(G, S.crates, func() -> Array: return [R.rng(-62, 62), R.rng(-62, 62)],
-		func(x: float, z: float) -> bool: return Vector2(x, z - 6).length() >= 5 and not Phys.occupied(x - 0.6, z - 0.6, x + 0.6, z + 0.6, 0.35),
+		func(x: float, z: float) -> bool: return Vector2(x, z - 6).length() >= 5 and not (duel and DuelRing.inside(x, z, 0.8)) and not Phys.occupied(x - 0.6, z - 0.6, x + 0.6, z + 0.6, 0.35),
 		false, YardUltra.box(Vector3(1.2, 1.2, 1.2)) if U else null, YardUltra.crate(snow) if U else null)
 
 	# lane paint
@@ -925,6 +954,7 @@ func build_stage(stage: int) -> void:
 			if not Phys.occupied(x - 0.1, t - 0.1, x + 0.1, t + 0.1, 0): dash_x.push_back(Transform3D(Basis(Vector3.UP, PI / 2), Vector3(x, 0.012, t)))
 	var dmesh := PlaneMesh.new(); dmesh.size = Vector2(2.2, 0.17) if U else Vector2(2.2, 0.16)
 	var dashes := Gfx.multimesh(dmesh, dash_x); dashes.material_override = YardUltra.paint() if U else Gfx.std(lin("c9962c"), 0.85); dashes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; G.add_child(dashes)
+	if duel: DuelRing.paint(G)
 	# the yard number painted on the ground: the browser game's canvas "07", lit like the asphalt it lies on
 	# (stage 1: the owner's file's, sprayed through a stencil and worn)
 	var lm: Material = YardUltra.stencil(snow) if U else null
@@ -1026,7 +1056,7 @@ func damage_crate(c: Dictionary, dmg: float, _at: Vector3) -> void:
 	Phys.remove_collider(c.b); Phys.nav_patch(c.b.minx, c.b.minz, c.b.maxx, c.b.maxz)  # just round it, not the whole grid
 	var at := Vector3(c.x, c.y + 0.6, c.z)
 	if not c.get("puff", false):   # (a puffball is no crate: it bursts its own way, see ElfWood.puffed)
-		if fx: fx.chunks(at, 9, 0.28, "wood"); fx.puff(at, 4, 0.35, 0.6)
+		if fx: fx.chunks(at, 9, 0.28, "oldwood" if _ultra_on else "wood"); fx.puff(at, 4, 0.35, 0.6)
 		Snd.play("crack", 1.0, at)
 	if on_crate.is_valid(): on_crate.call(c)
 
@@ -1041,6 +1071,7 @@ func update_world(dt: float, t: float, px: float, pz: float) -> void:
 			var on := i < near.size() and i < _lamp_n; lights[i].set_meta("on", on)
 			lights[i].visible = on   # (2-1, 3-1 and 6-2 have no lamps: six unlit lights stood at their middle, reckoned with for every point drawn within 30 m. 1.105.0)
 			if i < near.size(): lights[i].position = Vector3(near[i].x, near[i].y, near[i].z)
+		if Finest.on: Finest.fade(self, near, px, pz)
 	for i in lights.size():
 		var k: float = style.lamp[1] if lights[i].get_meta("on", false) else 0.0
 		if style.get("flicker", false) and k > 0.0: k *= 0.85 if steady else (0.2 if sin(t * 17.0 + i * 5.3) > 0.94 else 1.0) * (0.85 + 0.15 * sin(t * 2.7 + i))

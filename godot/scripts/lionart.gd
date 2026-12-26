@@ -365,7 +365,7 @@ class Rig:
 		if to.dot(-cam.basis.z) < -4.0 and not fresh and roar < 0.0: return   # (behind you: it waits)
 		fresh = false
 		var real := acc; acc = 0.0; var st := minf(real, 0.1)
-		_go(st, real); _mind(st, cam.origin); _springs(st); _put(); _skin(); _shade_ground(0.0); wound.age(mat, st)
+		_go(st, real); _mind(st, e.eyes(cam.origin)); _springs(st); _put(); _skin(); _shade_ground(0.0); wound.age(mat, st)   # (eyes: Foe.gaze, 1.107.0)
 
 	# ---- how it goes: the prints of its feet, and the feet in the air ----
 	## where a foot stands beside the middle at this pace: nearer the middle line the faster it goes (a cat's prints lie almost in a line)
@@ -514,7 +514,7 @@ class Rig:
 	# ---- what it is at ----
 	## what the fight has it doing, as a pose to go to and how quickly
 	func _mind(dt: float, eye: Vector3) -> void:
-		var near: float = e.dist; var see := 0.0; var rate := 5.0; var hot := false; var bs: String = "" if e.caged else e.bs; var st: String = e.cstate if e.caged else e.state   # (hot: it is after you)
+		var near: float = e.dist if not e.gaze.is_finite() else 99.0; var see := 0.0; var rate := 5.0; var hot := false; var bs: String = "" if e.caged else e.bs; var st: String = e.cstate if e.caged else e.state   # (hot: it is after you; near: nobody is, while it cannot see you: 바람걸음)
 		var by := "run" if pace > 5.0 else ("trot" if pace > 2.3 else ("walk" if pace > 0.3 else "stand")); var m := by; var still := by == "stand"
 		if e.caged: see = 1.0 if near < 22.0 else 0.0; hot = st == "lunge"
 		elif e.release_t > 0.0: m = "alert"; see = 1.0; rate = 7.0; hot = e.release_t < 0.5

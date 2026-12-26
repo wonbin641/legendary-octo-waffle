@@ -511,12 +511,12 @@ static func make(team: String, k := 1.0, fx: Fx = null) -> Rig:
 	r.sight_mat = sm; r.sight.material_override = Gfx.see_through(sm); r.top.add_child(r.sight); r.sight.position = Vector3(0, 3.08, 1.24)
 	r.update(0.0); r.fx = fx   # (its smoke and sparks once it is in the world)
 	return r
-## its parts, its shell and its wall as they are drawn, to be made ready behind the briefing (Rehearsal, 1.105.0): [a mesh, a
-## look]; and its meshes are made by this, not as the first one is built in the middle of the fight
+## its parts and its shell as they are drawn, to be made ready behind the briefing (Rehearsal, 1.105.0): [a mesh, a look]; and
+## its meshes are made by this, not as the first one is built in the middle of the fight (its wall: UltArt.first)
 static func first(team: String) -> Array:
-	var l: Array = []; var rig := make(team); var s := shell(); var w := wall()
-	for n: MeshInstance3D in rig.root.find_children("*", "MeshInstance3D", true, false) + [s, w]: l.push_back([n.mesh, n.material_override])
-	rig.root.free(); s.free(); w.free(); return l
+	var l: Array = []; var rig := make(team); var s := shell()
+	for n: MeshInstance3D in rig.root.find_children("*", "MeshInstance3D", true, false) + [s]: l.push_back([n.mesh, n.material_override])
+	rig.root.free(); s.free(); return l
 static func _part(parent: Node3D, m: Mesh, mt: Material) -> MeshInstance3D:
 	var mi := MeshInstance3D.new(); mi.mesh = m; mi.material_override = mt; parent.add_child(mi)
 	return mi
@@ -544,9 +544,3 @@ static func mend(fx: Fx, foot: Vector3, k: float, at: Vector3, back: float) -> v
 static func steam(fx: Fx, c: Vector3, r: float, dt: float) -> void:
 	if fx == null or randf() >= dt * 12.0: return
 	var a := randf() * TAU; fx.glow(c + Vector3(cos(a) * r, randf_range(0.2, 2.0), sin(a) * r), Vector3(0, 0.6, 0), 0.8, 0.5, 0.8, Color(0.9, 0.97, 1.0, 0.3))
-## the wall itself: half a ball of thin steam, a metre across its middle either way (scaled to how far it reaches)
-const WALL := Color(0.72, 0.9, 1.0, 0.2)
-static func wall() -> MeshInstance3D:
-	var s := SphereMesh.new(); s.radius = 1.0; s.height = 1.0; s.is_hemisphere = true; s.radial_segments = 20; s.rings = 8
-	var m := Gfx.unlit(WALL, false); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var mi := MeshInstance3D.new(); mi.mesh = s; mi.material_override = Gfx.see_through(m); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; return mi

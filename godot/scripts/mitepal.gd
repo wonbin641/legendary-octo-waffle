@@ -29,6 +29,9 @@ extends Node3D
 ##   own never do); the gunmen and the ship's robots now and then (LURE) shoot at it instead of you when it is the nearer
 ##   and they see it. Bites, blades and charges are for you alone.
 ## - At nought it cries, topples over and is gone in a puff for the rest of the fight; the next fight it is back, whole.
+## - In 1-3's duel (1.107.0, the owner's: "응애도 지켜만 봄") it only looks on: its rifle put away, it follows the two of you
+##   along the edge of the ring, out of your way, its face to the fight; it hops and throws up its arms at a parry or a deep
+##   cut of yours and is afraid for you when you are hurt. It shoots nobody and nothing there is after it.
 ## Its voice is 응애's own from 4-3 (mite_yay, mite_chitter, mite_cry, mite_poof), its shots the laser rifle's (shot_laser,
 ## laser_hit): nothing new.
 
@@ -90,6 +93,7 @@ var _fall := -1.0; var _said := false; var _won := false
 var _ph := 0.0; var _amp := 0.0; var _stuck := 0.0; var _away := 0.0; var _side_t := 0.0; var _side := 0.0
 var _roam := Vector3.INF; var _roam_t := 0.0; var _strafe := 0.0; var _strafe_t := 0.0; var _aim_ok := false; var _pitch := 0.0
 var _leap := 0.0
+var looks_on := false; var _seat := 0.0; var _told := {}; var _scare := 0.0; var _yay_t := 0.0   # (1-3: watching the duel from the ring's edge; which way from its middle it stands, what of the duel it has seen, how long it is afraid, since it last cheered aloud)
 var _sees := false; var _lost_t := 0.0   # (whom it fights in its sight at its last look; 자율: how long he has been out of it)
 
 ## whether 응애 fights beside you in this stage: spared in 4-3 (the latest answer there), and stages 1 to 4 but 4-3
@@ -117,6 +121,7 @@ static func make(g: Game, at = null) -> MitePal:
 	p.pos = p.foot + Vector3(0, FOOT, 0); p.position = p.pos; p.yaw = g.player.yaw + PI; p.rotation.y = p.yaw
 	p.bar = HpBar.new(HpBar.OURS); p.bar.base = 0.55; p.bar.top_level = true; p.add_child(p.bar); p.bar.visible = false
 	p._hold(); p._pose_rifle()
+	if g.stage == Store.ST_DUEL: p._look_on()
 	return p
 
 ## its place by you (협동's): to your right and a little behind you, on the ground (its middle), in short of a wall between
@@ -139,6 +144,7 @@ static func hit_chance(d: float) -> float:
 ## whom it may fight: there to be seen and not out of it (down, caged, sealed, a calm or tamed beast, your mount; stage 5's toys
 ## and stage 6's peoples are never in a fight it is in); 협동 only one after you, 자율 anyone
 func fair(e: Enemies.Foe) -> bool:
+	if looks_on: return false   # (1-3: nobody, it only watches)
 	if not (e.alive and e.g != null and e.g.visible and not e.downed and not e.ridden and not e.caged and not e.sealed and not e.toy and not e.folk and not en.calm(e)): return false
 	return mode() == "free" or e.alert or e.angry or e.fury
 
@@ -152,6 +158,7 @@ func update(dt: float) -> void:
 	if _look_t <= 0.0: _look_t = 0.25; target = _pick()
 	if target != null and not fair(target): target = null
 	_lost_t = _lost_t + dt if target != null and not _sees else 0.0
+	if looks_on: _watching(dt)
 	_walk(dt)
 	_face(dt)
 	_shoot(dt)
@@ -163,14 +170,53 @@ func update(dt: float) -> void:
 ## what it says as the fight starts: its health and its mind, and how to change it (Game.pal_how: the key or button, or the
 ## pause menu on a touch screen)
 func start_line() -> String:
+	if looks_on: return "응애는 지켜만 봅니다"
 	var how := str(game.pal_how.call()) if game.pal_how.is_valid() else ""
 	return "응애가 함께 싸웁니다 · 체력 " + Store.won(roundi(HP)).trim_suffix("원") + " · AI " + MODES[mode()] + (" · " + how + " 바꿈" if how != "" else "")
 
 ## its mind changed (Game.pal_toggle): it says so, chirps, and looks again for whom to fight
 func mode_changed() -> void:
+	if looks_on: watches(); return
 	target = null; _look_t = 0.0; _burst = 0; _roam = Vector3.INF; _stuck = 0.0
 	game.say_feed("응애 AI: " + MODES[mode()] + " · " + MODE_SAY[mode()])
 	if up: Snd.play("mite_chitter", 0.7, pos); _hop = 0.35
+
+# ---- 1-3's duel: it looks on (1.107.0, the owner's: "응애도 지켜만 봄") ----
+const EDGE := 10.7                 # how far from the ring's middle it keeps (the ring itself is DuelRing.ROUND)
+const CLEAR := 3.4                 # nearer than this nobody who fights should come to it (m)
+## its rifle away, its place at the ring's edge, to your left as it begins and well in sight
+func _look_on() -> void:
+	looks_on = true; rifle.visible = false; _seat = deg_to_rad(247.0); foot = _edge(_seat); pos = foot + Vector3(0, FOOT, 0); position = pos; yaw = atan2(-foot.x, -foot.z); rotation.y = yaw; _stuck = 0.0
+static func _edge(a: float) -> Vector3: return DuelRing.kept(Vector3(sin(a), 0.0, cos(a)) * EDGE, 0.9)
+## asked to fight (T, or the pause menu): it says that it only watches
+func watches() -> void:
+	game.say_feed("응애는 지켜만 봅니다 · 둘만의 결투라 끼어들지 않습니다")
+	if up: Snd.play("mite_chitter", 0.7, pos); _hop = 0.35
+## where it looks: between the two of you
+func _fight_at() -> Vector3:
+	var b := game.duel.e if game.duel != null else null
+	return player.pos if b == null else (player.pos + b.pos) * 0.5
+## its place at the edge as the fight moves (it goes when one of you comes near it, or stands before the other), and what it makes of it
+func _watching(dt: float) -> void:
+	var d := game.duel; _scare = maxf(0.0, _scare - dt); _yay_t += dt
+	if d == null: return
+	var b := d.e; var mid := _fight_at(); var at := _edge(_seat); var near := player.pos.distance_to(at)
+	if b != null and b.alive: near = minf(near, b.pos.distance_to(at))
+	if near < CLEAR:   # (along the edge, away from the two of you: the first place clear of both)
+		var way := 1.0 if wrapf(_seat - atan2(mid.x, mid.z), -PI, PI) >= 0.0 else -1.0
+		for i in 12:
+			var a := _seat + way * 0.26 * (i + 1); var q := _edge(a); var n := player.pos.distance_to(q)
+			if b != null and b.alive: n = minf(n, b.pos.distance_to(q))
+			if n >= CLEAR + 1.4: _seat = wrapf(a, -PI, PI); break
+	var T: Dictionary = d.tally
+	if not _told.is_empty():
+		if int(T.parry) > int(_told.parry): _cheers(1.3)
+		elif int(T.hurt) > int(_told.hurt) and player.hp > 0.0: _scare = 1.4; _hop = 0.0; if _yay_t > 1.5: _yay_t = 0.0; Snd.play("mite_chitter", 0.45, pos)
+	_told = T.duplicate()
+	if b != null and not b.alive and _yay_t < 90.0: _cheers(6.0); _yay_t = 100.0
+func _cheers(sec: float) -> void:
+	_cheer = sec; _hop = 0.35
+	if _yay_t > 3.0: _yay_t = 0.0; Snd.play("mite_yay", 0.6, pos)
 
 ## the nearest it may fight within its reach and in its sight (the one it fights kept while it still can; 협동: the one you hit
 ## last, when it may and sees him)
@@ -202,6 +248,7 @@ func _saw(e: Enemies.Foe) -> Enemies.Foe:
 ## where it is going now (on the ground): 협동 its place by you (and a step aside when you are in its line); 자율 a spot RANGE
 ## from whom it fights (stepping aside now and then), or one ahead of you it scouts; never past LEASH of you
 func _goal(dt: float) -> Vector3:
+	if looks_on: return _edge(_seat)
 	var P := player.pos; var f := Vector3(-sin(player.yaw), 0, -cos(player.yaw)); var r := Vector3(-f.z, 0, f.x)
 	if mode() == "coop":
 		var g := P + r * SIDE - f * BACK
@@ -251,7 +298,7 @@ func _walk(dt: float) -> void:
 	_away = _away + dt if absf(foot.y - P.y) > 2.2 else 0.0
 	_ph += moved / STRIDE * PI; _amp = lerpf(_amp, clampf(moved / maxf(dt, 0.001) / WALK, 0.0, 1.0), 1.0 - exp(-10.0 * dt))
 	_side_t = maxf(0.0, _side_t - dt)
-	if (Vector2(foot.x - P.x, foot.z - P.z).length() > LOST or _stuck > STUCK or _away > 2.0) and not seen(): _home()
+	if not looks_on and (Vector2(foot.x - P.x, foot.z - P.z).length() > LOST or _stuck > STUCK or _away > 2.0) and not seen(): _home()
 	pos = foot + Vector3(0, FOOT, 0); position = pos
 
 ## whether you can see it now (in your view, nothing in between)
@@ -284,7 +331,8 @@ func _face(dt: float) -> void:
 		var hd := Vector2(c.x - pos.x, c.z - pos.z).length(); _pitch = lerpf(_pitch, clampf(atan2(c.y - (pos.y - 0.05), hd), -0.9, 0.9), 1.0 - exp(-12.0 * dt))
 	else:
 		_pitch = lerpf(_pitch, 0.0, 1.0 - exp(-6.0 * dt))
-		if Vector2(vel.x, vel.z).length() > 0.6: wy = atan2(vel.x, vel.z)
+		if looks_on: var w := _fight_at(); wy = atan2(w.x - pos.x, w.z - pos.z)   # (its face to the duel, wherever its legs go)
+		elif Vector2(vel.x, vel.z).length() > 0.6: wy = atan2(vel.x, vel.z)
 		else: wy = player.yaw + PI
 	yaw = lerp_angle(yaw, wy, 1.0 - exp(-10.0 * dt)); rotation.y = yaw
 	_aim_ok = target != null and absf(angle_difference(yaw, wy)) < 0.25
@@ -292,6 +340,7 @@ func _face(dt: float) -> void:
 ## a burst when it has someone to fight in front of it and its rest is over; a bolt each SHOT.every through it; never with you
 ## in its line (it steps aside then: 협동 further to your right or left)
 func _shoot(dt: float) -> void:
+	if en.cry != null: dt *= en.cry.rate()   # (your cry of war: half as fast again, WarCry, 1.107.0)
 	_cd -= dt
 	if game.ended: _burst = 0; return
 	if _burst > 0:
@@ -386,15 +435,24 @@ func _animate(_dt: float) -> void:
 	g.position = Vector3(0, -FOOT + absf(sin(_ph)) * 0.02 * _amp + hop, -0.025 * _kick)
 	var sq := 1.0 - 0.18 * (_ouch / 0.25); g.scale = Vector3(SCALE / sqrt(sq), SCALE * sq, SCALE / sqrt(sq))
 	var mood := "happy" if (target == null or game.ended or _cheer > 0.0) else "angry"
-	if hp < HP * 0.3 and _cheer <= 0.0: mood = "beg"   # (its health low: tears, its mouth wavering)
+	if (hp < HP * 0.3 or _scare > 0.0) and _cheer <= 0.0: mood = "beg"   # (its health low, or 1-3's blade through you: tears, its mouth wavering)
 	if str(M.get("mood", "")) != mood: MiteArt.face(M, mood)
-	MiteArt.move(M, _t, "")
+	if looks_on and _cheer > 0.0 and _hop <= 0.0: _hop = 0.35   # (up and down as long as it is glad)
+	MiteArt.move(M, _t, "" if not looks_on else "cheer" if _cheer > 0.0 else "beg" if _scare > 0.0 else "")
 	g.rotation = Vector3(0.12 * _amp, 0, sin(_ph) * 0.06 * _amp + (0.04 * sin(_t * 31.0) if mood == "beg" else 0.0))   # (it leans into its walk)
-	_hold()
+	if not looks_on: _hold()
+
+## your cry of war (1.107.0, WarCry): it takes heart, and while that lasts its health comes back
+func cheer() -> void:
+	_cheer = 2.0; _hop = 0.35; Snd.play("mite_yay", 0.8, pos)
+func mend(h: float) -> void:
+	if not up or hp >= HP: return
+	hp = minf(HP, hp + h); bar.visible = hp < HP; bar.set_frac(hp / HP)
 
 # ---- what hurts it ----
 ## an enemy's round through its body (Proj), or what a blast leaves of its harm here
 func hurt(dmg: float, _from: Vector3) -> void:
+	if looks_on: return
 	if not up or dmg <= 0.0 or game.ended: return
 	hp = maxf(0.0, hp - dmg); bar.visible = true; bar.set_frac(hp / HP); bar.global_position = pos + Vector3(0, BAR_UP, 0); _ouch = 0.25
 	if fx: fx.sparks(pos, 4, [0.95, 0.75, 0.5], 2.0)
@@ -415,9 +473,10 @@ func blast(c: Vector3, radius: float, dmg: float, full := 0.0, keep := 0.0) -> v
 ## a gunman or a robot about to fire a burst: at it instead of you? Now and then (roll under LURE), when it is the nearer of
 ## the two to him and he sees it
 func lure(e: Enemies.Foe, roll_ := -1.0) -> bool:
-	if not up or game.ended or (roll_ if roll_ >= 0.0 else randf()) >= LURE: return false
+	var gone := en.unseen()   # (바람걸음: whoever sees 응애 shoots at it, for he does not see you, 1.107.0)
+	if looks_on or not up or game.ended or ((roll_ if roll_ >= 0.0 else randf()) >= LURE and not gone): return false
 	var from := Vector3(e.pos.x, e.pos.y + (0.0 if e.fly else e.H * 0.8), e.pos.z)
-	if from.distance_to(pos) >= from.distance_to(player.pos + Vector3(0, 1.2, 0)): return false
+	if not gone and from.distance_to(pos) >= from.distance_to(player.pos + Vector3(0, 1.2, 0)): return false
 	return Phys.line_of_sight(from, pos)
 
 # ---- fallen ----

@@ -11,6 +11,7 @@ var hitmark: Callable = Callable()
 var tm = null   # stage 5's team modes: the ToyMatch (whose toys the enemies' rounds and ours can hit)
 var on_wet: Callable = Callable()   # (stage 5: a toy's water gun has hit you: water on the glass)
 var list: Array = []
+var by = null   # whose turn it is: what is launched now is his (a Foe; Enemies.update, ToyMatch.unit), kept with it as `by` (1.107.0, Whisper sends it back to him)
 
 func _mesh(scale_: Vector3, color: String) -> MeshInstance3D:
 	var m := MeshInstance3D.new(); var s := SphereMesh.new(); s.radius = 1.0; s.height = 2.0; s.radial_segments = 8; s.rings = 6; m.mesh = s
@@ -72,7 +73,7 @@ func bullet(from: Vector3, target: Vector3, speed: float, dmg: float, spread_r: 
 	var m := MeshInstance3D.new(); m.mesh = _bullet_box; m.material_override = _ally_mat() if team == "us" else _bullet_mat(); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m)
 	if gun == "blaster": m.mesh = _bolt_mesh(); m.material_override = _bolt_mat(team == "us")   # (a wind-up robot's: a green bolt of light, the film's; one of ours, blue)
 	m.look_at_from_position(from, from + v, Vector3.UP if absf(v.normalized().y) < 0.99 else Vector3.RIGHT)
-	list.push_back({"kind": "bullet", "pos": from, "src": from, "vel": v, "dmg": dmg, "life": 2.0, "whiz": false, "m": m, "team": team, "gun": gun})
+	list.push_back({"kind": "bullet", "pos": from, "src": from, "vel": v, "dmg": dmg, "life": 2.0, "whiz": false, "m": m, "team": team, "gun": gun, "by": by})
 	if seen_at != null: list[-1].off = (seen_at as Vector3) - from; m.position = seen_at
 	if fx and not Store.is_toy(stage): fx.glow(from if seen_at == null else seen_at, Vector3.ZERO, 0.08, 0.45, 0.1, Color(1, 0.8, 0.5, 0.9))   # the flash at his muzzle
 
@@ -108,10 +109,17 @@ func _bullet_mat() -> Material:
 	return _bmat
 
 ## enemy grenades: 'gl' rounds burst on impact, thrown 'nade's bounce and go off after a fuse
-func egrenade(from: Vector3, target: Vector3, mode: String) -> void:
+## (seen_at: where it is seen to leave him, when that is not where it is reckoned from, as `bullet`'s: the hand of a sculpted
+## man, whose own grenade it is then, turning over as it flies and growing to SEEN_BIG, about as big as the plain one is. Its way
+## is its own SEEN_FOR seconds on, long before it comes down)
+const SEEN_FOR := 0.45; const SEEN_BIG := 1.8
+func egrenade(from: Vector3, target: Vector3, mode: String, seen_at = null) -> void:
 	var dx := target.x - from.x; var dz := target.z - from.z; var d := sqrt(dx * dx + dz * dz); var T := 0.55 + d / 30.0 if mode == "gl" else 0.8 + d / 20.0
-	list.push_back({"kind": "egren", "mode": mode, "pos": from, "src": from, "vel": Vector3(dx / T, (target.y - from.y + 0.5 * 9.8 * T * T) / T, dz / T), "life": 6.0 if mode == "gl" else 2.7, "fuse": 2.6, "beeps": 0,
+	list.push_back({"kind": "egren", "mode": mode, "pos": from, "src": from, "vel": Vector3(dx / T, (target.y - from.y + 0.5 * 9.8 * T * T) / T, dz / T), "life": 6.0 if mode == "gl" else 2.7, "fuse": 2.6, "beeps": 0, "by": by,
 		"m": _mesh(Vector3.ONE * (0.07 if mode == "gl" else 0.09), "4a5236")})
+	if seen_at != null:
+		var p: Dictionary = list[-1]; var m: MeshInstance3D = p.m; p.seen = (seen_at as Vector3) - from; p.seen_k = 1.0; m.position = seen_at
+		if mode == "nade": m.mesh = WieldArt.mesh("grenade"); m.material_override = WieldArt.mat(); m.scale = Vector3.ONE; p.spin = Vector3(dz, 0.0, -dx).normalized() * 11.0
 	Snd.play("thump", 1.0, from)
 
 ## a plastic soldier's grenade (stage 5, the film's): the pineapple he held, of his own plastic, thrown in an arc at where
@@ -126,7 +134,7 @@ func toy_nade(from: Vector3, target: Vector3, col: Color, dmg: float, radius: fl
 	var key := col.to_html(false)
 	if mat == null and not _nade_mats.has(key): _nade_mats[key] = Gfx.std(Color(col, 1.0), 0.45)
 	var m := MeshInstance3D.new(); m.mesh = mesh if mesh != null else ToyArt.part("grenade", 1); m.material_override = mat if mat != null else _nade_mats[key]; m.position = from; add_child(m)
-	list.push_back({"kind": "egren", "mode": "toy", "pos": from, "src": from, "vel": Vector3(dx / T, (target.y - from.y + 0.5 * 9.8 * T * T) / T, dz / T), "life": TOY_FUSE + 0.5, "fuse": TOY_FUSE, "beeps": 0,
+	list.push_back({"kind": "egren", "mode": "toy", "pos": from, "src": from, "vel": Vector3(dx / T, (target.y - from.y + 0.5 * 9.8 * T * T) / T, dz / T), "life": TOY_FUSE + 0.5, "fuse": TOY_FUSE, "beeps": 0, "by": by,
 		"dmg": dmg, "radius": radius, "m": m, "team": team})
 	Snd.play("swoosh", 0.6, from)
 
@@ -157,7 +165,7 @@ func toy_missile(from: Vector3, up: Vector3, target: Vector3, dmg: float, radius
 	m.look_at_from_position(from, from - up, Vector3.UP if absf(up.y) < 0.99 else Vector3.RIGHT)
 	var d := Vector2(target.x - from.x, target.z - from.z).length(); var h := 2.5 + d * 0.2   # (how high its arc goes over where it left: 16 m off, 5.7 m)
 	list.push_back({"kind": "pod", "pos": from, "src": from, "vel": up * 9.0, "up": up.normalized() * h, "h": h, "target": target, "off": off, "T": 0.75 + d / 15.0,
-		"dmg": dmg, "radius": radius, "life": 6.0, "age": 0.0, "m": m, "team": team, "chase": chase})
+		"dmg": dmg, "radius": radius, "life": 6.0, "age": 0.0, "m": m, "team": team, "chase": chase, "by": by})
 
 ## where a missile is along its arc (u 0..1: out of its pod, up, over, down onto where it is going)
 static func pod_at(p: Dictionary, u: float) -> Vector3:
@@ -244,8 +252,12 @@ func _explode(p: Dictionary) -> void:
 
 func update(dt: float) -> void:
 	clock += dt
+	if enemies != null and enemies.whisper != null: enemies.whisper.sweep(dt)   # (what would come into the ball round you is turned before it moves)
+	var halt: Whisper = enemies.whisper if enemies != null and enemies.whisper != null and enemies.whisper.halts() else null
 	for i in range(list.size() - 1, -1, -1):
-		var p: Dictionary = list[i]; p.life -= dt; var dead := false
+		var p: Dictionary = list[i]
+		if halt != null and Whisper.side_of(p) == "them": _hangs(p, halt, dt); continue
+		p.life -= dt; var dead := false
 		if p.kind == "rocket":
 			p.age += dt; p.speed = minf(58.0, p.speed + 70.0 * dt)
 			var rd: Vector3 = (p.vel as Vector3).normalized(); var t = p.target
@@ -281,7 +293,8 @@ func update(dt: float) -> void:
 			if p.life <= 0.0: blast(p.pos, 7.0, 300.0, true); dead = true
 		elif p.kind == "pod":   # a wind-up robot's missile: along its arc; where it comes down follows you (or whom it is after) a little
 			p.age += dt; var ch = p.chase; var team: String = p.team
-			if ch is Player: p.target = (p.target as Vector3).move_toward(player.pos + (p.off as Vector3), POD_FOLLOW * dt)
+			if ch is Player:
+				if not enemies.unseen(): p.target = (p.target as Vector3).move_toward(player.pos + (p.off as Vector3), POD_FOLLOW * dt)   # (바람걸음: it comes down where you were)
 			elif ch != null and is_instance_valid(ch.g) and ch.alive: p.target = (p.target as Vector3).move_toward((ch.pos as Vector3) + (p.off as Vector3), POD_FOLLOW * dt)
 			var u := pow(clampf(p.age / float(p.T), 0.0, 1.0), 1.25); var was: Vector3 = p.pos; var now := pod_at(p, u)
 			var steps := maxi(2, ceili(was.distance_to(now) / 0.3))
@@ -334,7 +347,11 @@ func update(dt: float) -> void:
 				if p.mode == "toy": toy_blast(p.pos, float(p.radius), float(p.dmg), [0.5, 1.0, 0.4], str(p.get("team", "them")))
 				else: blast(p.pos, 5.5, 120.0 if p.mode == "gl" else 100.0, false)
 				dead = true
-			if not dead: (p.m as MeshInstance3D).position = p.pos
+			if not dead:
+				(p.m as MeshInstance3D).position = p.pos
+				if p.has("seen"): p.seen_k = maxf(0.0, p.seen_k - dt / SEEN_FOR); (p.m as MeshInstance3D).position += (p.seen as Vector3) * smoothstep(0.0, 1.0, float(p.seen_k))
+				if p.has("spin"):   # (it rolls out as it comes to rest)
+					var w: Vector3 = p.spin; var m: MeshInstance3D = p.m; var at := m.position; m.transform = Transform3D(Basis(w.normalized(), w.length() * dt * clampf((p.vel as Vector3).length() / 8.0, 0.0, 1.0)) * m.basis.orthonormalized(), at); m.scale = Vector3.ONE * lerpf(SEEN_BIG, 1.0, smoothstep(0.0, 1.0, float(p.seen_k)))
 		elif p.kind == "bullet":
 			# small steps so fast rounds cannot skip past you between checks
 			var hy0 := player.pos.y + 0.1; var hy1 := player.pos.y + player.height() - 0.2 * player.low   # (lower, crouched, and what goes by over your head goes by: 최종장2, (다음 버전))
@@ -401,12 +418,26 @@ func update(dt: float) -> void:
 		if dead or p.life <= 0.0: _drop(p); list.remove_at(i)
 	if not rainbows.is_empty(): _rainbows()
 
+## 시간정지 (1.107.0, Whisper.still): one of theirs while it lasts. It hangs where it is, or has just been fired and comes to rest before the
+## muzzle; nothing else about it goes on: its fuse, its fall, whom it is after
+func _hangs(p: Dictionary, w: Whisper, dt: float) -> void:
+	var was: Vector3 = p.pos; p.pos = w.still(p, was, p.vel, dt); var m: MeshInstance3D = p.m; m.position = p.pos
+	if p.kind == "pod": p.src = (p.src as Vector3) + (p.pos as Vector3) - was   # (its arc goes on from there)
+	elif p.has("off"): m.position += (p.off as Vector3) * maxf(0.0, 1.0 - (p.pos as Vector3).distance_to(p.src) / SEEN_ON)
+
 func _drop(p: Dictionary) -> void:
 	(p.m as MeshInstance3D).queue_free()
 	if p.has("ring"): (p.ring as Node3D).queue_free()   # (a grenade's ring goes with it)
 	if p.has("trail"): p.trail.live = false   # (its rainbow left to fade where it went: _rainbows)
 
+## one of theirs taken out of the air as it flies, its mesh handed over: the ring of its blast goes (Whisper)
+func take(p: Dictionary) -> MeshInstance3D:
+	list.erase(p)
+	if p.has("ring"): (p.ring as Node3D).queue_free(); p.erase("ring")
+	return p.m
+
 func clear() -> void:
+	by = null
 	for p in list: _drop(p)
 	list.clear()
 	for t in rainbows: (t.node as MeshInstance3D).queue_free()

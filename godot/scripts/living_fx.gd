@@ -502,8 +502,10 @@ static func sfx_near(name: String, at: Vector3, gain := 1.0, gap := 0.05, pitch 
 ## volley's muzzles). Its dashes are the beats left to the strike: each goes out on its beat with a tick (toy_lv_warn_tick,
 ## a D6: it sits in the waltz), so the warning is read by its count and heard, never by its colour alone. At the strike it
 ## flashes once and is gone. Never shorter than 0.75 bar (LivingFoes.start). A pool of quads: none made in a fight
+## (fog_disabled, 1.106.0: Godot's own fog is added by the whole quad of a look that adds light and says nothing of its alpha: a pale
+## box stood about every star and ring, the farther off the plainer)
 const TEL := """shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, depth_test_disabled, cull_disabled, shadows_disabled;
+render_mode unshaded, blend_add, fog_disabled, depth_draw_never, depth_test_disabled, cull_disabled, shadows_disabled;
 uniform int kind = 0;            // 0 ring, 1 line, 2 cone, 3 glint
 uniform float dashes = 3.0;      // the beats left: this many dashes lit...
 uniform float slots = 3.0;       // ...of this many
@@ -681,7 +683,7 @@ func _tel_clear() -> void:
 ## the thin film of a soap bubble: bright and rainbow-coloured at its rim, clear in its middle (the small bubbles, the giant
 ## one, and the one round you seen from inside)
 const FILM := """shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
+render_mode unshaded, blend_add, fog_disabled, depth_draw_never, cull_disabled, shadows_disabled;
 uniform float thick = 1.0;
 uniform float alpha_k = 0.55;
 void fragment() {
