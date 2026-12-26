@@ -9,7 +9,7 @@ var asked := false; var main; var pics: Array[Image] = []; var A := {"out": "use
 func _ready() -> void:
 	for q in OS.get_cmdline_user_args(): if q.contains("="): A[q.get_slice("=", 0)] = q.substr(q.find("=") + 1)
 	main = load("res://main.tscn").instantiate(); add_child(main); main.hold = true; await get_tree().process_frame
-	var t0 := Time.get_ticks_msec(); main.command("start 25"); var ui: WarUi = main.war_ui; ui.restart(A.plan, int(A.seed)); print("begin %d ms, state %s, units %d, houses %d" % [Time.get_ticks_msec() - t0, main.state, ui.war.units.size(), ui.war.town.houses.size()])
+	var t0 := Time.get_ticks_msec(); main.command("start 27"); var ui: WarUi = main.war_ui; ui.restart(A.plan, int(A.seed)); print("begin %d ms, state %s, units %d, houses %d" % [Time.get_ticks_msec() - t0, main.state, ui.war.units.size(), ui.war.town.houses.size()])
 	if float(A.sim) > 0.0:
 		var worst := 0.0; var sum := 0.0; var n := 0
 		while ui.war.time < float(A.sim) and ui.war.over < 0:
@@ -65,8 +65,8 @@ func _do(s: String) -> void:
 		"map": main.open_map("play")
 		"roster": main.open_roster()
 		"resume": main.resume_game()
-		"brief": main.command("brief 25")
-		"menu": main.to_menu(); main.command("select 25")
+		"brief": main.command("brief 27")
+		"menu": main.to_menu(); main.command("select 27")
 		"thin": main.world._set_fog(Vector3(main.world.style.fog[0], main.world.style.fog[1], main.world.style.fog[2]), float(a[0]))
 		"at": ui.film("free"); wc.p = Vector3(float(a[0]), float(a[1]), float(a[2])); wc.yaw = float(a[3]); wc.pitch = float(a[4])
 		"wait": for i in int(a[0]): await get_tree().process_frame

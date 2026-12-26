@@ -75,13 +75,13 @@ const STAGE_STYLE := {
 		"water": [[0.012, 0.028, 0.052], [0.75, 0.58, 0.35]], "cone": 0.10, "pool": 0.75, "rough": 0.93, "stars": 0.82,
 		"post": {"threshold": 0.68, "knee": 0.18, "strength": 0.62, "vig": 0.52, "sat": 1.12, "split": 1.0, "curve": 0.18}, "ao": [0.92, 1.4, 48.0, 50.0, 0.85]},
 	# stage 8 ((다음 버전), the owner's: the map of Korea, Korea): noon of a clear day, a thin blue haze far out over the sea
-	25: {"day": true, "korea": true, "fog": [0.56, 0.70, 0.80], "density": 0.0036, "zenith": [0.10, 0.27, 0.60], "glow": [0.0, 0.0, 0.0], "hemi": ["d2e2f2", "8a8a68", 0.85], "moon": ["fff1da", 1.05], "exposure": 0.9,
+	27: {"day": true, "korea": true, "fog": [0.56, 0.70, 0.80], "density": 0.0036, "zenith": [0.10, 0.27, 0.60], "glow": [0.0, 0.0, 0.0], "hemi": ["d2e2f2", "8a8a68", 0.85], "moon": ["fff1da", 1.05], "exposure": 0.9,
 		"lamp": ["ffffff", 0.0], "seed": 815, "sunOff": [-36, 58, 26], "crates": 40, "shadowFar": 260.0, "meet": true},
 	# stage 8-1 ((다음 버전), the owner's: the 주석궁, Palace): late in a clear afternoon, the sun low in the south-west on its front, the air gold
-	26: {"day": true, "palace": true, "fog": [0.80, 0.70, 0.58], "density": 0.00095, "zenith": [0.16, 0.30, 0.55], "glow": [0.16, 0.08, 0.02], "hemi": ["cfd8e6", "8f7a62", 0.72], "moon": ["ffd9a2", 1.35], "exposure": 0.95,
+	28: {"day": true, "palace": true, "fog": [0.80, 0.70, 0.58], "density": 0.00095, "zenith": [0.16, 0.30, 0.55], "glow": [0.16, 0.08, 0.02], "hemi": ["cfd8e6", "8f7a62", 0.72], "moon": ["ffd9a2", 1.35], "exposure": 0.95,
 		"lamp": ["ffdcaa", 1.5], "seed": 826, "sunOff": [-42, 40, 52], "crates": 0, "shadowFar": 220.0},
 	# stage 8-2 ((다음 버전), the owner's: the 내무반, Barracks): morning through the windows, the strip lights on
-	27: {"day": true, "barracks": true, "fog": [0.72, 0.80, 0.86], "density": 0.003, "zenith": [0.16, 0.36, 0.68], "glow": [0.0, 0.0, 0.0], "hemi": ["f2efe6", "a89a80", 0.95], "moon": ["fff0d2", 0.9], "exposure": 0.95,
+	29: {"day": true, "barracks": true, "fog": [0.72, 0.80, 0.86], "density": 0.003, "zenith": [0.16, 0.36, 0.68], "glow": [0.0, 0.0, 0.0], "hemi": ["f2efe6", "a89a80", 0.95], "moon": ["fff0d2", 0.9], "exposure": 0.95,
 		"lamp": ["fff4de", 0.8], "seed": 827, "sunOff": [-30, 42, 34], "crates": 0, "ao": [0.35, 0.8, 30.0, 40.0, 0.6]},
 	# the village: deep blue night, a big moon, fires flickering orange
 	2: {"fog": [0.018, 0.024, 0.04], "density": 0.019, "zenith": [0.004, 0.007, 0.02], "glow": [0.07, 0.03, 0.008], "hemi": ["4c5c86", "1a1914", 0.42], "moon": ["c4d6ff", 0.62], "lamp": ["ff7a30", 2.6],

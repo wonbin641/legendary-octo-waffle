@@ -6,9 +6,9 @@ const ST_ARMED := 5   # the inner number of stage 1-2 (the armed docks)
 const ST_TOY := 9     # the inner number of stage 5 (the toy room)
 const ST_WALL := 21   # the inner number of stage 2-1 (the wall, 1.102.0)
 const ST_GIANT := 22  # the inner number of stage 2-2 (the ruined city and the giant made of the dead, 1.102.0)
-const ST_PALACE := 26  # stage 8-1 (the 주석궁, (다음 버전))
-const ST_BARRACKS := 27  # stage 8-2 (the 내무반, nobody's fight, (다음 버전))
-const ST_KOREA := 25  # the inner number of stage 8 (the map of Korea and the joint exercise on it, (다음 버전))
+const ST_PALACE := 28  # stage 8-1 (the 주석궁, (다음 버전))
+const ST_BARRACKS := 29  # stage 8-2 (the 내무반, nobody's fight, (다음 버전))
+const ST_KOREA := 27  # the inner number of stage 8 (the map of Korea and the joint exercise on it, (다음 버전))
 ## (1.87.0, the owner's guide "장난감 세계 신규 맵": three more places of the toys' world after the room, each its own stage: 5-1 the
 ## kitchen, 5-2 the yard (1.88.0), 5-3 the bathroom (1.89.0); 1.90.0, the owner's guide for 5-4: the living room at dusk.
 ## 1.92.0 (B-87, the owner's "마당 스테이지 완전히 삭제하고 스테이지숫자 다시맞춰"): the yard (18) gone, all of it; the bathroom (19)
@@ -25,9 +25,9 @@ const ST_ELF := 10    # the inner number of stage 6-1 (the elves' Silverwood); 6
 const ST_PLAIN := 11  # the inner number of stage 6-2 (the plain of the four banners)
 const ST_ROAD := 13   # the inner number of stage 6-A (the road to the fallen tower, the demons': alone, to their lord)
 const ST_ALTAR := 16  # the inner number of stage 6-B (the obsidian altar of the abyss, the demons' caldera: alone, or a battle)
-const STAGE_ORDER := [1, 6, 5, 2, 21, 22, 3, 7, 8, 4, 14, 15, 9, 17, 19, 20, 10, 11, 12, 13, 16, 25, 26, 27]   # 4, 14, 15 are stage 4 (4-1 to 4-3); 9 is stage 5, the toy room, 17 its kitchen (5-1, 1.87.0), 19 its bathroom (5-2; 5-3 from 1.89.0 till the yard, 18, went in 1.92.0) and 20 its living room (5-3; 5-4 from 1.90.0 till 1.92.0); 10 to 13 and 16 are stage 6 (6-1, 6-2, 6-3, 6-A, 6-B); 25 is stage 8
-const STAGE_TAG := {1: "1", 6: "1-1", 5: "1-2", 2: "2", 21: "2-1", 22: "2-2", 3: "3", 7: "3-1", 8: "3-2", 4: "4-1", 14: "4-2", 15: "4-3", 9: "5", 17: "5-1", 19: "5-2", 20: "5-3", 10: "6-1", 11: "6-2", 12: "6-3", 13: "6-A", 16: "6-B", 25: "8", 26: "8-1", 27: "8-2"}
-const NEXT := {1: [2, 6], 6: [5], 5: [2], 2: [3, 21], 21: [22], 22: [3], 3: [4, 7], 7: [8], 8: [4], 4: [14], 14: [15], 15: [9], 9: [10, 17], 17: [19], 19: [20], 20: [], 10: [11], 11: [13, 12], 12: [], 13: [16], 16: [], 25: [26, 27], 26: [], 27: []}
+const STAGE_ORDER := [1, 6, 5, 2, 21, 22, 3, 7, 8, 4, 14, 15, 9, 17, 19, 20, 10, 11, 12, 13, 16, 27, 28, 29]   # 4, 14, 15 are stage 4 (4-1 to 4-3); 9 is stage 5, the toy room, 17 its kitchen (5-1, 1.87.0), 19 its bathroom (5-2; 5-3 from 1.89.0 till the yard, 18, went in 1.92.0) and 20 its living room (5-3; 5-4 from 1.90.0 till 1.92.0); 10 to 13 and 16 are stage 6 (6-1, 6-2, 6-3, 6-A, 6-B); 27 is stage 8
+const STAGE_TAG := {1: "1", 6: "1-1", 5: "1-2", 2: "2", 21: "2-1", 22: "2-2", 3: "3", 7: "3-1", 8: "3-2", 4: "4-1", 14: "4-2", 15: "4-3", 9: "5", 17: "5-1", 19: "5-2", 20: "5-3", 10: "6-1", 11: "6-2", 12: "6-3", 13: "6-A", 16: "6-B", 27: "8", 28: "8-1", 29: "8-2"}
+const NEXT := {1: [2, 6], 6: [5], 5: [2], 2: [3, 21], 21: [22], 22: [3], 3: [4, 7], 7: [8], 8: [4], 4: [14], 14: [15], 15: [9], 9: [10, 17], 17: [19], 19: [20], 20: [], 10: [11], 11: [13, 12], 12: [], 13: [16], 16: [], 27: [28, 29], 28: [], 29: []}
 ## stage 4 is the ship, played in three parts on the one ship: 4-1 the airlock, the passage and the long corridor (cleared when
 ## every robot there is down), 4-2 the bridge at its west end (the gold bee), 4-3 the main hall at its east end (the boss drone
 ## and its chest). "Stage 4" means all three; 4-1 keeps stage 4's inner number, so a stage 4 cleared before the split is 4-1's

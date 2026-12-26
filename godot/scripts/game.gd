@@ -24,9 +24,9 @@ const STAGES := {
 	4: {"name": "우주선 복도", "enemy": "robot", "goal": 100, "unit": "대", "label": "로봇", "intro": "에어록에서 북쪽으로 곧게 가다 오른쪽으로 꺾이는 ┌자 복도 · 로봇 100대: CCTV 포탑, 순찰 로봇, 드론 떼, 바리케이드 뒤에 숨은 스파이더 마인 · 상자도 회복 물약도 없습니다 · 복도 끝 운전실 문 앞까지 가면 클리어(경비 로봇 넷이 문을 지킵니다) · 로봇을 모두 처치해도 클리어 · 문 너머 운전실은 4-2"},
 	14: {"name": "운전실", "enemy": "robot", "goal": 16, "unit": "대", "label": "로봇", "intro": "┌자 복도 끝 2층 운전실 · 여왕벌드론과의 결전 · 드론 A 10대가 여왕벌 둘레를 떼 지어 맴돌며 지키고 수컷벌 드론 5마리가 호위 · 창 돌진, 벌집에서 수컷벌 소환, 꿀 마시기 · 문을 열고 들어가면 잠김 · 계단은 문 쪽에서 안쪽으로 올라가고 계단 위에 상자 4개, 2층 회랑에 상자 3개 · 여왕벌을 쓰러뜨리면 호위도 함께 떨어지고 메인홀 열쇠를 얻으며 클리어 · 그때 왼쪽 계단 아래 벽의 문이 열려 메인홀로 가는 통로가 열림"},
 	15: {"name": "메인홀", "enemy": "robot", "goal": 1, "unit": "대", "label": "로봇", "intro": "운전실 왼쪽 계단 아래 문 너머 통로 끝, 유리 천장 너머로 우주가 보이는 메인홀 · 벌 유충에 기생해 벌들을 조종해 온 최종 보스 응애 · 1페이즈: 역피라미드 구덩이 속 거대 로봇(새끼 응애·등 가시 미사일은 총으로 부술 수 있음·다리로 바닥을 내려찍으면 바닥을 따라 퍼지는 충격파는 점프로 넘기) · 체력 30%에 로봇이 중력 유지 장치를 내려찍어 함께 터지며 무중력 · 2페이즈: 비행접시를 탄 응애의 레이저 라이플과 별 탄막(화물과 벽 뒤로 피하기) · 체력이 다하면 맨몸의 응애가 살려 달라고 빕니다"},
-	26: {"name": "주석궁", "enemy": "thug", "goal": 0, "unit": "명", "label": "호위병", "intro": "가로·세로·높이 700 m의 주석궁 · 광장의 두 동상과 대전, 옥좌의 방을 지나 560 m 전망대까지 · 김정은이 쓰러지면 북한이 항복하고 모든 국토를 되찾습니다"},
-	27: {"name": "내무반", "enemy": "thug", "goal": 0, "unit": "명", "label": "전우", "intro": "주인공과 전우들이 사는 곳 · 싸움은 없습니다 · 다가가서 말을 걸어 보세요"},
-	25: {"name": "한반도 전쟁", "enemy": "thug", "goal": 0, "unit": "부대", "label": "부대", "intro": "국군과 북한군 200개 부대가 한반도 전체에서 스스로 싸우는 전쟁 시뮬레이션 · 최종장의 시네마틱을 찍는 촬영장"},   # (stage 8, (다음 버전): War; nothing to win)
+	28: {"name": "주석궁", "enemy": "thug", "goal": 0, "unit": "명", "label": "호위병", "intro": "가로·세로·높이 700 m의 주석궁 · 광장의 두 동상과 대전, 옥좌의 방을 지나 560 m 전망대까지 · 김정은이 쓰러지면 북한이 항복하고 모든 국토를 되찾습니다"},
+	29: {"name": "내무반", "enemy": "thug", "goal": 0, "unit": "명", "label": "전우", "intro": "주인공과 전우들이 사는 곳 · 싸움은 없습니다 · 다가가서 말을 걸어 보세요"},
+	27: {"name": "한반도 전쟁", "enemy": "thug", "goal": 0, "unit": "부대", "label": "부대", "intro": "국군과 북한군 200개 부대가 한반도 전체에서 스스로 싸우는 전쟁 시뮬레이션 · 최종장의 시네마틱을 찍는 촬영장"},   # (stage 8, (다음 버전): War; nothing to win)
 }
 const BOSS := {
 	1: {"type": "thug", "name": "조직 두목", "josa": "이", "scale": 1.35, "hp": 1600, "dmgMul": 1.6},
@@ -36,7 +36,7 @@ const BOSS := {
 	8: {"type": "gorilla", "name": "거대 로랜드고릴라", "josa": "가", "scale": 3.0, "hp": 5200, "dmgMul": 1.0, "kong": true},
 	15: {"type": "mite", "name": "응애", "josa": "가", "scale": 1.0, "hp": 27000, "dmgMul": 1.0},   # (4-3: in the ship's main hall, 1.39.0; three times its health since 1.40.0, the owner's)
 	22: {"type": "giant", "name": "시체 거인", "josa": "이", "scale": 1.3, "hp": 30000, "dmgMul": 1.0},   # (2-2: Colossus, 1.102.0)
-	26: {"type": "thug", "name": "김정은", "josa": "이", "scale": 1.0, "hp": 6000, "dmgMul": 1.0, "kit": "deagle"},   # (8-1, (다음 버전): on his throne, Palace.populate)
+	28: {"type": "thug", "name": "김정은", "josa": "이", "scale": 1.0, "hp": 6000, "dmgMul": 1.0, "kit": "deagle"},   # (8-1, (다음 버전): on his throne, Palace.populate)
 	5: {"type": "thug", "name": "무장 두목", "josa": "이", "scale": 1.4, "hp": 2600, "dmgMul": 1.0, "kit": "lmg"},
 	10: {"type": "archmage", "name": "대마법사", "josa": "가", "scale": 1.0, "hp": 6500, "dmgMul": 1.0},   # (stood by ElfWood on top of its tower)
 	16: {"type": "inquisitor", "name": "심연의 고문관", "josa": "이", "scale": 1.0, "hp": 8000, "dmgMul": 1.0},   # (stood by Caldera on the north gallery)

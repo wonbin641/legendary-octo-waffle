@@ -10,7 +10,7 @@ var main; var ui: WarUi; var left := 0.0; var t0 := 0; var orders: Array = []; v
 func _ready() -> void:
 	for q in OS.get_cmdline_user_args(): A[q.get_slice("=", 0)] = q.substr(q.find("=") + 1) if q.contains("=") else "user://war_track.json"
 	main = load("res://main.tscn").instantiate(); add_child(main); main.hold = true; await get_tree().process_frame
-	main.command("start 25"); ui = main.war_ui; main.world.gfx_apply(World.TOP); left = float(A.secs); var from := float(A.from); var plan: String = A.plan; var s := int(A.seed)
+	main.command("start 27"); ui = main.war_ui; main.world.gfx_apply(World.TOP); left = float(A.secs); var from := float(A.from); var plan: String = A.plan; var s := int(A.seed)
 	if A.track != "":
 		var j = JSON.parse_string(FileAccess.get_file_as_string(A.track)) if FileAccess.file_exists(A.track) else null
 		if not (j is Dictionary) or not ui.wc.read(A.track) or ui.wc.keys.size() < 2: push_error("no way to follow in " + A.track); get_tree().quit(1); return

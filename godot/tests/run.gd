@@ -645,14 +645,14 @@ func _ready() -> void:
 	Store.save.cleared = [13]; ul_6.push_back(Store.stage_open(16)); ul_6n.push_back(Store.next_stages(13)); Store.save.cleared = []
 	Store.save.cleared = [4]; var ul_4 := [Store.stage_open(14), Store.stage_open(15)]; Store.save.cleared = [4, 14]; ul_4.push_back(Store.stage_open(15)); var ul_4n := [Store.next_stages(4), Store.next_stages(14), Store.next_stages(15)]; Store.save.cleared = []
 	final_check("the five main stages (1 to 5) and stage 6's first place (6-1) are open from the start; a side stage opens when the one before it is cleared (1-1 after 1, 1-2 after 1-1, 3-1 after 3, 3-2 after 3-1), and a stage once cleared stays open",
-		Store.STAGE_ORDER.size() == 24 and Store.playable().size() == 23 and ul_open == [1, 2, 3, 4, 9, 10, 25, 26, 27] and ul_1 == [true, false, true] and ul_3 == [true, false, true] and ul_kept == [true, true, false, false] and not Store.stage_open(17), [ul_open, ul_1, ul_3, ul_kept])   # (25: stage 8, open from the start too, (다음 버전); the name kept, the ledger counts by it)
+		Store.STAGE_ORDER.size() == 24 and Store.playable().size() == 23 and ul_open == [1, 2, 3, 4, 9, 10, 27, 28, 29] and ul_1 == [true, false, true] and ul_3 == [true, false, true] and ul_kept == [true, true, false, false] and not Store.stage_open(17), [ul_open, ul_1, ul_3, ul_kept])   # (27: stage 8, open from the start too, (다음 버전); the name kept, the ledger counts by it)
 	final_check("stage 4 is three parts on the one ship (4-1 the corridor, 4-2 the bridge, 4-3 the main hall): 4-1 is open as a main stage is (it keeps stage 4's own number: a stage 4 cleared before is 4-1's), 4-2 opens once 4-1 is cleared, 4-3 once 4-2 is; after 4-3 comes stage 5",
 		[4, 14, 15].map(func(s4): return Store.STAGE_TAG[s4]) == ["4-1", "4-2", "4-3"] and [4, 14, 15].map(func(s4): return Store.ship(s4)) == ["corr", "bridge", "hall"] and [4, 14, 15].all(func(s4): return Store.map_of(s4) == 4)
 		and Store.map_of(9) == 9 and Store.ship(9) == "" and not Store.NEEDS.has(4) and Store.NEEDS[14] == 4 and Store.NEEDS[15] == 14 and ul_4 == [true, false, true] and ul_4n == [[14], [15], [9]]
 		and Store.STAGE_ORDER.slice(9, 12) == [4, 14, 15] and Game.STAGES[14].enemy == "robot" and Game.STAGES[15].enemy == "robot" and Game.BOSS.has(15) and not Game.BOSS.has(4) and not Game.BOSS.has(14), [ul_4, ul_4n])
 	final_check("stage 6 is the peoples' places (6-1 the elves' wood, 6-2 the plain where all four peoples meet, 6-3 the orcs', and the demons' two: 6-A the road to the fallen tower, 6-B the obsidian altar): 6-2 opens once 6-1 is cleared, 6-A once 6-2 is, 6-B once 6-A is; 6-3, not made yet, is named on the board and does not open",
 		[10, 11, 12, 13, 16].map(func(s6): return Store.STAGE_TAG[s6]) == ["6-1", "6-2", "6-3", "6-A", "6-B"] and [10, 11, 12, 13, 16].map(func(s6): return Store.realm(s6)) == ["elf", "plain", "orc", "demon", "demon"] and Store.realm(9) == ""
-		and Store.ST_ROAD == 13 and Store.ST_ALTAR == 16 and Store.STAGE_ORDER.slice(16) == [10, 11, 12, 13, 16, 25, 26, 27]
+		and Store.ST_ROAD == 13 and Store.ST_ALTAR == 16 and Store.STAGE_ORDER.slice(16) == [10, 11, 12, 13, 16, 27, 28, 29]
 		and not Store.NEEDS.has(10) and Store.NEEDS[11] == 10 and Store.NEEDS[12] == 11 and Store.NEEDS[13] == 11 and Store.NEEDS[16] == 13 and Store.SOON == [12]
 		and ul_6 == [true, true, false, false, false, true, false, true] and ul_6n == [[10], [11], [13], [16]]
 		and Game.STAGES[10].enemy == "elf" and Game.STAGES[11].enemy == "realm" and Game.STAGES[12].enemy == "orc" and Game.STAGES[13].enemy == "demon" and Game.STAGES[16].enemy == "demon", [ul_6, ul_6n])
@@ -12253,7 +12253,7 @@ func _records() -> void:
 	for k: String in RaidLoot.DIFF_ORDER:
 		var rd: ModeRaid = Realm.create("raid").mode; rd.diff = k; named.call(Store.ST_ROAD, rd.record_key(), str(RaidLoot.DIFF[k].name))
 	check("every way to clear a stage has its records under its own name: stage 5's and 6-1's modes, 6-2's four peoples, 6-A's three difficulties, 6-B's battles (37 lists; 1.102.0: 2-1's and 2-2's too); coins in them only on the stages you clear on your own (18: not 6-1's, whose warriors are its lives)",
-		keys_bad.is_empty() and all_keys.size() == 38 and with_coins == ["t1", "t6", "t5", "t2", "t21", "t22", "t3", "t7", "t8", "t4", "t14", "t15", "t9", "t17", "t19", "t20", "t16", "t25", "t26"], [keys_bad, all_keys.size(), with_coins])
+		keys_bad.is_empty() and all_keys.size() == 38 and with_coins == ["t1", "t6", "t5", "t2", "t21", "t22", "t3", "t7", "t8", "t4", "t14", "t15", "t9", "t17", "t19", "t20", "t16", "t27", "t28"], [keys_bad, all_keys.size(), with_coins])
 	# ---- the server takes 16 KB of a save: both modes' progress full, every list of records full and the coins' record as full as it gets
 	var guns: Array = Weapons.LIST.keys().filter(func(id): return id != "pistol")
 	var big: Dictionary = Store.save0(); big.money = 999999999; big.cleared = Array(Store.STAGE_ORDER).duplicate(); big.owned = guns.duplicate(); big.rented = guns.duplicate(); big.loadout = ["pistol"] + guns.slice(0, 6); big.items = {"helmet": 1, "vest": 10, "jet": 1, "ivory": 63}; big.mite = "spared"
@@ -22734,7 +22734,7 @@ func _palace() -> void:
 	check("김정은 dead is the North beaten there and then: the stage is won with no chest to wait for, who is left of his guard has his hands up and shoots no more, and the South's flags fly from every pole", end == [true, "clear", "over", true, true, true] and left.size() == 12 and pl.hp == 1000.0 and not arms.is_empty() and flown == P.flags.size() and flown > 0, [end, left.size(), arms.size(), pl.hp, flown, P.flags.size()])
 	# ---- how it is told
 	var cards: Array = Codex.foes().filter(func(c): return (c.st as Array).has("8-1")); Store.save = Store.save0()
-	check("8-1 on the board, open from the start, in the enemy book, and not in the save code; its map as wide as the place", Store.STAGE_TAG[26] == "8-1" and Store.stage_open(26) and Ui.BUILT.has(26) and Codex.CHIPS.has(["8-1", "8-1"]) and cards.size() == 2 and str(cards[1].name) == "김정은" and str(cards[1].hp) == Codex.n(Game.BOSS[26].hp) and TacMap.half_of(26) >= 350.0, [cards.size(), TacMap.half_of(26)])
+	check("8-1 on the board, open from the start, in the enemy book, and not in the save code; its map as wide as the place", Store.STAGE_TAG[28] == "8-1" and Store.stage_open(28) and Ui.BUILT.has(28) and Codex.CHIPS.has(["8-1", "8-1"]) and cards.size() == 2 and str(cards[1].name) == "김정은" and str(cards[1].hp) == Codex.n(Game.BOSS[28].hp) and TacMap.half_of(28) >= 350.0, [cards.size(), TacMap.half_of(28)])
 	await _home_screens(gm, S, Store.ST_PALACE); _beast_free(S); await get_tree().process_frame
 
 ## a stage's screens at the sizes the touch rules name: the menu, the briefing, the pause and the map
@@ -22773,7 +22773,7 @@ func _barracks() -> void:
 		var was: String = n.tag.text; var c: int = n.said; if H.talk() and n.said == c + 1 and n.tag.visible and n.tag.text != "" and (c == 0 or n.tag.text != was): met += 1
 		else: said.push_back([m.who.name, c, n.said, n.tag.visible])
 	check("come up to any of them and he is the one spoken to: the key brings the next thing he says, over his head with his rank and name; with nobody by, nothing", not far and met == 19, [far, met, said])
-	sim.call(20.0); check("it goes on as long as you stay: no win, no loss, no record", not gm.ended and gm.result == "" and not Store.save.cleared.has(27) and pl.hp > 0.0, [gm.ended, gm.result])
+	sim.call(20.0); check("it goes on as long as you stay: no win, no loss, no record", not gm.ended and gm.result == "" and not Store.save.cleared.has(29) and pl.hp > 0.0, [gm.ended, gm.result])
 	var tb := []; var mn: GDScript = load("res://scripts/main.gd")
 	for z: Array in [[Vector2(915, 412), [0.0, 0.0, 0.0, 0.0]], [Vector2(780, 360), [0.0, 0.0, 0.0, 0.0]], [Vector2(740, 320), [32.0, 0.0, 24.0, 0.0]], [Vector2(1280, 800), [0.0, 0.0, 0.0, 0.0]]]:
 		var b: Dictionary = mn.home_buttons_for(z[0], z[1]); var s: Vector2 = z[0]

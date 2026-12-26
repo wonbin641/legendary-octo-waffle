@@ -29,9 +29,9 @@ const THEME := {
 	13: {"bg": "1a1214", "grid": [255, 200, 180, 0.06], "block": "4a4250", "blockHi": "6e6478", "wall": "9a8ea6", "label": "타락한 마탑의 진격로"},
 	# stage 6-B, the obsidian altar: the lava's glow, black glass in three rings round the middle (drawn round, see _draw_caldera)
 	16: {"bg": "1a0d0c", "grid": [255, 200, 180, 0.05], "block": "3a3442", "blockHi": "5a5266", "wall": "9a8ea6", "label": "심연의 흑요석 제단"},
-	26: {"bg": "2c1a1c", "grid": [240, 220, 190, 0.05], "block": "a58a5c", "blockHi": "e0c078", "wall": "d8b25a", "label": "주석궁"},   # (stage 8-1, (다음 버전))
-	27: {"bg": "2b2f26", "grid": [236, 230, 216, 0.05], "block": "8a7350", "blockHi": "b59a6c", "wall": "c9c2ae", "label": "내무반"},   # (stage 8-2)
-	25: {"bg": "16283c", "grid": [236, 230, 216, 0.05], "block": "c9ced2", "blockHi": "ffffff", "wall": "8a9aa8", "label": "한반도 전쟁"},   # (stage 8, (다음 버전): under all of it the land from above, KoreaArt.picture)
+	28: {"bg": "2c1a1c", "grid": [240, 220, 190, 0.05], "block": "a58a5c", "blockHi": "e0c078", "wall": "d8b25a", "label": "주석궁"},   # (stage 8-1, (다음 버전))
+	29: {"bg": "2b2f26", "grid": [236, 230, 216, 0.05], "block": "8a7350", "blockHi": "b59a6c", "wall": "c9c2ae", "label": "내무반"},   # (stage 8-2)
+	27: {"bg": "16283c", "grid": [236, 230, 216, 0.05], "block": "c9ced2", "blockHi": "ffffff", "wall": "8a9aa8", "label": "한반도 전쟁"},   # (stage 8, (다음 버전): under all of it the land from above, KoreaArt.picture)
 }
 ## what each dot colour means, per stage; the legend under the map is built from the same table
 const KINDS := {
@@ -39,8 +39,8 @@ const KINDS := {
 	5: [["thug", "ff5260", "총 · 수류탄 · 화염"], ["dagger", "ff9a3a", "단검"], ["saber", "ff5ad8", "빨간 광선검"], ["saber2", "4f8cff", "파란 쌍광선검"], ["bat", "cfd4dc", "야구방망이"], ["bomber", "ffd23a", "자폭맨"]],
 	2: [["zombie", "9be88f", "좀비"]],
 	21: [["zombie", "9be88f", "좀비"]],
-	26: [["thug", "ff5260", "호위병"]],
-	27: [],
+	28: [["thug", "ff5260", "호위병"]],
+	29: [],
 	22: [["zombie", "9be88f", "거인을 따르는 좀비"]],
 	4: [["cctv", "ffd23a", "CCTV 포탑"], ["patrol", "b8ff4a", "순찰 로봇"], ["droneA", "c58bff", "드론"], ["mine", "ff5a3a", "스파이더 마인 (움직일 때만)"], ["mbee", "ff7ad9", "수컷벌 드론 · 화살"], ["midboss", "ffb020", "여왕벌드론 · 4-2의 상대"]],
 	6: [["thug", "ff5260", "오토바이 헬멧 조직원"]],
@@ -1025,7 +1025,7 @@ func legend(live: bool) -> Array:
 		out.push_back(["en", "달샘 · 체력 회복", Color("8ff7ea"), ""]); out.push_back(["al", "포탈 · 점선 끝으로 이동", Color("b892ff"), ""]); out.push_back(["en", "포자 버섯 · 쏘면 상승 기류", Color("a56bff"), ""])
 		out.push_back(["cr", "나무 위 발판과 다리", Color(0.62, 0.42, 0.25), ""])
 	elif part == "corr": out.push_back(["cr", "바리케이드 · 뒤에 스파이더 마인이 숨어 있음", Color(str(THEME[4].block)), ""])   # (4-1: no crates)
-	elif stage == Store.ST_PALACE: out.push_back(["cr", "기둥 · 가구 · 화단", Color(str(THEME[26].block)), ""])
+	elif stage == Store.ST_PALACE: out.push_back(["cr", "기둥 · 가구 · 화단", Color(str(THEME[28].block)), ""])
 	else: out.push_back(["cr", "나무 상자", Color("a7804e"), ""])
 	if stage == 4: out.push_back(["dr", "닫힌 문", DOOR_SHUT, ""]); out.push_back(["dr", "열린 문", DOOR_OPEN, ""])
 	if lab: out.push_back(["cg", "우리 · 번호와 열리는 시간", Color("c9d2da"), ""])
