@@ -36,7 +36,7 @@ func _tell(name: String, ok: bool, info) -> void:
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): an error no check expected
 ## fails the run, as does a run that told no check, an --only that names no block of it, or a run that never ends
 var watch = preload("res://tests/watch.gd").new()
-const ONLY := ["title", "skill", "records", "view3", "realm", "law", "duel", "posts"]
+const ONLY := ["title", "skill", "records", "view3", "realm", "law", "duel", "posts", "boss"]
 const LIMIT_S := 900.0
 ## the run's own checks (watch.verdicts): not in the ledger
 func _harness(name: String, ok: bool, info = "") -> void:
@@ -181,7 +181,7 @@ func _ready() -> void:
 		oo_q == ["dlg", "old_out"] and oo_issues.is_empty() and oo_btns.all(func(r): return (r as Rect2).size.x >= 44.0 and (r as Rect2).size.y >= 44.0) and oo_kept == ["menu", 500, false],
 		[oo_q, oo_issues, oo_btns, oo_kept])
 	Store.save = oo_keep; Store.persist()
-	if "--only=title" in OS.get_cmdline_user_args() or "--only=skill" in OS.get_cmdline_user_args() or "--only=records" in OS.get_cmdline_user_args() or "--only=view3" in OS.get_cmdline_user_args() or "--only=realm" in OS.get_cmdline_user_args() or "--only=law" in OS.get_cmdline_user_args() or "--only=duel" in OS.get_cmdline_user_args() or "--only=posts" in OS.get_cmdline_user_args():   # (CLAUDE.md: a version that doesn't run the full tests runs the checks of what it changed: here the 초기화면's, or 1.74.0's or 1.93.0's after them)
+	if "--only=title" in OS.get_cmdline_user_args() or "--only=skill" in OS.get_cmdline_user_args() or "--only=records" in OS.get_cmdline_user_args() or "--only=view3" in OS.get_cmdline_user_args() or "--only=realm" in OS.get_cmdline_user_args() or "--only=law" in OS.get_cmdline_user_args() or "--only=duel" in OS.get_cmdline_user_args() or "--only=posts" in OS.get_cmdline_user_args() or "--only=boss" in OS.get_cmdline_user_args():   # (CLAUDE.md: a version that doesn't run the full tests runs the checks of what it changed: here the 초기화면's, or 1.74.0's or 1.93.0's after them)
 		if "--only=skill" in OS.get_cmdline_user_args(): await _skill_check()
 		if "--only=records" in OS.get_cmdline_user_args(): await _records_check()
 		if "--only=view3" in OS.get_cmdline_user_args(): await _view3_check()
@@ -189,6 +189,7 @@ func _ready() -> void:
 		if "--only=law" in OS.get_cmdline_user_args(): await _law_check(); await _forge_check(); await _skills_check(); await _demon_check()
 		if "--only=duel" in OS.get_cmdline_user_args(): await _duel_check()
 		if "--only=posts" in OS.get_cmdline_user_args(): await _posts_check()
+		if "--only=boss" in OS.get_cmdline_user_args(): await _boss_check()
 		main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 		_end(); return
 	# the weapon layout from the menu
@@ -407,6 +408,7 @@ func _ready() -> void:
 	await _skills_check()   # (1.107.0: the elf's 바람걸음 and the orc's 전쟁의 포효)
 	await _duel_check()   # (1-3's duel, 1.107.0)
 	await _posts_check()   # (1.107.0: 2-N's machine guns)
+	await _boss_check()   # (다음 버전: a boss's page in the enemy book)
 	main.to_menu(); Store.save = keep_save; Store.settings = keep_settings; Store.persist(); Store.persist_settings()
 	_end()
 
@@ -865,3 +867,28 @@ func _posts_check() -> void:
 	check("(1.107.0) bitten on the phone: the antidote's pill comes up, clear of every button and of the two other pills by a gun; tapped, the needle goes in and the pill is gone; within two seconds you are well, with one antidote fewer",
 		clash.is_empty() and said == [["해독약 사용 (1)", "엎드려서 기관총 잡기", "첫 웨이브 시작"]] and ill == [true, true, true, false, false, false, 0, false], [clash, said, ill])
 	main.picture.scene_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; main.to_menu(); Store.save = keep; Store.persist(); main.apply_settings(); await _frames(2)
+
+# ---------------- a boss's page in the enemy book (다음 버전, C-ㅂ-15, the owner's: "도감에 보스칸에 … 자세히 보기를 누르면 …") ----------------
+## by a finger: the book dragged down to 자세히 보기 at the foot of the giant's card, the button tapped, his page dragged through to its
+## end, 돌아가기 tapped, and the phone's own back. Alone: -- --only=boss
+func _boss_check() -> void:
+	var ui = main.ui; main.to_menu(); await _frames(2); ui.cx_tab = "enemy"; ui.cx_st = "2-2"; ui.open_sub("codex"); await get_tree().create_timer(0.5).timeout
+	var book := _list(); var more: Button = ui.cx_list.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return str(b.get_meta("cx", "")).begins_with("more"))[0]
+	var mid := book.get_global_rect().get_center(); var drags := 0
+	while drags < 14 and not book.get_global_rect().encloses(more.get_global_rect()): await _drag(mid, Vector2(0, -70)); await get_tree().create_timer(0.35).timeout; drags += 1
+	var there := [drags < 14, book.scroll_vertical > 100, more.get_global_rect().size.y >= 44.0]; var was := book.scroll_vertical
+	await _drag(more.get_global_rect().get_center(), Vector2(0, 70)); await get_tree().create_timer(0.5).timeout   # (a drag that starts on the button only drags)
+	var dragged := [ui.cur, book.scroll_vertical < was - 30]; book.ensure_control_visible(more); await _frames(3); var at := book.scroll_vertical
+	await _tap(more.get_global_rect().get_center()); await get_tree().create_timer(0.6).timeout
+	var page := _list(); var up := [ui.cur, page.scroll_vertical, get_viewport().gui_get_focus_owner() == null]; var issues: Array = ui.audit(); var mid2 := page.get_global_rect().get_center(); var n := 0
+	var moved: Array = await _scrolls(mid2)
+	while n < 24 and page.scroll_vertical < _room(page) - 1: await _drag(mid2, Vector2(0, -90)); await get_tree().create_timer(0.3).timeout; n += 1
+	var last: Control = ui.boss_ui.rows[-1]; var foot := [n < 24, page.get_global_rect().grow(1.0).encloses(last.get_global_rect())]
+	await _tap(_named(ui.screens.boss, "돌아가기").get_global_rect().get_center()); await get_tree().create_timer(0.5).timeout
+	var back := [ui.cur, book.scroll_vertical == at, get_viewport().gui_get_focus_owner() == null]
+	await _tap(more.get_global_rect().get_center()); await get_tree().create_timer(0.5).timeout; var again := [ui.cur, _list().scroll_vertical]
+	main._back(); await get_tree().create_timer(0.5).timeout; var b1: String = ui.cur; main._back(); await get_tree().create_timer(0.4).timeout
+	check("a boss's page on the phone (다음 버전, the owner's: \"… 밑에 자세히 보기를 누르면 …\"): a finger drags the enemy book down to 자세히 보기 at the foot of the giant's card, and a drag begun on it only drags; a tap opens his page at its top, nothing off it, squeezed, small or on another, no ring round anything; dragged through to its last row; 돌아가기 tapped is back in the book where it was, and so is the phone's own back, and once more the 메인메뉴",
+		there == [true, true, true] and dragged == ["codex", true] and up == ["boss", 0, true] and issues.is_empty() and moved[0] > 40 and foot == [true, true] and back == ["codex", true, true] and again == ["boss", 0] and b1 == "codex" and ui.cur == "menu",
+		[there, dragged, up, issues, moved, foot, n, back, again, b1, ui.cur])
+	ui.cx_tab = "gun"; ui.cx_st = "all"

@@ -39,7 +39,7 @@ var told := 0   # the checks told in this run (ok or FAIL)
 var final_mode := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "closing", "tame", "pc", "arms", "finest", "shut", "edge", "starting", "ship", "patrol", "men", "bugs", "duel", "duelyou", "duelhim", "duelsee", "worn", "endless", "undead"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "closing", "tame", "pc", "arms", "finest", "shut", "edge", "starting", "ship", "patrol", "men", "bugs", "duel", "duelyou", "duelhim", "duelsee", "worn", "endless", "undead", "bossbook"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -247,6 +247,7 @@ func _only(names: String) -> void:
 			"headpop": _headpop()   # (a zombie's head bursting)
 			"rampart": await _rampart()   # (stage 2-1: the wall and the two hundred)
 			"undead": await _undead_rules()   # (how the zombies' stages are lost, and the dwarf's passive in them)
+			"bossbook": await _bossbook()   # (a boss's page in the enemy book, behind 자세히 보기 on his card)
 			"colossus": await _colossus()   # (stage 2-2: the giant and his city)
 			"packs": _packs()   # (what the builds leave out, and the models' files)
 			"giant": await _giant()   # (the giant of lightning and 5-2's film)
@@ -5686,6 +5687,7 @@ func _ready() -> void:
 	_worn()   # (1.107.0: the docks' containers, cranes and crates grown old, in yards of their own)
 	await _endless()   # (1.107.0: stage 2-N, the dead without end, the guns that stay where they are and the gates, on a wall of its own)
 	await _undead_rules()   # (1.107.0: 2-1 lost as stage 2 is, and the dwarf's passive worth nothing in the zombies' stages, in stages of its own)
+	await _bossbook()   # (다음 버전: the giant's page in the enemy book, and that what it says is what he does, in a stage 2-2 of its own)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -26693,3 +26695,237 @@ func _undead_rules() -> void:
 	en.queue_free(); pr.queue_free(); w.queue_free(); cam.queue_free(); fxn.queue_free(); lt.queue_free()
 	for i in 4: await get_tree().process_frame
 	reset_test_state()
+
+# ---------------- a boss's page in the enemy book (다음 버전, C-ㅂ-15, the owner's: "도감에 보스칸에 지금 적어논거에서 밑에 자세히 보기를
+# 누르면 네가 아까 설명한 보스의 패턴이 상세히 나오게해") ----------------
+## 자세히 보기 at the foot of the giant's card, under all that stood there, and the page behind it (BossBook): his phases side by side, his
+## blows and the way out of each, what else there is to know. That what it says is what he does, measured off him in a stage 2-2 of its
+## own; the way in and out by the mouse and by keys; the page at every size. A finger's: touch.tscn. Alone too ("-- --only=bossbook")
+func _bossbook() -> void:
+	reset_test_state(); seed(2215); Store.save.cleared = Array(Store.playable()); Store.fix_save()
+	var S := _beast_set(); var gm: Game = S.gm; var en: Enemies = S.en; var pl: Player = S.pl; const DT := 1.0 / 30.0
+	var theme_ := ThemeDB.get_default_theme(); var theme_font := theme_.default_font; theme_.default_font = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-Regular.ttf")   # (as the game has it, Main._ready: the whole book drawn in a third of the time)
+	var P := BossBook.page("colossus"); var rx := RegEx.create_from_string("[0-9]+(?:[.,][0-9]+)*")
+	var nums := func(s: String) -> Array: return rx.search_all(s).map(func(m: RegExMatch) -> float: return float(m.get_string().replace(",", "")))
+	# (every number in a phase's cell of the row called that; what is said of the blow called that)
+	var turn := func(what: String, ph: int) -> Array:
+		for t: Array in P.turns:
+			if t[0] == what: return nums.call(str(t[2][ph][0]) + " " + str(t[2][ph][1]))
+		return []
+	var blow := func(what: String) -> Array:
+		for b: Array in P.blows:
+			if b[0] == what: return b
+		return ["", "", "", "", "", "", ""]
+	var near := func(a: Array, b: Array, by: float) -> bool: return a.size() == b.size() and range(a.size()).all(func(i: int) -> bool: return absf(float(a[i]) - float(b[i])) <= by)
+
+	# ---- what his page says is what he does: asked of him in the city, one thing at a time, some hundreds of times each
+	gm.begin(Store.ST_GIANT); var c: Colossus = en.colossus; var ru: Ruins = S.w.ruins; pl.invuln = 1e9
+	for d in c.herd.duplicate(): c._gone(d)
+	for k: String in ["roar", "name", "eat", "slam", "throw", "charge", "stomp", "tear", "sweep"]: c.told[k] = true
+	var from := Vector3.ZERO; var way := Vector3.BACK   # (a straight run of sixty-four metres of open road, the first thirty of them wide enough for him)
+	for x in range(-80, 81, 4):
+		for z in range(-80, 81, 4):
+			for a: Vector3 in [Vector3.BACK, Vector3.FORWARD, Vector3.LEFT, Vector3.RIGHT]:
+				var o := Vector3(x, 0, z); var to := o + a * 64.0
+				if from == Vector3.ZERO and absf(to.x) < Phys.HALF - 4.0 and absf(to.z) < Phys.HALF - 4.0 and ru.straight(o, o + a * 30.0) and range(1, 33).all(func(i: int) -> bool: return not ru.indoors(o + a * i * 2.0) and Phys.ground_at(o.x + a.x * i * 2.0, 1.0, o.z + a.z * i * 2.0, 0.3) < 0.4): from = o; way = a
+	var fresh := func(ph: int) -> void:
+		c._let_go(); c.mode = "fight"; c.phase = ph; c.rig.place(from, atan2(way.x, way.z)); c.rig.play("", false, 1.0, 0.01); c.next = ""; c.last_act = ""; c.had_you = false; c.hungry = 0.0; c.called = 0; c.spawn_t = 1e9; c.hunt_t = 1e9; c._spare = 0.0; c.go = Vector3.ZERO; c.wait = 1e9
+		for k: String in c.cd: c.cd[k] = 1e9
+	var ends := func(n: int, f: Callable) -> Array: var q: Array = range(n).map(func(_i: int) -> float: return f.call()); return [q.min(), q.max()]
+	var wrong := []; var seen := []
+	for ph in 3:
+		fresh.call(ph); pl.pos = from + way * 9.0; var got := {}
+		got["공격 뒤 쉬는 시간"] = ends.call(300, func() -> float: c.had_you = false; c._over("slam"); return c.wait)
+		var hit: Array = ends.call(300, func() -> float: c.had_you = true; c._over("slam"); return c.wait); got["공격 뒤 쉬는 시간"].push_back((float(hit[0]) + float(hit[1]) - float(got["공격 뒤 쉬는 시간"][0]) - float(got["공격 뒤 쉬는 시간"][1])) / 2.0)
+		for q: Array in [["차·콘크리트 던지기", "throw"], ["제 몸의 좀비 셋 던지기", "tear"], ["돌진", "charge"]]:
+			got[q[0]] = ends.call(300, func() -> float: c._begin(q[1]); return c.cd[q[1]])
+			if q[1] != "charge": got[q[0]].push_back(100.0 * range(600).filter(func(_i: int) -> bool: c.next = ""; c._over(q[1]); return c.next == "rush").size() / 600.0)
+		fresh.call(ph); c._begin("roar"); c._during("roar", 1.69, 1.71, DT); got["울부짖기"] = [c.cd.roar, c.called]; c._end_roar(); c._over("roar"); var after: String = c.next
+		c._begin("hunger"); got["좀비 먹기"] = [c.cd.eat]; fresh.call(ph)
+		got["나를 쫓는 좀비"] = ends.call(300, func() -> float: c.hunt_t = 0.0; c._flock(0.0); return c.hunt_t)
+		got["둘째 주먹"] = [100.0 * range(200).filter(func(_i: int) -> bool: c.last_act = ""; c.rig.play("punch"); c._during("punch", 0.85, 0.87, DT); return c.last_act == "punch2").size() / 200.0]
+		fresh.call(ph); got["걷기"] = []
+		for d: float in [12.9, 30.0, 63.0]:
+			pl.pos = from + way * d; c.go = Vector3.ZERO
+			for i in 90: c.wait = 0.3; c.rig.place(from, atan2(way.x, way.z)); c._go(DT)
+			got["걷기"].push_back(c.go.length())
+		c.rig.act = "charge"; c.run_way = Vector3.ZERO; c.go = Vector3.ZERO; pl.pos = from + way * 28.0; c.rig.play("charge"); var top := 0.0
+		for i in 60:
+			c.rig.step(DT, pl.pos)
+			if c.rig.act != "charge": break
+			c._charge(DT); top = maxf(top, c.go.length())
+		got["돌진"].push_back(top); seen.push_back([got, after])
+		for k: String in got:
+			var says: Array = turn.call(k, ph).duplicate()
+			if k == "나를 쫓는 좀비": says.pop_front()
+			elif k == "좀비 먹기": says.resize(1)
+			elif k == "둘째 주먹" and says.is_empty(): says = [100.0]
+			elif k == "제 몸의 좀비 셋 던지기" and ph == 0: continue   # (안 함: below, what he picks)
+			for i in says.size():
+				var span_ := absf(float(says[1]) - float(says[0])) if says.size() > 1 and i < 2 else 0.0; var by := maxf(span_ * 0.04, 0.06)
+				if str(k) in ["차·콘크리트 던지기", "제 몸의 좀비 셋 던지기"] and i == 2: by = 5.0
+				elif k == "둘째 주먹": by = 9.0 if ph == 0 else 0.0
+				if i >= (got[k] as Array).size() or absf(float(got[k][i]) - float(says[i])) > by: wrong.push_back([ph, k, says, got[k]]); break
+		if after != "rush": wrong.push_back([ph, "after a roar", after])
+	check("(다음 버전, the owner's: \"네가 아까 설명한 보스의 패턴이 상세히 나오게해\") what the giant's page says changes with his health is what he does, measured off him in each of his three phases: how fast he walks, near, far and very far; how long he rests after a blow, and after one that had you; how long till he throws, tears the dead off himself, charges, roars and eats again; how often he charges straight after a throw and how fast; how often the other fist follows one that missed; how many a roar brings; how soon the next one goes for you",
+		from != Vector3.ZERO and wrong.is_empty() and seen.size() == 3, [from, way, wrong, seen])
+	# (from how far he does what: every fifth of a metre along that road, and with you in a building)
+	var reach := [{}, {}, {}]; var inside := {}
+	var ask := func(into: Dictionary, ph: int, d: float) -> void:
+		for j in 16:
+			c.phase = ph; c.next = ""; c.last_act = ""; c.rig.play("", false, 1.0, 0.01)
+			for k: String in ["stomp", "throw", "tear", "charge"]: c.cd[k] = 0.0
+			if c._choose(d, c.rig.own_of(pl.pos)): var a := str(c.rig.act); into[a] = [minf(d, into[a][0]), maxf(d, into[a][1])] if into.has(a) else [d, d]
+			c._let_go()
+	for ph: int in [0, 2]:
+		fresh.call(ph)
+		for i in range(5, 318): pl.pos = from + way * (i * 0.2); ask.call(reach[ph], ph, i * 0.2)
+	var roof: Vector4 = ru.roofs[0]; pl.pos = Vector3((roof.x + roof.z) / 2.0, 0.0, (roof.y + roof.w) / 2.0); fresh.call(2)
+	for i in range(15, 80): c.rig.place(pl.pos + Vector3(0, 0, -i * 0.2), 0.0); ask.call(inside, 2, i * 0.2)
+	var far_off := []; var acts := {"두 주먹 내리치기": "slam", "주먹": "punch", "밟기": "stomp", "팔 휘두르기": "sweep", "차·콘크리트 던지기": "throw", "제 몸의 좀비 셋 던지기": "tear", "돌진": "charge"}
+	for k: String in acts:
+		var b: Array = blow.call(k); var says: Array = nums.call(b[2]); var q: Array = reach[2].get(acts[k], [])
+		if k == "밟기": says = [0.0] + says; if not q.is_empty() and float(q[0]) <= 1.0: q[0] = 0.0   # (…안: from under him)
+		if not near.call(q, says, 0.45): far_off.push_back([k, says, q])
+		if acts[k] in ["slam", "punch"] and not near.call([(inside.get(acts[k], [0.0, 0.0]) as Array)[1]], nums.call(b[3]), 0.45): far_off.push_back([k, "in a building", b[3], inside.get(acts[k])])
+	check("...and so is from how far each of his blows comes: his fists, his foot, his arm, a car or a slab of the road, the dead off his own body (not in his first phase), his charge, asked for at every fifth of a metre; and with you in a building his fists from farther",
+		far_off.is_empty() and not reach[0].has("tear") and reach[0].has("throw") and str((P.turns.filter(func(t: Array) -> bool: return t[0] == "제 몸의 좀비 셋 던지기")[0] as Array)[2][0][0]) == "안 함" and blow.call("제 몸의 좀비 셋 던지기")[1] == "2단계부터", [far_off, reach, inside])
+	# (what near where a thing he threw comes down costs: _crash has the number written out)
+	fresh.call(0); var costs := []; var car: Array = nums.call(blow.call("차·콘크리트 던지기")[5]); var at := from + way * 10.0
+	for d: float in [0.05, 2.5, float(car[0]) - 0.1, float(car[0]) + 0.1]:
+		pl.reset(at.x + way.x * d, at.z + way.z * d, 0.0); pl.hp = 1000.0; pl.max_hp = 1000.0; pl.invuln = 0.0; pl.pos.y = Phys.ground_at(pl.pos.x, 1.0, pl.pos.z, 0.3); c._spare = 0.0; var nd := MeshInstance3D.new(); add_child(nd)
+		c._crash({"kind": "lump", "node": nd, "thing": null, "v": Vector3(0, -9, 0), "g": 13.0, "w": Vector3.ZERO, "t": 0.0, "hit": false, "to": at}, at); costs.push_back(1000.0 - pl.hp)
+	pl.invuln = 1e9
+	check("...and what it costs to be near where a car he threw comes down: within five metres of it, most right under it, %s at the very most; a step farther off, nothing" % str(car),
+		car == [Colossus.CAR[2], Colossus.NEAR_CAR] and costs[0] <= car[1] and costs[0] > car[1] - 6.0 and costs[1] < costs[0] and costs[2] > 0.0 and costs[2] < costs[1] and costs[3] == 0.0, [car, costs])
+
+	# ---- his card in the book: all that was there, and under it the button; no other card has one
+	var vp := SubViewport.new(); vp.size = Vector2i(1280, 720); vp.gui_embed_subwindows = true; add_child(vp); gm.begin(1)
+	var u := _ui(); u.game = gm; u.guns = gm.guns; u.on_settings = func() -> void: pass
+	vp.add_child(u); u.build(); u.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT); u.size = Vector2(1280, 720); u.safe = [0.0, 0.0, 0.0, 0.0]; u.is_touch = false; u.layout()
+	var B: BossBook = u.boss_ui; var book: ScrollContainer = u.cx_list.get_parent(); var bare := func(s: String) -> String: return s.replace(BossBook.JOIN, "")
+	var more_of := func(n: Node) -> Array: return n.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return str(b.get_meta("cx", "")).begins_with("more"))
+	var settle := func() -> void:
+		for i in 3: await get_tree().process_frame
+		u.settle_motion()
+	u.back_stack.clear(); u.show_screen("menu"); u.cx_tab = "enemy"; u.cx_st = "all"; u.open_sub("codex"); await settle.call()
+	var cards: Array = (u.cx_list.get_child(2) as GridContainer).get_children(); var foes := Codex.foes(); var with_ := []; var gun_with := 0; var his: Control = null
+	for i in cards.size():
+		if not (more_of.call(cards[i]) as Array).is_empty(): with_.push_back(foes[i].name); his = cards[i]
+	var said: PackedStringArray = []; var e: Dictionary = foes.filter(func(q: Dictionary) -> bool: return q.name == Colossus.NAME)[0]
+	for l: Label in his.find_children("*", "Label", true, false): said.push_back(l.text)
+	var want: PackedStringArray = [Colossus.NAME, "보스", "2-2", "체력", "30,000", "이동속도", "걷기 4.6~6.0 m/s · 멀면 1.45배, 아주 멀면 1.89배 · 돌진 10.4~12.6 m/s", "무장", e.arms, "데미지", e.dmg, "특징", e.trait, "스킬", e.skill, "처치 보상", Store.won(int(e.pay) * Store.PAY)]
+	var last: Button = more_of.call(his)[0]; var v := last.get_parent() as VBoxContainer; var at_foot := v.get_child(v.get_child_count() - 1) == last and his.get_global_rect().encloses(last.get_global_rect()) and last.size.y >= 44.0 and last.size.x > his.size.x - 40.0
+	u.cx_tab = "gun"; u.render_codex(); gun_with = (more_of.call(u.cx_list) as Array).size(); var pages := foes.filter(func(q: Dictionary) -> bool: return q.has("more")).map(func(q: Dictionary) -> Array: var g: Dictionary = BossBook.page(q.more); return [g.get("name") == q.name, Codex.n(float(g.get("hp", 0))) == q.hp, g.get("st") == q.st])
+	B.open("nobody"); var nobody := [BossBook.page("nobody").is_empty(), u.cur]
+	check("(다음 버전, the owner's: \"도감에 보스칸에 지금 적어논거에서 밑에 자세히 보기를 …\") the giant's card in the enemy book says all it said, word for word, and under it, along its foot, is the button 자세히 보기, big enough for a finger; no card without a page behind it has one, no gun's either; the page is of the boss whose card it is",
+		cards.size() == foes.size() and with_ == [Colossus.NAME] and said == want and bare.call(last.text).begins_with("자세히 보기") and at_foot and gun_with == 0 and pages == [[true, true, true]] and nobody == [true, "codex"], [with_, said, want, last.text, last.get_global_rect(), his.get_global_rect(), gun_with, pages, nobody])
+
+	# ---- the way in, down the page and out: with the mouse, then with keys (a pad's D-pad is the same four)
+	var click := func(b: Control) -> void:
+		var p := b.get_global_rect().get_center()
+		for down: bool in [true, false]: var ev := InputEventMouseButton.new(); ev.button_index = MOUSE_BUTTON_LEFT; ev.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0; ev.position = p; ev.global_position = p; ev.pressed = down; vp.push_input(ev, true)
+		await settle.call()
+	var key := func(k: Key) -> void:
+		if k == KEY_ESCAPE: u._input(InputEventKey.new()); u.back()   # (Main's own way with it)
+		else:
+			for down: bool in [true, false]: var ev := InputEventKey.new(); ev.keycode = k; ev.physical_keycode = k; ev.pressed = down; vp.push_input(ev, true)
+		await settle.call()
+	var here := func() -> Rect2: var f := vp.gui_get_focus_owner(); return f.get_global_rect() if f != null else Rect2(-999, -999, 0, 0)
+	var on := func() -> String: var f := vp.gui_get_focus_owner(); return "" if f == null else str(f.get_meta("cx", (f as Button).text if f is Button else "row %d" % B.rows.find(f)))
+	u.cx_tab = "enemy"; u.render_codex(); await settle.call(); var m0: Button = more_of.call(u.cx_list)[0]; book.ensure_control_visible(m0); await settle.call(); var s0 := book.scroll_vertical
+	await click.call(m0); var in_ := [u.cur, u.back_stack.duplicate(), B.sc.scroll_vertical, u.screens.boss.visible, u.screens.codex.visible]; B.sc.scroll_vertical = 300; await settle.call()
+	await click.call(B.root.find_children("*", "Button", true, false)[0]); var out_ := [u.cur, u.back_stack.duplicate(), book.scroll_vertical, on.call(), vp.gui_get_focus_owner() != null and vp.gui_get_focus_owner().has_focus(true), is_instance_valid(m0) and vp.gui_get_focus_owner() == m0]
+	await click.call(more_of.call(u.cx_list)[0]); var again := B.sc.scroll_vertical; await key.call(KEY_ESCAPE)
+	check("자세히 보기 pressed with the mouse opens his page over the book, at its top each time, however far down it was left; 돌아가기 and Esc are back in the book, the very same one (not drawn again: a second of all its cards here), scrolled to where it was, his card before you",
+		s0 > 1000 and in_ == ["boss", ["menu", "codex"], 0, true, false] and out_ == ["codex", ["menu"], s0, "more colossus", false, true] and again == 0 and u.cur == "codex" and book.scroll_vertical == s0, [s0, in_, out_, again, u.cur, book.scroll_vertical])
+	u.close_sub(); await settle.call(); u.cx_st = "5-3"; book.scroll_vertical = 0; u.open_sub("codex"); await settle.call(); book.scroll_vertical = 0; await settle.call(); var walk := [on.call()]
+	for i in 9:   # (up from 돌아가기 to the row of stages that has 2-2 in it)
+		if on.call().begins_with("st ") and absf((here.call() as Rect2).position.y - (u.cx_list.get_child(1).get_children().filter(func(b: Button) -> bool: return b.get_meta("cx") == "st 2-2")[0] as Control).get_global_rect().position.y) < 2.0: break
+		await key.call(KEY_UP)
+	for i in 6:
+		if on.call() == "st 2-2": break
+		await key.call(KEY_LEFT)
+	for i in 14:
+		if on.call() == "st 2-2": break
+		await key.call(KEY_RIGHT)
+	walk.push_back(on.call()); await key.call(KEY_ENTER); walk.append_array([u.cx_st, on.call()])   # (picked: the book is drawn again, and the focus is on the same stage's button)
+	for i in 5:
+		if on.call() == "more colossus": break
+		await key.call(KEY_DOWN)
+	walk.push_back(on.call()); var sight := book.get_global_rect().grow(1.0).encloses(here.call()); var s1 := book.scroll_vertical; await key.call(KEY_ENTER); walk.append_array([u.cur, on.call()])
+	var down_ := []; var hid := []; await key.call(KEY_UP)
+	for i in 40:   # (up to the first row, then down to the last and off the page's foot)
+		if on.call() == "row 0": break
+		await key.call(KEY_UP)
+	walk.push_back(on.call())
+	for i in 40:
+		await key.call(KEY_DOWN); var f := vp.gui_get_focus_owner(); down_.push_back(on.call())
+		if not f is PanelContainer: break
+		var r: Rect2 = here.call(); var room := B.sc.get_global_rect(); if B.pin.visible: room = Rect2(room.position.x, B.pin.get_global_rect().end.y, room.size.x, room.end.y - B.pin.get_global_rect().end.y)
+		if not room.grow(1.0).encloses(r): hid.push_back([on.call(), r, room])
+	for i in 6:   # (and up again, where the names along the top could lie over the row)
+		await key.call(KEY_UP)
+	for i in 30:
+		if on.call() == "row 0": break
+		await key.call(KEY_UP); var r: Rect2 = here.call(); if B.pin.visible and B.table.is_ancestor_of(vp.gui_get_focus_owner()) and r.position.y < B.pin.get_global_rect().end.y - 1.0: hid.push_back(["up", on.call(), r, B.pin.get_global_rect()])
+	await key.call(KEY_ESCAPE); walk.append_array([u.cur, on.call(), book.scroll_vertical == s1]); await key.call(KEY_DOWN); walk.push_back(on.call())
+	var all_rows := range(1, B.rows.size()).map(func(i: int) -> String: return "row %d" % i) + ["돌아가기"]
+	check("with keys alone (or a pad): a stage of the book picked, the focus stays on it and the arrows go on from there (until 다음 버전 it went with the old buttons, and no arrow did anything more); down to 자세히 보기, scrolled into sight; on the page down through every row of it, each in sight and none under the names along the top, to 돌아가기; Esc, and the focus is on 자세히 보기 again",
+		walk == ["돌아가기", "st 2-2", "2-2", "st 2-2", "more colossus", "boss", "돌아가기", "row 0", "codex", "more colossus", true, "돌아가기"] and sight and down_ == all_rows and hid.is_empty() and B.rows.size() == P.turns.size() + P.blows.size() + P.notes.size(), [walk, sight, down_, hid.slice(0, 4), B.rows.size()])
+
+	# ---- what is on it: all of it, in order, and at every size the touch rules name and on a phone held upright
+	var on_it := func() -> PackedStringArray:
+		var q: PackedStringArray = []
+		for l: Label in B.list.find_children("*", "Label", true, false): q.push_back(bare.call(l.text).replace("\n", " · "))
+		return q
+	var sizes := [[Vector2(915, 412), [0.0, 0.0, 0.0, 0.0], true, 1.0], [Vector2(780, 360), [0.0, 0.0, 0.0, 0.0], true, 1.0], [Vector2(740, 320), [0.0, 0.0, 0.0, 0.0], true, 1.0], [Vector2(412, 915), [0.0, 0.0, 0.0, 0.0], true, 1.0],
+		[Vector2(915, 572), [0.0, 0.0, 0.0, 0.0], true, 1.4], [Vector2(1280, 720), [0.0, 0.0, 0.0, 0.0], false, 1.0], [Vector2(915, 412), [32.0, 0.0, 24.0, 0.0], true, 1.0], [Vector2(1920, 1080), [0.0, 0.0, 0.0, 0.0], false, 1.0]]
+	var bad := []; var seen_ := []; var pins := []
+	for z: Array in sizes:
+		vp.size = Vector2i(z[0]); u.is_touch = z[2]; u.key_mode = false; u.zoom = z[3]; u.safe = z[1]; u.size = z[0]; u.layout(); u.title_keyed = false
+		u.back_stack.clear(); u.show_screen("menu"); u.cx_tab = "enemy"; u.cx_st = "2-2"; u.open_sub("codex"); await settle.call(); var a := _cs_look(u, z[0], z[1], "codex"); (more_of.call(u.cx_list)[0] as Button).pressed.emit(); await settle.call(); a.append_array(_cs_look(u, z[0], z[1], "boss"))
+		if u.cur != "boss": a.push_back("not up")
+		var words: PackedStringArray = on_it.call(); seen_.push_back(words.size())
+		for q: String in [P.name, "보스", "2-2", "체력 30,000", P.lead, "체력에 따라 바뀌는 것", "1단계", "2단계", "굶주림", "3단계", "광란", "공격과 피하는 법", "알아 둘 것"]: if not words.has(q): a.push_back("not said: " + q)
+		for t: Array in P.turns:
+			for q: String in [t[0], t[1]] + (t[2] as Array).reduce(func(o: Array, x: Array) -> Array: return o + x, []): if q != "" and not words.has(q): a.push_back("not said: " + q)
+		for b: Array in P.blows:
+			for i in b.size(): var q: String = ("피해 " if B.narrow and i == 4 else "") + str(b[i]); if str(b[i]) != "" and not words.has(q): a.push_back("not said: " + q)
+		for n: Array in P.notes: if not words.has(n[0]) or not words.has(n[1]): a.push_back("not said: " + str(n[0]))
+		for l: Label in B.root.find_children("*", "Label", true, false):
+			var fs := l.get_theme_font_size("font_size"); var wide := 0.0
+			for line in l.text.split("\n"): wide = maxf(wide, u._tw(l.get_theme_font("font"), line, fs))
+			if l.is_visible_in_tree() and l.text != "" and (fs < 11 or (l.autowrap_mode == TextServer.AUTOWRAP_OFF and wide > l.size.x + 1.0) or l.size.x < 8.0): a.push_back("small or cut " + bare.call(l.text))
+			if B.list.is_ancestor_of(l) and l.get_theme_color("font_color") == Ui.SODIUM: a.push_back("orange, and not to be pressed: " + bare.call(l.text))
+			if l.autowrap_mode != TextServer.AUTOWRAP_OFF and l.get_line_count() > 1:   # (no word in two: a line ends at a space)
+				var y := -1.0; var was := " "
+				for i in l.text.length():
+					if l.text[i] == BossBook.JOIN: continue
+					var box := l.get_character_bounds(i)
+					if box.size.y > 0.0 and y >= 0.0 and box.position.y > y + 2.0 and was != " " and l.text[i] != " " and was != "\n": a.push_back("a word in two: " + bare.call(l.text))
+					if box.size.y > 0.0: y = box.position.y
+					was = l.text[i]
+		# (each phase's numbers under its name, in the list and along the top; those names there only while the first are gone and their rows are not)
+		var cols := func(h: Control) -> Array: return h.get_children().slice(-3).map(func(x: Control) -> Array: return [roundf(x.get_global_rect().position.x), roundf(x.size.x)])
+		var top: Array = cols.call(B.heads.get_child(0)); var at_top := B.pin.visible
+		for i in P.turns.size():
+			var r: Control = B.rows[i].get_child(0).get_child(1) if B.narrow else B.rows[i].get_child(0)
+			if cols.call(r) != top: a.push_back("row %d out of its columns" % i)
+		B.sc.scroll_vertical = int(B.table.position.y + B.heads.size.y + 60.0); await settle.call(); var under := [B.pin.visible, cols.call(B.pin.get_child(0).get_child(0)) == top, B.pin.get_global_rect().end.x <= B.sc.get_v_scroll_bar().get_global_rect().position.x + 0.5 and B.pin.size.y < 60.0]
+		a.append_array(_cs_look(u, z[0], z[1], "boss")); B.sc.scroll_vertical = 99999; await settle.call(); var row_end := (B.rows[P.turns.size() - 1] as Control).get_global_rect().end.y - B.sc.get_global_rect().position.y; pins.push_back([at_top, under, B.pin.visible == (row_end > 60.0)])   # (a computer's whole screen has the last of them in sight at the very end)
+		if not a.is_empty(): bad.push_back([z[0], z[1], a.slice(0, 6), a.size()])
+	check("his page has all of it (%d things that change, in each of the three phases; %d blows, each with from how far, what it costs and the way out; %d things to know) at every size the touch rules name, on a phone held upright and on a computer's whole screen: nothing off the page, on top of another, cut or under 11 pixels, no word broken in two, nothing orange that cannot be pressed" % [P.turns.size(), P.blows.size(), P.notes.size()],
+		bad.is_empty() and seen_.size() == 8 and P.turns.size() == 12 and P.blows.size() == 8 and P.notes.size() == 6 and P.turns.all(func(t: Array) -> bool: return (t[2] as Array).size() == 3) and P.blows.all(func(b: Array) -> bool: return b[2] != "" and b[4] != "" and b[6] != ""), [bad, seen_])
+	check("...each phase's numbers stand under its name and its piece of his health; and with those scrolled away the names stay along the top, over the same columns and clear of the scroll bar, till the last of his phases' rows has gone by", pins.size() == 8 and pins.all(func(q: Array) -> bool: return q == [false, [true, true, true], true]), pins)
+	# (the numbers as they are written: times to as many places as either needs, metres as short as they go)
+	var line := func(what: String) -> Array: return P.turns.filter(func(t: Array) -> bool: return t[0] == what)[0][2]
+	var kinds := [line.call("걷기")[0], line.call("공격 뒤 쉬는 시간")[2], line.call("차·콘크리트 던지기")[1], line.call("둘째 주먹"), line.call("좀비 먹기")[2], line.call("먹어서 회복하는 한도")[1], blow.call("주먹").slice(2, 5), blow.call("차·콘크리트 던지기")[6]]
+	check("the numbers are written as they were told the owner (C-ㅂ-14): \"0.45~0.95초\", \"6~10초마다\", \"35%\" and then \"항상\", \"체력 31.5% 아래\", \"3.8~11 m\"",
+		kinds == [["4.6 m/s", "멀면 6.7 · 아주 멀면 8.7"], ["0.45~0.95초", "나를 맞힌 뒤 +0.4초"], ["6~10초마다", "40%는 곧바로 돌진"], [["35%", ""], ["항상", ""], ["항상", ""]], ["16초마다", "체력 31.5% 아래"], ["체력 66%까지", ""], ["3.8~11 m", "건물 안에 있으면 12.4 m까지", "310"], "붉은 원 밖으로 · 원이 멈추고 0.8~1.8초 뒤에 떨어짐"], kinds)
+	# (turned over in the hand while it is up; a finger: no focus till a key is pressed)
+	u.is_touch = true; vp.size = Vector2i(915, 412); u.size = Vector2(915, 412); await settle.call(); var flat := [B.narrow, B.drawn]; vp.size = Vector2i(412, 915); u.size = Vector2(412, 915); await settle.call(); var tall := [B.narrow, B.drawn, _cs_look(u, Vector2(412, 915), [0.0, 0.0, 0.0, 0.0], "boss")]
+	vp.gui_release_focus(); u.close_sub(); await settle.call(); var finger := [u.cur, vp.gui_get_focus_owner() == null]
+	check("a phone turned over with the page up has it drawn again for how it is held; and a finger's way back leaves no ring round anything", flat == [false, Vector2(915, 412)] and tall == [true, Vector2(412, 915), []] and finger == ["codex", true], [flat, tall, finger])
+	vp.queue_free(); await get_tree().process_frame; _beast_free(S); theme_.default_font = theme_font
+	for i in 3: await get_tree().process_frame

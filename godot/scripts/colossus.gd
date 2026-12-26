@@ -30,6 +30,17 @@ const DEAD_HP := 84.0                              # (as stage 2-1's: one round 
 const LEAVES := 3                                  # every how many of them killed leaves you something: an antidote while you have fewer than two, else a potion (and with none left to you, and none lying about, the very next one does)
 const REST := [[1.2, 2.0], [0.8, 1.4], [0.45, 0.95]]; const FAST := [1.0, 1.08, 1.2]; const PACE := [4.6, 5.2, 6.0]; const JOG := 1.45; const HURRY := 1.3   # (how fast he walks; far from you he comes on at so many times that, and from right across the city at so many times that again: the wide city of 1.107.0 is no way to be rid of him)
 const EAT_EVERY := [25.0, 20.0, 16.0]; const ROAR_EVERY := [36.0, 29.0, 23.0]
+# ---- the rest of what his phases change, and from how far he does what: named here since the enemy book tells it all (BossBook, 다음 버전), and reads it here ----
+const THROW_EVERY := [[8.0, 12.0], [6.0, 10.0], [4.0, 8.0]]; const TEAR_EVERY := [[15.0, 20.0], [12.0, 17.0], [9.0, 14.0]]; const CHARGE_EVERY := [[15.0, 21.0], [12.0, 18.0], [9.0, 15.0]]; const STOMP_EVERY := 2.6
+const TEAR_FROM := 1                               # (the phase he begins to tear the dead off himself in)
+const CHARGE_V := [10.4, 11.5, 12.6]; const RUSH := [0.2, 0.4, 0.6]; const RUSH_FROM := [8.0, 40.0]   # how fast he charges; how often he does so straight after a throw (always after a roar), and with you how far off
+const AGAIN := 0.35; const BREATH := [0.8, 0.6, 0.4]    # how often the other fist follows one that missed (from his second phase on, always); so much longer a rest after a blow that had you
+const CALLED := [4, 6, 8]; const HUNT_EVERY := [[4.5, 7.5], [3.5, 6.5], [2.5, 5.5]]   # how many of the dead a roar brings; how long till the next of them goes for you
+const HANDFUL := 4; const EAT_UNDER := 0.955       # how many he takes up at once; under how much of what he can have back he eats
+const FROM := {"slam": [3.8, 11.0], "punch": [3.8, 11.0], "stomp": [0.0, 6.2], "sweep": [4.6, 10.2], "throw": [9.5, 58.0], "tear": [8.0, 46.0], "charge": [13.0, 36.0]}; const INDOORS := 12.4   # (his fists', with you in a building)
+const WAVE := {"slam": [15.0, 170.0], "stomp": [9.5, 140.0]}; const NEAR_CAR := 260.0; const AIR := [0.5, 1.5]   # the road's wave: how far, and what it costs; near where a thing he threw comes down, at most (_crash has it written out; the checks hold the two together); how long it is in the air (and LATE more)
+const ROAR_LEAST := 0.35; const ROAR_SLOW := 0.6   # what is left of the roar with all their heads gone; how fast you walk in it
+const POISE_UP := 0.22; const WAKE := [34.0, 6.0]; const RISING := 0.5   # so much more each time he has been down; how near you come, or how long he sleeps on; what of a shot he feels as he gets up
 
 enum { COME, RUN, BAIT, HUNT, HAND, MOUTH, FLY, LIE }
 ## one of the dead round him
@@ -206,7 +217,7 @@ func hurt(dmg: float, at: Vector3, dir: Vector3, weak: bool, quiet: bool) -> boo
 	var part: Dictionary = e.hit_part if e.hit_at == Engine.get_process_frames() else {}; e.hit_part = {}
 	if mode == "dead": return false
 	if mode == "heap": _wake()
-	if mode == "rise": dmg *= 0.5   # (still one lump of them)
+	if mode == "rise": dmg *= RISING   # (still one lump of them)
 	var kind: String = part.get("kind", ""); var soft := kind == "sore" or kind == "mouth"; var flesh := 1.0
 	if quiet: kind = ""
 	elif int(part.get("skull", -1)) >= 0: _shot_off(int(part.skull), dmg, dir)
@@ -274,7 +285,7 @@ func blast(c: Vector3, radius: float, dmg: float, direct: bool, mine: bool) -> v
 	if direct or not e.alive: return
 	var was := en.yours; en.yours = mine; _in_blast = true; en.damage(e, dmg * (0.35 + 0.65 * (1.0 - d / radius)), at, way, false); _in_blast = false; en.yours = was
 
-func need() -> float: return POISE * (1.0 + 0.22 * falls)   # (so much into his sores and he goes down)
+func need() -> float: return POISE * (1.0 + POISE_UP * falls)   # (so much into his sores and he goes down)
 func heal(x: float) -> float:
 	var was := e.hp; e.hp = clampf(e.hp + x, 0.0, e.max_hp * float(LINES[phase])); var got := e.hp - was; healed += got; mend += got; mend_t = 1.8; return got
 ## (some of his lost heads grow again: those he has eaten have become part of him)
@@ -366,7 +377,7 @@ func _him(dt: float) -> void:
 	if en.unseen() and rig.act == "": en.wind.tries(e, dt)
 	if mode == "heap":
 		rig.step(dt, _look())
-		if e.alert or t > 6.0 or (t > 0.6 and player != null and _to_you().length() < 34.0): _wake()
+		if e.alert or t > float(WAKE[1]) or (t > 0.6 and player != null and _to_you().length() < float(WAKE[0])): _wake()
 	else:
 		for k: String in cd: cd[k] = float(cd[k]) - dt
 		poise = maxf(0.0, poise - POISE_OFF * dt)
@@ -387,7 +398,7 @@ func _wake() -> void:
 
 ## whatever he is at is over
 func _over(a: String) -> void:
-	last_act = a; wait = R.randf_range(REST[phase][0], REST[phase][1]) + (0.8 - 0.2 * phase if had_you else 0.0); had_you = false; rig.reach = Vector3.ZERO   # (a blow that had you: a breath more, to get up and away in)
+	last_act = a; wait = R.randf_range(REST[phase][0], REST[phase][1]) + (float(BREATH[phase]) if had_you else 0.0); had_you = false; rig.reach = Vector3.ZERO   # (a blow that had you: a breath more, to get up and away in)
 	match a:
 		"rise": mode = "fight"; wait = 0.0
 		"roar":   # (the roar has you behind something: he comes for it)
@@ -398,7 +409,7 @@ func _over(a: String) -> void:
 			if next == "": wait = 0.9
 		"throw", "tear":
 			_let_go(); en.animals.unwarn()
-			if R.randf() < 0.2 + 0.2 * phase: next = "rush"; wait = 0.2
+			if R.randf() < float(RUSH[phase]): next = "rush"; wait = 0.2
 
 # ---- where he goes ----
 func _shift(d: Vector3) -> bool:
@@ -439,16 +450,16 @@ func _choose(d: float, y: Vector3) -> bool:
 	if next != "":
 		var a := next; next = ""
 		if a == "roar" and d < 60.0: _begin("roar"); return true
-		if a == "rush" and d > 8.0 and d < 40.0 and up < 2.5 and ruins != null and ruins.straight(rig.pos, rig.pos + _to_you() * 0.7): _begin("charge"); return true
+		if a == "rush" and d > float(RUSH_FROM[0]) and d < float(RUSH_FROM[1]) and up < 2.5 and ruins != null and ruins.straight(rig.pos, rig.pos + _to_you() * 0.7): _begin("charge"); return true
 	if _can("roar") and d < ROAR_R - 4.0: w["roar"] = 5.0
-	if _can("eat") and e.hp < e.max_hp * float(LINES[phase]) * 0.955 and _around() >= 2 and _pick_meal(): w["hunger"] = 9.0
-	if d < 6.2 and up < 2.5 and _can("stomp"): w["stomp"] = 4.0
+	if _can("eat") and e.hp < e.max_hp * float(LINES[phase]) * EAT_UNDER and _around() >= 2 and _pick_meal(): w["hunger"] = 9.0
+	if d < float(FROM.stomp[1]) and up < 2.5 and _can("stomp"): w["stomp"] = 4.0
 	var in_ := ruins != null and ruins.indoors(_you())   # (in a building: from outside it his fists come down in the very middle of it, and he knows a car does not)
-	if d > 3.8 and d < (12.4 if in_ else 11.0) and ang < 1.05: w["slam"] = 3.0; w["punch"] = 3.0
-	if d > 4.6 and d < 10.2 and ang < 1.35 and up < 2.2: w["sweep"] = 2.3
-	if d > 9.5 and d < 58.0 and _can("throw"): w["throw"] = 0.8 if in_ else 3.2
-	if phase > 0 and d > 8.0 and d < 46.0 and _can("tear"): w["tear"] = 2.8
-	if d > 13.0 and d < 36.0 and up < 2.5 and ang < 0.8 and _can("charge") and ruins != null and ruins.straight(rig.pos, rig.pos + _to_you() * 0.8): w["charge"] = 1.2 if phase == 0 else 3.0
+	if d > float(FROM.slam[0]) and d < (INDOORS if in_ else float(FROM.slam[1])) and ang < 1.05: w["slam"] = 3.0; w["punch"] = 3.0
+	if d > float(FROM.sweep[0]) and d < float(FROM.sweep[1]) and ang < 1.35 and up < 2.2: w["sweep"] = 2.3
+	if d > float(FROM.throw[0]) and d < float(FROM.throw[1]) and _can("throw"): w["throw"] = 0.8 if in_ else 3.2
+	if phase >= TEAR_FROM and d > float(FROM.tear[0]) and d < float(FROM.tear[1]) and _can("tear"): w["tear"] = 2.8
+	if d > float(FROM.charge[0]) and d < float(FROM.charge[1]) and up < 2.5 and ang < 0.8 and _can("charge") and ruins != null and ruins.straight(rig.pos, rig.pos + _to_you() * 0.8): w["charge"] = 1.2 if phase == 0 else 3.0
 	if w.has(last_act): w[last_act] = float(w[last_act]) * 0.3
 	var sum := 0.0
 	for k: String in w: sum += float(w[k])
@@ -464,13 +475,13 @@ func _begin(k: String) -> void:
 		"hunger": cd.eat = EAT_EVERY[phase]; hungry = 2.6; _call_them(); return   # (he turns to where most of them are, and they run together there; then down goes his hand)
 		"roar": cd.roar = ROAR_EVERY[phase]; rig.play("roar"); _roar_sum = 0.0; Snd.play("cl_inhale", 1.0, rig.mouth(), true); if told.has("roar") and game != null and player != null and in_the_open(player.pos): game.say_hint("숨을 들이마십니다 · 벽이나 차 바로 뒤로", 1.7)
 		"eat": choke = 0.0; rig.play("eat", false, 1.0 + 0.05 * phase)
-		"stomp": cd.stomp = 2.6; rig.play("stomp", y.x > 0.0, f)
+		"stomp": cd.stomp = STOMP_EVERY; rig.play("stomp", y.x > 0.0, f)
 		"punch": rig.play("punch", y.x < 0.0, f)
 		"slam": rig.play("slam", false, f)
 		"sweep": rig.play("sweep", R.randf() < 0.5, f); arm0 = []
-		"throw": cd.throw = R.randf_range(8.0, 12.0) - 2.0 * phase; _find_car(); rig.play("throw", false, 1.0 + 0.06 * phase)
-		"tear": cd.tear = R.randf_range(15.0, 20.0) - 3.0 * phase; rig.play("tear", false, 1.0 + 0.05 * phase); _take_three()
-		"charge": cd.charge = R.randf_range(15.0, 21.0) - 3.0 * phase; ran = 0.0; run_way = Vector3.ZERO; rig.play("charge"); Snd.play("cl_hurt", 0.9, rig.mouth(), true)
+		"throw": cd.throw = R.randf_range(THROW_EVERY[phase][0], THROW_EVERY[phase][1]); _find_car(); rig.play("throw", false, 1.0 + 0.06 * phase)
+		"tear": cd.tear = R.randf_range(TEAR_EVERY[phase][0], TEAR_EVERY[phase][1]); rig.play("tear", false, 1.0 + 0.05 * phase); _take_three()
+		"charge": cd.charge = R.randf_range(CHARGE_EVERY[phase][0], CHARGE_EVERY[phase][1]); ran = 0.0; run_way = Vector3.ZERO; rig.play("charge"); Snd.play("cl_hurt", 0.9, rig.mouth(), true)
 	if rig.act != "roar" and rig.act != "eat" and game != null: _tell(k)
 const TIPS := {"slam": "바닥을 내리치면 땅이 물결칩니다 · 뛰어넘으세요", "throw": "붉은 원에서 벗어나세요", "charge": "옆으로 비키세요 · 부딪히면 거인이 비틀거립니다", "stomp": "발밑에서 벗어나세요", "tear": "떨어진 좀비가 일어나 쫓아옵니다", "sweep": "팔이 닿지 않게 물러서거나 발밑으로"}
 func _tell(k: String) -> void:
@@ -484,19 +495,19 @@ func _during(a: String, t0: float, t1: float, dt: float) -> void:
 		"slam":
 			if t1 < 1.0: _turn(yaw_to, 1.7, dt); _reach(Vector3(clampf(y.x, -2.2, 2.2), up, clampf(y.z - 5.7, -2.6, 2.5)), dt)
 			if _at(t0, t1, 1.0): Snd.play("cl_swing", 1.0, rig.fist(0), true)
-			if _at(t0, t1, 1.30): _land((rig.fist(0) + rig.fist(1)) * 0.5, SLAM, 15.0, 170.0, 1.0)
+			if _at(t0, t1, 1.30): _land((rig.fist(0) + rig.fist(1)) * 0.5, SLAM, WAVE.slam[0], WAVE.slam[1], 1.0)
 		"punch":
 			var m := -1.0 if rig.flip else 1.0; var h := 1 if rig.flip else 0
 			if t1 < 0.66: _turn(yaw_to, 2.0, dt); _reach(Vector3(clampf(y.x - m, -2.2, 2.2), up, clampf(y.z - 6.1, -2.8, 2.3)), dt)
 			if _at(t0, t1, 0.62): Snd.play("cl_swing", 0.9, rig.fist(h), true)
 			if _at(t0, t1, 0.86):
 				_land(rig.fist(h), PUNCH, 0.0, 0.0, 0.72)
-				if _spare <= 0.0 and (phase > 0 or R.randf() < 0.35) and last_act != "punch2" and _to_you().length() < 11.5: next = ""; last_act = "punch2"   # (the other after it, if you got out of the way of the first: one that has had you does not have you twice)
+				if _spare <= 0.0 and (phase > 0 or R.randf() < AGAIN) and last_act != "punch2" and _to_you().length() < 11.5: next = ""; last_act = "punch2"   # (the other after it, if you got out of the way of the first: one that has had you does not have you twice)
 			if last_act == "punch2" and _at(t0, t1, 1.22): var f := not rig.flip; rig.reach = Vector3.ZERO; rig.play("punch", f, FAST[phase] * 1.05, 0.34); last_act = "punch3"
 		"sweep": _sweep(t0, t1, dt, yaw_to)
 		"stomp":
 			if t1 < 0.55: _turn(yaw_to, 0.8, dt)
-			if _at(t0, t1, 0.94): var s := 1 if not rig.flip else 0; _land(rig.world_of(rig.P[ColossusRig.LEG[s][3]]), STOMP, 9.5, 140.0, 0.8)
+			if _at(t0, t1, 0.94): var s := 1 if not rig.flip else 0; _land(rig.world_of(rig.P[ColossusRig.LEG[s][3]]), STOMP, WAVE.stomp[0], WAVE.stomp[1], 0.8)
 		"throw": _throw(t0, t1, dt, yaw_to)
 		"tear": _tear(t0, t1, dt, yaw_to)
 		"eat": _eat(t0, t1, dt)
@@ -591,7 +602,7 @@ func _charge(dt: float) -> void:
 	var s := rig.act_t
 	if s < 0.75: _turn(atan2(_to_you().x, _to_you().z), 2.2, dt); go = go.move_toward(Vector3.ZERO, dt * 8.0); return
 	if run_way == Vector3.ZERO: run_way = Basis(Vector3.UP, rig.yaw).z; aim = _you()
-	var sp := (10.4 + 1.1 * phase) * smoothstep(0.75, 1.25, s); var step := run_way * sp * dt; go = run_way * sp; ran += step.length()
+	var sp := float(CHARGE_V[phase]) * smoothstep(0.75, 1.25, s); var step := run_way * sp * dt; go = run_way * sp; ran += step.length()
 	if player != null and not struck_ and player.pos.y < 3.0:
 		var d := Vector3(player.pos.x - rig.pos.x, 0, player.pos.z - rig.pos.z); var f := d.dot(run_way)
 		if f > -1.0 and f < 3.4 and (d - run_way * f).length() < 2.7: struck_ = true; _hit_you(CHARGE, rig.pos - run_way, 12.0, 7.0)
@@ -638,7 +649,7 @@ func _throw(t0: float, t1: float, dt: float, yaw_to: float) -> void:
 		if t1 > 1.5: aim = _lead(1.05); en.animals.warn(aim.x, aim.z, float(CAR[2])); _lift_ring(aim.y)
 		return
 	# (LATE: so much longer in the air, with the ring on the ground standing still: 1.107.0, the owner's: "바닥에 표시된후 0.3초정도만 더 늦게 떨어지게하고")
-	var from := nd.global_position; var T := clampf(from.distance_to(aim) / 25.0, 0.5, 1.5) + LATE; var g := 13.0; var v := (aim + Vector3(0, 0.7, 0) - from) / T + Vector3(0, 0.5 * g * T, 0)
+	var from := nd.global_position; var T := clampf(from.distance_to(aim) / 25.0, AIR[0], AIR[1]) + LATE; var g := 13.0; var v := (aim + Vector3(0, 0.7, 0) - from) / T + Vector3(0, 0.5 * g * T, 0)
 	fly.push_back({"node": nd, "v": v, "g": g, "w": Vector3(R.randf_range(-4, 4), R.randf_range(-3, 3), R.randf_range(-5, 5)), "kind": held_car.kind, "thing": held_car.thing, "t": 0.0, "hit": false, "to": aim}); held_car = null; Snd.play("cl_swing", 1.0, from, true)
 func _lift_ring(y: float) -> void:
 	if en.animals.ring != null: en.animals.ring.position.y = y + 0.08
@@ -732,10 +743,10 @@ func _roar(t0: float, t1: float, dt: float, yaw_to: float) -> void:
 		_shake(0.8, 90.0); body.heat = 2.2
 		if ruins != null: ruins.strike(Vector3(rig.pos.x - player.pos.x, 26.0, rig.pos.z - player.pos.z).normalized() if player != null else Vector3(0, 0.4, -1), 1.0, true)
 		if not told.has("name") and game != null: told["name"] = true; game.boss_card(NAME, Color("b8302a"), rig.pos, 16.0)
-		called = [4, 6, 8][phase]; spawn_t = 0.0
+		called = CALLED[phase]; spawn_t = 0.0
 		for d in herd: _yell(d)
 	if t1 < 1.70 or t0 > 5.45: return
-	body.heat = lerpf(body.heat, 1.7, 1.0 - exp(-dt * 2.0)); var k := 0.35 + 0.65 * rig.roar_k; _mist -= dt; var m := rig.mouth(); var w := rig.mouth_way()
+	body.heat = lerpf(body.heat, 1.7, 1.0 - exp(-dt * 2.0)); var k := lerpf(ROAR_LEAST, 1.0, rig.roar_k); _mist -= dt; var m := rig.mouth(); var w := rig.mouth_way()
 	while _mist <= 0.0 and fx:
 		_mist += 0.035; fx.dust(m + w * R.randf_range(0.4, 1.4) + Vector3(R.randf_range(-0.6, 0.6), R.randf_range(-0.5, 0.4), R.randf_range(-0.6, 0.6)), w * R.randf_range(7.0, 13.0) + Vector3(R.randf_range(-1.6, 1.6), R.randf_range(-0.4, 1.4), R.randf_range(-1.6, 1.6)), R.randf_range(0.8, 1.5), 0.8, R.randf_range(2.4, 4.0), Color(0.58, 0.62, 0.62, 0.2), R.randf() * TAU, -0.15, 1.6)
 		if R.randf() < 0.55: _heads(); var i := R.randi() % ColossusArt.HEADS; if body.gone.h[i] <= 0.0: fx.dust(rig.world_of(hc[i]), w * 2.2 + Vector3(R.randf_range(-1, 1), 0.7, R.randf_range(-1, 1)), 0.9, 0.25, 0.95, Color(0.6, 0.64, 0.64, 0.2), R.randf() * TAU, -0.2, 1.8)
@@ -743,7 +754,7 @@ func _roar(t0: float, t1: float, dt: float, yaw_to: float) -> void:
 	if player == null or watched: return
 	var eye := _eye(); var d := eye.distance_to(m); var open := d < ROAR_R and in_the_open(player.pos); player.shake = maxf(player.shake, (0.34 if open else 0.13) * clampf(1.25 - d / ROAR_R, 0.3, 1.0))
 	if open and not braced and player.resists("경직"): braced = true   # (전쟁의 포효: it does not hold you, 1.107.0; the push is Enemies.update's to take back)
-	_slow(0.6 if open and not braced else 1.0)
+	_slow(ROAR_SLOW if open and not braced else 1.0)
 	if not open or not told.has("roar"): return   # (his first, his name over it, holds you but does you no harm: you learn what it is)
 	var a := Vector3(player.pos.x - rig.pos.x, 0, player.pos.z - rig.pos.z).normalized(); var far := 1.0 - 0.5 * smoothstep(16.0, ROAR_R, d); player.vel += a * 7.0 * k * far * dt; _roar_t += dt
 	if _roar_t >= 0.25: _roar_t -= 0.25; var x := ROAR_DPS * 0.25 * k * far; _roar_sum += x; blow = "roar"; player.hurt(x, rig.pos, "sound")
@@ -808,7 +819,7 @@ func _eat(t0: float, t1: float, dt: float) -> void:
 	if _at(t0, t1, 0.4): Snd.play("cl_groan", 0.9, rig.mouth(), true)
 	if _at(t0, t1, 1.12):
 		var p := rig.palm(1); var l := herd.filter(func(q: Dead) -> bool: return q.e.alive and not q.held() and not q.e.downed and Vector2(q.e.pos.x - p.x, q.e.pos.z - p.z).length() < 2.9); l.sort_custom(func(a: Dead, b: Dead) -> bool: return a.e.pos.distance_squared_to(p) < b.e.pos.distance_squared_to(p)); hand = []
-		for q: Dead in l.slice(0, 4): hand.push_back(q); _grip(q, hand.size() - 1)
+		for q: Dead in l.slice(0, HANDFUL): hand.push_back(q); _grip(q, hand.size() - 1)
 		_dust_round(Vector3(p.x, 0, p.z), 1.8, 8); _shake(0.3, 28.0, p); Snd.play("cl_grab", 1.5, p, true)
 		if player != null and Vector2(player.pos.x - p.x, player.pos.z - p.z).length() < 2.3 and player.pos.y < 2.5: _hit_you(220.0, rig.pos, 8.0, 4.0)   # (you were among them)
 		if hand.is_empty(): rig.stop(0.6); cd.eat = 6.0; last_act = "eat"; wait = 0.4; return
@@ -931,7 +942,7 @@ func _flock(dt: float) -> void:
 		else: spawn_t = 0.5
 	if mode == "fight": hunt_t -= dt
 	if hunt_t <= 0.0 and player != null and not en.unseen():   # (바람걸음: none of them sets out after one it cannot see)
-		hunt_t = R.randf_range(4.5, 7.5) - phase
+		hunt_t = R.randf_range(HUNT_EVERY[phase][0], HUNT_EVERY[phase][1])
 		if hunters() < int(HUNTERS[phase]):
 			var best: Dead = null; var bd := 1e9
 			for d in herd:

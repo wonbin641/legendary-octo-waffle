@@ -66,7 +66,11 @@ var shop_ctx := 0                 # the stage whose recommended kit the shop sho
 var shop_list: VBoxContainer; var shop_msg: Label; var shop_head: Label; var shop_money: Label
 var lo_list: VBoxContainer; var lo_sum: Label; var lo_msg: Label
 var cu_gun := "pistol"; var cu_body: VBoxContainer
-var cx_tab := "gun"; var cx_list: VBoxContainer
+var cx_tab := "gun"; var cx_list: VBoxContainer; var cx_drawn := Vector2.ZERO   # (cx_drawn: the screen it was drawn for)
+var boss_ui: BossBook = null:   # the page behind a boss's card (자세히 보기, 다음 버전), there whichever of the menus are built
+	get:
+		if boss_ui == null: boss_ui = BossBook.new(self)
+		return boss_ui
 var ws_list: VBoxContainer; var ws_msg: Label   # the tower's alchemy workshop (6-A's spoils)
 var set_body: VBoxContainer; var set_msg: Label
 var dlg_title: Label; var dlg_text: Label; var dlg_in: LineEdit; var dlg_msg: Label; var dlg_ok: Button; var dlg_kind := ""
@@ -182,7 +186,7 @@ func sheet(key: String, title: String, code: String, max_w := 760.0) -> Array:
 func layout() -> void:
 	_layout_maps(); _layout_ask(); _layout_cont()
 	if cur == "over" and ov.has("recs") and ov_most != _over_most(): _over_recs(false)   # (the screen turned or the window sized: as many of the records as it has room for, 1.93.0)
-	_layout_over(); _layout_hero(); law_ui.layout()
+	_layout_over(); _layout_hero(); law_ui.layout(); boss_ui.layout()
 	for q in rows3: if is_instance_valid(q): (q as BoxContainer).vertical = size.x < ROW3
 	for key in screens: _size_panel(screens[key])
 	_layout_menu(); _layout_title(); _place_note()
@@ -212,7 +216,10 @@ func show_screen(key: String) -> void:
 		"shop": render_shop()
 		"loadout": render_loadout()
 		"custom": render_custom()
-		"codex": render_codex()
+		"codex":
+			if was != "boss" or cx_drawn != size: render_codex()   # (back from a page of it, 다음 버전: as it was left, not drawn again)
+			boss_ui.back_in_book(was)
+		"boss": boss_ui.render()   # (a page of the book: 자세히 보기, 다음 버전)
 		"workshop": render_workshop()
 		"settings": render_settings()
 		"account": render_account()
@@ -1710,7 +1717,8 @@ func render_custom() -> void:
 # ================= the codex =================
 func _build_codex() -> void:
 	var s := sheet("codex", "도감 · 무기와 적의 모든 수치", "CODEX", 1060.0); cx_list = s[1]
-	var b := btn("돌아가기", "primary", close_sub); b.set_meta("first", true); s[2].add_child(b); s[2].move_child(b, 0)
+	(cx_list.get_parent() as ScrollContainer).follow_focus = true   # (a button given the focus by the arrows or a pad, a card's 자세히 보기 far down: scrolled into sight)
+	var b := btn("돌아가기", "primary", close_sub); b.set_meta("first", true); s[2].add_child(b); s[2].move_child(b, 0); boss_ui.build()
 
 func _bar_row(name: String, value: String, frac: float) -> Control:
 	var h := hbox(8); var n := lbl(name, f_mono, 11, STEEL); n.custom_minimum_size = Vector2(56, 0); h.add_child(n)
@@ -1748,20 +1756,29 @@ func _cx_card(c: Dictionary, stages: bool) -> Control:
 			bar.draw.connect(func() -> void: bar.draw_rect(Rect2(Vector2.ZERO, bar.size), Color(INK, 0.12)); bar.draw_rect(Rect2(0, 0, bar.size.x * fr, bar.size.y), SODIUM)); dd.add_child(bar)
 		g.add_child(dd)
 	if str(c.get("note", "")) != "": v.add_child(lbl(str(c.note), f_body, 12, STEEL, true))
+	if str(c.get("more", "")) != "": v.add_child(boss_ui.opener(str(c.more)))
 	return p
 
+## the book drawn again (a tab or a stage of it pressed), or back in it from a boss's page: the focus on that same button (다음
+## 버전; it went with the buttons there had been, and no arrow and no pad could go on from it), its ring only after a key or a pad
+func _codex_focus(key: String) -> void:
+	if cur != "codex" or (is_touch and not key_mode): return
+	for b: Button in cx_list.find_children("*", "Button", true, false):
+		if str(b.get_meta("cx", "")) == key: b.grab_focus(not title_keyed); return
 func render_codex() -> void:
-	_hold_scroll(cx_list); clear(cx_list)
+	var fo := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
+	if fo != null and fo.has_meta("cx") and cx_list.is_ancestor_of(fo): _codex_focus.call_deferred(str(fo.get_meta("cx")))
+	_hold_scroll(cx_list); clear(cx_list); cx_drawn = size
 	var every := Codex.foes(); var open_n := every.filter(func(e): return Codex.seen(e.st)).size()
 	var tabs := hbox(4); cx_list.add_child(tabs)
 	for t in [["gun", "총기도감"], ["enemy", "적 도감 %d/%d" % [open_n, every.size()]]]:
-		var b := btn(t[1], "primary" if cx_tab == t[0] else "ghost", func() -> void: cx_tab = t[0]; render_codex()); b.add_theme_font_override("font", f_title); b.add_theme_font_size_override("font_size", 20); tabs.add_child(b)
+		var b := btn(t[1], "primary" if cx_tab == t[0] else "ghost", func() -> void: cx_tab = t[0]; render_codex()); b.set_meta("cx", t[0]); b.add_theme_font_override("font", f_title); b.add_theme_font_size_override("font_size", 20); tabs.add_child(b)
 	var cols := maxi(1, int((minf(1060.0, size.x - 16.0) - 32.0 + 10.0) / 320.0))
 	if cx_tab == "enemy":
 		var chips := HFlowContainer.new(); chips.add_theme_constant_override("h_separation", 6); chips.add_theme_constant_override("v_separation", 6); cx_list.add_child(chips)
 		for ch in Codex.CHIPS:
 			var cb := btn(ch[1] if ch[0] == "all" else "스테이지 " + str(ch[1]), "primary" if cx_st == ch[0] else "small", func() -> void: cx_st = ch[0]; render_codex())
-			cb.add_theme_font_override("font", f_mono); cb.add_theme_font_size_override("font_size", 12); chips.add_child(cb)
+			cb.set_meta("cx", "st " + str(ch[0])); cb.add_theme_font_override("font", f_mono); cb.add_theme_font_size_override("font_size", 12); chips.add_child(cb)
 	var grid := GridContainer.new(); grid.columns = cols; grid.add_theme_constant_override("h_separation", 10); grid.add_theme_constant_override("v_separation", 10); cx_list.add_child(grid)
 	if cx_tab == "gun":
 		for c: Dictionary in Codex.guns(): grid.add_child(_cx_card(c, false))
@@ -1772,7 +1789,7 @@ func render_codex() -> void:
 		var rows := [["체력", e.hp], ["이동속도", e.speed], ["무장", e.arms], ["데미지", e.dmg], ["특징", e.trait], ["스킬", e.skill]]
 		if e.has("pay"): rows.push_back(["처치 보상", Store.won(int(e.pay) * Store.PAY)])   # (twice the browser game's, as every income here)
 		elif e.has("reward"): rows.push_back(["처치 보상", str(e.reward)])   # (6-A: shards to the whole party, not money)
-		grid.add_child(_cx_card({"name": e.name, "st": e.st, "boss": e.get("boss", 0), "rows": rows}, true))
+		grid.add_child(_cx_card({"name": e.name, "st": e.st, "boss": e.get("boss", 0), "rows": rows, "more": e.get("more", "")}, true))
 	cx_list.add_child(lbl(Codex.INFO_FOE, f_body, 12, STEEL, true))
 
 # ================= the tower's alchemy workshop (6-A's spoils) =================
