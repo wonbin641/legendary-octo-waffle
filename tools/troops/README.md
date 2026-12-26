@@ -38,3 +38,15 @@ SINGUNG_MH=build/singung/mh SINGUNG_CC0=build/singung/cc0 PY=$PWD/build/vulcan/v
 - `python view.py 나올곳.jpg para pose`: 자세를 잡은 몸(목 위를 뺀 회색 마네킹). `wear`를 주면 옷까지.
 - `python dressview.py 나올곳.jpg para helmet,mags,rifle f,s,b`: 다 걸친 것.
 - 게임의 빛에서 몸짓까지 보려면 `godot/tests/troop_show.tscn`을 씁니다(쓰는 법은 `troop_show.gd` 첫머리). `--fit`은 손과 눈, 무릎이 제자리에 있는지 숫자로 알려 줍니다. 시험은 `run.tscn -- --only=troops`입니다.
+
+## 낮음의 가벼운 짝
+
+군인의 메시나 그림을 다시 만들면 짝도 다시 만듭니다((다음 버전)). 낮음 화질과 웹판, 앱이 씁니다(`Gfx.shape()`, `Gfx.pic()`).
+
+```bash
+godot --headless --path godot -s ../tools/light_mesh.gd -- art/troops/airman=2 art/troops/para=2
+python3 tools/half_pictures.py godot/art/troops/{airman_mask,airman_skin,para_mask,para_skin}.webp
+GODOT=godot ./tools/pack_res.sh godot/art/troops/airman_low.res godot/art/troops/para_low.res
+```
+
+짝이 낡으면 `run.tscn -- --only=grades`가 알려 줍니다.

@@ -1,6 +1,6 @@
 # 최종장1 강릉 공군 기지의 그림, 소리, 음악 만들기 ((다음 버전))
 
-최종장1(`godot/scripts/final/`)이 쓰는 그림 석 장, 효과음 44개(21가지), 음악 여섯 곡을 만드는 도구입니다. 게임을 고치기만 할 때는 필요 없습니다. 결과가 이미 저장소에 있습니다(`godot/art/airbase/`, `godot/sounds/f1_*.wav`, `godot/music/f1_*.ogg`).
+최종장1(`godot/scripts/final/`)이 쓰는 그림 석 장, 효과음 51개(26가지), 음악 여섯 곡을 만드는 도구입니다. 최종장2의 효과음 15개(11가지)와 음악 다섯 곡도 여기서 만듭니다(`sound2.py`, `music2.py`). 게임을 고치기만 할 때는 필요 없습니다. 결과가 이미 저장소에 있습니다(`godot/art/airbase/`, `godot/sounds/f1_*.wav`·`f2_*.wav`, `godot/music/f1_*.ogg`·`f2_*.ogg`).
 
 기지의 건물과 땅, 적기와 작은 드론, 낙하산병은 그림이나 도구 없이 게임이 켜질 때 코드로 짓습니다(`airbaseart.gd`, `jetart.gd`, `raidart.gd`). 발칸, AN-2, 샛별 둘, 신궁과 두 군인은 저마다의 도구가 있습니다(`tools/vulcan`, `tools/an2`, `tools/saetbyol`, `tools/singung`).
 
@@ -17,10 +17,13 @@ $PY tools/airbase/trees.py godot/art/airbase/trees.webp     # 나무 여섯 그�
 $PY tools/airbase/sky.py godot/art/airbase/sky.webp         # 하늘 (몇 분; 뒤에 0.25를 적으면 작은 미리보기)
 $PY tools/airbase/sound.py [이름 앞부분 …]                    # 효과음 (이름을 주면 그것만)
 $PY tools/airbase/music.py [low mid high | film | won | lost]  # 음악 (싸움의 세 층은 늘 함께)
+$PY tools/airbase/sound2.py [이름 앞부분 …]                   # 최종장2의 효과음
+$PY tools/airbase/music2.py                                  # 최종장2의 음악
+python3 tools/half_pictures.py godot/art/airbase/sky.webp     # 하늘을 다시 만들었으면 낮음의 짝도
 godot --headless --path godot --import
 ```
 
-그림을 다시 만들어도 `.import`는 저장소의 것을 그대로 씁니다(손실 압축의 질, 밉맵). 그다음 시험은 `run.tscn -- --only=airbase,afilm,ascreens`입니다.
+그림을 다시 만들어도 `.import`는 저장소의 것을 그대로 씁니다(손실 압축의 질, 밉맵). 그다음 시험은 `run.tscn -- --only=airbase,afilm,ascreens`(최종장2의 것은 `gscreens`)입니다.
 
 ## 그림
 

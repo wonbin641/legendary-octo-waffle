@@ -42,3 +42,15 @@ PY=$PWD/build/vulcan/venv/bin/python GODOT=godot ./tools/vulcan/build.sh
 ## 틀
 
 +z가 총이 보는 쪽(끄는 고리도 이쪽), +x가 왼쪽(탄약통), y가 위(m), 땅이 0. 뼈의 차례는 `rig.py`의 `NAMES`와 `vulcanart.gd`의 상수가 같아야 하고, 자세는 `build.py`가 메시에 함께 넣는 기준 자세 셋(`ref`)으로 `run.tscn -- --only=vulcan`이 견줍니다. 재질의 색과 거칠기는 여기가 아니라 `vulcanart.gd`의 `MATS`에 있어, 색만 바꿀 때는 다시 만들지 않아도 됩니다.
+
+## 낮음의 가벼운 짝
+
+발칸의 메시나 그림을 다시 만들면 짝도 다시 만듭니다((다음 버전)). 낮음 화질과 웹판, 앱이 씁니다(`Gfx.shape()`, `Gfx.pic()`).
+
+```bash
+godot --headless --path godot -s ../tools/light_mesh.gd -- art/vulcan/vulcan=2
+python3 tools/half_pictures.py godot/art/vulcan/vulcan_mask.webp godot/art/vulcan/vulcan_label.webp
+GODOT=godot ./tools/pack_res.sh godot/art/vulcan/vulcan_low.res
+```
+
+짝이 낡으면 `run.tscn -- --only=grades`가 알려 줍니다.
