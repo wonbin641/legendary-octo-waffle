@@ -24,20 +24,26 @@ func turned(p: Vector3) -> float: var d := p - you.pos; return atan2(d.dot(right
 func side(p: Vector3) -> String:
 	var a := turned(p); return "앞" if absf(a) < 0.6 else ("뒤" if absf(a) > 2.2 else ("오른쪽" if a > 0.0 else "왼쪽"))
 func flat(a: Vector3, b: Vector3) -> float: return Vector2(a.x - b.x, a.z - b.z).length()
-## can you stand there, walking over from where you are: nothing in the way, no drop, no ledge
+## can you stand there, walking over from where you are (from what is under you, while you are in the air): nothing in the way, no drop, no ledge
 func clear(p: Vector3) -> bool:
-	if Phys.collide_at(p.x, you.pos.y + 0.45, p.z, Player.R0, 1.0) != null: return false
-	var f := Phys.ground_at(p.x, you.pos.y + 0.5, p.z, 0.2); return f > you.pos.y - 1.3
-## the shortest way out of what is coming (bad(p): does it reach that place?) in `left` seconds, said as you look: "왼쪽으로 피하세요!", or to run, where a walk would be too slow
+	var y := you.pos.y if you.grounded else Phys.ground_at(you.pos.x, you.pos.y + 0.5, you.pos.z, 0.2)
+	if Phys.collide_at(p.x, y + 0.45, p.z, Player.R0, 1.0) != null: return false
+	var f := Phys.ground_at(p.x, y + 0.5, p.z, 0.2); return f > y - 1.3
+## where a step brings you: there, or along what is in the way of it, as your feet go (Player), or nowhere
+func slide(p: Vector3, d: Vector3) -> Vector3:
+	if clear(p + d): return p + d
+	if absf(d.x) > 0.5 * d.length() and clear(p + Vector3(d.x, 0, 0)): return p + Vector3(d.x, 0, 0)
+	if absf(d.z) > 0.5 * d.length() and clear(p + Vector3(0, 0, d.z)): return p + Vector3(0, 0, d.z)
+	return p
+## the shortest way out of what is coming (bad(p): does it reach that place?) in `left` seconds, said as you look: "왼쪽으로 피하세요!", or to run,
+## where a walk would be too slow. From where you will be by the time you have heard it, going on as you go now
 func aside(bad: Callable, reach := 6.6, left := INF) -> String:
-	var best := ""; var least := INF; var out := 0.0; var v := Vector3(you.vel.x, 0, you.vel.z)
+	var best := ""; var least := INF; var out := 0.0; var v := Vector3(you.vel.x, 0, you.vel.z); var from := slide(you.pos, v * HEAR)
 	for w: Array in [["left", -right(), 0.0], ["right", right(), 0.0], ["back", -ahead(), 0.7], ["ahead", ahead(), 1.0]]:
-		var d := 0.9; var more: float = w[2] - (0.8 if v.dot(w[1]) > 2.0 else 0.0)
-		while d <= reach and d + more < least:
-			var p: Vector3 = you.pos + (w[1] as Vector3) * d
-			if not clear(p): break
+		var d := 0.9; var more: float = w[2] - (0.8 if v.dot(w[1]) > 2.0 else 0.0); var p := slide(from, (w[1] as Vector3) * d); var was := from
+		while p != was and d <= reach and d + more < least:
 			if not bad.call(p): least = d + more; out = d; best = w[0]; break
-			d += 0.7
+			d += 0.7; was = p; p = slide(p, (w[1] as Vector3) * 0.7)
 	return RUN[best] if HEAR + out / (WALK * you.swift) > left else WAY[best]
 
 ## is it the moment to call a jump over a ring that runs out along the floor from `at`, the middle of it `r` m from there as it sets out (in

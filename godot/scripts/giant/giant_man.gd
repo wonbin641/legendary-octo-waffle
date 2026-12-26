@@ -28,12 +28,15 @@ const KINDS := """	else if (kind == 12) { vec3 w = woven(linen_tex, at * 21.0, d
 	else if (kind == 14) { vec3 g = texture(grain_tex, at * 34.0).rgb; vec3 g2 = texture(grain_tex, at * 9.0 + 0.2).rgb; near = clamp(1.25 - length(fwidth(at * 34.0)) * 2.0, 0.0, 1.0); s = (g.rg - 0.5) * 0.6 * near + (g2.rg - 0.5) * 0.35; base = vec3(0.108, 0.036, 0.015) * (0.55 + 0.9 * g2.b); rough = 0.46 + 0.2 * g2.b; shine_ = vec3(0.045); }
 	else if (kind == 15) { base = vec3(0.060, 0.034, 0.018); rough = 0.30; shine_ = vec3(0.05); }
 """
-## what of him shows: his head and his throat down to the collar, his arms from the cuffs on, his feet; and on these the hair cropped
+## what of him shows: his head and his throat down to the collar, his arms from the rolled sleeves on, his feet; and on these the hair cropped
 ## close on his jaw and at the edge of the hair above, and warmer blood than the giant has
 const SHOWN := """
-	vec3 mq = still / 23.80; float mt = abs(atan(mq.x, mq.z - 0.045)) * 57.29578; float line_ = 1.508 + 0.084 * smoothstep(10.0, 92.0, mt) - 0.030 * smoothstep(100.0, 170.0, mt); vec3 am = vec3(abs(mq.x), mq.yz) - vec3(0.315, 1.173, -0.005); vec3 fd = normalize(vec3(0.039, -0.254, 0.064)); float fa = dot(am, fd);
-	bool shown = (mq.y > line_ - 0.030 && (mq.y > 1.600 || (mq.y > 1.545 && mq.z > 0.06) || length(mq.xz - vec2(0.0, 0.045)) < 0.15)) || (fa > 0.030 && length(am - fd * fa) < 0.16) || mq.y < 0.13; if (!shown) discard;
+	vec3 mq = still / 23.80; float mt = abs(atan(mq.x, mq.z - 0.045)) * 57.29578; float line_ = 1.508 + 0.084 * smoothstep(10.0, 92.0, mt) - 0.030 * smoothstep(100.0, 170.0, mt); vec3 am = vec3(abs(mq.x), mq.yz) - vec3(0.3211, 1.1728, -0.0129); vec3 fd = vec3(0.1168, -0.9443, 0.3083); float fa = dot(am, fd); vec3 ud = vec3(0.4042, -0.8965, -0.1812); float ua = dot(am, ud);
+	bool shown = (mq.y > line_ - 0.030 && (mq.y > 1.600 || (mq.y > 1.545 && mq.z > 0.06) || length(mq.xz - vec2(0.0, 0.045)) < 0.15)) || (fa > 0.0 && length(am - fd * fa) < 0.16) || (ua > -0.072 && ua < 0.06 && length(am - ud * ua) < 0.10) || mq.y < 0.13; if (!shown) discard;
 """
+## and behind his collar, under his shirt and in his rolled sleeves he is drawn in by eight millimetres, so that no arm he lifts or bends brings his skin through the linen
+const TUCKED := """	{ vec3 mq = still / 23.80; float mt = abs(atan(mq.x, mq.z - 0.045)) * 57.29578; float line_ = 1.508 + 0.084 * smoothstep(10.0, 92.0, mt) - 0.030 * smoothstep(100.0, 170.0, mt); v.xyz -= n * 0.20 * smoothstep(0.070, 0.030, mq.y - line_) * step(1.45, mq.y); vec3 am = vec3(abs(mq.x), mq.yz) - vec3(0.3211, 1.1728, -0.0129); vec3 ud = vec3(0.4042, -0.8965, -0.1812); float ua = dot(am, ud); v.xyz -= n * 0.20 * smoothstep(-0.038, -0.056, ua) * step(-0.12, ua) * step(length(am - ud * ua), 0.10); }
+	ivec4 b = ivec4(CUSTOM0 + 0.5);"""
 const BEARD := """
 	{ float ma = abs(atan(mq.x, mq.z - 0.075)) * 57.29578; float h1 = texture(pore_tex, vec2(ma * 0.055, mq.y * 9.0)).b; float h2 = texture(pore_tex, vec2(ma * 0.21 + mq.y * 3.0, mq.y * 23.0)).b; float hairs_ = h1 * 0.45 + h2 * 0.55;
 	  float up_ = MOUTH + 0.019 - 0.016 * smoothstep(9.0, 26.0, ma) + 0.010 * smoothstep(40.0, 62.0, ma) + 0.050 * smoothstep(62.0, 84.0, ma); vec2 lp = vec2(mq.x / 0.027, (mq.y - MOUTH) / 0.0078); float lips_ = 1.0 - smoothstep(0.80, 1.20, length(lp));
@@ -50,7 +53,7 @@ static func shader(which: String) -> Shader:
 	if not _sh.has(which):
 		var s := Shader.new(); var r := Gfx.ALBEDO_GLSL + WifeArt.ROOM
 		match which:
-			"skin": s.code = (GiantArt.SKIN % [GiantArt.VERTEX, Gfx.ALBEDO_GLSL]).replace("//ASH\n", SHOWN).replace("vec3 base = lin(texture(skin_tex, UV).rgb);", CALM).replace("	vec3 ember = vec3(0.0);\n", BEARD.replace("MOUTH", "1.6365").replace("CROWN", "1.802").replace("BROW", "1.7365") + "	vec3 ember = vec3(0.0);\n")
+			"skin": s.code = (GiantArt.SKIN % [GiantArt.VERTEX.replace("	ivec4 b = ivec4(CUSTOM0 + 0.5);", TUCKED), Gfx.ALBEDO_GLSL]).replace("//ASH\n", SHOWN).replace("vec3 base = lin(texture(skin_tex, UV).rgb);", CALM).replace("	vec3 ember = vec3(0.0);\n", BEARD.replace("MOUTH", "1.6365").replace("CROWN", "1.802").replace("BROW", "1.7365") + "	vec3 ember = vec3(0.0);\n")
 			"cloth": var c := WifeArt.CLOTH; var k := c.find("	else { vec3 g = texture(grain_tex, at * 40.0)"); s.code = (c.substr(0, k) + KINDS + c.substr(k)) % ["cull_disabled", VERTEX, r]
 			_: s.code = WifeArt._strands(which, "BLOWN", "", r).replace(" * mix(0.42, 1.0, smoothstep(0.0, 0.16, UV.y))", "").replace("vec3(0.036, 0.0145, 0.0070), vec3(0.128, 0.056, 0.0245)", "vec3(0.0135, 0.0066, 0.0038), vec3(0.066, 0.0315, 0.0165)").replace("(0.55 + 0.70 * s.r)", "(0.30 + 1.15 * s.r)").replace("s1 * vec3(0.10) + s2 * col_.rgb * 0.24", "s1 * vec3(0.022) + s2 * col_.rgb * 0.11").replace("about(r, 0.45) * gl * 0.045", "about(r, 0.45) * gl * 0.016")
 		s.code = s.code.replace("SPECULAR_AMOUNT", "1.6"); _sh[which] = s

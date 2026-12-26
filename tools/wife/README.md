@@ -42,7 +42,7 @@ godot --headless --path ../../godot -s ../tools/wife/pack_near.gd -- <자리>/w/
 
 ```bash
 (cd ../giant && $PY manbase.py)      # 한 번: 거인의 맞춘 몸(build.sh가 head까지 끝난 뒤)
-$PY man.py shirt && $PY man.py trousers && $PY man.py write
+$PY man.py shirt && $PY man.py trousers && $PY man.py write   # (write는 build.sh가 끝에 쓰는 거인의 w/giant.bin도 읽음)
 godot --headless --path ../../godot -s ../tools/wife/pack_man.gd -- <자리>/w/man.bin
 ```
 
@@ -76,7 +76,7 @@ python3 tools/half_pictures.py godot/art/wife/wife_skin.webp ...                
 | `weave.py` | 모직·리넨·뜨개의 올 그림(사방으로 이어짐) |
 | `game.py` | 살·눈·이·눈썹·옷·유리·머리를 거리마다의 메시로 줄이고, 뼈의 몫과 그늘을 넣고, 표정 여섯과 옷이 놓이는 모양을 "얼마나 밀리는지"의 표로 적습니다 |
 | `near.py` `grain.py` | 백 배로 키운 장갑 낀 손(박음질까지)과 귀(솜털까지) / 장갑 가죽의 결 |
-| `man.py` | 거인의 맞춘 몸을 날씬하게 하고(게임도 살을 같은 만큼 줄임) 리넨 셔츠·모직 바지·멜빵·짧은 머리를 입힙니다 |
+| `man.py` | 거인의 맞춘 몸을 날씬하게 하고(게임도 살을 같은 만큼 줄임) 리넨 셔츠·모직 바지·멜빵·짧은 머리를 입힙니다. 목 둘레의 셔츠와 옷깃과 멜빵은 그 아래 살과 똑같이 움직이게 합니다(`collared`, `hung`: 거인의 `giant.bin`에서 살의 뼈 몫을 읽음). 그러지 않으면 팔을 들 때 어깨가 셔츠를 뚫고 나옵니다(`run.tscn -- --only=secret`이 봄). 소매는 팔꿈치 아래까지 바느질해 드리운 것을 팔꿈치 위로 걷어 올린 모양으로 자르고(`rolled`), 허리띠에 물린 셔츠와 바지는 허리띠와 함께 움직입니다 |
 | `pack.gd` `pack_near.gd` `pack_man.gd` | 위의 결과를 Godot의 파일로 |
 | `round.gd` | 눈에 보이지 않는 자릿수를 떼어 파일을 줄입니다(`tools/giant/round.gd`와 같은 일): 점의 자리는 부인에게서 0.1 mm |
 | `face.py` | 게임의 모델로 찍은 작은 얼굴 여덟 장을 한 장으로 |

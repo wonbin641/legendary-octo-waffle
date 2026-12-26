@@ -23990,7 +23990,7 @@ func _giant_fight() -> void:
 		gm.hint = func(t: String, _s: float) -> void: said.push_back(t)
 		var C := {"en": en, "T": en.toys, "pl": pl, "g": g, "gm": gm, "cam": cam, "w": w, "pr": pr, "lt": lt, "t": 0.0, "at": Vector3(0, 0, 58), "said": said, "still": true}
 		var some := ""; for a in OS.get_cmdline_user_args(): if a.begins_with("--part="): some = "," + a.trim_prefix("--part=") + ","
-		for part: Array in [["waits", _gb_waits], ["six", _gb_six], ["guards", _gb_guards], ["limbs", _gb_limbs], ["told", _gb_told], ["flood", _gb_flood], ["hides", _gb_hides], ["walks", _gb_walks], ["guns", _gb_guns], ["empty", _gb_empty], ["turret", _gb_turret], ["unseen", _gb_unseen], ["herword", _gb_herword], ["coin", _gb_coin], ["ends", _gb_ends], ["sounds", _gb_sounds], ["screens", _gb_screens]]:
+		for part: Array in [["waits", _gb_waits], ["six", _gb_six], ["guards", _gb_guards], ["limbs", _gb_limbs], ["told", _gb_told], ["flood", _gb_flood], ["hides", _gb_hides], ["walks", _gb_walks], ["guns", _gb_guns], ["empty", _gb_empty], ["turret", _gb_turret], ["unseen", _gb_unseen], ["herword", _gb_herword], ["hertalk", _gb_hertalk], ["coin", _gb_coin], ["ends", _gb_ends], ["sounds", _gb_sounds], ["screens", _gb_screens]]:
 			if some == "" or some.contains("," + part[0] + ","): (part[1] as Callable).call(C)   # (waits first: he as the stage begins)
 		_gb_new(C)
 	else: check("the boss fight of 5-2: the bathroom built for it, and he in it", false, [w.toy, GiantBoss.me])
@@ -24401,6 +24401,52 @@ func _gb_herword(C: Dictionary) -> void:
 	check("his wife in your ear, on his blows ((다음 버전)): you do what she says, three tenths of a second after she has begun, seeing nothing of them yourself: walk the way she calls, or turn to it and run where she says so, and jump on her word; none of the seven has you, whole, hurt or at his last, but for all of him thrown down at the very last, which is over you before you can have turned and run: of that, and of his foot when you stand close by him, she warns you beforehand",
 		got.size() == 7 and got.keys().all(func(k: String) -> bool: return got[k] == [0.0, 0.0, 0.0] or (k == "flop" and got[k].slice(0, 2) == [0.0, 0.0])) and words.has(GuideGiant.LINES.jump) and warned == {"far": true, "flop": true}, [bad, got, words.keys(), warned])
 	_gb_new(C)
+
+## ...and what else she knows of him: which side to walk on to under his lightning, from where he lifts his hand for it; a blow on the heels of
+## another; his charge at where you come down, while you still hang on your parachute; what to shoot at, in the order that brings him down
+## soonest; and no word of what you are on your way out of
+func _gb_hertalk(C: Dictionary) -> void:
+	var gm: Game = C.gm; var pl: Player = C.pl; var had: Array = (Store.save.cleared as Array).duplicate(); Store.save.cleared = [Store.ST_TOY_BATH]; Guide.answer(true); var wet := {}
+	var her := func() -> Guide: var N := _gd_new(C); var R := GuideGiant.new(); N.rules.push_back(R); R.G = N; R.g = gm; R.you = pl; return N
+	for q: Array in [["a wall at your left", Vector3(-66, 0, 32), Vector3.ZERO], ["a wall at your right", Vector3(66, 0, 32), Vector3.ZERO], ["walking to your right", Vector3(-60, 0, 32), Vector3(GB_WALK, 0, 0)]]:
+		var b := _gb_new(C, q[1]); var G: Guide = her.call(); pl.yaw = 0.0; b.mind.begin(b.mind._make("rain", GiantWay.middle(b.mv.stands()), 40.0, b.mv.stands())); var first := [-1.0]
+		_gb_go(C, 4.0, func() -> bool:
+			pl.vel = q[2]; G.update(GB_DT)
+			if first[0] < 0.0 and not b.storm.marks.is_empty(): first[0] = G.clock
+			return false)
+		var told: Array = G.told.filter(func(v: Array) -> bool: return str(v[1]) == "rain"); wet[q[0]] = [told.map(func(v: Array) -> String: return v[2]), told.is_empty() or float(told[0][0]) < float(first[0]) - 0.3]; G.leave()
+	check("his wife in your ear, on his lightning ((다음 버전)): which side to walk on to, the one with room, half a second before the first stroke is told on the floor; nothing to one who is walking on already",
+		wet == {"a wall at your left": [[GuideGiant.LINES.rain_r], true], "a wall at your right": [[GuideGiant.LINES.rain_l], true], "walking to your right": [[], true]}, wet)
+	var b := _gb_new(C, Vector3(-46, 0, 32)); var G: Guide = her.call(); pl.yaw = 0.0; var x: Vector3 = C.at; b.storm.strike(x + Vector3(-3, 0, 0), 5.0, 0.9, 1.0); var near_ := [false]
+	_gb_go(C, 1.6, func() -> bool:
+		G.update(GB_DT)
+		if not near_[0] and G.clock > 0.95: near_[0] = true; b.storm.strike(x + Vector3(3, 0, 0), 5.0, 0.9, 1.0)
+		return false)
+	var two: Array = G.told.filter(func(v: Array) -> bool: return v[1] == "dodge").map(func(v: Array) -> Array: return [snappedf(v[0], 0.1), v[2]]); G.leave()
+	b = _gb_new(C, Vector3(-50, 0, 32)); G = her.call(); pl.yaw = 0.0; b.storm.strike(C.at, 5.0, 1.5, 1.0); var goes := []
+	_gb_go(C, 1.0, func() -> bool:
+		var go := G.clock < 0.5; pl.vel = Vector3(GB_WALK, 0, 0) if go else Vector3.ZERO; G.update(GB_DT)
+		if go: C.at = (C.at as Vector3) + Vector3(GB_WALK * GB_DT, 0, 0)
+		return false)
+	goes = G.told.filter(func(v: Array) -> bool: return v[1] == "dodge").map(func(v: Array) -> float: return snappedf(v[0], 0.1)); G.leave()
+	b = _gb_new(C, Vector3(0, 14, 58)); G = her.call(); _gd_go(G, 1.1); var S := b.mv.stands(); b.mind.begin(b.mind._make("dash", GiantWay.middle(S), 50.0, S)); pl.yaw = atan2(b.e.pos.x - pl.pos.x, b.e.pos.z - pl.pos.z) + PI
+	_gb_go(C, 0.4, func() -> bool: pl.chute = true; pl.grounded = false; G.update(GB_DT); return false)
+	pl.chute = false; var down: Array = G.told.filter(func(v: Array) -> bool: return v[1] != "start").map(func(v: Array) -> Array: return [v[1], v[2]]); G.leave()
+	check("...each blow of his, the one on the heels of another too; not the one you are on your way out of, but at once if you stop in it; and his charge at where you come down, while you are still in the air under your parachute",
+		two.size() == 2 and two[0][1] in [GuideRules.WAY.right, GuideRules.RUN.right] and two[1][1] in [GuideRules.WAY.left, GuideRules.RUN.left] and float(two[0][0]) <= 0.1 and float(two[1][0]) < 1.1 and goes == [0.5]
+		and down.size() == 1 and down[0][0] == "dodge" and down[0][1] in [GuideRules.WAY.left, GuideRules.WAY.right, GuideRules.RUN.left, GuideRules.RUN.right], [two, goes, down])
+	var plan := {}
+	for q: Array in [["whole", []], ["a leg gone", [2]], ["an arm gone", [1]], ["a leg and an arm gone", [3, 0]], ["both his arms gone", [0, 1]], ["both his legs gone", [2, 3]]]:
+		b = _gb_new(C, Vector3(4, 0, 40)); for i: int in q[1]: _gb_cut(C, i)
+		b.hp[0] -= 10.0; G = her.call(); var where := {}; var P := b.rig.pose.P
+		_gd_go(G, 24.0, func() -> void:
+			if G.now.is_empty(): return
+			var at = G.now.at.call() if G.now.at is Callable else G.now.at
+			if at != Vector3.INF: where[G.now.key] = [at.distance_to(P[GiantBones.B_HEAD]) < 0.1, range(4).any(func(i: int) -> bool: return not b.lost[i] and at.distance_to(b._edge(i, 0.45)) < 0.1)])
+		plan[q[0]] = [where, G.told.any(func(v: Array) -> bool: return v[1] == "round")]; G.leave()
+	check("...and where to shoot, shown on him: a leg first; with a leg gone the arm that has less left; with one arm gone, which does not cover it, his head, and that from then on; to one who stands about, that he strikes at where you stand",
+		plan == {"whole": [{"leg": [false, true]}, true], "a leg gone": [{"next0": [false, true]}, true], "an arm gone": [{"face": [true, false]}, true], "a leg and an arm gone": [{"face": [true, false]}, true], "both his arms gone": [{"bare": [true, false]}, true], "both his legs gone": [{"kneel": [true, false]}, true]}, plan)
+	Store.save.cleared = had; Store.settings.guide = false; C.at = Vector3(4, 0, 30); _gb_new(C)
 
 ## a coin used beside him: he stands still for half a second, wherever about him you fell (the owner's "중간보스나 보스에겐 약간의 경직(0.5초정도)")
 func _gb_coin(C: Dictionary) -> void:
@@ -25158,7 +25204,7 @@ func _pc_screen() -> void:
 ## a question and its answers. That what she says before each of the giant's blows keeps him from having you is _giant_fight's ("herword"), the
 ## question as the film ends _secret_film's, and with the game's own keys it is all fight.tscn's "secret". Alone too ("-- --only=guide")
 const GD_FILES := {"common": GuideCommon.LINES, "toys": GuideToys.LINES, "kitchen": GuideKitchen.LINES, "giant": GuideGiant.LINES, "living": GuideLiving.LINES}
-const GD_HOT := {"common": ["cover", "behind", "left", "right"], "toys": ["missile", "ram"], "kitchen": ["jump", "bul", "pepper", "hide", "away", "open", "stop"], "giant": ["jump", "sponge", "rain", "open", "out"], "living": ["jump", "bubble", "throat", "mirror", "dizzy"]}   # (said with a blow on its way, or a moment to be used)
+const GD_HOT := {"common": ["cover", "behind", "left", "right"], "toys": ["missile", "ram"], "kitchen": ["jump", "bul", "pepper", "hide", "away", "open", "stop"], "giant": ["jump", "sponge", "rain", "rain_l", "rain_r", "open", "out"], "living": ["jump", "bubble", "throat", "mirror", "dizzy"]}   # (said with a blow on its way, or a moment to be used)
 const GD_SIZES := [[Vector2(1280, 720), false, 0.0], [Vector2(1920, 1080), false, 0.0], [Vector2(3840, 2160), false, 0.0], [Vector2(1024, 600), false, 0.0], [Vector2(915, 412), true, 0.0], [Vector2(780, 360), true, 0.0], [Vector2(740, 320), true, 0.0], [Vector2(915, 572), true, 0.0], [Vector2(412, 915), true, 0.0], [Vector2(915, 412), true, 1.0], [Vector2(780, 360), true, 1.0], [Vector2(740, 320), true, 1.0]]   # (the screen, touched?, a camera hole?)
 func _guide() -> void:
 	reset_test_state(); seed(5221); var keep := Snd.keep_log; Store.save.cleared = [Store.ST_TOY_BATH]; Store.fix_save()
@@ -25188,7 +25234,7 @@ func _gd_words() -> void:
 		if t.length() > (Guide.SHORT if short else Guide.LONGEST) or not t.contains("요") or t.contains("니다") or t.contains("%") or t != t.strip_edges(): bad.push_back([f, k, t, t.length()])
 	var arm := [GuideGiant.josa(GuideGiant.LINES.next, 0), GuideGiant.josa(GuideGiant.LINES.almost, 2)]
 	check("the giant's wife in your ear ((다음 버전)): each of her lines is read at a glance, 28 letters at most, one told with a blow on its way 16; polite, her own way of talking (해요), not the game's; the names in them with the right endings",
-		bad.is_empty() and n > 90 and hot == 33 and arm == ["다음은 %s이에요. 여기를 쏘세요" % GiantBoss.NAMES[0], "%s가 거의 부서졌어요. 더 쏘세요" % GiantBoss.NAMES[2]], [bad, n, hot, arm])
+		bad.is_empty() and n > 90 and hot == 35 and arm == ["다음은 %s이에요. 여기를 쏘세요" % GiantBoss.NAMES[0], "%s가 거의 부서졌어요. 더 쏘세요" % GiantBoss.NAMES[2]], [bad, n, hot, arm])
 
 ## whether she is with you: once 5-2 is cleared, asked once, and the settings' two buttons; in stage 5's rooms and where a stage has rules of its own for her, not in a team mode
 func _gd_with(C: Dictionary) -> void:
@@ -25245,6 +25291,15 @@ func _gd_talk(C: Dictionary) -> void:
 	G = _gd_new(C); _gd_go(G, 24.0, func() -> void: G.order("u", "뒤로 피하세요!", 8.0, hot)); var tired := _gd_at(G, "u"); pl.hp -= 50.0; _gd_go(G, 14.0, func() -> void: G.order("u", "뒤로 피하세요!", 8.0, hot)); var sore := _gd_at(G, "u").slice(tired.size())
 	check("a jump is told every time, the fourth as the first; a lighter danger ever more seldom (4.6 s, 7.4 s, 10.1 s), and once it has hurt you in spite of that, soon again",
 		each_.size() in [9, 10] and _gd_near(tired, [0.1, 4.7, 12.1, 22.2], 0.4) and sore.size() == 2 and absf(float(sore[1]) - float(sore[0]) - 7.4) < 0.4 and absf(float(sore[0]) - float(tired[-1]) - 4.7) < 0.3, [each_, tired, sore])
+	var cuts := []
+	for late: float in [0.3, 1.6]:   # (cut off so soon after she has begun it)
+		G = _gd_new(C); var n := [0]
+		_gd_go(G, 30.0, func() -> void:
+			G.order("a", "먼저 이걸 하세요", 1.0)
+			if str(G.now.get("key", "")) == "a" and float(G.now.t) >= late and n[0] < 3: n[0] += 1; G.order("u%d" % n[0], "뒤로 피하세요!", 8.0 + n[0] * 0.01, hot))
+		cuts.push_back(_gd_at(G, "a"))
+	check("a calm line that an urgent one cuts off before half of it is over comes again as soon as there is quiet (0.9 s after an urgent one), twice at most; one you have had the time to read does not",
+		_gd_near(cuts[0], [0.1, 3.0, 6.0, 22.0], 0.35) and _gd_near(cuts[1].slice(0, 2), [0.1, 16.1], 0.3), cuts)
 	var well := []
 	for hurt: bool in [false, true]:
 		G = _gd_new(C); _gd_go(G, 26.0); G.order("u", "뒤로 피하세요!", 8.0, hot); _gd_go(G, 0.5); if hurt: pl.hp -= 40.0   # (none in the first half minute)
@@ -25541,6 +25596,7 @@ func _secret_film() -> void:
 		a.lips.size() == 8 and a.lips.all(func(d: float) -> bool: return d < 1.0) and a.floor.all(func(d: float) -> bool: return d < 0.01) and a.arms.size() == 4 and a.arms.all(func(d: float) -> bool: return d < 1.2) and a.brick[0] > 1.0 and a.brick[1] < 0.05 and a.hands.all(func(d: float) -> bool: return d < 0.09), [a.lips, a.floor, a.arms, a.brick, a.hands])
 	check("she is a grown woman of 1.65 m beside the 주인공, as big as he in what was, and a hundredth of herself at the end of her flask (never a moment bigger on the way): then she walks on the cage's band, stands on the glove's palm and sits on the crest of the ear, neither in them nor over them, all the while no bigger than a fingernail",
 		absf(a.she.cage - 1.0) < 0.001 and absf(a.she.past - GiantTale.SIZE) < 0.01 and a.she.sip[0] == 1.0 and absf(a.she.sip[1] - 0.01) < 0.0001 and a.she.even and a.she.tiny.all(func(k: float) -> bool: return absf(k - 0.01) < 0.0001) and a.she.on.size() == 5 and a.she.on.all(func(q: Array) -> bool: return absf(q[1]) < 0.12) and b.she.sip == a.she.sip, a.she.on + [a.she.cage, a.she.past, a.she.sip, a.she.even])
+	check("his shirt goes with him: as he takes the bottle and as he drains it, his arm lifted, no skin of his neck or shoulder comes out over the linen by more than three millimetres (it came out by up to 29), with the finest of his clothes as with the lighter", a.bare.size() == 4 and a.bare.all(func(q: Array) -> bool: return maxf(q[0], q[1]) < 3.0), a.bare)
 	check("the leaf swings wide after its lever has gone down, and stands open as you go in", a.door[0] == 0.0 and a.door[1] > 0.55 and a.door[2] > 1.5 and absf(a.door[3] - GiantSecret.WIDE) < 0.001, a.door)
 	var all := Array(GiantSecret.heard()); var none := all.filter(func(nm: String) -> bool: return Snd.takes(nm).is_empty()); var plan := {}; var got := [{}, {}]
 	for k: String in SF_SHOTS: for e: Array in GiantSecret.EVENTS.get(k, []): var nm: String = e[2] if e[1] in ["hear", "score"] else {"zap": "giant_zap", "burst": "giant_breach", "breach": "giant_breach"}.get(e[1], ""); if nm != "": plan[nm] = int(plan.get(nm, 0)) + 1
@@ -25639,7 +25695,7 @@ func _sf_run(dt: float, phone := false) -> Dictionary:
 	var sun := DirectionalLight3D.new(); hold.add_child(sun); sun.light_energy = 0.33; var fill := DirectionalLight3D.new(); hold.add_child(fill); fill.visible = false
 	var state := func() -> Array: return [cam.fov, cam.near, cam.far, cam.global_transform, env.tonemap_exposure, env.tonemap_white, env.fog_enabled, env.background_color, env.adjustment_enabled, env.ambient_light_energy, sun.light_energy, sun.global_transform, sun.shadow_enabled, fill.visible, fill.light_energy, fill.light_color]
 	var was: Array = state.call(); var film := GiantSecret.new(); film.phone = phone; hold.add_child(film); Snd.keep_log = true; Snd.played.clear(); film.begin({"cam": cam, "env": env, "sun": sun, "fill": fill, "kind": "man"})
-	var o := {"shots": [], "lines": [], "hasty": [], "tell": -1.0, "told": -1.0, "built": 0, "first": -1.0, "last": -1.0, "dark": [], "size": {}, "even": true, "low": 99.0, "sound": true, "lips": [], "floor": [], "arms": [], "brick": [], "hands": [], "door": [], "she": {"cage": 0.0, "past": 0.0, "sip": [], "even": true, "tiny": [], "on": []}}
+	var o := {"shots": [], "lines": [], "hasty": [], "tell": -1.0, "told": -1.0, "built": 0, "first": -1.0, "last": -1.0, "dark": [], "size": {}, "even": true, "low": 99.0, "sound": true, "lips": [], "floor": [], "arms": [], "brick": [], "hands": [], "door": [], "she": {"cage": 0.0, "past": 0.0, "sip": [], "even": true, "tiny": [], "on": []}, "bare": []}
 	var shot := -1; var line := ""; var line_t := 0.0; var k0 := 1.0; var gulps := {}
 	while not film.step(dt):
 		if film.shot < 0: o.built += 1; continue
@@ -25683,6 +25739,8 @@ func _sf_run(dt: float, phone := false) -> Dictionary:
 ## what is to be seen of his wife and of the man he was at a moment of it: how big she is, the bottles at their lips, what she stands on
 func _sf_she(film: GiantSecret, nm: String, ct: float, o: Dictionary, gulps: Dictionary) -> void:
 	for who in [film.wife, film.man]: if who.root.visible: for v: Vector3 in who.pose.P: if not v.is_finite(): o.sound = false
+	if not film.phone:
+		for at: Array in [["couple", 1.7], ["couple", 3.6], ["gulp", 1.5], ["gulp", 2.6]]: if nm == at[0] and ct >= float(at[1]) and not gulps.has(at): gulps[at] = true; o.bare.push_back(_sf_bare(film.man))
 	if not film.wife.root.visible: return
 	var X: Transform3D = film.wife.root.global_transform; var k := X.basis.get_scale().y * GiantTale.M; var she: Dictionary = o.she; var p: GiantPose = film.wife.pose
 	var sole := func(b: int) -> Vector3: return X * (p.P[b] - Vector3(0, (p.who.rest[b] as Vector3).y, 0)) - GiantSecret.UNDER_
@@ -25707,6 +25765,28 @@ func _sf_she(film: GiantSecret, nm: String, ct: float, o: Dictionary, gulps: Dic
 			if nm == "out": she.on.push_back([nm, snappedf(minf(sole.call(GiantBones.B_TOEL).y, sole.call(GiantBones.B_TOER).y), 0.001)])   # (level there)
 			elif nm == "palm": for b: int in [GiantBones.B_TOEL, GiantBones.B_TOER]: var s: Vector3 = sole.call(b); she.on.push_back([nm, snappedf(s.y - _sf_top(film.tiny.hand.mesh, s), 0.001)])
 			else: var s: Vector3 = GiantTiny.SEAT if nm == "ear" else sole.call(GiantBones.B_TOEL); she.on.push_back([nm, snappedf(s.y - _sf_top(film.tiny.ear.mesh if nm == "ear" else film.tiny.hand.mesh, s), 0.001)])
+## how far the skin about his neck and shoulders comes out over his shirt as he stands now (mm; GiantMan.TUCKED: drawn in by as much behind the collar), at a tenth of the shirt's points up there; both of its meshes
+func _sf_bare(man) -> Array:
+	var K := 23.8; var A: Array = GiantArt.meshes()[0].surface_get_arrays(0); var V: PackedVector3Array = A[Mesh.ARRAY_VERTEX]; var N: PackedVector3Array = A[Mesh.ARRAY_NORMAL]
+	var to := func(R: PackedVector4Array, B: PackedFloat32Array, W: PackedFloat32Array, i: int, q: Vector4) -> Vector3:
+		var o := Vector3.ZERO
+		for k in 4: var w := W[i * 4 + k]; var b := int(B[i * 4 + k] + 0.5) * 3; if w > 0.0: o += Vector3(R[b].dot(q), R[b + 1].dot(q), R[b + 2].dot(q)) * w
+		return o
+	var P := PackedVector3Array(); var F := PackedVector3Array()
+	for i in V.size():
+		var v := V[i]; if v.y < 1.40 * K or v.y > 1.64 * K: continue
+		var mt := absf(rad_to_deg(atan2(v.x, v.z - 0.045 * K))); var line := 1.508 + 0.084 * smoothstep(10.0, 92.0, mt) - 0.030 * smoothstep(100.0, 170.0, mt); var n := N[i]; v -= n * 0.20 * (1.0 - smoothstep(0.030, 0.070, v.y / K - line)) * (1.0 if v.y > 1.45 * K else 0.0)
+		P.push_back(to.call(man.bare, A[Mesh.ARRAY_CUSTOM0], A[Mesh.ARRAY_CUSTOM1], i, Vector4(v.x, v.y, v.z, 1.0))); F.push_back((to.call(man.bare, A[Mesh.ARRAY_CUSTOM0], A[Mesh.ARRAY_CUSTOM1], i, Vector4(n.x, n.y, n.z, 0.0)) as Vector3).normalized())
+	var worst := []
+	for m: Mesh in [GiantMan._mesh[0], GiantMan._mesh[1]]:
+		var C := m.surface_get_arrays(0); var c: PackedColorArray = C[Mesh.ARRAY_COLOR]; var x: PackedVector3Array = C[Mesh.ARRAY_VERTEX]; var out := 0.0; var up := []
+		for i in x.size(): if roundi(c[i].g * 32.0) == 12 and x[i].y > 1.46 * K: up.push_back(i)
+		for j in range(0, up.size(), 10):
+			var i: int = up[j]; var q: Vector3 = to.call(man.rows, C[Mesh.ARRAY_CUSTOM0], C[Mesh.ARRAY_CUSTOM1], i, Vector4(x[i].x, x[i].y, x[i].z, 1.0)); var near := 1e9; var at := 0
+			for k in P.size(): var d := q.distance_squared_to(P[k]); if d < near: near = d; at = k
+			out = maxf(out, (P[at] - q).dot(F[at]) / K * 1000.0)
+		worst.push_back(snappedf(out, 0.1))
+	return worst
 ## how high a mesh lies under a place (the first of it met from 1 above)
 func _sf_top(m: ArrayMesh, at: Vector3) -> float:
 	var top := -INF

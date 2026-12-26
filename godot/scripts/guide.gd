@@ -10,13 +10,15 @@ extends Node
 ##   best of those that are due is said: an urgent one (a blow on its way) cuts in on a calm one, a calm one waits its turn.
 ## - What she has told you often she tells you ever more seldom; hurt by it all the same, you hear it again the next time. And she
 ##   leaves you air: between two urgent ones BEAT, and quiet between the calm ones. Only what matters most (HEAVY: a boss's blow on
-##   its way to where you stand, a jump) she tells you every time.
+##   its way to where you stand, a jump) she tells you every time. A calm one that an urgent one cut off before you can have read it
+##   is as if not said yet: it comes again as soon as there is quiet (AGAIN times at most).
 ## - The game's own words go first (its hints, which it says but once): a calm line waits till they are gone.
 ## - Any other stage has her too: Guide.rule(stage, func(G: Guide) -> void: G.order("key", "line", 2.0, {…})), looked at five times a
 ##   second, or Guide.tell("line") from anywhere. What she would choose for you goes into main.ask_choice's "advice" and "why" (Choice).
 
 const LEAST := 2.6; const LETTER := 0.09        # how long a line stays: a second and so much for each of its letters, LEAST at least (s)
-const GAP := 2.4                                # quiet between two calm lines
+const GAP := 2.4; const AFTER := 0.9            # quiet between two calm lines; and after an urgent one, before a calm one
+const AGAIN := 2                                # a calm one cut off before half its time comes again, so often
 const HOLD := 0.9                               # an urgent one is not cut short by another urgent one for so long; by one that matters more, 0.55 of that
 const BEAT := 4.6                               # ...and from one's beginning to the next one's so long, unless it matters more than that one did
 const HEAVY := 8.6                              # one that matters so much (its prio: a boss's blow, a jump) is told every time: it waits for no other, and never tires
@@ -40,7 +42,7 @@ var rules: Array[GuideRules] = []
 var clock := 0.0
 var now := {}                                   # what she is saying: {key, text, urgent, prio, t, dur, at, foe}
 var told: Array = []                            # everything she has said in this fight: [when, key, line] (the checks)
-var _rec := {}; var _seen := {}; var _best := {}; var _hp := 0.0; var _quiet := 9.0; var _slow := 0.0; var _praised := -20.0; var _danger := ""; var _danger_t := -99.0; var _hurt_t := -99.0; var _hot_t := -99.0; var _hot_p := 0.0
+var _rec := {}; var _seen := {}; var _best := {}; var _hp := 0.0; var _quiet := 9.0; var _slow := 0.0; var _praised := -20.0; var _danger := ""; var _danger_t := -99.0; var _hurt_t := -99.0; var _hot_t := -99.0; var _hot_p := 0.0; var _was := false; var _cut := {}
 
 # ---------------- whether she is with you ----------------
 static func has() -> bool: return Potion.has()
@@ -94,7 +96,7 @@ static func lasts(text: String) -> float: return maxf(LEAST, 1.0 + text.length()
 func _say(b: Dictionary) -> void:
 	var r: Dictionary = _rec.get(b.key, {"n": 0, "at": 0.0}); r.n += 1; r.at = clock; _rec[b.key] = r; told.push_back([clock, b.key, b.text]); if told.size() > 400: told.pop_front()
 	now = {"key": b.key, "text": b.text, "urgent": b.urgent, "prio": float(b.prio), "t": 0.0, "dur": float(b.for) if float(b.for) > 0.0 else (1.7 if b.urgent and str(b.text).length() <= SHORT else lasts(b.text)), "at": b.at, "foe": b.foe}
-	if b.danger: _danger = b.key; _danger_t = clock
+	_was = b.urgent; if b.danger: _danger = b.key; _danger_t = clock
 	if b.urgent: _hot_t = clock; _hot_p = float(b.prio)
 	Snd.play("guide_now" if b.urgent else "guide_say", 0.62 if b.urgent else 0.5, null, true)
 func hush() -> void: now = {}; _best = {}; _quiet = 0.0
@@ -109,8 +111,10 @@ func _pick() -> void:
 	if _best.is_empty(): return
 	var b := _best; _best = {}
 	if now.is_empty():
-		if b.urgent or (_quiet >= GAP and not GuideUi.reads()): _say(b)
-	elif b.urgent and not (now.urgent and (float(now.t) < HOLD * (0.55 if float(b.prio) > float(now.prio) else 1.0) or (now.key == b.key and now.text == b.text))): _say(b)
+		if b.urgent or (_quiet >= (AFTER if _was else GAP) and not GuideUi.reads()): _say(b)
+	elif b.urgent and not (now.urgent and (float(now.t) < HOLD * (0.55 if float(b.prio) > float(now.prio) else 1.0) or (now.key == b.key and now.text == b.text))):
+		if not now.urgent and float(now.prio) < TOLD and float(now.t) < 0.5 * float(now.dur) and int(_cut.get(now.key, 0)) < AGAIN: _cut[now.key] = int(_cut.get(now.key, 0)) + 1; unsay()
+		_say(b)
 
 # ---------------- once a frame ----------------
 func update(dt: float) -> void:

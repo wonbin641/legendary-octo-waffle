@@ -86,11 +86,21 @@ uniform sampler2D pore_tex : filter_linear_mipmap_anisotropic, repeat_enable; un
 varying vec4 wet_; varying float hollow_;
 //ALBEDO
 """ + FROM_SIDES + ABOUT + """
+// the hairs of a beard some days old, one to a square, each with its own root, length and way (downwards for the most part), thinner to its end: how much of one lies here
+float shaven(vec2 q, float px, float s) {
+	float o = 0.0; vec2 b = floor(q);
+	for (int k = 0; k < 9; k++) {
+		vec2 i = b + vec2(float(k % 3) - 1.0, float(k / 3) - 1.0); float r = h1(i + s + 3.0); if (r < 0.34) continue;
+		vec2 d = q - i - vec2(h1(i + s), h1(i + s + 7.0)); float a = -1.85 + 1.1 * (h1(i + s + 13.0) - 0.5); vec2 g = vec2(cos(a), sin(a)); float l = mix(0.14, 0.62, h1(i + s + 19.0)); float t = clamp(dot(d, g), 0.0, l); float w = mix(0.068, 0.030, t / l);
+		o = max(o, smoothstep(w + px * 0.6, w - px * 0.6, length(d - g * t)) * mix(0.45, 1.0, (r - 0.34) / 0.66));
+	}
+	return o;
+}
 void fragment() {
 	vec3 w = thirds(lies); float ao = COLOR.r; float thin = COLOR.g; float px = length(fwidth(still)); float near = clamp(1.4 - px * 14.0, 0.0, 1.0); float scalp = smoothstep(0.55, 0.95, COLOR.b); float jaw = smoothstep(0.05, 0.42, COLOR.b) * (1.0 - scalp) * beard;
 	vec4 p = laid(pore_tex, still, w, 0.72); vec4 p2 = laid(pore_tex, still.yzx, w.yzx, 2.3); p2.xyz = p2.zxy; float mott = texture(noise_tex, still.zy * 0.16).b * 0.55 + texture(noise_tex, still.zy * 0.43 + 0.3).b * 0.45;
 	vec3 base = tone * mix(vec3(1.0), vec3(1.10, 0.84, 0.80), COLOR.a * 0.75) * mix(vec3(0.94, 0.88, 0.86), vec3(1.05, 1.08, 1.08), mott); base *= mix(vec3(1.0), vec3(0.86, 0.78, 0.75) + vec3(0.25, 0.37, 0.41) * p.w, 0.40 * near + 0.20); base = mix(base, base * vec3(0.90, 0.62, 0.52), (1.0 - ao) * 0.65);
-	vec2 c = still.zy * 9.0; vec2 i = floor(c); vec2 o = i + 0.25 + 0.5 * vec2(h1(i), h1(i + 7.0)); float dot_ = smoothstep(0.17, 0.09, length((c - o) * vec2(1.0, 0.72))) * step(0.22, h1(i + 3.0)); base = mix(base, base * vec3(0.72, 0.76, 0.82), jaw * 0.55); base = mix(base, hair * 1.6, jaw * dot_ * 0.75 * near); base = mix(base, mix(base * 0.30, hair, 0.62), scalp * 0.94);
+	float dot_ = jaw > 0.01 ? max(shaven(still.zy * 8.0, px * 8.0, 0.0), shaven(still.zy * 6.3 + 11.7, px * 6.3, 43.0)) : 0.0; base = mix(base, base * vec3(0.74, 0.76, 0.80), jaw * (0.40 + 0.30 * mott)); base = mix(base, hair * 1.5, smoothstep(0.0, 0.7, jaw + 0.35 * dot_ - 0.2) * dot_ * 0.80 * near); base = mix(base, mix(base * 0.30, hair, 0.62), scalp * 0.94);
 	vec3 n = normalize(NORMAL + (VIEW_MATRIX * MODEL_MATRIX * vec4(p.xyz * 0.27 + p2.xyz * 0.20 * near, 0.0)).xyz * (1.0 - 0.5 * scalp)); vec3 plain = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; NORMAL = n; float nv = clamp(dot(n, VIEW), 0.0, 1.0); vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, n), 0.0)).xyz; float sh = under_her(at_); base *= mix(vec3(1.0), vec3(sh, sh * sh, sh * sh), 0.9);
 	wet_ = vec4(0.30, 0.15, 0.11, 0.028); hollow_ = smoothstep(0.20, 0.80, ao); ROUGHNESS = mix(0.50, 0.40, COLOR.a) + 0.10 * (1.0 - p.w) + 0.2 * scalp; SPECULAR = 0.42; AO = mix(0.25, 1.0, ao) * sh; AO_LIGHT_AFFECT = 0.40;
 	vec3 through = vec3(0.95, 0.150, 0.040) * thin * thin * behind_ * (0.25 + 0.75 * smoothstep(-0.2, 0.8, dot(-plain, behind)));
