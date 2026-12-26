@@ -1,13 +1,13 @@
 class_name BossBook
 extends RefCounted
 ## The page behind a boss's card in the enemy book (다음 버전, C-ㅂ-15, the owner's: "도감에 보스칸에 … 밑에 자세히 보기를 누르면 네가
-## 아까 설명한 보스의 패턴이 상세히 나오게해."): what changes as his health goes down, his phases side by side under the
-## piece of his bar each of them is; every blow of his, from how far it comes, what it costs and the way out of it; and what else
-## there is to know. Hung on the menus (Ui) by a few lines there, as LawUi is:
-##   a card whose entry in Codex.foes() has "more" (a name `page` knows) ends in the button 자세히 보기, which opens his page over the book;
+## 아까 설명한 보스의 패턴이 상세히 나오게해."; for every boss since C-ㅂ-16: "다른 보스들도 자세히 보기 만들어"): what changes as his
+## health goes down, his phases side by side under the piece of his bar each of them is; every blow of his, from how far it comes,
+## what it costs and the way out of it, those of one phase alone under its name; and what else there is to know. What a page has is
+## drawn, whatever it has not is left out. Hung on the menus (Ui) by a few lines there, as LawUi is:
+##   a card whose entry in Codex.foes() has "more" (a name BossPages.page knows) ends in the button 자세히 보기, which opens his page over the book;
 ##   돌아가기 (or Esc, a pad's B, a phone's back) is back in the book where it was scrolled to.
-## His numbers are read off the fight's own (Colossus' constants), so that the page cannot say one thing and he do another. Another
-## boss's page is another name in `page`, with the same things in it.
+## What is written on the pages, and how one is put together: BossPages.
 
 const W := 1060.0          # the window at its widest: the book's
 const NARROW := 600.0      # a screen narrower than this (a phone held upright) has a row's words over its numbers, not beside them
@@ -22,14 +22,7 @@ var drawn := Vector2.ZERO; var book_at := 0; var rows: Array[Control] = []
 
 func _init(u: Ui) -> void: ui = u
 
-# ---------------- what it says ----------------
-## a boss's page: name, st (its stages), hp, lines (where each phase begins, of its health, and its end), phases (their names), lead,
-## turns ([what, about it, [a phase's [number, about it], …]]), blows ([name, about it, from how far, about that, what it costs,
-## about that, the way out]), notes ([what, words])
-static func page(k: String) -> Dictionary:
-	match k:
-		"colossus": return _colossus()
-	return {}
+# ---------------- how its numbers are written ----------------
 ## [a, b] as "1.2~2.0", both to as many places as either needs
 static func span(r: Array) -> String:
 	var p := 0
@@ -39,42 +32,6 @@ static func span(r: Array) -> String:
 ## ...and metres, each as short as it can be said: "3.8~11 m"
 static func metres(r: Array) -> String: return "%s~%s m" % [Codex.num(r[0]), Codex.num(r[1])]
 static func pct(x: float) -> String: return Codex.num(snappedf(x * 100.0, 0.1)) + "%"
-static func _colossus() -> Dictionary:
-	var C := Colossus; var n := func(x: float) -> String: return Codex.n(x)
-	var three := func(f: Callable) -> Array: return range(3).map(f)
-	var fists := [metres(C.FROM.slam), "건물 안에 있으면 %s m까지" % Codex.num(C.INDOORS)]
-	return {"name": C.NAME, "st": ["2-2"], "hp": C.HP, "lines": C.LINES, "phases": ["", "굶주림", "광란"],
-		"lead": "체력이 %s와 %s로 떨어질 때마다 한 단계씩 사나워집니다. 먹어서 회복해도 앞 단계로 돌아가지는 않습니다." % [pct(C.LINES[1]), pct(C.LINES[2])],
-		"turns": [
-			["걷기", "", three.call(func(i: int) -> Array: return ["%.1f m/s" % C.PACE[i], "멀면 %.1f · 아주 멀면 %.1f" % [C.PACE[i] * C.JOG, C.PACE[i] * C.JOG * C.HURRY]])],
-			["때리는 빠르기", "", three.call(func(i: int) -> Array: return [Codex.num(C.FAST[i]) + "배", ""])],
-			["공격 뒤 쉬는 시간", "", three.call(func(i: int) -> Array: return [span(C.REST[i]) + "초", "나를 맞힌 뒤 +%s초" % Codex.num(C.BREATH[i])])],
-			["차·콘크리트 던지기", "", three.call(func(i: int) -> Array: return [span(C.THROW_EVERY[i]) + "초마다", "%s는 곧바로 돌진" % pct(C.RUSH[i])])],
-			["제 몸의 좀비 셋 던지기", "", three.call(func(i: int) -> Array: return ["안 함", ""] if i < C.TEAR_FROM else [span(C.TEAR_EVERY[i]) + "초마다", "%s는 곧바로 돌진" % pct(C.RUSH[i])])],
-			["돌진", "", three.call(func(i: int) -> Array: return [span(C.CHARGE_EVERY[i]) + "초마다", "%.1f m/s" % C.CHARGE_V[i]])],
-			["둘째 주먹", "첫 주먹이 빗나가면", three.call(func(i: int) -> Array: return [pct(C.AGAIN) if i == 0 else "항상", ""])],
-			["울부짖기", "", three.call(func(i: int) -> Array: return [Codex.num(C.ROAR_EVERY[i]) + "초마다", "좀비 %d마리를 부름" % C.CALLED[i]])],
-			["좀비 먹기", "", three.call(func(i: int) -> Array: return [Codex.num(C.EAT_EVERY[i]) + "초마다", "체력 %s 아래" % pct(C.LINES[i] * C.EAT_UNDER)])],
-			["먹어서 회복하는 한도", "", three.call(func(i: int) -> Array: return ["체력 %s까지" % pct(C.LINES[i]), ""])],
-			["둘레의 좀비", "", three.call(func(i: int) -> Array: return ["%d마리" % C.FLOCK[i], ""])],
-			["나를 쫓는 좀비", "", three.call(func(i: int) -> Array: return ["%d마리까지" % C.HUNTERS[i], span(C.HUNT_EVERY[i]) + "초에 하나씩"])]],
-		"blows": [
-			["두 주먹 내리치기", "", fists[0], fists[1], n.call(C.SLAM[0]), "땅의 물결 %s · %s m까지" % [n.call(C.WAVE.slam[1]), Codex.num(C.WAVE.slam[0])], "주먹이 올라가면 달아나고, 물결은 뛰어넘기"],
-			["주먹", "", fists[0], fists[1], n.call(C.PUNCH[0]), "", "옆으로 피하기"],
-			["밟기", "%s초마다" % Codex.num(C.STOMP_EVERY), "%s m 안" % Codex.num(C.FROM.stomp[1]), "", n.call(C.STOMP[0]), "땅의 물결 %s · %s m까지" % [n.call(C.WAVE.stomp[1]), Codex.num(C.WAVE.stomp[0])], "발밑에서 벗어나고, 물결은 뛰어넘기"],
-			["팔 휘두르기", "", metres(C.FROM.sweep), "", n.call(C.SWEEP), "", "팔이 닿지 않게 물러서거나 발밑으로 들어가기"],
-			["차·콘크리트 던지기", "", metres(C.FROM.throw), "", n.call(C.CAR[0]), "%s m 안에 떨어지면 최대 %s" % [Codex.num(C.CAR[2]), n.call(C.NEAR_CAR)], "붉은 원 밖으로 · 원이 멈추고 %s초 뒤에 떨어짐" % span([C.AIR[0] + C.LATE, C.AIR[1] + C.LATE])],
-			["제 몸의 좀비 셋 던지기", "%d단계부터" % (C.TEAR_FROM + 1), metres(C.FROM.tear), "", "하나에 " + n.call(C.TORN), "", "옆으로 피하기 · 떨어진 좀비는 일어나 쫓아옴"],
-			["돌진", "", metres(C.FROM.charge), "", n.call(C.CHARGE), "", "옆으로 피하기 · 벽에 부딪히면 비틀거림"],
-			["울부짖기", "", "%s m까지" % Codex.num(C.ROAR_R), "", "1초에 최대 " + n.call(C.ROAR_DPS), "걸음이 %s로 느려짐" % pct(C.ROAR_SLOW), "벽이나 차 바로 뒤에 숨기"]],
-		"notes": [
-			["단계가 바뀔 때", "체력이 %s와 %s가 되는 순간 곧바로 울부짖습니다. 그때 모든 총의 예비탄이 %d분의 1 찹니다." % [pct(C.LINES[1]), pct(C.LINES[2]), roundi(1.0 / C.SUPPLY)]],
-			["울부짖은 뒤", "내가 %s에 있고 길이 트여 있으면 언제나 돌진합니다." % metres(C.RUSH_FROM)],
-			["먹을 때", "한 번에 %d마리까지 먹습니다. 산 좀비 하나에 체력 %s(죽은 좀비는 %s)과 잃은 머리 %d개를 되찾습니다. 먹는 동안 손이나 입에 %s을 맞히면 떨어뜨립니다." % [C.HANDFUL, n.call(C.SWALLOW[0] * C.HP), n.call(C.SWALLOW[1] * C.HP), C.REGROW, n.call(C.CHOKE)]],
-			["몸의 머리 %d개" % ColossusArt.HEADS, "터뜨릴수록 울부짖기가 약해집니다. 다 터뜨리면 피해가 %s로 줄어듭니다." % pct(C.ROAR_LEAST)],
-			["붉은 상처와 입", "피해 %s을 모으면 %d초쯤 무릎을 꿇습니다. 모은 피해는 1초에 %s씩 줄어들고, 꿇을 때마다 필요한 피해가 %s씩 늘어납니다." % [n.call(C.POISE), roundi(ColossusRig.LONG.stagger), n.call(C.POISE_OFF), pct(C.POISE_UP)]],
-			["건물 안에 숨을 때", "거인은 들어오지 못하지만, 밖에서 주먹으로 천장을 뚫고 내리칩니다. 오래 숨어 있을 수는 없습니다."],
-			["자고 있을 때", "%s m 안으로 다가가거나, 쏘거나, %s초가 지나면 일어납니다. 일어나는 동안에는 피해를 %s만 받습니다." % [Codex.num(C.WAKE[0]), Codex.num(C.WAKE[1]), pct(C.RISING)]]]}
 
 # ---------------- the way in and out ----------------
 func build() -> void:
@@ -91,7 +48,7 @@ func opener(k: String) -> Button:
 	for st in ["normal", "hover", "pressed"]: (b.get_theme_stylebox(st) as StyleBoxFlat).border_color = Color(Ui.SODIUM, 0.6 if st == "normal" else 1.0)
 	return b
 func open(k: String) -> void:
-	if page(k).is_empty() or root == null: return
+	if BossPages.page(k).is_empty() or root == null: return
 	key = k; book_at = (ui.cx_list.get_parent() as ScrollContainer).scroll_vertical if ui.cx_list != null else 0; ui.open_sub("boss")
 ## the book on the screen again after a page of it: as far down as it was, and with keys or a pad on the button that opened the page
 func back_in_book(was: String) -> void:
@@ -117,12 +74,14 @@ func _say(t: String, font: Font, size: int, color := Color("d9dee8")) -> Label: 
 
 func render() -> void:
 	var at := sc.scroll_vertical if drawn != Vector2.ZERO and not ui._opening else 0
-	pg = page(key); ui.clear(list); ui.clear(pin); rows.clear(); drawn = ui.size
+	pg = BossPages.page(key); ui.clear(list); ui.clear(pin); pin.visible = false; table = null; heads = null; rows.clear(); drawn = ui.size
 	if pg.is_empty(): return
 	_clear_of_hole(root); var w := (root.get_meta("panel") as Control).size.x - 32.0 - 10.0; narrow = ui.size.x < NARROW; low = ui.size.y < 520.0
-	lab = 0.0 if narrow else (188.0 if w > 940.0 else 148.0); beside = (w - lab - 20.0 - 3.0 * 12.0) / 3.0 >= BESIDE
+	lab = 0.0 if narrow else (188.0 if w > 940.0 else 148.0); var n := maxi(1, (pg.get("phases", []) as Array).size()); beside = (w - lab - 20.0 - n * 12.0) / n >= BESIDE
 	list.add_theme_constant_override("separation", 6 if low else 10)
-	_top(); _turns(); _blows(); _notes(); var end := Control.new(); end.mouse_filter = Control.MOUSE_FILTER_IGNORE; list.add_child(end)
+	_top()
+	if pg.has("turns"): _turns()
+	_blows(); _notes(); var end := Control.new(); end.mouse_filter = Control.MOUSE_FILTER_IGNORE; list.add_child(end)
 	sc.scroll_vertical = at
 	if at > 0 and ui.is_inside_tree(): ui.get_tree().process_frame.connect(func() -> void: if is_instance_valid(sc): sc.scroll_vertical = at, CONNECT_ONE_SHOT)
 	_pinned.call_deferred()
@@ -138,9 +97,9 @@ func _top() -> void:
 	var h := HFlowContainer.new(); h.add_theme_constant_override("h_separation", 10); h.add_theme_constant_override("v_separation", 2); list.add_child(h)
 	var tag := func(t: String, fg: Color, bg: Color, edge: Color) -> void:
 		var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", ui._box(bg, edge, 1, 2)); p.add_child(ui.lbl(t, ui.f_mono, 11, fg)); p.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(p)
-	h.add_child(ui.lbl(str(pg.name), ui.f_title, 22 if low else 30, Ui.INK)); tag.call("보스", Color.WHITE, Ui.ALARM, Ui.ALARM)
+	h.add_child(ui.lbl(str(pg.name), ui.f_title, 22 if low else 30, Ui.INK)); var mid := int(pg.boss) == 2; tag.call("중간보스" if mid else "보스", Ui.NIGHT if mid else Color.WHITE, Ui.SODIUM if mid else Ui.ALARM, Ui.SODIUM if mid else Ui.ALARM)   # (as on the card)
 	for s in pg.st: tag.call(str(s), Ui.INK, Color(0, 0, 0, 0), Ui.LINE)
-	var hp := ui.lbl("체력 " + Codex.n(float(pg.hp)), ui.f_bold, 15 if low else 17, Ui.INK); hp.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(hp)
+	var hp := ui.lbl("체력 " + (str(pg.hp) if pg.hp is String else Codex.n(float(pg.hp))), ui.f_bold, 15 if low else 17, Ui.INK); hp.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(hp)
 	list.add_child(_say(str(pg.lead), ui.f_body, 13))
 func _title(t: String, about := "") -> void:
 	var h := HFlowContainer.new(); h.add_theme_constant_override("h_separation", 10); list.add_child(h)
@@ -173,24 +132,33 @@ func _turns() -> void:
 		else: h.add_child(_wide(words, lab))
 		for c: Array in t[2]: h.add_child(_pair(str(c[0]), str(c[1]).replace(" · ", "\n") if narrow else str(c[1]), beside, 88.0 if lab > 180.0 else 82.0))
 		_row(table, i, what)
-## the names over the phases' columns, each with his bar as it is then: what is left of it under this phase dim, this phase's piece
-## bright, what is gone dark, a notch where the next begins (the bar over the fight has the same). again: those along the top, without
+## his bar as it is in a phase: what is left of it under this phase dim, this phase's piece bright, what is gone dark, a notch where
+## the next begins (the bar over the fight has the same)
+func _bar(i: int) -> Control:
+	var L: Array = pg.lines; var hi: float = L[i]; var lo: float = L[i + 1]; var bar := Control.new(); bar.custom_minimum_size.y = 8.0; bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.draw.connect(func() -> void:
+		var s := bar.size; bar.draw_rect(Rect2(Vector2.ZERO, s), Color(Ui.NIGHT, 0.9)); bar.draw_rect(Rect2(0.0, 0.0, s.x * lo, s.y), Color(Ui.ALARM, 0.3)); bar.draw_rect(Rect2(s.x * lo, 0.0, s.x * (hi - lo), s.y), Ui.ALARM)
+		for k in range(1, L.size() - 1): bar.draw_rect(Rect2(s.x * float(L[k]) - 1.0, 0.0, 2.0, s.y), Ui.NIGHT)
+		bar.draw_rect(Rect2(Vector2.ZERO, s), Color(Ui.ALARM, 0.55), false, 1.0))
+	return bar
+## a phase's name, with its number before it (but where the page has no word for them: by its name alone)
+func _names(i: int, size: int) -> HFlowContainer:
+	var f := HFlowContainer.new(); f.add_theme_constant_override("h_separation", 8); f.add_theme_constant_override("v_separation", 0); var word := str(pg.get("word", "단계"))
+	for nm: String in [("%d" % (i + 1)) + word if word != "" else "", str(pg.phases[i])]: if nm != "": f.add_child(ui.lbl(nm, ui.f_title, size, Ui.INK))
+	return f
+## ...and which piece of his health it is
+func _much(i: int, short: bool) -> Label:
+	var l := ui.lbl(("" if short else "체력 ") + "%d~%d%%" % [roundi(float(pg.lines[i]) * 100.0), roundi(float(pg.lines[i + 1]) * 100.0)], ui.f_bold, 12, Color("ffb3a8")); l.size_flags_vertical = Control.SIZE_SHRINK_CENTER; return l
+## the names over the phases' columns, each with his bar as it is then. again: those along the top, without
 func _heads(again: bool) -> PanelContainer:
 	var p := PanelContainer.new(); var sb := StyleBoxFlat.new(); sb.bg_color = Color(0, 0, 0, 0); sb.border_color = Color(Ui.ALARM, 0.55); sb.border_width_bottom = 1
 	sb.content_margin_left = 10; sb.content_margin_right = 10; sb.content_margin_top = 2 if again else 4; sb.content_margin_bottom = 3 if again else 6; p.add_theme_stylebox_override("panel", sb)
 	var h := ui.hbox(12); p.add_child(h)
 	if not narrow: var gap := Control.new(); h.add_child(_wide(gap, lab))
 	for i in (pg.phases as Array).size():
-		var v := ui.vbox(3); h.add_child(v); var hi: float = pg.lines[i]; var lo: float = pg.lines[i + 1]
-		if not again:
-			var bar := Control.new(); bar.custom_minimum_size.y = 8.0; bar.mouse_filter = Control.MOUSE_FILTER_IGNORE; v.add_child(bar); var L: Array = pg.lines
-			bar.draw.connect(func() -> void:
-				var s := bar.size; bar.draw_rect(Rect2(Vector2.ZERO, s), Color(Ui.NIGHT, 0.9)); bar.draw_rect(Rect2(0.0, 0.0, s.x * lo, s.y), Color(Ui.ALARM, 0.3)); bar.draw_rect(Rect2(s.x * lo, 0.0, s.x * (hi - lo), s.y), Ui.ALARM)
-				for k in range(1, L.size() - 1): bar.draw_rect(Rect2(s.x * float(L[k]) - 1.0, 0.0, 2.0, s.y), Ui.NIGHT)
-				bar.draw_rect(Rect2(Vector2.ZERO, s), Color(Ui.ALARM, 0.55), false, 1.0))
-		var f := HFlowContainer.new(); f.add_theme_constant_override("h_separation", 8); f.add_theme_constant_override("v_separation", 0); v.add_child(f)
-		for nm: String in ["%d단계" % (i + 1), str(pg.phases[i])]: if nm != "": f.add_child(ui.lbl(nm, ui.f_title, 14 if again else (15 if low or narrow else 19), Ui.INK))
-		var much := ui.lbl(("" if low or narrow or again else "체력 ") + "%d~%d%%" % [roundi(hi * 100.0), roundi(lo * 100.0)], ui.f_bold, 12, Color("ffb3a8")); much.size_flags_vertical = Control.SIZE_SHRINK_CENTER; (v if narrow else f).add_child(much)
+		var v := ui.vbox(3); h.add_child(v)
+		if not again: v.add_child(_bar(i))
+		var f := _names(i, 14 if again else (15 if low or narrow else 19)); v.add_child(f); (v if narrow else f).add_child(_much(i, low or narrow or again))
 	return p
 ## those names along the top of the list while the phases' rows are under it and the names over them are not
 func _pinned() -> void:
@@ -201,24 +169,41 @@ func _pinned() -> void:
 ## a row the focus goes up to: not left under those names
 func _clear_of_pin(p: Control) -> void:
 	var clear := func() -> void:
-		if not is_instance_valid(p) or not pin.visible or not table.is_ancestor_of(p): return
+		if not is_instance_valid(p) or not pin.visible or table == null or not table.is_ancestor_of(p): return
 		var under := float(sc.scroll_vertical) + pin.size.y - (table.position.y + p.position.y)
 		if under > 0.0: sc.scroll_vertical -= ceili(under)
 	clear.call_deferred()
 
 # ---- his blows ----
 func _blows() -> void:
-	_title("공격과 피하는 법", "어느 단계에서나 같습니다"); var t := ui.vbox(0); list.add_child(t)
+	var parts := (pg.blows as Array).any(func(b: Array) -> bool: return b.size() < 7); var word := str(pg.get("each", pg.get("word", "단계")))
+	_title("공격과 피하는 법", "" if not pg.has("phases") else (word + "마다 다릅니다" if parts else "어느 %s에서나 같습니다" % word)); var t := ui.vbox(0); list.add_child(t)
 	var from := 176.0 if lab > 180.0 else 146.0; var harm := 236.0 if lab > 180.0 else 150.0
 	if not narrow:
 		var p := PanelContainer.new(); var sb := StyleBoxFlat.new(); sb.bg_color = Color(0, 0, 0, 0); sb.border_color = Color(Ui.STEEL, 0.6); sb.border_width_bottom = 1; sb.content_margin_left = 10; sb.content_margin_right = 10; sb.content_margin_bottom = 3; p.add_theme_stylebox_override("panel", sb); t.add_child(p)
 		var h := ui.hbox(12); p.add_child(h); h.add_child(_wide(ui.lbl("공격", ui.f_body, 12, Ui.STEEL), lab)); h.add_child(_wide(ui.lbl("거리", ui.f_body, 12, Ui.STEEL), from)); h.add_child(_wide(ui.lbl("피해", ui.f_body, 12, Ui.STEEL), harm)); h.add_child(ui.lbl("피하는 법", ui.f_body, 12, Ui.STEEL, true))
-	for i in (pg.blows as Array).size():
-		var b: Array = pg.blows[i]; var way := _say(str(b[6]), ui.f_body, 13); way.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var i := -1
+	for b: Array in pg.blows:
+		i += 1
+		if b.size() < 7: i = -1; _part(t, b, from); continue
+		var way := _say(str(b[6]), ui.f_body, 13); way.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		if narrow:
-			var v := ui.vbox(1); v.add_child(_pair(str(b[0]), str(b[1]), true)); var h := ui.hbox(12); v.add_child(h); h.add_child(_pair("피해 " + str(b[4]), str(b[5]), false, 0.0, null, 13)); h.add_child(_pair(str(b[2]), str(b[3]), false, 0.0, ui.f_body, 13)); v.add_child(way); _row(t, i, v)
+			var v := ui.vbox(1); v.add_child(_pair(str(b[0]), str(b[1]), true)); var h := ui.hbox(12); v.add_child(h); h.add_child(_pair(_cost(str(b[4])), str(b[5]), false, 0.0, null, 13)); h.add_child(_pair(str(b[2]), str(b[3]), false, 0.0, ui.f_body, 13)); v.add_child(way); _row(t, i, v)
 		else:
 			var h := ui.hbox(12); h.add_child(_wide(_pair(str(b[0]), str(b[1]), false), lab)); h.add_child(_wide(_pair(str(b[2]), str(b[3]), false, 0.0, ui.f_body, 13), from)); h.add_child(_wide(_pair(str(b[4]), str(b[5]), false), harm)); h.add_child(way); _row(t, i, h)
+
+## what it costs, where no heading over it says that it is what it costs: a number is of your health ("하나에 40"); what is none says it itself ("즉사", "2초 기절", "졸개 7마리")
+static func _cost(s: String) -> String: return "피해 " + s if s.right(1).is_valid_int() else s
+
+## the heading of those blows that one phase alone has: its name, its piece of his bar, how he goes about it
+func _part(into: Control, b: Array, from: float) -> void:
+	var k := int(b[0]); var p := PanelContainer.new(); var sb := StyleBoxFlat.new(); sb.bg_color = Color(Ui.ALARM, 0.09); sb.border_color = Color(Ui.ALARM, 0.55); sb.border_width_bottom = 1
+	sb.content_margin_left = 10; sb.content_margin_right = 10; sb.content_margin_top = 4 if low else 6; sb.content_margin_bottom = 4 if low else 6; p.add_theme_stylebox_override("panel", sb)
+	if k > 0: var gap := Control.new(); gap.custom_minimum_size.y = 6.0 if low else 10.0; gap.mouse_filter = Control.MOUSE_FILTER_IGNORE; into.add_child(gap)
+	var names := _names(k, 15 if low or narrow else 17); var about := _say(str(b[1]), ui.f_body, 13); about.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	if narrow: var v := ui.vbox(3); names.add_child(_much(k, false)); v.add_child(names); v.add_child(_bar(k)); v.add_child(about); p.add_child(v)
+	else: var h := ui.hbox(12); var v := ui.vbox(2); names.size_flags_vertical = Control.SIZE_SHRINK_CENTER; v.size_flags_vertical = Control.SIZE_SHRINK_CENTER; h.add_child(_wide(names, lab)); v.add_child(_bar(k)); v.add_child(_much(k, false)); h.add_child(_wide(v, from)); h.add_child(about); p.add_child(h)
+	ui._rec_focus(p); into.add_child(p); rows.push_back(p)
 
 # ---- what else ----
 func _notes() -> void:

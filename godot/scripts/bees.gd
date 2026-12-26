@@ -26,7 +26,7 @@ extends RefCounted
 ## the time to her next one (sup: how long the honey took before), so she comes at you no less often and no more
 const QUEEN := {"dash_dmg": 220.0, "dash_speed": 20.0, "gather": 1.7, "wind": 1.3, "go_t": 1.5, "rest_t": 1.5, "call_n": 3, "call_at": 1.0, "call_gap": 0.55, "call_t": 3.0,
 	"cap": 11, "grow": 0.9, "honey_below": 0.6, "honey_cd": 40.0, "heal": 0.1, "heal_t": 5.0, "buff": 1.3, "buff_t": 15.0, "drink": 5.7, "sup": 2.5,
-	"gap": [6.0, 8.0], "first": 4.0}
+	"gap": [6.0, 8.0], "first": 4.0, "keep": [9.0, 16.0], "alarm": 75.0}   # (keep: nearer than this she backs away, further off she comes; alarm: how far off her robots still hear it)
 const DRONE := {"draw": 0.9, "loose": 0.18, "reach": 0.55, "rest": [1.2, 2.0], "near": 11.0, "far": 22.0}
 const ARROW := {"speed": 46.0, "grav": 6.0, "dmg": 35.0, "life": 2.6, "stick": 3.0}
 const MAX_ARROWS := 80
@@ -90,7 +90,7 @@ func queen(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float)
 	if not k.get("roused", false):   # the first sight of you: her hive's alarm, every robot about her comes for you
 		k.roused = true; Snd.play("alarm"); var n := 0
 		for o in en.list:
-			if o.robot and not o.alert and o != e and not o.boss and o.type != "mine" and not o.sealed and Vector2(o.pos.x - e.pos.x, o.pos.z - e.pos.z).length() < 75.0: en.alarm(o); n += 1
+			if o.robot and not o.alert and o != e and not o.boss and o.type != "mine" and not o.sealed and Vector2(o.pos.x - e.pos.x, o.pos.z - e.pos.z).length() < float(QUEEN.alarm): en.alarm(o); n += 1
 		if n > 0: game.say_feed("%s이 경보를 울렸습니다 · 로봇 %d대가 몰려옵니다" % [e.name, n])
 	var Rm: Array = Ship.ROOMS[0]
 	k.t = float(k.t) + dt
@@ -136,7 +136,7 @@ func queen(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float)
 	# about you: keeping off at a middle distance, sliding from side to side, up over your head
 	e.strafe_t -= dt
 	if e.strafe_t <= 0.0: e.strafe *= -1.0; e.strafe_t = randf_range(1.6, 3.2)
-	var f := to / dist; var fwd := 0.6 if not e.los else (0.8 if dist > 16.0 else (-0.8 if dist < 9.0 else 0.0)); var sp2: float = e.T.speed * (float(QUEEN.buff) if buff else 1.0)
+	var f := to / dist; var fwd := 0.6 if not e.los else (0.8 if dist > float(QUEEN.keep[1]) else (-0.8 if dist < float(QUEEN.keep[0]) else 0.0)); var sp2: float = e.T.speed * (float(QUEEN.buff) if buff else 1.0)
 	var D: Dictionary = Ship.DOORS[0]; var was := e.pos; var off := 2.5 * dt
 	var was_out: bool = e.pos.x < Rm[0] or (e.pos.x < Rm[0] + 2.2 and e.pos.z > float(D.z0) and e.pos.z < float(D.z1))   # (in the doorway to the corridor, or out in its mouth; not by the wall beside it, where a charge may end)
 	e.pos = Phys.move_xz(e.pos, (f.x * fwd - f.y * e.strafe * 0.9) * sp2 * dt, (f.y * fwd + f.x * e.strafe * 0.9) * sp2 * dt, _room(e, e.R), 1.0, 0.0)[0]

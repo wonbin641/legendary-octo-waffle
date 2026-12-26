@@ -346,40 +346,46 @@ func _flash(at: Vector3) -> void:
 ##   one third   quicker steps, fans of seven, two runes at a time, the beam with two arms
 var boss: Enemies.Foe = null; var beam_on := false; var beam_a := 0.0; var beam_t := 0.0; var beam_arms := 1; var _beam_nodes: Array = []; var _beam_hit := 0.0; var _beam_tw := 0.0
 const BEAM := {"y": 0.55, "len": 10.2, "turn": 0.85, "dmg": 60.0, "every": 0.25, "for": 6.5}
+## the rest of what is his (his page in the enemy book reads it, BossPages; 다음 버전, C-ㅂ-16). By his part, first to third: where each begins and
+## ends of his health, how often he steps away, how many bolts a fan has, how many runes, how many arms the beam, and how long after a
+## fan and a rune the next thing comes; then how many fans, how far apart, what a bolt does and how fast it goes; how wide a rune is,
+## what it does, how long the first and the second take and how far before you the second is; how long after the beam the next thing
+## comes; how many blade dancers; from how far and how much higher or lower he begins without seeing you; how long he stops as a part begins
+const MAGE := {"lines": [1.0, 0.66, 0.33, 0.0], "step": [5.0, 5.0, 3.0], "bolts": [5, 5, 7], "runes": [1, 1, 2], "arms": [0, 1, 2], "after_fan": [2.6, 2.6, 2.0], "after_rune": [2.2, 2.2, 1.6],
+	"fans": 2, "gap": 0.5, "bolt": 18.0, "bolt_speed": 40.0, "rune_r": 3.0, "rune": 90.0, "fuse": [1.4, 1.7], "ahead": 4.0, "after_beam": 3.0, "blades": 2, "near": [26.0, 6.0], "pause": 1.2}
 func _archmage(e: Enemies.Foe, dt: float, dist: float, _to: Vector2, face_yaw: float, seen: bool) -> void:
 	var k := e.k; boss = e
-	var f := e.hp / maxf(e.max_hp, 1.0); var ph := 1 if f > 0.66 else (2 if f > 0.33 else 3)
+	var f := e.hp / maxf(e.max_hp, 1.0); var ph := 1 if f > float(MAGE.lines[1]) else (2 if f > float(MAGE.lines[2]) else 3)
 	if ph != int(k.phase):
-		k.phase = ph; k.act = 1.2; _flash(Vector3(e.pos.x, e.pos.y + 1.2, e.pos.z)); Snd.play("elf_rune", 1.0, e.pos)
-		if ph == 2 and wood != null: wood.summon(2)
+		k.phase = ph; k.act = MAGE.pause; _flash(Vector3(e.pos.x, e.pos.y + 1.2, e.pos.z)); Snd.play("elf_rune", 1.0, e.pos)
+		if ph == 2 and wood != null: wood.summon(MAGE.blades)
 		if game != null: game.say_feed("대마법사의 마력이 거세집니다" if ph == 2 else "대마법사가 마지막 힘을 끌어냅니다")
 	en._turn_toward(e, face_yaw, 6.0, dt); en._ground_move(e, 0.0, 0.0, dt)
 	k.port = float(k.port) - dt; k.act = float(k.act) - dt
 	if float(k.port) <= 0.0 and wood != null:
-		k.port = 3.0 if ph == 3 else 5.0
+		k.port = MAGE.step[ph - 1]
 		var spot = wood.perch_away(e.pos, player.pos)
 		if spot != null: _flash(Vector3(e.pos.x, e.pos.y + 1.2, e.pos.z)); e.pos = spot; e.vel = Vector3.ZERO; _flash(spot + Vector3(0, 1.2, 0)); Snd.play("elf_blink", 1.0, e.pos)
-	var near: bool = seen or (dist < 26.0 and absf(player.pos.y - e.pos.y) < 6.0)
+	var near: bool = seen or (dist < float(MAGE.near[0]) and absf(player.pos.y - e.pos.y) < float(MAGE.near[1]))
 	if int(k.burst) > 0:
 		k.burst_t = float(k.burst_t) - dt
-		if float(k.burst_t) <= 0.0: k.burst = int(k.burst) - 1; k.burst_t = 0.5; _fan(e, 7 if ph == 3 else 5)
+		if float(k.burst_t) <= 0.0: k.burst = int(k.burst) - 1; k.burst_t = MAGE.gap; _fan(e, MAGE.bolts[ph - 1])
 	elif near and float(k.act) <= 0.0:
 		var pick := randi() % (2 if ph == 1 else 3)
 		if pick == 2 and beam_on: pick = 0
 		match pick:
-			0: k.burst = 2; k.burst_t = 0.0; k.act = 2.6 if ph < 3 else 2.0
+			0: k.burst = MAGE.fans; k.burst_t = 0.0; k.act = MAGE.after_fan[ph - 1]
 			1:
-				_rune(player.pos, 3.0, 1.4, 90.0 * e.dmg_mul)
-				if ph == 3: _rune(player.pos + Vector3(-sin(player.yaw), 0, -cos(player.yaw)) * 4.0, 3.0, 1.7, 90.0 * e.dmg_mul)
-				k.act = 2.2 if ph < 3 else 1.6
-			2: beam_on = true; beam_t = float(BEAM["for"]); beam_arms = 2 if ph == 3 else 1; beam_a = atan2(player.pos.z - ElfWood.TC.y, player.pos.x - ElfWood.TC.x) + PI * 0.5; k.act = 3.0; Snd.play("elf_beam", 1.0, e.pos)
+				for i in int(MAGE.runes[ph - 1]): _rune(player.pos + Vector3(-sin(player.yaw), 0, -cos(player.yaw)) * float(MAGE.ahead) * i, MAGE.rune_r, MAGE.fuse[i], float(MAGE.rune) * e.dmg_mul)
+				k.act = MAGE.after_rune[ph - 1]
+			2: beam_on = true; beam_t = float(BEAM["for"]); beam_arms = MAGE.arms[ph - 1]; beam_a = atan2(player.pos.z - ElfWood.TC.y, player.pos.x - ElfWood.TC.x) + PI * 0.5; k.act = MAGE.after_beam; Snd.play("elf_beam", 1.0, e.pos)
 	_pose(e, 0.0, dt, "cast" if (int(k.burst) > 0 or float(k.act) > 1.8) else "rest")
 
 func _fan(e: Enemies.Foe, n: int) -> void:
 	var from := en.muzzle_of(e) + Vector3(0, 0.5, 0); var d := (_chest() - from).normalized(); var side := d.cross(Vector3.UP).normalized()
 	for i in n:
 		var a := (i - (n - 1) * 0.5) * 0.085
-		shoot("bolt", from, (d * cos(a) + side * sin(a)).normalized() * 40.0, 18.0 * e.dmg_mul, 0, "fan")
+		shoot("bolt", from, (d * cos(a) + side * sin(a)).normalized() * float(MAGE.bolt_speed), float(MAGE.bolt) * e.dmg_mul, 0, "fan")
 	Snd.play("elf_bolt", 1.0, from)
 
 ## one of them falls (its own way: a demon in embers and ash)
