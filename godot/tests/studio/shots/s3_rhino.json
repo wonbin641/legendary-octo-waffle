@@ -1,0 +1,6 @@
+{"note": "3: a rhino's charge", "stage": 3, "seed": 0, "from": 1, "who": "man",
+ "shots": [
+  {"kind": "orbit", "secs": 2.5, "on": "rhino", "turn": 40, "dist": 6, "up": 0.5, "bot": "still"},
+  {"kind": "orbit", "secs": 3, "on": "rhino", "turn": 60, "dist": 5.5, "up": 0.8, "slow": 0.35, "dof": true}
+ ],
+ "do": [[1, "bring rhino 14"]]}

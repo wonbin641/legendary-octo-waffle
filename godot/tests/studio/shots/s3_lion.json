@@ -1,0 +1,6 @@
+{"note": "3: a lion", "stage": 3, "seed": 0, "from": 1, "who": "man",
+ "shots": [
+  {"kind": "follow", "secs": 1.5, "back": 3.6, "up": 2.0},
+  {"kind": "orbit", "secs": 3, "on": "lionM", "turn": 50, "slow": 0.3, "up": 1.2, "dist": 5, "dof": true}
+ ],
+ "do": [[1, "bring lionM 9"]]}

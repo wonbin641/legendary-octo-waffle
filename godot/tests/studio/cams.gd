@@ -48,7 +48,7 @@ func nearest(ok: Callable):
 	var best = null; var bd := INF
 	for e in main.enemies.list:
 		var d: float = e.pos.distance_to(me())
-		if e.alive and d < bd and ok.call(e): bd = d; best = e
+		if e.alive and not e.sealed and not e.caged and d < bd and ok.call(e): bd = d; best = e
 	return best
 
 func middle(e) -> Vector3:
@@ -66,13 +66,23 @@ func hidden(from: Vector3) -> bool: return blocked(from, point)
 func blocked(from: Vector3, to: Vector3) -> bool:
 	var d := from.distance_to(to)
 	if d < 0.3: return true
+	if who != null and main.v3.on and _within(from, me(), 0.75, 2.0): return true   # (the hero himself)
+	if who != null and not (who is Realm.Fighter) and not who.fly and _within(from, who.pos, who.R + 0.25, who.H): return true
 	var dir := (to - from) / d; var stop := room(who)
 	if not Phys.line_of_sight(from, to - dir * minf(stop * 0.5, d * 0.5)): return true
 	if main.game.rm == null:
 		if main.enemies.sight(from, dir, d) < d - stop: return true
 		for e in main.enemies.list:
 			if e != who and e.alive and not e.ridden and absf(e.pos.y + e.H * 0.5 - from.y) < e.H * 0.5 + 0.4 and Vector2(e.pos.x - from.x, e.pos.z - from.z).length() < e.R + 0.55: return true
+	else:
+		for f in main.game.rm.all:
+			if not f.alive or f == who or (f.me and who == null): continue
+			if _within(from, f.pos, 0.95, f.H + 0.3): return true
+			var m: Vector3 = f.feet_mid(); var t := clampf((m - from).dot(dir), 0.0, d - 0.6); var q := from + dir * t - m
+			if Vector2(q.x, q.z).length() < 0.4 and absf(q.y) < f.H * 0.55: return true
 	return false
+
+static func _within(p: Vector3, foot: Vector3, r: float, h: float) -> bool: return Vector2(p.x - foot.x, p.z - foot.z).length() < r and p.y > foot.y - 0.1 and p.y < foot.y + h
 
 func around(c: Vector3, a: float, d: float, up: float) -> Vector3: return c + Vector3(sin(a) * d, up, cos(a) * d)
 
@@ -109,10 +119,11 @@ func shoot(s: Dictionary, k: float, cut: bool) -> void:
 		"still": at = origin.origin
 		_: push_error("SCRIPT ERROR no such camera: " + kind)
 	if kind != "rail" and s.get("dodge", true): at = _clear(at, cut)
-	elif kind == "rail" and _tight(at):
-		for i in 12:
-			at = at.lerp(point, 0.08)
-			if not _tight(at): break
+	if _tight(at):
+		var a := at
+		for i in 14:
+			a = a.lerp(point, 0.12)
+			if not _tight(a): at = a; break
 	lens.position = at if cut or kind != "still" else lens.position.lerp(at, 0.12)
 	# the head: never quite still, and never snatched round
 	var go := (ahead - lens.position).normalized(); aim = go if cut else _toward(aim, go, deg_to_rad(1.7))
@@ -163,15 +174,16 @@ func _clear(at: Vector3, cut: bool) -> Vector3:
 	var bad := func(o: Vector2) -> bool: var p: Vector3 = put.call(o); return blocked(p, point) or _tight(p)
 	if bad.call(aside_to) or (aside_to != Vector2.ZERO and Engine.get_process_frames() % 20 == 0):
 		var best := Vector2.INF
-		for y: float in [0.0, 0.25, 0.55]:
-			for x: float in [0.0, 0.3, -0.3, 0.6, -0.6, 1.0, -1.0]:
+		for y: float in [0.0, 0.25, 0.55, 1.0]:
+			for x: float in [0.0, 0.3, -0.3, 0.6, -0.6, 1.0, -1.0, 1.6, -1.6]:
 				var o := Vector2(x, y)
 				if (not best.is_finite() or o.distance_to(aside) < best.distance_to(aside)) and not bad.call(o): best = o
 		if best.is_finite(): aside_to = best
 	aside = aside_to if cut else aside.lerp(aside_to, 1.0 - exp(-STEP * 4.0))
-	var p: Vector3 = put.call(aside); var free := 1.0; var stop := minf(0.35, 0.8 / arm.length())
+	var p: Vector3 = put.call(aside); var free := 1.0; var stop := minf(0.35, (0.5 if who == null else 0.8) / arm.length())
 	for i in range(1, 25):   # (as far out as it is open)
 		var f := i / 24.0
 		if f > stop and (not Phys.line_of_sight(point, point.lerp(p, f)) or _tight(point.lerp(p, f))): free = maxf(stop, (i - 1.5) / 24.0); break
+	if who != null and not (who is Realm.Fighter): free = maxf(free, minf(1.0, (who.R + 0.6) / arm.length()))
 	pull = free if cut or free < pull else lerpf(pull, free, 1.0 - exp(-STEP * 1.6))
 	return point.lerp(p, pull)

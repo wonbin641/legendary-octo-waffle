@@ -8,6 +8,7 @@
 #   check [이름 ...]         shots/의 장면 파일을 창 없이 두 번씩 돌려 기준을 봄 (없으면 모두)
 #   find <스테이지> [씨앗 수] <선택지>   볼만한 때 다섯
 #   shot <이름> [선택지]     장면 파일 하나를 찍기 (film <이름> --shot=<이름>)
+#   snap <이름> <초,초,...>  영상 대신 그때의 사진 -> ../film/steam/<이름>_<초>.png
 #   live                     촬영 모드의 시험: 키로 길을 만들어 저장한 파일이 같은 싸움을 다시 내는지
 #   sheet <이름>             아홉 장을 모은 작은 그림 -> ../film/<이름>.jpg
 #   bench <스테이지> <화질>  이 컴퓨터에서 재기 -> ../film/bench.txt에 한 줄
@@ -50,6 +51,7 @@ film) N="$1"; shift; size; rm -f "$P/film/$N.avi"
   godot userdata-film 540 --write-movie "$FILM/$N.avi" --fixed-fps 60 "$SCENE" -- "$@"; r=$?; told; [ $r = 0 ] || exit $r
   mp4 "$N" ;;
 mp4) mp4 "$1" ;;
+snap) size; godot userdata-film 540 --fixed-fps 60 "$SCENE" -- --shot="$1" --snap="$2"; r=$?; told | grep -E "ERROR|snap"; exit $r ;;
 shot) N="$1"; shift; exec bash "$0" film "$N" --shot="$N" "$@" ;;
 check) [ $# = 0 ] && set -- $(cd "$S/godot/tests/studio/shots" && ls *.json | sed 's/\.json$//'); W="$(mktemp -d)"; bad=0
   for n in "$@"; do   # (두 번은 나란히)
@@ -68,5 +70,5 @@ sheet) s="$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$FILM/$1
   ffmpeg -v error -y -i "$FILM/$1.mp4" -vf "fps=9/$s,scale=320:-2,tile=3x3" -frames:v 1 "$FILM/$1.jpg" && echo "../film/$1.jpg" ;;
 bench) size; R=(); [ "$2" = low ] && R=(--rendering-method gl_compatibility)   # (낮음은 게임도 가벼운 렌더러로 그림)
   godot userdata-film 300 "${R[@]}" res://tests/studio/pcbench.tscn -- --stage="$1" --draw --level="$2" --secs="${SECS:-20}"; told | tee -a "$P/film/bench.txt" ;;
-*) sed -n '2,15p' "$0" ;;
+*) sed -n '2,16p' "$0" ;;
 esac

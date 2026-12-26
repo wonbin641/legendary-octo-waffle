@@ -1,0 +1,6 @@
+{"note": "2-2: the giant of corpses", "stage": 22, "seed": 1, "from": 48, "who": "man",
+ "shots": [
+  {"kind": "still", "secs": 3, "on": "boss", "dist": 17, "up": -3, "fov": [62, 55]},
+  {"kind": "orbit", "secs": 3, "on": "boss", "turn": 45, "dist": 20, "fov": 55},
+  {"kind": "follow", "secs": 2.5, "up": 1.5, "back": 3.6}
+ ]}

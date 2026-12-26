@@ -10,6 +10,7 @@ extends "res://tests/fight.gd"
 ## degrees) --do="0:stampede;14:killall" (the game's own words for its tests, Main.command, at these seconds of the fight,
 ## --from's too) --intro (the film before the stage, by the game's own camera) --trace (how the fight stood each second: the
 ## same line again means the same fight again)
+## --title (the 초기화면 alone) --snap=2.5,4 (instead of a film: pictures at these seconds of it, ../film/steam/<shot>_<second>.png)
 ## The first second of every film is not part of it: the fight stands still while the briefing fades away. Cut it off (-ss 1).
 const STEP := 1.0 / 60.0
 const Cams := preload("res://tests/studio/cams.gd")
@@ -34,6 +35,7 @@ func _ready() -> void:
 	Store.ephemeral = true; Cloud.mute()   # (first of all: the player's save, settings and account are never touched)
 	_options()
 	main = load("res://main.tscn").instantiate(); add_child(main); await get_tree().process_frame
+	if o.has("title"): main.command("gfx " + str(o.level)); Music.off = true; main.to_title(); _after(); on = true; return
 	_begin()
 	if o.has("intro"): await _lead(); main.command("start %d intro" % int(o.stage)); on = true; _after(); return
 	while gf < int(o.get("skip", 0)): var dt := STEP * Engine.time_scale; _before(dt); main._process(dt)
@@ -94,7 +96,7 @@ func _after() -> void: var a := After.new(); a.studio = self; a.process_priority
 
 ## before the game's own frame
 func _process(delta: float) -> void:
-	if on: _before(delta)
+	if on and not o.has("title"): _before(delta)
 
 func _before(dt: float) -> void:
 	while not todo.is_empty() and gf >= int(todo[0][0] * 60.0): print("DO %s at %.2f s" % [todo[0][1], gf * STEP]); main.command(todo.pop_front()[1])
@@ -190,11 +192,23 @@ func _bare(hud: bool, hands: bool) -> void:
 
 func _light(at: Vector3) -> void: main.world._lamp_t = 0.0; main.world.update_world(0.0, main.time, at.x, at.z)   # (the lamps' lights and the moon's shadow about the camera, not the player)
 
+var snaps: Array = []
+func _snap() -> void:
+	var nm := "%s_%.2f.png" % [o.get("shot", "stage" + str(o.stage)), frames * STEP]; var last_one: bool = snaps.size() == 1; snaps.pop_front(); await RenderingServer.frame_post_draw
+	var dir := ProjectSettings.globalize_path("res://").path_join("../../film/steam").simplify_path(); DirAccess.make_dir_recursive_absolute(dir); var img := get_viewport().get_texture().get_image(); img.convert(Image.FORMAT_RGB8)
+	print("SHOT snap %s %s %s" % [nm, img.get_size(), "ok" if img.save_png(dir.path_join(nm)) == OK else "NOT saved"])
+	if last_one: on = false; get_tree().quit()
+
 func film() -> void:
 	if not on: return
-	if o.has("intro"):   # (the game's own picture, as it is)
+	if o.has("snap"):
+		if frames == 0: snaps = Array(str(o.snap).split(",")).map(func(q): return maxi(1, roundi(float(q) * 60.0)))
+		if not snaps.is_empty() and frames + 1 == snaps[0]: _snap.call_deferred()
+	if o.has("title"):   # (the game's name alone: without the boxes to press)
+		for b in main.ui.screens["title"].find_children("*", "Button", true, false): (b as Control).modulate.a = 0.0
+	if o.has("intro") or o.has("title"):   # (the game's own picture, as it is)
 		frames += 1
-		if main.state != "cutscene" and frames > 3 or frames >= int(float(o.secs) * 60.0): _end("DONE")
+		if o.has("intro") and main.state != "cutscene" and frames > 3 or frames >= int((float(o.secs) + (1.0 if o.has("title") else 0.0)) * 60.0): _end("DONE")
 		return
 	idle = 0.0 if main.state == "playing" else idle + STEP
 	if idle > 3.0: _end("OVER (the stage is %s)" % main.state); return   # (won, or its bag is being opened: there is no more fight to film)

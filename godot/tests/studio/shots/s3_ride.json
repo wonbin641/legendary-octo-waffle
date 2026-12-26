@@ -1,0 +1,7 @@
+{"note": "3: riding a zebra at full gallop", "stage": 3, "seed": 0, "from": 2, "who": "man", "bot": "run",
+ "shots": [
+  {"kind": "follow", "secs": 2.5, "back": 5, "side": 1.6, "up": 2.2, "fov": [60, 68]},
+  {"kind": "hero", "secs": 2.5, "from": -70, "turn": 50, "dist": 5, "up": 0.6},
+  {"kind": "follow", "secs": 2, "back": 0.5, "side": 5, "up": 1.6, "ahead": 1}
+ ],
+ "do": [[0.5, "bring zebra"], [0.52, "ride"]]}

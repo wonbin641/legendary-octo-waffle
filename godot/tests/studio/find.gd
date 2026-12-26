@@ -11,7 +11,7 @@ func _ready() -> void:
 		for i in 60: _before(STEP); main._process(STEP)
 		if main.state != "playing" and main.state != "cutscene": break
 		var near := 0; var close := 0; var box := 0; var boss := 0
-		if main.game.rm != null: near = main.game.rm.all.filter(func(f): return f.alive and not f.me and f.pos.distance_to(rig.me()) < 20.0).size()
+		if main.game.rm != null: near = main.game.rm.all.filter(func(f): return f.alive and not f.me and f.pos.distance_to(rig.me()) < 16.0).size()
 		else:
 			for e in main.enemies.list:
 				var d: float = e.pos.distance_to(main.player.pos)

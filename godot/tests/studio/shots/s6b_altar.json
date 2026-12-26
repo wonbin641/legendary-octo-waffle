@@ -1,0 +1,6 @@
+{"note": "6-B: peoples at war over the lava", "stage": 16, "seed": 2, "from": 76, "who": "man", "mode": "siege", "race": "orc",
+ "shots": [
+  {"kind": "follow", "secs": 2.5, "back": 3.8, "up": 2.0},
+  {"kind": "orbit", "secs": 3, "on": "enemy", "turn": 60, "dist": 4.5, "up": 0.5},
+  {"kind": "hero", "secs": 2, "turn": 50, "dist": 3.6}
+ ]}

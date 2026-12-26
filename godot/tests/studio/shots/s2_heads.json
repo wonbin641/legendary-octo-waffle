@@ -1,0 +1,5 @@
+{"note": "2: heads burst", "stage": 2, "seed": 2, "from": 36, "who": "man", "hand": 1.7,
+ "shots": [
+  {"kind": "third", "secs": 3},
+  {"kind": "orbit", "secs": 3, "on": "enemy", "turn": 50, "slow": 0.3, "dof": true}
+ ]}

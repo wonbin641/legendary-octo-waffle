@@ -1,0 +1,5 @@
+{"note": "6-1: peoples at war in the elves' wood", "stage": 10, "seed": 1, "from": 67, "who": "man", "mode": "siege", "race": "elf",
+ "shots": [
+  {"kind": "follow", "secs": 3, "back": 4.0, "up": 2.1},
+  {"kind": "orbit", "secs": 4, "on": "enemy", "turn": 40, "dist": 5, "up": 0.8}
+ ]}
