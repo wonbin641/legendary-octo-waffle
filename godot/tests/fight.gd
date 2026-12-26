@@ -84,7 +84,7 @@ func _harness(name: String, ok: bool, info = "") -> void:
 # twice), 6-2 twice, 6-A's raid and its keys, 6-1's battle keys, the keys on your own there (6-1's swap keys until stage 6's law), the toy flamethrower, the toy slingshot's
 # shot, the ruler's swing, falling, the coins' continue screen, stage 6's law from its oath to the elf's scope, what the dwarf's run leaves, the film 5-2 begins with (1.102.0), the elf's and the orc's skills, the demon's wings and whisper (1.107.0), 1-3's duel with real keys (1.107.0), the film 5-2 ends with and the medicines it gives you ((다음 버전))
 const PIECES := ["fight 1", "fight 6", "fight 5", "fight 24", "duelkeys", "fight 2", "fight 21", "fight 22", "endless", "fight 3", "fight 7", "fight 8", "fight 4", "fight 14", "fight 9", "fight 10", "fight 16", "fight 17", "fight 19", "fight 20",
-	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "cplain elf 700 end", "cplain dwarf 260 part", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "lonekeys", "third 1", "third 2", "third 4", "third 9", "third 24", "view3 camera", "view3 hands", "view3 keys", "view3 places", "view3 posts", "flame", "sling", "ruler", "death", "coin", "sink", "law", "forge", "giant", "skills", "demon", "secret", "potion"]
+	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "cplain elf 700 end", "cplain dwarf 260 part", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "lonekeys", "third 1", "third 2", "third 4", "third 9", "third 24", "view3 camera", "view3 hands", "view3 keys", "view3 places", "view3 posts", "flame", "sling", "ruler", "death", "coin", "sink", "law", "forge", "giant", "skills", "demon", "secret", "potion", "guide"]
 const FINAL_PIECES := ["flame", "sling", "keys", "cplain elf 700 end", "cplain dwarf 260 part", "raid elf 700"]   # those with a final check in them (final_check): all that the final test plays
 # a piece's seed, where it is not the usual one (7000 + the stage; 7300 + the mode; 7400 + the people) but that plus this.
 # Each piece is the same fight on every run and every computer, but how well the bot does is luck: measured over ten seeds,
@@ -145,6 +145,7 @@ func _ready() -> void:
 		"endless": _endless_run()
 		"secret": _secret_run()
 		"potion": _potion_run()
+		"guide": _guide_run()
 		_: _tell("a piece called " + one, false)
 	var v: Array = watch.verdicts(told + left)
 	_harness("the piece \"%s\" heard no script error and no engine error that a check did not expect, and told its checks" % one, v[0][1] and v[1][1], "%s; %d checks told%s" % [watch.said(), told, ", %d left to the final test" % left if left > 0 else ""])
@@ -1277,6 +1278,38 @@ func _secret_run() -> void:
 		and after == ["gameover", "", true, "over", "작아지는 약과 돌아오는 약을 얻었습니다 · 다음 싸움부터 Y 키로 마십니다", true, true, 1.0, 0], [won, mine, kept, midway, ask, t1, after, plain])
 	check("...cleared again the film plays again, to its end or to a click, nothing is given twice and nothing asked a second time, and she is in your ear for the fight; left for the 메인메뉴 in the middle of it, or with the question open, nothing of either stays (and it will be asked again), and a fall shows none of it",
 		twice == [true, true, true, "cutscene", "secret", "gameover", "over", true, true, true, false, true, "gameover", "over"] and absf(t0 - GiantSecret.length()) < 0.8 and gone == [true, "menu", false, true, true, true, 1.0, true, "menu", false, false, true, true, false] and not seen.has("cutscene") and seen[-1] == "over", [twice, t0, GiantSecret.length(), gone, seen])
+
+## 거인의 부인's words and the game's own hints ((다음 버전); Guide, GuideUi), on a phone's screen as low as there are and on a computer's: which
+## of the two goes first, and that they never stand on one another
+func _guide_run() -> void:
+	Store.save.cleared = [9, Store.ST_TOY_BATH]; Store.fix_save(); Store.settings.guide = true; Store.settings.seen = {"guide": true, "view": true, "map": true, "potion": true}; main.command("start 9")
+	if main.state == "cutscene": main.cut.skip()
+	_alone(); main.player.chute = false; _frames(20); var G := Guide.me; G.rules.clear(); var u: GuideUi = main.hud.get_node("GuideUi"); var hud = main.hudd; const SAYS := "팔다리를 먼저 부수세요 · 절반이 깎이면 사라집니다"; var both := [0, 0]
+	var step := func(calm: bool, hot := false) -> void:
+		if calm: G.order("calm", "벽 뒤에 숨었어요. 옆으로 돌아가세요", 2.0)
+		if hot: G.order("hot", "오른쪽으로 피하세요!", 3.0, {"urgent": true})
+		_frames(1); u._process(DT); both[0] += int(u.plate.visible and hud.hint_t > 0.0)
+		if main.look_mode == "touch" and u.plate.visible and hud.hint_t > 0.0 and not GuideUi.over and u._at.intersects(u._said()): both[1] += 1
+	var till := func(key: String, most := 6.0) -> float:   # (the seconds until she says it)
+		var t := 0.0
+		while str(G.now.get("key", "")) != key and t < most: step.call(key == "calm"); t += DT
+		return t
+	# ---- a phone's, as low as there are
+	main.look_mode = "touch"; main.hud.size = Vector2(740, 320); G.hush(); G._quiet = 9.0; hud.hint(SAYS, 1.5); var waited: float = till.call("calm"); var row := [waited > 1.4 and waited < 1.6, hud.hint_t <= 0.0]
+	for i in 30: step.call(true)
+	hud.hint(SAYS, 1.0); step.call(true); row.append_array([G.now.is_empty(), u.plate.visible, u._at.intersects(u._said())]); var again: float = till.call("calm"); row.append(again > Guide.GAP - 0.1 and again < Guide.GAP + 0.3)
+	G.hush(); hud.hint(SAYS, 1.2); step.call(false); step.call(false, true); step.call(false); row.append_array([str(G.now.get("key", "")), GuideUi.over]); var left: float = hud.hint_t; var held := 0
+	while GuideUi.over and held < 300: step.call(false); held += 1
+	row.append_array([absf(hud.hint_t - left) < DT * 1.5, held * DT > 1.5 and held * DT < 2.4]); var rest := 0
+	while hud.hint_t > 0.0 and rest < 300: step.call(false); rest += 1
+	row.append(absf(rest * DT - left) < DT * 2.5)
+	G.hush(); hud.hint(SAYS, 1.2); step.call(false); Guide.tell("이 문은 제가 열 수 있어요"); step.call(false); step.call(false); row.append_array([str(G.now.get("key", "")), GuideUi.over]); var phone: Array = both.duplicate()   # (a story's line, said but once: as an urgent one)
+	# ---- a computer's: room for both, the calm one waits all the same
+	main.look_mode = "drag"; main.hud.size = Vector2(1280, 720); G.hush(); G._quiet = 9.0; G._rec.clear(); G._hot_t = -99.0; hud.hint(SAYS, 1.0); step.call(true); var pc := [G.now.is_empty()]; step.call(true, true); step.call(false); left = hud.hint_t; for i in 6: step.call(false)
+	pc.append_array([str(G.now.get("key", "")), GuideUi.over, u.plate.visible, absf(left - hud.hint_t - 6 * DT) < 0.001, u._at.position.y > 720.0 * 0.5 + 58.0 + 26.0])
+	check("거인의 부인's words and the game's own never stand on one another ((다음 버전)): a calm line of hers waits till the game's hint is gone, one being read as a hint comes to that place is broken off and said anew after it; an urgent one, or a story's, is said at once, and a hint it would lie on steps aside and goes on after it, none of its time lost (a phone's screen of 740 by 320 in stage 5); on a computer's there is room for both",
+		row == [true, true, true, false, true, true, "hot", true, true, true, true, "told", true] and phone[1] == 0 and pc == [true, "hot", false, true, true, true], [row, phone, pc, snappedf(waited, 0.01), snappedf(again, 0.01), held, rest])
+	main.command("menu")
 
 ## 작아지는 약 and 돌아오는 약 as a player drinks them ((다음 버전), C-ㄹ-11; what they do is run.gd's _potions): nothing by Y before 5-2 is
 ## cleared; then five seconds with the hands full, from your own eye and from behind, by the key and by the pad (its D-pad up, in the

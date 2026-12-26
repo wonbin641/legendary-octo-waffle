@@ -234,7 +234,8 @@ func _kdoor() -> void:
 	ks.quad(Vector3(x0, h, Z), Vector3(x0, h, Z + 0.6), Vector3(x1, h, Z + 0.6), Vector3(x1, h, Z), Vector3.DOWN, c.darkened(0.12))
 	var zf := Z + 0.12; var sw := 1.55; var xm := (x0 + x1) / 2.0
 	ks.box(Vector3(x0, 0.05, zf + 0.15), Vector3(x1, h, Z + 0.6), c.darkened(0.04), 0, 0.0, Vector2.ZERO, 16)
-	for s in [[x0, x0 + sw], [x1 - sw, x1], [xm - 0.7, xm + 0.7]]: ks.box(Vector3(s[0], 0.05, zf), Vector3(s[1], h, zf + 0.15), c, 1, 0.07)
+	for s in [[x0, x0 + sw], [x1 - sw, x1]]: ks.box(Vector3(s[0], 0.05, zf), Vector3(s[1], h, zf + 0.15), c, 1, 0.07)
+	for s in [[2.6, 13.6], [15.6, h - sw]]: ks.box(Vector3(xm - 0.7, s[0], zf), Vector3(xm + 0.7, s[1], zf + 0.15), c, 1, 0.07)   # (the middle one between the rails: over them the two flickered in one another)
 	for r in [[0.05, 2.6], [13.6, 15.6], [h - sw, h]]: ks.box(Vector3(x0 + sw, r[0], zf), Vector3(x1 - sw, r[1], zf + 0.15), c, 0, 0.07)
 	for p in [[x0 + sw, xm - 0.7, 2.6, 13.6], [xm + 0.7, x1 - sw, 2.6, 13.6], [x0 + sw, xm - 0.7, 15.6, h - sw], [xm + 0.7, x1 - sw, 15.6, h - sw]]:
 		ks.box(Vector3(p[0] + 0.4, p[2] + 0.4, zf + 0.06), Vector3(p[1] - 0.4, p[3] - 0.4, zf + 0.16), c.lightened(0.03), 0, 0.24)
@@ -1144,11 +1145,11 @@ func shaker(at: Vector3, salt: bool) -> void:
 	k("ceramic").lathe(at, PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.6, 0.0), Vector2(0.6, 0.1), Vector2(0.52, 0.9), Vector2(0.56, 1.5), Vector2(0.5, 1.62)]), Color("f3f1ea") if salt else Color("494340"), 18)
 	k("chrome").lathe(at + Vector3(0, 1.6, 0), PackedVector2Array([Vector2(0.52, 0.0), Vector2(0.55, 0.08), Vector2(0.5, 0.4), Vector2(0.28, 0.56), Vector2(0.0, 0.6)]), CHROME_C, 18)
 	for i in (5 if salt else 3): k("paint", true).disc(at + Vector3(cos(TAU * i / 5.0) * 0.14, 2.205, sin(TAU * i / 5.0) * 0.14), 0.045, Color("202022"), 6)
-## the robot vacuum's dock against the south wall: black, its sloped front with two contacts, a light
+## the robot vacuum's dock against the south wall: dark grey (black, it was a hole in the wall at 낮음), its sloped front with two contacts, a light
 func dock(lo: Vector3, hi: Vector3) -> void:
 	if not live(): return
 	xf = Transform3D(Basis(Vector3.UP, -PI / 2.0), Vector3(hi.x, 0.0, 0.0))
-	k("plastic").extrude(PackedVector2Array([Vector2(lo.z, 0.0), Vector2(hi.z, 0.0), Vector2(hi.z, hi.y), Vector2(hi.z - 1.6, hi.y), Vector2(lo.z + 0.25, 0.5), Vector2(lo.z, 0.35)]), hi.x - lo.x, Color("26282b"))
+	k("plastic").extrude(PackedVector2Array([Vector2(lo.z, 0.0), Vector2(hi.z, 0.0), Vector2(hi.z, hi.y), Vector2(hi.z - 1.6, hi.y), Vector2(lo.z + 0.25, 0.5), Vector2(lo.z, 0.35)]), hi.x - lo.x, Color("5a5e65"))
 	xf = Transform3D.IDENTITY
 	var mx := (lo.x + hi.x) / 2.0
 	for s in [-1.0, 1.0]: k("chrome", true).box(Vector3(mx + s * 1.6 - 0.5, 0.36, lo.z + 0.2), Vector3(mx + s * 1.6 + 0.5, 0.42, lo.z + 0.9), CHROME_C, 0, 0.03)

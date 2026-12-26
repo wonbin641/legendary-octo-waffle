@@ -11,6 +11,7 @@ extends Node
 ## - What she has told you often she tells you ever more seldom; hurt by it all the same, you hear it again the next time. And she
 ##   leaves you air: between two urgent ones BEAT, and quiet between the calm ones. Only what matters most (HEAVY: a boss's blow on
 ##   its way to where you stand, a jump) she tells you every time.
+## - The game's own words go first (its hints, which it says but once): a calm line waits till they are gone.
 ## - Any other stage has her too: Guide.rule(stage, func(G: Guide) -> void: G.order("key", "line", 2.0, {…})), looked at five times a
 ##   second, or Guide.tell("line") from anywhere. What she would choose for you goes into main.ask_choice's "advice" and "why" (Choice).
 
@@ -24,6 +25,7 @@ const EVERY := 16.0; const URGENT := 4.6        # a line (its key) comes again a
 const TIRED := 0.6; const MOST := 6.0           # ...so much more of that each time it has been said, up to so many times as long
 const SORE := 1.2                               # hurt so soon after a danger she knows of: that danger's line is as if said but once
 const PRAISE := 45.0                            # a danger she has told you of gone by, and you unhurt: a word of praise, so often at most
+const TOLD := 99.0                              # how much a line of its own matters (tell): before every order
 const LONGEST := 28; const SHORT := 16          # how many letters a line has at most, an urgent one (the checks)
 const WELL := ["잘하셨어요!", "바로 그거예요!", "훌륭해요!"]
 
@@ -87,7 +89,7 @@ func order(key: String, text: String, prio := 1.0, o := {}) -> void:
 ## a line of its own, at once (another stage's, a story's): over whatever she is saying
 static func tell(text: String, o := {}) -> void:
 	if me == null or not on(): return
-	me._say({"key": str(o.get("key", "told")), "text": text, "prio": 99.0, "urgent": bool(o.get("urgent", false)), "at": o.get("at", Vector3.INF), "foe": o.get("foe"), "for": float(o.get("for", 0.0)), "danger": false})
+	me._say({"key": str(o.get("key", "told")), "text": text, "prio": TOLD, "urgent": bool(o.get("urgent", false)), "at": o.get("at", Vector3.INF), "foe": o.get("foe"), "for": float(o.get("for", 0.0)), "danger": false})
 static func lasts(text: String) -> float: return maxf(LEAST, 1.0 + text.length() * LETTER)
 func _say(b: Dictionary) -> void:
 	var r: Dictionary = _rec.get(b.key, {"n": 0, "at": 0.0}); r.n += 1; r.at = clock; _rec[b.key] = r; told.push_back([clock, b.key, b.text]); if told.size() > 400: told.pop_front()
@@ -96,11 +98,18 @@ func _say(b: Dictionary) -> void:
 	if b.urgent: _hot_t = clock; _hot_p = float(b.prio)
 	Snd.play("guide_now" if b.urgent else "guide_say", 0.62 if b.urgent else 0.5, null, true)
 func hush() -> void: now = {}; _best = {}; _quiet = 0.0
+## a calm line broken off before you could read it, the game having a word of its own to say just there (GuideUi): as if not said yet
+func unsay() -> void:
+	var r: Dictionary = _rec.get(now.get("key", ""), {})
+	if not r.is_empty():
+		r.n = int(r.n) - 1; r.at = clock - EVERY * MOST
+		if int(r.n) <= 0: _rec.erase(now.key)
+	now = {}; _quiet = 0.0
 func _pick() -> void:
 	if _best.is_empty(): return
 	var b := _best; _best = {}
 	if now.is_empty():
-		if b.urgent or _quiet >= GAP: _say(b)
+		if b.urgent or (_quiet >= GAP and not GuideUi.reads()): _say(b)
 	elif b.urgent and not (now.urgent and (float(now.t) < HOLD * (0.55 if float(b.prio) > float(now.prio) else 1.0) or (now.key == b.key and now.text == b.text))): _say(b)
 
 # ---------------- once a frame ----------------

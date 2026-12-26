@@ -185,7 +185,7 @@ render_mode cull_disabled, fog_disabled, %s;
 #define %s
 uniform sampler2D hair_tex : filter_linear_mipmap_anisotropic, repeat_disable;
 %s
-uniform vec4 gust = vec4(0.0); uniform float clock_ = 0.0;
+uniform vec4 gust = vec4(0.0); uniform float clock_ = 0.0; uniform float coarse = 0.0;   // coarse: 낮음, where nothing smooths an edge
 %s
 varying vec3 way_; varying vec4 col_;
 void vertex() {
@@ -201,6 +201,9 @@ void fragment() {
 	a *= still.y > 40.45 ? 1.0 : still.y < 39.70 ? 0.55 : 0.85;
 #endif
 	float far_ = clamp(length(fwidth(UV * vec2(1536.0, 1024.0))) * 0.35 - 0.3, 0.0, 1.0); a = clamp(a * (1.0 + far_ * 0.6), 0.0, 1.0);
+#ifdef BLOWN
+	if (coarse > 0.5 && at.x > 0.370 && at.x < 0.519 && fwidth(UV.x) * 1536.0 > 1.3) discard;   // (a single hair thinner than a dot of the screen falls apart into black ones there: none of it then)
+#endif
 #ifdef SOLID
 	if (a < 0.52) discard;
 #else
@@ -240,7 +243,7 @@ static func shader(which: String) -> Shader:
 	return _sh[which]
 static func _strands(which: String, kind: String, v: String, r: String) -> String:
 	var soft := which.ends_with("_soft"); var c := HAIR % ["blend_mix, depth_draw_never, shadows_disabled" if soft else "depth_draw_opaque", kind + ("\n#define SOFT" if soft else "\n#define SOLID"), r, v]
-	if kind == "FRINGE": c = c.replace(c.substr(c.rfind("void vertex()"), c.find("void fragment()") - c.rfind("void vertex()")), "").replace("uniform vec4 gust = vec4(0.0); uniform float clock_ = 0.0;\n", "")
+	if kind == "FRINGE": c = c.replace(c.substr(c.rfind("void vertex()"), c.find("void fragment()") - c.rfind("void vertex()")), "").replace("uniform vec4 gust = vec4(0.0); uniform float clock_ = 0.0; uniform float coarse = 0.0;   // coarse: 낮음, where nothing smooths an edge\n", "")
 	return c
 
 const NEAR_R := 3.4; const MID_R := 9.0   # (metres from the lens to her, she 1.65 m tall, seen at 40 degrees: the finest mesh, the middle one)
@@ -254,7 +257,7 @@ static func make(parent: Node3D, tall := TALL_M) -> Rig:
 		var m := ShaderMaterial.new(); m.shader = shader(nm); m.set_shader_parameter("soft_", 0.12 if Gfx.fplus else 0.34)
 		for t: String in need[nm]: m.set_shader_parameter(t, pics[t])
 		if not nm.begins_with("hair"): m.set_shader_parameter("shifts", sh); m.set_shader_parameter("of_", sh.get_meta("of")); r.mats.push_back(m)
-		else: r.locks.push_back(m)
+		else: r.locks.push_back(m); m.set_shader_parameter("coarse", float(not _fine))
 	r.mats[2].next_pass = r.mats[5]; r.locks[0].next_pass = r.locks[1]; r.mats[5].render_priority = 1; r.mats[4].render_priority = 2; r.locks[1].render_priority = 1
 	for i in 4:   # (the last: what casts her shadow)
 		var mi := MeshInstance3D.new(); mi.name = ["Near", "Middle", "Far", "Shade"][i]; mi.mesh = _mesh[[0, 1, 2, 1][i]]; mi.custom_aabb = AABB(Vector3(-50, -30, -60), Vector3(100, 100, 120)); mi.visible = i == 3

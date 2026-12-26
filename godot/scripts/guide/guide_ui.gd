@@ -10,15 +10,17 @@ const SYLLABLE := 0.115             # how long her mouth takes for one (s)
 const FADE := Vector2(0.14, 0.30)   # in, out (s)
 const ROOM := 240.0                 # it lies where there is so much room from side to side at the least: lower down than that, over what leaves it less
 static var _tex: Texture2D = null
+static var me: GuideUi = null
+static var over := false            # an urgent one of hers (or a story's, Guide.tell) lies where that line stands (a small touch screen, in stage 5's rooms): it steps aside so long, and goes on after her (Hud)
 
 var m                               # Main: its game, its camera, its safe edges
 var line := {}                      # what is on the plate (Guide.now; and it a moment longer, going out)
 var a := 0.0; var t := 0.0
 var plate: Control; var ring: Control
-var _sig := []; var _rows := []; var _at := Rect2()
+var _sig := []; var _rows := []; var _at := Rect2(); var _hint := []
 
 static func make(main) -> GuideUi:
-	var u := GuideUi.new(); u.name = "GuideUi"; u.m = main; u.set_anchors_preset(Control.PRESET_FULL_RECT); u.mouse_filter = Control.MOUSE_FILTER_IGNORE; main.hud.add_child(u)
+	var u := GuideUi.new(); u.name = "GuideUi"; u.m = main; me = u; u.set_anchors_preset(Control.PRESET_FULL_RECT); u.mouse_filter = Control.MOUSE_FILTER_IGNORE; main.hud.add_child(u)
 	u.ring = u._part(u._draw_ring); u.plate = u._part(u._draw_plate); return u
 func _part(paint: Callable) -> Control:
 	var c := Control.new(); c.set_anchors_preset(Control.PRESET_FULL_RECT); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; c.visible = false; c.draw.connect(paint); add_child(c); return c
@@ -72,8 +74,21 @@ func _avoid() -> Array:
 	if touch: for b: Array in m._touch_buttons().values(): out.push_back(Rect2((b[0] as Vector2) - Vector2.ONE * float(b[1]), Vector2.ONE * float(b[1]) * 2.0))
 	return out
 
+## does a line of the game's own stand on the screen? Her calm ones wait till it is gone (Guide._pick)
+static func reads() -> bool: return me != null and is_instance_valid(me) and me.m.hudd.hint_t > 0.0
+## where the game's own line stands on a touch screen in stage 5's rooms (ToyHud.line)
+func _said() -> Rect2:
+	var sig := [m.hudd.hint_text, size, m.v3.up_now]
+	if _hint.is_empty() or _hint[0] != sig:
+		var b := Rect2()
+		for r: Array in ToyHud.line_rows(m.hudd.hint_text, size, m.v3.up_now, m._touch_rects().pad, m._touch_buttons()):
+			var w := ToyKit.width(r[0], ToyHud.LINE_FS); var q := Rect2(float(r[1]) - w * 0.5, r[2], w, ToyHud.LINE_ROW); b = q if b.size.x <= 0.0 else b.merge(q)
+		_hint = [sig, b]
+	return _hint[1]
+
 # ---------------- once a frame ----------------
 func _process(dt: float) -> void:
+	over = false
 	var g := Guide.me; var n: Dictionary = g.now if g != null and Guide.on() else {}
 	if not n.is_empty(): line = n; t = float(n.t); a = minf(a + dt / FADE.x, 1.0) if not Ui.calm else 1.0
 	else: a = maxf(a - dt / FADE.y, 0.0); t += dt
@@ -82,9 +97,14 @@ func _process(dt: float) -> void:
 	if ring.visible: ring.queue_redraw()
 	if not plate.visible: _sig = []; return
 	var sig := [line.text, size, snappedf(a, 0.1), look(), m.look_mode]
-	if sig == _sig: return
 	if _sig.is_empty() or _sig[0] != sig[0] or _sig[1] != sig[1]:
 		var l := lay(size, str(line.text), m.f_bold, _avoid(), Hud.heat_rect(size, m.look_mode == "touch").position.y - 30.0); _at = l[0]; _rows = l[1]; _fs = l[2]
+	if m.hudd.hint_t > 0.0 and m.look_mode == "touch" and Store.is_toy(m.game.stage) and _at.grow(3.0).intersects(_said()):
+		if line.urgent or float(line.prio) >= Guide.TOLD: over = true
+		else:   # (and she is quiet at once)
+			if not n.is_empty(): g.unsay()
+			line = {}; a = 0.0; _sig = []; plate.visible = false; ring.visible = false; return
+	if sig == _sig: return
 	_sig = sig; plate.queue_redraw()
 var _fs := 16
 func look() -> int: return 3 if fmod(t + 1.7, 3.4) < 0.12 else mouth(str(line.text), t - 0.12)
@@ -113,10 +133,11 @@ func _draw_ring() -> void:
 		var r := clampf(260.0 / maxf(d, 4.0), 13.0, 26.0) + beat * 3.0
 		ring.draw_arc(p, r, 0.0, TAU, 36, Color(0, 0, 0, 0.5 * k), 5.0, true); ring.draw_arc(p, r, 0.0, TAU, 36, Color(BRASS, k), 2.4, true); ring.draw_circle(p, 2.6, Color(PALE, k), true, -1.0, true)
 		for i in 4: var u := Vector2.from_angle(PI * 0.25 + PI * 0.5 * i); ring.draw_line(p + u * (r + 3.0), p + u * (r + 9.0), Color(BRASS, k), 2.4, true)
-		_words(text, p + Vector2(0, r + 20.0), k)
+		_words(text, p + (Vector2(0, r + 20.0) if not _at.grow(4.0).has_point(p + Vector2(0, r + 16.0)) else Vector2(0, -r - 9.0)), k)   # (over it, where her plate lies under it)
 	else:
 		var w := atan2(v.x, -v.z); var o := Vector2(sin(w), -cos(w)); var wide := size.x * 0.155 if m.look_mode == "touch" else minf(size.x * 0.30, 300.0)   # (a touch screen's buttons begin there)
 		var q := c + Vector2(o.x * wide, o.y * size.y * 0.27) + o * beat * 4.0; var s := o.orthogonal(); var z := 1.0 if m.look_mode == "touch" else 1.35
+		if _at.grow(17.0 * z).has_point(q): q.y = _at.position.y - 17.0 * z   # (a low screen: just over her plate, not under it)
 		var tri := PackedVector2Array([q + o * 15.0 * z, q - o * 6.0 * z + s * 12.0 * z, q - o * 1.0 * z, q - o * 6.0 * z - s * 12.0 * z])
 		ring.draw_colored_polygon(PackedVector2Array([tri[0] + Vector2(1.5, 2), tri[1] + Vector2(1.5, 2), tri[2] + Vector2(1.5, 2), tri[3] + Vector2(1.5, 2)]), Color(0, 0, 0, 0.5 * k)); ring.draw_colored_polygon(tri, Color(BRASS, k)); _words(text, q - o * 24.0 * z + Vector2(0, 5), k)
 func _words(text: String, at: Vector2, k: float) -> void:

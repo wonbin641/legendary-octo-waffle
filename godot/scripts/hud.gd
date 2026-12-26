@@ -211,7 +211,7 @@ func update(dt: float) -> void:
 	var hg: Guns = m.guns if m != null else null   # the heat bar: up at once while the machine gun is warm in your hands, gone in half a second once cold
 	var hw := 1.0 if hg != null and hg.warm() else 0.0
 	heat_a = move_toward(heat_a, hw, dt / (0.1 if hw > heat_a else 0.5))
-	if hint_t > 0.0: hint_t -= dt
+	if hint_t > 0.0 and not GuideUi.over: hint_t -= dt   # (over: the giant's wife's urgent word lies there for a moment, (다음 버전))
 	# the red behind health: it waits a quarter second, then slides down to the health in 0.6 s
 	var f: float = clampf(m.player.hp / m.player.max_hp, 0.0, 1.0)
 	if ghost < f: ghost = f; ghost_wait = 0.0
@@ -350,6 +350,7 @@ func draw(ci) -> void:
 	if ht != "" and hint_at == "map" and touch and not toy_on: _map_tip(ci, s, ht); ht = ""
 	if ht == "" and g.duel == null and int(st.mag) == 0 and float(st.reserve) > 0.0 and guns.reload_t <= 0.0: ht = "장전 버튼을 누르세요" if touch else m.press_by("reload") + " 재장전"
 	if ht == "" and not touch: ht = m.key_hint()
+	if GuideUi.over: ht = ""
 	var hx: float = c.x + (_w(f_mono, ht, 13) * 0.5 + 10.0 if ht != "" and m.v3.up_now else 0.0)   # (3인칭, 1.95.0: to the right of the crosshair, off the hero)
 	if ht != "" and toy_on and touch: toy.line(ci, ht, s, m.v3.up_now, m._touch_rects().pad, m._touch_buttons())
 	elif ht != "" and toy_on: toy.words(ci, ht, hx, c.y + 58, 13)
