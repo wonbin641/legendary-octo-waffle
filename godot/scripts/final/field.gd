@@ -14,6 +14,7 @@ const SPAN := [2.0, 2.6, 2.4, 3.0, 2.6, 1.6, 1.9, 1.9, 2.2, 1.8, 2.4, 2.2, 2.6, 
 ## and many (sandbags, wheels) is there twice, fine as far as FINE (tools/field's grade 3) and plain from there on (grade 4)
 const REACH := [0.0, 150.0, 55.0]
 const FINE := 30.0
+const HEART := 600.0      # (cubic metres: from here on a solid house gets a block in it that throws its shadow)
 ## how far off a tree is still a tree, with its branches and leaves; further it is a picture of itself. And the grass on the ground
 const TREE_NEAR := 62.0
 const GRASS_NEAR := 40.0
@@ -85,7 +86,9 @@ func _mesh(mesh: Mesh, m: Material, name: String) -> MeshInstance3D:
 	var mi := MeshInstance3D.new(); mi.mesh = mesh; mi.material_override = m; mi.name = name; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; G.add_child(mi); return mi
 ## a stand-in that is never seen itself and casts the shadow of what is drawn, or not drawn, in its place
 func _shade_of(mesh: Mesh, m: Material, name: String) -> MeshInstance3D:
-	var mi := _mesh(mesh, m, name + "_shade"); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; mi.layers = Gfx.stand_layers(true); return mi
+	var mi := _mesh(mesh, m, name + "_shade"); mi.layers = Gfx.stand_layers(true)      # (the light renderer's shadow picture is an ordinary camera's: it draws nothing that only throws shadows)
+	if Gfx.fplus: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	return mi
 func _meshes() -> void:
 	stone = FieldArt.stone(); stone_in = FieldArt.stone(true); var near := _near(); var pairs := {}
 	for e: Dictionary in plan.meshes:
@@ -110,24 +113,45 @@ func _meshes() -> void:
 			var q: Array = pairs[z][l]; var mi := _mesh(q[0], q[1], q[2]); mi.custom_aabb = box
 			if l == 3: mi.visibility_range_end = cut; continue
 			mi.visibility_range_begin = cut; _shade_of(q[0], q[1], q[2])
+	_hearts()
+## the big houses' insides are not built: with nothing in there the sun came in by the cracks round the windows at the back and lay in
+## stripes on the shaded ground before the door. A block in each, a little smaller than the house, that only throws a shadow
+func _hearts() -> void:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for b: Array in plan.boxes:
+		var a := Vector3(b[0], b[1], b[2]); var s := Vector3(b[3], b[4], b[5]) - a
+		if str(b[6]) != "concrete" or s.x * s.y * s.z < HEART: continue
+		var m := BoxMesh.new(); m.size = s - Vector3(0.8, 0.4, 0.8); st.append_from(m, 0, Transform3D(Basis.IDENTITY, a + s * 0.5 - Vector3(0, 0.2, 0)))
+	_shade_of(st.commit(), StandardMaterial3D.new(), "Hearts")
 ## the things that stand and lie about: of each kind a crowd in every quarter of the base
 func _things() -> void:
-	var m := FieldArt.prop(); var near := _near()
+	var m := FieldArt.prop(); var near := _near(); var dim := not Gfx.fplus
 	for k: String in plan.props:
 		var mesh: Mesh = load(FieldArt.DIR + "prop_" + k.to_lower() + ".res"); var by := {}
 		for q: Dictionary in plan.props[k]:
 			var z := "%s_%d" % [q.zone, int(q.lod)]
+			if in_room(q.m[9], q.m[10], q.m[11]):
+				q = _homely(q); if dim and q.sun < 0.5: z += "_in"
 			if not by.has(z): by[z] = []
 			by[z].push_back(q)
 		for z: String in by:
-			var list: Array = by[z]; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = mesh; mm.instance_count = list.size(); var mid := Vector3.ZERO
+			var list: Array = by[z]; var inside := z.ends_with("_in"); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = mesh; mm.instance_count = list.size(); var mid := Vector3.ZERO
 			for q: Dictionary in list: mid += Vector3(q.m[9], q.m[10], q.m[11]) / list.size()
 			var r := 0.0
 			for i in list.size():
 				var q: Dictionary = list[i]; var a: Array = q.m; var t := Transform3D(Vector3(a[0], a[1], a[2]), Vector3(a[3], a[4], a[5]), Vector3(a[6], a[7], a[8]), Vector3(a[9], a[10], a[11]) - mid); r = maxf(r, t.origin.length())
 				mm.set_instance_transform(i, t); mm.set_instance_color(i, Color8(int(q.side[0]), int(q.side[1]), int(q.side[2]))); mm.set_instance_custom_data(i, Color(q.up[0] / 255.0, q.up[1] / 255.0, q.up[2] / 255.0, q.sun))
-			var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = m; mi.name = "Prop_%s_%s" % [k, z]; mi.position = mid; G.add_child(mi); MoonShadow.caster(mi)
+			var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = FieldArt.prop(true) if inside else m; mi.name = "Prop_%s_%s" % [k, z]; mi.position = mid; G.add_child(mi)
+			if not inside: MoonShadow.caster(mi)
 			mi.visibility_range_end = clampf(mesh.get_aabb().size.length() * SEEN, 22.0, 220.0) * near + r
+
+func in_room(x: float, y: float, z: float) -> bool: return plan.rooms.any(func(r: Array) -> bool: return x > r[0] and x < r[3] and z > r[2] and z < r[5] and y < r[4])
+## the light of a thing in a room: its sides get twice as much, as from walls close by, and its top is not left black where
+## something stands on it (the bake asks at one spot only, and that spot was covered)
+func _homely(q: Dictionary) -> Dictionary:
+	var e := q.duplicate(); e.side = q.side.map(func(v: float) -> float: return minf(v * 1.4, 255.0))
+	if q.up[0] + q.up[1] + q.up[2] < 30.0: e.up = e.side.map(func(v: float) -> float: return minf(v * 1.1, 255.0))
+	return e
 
 # ---------------- what grows ----------------
 ## the trees within the fence, each a shape as far as TREE_NEAR and a picture of itself beyond; the hedges
