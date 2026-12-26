@@ -8,6 +8,7 @@ extends Node
 ##   godot --headless --path godot res://tests/room_light_bake.tscn -- --bathroom
 ## and 5-3's living room (1.90.0; 5-4's till 1.92.0) into res://data/living_light.res:
 ##   godot --headless --path godot res://tests/room_light_bake.tscn -- --living
+## `-- --round` only writes the four files again in fewer steps (_step). Then ./tools/pack_res.sh on whichever was written.
 ## About a minute on four cores. Each cell of the grid looks out in DIRS directions (a Fibonacci sphere turned a little
 ## for each cell, from its own seed, so the same room always gives the same light), each direction as open as far as it
 ## gets before it meets a face, up to RoomLight.REACH (all of it past that). Cells inside something (more than two thirds of
@@ -23,6 +24,11 @@ var vals: Array = []    # per layer: PackedFloat32Array of 6 lobes per cell, and
 var lock := Mutex.new()
 
 func _ready() -> void:
+	if OS.get_cmdline_user_args().has("--round"):   # (the four files as they are, their numbers in as many steps as `_step` gives: no light is worked out again)
+		for q: String in ["room", "kitchen", "bathroom", "living"]:
+			var d := load(RoomLight.path_of(q)) as RoomLight; for i in d.pos.size(): d.pos[i] = _step(d.pos[i] / 255.0); d.neg[i] = _step(d.neg[i] / 255.0)
+			print("room light: rounded ", RoomLight.path_of(q), " ", ResourceSaver.save(d, RoomLight.path_of(q), ResourceSaver.FLAG_COMPRESS))
+		get_tree().quit(); return
 	Store.ephemeral = true; Cloud.mute()
 	var main = load("res://main.tscn").instantiate(); add_child(main)
 	for i in 3: await get_tree().process_frame
@@ -43,6 +49,10 @@ func _ready() -> void:
 	print("room light: rays done in %.1f s" % ((Time.get_ticks_msec() - t0) / 1000.0))
 	_finish(sig)
 	get_tree().quit()
+
+## how open, 0 to 255, in 64 steps ((다음 버전)): what 48 rays say of a place is itself several times less sure than one of them
+## (0.8 % at the most), and a file whose last digits are not chance is half as big
+func _step(open: float) -> int: return roundi(roundf(clampf(open, 0.0, 1.0) * 63.0) / 63.0 * 255.0)
 
 func _layer(y: int) -> void:
 	var NX := RoomLight.N.x; var NZ := RoomLight.N.z; var out := PackedFloat32Array(); out.resize(NX * NZ * 6)
@@ -111,8 +121,7 @@ func _finish(sig: String) -> void:
 	var hist := PackedInt32Array(); hist.resize(11)
 	for c in NX * NY * NZ:
 		for k in 3:
-			d.pos[c * 3 + k] = int(round(clampf(all[c * 6 + k] / ref[k], 0.0, 1.0) * 255.0))
-			d.neg[c * 3 + k] = int(round(clampf(all[c * 6 + k + 3] / ref[k + 3], 0.0, 1.0) * 255.0))
+			d.pos[c * 3 + k] = _step(all[c * 6 + k] / ref[k]); d.neg[c * 3 + k] = _step(all[c * 6 + k + 3] / ref[k + 3])
 		hist[int(d.pos[c * 3 + 1] / 25.6)] += 1
 	print("room light: how open upward, by tenths: ", hist)
 	DirAccess.make_dir_recursive_absolute("res://data")

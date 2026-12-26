@@ -8,7 +8,7 @@ extends GiantBones
 ## The clothes were sewn on his body and hung by a cloth's own reckoning (tools/wife/man.py); the hair is MakeHuman's (CC0).
 
 const HEAD_K := 1.08   # (the giant's head is small on him; a man's is not)
-static var _sh := {}; static var _mesh: Array = []
+static var _sh := {}; static var _mesh: Array = []; static var _fine := false
 
 const VERTEX := """
 uniform vec4 bones[231];       // each bone's move from where it lies at rest, three rows of a matrix each
@@ -59,14 +59,14 @@ static func shader(which: String) -> Shader:
 static func make(parent: Node3D) -> Rig:
 	var g := GiantArt.make(parent); var r := Rig.new(); r.root = g.root; r.root.name = "Husband"; r.mats = g.mats; r.mis = g.mis
 	for i in 2: var m: ShaderMaterial = r.mats[i]; m.shader = shader("skin"); m.set_shader_parameter("tone", Vector3(0.78, 0.785, 0.83)); m.set_shader_parameter("pale", 0.16); m.set_shader_parameter("rim", Vector3(0.05, 0.04, 0.03))
-	if _mesh.is_empty(): for nm: String in ["0", "1", "hair"]: _mesh.push_back(load("res://art/giant/man_%s.res" % nm))
-	var c := ShaderMaterial.new(); c.shader = shader("cloth"); c.set_shader_parameter("soft_", 0.12 if Gfx.fplus else 0.34); c.set_shader_parameter("grain_tex", load("res://art/giant/giant_pore.webp"))
-	for nm: String in ["wool", "linen", "knit"]: c.set_shader_parameter(nm + "_tex", load("res://art/wife/wife_%s.webp" % nm))
+	if _mesh.is_empty() or _fine != GiantArt.fine(): _fine = GiantArt.fine(); _mesh = ["0" if _fine else "1", "1", "hair"].map(func(nm: String) -> Mesh: return load("res://art/giant/man_%s.res" % nm))
+	var c := ShaderMaterial.new(); c.shader = shader("cloth"); c.set_shader_parameter("soft_", 0.12 if Gfx.fplus else 0.34); c.set_shader_parameter("grain_tex", Gfx.pic("res://art/giant/giant_pore.webp"))
+	for nm: String in ["wool", "linen", "knit"]: c.set_shader_parameter(nm + "_tex", Gfx.pic("res://art/wife/wife_%s.webp" % nm))
 	r.cloth = c
 	for i in 2:
 		var mi := MeshInstance3D.new(); mi.name = ["Clothes", "ClothesFar"][i]; mi.mesh = _mesh[i]; mi.material_override = c; mi.custom_aabb = AABB(Vector3(-60, -30, -60), Vector3(120, 110, 120)); mi.visible = i == 0; r.root.add_child(mi); r.wear.push_back(mi)
 	r.head = Node3D.new(); r.head.name = "Head"; r.root.add_child(r.head); var hs: Array[ShaderMaterial] = []
-	for nm: String in ["hair", "hair_soft"]: var m := ShaderMaterial.new(); m.shader = shader(nm); m.set_shader_parameter("hair_tex", load("res://art/giant/man_hair.webp")); hs.push_back(m)
+	for nm: String in ["hair", "hair_soft"]: var m := ShaderMaterial.new(); m.shader = shader(nm); m.set_shader_parameter("hair_tex", Gfx.pic("res://art/giant/man_hair.webp")); hs.push_back(m)
 	hs[0].next_pass = hs[1]; hs[1].render_priority = 1; r.locks = hs; var h := MeshInstance3D.new(); h.name = "Hair"; h.mesh = _mesh[2]; h.material_override = hs[0]; r.head.add_child(h)
 	r.setup(); return r
 

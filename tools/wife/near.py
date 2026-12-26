@@ -149,7 +149,7 @@ def cord(T, r=.034, n=6, m=5):
     """a thread each: round, up out of the one hole and down into the next -> points, faces, normals"""
     P, F, N = [], [], []; k = 0
     for q in T:
-        a, b, y = q[:3], q[3:6], q[6:]; d = b - a; l = np.linalg.norm(d); d = d / l; x = unit(np.cross(y, d)); u = np.linspace(0, 1, m); h = -.045 + .085 * np.sin(np.pi * u) ** .6; c = a + np.outer(u, d * l) + np.outer(h, y); rr = r * np.array([.7, 1, 1.05, 1, .7]); t = 2 * np.pi * np.arange(n) / n
+        a, b, y = q[:3], q[3:6], q[6:]; d = b - a; l = np.linalg.norm(d); d = d / l; x = unit(np.cross(y, d)); u = np.linspace(0, 1, m); h = -.045 + .085 * np.sin(np.pi * u) ** .6; c = a + np.outer(u, d * l) + np.outer(h, y); rr = r * np.interp(u, np.linspace(0, 1, 5), [.7, 1, 1.05, 1, .7]); t = 2 * np.pi * np.arange(n) / n
         ring = np.cos(t)[None, :, None] * x + np.sin(t)[None, :, None] * y; P.append((c[:, None] + ring * rr[:, None, None]).reshape(-1, 3)); N.append(np.broadcast_to(ring, (m, n, 3)).reshape(-1, 3))
         for i in range(m - 1):
             for j in range(n): e = k + i * n + j; g = k + i * n + (j + 1) % n; F += [[e, g, e + n], [g, g + n, e + n]]
@@ -184,7 +184,10 @@ if __name__ == '__main__':
         V, F, e = ear(); S, PL, F2, _ = W.fine(F, np.zeros((len(F), 4, 2)), len(V), 3); P = sculpt(S @ V, F2, None); np.savez(O + 'ear.npz', V=P, F=F2, plain=S @ V); print(len(P), 'points', P.min(0), P.max(0)); k = sys.argv[2:] or ['0', '1', '2']
         cams = [((20, 1, 1), (0, -.2, .4), 17), ((14, 1, -13), (0, -.2, .4), 17), ((8.5, 1.2, 5.5), (0.3, -.5, .3), 26), ((10, -6, -4), (0, -.4, .3), 22)]; look(P, F2, O + 'ear', [cams[int(a)] for a in k], (.72, .50, .40), .5)
     if what == 'write':
+        P, F, N, col, uv, T = glove(); E = side(); X, Y, L = roots(*E[:3], E[4])
         with open(O + 'near.bin', 'wb') as f:
-            f.write(b'NEAR'); P, F, N, col, uv, T = glove(); lay(f, P, F, N, col, uv, 44000); a, b, c = cord(T); lay(f, a, b, c, np.tile([.9, 0, 0, .5], (len(a), 1)), np.zeros((len(a), 2)), 0); P, F, N, col, uv = side(); lay(f, P, F, N, col, uv, 36000); X, Y, L = roots(P, F, N, uv); f.write(np.array([len(X), 0], np.uint32).tobytes())
-            for a in (X, Y, L): f.write(a.astype(np.float32).tobytes())
-            f.write(np.zeros((len(X), 4), np.uint8).tobytes())
+            f.write(b'NEAR')
+            for hide, sides, rings, skin, few in ((44000, 6, 5, 36000, 1), (13000, 4, 3, 12000, 2)):   # (as fine as it is on a computer; and light, for the web version, the app and the lowest quality)
+                lay(f, P, F, N, col, uv, hide); a, b, c = cord(T, n=sides, m=rings); lay(f, a, b, c, np.tile([.9, 0, 0, .5], (len(a), 1)), np.zeros((len(a), 2)), 0); lay(f, *E, skin); f.write(np.array([len(X[::few]), 0], np.uint32).tobytes())
+                for q in (X, Y, L): f.write(q[::few].astype(np.float32).tobytes())
+                f.write(np.zeros((len(X[::few]), 4), np.uint8).tobytes())

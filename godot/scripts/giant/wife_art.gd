@@ -11,10 +11,11 @@ extends WifeBones
 ## follows from her pose. She is built in the giant's size; `make` puts her in the world as big as asked.
 
 const TALL_M := 1.645   # (her height in metres, without her shoes; the model is K times as big)
-static var _mesh: Array = []; static var _hair: Array = []; static var _sh := {}; static var _body: GiantPose.Body
+static var _mesh: Array = []; static var _hair: Array = []; static var _fine := false; static var _sh := {}; static var _body: GiantPose.Body
 static func meshes() -> Array:
-	if _mesh.is_empty():
-		for i in 3: _mesh.push_back(load("res://art/wife/wife_%d.res" % i)); _hair.push_back(load("res://art/wife/wife_hair_%d.res" % i))
+	if _mesh.is_empty() or _fine != GiantArt.fine():
+		_fine = GiantArt.fine(); _mesh = []; _hair = []
+		for i in 3: var k := i if _fine or i > 0 else 1; _mesh.push_back(load("res://art/wife/wife_%d.res" % k)); _hair.push_back(load("res://art/wife/wife_hair_%d.res" % k))
 	return _mesh
 static func body() -> GiantPose.Body:
 	if _body == null:
@@ -31,12 +32,12 @@ uniform sampler2D shifts : filter_nearest, repeat_disable;   // for each point t
 uniform vec4 gust = vec4(0.0); // what flutters in a storm: which way (in her own space), how far
 uniform float clock_ = 0.0;
 varying vec3 still;            // where the point lies at rest
-const ivec3 OF[3] = { %s };    // where in the table each group's shifts begin, how many a point has, which is the first of `looks`
-vec3 shift_at(int i) { return texelFetch(shifts, ivec2(i %% 1024, i / 1024), 0).xyz; }
+uniform ivec3 of_[3];          // where in the table each group's shifts begin, how many a point has, which is the first of `looks` (the table's own "of")
+vec3 shift_at(int i) { return texelFetch(shifts, ivec2(i % 1024, i / 1024), 0).xyz; }
 void vertex() {
 	float bw = dot(cross(NORMAL, TANGENT), BINORMAL) < 0.0 ? -1.0 : 1.0; vec3 n = NORMAL; vec3 t = TANGENT; vec4 v = vec4(VERTEX, 1.0); still = VERTEX; int g = int(UV2.y + 0.5);
 	if (g > 0 && UV2.x > -0.8) {   // (its row: the mesh keeps places in the picture in 65,536 steps and cuts what is left over, here up to 0.57 of a row)
-		ivec3 o = OF[g - 1]; int at = o.x + int(UV2.x + 0.78) * o.y * 2;
+		ivec3 o = of_[g - 1]; int at = o.x + int(UV2.x + 0.78) * o.y * 2;
 		for (int i = 0; i < o.y; i++) { float w = looks[o.z + i]; if (g == 3 && i == 0) w = mix(arms.y, arms.x, smoothstep(-3.5, 3.5, still.x)); if (abs(w) > 0.001) { v.xyz += shift_at(at + i * 2) * w; n += shift_at(at + i * 2 + 1) * w; } }
 		if (g > 1 && gust.w > 0.0) {   // (the cloth goes in waves that run away from the wind, the more the lower it hangs)
 			float low = g == 2 ? smoothstep(26.0, 4.0, still.y) : smoothstep(37.0, 27.0, still.y) * 0.6; float p = dot(v.xyz, gust.xyz) * 0.62 - clock_ * 11.0 + still.x * 0.35; v.xyz += (vec3(0.0, 0.55, 0.0) + gust.xyz * 0.3) * (sin(p) + 0.45 * sin(p * 2.3 + still.x)) * gust.w * low; n -= gust.xyz * cos(p) * gust.w * low * 0.30;
@@ -223,7 +224,7 @@ void light() {
 """
 static func shader(which: String) -> Shader:
 	if not _sh.has(which):
-		var s := Shader.new(); var v := VERTEX % ", ".join(SHIFTS.map(func(a: Array) -> String: return "ivec3(%d, %d, %d)" % a)); var r := Gfx.ALBEDO_GLSL + ROOM
+		var s := Shader.new(); var v := VERTEX; var r := Gfx.ALBEDO_GLSL + ROOM
 		match which:
 			"skin": s.code = (SKIN % [v, r]).replace("vec3(40.0)", "vec3(9.0)")   # (no glint brighter than white needs: a lens out of focus makes a blot of whatever is, and she stands a centimetre tall before one)
 			"parts": s.code = (PARTS % [v, r]).replace("vec3(40.0)", "vec3(9.0)")
@@ -241,14 +242,14 @@ static func _strands(which: String, kind: String, v: String, r: String) -> Strin
 const NEAR_R := 3.4; const MID_R := 9.0   # (metres from the lens to her, she 1.65 m tall, seen at 40 degrees: the finest mesh, the middle one)
 ## her, standing at the origin of `parent`; as tall as `tall` of its metres
 static func make(parent: Node3D, tall := TALL_M) -> Rig:
-	var r := Rig.new(); r.root = Node3D.new(); r.root.name = "Wife"; parent.add_child(r.root); r.root.scale = Vector3.ONE * (tall / (TALL_M * K)); r.tall = tall; meshes(); var sh: Texture2D = load("res://art/wife/wife_shifts.res"); var pics := {}
-	for nm: String in ["skin", "bump", "hair", "wool", "linen", "knit"]: pics[nm + "_tex"] = load("res://art/wife/wife_%s.webp" % nm)
-	pics["pore_tex"] = load("res://art/giant/giant_pore.webp"); pics["grain_tex"] = pics["pore_tex"]
+	var r := Rig.new(); r.root = Node3D.new(); r.root.name = "Wife"; parent.add_child(r.root); r.root.scale = Vector3.ONE * (tall / (TALL_M * K)); r.tall = tall; meshes(); var sh: Texture2D = load("res://art/wife/wife_shifts%s.res" % ("" if _fine else "_s")); var pics := {}
+	for nm: String in ["skin", "bump", "hair", "wool", "linen", "knit"]: pics[nm + "_tex"] = Gfx.pic("res://art/wife/wife_%s.webp" % nm)
+	pics["pore_tex"] = Gfx.pic("res://art/giant/giant_pore.webp"); pics["grain_tex"] = pics["pore_tex"]
 	var need := {"skin": ["skin_tex", "bump_tex", "pore_tex"], "parts": ["skin_tex"], "fringe": ["hair_tex"], "cloth": ["wool_tex", "linen_tex", "knit_tex", "grain_tex"], "glass": [], "fringe_soft": ["hair_tex"], "hair": ["hair_tex"], "hair_soft": ["hair_tex"]}
 	for nm: String in need:
 		var m := ShaderMaterial.new(); m.shader = shader(nm); m.set_shader_parameter("soft_", 0.12 if Gfx.fplus else 0.34)
 		for t: String in need[nm]: m.set_shader_parameter(t, pics[t])
-		if not nm.begins_with("hair"): m.set_shader_parameter("shifts", sh); r.mats.push_back(m)
+		if not nm.begins_with("hair"): m.set_shader_parameter("shifts", sh); m.set_shader_parameter("of_", sh.get_meta("of")); r.mats.push_back(m)
 		else: r.locks.push_back(m)
 	r.mats[2].next_pass = r.mats[5]; r.locks[0].next_pass = r.locks[1]; r.mats[5].render_priority = 1; r.mats[4].render_priority = 2; r.locks[1].render_priority = 1
 	for i in 4:   # (the last: what casts her shadow)

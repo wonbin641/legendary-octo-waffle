@@ -14,11 +14,19 @@ extends GiantBones
 
 const STUB := [0.9, 0.9, 1.5, 1.5]; const WHOLE := [11.6, 11.6, 11.8, 11.8]; const BULGE := [0.75, 0.75, 1.0, 1.0]   # (a limb that is gone: what is left past the elbow or the knee, all there was of it, how round its end is)
 const NEAR_R := 150.0; const MID_R := 320.0   # (metres from the camera to his middle: the finest mesh, the middle one)
-static var _mesh: Array = []; static var _sh := {}
+static var _mesh: Array = []; static var _fine := false; static var _sh := {}
 
+## his finest mesh, the whole table of his looks and the big pictures are for a computer with a card for them: at the lowest quality,
+## in the web version and in the app (which do not hold them: exclude_filter in export_presets.cfg) the middle mesh stands for the
+## finest, the table's first part for all of it (tools/giant/round.gd), a picture half as wide for a big one (Gfx.pic). His wife, he
+## as a man and what is seen from near by go by the same
+static func fine() -> bool: return not Gfx.light_pics and ResourceLoader.exists("res://art/giant/giant_0.res")
+## no finer than this one of the three: as `Rig.least`
+static func least(phone: bool) -> int: return 1 if phone or Gfx.light_pics else 0
 static func meshes() -> Array:
-	if _mesh.is_empty():
-		for i in 3: _mesh.push_back(load("res://art/giant/giant_%d.res" % i))
+	if _mesh.is_empty() or _fine != fine():
+		_fine = fine(); _mesh = []
+		for i in 3: _mesh.push_back(load("res://art/giant/giant_%d.res" % (i if _fine or i > 0 else 1)))
 	return _mesh
 
 # ---- how he is drawn ----
@@ -168,9 +176,9 @@ static func shader(which: String) -> Shader:
 
 ## him, standing at the origin of `parent`
 static func make(parent: Node3D) -> Rig:
-	var r := Rig.new(); r.root = Node3D.new(); r.root.name = "Giant"; parent.add_child(r.root); var M := meshes(); var lt: Texture2D = load("res://art/giant/giant_looks.res")
+	var r := Rig.new(); r.root = Node3D.new(); r.root.name = "Giant"; parent.add_child(r.root); var M := meshes(); var lt: Texture2D = load("res://art/giant/giant_looks%s.res" % ("" if _fine else "_s"))
 	for nm: String in ["body", "head"]:
-		var m := ShaderMaterial.new(); m.shader = shader("skin"); m.set_shader_parameter("skin_tex", load("res://art/giant/giant_%s_skin.webp" % nm)); m.set_shader_parameter("bump_tex", load("res://art/giant/giant_%s_bump.webp" % nm)); m.set_shader_parameter("pore_tex", load("res://art/giant/giant_pore.webp"))
+		var m := ShaderMaterial.new(); m.shader = shader("skin"); m.set_shader_parameter("skin_tex", Gfx.pic("res://art/giant/giant_%s_skin.webp" % nm)); m.set_shader_parameter("bump_tex", Gfx.pic("res://art/giant/giant_%s_bump.webp" % nm)); m.set_shader_parameter("pore_tex", Gfx.pic("res://art/giant/giant_pore.webp"))
 		m.set_shader_parameter("soft_", 0.12 if Gfx.fplus else 0.34); m.set_shader_parameter("pores", 57.0 if nm == "body" else 18.5); m.set_shader_parameter("looks_tex", lt); r.mats.push_back(m)
 	var e := ShaderMaterial.new(); e.shader = shader("parts"); e.set_shader_parameter("looks_tex", lt); r.mats.push_back(e)
 	for i in 4:   # (the last: what casts his shadow, the plainest of the three)
@@ -200,7 +208,7 @@ class Rig:
 		for b in NB: var g := G[b]; var q: Vector3 = REST[b]; var t := P[b] - g * q; var i := b * 3; rows[i] = Vector4(g.x.x, g.y.x, g.z.x, t.x); rows[i + 1] = Vector4(g.x.y, g.y.y, g.z.y, t.y); rows[i + 2] = Vector4(g.x.z, g.y.z, g.z.z, t.z)
 		for i in 3: mats[i].set_shader_parameter("bones", rows); mats[i].set_shader_parameter("looks", mix_); mats[i].set_shader_parameter("cut", cuts)
 		if burn_all > 0.0 or char_[0] + char_[1] + char_[2] + char_[3] > 0.0: for i in 3: mats[i].set_shader_parameter("burnt", Vector4(char_[0], char_[1], char_[2], char_[3])); mats[i].set_shader_parameter("burn_all", burn_all)
-		if ash > 0.0 and not _ashen: _ashen = true; mats[2].set_shader_parameter("ash_tex", load("res://art/giant/giant_pore.webp")); for i in 3: mats[i].shader = GiantArt.shader("skin_ash" if i < 2 else "parts_ash")
+		if ash > 0.0 and not _ashen: _ashen = true; mats[2].set_shader_parameter("ash_tex", Gfx.pic("res://art/giant/giant_pore.webp")); for i in 3: mats[i].shader = GiantArt.shader("skin_ash" if i < 2 else "parts_ash")
 		if _ashen: for i in 3: mats[i].set_shader_parameter("ash", ash)
 		mats[2].set_shader_parameter("glow", glow); mats[0].set_shader_parameter("flash", flash); mats[1].set_shader_parameter("flash", flash)
 	## a limb cut short past the elbow or the knee (left and right arm, left and right leg): how much of what lies past it is still

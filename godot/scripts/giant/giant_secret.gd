@@ -219,7 +219,7 @@ func _prepare() -> void:
 	match ready_:
 		1: vault = GiantVault.new(); vault.make(self, Vector3(0, 0, ToyBathroom.HALF + 1.4), phone)
 		2: den = GiantDen.new(); den.make(self)
-		3: fx = GiantFx.new(); add_child(fx); rig = GiantArt.make(self); rig.least = 1 if phone else 0; moves = GiantMoves.new(rig)
+		3: fx = GiantFx.new(); add_child(fx); rig = GiantArt.make(self); rig.least = GiantArt.least(phone); moves = GiantMoves.new(rig)
 		4: magic = PotionFx.make(self); again = PotionFx.make(self); flask = PotionArt.build(true); bottle = PotionArt.build(false); add_child(flask); add_child(bottle); hero = Hero.new(stage.get("kind", "man")); hero.guard = 0.0; hero.floor_at = _floor; hero.on_land = _foot; add_child(hero)
 		5: for nm in heard(): Snd.takes(nm)
 		6:
@@ -229,8 +229,8 @@ func _prepare() -> void:
 		10: city = GiantCity.new(); city.make(self, fx)
 		11: hill = GiantHill.new(); hill.make(self, fx, city, phone)
 		12: tiny = GiantTiny.new(); tiny.make(self, stage.get("kind", "man"), phone); tiny.root.position = UNDER_
-		9: man = GiantMan.make(self); man.least = 1 if phone else 0; his = GiantMoves.new(man)
-		8: wife = WifeArt.make(self); wife.least = 1 if phone else 0; hers = GiantMoves.new(wife)
+		9: man = GiantMan.make(self); man.least = GiantArt.least(phone); his = GiantMoves.new(man)
+		8: wife = WifeArt.make(self); wife.least = GiantArt.least(phone); hers = GiantMoves.new(wife)
 
 func step(dt: float) -> bool:
 	if over: return true

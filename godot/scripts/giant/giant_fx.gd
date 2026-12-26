@@ -75,7 +75,7 @@ class Clouds:
 	var ang := PackedFloat32Array(); var spin := PackedFloat32Array(); var tile := PackedFloat32Array(); var heat := PackedFloat32Array(); var col := PackedColorArray(); var drag := PackedFloat32Array(); var rise := PackedFloat32Array(); var buf := PackedFloat32Array()
 	func _init() -> void:
 		rng.seed = 4401; var q := QuadMesh.new(); q.size = Vector2.ONE; mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = q; mm.instance_count = MAX; mm.visible_instance_count = 0
-		mat.shader = GiantFx.shader("cloud", CLOUD); mat.set_shader_parameter("puff", load("res://art/giant/giant_puff.webp")); mat.render_priority = 1; mi.name = "Clouds"; mi.multimesh = mm; mi.material_override = mat; GiantFx._off(mi)
+		mat.shader = GiantFx.shader("cloud", CLOUD); mat.set_shader_parameter("puff", Gfx.pic("res://art/giant/giant_puff.webp")); mat.render_priority = 1; mi.name = "Clouds"; mi.multimesh = mm; mi.material_override = mat; GiantFx._off(mi)
 		p.resize(MAX); v.resize(MAX); col.resize(MAX); age.resize(MAX); life.resize(MAX); s0.resize(MAX); s1.resize(MAX); ang.resize(MAX); spin.resize(MAX); tile.resize(MAX); heat.resize(MAX); drag.resize(MAX); rise.resize(MAX); buf.resize(MAX * 20)
 	## one: where, how fast, how long, from which size to which, its colour (alpha: how thick), then what slows it, what lifts it, fire in it; thin: a wisp
 	func add(at: Vector3, vel: Vector3, t: float, a: float, b: float, c: Color, drag_ := 1.2, rise_ := 0.0, thin := false, fire := 0.0, soft := false) -> void:

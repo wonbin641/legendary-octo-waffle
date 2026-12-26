@@ -23740,7 +23740,8 @@ func _colossus() -> void:
 ## does, its line comes off the filter (all four of them) and this check is told so by OWN
 func _packs() -> void:
 	# (1.106.0: your own arms' fine meshes and pictures, which the web version goes without, ArmArt.fine; 1.107.0: the drone's, stage 4's robot's and the ship's pictures and the robot's finest mesh too, and the app as well)
-	const LIGHT := ["art/arms/arm_col.webp", "art/arms/arm_nrm.webp", "art/arms/*_r.res", "art/arms/*_l.res", "art/patrol/patrol_0.res", "art/patrol/patrol_col.webp", "art/patrol/patrol_nrm.webp", "art/patrol/patrol_mat.webp", "art/drone/drone_col.webp", "art/drone/drone_nrm.webp", "art/drone/drone_mat.webp", "art/ship/mats.webp", "art/saber/saber_bump.webp", "art/rhino/rhino_bump.webp"]
+	const LIGHT := ["art/arms/arm_col.webp", "art/arms/arm_nrm.webp", "art/arms/*_r.res", "art/arms/*_l.res", "art/patrol/patrol_0.res", "art/patrol/patrol_col.webp", "art/patrol/patrol_nrm.webp", "art/patrol/patrol_mat.webp", "art/drone/drone_col.webp", "art/drone/drone_nrm.webp", "art/drone/drone_mat.webp", "art/ship/mats.webp", "art/saber/saber_bump.webp", "art/rhino/rhino_bump.webp",
+		"art/giant/giant_0.res", "art/giant/giant_looks.res", "art/giant/giant_body_skin.webp", "art/giant/giant_body_bump.webp", "art/giant/giant_head_skin.webp", "art/giant/giant_head_bump.webp", "art/giant/giant_sky.webp", "art/giant/giant_puff.webp", "art/giant/giant_pore.webp", "art/giant/man_0.res", "art/giant/man_hair.webp", "art/wife/wife_0.res", "art/wife/wife_hair_0.res", "art/wife/wife_shifts.res", "art/wife/near_hand.res", "art/wife/near_ear.res", "art/wife/wife_skin.webp", "art/wife/wife_bump.webp", "art/wife/wife_hair.webp", "art/wife/wife_wool.webp", "art/wife/wife_linen.webp", "art/wife/wife_knit.webp", "art/wife/near_grain.webp"]   # ((다음 버전): the giant's, his wife's, what is seen from near by)
 	const OWN := {"art/vulcan/*": ["VulcanArt", "vulcanart"], "art/an2/*": ["An2Art", "an2art"], "art/saetbyol/*": ["SaetbyolArt", "saetbyolart"], "sounds/s4_*": ["JetVoice", "jetvoice"]}
 	var cfg := ConfigFile.new(); cfg.load("res://export_presets.cfg"); var filters := []
 	for sec in cfg.get_sections(): if cfg.has_section_key(sec, "exclude_filter"): filters.push_back(cfg.get_value(sec, "exclude_filter"))
@@ -23752,7 +23753,8 @@ func _packs() -> void:
 			var tail := q.get_slice("*", 1); var of := Array(DirAccess.get_files_at(at.get_base_dir())).filter(func(f: String) -> bool: return f.ends_with(tail))
 			if of.is_empty() or not of.all(func(f: String) -> bool: return FileAccess.file_exists(at.get_base_dir() + "/" + f.get_basename() + "_low.res")): web_too = false
 		else:
-			small = {"art/patrol/patrol_0.res": "res://art/patrol/patrol_1.res", "art/ship/mats.webp": "res://art/ship/mats_low.webp"}.get(q, small)
+			small = {"art/patrol/patrol_0.res": "res://art/patrol/patrol_1.res", "art/ship/mats.webp": "res://art/ship/mats_low.webp", "art/giant/giant_0.res": "res://art/giant/giant_1.res", "art/giant/man_0.res": "res://art/giant/man_1.res", "art/wife/wife_0.res": "res://art/wife/wife_1.res", "art/wife/wife_hair_0.res": "res://art/wife/wife_hair_1.res",
+				"art/giant/giant_looks.res": "res://art/giant/giant_looks_s.res", "art/wife/wife_shifts.res": "res://art/wife/wife_shifts_s.res", "art/wife/near_hand.res": "res://art/wife/near_hand_low.res", "art/wife/near_ear.res": "res://art/wife/near_ear_low.res"}.get(q, small)
 			if not FileAccess.file_exists(at) or not FileAccess.file_exists(small): web_too = false
 	var left_out := Array(str(filters[0]).split(", ")).filter(func(q: String) -> bool: return q != "tests/*" and q != "*.txt")
 	var scripts := {}; var dirs: Array[String] = ["res://scripts"]
@@ -23766,7 +23768,7 @@ func _packs() -> void:
 		if not OWN.has(q) or not Array(DirAccess.get_files_at("res://" + at)).any(func(f: String) -> bool: return f.begins_with(head)): stale.push_back(q); continue
 		var re := RegEx.new(); re.compile("\\b%s\\b|%s" % [OWN[q][0], (at + "/") if head == "" else ("\"" + head)])
 		for f: String in scripts: if not owners.has(f) and re.search(scripts[f]) != null: asked.push_back([f + ".gd", q])
-	check("what the builds leave out (the final chapter's models and sounds, which no stage shows yet) nothing else in the game asks for; all four builds leave out the same, the web version and the app the finest of your arms, the drone, stage 4's robot and the ship besides, for each of which they have a light one. Failing here means a stage now uses one: take its line off exclude_filter in all of export_presets.cfg, and off OWN here",
+	check("what the builds leave out (the final chapter's models and sounds, which no stage shows yet) nothing else in the game asks for; all four builds leave out the same, the web version and the app the finest of your arms, the drone, stage 4's robot, the ship, the giant and his wife besides, for each of which they have a light one. Failing here means a stage now uses one: take its line off exclude_filter in all of export_presets.cfg, and off OWN here",
 		filters.size() == 4 and web_too and filters.all(func(q: String) -> bool: return q == filters[0]) and asked.is_empty() and stale.is_empty() and left_out.size() == OWN.size(), [filters.size(), asked, stale])
 	# the models' files: each squeezed whole (tools/pack_res.sh), which makes them a quarter smaller
 	var loose := []; dirs = ["res://art", "res://data"]

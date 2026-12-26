@@ -204,7 +204,7 @@ void fragment() {
 """
 var dome: ShaderMaterial
 func _dome() -> void:
-	var s := SphereMesh.new(); s.radius = 420.0; s.height = 840.0; s.radial_segments = 48; s.rings = 24; dome = ShaderMaterial.new(); dome.shader = GiantFx.shader("dome", DOME); dome.set_shader_parameter("sky", load("res://art/giant/giant_sky.webp")); var mi := _put("Sky", s, dome, false); mi.position.y = -6.0; mi.rotation.y = -0.16
+	var s := SphereMesh.new(); s.radius = 420.0; s.height = 840.0; s.radial_segments = 48; s.rings = 24; dome = ShaderMaterial.new(); dome.shader = GiantFx.shader("dome", DOME); dome.set_shader_parameter("sky", Gfx.pic("res://art/giant/giant_sky.webp")); var mi := _put("Sky", s, dome, false); mi.position.y = -6.0; mi.rotation.y = -0.16
 
 # ---------------- what happens to it ----------------
 func _v(a: float, b: float) -> float: return R.randf_range(a, b)

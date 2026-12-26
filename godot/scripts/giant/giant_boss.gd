@@ -52,7 +52,7 @@ static func warm() -> Array:
 	if me == null: return []
 	var o := me.storm.warm(); var r := me.rig; var mats := []
 	for i in 3: var m := r.mats[i].duplicate() as ShaderMaterial; m.shader = GiantArt.shader("skin_ash" if i < 2 else "parts_ash"); mats.push_back(m)
-	mats[2].set_shader_parameter("ash_tex", load("res://art/giant/giant_pore.webp"))
+	mats[2].set_shader_parameter("ash_tex", Gfx.pic("res://art/giant/giant_pore.webp"))
 	for lit: bool in [true, false]:
 		var n := MeshInstance3D.new(); n.mesh = r.mis[2].mesh; n.scale = Vector3.ONE * 0.001; n.custom_aabb = AABB(Vector3.ONE * -4e5, Vector3.ONE * 8e5); n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.position.y = 0.0 if lit else -600.0
 		for i in n.mesh.get_surface_count(): n.set_surface_override_material(i, mats[i])
@@ -98,7 +98,7 @@ static func burning(en: Enemies, f: Enemies.Foe, dmg: float) -> void:
 ## near or far, he is always drawn; how fine by the camera (GiantArt.Rig.frame)
 static func lod(f: Enemies.Foe, phone: bool, esh: float) -> void:
 	f.g.visible = true; f.awake = true
-	if on(f): me.rig.least = 1 if phone else 0; me.rig.mis[3].visible = not phone and esh > 0.0
+	if on(f): me.rig.least = GiantArt.least(phone); me.rig.mis[3].visible = not phone and esh > 0.0
 
 # ---------------- made ----------------
 func _made(t: ToyFoes, f: Enemies.Foe, opts: Dictionary) -> void:

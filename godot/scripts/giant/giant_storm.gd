@@ -153,7 +153,7 @@ func flooded() -> bool: return water >= 0.0
 func depth() -> float: return 0.0 if water < 0.0 else DEEP * smoothstep(0.0, RISE, water) * (1.0 - smoothstep(dry_t + LIVE, dry_t + LIVE + FALL_T, water))
 func _need_pool() -> void:
 	if _pool != null: return
-	_pool = MeshInstance3D.new(); _pool.name = "Flood"; var pl := PlaneMesh.new(); pl.size = Vector2(140, 140); _pool.mesh = pl; _wmat = ShaderMaterial.new(); _wmat.shader = GiantFx.shader("flood", WATER); _wmat.set_shader_parameter("pore", load("res://art/giant/giant_pore.webp")); _pool.material_override = _wmat; GiantFx._off(_pool); _pool.visible = false; add_child(_pool)
+	_pool = MeshInstance3D.new(); _pool.name = "Flood"; var pl := PlaneMesh.new(); pl.size = Vector2(140, 140); _pool.mesh = pl; _wmat = ShaderMaterial.new(); _wmat.shader = GiantFx.shader("flood", WATER); _wmat.set_shader_parameter("pore", Gfx.pic("res://art/giant/giant_pore.webp")); _pool.material_override = _wmat; GiantFx._off(_pool); _pool.visible = false; add_child(_pool)
 ## is a place in it: on the floor as deep as that, or in the bath itself
 static func wet(p: Vector3) -> bool:
 	var T := ToyBathroom.TUB_IN; return p.y < DEEP or (p.x > T[0] and p.x < T[2] and p.z > T[1] and p.z < T[3] and p.y < ToyBathroom.WATER_Y + 0.02)

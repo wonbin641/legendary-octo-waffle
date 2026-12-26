@@ -133,7 +133,7 @@ func end() -> void:
 func _prepare() -> void:
 	match ready_:
 		1: fx = GiantFx.new(); add_child(fx); city = GiantCity.new(); city.make(self, fx)
-		2: rig = GiantArt.make(self); rig.least = 1 if phone else 0; moves = GiantMoves.new(rig)
+		2: rig = GiantArt.make(self); rig.least = GiantArt.least(phone); moves = GiantMoves.new(rig)
 		3: room = GiantRoom.new(); room.make(self, fx)
 		4:   # (all of it before the lens at once)
 			_light("room"); cam.near = 0.3; cam.far = 900.0; cam.fov = 100.0; cam.look_at_from_position(Vector3(0, 60, 190), Vector3(0, 10, 0)); moves.play(CLIPS.find, 0.0); rig.frame(0.0, cam.global_position); fx.clouds.add(Vector3(0, 20, 60), Vector3.ZERO, 0.2, 4.0, 5.0, Color(1, 1, 1, 0.5)); fx.bolt(Vector3(-5, 20, 60), Vector3(5, 20, 60), 0.2); fx.ring(Vector3(0, 20, 60), Vector3.BACK, 1.0, 3.0, 0.2); fx.spark(Vector3(0, 20, 60), 3, 1.0); room.holed.visible = true; room.crack(3); city.broken_wall.visible = true

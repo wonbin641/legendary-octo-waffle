@@ -53,7 +53,7 @@ func make(parent: Node3D, fx_: GiantFx, city_: GiantCity, phone := false) -> voi
 	walls = GiantCity.mat(); walls.set_shader_parameter("air", AIR); walls.set_shader_parameter("haze", 0.0046)
 	house = _put("Cottage", GiantCity.house(7.4, 8.6, 5.7, 4.6, 2), walls); house.position = Vector3(AT.x, high(AT.x, AT.z) - 0.25, AT.z); house.rotation.y = 0.42
 	_put("Fence", _fence(), walls); _put("Trees", _trees(), walls)
-	var s := SphereMesh.new(); s.radius = 420.0; s.height = 840.0; s.radial_segments = 48; s.rings = 24; dome = ShaderMaterial.new(); dome.shader = GiantFx.shader("dome", GiantCity.DOME); dome.set_shader_parameter("sky", load("res://art/giant/giant_sky.webp")); dome.set_shader_parameter("gain", 0.62); var mi := _put("Sky", s, dome); mi.position.y = -30.0; mi.rotation.y = 0.55; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var s := SphereMesh.new(); s.radius = 420.0; s.height = 840.0; s.radial_segments = 48; s.rings = 24; dome = ShaderMaterial.new(); dome.shader = GiantFx.shader("dome", GiantCity.DOME); dome.set_shader_parameter("sky", Gfx.pic("res://art/giant/giant_sky.webp")); dome.set_shader_parameter("gain", 0.62); var mi := _put("Sky", s, dome); mi.position.y = -30.0; mi.rotation.y = 0.55; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	cloth = GiantFx.Bits.new(fx, "Rags", GiantRoom.sheet_mesh(), 60, 0.9, {"paper": true, "two": true, "g": 15.0})
 func _put(nm: String, mesh: Mesh, m: Material) -> MeshInstance3D: var mi := MeshInstance3D.new(); mi.name = nm; mi.mesh = mesh; mi.material_override = m; root.add_child(mi); return mi
 
