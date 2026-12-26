@@ -291,7 +291,7 @@ class Man:
 					"throw": _throw(dt)
 					"lay": _lay(dt)
 					"down": _down_(dt)
-		if st != "hang" and st != "work_": _round(w.player.pos, KEEP, dt)
+		if st != "hang" and st != "work_" and not fixed.is_finite(): _round(w.player.pos, KEEP, dt)      # (nor does one leave the gun he mans)
 		vel = vel.lerp((e.pos - p0) / maxf(dt, 0.001), 1.0 - exp(-dt * 8.0)); tell()
 
 	## what his body is told, and where it can be hit
