@@ -267,6 +267,27 @@ static func you() -> Vector3: return tf.player.pos + Vector3(0.0, 1.25, 0.0)
 static func ground(e: Enemies.Foe, vx: float, vz: float, dt: float) -> bool:
 	var blocked := tf.en._ground_move(e, vx + e.vel.x, vz + e.vel.z, dt); e.vel *= exp(-dt * 6.0)
 	return blocked
+## it has gone no farther along the floor than the step it took (1.110.0). Phys.move_xz puts one that is already a little inside something out
+## at the end it was going from, and of a wall of this room that end is up to 140 m away. These toys can be: the frog is narrower in the air than
+## on its feet, so it lands with its side in the wall. Its next step, or another toy at its elbow, had it at the far end of the room in a
+## frame (ten times in seven minutes of one fight), and the second doll, come out over the console's edge, stood outside in the wall, where
+## nobody finds her and the stage has no end. Now such a one is put out the shortest way, and stays in the room
+static func kept(e: Enemies.Foe, was: Vector3, dx: float, dz: float) -> void: e.pos = held(was, e.pos, dx, dz, e.R, e.H)
+## the same for one r wide and h tall that Phys.move_xz has taken from was to now
+static func held(was: Vector3, now: Vector3, dx: float, dz: float, r: float, h: float) -> Vector3:
+	var x := now.x - was.x; var z := now.z - was.z
+	return now if x * x + z * z <= dx * dx + dz * dz + 0.01 else clear_near(was, r, h)
+## the place nearest p, in the room, where one r wide and h tall has nothing in it but what it can step on: p itself where it is so, or where
+## there is none within OUT_MOST
+static func clear_near(p: Vector3, r: float, h: float) -> Vector3:
+	var lim := Phys.HALF - r; var q := Vector3(clampf(p.x, -lim, lim), p.y, clampf(p.z, -lim, lim)); var tall := maxf(h - 0.5, 0.3)
+	if Phys.collide_at(q.x, q.y + 0.46, q.z, r, tall) == null: return q
+	for i in range(1, ceili(OUT_MOST / 0.25) + 1):
+		for j: int in [0, 2, 4, 6, 1, 3, 5, 7]:
+			var a := j * PI * 0.25; var x := q.x + sin(a) * 0.25 * i; var z := q.z + cos(a) * 0.25 * i
+			if absf(x) <= lim and absf(z) <= lim and Phys.collide_at(x, q.y + 0.46, z, r, tall) == null: return Vector3(x, q.y, z)
+	return q
+const OUT_MOST := 5.0   # m
 ## turning toward a heading at `rate` radians a second
 static func turn(e: Enemies.Foe, yaw: float, rate: float, dt: float) -> void: tf.en._turn_toward(e, yaw, rate, dt)
 ## its speed now (a ballerina's music)

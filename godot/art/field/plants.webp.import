@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://2lt4xihjo1d4"
+path="res://.godot/imported/plants.webp-2f7364d612e889a65bed775ff5fcbc79.image"
+
+[deps]
+
+source_file="res://art/field/plants.webp"
+dest_files=["res://.godot/imported/plants.webp-2f7364d612e889a65bed775ff5fcbc79.image"]
+
+[params]
+

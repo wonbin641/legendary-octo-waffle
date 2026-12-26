@@ -104,7 +104,7 @@ func _ready() -> void:
 	if not is_touch:   # the computer's quality ladder, as the browser game's Gfx.init
 		world.gfx_soft = gpu_soft(gpu_name); world.gfx_mode = str(Store.settings.gfx)
 		if DisplayServer.get_name() != "headless": world.gfx_from = World.card_step(RenderingServer.get_video_adapter_type(), world.gfx_soft) if Gfx.fplus else 0   # (1.105.0; drawn with OpenGL: a computer old or weak enough to need it)
-		world.gfx_init(Store.level_saved(), Store.cap_saved())
+		world.gfx_pace = _paced(); world.gfx_init(Store.level_saved(), Store.cap_saved())
 		for v: Viewport in _timed(): RenderingServer.viewport_set_measure_render_time(v.get_viewport_rid(), not OS.has_feature("web"))
 	fx = Fx.new(); add_child(fx); world.fx = fx
 	proj = Proj.new(); add_child(proj); enemies = Enemies.new(); add_child(enemies); world.tame.en = enemies; loot = Loot.new(); add_child(loot)
@@ -197,7 +197,7 @@ func apply_settings() -> void:
 	Snd.touch = look_mode == "touch"
 	grade.allowed = look_mode != "touch"; grade.visible = grade.allowed and grade.level_post and world.toy == null   # phones draw without the finishing pass, as the browser game's do; nor where the quality ladder has turned it off (any setting, a pause or a sortie turned its bloom's views back on, 1.76.1, the review's F-1)
 	if look_mode == "touch" and world.use_ao: world.use_ao = false; world.set_ao(false)
-	if not is_touch and str(Store.settings.gfx) != world.gfx_mode: world.gfx_set_mode(str(Store.settings.gfx))   # the 그래픽 setting
+	if not is_touch and str(Store.settings.gfx) != world.gfx_mode: world.gfx_aim(_paced()); world.gfx_set_mode(str(Store.settings.gfx))   # the 그래픽 setting (what it goes by first: a ceiling found at 144 frames a second is none at 60)
 	enemies.phone = look_mode == "touch"; world.phone = enemies.phone   # no enemy casts the moon's shadow on a phone, as there; and stage 4's ship is drawn there as at 낮음 (1.107.0)
 	HpBar.screen_k = HpBar.TOUCH if look_mode == "touch" else 1.0   # (the health bars bigger on a phone's small screen)
 	Snd.volume = float(Store.settings.vol); Music.volume = float(Store.settings.get("music", 0.7)); player.sens = float(Store.settings.sens)
@@ -242,6 +242,7 @@ func _zoom_touch() -> void:
 
 func _on_resize() -> void:
 	_zoom_touch()   # (a tablet turned, a page resized: the enlargement again first, then the safe area in the UI's units)
+	world.gfx_aim(_paced())   # (the window on another monitor, maybe)
 	if OS.has_feature("mobile"): safe_in = insets_of(Rect2(DisplayServer.get_display_safe_area()), Vector2(DisplayServer.window_get_size()), get_window().content_scale_factor)
 	if ui and ui.safe != safe_in: ui.safe = safe_in.duplicate(); ui.layout()   # (the menu inside a camera hole: 1.66.0)
 	var s := get_viewport().get_visible_rect().size; var aspect := s.x / maxf(1.0, s.y)
@@ -622,11 +623,12 @@ func perf_text(fps: float, ms: float, worst_ms: float, cpu_ms: float) -> String:
 	var rs := picture.render_size()
 	return perf_format(fps, ms, worst_ms, cpu_ms, is_touch, level_name(), world.gfx_mode, rs.x, rs.y, dpr * picture.share,
 		grade.visible, world.ao_layer.visible, world.moon_shadow.size.x, int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
-		int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)), gpu_name) + ("\n" + perf_pc(gpu_time() * 1000.0, Gfx.fplus, RenderingServer.get_current_rendering_driver_name()) if Ui.can_full() else "")
+		int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)), gpu_name) + ("\n" + perf_pc(gpu_time() * 1000.0, Gfx.fplus, RenderingServer.get_current_rendering_driver_name(), world.gfx_pace if world.gfx_fixed() < 0 else 0.0) if Ui.can_full() else "")
 ## (1.105.0) a fifth line in the computer's own game: how long the graphics card itself was at work on a frame, and which way
-## it is drawn (Renderer), by the names the settings have for them
-static func perf_pc(gpu_ms: float, fine: bool, driver: String) -> String:
-	return ("그래픽 카드가 일한 시간 %.1fms · " % gpu_ms if gpu_ms > 0.0 else "") + ("고화질" if fine else "가벼움") + " (" + {"vulkan": "Vulkan", "d3d12": "Direct3D 12"}.get(driver, "OpenGL") + ")"
+## it is drawn (Renderer), by the names the settings have for them; before them, on 자동 and 프레임 우선, the rate they go by
+## (aim, 1.110.0: for 프레임 우선 the monitor's)
+static func perf_pc(gpu_ms: float, fine: bool, driver: String, aim := 0.0) -> String:
+	return ("%dHz에 맞춤 · " % roundi(aim) if aim > 0.0 else "") + ("그래픽 카드가 일한 시간 %.1fms · " % gpu_ms if gpu_ms > 0.0 else "") + ("고화질" if fine else "가벼움") + " (" + {"vulkan": "Vulkan", "d3d12": "Direct3D 12"}.get(driver, "OpenGL") + ")"
 ## the four lines, word for word as the browser game's (but 직접 고름 for a level picked by hand: 고정 there, and here till 1.109.0)
 static func perf_format(fps: float, ms: float, worst_ms: float, cpu_ms: float, phone: bool, level: String, mode: String, w: int, h: int, pr: float,
 		bloom: bool, ao: bool, shadow: int, calls: int, tris: int, gpu: String) -> String:
@@ -1948,6 +1950,7 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_APPLICATION_FOCUS_IN or what == NOTIFICATION_WM_WINDOW_FOCUS_IN or what == NOTIFICATION_APPLICATION_RESUMED:
 		cont_hold = false
 		if ui != null: ui.coins_wake()   # (back from the payment page: the coin order looked at now, 1.86.0)
+		if world != null: world.gfx_aim(_paced())
 		if not OS.has_feature("web"): Snd.away(false)
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST: _back()
 
@@ -1997,9 +2000,17 @@ func _apply_pace() -> void:
 	if not Ui.can_full() or DisplayServer.get_name() == "headless": return
 	var vs := str(Store.settings.get("vsync", "on")); var cap := int(str(Store.settings.get("fpsCap", "0")))
 	if DisplayServer.window_get_vsync_mode() != VSYNC[vs]: DisplayServer.window_set_vsync_mode(VSYNC[vs])
-	Engine.max_fps = cap; world.gfx_pace = pace(cap, vs != "off", DisplayServer.screen_get_refresh_rate())
-static func pace(cap: int, synced: bool, hz: float) -> float:
-	var p := 60.0
+	Engine.max_fps = cap; world.gfx_aim(_paced())
+## (1.110.0) what 자동 and 프레임 우선 go by, with the settings and the screen as they are now: asked again as a setting changes, as
+## the window changes its size or is come back to, and as a sortie begins (it may be on another monitor by then)
+var hz_is := 0.0   # (a check's own monitor)
+func _paced() -> float:
+	if not Ui.can_full() or (DisplayServer.get_name() == "headless" and hz_is <= 0.0): return 60.0
+	return pace(int(str(Store.settings.get("fpsCap", "0"))), str(Store.settings.get("vsync", "on")) != "off", hz_is if hz_is > 0.0 else DisplayServer.screen_get_refresh_rate(), str(Store.settings.gfx) == "fast")
+## 자동 60 frames a second, 프레임 우선 as many as the monitor shows (hz; 60 where it does not say), and neither more than the
+## player's own limit, nor, shown at the screen's beat, than the screen
+static func pace(cap: int, synced: bool, hz: float, first := false) -> float:
+	var p := hz if first and hz >= 20.0 else 60.0
 	if cap > 0: p = minf(p, cap)
 	if synced and hz >= 20.0: p = minf(p, hz)   # (a television's 50, a tablet's 40: no faster than its screen)
 	return p

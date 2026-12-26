@@ -44,3 +44,8 @@
 !art/patrol/*.import
 # (1.110.0) and the final chapter's air base's three (the sky, the sea and the trees)
 !art/airbase/*.import
+# (1.110.0) and its ground's, props', plants' and map's: read as pictures (Images), not as textures. Left out, 최종장2 had no ground on any
+# computer but the one it was made on (run.tscn -- --only=packs says so now)
+!art/field/*.import
+# (1.110.0) and its airmen's and paratroopers': with mipmaps
+!art/troops/*.import

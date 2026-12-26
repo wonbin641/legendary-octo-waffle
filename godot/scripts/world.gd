@@ -339,9 +339,10 @@ func _process(_dt: float) -> void:
 ## too big a step for a computer between them, so here it is four steps, cheapest first: enemies' shadows to 45 m, the shadow
 ## picture at 4096, the occlusion, then the pixel ratio (높음 +1 to +3 between). On "자동" the ladder starts at the top (or
 ## where it last settled), steps down one at a time while most frames of two seconds come slower than 50 a second, climbs
-## again after three spells above 57, and keeps below a step that did not hold (the ceiling, below). "프레임 우선" goes no
-## higher than 보통; a fixed level keeps its own (최고 the browser game's "최고 화질"). A computer drawing without its
-## graphics card keeps 낮음 unless told a level. Phones keep their own settings, as there
+## again after three spells above 57, and keeps below a step that did not hold (the ceiling, below). "프레임 우선" is the same
+## ladder gone up and down by the monitor's own rate in place of 60 (1.110.0, the owner's: gfx_pace; on the web, which cannot
+## tell that rate, by 60 and no higher than 보통, as it was); a fixed level keeps its own (최고 the browser game's "최고
+## 화질"). A computer drawing without its graphics card keeps 낮음 unless told a level. Phones keep their own settings, as there
 const GFX_LEVELS := [
 	{"name": "낮음", "pr": 0.85, "post": false, "shadow": 1024, "esh": 0.0, "ao": false, "filter": 0},
 	{"name": "보통", "pr": 1.0, "post": false, "shadow": 2048, "esh": 28.0, "ao": false, "filter": 0},
@@ -405,9 +406,18 @@ var gfx_from := TOP
 static func card_step(kind: int, soft: bool) -> int:
 	if soft or kind == RenderingDevice.DEVICE_TYPE_CPU: return 0
 	return 0 if kind == RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU else TOP - 1   # (built into the processor: 낮음, and up from there; a card of its own: 매우 높음)
-## the frames a second to be had at most (main: 60, or fewer by the player's limit or the screen's own): a frame is slow and a
-## spell good measured by it, or a limit of 30 would send the ladder to the bottom
+## the frames a second the ladder goes by (Main.pace): 자동 by 60, 프레임 우선 by as many as the monitor shows (1.110.0, the
+## owner's, C-33: "프레임 우선을 모니터 주사율에 맞추게 바꿔. 그리고 자동은60hz에 맞추고"), or by fewer where the player's limit or the
+## screen has no more to give: a frame is slow and a spell good measured by it, or a limit of 30 would send it to the bottom
 var gfx_pace := 60.0
+## another pace from now on. The spell being judged begins anew; and where fewer frames are asked than before, what did not
+## hold at more of them may well hold now: no ceiling, no wait below 낮음
+func gfx_aim(p: float) -> void:
+	if is_equal_approx(p, gfx_pace): return
+	var eased := p < gfx_pace; gfx_pace = p; _gv.acc = 0.0; _gv.n = 0; _gv.good = 0; _sure = false; _shy = 0
+	if not eased: return
+	_u = {"at": -1e9, "keep": 0, "till": -1e9, "fails": 0}
+	if gfx_cap < TOP: gfx_cap = TOP; _fails = 0; _trying = -1; _retry_at = INF; Store.save_cap(TOP, 0)
 ## the step back up from below 낮음 that did not hold is not tried again at once either (the ladder's ceiling, for those steps):
 ## the lowest step tried, until when, and how many times in a row
 var _u := {"at": -1e9, "keep": 0, "till": -1e9, "fails": 0}
@@ -416,7 +426,7 @@ func gfx_fixed() -> int:
 	return int(GFX_FIXED.get(gfx_mode, -1))
 func gfx_max() -> int:
 	var f := gfx_fixed()
-	return f if f >= 0 else (0 if gfx_soft else mini(1 if gfx_mode == "fast" else TOP, gfx_cap))
+	return f if f >= 0 else (0 if gfx_soft else mini(1 if gfx_mode == "fast" and web else TOP, gfx_cap))
 ## the moon's own shadow filter last asked of Forward+ (a level's "filter"; -1: none yet), and how many times it was asked.
 ## Asked only when it changes (1.71.1): each ask rebuilds every pipeline of the scene, even when it asks the same (measured
 ## on a CPU-drawn Vulkan: the next frame took 6 to 16 s where it took 0.17), and every step of the ladder asked it. Now
@@ -452,7 +462,7 @@ func gfx_init(saved: int, cap: Array = [-1, 0]) -> void:
 		gfx_under = mini(Store.under_saved(), unders().size() - 1)
 		if on_under.is_valid(): on_under.call(gfx_under)
 ## the setting changed: start the count again, 자동 from the top (낮음 on the web, and where its card can be expected to hold on
-## a computer; no higher than the ceiling), 프레임 우선 no higher than 보통, a fixed level at its own
+## a computer; no higher than the ceiling), 프레임 우선 from 보통 at most, and up only as the frames hold, a fixed level at its own
 func gfx_set_mode(m: String) -> void:
 	gfx_mode = m; _gv.good = 0; _gv.acc = 0.0; _gv.n = 0; _gv.up_at = -1e9; _u = {"at": -1e9, "keep": 0, "till": -1e9, "fails": 0}; _shy = 0
 	if not web: Store.save_under(0)
@@ -467,7 +477,13 @@ func gfx_set_mode(m: String) -> void:
 ## spell yet, and that the card needs more than twice its time for, is judged after 0.7 s (five frames at least): a card far
 ## too weak for where it starts is at its own step in a few seconds. One that has gone well keeps its two seconds (a big
 ## explosion before your eyes is over by then)
+## (1.110.0) gone by a fast monitor (프레임 우선 at 144), it may be the processor that cannot keep up, and no plainer picture
+## makes up for that: a crowded fight took all of 낮음's looks away and gave no frame back. So frames that still come 50 a
+## second or more, and that the card had done in time (SPARE of what it has for one: main's gpu_time leaves out the words and
+## bars over the picture), leave the level as it is; nor is the picture made smaller then for a card that says nothing of
+## itself. Right after a step up they do not: it was the step
 const DEARER := [1.8, 1.3, 1.1, 1.1, 1.15, 2.0, 1.8]   # what each step costs the card, times the one before
+const SPARE := 0.75
 var _shy := 0        # good spells let pass so
 var _sure := false   # a spell at this step has gone well
 func govern(delta: float, gpu := 0.0) -> void:
@@ -482,6 +498,7 @@ func govern(delta: float, gpu := 0.0) -> void:
 	if gfx_cap < TOP and G.t >= _retry_at: gfx_cap += 1; _trying = gfx_cap; _retry_at = INF   # its wait over: the step above, once more
 	if _trying >= 0 and gfx_level >= _trying and G.t - G.up_at >= 10.0:   # it held: the whole ladder open again
 		_trying = -1; _fails = 0; gfx_cap = TOP; Store.save_cap(TOP, 0)
+	if mid > slow and mid <= 1.2 / 60.0 and gpu < SPARE / gfx_pace and (gpu > 0.0 or gfx_level == 0) and G.t - G.up_at >= 10.0 and G.t - _u.at >= 10.0: G.good = 0; return   # (the processor's doing)
 	if mid > slow and gfx_level > 0:
 		if G.t - G.up_at < 10.0:   # the last step up did not hold: the ceiling below it, for a while (longer if it failed before)
 			_fails = mini(_fails + 1, 4) if gfx_level == _trying else 1

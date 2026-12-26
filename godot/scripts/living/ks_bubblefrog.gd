@@ -501,8 +501,8 @@ static func _hop(e: Enemies.Foe, d: Vector2) -> void:
 ## on whatever it comes down on with a clank, squashed
 static func _flight(e: Enemies.Foe, dt: float) -> void:
 	var k := e.k; k.hop_t = float(k.hop_t) + dt
-	var hv: Vector2 = k.h_v; var y0 := e.pos.y
-	var res: Array = Phys.move_xz(e.pos, hv.x * dt, hv.y * dt, e.R * 0.8, e.H * 0.8, 0.0); e.pos = res[0]
+	var hv: Vector2 = k.h_v; var y0 := e.pos.y; var was := e.pos
+	var res: Array = Phys.move_xz(e.pos, hv.x * dt, hv.y * dt, e.R * 0.8, e.H * 0.8, 0.0); e.pos = res[0]; LivingFoes.kept(e, was, hv.x * dt, hv.y * dt)
 	if bool(res[1]): k.h_v = hv * 0.3
 	e.vy -= HOP_G * dt; e.pos.y += e.vy * dt
 	var c := Phys.ceil_at(e.pos.x, y0, e.pos.z, e.R * 0.7, e.H)

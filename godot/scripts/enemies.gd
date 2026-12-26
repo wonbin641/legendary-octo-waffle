@@ -761,9 +761,14 @@ func _separate() -> void:
 			var a := list[i]; var b := list[j]; var d := sqrt(dx * dx + dz * dz); m = a.R + b.R + 0.1
 			if d < m and d > 0.001 and absf(dx) <= 5.0 and absf(dz) <= 5.0:
 				var push := (m - d) * 0.5
-				a.pos = Phys.move_xz(a.pos, -dx / d * push, -dz / d * push, a.R, a.H, 0.0)[0]; b.pos = Phys.move_xz(b.pos, dx / d * push, dz / d * push, b.R, b.H, 0.0)[0]
+				_shove(a, -dx / d * push, -dz / d * push); _shove(b, dx / d * push, dz / d * push)
 				x = a.pos.x; z = a.pos.z; xs[i] = x; zs[i] = z; xs[j] = b.pos.x; zs[j] = b.pos.z
 				if absf(x - x0[i]) > free or absf(z - z0[i]) > free or absf(xs[j] - x0[j]) > free or absf(zs[j] - z0[j]) > free: done = pk; again = turn + 1; break
+
+## shoved out of another's way (_separate), or out of yours (_keep_out)
+func _shove(e: Foe, dx: float, dz: float) -> void:
+	var was := e.pos; e.pos = Phys.move_xz(was, dx, dz, e.R, e.H, 0.0)[0]
+	if e.toy and e.k.has("lv"): LivingFoes.kept(e, was, dx, dz)
 
 ## the browser game's bakeFar: far away an enemy is drawn as one mesh in the pose it was built in, instead of five or more
 ## moving parts. As there, only the parts coloured by their vertices go in (not a gun's gold, a blade or the vest's light),
@@ -967,7 +972,7 @@ func muzzle_of(e: Foe) -> Vector3:
 func _ground_move(e: Foe, vx: float, vz: float, dt: float) -> bool:
 	var sl := Throws.slow_at(e.pos); vx *= sl; vz *= sl   # (stage 5: wading through a soda can's syrup, 1.61.0)
 	if turret != null and turret.up(): var w := turret.way(e, vx, vz); vx = w.x; vz = w.y   # (slower in your turret's steam, and round its foot, 1.102.0)
-	var res := Phys.move_xz(e.pos, vx * dt, vz * dt, e.R, e.H, 0.45); e.pos = res[0]
+	var was := e.pos; var res := Phys.move_xz(was, vx * dt, vz * dt, e.R, e.H, 0.45); e.pos = res[0]
 	var gy := Phys.ground_at(e.pos.x, e.pos.y, e.pos.z, e.R)
 	if Phys.land != null and e.vy <= 0.0 and e.pos.y - gy < 0.35: e.pos.y = gy; e.vy = 0.0   # (down a slope: his feet stay on it, 1.110.0)
 	elif e.pos.y > gy:
@@ -978,6 +983,7 @@ func _ground_move(e: Foe, vx: float, vz: float, dt: float) -> bool:
 		e.pos.y = y
 	else: e.pos.y = gy; e.vy = 0.0
 	e.pos.x = clampf(e.pos.x, -Phys.HALF + e.R, Phys.HALF - e.R); e.pos.z = clampf(e.pos.z, -Phys.HALF + e.R, Phys.HALF - e.R)
+	if e.toy and e.k.has("lv"): LivingFoes.kept(e, was, vx * dt, vz * dt)   # (5-3's: never thrown across the room, 1.110.0)
 	return res[1]
 
 ## a coin used where you fell (Game.revive, 1.80.0, the owner's: "코인을 쓰면 이펙트와 함께 주위 적들에게 약간의 넉백, 중간보스나
@@ -1184,7 +1190,7 @@ func _keep_out(e: Foe) -> void:
 	player.pos = Phys.move_xz(p, wx * k, wz * k, Player.R, Player.HEIGHT, 0.0)[0]
 	var moved := player.pos - before
 	# whatever you could not give (a wall behind you), the enemy gives
-	e.pos = Phys.move_xz(e.pos, moved.x - wx, moved.z - wz, e.R, e.H, 0.0)[0]
+	_shove(e, moved.x - wx, moved.z - wz)
 
 ## how far off an enemy is drawn at all (a phone's screen three quarters as far; a boss half as far again, see update)
 func sight_r() -> float:

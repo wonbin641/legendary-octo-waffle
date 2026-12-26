@@ -37,7 +37,7 @@ func _tell(name: String, ok: bool, info) -> void:
 ## fails the run, as does a run that told no check, an --only that names no block of it, or a run that never ends
 var watch = preload("res://tests/watch.gd").new()
 const ONLY := ["title", "skill", "records", "view3", "realm", "law", "duel", "posts"]
-const LIMIT_S := 900.0
+const LIMIT_S := 2400.0   # (1.110.0: a whole run in one window takes some twenty minutes by now; 900 till then)
 ## the run's own checks (watch.verdicts): not in the ledger
 func _harness(name: String, ok: bool, info = "") -> void:
 	print(("ok   " if ok else "FAIL ") + name + ((" " + str(info)) if str(info) != "" else ""))
