@@ -28,14 +28,14 @@ def shards(S, x0, y0, x1, y1, z, rng, k=9):
         S.poly([(p[0], p[1], z) for p in P], m, two=True)
 
 
-def window(S, x, y, w, h, z, rng, kind='slide', frame=ALU, sill=True, wall=None):
+def window(S, x, y, w, h, z, rng, kind='slide', frame=ALU, sill=True, wall=None, two=False):
     """창 하나: (x, y)는 왼쪽 아래, z는 틀이 서는 자리(벽의 겉에서 안으로)."""
     f = S.mat('metal', frame, rough=.55, metal=.55)
     t, d = 0.045, 0.05
     id_ = float(rng.uniform(0.02, 0.98))
     with S.of(lod=1):
         for a in ((x, y, x + t, y + h), (x + w - t, y, x + w, y + h), (x + t, y, x + w - t, y + t), (x + t, y + h - t, x + w - t, y + h)):
-            S.box(a[0], a[1], z - d, a[2], a[3], z, f, skip='z')
+            S.box(a[0], a[1], z - d, a[2], a[3], z, f, skip='' if two else 'z')
     X0, X1, Y0, Y1 = x + t, x + w - t, y + t, y + h - t
     if kind in ('slide', 'fixed'):
         n = max(1, int(round((X1 - X0) / 1.15))) if kind == 'slide' else 1
@@ -45,8 +45,8 @@ def window(S, x, y, w, h, z, rng, kind='slide', frame=ALU, sill=True, wall=None)
             e = 0.032
             with S.of(lod=1):
                 for q in ((a, Y0, a + e, Y1), (b - e, Y0, b, Y1), (a + e, Y0, b - e, Y0 + e * 1.3), (a + e, Y1 - e, b - e, Y1)):
-                    S.box(q[0], q[1], zz - 0.022, q[2], q[3], zz, f, skip='z')
-            glass(S, a + e, Y0 + e * 1.3, b - e, Y1 - e, zz - 0.012, id_)
+                    S.box(q[0], q[1], zz - 0.022, q[2], q[3], zz, f, skip='' if two else 'z')
+            glass(S, a + e, Y0 + e * 1.3, b - e, Y1 - e, zz - 0.012, id_, two)
     elif kind == 'broken':
         k = S.mat('burnt', '1c1b1a')
         D = 0.55
@@ -71,8 +71,8 @@ def window(S, x, y, w, h, z, rng, kind='slide', frame=ALU, sill=True, wall=None)
             S.box(x - .07, y - .07, z - .02, x + w + .07, y, .055, S.mat('concrete', 'c4c0b4'), b=.008)
 
 
-def wall(S, x0, x1, y0, y1, m, holes=(), rng=None, reveal=.14, back=None, thick=.24, rows=(), frame=ALU):
-    """구멍 난 벽 한 면(겉은 z = 0). holes: (왼쪽, 아래, 너비, 높이, 무엇, …). back: 안쪽 면의 재질(들어갈 수 있는 방)."""
+def wall(S, x0, x1, y0, y1, m, holes=(), rng=None, reveal=.14, back=None, thick=.24, rows=(), frame=ALU, two=False):
+    """구멍 난 벽 한 면(겉은 z = 0). holes: (왼쪽, 아래, 너비, 높이, 무엇, …). back: 안쪽 면의 재질(들어갈 수 있는 방). two: 닫힌 창도 안에서 보임."""
     xs = sorted({x0, x1, *[h[0] for h in holes], *[h[0] + h[2] for h in holes]})
     ys = sorted({y0, y1, *rows, *[h[1] for h in holes], *[h[1] + h[3] for h in holes]})
     xs = [x for x in xs if x0 <= x <= x1]
@@ -97,11 +97,11 @@ def wall(S, x0, x1, y0, y1, m, holes=(), rng=None, reveal=.14, back=None, thick=
         x, y, w, hh, kind = h[:5]
         d = thick if back is not None else reveal
         r = m
-        for q in ([(x, y, 0), (x, y, -d), (x, y + hh, -d), (x, y + hh, 0)][::-1], [(x + w, y, -d), (x + w, y, 0), (x + w, y + hh, 0), (x + w, y + hh, -d)][::-1],
+        for q in ([(x, y, 0), (x, y, -d), (x, y + hh, -d), (x, y + hh, 0)], [(x + w, y, -d), (x + w, y, 0), (x + w, y + hh, 0), (x + w, y + hh, -d)],
                   [(x, y, 0), (x + w, y, 0), (x + w, y, -d), (x, y, -d)], [(x, y + hh, -d), (x + w, y + hh, -d), (x + w, y + hh, 0), (x, y + hh, 0)]):
             S.poly(q, r)
         if kind in ('slide', 'fixed', 'broken', 'open', 'board'):
-            window(S, x, y, w, hh, -reveal * .75, rng, kind, frame=frame)
+            window(S, x, y, w, hh, -reveal * .75, rng, kind, frame=frame, two=two)
         elif kind == 'steel':
             steel_door(S, x, y, w, hh, -reveal * .8, *h[5:])
         elif kind == 'glassdoor':
@@ -159,6 +159,7 @@ def partition(S, x0, z0, x1, z1, y0, y1, m, doors=(), solid=True, m2=None, skip=
     for (a, wa, _), (b, _, _) in zip(cuts, cuts[1:]):
         bx(a + wa, b, y0, y1)
     for a, w, h in doors:
+        skip = skip.replace('y', '')      # (문 위의 벽은 아래에서 보임)
         bx(a, a + w, y0 + h, y1)
 
 

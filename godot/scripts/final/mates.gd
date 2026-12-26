@@ -6,13 +6,14 @@ extends RefCounted
 ## cannot die: struck too often, one kneels out of the fight for a while.
 
 const NAMES := ["의무병", "통신병"]
-const NEAR := 13.0                       # m: farther from you than this, they come after you
+const NEAR := 13.0; const FAR := 22.0    # m: farther from you than this, they come after you; and while they have somebody to shoot at
 const AID := 260.0; const AID_AT := 0.42; const AID_CD := [26.0, 40.0]     # the medic: what he gives back; below how much of your health; s between (easy, hard)
 const HIT := [0.30, 0.17]                # how often one of their rounds strikes: near, at fifty metres
 const TELL := 2.6                        # s one of theirs stays marked after they have seen him
 
 var as_: Assault; var sk: Skirmish; var men: Array[Pal] = []; var sq: Skirmish.Squad; var state := "wait"; var root: Node3D; var aid_cd := 6.0; var marked := {}; var tell_t := 0.0
-var spots: Array = [Vector2(-80.5, 129.6), Vector2(-83.2, 130.4)]            # where they wait, in the situation room
+var spots: Array = [Vector2(-80.4, 130.85), Vector2(-77.8, 130.95)]          # where they wait, in the situation room: down behind the desks
+const BOX := Vector2(143.6, 32.72)       # before the switch box on the radar's front wall (tools/field/works.py, radar)
 
 func setup(a: Assault) -> void:
 	as_ = a; sk = a.sk; root = Node3D.new(); root.name = "Mates"; a.fd.G.add_child(root); sq = Skirmish.Squad.new(); sq.w = sk; sq.ours = true; sq.mode = "fight"; sq.name = "ours"; sq.r = NEAR + 5.0; sk.ours = sq
@@ -32,7 +33,10 @@ func wait() -> void:
 func join(p: Vector3) -> void:
 	state = "with"
 	for i in men.size(): var q := sk.ways.open_at(Vector2(p.x + (3.0 if i == 0 else -3.0), p.z + 2.0)); men[i].e.pos = Vector3(q.x, Covers.foot(q), q.y); men[i].go("open")
-func start_radar() -> void: men[1].job = Vector2(139.0, 27.0)
+func start_radar() -> void: men[1].job = BOX
+## it runs: he takes up his rifle and comes after you
+func end_radar() -> void:
+	men[1].job = Vector2.INF; if men[1].st == "work_": men[1].go("open")
 ## the two among the chips by your health (Hud._items): whether the medic can help again, who is down and for how long
 func chips() -> Array:
 	if state != "with" or men.size() < 2: return []
@@ -62,18 +66,25 @@ class Pal extends Skirmish.Man:
 		follow_t -= dt; hp_t += dt; if hp_t > 5.0: e.hp = minf(e.max_hp, e.hp + dt * 40.0)
 		if role == 0 and st != "down" and st != "aid": _aid()
 		if st == "aid": _help(dt)
+		elif st == "work_": _turn(PI, 7.0, dt)
 		elif job.is_finite() and st in ["open", "low", "up"] and not asked and p2().distance_to(job) > 0.6: _leave(); _ask(job, "work")
-		elif not job.is_finite() and st in ["open", "low", "up"] and not asked and follow_t <= 0.0 and p2().distance_to(_you()) > NEAR: follow_t = R.randf_range(0.5, 1.0); _after()
+		elif not job.is_finite() and st in ["open", "low", "up"] and not asked and follow_t <= 0.0 and p2().distance_to(_you()) > (FAR if sees else NEAR): follow_t = R.randf_range(0.5, 1.0); _after()
+		elif st == "run" and then == "open" and sees and t > 0.6 and p2().distance_to(_you()) < NEAR + 4.0: way = PackedVector2Array(); go("open"); seek_t = R.randf_range(2.4, 3.6); shows = 2; left = 0; rest = 0.0; react = _ready() * 0.7      # (on his way after you, and one of theirs before him: down on a knee)
+		if st == "open" and sees and shows > 0: seek_t = maxf(seek_t, 0.3)      # (first what he has come to shoot, then something to hide behind)
 		if sees and foe is Skirmish.Man and (foe as Skirmish.Man).e != null: ms.marked[(foe as Skirmish.Man).e] = TELL
 		super.step(dt)
 	func _you() -> Vector2: return Vector2(w.player.pos.x, w.player.pos.z)
 	## after you: to a place to hide by you if somebody is about, else a few steps behind you, each on his own side
 	func _after() -> void:
 		var y := w.player.yaw; var b := Vector2(sin(y), cos(y)); var q := _you() + b * 4.5 + b.orthogonal() * (3.2 if role == 0 else -3.2); var c := w.ways.near(q.x, q.y, 4); if c.x < 0: return
-		if lost < 6.0:
+		if lost < 6.0 or idle > 1:      # (one he can see them from: behind the others he would be no use to you)
 			var k := w.covers.best(self, w.player.pos, at, 9.0, clampf(off(), 8.0, 40.0), 5.0, 70.0, R)
-			if not k.is_empty(): to_spot = k[0]; to_how = k[1]; w.covers.take(to_spot, self); _ask(w.covers.at[to_spot], "low"); return
+			if not k.is_empty() and k[2] and k[0] != spot: idle = 0; to_spot = k[0]; to_how = k[1]; w.covers.take(to_spot, self); _ask(w.covers.at[to_spot], "low"); return
 		_leave(); _ask(Vector2(FieldWays._m(c.x), FieldWays._m(c.y)), "open")
+	## he has stood up twice and seen nobody: somewhere else by you, or down on a knee in the open
+	func _shift() -> bool:
+		if follow_t > 0.0 or w.men.is_empty(): return false
+		follow_t = R.randf_range(1.0, 1.6); _after(); return asked
 	func _there() -> void:
 		var th := then; super._there(); if th == "work": go("work_")
 	func _aid() -> void:
@@ -96,7 +107,8 @@ class Pal extends Skirmish.Man:
 		if st == "aid": rig.aims = false; rig.knee = aid_t >= 0.0; rig.act = "work" if aid_t >= 0.0 else ""
 		elif st == "work_": rig.aims = false; rig.knee = false; rig.act = "work"
 	func _mine(from: Vector3, aim: Vector3, d: float) -> void:
-		var m := foe as Skirmish.Man; var hit := m != null and sees and chance(lerpf(HIT[0], HIT[1], clampf((d - 8.0) / 42.0, 0.0, 1.0))); var to := aim if hit else aim + Vector3(R.randf_range(-1.0, 1.0), R.randf_range(-0.5, 0.9), R.randf_range(-1.0, 1.0)) * (0.5 + d * 0.02)
+		var m := foe as Skirmish.Man; var head := m != null and not Phys.line_of_sight(from, m.chest()); if head: aim = m.eye()      # (only his head shows: a smaller mark)
+		var hit := m != null and sees and chance(lerpf(HIT[0], HIT[1], clampf((d - 8.0) / 42.0, 0.0, 1.0)) * (0.6 if head else 1.0)); var to := aim if hit else aim + Vector3(R.randf_range(-1.0, 1.0), R.randf_range(-0.5, 0.9), R.randf_range(-1.0, 1.0)) * (0.5 + d * 0.02)
 		w.proj.bullet(from, to, 120.0, 0.0, 0.02, "us"); rig.shot(); Snd.play(Skirmish.OURS.snd, 0.8, e.pos)
 		if hit and m.e.alive: w.en.damage(m.e, Skirmish.OURS.dmg * (1.0 if w.hard else 1.4), m.chest(), (m.chest() - from).normalized(), false, true)
 	func mate_hurt(dmg: float) -> void:

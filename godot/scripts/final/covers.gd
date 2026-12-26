@@ -22,6 +22,8 @@ func _init(path := "res://art/field/covers.res") -> void:
 		var k := _key(at[i].x, at[i].y)
 		if not _cells.has(k): _cells[k] = PackedInt32Array()
 		_cells[k].push_back(i)
+## nobody in any of them
+func fresh() -> void: taken.clear(); bad.clear(); clock = 0.0
 static func _key(x: float, z: float) -> int: return (floori(x / CELL) + 512) * 1024 + floori(z / CELL) + 512
 ## which of the sixteen ways round this is
 static func ring(d: Vector2) -> int: return posmod(roundi(atan2(d.x, d.y) / (TAU / 16.0)), 16)
@@ -52,12 +54,14 @@ func tick(dt: float) -> void: clock += dt
 
 ## the best spot for `who` standing at p against somebody at foe: near him, about `want` m from the foe (never nearer than lo nor
 ## farther than hi), where he can see the foe from (looks: whether to insist on it). side: over to that side of the foe, 1 or -1.
-## within: where he may go at all (x, z -> bool). [spot, OVER / LEFT / RIGHT], or [] when there is none
-func best(who, p: Vector3, foe: Vector3, reach: float, want: float, lo: float, hi: float, rng: RandomNumberGenerator, side := 0, within := Callable(), looks := true) -> Array:
+## within: where he may go at all (x, z -> bool). apart: none nearer to where he stands than this (somebody told to move has not
+## moved when he takes the one he is in). [spot, OVER / LEFT / RIGHT, whether he can see the foe from it], or [] when there is none
+func best(who, p: Vector3, foe: Vector3, reach: float, want: float, lo: float, hi: float, rng: RandomNumberGenerator, side := 0, within := Callable(), looks := true, apart := 0.0) -> Array:
 	var p2 := Vector2(p.x, p.z); var f2 := Vector2(foe.x, foe.z); var row: Array = []; var here := p2.distance_to(f2); var b0 := (p2 - f2).angle()
 	for i in around(p2, reach):
 		if (taken.has(i) and taken[i] != who) or (bad.has(i) and float(bad[i]) > clock): continue
 		var q := at[i]; var df := q.distance_to(f2); if df < lo or df > hi: continue
+		if apart > 0.0 and q.distance_to(p2) < apart: continue
 		var g := good(i, f2); if g == 0: continue
 		if within.is_valid() and not within.call(q.x, q.y): continue
 		var d := q.distance_to(p2); var s := d * 0.55 + absf(df - want) * 0.8 + rng.randf() * 3.0
@@ -73,9 +77,9 @@ func best(who, p: Vector3, foe: Vector3, reach: float, want: float, lo: float, h
 		var i: int = row[k][1]; var g: int = row[k][2]
 		for way: int in ([OVER, LEFT, RIGHT] if rng.randf() < 0.5 else [OVER, RIGHT, LEFT]):
 			if g & way == 0: continue
-			if not looks: return [i, way]
-			if hide.is_empty(): hide = [i, way]
-			var o := stand(i, way, f2); var y := foot(o, p.y); if Phys.line_of_sight(Vector3(o.x, y + 1.5, o.y), foe + Vector3(0, 1.25, 0)): return [i, way]
+			if not looks: return [i, way, false]
+			if hide.is_empty(): hide = [i, way, false]
+			var o := stand(i, way, f2); var y := foot(o, p.y); if Phys.line_of_sight(Vector3(o.x, y + 1.5, o.y), foe + Vector3(0, 1.25, 0)): return [i, way, true]
 	return hide      # (from none of them does he see him: behind something all the same, and on from there)
 func _crowd(q: Vector2, who, r: float) -> bool:
 	for i: int in taken: if taken[i] != who and at[i].distance_squared_to(q) < r * r: return true

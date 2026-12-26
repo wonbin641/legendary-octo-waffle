@@ -37,6 +37,8 @@ def wheel(S, x, y, z, r, w, burnt=False, hub=OLIVE, a=0.0):
                             S.box(-w * .2, -.012, -.022, w * .2, .012, .022, t, skip='yxX')
         h = S.mat('metal', '5a4034' if burnt else hub, rough=1.1)
         o = sg * w * .40
+        if burnt:                                      # (타이어가 타 없어진 바퀴는 테의 통이 드러남)
+            S.lathe([(r * .635, -w * .40), (r * .60, -w * .34), (r * .56, 0), (r * .60, w * .34), (r * .635, w * .40)], h, n=24, ax='x')
         P = [(r * .64, o), (r * .60, o + sg * .012), (r * .52, o - sg * .02), (r * .46, o - sg * .10), (r * .30, o - sg * .11), (r * .27, o - sg * .03), (r * .16, o + sg * .01), (.01, o + sg * .015)]
         S.lathe(P if sg < 0 else P, h, n=24, ax='x') if sg > 0 else S.lathe(P[::-1], h, n=24, ax='x')
         S.lathe([(r * .63, -o), (r * .5, -o * .6), (.01, -o * .55)] if sg < 0 else [(.01, -o * .55), (r * .5, -o * .6), (r * .63, -o)], h, n=20, ax='x')
@@ -162,7 +164,7 @@ def truck(S, rng, burnt=False, body='canvas', plate='plate1', tint=OLIVE):
                     rows.append(np.stack([np.interp(s, t, f[:, j]) for j in range(3)], 1))
                 S.skin(rows, c, close=False, flip=True, two=True)
                 r = np.array(rows[-1])
-                S.skin([r, r * [0, 0, 1] + [0, 1.9, 0]], c, close=False, flip=True)
+                S.skin([r, r * [0, 0, 1] + [0, 1.9, 0]], c, close=False, flip=True, two=True)
                 r = np.array(rows[0])                       # 뒤의 걷어 올린 자락
                 S.skin([r[5:-5], r[5:-5] * [.98, 1, 1] + [0, -.34, .05]], c, close=False, two=True)
             for z in (-2.6, -.6):
@@ -174,10 +176,10 @@ def truck(S, rng, burnt=False, body='canvas', plate='plate1', tint=OLIVE):
             for z, q in ((-3.38, .0), (-3.36, .80), (-3.28, .96), (-3.1, 1.0), (-2.2, 1.0), (-1.2, 1.0), (-.2, 1.0), (.22, 1.0), (.36, .96), (.42, .80), (.44, .0)):
                 a = -np.arange(n) * 2 * PI / n
                 rows.append(np.stack([np.cos(a) * 1.13 * max(q, .02), 1.86 + np.sin(a) * .74 * max(q, .02), np.full(n, z)], 1))
-            S.skin(rows, g, flip=False)
+            S.skin(rows, g, flip=True)
             for z in (-2.7, -1.3, .0):
                 a = -np.arange(n) * 2 * PI / n
-                S.skin([np.stack([np.cos(a) * 1.145, 1.86 + np.sin(a) * .755, np.full(n, z + o)], 1) for o in (-.035, .035)], d)
+                S.skin([np.stack([np.cos(a) * 1.145, 1.86 + np.sin(a) * .755, np.full(n, z + o)], 1) for o in (-.035, .035)], d, flip=True)
             for z in (-2.9, -1.6, -.3):
                 S.box(-.7, .92, z - .1, .7, 1.24, z + .1, k)
             S.box(-.35, 2.58, -2.6, .35, 2.66, .1, d, b=.02)

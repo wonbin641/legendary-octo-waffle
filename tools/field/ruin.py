@@ -27,6 +27,14 @@ def heap(S, rng, x, z, rx, rz, h, n=26, tint='a39a8c', solid=True, y=0.0, bars=5
     d = S.mat('concrete', '8f8a80', scale=1.4)
     b = S.mat('plaster', 'c3bba9')
     with S.at(x, y, z, a):
+        gh = getattr(S, 'ground', None) if abs(S.o[1]) < .3 else None          # (위층에 쌓인 것은 그대로)
+
+        def low(px, pz):
+            """그 자리의 땅이 더미의 바닥보다 얼마나 낮은지(구덩이 가장자리에 걸친 더미가 떠 있지 않게)."""
+            if gh is None:
+                return 0.0
+            w = S.R @ np.array([px, 0.0, pz]) + S.o
+            return float(gh(w[0], w[2])) - float(w[1])
         K, N = 7, 22
         ph = rng.uniform(0, 6.28, 4)
         rings = []
@@ -37,20 +45,21 @@ def heap(S, rng, x, z, rx, rz, h, n=26, tint='a39a8c', solid=True, y=0.0, bars=5
                 w = -2 * math.pi * j / N
                 e = 1 + .10 * math.sin(3 * w + ph[0]) + .07 * math.sin(5 * w + ph[1])
                 H = h * (1 - t) ** 1.25 * (1 + .22 * math.sin(4 * w + 5 * t + ph[2]) * t * 2 + rng.normal(0, .05) * (0 < i < K))
-                row.append((rx * e * max(t, .02) * math.cos(w), max(H, 0) - (.06 if i == K else 0), rz * e * max(t, .02) * math.sin(w)))
+                px, pz = rx * e * max(t, .02) * math.cos(w), rz * e * max(t, .02) * math.sin(w)
+                row.append((px, max(H, 0) - (.06 if i == K else 0) + low(px, pz), pz))
             rings.append(row)
-        S.skin(rings, m, flip=False)
+        S.skin(rings, m, flip=True)            # (고리가 꼭대기에서 밖으로 나감)
         for i in range(n):
             w, t = rng.uniform(0, 6.28), rng.uniform(.05, 1.08)
             r = rng.uniform(.14, .52) * (1.15 - .5 * t) * min(1.6, max(.5, h))
             yy = h * max(0, 1 - t) ** 1.25
             with S.of(lod=0 if r > .42 else (1 if r > .2 else 2)):
-                chunk(S, rng, rx * t * math.cos(w), yy + r * .12, rz * t * math.sin(w), r, [c, d, b][rng.integers(3)])
+                chunk(S, rng, rx * t * math.cos(w), yy + r * .12 + low(rx * t * math.cos(w), rz * t * math.sin(w)), rz * t * math.sin(w), r, [c, d, b][rng.integers(3)])
         with S.of(lod=1):
             f = S.mat('metal', '5a3b2a', rough=1.2)
             for i in range(bars):
                 w, t = rng.uniform(0, 6.28), rng.uniform(.1, .7)
-                p = np.array([rx * t * math.cos(w), h * (1 - t) ** 1.25, rz * t * math.sin(w)])
+                p = np.array([rx * t * math.cos(w), h * (1 - t) ** 1.25 + low(rx * t * math.cos(w), rz * t * math.sin(w)), rz * t * math.sin(w)])
                 v = np.array([rng.normal(0, .5), rng.uniform(.5, 1.0), rng.normal(0, .5)])
                 S.tube([p, p + v * .5, p + v * .8 + [rng.normal(0, .25), 0, rng.normal(0, .25)]], .009, f, n=6, bend=.2)
         if solid:

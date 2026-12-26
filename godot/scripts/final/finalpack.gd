@@ -60,11 +60,10 @@ static func is_final(s: int) -> bool: return s == Store.ST_FINAL or s == Store.S
 static func files(s := Store.ST_FINAL) -> PackedStringArray:
 	var out := {}
 	for q: String in OWN:
-		if (NOT.get(s, []) as Array).any(func(n: String) -> bool: return q.begins_with(n)): continue
 		var d := "res://" + q.get_base_dir(); var start := q.get_file().trim_suffix("*")
 		for f in DirAccess.get_files_at(d):
 			f = f.trim_suffix(".import").trim_suffix(".remap")
-			if f.begins_with(start) and f.get_extension() in ["res", "webp", "wav", "ogg"]: out[d + "/" + f] = true
+			if f.begins_with(start) and f.get_extension() in ["res", "webp", "wav", "ogg"] and not (NOT.get(s, []) as Array).any(func(n: String) -> bool: return (d + "/" + f).begins_with("res://" + n)): out[d + "/" + f] = true
 	var l := PackedStringArray(out.keys()); l.sort(); return l
 ## another stage begun: nothing of it is held any longer
 static func let_go() -> void: kept.clear(); ready = 0; AirbaseArt.forget(); RaidArt.forget(); JetArt.forget(); JetNear.forget(); FieldArt.forget()
