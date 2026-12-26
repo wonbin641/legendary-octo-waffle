@@ -157,7 +157,7 @@ func _now(H: Hud, ci, r: Rect2, f: Assault, touch: bool) -> void:
 	var m = H.m; var fs := 12 if touch else 13; var beat := 0.5 + 0.5 * sin(m.time * PI / 0.35) * (0.0 if H.calm() else 1.0); var y := r.position.y
 	match str(Assault.GOALS[f.at].k):
 		"hq":
-			var n := f.left(["ring_l", "ring_r", "inside"]); var tx := "포위한 적 %d명" % n if n > 0 else "상황실의 두 사람에게 가세요"; H._t(ci, m.f_bold, cut(H, m.f_bold, tx, fs, r.size.x), r.position.x, y + 2.0, fs, Hud.INK, "left", false)
+			var n := f.left(["ring_l", "ring_r", "inside"]); var tx := ("남은 적 %d명" if f.mates.with_you() else "포위한 적 %d명") % n if n > 0 else "상황실의 두 사람에게 가세요"; H._t(ci, m.f_bold, cut(H, m.f_bold, tx, fs, r.size.x), r.position.x, y + 2.0, fs, Hud.INK, "left", false)
 			if n > 0: _bar(ci, Rect2(r.end.x - r.size.x * 0.42, y + 9.0, r.size.x * 0.42, 5.0), 1.0 - n / float(maxi(1, f.ring0)), Hud.SODIUM)
 		"store":
 			var L := ceili(f.clock); var soon := f.clock <= 30.0; var k := Hud.ALARM if soon else Hud.INK; var x := r.position.x + H._t(ci, m.f_mono, "%d:%02d" % [L / 60, L % 60], r.position.x, y - 2.0, 18 + (roundi(2.0 * beat) if soon else 0), k, "left", false) + 12.0

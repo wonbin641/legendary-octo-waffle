@@ -183,7 +183,13 @@ func update(dt: float) -> void:
 ## where to go now: what the mark on the screen stands on
 func spot() -> Vector3:
 	match str(GOALS[at].k):
-		"hq": return GOALS[0].at if left(["ring_l", "ring_r"]) > 0 else Vector3(mates.spots[0].x, 1.2, mates.spots[0].y)
+		"hq":
+			if mates.with_you():      # (the two are with you, and some of theirs still about: the nearest of those)
+				var b := INF; var to: Vector3 = GOALS[0].at
+				for n in ["ring_l", "ring_r", "inside"]:
+					for m: Skirmish.Man in (squads[n].men if squads.has(n) else []): var d := m.e.pos.distance_to(player.pos); if d < b: b = d; to = m.e.pos + Vector3(0, 2.2, 0)
+				return to
+			return GOALS[0].at if left(["ring_l", "ring_r"]) > 0 else Vector3(mates.spots[0].x, 1.2, mates.spots[0].y)
 		"store":
 			var best: Vector3 = GOALS[1].at; var b := INF
 			for c: Dictionary in charges: if not c.done and player.pos.distance_to(c.at) < b: b = player.pos.distance_to(c.at); best = c.at + Vector3(0, 1.2, 0)
