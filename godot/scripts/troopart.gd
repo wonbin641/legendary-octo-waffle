@@ -4,16 +4,28 @@ class_name TroopArt
 ## dress, a peaked cap with its red band, a white belt with a strap over the shoulder. The South's: field dress, or the grey
 ## T-shirt of the barracks. And the rifles they carry, made of ArtKit shapes.
 
-const KINDS := ["guard", "guard2", "rok1", "rok2", "rok3", "rokw", "pt1", "pt2", "ptw"]
-const _OF := {   # of: whose head and size; wear: what they have on
-	"guard": {"of": "man", "wear": "guard", "cloth": HeroArt.R_PANTS, "shirt": Color("57523a"), "pants": Color("4b4632"), "boot": Color("141312"), "glove": Color("e4e1d8"), "skin": Color("bd8a66"), "jaw": 0.98, "brow": 1.0},
-	"guard2": {"of": "man", "wear": "guard", "cloth": HeroArt.R_PANTS, "shirt": Color("57523a"), "pants": Color("4b4632"), "boot": Color("141312"), "glove": Color("e4e1d8"), "skin": Color("a87552"), "jaw": 1.1, "brow": 0.8, "head_k": Vector3(1.03, 0.98, 1.0), "nose": 1.1},
-	"rok1": {"of": "man", "wear": "field", "cloth": HeroArt.R_CAMO, "shirt": Color("626a50"), "pants": Color("626a50"), "boot": Color("231e1a"), "glove": Color("c08d6a")},
-	"rok2": {"of": "man", "wear": "field", "cloth": HeroArt.R_CAMO, "shirt": Color("626a50"), "pants": Color("626a50"), "boot": Color("231e1a"), "glove": Color("cf9d78"), "skin": Color("cf9d78"), "jaw": 0.9, "nose": 0.9, "head_k": Vector3(0.97, 1.02, 0.98), "brow": 0.8},
-	"rok3": {"of": "man", "wear": "field", "cloth": HeroArt.R_CAMO, "shirt": Color("626a50"), "pants": Color("626a50"), "boot": Color("231e1a"), "glove": Color("b17f5c"), "skin": Color("b17f5c"), "jaw": 1.12, "nose": 1.08, "head_k": Vector3(1.04, 0.99, 1.0)},
+const KINDS := ["guard", "guard2", "guard3", "guard4", "rok1", "rok2", "rok3", "rok4", "rokw", "pt1", "pt2", "pt3", "pt4", "pt5", "ptw", "staff1", "staff2", "staff3", "clerk1", "clerk2"]
+const GUARDS := ["guard", "guard2", "guard3", "guard4"]
+const _OF := {   # of: whose head and size; wear: what they have on; and each his own face: cut (HeroArt._cut), jaw, nose, cheek, eyes (long, open, slant), brows (up, rising), glasses
+	"guard": {"of": "man", "wear": "guard", "cloth": HeroArt.R_PANTS, "shirt": Color("57523a"), "pants": Color("4b4632"), "boot": Color("141312"), "glove": Color("e4e1d8"), "skin": Color("bd8a66"), "jaw": 0.98, "brow": 1.0, "cut": "crew", "eyes": Vector3(1.0, 0.8, 0.06)},
+	"guard2": {"of": "man", "wear": "guard", "cloth": HeroArt.R_PANTS, "shirt": Color("57523a"), "pants": Color("4b4632"), "boot": Color("141312"), "glove": Color("e4e1d8"), "skin": Color("a87552"), "jaw": 1.14, "brow": 1.5, "head_k": Vector3(1.07, 0.96, 1.0), "nose": 1.2, "cheek": 1.12, "cut": "crew", "brows": Vector2(-0.0022, 0.004), "eyes": Vector3(0.95, 0.7, 0.0)},
+	"guard3": {"of": "man", "wear": "guard", "cloth": HeroArt.R_PANTS, "shirt": Color("57523a"), "pants": Color("4b4632"), "boot": Color("141312"), "glove": Color("e4e1d8"), "skin": Color("cb9a74"), "jaw": 0.86, "brow": 0.7, "head_k": Vector3(0.93, 1.05, 0.98), "nose": 0.95, "cheek": 0.9, "cut": "crew", "brows": Vector2(0.002, -0.003), "eyes": Vector3(1.08, 0.95, 0.12)},
+	"guard4": {"of": "man", "wear": "guard", "cloth": HeroArt.R_PANTS, "shirt": Color("57523a"), "pants": Color("4b4632"), "boot": Color("141312"), "glove": Color("e4e1d8"), "skin": Color("96694a"), "jaw": 1.04, "brow": 1.2, "head_k": Vector3(1.02, 1.03, 1.02), "nose": 1.1, "cheek": 1.22, "stubble": 0.7, "hair": Color("4a4642"), "cut": "crew", "brows": Vector2(0.0, -0.006), "eyes": Vector3(0.92, 0.75, -0.14)},
+	"rok1": {"of": "man", "wear": "field", "cloth": HeroArt.R_CAMO, "shirt": Color("626a50"), "pants": Color("626a50"), "boot": Color("231e1a"), "glove": Color("c08d6a"), "cut": "crew"},
+	"rok2": {"of": "man", "wear": "field", "cloth": HeroArt.R_CAMO, "shirt": Color("626a50"), "pants": Color("626a50"), "boot": Color("231e1a"), "skin": Color("d4a27e"), "glove": Color("d4a27e"), "jaw": 0.86, "nose": 0.88, "head_k": Vector3(0.95, 1.02, 0.98), "brow": 0.7, "cheek": 0.9, "k": 0.97, "cut": "fringe", "hair": Color("2a1d15"), "eyes": Vector3(1.08, 1.15, 0.04), "brows": Vector2(0.0022, 0.0)},
+	"rok3": {"of": "man", "wear": "field", "cloth": HeroArt.R_CAMO, "shirt": Color("626a50"), "pants": Color("626a50"), "boot": Color("231e1a"), "skin": Color("a9764f"), "glove": Color("a9764f"), "jaw": 1.16, "nose": 1.16, "head_k": Vector3(1.07, 0.97, 1.01), "brow": 1.5, "cheek": 1.15, "k": 1.02, "stubble": 0.6, "cut": "flat", "eyes": Vector3(0.95, 0.72, 0.0), "brows": Vector2(-0.002, 0.003)},
+	"rok4": {"of": "man", "wear": "field", "cloth": HeroArt.R_CAMO, "shirt": Color("626a50"), "pants": Color("626a50"), "boot": Color("231e1a"), "skin": Color("c79468"), "glove": Color("c79468"), "jaw": 0.95, "nose": 1.08, "head_k": Vector3(0.95, 1.06, 1.0), "brow": 1.0, "cheek": 1.2, "k": 1.03, "cut": "part", "eyes": Vector3(1.05, 0.8, 0.13), "brows": Vector2(0.0, 0.004)},
+	"pt1": {"of": "man", "wear": "pt", "cloth": HeroArt.R_PANTS, "shirt": Color("74786f"), "pants": Color("2c3128"), "boot": Color("3b3f45"), "glove": Color("c08d6a"), "cut": "flat", "cheek": 1.1, "eyes": Vector3(1.0, 0.8, -0.08), "brow": 1.4},
+	"pt2": {"of": "man", "wear": "pt", "cloth": HeroArt.R_PANTS, "shirt": Color("74786f"), "pants": Color("2c3128"), "boot": Color("3b3f45"), "skin": Color("d9ab88"), "glove": Color("d9ab88"), "jaw": 0.9, "nose": 0.9, "head_k": Vector3(0.96, 1.02, 1.0), "brow": 0.7, "k": 0.98, "cut": "part", "glasses": true, "eyes": Vector3(1.0, 0.95, 0.0)},
+	"pt3": {"of": "man", "wear": "pt", "cloth": HeroArt.R_PANTS, "shirt": Color("74786f"), "pants": Color("2c3128"), "boot": Color("3b3f45"), "skin": Color("b8855c"), "glove": Color("b8855c"), "jaw": 1.18, "nose": 1.05, "head_k": Vector3(1.1, 0.96, 1.03), "brow": 1.1, "cheek": 1.3, "k": 0.97, "cut": "crew", "eyes": Vector3(0.9, 0.7, 0.05), "brows": Vector2(0.0015, -0.004)},
+	"pt4": {"of": "man", "wear": "pt", "cloth": HeroArt.R_PANTS, "shirt": Color("74786f"), "pants": Color("2c3128"), "boot": Color("3b3f45"), "skin": Color("cf9d78"), "glove": Color("cf9d78"), "jaw": 0.84, "nose": 0.95, "head_k": Vector3(0.93, 1.04, 0.97), "brow": 0.8, "cheek": 0.88, "cut": "fringe", "eyes": Vector3(1.12, 1.1, 0.1)},
+	"pt5": {"of": "man", "wear": "pt", "cloth": HeroArt.R_PANTS, "shirt": Color("74786f"), "pants": Color("2c3128"), "boot": Color("3b3f45"), "skin": Color("a87552"), "glove": Color("a87552"), "jaw": 1.02, "nose": 1.18, "head_k": Vector3(1.0, 1.04, 1.02), "brow": 1.6, "cheek": 1.05, "k": 1.03, "stubble": 0.8, "cut": "thin", "eyes": Vector3(0.96, 0.8, -0.1), "brows": Vector2(-0.0015, 0.0)},
+	"staff1": {"of": "man", "wear": "pt", "cloth": HeroArt.R_PANTS, "shirt": Color("e9e6dd"), "pants": Color("1c1c20"), "boot": Color("121214"), "glove": Color("f2f2ee"), "skin": Color("cb9a74"), "jaw": 0.9, "head_k": Vector3(0.97, 1.03, 1.0), "cut": "part", "eyes": Vector3(1.0, 1.1, 0.0)},   # (the palace's: who serve in the banquet hall, and the war room's clerks)
+	"staff2": {"of": "man", "wear": "pt", "cloth": HeroArt.R_PANTS, "shirt": Color("e9e6dd"), "pants": Color("1c1c20"), "boot": Color("121214"), "glove": Color("f2f2ee"), "skin": Color("b8855c"), "jaw": 1.1, "head_k": Vector3(1.06, 0.98, 1.0), "cheek": 1.2, "cut": "thin", "hair": Color("56524c"), "eyes": Vector3(0.92, 0.85, -0.1)},
+	"staff3": {"of": "man", "wear": "pt", "cloth": HeroArt.R_PANTS, "shirt": Color("e9e6dd"), "pants": Color("1c1c20"), "boot": Color("121214"), "glove": Color("f2f2ee"), "skin": Color("d4a27e"), "jaw": 0.85, "head_k": Vector3(0.94, 1.02, 0.98), "k": 0.97, "cut": "fringe", "eyes": Vector3(1.1, 1.15, 0.05)},
+	"clerk1": {"of": "man", "wear": "field", "cloth": HeroArt.R_PANTS, "shirt": Color("6a6444"), "pants": Color("5a5539"), "boot": Color("141312"), "glove": Color("c79468"), "skin": Color("c79468"), "jaw": 0.92, "head_k": Vector3(0.95, 1.04, 1.0), "cut": "part", "glasses": true},
+	"clerk2": {"of": "man", "wear": "field", "cloth": HeroArt.R_PANTS, "shirt": Color("6a6444"), "pants": Color("5a5539"), "boot": Color("141312"), "glove": Color("a87552"), "skin": Color("a87552"), "jaw": 1.12, "head_k": Vector3(1.05, 0.98, 1.0), "nose": 1.12, "cheek": 1.15, "brow": 1.4, "cut": "crew", "eyes": Vector3(0.95, 0.8, 0.0)},
 	"rokw": {"of": "woman", "wear": "field", "cloth": HeroArt.R_CAMO, "shirt": Color("626a50"), "pants": Color("626a50"), "boot": Color("231e1a"), "glove": Color("d3a180")},
-	"pt1": {"of": "man", "wear": "pt", "cloth": HeroArt.R_PANTS, "shirt": Color("74786f"), "pants": Color("2c3128"), "boot": Color("3b3f45"), "glove": Color("c08d6a")},
-	"pt2": {"of": "man", "wear": "pt", "cloth": HeroArt.R_PANTS, "shirt": Color("74786f"), "pants": Color("2c3128"), "boot": Color("3b3f45"), "glove": Color("cf9d78"), "skin": Color("cf9d78"), "jaw": 0.92, "nose": 0.92, "head_k": Vector3(0.98, 1.0, 1.0)},
 	"ptw": {"of": "woman", "wear": "pt", "cloth": HeroArt.R_PANTS, "shirt": Color("74786f"), "pants": Color("2c3128"), "boot": Color("3b3f45"), "glove": Color("d3a180")},
 }
 static var _looks := {}
@@ -37,6 +49,13 @@ static func dress(M: HeroArt.Maker) -> void:
 	if few:
 		if w == "guard": _cap(M)
 		return
+	if L.get("glasses", false):   # (black frames: a ring before each eye, the bridge, an arm back to each ear)
+		b.region = HeroArt.R_GEAR; b.col = Color("17181a"); b.weigh = func(_p: Vector3) -> Dictionary: return {HeroArt.HEAD: 1.0}
+		var thin := func(_t: float, _d: Vector3, _c: Vector3) -> float: return 0.0013
+		for sx: float in [-1.0, 1.0]:
+			var ring := PackedVector3Array(); for i in 17: var a := TAU * i / 16.0; ring.push_back(M.hp(Vector3(sx * 0.0325 + cos(a) * 0.0205, 1.642 + sin(a) * 0.0165, -0.0965 + 0.0065 * absf(sx * 0.0325 + cos(a) * 0.0205) / 0.053)))
+			b.tube(ring, thin, 6, Vector3(0, 0, 1)); b.tube(PackedVector3Array([M.hp(Vector3(sx * 0.053, 1.646, -0.09)), M.hp(Vector3(sx * 0.074, 1.648, -0.05)), M.hp(Vector3(sx * 0.0815, 1.65, 0.008))]), thin, 6, Vector3(0, 1, 0))
+		b.tube(PackedVector3Array([M.hp(Vector3(-0.012, 1.645, -0.0965)), M.hp(Vector3(0, 1.648, -0.1)), M.hp(Vector3(0.012, 1.645, -0.0965))]), thin, 6, Vector3(0, 1, 0))
 	if w != "pt":
 		b.weigh = M._w_trunk
 		for sx: float in [-1.0, 1.0]:   # the collar's two wings, the breast pockets and their flaps

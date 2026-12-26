@@ -28022,7 +28022,7 @@ func _endless() -> void:
 	Store.save.cleared = [2, 21, 22, 23]; Store.save.best = {"t2": 300, "t21": 400}; Store.fix_save(); var kept: Array = Store.save.cleared; Store.save = Store.save0(); Store.save.owned = ["rifle"]; Store.save.loadout = ["rifle", "pistol", null, null, null, null, null]; Store.fix_save()
 	gm.begin(ST); var h: Endless = en.horde; var gp: GunPosts = w.rampart.posts; var gt: Gates = w.rampart.gates; var there := h.mobs.map(func(m): return m.e.pos)
 	check("(1.107.0) (the owner's: \"2-N좀비 무한웨이브 만들어. 2-1의 맵을 기반으로 …\"): 2-N stands after 2-2 on the board and opens once 2-1 is cleared, on 2-1's own wall of 5 m; it opens nothing, and is never itself cleared (left out of the stages counted as cleared); no goal and no boss: the first wave's thirty stand out beyond the low wall from the start, and you have fourteen seconds",
-		Store.STAGE_TAG[ST] == "2-N" and Store.STAGE_ORDER.find(ST) == Store.STAGE_ORDER.find(Store.ST_GIANT) + 1 and not shut and open_ and kept == [2, 21, 22] and Store.next_stages(ST) == [] and Store.playable().has(ST) and not Store.clearable().has(ST) and Store.clearable().size() == Store.playable().size() - 1
+		Store.STAGE_TAG[ST] == "2-N" and Store.STAGE_ORDER.find(ST) == Store.STAGE_ORDER.find(Store.ST_GIANT) + 1 and not shut and open_ and kept == [2, 21, 22] and Store.next_stages(ST) == [] and Store.playable().has(ST) and not Store.clearable().has(ST) and Store.playable().filter(func(q: int) -> bool: return not Store.clearable().has(q)) == [ST, Store.ST_KOREA, Store.ST_BARRACKS]   # (with stage 8 and 8-2, which have no win either, (다음 버전))
 		and Store.undead(ST) and S.enemy == "zombie" and int(S.goal) == 0 and gm.goal == 0 and gm.boss == null and w.rampart != null and w.rampart.more and Rampart.TOP == 5.0 and h.resting and h.n == 0 and absf(h.rest_t - 14.0) < 1e-6 and h.mobs.size() == 30 and en.list.size() == 30
 		and there.all(func(p: Vector3) -> bool: return p.z < -96.0 and Phys.collide_at(p.x, 0.05, p.z, 0.3, 1.6) == null) and h.mobs.all(func(m) -> bool: return m.st == Horde.WAIT), [shut, open_, kept, gm.goal, h.rest_t, h.mobs.size()])
 	# ---- the waves' numbers: more, tougher and faster each time, without end; the gates from the second, sprinters from the fourth, big ones from the sixth
@@ -28936,6 +28936,17 @@ func _palace() -> void:
 	for e in en.list:
 		var g := Phys.ground_at(e.pos.x, e.pos.y + 0.5, e.pos.z, 0.3); if absf(g - e.pos.y) > 0.35 or not P.walkable(e.pos.x, e.pos.z) or not (e.el is Trooper): odd.push_back([e.pos, g])
 	check("fifty-six of his guard, each standing on a floor he can walk on, in his own uniform; and 김정은 himself before his throne, made from the owner's pictures", guards.size() == 56 and B != null and B.name == "김정은" and (B.el as Trooper).leader and B.pos.distance_to(Palace.THRONE) < 3.0 and odd.is_empty(), [guards.size(), odd.slice(0, 5)])
+	var looks := {}; for e in guards: looks[(e.el as Trooper).h.mi.mesh] = true
+	check("his guard are of four faces, not one", looks.size() >= 4 and TroopArt.GUARDS.all(func(k: String) -> bool: return TroopArt.has(k)), [looks.size()])
+	var shut_in := []; var routes := []
+	for h in P.staff:
+		var own := 0; for q: Phys.Box in Phys.query_near(h.at.x - 0.2, h.at.z - 0.2, h.at.x + 0.2, h.at.z + 0.2): if q.maxy > h.at.y + 0.3 and q.miny < h.at.y + 1.5 and q.minx < h.at.x + 0.2 and q.maxx > h.at.x - 0.2 and q.minz < h.at.z + 0.2 and q.maxz > h.at.z - 0.2: own += 1
+		if own != 1 or absf(Phys.ground_at(h.at.x + 0.6, h.at.y + 0.5, h.at.z + 0.6, 0.05) - h.at.y) > 0.4: shut_in.push_back([h.at.round(), own])
+	for sd: float in [-1.0, 1.0]:   # (from each of the two halls' far corners, the desks and the tables round about, a way to the hall's door and to its stair)
+		for to: Vector2 in [Vector2(sd * 45.0, 5.0), Vector2(sd * 85.0, -80.0)]:
+			Phys.update_flow(to.x, to.y); for from_: Vector2 in [Vector2(sd * 62, 28), Vector2(sd * 112, 46), Vector2(sd * 112, -54), Vector2(sd * 54, -54), Vector2(sd * 90, 46)]: if Phys.flow_dir(from_.x, from_.y) == Vector2.ZERO: routes.push_back([from_, to])
+	Phys.update_flow(pl.pos.x, pl.pos.z)
+	check("who serves in the banquet hall and sits in the war room stand by their work with their hands up, fifteen of them, in nobody's way and nobody's target; and there is a way between the desks and the tables from every corner to the door and the stair", P.staff.size() == 15 and shut_in.is_empty() and routes.is_empty(), [P.staff.size(), shut_in, routes])
 	pl.invuln = 1e9; pl.pos = Vector3(0, Palace.F2, -90); var sim := func(sec: float) -> void: for i in roundi(sec * 30.0): cam.global_position = pl.pos + Vector3(0, 1.6, 0); gm.update(1.0 / 30.0); en.update(1.0 / 30.0, 0.0)
 	sim.call(2.0); B.pos.z = -60.0; sim.call(0.1); var held := B.pos.z <= -77.9
 	for e in guards.slice(0, 50): en.damage(e, 1e5, e.pos, Vector3(0, 0, -1), false)
@@ -28981,6 +28992,9 @@ func _barracks() -> void:
 	check("the letters of what they say are all in the font", missing.is_empty(), missing.keys())
 	var acts := {}; var out := []; for m in H.men: acts[m.do] = int(acts.get(m.do, 0)) + 1; if absf(m.at.x) > Barracks.W or absf(m.at.z) > Barracks.D: out.push_back(m.who.name)
 	check("some sit, some stand, one or more sleep, read or see to their boots, all of them inside", acts.size() >= 4 and out.is_empty(), [acts, out])
+	var kinds_ := {}; var faces := {}; for d_: Dictionary in Barracks.people(): kinds_[str(d_.kind)] = true
+	for k: String in kinds_: var L_: Dictionary = TroopArt.look(k); faces[[L_.get("cut", ""), L_.jaw, L_.nose, L_.head_k, L_.skin, L_.get("eyes", Vector3.ONE)]] = true
+	check("they are nine different men to look at, each kind his own haircut, jaw, nose, eyes and skin", kinds_.size() == 9 and faces.size() == 9, [kinds_.keys(), faces.size()])
 	var sim := func(sec: float) -> void: for i in roundi(sec * 30.0): cam.global_position = pl.pos + Vector3(0, 1.6, 0); gm.update(1.0 / 30.0)
 	pl.pos = Vector3(0, 0, 15.0); sim.call(0.2); var far := H.talk(); var met := 0; var said := []
 	for m in H.men:

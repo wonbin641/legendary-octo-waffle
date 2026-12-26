@@ -79,7 +79,7 @@ func build(w: World, group: Node3D, S: Dictionary) -> void:
 		var mi := k.node(into if n.begins_with("in_") else out, G, "Palace_" + n)
 		if n in ["in_west", "in_east"]: _wings_in.push_back(mi)
 		if n.begins_with("yard"): MoonShadow.caster(mi)
-	kits.clear(); _car()
+	kits.clear(); _car(); _staff()
 	Phys.index_colliders(); Phys.nav_mask = walkable; Phys.build_nav()
 	w.start = {"x": 0.0, "z": 306.0, "yaw": 0.0}; w.spawns.clear()
 
@@ -322,6 +322,49 @@ func _banquet(k: ArtKit) -> void:
 				k.at(Vector3(x + s * 2.35, F1, z), Vector3(0, s * PI * 0.5, 0)); k.paint(A.GOLD, 0.85, 0.3); for a: float in [-0.24, 0.24]: for b: float in [-0.22, 0.22]: k.slab(a - 0.03, 0, b - 0.03, a + 0.03, 0.46, b + 0.03)
 				k.paint(A.RED, 0.0, 0.8, ArtKit.CLOTH); k.rbox(Vector3(0.58, 0.12, 0.54), Vector3(0, 0.5, 0), 0.04); k.rbox(Vector3(0.56, 0.75, 0.1), Vector3(0, 0.95, 0.26), 0.04); k.pop()
 			if j % 3 == 1: k.at(Vector3(x, F1 + 1.02, z)); k.paint(A.GOLD, 0.92, 0.26); k.cyl(0.14, 0.04, 0.1, 10); k.cyl(0.03, 0.03, 0.55, 6); k.paint(Color("fff0cf"), 0.0, 0.5, ArtKit.PLAIN, 1, 1.0); k.ball(Vector3(0, 0.62, 0), Vector3(0.05, 0.09, 0.05), 6, 5); k.pop()
+	# between the two rows of tables: a carpet from the door to the band's stage, the buffet round its tower of cakes, urns of flowers
+	runner(k, -112.0, 2.6, -50.0, 7.4, F1)
+	for x: float in [-68.0, -86.0, -104.0]:
+		var big := x == -86.0; var r := 2.3 if big else 1.7; k.at(Vector3(x, F1, 1.0 if not big else 5.0)); k.paint(Color("f3efe6"), 0.0, 0.7, ArtKit.CLOTH); k.lathe(PackedVector2Array([Vector2(r + 0.16, 0.03), Vector2(r + 0.06, 0.5), Vector2(r, 0.97), Vector2(r - 0.02, 1.0), Vector2(0, 1.0)]), 30)
+		k.paint(A.GOLD, 0.92, 0.26); k.cyl(0.5, 0.5, 1.04, 20)
+		if big:   # the tower: five tiers of cake, the star on top
+			for i in 5: k.at(Vector3(0, 1.04 + i * 0.36, 0)); k.paint(Color("fbf3ea") if i % 2 == 0 else Color("e9a7a0"), 0.0, 0.6); k.cyl(0.82 - i * 0.15, 0.8 - i * 0.15, 0.34, 26); k.paint(A.GOLD, 0.9, 0.3); k.torus(0.82 - i * 0.15, 0.022, 26, 4); k.pop()
+			k.paint(Color("d8262a"), 0.1, 0.3); k.at(Vector3(0, 3.18, 0)); k.extrude(PalaceArt.star(0.3), 0.08, 0.02, 1); k.pop()
+		else: k.paint(Color("8fb6c8"), 0.1, 0.1); k.at(Vector3(0, 1.04, 0)); k.lathe(PackedVector2Array([Vector2(0.1, 0), Vector2(0.12, 0.3), Vector2(0.62, 0.42), Vector2(0.66, 0.5), Vector2(0.1, 0.46), Vector2(0.09, 0.8), Vector2(0.36, 0.88), Vector2(0.38, 0.94), Vector2(0, 0.96)]), 22); k.pop()
+		for i in 12:   # the dishes about it
+			var c := Vector3(cos(TAU * i / 12.0) * (r - 0.45), 1.0, sin(TAU * i / 12.0) * (r - 0.45)); k.at(c); k.paint(Color("d9dde0"), 0.85, 0.2); k.cyl(0.27, 0.3, 0.035, 16); k.paint(Color(["c9502c", "e0a63a", "8a4a22", "3f7a34", "f0d9b0", "a32c3c"][i % 6]), 0.0, 0.5)
+			if i % 3 == 0: k.paint(Color("d9dde0"), 0.85, 0.16); k.dome(Vector3(0, 0.03, 0), Vector3.UP, 0.23, 0.2, 10)
+			else: for q in 5: k.ball(Vector3(cos(q * 1.26) * 0.12, 0.08, sin(q * 1.26) * 0.12), Vector3(0.075, 0.06, 0.075), 7, 5)
+			k.pop()
+		k.pop(); var z := 5.0 if big else 1.0; block(x - r * 0.86, 0, z - r * 0.86, x + r * 0.86, F1 + 1.02, z + r * 0.86, false, "wood"); block(x - 0.5, 0, z - 0.5, x + 0.5, F1 + (3.0 if big else 1.9), z + 0.5, false, "wood")
+	for p: Vector2 in [Vector2(-77, -2), Vector2(-77, 12), Vector2(-95, -2), Vector2(-95, 12), Vector2(-59, 14), Vector2(-59, -4)]:
+		k.at(Vector3(p.x, F1, p.y)); k.paint(A.GRANITE, 0.0, 0.25, ArtKit.MARBLE); k.slab(-0.45, 0, -0.45, 0.45, 0.8, 0.45); k.paint(A.GOLD, 0.9, 0.28); k.at(Vector3(0, 0.8, 0)); k.lathe(PackedVector2Array([Vector2(0.2, 0), Vector2(0.12, 0.12), Vector2(0.4, 0.5), Vector2(0.44, 0.72), Vector2(0.36, 0.74)]), 18); k.pop()
+		for i in 16: var u := i * 2.4; var r := 0.12 + 0.032 * i; k.paint([Color("d2263a"), Color("f2ede2"), Color("e88aa0"), Color("3b6b35")][i % 4], 0.0, 0.8); k.ball(Vector3(cos(u) * r, 1.95 - r * 0.7 + 0.05 * (i % 3), sin(u) * r), Vector3(0.15, 0.13, 0.15), 7, 5)
+		k.pop(); block(p.x - 0.45, 0, p.y - 0.45, p.x + 0.45, F1 + 1.9, p.y + 0.45)
+	# the band's stage by the west wall: a grand piano, chairs and stands, drums
+	k.paint(A.RED, 0.0, 0.8, A.CARPET); k.slab(-124.6, F1, -8, -114, F1 + 0.35, 18); k.paint(A.GOLD, 0.9, 0.3); k.slab(-114.1, F1 + 0.28, -8.1, -113.94, F1 + 0.37, 18.1, true); block(-124.6, 0, -8, -114, F1 + 0.35, 18, true, "wood")
+	k.at(Vector3(-118.4, F1 + 0.35, -3.6)); k.paint(Color("121113"), 0.1, 0.12); k.slab(-0.8, 0.62, -0.85, 0.8, 0.98, 0.85, true); k.slab(-2.0, 0.62, -0.85, -0.8, 0.98, 0.25, true); k.at(Vector3(-0.6, 0.98, -0.85), Vector3(0.75, 0, 0)); k.slab(-1.3, 0, 0, 1.3, 0.04, 1.6, true); k.pop()
+	for q: Vector2 in [Vector2(0.65, 0.7), Vector2(0.65, -0.7), Vector2(-1.7, -0.3)]: k.at(Vector3(q.x, 0, q.y)); k.cyl(0.05, 0.08, 0.62, 8); k.pop()
+	k.paint(Color("f7f7f2"), 0.0, 0.3); k.slab(0.8, 0.74, -0.7, 1.06, 0.78, 0.7, true); k.paint(Color("121113"), 0.1, 0.2); k.slab(0.8, 0.68, -0.75, 1.1, 0.74, 0.75, true); for i in 10: k.slab(0.8, 0.78, -0.64 + i * 0.135, 0.95, 0.8, -0.6 + i * 0.135)
+	k.slab(1.45, 0, -0.45, 1.85, 0.48, 0.45); k.pop(); block(-120.4, F1 + 0.35, -4.45, -117.5, F1 + 1.4, -2.75, false, "wood")
+	for i in 8:
+		var p := Vector3(-117.0 - (i % 2) * 2.4, F1 + 0.35, 1.0 + (i / 2) * 2.5); k.at(p); k.paint(Color("1b1b1d"), 0.6, 0.4); k.cyl(0.02, 0.02, 1.1, 6); k.at(Vector3(0, 1.1, 0), Vector3(0, 0, 0.5)); k.slab(-0.02, 0, -0.26, 0.01, 0.34, 0.26, true); k.pop(); k.paint(Color("f6f3ea"), 0.0, 0.8); k.at(Vector3(-0.02, 1.13, 0), Vector3(0, 0, 0.5)); k.slab(-0.035, 0, -0.2, -0.022, 0.28, 0.2, true); k.pop(); k.pop()
+		k.at(p + Vector3(-0.95, 0, 0)); k.paint(A.GOLD, 0.85, 0.3); for c: float in [-0.22, 0.22]: for d: float in [-0.22, 0.22]: k.slab(c - 0.025, 0, d - 0.025, c + 0.025, 0.46, d + 0.025)
+		k.paint(A.RED, 0.0, 0.8, ArtKit.CLOTH); k.slab(-0.27, 0.46, -0.27, 0.27, 0.56, 0.27, true); k.slab(-0.3, 0.56, -0.27, -0.22, 1.15, 0.27, true); k.pop()
+	for q: Array in [[-122.6, 13.0, 0.55, 0.8], [-121.2, 15.4, 0.42, 0.6], [-123.2, 15.8, 0.34, 1.0]]: k.at(Vector3(q[0], F1 + 0.35, q[1])); k.paint(Color("a5202a"), 0.2, 0.25); k.cyl(q[2], q[2], q[3], 20); k.paint(A.GOLD, 0.9, 0.3); k.torus(q[2], 0.03, 20, 5); k.at(Vector3(0, q[3], 0)); k.paint(Color("f4efe0"), 0.0, 0.7); k.cyl(q[2], q[2], 0.02, 20); k.pop(); k.pop()
+
+## who serves there and who sits at the desks, none of them armed: their hands went up as you came in ([kind, x, z, yaw])
+const STAFF := [["staff1", -83.0, 8.2, 0.6], ["staff2", -89.6, 7.0, -0.7], ["staff3", -70.8, -0.6, 1.2], ["staff1", -101.4, 2.4, 1.9], ["staff2", -116.4, -5.6, -1.6], ["staff3", -118.2, 4.4, -1.4], ["staff1", -119.6, 9.6, -1.7],
+	["clerk1", 81.2, 25.7, 0.3], ["clerk2", 95.0, 25.7, -0.2], ["clerk1", 106.0, 32.7, 0.2], ["clerk2", 76.4, -6.0, 1.4], ["clerk1", 97.6, -9.0, -1.5], ["clerk2", 95.0, -27.3, 0.1], ["clerk1", 102.0, -34.3, 0.4], ["clerk2", 78.0, 32.7, 0.5]]
+var staff: Array[Hero] = []
+func _staff() -> void:
+	for q: Array in STAFF:
+		var h := Hero.new(str(q[0])); h.top_level = true; h.name = "Staff"; h.guard = 0.0; h.ground = true; var y := F1 + (0.35 if q[1] < -114.0 else 0.0); h.floor_at = func(_a: float, _b: float, _c: float) -> float: return y
+		G.add_child(h); h.at = Vector3(q[1], y, q[2]); h.yaw = float(q[3]); h.vel = Vector3.ZERO; h.clock = absf(float(q[1])) * 0.7; var B := Basis(Vector3.UP, h.yaw); h.grips = []
+		for s: float in [-1.0, 1.0]: h.grips.push_back([h.at + B * Vector3(s * 0.35, 1.78 + 0.06 * sin(h.clock + s), -0.13), B * Vector3(s * 0.1, 1.0, 0.0), B * Vector3(0.0, 0.0, -1.0), "o"])
+		h.mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; h.stand.visible = false; h.stand.layers = Gfx.stand_layers(false)
+		for i in 12: h.step(0.05)
+		staff.push_back(h); block(h.at.x - 0.25, y, h.at.z - 0.25, h.at.x + 0.25, y + 1.8, h.at.z + 0.25)
 
 func _war_room(k: ArtKit) -> void:
 	var A := PalaceArt
@@ -342,7 +385,25 @@ func _war_room(k: ArtKit) -> void:
 	for i in 8:
 		var z := -48.0 + i * 12.0; k.paint(Color("23272c"), 0.5, 0.4); k.slab(119.5, F1, z - 4, 122.5, F1 + 0.95, z + 4); block(119.5, 0, z - 4, 122.5, F1 + 1.9, z + 4, false, "metal")
 		for j in 3: var c := z - 2.6 + j * 2.6; k.paint(Color("14171b"), 0.4, 0.35); k.slab(121.2, F1 + 1.0, c - 1.1, 121.5, F1 + 2.3, c + 1.1, true); k.paint([Color("35c878"), Color("4aa0ff"), Color("ff5a3a")][(i + j) % 3], 0.0, 0.3, ArtKit.PLAIN, 0, 0.22); k.slab(121.12, F1 + 1.1, c - 1.0, 121.2, F1 + 2.2, c + 1.0, true)
-	for i in 6: var p := Vector2(60.0 + (i % 2) * 46.0, -40.0 + (i / 2) * 36.0); k.paint(Color("4a5238"), 0.2, 0.7); k.slab(p.x - 1.4, F1, p.y - 1.0, p.x + 1.4, F1 + 1.3, p.y + 1.0); k.paint(Color("2f3524"), 0.3, 0.7); k.slab(p.x - 1.45, F1 + 0.6, p.y - 1.05, p.x + 1.45, F1 + 0.7, p.y + 1.05, true); block(p.x - 1.4, 0, p.y - 1.0, p.x + 1.4, F1 + 1.3, p.y + 1.0, false, "metal")
+	for i in 6: var p := Vector2(60.0 + (i % 2) * 54.0, -40.0 + (i / 2) * 36.0); k.paint(Color("4a5238"), 0.2, 0.7); k.slab(p.x - 1.4, F1, p.y - 1.0, p.x + 1.4, F1 + 1.3, p.y + 1.0); k.paint(Color("2f3524"), 0.3, 0.7); k.slab(p.x - 1.45, F1 + 0.6, p.y - 1.05, p.x + 1.45, F1 + 0.7, p.y + 1.05, true); block(p.x - 1.4, 0, p.y - 1.0, p.x + 1.4, F1 + 1.3, p.y + 1.0, false, "metal")
+	# the operators' desks in rows either side of the table, an aisle up the middle: a terminal, a telephone, a lamp and papers on each
+	for z: float in [24.0, 31.0, 38.0, -29.0, -36.0]:
+		for x: float in [78.0, 81.2, 95.0, 98.2, 102.8, 106.0]:
+			k.at(Vector3(x, F1, z)); k.paint(Color("4a3a28"), 0.0, 0.45, ArtKit.WOOD); k.slab(-1.3, 0.72, -0.5, 1.3, 0.78, 0.5, true); k.slab(-1.26, 0, -0.45, -0.8, 0.72, 0.45); k.slab(0.8, 0, -0.45, 1.26, 0.72, 0.45); k.slab(-0.8, 0.2, -0.45, 0.8, 0.72, -0.42, true)
+			k.paint(Color("565d52"), 0.3, 0.5); k.slab(-0.36, 0.78, -0.36, 0.36, 1.34, 0.1); k.paint([Color("35c878"), Color("4aa0ff"), Color("35c878"), Color("ffb03a")][posmod(int(x + z), 4)], 0.0, 0.3, ArtKit.PLAIN, 0, 0.22); k.slab(-0.29, 0.88, 0.1, 0.29, 1.28, 0.112, true); k.paint(Color("2b2f2a"), 0.2, 0.5); k.slab(-0.3, 0.78, 0.18, 0.3, 0.81, 0.4)
+			k.paint(Color("a5231f") if posmod(int(x), 3) == 0 else Color("1c1d1f"), 0.1, 0.3); k.slab(0.62, 0.78, -0.1, 0.86, 0.87, 0.14); k.slab(0.58, 0.88, -0.02, 0.9, 0.93, 0.06, true); k.paint(Color("ece6d4"), 0.0, 0.9); for i in 3: k.at(Vector3(-0.85 + i * 0.1, 0.785 + i * 0.006, 0.12 - i * 0.12), Vector3(0, 0.3 * i - 0.2, 0)); k.slab(-0.13, 0, -0.18, 0.13, 0.005, 0.18); k.pop()
+			k.paint(PalaceArt.GOLD, 0.85, 0.3); k.at(Vector3(1.08, 0.78, -0.25)); k.cyl(0.08, 0.02, 0.05, 10); k.cyl(0.012, 0.012, 0.4, 5); k.paint(Color("2f6a4a"), 0.0, 0.4, ArtKit.PLAIN, 0, 0.12); k.at(Vector3(0, 0.36, 0)); k.cyl(0.15, 0.06, 0.12, 12); k.pop(); k.pop()
+			k.at(Vector3(0.1, 0, 0.95), Vector3(0, 0.25 * sin(x * 3.0 + z), 0)); k.paint(Color("2a2c2e"), 0.5, 0.4); k.cyl(0.26, 0.05, 0.08, 8); k.cyl(0.03, 0.03, 0.46, 6); k.paint(Color("3b4036"), 0.0, 0.7, ArtKit.CLOTH); k.slab(-0.24, 0.45, -0.24, 0.24, 0.53, 0.24, true); k.slab(-0.23, 0.6, 0.2, 0.23, 1.05, 0.27, true); k.pop(); k.pop()
+			block(x - 1.3, 0, z - 0.5, x + 1.3, F1 + 1.3, z + 0.5, false, "wood")
+	# the boards on the west side: the front drawn on them, arrows and pinned slips
+	for i in 5:
+		var z := -36.0 + i * 15.0; if absf(z - 5.0) < 6.0 or absf(z - 28.0) < 4.0: z += 7.0
+		k.at(Vector3(56.0, F1, z), Vector3(0, PI * 0.5 - 0.25, 0)); k.paint(Color("3b2a1a"), 0.0, 0.5, ArtKit.WOOD); for q: float in [-1.5, 1.44]: k.slab(q, 0, -0.03, q + 0.06, 2.5, 0.03, true); k.slab(q - 0.02, 0, -0.45, q + 0.08, 0.06, 0.45)
+		k.paint(Color("d9d2b4"), 0.0, 0.85); k.slab(-1.44, 0.85, -0.02, 1.44, 2.45, 0.02, true)
+		for q in 5: var y := 1.2 + 0.24 * q; k.paint([Color("b0241e"), Color("2a56a8")][q % 2], 0.0, 0.7); k.at(Vector3(-0.9 + 0.4 * ((q * 2 + i) % 5), y, 0.022), Vector3(0, 0, -0.5 + 0.3 * ((q + i) % 4))); k.slab(-0.28, -0.02, 0, 0.2, 0.02, 0.004, true); k.extrude(PackedVector2Array([Vector2(0.2, -0.07), Vector2(0.36, 0.0), Vector2(0.2, 0.07)]), 0.006); k.pop()
+		k.paint(Color("4a4438"), 0.0, 0.8); for q in 9: k.slab(-1.2 + q * 0.27, 1.62 + 0.09 * sin(q * 1.3 + i), 0.02, -0.92 + q * 0.27, 1.64 + 0.09 * sin(q * 1.3 + i), 0.026, true)
+		k.pop(); block(55.6, 0, z - 1.5, 56.4, F1 + 2.45, z + 1.5, false, "wood")
+	runner(k, 50.0, 2.6, 76.0, 7.4, F1)
 
 # ---------------- the throne hall, the lift behind it ----------------
 func _throne() -> void:
@@ -453,7 +514,7 @@ func _car() -> void:
 # ---------------- who is there ----------------
 func populate(put: Callable, B: Dictionary) -> void:
 	var o := {"yaw": 0.0, "troop": "leader", "y": THRONE.y}; o.merge(B); o.boss = true; o.troop = "leader"; boss = put.call("thug", {"x": THRONE.x, "z": THRONE.z + 1.4, "y": THRONE.y}, o)
-	var post := func(x: float, y: float, z: float, yaw := 0.0, kit_ := "rifle") -> void: put.call("thug", {"x": x, "z": z, "y": y}, {"yaw": yaw, "kit": kit_, "troop": "guard2" if (int(absf(x)) + int(absf(z))) % 3 == 0 else "guard", "hp": 100})
+	var post := func(x: float, y: float, z: float, yaw := 0.0, kit_ := "rifle") -> void: put.call("thug", {"x": x, "z": z, "y": y}, {"yaw": yaw, "kit": kit_, "troop": TroopArt.GUARDS[posmod(int(x) * 3 + int(z), 4)], "hp": 100})
 	for s: float in [-1.0, 1.0]:
 		for q: Array in [[8, 232], [27, 224], [44, 208], [46, 184], [20, 188], [30, 152], [12, 142], [46, 142], [40, 118]]: post.call(s * q[0], 0.0, float(q[1]), 0.0, "smg" if int(q[1]) % 4 == 0 else "rifle")   # the square (none far out to the sides, where one had to go looking for the last of them)
 		for q: Array in [[10, 68], [32, 66], [58, 66]]: post.call(s * q[0], F1, float(q[1]))                              # the portico
@@ -464,7 +525,9 @@ func populate(put: Callable, B: Dictionary) -> void:
 
 var _wings_in: Array = []      # (what the two wings hold: not drawn from the square nor from the deck, where no door of theirs shows)
 func update(dt: float) -> void:
-	if player != null: for m: MeshInstance3D in _wings_in: m.visible = player.pos.z < BS + 6.0 and player.pos.y < 200.0
+	if player != null:
+		var by := player.pos.z < BS + 6.0 and player.pos.y < 200.0; for m: MeshInstance3D in _wings_in: m.visible = by
+		for h in staff: h.visible = by and signf(h.at.x) * player.pos.x > 0.0 or by and absf(player.pos.x) < 48.0 and absf(player.pos.z - 5.0) < 16.0; if h.visible and h.at.distance_squared_to(player.pos) < 900.0: h.step(dt)
 	t += dt; _told = maxf(0.0, _told - dt)
 	if star != null: star.rotation.y += dt * 0.35
 	if boss == null or player == null: return
@@ -481,7 +544,7 @@ func _flee() -> void:
 	boss.pos = Vector3(LIFT.x, F3, LIFT.y - 17.0); boss.vel = Vector3.ZERO; boss.yaw = 0.0; boss.alert = false; boss.awake = false; boss.los = false; boss.state = "move"; boss.g.position = boss.pos; boss.hp = boss.max_hp * FLEE
 	if boss.el != null: boss.el.last = boss.pos
 	for q: Array in [[-15.0, -10.0], [15.0, -10.0], [-10.0, 15.0], [10.0, 15.0], [-17.0, 2.0], [17.0, 2.0]]:
-		var e := enemies.spawn("thug", LIFT.x + q[0], LIFT.y + q[1], {"y": F3, "yaw": 0.0, "kit": "smg" if q[1] > 0.0 else "rifle", "troop": "guard2", "hp": 130}); e.extra = true
+		var e := enemies.spawn("thug", LIFT.x + q[0], LIFT.y + q[1], {"y": F3, "yaw": 0.0, "kit": "smg" if q[1] > 0.0 else "rifle", "troop": TroopArt.GUARDS[posmod(int(q[0]) + int(q[1]), 4)], "hp": 130}); e.extra = true
 	Snd.play("door", 1.0, null); game.say_banner("김정은이 달아났습니다", "옥좌 뒤의 황금 승강기를 타고 560 m 전망대로 올라가세요", 5.0)
 
 ## the lift: stand on it once he has gone up, and it takes you; stand on it again and it takes you down
@@ -509,4 +572,4 @@ func fallen() -> void:
 	for f: MeshInstance3D in flags: f.material_override = white
 
 ## let go of what holds this in turn (World.dispose)
-func close() -> void: boss = null; _wings_in.clear(); game = null; enemies = null; player = null; fx = null; world = null; Phys.nav_mask = Callable()
+func close() -> void: boss = null; _wings_in.clear(); staff.clear(); game = null; enemies = null; player = null; fx = null; world = null; Phys.nav_mask = Callable()

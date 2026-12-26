@@ -2223,7 +2223,7 @@ func open_dialog(kind: String) -> void:
 		"quit":   # (1.74.0, the skill's 9a: quitting asks, with 계속하기 the answer the first key gives)
 			dlg_head.text = "작전 포기"; dlg_title.text = "작전을 포기할까요?"; dlg_ok.text = "작전 포기"; dlg_cancel.text = "계속하기"
 			dlg_text.text = quit_text()
-			if game.stage == Store.ST_KOREA: dlg_head.text = "전쟁 끝내기"; dlg_title.text = "전쟁을 끝낼까요?"; dlg_ok.text = "끝내기"; dlg_text.text = "메인메뉴로 돌아갑니다. 지금 전쟁의 모습은 남지 않고, 찍어 둔 카메라 경로는 이 기기에 남습니다."
+			if game != null and game.stage == Store.ST_KOREA: dlg_head.text = "전쟁 끝내기"; dlg_title.text = "전쟁을 끝낼까요?"; dlg_ok.text = "끝내기"; dlg_text.text = "메인메뉴로 돌아갑니다. 지금 전쟁의 모습은 남지 않고, 찍어 둔 카메라 경로는 이 기기에 남습니다."
 		"old_out":   # (1.85.1, the owner's, asked again: a device signed out by an earlier version may hold an account's progress, Cloud.clean_up)
 			dlg_head.text = "로그아웃한 기기"; dlg_title.text = "처음부터 시작할까요?"; dlg_ok.text = "처음부터"; dlg_cancel.text = "그대로 두기"
 			dlg_text.text = "1.85.0까지는 로그아웃해도 계정의 진행 상황(깬 스테이지, 돈, 무기)이 이 기기에 그대로 남았습니다. 지금 이 기기의 진행 상황이 그렇게 남은 것이면 '처음부터'를 누르세요. 계정의 진행 상황은 계정에 그대로 있어 다시 로그인하면 돌아오고, 지금의 진행 상황은 이 기기에 따로 보관됩니다. 계정을 지운 뒤 이어 온 진행 상황처럼 이 기기의 것이면 '그대로 두기'를 누르세요. 고르면 다시 묻지 않습니다."

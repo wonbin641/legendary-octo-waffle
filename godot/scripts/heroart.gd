@@ -238,9 +238,10 @@ class Maker:
 		return exp(kk * t) * (smoothstep(0.0, 0.42, disc / a) if cq > 0.0 else 1.0) if t > 0.0 else 0.0   # (disc / a: 1 through its middle, 0 along its edge)
 
 	func _head_r(d: Vector3) -> float:
-		var s := 0.0; var jw: float = L.jaw; var ns: float = L.nose
+		var s := 0.0; var jw: float = L.jaw; var ns: float = L.nose; var full_: float = L.get("cheek", 1.0)
 		for sh: Array in HEAD_SHAPES:
 			var c: Vector3 = sh[0]; var r: Vector3 = sh[1]
+			if full_ != 1.0 and r.x < 0.024: r *= full_   # (a soldier's cheekbones, fuller or flatter: TroopArt)
 			if sh[2]: r = Vector3(r.x * jw, r.y * lerpf(1.0, jw, 0.6), r.z * lerpf(1.0, jw, 0.3)); c.y += (1.0 - jw) * 0.024
 			s += _exit(d, c, r, HEAD_K)
 		var out := log(s) / HEAD_K
@@ -298,6 +299,9 @@ class Maker:
 			line = lerpf(line, -0.5, smoothstep(1.85, 2.5, az))   # ...and down the nape
 			full = lerpf(0.0045, 0.0225, smoothstep(0.35, 1.1, el)) + 0.008 * smoothstep(0.9, 0.2, az) * smoothstep(0.62, 0.95, el)   # (short at the sides, up on top and swept up at the front)
 			full += 0.0028 * sin(d.x * 74.0 + d.z * 31.0) * sin(d.z * 58.0 - d.x * 17.0) * smoothstep(0.55, 0.95, el)   # (tufts)
+			var cut: String = L.get("cut", "")
+			if cut != "":   # (a soldier's own haircut: TroopArt)
+				var q := _cut(cut, d, az, el, line, full); line = q.x; full = q.y
 			full = lerpf(0.0028, full, smoothstep(0.0, 0.42, el - line))
 		else:
 			line = lerpf(0.62, 0.32, smoothstep(0.25, 0.9, az))
@@ -307,6 +311,18 @@ class Maker:
 			full = lerpf(0.0035, full, smoothstep(0.0, 0.34, el - line))
 		var inn := smoothstep(line - 0.17, line + 0.07, el)   # (a slope over two or three of the shell's rows: its edge comes out of the skin in a clean line)
 		return lerpf(-0.0055, full, inn)
+
+	## the other haircuts: [where the hair begins, how thick it is] from the hero's
+	func _cut(cut: String, d: Vector3, az: float, el: float, line: float, full: float) -> Vector2:
+		var front := smoothstep(1.0, 0.5, az); var top := smoothstep(0.35, 1.1, el)
+		match cut:
+			"crew": return Vector2(line + 0.05 * front, lerpf(0.0032, 0.0062, top))                                    # shorn all over
+			"flat": return Vector2(line + 0.06 * front, clampf(0.1275 / maxf(d.y, 0.3) - _head_r(d), 0.0035, 0.03) * smoothstep(0.62, 1.0, el) + 0.0035 * (1.0 - smoothstep(0.62, 1.0, el)))   # brushed up and cut level
+			"fringe": return Vector2(line - 0.27 * front - 0.04 * front * sin(d.x * 90.0), lerpf(0.009, 0.0165, top) + 0.0012 * sin(az * 24.0))   # combed forward over the forehead
+			"part":   # parted on his left, laid over to the right
+				var over := smoothstep(-0.45, 0.25, d.x + 0.12); return Vector2(line - 0.10 * front * over, lerpf(0.0045, 0.012 + 0.012 * over, top) - 0.007 * exp(-pow((d.x + 0.34) / 0.05, 2.0)) * smoothstep(0.6, 0.8, el))
+			"thin": return Vector2(line + 0.17 * smoothstep(1.15, 0.75, az) * smoothstep(0.0, 0.45, az) + 0.05 * front, lerpf(0.004, 0.0085, top))   # gone back at the temples
+		return Vector2(line, full)
 
 	func _hair() -> void:
 		b.region = R_HAIR; b.col = L.hair; b.weigh = _w_head
@@ -534,7 +550,7 @@ static func material(kind: String) -> ShaderMaterial:
 	var rgb := func(c: Color) -> Vector3: return Vector3(c.r, c.g, c.b)
 	m.set_shader_parameter("noise_tex", RaceArt.noise_tex())
 	m.set_shader_parameter("hair_col", rgb.call(L.hair)); m.set_shader_parameter("iris_col", rgb.call(L.iris)); m.set_shader_parameter("lip_col", rgb.call(L.lip)); m.set_shader_parameter("accent", rgb.call(ACCENT))
-	m.set_shader_parameter("tall", float(L.k)); m.set_shader_parameter("head_k", L.head_k); m.set_shader_parameter("face", Vector4(L.stubble, L.blush, L.lash, L.brow))
+	m.set_shader_parameter("tall", float(L.k)); m.set_shader_parameter("head_k", L.head_k); m.set_shader_parameter("face", Vector4(L.stubble, L.blush, L.lash, L.brow)); m.set_shader_parameter("eye_k", L.get("eyes", Vector3(1, 1, 0))); m.set_shader_parameter("brow_k", L.get("brows", Vector2.ZERO))
 	var V: Array = L.vest; m.set_shader_parameter("pack_z", float(V[4][3]) + float(V[4][2]) + 0.05); m.set_shader_parameter("wide", float(V[2][1]) / 0.17)
 	return m
 
@@ -551,6 +567,8 @@ uniform vec3 accent = vec3(0.95, 0.64, 0.23);
 uniform float tall = 1.0;      // (how tall next to the man: his heights below)
 uniform vec3 head_k = vec3(1.0);
 uniform vec4 face = vec4(0.0); // stubble, blush, lashes, how thick the brows
+uniform vec3 eye_k = vec3(1.0, 1.0, 0.0);   // how long and how open the eyes, and how they slant
+uniform vec2 brow_k = vec2(0.0);            // the brows higher, and rising outward
 uniform float pack_z = 0.2;
 uniform float wide = 1.0;
 uniform float blink = 0.0;     // the eyelids down (0..1)
@@ -631,7 +649,7 @@ void fragment() {
 		base = mix(base, base * 0.28, (1.0 - smoothstep(0.0004, 0.0013, abs(f.y - ml))) * (1.0 - smoothstep(0.02, 0.025, abs(f.x))) * smoothstep(-0.05, -0.07, f.z));
 		base = mix(base, base * 0.35, (1.0 - smoothstep(0.0016, 0.0034, length(vec3(abs(f.x), f.y, f.z) - vec3(0.0062, 1.6095, -0.1045)))) * 0.8);   // nostrils
 		// the brows: an arc over each eye, thinning outward
-		float bt = clamp((e.x - 0.0135) / 0.039, 0.0, 1.0); float by = 1.6625 + 0.0052 * sin(bt * 2.5) - 0.0035 * bt * bt;
+		float bt = clamp((e.x - 0.0135) / 0.039, 0.0, 1.0); float by = 1.6625 + 0.0052 * sin(bt * 2.5) - 0.0035 * bt * bt + brow_k.x + brow_k.y * (bt - 0.4);
 		float bw = mix(0.0034, 0.0012, bt * bt) * face.w; float hairs = 0.75 + 0.5 * nw.r;
 		float brow = (1.0 - smoothstep(bw * 0.6, bw * 1.25, abs(e.y - by))) * smoothstep(0.011, 0.0145, e.x) * (1.0 - smoothstep(0.0505, 0.0545, e.x)) * front;
 		base = mix(base, lin(hair_col) * hairs, brow * 0.88);
@@ -640,7 +658,7 @@ void fragment() {
 		base = mix(base, base * vec3(0.55, 0.56, 0.6), beard * face.x * (0.42 + 0.35 * nw.b));
 		rough = 0.52; spec = 0.42; h = (nf.b - 0.5) * 0.00012 * nk + (nw.b - 0.5) * 0.00006 * nk;
 		// the eyes: an almond left open between the lids, its ball standing out a little, the lashes, the lid's fold
-		float s = sign(f.x); vec2 o = vec2((f.x - 0.0312 * s) * s, f.y - 1.6435); float at_eye = front * step(f.z, -0.045);   // (x: out from the nose)
+		float s = sign(f.x); vec2 o = vec2((f.x - 0.0312 * s) * s, f.y - 1.6435); o.y -= o.x * eye_k.z; o /= eye_k.xy; float at_eye = front * step(f.z, -0.045);   // (x: out from the nose)
 		float x = o.x / 0.0148;
 		float upl = mix(0.0058 * (1.0 - x * x) + 0.0011 * x, -0.0042 * (1.0 - x * x), blink); float dnl = -0.0047 * (1.0 - x * x * 0.9) + 0.0012 * x;
 		float open = smoothstep(-0.0003, 0.0003, upl - o.y) * smoothstep(-0.0003, 0.0003, o.y - dnl) * step(abs(x), 1.0) * at_eye;
