@@ -50,4 +50,4 @@ PY=$PWD/build/vulcan/venv/bin/python GODOT=godot ./tools/field/build.sh
 
 ## 보면서 고치기
 
-`godot/tests/final_show.tscn -- --stage=24 --spots=…`로 어디서든 찍습니다(쓰는 법은 그 스크립트의 첫머리). 소품과 재질의 색은 `surfaces.py`와 `props.py`의 표에서, 자리는 `places.py`에서 고칩니다.
+`godot/tests/final_show.tscn -- --stage=26 --spots=…`로 어디서든 찍습니다(쓰는 법은 그 스크립트의 첫머리). 소품과 재질의 색은 `surfaces.py`와 `props.py`의 표에서, 자리는 `places.py`에서 고칩니다.

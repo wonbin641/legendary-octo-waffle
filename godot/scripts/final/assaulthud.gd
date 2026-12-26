@@ -111,7 +111,7 @@ func _said(H: Hud, ci, cam: Camera3D, f: Assault, room: Rect2, touch: bool) -> v
 		var man = b[0]; if man == null or man.e == null: continue
 		var d: float = man.e.pos.distance_to(pl.pos); var ours: bool = man.us; if d > (60.0 if ours else 42.0): continue
 		var a := clampf(float(b[2]) / 0.35, 0.0, 1.0); var tx := str(b[1]); var fs := 12 if touch else 13; var w := H._w(m.f_bold, tx, fs); var p := _at(cam, man.e.pos + Vector3(0, man.e.H + 0.55, 0))
-		if p == Vector2.INF or not room.grow_individual(-w / 2.0, -20.0, -w / 2.0, -80.0).has_point(p):
+		if p == Vector2.INF or p.x < room.position.x + w * 0.5 or p.x > room.end.x - w * 0.5 or p.y < room.position.y + 20.0 or p.y > room.end.y - 80.0:
 			if not ours: continue
 			tx = Mates.NAMES[man.role] + " · " + tx; p = Vector2(room.get_center().x, room.end.y - (118.0 if touch else 96.0))
 		for q: Vector2 in taken: if absf(q.x - p.x) < 120.0 and absf(q.y - p.y) < 18.0: p.y = q.y - 18.0
@@ -163,9 +163,9 @@ func _now(H: Hud, ci, r: Rect2, f: Assault, touch: bool) -> void:
 			var L := ceili(f.clock); var soon := f.clock <= 30.0; var k := Hud.ALARM if soon else Hud.INK; var x := r.position.x + H._t(ci, m.f_mono, "%d:%02d" % [L / 60, L % 60], r.position.x, y - 2.0, 18 + (roundi(2.0 * beat) if soon else 0), k, "left", false) + 12.0
 			H._t(ci, m.f_bold, cut(H, m.f_bold, "폭약이 터지기까지", fs, r.end.x - 70.0 - x), x, y + 2.0, fs, Hud.STEEL, "left", false)
 			for i in f.charges.size():
-				var q := Vector2(r.end.x - 52.0 + i * 20.0, y + 11.0); var done: bool = f.charges[i].done; var b := Rect2(q - Vector2(7, 6), Vector2(14, 12)); ci.draw_rect(b, Hud.VITAL if done else Color(FOE, 0.55 + 0.45 * beat if soon else 1.0), done, 1.5)
-				if done: ci.draw_polyline(PackedVector2Array([q + Vector2(-4, 0), q + Vector2(-1, 3), q + Vector2(4, -3)]), Hud.NIGHT, 2.0)
-				else: ci.draw_line(q + Vector2(0, -6), q + Vector2(0, 6), FOE, 1.5); ci.draw_line(q + Vector2(-7, 0), q + Vector2(7, 0), FOE, 1.5)
+				var q := Vector2(r.end.x - 52.0 + i * 20.0, y + 11.0); var done: bool = f.charges[i].done; var b := Rect2(q - Vector2(7, 6), Vector2(14, 12))
+				if done: ci.draw_rect(b, Hud.VITAL); ci.draw_polyline(PackedVector2Array([q + Vector2(-4, 0), q + Vector2(-1, 3), q + Vector2(4, -3)]), Hud.NIGHT, 2.0)
+				else: ci.draw_rect(b, Color(FOE, 0.55 + 0.45 * beat if soon else 1.0), false, 1.5); ci.draw_line(q + Vector2(0, -6), q + Vector2(0, 6), FOE, 1.5); ci.draw_line(q + Vector2(-7, 0), q + Vector2(7, 0), FOE, 1.5)
 		"radar":
 			var k := f.held / Assault.HOLD_T; var tx := "레이더 앞의 적을 몰아내세요" if not f.told.has("radar") else ("적이 안에 있음 · %d명" % int(f.lull) if f.lull > 0 else ("레이더로 돌아가세요" if f.away else "레이더 켜는 중")); var hot: bool = f.told.has("radar") and (f.lull > 0 or f.away)
 			var tw := r.size.x * 0.5; H._t(ci, m.f_bold, cut(H, m.f_bold, tx, fs, tw if f.told.has("radar") else r.size.x), r.position.x, y + 2.0, fs, Hud.ALARM.lerp(Hud.INK, 0.4 * beat) if hot else Hud.INK, "left", false)

@@ -22,7 +22,7 @@ func _ready() -> void:
 func _go() -> void:
 	var mode := str(args.get("mode", "easy")); if mode != Store.mode(): Store.set_mode(mode)
 	if args.has("gun"): Store.save.owned.push_back(str(args.gun)); Store.save.loadout[2] = str(args.gun)
-	Store.save.cleared.push_back(23); seed(int(args.get("seed", "1"))); R.seed = int(args.get("seed", "1")); Store.save.asl = {"at": int(args.get("from", "0")), "time": 0, "coins": 0}; var t0 := Time.get_ticks_msec(); main.command("start 24"); print("begun in %d ms, state %s" % [Time.get_ticks_msec() - t0, main.state])
+	Store.save.cleared.push_back(25); seed(int(args.get("seed", "1"))); R.seed = int(args.get("seed", "1")); Store.save.asl = {"at": int(args.get("from", "0")), "time": 0, "coins": 0}; var t0 := Time.get_ticks_msec(); main.command("start 26"); print("begun in %d ms, state %s" % [Time.get_ticks_msec() - t0, main.state])
 	if main.state != "playing": main.cut.finish() if main.state == "cutscene" else main._go_play()
 	if args.has("gun"): main.guns.switch_to(str(args.gun))
 	elif main.guns.slots.has("rifle"): main.guns.switch_to("rifle")
@@ -152,14 +152,14 @@ func _at(k: int, x: float, z: float, tx: float, tz: float) -> Assault:
 	var f: Assault = main.world.field.fight; main.game.enemies.clear(); f.clear(); Assault.from = k; f.begin(main.game); f.opened(); f.mates.join(Vector3(x, 0, z)) if k > 0 else null
 	var p: Player = main.player; p.reset(x, z, atan2(-(tx - x), -(tz - z))); p.pos.y = Phys.ground_at(x, main.world.field.land.y(x, z) + 0.5, z, Player.R); p.invuln = 1e9; main.hudd.banner_t = 0.0; main.hudd.banner_a = 0.0; main.hudd.hint_t = 0.0; main.hudd.feed.clear(); return f
 func _screens() -> void:
-	_want = str(args.screens).split(","); TrooperArt.bare = not args.has("guns"); var g: Game = main.game; var ui: Ui = main.ui; Store.save.cleared.push_back(23); Store.save.money = int(args.get("money", "1234000")); seed(5)
+	_want = str(args.screens).split(","); TrooperArt.bare = not args.has("guns"); var g: Game = main.game; var ui: Ui = main.ui; Store.save.cleared.push_back(25); Store.save.money = int(args.get("money", "1234000")); seed(5)
 	if args.has("notch"): ui.safe = [32.0, 24.0, 0.0, 0.0]; main.safe_in = ui.safe; main._on_resize()
-	if _asks("board"): main.to_menu(); await get_tree().process_frame; main.command("select 24"); await _snap("board", 1.2, true)
+	if _asks("board"): main.to_menu(); await get_tree().process_frame; main.command("select 26"); await _snap("board", 1.2, true)
 	if _asks("brief"):
-		main.to_menu(); await get_tree().process_frame; main.command("brief 24"); await _snap("brief", 1.2, true); Store.save.asl = {"at": 2, "time": 250, "coins": 1}; main.command("brief 24"); await _snap("brief2", 1.2, true); Store.save.asl = Assault.blank()
+		main.to_menu(); await get_tree().process_frame; main.command("brief 26"); await _snap("brief", 1.2, true); Store.save.asl = {"at": 2, "time": 250, "coins": 1}; main.command("brief 26"); await _snap("brief2", 1.2, true); Store.save.asl = Assault.blank()
 	if args.has("touch"): main.look_mode = "touch"; main.is_touch = true; ui.is_touch = true; main.guns.look_mode = "touch"; main.apply_settings(); main._zoom_touch()
 	else: main.look_mode = "drag"; main.guns.look_mode = "drag"
-	main.command("start 24"); if main.state != "playing": main.cut.finish() if main.state == "cutscene" else main._go_play()
+	main.command("start 26"); if main.state != "playing": main.cut.finish() if main.state == "cutscene" else main._go_play()
 	main.player.invuln = 1e9; if args.has("touch"): main.look_mode = "touch"; main.guns.look_mode = "touch"; main.touch_ui.visible = true
 	else: main.look_mode = "drag"; main.guns.look_mode = "drag"
 	if args.has("gfx"): Store.settings.gfx = str(args.gfx); main.apply_settings()
@@ -188,7 +188,7 @@ func _screens() -> void:
 	if _asks("pause"): _at(1, 20.0, 100.0, 60.0, 118.0); await _on(0.4); main.pause_game(); await _snap("pause", 0.8, true); main.resume_game()
 	if _asks("cont"): _at(1, 20.0, 100.0, 60.0, 118.0); await _on(0.4); main.player.invuln = 0.0; g.over("dead"); await _snap("cont", 1.4, true); main.cont_give_up(true); await _on(0.2)
 	if _asks("lost") and not _asks("cont"): _at(1, 20.0, 100.0, 60.0, 118.0); await _on(0.4); g.conts = 99; g.over("dead"); main.cont_give_up(true) if g.cont_on else null
-	if _asks("lost"): await _snap("lost", 8.0, true); main.command("start 24"); main._go_play() if main.state != "playing" else null
+	if _asks("lost"): await _snap("lost", 8.0, true); main.command("start 26"); main._go_play() if main.state != "playing" else null
 	if _asks("won"): var f := _at(4, -112.0, -70.0, -112.0, -60.0); f.banked = 210000; g.stats.earned = 310000; g.stats.time = 512.0; g.kills = 71; g.stats.kills = 71; f.out_t = 0.0; await _on(4.0); await _snap("won", 9.0, true)
-	if _asks("codex"): main.to_menu(); await get_tree().process_frame; ui.cx_tab = "enemy"; ui.cx_st = Store.STAGE_TAG[24]; ui.open_sub("codex"); await _snap("codex", 1.2, true)
+	if _asks("codex"): main.to_menu(); await get_tree().process_frame; ui.cx_tab = "enemy"; ui.cx_st = Store.STAGE_TAG[26]; ui.open_sub("codex"); await _snap("codex", 1.2, true)
 	get_tree().quit()

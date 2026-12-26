@@ -11,7 +11,7 @@ extends RefCounted
 
 const OWN := ["art/vulcan/*", "art/an2/*", "art/saetbyol/*", "art/singung/*", "art/airbase/*", "art/troops/*", "art/field/*", "sounds/s4_*", "sounds/s9_*", "sounds/a2_*", "sounds/f1_*", "sounds/f2_*", "music/f1_*", "music/f2_*"]     # what is in it: the very lines the web's exclude_filter leaves out (the tests compare them; tools/final_pack.gd packs by that filter)
 ## what of it one stage of the chapter has no use for: not read in before that one
-const NOT := {23: ["art/field/", "sounds/f2_", "music/f2_"], 24: ["art/saetbyol/", "sounds/s4_", "sounds/s9_", "music/f1_low", "music/f1_mid", "music/f1_high", "music/f1_film", "music/f1_won"]}
+const NOT := {25: ["art/field/", "sounds/f2_", "music/f2_"], 26: ["art/saetbyol/", "sounds/s4_", "sounds/s9_", "music/f1_low", "music/f1_mid", "music/f1_high", "music/f1_film", "music/f1_won"]}
 const PROBE := "res://art/vulcan/vulcan.res"
 const HOME := "https://wonbin641.github.io/legendary-octo-waffle/godot-web/final.pck"
 const URLS := ["final.pck", HOME]       # beside the page; and the web version's own, for a page that has it not beside it

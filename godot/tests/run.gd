@@ -12264,7 +12264,7 @@ func _records() -> void:
 	for k: String in RaidLoot.DIFF_ORDER:
 		var rd: ModeRaid = Realm.create("raid").mode; rd.diff = k; named.call(Store.ST_ROAD, rd.record_key(), str(RaidLoot.DIFF[k].name))
 	check("every way to clear a stage has its records under its own name: stage 5's and 6-1's modes, 6-2's four peoples, 6-A's three difficulties, 6-B's battles (38 lists; 1.102.0: 2-1's and 2-2's too, (다음 버전): 최종장1's and 최종장2's); coins in them only on the stages you clear on your own (19: not 6-1's, whose warriors are its lives)",
-		keys_bad.is_empty() and all_keys.size() == 38 and with_coins == ["t1", "t6", "t5", "t2", "t21", "t22", "t3", "t7", "t8", "t4", "t14", "t15", "t9", "t17", "t19", "t20", "t16", "t23", "t24"], [keys_bad, all_keys.size(), with_coins])
+		keys_bad.is_empty() and all_keys.size() == 38 and with_coins == ["t1", "t6", "t5", "t2", "t21", "t22", "t3", "t7", "t8", "t4", "t14", "t15", "t9", "t17", "t19", "t20", "t16", "t25", "t26"], [keys_bad, all_keys.size(), with_coins])
 	# ---- the server takes 16 KB of a save: both modes' progress full, every list of records full and the coins' record as full as it gets
 	var guns: Array = Weapons.LIST.keys().filter(func(id): return id != "pistol")
 	var big: Dictionary = Store.save0(); big.money = 999999999; big.cleared = Array(Store.STAGE_ORDER).duplicate(); big.owned = guns.duplicate(); big.rented = guns.duplicate(); big.loadout = ["pistol"] + guns.slice(0, 6); big.items = {"helmet": 1, "vest": 10, "jet": 1, "ivory": 63}; big.mite = "spared"
@@ -23069,7 +23069,7 @@ func _pc_screen() -> void:
 const AB := "최종장1 ((다음 버전)): "
 const BT := "최종장1의 발칸 진지 ((다음 버전)): "
 const GUN_COVER := preload("res://tests/gun_cover.gd")
-func _ab_main(mode := "easy", line := "start 23") -> Node:
+func _ab_main(mode := "easy", line := "start 25") -> Node:
 	if Store.mode() != mode: Store.set_mode(mode)
 	var m := preload("res://main.tscn").instantiate(); add_child(m); m.set_process(false); m.set_physics_process(false); m.command(line)
 	if not line.contains("intro"): _ab_in(m)
@@ -23106,7 +23106,7 @@ func _ab_card() -> void:
 			if f.ends_with(".gd"):
 				for i in FileAccess.get_file_as_string(d + "/" + f).count(Game.HERO): where.push_back(f)
 	check(AB + "a chapter of its own on the board (the owner's words: 최종장이라고 적고 최종장1부터 시작한다): its first part, open from the start with nothing won, in a place of its own with no track to it; the only one from it goes to its second part, which it opens (the owner's \"그래 최종장2 그렇게 만들고\"); its card says who you are, and that name stands in one place in the scripts",
-		ST == 23 and Store.STAGE_TAG[ST] == "최종장1" and Store.stage_open(ST) and Store.STAGE_ORDER.slice(-2) == [ST, Store.ST_FINAL2] and Store.NEXT[ST] == [Store.ST_FINAL2] and not Store.NEXT.values().any(func(a: Array) -> bool: return a.has(ST)) and Ui.BUILT.has(ST)
+		ST == 25 and Store.STAGE_TAG[ST] == "최종장1" and Store.stage_open(ST) and Store.STAGE_ORDER.slice(-2) == [ST, Store.ST_FINAL2] and Store.NEXT[ST] == [Store.ST_FINAL2] and not Store.NEXT.values().any(func(a: Array) -> bool: return a.has(ST)) and Ui.BUILT.has(ST)
 		and Ui.NODE_AT.values().count(Ui.NODE_AT[ST]) == 1 and Ui.TRACKS.filter(func(t: Array) -> bool: return t.has(ST)) == [[ST, Store.ST_FINAL2]] and str(G.intro).contains("일병 " + Game.HERO) and str(G.intro).contains("발칸포 부사수") and where == ["game.gd"], [Store.stage_open(ST), Ui.NODE_AT.get(ST), where])
 	var cards: Array = Codex.foes().filter(func(q: Dictionary) -> bool: return q.get("st", []) == ["최종장1"]); var by := {}; var bad := []
 	for q: Dictionary in cards: by[q.name] = q
@@ -23327,9 +23327,9 @@ func _ab_ends() -> void:
 	var lost := [g.result, m.state, g.cont_on, g.cont_why, r.guard, r.wave, roundi(t[0])]; var coins: int = Store.coins(); r.seat.belt = 10; r.seat.hot = true; var used := g.use_coin(); if used: m.tick(1.0 / 30.0)
 	var rose := [used, g.ended, r.guard, r.seat.belt, r.seat.hot, pl.hp, coins - Store.coins()]; r._cost(200.0, Vector3(90, 0, 0), 0.0); var again := [g.cont_on, g.cont_why]; g.give_up(); for i in 60: g.update(1.0 / 30.0)
 	check(AB + "with nobody at the grips the guard comes down to nothing and the base is lost, not you; a coin has it hold again at 45 with a cold gun and a full belt; given up, the stage is lost and what it paid is gone",
-		lost[0] == "breach" and lost[2] and lost[3] == "breach" and lost[4] == 0.0 and lost[5] >= 1 and rose[0] and not rose[1] and rose[2] == 45.0 and rose[3] >= Flak.BELT - 4 and not rose[4] and rose[6] == 1 and again == [true, "breach"] and g.ended and not g.cont_on and g.result == "breach" and int(Store.save.money) == had and not Store.save.cleared.has(23), [lost, rose, again, int(Store.save.money) - had])
+		lost[0] == "breach" and lost[2] and lost[3] == "breach" and lost[4] == 0.0 and lost[5] >= 1 and rose[0] and not rose[1] and rose[2] == 45.0 and rose[3] >= Flak.BELT - 4 and not rose[4] and rose[6] == 1 and again == [true, "breach"] and g.ended and not g.cont_on and g.result == "breach" and int(Store.save.money) == had and not Store.save.cleared.has(25), [lost, rose, again, int(Store.save.money) - had])
 	# somebody who misses nothing: all hundred come and no more, the last one down wins it, once
-	m.command("start 23"); _ab_in(m); r = m.world.airbase.raid; had = int(Store.save.money); var sent := {}; var waves := []; var hurt := [false]
+	m.command("start 25"); _ab_in(m); r = m.world.airbase.raid; had = int(Store.save.money); var sent := {}; var waves := []; var hurt := [false]
 	var sure := func() -> bool:
 		var q: AirRaid = m.world.airbase.raid; pl.invuln = 1e9
 		if q.wave != (waves[-1][0] if not waves.is_empty() else -1): waves.push_back([q.wave, q.guard, pl.hp])
@@ -23340,11 +23340,11 @@ func _ab_ends() -> void:
 		return g.ended
 	_ab_run(m, 500.0, sure, 1.0 / 20.0); var C := AirRaid.counts(); var same := C.keys().all(func(k: String) -> bool: return int(sent.get(k, 0)) == int(C[k])); var pay := 0
 	for k: String in r.downed: pay += int(r.downed[k]) * int(AirRaid.KINDS[k].pay) * Store.PAY
-	var won := [g.result, g.kills, r.sent, r.passed, r.guard, Store.save.cleared.has(23), Store.records("t23").size(), int(Store.save.money) - had, int(g.stats.earned), pay, roundi(g.stats.time)]; g.finish("again"); _ab_run(m, 3.0); won.push_back(int(Store.save.money) - had)
+	var won := [g.result, g.kills, r.sent, r.passed, r.guard, Store.save.cleared.has(25), Store.records("t25").size(), int(Store.save.money) - had, int(g.stats.earned), pay, roundi(g.stats.time)]; g.finish("again"); _ab_run(m, 3.0); won.push_back(int(Store.save.money) - had)
 	check(AB + "all hundred come in their five waves and not one more, and with the last of them down it is won: once, kept among the records, and paid for each by its card; between two waves you get 300 health and the base 6 of its guard back",
 		won[0] == "clear" and won[1] == 100 and won[2] == 100 and won[3] == 0 and won[5] and won[6] == 1 and won[7] == pay and won[8] == pay and won[11] == pay and same and waves.map(func(q: Array) -> int: return q[0]) == [0, 1, 2, 3, 4] and waves[2][1] == 66.0 and waves[2][2] == 700.0 and won[10] > 240 and won[10] < 420, [won, sent, waves])
 	# won before: played for the fun of it
-	had = int(Store.save.money); m.command("start 23"); _ab_in(m); r = m.world.airbase.raid; hurt[0] = true; waves.clear(); sent.clear()
+	had = int(Store.save.money); m.command("start 25"); _ab_in(m); r = m.world.airbase.raid; hurt[0] = true; waves.clear(); sent.clear()
 	var dozen := func() -> bool:
 		sure.call(); return g.kills >= 12
 	_ab_run(m, 60.0, dozen, 1.0 / 20.0)
@@ -23370,7 +23370,7 @@ func _ab_film() -> void:
 	check(AB + "its film is half a minute (the owner's words: 한 30초간), its shots one after the other without a gap, its music laid on the same cuts (tools/airbase/music.py); every line stands long enough to be read, no more than ten letters a second, with who says it",
 		FinalFilm.length() == 30.0 and theirs == Array(FinalFilm.CUTS) and bad.is_empty() and FinalFilm.SHOTS[-1].b == FinalFilm.length() and fast <= 10.0, [theirs, bad, snappedf(fast, 0.1)])
 	# played through, as the menu begins it
-	seed(2304); Store.settings.flashLess = false; var m := _ab_main("easy", "start 23 intro"); var ab: Airbase = m.world.airbase; var cut: Cut = m.cut; var cam: Camera3D = m.cam; const DT := 1.0 / 30.0
+	seed(2304); Store.settings.flashLess = false; var m := _ab_main("easy", "start 25 intro"); var ab: Airbase = m.world.airbase; var cut: Cut = m.cut; var cam: Camera3D = m.cam; const DT := 1.0 / 30.0
 	var up := func() -> Array:      # (the base as it stands now, whichever start of the stage it is of)
 		var b: Airbase = m.world.airbase; return [b.assets.filter(func(a: Dictionary) -> bool: return not a.down).size(), b.hangars.filter(func(a: Dictionary) -> bool: return a.down).size(), b.jets.filter(func(a: Dictionary) -> bool: return a.down).size(), b.boom.fires.size()]
 	var began := [m.state, cut.kind()]; var early := false; var white := 0.0; var flashes := 0; var was_w := 0.0; var low := 1e9; var stood := []; var last := Transform3D.IDENTITY; var said := []; var film: FinalFilm = null; var sentry := 0; var n := 0
@@ -23388,9 +23388,9 @@ func _ab_film() -> void:
 	check(AB + "played as the menu begins it: a press in its first moments, black while it is made, does not skip it; the base whole till the bombs come and burnt as the fight has it after them; one flash, the bomb that throws you down; the lens never under the ground; all five lines; and at its end you look out of the very eye you fight with, nothing of it left",
 		began == ["cutscene", "final"] and early and n > 890 and n < 925 and stood == [6, 0, 0, 0] and burnt[0] == 6 and burnt[1] == 4 and burnt[2] >= 3 and flashes == 1 and white > 0.5 and low > 0.6 and said.size() == 5 and said[2].contains(Game.HERO) and sentry == 0 and m.state == "playing" and last.origin.distance_to(eye) < 0.06 and gone == [true, false, true, true, 0], [began, early, n, stood, burnt, flashes, white, low, said.size(), sentry, m.state, last.origin.distance_to(eye), gone])
 	# skipped in the middle of the bombs; with 번쩍임 줄이기
-	Store.settings.flashLess = true; m.command("start 23 intro"); ab = m.world.airbase; cut = m.cut
+	Store.settings.flashLess = true; m.command("start 25 intro"); ab = m.world.airbase; cut = m.cut
 	for j in 440: m._process(DT)
-	var mid := [m.state, cut.final_film.t > 13.5 and cut.final_film.t < 15.0, up.call()[1]]; cut.press(); var held := [m.state, up.call(), cut.final_film == null, cam.global_position.distance_to(m.player.seat.eye())]; m._process(DT); held[3] = cam.global_position.distance_to(m.player.seat.eye()); m.command("start 23 intro"); var soft := 0.0
+	var mid := [m.state, cut.final_film.t > 13.5 and cut.final_film.t < 15.0, up.call()[1]]; cut.press(); var held := [m.state, up.call(), cut.final_film == null, cam.global_position.distance_to(m.player.seat.eye())]; m._process(DT); held[3] = cam.global_position.distance_to(m.player.seat.eye()); m.command("start 25 intro"); var soft := 0.0
 	for j in 660: m._process(DT); soft = maxf(soft, cut.final_film.white if cut.final_film != null else 0.0)
 	Store.settings.flashLess = false; _ab_done(m)
 	check(AB + "skipped in the middle of the bombing by any press, it leaves the base as the fight wants it: all that burns burning, you in the seat; with 번쩍임 줄이기 its flash is less than half as bright", mid[0] == "cutscene" and mid[1] and mid[2] < 4 and held[0] == "playing" and held[1] == burnt and held[2] and held[3] < 0.1 and soft > 0.1 and soft < white * 0.5, [mid, held, burnt, soft, white])
@@ -23546,9 +23546,9 @@ func _bt_screens() -> void:
 	check(BT + "the guns you have stand side by side under the base's box as they do on the ridge, each with its number, its rounds or the seconds till its next belt, and a little man if one was hired for it; there is room for five of them on every screen, in the seat and on your feet, beside everything else; on a phone what to buy, to hire and to sit at is a pill of 44 or more to press, and no key's name is there",
 		bad.is_empty() and small.is_empty(), [bad.slice(0, 8), small.slice(0, 8), bad.size(), small.size()]); _ab_done(m); await get_tree().process_frame
 	# the briefing's card
-	_bt_save([], 0, 1234000); m = _ab_main("easy", "brief 23"); var u: Ui = m.ui; var odd := []; var said := []; var B2: BatteryCard = u.br_guns; var at0 := u.size; var zoom0: float = u.zoom
+	_bt_save([], 0, 1234000); m = _ab_main("easy", "brief 25"); var u: Ui = m.ui; var odd := []; var said := []; var B2: BatteryCard = u.br_guns; var at0 := u.size; var zoom0: float = u.zoom
 	for z: Array in [[Vector2(1280, 720), Z, false, 1.0], [Vector2(1920, 1080), Z, false, 1.0], [Vector2(915, 412), Z, true, 1.0], [Vector2(780, 360), Z, true, 1.0], [Vector2(740, 320), Z, true, 1.0], [Vector2(915, 572), Z, true, 1.4]]:
-		Store.save.flak = Battery.blank(); Store.save.money = 1234000; u.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT); u.size = z[0]; u.safe = z[1]; u.is_touch = z[2]; u.zoom = z[3]; u.layout(); u.open_brief(23)
+		Store.save.flak = Battery.blank(); Store.save.money = 1234000; u.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT); u.size = z[0]; u.safe = z[1]; u.is_touch = z[2]; u.zoom = z[3]; u.layout(); u.open_brief(25)
 		for step: int in 4:      # (nothing yet; a gun; a man for it; the bag empty)
 			if step == 1: B2.gun_b.pressed.emit()
 			elif step == 2: B2.man_b.pressed.emit()
@@ -23617,7 +23617,7 @@ func _ab_screens() -> void:
 	r.guard = 73.6; m.game.kills = 100; m.game.finish("t"); _ab_run(m, 2.4)
 	for i in 120: m._process(1.0 / 30.0); m.ui.count_tick(1.0 / 30.0)
 	var ov: Dictionary = m.ui.ov; var won := [ (ov.stamp as Label).text, (ov.hs_n as Label).text, (ov.hs as Label).text, (ov.title as Label).text]
-	m.command("start 23"); _ab_in(m); r = m.world.airbase.raid; m.player.invuln = 0.0; r._cost(400.0, Vector3(90, 0, 0), 0.0)
+	m.command("start 25"); _ab_in(m); r = m.world.airbase.raid; m.player.invuln = 0.0; r._cost(400.0, Vector3(90, 0, 0), 0.0)
 	for i in 20: m._process(1.0 / 30.0)      # (what is pressed in the count's first half second is not taken)
 	m.cont_give_up()
 	for i in 90: m._process(1.0 / 30.0)
@@ -23639,8 +23639,8 @@ func _ab_sounds() -> void:
 	var songs := FinalMusic.SONGS.values().filter(func(n: String) -> bool: return not ResourceLoader.exists(Music.DIR + n + ".ogg")); var low: AudioStream = load(Music.DIR + "f1_low.ogg"); var film: AudioStream = load(Music.DIR + "f1_film.ogg")
 	check(AB + "every sound and every song it asks for is there (%d names); the fight's song goes round in its 24 bars, and the film's piece runs on over the fight's first beat" % named.size(), named.size() > 25 and missing.is_empty() and songs.is_empty() and absf(low.get_length() - FinalMusic.LOOP) < 0.05 and film.get_length() > FinalFilm.length() + 1.0 and FinalMusic.SEAT == FinalFilm.length(), [missing, songs, low.get_length(), film.get_length()])
 	# its music: with the film, on into the fight, up and down with the raid, held down in the pause, and an end for each end
-	var main_: Script = load("res://scripts/main.gd"); var fm := FinalMusic.new(); var says := func(st: String, ended := false, won := false) -> Variant: return main_.final_for(st, 23, 23, true, ended, won)
-	var told := [says.call("brief"), says.call("cutscene"), says.call("paused").paused, says.call("playing").end, says.call("playing", true, true).end, says.call("gameover").end, says.call("menu"), main_.final_for("brief", 3, 0, false, false, false), main_.final_for("playing", 23, 3, false, false, false)]
+	var main_: Script = load("res://scripts/main.gd"); var fm := FinalMusic.new(); var says := func(st: String, ended := false, won := false) -> Variant: return main_.final_for(st, 25, 25, true, ended, won)
+	var told := [says.call("brief"), says.call("cutscene"), says.call("paused").paused, says.call("playing").end, says.call("playing", true, true).end, says.call("gameover").end, says.call("menu"), main_.final_for("brief", 3, 0, false, false, false), main_.final_for("playing", 25, 3, false, false, false)]
 	var vol := func(n: String) -> float: return db_to_linear(fm.p[n].volume_db) / maxf(1e-6, Music.volume * Snd.volume)
 	var go := func(sec: float, c: Dictionary) -> void:
 		for i in roundi(sec * 60.0): fm.step(1.0 / 60.0, 1.0 / 60.0, c)
@@ -23667,12 +23667,12 @@ func _ab_pack() -> void:
 	var next := func() -> void: went[0] += 1
 	FinalPack.let_go()
 	# another stage: at once. The final chapter: what is its own read in first, a little of it every frame, and then the stage
-	var other := P.asks(3, next); var asks := P.asks(23, next); var sheet := [u.cur, P.state == FinalPack.READING, (P.line as Label).text]; var n := 0; var shares := []
+	var other := P.asks(3, next); var asks := P.asks(25, next); var sheet := [u.cur, P.state == FinalPack.READING, (P.line as Label).text]; var n := 0; var shares := []
 	while P.state == FinalPack.READING and n < 4000: n += 1; shares.push_back(P.share()); await get_tree().process_frame
-	var up := range(1, shares.size()).all(func(i: int) -> bool: return shares[i] >= shares[i - 1]); var files := FinalPack.files(); var again := P.asks(23, next); var held := FinalPack.kept.size(); AirbaseArt.tex("sea"); RaidArt.dart(); P.asks(3, next); var let := [FinalPack.ready, FinalPack.kept.size(), AirbaseArt._m.size() + RaidArt._m.size() + JetArt._m.size()]
+	var up := range(1, shares.size()).all(func(i: int) -> bool: return shares[i] >= shares[i - 1]); var files := FinalPack.files(); var again := P.asks(25, next); var held := FinalPack.kept.size(); AirbaseArt.tex("sea"); RaidArt.dart(); P.asks(3, next); var let := [FinalPack.ready, FinalPack.kept.size(), AirbaseArt._m.size() + RaidArt._m.size() + JetArt._m.size()]
 	check(AB + "its models and sounds are read in before it is built, a little in every frame behind a window that says how far it is, once: begun again it is there at once; any other stage lets go of them, and of what was made of them", not other and asks and sheet[0] == "getting" and sheet[1] and went[0] == 1 and n > 2 and up and shares[-2] > shares[0] and not again and held == files.size() and files.size() > 90 and let == [0, 0, 0], [sheet, went, n, up, files.size(), held, let])
 	# given up on the way: nothing begins
-	u.back_stack.clear(); u.show_screen("menu"); P.asks(23, next); await get_tree().process_frame; P.stop.pressed.emit(); 
+	u.back_stack.clear(); u.show_screen("menu"); P.asks(25, next); await get_tree().process_frame; P.stop.pressed.emit(); 
 	for i in 12: await get_tree().process_frame
 	var quit_ := [P.state == FinalPack.IDLE, went[0], u.cur != "getting"]
 	# fetched (the web's): a file of its own handed over in pieces; what is not the pack, or not all of it, is told kindly and can be tried again
@@ -23788,10 +23788,10 @@ func _tr_rest() -> void:
 # ================= (다음 버전): 최종장2, the same base on foot (scripts/final/: field, assault, skirmish, mates, covers, fieldways, assaulthud, assaultcard, fieldfilm) =================
 ## The owner: "그래 최종장2 그렇게 만들고". The whole game (main.tscn) with the stage begun, stepped by the checks alone, as 최종장1's above.
 ## "--only=ground" is the place, how theirs fight and how you keep down; "goals" the five goals, what a run leaves behind it and the two
-## airmen; "gscreens" its screens, its two films, its music and sounds. Played whole by a bot: fight.tscn -- --one="fight 24"
+## airmen; "gscreens" its screens, its two films, its music and sounds. Played whole by a bot: fight.tscn -- --one="fight 26"
 const GR := "최종장2 ((다음 버전)): "
 func _gr_main(mode := "hard") -> Node:
-	reset_test_state(); Store.settings.dev = false; Store.settings.god = false; Store.set_mode(mode); Store.save.cleared.push_back(23); var m := _ab_main(mode, "start 24"); m.look_mode = "drag"; m.guns.look_mode = "drag"; m.player.invuln = 1e9; return m
+	reset_test_state(); Store.settings.dev = false; Store.settings.god = false; Store.set_mode(mode); Store.save.cleared.push_back(25); var m := _ab_main(mode, "start 26"); m.look_mode = "drag"; m.guns.look_mode = "drag"; m.player.invuln = 1e9; return m
 ## the fight begun from goal k as a run begins it, in the place that stands (a run that had got to it before)
 func _gr_from(m: Node, k: int, got := -1) -> Assault:
 	var f: Assault = m.world.field.fight; var g: Game = m.game; g.enemies.clear(); g.proj.clear(); g.loot.clear(); f.clear(); g.ended = false; g.boss = null; g.conts = 0; g.cont_on = false; Store.god_run = false; Store.save.asl = {"at": k if got < 0 else got, "time": 0, "coins": 0}; Assault.from = k; f.begin(g); f.opened(); m.player.invuln = 1e9; m.player.hp = m.player.max_hp; return f
@@ -24016,7 +24016,7 @@ func _gr_tower(m: Node) -> void:
 	_gr_go(m, -112.0, -66.5, -112.0, -60.0); _ab_run(m, 0.2); var early := f.act(); f.squads.guard.wake(p.pos); _ab_run(m, 0.1); var seen := [f.phase, g.boss == ch.e]; ch.e.hp = ch.e.max_hp * 0.55; _ab_run(m, 0.1); var second := [f.phase, f.planes.size(), f.sk.smokes.size()]; ch.e.hp = ch.e.max_hp * 0.2; _ab_run(m, 0.1); var third := [f.phase, f.planes.size(), ch.mad]
 	var off := f.sk.ways.open_at(Vector2(-92.0, -66.0)); ch.e.pos = Vector3(off.x, Covers.foot(off), off.y); _gr_down(m, ch.e); _ab_run(m, 0.4); var box = g.loot.pending(); var fell := [f.chief == null, box != null]; _gr_go(m, -112.0, -66.5, -112.0, -60.0); _ab_run(m, 0.2); var offer := [f.act(), f.what]; m.press_key(KEY_G); _ab_run(m, 2.0); var up := [f.flag_up, f.flag.visible, f.flag.position.y]; m.press_key(KEY_G); _ab_run(m, 0.3); var kept := f.flag_up; m.press_key(KEY_G); _ab_run(m, 2.2); var top := [f.flag_up, f.out_t >= 0.0, g.ended]; var money := int(Store.save.money)
 	_ab_run(m, 2.4); var chest := [g.ended, g.result]; if box != null: _gr_go(m, box.x + 0.8, box.z, box.x, box.z)
-	_ab_run(m, 9.0, func() -> bool: return g.ended); var won := [g.ended, g.result, Store.save.cleared.has(24), Store.records("t24").size(), int(Store.save.asl.at), f.mood()]; var rec: Array = Store.records("t24")
+	_ab_run(m, 9.0, func() -> bool: return g.ended); var won := [g.ended, g.result, Store.save.cleared.has(26), Store.records("t26").size(), int(Store.save.asl.at), f.mood()]; var rec: Array = Store.records("t26")
 	check(GR + "goal 5: once he has seen you he is the boss of the screen; at three fifths he goes back through smoke and calls for four more, at a quarter he comes at you; with him down the flag goes up in four seconds of E, kept when you leave off; the run is won when his chest is opened too, with the time and the coins of the runs before it from the goal it was begun at",
 		had[0] == 500.0 and had[1] == 1 and had[3] == null and early == "" and seen == [1, true] and second == [2, 1, 1] and third == [3, 2, true] and fell == [true, true] and offer == ["태극기 올리기", "flag"] and absf(up[0] - 0.5) < 0.05 and up[1] and up[2] > 6.0 and absf(kept - up[0]) < 0.03 and top == [1.0, true, false] and chest[0] == false and won.slice(0, 5) == [true, "clear", true, 1, 0] and won[5] == 0.0 and rec.size() == 1 and int(rec[0].t) >= 500 and int(rec[0].t) < 540 and int(rec[0].c) == 1, [had, early, seen, second, third, fell, offer, up, kept, top, chest, won, rec])
 
@@ -24046,8 +24046,8 @@ func _gr_left(m: Node) -> void:
 ## a defeat, the goal it is begun again from, what is paid twice (nothing), a start picked in developer mode
 func _gr_again(m: Node) -> void:
 	# a start as the briefing has it: the stage stands with the goal you had got to picked, the card's other one is pressed, off you go
-	var go := func(k: int) -> Assault: m.command("start 24"); _ab_in(m); var F: Assault = m.world.field.fight; Assault.from = k; F.ready(); F.sk.blind = true; m.player.invuln = 1e9; return F
-	var g: Game = m.game; Store.save.cleared.erase(24); Store.save.asl = Assault.blank(); var f: Assault = go.call(0); var had := int(Store.save.money); _gr_fell(m, ["ring_l", "ring_r", "inside"]); f.mates.state = "with"; f.mates.join(m.player.pos); g.stats.time = 100.0; _ab_run(m, 0.2); var one := int(Store.save.money) - had; var mid := [f.at, int(Store.save.asl.at), int(Store.save.asl.time)]
+	var go := func(k: int) -> Assault: m.command("start 26"); _ab_in(m); var F: Assault = m.world.field.fight; Assault.from = k; F.ready(); F.sk.blind = true; m.player.invuln = 1e9; return F
+	var g: Game = m.game; Store.save.cleared.erase(26); Store.save.asl = Assault.blank(); var f: Assault = go.call(0); var had := int(Store.save.money); _gr_fell(m, ["ring_l", "ring_r", "inside"]); f.mates.state = "with"; f.mates.join(m.player.pos); g.stats.time = 100.0; _ab_run(m, 0.2); var one := int(Store.save.money) - had; var mid := [f.at, int(Store.save.asl.at), int(Store.save.asl.time)]
 	_gr_fell(m, ["foot"]); var more := int(Store.save.money) - had - one; g.over("fell"); var cont := g.cont_on; g.give_up(); _ab_run(m, 1.0); var kept := [int(Store.save.money) - had, int(Store.save.asl.at), g.result]; var card := AssaultCard.may(1) and not AssaultCard.may(2)
 	f = go.call(1); var from := [f.at, f.first, f.base_t, f.squads.has("ring_l"), f.mates.with_you(), Vector2(m.player.pos.x, m.player.pos.z).distance_to(Vector2(Assault.STARTS[1][0], Assault.STARTS[1][1])) < 0.5, Store.god_run]
 	f = go.call(0); var whole := [f.at, f.squads.has("ring_l"), f.base_t]; had = int(Store.save.money); _gr_fell(m, ["foot", "ring_l", "ring_r", "inside"]); f.mates.join(m.player.pos); _ab_run(m, 0.2); var twice := [int(Store.save.money) - had, f.at]
@@ -24079,8 +24079,8 @@ func _gr_shots() -> void:
 
 ## the films played as the game plays them: watched, skipped, and the one at the end
 func _gr_film() -> void:
-	reset_test_state(); Store.settings.dev = false; Store.settings.god = false; Store.set_mode("easy"); Store.save.cleared.push_back(23); Store.settings.flashLess = false; const DT := 1.0 / 30.0
-	var m := _ab_main("easy", "start 24 intro"); var cut: Cut = m.cut; var cam: Camera3D = m.cam; m.look_mode = "drag"; m.guns.look_mode = "drag"
+	reset_test_state(); Store.settings.dev = false; Store.settings.god = false; Store.set_mode("easy"); Store.save.cleared.push_back(25); Store.settings.flashLess = false; const DT := 1.0 / 30.0
+	var m := _ab_main("easy", "start 26 intro"); var cut: Cut = m.cut; var cam: Camera3D = m.cam; m.look_mode = "drag"; m.guns.look_mode = "drag"
 	var men := func() -> Array:
 		var sk: Skirmish = m.world.field.fight.sk; return sk.men.values().map(func(q: Skirmish.Man) -> Array: return [q.e.type, q.sq.name, snappedf(q.e.pos.x, 0.01), snappedf(q.e.pos.z, 0.01), q.st, q.e.hp])
 	var play := func(stop := INF) -> Dictionary:      # (from the film's first frame to its last, or to a press at `stop` s)
@@ -24092,9 +24092,9 @@ func _gr_film() -> void:
 			var e := cam.global_position; o.low = minf(o.low, e.y - fd.land.y(e.x, e.z)); o.last = cam.global_transform; if film.line != "" and not o.said.has(film.line): o.said.push_back(film.line)
 		return o
 	var began := [m.state, cut.kind()]; var a: Dictionary = play.call(); var A: Array = men.call(); var f: Assault = m.world.field.fight; var free := [m.state, cut.field_film == null, cut.active(), f.on, f.sk.blind, f.film]; m._process(1.0 / 240.0); var on_ := [(a.last as Transform3D).origin.distance_to(cam.global_position), (a.last as Transform3D).basis.z.angle_to(cam.global_basis.z), absf(cam.fov - m.base_fov)]
-	m.command("start 24 intro"); var b: Dictionary = play.call(9.5); var B: Array = men.call(); f = m.world.field.fight; var free2 := [m.state, cut.field_film == null, cut.active(), f.on, f.sk.blind, f.film]; for i in 8: await get_tree().process_frame
+	m.command("start 26 intro"); var b: Dictionary = play.call(9.5); var B: Array = men.call(); f = m.world.field.fight; var free2 := [m.state, cut.field_film == null, cut.active(), f.on, f.sk.blind, f.film]; for i in 8: await get_tree().process_frame
 	for i in 12: Snd._process(0.05)
-	var hums: Array = Snd._loops.keys().filter(func(n: String) -> bool: return n == "f1_spin" and Snd._loops[n] != null and Snd._loops[n].playing); m.command("start 24"); _ab_in(m); var C: Array = men.call()
+	var hums: Array = Snd._loops.keys().filter(func(n: String) -> bool: return n == "f1_spin" and Snd._loops[n] != null and Snd._loops[n].playing); m.command("start 26"); _ab_in(m); var C: Array = men.call()
 	check(GR + "the film before it, played as the menu begins it: a press in its first moments, black while it is made, does not skip it; the lens never under the ground; its four lines; and it ends at the very eye and the very look you begin with. Watched to its end, cut short in the middle or never shown, it is the same fight: every man of theirs at the same place, whole",
 		began == ["cutscene", "field"] and a.early and a.n > 620 and a.n < 650 and a.low > 0.4 and a.said.size() == FieldFilm.SAID.open.size() and a.said.any(func(q: String) -> bool: return q.contains(Game.HERO)) and free == ["playing", true, false, true, false, false] and free2 == free and on_[0] < 0.08 and on_[1] < 0.02 and on_[2] < 3.0 and A.size() > 50 and A == B and B == C and hums.is_empty(),
 		[began, a.early, a.n, a.low, a.said.size(), free, free2, on_, A.size(), A == B, B == C, hums])
@@ -24102,7 +24102,7 @@ func _gr_film() -> void:
 	f = _gr_from(m, 4); f.sk.blind = true; m.game.finish("t"); var n := 0
 	while m.state == "playing" and n < 240: n += 1; m._process(DT)
 	var ends := [m.state, cut.kind(), cut.C.get("which", "")]; var c: Dictionary = play.call(); var sheet := [m.state, cut.field_film == null, cut.active(), m.ui.cur]
-	_gr_from(m, 4); m.world.field.fight.sk.blind = true; m.command("start 24"); _ab_in(m); f = _gr_from(m, 4); f.sk.blind = true; m.game.finish("t"); n = 0
+	_gr_from(m, 4); m.world.field.fight.sk.blind = true; m.command("start 26"); _ab_in(m); f = _gr_from(m, 4); f.sk.blind = true; m.game.finish("t"); n = 0
 	while m.state == "playing" and n < 240: n += 1; m._process(DT)
 	play.call(3.0); var skipped := [m.state, cut.field_film == null, cut.active(), m.ui.cur]
 	check(GR + "the one after it: once the run is won, then the sheet; the same sheet when it is skipped", ends == ["cutscene", "field", "close"] and c.n > 380 and c.n < 410 and c.low > 0.4 and c.said.size() == FieldFilm.SAID.close.size() and sheet[1] and not sheet[2] and sheet[3] == "over" and skipped == sheet, [ends, c.n, c.low, c.said, sheet, skipped]); _ab_done(m); await get_tree().process_frame
@@ -24155,10 +24155,10 @@ func _gr_board() -> void:
 
 ## the briefing with its card, the map, the pause, both ends and the book
 func _gr_menus() -> void:
-	reset_test_state(); Store.settings.dev = false; Store.settings.god = false; Store.set_mode("easy"); Store.save.cleared.append_array([1, 2, 3, 23]); Store.save.asl = {"at": 2, "time": 312, "coins": 1}; const Z := [0.0, 0.0, 0.0, 0.0]; var odd := []; var said := []
-	var m := _ab_main("easy", "brief 24"); var u: Ui = m.ui; var at0 := u.size; var zoom0: float = u.zoom; var card: AssaultCard = u.br_fight
+	reset_test_state(); Store.settings.dev = false; Store.settings.god = false; Store.set_mode("easy"); Store.save.cleared.append_array([1, 2, 3, 25]); Store.save.asl = {"at": 2, "time": 312, "coins": 1}; const Z := [0.0, 0.0, 0.0, 0.0]; var odd := []; var said := []
+	var m := _ab_main("easy", "brief 26"); var u: Ui = m.ui; var at0 := u.size; var zoom0: float = u.zoom; var card: AssaultCard = u.br_fight
 	for z: Array in [[Vector2(1280, 720), Z, false, 1.0], [Vector2(1920, 1080), Z, false, 1.0], [Vector2(915, 412), Z, true, 1.0], [Vector2(780, 360), Z, true, 1.0], [Vector2(740, 320), Z, true, 1.0], [Vector2(915, 572), Z, true, 1.4], [Vector2(915, 412), [0.0, 0.0, 32.0, 12.0], true, 1.0]]:
-		u.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT); u.size = z[0]; u.safe = z[1]; u.is_touch = z[2]; u.zoom = z[3]; u.layout(); u.open_brief(24)
+		u.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT); u.size = z[0]; u.safe = z[1]; u.is_touch = z[2]; u.zoom = z[3]; u.layout(); u.open_brief(26)
 		for step: int in 3:      # (as it opens: from the goal the last run had got to; from the start; one that cannot be picked)
 			if step == 1: card.cells[0].pressed.emit()
 			elif step == 2: card.cells[4].pressed.emit()
@@ -24179,8 +24179,8 @@ func _gr_sounds() -> void:
 	for n: String in named: if not ResourceLoader.exists(Music.DIR + n + ".ogg") and Snd.takes(n).is_empty(): missing.push_back([n, named[n]])
 	var songs := FinalMusic.SONGS2.values().filter(func(n: String) -> bool: return not ResourceLoader.exists(Music.DIR + n + ".ogg")); var L := ["low", "mid", "high"].map(func(n: String) -> float: return (load(Music.DIR + FinalMusic.SONGS2[n] + ".ogg") as AudioStream).get_length()); var film: AudioStream = load(Music.DIR + "f2_film.ogg"); var won_: AudioStream = load(Music.DIR + "f2_won.ogg")
 	check(GR + "every sound and every song it asks for is there (%d names); the fight's three layers go round together in their 24 bars, the film's piece runs on over the fight's first beat and the last one past the film at the end" % named.size(), named.size() >= 14 and missing.is_empty() and songs.is_empty() and L.all(func(q: float) -> bool: return absf(q - FinalMusic.LOOP2) < 0.05) and film.get_length() > FieldFilm.length("open") + 1.0 and won_.get_length() > FieldFilm.length("close") + 4.0, [missing, songs, L, film.get_length(), won_.get_length()])
-	var main_: Script = load("res://scripts/main.gd"); var says := func(st: String, ended := false, won := false) -> Variant: return main_.final_for(st, 24, 24, true, ended, won)
-	var told := [says.call("brief"), says.call("cutscene"), says.call("paused").paused, says.call("playing").end, says.call("gameover").end, says.call("menu"), main_.final_for("playing", 24, 23, true, false, false).what, main_.final_for("playing", 24, 3, false, false, false)]
+	var main_: Script = load("res://scripts/main.gd"); var says := func(st: String, ended := false, won := false) -> Variant: return main_.final_for(st, 26, 26, true, ended, won)
+	var told := [says.call("brief"), says.call("cutscene"), says.call("paused").paused, says.call("playing").end, says.call("gameover").end, says.call("menu"), main_.final_for("playing", 26, 25, true, false, false).what, main_.final_for("playing", 26, 3, false, false, false)]
 	var fm := FinalMusic.new(2); var vol := func(n: String) -> float: return db_to_linear(fm.p[n].volume_db) / maxf(1e-6, Music.volume * Snd.volume)
 	var go := func(sec: float, c: Dictionary) -> void:
 		for i in roundi(sec * 60.0): fm.step(1.0 / 60.0, 1.0 / 60.0, c)
@@ -24201,7 +24201,7 @@ func _gr_sounds() -> void:
 
 ## what is its own of the final chapter's pack; what is made ready before it begins
 func _gr_packs() -> void:
-	reset_test_state(); var one := FinalPack.files(23); var two := FinalPack.files(24); var has := func(L: PackedStringArray, q: String) -> bool: return Array(L).any(func(n: String) -> bool: return n.begins_with("res://" + q))
+	reset_test_state(); var one := FinalPack.files(25); var two := FinalPack.files(26); var has := func(L: PackedStringArray, q: String) -> bool: return Array(L).any(func(n: String) -> bool: return n.begins_with("res://" + q))
 	var odd := []
 	for q: String in ["art/field/", "sounds/f2_", "music/f2_"]: if has.call(one, q) or not has.call(two, q): odd.push_back(q)
 	for q: String in ["art/saetbyol/", "sounds/s4_", "sounds/s9_", "music/f1_film"]: if has.call(two, q) or not has.call(one, q): odd.push_back(q)
