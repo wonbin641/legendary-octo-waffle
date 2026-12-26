@@ -63,3 +63,15 @@ AN-2와 같습니다(`tools/an2/README.md`): 겉면에는 색 그림이 없고, 
 ## 틀
 
 +z가 기수, +x가 드론의 왼쪽, y가 위(m). 동체의 표는 기수 끝에서 뒤로 잰 거리로 적습니다. 땅에 세울 자리는 `SaetbyolArt.stand()`가 바퀴 셋의 자리로 셈합니다. 뼈의 차례는 `s4_rig.py`·`s9_rig.py`의 `NAMES`이고 메시에 이름으로 함께 들어 있습니다. 날개의 뼈(와 샛별-9의 미사일)는 맨 앞에 두어, 셰이더가 그 앞쪽 뼈들만 날개를 따라 휘게 합니다. 자세는 메시에 함께 넣는 기준 자세(`ref`)로 `run.tscn -- --only=saetbyol`이 견줍니다. 재질의 색과 거칠기는 여기가 아니라 `saetbyolart.gd`의 `MATS`에 있어, 색만 바꿀 때는 다시 만들지 않아도 됩니다.
+
+## 낮음의 가벼운 짝
+
+드론의 메시나 그림을 다시 만들면 짝도 다시 만듭니다((다음 버전)). 낮음 화질과 웹판, 앱이 씁니다(`Gfx.shape()`, `Gfx.pic()`).
+
+```bash
+godot --headless --path godot -s ../tools/light_mesh.gd -- art/saetbyol/s4=2 art/saetbyol/s9=2
+python3 tools/half_pictures.py godot/art/saetbyol/s4_mask.webp godot/art/saetbyol/s9_mask.webp godot/art/saetbyol/mark.webp
+GODOT=godot ./tools/pack_res.sh godot/art/saetbyol/s4_low.res godot/art/saetbyol/s9_low.res
+```
+
+짝이 낡으면 `run.tscn -- --only=grades`가 알려 줍니다.

@@ -51,3 +51,15 @@ PY=$PWD/build/vulcan/venv/bin/python GODOT=godot ./tools/singung/build.sh
 ## 틀
 
 +z가 발사관이 보는 쪽, +x가 왼쪽(사수의 자리), y가 위(m)이고 기둥이 원점, 땅이 0입니다. 신궁의 뼈는 `rig.py`의 차례(받침, 도는 것, 기우는 것, 발사관, 곁의 것), 사람의 뼈는 `people.py`의 `BONES`이고 메시에 이름으로 함께 들어 있습니다. 자세는 메시에 함께 넣는 기준 자세(`ref`)로 `run.tscn -- --only=singung`이 견줍니다. 재질의 색과 거칠기는 여기가 아니라 `singungart.gd`와 `soldierart.gd`의 `MATS`에 있어, 색만 바꿀 때는 다시 만들지 않아도 됩니다. 손잡이나 안장, 접안부의 자리(`form.py`)를 옮기면 두 사람의 자세부터 다시 풉니다(`build.sh`를 처음부터).
+
+## 낮음의 가벼운 짝
+
+신궁이나 두 군인의 메시나 그림을 다시 만들면 짝도 다시 만듭니다((다음 버전)). 낮음 화질과 웹판, 앱이 씁니다(`Gfx.shape()`, `Gfx.pic()`).
+
+```bash
+godot --headless --path godot -s ../tools/light_mesh.gd -- art/singung/singung=2 art/singung/gunner=1 art/singung/helper=1
+python3 tools/half_pictures.py godot/art/singung/{singung_mask,singung_label,gunner_mask,gunner_skin,helper_mask,helper_skin}.webp
+GODOT=godot ./tools/pack_res.sh godot/art/singung/singung_low.res godot/art/singung/gunner_low.res godot/art/singung/helper_low.res
+```
+
+짝이 낡으면 `run.tscn -- --only=grades`가 알려 줍니다.

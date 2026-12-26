@@ -52,3 +52,15 @@ PY=$PWD/build/vulcan/venv/bin/python GODOT=godot ./tools/an2/build.sh
 ## 틀
 
 +z가 기수, +x가 비행기의 왼쪽, y가 위(m). 원점은 프로펠러 축 높이의 무게중심쯤이고(프로펠러 면이 z = 3.90), 땅에 서면 이 틀이 9.8도 들립니다(`an2art.gd`의 `stand()`). 뼈의 차례는 `rig.py`의 `NAMES`와 `an2art.gd`의 상수가 같아야 하고, 자세는 `build.py`가 메시에 함께 넣는 기준 자세 셋(`ref`)으로 `run.tscn -- --only=an2`가 견줍니다. 재질의 색과 거칠기는 여기가 아니라 `an2art.gd`의 `PAINTS`와 `MATS`에 있어, 색만 바꿀 때는 다시 만들지 않아도 됩니다.
+
+## 낮음의 가벼운 짝
+
+AN-2의 메시나 그림을 다시 만들면 짝도 다시 만듭니다((다음 버전)). 낮음 화질과 웹판, 앱이 씁니다(`Gfx.shape()`, `Gfx.pic()`).
+
+```bash
+godot --headless --path godot -s ../tools/light_mesh.gd -- art/an2/an2=2
+python3 tools/half_pictures.py godot/art/an2/an2_mask.webp godot/art/an2/an2_camo.webp godot/art/an2/an2_mark.webp
+GODOT=godot ./tools/pack_res.sh godot/art/an2/an2_low.res
+```
+
+짝이 낡으면 `run.tscn -- --only=grades`가 알려 줍니다.

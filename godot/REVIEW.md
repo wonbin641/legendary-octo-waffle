@@ -2,7 +2,7 @@
 
 다른 AI(또는 사람)에게 코드 리뷰를 맡길 때 함께 주는 안내입니다. 코드는 GitHub에 공개되어 있고
 (<https://github.com/wonbin641/legendary-octo-waffle/tree/main/godot>), `python3 tools/make_review_bundle.py`로
-올리기 좋은 묶음(이 안내, 분야별 코드 묶음 25개, 압축 파일 하나)을 `build/review/`에 만듭니다. 압축 파일은 `download/yarr07-code-review.zip`에도 써서
+올리기 좋은 묶음(이 안내, 분야별 코드 묶음 27개, 압축 파일 하나)을 `build/review/`에 만듭니다. 압축 파일은 `download/yarr07-code-review.zip`에도 써서
 <https://wonbin641.github.io/legendary-octo-waffle/download/yarr07-code-review.zip>에서 바로 내려받을 수 있습니다(만든 때의 코드).
 스테이지 1(부두)의 맵만 떼어 다른 AI가 다시 만들어 보게 한 묶음은 `download/stage1-map.md`입니다
 (<https://wonbin641.github.io/legendary-octo-waffle/download/stage1-map.md>). three.js r128 HTML 보기 프로그램과 Godot 독립 프로젝트의
@@ -20,7 +20,7 @@
   설정(`godot/export_presets.cfg`)만 바꿔 만듭니다. 버전마다 다른 것은 렌더러, 빌드 스크립트, 그리고
   `OS.has_feature(...)`와 `Gfx.fplus`로 갈리는 몇 군데뿐입니다(아래 표).
 - 크기(1.102.0): GDScript 226개 파일 약 114,900줄(8.8 MB), 시험 약 29,600줄(그중 `tests/run.gd`가 21,900줄, 최종 시험 `tests/final/final.gd`가 3,000줄). 한 번에 다 넣기
-  어려우면 아래 묶음 0~24를 차례로 봅니다.
+  어려우면 아래 묶음 0~26을 차례로 봅니다.
 
 ## 세 버전
 
@@ -87,7 +87,8 @@
     `singungart.gd`(최종장의 신궁의 모습과 움직이는 부위, (다음 버전): 주인의 사진을 보고 눈으로 비율을 맞춘 겉모습만의 모형, 메시 하나에 뼈 다섯, 발칸의 셰이더를 함께 씀; `launch()`가 날아갈 탄 하나를 돌려줌), `soldierart.gd`(그것을 2인 1조로 다루는 공군 병사 둘: 메시 하나씩에 뼈 43개, 미리 풀어 둔 자세의 표를 읽어 이음(손은 손잡이에, 눈은 접안부에), 발걸음·숨·눈 깜빡임·말하는 입은 그 위에 얹음; 흰 마스크를 썼고 얼굴은 지어낸 것), `tests/singung_show.gd`(찍어 보는 장면과 영상; 시험이 아님); 메시와 그림은 `art/singung/`, 만드는 도구는 `tools/singung/`
 23. **스테이지 5-2: 보스 "전격의 거인"과 컷씬**(1.102.0; 보스전의 규칙은 아직 없음): 모두 `giant/`에 있습니다. `giant_art.gd`(모델과 살갗의 셰이더: 거리마다의 메시 셋, 뼈 77개, 표정과 살이 밀리는 표; 메시와 그림은 `tools/giant/`가 만든 `art/giant/`), `giant_bones.gd`(뼈의 자리; 도구가 만드는 파일), `giant_pose.gd`(자세를 짧은 말로 짓기), `giant_moves.gd`(걸음·앉기·주먹의 표), `giant_fx.gd`(김·먼지·전격·튀는 조각; 셰이더가 움직임), `giant_film.gd`(컷씬: 장면·카메라·빛·소리·대사의 표 `SHOTS`·`EVENTS`·`LIGHT`와 그것을 돌리는 것), `giant_city.gd`(무너지는 도시), `giant_room.gd`(`toyroom.gd`가 그리는 그대로 지은, 부서지는 장난감 방). 틀고 건너뛰고 무대를 돌려놓는 곳은 `cutscene.gd`(`start_giant`, `_giant`, `end_film`)와 `main.gd`의 `enter_play`입니다.
 24. **스테이지 1-3: 광선검 결투**(1.107.0): `duel.gd`(규칙과 보스의 머리: 베기·막기·받아치기·피하기, 보스의 네 공격과 알림, 이지모드의 도움), `duelist.gd`(보스의 몸: `saberart.gd`의 광선검 남자를 이어받아 자세와 미끄러지는 발과 공격마다의 몸짓을 더함), `duelring.gd`(컨테이너로 둘러싼 결투장), `duelmarks.gd`(바닥의 알림, 칼이 부딪치는 빛), `duelopen.gd`(시작 장면), `saberhand.gd`(내 손과 칼, 1인칭과 3인칭), `duelhud.gd`(화면과 터치 단추). 게임이 부르는 곳은 `Game.begin`, `Guns.update`, `Enemies.update`이고, 지켜보는 응애는 `mitepal.gd`의 `_watching`입니다.
-25. **스테이지 최종장1: 강릉 공군 기지**((다음 버전)): 모두 `final/`에 있습니다. `airbase.gd`(곳: 지어낸 기지, 노리는 건물 여섯, 폭격의 자국, 놓아주기), `basekit.gd`(건물·언덕의 진지를 짓는 것), `jetnear.gd`(주기장의 전투기: 가까운 것, 먼 것, 그림자), `airbaseart.gd`(그 재질과 하늘·바다·나무; 그림은 `tools/airbase/`), `airboom.gd`(폭발·연기·불: 한 장 한 장의 길을 그래픽 카드가 셈함), `flak.gd`(발칸포 자리: 포가 눈을 따라가기, 총알, 앞서 겨눌 자리, 탄띠와 열), `airraid.gd`(물결의 표 `WAVES`, 적의 수치 `KINDS`, 일곱 가지가 하는 일, 신궁, 기지 방어도), `raidart.gd`(작은 드론 셋·낙하산병·폭탄의 메시), `jetart.gd`(영상 속의 폭격기, 타 버린 전투기), `finalhud.gd`(싸움 화면·레이더·터치 버튼), `basemap.gd`(작전 지도), `raidvoice.gd`(벌판의 거리와 늦게 오는 소리), `finalmusic.gd`(세 층의 음악), `finalfilm.gd`(30초 영상: 장면 `SHOTS`, 대사 `SAID`), `finalpack.gd`(웹판이 따로 받는 묶음 `final.pck`와 미리 읽기). 플레이어를 자리에 앉히는 것은 `player.gd`의 `seat`, 키는 `main.gd`의 `seat_key`, 영상을 트는 곳은 `cutscene.gd`의 `start_final`입니다. `tests/final_show.gd`(찍어 보기)·`raid_bot.gd`(솜씨를 정한 봇)·`gun_cover.gd`(포가 화면을 가리는 몫)는 시험이 아닙니다.
+25. **스테이지 최종장1: 강릉 공군 기지**((다음 버전)): 모두 `final/`에 있습니다. `airbase.gd`(곳: 지어낸 기지, 노리는 건물 여섯, 폭격의 자국, 놓아주기), `basekit.gd`(건물·언덕의 진지를 짓는 것), `jetnear.gd`(주기장의 전투기: 가까운 것, 먼 것, 그림자), `airbaseart.gd`(그 재질과 하늘·바다·나무; 그림은 `tools/airbase/`), `airboom.gd`(폭발·연기·불: 한 장 한 장의 길을 그래픽 카드가 셈함), `flak.gd`(발칸포 자리: 포가 눈을 따라가기, 총알, 앞서 겨눌 자리, 탄띠의 1분과 열), `mount.gd`(언덕의 다섯 자리와 그 발칸), `battery.gd`(발칸 사기와 군인 고용, 저장의 `flak`), `batterycard.gd`(출동 준비의 그 카드), `gunner.gd`(고용한 군인이 고르고 쏘는 법), `ridgecrew.gd`(탄통을 나르는 장전병 둘, 보이기만 함), `tarp.gd`(사지 않은 발칸의 덮개), `airraid.gd`(물결의 표 `WAVES`, 적의 수치 `KINDS`, 일곱 가지가 하는 일, 신궁, 기지 방어도), `raidart.gd`(작은 드론 셋·낙하산병·폭탄의 메시), `jetart.gd`(영상 속의 폭격기, 타 버린 전투기), `finalhud.gd`(싸움 화면·레이더·터치 버튼), `basemap.gd`(작전 지도), `raidvoice.gd`(벌판의 거리와 늦게 오는 소리), `finalmusic.gd`(세 층의 음악), `finalfilm.gd`(30초 영상: 장면 `SHOTS`, 대사 `SAID`), `finalpack.gd`(웹판이 따로 받는 묶음 `final.pck`와 미리 읽기). 플레이어를 자리에 앉히는 것은 `player.gd`의 `seat`, 키는 `main.gd`의 `seat_key`(앉아 있을 때)와 `_ride`(앉기·내리기·사기), 영상을 트는 곳은 `cutscene.gd`의 `start_final`입니다. `tests/final_show.gd`(찍어 보기)·`raid_bot.gd`(솜씨를 정한 봇)·`gun_cover.gd`(포가 화면을 가리는 몫)는 시험이 아닙니다.
+26. **스테이지 최종장2: 강릉 공군 기지 탈환**((다음 버전)): 역시 `final/`에 있습니다. `field.gd`(걸어 다니는 기지: `Airbase`를 이어받아 미리 지은 메시와 구운 빛을 세움, 화질의 단계를 따라 풀과 보이는 거리를 바꿈), `fieldart.gd`(그 셰이더와 그림, `grade()`가 낮음·보통·고움의 셋), `fieldland.gd`(땅의 높이; `tools/field/ground.py`와 같은 셈), `fieldways.gd`(1 m 칸의 길 찾기, 여럿이 함께 쓰는 흐름), `covers.gd`(숨을 자리: 미리 셈한 표를 읽음), `assault.gd`(다섯 목표의 감독: 시계·돈·이어 하기·대대장), `skirmish.gd`(공수부대원의 싸움: 분대, 엄폐, 돌아가기, 수류탄, 물러나기, 한꺼번에 쏘는 수), `mates.gd`(의무병과 통신병), `trooperart.gd`(군인들의 모습과 몸짓, 최종장1의 군인도), `assaulthud.gd`·`assaultcard.gd`·`fieldmap.gd`(화면, 출동 준비의 카드, 지도), `fieldfilm.gd`(영상 둘). 기지는 `tools/field/`, 사람은 `tools/troops/`가 만듭니다. 숙이기는 `player.gd`의 `may_duck`(이 스테이지에서만). `tests/ground_bot.gd`(제 발로 싸우는 봇, 화면 찍기)·`troop_show.gd`(군인들을 세워 찍기)는 시험이 아닙니다.
 
 ## 읽을 때 알아 둘 것
 

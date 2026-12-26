@@ -38,7 +38,7 @@ PY=$PWD/build/vulcan/venv/bin/python GODOT=godot ./tools/field/build.sh
 
 게임의 길 찾기 그물은 한 칸이 1 m입니다. 문은 가운데가 칸의 가운데(예: 116.5 m)에 오게 놓습니다. 그러지 않으면 좁은 문이 막힌 것으로 잡힙니다. 막는 상자의 종류가 `floor`인 것(방바닥)은 길을 막지 않습니다.
 
-`cover.py`는 상자들만 보고 몸을 숨길 자리를 찾습니다(1,790곳). 자리마다 열여섯 쪽으로 "앉으면 가려지고 서면 너머로 쏠 수 있는지", "벽 뒤에서 왼쪽·오른쪽으로 한 걸음 나가 쏠 수 있는지"를 적습니다. 적과 전우가 이것으로 숨고 쏩니다(`godot/scripts/final/covers.gd`).
+`cover.py`는 상자들만 보고 몸을 숨길 자리를 찾습니다(1,749곳). 자리마다 열여섯 쪽으로 "앉으면 가려지고 서면 너머로 쏠 수 있는지", "벽 뒤에서 왼쪽·오른쪽으로 한 걸음 나가 쏠 수 있는지"를 적습니다. 적과 전우가 이것으로 숨고 쏩니다(`godot/scripts/final/covers.gd`).
 
 ## 자료의 출처
 
@@ -51,3 +51,7 @@ PY=$PWD/build/vulcan/venv/bin/python GODOT=godot ./tools/field/build.sh
 ## 보면서 고치기
 
 `godot/tests/final_show.tscn -- --stage=26 --spots=…`로 어디서든 찍습니다(쓰는 법은 그 스크립트의 첫머리). 소품과 재질의 색은 `surfaces.py`와 `props.py`의 표에서, 자리는 `places.py`에서 고칩니다.
+
+- `python tools/field/holes.py <중간 결과 폴더>`: 걸어 다닐 수 있는 6,000곳에서 사방을 보아 벽의 뒷면이 보이는 몫을 셉니다(뚫려 보이는 벽; 0.02 % 밑이어야 함). 벽이나 문을 옮기면 돌립니다.
+- `python3 -I tools/field/map.py <찍은 그림.png>`: 위에서 찍은 그림으로 작전 지도의 바탕(`map.webp`)을 만듭니다(찍는 법은 그 도구의 첫머리). 기지를 바꾸면 다시 돌립니다.
+- 시험은 `run.tscn -- --only=ground,goals,gscreens,grades`입니다.
