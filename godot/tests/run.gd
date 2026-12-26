@@ -26710,7 +26710,7 @@ func _name108() -> void:
 	var read := func(p: String) -> String: return FileAccess.get_file_as_string(root.path_join(p))
 	# where it is written, and the old name nowhere in what is made of it
 	var says := {
-		"godot/export_presets.cfg": ["application/product_name=\"%s\"" % NAME, "application/file_description=\"%s\"" % NAME, "package/name=\"%s\"" % NAME],
+		"godot/export_presets.cfg": ["application/product_name=\"%s\"" % NAME, "application/company_name=\"%s\"" % NAME, "application/file_description=\"%s\"" % NAME, "package/name=\"%s\"" % NAME],
 		"tools/release/release.sh": ["--title \"%s $V\"" % NAME], "tools/build_godot.sh": ["<title>%s</title>" % NAME],
 		"download/Yarr07-Setup.exe/index.html": ["<title>%s · " % NAME, "<h1>%s</h1>" % NAME], "download/Yarr07-myzak.zip/index.html": ["<title>%s · " % NAME, "<h1>%s</h1>" % NAME],
 		"server/src/shop.js": ["`%s 코인 ${r.coins}개`" % NAME, "· %s 코인</title>" % NAME, ">%s<b>07</b> · 코인 상점<" % NAME.trim_suffix("07")]}
