@@ -875,14 +875,15 @@ func win_match() -> void:
 	ended = true; player.invuln = 1e9; Store.money_lock = null; Store.ivory_lock = null; Store.own_lock = null
 	var md = tm.mode if tm != null else rm.mode
 	var key: String = md.record_key(); var first: bool = not Store.save.best.has(key)
-	var extra: int = md.bonus() if first else 0
+	var extra: int = md.bonus() if first and not Store.away else 0   # (협동: the prize is the host's alone)
 	if md is RealmMode and (md as RealmMode).clears() and not Store.save.cleared.has(stage): Store.save.cleared.push_back(stage); Store.save.cleared.sort()   # (6-2: the stage cleared, and the next opens)
 	Store.save.money += extra; stats.earned += extra
 	_keep_record(key)
 	if md is RealmMode and (md as RealmMode).clears(): _law_win()
 	return_rentals(); Store.persist(); Snd.play("clear"); player.jet_end()
 	if enemies.crew != null: enemies.crew.won("")
-	_say(banner, [md.win_title(), ("첫 승리 보너스 +" + Store.won(extra) if extra > 0 else (("무적을 켠 판이라 등급 기록과 토벌 보상 없음" if Store.no_record() else "토벌 보상은 연금술 공방에") if md is ModeRaid else ("다시 하기라 보상 없음" + (" · 무적을 켠 판이라 기록 없음" if Store.no_record() else "")))) + " · 가방 " + Store.won(Store.save.money), 2.6])
+	if Store.away: _say(banner, [md.win_title(), "보상과 기록은 %s의 게임에 남습니다" % Coop.who(0), 2.6])
+	else: _say(banner, [md.win_title(), ("첫 승리 보너스 +" + Store.won(extra) if extra > 0 else (("무적을 켠 판이라 등급 기록과 토벌 보상 없음" if Store.no_record() else "토벌 보상은 연금술 공방에") if md is ModeRaid else ("다시 하기라 보상 없음" + (" · 무적을 켠 판이라 기록 없음" if Store.no_record() else "")))) + " · 가방 " + Store.won(Store.save.money), 2.6])
 	result = "clear"; _result_kind = "clear"; _result_t = 2.2
 
 ## a team mode lost: what you earned in it is gone, as when you fall anywhere else

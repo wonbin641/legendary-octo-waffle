@@ -65,6 +65,17 @@ func _fight() -> void:
 		var p := s.split("x"); get_window().size = Vector2i(int(p[0]), int(p[1]))
 		for k in 10: hold.call(); pl.yaw = 0.0; await _wait(1)
 		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("%s-fight-%s.png" % [out, s])
+		# (all three of them in one place, before you and then behind you: each name is read, 1.116.0)
+		for z: float in [-7.0, 7.0]:
+			for w in 40:
+				hold.call(); for q in [1, 2, 3]: put.call(q, pl.pos + Vector3(0.2 * q, 0, z), Friend.GROUND | (Friend.DOWN if q == 2 else 0), "rifle")
+				await _wait(1)
+			var N: Array[Rect2] = (main.find_child("CoopHud", true, false) as CoopHud)._put; var over := 0
+			for a in N.size():
+				for b in range(a + 1, N.size()): over += int(N[a].intersects(N[b]))
+			if N.size() != 3 or over > 0: bad += 1; print("  fight %s: names upon each other %s" % [s, N])
+			await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("%s-fight%s-%s.png" % [out, "" if z == 0.0 else ("near" if z < 0.0 else "back"), s])
+		put.call(1, pl.pos + fw * 6.0 + Vector3(-1.6, 0, 0), Friend.GROUND, "rifle"); put.call(2, pl.pos + fw * 7.5 + Vector3(1.8, 0, 0), Friend.GROUND | Friend.DOWN, "smg"); put.call(3, pl.pos - fw * 9.0 + Vector3(4.0, 0, 0), Friend.GROUND, "sniper")
 	main.pause_game(); await _wait(6); await _all("pause"); main.resume_game(); await _wait(4)
 	pl.invuln = 0.0; pl.hp = 0.0; await _wait(30); await _all("cont"); main.cont_age = 9.0; main.cont_give_up(); await _wait(8); hold.call(); await _wait(4); await _all("watch")
 	c.used = {0: ["봉준서", 2], 1: ["김일병", 0], 2: ["박상병네내무반", 11], 3: ["이병장", 1]}; main.game.conts = 14; main.game.stats.time = 754.0; main.game.stats.shots = 900; main.game.stats.hits = 512; main.co.to_end(); main.game.won_with({"why": "clear", "used": 14}); await _wait(2)

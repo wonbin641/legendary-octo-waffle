@@ -3643,14 +3643,14 @@ func show_result(kind: String) -> void:
 	# 나오는데 아에 작은글씨 삭제해") a replay pays nothing (Game.replay: a stage cleared before, a team mode won before), so the
 	# small line under the numbers says nothing of money there, neither "번 돈을 챙겼습니다" nor the bag (ov.no_bag): on a stage
 	# it is gone altogether (a new gun from a boss's chest alone still said), on a team mode too, but for 6-A's best rank
-	var paid_none: bool = game.replay; ov.no_bag = paid_none
+	var paid_none: bool = game.replay or (Store.away and clear_); ov.no_bag = paid_none   # (협동: what it paid is the host's, and CoopUi.result_line says so)
 	var lost := maxi(0, int(st.earned) - int(st.get("spent", 0)) - (ground.banked if ground != null else 0))   # (최종장1: what of it went into Vulcans and men in the raid is not lost with it, 1.110.0)
 	ov.best_head = "" if paid_none else ((("모든 스테이지를 깼습니다 · " if all_done else ("탑을 떠나 번 돈을 챙겼습니다 · " if Store.realm(game.stage) != "" else ("기지를 지켜 번 돈을 챙겼습니다 · " if game.stage == Store.ST_FINAL else ("기지를 되찾아 번 돈을 챙겼습니다 · " if ground != null else "헬기로 탈출해 번 돈을 챙겼습니다 · ")))) if clear_ else (("기지를 지키지 못해 이번에" if game.stage == Store.ST_FINAL else ("마지막 목표를 이룬 뒤에" if ground != null else "탈출하지 못해 이번에")) + " 번 %s을 잃었습니다 · " % Store.won(lost) if lost > 0 else "")))
 	if el:   # (2-N: what the waves you held paid is yours; what the one you fell in did, is not)
 		var gone := int(st.earned) - kept
 		ov.best_head = ("막아 낸 웨이브에서 번 %s을 챙겼습니다 · " % Store.won(kept) if kept > 0 else "") + ("무너진 웨이브의 %s은 잃었습니다 · " % Store.won(gone) if gone > 0 else "")
 	if md != null: ov.best_head = ("" if paid_none else "이겨서 번 돈을 챙겼습니다 · ") if clear_ else (("져서 이번에 번 %s을 잃었습니다" % Store.won(st.earned) if st.earned > 0 else "다시 도전해 보세요") + " · ")   # (its best time was said here till 1.93.0: at the top of its records now)
-	if md is ModeRaid and clear_: ov.best_head = str(ov.best_head) + "최고 등급 " + ModeRaid.best_rank((md as ModeRaid).diff) + " · "
+	if md is ModeRaid and clear_ and not Store.away: ov.best_head = str(ov.best_head) + "최고 등급 " + ModeRaid.best_rank((md as ModeRaid).diff) + " · "
 	(ov.loot as Label).visible = md is ModeRaid and clear_ and not game.spoils.is_empty()
 	if (ov.loot as Label).visible:
 		var d := RaidLoot.data(); var have: Array = []

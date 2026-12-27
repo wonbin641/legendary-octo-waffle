@@ -333,8 +333,7 @@ func bomb_burst(at: Vector3) -> void:
 # ---------------- falling and coming back ----------------
 func back_time(f: Realm.Fighter) -> float:
 	if Fiends.is_mon(f): return -1.0
-	if rm.co != null and not rm.co.leads(): return BACK if outcome == "" and revives > 0 else -1.0   # (협동: counted on the host's copy)
-	if outcome == "" and revives > 0: revives -= 1; return BACK
+	if outcome == "" and revives > 0: revives -= 1; return BACK   # (협동: on a friend's copy so that what you read is right at once; the host's says how many are left, CrewTower)
 	return -1.0
 func on_down(v: Realm.Fighter, _by: Realm.Fighter) -> void:
 	if Fiends.is_mon(v):

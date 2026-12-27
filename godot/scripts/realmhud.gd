@@ -475,6 +475,7 @@ func _who_col(q: Dictionary) -> Color:
 ## a line under the crosshair: what the match wants of you now
 func prompt(rm: Realm, f: Realm.Fighter, touch: bool) -> String:
 	var md := rm.mode; var H := md.hud()
+	if rm.co != null and rm.game != null and rm.game.ended: return ""   # (협동: it is over, and there is nobody left to look on at)
 	if not f.alive and md.looks_on(): return ("" if rm.watched != null else "쓰러짐 · ") + md.down_line(f).replace("Tab", "관전 버튼" if touch else "Tab")
 	if not f.alive and md is ModeLone: return ""   # (the game's own screens say it: the continue, or the end)
 	if not f.alive: return "쓰러짐 · %d초 뒤 본진 마법진에서 다시 일어납니다" % ceili(f.back_t)

@@ -11,6 +11,8 @@ const FAR := 60.0                # past this a name grows no smaller
 const ROW := 30.0; const LIST_W := 186.0
 
 var m = null
+var _put: Array[Rect2] = []      # where a name stands already in this picture
+var _lift := {}                  # seat -> how far his is moved off the others' (eased: two side by side do not flicker)
 
 func _init(m_) -> void:
 	m = m_; name = "CoopHud"; mouse_filter = Control.MOUSE_FILTER_IGNORE; visible = false; draw.connect(_paint); set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -32,25 +34,38 @@ func _paint() -> void:
 func col(s: int) -> Color: return CoopUi.COLORS[clampi(s, 0, 3)]
 func _t(font: Font, s: String, at: Vector2, fs: int, k: Color, align := "left") -> float: return m.hudd._t(self, font, s, at.x, at.y, fs, k, align)
 
+## he lies there and may be up again yet (one who is down for good looks on, whatever his body does)
+static func lies(f: Friend) -> bool: return f.down() and f.flags & Friend.OUT == 0
 ## in a word, how he is: "", on his feet
 static func how(f: Friend) -> String:
 	if not f.here: return "나감"
-	if f.down(): return "쓰러짐 %d" % ceili(f.fell_t)
+	if lies(f): return "쓰러짐 %d" % ceili(f.fell_t)
 	if f.flags & Friend.OUT != 0: return "구경 중"
 	return ""
 
 func _names(c: Crew) -> void:
 	var cam: Camera3D = m.cam if m.co.looking() else m.vcam; var room := Rect2(Vector2.ZERO, size).grow(-34.0).abs(); var seen_at: Vector3 = cam.global_position; var on: Friend = c.watched() if m.co.looking() else null
+	_put.clear()
 	for s: int in c.pals:
 		var f: Friend = c.pals[s]
-		if not f.here or not f.heard or f == on or f.flags & Friend.OUT != 0 and not f.down(): continue
+		if not f.here or not f.heard or f == on or f.flags & Friend.OUT != 0: continue
 		var lies: bool = f.down(); var top := f.pos + Vector3(0, 0.9 if lies else f.tall - 0.64 * f.low, 0); var d := top.distance_to(seen_at); var p := Vector2.INF
 		if not cam.is_position_behind(top): p = cam.unproject_position(top)
 		if p.is_finite() and room.has_point(p): _plate(f, p, d, lies)
 		else: _edge(f, cam, top, d, lies)
 
+## a name (r is where it would stand) off those that stand there already, by whole steps: two or more of us in one place are read one
+## over the other (1.116.0)
+func _clear(s: int, r: Rect2, step: float) -> float:
+	var y := 0.0
+	for i in 3:
+		if not _put.any(func(q: Rect2) -> bool: return q.intersects(Rect2(r.position + Vector2(0, y), r.size))): break
+		y += step
+	_put.push_back(Rect2(r.position + Vector2(0, y), r.size)); _lift[s] = lerpf(float(_lift.get(s, y)), y, 1.0 - exp(-14.0 * get_process_delta_time())); return _lift[s]
+
 func _plate(f: Friend, p: Vector2, d: float, lies: bool) -> void:
-	var k := clampf(1.15 - d / FAR * 0.4, 0.75, 1.0); var fs := maxi(12, roundi(15.0 * k)); var a := 1.0 if d < 45.0 else 0.8; var y := p.y - fs * 1.4 - (18.0 if lies else 9.0)
+	var k := clampf(1.15 - d / FAR * 0.4, 0.75, 1.0); var fs := maxi(12, roundi(15.0 * k)); var a := 1.0 if d < 45.0 else 0.8; var wide: float = maxf(52.0 * k, m.hudd._w(m.f_bold, f.name, fs)); var high := fs * 1.4 + (18.0 if lies else 9.0)
+	p.y += _clear(f.seat, Rect2(p.x - wide * 0.5, p.y - high, wide, high + (13.0 if lies else -2.0)), -high - (14.0 if lies else 0.0)); var y := p.y - high
 	_named(f.name, Vector2(p.x, y), fs, Color(col(f.seat), a))
 	if lies: _fallen(f, Vector2(p.x, p.y - 2.0), a); return
 	var w := 52.0 * k; var r := Rect2(p.x - w * 0.5, p.y - 7.0, w, 4.0); draw_rect(r.grow(1.0), Color(0, 0, 0, 0.55 * a)); draw_rect(Rect2(r.position, Vector2(w * f.hp, 4.0)), Color(Hud.bar_color(f.hp, m.time, 0.0), a))
@@ -71,7 +86,8 @@ func _edge(f: Friend, cam: Camera3D, top: Vector3, d: float, lies: bool) -> void
 	var beat := 1.0 if not lies or m.hudd.calm() else 0.7 + 0.3 * sin(m.time * 8.0); var k: Color = Ui.ALARM if lies else col(f.seat); var n := Vector2(-u.y, u.x)
 	draw_colored_polygon(PackedVector2Array([p + u * 13.0, p + n * 8.0, p - n * 8.0]), Color(0, 0, 0, 0.5)); draw_colored_polygon(PackedVector2Array([p + u * 11.0, p + n * 6.0 + u, p - n * 6.0 + u]), Color(k, beat))
 	var l := ("%s · %s" % [f.name, how(f)]) if lies else "%s %dm" % [f.name, roundi(d)]; var w: float = m.hudd._w(m.f_bold, l, 12); var x := clampf(p.x - u.x * 10.0, w * 0.5 + 8.0, size.x - w * 0.5 - 8.0)
-	_named(l, Vector2(x, p.y - 26.0 if u.y > -0.4 else p.y + 10.0), 12, k)
+	var y := p.y - 26.0 if u.y > -0.4 else p.y + 10.0
+	_named(l, Vector2(x, y + _clear(f.seat, Rect2(x - w * 0.5, y, w, 15.0), -16.0 if u.y > -0.4 else 16.0)), 12, k)
 
 ## everybody, at the top left (a touch screen has your health there: under it)
 func _list(c: Crew, a: float) -> void:
@@ -79,16 +95,16 @@ func _list(c: Crew, a: float) -> void:
 	if m.look_mode == "touch": y = Hud.vitals_rect(m.safe_in).end.y + 54.0
 	var x := 16.0
 	for s: int in c.pals:
-		var f: Friend = c.pals[s]; var h := how(f); var r := Rect2(x, y, LIST_W, ROW - 4.0); var k := col(s); var off := h != "" and not f.down()
+		var f: Friend = c.pals[s]; var h := how(f); var r := Rect2(x, y, LIST_W, ROW - 4.0); var k := col(s); var off := h != "" and not lies(f)
 		draw_rect(r, Color(Ui.NIGHT, 0.62 * a)); draw_rect(Rect2(x, y, 3.0, r.size.y), Color(k, a * (0.4 if off else 1.0)))
 		var used := ("코인 %d" % f.coins) if f.coins > 0 else ""
 		if c.own is CrewRealm: used = c.own.row(s) + (" · " + used if used != "" else "")   # (the warriors he has left)
 		var right: String = h if h != "" else used; var w := 0.0
-		if right != "": w = m.hudd._w(m.f_bold, right, 11) + 8.0; _t(m.f_bold, right, Vector2(r.end.x - 7.0, y + 4.0), 11, Color(Ui.ALARM if f.down() else Ui.STEEL, a), "right")
+		if right != "": w = m.hudd._w(m.f_bold, right, 11) + 8.0; _t(m.f_bold, right, Vector2(r.end.x - 7.0, y + 4.0), 11, Color(Ui.ALARM if lies(f) else Ui.STEEL, a), "right")
 		var nm := _cut(f.name, LIST_W - 20.0 - w, 13); _t(m.f_bold, nm, Vector2(x + 10.0, y + 2.0), 13, Color(Ui.STEEL if off else Ui.INK, a))
 		var b := Rect2(x + 10.0, y + r.size.y - 6.0, LIST_W - 18.0, 3.0); draw_rect(b, Color(Ui.INK, 0.14 * a))
 		if h == "": draw_rect(Rect2(b.position, Vector2(b.size.x * f.hp, 3.0)), Color(Hud.bar_color(f.hp, m.time, 0.0), a))
-		elif f.down(): draw_rect(Rect2(b.position, Vector2(b.size.x * clampf(f.fell_t / 10.0, 0.0, 1.0), 3.0)), Color(Ui.ALARM, a))
+		elif lies(f): draw_rect(Rect2(b.position, Vector2(b.size.x * clampf(f.fell_t / 10.0, 0.0, 1.0), 3.0)), Color(Ui.ALARM, a))
 		y += ROW
 func _cut(s: String, w: float, fs: int) -> String:
 	if m.hudd._w(m.f_bold, s, fs) <= w: return s
