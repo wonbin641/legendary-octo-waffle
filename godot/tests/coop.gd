@@ -126,7 +126,10 @@ func _act(what: String, more: String) -> void:
 		"next": main.co.next()
 		"to": var f: Friend = Coop.crew.pals.values()[0]; pl.pos = f.pos + Vector3(1.0, 0.1, 0.0)
 		"rocket":   # (one of yours beside a friend)
-			var f: Friend = Coop.crew.pals.values()[0]; var from: Vector3 = f.pos + Vector3(0, 1.4, 3.0); main.proj.rocket(from, Vector3(0, -0.4, -1).normalized())
+			var f: Friend = Coop.crew.pals.values()[0]; var from: Vector3 = f.pos + Vector3(0, 1.4, 3.0); main.proj.rocket(from, Vector3(0, -0.4, -1).normalized(), Weapons.LIST["rocket"], null)
+		"boom": var f: Friend = Coop.crew.pals.values()[0]; main.proj.grenade(f.pos + Vector3(0, 1.4, 3.0), Vector3(0, -0.4, -1).normalized(), Weapons.LIST["gl"])   # (one of the launcher's shells beside a friend: it hurts nobody of yours)
+		"chest":   # (walk up to the boss's chest)
+			for ch: Dictionary in main.loot.chests: if not ch.open: pl.pos = Vector3(ch.x, ch.y + 0.05, ch.z) + Vector3(0.8, 0, 0.8)
 		"win":
 			for e in main.enemies.list.duplicate(): if e.alive and e.whom == Coop.me or Coop.host: main.enemies.damage(e, 1e6, e.pos, Vector3.FORWARD, false)
 		"view3": main.toggle_view()

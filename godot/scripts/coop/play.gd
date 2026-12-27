@@ -11,7 +11,7 @@ const OVER_HIM := 0.28
 
 var m = null
 var under := "playing"           # what the menu or the map lies over: the fight, or looking on
-var _told := false               # (at the start) the others know this copy is there
+var told := false                # (at the start) this copy is there, and has said so
 
 func on() -> bool: return Coop.crew != null
 func looking() -> bool: return m.state == "watch" or (m.state == "paused" and under == "watch")
@@ -19,7 +19,9 @@ func looking() -> bool: return m.state == "watch" or (m.state == "paused" and un
 # ---------------- in, and out ----------------
 ## the host has sent us off (Coop._begin): the stage opened as from its briefing, and straight in
 func begin(st: int) -> void:
-	_told = false; under = "playing"; m.cut.abort(); m.ui.sel = st; m.state = "brief"; m.apply_settings(); m.ui.open_brief(st); m.ui.deploy_now()
+	told = false; under = "playing"; m.cut.abort(); m.ui.sel = st; m.state = "brief"; m.apply_settings(); m.ui.open_brief(st); m.ui.deploy_now()
+## your opening seen: at the start, beside the others, till everybody is there
+func stand_by() -> void: m._set_state("wait"); Coop.crew.beside()
 ## everybody is there
 func go() -> void:
 	if m.state == "wait": m._go_play()
@@ -62,7 +64,7 @@ func live_on(dt: float) -> void:
 func _wait(dt: float) -> void:
 	var p: Player = m.player; m.time += dt; m.fx.update(dt); m.world.update_world(dt, m.time, p.pos.x, p.pos.z)
 	m.cam.position = p.pos + Vector3(0, p.eye, 0); m.cam.rotation = Vector3(p.pitch, p.yaw, 0.0)
-	if not _told and (m.game.rehearsal == null or m.game.rehearsal.share() < 0.0): _told = true; Coop.crew.here()
+	if not told and (m.game.rehearsal == null or m.game.rehearsal.share() < 0.0): told = true; Coop.crew.here()
 
 ## from behind whom you look on at, your own way of looking round him
 func _behind(f: Friend) -> void:

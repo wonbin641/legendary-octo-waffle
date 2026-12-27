@@ -9,7 +9,7 @@ extends RefCounted
 ## a blow so wide (a boss's) that it takes in you as well: Crew.met
 
 const HZ := 20.0
-enum { GROUND = 1, DOWN = 2, OUT = 4, RELOAD = 8, FLOAT = 16, CHUTE = 32, HELD = 64, UNSEEN = 128, NONE = 256, STUN = 512, POST = 1024, SEAT = 2048, WINGS = 4096 }
+enum { GROUND = 1, DOWN = 2, OUT = 4, RELOAD = 8, FLOAT = 16, CHUTE = 32, HELD = 64, UNSEEN = 128, NONE = 256, STUN = 512, POST = 1024, SEAT = 2048, WINGS = 4096, SET = 8192 }   # (SET: at the start, waiting for the others)
 const SIZE := 30                 # bytes of one packet, past its head
 const FIT := 64.0                # so many steps to the metre
 
@@ -57,6 +57,7 @@ static func pack(c: Crew) -> PackedByteArray:
 	if p.post != null: f |= POST
 	if p.seat != null: f |= SEAT
 	if p.wings: f |= WINGS
+	if c.live or c.m.co.told: f |= SET
 	put_at(b, 0, p.pos); b.encode_s16(6, roundi(wrapf(p.yaw, -PI, PI) * 10000.0)); b.encode_s8(8, roundi(clampf(p.pitch, -1.55, 1.55) * 80.0))
 	var v := p.vel if p.grounded == false else Vector3(p.vel.x, 0.0, p.vel.z)
 	for i in 3: b.encode_s8(9 + i, clampi(roundi(v[i] * 6.0), -127, 127))

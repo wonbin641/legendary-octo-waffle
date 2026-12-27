@@ -86,7 +86,7 @@ func mount_no() -> int: var a = _mount if turned else en.animals.m; return int(a
 ## as many more of them as there are more of us (the owner's 8): each a twin of one who stands there, a step or two away on the
 ## same floor. A boss is one, whatever we are. Called as the stage is peopled (Game.populate's end); drawn from its own numbers
 func crowd() -> void:
-	by.clear(); _count = 0; var R := World.Rng.new(seed_); var each: Array = en.list.filter(_grows); var had := each.size(); var due := roundi(had * (more - 1.0)); var i := 0; var tries := 0
+	by.clear(); _count = 0; var R := World.Rng.new(seed_); var each: Array = en.list.filter(_grows); var had := each.size(); var due := roundi(en.list.size() * more) - en.list.size(); var i := 0; var tries := 0   # (a hundred with their boss: 150, 200, 250 with him)
 	if had > 0:
 		while due > 0 and tries < had * 12:
 			var e: Enemies.Foe = each[i % had]; i += 1; tries += 1   # (each of them once, then each of them again)
@@ -121,6 +121,17 @@ func _twin(e: Enemies.Foe, p: Vector3, R: World.Rng) -> void:
 func tough(e: Enemies.Foe) -> void: e.hp = roundf(e.hp * more); e.max_hp = e.hp
 
 # ---------------- the start, together ----------------
+## the four of us side by side where one starts alone: the host in the middle, the others at his sides, on the same floor and
+## with nothing between
+const SIDES := [[0.0, 0.0], [1.3, 0.2], [-1.3, 0.2], [0.0, 1.5]]
+func beside() -> void:
+	if me == 0 or you.seat != null: return
+	var o := you.pos; var B := Basis(Vector3.UP, you.yaw); var at: Vector3 = B * Vector3(SIDES[me][0], 0.0, SIDES[me][1]); var a0 := atan2(at.x, at.z)
+	for k in 24:
+		var a := a0 + (1 if k % 2 == 1 else -1) * ceili(k * 0.5) * 0.45; var r := at.length() + 0.5 * floorf(k / 8.0); var x := o.x + sin(a) * r; var z := o.z + cos(a) * r
+		var y := Phys.ground_at(x, o.y + 0.5, z, 0.3)
+		if absf(y - o.y) > 0.45 or Phys.collide_at(x, y + 0.05, z, 0.45, 1.8) != null or not Phys.line_of_sight(o + Vector3(0, 1.0, 0), Vector3(x, y + 1.0, z)): continue
+		you.pos = Vector3(x, y, z); return
 ## everybody's stage is up and its opening seen (Main._go_play): the fight begins once the last of us is there
 func here() -> void:
 	for f: Friend in pals.values(): f.make(self)
@@ -147,7 +158,8 @@ func go() -> void:
 	live = true; m.co.go()
 ## who are still on their way, for the line that says so
 func waits() -> String:
-	return "친구를 기다리는 중이에요"
+	var l: Array = pals.values().filter(func(f: Friend) -> bool: return f.here and not (f.heard and f.flags & Friend.SET)).map(func(f: Friend) -> String: return f.name)
+	return "곧 시작합니다" if l.is_empty() else "%s 기다리는 중" % Races.josa(", ".join(l), "을를")
 
 # ---------------- whom each goes for ----------------
 func _choose(dt: float) -> void:

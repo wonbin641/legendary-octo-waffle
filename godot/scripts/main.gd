@@ -997,7 +997,7 @@ func enter_play(intro := false) -> void:
 
 ## the fight starts (after the opening scene, or at once)
 func _go_play() -> void:
-	if co.on() and not Coop.crew.live: _set_state("wait"); return   # (협동: before it, till everybody is there)
+	if co.on() and not Coop.crew.live: co.stand_by(); return   # (협동: before it, till everybody is there)
 	_set_state("playing"); request_lock(); player.invuln = maxf(player.invuln, 1.5); hudd.slide_in()   # (the HUD in from its edges, 1.71.0)
 	if world.field != null and world.field.fight != null: world.field.fight.opened()   # (최종장2: its first goal, 1.110.0)
 	if game.boss_msg != "" and game.duel == null: banner("스테이지 " + Store.STAGE_TAG[game.stage], game.boss_msg, 3.5, true)   # (closed by the first press, 1.71.0)
