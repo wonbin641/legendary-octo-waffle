@@ -26,6 +26,7 @@ var hell := false           # on 6-B's caldera (from Realm.create: the briefing 
 var proxies := {}           # an enemy's instance id -> the fighter that shadows it
 var puffs := {}             # a puffball's crate -> the made thing the people's weapons strike
 var falls := 0
+var owed := {}; var _owe_t := 0.0             # 협동: what burns them, gathered for a moment before it is told (_owe)
 var graph_key := -1         # (your fighter playing itself, on the caldera: the lava's state its ways were made for)
 
 func lineup() -> bool: return false
@@ -39,10 +40,10 @@ func back_time(_f: Realm.Fighter) -> float: return 0.0
 func down_line(_f: Realm.Fighter) -> String: return "전사들이 모두 쓰러졌습니다"
 func amp_owner() -> String: return "us"     # (the amplifying circle, the hellfire rings: your shots, as they were for your guns)
 func record_key() -> String: return "t16" if hell else "t10"   # (the stage's own best time: the stage is what is won)
-func mode_name() -> String: return "단독 모드"
+func mode_name() -> String: return "단독 모드" if Coop.crew == null else "협동"
 func pause_line() -> String:
 	if rm.me == null: return mode_name()
-	return "단독 모드 · " + str(Races.R[rm.me.race].name) + " · 남은 전사 %d" % lives
+	return mode_name() + " · " + str(Races.R[rm.me.race].name) + " · 남은 전사 %d" % lives
 func music_set() -> String: return "rt" if hell else "rf"
 
 func start() -> void:
@@ -100,9 +101,19 @@ func update(_dt: float) -> void:
 		if e == null or not e.alive: f.alive = false; rm.all.erase(f); proxies.erase(id); continue
 		_sync(f, e)
 	_proxies()
-	for c in puffs.keys():
-		if bool(c.dead) or float(puffs[c].hp) <= 0.0: puffs.erase(c)
+	var ks := puffs.keys(); var vs := puffs.values(); var out := false   # (side by side: a crate is a Dictionary, looked for by what is in it, and that changes as its puffball bursts)
+	for i in ks.size():
+		if bool(ks[i].dead): vs[i].hp = 0.0   # (burst by a foot, a blast, a friend: nothing left there to strike)
+		out = out or float(vs[i].hp) <= 0.0
+	if out:
+		puffs.clear()
+		for i in ks.size(): if float(vs[i].hp) > 0.0: puffs[ks[i]] = vs[i]
 	_things()
+	if rm.co != null:
+		_owe_t -= _dt
+		if _owe_t <= 0.0:
+			_owe_t = 0.15
+			for id in owed.keys(): _settle(id)
 	if rm.auto and not hell and not _floor: _floor = true; rm.ai.build_graph()
 	if rm.auto and hell:   # (your fighter playing itself: its ways about the caldera change as the lava rises)
 		var k := CalderaField.key_of(rm.altar)
@@ -116,6 +127,7 @@ func proxy_hurt(v: Realm.Fighter, dmg: float, elem: String, by: Realm.Fighter, o
 	if e == null or not e.alive or dmg <= 0.0 or (by != null and by.team == v.team): return 0.0
 	var head := float(o.get("head", 1.0)); var dot: bool = o.get("dot", false)
 	var d := dmg * (1.0 if o.get("fixed", false) else head)
+	if dot and rm.co != null: return _owe(v, d, by, o)
 	var at: Vector3 = o.get("at", v.feet_mid()); var from: Vector3 = o.get("from", by.eye_at() if by != null else at)
 	var dir := at - from; dir.y = 0.0; dir = dir.normalized() if dir.length() > 0.01 else Vector3(0, 0, -1)
 	if by != null and by.me: rm.en.yours = true
@@ -131,6 +143,23 @@ func proxy_hurt(v: Realm.Fighter, dmg: float, elem: String, by: Realm.Fighter, o
 		if killed: _credit(by, o)
 	rm.note(["hurt", v.id, by.id if by != null else 0, d, elem, str(o.get("src", ""))])
 	return d
+
+## 협동: a burn's, a beam's, a field's ticks come every frame, and each blow is a letter to the others: gathered for a moment, or
+## till they are what is left of it
+func _owe(v: Realm.Fighter, d: float, by: Realm.Fighter, o: Dictionary) -> float:
+	var q: Array = owed.get_or_add(v.id, [v, 0.0, by, o]); q[1] = float(q[1]) + d; q[2] = by; q[3] = o
+	if by != null: by.dealt += d; rm.gain(by, d * float(Races.GAUGE.dmg)); by.fired_t = 0.0
+	if float(q[1]) >= float(v.brain.proxy.hp): _settle(v.id)
+	return d
+func _settle(id: int) -> void:
+	var q: Array = owed[id]; owed.erase(id); var v: Realm.Fighter = q[0]; var by: Realm.Fighter = q[2]; var o: Dictionary = q[3]; var e = v.brain.get("proxy")
+	if e == null or not e.alive or bool(rm.game.ended): return
+	var at: Vector3 = o.get("at", v.feet_mid()); var from: Vector3 = o.get("from", by.eye_at() if by != null else at); var dir := at - from; dir.y = 0.0; dir = dir.normalized() if dir.length() > 0.01 else Vector3(0, 0, -1)
+	if by != null and by.me: rm.en.yours = true
+	var killed: bool = rm.en.damage(e, float(q[1]), at, dir, false, true)
+	rm.en.yours = false; v.hp = maxf(0.0, float(e.hp))
+	if not e.alive: v.alive = false
+	if killed and by != null: _credit(by, o)
 
 ## what a kill brings the one who made it (as Realm.down gives it): the gauge, the orc's lust, an elf's head shot's refund,
 ## the orc's dash back after a blow of the sword, his ultimate a little longer
@@ -155,11 +184,14 @@ func _struck_you(dmg: float, from: Vector3, _zone: String) -> void:
 func on_down(v: Realm.Fighter, _by: Realm.Fighter) -> void:
 	if not v.me or rm.game == null or bool(rm.game.ended): return
 	falls += 1; lives -= 1
-	if lives <= 0: set_phase("end"); rm.game.over("dead"); return
+	if lives <= 0:
+		if rm.co == null: set_phase("end")   # (협동: the others fight on)
+		rm.game.over("dead"); return
 	var bombs := v.bombs; var bomb_t := v.bomb_t
 	rm.mend(v); v.max_hp = float(HP[v.race]); v.hp = v.max_hp; v.bombs = bombs; v.bomb_t = bomb_t; v.inv = NEXT_SAFE
 	if rm.player != null: rm.player.max_hp = v.max_hp; rm.player.hp = v.hp
 	_step_in(v)
+	if rm.co != null: rm.co.did(["next", lives])
 	rm.game.say_banner(Races.josa(str(Races.R[v.race].name) + " 전사", "이가") + " 쓰러졌습니다", "다음 전사가 이어받습니다 · 남은 전사 %d" % lives, 2.0)
 	rm.note(["next", v.race, lives])
 
@@ -183,6 +215,9 @@ const TOWER_HP := 1000.0
 func tower_hp(_f: Realm.Fighter) -> float: return TOWER_HP
 func tower_up(th: Dictionary) -> void:
 	var b: RuneTower.Body = th.body
+	if (th.by as Realm.Fighter).brain.has("pal"):   # (협동: a friend's: what strikes it is told by his copy)
+		b.strike = func(_dmg: float, _at: Vector3, _from: Vector3) -> void: pass
+		return
 	b.strike = func(dmg: float, at: Vector3, _from: Vector3) -> void: rm.kit.hurt_thing(th, dmg, "fire" if hell else "arcane", null, at)
 	if rm.en != null: rm.en.tower = b
 
@@ -277,7 +312,7 @@ func hud() -> Dictionary:
 	for i in of:   # the warriors: the fallen, the one you are, the ones waiting
 		var on := i == of - lives and me != null and me.alive; var up := i >= of - lives and (on or i > of - lives or (me != null and me.alive))
 		men.push_back({"me": on, "alive": up, "hp": (maxf(0.0, me.hp) if on else float(HP[me.race])) if up and me != null else 0.0, "q": (clampf(me.hp / me.max_hp, 0.0, 1.0) if on else 1.0) if up and me != null else 0.0})
-	var H := {"lone": true, "title": "스테이지 %s · 단독 모드" % ("6-B" if hell else "6-1"), "place": _place_name(), "race": me.race if me != null else Realm.picked_race(), "men": men, "lives": lives, "of": of,
+	var H := {"lone": true, "title": "스테이지 %s · %s" % ["6-B" if hell else "6-1", mode_name()], "place": _place_name(), "race": me.race if me != null else Realm.picked_race(), "men": men, "lives": lives, "of": of,
 		"clock": float(rm.game.stats.time) if rm.game != null else rm.clock}
 	H.sub = "%s %d 남음" % [_them(), _left()]
 	var B = rm.game.boss if rm.game != null else null

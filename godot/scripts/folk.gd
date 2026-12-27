@@ -227,6 +227,10 @@ func _ranger(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: floa
 		if path != null: _trick(e, from, path)
 
 func _chest() -> Vector3: return Vector3(player.pos.x, player.pos.y + 1.0, player.pos.z) if mark == null else mark
+# 협동 ((다음 버전)): the stage's part of it; one of them another of us keeps (his copy says where it steps and what it begins); the chest of one of us
+func _co(): return game.rm.co if en.crew != null and game != null and game.rm != null else null
+func _elsewhere(e: Enemies.Foe) -> bool: return en.crew != null and en.crew.others(e)
+func _chest_of(s: int) -> Vector3: return en.crew.one(s).pos + Vector3(0, 1.0, 0)
 
 func _bolt(e: Enemies.Foe, spread: float) -> void:
 	var from := en.muzzle_of(e); var d := (_chest() - from).normalized()
@@ -326,6 +330,7 @@ func _mage(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float,
 
 ## a step through the air: gone here in a flash, there a few metres off (back towards its post if it can)
 func _blink(e: Enemies.Foe, f: Vector2) -> void:
+	if _elsewhere(e): return
 	var post: Vector3 = e.k.post
 	for i in 10:
 		var a := randf() * TAU; var r := randf_range(0.0, 5.0); var x := post.x + cos(a) * r; var z := post.z + sin(a) * r
@@ -364,22 +369,28 @@ func _archmage(e: Enemies.Foe, dt: float, dist: float, _to: Vector2, face_yaw: f
 	k.port = float(k.port) - dt; k.act = float(k.act) - dt
 	if float(k.port) <= 0.0 and wood != null:
 		k.port = MAGE.step[ph - 1]
-		var spot = wood.perch_away(e.pos, player.pos)
+		var spot = wood.perch_away(e.pos, player.pos) if not _elsewhere(e) else null
 		if spot != null: _flash(Vector3(e.pos.x, e.pos.y + 1.2, e.pos.z)); e.pos = spot; e.vel = Vector3.ZERO; _flash(spot + Vector3(0, 1.2, 0)); Snd.play("elf_blink", 1.0, e.pos)
 	var near: bool = seen or (dist < float(MAGE.near[0]) and absf(player.pos.y - e.pos.y) < float(MAGE.near[1]))
 	if int(k.burst) > 0:
 		k.burst_t = float(k.burst_t) - dt
 		if float(k.burst_t) <= 0.0: k.burst = int(k.burst) - 1; k.burst_t = MAGE.gap; _fan(e, MAGE.bolts[ph - 1])
-	elif near and float(k.act) <= 0.0:
+	elif near and float(k.act) <= 0.0 and not _elsewhere(e):
 		var pick := randi() % (2 if ph == 1 else 3)
 		if pick == 2 and beam_on: pick = 0
-		match pick:
-			0: k.burst = MAGE.fans; k.burst_t = 0.0; k.act = MAGE.after_fan[ph - 1]
-			1:
-				for i in int(MAGE.runes[ph - 1]): _rune(player.pos + Vector3(-sin(player.yaw), 0, -cos(player.yaw)) * float(MAGE.ahead) * i, MAGE.rune_r, MAGE.fuse[i], float(MAGE.rune) * e.dmg_mul)
-				k.act = MAGE.after_rune[ph - 1]
-			2: beam_on = true; beam_t = float(BEAM["for"]); beam_arms = MAGE.arms[ph - 1]; beam_a = atan2(player.pos.z - ElfWood.TC.y, player.pos.x - ElfWood.TC.x) + PI * 0.5; k.act = MAGE.after_beam; Snd.play("elf_beam", 1.0, e.pos)
+		act(e, ph, pick)
+		if _co() != null: _co().chose(e, ph, pick, beam_a)
 	_pose(e, 0.0, dt, "cast" if (int(k.burst) > 0 or float(k.act) > 1.8) else "rest")
+
+## the great move picked, begun (a: where the beam of light starts from, told by the copy that chose it, 협동)
+func act(e: Enemies.Foe, ph: int, pick: int, a = null) -> void:
+	var k := e.k
+	match pick:
+		0: k.burst = MAGE.fans; k.burst_t = 0.0; k.act = MAGE.after_fan[ph - 1]
+		1:
+			for i in int(MAGE.runes[ph - 1]): _rune(player.pos + Vector3(-sin(player.yaw), 0, -cos(player.yaw)) * float(MAGE.ahead) * i, MAGE.rune_r, MAGE.fuse[i], float(MAGE.rune) * e.dmg_mul)
+			k.act = MAGE.after_rune[ph - 1]
+		2: beam_on = true; beam_t = float(BEAM["for"]); beam_arms = MAGE.arms[ph - 1]; beam_a = float(a) if a != null else atan2(player.pos.z - ElfWood.TC.y, player.pos.x - ElfWood.TC.x) + PI * 0.5; k.act = MAGE.after_beam; Snd.play("elf_beam", 1.0, e.pos)
 
 func _fan(e: Enemies.Foe, n: int) -> void:
 	var from := en.muzzle_of(e) + Vector3(0, 0.5, 0); var d := (_chest() - from).normalized(); var side := d.cross(Vector3.UP).normalized()
@@ -470,6 +481,7 @@ func shoot(kind: String, from: Vector3, vel: Vector3, dmg: float, bounces := 0, 
 	var s := {"kind": kind, "pos": from, "vel": vel, "dmg": dmg, "life": float(ORB.life) if round else 2.6, "n": bounces, "r": 0.0, "splash": float(ORB.splash) if round else 0.0,
 		"turn": float(ORB.turn) if round else 0.0, "node": n, "amp": false, "src": src, "speed": vel.length()}
 	if kind == "ember": s.scale = 0.7
+	if en.crew != null and en.crew.turned and en.crew.now != null: s.seat = en.crew.now.whom   # (협동: sent at a friend)
 	s.merge(more, true)
 	shots.push_back(s); _place(s)
 
@@ -529,7 +541,7 @@ func tick(dt: float) -> void:
 		var v: Vector3 = s.vel; var p: Vector3 = s.pos
 		if s.has("grav"): v.y -= float(s.grav) * dt; s.vel = v   # (a thrown spear falls)
 		if float(s.turn) > 0.0:   # it follows you: it slows to turn (so it cannot circle you for ever) and comes on again once it points at you
-			var want := (chest - p).normalized(); var cur := v.normalized(); var ang := cur.angle_to(want)
+			var want := ((chest if not s.has("seat") else _chest_of(int(s.seat))) - p).normalized(); var cur := v.normalized(); var ang := cur.angle_to(want)
 			if ang > 0.001: cur = cur.slerp(want, minf(1.0, float(s.turn) * dt / ang))
 			v = cur * float(s.speed) * (1.0 - 0.75 * minf(1.0, ang / 1.2)); s.vel = v
 		var step := v * dt; var len := step.length()
@@ -550,6 +562,9 @@ func tick(dt: float) -> void:
 					var to: Vector3 = (s.from as Enemies.Foe).pos - player.pos; var flat := Vector3(to.x, 0, to.z)
 					player.launch(flat.normalized() * minf(float(s.pull), flat.length() * 2.2) + Vector3(0, 4.0, 0)); Snd.play("rd_chain", 1.0)
 			_gone(s); shots.remove_at(i); continue
+		if s.has("seat"):   # (협동: it has come to the friend it was sent at: what it does to him is his copy's)
+			var fc := _chest_of(int(s.seat)); var ft := clampf((fc - p).dot(d), 0.0, w_t)
+			if (p + d * ft).distance_to(fc) < 0.75: _burst(s, p + d * ft); _gone(s); shots.remove_at(i); continue
 		if g_t >= 0.0:
 			var hit := p + d * g_t
 			if float(s.splash) <= 0.0: en.tower.hurt(float(s.dmg), hit, p)   # (what bursts hurts it as it bursts)

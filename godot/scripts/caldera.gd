@@ -917,6 +917,7 @@ func clouded(a: Vector3, b: Vector3) -> bool:
 	return false
 ## (a realm battle) a missile struck something at p: a brazier there goes over, a cap bursts, a cactus shatters
 func hit_at(p: Vector3, by = null) -> void:
+	if by != null and by.brain.has("pal"): return   # (협동: what a friend breaks is told by his copy: CrewRealm.broke)
 	for b: Dictionary in braziers:
 		if not bool(b.down) and ((b.at as Vector3) + Vector3(0, 0.6, 0)).distance_to(p) < 1.0: knock(b, by)
 	for c: Dictionary in caps:
@@ -935,6 +936,7 @@ static func _ray_near(o: Vector3, d: Vector3, reach: float, c: Vector3, r: float
 	var tt := clampf((c - o).dot(d), 0.0, reach); return (o + d * tt).distance_to(c) <= r
 ## an explosion at c: what it sets off round it
 func puffed(c: Vector3, r := 3.0, by = null) -> void:
+	if by != null and by.brain.has("pal"): return   # (협동: what a friend breaks is told by his copy: CrewRealm.broke)
 	for b: Dictionary in braziers:
 		if not bool(b.down) and (b.at as Vector3).distance_to(c) < r + 1.0: knock(b, by)
 	for q: Dictionary in caps:
@@ -945,6 +947,7 @@ func puffed(c: Vector3, r := 3.0, by = null) -> void:
 ## a brazier knocked over: it lies on its side, its fire out on the ground four metres round for five seconds (in a realm
 ## battle a fire field laid by whoever knocked it over: it burns his foes, and a demon's kinship with fire feeds on it)
 func knock(b: Dictionary, by = null) -> void:
+	if rm != null and rm.co != null: rm.co.broke("brazier", b)
 	b.down = true; b.t = 0.0; var n: Node3D = b.node; n.rotation = Vector3(0, randf() * TAU, 1.35); n.position.y += 0.25
 	(b.flame as Node3D).visible = false; Phys.remove_collider(b.box)
 	if rm != null and (by != null or not _alone()):
@@ -953,19 +956,22 @@ func knock(b: Dictionary, by = null) -> void:
 	Snd.play("rm_ignite", 1.0, b.at); Snd.play("metal", 0.8, b.at)
 	if fx != null: fx.sparks((b.at as Vector3) + Vector3(0, 0.6, 0), 14, [1.0, 0.6, 0.2], 5.0)
 func burst(c: Dictionary) -> void:
+	if rm != null and rm.co != null: rm.co.broke("cap", c)
 	c.t = float(CAP.back); (c.node as Node3D).visible = false
 	clouds.push_back({"at": (c.at as Vector3) + Vector3(0, 1.2, 0), "r": float(CAP.r), "t": float(CAP.t)})
 	Snd.play("rm_smoke", 0.9, c.at)
 	if fx != null:
 		for i in 26: fx.glow((c.at as Vector3) + Vector3(randf_range(-1, 1), randf_range(0.2, 2.4), randf_range(-1, 1)), Vector3(randf_range(-1.5, 1.5), randf_range(0.3, 1.2), randf_range(-1.5, 1.5)), 3.6, 1.0, 2.2, Color(0.22, 0.2, 0.2, 0.55), 0.0, 1.2)
 func shatter(c: Dictionary, by = null) -> void:
+	if rm != null and rm.co != null: rm.co.broke("cactus", c)
+	var heard: bool = enemies != null and enemies.crew != null and enemies.crew.applying   # (협동: a friend broke it: what it did to them is told as any blow, and it does nothing to you)
 	c.t = 999.0; (c.node as Node3D).visible = false
 	Snd.play("rd_shatter", 0.9, c.at)
 	if fx != null: fx.sparks((c.at as Vector3) + Vector3(0, 0.6, 0), 16, [0.6, 0.4, 0.9], 4.0)
-	if enemies != null:   # (its shards: whoever stands by it)
+	if enemies != null and not heard:   # (its shards: whoever stands by it)
 		for e in enemies.list.duplicate():
 			if e.alive and e.folk and e.pos.distance_to(c.at) < float(CACTUS.r): enemies.damage(e, float(CACTUS.dmg), e.pos + Vector3(0, 1.0, 0), Vector3.UP, false)
-	if player != null and _alone() and player.pos.distance_to(c.at) < float(CACTUS.r): player.hurt(float(CACTUS.dmg), c.at)
+	if player != null and not heard and _alone() and player.pos.distance_to(c.at) < float(CACTUS.r): player.hurt(float(CACTUS.dmg), c.at)
 	if not _alone():   # (a realm battle: whoever stands by it, of the other side to the one who sent him into it)
 		for f in rm.all:
 			if f.alive and (by == null or f.team != by.team) and f.pos.distance_to(c.at) < float(CACTUS.r) + f.R:

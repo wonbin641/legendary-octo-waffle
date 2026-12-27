@@ -164,6 +164,7 @@ func arc_things(f: Realm.Fighter, reach: float, half: float) -> Array:
 
 # ---------------- a fighter's frame ----------------
 func act(f: Realm.Fighter, I: Dictionary, dt: float) -> void:
+	if f.me and rm.co != null: rm.co.hands(f, I)
 	# (what is left over of a frame counts toward the next shot: a weapon's rate is its own at any frame rate)
 	f.fire_t = maxf(-dt, f.fire_t - dt); f.alt_cd = maxf(0.0, f.alt_cd - dt); f.dag_t = maxf(0.0, f.dag_t - dt); f.parry_cd = maxf(0.0, f.parry_cd - dt); f.parry_t = maxf(0.0, f.parry_t - dt)
 	f.skill_gap = maxf(0.0, f.skill_gap - dt); f.steady_t = maxf(0.0, f.steady_t - dt); f.since_swing += dt; f.idle_t += dt
@@ -489,6 +490,7 @@ func skill(f: Realm.Fighter, mv: Vector3) -> bool:
 	if dir == Vector3.ZERO: dir = Vector3(-sin(f.yaw), 0, -cos(f.yaw))
 	f.skill_n -= 1
 	if f.skill_t <= 0.0: f.skill_t = skill_cd(f)
+	if f.me and rm.co != null: rm.co.did(["skill", dir])
 	match f.race:
 		"elf":
 			if f.rune("elf_echo"): decoys.push_back(rm.look.decoy({"pos": f.pos, "yaw": f.yaw, "team": f.team, "by": f, "t": float(Races.RUNE.echo_t), "R": f.R, "H": f.H}))
@@ -515,7 +517,7 @@ func dash(f: Realm.Fighter, v: Vector3, t: float, kind: String) -> void:
 
 func _dash(f: Realm.Fighter, dt: float) -> void:
 	if f.dash_t <= 0.0: return
-	if not f.me:
+	if not f.me and not f.brain.has("pal"):
 		var step := f.dash_v * minf(dt, f.dash_t)
 		f.pos = Phys.move_xz(f.pos, step.x, step.z, f.R, f.H, 0.5)[0]; f.vy = 0.0
 		if absf(step.y) > 0.0001: f.pos.y = maxf(Phys.ground_at(f.pos.x, f.pos.y + maxf(step.y, 0.0) + 0.5, f.pos.z, f.R), f.pos.y + step.y)
@@ -553,6 +555,7 @@ func slash(f: Realm.Fighter) -> bool:
 	if f.dag_t > 0.0 or (f.swing_t > 0.0 and not f.swing_hit): return false
 	var ham := f.race == "dwarf"   # (a dwarf's is his rune hammer: 1.102.0)
 	f.dag_t = float(D.cd); _say(f, "rm_hammer" if ham else "rm_dagger", 0.8); rm.look.swing(f, "hammer" if ham else "dagger", 0)
+	if f.me and rm.co != null: rm.co.did(["slash"])
 	var own := mendable(f)
 	if not own.is_empty(): _mend(f, own)   # (whoever of theirs is in its way is struck by the same stroke)
 	var got := arc(f, float(D.reach), float(D.arc))
@@ -570,6 +573,7 @@ func slash(f: Realm.Fighter) -> bool:
 func parry(f: Realm.Fighter) -> bool:
 	if f.parry_cd > 0.0: return false
 	f.parry_t = parry_len(f); f.parry_cd = float(Races.DAGGER.parry_cd); _say(f, "rm_parry_up", 0.8); rm.look.swing(f, "parry", 0)
+	if f.me and rm.co != null: rm.co.did(["parry"])
 	return true
 
 # ---------------- the alchemical bombs ----------------
@@ -578,6 +582,7 @@ func bomb(f: Realm.Fighter) -> bool:
 	var kind: String = f.bomb_kinds[f.bomb_i % f.bomb_kinds.size()]; f.bomb_i += 1
 	if f.bombs == f.bomb_kinds.size(): f.bomb_t = Races.BOMB_CD
 	f.bombs -= 1
+	if f.me and rm.co != null: rm.co.did(["bomb", kind])
 	shoot({"kind": "flask", "bomb": kind, "pos": muzzle(f) + f.aim * 0.4, "vel": (f.aim + Vector3(0, 0.22, 0)).normalized() * Races.BOMB_SPEED + Vector3(f.vel.x, 0, f.vel.z) * 0.5, "g": 14.0, "life": 4.0, "team": f.team, "by": f, "r": 0.14, "dmg": 0.0, "elem": "alchemy"})
 	_say(f, "rm_throw"); rm.look.swing(f, "throw", 0)
 	rm.note(["bomb", f.id, kind])
@@ -673,6 +678,7 @@ func ult(f: Realm.Fighter) -> bool:
 	rm.look.ulted(f)
 	rm.note(["ult", f.id, f.race])
 	if rm.game != null: rm.game.say_feed(f.name + (" " if f.name != "" else "") + "비전 비기 · " + str(U.name))
+	if f.me and rm.co != null: rm.co.ulted(f)
 	return true
 
 func ult_end(f: Realm.Fighter) -> void:
@@ -688,7 +694,7 @@ func ult_end(f: Realm.Fighter) -> void:
 ## the dwarf's giant turret, three people tall (1.102.0, C-ㄷ-4, the owner's), before him where there is room for it
 ## (RuneTower.spot); whoever stands there is moved out to its side, for nobody walks through it
 func _build(f: Realm.Fighter) -> Dictionary:
-	var sp := RuneTower.spot(f.pos, f.R, flat(f.aim), rm.mode.deadly); var k: float = sp.k; var at: Vector3 = sp.at; var most := rm.mode.tower_hp(f)
+	var sp: Dictionary = f.brain.tower_at if f.brain.has("tower_at") else RuneTower.spot(f.pos, f.R, flat(f.aim), rm.mode.deadly); var k: float = sp.k; var at: Vector3 = sp.at; var most := rm.mode.tower_hp(f)
 	var body := RuneTower.Body.new(); body.pos = at; body.k = k
 	var th := {"kind": "turret", "pos": at, "r": TurretArt.R * k, "h": TurretArt.H * k, "k": k, "yaw": float(sp.yaw), "top": TurretArt.EYE * k, "team": f.team, "by": f, "hp": most, "max": most, "body": body}
 	if bool(sp.solid):
@@ -725,7 +731,8 @@ func mendable(f: Realm.Fighter) -> Dictionary:
 ## a stroke of his hammer on it: a part of its whole health back
 func _mend(f: Realm.Fighter, th: Dictionary) -> void:
 	var c: Vector3 = th.pos; var d := Vector2(f.pos.x - c.x, f.pos.z - c.z).normalized() * TurretArt.R * float(th.k); var at := Vector3(c.x + d.x, f.pos.y + f.H * 0.62, c.z + d.y)
-	var back := minf(float(th.max) * float(Races.HAMMER.mend), float(th.max) - float(th.hp)); th.hp = float(th.hp) + back
+	var back := minf(float(th.max) * float(Races.HAMMER.mend), float(th.max) - float(th.hp))
+	if rm.co == null or rm.co.mends(f, th): th.hp = float(th.hp) + back
 	if f.me and back > 0.0: rm.marks.push_back({"t": 0.0, "head": false, "dmg": back, "mend": true})
 	Snd.play("tw_mend", 0.95 if back > 0.0 else 0.6, at); rm.look.mended(th, at, back)
 	rm.note(["mend", f.id, back])
@@ -738,6 +745,7 @@ func add_thing(th: Dictionary) -> Dictionary:
 ## a blow on a made thing: its shield first (arcane bites that the harder), then its body (physical bites that the harder)
 func hurt_thing(th: Dictionary, dmg: float, elem: String, by: Realm.Fighter, at = null) -> float:
 	if float(th.hp) <= 0.0 or dmg <= 0.0 or (by != null and by.team == th.team) or not rm.mode.fighting(): return 0.0
+	if by != null and by.brain.has("pal"): return 0.0   # (협동: his own copy says it)
 	if th.has("open") and not (th.open as Callable).call(): return 0.0
 	if th.has("elems") and not (th.elems as Array).has(elem):   # (6-A's obsidian crystals: only arcane and physical blows break them)
 		if by != null and by.me: rm.marks.push_back({"t": 0.0, "head": false, "dmg": 0.0, "thing": true, "no": true}); Snd.play("rd_immune", 0.5, th.pos)

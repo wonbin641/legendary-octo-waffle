@@ -14,6 +14,10 @@ const opt = Object.fromEntries(process.argv.slice(2).map((a) => { const m = /^--
 
 // ---- the stories: the stage (its inner number), how many copies, how long, what is done when (second:whose:what), and what comes of it
 const NEAR = [0.3, 1.2, 2.5], RUN = [0.6, 1.2, 2.5], FARLINE = [0.5, 1.8, 3.0], SKY = [3.0, 6.0, 12.0];   // metres: half of all looks, 95 of 100, 99 of 100 (RUN: where nearly all of them run at 5 to 7 m a second, half a metre is less than a tenth of a second)
+// stage 6: a friend's warrior does on the other copy what his own has him do: as many blows (within three, or 15 of 100), his ultimate on for as long
+// (within a second), his giant turret standing on both
+const HANDS = (D) => [0, 1].every((s) => { const see = (d) => d.track.filter((t) => t.own && t.own[0][s]).map((t) => t.own[0][s]), a = see(D[s]), b = see(D[1 - s]), on = (l, i) => l.filter((w) => w[i] > 0).length, last = (l) => l[l.length - 1];
+  return last(a)[3] > 4 && Math.abs(last(a)[3] - last(b)[3]) <= Math.max(3, 0.15 * last(a)[3]) && on(a, 5) > 0 && Math.abs(on(a, 5) - on(b, 5)) <= 4 && (last(a)[0] !== 'dwarf' || (on(a, 6) > 0 && Math.abs(on(a, 6) - on(b, 6)) <= 4)); });
 const S = [
   { key: '1', st: 1, n: 2, secs: 27, give: '30000,2', act: '4:1:die;6:1:coin;9:0:die;10.5:0:coin;12:1:pause;14:1:resume;17:0:slay;18.5:1:chest', coins: [1, 1], pays: 238000 },
   { key: '1-1', st: 6, n: 2, secs: 25, act: '14:0:slay;15.5:1:chest', pays: 238000 },
@@ -37,6 +41,10 @@ const S = [
     has: ['the base falls for all of them at once and is held again when the first is up; what came down and how the base stands is the same on every copy, and each sits at a gun of his own', (own, D) => JSON.stringify(own[0][9]) === JSON.stringify(own[1][9]) && own[0][3] === own[1][3] && own[0][4] === own[1][4] && own[0][6] !== own[1][6] && D.every((d) => d.track.some((t) => t.st === 'cont') && Math.abs(d.track[d.track.length - 1].own[2] - own[0][2]) < 1.5)] },   // (최종장1: the first wave, then the third, the base fallen, the fifth)
   { key: 'f2', st: 26, n: 2, secs: 46, act: '2:0:at:mates;9:0:slay;13:0:at:charge0;13:1:at:charge1;14:1:slay;19:0:at:charge2;24:0:done;26:0:done;28:0:slay;31:1:at:pole;37:1:slay;39:1:chest', pays: 333000,
     has: ['the two airmen are set free for all, each of us clears a charge, and the flag the friend hoists goes up on every copy', (own, D) => D.every((d) => { const t = d.track.filter((x) => x.own), c = t.find((x) => x.own[5].length === 3 && x.own[5][0] === 1 && x.own[5][1] === 1); return !!c && c.own[5][2] < 1 && t.some((x) => x.own[10] === 'with') && t[t.length - 1].own[7] === 1; })] },   // (최종장2: the radar and the apron passed over; each works at what he stands by, by himself)
+  { key: '6-1', st: 10, n: 2, secs: 40, race: 'dwarf', act: '2:0:by:archmage,8;2:1:by:archmage,10;5:0:ult;6:1:ult;18:1:men:1;19:1:fallen;24:0:hurt:9000;25:0:slay;28:0:slay;30:0:chest', pays: 243600,
+    has: ["a friend's warrior does there what his own copy has him do, blows, turret and all; whoever has no warrior left looks on, and stands again for the end", (own, D) => HANDS(D) && D[1].track.some((t) => t.st === 'watch') && D[1].track[D[1].track.length - 1].me[2] === 1] },
+  { key: '6-B', st: 16, n: 2, secs: 40, race: 'orc', give: '0,2', act: '2:0:by:inquisitor,9;2:1:by:inquisitor,10;5:0:ult;6:1:ult;18:1:men:1;18.5:1:fallen;20:1:coin;24:0:hurt:9000;25:1:slay;28:0:slay;31:1:slay', coins: [0, 1], pays: 208000,
+    has: ["a friend's warrior does there what his own copy has him do; a coin of his raises his last one", (own, D) => HANDS(D) && D[1].track.some((t) => t.st === 'cont') && D[1].track[D[1].track.length - 1].me[2] === 1] },
   { key: 'four', st: 1, n: 4, secs: 26, act: '5:3:die;5.5:3:giveup;8:2:leave;15:0:slay;17:1:chest', late: 60, lose: 2, pays: 238000, left: [2], bar: FARLINE },
   { key: 'lost', st: 1, n: 2, secs: 14, act: '4:0:die;4.5:0:giveup;7:1:die;7.5:1:giveup', lost: true },
 ];
@@ -48,7 +56,7 @@ const nth = (a, k) => a.length ? a[Math.min(a.length - 1, Math.floor(a.length * 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yarr07-coop-')); let port = 26100 + (process.pid % 300) * 8;
 function copy(s, p, m, more) {
   const log = path.join(dir, `${s.key}-${m}.json`), out = path.join(dir, `${s.key}-${m}.txt`), home = path.join(dir, `home-${s.key}-${m}`); fs.mkdirSync(home, { recursive: true });
-  const a = ['--headless', '--path', ROOT, 'res://tests/coop.tscn', '--', `--me=${m}`, `--n=${s.n}`, `--stage=${s.st}`, `--secs=${s.secs}`, `--port=${p}`, `--log=${log}`, '--immortal', `--do=${s.act}`].concat(s.give ? [`--give=${s.give}`] : [], s.late ? [`--late=${s.late}`, `--lose=${s.lose}`] : [], more);
+  const a = ['--headless', '--path', ROOT, 'res://tests/coop.tscn', '--', `--me=${m}`, `--n=${s.n}`, `--stage=${s.st}`, `--secs=${s.secs}`, `--port=${p}`, `--log=${log}`, '--immortal', `--do=${s.act}`].concat(s.give ? [`--give=${s.give}`] : [], s.race ? [`--race=${s.race}`] : [], s.late ? [`--late=${s.late}`, `--lose=${s.lose}`] : [], more);
   return new Promise((done) => {
     const f = fs.openSync(out, 'w'), c = spawn(G, a, { stdio: ['ignore', f, f], env: { ...process.env, XDG_DATA_HOME: home } }), t = setTimeout(() => c.kill('SIGKILL'), (s.secs + 80) * 1000);
     c.on('exit', (code) => { clearTimeout(t); fs.closeSync(f); let d = null; try { d = JSON.parse(fs.readFileSync(log, 'utf8')); } catch (e) { /* none: told below */ } done({ m, code, d, text: fs.readFileSync(out, 'utf8') }); });

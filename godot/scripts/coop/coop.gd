@@ -41,6 +41,7 @@ var me := 0                    # my seat: the host's is 0
 var code := ""                 # the room's: six digits
 var seats: Array = [null, null, null, null]   # who sits there: {name, hero, ready, money, coin, id (the wire's, the host knows), used}
 var stage := 1                 # what the host has picked
+var people := ""               # stage 6: the people the host's game is played as, which all of us are there ("": not chosen yet)
 var easy := true
 var crew: Crew = null          # the fight, from the start of a stage to its result
 var last_why := ""             # why the room is no more, said once on the screen
@@ -258,7 +259,7 @@ func _show_room() -> void: _tell = true
 func _say_room() -> void:
 	_tell = false; _tell_t = 0.0
 	if not host: return
-	_post(255, [ROOM, {"stage": stage, "easy": easy, "fight": state == "fight", "seats": seats.map(func(x): return null if x == null else {"name": x.name, "hero": x.hero, "ready": x.ready, "money": x.money, "coin": x.coin, "used": x.used})}])
+	_post(255, [ROOM, {"stage": stage, "people": Law.race(), "easy": easy, "fight": state == "fight", "seats": seats.map(func(x): return null if x == null else {"name": x.name, "hero": x.hero, "ready": x.ready, "money": x.money, "coin": x.coin, "used": x.used})}])
 	Store.lent_coins = 0
 	for i in range(1, MOST): Store.lent_coins += int(seats[i].coin) if seats[i] != null else 0
 	changed.emit("seats")
@@ -278,7 +279,7 @@ func _read(from: int, l: Array) -> void:
 			if not host and l[1] is Dictionary: Store.visit(l[1]); _purse = int(Store.save.money); changed.emit("save")
 		ROOM:
 			if host or from != 0 or not (l[1] is Dictionary): return
-			var d: Dictionary = l[1]; stage = int(d.stage); easy = bool(d.easy)
+			var d: Dictionary = l[1]; stage = int(d.stage); easy = bool(d.easy); people = str(d.people) if Races.ORDER.has(str(d.get("people", ""))) else ""
 			for i in MOST: seats[i] = d.seats[i]
 			if state == "room": Store.save.money = int(mine().get("money", 0)); _purse = Store.save.money
 			Store.guest_coins = int(mine().get("coin", 0)); changed.emit("seats")
@@ -355,6 +356,7 @@ func start(st: int) -> String:
 	if not host or state != "room": return "방장만 출동할 수 있어요"
 	if not all_ready(): return "아직 준비하지 않은 사람이 있어요"
 	if not Crew.plays(st): return "이 스테이지는 아직 협동으로 할 수 없어요"
+	if Store.realm(st) != "" and Law.race() == "": return "방장이 먼저 종족을 골라야 해요"
 	stage = st; easy = Store.mode() == "easy"
 	for i in MOST:
 		if seats[i] != null: seats[i].used = 0

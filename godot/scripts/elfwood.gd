@@ -664,6 +664,9 @@ func populate(put: Callable) -> void:
 
 ## the Archmage calls two blades to the top of the stair (they pay nothing: they were not here)
 func summon(n: int) -> void:
+	if enemies.crew != null:   # (협동: the host's copy calls them; born on the others as told)
+		if not enemies.crew.host: return
+		n = roundi(n * enemies.crew.more)
 	for i in n:
 		var a := deg_to_rad(20.0 + i * 50.0); var x := TC.x + cos(a) * 6.2; var z := TC.y + sin(a) * 6.2
 		var e := enemies.spawn("elf_blade", x, z, {"y": T_F3, "yaw": WEST, "post": {"x": x, "y": T_F3, "z": z}, "v": i})
@@ -687,7 +690,9 @@ func _tell(key: String, text: String) -> void:
 ## whether you are out of an elf's sight for where you stand: in a bed of ferns or in the moonwell's mist, it far off, and
 ## you not having fired just now
 func hides(p: Player, dist: float) -> bool:
-	if dist < 9.0 or _fired < 2.0: return false
+	var since := _fired
+	if enemies != null and enemies.crew != null and enemies.crew.turned and rm != null and rm.co != null: since = rm.co.since_fired()   # (협동: the friend's own last shot)
+	if dist < 9.0 or since < 2.0: return false
 	if mist > 0.5 and Vector2(p.pos.x - WELL.x, p.pos.z - WELL.z).length() < 6.4: return true
 	for f: Dictionary in ferns:
 		if absf(p.pos.y - float(f.y)) < 1.5 and Vector2(p.pos.x - float(f.x), p.pos.z - float(f.z)).length() < float(f.r): return true
@@ -743,7 +748,8 @@ func update(dt: float, p: Player) -> void:
 		if fx != null and randf() < dt * 8.0: fx.glow(Vector3(WELL.x + randf_range(-2.0, 2.0), WELL.y + 0.1, WELL.z + randf_range(-2.0, 2.0)), Vector3(0, randf_range(0.6, 1.4), 0), 0.9, 0.12, 0.02, Color(0.6, 1.0, 0.95, 0.7), 0.0, 0.5)
 		if well_t >= 5.0 and mist < 1.0: _tell("mist", "짙은 물안개 · 안에서는 앞이, 밖에서는 안이 보이지 않습니다")
 	else: well_t = 0.0
-	mist = move_toward(mist, 1.0 if well_t >= 5.0 else 0.0, dt / (1.2 if well_t >= 5.0 else 4.0))
+	var damp: bool = well_t >= 5.0 or (rm != null and rm.co != null and rm.co.misty)   # (협동: or a friend stands in it)
+	mist = move_toward(mist, 1.0 if damp else 0.0, dt / (1.2 if damp else 4.0))
 	if mist_n != null:
 		mist_n.visible = mist > 0.01
 		if mist_n.visible: Gfx.set_alpha(mist_n.get_meta("mat") as Material, mist); mist_n.rotation.y += dt * 0.1

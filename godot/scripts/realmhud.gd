@@ -23,8 +23,8 @@ func draw(hud: Hud, ci, s: Vector2, c: Vector2, touch: bool) -> void:
 	_top(ci, s, c, rm, touch)
 	h._feed(ci, s, touch, h.m.f_body, h.m.f_mono)
 	var card := recap_on(rm, f)   # (the siege, down: the card of how you fell takes the place of what only the living use)
-	var on_him := rm.watched != null   # (6-A, down for good and looking on with an ally: his health, and nothing of what only the living use)
-	if not card: _vitals(ci, s, touch, rm, rm.watched if on_him else f)
+	var on_him := rm.eye() != null   # (6-A, down for good and looking on with an ally: his health, and nothing of what only the living use)
+	if not card: _vitals(ci, s, touch, rm, rm.eye() if on_him else f)
 	if not on_him: _weapon(ci, s, touch, rm, f)
 	if RaidLoot.wearing("frame_obsidian") and not card and not on_him: _frame(ci, s, touch)   # (the tower conqueror's frame round both)
 	if not touch and not card and not on_him: _chips(ci, s, c, rm, f)
@@ -39,7 +39,7 @@ func _veils(ci, s: Vector2, c: Vector2, rm: Realm, f: Realm.Fighter) -> void:
 	if f.alive and f.race == "orc" and f.ult_t > 0.0: h._glow(ci, "hurt", 0.55 + 0.3 * sin(t * 9.0))   # the warlord's red, beating
 	if f.alive and f.race == "demon" and f.ult_t > 0.0: h._glow(ci, "low", 0.5 + 0.2 * sin(t * 5.0))
 	if f.alive and f.burn_t > 0.0: h._glow(ci, "hurt", 0.35)
-	if not f.alive: h._glow(ci, "down", 0.35 if rm.watched != null else 1.0)   # (looking on with an ally: the fight is to be seen)
+	if not f.alive: h._glow(ci, "down", 0.35 if rm.eye() != null else 1.0)   # (looking on with an ally: the fight is to be seen)
 	if rm.flash.has("overload"): h._glow(ci, "hurt", float(rm.flash.overload) / 0.35 * 0.6)
 	if f.alive and f.relic_t > 0.0: h._glow(ci, "low", 0.35 + 0.15 * sin(t * 12.0))   # (the eclipse overload: the view's edge darkly red while it holds)
 	if rm.flash.has("parry"):
@@ -64,6 +64,7 @@ func _marks(ci, rm: Realm, f: Realm.Fighter) -> void:
 	var room := Rect2(Vector2(-200, -200), ci.size + Vector2(400, 400)); var fm: Font = h.m.f_mono
 	for o: Realm.Fighter in rm.all:
 		if o.me or not o.alive: continue
+		if o.brain.has("pal"): continue   # (협동: his name and his health are over him already: CoopHud)
 		var top := o.pos + Vector3(0, o.H + 0.75, 0)
 		if cam.is_position_behind(top): continue
 		var p := cam.unproject_position(top)
@@ -399,7 +400,7 @@ func _lone(ci, s: Vector2, c: Vector2, touch: bool, H: Dictionary, x0: float, y0
 		return
 	for k in ps.size():
 		var q: Dictionary = ps[k]; var bx := x0 - 8.0 - (ps.size() - k) * 30.0
-		if bx < 4.0: continue
+		if bx < (4.0 if h.m.game.rm.co == null else 208.0): continue   # (협동: the friends' list stands at the left)
 		var r := Rect2(bx, y0, 26, 26); var on: bool = q.me; var up: bool = q.alive
 		ci.draw_rect(r, Color(col, (0.85 if on else 0.3) if up else 0.1)); ci.draw_rect(r, Color.WHITE if on else Color(col, 0.7 if up else 0.3), false, 2.0 if on else 1.0)
 		h._t(ci, fb, str(INITIAL[H.race]), bx + 13, y0 + 4, 13, Hud.NIGHT if on else (Hud.INK if up else Hud.STEEL), "center", false)

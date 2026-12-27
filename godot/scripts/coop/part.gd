@@ -49,3 +49,6 @@ func gone(_seat: int) -> void: pass
 ## the stage is won, by the host's word (on the others' copies)
 func won() -> void: pass
 func end() -> void: c = null
+## it goes for this one of us from here on (Crew._goes); the turn of one of them for a friend begins (seat), or is over (mine)
+func turned_to(_e: Enemies.Foe) -> void: pass
+func swap(_seat: int) -> void: pass

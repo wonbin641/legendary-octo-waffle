@@ -828,6 +828,7 @@ func _keep_record(key: String) -> void:
 ## a stage of 6 won: one more of the run's, if it was won as the people sworn to (stage 6's law, 1.101.0: Law; not with 무적 on
 ## without developer mode, which keeps no record either). For the result sheet, stats.law: {race, done, of, end: the run is done}
 func _law_win() -> void:
+	if Store.away: return   # (협동: the host's game is the one won)
 	if rm == null or rm.me == null or Store.no_record() or Law.race() == "" or not Law.stages().has(stage): return
 	var r := rm.me.race; var end := Law.win(stage, r)
 	stats.law = {"race": r, "done": Law.stages().size() if end else Law.done().size(), "of": Law.stages().size(), "end": end}
@@ -935,6 +936,8 @@ func over(reason: String) -> void:
 func _down_among(reason: String) -> void:
 	_leave_animals(true); _jet_was = player.jet_on; player.jet_end()
 	infected = false; infect_t = 0.0; poison_t = 0.0; burn_t = 0.0; inject_on = false; inject_t = 0.0; guns.busy = 0.0; player.stun_t = 0.0
+	if not can_continue():   # (6-1 takes no coins, alone neither: you look on)
+		enemies.crew.lay = player.pos; enemies.crew.quit(); _say(on_down, [reason]); return
 	cont_on = true; cont_why = reason; enemies.crew.fall(reason); _say(on_down, [reason])
 
 ## whether a fall here is held over the continue screen: on your own (stages 1 to 4, stage 5's sweep, 6-B on your own; not

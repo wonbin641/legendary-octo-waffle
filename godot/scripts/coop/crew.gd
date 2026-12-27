@@ -22,7 +22,7 @@ extends RefCounted
 
 enum { WHOM = 32, HIT, KILL, ALARM, BORN, ROLL, CRATE, THROW, BOOM, FALL, RISE, QUIT, CHEST, PUSH, ASK, SAID, ROSTER, OWN, CRY, TOWER }
 
-const PLAYED := [1, 6, 5, 2, 21, 22, 23, 3, 7, 8, 4, 14, 15, 9, 17, 19, 20, 25, 26]
+const PLAYED := [1, 6, 5, 2, 21, 22, 23, 3, 7, 8, 4, 14, 15, 9, 17, 19, 20, 10, 16, 25, 26]
 const WHOM_T := 0.25             # s between two looks at whom each goes for
 const PLACE_T := 1.0 / 12.0      # ...between two words on where they are
 const ROLL_T := 2.0              # ...between two counts of who is left
@@ -100,7 +100,7 @@ func mount_no() -> int:
 ## same floor. A boss is one, whatever we are. Called as the stage is peopled (Game.populate's end); drawn from its own numbers
 func crowd() -> void:
 	if own != null: own.end()      # (최종장2: the stage is peopled anew after its opening film)
-	by.clear(); part.clear(); _count = 0; own = CrewField.new(self) if game.world.field != null else CrewHeap.new(self) if game.world.rampart != null else CrewGiant.new(self) if en.colossus != null else CrewBeasts.new(self) if game.world.style.get("ride", false) else CrewShip.new(self) if game.world.ship != null else CrewKitchen.new(self) if game.world.toy is ToyKitchen else CrewLiving.new(self) if game.world.toy is ToyLiving else CrewToys.new(self) if game.world.toy != null else CrewRaid.new(self) if game.world.airbase != null else null
+	by.clear(); part.clear(); _count = 0; own = CrewRealm.new(self) if game.rm != null and game.rm.mode is ModeLone else CrewField.new(self) if game.world.field != null else CrewHeap.new(self) if game.world.rampart != null else CrewGiant.new(self) if en.colossus != null else CrewBeasts.new(self) if game.world.style.get("ride", false) else CrewShip.new(self) if game.world.ship != null else CrewKitchen.new(self) if game.world.toy is ToyKitchen else CrewLiving.new(self) if game.world.toy is ToyLiving else CrewToys.new(self) if game.world.toy != null else CrewRaid.new(self) if game.world.airbase != null else null
 	if own != null and own.crowds():
 		ratio = own.ratio()
 		for k in en.list.size(): _enroll(en.list[k], k + 1)
@@ -212,6 +212,7 @@ func _choose(dt: float) -> void:
 func _goes(e: Enemies.Foe, s: int) -> void:
 	e.whom = s
 	if s == me: e.heard = -1.0
+	if own != null: own.turned_to(e)
 func keeps(e: Enemies.Foe) -> bool: return e.whom == me or not live
 ## moved as the host's copy tells it, whomever it goes for (its stage's own part: CrewHeap, CrewGiant)
 static func _led(e: Enemies.Foe) -> bool: return e.mob != null or e.big != null or (e.herd != null and e.herd.st != Colossus.HUNT)
@@ -236,9 +237,11 @@ var _mount = null   # what you ride, not there to be gone for while it is a frie
 func _as(f: Friend, e: Enemies.Foe) -> void:
 	if not turned: _mount = en.animals.m
 	now = e; struck = false; turned = true; eye = f.eye(); f.stand.max_hp = you.max_hp; f.stand.no_hp = you.no_hp; en.as_you(f.stand); en.animals.m = null; Phys.flow_off = true
+	if own != null: own.swap(f.seat)
 func back() -> void:
 	if not turned: return
 	turned = false; now = null; en.as_you(you); en.animals.m = _mount; _mount = null; Phys.flow_off = false
+	if own != null: own.swap(me)
 ## ...and for the minds several of them have together (a squad's, a flock's): the one most of them go for
 func lead(them: Array) -> bool:
 	var c := {}; var best := me; var most := 0
@@ -569,6 +572,7 @@ func may_finish(_why: String) -> bool: return host or _won
 func won(why: String) -> void:
 	var s: Dictionary = game.stats
 	m.co.to_end()
+	if own is CrewRealm: own.won()   # (whoever had no warrior left stands again for the end of it)
 	if host: finish({"why": why, "time": s.time, "earned": s.earned, "kills": s.kills, "rank": s.get("rank", -1), "record": s.get("record", false), "used": game.conts, "rec": s.get("rec", "")})
 func finish(info: Dictionary) -> void:
 	if hitting > 0: _end = info; return   # (the blow that has won it is told first: hit)
