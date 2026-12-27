@@ -63,12 +63,13 @@ var ab: Airbase; var cam: Camera3D; var player: Player
 var lens: ColorRect; var lmat: ShaderMaterial         # over the picture, under the bars (Cut puts it there)
 var t := 0.0; var shot := -1; var over := false; var _made := 0
 var line := ""; var black := 1.0; var white := 0.0; var flash_k := 1.0; var shake_k := 1.0; var phone := false; var fov0 := 75.0
+var gun: VulcanArt.Rig = null; var beside := 0.0      # the gun you wake beside and sit down at, and how far along the ridge it stands (협동: each at his own)
 var _saved: Array = []; var _shake := 0.0; var _clock := 0.0; var _view := Transform3D.IDENTITY; var _base := 0.0; var R := RandomNumberGenerator.new()
 var _big: MultiMesh; var _small: MultiMesh; var _bombs: MultiMesh; var _swarm: Array = []; var _sw: Array = []; var _helmet: MeshInstance3D; var _voice: JetVoice; var _rain: Array = []; var _ring: AudioStreamPlayer
 const NONE := Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), Vector3.ZERO)
 
 func begin(a: Airbase, c: Camera3D, p: Player) -> void:   # (phone, flash_k and shake_k set before it)
-	name = "FinalFilm"; ab = a; cam = c; player = p; fov0 = c.fov; R.seed = 2310
+	name = "FinalFilm"; ab = a; gun = a.raid.seat.gun.rig; beside = a.raid.seat.gun.at.x; cam = c; player = p; fov0 = c.fov; R.seed = 2310
 	for k: String in ["fov", "near", "far", "global_transform"]: _saved.push_back([k, c.get(k)])
 	lens = ColorRect.new(); lens.name = "Lens"; lens.mouse_filter = Control.MOUSE_FILTER_IGNORE; lens.set_anchors_preset(Control.PRESET_FULL_RECT); var sh := Shader.new(); sh.code = LENS; lmat = ShaderMaterial.new(); lmat.shader = sh; lens.material = lmat; lens.visible = false
 	for b: Array in Airbase.BOMBS: _rain.push_back([lerpf(RAIN[0], RAIN[1], b[0]), b[1], b[2], b[3], true])
@@ -83,14 +84,14 @@ func end() -> void:
 	_saved.clear(); over = true; Snd.sfx_lowpass(20000.0)
 	if is_instance_valid(_ring): _ring.stop()
 	if ab != null:
-		ab.strike(1.0, maxf(0.0, 16.0 - maxf(0.0, t - RAIN[0]))); ab.gun.turn = 0.0; ab.gun.elev = 0.0; ab.gun.spin = 0.0; ab.gun.pose(); ab.crew.glasses = false; ab.crew.aiming = true; ab.crew.spot = Vector3.INF
+		ab.strike(1.0, maxf(0.0, 16.0 - maxf(0.0, t - RAIN[0]))); gun.turn = 0.0; gun.elev = 0.0; gun.spin = 0.0; gun.pose(); ab.crew.glasses = false; ab.crew.aiming = true; ab.crew.spot = Vector3.INF
 		if t < CUTS[-1]: ab.boom.quiet()      # (left in the middle: no bomb of its goes on going off)
 		ab.raid.voice.hush(); ab.raid.voice.begin(); if ab.men != null: ab.men.show(true)
 	for fam: String in ["f1_", "s4_"]:
 		if t < CUTS[-1]: Snd.hush(fam)
 	Snd.loop("f1_amb", 0.0)
 	if is_instance_valid(lens): lens.queue_free()
-	ab = null; player = null; queue_free()
+	ab = null; gun = null; player = null; queue_free()
 
 # ---------------- what is its own ----------------
 func _many(mesh: Mesh, n: int, m: Material) -> MultiMesh:
@@ -208,6 +209,7 @@ func _camera(S: Dictionary, dt: float) -> void:
 	match str(S.in):
 		"base": eye = AirbaseArt.A(eye.x, eye.z, eye.y); to = AirbaseArt.A(to.x, to.z, to.y)
 		"crew": eye = ab.crew.root.global_transform * eye; to = ab.crew.root.global_transform * to
+		"you": eye.x += beside; to.x += beside
 	if S.has("track"):      # after the aircraft as they go over, a little behind them
 		var F: Array = S.fleet; var c: Vector3 = F[0] + F[1] * (t - float(S.a)); var at := AirbaseArt.A(c.x, c.z, c.y); var d := (at - eye).normalized()
 		if d.y > 0.88: d = Vector3(d.x, 0.0, d.z).normalized() * 0.475 + Vector3(0, 0.88, 0)
@@ -219,9 +221,9 @@ func _camera(S: Dictionary, dt: float) -> void:
 	B = B * Basis.from_euler(Vector3(h * (sin(c * 1.7) + 0.5 * sin(c * 4.1 + 1.0)) + s * 0.045 * sin(c * 47.0), h * (sin(c * 1.3 + 2.0) + 0.5 * sin(c * 3.3)) + s * 0.045 * sin(c * 41.0 + 1.0), s * 0.05 * sin(c * 37.0 + 2.0)))
 	cam.global_transform = Transform3D(B, eye + Vector3(sin(c * 53.0), sin(c * 61.0 + 1.0), sin(c * 47.0 + 2.0)) * s * 0.10)
 	if str(S.in) == "you" and shot == SHOTS.size() - 1:      # (the gun turns with his eye, as it will in the fight)
-		var d := to - eye; ab.gun.turn = lerpf(ab.gun.turn, rad_to_deg(atan2(-d.x, -d.z)) * smoothstep(26.6, 27.2, t), 1.0 - exp(-dt * 7.0)); ab.gun.elev = lerpf(ab.gun.elev, rad_to_deg(asin(clampf(d.normalized().y, -0.1, 0.9))) * smoothstep(26.6, 27.2, t), 1.0 - exp(-dt * 7.0)); ab.gun.pose()
+		var d := to - eye; gun.turn = lerpf(gun.turn, rad_to_deg(atan2(-d.x, -d.z)) * smoothstep(26.6, 27.2, t), 1.0 - exp(-dt * 7.0)); gun.elev = lerpf(gun.elev, rad_to_deg(asin(clampf(d.normalized().y, -0.1, 0.9))) * smoothstep(26.6, 27.2, t), 1.0 - exp(-dt * 7.0)); gun.pose()
 	if _helmet.visible:
-		var a := maxf(0.0, t - HIT); var k := exp(-a * 1.3); _helmet.transform = Transform3D(Basis(Vector3.UP, 0.8 + 0.5 * k) * Basis(Vector3.RIGHT, 2.35 + 0.42 * k * sin(a * 7.0)) * Basis(Vector3.BACK, 0.20 * k * sin(a * 5.3 + 1.0)), Vector3(-0.52, 15.53 + 0.125, 1.62))
+		var a := maxf(0.0, t - HIT); var k := exp(-a * 1.3); _helmet.transform = Transform3D(Basis(Vector3.UP, 0.8 + 0.5 * k) * Basis(Vector3.RIGHT, 2.35 + 0.42 * k * sin(a * 7.0)) * Basis(Vector3.BACK, 0.20 * k * sin(a * 5.3 + 1.0)), Vector3(-0.52 + beside, 15.53 + 0.125, 1.62))
 		if t > 26.0: _helmet.visible = false
 
 ## the bombers in Vs of five, the fighters over them, along the shot's way

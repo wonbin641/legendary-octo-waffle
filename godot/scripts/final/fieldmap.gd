@@ -43,6 +43,7 @@ static func draw(tac: TacMap, ci, r: Rect2) -> void:
 			var c: Vector2 = at.call(m.e.pos.x, m.e.pos.z); var br := (6.0 if m.e.boss else 3.6) * big; ci.draw_circle(c, br + 1.2 * big, Color(0, 0, 0, 0.65)); ci.draw_circle(c, br, FOE)
 			if m.e.boss: ci.draw_arc(c, br - 1.0, 0, TAU, 20, Color.WHITE, 1.6 * big)
 		for m in fight.mates.men: var c: Vector2 = at.call(m.e.pos.x, m.e.pos.z); ci.draw_circle(c, 4.8 * big, Color(0, 0, 0, 0.65)); ci.draw_circle(c, 3.6 * big, PAL)
+	tac.pals(ci, at, big)
 	# you, and the way you look
 	var me := Vector2(Field.START.x, Field.START.y) if not live else Vector2(tac.game.player.pos.x, tac.game.player.pos.z); var yaw: float = Field.START_YAW if not live else tac.game.player.yaw
 	if not live and Assault.from > 0: var s0: Array = Assault.STARTS[Assault.from]; me = Vector2(s0[0], s0[1]); yaw = s0[2]

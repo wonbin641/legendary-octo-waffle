@@ -20,9 +20,9 @@ extends RefCounted
 ##          fight goes on, then you look on from behind a friend. Everybody fallen for good: lost
 ##   won    when the host's copy says so (over)
 
-enum { WHOM = 32, HIT, KILL, ALARM, BORN, ROLL, CRATE, THROW, BOOM, FALL, RISE, QUIT, CHEST, PUSH, ASK, SAID, ROSTER, OWN }
+enum { WHOM = 32, HIT, KILL, ALARM, BORN, ROLL, CRATE, THROW, BOOM, FALL, RISE, QUIT, CHEST, PUSH, ASK, SAID, ROSTER, OWN, CRY, TOWER }
 
-const PLAYED := [1, 6, 5, 2, 21, 22, 23, 3, 7, 8, 4, 14, 15, 9, 17, 19, 20]
+const PLAYED := [1, 6, 5, 2, 21, 22, 23, 3, 7, 8, 4, 14, 15, 9, 17, 19, 20, 25, 26]
 const WHOM_T := 0.25             # s between two looks at whom each goes for
 const PLACE_T := 1.0 / 12.0      # ...between two words on where they are
 const ROLL_T := 2.0              # ...between two counts of who is left
@@ -42,6 +42,7 @@ var lay := Vector3.ZERO          # ...where you fell: there you are again when i
 var turned := false; var eye := Vector3.ZERO; var now: Enemies.Foe = null; var struck := false
 var applying := false; var lives := false; var hitting := 0; var who := -1   # a word of theirs being done here; a blow of yours; whose deed it is
 var used := {}                   # seat -> [name, coins] of everybody who was in it
+var towers := {}                 # seat -> HeroTower: a friend's giant turret as it stands here (1.114.0)
 var own: CrewPart = null         # what this stage has of its own to agree about (none: most have not)
 var ratio := 1.0                 # how many times as many ordinary ones there are, in truth
 var part := {}                   # kind -> what each of it pays of what it pays alone: so much that all of them together pay what one would have had for them (the kinds do not all grow alike)
@@ -70,6 +71,9 @@ func end() -> void:
 	for f: Friend in pals.values(): f.clear()
 	pals.clear(); by.clear()
 	if own != null: own.end(); own = null
+	for t: HeroTower in towers.values():
+		if is_instance_valid(t): t.leave(); t.queue_free()
+	towers.clear()
 	if en != null and en.crew == self: en.crew = null
 	if you != null: you.out = false
 	now = null; m = null
@@ -85,7 +89,9 @@ const GUNS := ["", "pistol", "shotgun", "rifle", "smg", "sniper", "gl", "lmg", "
 func gun_no(id: String) -> int: return maxi(0, GUNS.find(id))
 func gun_name(i: int) -> String: return GUNS[i] if i > 0 and i < GUNS.size() else "pistol"
 const AT_POST := 61000           # (past everybody's id: 2-N's fixed gun you are at)
+const AT_GUN := 61100            # (...and 최종장1's Vulcan)
 func mount_no() -> int:
+	if you.seat != null: return AT_GUN + int(you.seat.gun.i)
 	if you.post != null: return AT_POST + int(you.post.on.i)
 	var a = _mount if turned else en.animals.m; return int(a.nid) if a != null else 0
 
@@ -93,7 +99,8 @@ func mount_no() -> int:
 ## as many more of them as there are more of us (the owner's 8): each a twin of one who stands there, a step or two away on the
 ## same floor. A boss is one, whatever we are. Called as the stage is peopled (Game.populate's end); drawn from its own numbers
 func crowd() -> void:
-	by.clear(); part.clear(); _count = 0; own = CrewHeap.new(self) if game.world.rampart != null else CrewGiant.new(self) if en.colossus != null else CrewBeasts.new(self) if game.world.style.get("ride", false) else CrewShip.new(self) if game.world.ship != null else CrewKitchen.new(self) if game.world.toy is ToyKitchen else CrewLiving.new(self) if game.world.toy is ToyLiving else CrewToys.new(self) if game.world.toy != null else null
+	if own != null: own.end()      # (최종장2: the stage is peopled anew after its opening film)
+	by.clear(); part.clear(); _count = 0; own = CrewField.new(self) if game.world.field != null else CrewHeap.new(self) if game.world.rampart != null else CrewGiant.new(self) if en.colossus != null else CrewBeasts.new(self) if game.world.style.get("ride", false) else CrewShip.new(self) if game.world.ship != null else CrewKitchen.new(self) if game.world.toy is ToyKitchen else CrewLiving.new(self) if game.world.toy is ToyLiving else CrewToys.new(self) if game.world.toy != null else CrewRaid.new(self) if game.world.airbase != null else null
 	if own != null and own.crowds():
 		ratio = own.ratio()
 		for k in en.list.size(): _enroll(en.list[k], k + 1)
@@ -509,7 +516,7 @@ func chest(id: String) -> void:
 func pay(v: int, e = null) -> int:
 	if not host: return 0
 	if e != null and not _grows(e): return v
-	acc += v * (1.0 / more if e != null and e.minion else float(part.get(e.type, 1.0 / ratio)) if e != null else 1.0 / ratio); var q := int((acc + 0.001) / 100.0) * 100; acc -= q; return q
+	var s := own.pays(e) if own != null and e != null else -1.0; acc += v * (s if s >= 0.0 else 1.0 / more if e != null and e.minion else float(part.get(e.type, 1.0 / ratio)) if e != null else 1.0 / ratio); var q := int((acc + 0.001) / 100.0) * 100; acc -= q; return q
 func rest() -> int: var q := roundi(acc) if host else 0; acc = 0.0; return q
 
 # ---------------- fallen ----------------
@@ -525,6 +532,7 @@ func stand() -> void:
 	if own != null: own.risen(me)
 func quit() -> void:
 	fell = false; gone = true; you.out = true; post([QUIT]); watch = -1; look_on(1)
+	if own != null: own.out()
 ## whom you look on at: the next of those on their feet
 func look_on(step := 1) -> void:
 	var s: Array = pals.keys().filter(func(x: int) -> bool: return pals[x].up()); s.sort()
@@ -550,6 +558,7 @@ func lost(s: int) -> void:
 	if f == null: return
 	f.here = false; f.clear(); _in.erase(s)
 	if own != null: own.gone(s)
+	if towers.has(s): towers[s].told(["end", false])
 	if host and live: post([WHOM, PackedInt32Array(), s])
 	_see_in()
 
@@ -585,6 +594,14 @@ func _nobody() -> void:
 	for f: Friend in pals.values():
 		if f.here and not f.out(): return
 	ended = true; var info := {"coins": coins()}; post([Coop.OVER, "lost", info]); Coop._flush(); m.co.lost(info)
+
+# ---------------- what stage 6 left us (the giant turret, stages 1 to 5) ----------------
+func _tower(s: int) -> HeroTower:
+	if not towers.has(s):
+		var t := HeroTower.new(); t.name = "HeroTower%d" % s; t.of = s; t.game = game; t.en = en; t.you = you; t.fx = fx; t.stand.of = t; en.add_child(t); towers[s] = t
+	return towers[s]
+## you inside a friend's wall of steam, and what comes at you from outside it
+func walled(from: Vector3) -> bool: return towers.values().any(func(t: HeroTower) -> bool: return t.hides(from))
 
 # ---------------- letters ----------------
 func heard(from: int, b: PackedByteArray) -> void:
@@ -633,6 +650,10 @@ func letter(from: int, l: Array) -> void:
 		OWN:
 			if own != null: own.word(from, str(l[1]), l.slice(2))
 		PUSH: applying = true; en.coin_push(l[1], float(l[2]), float(l[3]), float(l[4])); applying = false
+		CRY:
+			if en.cry != null and pals.has(from): en.cry.hear(pals[from].pos, name_of(from))
+		TOWER:
+			if pals.has(from) and HeroTower.joins(game): _tower(from).told(l.slice(1))
 
 # ---------------- each frame (Main._process, whatever its state in the fight) ----------------
 func step(dt: float) -> void:
@@ -647,6 +668,7 @@ func step(dt: float) -> void:
 	if ended: return
 	if host: _choose(dt); _roll(dt); _nobody()
 	_places(dt)
+	for t: HeroTower in towers.values(): t.update(dt)
 	if own != null: own.step(dt)
 	if not _woke.is_empty(): post([ALARM, _woke]); _woke = PackedInt32Array()
 	if not _born.is_empty(): _births()

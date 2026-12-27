@@ -20,6 +20,8 @@ extends Node3D
 ## your place, which stands at the turret's side and passes every blow on to it (Enemies.update: lure, then back).
 ## Held by Enemies (turret), as 응애 is (pal): made by Game.begin, gone with the fight. The turret's body as the enemies meet it
 ## is Enemies.tower, while one stands.
+## 협동 (1.114.0): a friend's stands on your copy too (of: whose; Crew.towers): seen, in the way, shooting and steaming as his
+## does, its wall yours to stand behind; what it does to them, what they do to it and when it ends is his copy's to say.
 
 const K := 1000.0 / 225.0           # how much more there is of you than of a dwarf (Player.MAX_HP, Races.LIST.dwarf.hp)
 const SPEED := 60.0                 # its missiles (RealmKit._dome's)
@@ -42,6 +44,7 @@ var rig: TurretArt.Rig; var bar: HpBar; var dome: UltArt.Area = null   # (its wa
 var _old: Array = []                # those folding away or lying broken, till they are gone
 var _thin: Array = []               # their walls, thinning out
 var _bolt_t := 0.0; var _look_t := 0.0; var _steam_t := 0.0
+var of := -1; var _told := 1.0      # 협동: whose it is, if a friend's; the health last told of yours
 
 ## You as one who goes for the turret finds you: at its side nearest him, and what he does to you done to it
 class Stand:
@@ -102,29 +105,48 @@ func _build() -> void:
 	gauge = 0.0; built += 1; hp = most(); left = float(U().t); _bolt_t = float(U().every); _look_t = 0.0; _steam_t = 0.5; near = null
 	var P := you.pos; var from := Vector3(P.x, Phys.ground_at(P.x, P.y + 0.05, P.z, Player.R), P.z)   # (in the air: on the ground under you)
 	var sp := RuneTower.spot(from, Player.R, Vector3(-sin(you.yaw), 0, -cos(you.yaw)), _bad)
-	body = RuneTower.Body.new(); body.pos = sp.at; body.k = float(sp.k); body.strike = hurt; en.tower = body
-	if bool(sp.solid):   # (whoever stands there is moved out to its side: nobody walks through it)
+	_raise(sp.at, float(sp.k), float(sp.yaw), bool(sp.solid)); en.tower = body; _told = 1.0
+	you.shake = maxf(you.shake, 0.2); en.noise(body.pos, 25.0)
+	game.say_feed("거대 룬 포탑을 세웠습니다 · %d초" % roundi(left))
+	if en.crew != null and en.crew.live: en.crew.post([Crew.TOWER, "up", body.pos, body.k, float(sp.yaw), bool(sp.solid)])
+func _raise(at: Vector3, k: float, yaw: float, solid: bool) -> void:
+	body = RuneTower.Body.new(); body.pos = at; body.k = k; body.strike = hurt
+	if solid:   # (whoever stands there is moved out to its side: nobody walks through it)
 		body.box = RuneTower.stand(body.pos, body.k, {"tower": body})
 		you.pos = RuneTower.out_of(you.pos, Player.R, Player.HEIGHT, body.box)
 		for e in en.list:
 			if e.alive and not e.fly and not e.ridden and not e.giant: e.pos = RuneTower.out_of(e.pos, e.R, e.H, body.box)
 	if is_instance_valid(rig_root()): _retire(true)
-	rig = TurretArt.make("us", body.k, fx); add_child(rig.root); rig.place(body.pos, float(sp.yaw))
+	rig = TurretArt.make("us", body.k, fx); add_child(rig.root); rig.place(body.pos, yaw)
 	bar = HpBar.new(HpBar.OURS); bar.base = 1.7; bar.top_level = true; add_child(bar); bar.global_position = body.pos + Vector3(0, body.top() + 0.4, 0)
 	UltArt.plain = en.gfx <= 0; dome = UltArt.Area.new("dome", false, float(U().r), HIGH, UltArt.flat(float(U().reach), TurretArt.EYE * body.k - 1.0)); add_child(dome); dome.step(body.pos, 1.0, left, 0.0)
-	Snd.play("rm_ult_dwarf", 1.0, body.pos); Snd.play("tw_build", 0.9, body.pos); you.shake = maxf(you.shake, 0.2); en.noise(body.pos, 25.0)
-	game.say_feed("거대 룬 포탑을 세웠습니다 · %d초" % roundi(left))
+	Snd.play("rm_ult_dwarf", 1.0, body.pos); Snd.play("tw_build", 0.9, body.pos)
+
+## a friend's, as his copy tells it: set up, so much of its health left, over with
+func told(l: Array) -> void:
+	match str(l[0]):
+		"up":
+			if body != null: _end(false)
+			hp = most(); left = float(U().t); _bolt_t = float(U().every); _look_t = 0.0; _steam_t = 0.5; near = null
+			_raise(l[1], clampf(float(l[2]), 0.2, 1.5), float(l[3]), bool(l[4])); game.say_feed("%s 거대 룬 포탑을 세웠습니다" % Races.josa(en.crew.name_of(of), "이가"))
+		"hp":
+			if body != null: hp = most() * clampf(float(l[1]), 0.001, 1.0)
+		"end":
+			if body != null: _end(bool(l[1]))
 
 func rig_root() -> Node3D: return rig.root if rig != null else null
 
 ## its time is up, or they broke it
 func _end(broken: bool) -> void:
-	body.up = false; RuneTower.gone(body.box); body.box = null; en.tower = null
-	for e in en.list: e.at_tower = false; e.tower_t = 0.0
+	body.up = false; RuneTower.gone(body.box); body.box = null
+	if of < 0:
+		en.tower = null
+		for e in en.list: e.at_tower = false; e.tower_t = 0.0
+		if en.crew != null and en.crew.live: en.crew.post([Crew.TOWER, "end", broken])
 	Snd.play("tw_fall" if broken else "tw_fold", 0.8, body.pos)
 	if broken:
 		if you.pos.distance_to(body.pos) < 16.0: you.shake = maxf(you.shake, 0.4)
-		game.say_feed("거대 룬 포탑이 부서졌습니다")
+		game.say_feed(("" if of < 0 else en.crew.name_of(of) + "의 ") + "거대 룬 포탑이 부서졌습니다")
 	body = null; near = null
 	_retire(not broken)
 func _retire(folds: bool) -> void:
@@ -137,7 +159,9 @@ func _retire(folds: bool) -> void:
 ## the fight is over with, or another begins: all of it out of the world (Enemies.clear)
 func leave() -> void:
 	if body != null: body.up = false; RuneTower.gone(body.box); body = null
-	en.tower = null; you.cover = Callable(); shots.clear(); near = null
+	shots.clear(); near = null
+	if of >= 0: return
+	en.tower = null; you.cover = Callable()
 	back()
 
 # ---------------- each frame ----------------
@@ -152,9 +176,11 @@ func update(dt: float) -> void:
 		var a: UltArt.Area = _thin[i]
 		a.step(a.position, 1.0, 0.0, dt)
 		if a.done: a.queue_free(); _thin.remove_at(i)
-	if body == null: _charge(float(Races.GAUGE.sec) * dt); return
+	if body == null and of < 0: _charge(float(Races.GAUGE.sec) * dt)
+	if body == null: return
 	left -= dt
-	if hp <= 0.0 or left <= 0.0: _end(hp <= 0.0); return
+	if hp <= 0.0 or left <= (0.0 if of < 0 else -1.0): _end(hp <= 0.0); return   # (a friend's: when his copy says so, or a second late)
+	if of < 0 and en.crew != null and absf(health() - _told) > 0.004 and en.crew.beat % 30 == 0: _told = health(); en.crew.post([Crew.TOWER, "hp", _told])
 	var at := body.pos + Vector3(0, TurretArt.EYE * body.k, 0)
 	if inside(you.pos) and you.hp > 0.0: you.ward = minf(maxf(you.ward, you.ward_max()), you.ward + float(U().shield) * K * dt)
 	_steam_t -= dt
@@ -176,7 +202,8 @@ func update(dt: float) -> void:
 func inside(p: Vector3) -> bool:
 	return body != null and Vector2(p.x - body.pos.x, p.z - body.pos.z).length() <= float(U().r) and p.y > body.pos.y - 1.5 and p.y < body.pos.y + HIGH
 ## a blow on you: a fifth less when it comes from outside the wall while you are inside (Player.hurt)
-func cover(dmg: float, from: Vector3) -> float: return dmg * float(U().cut) if inside(you.pos) and not inside(from) else dmg
+func cover(dmg: float, from: Vector3) -> float: return dmg * float(U().cut) if hides(from) or (en.crew != null and en.crew.walled(from)) else dmg
+func hides(from: Vector3) -> bool: return inside(you.pos) and not inside(from)
 
 ## whom it may shoot at and scald: one of theirs you could lock on to (alive, in sight's reach, not caged, not hidden), no
 ## calm beast (nor the one you ride), and in stage 5's team modes not your own side's toys
@@ -226,6 +253,7 @@ func _fly(dt: float) -> void:
 		if hit and not wall and fair(e): struck_n += 1; _wound(e, float(U().bolt), s.p, d, false, "turret")
 
 func _wound(e: Enemies.Foe, dmg: float, at: Vector3, dir: Vector3, quiet: bool, why: String) -> void:
+	if of >= 0: return
 	var was := en.cause; var y := en.yours; en.cause = why; en.yours = false
 	en.damage(e, dmg, at, dir, false, quiet); en.cause = was; en.yours = y
 
@@ -240,7 +268,7 @@ func _scald(secs: float) -> void:
 
 # ---------------- what they do to it ----------------
 func hurt(dmg: float, at: Vector3, _from: Vector3) -> void:
-	if body == null or hp <= 0.0 or dmg <= 0.0: return
+	if body == null or hp <= 0.0 or dmg <= 0.0 or of >= 0: return
 	lost += minf(dmg, hp); hp = maxf(0.0, hp - dmg); rig.struck(at)
 	if randf() < 0.35: Snd.play("metal", 0.5, at)
 ## where on its pillar someone strikes it from there

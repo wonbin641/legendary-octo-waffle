@@ -699,12 +699,15 @@ func on_kill(e: Enemies.Foe, weak: bool) -> void:
 ## by: the number of the gun a hired man brought it down with (0: you): what they bring down pays as yours does
 func raid_kill(what: String, base: int, big: bool, counts: bool, by := 0) -> void:
 	if ended: return
+	var crew := enemies.crew; var mine := by == 0 and (crew == null or crew.who < 0)   # (협동: a friend's is no doing of yours)
 	stats.kills += 1; if counts: kills += 1
+	if mine: stats.own = int(stats.get("own", 0)) + 1
 	var pay := 0 if replay else base * Store.PAY
-	Store.save.money += pay; stats.earned += pay; Store.persist(); Snd.play("kill", 1.0 if by == 0 else 0.35)
-	if pay > 0: Snd.play("coin", 1.0 if by == 0 else 0.5); _say(on_pay, [pay])
+	if crew != null: pay = (crew.own as CrewRaid).pay(pay)
+	Store.save.money += pay; stats.earned += pay; Store.persist(); Snd.play("kill", 1.0 if mine else 0.35)
+	if pay > 0: Snd.play("coin", 1.0 if mine else 0.5); _say(on_pay, [pay])
 	if big: player.punch(-0.5); _say(banner, [what + " 격추" + (" · +" + Store.won(pay) if pay > 0 else ""), "떨어지는 잔해를 조심하세요" if stage == Store.ST_FINAL else "", 1.8])
-	_say(feed, [("%d번 발칸 · " % by if by > 0 else "") + what + (" 처치" if what == "낙하산병" else " 격추"), pay, big])
+	_say(feed, [("%d번 발칸 · " % by if by > 0 else "" if mine else crew.name_of(crew.who) + " · ") + what + (" 처치" if what == "낙하산병" else " 격추"), pay, big])
 
 ## a broken crate: a health potion (10% of max health); in the zombie village, where there is no health, always an antidote instead
 func on_crate(c: Dictionary) -> void:
@@ -819,7 +822,8 @@ func _keep_record(key: String) -> void:
 	var had: bool = Store.save.best.has(key)
 	stats.rec = key; stats.coins = conts; stats.rank = -1 if Store.no_record() else Store.rec_add(key, conts, int(stats.time))
 	stats.record = had and int(stats.rank) == 0
-	if enemies.crew != null and not Store.no_record(): Store.crew_put(key, conts, int(stats.time), enemies.crew.coins())   # (협동: who used how many of them)
+	var them: Array = world.field.fight.named if world.field != null else enemies.crew.coins() if enemies.crew != null else []   # (협동: who used how many of them)
+	if not them.is_empty() and not Store.no_record(): Store.crew_put(key, conts, int(stats.time), them)
 
 ## a stage of 6 won: one more of the run's, if it was won as the people sworn to (stage 6's law, 1.101.0: Law; not with 무적 on
 ## without developer mode, which keeps no record either). For the result sheet, stats.law: {race, done, of, end: the run is done}

@@ -15,6 +15,7 @@ const SLEW := 2.1; const LIFT := 1.5; const LOW := -0.13; const HIGH := 1.40    
 const RELOAD := 60.0; const HOT_T := 6.0; const COOL_T := 4.0; const CALM := 0.35   # s for a fresh belt; s of fire to too hot, s from there to cold; cool enough to go on
 const EYE := Vector3(0.0, 1.82, -0.92); const MOUTH := Vector3(0.0, 1.10, 3.35)     # (the eye high enough that the gun, level, leaves the middle of the screen free: at 1.62 it hid 38% of it)
 const ZOOM := 3.0; const SPREAD := 0.0026
+const GHOST := 8          # (협동: added to the gun's number: a round of another copy's, seen here and meeting nobody)
 const NEAR := 3.0; const BACK := 2.25; const EASE := 0.38; const SURE := 2.5        # how near a gun you are at it; how far behind it you get down; s the eye takes there; s in which a second press means it
 var ab: Airbase; var raid; var player: Player; var guns: Guns; var game
 var gun: Mount = null; var on := true       # the gun you sit at, or sat at last; whether you sit at it
@@ -91,9 +92,9 @@ func gone() -> void:
 func reset() -> void:
 	R.seed = 2308; zoom = 0.0; _want = Vector2.ZERO; _who = null; lead = Vector3.INF; lead_on = null; rt.fill(-99.0); rw.fill(null); _ask = ""; _ease = 0.0; men.clear()
 	for i in N + THEIRS: tr.set_instance_transform(i, AirBoom.NONE)
-	for m in ab.posts: m.reset(); m.man = null; m.own(m.i == 0 or Battery.guns().has(m.i))
-	for m in ab.posts: if m.i > 0 and m.owned and men.size() < Battery.men(): var g := Gunner.new(self, men.size()); g.man(m); men.push_back(g)
-	gun = ab.posts[0]; sit(gun, false)
+	for m in ab.posts: m.reset(); m.man = null; m.own(m.i == 0 or Battery.guns().has(m.i) or raid.co != null and raid.co.ours(m.i))
+	for m in ab.posts: if m.i > 0 and m.owned and men.size() < Battery.men() and (raid.co == null or not raid.co.ours(m.i)): var g := Gunner.new(self, men.size()); g.man(m); men.push_back(g)
+	gun = ab.posts[0 if raid.co == null else raid.co.place()]; sit(gun, false)
 
 ## something bought in 출동 준비: the ridge was set up already, and nothing has begun
 func bought() -> void: if raid != null and raid.t <= 0.0 and player != null: reset()
@@ -123,7 +124,8 @@ func _told(m: Mount, what: String) -> void: if raid != null: raid.heard(what, m)
 func sit(m: Mount, show := true) -> void:
 	var was := gun; _from = you(); _ease = EASE if show and player.calm_k > 0.0 else 0.0; gun = m; on = true; _want = Vector2(player.yaw, player.pitch); _who = null; _ask = ""; player.seat = self
 	guns.none = true; guns.trigger = false; guns.ads_held = false; guns.reload_t = 0.0; guns.melee_on = false; player.jet_end()
-	if m.man != null:
+	if raid != null and raid.co != null: raid.co.sat(m)      # (협동: who goes where, the hired men too, is the host's copy's to say)
+	elif m.man != null:
 		var g := m.man; m.man = null; var to: Mount = was if was != m and was.owned and was.man == null else null
 		for q: Mount in ab.posts: if to == null and q != m and q.owned and q.man == null: to = q
 		if to != null: g.send(to)
@@ -132,6 +134,7 @@ func sit(m: Mount, show := true) -> void:
 ## out of it: behind the gun, on your feet, your own gun in hand
 func off() -> void:
 	if not on: return
+	if raid.co != null: raid.co.left(gun)
 	var from := eye(); on = false; zoom = 0.0; lead = Vector3.INF; lead_on = null; on_it = false; _ask = ""; player.seat = null; player.pos = gun.at + Vector3(0, 0, BACK); player.vel = Vector3.ZERO; player.grounded = true; player.sens_mul = 1.0; player.ads = 0.0
 	guns.trigger = false; guns.ads_held = false; guns.none = guns.slots.is_empty(); player.come_from(from, EASE); Snd.play("f1_down", 0.6, null, true)
 	if not said_off: said_off = true; game.say_hint("탄띠는 내려와 있어도 갈립니다 · 다른 발칸에 앉거나 새로 살 수 있습니다", 4.0)
@@ -145,21 +148,23 @@ func here() -> Mount:
 ## what E would do there, and what T would, in words ("": nothing)
 func act() -> String:
 	if on: return "내리기"
-	var m := here(); if m == null: return ""
+	var m := here(); if m == null or m.by >= 0 or not m.owned and raid.co != null and not raid.co.leads: return ""      # (협동: a friend's at it; and guns are the host's to buy)
 	if m.owned: return "%d번 발칸에 앉기" % m.n
 	return "한 번 더: %d번 발칸을 삽니다" % m.n if asked("gun%d" % m.i) else "%d번 발칸 사기 · %s" % [m.n, Store.won(Battery.price("gun"))]
 func hire_act() -> String:
-	var m := here(); if m == null or not m.owned or m.man != null or m.i > 0 and Battery.idle() <= 0 or m.i == 0: return ""
+	var m := here(); if m == null or not m.owned or m.man != null or m.i > 0 and Battery.idle() <= 0 or m.i == 0 or m.by >= 0 or raid.co != null and not raid.co.leads: return ""
 	return "한 번 더: 군인을 고용합니다" if asked("man") else "군인 고용 · " + Store.won(Battery.price("man"))
 ## E (or its button)
 func press() -> void:
 	if on: off(); return
 	var m := here(); if m == null: return
+	if raid.co != null and raid.co.taken(m): return
 	if m.owned: sit(m); return
 	var no := Battery.why_not("gun"); if no != "": game.say_hint(no, 1.8); Snd.play("empty"); return
 	if not sure("gun%d" % m.i): Snd.play("ui_tick"); return
 	if Battery.buy("gun", m.i) == "": return
 	game.stats.spent = int(game.stats.get("spent", 0)) + Battery.of_run
+	if raid.co != null: raid.co.say(["gun", m.i])
 	m.reset(); m.own(true, true); game.say_feed("%d번 발칸을 샀습니다 · 군인을 고용하지 않으면 혼자 서 있습니다" % m.n)
 ## T (or its button)
 func press_hire() -> void:
@@ -170,7 +175,9 @@ func press_hire() -> void:
 	game.stats.spent = int(game.stats.get("spent", 0)) + Battery.of_run
 	hire(m); game.say_feed("군인 고용 · %d번 발칸으로 갑니다" % m.n)
 ## a man for a gun: up from behind the ridge
-func hire(m: Mount) -> void: var g := Gunner.new(self, men.size()); men.push_back(g); g.come(m, Vector3(m.at.x + 5.25 * (-1.0 if m.at.x > 0.0 else 1.0), 11.0, 15.0))
+func hire(m: Mount) -> void:
+	if raid != null and raid.co != null and raid.co.leads: raid.co.say(["hire", m.i])
+	var g := Gunner.new(self, men.size()); men.push_back(g); g.come(m, Vector3(m.at.x + 5.25 * (-1.0 if m.at.x > 0.0 else 1.0), 11.0, 15.0))
 
 ## Player.update hands your place, your eye and the camera over to the seat
 func hold(p: Player, dt: float, cam: Camera3D, time: float) -> void:
@@ -197,7 +204,8 @@ func update(dt: float) -> void:
 		if on and m == gun:
 			pull = live and (guns.trigger or (guns.auto_fire and on_it))
 			if pull and not m.ready() and _dry <= 0.0 and guns.trigger: _dry = 0.5; Snd.play("empty")
-		elif m.man != null: pull = live and m.man.fire and m.man.state == "sit"
+		elif m.led: pull = m.fire      # (협동: by a friend, or a man of the host's: as his copy tells it)
+		elif m.man != null: pull = (live or raid.co != null and not game.ended) and m.man.fire and m.man.state == "sit"
 		if m.owned or m.cover.moving: m.step(dt, pull, _shot)
 	_fly(dt)
 	for m: Mount in ab.posts: m.show(dt, Gfx.fplus or m == gun)
@@ -223,7 +231,7 @@ func _shot(q: Mount, late: float) -> void:
 	if yours and t != null: far = clampf(lead.distance_to(e), 60.0, V * LIFE)
 	elif t != null: far = clampf(t.at.distance_to(e), 60.0, V * LIFE)
 	var s := SPREAD; var d := (e + q.way() * far - m).normalized(); d = (d + Vector3(R.randfn(0.0, s), R.randfn(0.0, s), R.randfn(0.0, s)) * 0.6).normalized()
-	ro[_i] = m; rd[_i] = d; rt[_i] = now - late; rg[_i] = INF if d.y >= -0.001 else (0.2 - m.y) / d.y / V; rm[_i] = q.i; rw[_i] = null if yours else raid.list.filter(func(f) -> bool: return f.live and d.angle_to(f.at - m) < 0.12)
+	ro[_i] = m; rd[_i] = d; rt[_i] = now - late; rg[_i] = INF if d.y >= -0.001 else (0.2 - m.y) / d.y / V; rm[_i] = q.i + (GHOST if q.led else 0); rw[_i] = null if yours else [] if q.led else raid.list.filter(func(f) -> bool: return f.live and d.angle_to(f.at - m) < 0.12)
 	tr.set_instance_transform(_i, Transform3D(Basis(d, Vector3(rt[_i], minf(LIFE, rg[_i]), V), Vector3(26.0, 0.055, 1.0 if _i % 3 == 0 else 0.0)), m)); _i = (_i + 1) % N
 	var little: bool = bool(Store.settings.get("flashLess", false)); ab.boom.glow_at(m + d * 0.5, Vector3.ZERO, 0.045, randf_range(0.36, 0.62) * (0.6 if little else 1.0), 0.4, AirBoom.FLASH)
 	if _i % 3 == 0: ab.boom.soft_at(m + d * 0.8, d * 9.0 + Vector3(0, 0.6, 0), randf_range(0.6, 1.1), 0.30, 3.2, AirBoom.FLAK)
@@ -267,7 +275,7 @@ func struck(f, dmg: float, p: Vector3, by := 0) -> void:
 func _ground(p: Vector3, of := 0) -> void:
 	p.y = maxf(AirbaseArt.lay(p.x, p.z), 0.0); var sea := AirbaseArt.uv(p); if sea.y < AirbaseArt.shore(sea.x) + 4.0: ab.boom.splash(p, 0.5); return
 	ab.boom.soft_at(p + Vector3(0, 0.4, 0), Vector3(randf_range(-1, 1), 4.5, randf_range(-1, 1)), 1.0, 0.7, 1.8, AirBoom.DUST); ab.boom.glow_at(p, Vector3.ZERO, 0.08, 1.4, 0.0, AirBoom.FLASH)
-	if raid != null: raid.splash(p, 2.6, 0 if on and ab.posts[of] == gun else ab.posts[of].n)
+	if raid != null and of < GHOST: raid.splash(p, 2.6, 0 if on and ab.posts[of] == gun else ab.posts[of].n)
 
 ## what they shoot back: a streak from p along d for `life` s at `v` m/s
 func theirs(p: Vector3, d: Vector3, v: float, life: float) -> void:

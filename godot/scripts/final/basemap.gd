@@ -43,6 +43,7 @@ static func draw(tac: TacMap, ci, r: Rect2) -> void:
 	ci.draw_colored_polygon(PackedVector2Array([g + Vector2(0, -9.0) * u, g + Vector2(7.0, 7.0) * u, g + Vector2(-7.0, 7.0) * u]), TacMap.ME); var n := AirbaseArt.uv(Vector3(float(AirbaseArt.NOOK[0]), 0, float(AirbaseArt.NOOK[1]))) * 1.6; var c1: Vector2 = at.call(n.x, n.y); ci.draw_circle(c1, maxf(2.5, 4.0 * u), CREW)
 	if named: tac._tag(ci, "발칸포 · 내 자리", g.x, g.y + 18.0 * big, big, TacMap.ME); tac._tag(ci, "신궁", c1.x, c1.y - 12.0 * big, big, CREW)
 	if named: tac._tag(ci, "활주로", at.call(-196.0, AirbaseArt.RUN_V).x, at.call(0.0, AirbaseArt.RUN_V).y, big, Color("dfe3dd")); tac._tag(ci, "동해", at.call(-230.0, 0.0).x, at.call(0.0, -425.0).y, big, Color("cfe4ea"))
+	tac.pals(ci, func(x: float, z: float) -> Vector2: var q := AirbaseArt.uv(Vector3(x, 0, z)); return at.call(q.x, q.y), big)
 	ci.draw_rect(r, Color(236 / 255.0, 230 / 255.0, 216 / 255.0, 0.5), false, maxf(1.0, 1.2 * u))
 	# north, and how long a hundred metres is
 	var e := 9.0 * big; ci.draw_rect(Rect2(o.x + e, o.y + e, 30.0 * big, 34.0 * big), TacMap.CHIP); var m := o + Vector2(e + 15.0 * big, e + 21.0 * big); var up := Vector2(-0.707, -0.707); _arrow(ci, m - up * 8.0 * big, m + up * 9.0 * big, TacMap.INKC, 1.8 * big, 6.0 * big); tac._text(ci, tac.f_mono, "N", m.x + 7.0 * big, m.y - 12.0 * big, roundi(11.0 * big), TacMap.INKC)

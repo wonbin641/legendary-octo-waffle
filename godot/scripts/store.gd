@@ -398,7 +398,7 @@ var away := false
 var home := {}
 var guest_coins := 0; var lent_coins := 0
 var _host_dev := false; var _own_set := {}
-const GUESTS := ["mode", "top", "cleared", "owned", "law", "custom", "best", "flak", "toys", "loadout"]   # what of the host's progress the others play on
+const GUESTS := ["mode", "top", "cleared", "owned", "law", "custom", "best", "flak", "toys", "loadout", "asl"]   # what of the host's progress the others play on
 const STAGE_SET := ["toyMode", "realmMode", "altarMode", "raidDiff"]   # ...and of his settings what a stage goes by
 func for_guests() -> Dictionary:
 	var d := {"dev": bool(settings.get("dev", false))}
@@ -718,6 +718,7 @@ func _rec_fix() -> void:
 ## between them; a record's key: "coins,seconds,day|name.coins|name.coins;..."}, a name as its place in who. Kept in step with rec
 ## (what is no longer among its five goes), and small: the account's server takes 16 KB of a save
 const CREW_NAMES := 64
+const CREW_IN := 8      # in one clear at the most (최종장2, won over several evenings: Assault.them)
 func _crew_read() -> Dictionary:
 	var c = save.get("crew"); var out := {}
 	if not (c is Dictionary) or not (c.get("who") is String): return out
@@ -727,7 +728,7 @@ func _crew_read() -> Dictionary:
 		var L := []
 		for one: String in (c[key] as String).split(";", false):
 			var q := one.split("|"); var r := rec_read(q[0]); var them := []
-			for i in range(1, mini(q.size(), Coop.MOST + 1)):
+			for i in range(1, mini(q.size(), CREW_IN + 1)):
 				var n := q[i].split(".")
 				if n.size() == 2 and n[0].is_valid_int() and n[1].is_valid_int() and int(n[0]) >= 0 and int(n[0]) < who.size() and int(n[1]) >= 0 and int(n[1]) < 10000: them.push_back([who[int(n[0])], int(n[1])])
 			if r.size() == 1 and not them.is_empty(): L.push_back([r[0], them])

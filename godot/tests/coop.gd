@@ -9,6 +9,9 @@ extends "res://tests/bench.gd"
 ##   --relay=ws://127.0.0.1:8787   not straight to each other but over the internet's relay (node server/test/coop.test.mjs --serve=8787)
 ##   --give=5000,2   what the host hands each of them before the start       --look   nobody plays: they stand there
 ##   --near=6   they go on to within so many metres of what they shoot at (26; a flamethrower needs it)
+##   --fast=4   the fight four times as fast as the clock (only where a frame's work is small: 최종장1), the seconds then the fight's
+##   --coins=9   each of them has so many, and uses one two seconds after he falls (what he used is in the log: how hard it was)
+##   --mode=hard   the host's game in 하드모드       --guns=1,2 --men=1   최종장1's Vulcans that are his, and the men for them
 ##   --draw=8,14,20 --shot=/tmp/p   pictures at those seconds (needs a window): /tmp/p-0-8.png
 var log_ := {"track": [], "said": [], "acts": []}; var acts: Array = []; var me := 0; var n_ := 2; var t0 := 0; var due_shots: Array = []
 
@@ -24,9 +27,12 @@ func _ready() -> void:
 	main = load("res://main.tscn").instantiate(); add_child(main); await get_tree().process_frame
 	Store.save = Store.save0(); var gs: PackedStringArray = str(o.gun).split(",")
 	if me == 0:
+		if o.has("mode") and str(o.mode) != Store.mode(): Store.set_mode(str(o.mode))
+		if o.has("guns"): Store.save.flak = {"guns": Array(str(o.guns).split(",", false)).map(func(x: String) -> int: return int(x)), "men": int(o.get("men", "0"))}
 		Store.save.owned = Array(gs); Store.save.loadout = [gs[0], "pistol", null, null, null, null, null]; Store.save.money = 100000; Store.save.items.vest = 10; Store.save.items.helmet = 1
 		if gs.size() > 1: Store.save.loadout[1] = gs[1]
 	else: Store.save.money = 777 + me
+	Store.fix_save(); if o.has("coins"): Store.save.coin.d0 = int(Store.save.coin.d0) - int(o.coins) * n_; if str(o.give) == "": o.give = "0," + str(o.coins)
 	Store.fix_save(); Store.settings.coopName = ["방장", "가나", "다라", "마바"][me]; Store.settings.hero = ["man", "woman", "man", "woman"][me]; Store.settings.dev = false; Store.settings.god = false
 	log_.me = me; log_.before = {"money": Store.save.money, "coins": Store.coins(), "cleared": Store.save.cleared.duplicate()}
 	main.look_mode = "drag"; main.guns.look_mode = "drag"   # (no window to lock the mouse in)
@@ -81,13 +87,18 @@ func _together(secs: float) -> void:
 	var g = main.game; var pl = main.player; var en = main.enemies; var c: Crew = Coop.crew; t0 = Time.get_ticks_usec(); _t1 = t0; var ms := PackedFloat32Array(); var was := -1; var i := 0
 	var path_t := 0.0; var path := Vector2.ZERO; var side := KEY_A; var side_t := 0.0; var last := Vector3.ZERO; var stuck := 0.0; var up0 := Coop.wire.up; var down0 := Coop.wire.down; var pk0 := Coop.wire.packs
 	log_.me = Coop.me   # (the seat: they need not come in in the order of their numbers)
+	var fast := float(o.get("fast", "1")); Engine.time_scale = fast; Engine.max_fps = roundi(60 * fast)
 	log_.n = en.list.size(); log_.goal = g.goal; log_.hp = en.list.slice(0, 12).map(func(e) -> float: return e.max_hp); log_.pay = 0
-	while Time.get_ticks_usec() - t0 < secs * 1e6 and Coop.crew == c:
-		var now := Time.get_ticks_usec(); var dt := clampf((now - _t1) / 1e6, 0.001, 0.1); _t1 = now; i += 1; var t := (now - t0) / 1e6
+	while (Time.get_ticks_usec() - t0) * fast < secs * 1e6 and Coop.crew == c:
+		var now := Time.get_ticks_usec(); var dt := clampf((now - _t1) * fast / 1e6, 0.001, 0.1); _t1 = now; i += 1; var t := (now - t0) * fast / 1e6
+		if o.has("fast") and g.ended: break
 		while not acts.is_empty() and t >= float(acts[0][0]): var a: Array = acts.pop_front(); log_.acts.push_back([snappedf(t, 0.01), a[1]]); _act(str(a[1]), str(a[2]))
 		if Coop.crew != c: break
 		if o.has("immortal"): pl.invuln = 9.0; g.infected = false; g.poison_t = 0.0
-		if main.state == "playing" and not g.ended and not o.has("look"):
+		if o.has("coins") and main.state == "cont" and main.cont_age > 2.0: main.cont_use()
+		if main.world.airbase != null: _man_gun(dt)
+		elif main.world.field != null: _on_foot(dt)
+		elif main.state == "playing" and not g.ended and not o.has("look"):
 			var eye: Vector3 = main.cam.global_position; var e = _hunted(en, eye) if i % 6 == 0 or cur == null or not cur.alive else cur
 			if int(main.guns.st().mag) == 0: _tap(KEY_R)
 			if e != null:
@@ -106,10 +117,10 @@ func _together(secs: float) -> void:
 		elif main.state == "cutscene": main.cut.skip()
 		var a := Time.get_ticks_usec(); main._process(dt); ms.push_back((Time.get_ticks_usec() - a) / 1000.0)
 		if not due_shots.is_empty() and t >= float(due_shots[0]): await _shot(int(due_shots.pop_front()))
-		var q := int(Time.get_unix_time_from_system() * 4.0)
+		var q := int(Time.get_unix_time_from_system() * 4.0 * fast)
 		if q != was and Coop.crew == c: was = q; _note_down(q, c)
 		await get_tree().process_frame
-	_let_go(); var w := (Time.get_ticks_usec() - t0) / 1e6
+	_let_go(); var w := (Time.get_ticks_usec() - t0) * fast / 1e6; Engine.time_scale = 1.0; Engine.max_fps = 60
 	log_.work = _spread(ms); log_.secs = snappedf(w, 0.1); log_.frames = ms.size(); log_.state = main.state; log_.result = g.result; log_.stats = g.stats.duplicate(); log_.conts = g.conts; log_.kills = g.kills; log_.crew = c.stats
 	if Coop.wire != null: log_.up = snappedf((Coop.wire.up - up0) / w / 1024.0, 0.1); log_.down = snappedf((Coop.wire.down - down0) / w / 1024.0, 0.1); log_.packs = snappedf((Coop.wire.packs - pk0) / w, 0.1)
 	if Coop.state == "fight" and str(o.get("stay", "")) == "": main.co.home(); await _until(func() -> bool: return false, 0.6)
@@ -117,6 +128,142 @@ func _together(secs: float) -> void:
 	await _until(func() -> bool: return false, 0.5 if me > 0 else 1.5)
 	if Coop.state != "": Coop.leave()
 	log_.after = {"money": Store.save.money, "coins": Store.coins(), "cleared": Store.save.cleared.duplicate(), "rec": Store.save.get("rec", {}), "crew": Store.save.get("crew", {}), "away": Store.away, "lent": Store.save.get("lent", 0)}
+
+## 최종장1: at the Vulcan, with tests/raid_bot.gd's hand (--skill=0..1; --stay: in the seat while its belt is changed as well): whom, by how near they
+## are to doing harm (each of us sees it a little differently, so that all do not go for the same one); the crosshair after the mark; off to
+## a loaded gun with nobody at it while his own has none
+var _gt = null; var _gr := 0.0; var _gn := 0.0; var _goff := Vector2.ZERO; var _gwas := Vector2.ZERO; var _gon = null; var _grate := Vector2.ZERO; var _gto: Mount = null; var _gway: Array = []; var GR := RandomNumberGenerator.new()
+func _man_gun(dt: float) -> void:
+	var raid: AirRaid = main.world.airbase.raid; var seat := raid.seat; var pl: Player = main.player; var skill := float(o.get("skill", "0.7"))
+	if main.state != "playing" or main.game.ended or o.has("look"): _fire(false); _key(KEY_W, false); return
+	_gr -= dt; _gn -= dt
+	if _gt == null or not _gt.live or _gr <= 0.0:
+		_gr = 0.9; var best = null; var b := 1e9
+		for f in raid.list:
+			if not f.live or (_hunt != "" and f.kind != _hunt): continue
+			var d: float = f.at.distance_to(pl.pos); if d > ((1900.0 if f.heavy else 1500.0) if seat.on else 240.0): continue
+			var s: float = d * (0.45 if f.kind == "msl" else 0.6 if f.state == "dive" else 1.6 if f.heavy else 1.4 if f.kind == "man" else 1.0) * (0.75 if f == _gt else 1.0) * (0.75 + 0.5 * fposmod(sin(f.id * 12.9898 + Coop.me * 78.233) * 43758.5, 1.0))
+			if s < b: b = s; best = f
+		if best != _gt:
+			_goff = Vector2(GR.randf_range(-1, 1), GR.randf_range(-1, 1)) * lerpf(0.16, 0.05, skill); _gt = best
+			if best != null: _gn = lerpf(1.1, 0.2, skill) * (1.0 if Flak.dir(pl.yaw, pl.pitch).angle_to((best.at - seat.you()).normalized()) > 0.7 else 0.4)
+	_goff *= exp(-dt * lerpf(1.6, 4.0, skill)); var fire := false
+	if seat.on and seat.reload_t <= 0.0 and raid.lull() > 0.0 and seat.belt < 560: seat.want_reload(); seat.want_reload()
+	if _to_vulcan(seat, raid, pl, dt): _fire(false); return
+	if _gt != null and _gn <= 0.0:
+		var there: Vector3 = seat.lead if seat.lead_on == _gt else _gt.at; var d := (there - seat.you()).normalized(); var at := Vector2(atan2(-d.x, -d.z), asin(clampf(d.y, -1, 1)))
+		_grate = _grate.lerp(Vector2(wrapf(at.x - _gwas.x, -PI, PI), at.y - _gwas.y) / dt, 0.2) if _gon == _gt else Vector2.ZERO
+		_gwas = at; _gon = _gt; var hand := 1.0 - pow(1.0 - lerpf(0.12, 0.3, skill), dt * 30.0); var ahead := _grate.limit_length(1.2) * ((1.0 - hand) / hand * dt) * minf(1.0, skill + 0.15); var sp := lerpf(1.6, 4.2, skill) * dt
+		pl.yaw += clampf(wrapf(at.x + _goff.x + ahead.x - pl.yaw, -PI, PI) * hand, -sp, sp); pl.pitch += clampf((at.y + _goff.y + ahead.y - pl.pitch) * hand, -sp, sp)
+		fire = seat.lead_on != null and seat.near() < lerpf(0.05, 0.03, skill) and seat.heat < 0.9 and _gt.at.distance_to(pl.pos) < 1300.0 if seat.on else Flak.dir(pl.yaw, pl.pitch).angle_to(d) < 0.05
+		if (_gt.heavy or raid.pointed() != null) and raid.can_call(): raid.call_crew()
+	_fire(fire)
+func _to_vulcan(seat: Flak, raid: AirRaid, pl: Player, dt: float) -> bool:
+	if o.has("stay"): return false
+	var free: Mount = null; var near := 1e9
+	for m: Mount in seat.ab.posts:
+		if not m.owned or m.man != null or m.by >= 0 or m.reload_t > 0.0 or m.belt < 150 or (seat.on and m == seat.gun): continue
+		var d := absf(m.at.x - pl.pos.x); if d < near: near = d; free = m
+	if seat.on:
+		if seat.reload_t > 1.5 and free != null: seat.press(); _gto = null
+		return false
+	if free == null: _gto = null; _key(KEY_W, false); return false
+	if free != _gto: _gto = free; _gway = Airbase.path(pl.pos, _gto.at + Vector3(0, 0, Flak.BACK))
+	while not _gway.is_empty() and Vector2(_gway[0].x - pl.pos.x, _gway[0].z - pl.pos.z).length() < 0.5: _gway.pop_front()
+	if _gway.is_empty():
+		_key(KEY_W, false)
+		if seat.here() == _gto: seat.press()
+		return false
+	var h: Vector3 = _gway[0] - pl.pos; var off := wrapf(atan2(-h.x, -h.z) - pl.yaw, -PI, PI); pl.yaw += clampf(off, -5.0 * dt, 5.0 * dt); pl.pitch = move_toward(pl.pitch, 0.0, 2.0 * dt); _key(KEY_W, absf(off) < 0.5); return true
+
+## 최종장2: on his feet, with tests/ground_bot.gd's hand in short (--skill): whom he sees, the nearest first (each of us sees it a little
+## differently); behind something when he is hit, up for a burst and down for a breath; else to where something is to be done, or to
+## rounds and health when he is short of them, and at it with his hands
+var _fm: Skirmish.Man = null; var _fway := PackedVector2Array(); var _fi := 0; var _fgoal := Vector3.INF; var _fhp := 0.0; var _fhit := -9.0; var _fhide := -1; var _foff := Vector2.ZERO; var _fheld := 0.0; var _fat := Vector3.ZERO
+var _fs := {"see": 0.0, "note": 0.0, "way": 0.0, "cover": 0.0, "up": 0.0, "down": 0.0, "burst": 0.0, "side": 0.0, "go": 2.4, "wait": 0.0}
+func _on_foot(dt: float) -> void:
+	var f: Assault = main.world.field.fight; var sk := f.sk; var pl: Player = main.player; var g: Game = main.game; var guns: Guns = main.guns; var skill := float(o.get("skill", "0.7")); main.joy = Vector2.ZERO; main.pad_sprint = false
+	if main.state != "playing" or g.ended or o.has("look") or sk == null: _fire(false); return
+	for k: String in ["see", "note", "way", "cover", "side"]: _fs[k] = float(_fs[k]) - dt
+	var eye := pl.pos + Vector3(0, pl.eye, 0); var n := 0
+	if _fm != null and (_fm.e == null or not _fm.e.alive): _fm = null
+	if _fs.see <= 0.0:
+		_fs.see = 0.35; var best: Skirmish.Man = null; var b := INF
+		for m: Skirmish.Man in sk.men.values():
+			var c := m.chest(); var d := c.distance_to(eye)
+			if d > (75.0 if m.st != "hang" else 95.0): continue
+			var a := absf(wrapf(atan2(-(c.x - eye.x), -(c.z - eye.z)) - pl.yaw, -PI, PI))
+			if (a > 1.1 and m != _fm and d > 12.0 and not (m.e.alert and m.shots > 0)) or not (Phys.line_of_sight(eye, c) or Phys.line_of_sight(eye, m.eye())) or sk.smoked(eye, c): continue
+			n += 1; var s := d * (0.7 if m == _fm else 1.0) * (0.8 if m.st == "up" or m.st == "open" else 1.0) * (0.75 + 0.5 * fposmod(sin(m.e.nid * 12.9898 + Coop.me * 78.233) * 43758.5, 1.0))
+			if s < b: b = s; best = m
+		if best != null and best != _fm: _fs.note = lerpf(0.8, 0.18, skill); _foff = Vector2(GR.randf_range(-1, 1), GR.randf_range(-1, 1)) * lerpf(0.10, 0.03, skill)
+		_fm = best
+	var see: bool = _fm != null and (Phys.line_of_sight(eye, _fm.chest()) or Phys.line_of_sight(eye, _fm.eye())); var fire := false; var st := guns.st()
+	if _fm != null:
+		var d := (_fm.chest() if Phys.line_of_sight(eye, _fm.chest()) else _fm.eye()) - eye; var far := maxf(d.length(), 0.1); _foff *= exp(-dt * lerpf(1.2, 3.4, skill)); var sp := lerpf(2.2, 6.0, skill) * dt; var hand := 1.0 - pow(1.0 - lerpf(0.14, 0.34, skill), dt * 30.0)
+		pl.yaw += clampf(wrapf(atan2(-d.x, -d.z) + _foff.x - pl.yaw, -PI, PI) * hand, -sp, sp); pl.pitch += clampf((asin(clampf(d.y / far, -1, 1)) + _foff.y - pl.pitch) * hand, -sp, sp)
+		fire = _fs.note <= 0.0 and see and absf(wrapf(atan2(-d.x, -d.z) - pl.yaw, -PI, PI)) + absf(asin(clampf(d.y / far, -1, 1)) - pl.pitch) < maxf(0.35 / far, 0.012) * lerpf(1.8, 1.1, skill)
+	var lost := _fhp - pl.hp; _fhp = pl.hp; var now := float(g.stats.time)
+	if lost > 0.0: _fhit = now
+	var pressed := now - _fhit < 1.6; var dry := float(st.mag) + float(st.reserve) <= 0.0; var weak := pl.hp < pl.max_hp * 0.4 and f.mates.with_you() and f.mates.aid_cd < 12.0
+	if f.use != "" and not f.work and (not see or dry): f.press()
+	if f.work: pass
+	elif (_fm != null or pressed or (weak and _fs.wait < 14.0)) and not dry:
+		_fs.wait = float(_fs.wait) + dt if weak and _fm == null else (0.0 if not weak else _fs.wait)
+		if (pressed or weak or n >= 3) and _fs.cover <= 0.0:
+			_fs.cover = 5.0; var at := _fm.e.pos if _fm != null else pl.pos + Vector3(-sin(pl.yaw), 0, -cos(pl.yaw)) * 20.0; var q := sk.covers.best(self, pl.pos, at, 14.0, clampf(pl.pos.distance_to(at), 10.0, 45.0), 4.0, 70.0, GR)
+			if not q.is_empty(): var w: Vector2 = sk.covers.at[q[0]]; _fway = sk.ways.find(pl.pos, Vector3(w.x, 0, w.y)); _fi = 0; _fhide = q[0]
+		if _fhide >= 0 and _fi < _fway.size(): _steps(pl, true, _fm == null or not see, dt)
+		elif _fhide >= 0:
+			if pl.duck:
+				_fs.down = float(_fs.down) - dt
+				if _fs.down <= 0.0 and not (weak and _fs.wait < 14.0): main.duck(); _fs.up = GR.randf_range(1.6, 3.2)
+			elif _fm != null and see:
+				_fs.up = float(_fs.up) - dt
+				if _fs.up <= 0.0 or (lost > 0.0 and GR.randf() < skill): main.duck(); _fs.down = GR.randf_range(0.8, 1.8)
+			elif weak: main.duck(); _fs.down = 4.0
+		elif see:
+			if _fs.side <= 0.0: _fs.side = GR.randf_range(0.5, 1.2); side_ = [-1.0, 0.0, 1.0][GR.randi() % 3]
+			main.joy = Vector2(side_, 0)
+		if _fhide < 0 and see and _fm.off() > 40.0 and not pressed:
+			_fs.go = float(_fs.go) - dt
+			if _fs.go < -1.6: _fs.go = 2.4
+			elif _fs.go < 0.0:
+				if _fi >= _fway.size(): _fway = sk.ways.find(pl.pos, _fm.e.pos); _fi = 0
+				_steps(pl, false, false, dt)
+		elif _fhide >= 0 and _fm == null and not weak and not pressed: _fhide = -1
+	else:
+		_fs.cover = 0.0; _fs.wait = 0.0; _fhide = -1
+		if pl.duck: main.duck()
+		var to := f.spot(); var low: bool = is_finite(float(st.reserve)) and float(st.reserve) < minf(45.0, float(Custom.weapon(guns.cur).reserve) * 0.25)
+		if low or pl.hp < pl.max_hp * 0.75:
+			var b := INF
+			for L: Dictionary in g.loot.list: var lp: Vector3 = L.g.position; var ld := lp.distance_to(pl.pos); if (L.kind == "hp" and pl.hp < pl.max_hp * 0.9 or L.kind == "ammo" and low) and ld < minf(b, 30.0): b = ld; to = lp
+			if low: for i in Assault.AMMO.size(): var ad: float = Assault.AMMO[i].distance_to(pl.pos); if f.full[i] and ad < minf(b, 90.0): b = ad; to = Assault.AMMO[i]
+		if f.at == 2 and f.lull > 0 and not low:
+			var b := INF
+			for m: Skirmish.Man in sk.men.values(): var ld := m.e.pos.distance_to(pl.pos); if m.st != "hang" and Vector2(m.e.pos.x - 146.0, m.e.pos.z - 26.0).length() < Assault.RING and ld < b: b = ld; to = m.e.pos
+		var box = g.loot.pending()
+		if box != null: to = Vector3(box.x, 0.0, box.z)
+		if _goes_to.is_finite(): to = _goes_to
+		if _fs.way <= 0.0 or _fi >= _fway.size() or _fgoal.distance_to(to) > 3.0: _fgoal = to; _fs.way = 3.0; _fway = sk.ways.find(pl.pos, to); _fi = 0
+		_steps(pl, dry, true, dt)
+	if int(st.mag) < 9 and (_fm == null or not see) and guns.reload_t <= 0.0: guns.want_reload()
+	_fs.burst = float(_fs.burst) + dt if fire or _fs.burst < 0.0 else float(_fs.burst) - minf(_fs.burst, dt)
+	if _fs.burst > lerpf(0.7, 0.45, skill): _fs.burst = -lerpf(0.35, 0.18, skill)
+	if main.joy != Vector2.ZERO and _fm != null and _fm.off() > 9.0: fire = false
+	_fire(fire and _fs.burst > 0.0 and _hunt != "none"); guns.ads_held = _fm != null and see and _fm.off() > 9.0
+var side_ := 0.0; var _goes_to := Vector3.INF
+func _steps(pl: Player, run: bool, look: bool, dt: float) -> void:
+	_fheld += dt
+	if _fheld >= 0.7:
+		if pl.pos.distance_to(_fat) <= 0.25: _fi = _fway.size()
+		_fheld = 0.0; _fat = pl.pos
+	while _fi < _fway.size() and Vector2(_fway[_fi].x - pl.pos.x, _fway[_fi].y - pl.pos.z).length() < (0.45 if _fi < _fway.size() - 1 else 0.25): _fi += 1
+	if _fi >= _fway.size(): return
+	var h := _fway[_fi] - Vector2(pl.pos.x, pl.pos.z); var want := atan2(-h.x, -h.y)
+	if look: pl.yaw += clampf(wrapf(want - pl.yaw, -PI, PI), -6.0 * dt, 6.0 * dt); pl.pitch = move_toward(pl.pitch, 0.0, 1.8 * dt)
+	var a := wrapf(want - pl.yaw, -PI, PI); main.joy = Vector2(-sin(a), -cos(a)); main.pad_sprint = run and absf(a) < 0.4
 
 ## what is shot at: the nearest to be seen, or of the kind it is told to go for alone (the act "hunt"; "hunt:none" holds its fire)
 var _hunt := ""
@@ -154,7 +301,12 @@ func _act(what: String, more: String) -> void:
 		"win":
 			for e in main.enemies.list.duplicate(): if e.alive and e.whom == Coop.me or Coop.host: main.enemies.damage(e, 1e6, e.pos, Vector3.FORWARD, false)
 		"view3": main.toggle_view()
+		"map": if main.state == "playing": main.open_map("play")
+		"shut": main.close_map()
 		"slay":   # (all there are, whoever's: for good; those a stage ends with come last)
+			if main.world.airbase != null:   # (최종장1: all there is in the sky)
+				for f in main.world.airbase.raid.list.duplicate(): if f.live: main.world.airbase.raid.hit(f, 1e5, f.at)
+				return
 			main.enemies.sure = true; var them: Array = main.enemies.list.duplicate(); them.sort_custom(func(a, b) -> bool: return int(a.boss or bool(a.T.get("mid", false))) < int(b.boss or bool(b.T.get("mid", false))))
 			for e in them: if e.alive: main.enemies.damage(e, 1e5, e.pos, Vector3.FORWARD, false)
 			main.enemies.sure = false
@@ -198,23 +350,56 @@ func _act(what: String, more: String) -> void:
 			for k in 16:
 				var q := best.pos + Vector3(sin(k * TAU / 16.0), 0.0, cos(k * TAU / 16.0)) * far; q.y = Phys.ground_at(q.x, best.pos.y + 0.6, q.z, Player.R)
 				if Phys.collide_at(q.x, q.y + 0.05, q.z, Player.R, 1.7) == null and absf(q.y - best.pos.y) < 2.5: pl.pos = q + Vector3(0, 0.05, 0); pl.vel = Vector3.ZERO; break
-		"wave": (main.world.rampart.horde as Endless).call_now()
+		"wave":   # (2-N: the next one now; 최종장1, by the host's: that one from its beginning; "last" there: nothing more comes)
+			if main.world.airbase == null: (main.world.rampart.horde as Endless).call_now(); return
+			var r: AirRaid = main.world.airbase.raid; r.wave = int(more); r.wt = -0.5; r._next = 0; r._queue.clear(); r.rest = 0.0; r.co.say(["wave", r.wave])
+		"last": var r: AirRaid = main.world.airbase.raid; r._next = r.plan[r.wave].list.size(); r._queue.clear()
+		"guard": main.world.airbase.raid.guard = float(more)   # (...what the base still holds with; the seat's E, its T, its F)
+		"seat": main.world.airbase.raid.seat.press()
+		"belt": main.world.airbase.raid.seat.gun.load_up()
+		"crew": main.world.airbase.raid.call_crew()
 		"burst": main.world.rampart.gates.fling(int(more))
-		"breach": (Coop.crew.own as CrewHeap).breach()
+		"breach":   # (the wall of 2-1 and 2-N; 최종장1's base, by the host's)
+			if main.world.airbase == null: (Coop.crew.own as CrewHeap).breach()
+			else: var r: AirRaid = main.world.airbase.raid; r.guard = 0.01; r._cost(1.0, main.player.pos + Vector3(0, 0, -40), 0.0)
+		"done": main.world.field.fight._done()   # (최종장2, by the host's: this goal is done with; the clock of the magazines; to a goal, or a charge, the plate, the flag)
+		"clock": main.world.field.fight.clock = float(more)
+		"goal": var s0: Array = Assault.STARTS[int(more)]; pl.pos = Vector3(s0[0], Phys.ground_at(s0[0], 4.0, s0[1], Player.R) + 0.05, s0[1]); pl.vel = Vector3.ZERO
+		"at":   # (beside something of the field's: "mates", "nest", "pole", "charge0" …, "radar", "ammo1")
+			var f: Assault = main.world.field.fight; var w := str(more); var i := int(w.right(1)); var q: Vector3 = Assault.NEST if w == "nest" else Assault.POLE if w == "pole" else f.charges[i].at if w.begins_with("charge") else Assault.AMMO[i] if w.begins_with("ammo") else Vector3(f.mates.spots[0].x, 0, f.mates.spots[0].y) if w == "mates" else Assault.GOALS[2].at
+			for r: float in [1.2, 1.6, 2.0]:
+				for k in 16:
+					var p := q + Vector3(sin(k * TAU / 16.0), 0.0, cos(k * TAU / 16.0)) * r; p.y = Phys.ground_at(p.x, q.y + 0.6, p.z, Player.R)
+					if Phys.collide_at(p.x, p.y + 0.05, p.z, Player.R, 1.7) == null and absf(p.y - q.y) < 1.6: pl.pos = p + Vector3(0, 0.05, 0); pl.vel = Vector3.ZERO; _goes_to = pl.pos; return
+		"free": _goes_to = Vector3.INF
+		"use": main.world.field.fight.press()
 		"post":   # (to one of 2-N's fixed guns, and hold of it; the same again lets go)
 			var gp: GunPosts = main.world.rampart.posts
 			if gp.on == null: var q = gp.list[int(more)]; pl.pos = q.spot(q.yaw0); pl.vel = Vector3.ZERO; pl.grounded = true
 			gp.press()
 
 func _note_down(q: int, c: Crew) -> void:
-	var f := {}
+	var f := {}; var sky: AirRaid = main.world.airbase.raid if main.world.airbase != null else null
+	if sky != null:   # (what flies at 최종장1, by its number)
+		for x in sky.list: if x.live: f[x.id] = [snappedf(x.at.x, 0.01), snappedf(x.at.z, 0.01), snappedf(x.hp, 0.1), x.you if x.at_you or x.kind == "an2" else -1, x.state, true, snappedf(x.at.distance_to(main.player.pos), 0.1), snappedf(x.at.y, 0.01), x.kind, "%d" % ab_no(x.goal)]
 	for e in main.enemies.list:
 		if e.awake or e.hp < e.max_hp: f[e.nid] = [snappedf(e.pos.x, 0.01), snappedf(e.pos.z, 0.01), snappedf(e.hp, 0.1), e.whom, e.state if e.mob == null else "mob%d" % e.mob.st, e.alert, snappedf(e.dist, 0.1), snappedf(e.pos.y, 0.01), e.type, str(e.k.get("verb", ""))]
 	var p := {}
 	for s: int in c.pals: var x: Friend = c.pals[s]; p[s] = [snappedf(x.pos.x, 0.01), snappedf(x.pos.z, 0.01), snappedf(x.hp, 0.01), x.flags]
-	log_.track.push_back({"q": q, "me": [snappedf(main.player.pos.x, 0.01), snappedf(main.player.pos.z, 0.01), snappedf(main.player.hp / main.player.max_hp, 0.01)], "st": main.state, "foes": f, "pals": p, "kills": main.game.kills, "goal": main.game.goal, "own": _own(), "left": main.enemies.list.filter(func(e) -> bool: return e.alive).size(), "money": Store.save.money, "time": snappedf(main.game.stats.time, 0.01)})
+	log_.track.push_back({"q": q, "me": [snappedf(main.player.pos.x, 0.01), snappedf(main.player.pos.z, 0.01), snappedf(main.player.hp / main.player.max_hp, 0.01)], "st": main.state, "foes": f, "pals": p, "kills": main.game.kills, "goal": main.game.goal, "own": _own(), "left": main.enemies.list.filter(func(e) -> bool: return e.alive).size() if sky == null else f.size(), "money": Store.save.money, "time": snappedf(main.game.stats.time, 0.01)})
+func ab_no(goal) -> int:
+	for i in main.world.airbase.assets.size(): if is_same(main.world.airbase.assets[i], goal): return i
+	return -1
 ## what the stage has of its own, as this copy has it
 func _own() -> Array:
+	var ab: Airbase = main.world.airbase
+	if ab != null:
+		var r := ab.raid
+		return [r.wave, snappedf(r.wt, 0.1), snappedf(r.guard, 0.1), r.passed, r.sent, r.seat.on, r.seat.gun.i, ab.posts.map(func(m: Mount) -> Array: return [int(m.owned), m.by, m.man.no if m.man != null else -1, m.belt, snappedf(m.reload_t, 0.1), int(m.firing)]), ab.assets.map(func(a: Dictionary) -> int: return int(a.hp)), r.downed.duplicate()]
+	if main.world.field != null:
+		var F: Assault = main.world.field.fight; var B := {}
+		for s in F.sk.squads: B[s.name] = [s.mode, s.men.size()]
+		return [F.at, snappedf(F.clock, 0.1), snappedf(F.held, 0.1), F.lull, F.sk.men.size(), F.charges.map(func(x: Dictionary) -> float: return snappedf(x.k, 0.01)), snappedf(F.broke, 0.01), snappedf(F.flag_up, 0.01), F.phase, F.drops, F.mates.state, F.mates.men.map(func(m) -> Array: return [snappedf(m.e.pos.x, 0.1), snappedf(m.e.pos.z, 0.1), m.st]), B, F.planes.size(), F.sk.covers.taken.size(), F.sk.men.values().filter(func(m) -> bool: return m.nest).size()]
 	var r: Rampart = main.world.rampart
 	if r != null:
 		var h: Horde = r.horde; var a := [h.wave, h.limit, h.inside(), h.given]

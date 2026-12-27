@@ -171,6 +171,10 @@ class Crowd extends RefCounted:
 	func _init(parent: Node3D, mesh: Mesh, m: ShaderMaterial, cap_: int, custom := true) -> void:
 		cap = cap_; mat = m; mm = RaidArt.many(mesh, cap, custom); mm.visible_instance_count = 0
 		mi.multimesh = mm; mi.material_override = mat; mi.custom_aabb = AABB(Vector3(-3000, -100, -3000), Vector3(6000, 2500, 6000)); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; parent.add_child(mi)
+	## room for more of them (협동)
+	func wide(k: int) -> void:
+		cap = k; mm.instance_count = k; mm.visible_instance_count = 0
+		if mm.use_colors: for i in k: mm.set_instance_color(i, Color.WHITE)
 	func begin() -> void: n = 0
 	func put(t: Transform3D, c := Color(0, 0, 0, 1)) -> void:
 		if n >= cap: return
