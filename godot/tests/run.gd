@@ -28746,6 +28746,13 @@ func _korea_desk() -> void:
 	var few: int = S.w.korea.name_tags.filter(func(l: Label3D) -> bool: return l.visible).size(); D.film("free"); D.wc.p = Vector3(0, 2000, 0); D.step(0.03); var cap := D.wc.p.y; D.wc.p = Vector3(0, 40, 40); D.step(0.03); var all: int = S.w.korea.name_tags.filter(func(l: Label3D) -> bool: return l.visible).size()
 	check("the camera of one's own flies to 420 m and over; from up there only the great towns are named, larger, and back near the ground every name and the stage's own haze are there again", cap >= 420.0 and few >= 6 and few < 16 and all == S.w.korea.name_tags.size() and S.w._thin == 1.0, [cap, few, all, S.w._thin])
 	box.size = Vector2(1280, 720); D.size = box.size; await get_tree().process_frame; D.step(0.0)
+	var wd: World = S.w; var eye_: Camera3D = S.cam; eye_.make_current(); var ks := []; var seen_ := []
+	for y: float in [40.0, 199.0, 212.0, 225.0, 238.0, 251.0, 500.0, 225.0, 40.0]:
+		eye_.global_position = Vector3(0, y, 0); for i in 2: await get_tree().process_frame
+		ks.push_back(snappedf(float(wd.shadow_mat.get_shader_parameter("strength")), 0.001)); seen_.push_back(wd.shadow_layer.visible)
+	check("the light renderer's shadows thin out as the camera goes up from 200 to 250 m and are gone above (\"전도\" had a dark square in its middle), and come back on the way down; Forward+ draws its own", (ks == [1.0, 1.0, ks[2], 0.5, ks[4], 0.0, 0.0, 0.5, 1.0] and ks[2] < 1.0 and ks[2] > 0.5 and ks[4] < 0.5 and ks[4] > 0.0 and seen_ == [true, true, true, true, true, false, false, true, true]) if not Gfx.fplus else seen_.count(true) == 0, [ks, seen_])
+	var mw: GDScript = load("res://scripts/main.gd"); var nears := [20.0, 150.0, 250.0, 500.0, 740.0].map(func(y: float) -> float: return snappedf(mw.war_near(y), 0.01))
+	check("...and its camera begins to see farther out the higher it is, never far enough to cut the land off (the sea came through the low land in white stripes); near the ground, and on Forward+, as everywhere", nears == ([0.05, 0.05, 2.0, 7.0, 8.0] if not Gfx.fplus else [0.05, 0.05, 0.05, 0.05, 0.05]), nears)
 	# ---- pressed on the map
 	D.film("free"); D.wc.p = Vector3(0, 40, 40); D.wc.yaw = 0.0; D.wc.pitch = -0.9; D.pick("shell"); var n0 := W.orders.size(); var mid0 := D._pic.size * 0.5
 	for down in [true, false]: var e := InputEventScreenTouch.new(); e.index = 0; e.position = mid0; e.pressed = down; D.input(e)

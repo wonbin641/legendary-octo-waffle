@@ -954,7 +954,7 @@ func to_menu(screen := "menu") -> void:
 	if world.prints != null: world.prints.reset(world.prints.on)   # (the stage's boot prints gone with it, 1.85.0)
 	# the 초기화면 before the crane in the yard of stage 1 (1.75.0): the world built again where a stage played since has left another
 	if screen == "title" and world.built != 1: world.build_stage(1)
-	cam.far = World.FAR; cam.fov = base_fov; ui.in_stage = false; ui.back_stack.clear(); cut.abort(); _set_state("menu"); ui.show_screen(screen)
+	cam.far = World.FAR; cam.near = 0.05; cam.fov = base_fov; ui.in_stage = false; ui.back_stack.clear(); cut.abort(); _set_state("menu"); ui.show_screen(screen)
 	reward.stop()   # (a boss chest's card given up with the stage: its gun's view off, 1.76.1, the review's F-2)
 	if carry_view != null: carry_view.visible = false   # (stage 5's rush: the battery in your arms, given up with the stage, stayed before the menu's view, big and black, till the next sortie, 1.76.1, the bug notes' 27)
 	ui.hide_ask()   # (4-3's question, left by the error card's 메인 메뉴로 as 응애 begged: it stayed over the menu and the next stages, its answers dead, 1.76.1, the review's E-3)
@@ -1003,7 +1003,10 @@ func _go_war() -> void:
 	_set_state("war"); war_ui.enter(world.korea.war)
 func _war_step(dt: float) -> void:
 	time += dt; var w := war_ui.wc; w.steady = calm_ui; war_ui.step(dt)
-	cam.transform = w.xform(); cam.fov = w.fov; Snd.listener = cam.global_position; Snd.listener_yaw = w.yaw; world.update_world(dt, time, w.focus.x, w.focus.z)
+	cam.transform = w.xform(); cam.fov = w.fov; cam.near = war_near(w.p.y); Snd.listener = cam.global_position; Snd.listener_yaw = w.yaw; world.update_world(dt, time, w.focus.x, w.focus.z)
+## how near the war's camera begins to see: as everywhere, but on the light renderer farther out the higher it is, where nothing is near.
+## Its depth picture is too coarse from high up otherwise, and the sea came through the low land in white stripes ("전도" at 낮음)
+static func war_near(y: float) -> float: return 0.05 if Gfx.fplus else clampf((y - 150.0) * 0.02, 0.05, 8.0)
 func warring() -> bool: return ui != null and ui.in_stage and world.korea != null and war_ui != null and war_ui.war != null
 
 ## the fight starts (after the opening scene, or at once)

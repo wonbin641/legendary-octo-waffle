@@ -321,6 +321,17 @@ func set_shade_light(on: bool) -> void:
 func _shade_set(k: String, v: Variant) -> void:
 	shadow_mat.set_shader_parameter(k, v); shadow_fur.set_shader_parameter(k, v)
 
+## stage 8 is looked down on from as high as 740 m, and the layer finds the ground from the depth picture, which is too coarse from
+## up there (0.4 m at 600 m): the ground came out in its own shadow, stripes from 360 m and a dark square in the middle of "전도".
+## So over stage 8 the layer thins out between these two heights and is gone above them, where the shadows are too small to be
+## seen anyway; back down, it is back. Forward+ has its own shadows and no such layer ((다음 버전))
+const SHADE_HIGH := [200.0, 250.0]
+var _shade_k := 1.0
+func shade_from(y: float) -> void:
+	var k := 1.0 - smoothstep(SHADE_HIGH[0], SHADE_HIGH[1], y) if korea != null and not Gfx.fplus else 1.0
+	if k == _shade_k: return
+	_shade_k = k; _shade_set("strength", k); shadow_layer.visible = k > 0.0 and not Gfx.fplus
+
 const SKY_K := 1.18   # the sky dome's size, of the browser game's 380 m
 ## how far the camera sees: the browser game's 460 m until 1.99.1, when 3-1's hills (their tops 366 m from its middle at most,
 ## and one can stand 250 m out the other way) were cut off by it, or hidden by the sky, from the far side of the savanna
@@ -329,6 +340,7 @@ static var far_now := FAR   # ...and on the stage that is built (the palace is 7
 func _process(_dt: float) -> void:
 	var eye := get_viewport().get_camera_3d()
 	if eye: dome.position = Vector3(eye.global_position.x, clampf(eye.global_position.y - 60.0, 0.0, 2000.0) if palace != null or korea != null else 0.0, eye.global_position.z)
+	if eye and korea != null: shade_from(eye.global_position.y)
 	if sun_spr.visible:
 		var sc := get_viewport().get_camera_3d(); var so: Array = style.get("sunOff", [-30, 50, -20])
 		if sc: sun_spr.global_position = sc.global_position + Vector3(so[0], so[1], so[2]).normalized() * 330.0
@@ -790,7 +802,7 @@ func _build_stage(stage: int) -> void:
 	var G := Node3D.new(); G.name = "Stage"; add_child(G); group = G
 	_light(S, U)
 	var e: float = S.get("exposure", 1.15); var fogc := Vector3(S.fog[0], S.fog[1], S.fog[2]); var fog_scene := Gfx.scene_for(fogc, e); var off: Array = S.get("sunOff", [-30, 50, -20])
-	_shadow_off = off; moon_shadow.place(start.x, start.z, off)
+	_shadow_off = off; moon_shadow.place(start.x, start.z, off); _shade_k = 1.0; _shade_set("strength", 1.0)
 	if Gfx.fplus:   # Forward+ lights a shadowed moon in the main pass, as three.js does: its own shadow, cast only by what casts there
 		moon.shadow_enabled = true; moon.shadow_caster_mask = 1 << (MoonShadow.CASTER - 1); shadow_layer.visible = false; moon_shadow.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	else: moon.shadow_enabled = false; shadow_layer.visible = true; moon_shadow.render_target_update_mode = SubViewport.UPDATE_ALWAYS
