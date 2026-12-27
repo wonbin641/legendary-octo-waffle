@@ -23,7 +23,7 @@ const PIT := Vector3(10.0, 0.0, 13.6)
 class Post:
 	var i := 0; var kind := "heavy"; var id := "hmg"; var pin := Vector3.ZERO; var yaw0 := 0.0; var arc := 1.31; var lo := -0.70; var hi := 0.44; var where := ""
 	var rig: MgArt.Rig = null; var yaw := 0.0; var pitch := 0.0; var n := 0   # (which way it points, over the ground; how many it has fired in all)
-	var by := -1; var since := 9.0; var seen := 0   # (협동, (다음 버전): whose of the others it is just now; how long since he last fired, and how many he had by then: friends)
+	var by := -1; var since := 9.0; var seen := 0   # (협동, 1.112.0: whose of the others it is just now; how long since he last fired, and how many he had by then: friends)
 	var st := {"mag": 100, "reserve": 300, "heat": 0.0, "hot": false, "hot_t": 0.0, "cool_t": 0.0, "smoke_t": 0.0}
 	func prone() -> bool: return kind == "light"
 	## how far down it points at a yaw off its own: less to the side, over the bags on the wall and round the nests in the yard, and

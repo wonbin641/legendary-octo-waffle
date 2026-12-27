@@ -1,6 +1,6 @@
 class_name Crew
 extends RefCounted
-## The fight in 협동 (made as a stage begins, gone with its result; (다음 버전)). Every copy of the game plays all of it; this is what
+## The fight in 협동 (made as a stage begins, gone with its result; 1.112.0). Every copy of the game plays all of it; this is what
 ## keeps them alike. Enemies, Game, Proj, World and Main ask it wherever `crew != null` stands in them; alone there is none and
 ## nothing is asked, nothing drawn from the random numbers.
 ##

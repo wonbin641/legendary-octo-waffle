@@ -389,7 +389,7 @@ func progress() -> Dictionary:
 		if not SHARED.has(k): p[k] = save[k]
 	return p
 
-# ---------------- 협동: in another's game ((다음 버전), Coop) ----------------
+# ---------------- 협동: in another's game (1.112.0, Coop) ----------------
 ## The owner's C-35: a game is its owner's alone. In somebody's room you play on a copy of his progress (visit), with what he has handed
 ## you of his money and his coins; nothing of it is written here nor goes to the account (persist, Cloud), and your own save is back,
 ## as it was, once you leave (come_home). The host's own: what he has handed out is out of his purse (lent, in the save, so that a
@@ -712,7 +712,7 @@ func _rec_fix() -> void:
 		var L := records(k)
 		if not L.is_empty(): out[k] = rec_text(L); save.best[k] = int(L[0].t)
 	save.rec = out
-# ---------------- 협동의 기록 ((다음 버전)) ----------------
+# ---------------- 협동의 기록 (1.112.0) ----------------
 ## The owner's C-35: "클리어한 스테이지에는 누구누구가 각각 코인 몇개를 썼고 총 코인을 몇개 썼고 몇분이 걸렸는지 기록된다". Beside the
 ## records, who was in each of them that was won together, the host first, and the coins each used: crew, {"who": the names, ";"
 ## between them; a record's key: "coins,seconds,day|name.coins|name.coins;..."}, a name as its place in who. Kept in step with rec

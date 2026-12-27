@@ -91,7 +91,7 @@ var law_ui: LawUi = null:   # stage 6's law: its own screens (1.101.0), there wh
 	get:
 		if law_ui == null: law_ui = LawUi.new(self)
 		return law_ui
-var coop: CoopUi = null:   # 협동's own screens: the door, and the room ((다음 버전))
+var coop: CoopUi = null:   # 협동's own screens: the door, and the room (1.112.0)
 	get:
 		if coop == null: coop = CoopUi.new(self)
 		return coop
@@ -780,7 +780,7 @@ func _build_menu() -> void:
 	var items := [["작전", func() -> void: show_screen("menu")], ["상점", func() -> void: shop_ctx = sel; open_sub("shop")], ["무기 편성", func() -> void: open_sub("loadout")],
 		["총기 커스텀", func() -> void: open_sub("custom")], ["도감", func() -> void: open_sub("codex")], ["설정 · 저장", func() -> void: open_sub("settings")], ["연금술 공방", func() -> void: open_sub("workshop")],
 		["코인 상점", open_coins], ["주인공", func() -> void: open_sub("hero")]]   # (1.86.0: the eighth, 1.95.0: the ninth, last so that the rows before keep their places)
-	if Coop.offered(): items.push_back(["협동", func() -> void: coop.open()])   # (the tenth, (다음 버전); not on the web nor the phone)
+	if Coop.offered(): items.push_back(["협동", func() -> void: coop.open()])   # (the tenth, 1.112.0; not on the web nor the phone)
 	# (its rows a finger's size, 44 points and up: on a low screen they scroll, 1.66.0)
 	var rs := ScrollContainer.new(); rs.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; rs.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	rs.size_flags_vertical = Control.SIZE_EXPAND_FILL; rs.scroll_deadzone = int(TOUCH_SLOP); rv.add_child(rs); rail.set_meta("scroll", rs)

@@ -1,5 +1,5 @@
 extends "res://tests/bench.gd"
-## 협동 ((다음 버전), the owner's C-36) played: this is ONE of the copies of the game; tests/coop.sh starts two to four of them at once on
+## 협동 (1.112.0, the owner's C-36) played: this is ONE of the copies of the game; tests/coop.sh starts two to four of them at once on
 ## this computer, joined as friends' computers are (Coop, over ENet), each played by the auto-player (tests/fight.gd's bot) with a
 ## save of its own. Not checks by itself: each copy writes down what it saw four times a second, and tests/coop_apart.py lays them side
 ## by side (how far apart the same enemy stands, who is dead on one copy and not on another, the money, the coins, the records).

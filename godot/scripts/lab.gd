@@ -27,7 +27,7 @@ const CAGES := [
 
 var t := 0.0
 var running := false
-var led := false           # (협동, (다음 버전)) a friend's copy: its cages open by the host's word (CrewBeasts)
+var led := false           # (협동, 1.112.0) a friend's copy: its cages open by the host's word (CrewBeasts)
 var seq := false
 var cages: Array = []
 var reach = null          # 3-2: the cage the monkey is reaching out to open

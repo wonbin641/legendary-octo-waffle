@@ -1,6 +1,6 @@
 class_name CrewBeasts
 extends CrewPart
-## The animals of 3, 3-1 and 3-2 in 협동 ((다음 버전)). Where each is, and whom it goes for, is Crew's own; here is what else they have:
+## The animals of 3, 3-1 and 3-2 in 협동 (1.112.0). Where each is, and whom it goes for, is Crew's own; here is what else they have:
 ##   what it is at   a charge, a snap, a leap is begun by the copy that keeps it (Crew's keeper: whomever it goes for) and is begun on
 ##                   the others as that word comes (placed): of themselves they begin nothing there (minds)
 ##   the cages       more of them inside, spread over the floor of it; they open by the host's clock (Lab.led)

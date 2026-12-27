@@ -1,6 +1,6 @@
 class_name CoopPlay
 extends RefCounted
-## What 협동 changes of the main scene's ways (Main.co; (다음 버전)). With friends a fight never stands still: under a menu, the map,
+## What 협동 changes of the main scene's ways (Main.co; 1.112.0). With friends a fight never stands still: under a menu, the map,
 ## the continue's count, and while you look on after a fall, it goes on with your hands off it (live_on). It starts for all of us
 ## at once: whoever has seen the opening waits before the fight (wait). It is won or lost by the host's word (Crew.over), and out of
 ## it everybody goes back to the room (home)
@@ -24,7 +24,7 @@ func begin(st: int) -> void:
 func stand_by() -> void: m._set_state("wait"); Coop.crew.beside()
 ## everybody is there
 func go() -> void:
-	Coop.wire.patience(12.0)
+	if Coop.wire != null: Coop.wire.patience(12.0)
 	if m.state == "wait": m._go_play()
 ## 작전 포기: one of us leaves the room; the host's ends the stage for all of us
 func quit() -> void:

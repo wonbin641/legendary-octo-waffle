@@ -1,6 +1,6 @@
 class_name CrewGiant
 extends CrewPart
-## 2-2's giant in 협동 ((다음 버전)): what he does is made up on the host's copy alone, as it is with one player (Colossus), and he goes for
+## 2-2's giant in 협동 (1.112.0): what he does is made up on the host's copy alone, as it is with one player (Colossus), and he goes for
 ## whichever of us he would have gone for alone. The others are told: that he has begun a blow, and which side of him; that he is down on a
 ## knee, or past one of his lines, or fallen; whom of the dead he has in his hand, what he has flung and how; ten times a second where
 ## he stands, how he goes and how much is left of him. The blow itself each copy lets run by its own clock, and whom it meets there is

@@ -1,6 +1,6 @@
-// 협동의 시험 ((다음 버전), the owner's C-36): copies of the game itself, two or four of them on this computer, joined over a real line and
+// 협동의 시험 (1.112.0, the owner's C-36): copies of the game itself, two or four of them on this computer, joined over a real line and
 // played by the auto-player (tests/coop.gd is one copy), and what they saw held against each other:
-//   GODOT=godot node godot/tests/coop_check.js [--only=1,3-1,four] [--jobs=2]      (every story: about four minutes)
+//   GODOT=godot node godot/tests/coop_check.js [--only=1,3-1,four] [--jobs=2]      (every story: about five minutes)
 //   --relay: the same over the internet's relay, run here (node server/test/coop.test.mjs; server/node_modules must be there)
 // A story is a stage played for some seconds by all of them, with things done at set moments (coop.gd's --do), and won. What must hold in
 // every one: no script error; the same enemy in the same place on each copy; as many of them dead; the host's game cleared, paid and
@@ -21,7 +21,7 @@ const S = [
   { key: '2', st: 2, n: 2, secs: 25, act: '14:0:slay;15.5:1:chest', pays: 238000, best: 2.25 },   // (a zombie's head hit before it ever got back up: the two half-as-much-agains multiply, alone too)
   { key: '2-1', st: 21, n: 2, secs: 34, act: '20:1:slay', pays: 400000, best: 2.25, bar: RUN },
   { key: '2-2', st: 22, n: 2, secs: 34, act: '20:0:slay;24:1:chest', pays: 200000, best: 2.25, bar: RUN },
-  { key: '2-N', st: 23, n: 2, secs: 34, act: '4:0:next;9:1:post:3;16:0:breach;18:0:coin;19:1:coin', endless: true, give: '0,2', coins: [1, 1], bar: RUN },
+  { key: '2-N', st: 23, n: 2, secs: 34, act: '6:0:wave;9:1:post:3;16:0:breach;18:0:coin;19:1:coin', endless: true, give: '0,2', coins: [1, 1], bar: RUN },
   { key: '3', st: 3, n: 2, secs: 30, act: '3:0:ride:zebra;3.5:1:ride:zebra;8:0:off;9:0:open:0;10:0:open:9;17:0:slay;19:1:chest', pays: 308000 },
   { key: '3-1', st: 7, n: 2, secs: 28, act: '3:1:tower;9:0:stampede;16:0:slay', pays: 412800 },
   { key: '3-2', st: 8, n: 2, secs: 29, act: '9:0:open:all;16:0:slay;18:1:chest', pays: 458000 },

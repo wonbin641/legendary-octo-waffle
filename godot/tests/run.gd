@@ -309,7 +309,7 @@ func _only(names: String) -> void:
 			"goals": await _goals()   # (its five goals, what a run leaves behind it, the two airmen)
 			"gscreens": await _gscreens()   # (its screens, its two films, its music and sounds)
 			"grades": await _grades()   # (its light forms at 낮음, its thick grass at 최고)
-			"coop": await _coop()   # (협동: how many of them, the room and its shares, a fight; the copies side by side are tests/coop_check.py's)
+			"coop": await _coop()   # (협동: how many of them, the room and its shares, a fight; the copies side by side are tests/coop_check.js's)
 			"coopmany": await _co_many()
 			"cooproom": await _co_room()
 			"coopfight": await _co_fight()
@@ -5758,7 +5758,7 @@ func _ready() -> void:
 	await _bossbook()   # (1.111.0: the giant's page in the enemy book, and that what it says is what he does, in a stage 2-2 of its own)
 	await _bosspages()   # (1.111.0: every other boss's page there)
 	await _bossfacts()   # (1.111.0: ...and that what they say is what they do, in a whole game of its own, each in his own stage)
-	await _coop()   # ((다음 버전): 협동, the owner's rules: how many of them and what they pay, the room and its shares, a fight, in games of its own)
+	await _coop()   # (1.112.0: 협동, the owner's rules: how many of them and what they pay, the room and its shares, a fight, in games of its own)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -16590,7 +16590,7 @@ func _savanna_music() -> void:
 				turns += 1
 				if float(off_grid.call(was5 + f - M.s_time, BEAT)) > 0.002: odd.push_back([q[0], snappedf(tt, 0.1), was5 + f - M.s_time])
 		ways[q[0]] = went
-	check(H + "a slow page (three to ten frames a second): the same parts in the same order, each turn on its line all the same, and never, even for a frame, the name of a part it is not in",
+	final_check(H + "a slow page (three to ten frames a second): the same parts in the same order, each turn on its line all the same, and never, even for a frame, the name of a part it is not in",
 		ways == {"calm": ["song", "whistle", "dawn", "song", "whistle", "dawn", "song", "whistle", "dawn"], "fight": ["fight", "song", "fight", "song"], "tamed": ["whistle"]} and odd.is_empty() and turns >= 6, [ways, odd, turns])
 	# ---- the web's lead: there the layers of one frame begin a moment later, all at the one moment. A long lead (0.3 s), to tell it from a frame
 	M.lead = 0.3; fresh.call(0.0); var ld0 := M.s_time; run.call(calm, 2.0); var ld1 := M.s_time; var ld_dawn: bool = M.s_part == "dawn" and M.log == ["savanna"]; var c_l := {}; var t_l := 0.0; var was4 := 0.0
@@ -16830,7 +16830,7 @@ func _rhino_steps(en: Enemies) -> void:
 	check(RHINO + "its feet fall as they do in the films: walking, the hind foot and then the fore foot of one side, then the other's, never all in the air; at the charge a gallop, the right hind, the left hind, the right fore, the left fore, then all four in the air (a fifth of its stride or more)",
 		lost.is_empty(), [lost, fly])
 	var w := _beast_ways(en, "rhino")
-	check(RHINO + "through a fight's changes of pace (1.99.0: setting off, charging, slowing, turning, pulling up; by eight different starts) no foot on the ground is left more than 9 cm short of by its leg, nor more than 3 cm for more than a hundredth of the time (before, up to 20 cm: a foot lifted out of its turn came down out of its turn again, and one left behind waited)",
+	final_check(RHINO + "through a fight's changes of pace (1.99.0: setting off, charging, slowing, turning, pulling up; by eight different starts) no foot on the ground is left more than 9 cm short of by its leg, nor more than 3 cm for more than a hundredth of the time (before, up to 20 cm: a foot lifted out of its turn came down out of its turn again, and one left behind waited)",
 		float(w[0]) < 0.09 and float(w[1]) < 0.01, w)
 
 ## the horn: down as it brakes, thrown up as the blow lands, its forehand after it, and down on its feet again
@@ -17255,7 +17255,7 @@ func _v3_screens(gm: Game) -> void:
 			var b := _v3_btn(u.hero_two, "여자"); b.mouse_entered.emit(); await get_tree().create_timer(0.3).timeout; var now := b.get_global_transform() * Rect2(Vector2.ZERO, b.size)
 			real = [snappedf(b.scale.x, 0.001), now.end.x > li.end.x + 3.0, R.encloses(now)]; b.mouse_exited.emit(); await get_tree().create_timer(0.3).timeout; real.push_back(snappedf(b.scale.x, 0.001))
 		u.in_stage = false
-	check("a button at the end of a row lifts under the mouse with its edge whole on every sheet (주인공, 설정, the pause menu, 무기 편성, 도감, the coin shop and its history, the account): its scroller has room for it all round, and the list in it keeps its place, from side to side of the sheet",
+	final_check("a button at the end of a row lifts under the mouse with its edge whole on every sheet (주인공, 설정, the pause menu, 무기 편성, 도감, the coin shop and its history, the account): its scroller has room for it all round, and the list in it keeps its place, from side to side of the sheet",
 		cut.is_empty() and moved.is_empty() and lifts >= 30 and real == [Ui.LIFT, true, true, 1.0], [lifts, cut, moved, real])
 	# ---- at every size the touch rules name, and a phone held upright: nothing off the screen, squeezed, cut short or too small
 	var sizes := [[Vector2(915, 412), [0.0, 0.0, 0.0, 0.0], true, 1.0], [Vector2(780, 360), [0.0, 0.0, 0.0, 0.0], true, 1.0], [Vector2(740, 320), [0.0, 0.0, 0.0, 0.0], true, 1.0], [Vector2(412, 915), [0.0, 0.0, 0.0, 0.0], true, 1.0],
@@ -17511,7 +17511,7 @@ func _zebra_dies(en: Enemies) -> void:
 			if absf(t - 2.0) < 0.009: lay = _rhino_span(r, far); up = absf((r.g[ZebraArt.CHEST] as Transform3D).basis.y.y); way = (r.g[ZebraArt.CHEST] as Transform3D).basis.y.x
 		said.push_back({"gone": snappedf(t, 0.01), "low": snappedf(lay.x, 0.01), "lowest": snappedf(low, 0.01), "high": snappedf(lay.y, 0.01), "upright": snappedf(up, 0.01), "its back to": snappedf(way, 0.01), "slid": snappedf(e.pos.z - z0, 0.1)})
 		if e.alive or absf(t - 4.8) > 0.1 or up > 0.2 or lay.x < -0.05 or lay.x > 0.05 or low < -0.06 or lay.y < 0.45 or lay.y > 0.95 or signf(way) != signf((q[1] as Vector3).x) or Snd.played.count("zebra_fall") != 1: bad.push_back(q)
-	check(ZEBRA + "shot down it goes over on its side, away from the shot (at the gallop it slides on first), its fall heard once, and lies on the ground till it sinks and is gone, 4.8 s on; nothing left of it. Going down no part of it goes through the ground, its head neither when it was grazing",
+	final_check(ZEBRA + "shot down it goes over on its side, away from the shot (at the gallop it slides on first), its fall heard once, and lies on the ground till it sinks and is gone, 4.8 s on; nothing left of it. Going down no part of it goes through the ground, its head neither when it was grazing",
 		bad.is_empty() and float(said[1].slid) > 1.5 and absf(float(said[0].slid)) < 0.3 and en.dying.is_empty(), [bad, said])
 
 # ---------------- 1.99.0: the animals bleed where they are hit (Blood) ----------------
@@ -17579,7 +17579,7 @@ func _blood_hits(S: Dictionary, b: Blood) -> void:
 		var after := b.live(); said.push_back([k, air.size(), drops, beyond, snappedf(out, 0.01), n, on, after.y])
 		if pale != 0 or air.size() != drops + (2 if through else 1) or drops < 24 or (beyond < 8) == through or out > 0.45 or n != 1 or not on or after.x != 0 or after.y < 6: bad.push_back(k)
 		_rhino_gone(en, e)
-	check(BLOOD + "each kind hit bleeds in place of the pale sparks and dust it had: a burst of it torn out where the shot went in, on the hide as it is drawn, some thirty drops the way the shot came and, off all but the hippo and the elephant, too big to be shot through, out behind it; marks on the ground once they are down; and a wound on the body where it was hit (in the sculpted ones' own shader, on the others a patch cut from the very mesh that was hit)",
+	final_check(BLOOD + "each kind hit bleeds in place of the pale sparks and dust it had: a burst of it torn out where the shot went in, on the hide as it is drawn, some thirty drops the way the shot came and, off all but the hippo and the elephant, too big to be shot through, out behind it; marks on the ground once they are down; and a wound on the body where it was hit (in the sculpted ones' own shader, on the others a patch cut from the very mesh that was hit)",
 		bad.is_empty(), [bad, said])
 
 ## each drop falls as a thing thrown falls, against the air, and its mark lies where it comes down, from when it does
@@ -17594,7 +17594,7 @@ func _blood_sums(S: Dictionary, b: Blood) -> void:
 		if not air.any(func(q: Array) -> bool: return not q[3] and Blood.along(q[0], q[1], q[2]).distance_to(m[0]) < 0.002 and absf(float(q[4]) + float(q[2]) - float(m[2])) < 0.001): lost += 1
 		if float(m[2]) <= b.now: early += 1
 	var far: float = marks.map(func(m: Array) -> float: return Vector2(m[0].x - e.pos.x, m[0].z - e.pos.z).length()).max()
-	check(BLOOD + "every drop falls as a thing thrown falls, slowed by the air (its place by the clock as the same fall taken in small steps, within 2 mm), and each mark lies where one of them comes down, from the moment it does, none before; all within a few steps of it",
+	final_check(BLOOD + "every drop falls as a thing thrown falls, slowed by the air (its place by the clock as the same fall taken in small steps, within 2 mm), and each mark lies where one of them comes down, from the moment it does, none before; all within a few steps of it",
 		worst < 0.002 and late < 0.001 and marks.size() >= 8 and lost == 0 and early == 0 and far < 9.0, [worst, late, marks.size(), lost, early, snappedf(far, 0.1)])
 	_rhino_gone(S.en, e)
 
@@ -17659,7 +17659,7 @@ func _blood_after(S: Dictionary, b: Blood) -> void:
 	for i in 30: b.update(1.0)
 	var mid := b.live().y; var seen: bool = b.ground.mi.visible
 	for i in 8: b.update(1.0)
-	check(BLOOD + "one that was hit goes on dripping as it runs, a drop every three quarters of a metre behind it, for twelve seconds; one that dies drips no more, and a second later a pool begins to spread under it as wide as it is big; the marks dry up and are gone in half a minute, the pool the last (36 s), and nothing is drawn any more",
+	final_check(BLOOD + "one that was hit goes on dripping as it runs, a drop every three quarters of a metre behind it, for twelve seconds; one that dies drips no more, and a second later a pool begins to spread under it as wide as it is big; the marks dry up and are gone in half a minute, the pool the last (36 s), and nothing is drawn any more",
 		trail.size() >= 14 and trail.size() <= 26 and near and stops and told == 1 and soon == 0 and under and bled == 0 and mid == 1 and seen and b.live() == Vector2i.ZERO and not b.ground.mi.visible and not b.air.mi.visible, [trail.size(), near, stops, told, soon, p, bled, mid, seen, b.live()])
 	while not en.dying.is_empty(): en.update_dying(0.5)
 
@@ -17674,7 +17674,7 @@ func _blood_own(S: Dictionary, b: Blood) -> void:
 	seed(5); fxn.sparks(at, 8, [0.9, 0.8, 0.7], 2.5, false); fxn.puff(at, 1, 0.4, 0.25, false); var same := randi() == a; n.append_array([fxn._glow.p.size(), fxn._smoke.p.size()])
 	# behind bulletproof glass, or bled by an old wound: nothing
 	b.clear(); l.glassed = true; l.caged = true; _blood_shot(S, l); var glass := b.due.size(); l.glassed = false; l.caged = false; en.damage(l, 3.0, at, Vector3(-1, 0, 0), false, true); var quiet := b.due.size(); _blood_shot(S, l); var hit := b.due.size(); b.update(0.01)
-	check(BLOOD + "nothing of it reaches the fight: it draws on none of the fight's random numbers, and a hit uses up as many of them as when it threw sparks and dust; behind bulletproof glass nothing bleeds, nor at each count of a wound that goes on bleeding",
+	final_check(BLOOD + "nothing of it reaches the fight: it draws on none of the fight's random numbers, and a hit uses up as many of them as when it threw sparks and dust; behind bulletproof glass nothing bleeds, nor at each count of a wound that goes on bleeding",
 		own and same and n[2] - n[0] == 8 and n[3] - n[1] == 1 and n[4] == n[2] and n[5] == n[3] and glass == 0 and quiet == 0 and hit == 1, [own, same, n, glass, quiet, hit])
 	_rhino_gone(en, l)
 
@@ -17686,7 +17686,7 @@ func _blood_heard(S: Dictionary) -> void:
 	for gun: String in ["shotgun", "pistol"]:
 		g.reset([gun, null, null, null, null, null, null]); Snd.played.clear(); var hp: float = e.hp; g.fire((en.part_centre(e, e.parts[1]) - cam.global_position).normalized()); said.push_back([Snd.played.count("beast_hit"), Snd.played.count("zombie_hit"), b.due.size() if gun == "pistol" else mini(b.due.size(), 2), e.hp < hp]); b.update(1.0 / 60.0)
 	var len_: Array = Snd.takes("beast_hit").map(func(s: AudioStream) -> float: return s.get_length()); Snd.keep_log = false; Snd.played.clear()
-	check(BLOOD + "heard: a bullet going into a beast (beast_hit, four takes of a quarter of a second), once a shot however many of the shotgun's nine pellets strike; and each pellet that strikes bleeds",
+	final_check(BLOOD + "heard: a bullet going into a beast (beast_hit, four takes of a quarter of a second), once a shot however many of the shotgun's nine pellets strike; and each pellet that strikes bleeds",
 		said == [[1, 0, 2, true], [1, 0, 1, true]] and len_.size() == 4 and len_.all(func(t: float) -> bool: return t > 0.2 and t < 0.3), [said, len_])
 	pl.pos = Vector3(0, 0, 60.0); _rhino_gone(en, e)
 
@@ -17697,7 +17697,7 @@ func _blood_wall(S: Dictionary) -> void:
 	var as_was: bool = Phys.rh_t == 12.5 and Phys.rh_n == Vector3(0.6, 0.8, 0.0) and Phys.rh_box == mark; var wx := b._wall.x
 	for i in 200: b.update(1.0 / 60.0)
 	var m := _blood_marks(b); var wall: Array = m.filter(func(q: Array) -> bool: return q[1] != 0); var on: bool = wall.all(func(q: Array) -> bool: return q[1] == 2 and absf(q[0].x - wx) < 0.002 and q[0].y > 0.0 and q[0].y < 3.5); var behind: int = m.filter(func(q: Array) -> bool: return q[0].x > wx + 0.01).size()
-	check(BLOOD + "in the laboratory it is thrown on the wall behind one that is shot through, on its face, and none lies beyond it; asked between two frames, and what the fight last asked of Phys is left as it was",
+	final_check(BLOOD + "in the laboratory it is thrown on the wall behind one that is shot through, on its face, and none lies beyond it; asked between two frames, and what the fight last asked of Phys is left as it was",
 		none == 0 and wx > 53.5 and wx <= Phys.HALF and wall.size() >= 5 and on and behind == 0 and as_was, [none, wx, m.size(), wall.size(), on, behind, as_was])
 	_rhino_gone(en, e)
 # ---------------- 1.103.0: stage 3's lion, sculpted from the owner's photographs, its roar from the film (LionArt) ----------------
@@ -28784,10 +28784,10 @@ func _bossfacts() -> void:
 	F.main = null; m.queue_free(); await get_tree().process_frame; th.default_font = was[0]; ThemeDB.fallback_font = was[1]; Gfx.fplus = was[2]; reset_test_state()
 	for i in 3: await get_tree().process_frame
 
-# ================= (다음 버전): 협동, up to four together (scripts/coop/): the owner's rules of C-35 and C-36, held to what the game does =================
-## "--only=coop" is all of it but the copies of the game played side by side over a real line (python3 godot/tests/coop_check.py, which
+# ================= 1.112.0: 협동, up to four together (scripts/coop/): the owner's rules of C-35 and C-36, held to what the game does =================
+## "--only=coop" is all of it but the copies of the game played side by side over a real line (node godot/tests/coop_check.js, which
 ## starts them); "coopmany" the numbers and the pay in every stage it is offered in, "cooproom" the room and its shares, "coopfight" a fight
-const CO := "협동 ((다음 버전)): "
+const CO := "협동 (1.112.0): "
 const CO_NAMES := ["봉준서", "김일병", "박상병", "이병장"]
 ## a wire with nobody at its other end: what is sent lies there to be read, and what comes in is put in by hand
 class NoWire:

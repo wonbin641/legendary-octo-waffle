@@ -63,7 +63,7 @@ var limit := 0; var warned := 0; var _came := 0; var _told := 0.0   # how many i
 var dead: Corpses
 var _odd := false; var _voice := 0.0; var _slam := 0.0; var _bed := 0.0; var _bed_to := 0.0; var _bed_c := Vector3(0, 2.5, -3); var _bed_p := _bed_c; var _rocks: Array = []; var _grid := {}; var _zt := 0.0
 
-## (협동, (다음 버전), CrewHeap) a copy that is told how the heap stands by the host's: it moves the bodies and decides nothing. As many
+## (협동, 1.112.0, CrewHeap) a copy that is told how the heap stands by the host's: it moves the bodies and decides nothing. As many
 ## more of them as there are more of us; and what is told of it
 var led := false
 func many(k: int) -> int: return k if en.crew == null else roundi(k * en.crew.more)

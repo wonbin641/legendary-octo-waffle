@@ -63,7 +63,7 @@ var _trig_step := -1; var _trig_let := false   # the left button pressed before 
 var _steps := 0   # the fight's steps so far (tick)
 var _lock_cb; var web_locked := false   # the web: whether the page holds the pointer, kept by the browser's pointerlockchange (no asking every frame)
 
-var co := CoopPlay.new()   # 협동 ((다음 버전)): what it changes of the ways below
+var co := CoopPlay.new()   # 협동 (1.112.0): what it changes of the ways below
 func _ready() -> void:
 	Coop.m = self; co.m = self
 	Gfx.fplus = RenderingServer.get_current_rendering_method() != "gl_compatibility"   # (the computer's game: Forward+; the web, and the computer's 낮음 since 1.105.0: compatibility)
@@ -557,7 +557,7 @@ func _build_hud() -> void:
 	var root := Control.new(); root.set_anchors_preset(Control.PRESET_FULL_RECT); root.mouse_filter = Control.MOUSE_FILTER_IGNORE; layer.add_child(root)
 	hud = Control.new(); hud.set_anchors_preset(Control.PRESET_FULL_RECT); hud.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(hud); hud.draw.connect(_draw_hud)
 	hudd = Hud.new(); hudd.m = self
-	if Coop.offered(): root.add_child(CoopHud.new(self))   # (협동: the others, over the fight's own, (다음 버전))
+	if Coop.offered(): root.add_child(CoopHud.new(self))   # (협동: the others, over the fight's own, 1.112.0)
 	reward = Reward.new(); reward.m = self; add_child(reward)
 	touch_ui = Control.new(); touch_ui.set_anchors_preset(Control.PRESET_FULL_RECT); touch_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE; touch_ui.visible = false; root.add_child(touch_ui); touch_ui.draw.connect(_draw_touch)
 	# the browser game's FPS readout (#perf): bottom left on a dark plate with a green edge, four lines

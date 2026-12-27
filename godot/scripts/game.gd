@@ -227,7 +227,7 @@ func begin(stage_: int) -> void:
 		var d = open_spot(0.0, 58.0)
 		if d != null: world.start = d; player.reset(d.x, d.z, d.yaw); player.invuln = 1.5
 	populate()
-	if enemies.crew != null: enemies.crew.crowd()   # (협동: as many more of them as there are more of us, (다음 버전))
+	if enemies.crew != null: enemies.crew.crowd()   # (협동: as many more of them as there are more of us, 1.112.0)
 	if stage == Store.ST_DUEL: duel = Duel.new(self); enemies.duel = duel   # (1-3: blade to blade, 1.107.0)
 	if MitePal.joins(stage) and Coop.host_only(): enemies.pal = MitePal.make(self)   # (응애 at your side: spared in 4-3, stages 1 to 4 but 4-3, 1.77.0, the owner's)
 	if HeroTower.joins(self): enemies.turret = HeroTower.make(self)   # (your giant turret: what stage 6 finished as the dwarf left you, 1.102.0)

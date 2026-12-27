@@ -61,7 +61,7 @@ var rings: Array = []; var fly: Array = []; var bleeds: Array = []
 var held_car = null; var car_xf := Transform3D.IDENTITY; var aim := Vector3.ZERO; var run_way := Vector3.ZERO; var ran := 0.0; var struck_ := false; var pal_had := false; var tower_had := false; var arm0: Array = []
 var braced := false; var _roar_t := 0.0; var _roar_sum := 0.0; var _mist := 0.0; var told := {}; var _pops := 0; var _pop_f := -1; var _slowed := false; var _mur := 0.0; var _hurt_snd := 0.0; var _cam := Transform3D.IDENTITY; var _in_blast := false; var _spare := 0.0
 var had_you := false                                  # (whether what he is at now has struck you hard)
-# (협동, (다음 버전), CrewGiant) a friend's copy moves him and his dead as the host's tells it, and decides nothing (led); whom he goes for
+# (협동, 1.112.0, CrewGiant) a friend's copy moves him and his dead as the host's tells it, and decides nothing (led); whom he goes for
 # may be any of us, whom his blows meet is each copy's own to say
 var led := false; var _theirs := 0.0; var to_pos := Vector3.INF; var to_yaw := 0.0; var to_go := Vector3.ZERO; var _as := false; var _of: Array = []
 func _more() -> float: return en.crew.more if en.crew != null else 1.0

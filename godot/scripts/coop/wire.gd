@@ -1,6 +1,6 @@
 class_name CoopWire
 extends RefCounted
-## What carries 협동 (the owner's, C-36, (다음 버전)) from one copy of the game to another: packets of bytes, some of which must arrive
+## What carries 협동 (the owner's, C-36, 1.112.0) from one copy of the game to another: packets of bytes, some of which must arrive
 ## (sure: whole and in order) and some of which are worth something only at once (where somebody is). A star: the room's host in the
 ## middle, everybody else tied to him alone. Two of them, alike to Coop:
 ##   Near   straight from one computer to the other over the engine's own ENet (UDP): the same house, the same school, or a network

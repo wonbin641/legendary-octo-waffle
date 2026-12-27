@@ -1,6 +1,6 @@
 class_name Friend
 extends RefCounted
-## One of the others in 협동 (Crew's; (다음 버전)): where he is and what he is about, as his own copy of the game says up to twenty
+## One of the others in 협동 (Crew's; 1.112.0): where he is and what he is about, as his own copy of the game says up to twenty
 ## times a second, drawn here a little behind it as somebody walking on (follow); the hero's body with his weapon in its hands
 ## (Hero, held as View3 holds yours), what is seen and heard of his shots; and stand, whom the enemies' code is given for you
 ## while one of them goes for him.

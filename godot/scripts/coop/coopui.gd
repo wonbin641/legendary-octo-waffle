@@ -1,6 +1,6 @@
 class_name CoopUi
 extends RefCounted
-## 협동's own screens ((다음 버전)), hung on the menus (Ui) by a few lines there:
+## 협동's own screens (1.112.0), hung on the menus (Ui) by a few lines there:
 ##   door   the 메인메뉴's 협동 with no room yet: a name, 방 만들기, a room's number and 들어가기, the rooms on this network
 ##   room   the four places: who is there and ready, what each has been handed; the host picks the stage, hands money and coins
 ##          out before the start and sends everybody off; the others get ready, and look into the shop and their layout meanwhile

@@ -1,6 +1,6 @@
 class_name CrewHeap
 extends CrewPart
-## 2-1's wall and 2-N's in 협동 ((다음 버전)). The heap lives on the host's copy, as it does alone (Horde, Endless), out of as many
+## 2-1's wall and 2-N's in 협동 (1.112.0). The heap lives on the host's copy, as it does alone (Horde, Endless), out of as many
 ## more of them as there are more of us. The others are told what each of them is at, in nine bytes: on its way, and where; in
 ## which cell of the heap it stands; from which place on the edge it hangs; that it has lost its footing; where it lies. Between
 ## two such words the same code moves the bodies there, and decides nothing (Horde.led). What you do to them is done at once on your own

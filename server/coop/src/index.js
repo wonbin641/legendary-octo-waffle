@@ -1,4 +1,4 @@
-// 국방온라인: 야르07: the relay of 협동 (the owner's C-36, (다음 버전)). Friends in different homes cannot reach each other's computers
+// 국방온라인: 야르07: the relay of 협동 (the owner's C-36, 1.112.0). Friends in different homes cannot reach each other's computers
 // straight away (their routers let nobody in), so each calls this one, by the room's six digits, and it hands on what they say:
 // a guest's words to the host, the host's to one guest or to all of them. It reads none of it, writes nothing down, and forgets
 // the room as its host hangs up. The game's end of it: godot/scripts/coop/wire.gd (Far)

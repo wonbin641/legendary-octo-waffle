@@ -1,6 +1,6 @@
 class_name CoopHud
 extends Control
-## The others on the fight's screen ((다음 버전)): in 협동 alone, over the fight's own display (Hud).
+## The others on the fight's screen (1.112.0): in 협동 alone, over the fight's own display (Hud).
 ##   the names  over each head in sight, his health under it, or how long he has left where he lies; past the edge of the view,
 ##              an arrow there with his name and how far
 ##   the list   at the top left: each one's health, his coins used, fallen, looking on, gone

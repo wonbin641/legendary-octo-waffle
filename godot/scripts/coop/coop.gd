@@ -1,5 +1,5 @@
 extends Node
-## 협동 (autoload Coop, (다음 버전)): up to four together in one player's game. The owner's rules, C-35 and C-36 (CLAUDE.md, "협동의
+## 협동 (autoload Coop, 1.112.0): up to four together in one player's game. The owner's rules, C-35 and C-36 (CLAUDE.md, "협동의
 ## 법칙"), and where each is kept:
 ##   1  four at the most: MOST; the fifth is told the room is full
 ##   2  each stage may be cleared by any number of them: nothing is asked of who was there before
@@ -368,7 +368,7 @@ func _begin(d: Dictionary) -> void:
 	Store.set_stage(d.set); crew = Crew.new(); crew.setup(m, d); _say_room.call_deferred(); m.co.begin(stage)
 ## a stage being built takes a slow computer a while, and nobody is gone for that; once all of us stand there, silence means more (CoopPlay.go)
 func _hold(on_: bool) -> void:
-	wire.patience(30.0 if on_ else 9.0)
+	if wire != null: wire.patience(30.0 if on_ else 9.0)
 	if wire is CoopWire.Both: (wire as CoopWire.Both).hold = on_
 ## the stage is over and its result seen: back in the room
 func back() -> void:

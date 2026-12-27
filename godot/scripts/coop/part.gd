@@ -1,6 +1,6 @@
 class_name CrewPart
 extends RefCounted
-## What a kind of stage has of its own to agree about in 협동, besides who is where and who is hurt (Crew; (다음 버전)): the heap at
+## What a kind of stage has of its own to agree about in 협동, besides who is where and who is hurt (Crew; 1.112.0): the heap at
 ## 2-1's wall, 2-2's giant. Made as the stage is peopled (Crew.crowd), asked by Crew at the places named here; a stage that
 ## needs nothing of its own has none.
 

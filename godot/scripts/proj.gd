@@ -58,7 +58,7 @@ func rocket(from: Vector3, dir: Vector3, W: Dictionary, target, far := false) ->
 	m.look_at_from_position(from, from + dir, Vector3.UP if absf(dir.y) < 0.99 else Vector3.RIGHT)
 	list.push_back(r); _tell(r)
 
-# ---------------- 협동: the others' ((다음 버전)) ----------------
+# ---------------- 협동: the others' (1.112.0) ----------------
 ## one of yours set off: the others see it fly (Crew.threw)
 func _tell(p: Dictionary) -> void:
 	if enemies.crew != null: enemies.crew.threw(p, p.vel)

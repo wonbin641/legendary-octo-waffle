@@ -1,5 +1,5 @@
 extends Node
-## 협동's screens to look at ((다음 버전)): the door, the room as the host and as a guest see it, what the menus say while a room is
+## 협동's screens to look at (1.112.0): the door, the room as the host and as a guest see it, what the menus say while a room is
 ## open, a fight with three made-up friends in it, its result and its records; no other copy of the game is needed (the seats are
 ## filled in by hand). Pictures and what Ui.audit finds at each size:
 ##   xvfb-run -a -s "-screen 0 1400x900x24" godot --path godot --rendering-driver opengl3 res://tests/coop_show.tscn -- --out=/tmp/p [--only=door,room,guest,fight] [--sizes=1280x720]

@@ -93,7 +93,7 @@ class Foe:
 	var art = null  # stage 3's rhino: its sculpted body (RhinoArt.Rig, 1.98.0), and its zebra (ZebraArt.Rig, 1.99.0) and its lions (LionArt.Rig, 1.103.0); the old pivots above are empty then, turned as ever
 	var was := Vector3.INF; var go := Vector3.ZERO   # an animal: where it was a frame ago, how fast it goes (its blood goes with it: Blood, 1.99.0)
 	var look := ""; var el = null   # whose sculpted body he has, and that body: "elder" the old man's (ElderArt.Rig: stage 1, 1.100.0), "saber" the light-saber man's (SaberArt.Rig: 1-2, 1.102.0), "" a man of boxes; the old pivots above are empty then, turned as ever
-	# 협동 (Crew, (다음 버전)): its number, the same on every copy of the game; whom of us it goes for; how it was made; a twin of another (Crew.crowd);
+	# 협동 (Crew, 1.112.0): its number, the same on every copy of the game; whom of us it goes for; how it was made; a twin of another (Crew.crowd);
 	# whose blow it felt last; what was last told of it here; and where the copy that keeps it has it
 	var nid := 0; var whom := 0; var opts := {}; var twin := false; var hurt_by := -1; var hurt_at := -99.0; var told := Vector4.INF; var told_t := -9.0
 	var heard := -1.0; var to := Vector3.ZERO; var to_v := Vector3.ZERO; var to_yaw := 0.0; var to_f := 0; var to_bs := ""; var to_st := ""; var put := Vector3.ZERO; var put_t := -1.0; var to_was := ""; var to_sw := ""; var odd_t := 0.0; var told_w := -1; var again := 0
@@ -131,7 +131,7 @@ var whisper: Whisper = null   # (...and what is shot at you goes back)
 var horde: Horde = null    # stage 2-1's two hundred at the wall (1.102.0): made by Rampart.populate, gone with the fight (clear)
 var duel: Duel = null   # stage 1-3's duel (1.107.0): made with the stage (Game.begin), its boss's mind
 var colossus: Colossus = null   # stage 2-2's giant (1.102.0): made by spawn, gone with the fight (clear)
-var crew: Crew = null   # 협동's (more than one of us in this fight, (다음 버전)): null alone, and then nothing of it is asked
+var crew: Crew = null   # 협동's (more than one of us in this fight, 1.112.0): null alone, and then nothing of it is asked
 var fate := false      # what harms them now is nobody's doing (a vest's blast, a mine, lava): in 협동 it counts on the host's copy alone (Crew.hit)
 ## whether nobody of theirs can see you now (바람걸음): what looks for you, follows you or homes on you by sight then does not
 func unseen() -> bool: return wind != null and wind.on and (crew == null or not crew.turned)   # (협동: one that goes for a friend looks for him, not for you)
