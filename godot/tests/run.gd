@@ -28635,7 +28635,7 @@ func _bossbook() -> void:
 	var pages := bosses.map(func(q: Dictionary) -> Array: var g: Dictionary = BossPages.page(str(q.get("more", ""))); var hp = g.get("hp", 0); return [q.name, g.get("name") == q.name, str(q.hp).begins_with(hp if hp is String else Codex.n(float(hp))), g.get("st") == q.st, g.get("boss") == q.boss])
 	B.open("nobody"); var nobody := [BossPages.page("nobody").is_empty(), u.cur]
 	check("(1.111.0, the owner's: \"도감에 보스칸에 지금 적어논거에서 밑에 자세히 보기를 …\") the giant's card in the enemy book says all it said, word for word, and under it, along its foot, is the button 자세히 보기, big enough for a finger; so has every other boss's card (\"다른 보스들도 자세히 보기 만들어\"), and no other foe's, nor a gun's; the page behind it is of the boss whose card it is, his health and his stages what the card has",
-		cards.size() == foes.size() and with_ == bosses.map(func(q: Dictionary) -> Array: return [q.name, q.get("more")]) and with_.size() == 16 and BossPages.ALL.all(func(k: String) -> bool: return with_.any(func(q: Array) -> bool: return q[1] == k)) and said == want and bare.call(last.text).begins_with("자세히 보기") and at_foot and gun_with == 0 and pages.all(func(q: Array) -> bool: return q.slice(1) == [true, true, true, true]) and nobody == [true, "codex"], [with_, said, want, last.text, last.get_global_rect(), his.get_global_rect(), gun_with, pages, nobody])
+		cards.size() == foes.size() and with_ == bosses.map(func(q: Dictionary) -> Array: return [q.name, q.get("more")]) and with_.size() == 17 and BossPages.ALL.all(func(k: String) -> bool: return with_.any(func(q: Array) -> bool: return q[1] == k)) and said == want and bare.call(last.text).begins_with("자세히 보기") and at_foot and gun_with == 0 and pages.all(func(q: Array) -> bool: return q.slice(1) == [true, true, true, true]) and nobody == [true, "codex"], [with_, said, want, last.text, last.get_global_rect(), his.get_global_rect(), gun_with, pages, nobody])
 
 	# ---- the way in, down the page and out: with the mouse, then with keys (a pad's D-pad is the same four)
 	var click := func(b: Control) -> void:
@@ -28778,14 +28778,14 @@ func _bosspages() -> void:
 		if P.get("turns", []).any(func(q: Array) -> bool: return (q[2] as Array).size() != many) or (many > 0 and (L.size() != many + 1 or L[0] != 1.0 or L[-1] != 0.0 or range(1, L.size()).any(func(i: int) -> bool: return L[i] >= L[i - 1]))): parts.push_back([k, many, L])
 		for b: Array in P.blows: if b.size() != 7 and not (b.size() == 2 and int(b[0]) < many): parts.push_back([k, b])
 		for b: Array in P.blows: if b.size() == 7 and [0, 2, 4].any(func(i: int) -> bool: return str(b[i]) == ""): parts.push_back([k, b])
-	check("(1.111.0, the owner's: \"다른 보스들도 자세히 보기 만들어\") every other boss's page (fifteen) has all that is written for it, on a phone lying down and held upright, on a low phone and on a computer: nothing off the page, on top of another, cut or under 11 pixels, no word broken in two, no slip in a number, nothing orange that cannot be pressed; what each of his parts has stands under its name",
-		bad.is_empty() and n == 60 and parts.is_empty(), [n, bad, parts])
+	check("(1.111.0, the owner's: \"다른 보스들도 자세히 보기 만들어\") every other boss's page (sixteen) has all that is written for it, on a phone lying down and held upright, on a low phone and on a computer: nothing off the page, on top of another, cut or under 11 pixels, no word broken in two, no slip in a number, nothing orange that cannot be pressed; what each of his parts has stands under its name",
+		bad.is_empty() and n == 64 and parts.is_empty(), [n, bad, parts])
 	vp.queue_free(); await get_tree().process_frame; _beast_free(S); theme_.default_font = theme_font
 	for i in 3: await get_tree().process_frame
 
 ## what those pages say, held to the fights (1.111.0, C-ㅂ-16; tests/bossfights.gd): the whole game started, each boss's stage begun, and he left to it with nobody
 ## fighting him. How many things are held to each: as many as when it was written, so that none is passed over in silence
-const BOSS_FACTS := {"thug": 6, "armed": 4, "helmet": 7, "duelist": 21, "zombie": 9, "gorilla": 17, "queen": 12, "mite": 18, "cooker": 13, "matryoshka": 19, "archmage": 11, "inquisitor": 11, "karnok": 15, "baal": 18, "chief": 25}
+const BOSS_FACTS := {"thug": 6, "armed": 4, "helmet": 7, "duelist": 21, "zombie": 9, "gorilla": 17, "queen": 12, "mite": 18, "cooker": 13, "matryoshka": 19, "archmage": 11, "inquisitor": 11, "karnok": 15, "baal": 18, "chief": 25, "kim": 20}
 func _bossfacts() -> void:
 	reset_test_state(); var th := ThemeDB.get_default_theme(); var was := [th.default_font, ThemeDB.fallback_font, Gfx.fplus]; var m := preload("res://main.tscn").instantiate(); add_child(m); m.set_process(false); await get_tree().process_frame
 	var F = preload("res://tests/bossfights.gd").new(); F.main = m; var asked := PackedStringArray(BOSS_FACTS.keys())

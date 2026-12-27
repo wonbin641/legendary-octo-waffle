@@ -19,6 +19,10 @@ const RIDE := 12.0                                             # ...and how long
 const DECK := 23.0                                             # the deck: so far each way from the lift
 const THRONE := Vector3(0, 13.5, -143.0)
 const POTIONS := [Vector3(9.0, F1, 63.0), Vector3(10.0, F2, -71.0)]   # the owner's: "8-1에는 물약만 놓아": one by the great hall's door, one at the top of the stair before the throne hall; each there once, until the stage is begun again
+const OWN := [[14, -92], [40, -104], [16, -114], [38, -130], [9, -128]]   # his own guard in the throne hall, as many again on its other side
+const LAST := [[-15.0, -10.0], [15.0, -10.0], [-10.0, 15.0], [10.0, 15.0], [-17.0, 2.0], [17.0, 2.0]]   # ...and the last of them, on the deck, from the lift
+const GUARD_HP := [100, 130]                                   # what a guard has below, and one of those on the deck
+const HALL := Vector2(48.0, -78.0)                             # he keeps to his hall: so far to either side, and no farther south
 const FLEE := 0.5                                              # what is left of his health as he takes the lift
 
 var world: World; var G: Node3D; var R := RandomNumberGenerator.new()
@@ -516,14 +520,14 @@ func _car() -> void:
 # ---------------- who is there ----------------
 func populate(put: Callable, B: Dictionary) -> void:
 	var o := {"yaw": 0.0, "troop": "leader", "y": THRONE.y}; o.merge(B); o.boss = true; o.troop = "leader"; boss = put.call("thug", {"x": THRONE.x, "z": THRONE.z + 1.4, "y": THRONE.y}, o)
-	var post := func(x: float, y: float, z: float, yaw := 0.0, kit_ := "rifle") -> void: put.call("thug", {"x": x, "z": z, "y": y}, {"yaw": yaw, "kit": kit_, "troop": TroopArt.GUARDS[posmod(int(x) * 3 + int(z), 4)], "hp": 100})
+	var post := func(x: float, y: float, z: float, yaw := 0.0, kit_ := "rifle") -> void: put.call("thug", {"x": x, "z": z, "y": y}, {"yaw": yaw, "kit": kit_, "troop": TroopArt.GUARDS[posmod(int(x) * 3 + int(z), 4)], "hp": GUARD_HP[0]})
 	for s: float in [-1.0, 1.0]:
 		for q: Array in [[8, 232], [27, 224], [44, 208], [46, 184], [20, 188], [30, 152], [12, 142], [46, 142], [40, 118]]: post.call(s * q[0], 0.0, float(q[1]), 0.0, "smg" if int(q[1]) % 4 == 0 else "rifle")   # the square (none far out to the sides, where one had to go looking for the last of them)
 		for q: Array in [[10, 68], [32, 66], [58, 66]]: post.call(s * q[0], F1, float(q[1]))                              # the portico
 		for q: Array in [[14, 24], [33, 12], [16, -12], [32, -28], [10, -34]]: post.call(s * q[0], F1, float(q[1]), 0.0, "smg" if q[0] == 16 else "rifle")   # the grand hall
 		for q: Array in [[62, 28], [104, 8], [74, -40], [110, -44]]: post.call(s * q[0], F1, float(q[1]), -s * PI * 0.5)         # the wings
 		for q: Array in [[78, -104], [100, -116]]: post.call(s * q[0], F2, float(q[1]), -s * PI * 0.5)                          # the galleries
-		for q: Array in [[14, -92], [40, -104], [16, -114], [38, -130], [9, -128]]: post.call(s * q[0], F2, float(q[1]), 0.0, "smg" if q[0] == 40 else "rifle")   # his own guard
+		for q: Array in OWN: post.call(s * q[0], F2, float(q[1]), 0.0, "smg" if q[0] == 40 else "rifle")   # his own guard
 
 	if game != null and game.loot != null: for p: Vector3 in POTIONS: game.loot.drop("hp", p.x, p.z, p.y)
 
@@ -537,7 +541,7 @@ func update(dt: float) -> void:
 	if star != null: star.rotation.y += dt * 0.35
 	if boss == null or player == null: return
 	if phase == "throne" and boss.alive and boss.alert and _up_t == 0.0: _up_t = 0.001; game.say_banner("김정은", "“감히 여기가 어디라고!”", 3.0)
-	if phase == "throne" and boss.alive: boss.pos.x = clampf(boss.pos.x, -48.0, 48.0); boss.pos.z = minf(boss.pos.z, -78.0)   # (he does not leave his hall)
+	if phase == "throne" and boss.alive: boss.pos.x = clampf(boss.pos.x, -HALL.x, HALL.x); boss.pos.z = minf(boss.pos.z, HALL.y)   # (he does not leave his hall)
 	if phase == "throne" and boss.alive and boss.hp <= boss.max_hp * FLEE: _flee()
 	if phase != "over": _lift(dt)
 	else: over_t += dt
@@ -555,8 +559,8 @@ func _flee() -> void:
 	if fx != null: for i in 26: fx.glow(p + Vector3(randf_range(-0.8, 0.8), randf_range(0.1, 2.0), randf_range(-0.8, 0.8)), Vector3(randf_range(-1, 1), randf_range(0.2, 1.4), randf_range(-1, 1)), 1.4, 0.9, 2.4, Color(0.62, 0.6, 0.58, 0.55))
 	boss.pos = Vector3(LIFT.x, F3, LIFT.y - 17.0); boss.vel = Vector3.ZERO; boss.yaw = 0.0; boss.alert = false; boss.awake = false; boss.los = false; boss.state = "move"; boss.g.position = boss.pos; boss.hp = boss.max_hp * FLEE
 	if boss.el != null: boss.el.last = boss.pos
-	for q: Array in [[-15.0, -10.0], [15.0, -10.0], [-10.0, 15.0], [10.0, 15.0], [-17.0, 2.0], [17.0, 2.0]]:
-		var e := enemies.spawn("thug", LIFT.x + q[0], LIFT.y + q[1], {"y": F3, "yaw": 0.0, "kit": "smg" if q[1] > 0.0 else "rifle", "troop": TroopArt.GUARDS[posmod(int(q[0]) + int(q[1]), 4)], "hp": 130}); e.extra = true
+	for q: Array in LAST:
+		var e := enemies.spawn("thug", LIFT.x + q[0], LIFT.y + q[1], {"y": F3, "yaw": 0.0, "kit": "smg" if q[1] > 0.0 else "rifle", "troop": TroopArt.GUARDS[posmod(int(q[0]) + int(q[1]), 4)], "hp": GUARD_HP[1]}); e.extra = true
 	Snd.play("door", 1.0, null); game.say_banner("김정은이 달아났습니다", "옥좌 뒤의 황금 승강기를 타고 560 m 전망대로 올라가세요", 5.0)
 
 ## the lift: stand on it once he has gone up, and it takes you; stand on it again and it takes you down
