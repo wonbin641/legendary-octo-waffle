@@ -23,6 +23,7 @@ const PIT := Vector3(10.0, 0.0, 13.6)
 class Post:
 	var i := 0; var kind := "heavy"; var id := "hmg"; var pin := Vector3.ZERO; var yaw0 := 0.0; var arc := 1.31; var lo := -0.70; var hi := 0.44; var where := ""
 	var rig: MgArt.Rig = null; var yaw := 0.0; var pitch := 0.0; var n := 0   # (which way it points, over the ground; how many it has fired in all)
+	var by := -1; var since := 9.0; var seen := 0   # (협동, (다음 버전): whose of the others it is just now; how long since he last fired, and how many he had by then: friends)
 	var st := {"mag": 100, "reserve": 300, "heat": 0.0, "hot": false, "hot_t": 0.0, "cool_t": 0.0, "smoke_t": 0.0}
 	func prone() -> bool: return kind == "light"
 	## how far down it points at a yaw off its own: less to the side, over the bags on the wall and round the nests in the yard, and
@@ -152,7 +153,7 @@ func near() -> Post:
 	if pl == null or on != null: return null
 	var best: Post = null; var bd := NEAR
 	for p in list:
-		if absf(pl.pos.y - p.level()) > 0.7: continue
+		if p.by >= 0 or absf(pl.pos.y - p.level()) > 0.7: continue
 		var s := p.spot(p.yaw0) if p.prone() else p.pin; var d := minf(Vector2(pl.pos.x - s.x, pl.pos.z - s.z).length(), Vector2(pl.pos.x - p.pin.x, pl.pos.z - p.pin.z).length())
 		if d < bd: bd = d; best = p
 	return best
@@ -177,6 +178,8 @@ func leave(thrown := false) -> void:
 	if on == null: return
 	var pl := wall.player; var p := on; on = null; off_t = 0.0; pl.post = null; pl.pos = p.spot(p.yaw); pl.vel = Vector3.ZERO; pl.speed_xz = 0.0; pl.view_off = pl.view_at - (pl.pos + Vector3(0, pl.eye, 0))
 	(wall.game.guns as Guns).unmount(); MgArt.man(p.rig, false)
+	var cr: Crew = wall.game.enemies.crew
+	if cr != null and cr.own != null: cr.own.say(["post", p.i, int(p.st.mag), int(p.st.reserve), float(p.st.heat)])
 	if not thrown: Snd.play("mg_off")
 
 func length() -> float: return LIE if on != null and on.prone() else TAKE
@@ -222,9 +225,36 @@ func fired() -> void: on.n += 1
 func idle(dt: float) -> void:
 	off_t += dt
 	for p in list:
-		if p == on: continue
+		if p == on or p.by >= 0: continue
 		if float(p.st.heat) > 0.0 or p.st.hot: Guns.cool(p.st, Weapons.EXTRA[p.id], dt)
 		if p.rig.heat > 0.0 or float(p.st.heat) > 0.02: MgArt.pose(p.rig, {"heat": glow(p), "dt": dt})
+## (협동, CrewHeap: each frame) the others at theirs: each points and fires as he does who is at it, and is his till he lets go. Two at
+## one at the same moment: it is the one's who sits further down the room's list
+func friends(c: Crew, dt: float) -> void:
+	var his := {}
+	for f: Friend in c.pals.values():
+		var i := f.mount - Crew.AT_POST
+		if f.up() and f.flags & Friend.POST != 0 and i >= 0 and i < list.size(): his[i] = f
+	for p in list:
+		var f: Friend = his.get(p.i)
+		if p == on:
+			if f == null or f.seat < c.me: continue
+			leave()
+		if f == null:
+			if p.by >= 0: p.by = -1; MgArt.man(p.rig, false)
+			continue
+		if p.by != f.seat: p.by = f.seat; p.since = 9.0; p.seen = f.fired; MgArt.man(p.rig, true)
+		var k := clampi(f.fired - p.seen, 0, 12); p.seen = f.fired; p.n += k; p.since = 0.0 if k > 0 else p.since + dt
+		p.yaw = f.yaw; p.pitch = clampf(f.pitch, p.low(wrapf(f.yaw - p.yaw0, -PI, PI)), p.hi); _turn(p)
+		p.st.heat = clampf(float(p.st.heat) + k * float(Weapons.EXTRA[p.id].heat_shot) * 0.01 - dt * float(Weapons.EXTRA[p.id].cool) * 0.01 * float(p.since > 0.3), 0.0, 1.0)
+		MgArt.pose(p.rig, {"since": p.since, "shots": p.n, "mag": int(p.st.mag), "heat": glow(p), "aim": f.ads, "press": p.since < 0.12, "dt": dt, "you": false, "flash": clampf(1.0 - p.since / 0.045, 0.0, 1.0)})
+## ...let go of: so much is left in it
+func left_at(i: int, l: Array) -> void:
+	if i < 0 or i >= list.size() or list[i] == on: return
+	list[i].st.mag = int(l[1]); list[i].st.reserve = int(l[2]); list[i].st.heat = float(l[3])
+## where a friend's shot leaves the one he is at
+func muzzle_of(p: Post) -> Vector3: return p.rig.g[p.n % p.rig.g.size()].global_transform * MgArt.muzzle(p.kind)
+
 ## all of them filled up (between two waves, or a coin used)
 func fill() -> void:
 	for p in list:

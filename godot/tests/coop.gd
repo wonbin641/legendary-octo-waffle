@@ -77,6 +77,7 @@ func _meet() -> bool:
 func _together(secs: float) -> void:
 	var g = main.game; var pl = main.player; var en = main.enemies; var c: Crew = Coop.crew; t0 = Time.get_ticks_usec(); _t1 = t0; var ms := PackedFloat32Array(); var was := -1; var i := 0
 	var path_t := 0.0; var path := Vector2.ZERO; var side := KEY_A; var side_t := 0.0; var last := Vector3.ZERO; var stuck := 0.0; var up0 := Coop.wire.up; var down0 := Coop.wire.down; var pk0 := Coop.wire.packs
+	log_.me = Coop.me   # (the seat: they need not come in in the order of their numbers)
 	log_.n = en.list.size(); log_.goal = g.goal; log_.hp = en.list.slice(0, 12).map(func(e) -> float: return e.max_hp); log_.pay = 0
 	while Time.get_ticks_usec() - t0 < secs * 1e6 and Coop.crew == c:
 		var now := Time.get_ticks_usec(); var dt := clampf((now - _t1) / 1e6, 0.001, 0.1); _t1 = now; i += 1; var t := (now - t0) / 1e6
@@ -89,12 +90,12 @@ func _together(secs: float) -> void:
 			if e != null:
 				var to: Vector3 = _aim_at(e) - eye
 				_turn(pl, wrapf(atan2(-to.x, -to.z) - pl.yaw, -PI, PI), asin(clampf(to.y / maxf(to.length(), 0.001), -1.0, 1.0)) - pl.pitch)
-				_fire(true); _key(KEY_W, to.length() > 26.0); side_t -= dt
+				_fire(true); _key(KEY_W, to.length() > 26.0 and main.world.rampart == null); side_t -= dt
 				if side_t <= 0.0: side_t = 1.4; _key(side, false); side = KEY_D if side == KEY_A else KEY_A; _key(side, true)
 			else:
 				_fire(false); _key(KEY_A, false); _key(KEY_D, false); path_t -= dt
 				if path_t <= 0.0: path_t = 0.5; path = _path_to_nearest(en, pl)
-				if path != Vector2.ZERO: _turn(pl, wrapf(atan2(-path.x, -path.y) - pl.yaw, -PI, PI), -pl.pitch); _key(KEY_W, true)
+				if path != Vector2.ZERO and main.world.rampart == null: _turn(pl, wrapf(atan2(-path.x, -path.y) - pl.yaw, -PI, PI), -pl.pitch); _key(KEY_W, true)
 				else: _key(KEY_W, false)
 			stuck = stuck + dt if (pl.pos as Vector3).distance_to(last) < 0.01 and keys.get(KEY_W, false) else 0.0
 			if stuck > 0.6: stuck = 0.0; _tap(KEY_SPACE)
@@ -135,14 +136,33 @@ func _act(what: String, more: String) -> void:
 		"win":
 			for e in main.enemies.list.duplicate(): if e.alive and e.whom == Coop.me or Coop.host: main.enemies.damage(e, 1e6, e.pos, Vector3.FORWARD, false)
 		"view3": main.toggle_view()
+		"slay":   # (all there are, whoever's: for good)
+			main.enemies.sure = true
+			for e in main.enemies.list.duplicate(): if e.alive: main.enemies.damage(e, 1e5, e.pos, Vector3.FORWARD, false)
+			main.enemies.sure = false
+		"wave": (main.world.rampart.horde as Endless).call_now()
+		"burst": main.world.rampart.gates.fling(int(more))
+		"breach": (Coop.crew.own as CrewHeap).breach()
+		"post":   # (to one of 2-N's fixed guns, and hold of it; the same again lets go)
+			var gp: GunPosts = main.world.rampart.posts
+			if gp.on == null: var q = gp.list[int(more)]; pl.pos = q.spot(q.yaw0); pl.vel = Vector3.ZERO; pl.grounded = true
+			gp.press()
 
 func _note_down(q: int, c: Crew) -> void:
 	var f := {}
 	for e in main.enemies.list:
-		if e.awake or e.hp < e.max_hp: f[e.nid] = [snappedf(e.pos.x, 0.01), snappedf(e.pos.z, 0.01), snappedf(e.hp, 0.1), e.whom, e.state, e.alert, snappedf(e.dist, 0.1)]
+		if e.awake or e.hp < e.max_hp: f[e.nid] = [snappedf(e.pos.x, 0.01), snappedf(e.pos.z, 0.01), snappedf(e.hp, 0.1), e.whom, e.state if e.mob == null else "mob%d" % e.mob.st, e.alert, snappedf(e.dist, 0.1), snappedf(e.pos.y, 0.01)]
 	var p := {}
 	for s: int in c.pals: var x: Friend = c.pals[s]; p[s] = [snappedf(x.pos.x, 0.01), snappedf(x.pos.z, 0.01), snappedf(x.hp, 0.01), x.flags]
-	log_.track.push_back({"q": q, "me": [snappedf(main.player.pos.x, 0.01), snappedf(main.player.pos.z, 0.01), snappedf(main.player.hp / main.player.max_hp, 0.01)], "st": main.state, "foes": f, "pals": p, "kills": main.game.kills, "goal": main.game.goal, "left": main.enemies.list.filter(func(e) -> bool: return e.alive).size(), "money": Store.save.money, "time": snappedf(main.game.stats.time, 0.01)})
+	log_.track.push_back({"q": q, "me": [snappedf(main.player.pos.x, 0.01), snappedf(main.player.pos.z, 0.01), snappedf(main.player.hp / main.player.max_hp, 0.01)], "st": main.state, "foes": f, "pals": p, "kills": main.game.kills, "goal": main.game.goal, "own": _own(), "left": main.enemies.list.filter(func(e) -> bool: return e.alive).size(), "money": Store.save.money, "time": snappedf(main.game.stats.time, 0.01)})
+## what the stage has of its own, as this copy has it
+func _own() -> Array:
+	var r: Rampart = main.world.rampart
+	if r != null:
+		var h: Horde = r.horde; var a := [h.wave, h.limit, h.inside(), h.given]
+		if r.more: var l: Endless = h as Endless; a.append_array([l.n, l.resting, l.left(), r.gates.list.map(func(g) -> Array: return [g.open, int(g.hp)]), r.posts.list.map(func(p) -> int: return p.by), r.posts.on.i if r.posts.on != null else -1, r.posts.list.map(func(p) -> int: return int(p.st.mag)), main.game.antidotes])
+		return a
+	return []
 func _write() -> void:
 	log_.errors = watch.lines.duplicate() if "lines" in watch else []
 	if str(o.log) != "": var f := FileAccess.open(str(o.log), FileAccess.WRITE); f.store_string(JSON.stringify(log_)); f.close()

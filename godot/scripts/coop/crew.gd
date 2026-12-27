@@ -20,9 +20,9 @@ extends RefCounted
 ##          fight goes on, then you look on from behind a friend. Everybody fallen for good: lost
 ##   won    when the host's copy says so (over)
 
-enum { WHOM = 32, HIT, KILL, ALARM, BORN, ROLL, CRATE, THROW, BOOM, FALL, RISE, QUIT, CHEST, PUSH, HP, WALL, ASK, SAID, ROSTER, HALT, LOOT }
+enum { WHOM = 32, HIT, KILL, ALARM, BORN, ROLL, CRATE, THROW, BOOM, FALL, RISE, QUIT, CHEST, PUSH, ASK, SAID, ROSTER, OWN }
 
-const PLAYED := [1, 6, 5, 2]     # the stages that can be played together (Store's own numbers)
+const PLAYED := [1, 6, 5, 2, 21, 23]     # the stages that can be played together (Store's own numbers)
 const WHOM_T := 0.25             # s between two looks at whom each goes for
 const PLACE_T := 1.0 / 12.0      # ...between two words on where they are
 const ROLL_T := 2.0              # ...between two counts of who is left
@@ -42,6 +42,7 @@ var lay := Vector3.ZERO          # ...where you fell: there you are again when i
 var turned := false; var eye := Vector3.ZERO; var now: Enemies.Foe = null; var struck := false
 var applying := false; var hitting := 0; var who := -1   # a word of theirs being done here; a blow of yours; whose deed it is
 var used := {}                   # seat -> [name, coins] of everybody who was in it
+var own: CrewPart = null         # what this stage has of its own to agree about (none: most have not)
 var ratio := 1.0                 # how many times as many ordinary ones there are, in truth
 var acc := 0.0                   # pay not yet paid out
 var ended := false
@@ -67,6 +68,7 @@ func end() -> void:
 	back(); live = false; ended = true
 	for f: Friend in pals.values(): f.clear()
 	pals.clear(); by.clear()
+	if own != null: own.end(); own = null
 	if en != null and en.crew == self: en.crew = null
 	if you != null: you.out = false
 	now = null; m = null
@@ -78,16 +80,24 @@ func tells() -> bool: return live and not applying and hitting == 0
 func post(l: Array, to := 255) -> void: Coop.post(l, to); stats.told += 1
 
 ## a weapon's name as a number, and back; what you ride, by its number
-const GUNS := ["", "pistol", "shotgun", "rifle", "smg", "sniper", "gl", "lmg", "rocket", "laser", "flame"]
+const GUNS := ["", "pistol", "shotgun", "rifle", "smg", "sniper", "gl", "lmg", "rocket", "laser", "flame", "hmg", "hmg2", "gpmg"]
 func gun_no(id: String) -> int: return maxi(0, GUNS.find(id))
 func gun_name(i: int) -> String: return GUNS[i] if i > 0 and i < GUNS.size() else "pistol"
-func mount_no() -> int: var a = _mount if turned else en.animals.m; return int(a.nid) if a != null else 0
+const AT_POST := 61000           # (past everybody's id: 2-N's fixed gun you are at)
+func mount_no() -> int:
+	if you.post != null: return AT_POST + int(you.post.on.i)
+	var a = _mount if turned else en.animals.m; return int(a.nid) if a != null else 0
 
 # ---------------- the crowd ----------------
 ## as many more of them as there are more of us (the owner's 8): each a twin of one who stands there, a step or two away on the
 ## same floor. A boss is one, whatever we are. Called as the stage is peopled (Game.populate's end); drawn from its own numbers
 func crowd() -> void:
-	by.clear(); _count = 0; var R := World.Rng.new(seed_); var each: Array = en.list.filter(_grows); var had := each.size(); var due := roundi(en.list.size() * more) - en.list.size(); var i := 0; var tries := 0   # (a hundred with their boss: 150, 200, 250 with him)
+	by.clear(); _count = 0; own = CrewHeap.new(self) if game.world.rampart != null else null
+	if own != null and own.crowds():
+		ratio = own.ratio()
+		for k in en.list.size(): _enroll(en.list[k], k + 1)
+		return
+	var R := World.Rng.new(seed_); var each: Array = en.list.filter(_grows); var had := each.size(); var due := roundi(en.list.size() * more) - en.list.size(); var i := 0; var tries := 0   # (a hundred with their boss: 150, 200, 250 with him)
 	if had > 0:
 		while due > 0 and tries < had * 12:
 			var e: Enemies.Foe = each[i % had]; i += 1; tries += 1   # (each of them once, then each of them again)
@@ -173,7 +183,7 @@ func _choose(dt: float) -> void:
 	if up.is_empty(): return
 	var out := PackedInt32Array()
 	for e in en.list:
-		if e.nid == 0: continue
+		if e.nid == 0 or e.mob != null: continue
 		var best := -1; var bd := INF; var keeps := false
 		for u: Array in up:
 			var d: float = (u[1] as Vector3).distance_to(e.pos) + (60.0 if u[2] else 0.0)
@@ -241,7 +251,7 @@ func _places(dt: float) -> void:
 	if _place_t > 0.0: return
 	_place_t = PLACE_T; var b := PackedByteArray(); b.resize(PER * PACK); var i := 0
 	for e in en.list:
-		if e.whom != me or not e.awake or e.nid == 0 or e.downed: continue
+		if e.whom != me or not e.awake or e.nid == 0 or e.downed or e.mob != null: continue
 		var p := e.pos; var mark := Vector4(p.x, p.y, p.z, e.yaw)
 		if mark.is_equal_approx(e.told) and clock - e.told_t < STILL: continue
 		e.told = mark; e.told_t = clock; var k := i * PER; b.encode_u16(k, e.nid); Friend.put_at(b, k + 2, p); b.encode_u8(k + 8, roundi(fposmod(e.yaw, TAU) / TAU * 256.0) & 255)
@@ -253,7 +263,7 @@ func places(from: int, b: PackedByteArray) -> void:
 	var i := 3
 	while i + PER <= b.size():
 		var e: Enemies.Foe = by.get(b.decode_u16(i))
-		if e != null and e.alive and e.whom == from:
+		if e != null and e.alive and e.whom == from and e.mob == null:
 			var p := Friend.at(b, i + 2); var dt := clock - e.heard
 			e.to_v = ((p - e.to) / dt).limit_length(14.0) if e.heard >= 0.0 and dt > 0.02 and dt < 0.6 else Vector3.ZERO
 			e.to = p; e.to_yaw = b.decode_u8(i + 8) / 256.0 * TAU; e.heard = clock; e.to_f = b.decode_u8(i + 9); e.to_bs = _words[from].get(b.decode_u8(i + 10), "") if _words.has(from) else ""; e.to_st = _words[from].get(b.decode_u8(i + 11), "") if _words.has(from) else ""
@@ -301,6 +311,7 @@ func hit(e: Enemies.Foe, dmg: float, at: Vector3, dir: Vector3, weak: bool, quie
 	hitting += 1; var r := en._damage(e, dmg, at, dir, weak, quiet); hitting -= 1
 	if not alive: return r
 	if not en.fate: e.hurt_by = me; e.hurt_at = clock
+	if own != null: own.struck(e)
 	stats.hits += 1
 	post([HIT, e.nid, snappedf(dmg, 0.01), at, dir, (WEAK if weak else 0) | (QUIET if quiet else 0) | (BLAST if en.blast else 0) | (SURE if en.sure else 0) | (FATE if en.fate else 0), part, 0.0 if lay else had - maxf(0.0, e.hp) if e.alive and not e.downed else had, 2 if not e.alive else 1 if e.downed else 0, en.cause])
 	return r
@@ -340,21 +351,24 @@ func woke(e: Enemies.Foe) -> void:
 # ---------------- one who comes later ----------------
 ## (e: just made on the copy whose it is to make him; told at the end of the step, as he then is)
 func born(e: Enemies.Foe) -> void:
+	if applying: return   # (one told of: _come gives it the number it came with)
 	_count += 1; _enroll(e, 4096 * (me + 1) + _count); e.whom = me
-	if live and not applying: _born.push_back(e)
+	if live: _born.push_back(e)
 const TOLD := ["boss", "minion", "extra", "from_bee", "no_pay", "alert", "angry", "fury", "wild", "bs", "bt", "hp", "max_hp", "twin", "state", "awake"]
 func _births() -> void:
 	for e: Enemies.Foe in _born:
 		if not e.alive: continue
 		var d := {}
 		for k: String in TOLD: d[k] = e.get(k)
-		post([BORN, e.nid, e.type, e.pos, e.yaw, e.opts, d, e.whom])
+		post([BORN, e.nid, e.type, e.pos, e.yaw, e.opts, d, e.whom, own.about(e) if own != null else []])
 	_born.clear()
 func _come(l: Array) -> void:
 	if by.has(int(l[1])): return
 	applying = true; var o: Dictionary = l[5]; o.y = (l[3] as Vector3).y; o.yaw = float(l[4]); var e := en.spawn(str(l[2]), (l[3] as Vector3).x, (l[3] as Vector3).z, o)
 	for k: String in l[6]: e.set(k, l[6][k])
-	e.nid = int(l[1]); by[e.nid] = e; e.whom = int(l[7]); applying = false
+	e.nid = int(l[1]); by[e.nid] = e; e.whom = int(l[7])
+	if own != null: own.made(e, l[8])
+	applying = false
 
 # ---------------- who is left ----------------
 func _roll(dt: float) -> void:
@@ -403,6 +417,8 @@ func _crate(p: Vector3) -> void:
 	for c: Dictionary in game.world.crates:
 		if not c.dead and Vector3(c.x, c.y, c.z).distance_to(p) < 0.3: applying = true; game.world.damage_crate(c, 1e6, Vector3(c.x, c.y + 0.6, c.z)); applying = false; return
 
+## something only the host's copy does, asked for by another's
+func ask(what: String) -> void: post([ASK, what, ""], 0)
 ## the boss's chest: whoever opens it, it is the host's (Game.open_chest). false: not yours to look into yet
 func opens(prize: String) -> bool:
 	if applying or host: return true
@@ -425,7 +441,9 @@ func rest() -> int: var q := roundi(acc) if host else 0; acc = 0.0; return q
 # ---------------- fallen ----------------
 func fall(reason: String) -> void:
 	fell = true; why = reason; you.out = true; you.hp = 0.0; lay = you.pos; post([FALL, reason])
-func rise() -> void: fell = false; you.out = false; post([RISE])
+func rise() -> void:
+	fell = false; you.out = false; post([RISE])
+	if own != null: own.risen(me)
 func quit() -> void:
 	fell = false; gone = true; you.out = true; post([QUIT]); watch = -1; look_on(1)
 ## whom you look on at: the next of those on their feet
@@ -521,12 +539,16 @@ func letter(from: int, l: Array) -> void:
 		FALL:
 			if pals.has(from): Snd.play("hurt", 0.5, pals[from].pos); say("%s 쓰러졌습니다 · 10초 안에 코인을 쓰면 일어납니다" % Races.josa(name_of(from), "이가"))
 		RISE:
+			if own != null: own.risen(from)
 			if pals.has(from): Snd.play("coin_revive", 0.5, pals[from].pos); fx.revive_burst(pals[from].pos, 0.6); say("%s 코인으로 일어났습니다" % Races.josa(name_of(from), "이가"))
 		QUIT:
 			if pals.has(from): pals[from].flags |= Friend.OUT; say("%s 이번 스테이지에서 빠졌습니다" % Races.josa(name_of(from), "이가"))
 		CHEST: applying = true; game.chest_told(str(l[1])); applying = false
 		ASK:
 			if host and str(l[1]) == "chest" and game.loot.pending() != null: _open(str(l[2]))
+			elif host and own != null: own.asked(from, str(l[1]))
+		OWN:
+			if own != null: own.word(from, str(l[1]), l.slice(2))
 		PUSH: applying = true; en.coin_push(l[1], float(l[2]), float(l[3]), float(l[4])); applying = false
 
 # ---------------- each frame (Main._process, whatever its state in the fight) ----------------
@@ -542,5 +564,6 @@ func step(dt: float) -> void:
 	if ended: return
 	if host: _choose(dt); _roll(dt); _nobody()
 	_places(dt)
+	if own != null: own.step(dt)
 	if not _woke.is_empty(): post([ALARM, _woke]); _woke = PackedInt32Array()
 	if not _born.is_empty(): _births()

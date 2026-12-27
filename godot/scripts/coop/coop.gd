@@ -26,7 +26,7 @@ const MOST := 4
 const MORE := [1.0, 1.0, 1.5, 2.0, 2.5]   # the owner's: so many times the enemies, and so many times their health, by how many of us
 const MAIL_HZ := 30.0
 const NAME_MAX := 10
-enum { MAIL = 1, STATE, PLACES }
+enum { MAIL = 1, STATE, PLACES, PART }
 ## what a letter is about: its first word
 enum { HELLO = 1, WELCOME, NO, ROOM, SAVE, READY, START, PURSE, COIN, BYE, KICK, SAY, LOADED, GO, OVER, FIGHT = 32 }   # (from FIGHT on: Crew's)
 
@@ -210,6 +210,8 @@ func _data(id: int, b: PackedByteArray) -> void:
 			if crew != null: crew.heard(from, b)
 		PLACES:
 			if crew != null: crew.places(from, b)
+		PART:
+			if crew != null and crew.live and crew.own != null: crew.own.bytes(from, b)
 ## what is not for the host alone goes on to whom it is for
 func _pass(b: PackedByteArray, from_id: int, to: int, sure: bool) -> void:
 	wire.cast(b, _ids(to, from_id), sure)

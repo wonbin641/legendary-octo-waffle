@@ -345,6 +345,7 @@ func populate() -> void:
 			if ok.call(x, z, min_start, gap, rad): var p := {"x": x, "z": z}; placed.push_back(p); return p
 		return null
 	var n := [0]; var cap := 140 if world.lab != null else (Horde.COUNT if world.rampart != null else 100)
+	if world.rampart != null and enemies.crew != null: cap = roundi(cap * enemies.crew.more)   # (협동: Horde.many)
 	var put := func(type: String, p, opts: Dictionary):
 		if p != null and n[0] < cap:
 			var o := {"yaw": SR.rng(0, TAU), "y": p.get("y", 0.0)}; o.merge(opts, true)
