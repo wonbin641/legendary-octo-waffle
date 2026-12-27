@@ -227,8 +227,9 @@ func begin(stage_: int) -> void:
 		var d = open_spot(0.0, 58.0)
 		if d != null: world.start = d; player.reset(d.x, d.z, d.yaw); player.invuln = 1.5
 	populate()
+	if enemies.crew != null: enemies.crew.crowd()   # (협동: as many more of them as there are more of us, 1.112.0)
 	if stage == Store.ST_DUEL: duel = Duel.new(self); enemies.duel = duel   # (1-3: blade to blade, 1.107.0)
-	if MitePal.joins(stage): enemies.pal = MitePal.make(self)   # (응애 at your side: spared in 4-3, stages 1 to 4 but 4-3, 1.77.0, the owner's)
+	if MitePal.joins(stage) and Coop.host_only(): enemies.pal = MitePal.make(self)   # (응애 at your side: spared in 4-3, stages 1 to 4 but 4-3, 1.77.0, the owner's)
 	if HeroTower.joins(self): enemies.turret = HeroTower.make(self)   # (your giant turret: what stage 6 finished as the dwarf left you, 1.102.0)
 	if WindWalk.joins(self): enemies.wind = WindWalk.make(self)   # (and the elf's unseen walk, the orc's cry of war)
 	if WarCry.joins(self): enemies.cry = WarCry.make(self)
@@ -344,6 +345,7 @@ func populate() -> void:
 			if ok.call(x, z, min_start, gap, rad): var p := {"x": x, "z": z}; placed.push_back(p); return p
 		return null
 	var n := [0]; var cap := 140 if world.lab != null else (Horde.COUNT if world.rampart != null else 100)
+	if world.rampart != null and enemies.crew != null: cap = roundi(cap * enemies.crew.more)   # (협동: Horde.many)
 	var put := func(type: String, p, opts: Dictionary):
 		if p != null and n[0] < cap:
 			var o := {"yaw": SR.rng(0, TAU), "y": p.get("y", 0.0)}; o.merge(opts, true)
@@ -527,9 +529,10 @@ func _god() -> bool:
 	return Store.god()
 
 func bitten(e: Enemies.Foe) -> void:
+	if enemies.crew != null and enemies.crew.spares(e): return   # (협동: it goes for a friend, here and below)
 	if enemies.turret != null and enemies.turret.took(e, HeroTower.BITE): return   # (it goes for your giant turret: its blow lands on that, here and below)
 	if enemies.wind != null and enemies.wind.wide(e): return   # (or at the empty air, where it takes you to be: WindWalk)
-	if ended or _god() or safe_t > 0.0 or player.slip(e.pos): return   # (just up again with a coin: nothing takes, 1.80.0)
+	if ended or _god() or safe_t > 0.0 or player.out or player.slip(e.pos): return   # (just up again with a coin: nothing takes, 1.80.0)
 	if guns.post != null: guns.post.leave(true)   # (2-N: thrown off the gun)
 	player.shake = maxf(player.shake, 0.35); _say(on_flash, [30.0, e.pos]); Snd.buzz(90)
 	var d := Vector2(player.pos.x - e.pos.x, player.pos.z - e.pos.z); var l := maxf(d.length(), 0.001)
@@ -541,9 +544,10 @@ func bitten(e: Enemies.Foe) -> void:
 
 ## stage 2 has no health: a zombie's dash poisons, and the poison kills in 8 seconds unless an antidote goes in, just like a bite
 func poison(e: Enemies.Foe) -> void:
+	if enemies.crew != null and enemies.crew.spares(e, true): return   # (its dash takes in whoever is in its way)
 	if enemies.turret != null and enemies.turret.took(e, HeroTower.BITE): return
 	if enemies.wind != null and enemies.wind.wide(e): return
-	if ended or _god() or safe_t > 0.0 or player.slip(e.pos): return
+	if ended or _god() or safe_t > 0.0 or player.out or player.slip(e.pos): return
 	if guns.post != null: guns.post.leave(true)
 	Snd.play("bite"); Snd.buzz(120); _say(on_flash, [30.0, e.pos]); player.shake = maxf(player.shake, 0.35)
 	if poison_t > 0.0: poison_t = maxf(0.6, poison_t - 1.5); _say(feed, ["또 중독 · 남은 시간이 줄었습니다", 0, true]); return
@@ -553,7 +557,8 @@ func poison(e: Enemies.Foe) -> void:
 ## a charge that connects knocks you out: the enraged zombie boss for 2 s
 ## an animal you have ridden is tamed: it never fights you again and counts as dealt with, like a kill (but pays nothing)
 func tame(e: Enemies.Foe) -> void:
-	calm += 1; say_feed(e.T.name + " 길들임 · 처치한 것으로 칩니다")
+	var by := enemies.crew.name_of(enemies.crew.who) + " · " if enemies.crew != null and enemies.crew.who >= 0 else ""
+	calm += 1; say_feed(by + e.T.name + " 길들임 · 처치한 것으로 칩니다")
 	if kills + calm >= goal: finish()
 
 ## 응애's health is gone: it begs (Mite), and the question is put to you
@@ -585,14 +590,16 @@ func spared_done() -> void:
 
 ## the giant gorilla's leap: coming down on you is the end
 func slam(e: Enemies.Foe) -> void:
-	if ended or player.invuln > 0.0 or _god() or player.slip(e.pos): return
+	if enemies.crew != null and enemies.crew.spares(e, true): return
+	if ended or player.invuln > 0.0 or player.out or _god() or player.slip(e.pos): return
 	player.hp = 0.0; Snd.play("hurt"); over("slam")
 
 ## (false: slipped, and nothing came of it)
 func stun(e: Enemies.Foe, secs := 2.0, dmg := -1.0) -> bool:
+	if enemies.crew != null and enemies.crew.spares(e, true): return false
 	if enemies.turret != null and enemies.turret.took(e, 90.0 * e.dmg_mul if dmg < 0.0 else dmg): return true
 	if enemies.wind != null and enemies.wind.wide(e): return false
-	if ended or player.invuln > 0.0 or _god(): return true
+	if ended or player.invuln > 0.0 or player.out or _god(): return true
 	if player.slip(e.pos): return false
 	player.hurt(90.0 * e.dmg_mul if dmg < 0.0 else dmg, e.pos, "body", true)
 	if ended or player.hp <= 0.0: return true
@@ -625,21 +632,24 @@ func take_antidote() -> bool:
 
 func on_kill(e: Enemies.Foe, weak: bool) -> void:
 	if ended or e.extra: return
-	if enemies.turret != null and not e.self_det and not e.no_pay and not e.bee_fall and not bool(e.k.get("by_ally", false)): enemies.turret.felled()   # (yours: your turret's gauge)
+	var crew := enemies.crew; var mine := crew == null or crew.who < 0   # (협동: whether it is my own doing)
+	if enemies.turret != null and mine and not e.self_det and not e.no_pay and not e.bee_fall and not bool(e.k.get("by_ally", false)): enemies.turret.felled()   # (yours: your turret's gauge)
 	if tm != null: tm.on_kill(e, weak); return
 	kills += 1; stats.kills += 1
 	if e.tamed: calm = maxi(0, calm - 1)   # it was already counted
 	var base := int(e.T.get("money", 1000)) if ((e.animal and not e.minion) or e.robot or e.toy or e.folk or e.para or e.big != null) else 1000
-	if weak: stats.heads += 1
+	if weak and mine: stats.heads += 1
+	if mine: stats.own = int(stats.get("own", 0)) + 1
 	# a kill with a shot to the head pays 1.5 times; a boss twenty times; a stage you have already cleared pays nothing
 	# so does a zombie finished off before it ever got back up (the two multiply)
 	var fresh := e.type == "zombie" and not e.revived
 	var pay := 0 if (replay or e.self_det or e.no_pay or e.k.get("old_wave", false) or (e.para and world.field != null and not world.field.fight.pays())) else roundi((base * 20 if e.boss else (base * 10 if e.T.get("mid", false) else base)) * (1.5 if weak else 1.0) * (1.5 if fresh else 1.0) * (Endless.PAY if stage == Store.ST_ENDLESS else 1.0)) * Store.PAY
+	if crew != null: pay = crew.pay(pay, e)   # (협동: the host's alone, and no more in all than one alone would have; Coop's laws)
 	Store.save.money += pay; stats.earned += pay; Store.persist()
-	Snd.play("kill")
-	if pay > 0: Snd.play("coin"); _say(on_pay, [pay])
+	Snd.play("kill", 1.0 if mine else 0.35)
+	if pay > 0: Snd.play("coin", 1.0 if mine else 0.5); _say(on_pay, [pay])
 	# an elephant leaves its tusks: ivory, which the shop buys for a lot (not on a replay, like the money), as the browser game's
-	if e.type == "elephant" and pay > 0:
+	if e.type == "elephant" and pay > 0 and not e.twin:
 		Store.save.items.ivory = mini(63, int(Store.save.items.ivory) + 1); Store.persist()
 		_say(banner, ["상아 획득", "상점에서 " + Store.won(Meta.ivory_price()) + "에 팔 수 있습니다", 2.6])
 	if e.boss:
@@ -674,7 +684,7 @@ func on_kill(e: Enemies.Foe, weak: bool) -> void:
 	elif e.bee_fall: pass   # counted in one line above
 	elif e.self_det: _say(feed, ["스파이더 마인이 터졌습니다" if e.type == "mine" else "자폭맨이 터졌습니다", 0, true])
 	elif e.no_pay and e.animal: _say(feed, ["타고 있던 " + str(e.T.name) + ("이" if Animals.batchim(str(e.T.name)) else "가") + " 쓰러졌습니다", 0, true])
-	else: _say(feed, [(str(e.T.name) if (e.animal or e.folk or e.para or (e.toy and KitchenFoes.owns(e.type))) else STAGES[stage].label) + (" · 머리 명중" if weak else " 처치"), pay, weak])
+	else: _say(feed, [(crew.name_of(crew.who) + " · " if not mine else "") + (str(e.T.name) if (e.animal or e.folk or e.para or (e.toy and KitchenFoes.owns(e.type))) else STAGES[stage].label) + (" · 머리 명중" if weak else " 처치"), pay, weak])
 	if world.altar != null and goal > 0:   # (6-B) the rune chains beat faster as the demons fall; at half of them down the lava rises
 		world.altar.pulse = clampf(float(kills) / float(goal), 0.0, 1.0)
 		if kills * 2 >= goal: world.altar.rise()
@@ -698,6 +708,7 @@ func raid_kill(what: String, base: int, big: bool, counts: bool, by := 0) -> voi
 
 ## a broken crate: a health potion (10% of max health); in the zombie village, where there is no health, always an antidote instead
 func on_crate(c: Dictionary) -> void:
+	if enemies.crew != null: enemies.crew.crate(c)   # (협동: broken on every copy; each has what was in it for its own player)
 	if str(c.get("trap", "")) != "" and tm != null: tm.mode.trap_broken(c); return   # (the train escort: a trap on the track, shot to bits)
 	if c.get("wall", false): return   # a brick figure's little wall: nothing inside
 	if c.get("puff", false):   # (stage 6-1) a gravity-spore puffball, burst: its spores lift whoever stands there
@@ -732,8 +743,11 @@ func throw_flask() -> bool:
 ## the boss's chest: a gun you do not own yet, yours for good (once you are out alive), and every gun's ammo filled. prize:
 ## the gun this chest holds (응애's, finished off at 4-3: its laser pointer rifle, the owner's reward for it since 1.54.0);
 ## once you have it, the chest is a boss's chest as any other
-func open_chest(prize := "") -> void:
+## told: (협동) what the host's copy found in it, null: not told, this copy looks for itself
+func open_chest(prize := "", told = null) -> void:
 	if ended: return   # (a run already over gets nothing from a chest: as there, you can no longer reach one)
+	var crew := enemies.crew
+	if crew != null and told == null and not crew.opens(prize): return   # (협동: whoever opens it, what is in it is the host's to say: Crew.chest)
 	for id in guns.slots: guns.wstate[id].mag = Weapons.LIST[id].mag; guns.wstate[id].reserve = Weapons.LIST[id].reserve
 	# 1-1's, beaten for the first time: its boss's light-saber comes to you with it, for 1-3's duel (1.107.0, the owner's: "1-1에서얻은 광선검"). Whoever
 	# has 1-1 behind them has it (Store.save.cleared): nothing else is kept of it
@@ -741,12 +755,15 @@ func open_chest(prize := "") -> void:
 	if sb: stats.saber = true; _say(feed, ["보물상자 · 광선검 획득 · 1-3의 결투에서 씁니다", 0, true])
 	var pool: Array = Weapons.ORDER.filter(func(id): return id != "pistol" and not Store.save.owned.has(id))
 	if Weapons.PRIZE.has(prize) and not Store.save.owned.has(prize): pool = [prize]
+	if told != null: pool = [told] if Weapons.LIST.has(told) and told != "" else []
+	if crew != null and told == null and pool.is_empty(): crew.chest("")
 	if pool.is_empty() or Store.no_record():   # (invincible on a replay without developer mode: no new gun, the ammo all the same; 1.51.0)
 		Snd.play("pickup_ammo"); _say(banner, ["보물상자", ("무적을 켠 판이라 새 총은 없습니다" if not pool.is_empty() else "모든 총을 이미 가지고 있습니다") + " · 모든 총 탄약 가득", 3.2 + wait_]); party_t = PARTY_ALL + wait_
 		if sb and on_saber.is_valid(): on_saber.call("")
 		return
 	var id: String = pool[randi() % pool.size()]; var W: Dictionary = Weapons.LIST[id]
-	Store.save.owned.push_back(id)
+	if crew != null and told == null: crew.chest(id)
+	if not Store.save.owned.has(id): Store.save.owned.push_back(id)
 	var slot: int = Store.save.loadout.find(id)
 	if slot < 0:   # (a free slot takes it; a full layout keeps its guns, the new one waiting in 무기 편성 as a gun rented into a full
 		# layout does: 1.76.1, the review's A-4, the 7th slot's gun had been dropped for it without a word)
@@ -763,6 +780,11 @@ func open_chest(prize := "") -> void:
 	else: _say(banner, ["보물상자 · " + W.name, W.model + " " + W.name + " 획득 · 이제 영구히 내 총입니다(살아서 나가면) · 모든 총 탄약 가득", 3.6])
 	_say(feed, ["보물상자 · 새 총 " + W.model + " " + W.name + " 획득" + ("" if slot >= 0 else " · 빈 칸이 없어 무기 편성에서 넣어 주세요"), 0, true])
 
+## (협동) the chest is open, and what the host found in it: here too
+func chest_told(id: String) -> void:
+	for c: Dictionary in loot.chests: c.open = true
+	open_chest("", id)
+
 ## the stage cleared: why is the clear banner's line before the bag when it is not the usual way out (_way_out): 4-1 reached at
 ## the control room's door with robots left (Ship._reach_bridge, 1.78.0)
 func finish(why := "") -> void:
@@ -773,6 +795,7 @@ func finish(why := "") -> void:
 	if party_t > 0.0:   # what the chest gave is still on the screen: the clear comes after it (update)
 		if not _chest_wait: _chest_wait = true; player.invuln = 1e9; enemies.animals.bleed_stop(true); player.fear_t = 0.0; infected = false; infect_t = 0.0; poison_t = 0.0
 		return
+	if enemies.crew != null and not enemies.crew.may_finish(why): return   # (협동: won when the host's copy says so)
 	_leave_animals()
 	if player.jet_on:   # still in the air when the last one falls: the jetpack off and down for the way out, as there
 		player.jet_end(); player.pos.y = Phys.ground_at(player.pos.x, player.pos.y, player.pos.z, Player.R); player.vel.y = 0.0
@@ -780,8 +803,10 @@ func finish(why := "") -> void:
 	if not Store.save.cleared.has(stage): Store.save.cleared.push_back(stage); Store.save.cleared.sort()
 	return_rentals()
 	if world.field != null: world.field.fight.won()   # (최종장2: what the runs before this one took, from the goal they had got to, counts in it, 1.110.0)
+	if enemies.crew != null: cont_on = false; player.out = false; Store.save.money += enemies.crew.rest()
 	_keep_record("t%d" % stage); _law_win()
 	Store.persist()
+	if enemies.crew != null: enemies.crew.won(why)
 	if world.airbase == null and world.field == null: Snd.play("clear")   # (최종장's ends have their music: FinalMusic, 1.110.0)
 	_say(banner, ["스테이지 " + Store.STAGE_TAG[stage] + " 클리어", _way_out(why) + (("다시 하기라 보상 없음" + (" · 무적을 켠 판이라 기록 없음" if Store.no_record() else "")) if replay else "가방 " + Store.won(Store.save.money)), 2.5])
 	result = "clear"; _result_kind = "clear"; _result_t = 1.7
@@ -794,6 +819,7 @@ func _keep_record(key: String) -> void:
 	var had: bool = Store.save.best.has(key)
 	stats.rec = key; stats.coins = conts; stats.rank = -1 if Store.no_record() else Store.rec_add(key, conts, int(stats.time))
 	stats.record = had and int(stats.rank) == 0
+	if enemies.crew != null and not Store.no_record(): Store.crew_put(key, conts, int(stats.time), enemies.crew.coins())   # (협동: who used how many of them)
 
 ## a stage of 6 won: one more of the run's, if it was won as the people sworn to (stage 6's law, 1.101.0: Law; not with 무적 on
 ## without developer mode, which keeps no record either). For the result sheet, stats.law: {race, done, of, end: the run is done}
@@ -888,9 +914,10 @@ func forfeit() -> void:
 	Store.fix_save(); Store.persist()
 
 func over(reason: String) -> void:
-	if ended: return
+	if ended or enemies.crew != null and player.out: return
 	if guns.post != null: guns.post.leave(true)   # (2-N: off the gun you were at)
 	if Store.god(): infected = false; infect_t = 0.0; poison_t = 0.0; player.hp = maxf(player.hp, 1.0); return   # invincibility (developer mode's; a stage won before, 1.51.0)
+	if enemies.crew != null: _down_among(reason); return
 	ended = true; result = reason; _result_kind = reason
 	if can_continue():   # (1.80.0: the continue screen first; what the stage gave waits on what you choose there: give_up, use_coin)
 		_leave_animals(true); _jet_was = player.jet_on; player.jet_end()
@@ -900,6 +927,12 @@ func over(reason: String) -> void:
 	return_rentals(); _result_t = 1.0
 	_say(on_down, [reason])   # (main stops the fight there and then, as the browser game's: no walking, shooting, chest or key in that second)
 
+## (협동) you are down and the fight goes on around you (Crew): ten seconds for a coin of your own; the others cannot raise you
+func _down_among(reason: String) -> void:
+	_leave_animals(true); _jet_was = player.jet_on; player.jet_end()
+	infected = false; infect_t = 0.0; poison_t = 0.0; burn_t = 0.0; inject_on = false; inject_t = 0.0; guns.busy = 0.0; player.stun_t = 0.0
+	cont_on = true; cont_why = reason; enemies.crew.fall(reason); _say(on_down, [reason])
+
 ## whether a fall here is held over the continue screen: on your own (stages 1 to 4, stage 5's sweep, 6-B on your own; not
 ## 6-1's, whose warriors are its lives)
 func can_continue() -> bool: return tm == null and (rm == null or (lone() and stage == Store.ST_ALTAR))
@@ -908,11 +941,28 @@ func can_continue() -> bool: return tm == null and (rm == null or (lone() and st
 ## back, and the result sheet follows a moment after
 func give_up() -> void:
 	if not cont_on: return
+	if enemies.crew != null: cont_on = false; enemies.animals.bleed_stop(true); enemies.crew.quit(); return   # (협동: out of it, and looking on)
 	cont_on = false; enemies.animals.bleed_stop(true); _run_end(); forfeit(); return_rentals(); _result_t = 0.6
+
+## (협동) nobody left on their feet, nor with a coin to get up with (the host's word: Crew): lost, as a fall alone is
+func lost_all(why := "dead") -> void:
+	if ended: return
+	ended = true; cont_on = false; result = why; _result_kind = why; player.invuln = 1e9
+	_run_end(); forfeit(); _leave_animals(); player.jet_end(); return_rentals(); _result_t = 1.0
+
+## (협동) won, by the host's word (Crew): here too, whatever this copy had still to do; what his result sheet says, for this one's
+func won_with(info: Dictionary) -> void:
+	if ended: return
+	for c: Dictionary in loot.chests: c.open = true
+	party_t = 0.0; _chest_wait = false; finish(str(info.get("why", "")))
+	for k: String in ["time", "earned", "kills", "rank", "record", "rec"]:
+		if info.has(k): stats[k] = info[k]
+	conts = int(info.get("used", conts)); stats.coins = conts
 
 ## a coin used on the continue screen (Store.use_coin): up again (revive). false, and nothing done, with none in hand
 func use_coin() -> bool:
 	if not cont_on or not Store.use_coin(stage): return false   # (where: the coin history's, 1.91.0)
+	if enemies.crew != null: enemies.crew.coin(enemies.crew.me)
 	revive(); return true
 
 ## up again where you fell: health full; every gun's magazine and reserve full (Guns.refill) and stage 5's things to throw;
@@ -921,6 +971,7 @@ func use_coin() -> bool:
 ## your side, if it fell, stays fallen (the owner's: "코인을 썼다고 응애는 살아나지 않아")
 func revive() -> void:
 	cont_on = false; ended = false; result = ""; _result_kind = ""; _result_t = -1.0; conts += 1
+	if enemies.crew != null: enemies.crew.rise()
 	if lone(): (rm.mode as ModeLone).revive(CONT_SAFE)   # (6-B on your own: the warrior whole again, its weapon full)
 	player.hp = player.max_hp; player.invuln = maxf(player.invuln, CONT_SAFE); safe_t = CONT_SAFE
 	player.stun_t = 0.0; player.fear_t = 0.0; player.vel = Vector3(0.0, minf(player.vel.y, 0.0), 0.0); player.launched = false

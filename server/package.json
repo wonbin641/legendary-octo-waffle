@@ -2,9 +2,9 @@
   "name": "yarr07-accounts",
   "private": true,
   "type": "module",
-  "description": "Yarr! 07 account server: sign in with an id, keep your progress (Cloudflare Workers + D1)",
+  "description": "The account server (sign in with an id, keep your progress: Cloudflare Workers + D1) and the relay of co-op",
   "scripts": {
-    "test": "node test/server.test.mjs",
+    "test": "node test/server.test.mjs && node test/coop.test.mjs",
     "dev": "wrangler dev",
     "deploy": "wrangler deploy"
   },

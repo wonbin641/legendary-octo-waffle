@@ -1,0 +1,97 @@
+// 협동의 시험 (1.112.0, the owner's C-36): copies of the game itself, two or four of them on this computer, joined over a real line and
+// played by the auto-player (tests/coop.gd is one copy), and what they saw held against each other:
+//   GODOT=godot node godot/tests/coop_check.js [--only=1,3-1,four] [--jobs=2]      (every story: about five minutes)
+//   --relay: the same over the internet's relay, run here (node server/test/coop.test.mjs; server/node_modules must be there)
+// A story is a stage played for some seconds by all of them, with things done at set moments (coop.gd's --do), and won. What must hold in
+// every one: no script error; the same enemy in the same place on each copy; as many of them dead; the host's game cleared, paid and
+// recorded with everybody's name; the friends' own games as they were. The rules without a second copy are in run.tscn (-- --only=coop).
+// To look at one by hand: tests/coop.sh
+'use strict';
+const fs = require('fs'), os = require('os'), path = require('path'), { spawn } = require('child_process');
+const { Ledger } = require('./ledger.js');
+const HERE = __dirname, ROOT = path.join(HERE, '..'), G = process.env.GODOT || 'godot';
+const opt = Object.fromEntries(process.argv.slice(2).map((a) => { const m = /^--([a-z]+)(?:=(.*))?$/.exec(a); return m ? [m[1], m[2] === undefined ? '1' : m[2]] : [a, '1']; }));
+
+// ---- the stories: the stage (its inner number), how many copies, how long, what is done when (second:whose:what), and what comes of it
+const NEAR = [0.3, 1.2, 2.5], RUN = [0.6, 1.2, 2.5], FARLINE = [0.5, 1.8, 3.0];   // metres: half of all looks, 95 of 100, 99 of 100 (RUN: where nearly all of them run at 5 to 7 m a second, half a metre is less than a tenth of a second)
+const S = [
+  { key: '1', st: 1, n: 2, secs: 27, give: '30000,2', act: '4:1:die;6:1:coin;9:0:die;10.5:0:coin;12:1:pause;14:1:resume;17:0:slay;18.5:1:chest', coins: [1, 1], pays: 238000 },
+  { key: '1-1', st: 6, n: 2, secs: 25, act: '14:0:slay;15.5:1:chest', pays: 238000 },
+  { key: '1-2', st: 5, n: 2, secs: 25, act: '14:0:slay;15.5:0:chest', pays: 238000 },
+  { key: '2', st: 2, n: 2, secs: 25, act: '14:0:slay;15.5:1:chest', pays: 238000, best: 2.25 },   // (a zombie's head hit before it ever got back up: the two half-as-much-agains multiply, alone too)
+  { key: '2-1', st: 21, n: 2, secs: 34, act: '20:1:slay', pays: 400000, best: 2.25, bar: RUN },
+  { key: '2-2', st: 22, n: 2, secs: 34, act: '20:0:slay;24:1:chest', pays: 200000, best: 2.25, bar: RUN },
+  { key: '2-N', st: 23, n: 2, secs: 34, act: '6:0:wave;9:1:post:3;16:0:breach;18:0:coin;19:1:coin', endless: true, give: '0,2', coins: [1, 1], bar: RUN },
+  { key: '3', st: 3, n: 2, secs: 30, act: '3:0:ride:zebra;3.5:1:ride:zebra;8:0:off;9:0:open:0;10:0:open:9;17:0:slay;19:1:chest', pays: 308000 },
+  { key: '3-1', st: 7, n: 2, secs: 28, act: '3:1:tower;9:0:stampede;16:0:slay', pays: 412800 },
+  { key: '3-2', st: 8, n: 2, secs: 29, act: '9:0:open:all;16:0:slay;18:1:chest', pays: 458000 },
+  { key: 'four', st: 1, n: 4, secs: 26, act: '5:3:die;5.5:3:giveup;8:2:leave;15:0:slay;17:1:chest', late: 60, lose: 2, pays: 238000, left: [2], bar: FARLINE },
+  { key: 'lost', st: 1, n: 2, secs: 14, act: '4:0:die;4.5:0:giveup;7:1:die;7.5:1:giveup', lost: true },
+];
+
+const ledger = new Ledger('coop'); let fails = 0, told = 0;
+function check(name, ok, info) { ledger.note(name, ok); told++; if (!ok) fails++; console.log((ok ? 'ok   ' : 'FAIL ') + name + (info !== undefined ? ' ' + JSON.stringify(info).slice(0, ok ? 420 : 2400) : '')); }
+const nth = (a, k) => a.length ? a[Math.min(a.length - 1, Math.floor(a.length * k))] : 0;
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yarr07-coop-')); let port = 26100 + (process.pid % 300) * 8;
+function copy(s, p, m, more) {
+  const log = path.join(dir, `${s.key}-${m}.json`), out = path.join(dir, `${s.key}-${m}.txt`), home = path.join(dir, `home-${s.key}-${m}`); fs.mkdirSync(home, { recursive: true });
+  const a = ['--headless', '--path', ROOT, 'res://tests/coop.tscn', '--', `--me=${m}`, `--n=${s.n}`, `--stage=${s.st}`, `--secs=${s.secs}`, `--port=${p}`, `--log=${log}`, '--immortal', `--do=${s.act}`].concat(s.give ? [`--give=${s.give}`] : [], s.late ? [`--late=${s.late}`, `--lose=${s.lose}`] : [], more);
+  return new Promise((done) => {
+    const f = fs.openSync(out, 'w'), c = spawn(G, a, { stdio: ['ignore', f, f], env: { ...process.env, XDG_DATA_HOME: home } }), t = setTimeout(() => c.kill('SIGKILL'), (s.secs + 80) * 1000);
+    c.on('exit', (code) => { clearTimeout(t); fs.closeSync(f); let d = null; try { d = JSON.parse(fs.readFileSync(log, 'utf8')); } catch (e) { /* none: told below */ } done({ m, code, d, text: fs.readFileSync(out, 'utf8') }); });
+  });
+}
+
+// ---- the same enemy at the same moment, on the host's copy and on another
+function apart(a, b) {
+  const at = new Map(a.track.map((t) => [t.q, t])), d = [], left = [];
+  for (const t of b.track) {
+    const o = at.get(t.q); if (!o) continue;
+    left.push(Math.abs(t.left - o.left));
+    for (const k in t.foes) { const f = t.foes[k], g = o.foes[k]; if (g) d.push(Math.hypot(f[0] - g[0], f[1] - g[1])); }
+  }
+  d.sort((x, y) => x - y); left.sort((x, y) => x - y);
+  return { looks: d.length, mid: +nth(d, 0.5).toFixed(2), p95: +nth(d, 0.95).toFixed(2), p99: +nth(d, 0.99).toFixed(2), most: +(d[d.length - 1] || 0).toFixed(1), left: nth(left, 0.9) };
+}
+
+async function story(s, more) {
+  const p = port; port += 8; const L = await Promise.all(Array.from({ length: s.n }, (_, m) => copy(s, p, m, more)));
+  const who = `협동 · ${s.key}${more.length ? ' over the relay' : ''}: `, bad = [];
+  for (const c of L) {
+    for (const l of c.text.split('\n')) if (/SCRIPT ERROR|Parse Error|never met/.test(l)) bad.push([c.m, l.slice(0, 200)]);
+    if (!c.d) bad.push([c.m, 'wrote nothing', c.code]);
+  }
+  check(who + `${s.n} copies of the game meet, play it together and end, with no script error on any`, bad.length === 0, bad.length ? bad.slice(0, 6) : L.map((c) => [c.d.state, c.d.result, c.d.work.mean]));
+  if (L.some((c) => !c.d || !c.d.track.length)) return;
+  L.sort((x, y) => x.d.me - y.d.me); const D = L.map((c) => c.d), h = D[0], gone = new Set(s.left || []);
+  const A = D.slice(1).filter((d) => !gone.has(d.me)).map((d) => apart(h, d)), bar = s.bar || NEAR;
+  check(who + 'the same enemy stands in the same place on every copy' + (s.late ? ` on a line ${s.late} ms late with ${s.lose} of 100 lost` : '') + ` (half of all looks within ${bar[0]} m, 95 of 100 within ${bar[1]}, 99 within ${bar[2]}), and as many of them are left`, A.every((a) => a.looks > 200 && a.mid <= bar[0] && a.p95 <= bar[1] && a.p99 <= bar[2] && a.left <= 2), A);
+  const own = D.map((d) => { const o = d.track.filter((t) => t.own); return o.length ? o[o.length - 1].own : null; }), mine = D.slice(1).map((d) => [d.after.money === d.before.money, d.after.cleared.length, d.after.coins === d.before.coins, Object.keys(d.after.rec).length, d.after.away]);
+  const untouched = mine.every((m) => m[0] && m[1] === 0 && m[2] && m[3] === 0 && m[4] === false);
+  if (s.lost) {
+    check(who + 'everybody down and out of coins or of heart: lost for all of them at once, nothing cleared, and each is back in the room', D.every((d) => d.result !== 'clear' && d.back.state === 'room') && h.after.cleared.length === 0 && untouched, [D.map((d) => [d.state, d.result, d.back.state, d.back.ui]), mine]); return;
+  }
+  const used = s.coins || Array(s.n).fill(0), spent = used.reduce((x, y) => x + y, 0), paid = h.after.money - h.before.money, names = Object.entries(h.after.crew).filter(([k]) => k !== 'who').map(([, v]) => v);
+  if (s.endless) {
+    check(who + 'the wall falls for all of them at once, and stands again when the first is up; each wave is the same one on every copy, and the coins each used are the host\'s fewer', D.every((d) => d.conts === spent || d.me > 0) && h.before.coins - h.after.coins === spent && JSON.stringify(own[0].slice(4, 6)) === JSON.stringify(own[1].slice(4, 6)) && own[0][4] > 0 && untouched, [own.map((o) => o.slice(0, 7)), h.before.coins, h.after.coins, h.conts, mine]); return;
+  }
+  check(who + `won for all of them, and the host's game alone has it: cleared, paid (no more than one alone could have had, ${s.pays} to ${s.best || 1.5} times that with every head hit), the record with everybody's name and coins; the others' own games are as they were`,
+    D.filter((d) => !gone.has(d.me)).every((d) => d.result === 'clear') && h.after.cleared.includes(s.st) && paid >= s.pays * 0.97 && paid <= s.pays * (s.best || 1.5) && h.before.coins - h.after.coins === spent && Object.keys(h.after.rec).length === 1 && names.length === 1 && untouched && h.after.lent === 0,
+    [D.map((d) => [d.state, d.result]), paid, h.before.coins, h.after.coins, h.after.crew, mine]);
+}
+
+(async () => {
+  const only = opt.only ? opt.only.split(',') : null, todo = S.filter((s) => !only || only.includes(s.key)); let more = [], relay = null;
+  if (opt.relay) {
+    const at = 8790 + (process.pid % 100); relay = spawn('node', [path.join(ROOT, '..', 'server', 'test', 'coop.test.mjs'), `--serve=${at}`], { stdio: 'ignore' }); more = [`--relay=ws://127.0.0.1:${at}`];
+    for (let i = 0; i < 60; i++) { await new Promise((r) => setTimeout(r, 500)); try { if ((await fetch(`http://127.0.0.1:${at}/`)).ok) break; } catch (e) { /* not up yet */ } }
+  }
+  let room = Math.max(2, 2 * parseInt(opt.jobs || '2', 10)); const wait = []; const t0 = Date.now();   // (copies at once: as many as the computer has cores for)
+  const take = async (k) => { while (room < k) await new Promise((r) => wait.push(r)); room -= k; }, give = (k) => { room += k; wait.splice(0).forEach((r) => r()); };
+  await Promise.all(todo.map(async (s) => { const k = Math.min(s.n, Math.max(2, 2 * parseInt(opt.jobs || '2', 10))); await take(k); try { await story(s, more); } finally { give(k); } }));
+  if (relay) relay.kill();
+  ledger.save(); console.log(`${todo.length} stories, ${told} checks in ${Math.round((Date.now() - t0) / 1000)} s: ${fails === 0 && told > 0 ? 'COOP: ALL OK' : `COOP: ${fails} FAILED (logs in ${dir})`}`);
+  if (fails === 0) fs.rmSync(dir, { recursive: true, force: true });
+  process.exit(fails === 0 && told > 0 ? 0 : 1);
+})();

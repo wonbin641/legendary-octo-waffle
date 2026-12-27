@@ -91,6 +91,10 @@ var law_ui: LawUi = null:   # stage 6's law: its own screens (1.101.0), there wh
 	get:
 		if law_ui == null: law_ui = LawUi.new(self)
 		return law_ui
+var coop: CoopUi = null:   # 협동's own screens: the door, and the room (1.112.0)
+	get:
+		if coop == null: coop = CoopUi.new(self)
+		return coop
 var final_ui: FinalPack = null:   # 최종장's own files, fetched and read in before it is begun (1.110.0): the window that says so
 	get:
 		if final_ui == null: final_ui = FinalPack.new(self)
@@ -240,6 +244,7 @@ func show_screen(key: String) -> void:
 		"records": render_records()
 		"hero": render_hero()
 		"oath": law_ui.render()   # (stage 6's law, 1.101.0)
+		"coop": coop.render()
 		"boon": law_ui.render_boon()
 		"pause": render_pause()
 		"brief": _brief_gear()   # (back from the layout or the shop: the guns to deploy with, the kit, whether 출동 can be pressed)
@@ -352,7 +357,7 @@ func _input(e: InputEvent) -> void:
 func build() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE   # (already in the tree: the offsets must be set too)
 	tac = TacMap.new(); tac.game = game; tac.f_mono = f_mono; tac.f_bold = f_bold
-	_build_title(); _build_menu(); _build_shop(); _build_loadout(); _build_custom(); _build_codex(); _build_settings(); _build_dialog(); _build_account(); _build_coins(); _build_coinlog(); _build_records(); _build_hero(); law_ui.build(); final_ui.build(); _build_brief(); _build_map(); _build_altar(); _build_pause(); _build_over(); _build_workshop(); _build_ask(); _build_cont(); _build_error(); _build_notice()
+	_build_title(); _build_menu(); _build_shop(); _build_loadout(); _build_custom(); _build_codex(); _build_settings(); _build_dialog(); _build_account(); _build_coins(); _build_coinlog(); _build_records(); _build_hero(); law_ui.build(); final_ui.build(); coop.build(); _build_brief(); _build_map(); _build_altar(); _build_pause(); _build_over(); _build_workshop(); _build_ask(); _build_cont(); _build_error(); _build_notice()
 	resized.connect(layout); layout()
 
 # ================= the 초기화면 (1.68.0, the owner's): the screen the game opens on =================
@@ -775,6 +780,7 @@ func _build_menu() -> void:
 	var items := [["작전", func() -> void: show_screen("menu")], ["상점", func() -> void: shop_ctx = sel; open_sub("shop")], ["무기 편성", func() -> void: open_sub("loadout")],
 		["총기 커스텀", func() -> void: open_sub("custom")], ["도감", func() -> void: open_sub("codex")], ["설정 · 저장", func() -> void: open_sub("settings")], ["연금술 공방", func() -> void: open_sub("workshop")],
 		["코인 상점", open_coins], ["주인공", func() -> void: open_sub("hero")]]   # (1.86.0: the eighth, 1.95.0: the ninth, last so that the rows before keep their places)
+	if Coop.offered(): items.push_back(["협동", func() -> void: coop.open()])   # (the tenth, 1.112.0; not on the web nor the phone)
 	# (its rows a finger's size, 44 points and up: on a low screen they scroll, 1.66.0)
 	var rs := ScrollContainer.new(); rs.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; rs.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	rs.size_flags_vertical = Control.SIZE_EXPAND_FILL; rs.scroll_deadzone = int(TOUCH_SLOP); rv.add_child(rs); rail.set_meta("scroll", rs)
@@ -1247,7 +1253,7 @@ func refresh_menu() -> void:
 	strip_r.text = _strip_text()
 	var chip := _mode_chip_text(_mode() == "pc")
 	if mode_chip.text != chip: mode_chip.text = chip
-	strip_l.text = "● 7번 야드 관제" + ("  ·  개발자 모드 켜짐" if Store.settings.dev else "") + ("  ·  " + account_badge() if Cloud.enabled() else "")
+	strip_l.text = "● 7번 야드 관제" + ("  ·  개발자 모드 켜짐" if Store.settings.dev else "") + ("  ·  " + account_badge() if Cloud.enabled() else "") + coop.badge()
 	var relay := false
 	var cxb: Button = rail_btns[4]; var cx_ok := Codex.ready()   # (the book is open from the start since 1.37.0: the owner's)
 	if cxb.disabled == cx_ok: cxb.disabled = not cx_ok; cxb.set_meta("why", "" if cx_ok else "첫 클리어 후"); relay = true
@@ -1310,6 +1316,9 @@ func _fit_detail() -> void:
 	detail.size.y = detail_h
 
 func _to_brief() -> void:
+	if Coop.on():   # (협동: the room sends us off, to the stage picked here)
+		if Crew.plays(sel) and Store.stage_open(sel): Coop.pick(sel)
+		coop.open(); return
 	if not Store.stage_open(sel) or not BUILT.has(sel): return
 	_brief(sel)
 ## the briefing, through the game's own way to it where there is one (main: its state the briefing's, so its music is the briefing's
@@ -2253,6 +2262,7 @@ func open_dialog(kind: String) -> void:
 ## what giving up the fight costs, said before it is done: the money it has made so far (the bag goes back to what you came in
 ## with: Game.forfeit), and the rented guns given back
 func quit_text() -> String:
+	if Coop.crew != null: return coop.quit_text()
 	var lost := 0
 	if Store.money_lock != null: lost = maxi(0, int(Store.save.money) - int(Store.money_lock))
 	return ("지금 나가면 이번 작전에서 번 %s을 잃고 메인 메뉴로 돌아갑니다." % Store.won(lost) if lost > 0 else "지금 나가면 이번 작전은 기록 없이 끝나고 메인 메뉴로 돌아갑니다.") + " 빌린 무기는 반납되고, 가지고 들어온 돈과 총은 그대로입니다."
@@ -2356,7 +2366,7 @@ static func pack_price(p: Dictionary, cur: String) -> String:
 	return ("$" + str(p.get("usd", ""))) if cur == "USD" else Store.won(int(p.get("krw", 0)))
 
 func open_coins() -> void:
-	if in_stage: return
+	if in_stage or coop.shuts("coins"): return
 	cs_info = {}; cs_msg.text = ""   # (asked afresh as it opens: the shop may have opened since)
 	open_sub("coins")
 
@@ -2783,7 +2793,7 @@ func render_records() -> void:
 		var box := vbox(0); rc_body.add_child(box); box.set_meta("rec", k[0])
 		box.add_child(_rec_head(str(k[1]), Store.rec_coins(str(k[0]))))
 		for i in L.size():
-			var row := _rec_row(L[i], i, Store.rec_coins(str(k[0]))); _rec_focus(row); box.add_child(row); all_rows.push_back(row)
+			var row := _rec_row(L[i], i, Store.rec_coins(str(k[0]))); _rec_focus(row); coop.names_under(row, str(k[0]), L[i]); box.add_child(row); all_rows.push_back(row)
 	if all_rows.is_empty(): rc_body.add_child(lbl("아직 깬 기록이 없어요." if sel != Store.ST_ENDLESS else "아직 막은 웨이브가 없어요.", f_body, 13, STEEL, true))
 	_rec_in(all_rows)
 ## the line over a list of records: whose they are, and their order
@@ -2852,12 +2862,12 @@ static func rec_pick(n: int, at: int, most: int) -> Array:
 func _over_recs(coming := true) -> void:
 	var box: VBoxContainer = ov.recs; clear(box)
 	if game.stage == Store.ST_ENDLESS: _over_runs(box, coming); return
-	var st: Dictionary = game.stats; var key := str(st.get("rec", "")); box.visible = ov.get("clear", false) and key != ""
+	var st: Dictionary = game.stats; var key := str(st.get("rec", "")); box.visible = ov.get("clear", false) and key != "" and not Coop.guest()   # (협동: the host's game has it)
 	if not box.visible: return
 	var coins := Store.rec_coins(key); var at := int(st.get("rank", -1)); var L := Store.records(key); var rows: Array = []
 	ov_most = _over_most(); box.add_child(_rec_head("기록", coins))
 	for i: int in rec_pick(L.size(), at, ov_most - (1 if at < 0 else 0)):
-		rows.push_back(_rec_row(L[i], i, coins, ("이번 · 새 기록" if bool(st.get("record", false)) else "이번") if i == at else ""))
+		rows.push_back(_rec_row(L[i], i, coins, ("이번 · 새 기록" if bool(st.get("record", false)) else "이번") if i == at else "")); coop.names_under(rows[-1], key, L[i])
 	if at < 0:
 		rows.push_back(_rec_row({"c": int(st.get("coins", 0)), "t": int(st.time), "d": 0}, -1, coins, ("이번 · 무적" if size.y < 520.0 else "이번 · 무적이라 기록 안 함") if Store.no_record() else "이번 · %d위 밖" % Store.REC_KEEP))
 	for r: Control in rows: box.add_child(r)
@@ -2886,7 +2896,7 @@ func account_badge() -> String:
 	return Cloud.id + (" · 골라야 함" if Cloud.asking() else (" · 연결 안 됨" if Cloud.offline else ""))
 
 func open_account() -> void:
-	if not Cloud.enabled() or in_stage: return
+	if not Cloud.enabled() or in_stage or coop.shuts("account"): return
 	ac_mode = "ask" if Cloud.asking() else ("me" if Cloud.signed_in() else "in"); ac_msg.text = "다시 로그인해 주세요" if Cloud.lost else ""
 	open_sub("account")
 
@@ -3218,6 +3228,11 @@ func _deploy() -> void:
 	game.deployed = true   # (from here on the rentals are used: they go back when the stage ends)
 	back_stack.clear(); show_screen(""); do_deploy.call()
 
+## (협동: the host has sent everybody off: Coop, CoopPlay.begin)
+func deploy_now() -> void:
+	if not Store.is_toy(game.stage) and game.layout().all(func(x) -> bool: return x == null): Store.save.loadout[0] = "pistol"   # (nobody is left behind for an empty layout: the pistol is everybody's)
+	_deploy()
+
 # ================= the tactical map =================
 func _flow() -> HFlowContainer:
 	var f := HFlowContainer.new(); f.add_theme_constant_override("h_separation", 14); f.add_theme_constant_override("v_separation", 6); f.alignment = FlowContainer.ALIGNMENT_CENTER
@@ -3463,7 +3478,9 @@ func _build_pause() -> void:
 	for i in 4: s[2].add_child([b, bm, b2, b3][i]); s[2].move_child([b, bm, b2, b3][i], i)
 
 func render_pause() -> void:
-	clear(pa_body); pa_body.add_child(lbl("일시정지", f_title, 48, INK))
+	(screens["pause"].get_meta("title") as Label).text = "작업 지시서 · %s 작전" % ("단독" if Coop.crew == null else "협동")
+	clear(pa_body); pa_body.add_child(lbl("일시정지" if Coop.crew == null else "메뉴", f_title, 48, INK))
+	if Coop.crew != null: pa_body.add_child(lbl("협동 · 싸움은 멈추지 않습니다", f_bold, 13, SODIUM, true))
 	if pa_note_text != "": pa_body.add_child(lbl(pa_note_text, f_body, 13, SODIUM, true))
 	pa_body.add_child(lbl((game.world.field.fight.line() if game.world != null and game.world.field != null and game.world.field.fight.on else game.tm.summary() + " · 처치 %d" % game.kills if game.tm != null else (game.rm.mode.pause_line() + " · 처치 %d" % game.kills if game.team_rm() != null else ((game.rm.mode.pause_line() + " · ") if game.lone() else "") + _tally())) + " · 가방 %s" % Store.won(Store.save.money), f_mono, 13, INK, true))
 	if not guns.none: _gun_order(pa_body, render_pause)
@@ -3567,9 +3584,11 @@ func _build_over() -> void:
 	ov.best = lbl("", f_body, 13, STEEL, true); body.add_child(ov.best)
 	ov.loot = lbl("", f_body, 13, Color("f2c14e"), true); ov.loot.visible = false; body.add_child(ov.loot)   # (6-A: what the raid won gave)
 	ov.recs = vbox(0); ov.recs.visible = false; cols.add_child(ov.recs)   # (a clear's records, 1.93.0: _over_recs)
-	ov.again = btn("다시 도전", "primary", func() -> void: _brief(game.stage)); ov.again.set_meta("first", true)
+	ov.with = lbl("", f_body, 13, INK, true); ov.with.visible = false; body.add_child(ov.with)   # (협동: CoopUi.result_line)
+	ov.again = btn("다시 도전", "primary", func() -> void: do_menu.call() if Coop.crew != null else _brief(game.stage)); ov.again.set_meta("first", true)
 	ov.next = btn("", "primary", func() -> void: _brief(int(ov.next.get_meta("st")))); ov.next2 = btn("", "primary", func() -> void: _brief(int(ov.next2.get_meta("st"))))
 	var b1 := btn("상점", "ghost", func() -> void: shop_ctx = sel; open_sub("shop")); var b2 := btn("메인 메뉴", "ghost", func() -> void: do_menu.call())
+	ov.b1 = b1; ov.b2 = b2
 	for i in 5: s[2].add_child([ov.again, ov.next, ov.next2, b1, b2][i]); s[2].move_child([ov.again, ov.next, ov.next2, b1, b2][i], i)
 	(s[3] as Control).visible = false   # (nothing is ever said beside these buttons, and empty it took a line of its own under them: 1.93.0)
 
@@ -3641,6 +3660,11 @@ func show_result(kind: String) -> void:
 		var PW: Dictionary = Weapons.LIST[str(st.prize)]; ov.best_head = "보물상자 · 새 총 %s %s 획득 · " % [PW.model, PW.name] + str(ov.best_head)
 	if clear_ and bool(st.get("saber", false)): ov.best_head = "광선검 획득 · 1-3의 결투에서 씁니다 · " + str(ov.best_head)   # (1-1's, the first time, 1.107.0)
 	var law: Dictionary = st.get("law", {}) if clear_ else {}; law_ui.on_result(law)   # (stage 6's law: how far its run is, a line of its own there only when it has something to say, 1.101.0)
+	var co: bool = Coop.crew != null   # (협동: back to the room together; who used how many coins, whose the money is)
+	(ov.b1 as Button).visible = not co; (ov.b2 as Button).visible = not co; (ov.with as Label).visible = co
+	if co:
+		(ov.again as Button).text = "방으로"; (ov.with as Label).text = coop.result_line(clear_)
+		for b: Button in [ov.next, ov.next2]: b.visible = false
 	ov.clear = clear_; _over_recs(); _layout_over()
 	back_stack.clear(); show_screen("over")   # (which writes the bag on the last line: _over_money)
 	if bool(law.get("end", false)): law_ui.boon(str(law.race))   # (the last of the run's stages: what it leaves, over this)

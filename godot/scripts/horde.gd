@@ -46,6 +46,7 @@ class Mob:
 	var rock := -1; var edge := -1; var claw := 0.0; var hand := 0; var lunge := 0.0; var loose := false; var rest := 0.0; var touch := false; var chain := 0
 	var parts0: Array = []; var twist := 0.0; var tell := false   # (tell: the bar over it counts down to its getting up: _bars)
 	var door := -1; var seat := -1; var kind := 0   # (2-N, 1.107.0, Endless: the gate it makes for, its place before it, and whether it is a sprinter or a big one)
+	var sig := 0; var mine := 0.0; var off := Vector2.ZERO; var to := Vector2.INF; var q: Array = []   # (협동, CrewHeap: what was last said of it; s for which a blow of yours stands against the host's word; how far it is from where he has it; where it lies there; 2-N: what it was made of)
 
 var wall: Rampart; var en: Enemies; var player: Player; var fx: Fx; var game = null
 var R := RandomNumberGenerator.new()
@@ -62,8 +63,17 @@ var limit := 0; var warned := 0; var _came := 0; var _told := 0.0   # how many i
 var dead: Corpses
 var _odd := false; var _voice := 0.0; var _slam := 0.0; var _bed := 0.0; var _bed_to := 0.0; var _bed_c := Vector3(0, 2.5, -3); var _bed_p := _bed_c; var _rocks: Array = []; var _grid := {}; var _zt := 0.0
 
+## (협동, 1.112.0, CrewHeap) a copy that is told how the heap stands by the host's: it moves the bodies and decides nothing. As many
+## more of them as there are more of us; and what is told of it
+var led := false
+func many(k: int) -> int: return k if en.crew == null else roundi(k * en.crew.more)
+func _tell(l: Array) -> void:
+	if en.crew != null and not led and en.crew.own != null: en.crew.own.say(l)
+## chance, the same on every copy for the same blow
+func _luck(m: Mob) -> float: return R.randf() if en.crew == null else fposmod(sin(m.e.nid * 12.9898 + m.e.hp * 0.7823) * 43758.5453, 1.0)
+
 func setup(w: Rampart, enemies: Enemies, p: Player, fx_: Fx, g) -> void:
-	wall = w; en = enemies; player = p; fx = fx_; game = g; _rocks = w.rocks; R.seed = randi()
+	wall = w; en = enemies; player = p; fx = fx_; game = g; _rocks = w.rocks; R.seed = randi() if en.crew == null else en.crew.seed_ + 21; led = en.crew != null and not en.crew.host
 	stack.resize(NX * NR)
 	for i in NX * NR: stack[i] = []
 	mound.resize(NX * NR); tops.resize(NX * NR); edge.resize(NX); zx.resize(4); zn.resize(4); high.resize(4); hang.resize(4); still.resize(4); peak.resize(4); drive.resize(4)
@@ -86,7 +96,7 @@ func bed(x: float, z: float) -> float:
 # ---------------- who they are ----------------
 func populate(put: Callable, _SR: World.Rng) -> void:
 	for w in WAVES.size():
-		var zs: Array = WAVES[w][2]; var n: int = WAVES[w][1]; var i := 0; var k := 0
+		var zs: Array = WAVES[w][2]; var n := many(WAVES[w][1]); var i := 0; var k := 0
 		while i < n:   # (in clumps, each clump bound for one place)
 			var many := mini(n - i, R.randi_range(9, 14)); var zone: int = zs[k % zs.size()]; var gate: float = GATES[clampi(zone + R.randi_range(-1, 1), 0, 3)]; k += 1
 			var cx := gate + R.randf_range(-5.0, 5.0); var cz := R.randf_range(-109.0, -101.0)
@@ -181,14 +191,14 @@ func _one(m: Mob, dt: float) -> void:
 		e.bar.visible = e.g.visible; e.bar.position = Vector3(e.pos.x, e.pos.y + (2.2 if m.st != HOLD or m.pitch > 0.2 else 1.7), e.pos.z); e.bar.set_frac(e.hp / e.max_hp)
 
 func _waves() -> void:
-	if wave >= WAVES.size(): return
+	if led or wave >= WAVES.size(): return
 	if clock < float(WAVES[wave][0]):
 		if wave == 0: return
 		var n := 0
 		for m in mobs:
 			if m.e.alive and m.wave < wave: n += 1
-		if n > EARLY: return
-	let_go(wave); wave += 1
+		if n > many(EARLY): return
+	_tell(["wave", wave]); let_go(wave); wave += 1
 
 ## a wave comes: each a moment after another, so that they string out
 func let_go(w: int) -> void:
@@ -230,10 +240,13 @@ func _within(dt: float) -> void:
 	elif warned < 2 and k >= at[warned]:
 		warned += 1; Snd.play("wall_siren", 1.0, null, true)
 		if en.banner.is_valid(): en.banner.call("벽 안에 좀비 %d마리" % k, "%d마리가 되면 방벽이 무너집니다 · 들어온 좀비부터 잡으세요" % limit if limit > 0 else "들어온 좀비부터 잡으세요 · 물리면 5초 안에 해독약", 2.6)
-	if limit > 0 and k >= limit: game.over("breach")
+	if limit > 0 and k >= limit and not led: _fallen()
+func _fallen() -> void:
+	if en.crew != null and en.crew.own != null: (en.crew.own as CrewHeap).breach()   # (협동: for all of us at once)
+	else: game.over("breach")
 ## for every SUPPLY_AT of them you have killed: ammunition for all your guns
 func _supply() -> void:
-	if game.guns == null or game.kills < (given + 1) * SUPPLY_AT or game.kills >= COUNT: return
+	if game.guns == null or game.kills < (given + 1) * SUPPLY_AT or game.kills >= many(COUNT): return
 	given += 1; game.guns.supply(SUPPLY); Snd.play("pickup_ammo", 1.0, null, true)
 	if en.banner.is_valid(): en.banner.call("탄약 보급", "좀비 %d마리 처치 · 모든 총의 예비탄 1/3" % (given * SUPPLY_AT), 2.4)
 ## (2-N) a coin has you up again after the wall fell (Game.revive): it holds till MORE than are in now are
@@ -256,6 +269,7 @@ func _heaps() -> void:
 		if m.st == WAIT: free += 1; continue
 		n += 1; zn[m.zone] += 1
 		if m.st == GRAB or m.st == HAUL: hang[m.zone] += 1; high[m.zone] = 5.0
+	if led: return
 	var best := 0; var s := -1.0
 	for i in 4:
 		if high[i] > peak[i] + 0.3: peak[i] = high[i]; still[i] = 0.0
@@ -296,7 +310,9 @@ func _apart() -> void:
 
 # ---------------- running in ----------------
 func _run(m: Mob, dt: float) -> void:
-	var e := m.e; var p := e.pos
+	var e := m.e
+	if led: _drawn(m, dt)
+	var p := e.pos
 	if m.think > 0.0: m.think -= dt; _place(m); return
 	m.slow = maxf(0.0, m.slow - dt * 1.6)
 	var ax: float; var az: float; var tx := zx[m.zone] + m.ox * (1.0 - 0.7 * drive[m.zone])   # (pressing on, they gather at its middle)
@@ -314,11 +330,21 @@ func _run(m: Mob, dt: float) -> void:
 	var r := row(p.z)
 	if r < NR and r >= 0 and m.back <= 0.0 and not lost and absf(tx - p.x) < 4.2:
 		var r2 := row(gz); var c := col(p.x)
-		if r == 0 and gz > -Z0: gz = -Z0; _join(m, c, 0); return
-		if r2 < r and r2 >= 0 and _taken(r2 * NX + c, p.y): _join(m, c, r); return
+		if led:   # (협동: up to them, and there till he is told where he stands)
+			if r == 0 and gz > -Z0: gz = -Z0
+			elif r2 < r and r2 >= 0 and _taken(r2 * NX + c, p.y): gz = p.z
+		else:
+			if r == 0 and gz > -Z0: gz = -Z0; _join(m, c, 0); return
+			if r2 < r and r2 >= 0 and _taken(r2 * NX + c, p.y): _join(m, c, r); return
 	elif gz > -Z0: gz = -Z0
 	if gz > -96.6 and gz < -95.7 and absf(gx - m.gate) > 3.6 and absf(gx) < 74.0 and p.z < -96.0: gz = p.z   # (the low wall)
 	_stride(m, gx, gz, dt)
+
+## (협동: a copy that is told) over to where the host has it, a little each frame
+func _drawn(m: Mob, dt: float) -> void:
+	if m.off == Vector2.ZERO: return
+	var k := 1.0 - exp(-dt * 6.0); m.e.pos.x += m.off.x * k; m.e.pos.z += m.off.y * k; m.off *= 1.0 - k
+	if m.off.length_squared() < 0.0004: m.off = Vector2.ZERO
 
 ## where it would be after this frame, heading that way: round what stands there, off the others
 func _steer(m: Mob, ax: float, az: float, dt: float) -> Vector2:
@@ -406,7 +432,7 @@ func _hold(m: Mob, dt: float) -> void:
 	var y := mound[c] + m.lv * LV; var p := e.pos; var k := 1.0 - exp(-dt * 7.0)
 	if m.loose:   # (what it stood on has gone from under it)
 		m.loose = false
-		if m.lv > 0 and top and R.randf() < 0.42: tumble(m, Vector3(R.randf_range(-1.0, 1.0), 0.6, -R.randf_range(0.8, 2.2))); return
+		if not led and m.lv > 0 and top and R.randf() < 0.42: tumble(m, Vector3(R.randf_range(-1.0, 1.0), 0.6, -R.randf_range(0.8, 2.2))); return
 	var gy := y + (m.jy if m.lv > 0 else 0.0)
 	if p.y > gy + 0.02: m.v.y -= 12.0 * dt; p.y = maxf(gy, p.y + m.v.y * dt)
 	else: m.v.y = 0.0; p.y = minf(gy, p.y + 1.4 * dt)
@@ -417,7 +443,7 @@ func _hold(m: Mob, dt: float) -> void:
 	m.pitch = lerpf(m.pitch, want + 0.05 * j, k); m.roll = lerpf(m.roll, 0.07 * sin(clock * m.fr * 0.7 + m.ph * 2.0) + (m.twist * 0.35 if m.lv > 0 else 0.0), k); m.yaw = lerp_angle(m.yaw, clampf((zx[m.zone] - p.x) * 0.12, -0.5, 0.5) + m.twist * (1.0 if top else 2.2), k * 0.5)
 	e.yaw = m.yaw; e.g.position = Vector3(p.x + 0.03 * j, p.y + 0.02 * absf(j), p.z); e.g.rotation = Vector3(m.pitch, m.yaw, m.roll)
 	m.think -= dt
-	if m.think > 0.0 or not top: return
+	if m.think > 0.0 or not top or led: return
 	m.think = R.randf_range(0.18, 0.55)
 	if lost: _again(m, c, r); m.t = 0.0
 	else: _choose(m, c, r, y)
@@ -495,7 +521,8 @@ func _hanging(m: Mob, dt: float) -> void:
 		m.lunge -= dt; e.zb.moan = 0.7; e.pos.y = minf(e.pos.y + dt * 0.9, HANG_Y + 0.7)
 		if m.lunge <= 0.0 and absf(player.pos.x - m.hx) < 1.15 and player.pos.z < 1.45 and player.pos.y > 4.0 and player.pos.y < REACH_Y and en.on_bite.is_valid(): en.on_bite.call(e)
 	elif near and e.attack_cd <= 0.0: m.lunge = 0.38; e.attack_cd = 1.7; m.d += 0.3
-	if m.t >= m.d: m.st = HAUL; m.t = 0.0; m.p0 = e.pos; _act(m, ZombieArt.HAUL, 0.2)
+	if m.t >= m.d and not led: _go_over(m)
+func _go_over(m: Mob) -> void: m.st = HAUL; m.t = 0.0; m.p0 = m.e.pos; _act(m, ZombieArt.HAUL, 0.2)
 
 ## its hips' way over the edge: up it, onto its belly across the wire, and down head first onto the step
 const OVER := [[0.0, 0.93, -0.47, 0.03], [0.3, 4.98, -0.38, 0.35], [0.55, 5.4, -0.03, 1.12], [0.78, 5.24, 0.76, 1.72], [1.0, 4.7, 1.68, 1.5]]
@@ -525,6 +552,7 @@ func _own(m: Mob) -> void:
 	var e := m.e; _leave(m)
 	if m.edge >= 0: edge[m.edge] = 0; m.edge = -1
 	if not over.has(e): _count(m)
+	if en.crew != null and en.crew.own != null: (en.crew.own as CrewHeap).inside(e)
 	m.st = GONE; e.mob = null; e.parts = m.parts0; e.vy = 0.0; e.vel = Vector3.ZERO; e.alert = true; e.awake = true; e.state = "move"; e.speed = R.randf_range(2.1, 3.0); e.los_t = 0.0
 	e.zb.from = e.zb.rot.duplicate(); e.zb.from_hip = e.zb.hip; e.zb.mix = 1.0; e.zb.mix_t = 0.35; e.zb.lod = -1
 	e.g.rotation = Vector3(0, e.yaw, 0)
@@ -545,7 +573,7 @@ func _falling(m: Mob, dt: float) -> void:
 	if c.y < h + 0.22:
 		if m.v.y < -2.6:   # it lands: on one of them, and maybe takes it along
 			if e.dist < 30.0: Snd.play("thud", 0.7, c, true)
-			if on and m.chain < 3 and R.randf() < 0.3:
+			if on and m.chain < 3 and not led and R.randf() < 0.3:
 				var s: Array = stack[row(c.z) * NX + col(c.x)]
 				if not s.is_empty():
 					var o: Mob = s.back()
@@ -567,6 +595,8 @@ func _falling(m: Mob, dt: float) -> void:
 ## on the ground: shot down, it gets up after three seconds as stage 2's do; only knocked down, sooner
 func _lying(m: Mob, dt: float) -> void:
 	var e := m.e; m.t += dt
+	if m.to.is_finite():   # (협동: where the host's copy has it lie)
+		var k2 := 1.0 - exp(-dt * 4.0); e.pos.x += (m.to.x - e.pos.x) * k2; e.pos.z += (m.to.y - e.pos.z) * k2
 	if e.downed:
 		_act(m, ZombieArt.LIE, 0.3)
 		if e.down_t > Enemies.REVIVE: _act(m, ZombieArt.IDLE, 0.7)
@@ -579,7 +609,7 @@ func _lying(m: Mob, dt: float) -> void:
 	m.pitch = e.fall_dir * 1.45 * (1.0 - k); e.yaw = m.yaw; e.g.position = Vector3(e.pos.x, move_toward(e.g.position.y, e.pos.y, dt), e.pos.z); e.g.rotation = Vector3(m.pitch, m.yaw, 0.0)
 	if k >= 1.0: _up(m)
 func _up(m: Mob) -> void:
-	m.st = RUN; m.think = 0.0; m.v = Vector3.ZERO; m.pitch = 0.0; m.rock = -1; m.grip = 1.0; m.e.mob = m; m.yaw = m.e.yaw
+	m.st = RUN; m.think = 0.0; m.v = Vector3.ZERO; m.pitch = 0.0; m.rock = -1; m.grip = 1.0; m.e.mob = m; m.yaw = m.e.yaw; m.to = Vector2.INF
 	if m.e.pos.z > -(Z0 + NR * CD): m.ox = clampf(m.e.pos.x - zx[m.zone], -3.0, 3.0) if absf(m.e.pos.x - zx[m.zone]) < 5.0 else m.ox
 
 # ---------------- what you do to them (Enemies) ----------------
@@ -590,7 +620,7 @@ func on_hit(e: Enemies.Foe, dmg: float, dir: Vector3) -> void:
 		WAIT: _rouse(m)
 		RUN:
 			m.slow = maxf(m.slow, clampf(dmg / 60.0, 0.3, 1.0)); m.v += dir * minf(3.0, dmg * 0.03)
-			if dmg >= 70.0 or R.randf() < dmg / 400.0: tumble(m, Vector3(m.v.x * 0.6, 1.2, m.v.z * 0.6) + dir * minf(4.0, dmg * 0.03))
+			if dmg >= 70.0 or _luck(m) < dmg / 400.0: tumble(m, Vector3(m.v.x * 0.6, 1.2, m.v.z * 0.6) + dir * minf(4.0, dmg * 0.03))
 		HOLD, STEP:
 			m.grip -= dmg / 120.0
 			if m.grip <= 0.0 and m.lv > 0 and (stack[m.c] as Array).back() == m: tumble(m, Vector3(dir.x * 1.5, 0.8, -1.6))
