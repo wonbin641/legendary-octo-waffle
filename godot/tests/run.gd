@@ -29455,6 +29455,7 @@ func _palace() -> void:
 	var guards := en.list.filter(func(e) -> bool: return not e.boss); var B: Enemies.Foe = P.boss; var odd := []
 	for e in en.list:
 		var g := Phys.ground_at(e.pos.x, e.pos.y + 0.5, e.pos.z, 0.3); if absf(g - e.pos.y) > 0.35 or not P.walkable(e.pos.x, e.pos.z) or not (e.el is Trooper): odd.push_back([e.pos, g])
+	var ground_grid := Phys.nav_blocked.duplicate()
 	check("fifty-six of his guard, each standing on a floor he can walk on, in his own uniform; and 김정은 himself before his throne, made from the owner's pictures", guards.size() == 56 and B != null and B.name == "김정은" and (B.el as Trooper).leader and B.pos.distance_to(Palace.THRONE) < 3.0 and odd.is_empty(), [guards.size(), odd.slice(0, 5)])
 	var looks := {}; for e in guards: looks[(e.el as Trooper).h.mi.mesh] = true
 	check("his guard are of four faces, not one", looks.size() >= 4 and TroopArt.GUARDS.all(func(k: String) -> bool: return TroopArt.has(k)), [looks.size()])
@@ -29494,10 +29495,33 @@ func _palace() -> void:
 	check("he keeps to his hall, and his guard falling is not the end; the lift is locked until his health is half gone, and then he is up on the deck at 560 metres with six more", held and on == [false, "throne"] and shut and up == ["deck", 560.0, true, 6], [held, on, shut, up])
 	pl.pos = Vector3(Palace.LIFT.x, Palace.F2 + 0.03, Palace.LIFT.y); sim.call(6.0); var mid := pl.pos.y; sim.call(7.0); var at := pl.pos.y
 	check("the golden lift takes you up to him in twelve seconds", mid > 200.0 and mid < 400.0 and absf(at - 560.0) < 0.2, [mid, at])
+	# ---- a pillar between the two of you up there ((다음 버전)): he comes round it
+	var posts := {}; for e in en.list: if e.alive and not e.boss: posts[e] = e.pos; e.pos = Vector3(0, 0, 300)   # (his guard out of it, and back after)
+	var far_ := []; var hid := 0; var C := Palace.LIFT
+	for q: Array in [[Vector2(20, 7.5), Vector2(1, 0)], [Vector2(-20, 7.5), Vector2(-1, 0)], [Vector2(7.5, 20), Vector2(0, 1)], [Vector2(-7.5, -20), Vector2(0, -1)], [Vector2(20, -20), Vector2(0, -1)], [Vector2(7.5, 20), Vector2(1, 0)]]:
+		var m: Vector2 = C + q[0]; var o: Vector2 = q[1] * 2.6; pl.pos = Vector3(m.x + o.x, Palace.F3, m.y + o.y); pl.vel = Vector3.ZERO
+		B.pos = Vector3(m.x - o.x * 1.6, Palace.F3, m.y - o.y * 1.6); B.vel = Vector3.ZERO; B.alert = true; B.awake = true; B.state = "move"; B.los = false; B.los_t = 0.0; B.no_los = 9.0; var took := 99.0
+		if not Phys.line_of_sight(B.pos + Vector3(0, 1.5, 0), pl.pos + Vector3(0, 1.6, 0)): hid += 1
+		for i in 240:
+			sim.call(1.0 / 30.0)
+			if B.los: took = i / 30.0; break
+		far_.push_back(snappedf(took, 0.1))
+	check("up on the deck with a pillar between the two of you he does not stand there: from each of six places he has come round it and sees you within five seconds", hid == 6 and far_.all(func(s: float) -> bool: return s < 5.0) and absf(B.pos.y - Palace.F3) < 0.2, [hid, far_, B.pos])
+	for e in posts: e.pos = posts[e]
 	en.damage(B, 1e6, B.pos, Vector3(0, 0, -1), false); var end := [gm.ended, gm.result, P.phase, Store.save.cleared.has(Store.ST_PALACE), Store.save.money > 0, S.lt.pending() == null]
 	pl.invuln = 0.0; pl.hp = 1000.0; sim.call(3.0); var left := en.list.filter(func(e) -> bool: return e.alive); var arms := left.filter(func(e) -> bool: return e.el is Trooper and (e.el as Trooper).yielded > 0.9)
 	var flown := P.flags.filter(func(f: MeshInstance3D) -> bool: return f.material_override == KoreaArt.south_flag()).size()
 	check("김정은 dead is the North beaten there and then: the stage is won with no chest to wait for, who is left of his guard has his hands up and shoots no more, and the South's flags fly from every pole", end == [true, "clear", "over", true, true, true] and left.size() == 12 and pl.hp == 1000.0 and not arms.is_empty() and flown == P.flags.size() and flown > 0, [end, left.size(), arms.size(), pl.hp, flown, P.flags.size()])
+	# ---- begun again after the deck: the ways are the ground's, the very grid of a first start
+	var up_grid := Phys.nav_floor == Palace.F3 and Phys.nav_blocked != ground_grid; gm.begin(Store.ST_PALACE); P = w.palace; var same_ := Phys.nav_floor == 0.0 and Phys.nav_blocked == ground_grid
+	pl.invuln = 1e9; pl.pos = Vector3(0, 0, 215); var man: Enemies.Foe = en.list.filter(func(e) -> bool: return not e.boss and e.pos.y < 1.0 and absf(e.pos.x - 20.0) < 1.0 and absf(e.pos.z - 188.0) < 1.0)[0]
+	for e in en.list: if e != man: e.pos.y = -500.0; e.alert = false
+	man.pos = Vector3(Palace.STATUES.un.x, 0.0, (Palace.STATUES.un.y - 13.0)); pl.pos = Vector3(Palace.STATUES.un.x, 0.0, (Palace.STATUES.un.y - 13.0) + 26.0); man.alert = true; man.awake = true; man.state = "move"; man.los = false; man.los_t = 0.0; man.no_los = 9.0; var saw := 99.0; var blind := not Phys.line_of_sight(man.pos + Vector3(0, 1.5, 0), pl.pos + Vector3(0, 1.6, 0))
+	for i in 600:
+		sim.call(1.0 / 30.0)
+		if man.los: saw = i / 30.0; break
+	check("begun again after the deck, the way to you is found on the ground as at first: the same grid, cell for cell, and a guard of the square comes round a statue's pedestal to you", up_grid and same_ and blind and saw < 15.0, [up_grid, same_, blind, saw, man.pos])
+	pl.invuln = 0.0
 	# ---- how it is told
 	var cards: Array = Codex.foes().filter(func(c): return (c.st as Array).has("8-1")); Store.save = Store.save0()
 	check("8-1 on the board, open from the start, in the enemy book, and not in the save code; its map as wide as the place", Store.STAGE_TAG[28] == "8-1" and Store.stage_open(28) and Ui.BUILT.has(28) and Codex.CHIPS.has(["8-1", "8-1"]) and cards.size() == 2 and str(cards[1].name) == "김정은" and str(cards[1].hp) == Codex.n(Game.BOSS[28].hp) and TacMap.half_of(28) >= 350.0, [cards.size(), TacMap.half_of(28)])

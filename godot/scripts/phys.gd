@@ -26,6 +26,8 @@ var PIT = null  # {x0, x1, z0, z1, y} or null
 ## the ground's own heights, where a stage has hills and hollows (최종장2, 1.110.0): FieldLand, or null and flat
 var land: FieldLand = null
 var nav_mask: Callable = Callable()
+## the height of the floor the ways are found on: the ground, or a floor far over it while you are up there (8-1's deck, (다음 버전): Palace._level)
+var nav_floor := 0.0
 
 func set_world_size(half: float) -> void:
 	TOUCH = 1e-5 if half < 256.0 else 7e-5
@@ -34,7 +36,7 @@ func set_world_size(half: float) -> void:
 	for i in cells.size(): cells[i] = []
 
 func clear() -> void:
-	colliders.clear(); trims.clear(); PIT = null; land = null; nav_mask = Callable()
+	colliders.clear(); trims.clear(); PIT = null; land = null; nav_mask = Callable(); nav_floor = 0.0
 
 func add_trim(minx: float, miny: float, minz: float, maxx: float, maxy: float, maxz: float, kind := "concrete") -> Box:
 	var b := Box.new()
@@ -262,7 +264,7 @@ func nav_i(v: float) -> int:
 func _nav_mark(b: Box, i0: int, j0: int, i1: int, j1: int) -> void:
 	if b.door or b.step: return
 	if land == null:
-		if b.miny >= 1.6: return
+		if b.miny >= nav_floor + 1.6 or (nav_floor > 0.0 and b.maxy <= nav_floor): return
 	else:   # (on a hill: how high it is over the ground there)
 		var g := land.y((b.minx + b.maxx) * 0.5, (b.minz + b.maxz) * 0.5)
 		if b.miny >= g + 1.6 or b.maxy < g: return

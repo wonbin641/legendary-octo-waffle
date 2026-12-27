@@ -86,6 +86,7 @@ func build(w: World, group: Node3D, S: Dictionary) -> void:
 
 ## where the way to you may go: not off the terrace's and the stairs' sides, nor in under the great block's solid parts
 func walkable(x: float, z: float) -> bool:
+	if Phys.nav_floor == F3 and absf(x - LIFT.x) < DECK + 7.0 and absf(z - LIFT.y) < DECK + 7.0: return absf(x - LIFT.x) < DECK + 0.5 and absf(z - LIFT.y) < DECK + 0.5   # (up on the deck: all of it, to its parapet)
 	if absf(x) > HALF - 5.0 or absf(z) > HALF - 5.0: return false
 	if z > BS + 1.0: return z > TERRACE + STEPS * STEP_D + 1.0 or absf(x) < 39.0 or (z < TERRACE - 1.5 and absf(x) < BX - 2.0) or (absf(x) > BX + 2.0) or (z > TERRACE + 1.5 and absf(x) > 42.0)
 	if absf(x) >= BX: return absf(x) > BX + 2.0
@@ -529,6 +530,7 @@ func populate(put: Callable, B: Dictionary) -> void:
 var _wings_in: Array = []      # (what the two wings hold: not drawn from the square nor from the deck, where no door of theirs shows)
 func update(dt: float) -> void:
 	if player != null:
+		_level(player.pos.y > 300.0)
 		var by := player.pos.z < BS + 6.0 and player.pos.y < 200.0; for m: MeshInstance3D in _wings_in: m.visible = by
 		for h in staff: h.visible = by and signf(h.at.x) * player.pos.x > 0.0 or by and absf(player.pos.x) < 48.0 and absf(player.pos.z - 5.0) < 16.0; if h.visible and h.at.distance_squared_to(player.pos) < 900.0: h.step(dt)
 	t += dt; _told = maxf(0.0, _told - dt)
@@ -539,6 +541,13 @@ func update(dt: float) -> void:
 	if phase == "throne" and boss.alive and boss.hp <= boss.max_hp * FLEE: _flee()
 	if phase != "over": _lift(dt)
 	else: over_t += dt
+
+## the ways to you are found on the floor you are on: up on the deck its pillars and benches are what is in the way, not the halls
+## under it (he walked up to a pillar between the two of you and stood there); only the grid round the lift is made again, as you go by
+func _level(up: bool) -> void:
+	var y := F3 if up else 0.0
+	if Phys.nav_floor == y: return
+	Phys.nav_floor = y; var r := DECK + 7.0; Phys.nav_patch(LIFT.x - r, LIFT.y - r, LIFT.x + r, LIFT.y + r)
 
 ## he is gone from the hall in a cloud of smoke, and waits for you on the deck with the last of his guard
 func _flee() -> void:
