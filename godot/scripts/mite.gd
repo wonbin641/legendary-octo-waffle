@@ -144,7 +144,7 @@ func guard(e: Enemies.Foe, dmg: float) -> float:
 	if mode in ["smash", "blowup", "rise", "break", "beg", "ask", "thanks", "join", "poof"] or k.get("p2_due", false) or k.form == "mite": return 0.0
 	if k.form != "saucer":
 		var floor_hp := e.max_hp * SPLIT
-		if e.hp - dmg <= floor_hp: e.hp = floor_hp; k.p2_due = true; return 0.0
+		if e.hp - dmg <= floor_hp: e.hp = floor_hp; k.p2_due = true; R.tell(e, "due"); return 0.0
 		return dmg
 	if e.hp - dmg <= 0.0: e.hp = 1.0; _start_break(e); return 0.0
 	return dmg
@@ -158,8 +158,9 @@ func update(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float
 		"robot": _robot(e, dt, dist, face_yaw)
 		"saucer": _saucer(e, dt, dist, face_yaw)
 		"mite": _bare(e, dt)
-	var P = R.player
+	var P = _you()
 	if P != null and str(k.form) == "robot": _shove(e, P)
+func _you(): return R.player if R.en.crew == null else R.en.crew.you   # (협동: you, whomever it goes for)
 
 ## the robot's own bulk: you are pushed out of its body, never through it
 func _shove(e: Enemies.Foe, P) -> void:
@@ -177,7 +178,7 @@ func _robot(e: Enemies.Foe, dt: float, dist: float, face_yaw: float) -> void:
 		_stand(e, dt, {}, _breath(k))
 		if e.sealed: return
 		k.mode = "walk"; k.cd = 2.2; Snd.play("mite_roar", 1.0, e.pos + Vector3(0, 5, 0)); return
-	if k.get("p2_due", false) and mode in ["walk", "babies", "spikes"]:   # at 30%: it turns on the gravity device and smashes it
+	if k.get("p2_due", false) and mode in ["walk", "babies", "spikes"] and not R.led(e):   # at 30%: it turns on the gravity device and smashes it
 		_start_smash(e); return
 	match mode:
 		"walk":
@@ -192,11 +193,12 @@ func _robot(e: Enemies.Foe, dt: float, dist: float, face_yaw: float) -> void:
 			if dv.length() > 0.05: dv = dv.limit_length(step); e.pos.x += dv.x; e.pos.z += dv.z
 			R._turn(e, face_yaw, 1.3, dt); _stand(e, dt, {}, _breath(k))
 			k.cd = float(k.cd) - dt * lerpf(HASTE, 1.0, frac)
-			if float(k.cd) <= 0.0: _choose(e)
+			if float(k.cd) <= 0.0 and not R.led(e): _choose(e)
 		"babies":
 			R._turn(e, face_yaw, 0.8, dt); _stand(e, dt)
-			while int(k.born) < int(k.n) and float(k.t) >= 0.5 + int(k.born) * float(BABIES.gap): _baby_out(e); k.born = int(k.born) + 1
-			if float(k.t) >= 0.9 + int(k.n) * float(BABIES.gap): k.mode = "walk"; k.cd = rnd(CD[0], CD[1])
+			var gap := float(BABIES.gap) / _more()
+			while int(k.born) < int(k.n) and float(k.t) >= 0.5 + int(k.born) * gap: _baby_out(e); k.born = int(k.born) + 1
+			if float(k.t) >= 0.9 + int(k.n) * gap: k.mode = "walk"; k.cd = rnd(CD[0], CD[1])
 		"spikes":
 			var wu: float = SPIKE.windup; var f := minf(1.0, float(k.t) / wu)
 			R._turn(e, face_yaw, 1.0, dt); _stand(e, dt, {}, -0.35 * f); _eyes(1.6 + 4.0 * f)
@@ -211,15 +213,24 @@ func _robot(e: Enemies.Foe, dt: float, dist: float, face_yaw: float) -> void:
 
 func _choose(e: Enemies.Foe) -> void:
 	var k := e.k
-	var opts: Array = ["babies", "spikes", "stomp"].filter(func(s): return s != k.last)
-	if _babies() >= int(BABIES.max): opts.erase("babies")
+	var opts: Array = ["babies", "spikes", "stomp"].filter(func(s): return s != k.last); var most := roundi(int(BABIES.max) * _more())
+	if _babies() >= most: opts.erase("babies")
 	if not _spikes_ready(e): opts.erase("spikes")
 	var s: String = opts[randi() % opts.size()] if not opts.is_empty() else "stomp"
-	k.last = s; k.t = 0.0
+	var n := 0
 	match s:
-		"babies": k.mode = "babies"; k.n = mini(randi_range(BABIES.n[0], BABIES.n[1]), int(BABIES.max) - _babies()); k.born = 0; Snd.play("mite_roar", 0.8, e.pos + Vector3(0, 5, 0))
-		"spikes": k.mode = "spikes"; k.n = randi_range(SPIKE.n[0], SPIKE.n[1]); k.fired = 0; Snd.play("mite_charge", 1.0, e.pos + Vector3(0, 6, 0))
+		"babies": n = mini(roundi(randi_range(BABIES.n[0], BABIES.n[1]) * _more()), most - _babies())
+		"spikes": n = randi_range(SPIKE.n[0], SPIKE.n[1])
+	_start(e, s, n)
+func _more() -> float: return R.en.crew.more if R.en.crew != null else 1.0   # (협동: as many more of its young as of everybody)
+## one of its ways begun: its own choice, or (협동) what the copy that keeps it says (told)
+func _start(e: Enemies.Foe, s: String, n: int) -> void:
+	var k := e.k; k.last = s; k.t = 0.0
+	match s:
+		"babies": k.mode = "babies"; k.n = n; k.born = 0; Snd.play("mite_roar", 0.8, e.pos + Vector3(0, 5, 0))
+		"spikes": k.mode = "spikes"; k.n = n; k.fired = 0; Snd.play("mite_charge", 1.0, e.pos + Vector3(0, 6, 0))
 		_: _start_stomp(e)
+	if not R.led(e): R.tell(e, s, [n, _shot, k.slam if s == "stomp" else {}])
 
 ## the robot standing: its body's height and lean from where its feet stand (lifted `up` more, its nose tipped up by `nose`), and its
 ## legs, each foot planted till its place has moved a stride on and then stepping there. The feet in `held` (a leg's index: where)
@@ -301,12 +312,16 @@ func _babies() -> int:
 
 ## one of its young out of the hatch in its belly, dropping to the floor
 func _baby_out(e: Enemies.Foe) -> void:
+	if R.led(e): return   # (협동: born where it is kept, and told: Crew.born)
 	var A: Dictionary = e.k.art; var at: Vector3 = Transform3D(Basis(Vector3.UP, e.yaw), e.pos) * (A.body as Node3D).transform * Vector3(0, -1.45, -0.6)
 	var b = R.en.spawn("babymite", at.x, at.z, {"y": at.y, "yaw": e.yaw + rnd(-1.0, 1.0)})
-	b.extra = true; b.alert = true; b.awake = true; b.lod = 0.0; b.bs = "drop"; b.vy = 0.0; b.k.bite = 0.4
+	b.extra = true; b.alert = true; b.awake = true; b.lod = 0.0; b.bs = "drop"; dropped(b, at)
+func dropped(b: Enemies.Foe, at: Vector3) -> void:
+	b.vy = 0.0; b.k.bite = 0.4
 	Snd.play("mite_chitter", 0.8, at); Snd.play("clank", 0.5, at)
 	if R.fx: R.fx.puff(at, 2, 0.35, 0.5)
 
+var _shot := 0   # (how many it has shot off: 협동 knows one by its number, and whom it was shot at: "who")
 func _spikes_ready(e: Enemies.Foe) -> bool:
 	for s in e.k.art.spikes:
 		if s.out: return true
@@ -316,10 +331,10 @@ func _spikes_ready(e: Enemies.Foe) -> bool:
 func _fire_spike(e: Enemies.Foe) -> bool:
 	var A: Dictionary = e.k.art; var ready: Array = (A.spikes as Array).filter(func(s): return s.out)
 	if ready.is_empty(): return false
-	var s: Dictionary = ready[randi() % ready.size()]; s.out = false; s.grow = 0.0; (s.n as Node3D).visible = false
+	_shot += 1; var s: Dictionary = ready[randi() % ready.size()]; s.out = false; s.grow = 0.0; (s.n as Node3D).visible = false
 	var bt := Transform3D(Basis(Vector3.UP, e.yaw), e.pos) * (A.body as Node3D).transform
 	var p: Vector3 = bt * ((s.at as Vector3) + (s.dir as Vector3) * 1.6); var d: Vector3 = (bt.basis * (s.dir as Vector3)).normalized()
-	spikes.push_back({"p": p, "v": d * 9.0 + Vector3(0, 4.0, 0), "life": float(SPIKE.life), "hold": float(SPIKE.hold), "sees": true, "see_t": randf() * 0.15})
+	spikes.push_back({"p": p, "v": d * 9.0 + Vector3(0, 4.0, 0), "life": float(SPIKE.life), "hold": float(SPIKE.hold), "sees": true, "see_t": randf() * 0.15, "no": _shot, "who": e.whom})
 	Snd.play("mite_spike", 1.0, p)
 	if R.fx: R.fx.puff(p, 2, 0.3, 0.6); R.fx.sparks(p, 6, [1.0, 0.5, 0.2], 4.0)
 	return true
@@ -387,7 +402,7 @@ func _strike(e: Enemies.Foe, i: int) -> void:
 		Snd.play("mite_stomp", 1.0, f)
 		if R.fx: R.fx.puff(f + Vector3(0, 0.3, 0), 5 if big else 3, 0.5, 1.3); R.fx.sparks(f + Vector3(0, 0.2, 0), 14, [1.0, 0.7, 0.35], 6.0); R.fx.chunks(f + Vector3(0, 0.2, 0), 8, 0.2, "metal")
 	if big: Snd.play("mite_quake", 1.0, c)
-	var P = R.player
+	var P = _you()
 	if P != null: P.shake = maxf(P.shake, clampf((1.0 if big else 0.75) - c.distance_to(P.pos) * 0.012, 0.25, 1.0))
 	_draw_rings()
 
@@ -462,6 +477,7 @@ func _draw_rings() -> void:
 ## nothing more gets through: it falters (its eyes flickering, sparks off it), turns on the gravity device, rears up high with both
 ## front feet up and brings them down on the device's dais either side of its column
 func _start_smash(e: Enemies.Foe) -> void:
+	if not R.led(e): R.tell(e, "smash")
 	var k := e.k; k.mode = "smash"; k.t = 0.0; k.lift0 = {}; k.slam = {}; k.held = {}
 	Snd.play("mite_falter", 1.0, e.pos + Vector3(0, 5, 0)); _eyes(1.6)
 
@@ -486,7 +502,7 @@ func _smash(e: Enemies.Foe, dt: float) -> void:
 	if t >= hit:   # down on it: the device takes the blow, and it is the end of both
 		k.held = k.slam.duplicate(); var at := C + Vector3(0, 0.6, 0)
 		Snd.play("mite_crash", 1.0, at); Snd.play("mite_stomp", 1.0, at); Snd.play("mite_overload", 1.0, at)
-		var P = R.player; P.shake = maxf(P.shake, clampf(1.2 - at.distance_to(P.pos) * 0.012, 0.35, 1.2))
+		var P = _you(); P.shake = maxf(P.shake, clampf(1.2 - at.distance_to(P.pos) * 0.012, 0.35, 1.2))
 		if R.fx:
 			R.fx.explode(at, false, [0.9, 0.75, 0.55]); R.fx.sparks(at + Vector3(0, 2.0, 0), 40, [0.6, 0.9, 1.0], 9.0); R.fx.chunks(at, 22, 0.32, "metal")
 			for f: Vector3 in k.slam.values(): R.fx.puff(f + Vector3(0, 0.3, 0), 5, 0.5, 1.4); R.fx.sparks(f, 16, [1.0, 0.7, 0.35], 7.0)
@@ -508,7 +524,7 @@ func _blowup(e: Enemies.Foe, dt: float) -> void:
 		R.en.here(); R.world.ship.break_gravity(); R.player.vel.y = maxf(R.player.vel.y, 1.1); rings.clear(); _draw_rings()   # (no floor to shake any more)
 	if t >= 1.25:   # the robot bursts: its pieces float off; its young and the hall's robots break down as the gravity goes
 		if R.fx: R.fx.explode(c, true); R.fx.explode(c + Vector3(2, 1, 0), true); R.fx.explode(c + Vector3(-2, -1, 1), true); R.fx.chunks(c, 30, 0.45, "metal")
-		Snd.play("boom", 1.0, c); R.player.shake = maxf(R.player.shake, 0.9)
+		Snd.play("boom", 1.0, c); R.en.here(); R.player.shake = maxf(R.player.shake, 0.9)
 		_wreck_robot(e, c); _wreck_hall(e)
 		var S := MiteArt.saucer(e.g); k.art2 = S; MiteArt.face(S.mite, "angry")
 		_set_form(e, "saucer"); e.pos = c + Vector3(0, 1.0, 0); k.v = Vector3(0, 2.5, 0); k.mode = "rise"; k.t = 0.0; k.p2_due = false
@@ -570,7 +586,7 @@ func _saucer(e: Enemies.Foe, dt: float, dist: float, face_yaw: float) -> void:
 		k.burst = float(k.get("burst", 0.0)) - dt
 		if float(k.burst) <= 0.0:
 			k.coast = float(k.get("coast", 0.0)) - dt
-			if float(k.coast) <= 0.0: k.goal = _fly_goal(e); k.burst = rnd(0.5, 1.0); k.coast = rnd(0.6, 1.4); Snd.play("mite_jet", 0.7, e.pos)
+			if float(k.coast) <= 0.0 and not R.led(e): k.goal = _fly_goal(e); k.burst = rnd(0.5, 1.0); k.coast = rnd(0.6, 1.4); Snd.play("mite_jet", 0.7, e.pos); R.tell(e, "goal", [k.goal, k.burst])
 		if float(k.burst) > 0.0 and k.has("goal"): acc = ((k.goal as Vector3) - e.pos).normalized() * float(FLY.thrust)
 		if k.mode == "dash": acc = Vector3.ZERO
 		_attack(e, dt, dist)
@@ -667,10 +683,9 @@ func _attack(e: Enemies.Foe, dt: float, dist: float) -> void:
 			if float(k.t) >= bolt_time(int(LASER.bursts) * int(LASER.shots) - 1) + float(LASER.rest): k.mode = "fly"; k.cd = rnd(FLY.cd[0], FLY.cd[1])
 		"windup":
 			MiteArt.face(M, "angry")
-			if float(k.t) >= 0.8:
-				var aim: Vector3 = (R.player.pos + Vector3(0, 1.0, 0) - e.pos).normalized(); k.mode = "dash"; k.t = 0.0; k.v = aim * float(FLY.dash); k.hit = false
-				Snd.play("mite_dash", 1.0, e.pos)
+			if float(k.t) >= 0.8 + (0.7 if R.led(e) else 0.0): _dash(e, (R.player.pos + Vector3(0, 1.0, 0) - e.pos).normalized())   # (협동: told, or if that word does not come, so)
 		"dash":
+			if not k.hit and R.en.crew != null: R.en.crew.meets(e.pos, 3.6)   # (협동: you in its way to a friend: you it strikes)
 			var P = R.player
 			if not k.hit and e.pos.distance_to(P.pos + Vector3(0, 0.9, 0)) < 3.6:
 				k.hit = true; var push: Vector3 = ((P.pos + Vector3(0, 0.9, 0)) - e.pos).normalized()
@@ -678,12 +693,54 @@ func _attack(e: Enemies.Foe, dt: float, dist: float) -> void:
 			if float(k.t) >= float(FLY.dash_t): k.mode = "fly"; k.cd = rnd(FLY.cd[0], FLY.cd[1]); k.v = (k.v as Vector3) * 0.3
 		_:
 			k.cd = float(k.cd) - dt
-			if float(k.cd) <= 0.0 and e.los:
+			if float(k.cd) <= 0.0 and e.los and not R.led(e):
 				var opts: Array = ["stars", "spiral", "dash", "laser"].filter(func(s): return s != k.last); var s: String = opts[randi() % opts.size()]
-				if k.has("next"): s = k.next; k.erase("next")   # (just risen: its rifle first, for you to see what it holds)
-				k.last = s; k.mode = "windup" if s == "dash" else s; k.t = 0.0; k.waves = 0; k.emit = 0.0; k.n = 0
-				if s == "laser": Snd.play("mite_laser", 1.0, e.pos, true)
-				elif s != "dash": Snd.play("mite_charge", 0.8, e.pos)
+				if k.has("next"): s = k.next   # (just risen: its rifle first, for you to see what it holds)
+				_strike_at(e, s)
+func _strike_at(e: Enemies.Foe, s: String) -> void:
+	var k := e.k; k.erase("next"); k.last = s; k.mode = "windup" if s == "dash" else s; k.t = 0.0; k.waves = 0; k.emit = 0.0; k.n = 0
+	if s == "laser": Snd.play("mite_laser", 1.0, e.pos, true)
+	elif s != "dash": Snd.play("mite_charge", 0.8, e.pos)
+	if not R.led(e): R.tell(e, "at", [s])
+func _dash(e: Enemies.Foe, aim: Vector3) -> void:
+	var k := e.k; k.mode = "dash"; k.t = 0.0; k.v = aim * float(FLY.dash); k.hit = false
+	Snd.play("mite_dash", 1.0, e.pos)
+	if not R.led(e): R.tell(e, "dash", [aim])
+
+## 협동 (after 1.112.0): what the copy that keeps it says it is at now, begun here as well (CrewShip)
+func told(e: Enemies.Foe, what: String, l: Array) -> void:
+	var k := e.k
+	if not k.has("mode"): update(e, 0.0, 99.0, Vector2.ZERO, e.yaw)
+	match what:
+		"due", "smash":
+			if str(k.form) != "robot" or str(k.mode) in ["smash", "blowup"]: return
+			k.p2_due = true; e.hp = minf(e.hp, e.max_hp * SPLIT)
+			if what == "smash": _start_smash(e)
+		"babies", "spikes", "stomp":
+			if str(k.form) != "robot" or str(k.mode) in ["smash", "blowup"]: return
+			_start(e, what, int(l[0])); _shot = int(l[1])
+			for i: int in l[2]: k.slam[i] = l[2][i]
+		"goal", "at", "dash":
+			_risen(e)
+			if str(k.form) != "saucer" or str(k.mode) == "break": return
+			match what:
+				"goal": k.goal = l[0]; k.burst = l[1]; k.coast = 1.0; Snd.play("mite_jet", 0.7, e.pos)
+				"at": _strike_at(e, str(l[0]))
+				"dash": _dash(e, l[0])
+		"break":
+			_risen(e)
+			if str(k.form) == "saucer" and str(k.mode) != "break": e.hp = 1.0; _start_break(e)
+		"answer": k.said = bool(l[0])
+## a spike a friend has shot down
+func lost_spike(no: int) -> void:
+	for i in spikes.size():
+		if int(spikes[i].get("no", -1)) == no: _spike_down(spikes[i].p); spikes.remove_at(i); return
+## (a copy that has fallen behind: its robot goes up now, and its saucer is out)
+func _risen(e: Enemies.Foe) -> void:
+	var k := e.k
+	if str(k.form) != "robot": return
+	if str(k.mode) != "blowup": k.mode = "blowup"; k.boom_n = 9
+	k.t = 1.3; _blowup(e, 0.0)
 
 ## when its j-th bolt (from 0) leaves, from the start of its attack
 static func bolt_time(j: int) -> float:
@@ -714,6 +771,9 @@ func _light(o: Vector3, d: Vector3) -> Vector3:
 	if Phys.raycast_static(o, d, t): t = Phys.rh_t; lit_n = Phys.rh_n
 	var P: Vector3 = R.en.body().pos; var h := Enemies.ray_capsule(o, d, P + Vector3(0, 0.2, 0), P + Vector3(0, Player.HEIGHT, 0), Player.R + float(LASER.r))   # (light falls on whoever stands there, seen or not: 바람걸음, 1.107.0)
 	if h >= 0.0 and h < t: t = h; lit_n = Vector3.ZERO; lit_you = true
+	if R.en.crew != null and R.en.crew.turned:   # (협동: or on the friend it is meant for)
+		var Q: Vector3 = R.player.pos; h = Enemies.ray_capsule(o, d, Q + Vector3(0, 0.2, 0), Q + Vector3(0, Player.HEIGHT, 0), Player.R + float(LASER.r))
+		if h >= 0.0 and h < t: t = h; lit_n = Vector3.ZERO; lit_you = false
 	return o + d * t
 ## one bolt: out of its rifle; and on its way (from mz along d: the muzzle, or where 시간정지 held it): it hurts you, or burns where it falls on the hall
 func _bolt(e: Enemies.Foe, mz: Vector3, way: Vector3) -> void:
@@ -814,6 +874,7 @@ func _mouth(e: Enemies.Foe, f: Vector3) -> Vector3:
 # ---------------- the end ----------------
 ## its health gone: the saucer sputters, its dome flies off, and the mite comes out
 func _start_break(e: Enemies.Foe) -> void:
+	if R.en.crew != null and R.en.crew.own != null: R.en.crew.own.say(["break", e.nid]); (R.en.crew.own as CrewShip).broken(e)   # (협동: whoever's shot it was)
 	var k := e.k; k.mode = "break"; k.t = 0.0; stars.clear(); Snd.play("mite_sputter", 1.0, e.pos)
 	if k.has("art2"): LaserArt.pose(k.art2.rifle, -1.0, 0.0, 30.0, 9.0)   # (its rifle silent, no flash left on it)
 	R.game.say_banner("응애 · 체력 0", "비행접시가 부서집니다", 2.0)
@@ -845,7 +906,8 @@ func _bare(e: Enemies.Foe, dt: float) -> void:
 			var want := eye + Vector3(fwd.x, 0, fwd.z).normalized() * 2.7 + Vector3(0, -0.75, 0)
 			e.pos = (k.from as Vector3).lerp(want, _ease(minf(1.0, float(k.t) / 1.6))) + Vector3(0, sin(float(k.spin) * 2.0) * 0.06, 0)
 			e.yaw = atan2(eye.x - e.pos.x, eye.z - e.pos.z); MiteArt.move(M, float(k.spin), "beg")
-			if k.mode == "beg" and float(k.t) >= BEG_T: k.mode = "ask"; R.game.ask_mite(e)
+			if k.has("said"): var y: bool = k.said; k.erase("said"); answer(e, y); return   # (협동: the host's answer)
+			if k.mode == "beg" and float(k.t) >= BEG_T: k.mode = "ask"; R.game.ask_mite(e)   # (...it is he who is asked)
 		"thanks":   # spared: it brightens, waves, and comes to your side (1.77.0, the owner's: your friend from now on; until then it got away through a hatch)
 			MiteArt.move(M, float(k.spin), "wave"); e.pos += Vector3(0, sin(float(k.spin) * 5.0) * 0.004, 0)
 			if float(k.t) >= 1.4: k.mode = "join"; k.t = 0.0; k.from = e.pos; Snd.play("mite_yay", 1.0, e.pos); _call_gun(k)
@@ -859,7 +921,8 @@ func _bare(e: Enemies.Foe, dt: float) -> void:
 				if u >= 1.0: (k.gun as Node3D).queue_free(); k.erase("gun_from")
 			if u >= 1.0:
 				mg.visible = false; ending = "spared"; end_t = 0.0
-				R.game.pal_join(e.pos + Vector3(0, MitePal.MID * MitePal.SCALE, 0), e.yaw); R.en.vanish(e)
+				if Coop.host_only(): R.game.pal_join(e.pos + Vector3(0, MitePal.MID * MitePal.SCALE, 0), e.yaw)   # (협동: it is the host's alone)
+				R.en.vanish(e)
 		"poof":   # finished: it cries a moment, then is gone in a puff of sparkles
 			MiteArt.move(M, float(k.spin), "")
 			if float(k.t) >= 0.9:
@@ -879,7 +942,8 @@ const JOIN_T := 1.1   # (spared: how long it takes to come to your side)
 ## the answer to the question (Game.mite_answer): let it go, or finish it
 func answer(e: Enemies.Foe, spare: bool) -> void:
 	var k := e.k; var M: Dictionary = k.art3; k.t = 0.0
-	Store.save.mite = "spared" if spare else "killed"; Store.persist()
+	if not Store.away: Store.save.mite = "spared" if spare else "killed"; Store.persist()   # (협동: the host's game, and his word: told)
+	if R.en.crew != null and R.en.crew.host: R.tell(e, "answer", [spare])
 	if spare: k.mode = "thanks"; MiteArt.face(M, "happy"); Snd.play("mite_thanks", 1.0, e.pos)
 	else: k.mode = "poof"; MiteArt.face(M, "cry"); Snd.play("mite_cry", 1.0, e.pos)
 
@@ -894,7 +958,7 @@ func idle(dt: float, e) -> void:
 func baby(e: Enemies.Foe, dt: float, dist: float, to: Vector2) -> void:
 	var k := e.k; var B: Dictionary = k.art
 	if e.bs == "drop":   # out of its parent's belly, onto the floor
-		e.vy -= 18.0 * dt; e.pos.y += e.vy * dt; var gy := Phys.ground_at(e.pos.x, e.pos.y + 0.3, e.pos.z, 0.3)
+		e.vy -= 18.0 * dt; e.pos.y += e.vy * dt; var gy := Phys.ground_at(e.pos.x, e.pos.y + 0.3, e.pos.z, e.R)   # (as wide as it is: beside one of the pit's steps it came down with its side in it, and the next move had it at the far end of the hall: after 1.112.0)
 		if e.pos.y <= gy: e.pos.y = gy; e.bs = "run"; Snd.play("metal", 0.5, e.pos)
 		return
 	var d: Vector2 = R._dir(e, dist, to, 14.0); var sp: float = BABIES.speed * (0.25 if dist < float(BABIES.reach) else 1.0)
@@ -921,16 +985,17 @@ func tick(dt: float) -> void:
 			if R.fx: R.fx.explode(at, false, [0.6, 0.85, 1.0]); R.fx.chunks(at, 6, 0.14, "metal")
 			Snd.play("boom_small", 0.7, at)
 	# the spikes: climbing a moment, then turning after you while they see you; they burst on what they meet, or on you
-	var target: Vector3 = P.pos + Vector3(0, 1.0, 0) if P != null else Vector3.ZERO; var halt: Whisper = R.en.whisper if R.en.whisper != null and R.en.whisper.halts() else null
+	var target: Vector3 = P.pos + Vector3(0, 1.0, 0) if P != null else Vector3.ZERO; var crew: Crew = R.en.crew; var halt: Whisper = R.en.whisper if R.en.whisper != null and R.en.whisper.halts() else null
 	for i in range(spikes.size() - 1, -1, -1):
 		var s: Dictionary = spikes[i]
+		if crew != null: target = crew.one(int(s.who)).pos + Vector3(0, 1.0, 0)   # (협동: after whom it was shot at)
 		if halt != null: s.p = halt.still(s, s.p, s.v, dt); continue   # (시간정지, 1.107.0)
 		s.life = float(s.life) - dt; s.hold = float(s.hold) - dt
 		var p: Vector3 = s.p; var v: Vector3 = s.v
 		if float(s.hold) > 0.0: v = v.lerp(v.normalized() * float(SPIKE.speed), 1.0 - exp(-dt * 2.0))
 		else:
 			s.see_t = float(s.see_t) - dt
-			if float(s.see_t) <= 0.0: s.see_t = 0.15; s.sees = not R.en.unseen() and Phys.line_of_sight(p, target)
+			if float(s.see_t) <= 0.0: s.see_t = 0.15; s.sees = not (R.en.unseen() and (crew == null or int(s.who) == crew.me)) and Phys.line_of_sight(p, target)
 			var sp := maxf(v.length(), float(SPIKE.speed)); var vn := v / maxf(v.length(), 0.001)
 			if s.sees:
 				var want := (target - p).normalized(); var ang := vn.angle_to(want); var mx := float(SPIKE.turn) * dt
@@ -985,14 +1050,17 @@ func shoot_spike(o: Vector3, d: Vector3, max_t: float, down := true):
 			var t := maxf(0.0, tc - sqrt(SPIKE_HIT_R * SPIKE_HIT_R - miss * miss))
 			if t < bt: bt = t; best = i
 	if best < 0: return null
-	if down: _spike_down((spikes[best] as Dictionary).p); spikes.remove_at(best); _draw_spikes()
+	if down: _gone(best); _draw_spikes()
 	return o + d * bt
 ## a blast of yours (a grenade, a rocket) takes the spikes near it down with it
 func blast_spikes(c: Vector3, r: float) -> void:
 	for i in range(spikes.size() - 1, -1, -1):
 		var p: Vector3 = spikes[i].p
-		if p.distance_to(c) < r + 0.6: _spike_down(p); spikes.remove_at(i)
+		if p.distance_to(c) < r + 0.6: _gone(i)
 	_draw_spikes()
+func _gone(i: int) -> void:   # (협동: down on every copy)
+	var s: Dictionary = spikes[i]; _spike_down(s.p); spikes.remove_at(i)
+	if R.en.crew != null and R.en.crew.own != null: R.en.crew.own.say(["down", 0, s.no])
 func _spike_down(p: Vector3) -> void:
 	if R.fx: R.fx.explode(p, false, [1.0, 0.7, 0.4]); R.fx.sparks(p, 16, [1.0, 0.6, 0.3], 6.0); R.fx.chunks(p, 6, 0.14, "metal")
 	Snd.play("metal", 1.0, p); Snd.play("boom_small", 0.55, p)

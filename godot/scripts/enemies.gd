@@ -794,7 +794,7 @@ func _separate() -> void:
 func _shove(e: Foe, dx: float, dz: float) -> void:
 	if crew != null and crew.others(e): return
 	var was := e.pos; e.pos = Phys.move_xz(was, dx, dz, e.R, e.H, 0.0)[0]
-	if e.toy and e.k.has("lv"): LivingFoes.kept(e, was, dx, dz)
+	if e.robot or (e.toy and e.k.has("lv")): LivingFoes.kept(e, was, dx, dz)
 
 ## the browser game's bakeFar: far away an enemy is drawn as one mesh in the pose it was built in, instead of five or more
 ## moving parts. As there, only the parts coloured by their vertices go in (not a gun's gold, a blade or the vest's light),
@@ -1010,7 +1010,7 @@ func _ground_move(e: Foe, vx: float, vz: float, dt: float) -> bool:
 		e.pos.y = y
 	else: e.pos.y = gy; e.vy = 0.0
 	e.pos.x = clampf(e.pos.x, -Phys.HALF + e.R, Phys.HALF - e.R); e.pos.z = clampf(e.pos.z, -Phys.HALF + e.R, Phys.HALF - e.R)
-	if e.toy and e.k.has("lv"): LivingFoes.kept(e, was, vx * dt, vz * dt)   # (5-3's: never thrown across the room, 1.110.0)
+	if e.robot or (e.toy and e.k.has("lv")): LivingFoes.kept(e, was, vx * dt, vz * dt)   # (5-3's: never thrown across the room, 1.110.0; nor a robot down a corridor, after 1.112.0)
 	return res[1]
 
 ## a coin used where you fell (Game.revive, 1.80.0, the owner's: "코인을 쓰면 이펙트와 함께 주위 적들에게 약간의 넉백, 중간보스나

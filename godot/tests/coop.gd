@@ -142,9 +142,9 @@ func _act(what: String, more: String) -> void:
 		"win":
 			for e in main.enemies.list.duplicate(): if e.alive and e.whom == Coop.me or Coop.host: main.enemies.damage(e, 1e6, e.pos, Vector3.FORWARD, false)
 		"view3": main.toggle_view()
-		"slay":   # (all there are, whoever's: for good)
-			main.enemies.sure = true
-			for e in main.enemies.list.duplicate(): if e.alive: main.enemies.damage(e, 1e5, e.pos, Vector3.FORWARD, false)
+		"slay":   # (all there are, whoever's: for good; those a stage ends with come last)
+			main.enemies.sure = true; var them: Array = main.enemies.list.duplicate(); them.sort_custom(func(a, b) -> bool: return int(a.boss or bool(a.T.get("mid", false))) < int(b.boss or bool(b.T.get("mid", false))))
+			for e in them: if e.alive: main.enemies.damage(e, 1e5, e.pos, Vector3.FORWARD, false)
 			main.enemies.sure = false
 		"ride": _ride(more)   # (put beside the nearest of a kind, and up on it)
 		"off": main.enemies.animals.ride_off(false)
@@ -157,6 +157,16 @@ func _act(what: String, more: String) -> void:
 			for e in main.enemies.list.duplicate():
 				if e.boss and e.alive: main.enemies.damage(e, float(more), main.enemies.colossus.mark() if main.enemies.colossus != null else e.pos + Vector3(0, e.H * 0.6, 0), Vector3.FORWARD, false)
 		"giant": main.enemies.colossus._begin(more)   # (one of his blows, by the host's)
+		"door":   # (up against the door that is to be gone in at)
+			for D: Dictionary in main.world.ship.doors:
+				if D.part == main.world.ship.part or (main.world.ship.part == "corr" and D.room == "bridge"): var q: Vector2 = Ship.door_mid(D) - Ship.door_in(D) * 0.9; pl.pos = Vector3(q.x, 0.05, q.y); pl.vel = Vector3.ZERO
+		"queen", "mite":   # (one of her ways, or its, by whoever keeps it)
+			for e in main.enemies.list:
+				if not e.alive or not e.type in ["gdrone", "mite"] or not Coop.crew.keeps(e): continue
+				if what == "queen": main.enemies.robots._bees().call("_" + more, e)
+				elif more in ["babies", "spikes", "stomp"]: main.enemies.robots._mite()._start(e, more, 3)
+				else: main.enemies.robots._mite()._strike_at(e, more)
+		"answer": main._answer(more == "spare")
 		"wave": (main.world.rampart.horde as Endless).call_now()
 		"burst": main.world.rampart.gates.fling(int(more))
 		"breach": (Coop.crew.own as CrewHeap).breach()
@@ -184,6 +194,14 @@ func _own() -> Array:
 		var st := {}
 		for d in C.herd: st[d.st] = int(st.get(d.st, 0)) + 1
 		return [C.mode, C.phase, C.rig.act, C.last_act, C.left, int(C.e.hp / 100.0), C.e.whom, C.eaten, C.falls, main.world.ruins.broken, st]
+	var S: Ship = main.world.ship
+	if S != null:
+		var a: Array = [S.doors.map(func(D: Dictionary) -> String: return D.mode), S.zero_g, main.game.goal, main.enemies.list.filter(func(x) -> bool: return x.alive).size(), main.enemies.pal != null]; var ms := {}
+		for e in main.enemies.list:
+			if e.alive and e.type in ["gdrone", "mite"]: a.append_array([str(e.k.get("form", "")), str(e.k.get("mode", "")), int(e.hp), e.whom])
+			elif e.alive and e.type == "patrol" and e.alert: ms[str(e.k.mode)] = int(ms.get(str(e.k.mode), 0)) + 1
+			elif e.alive and e.type == "mine" and e.bs != "hidden": ms[e.bs] = int(ms.get(e.bs, 0)) + 1
+		var M: Mite = main.enemies.robots.mite; a.append_array([ms, M.spikes.size() if M != null else 0, M.shot_down if M != null else 0, M.ending if M != null else ""]); return a
 	var L: Lab = main.world.lab; var W: Safari = main.world.safari; var an: Animals = main.enemies.animals
 	if L != null or W != null:
 		var ang := 0; var rid: Array = []; var bs: Array = []; var tam := 0

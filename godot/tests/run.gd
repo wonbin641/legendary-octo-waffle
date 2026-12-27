@@ -28852,7 +28852,8 @@ func _co_many() -> void:
 					if absf(hp[t] - roundf(alone.hp.get(t, -1.0) * f)) > 0.6: bad.push_back([Store.STAGE_TAG[st], k, "health", t, hp[t], alone.hp.get(t)])
 				for e in en.list:   # (none of the new ones in a wall, in the air or upon another)
 					if not e.twin: continue
-					if not e.fly and Phys.collide_at(e.pos.x, e.pos.y + 0.05, e.pos.z, minf(0.35, e.R), minf(e.H, 1.8)) != null: odd.push_back([Store.STAGE_TAG[st], k, e.type, "in a wall", e.pos])
+					var y: float = e.k.baseY if e.type == "mine" else e.pos.y   # (a spider mine lies sunk in the floor until it wakes: from where it comes up)
+					if not e.fly and Phys.collide_at(e.pos.x, y + 0.05, e.pos.z, minf(0.35, e.R), minf(e.H, 1.8)) != null: odd.push_back([Store.STAGE_TAG[st], k, e.type, "in a wall", e.pos])
 					if not e.fly and absf(Phys.ground_at(e.pos.x, e.pos.y + 0.5, e.pos.z, 0.3) - e.pos.y) > 0.45: odd.push_back([Store.STAGE_TAG[st], k, e.type, "not on the ground", e.pos])
 				if k == 3:   # (the other copies make the same of the same number, and the same again)
 					var p := c._print(); _co_crew(M, k, st, false); gm.begin(st); en.update(0.0, 0.0); prints.push_back(p == en.crew._print())

@@ -1110,7 +1110,9 @@ func _back_to_play() -> void:
 ## (a button, a finger, 1 or Y to let it go, 2 or N to finish it) carries the fight on
 var _asked = null
 func _ask(e) -> void:
-	if state != "playing" or not Coop.host_only(): return
+	if not Coop.host_only(): return
+	if co.on() and state != "playing": co.to_end()   # (협동: a menu up meanwhile: away)
+	if state != "playing": return
 	_asked = e; _set_state("ask"); ui.show_ask(_answer)
 func _answer(spare: bool) -> void:
 	if state != "ask": return

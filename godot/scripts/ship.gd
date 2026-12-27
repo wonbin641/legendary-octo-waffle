@@ -901,6 +901,7 @@ func lock_in(D: Dictionary) -> void:
 		elif inside >= 0.6 and inside < 4.0: var p2 := m + inw * 5.0 + keep; o.pos.x = p2.x; o.pos.z = p2.y
 	var you := m + inw * 2.4
 	player.pos = Vector3(you.x, 0, you.y); player.vel = Vector3.ZERO; player.yaw = atan2(-inw.x, -inw.y); player.pitch = 0.0
+	if enemies.crew != null: enemies.crew.beside(); enemies.crew.lay = player.pos   # (협동: side by side, and whoever has fallen as well)
 	D.mode = "locked"
 	if e != null: e.sealed = false; enemies.alarm(e)
 	var here := room_at(player.pos.x, player.pos.z)
@@ -974,10 +975,12 @@ func update(dt: float, time: float) -> void:
 			if out > 0.0 and out < 1.3 and along < door_half(D) - 0.3 and player.pos.y < 2.5:
 				if D.get("left", false):
 					if key_hint_t <= 0.0: key_hint_t = 3.5; game.say_hint("메인홀로 가는 문은 닫혀 있습니다 · 여왕벌드론을 쓰러뜨리면 열립니다", 3.0); Snd.play("clank", 1.0, Vector3(D.x, 2, D.z))
-				elif part == "corr" and D.room == "bridge": _reach_bridge()
-				elif D.part != part:
+				elif D.part == part or (part == "corr" and D.room == "bridge"):
+					if enemies.crew != null: (enemies.crew.own as CrewShip).at_door(doors.find(D))   # (협동: whoever is the first there, for all of us)
+					elif part == "corr": _reach_bridge()
+					else: enter(D)
+				else:
 					if key_hint_t <= 0.0: key_hint_t = 3.5; game.say_hint("%s 문은 잠겨 있습니다 · 스테이지 %s에서 들어갑니다" % [D.name, "4-2" if D.part == "bridge" else "4-3"], 3.0); Snd.play("clank", 1.0, Vector3(D.x, 2, D.z))
-				else: enter(D)
 		var want: bool = D.mode == "open"; var o0: float = D.open
 		D.open = clampf(D.open + (dt * 2.6 if want else -dt * 2.4), 0.0, 1.0)
 		if D.open > 0.55 and D.col != null: Phys.remove_collider(D.col); D.col = null
@@ -1002,7 +1005,8 @@ func update(dt: float, time: float) -> void:
 ## as empty for the ending's look up it (Cutscene._start_bee_door) as when the last of them is down
 func _reach_bridge() -> void:
 	game.finish("운전실 문 앞 도착 · ")
-	if not game.ended: return
+	if game.ended: clear_out()
+func clear_out() -> void:
 	for o in enemies.list.duplicate():
 		if o.alive and o.robot: enemies.vanish(o)
 

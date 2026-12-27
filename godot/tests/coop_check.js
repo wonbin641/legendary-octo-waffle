@@ -25,6 +25,10 @@ const S = [
   { key: '3', st: 3, n: 2, secs: 30, act: '3:0:ride:zebra;3.5:1:ride:zebra;8:0:off;9:0:open:0;10:0:open:9;17:0:slay;19:1:chest', pays: 308000 },
   { key: '3-1', st: 7, n: 2, secs: 28, act: '3:1:tower;9:0:stampede;16:0:slay', pays: 412800 },
   { key: '3-2', st: 8, n: 2, secs: 29, act: '9:0:open:all;16:0:slay;18:1:chest', pays: 458000 },
+  { key: '4-1', st: 4, n: 2, secs: 27, act: '16:1:door', pays: 139600, some: true },   // (the first of them at the control room's door ends it: what is left stands there unpaid)
+  { key: '4-2', st: 14, n: 2, secs: 33, act: '2:1:door;7:0:queen:wind;7:1:queen:wind;14:0:queen:call;14:1:queen:call;22:1:slay;25:0:chest', pays: 58000 },
+  { key: '4-3', st: 15, n: 2, secs: 48, act: '2:0:door;8:0:mite:spikes;8:1:mite:spikes;13:0:slay;14:1:hurt:40000;14.5:0:hurt:40000;22:1:die;22:0:hurt:40000;29:0:answer:spare', pays: 116000, some: true,
+    has: ['응애, spared, goes to the host alone; and one who was down as its saucer broke stands again at the end', (own, D) => own[0][4] === true && own[1][4] === false && D[1].track[D[1].track.length - 1].me[2] === 1] },
   { key: 'four', st: 1, n: 4, secs: 26, act: '5:3:die;5.5:3:giveup;8:2:leave;15:0:slay;17:1:chest', late: 60, lose: 2, pays: 238000, left: [2], bar: FARLINE },
   { key: 'lost', st: 1, n: 2, secs: 14, act: '4:0:die;4.5:0:giveup;7:1:die;7.5:1:giveup', lost: true },
 ];
@@ -73,11 +77,12 @@ async function story(s, more) {
     check(who + 'everybody down and out of coins or of heart: lost for all of them at once, nothing cleared, and each is back in the room', D.every((d) => d.result !== 'clear' && d.back.state === 'room') && h.after.cleared.length === 0 && untouched, [D.map((d) => [d.state, d.result, d.back.state, d.back.ui]), mine]); return;
   }
   const used = s.coins || Array(s.n).fill(0), spent = used.reduce((x, y) => x + y, 0), paid = h.after.money - h.before.money, names = Object.entries(h.after.crew).filter(([k]) => k !== 'who').map(([, v]) => v);
+  if (s.has) check(who + s.has[0], s.has[1](own, D), [own, D.map((d) => d.track[d.track.length - 1].me)]);
   if (s.endless) {
     check(who + 'the wall falls for all of them at once, and stands again when the first is up; each wave is the same one on every copy, and the coins each used are the host\'s fewer', D.every((d) => d.conts === spent || d.me > 0) && h.before.coins - h.after.coins === spent && JSON.stringify(own[0].slice(4, 6)) === JSON.stringify(own[1].slice(4, 6)) && own[0][4] > 0 && untouched, [own.map((o) => o.slice(0, 7)), h.before.coins, h.after.coins, h.conts, mine]); return;
   }
-  check(who + `won for all of them, and the host's game alone has it: cleared, paid (no more than one alone could have had, ${s.pays} to ${s.best || 1.5} times that with every head hit), the record with everybody's name and coins; the others' own games are as they were`,
-    D.filter((d) => !gone.has(d.me)).every((d) => d.result === 'clear') && h.after.cleared.includes(s.st) && paid >= s.pays * 0.97 && paid <= s.pays * (s.best || 1.5) && h.before.coins - h.after.coins === spent && Object.keys(h.after.rec).length === 1 && names.length === 1 && untouched && h.after.lent === 0,
+  check(who + `won for all of them, and the host's game alone has it: cleared, paid (no more than one alone could have had, ${s.some ? 'something of ' : ''}${s.pays} to ${s.best || 1.5} times that with every head hit), the record with everybody's name and coins; the others' own games are as they were`,
+    D.filter((d) => !gone.has(d.me)).every((d) => d.result === 'clear') && h.after.cleared.includes(s.st) && paid >= (s.some ? 1 : s.pays * 0.97) && paid <= s.pays * (s.best || 1.5) && h.before.coins - h.after.coins === spent && Object.keys(h.after.rec).length === 1 && names.length === 1 && untouched && h.after.lent === 0,
     [D.map((d) => [d.state, d.result]), paid, h.before.coins, h.after.coins, h.after.crew, mine]);
 }
 

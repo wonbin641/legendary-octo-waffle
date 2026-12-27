@@ -22,7 +22,7 @@ extends RefCounted
 
 enum { WHOM = 32, HIT, KILL, ALARM, BORN, ROLL, CRATE, THROW, BOOM, FALL, RISE, QUIT, CHEST, PUSH, ASK, SAID, ROSTER, OWN }
 
-const PLAYED := [1, 6, 5, 2, 21, 22, 23, 3, 7, 8]
+const PLAYED := [1, 6, 5, 2, 21, 22, 23, 3, 7, 8, 4, 14, 15]
 const WHOM_T := 0.25             # s between two looks at whom each goes for
 const PLACE_T := 1.0 / 12.0      # ...between two words on where they are
 const ROLL_T := 2.0              # ...between two counts of who is left
@@ -93,7 +93,7 @@ func mount_no() -> int:
 ## as many more of them as there are more of us (the owner's 8): each a twin of one who stands there, a step or two away on the
 ## same floor. A boss is one, whatever we are. Called as the stage is peopled (Game.populate's end); drawn from its own numbers
 func crowd() -> void:
-	by.clear(); part.clear(); _count = 0; own = CrewHeap.new(self) if game.world.rampart != null else CrewGiant.new(self) if en.colossus != null else CrewBeasts.new(self) if game.world.style.get("ride", false) else null
+	by.clear(); part.clear(); _count = 0; own = CrewHeap.new(self) if game.world.rampart != null else CrewGiant.new(self) if en.colossus != null else CrewBeasts.new(self) if game.world.style.get("ride", false) else CrewShip.new(self) if game.world.ship != null else null
 	if own != null and own.crowds():
 		ratio = own.ratio()
 		for k in en.list.size(): _enroll(en.list[k], k + 1)
@@ -189,13 +189,16 @@ func _choose(dt: float) -> void:
 	var out := PackedInt32Array()
 	for e in en.list:
 		if e.nid == 0 or e.mob != null or e.ridden: continue
+		if own != null and own.whom(e) >= 0:
+			if e.whom != own.whom(e): e.whom = own.whom(e); out.push_back(e.nid); out.push_back(e.whom)
+			continue
 		var best := -1; var bd := INF; var keeps := false
 		for u: Array in up:
 			var d: float = (u[1] as Vector3).distance_to(e.pos) + (60.0 if u[2] else 0.0)
 			if e.hurt_by == u[0] and clock - e.hurt_at < 4.0: d *= 0.6
 			if u[0] == e.whom: d = d * 0.8 - 1.0; keeps = true
 			if d < bd: bd = d; best = u[0]
-		if best == e.whom or (keeps and (WindWalk._blow(e) or (e.big != null and e.big.rig.act != ""))): continue   # (in the middle of a blow he carries on with it)
+		if best == e.whom or (keeps and (WindWalk._blow(e) or (e.big != null and e.big.rig.act != "") or (own != null and own.busy(e)))): continue   # (in the middle of a blow he carries on with it)
 		e.whom = best; out.push_back(e.nid); out.push_back(best)
 	if not out.is_empty(): post([WHOM, out])
 func keeps(e: Enemies.Foe) -> bool: return e.whom == me or not live
@@ -258,6 +261,11 @@ func _within(e: Enemies.Foe) -> bool:
 ## one that runs at a friend with you in its way: from here on it is you it has to do with
 func runs_into(e: Enemies.Foe) -> bool:
 	if not turned or fell or gone or not _within(e): return false
+	back(); return true
+
+## ...or one that strikes whatever it comes so near to (the queen's charge, 응애's saucer): you, if that is you
+func meets(at: Vector3, r: float) -> bool:
+	if not turned or fell or gone or Vector3(you.pos.x, clampf(at.y, you.pos.y + 0.3, you.pos.y + Player.HEIGHT - 0.2), you.pos.z).distance_to(at) > r: return false
 	back(); return true
 
 ## how near the nearest of us is to it: who is awake goes by that (Enemies.update)
@@ -366,7 +374,9 @@ func hit(e: Enemies.Foe, dmg: float, at: Vector3, dir: Vector3, weak: bool, quie
 	if own != null: own.struck(e)
 	stats.hits += 1
 	post([HIT, e.nid, snappedf(dmg, 0.01), at, dir, (WEAK if weak else 0) | (QUIET if quiet else 0) | (BLAST if en.blast else 0) | (SURE if en.sure else 0) | (FATE if en.fate else 0) | (FREE if free else 0), part, 0.0 if lay else had - maxf(0.0, e.hp) if e.alive and not e.downed else had, 2 if not e.alive else 1 if e.downed else 0, en.cause])
+	if not _end.is_empty() and hitting == 0: var i := _end; _end = {}; finish(i)
 	return r
+var _end := {}
 func _hit(from: int, l: Array) -> void:
 	var e: Enemies.Foe = by.get(int(l[1]))
 	if e == null or not e.alive: return
@@ -382,7 +392,8 @@ func _hit(from: int, l: Array) -> void:
 		elif out == 1 and not e.downed: e.hp = 0.0; en._down(e, l[4]); stats.fixed += 1
 		elif not e.downed:
 			e.hp = minf(had - float(l[7]), e.max_hp)
-			if e.hp <= 0.0:
+			if e.boss_guard: e.hp = maxf(e.max_hp * Mite.SPLIT if str(e.k.get("form", "")) == "robot" else 1.0, e.hp)   # (응애: its two ends are its own doing, Mite.guard)
+			elif e.hp <= 0.0:
 				if e.type == "zombie" and not weak: en._down(e, l[4])
 				else: _fell(e, weak, l[4])
 	if e.alive: e.no_pay = free
@@ -393,7 +404,7 @@ func _fell(e: Enemies.Foe, weak: bool, dir) -> void:
 	else: en.kill(e, weak, dir)
 ## one that died of something other than a blow (its own vest, the shot in it): Enemies.kill
 func slain(e: Enemies.Foe, weak: bool, dir) -> void:
-	if tells() and e.nid > 0: post([KILL, e.nid, weak, dir, e.self_det, e.vest_shot])
+	if tells() and e.nid > 0 and not e.k.get("poof", false): post([KILL, e.nid, weak, dir, e.self_det, e.vest_shot])   # (응애 goes in its puff on every copy by itself, once it is answered)
 func _kill(from: int, l: Array) -> void:
 	var e: Enemies.Foe = by.get(int(l[1]))
 	if e == null or not e.alive: return
@@ -499,6 +510,10 @@ func fall(reason: String) -> void:
 func rise() -> void:
 	fell = false; you.out = false; post([RISE])
 	if own != null: own.risen(me)
+## nothing is left to be hurt by: up again where you fell, for the end of it
+func stand() -> void:
+	m.co.to_end(); fell = false; gone = false; m.player.hp = m.player.max_hp
+	if own != null: own.risen(me)
 func quit() -> void:
 	fell = false; gone = true; you.out = true; post([QUIT]); watch = -1; look_on(1)
 ## whom you look on at: the next of those on their feet
@@ -538,6 +553,7 @@ func won(why: String) -> void:
 	m.co.to_end()
 	if host: finish({"why": why, "time": s.time, "earned": s.earned, "kills": s.kills, "rank": s.get("rank", -1), "record": s.get("record", false), "used": game.conts, "rec": s.get("rec", "")})
 func finish(info: Dictionary) -> void:
+	if hitting > 0: _end = info; return   # (the blow that has won it is told first: hit)
 	if host and not ended: ended = true; info.coins = coins(); post([Coop.OVER, "clear", info]); Coop._flush()
 func over(kind: String, info) -> void:
 	if ended: return
@@ -546,7 +562,9 @@ func over(kind: String, info) -> void:
 		for i in (info.coins as Array).size():
 			if i < used.size(): used[used.keys()[i]] = info.coins[i]
 	match kind:
-		"clear": _won = true; m.co.won(info)
+		"clear":
+			if own != null: own.won()
+			_won = true; m.co.won(info)
 		"halt": m.co.home("방장이 스테이지를 그만두었습니다")
 		_: m.co.lost(info)
 ## the host gives the stage up for all of us
