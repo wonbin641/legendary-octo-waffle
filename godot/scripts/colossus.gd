@@ -46,7 +46,7 @@ enum { COME, RUN, BAIT, HUNT, HAND, MOUTH, FLY, LIE }
 ## one of the dead round him
 class Dead:
 	var e: Enemies.Foe; var of: Colossus; var st := COME; var t := 0.0; var wild := true; var way := 1.0; var r := 8.0; var sp := 4.6
-	var to := Vector3.ZERO; var v := Vector3.ZERO; var spin := Vector3.ZERO; var slot := 0; var off := Vector3.ZERO; var stuck := 0.0; var path := PackedVector2Array(); var at := 0; var moan := 0.0; var cry := 0.0; var hit := false; var back := false; var stop = null; var grown := 1.0; var std: Array = []   # (std: where a shot meets it as it stands: Enemies._build's parts)
+	var to := Vector3.ZERO; var v := Vector3.ZERO; var spin := Vector3.ZERO; var slot := 0; var off := Vector3.ZERO; var stuck := 0.0; var path := PackedVector2Array(); var at := 0; var moan := 0.0; var cry := 0.0; var hit := false; var back := false; var stop = null; var there := Vector3.INF; var told_t := 0.0; var sig := -1; var grown := 1.0; var std: Array = []   # (std: where a shot meets it as it stands: Enemies._build's parts)
 	func held() -> bool: return st == HAND or st == MOUTH or st == FLY
 	func middle() -> Vector3: return e.g.global_position + e.g.global_basis.y * 0.9   # (of its body, whichever way up it is in the air)
 
@@ -61,11 +61,18 @@ var rings: Array = []; var fly: Array = []; var bleeds: Array = []
 var held_car = null; var car_xf := Transform3D.IDENTITY; var aim := Vector3.ZERO; var run_way := Vector3.ZERO; var ran := 0.0; var struck_ := false; var pal_had := false; var tower_had := false; var arm0: Array = []
 var braced := false; var _roar_t := 0.0; var _roar_sum := 0.0; var _mist := 0.0; var told := {}; var _pops := 0; var _pop_f := -1; var _slowed := false; var _mur := 0.0; var _hurt_snd := 0.0; var _cam := Transform3D.IDENTITY; var _in_blast := false; var _spare := 0.0
 var had_you := false                                  # (whether what he is at now has struck you hard)
+# (협동, (다음 버전), CrewGiant) a friend's copy moves him and his dead as the host's tells it, and decides nothing (led); whom he goes for
+# may be any of us, whom his blows meet is each copy's own to say
+var led := false; var _theirs := 0.0; var to_pos := Vector3.INF; var to_yaw := 0.0; var to_go := Vector3.ZERO; var _as := false; var _of: Array = []
+func _more() -> float: return en.crew.more if en.crew != null else 1.0
+func _say(l: Array) -> void: if en.crew != null and not led and en.crew.own != null: en.crew.own.say(l)
+func _prey() -> Player: return en.crew.one(e.whom) if en.crew != null else player
+func _side(mine: bool) -> bool: return _as if led else mine
 var blow := ""                                      # (what of his struck you last: the line on the sheet when you have fallen, Ui.GIANT_TIP)
 
 # ---------------- made ----------------
 func build(enemies: Enemies, foe: Enemies.Foe) -> void:
-	en = enemies; e = foe; R.seed = randi(); e.g = Node3D.new(); en.add_child(e.g); body = ColossusArt.Body.new(e.g, en.phone); rig = body.rig; e.no_far = true; e.giant = true; root = Node3D.new(); root.name = "ColossusThings"; en.add_child(root)
+	en = enemies; e = foe; led = en.crew != null and not en.crew.host; R.seed = randi(); e.g = Node3D.new(); en.add_child(e.g); body = ColossusArt.Body.new(e.g, en.phone); rig = body.rig; e.no_far = true; e.giant = true; root = Node3D.new(); root.name = "ColossusThings"; en.add_child(root)
 	hh.resize(ColossusArt.HEADS); hh.fill(HEAD_HP); en.add_bar(e, Enemies.BAR_RED); _measure()
 	for i in ColossusRig.BODY.size(): ra.push_back(Vector3.ZERO); rb.push_back(Vector3.ZERO); e.parts.push_back({"o": Vector3.ZERO, "r": float(ColossusRig.BODY[i][4]) * 0.9, "mult": 1.0, "weak": false})
 	for i in ColossusBones.SORES.size(): e.parts.push_back({"o": Vector3.ZERO, "r": float(ColossusBones.SORES[i][3]), "mult": 1.0, "weak": true})
@@ -89,13 +96,13 @@ func chest_spot() -> Vector3:
 	for k in 14:
 		var p := rig.pos + f * (float(k / 2) * 2.0 - 1.0) + s * (6.4 + 0.3 * (k / 2)) * (1.0 if k % 2 == 0 else -1.0)
 		if Phys.collide_at(p.x, 0.05, p.z, 1.1, 2.0) != null or Phys.ground_at(p.x, 0.3, p.z, 0.5) > 0.1 or (ruins != null and not ruins.walkable(p.x, p.z)): continue
-		var d := p.distance_to(player.pos) if player != null else 0.0
+		var d := p.distance_to(player.pos) if player != null and en.crew == null else float(k)   # (협동: one place for all of us)
 		if d < bd: bd = d; best = p
 	if bd > 1e8 and ruins != null:   # (shut in by walls on both sides: the nearest open ground round him that you can walk to)
 		for k in 160:
 			var a := k * 2.4; var p := rig.pos + Vector3(sin(a), 0, cos(a)) * (5.6 + k * 0.08)
 			if Phys.collide_at(p.x, 0.05, p.z, 0.9, 2.0) != null or Phys.ground_at(p.x, 0.3, p.z, 0.5) > 0.1 or not ruins.walkable(p.x, p.z): continue
-			if player == null or ruins.trail(player.pos, p).size() > 1: best = p; break
+			if player == null or en.crew != null or ruins.trail(player.pos, p).size() > 1: best = p; break
 	return Vector3(best.x, 0.0, best.z)
 ## what must not be made ready in the middle of the fight (Fx.unseen: drawn once, where you do not see it)
 func warm() -> Array:
@@ -238,7 +245,8 @@ func hurt(dmg: float, at: Vector3, dir: Vector3, weak: bool, quiet: bool) -> boo
 	if rig.act == "eat" and not hand.is_empty() and rig.act_t > 1.12 and rig.act_t < 3.4:
 		var side := "R" if not rig.flip else "L"
 		if kind == "mouth" or ((kind == "hand" or kind == "arm") and int(part.get("i", 0)) in ([9, 10, 11] if side == "R" else [6, 7, 8])) or (en.blast and at.distance_to(rig.palm(1 if side == "R" else 0)) < 3.4): choke += dmg
-		if choke >= CHOKE: _drop_them(); _stagger("먹던 좀비를 떨어뜨렸습니다")
+		if choke >= CHOKE * _more() and not led: _drop_them(); _stagger("먹던 좀비를 떨어뜨렸습니다")
+	if led: e.hp = maxf(e.hp, 1.0); e.alert = true; return false   # (his phases, his falls and his end by the host's word)
 	if e.hp <= 0.0: _die(dir); return true
 	while phase < 2 and e.hp <= e.max_hp * float(LINES[phase + 1]): _phase()
 	if poise >= need(): _stagger("무릎을 꿇었습니다 · 벌린 입을 쏘세요")
@@ -256,7 +264,7 @@ func _head(i: int, dmg: float, dir: Vector3, pay := 1.0) -> bool:
 	return _pop(i, dir, pay)
 func _pop(i: int, dir: Vector3, pay := 1.0) -> bool:
 	if not body.lose("h", i): return false
-	hh[i] = 0.0; left -= 1; rig.roar_k = float(left) / ColossusArt.HEADS; e.hp = maxf(minf(e.hp, 1.0), e.hp - HEAD_PAY * pay); var at := head_at(i); var f := Engine.get_process_frames()
+	hh[i] = 0.0; left -= 1; rig.roar_k = float(left) / ColossusArt.HEADS; e.hp = maxf(minf(e.hp, 1.0), e.hp - HEAD_PAY * pay * _more()); var at := head_at(i); var f := Engine.get_process_frames()
 	if f != _pop_f: _pop_f = f; _pops = 0
 	_pops += 1
 	var way := (rig.world_of(skull(i) * (Vector3(0, 0.5, 0.9) + (SKULL[int((_ha[i][3] as Vector4).x + 0.5)][0] as Vector3))) - at).normalized() - dir * 0.3   # (out the way it looked, off his body: the way the shot goes there is only more of him, and what flew that way was not seen)
@@ -285,8 +293,9 @@ func blast(c: Vector3, radius: float, dmg: float, direct: bool, mine: bool) -> v
 	if direct or not e.alive: return
 	var was := en.yours; en.yours = mine; _in_blast = true; en.damage(e, dmg * (0.35 + 0.65 * (1.0 - d / radius)), at, way, false); _in_blast = false; en.yours = was
 
-func need() -> float: return POISE * (1.0 + POISE_UP * falls)   # (so much into his sores and he goes down)
+func need() -> float: return POISE * (1.0 + POISE_UP * falls) * _more()   # (so much into his sores and he goes down)
 func heal(x: float) -> float:
+	if led: mend += x; mend_t = 1.8; return x   # (shown; how he stands is told)
 	var was := e.hp; e.hp = clampf(e.hp + x, 0.0, e.max_hp * float(LINES[phase])); var got := e.hp - was; healed += got; mend += got; mend_t = 1.8; return got
 ## (some of his lost heads grow again: those he has eaten have become part of him)
 func grow(k: int) -> int:
@@ -299,16 +308,18 @@ func grow(k: int) -> int:
 
 # ---------------- his phases, his falls ----------------
 func _phase() -> void:
-	phase += 1; next = "roar"; hungry = 0.0; cd.roar = 0.0; cd.eat = minf(cd.eat, 9.0); wait = minf(wait, 0.3)
+	_say(["phase", phase]); phase += 1; next = "roar"; hungry = 0.0; cd.roar = 0.0; cd.eat = minf(cd.eat, 9.0); wait = minf(wait, 0.3)
 	if game != null: game.say_banner(NAME + (" · 굶주림" if phase == 1 else " · 광란"), "제 몸의 좀비를 뜯어 던지고, 더 자주 잡아먹습니다" if phase == 1 else "훨씬 빨라집니다 · 무리가 더 몰려옵니다", 2.8)
 	if game != null and game.guns != null: game.guns.supply(SUPPLY); Snd.play("pickup_ammo", 1.0, null, true); game.say_feed("탄약 보급 · 모든 총의 예비탄 1/3")   # (as 2-1's: so that your guns last as long as he does)
-func _stagger(why := "") -> void:
+func _stagger(why := "", side := -1) -> void:
 	poise = 0.0; choke = 0.0
+	if led and side < 0: return
 	if rig.act in ["rise", "die", "stagger"]: return
-	falls += 1; hungry = 0.0; _let_go(); _drop_them(); _end_roar(); en.animals.unwarn(); rig.play("stagger", R.randf() < 0.5, 1.0, 0.2); last_act = "stagger"; go = Vector3.ZERO; wait = 0.8; Snd.play("cl_hurt", 1.0, rig.mouth(), true)
+	if side < 0: side = 1 if R.randf() < 0.5 else 0
+	_say(["stagger", why, side]); falls += 1; hungry = 0.0; _let_go(); _drop_them(); _end_roar(); en.animals.unwarn(); rig.play("stagger", side == 1, 1.0, 0.2); last_act = "stagger"; go = Vector3.ZERO; wait = 0.8; Snd.play("cl_hurt", 1.0, rig.mouth(), true)
 	if why != "" and game != null: game.say_feed("거인이 " + why)
 func _die(dir: Vector3) -> void:
-	mode = "dead"; e.hp = 0.0; _let_go(); _drop_them(); _end_roar(); en.animals.unwarn(); rig.play("die", dir.dot(Basis(Vector3.UP, rig.yaw).x) < 0.0, 1.0, 0.25); go = Vector3.ZERO; Snd.play("cl_death", 1.0, rig.mouth(), true); t = 0.0
+	_say(["die", dir]); mode = "dead"; e.hp = 0.0; _let_go(); _drop_them(); _end_roar(); en.animals.unwarn(); rig.play("die", dir.dot(Basis(Vector3.UP, rig.yaw).x) < 0.0, 1.0, 0.25); go = Vector3.ZERO; Snd.play("cl_death", 1.0, rig.mouth(), true); t = 0.0
 	if player != null: player.slow_mul = 1.0
 	en.kill(e, false, dir)
 	for d in herd: d.t = R.randf_range(0.15, 1.5)
@@ -357,13 +368,13 @@ func near_you() -> Dictionary:
 		if r < 12.0: c += 1
 	return {"close": c, "dist": least, "worst": phase >= 1 or rig.act == "roar" or d < 6.0}
 func _eye() -> Vector3: return player.pos + Vector3(0, player.eye, 0) if player != null else Vector3(0, 1.6, 40)
-func _look() -> Vector3: return _you() + Vector3(0, player.eye, 0) if player != null else _eye()   # (where his head turns)
+func _look() -> Vector3: return _you() + Vector3(0, _prey().eye, 0) if player != null else _eye()   # (where his head turns)
 static func _at(t0: float, t1: float, x: float) -> bool: return t0 < x and x <= t1
 func _show(dt: float) -> void:
 	body.dist = maxf(0.0, _cam.origin.distance_to(mark()) - 4.0) if n > 0 else 20.0; body.casts = e.casts != 0; body.sync(dt); e.pos = rig.pos; e.yaw = rig.yaw
 	if ruins != null: ruins.giant = Vector4(rig.pos.x, rig.pos.z, 3.3 * rig.size, 12.0 * rig.size)
 func tick(dt: float) -> void:
-	n += 1; age += dt; _spare -= dt; _cam = en._cam_xf()
+	n += 1; age += dt; _spare -= dt; _theirs -= dt; _cam = en._cam_xf()
 	if mode != "dead": _him(dt)
 	_flock(dt); _rings(dt); _flights(dt); _bleed(dt); _hurt_snd -= dt
 	if boom != null: boom.step(dt)
@@ -374,27 +385,28 @@ func tick(dt: float) -> void:
 func _him(dt: float) -> void:
 	t += dt
 	if e.hold_t > 0.0: e.hold_t = maxf(0.0, e.hold_t - dt); rig.step(dt * 0.12, _look()); _show(dt); return   # (a coin's burst: held where he is)
-	if en.unseen() and rig.act == "": en.wind.tries(e, dt)
+	if _hid(e) and rig.act == "": en.wind.tries(e, dt)
 	if mode == "heap":
 		rig.step(dt, _look())
 		if e.alert or t > float(WAKE[1]) or (t > 0.6 and player != null and _to_you().length() < float(WAKE[0])): _wake()
 	else:
 		for k: String in cd: cd[k] = float(cd[k]) - dt
-		poise = maxf(0.0, poise - POISE_OFF * dt)
+		poise = maxf(0.0, poise - POISE_OFF * _more() * dt)
 		var a := rig.act; var t0 := rig.act_t
 		if a == "" or a == "charge": _go(dt)
 		else: go = go.move_toward(Vector3.ZERO, dt * 9.0); _shift(go * dt)
 		rig.step(dt, _look())
 		if a != "": _during(a, t0, rig.act_t if rig.act == a else 1e9, dt)
 		if rig.act == "" and a != "": _over(a)
+	if led and to_pos.is_finite(): _drawn(dt)
 	_keep_you_out(); _show(dt)
 	e.bar.visible = false; e.bar.position = rig.world_of(rig.P[ColossusBones.B_HEAD] + Vector3(0, 2.7, 0)); e.bar.set_frac(e.hp / e.max_hp)   # (none over his head, sixteen metres up: the box at the top of the screen has it)
 	_mur -= dt
 	if _mur <= 0.0: _mur = R.randf_range(2.2, 4.5); if rig.act != "roar": Snd.play("moan", 0.5, rig.world_of(Vector3(R.randf_range(-2.0, 2.0), R.randf_range(3.0, 9.0), 1.0)), true)
 	_murmur(dt)
-func _wake() -> void:
-	if mode != "heap": return
-	mode = "rise"; e.alert = true; e.awake = true; t = 0.0; rig.haste = 1.0; Snd.play("cl_wake", 1.0, mark(), true); _shake(0.3, 60.0); next = "roar"; wait = 0.0; cd.roar = 0.0
+func _wake(told_ := false) -> void:
+	if mode != "heap" or (led and not told_): return
+	_say(["wake"]); mode = "rise"; e.alert = true; e.awake = true; t = 0.0; rig.haste = 1.0; Snd.play("cl_wake", 1.0, mark(), true); _shake(0.3, 60.0); next = "roar"; wait = 0.0; cd.roar = 0.0
 
 ## whatever he is at is over
 func _over(a: String) -> void:
@@ -421,13 +433,23 @@ func _shift(d: Vector3) -> bool:
 func _turn(want: float, rate: float, dt: float) -> float: var d := wrapf(want - rig.yaw, -PI, PI); rig.yaw = wrapf(rig.yaw + clampf(d, -rate * dt, rate * dt), -PI, PI); return absf(d)
 ## where he takes you to be (1.107.0): where you are; while he cannot see you (바람걸음, WindWalk) the place he looks for you at now, and
 ## he keeps at that till the blow he is at is over. Where he goes and what he aims at go by it, what meets a body by where you are
-func _you() -> Vector3: return en.sought(e)
+func _you() -> Vector3: return _whose(e)
+## whom one of them goes for stands there (협동: he, or you; you unseen, where he takes you to be). And whether that is you, unseen
+func _whose(f: Enemies.Foe) -> Vector3: return en.crew.one(f.whom).pos if en.crew != null and f.whom != en.crew.me else en.sought(f)
+func _hid(f: Enemies.Foe) -> bool: return en.unseen() and (en.crew == null or f.whom == en.crew.me)
+## as the host has him: his place and his way drawn over to it
+func _drawn(dt: float) -> void:
+	to_pos += to_go * dt; var d := to_pos - rig.pos; d.y = 0.0; var k := 1.0 - exp(-dt * 5.0)
+	if d.length() > 6.0: rig.pos += d
+	else: rig.pos += d * k
+	rig.yaw = lerp_angle(rig.yaw, to_yaw, k * 0.8)
 func _to_you() -> Vector3: var p := _you(); return Vector3(p.x - rig.pos.x, 0, p.z - rig.pos.z)
 var _way := Vector3.ZERO; var _way_t := 0.0
 func _go(dt: float) -> void:
 	if player == null: return
 	var to := _to_you(); var d := to.length(); var u := _you(); var y := rig.own_of(u)
 	if rig.act == "charge": _charge(dt); return
+	if led: go = go.lerp(to_go, 1.0 - exp(-dt * 6.0)); _shift(go * dt); return
 	if hungry > 0.0: _to_meal(dt); return
 	wait -= dt
 	if mode == "fight" and wait <= 0.0 and _choose(d, y): return
@@ -469,19 +491,37 @@ func _choose(d: float, y: Vector3) -> bool:
 		x -= float(w[k])
 		if x <= 0.0: _begin(k); return true
 	return false
+## (협동) what the host's has begun: whatever he was still at here comes to its end first
+func begun(k: String, side: bool, of: Array) -> void:
+	var a := rig.act
+	if a != "" and a != "rise":
+		_during(a, rig.act_t, 1e9, 0.001)
+		if rig.act == a: rig.act = ""
+		_over(a)
+	if mode == "rise": mode = "fight"
+	_as = side; _of = of; next = ""
+	if k == "again": rig.reach = Vector3.ZERO; rig.play("punch", side, FAST[phase] * 1.05, 0.34); last_act = "punch3"
+	else: _begin(k)
+func _dead_of(ids) -> Array[Dead]:
+	var l: Array[Dead] = []
+	for id: int in ids:
+		var f: Enemies.Foe = en.crew.by.get(id)
+		if f != null and f.alive and f.herd != null: l.push_back(f.herd)
+	return l
 func _begin(k: String) -> void:
 	var y := rig.own_of(_you()) if player != null else Vector3(0, 0, 8); var f: float = FAST[phase]; rig.reach = Vector3.ZERO; struck_ = false; pal_had = false; tower_had = false; braced = false
 	match k:
-		"hunger": cd.eat = EAT_EVERY[phase]; hungry = 2.6; _call_them(); return   # (he turns to where most of them are, and they run together there; then down goes his hand)
+		"hunger": cd.eat = EAT_EVERY[phase]; hungry = 2.6; _call_them(); _say(["act", k, false, []]); return   # (he turns to where most of them are, and they run together there; then down goes his hand)
 		"roar": cd.roar = ROAR_EVERY[phase]; rig.play("roar"); _roar_sum = 0.0; Snd.play("cl_inhale", 1.0, rig.mouth(), true); if told.has("roar") and game != null and player != null and in_the_open(player.pos): game.say_hint("숨을 들이마십니다 · 벽이나 차 바로 뒤로", 1.7)
-		"eat": choke = 0.0; rig.play("eat", false, 1.0 + 0.05 * phase)
-		"stomp": cd.stomp = STOMP_EVERY; rig.play("stomp", y.x > 0.0, f)
-		"punch": rig.play("punch", y.x < 0.0, f)
+		"eat": choke = 0.0; rig.play("eat", false, 1.0 + 0.05 * phase); meal = _of[0] if led else meal
+		"stomp": cd.stomp = STOMP_EVERY; rig.play("stomp", _side(y.x > 0.0), f)
+		"punch": rig.play("punch", _side(y.x < 0.0), f)
 		"slam": rig.play("slam", false, f)
-		"sweep": rig.play("sweep", R.randf() < 0.5, f); arm0 = []
+		"sweep": rig.play("sweep", _side(R.randf() < 0.5), f); arm0 = []
 		"throw": cd.throw = R.randf_range(THROW_EVERY[phase][0], THROW_EVERY[phase][1]); _find_car(); rig.play("throw", false, 1.0 + 0.06 * phase)
 		"tear": cd.tear = R.randf_range(TEAR_EVERY[phase][0], TEAR_EVERY[phase][1]); rig.play("tear", false, 1.0 + 0.05 * phase); _take_three()
 		"charge": cd.charge = R.randf_range(CHARGE_EVERY[phase][0], CHARGE_EVERY[phase][1]); ran = 0.0; run_way = Vector3.ZERO; rig.play("charge"); Snd.play("cl_hurt", 0.9, rig.mouth(), true)
+	_say(["act", k, rig.flip, [meal] if k == "eat" else [ruins.wrecks.find(held_car.thing)] if k == "throw" and held_car != null else hand.map(func(d: Dead) -> int: return d.e.nid) if k == "tear" else []])
 	if rig.act != "roar" and rig.act != "eat" and game != null: _tell(k)
 const TIPS := {"slam": "바닥을 내리치면 땅이 물결칩니다 · 뛰어넘으세요", "throw": "붉은 원에서 벗어나세요", "charge": "옆으로 비키세요 · 부딪히면 거인이 비틀거립니다", "stomp": "발밑에서 벗어나세요", "tear": "떨어진 좀비가 일어나 쫓아옵니다", "sweep": "팔이 닿지 않게 물러서거나 발밑으로"}
 func _tell(k: String) -> void:
@@ -502,8 +542,8 @@ func _during(a: String, t0: float, t1: float, dt: float) -> void:
 			if _at(t0, t1, 0.62): Snd.play("cl_swing", 0.9, rig.fist(h), true)
 			if _at(t0, t1, 0.86):
 				_land(rig.fist(h), PUNCH, 0.0, 0.0, 0.72)
-				if _spare <= 0.0 and (phase > 0 or R.randf() < AGAIN) and last_act != "punch2" and _to_you().length() < 11.5: next = ""; last_act = "punch2"   # (the other after it, if you got out of the way of the first: one that has had you does not have you twice)
-			if last_act == "punch2" and _at(t0, t1, 1.22): var f := not rig.flip; rig.reach = Vector3.ZERO; rig.play("punch", f, FAST[phase] * 1.05, 0.34); last_act = "punch3"
+				if not led and _spare <= 0.0 and _theirs <= 0.0 and (phase > 0 or R.randf() < AGAIN) and last_act != "punch2" and _to_you().length() < 11.5: next = ""; last_act = "punch2"   # (the other after it, if you got out of the way of the first: one that has had you does not have you twice)
+			if last_act == "punch2" and _at(t0, t1, 1.22): var f := not rig.flip; rig.reach = Vector3.ZERO; rig.play("punch", f, FAST[phase] * 1.05, 0.34); last_act = "punch3"; _say(["act", "again", f, []])
 		"sweep": _sweep(t0, t1, dt, yaw_to)
 		"stomp":
 			if t1 < 0.55: _turn(yaw_to, 0.8, dt)
@@ -525,10 +565,15 @@ func _shake(k: float, far: float, at := Vector3.INF) -> void:
 func _dust_round(at: Vector3, r: float, c: int) -> void:
 	if fx == null: return
 	for i in c: var a := TAU * (i + R.randf() * 0.6) / c; var o := Vector3(cos(a), 0, sin(a)); fx.dust(at + o * r * R.randf_range(0.3, 0.7) + Vector3(0, 0.35, 0), o * R.randf_range(2.2, 5.0) + Vector3(0, R.randf_range(0.6, 2.2), 0), R.randf_range(1.3, 2.4), 1.1, R.randf_range(2.6, 4.4), Color(0.33, 0.325, 0.31, 0.4), R.randf() * TAU, -0.2, 2.4)
+## (협동) one of the others has just been struck by him: not twice in one go
+func struck_one(hard: bool) -> void:
+	_theirs = 0.55; had_you = had_you or hard
+	if last_act == "punch2": last_act = "punch"
 ## what a blow does to you; true if it did (from: where it came from; toss: how hard you are thrown)
 func _hit_you(dmg: float, from: Vector3, toss: float, lift := 4.0, by := "") -> bool:
 	if player == null or player.hp <= 0.0 or player.invuln > 0.0 or dmg <= 0.0 or _spare > 0.0 or player.slip(from): return false   # (slipped, 바람걸음: nothing of it, nor the throw)
-	_spare = 0.55; had_you = had_you or dmg > 180.0; blow = by if by != "" else rig.act   # (one blow at a time: his foot does not come down on you in the same moment as his shoulder)
+	_spare = 0.55; had_you = had_you or dmg > 180.0; blow = by if by != "" else rig.act
+	if led: en.crew.own.say(["had", dmg > 180.0], 0)   # (one blow at a time: his foot does not come down on you in the same moment as his shoulder)
 	player.hurt(dmg, from, "body", true); var d := Vector3(player.pos.x - from.x, 0, player.pos.z - from.z); d = d.normalized() if d.length() > 0.05 else Vector3(0, 0, 1)
 	if toss > 0.0 and player.rider.m == null: player.launch(d * toss + Vector3(0, lift, 0))
 	return true
@@ -548,7 +593,7 @@ func _land(at: Vector3, B: Array, ring: float, ring_dmg: float, big: float) -> v
 		if d < out and player.pos.y > gy - 1.2 and player.pos.y < gy + 2.8: _hit_you(float(B[0]) * (1.0 - 0.6 * clampf((d - full) / (out - full), 0.0, 1.0)), at, 8.0 * big, 5.0 * big)
 	_pal(at, out, float(B[0]), full)
 	for q: Dead in herd.duplicate():   # (the dead under it are no better off)
-		if not q.held() and q.e.alive and Vector2(q.e.pos.x - at.x, q.e.pos.z - at.z).length() < full * 0.8: en.damage(q.e, 999.0, q.e.pos + Vector3(0, 1.0, 0), (q.e.pos - at).normalized() + Vector3(0, 0.4, 0), false, true)
+		if not q.held() and q.e.alive and Vector2(q.e.pos.x - at.x, q.e.pos.z - at.z).length() < full * 0.8: _crushed(q, (q.e.pos - at).normalized() + Vector3(0, 0.4, 0))
 	if ruins != null:
 		ruins.break_at(at, full * 0.75)
 		if gy < 0.3: ruins.hole(at, 1.9 * big)
@@ -556,6 +601,8 @@ func _land(at: Vector3, B: Array, ring: float, ring_dmg: float, big: float) -> v
 	if ring > 0.0: _ring(at, ring, ring_dmg)
 	_shake(0.75 * big, 42.0, at); _dust_round(at, 2.6 * big, int(18 * big)); Snd.play("cl_slam", big, at, true)
 	if fx: fx.chunks(at + Vector3(0, 0.4, 0), int(8 * big), 0.3 * big, "stone")
+## one of the dead under a blow of his, a foot or a car (협동: where the host's copy has it so)
+func _crushed(q: Dead, way: Vector3) -> void: var was := en.fate; en.fate = true; en.damage(q.e, 999.0, q.e.pos + Vector3(0, 1.0, 0), way, false, true); en.fate = was
 func _ring(at: Vector3, far: float, dmg: float) -> void:
 	var mi := RuinsArt.wave(); root.add_child(mi); mi.position = at + Vector3(0, 0.02, 0); mi.set_layer_mask_value(MoonShadow.CASTER, false); rings.push_back([mi, at, 1.2, far, dmg, false]); _wave(rings.back())
 func _wave(q: Array) -> void: var m: ShaderMaterial = (q[0] as MeshInstance3D).material_override; var k: float = q[2] / q[3]; m.set_shader_parameter("ring", q[2]); m.set_shader_parameter("amp", smoothstep(0.0, 0.12, k) * (1.0 - smoothstep(0.55, 1.0, k)) * 1.05)
@@ -622,6 +669,9 @@ func _charge(dt: float) -> void:
 func _find_car() -> void:
 	held_car = null; aim = Vector3.ZERO; var bd := 1e9; var best: Ruins.Thing = null
 	if ruins == null: return
+	if led:
+		if not _of.is_empty() and int(_of[0]) >= 0: held_car = {"thing": ruins.wrecks[int(_of[0])], "node": null, "kind": "car"}
+		return
 	for t_: Ruins.Thing in ruins.wrecks:
 		if t_.gone: continue
 		var o := rig.own_of(t_.at); var r := Vector2(o.x, o.z).length(); var a := absf(wrapf(atan2(o.x, o.z) + 0.53, -PI, PI))
@@ -649,13 +699,14 @@ func _throw(t0: float, t1: float, dt: float, yaw_to: float) -> void:
 		if t1 > 1.5: aim = _lead(1.05); en.animals.warn(aim.x, aim.z, float(CAR[2])); _lift_ring(aim.y)
 		return
 	# (LATE: so much longer in the air, with the ring on the ground standing still: 1.107.0, the owner's: "바닥에 표시된후 0.3초정도만 더 늦게 떨어지게하고")
+	if aim == Vector3.ZERO: aim = _lead(1.05)
 	var from := nd.global_position; var T := clampf(from.distance_to(aim) / 25.0, AIR[0], AIR[1]) + LATE; var g := 13.0; var v := (aim + Vector3(0, 0.7, 0) - from) / T + Vector3(0, 0.5 * g * T, 0)
 	fly.push_back({"node": nd, "v": v, "g": g, "w": Vector3(R.randf_range(-4, 4), R.randf_range(-3, 3), R.randf_range(-5, 5)), "kind": held_car.kind, "thing": held_car.thing, "t": 0.0, "hit": false, "to": aim}); held_car = null; Snd.play("cl_swing", 1.0, from, true)
 func _lift_ring(y: float) -> void:
 	if en.animals.ring != null: en.animals.ring.position.y = y + 0.08
 ## where you will be t_ s from now, if you go on as you do (not all the way; one who does not see you does not see you go)
 func _lead(t_: float) -> Vector3:
-	var u := _you(); var p := u if en.unseen() else u + Vector3(player.vel.x, 0, player.vel.z) * t_ * 0.55; p.x = clampf(p.x, -Phys.HALF + 2.0, Phys.HALF - 2.0); p.z = clampf(p.z, -Phys.HALF + 2.0, Phys.HALF - 2.0); p.y = Phys.ground_at(p.x, u.y + 0.4, p.z, 0.3); return p
+	var u := _you(); var pv := _prey().vel; var p := u if _hid(e) else u + Vector3(pv.x, 0, pv.z) * t_ * 0.55; p.x = clampf(p.x, -Phys.HALF + 2.0, Phys.HALF - 2.0); p.z = clampf(p.z, -Phys.HALF + 2.0, Phys.HALF - 2.0); p.y = Phys.ground_at(p.x, u.y + 0.4, p.z, 0.3); return p
 func _let_go() -> void:   # (whatever he had in his hand falls where he is)
 	if held_car == null: return
 	if held_car.node != null: fly.push_back({"node": held_car.node, "v": Vector3(0, 0.5, 0) + Basis(Vector3.UP, rig.yaw).z * 2.0, "g": 13.0, "w": Vector3(1.5, 0.4, 1.0), "kind": held_car.kind, "thing": held_car.thing, "t": 0.0, "hit": true, "to": rig.pos})
@@ -685,7 +736,7 @@ func _crash(f: Dictionary, at: Vector3) -> void:
 		if d < float(CAR[2]) and Phys.line_of_sight(at + Vector3(0, 0.5, 0), player.pos + Vector3(0, 1.0, 0)): _hit_you(260.0 * (1.0 - 0.6 * d / float(CAR[2])), at, 7.0, 4.5, "car")
 	_pal(at, float(CAR[2]), 260.0, 1.0)
 	for q: Dead in herd.duplicate():
-		if not q.held() and q.e.alive and q.e.pos.distance_to(at) < 2.4: en.damage(q.e, 999.0, q.e.pos + Vector3(0, 1.0, 0), (q.e.pos - at).normalized(), false, true)
+		if not q.held() and q.e.alive and q.e.pos.distance_to(at) < 2.4: _crushed(q, (q.e.pos - at).normalized())
 	_shake(0.7, 34.0, at); _dust_round(Vector3(at.x, gy, at.z), 2.8, 16); Snd.play("cl_slam", 0.8, at, true)
 	if ruins != null: ruins.break_at(Vector3(at.x, gy, at.z), 1.2, f.v)
 	if car:
@@ -707,15 +758,17 @@ func _ready_boom() -> void: boom = DroneBoom.new(); boom.lights = 1 if en.phone 
 
 # ---- the dead torn out of his own shoulder, and thrown at you ----
 func _take_three() -> void:
-	hand = []; var l := herd.filter(func(q: Dead) -> bool: return q.e.alive and not q.held() and not q.e.downed and q.st != BAIT)
-	l.sort_custom(func(a: Dead, b: Dead) -> bool: return a.e.pos.distance_squared_to(player.pos) > b.e.pos.distance_squared_to(player.pos))
+	hand = []; var u := _prey().pos
+	if led: hand = _dead_of(_of); return
+	var l := herd.filter(func(q: Dead) -> bool: return q.e.alive and not q.held() and not q.e.downed and q.st != BAIT)
+	l.sort_custom(func(a: Dead, b: Dead) -> bool: return a.e.pos.distance_squared_to(u) > b.e.pos.distance_squared_to(u))
 	for i in mini(3, l.size()): hand.push_back(l[i])   # (three of those furthest from you, as if they had been in him all along)
 func _tear(t0: float, t1: float, dt: float, yaw_to: float) -> void:
 	if t1 > 1.1: _turn(yaw_to, 1.8, dt)
 	if _at(t0, t1, 0.98):
 		var p := rig.palm(1); var c := 0; Snd.play("cl_tear", 1.0, p, true); _heads(); var q := rig.own_of(p); var l := range(hc.size()); l.sort_custom(func(a: int, b: int) -> bool: return hc[a].distance_squared_to(q) < hc[b].distance_squared_to(q))
 		for i: int in l:
-			if c >= 3 or left < 12: break
+			if c >= 3 or left < 12 or led: break
 			if body.lose("h", i): c += 1; left -= 1; hh[i] = 0.0
 		rig.roar_k = float(left) / ColossusArt.HEADS
 		if fx:
@@ -727,7 +780,7 @@ func _tear(t0: float, t1: float, dt: float, yaw_to: float) -> void:
 		var i := 0
 		for d in hand:
 			var a := atan2(_to_you().x, _to_you().z) + (i - 1) * 0.9; var to := _you() + Vector3(sin(a), 0, cos(a)) * (R.randf_range(-0.6, 0.8) if i == 1 else R.randf_range(1.6, 3.4)); var from := d.e.g.global_position; var T := clampf(from.distance_to(to) / 21.0, 0.55, 1.5)
-			_fling(d, (to - from) / T + Vector3(0, 0.5 * 14.0 * T, 0)); d.hit = false; i += 1
+			_fling(d, (to - from) / T + Vector3(0, 0.5 * 14.0 * T, 0), true); i += 1
 		hand = []; Snd.play("cl_swing", 1.0, rig.fist(1), true)
 
 # ---------------- the roar of all of them ----------------
@@ -743,7 +796,7 @@ func _roar(t0: float, t1: float, dt: float, yaw_to: float) -> void:
 		_shake(0.8, 90.0); body.heat = 2.2
 		if ruins != null: ruins.strike(Vector3(rig.pos.x - player.pos.x, 26.0, rig.pos.z - player.pos.z).normalized() if player != null else Vector3(0, 0.4, -1), 1.0, true)
 		if not told.has("name") and game != null: told["name"] = true; game.boss_card(NAME, Color("b8302a"), rig.pos, 16.0)
-		called = CALLED[phase]; spawn_t = 0.0
+		called = roundi(CALLED[phase] * _more()); spawn_t = 0.0
 		for d in herd: _yell(d)
 	if t1 < 1.70 or t0 > 5.45: return
 	body.heat = lerpf(body.heat, 1.7, 1.0 - exp(-dt * 2.0)); var k := lerpf(ROAR_LEAST, 1.0, rig.roar_k); _mist -= dt; var m := rig.mouth(); var w := rig.mouth_way()
@@ -803,7 +856,7 @@ func _to_meal(dt: float) -> void:
 func _call_them() -> void:
 	var l := herd.filter(func(q: Dead) -> bool: return q.e.alive and not q.held() and not q.e.downed); l.sort_custom(func(a: Dead, b: Dead) -> bool: return a.e.pos.distance_squared_to(meal) < b.e.pos.distance_squared_to(meal))
 	var i := 0
-	for q: Dead in l.slice(0, 6):
+	for q: Dead in l.slice(0, 6 if not led else 0):
 		var o := rig.own_of(q.e.pos)
 		if Vector2(o.x, o.z).length() > 14.0: break
 		_wild(q, BAIT); q.off = Vector3(sin(i * 2.4) * 0.8, 0, cos(i * 2.4) * 0.8) * (0.0 if i == 0 else 1.0); i += 1
@@ -818,11 +871,12 @@ func _eat(t0: float, t1: float, dt: float) -> void:
 		o = rig.own_of(meal); _reach(Vector3(clampf(o.x - mo.x, -2.2, 2.4), 0.0, clampf(o.z - mo.z, -2.4, 2.6)), dt)
 	if _at(t0, t1, 0.4): Snd.play("cl_groan", 0.9, rig.mouth(), true)
 	if _at(t0, t1, 1.12):
-		var p := rig.palm(1); var l := herd.filter(func(q: Dead) -> bool: return q.e.alive and not q.held() and not q.e.downed and Vector2(q.e.pos.x - p.x, q.e.pos.z - p.z).length() < 2.9); l.sort_custom(func(a: Dead, b: Dead) -> bool: return a.e.pos.distance_squared_to(p) < b.e.pos.distance_squared_to(p)); hand = []
+		var p := rig.palm(1); var l := herd.filter(func(q: Dead) -> bool: return not led and q.e.alive and not q.held() and not q.e.downed and Vector2(q.e.pos.x - p.x, q.e.pos.z - p.z).length() < 2.9); l.sort_custom(func(a: Dead, b: Dead) -> bool: return a.e.pos.distance_squared_to(p) < b.e.pos.distance_squared_to(p)); if not led: hand = []
 		for q: Dead in l.slice(0, HANDFUL): hand.push_back(q); _grip(q, hand.size() - 1)
+		_say(["hand", hand.map(func(d: Dead) -> int: return d.e.nid)])
 		_dust_round(Vector3(p.x, 0, p.z), 1.8, 8); _shake(0.3, 28.0, p); Snd.play("cl_grab", 1.5, p, true)
 		if player != null and Vector2(player.pos.x - p.x, player.pos.z - p.z).length() < 2.3 and player.pos.y < 2.5: _hit_you(220.0, rig.pos, 8.0, 4.0)   # (you were among them)
-		if hand.is_empty(): rig.stop(0.6); cd.eat = 6.0; last_act = "eat"; wait = 0.4; return
+		if hand.is_empty() and not led: rig.stop(0.6); cd.eat = 6.0; last_act = "eat"; wait = 0.4; return
 	if t1 > 1.12 and t1 < 3.05: _carry(1, dt)
 	if t1 >= 3.05 and t0 < 4.80: _chew(t0, t1, dt)
 	if _at(t0, t1, 4.80): _swallow()
@@ -863,10 +917,13 @@ func _gush(m: Vector3, w: Vector3, k: int) -> void:
 	for i in 16: fx.gore(m + Vector3(R.randf_range(-0.7, 0.7), -0.5, R.randf_range(-0.7, 0.7)), Vector3(R.randf_range(-1.4, 1.4), R.randf_range(-0.5, 1.0), R.randf_range(-1.4, 1.4)) + w * 1.4, R.randf_range(0.9, 1.5), R.randf_range(0.06, 0.14), 0.03, Color(0.32, 0.014, 0.01, 0.96), 9.8, 0.25)
 func _swallow() -> void:
 	for d in hand: _gone(d)
+	if led: hand = []; heal(meal_hp * 0.2); meal_n = 0; Snd.play("cl_gulp", 1.7, rig.mouth(), true); return
 	hand = []; heal(meal_hp * 0.2); eaten += meal_n; var g := grow(REGROW * meal_n); Snd.play("cl_gulp", 1.7, rig.mouth(), true)
-	if game != null: game.say_red("거인이 좀비 %d마리를 잡아먹었습니다 · 체력 +%d" % [meal_n, int(meal_hp)] + (" · 머리 %d개가 다시 자랐습니다" % g if g > 0 else ""))
+	_ate(meal_n, int(meal_hp), g); _say(["ate", meal_n, int(meal_hp), g])
 	if meal_n >= 3 and float(cd.roar) < 13.0: next = "roar"   # (as in the film: fed, he roars)
 	meal_n = 0
+func _ate(k: int, x: int, g: int) -> void:
+	if game != null: game.say_red("거인이 좀비 %d마리를 잡아먹었습니다 · 체력 +%d" % [k, x] + (" · 머리 %d개가 다시 자랐습니다" % g if g > 0 else ""))
 ## what he holds falls out of his hand (or his mouth)
 func _drop_them() -> void:
 	if not hand.is_empty(): foiled += 1
@@ -877,12 +934,16 @@ func _drop_them() -> void:
 
 # ---------------- the dead round him ----------------
 func _one(p: Vector3, near_ := false) -> Dead:
-	var f := en.spawn("zombie", p.x, p.z, {"hp": DEAD_HP, "yaw": atan2(e.pos.x - p.x, e.pos.z - p.z)}); f.extra = true; f.alert = true; f.awake = true; f.speed = 2.7 + 0.35 * phase + R.randf_range(-0.3, 0.3); f.dist = 40.0
-	var d := Dead.new(); d.e = f; d.of = self; f.herd = d; d.way = 1.0 if R.randf() < 0.5 else -1.0; d.r = R.randf_range(6.0, 10.5); d.sp = R.randf_range(4.2, 5.6); d.st = RUN if near_ else COME; d.moan = R.randf_range(1.0, 7.0); herd.push_back(d)
-	for i in f.parts.size(): d.std.push_back(f.parts[i].o); f.parts[i] = (f.parts[i] as Dictionary).duplicate()
-	var z: ZombieArt.Rig = f.zb; z.sty = R.randf(); z.lie_v = R.randi() % ZombieArt.LIES.size(); z.tilt = R.randf_range(-0.2, 0.2); z.dress([2, 3, 4, 6, 7, 3][R.randi() % 6], [2, 3, 3, 4][R.randi() % 4], R.randf_range(0.42, 0.7), ZombieArt.CITY_SKIN * R.randf_range(0.7, 1.1)); z.act = ZombieArt.RUN if not near_ else ZombieArt.IDLE
+	var f := en.spawn("zombie", p.x, p.z, {"hp": DEAD_HP, "yaw": atan2(e.pos.x - p.x, e.pos.z - p.z)}); f.extra = true; f.alert = true; f.awake = true; f.dist = 40.0; var d := fit(f, near_)
 	if not near_ and ruins != null: d.path = ruins.trail(p, _beside(d))
 	return d
+## (협동: dressed and paced the same on every copy)
+func fit(f: Enemies.Foe, near_: bool) -> Dead:
+	var R := self.R
+	if en.crew != null: R = RandomNumberGenerator.new(); R.seed = en.crew.seed_ + f.nid * 7919
+	f.speed = 2.7 + 0.35 * phase + R.randf_range(-0.3, 0.3); var d := Dead.new(); d.e = f; d.of = self; f.herd = d; d.way = 1.0 if R.randf() < 0.5 else -1.0; d.r = R.randf_range(6.0, 10.5); d.sp = R.randf_range(4.2, 5.6); d.st = RUN if near_ else COME; d.moan = R.randf_range(1.0, 7.0); herd.push_back(d)
+	for i in f.parts.size(): d.std.push_back(f.parts[i].o); f.parts[i] = (f.parts[i] as Dictionary).duplicate()
+	var z: ZombieArt.Rig = f.zb; z.sty = R.randf(); z.lie_v = R.randi() % ZombieArt.LIES.size(); z.tilt = R.randf_range(-0.2, 0.2); z.dress([2, 3, 4, 6, 7, 3][R.randi() % 6], [2, 3, 3, 4][R.randi() % 4], R.randf_range(0.42, 0.7), ZombieArt.CITY_SKIN * R.randf_range(0.7, 1.1)); z.act = ZombieArt.RUN if not near_ else ZombieArt.IDLE; return d
 func _beside(d: Dead) -> Vector3: var a := R.randf() * TAU; return Vector3(clampf(rig.pos.x + sin(a) * d.r, -Ruins.HALF + 2.0, Ruins.HALF - 2.0), 0, clampf(rig.pos.z + cos(a) * d.r, -Ruins.HALF + 2.0, Ruins.HALF - 2.0))
 ## run with him from here on (Colossus moves it), or left to be a zombie of stage 2's like any other
 func _wild(d: Dead, st: int) -> void:
@@ -907,8 +968,12 @@ func lost(d: Dead, dir) -> void:
 	if bare or drops % LEAVES == 0: game.loot.drop("anti" if game.antidotes < 2 else "hp", d.e.pos.x, d.e.pos.z, d.e.pos.y)
 func _gone(d: Dead) -> void:
 	herd.erase(d); var f := d.e; f.herd = null; f.alive = false; en.list.erase(f); en.dying.erase(f); en.downs.erase(f); f.g.queue_free(); f.bar.queue_free()
-func _fling(d: Dead, v: Vector3) -> void:
-	d.grown = HELD if d.st == HAND else 1.0; _wild(d, FLY); d.v = v; d.t = 0.0; d.hit = true; d.back = false; d.stop = null; d.spin = Vector3(R.randf_range(-5, 5), R.randf_range(-3, 3), R.randf_range(-5, 5)); d.e.zb.turn(ZombieArt.FLAIL if d.e.alive else ZombieArt.LIE, 0.15)
+func _fling(d: Dead, v: Vector3, at_you := false) -> void:
+	if led: return
+	if d.e.alive: _say(["fling", d.e.nid, d.e.g.global_position, v, at_you])
+	flung(d, v, at_you)
+func flung(d: Dead, v: Vector3, at_you: bool) -> void:
+	d.grown = HELD if d.st == HAND else 1.0; _wild(d, FLY); d.v = v; d.t = 0.0; d.hit = not at_you; d.back = false; d.stop = null; d.spin = Vector3(R.randf_range(-5, 5), R.randf_range(-3, 3), R.randf_range(-5, 5)); d.e.zb.turn(ZombieArt.FLAIL if d.e.alive else ZombieArt.LIE, 0.15)
 func hunters() -> int:
 	var c := 0
 	for d in herd:
@@ -917,10 +982,10 @@ func hunters() -> int:
 ## one that runs into you as it goes round him goes for you; with as many after you as may be, in place of the one of them
 ## farthest off, if there is one that has not reached you yet (1.107.0: it was one more than may be, each time)
 func _bumped(d: Dead) -> void:
-	if hunters() >= int(HUNTERS[phase]):
+	if hunters() >= roundi(HUNTERS[phase] * _more()):
 		var far: Dead = null
 		for q in herd:
-			if q.st == HUNT and q.wild and q.e.alive and (far == null or q.e.pos.distance_to(player.pos) > far.e.pos.distance_to(player.pos)): far = q
+			if q.st == HUNT and q.wild and q.e.alive and (far == null or q.e.pos.distance_to(_whose(q.e)) > far.e.pos.distance_to(_whose(far.e))): far = q
 		if far == null: return
 		_wild(far, RUN)
 	d.st = HUNT
@@ -930,23 +995,23 @@ func _flock(dt: float) -> void:
 			if not d.e.alive and not d.held(): herd.erase(d); continue
 			d.t -= dt
 			if d.st == FLY: _air(d, dt)
-			elif d.t <= 0.0 and d.e.alive: _tame(d); d.e.zb.say(0.8); en.kill(d.e, false, null)
+			elif d.t <= 0.0 and d.e.alive and not led: _tame(d); d.e.zb.say(0.8); en.kill(d.e, false, null)
 			elif d.wild: d.e.g.position = d.e.pos
 		return
 	var alive := 0
 	for d in herd: if d.e.alive: alive += 1
-	spawn_t -= dt; var want: int = FLOCK[phase] + (3 if called > 0 else 0)
-	if mode == "fight" and ruins != null and spawn_t <= 0.0 and alive < want:
+	spawn_t -= dt; var want: int = roundi((FLOCK[phase] + (3 if called > 0 else 0)) * _more())
+	if mode == "fight" and not led and ruins != null and spawn_t <= 0.0 and alive < want:
 		var g = _gate()
-		if g != null: _one(g); called = maxi(0, called - 1); spawn_t = 0.22 if called > 0 else R.randf_range(0.7, 1.5)
+		if g != null: _one(g); called = maxi(0, called - 1); spawn_t = 0.22 if called > 0 else R.randf_range(0.7, 1.5) / _more()
 		else: spawn_t = 0.5
 	if mode == "fight": hunt_t -= dt
-	if hunt_t <= 0.0 and player != null and not en.unseen():   # (바람걸음: none of them sets out after one it cannot see)
-		hunt_t = R.randf_range(HUNT_EVERY[phase][0], HUNT_EVERY[phase][1])
-		if hunters() < int(HUNTERS[phase]):
+	if hunt_t <= 0.0 and player != null and not led and (en.crew != null or not en.unseen()):   # (바람걸음: none of them sets out after one it cannot see)
+		hunt_t = R.randf_range(HUNT_EVERY[phase][0], HUNT_EVERY[phase][1]) / _more()
+		if hunters() < roundi(HUNTERS[phase] * _more()):
 			var best: Dead = null; var bd := 1e9
 			for d in herd:
-				if d.st == RUN and d.e.alive and not d.e.downed: var q := d.e.pos.distance_to(player.pos); if q < bd: bd = q; best = d
+				if d.st == RUN and d.e.alive and not d.e.downed and not _hid(d.e): var q := d.e.pos.distance_to(_whose(d.e)); if q < bd: bd = q; best = d
 			if best != null: _wild(best, HUNT)
 	for d: Dead in herd.duplicate():
 		if d.st == HAND or d.st == MOUTH: continue
@@ -955,17 +1020,18 @@ func _flock(dt: float) -> void:
 		if d.e.downed or d.e.hold_t > 0.0: continue
 		if d.st == LIE:
 			d.t -= dt
-			if d.t <= 0.0: _tame(d); d.st = HUNT; d.e.g.rotation = Vector3(0, d.e.yaw, 0)
+			if d.t <= 0.0 and not led: up_again(d)
 			continue
 		if d.st == HUNT and not d.wild:   # near you: stage 2's own mind has it; far off again it runs
-			if player != null and d.e.pos.distance_to(en.sought(d.e)) > 6.5 and d.e.state == "move": _wild(d, HUNT)
+			if player != null and d.e.pos.distance_to(_whose(d.e)) > 6.5 and d.e.state == "move": _wild(d, HUNT)
 			continue
 		_run(d, dt)
+func up_again(d: Dead) -> void: _tame(d); d.st = HUNT; d.e.g.rotation = Vector3(0, d.e.yaw, 0)
 ## where the next one comes in: a gate you do not see it at, not too near you
 func _gate():
 	var best = null; var bk := -1e9; var f := -_cam.basis.z
 	for g: Array in Ruins.GATES:
-		var p := Vector3(g[0], 0, g[1]); var v := p - player.pos; var d := v.length()
+		var p := Vector3(g[0], 0, g[1]); var v := p - player.pos; var d := v.length() if en.crew == null else minf(v.length(), en.crew.nearest(p))
 		if d < 20.0: continue
 		var seen := v.dot(f) > 0.0 and d < 120.0 and Phys.line_of_sight(_eye(), p + Vector3(0, 1.2, 0)); var k := -p.distance_to(rig.pos) * 0.5 - (60.0 if seen else 0.0) + R.randf_range(0.0, 26.0)
 		if k > bk: bk = k; best = p
@@ -978,7 +1044,15 @@ func _gate():
 ## one running: in from the edge, round his feet, under his hand, or after you
 func _run(d: Dead, dt: float) -> void:
 	var f := d.e; var w := Vector3.ZERO; var sp := d.sp; f.dist = Vector2(player.pos.x - f.pos.x, player.pos.z - f.pos.z).length() if player != null else 30.0
-	match d.st:
+	if en.crew != null and d.st == HUNT and f.whom != en.crew.me:   # (협동: its keeper is the copy of him it goes for)
+		if _whose(f).distance_to(f.pos) < 2.7: _tame(d); return
+		var o0 := f.pos; en.crew.pull(f, 0.0); _legs(d, o0, dt); return
+	match COME if led and d.st != HUNT else d.st:
+		COME when led:   # (as told: there, and on as it was going)
+			if d.there.is_finite():
+				d.there += d.v * dt; var to := d.there - f.pos; to.y = 0.0
+				if to.length() > 3.5: f.pos.x = d.there.x; f.pos.z = d.there.z; to = Vector3.ZERO
+				var go_ := Vector3(d.v.x, 0, d.v.z) + to * 4.0; sp = minf(go_.length(), 9.0); w = go_ / maxf(sp, 0.01) if sp > 0.15 else Vector3.ZERO
 		COME:
 			while d.at < d.path.size() and Vector2(d.path[d.at].x - f.pos.x, d.path[d.at].y - f.pos.z).length() < 1.0: d.at += 1
 			if Vector2(rig.pos.x - f.pos.x, rig.pos.z - f.pos.z).length() < 11.0 or d.at >= d.path.size(): _wild(d, RUN)
@@ -990,8 +1064,8 @@ func _run(d: Dead, dt: float) -> void:
 			elif l > 1.1: w = to / l; sp = 6.2
 			else: w = Vector3(to.z, 0, -to.x).normalized() * d.way if l > 0.05 else Vector3(d.way, 0, 0); sp = 1.9   # (there: about and about on the spot)
 		HUNT:
-			if en.unseen(): en.wind.tries(f, dt)
-			var u := en.sought(f); var fl := Phys.flow_dir(f.pos.x, f.pos.z); var to := Vector3(u.x - f.pos.x, 0, u.z - f.pos.z); sp = 4.3 + 0.4 * phase
+			if _hid(f): en.wind.tries(f, dt)
+			var u := _whose(f); var fl := Phys.flow_dir(f.pos.x, f.pos.z); var to := Vector3(u.x - f.pos.x, 0, u.z - f.pos.z); sp = 4.3 + 0.4 * phase
 			if to.length() < 2.7 and absf(u.y - f.pos.y) < 1.6: _tame(d); return
 			w = to.normalized() if (fl == Vector2.ZERO or to.length() < 5.0) else Vector3(fl.x, 0, fl.y)
 		_:
@@ -999,15 +1073,23 @@ func _run(d: Dead, dt: float) -> void:
 			if mode == "heap" or mode == "rise": sp = 0.0; w = side; if mode == "rise": sp = 1.6
 			else: w = (side + out * clampf((d.r - l) * 0.45, -1.3, 1.3)).normalized()
 			if l > 17.0: w = -out; sp = lerpf(5.8, 7.6, smoothstep(20.0, 40.0, l))   # (left behind: after him, as he hurries across the city)
-			if player != null and f.dist < 2.6 and absf(player.pos.y - f.pos.y) < 1.5 and mode == "fight" and not en.unseen(): _bumped(d)
+			if mode == "fight" and player != null and (_by(f, player.pos) and not en.unseen() if en.crew == null else en.crew.close_to(f.pos, 2.6, 1.5)): _bumped(d)
 	var was := f.pos
 	if w != Vector3.ZERO and sp > 0.05:
 		f.yaw = lerp_angle(f.yaw, atan2(w.x, w.z), 1.0 - exp(-dt * 8.0)); var blocked := en._ground_move(f, w.x * sp + f.vel.x, w.z * sp + f.vel.z, dt); f.vel *= exp(-dt * 5.0); var made := Vector2(f.pos.x - was.x, f.pos.z - was.z).length() / maxf(dt, 0.001); f.walk += dt * (1.6 + made * 1.95)
-		if blocked and made < sp * 0.55: d.stuck += dt
+		if blocked and made < sp * 0.55 and not led: d.stuck += dt
 		else: d.stuck = maxf(0.0, d.stuck - dt * 2.0)
 		if d.stuck > 0.45: d.stuck = 0.0; d.way = -d.way; d.r = R.randf_range(5.6, 11.0); if ruins != null and (d.st == COME or (d.st == RUN and Vector2(rig.pos.x - f.pos.x, rig.pos.z - f.pos.z).length() > 17.0)): d.st = COME; d.path = ruins.trail(f.pos, _beside(d)); d.at = 0
 		if f.zb.act != ZombieArt.RUN: f.zb.turn(ZombieArt.RUN, 0.3)
-	f.g.position = f.pos; f.g.rotation = Vector3(0, f.yaw, 0); d.moan -= dt
+	_heard(d, dt)
+func _by(f: Enemies.Foe, p: Vector3) -> bool: return f.dist < 2.6 and absf(p.y - f.pos.y) < 1.5
+## (one a friend's copy keeps: its legs by the way it has been drawn)
+func _legs(d: Dead, was: Vector3, dt: float) -> void:
+	var f := d.e; var made := Vector2(f.pos.x - was.x, f.pos.z - was.z).length() / maxf(dt, 0.001); f.walk += dt * (1.6 + made * 1.95)
+	if f.zb.act != ZombieArt.RUN: f.zb.turn(ZombieArt.RUN, 0.3)
+	_heard(d, dt)
+func _heard(d: Dead, dt: float) -> void:
+	var f := d.e; f.g.position = f.pos; f.g.rotation = Vector3(0, f.yaw, 0); d.moan -= dt
 	if d.cry > 0.0:
 		d.cry -= dt
 		if d.cry <= 0.0 and Snd.spare() > 2: Snd.play("cl_scream", 0.9, f.pos + Vector3(0, 1.6, 0), true)   # (never so many that a shot's sound is cut short)
@@ -1024,7 +1106,7 @@ func _air(d: Dead, dt: float) -> void:
 	var w := d.spin; var gb := f.g.global_basis.orthonormalized(); gb = (Basis(w.normalized(), w.length() * dt) * gb if w.length() > 0.01 else gb); d.grown = move_toward(d.grown, 1.0, dt * 1.2); f.g.global_basis = gb.scaled_local(Vector3.ONE * f.scale * d.grown); f.g.global_position = q; f.pos = q; f.yaw = 0.0; var gy := Phys.ground_at(q.x, q.y + 0.6, q.z, 0.3)
 	if (d.back or q.y > gy + 0.25) and d.t < 6.0: return
 	f.pos = Vector3(clampf(q.x, -Phys.HALF + 1.0, Phys.HALF - 1.0), gy, clampf(q.z, -Phys.HALF + 1.0, Phys.HALF - 1.0)); f.yaw = atan2(d.v.x, d.v.z); f.fall_dir = 1.0; f.g.global_transform = Transform3D(Basis.from_euler(Vector3(1.45, f.yaw, 0), EULER_ORDER_YXZ).scaled_local(Vector3.ONE * f.scale), f.pos); f.vy = 0.0; Snd.play("thud", 0.9, f.pos, true); _dust_round(f.pos, 0.7, 3)
-	d.st = LIE; d.t = R.randf_range(0.7, 1.4); f.zb.turn(ZombieArt.LIE, 0.15)
+	d.st = LIE; d.t = R.randf_range(0.7, 1.4); d.v = Vector3.ZERO; d.there = Vector3.INF; f.zb.turn(ZombieArt.LIE, 0.15)
 	if not f.alive: herd.erase(d); f.herd = null; f.dead_t = 0.5; d.wild = false
 
 ## one he threw at you, sent back at him (악마의 속삭임, 1.107.0): straight to him, and into him as hard as he would have struck you
@@ -1043,7 +1125,7 @@ func _stepped(i: int, at: Vector3, hard: float) -> void:
 	if player != null and player.pos.y < 1.6 and Vector2(player.pos.x - at.x, player.pos.z - at.z).length() < 1.5: _hit_you(TREAD * k, at, 6.0, 3.5, "stomp")
 	_pal(at, 1.5, TREAD * k, 0.9)
 	for q: Dead in herd.duplicate():
-		if q.e.alive and not q.held() and not q.e.downed and Vector2(q.e.pos.x - at.x, q.e.pos.z - at.z).length() < 0.9: en.damage(q.e, 999.0, q.e.pos + Vector3(0, 1.0, 0), Vector3(0, -1, 0), false, true)
+		if q.e.alive and not q.held() and not q.e.downed and Vector2(q.e.pos.x - at.x, q.e.pos.z - at.z).length() < 0.9: _crushed(q, Vector3(0, -1, 0))
 ## nobody stands inside his legs, or in his hands on the ground, or in him as he lies there
 const LOW := [[11, 0.0], [8, 0.0], [13, 1.0], [14, 0.5], [16, 1.0], [17, 0.5], [12, 1.0], [15, 1.0], [5, 0.5], [4, 0.5], [3, 0.5], [2, 0.5], [1, 0.5], [0, 0.5]]
 func _keep_you_out() -> void:

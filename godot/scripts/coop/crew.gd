@@ -22,7 +22,7 @@ extends RefCounted
 
 enum { WHOM = 32, HIT, KILL, ALARM, BORN, ROLL, CRATE, THROW, BOOM, FALL, RISE, QUIT, CHEST, PUSH, ASK, SAID, ROSTER, OWN }
 
-const PLAYED := [1, 6, 5, 2, 21, 23]     # the stages that can be played together (Store's own numbers)
+const PLAYED := [1, 6, 5, 2, 21, 22, 23]     # the stages that can be played together (Store's own numbers)
 const WHOM_T := 0.25             # s between two looks at whom each goes for
 const PLACE_T := 1.0 / 12.0      # ...between two words on where they are
 const ROLL_T := 2.0              # ...between two counts of who is left
@@ -92,7 +92,7 @@ func mount_no() -> int:
 ## as many more of them as there are more of us (the owner's 8): each a twin of one who stands there, a step or two away on the
 ## same floor. A boss is one, whatever we are. Called as the stage is peopled (Game.populate's end); drawn from its own numbers
 func crowd() -> void:
-	by.clear(); _count = 0; own = CrewHeap.new(self) if game.world.rampart != null else null
+	by.clear(); _count = 0; own = CrewHeap.new(self) if game.world.rampart != null else CrewGiant.new(self) if en.colossus != null else null
 	if own != null and own.crowds():
 		ratio = own.ratio()
 		for k in en.list.size(): _enroll(en.list[k], k + 1)
@@ -190,10 +190,20 @@ func _choose(dt: float) -> void:
 			if e.hurt_by == u[0] and clock - e.hurt_at < 4.0: d *= 0.6
 			if u[0] == e.whom: d = d * 0.8 - 1.0; keeps = true
 			if d < bd: bd = d; best = u[0]
-		if best == e.whom or (keeps and WindWalk._blow(e)): continue   # (in the middle of a blow he carries on with it)
+		if best == e.whom or (keeps and (WindWalk._blow(e) or (e.big != null and e.big.rig.act != ""))): continue   # (in the middle of a blow he carries on with it)
 		e.whom = best; out.push_back(e.nid); out.push_back(best)
 	if not out.is_empty(): post([WHOM, out])
 func keeps(e: Enemies.Foe) -> bool: return e.whom == me or not live
+## moved as the host's copy tells it, whomever it goes for (its stage's own part: CrewHeap, CrewGiant)
+static func _led(e: Enemies.Foe) -> bool: return e.mob != null or e.big != null or (e.herd != null and e.herd.st != Colossus.HUNT)
+## the player at a seat: you, or who stands in for a friend; and whether any of us is so near to a place
+func one(s: int) -> Player:
+	var f: Friend = pals.get(s); return f.stand if f != null and f.heard and f.here else you
+func close_to(p: Vector3, r: float, high: float) -> bool:
+	var l: Array = [] if fell or gone or en.unseen() else [you.pos]
+	for f: Friend in pals.values():
+		if f.up() and f.flags & Friend.UNSEEN == 0: l.push_back(f.pos)
+	return l.any(func(q: Vector3) -> bool: return Vector2(q.x - p.x, q.z - p.z).length() < r and absf(q.y - p.y) < high)
 
 ## its turn: for as long as it lasts the player is the friend it goes for (his stand). false: it is you
 func turn(e: Enemies.Foe) -> bool:
@@ -251,7 +261,7 @@ func _places(dt: float) -> void:
 	if _place_t > 0.0: return
 	_place_t = PLACE_T; var b := PackedByteArray(); b.resize(PER * PACK); var i := 0
 	for e in en.list:
-		if e.whom != me or not e.awake or e.nid == 0 or e.downed or e.mob != null: continue
+		if e.whom != me or not e.awake or e.nid == 0 or e.downed or _led(e): continue
 		var p := e.pos; var mark := Vector4(p.x, p.y, p.z, e.yaw)
 		if mark.is_equal_approx(e.told) and clock - e.told_t < STILL: continue
 		e.told = mark; e.told_t = clock; var k := i * PER; b.encode_u16(k, e.nid); Friend.put_at(b, k + 2, p); b.encode_u8(k + 8, roundi(fposmod(e.yaw, TAU) / TAU * 256.0) & 255)
@@ -263,7 +273,7 @@ func places(from: int, b: PackedByteArray) -> void:
 	var i := 3
 	while i + PER <= b.size():
 		var e: Enemies.Foe = by.get(b.decode_u16(i))
-		if e != null and e.alive and e.whom == from and e.mob == null:
+		if e != null and e.alive and e.whom == from and not _led(e):
 			var p := Friend.at(b, i + 2); var dt := clock - e.heard
 			e.to_v = ((p - e.to) / dt).limit_length(14.0) if e.heard >= 0.0 and dt > 0.02 and dt < 0.6 else Vector3.ZERO
 			e.to = p; e.to_yaw = b.decode_u8(i + 8) / 256.0 * TAU; e.heard = clock; e.to_f = b.decode_u8(i + 9); e.to_bs = _words[from].get(b.decode_u8(i + 10), "") if _words.has(from) else ""; e.to_st = _words[from].get(b.decode_u8(i + 11), "") if _words.has(from) else ""
@@ -307,7 +317,8 @@ const WEAK := 1; const QUIET := 2; const BLAST := 4; const SURE := 8; const FATE
 func hit(e: Enemies.Foe, dmg: float, at: Vector3, dir: Vector3, weak: bool, quiet: bool) -> bool:
 	if applying or hitting > 0 or not live or e.nid == 0: return en._damage(e, dmg, at, dir, weak, quiet)   # (within another blow: it comes about there as it does here)
 	if en.fate and not host: return false
-	var had := e.hp; var lay := e.downed; var alive := e.alive; var part := e.parts.find(e.hit_part) if e.hit_at == Engine.get_process_frames() and not e.hit_part.is_empty() else -1
+	var had := e.hp; var lay := e.downed; var alive := e.alive; var part = -1
+	if e.hit_at == Engine.get_process_frames() and not e.hit_part.is_empty(): part = e.parts.find(e.hit_part) if e.big == null else [str(e.hit_part.get("kind", "")), int(e.hit_part.get("i", 0)), int(e.hit_part.get("skull", -1))]
 	hitting += 1; var r := en._damage(e, dmg, at, dir, weak, quiet); hitting -= 1
 	if not alive: return r
 	if not en.fate: e.hurt_by = me; e.hurt_at = clock
@@ -318,11 +329,12 @@ func hit(e: Enemies.Foe, dmg: float, at: Vector3, dir: Vector3, weak: bool, quie
 func _hit(from: int, l: Array) -> void:
 	var e: Enemies.Foe = by.get(int(l[1]))
 	if e == null or not e.alive: return
-	var f := int(l[5]); var weak := f & WEAK != 0; var out := int(l[8]); var had := e.hp; var part := int(l[6]); var y := en.yours; var bl := en.blast; var su := en.sure; var ca := en.cause
+	var f := int(l[5]); var weak := f & WEAK != 0; var out := int(l[8]); var had := e.hp; var part = l[6]; var y := en.yours; var bl := en.blast; var su := en.sure; var ca := en.cause
 	if f & FATE == 0: e.hurt_by = from; e.hurt_at = clock
 	if e.downed and out == 0: en.stand_up(e); had = e.hp   # (there he was on his feet again by then)
 	applying = true; who = from if f & FATE == 0 else -1; en.yours = false; en.blast = f & BLAST != 0; en.sure = f & SURE != 0; en.cause = str(l[9])
-	if part >= 0 and part < e.parts.size(): e.hit_part = e.parts[part]; e.hit_at = Engine.get_process_frames()
+	if part is Array: e.hit_part = {"kind": part[0], "i": part[1], "skull": part[2]}; e.hit_at = Engine.get_process_frames()
+	elif part >= 0 and part < e.parts.size(): e.hit_part = e.parts[part]; e.hit_at = Engine.get_process_frames()
 	en._damage(e, float(l[2]), l[3], l[4], weak, f & QUIET != 0)
 	if e.alive and e.big == null:
 		if out == 2: _fell(e, weak, l[4]); stats.fixed += 1

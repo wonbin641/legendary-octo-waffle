@@ -140,6 +140,8 @@ func _act(what: String, more: String) -> void:
 			main.enemies.sure = true
 			for e in main.enemies.list.duplicate(): if e.alive: main.enemies.damage(e, 1e5, e.pos, Vector3.FORWARD, false)
 			main.enemies.sure = false
+		"hurt": main.enemies.damage(main.enemies.colossus.e, float(more), main.enemies.colossus.mark(), Vector3.FORWARD, false)   # (the giant, so much of him)
+		"giant": main.enemies.colossus._begin(more)   # (one of his blows, by the host's)
 		"wave": (main.world.rampart.horde as Endless).call_now()
 		"burst": main.world.rampart.gates.fling(int(more))
 		"breach": (Coop.crew.own as CrewHeap).breach()
@@ -162,6 +164,11 @@ func _own() -> Array:
 		var h: Horde = r.horde; var a := [h.wave, h.limit, h.inside(), h.given]
 		if r.more: var l: Endless = h as Endless; a.append_array([l.n, l.resting, l.left(), r.gates.list.map(func(g) -> Array: return [g.open, int(g.hp)]), r.posts.list.map(func(p) -> int: return p.by), r.posts.on.i if r.posts.on != null else -1, r.posts.list.map(func(p) -> int: return int(p.st.mag)), main.game.antidotes])
 		return a
+	var C: Colossus = main.enemies.colossus
+	if C != null and C.e != null:
+		var st := {}
+		for d in C.herd: st[d.st] = int(st.get(d.st, 0)) + 1
+		return [C.mode, C.phase, C.rig.act, C.last_act, C.left, int(C.e.hp / 100.0), C.e.whom, C.eaten, C.falls, main.world.ruins.broken, st]
 	return []
 func _write() -> void:
 	log_.errors = watch.lines.duplicate() if "lines" in watch else []
