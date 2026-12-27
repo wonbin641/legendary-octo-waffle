@@ -31,6 +31,7 @@ var pos := Vector3.ZERO; var vel := Vector3.ZERO; var yaw := 0.0; var pitch := 0
 var to := Vector3.ZERO; var to_v := Vector3.ZERO; var to_yaw := 0.0; var to_pitch := 0.0; var age := 99.0; var heard := false
 var flags := 0; var gun := "pistol"; var shots := 0; var hp := 1.0; var low := 0.0; var ads := 0.0; var mount := 0
 var here := true                 # still in the room
+var tall := 2.02                 # how high over his feet his name stands (stage 6: his people's)
 var coins := 0                   # used in this fight
 var fell_t := 0.0                # down: how much of his ten seconds is left
 var fired := 0                   # shots in all, as heard of
@@ -116,7 +117,7 @@ func muzzle() -> Vector3:
 # ---------------- his body ----------------
 ## made as the stage is (a tenth of a second), not with a picture nobody sees
 func make(c: Crew) -> void:
-	if body != null or DisplayServer.get_name() == "headless": return
+	if body != null or DisplayServer.get_name() == "headless" or c.game.rm != null: return   # (stage 6: he is one of the realm's: CrewRealm)
 	body = Hero.new(kind); body.name = "Friend%d" % seat; c.m.add_child(body)
 	body.floor_at = func(x: float, y: float, z: float) -> float: return Phys.ground_at(x, y + 0.2, z, 0.1)
 	body.nap_at = func(x: float, z: float) -> float: return ToyRoom.rug(x, z) if c.m.world.toy != null else 0.0

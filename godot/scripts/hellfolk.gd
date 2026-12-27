@@ -261,6 +261,7 @@ func _shove(from: Vector3, k: float, up := 3.0) -> void:
 	d = d.normalized(); p.launch(Vector3(d.x * k, up, d.z * k))
 func _burn(t: float) -> void:
 	if fk.mark != null: return
+	if fk.en.crew != null and fk.en.crew.turned and not fk.en.crew.struck: return
 	if fk.game != null and fk.game.has_method("set_burn"): fk.game.set_burn(t)
 
 ## an imp: about its post till it sees you, then darting round you at a few metres up, fire bolts two at a time
@@ -332,6 +333,7 @@ func _adept(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float
 
 ## a step through fire: gone here in a burst of flame, there a few metres off (back toward its post if it can)
 func _flame_step(e: Enemies.Foe, f: Vector2) -> void:
+	if fk._elsewhere(e): return
 	var post: Vector3 = e.k.post; var p := fk.player.pos
 	for i in 12:
 		var a := randf() * TAU; var r := randf_range(0.0, 5.0); var x := post.x + cos(a) * r; var z := post.z + sin(a) * r
@@ -400,6 +402,7 @@ func _warden(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: floa
 
 ## the mace comes down: a ring of fire round it; whoever is in it is hurt and thrown out
 func _slam(e: Enemies.Foe) -> void:
+	if fk.en.crew != null: fk.en.crew.meets(e.pos, float(SLAM.r))   # (협동: begun for a friend, and you are in it too)
 	var p := fk.player; Snd.play("rd_slam", 1.0, e.pos)
 	if fk.fx != null:
 		for i in 18: var a := i * TAU / 18.0; fk.fx.glow(e.pos + Vector3(cos(a) * 1.5, 0.2, sin(a) * 1.5), Vector3(cos(a) * 6.0, randf_range(0.5, 2.0), sin(a) * 6.0), 0.5, 0.5, 0.05, Color(1.0, 0.45, 0.1, 0.9), 0.0, 3.0)
@@ -418,7 +421,7 @@ func _slam(e: Enemies.Foe) -> void:
 func _inquisitor(e: Enemies.Foe, dt: float, dist: float, _to: Vector2, face_yaw: float, seen: bool) -> void:
 	var k := e.k; boss = e
 	if not bool(k.get("roused", false)):   # he looks down on the fight till his time comes: the tide, you close by, or a wound
-		if (altar != null and altar.tide_on) or dist < float(INQ.rouse) or e.hp < e.max_hp:
+		if (altar != null and altar.tide_on) or dist < float(INQ.rouse) or e.hp < e.max_hp or e.to_bs == "up":
 			k.roused = true; k.act = 1.5; k.call = 8.0; Snd.play("rd_roar_big", 1.0, e.pos)
 			if fk.game != null: fk.game.say_banner("심연의 고문관", "고문관이 직접 심판에 나섭니다", 2.4); fk.game.boss_card(str(e.name), CARD_COL, e.pos, float(e.T.h))
 		else: fk.en._turn_toward(e, face_yaw, 2.0, dt); fk.en._ground_move(e, 0.0, 0.0, dt); fk._pose(e, 0.0, dt, "rest"); return
@@ -432,7 +435,7 @@ func _inquisitor(e: Enemies.Foe, dt: float, dist: float, _to: Vector2, face_yaw:
 	k.act = float(k.act) - dt * quick; k.call = float(k.call) - dt; k.port = float(k.port) - dt
 	if ph == 2 and float(k.port) <= 0.0 and altar != null:   # from perch to perch
 		k.port = float(INQ.port[1])
-		var spot = altar.perch_away(e.pos, fk.player.pos)
+		var spot = altar.perch_away(e.pos, fk.player.pos) if not fk._elsewhere(e) else null
 		if spot != null: _fire_puff(e.pos + Vector3(0, 1.4, 0)); e.pos = spot; e.vel = Vector3.ZERO; k.post = spot; _fire_puff(spot + Vector3(0, 1.4, 0)); Snd.play("rm_rift", 1.0, e.pos)
 	if float(k.call) <= 0.0:   # imps called to him
 		k.call = float(INQ.call[ph - 1]); call_imps(e, ph)
@@ -454,17 +457,32 @@ func _inquisitor(e: Enemies.Foe, dt: float, dist: float, _to: Vector2, face_yaw:
 			k.burst = int(k.burst) - 1
 			if str(k.get("run", "")) == "lance": _judge(e); k.burst_t = float(INQ.lance_aim) + float(INQ.lance_gap)
 			else: _fan(e); k.burst_t = INQ.fan_gap
-	elif near and float(k.act) <= 0.0:
+	elif near and float(k.act) <= 0.0 and not fk._elsewhere(e):
 		var pick := randi() % (2 if ph == 1 else 3)
-		match pick:
-			0: k.run = "lance"; k.burst = INQ.lances; k.burst_t = 0.0
-			1:
-				for i in int(INQ.brands):
-					var a := randf() * TAU; var r := 0.0 if i == 0 else randf_range(INQ.brand_off[0], INQ.brand_off[1])
-					fk._rune(fk.player.pos + Vector3(cos(a) * r, 0, sin(a) * r), float(INQ.brand_r), float(INQ.brand_fuse) + i * float(INQ.brand_gap), float(INQ.brand) * e.dmg_mul, {"col": C_SEAL, "burn": float(INQ.brand_burn), "snd": "rd_seal"})
-			2: k.run = "fan"; k.burst = int(INQ.fan_waves); k.burst_t = 0.0
-		k.act = float(INQ.act[ph - 1])
+		act(e, ph, pick)
+		if fk._co() != null: fk._co().chose(e, ph, pick, 0.0)
 	fk._pose(e, 0.0, dt, "cast" if (int(k.burst) > 0 or float(k.act) > 1.6) else "rest")
+
+## the great move picked, begun
+func act(e: Enemies.Foe, ph: int, pick: int) -> void:
+	var k := e.k
+	match pick:
+		0: k.run = "lance"; k.burst = INQ.lances; k.burst_t = 0.0
+		1:
+			for i in int(INQ.brands):
+				var a := randf() * TAU; var r := 0.0 if i == 0 else randf_range(INQ.brand_off[0], INQ.brand_off[1])
+				fk._rune(fk.player.pos + Vector3(cos(a) * r, 0, sin(a) * r), float(INQ.brand_r), float(INQ.brand_fuse) + i * float(INQ.brand_gap), float(INQ.brand) * e.dmg_mul, {"col": C_SEAL, "burn": float(INQ.brand_burn), "snd": "rd_seal"})
+		2: k.run = "fan"; k.burst = int(INQ.fan_waves); k.burst_t = 0.0
+	k.act = float(INQ.act[ph - 1])
+
+## 협동: a blow of a guard's or a warden's begun on the copy of whoever it goes for: begun here too (CrewRealm.placed)
+func begin(e: Enemies.Foe, blow: String) -> void:
+	var k := e.k; k.blow = blow
+	match blow:
+		"sweep": k.cd = float(HALBERD.cd); k.wind = float(HALBERD.wind); Snd.play("rd_swing", 0.6, e.pos)
+		"spear": k.cd2 = float(SPEAR.cd[0]); k.wind = float(SPEAR.wind)
+		"slam": k.cd = float(SLAM.cd); k.wind = float(SLAM.wind); Snd.play("rd_roar", 0.7, e.pos)
+		"hook": k.cd2 = float(HOOK.cd[0]); k.wind = float(HOOK.warn); fk.line(fk.en.muzzle_of(e), fk._chest_of(e.whom), float(HOOK.warn) + 0.15, C_AIM)
 
 ## a lance of judgement: a red line on you, and down it a moment later
 func _judge(e: Enemies.Foe) -> void:
@@ -485,6 +503,10 @@ func _fan(e: Enemies.Foe) -> void:
 ## D-5: left alone they came on for ever, 28 by five minutes in his first part and 42 two minutes into his third)
 func call_imps(e: Enemies.Foe, ph: int) -> void:
 	var n := mini(int(INQ.imps[ph - 1]), int(INQ.imp_cap) - imps_up())
+	if fk.en.crew != null:   # (협동: the host's copy calls them, as many more as there are more of us; born on the others as told)
+		if not fk.en.crew.host: return
+		var more: float = fk.en.crew.more; n = mini(roundi(int(INQ.imps[ph - 1]) * more), roundi(int(INQ.imp_cap) * more) - imps_up())
+		if n > 0 and fk._co() != null: fk._co().did(["imps", n])
 	if n > 0: _summon(e, n)
 
 ## how many of the imps he called are up

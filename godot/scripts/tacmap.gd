@@ -452,7 +452,6 @@ func _heaps(ci, h: Horde, X: Callable, Z: Callable, k: float, u: float) -> void:
 		if h.zn[i] < 1 or h.high[i] < 0.6: continue
 		_tag(ci, "%.1f m" % minf(h.high[i], Rampart.TOP), X.call(h.zx[i]), Z.call(-9.0) - 7.0 * u, u, HEAP_HIGH.lightened(0.25) if h.high[i] > 3.9 else Color.WHITE)
 
-## a label with a dark edge round it, so it reads over anything
 ## 협동 (1.114.0): the friends, each a small arrow in his colour with his name over it; one who is down with a ring round him
 func pals(ci, at: Callable, u: float) -> void:
 	if game == null or not game.deployed or game.enemies.crew == null: return
@@ -462,6 +461,7 @@ func pals(ci, at: Callable, u: float) -> void:
 		for i in L.size(): L[i] = c + L[i].rotated(a) * u
 		ci.draw_colored_polygon(L, k); L.push_back(L[0]); ci.draw_polyline(L, Color("0d1220"), 1.5 * u); _tag(ci, p.name, c.x, c.y - 14.0 * u, u, k)
 		if p.down(): ci.draw_arc(c, 12.0 * u, 0, TAU, 28, Color("ff5260"), 2.0 * u)
+## a label with a dark edge round it, so it reads over anything
 func _tag(ci, text: String, x: float, y: float, u: float, color: Color, align := "center") -> void:
 	_text(ci, f_bold, text, x, y, roundi(11.0 * u), color, align, 3.5 * u, Color(13 / 255.0, 18 / 255.0, 32 / 255.0, 0.9))
 
@@ -741,6 +741,7 @@ func _draw_strip(ci, r: Rect2) -> void:
 		else:
 			ci.draw_circle(ep, 3.2 * u, enemy_color(e))
 			if e.alert: ci.draw_arc(ep, 3.2 * u + 2.0 * u, 0, TAU, 24, Color.WHITE, 1.2 * u)
+	pals(ci, at, u)
 	var pl: Player = game.player; var pp := at.call(pl.pos.x, pl.pos.z) as Vector2; var ang := atan2(-cos(pl.yaw), -sin(pl.yaw))
 	var fov := deg_to_rad(cam.fov if cam != null else 75.0) * 0.6; var cone := PackedVector2Array([pp]); var cc := PackedColorArray([Color(ME, 0.45)])
 	for i in 17:
@@ -955,6 +956,7 @@ func _draw_caldera(ci, r: Rect2) -> void:
 			var rr := (4.2 if e.type == "dm_warden" else 3.2) * u
 			ci.draw_circle(ep, rr, enemy_color(e))
 			if e.alert: ci.draw_arc(ep, rr + 2.0 * u, 0, TAU, 24, Color.WHITE, 1.2 * u)
+	pals(ci, at, u)
 	var pl: Player = game.player; var pp := at.call(pl.pos.x, pl.pos.z) as Vector2; var ang := atan2(-cos(pl.yaw), -sin(pl.yaw))
 	var fov := deg_to_rad(cam.fov if cam != null else 75.0) * 0.6; var cone := PackedVector2Array([pp]); var cc := PackedColorArray([Color(ME, 0.45)])
 	for i in 17:

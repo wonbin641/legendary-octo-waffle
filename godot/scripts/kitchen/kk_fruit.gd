@@ -117,6 +117,8 @@ static func took(_t: ToyFoes, e: Enemies.Foe, dmg: float, at: Vector3, dir: Vect
 	if not whole(e) or dmg < e.hp: return dmg
 	var over := dmg - e.hp
 	if over >= half_hp(): return dmg
+	var cr = KitchenFoes.tf.en.crew
+	if cr != null and cr.lives and cr.there > dmg - half_hp() * 0.5: return dmg   # (협동: a blow told of, by which it lost its health there and did not come apart: one of ours met it on its way. The two together break it whole, on every copy; till 1.115.0 it came apart by it on both, and nobody made its other half)
 	_split(e, half_hp() - over, at, dir); return -1.0
 ## (협동: as much more as there are more of us, as the whole of it)
 static func half_hp() -> float: return HALF_HP * (KitchenFoes.tf.en.crew.more if KitchenFoes.tf.en.crew != null else 1.0)

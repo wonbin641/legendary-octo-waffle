@@ -136,7 +136,7 @@ var fate := false      # what harms them now is nobody's doing (a vest's blast, 
 ## whether nobody of theirs can see you now (바람걸음): what looks for you, follows you or homes on you by sight then does not
 func unseen() -> bool: return wind != null and wind.on and (crew == null or not crew.turned)   # (협동: one that goes for a friend looks for him, not for you)
 ## whom the enemies' code takes for you: you, or for one foe's turn who stands in for you (HeroTower.lure, WindWalk.lose)
-func as_you(p: Player) -> void: player = p; animals.player = p; robots.player = p; toys.player = p
+func as_you(p: Player) -> void: player = p; animals.player = p; robots.player = p; toys.player = p; folk.player = p
 ## you as you really stand, for what meets a body and asks for no eyes; and what comes now has to do with you yourself, for the rest of its turn
 func body() -> Player:
 	if crew != null and crew.turned: return crew.you

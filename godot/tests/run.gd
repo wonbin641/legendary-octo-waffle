@@ -46,7 +46,7 @@ var final_mode := false
 var body_only := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "closing", "tame", "pc", "arms", "finest", "shut", "edge", "starting", "ship", "patrol", "men", "bugs", "duel", "duelyou", "duelhim", "duelsee", "worn", "endless", "undead", "name", "singung", "airbase", "afilm", "ascreens", "battery", "troops", "ground", "goals", "gscreens", "groundtwo", "grades", "rounds", "bossbook", "bosspages", "bossfacts", "coop", "coopmany", "cooproom", "coopfight"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "closing", "tame", "pc", "arms", "finest", "shut", "edge", "starting", "ship", "patrol", "men", "bugs", "duel", "duelyou", "duelhim", "duelsee", "worn", "endless", "undead", "name", "singung", "airbase", "afilm", "ascreens", "battery", "troops", "ground", "goals", "gscreens", "groundtwo", "grades", "rounds", "bossbook", "bosspages", "bossfacts", "coop", "coopmany", "cooproom", "coopfight", "coopsix", "lonepuff", "coopfruit"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -310,10 +310,13 @@ func _only(names: String) -> void:
 			"gscreens": await _gscreens()   # (its screens, its two films, its music and sounds)
 			"groundtwo": await _ground_two()   # (two faults of it found with 협동)
 			"grades": await _grades()   # (its light forms at 낮음, its thick grass at 최고)
-			"coop": await _coop()   # (협동: how many of them, the room and its shares, a fight; the copies side by side are tests/coop_check.js's)
+			"coop": await _coop(); await _co_fruit()   # (협동: how many of them, the room and its shares, a fight; the copies side by side are tests/coop_check.js's)
 			"coopmany": await _co_many()
 			"cooproom": await _co_room()
 			"coopfight": await _co_fight()
+			"coopsix": await _co_six()
+			"lonepuff": _lone_puff()   # (6-1 alone: a fault of its puffballs found with 협동)
+			"coopfruit": await _co_fruit()   # (5-1 in 협동: a fruit cut and broken whole at once)
 		print("block %s: %d s" % [n, roundi((Time.get_ticks_msec() - from) / 1000.0)])   # (tools/run_side.py deals them out by it)
 	if told == 0 and not final_mode: print("nothing told: the checks of these blocks are all the final test's now (noshop's since 1.93.0): res://tests/final/final.tscn -- --only=" + names)
 	_finish()
@@ -5761,6 +5764,7 @@ func _ready() -> void:
 	await _bossfacts()   # (1.111.0: ...and that what they say is what they do, in a whole game of its own, each in his own stage)
 	await _ground_two()   # (1.114.0: two faults of 최종장2 found while 협동 was made there)
 	await _coop()   # (1.112.0: 협동, the owner's rules: how many of them and what they pay, the room and its shares, a fight, in games of its own)
+	_lone_puff(); await _co_fruit()   # (1.115.0: a fault of 6-1's puffballs found with 협동, and one of 5-1's fruit in it)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -23946,7 +23950,7 @@ func _packs() -> void:
 			if not f.ends_with(".res"): continue
 			var fa := FileAccess.open(d + "/" + f, FileAccess.READ); var h := fa.get_buffer(16)
 			if h.slice(0, 4).get_string_from_ascii() == "RSCC" and fa.get_length() > 8192 and h.decode_u32(12) / h.decode_u32(8) > 0: loose.push_back(f)
-	check("every model's file is packed as one piece (if not: ./tools/pack_res.sh, once)", loose.is_empty(), loose)
+	final_check("every model's file is packed as one piece (if not: ./tools/pack_res.sh, once)", loose.is_empty(), loose)
 	# how a picture or a sound is taken in (the .import file beside it; git leaves those out but for the folders .gitignore names): whatever is not taken in Godot's own plain way must be in the
 	# repository, or it is another thing on every other computer, GitHub's that makes the release among them (1.110.0: 최종장2's ground, props and plants, read as Images, came as textures there,
 	# and its soldiers' clothes without their smaller copies)
@@ -23971,7 +23975,7 @@ func _packs() -> void:
 			if a == b: continue
 			var e := [a, b] if a < b else [b, a]; edges[e] = int(edges.get(e, 0)) + 1
 	var open := edges.values().filter(func(n: int) -> bool: return n == 1).size()
-	check("the fridge's round body closes on itself: no line down its front", edges.size() > 500 and open == 0, [edges.size(), open])
+	final_check("the fridge's round body closes on itself: no line down its front", edges.size() > 500 and open == 0, [edges.size(), open])
 
 # ---------------- the giant of lightning, and the film stage 5-2 begins with (1.102.0) ----------------
 ## him; the film by itself, whatever the frame rate (its shots, what is said, what happens, what is heard, where his fists and
@@ -28817,7 +28821,8 @@ func _bossfacts() -> void:
 
 # ================= 1.112.0: 협동, up to four together (scripts/coop/): the owner's rules of C-35 and C-36, held to what the game does =================
 ## "--only=coop" is all of it but the copies of the game played side by side over a real line (node godot/tests/coop_check.js, which
-## starts them); "coopmany" the numbers and the pay in every stage it is offered in, "cooproom" the room and its shares, "coopfight" a fight
+## starts them); "coopmany" the numbers and the pay in every stage it is offered in, "cooproom" the room and its shares, "coopfight" a fight,
+## "coopsix" stage 6's (1.115.0), "coopfruit" a fruit of 5-1 cut and broken at once (1.115.0)
 const CO := "협동 (1.112.0): "
 const CO_NAMES := ["봉준서", "김일병", "박상병", "이병장"]
 ## a wire with nobody at its other end: what is sent lies there to be read, and what comes in is put in by hand
@@ -28846,7 +28851,7 @@ class CoEnd:
 	func go() -> void: pass
 
 func _coop() -> void:
-	await _co_many(); await _co_room(); await _co_fight()
+	await _co_many(); await _co_room(); await _co_fight(); await _co_six()
 
 ## a room with so many in it, as the host sees it or as one of the others does; none of them is there
 func _co_seats(k: int, host := true, st := 1) -> NoWire:
@@ -29097,3 +29102,107 @@ func _co_fight() -> void:
 		l0 == ["watch", "watch", "down", true, ["lost"]] and pal == [true, false] and s0 == ["playing", 0, false, 1, 0, 0, false, "coop", "room", 500, []] and tellings == 1 and home == ["menu", "coop", "room", true], [l0, pal, s0, tellings, home])
 	_co_gone(); _co_gifts(m, pl, en)
 	_co_gone(); remove_child(m); m.free(); Gfx.fplus = fp; Snd.sfx_lowpass(20000.0); reset_test_state(); for q2 in 3: await get_tree().process_frame
+
+# ---------------- stage 6 (1.115.0): the host's people, and each of us with warriors of his own ----------------
+func _co_told(w: NoWire, what: String) -> Array:
+	Coop._flush(); return w.letters().filter(func(l: Array) -> bool: return l[1][0] == Crew.OWN and l[1][1] == what)
+func _co_sworn(r: String) -> void:
+	_co_gone(); if Coop.m != null: Coop.m.to_menu()
+	reset_test_state(); Store.settings.dev = false; Store.settings.god = false; Store.save.cleared = [1, 2, 3, 4, 5, 6, 7, 8, 9]; Store.save.owned = ["rifle"]; Store.save.loadout = ["rifle", null, null, null, null, null, null]; Store.save.money = 0; Store.fix_save()
+	if r != "": Law.swear(r)
+func _co_six() -> void:
+	var fp := Gfx.fplus; _co_sworn(""); var m := preload("res://main.tscn").instantiate(); add_child(m); var pl: Player = m.player; var g: Game = m.game; var en: Enemies = m.enemies
+	# ---- whose people we are: said in the room, and nobody sets out before the host has chosen
+	_co_seats(2, true, 10); Coop.seats[1].ready = true; var no := [Coop.start(10), CoopUi._people_line(10, Law.race())]; Law.swear("orc"); no.push_back(CoopUi._people_line(10, Law.race())); no.push_back(CoopUi._people_line(16, "demon"))
+	var room := {"stage": 10, "easy": true, "fight": false, "seats": [Coop.seats[0], Coop.seats[1], null, null]}; _co_seats(2, false, 1)
+	for x in ["orc", "../orc", 7, null]: Coop._read(0, [Coop.ROOM, room.merged({"people": x})]); no.push_back(Coop.people)
+	check(CO + "stage 6 is played as the host's people by all of us (one game is one people's: \"처음선택한 종족으로 끝까지 가는거야\"): the host chooses before we set out, and the room says which, and how many warriors each has",
+		no == ["방장이 먼저 종족을 골라야 해요", "종족은 방장이 출동할 때 고릅니다 · 모두 그 종족으로 싸웁니다", "모두 방장의 종족인 오크로 싸웁니다 · 저마다 전사 5명", "모두 방장의 종족인 악마로 싸웁니다 · 저마다 전사 3명", "orc", "", "", ""], no)
+	# ---- a friend's warrior: his place, his hands; harmless here, and unharmed
+	_co_sworn("orc"); var w := _co_begin(m, 2, 10); var c: Crew = Coop.crew; Coop._read(1, [Coop.LOADED, c._print()]); var rm: Realm = g.rm; var md: ModeLone = rm.mode; var me: Realm.Fighter = rm.me; var R := c.own as CrewRealm; var f: Realm.Fighter = R.them[1]
+	_wood_alone(en); var at := Vector3(-60, 0, 0); _co_put(c, 1, at); c.pals[1].yaw = -PI / 2.0; c.pals[1].to_yaw = -PI / 2.0
+	var e := _wood_elf(en, "elf_blade", at.x + 2.0, 0.0, 0.0); e.T = e.T.duplicate(); e.T.sight = 0.0; e.max_hp = 5000.0; e.hp = 5000.0; pl.invuln = 0.0; me.inv = 0.0; _co_step(m, 0.2); var hp := me.hp
+	me.aim = Vector3(1, 0, 0); R._hands_t = 0.0; w.out.clear(); R.hands(me, {"fire": true}); var b: PackedByteArray = w.out[-1][1]; w.out.clear(); var cuts := f.atk
+	pl.reset(at.x - 30.0, 1.6, -PI / 2.0); _co_step(m, 2.0, func() -> bool: R.bytes(1, b); return false); var n := f.atk - cuts; e.pos.x += 20.0; e.k.cd = 9.0
+	pl.reset(at.x + 1.8, 0.0, PI / 2.0); _co_step(m, 2.0, func() -> bool: R.bytes(1, b); return false)      # (and you before his sword)
+	var his := [f.race, f.team, f.pos.distance_to(at) < 0.1, c.pals[1].body == null, md.lives, R.row(1), md.mode_name(), n >= 2 and f.atk - cuts - n >= 2, e.hp, me.hp == hp, rm.hurt(f, 500.0, "physical", me, {}), rm.hurt(me, 500.0, "physical", f, {}), f.hp == f.max_hp]
+	w.letters(); var px: Realm.Fighter = md.proxies[e.get_instance_id()]; rm.hurt(px, 60.0, "physical", me, {}); Coop._flush(); his.append_array([e.hp, w.letters().filter(func(l: Array) -> bool: return l[1][0] == Crew.HIT).size()])
+	check(CO + "a friend's warrior is one of the host's people where the friend is, and does with his weapon here what he is told to do; his blows harm neither them nor you, for they come as his own copy's word, and yours do not harm him; yours at them are told",
+		his == ["orc", "us", true, true, 5, "전사 5", "협동", true, 5000.0, true, 0.0, 0.0, true, 4940.0, 1], his)
+	# ---- each his own warriors; whoever has none left looks on, the others fight on, and it is lost with the last
+	en.vanish(e); me.inv = 0.0; pl.invuln = 0.0; w.letters(); rm.hurt(me, 99999.0, "physical", null, {}); _co_step(m, 0.1); var down := [m.state, me.alive, md.lives, me.hp, _co_told(w, "next").map(func(l: Array) -> Array: return l[1])]
+	f.hp = 10.0; R.word(1, "next", [4]); down.append_array([f.alive, f.hp]); md.lives = 1; me.inv = 0.0; pl.invuln = 0.0; rm.hurt(me, 99999.0, "physical", null, {}); _co_step(m, 0.4); down.append_array([m.state, c.gone, g.ended, md.phase, rm.eye() == f])
+	_co_put(c, 1, at, Friend.GROUND | Friend.DOWN); _co_step(m, 0.2); down.append_array([f.alive, g.ended]); _co_put(c, 1, at, Friend.GROUND | Friend.OUT); _co_step(m, 0.2); Coop._flush()
+	down.append_array([g.ended, w.letters().filter(func(l: Array) -> bool: return l[1][0] == Coop.OVER).map(func(l: Array) -> String: return l[1][1])])
+	check(CO + "in stage 6 each of us has as many warriors as one alone: one down, his next steps in where he fell; with none left he looks on from behind a friend and the fight goes on, and it is lost when the last of us has none",
+		down == ["playing", true, 4, 1000.0, [[Crew.OWN, "next", 4]], true, 1000.0, "watch", true, false, "fight", true, false, false, true, ["lost"]], down)
+	# ---- won with you looking on: on your feet for the end of it, the money the host's as alone, the record with our names
+	_co_sworn("orc"); w = _co_begin(m, 2, 10); c = Coop.crew; Coop._read(1, [Coop.LOADED, c._print()]); rm = g.rm; md = rm.mode; me = rm.me; _co_put(c, 1, pl.pos + Vector3(3, 0, 0)); md.lives = 1; me.inv = 0.0; pl.invuln = 0.0; rm.hurt(me, 99999.0, "physical", null, {}); _co_step(m, 0.3); var end := [m.state, en.list.size()]
+	for q in en.list.duplicate():
+		if q.alive and not q.boss: en.damage(q, 1e7, q.pos, Vector3(0, 0, 1), false)
+	en.damage(g.boss, 1e8, g.boss.pos, Vector3(0, 0, 1), false); _co_step(m, 0.5); c.letter(1, [Crew.ASK, "chest", ""]); _co_step(m, 14.0, func() -> bool:
+		if m.state == "cutscene": m.cut.skip()
+		return m.ui.cur == "over")
+	end.append_array([g.ended, m.ui.cur, me.alive, int(Store.save.money), Store.save.cleared.has(10), Store.records("t10").size(), Store.save.law.race])
+	check(CO + "6-1 won by those still standing is the host's to have cleared, with the 243,600 won it pays one alone (92 of them for two of us), and whoever looked on stands again for the end of it", end == ["watch", 92, true, "over", true, 243600, true, 1, "orc"], end)
+	# ---- 6-B: a coin raises a warrior; the dwarves' turrets, each its owner's
+	_co_sworn("dwarf"); w = _co_begin(m, 2, 16); c = Coop.crew; Coop._read(1, [Coop.LOADED, c._print()]); rm = g.rm; md = rm.mode; me = rm.me; R = c.own; f = R.them[1]; _wood_alone(en); _co_put(c, 1, pl.pos + Vector3(3, 0, 0)); _co_step(m, 0.2)
+	md.lives = 1; me.inv = 0.0; pl.invuln = 0.0; var coins := Store.coins(); rm.hurt(me, 99999.0, "physical", null, {}); _co_step(m, 0.1); var up := [m.state, me.alive]; m.cont_age = 9.0; m.cont_use(); _co_step(m, 0.2); up.append_array([m.state, me.alive, me.hp, md.lives, Store.coins() - coins, c.used[0][1]])
+	var t := RuneTower.spot(pl.pos, Player.R, Vector3(1, 0, 0)); R.word(1, "ult", [[t.at, t.k, t.yaw, t.solid]]); var th := R._tower_of(f); up.append_array([not th.is_empty(), en.tower == null]); R.swap(1); up.push_back(en.tower == th.get("body")); R.swap(0); up.push_back(en.tower == null)
+	(th.body as RuneTower.Body).strike.call(300.0, th.pos, pl.pos); up.push_back(th.hp); R.word(1, "tower", [400.0, false]); up.push_back(th.hp); w.letters(); up.append_array([R.mends(me, th), _co_told(w, "mend").map(func(l: Array) -> int: return l[0])]); R.word(1, "tower", [0.0, true]); _co_step(m, 0.1); up.push_back(R._tower_of(f).is_empty())
+	me.gauge = float(Races.GAUGE.max); me.ult_t = 0.0; rm.kit.ult(me); var mine := R._tower_of(me); mine.hp = 500.0; _co_told(w, "ult"); R.word(1, "mend", []); up.push_back(mine.hp); _co_step(m, 0.4); up.push_back(_co_told(w, "tower").map(func(l: Array) -> float: return snappedf(l[1][2], 1.0)))
+	check(CO + "6-B: with a coin your last warrior is up again and nobody else's; a dwarf friend's giant turret stands here too, only those who go for him go for it, and its health is his copy's word; a hammer on a friend's turret mends it there, as his mends yours",
+		up == ["cont", false, "playing", true, 800.0, 1, -1, 1, true, true, true, true, 1000.0, 400.0, false, [101], true, 650.0, [650.0]], up)
+	_co_gone(); remove_child(m); m.free(); Gfx.fplus = fp; Snd.sfx_lowpass(20000.0); reset_test_state(); for q2 in 3: await get_tree().process_frame
+
+## 6-1 on your own, a fault as old as the lone mode (1.115.0): a puffball burst by anything but your people's weapon (your foot, a
+## blast) left something nobody sees in its place, that took one blow of yours or stopped one shot, for good
+func _co_fruit() -> void:
+	reset_test_state(); seed(3637); var S := _beast_set(); var gm: Game = S.gm; var en: Enemies = S.en; var M := CoMain.new(); M.enemies = en; M.game = gm; M.player = S.pl; M.fx = S.fx; gm.flow_budget = -1; var id := 0; var got := {}
+	var begin := func(host: bool) -> Crew:
+		var c := _co_crew(M, 2, 17, host); gm.begin(17); en.update(0.0, 0.0); c.live = true; Coop._flush(); (Coop.wire as NoWire).letters(); return c
+	var told := func(c: Crew) -> Array: en.update(0.02, 0.0); c._state_t = 9.0; c.step(0.02); Coop._flush(); return (Coop.wire as NoWire).letters().map(func(l: Array) -> Array: return l[1])
+	var hit := func(e: Enemies.Foe, over: float) -> void: en.damage(e, e.hp + over, e.pos + Vector3(0, 0.4, 0), Vector3.FORWARD, false)
+	var now := func() -> Array: return [gm.kills, KkFruit.halves, KitchenFoes.kills]
+	var c: Crew = begin.call(true); id = en.list.filter(func(e: Enemies.Foe) -> bool: return e.type == "fruit" and KkFruit.whole(e))[0].nid; hit.call(c.by[id], 10.0); var cut0: Array = told.call(c); var of0 := 4096 + c._count
+	c = begin.call(false); hit.call(c.by[id], 500.0); var a := [now.call()]; for l: Array in cut0: c.letter(0, l)
+	var g: Enemies.Foe = c.by.get(of0); a.append_array([g != null and g.alive and not c.by[id].alive, now.call()]); hit.call(g, 500.0); a.push_back(now.call()); got.friend = a   # (broken whole by a friend, cut by the host: its other half is still to be broken)
+	c = begin.call(false); hit.call(c.by[id], 10.0); var cut1: Array = told.call(c); var of1 := 4096 * 2 + c._count
+	c = begin.call(true); hit.call(c.by[id], 500.0); var broke: Array = told.call(c); for l: Array in cut1: c.letter(1, l)
+	broke.append_array(told.call(c)); g = c.by.get(of1); got.host = [g != null and not g.alive, now.call()]   # (broken whole by the host, cut by a friend: that other half is let go)
+	c = begin.call(false); hit.call(c.by[id], 10.0); told.call(c); g = c.by.get(of1); a = [g != null and g.alive, now.call()]; for l: Array in broke: c.letter(0, l)
+	a.append_array([g != null and not g.alive and not c.by[id].alive, now.call()]); got.cutter = a
+	check(CO + "5-1: a fruit cut by one of us in the moment another breaks it whole is one of the hundred on every copy, no more and no less (1.115.0; till then a friend's count was one off from there on)",
+		got == {"friend": [[1, 2, 1], true, [0, 1, 0], [1, 2, 1]], "host": [true, [1, 2, 1]], "cutter": [true, [0, 0, 0], true, [1, 2, 1]]}, [got, cut0.map(func(l: Array) -> int: return l[0]), broke.map(func(l: Array) -> int: return l[0])])
+	# (hit by two of us at once: on each copy one's own shot leaves a little of it, and the other's, told of, takes the rest)
+	var shot := func(e: Enemies.Foe) -> void: e.hp = 47.0; en.damage(e, 42.0, e.pos + Vector3(0, 0.4, 0), Vector3.FORWARD, false)
+	var mail := {}; var both := []; var ripe := func() -> int: return en.list.filter(func(e: Enemies.Foe) -> bool: return e.type == "fruit").size()
+	for h: bool in [true, false]: c = begin.call(h); shot.call(c.by[id]); mail[h] = told.call(c)
+	for h: bool in [true, false]:
+		c = begin.call(h); var all: int = ripe.call(); shot.call(c.by[id]); told.call(c)
+		for l: Array in mail[not h]: c.letter(1 if h else 0, l)
+		told.call(c); both.push_back([c.by[id].alive, now.call(), all - int(ripe.call())])
+	check(CO + "5-1: a fruit two of us hit at once, neither shot enough for it by itself, is broken by the two and is one of the hundred on every copy (1.115.0; till then it came apart by the other's shot on both, its right half was made by nobody, and the hundred stayed one short for good)",
+		both == [[false, [1, 2, 1], 1], [false, [1, 2, 1], 1]], [both, mail[true].map(func(l: Array) -> int: return l[0])])
+	c = begin.call(true); told.call(c); gm.goal = 1; c.applying = true; KkFruit._split(c.by[id], 41.0, c.by[id].pos, Vector3.ZERO); c.applying = false; hit.call(c.by[id], 500.0); a = [now.call(), gm.ended]
+	for i in 40:
+		if not gm.ended: c._state_t = 9.0; c.step(0.1)
+	a.append_array([now.call(), gm.ended])
+	check(CO + "5-1: a half of a fruit that got lost between two copies does not keep the stage from its end: the host's copy counts the fruit over and takes it as broken (1.115.0)", a == [[0, 1, 0], false, [1, 2, 1], true], a)
+	# (the count of those down, against the host's word of it every two seconds: one of ours on its way to him is no reason to take it back)
+	c = begin.call(false); var F: Array = en.list.filter(func(e: Enemies.Foe) -> bool: return e.type == "gummy"); var n := []
+	var roll := func(k: int) -> void: c.letter(0, [Crew.ROLL, PackedInt32Array(en.list.map(func(e: Enemies.Foe) -> int: return e.nid)), k, 0, 0.0, PackedFloat32Array()]); n.push_back(gm.kills)
+	var wait := func() -> void: for i in 20: c._state_t = 9.0; c.step(0.1)
+	hit.call(F[0], 500.0); roll.call(0); wait.call(); hit.call(F[1], 500.0); roll.call(1); wait.call(); roll.call(1); wait.call(); roll.call(1)
+	var h2 := [KkFruit.halves + 4]; KkFruit.halves = 5; wait.call()
+	for i in 2: c.letter(0, [Crew.ALARM, PackedInt32Array()]); c.letter(0, [Crew.ROLL, PackedInt32Array(en.list.map(func(e: Enemies.Foe) -> int: return e.nid)), gm.kills, 0, 0.0, PackedFloat32Array(), 4]); h2.push_back(KkFruit.halves); wait.call()
+	check(CO + "how many are down is the host's to say: a count that stays at odds with his is put right, one that is only ahead of him by a kill whose word is still on its way is let be (1.115.0; till then two of those in a row took it back for some seconds); so are the halves of 5-1's fruit counted, which are told with it", n == [1, 2, 2, 1] and h2 == [4, 5, 4], [n, h2])
+	c.end(); S.w.queue_free(); _beast_free(S); _co_gone(); for q in 3: await get_tree().process_frame
+
+func _lone_puff() -> void:
+	reset_test_state(); Store.save.cleared = Array(Store.playable()); Store.fix_save(); Law.swear("dwarf"); Store.settings.realmMode = "solo"; var S := _beast_set(); var gm: Game = S.gm; var en: Enemies = S.en; var pl: Player = S.pl; S.w.on_crate = gm.on_crate
+	gm.begin(10); var W: ElfWood = S.w.wood; var md: ModeLone = gm.rm.mode; _wood_alone(en); var of := func() -> Array: return [md.puffs.size(), gm.rm.kit.things.filter(func(t: Dictionary) -> bool: return t.kind == "puff").size(), W.puffs.filter(func(q: Dictionary) -> bool: return q.c != null).size()]
+	_wood_tick(gm, en, pl, S.g, S.pr, S.w, S.cam, 0.1); var n: Array = of.call(); var c: Dictionary = W.puffs[0].c; S.w.damage_crate(c, 999.0, Vector3(c.x, c.y + 0.6, c.z)); _wood_tick(gm, en, pl, S.g, S.pr, S.w, S.cam, 0.1); var gone: Array = of.call()
+	_wood_tick(gm, en, pl, S.g, S.pr, S.w, S.cam, 13.5); var back: Array = of.call()
+	check("6-1 on your own: a puffball burst by a foot or a blast leaves nothing behind that your people's weapon could still strike, and grown back it is there once (1.115.0, found with 협동; till then something unseen stayed there for good)", n[0] > 2 and n == [n[0], n[0], n[0]] and gone == [n[0] - 1, n[0] - 1, n[0] - 1] and back == n, [n, gone, back])
+	_beast_free(S)

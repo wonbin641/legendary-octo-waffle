@@ -102,15 +102,45 @@ func joined(a: Enemies.Foe, b: Enemies.Foe) -> void: if c.live: say(["join", a.n
 func about(e: Enemies.Foe) -> Array:
 	if e.type != "fruit": return []
 	var mate := 0
-	for o: Enemies.Foe in c.en.list: if o != e and o.type == "fruit" and int(o.k.id) == int(e.k.get("mate", -1)): mate = o.nid
+	for o: Enemies.Foe in c.by.values(): if o != e and o.type == "fruit" and int(o.k.id) == int(e.k.get("mate", -1)): mate = o.nid   # (broken already in the frame it was cut in, as by the rest of a shotgun's shot, it is still told of)
 	return [e.k.v, mate]
 func made(e: Enemies.Foe, a: Array) -> void:
 	e.lod = 0.0
 	if e.type != "fruit" or a.size() < 2: return
 	var hp := e.hp; e.k.home = e.pos; KkFruit._loose(e); KitchenFoes.leap(e, a[0]); e.max_hp = KkFruit.half_hp(); e.hp = hp; e.g.visible = true
-	var o: Enemies.Foe = c.by.get(int(a[1])); var whose := "%d %d" % [e.nid / 4096 - 1, int(a[1])]
-	if o != null: e.k.mate = int(o.k.id); o.k.mate = int(e.k.id)
-	if c.host and _odd.has(whose): _odd.erase(whose); say(["drop", e.nid]); c.en.vanish(e)
+	var o: Enemies.Foe = c.by.get(int(a[1])); var whose := "%d %d" % [e.nid / 4096 - 1, int(a[1])]; var whole := false
+	if o != null: e.k.mate = int(o.k.id); o.k.mate = int(e.k.id); whole = not o.alive and KkFruit.whole(o)   # (broken whole here while it was being cut there)
+	if c.host and _odd.has(whose): _odd.erase(whose); say(["drop", e.nid, whole]); c.en.vanish(e); return
+	if whole: _halves(-1)
+## of the halves broken for good so many more, or fewer, than was thought here: every second one is one of the hundred (KkFruit.gone).
+## One cut by one of us in the moment another breaks it whole was counted whole there, and its other half once more; or, that
+## half let go, one short where it was cut (1.115.0: till then such a copy's count of the hundred was one off from there on)
+func _halves(d: int) -> void:
+	var was := KkFruit.halves / 2; KkFruit.halves += d; var by := KkFruit.halves / 2 - was
+	KitchenFoes.kills += by; c.game.kills += by; c.game.stats.kills += by
+func tally() -> int: return KkFruit.halves
+func counted(n: int) -> void: KkFruit.halves = n; KitchenFoes.kills = c.game.kills
+## counted over by the host's copy twice a second: of the halves of all the fruit there was, those broken are the ones that are
+## neither here nor just coming to be. One that got lost between two copies is taken as broken after two seconds, so that the hundred
+## can be reached whatever a line may do; one counted too many is given back (1.115.0)
+const LOST := {"every": 0.5, "t": 2.0}
+var _all := -1; var _look := 0.0; var _lack := 0; var _lack_t := 0.0
+func _recount(dt: float) -> void:
+	_look -= dt
+	if _look > 0.0: return
+	_look = float(LOST.every); var n := KkFruit._queue.size(); var one: Enemies.Foe = null
+	for e: Enemies.Foe in c.en.list: if e.type == "fruit": n += 2 if KkFruit.whole(e) else 1
+	if _all < 0: _all = n + KkFruit.halves
+	var lack := _all - n - KkFruit.halves
+	if lack == 0 or lack != _lack: _lack = lack; _lack_t = 0.0; return
+	_lack_t += float(LOST.every)
+	if _lack_t < float(LOST.t): return
+	_lack = 0; _lack_t = 0.0; c.stats.lost = int(c.stats.get("lost", 0)) + 1
+	if lack < 0: _halves(lack); return
+	var more := (KkFruit.halves + lack) / 2 - KkFruit.halves / 2; KkFruit.halves += lack
+	for e: Enemies.Foe in c.by.values(): if e.type == "fruit" and not e.alive: one = e; break
+	for i in more if one != null else 0:   # (paid for, and the stage won by it, as by any other)
+		var was := one.extra; one.extra = false; KitchenFoes.kills += 1; c.game.on_kill(one, false); one.extra = was
 
 # ---------------- the penguins' lines ----------------
 func goes(line: int, first: float) -> void: if c.live: say(["line", line, first - KitchenFoes.now()])
@@ -129,7 +159,7 @@ func _cloud(at_: Vector3) -> Dictionary:
 # ---------------- each frame, and the letters ----------------
 func step(dt: float) -> void:
 	super(dt)
-	if c.host: _letters(dt)
+	if c.host: _letters(dt); _recount(dt)
 	for l: Array in _late: say(l)
 	_late.clear()
 	for e in c.en.list:
@@ -156,7 +186,9 @@ func mine() -> bool:
 	return c.host
 func told(_from: int, e: Enemies.Foe, what: String, l: Array) -> void:
 	match what:
-		"drop": e.g.visible = false; c.en.vanish(e)
+		"drop":
+			e.g.visible = false; c.en.vanish(e)
+			if bool(l[0]): _halves(1)
 		"ufo": if not c.keeps(e): _ufo(e, str(l[0]), c.by.get(int(l[1])), l[2])
 		"split":   # (word sees to one that is not whole here)
 			c.applying = true; KkFruit._split(e, minf(float(l[0]), KkFruit.half_hp()), e.pos, Vector3.ZERO); c.applying = false; _cut.erase(e.nid)

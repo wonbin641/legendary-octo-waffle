@@ -69,7 +69,9 @@ class Near:
 	func _tie() -> void:
 		net.peer_connected.connect(func(id: int) -> void:
 			var q := net.get_peer(id)
-			if q != null: q.set_timeout(32, _bear * 5 / 9, _bear)   # (a line gone dead: known after five to nine seconds)
+			if q != null:
+				q.set_timeout(32, _bear * 5 / 9, _bear)   # (a line gone dead: known after five to nine seconds)
+				q.throttle_configure(5000, 32, 0)   # (1.115.0: ENet of itself lets the unsure ones go when the answers come later than they did a moment ago, all of them if it goes on: as when a fight begins and the frames grow long. Everybody stood still for a second or more. What we send is little: never)
 			if host: come.call(id))
 		net.peer_disconnected.connect(func(id: int) -> void:
 			if not _shut: _left.push_back(id))   # (told once what they said last has been read: poll)

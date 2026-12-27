@@ -37,6 +37,10 @@ func made(_e: Enemies.Foe, _a: Array) -> void: pass
 ## a blow of yours has just been dealt to one of them; and one told of, its health here as it is there (Crew._hit)
 func struck(_e: Enemies.Foe) -> void: pass
 func settled(_e: Enemies.Foe) -> void: pass
+## what else of those down is counted here than whole ones, told with the host's word of them (Crew._roll); and that word, where a
+## friend's copy has stayed at odds with it
+func tally() -> int: return 0
+func counted(_n: int) -> void: pass
 ## one of them has begun a move here, with its warning (the toys: KitchenFoes.start, LivingFoes.start)
 func began(_e: Enemies.Foe, _verb: String, _tel: String, _at: Vector3, _r: float, _to: Vector3, _half: float) -> void: pass
 ## one of us is on his feet again
@@ -49,3 +53,6 @@ func gone(_seat: int) -> void: pass
 ## the stage is won, by the host's word (on the others' copies)
 func won() -> void: pass
 func end() -> void: c = null
+## it goes for this one of us from here on (Crew._goes); the turn of one of them for a friend begins (seat), or is over (mine)
+func turned_to(_e: Enemies.Foe) -> void: pass
+func swap(_seat: int) -> void: pass

@@ -7,11 +7,12 @@ extends "res://tests/bench.gd"
 ##   --late=40 --lose=2   a bad line: ms on the way, of a hundred lost       --immortal   nobody is hurt
 ##   --do="5:1:die;7:1:coin;12:0:pause;20:2:leave"   at 5 s of the fight seat 1 falls, and so on (see _act)
 ##   --relay=ws://127.0.0.1:8787   not straight to each other but over the internet's relay (node server/test/coop.test.mjs --serve=8787)
-##   --give=5000,2   what the host hands each of them before the start       --look   nobody plays: they stand there
+##   --give=5000,2   what the host hands each of them before the start       --look   nobody plays: they stand there (--still=0,2: these do not)
 ##   --near=6   they go on to within so many metres of what they shoot at (26; a flamethrower needs it)
 ##   --fast=4   the fight four times as fast as the clock (only where a frame's work is small: 최종장1), the seconds then the fight's
 ##   --coins=9   each of them has so many, and uses one two seconds after he falls (what he used is in the log: how hard it was)
 ##   --mode=hard   the host's game in 하드모드       --guns=1,2 --men=1   최종장1's Vulcans that are his, and the men for them
+##   --race=dwarf   stage 6: the people the host has chosen (elf)
 ##   --draw=8,14,20 --shot=/tmp/p   pictures at those seconds (needs a window): /tmp/p-0-8.png
 var log_ := {"track": [], "said": [], "acts": []}; var acts: Array = []; var me := 0; var n_ := 2; var t0 := 0; var due_shots: Array = []
 
@@ -21,7 +22,8 @@ func _ready() -> void:
 	o.merge({"me": "0", "n": "2", "port": str(CoopWire.PORT), "late": "0", "lose": "0", "log": "", "do": "", "give": "", "shot": "", "gun": "rifle"}, true)
 	for a: String in OS.get_cmdline_user_args():
 		var i := a.find("="); o[a.substr(2, i - 2) if i > 0 else a.substr(2)] = a.substr(i + 1) if i > 0 else "1"
-	me = int(o.me); n_ = int(o.n); Engine.max_fps = 60; CoopWire.relay = str(o.get("relay", ""))
+	me = int(o.me); n_ = int(o.n); if o.has("still") and str(me) in str(o.still).split(","): o.look = "1"
+	Engine.max_fps = 60; CoopWire.relay = str(o.get("relay", ""))
 	for x: String in str(o.do).split(";", false): var q := x.split(":"); if int(q[1]) == me: acts.push_back([float(q[0]), q[2], q[3] if q.size() > 3 else ""])
 	if o.has("draw"): due_shots = Array(str(o.draw).split(",")).map(func(s: String) -> float: return float(s))
 	main = load("res://main.tscn").instantiate(); add_child(main); await get_tree().process_frame
@@ -31,6 +33,7 @@ func _ready() -> void:
 		if o.has("guns"): Store.save.flak = {"guns": Array(str(o.guns).split(",", false)).map(func(x: String) -> int: return int(x)), "men": int(o.get("men", "0"))}
 		Store.save.owned = Array(gs); Store.save.loadout = [gs[0], "pistol", null, null, null, null, null]; Store.save.money = 100000; Store.save.items.vest = 10; Store.save.items.helmet = 1
 		if gs.size() > 1: Store.save.loadout[1] = gs[1]
+		if Store.realm(int(o.stage)) != "": Store.save.law = Law.blank(); Store.save.law.race = str(o.get("race", "elf"))
 	else: Store.save.money = 777 + me
 	Store.fix_save(); if o.has("coins"): Store.save.coin.d0 = int(Store.save.coin.d0) - int(o.coins) * n_; if str(o.give) == "": o.give = "0," + str(o.coins)
 	Store.fix_save(); Store.settings.coopName = ["방장", "가나", "다라", "마바"][me]; Store.settings.hero = ["man", "woman", "man", "woman"][me]; Store.settings.dev = false; Store.settings.god = false
@@ -95,9 +98,11 @@ func _together(secs: float) -> void:
 		while not acts.is_empty() and t >= float(acts[0][0]): var a: Array = acts.pop_front(); log_.acts.push_back([snappedf(t, 0.01), a[1]]); _act(str(a[1]), str(a[2]))
 		if Coop.crew != c: break
 		if o.has("immortal"): pl.invuln = 9.0; g.infected = false; g.poison_t = 0.0
+		if o.has("immortal") and g.rm != null and g.rm.me != null and g.rm.me.alive: g.rm.me.inv = 9.0
 		if o.has("coins") and main.state == "cont" and main.cont_age > 2.0: main.cont_use()
 		if main.world.airbase != null: _man_gun(dt)
 		elif main.world.field != null: _on_foot(dt)
+		elif g.rm != null: g.rm.auto = not o.has("look")   # (stage 6: the realm's own auto-player)
 		elif main.state == "playing" and not g.ended and not o.has("look"):
 			var eye: Vector3 = main.cam.global_position; var e = _hunted(en, eye) if i % 6 == 0 or cur == null or not cur.alive else cur
 			if int(main.guns.st().mag) == 0: _tap(KEY_R)
@@ -350,6 +355,14 @@ func _act(what: String, more: String) -> void:
 			for k in 16:
 				var q := best.pos + Vector3(sin(k * TAU / 16.0), 0.0, cos(k * TAU / 16.0)) * far; q.y = Phys.ground_at(q.x, best.pos.y + 0.6, q.z, Player.R)
 				if Phys.collide_at(q.x, q.y + 0.05, q.z, Player.R, 1.7) == null and absf(q.y - best.pos.y) < 2.5: pl.pos = q + Vector3(0, 0.05, 0); pl.vel = Vector3.ZERO; break
+		"ult": main.game.rm.me.gauge = float(Races.GAUGE.max); main.game.rm.me.ult_t = 0.0; main.game.rm.kit.ult(main.game.rm.me)   # (stage 6: your people's great move, now)
+		"skill": main.game.rm.me.skill_n = 1; main.game.rm.me.skill_gap = 0.0; main.game.rm.kit.skill(main.game.rm.me, Vector3(-sin(pl.yaw), 0.0, -cos(pl.yaw)))
+		"bomb": main.game.rm.me.bombs = 1; main.game.rm.me.bomb_t = 0.0; main.game.rm.me.bomb_i = 0; main.game.rm.me.bomb_kinds = [more if more != "" else "oil"]; main.game.rm.kit.bomb(main.game.rm.me)
+		"parry": main.game.rm.me.parry_cd = 0.0; main.game.rm.kit.parry(main.game.rm.me)
+		"fallen": main.game.rm.me.inv = 0.0; pl.invuln = 0.0; main.game.rm.hurt(main.game.rm.me, 1e5, "physical", null, {})   # (your warrior; the next steps in, if there is one)
+		"men": (main.game.rm.mode as ModeLone).lives = int(more)
+		"well": pl.pos = Vector3(ElfWood.WELL.x, ElfWood.WELL.y + 0.1, ElfWood.WELL.z); pl.vel = Vector3.ZERO
+		"tide": main.world.altar.rise()
 		"wave":   # (2-N: the next one now; 최종장1, by the host's: that one from its beginning; "last" there: nothing more comes)
 			if main.world.airbase == null: (main.world.rampart.horde as Endless).call_now(); return
 			var r: AirRaid = main.world.airbase.raid; r.wave = int(more); r.wt = -0.5; r._next = 0; r._queue.clear(); r.rest = 0.0; r.co.say(["wave", r.wave])
@@ -378,7 +391,13 @@ func _act(what: String, more: String) -> void:
 			if gp.on == null: var q = gp.list[int(more)]; pl.pos = q.spot(q.yaw0); pl.vel = Vector3.ZERO; pl.grounded = true
 			gp.press()
 
+## the least share (of 32) of the unsure packets the line of itself let through to anybody (CoopWire.Near: never to be less than all)
+func _through() -> int:
+	var w = Coop.wire; if w is CoopWire.Both: w = w.near
+	if not (w is CoopWire.Near) or not w.live(): return 32
+	return w.net.host.get_peers().reduce(func(n: int, q: ENetPacketPeer) -> int: return mini(n, int(q.get_statistic(ENetPacketPeer.PEER_PACKET_THROTTLE))), 32)
 func _note_down(q: int, c: Crew) -> void:
+	log_.through = mini(int(log_.get("through", 32)), _through())
 	var f := {}; var sky: AirRaid = main.world.airbase.raid if main.world.airbase != null else null
 	if sky != null:   # (what flies at 최종장1, by its number)
 		for x in sky.list: if x.live: f[x.id] = [snappedf(x.at.x, 0.01), snappedf(x.at.z, 0.01), snappedf(x.hp, 0.1), x.you if x.at_you or x.kind == "an2" else -1, x.state, true, snappedf(x.at.distance_to(main.player.pos), 0.1), snappedf(x.at.y, 0.01), x.kind, "%d" % ab_no(x.goal)]
@@ -387,6 +406,9 @@ func _note_down(q: int, c: Crew) -> void:
 	var p := {}
 	for s: int in c.pals: var x: Friend = c.pals[s]; p[s] = [snappedf(x.pos.x, 0.01), snappedf(x.pos.z, 0.01), snappedf(x.hp, 0.01), x.flags]
 	log_.track.push_back({"q": q, "me": [snappedf(main.player.pos.x, 0.01), snappedf(main.player.pos.z, 0.01), snappedf(main.player.hp / main.player.max_hp, 0.01)], "st": main.state, "foes": f, "pals": p, "kills": main.game.kills, "goal": main.game.goal, "own": _own(), "left": main.enemies.list.filter(func(e) -> bool: return e.alive).size() if sky == null else f.size(), "money": Store.save.money, "time": snappedf(main.game.stats.time, 0.01)})
+func _warrior(rm: Realm, f: Realm.Fighter) -> Array:
+	var th: Dictionary = rm.co._tower_of(f)
+	return [f.race, int(f.alive), snappedf(f.hp / maxf(f.max_hp + f.over, 1.0), 0.01), f.atk, f.bombs, snappedf(f.ult_t, 0.1), snappedf(float(th.hp), 0.1) if not th.is_empty() else 0.0, snappedf(f.shield, 1.0)]
 func ab_no(goal) -> int:
 	for i in main.world.airbase.assets.size(): if is_same(main.world.airbase.assets[i], goal): return i
 	return -1
@@ -400,6 +422,11 @@ func _own() -> Array:
 		var F: Assault = main.world.field.fight; var B := {}
 		for s in F.sk.squads: B[s.name] = [s.mode, s.men.size()]
 		return [F.at, snappedf(F.clock, 0.1), snappedf(F.held, 0.1), F.lull, F.sk.men.size(), F.charges.map(func(x: Dictionary) -> float: return snappedf(x.k, 0.01)), snappedf(F.broke, 0.01), snappedf(F.flag_up, 0.01), F.phase, F.drops, F.mates.state, F.mates.men.map(func(m) -> Array: return [snappedf(m.e.pos.x, 0.1), snappedf(m.e.pos.z, 0.1), m.st]), B, F.planes.size(), F.sk.covers.taken.size(), F.sk.men.values().filter(func(m) -> bool: return m.nest).size()]
+	var rm: Realm = main.game.rm
+	if rm != null and rm.co != null and rm.me != null:   # (stage 6: each warrior as this copy has him, the warriors left, and what of the place is broken)
+		var W := {Coop.me: _warrior(rm, rm.me)}; var A: Caldera = rm.altar
+		for s: int in rm.co.them: W[s] = _warrior(rm, rm.co.them[s])
+		return [W, (rm.mode as ModeLone).lives, [A.tide_on, A.braziers.map(func(b: Dictionary) -> int: return int(b.down)), A.caps.map(func(b: Dictionary) -> int: return int(float(b.t) > 0.0)), A.cacti.map(func(b: Dictionary) -> int: return int(float(b.t) > 0.0))] if A != null else [snappedf(rm.wood.mist, 0.1)]]
 	var r: Rampart = main.world.rampart
 	if r != null:
 		var h: Horde = r.horde; var a := [h.wave, h.limit, h.inside(), h.given]

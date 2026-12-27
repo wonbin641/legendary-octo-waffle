@@ -155,6 +155,7 @@ func _place(f: Realm.Fighter, dt: float) -> void:
 	# the bar over his head: when he is hurt, shielded or marked
 	var bar: HpBar = b.bar
 	bar.visible = f.hp < f.max_hp - 0.5 or f.shield > 0.5 or f.over > 0.5 or f.mark_t > 0.0 or f.carrying
+	if f.brain.has("pal"): bar.visible = false   # (his name and his health stand over him: CoopHud)
 	if bar.visible:
 		bar.position = f.pos + Vector3(0, f.H + 0.32, 0)
 		bar.set_frac(f.hp / f.max_hp); bar.set_extra((f.shield + f.over) / 125.0)

@@ -1150,6 +1150,9 @@ func _on_down(kind: String) -> void:
 	if game.cont_on and world.airbase != null: _cont_open("기지가 무너졌습니다 · 일어나면 기지 방어도 45로 다시 버팁니다" if kind == "breach" else ""); return
 	if game.cont_on and world.field != null: _cont_open("탄약고가 폭발했습니다 · 일어나면 폭약의 시계가 1분으로 돌아갑니다" if kind == "breach" else ""); return
 	if game.cont_on: _cont_open("방벽이 뚫렸습니다 · 벽 안에 좀비 %d마리 · 일어나면 %d마리 더 버팁니다" % [world.rampart.horde.inside(), Horde.MORE] if kind == "breach" else ""); return   # (on your own: the continue screen first, 1.80.0)
+	if co.on() and not game.ended:   # (협동: down where no coin helps: looking on with the others)
+		if state == "paused": ui.back_stack.clear(); ui.show_screen("")
+		_set_state("watch"); request_lock(); return
 	_set_state("down")
 
 ## the continue screen (1.80.0, the owner's coin: "죽으면 10초를 세고 그안에 코인을 쓰지않으면 죽는거지"): fallen on your own, ten

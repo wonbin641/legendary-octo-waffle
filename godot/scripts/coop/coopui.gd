@@ -156,6 +156,7 @@ func _why_not() -> String:
 	return ""
 func _off() -> void:
 	var no := _why_not()
+	if no == "" and ui.law_ui.asks(Coop.stage, _off): return   # (stage 6: the host chooses his people first, as alone)
 	if no == "": no = Coop.start(Coop.stage)
 	if no != "": ui.shake(go); ui.notice(no, 4.0)
 
@@ -168,6 +169,12 @@ func _stage_row() -> void:
 	var v := ui.vbox(2); h.add_child(v)
 	if Coop.host: h.move_child(v, 1)
 	v.add_child(ui.lbl(_stage_name(st), ui.f_title, 22, Ui.INK, true)); v.add_child(ui.lbl(growth(st, Coop.count()), ui.f_body, 13, Ui.STEEL, true))
+	if Store.realm(st) != "": v.add_child(ui.lbl(_people_line(st, Law.race() if Coop.host else Coop.people), ui.f_body, 13, Ui.STEEL, true))
+
+## stage 6: whose people we all are there (1.115.0: the host's, one game being one people's), and how many warriors each of us has
+static func _people_line(st: int, r: String) -> String:
+	if not Races.ORDER.has(r): return "종족은 방장이 출동할 때 고릅니다 · 모두 그 종족으로 싸웁니다"
+	return "모두 방장의 종족인 %s 싸웁니다 · 저마다 전사 %d명" % [Races.josa(str(Races.R[r].name), "으로"), ModeLone.men_of(r, st == Store.ST_ALTAR)]
 
 ## how the stage grows with us, in a line
 static func growth(st: int, n: int) -> String:

@@ -78,6 +78,7 @@ var fight_t := 99.0                # seconds since there was a fight about you (
 var _fight_look := 0.0
 var auto := false                  # your fighter plays itself, as the others do (the checks' matches, a match left to run)
 var ai_off := false                # the others stand where they are and press nothing (the checks set a fight up by hand)
+var co = null                      # 협동 (CrewRealm, 1.115.0): a friend's warrior is one of all, brain "pal", playing as he is told of; null alone
 var prof := {}                     # (with prof_on: microseconds spent in each part of the frame, for the speed checks)
 var prof_on := false
 var _id := 0
@@ -95,12 +96,14 @@ static func create(k: String, caldera := false) -> Realm:
 
 ## the mode stage 6-1 is set to play (solo: the elves' wood on your own, as your people: ModeLone)
 static func picked() -> String:
+	if Coop.crew != null: return "solo"
 	var k := str(Store.settings.get("realmMode", "solo"))
 	return k if MODES.has(k) else "solo"
 
 ## the battle stage 6-B is set to play: alone as your people (solo; with your guns until the law, 1.101.0), or one of the team battles on the caldera
 const ALTAR_MODES := ["solo", "sanctum", "siege", "plain"]
 static func picked_altar() -> String:
+	if Coop.crew != null: return "solo"
 	var k := str(Store.settings.get("altarMode", "solo"))
 	return k if ALTAR_MODES.has(k) else "solo"
 
@@ -207,6 +210,7 @@ func faces(f: Fighter, at: Vector3) -> bool:
 ## fog (it came through fog or frost), from (where it came from), src (what did it)
 func hurt(v: Fighter, dmg: float, elem: String, by: Fighter, o := {}) -> float:
 	if v == null or not v.alive or dmg <= 0.0 or (game != null and bool(game.ended)) or not mode.fighting(): return 0.0
+	if co != null and (v.brain.has("pal") or (by != null and by.brain.has("pal"))): return 0.0   # (협동: a friend's blows, and what he takes, are his own copy's to say)
 	if v.brain.has("proxy"):   # (on your own: the blow is on the elf or the demon it shadows, ModeLone)
 		var pd := mode.proxy_hurt(v, dmg, elem, by, o)
 		if pd > 0.0 and by != null and int(o.get("atk", 0)) > 0 and int(o.atk) != by.atk_last: by.atk_last = int(o.atk); by.atk_hits += 1   # (an attack that struck: the result sheet's aim)
@@ -317,6 +321,7 @@ func gain(f: Fighter, pts: float) -> void:
 ## fire on someone: so much a second for so long (the stronger and the longer of what is already on him and this)
 func burn(v: Fighter, dps: float, t: float, by: Fighter, src := "") -> void:
 	if v == null or not v.alive or (by != null and by.team == v.team): return
+	if co != null and by != null and by.brain.has("pal"): return
 	if dps >= v.burn or v.burn_t <= 0.0: v.burn = dps; v.burn_by = by; v.burn_src = src
 	v.burn_t = maxf(v.burn_t, t)
 
@@ -446,6 +451,8 @@ func look_on(f: Fighter) -> void:
 	player.pos = f.pos; player.vel = Vector3.ZERO; player.eye = f.eye; player.yaw = atan2(-f.aim.x, -f.aim.z); player.pitch = -0.12
 	note(["watch", f.id])
 
+## whom you look on at, down for good: one of the party (6-A), a friend (협동)
+func eye() -> Fighter: return watched if watched != null else (co.seen() if co != null else null)
 func by_id(id: int) -> Fighter:
 	for f: Fighter in all:
 		if f.id == id: return f
@@ -493,6 +500,8 @@ func update(dt: float) -> void:
 			continue
 		_state(f, dt)
 		if f.brain.has("mon"): mode.turn(f, dt)   # (6-A's demons: their minds are the mode's)
+		elif f.brain.has("pal"):   # (협동: a friend's: his place and his hands, as told)
+			if co != null: co.play(f, dt)
 		elif f.me and not auto: kit.act(f, _hands(dt), dt)
 		elif ai_off: kit.act(f, {}, dt)
 		else: ai.turn(f, dt)
@@ -690,4 +699,4 @@ func clear() -> void:
 	if player != null: player.max_hp = Player.MAX_HP; player.eye = Player.EYE; player.air_max = 0; player.realm = false; player.out = false; player.held = false
 	all.clear(); me = null; watched = null
 	for q in [wood, altar, world.plain if world != null else null, mode, kit, ai, look]: if q != null: q.rm = null   # (each held the whole battle in memory for good: 1.103.0)
-	wood = null; altar = null
+	wood = null; altar = null; co = null
