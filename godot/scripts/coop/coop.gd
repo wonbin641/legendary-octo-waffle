@@ -75,21 +75,28 @@ func my_hero() -> String: return str(Store.settings.get("hero", "man"))
 # ---------------- a room opened, called up, left ----------------
 func open_room(port := CoopWire.PORT) -> String:
 	if state != "": return "이미 방에 있어요"
-	var w := CoopWire.Near.new(); var bad := w.open(port)
+	var w := CoopWire.Both.new(); var bad := w.open(port)
 	if bad != "": return bad
-	_tie(w); host = true; me = 0; state = "room"; code = "%06d" % (Crypto.new().generate_random_bytes(4).decode_u32(0) % 1000000)
+	_tie(w); host = true; me = 0; state = "room"; code = _digits(); w.number = _number
 	seats = [_seat(my_name(), my_hero(), 1), null, null, null]; seats[0].ready = true; easy = Store.mode() == "easy"
 	if m != null: stage = m.ui.sel
 	finder = CoopWire.Finder.new(); finder.answer = _about
 	if not finder.listen(): finder.shut(); finder = null   # (nobody finds the room by its code then; its address still works)
 	changed.emit("room"); return ""
 
+static func _digits() -> String: return "%06d" % (Crypto.new().generate_random_bytes(4).decode_u32(0) % 1000000)
+func _number(another: bool) -> String:
+	if another: code = _digits(); changed.emit("room")
+	return code
+## whether the room can be reached over the internet just now: call, live, none ("": it is no matter of ours)
+func line() -> String: return (wire as CoopWire.Both).line if host and wire != null else ""
+
 static func _seat(n: String, h: String, id: int) -> Dictionary: return {"name": clean(n), "hero": h, "ready": false, "money": 0, "coin": 0, "most": 0, "id": id, "used": 0}
 
 ## what is said of the room to who looks for one on this network
 func _about() -> Dictionary:
-	if state != "room" or not host: return {}
-	return {"port": (wire as CoopWire.Near).port, "code": code, "name": who(0), "n": count(), "stage": stage, "proto": PROTO}
+	if state != "room" or not host or (wire as CoopWire.Both).near == null: return {}
+	return {"port": (wire as CoopWire.Both).near.port, "code": code, "name": who(0), "n": count(), "stage": stage, "proto": PROTO}
 
 ## look for the rooms on this network (found: their code -> what they say)
 func look() -> void:
@@ -112,6 +119,11 @@ func _call(ip: String, port: int) -> String:
 	stop_looking(); var w := CoopWire.Near.new(); var bad := w.call_up(ip, port)
 	if bad != "": state = ""; changed.emit("room"); return bad
 	_tie(w); host = false; state = "call"; _wait = 8.0; changed.emit("room"); return ""
+## nobody on this network says that number: over the internet, then
+func _call_far(to: String) -> void:
+	stop_looking(); var w := CoopWire.Far.new(); var bad := w.call_up(to, false)
+	if bad != "": state = ""; last_why = bad; changed.emit("over"); return
+	_tie(w); host = false; _wait = 14.0
 
 func _tie(w: CoopWire) -> void:
 	wire = w; w.come = _came; w.went = _went; w.data = _data; w.fail = _broke; _mail.clear()
@@ -200,17 +212,17 @@ func _data(id: int, b: PackedByteArray) -> void:
 			if crew != null: crew.places(from, b)
 ## what is not for the host alone goes on to whom it is for
 func _pass(b: PackedByteArray, from_id: int, to: int, sure: bool) -> void:
-	for i in range(1, MOST):
-		if seats[i] != null and int(seats[i].id) != from_id and (to == 255 or to == i): wire.send(b, seats[i].id, sure)
+	wire.cast(b, _ids(to, from_id), sure)
+## (the host's: those at the other ends a packet is for)
+func _ids(to: int, but := 0) -> Array: return range(1, MOST).filter(func(i: int) -> bool: return seats[i] != null and int(seats[i].id) != but and (to == 255 or to == i)).map(func(i: int) -> int: return int(seats[i].id))
 
 static func _wrap(from: int, to: int, kind: int, b: PackedByteArray) -> PackedByteArray: var h := PackedByteArray([from, to, kind]); h.append_array(b); return h
 ## a packet that may be lost, to everybody else
 func toss(kind: int, b: PackedByteArray) -> void:
 	if wire == null or count() < 2: return
 	var p := _wrap(me, 255, kind, b)
-	if not host: wire.send(p, 1, false); return
-	for i in range(1, MOST):
-		if seats[i] != null: wire.send(p, seats[i].id, false)
+	if host: wire.cast(p, _ids(255), false)
+	else: wire.send(p, 1, false)
 ## a letter to one of them, or to everybody else (255)
 func post(l: Array, to := 255) -> void: _post(to, l)
 func _post(to: int, l: Array) -> void:
@@ -221,9 +233,8 @@ func _flush() -> void:
 	if _mail.is_empty() or wire == null: return
 	for to: int in _mail:
 		var p := _wrap(me, to, MAIL, var_to_bytes(_mail[to]))
-		if not host: wire.send(p, 1, true); continue
-		for i in range(1, MOST):
-			if seats[i] != null and (to == 255 or to == i): wire.send(p, seats[i].id, true)
+		if host: wire.cast(p, _ids(to), true)
+		else: wire.send(p, 1, true)
 	_mail.clear()
 
 ## somebody new at the host's door
@@ -348,15 +359,19 @@ func start(st: int) -> String:
 	var d := {"stage": st, "seed": randi() & 0x7fffffff, "seats": range(MOST).filter(func(i: int) -> bool: return seats[i] != null), "set": Store.for_stage(st), "save": Store.for_guests()}
 	_post(255, [START, d]); _flush(); _begin(d); return ""
 func _begin(d: Dictionary) -> void:
-	state = "fight"; stage = int(d.stage)
+	state = "fight"; stage = int(d.stage); _hold(true)
 	if not host:
 		var purse := int(Store.save.money); Store.visit(d.save); Store.save.money = purse
 		for k in ["ready"]: mine()[k] = false
 	Store.set_stage(d.set); crew = Crew.new(); crew.setup(m, d); _say_room.call_deferred(); m.co.begin(stage)
+## a stage being built takes a slow computer a while, and nobody is gone for that; once all of us stand there, silence means more (CoopPlay.go)
+func _hold(on_: bool) -> void:
+	wire.patience(30.0 if on_ else 9.0)
+	if wire is CoopWire.Both: (wire as CoopWire.Both).hold = on_
 ## the stage is over and its result seen: back in the room
 func back() -> void:
 	if state != "fight": return
-	var c := crew; crew = null; state = "room"
+	var c := crew; crew = null; state = "room"; _hold(false)
 	if c != null: c.end()
 	if host:
 		for i in range(1, MOST):
@@ -378,6 +393,7 @@ func _process(dt: float) -> void:
 		if wire == null and _hello.has("code"):   # (its six digits: whoever says them on this network)
 			var a = finder.found.get(_hello.code) if finder != null else null
 			if a != null: _call(str(a.ip), int(a.port)); return
+			if _wait < 3.6 and CoopWire.relay != "": _call_far(str(_hello.code)); return
 		if _wait <= 0.0: state = ""; _drop_wire(); stop_looking(); last_why = "그 번호의 방을 찾지 못했어요"; changed.emit("over"); return
 	if wire == null: return
 	wire.poll()

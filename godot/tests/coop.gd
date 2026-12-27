@@ -6,6 +6,7 @@ extends "res://tests/bench.gd"
 ##   -- --me=0 --n=3 --stage=1 --secs=30 --port=24707 --log=a.json        (seat 0 is the host)
 ##   --late=40 --lose=2   a bad line: ms on the way, of a hundred lost       --immortal   nobody is hurt
 ##   --do="5:1:die;7:1:coin;12:0:pause;20:2:leave"   at 5 s of the fight seat 1 falls, and so on (see _act)
+##   --relay=ws://127.0.0.1:8787   not straight to each other but over the internet's relay (node server/test/coop.test.mjs --serve=8787)
 ##   --give=5000,2   what the host hands each of them before the start       --look   nobody plays: they stand there
 ##   --draw=8,14,20 --shot=/tmp/p   pictures at those seconds (needs a window): /tmp/p-0-8.png
 var log_ := {"track": [], "said": [], "acts": []}; var acts: Array = []; var me := 0; var n_ := 2; var t0 := 0; var due_shots: Array = []
@@ -15,7 +16,7 @@ func _ready() -> void:
 	o.merge({"me": "0", "n": "2", "port": str(CoopWire.PORT), "late": "0", "lose": "0", "log": "", "do": "", "give": "", "shot": "", "gun": "rifle"}, true)
 	for a: String in OS.get_cmdline_user_args():
 		var i := a.find("="); o[a.substr(2, i - 2) if i > 0 else a.substr(2)] = a.substr(i + 1) if i > 0 else "1"
-	me = int(o.me); n_ = int(o.n); Engine.max_fps = 60
+	me = int(o.me); n_ = int(o.n); Engine.max_fps = 60; CoopWire.relay = str(o.get("relay", ""))
 	for x: String in str(o.do).split(";", false): var q := x.split(":"); if int(q[1]) == me: acts.push_back([float(q[0]), q[2], q[3] if q.size() > 3 else ""])
 	if o.has("draw"): due_shots = Array(str(o.draw).split(",")).map(func(s: String) -> float: return float(s))
 	main = load("res://main.tscn").instantiate(); add_child(main); await get_tree().process_frame
@@ -52,10 +53,11 @@ func _meet() -> bool:
 	if me == 0:
 		var bad := Coop.open_room(int(o.port))
 		if bad != "": print("host: ", bad); return false
+		if CoopWire.relay != "": Coop.code = "%06d" % int(o.port); Coop.finder.shut(); Coop.finder = null
 	else:
 		for k in 20:   # (the host's copy may be up later than this one)
-			if Coop.state == "": Coop.join("127.0.0.1:" + str(o.port))
-			if await _until(_in_room, 1.5): break
+			if Coop.state == "": Coop.join("127.0.0.1:" + str(o.port) if CoopWire.relay == "" else "%06d" % int(o.port))
+			if await _until(_in_room, 1.5 if CoopWire.relay == "" else 4.0): break
 			if Coop.state != "call": continue
 	Coop.wire.late = float(o.late); Coop.wire.lose = float(o.lose)
 	if me == 0:

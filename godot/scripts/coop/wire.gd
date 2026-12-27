@@ -7,11 +7,13 @@ extends RefCounted
 ##          made one by a program. Rooms there are found by asking everybody at once (Finder)
 ##   Far    over the internet: both ends call the relay beside the account server (server/coop, a WebSocket each) and it passes on
 ##          what they say to each other. Nobody has to open anything on their router
+## A host has Both, under one number: the friend on the sofa and the friend in another town come into the same room.
 ## Who the other end is, is a number: the host 1, the others whatever the wire gives them.
 
 const PORT := 24707        # the host's own (the next few if it is taken)
 const PORTS := 6
 const MOST := 3            # besides the host (the owner's: four at the most)
+static var relay := "wss://coop.yarr07.workers.dev"   # where Far calls ("": nowhere. The checks have one of their own on this computer, or none)
 
 var come := Callable()     # (id): one more at the other end
 var went := Callable()     # (id, why): ...and gone
@@ -23,8 +25,13 @@ var _box: Array = []; var _due := 0.0
 
 func poll() -> void: pass
 func send(_b: PackedByteArray, _to: int, _sure: bool) -> void: pass
+## the same to several of them
+func cast(b: PackedByteArray, ids: Array, sure: bool) -> void:
+	for i: int in ids: send(b, i, sure)
 func drop(_id: int) -> void: pass
 func shut() -> void: pass
+## how long a silence is borne before somebody counts as gone, in seconds (a stage being built keeps a slow computer busy for a while)
+func patience(_sec: float) -> void: pass
 func trip(_id: int) -> int: return 0         # there and back, ms
 func live() -> bool: return false
 
@@ -46,7 +53,7 @@ func _late() -> void:
 class Near:
 	extends CoopWire
 	var net := ENetMultiplayerPeer.new(); var host := false; var port := 0
-	var _was := MultiplayerPeer.CONNECTION_DISCONNECTED; var _t0 := 0; var _shut := false; var _left: Array = []
+	var _was := MultiplayerPeer.CONNECTION_DISCONNECTED; var _t0 := 0; var _shut := false; var _left: Array = []; var _bear := 9000
 
 	## a room opened here: "" or why not
 	func open(p := PORT) -> String:
@@ -62,7 +69,7 @@ class Near:
 	func _tie() -> void:
 		net.peer_connected.connect(func(id: int) -> void:
 			var q := net.get_peer(id)
-			if q != null: q.set_timeout(32, 5000, 9000)   # (a line gone dead: known after five to nine seconds)
+			if q != null: q.set_timeout(32, _bear * 5 / 9, _bear)   # (a line gone dead: known after five to nine seconds)
 			if host: come.call(id))
 		net.peer_disconnected.connect(func(id: int) -> void:
 			if not _shut: _left.push_back(id))   # (told once what they said last has been read: poll)
@@ -93,9 +100,163 @@ class Near:
 		if _shut: return
 		if live(): net.poll()
 		_shut = true; net.close()
+		for s: Signal in [net.peer_connected, net.peer_disconnected]:
+			for q in s.get_connections(): s.disconnect(q.callable)   # (they hold this one, and it them)
+	func patience(sec: float) -> void:
+		_bear = int(sec * 1000.0)
+		if live():
+			for q in net.host.get_peers(): q.set_timeout(32, _bear * 5 / 9, _bear)
 	func trip(id: int) -> int:
 		var q := net.get_peer(id) if live() else null
 		return int(q.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME)) if q != null else 0
+
+# ---------------- far: over the internet ----------------
+## A WebSocket to the relay; what is said on it stands at the head of server/coop/src/index.js. All that is to be said in a while
+## goes in one message, HZ times a second at the most (the relay's account counts messages, not bytes). It all arrives, and in
+## order: such a line has no other way. While it is slow, what was worth something only at once is left out
+class Far:
+	extends CoopWire
+	const HZ := 15.0
+	const WHY := {4001: "방장과의 연결이 끊겼습니다", 4003: "빈자리가 없는 방이에요 · 한 방에 네 명까지예요", 4004: "그 번호의 방을 찾지 못했어요", 4005: "방장이 내보냈습니다"}
+	var ws := WebSocketPeer.new(); var host := false; var me := 0; var off := 0   # off: the relay's word for why it closed the line (4009: somebody has that number)
+	var _say := PackedByteArray(); var _said := 0; var _t0 := 0; var _ask := 0; var _trip := 0; var _shut := false; var _bear := 12000
+	var _ids := {}         # who is at the other end: their number -> when they were last heard
+
+	func call_up(code: String, as_host: bool) -> String:
+		host = as_host; _t0 = Time.get_ticks_msec(); ws.inbound_buffer_size = 1 << 18; ws.outbound_buffer_size = 1 << 18
+		if relay == "" or ws.connect_to_url("%s/r/%s?as=%s" % [relay, code, "host" if host else "guest"]) != OK: return "인터넷 서버에 연결하지 못했어요"
+		return ""
+	func live() -> bool: return not _shut and me > 0 and ws.get_ready_state() == WebSocketPeer.STATE_OPEN
+	func poll() -> void:
+		if _shut: return
+		ws.poll(); var now := Time.get_ticks_msec()
+		while not _shut and ws.get_available_packet_count() > 0:
+			var b := ws.get_packet()
+			if ws.was_string_packet(): _trip = now - _ask; continue
+			if b.size() < 2: continue
+			match b[0]:
+				1:
+					_ids[b[1]] = now; var i := 2
+					while i + 4 <= b.size():
+						var to := i + 4 + b.decode_u16(i + 2)
+						if to > b.size(): break
+						if to > i + 4: _in(b[1], b.slice(i + 4, to), true)
+						i = to
+				2: _ids[b[1]] = now; come.call(int(b[1]))
+				3: _ids.erase(b[1]); went.call(int(b[1]), "연결이 끊겼습니다")
+				4:
+					me = b[1]; _said = now; _ask = now
+					if not host: _ids[1] = now; come.call(1)
+				5: off = 4000 + b[1]
+		if not _box.is_empty(): _late()
+		if _shut: return
+		var st := ws.get_ready_state()
+		if st == WebSocketPeer.STATE_CLOSED or off > 0: _end(off if off > 0 else ws.get_close_code()); return
+		if me == 0:
+			if now - _t0 > 9000: _end(0)
+			return
+		for id: int in _ids.keys():
+			if now - int(_ids[id]) < _bear: continue
+			if not host: _end(4001); return
+			drop(id); _ids.erase(id); went.call(id, "연결이 끊겼습니다")
+		if now - _ask > 5000: _ask = now; ws.send_text("p")   # (asked of the relay itself, which answers in its sleep)
+		if _say.is_empty() and now - _said > 3000: _part(255 if host else 1, 0, PackedByteArray())   # (still here)
+		if not _say.is_empty() and now - _said >= 1000.0 / HZ: _flush()
+	func _end(c: int) -> void:
+		var was := me; _shut = true; off = c; ws.close()
+		if host:
+			for id: int in _ids.keys(): went.call(id, "연결이 끊겼습니다")
+		_ids.clear(); fail.call(WHY.get(c, "인터넷 연결이 끊겼습니다" if was > 0 else "인터넷 서버에 연결하지 못했어요"))
+	func _part(to: int, but: int, b: PackedByteArray) -> void:
+		var h := PackedByteArray([to, but, 0, 0]); h.encode_u16(2, b.size()); _say.append_array(h); _say.append_array(b)
+		if _say.size() > 60000: _flush()
+	func _flush() -> void:
+		if _say.is_empty() or ws.get_ready_state() != WebSocketPeer.STATE_OPEN: return
+		ws.send(_say, WebSocketPeer.WRITE_MODE_BINARY); up += _say.size(); packs += 1; _say = PackedByteArray(); _said = Time.get_ticks_msec()
+	func _put(b: PackedByteArray, to: int, but: int, sure: bool) -> void:
+		if not live() or b.size() > 65000 or (not sure and ws.get_current_outbound_buffered_amount() > 40000): return
+		_part(to, but, b)
+	func send(b: PackedByteArray, to: int, sure: bool) -> void: _put(b, to, 0, sure)
+	## to all of them, or all but one: said once, the relay says it to each
+	func cast(b: PackedByteArray, ids: Array, sure: bool) -> void:
+		var rest := _ids.keys().filter(func(i: int) -> bool: return not ids.has(i))
+		if host and ids.size() > 1 and rest.size() < 2: _put(b, 255, 0 if rest.is_empty() else int(rest[0]), sure)
+		else: super(b, ids, sure)
+	func drop(id: int) -> void:
+		if host and live(): _part(250, id, PackedByteArray()); _flush()
+	func shut() -> void:
+		if _shut: return
+		_flush(); _shut = true; ws.close()
+	func patience(sec: float) -> void: _bear = int(sec * 1000.0) + 3000
+	func trip(_id: int) -> int: return _trip
+
+# ---------------- both: a host's ----------------
+## The network's own line and the relay's side by side. Who comes by the relay has a number beyond any that ENet gives (BY). Without
+## the internet the room is the network's alone, and the relay is called again every now and then (not in a fight: hold)
+class Both:
+	extends CoopWire
+	const BY := 1 << 40
+	var near: Near = null; var far: Far = null
+	var number := Callable()   # (another) -> the room's six digits; another: somebody else has those
+	var line := ""             # the internet's side of it: "" none, call, live, none (not to be had just now)
+	var hold := false
+	var _next := 0; var _bear := 9.0
+
+	func open(port: int) -> String:
+		near = Near.new(); var bad := near.open(port)
+		if bad != "": near = null
+		else:
+			near.come = func(id: int) -> void: come.call(id)
+			near.went = func(id: int, why: String) -> void: went.call(id, why)
+			near.data = func(id: int, b: PackedByteArray) -> void: data.call(id, b)
+		if relay != "": line = "call"; return ""
+		return bad
+	func _dial(another := false) -> void:
+		_next = Time.get_ticks_msec() + 20000; line = "call"; var f := Far.new(); far = f; f.patience(_bear)
+		f.come = func(id: int) -> void: come.call(id + BY)
+		f.went = func(id: int, why: String) -> void: went.call(id + BY, why)
+		f.data = func(id: int, b: PackedByteArray) -> void: data.call(id + BY, b)
+		f.fail = func(_why: String) -> void: _lost(f)
+		if f.call_up(str(number.call(another)), true) != "": _lost(f)
+	func _lost(f: Far) -> void:
+		if far != f: return
+		var taken := f.off == 4009; _loose(f); far = null; line = "none"
+		if taken: _dial(true)
+	static func _loose(w: CoopWire) -> void: w.come = Callable(); w.went = Callable(); w.data = Callable(); w.fail = Callable()
+	func poll() -> void:
+		if near != null: near.late = late; near.lose = lose; near.poll()
+		if far != null:
+			far.late = late; far.poll()
+			if far != null and far.live(): line = "live"
+		elif line != "" and not hold and Time.get_ticks_msec() > _next: _dial()
+		var a := [near, far].filter(func(w) -> bool: return w != null)
+		up = _sum(a, "up"); down = _sum(a, "down"); packs = _sum(a, "packs")
+	static func _sum(a: Array, what: String) -> int: return a.reduce(func(n: int, w) -> int: return n + int(w.get(what)), 0)
+	func live() -> bool: return (near != null and near.live()) or (far != null and far.live())
+	func send(b: PackedByteArray, to: int, sure: bool) -> void:
+		if to < BY:
+			if near != null: near.send(b, to, sure)
+		elif far != null: far.send(b, to - BY, sure)
+	func cast(b: PackedByteArray, ids: Array, sure: bool) -> void:
+		for i: int in ids:
+			if i < BY and near != null: near.send(b, i, sure)
+		var by := ids.filter(func(i: int) -> bool: return i >= BY).map(func(i: int) -> int: return i - BY)
+		if not by.is_empty() and far != null: far.cast(b, by, sure)
+	func drop(id: int) -> void:
+		if id < BY:
+			if near != null: near.drop(id)
+		elif far != null: far.drop(id - BY)
+	func patience(sec: float) -> void:
+		_bear = sec
+		for w in [near, far]:
+			if w != null: w.patience(sec)
+	func trip(id: int) -> int:
+		var w: CoopWire = near if id < BY else far
+		return w.trip(id if id < BY else id - BY) if w != null else 0
+	func shut() -> void:
+		for w in [near, far]:
+			if w != null: w.shut(); _loose(w)
+		near = null; far = null; line = ""; number = Callable()
 
 # ---------------- rooms on the same network ----------------
 ## The host listens (answer: what is said of the room), and whoever looks for rooms asks all of the network at once and takes down

@@ -24,6 +24,7 @@ func begin(st: int) -> void:
 func stand_by() -> void: m._set_state("wait"); Coop.crew.beside()
 ## everybody is there
 func go() -> void:
+	Coop.wire.patience(12.0)
 	if m.state == "wait": m._go_play()
 ## 작전 포기: one of us leaves the room; the host's ends the stage for all of us
 func quit() -> void:

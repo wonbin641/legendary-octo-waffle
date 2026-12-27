@@ -10,13 +10,16 @@ extends RefCounted
 const W := 880.0; const DOOR_H := 600.0
 const STEPS := [1000, 10000, 100000]                                     # won handed out at one press
 const COLORS := [Color("8fd3ff"), Color("a5e887"), Color("e8a8ff"), Color("ffe28a")]   # one of us each, by his place (his name stands by it everywhere)
+## how far the room's number reaches just now (Coop.line)
+const LINES := {"live": "다른 곳에 있는 친구도, 같은 네트워크에 있는 친구도 이 번호로 들어올 수 있어요", "call": "인터넷에 연결하는 중이에요 · 같은 네트워크에 있는 친구는 지금도 들어올 수 있어요",
+	"none": "인터넷 서버에 연결하지 못했어요 · 지금은 같은 네트워크에 있는 친구만 들어올 수 있어요", "": "같은 네트워크에 있는 친구가 이 번호로 들어올 수 있어요"}
 const RULES := ["방장의 게임을 함께 깹니다. 깬 기록과 돈은 방장의 게임에만 남고, 함께한 사람의 게임은 그대로입니다",
 	"적의 수와 체력이 함께 늘어납니다 · 2명 1.5배 · 3명 2배 · 4명 2.5배 · 깨서 얻는 돈은 혼자 깰 때와 같습니다",
 	"아군끼리는 다치지 않습니다. 로켓런처의 폭발만 아군도 다칩니다", "코인은 쓴 사람만 일으킵니다. 돈과 코인은 출동하기 전에만 나눠 줄 수 있습니다"]
 
 var ui: Ui
 var root: Control = null; var body: VBoxContainer; var foot: Container; var code: Label; var title: Label
-var name_in: LineEdit = null; var code_in: LineEdit = null; var list: VBoxContainer = null; var go: Button = null
+var net: Label = null; var name_in: LineEdit = null; var code_in: LineEdit = null; var list: VBoxContainer = null; var go: Button = null
 var step := 1
 var _seen := ""; var _was := ""; var _clock: Timer = null
 
@@ -52,7 +55,7 @@ func render() -> void:
 	if now == "door" and _was == "door" and name_in != null: _rooms(); return   # (somebody may be typing there)
 	if now != _was: (body.get_parent() as ScrollContainer).scroll_vertical = 0
 	else: ui._hold_scroll(body)
-	_was = now; ui.clear(body); name_in = null; code_in = null; list = null
+	_was = now; ui.clear(body); name_in = null; code_in = null; list = null; net = null
 	var panel: Control = root.get_meta("panel")   # (a few lines: a smaller window in the middle)
 	if now == "room": panel.remove_meta("tall")
 	else: panel.set_meta("tall", DOOR_H)
@@ -75,6 +78,7 @@ func _foot(a: Array) -> void:
 func _beat() -> void:
 	if root == null or not root.visible or ui.cur != "coop": return
 	if _was == "door": _rooms()
+	elif _was == "room" and net != null: net.text = LINES[Coop.line()]
 
 # ---------------- no room yet ----------------
 func _door() -> void:
@@ -111,7 +115,7 @@ func _rooms() -> void:
 	var sig := str(L.map(func(a: Dictionary) -> Array: return [a.code, a.name, a.n, a.stage]))
 	if sig == _seen: return
 	_seen = sig; ui.clear(list); list.add_child(ui.lbl("같은 네트워크의 방", ui.f_bold, 14, Ui.INK))
-	if L.is_empty(): list.add_child(ui.lbl("아직 보이는 방이 없어요. 같은 공유기에 있는 친구가 방을 만들면 여기에 나와요", ui.f_body, 13, Ui.STEEL, true)); return
+	if L.is_empty(): list.add_child(ui.lbl("같은 공유기에 있는 친구가 방을 만들면 여기에 나와요. 다른 곳에 있는 친구의 방은 번호로 들어가요", ui.f_body, 13, Ui.STEEL, true)); return
 	for a: Dictionary in L:
 		var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", ui._box(Color(Ui.INK, 0.04), Ui.LINE, 1, 8)); list.add_child(p); var h := ui.hbox(12); p.add_child(h)
 		var t := ui.lbl("%s의 방" % Coop.clean(str(a.name)), ui.f_bold, 15, Ui.INK); t.size_flags_horizontal = Control.SIZE_EXPAND_FILL; t.clip_text = true; h.add_child(t)
@@ -132,6 +136,7 @@ func _room() -> void:
 	var h := HFlowContainer.new(); h.add_theme_constant_override("h_separation", 14); h.add_theme_constant_override("v_separation", 6); body.add_child(h)
 	h.add_child(ui.lbl("방 번호", ui.f_bold, 14, Ui.STEEL)); h.add_child(ui.lbl(c.substr(0, 3) + " " + c.substr(3), ui.f_title, 32, Ui.INK)); var cp := ui.btn("번호 복사", "small", func() -> void: DisplayServer.clipboard_set(c); ui.notice("방 번호를 복사했어요", 2.5)); cp.set_meta("k", "copy"); h.add_child(cp)
 	for l in h.get_children(): (l as Control).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if Coop.host: net = ui.lbl(LINES[Coop.line()], ui.f_body, 13, Ui.STEEL, true); body.add_child(net)
 	_stage_row()
 	for i in Coop.MOST: body.add_child(_seat(i))
 	if Coop.host and Coop.count() > 1: _step_row()

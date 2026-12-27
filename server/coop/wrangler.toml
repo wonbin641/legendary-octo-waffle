@@ -1,0 +1,20 @@
+name = "coop"   # the address: https://coop.yarr07.workers.dev (the game: godot/scripts/coop/wire.gd, RELAY)
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+preview_urls = false
+
+# one object to a room, named by its six digits (the free plan has the SQLite kind only; nothing is ever written to it)
+[[durable_objects.bindings]]
+name = "ROOM"
+class_name = "Room"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]
+
+# how often one address may knock (guessing at room numbers)
+[[ratelimits]]
+name = "DOOR"
+namespace_id = "7071"
+simple = { limit = 30, period = 60 }
