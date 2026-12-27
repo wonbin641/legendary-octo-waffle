@@ -857,6 +857,7 @@ func _rc_drive(e: Enemies.Foe, dt: float, dist: float, to: Vector2) -> void:
 	k.stuck = float(k.get("stuck", 0.0)) + dt if moved < maxf(v, 1.0) * dt * 0.3 else maxf(0.0, float(k.get("stuck", 0.0)) - dt * 2.0)   # (sliding along a wall is not stuck)
 	if float(k.stuck) > 0.3: _rc_back(e, _rc_pick(e, true))
 	# the ram: harder the faster it is going; then it backs off, facing you, and comes again
+	if en.crew != null and en.crew.runs_into(e): to = Vector2(player.pos.x - e.pos.x, player.pos.z - e.pos.z); dist = maxf(to.length(), 0.01); near = true   # (협동: you, in its way to a friend)
 	if near and float(k.back_t) <= 0.0 and v > 5.0 and dist < en.stop_dist(e) + 0.5 and absf(player.pos.y - e.pos.y) < 1.5:
 		if not player.slip(e.pos):
 			player.hurt((10.0 + 15.0 * clampf(v / RC_TOP, 0.0, 1.0)) * e.dmg_mul, e.pos, "body", true); Snd.play("thud", 1.0, e.pos); Snd.play("metal", 1.0, e.pos)
@@ -1168,12 +1169,14 @@ func team_act(e: Enemies.Foe, dt: float, tg, spare, still := false) -> void:
 # ---------------- brick figures ----------------
 func _brick(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float) -> void:
 	var k := e.k; var T := e.T
+	var mends := en.crew == null or en.crew.keeps(e); var had := e.hp   # (협동: on the copy that keeps it, and told: CrewToys.mended)
 	# a quiet moment (nobody has hit it for 4 s and it cannot see you) snaps its bricks back on
-	if float(k.quiet) > 5.0 and not e.los and e.hp < e.max_hp: e.hp = e.max_hp; k.shed = 0; e.bar.visible = false; e.bar.reset(); Snd.play("toy_click", 1.0, e.pos); brk.dress(e)
+	if mends and float(k.quiet) > 5.0 and not e.los and e.hp < e.max_hp: e.hp = e.max_hp; k.shed = 0; e.bar.visible = false; e.bar.reset(); Snd.play("toy_click", 1.0, e.pos); brk.dress(e)
 	# a shed brick underfoot goes back on at once
-	if e.hp < e.max_hp:
+	if mends and e.hp < e.max_hp:
 		for i in range(bricks.size() - 1, -1, -1):
 			if (bricks[i].pos as Vector3).distance_to(e.pos) < 1.1: e.hp = minf(e.max_hp, e.hp + e.max_hp / 4.0); k.shed = int((1.0 - e.hp / e.max_hp) * 4.0); (bricks[i].n as Node3D).queue_free(); bricks.remove_at(i); Snd.play("toy_click", 1.0, e.pos); brk.dress(e); break
+	if en.crew != null and e.hp > had: en.crew.own.mended(e)
 	if not e.alert: _walk(e, 0.0, dt, false); en._ground_move(e, 0.0, 0.0, dt); return
 	var f := to / dist; var fwd := 1.0 if dist > 20.0 else (-0.6 if dist < 8.0 else 0.0); var above := player.pos.y - e.pos.y
 	if not e.los and dist > 6.0: fwd = 1.0
@@ -1211,12 +1214,18 @@ func _climb_top(e: Enemies.Foe, f: Vector2) -> float:
 	return b.maxy
 
 func _build_wall(e: Enemies.Foe, f: Vector2) -> void:
+	if en.crew != null and not en.crew.keeps(e): return   # (협동: its keeper's copy builds it, and tells: CrewToys.walled)
 	if walls.filter(func(c): return not c.dead).size() >= WALL_MAX: return
 	var x := e.pos.x + f.x * 1.3; var z := e.pos.z + f.y * 1.3; var y := Phys.ground_at(x, e.pos.y + 0.6, z, 0.3)
 	if absf(y - e.pos.y) > 0.6 or Vector2(x - player.pos.x, z - player.pos.z).length() < 2.5: return
 	var along_x := absf(f.y) >= absf(f.x)   # the wall stands across the line to you
-	var hx := 1.0 if along_x else 0.25; var hz := 0.25 if along_x else 1.0
 	if Phys.collide_at(x, y + 0.05, z, 1.0, 1.2) != null: return
+	if en.crew != null:
+		if en.crew.close_to(Vector3(x, y, z), 2.0, 2.0): return
+		en.crew.own.walled(Vector3(x, y, z), along_x)
+	_put_wall(x, y, z, along_x)
+func _put_wall(x: float, y: float, z: float, along_x: bool) -> void:
+	var hx := 1.0 if along_x else 0.25; var hz := 0.25 if along_x else 1.0
 	var n := Node3D.new(); n.position = Vector3(x, y, z); en.add_child(n)
 	var cols := ["e63946", "f4d35e", "3d7dca", "5fbf8f"]; var parts := []
 	for row in 3:
@@ -1241,6 +1250,7 @@ func on_hurt(e: Enemies.Foe) -> void:
 	while int(e.k.shed) < want:
 		e.k.shed = int(e.k.shed) + 1
 		var a := rnd(0, TAU); var p := Vector3(e.pos.x + cos(a) * rnd(0.8, 1.6), 0, e.pos.z + sin(a) * rnd(0.8, 1.6)); p.y = Phys.ground_at(p.x, e.pos.y + 0.6, p.z, 0.2)
+		if en.crew != null: a = CrewToys.dice(e); p = Vector3(e.pos.x + cos(a) * 1.2, 0.0, e.pos.z + sin(a) * 1.2); p.y = Phys.ground_at(p.x, e.pos.y + 0.6, p.z, 0.2)   # (협동: on the same side of it on every copy)
 		var n := Node3D.new(); n.position = p; en.add_child(n)
 		var mi := MeshInstance3D.new(); mi.mesh = BrickArt.part("brick", 1, str(e.k.blk.tint)) if e.k.has("blk") else BrickArt.part("brick", 1); mi.material_override = ToyBot.mat()   # (a two-stud brick in its body's colour: BrickArt's)
 		n.add_child(mi); n.rotation.y = a; bricks.push_back({"n": n, "pos": p, "t": 0.0}); Snd.play("toy_click", 1.0, p)
@@ -1252,4 +1262,5 @@ func tick(dt: float) -> void:
 	if world.toy is ToyKitchen: KitchenFoes.tick(self, dt)   # (1.101.0: its warnings, its shots, its clouds and ice, its words)
 	for i in range(bricks.size() - 1, -1, -1):
 		var b: Dictionary = bricks[i]; b.t += dt
+		if en.crew != null and b.t <= 40.0 and (b.pos as Vector3).distance_to(player.pos) < 0.9: en.crew.own.trod(b.pos)
 		if (b.pos as Vector3).distance_to(player.pos) < 0.9 or b.t > 40.0: (b.n as Node3D).queue_free(); bricks.remove_at(i)

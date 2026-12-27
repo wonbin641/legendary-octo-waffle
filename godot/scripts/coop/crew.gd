@@ -22,7 +22,7 @@ extends RefCounted
 
 enum { WHOM = 32, HIT, KILL, ALARM, BORN, ROLL, CRATE, THROW, BOOM, FALL, RISE, QUIT, CHEST, PUSH, ASK, SAID, ROSTER, OWN }
 
-const PLAYED := [1, 6, 5, 2, 21, 22, 23, 3, 7, 8, 4, 14, 15]
+const PLAYED := [1, 6, 5, 2, 21, 22, 23, 3, 7, 8, 4, 14, 15, 9, 17, 19, 20]
 const WHOM_T := 0.25             # s between two looks at whom each goes for
 const PLACE_T := 1.0 / 12.0      # ...between two words on where they are
 const ROLL_T := 2.0              # ...between two counts of who is left
@@ -93,7 +93,7 @@ func mount_no() -> int:
 ## as many more of them as there are more of us (the owner's 8): each a twin of one who stands there, a step or two away on the
 ## same floor. A boss is one, whatever we are. Called as the stage is peopled (Game.populate's end); drawn from its own numbers
 func crowd() -> void:
-	by.clear(); part.clear(); _count = 0; own = CrewHeap.new(self) if game.world.rampart != null else CrewGiant.new(self) if en.colossus != null else CrewBeasts.new(self) if game.world.style.get("ride", false) else CrewShip.new(self) if game.world.ship != null else null
+	by.clear(); part.clear(); _count = 0; own = CrewHeap.new(self) if game.world.rampart != null else CrewGiant.new(self) if en.colossus != null else CrewBeasts.new(self) if game.world.style.get("ride", false) else CrewShip.new(self) if game.world.ship != null else CrewKitchen.new(self) if game.world.toy is ToyKitchen else CrewToys.new(self) if game.world.toy != null else null
 	if own != null and own.crowds():
 		ratio = own.ratio()
 		for k in en.list.size(): _enroll(en.list[k], k + 1)
@@ -241,7 +241,7 @@ func lead(them: Array) -> bool:
 
 ## whether what comes from `from` at the friend takes in you too: a boss's only, you on its way to him or beside him within its sweep
 func met(from: Vector3) -> bool:
-	if now == null or fell or gone or not (now.boss or now.big != null or now.giant or bool(now.T.get("mid", false))): return false
+	if now == null or now.toy or fell or gone or not (now.boss or now.big != null or now.giant or bool(now.T.get("mid", false))): return false
 	var g: Vector3 = en.player.pos; var a := Vector2(g.x - from.x, g.z - from.z); var b := Vector2(you.pos.x - from.x, you.pos.z - from.z); var la := a.length(); var lb := b.length(); var ok := false
 	var u := clampf(b.dot(a) / maxf(la * la, 0.01), 0.0, 1.0 + 0.6 / maxf(la, 0.6))
 	if (b - a * u).length() < 0.8 and absf(you.pos.y - lerpf(minf(from.y, g.y + 1.2), g.y, minf(u, 1.0))) < 1.7: ok = true
@@ -297,7 +297,9 @@ func places(from: int, b: PackedByteArray) -> void:
 		var e: Enemies.Foe = by.get(b.decode_u16(i))
 		if e != null and e.alive and e.whom == from and not _led(e):
 			var p := _clear(e, Friend.at(b, i + 2)); var dt := clock - e.heard
+			if e.toy: p.y += 0.006   # (to the centimetre: never a hair inside what it stands on, whose edge it would be put out at, KitchenFoes.out_of)
 			e.to_v = _way(e, p, ((p - e.to) / dt).limit_length(14.0)) if e.heard >= 0.0 and dt > 0.02 and dt < 0.6 else Vector3.ZERO
+			e.to_g = Phys.ground_at(p.x, p.y + 0.06, p.z, e.R * 0.5) if e.to_v.y < -0.5 else -INF   # (coming down: no further than what is under it)
 			e.to = p; e.to_yaw = b.decode_u8(i + 8) / 256.0 * TAU; e.heard = clock; e.to_f = b.decode_u8(i + 9); e.to_bs = _words[from].get(b.decode_u8(i + 10), "") if _words.has(from) else ""; e.to_st = _words[from].get(b.decode_u8(i + 11), "") if _words.has(from) else ""
 			if e.to_f & 1 and not e.alert and not e.animal: applying = true; en.alarm(e); applying = false
 			if own != null: own.placed(e)
@@ -339,13 +341,13 @@ func others(e: Enemies.Foe) -> bool: return e.whom != me and e.heard >= 0.0 and 
 ## kept up between two words of it: the way it then faces
 func pull(e: Enemies.Foe, yaw: float) -> float:
 	if not others(e): return yaw
-	var age := clock - e.heard; var g := e.to + e.to_v * minf(age, AHEAD); var was := e.yaw; stats.pulls += 1
+	var age := clock - e.heard; var g := e.to + e.to_v * minf(age, AHEAD); var was := e.yaw; stats.pulls += 1; g.y = maxf(g.y, e.to_g)
 	if clock - e.put_t > 0.6: e.put = e.pos
 	elif age < AHEAD: e.put += e.to_v * minf(clock - e.put_t, AHEAD)
 	e.put_t = clock; var d := g - e.put
 	if d.length_squared() > 9.0: e.put = g; e.yaw = e.to_yaw; stats.snaps += 1
 	else: e.put += d * _k1; e.yaw = lerp_angle(e.yaw, e.to_yaw, _k2)
-	e.pos = e.put
+	e.put.y = maxf(e.put.y, e.to_g); e.pos = e.put
 	return yaw + e.yaw - was
 var _k1 := 0.15; var _k2 := 0.12
 

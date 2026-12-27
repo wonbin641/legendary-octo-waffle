@@ -180,6 +180,7 @@ static func start(e: Enemies.Foe, verb: String, beat: int, wind: float, tel := "
 	var k := e.k; cancel(e)
 	k.verb = verb; k.strike = WaltzClock.strike_at(beat, maxf(0.75, wind) * WaltzClock.BAR); k.vt = 0.0
 	if tel != "": k.tel = LivingFx.telegraph(at, r, float(k.strike) - WaltzClock.game_t, tel, to, half)
+	if tf.en.crew != null and tf.en.crew.own != null: tf.en.crew.own.began(e, verb, tel, at, r, to, half)   # (협동: told to the others, CrewToys)
 ## whether its move's beat has come
 static func due(e: Enemies.Foe) -> bool: return str(e.k.verb) != "" and WaltzClock.game_t >= float(e.k.strike)
 ## seconds to its move's strike (below 0: past it)
@@ -224,7 +225,7 @@ static func hit_you(e: Enemies.Foe, dmg: float, from: Vector3, kb := 0.0, zone :
 ## whether you are within r of `at` on the floor plan, your height and h's overlapping (h: how tall the reach is)
 ## Unseen (바람걸음) your body is where it is all the same: in reach, it is you yourself it has to do with (Enemies.here)
 static func reaches(at: Vector3, r: float, h := 3.0) -> bool:
-	if tf.en.unseen() and _on(tf.en.wind.you, at, r, h): tf.en.here()
+	if (tf.en.unseen() or tf.en.crew != null) and _on(tf.en.body(), at, r, h): tf.en.here()   # (in 협동 too, whomever of us it goes for)
 	return near(at, r, h)
 ## ...and by where it takes you to be, for one making up its mind
 static func near(at: Vector3, r: float, h := 3.0) -> bool: return _on(tf.player, at, r, h)
@@ -259,7 +260,7 @@ static func local_of(e: Enemies.Foe, p: Vector3) -> Vector3:
 ## a heavy blow on the floor near you: the view shakes (Player.shake: trauma, the biggest wins), less the farther off
 static func thud(at: Vector3, k: float, r := 14.0) -> void:
 	if tf == null or tf.player == null: return
-	var p := tf.player; var d := p.pos.distance_to(at)
+	var p := tf.player if tf.en.crew == null else tf.en.crew.you; var d := p.pos.distance_to(at)
 	if d < r: p.shake = maxf(p.shake, k * (1.0 - d / r))
 ## where you are, for a shot: your chest
 static func you() -> Vector3: return tf.player.pos + Vector3(0.0, 1.25, 0.0)

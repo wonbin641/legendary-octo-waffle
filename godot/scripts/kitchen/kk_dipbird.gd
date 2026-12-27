@@ -35,7 +35,7 @@ static func place(_t: ToyFoes, put: Callable, at: Callable) -> void:
 
 # ---------------- its mind ----------------
 static func act(t: ToyFoes, e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float) -> void:
-	var k := e.k; var home: Vector3 = k.home; e.pos.x = home.x; e.pos.z = home.z; KitchenFoes.ground(e, 0.0, 0.0, dt); _cup_out(t.player, e); k.th_to = 0.1; k.len_to = DipArt.LONG; var now := KitchenFoes.now()
+	var k := e.k; var home: Vector3 = k.home; e.pos.x = home.x; e.pos.z = home.z; KitchenFoes.ground(e, 0.0, 0.0, dt); _cup_out(t.player if t.en.crew == null else t.en.crew.you, e); k.th_to = 0.1; k.len_to = DipArt.LONG; var now := KitchenFoes.now()
 	if bool(k.dry): k.rock = maxf(0.0, float(k.rock) - dt * 0.4); k.fill = move_toward(float(k.fill), 0.0, dt * 0.5); return   # (rocking to a stop)
 	match str(k.verb):
 		"peck":

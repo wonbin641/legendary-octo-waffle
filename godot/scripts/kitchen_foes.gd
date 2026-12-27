@@ -197,6 +197,7 @@ static func start(e: Enemies.Foe, verb: String, wind: float, tel := "", at := Ve
 	var k := e.k; cancel(e)
 	k.verb = verb; k.from = now(); k.strike = now() + wind
 	if tel != "": k.tel = LivingFx.telegraph(at, r, wind, tel, to, half)
+	if tf.en.crew != null and tf.en.crew.own != null: tf.en.crew.own.began(e, verb, tel, at, r, to, half)   # (협동: told to the others, CrewToys)
 static func doing(e: Enemies.Foe, verb: String) -> bool: return str(e.k.verb) == verb
 static func due(e: Enemies.Foe) -> bool: return str(e.k.verb) != "" and now() >= float(e.k.strike)
 ## how far through its wind-up it is (0 at its start, 1 as it strikes)
@@ -292,7 +293,8 @@ static func up(e: Enemies.Foe) -> bool: return bool(e.k.get("air", false))
 ## a frame in the air, falling at g: a wall stops it (throws it back by `bounce`), a ceiling too. True as it comes down
 static func flight(e: Enemies.Foe, dt: float, g := 26.0, bounce := 0.0, foot := 0.6) -> bool:
 	var k := e.k; var v: Vector3 = k.v; var y0 := e.pos.y; var lim := Phys.HALF - e.R
-	var res := Phys.move_xz(out_of(e.pos, e.R, e.H), v.x * dt, v.z * dt, e.R, e.H, 0.0); e.pos = res[0]; k.bumped = bool(res[1])
+	var was := out_of(e.pos, e.R, e.H); var res := Phys.move_xz(was, v.x * dt, v.z * dt, e.R, e.H, 0.0); k.bumped = bool(res[1])
+	e.pos = LivingFoes.held(was, res[0], v.x * dt, v.z * dt, e.R, e.H)   # (never out at the far end of what it is in, 1.113.0)
 	if res[1]: v.x *= -bounce; v.z *= -bounce
 	v.y -= g * dt; e.pos.y += v.y * dt
 	var c := Phys.ceil_at(e.pos.x, y0, e.pos.z, e.R * 0.7, e.H)
@@ -325,7 +327,7 @@ static func glide(e: Enemies.Foe, to: Vector3, sp: float, dt: float, ease := 3.0
 		if rd == 0.0: d.y = maxf(d.y, 4.0)   # (up over it)
 		else: d = Vector3(-d.z * rd, minf(d.y, 0.0), d.x * rd).normalized() * 6.0; l = maxf(l, 3.0)
 	var want := d.normalized() * minf(sp, l * ease); var v: Vector3 = k.get("fv", Vector3.ZERO); v = v.lerp(want, 1.0 - exp(-dt * 5.0)); k.fv = v
-	var res := Phys.move_xz(out_of(e.pos, e.R * 0.7, e.H), v.x * dt, v.z * dt, e.R * 0.7, e.H, 0.0); e.pos = res[0]
+	var was := out_of(e.pos, e.R * 0.7, e.H); var res := Phys.move_xz(was, v.x * dt, v.z * dt, e.R * 0.7, e.H, 0.0); e.pos = LivingFoes.held(was, res[0], v.x * dt, v.z * dt, e.R * 0.7, e.H)
 	e.pos.x = clampf(e.pos.x, -lim, lim); e.pos.z = clampf(e.pos.z, -lim, lim)
 	var g := Phys.ground_at(e.pos.x, e.pos.y + 0.2, e.pos.z, e.R * 0.5); var c := Phys.ceil_at(e.pos.x, e.pos.y, e.pos.z, e.R * 0.5, e.H)
 	if res[1]:

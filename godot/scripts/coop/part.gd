@@ -36,6 +36,8 @@ func about(_e: Enemies.Foe) -> Array: return []
 func made(_e: Enemies.Foe, _a: Array) -> void: pass
 ## a blow of yours has just been dealt to one of them
 func struck(_e: Enemies.Foe) -> void: pass
+## one of them has begun a move here, with its warning (the toys: KitchenFoes.start, LivingFoes.start)
+func began(_e: Enemies.Foe, _verb: String, _tel: String, _at: Vector3, _r: float, _to: Vector3, _half: float) -> void: pass
 ## one of us is on his feet again
 func risen(_seat: int) -> void: pass
 ## ...or has left the room

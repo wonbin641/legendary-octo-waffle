@@ -96,7 +96,7 @@ class Foe:
 	# 협동 (Crew, 1.112.0): its number, the same on every copy of the game; whom of us it goes for; how it was made; a twin of another (Crew.crowd);
 	# whose blow it felt last; what was last told of it here; and where the copy that keeps it has it
 	var nid := 0; var whom := 0; var opts := {}; var twin := false; var hurt_by := -1; var hurt_at := -99.0; var told := Vector4.INF; var told_t := -9.0
-	var heard := -1.0; var to := Vector3.ZERO; var to_v := Vector3.ZERO; var to_yaw := 0.0; var to_f := 0; var to_bs := ""; var to_st := ""; var put := Vector3.ZERO; var put_t := -1.0; var to_was := ""; var to_sw := ""; var odd_t := 0.0; var told_w := -1; var again := 0
+	var heard := -1.0; var to := Vector3.ZERO; var to_v := Vector3.ZERO; var to_g := -INF; var to_yaw := 0.0; var to_f := 0; var to_bs := ""; var to_st := ""; var put := Vector3.ZERO; var put_t := -1.0; var to_was := ""; var to_sw := ""; var odd_t := 0.0; var told_w := -1; var again := 0
 	## its body has left the stage for good (sunk into the ground, or the next stage begins): it lets go of what holds on to it in turn, or
 	## neither would ever leave the memory (1.103.0; its sculpted body's Rig lets go of it in the same moment: LionArt.Rig.gone)
 	func gone() -> void: cage = {}; mob = null; herd = null

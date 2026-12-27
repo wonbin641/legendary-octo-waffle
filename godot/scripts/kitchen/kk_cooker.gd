@@ -64,7 +64,9 @@ static func rig(_t: ToyFoes, e: Enemies.Foe, _opts: Dictionary) -> void:
 static func on_top(p: Vector3) -> bool: return p.y > ToyKitchen.COUNTER_Y - 1.0 and p.y < ToyKitchen.COUNTER_Y + 5.0 and absf(p.x) < 23.0 and p.z > -17.0 and p.z < 15.0
 static func hurry(e: Enemies.Foe) -> float: return HURRY if e.hp < e.max_hp * ANGRY else 1.0
 static func room(t: ToyFoes, _dt: float) -> void:   # (it hears how many have been broken, wherever you are)
-	if me != null and me.alive and str(me.k.mode) == "doze" and KitchenFoes.kills >= WAKE_KILLS: _wake(t, me)
+	if me != null and me.alive and str(me.k.mode) == "doze" and KitchenFoes.kills >= roundi(WAKE_KILLS * _more(t)): _wake(t, me)
+## (협동: as many more as there are more of us)
+static func _more(t: ToyFoes) -> float: return t.en.crew.more if t.en.crew != null else 1.0
 static func _wake(t: ToyFoes, e: Enemies.Foe) -> void:
 	var k := e.k
 	if str(k.mode) != "doze": return
@@ -92,7 +94,7 @@ static func act(t: ToyFoes, e: Enemies.Foe, dt: float, dist: float, to: Vector2,
 	if str(k.verb) != "open" and str(k.verb) != "blow": k.p = minf(1.0, float(k.p) + CREEP * w * dt)
 	if float(k.p) >= HALF and not bool(k.hot) and str(k.verb) != "open": k.hot = true; k.cool = 0.0; KitchenFoes.note("hot")
 	if bool(k.hot): _rattle(e, dt)
-	if float(k.p) >= 1.0 and str(k.verb) not in ["blow", "open"]:
+	if float(k.p) >= 1.0 and str(k.verb) not in ["blow", "open"] and (t.en.crew == null or t.en.crew.keeps(e)):   # (협동: by the word of the copy that keeps him)
 		KitchenFoes.start(e, "blow", BLOW.wind, "ring", e.pos + Vector3(0.0, 0.05, 0.0), BLOW.r); k.did = false; LivingFx.sfx_near("toy_k_whistle", e.pos, 1.0); KitchenFoes.note("full")
 	match str(k.verb):
 		"rise":
@@ -219,14 +221,14 @@ static func took(t: ToyFoes, e: Enemies.Foe, dmg: float, at: Vector3, _dir: Vect
 	if str(k.mode) == "doze": _wake(t, e)
 	if str(k.verb) == "open": return dmg if not part.is_empty() else dmg * 1.3   # (a blast reaches its heart too)
 	if cause == "shotgun": _water(e, at); return dmg * SHUT
-	if str(k.verb) != "blow": k.p = minf(1.0, float(k.p) + dmg * SHUT / FULL * (1.5 if KitchenFoes.fire(e, cause) else 1.0))
+	if str(k.verb) != "blow": k.p = minf(1.0, float(k.p) + dmg * SHUT / (FULL * _more(t)) * (1.5 if KitchenFoes.fire(e, cause) else 1.0))
 	return dmg * SHUT
 ## water on it: cooler; once it rattles, so many drops and the lid flies up
 static func _water(e: Enemies.Foe, at: Vector3) -> void:
 	var k := e.k
 	if not bool(k.hot): k.p = maxf(0.0, float(k.p) - 0.012); return
 	k.cool = float(k.cool) + 1.0; k.p = maxf(HALF, float(k.p) - 0.01); LivingFx.sfx_near("toy_k_sizzle", at, 0.8, 0.12); KitchenHaze.steam(at, Vector3.UP, 2.6, 1, 1.4, 0.5)
-	if float(k.cool) >= float(need(e)): _open(e)
+	if float(k.cool) >= float(need(e)) and (KitchenFoes.tf.en.crew == null or KitchenFoes.tf.en.crew.keeps(e)): _open(e)
 static func need(e: Enemies.Foe) -> int: return int(NEED[mini(int(e.k.opened), NEED.size() - 1)])
 static func _open(e: Enemies.Foe) -> void:
 	var k := e.k; KitchenFoes.cancel(e); KitchenFoes.start(e, "open", OPEN); k.opened = int(k.opened) + 1; k.hot = false; k.cool = 0.0; k.lid_v = 11.0; k.laugh = 0.0; e.parts[3].off = false; KitchenFoes.note("opened")

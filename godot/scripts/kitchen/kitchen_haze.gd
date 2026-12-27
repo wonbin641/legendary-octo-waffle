@@ -158,6 +158,7 @@ static func _inside(c: Dictionary, p: Vector3, more := 0.0) -> bool:
 	var o: Vector3 = p - (c.p as Vector3); return Vector3(o.x, o.y * 1.25, o.z).length() < float(c.r) * minf(1.0, 0.4 + float(c.t) * 2.0) + more
 ## fire at `at` (reaching r): a pepper cloud there goes off. Whether one did
 static func spark(at: Vector3, r := 0.3) -> bool:
+	if KitchenFoes.tf != null and KitchenFoes.tf.en.crew != null and not KitchenFoes.tf.en.crew.host: return false   # (협동: a toy's fire lights one on the host's copy, which tells it)
 	for c: Dictionary in clouds:
 		if float(c.lit) < 0.0 and _inside(c, at, r): c.lit = 0.0; return true
 	return false
@@ -171,11 +172,15 @@ static func _bang(t: ToyFoes, c: Dictionary) -> void:
 	for i in 20: flame(at + Vector3(_r(-1, 1), _r(-0.5, 0.8), _r(-1, 1)) * float(c.r) * 0.5, Vector3(_r(-5, 5), _r(0.5, 6), _r(-5, 5)), _r(1.2, 2.4), 0.5)
 	for i in 9: puff(at + Vector3(_r(-1, 1), _r(0, 0.7), _r(-1, 1)), Vector3(_r(-3, 3), _r(1.5, 4), _r(-3, 3)), _r(1.0, 1.7), 0.8, 2.8, Color(0.26, 0.23, 0.2, 0.42), -0.8)
 	LivingFx.sfx("toy_k_dustboom", 1.0, at); LivingFoes.thud(at, 0.7, 20.0); KitchenFoes.note("dust bang")
-	var was := t.en.cause; t.en.cause = "dust"; t.en.splash(at, BOOM.r, BOOM.dmg); t.en.cause = was
+	if not c.has("far"):   # (협동: lit on another's copy, which does the toys their harm: CrewKitchen.bang)
+		var was := t.en.cause; t.en.cause = "dust"; t.en.splash(at, BOOM.r, BOOM.dmg); t.en.cause = was
+		if t.en.crew != null: t.en.crew.own.bang(at)
 	var p := t.player
 	if p != null and p.hp > 0.0 and (p.pos + Vector3(0, 1, 0)).distance_to(at) < float(c.r) + 1.0 and not p.slip(at): p.hurt(BOOM.you, at, "body", true); if not p.firm: p.launch((p.pos - at) * Vector3(1, 0, 1) * 1.2 + Vector3(0, 4.0, 0))
 	for o: Dictionary in clouds:
-		if o != c and float(o.lit) < 0.0 and (o.p as Vector3).distance_to(at) < float(o.r) + float(c.r): o.lit = 0.14
+		if o != c and float(o.lit) < 0.0 and (o.p as Vector3).distance_to(at) < float(o.r) + float(c.r):
+			o.lit = 0.14
+			if c.has("far"): o.far = true
 
 # ---------------- each frame ----------------
 static func tick(t: ToyFoes, dt: float) -> void:
@@ -194,7 +199,9 @@ static func _clouds(t: ToyFoes, dt: float) -> void:
 				if _inside(c, o + d * u) and not Phys.raycast_static(o, d, maxf(u - float(c.r), 0.1)): c.lit = 0.05
 			if not water.is_empty():   # (washed down)
 				var o: Vector3 = water[0]; var d: Vector3 = water[1]; var u := clampf(((c.p as Vector3) - o).dot(d), 0.0, 20.0)
-				if _inside(c, o + d * u): _wash(c)
+				if _inside(c, o + d * u):
+					_wash(c)
+					if t.en.crew != null and not c.has("wet"): c.wet = true; t.en.crew.own.washed(c.p)
 			if float(c.lit) < 0.0:
 				for e in t.en.list:
 					if e.burn_t > 0.0 and e.alive and _inside(c, e.pos + Vector3(0.0, e.H * 0.5, 0.0), 0.3): c.lit = 0.05; break

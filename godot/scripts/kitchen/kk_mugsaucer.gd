@@ -128,8 +128,11 @@ static func _lift(t: ToyFoes, e: Enemies.Foe, dt: float, _dist: float) -> void:
 			if float(k.lt) >= float(LIFT.over): k.ring = -1; KitchenFoes.note("dropped"); k.sq_v = 6.0; _free_cargo(e, Vector3(0.0, -3.0, 0.0)); _back(e); return
 	if c.k.has("held"):   # (hung in the light, turning; not through the side of anything)
 		k.gap = lerpf(float(k.gap), LIFT.up, 1.0 - exp(-dt * 2.4)); var hp := c.pos.lerp(Vector3(e.pos.x, e.pos.y - float(k.gap) - c.H, e.pos.z), 1.0 - exp(-dt * 12.0))
-		var on: Vector3 = Phys.move_xz(KitchenFoes.out_of(c.pos, c.R * 0.8, c.H * 0.8), hp.x - c.pos.x, hp.z - c.pos.z, c.R * 0.8, c.H * 0.8, 0.0)[0]
-		c.pos = Vector3(on.x, maxf(hp.y, Phys.ground_at(on.x, c.pos.y, on.z, c.R * 0.5)), on.z); c.yaw += dt * 1.6; c.vy = 0.0; c.k.held = int(k.id)
+		var was := KitchenFoes.out_of(c.pos + Vector3(0.0, 0.01, 0.0), c.R * 0.8, c.H * 0.8); var dx := hp.x - c.pos.x; var dz := hp.z - c.pos.z
+		var on := LivingFoes.held(was, Phys.move_xz(was, dx, dz, c.R * 0.8, c.H * 0.8, 0.0)[0], dx, dz, c.R * 0.8, c.H * 0.8)
+		# (nor up through the table over it, nor down into the one it hangs over: once in it, it would come out at the table's far end, 1.113.0)
+		var top := Phys.ceil_at(on.x, c.pos.y, on.z, c.R * 0.8, c.H * 0.8) - c.H
+		c.pos = Vector3(on.x, maxf(minf(hp.y, top), Phys.ground_at(on.x, c.pos.y + 0.3, on.z, c.R * 0.5)), on.z); c.yaw += dt * 1.6; c.vy = 0.0; c.k.held = int(k.id)
 static func _in_way(c: Enemies.Foe, d: Vector2) -> bool:
 	return [0.6, 1.6, 2.8].any(func(f: float) -> bool: return Phys.collide_at(c.pos.x + d.x * f, c.pos.y + 0.05, c.pos.z + d.y * f, c.R, c.H) != null)
 static func _back(e: Enemies.Foe) -> void: e.k.st = "fly"; e.k.lift_t = KitchenFoes.now() + KitchenFoes.rng.randf_range((LIFT.rest as Vector2).x, (LIFT.rest as Vector2).y); KitchenFoes.done(e, 1.2)
@@ -140,14 +143,17 @@ static func _soak(e: Enemies.Foe, dir: Vector3) -> void:
 	if str(k.st) == "spin": return
 	_free_cargo(e); KitchenFoes.cancel(e); k.st = "spin"; k.sp_t = 0.0; k.erase("fall"); k.v = Vector3(dir.x, 0.0, dir.z).normalized() * 3.5 + Vector3(0.0, 2.6, 0.0); k.wsp = 9.0; KitchenFoes.note("slipped"); LivingFx.sfx_near("toy_k_slip", e.pos, 1.0)
 static func _slip(t: ToyFoes, e: Enemies.Foe, dt: float) -> void:
+	var own: bool = t.en.crew == null or t.en.crew.keeps(e)   # (협동: what it comes down on, and it itself, are broken by the copy that keeps it)
+	if e.k.has("down") and not own: return
 	var k := e.k; k.sp_t = float(k.sp_t) + dt; k.wsp = minf(26.0, float(k.wsp) + dt * 14.0); e.yaw += float(k.wsp) * dt; var tt := float(k.sp_t); var a := tt * 7.0
 	k.v = (k.v as Vector3) + Vector3(cos(a), 0.0, sin(a)) * 14.0 * dt
 	if KitchenFoes.fx_rng.randf() < dt * 22.0: KitchenBreak.burst(t.brk, KitchenFoes.world_of(e, Vector3(0.0, 0.4, 0.0)), Color(0.7, 0.88, 1.0), 2, 4.0, 0.045)
 	if KitchenFoes.flight(e, dt, 7.0 + 8.0 * tt, 0.6) or tt > 5.0:
 		var at := e.pos; KitchenFoes.note("crashed"); LivingFoes.thud(at, 0.5, 18.0); KitchenFoes.dust(at, 9, 3.4)
-		for o: Enemies.Foe in t.en.list.duplicate():
+		for o: Enemies.Foe in t.en.list.duplicate() if own else []:
 			if o != e and o.alive and o.pos.distance_to(at) < float(SPIN.r) + o.R: t.en.cause = ""; t.en.damage(o, SPIN.dmg, o.pos + Vector3(0.0, o.H * 0.5, 0.0), (o.pos - at).normalized(), false)
 		if KitchenFoes.reaches(at, 1.7, 2.0): KitchenFoes.hit_you(e, SPIN.you, at, 5.0)
+		if not own: e.k.down = true; return
 		t.en.cause = "shotgun"; t.en.damage(e, e.hp + 1.0, at + Vector3(0.0, 0.5, 0.0), Vector3.DOWN, false)
 static func stunned(_t: ToyFoes, e: Enemies.Foe, dt: float) -> void: KitchenFoes.glide(e, e.pos, 1.0, dt)
 
