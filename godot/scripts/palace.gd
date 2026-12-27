@@ -18,6 +18,7 @@ const LIFT := Vector2(0, -177); const LIFT_R := 2.9            # the lift, its h
 const RIDE := 12.0                                             # ...and how long it is about it (s)
 const DECK := 23.0                                             # the deck: so far each way from the lift
 const THRONE := Vector3(0, 13.5, -143.0)
+const POTIONS := [Vector3(9.0, F1, 63.0), Vector3(10.0, F2, -71.0)]   # the owner's: "8-1에는 물약만 놓아": one by the great hall's door, one at the top of the stair before the throne hall; each there once, until the stage is begun again
 const FLEE := 0.5                                              # what is left of his health as he takes the lift
 
 var world: World; var G: Node3D; var R := RandomNumberGenerator.new()
@@ -522,6 +523,8 @@ func populate(put: Callable, B: Dictionary) -> void:
 		for q: Array in [[62, 28], [104, 8], [74, -40], [110, -44]]: post.call(s * q[0], F1, float(q[1]), -s * PI * 0.5)         # the wings
 		for q: Array in [[78, -104], [100, -116]]: post.call(s * q[0], F2, float(q[1]), -s * PI * 0.5)                          # the galleries
 		for q: Array in [[14, -92], [40, -104], [16, -114], [38, -130], [9, -128]]: post.call(s * q[0], F2, float(q[1]), 0.0, "smg" if q[0] == 40 else "rifle")   # his own guard
+
+	if game != null and game.loot != null: for p: Vector3 in POTIONS: game.loot.drop("hp", p.x, p.z, p.y)
 
 var _wings_in: Array = []      # (what the two wings hold: not drawn from the square nor from the deck, where no door of theirs shows)
 func update(dt: float) -> void:

@@ -1,6 +1,6 @@
 extends Node
 ## Stage 8-1 played through by a bot on its feet, never invincible, to see how hard it is ((다음 버전)). Not a test. Headless, in a minute or so:
-## godot --headless --path godot res://tests/palace_bot.tscn -- --mode=easy|hard --skill=0..1 --seed=1 [--coins=5] [--secs=1200] [--rush] [--sweep: the square cleared to the last man] [--trace]
+## godot --headless --path godot res://tests/palace_bot.tscn -- --mode=easy|hard --skill=0..1 --seed=1 [--coins=5] [--secs=1200] [--rush] [--sweep: the square cleared to the last man] [--trace] [--bare: the stage's potions taken away first]
 ## It carries what a player a few stages in has (an AR-7, a helmet, a whole vest) and goes the way anybody would: up the square, through the
 ## great gate, the hall and the stair to him, and after him up the lift. skill: how soon it notices somebody, how fast it turns and how near
 ## the mark it aims. It shoots whoever it sees, gets behind a planter or a pillar when it is hurt or has to load, goes for the potions
@@ -20,6 +20,7 @@ func _go() -> void:
 	Store.save.owned.push_back("rifle"); Store.save.loadout[2] = "rifle"; Store.save.items.helmet = 1; Store.save.items.vest = 10; Store.fix_save()
 	seed(int(args.get("seed", "1"))); R.seed = int(args.get("seed", "1")); main.command("start 28"); if main.state == "cutscene": main.cut.finish()
 	if main.guns.slots.has("rifle"): main.guns.switch_to("rifle")
+	if args.has("bare"): main.loot.clear()
 	await play(); get_tree().quit()
 
 func _sees(eye: Vector3, e: Enemies.Foe) -> bool: return Phys.line_of_sight(eye, _chest(e)) or Phys.line_of_sight(eye, e.pos + Vector3(0, e.H * 0.88, 0))
@@ -40,7 +41,7 @@ func _behind(pl: Player, foe: Vector3, r: float) -> Vector3:
 
 func play() -> Dictionary:
 	var pl: Player = main.player; var g: Game = main.game; var guns: Guns = main.guns; var P: Palace = main.world.palace; var skill := float(args.get("skill", "0.6")); var coins := int(args.get("coins", "5"))
-	main.look_mode = "drag"; guns.look_mode = "drag"; var n := 0; var foe: Enemies.Foe = null; var react := 0.0; var notice := 0.0; var off := Vector2.ZERO; var hp0 := pl.hp; var shot_at := -9.0; var hurts := 0.0; var burst := 0.0; var at := 0; var part := 0; var falls := []; var parts := []; var was := {"t": 0.0, "hurt": 0.0, "k": 0}; var hide := Vector3.INF; var hide_t := 0.0; var strafe := 0.0; var side := 0.0; var path := Vector2.ZERO; var path_t := 0.0; var fell := false; var t1 := Time.get_ticks_msec(); var stuck := 0.0; var last := pl.pos; var most := 0; var calm := 0.0; var close := 0.0; var dry := -1.0; var wait_ := 0.0; var rush := args.has("rush")
+	main.look_mode = "drag"; guns.look_mode = "drag"; var n := 0; var foe: Enemies.Foe = null; var react := 0.0; var notice := 0.0; var off := Vector2.ZERO; var hp0 := pl.hp; var shot_at := -9.0; var hurts := 0.0; var burst := 0.0; var at := 0; var part := 0; var falls := []; var parts := []; var was := {"t": 0.0, "hurt": 0.0, "k": 0}; var hide := Vector3.INF; var hide_t := 0.0; var strafe := 0.0; var side := 0.0; var path := Vector2.ZERO; var path_t := 0.0; var fell := false; var t1 := Time.get_ticks_msec(); var stuck := 0.0; var last := pl.pos; var most := 0; var calm := 0.0; var close := 0.0; var dry := -1.0; var wait_ := 0.0; var rush := args.has("rush"); var drunk := []
 	var mark := func(name_: String) -> void:
 		var s := float(g.stats.time); parts.push_back([name_, roundi(s - float(was.t)), roundi(was.hurt), int(g.kills) - int(was.k)]); was.t = s; was.k = int(g.kills); was.hurt = 0.0
 	while float(g.stats.time) < float(args.get("secs", "900")) and Time.get_ticks_msec() - t1 < int(args.get("ms", "85000")):
@@ -104,6 +105,7 @@ func play() -> Dictionary:
 				if wait_ < 0.0: path = Vector2(0, 1)
 			elif P.phase == "deck" and not up and wait_ < 0.0: wait_ += DT; path = Vector2(0, 1); path_t = 0.0
 			elif path_t <= 0.0: path_t = 0.4; path = _toward(pl, to)
+			if up and calm > 2.0: path = Vector2(to.x - pl.pos.x, to.z - pl.pos.z).normalized().rotated(1.25 if fmod(calm, 8.0) < 5.0 else -1.25)      # (a pillar of the deck between the two of them: round it. It stood there for good, and he on the other side)
 			go = path
 			if path != Vector2.ZERO: pl.yaw += clampf(wrapf(atan2(-path.x, -path.y) - pl.yaw, -PI, PI), -0.16, 0.16)
 			pl.pitch = move_toward(pl.pitch, 0.0, 0.05); main.pad_sprint = now - shot_at > 4.0 and foe == null
@@ -117,12 +119,13 @@ func play() -> Dictionary:
 		burst += DT if fire or burst < 0.0 else -minf(burst, DT); if burst > lerpf(0.7, 0.45, skill): burst = -lerpf(0.35, 0.18, skill)
 		var held := guns.trigger; guns.trigger = fire and burst > 0.0 and (guns.cur != "pistol" or n % 6 < 3); if guns.trigger and not held: guns.trigger_edge = true
 		guns.ads_held = see and far > 9.0 and not rush
-		main.tick(DT); n += 1
+		var lay: int = g.loot.list.size(); var low := pl.hp; main.tick(DT); n += 1
+		if g.loot.list.size() < lay: drunk.push_back([roundi(now), roundi(pl.pos.z), roundi(low)])
 		if P.boss != null or main.state == "playing":
 			if part < PARTS.size() and pl.pos.z < float(PARTS[part][1]): mark.call(PARTS[part][0]); part += 1
 			elif part == PARTS.size() and P.phase == "deck": mark.call("him"); part += 1
 		if args.has("trace") and n % 90 == 0: print("  %5.1f s at %.0f,%.0f,%.0f hp %.0f kills %d | foe %s | cover %s | gun %d/%s | %s at %d joy %s | him %s hp %.0f" % [now, pl.pos.x, pl.pos.z, pl.pos.y, pl.hp, g.kills, "%.0f m %s" % [far, "seen" if see else ""] if foe != null else "-", str(hide.round()) if hide.is_finite() else "-", guns.st().mag, str(guns.st().reserve), P.phase, at, str(main.joy.round()), str(P.boss.pos.round()) if P.boss != null else "-", P.boss.hp if P.boss != null else 0.0])
 		if n % 300 == 0: await get_tree().process_frame
 	mark.call("deck" if part > PARTS.size() else "(stopped)"); var won: bool = str(g.result) == "clear"
-	print("PALACE %s mode %s skill %.2f%s seed %s: %.0f s, killed %d, hurt %.0f, falls at %s, shots %d hits %d, the rifle empty at %.0f s, most seen at once %d | [part, seconds, hurt, killed] %s" % ["WON" if won else ("FELL" if fell else "(still on)"), Store.mode(), skill, " rushing" if rush else "", str(args.get("seed", "1")), g.stats.time, g.kills, hurts, str(falls), guns.shots, guns.hits, dry, most, str(parts)])
+	print("PALACE %s mode %s skill %.2f%s seed %s: %.0f s, killed %d, hurt %.0f, falls at %s, shots %d hits %d, the rifle empty at %.0f s, most seen at once %d, potions [when, how far north, health then] %s | [part, seconds, hurt, killed] %s" % ["WON" if won else ("FELL" if fell else "(still on)"), Store.mode(), skill, " rushing" if rush else "", str(args.get("seed", "1")), g.stats.time, g.kills, hurts, str(falls), guns.shots, guns.hits, dry, most, str(drunk), str(parts)])
 	return {"won": won, "falls": falls, "time": float(g.stats.time), "parts": parts}

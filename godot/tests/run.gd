@@ -28954,6 +28954,24 @@ func _palace() -> void:
 			Phys.update_flow(to.x, to.y); for from_: Vector2 in [Vector2(sd * 62, 28), Vector2(sd * 112, 46), Vector2(sd * 112, -54), Vector2(sd * 54, -54), Vector2(sd * 90, 46)]: if Phys.flow_dir(from_.x, from_.y) == Vector2.ZERO: routes.push_back([from_, to])
 	Phys.update_flow(pl.pos.x, pl.pos.z)
 	check("who serves in the banquet hall and sits in the war room stand by their work with their hands up, fifteen of them, in nobody's way and nobody's target; and there is a way between the desks and the tables from every corner to the door and the stair", P.staff.size() == 15 and shut_in.is_empty() and routes.is_empty(), [P.staff.size(), shut_in, routes])
+	# ---- the two potions ((다음 버전), the owner's: "8-1에는 물약만 놓아")
+	var lt: Loot = S.lt; lt.take = gm.take_loot; var pots := func() -> Array: return lt.list.map(func(L): return [L.kind, (L.g as Node3D).position])
+	var laid: Array = pots.call(); var astray := []
+	for q: Array in laid:
+		var at_: Vector3 = q[1]; var floor_ := Phys.ground_at(at_.x, at_.y, at_.z, 0.2)
+		if q[0] != "hp" or absf(at_.y - 0.5 - floor_) > 0.05 or not P.walkable(at_.x, at_.z) or Phys.box_at(at_.x, at_.z, 0.36, floor_ + 0.4, floor_ + 1.7): astray.push_back(q)
+	Phys.update_flow(w.start.x, w.start.z); for q: Array in laid: if Phys.flow_dir(q[1].x, q[1].z) == Vector2.ZERO: astray.push_back([q, "no way to it"])
+	Phys.update_flow(pl.pos.x, pl.pos.z); var drunk := []
+	for q: Array in laid:
+		pl.pos = Vector3(q[1].x, q[1].y - 0.5, q[1].z); pl.hp = pl.max_hp; var n := lt.list.size(); lt.update(1.0 / 30.0); var kept_ := lt.list.size() == n
+		pl.hp = 400.0; lt.update(1.0 / 30.0); var got_ := pl.hp; lt.update(1.0 / 30.0); drunk.push_back([kept_, got_, pl.hp, lt.list.size() == n - 1])
+	var none_left := lt.list.is_empty()
+	check("two potions lie in 8-1, and nothing else to pick up: one before the great hall's door, past the square, one before the throne hall; on floors one can walk to from the gate, left where they are by who is whole, each a tenth of one's health, once",
+		laid.size() == 2 and astray.is_empty() and laid[0][1].z < Palace.TERRACE and laid[0][1].z > Palace.BS and laid[1][1].z < -47.0 and laid[1][1].z > -74.0 and drunk == [[true, 500.0, 500.0, true], [true, 500.0, 500.0, true]] and none_left, [laid, astray, drunk, none_left])
+	gm.begin(Store.ST_PALACE); P = w.palace; guards = en.list.filter(func(e) -> bool: return not e.boss); B = P.boss; var back: Array = pots.call()
+	check("begun again, both potions are back in their places", back.size() == 2 and range(2).all(func(i: int) -> bool: return back[i][1].distance_to(laid[i][1]) < 0.12), [back, laid])
+	cam.make_current(); cam.global_position = Vector3(0, Palace.F3 + 1.6, -177); await get_tree().process_frame; await get_tree().process_frame
+	check("up on the deck, 560 metres high, the shadows' layer is as it always was: only stage 8's thins out from above", w._shade_k == 1.0 and w.shadow_layer.visible == not Gfx.fplus, [w._shade_k, w.shadow_layer.visible])
 	pl.invuln = 1e9; pl.pos = Vector3(0, Palace.F2, -90); var sim := func(sec: float) -> void: for i in roundi(sec * 30.0): cam.global_position = pl.pos + Vector3(0, 1.6, 0); gm.update(1.0 / 30.0); en.update(1.0 / 30.0, 0.0)
 	sim.call(2.0); B.pos.z = -60.0; sim.call(0.1); var held := B.pos.z <= -77.9
 	for e in guards.slice(0, 50): en.damage(e, 1e5, e.pos, Vector3(0, 0, -1), false)
