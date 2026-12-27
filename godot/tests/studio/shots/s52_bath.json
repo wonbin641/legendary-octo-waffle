@@ -1,0 +1,6 @@
+{"note": "5-2: the bathroom", "stage": 19, "seed": 1, "from": 6, "who": "man",
+ "shots": [
+  {"kind": "follow", "secs": 2.5, "up": 2.0},
+  {"kind": "orbit", "secs": 2.5, "on": "enemy", "turn": 70, "slow": 0.35, "dof": true},
+  {"kind": "hero", "secs": 2, "turn": 50}
+ ]}

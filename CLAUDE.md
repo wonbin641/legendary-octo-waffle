@@ -8,10 +8,29 @@
   - 사람이 읽는 곳은 모두 새 제목입니다(창과 화면, 설치 파일, 앱, 웹 페이지, 코인 상점의 결제 화면, 릴리스, 아티팩트). `run.tscn -- --only=name`이 봅니다.
   - 이름이 아니라 주소나 자리인 것은 그대로 둡니다: `Yarr07-Setup.exe`·`Yarr07.apk`·`Yarr07.exe`, 받는 주소, 설치 폴더와 제거 목록의 자리(`Yarr07`), 앱의 고유 이름(`app.yard07.game`). 바꾸면 옛 판 위에 업데이트로 깔리지 않습니다.
   - **저장 폴더의 이름(`Yarr! 07`)은 절대 바꾸지 않습니다**(`project.godot`의 `custom_user_dir_name` 두 줄). Godot는 PC의 저장 폴더를 게임 이름으로 만들어서, 이 두 줄이 없으면 모두의 저장이 사라진 것처럼 보입니다. 웹판의 저장은 브라우저의 `yarr07.godot.save`라 이름과 상관없지만, 이 열쇠도 바꾸지 않습니다.
-  - 영어 제목은 주인이 아직 정하지 않았습니다. 지어서 쓰지 않습니다(스팀에 올릴 때 필요하니 그때 묻습니다).
-- **이 게임의 전체 설정** (이 판의 주인이 정함, 1.108.0, C-28): 주인의 말 "이 게임의 전체 설정을 알려줄게. 2028년 가상현실로 들어갈수있는 VR기기가 나오고 2028년 국군은 훈련에 가상현실과 증강현실을 사용하게 됨."
-  - 스테이지, 적, 대사, 브리핑, 컷씬, 도감, 스토어 글을 새로 쓸 때 이 설정과 어긋나지 않게 합니다.
-  - 주인이 말한 것은 여기까지입니다. 플레이어가 누구인지, 스테이지들이 훈련 속의 일인지 같은 것은 정해진 것처럼 쓰지 말고 주인에게 묻습니다. 1.108.0의 게임 안에는 이 이야기가 아직 나오지 않습니다.
+  - **영어 이름은 "Military Service Online: Yarr07"입니다** (이 판의 주인이 정함, 1.111.0 뒤(12월 27일), C-35): 주인의 말 "국방온라인 : 야르07의 영문이름은 military service online : yarr07 이야." 대문자와 쌍점의 자리는 한국어 제목에 맞춰 이 판이 다듬었습니다. 스팀처럼 영어 이름이 필요한 곳에 쓰고, 게임 화면과 설치 파일의 이름은 한국어 그대로입니다. 다른 영어 이름을 짓지 않습니다. 옛 영어 이름(Yarr 07)이 남아 있던 두 곳(PayPal로 살 때의 영어 글 `server/src/shop.js`, 아티팩트의 검색 설명 `tools/build_godot.sh`)은 1.112.0에 바꿨습니다.
+- **이 게임의 이야기** (이 판의 주인이 정함, 1.111.0 뒤(12월 27일), C-35; 2028년의 설정은 1.108.0, C-28): 스테이지, 적, 대사, 브리핑, 컷씬, 도감, 스토어 글을 새로 쓸 때 여기에 맞춥니다. 주인의 말 그대로, 지금 게임이 이것과 다른 곳, 주인이 아직 말하지 않은 것은 `godot/STORY.md`에 있습니다.
+  - **배경**: 2028년 초에 가상세계로 완전히 들어가는 완전몰입형 가상현실이 나오고, 2028년 말에 국방부가 장병들의 훈련에 가상현실과 증강현실을 도입하기로 합니다.
+  - **국방기어**: 장병 모두가 받습니다. 쓰면 증강현실이나 가상현실을 체험합니다. 게임을 각자의 국방기어에 내려받아 저장하고 실행하며, 충전해서 12시간쯤 씁니다.
+  - **하루**: 오전에는 국방기어를 쓰고 증강현실로 가상의 적을 보며 실제 훈련을 하고, 오후에는 침대에 누워 가상현실에서 훈련합니다.
+  - **매달 하나의 게임**: 국방부가 매달 새 훈련 프로그램을 발표합니다. 장병들이 게임을 좋아하는 나이이고 훈련 효과가 커서 게임으로 만듭니다. 장병들은 게임에서 번 돈만큼 실제 월급을 받습니다.
+  - **2029년 3월의 게임이 야르07입니다.** 게임을 깨면 총 1000만 원을 받을 수 있다는 소식에 장병들이 놀라고, 모두가 끝까지 깨고 싶어 합니다.
+  - **주인공**은 봉준서 일병입니다(코드에서는 `Game.HERO`). 놀라운 재능으로 스테이지 6까지 막힘없이 깹니다.
+  - **2029년 3월 8일 오후 1시**: 여느 때처럼 점심을 먹고 침대에 누워 야르07에 접속하는데, 공습경보 사이렌이 울리고 북한이 공습한다는 방송이 나옵니다. 정신없이 국방기어를 쓴 채 총을 들고 발칸으로 달려가고, 이상하게도 게임에서만 얻었던 능력을 쓸 수 있게 됩니다. 싸움을, 그리고 전쟁을 승리로 이끌게 될지는 **선택에 따라 달라집니다**.
+  - 이 세션의 풀이: 스테이지 1~6은 가상현실 속의 훈련 게임이고, 최종장은 게임 밖에서 벌어지는 전쟁입니다. 능력을 쓸 수 있는 까닭, 무엇을 선택하고 결말이 어떻게 갈리는지는 주인이 아직 말하지 않았으니 지어내지 않고 묻습니다. "번 돈이 월급"은 이야기 속의 일이라, 스토어 글과 광고에서 플레이어가 진짜 돈을 받는 것처럼 읽히지 않게 씁니다.
+- **협동의 법칙** (이 판의 주인이 정함, 1.111.0 뒤(12월 27일), C-35와 C-36): 협동을 고칠 때, 그리고 협동이 함께 쓰는 것(저장, 기록, 코인, 돈, 적의 수와 체력)을 고칠 때 지킵니다. C-36의 말: "협동부터 만들어. 단순해. 아군끼린 공격이 되지 않는다. 로켓런쳐는 아군도 데미지를 입는다. 2명이면 적군 수 1.5배,체력1.5배이고 3명이면 적군 수2배,체력2배이고 4명이면 적군 수 2.5배,체력2.5배이다. 응애와 거인의 부인은 방장1명에게만 나온다. 스테이지를 시작한 이후엔 서로에게 코인이나 돈을 줄 수 없다. 코인은 한 사람을 부활시킬 수만 있다. 깨면 얻는 돈의 총량은 달라지지 않는다. 즉 1인모드 전부깨서 1000만원얻지만 4인모드로 다깨도 1000만원이다."
+  1. **최대 4명**: 이야기에서는 국방부가 분대의 협동을 위해 열어 준 것입니다. 5명부터는 게임 균형과 기술의 문제로 막습니다.
+  2. **스테이지마다 따로**: 스테이지마다 몇 명이 함께 깨든 깬 것으로 인정합니다. 스테이지 1은 혼자, 2는 셋이, 3은 넷이, 그 뒤 최종장까지 넷이 깨도 됩니다.
+  3. **깬 것은 방장의 게임뿐**: 게임은 저마다 자기 국방기어의 메모리에 저장됩니다. a, b, c, d가 힘을 합쳐 a의 게임을 깨면 a의 게임만 깬 것이 되고, b, c, d의 게임은 그대로입니다. 돈도 a에게만 들어옵니다.
+  4. **나눠 주기**: 방장은 팀원들에게 돈과 코인을 나눠 줄 수 있습니다. 팀원이 쓰지 않은 돈과 코인은 그 팀원이 로그아웃할 때 저절로 방장에게 돌아옵니다. 나눠 주는 것은 스테이지를 시작하기 전까지입니다. 시작한 뒤에는 돈도 코인도 서로 줄 수 없습니다(C-36).
+  5. **기록**: 깬 스테이지에는 누가 코인을 몇 개 썼는지 한 사람씩, 코인을 모두 몇 개 썼는지, 몇 분이 걸렸는지를 남깁니다.
+  6. **게임 밖의 풍습**: 게임을 잘하는 사람은 다른 사람의 게임이나 어려워하는 스테이지를 깨 주고 오프라인으로 돈이나 선물을 받기도 합니다. 이야기 속의 일이라 게임에 그런 기능을 넣지는 않습니다(이 세션의 풀이).
+  7. **아군은 다치지 않습니다**: 아군끼리는 공격이 되지 않습니다. **로켓런처의 폭발만** 아군도 다칩니다.
+  8. **적의 수와 체력**: 2명이면 수 1.5배·체력 1.5배, 3명이면 2배·2배, 4명이면 2.5배·2.5배입니다. 보스는 하나 그대로이고 체력만 늘립니다(이 세션의 풀이).
+  9. **응애와 거인의 부인은 방장 한 사람에게만** 나옵니다. 거인의 부인은 C-ㄹ의 `stage5` 브랜치에 있는 안내자입니다(합칠 때 `Coop.host_only()`를 묻게 함).
+  10. **코인 하나는 한 사람만** 일으킵니다. 쓴 사람이 일어나고, 다른 사람은 일으키지 못합니다.
+  11. **돈의 총량은 그대로**: 깨서 얻는 돈의 합은 사람 수와 상관없이 혼자 깰 때와 같습니다. 적이 많아진 만큼 하나에 주는 돈을 나눕니다.
+  - 만든 것(1.112.0부터, PC 다운로드판에만): 되는 스테이지는 `Crew.PLAYED`에, 어떻게 되는지와 새 스테이지를 더하는 법은 `godot/README.md`의 "협동"에, 이 세션이 대신 정한 것은 `godot/STORY.md`에 있습니다. 혼자 하는 게임은 하나도 달라지지 않아야 합니다: 협동의 코드는 모두 `crew != null`, `co.on()`, `Store.away` 뒤에 있습니다.
 - 지금 만드는 것은 `godot/`의 **Godot 4.7(GDScript) 판**입니다. 브라우저판(`src/`, three.js)을 옮긴 것이고, 스테이지 5·6 등은 Godot판에만 있습니다.
 - 웹판(`godot-web/`), Windows 설치 파일(GitHub 릴리스의 `Yarr07-Setup.exe`; 1.100.0까지는 `download/`), Android 앱(GitHub 릴리스의 `Yarr07.apk`, 1.107.0부터 테스트용; 1.81.0까지는 `download/`)은 같은 코드에서 내보내기 설정(`godot/export_presets.cfg`)만 바꿔 만듭니다.
 - **PC에서만 서비스** (이 판의 주인이 정함, 1.81.0 뒤(12월 17일)): 주인의 말 "이제 야르07은 Pc에서만 서비스할 생각이니까 모바일앱은 더이상 만들지 말고. 하지만 삭제는하지마."
@@ -40,7 +59,8 @@
   - 게임의 설정에도 "자동(60Hz에 맞춤)"처럼 똑같이 적혀 있습니다(`Ui.GFX`). 그 아래에 이 말도 있습니다(`Ui.GFX_SAY`): "자동은 초당 60프레임, 프레임 우선은 모니터 주사율만큼의 프레임이 나오는 가장 좋은 단계를 스스로 고릅니다. 60Hz 모니터에서는 둘이 같습니다."
   - 기준을 바꾸면 이 표와 게임의 글을 함께 고칩니다. 서로 다르면 시험(`run.tscn -- --only=ladder`)이 실패합니다. 표의 칸은 게임의 말로 시작하고, 덧붙일 말은 마침표 뒤에 적습니다. 네 카드(GeForce)의 이름은 GTX가 아니라 RTX라서 RTX로 적었습니다.
   - "144Hz로 원활히"의 잣대(주인이 말한 것은 144Hz까지이고 나머지는 세션이 정함): 1920 × 1080 창에서 초당 144프레임(한 프레임 6.9 ms)이 나오고, 싸움이 붐벼도 120 아래로 내려가지 않는 것. 단계를 이보다 무겁게 만드는 그림은 그 위 단계에 넣습니다. 1.109.0까지는 초당 60프레임(붐벼도 50)을 잣대로 보았습니다(매우 높음만, C-28).
-  - **아직 어느 카드에서도 재지 못했습니다.** 클라우드 세션에는 그래픽 카드가 없습니다. 그 카드가 있는 컴퓨터에서 F3을 눌러 찍은 화면이 있어야 압니다. 확인하지 못했으면 보고서에 그렇게 적습니다.
+  - **RTX 4060에서 쟀습니다: "높음"은 기준을 지켰습니다** (주인의 컴퓨터, 1.107.0, 2026-12-26; 표는 `godot/tests/studio/PC_BENCH.md`): 잰 네 스테이지(1, 2, 3, 5-3)에서 초당 210~292장이고, 느린 1%의 프레임도 초당 122장보다 빨랐습니다. "최고"는 18~57장입니다(사양과 상관없는 단계라 기준에 어긋나는 것은 아님).
+    - 아직 재지 못한 것: 나머지 세 카드(RTX 5060·3060·2060)와 더 약한 컴퓨터, 다른 스테이지(특히 붐비는 2-1, 3-1, 5-1, 최종장2), 1.107.0 뒤의 코드. 클라우드 세션에는 그래픽 카드가 없습니다. 그 컴퓨터에서 `bash godot/tests/studio/studio.sh bench <스테이지> <화질>`로 재거나, F3을 눌러 찍은 화면이 있어야 압니다. 확인하지 못했으면 보고서에 그렇게 적습니다.
   - 144Hz는 프로세서도 맞춰야 합니다. 그림 없이 게임의 셈만으로 붐비는 여섯 곳(1, 2-1, 3-1, 5-1, 5-3, 최종장2)의 느린 프레임이 클라우드의 컴퓨터에서 7~8 ms입니다(`godot/README.md`의 "화질 기준"). 적이나 장치를 더하면 이 시간도 봅니다(`tests/bench.tscn`을 그림 없이).
   - 자동과 프레임 우선은 단계가 아니라 단계를 스스로 고르는 것이고, 다른 것은 몇 프레임에 맞추느냐뿐입니다(1.110.0, C-33). 둘 다 낮음부터 최고까지 오르내립니다. 그래서 144Hz 모니터의 프레임 우선은 위의 표대로 그 카드의 단계를 찾아갑니다(RTX 5060이면 매우 높음). 1.109.1까지는 둘 다 60에 맞추고 프레임 우선만 보통까지였습니다. 프레임 우선이 낮음보다 낮은 화질인 것은 아닙니다.
     - 프레임 제한을 걸거나 60Hz보다 느린 모니터면 그만큼에 맞춥니다. 모니터가 주사율을 알려 주지 않으면 60입니다.
@@ -141,7 +161,7 @@
 - 사용자가 요청한 동작으로 바뀐 경우에만 기대값을 고칠 수 있습니다. 그때는 보고서에 적습니다.
 - 새 기능에는 시험을 더합니다(보통 `godot/tests/run.gd`).
 - **최종 시험 (이 판의 주인이 정함, 1.74.0 뒤; 앞으로도 계속 적용하는 규칙)**: 50번 넘게 돌고 한 번도 실패하지 않은 시험은 `godot/tests/final/`의 최종 시험으로 옮깁니다. 한 번 옮기고 끝나는 것이 아니라 시험이 50번을 채울 때마다 옮깁니다. 최종 시험은 주인이 "최종 테스트 돌려"라고 할 때와, 중간 숫자가 30의 배수인 버전에서 대규모 시험을 돌릴 때(아래 "어떤 시험을 돌릴지") 돌리고, 그 밖에는 돌리지 않습니다.
-  - 돌리기: `godot --headless --path godot res://tests/final/final.tscn` (1,565개, 5분쯤), 조준 시험의 최종 시험 `xvfb-run ... res://tests/final/final_aim.tscn` (14개, 진짜 창 필요), 손가락 시험의 최종 시험 `xvfb-run ... res://tests/final/final_touch.tscn` (24개, 2400 × 1080 창; 1.90.0), 자동 플레이의 최종 시험 `godot --headless --path godot res://tests/final/final_fight.tscn` (6개, 1분쯤; 1.101.0), 웹판 소리 시험의 최종 시험 `node godot/tests/web_sound.js --final` (21개, 5분쯤; 1.108.0). 무엇을 옮겼고 어떻게 셌는지는 `godot/tests/final/README.md`.
+  - 돌리기: `godot --headless --path godot res://tests/final/final.tscn` (1,576개, 5분쯤), 조준 시험의 최종 시험 `xvfb-run ... res://tests/final/final_aim.tscn` (14개, 진짜 창 필요), 손가락 시험의 최종 시험 `xvfb-run ... res://tests/final/final_touch.tscn` (24개, 2400 × 1080 창; 1.90.0), 자동 플레이의 최종 시험 `godot --headless --path godot res://tests/final/final_fight.tscn` (6개, 1분쯤; 1.101.0), 웹판 소리 시험의 최종 시험 `node godot/tests/web_sound.js --final` (21개, 5분쯤; 1.108.0). 무엇을 옮겼고 어떻게 셌는지는 `godot/tests/final/README.md`.
   - 세기: 모든 시험이 끝날 때 검사마다 돈 횟수와 실패를 `godot/tests/final/ledger.json`에 적습니다(`tests/ledger.gd`, `tests/ledger.js`). 시험을 돌려 바뀐 이 파일은 그 작업의 커밋에 함께 넣습니다(메인 세션만).
   - 옮기기: 평소 시험 끝에 `N checks have run 50 times or more and never failed`가 나오면 `python3 tools/final_tests.py`로 보고, `python3 tools/final_tests.py move`로 옮기고, 평소 시험을 다시 돌려 통과를 확인한 뒤 보고서에 적습니다. 최종 시험에서 실패한 최종 검사는 규칙대로 평소 시험으로 되돌립니다(`back`). `run` 말고 다른 시험에서 처음으로 옮길 검사가 생기면 그 시험에도 최종 모드를 만듭니다(`godot/tests/final/README.md`의 "옮기기"). 지금 최종 모드가 있는 시험은 `run`, `aim`, `touch`(1.90.0), `fight`(1.101.0), `web_sound`(1.108.0)입니다.
   - 아래의 "대규모 시험"(모든 시험)과 주요 명령은 평소 시험입니다. `run.tscn`은 평소 검사(`check`)만 알리고, 최종 검사(`final_check`)와 그것에만 필요한 준비(`if final_mode:` 아래, `final.gd`의 함수)는 건너뜁니다. `aim.tscn`과 `touch.tscn`, `fight.tscn`도 최종 검사는 알리지 않습니다(그 일은 평소에도 함).
@@ -166,6 +186,7 @@
     - 버그 노트(`godot/BUGS.md`): `run.tscn -- --only=bugs`(바로 끝남; 1.107.0).
     - 총의 예비탄(1.109.0; `weapons.gd`의 `reserve`, 권총 1,080발, 총알이 다 떨어졌을 때의 안내): `run.tscn -- --only=rounds,rampart,colossus,endless`(좀비 스테이지의 보급도 이 수로 셈). 브라우저판과 다른 수는 `godot/tests/balance_overrides.json`에도 적습니다(`run.tscn`을 통째로 돌릴 때 견줌).
     - 스테이지·적·싸움: 그 판만 `fight.tscn -- --one="fight 5"`처럼.
+    - 협동(1.112.0; `scripts/coop/`, 저장의 `crew`·`lent`): `run.tscn -- --only=coop`(35초쯤)과 `node godot/tests/coop_check.js --only=3-1`(그 스테이지를 게임 두 벌로 끝까지, 하나에 1분쯤; 모두는 `--jobs=2`로 10분쯤, 1.113.0). **협동이 되는 스테이지의 적·장치·보스·돈을 바꾸거나 `Enemies.damage`·`_place`, `Game.over`·`finish`, `Store.persist`를 바꾸면 이것도 돌립니다**: 혼자서는 멀쩡해도 두 화면이 어긋날 수 있습니다. 새 적이나 장치가 무언가를 저절로 정하면(누구를 칠지, 언제 열릴지) 한 곳에서만 정하고 나머지에 알립니다. 화면을 바꾸면 `coop_show.tscn`과 `--only=font`, 중계 서버(`server/coop/`)를 바꾸면 `cd server && node test/coop.test.mjs`와 `coop_check.js --only=1 --relay`.
     - 스테이지 5 방의 모습(빛·재질·모양): `run.tscn -- --only=roomlook,toyroom`, `aim.tscn -- --only=toy`(눈부심 기준 포함; 1.81.0).
     - 5-1·5-2·5-3의 눈부심은 방 하나만 볼 수 있습니다: `--only=toy`나 `--only=fplus` 뒤에 `--room=kitchen`(`bath`, `living`)(1.97.0; Forward+는 이 컨테이너에서 방마다 2분쯤).
     - 스테이지 5-1 주방: `run.tscn -- --only=kitchen,kfoes`(`kfoes`는 적 열 종, 1.101.0; 적만 바꾸면 그것만), `fight.tscn -- --one="fight 17"`, 싱크대의 물과 씨리얼은 `fight.tscn -- --one="sink"`(1.97.0), `aim.tscn -- --only=toy`와 `--only=fplus`(둘 다 주방의 눈부심; 1.87.0). 주방의 모양을 바꾸면 빛을 다시 굽습니다(`room_light_bake.tscn -- --kitchen`).
@@ -186,7 +207,8 @@
     - 스테이지 2 좀비의 머리가 터지는 연출(1.102.0; `Enemies._behead`, `ZombieArt.Rig.pop`, `headpop.gd`): `run.tscn -- --only=headpop,zombie`, `fight.tscn -- --one="fight 2"`.
     - 스테이지 2-1 방벽(1.102.0; `rampart.gd`, `rampartart.gd`, `horde.gd`): `run.tscn -- --only=rampart`(30초쯤), `fight.tscn -- --one="fight 21"`. 지는 법은 스테이지 2와 똑같습니다(1.107.0, 주인의 말 "스테이지 2와 같은 규칙을 적용하라는거였어": 물리면 5초, 중독되면 8초 안에 해독약; 벽 안의 수로는 지지 않음). 이 규칙(`Game.bitten`·`poison`)이나 좀비 스테이지의 룬 갑주를 바꾸면 `--only=undead`(몇 초)도. 좀비의 수·체력·떼의 시각(`Horde.WAVES`, `HP`, `ALARM`)을 바꾸면 브리핑과 도감의 숫자(`ui.gd`의 `NOTE[21]`, `codex.gd`)도 고칩니다(시험이 견줌). 벽 위나 초소의 모양·막이를 바꾸면 `fight.tscn -- --one="view3 camera"`(3인칭의 카메라)도. 소리를 바꾸면 `node godot/tests/web_sound.js`도.
     - 스테이지 2-N 무한 웨이브(1.107.0; `endless.gd`, `gunposts.gd`, `mgart.gd`, `gates.gd`, 곳은 2-1의 `rampart.gd`): `run.tscn -- --only=endless`(50초쯤), `fight.tscn`의 `-- --one="endless"`(키와 마우스로 처음부터 기록까지)·`"view3 posts"`(3인칭으로 고정 기관총 아홉 자루), `touch.tscn -- --only=posts`(터치의 알약 버튼; 좀비 스테이지의 해독약 버튼도). 2-1과 함께 쓰는 것(`rampart.gd`, `horde.gd`, `Enemies._zombie`)을 바꾸면 `--only=endless,rampart`와 `"fight 21"`도, 거꾸로도. 웨이브의 수(`Endless.plan`)나 기관총의 수치(`Weapons.EXTRA`의 `hmg`·`hmg2`·`gpmg`)를 바꾸면 브리핑(`ui.gd`의 `NOTE[23]`)과 `godot/README.md`의 표도 고칩니다(도감은 스스로 따라옴). 소리를 바꾸면 `node godot/tests/web_sound.js`도(`tools/make_post_sounds.py`로 다시 만듦). 기록의 모양(저장의 `runs`)을 바꾸면 `accounts,records`와 `(cd server && GODOT=... node test/game.test.mjs)`도.
-    - 스테이지 2-2 시체 거인(1.102.0; `colossus.gd`, `colossusrig.gd`, `colossusart.gd`, `ruins.gd`, `ruinsart.gd`): `run.tscn -- --only=colossus`(1분 30초쯤), `fight.tscn -- --one="fight 22"`. 벽·차·건물·컨테이너를 옮기면 숨을 곳, 거인이 갈 수 있는 곳, 걸어서 끊긴 곳이 없는지를 `--only=colossus`가 다시 잽니다. 보이는 땅은 모두 갈 수 있고 경계는 봉쇄 장벽 하나여야 합니다(1.107.0, 주인의 말 "보이는곳 다 갈 수 있게 만들어. 맵의 경계를 분명히 해야해."). 거인의 머리 모양을 바꾸면 총알이 맞는 자리(`Colossus.SKULL`)도 고칩니다(시험이 모델에서 다시 재서 견줌). 재질·안개·비·불의 셰이더를 바꾸면 `--only=sky`(아래)를 두 렌더러로. 소리를 바꾸면 `node godot/tests/web_sound.js`도. 모양이나 칠을 바꾸면 `tools/colossus/build.sh`로 다시 만듭니다(그림 없이도 됨, `tools/colossus/README.md`).
+    - 스테이지 2-2 시체 거인(1.102.0; `colossus.gd`, `colossusrig.gd`, `colossusart.gd`, `ruins.gd`, `ruinsart.gd`): `run.tscn -- --only=colossus`(1분 30초쯤), `fight.tscn -- --one="fight 22"`. 벽·차·건물·컨테이너를 옮기면 숨을 곳, 거인이 갈 수 있는 곳, 걸어서 끊긴 곳이 없는지를 `--only=colossus`가 다시 잽니다. 보이는 땅은 모두 갈 수 있고 경계는 봉쇄 장벽 하나여야 합니다(1.107.0, 주인의 말 "보이는곳 다 갈 수 있게 만들어. 맵의 경계를 분명히 해야해."). 거인의 머리 모양을 바꾸면 총알이 맞는 자리(`Colossus.SKULL`)도 고칩니다(시험이 모델에서 다시 재서 견줌). 재질·안개·비·불의 셰이더를 바꾸면 `--only=sky`(아래)를 두 렌더러로. 소리를 바꾸면 `node godot/tests/web_sound.js`도. 모양이나 칠을 바꾸면 `tools/colossus/build.sh`로 다시 만듭니다(그림 없이도 됨, `tools/colossus/README.md`). 거인의 수나 공격을 바꾸면 아래의 도감 화면도 봅니다.
+    - 도감의 보스 패턴 화면(적 도감의 보스와 중간 보스 칸 열여섯 모두의 맨 밑 "자세히 보기"; 1.111.0; 글은 `bosspages.gd`, 그림은 `bossbook.gd`): `run.tscn -- --only=bossbook,bosspages,bossfacts`(3분쯤; 나눠서 함께 돌리면 1분 15초쯤), `touch.tscn -- --only=boss`. 화면은 싸움의 상수를 그대로 읽으므로 보스의 수를 바꾸면 따라옵니다. 식 안에 수를 바로 적지 말고 상수를 고칩니다. **보스의 싸움을 바꾸면** `run.tscn -- --only=bossfacts --boss=이름`(이름은 `BossPages.ALL`에; 몇 초)을 돌립니다: 쪽에 적힌 간격·거리·피해·피하는 법을 싸움에서 재서 견주니, 틀리면 `bosspages.gd`의 글을 고칩니다(2-2의 시체 거인은 `--only=bossbook`). 새 보스를 만들면 `codex.gd`의 칸에 `"more"`, `BossPages`에 쪽, `tests/bossfights.gd`에 함수를 더합니다. 도감을 다시 그리는 코드(`Ui.render_codex`)를 바꿔도 돌립니다. 화면의 글을 바꾸면 `--only=font`도.
     - 스테이지 8 한반도 전쟁((다음 버전); 최종장의 시네마틱을 찍는 전쟁 시뮬레이션: `korea.gd`, `koreaart.gd`, `war*.gd`, `soldiers.gd`, `koreaui.gd`, `data/soldiers*.json`): `run.tscn -- --only=korea`(5분쯤; 바다와 상륙만 `--only=ksea`, 날씨와 자막만 `--only=ksky`), `fight.tscn`의 `-- --one="fight 27"`와 `"roster"`. 전쟁이 붙잡는 것을 새로 만들면 `--only=closing`, 하늘·바다·때(`World.relight`)를 바꾸면 `--only=sky`를 두 렌더러로. 소리는 `tools/make_war_sounds.py`로, 음악(`warmusic.gd`)은 `tools/make_war_music.py`로 다시 만들고 `node godot/tests/web_sound.js`. `music.gd`를 바꾸면 `--only=smusic,zmusic,lmusic,queen`도. 도시나 평양의 큰길(`Korea.PARADE`)을 옮기면 점령 장면(`warwin.gd`)도 `--only=korea`가 봅니다. 빠르기(8과 8-1)는 진짜 창에서 `stage8_speed.tscn`으로 재고 README의 표를 고칩니다. 눈으로 볼 때는 `korea_show.tscn`, 영상 파일로 찍을 때는 `war_film.tscn`(쓰는 법은 두 스크립트의 첫머리).
     - 스테이지 8-1 주석궁((다음 버전); `palace.gd`, `palaceart.gd`, 김정은과 동상 `leaderart.gd`, 호위병 `trooper.gd`·`troopart.gd`, 결말 `Main._conquest`): `run.tscn -- --only=palace`, `fight.tscn -- --one="fight 28"`. 호위병이나 숨을 곳이나 물약이나 김정은의 수치를 바꾸면 무적 없이 끝까지 가는 봇 `palace_bot.tscn`으로 난수 몇 개를 재서 README의 "세기"를 고칩니다(쓰는 법은 그 스크립트의 첫머리). 전쟁의 결말(`War.conquer`, `warwin.gd`)을 바꾸면 이것도 돌립니다. 주인공의 몸이나 옷(`heroart.gd`, `hero.gd`)을 바꾸면 `--only=view3,palace,barracks`. 붙잡는 것을 새로 만들면 `--only=closing`. 김정은과 동상은 `tools/leader/build.sh`로 다시 만들고(주인의 사진이 있어야 함, `tools/leader/README.md`) `--only=packs`. 눈으로 볼 때는 `palace_show.tscn`.
     - 스테이지 8-2 내무반((다음 버전); `barracks.gd`, 대사 `data/barracks.json`): `run.tscn -- --only=barracks`(글꼴도 봄), `fight.tscn -- --one="fight 29"`.
@@ -220,14 +242,15 @@
     - 웹 페이지: `node godot/tests/web_sound.js`.
     - 모델과 구운 빛의 파일, 내보내기에서 빼는 것(1.102.0; `tools/pack_res.sh`, `export_presets.cfg`의 `exclude_filter`): `run.tscn -- --only=packs`(몇 초). 모델을 새로 만들거나 빛을 다시 굽거나 그런 브랜치를 합치면 `./tools/pack_res.sh`를 돌리고 커밋합니다. 웹판과 앱에는 가벼운 그림만 담고 낮음도 그것을 씁니다(1.107.0): 로봇·드론 A·광선검 조직원·코뿔소의 큰 그림을 새로 만들면 `tools/half_pictures.py`로 절반 크기의 짝(`*_s.webp`)도 다시 만듭니다. 웹판의 데이터(`godot-web/index.pck`)는 100 MiB(104,857,600바이트)를 넘으면 GitHub이 받지 않습니다. 최종장의 모델·그림·소리·음악은 "Web" 설정에서만 빼고(`FinalPack.OWN`과 같은 줄) 웹판이 최종장을 처음 시작할 때 `final.pck`로 따로 받습니다(1.110.0, `godot/README.md`의 "묶음의 크기").
     - 설치 파일을 받는 주소(메뉴의 링크, 옛 주소의 쪽)와, 마이작 묶음을 더 만들지 않고 지운 것(마이작, 1.81.0의 앱)이 되살아나지 않았는지: `run.tscn -- --only=release`(1.100.1, 1.105.0, 1.109.0 뒤). 만드는 스크립트를 바꾸면 새 폴더에서도 같은 파일이 나오는지 봅니다(`godot/README.md`의 "릴리스").
+    - 촬영소(1.111.0; 트레일러를 찍는 도구, `godot/tests/studio/`): `godot --headless --fixed-fps 60 --path godot res://tests/studio/studio.tscn -- --shot=s2_horde --level=low --trace --check`를 두 번 돌려 `CHECK … ok`이고 `TRACE`가 같은지, 촬영 모드를 바꾸면 `res://tests/studio/livetest.tscn`(윈도우에서는 `studio.sh check`와 `studio.sh live`). 게임만 바꿀 때는 돌리지 않아도 됩니다: 싸움이 달라지면 다시 찍기 전에 봅니다.
     - 관련된 묶음에 선택지가 없으면 그 시험을 통째로 돌리거나 선택지를 더합니다.
   - 돌린 시험과 건너뛴 시험, 그리고 그렇게 고른 까닭(중간 숫자, 바로 전 버전이 대규모 시험을 돌렸는지)을 보고서의 "확인한 것"에 적습니다.
 - 주요 명령(자세한 목록은 `godot/README.md`의 "만들기와 시험"):
-  - `godot --headless --path godot res://tests/run.tscn` (평소 시험 920개, 15분쯤). 같은 검사를 넷으로 나눠 나란히: `python3 tools/run_side.py` (7분쯤, 1.110.0)
+  - `godot --headless --path godot res://tests/run.tscn` (평소 시험 950개, 15분쯤). 같은 검사를 넷으로 나눠 나란히: `python3 tools/run_side.py` (7분쯤, 1.110.0)
   - `godot --headless --path godot res://tests/fight.tscn` (자동 플레이; 한 판만은 `-- --one="fight 5"`)
   - `xvfb-run ... res://tests/touch.tscn`, `res://tests/aim.tscn` (진짜 창 필요)
   - `node godot/tests/web_sound.js`, `(cd server && npm test)`
-  - 최종 시험 `godot --headless --path godot res://tests/final/final.tscn` (1,565개, 5분쯤), `xvfb-run ... res://tests/final/final_aim.tscn` (14개), `xvfb-run ... res://tests/final/final_touch.tscn` (24개, 1.90.0), `godot --headless --path godot res://tests/final/final_fight.tscn` (6개, 1.101.0), `node godot/tests/web_sound.js --final` (21개, 1.108.0): 주인이 "최종 테스트 돌려"라고 할 때와, 중간 숫자가 30의 배수인 버전의 대규모 시험에서만
+  - 최종 시험 `godot --headless --path godot res://tests/final/final.tscn` (1,576개, 5분쯤), `xvfb-run ... res://tests/final/final_aim.tscn` (14개), `xvfb-run ... res://tests/final/final_touch.tscn` (24개, 1.90.0), `godot --headless --path godot res://tests/final/final_fight.tscn` (6개, 1.101.0), `node godot/tests/web_sound.js --final` (21개, 1.108.0): 주인이 "최종 테스트 돌려"라고 할 때와, 중간 숫자가 30의 배수인 버전의 대규모 시험에서만
 
 ## 스킬과 터치 UI 규칙 (이 판의 주인이 정함, 1.71.0; 1.74.0 뒤에 더함)
 

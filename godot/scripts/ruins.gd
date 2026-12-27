@@ -477,7 +477,7 @@ func _fire_out(i: int) -> void:
 ## a wall left to hide behind (or a bus) struck by him, or trodden on: down it goes the way `dir` has it, and lies there
 func smash(t: Thing, dir := Vector3.ZERO) -> bool:
 	if t.gone: return false
-	t.gone = true; broken += 1; _open(t); var d := Vector3(dir.x, 0, dir.z)
+	t.gone = true; broken += 1; _open(t); var d := Vector3(dir.x, 0, dir.z); _tell(covers.find(t), dir)
 	if t.flat != null: _flatten(t); return true
 	_falling.push_back([t.node, 0.0, (d.normalized() if d.length() > 0.1 else Basis(Vector3.UP, t.yaw).z), t.node.transform])
 	var rb := piece(_rubble[broken % _rubble.size()], t.at + Vector3(0, -0.5, 0), t.yaw, t.r / 2.6); _falling.push_back([rb, 0.0, Vector3.ZERO, rb.transform]); _dust(t.at, t.r, 16); Snd.play("cl_debris", 1.0, t.at)
@@ -486,13 +486,20 @@ func smash(t: Thing, dir := Vector3.ZERO) -> bool:
 ## a car trodden flat (or a bus)
 func crush(t: Thing) -> bool:
 	if t.gone: return false
-	t.gone = true; broken += 1; _open(t); _flatten(t); return true
+	t.gone = true; broken += 1; _open(t); _flatten(t); _tell(1000 + wrecks.find(t), Vector3.ZERO); return true
 func _flatten(t: Thing) -> void:
 	t.node.mesh = t.flat; _dust(t.at, t.r * 0.7, 6); Snd.play("cl_car", 1.0, t.at)
 	if fx != null: fx.sparks(t.at + Vector3(0, 0.7, 0), 14, [1.0, 0.7, 0.35], 5.0); fx.chunks(t.at + Vector3(0, 0.8, 0), 8, 0.2, "metal")
+## (협동, CrewGiant) which it was, to the others; and as told
+func _tell(i: int, dir: Vector3) -> void:
+	if enemies != null and enemies.colossus != null: enemies.colossus._say(["broke", i, dir])
+func broke(i: int, dir: Vector3) -> void:
+	if i >= 1000 and i - 1000 < wrecks.size(): crush(wrecks[i - 1000])
+	elif i >= 0 and i < covers.size(): smash(covers[i], dir)
 ## everything of his within r of a blow of his
 func break_at(at: Vector3, r: float, dir := Vector3.ZERO) -> int:
 	var k := 0
+	if enemies != null and enemies.colossus != null and enemies.colossus.led: return 0   # (협동: what has gone on the host's copy goes here: broke)
 	for t in covers:
 		if not t.gone and Vector2(t.at.x - at.x, t.at.z - at.z).length() < r + t.r * 0.62 and smash(t, dir if dir != Vector3.ZERO else t.at - at): k += 1
 	for t in wrecks:

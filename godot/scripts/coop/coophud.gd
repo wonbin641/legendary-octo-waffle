@@ -1,0 +1,107 @@
+class_name CoopHud
+extends Control
+## The others on the fight's screen (1.112.0): in 협동 alone, over the fight's own display (Hud).
+##   the names  over each head in sight, his health under it, or how long he has left where he lies; past the edge of the view,
+##              an arrow there with his name and how far
+##   the list   at the top left: each one's health, his coins used, fallen, looking on, gone
+##   the words  waiting for the rest at the start; whom you look on at, and what the keys do there
+## Nobody is told by his colour alone: his name stands by it
+
+const FAR := 60.0                # past this a name grows no smaller
+const ROW := 30.0; const LIST_W := 186.0
+
+var m = null
+
+func _init(m_) -> void:
+	m = m_; name = "CoopHud"; mouse_filter = Control.MOUSE_FILTER_IGNORE; visible = false; draw.connect(_paint); set_anchors_preset(Control.PRESET_FULL_RECT)
+
+func _process(_dt: float) -> void:
+	var on: bool = Coop.crew != null and m.game.rm == null and m.state in ["playing", "down", "ask", "watch", "wait", "paused", "cont"]
+	if on != visible: visible = on
+	if on: queue_redraw()
+
+func _paint() -> void:
+	var c: Crew = Coop.crew
+	if c == null: return
+	var over: bool = m.state in ["paused", "cont"]   # (a sheet lies over the fight: the list alone, dimmer)
+	if not over and m.state != "wait": _names(c)
+	if m.state != "wait": _list(c, 0.6 if over else 1.0)
+	if m.state == "wait": _wait(c)
+	elif m.state == "watch": _watch(c)
+
+func col(s: int) -> Color: return CoopUi.COLORS[clampi(s, 0, 3)]
+func _t(font: Font, s: String, at: Vector2, fs: int, k: Color, align := "left") -> float: return m.hudd._t(self, font, s, at.x, at.y, fs, k, align)
+
+## in a word, how he is: "", on his feet
+static func how(f: Friend) -> String:
+	if not f.here: return "나감"
+	if f.down(): return "쓰러짐 %d" % ceili(f.fell_t)
+	if f.flags & Friend.OUT != 0: return "구경 중"
+	return ""
+
+func _names(c: Crew) -> void:
+	var cam: Camera3D = m.cam if m.co.looking() else m.vcam; var room := Rect2(Vector2.ZERO, size).grow(-34.0).abs(); var seen_at: Vector3 = cam.global_position; var on: Friend = c.watched() if m.co.looking() else null
+	for s: int in c.pals:
+		var f: Friend = c.pals[s]
+		if not f.here or not f.heard or f == on or f.flags & Friend.OUT != 0 and not f.down(): continue
+		var lies: bool = f.down(); var top := f.pos + Vector3(0, 0.9 if lies else 2.02 - 0.64 * f.low, 0); var d := top.distance_to(seen_at); var p := Vector2.INF
+		if not cam.is_position_behind(top): p = cam.unproject_position(top)
+		if p.is_finite() and room.has_point(p): _plate(f, p, d, lies)
+		else: _edge(f, cam, top, d, lies)
+
+func _plate(f: Friend, p: Vector2, d: float, lies: bool) -> void:
+	var k := clampf(1.15 - d / FAR * 0.4, 0.75, 1.0); var fs := maxi(12, roundi(15.0 * k)); var a := 1.0 if d < 45.0 else 0.8; var y := p.y - fs * 1.4 - (18.0 if lies else 9.0)
+	_named(f.name, Vector2(p.x, y), fs, Color(col(f.seat), a))
+	if lies: _fallen(f, Vector2(p.x, p.y - 2.0), a); return
+	var w := 52.0 * k; var r := Rect2(p.x - w * 0.5, p.y - 7.0, w, 4.0); draw_rect(r.grow(1.0), Color(0, 0, 0, 0.55 * a)); draw_rect(Rect2(r.position, Vector2(w * f.hp, 4.0)), Color(Hud.bar_color(f.hp, m.time, 0.0), a))
+## a name over the fight: dark about it at any size, for white floors and snow (Hud's own words have that from 16 on)
+func _named(s: String, at: Vector2, fs: int, k: Color) -> void:
+	var f: Font = m.f_bold; var o := Vector2(at.x - m.hudd._w(f, s, fs) * 0.5, at.y + f.get_ascent(fs)); draw_string_outline(f, o, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5, Color(Ui.NIGHT, 0.85 * k.a)); draw_string(f, o, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, k)
+## how long he has left, a ring that runs out about the figure
+func _fallen(f: Friend, p: Vector2, a: float) -> void:
+	var u := clampf(f.fell_t / 10.0, 0.0, 1.0); var r := 13.0; draw_circle(p, r + 2.0, Color(Ui.NIGHT, 0.75 * a)); draw_arc(p, r, 0.0, TAU, 32, Color(Ui.INK, 0.2 * a), 3.0)
+	draw_arc(p, r, -PI * 0.5, -PI * 0.5 + TAU * u, 32, Color(Ui.ALARM, a), 3.0, true); _t(m.f_bold, str(ceili(f.fell_t)), p - Vector2(0, 9.5), 14, Color(Ui.INK, a), "center")
+
+## past the edge of the view: an arrow at it, his name and how far
+func _edge(f: Friend, cam: Camera3D, top: Vector3, d: float, lies: bool) -> void:
+	var q := cam.global_transform.affine_inverse() * top; var v := Vector2(q.x, -q.y)
+	if q.z > 0.0: v.y = maxf(v.y, 0.0) + q.z * 0.6   # (behind you: down the screen)
+	if v.length() < 0.001: v = Vector2(0, 1)
+	var half := size * 0.5 - Vector2(46.0, 92.0); var t := minf(half.x / maxf(0.001, absf(v.x)), half.y / maxf(0.001, absf(v.y))); var p := size * 0.5 + v * t; var u := v.normalized()
+	var beat := 1.0 if not lies or m.hudd.calm() else 0.7 + 0.3 * sin(m.time * 8.0); var k: Color = Ui.ALARM if lies else col(f.seat); var n := Vector2(-u.y, u.x)
+	draw_colored_polygon(PackedVector2Array([p + u * 13.0, p + n * 8.0, p - n * 8.0]), Color(0, 0, 0, 0.5)); draw_colored_polygon(PackedVector2Array([p + u * 11.0, p + n * 6.0 + u, p - n * 6.0 + u]), Color(k, beat))
+	var l := ("%s · %s" % [f.name, how(f)]) if lies else "%s %dm" % [f.name, roundi(d)]; var w: float = m.hudd._w(m.f_bold, l, 12); var x := clampf(p.x - u.x * 10.0, w * 0.5 + 8.0, size.x - w * 0.5 - 8.0)
+	_named(l, Vector2(x, p.y - 26.0 if u.y > -0.4 else p.y + 10.0), 12, k)
+
+## everybody, at the top left (a touch screen has your health there: under it)
+func _list(c: Crew, a: float) -> void:
+	var y := 16.0
+	if m.look_mode == "touch": y = Hud.vitals_rect(m.safe_in).end.y + 54.0
+	var x := 16.0
+	for s: int in c.pals:
+		var f: Friend = c.pals[s]; var h := how(f); var r := Rect2(x, y, LIST_W, ROW - 4.0); var k := col(s); var off := h != "" and not f.down()
+		draw_rect(r, Color(Ui.NIGHT, 0.62 * a)); draw_rect(Rect2(x, y, 3.0, r.size.y), Color(k, a * (0.4 if off else 1.0)))
+		var used := ("코인 %d" % f.coins) if f.coins > 0 else ""; var right: String = h if h != "" else used; var w := 0.0
+		if right != "": w = m.hudd._w(m.f_bold, right, 11) + 8.0; _t(m.f_bold, right, Vector2(r.end.x - 7.0, y + 4.0), 11, Color(Ui.ALARM if f.down() else Ui.STEEL, a), "right")
+		var nm := _cut(f.name, LIST_W - 20.0 - w, 13); _t(m.f_bold, nm, Vector2(x + 10.0, y + 2.0), 13, Color(Ui.STEEL if off else Ui.INK, a))
+		var b := Rect2(x + 10.0, y + r.size.y - 6.0, LIST_W - 18.0, 3.0); draw_rect(b, Color(Ui.INK, 0.14 * a))
+		if h == "": draw_rect(Rect2(b.position, Vector2(b.size.x * f.hp, 3.0)), Color(Hud.bar_color(f.hp, m.time, 0.0), a))
+		elif f.down(): draw_rect(Rect2(b.position, Vector2(b.size.x * clampf(f.fell_t / 10.0, 0.0, 1.0), 3.0)), Color(Ui.ALARM, a))
+		y += ROW
+func _cut(s: String, w: float, fs: int) -> String:
+	if m.hudd._w(m.f_bold, s, fs) <= w: return s
+	while s.length() > 1 and m.hudd._w(m.f_bold, s + "…", fs) > w: s = s.left(-1)
+	return s + "…"
+
+func _plank(y: float, big: String, small: String, k: Color) -> void:
+	var w: float = maxf(m.hudd._w(m.f_bold, big, 20), m.hudd._w(m.f_body, small, 13)) + 44.0; w = minf(w, size.x - 24.0); var h := 62.0 if small != "" else 38.0; var r := Rect2(size.x * 0.5 - w * 0.5, y, w, h)
+	draw_rect(r, Color(Ui.NIGHT, 0.78)); draw_rect(r, Ui.LINE, false, 1.0); draw_rect(Rect2(r.position, Vector2(3.0, h)), k)
+	_t(m.f_bold, big, Vector2(size.x * 0.5, y + 7.0), 20, Ui.INK, "center")
+	if small != "": _t(m.f_body, small, Vector2(size.x * 0.5, y + 37.0), 13, Ui.STEEL, "center")
+
+func _wait(c: Crew) -> void: _plank(size.y * 0.64, c.waits(), "모두 자리에 서면 함께 시작합니다", Ui.SODIUM)
+func _watch(c: Crew) -> void:
+	var f: Friend = c.watched()
+	if f == null: return
+	var more: bool = c.pals.values().filter(func(p: Friend) -> bool: return p.up()).size() > 1
+	_plank(size.y - 82.0, "%s의 뒤에서 보는 중" % f.name, ("화면을 누르면 다음 사람" if m.look_mode == "touch" else "Space · 클릭 다음 사람") if more else "이 스테이지가 끝날 때까지 지켜봅니다", col(f.seat))

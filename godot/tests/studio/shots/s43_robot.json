@@ -1,0 +1,6 @@
+{"note": "4-3: 응애's giant robot", "stage": 15, "seed": 0, "from": 1, "who": "man",
+ "shots": [
+  {"kind": "still", "secs": 3, "on": "mite", "dist": 15, "up": -2, "fov": [60, 52]},
+  {"kind": "orbit", "secs": 3, "on": "mite", "turn": 45, "dist": 15}
+ ],
+ "do": [[1, "mite stomp"]]}

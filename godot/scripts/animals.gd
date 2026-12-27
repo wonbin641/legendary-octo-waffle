@@ -50,6 +50,13 @@ const SLAM_R := 5.5
 const KONG_TOWER := 1000.0   # what his slam does to your giant turret (HeroTower): half of what it has, under him
 const SUMMON_MAX := 4
 const MINIONS_AT := 7
+## the boss's ways, named for his page in the enemy book (BossPages, 1.111.0, C-ㅂ-16): from how far he charges, and from how far he leaps, how
+## long between two leaps and before the first, how long he gathers himself for one and is in the air, how many times SLAM_R from it still
+## throws you, how long he stays down after; under how much of his health, or how long after it began, he calls the first of his minions,
+## how long between two calls, and what part of his health each of them has
+const CHARGE_FROM := [7.0, 34.0]
+const LEAP := {"from": [8.0, 30.0], "every": [9.0, 13.0], "first": [5.0, 8.0], "gather": 0.5, "air": 1.9, "throws": 1.9, "down": 0.6}
+const CALL := {"under": 0.85, "after": 14.0, "every": [22.0, 28.0], "part": 0.25}
 
 var en: Enemies
 var player: Player
@@ -411,6 +418,7 @@ func fear(e: Enemies.Foe) -> bool:
 
 ## a rhino's horn: straight up into the air. caught again on the way down, you go higher than the time before
 func toss(e: Enemies.Foe) -> void:
+	if en.crew != null and en.crew.spares(e): return   # (협동: it is a friend it has on its horn, here and below)
 	if en.turret != null and en.turret.took(e, e.T.dmg * e.dmg_mul * BEAST_DMG): return   # (it goes for your giant turret: here and below, its blow lands on that)
 	if en.wind != null and en.wind.wide(e): return   # (or at the empty air: WindWalk)
 	if game.ended or player.invuln > 0.0 or game._god(): return
@@ -454,6 +462,7 @@ func nose(e: Enemies.Foe) -> float: return e.foot.z1 if not e.foot.is_empty() el
 ## a blow that lands. gore: a buffalo's charge (out cold for 3 s); bite: hippo or lion; maul: cheetah or tiger in passing; neck: a giraffe.
 ## every one of them opens a bleeding wound. up on any animal, the one under you takes it instead (and bleeds)
 func hit(e: Enemies.Foe, kind: String) -> bool:
+	if en.crew != null and en.crew.spares(e, kind == "gore"): return true
 	if en.turret != null and en.turret.took(e, e.T.dmg * e.dmg_mul * BEAST_DMG): Snd.play("bite" if kind != "gore" else "thud", 0.8, e.pos); return true
 	if en.wind != null and en.wind.wide(e): return true
 	if game.ended or player.invuln > 0.0 or game._god(): return false
@@ -475,7 +484,7 @@ func hit(e: Enemies.Foe, kind: String) -> bool:
 ## the old way of hitting (animals that are not in a rage: the safari's before they are set off)
 func strike(e: Enemies.Foe, dmg: float, kx: float, kz: float, kick: float) -> void:
 	dmg *= e.dmg_mul * (1.0 if e.kong else BEAST_DMG)
-	if dmg <= 0.0: return
+	if dmg <= 0.0 or (en.crew != null and en.crew.spares(e, e.state == "charge")): return
 	if en.turret != null and en.turret.took(e, dmg): return
 	if en.wind != null and en.wind.wide(e): return
 	if m != null: hurt_mount(dmg, e); return
@@ -492,7 +501,10 @@ static func cry(e: Enemies.Foe, how := "call") -> void:
 
 ## the male lion's roar: every animal but the tigers kneels for a moment, gets back a third of its health, and from then on is faster
 ## (heard and seen as in the owner's film since 1.103.0: three seconds and more, the ground trembling under it as long as it is loud: _biter)
-func king_roar(e: Enemies.Foe) -> void:
+func king_roar(e: Enemies.Foe, told := false) -> void:
+	if en.crew != null and not told:   # (협동: once, by the word of the copy that keeps him: CrewBeasts)
+		if not en.crew.keeps(e): return
+		en.crew.own.say(["roar", e.nid])
 	roar_cd = 8.0; Snd.play("lion_roar", 1.0, e.pos); randi()   # (one take where there were two sounds: the fights' random numbers go on as they did)
 	player.shake = maxf(player.shake, 0.3); var n := 0
 	for o in en.list:
@@ -748,6 +760,7 @@ func _buffalo(e: Enemies.Foe, dt: float, dist: float, tx: float, tz: float, face
 		e.pin_t = e.pin_t + dt if net < sp * B * dt * 0.3 else 0.0
 		if e.pin_t > 0.3: e.bs = "daze"; e.bt = 1.3; e.pin_t = 0.0
 		var q := quarry(); var rx: float = q.x - e.pos.x; var rz: float = q.z - e.pos.z; var f := rx * dx + rz * dz; var l := absf(rx * dz - rz * dx)
+		if not e.hit_done and en.crew != null and en.crew.runs_into(e): e.hit_done = true; hit(e, "gore")
 		if not e.hit_done and f > -e.R and f < nose(e) + q.r + 0.25 and l < e.R + q.r + 0.3 and q.y < e.pos.y + e.H + 0.2: e.hit_done = true; hit(e, "gore")
 		if fx and randf() < dt * 12.0: fx.puff(Vector3(e.pos.x - dx, 0.2, e.pos.z - dz), 1, 0.5, 0.35)
 		if e.bt <= 0.0: e.bs = "daze"; e.bt = 0.8
@@ -1028,6 +1041,8 @@ func warn(x: float, z: float, r: float) -> void:
 		ring = MeshInstance3D.new(); var tm := TorusMesh.new(); tm.inner_radius = 0.92; tm.outer_radius = 1.0; tm.rings = 48; tm.ring_segments = 4; ring.mesh = tm
 		var rm := Gfx.unlit(Color(1, 0.13, 0.13), false); ring.material_override = rm; en.add_child(ring)
 	ring.position = Vector3(x, 0.06, z); ring.scale = Vector3(r, 0.05, r); ring.visible = true; ring_on = true
+## (협동: where he is about to come down, to the others)
+func _leaps(e: Enemies.Foe) -> void: if en.crew != null and en.crew.keeps(e): en.crew.own.say(["leap", e.nid, e.k.tgx, e.k.tgz])
 func unwarn() -> void:
 	ring_on = false
 	if ring != null and is_instance_valid(ring): ring.visible = false
@@ -1050,21 +1065,25 @@ func minions() -> int:
 
 ## the boss's roar calls seven gorillas down from the roof trusses around it
 func _summon(e: Enemies.Foe) -> void:
+	if en.crew != null and not en.crew.keeps(e): return   # (협동: whoever keeps him calls them, and tells)
+	var more := en.crew.more if en.crew != null else 1.0; var many := roundi(MINIONS_AT * more)
 	e.k.summons += 1; var made := 0
-	for i in MINIONS_AT:
-		var a := (float(i) / MINIONS_AT) * TAU + rnd(-0.25, 0.25); var r := rnd(5, 8); var p = _kong_free(e.pos.x + cos(a) * r, e.pos.z + sin(a) * r, 0.9, 2.2)
+	for i in many:
+		var a := (float(i) / many) * TAU + rnd(-0.25, 0.25); var r := rnd(5, 8); var p = _kong_free(e.pos.x + cos(a) * r, e.pos.z + sin(a) * r, 0.9, 2.2)
 		if p == null: continue
-		var mn := en.spawn("gorilla", p.x, p.y, {"kong": true, "minion": true, "hp": roundf(e.max_hp / 4.0), "scale": 1.15, "dmgMul": e.dmg_mul, "y": rnd(9, 12), "name": "고릴라 졸개", "yaw": atan2(player.pos.x - p.x, player.pos.z - p.y)})
+		var mn := en.spawn("gorilla", p.x, p.y, {"kong": true, "minion": true, "hp": roundf(e.max_hp / more * float(CALL.part)), "scale": 1.15, "dmgMul": e.dmg_mul, "y": rnd(9, 12), "name": "고릴라 졸개", "yaw": atan2(player.pos.x - p.x, player.pos.z - p.y)})
 		mn.fury = true; mn.angry = true; mn.alert = true; mn.awake = true; mn.lod = 0.0
-		mn.k = {"mode": "drop", "t": 0.0, "combo": 0, "arm": 1, "hit": false, "chargeCd": rnd(2, 4), "jumpCd": 99.0, "summonCd": 99.0, "summons": 0, "engaged": 0.0, "called": false}
-		made += 1
+		mn.k = dropping(); made += 1
 	if made == 0: return
-	game.goal += made
+	game.goal += made; _called(made)
+	if en.crew != null: en.crew.own.say(["called", e.nid, made])
+func dropping() -> Dictionary: return {"mode": "drop", "t": 0.0, "combo": 0, "arm": 1, "hit": false, "chargeCd": rnd(2, 4), "jumpCd": 99.0, "summonCd": 99.0, "summons": 0, "engaged": 0.0, "called": false}
+func _called(made: int) -> void:
 	game.say_banner("고릴라 %d마리 소환" % made, "보스가 가슴을 두드려 동료를 불렀습니다", 2.2); _feed("고릴라 졸개 %d마리가 내려옵니다" % made)
 
 func _kong(e: Enemies.Foe, dt: float, _time: float, dist: float, face_yaw: float) -> void:
 	var K: Dictionary = KONG.boss if e.boss else KONG.minion; var sc := e.scale
-	if e.k.is_empty(): e.k = {"mode": "cidle" if e.caged else "chase", "t": rnd(0, 2), "combo": 0, "arm": 1, "hit": false, "chargeCd": rnd(1.2, 2.5), "jumpCd": rnd(5, 8), "summonCd": 0.0, "summons": 0, "engaged": 0.0, "called": false}
+	if e.k.is_empty(): e.k = {"mode": "cidle" if e.caged else "chase", "t": rnd(0, 2), "combo": 0, "arm": 1, "hit": false, "chargeCd": rnd(1.2, 2.5), "jumpCd": rnd(LEAP.first[0], LEAP.first[1]), "summonCd": 0.0, "summons": 0, "engaged": 0.0, "called": false}
 	var k := e.k; var tx := (player.pos.x - e.pos.x) / dist; var tz := (player.pos.z - e.pos.z) / dist
 	var set_mode := func(md: String) -> void: k.mode = md; k.t = 0.0; k.hit = false
 	var reach_p: float = en.stop_dist(e) + K.reach; var upright := absf(player.pos.y - e.pos.y) < 2.6 * sc
@@ -1160,9 +1179,9 @@ func _kong(e: Enemies.Foe, dt: float, _time: float, dist: float, face_yaw: float
 			else: dirx = tx; dirz = tz
 			sp = K.run if dist > reach_p * 0.9 else 0.0; turn = 7.0
 			if dist < reach_p and (upright or m != null): set_mode.call("punch"); k.combo = randi_range(2, 4)
-			elif k.chargeCd <= 0.0 and dist > (7.0 if e.boss else 5.0) and dist < 34.0 and e.los: set_mode.call("windup"); Snd.play("roar_grunt", 1.0, e.pos)
-			elif e.boss and k.jumpCd <= 0.0 and dist > 8.0 and dist < 30.0 and e.los: set_mode.call("crouch"); k.tgx = player.pos.x; k.tgz = player.pos.z; warn(k.tgx, k.tgz, SLAM_R)
-			elif e.boss and k.summons < SUMMON_MAX and k.summonCd <= 0.0 and (e.hp < e.max_hp * 0.85 or k.engaged > 14.0) and minions() < MINIONS_AT: set_mode.call("beat")
+			elif k.chargeCd <= 0.0 and dist > (float(CHARGE_FROM[0]) if e.boss else 5.0) and dist < float(CHARGE_FROM[1]) and e.los: set_mode.call("windup"); Snd.play("roar_grunt", 1.0, e.pos)
+			elif e.boss and k.jumpCd <= 0.0 and dist > float(LEAP.from[0]) and dist < float(LEAP.from[1]) and e.los: set_mode.call("crouch"); k.tgx = player.pos.x; k.tgz = player.pos.z; warn(k.tgx, k.tgz, SLAM_R); _leaps(e)
+			elif e.boss and k.summons < SUMMON_MAX and k.summonCd <= 0.0 and (e.hp < e.max_hp * float(CALL.under) or k.engaged > float(CALL.after)) and minions() < roundi(MINIONS_AT * (en.crew.more if en.crew != null else 1.0)): set_mode.call("beat")
 		"punch":   # big haymakers, left and right in turn
 			var S: float = K.swing; var u2: float = k.t / S; var side: int = k.arm
 			_turn(e, face_yaw, 5.0, dt); sp = 1.6 * sc if dist > reach_p * 0.7 else 0.0; dirx = tx; dirz = tz; lean = 0.2; rate = punch_pose(P, side, u2)
@@ -1185,6 +1204,7 @@ func _kong(e: Enemies.Foe, dt: float, _time: float, dist: float, face_yaw: float
 		"charge":
 			dirx = k.cx; dirz = k.cz; sp = K.charge; turn = 0.0; lean = 0.8; gallop = true
 			if randf() < dt * 14.0: _puff_at(e.pos, 1, 0.5 * e.scale, 0.4)
+			if not k.hit and en.crew != null and en.crew.runs_into(e): k.hit = true; game.stun(e, K.stun, K.chargeDmg * e.dmg_mul)
 			if not k.hit and dist < en.stop_dist(e) + 0.7 and (upright or m != null):
 				k.hit = true
 				if m != null and en.wind != null and en.wind.wide(e): pass   # (at the empty air: WindWalk)
@@ -1203,7 +1223,7 @@ func _kong(e: Enemies.Foe, dt: float, _time: float, dist: float, face_yaw: float
 		"crouch":   # gathering for the leap
 			move = false; lean = 0.85; _turn(e, atan2(k.tgx - e.pos.x, k.tgz - e.pos.z), 8.0, dt)
 			P.lean = 0.85; P.lL = -1.0; P.lR = -1.0; P.sL = 1.5; P.sR = 1.5; P.y = -0.25; P.aLx = 0.3; P.aRx = 0.3; P.head = -0.6
-			if k.t >= 0.5: var TT := 1.9; k.vx = (k.tgx - e.pos.x) / TT; k.vz = (k.tgz - e.pos.z) / TT; k.vy = 15.0 * TT / 2.0; k.air = TT; set_mode.call("air"); Snd.play("roar_grunt", 1.0, e.pos); _puff_at(e.pos, 8, 1.2 * e.scale, 1.0)
+			if k.t >= float(LEAP.gather): var TT: float = LEAP.air; k.vx = (k.tgx - e.pos.x) / TT; k.vz = (k.tgz - e.pos.z) / TT; k.vy = 15.0 * TT / 2.0; k.air = TT; set_mode.call("air"); Snd.play("roar_grunt", 1.0, e.pos); _puff_at(e.pos, 8, 1.2 * e.scale, 1.0)
 		"air":
 			move = false; e.pos.x += k.vx * dt; e.pos.z += k.vz * dt; k.vy -= 15.0 * dt; e.pos.y = maxf(0.0, e.pos.y + k.vy * dt); lean = -0.1 if k.t / k.air < 0.62 else 0.5
 			var ua: float = k.t / k.air; P.lean = -0.1 if ua < 0.62 else 0.5; P.aLx = -2.9 if ua < 0.62 else -0.9; P.aRx = P.aLx; P.lL = -0.6; P.lR = -0.6; P.sL = 0.9; P.sR = 0.9; P.head = -0.4; rate = 8.0 if ua < 0.62 else 22.0
@@ -1215,20 +1235,20 @@ func _kong(e: Enemies.Foe, dt: float, _time: float, dist: float, face_yaw: float
 				if fx:   # a ring of dust round the slam, and splinters
 					for i in 16: var a := i / 16.0 * TAU; fx.puff(Vector3(e.pos.x + cos(a) * SLAM_R * 0.8, 0.3, e.pos.z + sin(a) * SLAM_R * 0.8), 2, 1.2, 1.0)
 					fx.chunks(Vector3(e.pos.x, 0.3, e.pos.z), 10, 0.25, "wood")
-				if en.tower != null: en.tower.blast(e.pos, SLAM_R * 1.9, KONG_TOWER, SLAM_R, 0.2)   # (your giant turret under it, 1.102.0: you it kills outright)
+				if en.tower != null: en.tower.blast(e.pos, SLAM_R * float(LEAP.throws), KONG_TOWER, SLAM_R, 0.2)   # (your giant turret under it, 1.102.0: you it kills outright)
 				if d4 < SLAM_R and (m != null or player.pos.y < 2.2 + Phys.ground_at(player.pos.x, player.pos.y, player.pos.z, Player.R)): game.slam(e)   # riding does not save you from this one
-				elif d4 < SLAM_R * 1.9: player.vel.x += dx4 / d4 * 10.0; player.vel.z += dz4 / d4 * 10.0; player.vel.y = 4.0; player.grounded = false
+				elif d4 < SLAM_R * float(LEAP.throws): player.vel.x += dx4 / d4 * 10.0; player.vel.z += dz4 / d4 * 10.0; player.vel.y = 4.0; player.grounded = false
 				var p2 = _kong_free(e.pos.x, e.pos.z, e.R, e.H)
 				if p2 != null: e.pos.x = p2.x; e.pos.z = p2.y
-				set_mode.call("land"); k.jumpCd = rnd(9, 13)
+				set_mode.call("land"); k.jumpCd = rnd(LEAP.every[0], LEAP.every[1])
 		"land":
 			move = false; lean = 0.95; P.lean = 0.95; P.aLx = -1.25; P.aRx = -1.25; P.lL = -0.5; P.lR = -0.5; P.sL = 0.8; P.sR = 0.8; P.y = -0.15
-			if k.t >= 0.6: set_mode.call("chase")
+			if k.t >= float(LEAP.down): set_mode.call("chase")
 		"beat":   # chest-beating roar: seven gorillas come down
 			lean = -0.15; move = false; beat_pose(P, k); _turn(e, face_yaw, 3.0, dt)
 			if not k.hit and k.t > 0.15: k.hit = true; Snd.play("roar_beat", 1.0, e.pos)
 			if k.t > 1.5 and not k.called: k.called = true; _summon(e)
-			if k.t > 1.8: set_mode.call("chase"); k.called = false; k.summonCd = rnd(22, 28)
+			if k.t > 1.8: set_mode.call("chase"); k.called = false; k.summonCd = rnd(CALL.every[0], CALL.every[1])
 	if ring_on and ring != null: ring.visible = fmod(k.t * 4.5, 1.0) < 0.75
 	if move and k.mode != "air":
 		e.vel *= exp(-dt * 4.0)
@@ -1264,7 +1284,7 @@ func _kong(e: Enemies.Foe, dt: float, _time: float, dist: float, face_yaw: float
 
 # ---------------- riding: a zebra from the floor, a giraffe from a zebra, an elephant from a giraffe ----------------
 func ride_ok(e: Enemies.Foe) -> bool:
-	if not e.alive or not e.animal or e.kong or e.caged or e.release_t > 0.0 or e == m or not SEAT.has(e.type): return false
+	if not e.alive or not e.animal or e.kong or e.caged or e.release_t > 0.0 or e == m or e.ridden or not SEAT.has(e.type): return false
 	if e.tamed: return true   # one you have ridden before lets you straight back on
 	return SEAT[e.type].tier <= tier + 1
 
@@ -1294,6 +1314,7 @@ func ride_on(e: Enemies.Foe) -> void:
 	var prev := m
 	if prev != null: _free(prev)
 	m = e; tier = SEAT[e.type].tier; e.ridden = true; e.vel = Vector3.ZERO; e.kneel_t = 0.0; e.bs = "ride"; e.state = "wander"; e.windup = 0.0; _rest(e); e.bar.visible = false
+	if en.crew != null: (en.crew.own as CrewBeasts).on(e)
 	if not e.tamed: e.tamed = true; game.tame(e)
 	player.jet_end(); player.fear_t = 0.0
 	rvx = 0.0; rvz = 0.0; ease = 0.0; ride_from = Vector3(player.pos.x, player.pos.y + Player.EYE, player.pos.z); player.vel = Vector3.ZERO
@@ -1303,7 +1324,9 @@ func ride_on(e: Enemies.Foe) -> void:
 	_feed(S.name + ((euro(S.name) + " 옮겨 탔습니다") if prev != null else "에 탔습니다") + " · 위에서도 총을 쏩니다")
 	game.say_hint(S.name + " 탑승" + nxt, 3.2)
 
-func _free(a: Enemies.Foe) -> void: a.ridden = false; a.bs = "graze"; a.bt = rnd(1, 3); a.vel = Vector3.ZERO
+func _free(a: Enemies.Foe) -> void:
+	if en.crew != null: (en.crew.own as CrewBeasts).off(a)
+	a.ridden = false; a.bs = "graze"; a.bt = rnd(1, 3); a.vel = Vector3.ZERO
 
 ## step down beside it: right, left, behind or in front, wherever there is room
 func ride_off(forced: bool, msg := "") -> void:
@@ -1342,9 +1365,9 @@ func ride_update(dt: float, f: float, s: float, run: bool, stunned: bool) -> boo
 	_gait(m, v2, dt); m.g.position = m.pos; m.g.rotation.y = m.yaw
 	seat(); return true
 
-func seat() -> void:
-	var S: Dictionary = SEAT[m.type]; var sc := m.scale
-	player.pos = Vector3(m.pos.x + sin(m.yaw) * S.z * sc, m.pos.y + S.y * sc - 0.7, m.pos.z + cos(m.yaw) * S.z * sc)
+func seat() -> void: player.pos = seat_of(m)
+static func seat_of(a: Enemies.Foe) -> Vector3:
+	var S: Dictionary = SEAT[a.type]; var sc := a.scale; return Vector3(a.pos.x + sin(a.yaw) * S.z * sc, a.pos.y + S.y * sc - 0.7, a.pos.z + cos(a.yaw) * S.z * sc)
 
 ## the camera glides up onto the seat over a third of a second, then rides with a little sway
 func ride_cam(dt: float) -> Vector3:

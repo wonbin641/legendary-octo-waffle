@@ -20,7 +20,7 @@ extends RefCounted
 const CUTS := [   # each cut: when it lands, when the next may begin, its end (s after it began), and how hard
 	{"at": 0.17, "next": 0.37, "end": 0.54, "dmg": 90.0}, {"at": 0.16, "next": 0.37, "end": 0.54, "dmg": 90.0}, {"at": 0.23, "next": 0.52, "end": 0.70, "dmg": 150.0}]
 const REACH := 2.65; const WIDE := 0.87               # (from your middle to his, m; how far to the side of where you look, rad)
-const GUARD := {"full": 100.0, "light": 25.0, "heavy": 60.0, "back": 22.0, "wait": 0.8, "leak": 0.1, "wide": 1.35, "broken": 0.9}
+const GUARD := {"full": 100.0, "light": 25.0, "heavy": 60.0, "back": 22.0, "wait": 0.8, "leak": 0.1, "wide": 1.35, "broken": 0.9, "easy": 0.6, "won": 25.0}   # (easy: how much of light it costs in 이지모드; won: what a parry gives back)
 const PARRY := 0.22; const PARRY_EASY := 0.32; const PARRY_GAP := 0.35   # (how long before a blow the guard may have come up to throw it back; how long it has to have been down before that)
 const STEP := {"v": 13.0, "t": 0.22, "safe": 0.28, "wait": 0.55}
 const EASY := {"hurt": 0.5, "cut": 1.3}               # (이지모드: how much of a blow of his is left, how much harder yours lands)
@@ -34,6 +34,15 @@ const MOVES := {
 	"whirl": {"tell": 1.25, "spin": 1.05, "reach": 3.4, "dmg": 230.0, "rest": 1.25, "red": true},
 }
 const NEAR := 1.45                                    # (he steps no nearer to you than this)
+# (how he goes about it, named for his page in the enemy book, BossPages; 1.111.0, C-ㅂ-16. Of two numbers: till HALF of his health, and from then on)
+const HALF := 0.5
+const TEMPER := {"walk": [2.3, 2.7], "stand": [3.7, 3.3], "cool": [[1.0, 1.8], [0.55, 1.2]], "quick": [1.0, 0.92]}   # (how fast he walks, how far off he stands, how long till his next thing, how much of a warning and a rest is left)
+const EASY_HIM := {"cool": [1.4, 2.2], "tell": 1.3, "rest": 1.15}   # (이지모드: how long till his next thing before HALF; how much longer a warning, a rest)
+const RUN := {"from": 6.2, "speed": 5.4}              # (further off than this he runs to you)
+const NEARS := [4.0, 5.6, 8.5]                        # (up to here cuts, the leap or a whirl; up to here the leap or a rush; up to here now and then a rush)
+const FAR := {"from": 9.0, "secs": 3.0, "to": 13.0}   # (kept so far off for so long he rushes, once within the last)
+const TIRED_OF := {"cuts": 3, "easy": 5, "quick": 0.82}   # (so many cuts caught one after another and he answers with two of his, told in so much of their time)
+const REEL := 1.4                                     # (thrown back: how long he stands open)
 const SAYS := {"start": "총은 내려놔라. 정정당당하게, 검으로 싸우자!", "half": "제법이군… 이제부터 진심이다!", "end": "훌륭한… 승부였다…", "again": "일어나라. 아직 끝나지 않았다."}
 const STOP_K := 0.06                                  # (how fast time goes as blades meet)
 
@@ -201,7 +210,7 @@ func _cut_lands(C: Dictionary) -> void:
 		if e != null and e.alive: el.sv[SaberArt.S_TURN] += [2.6, -2.6, 0.0][cut]; el.sv[SaberArt.S_BACK] -= [1.2, 1.2, 3.2][cut]
 		if dead: _won()
 	en.cause = ""
-	if e != null and e.alive and not angry and e.hp <= e.max_hp * 0.5 and mode != "move": _talk()
+	if e != null and e.alive and not angry and e.hp <= e.max_hp * HALF and mode != "move": _talk()
 
 ## a blow of his at you: what comes of it ("miss", "parry", "guard", "hit")
 func _at_you(dmg: float, red: bool) -> String:
@@ -211,7 +220,7 @@ func _at_you(dmg: float, red: bool) -> String:
 	var faced := off_look() < float(GUARD.wide); dmg *= e.dmg_mul * (float(EASY.hurt) if easy() else 1.0)
 	if guard and faced and not red:
 		if fresh and up_t <= (PARRY_EASY if easy() else PARRY): _parried(); return "parry"
-		tally.guard += 1; fresh = false; caught_t = 0.0; jolt = 1.0; rest_t = 0.0; meter -= float(GUARD.light) * (0.6 if easy() else 1.0); stop = 0.05
+		tally.guard += 1; fresh = false; caught_t = 0.0; jolt = 1.0; rest_t = 0.0; meter -= float(GUARD.light) * (float(GUARD.easy) if easy() else 1.0); stop = 0.05
 		_clash(between(), 0.9); pl.shake = maxf(pl.shake, 0.2); Snd.buzz(35); pl.vel.x += way.x * 4.0; pl.vel.z += way.y * 4.0
 		if meter <= 0.0: meter = 0.0; _broken()
 		else: pl.hurt(dmg * float(GUARD.leak), e.pos, "guard", true)   # (no vest is worn out by it)
@@ -226,8 +235,8 @@ func _broken() -> void:
 
 ## thrown back: both his blades fly wide and he reels
 func _parried() -> void:
-	tally.parry += 1; fresh = false; parry_t = 0.0; jolt = 0.5; meter = minf(float(GUARD.full), meter + 25.0); stop = 0.11; want = 0.0
-	_clash(between(), 1.5, "duel_parry"); pl.shake = maxf(pl.shake, 0.24); pl.punch(-0.5); Snd.buzz(60); _reel(1.4)
+	tally.parry += 1; fresh = false; parry_t = 0.0; jolt = 0.5; meter = minf(float(GUARD.full), meter + float(GUARD.won)); stop = 0.11; want = 0.0
+	_clash(between(), 1.5, "duel_parry"); pl.shake = maxf(pl.shake, 0.24); pl.punch(-0.5); Snd.buzz(60); _reel(REEL)
 
 ## blades meet: a burst of white sparks and light, the crackle of it
 func _clash(at: Vector3, k: float, snd := "duel_clash") -> void:
@@ -282,26 +291,26 @@ func _calm(sec: float) -> void:
 
 ## walking round you, near enough to come in
 func _stalk(h: float) -> void:
-	cool -= h; side_t -= h; guard_t = maxf(0.0, guard_t - h); far_t = far_t + h if gap > 9.0 else 0.0; sharp = 7.0
+	cool -= h; side_t -= h; guard_t = maxf(0.0, guard_t - h); far_t = far_t + h if gap > float(FAR.from) else 0.0; sharp = 7.0
 	if guard_t <= 0.0 and el.stance == "cross": el.hold_as("")
-	var best := 3.3 if angry else 3.7; var runs := gap > 6.2; el.aim = move_toward(el.aim, 0.0 if runs else 1.0, h * 5.0)
+	var best: float = TEMPER.stand[int(angry)]; var runs := gap > float(RUN.from); el.aim = move_toward(el.aim, 0.0 if runs else 1.0, h * 5.0)
 	if side_t <= 0.0 or DuelRing.kept(e.pos + Vector3(way.y, 0.0, -way.x) * side * 1.2, 1.2) != e.pos + Vector3(way.y, 0.0, -way.x) * side * 1.2 and side_t < 0.8: side = -side; side_t = _rnd(1.3, 2.9)
-	var f := clampf((gap - best) * 1.3, -1.0, 1.0); var sp := 5.4 if runs else (2.7 if angry else 2.3)
+	var f := clampf((gap - best) * 1.3, -1.0, 1.0); var sp: float = RUN.speed if runs else TEMPER.walk[int(angry)]
 	v = way * f * sp + Vector2(way.y, -way.x) * side * sp * 0.75 * (0.25 if runs else 1.0 - absf(f) * 0.5)
 	if guard_t > 0.0: v *= 0.25
 	_turn(6.0, h)
-	if blocks >= (5 if easy() else 3) and guard_t < 0.42 and guard_t > 0.0: blocks = 0; _begin("twin", true); return
+	if blocks >= int(TIRED_OF.easy if easy() else TIRED_OF.cuts) and guard_t < 0.42 and guard_t > 0.0: blocks = 0; _begin("twin", true); return
 	if cool > 0.0 or pl.hp <= 0.0 or game.ended or guard_t > 0.0: return
 	var nm := _choose()
 	if nm != "": _begin(nm)
 
 func _choose() -> String:
 	var L: Array
-	if begun < 2: return "twin" if gap <= 4.0 else ""   # (the first two are what your blade can hold off: that is learnt first)
-	if far_t > 3.0 and gap < 13.0: return "rush"
-	if gap <= 4.0: L = [["twin", 5.0], ["cross", 3.0], ["whirl", 3.5 if angry else 0.0]]
-	elif gap <= 5.6: L = [["cross", 4.0], ["rush", 2.5]]
-	elif gap <= 8.5: L = [["rush", 4.0]] if rng.randf() < 0.03 else []
+	if begun < 2: return "twin" if gap <= float(NEARS[0]) else ""   # (the first two are what your blade can hold off: that is learnt first)
+	if far_t > float(FAR.secs) and gap < float(FAR.to): return "rush"
+	if gap <= float(NEARS[0]): L = [["twin", 5.0], ["cross", 3.0], ["whirl", 3.5 if angry else 0.0]]
+	elif gap <= float(NEARS[1]): L = [["cross", 4.0], ["rush", 2.5]]
+	elif gap <= float(NEARS[2]): L = [["rush", 4.0]] if rng.randf() < 0.03 else []
 	else: L = []
 	L = L.filter(func(q: Array) -> bool: return float(q[1]) > 0.0 and not (last[0] == q[0] and last[1] == q[0]))
 	var sum := 0.0
@@ -313,11 +322,11 @@ func _choose() -> String:
 	return ""
 
 ## how much longer a warning is than its number says
-func slow() -> float: return (1.3 if easy() else 1.0) * (0.92 if angry else 1.0)
+func slow() -> float: return (float(EASY_HIM.tell) if easy() else 1.0) * float(TEMPER.quick[int(angry)])
 
 func _begin(nm: String, quick := false) -> void:
 	var M: Dictionary = MOVES[nm]; begun += 1; last = [nm, last[0]]; mode = "move"; move = nm; t = 0.0; mt = 0.0; bi = 0; room = -1.0; open = false; hit_at = -9.0; hit_n = 0; guard_t = 0.0; blows = []; el.leave(); el.glide = ""; el.even = false
-	var w: float = float(M.tell) * slow() * (0.82 if quick else 1.0); lead0 = w
+	var w: float = float(M.tell) * slow() * (float(TIRED_OF.quick) if quick else 1.0); lead0 = w
 	match nm:
 		"twin":
 			var g2: float = float(M.gap) * (1.15 if easy() else 1.0); blows = [[w, 0, "kesa"], [w + g2, 1, "kesa"]]
@@ -401,7 +410,7 @@ func _ground_hit(at: Vector3) -> void:
 	if fx != null: fx.sparks(at + Vector3(0, 0.12, 0), 14, [0.6, 0.8, 1.0], 4.5); fx.puff(at, 3, 0.55, 0.5)
 
 func _to_rest(sec: float, open_: bool) -> void:
-	mode = "rest"; t = 0.0; rest_for = sec * (1.15 if easy() else 1.0) * (0.92 if angry else 1.0); open = open_; v = Vector2.ZERO; sharp = 18.0 if el.glide == "land" else 9.0; el.even = false; _slid = el.glide != ""
+	mode = "rest"; t = 0.0; rest_for = sec * (float(EASY_HIM.rest) if easy() else 1.0) * float(TEMPER.quick[int(angry)]); open = open_; v = Vector2.ZERO; sharp = 18.0 if el.glide == "land" else 9.0; el.even = false; _slid = el.glide != ""
 var _slid := false   # (he comes to a stop on his feet as they are, and only then steps up out of it)
 func _rest(h: float) -> void:
 	v = Vector2.ZERO
@@ -410,8 +419,8 @@ func _rest(h: float) -> void:
 	if move != "rush" or t > rest_for * 0.55: _turn(3.2, h)
 	if t >= rest_for: _after()
 func _after() -> void:
-	if not angry and e.hp <= e.max_hp * 0.5: _talk(); return
-	_calm(_rnd(0.55, 1.2) if angry else _rnd(1.0, 1.8) if not easy() else _rnd(1.4, 2.2))
+	if not angry and e.hp <= e.max_hp * HALF: _talk(); return
+	var C: Array = EASY_HIM.cool if easy() and not angry else TEMPER.cool[int(angry)]; _calm(_rnd(C[0], C[1]))
 
 func _reel(sec: float) -> void:
 	mode = "reel"; t = 0.0; rest_for = sec; open = true; room = -1.0; el.leave(); el.glide = ""; el.hold_as("open"); push = -way * 4.2; v = Vector2.ZERO; sharp = 12.0; e.ghost_t = 0.0; el.ouch = 0.7; el.sv[SaberArt.S_BACK] -= 3.0; el.sv[SaberArt.S_KNEES] += 0.8

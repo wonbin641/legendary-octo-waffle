@@ -26,7 +26,7 @@ extends RefCounted
 ## the time to her next one (sup: how long the honey took before), so she comes at you no less often and no more
 const QUEEN := {"dash_dmg": 220.0, "dash_speed": 20.0, "gather": 1.7, "wind": 1.3, "go_t": 1.5, "rest_t": 1.5, "call_n": 3, "call_at": 1.0, "call_gap": 0.55, "call_t": 3.0,
 	"cap": 11, "grow": 0.9, "honey_below": 0.6, "honey_cd": 40.0, "heal": 0.1, "heal_t": 5.0, "buff": 1.3, "buff_t": 15.0, "drink": 5.7, "sup": 2.5,
-	"gap": [6.0, 8.0], "first": 4.0}
+	"gap": [6.0, 8.0], "first": 4.0, "keep": [9.0, 16.0], "alarm": 75.0}   # (keep: nearer than this she backs away, further off she comes; alarm: how far off her robots still hear it)
 const DRONE := {"draw": 0.9, "loose": 0.18, "reach": 0.55, "rest": [1.2, 2.0], "near": 11.0, "far": 22.0}
 const ARROW := {"speed": 46.0, "grav": 6.0, "dmg": 35.0, "life": 2.6, "stick": 3.0}
 const MAX_ARROWS := 80
@@ -90,10 +90,11 @@ func queen(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float)
 	if not k.get("roused", false):   # the first sight of you: her hive's alarm, every robot about her comes for you
 		k.roused = true; Snd.play("alarm"); var n := 0
 		for o in en.list:
-			if o.robot and not o.alert and o != e and not o.boss and o.type != "mine" and not o.sealed and Vector2(o.pos.x - e.pos.x, o.pos.z - e.pos.z).length() < 75.0: en.alarm(o); n += 1
+			if o.robot and not o.alert and o != e and not o.boss and o.type != "mine" and not o.sealed and Vector2(o.pos.x - e.pos.x, o.pos.z - e.pos.z).length() < float(QUEEN.alarm): en.alarm(o); n += 1
 		if n > 0: game.say_feed("%s이 경보를 울렸습니다 · 로봇 %d대가 몰려옵니다" % [e.name, n])
 	var Rm: Array = Ship.ROOMS[0]
 	k.t = float(k.t) + dt
+	var led := R.led(e)   # (협동: what she does next is told by the copy that keeps her: told, below)
 	match str(k.mode):
 		"wind":   # the charge: gathering first (until 0), turning after you; then the wind-up, shaking, her aim fast
 			if float(k.t) < 0.0:
@@ -101,24 +102,21 @@ func queen(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float)
 				if e.los: k.dash.at = Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z)
 				return
 			e.pos.x += randf_range(-1, 1) * 0.04; e.pos.y = _fly_y(e, e.pos.y + randf_range(-1, 1) * 0.03); R._turn(e, atan2(k.dash.at.x - e.pos.x, k.dash.at.z - e.pos.z), 6.0, dt)
-			if float(k.t) >= float(QUEEN.wind): k.mode = "go"; k.dash.mode = "go"; k.t = 0.0; k.dash.v = (k.dash.at - e.pos).normalized(); _drew(1)
+			if float(k.t) >= float(QUEEN.wind) + (LATE if led else 0.0): _go(e, (k.dash.at - e.pos).normalized())
 			return
 		"go":
 			var sp: float = float(QUEEN.dash_speed) * (float(QUEEN.buff) if buff else 1.0); var v: Vector3 = k.dash.v
 			var res := Phys.move_xz(e.pos, v.x * sp * dt, v.z * sp * dt, _room(e, e.R * 0.8), 1.0, 0.0); e.pos = res[0]
 			var gy := clampf(e.pos.y + v.y * sp * dt, 1.6, Ship.ceil_at(e.pos.x, e.pos.z) - 1.4); e.pos.y = _fly_y(e, gy)
 			if absf(e.pos.y - gy) > 1e-4: res[1] = true   # (down onto the gallery's floor, or up under it: as into a wall)
+			if not k.dash.hit and en.crew != null and en.crew.meets(e.pos, e.R + 0.7): player = R.player   # (협동: you in her way to a friend)
 			var pdx := player.pos.x - e.pos.x; var pdz := player.pos.z - e.pos.z; var py := clampf(e.pos.y, player.pos.y + 0.3, player.pos.y + Player.HEIGHT - 0.2)
 			if not k.dash.hit and Vector3(pdx, e.pos.y - py, pdz).length() < e.R + 0.7:
 				k.dash.hit = true
 				if not player.slip(e.pos):
 					player.hurt(float(QUEEN.dash_dmg), e.pos, "body", true); Snd.play("thud", 1.0, player.pos); Snd.play("metal", 1.0, player.pos); Snd.buzz(160)
 					var l := maxf(sqrt(pdx * pdx + pdz * pdz), 0.001); player.vel.x += pdx / l * 13.0; player.vel.z += pdz / l * 13.0; player.vel.y = 4.5; player.grounded = false; player.shake = maxf(player.shake, 0.7)
-			if res[1] or k.dash.hit or float(k.t) > float(QUEEN.go_t):
-				k.mode = "rest"; k.dash.mode = "rest"; k.t = 0.0
-				if res[1]:
-					Snd.play("thud", 1.0, e.pos); player.shake = maxf(player.shake, 0.25 if dist < 20.0 else 0.0)
-					if R.fx: R.fx.sparks(e.pos, 14, [1.0, 0.8, 0.4], 4.0)
+			if float(k.t) > float(QUEEN.go_t) + LATE if led else (res[1] or k.dash.hit or float(k.t) > float(QUEEN.go_t)): _stop(e, res[1], dist)
 			return
 		"rest":   # after the charge: a sitting target for a moment
 			if float(k.t) < float(QUEEN.rest_t): return
@@ -126,7 +124,7 @@ func queen(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float)
 		"call":   # the hive held out open; its drone bees out of it one after another
 			R._turn(e, face_yaw, 4.0, dt)
 			k.next = float(k.next) - dt
-			if float(k.t) > float(QUEEN.call_at) and int(k.left) > 0 and float(k.next) <= 0.0: _bee_out(e); k.left = int(k.left) - 1; k.next = float(QUEEN.call_gap)
+			if float(k.t) > float(QUEEN.call_at) and int(k.left) > 0 and float(k.next) <= 0.0: _bee_out(e); k.left = int(k.left) - 1; k.next = float(QUEEN.call_gap) / _more()
 			if int(k.left) <= 0 and float(k.t) > float(QUEEN.call_t): k.mode = "move"
 			return
 		"honey":   # the hive open on her palm, its honey drunk from the rim
@@ -136,7 +134,7 @@ func queen(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float)
 	# about you: keeping off at a middle distance, sliding from side to side, up over your head
 	e.strafe_t -= dt
 	if e.strafe_t <= 0.0: e.strafe *= -1.0; e.strafe_t = randf_range(1.6, 3.2)
-	var f := to / dist; var fwd := 0.6 if not e.los else (0.8 if dist > 16.0 else (-0.8 if dist < 9.0 else 0.0)); var sp2: float = e.T.speed * (float(QUEEN.buff) if buff else 1.0)
+	var f := to / dist; var fwd := 0.6 if not e.los else (0.8 if dist > float(QUEEN.keep[1]) else (-0.8 if dist < float(QUEEN.keep[0]) else 0.0)); var sp2: float = e.T.speed * (float(QUEEN.buff) if buff else 1.0)
 	var D: Dictionary = Ship.DOORS[0]; var was := e.pos; var off := 2.5 * dt
 	var was_out: bool = e.pos.x < Rm[0] or (e.pos.x < Rm[0] + 2.2 and e.pos.z > float(D.z0) and e.pos.z < float(D.z1))   # (in the doorway to the corridor, or out in its mouth; not by the wall beside it, where a charge may end)
 	e.pos = Phys.move_xz(e.pos, (f.x * fwd - f.y * e.strafe * 0.9) * sp2 * dt, (f.y * fwd + f.x * e.strafe * 0.9) * sp2 * dt, _room(e, e.R), 1.0, 0.0)[0]
@@ -153,16 +151,40 @@ func queen(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float)
 	e.pos.y = _fly_y(e, e.pos.y + (ty - e.pos.y) * (1.0 - exp(-dt * 1.5))); R._turn(e, face_yaw, 3.0, dt)
 	# her next way
 	k.skillT = float(k.get("skillT", float(QUEEN.first))) - dt
-	if float(k.skillT) > 0.0 or dist > 45.0: return
+	if float(k.skillT) > 0.0 or dist > 45.0 or led: return
 	k.skillT = randf_range(float(QUEEN.gap[0]), float(QUEEN.gap[1])); var last: String = k.get("last", "")
 	if e.hp <= e.max_hp * float(QUEEN.honey_below) and float(k.honey_cd) <= 0.0: _honey(e); return
 	var bees := en.list.filter(func(o): return o.alive and o.type == "mbee").size()
-	var can_call: bool = bees + int(QUEEN.call_n) <= int(QUEEN.cap)
+	var can_call: bool = bees + roundi(int(QUEEN.call_n) * _more()) <= roundi(int(QUEEN.cap) * _more())
 	var want := "dash" if (last == "call" or not can_call) else ("call" if last == "dash" else ("call" if randf() < 0.5 else "dash"))
-	if want == "call" and can_call:
-		k.last = "call"; k.mode = "call"; k.t = 0.0; k.left = int(QUEEN.call_n); k.next = 0.0; Snd.play("rd_wake", 0.8, e.pos)
-	elif e.los and dist > 4.0:
-		k.last = "dash"; k.mode = "wind"; k.t = -float(QUEEN.gather); k.dash = {"mode": "wind", "at": Vector3(player.pos.x, player.pos.y + 1.2, player.pos.z), "hit": false, "v": Vector3.ZERO}; _drew(2)
+	if want == "call" and can_call: _call(e)
+	elif e.los and dist > 4.0: _wind(e)
+
+## each of her ways begun: by herself, or on the other copies by the word of the one that keeps her (협동, 1.113.0)
+const LATE := 0.7   # (so long past its time that word is waited for)
+func _more() -> float: return R.en.crew.more if R.en.crew != null else 1.0   # (협동: as many more of her drones as of everybody)
+func _wind(e: Enemies.Foe) -> void:
+	var k := e.k; var P := R.player; k.last = "dash"; k.mode = "wind"; k.t = -float(QUEEN.gather); k.dash = {"mode": "wind", "at": Vector3(P.pos.x, P.pos.y + 1.2, P.pos.z), "hit": false, "v": Vector3.ZERO}; _drew(2); _tell(e, "wind")
+func _go(e: Enemies.Foe, v: Vector3) -> void: var k := e.k; k.mode = "go"; k.dash.mode = "go"; k.t = 0.0; k.dash.v = v; _drew(1); _tell(e, "go", [v])
+func _stop(e: Enemies.Foe, wall: bool, dist: float) -> void:
+	var k := e.k; k.mode = "rest"; k.dash.mode = "rest"; k.t = 0.0; _tell(e, "rest", [wall])
+	if wall:
+		Snd.play("thud", 1.0, e.pos); R.player.shake = maxf(R.player.shake, 0.25 if dist < 20.0 else 0.0)
+		if R.fx: R.fx.sparks(e.pos, 14, [1.0, 0.8, 0.4], 4.0)
+func _call(e: Enemies.Foe) -> void: var k := e.k; k.last = "call"; k.mode = "call"; k.t = 0.0; k.left = roundi(int(QUEEN.call_n) * _more()); k.next = 0.0; Snd.play("rd_wake", 0.8, e.pos); _tell(e, "call")
+var _told := false
+func _tell(e: Enemies.Foe, what: String, l := []) -> void: if not _told and R.en.crew != null and not R.led(e): R.tell(e, what, l)
+func told(e: Enemies.Foe, what: String, l: Array) -> void:
+	var k := e.k; _told = true
+	if what in ["go", "rest"] and not k.has("dash"): k.dash = {"mode": "wind", "at": R.player.pos, "hit": false, "v": Vector3.ZERO}
+	match what:
+		"wind": _wind(e)
+		"go": _go(e, l[0])
+		"rest": _stop(e, bool(l[0]), e.dist)
+		"call": _call(e)
+		"honey": _honey(e)
+	if what in ["wind", "call", "honey"]: k.skillT = randf_range(float(QUEEN.gap[0]), float(QUEEN.gap[1]))
+	_told = false
 
 ## how wide she can be taken to be where she is: `most`, or less where something is nearer than that. A charge ends nearer a wall, a
 ## console or a crate than she keeps when she flies about, and moved as wider than there is room for Phys.move_xz puts her out at the
@@ -182,10 +204,13 @@ func _fly_y(e: Enemies.Foe, y: float) -> float:
 
 ## a drone bee out of her hive's hole: small at first, growing to its size as it flies out along the hole's way
 func _bee_out(e: Enemies.Foe) -> void:
+	if R.led(e): return   # (협동: out of her where she is kept, and told: CrewShip.made)
 	var h := hole(e); var at: Vector3 = h[0]; var out: Vector3 = h[1]
 	var b := R.en.spawn("mbee", at.x, at.z, {"y": at.y, "yaw": e.yaw, "scale": 1.0})
 	b.from_bee = true; b.alert = true; b.awake = true; b.lod = 0.0
-	b.k.grow = 0.0; b.k.grow_from = at; b.k.grow_way = (out + Vector3(randf_range(-0.35, 0.35), randf_range(-0.1, 0.25), randf_range(-0.35, 0.35))).normalized()
+	fly_out(b, at, (out + Vector3(randf_range(-0.35, 0.35), randf_range(-0.1, 0.25), randf_range(-0.35, 0.35))).normalized())
+func fly_out(b: Enemies.Foe, at: Vector3, way: Vector3) -> void:
+	b.k.grow = 0.0; b.k.grow_from = at; b.k.grow_way = way
 	_grow(b, 0.0)
 	R.game.goal += 1
 	Snd.play("toy_pop", 1.0, at); if R.fx: R.fx.puff(at, 3, 0.9, 0.3)
@@ -197,7 +222,7 @@ func _grow(b: Enemies.Foe, k: float) -> void:
 
 ## the honey: drunk at once, its health over five seconds, its speed for fifteen
 func _honey(e: Enemies.Foe) -> void:
-	var k := e.k; k.mode = "honey"; k.t = 0.0; k.honey_cd = float(QUEEN.honey_cd); k.heal_t = float(QUEEN.heal_t); k.buff_t = float(QUEEN.buff_t); _drew(2)
+	_tell(e, "honey"); var k := e.k; k.mode = "honey"; k.t = 0.0; k.honey_cd = float(QUEEN.honey_cd); k.heal_t = float(QUEEN.heal_t); k.buff_t = float(QUEEN.buff_t); _drew(2)
 	R.game.say_feed("%s이 꿀을 마셨습니다 · 5초 동안 체력 회복, 15초 동안 30%% 빨라짐" % e.name)
 
 # ---------------- the drone bees ----------------

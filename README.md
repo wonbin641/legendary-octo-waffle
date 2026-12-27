@@ -1,6 +1,6 @@
 # 국방온라인: 야르07
 
-1인칭(3인칭으로도 바꿀 수 있는) 슈팅 게임입니다. 2028년, 가상현실로 들어갈 수 있는 VR 기기가 나오고 국군이 훈련에 가상현실과 증강현실을 쓰게 된 때의 이야기입니다. 제목은 1.108.0(2026년 12월)부터 "국방온라인: 야르07"이고, 그전에는 야르 07(영어로 Yarr! 07)이었습니다. 같은 게임이 여러 곳에서 돌아갑니다.
+1인칭(3인칭으로도 바꿀 수 있는) 슈팅 게임입니다. 완전몰입형 가상현실이 나온 2028년의 다음 해, 국군 장병들이 매달 새 게임으로 훈련하는 때의 이야기입니다([이야기와 협동의 법칙](godot/STORY.md)). 제목은 1.108.0(2026년 12월)부터 "국방온라인: 야르07"이고, 영어 이름은 Military Service Online: Yarr07입니다. 그전에는 야르 07(영어로 Yarr! 07)이었습니다. 같은 게임이 여러 곳에서 돌아갑니다.
 
 - 웹: 이 저장소의 GitHub Pages (`index.html`, `game.js`)
 - claude.ai 아티팩트: 한 파일짜리 페이지 (`tools/build.sh`가 만드는 `build/yard07.html`)
@@ -21,7 +21,7 @@ Godot 4로 옮긴 판이 따로 있습니다: [godot/](godot/README.md) (소스)
 | `tools/` | `build.sh`(조각을 하나로), `build_site.sh`(이 저장소 맨 위의 사이트 파일), `build_app.sh`(앱 파일), `subset_fonts.py` |
 | `tests/` | Playwright로 돌리는 시험. `tests/run_all.sh`가 전부 만들고 모두 돌립니다 |
 | `android/` | 안드로이드 앱 프로젝트와 글꼴 원본. 서명 키는 저장소에 없습니다 |
-| `server/` | Godot판의 계정 서버(아이디 로그인, 진행 상황 저장): Cloudflare Workers + D1. 설명은 [server/README.md](server/README.md). 비밀값은 저장소에 없습니다 |
+| `server/` | Godot판의 계정 서버(아이디 로그인, 진행 상황 저장): Cloudflare Workers + D1. 그리고 협동의 중계 서버(`server/coop/`, 1.112.0: 다른 집에 있는 친구를 방 번호로 이어 줌): Durable Object. 설명은 [server/README.md](server/README.md). 비밀값은 저장소에 없습니다 |
 
 맨 위의 `index.html`, `game.js`, `minigame-claim.txt`는 `tools/build_site.sh`가 만든 결과물이고, GitHub Pages가 이 파일들을 보여 줍니다. 직접 고치지 말고 `src/`를 고친 뒤 다시 만드세요.
 

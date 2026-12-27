@@ -355,11 +355,11 @@ async function payPage(req, env, url, t) {
   const origin = url.origin;
   const cf = req.cf && typeof req.cf.country === "string" && /^[A-Z]{2}$/.test(req.cf.country) ? req.cf.country : "KR";
   const order = {
-    o: r.id, n: r.coins, cur: r.cur, amount: r.amount, key: String(env.TOSS_CLIENT_KEY), name: nameOf(r), en: `Yarr 07 Coins x${r.coins}`,
+    o: r.id, n: r.coins, cur: r.cur, amount: r.amount, key: String(env.TOSS_CLIENT_KEY), name: nameOf(r), en: `Military Service Online: Yarr07 Coins x${r.coins}`,
     country: cf, success: origin + "/pay/done", fail: origin + "/pay/fail",
   };
   const lead = r.cur === "USD"
-    ? `<p>PayPal로 미국 달러로 결제해요.</p><p class="small">Pay ${esc(priceText(r))} (USD) with PayPal for ${esc(order.en)}. The coins go to your Yarr 07 account as soon as it is paid.</p>`
+    ? `<p>PayPal로 미국 달러로 결제해요.</p><p class="small">Pay ${esc(priceText(r))} (USD) with PayPal for ${esc(order.en)}. The coins go to your Military Service Online: Yarr07 account as soon as it is paid.</p>`
     : `<p>카드나 토스페이·카카오페이·네이버페이 같은 간편결제로 원화로 결제해요.</p>`;
   return page(env, 200, nameOf(r), `${mode === "test" ? `<div class="test">시험 결제예요. 실제로 돈이 나가지 않아요.</div>` : ""}
 ${orderCard(r)}
@@ -380,7 +380,7 @@ ${lead}
     var ask = { orderId: O.o, orderName: O.name, successUrl: O.success, failUrl: O.fail };
     if (O.cur === "USD") {
       ask.method = "FOREIGN_EASY_PAY"; ask.amount = { currency: "USD", value: Number(O.amount) };
-      ask.foreignEasyPay = { provider: "PAYPAL", country: O.country, products: [{ name: O.en, quantity: 1, unitAmount: Number(O.amount), currency: "USD", description: "In-game coins for Yarr 07" }] };
+      ask.foreignEasyPay = { provider: "PAYPAL", country: O.country, products: [{ name: O.en, quantity: 1, unitAmount: Number(O.amount), currency: "USD", description: "In-game coins for Military Service Online: Yarr07" }] };
     } else {
       ask.method = "CARD"; ask.amount = { currency: "KRW", value: Number(O.amount) }; ask.card = { flowMode: "DEFAULT", useEscrow: false };
     }

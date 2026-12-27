@@ -13,6 +13,9 @@ const GOALS := [
 	{"k": "radar", "short": "레이더", "name": "레이더 기지", "do": "레이더가 다시 켜질 때까지 지키세요", "at": Vector3(135, 1.6, 26), "bonus": 15000},
 	{"k": "apron", "short": "엄체호", "name": "엄체호", "do": "기관총 진지의 뒤로 돌아가 무너뜨리세요", "at": Vector3(120, 1.6, -88), "bonus": 15000},
 	{"k": "tower", "short": "관제탑", "name": "관제탑", "do": "강하 대대장을 쓰러뜨리고 태극기를 올리세요", "at": Vector3(-112, 1.6, -64), "bonus": 20000}]
+## their commander's fight: the shares of his health at which its second and its last part begin, and how many come down to him out of
+## an AN-2 then (easy, hard). Each has the name of its number, that his page in the enemy book says what the fight does (BossPages, 1.111.0)
+const CHIEF_AT := [0.60, 0.28]; const CHIEF_MORE := [[4, 4], [2, 3]]
 ## where you stand as each begins, when you begin from it (after a defeat): x, z, the way you face
 const STARTS := [[-7.0, 9.4, PI - 0.47], [-60.0, 108.0, PI * 0.62], [92.0, 70.0, PI * 0.72], [140.0, -14.0, 0.0], [66.0, -72.0, PI * 0.5]]
 
@@ -298,8 +301,8 @@ func _tower(dt: float) -> void:
 	if chief != null:
 		var k := chief.e.hp / chief.e.max_hp
 		if phase == 0 and chief.sq.mode == "fight": phase = 1; game.boss = chief.e; _say(["강하 대대장", "호위병 뒤에 숨어 싸웁니다 · 다 쓰러뜨리면 태극기를 올릴 수 있습니다", 3.4])
-		elif phase == 1 and k < 0.60: phase = 2; chief.smoke_off(Vector2(-126, -52)); fly(Vector3(-100, 0, -76), PI * 1.5, squads.guard, 4, 14.0); _say(["대대장이 물러납니다", "연막 속으로 숨고 증원을 불렀습니다", 2.6])
-		elif phase == 2 and k < 0.28: phase = 3; chief.furious(); fly(Vector3(-96, 0, -70), PI * 0.5, squads.guard, 3 if hard else 2, 14.0); _say(["대대장이 돌진합니다", "거리를 벌리고 쏘세요", 2.4])
+		elif phase == 1 and k < CHIEF_AT[0]: phase = 2; chief.smoke_off(Vector2(-126, -52)); fly(Vector3(-100, 0, -76), PI * 1.5, squads.guard, CHIEF_MORE[0][int(hard)], 14.0); _say(["대대장이 물러납니다", "연막 속으로 숨고 증원을 불렀습니다", 2.6])
+		elif phase == 2 and k < CHIEF_AT[1]: phase = 3; chief.furious(); fly(Vector3(-96, 0, -70), PI * 0.5, squads.guard, CHIEF_MORE[1][int(hard)], 14.0); _say(["대대장이 돌진합니다", "거리를 벌리고 쏘세요", 2.4])
 		return
 	flag.visible = flag_up > 0.0; flag.position.y = lerpf(1.9, 11.6, flag_up); if flag_up >= 1.0: _done()
 

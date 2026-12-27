@@ -1,0 +1,4 @@
+{"note": "1: as you play it, with the HUD, in 1인칭", "stage": 1, "seed": 0, "from": 30, "hand": 1.7,
+ "shots": [
+  {"kind": "eye", "secs": 7, "hud": true}
+ ]}

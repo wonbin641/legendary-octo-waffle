@@ -116,8 +116,10 @@ static func took(_t: ToyFoes, e: Enemies.Foe, dmg: float, at: Vector3, dir: Vect
 	if cause == "ruler": return maxf(dmg, e.hp + 1.0)   # (one cut goes through it, whole or half)
 	if not whole(e) or dmg < e.hp: return dmg
 	var over := dmg - e.hp
-	if over >= HALF_HP: return dmg
-	_split(e, HALF_HP - over, at, dir); return -1.0
+	if over >= half_hp(): return dmg
+	_split(e, half_hp() - over, at, dir); return -1.0
+## (협동: as much more as there are more of us, as the whole of it)
+static func half_hp() -> float: return HALF_HP * (KitchenFoes.tf.en.crew.more if KitchenFoes.tf.en.crew != null else 1.0)
 ## it comes apart: this one goes on as its left half, its right is made at the frame's end (room), each thrown its own way
 static func _split(e: Enemies.Foe, hp: float, at: Vector3, dir: Vector3) -> void:
 	var k := e.k; var r: int = k.r; var out := Vector3(cos(e.yaw), 0.0, -sin(e.yaw)); var d := Vector3(dir.x, 0.0, dir.z) * 1.6; KitchenFoes.cancel(e)
@@ -125,8 +127,10 @@ static func _split(e: Enemies.Foe, hp: float, at: Vector3, dir: Vector3) -> void
 	var b := KitchenFoes.tf.brk; var mid := e.pos + Vector3(0.0, float(k.cy), 0.0)
 	KitchenBreak.burst(b, mid, Color(FruitArt.look(k.l).juice), 9, 3.4, 0.06); KitchenBreak.burst(b, mid, Color(FruitArt.look(r).juice), 9, 3.4, 0.06); KitchenBreak.burst(b, mid, Color("f4f2ea"), 6, 2.2, 0.03, 5.0, 1.0)
 	KitchenBreak.knock("plastic", at)
-	_queue.push_back({"look": r, "half": 1, "hp": hp, "p": e.pos + out * 0.3, "yaw": e.yaw, "v": out * 3.6 + d + Vector3(0.0, 5.0, 0.0), "of": e, "mul": e.dmg_mul, "name": e.name, "burn": e.burn_t})
-	k.r = -1; e.hp = hp; e.max_hp = HALF_HP; _dress(e); _loose(e); KitchenFoes.leap(e, -out * 3.6 + d + Vector3(0.0, 5.0, 0.0))
+	var cr = KitchenFoes.tf.en.crew
+	if cr != null: cr.own.split(e, hp)   # (협동: on every copy; its other half is made by the one that dealt it, CrewKitchen)
+	if cr == null or not cr.applying: _queue.push_back({"look": r, "half": 1, "hp": hp, "p": e.pos + out * 0.3, "yaw": e.yaw, "v": out * 3.6 + d + Vector3(0.0, 5.0, 0.0), "of": e, "mul": e.dmg_mul, "name": e.name, "burn": e.burn_t})
+	k.r = -1; e.hp = hp; e.max_hp = half_hp(); _dress(e); _loose(e); KitchenFoes.leap(e, -out * 3.6 + d + Vector3(0.0, 5.0, 0.0))
 static func _loose(e: Enemies.Foe) -> void:
 	var k := e.k; k.apart = 0.0; k.with = null; k.stun = DIZZY; k.wait = 0.0; k.sq_v = 7.0; k.ram = false; e.alert = true; e.awake = true; e.react = 0.0
 static func stuff(e: Enemies.Foe, _part: Dictionary) -> Array:
@@ -137,7 +141,7 @@ static func struck(_b: ToyBreak, e: Enemies.Foe, _at: Vector3, _dir: Vector3, _w
 static func room(t: ToyFoes, dt: float) -> void:
 	for q: Dictionary in _queue:
 		var e := t.en.spawn("fruit", (q.p as Vector3).x, (q.p as Vector3).z, {"look": q.look, "half": q.half, "hp": q.hp, "y": (q.p as Vector3).y, "yaw": q.yaw, "dmgMul": q.mul, "name": q.name})
-		e.max_hp = HALF_HP; e.k.home = e.pos; _loose(e); KitchenFoes.leap(e, q.v); e.burn_t = q.burn; e.g.visible = true
+		e.max_hp = half_hp(); e.hp = float(q.hp); e.k.home = e.pos; _loose(e); KitchenFoes.leap(e, q.v); e.burn_t = q.burn; e.g.visible = true
 		var o: Enemies.Foe = q.of; e.k.mate = int(o.k.id); o.k.mate = int(e.k.id)
 	_queue.clear(); _pair_t -= dt
 	if _pair_t > 0.0: return
@@ -146,7 +150,9 @@ static func room(t: ToyFoes, dt: float) -> void:
 		if e.type != "fruit" or not e.alive or whole(e): continue
 		if float(e.k.apart) < APART * 0.8 or e.k.has("held") or e.k.has("fall"): continue
 		if _mate(e) == null: e.k.with = null; (L if int(e.k.l) >= 0 else R).push_back(e)
-		elif _touching(e, e.k.with): _join(t, e, e.k.with); return
+		elif _touching(e, e.k.with) and (t.en.crew == null or t.en.crew.host):
+			if t.en.crew != null: t.en.crew.own.joined(e, e.k.with)
+			_join(t, e, e.k.with); return
 	for own in 2:   # each to its own other half first, then to the nearest that fits
 		for a: Enemies.Foe in L:
 			if a.k.with != null: continue
@@ -164,7 +170,7 @@ static func _join(t: ToyFoes, a: Enemies.Foe, b: Enemies.Foe) -> void:
 	if int(k.l) >= 0: k.r = b.k.r
 	else: k.l = b.k.l
 	if int(k.l) != int(k.r): mixed += 1; KitchenFoes.note("mixed")
-	a.pos = (a.pos + b.pos) * 0.5 + Vector3(0.0, 0.05, 0.0); a.max_hp = HP; a.hp = JOINED; a.burn_t = 0.0; k.with = null; k.apart = 0.0; b.g.visible = false; t.en.vanish(b)
+	a.pos = (a.pos + b.pos) * 0.5 + Vector3(0.0, 0.05, 0.0); a.max_hp = HP * half_hp() / HALF_HP; a.hp = JOINED * half_hp() / HALF_HP; a.burn_t = 0.0; k.with = null; k.apart = 0.0; b.g.visible = false; t.en.vanish(b)
 	_dress(a); KitchenFoes.leap(a, Vector3(0.0, 4.2, 0.0)); k.sq_v = -9.0; k.wait = 0.5; KitchenFoes.done(a, 0.7); LivingFx.sfx_near("toy_k_stick", a.pos, 1.0)
 	for i in 8: var an := TAU * i / 8.0; KitchenHaze.puff(a.pos + Vector3(cos(an) * 0.4, 0.55, sin(an) * 0.4), Vector3(cos(an) * 2.4, 0.4, sin(an) * 2.4), 0.45, 0.15, 0.55, Color(1.0, 0.98, 0.9, 0.45))
 

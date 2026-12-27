@@ -136,18 +136,19 @@ static func _free(ch: String) -> bool:
 
 static func room(t: ToyFoes, dt: float) -> void:
 	_rings(t, dt)
+	if t.en.crew == null: _words(t, dt); return
+	t.en.crew.lead(by.values()); _words(t, dt); t.en.crew.back()   # (협동: they go for one of us together, CrewKitchen)
+static func _words(t: ToyFoes, dt: float) -> void:
 	var p := t.player
 	if word.is_empty():
+		if t.en.crew != null and not t.en.crew.own.mine(): return
 		if by.is_empty() or p.hp <= 0.0 or KitchenFoes.now() < next: return
 		var ws: Array = can().filter(func(w: String) -> bool: return (WORDS[w].who as Array).all(_free))
 		if ws.size() > 1: ws.erase(last)
 		if ws.is_empty(): return
 		var w: String = ws[KitchenFoes.rng.randi() % ws.size()]; var at = _where(t, w)
 		if at == null: next = KitchenFoes.now() + 0.6; return
-		word = {"w": w, "phase": "gather", "t": 0.0, "p": at, "hurt": 0.0, "who": (WORDS[w].who as Array).map(func(c: String) -> Enemies.Foe: return by[c]), "n": 0, "next": 0.0, "tel": -1}
-		word.yaw = atan2(p.pos.x - (at as Vector3).x, p.pos.z - (at as Vector3).z); last = w
-		for i in 3: var e: Enemies.Foe = word.who[i]; e.k.st = "word"; e.k.slot = i; e.k.there = false
-		LivingFx.sfx("toy_k_word_call", 0.7, at); return
+		_begin(w, at, atan2(p.pos.x - (at as Vector3).x, p.pos.z - (at as Vector3).z)); return
 	word.t = float(word.t) + dt
 	for e: Enemies.Foe in word.who:
 		if not e.alive or float(e.k.stun) > 0.0 or e.k.has("held"): _scatter(t); return
@@ -162,6 +163,10 @@ static func room(t: ToyFoes, dt: float) -> void:
 			if str(word.w) == "불" and KitchenFoes.fx_rng.randf() < dt * 40.0: _flames()
 			if float(word.t) >= float(WORDS[word.w].hold): word.phase = "act"; word.t = 0.0; word.next = 0.0; said[word.w] = int(said.get(word.w, 0)) + 1; KitchenFoes.note("word " + str(word.w))
 		"act": _happen(t, dt)
+static func _begin(w: String, at: Vector3, yaw: float) -> void:
+	word = {"w": w, "phase": "gather", "t": 0.0, "p": at, "hurt": 0.0, "who": (WORDS[w].who as Array).map(func(c: String) -> Enemies.Foe: return by[c]), "n": 0, "next": 0.0, "tel": -1, "yaw": yaw}; last = w
+	for i in 3: var e: Enemies.Foe = word.who[i]; e.k.st = "word"; e.k.slot = i; e.k.there = false
+	LivingFx.sfx("toy_k_word_call", 0.7, at)
 ## where a word goes: before you, high enough to read, nothing between, and (쿵) over the floor you stand on; or null
 static func _where(t: ToyFoes, w: String):
 	var p := t.player; var c := Vector3.ZERO
@@ -214,6 +219,7 @@ static func _happen(t: ToyFoes, dt: float) -> void:
 		"물":
 			var want := (KitchenFoes.you() - c).normalized(); var ax := (word.dir as Vector3).cross(want); var an := (word.dir as Vector3).angle_to(want)
 			if ax.length() > 1e-4: word.dir = (word.dir as Vector3).rotated(ax.normalized(), minf(an, float(JET.turn) * dt))
+			if t.en.crew != null: t.en.here()   # (협동: whoever of us stands in it)
 			while tt >= float(word.next):
 				word.next = float(word.next) + float(JET.gap); var d2: Vector3 = word.dir
 				if KitchenShots.jet(t, c + fwd * 0.5, d2, JET.far, JET.half) and KitchenFoes.hit_you(from, JET.dmg, c):

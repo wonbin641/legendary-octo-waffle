@@ -1,0 +1,5 @@
+{"note": "2-1: the horde at the wall", "stage": 21, "seed": 3, "from": 55, "who": "man",
+ "shots": [
+  {"kind": "orbit", "secs": 3, "on": "new", "turn": 50, "dist": 6, "up": 2.0},
+  {"kind": "orbit", "secs": 3, "on": "enemy", "turn": 40, "slow": 0.4, "dist": 4, "up": 1.2}
+ ]}

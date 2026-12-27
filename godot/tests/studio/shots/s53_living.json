@@ -1,0 +1,6 @@
+{"note": "5-3: the living room", "stage": 20, "seed": 2, "from": 5, "who": "man",
+ "shots": [
+  {"kind": "follow", "secs": 2.5, "up": 2.0},
+  {"kind": "orbit", "secs": 2.5, "on": "enemy", "turn": 70, "slow": 0.35, "dof": true},
+  {"kind": "hero", "secs": 2, "turn": 50}
+ ]}

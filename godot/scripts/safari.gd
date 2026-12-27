@@ -27,6 +27,7 @@ var fx: Fx = null
 var standing := true
 var hp := 10000.0
 var on := false            # you are up on it (or high on its steps)
+var led := false           # (협동, 1.112.0) a friend's copy: the stampede and the tower's health by the host's word (CrewBeasts)
 var cols: Array = []
 var slots: Array = []      # places along its foot: {x, z, nx, nz, owner, t}
 var marks := {}
@@ -42,7 +43,8 @@ var roads: Array = []      # the dirt tracks and the acacias, for the map
 var trees: Array = []
 
 func left() -> float: return maxf(0.0, T_STAMPEDE - t)
-func holds() -> bool: return standing and on
+## (협동: in the turn of one that goes for a friend, whether he is)
+func holds() -> bool: return standing and (on if enemies == null or enemies.crew == null or not enemies.crew.turned else player_on(enemies.player.pos))
 
 # ---- the browser game's canvases for the plain (drawn once, then kept) ----
 static var _tx := {}
@@ -373,11 +375,14 @@ func update(dt: float) -> void:
 	t += dt; var l := T_STAMPEDE - t
 	if warned < 1 and l <= 60.0: warned = 1; Snd.play("alarm"); game.say_banner("1분 뒤 습격", "감시탑 위로 올라가 준비하세요", 2.8)
 	if warned < 2 and l <= 10.0: warned = 2; Snd.play("alarm"); game.say_banner("10초 뒤 습격", "땅이 울리기 시작합니다", 2.2); player.shake = maxf(player.shake, 0.15)
-	if l <= 0.0: go()
+	if l <= 0.0:
+		if led: t = T_STAMPEDE - 0.01
+		else: go()
 
 ## the stampede: every animal still alive (and not tamed) is set off at once and heads for you, and the tower you stand on
 func go() -> void:
 	if stampede: return
+	if enemies.crew != null and not led: enemies.crew.own.say(["stampede"])
 	stampede = true; t = T_STAMPEDE; var roars := 0
 	for e in enemies.list:
 		if not e.alive or not e.wild or e.tamed: continue
@@ -391,6 +396,10 @@ func go() -> void:
 # ---------------- the tower ----------------
 ## a place at the tower for this animal: the one it already has, or the free one nearest to it. null: all taken, wait
 func claim(e):
+	if enemies.crew != null and not enemies.crew.keeps(e):   # (협동: the one it has where it is kept)
+		var near = null; var nd := INF
+		for s in slots: var q := Vector2(s.x - e.to.x, s.z - e.to.z).length(); if q < nd: nd = q; near = s
+		return near if nd < e.R + 5.0 else null
 	if e.slot != null and e.slot.owner == e: e.slot.t = clock; return e.slot
 	var best = null; var bd := INF
 	for s in slots:
@@ -401,15 +410,16 @@ func claim(e):
 	return best
 
 ## where you are: up on the platform, or high enough on the steps that nothing but a giraffe reaches you
-func player_on() -> bool:
+func player_on(p := player.pos) -> bool:
 	if not standing: return false
-	var px := player.pos.x - outer.position.x; var pz := player.pos.z - outer.position.z; var py := player.pos.y
+	var px := p.x - outer.position.x; var pz := p.z - outer.position.z; var py := p.y
 	if py > TOWER.ph - 0.6 and absf(px) < TOWER.half + 0.1 and absf(pz) < TOWER.half + 0.1: return true
 	return py > 2.3 and absf(px) < 0.8 and pz > TOWER.half - 0.1 and pz < TOWER.half + 0.5 * TOWER.steps + 0.1
 
 func hurt(dmg: float, at: Vector3) -> void:
 	if not standing or (game and game.ended) or dmg <= 0.0: return
-	hp = maxf(0.0, hp - dmg); shake = minf(1.0, shake + 0.2 + dmg / 60.0)
+	if not led: hp = maxf(0.0, hp - dmg)
+	shake = minf(1.0, shake + 0.2 + dmg / 60.0)
 	if fx: fx.chunks(at, 4 if dmg >= 40.0 else 2, 0.12, "wood"); fx.puff(at, 3 if dmg >= 40.0 else 1, 0.55, 0.5)
 	if crack_t <= 0.0:
 		crack_t = 0.12; Snd.play("crack", 1.0, at)
@@ -420,12 +430,13 @@ func hurt(dmg: float, at: Vector3) -> void:
 	var f: float = hp / TOWER.hp
 	for m: float in [0.75, 0.5, 0.25, 0.1]:
 		if f <= m and not marks.has(m): marks[m] = true; game.say_banner("감시탑 체력 %d%%" % roundi(m * 100), "곧 무너집니다! 탑을 치는 동물부터 잡으세요" if m <= 0.25 else "탑을 공격하는 동물을 쏘세요", 2.0)
-	if hp <= 0.0: collapse()
+	if hp <= 0.0 and not led: collapse()
 
 ## down it comes: the colliders go at once, the frame topples and sinks into a heap of dust
 func collapse() -> void:
 	if not standing: return
 	var was := player_on()
+	if enemies.crew != null and not led: enemies.crew.own.say(["down"])
 	standing = false; on = false; fall_t = 0.0; fall_dir = 1.0 if randf() < 0.5 else -1.0
 	for b in cols: Phys.remove_collider(b)
 	Phys.nav_patch_boxes(cols); cols.clear(); Phys.update_flow(player.pos.x, player.pos.z)

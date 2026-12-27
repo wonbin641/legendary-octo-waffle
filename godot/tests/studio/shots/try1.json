@@ -1,0 +1,10 @@
+{
+  "note": "stage 1: the seven kinds tried, first half",
+  "stage": 1, "seed": 0, "from": 6, "who": "woman",
+  "shots": [
+    {"kind": "rail", "secs": 2.5, "at": "hero", "points": [[-7, 4.5, 9], [-3, 3, 6], [2.5, 2, 4]], "look": "hero", "fov": [55, 45]},
+    {"kind": "follow", "secs": 2, "back": 3.2, "side": 0.8, "up": 1.7},
+    {"kind": "hero", "secs": 2, "turn": 50},
+    {"kind": "orbit", "secs": 2, "on": "new", "turn": 60, "slow": 0.25, "dof": true}
+  ]
+}

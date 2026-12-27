@@ -60,7 +60,7 @@ func update(dt: float) -> void:
 				(c.g as Node3D).visible = true
 				if fx: fx.sparks(Vector3(c.x, c.y + 0.6, c.z), 30, [1.0, 0.85, 0.4], 4.0)
 			continue
-		if not c.open and Vector2(c.x - player.pos.x, c.z - player.pos.z).length() < 1.9 and absf(player.pos.y - c.y) < 1.8:
+		if not c.open and not player.out and Vector2(c.x - player.pos.x, c.z - player.pos.z).length() < 1.9 and absf(player.pos.y - c.y) < 1.8:
 			c.open = true; c.t = 0.0
 			if open_chest.is_valid(): open_chest.call(str(c.prize))
 			if fx:
@@ -72,7 +72,7 @@ func update(dt: float) -> void:
 		var L: Dictionary = list[i]; L.t += dt; var g: Node3D = L.g
 		g.position.y = L.base_y + sin(L.t * 2.5) * 0.1; g.rotation.y += dt * 1.6
 		var dx := g.position.x - player.pos.x; var dz := g.position.z - player.pos.z
-		if dx * dx + dz * dz < 1.8 and absf(L.base_y - player.pos.y - 0.5) < 1.8 and take.is_valid() and take.call(L.kind): g.queue_free(); list.remove_at(i)
+		if dx * dx + dz * dz < 1.8 and not player.out and absf(L.base_y - player.pos.y - 0.5) < 1.8 and take.is_valid() and take.call(L.kind): g.queue_free(); list.remove_at(i)
 
 ## a boss chest nobody has opened yet (the way out waits for it)
 func pending():

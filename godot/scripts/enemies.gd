@@ -94,6 +94,10 @@ class Foe:
 	var was := Vector3.INF; var go := Vector3.ZERO   # an animal: where it was a frame ago, how fast it goes (its blood goes with it: Blood, 1.99.0)
 	var troop := ""   # stage 8-1's: whose body he has (TroopArt; "leader": LeaderArt), worn as `el` is ((다음 버전))
 	var look := ""; var el = null   # whose sculpted body he has, and that body: "elder" the old man's (ElderArt.Rig: stage 1, 1.100.0), "saber" the light-saber man's (SaberArt.Rig: 1-2, 1.102.0), "" a man of boxes; the old pivots above are empty then, turned as ever
+	# 협동 (Crew, 1.112.0): its number, the same on every copy of the game; whom of us it goes for; how it was made; a twin of another (Crew.crowd);
+	# whose blow it felt last; what was last told of it here; and where the copy that keeps it has it
+	var nid := 0; var whom := 0; var opts := {}; var twin := false; var hurt_by := -1; var hurt_at := -99.0; var told := Vector4.INF; var told_t := -9.0
+	var heard := -1.0; var to := Vector3.ZERO; var to_v := Vector3.ZERO; var to_g := -INF; var to_yaw := 0.0; var to_f := 0; var to_bs := ""; var to_st := ""; var put := Vector3.ZERO; var put_t := -1.0; var to_was := ""; var to_sw := ""; var odd_t := 0.0; var told_w := -1; var again := 0
 	## its body has left the stage for good (sunk into the ground, or the next stage begins): it lets go of what holds on to it in turn, or
 	## neither would ever leave the memory (1.103.0; its sculpted body's Rig lets go of it in the same moment: LionArt.Rig.gone)
 	func gone() -> void: cage = {}; mob = null; herd = null
@@ -128,13 +132,18 @@ var whisper: Whisper = null   # (...and what is shot at you goes back)
 var horde: Horde = null    # stage 2-1's two hundred at the wall (1.102.0): made by Rampart.populate, gone with the fight (clear)
 var duel: Duel = null   # stage 1-3's duel (1.107.0): made with the stage (Game.begin), its boss's mind
 var colossus: Colossus = null   # stage 2-2's giant (1.102.0): made by spawn, gone with the fight (clear)
+var crew: Crew = null   # 협동's (more than one of us in this fight, 1.112.0): null alone, and then nothing of it is asked
+var fate := false      # what harms them now is nobody's doing (a vest's blast, a mine, lava): in 협동 it counts on the host's copy alone (Crew.hit)
 ## whether nobody of theirs can see you now (바람걸음): what looks for you, follows you or homes on you by sight then does not
-func unseen() -> bool: return wind != null and wind.on
+func unseen() -> bool: return wind != null and wind.on and (crew == null or not crew.turned)   # (협동: one that goes for a friend looks for him, not for you)
 ## whom the enemies' code takes for you: you, or for one foe's turn who stands in for you (HeroTower.lure, WindWalk.lose)
 func as_you(p: Player) -> void: player = p; animals.player = p; robots.player = p; toys.player = p
 ## you as you really stand, for what meets a body and asks for no eyes; and what comes now has to do with you yourself, for the rest of its turn
-func body() -> Player: return wind.you if unseen() and player == wind.ghost else player
+func body() -> Player:
+	if crew != null and crew.turned: return crew.you
+	return wind.you if unseen() and player == wind.ghost else player
 func here() -> void:
+	if crew != null: crew.back()
 	if unseen(): wind.back()
 ## where e takes you to stand, for one whose code looks for you by itself (2-2's giant, the dead round him: Colossus): where you are, or while you cannot be seen the place he tries now
 func sought(e: Foe) -> Vector3: return wind.sought(e) if unseen() else player.pos
@@ -244,7 +253,7 @@ func _gold_gun_mat() -> StandardMaterial3D:
 func spawn(type: String, x: float, z: float, opts := {}) -> Foe:
 	var beast: bool = Animals.ANIMALS.has(type)
 	var bot: bool = Robots.ROBOTS.has(type); var tk: bool = ToyFoes.TOYS.has(type); var fk: bool = Folk.KINDS.has(type); var pk: bool = Skirmish.KINDS.has(type)
-	var e := Foe.new(); e.type = type; e.T = Animals.ANIMALS[type] if beast else (Robots.ROBOTS[type] if bot else (ToyFoes.TOYS[type] if tk else (Folk.KINDS[type] if fk else (Skirmish.KINDS[type] if pk else ETYPES[type])))); e.kit = opts.get("kit", "pistol"); e.K = KITS.get(e.kit, KITS.pistol)
+	var e := Foe.new(); e.type = type; e.opts = opts; e.T = Animals.ANIMALS[type] if beast else (Robots.ROBOTS[type] if bot else (ToyFoes.TOYS[type] if tk else (Folk.KINDS[type] if fk else (Skirmish.KINDS[type] if pk else ETYPES[type])))); e.kit = opts.get("kit", "pistol"); e.K = KITS.get(e.kit, KITS.pistol)
 	if beast: animals.build(e, type, opts)
 	elif bot: robots.build(e, type)
 	elif tk: toys.build(e, type, opts)
@@ -277,9 +286,11 @@ func spawn(type: String, x: float, z: float, opts := {}) -> Foe:
 		e.mass = 40.0 if (e.kong and e.boss) else Animals.MASS[type] * (2.0 if e.boss else 1.0) * (sc if sc > 1.05 else 1.0)
 		e.sg_cd = randf_range(0.2, 1.0)
 	e.name = opts.get("name", e.T.name); e.scale = sc; e.R = e.T.r * sc; e.H = e.T.h * sc
-	e.hp = Animals.hp_of(type, opts.get("hp", e.T.hp)) if beast else roundf(opts.get("hp", e.T.hp)); e.max_hp = e.hp; e.diff = opts.get("diff", 0.0); e.dmg_mul = opts.get("dmgMul", 1.0)   # (an animal: two thirds, 1.43.3)
+	e.hp = Animals.hp_of(type, opts.get("hp", e.T.hp)) if beast else roundf(opts.get("hp", e.T.hp)); e.max_hp = e.hp
+	if crew != null: crew.tough(e)   # (협동: as many times the health as the owner says, by how many of us)
+	e.diff = opts.get("diff", 0.0); e.dmg_mul = opts.get("dmgMul", 1.0)   # (an animal: two thirds, 1.43.3)
 	e.speed = e.T.speed * randf_range(0.9, 1.1) * (0.9 if e.boss else 1.0)
-	if type == "zombie": e.speed = 1.7 if e.boss else randf_range(1.25, 2.0)
+	if type == "zombie": e.speed = BIG_ZOMBIE.walk if e.boss else randf_range(1.25, 2.0)
 	e.pos = Vector3(x, opts.get("y", 0.0), z); e.yaw = opts.get("yaw", randf() * TAU)
 	e.lod = randf() * 0.5; e.los_t = randf() * 0.3; e.fire_t = randf_range(0.8, 1.6); e.strafe = 1.0 if randf() < 0.5 else -1.0; e.strafe_t = randf_range(1, 2.5); e.walk = randf() * TAU
 	if not bot and not tk and not beast and not fk and not pk: e.muzzle = Vector3(0.2, 1.42, e.K.end)   # robots, toys and stage 6's peoples carry their own
@@ -291,6 +302,7 @@ func spawn(type: String, x: float, z: float, opts := {}) -> Foe:
 	if beast: animals.init(e)
 	list.push_back(e)
 	if e.big != null: e.big.placed()
+	if crew != null and crew.live: crew.born(e)
 	return e
 
 func part_centre(e: Foe, p: Dictionary) -> Vector3:
@@ -392,6 +404,7 @@ func alarm(e: Foe) -> void:
 	if e.para: skirmish.alarm(e); return
 	if e.alert or not e.alive or e.downed or e.sealed: return
 	e.alert = true; e.state = "move"
+	if crew != null: crew.woke(e)
 	if e.type == "zombie":
 		if e.dist < 30.0:
 			Snd.play("moan", 1.0, e.pos)
@@ -401,6 +414,7 @@ func alarm(e: Foe) -> void:
 const ZOMBIE_EAR := 1.5   # zombies hear gunfire and blasts half as far again as anyone (the owner's rule)
 ## gunfire carries: everyone within earshot comes for you
 func noise(at: Vector3, r: float) -> void:
+	if crew != null and crew.own != null and crew.tells(): crew.own.noise(at, r)   # (협동: heard on every copy)
 	if skirmish != null: skirmish.noise(at, r); return
 	for e in list:
 		if not e.alive: continue
@@ -440,6 +454,8 @@ func _yours(e: Foe, took: float) -> void:
 
 var sure := false   # (a round of 2-N's heavy guns: a zombie it fells does not get up again, 1.107.0)
 func damage(e: Foe, dmg: float, _at: Vector3, dir: Vector3, weak: bool, quiet := false) -> bool:
+	return _damage(e, dmg, _at, dir, weak, quiet) if crew == null or crew.applying else crew.hit(e, dmg, _at, dir, weak, quiet)   # (협동: and told)
+func _damage(e: Foe, dmg: float, _at: Vector3, dir: Vector3, weak: bool, quiet: bool) -> bool:
 	if not e.alive: return false
 	if e.big != null:   # (stage 2-2's giant, 1.102.0; what he lost by it is yours as any other's, 1.107.0: a blast's is counted in _splash, with the heads it burst)
 		var all: float = maxf(0.0, e.hp); var fell: bool = e.big.hurt(dmg, _at, dir, weak, quiet)
@@ -475,7 +491,7 @@ func damage(e: Foe, dmg: float, _at: Vector3, dir: Vector3, weak: bool, quiet :=
 	if yours: drain(e, minf(dmg, e.hp))   # (what you take from them comes to you: 피의 갈증; a splash's and a fire's: _splash, _burns)
 	e.hp -= dmg
 	if quiet:   # bleeding: no flinch, no shove
-		if e.hp <= 0.0: kill(e, false, dir); return true
+		if e.hp <= 0.0 and (crew == null or not crew.lives): kill(e, false, dir); return true
 		return false
 	if yours:
 		HpBar.mark(e.bar, e.max_hp); struck = e
@@ -505,11 +521,11 @@ func damage(e: Foe, dmg: float, _at: Vector3, dir: Vector3, weak: bool, quiet :=
 	else:
 		alarm(e); e.los = true; e.react = minf(e.react, 0.3)
 		for o in list:
-			if Vector2(o.pos.x - e.pos.x, o.pos.z - e.pos.z).length() < 18.0: alarm(o)
+			if Vector2(o.pos.x - e.pos.x, o.pos.z - e.pos.z).length() < float(NOTICE.hit): alarm(o)
 	if e.hp <= 0.0:
 		if weak and e.zb != null: _behead(e, dir); return true
 		if e.type == "zombie" and not sure and not (horde != null and e.revived) and not (e.herd != null and e.herd.held()): _down(e, dir); return false   # (stage 2-1's get up again but once; one in the giant's hand does not: 1.102.0)
-		kill(e, weak, dir); return true
+		if crew == null or not crew.lives: kill(e, weak, dir); return true
 	if e.mob != null: horde.on_hit(e, dmg, dir)
 	return false
 
@@ -555,20 +571,28 @@ func _update_downed(e: Foe, dt: float) -> void:
 		var k2 := (t - REVIVE) / 0.7; var ease2 := k2 * k2 * (3.0 - 2.0 * k2)
 		e.g.rotation = Vector3(e.fall_dir * (1.0 - ease2) * 1.45, e.yaw, 0)
 	else:
-		e.downed = false; e.rising = false; e.hp = e.max_hp; e.dash_used = false; e.revived = true   # too late for the bonus
-		e.state = "move"; e.alert = true; e.charge_cd = 3.0
-		e.g.rotation = Vector3(0, e.yaw, 0); e.bar.set_color(BAR_GREEN); e.bar.reset(); e.bar.visible = false
+		stand_up(e)
 		if e.boss and banner.is_valid(): banner.call(e.name + " 부활", "쓰러지면 3초 안에 한 번 더 쏘세요", 2.2)
 		return
 	# the bar above the body counts down to the moment it gets back up
 	e.bar.visible = e.g.visible; e.bar.position = Vector3(e.pos.x, e.pos.y + 0.7 * e.scale, e.pos.z)
 	e.bar.reset(1.0 - t / REVIVE)   # (a countdown, not a wound: nothing left pale)
 
+func stand_up(e: Foe) -> void:
+	e.downed = false; e.rising = false; e.hp = e.max_hp; e.dash_used = false; e.revived = true   # too late for the bonus
+	e.state = "move"; e.alert = true; e.charge_cd = BIG_ZOMBIE.up
+	e.g.rotation = Vector3(0, e.yaw, 0); e.bar.set_color(BAR_GREEN); e.bar.reset(); e.bar.visible = false
+
+## stage 2's boss (its page in the enemy book reads these, BossPages; 1.111.0, C-ㅂ-16): how fast it walks; from this much of its health
+## down it rages: so many times faster, its first charge so soon after and then every so often, from so far off; how long it rears up
+## before one, how fast it comes and for how long; how long after getting up again till the next
+const BIG_ZOMBIE := {"walk": 1.7, "rage": 0.5, "fast": 1.9, "first": 1.6, "every": [5.0, 8.0], "from": [3.5, 26.0], "rear": 0.65, "charge": 13.0, "t": 1.4, "up": 3.0}
+const BITE := {"lunge": 0.35, "every": 1.4}   # any zombie's bite: how long it reaches for you first, how often
 ## zombie skills. ordinary zombies dash once when down to 30% health, and that dash poisons;
 ## the boss enrages at half health (red, much faster) and every few seconds rears up and charges, which stuns you
 func _zombie_skill(e: Foe, dt: float, dist: float, to: Vector2) -> bool:
-	if e.boss and not e.rage and e.hp <= e.max_hp * 0.5:
-		e.rage = true; e.speed *= 1.9; e.charge_cd = 1.6
+	if e.boss and not e.rage and e.hp <= e.max_hp * float(BIG_ZOMBIE.rage):
+		e.rage = true; e.speed *= float(BIG_ZOMBIE.fast); e.charge_cd = BIG_ZOMBIE.first
 		if e.zb != null: e.zb.enrage()   # (its own shader turns it red, the glow pulsing on top: ZombieArt)
 		else:
 			var rm: StandardMaterial3D = _mat.duplicate(); rm.albedo_color = World.lin(Color(1, 0.4, 0.36))   # it turns red (the glow pulses on top)
@@ -582,14 +606,14 @@ func _zombie_skill(e: Foe, dt: float, dist: float, to: Vector2) -> bool:
 		Snd.play("scream", 1.0, e.pos)
 	if e.boss and e.rage and e.state == "move":
 		e.charge_cd -= dt
-		if e.charge_cd <= 0.0 and dist > 3.5 and dist < 26.0 and e.los: e.state = "windup"; e.state_t = 0.65; Snd.play("rage", 1.0, e.pos)
+		if e.charge_cd <= 0.0 and dist > float(BIG_ZOMBIE.from[0]) and dist < float(BIG_ZOMBIE.from[1]) and e.los: e.state = "windup"; e.state_t = BIG_ZOMBIE.rear; Snd.play("rage", 1.0, e.pos)
 	if e.state == "windup":
 		e.state_t -= dt; _turn_toward(e, atan2(to.x, to.y), 7.0, dt)
 		e.upper.rotation.x = -0.32; e.arm_l.rotation.x = -2.6; e.arm_r.rotation.x = -2.6; e.leg_l.rotation.x = 0.35; e.leg_r.rotation.x = -0.35
-		if e.state_t <= 0.0: e.state = "charge"; e.state_t = 1.4; e.hit_done = false; e.cx = sin(e.yaw); e.cz = cos(e.yaw)
+		if e.state_t <= 0.0: e.state = "charge"; e.state_t = BIG_ZOMBIE.t; e.hit_done = false; e.cx = sin(e.yaw); e.cz = cos(e.yaw)
 		return true
 	if e.state == "dash" or e.state == "charge":
-		var charge := e.state == "charge"; var sp := 13.0 if charge else 8.5
+		var charge := e.state == "charge"; var sp: float = BIG_ZOMBIE.charge if charge else 8.5
 		e.state_t -= dt
 		var blocked := _ground_move(e, e.cx * sp, e.cz * sp, dt)
 		_animate(e, sp, dt, false)
@@ -600,7 +624,7 @@ func _zombie_skill(e: Foe, dt: float, dist: float, to: Vector2) -> bool:
 				if on_stun.is_valid(): on_stun.call(e)
 			elif on_poison.is_valid(): on_poison.call(e)
 		if charge and fx and randf() < dt * 18.0: fx.puff(Vector3(e.pos.x, 0.25, e.pos.z), 1, 0.55, 0.35)
-		if e.state_t <= 0.0 or blocked or e.hit_done: e.state = "move"; e.charge_cd = randf_range(5, 8)
+		if e.state_t <= 0.0 or blocked or e.hit_done: e.state = "move"; e.charge_cd = randf_range(BIG_ZOMBIE.every[0], BIG_ZOMBIE.every[1])
 		return true
 	return false
 
@@ -619,7 +643,7 @@ func _zombie(e: Foe, dt: float, dist: float, to: Vector2, face_yaw: float) -> vo
 		if e.state_t <= 0.0:
 			e.state = "move"
 			if dist < maxf(1.75, sd + 0.6) and level and on_bite.is_valid(): on_bite.call(e)
-	elif dist < maxf(1.35, sd + 0.25) and e.attack_cd <= 0.0 and level: e.state = "lunge"; e.state_t = 0.35; e.attack_cd = 1.4
+	elif dist < maxf(1.35, sd + 0.25) and e.attack_cd <= 0.0 and level: e.state = "lunge"; e.state_t = BITE.lunge; e.attack_cd = BITE.every
 	if dist < sd + 0.05 and e.state != "lunge": sp = 0.0   # pressed against you: stop pushing, just claw
 	mvx *= sp; mvz *= sp
 	_turn_toward(e, face_yaw if near or dist < 2.0 else atan2(mvx, mvz), 3.5, dt)
@@ -639,6 +663,7 @@ func _zombie(e: Foe, dt: float, dist: float, to: Vector2, face_yaw: float) -> vo
 			if e.zb != null: e.zb.say(1.5)
 
 func kill(e: Foe, weak: bool, dir) -> void:
+	if crew != null: crew.slain(e, weak, dir)
 	var seen: bool = e.g.visible
 	e.alive = false; e.dead_t = 0.0; e.bar.visible = false; e.g.visible = true
 	_drop_laser(e)
@@ -726,7 +751,7 @@ func _separate() -> void:
 	for i in count:
 		var a := list[i]
 		if a.downed or a.fly or a.giant or a.mob != null or (a.herd != null and a.herd.held()): sq_key[i] = -1; continue
-		var p := a.pos; xs[i] = p.x; zs[i] = p.z; rs[i] = a.R; up[i] = 1 if a.awake else 0
+		var p := a.pos; xs[i] = p.x; zs[i] = p.z; rs[i] = a.R; up[i] = 1 if a.awake and (crew == null or not crew.others(a)) else 0   # (협동: a friend's own are his copy's to part)
 		if a.R > wide: wide = a.R
 	var side := maxf(5.0, 2.0 * wide + 2.7) if horde == null else maxf(2.4, 2.0 * wide + 1.1); var per := 1.0 / side; var free := (side - 2.0 * wide - 0.1) * 0.5
 	var done := -1; var again := 0
@@ -769,8 +794,9 @@ func _separate() -> void:
 
 ## shoved out of another's way (_separate), or out of yours (_keep_out)
 func _shove(e: Foe, dx: float, dz: float) -> void:
+	if crew != null and crew.others(e): return
 	var was := e.pos; e.pos = Phys.move_xz(was, dx, dz, e.R, e.H, 0.0)[0]
-	if e.toy and e.k.has("lv"): LivingFoes.kept(e, was, dx, dz)
+	if e.robot or e.toy: LivingFoes.kept(e, was, dx, dz)   # (a pan egg over the worktop's edge, shoved by the next: put out at the room's far corner, till 1.113.0)
 
 ## the browser game's bakeFar: far away an enemy is drawn as one mesh in the pose it was built in, instead of five or more
 ## moving parts. As there, only the parts coloured by their vertices go in (not a gun's gold, a blade or the vest's light),
@@ -874,6 +900,7 @@ func blow_vest(e: Foe, dir: Vector3) -> void:
 
 ## a bomber who reaches you: his own vest, no money for you, but he counts as gone
 func detonate(e: Foe) -> void:
+	if crew != null and not crew.keeps(e): return   # (협동: his own keeper's to say)
 	if e.alive: e.self_det = true; kill(e, false, null)
 
 ## the browser game's MotoHelmet: a full-face shell, chin bar, tinted visor with its light catch, vents and pivots, all
@@ -985,7 +1012,7 @@ func _ground_move(e: Foe, vx: float, vz: float, dt: float) -> bool:
 		e.pos.y = y
 	else: e.pos.y = gy; e.vy = 0.0
 	e.pos.x = clampf(e.pos.x, -Phys.HALF + e.R, Phys.HALF - e.R); e.pos.z = clampf(e.pos.z, -Phys.HALF + e.R, Phys.HALF - e.R)
-	if e.toy and e.k.has("lv"): LivingFoes.kept(e, was, vx * dt, vz * dt)   # (5-3's: never thrown across the room, 1.110.0)
+	if e.robot or e.toy: LivingFoes.kept(e, was, vx * dt, vz * dt)   # (5-3's: never thrown across the room, 1.110.0; nor any toy, nor a robot down a corridor, 1.113.0)
 	return res[1]
 
 ## a coin used where you fell (Game.revive, 1.80.0, the owner's: "코인을 쓰면 이펙트와 함께 주위 적들에게 약간의 넉백, 중간보스나
@@ -997,6 +1024,7 @@ const COIN_V := Vector2(11.0, 6.0)   # the push's speed (m/s) at the middle and 
 const COIN_DRAG := 5.0
 const COIN_BIG := 16.0
 func coin_push(at: Vector3, r: float, reel: float, stun: float) -> Array:
+	if crew != null and crew.tells(): crew.post([Crew.PUSH, at, r, reel, stun])
 	var thrown := 0; var held := 0; var eye := at + Vector3(0, 1.0, 0)
 	for e in list:
 		if not e.alive or e.downed or e.ridden or e.tamed or e.caged or e.airborne or e.tossed: continue
@@ -1032,6 +1060,14 @@ func _held(e: Foe, dt: float) -> void:
 	if e.hold_t <= 0.0: e.held_big = false; e.g.position = e.pos
 	if e.bar.visible: e.bar.position = Vector3(e.pos.x, e.pos.y + (e.bar_y * e.scale if (e.robot and e.bar_y > -90.0) else e.H + 0.4 * e.scale), e.pos.z)
 
+## (named for the bosses' pages in the enemy book, BossPages, 1.111.0, C-ㅂ-16) when one notices you: in sight and so near (a zombie nearer),
+## in sight or not so near, a boss from so far through anything; how far from him his mates are who come too, and those of one hit; how
+## long out of sight and how far past his gun's range lets you go
+const NOTICE := {"sees": 30.0, "near": 7.0, "zombie_sees": 16.0, "zombie_near": 5.0, "boss": 24.0, "mates": 15.0, "hit": 18.0, "lost": 1.6, "past": 6.0}
+## how a boss with a gun is worse than his men: from so many times as far, the next burst so much sooner; and with a pistol always so many rounds, so much closer together
+const BOSS_GUN := {"far": 1.2, "again": 0.7, "shots": 4, "close": 0.62}
+## a light-saber's cut: what it costs, how long the blade is up first, how often (and with two), how near he begins one and how near it lands (past where he stops), and how much higher or lower than him it still reaches
+const SABER := {"dmg": 300.0, "tell": 0.28, "every": 1.25, "twice": 0.62, "from": 0.9, "reach": 1.3, "high": 1.8}
 ## how each kit fights once it has you in sight. returns true while it is busy (and moves slower)
 func _fight(e: Foe, dt: float, dist: float) -> bool:
 	var kit := e.kit; var m := e.dmg_mul; e.fire_t -= dt; var sd := stop_dist(e); var dy := absf(player.pos.y - e.pos.y)
@@ -1040,10 +1076,10 @@ func _fight(e: Foe, dt: float, dist: float) -> bool:
 			var dual := kit == "saber2"; e.swing_cd -= dt
 			if e.swing_t > 0.0:
 				e.swing_t -= dt; var arm := e.arm_l if e.swing_l else e.arm_r
-				arm.rotation = Vector3(-2.6 + (0.28 - e.swing_t) * 9.0, 0, 0.4 * (1.0 if e.swing_l else -1.0))
-				if e.swing_t <= 0.0 and dist < sd + 1.3 and dy < 1.8 and not player.slip(e.pos): player.hurt(300.0 * m, e.pos, "head", true); Snd.play("saber_hit", 1.0, e.pos)   # an overhead chop
+				arm.rotation = Vector3(-2.6 + (float(SABER.tell) - e.swing_t) * 9.0, 0, 0.4 * (1.0 if e.swing_l else -1.0))
+				if e.swing_t <= 0.0 and dist < sd + float(SABER.reach) and dy < float(SABER.high) and not player.slip(e.pos): player.hurt(float(SABER.dmg) * m, e.pos, "head", true); Snd.play("saber_hit", 1.0, e.pos)   # an overhead chop
 				return true
-			if dist < sd + 0.9 and e.swing_cd <= 0.0: e.swing_t = 0.28; e.swing_cd = 0.62 if dual else 1.25; e.swing_l = dual and not e.swing_l; Snd.play("saber_swing", 1.0, e.pos)
+			if dist < sd + float(SABER.from) and e.swing_cd <= 0.0: e.swing_t = SABER.tell; e.swing_cd = SABER.twice if dual else SABER.every; e.swing_l = dual and not e.swing_l; Snd.play("saber_swing", 1.0, e.pos)
 			if e.fire_t <= 0.0:
 				e.fire_t = randf_range(1.2, 2.0)
 				if dist < 25.0: Snd.play("saber_hum", 1.0, e.pos)
@@ -1127,7 +1163,7 @@ func _fight(e: Foe, dt: float, dist: float) -> bool:
 	if e.burst > 0:
 		e.burst_t -= dt
 		if e.burst_t <= 0.0:
-			e.burst -= 1; e.burst_t = G[2] * (0.62 if (e.boss and kit == "pistol") else 1.0)
+			e.burst -= 1; e.burst_t = G[2] * (float(BOSS_GUN.close) if (e.boss and kit == "pistol") else 1.0)
 			var mz := muzzle_of(e); var lead := 120.0 if kit == "shotgun" else 150.0
 			var aim := Vector3(player.pos.x + player.vel.x * dist / lead, player.pos.y + 1.25, player.pos.z + player.vel.z * dist / lead)
 			if e.at_pal and pal != null and pal.up: aim = pal.pos   # (at 응애 by you, this burst: MitePal.lure)
@@ -1138,7 +1174,7 @@ func _fight(e: Foe, dt: float, dist: float) -> bool:
 			if e.el != null: e.el.shot()   # (what his pistol does as it goes off: only seen)
 		return true
 	if e.fire_t <= 0.0:
-		e.burst = 4 if (e.boss and kit == "pistol") else randi_range(G[0], G[1]); e.burst_t = 0.0; e.fire_t = randf_range(G[4], G[5]) * (0.7 if e.boss else 1.0)
+		e.burst = BOSS_GUN.shots if (e.boss and kit == "pistol") else randi_range(G[0], G[1]); e.burst_t = 0.0; e.fire_t = randf_range(G[4], G[5]) * (float(BOSS_GUN.again) if e.boss else 1.0)
 		e.at_pal = pal != null and pal.lure(e)   # (now and then at 응애, when it is the nearer and he sees it, 1.77.0)
 	return false
 
@@ -1174,6 +1210,7 @@ func _animate(e: Foe, sp: float, dt: float, aim: bool) -> void:
 
 ## nobody walks into you: your body, and the camera with it, stays outside every enemy's footprint
 func _keep_out(e: Foe) -> void:
+	if crew != null and player.out: return   # (협동: fallen, or looking on)
 	var p := player.pos
 	if p.y > e.pos.y + e.H * 0.92 or e.pos.y > p.y + Player.HEIGHT: return
 	var dx := p.x - e.pos.x; var dz := p.z - e.pos.z; var rr := e.foot_r + Player.R + KEEP_PAD
@@ -1254,6 +1291,7 @@ func _burns(dt: float) -> void:
 ## a body put where the fight has it. One standing still is not put again to where it is: everything on it would be placed
 ## anew (stage 5's toys first; everyone since 1.105.0)
 func _place(e: Foe, yaw: float) -> void:
+	if crew != null and e.whom != crew.me: yaw = crew.pull(e, yaw)   # (협동: drawn over to where the copy that keeps it has it)
 	var g := e.g
 	if g.position != e.pos: g.position = e.pos
 	if absf(g.rotation.y - yaw) > 0.00001: g.rotation.y = yaw
@@ -1270,6 +1308,7 @@ func update(dt: float, _time: float) -> void:
 	for e in list:
 		if lured: turret.back(); lured = false   # (the one before went for your turret: you are yourself again to the rest, HeroTower.lure)
 		if ww != null: ww.back()   # (nor did he see you: WindWalk.lose)
+		if crew != null: crew.back()   # (협동: nor for a friend)
 		if not e.alive: continue
 		if not e.animal and not e.robot and not e.toy:   # a hit's flash; the raging zombie boss's red
 			if e.flash_t > 0.0: e.flash_t -= dt; _glow(e, "flash")
@@ -1278,7 +1317,7 @@ func update(dt: float, _time: float) -> void:
 		if e.lod <= 0.0 or glass > 1.0:   # (looking through the elf's scope: every step, as it sweeps over them)
 			if e.lod <= 0.0: e.lod = 0.3 + randf() * 0.2
 			e.dist = Vector2(player.pos.x - e.pos.x, player.pos.z - e.pos.z).length(); e.lens = lensed(e)
-			e.g.visible = e.dist * e.lens < vis * (1.6 if e.boss else 1.0); e.awake = e.alert or e.angry or e.dist < ACT_R.get(Store.map_of(stage), 60.0)
+			e.g.visible = e.dist * e.lens < vis * (1.6 if e.boss else 1.0); e.awake = e.alert or e.angry or (e.dist if crew == null else minf(e.dist, crew.nearest(e.pos))) < ACT_R.get(Store.map_of(stage), 60.0)
 			if not e.g.visible: e.bar.visible = false
 			if not e.toy:   # as there: past 28 m (a beast 45, in the lab 46, or 18 on a phone; a boss half as far again) the baked mesh; the shadow only near
 				var far := e.dist * e.lens * Gfx.seem_far > far_line(e.animal, e.boss, lab, phone)
@@ -1305,13 +1344,15 @@ func update(dt: float, _time: float) -> void:
 		if e.troop != "" and e.k.has("yield"): e.g.position = e.pos; e.bar.visible = false; continue   # (his hands up: the palace has fallen, (다음 버전))
 		if e.herd != null and e.herd.wild: continue   # (one of the dead round the giant: Colossus._flock, 1.102.0)
 		if not e.awake: continue
+		if crew != null and crew.puppet(e, dt): continue   # (협동: far off, and a friend's to keep)
 		if proj != null: proj.by = e   # (what is launched in his turn is his: Whisper)
 		if e.toy and toys.tm != null and e.k.has("team"):   # stage 5's team modes: the match moves its toys
 			toys.tm.unit(e, dt)
 			if e.alive: toys.tm.place(e)
 			continue
 		var eye := Vector3(e.pos.x, e.pos.y + e.eye_h * e.scale, e.pos.z); var at_eye := eye_cam
-		if tw != null and tw.lure(e, eye, eye_cam, dt): lured = true; at_eye = tower.aim_at(eye)   # (it goes for your giant turret: for its turn that is where you are)
+		if crew != null and crew.turn(e): at_eye = crew.eye   # (협동: it goes for a friend: for its turn he is you, Friend.Stand)
+		elif tw != null and tw.lure(e, eye, eye_cam, dt): lured = true; at_eye = tower.aim_at(eye)   # (it goes for your giant turret: for its turn that is where you are)
 		elif ww != null and ww.lose(e, dt): at_eye = player.pos + Vector3(0, Player.EYE, 0)   # (it does not see you: for its turn you are where it takes you to be)
 		var to := Vector2(player.pos.x - e.pos.x, player.pos.z - e.pos.z); var dist := maxf(to.length(), 0.001)
 		e.los_t -= dt
@@ -1359,10 +1400,10 @@ func update(dt: float, _time: float) -> void:
 			continue
 		var zombie := e.type == "zombie"
 		if not e.alert:
-			if (e.los and dist < (16.0 if zombie else 30.0)) or dist < (5.0 if zombie else 7.0) or (e.boss and dist < 24.0):
+			if (e.los and dist < (NOTICE.zombie_sees if zombie else NOTICE.sees)) or dist < (NOTICE.zombie_near if zombie else NOTICE.near) or (e.boss and dist < float(NOTICE.boss)):
 				alarm(e)
 				for o in list:
-					if not zombie and not o.alert and Vector2(o.pos.x - e.pos.x, o.pos.z - e.pos.z).length() < 15.0: alarm(o)
+					if not zombie and not o.alert and Vector2(o.pos.x - e.pos.x, o.pos.z - e.pos.z).length() < float(NOTICE.mates): alarm(o)
 			else:
 				if e.idle_t <= 0.0 and not e.has_idle_yaw: e.idle_t = randf_range(2, 6)
 				e.idle_t -= dt
@@ -1384,10 +1425,10 @@ func update(dt: float, _time: float) -> void:
 			if fd != Vector2.ZERO: mvx = fd.x * e.speed; mvz = fd.y * e.speed
 			else: mvx = to.x / dist * e.speed; mvz = to.y / dist * e.speed
 			_turn_toward(e, face_yaw if (e.los and dist < 34.0) else atan2(mvx, mvz), 6.0, dt)
-			if e.los and dist < e.K.range * (1.2 if e.boss else 1.0):
+			if e.los and dist < e.K.range * (float(BOSS_GUN.far) if e.boss else 1.0):
 				e.state = "engage"; e.react = (0.15 if e.K.get("melee", false) else randf_range(0.45, 0.9)) * (1.0 - e.diff * 0.35)
 				e.seen_t = e.react; e.seen0 = e.react   # (its "!" for as long as it really waits: Hud._noticed)
-				if first_met.is_valid(): first_met.call(e)   # (his kind's first meeting taught once: Main._first_met)
+				if first_met.is_valid() and (crew == null or crew.keeps(e)): first_met.call(e)   # (his kind's first meeting taught once: Main._first_met)
 		else:
 			e.strafe_t -= dt
 			if e.strafe_t <= 0.0: e.strafe *= -1.0; e.strafe_t = randf_range(0.9, 2.4)
@@ -1400,7 +1441,7 @@ func update(dt: float, _time: float) -> void:
 				mvx = (fx * fwd - fz * e.strafe * 0.6) * e.speed * 0.55; mvz = (fz * fwd + fx * e.strafe * 0.6) * e.speed * 0.55
 			_turn_toward(e, face_yaw, 9.0 if melee else 7.0, dt)
 			e.react -= dt; e.seen_t = maxf(0.0, e.seen_t - dt)
-			if (e.no_los > 1.6 or dist > e.K.range + 6.0) and e.fuse <= 0.0:   # (a bomber's lit fuse burns on to its end whether he sees you or not: it stood still where it was, and he walked on with his arms up and his vest flashing to go off far from you whenever he saw you again, 1.76.1, the review's D-10)
+			if (e.no_los > float(NOTICE.lost) or dist > e.K.range + float(NOTICE.past)) and e.fuse <= 0.0:   # (a bomber's lit fuse burns on to its end whether he sees you or not: it stood still where it was, and he walked on with his arms up and his vest flashing to go off far from you whenever he saw you again, 1.76.1, the review's D-10)
 				e.state = "move"; e.flame_on = 0.0; e.seen_t = 0.0; e.aim_t = 0.0   # (a sniper's aim let go with you: seen again he aims afresh, his laser the whole 1.3 s before the shot; it went on from what was left, 0.3 to 0.5 s, 1.76.1, D-10)
 				if e.laser: e.laser.visible = false
 			if e.react <= 0.0 and (e.los or melee) and e.alive and _fight(e, dt, dist): mvx *= 0.4; mvz *= 0.4
@@ -1417,6 +1458,7 @@ func update(dt: float, _time: float) -> void:
 	if proj != null: proj.by = null
 	if lured: turret.back()
 	if ww != null: ww.back()
+	if crew != null: crew.back()
 	if horde != null: horde.tick(dt)
 	if colossus != null: colossus.tick(dt)
 	if duel != null: duel.tick(dt)

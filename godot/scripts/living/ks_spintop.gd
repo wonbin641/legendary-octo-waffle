@@ -304,6 +304,7 @@ static func tops_tick(t: ToyFoes, _dt: float) -> void:
 	for e in t.en.list:
 		if e.alive and e.type == "spintop" and e.toy and e.k.has("lv"): tops.push_back(e)
 	for e: Enemies.Foe in tops.duplicate():
+		if float(e.k.spin) <= 0.0 and t.en.crew != null and not t.en.crew.keeps(e): e.k.spin = 0.01   # (협동: a friend's falls by his copy's word)
 		if float(e.k.spin) <= 0.0: e.hp = 0.0; t.en.kill(e, false, null); tops.erase(e)
 	for i in tops.size():
 		var a: Enemies.Foe = tops[i]

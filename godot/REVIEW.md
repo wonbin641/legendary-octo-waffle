@@ -2,7 +2,7 @@
 
 다른 AI(또는 사람)에게 코드 리뷰를 맡길 때 함께 주는 안내입니다. 코드는 GitHub에 공개되어 있고
 (<https://github.com/wonbin641/legendary-octo-waffle/tree/main/godot>), `python3 tools/make_review_bundle.py`로
-올리기 좋은 묶음(이 안내, 분야별 코드 묶음 27개, 압축 파일 하나)을 `build/review/`에 만듭니다. 압축 파일은 `download/yarr07-code-review.zip`에도 써서
+올리기 좋은 묶음(이 안내, 분야별 코드 묶음 28개, 압축 파일 하나)을 `build/review/`에 만듭니다. 압축 파일은 `download/yarr07-code-review.zip`에도 써서
 <https://wonbin641.github.io/legendary-octo-waffle/download/yarr07-code-review.zip>에서 바로 내려받을 수 있습니다(만든 때의 코드).
 스테이지 1(부두)의 맵만 떼어 다른 AI가 다시 만들어 보게 한 묶음은 `download/stage1-map.md`입니다
 (<https://wonbin641.github.io/legendary-octo-waffle/download/stage1-map.md>). three.js r128 HTML 보기 프로그램과 Godot 독립 프로젝트의
@@ -20,7 +20,7 @@
   설정(`godot/export_presets.cfg`)만 바꿔 만듭니다. 버전마다 다른 것은 렌더러, 빌드 스크립트, 그리고
   `OS.has_feature(...)`와 `Gfx.fplus`로 갈리는 몇 군데뿐입니다(아래 표).
 - 크기(1.102.0): GDScript 226개 파일 약 114,900줄(8.8 MB), 시험 약 29,600줄(그중 `tests/run.gd`가 21,900줄, 최종 시험 `tests/final/final.gd`가 3,000줄). 한 번에 다 넣기
-  어려우면 아래 묶음 0~26을 차례로 봅니다.
+  어려우면 아래 묶음 0~27을 차례로 봅니다.
 
 ## 세 버전
 
@@ -68,7 +68,7 @@
 13. **스테이지 6: 종족의 모습과 6-1·6-2**: `raceart.gd`(네 종족의 모습), `folk.gd`(6-1에서 싸우는 엘프), `elfwood.gd`(6-1 은빛 경계림과 대마법사의 탑), `plain.gd`(6-2 네 깃발 평원)
 14. **스테이지 6: 악마의 땅 6-A·6-B**: `demonroad.gd`·`fiends.gd`·`mode_raid.gd`·`raidloot.gd`(6-A 타락한 마탑의 진격로, 그곳의 악마, 토벌전과 전리품), `caldera.gd`·`calderafield.gd`·`hellfolk.gd`(6-B 심연의 흑요석 제단,
     그곳의 팀전, 혼자 싸울 때의 악마), `mode_plain_caldera.gd`·`mode_sanctum_caldera.gd`·`mode_siege_caldera.gd`(칼데라판 모드)
-15. **화면: 메뉴와 HUD**: `ui.gd`(초기화면·메인메뉴·상점·편성·도감·설정·브리핑·결과, 오류 카드·작전 포기 확인), `titleart.gd`(초기화면의 컨테이너 강판·표지판·꼬리표 그림과 셰이더, 1.75.0), `hud.gd`, `tele.gd`(위험 알림의 색과 고리, 1.74.0), `tacmap.gd`(작전 지도), `codex.gd`(도감 자료)
+15. **화면: 메뉴와 HUD**: `ui.gd`(초기화면·메인메뉴·상점·편성·도감·설정·브리핑·결과, 오류 카드·작전 포기 확인), `titleart.gd`(초기화면의 컨테이너 강판·표지판·꼬리표 그림과 셰이더, 1.75.0), `hud.gd`, `tele.gd`(위험 알림의 색과 고리, 1.74.0), `tacmap.gd`(작전 지도), `codex.gd`(도감 자료), `bossbook.gd`(도감의 보스 칸에서 "자세히 보기"로 여는 보스 패턴 화면)·`bosspages.gd`(보스 열다섯의 그 글; 숫자는 싸움의 상수를 읽고, `tests/bossfights.gd`가 싸움과 견줌; 둘 다 (1.111.0))
 16. **그래픽**: `gfx.gd`(메시·재질 도우미, 톤 매핑, 안개와 하늘의 셰이더: 하늘은 깊이로 알아봄, 1.99.1), `grade.gd`(마무리 효과), `moonshadow.gd`(달빛 그림자), `aoview.gd`(AO),
     `renderer.gd`(낮음은 OpenGL로, 나머지는 Forward+로 켜기; 안 되면 스스로 돌아옴)·`rehearsal.gd`(처음 보이는 것을 작전 판 뒤에서 미리 그려 셰이더를 만들어 두기; 둘 다 1.105.0, 설치 파일로 하는 게임만),
     `finest.gd`(설정에서 최고를 직접 고른 설치판에만 더하는 것: 비치는 바닥, 등불의 그림자, 먼 달·해 그림자, 고운 가림; 끄면 모든 값이 제자리로)·`lawn.gd`(그때 땅에 나는 짧은 풀: 그래픽 카드가 카메라 둘레에 되풀이해 놓고, 뒤에 있는 땅의 깊이로 그려서 아무것도 가리지 않음; 둘 다 1.106.0),
@@ -89,10 +89,13 @@
 24. **스테이지 1-3: 광선검 결투**(1.107.0): `duel.gd`(규칙과 보스의 머리: 베기·막기·받아치기·피하기, 보스의 네 공격과 알림, 이지모드의 도움), `duelist.gd`(보스의 몸: `saberart.gd`의 광선검 남자를 이어받아 자세와 미끄러지는 발과 공격마다의 몸짓을 더함), `duelring.gd`(컨테이너로 둘러싼 결투장), `duelmarks.gd`(바닥의 알림, 칼이 부딪치는 빛), `duelopen.gd`(시작 장면), `saberhand.gd`(내 손과 칼, 1인칭과 3인칭), `duelhud.gd`(화면과 터치 단추). 게임이 부르는 곳은 `Game.begin`, `Guns.update`, `Enemies.update`이고, 지켜보는 응애는 `mitepal.gd`의 `_watching`입니다.
 25. **스테이지 최종장1: 강릉 공군 기지**(1.110.0): 모두 `final/`에 있습니다. `airbase.gd`(곳: 지어낸 기지, 노리는 건물 여섯, 폭격의 자국, 놓아주기), `basekit.gd`(건물·언덕의 진지를 짓는 것), `jetnear.gd`(주기장의 전투기: 가까운 것, 먼 것, 그림자), `airbaseart.gd`(그 재질과 하늘·바다·나무; 그림은 `tools/airbase/`), `airboom.gd`(폭발·연기·불: 한 장 한 장의 길을 그래픽 카드가 셈함), `flak.gd`(발칸포 자리: 포가 눈을 따라가기, 총알, 앞서 겨눌 자리, 탄띠의 1분과 열), `mount.gd`(언덕의 다섯 자리와 그 발칸), `battery.gd`(발칸 사기와 군인 고용, 저장의 `flak`), `batterycard.gd`(출동 준비의 그 카드), `gunner.gd`(고용한 군인이 고르고 쏘는 법), `ridgecrew.gd`(탄통을 나르는 장전병 둘, 보이기만 함), `tarp.gd`(사지 않은 발칸의 덮개), `airraid.gd`(물결의 표 `WAVES`, 적의 수치 `KINDS`, 일곱 가지가 하는 일, 신궁, 기지 방어도), `raidart.gd`(작은 드론 셋·낙하산병·폭탄의 메시), `jetart.gd`(영상 속의 폭격기, 타 버린 전투기), `finalhud.gd`(싸움 화면·레이더·터치 버튼), `basemap.gd`(작전 지도), `raidvoice.gd`(벌판의 거리와 늦게 오는 소리), `finalmusic.gd`(세 층의 음악), `finalfilm.gd`(30초 영상: 장면 `SHOTS`, 대사 `SAID`), `finalpack.gd`(웹판이 따로 받는 묶음 `final.pck`와 미리 읽기). 플레이어를 자리에 앉히는 것은 `player.gd`의 `seat`, 키는 `main.gd`의 `seat_key`(앉아 있을 때)와 `_ride`(앉기·내리기·사기), 영상을 트는 곳은 `cutscene.gd`의 `start_final`입니다. `tests/final_show.gd`(찍어 보기)·`raid_bot.gd`(솜씨를 정한 봇)·`gun_cover.gd`(포가 화면을 가리는 몫)는 시험이 아닙니다.
 26. **스테이지 최종장2: 강릉 공군 기지 탈환**(1.110.0): 역시 `final/`에 있습니다. `field.gd`(걸어 다니는 기지: `Airbase`를 이어받아 미리 지은 메시와 구운 빛을 세움, 화질의 단계를 따라 풀과 보이는 거리를 바꿈), `fieldart.gd`(그 셰이더와 그림, `grade()`가 낮음·보통·고움의 셋), `fieldland.gd`(땅의 높이; `tools/field/ground.py`와 같은 셈), `fieldways.gd`(1 m 칸의 길 찾기, 여럿이 함께 쓰는 흐름), `covers.gd`(숨을 자리: 미리 셈한 표를 읽음), `assault.gd`(다섯 목표의 감독: 시계·돈·이어 하기·대대장), `skirmish.gd`(공수부대원의 싸움: 분대, 엄폐, 돌아가기, 수류탄, 물러나기, 한꺼번에 쏘는 수), `mates.gd`(의무병과 통신병), `trooperart.gd`(군인들의 모습과 몸짓, 최종장1의 군인도), `assaulthud.gd`·`assaultcard.gd`·`fieldmap.gd`(화면, 출동 준비의 카드, 지도), `fieldfilm.gd`(영상 둘). 기지는 `tools/field/`, 사람은 `tools/troops/`가 만듭니다. 숙이기는 `player.gd`의 `may_duck`(이 스테이지에서만). `tests/ground_bot.gd`(제 발로 싸우는 봇, 화면 찍기)·`troop_show.gd`(군인들을 세워 찍기)는 시험이 아닙니다.
+27. **협동**(1.112.0, 이 판의 주인이 정함: 최대 네 명이 방장의 게임을 함께): 모두 `coop/`에 있습니다. `coop.gd`(자동 로드 `Coop`: 방, 나눠 주기, 편지), `wire.gd`(전하는 길: 같은 공유기는 ENet, 다른 집은 중계 서버, 방 번호 하나로 둘 다), `crew.gd`(함께 싸우기: 적마다 누구를 노리고 누가 돌보는지, 맞은 것, 돈의 몫, 쓰러지기·코인·끝),
+    `friend.gd`(친구의 몸과 총; 적의 차례에 나 대신 서는 `Stand`), `part.gd`(스테이지마다 제 것의 바탕)와 `heap.gd`(2-1·2-N의 산), `giant.gd`(2-2의 거인), `beasts.gd`(3·3-1·3-2의 동물·우리·타기·감시탑), `ship.gd`(4-1·4-2·4-3, 1.113.0), `toys.gd`(5·5-2의 장난감과 모든 장난감이 함께 쓰는 것)·`toykitchen.gd`(5-1)·`toyliving.gd`(5-3), `play.gd`(메인 장면에서 달라지는 것: 멈추지 않는 메뉴, 기다리기, 구경하기), `coopui.gd`·`coophud.gd`(화면).
+    중계 서버는 `server/coop/`(Cloudflare Workers의 Durable Object), 시험은 `tests/coop_check.js`(게임 두 벌~네 벌을 정말로 켜서 이어 놓고 싸우게 함)와 `tests/coop.gd`·`coop_show.gd`, 규칙의 검사는 `run.gd`의 `_coop`
 
 ## 읽을 때 알아 둘 것
 
-- 자동 로드: `Phys`(충돌·길 찾기), `Snd`(효과음), `Store`(설정·저장), `Music`(배경 음악), `Cloud`(계정).
+- 자동 로드: `Phys`(충돌·길 찾기), `Snd`(효과음), `Store`(설정·저장), `Music`(배경 음악), `Cloud`(계정), `Coop`(협동의 방, 1.112.0).
 - 한 프레임: `main.gd`의 `_process` → `tick` → player, guns, enemies, proj, loot, game, fx, world 순서로 `update`(스테이지 5·6에서는
   player 다음에 그 장소: `world.toy`, `wood`, `plain`, `road`, `altar`).
   화면 상태는 `main.state`(menu, brief, playing, paused, down(쓰러진 순간), ask(응애의 질문), cont(이어하기, 1.80.0), cutscene, gameover)입니다. state가 menu일 때 `ui.cur`가 "title"이면
@@ -144,6 +147,9 @@
   손, 입, 날기). 때리는 순간은 모두 `ColossusRig.HITS`의 초이고, 어디까지 닿는지는 `Colossus`의 상수입니다(도감과 도움말의 숫자도 그 상수에서 나옴). 울부짖음은
   `in_the_open`(머리와 무릎이 둘 다 거인의 입에서 보임)일 때만 다칩니다. 벽을 옮기거나 더하면 숨을 곳을 시험이 다시 잽니다(`--only=colossus`의 도시 검사). 거인의 메시는
   `Gfx.LAMPLESS` 층에만 있습니다: 등불의 빛을 받지 않고(가까운 불 셋을 `Ruins._light_him`이 셰이더에 줌), 등불의 `light_cull_mask`와 `aoview.gd`의 `SOLID`가 그 층을 압니다. 그 층의 것은 `MoonShadow.caster`가 그림자 드리우는 층에 붙이지 않습니다(붙었다 떨어지면 엔진이 등불을 떼어 주지 않음; 1.105.0).
+- 협동(1.112.0, 주인이 정함): 게임마다 싸움을 통째로 돌리고, 서로 맞아야 하는 것만 알립니다. 적마다 노리는 사람(`Foe.whom`)을 방장이 정하고, 노려지는 사람의 게임이 그 적을 돌보며(`Crew.keeps`) 나머지는 그 자리로 끌려갑니다(`Crew.pull`).
+  맞은 것은 "같은 일을 저쪽에서도 한 번 더"로 알립니다(`Enemies.damage` → `Crew.hit`). 내가 다치는 것은 내 게임만 정합니다. 혼자 하는 게임은 하나도 달라지지 않아야 하므로 모두 `enemies.crew != null`, `co.on()`, `Store.away` 뒤에 있습니다.
+  팀원의 게임에서 그동안의 저장은 방장의 것을 베낀 손님용이고(`Store.visit`), 나갈 때 제 것으로 돌아옵니다(`Store.come_home`). 되는 스테이지는 `Crew.PLAYED`입니다.
 - 설치판의 최고(1.106.0, 주인이 정함: "최고그래픽은 화질과 그래픽을 사양상관없이 최고로"): `Finest.dress`가 단계를 정한 뒤와 스테이지를 지은 뒤에 불려, 최고를 직접 골랐을 때만(자동의 맨 위에는 아님)
   비치는 바닥, 등불의 그림자, 먼 그림자, 풀, 고운 가림을 켜고, 아니면 모두 제 값으로 되돌립니다. 바닥의 재질은 스테이지를 지으면서 `Finest.polish`에 맡깁니다(최고의 값과 원래 값을 함께 기억).
   풀(`Lawn`)은 땅의 깊이로 그려지므로 경고 고리나 물건을 가리지 않습니다. 총알 자국의 수(`Finest.HOLES`)도 여기 있습니다.

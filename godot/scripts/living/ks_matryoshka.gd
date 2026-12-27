@@ -703,6 +703,7 @@ static func watch(t: ToyFoes, dt: float) -> void:
 	var e := _me
 	if e == null or not is_instance_valid(e.g) or not e.alive or e.k.has("dead"): return
 	var k := e.k
+	if t.en.crew != null: t.en.crew.turn(e)   # (협동: she goes for a friend; till LivingFoes.tick's here)
 	if not e.awake: LivingFoes._skin(e, dt)   # (a hit's flash fades: LivingFoes.update does it only for those awake)
 	if e.hold_t > 0.0: _held(e, dt)
 	else:
@@ -742,7 +743,7 @@ static func _sleep(t: ToyFoes, e: Enemies.Foe) -> void:
 	var k := e.k; e.sealed = true
 	k.sqz_to = 0.012 * sin(TAU * WaltzClock.game_t / 4.0)   # (one slow breath each four seconds)
 	var p := t.player; var why := ""
-	if LivingFoes.kills >= int(WAKE.kills): why = "kills"
+	if LivingFoes.kills >= roundi(WAKE.kills * (t.en.crew.more if t.en.crew != null else 1.0)): why = "kills"   # (협동: as many more as there are more of us)
 	elif int(k.hits) >= int(WAKE.hits): why = "hits"
 	elif p != null and not t.en.unseen() and _flat(p.pos, e.pos) < float(WAKE.near) and absf(p.pos.y - e.pos.y) < 8.0: why = "near"
 	elif t.world != null and t.world.toy is ToyLiving and float(t.world.toy.play_t) >= ToyLiving.SEVEN_AT: why = "seven"
@@ -755,6 +756,7 @@ static func wake_up(e: Enemies.Foe, why: String) -> void:
 	k.woke_by = why; k.st = "enter"; k.retry = _shown; k.clunk = false; k.dusts = 0
 	k.b0 = WaltzClock.game_t + WaltzClock.until_beat(0, 0.25 * WaltzClock.BAR)
 	LivingFx.sfx_near("toy_lv_crack", e.pos + Vector3(0.0, e.H * 0.9, 0.0), 0.55, 0.1, 0.6)
+	var co = LivingFoes.shared(); if co != null: co.woken(e, why)
 
 ## her entrance (the music's silence and its first bar are Music's): the first time four bars (the dust sifting off her, her
 ## eyes opening, her top lifting a little and dropping: clunk), on a retry one
@@ -805,7 +807,9 @@ static func _fight(t: ToyFoes, e: Enemies.Foe, dt: float) -> void:
 		var mv := str(k.mv)
 		if mv == "lean" or mv == "roll": _rise(e)
 		elif mv == "spin" or mv == "spinup" or mv == "dizzy": _stop(e)
-		elif mv != "air" and mv != "rise" and mv != "stop": _split(t, e); return
+		elif mv != "air" and mv != "rise" and mv != "stop":
+			if t.en.crew == null or t.en.crew.keeps(e): _split(t, e)   # (협동: by the word of the copy that keeps her, CrewLiving)
+			return
 	match int(k.s):
 		0: _shell1(t, e, dt)
 		1: _shell2(t, e, dt)
@@ -861,6 +865,7 @@ static func _leap(e: Enemies.Foe, q: Vector3, dur: float, h: float, then: String
 	k.at0 = WaltzClock.game_t; k.dur = maxf(dur, 0.2); k.hh = h
 	k.sqz_to = -0.05; k.sqz_v = float(k.sqz_v) + 0.6
 	if then != "emerge": LivingFx.sfx_near("toy_mat_clunk", e.pos, 0.35, 0.1, 1.4)
+	var co = LivingFoes.shared(); if co != null: co.leapt(e, q, dur, h, then)
 
 static func _air(t: ToyFoes, e: Enemies.Foe) -> void:
 	var k := e.k; var f := clampf((WaltzClock.game_t - float(k.at0)) / float(k.dur), 0.0, 1.0)
@@ -1021,7 +1026,7 @@ static func _shell3(t: ToyFoes, e: Enemies.Foe, dt: float) -> void:
 		"stop": _stop_step(e, dt)
 	var w := float(k.spin_w)
 	if w > 0.5 and t.player != null:
-		Snd.loop("toy_mat_spin", clampf(1.0 - _flat(e.pos, t.player.pos) / 24.0, 0.0, 1.0) * 0.8 * minf(1.0, w / 18.0), 0.7 + 0.5 * w / 18.0)
+		Snd.loop("toy_mat_spin", clampf(1.0 - _flat(e.pos, (t.player if t.en.crew == null else t.en.crew.you).pos) / 24.0, 0.0, 1.0) * 0.8 * minf(1.0, w / 18.0), 0.7 + 0.5 * w / 18.0)
 	else: Snd.loop("toy_mat_spin", 0.0)
 
 ## spinning like a top for four bars, after you (turning 1.6 rad a second), glancing off what she meets
@@ -1072,26 +1077,26 @@ static func _settle(a: float, dt: float) -> float:
 
 # ---- the fourth: the shell game ----
 static func _shell4(t: ToyFoes, e: Enemies.Foe, dt: float) -> void:
-	var k := e.k; var now := WaltzClock.game_t
+	var k := e.k; var now := WaltzClock.game_t; var mine := t.en.crew == null or t.en.crew.keeps(e)   # (협동: her keeper's copy makes each turn of it, and tells: CrewLiving)
 	match str(k.mv):
 		"":
 			k.mv = "wait"; k.g0 = WaltzClock.strike_at(0, 0.25 * WaltzClock.BAR)
 		"wait":
-			if now >= float(k.g0): _game_out(e)
+			if mine and now >= float(k.g0): _game_out(e)
 		"out":
 			var f := clampf((now - float(k.m0)) / WaltzClock.BAR, 0.0, 1.0)
 			_game_move(t, e, f)
-			if f >= 1.0: _game_end_move(e); k.mv = "shuffle"; k.moves = 0; k.m0 = now; _game_next(e)
+			if f >= 1.0 and mine: _game_end_move(e); k.mv = "shuffle"; k.moves = 0; k.m0 = now; _game_next(e)
 		"shuffle":
 			_game_move(t, e, clampf((now - float(k.m0)) / (MOVE * WaltzClock.BEAT), 0.0, 1.0))
-			if now >= float(k.m0) + SHUF * WaltzClock.BEAT:
+			if mine and now >= float(k.m0) + SHUF * WaltzClock.BEAT:
 				_game_end_move(e)
-				if int(k.moves) >= 4: k.mv = "still"; k.m0 = now
+				if int(k.moves) >= 4: k.mv = "still"; k.m0 = now; _tell(e, ["still"])
 				else: k.m0 = float(k.m0) + SHUF * WaltzClock.BEAT; _game_next(e)
 		"still":
-			if now >= float(k.m0) + float(SHELL_GAME.still_bars) * WaltzClock.BAR: _game_again(e)
+			if mine and now >= float(k.m0) + float(SHELL_GAME.still_bars) * WaltzClock.BAR: _game_again(e)
 		"regroup":
-			if now >= float(k.g0): _game_again(e)
+			if mine and now >= float(k.g0): _game_again(e)
 	_face_you(e, 2.5, dt)
 	var rk := 0.035 * sin(TAU * WaltzClock.now() / WaltzClock.BAR)   # (all four rock alike: none told from the others by it)
 	if not bool(k.get("gmov", false)): k.rock = rk; k.inner_y = 0.0
@@ -1102,15 +1107,16 @@ static func _shell4(t: ToyFoes, e: Enemies.Foe, dt: float) -> void:
 static func _game_again(e: Enemies.Foe) -> void:
 	var k := e.k
 	if _fakes_left() > 0: k.mv = "shuffle"; k.moves = 0; k.m0 = WaltzClock.game_t; _game_next(e)
-	else: k.mv = "wait"; k.g0 = WaltzClock.strike_at(0, 0.5 * WaltzClock.BAR)
+	else: k.mv = "wait"; k.g0 = WaltzClock.strike_at(0, 0.5 * WaltzClock.BAR); _tell(e, ["wait", float(k.g0) - WaltzClock.game_t])
+static func _tell(e: Enemies.Foe, l: Array) -> void: var co = LivingFoes.shared(); if co != null: co.game(e, l)
 
 ## three plain dolls out of nowhere: a puff, and the four go out to the corners of a square 5.5 m round its middle (as near
 ## her as the room has the floor for it)
-static func _game_out(e: Enemies.Foe) -> void:
+static func _game_out(e: Enemies.Foe, told := []) -> void:   # (told, 협동's: [its middle, her corner])
 	var k := e.k
-	k.C = _game_place(e.pos); k.a0 = 0.0
+	k.C = _game_place(e.pos) if told.is_empty() else told[0]; k.a0 = 0.0
 	_fakes.clear()   # (those cracked before: their meshes went with them)
-	var mine := LivingFoes.rng.randi_range(0, 3); var others: Array = [0, 1, 2, 3]; others.erase(mine)
+	var mine := LivingFoes.rng.randi_range(0, 3) if told.is_empty() else int(told[1]); var others: Array = [0, 1, 2, 3]; others.erase(mine)
 	for i in 3:
 		var f := _fake_new(e); var s: int = others[i]
 		f.slot = s; f.p0 = e.pos; f.p1 = _slot_at(k, s); f.ctrl = (e.pos + _slot_at(k, s)) * 0.5; f.moving = true
@@ -1118,6 +1124,7 @@ static func _game_out(e: Enemies.Foe) -> void:
 	k.gs = mine; k.gp0 = e.pos; k.gp1 = _slot_at(k, mine); k.gctrl = (e.pos + _slot_at(k, mine)) * 0.5; k.gmov = true; k.ghit = false
 	k.mv = "out"; k.m0 = WaltzClock.game_t
 	LivingFx.sfx("toy_puff", 0.9, e.pos + Vector3(0.0, 2.0, 0.0)); _dust_ring(e.pos, 1.5, 14, 3.5)
+	_tell(e, ["out", k.C, mine])
 
 ## the square's middle: where she stands, or on toward the room's middle, or (1.110.0) anywhere round her, the nearest first. Till 1.109.1 it was
 ## the last one tried where none on the way to the middle would do: by the sofa the four went about through it and through the cushions heaped
@@ -1158,7 +1165,7 @@ static func _slot_at(k: Dictionary, s: int) -> Vector3:
 ## a new move of the shuffle: two side by side change places (or one steps into the empty corner beside it), two across
 ## change places, or all go round one corner
 static func _game_next(e: Enemies.Foe) -> void:
-	var k := e.k; k.moves = int(k.moves) + 1
+	var k := e.k; k.moves = int(k.moves) + 1; _went.clear()
 	var occ: Array = [-1, -1, -1, -1]
 	occ[int(k.gs)] = 3
 	for i in _fakes.size():
@@ -1187,9 +1194,11 @@ static func _game_next(e: Enemies.Foe) -> void:
 			if int(occ[b]) >= 0: _mover(e, int(occ[b]), a, mid - out * bl)
 			break
 	LivingFx.sfx_near("toy_lv_hit_wood", C + Vector3(0.0, 1.0, 0.0), 0.35, 0.05, 1.25)
+	_tell(e, ["next", k.moves, _went.duplicate(), _fakes.map(func(f: Dictionary) -> int: return int(f.slot))])
 
+static var _went: Array = []   # (a move's: who, to which corner, by which way)
 static func _mover(e: Enemies.Foe, who: int, to: int, ctrl: Vector3) -> void:
-	var k := e.k
+	var k := e.k; _went.push_back([who, to, ctrl])
 	if who == 3: k.gp0 = e.pos; k.gp1 = _slot_at(k, to); k.gctrl = ctrl; k.gmov = true; k.ghit = false; k.gs = to; return
 	var f: Dictionary = _fakes[who]
 	f.p0 = f.at; f.p1 = _slot_at(k, to); f.ctrl = ctrl; f.moving = true; f.hit = false; f.slot = to
@@ -1355,7 +1364,7 @@ static func stuff(e: Enemies.Foe, _part: Dictionary) -> Array:
 # ---------------- parting at her seam ----------------
 ## her share gone: her top half flies off and lands upright on the floor, her bottom half stays where she stood, both for
 ## the rest of the fight (cover, in your way), and the next doll stands in her bottom half till the next downbeat
-static func _split(t: ToyFoes, e: Enemies.Foe) -> void:
+static func _split(t: ToyFoes, e: Enemies.Foe, told := Vector3.INF) -> void:   # (told, 협동's: where her top comes down)
 	var k := e.k; var s := int(k.s); var H: float = SIZE[s]
 	LivingFoes.cancel(e); Snd.loop("toy_mat_spin", 0.0); LivingShots.drop(e)
 	k.split_due = false; k.mv = ""; k.phi = 0.0; k.psi = 0.0; k.spin_a = 0.0; k.spin_w = 0.0; k.wob = 0.0; k.rock = 0.0
@@ -1368,7 +1377,8 @@ static func _split(t: ToyFoes, e: Enemies.Foe) -> void:
 	var bot := _half_node("mat_bot%d" % s, s, false, lod); bot.transform = xf
 	_halves.push_back({"n": bot, "s": s, "top": false, "boxes": [], "at": floor_p, "y0": floor_p.y, "r": 0.33 * H, "h": (SEAM + LIP) * H,
 		"landed": true, "lod": lod, "burst": false})
-	var to := _top_spot(t, e, H)
+	var to := told if told.is_finite() else _top_spot(t, e, H)
+	var co = LivingFoes.shared(); if co != null: co.parted(e, to)
 	var c0 := xf * Vector3(0.0, CEN, 0.0); var gy := Phys.ground_at(to.x, e.pos.y + 1.0, to.z, 0.3 * H)
 	var c1 := Vector3(to.x, gy + (CEN - SEAM) * H, to.z); var v0 := 10.0
 	var T := (v0 + sqrt(maxf(v0 * v0 - 36.0 * (c1.y - c0.y), 0.0))) / 18.0
@@ -1390,11 +1400,14 @@ static func _split(t: ToyFoes, e: Enemies.Foe) -> void:
 ## standing in the bigger doll's bottom half till the downbeat; then she climbs out (one bar), the record skipping as she does
 static func _split_wait(t: ToyFoes, e: Enemies.Foe) -> void:
 	var k := e.k
-	if WaltzClock.game_t < float(k.em_at): return
-	var s := int(k.s); var Hin: float = SIZE[s]; var Hout: float = SIZE[s - 1]; var cup: Vector3 = k.cup
+	if WaltzClock.game_t < float(k.em_at) or (t.en.crew != null and not t.en.crew.keeps(e)): return
+	var s := int(k.s); var Hin: float = SIZE[s]; var Hout: float = SIZE[s - 1]; var cup: Vector3 = k.cup   # (her own height, and the bigger one's)
 	var spot := _emerge_spot(t, e, cup, 0.345 * (Hout + Hin) + 0.5, s == 4)
-	_leap(e, spot, WaltzClock.BAR, cup.y + (SEAM + LIP) * Hout + 0.8, "emerge"); k.st = "emerge"
-	LivingFx.sfx_near("toy_mat_clunk", e.pos + Vector3(0.0, Hin * 0.5, 0.0), 0.5, 0.1, 1.3 + 0.1 * float(s))
+	_out(e, spot, WaltzClock.BAR, cup.y + (SEAM + LIP) * Hout + 0.8)
+static func _out(e: Enemies.Foe, spot: Vector3, dur: float, high: float) -> void:
+	var k := e.k; var s := int(k.s)
+	_leap(e, spot, dur, high, "emerge"); k.st = "emerge"
+	LivingFx.sfx_near("toy_mat_clunk", e.pos + Vector3(0.0, float(SIZE[s]) * 0.5, 0.0), 0.5, 0.1, 1.3 + 0.1 * float(s))
 
 static func _emerged(e: Enemies.Foe) -> void:
 	var k := e.k; skips += 1; LivingFx.tv_snow(2.0 * WaltzClock.BAR)

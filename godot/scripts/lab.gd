@@ -27,6 +27,7 @@ const CAGES := [
 
 var t := 0.0
 var running := false
+var led := false           # (협동, 1.112.0) a friend's copy: its cages open by the host's word (CrewBeasts)
 var seq := false
 var cages: Array = []
 var reach = null          # 3-2: the cage the monkey is reaching out to open
@@ -382,7 +383,7 @@ func populate(put: Callable, SR: World.Rng, boss_opts: Dictionary) -> void:
 
 ## a cage opens: its walls stop blocking at once and start to fall, and the animals inside are let loose
 func open(c: Dictionary) -> void:
-	c.open = true; c.opened_t = t
+	_tell("open", c); c.open = true; c.opened_t = t
 	for p in c.panels: Phys.remove_collider(p.col); p.fall_t = 0.0; p.wob = 0.0
 	Phys.nav_patch_boxes(c.panels.map(func(pn: Dictionary) -> Phys.Box: return pn.col)); Phys.update_flow(player.pos.x, player.pos.z)
 	var left := 0
@@ -395,6 +396,12 @@ func open(c: Dictionary) -> void:
 		else: game.say_banner("%d번 우리 열림" % c.n, "%s %d마리" % [nm, left], 1.8)
 		game.say_feed("%d번 우리 열림 · %s%s" % [c.n, nm, "" if c.boss else " %d마리" % left])
 
+func _tell(what: String, c: Dictionary) -> void:
+	if not led and game != null and game.enemies.crew != null: game.enemies.crew.own.say([what, cages.find(c)])
+func _reach_for(c: Dictionary) -> void:
+	var prev: Dictionary = cages[int(c.n) - 2]; _tell("reach", c)
+	reach = c; push_t = 0.45; monkey_mode = "reach"; monkey_t = 0.0; Snd.play("cackle", 1.0, Vector3(0, WIN.y0 + 1.5, -HALF - 3))
+	if game: game.say_banner("%d번 우리를 비웠습니다" % prev.n, "원숭이 박사가 %d번 우리 버튼을 누릅니다 · %s%s" % [c.n, Animals.ANIMALS[c.type].name, " (보스)" if c.boss else ""], 2.4)
 func _fall(c: Dictionary, dt: float) -> void:
 	for p in c.panels:
 		if p.fall_t >= 0.0 and p.fall_t < 1.6:
@@ -450,13 +457,11 @@ func update(dt: float) -> void:
 		if c.held:
 			# 3-2: shut until the cage before it is empty (every animal dead or tamed); then the monkey reaches out and pushes his button
 			var prev: Dictionary = cages[int(c.n) - 2]
-			if reach == null and prev.open and wait_left(c) == 0:
-				reach = c; push_t = 0.45; monkey_mode = "reach"; monkey_t = 0.0; Snd.play("cackle", 1.0, Vector3(0, WIN.y0 + 1.5, -HALF - 3))
-				if game: game.say_banner("%d번 우리를 비웠습니다" % prev.n, "원숭이 박사가 %d번 우리 버튼을 누릅니다 · %s%s" % [c.n, Animals.ANIMALS[c.type].name, " (보스)" if c.boss else ""], 2.4)
+			if reach == null and not led and prev.open and wait_left(c) == 0: _reach_for(c)
 		elif not c.open:
 			var remain: float = c.open_at - t; var s := ceili(remain)
 			if s <= 3 and s >= 1 and c.last_beep != s: c.last_beep = s; Snd.play("beep", 1.0, Vector3(c.x, c.h + 2, c.z))
-			if remain <= 0.0: open(c)
+			if remain <= 0.0 and not led: open(c)
 		_fall(c, dt); _draw(c)
 
 ## the monkey's red button: the boards light up and the alarm starts (the clock itself runs once play begins)
