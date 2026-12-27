@@ -25775,7 +25775,8 @@ func _gr_fell(m: Node, names: Array, but := 0) -> void:
 func _ground() -> void:
 	var m := _gr_main("hard"); _gr_place(m); _gr_asleep(m); _gr_ring(m); _gr_cover(m); _gr_orders(m); _gr_heads(m); _gr_back(m); _gr_air(m); _gr_smoke(m); _gr_duck(m); _gr_third(m); _ab_done(m); await get_tree().process_frame; reset_test_state()
 
-## ((다음 버전)) what 협동 brought to light of it, alone too: 바람걸음 hid you from nobody here; and the commander shot from afar before his
+## ((다음 버전)) what 협동 brought to light of it, alone too: 바람걸음 hid you from nobody here; one of the two in the situation room struck
+## while he waited there got up and went his way before anybody had come for them; and the commander shot from afar before his
 ## turn left the flag down for good, and the stage without an end
 func _ground_two() -> void:
 	var m := _gr_main("hard"); Store.save.law = Law.fix({"race": "elf", "done": Law.stages(), "won": ["elf"], "scope": ""}); var f := _gr_from(m, 0); var en: Enemies = m.game.enemies; var p: Player = m.player
@@ -25792,6 +25793,9 @@ func _ground_two() -> void:
 		sees[walk] = [n[0], n[1], s.mode]
 		if walk: en.wind.on = false; en.wind.left = 0.0
 	check(GR + "바람걸음 hides you from the paratroopers as from everybody else: three who have you before them at eighteen metres and see and shoot you without it, neither see you nor wake with it", sees[false][0] > 30 and sees[false][1] > 0 and sees[false][2] == "fight" and sees[true] == [0, 0, sees[true][2]] and sees[true][2] != "fight", sees)
+	f = _gr_from(m, 0); f.sk.blind = true; var med: Mates.Pal = f.mates.men[0]; var there := med.e.pos; med.mate_hurt(250.0); _ab_run(m, 0.5); var hit := [med.st, f.mates.state]; _ab_run(m, Mates.Pal.DOWN_T + 4.0)
+	var stays := [med.st, med.e.pos.distance_to(there) < 0.3, med.e.hp == med.e.max_hp, f.mates.state]; _gr_fell(m, ["ring_l", "ring_r", "inside"]); _gr_go(m, -84.5, 127.0, there.x, there.z); _ab_run(m, 0.5)
+	check(GR + "...and one of the two in the situation room who is struck while he waits there kneels where he was once he is up again, and does not go his way before you have come for them (four played on for twenty minutes at a first goal that could not end)", hit == ["down", "wait"] and stays == ["wait", true, true, "wait"] and [f.at, f.mates.state] == [1, "with"], [hit, stays, f.at, f.mates.state])
 	f = _gr_from(m, 0); f.sk.blind = true; var ch: Skirmish.Man = f.chief; _gr_down(m, ch.e); _ab_run(m, 0.4); var early := [f.at, f.chief == null, m.game.ended]
 	for k in 4: f._done(); _ab_run(m, 0.2)
 	_gr_fell(m, ["guard"]); _gr_go(m, -112.0, -66.5, -112.0, -60.0); _ab_run(m, 0.3); var offer := [f.at, f.act(), f.what]; m.press_key(KEY_G); _ab_run(m, 4.4); var up := f.flag_up; var box = m.game.loot.pending()
@@ -28901,7 +28905,7 @@ func _co_many() -> void:
 	check(CO + "two of us meet half as many again of them, three twice as many and four two and a half times as many (the owner's: \"2명이면 적군 수 1.5배,체력1.5배이고 3명이면 적군 수2배,체력2배이고 4명이면 적군 수 2.5배,체력2.5배이다\"), and each has as many times the health, in all %d stages it is offered in (2-N's waves by the same number); a boss stays one, with as many times the health; each has a number of its own, one to the last" % Crew.PLAYED.size(), bad.is_empty() and table.size() == Crew.PLAYED.size() - 1, [bad.slice(0, 6), table])   # (최종장1's below)
 	check(CO + "...the new ones each stand on the ground beside one of their kind, none in a wall, and every copy of the game puts the same ones in the same places", odd.is_empty() and prints.size() == Crew.PLAYED.size() - 1 and not prints.has(false), [odd.slice(0, 6), prints])
 	check(CO + "what a stage pays in all is what it pays one alone, whether two or four of us kill them all (the owner's: \"깨면 얻는 돈의 총량은 달라지지 않는다\")", paid.values().all(func(a: Array) -> bool: return a.size() == 3 and a[0] > 0 and a[1] == a[0] and a[2] == a[0]), paid)
-	_co_sky(M, gm)
+	_co_sky(M, gm); _co_ground(M, gm)
 	S.w.queue_free(); _beast_free(S); _co_gone(); for q in 3: await get_tree().process_frame
 ## 최종장1 ((다음 버전)): what flies is AirRaid's own list (CrewRaid): how many, how strong, what they pay; and whose Vulcan is whose
 func _co_sky(M: CoMain, gm: Game) -> void:
@@ -28928,6 +28932,28 @@ func _co_sky(M: CoMain, gm: Game) -> void:
 	check(CO + "최종장1: as many times as many fly at us as there are more of us, each with as many times the health, in no longer a time than alone, the 샛별-4 one as ever; and all of them together pay what they pay one alone", bad.is_empty(), [bad.slice(0, 6), sum])
 	check(CO + "...each of us has a Vulcan of his own from the start: the host the first, the others those he bought and put no man to, then such as are lent for the raid (his save as it was), and last a hired man's, who waits beside it",
 		A[0] == {0: 0, 1: 1, 2: 2, 3: 3} and A[1] == [1, 1, 1, 1, 0] and A[2] == [] and B[0] == {0: 0, 1: 4, 2: 1, 3: 3} and B[1] == [1, 1, 3, 1, 1] and B[2] == [2, 4] and C4[0] == {0: 0, 1: 4, 2: 3, 3: 2} and C4[1][0] == 1 and C4[1][1] == 3, at)
+## 최종장2 ((다음 버전)): those who are not there from the start (the squad that comes with the second goal, those who jump), the magazines'
+## clock, and whose coins the runs before took
+func _co_ground(M: CoMain, gm: Game) -> void:
+	var t := {}; var bad := []; var names := []
+	for k: int in [1, 2, 3, 4]:
+		var f: float = [0.0, 1.0, 1.5, 2.0, 2.5][k]; Store.save.asl = Assault.blank(); Assault.from = 0; var c := _co_crew(M, k, Store.ST_FINAL2); gm.begin(Store.ST_FINAL2); var A: Assault = gm.world.field.fight; A._goal(1)
+		var b: Array = A.squads.barrack.men; var got := 0.0; var fly := 0; var jump := 0.0; var most := 0
+		for m: Skirmish.Man in b: got += maxf(0.0, c.own.pays(m.e)) if c != null else 1.0
+		A.fly(Vector3(112, 0, -68), 0.3, A.squads.nest, 5, 14.0)
+		for q: Dictionary in A.planes: fly += int(q.n); most = maxi(most, int(q.n)); jump += int(q.n) * (float(q.share) if c != null else 1.0)
+		t[k] = [b.size(), snappedf(got, 0.001), roundi(b[0].e.max_hp), fly, snappedf(jump, 0.001), most, roundi(A.clock)]
+		if b.size() != roundi(t[1][0] * f) or absf(got - t[1][0]) > 0.001 or absf(b[0].e.max_hp - t[1][2] * f) > 0.6 or fly != roundi(5 * f) or absf(jump - 5.0) > 0.001 or most > 5: bad.push_back([k, t[k]])
+		if k == 2:
+			A.base_who = {CO_NAMES[0]: 2, "최하사": 1}; c.used = {0: [CO_NAMES[0], 1], 1: [CO_NAMES[1], 3]}; names = A.them()
+		if c != null: c.end()
+		gm.enemies.clear(); A.clear()
+	check(CO + "최종장2: those who come later (a squad at the second goal, five out of an AN-2) are as many times as many too, each with as many times the health, no more than five out of one plane; all of them together pay what they pay one alone; and the magazines wait as much longer as there is more to do for each of us (four minutes, 4:30, 5:20, 6:15)",
+		bad.is_empty() and [t[1][6], t[2][6], t[3][6], t[4][6]] == [240, 270, 320, 375], [bad, t])
+	var W := Assault.fix({"at": 2.0, "time": 100.0, "coins": 3, "who": {"봉준서": 2.0, "김;일|병": 1, "x": "y", 7: 1, "박상병": -4}})
+	check(CO + "...a run that goes on from the goal the last one got to counts the coins of the runs before with their names: whoever is in it again has them added to his own, whoever is not keeps his line; and what a save holds of it is brought into shape",
+		names == [[CO_NAMES[0], 3], [CO_NAMES[1], 3], ["최하사", 1]] and W == {"at": 2, "time": 100, "coins": 3, "who": {"봉준서": 2, "김 일 병": 1, "박상병": 0}} and not Assault.fix({"at": 1, "who": {}}).has("who") and Assault.fix({"at": 0, "who": {"a": 1}}) == Assault.blank(), [names, W])
+	Store.save.asl = Assault.blank(); Assault.from = 0
 ## a fight's keeper made by hand, for one of the stages (k 1: none, as alone)
 func _co_crew(M: CoMain, k: int, st: int, host := true) -> Crew:
 	if M.enemies.crew != null: M.enemies.crew.end()
@@ -28986,6 +29012,24 @@ func _co_step(m: Node, sec: float, each := Callable()) -> void:
 	for i in roundi(sec * 30.0):
 		m._process(1.0 / 30.0)
 		if each.is_valid() and each.call(): return
+## what stage 6 left the host, and with his save every one of us ((다음 버전)): the orc's cry is for all of us, a friend's giant turret stands here too
+func _co_gifts(m: Node, pl: Player, en: Enemies) -> void:
+	var told := func(w: NoWire, what: int) -> Array: Coop._flush(); return w.letters().filter(func(l: Array) -> bool: return l[1][0] == what).map(func(l: Array) -> Array: return l[1])
+	var cry := []; reset_test_state(); Store.settings.dev = false; Store.save.owned = ["rifle"]; Store.save.loadout = ["rifle", null, null, null, null, null, null]; Store.save.law = {"race": "orc", "done": Law.stages(), "won": ["orc"], "scope": ""}; Store.fix_save()
+	var w := _co_begin(m, 2, 1); var c: Crew = Coop.crew; Coop._read(1, [Coop.LOADED, c._print()]); _co_put(c, 1, pl.pos + Vector3(3, 0, 0)); pl.invuln = 99.0; pl.hp = 100.0; w.letters()
+	c.letter(1, [Crew.CRY]); _co_step(m, 1.0); var C: WarCry = en.cry; cry = [pl.firm, pl.haste, pl.hp > 140.0 and pl.hp < 160.0, C.on, C.spent, C.press(), told.call(w, Crew.CRY).size()]
+	C.left = 0.01; _co_step(m, 0.1); cry.append_array([pl.firm, pl.haste, C.ready(), C.press(), C.on, C.spent, told.call(w, Crew.CRY).size()])
+	check(CO + "a cry of war is for all of us (the owner's: \"크게 포효하여 모든 아군들이 사기를 얻는다\"): a friend's braces you, quickens you and mends you as your own does, and does not use yours up; yours is told once",
+		cry == [true, 1.5, true, true, false, false, 0, false, 1.0, true, true, true, true, 1], cry)
+	_co_gone(); m.to_menu(); reset_test_state(); Store.settings.dev = false; Store.save.owned = ["rifle"]; Store.save.loadout = ["rifle", null, null, null, null, null, null]; Store.save.law = {"race": "dwarf", "done": Law.stages(), "won": ["dwarf"], "scope": ""}; Store.fix_save()
+	w = _co_begin(m, 2, 1); c = Coop.crew; Coop._read(1, [Coop.LOADED, c._print()]); _co_put(c, 1, pl.pos + Vector3(3, 0, 0)); pl.invuln = 99.0; w.letters()
+	var sp := RuneTower.spot(pl.pos, Player.R, Vector3(-sin(pl.yaw), 0, -cos(pl.yaw))); var far: Vector3 = sp.at + Vector3(0, 1, 30); var e: Enemies.Foe = en.list.filter(func(q: Enemies.Foe) -> bool: return not q.boss)[0]; e.pos = sp.at + Vector3(4, 0, 0)
+	c.letter(1, [Crew.TOWER, "up", sp.at, sp.k, sp.yaw, sp.solid]); var t: HeroTower = c.towers.get(1); _co_step(m, 2.0); var his := [t.body != null and t.rig != null, en.tower == null, t.body.box != null == bool(sp.solid), t.fired > 0, e.hp == e.max_hp, t.inside(pl.pos), pl.ward > 0.0, pl.cover.call(100.0, far)]
+	c.letter(1, [Crew.TOWER, "hp", 0.5]); his.push_back(t.health()); var box := t.body.box; c.letter(1, [Crew.TOWER, "end", true]); his.append_array([t.body == null, not Phys.colliders.has(box), pl.cover.call(100.0, far), told.call(w, Crew.TOWER)])
+	var T: HeroTower = en.turret; T.gauge = HeroTower.full(); his.push_back(T.press()); T.hurt(HeroTower.most() * 0.25, T.body.pos, far); _co_step(m, 1.2); T.left = 0.01; _co_step(m, 0.1); var mine: Array = told.call(w, Crew.TOWER); his.append_array([mine.map(func(l: Array) -> String: return l[1]), mine[1][2] if mine.size() > 1 else 0.0])
+	check(CO + "a friend's giant turret stands on your screen as well: in the way, shooting and steaming, its wall yours to stand behind (a fifth less from outside, your shield filling); what it does to them, how much of it is left and when it ends are his copy's to say, as yours are yours",
+		his == [true, true, true, true, true, true, true, 80.0, 0.5, true, true, 100.0, [], true, ["up", "hp", "end"], 0.75], his)
+	_co_gone(); m.to_menu()
 ## a friend put there by hand, as if he had just been heard of
 func _co_put(c: Crew, s: int, at: Vector3, fl := Friend.GROUND) -> void:
 	var f: Friend = c.pals[s]; f.pos = at; f.to = at; f.to_v = Vector3.ZERO; f.heard = true; f.age = 0.0; f.flags = fl; f.hp = 0.0 if fl & Friend.DOWN else 1.0
@@ -29050,4 +29094,5 @@ func _co_fight() -> void:
 	_co_step(m, 1.0); s0.push_back(g.ended); Coop._read(0, [Coop.OVER, "halt", {}]); s0.append_array([m.ui.cur, Coop.state]); Coop.leave(); s0.append_array([int(Store.save.money), Store.save.cleared])
 	check(CO + "lost only when the last of us is out of it; 응애 stands at the host's side alone (the owner's: \"응애와 거인의 부인은 방장1명에게만 나온다\"); a friend's kills count for all and pay the host, never him, and it is over when the host's copy says so",
 		l0 == ["watch", "watch", "down", true, ["lost"]] and pal == [true, false] and s0 == ["playing", 0, false, 1, 0, 0, false, "coop", "room", 500, []] and tellings == 1 and home == ["menu", "coop", "room", true], [l0, pal, s0, tellings, home])
+	_co_gone(); _co_gifts(m, pl, en)
 	_co_gone(); remove_child(m); m.free(); Gfx.fplus = fp; Snd.sfx_lowpass(20000.0); reset_test_state(); for q2 in 3: await get_tree().process_frame

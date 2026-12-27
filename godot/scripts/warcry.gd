@@ -9,7 +9,8 @@ extends Node3D
 ## - you attack half as fast again (Player.haste): your shots, your blade, what you throw; not the reload;
 ## - 50 health a second come back to you, up to all of yours. Not in 2 and 2-1, which have no health;
 ## - and so it is for whoever fights on your side (friends): 응애 (MitePal), the animal under you, the blue toys of stage 5's team
-##   modes (ToyMatch). One who has fallen is not raised.
+##   modes (ToyMatch), and in 협동 every one of us ((다음 버전): told, and each takes it on his own copy: hear). One who has
+##   fallen is not raised.
 ## The cry is heard: whoever of theirs is near comes for you.
 ## Held by Enemies (cry): made by Game.begin, gone with the fight.
 
@@ -55,6 +56,13 @@ func _begin() -> void:
 	for f in friends(): _burst(f.at, 14, 5.0, 0.6)
 	if en.pal != null and en.pal.up: en.pal.cheer()
 	game.say_feed("전쟁의 포효 · %d초 동안 모든 아군 사기 상승" % roundi(left))
+	if en.crew != null and en.crew.live: en.crew.post([Crew.CRY])
+
+## 협동 ((다음 버전)): a friend's cry, over there: for you as for him, from now on; your own is not spent by it, and waits till this one is over
+func hear(at: Vector3, who: String) -> void:
+	on = true; left = float(K().t); _ember_t = 0.0; _brace(); Snd.play("wc_roar", 1.0, at); _burst(at, 40, 17.0, 1.0)
+	if not you.out and you.hp > 0.0: _burst(_me(), 14, 5.0, 0.6)
+	game.say_feed("%s의 전쟁의 포효 · %d초 동안 모든 아군 사기 상승" % [who, roundi(left)])
 
 func _end() -> void:
 	on = false; left = 0.0; _loose()
@@ -93,6 +101,9 @@ func friends() -> Array:
 	if game.tm != null:
 		for a: Enemies.Foe in game.tm.allies:
 			if a.alive and not bool(a.k.get("gone", false)): out.push_back({"at": a.pos, "r": a.R, "heal": func(h: float) -> void: a.hp = minf(a.max_hp, a.hp + h)})
+	if en.crew != null:
+		for f: Friend in en.crew.pals.values():
+			if f.up(): out.push_back({"at": f.pos, "r": 0.35, "heal": func(_h: float) -> void: pass})   # (협동: seen in him here; his health is his own copy's)
 	return out
 
 ## the cry itself, seen: a ring of embers and dust thrown out along the ground, sparks up

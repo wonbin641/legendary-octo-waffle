@@ -3896,7 +3896,7 @@ func show_cont(have: int, n: int, use_cb: Callable, quit_cb: Callable, why := ""
 	cont_sub.text = (why + "\n" if why != "" else "") + CONT_SUB
 	cont_coins.text = "× %d" % have
 	cont_wait.visible = have <= 0
-	if have <= 0: cont_wait.text = "다음 무료 코인까지 " + wait_text(Store.coin_wait())
+	if have <= 0: cont_wait.text = "방장이 나눠 준 코인이 없습니다" if Store.away else "다음 무료 코인까지 " + wait_text(Store.coin_wait())   # (협동: a free coin of yours would be your own game's, not this one's. (다음 버전))
 	cont_num.set_look(str(n), CONT_GOLD)
 	cont_root.visible = true; cont_root.modulate.a = 1.0; cont_box.modulate.a = 0.0
 	_layout_cont(); _layout_cont.call_deferred(); cont_dim.queue_redraw(); _cont_pop_in()

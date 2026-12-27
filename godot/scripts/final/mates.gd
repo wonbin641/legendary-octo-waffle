@@ -133,4 +133,4 @@ class Pal extends Skirmish.Man:
 		if w.co != null and w.co.mate_struck(role, dmg): return
 		hp_t = 0.0; e.hp -= dmg * 2.0; if e.hp <= 0.0 and st != "down": e.hp = 1.0; _leave(); way = PackedVector2Array(); go("down"); w.bark(self, "맞았다! 잠깐만!", 2.0, true)
 	const DOWN_T := 9.0
-	func _down_(_dt: float) -> void: if t > DOWN_T: e.hp = e.max_hp; go("open"); seek_t = 0.0
+	func _down_(_dt: float) -> void: if t > DOWN_T: e.hp = e.max_hp; go("open" if ms.with_you() else "wait"); seek_t = 0.0      # ((다음 버전): struck before anybody came for them, he waits on where he was)

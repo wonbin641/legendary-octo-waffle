@@ -282,9 +282,13 @@ func _hear_mates(b: PackedByteArray) -> void:
 		var m: Mates.Pal = f.mates.men[i]; var k := 5 + i * PER; var q: Dictionary = _mate[i]; var p := Friend.at(b, k); var dt: float = c.clock - float(q.get("t", -9.0)); q.vel = ((p - q.at) / dt).limit_length(9.0) if dt > 0.02 and dt < 0.6 else Vector3.ZERO
 		q.at = p; q.yaw = b.decode_u8(k + 6) / 256.0 * TAU; q.foe = b.decode_u16(k + 8); q.t = c.clock; var w: String = STATES[clampi(b.decode_u8(k + 7) - 1, 0, STATES.size() - 1)]
 		if w.begins_with("aid"): m.aid_t = 0.0 if w == "aid+" else -1.0; w = "aid"
-		if f.mates.with_you() or w == "wait": _goes_on(m, w)
+		if f.mates.with_you() or w in ["wait", "down"]: _goes_on(m, w)
 
 # ---------------- the goals ----------------
+## as much longer as there is more to do for each of us (so many times as many men with so many times the health, among so many of us:
+## 1.13 with two, 1.33 with three, 1.56 with four). With four and the four minutes one has alone the magazines went up before anybody
+## had come to a charge
+func longer() -> float: return float(c.more) * float(c.more) / float(c.n)
 ## (the host's) the magazines' clock has run out: all of us go down with them, each with his ten seconds; a minute more for the first who is
 ## up again
 func blow() -> void:

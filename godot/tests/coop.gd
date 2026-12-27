@@ -301,6 +301,8 @@ func _act(what: String, more: String) -> void:
 		"win":
 			for e in main.enemies.list.duplicate(): if e.alive and e.whom == Coop.me or Coop.host: main.enemies.damage(e, 1e6, e.pos, Vector3.FORWARD, false)
 		"view3": main.toggle_view()
+		"map": if main.state == "playing": main.open_map("play")
+		"shut": main.close_map()
 		"slay":   # (all there are, whoever's: for good; those a stage ends with come last)
 			if main.world.airbase != null:   # (최종장1: all there is in the sky)
 				for f in main.world.airbase.raid.list.duplicate(): if f.live: main.world.airbase.raid.hit(f, 1e5, f.at)

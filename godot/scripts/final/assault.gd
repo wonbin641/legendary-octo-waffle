@@ -165,7 +165,7 @@ func _goal(k: int) -> void:
 	for n: String in squads: squads[n].deaf = int(SQUADS[n].goal) > k      # (whoever belongs to a later goal keeps to his post through this one)
 	match str(GOALS[k].k):
 		"store":
-			clock = BLAST[1 if hard else 0]; charges.clear()
+			clock = BLAST[1 if hard else 0] * (co.longer() if co != null else 1.0); charges.clear()
 			for i in DOORS.size(): charges.push_back({"at": Vector3(DOORS[i], fd.land.y(DOORS[i], 121.6), 121.6), "k": 0.0, "done": false, "off": 0.0}); packs[i].visible = true
 		"apron":      # (whoever held the radar has had them in his sights for a minute: with most of them gone, more come down)
 			var n := left(["shed", "nest"]); if co != null: n = co.alone(n)
@@ -266,7 +266,7 @@ func _blow() -> void:
 	for c: Dictionary in charges: if not c.done: fd.boom.bomb(c.at + Vector3(0, 1.0, 1.0), 2.4)
 	Snd.play("f1_boom"); player.shake = maxf(player.shake, 0.8); game.over("breach")
 ## a coin used after the magazines went up: a minute more on the clock
-func revived(fallen: bool) -> void: if str(GOALS[at].k) == "store" and (fallen or clock < 45.0): clock = maxf(clock, 60.0); warned = 60.0
+func revived(fallen: bool) -> void: if str(GOALS[at].k) == "store" and (fallen or clock < 45.0): clock = maxf(clock, 60.0 * (co.longer() if co != null else 1.0)); warned = 60.0
 ## the charges as they stand: their lamps blink, the faster the less time is left; one cleared is carried aside and laid down, its lamp out
 func _packs(dt: float) -> void:
 	var every := 1.1 if clock > 30.0 else (0.55 if clock > 10.0 else 0.28)
