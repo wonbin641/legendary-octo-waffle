@@ -11,7 +11,7 @@ extends CrewPart
 const BEAT := 0.1; const HEAD := 12; const PER := 9
 
 var g: Colossus
-var t := 0.0; var n := 0; var _mask := PackedByteArray(); var _odd := {}
+var t := 0.0; var n := 0; var _mask := PackedByteArray(); var _odd := {}; var _seeks := Vector3.INF
 
 func _init(crew: Crew) -> void: super(crew); g = c.en.colossus
 func end() -> void: g = null; super()
@@ -38,6 +38,7 @@ func step(dt: float) -> void:
 	Coop.toss(Coop.PART, b)
 	if not sure.is_empty(): say(["herd", sure])
 	if n % 10 == 0: _say_heads()
+	if g._hid(g.e) and g.e.gone_at != _seeks: _seeks = g.e.gone_at; say(["seeks", _seeks])   # (where he takes the one of us he cannot see to be: the same on every copy, 1.116.1)
 func _put(b: PackedByteArray, d: Colossus.Dead) -> void:
 	var p := d.e.pos; var dt := c.clock - d.told_t; var v := (p - d.there) / dt if d.there.is_finite() and dt > 0.05 and dt < 0.6 else Vector3.ZERO
 	d.there = p; d.told_t = c.clock; CrewHeap._write(b, d.e.nid, d.st, p.x * 100.0, p.z * 100.0, v.x, v.z)
@@ -85,6 +86,7 @@ func word(from: int, what: String, l: Array) -> void:
 		"herd": _herd(l[0], 0)
 		"act": g.begun(str(l[0]), bool(l[1]), l[2])
 		"wake": g._wake(true)
+		"seeks": g.e.gone_at = l[0]
 		"phase":
 			while g.phase <= int(l[0]) and g.phase < 2: g._phase()
 		"stagger": g._stagger(str(l[0]), int(l[1]))

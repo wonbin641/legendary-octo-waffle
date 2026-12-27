@@ -35,6 +35,7 @@ var tall := 2.02                 # how high over his feet his name stands (stage
 var coins := 0                   # used in this fight
 var fell_t := 0.0                # down: how much of his ten seconds is left
 var fired := 0                   # shots in all, as heard of
+var known := Vector3.ZERO; var since := 0.0   # he cannot be seen (바람걸음): where they last knew of him, and how long ago, to the minds the host's copy has for all of us (Crew.sought, 1.116.1)
 var body: Hero = null; var held: Node3D = null; var held_id := ""
 var _models := {}; var _kick := 0.0; var _flash := 0.0; var _snd := 0.0; var _way := Vector3.ZERO
 
@@ -75,12 +76,21 @@ func take(b: PackedByteArray, i: int, c: Crew) -> void:
 	var f := b.decode_u16(i + 12); var n := b.decode_u8(i + 15); var g := c.gun_name(b.decode_u8(i + 14))
 	hp = b.decode_u8(i + 16) / 255.0; low = b.decode_u8(i + 17) / 255.0; ads = b.decode_u8(i + 18) / 255.0; mount = b.decode_u16(i + 19); fell_t = b.decode_u8(i + 21) / 10.0
 	if not heard: pos = to; yaw = to_yaw; pitch = to_pitch; shots = n
+	if f & UNSEEN != 0 and flags & UNSEEN == 0: vanish(c)
 	var k := (n - shots) & 255; shots = n; heard = true; age = 0.0; flags = f; gun = g
 	if k > 0 and k < 20: _fired(k, c)
 
+## from now on he cannot be seen: they go on at where he just was, and one who is struck by a shot of his has an idea where it came from (as WindWalk has it for you)
+func vanish(c: Crew) -> void:
+	known = to; since = 0.0
+	for e in c.en.list: if e.whom == seat: e.gone_at = known; e.gone_t = randf_range(WindWalk.STAY.x, WindWalk.STAY.y) * 0.6
+func felt(e: Enemies.Foe) -> void:
+	if since > WindWalk.FELT_EVERY: var a := randf() * TAU; known = to + Vector3(cos(a), 0.0, sin(a)) * randf_range(WindWalk.FELT.x, WindWalk.FELT.y); since = 0.0
+	e.gone_at = known; e.gone_t = randf_range(WindWalk.STAY.x, WindWalk.STAY.y)
+
 # ---------------- each step ----------------
 func follow(dt: float) -> void:
-	age += dt; var g := to + to_v * minf(age, 0.2); var was := pos
+	age += dt; since += dt; var g := to + to_v * minf(age, 0.2); var was := pos
 	if pos.distance_to(g) > 5.0: pos = g
 	else: pos = pos.lerp(g, 1.0 - exp(-dt * 16.0))
 	yaw = lerp_angle(yaw, to_yaw, 1.0 - exp(-dt * 20.0)); pitch = lerpf(pitch, to_pitch, 1.0 - exp(-dt * 20.0))

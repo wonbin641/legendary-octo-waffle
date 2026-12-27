@@ -119,7 +119,7 @@ func word(from: int, what: String, l: Array) -> void:
 			if e == null or not e.alive: return
 			match what:
 				"go": if e.whom != c.me: _told(e, l.slice(1))
-				"mend": _mend(e, float(l[1]), int(l[2]))
+				"mend": _mend(e, float(l[1]), int(l[2]), bool(l[3]))
 				_: told(from, e, what, l.slice(1))
 func told(_from: int, _e: Enemies.Foe, _what: String, _l: Array) -> void: pass
 
@@ -129,11 +129,12 @@ static func dice(e: Enemies.Foe) -> float: return fposmod((e.nid * 7 + int(e.k.s
 ## its wall is up (its keeper's doing: ToyFoes._build_wall); a brick has been trodden on; its bricks are on again
 func walled(p: Vector3, along_x: bool) -> void: if c.live: say(["wall", p, along_x])
 func trod(p: Vector3) -> void: if c.live: say(["brick", p])
-func mended(e: Enemies.Foe) -> void: if c.live: say(["mend", e.nid, e.hp, int(e.k.shed)])
-func _mend(e: Enemies.Foe, hp: float, shed: int) -> void:
+func mended(e: Enemies.Foe, took: bool) -> void: if c.live: say(["mend", e.nid, e.hp, int(e.k.shed), took])
+## (took: with a brick from the floor, not of itself in a quiet moment. Till 1.116.1 one that was whole again by it left that brick lying here)
+func _mend(e: Enemies.Foe, hp: float, shed: int, took: bool) -> void:
 	e.hp = minf(hp, e.max_hp); e.k.shed = shed; tf.brk.dress(e); Snd.play("toy_click", 1.0, e.pos)
 	if e.hp >= e.max_hp: e.bar.visible = false; e.bar.reset()
-	else: _off(e.pos, 2.5)
+	if took: _off(e.pos, 2.5)
 ## the brick lying nearest to p, within r of it, is gone
 func _off(p: Vector3, r: float) -> void:
 	var best := -1

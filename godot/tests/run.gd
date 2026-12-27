@@ -46,7 +46,7 @@ var final_mode := false
 var body_only := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "closing", "tame", "pc", "arms", "finest", "shut", "edge", "starting", "ship", "patrol", "men", "bugs", "duel", "duelyou", "duelhim", "duelsee", "worn", "endless", "undead", "name", "singung", "airbase", "afilm", "ascreens", "battery", "troops", "ground", "goals", "gscreens", "groundtwo", "grades", "rounds", "bossbook", "bosspages", "bossfacts", "coop", "coopmany", "cooproom", "coopfight", "coopsix", "coophost", "lonepuff", "coopfruit"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "closing", "tame", "pc", "arms", "finest", "shut", "edge", "starting", "ship", "patrol", "men", "bugs", "duel", "duelyou", "duelhim", "duelsee", "worn", "endless", "undead", "name", "singung", "airbase", "afilm", "ascreens", "battery", "troops", "ground", "goals", "gscreens", "groundtwo", "grades", "rounds", "bossbook", "bosspages", "bossfacts", "coop", "coopmany", "cooproom", "coopfight", "coopsix", "coophost", "lonepuff", "coopfruit", "coopunseen"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -310,7 +310,7 @@ func _only(names: String) -> void:
 			"gscreens": await _gscreens()   # (its screens, its two films, its music and sounds)
 			"groundtwo": await _ground_two()   # (two faults of it found with 협동)
 			"grades": await _grades()   # (its light forms at 낮음, its thick grass at 최고)
-			"coop": await _coop(); await _co_fruit()   # (협동: how many of them, the room and its shares, a fight; the copies side by side are tests/coop_check.js's)
+			"coop": await _coop(); await _co_fruit(); await _co_unseen()   # (협동: how many of them, the room and its shares, a fight; the copies side by side are tests/coop_check.js's)
 			"coopmany": await _co_many()
 			"cooproom": await _co_room()
 			"coopfight": await _co_fight()
@@ -318,6 +318,7 @@ func _only(names: String) -> void:
 			"coophost": await _co_host()
 			"lonepuff": _lone_puff()   # (6-1 alone: a fault of its puffballs found with 협동)
 			"coopfruit": await _co_fruit()   # (5-1 in 협동: a fruit cut and broken whole at once)
+			"coopunseen": await _co_unseen()   # (5-1 and 5-3 in 협동: 바람걸음 with a friend about)
 		print("block %s: %d s" % [n, roundi((Time.get_ticks_msec() - from) / 1000.0)])   # (tools/run_side.py deals them out by it)
 	if told == 0 and not final_mode: print("nothing told: the checks of these blocks are all the final test's now (noshop's since 1.93.0): res://tests/final/final.tscn -- --only=" + names)
 	_finish()
@@ -5766,6 +5767,7 @@ func _ready() -> void:
 	await _ground_two()   # (1.114.0: two faults of 최종장2 found while 협동 was made there)
 	await _coop()   # (1.112.0: 협동, the owner's rules: how many of them and what they pay, the room and its shares, a fight, in games of its own)
 	_lone_puff(); await _co_fruit()   # (1.115.0: a fault of 6-1's puffballs found with 협동, and one of 5-1's fruit in it)
+	await _co_unseen()   # (1.116.1: 바람걸음 with a friend about)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -28823,7 +28825,8 @@ func _bossfacts() -> void:
 # ================= 1.112.0: 협동, up to four together (scripts/coop/): the owner's rules of C-35 and C-36, held to what the game does =================
 ## "--only=coop" is all of it but the copies of the game played side by side over a real line (node godot/tests/coop_check.js, which
 ## starts them); "coopmany" the numbers and the pay in every stage it is offered in, "cooproom" the room and its shares, "coopfight" a fight,
-## "coopsix" stage 6's (1.115.0), "coophost" 6-A's and 6-2's, whose others the host's copy keeps (1.116.0), "coopfruit" a fruit of 5-1 cut and broken at once (1.115.0)
+## "coopsix" stage 6's (1.115.0), "coophost" 6-A's and 6-2's, whose others the host's copy keeps (1.116.0), "coopfruit" a fruit of 5-1 cut and broken at once (1.115.0),
+## "coopunseen" one of us under 바람걸음, and a brick of stage 5 put on again (1.116.1)
 const CO := "협동 (1.112.0): "
 const CO_NAMES := ["봉준서", "김일병", "박상병", "이병장"]
 ## a wire with nobody at its other end: what is sent lies there to be read, and what comes in is put in by hand
@@ -29283,6 +29286,76 @@ func _co_fruit() -> void:
 	for i in 2: c.letter(0, [Crew.ALARM, PackedInt32Array()]); c.letter(0, [Crew.ROLL, PackedInt32Array(en.list.map(func(e: Enemies.Foe) -> int: return e.nid)), gm.kills, 0, 0.0, PackedFloat32Array(), 4]); h2.push_back(KkFruit.halves); wait.call()
 	check(CO + "how many are down is the host's to say: a count that stays at odds with his is put right, one that is only ahead of him by a kill whose word is still on its way is let be (1.115.0; till then two of those in a row took it back for some seconds); so are the halves of 5-1's fruit counted, which are told with it", n == [1, 2, 2, 1] and h2 == [4, 5, 4], [n, h2])
 	c.end(); S.w.queue_free(); _beast_free(S); _co_gone(); for q in 3: await get_tree().process_frame
+
+## 바람걸음 with a friend about (1.116.1): what several of the toys have in mind together (a squad, a flock, the kitchen's letters) is about
+## where they take you to be, whomever the ones before them went for. Till then, from the first of them that went for a friend on, the rest
+## knew in every step where you really were
+func _co_unseen() -> void:
+	reset_test_state(); seed(3641); Store.save.law = Law.fix({"race": "elf", "done": Law.stages(), "won": ["elf"], "scope": ""}); Store.fix_save(); var S := _beast_set(); var gm: Game = S.gm; var en: Enemies = S.en; var pl: Player = S.pl; var M := CoMain.new(); M.enemies = en; M.game = gm; M.player = pl; M.fx = S.fx; gm.flow_budget = -1
+	var me := Vector3(8, 0, -44); var ghost := Vector3(-20, 0, -44); var pal := Vector3(-10, 0, 10); var over := func(p: Vector3) -> Vector3: pl.pos = p; var at := KsOrigami._circle_c(pl); pl.pos = me; return at
+	var got := {}; var c: Crew
+	for two: bool in [false, true]:
+		c = _co_crew(M, 2 if two else 1, 20); gm.begin(20); en.update(0.0, 0.0); pl.chute = false; pl.pos = me; pl.hp = 1000.0; pl.max_hp = 1000.0; en.wind.press()
+		if two: c.live = true; _co_put(c, 1, pal); c.pals[1].stand.pos = pal
+		for f: Dictionary in LivingFoes.flocks: f.st = "hunt"; f.t = 0.0; for e: Enemies.Foe in f.birds: e.whom = 1 if two and is_same(f, LivingFoes.flocks[0]) else 0; e.alert = true
+		for q: Dictionary in LivingFoes.squads: q.st = "hold"; for e: Enemies.Foe in KsNutcracker._men(q): e.whom = 1 if two and is_same(q, LivingFoes.squads[0]) else 0; e.alert = true
+		en.wind._all_at = ghost; en.wind._all_t = 99.0
+		for i in 60:
+			for q: Dictionary in LivingFoes.squads: q.lost = 0.0; for e: Enemies.Foe in KsNutcracker._men(q): e.los = true
+			for f: Dictionary in LivingFoes.flocks: f.next = 1e9; f.lost = 0.0; for e: Enemies.Foe in f.birds: e.los = true
+			LivingFoes.tick(en.toys, 0.05)
+		got[two] = [LivingFoes.flocks.map(func(f: Dictionary) -> Vector3: return f.c), LivingFoes.squads.map(func(q: Dictionary) -> float: return snappedf(q.head, 0.05)), en.wind.on, en.player == pl]
+	var there: Vector3 = over.call(ghost); var e: Enemies.Foe = LivingFoes.squads[0].men[0]; var who := []
+	en.wind.mask(0.0); who.push_back(c.lead([e])); who.push_back(en.player == c.pals[1].stand); c.back(); who.push_back(en.player == en.wind.ghost); en.here(); who.push_back(en.player == pl)
+	e.pos = pl.pos; en.wind.mask(0.0); who.append_array([c.turn(e), c.runs_into(e), en.player == pl])   # (one on its way to the friend with you in it: you yourself it strikes, seen or not)
+	check(CO + "바람걸음 with a friend about, in 5-1 and 5-3: a squad, a flock or the letters that go for you go for where they take you to be, as they do when you are alone, though those before them went for the friend (1.116.1; till then they knew where you really were); the ones that go for him go for him; and one that has you in its way strikes you",
+		got[false][0] == [there, there, there, there] and got[true][0] == [over.call(pal), there, there, there] and got[true][1].slice(1) == got[false][1].slice(1) and got[true][1][0] != got[false][1][0] and got[true].slice(2) == [true, true] and got[false].slice(2) == [true, true] and there != over.call(me)
+		and who == [true, true, true, true, true, true, true], [got, there, who])
+	_co_unseen_giant(M, S); _co_brick_on(M, S)
+	if en.crew != null: en.crew.end()
+	S.w.queue_free(); _beast_free(S); _co_gone(); for q in 3: await get_tree().process_frame
+## 2-2's giant, whose mind the host's copy has for all of us: a friend under 바람걸음 he cannot see either. The host is far off (by the wall), the friend
+## walks away to the side
+func _co_unseen_giant(M: CoMain, S: Dictionary) -> void:
+	const ST := Store.ST_GIANT; const DT := 1.0 / 30.0; var gm: Game = S.gm; var en: Enemies = S.en; var pl: Player = S.pl; var C: Colossus; var c: Crew; var T := [0.0]; var off := Vector3(17.0, 0, 9.0); var UN := Friend.GROUND | Friend.UNSEEN
+	var is_at := func(q: Crew, s: int, p: Vector3, fl: int) -> void: var b := PackedByteArray(); b.resize(Friend.SIZE); Friend.put_at(b, 0, p); b.encode_u16(12, fl); b.encode_u8(16, 255); q.pals[s].take(b, 0, q)
+	var row := []; var said := []; var gone := Vector3.ZERO
+	for way: String in ["seen", "unseen"]:
+		seed(3642); c = _co_crew(M, 2, ST); gm.begin(ST); C = en.colossus; C.mode = "fight"; C.rig.place(Vector3(0, 0, -6.0), 0.0); C.rig.play("", false, 1.0, 0.01); C.e.alert = true; C.e.awake = true; C.wait = 0.4; C.next = ""; C.spawn_t = 1e9
+		for k: String in ["roar", "name", "eat", "slam", "throw", "charge", "stomp", "tear", "sweep"]: C.told[k] = true
+		for k: String in C.cd: C.cd[k] = 1e9 if k in ["roar", "eat", "throw", "tear"] else 0.0
+		pl.chute = false; pl.held = false; pl.pos = Vector3(-84, 0, -84); c.live = true; var f: Friend = c.pals[1]; is_at.call(c, 1, Vector3(0, 0, 9.0), Friend.GROUND); (Coop.wire as NoWire).letters(); var acts := {}; var near := 99.0; var fl := UN if way == "unseen" else int(Friend.GROUND)
+		for i in roundi(14.0 / DT):
+			T[0] += DT; pl.hp = Player.MAX_HP; pl.pos = Vector3(-84, 0, -84); pl.vel = Vector3.ZERO; is_at.call(c, 1, Vector3(0, 0, 9.0) if i < 2 else off, fl if i > 0 else int(Friend.GROUND)); en.update(DT, T[0]); S.w.ruins.update(DT); gm.fx.update(DT); c._state_t = 9.0; c.step(DT)
+			if i > 30: near = minf(near, C._you().distance_to(f.pos))
+			if C.rig.act != "": acts[C.rig.act] = true
+		row.push_back([C.e.whom, snappedf(near, 0.1), acts.size() > 0, snappedf(C.rig.pos.distance_to(off), 0.1), C._hid(C.e)])
+		if way == "seen": continue
+		var l := _co_told(Coop.wire, "seeks"); said = [l.size() > 1, not l.is_empty() and l[-1][1][2] == C.e.gone_at]
+		c.letter(1, [Crew.HIT, C.e.nid, 80.0, C.mark(), Vector3.FORWARD, 0, -1, 80.0, 0, ""]); gone = C._you(); said.push_back(gone.distance_to(off) >= 1.9 and gone.distance_to(off) <= 4.6)   # (a shot of his that struck gives him away, roughly)
+		is_at.call(c, 1, off, Friend.GROUND); said.push_back(C._you().distance_to(off) < 0.1 and not C._hid(C.e))
+	c = _co_crew(M, 2, ST, false); gm.begin(ST); C = en.colossus; C.e.alert = true; c.live = true; pl.chute = false; var there := []; var spot := Vector3(-9.0, 0, 21.0)
+	for s: int in [0, 1]:   # (a friend's copy: the host under it, then you: where the host's giant looks is where this one does)
+		C.e.whom = s; is_at.call(c, 0, off, UN if s == 0 else int(Friend.GROUND)); c.pals[0].follow(DT)
+		if s == 1: en.wind.press()
+		c.letter(0, [Crew.OWN, "seeks", spot]); there.append_array([C._hid(C.e), C._you() == spot])
+	check(CO + "바람걸음 with a friend about, before 2-2's giant: him the host's copy thinks for, and a friend he goes for who cannot be seen is to him where he last knew of him and round about, not where he is (a shot that strikes tells him roughly); the same place on every copy (1.116.1; till then he went straight up to him)",
+		row[0][0] == 1 and row[0][1] < 0.1 and row[0][2] and row[0][3] < 14.0 and not row[0][4] and row[1][0] == 1 and row[1][1] > 6.0 and row[1][2] and row[1][4] and said == [true, true, true, true] and there == [true, true, true, true], [row, said, there, gone])
+## a brick a figure of stage 5 has lost and puts on again (1.116.1): gone from the floor on every copy, also when it makes it whole; what
+## comes back to it of itself in a quiet moment takes none
+func _co_brick_on(M: CoMain, S: Dictionary) -> void:
+	var gm: Game = S.gm; var en: Enemies = S.en; var pl: Player = S.pl; var got := []; var mail := []
+	for host: bool in [true, false]:
+		seed(3643); var c := _co_crew(M, 2, 9, host); gm.begin(9); en.update(0.0, 0.0); c.live = true; pl.chute = false; pl.pos = Vector3(0, 0, -50); var e: Enemies.Foe = en.list.filter(func(q: Enemies.Foe) -> bool: return q.type == "brick")[0]; var tf := en.toys; e.whom = 0; e.pos = Vector3(0, 0, 40); e.los = false; e.alert = false; (Coop.wire as NoWire).letters()
+		for i in 3:   # (a quarter of it gone, and with the brick it is whole again; more than that, and it is not; and a quiet moment)
+			tf.bricks.clear(); e.k.quiet = 0.0; e.hp = e.max_hp; e.k.shed = 0; en.damage(e, e.max_hp * [0.25, 0.3, 0.3][i], e.pos + Vector3(0, 1.0, 0), Vector3.FORWARD, false); e.los = false; var r := [tf.bricks.size(), int(e.k.shed)]
+			if host:
+				if i == 2: e.k.quiet = 6.0
+				else: e.pos = tf.bricks[0].pos   # (it steps on it)
+				Coop._flush(); (Coop.wire as NoWire).letters(); tf._brick(e, 0.03, 50.0, Vector2(0, -50), 0.0); var l := _co_told(Coop.wire, "mend"); mail.push_back(l[0][1] if not l.is_empty() else [])
+			elif mail[i] != []: c.letter(0, mail[i])
+			r.append_array([tf.bricks.size(), int(e.k.shed), roundi(e.hp / e.max_hp * 100.0)]); got.push_back(r); e.pos = Vector3(0, 0, 40)
+	check(CO + "stage 5: the brick a figure puts on again is off the floor on every copy, whole again by it or not (1.116.1; till then one that was left it lying there on a friend's screen); in a quiet moment it takes none", got == [[1, 1, 0, 0, 100], [1, 1, 0, 0, 95], [1, 1, 1, 0, 100], [1, 1, 0, 0, 100], [1, 1, 0, 0, 95], [1, 1, 1, 0, 100]], [got, mail])
 
 func _lone_puff() -> void:
 	reset_test_state(); Store.save.cleared = Array(Store.playable()); Store.fix_save(); Law.swear("dwarf"); Store.settings.realmMode = "solo"; var S := _beast_set(); var gm: Game = S.gm; var en: Enemies = S.en; var pl: Player = S.pl; S.w.on_crate = gm.on_crate

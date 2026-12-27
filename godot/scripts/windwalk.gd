@@ -128,13 +128,14 @@ func _place(p: Vector3) -> Vector3:
 	var y := Phys.ground_at(p.x, p.y + 0.6, p.z, Player.R)
 	if not you.zero_g and p.y - y < 2.5: p.y = y
 	return p
-## the next place one of them tries
-func _guess() -> Vector3:
-	var top := lerpf(ROUND.x, ROUND.y, clampf(since * WIDER, 0.0, 1.0))
+## the next place one of them tries, so long after they last knew of you there (협동: or of a friend, Crew.tries)
+func _guess() -> Vector3: return guess(known, since)
+func guess(at: Vector3, ago: float) -> Vector3:
+	var top := lerpf(ROUND.x, ROUND.y, clampf(ago * WIDER, 0.0, 1.0))
 	for i in 4:
-		var a := randf() * TAU; var r := randf_range(0.0, top); var p := _place(known + Vector3(cos(a) * r, 0.0, sin(a) * r))
-		if absf(p.y - known.y) < 3.0 and Phys.collide_at(p.x, p.y + 0.5, p.z, Player.R, Player.HEIGHT - 0.5) == null: return p
-	return known
+		var a := randf() * TAU; var r := randf_range(0.0, top); var p := _place(at + Vector3(cos(a) * r, 0.0, sin(a) * r))
+		if absf(p.y - at.y) < 3.0 and Phys.collide_at(p.x, p.y + 0.5, p.z, Player.R, Player.HEIGHT - 0.5) == null: return p
+	return at
 
 ## whether e had known of you, and is after you
 static func _after(e: Enemies.Foe) -> bool: return e.alert or e.angry or e.fury

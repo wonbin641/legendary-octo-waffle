@@ -212,6 +212,7 @@ func _choose(dt: float) -> void:
 func _goes(e: Enemies.Foe, s: int) -> void:
 	e.whom = s
 	if s == me: e.heard = -1.0
+	elif pals.has(s) and hid(s): e.gone_at = pals[s].known; e.gone_t = 0.5
 	if own != null: own.turned_to(e)
 func keeps(e: Enemies.Foe) -> bool: return e.whom == me or not live
 ## moved as the host's copy tells it, whomever it goes for (its stage's own part: CrewHeap, CrewGiant)
@@ -219,6 +220,18 @@ static func _led(e: Enemies.Foe) -> bool: return e.mob != null or e.big != null 
 ## the player at a seat: you, or who stands in for a friend; and whether any of us is so near to a place
 func one(s: int) -> Player:
 	var f: Friend = pals.get(s); return f.stand if f != null and f.heard and f.here else you
+## whether the one at a seat cannot be seen (바람걸음); and where one of theirs takes the one it goes for to be, then the next place it tries. For the minds the host's
+## copy has for all of us (2-2's giant and the dead about him, 1.116.1: till then they knew where a friend really was); one who goes for one of us alone is that one's own copy's to think for, and WindWalk has it there
+func hid(s: int) -> bool: var f: Friend = pals.get(s); return f.flags & Friend.UNSEEN != 0 if f != null else en.unseen()
+func sought(e: Enemies.Foe) -> Vector3:
+	var p := one(e.whom)
+	if p == you: return en.sought(e)
+	return p.pos if not hid(e.whom) else e.gone_at if WindWalk._after(e) else e.pos + Vector3(0.0, 0.0, WindWalk.FAR)
+func tries(e: Enemies.Foe, dt: float) -> void:
+	var f: Friend = pals.get(e.whom)
+	if f == null: en.wind.tries(e, dt); return
+	e.gone_t -= dt
+	if e.gone_t <= 0.0: e.gone_t = randf_range(WindWalk.STAY.x, WindWalk.STAY.y); e.gone_at = en.wind.guess(f.known, f.since) if en.wind != null else f.known
 func close_to(p: Vector3, r: float, high: float) -> bool:
 	var l: Array = [] if fell or gone or en.unseen() else [you.pos]
 	for f: Friend in pals.values():
@@ -234,13 +247,14 @@ func turn(e: Enemies.Foe) -> bool:
 	if own != null: own.minds(e)
 	return true
 var _mount = null   # what you ride, not there to be gone for while it is a friend they go for
+var _was: Player = null   # ...and whom they took for you till then: you, or where they take you to be while you cannot be seen (바람걸음: WindWalk.mask, 1.116.1)
 func _as(f: Friend, e: Enemies.Foe) -> void:
-	if not turned: _mount = en.animals.m
+	if not turned: _mount = en.animals.m; _was = en.player
 	now = e; struck = false; turned = true; eye = f.eye(); f.stand.max_hp = you.max_hp; f.stand.no_hp = you.no_hp; en.as_you(f.stand); en.animals.m = null; Phys.flow_off = true
 	if own != null: own.swap(f.seat)
 func back() -> void:
 	if not turned: return
-	turned = false; now = null; en.as_you(you); en.animals.m = _mount; _mount = null; Phys.flow_off = false
+	turned = false; now = null; en.as_you(_was if en.unseen() else you); _was = null; en.animals.m = _mount; _mount = null; Phys.flow_off = false
 	if own != null: own.swap(me)
 ## ...and for the minds several of them have together (a squad's, a flock's): the one most of them go for
 func lead(them: Array) -> bool:
@@ -266,7 +280,7 @@ func met(from: Vector3) -> bool:
 func spares(e: Enemies.Foe, wide := false) -> bool:
 	if not turned: return false
 	if not wide or fell or gone or not _within(e): return true
-	back(); return false
+	en.here(); return false
 func _within(e: Enemies.Foe) -> bool:
 	var d := Vector2(you.pos.x - e.pos.x, you.pos.z - e.pos.z); var l := d.length(); var r: float = maxf(e.R, float(e.foot.z1) if not e.foot.is_empty() else 0.0) + Player.R
 	if l > r + 1.2 or you.pos.y > e.pos.y + e.H + 0.4 or you.pos.y + Player.HEIGHT < e.pos.y - 0.6: return false
@@ -275,12 +289,12 @@ func _within(e: Enemies.Foe) -> bool:
 ## one that runs at a friend with you in its way: from here on it is you it has to do with
 func runs_into(e: Enemies.Foe) -> bool:
 	if not turned or fell or gone or not _within(e): return false
-	back(); return true
+	en.here(); return true
 
 ## ...or one that strikes whatever it comes so near to (the queen's charge, 응애's saucer): you, if that is you
 func meets(at: Vector3, r: float) -> bool:
 	if not turned or fell or gone or Vector3(you.pos.x, clampf(at.y, you.pos.y + 0.3, you.pos.y + Player.HEIGHT - 0.2), you.pos.z).distance_to(at) > r: return false
-	back(); return true
+	en.here(); return true
 
 ## how near the nearest of us is to it: who is awake goes by that (Enemies.update)
 func nearest(p: Vector3) -> float:
@@ -416,6 +430,7 @@ func _hit(from: int, l: Array) -> void:
 				if e.type == "zombie" and not weak: en._down(e, l[4])
 				else: _fell(e, weak, l[4])
 	if e.alive: e.no_pay = free
+	if e.alive and f & FATE == 0 and pals.has(from) and hid(from): pals[from].felt(e)
 	applying = false; who = -1; en.yours = y; en.blast = bl; en.sure = su; en.cause = ca
 func _fell(e: Enemies.Foe, weak: bool, dir) -> void:
 	e.hp = 0.0

@@ -1169,14 +1169,14 @@ func team_act(e: Enemies.Foe, dt: float, tg, spare, still := false) -> void:
 # ---------------- brick figures ----------------
 func _brick(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float) -> void:
 	var k := e.k; var T := e.T
-	var mends := en.crew == null or en.crew.keeps(e); var had := e.hp   # (협동: on the copy that keeps it, and told: CrewToys.mended)
+	var mends := en.crew == null or en.crew.keeps(e); var had := e.hp; var lay := bricks.size()   # (협동: on the copy that keeps it, and told: CrewToys.mended)
 	# a quiet moment (nobody has hit it for 4 s and it cannot see you) snaps its bricks back on
 	if mends and float(k.quiet) > 5.0 and not e.los and e.hp < e.max_hp: e.hp = e.max_hp; k.shed = 0; e.bar.visible = false; e.bar.reset(); Snd.play("toy_click", 1.0, e.pos); brk.dress(e)
 	# a shed brick underfoot goes back on at once
 	if mends and e.hp < e.max_hp:
 		for i in range(bricks.size() - 1, -1, -1):
 			if (bricks[i].pos as Vector3).distance_to(e.pos) < 1.1: e.hp = minf(e.max_hp, e.hp + e.max_hp / 4.0); k.shed = int((1.0 - e.hp / e.max_hp) * 4.0); (bricks[i].n as Node3D).queue_free(); bricks.remove_at(i); Snd.play("toy_click", 1.0, e.pos); brk.dress(e); break
-	if en.crew != null and e.hp > had: en.crew.own.mended(e)
+	if en.crew != null and e.hp > had: en.crew.own.mended(e, bricks.size() < lay)
 	if not e.alert: _walk(e, 0.0, dt, false); en._ground_move(e, 0.0, 0.0, dt); return
 	var f := to / dist; var fwd := 1.0 if dist > 20.0 else (-0.6 if dist < 8.0 else 0.0); var above := player.pos.y - e.pos.y
 	if not e.los and dist > 6.0: fwd = 1.0

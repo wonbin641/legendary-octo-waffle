@@ -385,7 +385,9 @@ func tick(dt: float) -> void:
 func _him(dt: float) -> void:
 	t += dt
 	if e.hold_t > 0.0: e.hold_t = maxf(0.0, e.hold_t - dt); rig.step(dt * 0.12, _look()); _show(dt); return   # (a coin's burst: held where he is)
-	if _hid(e) and rig.act == "": en.wind.tries(e, dt)
+	if _hid(e) and rig.act == "" and not led:
+		if en.crew == null: en.wind.tries(e, dt)
+		else: en.crew.tries(e, dt)   # (협동: whichever of us it is, and told: CrewGiant)
 	if mode == "heap":
 		rig.step(dt, _look())
 		if e.alert or t > float(WAKE[1]) or (t > 0.6 and player != null and _to_you().length() < float(WAKE[0])): _wake()
@@ -434,9 +436,9 @@ func _turn(want: float, rate: float, dt: float) -> float: var d := wrapf(want - 
 ## where he takes you to be (1.107.0): where you are; while he cannot see you (바람걸음, WindWalk) the place he looks for you at now, and
 ## he keeps at that till the blow he is at is over. Where he goes and what he aims at go by it, what meets a body by where you are
 func _you() -> Vector3: return _whose(e)
-## whom one of them goes for stands there (협동: he, or you; you unseen, where he takes you to be). And whether that is you, unseen
-func _whose(f: Enemies.Foe) -> Vector3: return en.crew.one(f.whom).pos if en.crew != null and f.whom != en.crew.me else en.sought(f)
-func _hid(f: Enemies.Foe) -> bool: return en.unseen() and (en.crew == null or f.whom == en.crew.me)
+## whom one of them goes for stands there (협동: a friend, or you; unseen, where he takes him or you to be). And whether he cannot see that one
+func _whose(f: Enemies.Foe) -> Vector3: return en.crew.sought(f) if en.crew != null else en.sought(f)
+func _hid(f: Enemies.Foe) -> bool: return en.crew.hid(f.whom) if en.crew != null else en.unseen()
 ## as the host has him: his place and his way drawn over to it
 func _drawn(dt: float) -> void:
 	to_pos += to_go * dt; var d := to_pos - rig.pos; d.y = 0.0; var k := 1.0 - exp(-dt * 5.0)
