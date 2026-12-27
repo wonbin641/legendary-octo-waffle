@@ -38,12 +38,12 @@ func grenade(from: Vector3, dir: Vector3, W: Dictionary, straight := false) -> v
 	if Store.is_toy(stage):
 		m.material_override = SlingArt.ball_mat(false); (m.mesh as SphereMesh).radial_segments = 16; (m.mesh as SphereMesh).rings = 10; m.scale = Vector3.ONE * (0.05 * BALL_FROM)
 		g.trail = _rainbow(from)
-	list.push_back(g)
+	list.push_back(g); _tell(g)
 
 ## stage 6's shared throwable, the alchemist's bomb: a flask thrown by hand in an arc; it bursts on whatever it meets
 ## (once a step away from the hand that threw it)
 func flask(from: Vector3, vel: Vector3, W: Dictionary) -> void:
-	list.push_back({"kind": "flask", "pos": from, "src": from, "vel": vel, "dmg": float(W.dmg), "radius": float(W.splash), "life": 6.0, "bounced": false, "arm": 1.2, "m": _mesh(Vector3(0.12, 0.17, 0.12), "7fe3c8")})
+	list.push_back({"kind": "flask", "pos": from, "src": from, "vel": vel, "dmg": float(W.dmg), "radius": float(W.splash), "life": 6.0, "bounced": false, "arm": 1.2, "m": _mesh(Vector3(0.12, 0.17, 0.12), "7fe3c8")}); _tell(list[-1])
 
 ## the guided rocket: a short straight boost, then it steers after the enemy it locked when fired (at most 3 rad a second).
 ## In the toy room it is the bottle launcher's rocket (BottleArt, the moving picture's): red paper painted with flames, a red
@@ -56,7 +56,53 @@ func rocket(from: Vector3, dir: Vector3, W: Dictionary, target, far := false) ->
 		m.mesh = BottleArt.flying_mesh(); m.material_override = BottleArt.mat(false); m.scale = Vector3.ONE * BottleArt.FLY_SCALE; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		r.tail = from - dir * TAIL
 	m.look_at_from_position(from, from + dir, Vector3.UP if absf(dir.y) < 0.99 else Vector3.RIGHT)
-	list.push_back(r)
+	list.push_back(r); _tell(r)
+
+# ---------------- 협동: the others' ((다음 버전)) ----------------
+## one of yours set off: the others see it fly (Crew.threw)
+func _tell(p: Dictionary) -> void:
+	if enemies.crew != null: enemies.crew.threw(p, p.vel)
+## ...and one of theirs, here: only seen to fly. Where it strikes, and what that does, its own copy of the game says (gone_off)
+func ghost(kind: String, no: int, pos: Vector3, vel: Vector3) -> void:
+	var toy := Store.is_toy(stage); var m := _mesh(Vector3(0.055, 0.055, 0.32) if kind == "rocket" else Vector3(0.12, 0.17, 0.12) if kind == "flask" else Vector3.ONE * 0.05, "59603f" if kind == "rocket" else "7fe3c8" if kind == "flask" else "3d4430")
+	var g := {"kind": "ghost", "of": kind, "no": no, "pos": pos, "src": pos, "vel": vel, "speed": vel.length(), "life": 8.0, "age": 0.0, "m": m}
+	if toy and kind == "rocket":
+		m.mesh = BottleArt.flying_mesh(); m.material_override = BottleArt.mat(false); m.scale = Vector3.ONE * BottleArt.FLY_SCALE; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; g.tail = pos
+	elif toy and kind == "grenade": m.material_override = SlingArt.ball_mat(false)
+	m.position = pos; list.push_back(g)
+func _ghost(p: Dictionary, dt: float) -> void:
+	p.age += dt; var m: MeshInstance3D = p.m; var d: Vector3 = (p.vel as Vector3).normalized()
+	if p.of == "rocket":
+		p.speed = minf(58.0, float(p.speed) + 70.0 * dt); p.vel = d * float(p.speed)
+		if fx and Store.is_toy(stage): var tail: Vector3 = p.pos - d * TAIL; fx.rocket_trail(p.tail, tail, d); p.tail = tail
+		elif fx: fx.puff(p.pos, 1, 0.75, 0.32); fx.glow(p.pos - d * 0.3, Vector3.ZERO, 0.07, 0.35, 0.1, Color(1, 0.6, 0.25, 0.9))
+	else:
+		if float(p.speed) < STRAIGHT * 0.9: p.vel.y -= 9.8 * dt
+		if fx and not Store.is_toy(stage) and randf() < 0.6: fx.puff(p.pos, 1, 0.55, 0.18)
+	p.pos += p.vel * dt; m.position = p.pos
+	if p.of == "rocket" and d.length_squared() > 0.5: m.look_at_from_position(p.pos, p.pos + d, Vector3.UP if absf(d.y) < 0.99 else Vector3.RIGHT)
+	if _meets(p.pos.x, p.pos.y - 0.05, p.pos.z, 0.05, 0.1) != null or p.pos.y < Phys.floor_y(p.pos.x, p.pos.z): m.visible = false; p.vel = Vector3.ZERO; p.life = minf(float(p.life), 0.6)   # (into a wall: the word of where it went off is on its way)
+## one of theirs gone off at `at`: seen, heard and felt as yours is; what it did to the enemies comes as blows (Crew.hit). dmg: a
+## rocket's, the one thing of a friend's that harms you (the owner's: "로켓런쳐는 아군도 데미지를 입는다"), as your own does
+func gone_off(kind: String, no: int, at: Vector3, radius: float, dmg: float) -> void:
+	for i in range(list.size() - 1, -1, -1):
+		if list[i].kind == "ghost" and list[i].no == no: _drop(list[i]); list.remove_at(i)
+	if fx:
+		if kind == "flask":
+			fx.sparks(at, 14, [0.5, 1.0, 0.8], 5.0)
+			for i in 18: fx.glow(at, Vector3(randf_range(-1, 1), randf_range(-0.2, 1), randf_range(-1, 1)).normalized() * randf_range(2.0, radius * 1.6), 0.55, 0.7, 0.06, Color(0.45, 1.0, 0.75, 0.85), 0.0, 2.0)
+		elif kind == "rocket" and Store.is_toy(stage): fx.peony(at)
+		else:
+			fx.explode(at, true)
+			if kind == "rocket": fx.explode(at + Vector3(0.5, 0.4, -0.4), true)
+	Snd.play("elf_flask" if kind == "flask" else "toy_peony" if kind == "rocket" and Store.is_toy(stage) else "boom", 1.0, at)
+	if kind != "flask": Music.blast(at)
+	var most := 0.7 if kind == "rocket" else 0.4 if kind == "flask" else 0.5; player.shake = maxf(player.shake, clampf(most - at.distance_to(player.pos) * 0.02, 0.0, most))
+	if dmg > 0.0: _sears(at, radius, dmg)
+## the blast does not spare you either: 35-100% of 500 inside 6 m, nothing through a wall
+func _sears(c: Vector3, radius: float, dmg: float) -> void:
+	var body := Vector3(player.pos.x, player.pos.y + 0.9, player.pos.z); var pd := c.distance_to(body); var pr := radius + Player.R
+	if pd < pr and not player.out and Phys.line_of_sight(c, body): player.hurt(roundf(dmg * (0.35 + 0.65 * (1.0 - pd / pr))), c, "body", true)
 const TAIL := BottleArt.FLY_Z * BottleArt.FLY_SCALE   # (the bottle rocket's tail, behind its middle: where its fire comes out)
 const ROLL := 7.0                                     # (...and how fast it turns about its length, in radians a second)
 
@@ -193,7 +239,7 @@ func blast(c: Vector3, radius: float, dmg: float, hits_enemies: bool) -> void:
 	if enemies.tower != null: enemies.tower.blast(c, radius, dmg)   # (and your giant turret, 1.102.0)
 	if hits_enemies and enemies.robots.mite != null: enemies.robots.mite.blast_spikes(c, radius)   # (4-3: 응애's spike missiles caught in it go down too)
 	_crates_near(c, radius)
-	if hits_enemies: enemies.splash(c, radius, dmg)
+	if hits_enemies: enemies.fate = true; enemies.splash(c, radius, dmg); enemies.fate = false   # (nobody's own doing: with friends, the host's copy alone says what it did, Crew)
 
 ## what something in the air meets there (Phys.collide_at), but for your giant turret's box: that is for whoever walks. What is
 ## theirs meets its pillar (Enemies.tower.takes), what is yours goes by it (1.102.0). Nor is it stopped where there is nothing to be
@@ -214,6 +260,7 @@ func _crates_near(c: Vector3, radius: float) -> void:
 
 func _rocket_hit(p: Dictionary, e) -> void:
 	var c: Vector3 = p.pos
+	if enemies.crew != null: enemies.crew.went_off(p)
 	if Store.is_toy(stage):   # a bottle rocket: a peony of coloured stars (a little back out of what it struck, so they are seen)
 		if fx: fx.peony(c - (p.vel as Vector3).normalized() * 0.3)
 		Snd.play("toy_peony", 1.0, c); Music.blast(c)
@@ -229,9 +276,7 @@ func _rocket_hit(p: Dictionary, e) -> void:
 	_up(p, float(p.splash_dmg), p.get("met"), float(p.dmg))
 	_crates_near(c, p.radius)
 	if tm != null and tm.mode.blast(c, p.radius, p.dmg, p.splash_dmg, "you") and hitmark.is_valid() and e == null: hitmark.call(false, false)   # (the rush's robots and fortresses)
-	# the blast does not spare you either: 35-100% of 500 inside 6 m, nothing through a wall
-	var body := Vector3(player.pos.x, player.pos.y + 0.9, player.pos.z); var pd := c.distance_to(body); var pr: float = p.radius + Player.R
-	if pd < pr and Phys.line_of_sight(c, body): player.hurt(roundf(p.splash_dmg * (0.35 + 0.65 * (1.0 - pd / pr))), c, "body", true)
+	_sears(c, float(p.radius), float(p.splash_dmg))
 
 ## what a burst of yours does to what flies (최종장1, AirRaid.blast)
 func _up(p: Dictionary, dmg: float, met = null, own := 0.0) -> void:
@@ -240,6 +285,7 @@ func _up(p: Dictionary, dmg: float, met = null, own := 0.0) -> void:
 
 func _explode(p: Dictionary) -> void:
 	var c: Vector3 = p.pos
+	if enemies.crew != null: enemies.crew.went_off(p)
 	if p.kind == "flask":   # the alchemist's bomb: green fire and glass, a ring of light; it does not hurt whoever threw it
 		c -= (p.vel as Vector3).normalized() * 0.2   # (a hand's breadth back the way it came: outside what it struck, so a roof or a wall shelters who is behind it)
 		if fx:
@@ -266,7 +312,8 @@ func update(dt: float) -> void:
 		var p: Dictionary = list[i]
 		if halt != null and Whisper.side_of(p) == "them": _hangs(p, halt, dt); continue
 		p.life -= dt; var dead := false
-		if p.kind == "rocket":
+		if p.kind == "ghost": _ghost(p, dt)
+		elif p.kind == "rocket":
 			p.age += dt; p.speed = minf(58.0, p.speed + 70.0 * dt)
 			var rd: Vector3 = (p.vel as Vector3).normalized(); var t = p.target
 			if t != null and t.alive and p.age > 0.1:
@@ -303,7 +350,7 @@ func update(dt: float) -> void:
 		elif p.kind == "pod":   # a wind-up robot's missile: along its arc; where it comes down follows you (or whom it is after) a little
 			p.age += dt; var ch = p.chase; var team: String = p.team
 			if ch is Player:
-				if not enemies.unseen(): p.target = (p.target as Vector3).move_toward(player.pos + (p.off as Vector3), POD_FOLLOW * dt)   # (바람걸음: it comes down where you were)
+				if not enemies.unseen(): p.target = (p.target as Vector3).move_toward((ch as Player).pos + (p.off as Vector3), POD_FOLLOW * dt)   # (바람걸음: it comes down where you were)
 			elif ch != null and is_instance_valid(ch.g) and ch.alive: p.target = (p.target as Vector3).move_toward((ch.pos as Vector3) + (p.off as Vector3), POD_FOLLOW * dt)
 			var u := pow(clampf(p.age / float(p.T), 0.0, 1.0), 1.25); var was: Vector3 = p.pos; var now := pod_at(p, u)
 			var steps := maxi(2, ceili(was.distance_to(now) / 0.3))

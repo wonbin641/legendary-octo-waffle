@@ -25,6 +25,7 @@ Snd="*res://scripts/snd.gd"
 Store="*res://scripts/store.gd"
 Music="*res://scripts/music.gd"
 Cloud="*res://scripts/cloud.gd"
+Coop="*res://scripts/coop/coop.gd"
 
 [display]
 window/size/viewport_width=1280

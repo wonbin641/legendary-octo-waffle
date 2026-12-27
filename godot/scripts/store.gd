@@ -120,7 +120,7 @@ func load_save() -> void:
 static func settings0(touch: bool) -> Dictionary:
 	return {"sens": 1.0, "vol": 0.7, "music": 0.7, "autoFire": touch, "easyAuto": true, "easyCorpse": true, "gfx": "auto", "fps": false, "dev": false, "god": false, "cross": "cross", "crossColor": "ece6d8", "adsColor": "ff4b3a", "mailTo": "", "hpNum": "all",
 		"sfx": 1.0, "shake": 1.0, "flashLess": false, "motionLess": false, "adsToggle": false, "runToggle": false, "full": false, "seen": {},
-		"coinDev": "", "coinTold": 0, "palAi": "coop", "shopCur": "", "view3": false, "hero": "man", "tryRace": "", "wings": true, "whisper": "ball",
+		"coinDev": "", "coinTold": 0, "coopName": "", "palAi": "coop", "shopCur": "", "view3": false, "hero": "man", "tryRace": "", "wings": true, "whisper": "ball",
 		"vsync": "on", "fpsCap": "0", "draw": "auto"}   # (these three a computer's own game's, 1.105.0: Main._apply_pace, Renderer)
 
 ## 1.74.0 (the skill game-detail-bar's settings, 9a and 9d): sfx, the sounds' own level under 음량 (음악 the music's: the two
@@ -275,6 +275,10 @@ func fix_save() -> void:
 	save.coin = coin_fix(save.get("coin"), today())   # (the coins: 1.80.0; a save from before has none, and its player gets COIN_START today)
 	if c_new: save.coin["t0"] = int(floor(now_unix()))   # (when they began, to the second: the coin history's, 1.91.0)
 	_rec_fix()   # (the records, 1.93.0: once whose progress this is and the coins used are known)
+	_crew_fix()   # (협동: who was in them)
+	if save.has("lent") and not Coop.on():   # (협동: money handed out in a room that is no more, the game having ended in the middle of it: his again)
+		var ln = save.lent; save.erase("lent")
+		if (ln is int or ln is float) and is_finite(float(ln)): save.money += clampi(int(ln), 0, 1 << 40)
 	save["runs"] = runs_text(runs_read(save.get("runs")))   # (2-N's, 1.107.0)
 	save.v = 4
 
@@ -329,6 +333,7 @@ func set_mode(m: String) -> void:
 ## the 메인메뉴 (main.to_menu), and when the account brings progress or a mode chosen elsewhere (Cloud, at rest only); never under
 ## a stage in play. true: they changed places
 func align() -> bool:
+	if away: return false
 	var w := wanted(); var t := str(save.get("top", ""))
 	if not MODES.has(t): save.top = w; return false   # (a save not marked yet, the checks' own: its progress is the wanted mode's)
 	if t == w or money_lock != null or ivory_lock != null or own_lock != null: return false   # (never under a stage in play)
@@ -383,6 +388,50 @@ func progress() -> Dictionary:
 	for k in save.keys():
 		if not SHARED.has(k): p[k] = save[k]
 	return p
+
+# ---------------- 협동: in another's game ((다음 버전), Coop) ----------------
+## The owner's C-35: a game is its owner's alone. In somebody's room you play on a copy of his progress (visit), with what he has handed
+## you of his money and his coins; nothing of it is written here nor goes to the account (persist, Cloud), and your own save is back,
+## as it was, once you leave (come_home). The host's own: what he has handed out is out of his purse (lent, in the save, so that a
+## computer that dies in the middle loses nothing: fix_save), and so many of his coins are not his to use meanwhile (lent_coins)
+var away := false
+var home := {}
+var guest_coins := 0; var lent_coins := 0
+var _host_dev := false; var _own_set := {}
+const GUESTS := ["mode", "top", "cleared", "owned", "law", "custom", "best", "flak", "toys", "loadout"]   # what of the host's progress the others play on
+const STAGE_SET := ["toyMode", "realmMode", "altarMode", "raidDiff"]   # ...and of his settings what a stage goes by
+func for_guests() -> Dictionary:
+	var d := {"dev": bool(settings.get("dev", false))}
+	for k in GUESTS:
+		if save.has(k): d[k] = save[k].duplicate(true) if save[k] is Dictionary or save[k] is Array else save[k]
+	return d
+func visit(d: Dictionary) -> void:
+	var again := away; var was := save
+	if not again: home = save; away = true; guest_coins = 0
+	var s := save0()
+	for k in GUESTS:
+		if d.has(k): s[k] = d[k]
+	if again:   # (what you chose and bought yourself stays through the evening)
+		for k in ["loadout", "items", "rented", "money", "toys"]: s[k] = was[k]
+	save = s; _host_dev = bool(d.get("dev", false)); fix_save()
+func come_home() -> void:
+	if not away: return
+	save = home; home = {}; away = false; guest_coins = 0; _host_dev = false; money_lock = null; ivory_lock = null; own_lock = null
+	for k in _own_set:
+		if _own_set[k] == null: settings.erase(k)
+		else: settings[k] = _own_set[k]
+	_own_set.clear()
+func for_stage(_st: int) -> Dictionary:
+	var d := {}
+	for k in STAGE_SET:
+		if settings.has(k): d[k] = settings[k]
+	return d
+func set_stage(d: Dictionary) -> void:
+	if not away: return
+	for k in STAGE_SET:
+		if not d.has(k): continue
+		if not _own_set.has(k): _own_set[k] = settings.get(k)
+		settings[k] = d[k]
 
 # ---------------- 코인 (1.80.0, the owner's) ----------------
 ## A coin carries you on where a fall would end the stage (Game.over: the continue screen, CONT_T s; used, you are on your feet
@@ -535,7 +584,7 @@ static func coin_mine(c, day: int) -> Dictionary:
 	for k in PAID: o.erase(k)
 	return o
 ## the coins in hand now
-func coins() -> int: return coin_count(coin_fix(save.get("coin"), today()), today())
+func coins() -> int: return guest_coins if away else maxi(0, coin_count(coin_fix(save.get("coin"), today()), today()) - lent_coins)   # (협동: of the host's what he handed you; of yours what you have not handed out)
 ## ...of which bought (with money, or in a test), what is left
 func coins_bought() -> int:
 	var c := coin_fix(save.get("coin"), today())
@@ -548,6 +597,9 @@ func coin_dev() -> String:
 ## a coin used (the continue screen's): a free one while there is one, then one bought in a test, then one bought. false with
 ## none in hand. stage: where (its inner number: Game.stage; 0 not known), for the coin history (1.91.0: log)
 func use_coin(stage := 0) -> bool:
+	if away:   # (협동: one of those the host handed you; it is out of his own as it is used)
+		if guest_coins <= 0: return false
+		guest_coins -= 1; Coop.spend_coin(stage); return true
 	var day := today(); var c := coin_fix(save.get("coin"), day); var k := "use"
 	if coin_free(c, day) <= 0:
 		if coin_paid(c, "tbuy") > 0: k = "tspent"
@@ -660,6 +712,67 @@ func _rec_fix() -> void:
 		var L := records(k)
 		if not L.is_empty(): out[k] = rec_text(L); save.best[k] = int(L[0].t)
 	save.rec = out
+# ---------------- 협동의 기록 ((다음 버전)) ----------------
+## The owner's C-35: "클리어한 스테이지에는 누구누구가 각각 코인 몇개를 썼고 총 코인을 몇개 썼고 몇분이 걸렸는지 기록된다". Beside the
+## records, who was in each of them that was won together, the host first, and the coins each used: crew, {"who": the names, ";"
+## between them; a record's key: "coins,seconds,day|name.coins|name.coins;..."}, a name as its place in who. Kept in step with rec
+## (what is no longer among its five goes), and small: the account's server takes 16 KB of a save
+const CREW_NAMES := 64
+func _crew_read() -> Dictionary:
+	var c = save.get("crew"); var out := {}
+	if not (c is Dictionary) or not (c.get("who") is String): return out
+	var who: PackedStringArray = (c.who as String).split(";")
+	for key in c:
+		if key == "who" or not (c[key] is String): continue
+		var L := []
+		for one: String in (c[key] as String).split(";", false):
+			var q := one.split("|"); var r := rec_read(q[0]); var them := []
+			for i in range(1, mini(q.size(), Coop.MOST + 1)):
+				var n := q[i].split(".")
+				if n.size() == 2 and n[0].is_valid_int() and n[1].is_valid_int() and int(n[0]) >= 0 and int(n[0]) < who.size() and int(n[1]) >= 0 and int(n[1]) < 10000: them.push_back([who[int(n[0])], int(n[1])])
+			if r.size() == 1 and not them.is_empty(): L.push_back([r[0], them])
+		if not L.is_empty(): out[key] = L
+	return out
+func _crew_write(all: Dictionary) -> void:
+	var who: Array = []; var out := {}
+	for key in all:
+		var parts := PackedStringArray()
+		for one: Array in all[key]:
+			var t := rec_text([one[0]]); var ok := true
+			for x: Array in one[1]:
+				var nm := crew_name(str(x[0]))
+				if not who.has(nm):
+					if who.size() >= CREW_NAMES: ok = false; break
+					who.push_back(nm)
+				t += "|%d.%d" % [who.find(nm), int(x[1])]
+			if ok: parts.push_back(t)
+		if not parts.is_empty(): out[key] = ";".join(parts)
+	if out.is_empty(): save.erase("crew"); return
+	out["who"] = ";".join(PackedStringArray(who)); save["crew"] = out
+static func crew_name(s: String) -> String:
+	for c in [";", "|", ",", "."]: s = s.replace(c, " ")
+	return Coop.clean(s)
+static func _rec_is(a: Dictionary, b: Dictionary) -> bool: return int(a.c) == int(b.c) and int(a.t) == int(b.t) and int(a.d) == int(b.d)
+## a clear just put among the records (rec_add): who was in it, [[name, coins], ...]
+func crew_put(key: String, used: int, secs: int, them: Array) -> void:
+	var all := _crew_read(); var L: Array = all.get(key, []); L.push_back([{"c": maxi(0, used), "t": maxi(0, secs), "d": today()}, them]); all[key] = L
+	_crew_write(all); _crew_fix()
+## who was in one of a stage's records (records' entry): [[name, coins], ...]; none, won alone
+func crew_of(key: String, one: Dictionary) -> Array:
+	for x: Array in _crew_read().get(key, []):
+		if _rec_is(x[0], one): return x[1]
+	return []
+func _crew_fix() -> void:
+	if not save.has("crew"): return
+	var all := _crew_read(); var out := {}
+	for key in all:
+		if not _rec_key(key): continue
+		var R := records(key); var L := []
+		for x: Array in all[key]:
+			if R.any(func(e: Dictionary) -> bool: return _rec_is(e, x[0])) and not L.any(func(y: Array) -> bool: return _rec_is(y[0], x[0])): L.push_back(x)
+		if not L.is_empty(): out[key] = L
+	_crew_write(out)
+
 ## whether the clears of a stage so far, in the mode in play, surely took no coin: none used at all, or every one used is in the
 ## history (1.91.0) and none of them there. (Coins used before 1.91.0 have no place kept: with one of those, nobody knows)
 func _no_coin_in(key: String) -> bool:
@@ -721,10 +834,17 @@ func gained() -> Array: return [] if own_lock == null else save.owned.filter(fun
 static func layout_without(lo: Array, gone: Array) -> Array: return lo.map(func(id): return null if gone.has(id) else id)
 
 func persist() -> void:
+	if away: return   # (협동: another's game; yours is as you left it)
 	if _write("save", stored()): saved.emit()
 
 func persist_settings() -> void:
-	_write("settings", settings)
+	var s := settings
+	if not _own_set.is_empty():
+		s = settings.duplicate(true)
+		for k in _own_set:
+			if _own_set[k] == null: s.erase(k)
+			else: s[k] = _own_set[k]
+	_write("settings", s)
 
 ## invincibility (the 무적 setting): anywhere in developer mode; without it, only in a stage or a mode you have won before (1.51.0,
 ## the owner's). Game says which as a stage begins (replay_here: the stage, its team mode, 6-A's difficulty or 6-2's people won
@@ -732,7 +852,7 @@ func persist_settings() -> void:
 ## keeps no record (best times, 6-A's ranks) and gives nothing that is won: no new gun from the boss's chest, no 6-A spoils
 var replay_here := false
 var god_run := false
-func god() -> bool: return bool(settings.get("god", false)) and (bool(settings.get("dev", false)) or replay_here)
+func god() -> bool: return not Coop.on() and bool(settings.get("god", false)) and (bool(settings.get("dev", false)) or replay_here)
 func god_no_record() -> bool: return god() and not bool(settings.get("dev", false))
 func no_record() -> bool: return god_run or god_no_record()
 ## a stage cleared or a mode won, any (the 무적 switch is offered outside developer mode then)
@@ -755,7 +875,7 @@ func next_stages(n: int) -> Array:
 
 ## which guns you may carry this stage: the pistol, guns you own for good, what you rented, or everything in developer mode
 func gun_available(id: String, bonus := []) -> bool:
-	return id == "pistol" or settings.dev or save.owned.has(id) or save.rented.has(id) or bonus.has(id)
+	return id == "pistol" or (_host_dev if away else settings.dev) or save.owned.has(id) or save.rented.has(id) or bonus.has(id)
 
 static func won(n) -> String:
 	var s := str(int(n)); var out := ""

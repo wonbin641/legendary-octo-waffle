@@ -454,7 +454,7 @@ func _blast(c: Vector3) -> void:
 	if en.tower != null: en.tower.blast(c, 3.5, 100.0, 2.0)   # (and your giant turret, 1.102.0)
 	for cr in world.crates.duplicate():
 		if not cr.dead and Vector3(cr.x - c.x, cr.y + 0.6 - c.y, cr.z - c.z).length() < 2.6: world.damage_crate(cr, 100.0, Vector3(cr.x, cr.y + 0.6, cr.z))
-	en.splash(c, 3.0, 100.0)   # other mines go off in a chain
+	var was := en.fate; en.fate = true; en.splash(c, 3.0, 100.0); en.fate = was   # other mines go off in a chain
 
 # ---------------- 응애 (Mite) ----------------
 ## closest distance between segment a-b and segment c-d

@@ -445,6 +445,7 @@ func _missed() -> void:
 ## this device's progress up to the account: written there only if nobody else has written since this device last looked
 ## (or, forced, after the player chose this device's)
 func _push(force := false) -> void:
+	if Store.away: return   # (협동: what is in the save now is another's; here and below)
 	_talking = true
 	var data: Dictionary = Store.stored().duplicate(true); var tok := token; var n := _asked()
 	var r := await _call("PUT", "/save", {"data": data, "base": rev, "force": force}, tok)
@@ -469,7 +470,7 @@ func _push(force := false) -> void:
 
 ## what the account holds now (at the start, and when the player asks): newer than this device's, it comes down
 func refresh() -> void:
-	if not enabled() or not signed_in() or _talking: return
+	if Store.away or not enabled() or not signed_in() or _talking: return
 	_talking = true; var tok := token; var n := _asked()
 	var r := await _call("GET", "/save", null, tok)
 	_talking = false
@@ -487,7 +488,7 @@ func refresh() -> void:
 
 ## the account's newer progress comes down when the game is at rest in the menu (never under a stage in play)
 func _take() -> void:
-	if incoming.is_empty(): return
+	if incoming.is_empty() or Store.away: return
 	if dirty and not same(incoming.data, Store.stored()): ask = incoming; incoming = {}; changed.emit("ask"); return
 	if not idle.is_valid() or idle.call(): _apply(incoming)
 
@@ -500,7 +501,7 @@ func choose(which: String) -> void:
 
 ## send now what is waiting, and see what the account has (the account screen's button)
 func sync_now() -> void:
-	if not signed_in() or busy or asking(): return
+	if Store.away or not signed_in() or busy or asking(): return
 	_busy(true)
 	await refresh()
 	if signed_in() and dirty and ask.is_empty() and incoming.is_empty(): await _push()
@@ -512,6 +513,7 @@ func _on_saved() -> void:
 	if _fails == 0: _wait = 2.0   # a moment, so a run of saves goes up as one
 
 func _process(dt: float) -> void:
+	if Store.away: return
 	if not _due.is_empty() and not signed_in() and not busy and (not idle.is_valid() or idle.call()): _go_guest(_due); return
 	if not enabled() or not signed_in() or busy or _talking: return
 	if not incoming.is_empty(): _take(); return

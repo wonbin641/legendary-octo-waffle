@@ -91,6 +91,10 @@ var law_ui: LawUi = null:   # stage 6's law: its own screens (1.101.0), there wh
 	get:
 		if law_ui == null: law_ui = LawUi.new(self)
 		return law_ui
+var coop: CoopUi = null:   # 협동's own screens: the door, and the room ((다음 버전))
+	get:
+		if coop == null: coop = CoopUi.new(self)
+		return coop
 var final_ui: FinalPack = null:   # 최종장's own files, fetched and read in before it is begun (1.110.0): the window that says so
 	get:
 		if final_ui == null: final_ui = FinalPack.new(self)
@@ -3217,6 +3221,9 @@ func _deploy() -> void:
 	if game.stage == Store.ST_FINAL2: game.world.field.fight.ready()   # (from the goal picked on its card, the lent rifle in hand, 1.110.0)
 	game.deployed = true   # (from here on the rentals are used: they go back when the stage ends)
 	back_stack.clear(); show_screen(""); do_deploy.call()
+
+## (협동: the host has sent everybody off: Coop, CoopPlay.begin)
+func deploy_now() -> void: _deploy()
 
 # ================= the tactical map =================
 func _flow() -> HFlowContainer:

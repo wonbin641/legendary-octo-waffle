@@ -63,7 +63,9 @@ var _trig_step := -1; var _trig_let := false   # the left button pressed before 
 var _steps := 0   # the fight's steps so far (tick)
 var _lock_cb; var web_locked := false   # the web: whether the page holds the pointer, kept by the browser's pointerlockchange (no asking every frame)
 
+var co := CoopPlay.new()   # 협동 ((다음 버전)): what it changes of the ways below
 func _ready() -> void:
+	Coop.m = self; co.m = self
 	Gfx.fplus = RenderingServer.get_current_rendering_method() != "gl_compatibility"   # (the computer's game: Forward+; the web, and the computer's 낮음 since 1.105.0: compatibility)
 	if Renderer.boot(): set_process(false); set_process_unhandled_input(false); get_tree().quit(); return   # (started again at once, drawn the light way: Renderer)
 	f_title = load("res://fonts/blackhansans_BlackHanSans-Regular.ttf"); f_body = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-Regular.ttf")
@@ -151,12 +153,18 @@ func _ready() -> void:
 	cut.build_overlay(hud.get_parent(), f_title, f_mono)
 	ui = Ui.new(); ui.f_title = f_title; ui.f_body = f_body; ui.f_bold = f_bold; ui.f_mono = f_mono; ui.game = game; ui.guns = guns; ui.is_touch = is_touch; ui.zoom = ui_k
 	ui.do_deploy = func() -> void: enter_play(true)
-	ui.do_resume = resume_game; ui.do_quit = func() -> void: game.forfeit(); game.return_rentals(); god_off(); to_menu()
-	ui.do_menu = to_menu; ui.do_title = to_title; ui.do_again = func(stage: int) -> void:
+	ui.do_resume = resume_game; ui.do_quit = func() -> void:
+		if co.on(): co.quit(); return
+		game.forfeit(); game.return_rentals(); god_off(); to_menu()
+	ui.do_menu = func() -> void:
+		if co.on(): co.home()
+		else: to_menu()
+	ui.do_title = to_title; ui.do_again = func(stage: int) -> void:
+		if co.on(): co.home(); return
 		state = "brief"; ui.in_stage = false; ui.open_brief(stage)
 	ui.on_settings = apply_settings; ui.do_map = open_map; ui.do_map_close = close_map; ui.do_altar_close = close_altar
 	hud.get_parent().add_child(ui); ui.build(); ui.tac.cam = cam
-	Cloud.idle = func() -> bool: return state == "menu" and (ui.cur == "menu" or ui.cur == "title" or ui.cur == "account" or ui.cur == "settings")   # (the account's newer progress comes down only here)
+	Cloud.idle = func() -> bool: return state == "menu" and not Coop.on() and not Store.away and (ui.cur == "menu" or ui.cur == "title" or ui.cur == "account" or ui.cur == "settings")   # (the account's newer progress comes down only here)
 	get_viewport().size_changed.connect(_on_resize); _on_resize()
 	apply_settings(); to_title(); _bridge(); _watch_lock()
 	# 1.74.0 (the skill's 12): a script error shows the error card (ErrorWatch); the storage refusing what is written, and a save
@@ -917,8 +925,8 @@ func _set_state(s: String) -> void:
 	if s != "playing" and world != null and world.airbase != null: world.airbase.hush()   # (최종장1: the gun, the wind, 1.110.0)
 	if s != "playing" and world != null and world.field != null: world.field.hush()
 	if s != "playing": _pad_let_go(); LivingFx.hush()   # (out of the fight: nothing the pad held stays held, 1.71.0; the living room's humming toys quiet, 1.90.0)
-	hud.visible = s == "playing" or s == "down" or s == "ask"; touch_ui.visible = s == "playing" and look_mode == "touch"   # (fallen: the screen as it was, the touch controls gone, as there. The continue's count: the HUD stepped back, the count alone over the dimmed world, and slid in again with a coin, 1.80.0)
-	if s != "playing" and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	hud.visible = s == "playing" or s == "down" or s == "ask" or s == "watch"; touch_ui.visible = s == "playing" and look_mode == "touch"   # (fallen: the screen as it was, the touch controls gone, as there. The continue's count: the HUD stepped back, the count alone over the dimmed world, and slid in again with a coin, 1.80.0)
+	if s != "playing" and s != "watch" and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	joy = Vector2.ZERO; joy_id = -1; look_id = -1; fire_id = -1; pad_sprint = false
 	set_meta("jump_id", -1); set_meta("down_id", -1); set_meta("alt_id", -1); btn_down.clear()   # (the jump and down buttons let go too: a finger lifted meanwhile never reaches them)
 	if player: player.in_up = false; player.in_down = false
@@ -951,7 +959,9 @@ func to_menu(screen := "menu") -> void:
 	if carry_view != null: carry_view.visible = false   # (stage 5's rush: the battery in your arms, given up with the stage, stayed before the menu's view, big and black, till the next sortie, 1.76.1, the bug notes' 27)
 	ui.hide_ask()   # (4-3's question, left by the error card's 메인 메뉴로 as 응애 begged: it stayed over the menu and the next stages, its answers dead, 1.76.1, the review's E-3)
 ## the 초기화면 (1.68.0, the owner's): the game opens on it; the 메인메뉴's back button and Esc come back to it
-func to_title() -> void: to_menu("title")
+func to_title() -> void:
+	if Coop.state != "": Coop.leave()   # (협동: the room is left with the 메인메뉴)
+	to_menu("title")
 ## the 초기화면's view (1.75.0, the owner's pick of its mockup): 17.5 m before the gantry crane at (24, 22), the eye 8 m up (a
 ## phone's 7.5), looking up so that its trolley's underside (T) is where the ropes to the name's container want it on the
 ## screen (ui.title_hook_y) as the lens is now (keep height)
@@ -987,6 +997,7 @@ func enter_play(intro := false) -> void:
 
 ## the fight starts (after the opening scene, or at once)
 func _go_play() -> void:
+	if co.on() and not Coop.crew.live: _set_state("wait"); return   # (협동: before it, till everybody is there)
 	_set_state("playing"); request_lock(); player.invuln = maxf(player.invuln, 1.5); hudd.slide_in()   # (the HUD in from its edges, 1.71.0)
 	if world.field != null and world.field.fight != null: world.field.fight.opened()   # (최종장2: its first goal, 1.110.0)
 	if game.boss_msg != "" and game.duel == null: banner("스테이지 " + Store.STAGE_TAG[game.stage], game.boss_msg, 3.5, true)   # (closed by the first press, 1.71.0)
@@ -1087,6 +1098,7 @@ static func first_met_line(e: Enemies.Foe, team: bool) -> String:
 
 ## the ship: standing at a sealed door, a short look at what waits inside before it locks behind you
 func _boss_cut(D: Dictionary, e: Enemies.Foe, done: Callable) -> void:
+	if co.on(): done.call(); return   # (협동: nobody's fight stops for a look, here and in _card_cut)
 	_set_state("cutscene"); player.jet_end(); cut.touch = look_mode == "touch"
 	cut.start_boss_intro(D, e, func() -> void: done.call(); _back_to_play())
 
@@ -1097,7 +1109,7 @@ func _back_to_play() -> void:
 ## (a button, a finger, 1 or Y to let it go, 2 or N to finish it) carries the fight on
 var _asked = null
 func _ask(e) -> void:
-	if state != "playing": return
+	if state != "playing" or not Coop.host_only(): return
 	_asked = e; _set_state("ask"); ui.show_ask(_answer)
 func _answer(spare: bool) -> void:
 	if state != "ask": return
@@ -1110,6 +1122,7 @@ func _ask_step(dt: float) -> void:
 ## stage 6: a lord waking (Game.boss_card): a short look at him from between you and him, his name big, the fight holding still
 ## meanwhile. The look comes from your side of him, nearer your eyes till nothing stands between (nor round the camera)
 func _card_cut(title: String, col: Color, at: Vector3, h: float) -> void:
+	if co.on(): banner(title, "", 2.5); return
 	if state != "playing": return
 	var eye := cam.global_position; var mid := at + Vector3(0, h * 0.6, 0)
 	var d := Vector3(eye.x - at.x, 0.0, eye.z - at.z); d = d.normalized() if d.length() > 0.1 else Vector3(0, 0, 1)
@@ -1147,12 +1160,14 @@ const RISE_T := 0.35   # up again: the fallen view comes back up to your eyes (n
 var cont_t := 0.0; var cont_age := 0.0; var cont_hold := false; var _cont_n := 0
 var _rise_t := 0.0; var _rise_from := Vector2.ZERO
 func _cont_open(why := "") -> void:
+	if state == "paused": ui.back_stack.clear(); ui.show_screen("")   # (협동: down with a menu up)
 	_set_state("cont"); cont_t = Game.CONT_T; cont_age = 0.0; _cont_n = ceili(cont_t)
 	hudd.banner_t = 0.0; hudd.banner_a = 0.0; hudd.hint_t = 0.0   # (the stage's opening banner and a hint, if still up: not through the count, nor after it)
 	ui.show_cont(Store.coins(), _cont_n, cont_use, cont_give_up, why); Snd.play("coin_tick", 1.0, null, true)
 func _cont_step(dt: float) -> void:
-	_fallen_step(dt); cont_age += dt
-	if cont_hold: return
+	if not co.on(): _fallen_step(dt)   # (협동: the fight goes on: CoopPlay.live_on)
+	cont_age += dt
+	if cont_hold and not co.on(): return
 	cont_t -= dt
 	var n := ceili(maxf(0.0, cont_t))
 	if n != _cont_n and n > 0: _cont_n = n; Snd.play("coin_tick_hi" if n <= 3 else "coin_tick", 1.0, null, true); ui.cont_tick(n)
@@ -1168,7 +1183,9 @@ func cont_use() -> void:
 ## result a moment after as it always was
 func cont_give_up(timeout := false) -> void:
 	if state != "cont" or (not timeout and cont_age < CONT_GUARD): return
-	game.give_up(); ui.hide_cont(); Snd.play("coin_out", 1.0, null, true); _set_state("down")
+	game.give_up(); ui.hide_cont(); Snd.play("coin_out", 1.0, null, true)
+	if co.on() and not game.ended: _set_state("watch"); request_lock(); return   # (협동: out of this stage, and looking on)
+	_set_state("down")
 ## up again (Game.on_revive): the screen's burst (Ui.revive_fx), back to the fight, the pointer locked again, the HUD sliding in,
 ## and the fallen view rising back to your eyes over RISE_T s (tick)
 func _revived() -> void:
@@ -1200,8 +1217,8 @@ static func god_off() -> void:
 	Store.settings.god = false; Store.persist_settings()
 
 func pause_game(msg := "") -> void:
-	if state != "playing": return
-	_set_state("paused"); ui.pa_note_text = msg; ui.back_stack.clear(); ui.show_screen("pause")
+	if state != "playing" and state != "watch": return
+	co.under = state; _set_state("paused"); ui.pa_note_text = msg; ui.back_stack.clear(); ui.show_screen("pause")
 
 ## the tactical map over the paused fight: from play (M, the touch map button) it goes back to play, from the pause back to the pause
 var map_from := ""
@@ -1212,14 +1229,14 @@ func open_map(from: String) -> void:
 	map_from = from; guns.trigger = false
 	if hudd.hint_at == "map": hudd.hint_t = 0.0   # (the map found: its hint is done)
 	mark_seen("map")   # (...and not shown again at a stage's start, 1.74.0)
-	if state == "playing": _set_state("paused")
+	if state == "playing": co.under = "playing"; _set_state("paused")
 	ui.back_stack.clear(); ui.open_map(look_mode == "touch")
 
 ## the rune altar, over the paused fight (a realm battle's preparation only)
 func open_altar() -> void:
 	if state != "playing" or game.rm == null: return
 	if not game.rm.mode.altar_ok(): hint(game.rm.mode.altar_why(), 1.6); return
-	guns.trigger = false; _set_state("paused"); ui.back_stack.clear(); ui.open_altar()
+	guns.trigger = false; co.under = "playing"; _set_state("paused"); ui.back_stack.clear(); ui.open_altar()
 
 func close_altar() -> void:
 	if ui.cur != "altar": return
@@ -1233,7 +1250,7 @@ func close_map() -> void:
 
 func resume_game() -> void:
 	if state != "paused": return
-	ui.back_stack.clear(); ui.show_screen(""); apply_settings(); _set_state("playing"); request_lock(); hudd.slide_in()   # (the HUD back in from its edges, as at the start: 1.74.0)
+	ui.back_stack.clear(); ui.show_screen(""); apply_settings(); _set_state("watch" if co.on() and co.under == "watch" else "playing"); request_lock(); hudd.slide_in()   # (the HUD back in from its edges, as at the start: 1.74.0)
 
 func request_lock() -> void:
 	if look_mode != "lock": return
@@ -1261,6 +1278,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	if state == "cutscene":
 		if (e is InputEventKey and e.pressed and not e.echo and e.physical_keycode in [KEY_SPACE, KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_E]) or (e is InputEventMouseButton and e.pressed) or (e is InputEventScreenTouch and e.pressed): cut.press()
 		return
+	if state == "watch": co.watch_input(e); return
 	if state == "ask":   # (4-3's question: 1 or Y let it go, 2 or N finish it; the buttons take the mouse and a finger)
 		if e is InputEventKey and e.pressed and not e.echo:
 			if e.physical_keycode in [KEY_1, KEY_KP_1, KEY_Y]: _answer(true)
@@ -1478,6 +1496,9 @@ func _pad_input(e: InputEvent) -> void:
 		"cont":   # (the continue screen, 1.80.0: A or START a coin, B 포기)
 			if b == JOY_BUTTON_A or b == JOY_BUTTON_START: cont_use()
 			elif b == JOY_BUTTON_B: cont_give_up()
+		"watch":
+			if b == JOY_BUTTON_START: pause_game()
+			elif b == JOY_BUTTON_A: co.next()
 		"playing":
 			if hudd.banner_quit: hudd.first_input()
 			if b == JOY_BUTTON_LEFT_STICK: pad_run = not pad_run; return
@@ -1553,6 +1574,7 @@ func _pad_steer(p: Vector2) -> void:
 	var r: Rect2 = _touch_rects().pad; joy = pad_dir(p - r.get_center(), r.size.x)
 
 func _read_keys(dt := 0.0) -> void:
+	if co.on() and state != "playing": co.still(dt); return   # (협동: a menu up, fallen, or looking on)
 	var k := func(c: Key) -> float: return 1.0 if Input.is_physical_key_pressed(c) else 0.0
 	player.in_f = k.call(KEY_W) - k.call(KEY_S) - joy.y
 	player.in_s = k.call(KEY_D) - k.call(KEY_A) + joy.x
@@ -1862,7 +1884,8 @@ func _process(delta: float) -> void:
 			if _high >= HELD: Renderer.climbed()
 	if game.rehearsal != null: game.rehearsal.step(); ui.making(game.rehearsal.share())
 	enemies.esh = Finest.ESH if Finest.on else float(Enemies.ESH[world.gfx_level]); enemies.gfx = world.gfx_level - world.gfx_under   # (how far enemies still cast the moon's shadow, by the quality level; and the level itself)
-	var dt := minf(delta, 0.05)
+	var dt := minf(delta, 0.1 if co.on() else 0.05)   # (협동: a slow frame falls behind the others the less)
+	if co.on(): Coop.crew.step(dt)
 	if state == "playing":
 		if look_mode == "lock":
 			var locked := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and (not OS.has_feature("web") or web_locked)
@@ -1877,6 +1900,8 @@ func _process(delta: float) -> void:
 			tick(dt); _pose_you(dt); Snd.listener = cam.global_position; Snd.listener_yaw = vcam.rotation.y
 			hudd.update(dt); reward.update(dt); hud.queue_redraw()
 			if touch_ui.visible: touch_ui.queue_redraw()   # the pills come and go with what is happening
+	elif co.on() and state in CoopPlay.LIVE:
+		co.live_on(dt)
 	elif state == "cutscene":
 		_cut_step(dt)
 	elif state == "ask":
