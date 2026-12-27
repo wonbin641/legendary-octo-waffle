@@ -63,7 +63,6 @@ class Foe:
 	var helmet := false; var helmet_node: Node3D = null; var vest_shot := false; var vest_light: Node3D = null
 	var swing_cd := 0.0; var swing_t := 0.0; var swing_l := false; var stabbed := false; var bat_hit := false
 	var downed := false; var down_t := 0.0; var rising := false; var revived := false; var down_parts: Array = []; var down_n := 0
-	var headed := 0.0   # ((다음 버전) a zombie: how much of its health has gone by shots to its head, since it was last on its feet at full health)
 	var dash_used := false; var rage := false; var charge_cd := 0.0; var state_t := 0.0; var hit_done := false; var cx := 0.0; var cz := 0.0; var attack_cd := 0.0; var moan_t := 0.0
 	# robots (stage 4)
 	var toy := false   # stage 5
@@ -476,7 +475,6 @@ func damage(e: Foe, dmg: float, _at: Vector3, dir: Vector3, weak: bool, quiet :=
 			if yours: drain(e, had)
 			return true
 	if yours: drain(e, minf(dmg, e.hp))   # (what you take from them comes to you: 피의 갈증; a splash's and a fire's: _splash, _burns)
-	if weak and e.zb != null: e.headed += minf(dmg, e.hp)
 	e.hp -= dmg
 	if quiet:   # bleeding: no flinch, no shove
 		if e.hp <= 0.0: kill(e, false, dir); return true
@@ -511,7 +509,7 @@ func damage(e: Foe, dmg: float, _at: Vector3, dir: Vector3, weak: bool, quiet :=
 		for o in list:
 			if Vector2(o.pos.x - e.pos.x, o.pos.z - e.pos.z).length() < float(NOTICE.hit): alarm(o)
 	if e.hp <= 0.0:
-		if e.zb != null and (weak or e.headed > e.max_hp * HEAD_SHARE): _behead(e, dir); return true
+		if weak and e.zb != null: _behead(e, dir); return true
 		if e.type == "zombie" and not sure and not (horde != null and e.revived) and not (e.herd != null and e.herd.held()): _down(e, dir); return false   # (stage 2-1's get up again but once; one in the giant's hand does not: 1.102.0)
 		kill(e, weak, dir); return true
 	if e.mob != null: horde.on_hit(e, dmg, dir)
@@ -521,10 +519,9 @@ func damage(e: Foe, dmg: float, _at: Vector3, dir: Vector3, weak: bool, quiet :=
 ## health: its head bursts (ZombieArt.Rig.pop, HeadPop) and it is dead at once, for good: with no head it does not get up
 ## again after 3 seconds, as one shot in the body does (_down). The body stands a moment, blood pumping out of its neck, and
 ## drops; one already lying on the ground stays as it lies.
-## (다음 버전) C-ㅂ-17, the owner's "스테이지2도 좀비 헤드샷으로 죽이면 부활 없게해": killed by shots to the head is one whose last health such a shot took,
-## and one that lost more than HEAD_SHARE of its health to them: a machine gun held on its head, its very last round in the chest. And of a
-## blast of shot, one pellet in the head is enough, whichever of them felled it (Guns.fire)
-const HEAD_SHARE := 0.5
+## (다음 버전) C-ㅂ-17, the owner's "스테이지2도 좀비 헤드샷으로 죽이면 부활 없게해": the head that counts is the one you see (ZombieArt.Rig.balls), and
+## of a blast of shot one pellet in it is enough, whichever of them felled it (Guns.fire). Of a burst it is the round that fells it that counts,
+## however many went into its head before (C-ㅂ-18: the owner had a rule taken out that counted those)
 func _behead(e: Foe, dir: Vector3) -> void:
 	var lies := -1.0; var way := e.fall_dir
 	if e.downed:   # (how far down it is, as the dead fall: update_dying)
@@ -569,7 +566,7 @@ func _update_downed(e: Foe, dt: float) -> void:
 		var k2 := (t - REVIVE) / 0.7; var ease2 := k2 * k2 * (3.0 - 2.0 * k2)
 		e.g.rotation = Vector3(e.fall_dir * (1.0 - ease2) * 1.45, e.yaw, 0)
 	else:
-		e.downed = false; e.rising = false; e.hp = e.max_hp; e.headed = 0.0; e.dash_used = false; e.revived = true   # too late for the bonus
+		e.downed = false; e.rising = false; e.hp = e.max_hp; e.dash_used = false; e.revived = true   # too late for the bonus
 		e.state = "move"; e.alert = true; e.charge_cd = BIG_ZOMBIE.up
 		e.g.rotation = Vector3(0, e.yaw, 0); e.bar.set_color(BAR_GREEN); e.bar.reset(); e.bar.visible = false
 		if e.boss and banner.is_valid(): banner.call(e.name + " 부활", "쓰러지면 3초 안에 한 번 더 쏘세요", 2.2)

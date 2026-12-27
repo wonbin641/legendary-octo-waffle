@@ -28783,7 +28783,7 @@ func _bossfacts() -> void:
 
 ## a zombie shot dead in the head stays dead (다음 버전), C-ㅂ-17, the owner's: "스테이지2도 좀비 헤드샷으로 죽이면 부활 없게해". The rule was 1.102.0's; what got up all the
 ## same was shot in the head it was drawn with and not in the one that counted. So: the drawn head, corner by corner of its mesh on its bones, asked of the
-## game's own bullets from eight sides, in all that one of them does; each gun fired at it; a blast of shot half in the head; a burst whose last round went low
+## game's own bullets from eight sides, in all that one of them does; each gun fired at it; a blast of shot half in the head; a burst, by the round that felled it
 func _headshot() -> void:
 	reset_test_state(); seed(217); const DT := 1.0 / 60.0; var S := _beast_set(); var en: Enemies = S.en; var gm: Game = S.gm; var g: Guns = S.g; var pl: Player = S.pl; var cam: Camera3D = S.cam; gm.flow_budget = -1; cam.make_current()
 	var a: Array = (ZombieArt.meshes()[2] as ArrayMesh).surface_get_arrays(0); var V: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var N: PackedVector3Array = a[Mesh.ARRAY_NORMAL]; var b0: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM0]; var b1: PackedFloat32Array = a[Mesh.ARRAY_CUSTOM1]
@@ -28824,7 +28824,7 @@ func _headshot() -> void:
 			step.call(e)
 			if i > 20 and (i % 18 == 0 or (e.state != "move" and i % 6 == 0)): look.call(e, who + e.state)
 		for i in 4:
-			var way: Vector3 = Vector3(sin(e.yaw), 0, cos(e.yaw)) * (1.0 if i % 2 == 0 else -1.0); e.headed = 0.0; en.damage(e, 99999.0, e.pos + Vector3(0, 1.2, 0), way, false)
+			var way: Vector3 = Vector3(sin(e.yaw), 0, cos(e.yaw)) * (1.0 if i % 2 == 0 else -1.0); en.damage(e, 99999.0, e.pos + Vector3(0, 1.2, 0), way, false)
 			for j in 240:
 				step.call(e)
 				if e.downed and (j % 30 == 0 or (e.down_t < 0.45 or e.down_t > Enemies.REVIVE) and j % 5 == 0): look.call(e, who + ("falling" if e.down_t < 0.45 else ("lying" if e.down_t < Enemies.REVIVE else "rising")))
@@ -28870,14 +28870,12 @@ func _headshot() -> void:
 		if hits.has(true) and hits.has(false): both += 1; up_again += int(e.alive)
 		elif not hits.has(true) and not e.vanish: low += 1; low_kept += int(e.alive and e.downed)   # (vanish: a last pellet of the same blast went on into where it comes to lie, and finished it, as ever)
 	check("(다음 버전) of a blast of shot one pellet in the head is enough, whichever pellet felled it: it does not get up; with none in the head it drops and will, as ever", both >= 10 and up_again == 0 and low >= 6 and low_kept == low, [both, up_again, low, low_kept])
-	# ---- a burst held on its head, the last round of it in the chest; most of it in the chest; and one that has got up starts afresh
+	# ---- a burst: the round that fells it is the one that counts, wherever those before it went (C-ㅂ-18, the owner's: most of its health gone by shots to its head is not enough)
 	var burst := []; var into := Vector3(0, 0, 1)
-	for q: Array in [[0.6, false], [0.4, true]]:
-		var e: Enemies.Foe = next.call(6.0); var at: Vector3 = e.pos + Vector3(0, 1.3, 0); en.damage(e, e.max_hp * float(q[0]), skull.call(e), into, true); en.damage(e, e.max_hp, at, into, false); burst.push_back([e.alive, e.downed, e.beheaded])
-		if bool(q[1]):
-			for i in 240: step.call(e)
-			burst.push_back([e.alive, e.downed, e.headed]); en.damage(e, e.max_hp * 0.4, skull.call(e), into, true); en.damage(e, e.max_hp, at, into, false); burst.push_back([e.alive, e.downed, e.beheaded])
-	check("(다음 버전) a zombie most of whose health went by shots to its head is one of those, though the last round went into its chest; one that lost the less of it there gets up again as ever, with that forgotten", burst == [[false, false, true], [true, true, false], [true, false, 0.0], [true, true, false]], burst)
+	for last: bool in [false, true]:   # (nine tenths of its health at one end, the round that fells it at the other)
+		var e: Enemies.Foe = next.call(6.0); var ends := [e.pos + Vector3(0, 1.3, 0), skull.call(e)]
+		en.damage(e, e.max_hp * 0.9, ends[int(not last)], into, not last); en.damage(e, e.max_hp, ends[int(last)], into, last); burst.push_back([e.alive, e.downed, e.beheaded])
+	check("(다음 버전) of a burst the round that fells it is the one that counts: in its chest, though all the rest went into its head, and it gets up again; in its head, though all the rest went into its chest, and it does not", burst == [[true, true, false], [false, false, true]], burst)
 	# ---- shot down in the body: the rest of it is where it comes to lie, from the first, so that the burst's last rounds do not finish it as it drops; its head where it is
 	var fell := []
 	for sg: float in [1.0, -1.0]:
