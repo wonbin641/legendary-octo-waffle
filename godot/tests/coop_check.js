@@ -18,6 +18,9 @@ const NEAR = [0.3, 1.2, 2.5], RUN = [0.6, 1.2, 2.5], FARLINE = [0.5, 1.8, 3.0], 
 // (within a second), his giant turret standing on both
 const HANDS = (D) => [0, 1].every((s) => { const see = (d) => d.track.filter((t) => t.own && t.own[0][s]).map((t) => t.own[0][s]), a = see(D[s]), b = see(D[1 - s]), on = (l, i) => l.filter((w) => w[i] > 0).length, last = (l) => l[l.length - 1];
   return last(a)[3] > 4 && Math.abs(last(a)[3] - last(b)[3]) <= Math.max(3, 0.15 * last(a)[3]) && on(a, 5) > 0 && Math.abs(on(a, 5) - on(b, 5)) <= 4 && (last(a)[0] !== 'dwarf' || (on(a, 6) > 0 && Math.abs(on(a, 6) - on(b, 6)) <= 4)); });
+// ...where the host's copy keeps the others (6-A, 6-2): what the realm wrote down of them, but for the falls of ours, which each copy says for itself, and the calling, which is the host's
+const BEFELL = (d) => d.notes.filter((n) => !(n[0] === 'down' && n[1] >= 0 && n[1] < 4) && n[0] !== 'watch' && n[0] !== 'summon').map((n) => n.slice(0, 2).join(' ')).sort().join(', ');
+const UP = (d) => { const l = d.track.map((t) => t.own && t.own[0][d.me] ? t.own[0][d.me][1] : 1), down = l.indexOf(0); return down > 0 && l.indexOf(1, down) > 0; };
 const S = [
   { key: '1', st: 1, n: 2, secs: 27, give: '30000,2', act: '4:1:die;6:1:coin;9:0:die;10.5:0:coin;12:1:pause;14:1:resume;17:0:slay;18.5:1:chest', coins: [1, 1], pays: 238000 },
   { key: '1-1', st: 6, n: 2, secs: 25, act: '14:0:slay;15.5:1:chest', pays: 238000 },
@@ -45,6 +48,10 @@ const S = [
     has: ["a friend's warrior does there what his own copy has him do, blows, turret and all; whoever has no warrior left looks on, and stands again for the end", (own, D) => HANDS(D) && D[1].track.some((t) => t.st === 'watch') && D[1].track[D[1].track.length - 1].me[2] === 1] },
   { key: '6-B', st: 16, n: 2, secs: 40, race: 'orc', give: '0,2', act: '2:0:by:inquisitor,9;2:1:by:inquisitor,10;5:0:ult;6:1:ult;18:1:men:1;18.5:1:fallen;20:1:coin;24:0:hurt:9000;25:1:slay;28:0:slay;30:0:chest;31:1:slay', coins: [0, 1], pays: 208000,
     has: ["a friend's warrior does there what his own copy has him do; a coin of his raises his last one", (own, D) => HANDS(D) && D[1].track.some((t) => t.st === 'cont') && D[1].track[D[1].track.length - 1].me[2] === 1] },
+  { key: '6-A', st: 13, n: 2, secs: 60, race: 'dwarf', act: '2:0:ult;3:1:ult;5:1:fallen;7:0:clear:1;8:0:clear:2;9:0:sec:3,8;9:1:sec:3,9;12:0:lord:karnok,wave_t,0;17:0:lord:karnok,hook_t,0;25:0:clear:3;28:0:sec:4,30;28:1:sec:4,30;32:0:lord:baal,bind_t,0;39:0:lord:baal,rift_t,0;44:0:lord:baal,hp,0.6;46:0:lord:baal,sun_t,0;52:0:clear:4', pays: 300000, best: 1,
+    has: ["the demons are the host's: what befalls the party is the same on both copies; a fall takes one of the comebacks they share, and he is up again at the checkpoint", (own, D) => HANDS(D) && BEFELL(D[0]) === BEFELL(D[1]) && D[0].notes.some((n) => n[0] === 'raid' && n[1] === 'won') && own[0][2][1] > 0 && own.every((o) => o[1] === 15 - own[0][2][1] && o[2][1] === own[0][2][1]) && UP(D[1]), (D) => D.map((d) => BEFELL(d).slice(-300))] },
+  { key: '6-2', st: 11, n: 2, secs: 52, race: 'elf', act: '14:0:by:orc,14;14.5:1:by:dwarf,14;16:0:ult;17:1:ult;22:1:fallen;33:0:hall:mine,0;35:1:fallen;42:0:hall:theirs,0;43:0:foes;44:0:foes', pays: 100000, best: 1,
+    has: ["whom the landmarks call and what is left of these is the host's word, the same on both copies; the fallen is up again while ours stands, and looks on once it is down", (own, D) => HANDS(D) && BEFELL(D[0]) === BEFELL(D[1]) && JSON.stringify(own[0].slice(1, 3)) === JSON.stringify(own[1].slice(1, 3)) && UP(D[1]) && D[1].track.some((t) => t.own && t.own[6]), (D) => D.map((d) => BEFELL(d).slice(-300))] },
   { key: 'four', st: 1, n: 4, secs: 26, act: '5:3:die;5.5:3:giveup;8:2:leave;15:0:slay;17:1:chest', late: 60, lose: 2, pays: 238000, left: [2], bar: FARLINE,
     has: ['the line of itself lets none of what is sent go, however long the frames grow as the fight begins', (own, D) => D.every((d) => d.through === 32), (D) => D.map((d) => d.through)] },
   { key: 'lost', st: 1, n: 2, secs: 14, act: '4:0:die;4.5:0:giveup;7:1:die;7.5:1:giveup', lost: true },

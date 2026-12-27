@@ -170,16 +170,32 @@ func _stage_row() -> void:
 	if Coop.host: h.move_child(v, 1)
 	v.add_child(ui.lbl(_stage_name(st), ui.f_title, 22, Ui.INK, true)); v.add_child(ui.lbl(growth(st, Coop.count()), ui.f_body, 13, Ui.STEEL, true))
 	if Store.realm(st) != "": v.add_child(ui.lbl(_people_line(st, Law.race() if Coop.host else Coop.people), ui.f_body, 13, Ui.STEEL, true))
+	if st != Store.ST_ROAD: return
+	var k := RaidLoot.picked() if Coop.host else Coop.raid; v.add_child(ui.lbl(raid_line(k, Coop.count()), ui.f_body, 13, Ui.STEEL, true))
+	if not Coop.host: return
+	var f := HFlowContainer.new(); f.add_theme_constant_override("h_separation", 8); f.add_theme_constant_override("v_separation", 6); v.add_child(f)
+	for q: String in RaidLoot.DIFF_ORDER:   # (each opens once the one before it is won)
+		var i := RaidLoot.DIFF_ORDER.find(q); var open := RaidLoot.diff_open(q); var b := ui.btn(str(RaidLoot.DIFF[q].name) + ("" if open else " · %s 승리 후" % str(RaidLoot.DIFF[RaidLoot.DIFF_ORDER[i - 1]].name)), "small", func() -> void: Coop.pick_raid(q); render())
+		ui._seg_look(b, q == k); b.disabled = not open; b.custom_minimum_size.x = 64.0; b.set_meta("k", "raid_" + q); f.add_child(b)
 
 ## stage 6: whose people we all are there (1.115.0: the host's, one game being one people's), and how many warriors each of us has
 static func _people_line(st: int, r: String) -> String:
 	if not Races.ORDER.has(r): return "종족은 방장이 출동할 때 고릅니다 · 모두 그 종족으로 싸웁니다"
+	if st == Store.ST_ROAD: return "모두 방장의 종족인 %s 싸웁니다 · 다른 세 종족의 동료도 함께 갑니다" % Races.josa(str(Races.R[r].name), "으로")
+	if st == Store.ST_PLAIN: return "모두 방장의 종족인 %s 싸웁니다 · 우리 건물이 서 있는 동안은 쓰러져도 %d초 뒤 다시 일어납니다" % [Races.josa(str(Races.R[r].name), "으로"), int(ModePlain.BACK)]
 	return "모두 방장의 종족인 %s 싸웁니다 · 저마다 전사 %d명" % [Races.josa(str(Races.R[r].name), "으로"), ModeLone.men_of(r, st == Store.ST_ALTAR)]
+
+## 6-A: how hard it is set, and the comebacks we have between us
+static func raid_line(k: String, n: int) -> String:
+	var D: Dictionary = RaidLoot.DIFF[k]; var r := roundi(int(D.revives) * float(Coop.MORE[clampi(n, 1, Coop.MOST)])); var l := PackedStringArray(["난이도 " + str(D.name)])
+	if float(D.hp) > 1.0: l.push_back("보스 체력 +%d%%, 공격 +%d%%, 패턴 %d%% 빠름" % [roundi((float(D.hp) - 1.0) * 100.0), roundi((float(D.dmg) - 1.0) * 100.0), roundi((float(D.speed) - 1.0) * 100.0)])
+	l.push_back("분대가 함께 쓰는 부활 %d회" % r if r > 0 else "부활 없음"); return " · ".join(l)
 
 ## how the stage grows with us, in a line
 static func growth(st: int, n: int) -> String:
 	if n < 2: return "혼자일 때와 같습니다 · 친구가 들어오면 적의 수와 체력이 늘어납니다"
 	var k: float = Coop.MORE[clampi(n, 1, Coop.MOST)]; var g: Dictionary = Game.STAGES.get(st, {}); var had := int(g.get("goal", 0)); var x := _times(k)
+	if st == Store.ST_PLAIN: return "%d명이 함께 · 소환되는 적의 수 %s · 적과 건물의 체력 %s" % [n, x, x]   # (its own "종족" is no word for how many)
 	return "%d명이 함께 · %s %s · 체력 %s" % [n, str(g.get("label", "적")), "%d%s → %d%s" % [had, g.unit, roundi(had * k), g.unit] if had > 1 else "수 " + x, x]
 static func _times(k: float) -> String: return ("%d배" % int(k)) if is_equal_approx(k, roundf(k)) else "%.1f배" % k
 

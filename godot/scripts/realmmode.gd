@@ -84,6 +84,46 @@ func tower_hp(_f: Realm.Fighter) -> float: return float(Races.ULT.dwarf.hp)
 ## ...and it has just gone up
 func tower_up(_th: Dictionary) -> void: pass
 
+# ---------------- looking on (6-A's raid; 6-2 with friends, 협동) ----------------
+const WATCH_CD := 0.3               # (looking on, a key held down: not a blur of bodies)
+const WATCH_AT := 1.5               # you fell for good: this long after, the view goes to one of the others still standing
+var _watch_cd := 0.0; var _watch_t := 0.0
+func looks_on() -> bool: return false
+func party() -> Array: return rm.all.filter(func(f: Realm.Fighter) -> bool: return f.team == "us")
+## you down for good (no comeback left) and others of the party standing: the view goes to one of them, and on to the next as
+## that one falls; Tab: the next one standing, 1 to 4: that one (6-A: the four peoples' order). You take over nobody: stage 6's
+## law, you are the people you swore to
+func out_for_good() -> bool: return rm.me != null and not rm.me.alive and rm.me.back_t <= 0.0
+func watching() -> bool: return rm != null and rm.watched != null
+func _look_on(dt: float) -> void:
+	_watch_cd = maxf(0.0, _watch_cd - dt)
+	if not out_for_good():
+		_watch_t = 0.0
+		if rm.watched != null: rm.look_on(null)
+		return
+	if rm.watched == null or not rm.watched.alive:
+		_watch_t += dt
+		if _watch_t >= WATCH_AT: _watch_t = 0.0; watch_next()
+		return
+	_watch_t = 0.0
+	if rm.press.has("watch"): watch_next()
+	for i in 4:
+		if rm.press.has("watch_%d" % i):
+			var p := party()
+			if i < p.size(): watch(p[i])
+
+func watch_next() -> bool:
+	var p := party(); var i := p.find(rm.watched if rm.watched != null else rm.me)
+	for k in range(1, p.size() + 1):
+		var f: Realm.Fighter = p[(i + k) % p.size()]
+		if f.alive: return watch(f)
+	return false
+
+func watch(f: Realm.Fighter) -> bool:
+	if f == null or _watch_cd > 0.0 or f == rm.watched or f.me or not f.alive or not out_for_good(): return false
+	rm.look_on(f); _watch_cd = WATCH_CD; Snd.play("rd_switch", 0.7)
+	return true
+
 # ---------------- fighters the mode moves itself (6-A's demons) ----------------
 func turn(_f: Realm.Fighter, _dt: float) -> void: pass      # its turn, in the realm's frame (for a fighter whose brain has "mon")
 func place(_f: Realm.Fighter, _dt: float) -> bool: return false   # its body, each frame (true: seen to)
@@ -128,7 +168,7 @@ func muster() -> void:
 ## the others spend what shards they have: the dearest rune they can pay for in each empty slot
 func shop_ai() -> void:
 	for f: Realm.Fighter in rm.all:
-		if f.me: continue
+		if f.me or f.brain.has("pal"): continue
 		for slot in ["a", "b", "c"]:
 			if str(f.runes[slot]) != "": continue
 			var best := ""; var cost := 0

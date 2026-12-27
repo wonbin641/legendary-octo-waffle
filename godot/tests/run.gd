@@ -46,7 +46,7 @@ var final_mode := false
 var body_only := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "closing", "tame", "pc", "arms", "finest", "shut", "edge", "starting", "ship", "patrol", "men", "bugs", "duel", "duelyou", "duelhim", "duelsee", "worn", "endless", "undead", "name", "singung", "airbase", "afilm", "ascreens", "battery", "troops", "ground", "goals", "gscreens", "groundtwo", "grades", "rounds", "bossbook", "bosspages", "bossfacts", "coop", "coopmany", "cooproom", "coopfight", "coopsix", "lonepuff", "coopfruit"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "closing", "tame", "pc", "arms", "finest", "shut", "edge", "starting", "ship", "patrol", "men", "bugs", "duel", "duelyou", "duelhim", "duelsee", "worn", "endless", "undead", "name", "singung", "airbase", "afilm", "ascreens", "battery", "troops", "ground", "goals", "gscreens", "groundtwo", "grades", "rounds", "bossbook", "bosspages", "bossfacts", "coop", "coopmany", "cooproom", "coopfight", "coopsix", "coophost", "lonepuff", "coopfruit"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -315,6 +315,7 @@ func _only(names: String) -> void:
 			"cooproom": await _co_room()
 			"coopfight": await _co_fight()
 			"coopsix": await _co_six()
+			"coophost": await _co_host()
 			"lonepuff": _lone_puff()   # (6-1 alone: a fault of its puffballs found with 협동)
 			"coopfruit": await _co_fruit()   # (5-1 in 협동: a fruit cut and broken whole at once)
 		print("block %s: %d s" % [n, roundi((Time.get_ticks_msec() - from) / 1000.0)])   # (tools/run_side.py deals them out by it)
@@ -28822,7 +28823,7 @@ func _bossfacts() -> void:
 # ================= 1.112.0: 협동, up to four together (scripts/coop/): the owner's rules of C-35 and C-36, held to what the game does =================
 ## "--only=coop" is all of it but the copies of the game played side by side over a real line (node godot/tests/coop_check.js, which
 ## starts them); "coopmany" the numbers and the pay in every stage it is offered in, "cooproom" the room and its shares, "coopfight" a fight,
-## "coopsix" stage 6's (1.115.0), "coopfruit" a fruit of 5-1 cut and broken at once (1.115.0)
+## "coopsix" stage 6's (1.115.0), "coophost" 6-A's and 6-2's, whose others the host's copy keeps (1.116.0), "coopfruit" a fruit of 5-1 cut and broken at once (1.115.0)
 const CO := "협동 (1.112.0): "
 const CO_NAMES := ["봉준서", "김일병", "박상병", "이병장"]
 ## a wire with nobody at its other end: what is sent lies there to be read, and what comes in is put in by hand
@@ -28851,7 +28852,7 @@ class CoEnd:
 	func go() -> void: pass
 
 func _coop() -> void:
-	await _co_many(); await _co_room(); await _co_fight(); await _co_six()
+	await _co_many(); await _co_room(); await _co_fight(); await _co_six(); await _co_host()
 
 ## a room with so many in it, as the host sees it or as one of the others does; none of them is there
 func _co_seats(k: int, host := true, st := 1) -> NoWire:
@@ -28869,7 +28870,7 @@ func _co_many() -> void:
 	reset_test_state(); seed(3636); var S := _beast_set(); var gm: Game = S.gm; var en: Enemies = S.en; var M := CoMain.new(); M.enemies = en; M.game = gm; M.player = S.pl; M.fx = S.fx; gm.flow_budget = -1
 	var bad := []; var table := {}; var paid := {}; var odd := []; var prints := []
 	for st: int in Crew.PLAYED:
-		if st == Store.ST_FINAL: continue      # (what flies there is no Foe: _co_sky, below)
+		if st in [Store.ST_FINAL, Store.ST_PLAIN, Store.ST_ROAD]: continue      # (what flies there, and who fights there, is no Foe: _co_sky, below; _co_host)
 		var alone := {}; var each := {}
 		for k: int in [1, 2, 3, 4]:
 			var f: float = [0.0, 1.0, 1.5, 2.0, 2.5][k]; Store.save.money = 0; Store.save.cleared = []; Store.save.items.ivory = 0
@@ -28907,8 +28908,8 @@ func _co_many() -> void:
 			if en.crew != null: en.crew.end()
 		table[Store.STAGE_TAG[st]] = each.values()
 		for q in 2: await get_tree().process_frame
-	check(CO + "two of us meet half as many again of them, three twice as many and four two and a half times as many (the owner's: \"2명이면 적군 수 1.5배,체력1.5배이고 3명이면 적군 수2배,체력2배이고 4명이면 적군 수 2.5배,체력2.5배이다\"), and each has as many times the health, in all %d stages it is offered in (2-N's waves by the same number); a boss stays one, with as many times the health; each has a number of its own, one to the last" % Crew.PLAYED.size(), bad.is_empty() and table.size() == Crew.PLAYED.size() - 1, [bad.slice(0, 6), table])   # (최종장1's below)
-	check(CO + "...the new ones each stand on the ground beside one of their kind, none in a wall, and every copy of the game puts the same ones in the same places", odd.is_empty() and prints.size() == Crew.PLAYED.size() - 1 and not prints.has(false), [odd.slice(0, 6), prints])
+	check(CO + "two of us meet half as many again of them, three twice as many and four two and a half times as many (the owner's: \"2명이면 적군 수 1.5배,체력1.5배이고 3명이면 적군 수2배,체력2배이고 4명이면 적군 수 2.5배,체력2.5배이다\"), and each has as many times the health, in all %d stages it is offered in (2-N's waves by the same number); a boss stays one, with as many times the health; each has a number of its own, one to the last" % Crew.PLAYED.size(), bad.is_empty() and table.size() == Crew.PLAYED.size() - 3, [bad.slice(0, 6), table])   # (최종장1's below)
+	check(CO + "...the new ones each stand on the ground beside one of their kind, none in a wall, and every copy of the game puts the same ones in the same places", odd.is_empty() and prints.size() == Crew.PLAYED.size() - 3 and not prints.has(false), [odd.slice(0, 6), prints])
 	check(CO + "what a stage pays in all is what it pays one alone, whether two or four of us kill them all (the owner's: \"깨면 얻는 돈의 총량은 달라지지 않는다\")", paid.values().all(func(a: Array) -> bool: return a.size() == 3 and a[0] > 0 and a[1] == a[0] and a[2] == a[0]), paid)
 	_co_sky(M, gm); _co_ground(M, gm)
 	S.w.queue_free(); _beast_free(S); _co_gone(); for q in 3: await get_tree().process_frame
@@ -29153,6 +29154,82 @@ func _co_six() -> void:
 	me.gauge = float(Races.GAUGE.max); me.ult_t = 0.0; rm.kit.ult(me); var mine := R._tower_of(me); mine.hp = 500.0; _co_told(w, "ult"); R.word(1, "mend", []); up.push_back(mine.hp); _co_step(m, 0.4); up.push_back(_co_told(w, "tower").map(func(l: Array) -> float: return snappedf(l[1][2], 1.0)))
 	check(CO + "6-B: with a coin your last warrior is up again and nobody else's; a dwarf friend's giant turret stands here too, only those who go for him go for it, and its health is his copy's word; a hammer on a friend's turret mends it there, as his mends yours",
 		up == ["cont", false, "playing", true, 800.0, 1, -1, 1, true, true, true, true, 1000.0, 400.0, false, [101], true, 650.0, [650.0]], up)
+	_co_gone(); remove_child(m); m.free(); Gfx.fplus = fp; Snd.sfx_lowpass(20000.0); reset_test_state(); for q2 in 3: await get_tree().process_frame
+
+## 6-A and 6-2 (1.116.0): the others there are few and each does much, so the host's copy thinks for all of them (CrewHosted)
+func _co_host() -> void:
+	var fp := Gfx.fplus; _co_sworn("dwarf"); var m := preload("res://main.tscn").instantiate(); add_child(m); var pl: Player = m.player; var g: Game = m.game
+	var off := func(k: int, st: int, host := true) -> Array:   # (a battle of so many of us, begun: its wire, its crew, its realm, its rules, its part)
+		_co_sworn("dwarf"); var w: NoWire = null
+		if k < 2: m.command("start %d" % st)
+		else: w = _co_begin(m, k, st, host)
+		var c: Crew = Coop.crew
+		if c != null:
+			if host: for s in range(1, k): Coop._read(s, [Coop.LOADED, c._print()])
+			else: Coop._read(0, [Coop.GO])
+			for s: int in c.pals: _co_put(c, s, pl.pos + Vector3(-2.0 * s, 0, 0))
+			Coop._flush(); w.letters()
+		pl.invuln = 0.0; g.rm.me.inv = 0.0; return [w, c, g.rm, g.rm.mode, c.own if c != null else null]
+	var said := func(w: NoWire, what: String) -> Array:   # (what one of the others is told, or the host by a friend's copy)
+		var L := _co_told(w, what); return L.filter(func(l: Array) -> bool: return l[0] == L[0][0]).map(func(l: Array) -> Array: return l[1].slice(2))
+	# ---- how many, how hard, the same on every copy
+	var own := float(Races.R.dwarf.hp); var raid := {}; var bad := []; var odd := []; var old := []; var sets := []; var plain := {}
+	for k: int in [1, 2, 3, 4]:
+		var md: ModeRaid = off.call(k, Store.ST_ROAD)[3]; var n := {}; var hp := {}
+		for f: Realm.Fighter in md.demons():
+			var kd := Fiends.kind_of(f); n[kd] = int(n.get(kd, 0)) + 1; hp[kd] = f.max_hp
+			if k == 1: old.push_back(f.pos)      # (where the stage itself puts them: three of the tower's stand a little into its steps)
+			elif not f.pos in old and (Phys.collide_at(f.pos.x, f.pos.y + 0.05, f.pos.z, minf(0.35, f.R), minf(f.H, 1.8)) != null or absf(Phys.ground_at(f.pos.x, f.pos.y + 0.6, f.pos.z, 0.3) - f.pos.y) > 0.46): odd.push_back([k, kd, f.pos])
+		raid[k] = [md.demons().size(), n, hp, md.revives]; var by: float = [0.0, 1.0, 1.5, 2.0, 2.5][k]; var one: Array = raid[1]
+		if raid[k][0] != roundi(one[0] * by) or n.karnok != 1 or n.baal != 1 or n.beast != 1 or md.revives != roundi(one[3] * by) or hp.keys().any(func(q: String) -> bool: return absf(hp[q] - roundf(one[2][q] * by)) > 0.6): bad.push_back([k, raid[k]])
+		if k == 3:
+			var where := func(x: ModeRaid) -> Array: return x.demons().map(func(f: Realm.Fighter) -> Vector3: return f.pos.snappedf(0.001))
+			sets = [where.call(md)]; sets.push_back(where.call(off.call(3, Store.ST_ROAD, false)[3]))
+	for k: int in [2, 3, 4]:
+		var q: Array = off.call(k, Store.ST_PLAIN); var o: CrewPlain = q[4]; var mp: ModePlain = q[3]
+		plain[k] = [o.cap("elf") + o.cap("orc") + o.cap("demon"), o.guards(), snappedf(o.every(), 0.1), mp.halls.elf.hp, mp.halls.dwarf.max, q[2].me.max_hp, o.shards()]
+	check(CO + "6-A and 6-2: as many times as many of theirs stand against us as there are more of us, each with as many times the health (the lords and the landmarks are one each), and the comebacks 6-A's party shares grow with them; every copy has the same demons in the same places, none of them in a wall",
+		raid[1][0] == 28 and bad.is_empty() and odd.is_empty() and sets[0] == sets[1] and plain == {2: [14, 3, 13.3, 6000.0, 6000.0, own, 67], 3: [18, 4, 10.0, 8000.0, 8000.0, own, 75], 4: [23, 5, 8.0, 10000.0, 10000.0, own, 80]}, [raid.keys().map(func(k: int) -> Array: return [raid[k][0], raid[k][3]]), bad, odd.slice(0, 4), sets[0] == sets[1], plain])
+	# ---- 6-A on a friend's copy: a demon does nothing there but what it is told to have done, and that to whoever plays there
+	var q: Array = off.call(3, Store.ST_ROAD, false); var w: NoWire = q[0]; var c: Crew = q[1]; var rm: Realm = q[2]; var md: ModeRaid = q[3]; var R: CrewHosted = q[4]; var me: Realm.Fighter = rm.me
+	var gd: Realm.Fighter = md.demons().filter(func(f: Realm.Fighter) -> bool: return Fiends.kind_of(f) == "guard")[0]; var no := R.no_of(gd); var home := gd.pos; var a := []
+	gd.brain.awake = true; gd.aim = Vector3(-1, 0, 0); gd.yaw = PI / 2.0; var before := func() -> void: pl.pos = home + Vector3(-1.5, 0.02, 0); pl.vel = Vector3.ZERO; pl.invuln = 0.0; me.inv = 0.0
+	before.call(); _co_step(m, 0.1); var hp := me.hp; _co_step(m, 3.0, func() -> bool: before.call(); return false); a = [me.hp == hp, gd.pos.distance_to(home) < 0.01, said.call(w, "do").size()]
+	var had := gd.hp + gd.shield; rm.hurt(gd, 50.0, "physical", me, {"src": "hammer"}); a.append_array([gd.hp + gd.shield < had, said.call(w, "hit")]); rm.hurt(gd, 1e6, "physical", me, {"src": "hammer"}); a.append_array([gd.alive, gd.hp])
+	said.call(w, "hit"); R.word(2, "do", ["halberd", no]); a.push_back(me.hp == hp); R.word(0, "do", ["halberd", no]); a.push_back(me.hp < hp); R.word(2, "down", [no, 2, 0, "arrow"]); a.push_back(gd.alive); R.word(0, "down", [no, 2, 0, "arrow"]); a.append_array([gd.alive, R.them[2].kills])
+	check(CO + "6-A: on a friend's copy a demon neither walks nor strikes by itself; what the host says it has done strikes you there, and nobody else's word does; your blow is told as you struck it, and that it falls is the host's word",
+		a == [true, true, 0, true, [[no, 50.0, "physical", 1.0, 0, "hammer"]], true, 1.0, true, true, true, false, 1], [no, a])
+	# ---- 6-A: down there: a comeback is the host's to give; with none left you look on
+	R.word(0, "sum", [7, 3, 1, false, 30.0]); me.inv = 0.0; pl.invuln = 0.0; rm.hurt(me, 1e5, "physical", null, {}); a = [md.revives, md.deaths, md.parries, me.alive, said.call(w, "fell"), roundi(me.back_t)]; R.word(0, "stay", []); _co_step(m, 2.0)
+	a.append_array([me.back_t, rm.watched != null, m.state]); R.word(0, "again", []); _co_step(m, 0.1); a.append_array([roundi(me.back_t), rm.watched == null]); _co_step(m, 8.2); a.append_array([me.alive, me.pos.distance_to(DemonRoad.CHECK[md.cp]) < 6.0])
+	q = off.call(2, Store.ST_ROAD); w = q[0]; c = q[1]; rm = q[2]; md = q[3]; R = q[4]; gd = md.demons().filter(func(f: Realm.Fighter) -> bool: return Fiends.kind_of(f) == "beast")[0]; no = R.no_of(gd); had = gd.hp
+	R.word(1, "fell", [no]); var b := [md.revives, md.deaths, said.call(w, "again").size(), said.call(w, "stay").size()]; md.revives = 0; R.word(1, "fell", [no]); b.append_array([md.revives, said.call(w, "stay").size()])
+	R.word(1, "hit", [no, 1e9, "physical", 1.0, 0, "arrow"]); b.append_array([had - gd.hp > 100.0 and had - gd.hp <= CrewHosted.MOST, R.them[1].dealt > 100.0]); R.word(1, "hit", [0, 90.0, "physical", 1.0, 0, "arrow"]); R.word(1, "hit", [4, 90.0, "physical", 1.0, 0, "arrow"]); b.append_array([rm.me.hp == rm.me.max_hp, R.who[4].hp == R.who[4].max_hp])
+	for f: Realm.Fighter in md.demons(): if int(f.brain.sec) == 1: rm.slay(f, rm.me, {"src": "test"})
+	said.call(w, "none"); _co_step(m, 0.5); b.push_back(said.call(w, "do").filter(func(l: Array) -> bool: return l[0] == "seal").size())
+	check(CO + "6-A: a fall of any of us takes one of the comebacks the party shares, by the host's count, and he is back at the checkpoint 8 s later; with none left he looks on; the host strikes a friend's blow in his name, on theirs alone and never more than 3000 at once, and says when a seal is gone",
+		a == [7, 3, 1, false, [[-1]], 8, -1.0, true, "playing", 8, true, true, true] and b == [14, 1, 1, 0, 0, 1, true, true, true, true, 1], [a, b])
+	# ---- 6-2 on a friend's copy
+	q = off.call(3, Store.ST_PLAIN, false); w = q[0]; c = q[1]; rm = q[2]; var mp: ModePlain = q[3]; R = q[4]; me = rm.me; _co_step(m, 16.0); a = [mp.phase, rm.all.size()]; R.word(0, "do", ["begin", -1]); _co_step(m, 5.0); a.append_array([mp.phase, rm.all.size()])
+	R.word(2, "came", [8, "orc", Vector3(9, 0, 9), 0.5]); a.push_back(rm.all.size()); R.word(0, "came", [8, "orc", Vector3(9, 0, 9), 0.5]); R.word(0, "came", [9, "dwarf", Vector3(-9, 0, 9), 0.5]); var fo: Realm.Fighter = R.who[8]; var fu: Realm.Fighter = R.who[9]
+	a.append_array([rm.all.size(), fo.team, fo.max_hp, fo.pos == Vector3(9, 0, 9), fu.team, fu.max_hp]); R.word(0, "things", [["hall_orc", 0.0]]); a.append_array([mp.standing("orc"), me.shards]); me.inv = 0.0; pl.invuln = 0.0; rm.hurt(me, 1e5, "physical", fo, {}); a.append_array([roundi(me.back_t), said.call(w, "fell")])
+	R.word(0, "things", [["hall_dwarf", 0.0]]); _co_step(m, 2.0); a.append_array([mp.standing("dwarf"), me.back_t, rm.watched != null]); R.word(0, "do", ["end", -1, "won"]); _co_step(m, 5.0); a.append_array([mp.outcome, g.ended])
+	check(CO + "6-2: on a friend's copy the landmarks call nobody by themselves; whom the host's have called comes there with his number, as strong as he is there; a landmark falls by the host's word and pays each of us; the fallen comes back while ours stands and looks on once it does not; and the end is the host's word",
+		a == ["prep", 3, "fight", 3, 3, 5, "them", roundf(Races.R.orc.hp * 0.75 * 2.0), true, "us", Races.R.dwarf.hp * 0.75, false, 550, 8, [[8]], false, -1.0, true, "won", false], a)
+	# ---- 6-2 on the host's
+	q = off.call(4, Store.ST_PLAIN); w = q[0]; c = q[1]; rm = q[2]; mp = q[3]; R = q[4]; me = rm.me; _co_step(m, 10.2); a = [said.call(w, "do").map(func(l: Array) -> String: return l[0])]; _co_step(m, 7.8); var came: Array = said.call(w, "came"); var races := came.map(func(l: Array) -> String: return l[1])
+	a.append_array([races, came.map(func(l: Array) -> int: return l[0])]); R.word(1, "thing", ["hall_elf", 1e9, "physical"]); a.push_back(mp.halls.elf.hp); fo = R.who[9]; var full := fo.gauge; var gave := fo.dealt; me.dealt = 0.0; R.word(1, "took", [[9, 40.0, 0, 500.0]]); R.word(1, "fell", [9]); a.append_array([fo.dealt - gave, fo.kills, fo.gauge > full, me.dealt])
+	mp.halls.dwarf.hp = 0.0; (mp.halls.dwarf.dead as Callable).call(null); me.inv = 0.0; pl.invuln = 0.0; rm.hurt(me, 1e5, "physical", null, {}); _co_step(m, 0.3); a.push_back(mp.outcome); for s in [1, 2, 3]: _co_put(c, s, pl.pos, Friend.GROUND | Friend.DOWN)
+	said.call(w, "none"); _co_step(m, 0.3); a.append_array([mp.outcome, said.call(w, "do").map(func(l: Array) -> String: return l[2])])
+	check(CO + "6-2: the host's copy says when the landmarks begin to call and whom, takes what a friend did to one (3000 at most at once) and what one of theirs did to a friend, and it is lost only once our landmark and all of us are down",
+		a == [["begin"], ["dwarf", "elf", "orc", "demon"], [8, 9, 10, 11], 7000.0, 40.0, 1, true, 0.0, "", "lost", ["lost"]], a)
+	# ---- the room: how hard 6-A is set is the host's to pick, of what he has opened
+	_co_sworn("dwarf"); w = _co_seats(3, true, Store.ST_ROAD); a = [CoopUi.raid_line("normal", 1), CoopUi.raid_line("normal", 4), CoopUi.raid_line("nightmare", 2), CoopUi.raid_line("abyss", 3), CoopUi._people_line(Store.ST_ROAD, "elf"), CoopUi._people_line(Store.ST_PLAIN, "elf"), CoopUi.growth(Store.ST_PLAIN, 3)]
+	Coop.pick_raid("nightmare"); a.push_back(RaidLoot.picked()); Store.save.raid = RaidLoot.fix({"cleared": ["normal"]}); Coop.pick_raid("nightmare"); Coop._say_room(); Coop._flush(); a.append_array([RaidLoot.picked(), w.letters().filter(func(l: Array) -> bool: return l[1][0] == Coop.ROOM)[-1][1][1].raid])
+	var room := {"stage": 13, "easy": true, "fight": false, "seats": [Coop.seats[0], Coop.seats[1], null, null], "people": "elf"}; _co_seats(2, false, 13)
+	for x in ["abyss", "hard", 3, null]: Coop._read(0, [Coop.ROOM, room.merged({"raid": x})]); a.push_back(Coop.raid)
+	check(CO + "6-A's difficulty is picked in the room by the host, one he has opened, and everybody reads there what it means: the lords' health, blows and pace, and how many comebacks we have between us",
+		a == ["난이도 일반 · 분대가 함께 쓰는 부활 10회", "난이도 일반 · 분대가 함께 쓰는 부활 25회", "난이도 악몽 · 보스 체력 +45%, 공격 +25%, 패턴 15% 빠름 · 분대가 함께 쓰는 부활 8회", "난이도 심연 · 보스 체력 +90%, 공격 +50%, 패턴 15% 빠름 · 부활 없음", "모두 방장의 종족인 엘프로 싸웁니다 · 다른 세 종족의 동료도 함께 갑니다", "모두 방장의 종족인 엘프로 싸웁니다 · 우리 건물이 서 있는 동안은 쓰러져도 8초 뒤 다시 일어납니다", "3명이 함께 · 소환되는 적의 수 2배 · 적과 건물의 체력 2배", "normal", "nightmare", "nightmare", "abyss", "normal", "normal", "normal"], a)
 	_co_gone(); remove_child(m); m.free(); Gfx.fplus = fp; Snd.sfx_lowpass(20000.0); reset_test_state(); for q2 in 3: await get_tree().process_frame
 
 ## 6-1 on your own, a fault as old as the lone mode (1.115.0): a puffball burst by anything but your people's weapon (your foot, a

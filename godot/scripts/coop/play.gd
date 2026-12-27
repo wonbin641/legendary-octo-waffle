@@ -50,7 +50,7 @@ func to_end(to := "playing") -> void:
 	if to == "playing": m.player.out = false; m.player.hp = maxf(m.player.hp, 1.0)
 	if m.state != to: m._set_state(to)
 func won(info: Dictionary) -> void: to_end(); m.game.won_with(info)
-func lost(_info) -> void: to_end("down"); m.game.lost_all("dead")
+func lost(_info) -> void: to_end("down" if m.game.team_rm() == null else "playing"); m.game.lost_all("dead")
 
 # ---------------- each frame that is not simply the fight ----------------
 func live_on(dt: float) -> void:

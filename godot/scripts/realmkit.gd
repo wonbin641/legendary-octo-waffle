@@ -164,7 +164,7 @@ func arc_things(f: Realm.Fighter, reach: float, half: float) -> Array:
 
 # ---------------- a fighter's frame ----------------
 func act(f: Realm.Fighter, I: Dictionary, dt: float) -> void:
-	if f.me and rm.co != null: rm.co.hands(f, I)
+	if rm.co != null and rm.co.tells(f): rm.co.hands(f, I)
 	# (what is left over of a frame counts toward the next shot: a weapon's rate is its own at any frame rate)
 	f.fire_t = maxf(-dt, f.fire_t - dt); f.alt_cd = maxf(0.0, f.alt_cd - dt); f.dag_t = maxf(0.0, f.dag_t - dt); f.parry_cd = maxf(0.0, f.parry_cd - dt); f.parry_t = maxf(0.0, f.parry_t - dt)
 	f.skill_gap = maxf(0.0, f.skill_gap - dt); f.steady_t = maxf(0.0, f.steady_t - dt); f.since_swing += dt; f.idle_t += dt
@@ -490,7 +490,7 @@ func skill(f: Realm.Fighter, mv: Vector3) -> bool:
 	if dir == Vector3.ZERO: dir = Vector3(-sin(f.yaw), 0, -cos(f.yaw))
 	f.skill_n -= 1
 	if f.skill_t <= 0.0: f.skill_t = skill_cd(f)
-	if f.me and rm.co != null: rm.co.did(["skill", dir])
+	if rm.co != null and rm.co.tells(f): rm.co.did(["skill", dir], f)
 	match f.race:
 		"elf":
 			if f.rune("elf_echo"): decoys.push_back(rm.look.decoy({"pos": f.pos, "yaw": f.yaw, "team": f.team, "by": f, "t": float(Races.RUNE.echo_t), "R": f.R, "H": f.H}))
@@ -555,7 +555,7 @@ func slash(f: Realm.Fighter) -> bool:
 	if f.dag_t > 0.0 or (f.swing_t > 0.0 and not f.swing_hit): return false
 	var ham := f.race == "dwarf"   # (a dwarf's is his rune hammer: 1.102.0)
 	f.dag_t = float(D.cd); _say(f, "rm_hammer" if ham else "rm_dagger", 0.8); rm.look.swing(f, "hammer" if ham else "dagger", 0)
-	if f.me and rm.co != null: rm.co.did(["slash"])
+	if rm.co != null and rm.co.tells(f): rm.co.did(["slash"], f)
 	var own := mendable(f)
 	if not own.is_empty(): _mend(f, own)   # (whoever of theirs is in its way is struck by the same stroke)
 	var got := arc(f, float(D.reach), float(D.arc))
@@ -573,7 +573,7 @@ func slash(f: Realm.Fighter) -> bool:
 func parry(f: Realm.Fighter) -> bool:
 	if f.parry_cd > 0.0: return false
 	f.parry_t = parry_len(f); f.parry_cd = float(Races.DAGGER.parry_cd); _say(f, "rm_parry_up", 0.8); rm.look.swing(f, "parry", 0)
-	if f.me and rm.co != null: rm.co.did(["parry"])
+	if rm.co != null and rm.co.tells(f): rm.co.did(["parry"], f)
 	return true
 
 # ---------------- the alchemical bombs ----------------
@@ -582,7 +582,7 @@ func bomb(f: Realm.Fighter) -> bool:
 	var kind: String = f.bomb_kinds[f.bomb_i % f.bomb_kinds.size()]; f.bomb_i += 1
 	if f.bombs == f.bomb_kinds.size(): f.bomb_t = Races.BOMB_CD
 	f.bombs -= 1
-	if f.me and rm.co != null: rm.co.did(["bomb", kind])
+	if rm.co != null and rm.co.tells(f): rm.co.did(["bomb", kind], f)
 	shoot({"kind": "flask", "bomb": kind, "pos": muzzle(f) + f.aim * 0.4, "vel": (f.aim + Vector3(0, 0.22, 0)).normalized() * Races.BOMB_SPEED + Vector3(f.vel.x, 0, f.vel.z) * 0.5, "g": 14.0, "life": 4.0, "team": f.team, "by": f, "r": 0.14, "dmg": 0.0, "elem": "alchemy"})
 	_say(f, "rm_throw"); rm.look.swing(f, "throw", 0)
 	rm.note(["bomb", f.id, kind])
@@ -609,7 +609,7 @@ func flask_burst(s: Dictionary, at: Vector3) -> void:
 				if e.alive and e.team != by.team and e.feet_mid().distance_to(at) < float(B.r) + e.R and Phys.line_of_sight(at + Vector3(0, 0.3, 0), e.feet_mid()):
 					rm.hurt(e, float(B.dmg), "alchemy", by, {"fixed": true, "aoe": true, "src": "gravity", "from": at})
 			lay("gravity", at, by, float(B.r), float(B.t)); Snd.play("rm_gravity", 1.0, at)
-	rm.mode.bomb_burst(at)
+	if rm.co == null or rm.co.bursts(by, at): rm.mode.bomb_burst(at)
 	if rm.altar != null: rm.altar.puffed(at, float(B.r) * 0.5, by)
 	rm.note(["burst", kind, at])
 
@@ -678,7 +678,7 @@ func ult(f: Realm.Fighter) -> bool:
 	rm.look.ulted(f)
 	rm.note(["ult", f.id, f.race])
 	if rm.game != null: rm.game.say_feed(f.name + (" " if f.name != "" else "") + "비전 비기 · " + str(U.name))
-	if f.me and rm.co != null: rm.co.ulted(f)
+	if rm.co != null and rm.co.tells(f): rm.co.ulted(f)
 	return true
 
 func ult_end(f: Realm.Fighter) -> void:
@@ -745,12 +745,12 @@ func add_thing(th: Dictionary) -> Dictionary:
 ## a blow on a made thing: its shield first (arcane bites that the harder), then its body (physical bites that the harder)
 func hurt_thing(th: Dictionary, dmg: float, elem: String, by: Realm.Fighter, at = null) -> float:
 	if float(th.hp) <= 0.0 or dmg <= 0.0 or (by != null and by.team == th.team) or not rm.mode.fighting(): return 0.0
-	if by != null and by.brain.has("pal"): return 0.0   # (협동: his own copy says it)
+	if rm.co != null and not rm.co.breaks(th, dmg, elem, by): return 0.0   # (협동: his own copy says it)
 	if th.has("open") and not (th.open as Callable).call(): return 0.0
 	if th.has("elems") and not (th.elems as Array).has(elem):   # (6-A's obsidian crystals: only arcane and physical blows break them)
 		if by != null and by.me: rm.marks.push_back({"t": 0.0, "head": false, "dmg": 0.0, "thing": true, "no": true}); Snd.play("rd_immune", 0.5, th.pos)
 		return 0.0
-	if by != null and not by.me: dmg *= float(th.get("troops", 1.0))   # (6-2's landmarks: walls the summoned barely dent)
+	if by != null and not by.me and not by.brain.has("pal"): dmg *= float(th.get("troops", 1.0))   # (6-2's landmarks: walls the summoned barely dent)
 	var left := dmg; var done := 0.0
 	if float(th.get("shield", 0.0)) > 0.0:
 		var m := Races.SHIELD_ARCANE if elem == "arcane" else 1.0
@@ -764,7 +764,7 @@ func hurt_thing(th: Dictionary, dmg: float, elem: String, by: Realm.Fighter, at 
 		if by.me: rm.marks.push_back({"t": 0.0, "head": false, "dmg": done, "thing": true})
 	rm.look.thing_hit(th, elem, at if at != null else (th.pos as Vector3) + Vector3(0, float(th.h) * 0.6, 0))
 	rm.note(["thing", str(th.kind), done, elem, str(th.team)])
-	if float(th.hp) <= 0.0:
+	if float(th.hp) <= 0.0 and (rm.co == null or not rm.co.spared(th)):   # (협동, 6-A: a lord's thing breaks by the host's word)
 		th.hp = 0.0
 		if th.has("dead"): (th.dead as Callable).call(by)
 	return done
@@ -775,6 +775,7 @@ func shoot(s: Dictionary) -> Dictionary:
 	if not s.has("g"): s.g = 0.0
 	s.from = s.pos
 	shots.push_back(rm.look.shot(s))
+	if rm.co != null and s.get("by") != null and (s.by as Realm.Fighter).brain.has("mon"): rm.co.shot(s)   # (협동, 6-A: a demon's is thrown where they think, and seen by all of us)
 	return s
 
 func step(dt: float) -> void:
@@ -897,15 +898,16 @@ func _strike(s: Dictionary, who: Realm.Fighter, what, at: Vector3, d: Vector3) -
 			rm.hurt(who, float(s.dmg), "alchemy", by, {"ranged": true, "at": at, "from": s.from, "src": "gren", "atk": int(s.get("atk", 0))}); gren_burst(s, at, null); return
 	var o := {"ranged": true, "at": at, "from": s.from, "src": str(s.kind), "fog": s.get("fog", false), "atk": int(s.get("atk", 0))}
 	if s.has("head") and at.y > who.pos.y + who.H - who.head: o.head = float(s.head)
-	if s.get("giant", false): who.shield = 0.0   # (the giant's wave breaks a shield before it bites)
+	if s.get("giant", false) and (rm.co == null or rm.co.cuts(by, who, 1e6)): who.shield = 0.0   # (the giant's wave breaks a shield before it bites)
 	if s.get("turned", false):   # (6-A: a demon's missile turned back: so much whatever, and a lord's shield the less)
 		o.fixed = true
-		if float(s.get("turned_cut", 0.0)) > 0.0: who.shield = maxf(0.0, who.shield - float(s.turned_cut))
+		var cut := float(s.get("turned_cut", 0.0))
+		if cut > 0.0 and (rm.co == null or rm.co.cuts(by, who, cut)): who.shield = maxf(0.0, who.shield - cut)
 	rm.hurt(who, float(s.dmg), s.elem, by, o)
 	if s.has("shove") and who.alive: rm.shove(who, d, float(s.shove))
 	if s.has("burn") and who.alive: rm.burn(who, float(s.burn), float(s.get("burn_t", 3.0)), by, str(s.kind))
 	if s.has("boom"): _splash(s, at)
-	rm.mode.struck(s, who)
+	if rm.co == null or rm.co.owns(by): rm.mode.struck(s, who)
 	if s.get("hot", false): rm.burn(who, float(Races.STAFF.burn), float(Races.STAFF.burn_t), by, "hot")
 	if s.get("burst", false): boom(at, float(Races.RUNE.burst_r), float(Races.RUNE.burst), "fire", by, {"src": "burst"})
 	if s.get("amp", false): boom(at, float(Realm.AMP.splash), float(s.dmg) * float(Realm.AMP.splash_dmg), s.elem, by, {"src": "amp"}, who)

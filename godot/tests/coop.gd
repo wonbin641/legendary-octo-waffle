@@ -90,6 +90,7 @@ func _together(secs: float) -> void:
 	var g = main.game; var pl = main.player; var en = main.enemies; var c: Crew = Coop.crew; t0 = Time.get_ticks_usec(); _t1 = t0; var ms := PackedFloat32Array(); var was := -1; var i := 0
 	var path_t := 0.0; var path := Vector2.ZERO; var side := KEY_A; var side_t := 0.0; var last := Vector3.ZERO; var stuck := 0.0; var up0 := Coop.wire.up; var down0 := Coop.wire.down; var pk0 := Coop.wire.packs
 	log_.me = Coop.me   # (the seat: they need not come in in the order of their numbers)
+	if g.rm != null: g.rm.log_on = true
 	var fast := float(o.get("fast", "1")); Engine.time_scale = fast; Engine.max_fps = roundi(60 * fast)
 	log_.n = en.list.size(); log_.goal = g.goal; log_.hp = en.list.slice(0, 12).map(func(e) -> float: return e.max_hp); log_.pay = 0
 	while (Time.get_ticks_usec() - t0) * fast < secs * 1e6 and Coop.crew == c:
@@ -125,6 +126,7 @@ func _together(secs: float) -> void:
 		var q := int(Time.get_unix_time_from_system() * 4.0 * fast)
 		if q != was and Coop.crew == c: was = q; _note_down(q, c)
 		await get_tree().process_frame
+	if g.rm != null: _notes(g.rm)
 	_let_go(); var w := (Time.get_ticks_usec() - t0) * fast / 1e6; Engine.time_scale = 1.0; Engine.max_fps = 60
 	log_.work = _spread(ms); log_.secs = snappedf(w, 0.1); log_.frames = ms.size(); log_.state = main.state; log_.result = g.result; log_.stats = g.stats.duplicate(); log_.conts = g.conts; log_.kills = g.kills; log_.crew = c.stats
 	if Coop.wire != null: log_.up = snappedf((Coop.wire.up - up0) / w / 1024.0, 0.1); log_.down = snappedf((Coop.wire.down - down0) / w / 1024.0, 0.1); log_.packs = snappedf((Coop.wire.packs - pk0) / w, 0.1)
@@ -351,16 +353,40 @@ func _act(what: String, more: String) -> void:
 		"by":   # (beside the nearest of a kind, on what it stands on; "by:hangul,6": so many metres from it)
 			var w := str(more).split(","); var best: Enemies.Foe = null; var bd := INF; var far := float(w[1]) if w.size() > 1 else 3.0
 			for e in main.enemies.list: if e.alive and e.type == w[0] and e.pos.distance_to(pl.pos) < bd: bd = e.pos.distance_to(pl.pos); best = e
-			if best == null: return
+			var to := best.pos if best != null else Vector3.INF
+			if g.rm != null and g.rm.co is CrewHosted:   # (6-A's demons by their kind, 6-2's called by their people)
+				for f: Realm.Fighter in g.rm.foes_of(g.rm.me):
+					if (Fiends.kind_of(f) if Fiends.is_mon(f) else f.race) == w[0] and f.pos.distance_to(pl.pos) < bd: bd = f.pos.distance_to(pl.pos); to = f.pos
+			if to == Vector3.INF: return
 			for k in 16:
-				var q := best.pos + Vector3(sin(k * TAU / 16.0), 0.0, cos(k * TAU / 16.0)) * far; q.y = Phys.ground_at(q.x, best.pos.y + 0.6, q.z, Player.R)
-				if Phys.collide_at(q.x, q.y + 0.05, q.z, Player.R, 1.7) == null and absf(q.y - best.pos.y) < 2.5: pl.pos = q + Vector3(0, 0.05, 0); pl.vel = Vector3.ZERO; break
+				var q := to + Vector3(sin(k * TAU / 16.0), 0.0, cos(k * TAU / 16.0)) * far; q.y = Phys.ground_at(q.x, to.y + 0.6, q.z, Player.R)
+				if Phys.collide_at(q.x, q.y + 0.05, q.z, Player.R, 1.7) == null and absf(q.y - to.y) < 2.5: pl.pos = q + Vector3(0, 0.05, 0); pl.vel = Vector3.ZERO; break
 		"ult": main.game.rm.me.gauge = float(Races.GAUGE.max); main.game.rm.me.ult_t = 0.0; main.game.rm.kit.ult(main.game.rm.me)   # (stage 6: your people's great move, now)
 		"skill": main.game.rm.me.skill_n = 1; main.game.rm.me.skill_gap = 0.0; main.game.rm.kit.skill(main.game.rm.me, Vector3(-sin(pl.yaw), 0.0, -cos(pl.yaw)))
 		"bomb": main.game.rm.me.bombs = 1; main.game.rm.me.bomb_t = 0.0; main.game.rm.me.bomb_i = 0; main.game.rm.me.bomb_kinds = [more if more != "" else "oil"]; main.game.rm.kit.bomb(main.game.rm.me)
 		"parry": main.game.rm.me.parry_cd = 0.0; main.game.rm.kit.parry(main.game.rm.me)
 		"fallen": main.game.rm.me.inv = 0.0; pl.invuln = 0.0; main.game.rm.hurt(main.game.rm.me, 1e5, "physical", null, {})   # (your warrior; the next steps in, if there is one)
 		"men": (main.game.rm.mode as ModeLone).lives = int(more)
+		"sec":   # (6-A: to the checkpoint of a section, the three with you on the host's copy; "sec:4,8": and so many metres on)
+			var w := str(more).split_floats(","); var rm: Realm = g.rm; var md: ModeRaid = rm.mode; var k := int(w[0]); md.cp = maxi(md.cp, k)
+			for x: Realm.Fighter in rm.co.mine():
+				var q := (DemonRoad.CHECK[k] as Vector3) + Vector3((w[1] if w.size() > 1 else 0.0) + (0.0 if x.me else -1.5), 0.0, (rm.co.no_of(x) - 3.0) * 1.1); q.y = Phys.ground_at(q.x, DemonRoad.CHECK[k].y + 1.5, q.z, 0.3) + 0.03; x.pos = q; x.vel = Vector3.ZERO; rm.astray(x)
+				if x.me: pl.pos = q; pl.vel = Vector3.ZERO
+		"clear":   # (...by the host's: every demon of a section down)
+			for x: Realm.Fighter in g.rm.all.duplicate(): if x.alive and Fiends.is_mon(x) and int(x.brain.sec) == int(more): x.inv = 0.0; g.rm.slay(x, null, {"src": "test"})
+		"lord":   # (...of Karnok or Baal: "karnok,hp,0.4", or a clock of his mind's set: "baal,sun_t,0")
+			var w := str(more).split(","); var x: Realm.Fighter = g.rm.mode.karnok if w[0] == "karnok" else g.rm.mode.baal
+			if w[1] == "hp": x.hp = x.max_hp * float(w[2]); x.shield = 0.0
+			else: x.brain[w[1]] = float(w[2])
+		"revives": g.rm.mode.revives = int(more)
+		"hall":   # (6-2, the host's: what is left of a landmark, a share: "hall:orc,0.4"; "hall:mine,0"; "hall:theirs,0")
+			var mp: ModePlain = g.rm.mode; var q := more.split(",")
+			for r: String in mp.halls:
+				if r != q[0] and not (q[0] == "mine" and r == mp.mine) and not (q[0] == "theirs" and r != mp.mine): continue
+				var th: Dictionary = mp.halls[r]; th.hp = float(th.max) * float(q[1])
+				if float(th.hp) <= 0.0 and mp.standing(r) == false and not bool(mp.plain.halls[r].fallen): (th.dead as Callable).call(g.rm.me)
+		"foes":   # (6-2, the host's: every one of theirs on the field down)
+			for f: Realm.Fighter in g.rm.foes_of(g.rm.me): g.rm.slay(f, g.rm.me, {"src": "test"})
 		"well": pl.pos = Vector3(ElfWood.WELL.x, ElfWood.WELL.y + 0.1, ElfWood.WELL.z); pl.vel = Vector3.ZERO
 		"tide": main.world.altar.rise()
 		"wave":   # (2-N: the next one now; 최종장1, by the host's: that one from its beginning; "last" there: nothing more comes)
@@ -401,11 +427,28 @@ func _note_down(q: int, c: Crew) -> void:
 	var f := {}; var sky: AirRaid = main.world.airbase.raid if main.world.airbase != null else null
 	if sky != null:   # (what flies at 최종장1, by its number)
 		for x in sky.list: if x.live: f[x.id] = [snappedf(x.at.x, 0.01), snappedf(x.at.z, 0.01), snappedf(x.hp, 0.1), x.you if x.at_you or x.kind == "an2" else -1, x.state, true, snappedf(x.at.distance_to(main.player.pos), 0.1), snappedf(x.at.y, 0.01), x.kind, "%d" % ab_no(x.goal)]
+	var rm: Realm = main.game.rm
+	if rm != null and rm.co is CrewHosted:   # (6-A's demons and its three companions, 6-2's called: by their numbers)
+		for x: Realm.Fighter in rm.all:
+			var no: int = rm.co.no_of(x); var mon := Fiends.is_mon(x)
+			if no < 4 or not x.alive or (mon and not bool(x.brain.awake)): continue
+			f[no] = [snappedf(x.pos.x, 0.01), snappedf(x.pos.z, 0.01), snappedf(x.hp + x.shield, 0.1), -1, str(x.brain.get("state", "")) if mon else x.team, true, snappedf(x.pos.distance_to(main.player.pos), 0.1), snappedf(x.pos.y, 0.01), Fiends.kind_of(x) if mon else x.race, str(x.brain.get("phase", "")) if mon else "%d|%.1f" % [x.atk, x.ult_t]]
 	for e in main.enemies.list:
 		if e.awake or e.hp < e.max_hp: f[e.nid] = [snappedf(e.pos.x, 0.01), snappedf(e.pos.z, 0.01), snappedf(e.hp, 0.1), e.whom, e.state if e.mob == null else "mob%d" % e.mob.st, e.alert, snappedf(e.dist, 0.1), snappedf(e.pos.y, 0.01), e.type, str(e.k.get("verb", ""))]
 	var p := {}
 	for s: int in c.pals: var x: Friend = c.pals[s]; p[s] = [snappedf(x.pos.x, 0.01), snappedf(x.pos.z, 0.01), snappedf(x.hp, 0.01), x.flags]
 	log_.track.push_back({"q": q, "me": [snappedf(main.player.pos.x, 0.01), snappedf(main.player.pos.z, 0.01), snappedf(main.player.hp / main.player.max_hp, 0.01)], "st": main.state, "foes": f, "pals": p, "kills": main.game.kills, "goal": main.game.goal, "own": _own(), "left": main.enemies.list.filter(func(e) -> bool: return e.alive).size() if sky == null else f.size(), "money": Store.save.money, "time": snappedf(main.game.stats.time, 0.01)})
+## stage 6: what the realm wrote down (Realm.note): the great moments in their order, and what has harmed whom here, by what
+func _notes(rm: Realm) -> void:
+	var L: Array = []; var H := {}; var no := func(id) -> int: return rm.co.no_of(rm.by_id(int(id))) if rm.co is CrewHosted else int(id)
+	for x: Array in rm.log:
+		if str(x[0]) in ["gimmick", "sealed", "boss", "core", "raid", "watch", "summon", "hall", "plain"]: L.push_back(x.map(func(q) -> String: return str(q)).slice(0, 2 if str(x[0]) == "hall" else 3))
+		elif str(x[0]) == "down": L.push_back(["down", no.call(x[1]), no.call(x[2]), str(x[4])])
+		elif str(x[0]) == "hurt":
+			var v: Realm.Fighter = rm.by_id(int(x[1]))
+			if v == null or v.brain.has("mon"): continue
+			var k := "%s:%s" % ["me" if v.me else str(no.call(x[1])), str(x[5])]; var q: Array = H.get(k, [0, 0.0]); H[k] = [int(q[0]) + 1, snappedf(float(q[1]) + float(x[3]), 0.1)]
+	log_.notes = L; log_.hurts = H
 func _warrior(rm: Realm, f: Realm.Fighter) -> Array:
 	var th: Dictionary = rm.co._tower_of(f)
 	return [f.race, int(f.alive), snappedf(f.hp / maxf(f.max_hp + f.over, 1.0), 0.01), f.atk, f.bombs, snappedf(f.ult_t, 0.1), snappedf(float(th.hp), 0.1) if not th.is_empty() else 0.0, snappedf(f.shield, 1.0)]
@@ -426,6 +469,15 @@ func _own() -> Array:
 	if rm != null and rm.co != null and rm.me != null:   # (stage 6: each warrior as this copy has him, the warriors left, and what of the place is broken)
 		var W := {Coop.me: _warrior(rm, rm.me)}; var A: Caldera = rm.altar
 		for s: int in rm.co.them: W[s] = _warrior(rm, rm.co.them[s])
+		if rm.co is CrewTower:   # (6-A: what is kept between us, and what is left of the lords' things)
+			var md: ModeRaid = rm.mode; var th := {}
+			for no: int in [4, 5, 6]: if rm.co.who.has(no): W[no] = _warrior(rm, rm.co.who[no])
+			for x: Dictionary in rm.kit.things: if x.has("tag") and float(x.hp) > 0.0: th[x.tag] = snappedf(float(x.hp), 0.1)
+			return [W, md.revives, [md.cp, md.deaths, md.cleared.keys(), md.parries, md.cores_first, md.phase, md.outcome, md.rank, md.core_taken], [md.left_in(1), md.left_in(2), md.left_in(3), md.left_in(4)], th, md.boss_up != null, snappedf(md.clock, 0.1), rm.me.back_t > 0.0]
+		if rm.co is CrewPlain:   # (6-2: the four landmarks, and those they have called)
+			var mp: ModePlain = rm.mode; var hs := {}
+			for r: String in mp.halls: hs[r] = snappedf(float(mp.halls[r].hp), 0.1)
+			return [W, hs, [mp.phase, mp.outcome, mp.halls_left(), mp.foes_left(), rm.co.who.size()], rm.me.shards, snappedf(mp.fight_clock, 0.1), rm.me.back_t > 0.0, rm.watched != null]
 		return [W, (rm.mode as ModeLone).lives, [A.tide_on, A.braziers.map(func(b: Dictionary) -> int: return int(b.down)), A.caps.map(func(b: Dictionary) -> int: return int(float(b.t) > 0.0)), A.cacti.map(func(b: Dictionary) -> int: return int(float(b.t) > 0.0))] if A != null else [snappedf(rm.wood.mist, 0.1)]]
 	var r: Rampart = main.world.rampart
 	if r != null:

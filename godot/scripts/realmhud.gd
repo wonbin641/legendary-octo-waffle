@@ -64,7 +64,7 @@ func _marks(ci, rm: Realm, f: Realm.Fighter) -> void:
 	var room := Rect2(Vector2(-200, -200), ci.size + Vector2(400, 400)); var fm: Font = h.m.f_mono
 	for o: Realm.Fighter in rm.all:
 		if o.me or not o.alive: continue
-		if o.brain.has("pal"): continue   # (협동: his name and his health are over him already: CoopHud)
+		if int(o.brain.get("pal", 9)) < 4: continue   # (협동: his name and his health are over him already: CoopHud)
 		var top := o.pos + Vector3(0, o.H + 0.75, 0)
 		if cam.is_position_behind(top): continue
 		var p := cam.unproject_position(top)
@@ -346,7 +346,7 @@ func _raid(ci, s: Vector2, c: Vector2, rm: Realm, H: Dictionary, x0: float, y0: 
 	var ps: Array = H.party
 	for k in ps.size():
 		var q: Dictionary = ps[k]; var bx := x0 - 8.0 - (ps.size() - k) * 30.0
-		if bx < 4.0: continue
+		if bx < (4.0 if h.m.game.rm.co == null else 208.0): continue   # (협동: the friends' list stands at the left)
 		var col := Color(str(Races.R[q.race].col)); var r := Rect2(bx, y0, 26, 26); var up: bool = q.alive
 		var eye: bool = q.get("eye", false)   # (the one you look on with)
 		ci.draw_rect(r, Color(col, 0.8 if up else 0.15)); ci.draw_rect(r, GOLD if eye else (Color.WHITE if bool(q.me) else Color(col, 0.9)), false, 2.0 if bool(q.me) or eye else 1.0)
@@ -475,7 +475,7 @@ func _who_col(q: Dictionary) -> Color:
 ## a line under the crosshair: what the match wants of you now
 func prompt(rm: Realm, f: Realm.Fighter, touch: bool) -> String:
 	var md := rm.mode; var H := md.hud()
-	if not f.alive and md is ModeRaid: return ("" if rm.watched != null else "쓰러짐 · ") + md.down_line(f).replace("Tab", "관전 버튼" if touch else "Tab")
+	if not f.alive and md.looks_on(): return ("" if rm.watched != null else "쓰러짐 · ") + md.down_line(f).replace("Tab", "관전 버튼" if touch else "Tab")
 	if not f.alive and md is ModeLone: return ""   # (the game's own screens say it: the continue, or the end)
 	if not f.alive: return "쓰러짐 · %d초 뒤 본진 마법진에서 다시 일어납니다" % ceili(f.back_t)
 	if md.phase == "prep": return "준비 시간 · " + ("제단 버튼" if touch else "B 키") + "로 룬 제단을 엽니다"

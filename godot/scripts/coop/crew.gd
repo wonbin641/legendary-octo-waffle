@@ -22,7 +22,7 @@ extends RefCounted
 
 enum { WHOM = 32, HIT, KILL, ALARM, BORN, ROLL, CRATE, THROW, BOOM, FALL, RISE, QUIT, CHEST, PUSH, ASK, SAID, ROSTER, OWN, CRY, TOWER }
 
-const PLAYED := [1, 6, 5, 2, 21, 22, 23, 3, 7, 8, 4, 14, 15, 9, 17, 19, 20, 10, 16, 25, 26]
+const PLAYED := [1, 6, 5, 2, 21, 22, 23, 3, 7, 8, 4, 14, 15, 9, 17, 19, 20, 10, 11, 13, 16, 25, 26]
 const WHOM_T := 0.25             # s between two looks at whom each goes for
 const PLACE_T := 1.0 / 12.0      # ...between two words on where they are
 const ROLL_T := 2.0              # ...between two counts of who is left
@@ -100,7 +100,7 @@ func mount_no() -> int:
 ## same floor. A boss is one, whatever we are. Called as the stage is peopled (Game.populate's end); drawn from its own numbers
 func crowd() -> void:
 	if own != null: own.end()      # (최종장2: the stage is peopled anew after its opening film)
-	by.clear(); part.clear(); _count = 0; own = CrewRealm.new(self) if game.rm != null and game.rm.mode is ModeLone else CrewField.new(self) if game.world.field != null else CrewHeap.new(self) if game.world.rampart != null else CrewGiant.new(self) if en.colossus != null else CrewBeasts.new(self) if game.world.style.get("ride", false) else CrewShip.new(self) if game.world.ship != null else CrewKitchen.new(self) if game.world.toy is ToyKitchen else CrewLiving.new(self) if game.world.toy is ToyLiving else CrewToys.new(self) if game.world.toy != null else CrewRaid.new(self) if game.world.airbase != null else null
+	by.clear(); part.clear(); _count = 0; own = CrewTower.new(self) if game.rm != null and game.rm.mode is ModeRaid else CrewPlain.new(self) if game.rm != null and game.rm.mode is ModePlain else CrewRealm.new(self) if game.rm != null and game.rm.mode is ModeLone else CrewField.new(self) if game.world.field != null else CrewHeap.new(self) if game.world.rampart != null else CrewGiant.new(self) if en.colossus != null else CrewBeasts.new(self) if game.world.style.get("ride", false) else CrewShip.new(self) if game.world.ship != null else CrewKitchen.new(self) if game.world.toy is ToyKitchen else CrewLiving.new(self) if game.world.toy is ToyLiving else CrewToys.new(self) if game.world.toy != null else CrewRaid.new(self) if game.world.airbase != null else null
 	if own != null and own.crowds():
 		ratio = own.ratio()
 		for k in en.list.size(): _enroll(en.list[k], k + 1)
@@ -458,7 +458,7 @@ func _come(l: Array) -> void:
 # ---------------- who is left ----------------
 func _roll(dt: float) -> void:
 	_roll_t -= dt
-	if _roll_t > 0.0: return
+	if _roll_t > 0.0 or (own != null and not own.rolls()): return
 	_roll_t = ROLL_T; var ids := PackedInt32Array(); var hurt := PackedFloat32Array()
 	for e in en.list:
 		if e.nid > 0:
@@ -555,7 +555,7 @@ func watched() -> Friend:
 	var f: Friend = pals.get(watch)
 	if f == null or not f.up(): look_on(1); f = pals.get(watch)
 	return f
-func cont_left() -> float: return m.cont_t if fell else 0.0
+func cont_left() -> float: return m.cont_t if fell else own.wait() if own != null else 0.0
 ## one of us used a coin (the host's copy)
 func coin(s: int) -> void:
 	if used.has(s): used[s][1] += 1
@@ -576,6 +576,10 @@ func lost(s: int) -> void:
 	_see_in()
 
 # ---------------- over ----------------
+## a battle of stage 6 lost, by the host's own count of it (Game.lose_match)
+func beaten() -> void:
+	m.co.to_end()
+	if host and not ended: ended = true; post([Coop.OVER, "lost", {"coins": coins()}]); Coop._flush()
 ## won: the host's copy says when (Game.finish asks); what his result sheet says goes with it, for theirs
 var _won := false
 func may_finish(_why: String) -> bool: return host or _won

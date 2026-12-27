@@ -75,6 +75,31 @@ func _mat(key: String, col: Color, add := true) -> Material:
 static func is_mon(f) -> bool: return f != null and f is Realm.Fighter and (f as Realm.Fighter).brain.has("mon")
 static func kind_of(f: Realm.Fighter) -> String: return str(f.brain.get("mon", ""))
 
+# ---------------- 협동 (CrewTower, 1.116.0) ----------------
+## They think on the host's copy alone. Each thing one of them does is a function of its own that asks this first: on the host's copy it
+## is told and done; on the others' it is done only as the word of it comes, there against whoever plays there
+func _does(what: String, f: Realm.Fighter, a := []) -> bool: return rm.co == null or rm.co.does(what, f, a)
+func _leads() -> bool: return rm.co == null or rm.co.leads()
+## as many times as many, as hard to bring down, as quick to mend (the owner's 1.5, 2, 2.5); how many times the party's own strength
+func _more() -> float: return rm.co.tough() if rm.co != null else 1.0
+func _us() -> float: return float(rm.co.many()) if rm.co != null else 1.0
+## the most of a shield one of them has
+func cap(f: Realm.Fighter) -> float: return float(KINDS[kind_of(f)].get("shield", 0.0)) * _more()
+## one of the party as the lords' lines call him: by his people; a friend, or you with friends, by name
+func called(v: Realm.Fighter) -> String: return v.name if rm.co != null and rm.co.no_of(v) in [0, 1, 2, 3] else str(Races.R[v.race].name if Races.R.has(v.race) else v.name)
+
+## all there is to a missile of theirs besides where it is and which way it goes
+static func flies(kind: String) -> Dictionary:
+	match kind:
+		"fspear": return {"dmg": float(SPEAR.dmg), "size": Vector3(0.08, 0.08, 1.4), "col": Color(1.0, 0.5, 0.15, 1.0)}
+		"lance": return {"dmg": float(LANCE.dmg), "shove": float(LANCE.shove), "size": Vector3(0.1, 0.1, 2.0), "col": Color(1.0, 0.2, 0.1, 1.0), "r": 0.12}
+		"fbolt": return {"dmg": float(BOLT.dmg), "size": Vector3(0.12, 0.12, 0.5), "col": Color(0.7, 0.3, 1.0, 1.0)}
+		"jav": return {"dmg": float(KARNOK.jav), "shove": float(KARNOK.jav_shove), "turned_dmg": float(KARNOK.jav_back), "turned_cut": float(KARNOK.jav_cut), "size": Vector3(0.14, 0.14, 2.4), "col": Color(1.0, 0.3, 0.12, 1.0), "r": 0.22, "life": 4.0}
+		"fball": return {"g": 12.0, "dmg": LOB.dmg * 0.35, "r": 0.28, "boom": float(LOB.dmg), "boom_r": float(LOB.r), "burn": float(LOB.burn), "burn_t": float(LOB.burn_t), "size": Vector3(0.36, 0.36, 0.36), "col": Color(1.0, 0.45, 0.1, 1.0)}
+		"hfire": return {"dmg": float(BAAL.fan_dmg), "r": 0.3, "life": 2.4, "turned_dmg": float(BAAL.fan_dmg) * 2.0, "turned_cut": float(BAAL.turned_cut), "size": Vector3(0.5, 0.5, 0.5), "col": Color(1.0, 0.35, 0.08, 1.0)}
+	return {}
+const SOUNDS := {"fspear": ["rd_throw", 0.8], "lance": ["rd_lance", 1.0], "fbolt": ["rd_bolt", 0.6], "jav": ["rd_jav", 1.0], "fball": ["rd_lob", 0.8]}
+
 # ---------------- who they are ----------------
 ## a demon takes the field: its body, its numbers, where it stands (post), asleep till the party comes
 func make(kind: String, at: Vector3, sec: int, more := {}) -> Realm.Fighter:
@@ -87,6 +112,7 @@ func make(kind: String, at: Vector3, sec: int, more := {}) -> Realm.Fighter:
 	f.brain.merge(more, true)
 	rm.all.push_back(f)
 	_body(f)
+	if rm.co != null: rm.co.joined(f)
 	return f
 
 func _body(f: Realm.Fighter) -> void:
@@ -239,8 +265,7 @@ func _lob(f: Realm.Fighter, to: Vector3) -> void:
 	var from := f.eye_at() + f.aim.normalized() * 0.6; var d := to - from; var flat := Vector2(d.x, d.z).length()
 	var T := clampf(flat / 18.0, 0.7, 2.2); var g := 12.0
 	var v := Vector3(d.x / T, (d.y + 0.5 * g * T * T) / T, d.z / T)
-	rm.kit.shoot({"kind": "fball", "pos": from, "vel": v, "g": g, "dmg": LOB.dmg * 0.35, "elem": "fire", "team": f.team, "by": f, "r": 0.28, "life": T + 1.5,
-		"boom": float(LOB.dmg), "boom_r": float(LOB.r), "burn": float(LOB.burn), "burn_t": float(LOB.burn_t), "size": Vector3(0.36, 0.36, 0.36), "col": Color(1.0, 0.45, 0.1, 1.0)})
+	var s := {"kind": "fball", "pos": from, "vel": v, "elem": "fire", "team": f.team, "by": f, "life": T + 1.5}; s.merge(flies("fball")); rm.kit.shoot(s)
 	Snd.play("rd_lob", 0.8, from)
 
 ## a red line from one place to another, shown for so long (an aim; a hook)
@@ -291,7 +316,7 @@ func turn(f: Realm.Fighter, dt: float) -> void:
 ## asleep till one of the party is in its section, or near and seen
 func _waken(f: Realm.Fighter) -> bool:
 	if bool(f.brain.get("woken", false)): return true
-	if f.hp < f.max_hp - 0.5 or f.shield < float(KINDS[kind_of(f)].get("shield", 0.0)) - 0.5: return true   # (struck: awake, whoever struck from wherever)
+	if f.hp < f.max_hp - 0.5 or f.shield < cap(f) - 0.5: return true   # (struck: awake, whoever struck from wherever)
 	var sec := int(f.brain.sec); var k := kind_of(f)
 	for e: Realm.Fighter in rm.all:
 		if not e.alive or e.team == f.team or is_mon(e): continue
@@ -323,8 +348,7 @@ func _guard(f: Realm.Fighter, dt: float) -> void:
 		"wind":   # the halberd raised: it comes down
 			f.vel = Vector3.ZERO
 			if float(b.st) >= float(HALBERD.wind):
-				b.state = "swing"; b.st = 0.0; Snd.play("rd_swing", 0.9, f.feet_mid())
-				for e: Realm.Fighter in rm.kit.arc(f, float(HALBERD.reach), float(HALBERD.arc)): rm.hurt(e, float(HALBERD.dmg), "fire", f, {"melee": true, "src": "halberd"})
+				b.state = "swing"; b.st = 0.0; _halberd(f)
 			return
 		"swing":
 			if float(b.st) > 0.35: b.state = "idle"
@@ -332,7 +356,7 @@ func _guard(f: Realm.Fighter, dt: float) -> void:
 	if dist < float(HALBERD.reach) + tg.R and float(b.cd) <= 0.0:
 		b.state = "wind"; b.st = 0.0; b.cd = float(HALBERD.cd); return
 	if dist > float(SPEAR.near) and dist < float(SPEAR.far) and float(b.cd2) <= 0.0:
-		_throw(f, "fspear", tg.feet_mid() + tg.vel * (dist / float(SPEAR.speed)) * 0.6, float(SPEAR.speed), float(SPEAR.dmg), {"size": Vector3(0.08, 0.08, 1.4), "col": Color(1.0, 0.5, 0.15, 1.0)})
+		_throw(f, "fspear", tg.feet_mid() + tg.vel * (dist / float(SPEAR.speed)) * 0.6, float(SPEAR.speed), float(SPEAR.dmg), flies("fspear"))
 		b.cd2 = randf_range(SPEAR.cd[0], SPEAR.cd[1]); Snd.play("rd_throw", 0.8, f.feet_mid())
 	# close in, but not past its leash
 	var home: Vector3 = b.post
@@ -341,6 +365,11 @@ func _guard(f: Realm.Fighter, dt: float) -> void:
 	var next := f.pos + Vector3(want.normalized().x, 0, want.normalized().y)
 	if Vector2(next.x - home.x, next.z - home.z).length() > float(KINDS.guard.leash): f.vel = Vector3.ZERO; return
 	_walk(f, want.normalized(), float(KINDS.guard.speed) * _slowed(f), dt)
+
+func _halberd(f: Realm.Fighter) -> void:
+	if not _does("halberd", f): return
+	Snd.play("rd_swing", 0.9, f.feet_mid())
+	for e: Realm.Fighter in rm.kit.arc(f, float(HALBERD.reach), float(HALBERD.arc)): rm.hurt(e, float(HALBERD.dmg), "fire", f, {"melee": true, "src": "halberd"})
 
 func _sniper(f: Realm.Fighter, dt: float) -> void:
 	var b := f.brain
@@ -351,7 +380,7 @@ func _sniper(f: Realm.Fighter, dt: float) -> void:
 		_face(f, tg.feet_mid(), dt, 10.0)
 		var q: Dictionary = b.line; q.a = f.eye_at(); q.b = tg.feet_mid(); q.t = 0.2; _line_place(q)
 		if float(b.st) >= float(LANCE.aim):
-			_throw(f, "lance", tg.feet_mid(), float(LANCE.speed), float(LANCE.dmg), {"shove": float(LANCE.shove), "size": Vector3(0.1, 0.1, 2.0), "col": Color(1.0, 0.2, 0.1, 1.0), "r": 0.12})
+			_throw(f, "lance", tg.feet_mid(), float(LANCE.speed), float(LANCE.dmg), flies("lance"))
 			Snd.play("rd_lance", 1.0, f.eye_at()); b.state = "idle"; b.cd = float(LANCE.cd); _drop_line(b)
 		return
 	if float(b.cd) > 0.0: return
@@ -389,13 +418,7 @@ func _beast(f: Realm.Fighter, dt: float) -> void:
 		"charge":
 			var d: Vector3 = b.dir; var before := f.pos
 			_walk(f, Vector2(d.x, d.z), float(CHARGE.speed) * _slowed(f), dt)
-			for e: Realm.Fighter in rm.all:
-				if not e.alive or e.team == f.team or is_mon(e) or (b.hit as Dictionary).has(e.id): continue
-				if Vector2(e.pos.x - f.pos.x, e.pos.z - f.pos.z).length() < f.R + e.R + 0.8 and absf(e.pos.y - f.pos.y) < 2.0:
-					(b.hit as Dictionary)[e.id] = true
-					rm.hurt(e, float(CHARGE.dmg), "physical", f, {"melee": true, "src": "charge"})
-					var side := Vector3(-d.z, 0, d.x) * (1.0 if (e.pos - f.pos).dot(Vector3(-d.z, 0, d.x)) >= 0.0 else -1.0)
-					rm.shove(e, (d + side * float(CHARGE.side)).normalized(), float(CHARGE.shove)); Snd.play("rd_thud", 1.0, e.feet_mid())
+			_ram(f, d)
 			if float(b.st) >= float(CHARGE.t) or before.distance_to(f.pos) < float(CHARGE.speed) * dt * 0.2:
 				b.state = "rest"; b.st = 0.0; b.cd2 = float(CHARGE.cd)
 			return
@@ -406,12 +429,7 @@ func _beast(f: Realm.Fighter, dt: float) -> void:
 		"wind":
 			f.vel = Vector3.ZERO
 			if float(b.st) >= float(SLAM.wind):
-				b.state = "rest"; b.st = 0.6; Snd.play("rd_slam", 1.0, f.feet_mid())
-				for e: Realm.Fighter in rm.all:
-					if not e.alive or e.team == f.team or is_mon(e): continue
-					if e.pos.distance_to(f.pos) < float(SLAM.r) + e.R and absf(e.pos.y - f.pos.y) < 2.5:
-						rm.hurt(e, float(SLAM.dmg), "physical", f, {"aoe": true, "src": "slam"}); rm.shove(e, e.pos - f.pos, float(SLAM.shove))
-				if rm.look != null: rm.look.burst(f.pos + Vector3(0, 0.2, 0), float(SLAM.r), "fire")
+				b.state = "rest"; b.st = 0.6; _slam(f)
 			return
 	if tg == null: f.vel = Vector3.ZERO; return
 	_face(f, tg.feet_mid(), dt, 3.0)
@@ -420,6 +438,24 @@ func _beast(f: Realm.Fighter, dt: float) -> void:
 	if dist > float(CHARGE.near) and dist < float(CHARGE.far) and float(b.cd2) <= 0.0: b.state = "warn"; b.st = 0.0; Snd.play("rd_roar", 1.0, f.feet_mid()); return
 	var want := Vector2(tg.pos.x - f.pos.x, tg.pos.z - f.pos.z).normalized()
 	_walk(f, want, float(KINDS.beast.speed) * _slowed(f), dt)
+
+## whoever it meets on its way, once each (on every copy, for as long as it charges)
+func _ram(f: Realm.Fighter, d: Vector3) -> void:
+	for e: Realm.Fighter in rm.all:
+		if not e.alive or e.team == f.team or is_mon(e) or (f.brain.hit as Dictionary).has(e.id): continue
+		if Vector2(e.pos.x - f.pos.x, e.pos.z - f.pos.z).length() < f.R + e.R + 0.8 and absf(e.pos.y - f.pos.y) < 2.0:
+			(f.brain.hit as Dictionary)[e.id] = true
+			rm.hurt(e, float(CHARGE.dmg), "physical", f, {"melee": true, "src": "charge"})
+			var side := Vector3(-d.z, 0, d.x) * (1.0 if (e.pos - f.pos).dot(Vector3(-d.z, 0, d.x)) >= 0.0 else -1.0)
+			rm.shove(e, (d + side * float(CHARGE.side)).normalized(), float(CHARGE.shove)); Snd.play("rd_thud", 1.0, e.feet_mid())
+func _slam(f: Realm.Fighter) -> void:
+	if not _does("slam", f): return
+	Snd.play("rd_slam", 1.0, f.feet_mid())
+	for e: Realm.Fighter in rm.all:
+		if not e.alive or e.team == f.team or is_mon(e): continue
+		if e.pos.distance_to(f.pos) < float(SLAM.r) + e.R and absf(e.pos.y - f.pos.y) < 2.5:
+			rm.hurt(e, float(SLAM.dmg), "physical", f, {"aoe": true, "src": "slam"}); rm.shove(e, e.pos - f.pos, float(SLAM.shove))
+	if rm.look != null: rm.look.burst(f.pos + Vector3(0, 0.2, 0), float(SLAM.r), "fire")
 
 ## an imp: in the air a few metres up, darting about whoever it hunts, fire bolts
 func _imp(f: Realm.Fighter, dt: float) -> void:
@@ -433,7 +469,7 @@ func _imp(f: Realm.Fighter, dt: float) -> void:
 		var side := Vector3(-to.z, 0, to.x).normalized() * (1.0 if int(b.t / 1.6) % 2 == 0 else -1.0)
 		mv = (to.normalized() * (1.0 if d > 9.0 else (-0.6 if d < 5.0 else 0.0)) + side * 0.8).normalized()
 		if float(b.cd) <= 0.0 and _sees(f, tg, float(KINDS.imp.sight)):
-			_throw(f, "fbolt", tg.feet_mid(), float(BOLT.speed), float(BOLT.dmg), {"size": Vector3(0.12, 0.12, 0.5), "col": Color(0.7, 0.3, 1.0, 1.0)})
+			_throw(f, "fbolt", tg.feet_mid(), float(BOLT.speed), float(BOLT.dmg), flies("fbolt"))
 			b.cd = randf_range(BOLT.cd[0], BOLT.cd[1]); Snd.play("rd_bolt", 0.6, f.eye_at())
 	var sp := float(KINDS.imp.speed) * _slowed(f)
 	var q := Phys.move_xz(f.pos, mv.x * sp * dt, mv.z * sp * dt, f.R, f.H, 1.5); f.pos = q[0]
@@ -469,8 +505,7 @@ func _karnok(f: Realm.Fighter, dt: float) -> void:
 		if tg != null and float(b.jav_t) <= 0.0:
 			b.state = "throw"; b.st = 0.0; b.jav_t = float(K.jav_cd)
 			var lead := tg.vel * (tg.pos.distance_to(f.pos) / float(K.jav_speed)) * 0.5
-			_throw(f, "jav", tg.feet_mid() + lead, float(K.jav_speed), float(K.jav), {"shove": float(K.jav_shove), "turned_dmg": float(K.jav_back), "turned_cut": float(K.jav_cut),
-				"size": Vector3(0.14, 0.14, 2.4), "col": Color(1.0, 0.3, 0.12, 1.0), "r": 0.22, "life": 4.0})
+			_throw(f, "jav", tg.feet_mid() + lead, float(K.jav_speed), float(K.jav), flies("jav"))
 			Snd.play("rd_jav", 1.0, f.eye_at())
 		elif float(b.st) > 0.5 and str(b.state) == "throw": b.state = "idle"
 		return
@@ -478,16 +513,9 @@ func _karnok(f: Realm.Fighter, dt: float) -> void:
 	b.spin_t = float(b.spin_t) - dt; b.hook_t = float(b.hook_t) - dt
 	match str(b.state):
 		"spin":
-			b.spin_a = float(b.get("spin_a", 0.0)) + dt * 14.0
 			var tg := _target(f, 60.0)
 			if tg != null: _walk(f, Vector2(tg.pos.x - f.pos.x, tg.pos.z - f.pos.z).normalized(), float(K.spin_speed) * _slowed(f), dt)
-			b.tick = float(b.get("tick", 0.0)) - dt
-			if float(b.tick) <= 0.0:
-				b.tick = K.spin_every
-				for e: Realm.Fighter in rm.all:
-					if e.alive and e.team != f.team and not is_mon(e) and e.pos.distance_to(f.pos) < float(K.spin_r) + e.R and absf(e.pos.y - f.pos.y) < 3.0:
-						rm.hurt(e, float(K.spin_dmg), "fire", f, {"aoe": true, "src": "spin"})
-				Snd.play("rd_chain_spin", 0.8, f.feet_mid())
+			_whirl(f, dt)
 			if float(b.st) >= float(K.spin_t): b.state = "idle"; b.spin_t = float(K.spin_cd)
 			return
 		"hook_warn":
@@ -505,11 +533,7 @@ func _karnok(f: Realm.Fighter, dt: float) -> void:
 					var vs := DemonRoad.on_stair(v.pos)
 					var side := signf(float(vs[0]) - float(mine[0])) if not vs.is_empty() and absf(float(vs[0]) - float(mine[0])) > 0.5 else 1.0
 					to = DemonRoad.stair_point(clampf(float(mine[0]) + side * 9.0, 1.0, DemonRoad.SPIRAL - 1.0), 13.0)
-				v.pos = to; v.vel = Vector3.ZERO; v.push = Vector3.ZERO
-				if v.me and rm.player != null: rm.player.pos = to; rm.player.vel = Vector3.ZERO
-				rm.astray(v); v.stun_t = maxf(v.stun_t, float(K.hook_wind))
-				b.state = "hook_wind"; b.st = 0.0; b.taken = 0.0; b.hp0 = f.hp + f.shield; Snd.play("rd_hook", 1.0, v.feet_mid()); mode.boss_says(f, Races.josa(str(Races.R.get(v.race, {"name": v.name}).name), "이가") + " 갈고리에 끌려갔습니다 · 붉은 영혼 코어를 쏘거나 폭탄을 던지세요!")
-				_drop_line(b)
+				_haul(f, v, to)
 			return
 		"hook_wind":
 			f.vel = Vector3.ZERO
@@ -517,9 +541,9 @@ func _karnok(f: Realm.Fighter, dt: float) -> void:
 			if v2 == null or not v2.alive: b.state = "idle"; return
 			v2.stun_t = maxf(v2.stun_t, 0.1)
 			b.taken = float(b.hp0) - (f.hp + f.shield)
-			if float(b.taken) >= float(K.hook_cancel): _karnok_cancel(f, "core"); return
+			if float(b.taken) >= float(K.hook_cancel) * _more(): _karnok_cancel(f, "core"); return
 			if float(b.st) >= float(K.hook_wind):
-				Snd.play("rd_axe", 1.2, v2.feet_mid()); rm.hurt(v2, float(K.hook_axe), "physical", f, {"fixed": true, "melee": true, "src": "execute"})
+				_execute(f, v2)
 				b.state = "idle"; b.hook_t = float(K.hook_cd); mode.boss_says(f, "처형 도끼가 내려쳤습니다")
 			return
 	var tg2 := _target(f, 60.0)
@@ -534,10 +558,37 @@ func _karnok(f: Realm.Fighter, dt: float) -> void:
 	if float(b.spin_t) <= 0.0: b.state = "spin"; b.st = 0.0; b.tick = 0.0; Snd.play("rd_roar", 1.0, f.feet_mid()); return
 	var dist := tg2.pos.distance_to(f.pos)
 	if dist < float(K.axe_from) and float(b.cd) <= 0.0:
-		b.cd = K.axe_cd; Snd.play("rd_swing", 1.0, f.feet_mid())
-		for e: Realm.Fighter in rm.kit.arc(f, K.axe_reach, 1.0): rm.hurt(e, K.axe, "physical", f, {"melee": true, "src": "axe"})
+		b.cd = K.axe_cd; _axe(f)
 	if dist > 2.4: _stalk(f, tg2, float(KINDS.karnok.speed) * _slowed(f), dt)
 	else: f.vel = Vector3.ZERO
+
+## the chain whirling: whoever is within it, twice a second (on every copy, for as long as it lasts)
+func _whirl(f: Realm.Fighter, dt: float) -> void:
+	var b := f.brain; var K := KARNOK
+	b.spin_a = float(b.get("spin_a", 0.0)) + dt * 14.0
+	b.tick = float(b.get("tick", 0.0)) - dt
+	if float(b.tick) > 0.0: return
+	b.tick = K.spin_every
+	for e: Realm.Fighter in rm.all:
+		if e.alive and e.team != f.team and not is_mon(e) and e.pos.distance_to(f.pos) < float(K.spin_r) + e.R and absf(e.pos.y - f.pos.y) < 3.0:
+			rm.hurt(e, float(K.spin_dmg), "fire", f, {"aoe": true, "src": "spin"})
+	Snd.play("rd_chain_spin", 0.8, f.feet_mid())
+## the one his hook has bitten, at his feet
+func _haul(f: Realm.Fighter, v: Realm.Fighter, to: Vector3) -> void:
+	if not _does("haul", f, [v, to]): return
+	var b := f.brain; b.victim = v
+	v.pos = to; v.vel = Vector3.ZERO; v.push = Vector3.ZERO
+	if v.me and rm.player != null: rm.player.pos = to; rm.player.vel = Vector3.ZERO
+	rm.astray(v); v.stun_t = maxf(v.stun_t, float(KARNOK.hook_wind))
+	b.state = "hook_wind"; b.st = 0.0; b.taken = 0.0; b.hp0 = f.hp + f.shield; Snd.play("rd_hook", 1.0, v.feet_mid()); mode.boss_says(f, Races.josa(called(v), "이가") + " 갈고리에 끌려갔습니다 · 붉은 영혼 코어를 쏘거나 폭탄을 던지세요!")
+	_drop_line(b)
+func _execute(f: Realm.Fighter, v: Realm.Fighter) -> void:
+	if not _does("execute", f, [v]): return
+	Snd.play("rd_axe", 1.2, v.feet_mid()); rm.hurt(v, float(KARNOK.hook_axe), "physical", f, {"fixed": true, "melee": true, "src": "execute"})
+func _axe(f: Realm.Fighter) -> void:
+	if not _does("axe", f): return
+	Snd.play("rd_swing", 1.0, f.feet_mid())
+	for e: Realm.Fighter in rm.kit.arc(f, KARNOK.axe_reach, 1.0): rm.hurt(e, KARNOK.axe, "physical", f, {"melee": true, "src": "axe"})
 
 ## along the stair toward someone (round it, up or down, as the steps go), or straight at him off it
 func _stalk(f: Realm.Fighter, tg: Realm.Fighter, sp: float, dt: float) -> void:
@@ -552,6 +603,7 @@ func _stalk(f: Realm.Fighter, tg: Realm.Fighter, sp: float, dt: float) -> void:
 
 ## the hook's execution stopped: his core shot through or a bomb burst on him. He reels
 func _karnok_cancel(f: Realm.Fighter, why: String) -> void:
+	if not _does("cancel", f, [why]): return
 	var b := f.brain
 	var v: Realm.Fighter = b.get("victim")
 	if v != null: v.stun_t = 0.0
@@ -565,8 +617,10 @@ func bomb_burst(at: Vector3) -> void:
 		if not f.alive or not is_mon(f): continue
 		var b := f.brain
 		if kind_of(f) == "karnok" and str(b.state) == "hook_wind" and f.pos.distance_to(at) < float(KARNOK.hook_bomb_r) + f.R: _karnok_cancel(f, "bomb")
-		if kind_of(f) == "baal" and str(b.state) == "eclipse" and f.pos.distance_to(at) < float(BAAL.eclipse_bomb_r) + f.R:
-			b.cast = float(b.cast) + float(BAAL.eclipse_bomb); Snd.play("rd_cool", 1.0, f.feet_mid()); mode.boss_says(f, "연금술 폭탄이 과열을 식힙니다 · 영창 +2.5초"); mode.gimmick("eclipse_delay")
+		if kind_of(f) == "baal" and str(b.state) == "eclipse" and f.pos.distance_to(at) < float(BAAL.eclipse_bomb_r) + f.R: _cooled(f, float(b.cast) + float(BAAL.eclipse_bomb))
+func _cooled(f: Realm.Fighter, cast: float) -> void:
+	if not _does("cooled", f, [cast]): return
+	f.brain.cast = cast; Snd.play("rd_cool", 1.0, f.feet_mid()); mode.boss_says(f, "연금술 폭탄이 과열을 식힙니다 · 영창 +2.5초"); mode.gimmick("eclipse_delay")
 
 ## what happens when someone hurts a lord: Karnok's core during the axe, his back in phase 2; Baal's crash
 func dmg_mul(by: Realm.Fighter, v: Realm.Fighter) -> float:
@@ -585,6 +639,7 @@ func dmg_mul(by: Realm.Fighter, v: Realm.Fighter) -> float:
 	return m
 
 func _karnok_down(f: Realm.Fighter) -> void:
+	if not _does("leap", f): return
 	var b := f.brain
 	b.phase = 2; b.state = "leap"; b.st = 0.0
 	for th: Dictionary in b.anchors: th.hp = 0.0
@@ -600,22 +655,27 @@ func _karnok_down(f: Realm.Fighter) -> void:
 ## physical blows break them (fire and alchemy do nothing)
 func _anchors_tick(f: Realm.Fighter, dt: float) -> void:
 	var b := f.brain
-	if not b.has("anchored"):
-		b.anchored = true
-		var made := []
-		for q: Array in [[DemonRoad.TC.x - 2.4, 9.0, DemonRoad.TC.y + 0.0], [DemonRoad.TC.x + 2.4, 15.0, DemonRoad.TC.y + 0.0]]:
-			var th := rm.kit.add_thing({"kind": "anchor", "team": "them", "pos": Vector3(q[0], q[1], q[2]), "r": 0.7, "h": 1.6, "hp": float(KARNOK.anchor_hp), "max": float(KARNOK.anchor_hp), "made": true, "node": gem("anchor", Vector3(q[0], q[1], q[2])),
-				"elems": ["arcane", "physical"], "label": "흑요석 결계 수정", "dead": func(_by): Snd.play("rd_shatter", 1.2, Vector3(q[0], q[1], q[2])); mode.boss_says(f, "결계 수정이 부서졌습니다")})
-			made.push_back(th)
-		b.anchors = made
+	if not b.has("anchored"): b.anchored = true; _anchors(f)
+	if _bob(f) > 0: f.shield = minf(cap(f), f.shield + float(KARNOK.anchor_regen) * _more() * dt)
+## how many of them stand, bobbing a little
+func _bob(f: Realm.Fighter) -> int:
 	var up := 0
-	for th: Dictionary in b.anchors:
+	for th: Dictionary in f.brain.get("anchors", []):
 		if float(th.hp) > 0.0:
 			up += 1; var p: Vector3 = th.pos; th.pos = Vector3(p.x, p.y + sin(rm.clock * 1.3 + p.x) * 0.004, p.z)
-	if up > 0: f.shield = minf(float(KINDS.karnok.shield), f.shield + float(KARNOK.anchor_regen) * dt)
+	return up
+func _anchors(f: Realm.Fighter) -> void:
+	if not _does("anchors", f): return
+	var made := []; var hp := float(KARNOK.anchor_hp) * _more()
+	for q: Array in [[DemonRoad.TC.x - 2.4, 9.0, DemonRoad.TC.y + 0.0], [DemonRoad.TC.x + 2.4, 15.0, DemonRoad.TC.y + 0.0]]:
+		var th := rm.kit.add_thing({"kind": "anchor", "team": "them", "pos": Vector3(q[0], q[1], q[2]), "r": 0.7, "h": 1.6, "hp": hp, "max": hp, "made": true, "node": gem("anchor", Vector3(q[0], q[1], q[2])),
+			"elems": ["arcane", "physical"], "label": "흑요석 결계 수정", "dead": func(_by): Snd.play("rd_shatter", 1.2, Vector3(q[0], q[1], q[2])); mode.boss_says(f, "결계 수정이 부서졌습니다")})
+		th.tag = "anchor%d" % made.size(); th.troops = _us(); made.push_back(th)
+	f.brain.anchors = made
 
 ## the slam sends a wave of lava rolling down the spiral from its top: whoever's feet are on the steps as it passes burns
 func _fire_wave(f: Realm.Fighter) -> void:
+	if not _does("wave", f): return
 	var w := {"kind": "spiral", "u": DemonRoad.SPIRAL, "hit": {}, "by": f, "node": null}
 	if rm.en != null:
 		var m := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(3.6, 0.75, 1.4); m.mesh = bm; m.material_override = _mat("wave", Color(1.0, 0.4, 0.05, 0.85)); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -640,7 +700,7 @@ func _baal(f: Realm.Fighter, dt: float) -> void:
 	b.crash = maxf(0.0, float(b.get("crash", 0.0)) - dt)
 	var ph := int(b.phase); var fr := f.hp / f.max_hp
 	# the barrier (phase 1) mends when he is left alone a while
-	if ph == 1 and float(b.calm) > float(B.barrier_wait): f.shield = minf(float(KINDS.baal.shield), f.shield + float(B.barrier_regen) * dt)
+	if ph == 1 and float(b.calm) > float(B.barrier_wait): f.shield = minf(cap(f), f.shield + float(B.barrier_regen) * _more() * dt)
 	_binds_tick(f, dt)
 	if ph == 1 and fr <= float(B.phase2): _baal_rise(f); return
 	if ph == 2 and fr <= float(B.phase3): _baal_fall(f); return
@@ -682,16 +742,14 @@ func _baal(f: Realm.Fighter, dt: float) -> void:
 		"claw":
 			f.vel = Vector3.ZERO
 			if float(b.st) >= float(B.claw_wind) / rage:
-				b.state = "idle"; Snd.play("rd_swing_big", 1.1, f.feet_mid())
-				for e: Realm.Fighter in rm.kit.arc(f, float(B.claw_reach), float(B.claw_arc)): rm.hurt(e, float(B.claw_dmg), "physical", f, {"melee": true, "src": "claw"})
+				b.state = "idle"; _claw(f)
 			return
 		"sword":
 			f.vel = Vector3.ZERO
 			var n := int(b.swings)
 			if float(b.st) >= float(b.next):
 				if n < 2:
-					Snd.play("rd_swing_big", 1.2, f.feet_mid())
-					for e: Realm.Fighter in rm.kit.arc(f, float(B.sword_reach), 1.3): rm.hurt(e, float(B.sword_dmg), "fire", f, {"melee": true, "src": "magma"})
+					_sword(f)
 					b.swings = n + 1; b.next = float(b.st) + (0.7 if n == 0 else 0.9) / rage
 				else:
 					_magma_ring(f); b.state = "idle"
@@ -709,31 +767,45 @@ func _baal(f: Realm.Fighter, dt: float) -> void:
 	else: f.vel = Vector3.ZERO
 
 ## the triple fan: a spread of fireballs over 120 degrees before him (a dagger turns one back: it strips 400 of his barrier)
-func _fan(f: Realm.Fighter) -> void:
-	var B := BAAL; var n := int(B.fan_n); var fwd := Vector3(f.aim.x, 0, f.aim.z).normalized()
+func _fan(f: Realm.Fighter, from_ = null, way = null) -> void:
+	var at: Vector3 = f.pos if from_ == null else from_; var fwd: Vector3 = Vector3(f.aim.x, 0, f.aim.z).normalized() if way == null else way
+	if not _does("fan", f, [at, fwd]): return
+	var B := BAAL; var n := int(B.fan_n)
 	for i in n:
 		var a := deg_to_rad(-float(B.fan_arc) * 0.5 + float(B.fan_arc) * i / maxf(1.0, n - 1.0))
 		var d := fwd.rotated(Vector3.UP, a)
-		var from := f.pos + Vector3(0, f.H * 0.55, 0) + d * (f.R + 0.6)
-		rm.kit.shoot({"kind": "hfire", "pos": from, "vel": (d + Vector3(0, -0.12, 0)).normalized() * float(B.fan_speed), "dmg": float(B.fan_dmg), "elem": "fire", "team": f.team, "by": f, "r": 0.3, "life": 2.4,
-			"turned_dmg": float(B.fan_dmg) * 2.0, "turned_cut": float(B.turned_cut), "size": Vector3(0.5, 0.5, 0.5), "col": Color(1.0, 0.35, 0.08, 1.0)})
+		var from := at + Vector3(0, f.H * 0.55, 0) + d * (f.R + 0.6)
+		var s := {"kind": "hfire", "pos": from, "vel": (d + Vector3(0, -0.12, 0)).normalized() * float(B.fan_speed), "elem": "fire", "team": f.team, "by": f}; s.merge(flies("hfire")); rm.kit.shoot(s)
 	Snd.play("rd_fan", 1.0, f.eye_at())
+func _claw(f: Realm.Fighter) -> void:
+	if not _does("claw", f): return
+	Snd.play("rd_swing_big", 1.1, f.feet_mid())
+	for e: Realm.Fighter in rm.kit.arc(f, float(BAAL.claw_reach), float(BAAL.claw_arc)): rm.hurt(e, float(BAAL.claw_dmg), "physical", f, {"melee": true, "src": "claw"})
+## the magma sword's first two blows (the third: _magma_ring)
+func _sword(f: Realm.Fighter) -> void:
+	if not _does("sword", f): return
+	Snd.play("rd_swing_big", 1.2, f.feet_mid())
+	for e: Realm.Fighter in rm.kit.arc(f, float(BAAL.sword_reach), 1.3): rm.hurt(e, float(BAAL.sword_dmg), "fire", f, {"melee": true, "src": "magma"})
 
 ## the binding chains: two of the party tied to the stakes at the edge; four seconds to break each, or be dragged over
 func _bind(f: Realm.Fighter) -> void:
-	var b := f.brain; var B := BAAL
 	var cands: Array = rm.all.filter(func(e): return e.alive and e.team != f.team and not is_mon(e))
 	cands.shuffle()
-	for v: Realm.Fighter in cands.slice(0, 2):
-		var stake: Vector3 = road.stakes[0]
-		for s: Vector3 in road.stakes:
-			if s.distance_to(v.pos) < stake.distance_to(v.pos): stake = s
-		var mid := (v.pos + stake) * 0.5 + Vector3(0, 1.0, 0)
-		var th := rm.kit.add_thing({"kind": "chain", "team": "them", "pos": mid - Vector3(0, 0.6, 0), "r": 0.9, "h": 1.4, "hp": float(B.bind_hp), "max": float(B.bind_hp), "made": true, "label": "구속의 혈약 사슬", "node": gem("chain", mid)})
-		var q := {"v": v, "stake": stake, "t": float(B.bind_t), "thing": th, "line": line(v.feet_mid(), stake + Vector3(0, 1.0, 0), float(B.bind_t) + 0.5, Color(0.9, 0.1, 0.2, 0.9), 0.12)}
-		(b.binds as Array).push_back(q)
-		Snd.play("rd_chain", 1.0, v.feet_mid())
+	for v: Realm.Fighter in cands.slice(0, roundi(2.0 * _more())):
+		var k := 0
+		for i in road.stakes.size():
+			if road.stakes[i].distance_to(v.pos) < road.stakes[k].distance_to(v.pos): k = i
+		_chain(f, v, k)
 	mode.boss_says(f, "구속의 혈약 사슬 · 4초 안에 사슬을 끊으세요 (물리 공격이 잘 듭니다)")
+func _chain(f: Realm.Fighter, v: Realm.Fighter, k: int) -> void:
+	if not _does("chain", f, [v, k]): return
+	var B := BAAL; var stake: Vector3 = road.stakes[k]; var hp := float(B.bind_hp) * _us() / _more()   # (as many of the party to each chain as ever)
+	var mid := (v.pos + stake) * 0.5 + Vector3(0, 1.0, 0)
+	var th := rm.kit.add_thing({"kind": "chain", "team": "them", "pos": mid - Vector3(0, 0.6, 0), "r": 0.9, "h": 1.4, "hp": hp, "max": hp, "made": true, "label": "구속의 혈약 사슬", "node": gem("chain", mid)})
+	th.tag = "chain%d" % (rm.co.no_of(v) if rm.co != null else v.id); th.troops = _us()
+	var q := {"v": v, "stake": stake, "t": float(B.bind_t), "thing": th, "line": line(v.feet_mid(), stake + Vector3(0, 1.0, 0), float(B.bind_t) + 0.5, Color(0.9, 0.1, 0.2, 0.9), 0.12)}
+	(f.brain.binds as Array).push_back(q)
+	Snd.play("rd_chain", 1.0, v.feet_mid())
 
 func _binds_tick(f: Realm.Fighter, dt: float) -> void:
 	var b := f.brain
@@ -743,16 +815,30 @@ func _binds_tick(f: Realm.Fighter, dt: float) -> void:
 		q.t = float(q.t) - dt
 		var ln: Dictionary = q.line; ln.a = v.feet_mid(); ln.t = 0.3; _line_place(ln)
 		if float(th.hp) <= 0.0 or not v.alive:
-			ln.t = 0.0; b.binds.remove_at(i)
-			if v.alive: Snd.play("rd_shatter", 0.9, v.feet_mid()); mode.gimmick("chain_break")
+			if _leads(): _freed(f, v)
 			continue
 		th.pos = (v.pos + (q.stake as Vector3)) * 0.5 + Vector3(0, 0.4, 0)
 		rm.slow(v, "bind", float(BAAL.bind_slow), 0.2)
-		if float(q.t) <= 0.0:   # dragged over the edge, into the lava
-			ln.t = 0.0; th.hp = 0.0; b.binds.remove_at(i)
-			var out := Vector3(v.pos.x - DemonRoad.AC.x, 0, v.pos.z - DemonRoad.AC.y).normalized()
-			rm.slay(v, f, {"src": "bind"}); mode.boss_says(f, Races.josa(str(Races.R[v.race].name if Races.R.has(v.race) else v.name), "이가") + " 사슬에 끌려 용암 심연으로 떨어졌습니다")
-			if rm.fx != null: rm.fx.puff(v.pos + out * 3.0, 6, 1.0, 1.2)
+		if float(q.t) <= 0.0 and _leads(): _dragged(f, v)
+## the chain on someone out of the list of them (none: {})
+func _unbind(f: Realm.Fighter, v: Realm.Fighter) -> Dictionary:
+	var L: Array = f.brain.get("binds", [])
+	for i in range(L.size() - 1, -1, -1):
+		if L[i].v == v: var q: Dictionary = L[i]; q.line.t = 0.0; L.remove_at(i); return q
+	return {}
+func _freed(f: Realm.Fighter, v: Realm.Fighter) -> void:
+	if not _does("freed", f, [v]): return
+	var q := _unbind(f, v)
+	if not q.is_empty(): q.thing.hp = 0.0
+	if v.alive: Snd.play("rd_shatter", 0.9, v.feet_mid()); mode.gimmick("chain_break")
+## dragged over the edge, into the lava
+func _dragged(f: Realm.Fighter, v: Realm.Fighter) -> void:
+	if not _does("dragged", f, [v]): return
+	var q := _unbind(f, v)
+	if not q.is_empty(): q.thing.hp = 0.0
+	var out := Vector3(v.pos.x - DemonRoad.AC.x, 0, v.pos.z - DemonRoad.AC.y).normalized()
+	rm.slay(v, f, {"src": "bind"}); mode.boss_says(f, Races.josa(called(v), "이가") + " 사슬에 끌려 용암 심연으로 떨어졌습니다")
+	if rm.fx != null: rm.fx.puff(v.pos + out * 3.0, 6, 1.0, 1.2)
 
 ## the sulfur rifts: red cracks over four tenths of the floor (the paper's); 1.8 s later they burst. They keep off the
 ## cooling circles, where the burn they leave goes out. The floor is counted in cells a metre square: one rift after
@@ -783,6 +869,10 @@ func _rifts(f: Realm.Fighter) -> void:
 		if best == Vector2.INF or gain < 8: break
 		for cell: Vector2i in best_cells: hit[cell] = true
 		placed.push_back(Vector3(DemonRoad.AC.x + best.x, DemonRoad.A_Y, DemonRoad.AC.y + best.y))
+	_rift(f, PackedVector3Array(placed)); mode.boss_says(f, "유황 균열 · 붉은 금 밖으로! 화상은 냉각의 흑요석 진에서 꺼집니다")
+func _rift(f: Realm.Fighter, placed: PackedVector3Array) -> void:
+	if not _does("rifts", f, [placed]): return
+	var B := BAAL
 	for p: Vector3 in placed:
 		var at := p
 		ring(at, float(B.rift_r), float(B.rift_warn), Color(1.0, 0.15, 0.05, 0.55), func() -> void:
@@ -791,10 +881,11 @@ func _rifts(f: Realm.Fighter) -> void:
 			for e: Realm.Fighter in rm.all:
 				if e.alive and e.team != f.team and not is_mon(e) and Vector2(e.pos.x - at.x, e.pos.z - at.z).length() < float(B.rift_r) and absf(e.pos.y - at.y) < 1.6:
 					rm.hurt(e, float(B.rift_dmg), "fire", f, {"aoe": true, "src": "rift"}); rm.burn(e, float(B.rift_burn), float(B.rift_burn_t), f, "rift"))
-	Snd.play("rd_crack", 1.0, f.feet_mid()); mode.boss_says(f, "유황 균열 · 붉은 금 밖으로! 화상은 냉각의 흑요석 진에서 꺼집니다")
+	Snd.play("rd_crack", 1.0, f.feet_mid())
 
 ## phase 2 begins: wings out, up into the air, three of the six pillars broken
 func _baal_rise(f: Realm.Fighter) -> void:
+	if not _does("rise", f): return
 	var b := f.brain
 	b.phase = 2; b.state = "rise"; b.st = 0.0; b.air = true; f.inv = 2.6; f.shield = 0.0
 	for q: Dictionary in b.binds: (q.thing as Dictionary).hp = 0.0; (q.line as Dictionary).t = 0.0
@@ -805,6 +896,7 @@ func _baal_rise(f: Realm.Fighter) -> void:
 
 ## phase 3 begins: down onto the floor with a slam; the rest of the pillars and the rim are gone
 func _baal_fall(f: Realm.Fighter) -> void:
+	if not _does("fall", f): return
 	var b := f.brain
 	b.phase = 3; b.state = "slam"; b.st = 0.0; b.air = false; f.inv = 2.4
 	for c: Dictionary in b.cores: c.hp = 0.0
@@ -821,6 +913,7 @@ func _baal_fall(f: Realm.Fighter) -> void:
 
 ## the eclipse of doom: he kneels in the middle; twelve seconds (more for each bomb that cools him) to bring him down
 func _eclipse(f: Realm.Fighter) -> void:
+	if not _does("eclipse", f): return
 	var b := f.brain
 	b.ecl = true; b.state = "eclipse"; b.cast = float(mode.eclipse_time()); b.st = 0.0   # (12 s; the Abyssal's 9)
 	f.pos = Vector3(DemonRoad.AC.x, DemonRoad.A_Y, DemonRoad.AC.y)
@@ -849,7 +942,9 @@ func _meteors(f: Realm.Fighter, dt: float) -> void:
 	else:
 		var a := randf() * TAU; var r := sqrt(randf()) * (DemonRoad.AR - 2.0)
 		at = Vector3(DemonRoad.AC.x + cos(a) * r, DemonRoad.A_Y, DemonRoad.AC.y + sin(a) * r)
-	var from := f.pos + Vector3(0, f.H * 0.6, 0)
+	_meteor(f, at, f.pos + Vector3(0, f.H * 0.6, 0))
+func _meteor(f: Realm.Fighter, at: Vector3, from: Vector3) -> void:
+	if not _does("meteor", f, [at, from]): return
 	ring(at, float(BAAL.meteor_r), float(BAAL.meteor_warn), Color(1.0, 0.4, 0.05, 0.5), func() -> void:
 		Snd.play("rd_meteor", 0.9, at)
 		if rm.look != null: rm.look.burst(at + Vector3(0, 0.2, 0), float(BAAL.meteor_r), "fire")
@@ -865,9 +960,18 @@ func _drain_start(f: Realm.Fighter) -> void:
 	for e: Realm.Fighter in rm.all:
 		if e.alive and not is_mon(e) and e.team != f.team and e.dealt > most: best = e; most = e.dealt
 	if best == null: b.drain_t = 3.0; return
-	b.drain = {"v": best, "t": float(BAAL.drain_t), "line": line(f.eye_at(), best.feet_mid(), float(BAAL.drain_t), Color(1.0, 0.05, 0.15, 0.9), 0.14)}
-	b.drain_t = float(BAAL.drain_cd); Snd.play("rd_drain", 1.0, best.feet_mid())
-	mode.boss_says(f, "영혼 흡수 광선 · %s, 석주 뒤로 숨거나 연막탄 속으로!" % (Races.R[best.race].name if Races.R.has(best.race) else best.name))
+	b.drain_t = float(BAAL.drain_cd); _drain_on(f, best)
+	mode.boss_says(f, "영혼 흡수 광선 · %s, 석주 뒤로 숨거나 연막탄 속으로!" % called(best))
+func _drain_on(f: Realm.Fighter, v: Realm.Fighter) -> void:
+	if not _does("drain", f, [v]): return
+	f.brain.drain = {"v": v, "t": float(BAAL.drain_t), "line": line(f.eye_at(), v.feet_mid(), float(BAAL.drain_t), Color(1.0, 0.05, 0.15, 0.9), 0.14)}
+	Snd.play("rd_drain", 1.0, v.feet_mid())
+func _drain_off(f: Realm.Fighter, broken: bool) -> void:
+	if not _does("drained", f, [broken]): return
+	var b := f.brain
+	if not b.has("drain"): return
+	var v: Realm.Fighter = b.drain.v; b.drain.line.t = 0.0; b.erase("drain")
+	if broken and v.alive: Snd.play("rd_break", 0.9, v.feet_mid()); mode.gimmick("drain_break")
 
 func _drain(f: Realm.Fighter, dt: float) -> void:
 	var b := f.brain
@@ -877,27 +981,28 @@ func _drain(f: Realm.Fighter, dt: float) -> void:
 	var from := f.eye_at()
 	var broken: bool = not v.alive or not Phys.line_of_sight(from, v.feet_mid()) or rm.kit.smoked(from, v.feet_mid()) or rm.kit.in_smoke(v.feet_mid())
 	if broken or float(q.t) <= 0.0:
-		ln.t = 0.0; b.erase("drain")
-		if broken and v.alive: Snd.play("rd_break", 0.9, v.feet_mid()); mode.gimmick("drain_break")
+		if _leads(): _drain_off(f, broken)
 		return
 	ln.a = from; ln.b = v.feet_mid(); ln.t = 0.3; _line_place(ln)
 	rm.hurt(v, float(BAAL.drain_dps) * dt, "fire", f, {"dot": true, "fixed": true, "src": "drain"})
-	f.shield = minf(float(KINDS.baal.shield), f.shield + float(BAAL.drain_heal) * dt)
+	f.shield = minf(cap(f), f.shield + float(BAAL.drain_heal) * _more() * dt)
 
 ## the abyssal sun: he charges a great ball of fire over his head and calls four imps; break the two cores on his wings in
 ## time and he crashes onto the floor, reeling (half as much again from every blow); else the sun comes down on you all
 func _sun_start(f: Realm.Fighter) -> void:
+	if not _does("sun", f): return
 	var b := f.brain; var B := BAAL
 	b.sun = float(B.sun_t); b.suns = int(b.suns) + 1
 	b.erase("shower")
 	if b.has("drain"): ((b.drain as Dictionary).line as Dictionary).t = 0.0; b.erase("drain")
-	var made := []
+	var made := []; var hp := float(B.core_hp) * _more()
 	for s: float in [-1.0, 1.0]:
-		var th := rm.kit.add_thing({"kind": "wcore", "team": "them", "pos": f.pos + Vector3(s * float(B.core_out), f.H * 0.7, 0), "r": 0.8, "h": 1.2, "hp": float(B.core_hp), "max": float(B.core_hp), "made": false, "label": "보라색 비전 코어", "side": s, "node": gem("wcore", f.pos)})
-		made.push_back(th)
+		var th := rm.kit.add_thing({"kind": "wcore", "team": "them", "pos": f.pos + Vector3(s * float(B.core_out), f.H * 0.7, 0), "r": 0.8, "h": 1.2, "hp": hp, "max": hp, "made": false, "label": "보라색 비전 코어", "side": s, "node": gem("wcore", f.pos)})
+		th.tag = "wcore%d" % made.size(); th.troops = _us(); made.push_back(th)
 	b.cores = made
-	for i in int(B.imps):
-		var a := i * TAU / float(B.imps) + 0.4
+	var imps := roundi(int(B.imps) * _more()) if _leads() else 0   # (협동: each is told of as it comes)
+	for i in imps:
+		var a := i * TAU / imps + 0.4
 		var p := Vector3(DemonRoad.AC.x + cos(a) * 12.0, DemonRoad.A_Y + 2.5, DemonRoad.AC.y + sin(a) * 12.0)
 		var imp := make("imp", p, 4, {"woken": true, "awake": true, "extra": true}); imp.brain.awake = true
 		if rm.look != null: rm.look.summoned(p - Vector3(0, 2.5, 0), "demon")
@@ -907,26 +1012,35 @@ func _sun_start(f: Realm.Fighter) -> void:
 func _sun(f: Realm.Fighter, dt: float) -> void:
 	var b := f.brain
 	if not b.has("sun"): return
-	for c: Dictionary in b.cores:   # (the cores ride on his wings)
-		c.pos = f.pos + Vector3(float(c.side) * float(BAAL.core_out), f.H * 0.7, 0)
+	_ride(f)
 	var up := (b.cores as Array).filter(func(c): return float(c.hp) > 0.0).size()
-	if up == 0:   # both broken: he comes down
-		b.erase("sun"); b.cores = []; b.crash = float(BAAL.crash_t)
-		Snd.play("rd_crash", 1.3, f.feet_mid()); mode.boss_says(f, "코어 파괴! 바알이 추락합니다 · 5초 동안 받는 피해 +50%")
-		mode.gimmick("cores_down")
-		return
+	if up == 0: _crash(f); return
 	b.sun = float(b.sun) - dt
-	if float(b.sun) <= 0.0:   # the sun comes down
-		b.erase("sun")
-		for c: Dictionary in b.cores: c.hp = 0.0
-		b.cores = []
-		var from := f.pos + Vector3(0, f.H + 2.0, 0)
-		Snd.play("rd_sun_fall", 1.4, from)
-		if rm.look != null: rm.look.burst(Vector3(DemonRoad.AC.x, DemonRoad.A_Y + 0.3, DemonRoad.AC.y), DemonRoad.AR, "fire")
-		for e: Realm.Fighter in rm.all:
-			if e.alive and not is_mon(e) and e.team != f.team and not rm.kit.domed(e, from): rm.hurt(e, float(BAAL.sun_dmg), "fire", f, {"aoe": true, "src": "sun", "from": from})
-		mode.boss_says(f, "심연의 태양이 떨어졌습니다")
-		mode.gimmick("sun_fell")
+	if float(b.sun) <= 0.0: _sun_fall(f)
+## the cores ride on his wings
+func _ride(f: Realm.Fighter) -> void:
+	for c: Dictionary in f.brain.get("cores", []): c.pos = f.pos + Vector3(float(c.side) * float(BAAL.core_out), f.H * 0.7, 0)
+## both of them broken: he comes down
+func _crash(f: Realm.Fighter) -> void:
+	if not _does("crash", f): return
+	var b := f.brain
+	for c: Dictionary in b.cores: c.hp = 0.0
+	b.erase("sun"); b.cores = []; b.crash = float(BAAL.crash_t)
+	Snd.play("rd_crash", 1.3, f.feet_mid()); mode.boss_says(f, "코어 파괴! 바알이 추락합니다 · 5초 동안 받는 피해 +50%")
+	mode.gimmick("cores_down")
+## ...or the sun comes down on you all
+func _sun_fall(f: Realm.Fighter) -> void:
+	if not _does("sunfall", f): return
+	var b := f.brain; b.erase("sun")
+	for c: Dictionary in b.cores: c.hp = 0.0
+	b.cores = []
+	var from := f.pos + Vector3(0, f.H + 2.0, 0)
+	Snd.play("rd_sun_fall", 1.4, from)
+	if rm.look != null: rm.look.burst(Vector3(DemonRoad.AC.x, DemonRoad.A_Y + 0.3, DemonRoad.AC.y), DemonRoad.AR, "fire")
+	for e: Realm.Fighter in rm.all:
+		if e.alive and not is_mon(e) and e.team != f.team and not rm.kit.domed(e, from): rm.hurt(e, float(BAAL.sun_dmg), "fire", f, {"aoe": true, "src": "sun", "from": from})
+	mode.boss_says(f, "심연의 태양이 떨어졌습니다")
+	mode.gimmick("sun_fell")
 
 ## phase 3: the furnace about him (9 m): it burns, and what mends there mends half as much (Realm.heal asks ModeRaid)
 func _aura(f: Realm.Fighter, dt: float) -> void:
@@ -943,8 +1057,10 @@ func in_furnace(v: Realm.Fighter) -> bool:
 	return false
 
 ## the third blow: a ring of lava running out over the whole altar, knee high; over it with a jump, or through it in a blink
-func _magma_ring(f: Realm.Fighter) -> void:
-	var w := {"kind": "ring", "r": 2.0, "at": Vector3(f.pos.x, DemonRoad.A_Y, f.pos.z), "hit": {}, "by": f, "node": null}
+func _magma_ring(f: Realm.Fighter, from = null) -> void:
+	var at: Vector3 = Vector3(f.pos.x, DemonRoad.A_Y, f.pos.z) if from == null else from
+	if not _does("ring", f, [at]): return
+	var w := {"kind": "ring", "r": 2.0, "at": at, "hit": {}, "by": f, "node": null}
 	if rm.en != null:
 		var m := MeshInstance3D.new(); var tm := TorusMesh.new(); tm.inner_radius = 0.9; tm.outer_radius = 1.0; tm.rings = 48; tm.ring_segments = 6; m.mesh = tm
 		m.material_override = _mat("mring", Color(1.0, 0.4, 0.05, 0.9)); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _root().add_child(m); w.node = m

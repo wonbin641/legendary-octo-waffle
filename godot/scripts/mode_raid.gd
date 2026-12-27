@@ -13,8 +13,6 @@ extends RealmMode
 
 const REVIVES := 10                 # the party's comebacks, shared (the paper's Normal)
 const BACK := 8.0                   # a fallen one is back at the last checkpoint this long after
-const WATCH_CD := 0.3               # (looking on, a key held down: not a blur of bodies)
-const WATCH_AT := 1.5               # you fell for good: this long after, the view goes to one of the others still standing
 const BLESS := {"r": 3.6, "mul": 1.15, "t": 90.0}   # the camp's circle: 15% more from whoever stepped in it, for a minute and a half
 const CRATE := {"r": 2.4, "cd": 20.0}              # a supply crate: the weapon loaded and the bombs back (each of you once every 20 s)
 const CARD_COL := {"karnok": Color("ffb43a"), "baal": Color("ff3b4a")}   # (their names, shown big as they wake: the tower's keeper, the abyss's lord)
@@ -60,11 +58,9 @@ var crate_t := {}; var lift_t := {}; var cool_t := {}
 var gone := {}                      # fighter id -> seconds till a fallen demon is off the field
 var outcome := ""; var rank := ""
 var boss_up: Realm.Fighter = null   # the lord whose bar is at the top of the screen
-var _watch_cd := 0.0; var _watch_t := 0.0
 var _said := {}                     # what a lord said last, and when (said once in a while, not every frame)
 var _cp_said := 0
 
-func party() -> Array: return rm.all.filter(func(f: Realm.Fighter) -> bool: return f.team == "us")
 func demons() -> Array: return rm.all.filter(func(f: Realm.Fighter) -> bool: return Fiends.is_mon(f))
 ## the one the others go with: you, while you stand; else the first of the party standing
 func leader() -> Realm.Fighter:
@@ -79,6 +75,7 @@ func left_in(sec: int) -> int:
 	return n
 
 func lineup() -> bool: return false     # (the party is made here: one of each people)
+func looks_on() -> bool: return true
 func relics() -> bool: return true      # (the legendary relics are the raid's)
 func own_graph() -> bool: return true   # (the road's own waypoints)
 func clears() -> bool: return true      # (a win is the stage cleared)
@@ -120,7 +117,7 @@ func update(dt: float) -> void:
 		if phase_t <= 0.0: set_phase("end"); rm.finish(outcome == "won")
 		return
 	if phase != "fight": return
-	clock += dt; _watch_cd = maxf(0.0, _watch_cd - dt)
+	clock += dt
 	_look_on(dt)
 	for id in gone.keys():   # (a fallen demon's body is gone a moment after: off the field)
 		gone[id] = float(gone[id]) - dt
@@ -132,44 +129,13 @@ func update(dt: float) -> void:
 	_seals()
 	if outcome == "": _decide()
 
-## you down for good (no comeback left) and others of the party standing: the view goes to one of them, and on to the next as
-## that one falls; Tab: the next one standing, 1 to 4: that one (the four peoples' order). You take over nobody: stage 6's
-## law, you are the people you swore to
-func out_for_good() -> bool: return rm.me != null and not rm.me.alive and rm.me.back_t <= 0.0
-func watching() -> bool: return rm != null and rm.watched != null
-func _look_on(dt: float) -> void:
-	if not out_for_good():
-		_watch_t = 0.0
-		if rm.watched != null: rm.look_on(null)
-		return
-	if rm.watched == null or not rm.watched.alive:
-		_watch_t += dt
-		if _watch_t >= WATCH_AT: _watch_t = 0.0; watch_next()
-		return
-	_watch_t = 0.0
-	if rm.press.has("watch"): watch_next()
-	for i in 4:
-		if rm.press.has("watch_%d" % i):
-			var p := party()
-			if i < p.size(): watch(p[i])
-
-func watch_next() -> bool:
-	var p := party(); var i := p.find(rm.watched if rm.watched != null else rm.me)
-	for k in range(1, p.size() + 1):
-		var f: Realm.Fighter = p[(i + k) % p.size()]
-		if f.alive: return watch(f)
-	return false
-
-func watch(f: Realm.Fighter) -> bool:
-	if f == null or _watch_cd > 0.0 or f == rm.watched or f.me or not f.alive or not out_for_good(): return false
-	rm.look_on(f); _watch_cd = WATCH_CD; Snd.play("rd_switch", 0.7)
-	return true
-
 ## where the party has got to (the checkpoint moves on with whoever is farthest along); the lava takes whoever is in it
 func _where() -> void:
 	for f: Realm.Fighter in rm.all:
 		if not f.alive: continue
-		if f.pos.y < LAVA_Y: _lava(f); continue
+		if f.pos.y < LAVA_Y:
+			if rm.co == null or rm.co.rules(f): _lava(f)   # (협동: each copy sees to its own)
+			continue
 		if Fiends.is_mon(f): continue
 		var s := DemonRoad.section_of(f.pos)
 		if s > cp:
@@ -229,7 +195,7 @@ func _lift(f: Realm.Fighter, up: float, toward = null) -> void:
 		var gap := Vector3((toward as Vector3).x - f.pos.x, 0, (toward as Vector3).z - f.pos.z)
 		side = gap.normalized() * minf(12.0, gap.length() / (up / 19.0)) if gap.length() > 0.5 else Vector3.ZERO
 	if f.me and rm.player != null: rm.player.launch(Vector3(side.x if toward is Vector3 else rm.player.vel.x, up, side.z if toward is Vector3 else rm.player.vel.z))
-	else:
+	elif not f.brain.has("pal"):
 		f.vy = up; f.pos.y += 0.06; f.grounded = false
 		if toward is Vector3: f.leaping = true; f.vel = side; f.brain.fling = true   # (one of the others: carried across by the throw, as an orc's bound)
 	if rm.fx != null:
@@ -252,13 +218,14 @@ func _core(_dt: float) -> void:
 		if f.alive and Vector2(f.pos.x - at.x, f.pos.z - at.z).length() < CORE_R and absf(f.pos.y - at.y) < 2.5: _take_core(f); return
 
 func _take_core(by: Realm.Fighter) -> void:
+	if rm.co != null and not rm.co.does("core", by): return
 	core_taken = true
 	if core.has("node") and is_instance_valid(core.node): (core.node as Node).queue_free()
 	for f: Realm.Fighter in party(): f.gauge = float(Races.GAUGE.max); f.shards += int(SHARDS.core)
 	shop_ai()
 	if rm.look != null: rm.look.burst(ALTAR_B + Vector3(0, 1.0, 0), 3.0, "arcane")
 	Snd.play("rd_core", 1.2, ALTAR_B)
-	if rm.game != null: rm.game.say_banner("타락한 마력 핵", "%s 챙겼습니다 · 파티 전원 비기 게이지 100%% · 마력 파편 +%d · 곁의 룬 제단이 깨어났습니다 (B)" % [Races.josa(str(Races.R[by.race].name), "이가"), int(SHARDS.core)], 3.2)
+	if rm.game != null: rm.game.say_banner("타락한 마력 핵", "%s 챙겼습니다 · 파티 전원 비기 게이지 100%% · 마력 파편 +%d · 곁의 룬 제단이 깨어났습니다 (B)" % [Races.josa(fiends.called(by), "이가"), int(SHARDS.core)], 3.2)
 	rm.note(["core", by.id])
 
 ## a section won: whoever of the party stands is whole again, the fire on him out (the comebacks are for the fallen)
@@ -271,13 +238,15 @@ func _breather() -> void:
 ## a section's demons all down: its seal lifts (the tower's with Karnok)
 func _seals() -> void:
 	for s in [1, 2]:
-		if cleared.has(s) or left_in(s) > 0: continue
-		cleared[s] = true
-		if road != null: road.open_seal(s)
-		_breather()
-		Snd.play("rd_seal", 1.0); rm.duck_t = maxf(rm.duck_t, 1.0); rm.music_break += 1
-		if rm.game != null: rm.game.say_banner(str(SECTIONS[s]) + " 제압", "봉인이 풀렸습니다 · 다음: " + str(SECTIONS[s + 1]), 2.6)
-		rm.note(["sealed", s])
+		if not cleared.has(s) and left_in(s) == 0: _open(s)
+func _open(s: int) -> void:
+	if rm.co != null and not rm.co.does("seal", null, [s]): return
+	cleared[s] = true
+	if road != null: road.open_seal(s)
+	_breather()
+	Snd.play("rd_seal", 1.0); rm.duck_t = maxf(rm.duck_t, 1.0); rm.music_break += 1
+	if rm.game != null: rm.game.say_banner(str(SECTIONS[s]) + " 제압", "봉인이 풀렸습니다 · 다음: " + str(SECTIONS[s + 1]), 2.6)
+	rm.note(["sealed", s])
 
 func _decide() -> void:
 	var up := 0; var coming := 0
@@ -287,9 +256,9 @@ func _decide() -> void:
 	if up == 0 and coming == 0: _end("lost")
 
 func _end(how: String) -> void:
-	if outcome != "": return
+	if outcome != "" or (rm.co != null and not rm.co.does("end", null, [how, rank_now() if how == "won" else ""])): return
 	outcome = how; won = "us" if how == "won" else "them"
-	if how == "won":
+	if how == "won" and (rm.co == null or rm.co.leads()):   # (협동: the rank and the spoils are the host's to reckon; the others are told the rank)
 		rank = rank_now()
 		if Store.no_record(): spoils = []   # (invincible on a difficulty won before, without developer mode: no rank kept, no spoils; 1.51.0)
 		else:
@@ -306,16 +275,18 @@ func _end(how: String) -> void:
 		else: rm.game.say_banner("토벌 실패", "파티가 모두 쓰러졌습니다" if eclipse_kill != -2.0 else "종말의 일식이 완성되었습니다", 3.0)
 	rm.note(["raid", how, rank])
 
+func _few(k: String) -> bool: return deaths <= roundi(int(RANK[k].deaths) * (rm.co.tough() if rm.co != null else 1.0))   # (협동: as many more falls as there are demons)
 ## the rank, as it stands: S, A, B or C (the paper's Normal)
 func rank_now() -> String:
 	var ecl_ok := eclipse_t0 < 0.0 or (eclipse_kill >= 0.0 and eclipse_kill <= float(RANK.A.eclipse))
-	if clock <= float(RANK.S.t) and deaths <= int(RANK.S.deaths) and parries >= 2 and cores_first: return "S"
-	if clock <= float(RANK.A.t) and deaths <= int(RANK.A.deaths) and ecl_ok: return "A"
-	if clock <= float(RANK.B.t) and deaths <= int(RANK.B.deaths): return "B"
+	if clock <= float(RANK.S.t) and _few("S") and parries >= 2 and cores_first: return "S"
+	if clock <= float(RANK.A.t) and _few("A") and ecl_ok: return "A"
+	if clock <= float(RANK.B.t) and _few("B"): return "B"
 	return "C"
 
 # ---------------- the lords' moments (Fiends tells) ----------------
 func boss_awake(f: Realm.Fighter) -> void:
+	if rm.co != null and not rm.co.does("awake", f): return
 	boss_up = f; rm.duck_t = maxf(rm.duck_t, 1.6); rm.music_break += 1
 	Snd.play("rd_boss", 1.2)
 	if rm.game != null: rm.game.say_banner(str(f.name), "탑의 나선 계단을 지키는 사슬 집행관 · 결계 수정이 보호막을 채웁니다" if Fiends.kind_of(f) == "karnok" else "심연의 제단의 주인 · 석주 뒤에 숨고, 냉각진에서 화상을 끄세요", 3.0)
@@ -324,8 +295,10 @@ func boss_awake(f: Realm.Fighter) -> void:
 
 ## what a lord's move asks of you, on the screen (the same words not again within six seconds)
 func boss_says(f: Realm.Fighter, text: String) -> void:
-	if float(_said.get(text, -99.0)) > clock - 6.0: return
-	_said[text] = clock
+	if rm.co == null or rm.co.leads():
+		if float(_said.get(text, -99.0)) > clock - 6.0: return
+		_said[text] = clock
+	if rm.co != null and not rm.co.does("says", f, [text]): return
 	if rm.game != null: rm.game.say_banner(str(f.name) if f != null else "", text, 2.4)
 
 func boss_phase(_n: int) -> void: rm.duck_t = maxf(rm.duck_t, 1.4); rm.music_break += 1
@@ -334,6 +307,7 @@ func eclipse_start() -> void: eclipse_t0 = clock; rm.duck_t = maxf(rm.duck_t, 2.
 
 ## the eclipse completed: the top of the tower is gone, and the party with it
 func eclipse_done() -> void:
+	if rm.co != null and not rm.co.does("doom", baal): return
 	eclipse_kill = -2.0; revives = 0
 	for f: Realm.Fighter in party():
 		if f.alive: f.inv = 0.0; f.phased_t = 0.0; rm.slay(f, baal, {"src": "eclipse"})
@@ -349,6 +323,7 @@ func gimmick(what: String) -> void:
 
 func struck(s: Dictionary, who: Realm.Fighter) -> void:
 	if who == karnok and karnok != null and s.get("turned", false) and str(s.kind) == "jav":
+		if rm.co != null and not rm.co.parried(who): return
 		parries += 1; Snd.play("rd_parry_hit", 1.0, who.feet_mid())
 		if rm.game != null: rm.game.say_feed("카르녹의 투창을 되돌려 맞혔습니다 · 고정 피해 %d · 보호막 -%d (%d번째)" % [int(Fiends.KARNOK.jav_back), int(Fiends.KARNOK.jav_cut), parries])
 
@@ -358,6 +333,7 @@ func bomb_burst(at: Vector3) -> void:
 # ---------------- falling and coming back ----------------
 func back_time(f: Realm.Fighter) -> float:
 	if Fiends.is_mon(f): return -1.0
+	if rm.co != null and not rm.co.leads(): return BACK if outcome == "" and revives > 0 else -1.0   # (협동: counted on the host's copy)
 	if outcome == "" and revives > 0: revives -= 1; return BACK
 	return -1.0
 func on_down(v: Realm.Fighter, _by: Realm.Fighter) -> void:
@@ -365,15 +341,16 @@ func on_down(v: Realm.Fighter, _by: Realm.Fighter) -> void:
 		gone[v.id] = 2.5
 		var k := Fiends.kind_of(v)
 		var n := int(SHARDS.elite) if k == "beast" else (int(SHARDS.imp) if k == "imp" else int(SHARDS.kill))
+		if rm.co != null and k in ["guard", "sniper", "defender", "imp"]: n = roundi(n / rm.co.tough())   # (협동: more of them, and as much in all)
 		for f: Realm.Fighter in party(): f.shards += n
 		if k == "karnok": _karnok_down(v)
 		elif k == "baal": _baal_down(v)
 		return
-	deaths += 1
+	if rm.co == null or rm.co.leads(): deaths += 1
 	if v.me and rm.game != null and v.back_t <= 0.0 and party().any(func(o: Realm.Fighter) -> bool: return o.alive): rm.game.say_feed("부활 없음 · 동료를 지켜봅니다")
 func down_line(f: Realm.Fighter) -> String:
 	if f.back_t > 0.0: return "%d초 뒤 %s 거점에서 다시 일어납니다 · 남은 부활 %d" % [ceili(f.back_t), str(SECTIONS[cp]), revives]
-	if f.me and rm.watched != null: return "%s 관전 중 · Tab: 다른 동료 · 남은 동료가 이기면 토벌 성공" % str(Races.R[rm.watched.race].name)
+	if f.me and rm.watched != null: return "%s 관전 중 · Tab: 다른 동료 · 남은 동료가 이기면 토벌 성공" % rm.watched.name
 	return "부활 기회가 없습니다 · 남은 동료가 이기면 토벌 성공"
 func back_line() -> String: return str(SECTIONS[cp]) + " 거점"
 func base_of(_team: String) -> Vector3: return DemonRoad.CHECK[cp]
@@ -431,12 +408,14 @@ func dmg_mul(by: Realm.Fighter, v: Realm.Fighter) -> float:
 	if by != null and not Fiends.is_mon(by) and float(bless.get(by.id, 0.0)) > 0.0: m *= float(BLESS.mul)
 	if by != null and Fiends.is_mon(by) and bool(Fiends.KINDS[Fiends.kind_of(by)].get("boss", false)): m *= float(D().dmg)   # (the lords' blows, by the difficulty)
 	if Fiends.is_mon(v) and fiends != null: m *= fiends.dmg_mul(by, v)
+	if rm.co != null: m *= rm.co.weigh(by, v)
 	return m
 func furnace(f: Realm.Fighter) -> bool: return fiends != null and not Fiends.is_mon(f) and fiends.in_furnace(f)
 func heavy(f: Realm.Fighter) -> bool: return Fiends.is_mon(f) and Fiends.kind_of(f) in ["karnok", "baal", "beast"]
 
 # ---------------- the demons are Fiends' ----------------
 func turn(f: Realm.Fighter, dt: float) -> void:
+	if rm.co != null and not rm.co.leads(): rm.co.puppet(f, dt); return   # (협동: they think on the host's copy)
 	if fiends != null and phase == "fight": fiends.turn(f, dt)
 	else: f.vel = Vector3.ZERO
 func place(f: Realm.Fighter, dt: float) -> bool:
@@ -611,12 +590,12 @@ func _behind_pillar(f: Realm.Fighter) -> Vector3:
 func hud() -> Dictionary:
 	var ps: Array = []
 	for f: Realm.Fighter in party():
+		if int(f.brain.get("pal", 9)) < 4: continue   # (협동: the friends stand in the list at the left)
 		ps.push_back({"race": f.race, "q": clampf(f.hp / f.max_hp, 0.0, 1.0), "sh": f.shield, "alive": f.alive, "back": f.back_t, "me": f.me, "eye": f == rm.watched, "ult": f.gauge >= float(Races.GAUGE.max), "bless": float(bless.get(f.id, 0.0)) > 0.0})
 	var out := {"title": "타락한 마탑 토벌전 · " + ("" if diff == "normal" else str(D().name) + " · ") + str(SECTIONS[cp]), "party": ps, "revives": revives, "clock": clock, "roster": false, "deaths": deaths}
 	var B := boss_up
 	if B != null and B.alive:
-		var T: Dictionary = Fiends.KINDS[Fiends.kind_of(B)]
-		out.boss = {"name": str(B.name), "q": clampf(B.hp / B.max_hp, 0.0, 1.0), "sh": clampf(B.shield / maxf(1.0, float(T.get("shield", 1.0))), 0.0, 1.0), "phase": int(B.brain.get("phase", 1)), "phases": 2 if Fiends.kind_of(B) == "karnok" else 3,
+		out.boss = {"name": str(B.name), "q": clampf(B.hp / B.max_hp, 0.0, 1.0), "sh": clampf(B.shield / maxf(1.0, fiends.cap(B)), 0.0, 1.0), "phase": int(B.brain.get("phase", 1)), "phases": 2 if Fiends.kind_of(B) == "karnok" else 3,
 			"stagger": float(B.brain.get("stagger", 0.0)) > 0.0 or float(B.brain.get("crash", 0.0)) > 0.0}
 		if str(B.brain.get("state", "")) == "eclipse": out.eclipse = float(B.brain.get("cast", 0.0)); out.eclipse_max = eclipse_time()
 	out.sub = _aim_line()

@@ -144,7 +144,7 @@ func setup() -> void:
 
 ## the match is decided
 func finish(win: bool) -> void:
-	if game == null: return
+	if game == null or (co != null and not co.leads()): return   # (협동: by the host's word, Crew.over)
 	if win: game.win_match()
 	else: game.lose_match()
 
@@ -210,7 +210,7 @@ func faces(f: Fighter, at: Vector3) -> bool:
 ## fog (it came through fog or frost), from (where it came from), src (what did it)
 func hurt(v: Fighter, dmg: float, elem: String, by: Fighter, o := {}) -> float:
 	if v == null or not v.alive or dmg <= 0.0 or (game != null and bool(game.ended)) or not mode.fighting(): return 0.0
-	if co != null and (v.brain.has("pal") or (by != null and by.brain.has("pal"))): return 0.0   # (협동: a friend's blows, and what he takes, are his own copy's to say)
+	if co != null and not co.counts(v, by, o): return 0.0   # (협동: a friend's blows, and what he takes, are his own copy's to say)
 	if v.brain.has("proxy"):   # (on your own: the blow is on the elf or the demon it shadows, ModeLone)
 		var pd := mode.proxy_hurt(v, dmg, elem, by, o)
 		if pd > 0.0 and by != null and int(o.get("atk", 0)) > 0 and int(o.atk) != by.atk_last: by.atk_last = int(o.atk); by.atk_hits += 1   # (an attack that struck: the result sheet's aim)
@@ -218,6 +218,7 @@ func hurt(v: Fighter, dmg: float, elem: String, by: Fighter, o := {}) -> float:
 	if by != null and by.team == v.team and by != v: return 0.0
 	if v.inv > 0.0: return 0.0
 	if v.me and Store.god(): return 0.0
+	if co != null: co.blow(v, dmg, elem, by, o)   # (협동, 6-A: yours on a demon, told to the copy that keeps him)
 	var from: Vector3 = o.get("from", by.eye_at() if by != null else v.pos)
 	var d := dmg
 	if not o.get("fixed", false):
@@ -250,7 +251,7 @@ func hurt(v: Fighter, dmg: float, elem: String, by: Fighter, o := {}) -> float:
 		if player.on_hurt.is_valid(): player.on_hurt.call(d, from)
 	if v.me and mode.recap(): took(v, by, d, o, before)
 	note(["hurt", v.id, by.id if by != null else 0, d, elem, str(o.get("src", ""))])
-	if v.hp <= 0.0: down(v, by, o)
+	if v.hp <= 0.0 and (co == null or not co.holds(v)): down(v, by, o)   # (협동, 6-A: a demon falls by the host's word)
 	return d
 
 ## a blow on you, kept for the death recap (1.43.2, the siege): by whom, with what, for how much. A burn's or a field's
@@ -321,7 +322,7 @@ func gain(f: Fighter, pts: float) -> void:
 ## fire on someone: so much a second for so long (the stronger and the longer of what is already on him and this)
 func burn(v: Fighter, dps: float, t: float, by: Fighter, src := "") -> void:
 	if v == null or not v.alive or (by != null and by.team == v.team): return
-	if co != null and by != null and by.brain.has("pal"): return
+	if co != null and not co.burns(v, dps, t, by, src): return
 	if dps >= v.burn or v.burn_t <= 0.0: v.burn = dps; v.burn_by = by; v.burn_src = src
 	v.burn_t = maxf(v.burn_t, t)
 
@@ -372,6 +373,7 @@ func speed_of(f: Fighter) -> float:
 # ---------------- falling and coming back ----------------
 func down(v: Fighter, by: Fighter, o := {}) -> void:
 	if not v.alive: return
+	if co != null: co.downs(v, by, o)
 	v.alive = false; v.hp = 0.0; v.deaths += 1; v.back_t = mode.back_time(v)
 	v.burn_t = 0.0; v.burn = 0.0; v.slows.clear(); v.stacks = 0; v.shield = 0.0; v.over = 0.0; v.charge = 0.0; v.charged = false; v.beam_on = false; v.dash_t = 0.0; v.parry_t = 0.0; v.mark_t = 0.0; v.push = Vector3.ZERO
 	if v.ult_t > 0.0: kit.ult_end(v)
@@ -467,7 +469,7 @@ func mend(f: Fighter) -> void:
 
 ## back at the base circle: whole, the weapon full, and quick on his feet for a few seconds
 func back(f: Fighter) -> void:
-	var p := mode.spawn_at(f)
+	var p: Vector3 = mode.spawn_at(f) if co == null else co.spot(f, mode.spawn_at(f))
 	f.alive = true; f.hp = f.max_hp; f.pos = p; f.vel = Vector3.ZERO; f.vy = 0.0; f.grounded = true; f.inv = SPAWN_SAFE; f.back_t = 0.0
 	f.haste = SPAWN_HASTE; f.haste_t = SPAWN_HASTE_T; f.brain.clear(); f.took.clear(); f.recap = {}
 	refit(f)
@@ -496,7 +498,8 @@ func update(dt: float) -> void:
 		if not f.alive:
 			if f.back_t > 0.0 and not (game != null and bool(game.ended)):
 				f.back_t -= dt
-				if f.back_t <= 0.0: back(f)
+				if f.brain.has("pal"): f.back_t = maxf(f.back_t, 0.01)   # (협동: he is back when his own copy says so)
+				elif f.back_t <= 0.0: back(f)
 			continue
 		_state(f, dt)
 		if f.brain.has("mon"): mode.turn(f, dt)   # (6-A's demons: their minds are the mode's)
@@ -681,7 +684,7 @@ func fit_relic(f: Fighter, id: String) -> bool:
 	if not mode.relics() or not RaidLoot.has_relic(id): return false
 	if str(q.race) != "" and str(q.race) != f.race: return false
 	for o: Fighter in all:
-		if o != f and o.team == f.team and o.rune(id): return false
+		if o != f and o.team == f.team and not o.brain.has("pal") and o.rune(id): return false
 	if str(f.runes[slot]) == id: return true
 	var back := cost_of(str(f.runes[slot])) if str(f.runes[slot]) != "" else 0
 	f.shards += back; f.runes[slot] = id

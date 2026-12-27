@@ -38,8 +38,8 @@ func _seats(k: int, host: bool) -> void:
 	for i in 4:
 		Coop.seats[i] = null if i >= k else {"name": ["봉준서", "김일병", "박상병네내무반", "이병장"][i], "hero": "man", "ready": i != 2, "money": [0, 15000, 0, 1230000][i], "coin": [0, 2, 0, 1][i], "most": 0, "id": 100 + i, "used": 0}
 func _room() -> void:
-	for a: Array in [["host", 4, true, 6], ["host1", 1, true, 6], ["guest", 3, false, 6], ["wood", 3, true, 10], ["caldera", 4, false, 16]]:
-		_seats(a[1], a[2]); Coop.stage = a[3]; Coop.people = "orc" if a[3] == 16 else ""; main.ui.coop.open(); main.ui.coop.render(); await _wait(2); await _all(str(a[0]))
+	for a: Array in [["host", 4, true, 6], ["host1", 1, true, 6], ["guest", 3, false, 6], ["wood", 3, true, 10], ["caldera", 4, false, 16], ["plain", 4, true, 11], ["road", 4, true, 13], ["road1", 3, false, 13]]:
+		_seats(a[1], a[2]); Coop.stage = a[3]; Coop.people = "orc" if a[3] in [13, 16] and not a[2] else ""; Coop.raid = "nightmare"; Store.save.law = {"race": "dwarf", "done": []} if a[3] in [11, 13] else Law.blank(); main.ui.coop.open(); main.ui.coop.render(); await _wait(2); await _all(str(a[0]))
 	main.ui.close_sub(); main.ui.refresh_menu(); await _wait(2); await _all("menu"); Coop.state = ""; Coop.seats = [null, null, null, null]
 
 ## a fight with three friends who are only drawn: one beside you, one lying there, one behind you

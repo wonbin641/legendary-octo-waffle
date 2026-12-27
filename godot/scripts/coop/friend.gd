@@ -47,8 +47,8 @@ func eye() -> Vector3: return pos + Vector3(0, Player.EYE - 0.64 * low, 0)
 static func pack(c: Crew) -> PackedByteArray:
 	var b := PackedByteArray(); b.resize(SIZE); var p := c.you; var g: Guns = c.m.guns; var f := 0
 	if p.grounded: f |= GROUND
-	if c.fell: f |= DOWN
-	if c.gone: f |= OUT
+	if c.fell or (c.own != null and c.own.lying()): f |= DOWN
+	if c.gone or (c.own != null and c.own.spent()): f |= OUT
 	if g.reload_t > 0.0: f |= RELOAD
 	if p.zero_g or p.glide or (p.jet_on and not p.grounded): f |= FLOAT
 	if p.chute: f |= CHUTE

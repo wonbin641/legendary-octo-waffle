@@ -42,6 +42,7 @@ var code := ""                 # the room's: six digits
 var seats: Array = [null, null, null, null]   # who sits there: {name, hero, ready, money, coin, id (the wire's, the host knows), used}
 var stage := 1                 # what the host has picked
 var people := ""               # stage 6: the people the host's game is played as, which all of us are there ("": not chosen yet)
+var raid := "normal"           # 6-A: how hard the host has set it (RaidLoot.DIFF)
 var easy := true
 var crew: Crew = null          # the fight, from the start of a stage to its result
 var last_why := ""             # why the room is no more, said once on the screen
@@ -259,7 +260,7 @@ func _show_room() -> void: _tell = true
 func _say_room() -> void:
 	_tell = false; _tell_t = 0.0
 	if not host: return
-	_post(255, [ROOM, {"stage": stage, "people": Law.race(), "easy": easy, "fight": state == "fight", "seats": seats.map(func(x): return null if x == null else {"name": x.name, "hero": x.hero, "ready": x.ready, "money": x.money, "coin": x.coin, "used": x.used})}])
+	_post(255, [ROOM, {"stage": stage, "people": Law.race(), "raid": RaidLoot.picked(), "easy": easy, "fight": state == "fight", "seats": seats.map(func(x): return null if x == null else {"name": x.name, "hero": x.hero, "ready": x.ready, "money": x.money, "coin": x.coin, "used": x.used})}])
 	Store.lent_coins = 0
 	for i in range(1, MOST): Store.lent_coins += int(seats[i].coin) if seats[i] != null else 0
 	changed.emit("seats")
@@ -279,7 +280,7 @@ func _read(from: int, l: Array) -> void:
 			if not host and l[1] is Dictionary: Store.visit(l[1]); _purse = int(Store.save.money); changed.emit("save")
 		ROOM:
 			if host or from != 0 or not (l[1] is Dictionary): return
-			var d: Dictionary = l[1]; stage = int(d.stage); easy = bool(d.easy); people = str(d.people) if Races.ORDER.has(str(d.get("people", ""))) else ""
+			var d: Dictionary = l[1]; stage = int(d.stage); easy = bool(d.easy); people = str(d.people) if Races.ORDER.has(str(d.get("people", ""))) else ""; raid = str(d.raid) if RaidLoot.DIFF.has(str(d.get("raid", ""))) else "normal"
 			for i in MOST: seats[i] = d.seats[i]
 			if state == "room": Store.save.money = int(mine().get("money", 0)); _purse = Store.save.money
 			Store.guest_coins = int(mine().get("coin", 0)); changed.emit("seats")
@@ -349,6 +350,9 @@ func kick(s: int) -> void:
 	_post(s, [KICK]); _flush(); var id := int(seats[s].id); _gone(s, "방장이 내보냈습니다"); wire.drop.call_deferred(id)
 func pick(st: int) -> void:
 	if host and state == "room" and st != stage: stage = st; _show_room()
+## 6-A's difficulty, the host's to set as he does alone (an open one)
+func pick_raid(k: String) -> void:
+	if host and state == "room" and RaidLoot.diff_open(k): Store.settings.raidDiff = k; Store.persist_settings(); _show_room()
 ## everybody ready (the host is, always)
 func all_ready() -> bool: return seats.all(func(x) -> bool: return x == null or bool(x.ready))
 ## the host sends everybody off (Ui._deploy, in a room)

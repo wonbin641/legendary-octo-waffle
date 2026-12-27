@@ -16,7 +16,7 @@ func _init(m_) -> void:
 	m = m_; name = "CoopHud"; mouse_filter = Control.MOUSE_FILTER_IGNORE; visible = false; draw.connect(_paint); set_anchors_preset(Control.PRESET_FULL_RECT)
 
 func _process(_dt: float) -> void:
-	var on: bool = Coop.crew != null and (m.game.rm == null or m.game.lone()) and m.state in ["playing", "down", "ask", "watch", "wait", "paused", "cont"]
+	var on: bool = Coop.crew != null and (m.game.rm == null or Coop.crew.own is CrewRealm) and m.state in ["playing", "down", "ask", "watch", "wait", "paused", "cont"]
 	if on != visible: visible = on
 	if on: queue_redraw()
 

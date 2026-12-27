@@ -52,6 +52,12 @@ func out() -> void: pass
 func gone(_seat: int) -> void: pass
 ## the stage is won, by the host's word (on the others' copies)
 func won() -> void: pass
+## you are down and coming back, or down for good, where the stage itself sees to that (6-A: CrewTower), and how long it is yet; whether the
+## host's roll of them is of any use there
+func lying() -> bool: return false
+func spent() -> bool: return false
+func wait() -> float: return 0.0
+func rolls() -> bool: return true
 func end() -> void: c = null
 ## it goes for this one of us from here on (Crew._goes); the turn of one of them for a friend begins (seat), or is over (mine)
 func turned_to(_e: Enemies.Foe) -> void: pass

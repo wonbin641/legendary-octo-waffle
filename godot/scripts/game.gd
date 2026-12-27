@@ -871,7 +871,7 @@ func show_spoils(list: Array, rank: String, diff: String) -> void:
 
 ## a team mode won: the record, the first win's bonus, and the result sheet (no helicopter: you are already home)
 func win_match() -> void:
-	if ended: return
+	if ended or (enemies.crew != null and not enemies.crew.may_finish("")): return   # (협동: won when the host's copy says so)
 	ended = true; player.invuln = 1e9; Store.money_lock = null; Store.ivory_lock = null; Store.own_lock = null
 	var md = tm.mode if tm != null else rm.mode
 	var key: String = md.record_key(); var first: bool = not Store.save.best.has(key)
@@ -881,6 +881,7 @@ func win_match() -> void:
 	_keep_record(key)
 	if md is RealmMode and (md as RealmMode).clears(): _law_win()
 	return_rentals(); Store.persist(); Snd.play("clear"); player.jet_end()
+	if enemies.crew != null: enemies.crew.won("")
 	_say(banner, [md.win_title(), ("첫 승리 보너스 +" + Store.won(extra) if extra > 0 else (("무적을 켠 판이라 등급 기록과 토벌 보상 없음" if Store.no_record() else "토벌 보상은 연금술 공방에") if md is ModeRaid else ("다시 하기라 보상 없음" + (" · 무적을 켠 판이라 기록 없음" if Store.no_record() else "")))) + " · 가방 " + Store.won(Store.save.money), 2.6])
 	result = "clear"; _result_kind = "clear"; _result_t = 2.2
 
@@ -891,6 +892,7 @@ func lose_match() -> void:
 	var md = tm.mode if tm != null else rm.mode
 	_say(banner, [md.lose_stamp, md.lose_title, 2.6]); Snd.play("hurt")
 	result = "lost"; _result_kind = "lost"; _result_t = 2.2
+	if enemies.crew != null: enemies.crew.beaten()
 
 func _leave_animals(keep_wounds := false) -> void:
 	var an := enemies.animals
@@ -954,6 +956,7 @@ func give_up() -> void:
 ## (협동) nobody left on their feet, nor with a coin to get up with (the host's word: Crew): lost, as a fall alone is
 func lost_all(why := "dead") -> void:
 	if ended: return
+	if team_rm() != null: lose_match(); return
 	ended = true; cont_on = false; result = why; _result_kind = why; player.invuln = 1e9
 	_run_end(); forfeit(); _leave_animals(); player.jet_end(); return_rentals(); _result_t = 1.0
 
@@ -961,7 +964,9 @@ func lost_all(why := "dead") -> void:
 func won_with(info: Dictionary) -> void:
 	if ended: return
 	for c: Dictionary in loot.chests: c.open = true
-	party_t = 0.0; _chest_wait = false; finish(str(info.get("why", "")))
+	party_t = 0.0; _chest_wait = false
+	if team_rm() != null: win_match()   # (6-A)
+	else: finish(str(info.get("why", "")))
 	for k: String in ["time", "earned", "kills", "rank", "record", "rec"]:
 		if info.has(k): stats[k] = info[k]
 	conts = int(info.get("used", conts)); stats.coins = conts

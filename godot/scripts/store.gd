@@ -398,7 +398,7 @@ var away := false
 var home := {}
 var guest_coins := 0; var lent_coins := 0
 var _host_dev := false; var _own_set := {}
-const GUESTS := ["mode", "top", "cleared", "owned", "law", "custom", "best", "flak", "toys", "loadout", "asl"]   # what of the host's progress the others play on
+const GUESTS := ["mode", "top", "cleared", "owned", "law", "custom", "best", "flak", "toys", "loadout", "asl", "raid"]   # what of the host's progress the others play on
 const STAGE_SET := ["toyMode", "realmMode", "altarMode", "raidDiff"]   # ...and of his settings what a stage goes by
 func for_guests() -> Dictionary:
 	var d := {"dev": bool(settings.get("dev", false))}

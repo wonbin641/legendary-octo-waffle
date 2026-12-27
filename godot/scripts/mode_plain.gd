@@ -82,6 +82,8 @@ func _init() -> void: mine = Realm.picked_race()
 func lineup() -> bool: return false     # (no five a side: you alone at first, and what the landmarks summon)
 func own_graph() -> bool: return true   # (the plain's own waypoints, not the wood's)
 func clears() -> bool: return true      # (a win is the stage cleared, as any stage's)
+func looks_on() -> bool: return rm.co != null   # (협동, 1.116.0: our landmark down and you fallen, others of us may still be up)
+func leads() -> bool: return rm.co == null or rm.co.leads()   # (협동: what the landmarks do is the host's copy's to say: CrewPlain)
 func cleanup() -> void: halls = {}; plain = null   # (each landmark knows what its fall does, and so this: Realm.clear, 1.103.0)
 func standing(race: String) -> bool: return halls.has(race) and float((halls[race] as Dictionary).hp) > 0.0
 func foes_left() -> int:
@@ -96,6 +98,8 @@ func halls_left() -> int:
 	return n
 func of(race: String) -> Array:   # a landmark's summoned still standing
 	return rm.all.filter(func(f: Realm.Fighter) -> bool: return f.alive and not f.me and str(home.get(f.id, "")) == race)
+
+func said_hp(race: String) -> void: _last_hp[race] = float((halls[race] as Dictionary).hp)   # (its health made more, 협동: no blow)
 
 # ---------------- the battle ----------------
 func build() -> void:
@@ -119,64 +123,82 @@ func start() -> void:
 	set_phase("prep", PREP)
 	if rm.game != null: rm.game.say_banner(place_name() + " · " + str(Races.R[mine].name), "B: 룬 제단 · %d초 뒤 건물들이 소환을 시작합니다" % int(PREP), 3.0); Snd.play("rm_prep")
 
+## the landmarks begin to call
+func begin() -> void:
+	if rm.co != null and not rm.co.does("begin"): return
+	set_phase("fight"); Snd.play("rm_bell")
+	if rm.game != null: rm.game.say_banner("소환 시작", "적 건물 셋을 부수고 남은 적을 모두 쓰러뜨리세요", 2.4)
+
 func update(dt: float) -> void:
-	if phase_t > 0.0 and not (phase == "prep" and rm.altar_open):
+	if phase_t > 0.0 and not (phase == "prep" and rm.altar_open and rm.co == null):   # (협동: nobody's altar holds the others up)
 		phase_t -= dt
 		if phase_t <= 0.0:
-			if phase == "prep":
-				set_phase("fight"); Snd.play("rm_bell")
-				if rm.game != null: rm.game.say_banner("소환 시작", "적 건물 셋을 부수고 남은 적을 모두 쓰러뜨리세요", 2.4)
+			if phase == "prep": begin()
 			elif phase == "over": set_phase("end"); rm.finish(outcome == "won"); return
+	if rm.co != null and outcome == "": _look_on(dt)
 	# the fallen summoned leave the field a moment after (their bodies have gone to dust by then)
 	for id in gone.keys():
 		gone[id] = float(gone[id]) - dt
 		if float(gone[id]) <= 0.0:
 			var f := rm.by_id(int(id)); gone.erase(id); role.erase(id); home.erase(id)
+			if f != null and rm.co != null: rm.co.left(f)
 			if f != null: rm.drop(f)
 	for r: String in halls:
 		var th: Dictionary = halls[r]; _hit_t[r] = float(_hit_t[r]) + dt
 		if float(th.hp) < float(_last_hp[r]) - 0.01:
-			if r == mine and float(_hit_t[r]) > 12.0 and rm.game != null: rm.game.say_feed("우리 건물이 공격받고 있습니다 · %d%%" % ceili(100.0 * float(th.hp) / HP)); Snd.play("rm_hall_alarm")   # (told again only after a quiet spell)
+			if r == mine and float(_hit_t[r]) > 12.0 and rm.game != null: rm.game.say_feed("우리 건물이 공격받고 있습니다 · %d%%" % ceili(100.0 * float(th.hp) / float(th.max))); Snd.play("rm_hall_alarm")   # (told again only after a quiet spell)
 			_hit_t[r] = 0.0
-		elif phase == "fight" and float(th.hp) > 0.0 and float(_hit_t[r]) > MEND_WAIT: th.hp = minf(HP, float(th.hp) + MEND * dt)
+		elif phase == "fight" and float(th.hp) > 0.0 and float(_hit_t[r]) > MEND_WAIT and leads(): th.hp = minf(float(th.max), float(th.hp) + MEND * float(th.max) / HP * dt)
 		_last_hp[r] = float(th.hp)
-		if plain != null: plain.set_hurt(r, 1.0 - float(th.hp) / HP)
+		if plain != null: plain.set_hurt(r, 1.0 - float(th.hp) / float(th.max))
 	if phase != "fight": return
 	fight_clock += dt
 	for r: String in Races.ORDER:
 		if not standing(r): continue
 		next[r] = float(next[r]) - dt
-		if float(next[r]) <= 0.0: next[r] = SUMMON; summon(r)
+		if float(next[r]) <= 0.0:
+			next[r] = SUMMON if r == mine or rm.co == null else rm.co.every()
+			if leads(): summon(r)
 	# a decision
-	if outcome == "":
+	if outcome == "" and leads():
 		if halls_left() == 0 and foes_left() == 0: _decide("won")
-		elif not rm.me.alive and not standing(mine): _decide("lost")
+		elif not standing(mine) and not (rm.me.alive if rm.co == null else rm.co.standing()): _decide("lost")
 
 func _decide(how: String) -> void:
+	if rm.co != null and not rm.co.does("end", null, [how]): return
 	outcome = how; won = "us" if how == "won" else "them"; set_phase("over", OVER)
 	Snd.play("rm_round_win" if how == "won" else "rm_round_lose")
 	if rm.game != null:
 		if how == "won": rm.game.say_banner(won_short(), won_line(), 2.8)
-		else: rm.game.say_banner("패배", "우리 건물이 무너진 뒤 쓰러졌습니다", 2.8)
+		else: rm.game.say_banner("패배", "우리 건물이 무너진 뒤 쓰러졌습니다" if rm.co == null else "우리 건물이 무너진 뒤 모두 쓰러졌습니다", 2.8)
 	rm.note(["plain", how])
 
 ## a landmark calls its people: as many as it may have standing, one or two at a time, at the spots before its door
 func summon(race: String) -> int:
-	var team := "us" if race == mine else "them"
-	var n := mini(int(SQUAD[team]), int(CAP[team]) - of(race).size())
+	var team := "us" if race == mine else "them"; var more: bool = rm.co != null and race != mine   # (협동: as many more of theirs)
+	var n := mini(int(SQUAD[team]), (rm.co.cap(race) if more else int(CAP[team])) - of(race).size())
 	if n <= 0: return 0
 	waves[race] = int(waves[race]) + 1
 	var shards := mini(int(RUNES_AT.max), int(RUNES_AT.start) + int(RUNES_AT.step) * int(fight_clock / float(RUNES_AT.every)))
 	for i in n:
-		var f := rm.add(team, race); home[f.id] = race; f.max_hp *= HARDY
+		var f := called(race)
 		f.bomb_kinds = [Races.BOMBS[randi() % 3]]; f.shards = shards; _cut(f)
 		var guards := of(race).filter(func(o: Realm.Fighter) -> bool: return str(role.get(o.id, "")) == "guard").size()
-		role[f.id] = "guard" if guards < int(GUARDS[team]) else "raid"
+		role[f.id] = "guard" if guards < (rm.co.guards() if more else int(GUARDS[team])) else "raid"
 		rm.back(f)
-	if rm.look != null: rm.look.summoned(hall_at(race) + hall_front(race) * (float(BannerPlain.BODY[race][0]) + 5.0), race)
-	Snd.play("rm_summon_" + race, 1.0, hall_at(race))
+		if rm.co != null: rm.co.came(f, race)
+	calls(race)
 	rm.note(["summon", race, n])
 	return n
+## one of a landmark's, on the field from now on
+func called(race: String) -> Realm.Fighter:
+	var f := rm.add("us" if race == mine else "them", race); home[f.id] = race; f.max_hp *= HARDY
+	if rm.co != null and race != mine: f.max_hp = roundf(f.max_hp * rm.co.tough())
+	return f
+## ...and what is seen and heard of the calling
+func calls(race: String) -> void:
+	if rm.look != null: rm.look.summoned(hall_at(race) + hall_front(race) * (float(BannerPlain.BODY[race][0]) + 5.0), race)
+	Snd.play("rm_summon_" + race, 1.0, hall_at(race))
 
 ## a summoned one spends his shards: the dearest rune he can pay for in each empty slot
 func _cut(f: Realm.Fighter) -> void:
@@ -193,6 +215,8 @@ func _fell(race: String, by) -> void:
 	Snd.play("rm_hall_fall", 1.0, hall_at(race)); rm.duck_t = maxf(rm.duck_t, 1.2); rm.music_break += 1
 	for f: Realm.Fighter in of(race): role[f.id] = "hunt"   # (what it had summoned comes for you)
 	if race == mine:
+		if rm.co != null:   # (협동: whoever was to come back no longer is)
+			for f: Realm.Fighter in rm.all: if not f.alive and f.team == "us": f.back_t = -1.0
 		if rm.game != null: rm.game.say_banner("우리 건물이 무너졌습니다", "이제 쓰러지면 다시 일어날 수 없습니다", 2.8)
 	else:
 		rm.me.shards += int(SHARDS.hall)
@@ -215,6 +239,7 @@ func back_time(f: Realm.Fighter) -> float:
 	if f.me: return BACK if standing(mine) else -1.0
 	return -1.0   # (the summoned never come back: the landmark summons others)
 func down_line(f: Realm.Fighter) -> String:
+	if rm.co != null and f.back_t <= 0.0: return ("%s 관전 중 · Tab: 다른 동료 · 남은 동료가 이기면 승리" % rm.watched.name) if f.me and rm.watched != null else "우리 건물이 무너져 다시 일어날 수 없습니다 · 남은 동료가 이기면 승리"
 	return ("%d초 뒤 우리 건물 앞에서 다시 일어납니다" % ceili(f.back_t)) if f.back_t > 0.0 else "우리 건물이 무너져 다시 일어날 수 없습니다"
 func back_line() -> String: return "우리 건물 앞"
 func spawn_at(f: Realm.Fighter) -> Vector3:
@@ -230,10 +255,10 @@ func spawn_at(f: Realm.Fighter) -> Vector3:
 	return q
 func face_at(_f: Realm.Fighter, p: Vector3) -> float: return atan2(p.x, p.z)   # (toward the plain's middle)
 func on_down(v: Realm.Fighter, by: Realm.Fighter) -> void:
-	if by != null and by.me and v.team != by.team: by.shards += int(SHARDS.kill)
+	if by != null and by.me and v.team != by.team: by.shards += int(SHARDS.kill) if rm.co == null else rm.co.shards()
 	if not v.me: gone[v.id] = GONE
 func works(team: String) -> Array: return [hall_at(mine)] if team == "us" and standing(mine) else []
-func dmg_mul(by: Realm.Fighter, v: Realm.Fighter) -> float: return HERO if (v.me and by != null and not by.me) else 1.0
+func dmg_mul(by: Realm.Fighter, v: Realm.Fighter) -> float: return (HERO if (v.me and by != null and not by.me) else 1.0) * (1.0 if rm.co == null else rm.co.weigh(by, v))
 
 # ---------------- where the others go ----------------
 ## the plain's waypoints (BannerPlain's grid over the open ground) and the ways between neighbours that can be walked
@@ -275,7 +300,7 @@ func goal(f: Realm.Fighter) -> Dictionary:
 	var near_: Realm.Fighter = null; var nd := INF
 	for o: Realm.Fighter in rm.all:
 		if o.team == f.team or not o.alive: continue
-		var d := f.pos.distance_to(o.pos) - (12.0 if o.me else 0.0)
+		var d := f.pos.distance_to(o.pos) - (12.0 if o.me or o.brain.has("pal") else 0.0)   # (협동: any of us)
 		if d < nd: nd = d; near_ = o
 	if near_ == null: return {"at": hall_at(h) if standing(h) else idle_at(), "near": 4.0}
 	return {"at": near_.pos, "near": 1.6 if (f.race == "orc" or f.race == "dwarf") else 8.0}
@@ -299,7 +324,7 @@ func hud() -> Dictionary:
 	var hs: Array = []
 	for r: String in Races.ORDER:
 		var th: Dictionary = halls[r]
-		hs.push_back({"race": r, "q": float(th.hp) / HP, "mine": r == mine, "hit": float(_hit_t[r]) < 1.0})
+		hs.push_back({"race": r, "q": float(th.hp) / float(th.max), "mine": r == mine, "hit": float(_hit_t[r]) < 1.0})
 	return {"title": place_name() + " · " + str(Races.R[mine].name), "sub": sub, "halls": hs, "foes": foes_left(), "roster": false}
 
 func brief_line() -> String: return "적 건물 셋을 부수고 남은 적을 모두 쓰러뜨리세요 · " + str(Races.R[Realm.picked_race()].name) + "로 출전"
@@ -331,7 +356,7 @@ func music_set() -> String: return "rp"
 func music_stage() -> int:
 	if phase != "fight": return 1
 	var down := 3 - halls_left()
-	if down >= 3 or (standing(mine) and float((halls[mine] as Dictionary).hp) < HP * 0.3): return 4
+	if down >= 3 or (standing(mine) and float((halls[mine] as Dictionary).hp) < float((halls[mine] as Dictionary).max) * 0.3): return 4
 	return 3 if down >= 1 else 2
 func state() -> Dictionary:
 	var hp := {}

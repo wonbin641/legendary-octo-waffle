@@ -746,7 +746,7 @@ func _touch_buttons_all() -> Dictionary:
 	if game.duel != null: return DuelHud.buttons(hud.size, safe_in)   # (1-3: the cut, the guard and the step, 1.107.0)
 	if player.seat != null: return FinalHud.buttons(hud.size, safe_in)   # (최종장1, 1.110.0)
 	var tw: HeroTower = enemies.turret if game.rm == null else null
-	var b := touch_buttons_for(hud.size, safe_in, player.jet_on or (player.wings and not player.grounded), game.rm != null, game.rm != null and game.rm.mode is ModeRaid and (game.rm.mode as ModeRaid).watching(), guns.throws.on, tw != null, my_skills())
+	var b := touch_buttons_for(hud.size, safe_in, player.jet_on or (player.wings and not player.grounded), game.rm != null, game.rm != null and game.rm.mode.looks_on() and game.rm.mode.watching(), guns.throws.on, tw != null, my_skills())
 	if world.airbase != null: b.merge(FinalHud.walk_buttons(hud.size, safe_in))   # (최종장1 on your feet: the Singung's two beside your own gun's, 1.110.0)
 	if player.may_duck: b["duck"] = duck_button(hud.size, safe_in)   # (최종장2, 1.110.0)
 	if tw != null and tw.within(): b.melee[2] = "망치"   # (before your own giant turret the jab is the rune hammer, 1.102.0)
@@ -1700,10 +1700,10 @@ func realm_key(k: int) -> bool:
 		KEY_X: rm.press["ult"] = true
 		KEY_B: open_altar()
 		KEY_TAB:   # (6-A, once you are down for good: the next one of the party still standing, to look on from; you stay your people, stage 6's law)
-			if not rm.mode is ModeRaid: return false
+			if not rm.mode.looks_on(): return false
 			rm.press["watch"] = true
 		KEY_1, KEY_2, KEY_3, KEY_4:   # (...or that one of the party, in the peoples' order)
-			if not rm.mode is ModeRaid: return false
+			if not rm.mode.looks_on(): return false
 			rm.press["watch_%d" % (k - KEY_1)] = true
 		_: return false
 	return true
