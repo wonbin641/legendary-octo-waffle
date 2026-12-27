@@ -30,6 +30,7 @@
   9. **응애와 거인의 부인은 방장 한 사람에게만** 나옵니다. 거인의 부인은 C-ㄹ의 `stage5` 브랜치에 있는 안내자입니다(합칠 때 `Coop.host_only()`를 묻게 함).
   10. **코인 하나는 한 사람만** 일으킵니다. 쓴 사람이 일어나고, 다른 사람은 일으키지 못합니다.
   11. **돈의 총량은 그대로**: 깨서 얻는 돈의 합은 사람 수와 상관없이 혼자 깰 때와 같습니다. 적이 많아진 만큼 하나에 주는 돈을 나눕니다.
+  - 만든 것((다음 버전)부터, PC 다운로드판에만): 되는 스테이지는 `Crew.PLAYED`에, 어떻게 되는지와 새 스테이지를 더하는 법은 `godot/README.md`의 "협동"에, 이 세션이 대신 정한 것은 `godot/STORY.md`에 있습니다. 혼자 하는 게임은 하나도 달라지지 않아야 합니다: 협동의 코드는 모두 `crew != null`, `co.on()`, `Store.away` 뒤에 있습니다.
 - 지금 만드는 것은 `godot/`의 **Godot 4.7(GDScript) 판**입니다. 브라우저판(`src/`, three.js)을 옮긴 것이고, 스테이지 5·6 등은 Godot판에만 있습니다.
 - 웹판(`godot-web/`), Windows 설치 파일(GitHub 릴리스의 `Yarr07-Setup.exe`; 1.100.0까지는 `download/`), Android 앱(GitHub 릴리스의 `Yarr07.apk`, 1.107.0부터 테스트용; 1.81.0까지는 `download/`)은 같은 코드에서 내보내기 설정(`godot/export_presets.cfg`)만 바꿔 만듭니다.
 - **PC에서만 서비스** (이 판의 주인이 정함, 1.81.0 뒤(12월 17일)): 주인의 말 "이제 야르07은 Pc에서만 서비스할 생각이니까 모바일앱은 더이상 만들지 말고. 하지만 삭제는하지마."
@@ -185,6 +186,7 @@
     - 버그 노트(`godot/BUGS.md`): `run.tscn -- --only=bugs`(바로 끝남; 1.107.0).
     - 총의 예비탄(1.109.0; `weapons.gd`의 `reserve`, 권총 1,080발, 총알이 다 떨어졌을 때의 안내): `run.tscn -- --only=rounds,rampart,colossus,endless`(좀비 스테이지의 보급도 이 수로 셈). 브라우저판과 다른 수는 `godot/tests/balance_overrides.json`에도 적습니다(`run.tscn`을 통째로 돌릴 때 견줌).
     - 스테이지·적·싸움: 그 판만 `fight.tscn -- --one="fight 5"`처럼.
+    - 협동((다음 버전); `scripts/coop/`, 저장의 `crew`·`lent`): `run.tscn -- --only=coop`(35초쯤)과 `node godot/tests/coop_check.js --only=3-1`(그 스테이지를 게임 두 벌로 끝까지, 하나에 1분쯤; 모두는 5분쯤). **협동이 되는 스테이지의 적·장치·보스·돈을 바꾸거나 `Enemies.damage`·`_place`, `Game.over`·`finish`, `Store.persist`를 바꾸면 이것도 돌립니다**: 혼자서는 멀쩡해도 두 화면이 어긋날 수 있습니다. 새 적이나 장치가 무언가를 저절로 정하면(누구를 칠지, 언제 열릴지) 한 곳에서만 정하고 나머지에 알립니다. 화면을 바꾸면 `coop_show.tscn`과 `--only=font`, 중계 서버(`server/coop/`)를 바꾸면 `cd server && node test/coop.test.mjs`와 `coop_check.js --only=1 --relay`.
     - 스테이지 5 방의 모습(빛·재질·모양): `run.tscn -- --only=roomlook,toyroom`, `aim.tscn -- --only=toy`(눈부심 기준 포함; 1.81.0).
     - 5-1·5-2·5-3의 눈부심은 방 하나만 볼 수 있습니다: `--only=toy`나 `--only=fplus` 뒤에 `--room=kitchen`(`bath`, `living`)(1.97.0; Forward+는 이 컨테이너에서 방마다 2분쯤).
     - 스테이지 5-1 주방: `run.tscn -- --only=kitchen,kfoes`(`kfoes`는 적 열 종, 1.101.0; 적만 바꾸면 그것만), `fight.tscn -- --one="fight 17"`, 싱크대의 물과 씨리얼은 `fight.tscn -- --one="sink"`(1.97.0), `aim.tscn -- --only=toy`와 `--only=fplus`(둘 다 주방의 눈부심; 1.87.0). 주방의 모양을 바꾸면 빛을 다시 굽습니다(`room_light_bake.tscn -- --kitchen`).

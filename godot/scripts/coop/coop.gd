@@ -89,13 +89,13 @@ func _number(another: bool) -> String:
 	if another: code = _digits(); changed.emit("room")
 	return code
 ## whether the room can be reached over the internet just now: call, live, none ("": it is no matter of ours)
-func line() -> String: return (wire as CoopWire.Both).line if host and wire != null else ""
+func line() -> String: return (wire as CoopWire.Both).line if host and wire is CoopWire.Both else ""
 
 static func _seat(n: String, h: String, id: int) -> Dictionary: return {"name": clean(n), "hero": h, "ready": false, "money": 0, "coin": 0, "most": 0, "id": id, "used": 0}
 
 ## what is said of the room to who looks for one on this network
 func _about() -> Dictionary:
-	if state != "room" or not host or (wire as CoopWire.Both).near == null: return {}
+	if state != "room" or not host or not wire is CoopWire.Both or (wire as CoopWire.Both).near == null: return {}
 	return {"port": (wire as CoopWire.Both).near.port, "code": code, "name": who(0), "n": count(), "stage": stage, "proto": PROTO}
 
 ## look for the rooms on this network (found: their code -> what they say)
@@ -243,7 +243,7 @@ func _flush() -> void:
 func _strange(id: int, l) -> void:
 	if not (l is Array) or l.is_empty() or not (l[0] is Array) or l[0].size() < 5 or l[0][0] != HELLO: return
 	var h: Array = l[0]; var no := ""
-	if int(h[1]) != PROTO: no = "버전이 달라요. 둘 다 새 버전(%s)으로 맞춰 주세요" % _version()
+	if int(h[1]) != PROTO or str(h[2]) != _version(): no = "게임의 버전이 달라요 · 방장은 %s, 나는 %s예요 · 둘 다 새 버전으로 맞춰 주세요" % [_version(), str(h[2]).left(12)]   # (each copy fights the whole fight: it has to be the same one)
 	elif state == "fight": no = "지금 싸우는 중이에요. 스테이지가 끝난 뒤에 들어올 수 있어요"
 	elif not seats.has(null): no = "빈자리가 없는 방이에요 · 한 방에 네 명까지예요"
 	if no != "": wire.send(_wrap(0, 255, MAIL, var_to_bytes([[NO, no]])), id, true); return

@@ -44,6 +44,7 @@ var applying := false; var hitting := 0; var who := -1   # a word of theirs bein
 var used := {}                   # seat -> [name, coins] of everybody who was in it
 var own: CrewPart = null         # what this stage has of its own to agree about (none: most have not)
 var ratio := 1.0                 # how many times as many ordinary ones there are, in truth
+var part := {}                   # kind -> what each of it pays of what it pays alone: so much that all of them together pay what one would have had for them (the kinds do not all grow alike)
 var acc := 0.0                   # pay not yet paid out
 var ended := false
 var stats := {"hits": 0, "told": 0, "pulls": 0, "snaps": 0, "fixed": 0, "vanished": 0}
@@ -92,7 +93,7 @@ func mount_no() -> int:
 ## as many more of them as there are more of us (the owner's 8): each a twin of one who stands there, a step or two away on the
 ## same floor. A boss is one, whatever we are. Called as the stage is peopled (Game.populate's end); drawn from its own numbers
 func crowd() -> void:
-	by.clear(); _count = 0; own = CrewHeap.new(self) if game.world.rampart != null else CrewGiant.new(self) if en.colossus != null else CrewBeasts.new(self) if game.world.style.get("ride", false) else null
+	by.clear(); part.clear(); _count = 0; own = CrewHeap.new(self) if game.world.rampart != null else CrewGiant.new(self) if en.colossus != null else CrewBeasts.new(self) if game.world.style.get("ride", false) else null
 	if own != null and own.crowds():
 		ratio = own.ratio()
 		for k in en.list.size(): _enroll(en.list[k], k + 1)
@@ -105,7 +106,10 @@ func crowd() -> void:
 			var p := _room(e, R) if own == null else own.room(e, R)
 			if not p.is_finite(): continue
 			_twin(e, p, R); due -= 1; _count += 1
-	ratio = float(had + _count) / had if had > 0 else 1.0
+	ratio = float(had + _count) / had if had > 0 else 1.0; var all := {}
+	for e: Enemies.Foe in each: part[e.type] = part.get(e.type, 0.0) + 1.0; all[e.type] = all.get(e.type, 0) + 1
+	for e in en.list: if e.twin: all[e.type] += 1
+	for k: String in part: part[k] /= all[k]
 	if game.goal > 0: game.goal += _count
 	for k in en.list.size(): _enroll(en.list[k], k + 1)
 func _grows(e: Enemies.Foe) -> bool: return not e.boss and not bool(e.T.get("mid", false)) and e.big == null and e.duel == null and not e.extra
@@ -485,7 +489,7 @@ func chest(id: String) -> void:
 func pay(v: int, e = null) -> int:
 	if not host: return 0
 	if e != null and not _grows(e): return v
-	acc += v / ratio; var q := int((acc + 0.001) / 100.0) * 100; acc -= q; return q
+	acc += v * (1.0 / more if e != null and e.minion else float(part.get(e.type, 1.0 / ratio)) if e != null else 1.0 / ratio); var q := int((acc + 0.001) / 100.0) * 100; acc -= q; return q
 func rest() -> int: var q := roundi(acc) if host else 0; acc = 0.0; return q
 
 # ---------------- fallen ----------------

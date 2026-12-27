@@ -31,6 +31,7 @@ func _ready() -> void:
 	main.look_mode = "drag"; main.guns.look_mode = "drag"   # (no window to lock the mouse in)
 	main.command("gfx " + str(o.level)); main.set_process(false); Coop.changed.connect(func(w: String) -> void: log_.said.push_back(w))
 	if not await _meet(): print("%d: never met: %s '%s'" % [me, Coop.state, Coop.last_why]); _write(); get_tree().quit(1); return
+	if not due_shots.is_empty(): RenderingServer.render_loop_enabled = false
 	await _together(float(o.secs)); _write(); get_tree().quit()
 
 func _step() -> void:
@@ -129,6 +130,10 @@ func _act(what: String, more: String) -> void:
 		"crash": OS.kill(OS.get_process_id())
 		"next": main.co.next()
 		"to": var f: Friend = Coop.crew.pals.values()[0]; pl.pos = f.pos + Vector3(1.0, 0.1, 0.0)
+		"gaze":   # (so many metres from a friend, at an angle from his back, and look at him; 0: only look)
+			var f: Friend = Coop.crew.pals.values()[0]; var w := str(more).split_floats(","); var d := w[0] if str(more) != "" else 4.0; var r := f.yaw + (w[1] if w.size() > 1 else 2.5); var q := f.pos + Vector3(sin(r), 0.0, cos(r)) * d
+			if d > 0.0 and Phys.collide_at(q.x, f.pos.y + 0.1, q.z, Player.R, 1.7) == null: pl.pos = Vector3(q.x, pl.pos.y if absf(pl.pos.y - f.pos.y) > 1.5 else f.pos.y + 0.05, q.z)
+			var to: Vector3 = f.eye() - Vector3(0, 0.4, 0) - pl.pos - Vector3(0, pl.eye, 0); pl.yaw = atan2(-to.x, -to.z); pl.pitch = asin(clampf(to.y / maxf(to.length(), 0.001), -1.0, 1.0))
 		"rocket":   # (one of yours beside a friend)
 			var f: Friend = Coop.crew.pals.values()[0]; var from: Vector3 = f.pos + Vector3(0, 1.4, 3.0); main.proj.rocket(from, Vector3(0, -0.4, -1).normalized(), Weapons.LIST["rocket"], null)
 		"boom": var f: Friend = Coop.crew.pals.values()[0]; main.proj.grenade(f.pos + Vector3(0, 1.4, 3.0), Vector3(0, -0.4, -1).normalized(), Weapons.LIST["gl"])   # (one of the launcher's shells beside a friend: it hurts nobody of yours)
@@ -146,7 +151,8 @@ func _act(what: String, more: String) -> void:
 		"tower": _up_tower()
 		"stampede": main.world.safari.t = Safari.T_STAMPEDE - 1.0
 		"towerhp": main.world.safari.hp = float(more)
-		"open": main.world.lab.open(main.world.lab.cages[int(more)])
+		"open":   # (a cage by its number, or all of them)
+			for i in main.world.lab.cages.size(): if (str(more) == "all" or i == int(more)) and not main.world.lab.cages[i].open: main.world.lab.open(main.world.lab.cages[i])
 		"hurt":   # (the boss, so much of him)
 			for e in main.enemies.list.duplicate():
 				if e.boss and e.alive: main.enemies.damage(e, float(more), main.enemies.colossus.mark() if main.enemies.colossus != null else e.pos + Vector3(0, e.H * 0.6, 0), Vector3.FORWARD, false)
@@ -200,5 +206,6 @@ func _write() -> void:
 	log_.errors = watch.lines.duplicate() if "lines" in watch else []
 	if str(o.log) != "": var f := FileAccess.open(str(o.log), FileAccess.WRITE); f.store_string(JSON.stringify(log_)); f.close()
 func _shot(t: int) -> void:
-	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png("%s-%d-%d.png" % [o.shot, me, t])
+	RenderingServer.render_loop_enabled = true   # (drawn only for the picture: slow without a graphics card, and the others wait for nobody)
+	for k in 3: main._process(0.016); await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("%s-%d-%d.png" % [o.shot, me, t]); RenderingServer.render_loop_enabled = false

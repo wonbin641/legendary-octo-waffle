@@ -76,12 +76,29 @@
 - **게스트**: 산 코인은 계정의 것이라 로그인하지 않으면 살 수 없고, 로그아웃하거나 계정을 지우면 그 기기에 남지 않습니다(`godot/README.md`의 "코인과 이어하기").
 - **주인이 열기 전에 할 일**(법과 계약이라 코드로 할 수 없음): 사업자 등록과 통신판매업 신고, 토스페이먼츠 가입과 심사(게임 아이템 판매), 위 값 넣기, 웹훅 등록, 시험 키로 `SHOP_TESTERS`의 계정에서 한 번 사 보기.
 
+## 협동의 중계 ((다음 버전))
+
+다른 집에 있는 친구끼리는 공유기 때문에 컴퓨터가 서로를 곧바로 부를 수 없습니다. 그래서 저마다 이 작은 서버를 부르고, 서버가 말을 옮겨 줍니다(협동은 `godot/README.md`의 "협동", 이 판의 주인이 정함, C-36). 계정 서버와 따로 도는 워커입니다.
+
+- 주소: `https://coop.yarr07.workers.dev` (워커 이름 `coop`, 코드 [`coop/src/index.js`](coop/src/index.js), 설정 [`coop/wrangler.toml`](coop/wrangler.toml)). 나간 게임에 이 주소가 들어 있으므로(`godot/scripts/coop/wire.gd`의 `relay`) 이름을 바꾸지 않습니다.
+- 방 하나가 Durable Object 하나이고 이름은 방 번호 여섯 자리입니다. 방장과 팀원이 WebSocket으로 부르고(`/r/482913?as=host`, `?as=guest`), 팀원의 말은 방장에게, 방장의 말은 한 사람이나 모두에게 갑니다. 방장이 끊으면 방도 없어집니다.
+- **남기는 것이 없습니다**: 무슨 말인지 읽지 않고, 데이터베이스도 기록도 없습니다. 계정과도 이어져 있지 않습니다(로그인하지 않아도 협동을 할 수 있음). 서로의 주소는 알려 주지 않습니다.
+- 막아 둔 것: 방에 네 명까지, 한 사람이 1초에 60번과 한 번에 128 KB까지, 한 주소에서 1분에 30번까지 부르기(번호를 하나씩 넣어 보는 것을 막음).
+- **무료 플랜의 한도**: 하루에 Durable Object 요청 10만 건(들어오는 WebSocket 메시지 20개가 요청 하나, 나가는 것은 세지 않음)과 13,000 GB-s입니다. 게임은 한 사람이 초당 11번쯤 보내므로 **모든 방을 합쳐 하루에 네 명이 12시간쯤, 두 명이면 25시간쯤**입니다. 넘으면 그날은 인터넷으로 방을 열 수 없고(같은 네트워크에서는 됨), 한국 시각 아침 9시에 다시 셉니다. 돈이 나가지는 않습니다. 사람이 많아지면 유료 플랜으로 바꾸거나 스팀의 연결을 씁니다. 출처: [요금](https://developers.cloudflare.com/durable-objects/platform/pricing/), [한도](https://developers.cloudflare.com/durable-objects/platform/limits/).
+
+```bash
+cd server && node test/coop.test.mjs                 # Cloudflare 런타임(workerd)에서 19가지
+node test/coop.test.mjs --serve=8787                 # 중계만 띄움: 게임 여러 벌이 이 컴퓨터에서 만나 보기
+node ../godot/tests/coop_check.js --only=1 --relay   # 게임 두 벌이 이 중계로 만나 스테이지 1을 끝까지
+cd coop && npx --prefix .. wrangler deploy           # 올리기 (토큰과 계정 ID는 아래 "올리기"처럼 환경 변수로)
+```
+
 ## 시험
 
 ```bash
 cd server
 npm install
-npm test                                        # 서버만: Cloudflare 런타임(workerd)과 진짜 D1로 70가지 (1.86.0부터 상점 28가지, 1.91.0에 코인 내역의 주문 목록·결제 시각·쓴 기록 지키기 5가지 포함: 토스페이먼츠는 이 컴퓨터의 흉내 서버)
+npm test                                        # 계정 서버와 협동의 중계. 계정 서버: Cloudflare 런타임(workerd)과 진짜 D1로 70가지 (1.86.0부터 상점 28가지, 1.91.0에 코인 내역의 주문 목록·결제 시각·쓴 기록 지키기 5가지 포함: 토스페이먼츠는 이 컴퓨터의 흉내 서버)
 GODOT=/path/to/godot node test/game.test.mjs    # 게임(godot/tests/cloud.tscn)이 이 서버에 실제 HTTP로 붙어서 가입·저장·로그인·충돌·복구·삭제
 node test/web.test.mjs                          # 웹판을 Chromium에서 띄워 같은 서버에 붙임, 1.86.0부터 코인 상점(결제 창·주문·코인 들어옴)까지 12가지 (먼저 tools/build_godot.sh)
 python3 test/live.py https://accounts.yarr07.workers.dev   # 실제로 돌고 있는 서버를 밖에서: 쓰고 버리는 계정 하나로 가입·저장·충돌·복구·CORS·삭제, 1.91.0부터 주문 목록과 옛 게임의 저장에서 코인 기록 지키기 (12가지, 남기는 것 없음)
@@ -110,6 +127,7 @@ npx wrangler d1 execute yarr07-accounts --remote --command "ALTER TABLE orders A
 
 올린 기록(최근 것부터):
 
+- 2026-12-27, 게임 (다음 버전): 협동의 중계 `coop`을 새로 올렸습니다(C-36, 위 "협동의 중계"). 올리기 전 시험 `node test/coop.test.mjs` 19가지 모두 통과. Cloudflare의 버전 ID는 `00745142-4a2d-4f86-8adc-4bf43c61b54a`입니다.
 - 2026-12-26, 게임 1.108.0: 게임의 새 제목(C-28, "국방온라인: 야르07")을 결제 쪽의 제목과 상품 이름("국방온라인: 야르07 코인 3개")에 넣었습니다(`src/shop.js`). 다른 것은 바꾸지 않았습니다. 상점은 닫힌 그대로입니다. 올리기 전 시험 `npm test` 70가지, 올린 뒤 `python3 server/test/live.py` 12가지 모두 통과.
 - 2026-12-21, 게임 1.91.0: 코인 내역(B-86, 위 "코인 내역"). 먼저 실제 데이터베이스의 주문 표를 보고(주문 0개, `paid` 칸 없음) 결제 시각 칸(`paid`)을 넣었습니다(위의 `ALTER TABLE`; 채울 주문은 없었음). 올리기 전에 `npm test` 70가지와 게임이 붙는 `test/game.test.mjs` 13가지가 모두 통과했고, 올린 뒤 `GET /`가 `{"ok":true,"name":"yarr07-accounts","v":1}`, `GET /shop`이 `{"open":false,"test":false,"why":"soon",…}`, 토큰 없는 `GET /shop/orders`가 401로 답했고(올리고 곧바로 한 번은 아직 옛 버전이 404로 답했음), `test/live.py`가 새 두 가지(새 계정의 주문 목록은 비어 있음, 옛 게임이 코인 기록 없이 올린 저장에서 계정의 `log`·`t0`가 남음)까지 12가지 모두 통과했습니다. Cloudflare의 버전 ID는 `607cc465-4fea-46ec-9312-c65229134200`이고, 되돌릴 때 쓸 바로 전 버전은 `a10f69ff-7966-4ec3-9082-b54f806b4a5d`입니다(`npx wrangler rollback a10f69ff-7966-4ec3-9082-b54f806b4a5d`; 더한 `paid` 칸은 옛 코드가 쓰지 않아 그대로 둬도 됨). 상점은 그대로 닫혀 있고 비밀값도 그대로(`PEPPER`뿐)입니다.
 - 2026-12-19, 게임 1.86.0: 코인 상점(B-76, 위 "코인 상점"). 먼저 실제 데이터베이스에 주문 표(`orders`)와 색인 둘을 넣고(비어 있음을 확인), 상점을 닫은 채(토스페이먼츠 키 없음) 올렸습니다. 올리기 전에 `npm test` 65가지와 게임이 붙는 `test/game.test.mjs` 13가지가 모두 통과했고, 올린 뒤 `GET /`가 `{"ok":true,"name":"yarr07-accounts","v":1}`, `GET /shop`이 `{"open":false,"test":false,"why":"soon",…}`(묶음 다섯과 값)으로 답했고, `test/live.py`(쓰고 버리는 계정으로 가입·저장·충돌·복구·CORS·삭제)가 모두 통과했습니다(저장의 답에 `coin` 칸이 새로 있음). Cloudflare의 버전 ID는 `a10f69ff-7966-4ec3-9082-b54f806b4a5d`이고, 되돌릴 때 쓸 바로 전 버전은 `7cb98c67-ebd0-48c1-9650-dbaa0246bb97`입니다(`npx wrangler rollback 7cb98c67-ebd0-48c1-9650-dbaa0246bb97`; 주문 표는 남아도 옛 코드가 쓰지 않아 그대로 둬도 됨). 비밀값은 그대로(`PEPPER`뿐)입니다. `wrangler.toml`의 `keep_vars = true`는 이 뒤에 더해서 다음에 올릴 때부터 듣습니다(지금은 대시보드에 넣은 값이 없어 같음).
