@@ -25,6 +25,7 @@ func drop() -> void: mark = null; fire = false; see_t = 0.4; on_t = 0.0; off_t =
 func send(m: Mount) -> void:
 	if gun != null and gun.man == self: gun.man = null
 	var from := at; gun = m; m.man = self; drop(); path = Airbase.path(from, m.at + Vector3(0, 0, 2.2)); go("off" if state == "sit" else "run")
+	if seat.raid != null and seat.raid.co != null: seat.raid.co.sent(self)
 func come(m: Mount, from: Vector3) -> void: at = from; state = "run"; gun = null; send(m); go("run")
 
 func step(dt: float) -> void:
@@ -38,13 +39,14 @@ func step(dt: float) -> void:
 				if d <= left: left -= d; at += to; path.pop_front(); continue      # (the way is told on the flat: his feet find the ground themselves, below)
 				at += to / d * left; yaw = lerp_angle(yaw, atan2(-to.x, -to.z), 1.0 - exp(-dt * 11.0)); left = 0.0
 			gone += RUN * dt; at = at.lerp(Airbase.floor_at(at.x, at.z), 1.0 - exp(-dt * 14.0))
-			if path.is_empty(): go("climb")
+			if path.is_empty(): go("climb" if gun != null else "wait")      # (협동: one with no gun free for him waits beside them, CrewRaid)
 		"climb": yaw = lerp_angle(yaw, gun.yaw, 1.0 - exp(-dt * 8.0)); if st >= CLIMB: at = gun.at + Vector3(0, 0, 0.9); go("sit")
 		"sit": _work(dt)
 
 ## at the gun: what to shoot at, onto it, and at it
 func _work(dt: float) -> void:
 	yaw = gun.yaw; if gun.reload_t > 0.0: mark = null; return
+	if seat.raid.co != null and not seat.raid.co.leads: return      # (협동: what he does with it his gun tells; the host's copy has him)
 	if mark != null and (not mark.live or not _can(mark)): mark = null; see_t = R.randf_range(SEE[0], SEE[1])
 	if mark == null:
 		see_t -= dt; if see_t > 0.0: return

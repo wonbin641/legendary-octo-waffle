@@ -61,6 +61,7 @@ var ticks := 0                                                               # (
 var aloft := {}                                                              # those shot under their parachutes, still coming down: a foe -> [drift, sink, sway, t]
 var barks: Array = []                                                        # what they shout, over their heads: [man, words, s left]
 var on_wake := Callable(); var on_fell := Callable(); var on_land := Callable()  # (squad); (man); (where, his yaw: he is down and his parachute falls together): the stage's
+var co: CrewField = null                                                     # (협동, (다음 버전): who of them is thought for here, and what the others are told; alone none)
 
 ## (c, y: the place's covers and ways, from the fight before this one in it: Assault.begin)
 func _init(e: Enemies, p: Player, pr: Proj, w: World, c: Covers = null, y: FieldWays = null) -> void:
@@ -79,6 +80,7 @@ func put(s: Squad, kind: String, x: float, z: float, o := {}) -> Man:
 ## (Enemies.spawn's: his body)
 func build(e: Enemies.Foe, type: String, opts: Dictionary) -> void:
 	e.para = true; e.g = Node3D.new(); e.g.rotation_order = EULER_ORDER_YXZ; en.add_child(e.g); var K: Dictionary = KINDS[type]; var wear := str(opts.get("wear", "")); if wear == "": wear = K.wear[rng.randi() % (K.wear as Array).size()]
+	if co != null: opts["wear"] = wear      # (one who comes later is told of as he is)
 	e.el = TrooperArt.make(e.g, wear, en.fx, e); e.no_far = true; e.eye_h = EYE; Skirmish.limbs(e); en.add_bar(e, Enemies.BAR_RED); var m := Man.new(); m.setup(self, e, K); men[e] = m
 ## where a shot strikes him: his head, chest, hips, legs, as his bones have them (Man.tell)
 static func limbs(e: Enemies.Foe) -> void: e.parts = [{"o": Vector3(0, 1.66, 0.02), "r": 0.15, "mult": 1.0, "weak": true, "bomb": false}, {"o": Vector3(0, 1.3, 0), "r": 0.29, "mult": 1.0, "weak": false, "bomb": false}, {"o": Vector3(0, 0.98, 0), "r": 0.22, "mult": 0.9, "weak": false, "bomb": false}, {"o": Vector3(0, 0.5, 0), "r": 0.22, "mult": 0.7, "weak": false, "bomb": false}]
@@ -95,7 +97,12 @@ func tick(dt: float) -> void:
 		barks[i][2] -= dt; if barks[i][2] <= 0.0 or barks[i][0].e == null: barks.remove_at(i)
 	for i in range(smokes.size() - 1, -1, -1):
 		smokes[i][1] -= dt; if smokes[i][1] <= 0.0: smokes.remove_at(i)
-func step(e: Enemies.Foe, dt: float) -> void: var m: Man = men.get(e); if m != null: m.step(dt)
+func step(e: Enemies.Foe, dt: float) -> void:
+	var m: Man = men.get(e)
+	if m == null: return
+	if co != null and not co.mine(m): co.show(m, dt); return      # (협동: he goes for a friend)
+	if m.shown and co != null: co.takes(m)
+	m.step(dt)
 ## the boots of whoever of theirs runs near you, each foot as it comes down: one who comes round behind you is heard to
 const NEAR_BOOTS := 17.0
 var boot_t := 0.0
@@ -111,7 +118,10 @@ func clear() -> void:
 		for m in ours.men: m.over()
 		ours.men.clear()
 	for s in squads: s.men.clear(); s.next = null; s.w = null
-	men.clear(); squads.clear(); ours = null; barks.clear(); tokens.clear(); aloft.clear(); on_wake = Callable(); on_fell = Callable(); on_land = Callable(); game = null; world = null
+	men.clear(); squads.clear(); ours = null; barks.clear(); tokens.clear(); aloft.clear(); on_wake = Callable(); on_fell = Callable(); on_land = Callable(); game = null; world = null; co = null
+
+## whom your own two keep by: you (협동: the host, or while he is down a friend)
+func led() -> Player: return player if co == null else co.led()
 
 ## how many of theirs live; of one squad
 func alive() -> int: return men.size()
@@ -125,6 +135,7 @@ func mid_of(q) -> float: return 1.2 - 0.42 * q.low if q is Player else 1.2
 func pace_of(q) -> Vector3: return Vector3(q.vel.x, 0, q.vel.z) if q is Player else (q as Man).vel
 ## one of theirs may aim at you in earnest
 func token(m: Man) -> bool:
+	if m.shown: return true      # (협동: at a friend, by leave of his copy)
 	if tokens.has(m): tokens[m] = clock + 1.4; return true
 	for q in tokens.keys(): if float(tokens[q]) < clock: tokens.erase(q)
 	if tokens.size() >= TOKENS[1 if hard else 0]: return false
@@ -141,7 +152,8 @@ func past(o: Vector3, d: Vector3, far: float) -> void:
 	Phys.raycast_static(o, d, far); var wall := Phys.rh_t + 0.8
 	for m: Man in men.values():
 		var v := m.chest() - o; var u := v.dot(d); if u < 2.0 or u > wall or (v - d * u).length_squared() > 1.4: continue
-		m.pinned()
+		if co != null and not co.mine(m): co.pins(m)
+		else: m.pinned()
 ## smoke over a place: nobody sees through it for a while
 var smokes: Array = []                                                       # [its middle, s left]
 const SMOKE_R := 4.6; const SMOKE_T := 13.0
@@ -155,18 +167,20 @@ func smoked(a: Vector3, b: Vector3) -> bool:
 	return false
 ## something of yours about to go off near p: where, or INF
 func danger(p: Vector3) -> Vector3:
-	for q: Dictionary in proj.list: if q.kind == "grenade" and bool(q.get("bounced", false)) and (q.pos as Vector3).distance_squared_to(p) < 30.0: return q.pos
+	for q: Dictionary in proj.list: if ((q.kind == "grenade" and bool(q.get("bounced", false))) or (q.kind == "ghost" and q.of == "grenade" and (q.vel as Vector3) == Vector3.ZERO)) and (q.pos as Vector3).distance_squared_to(p) < 30.0: return q.pos      # (a ghost: a friend's)
 	return Vector3.INF
 func bark(m: Man, words: String, t := 1.5, sure := false) -> void:
+	if co != null: co.barked(m, words, t, sure)
 	if (bark_t > 0.0 and not sure) or m.e.dist > 48.0: return
 	bark_t = 1.3; barks.push_back([m, words, t]); if barks.size() > 3: barks.pop_front()
 
 # ---------------- Enemies' calls ----------------
 func alarm(e: Enemies.Foe) -> void:
+	if co != null and co.c.applying: return      # (협동: a squad that wakes is told of as one, CrewField.woke)
 	var m: Man = men.get(e); if m == null or m.st == "hang" or m.sq == null: return
 	if m.sq.mode != "fight": m.sq.wake(player.pos, 0.3)
 	elif not e.alert: m.rouse(0.2)
-func hurt(e: Enemies.Foe, dir: Vector3) -> void: var m: Man = men.get(e); if m != null: m.struck(dir)
+func hurt(e: Enemies.Foe, dir: Vector3) -> void: var m: Man = men.get(e); if m != null and (co == null or co.hurts(m)): m.struck(dir)
 func fell(e: Enemies.Foe) -> void:
 	var m: Man = men.get(e); if m == null: return
 	men.erase(e); covers.leave(m); tokens.erase(m); if m.sq != null: m.sq.men.erase(m); m.sq.lost_one(m)
@@ -191,9 +205,10 @@ class Squad:
 	var think := 0.0; var flank_t := 8.0; var push_t := 6.0; var hunt_t := 5.0; var woke := false; var ours := false; var deaf := false      # (deaf: they keep to their posts, whatever they hear, till you come near or shoot at them)
 	func saw(p: Vector3) -> void: mark = p; lost = 0.0
 	## where they may go
-	func within(x: float, z: float) -> bool: var c := Vector2(w.player.pos.x, w.player.pos.z) if ours else at; var d := Vector2(x, z).distance_to(c); return d < r and not (ours and d < 1.6)      # (your own two: by you, not where you stand)
+	func within(x: float, z: float) -> bool: var o := w.led().pos if ours else Vector3.ZERO; var c := Vector2(o.x, o.z) if ours else at; var d := Vector2(x, z).distance_to(c); return d < r and not (ours and d < 1.6)      # (your own two: by you, not where you stand)
 	func wake(p: Vector3, slow := 0.0) -> void:
 		if mode == "fight": return
+		if w.co != null: w.co.woke(self, p, slow)
 		if mode == "siege":      # (they turn round to you one after the other, the nearest two first: the rest have the house to watch)
 			var by := men.duplicate(); by.sort_custom(func(a: Man, b: Man) -> bool: return a.p2().distance_squared_to(Vector2(p.x, p.z)) < b.p2().distance_squared_to(Vector2(p.x, p.z)))
 			for i in by.size(): by[i].late = maxf(0.0, i - 1) * (5.0 if w.hard else 7.0) * R.randf_range(0.85, 1.15)
@@ -206,7 +221,7 @@ class Squad:
 		think -= dt; flank_t -= dt; push_t -= dt; if think > 0.0: return
 		think = 0.5; var n := men.size(); var go := 0; var slow := 1.0 if w.hard else 1.5
 		for m in men: if m.st == "run": go += 1
-		if next != null and not stay and n0 >= 4 and n <= int(n0 * 0.4) and not next.men.is_empty(): fall_back(); return
+		if next != null and not stay and n0 >= 4 and n <= int(n0 * 0.4) and not next.men.is_empty() and (w.co == null or w.co.leads): fall_back(); return
 		if go >= maxi(1, (n + 1) / 2): return
 		if lost > hunt_t:      # (nobody has seen you for a while: one goes to look, the others with him a little way)
 			hunt_t = lost + R.randf_range(3.0, 5.0) * slow; var a := pick(func(m: Man) -> float: return -m.off()); if a != null: a.order = "hunt"; a.say = "저쪽을 살펴라!"
@@ -222,11 +237,12 @@ class Squad:
 			var d := pick(func(m: Man) -> float: return -INF if m.K.has("blind") else m.off()); if d != null and d.off() > 11.0: d.order = "push"; d.say = "앞으로!"
 	func pick(f: Callable) -> Man:
 		var best: Man = null; var b := -INF
-		for m in men: if m.st in ["low", "open", "up"] and m.order == "" and m.held <= 0.0 and not m.fixed.is_finite() and m.then != "gun": var s: float = f.call(m); if s > b: b = s; best = m
+		for m in men: if m.st in ["low", "open", "up"] and m.order == "" and m.held <= 0.0 and not m.fixed.is_finite() and m.then != "gun" and (w.co == null or w.co.mine(m)): var s: float = f.call(m); if s > b: b = s; best = m
 		return best
 	## whether one more of them may be on his feet and running (no more than half are at once)
 	func may_run() -> bool: return men.filter(func(m: Man) -> bool: return m.st == "run").size() < maxi(1, (men.size() + 1) / 2)
 	func fall_back() -> void:
+		if w.co != null: w.co.backs(self)
 		for m in men.duplicate(): men.erase(m); m.sq = next; m.no = next.men.size(); next.men.push_back(m); next.n0 += 1; m.order = "back"
 		if next.men.size() > 0: w.bark(next.men[-1], "물러나라!", 1.6, true)
 		next.wake(mark, 1.5)
@@ -246,6 +262,7 @@ class Man:
 	# at his post; under his parachute
 	var idle := 0; var trod := 0; var nest := false; var fixed := Vector2.INF; var mad := false      # (at a gun that stays where it is; in one spot, whatever comes; the commander's last rush)
 	var late := 0.0                              # s he still has the house to watch, though others of his squad fight you
+	var shown := false; var mark_t := 0.0; var said := Vector3i(-1, -1, 0); var mags := false; var pin_at := -9.0      # (협동, CrewField: he goes for a friend, whose copy thinks for him; how long he looks at whom he was said to fire at; what was last said of him)
 	var post := Vector3.ZERO; var post_yaw := 0.0; var beat := PackedVector2Array(); var bi := 0; var bt := 0.0; var notice := 0.0; var sway := 0.0; var sink := 5.4; var drift := Vector3.ZERO; var dead_air := false
 
 	func setup(w_: Skirmish, e_: Enemies.Foe, K_: Dictionary) -> void:
@@ -267,12 +284,15 @@ class Man:
 		order = ""; gun_at = p; _leave()
 		if to_spot >= 0: w.covers.taken.erase(to_spot); to_spot = -1
 		_ask(p, "gun")
-	func going() -> bool: return then == "gun" and (asked or st == "run")
+	func going() -> bool: return (then == "gun" and (asked or st == "run")) or (w.co != null and w.co.runs(self))
 	## the commander: smoke round him, and off he goes behind it, to p; and near the end, straight at you
 	func smoke_off(p: Vector2) -> void:
 		w.smoke(e.pos)
+		if w.co != null and not w.co.mine(self): return
 		_leave(); order = ""; asked = false; var c := w.ways.near(p.x, p.y, 5); if c.x >= 0: _ask(Vector2(FieldWays._m(c.x), FieldWays._m(c.y)), "open")
-	func furious() -> void: mad = true; e.speed *= 1.25; _leave(); go("open")
+	func furious() -> void:
+		mad = true; e.speed *= 1.25
+		if w.co == null or w.co.mine(self): _leave(); go("open")
 
 	func step(dt: float) -> void:
 		t += dt; pin = maxf(0.0, pin - dt); held -= dt; var p0 := e.pos
@@ -294,7 +314,9 @@ class Man:
 					"throw": _throw(dt)
 					"lay": _lay(dt)
 					"down": _down_(dt)
-		if st != "hang" and st != "work_" and not fixed.is_finite(): _round(w.player.pos, KEEP, dt)      # (nor does one leave the gun he mans)
+		if st != "hang" and st != "work_" and not fixed.is_finite():      # (nor does one leave the gun he mans)
+			_round(w.player.pos, KEEP, dt)
+			if w.co != null: w.co.clear_of(self, dt)
 		vel = vel.lerp((e.pos - p0) / maxf(dt, 0.001), 1.0 - exp(-dt * 8.0)); tell()
 
 	## what his body is told, and where it can be hit
@@ -317,7 +339,10 @@ class Man:
 		else:
 			bt -= dt; if bt <= 0.0: bt = R.randf_range(2.5, 6.0); e.idle_yaw = post_yaw + R.randf_range(-0.7, 0.7)
 			_turn(e.idle_yaw if e.has_idle_yaw else post_yaw, 1.4, dt); e.has_idle_yaw = true
-		look_t -= dt; if look_t > 0.0 or w.blind or e.dist > (26.0 if sq.deaf else 60.0): return
+		_notice(dt)
+	## whether he sees you from there
+	func _notice(dt: float) -> void:
+		look_t -= dt; if look_t > 0.0 or w.blind or e.dist > (26.0 if sq.deaf else 60.0) or w.en.unseen() or (w.co != null and w.co.off()): return
 		look_t = 0.2; var p := w.eye_of(w.player); var me := eye(); var d2 := me.distance_to(p); var a := absf(wrapf(atan2(p.x - me.x, p.z - me.z) - e.yaw, -PI, PI)); var ok := d2 < 50.0 and (a < 1.05 or d2 < 6.5) and Phys.line_of_sight(me, p) and not w.smoked(me, p)
 		notice = clampf(notice + (0.2 * (1.9 - d2 / 40.0) * (1.0 if w.hard else 0.75) if ok else -0.12), 0.0, 1.0)
 		if notice >= 0.5: sq.wake(w.player.pos, 0.12); wake_t = minf(wake_t, 0.05); e.seen_t = 0.45; e.seen0 = 0.45; w.bark(self, "적이다!" if chance(0.6) else "저기 있다!", 1.4, true)
@@ -348,7 +373,7 @@ class Man:
 		if not us:
 			if late > 0.0: return null
 			var p := w.eye_of(w.player); var d := me.distance_to(p)
-			if d < reach and not w.blind and w.player.hp > 0.0 and Phys.line_of_sight(me, p) and not w.smoked(me, p):
+			if d < reach and not w.blind and not w.en.unseen() and w.player.hp > 0.0 and Phys.line_of_sight(me, p) and not w.smoked(me, p):
 				if sq.mode != "siege" or d < 14.0 or absf(wrapf(atan2(p.x - me.x, p.z - me.z) - e.yaw, -PI, PI)) < 0.9: best = w.player; b = d - (8.0 if foe == w.player else 0.0); if sq.mode != "fight": sq.wake(w.player.pos, 0.15); w.bark(self, "뒤다!" if chance(0.5) else "저기 있다!", 1.4, true)
 			if w.ours != null and sq.mode == "fight":
 				for m in w.ours.men:
@@ -404,7 +429,7 @@ class Man:
 		to_spot = c[0]; to_how = c[1]; w.covers.take(to_spot, self); _ask(w.covers.at[to_spot], "low"); return true
 	func _ask(q: Vector2, then_: String) -> void: asked = true; then = then_; w.ways.ask(e.pos, Vector3(q.x, Covers.foot(q, e.pos.y), q.y), _told)
 	func _told(p: PackedVector2Array) -> void:
-		asked = false; if w == null: return
+		asked = false; if w == null or shown: return
 		var d := 0.0; var a := p2(); var s := 0.0
 		for q in p: d += q.distance_to(a); a = q
 		if not p.is_empty(): s = p[-1].distance_to(p2())
@@ -437,9 +462,13 @@ class Man:
 		elif th == "lay": go("lay")
 		elif th == "gun":
 			if p2().distance_to(gun_at) > 1.5: go("open"); seek_t = 0.0; return      # (that was the way to somewhere he had asked for before)
-			if not nest: K = Skirmish.KINDS.para_mg; mag = K.mag; reach = K.range; shows = 0; left = 0; rig.wear(rig.has.filter(func(n: String) -> bool: return not TrooperArt.GUNS.has(n)) + ["machine"]); rig.reload()
-			nest = true; fixed = gun_at; go("open"); seek_t = 0.0
+			mans()
 		else: go("open"); seek_t = 0.0
+	## he is at the gun he ran for, and its gunner
+	func mans() -> void:
+		if not nest: K = Skirmish.KINDS.para_mg; mag = K.mag; reach = K.range; shows = 0; left = 0; rig.wear(rig.has.filter(func(n: String) -> bool: return not TrooperArt.GUNS.has(n)) + ["machine"]); rig.reload()
+		nest = true; fixed = gun_at; go("open"); seek_t = 0.0
+		if w.co != null: w.co.nested(self)
 
 	# ---- behind something ----
 	func _low(dt: float) -> void:
@@ -513,7 +542,9 @@ class Man:
 		return false
 	func _throw(dt: float) -> void:
 		_face(dt, 12.0)
-		if not tossed and t >= TrooperArt.TOSS_AT: tossed = true; nades -= 1; w.proj.egrenade(rig.palm(), at + Vector3(R.randf_range(-1.0, 1.0), 0.1, R.randf_range(-1.0, 1.0)), "nade")
+		if not tossed and t >= TrooperArt.TOSS_AT:
+			tossed = true; nades -= 1; var a := rig.palm(); var b := at + Vector3(R.randf_range(-1.0, 1.0), 0.1, R.randf_range(-1.0, 1.0)); w.proj.egrenade(a, b, "nade")
+			if w.co != null: w.co.nade(self, a, b)
 		if t > TrooperArt.TOSS_T:
 			if spot >= 0: _hide()
 			else: go("open")
@@ -532,19 +563,21 @@ class Man:
 		if not sees and lost > float(K.get("blind", 1.6)) and not sieging(): return false
 		if sees: react -= dt; if react > 0.0: return true
 		if absf(wrapf(atan2(at.x - e.pos.x, at.z - e.pos.z) - e.yaw, -PI, PI)) > 0.35: return true
-		left = R.randi_range(K.burst[0], K.burst[1]); gap = 0.0; return true
+		left = R.randi_range(K.burst[0], K.burst[1]); gap = 0.0
+		if w.co != null: w.co.burst(self)
+		return true
 	func _shot() -> void:
 		var d := off(); var from := rig.muzzle(); var v := w.pace_of(foe) if foe != null and sees else Vector3.ZERO; var aim := at + Vector3(0, w.mid_of(foe) if foe != null else 1.2, 0) + v * (d / 150.0); var s := 0.30 + d * 0.021; shots += 1
 		if us: _mine(from, aim, d); return
 		if sieging(): aim = sq.siege + Vector3(R.randf_range(-6.0, 6.0), R.randf_range(-0.6, 1.4), R.randf_range(-0.5, 0.5)); s = 0.4
 		elif sees and foe is Player:
-			s = (s + w.player.speed_xz * 0.07) * (1.9 - minf(1.0, seen * 0.55))
+			s = (s + (foe as Player).speed_xz * 0.07) * (1.9 - minf(1.0, seen * 0.55))
 			if not w.token(self): s = maxf(s * 1.6, 2.3 + d * 0.04)
 		else: s = 0.9 + d * 0.03
 		if K.has("blind"): s *= 1.25
 		if not Phys.line_of_sight(from, from + (aim - from).normalized() * 1.6): from = eye() + (aim - eye()).normalized() * 0.4      # (his barrel in the wall he stands behind)
 		w.proj.bullet(from, aim, 90.0, float(K.dmg) * HARM[1 if w.hard else 0] * e.dmg_mul, s, "them"); rig.shot(); Snd.play(K.snd, 1.0, e.pos)
-		if foe is Man and sees and chance(0.10): (foe as Man).mate_hurt(float(K.dmg))
+		if foe is Man and sees and not shown and chance(0.10): (foe as Man).mate_hurt(float(K.dmg))
 
 	# ---- your two (Mates) ----
 	func _mine(_from: Vector3, _aim: Vector3, _d: float) -> void: pass

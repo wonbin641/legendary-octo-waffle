@@ -26,6 +26,7 @@ static func free_place() -> int:
 	return 0
 ## why it cannot be bought now ("": it can)
 static func why_not(what: String) -> String:
+	if Store.away: return "발칸과 군인은 방장만 살 수 있습니다"
 	if what == "gun" and free_place() == 0: return "발칸을 둘 자리가 더 없습니다"
 	if what == "man" and idle() <= 0: return "모든 발칸에 군인이 있습니다" if not guns().is_empty() else "군인이 앉을 발칸을 먼저 사세요"
 	var short: int = price(what) - int(Store.save.money)

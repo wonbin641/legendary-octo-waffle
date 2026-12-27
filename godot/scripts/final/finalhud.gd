@@ -144,11 +144,12 @@ func _guns(H: Hud, ci, box: Rect2, seat: Flak, m) -> float:
 		H._panel(ci, r, Color(Hud.NIGHT, 0.82), Hud.SODIUM if you else Hud.LINE); var k := 1.0 - q.reload_t / Flak.RELOAD if wait else float(q.belt) / Flak.BELT
 		ci.draw_rect(Rect2(r.position.x + 1.0, r.end.y - 4.0, (r.size.x - 2.0) * clampf(k, 0.0, 1.0), 3.0), Color(Hud.STEEL, 0.75) if wait else (Hud.ALARM if q.belt <= LOW or q.hot else Color(Hud.INK, 0.85)))
 		x += H._t(ci, m.f_bold, str(q.n), x, y, 12, Hud.INK if you or q.man != null else Hud.STEEL, "left", false) + (3.0 if tight else 5.0)
-		if q.man != null: little_man(ci, Vector2(x, y + 2.0))
+		if q.by >= 0: little_man(ci, Vector2(x, y + 2.0), CoopUi.COLORS[q.by & 3])      # (협동: a friend's at it)
+		elif q.man != null: little_man(ci, Vector2(x, y + 2.0))
 		H._t(ci, m.f_mono, "%d초" % ceili(q.reload_t) if wait else str(q.belt), r.end.x - (3.0 if tight else 7.0), y + 1.0, 11, Hud.STEEL if wait else Hud.INK, "right", false)
 	return rs[0].end.y + 4.0
 ## a hired man, 7 across and 11 high
-static func little_man(ci, p: Vector2) -> void: ci.draw_circle(p + Vector2(3.5, 3.0), 2.4, Hud.VITAL); ci.draw_colored_polygon(PackedVector2Array([p + Vector2(0, 11.0), p + Vector2(0.8, 7.2), p + Vector2(3.5, 6.0), p + Vector2(6.2, 7.2), p + Vector2(7.0, 11.0)]), Hud.VITAL)
+static func little_man(ci, p: Vector2, k: Color = Hud.VITAL) -> void: ci.draw_circle(p + Vector2(3.5, 3.0), 2.4, k); ci.draw_colored_polygon(PackedVector2Array([p + Vector2(0, 11.0), p + Vector2(0.8, 7.2), p + Vector2(3.5, 6.0), p + Vector2(6.2, 7.2), p + Vector2(7.0, 11.0)]), k)
 ## the money dropping out under the box: [text, how far down, how clear] of each. Two drones brought down within half a second: the
 ## later one's on top, the earlier at least a line under it (here they come quicker than anywhere else in the game)
 static func pops_at(pops: Array) -> Array:

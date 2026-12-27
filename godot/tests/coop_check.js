@@ -13,7 +13,7 @@ const HERE = __dirname, ROOT = path.join(HERE, '..'), G = process.env.GODOT || '
 const opt = Object.fromEntries(process.argv.slice(2).map((a) => { const m = /^--([a-z]+)(?:=(.*))?$/.exec(a); return m ? [m[1], m[2] === undefined ? '1' : m[2]] : [a, '1']; }));
 
 // ---- the stories: the stage (its inner number), how many copies, how long, what is done when (second:whose:what), and what comes of it
-const NEAR = [0.3, 1.2, 2.5], RUN = [0.6, 1.2, 2.5], FARLINE = [0.5, 1.8, 3.0];   // metres: half of all looks, 95 of 100, 99 of 100 (RUN: where nearly all of them run at 5 to 7 m a second, half a metre is less than a tenth of a second)
+const NEAR = [0.3, 1.2, 2.5], RUN = [0.6, 1.2, 2.5], FARLINE = [0.5, 1.8, 3.0], SKY = [3.0, 6.0, 12.0];   // metres: half of all looks, 95 of 100, 99 of 100 (RUN: where nearly all of them run at 5 to 7 m a second, half a metre is less than a tenth of a second)
 const S = [
   { key: '1', st: 1, n: 2, secs: 27, give: '30000,2', act: '4:1:die;6:1:coin;9:0:die;10.5:0:coin;12:1:pause;14:1:resume;17:0:slay;18.5:1:chest', coins: [1, 1], pays: 238000 },
   { key: '1-1', st: 6, n: 2, secs: 25, act: '14:0:slay;15.5:1:chest', pays: 238000 },
@@ -33,6 +33,10 @@ const S = [
   { key: '5-1', st: 17, n: 2, secs: 34, act: '2:0:by:fruit,5;2:1:by:mugsaucer,6;9:0:by:hangul,6;9:1:by:panegg,5;15:0:by:cooker,9;15:1:by:cooker,10;24:1:slay', pays: 211600, own: true },
   { key: '5-2', st: 19, n: 2, secs: 27, act: '3:0:by:rc,5;3:1:by:figure,6;10:0:by:brick,5;10:1:by:soldier,6;17:0:slay', pays: 225200, own: true },
   { key: '5-3', st: 20, n: 2, secs: 38, act: '2:0:by:matryoshka,11;2:1:by:matryoshka,12;5:1:wake:origami;15:0:by:nutcracker,9;15:1:by:marionette,7;22:1:slay;25:1:slay;28:0:slay;31:1:slay;34:0:slay', pays: 245200, own: true },   // (the matryoshka's five shells, one after another)
+  { key: 'f1', st: 25, n: 2, secs: 48, give: '0,2', act: '1:0:crew;4:1:belt;7:0:wave:2;12:0:breach;14:0:coin;15:1:coin;19:0:wave:4;24:1:crew;26:1:seat;29:1:seat;34:0:last;34.5:1:slay;36:0:slay;38:1:slay', coins: [1, 1], pays: 383800, some: true, bar: SKY,
+    has: ['the base falls for all of them at once and is held again when the first is up; what came down and how the base stands is the same on every copy, and each sits at a gun of his own', (own, D) => JSON.stringify(own[0][9]) === JSON.stringify(own[1][9]) && own[0][3] === own[1][3] && own[0][4] === own[1][4] && own[0][6] !== own[1][6] && D.every((d) => d.track.some((t) => t.st === 'cont') && Math.abs(d.track[d.track.length - 1].own[2] - own[0][2]) < 1.5)] },   // (최종장1: the first wave, then the third, the base fallen, the fifth)
+  { key: 'f2', st: 26, n: 2, secs: 46, act: '2:0:at:mates;9:0:slay;13:0:at:charge0;13:1:at:charge1;14:1:slay;19:0:at:charge2;24:0:done;26:0:done;28:0:slay;31:1:at:pole;37:1:slay;39:1:chest', pays: 333000,
+    has: ['the two airmen are set free for all, each of us clears a charge, and the flag the friend hoists goes up on every copy', (own, D) => D.every((d) => { const t = d.track.filter((x) => x.own), c = t.find((x) => x.own[5].length === 3 && x.own[5][0] === 1 && x.own[5][1] === 1); return !!c && c.own[5][2] < 1 && t.some((x) => x.own[10] === 'with') && t[t.length - 1].own[7] === 1; })] },   // (최종장2: the radar and the apron passed over; each works at what he stands by, by himself)
   { key: 'four', st: 1, n: 4, secs: 26, act: '5:3:die;5.5:3:giveup;8:2:leave;15:0:slay;17:1:chest', late: 60, lose: 2, pays: 238000, left: [2], bar: FARLINE },
   { key: 'lost', st: 1, n: 2, secs: 14, act: '4:0:die;4.5:0:giveup;7:1:die;7.5:1:giveup', lost: true },
 ];

@@ -12,6 +12,7 @@ var belt := Flak.BELT; var reload_t := 0.0; var heat := 0.0; var hot := false
 var yaw := 0.0; var pitch := 0.0; var turn_v := 0.0        # where it points, and how fast it is turning
 var spun := 0.0; var firing := false; var fired_t := 9.0
 var _due := 0.0; var _jolt := 0.0; var _drawn := Vector4.INF
+var by := -1; var led := false; var fire := false        # (협동, CrewRaid: the friend who sits at it; it is another copy's to turn and fire; its trigger there)
 
 func _init(k: int) -> void: i = k; n = k + 1; at = Vector3(AirbaseArt.PLACES[k], Airbase.top(), 0.0)
 func make(G: Node3D) -> void:
@@ -27,7 +28,7 @@ func own(yes: bool, show := false) -> void:
 	if cover == null: return
 	if yes: cover.pull(show)
 	else: cover.lay()
-func reset() -> void: belt = Flak.BELT; reload_t = 0.0; heat = 0.0; hot = false; spun = 0.0; yaw = 0.0; pitch = 0.0; turn_v = 0.0; firing = false; fired_t = 9.0; _due = 0.0; _jolt = 0.0; _drawn = Vector4.INF
+func reset() -> void: belt = Flak.BELT; reload_t = 0.0; heat = 0.0; hot = false; spun = 0.0; yaw = 0.0; pitch = 0.0; turn_v = 0.0; firing = false; fired_t = 9.0; _due = 0.0; _jolt = 0.0; _drawn = Vector4.INF; by = -1; led = false; fire = false
 func ready() -> bool: return belt > 0 and reload_t <= 0.0 and not hot
 func load_up() -> void: if reload_t <= 0.0 and belt < Flak.BELT: reload_t = Flak.RELOAD; _told("belt")
 func fill() -> void: belt = Flak.BELT; reload_t = 0.0; heat = 0.0; hot = false

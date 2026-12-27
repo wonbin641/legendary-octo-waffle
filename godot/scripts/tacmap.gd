@@ -363,6 +363,7 @@ func draw(ci, size: Vector2) -> void:
 			if a.alive and not bool(a.k.get("gone", false)):
 				var apos := Vector2(X.call(a.pos.x), Z.call(a.pos.z)); var ar := (4.2 if a.type == "rc" else 3.4) * u   # (our robots: a bigger dot)
 				ci.draw_circle(apos, ar, Color("5f9cff")); ci.draw_arc(apos, ar, 0, TAU, 16, Color(0.05, 0.08, 0.15, 0.9), 1.0 * u)
+	pals(ci, func(x: float, z: float) -> Vector2: return Vector2(X.call(x), Z.call(z)), u)
 	# you: where you stand, the way you face and a cone of what you see (north on the map is -z)
 	var pl: Player = game.player; var pp := Vector2(X.call(pl.pos.x), Z.call(pl.pos.z)); var ang := atan2(-cos(pl.yaw), -sin(pl.yaw))
 	var fov := deg_to_rad(cam.fov if cam != null else 75.0) * 0.6; var cone := PackedVector2Array([pp]); var cc := PackedColorArray([Color(ME, 0.45)])
@@ -452,6 +453,15 @@ func _heaps(ci, h: Horde, X: Callable, Z: Callable, k: float, u: float) -> void:
 		_tag(ci, "%.1f m" % minf(h.high[i], Rampart.TOP), X.call(h.zx[i]), Z.call(-9.0) - 7.0 * u, u, HEAP_HIGH.lightened(0.25) if h.high[i] > 3.9 else Color.WHITE)
 
 ## a label with a dark edge round it, so it reads over anything
+## 협동 ((다음 버전)): the friends, each a small arrow in his colour with his name over it; one who is down with a ring round him
+func pals(ci, at: Callable, u: float) -> void:
+	if game == null or not game.deployed or game.enemies.crew == null: return
+	for p: Friend in game.enemies.crew.pals.values():
+		if not p.heard or p.out(): continue
+		var c: Vector2 = at.call(p.pos.x, p.pos.z); var a := atan2(-cos(p.yaw), -sin(p.yaw)); var k: Color = CoopUi.COLORS[p.seat]; var L := PackedVector2Array([Vector2(9, 0), Vector2(-6, 6), Vector2(-2.5, 0), Vector2(-6, -6)])
+		for i in L.size(): L[i] = c + L[i].rotated(a) * u
+		ci.draw_colored_polygon(L, k); L.push_back(L[0]); ci.draw_polyline(L, Color("0d1220"), 1.5 * u); _tag(ci, p.name, c.x, c.y - 14.0 * u, u, k)
+		if p.down(): ci.draw_arc(c, 12.0 * u, 0, TAU, 28, Color("ff5260"), 2.0 * u)
 func _tag(ci, text: String, x: float, y: float, u: float, color: Color, align := "center") -> void:
 	_text(ci, f_bold, text, x, y, roundi(11.0 * u), color, align, 3.5 * u, Color(13 / 255.0, 18 / 255.0, 32 / 255.0, 0.9))
 

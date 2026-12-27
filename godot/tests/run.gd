@@ -46,7 +46,7 @@ var final_mode := false
 var body_only := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "closing", "tame", "pc", "arms", "finest", "shut", "edge", "starting", "ship", "patrol", "men", "bugs", "duel", "duelyou", "duelhim", "duelsee", "worn", "endless", "undead", "name", "singung", "airbase", "afilm", "ascreens", "battery", "troops", "ground", "goals", "gscreens", "grades", "rounds", "bossbook", "bosspages", "bossfacts", "coop", "coopmany", "cooproom", "coopfight"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "closing", "tame", "pc", "arms", "finest", "shut", "edge", "starting", "ship", "patrol", "men", "bugs", "duel", "duelyou", "duelhim", "duelsee", "worn", "endless", "undead", "name", "singung", "airbase", "afilm", "ascreens", "battery", "troops", "ground", "goals", "gscreens", "groundtwo", "grades", "rounds", "bossbook", "bosspages", "bossfacts", "coop", "coopmany", "cooproom", "coopfight"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -305,9 +305,10 @@ func _only(names: String) -> void:
 			"ascreens": await _ascreens()   # (its screens, sounds and music, and the pack its own files come in on the web)
 			"battery": await _battery()   # (its ridge: the belt's minute, the Vulcans to buy and the men to hire, on your feet between them)
 			"troops": await _troops()   # (the final chapter's soldiers: the airmen and the paratroopers, their pictures, their bodies' motion)
-			"ground": await _ground()   # (최종장2: its base to be walked, how the paratroopers fight, how you keep down)
+			"ground": await _ground(); await _ground_two()   # (최종장2: its base to be walked, how the paratroopers fight, how you keep down)
 			"goals": await _goals()   # (its five goals, what a run leaves behind it, the two airmen)
 			"gscreens": await _gscreens()   # (its screens, its two films, its music and sounds)
+			"groundtwo": await _ground_two()   # (two faults of it found with 협동)
 			"grades": await _grades()   # (its light forms at 낮음, its thick grass at 최고)
 			"coop": await _coop()   # (협동: how many of them, the room and its shares, a fight; the copies side by side are tests/coop_check.js's)
 			"coopmany": await _co_many()
@@ -5758,6 +5759,7 @@ func _ready() -> void:
 	await _bossbook()   # (1.111.0: the giant's page in the enemy book, and that what it says is what he does, in a stage 2-2 of its own)
 	await _bosspages()   # (1.111.0: every other boss's page there)
 	await _bossfacts()   # (1.111.0: ...and that what they say is what they do, in a whole game of its own, each in his own stage)
+	await _ground_two()   # ((다음 버전): two faults of 최종장2 found while 협동 was made there)
 	await _coop()   # (1.112.0: 협동, the owner's rules: how many of them and what they pay, the room and its shares, a fight, in games of its own)
 	_finish()
 
@@ -25773,6 +25775,31 @@ func _gr_fell(m: Node, names: Array, but := 0) -> void:
 func _ground() -> void:
 	var m := _gr_main("hard"); _gr_place(m); _gr_asleep(m); _gr_ring(m); _gr_cover(m); _gr_orders(m); _gr_heads(m); _gr_back(m); _gr_air(m); _gr_smoke(m); _gr_duck(m); _gr_third(m); _ab_done(m); await get_tree().process_frame; reset_test_state()
 
+## ((다음 버전)) what 협동 brought to light of it, alone too: 바람걸음 hid you from nobody here; and the commander shot from afar before his
+## turn left the flag down for good, and the stage without an end
+func _ground_two() -> void:
+	var m := _gr_main("hard"); Store.save.law = Law.fix({"race": "elf", "done": Law.stages(), "won": ["elf"], "scope": ""}); var f := _gr_from(m, 0); var en: Enemies = m.game.enemies; var p: Player = m.player
+	var sees := {}
+	for walk: bool in [false, true]:
+		seed(2611); f = _gr_from(m, 0); var sk := _gr_empty(m); var at := sk.ways.open_at(Vector2(-46.0, 44.0)); _gr_go(m, at.x, at.y, -50.0, 62.0); var s := sk.squad("three", -50.0, 62.0, 30.0)
+		for i in 3: var w := sk.ways.open_at(Vector2(-54.0 + 5.0 * i, 62.0)); sk.put(s, "para", w.x, w.y, {"yaw": PI})
+		if walk:
+			if en.wind == null: en.wind = WindWalk.make(m.game)      # (as Game.begin does, for whoever has it)
+			en.wind.on = true; en.wind.left = 20.0; en.wind.known = p.pos
+		var n := [0, 0]; _ab_run(m, 9.0, func() -> bool:
+			for q: Skirmish.Man in s.men: n[0] += int(q.sees); n[1] = maxi(n[1], q.shots)
+			return false)
+		sees[walk] = [n[0], n[1], s.mode]
+		if walk: en.wind.on = false; en.wind.left = 0.0
+	check(GR + "바람걸음 hides you from the paratroopers as from everybody else: three who have you before them at eighteen metres and see and shoot you without it, neither see you nor wake with it", sees[false][0] > 30 and sees[false][1] > 0 and sees[false][2] == "fight" and sees[true] == [0, 0, sees[true][2]] and sees[true][2] != "fight", sees)
+	f = _gr_from(m, 0); f.sk.blind = true; var ch: Skirmish.Man = f.chief; _gr_down(m, ch.e); _ab_run(m, 0.4); var early := [f.at, f.chief == null, m.game.ended]
+	for k in 4: f._done(); _ab_run(m, 0.2)
+	_gr_fell(m, ["guard"]); _gr_go(m, -112.0, -66.5, -112.0, -60.0); _ab_run(m, 0.3); var offer := [f.at, f.act(), f.what]; m.press_key(KEY_G); _ab_run(m, 4.4); var up := f.flag_up; var box = m.game.loot.pending()
+	if box != null: _gr_go(m, box.x + 0.8, box.z, box.x, box.z)
+	_ab_run(m, 12.0, func() -> bool: return m.game.ended)
+	check(GR + "...and the commander brought down from afar before his turn does not leave the stage without an end: the flag can be raised all the same, and the run is won", early == [0, true, false] and offer == [4, "태극기 올리기", "flag"] and up == 1.0 and m.game.result == "clear", [early, offer, up, box != null, m.game.ended, m.game.result])
+	_ab_done(m); await get_tree().process_frame; reset_test_state()
+
 func _gr_place(m: Node) -> void:
 	var f: Assault = m.world.field.fight; var W := f.sk.ways; var C := f.sk.covers; var bad := []; var from := Vector3(Assault.STARTS[0][0], 0, Assault.STARTS[0][1]); var men := 0; var few := 99
 	var gets := func(to: Vector2, r: float) -> bool:      # (whoever walks there from where you begin comes to within r m of it)
@@ -28833,6 +28860,7 @@ func _co_many() -> void:
 	reset_test_state(); seed(3636); var S := _beast_set(); var gm: Game = S.gm; var en: Enemies = S.en; var M := CoMain.new(); M.enemies = en; M.game = gm; M.player = S.pl; M.fx = S.fx; gm.flow_budget = -1
 	var bad := []; var table := {}; var paid := {}; var odd := []; var prints := []
 	for st: int in Crew.PLAYED:
+		if st == Store.ST_FINAL: continue      # (what flies there is no Foe: _co_sky, below)
 		var alone := {}; var each := {}
 		for k: int in [1, 2, 3, 4]:
 			var f: float = [0.0, 1.0, 1.5, 2.0, 2.5][k]; Store.save.money = 0; Store.save.cleared = []; Store.save.items.ivory = 0
@@ -28870,10 +28898,36 @@ func _co_many() -> void:
 			if en.crew != null: en.crew.end()
 		table[Store.STAGE_TAG[st]] = each.values()
 		for q in 2: await get_tree().process_frame
-	check(CO + "two of us meet half as many again of them, three twice as many and four two and a half times as many (the owner's: \"2명이면 적군 수 1.5배,체력1.5배이고 3명이면 적군 수2배,체력2배이고 4명이면 적군 수 2.5배,체력2.5배이다\"), and each has as many times the health, in all %d stages it is offered in (2-N's waves by the same number); a boss stays one, with as many times the health; each has a number of its own, one to the last" % Crew.PLAYED.size(), bad.is_empty() and table.size() == Crew.PLAYED.size(), [bad.slice(0, 6), table])
-	check(CO + "...the new ones each stand on the ground beside one of their kind, none in a wall, and every copy of the game puts the same ones in the same places", odd.is_empty() and prints.size() == Crew.PLAYED.size() and not prints.has(false), [odd.slice(0, 6), prints])
+	check(CO + "two of us meet half as many again of them, three twice as many and four two and a half times as many (the owner's: \"2명이면 적군 수 1.5배,체력1.5배이고 3명이면 적군 수2배,체력2배이고 4명이면 적군 수 2.5배,체력2.5배이다\"), and each has as many times the health, in all %d stages it is offered in (2-N's waves by the same number); a boss stays one, with as many times the health; each has a number of its own, one to the last" % Crew.PLAYED.size(), bad.is_empty() and table.size() == Crew.PLAYED.size() - 1, [bad.slice(0, 6), table])   # (최종장1's below)
+	check(CO + "...the new ones each stand on the ground beside one of their kind, none in a wall, and every copy of the game puts the same ones in the same places", odd.is_empty() and prints.size() == Crew.PLAYED.size() - 1 and not prints.has(false), [odd.slice(0, 6), prints])
 	check(CO + "what a stage pays in all is what it pays one alone, whether two or four of us kill them all (the owner's: \"깨면 얻는 돈의 총량은 달라지지 않는다\")", paid.values().all(func(a: Array) -> bool: return a.size() == 3 and a[0] > 0 and a[1] == a[0] and a[2] == a[0]), paid)
+	_co_sky(M, gm)
 	S.w.queue_free(); _beast_free(S); _co_gone(); for q in 3: await get_tree().process_frame
+## 최종장1 ((다음 버전)): what flies is AirRaid's own list (CrewRaid): how many, how strong, what they pay; and whose Vulcan is whose
+func _co_sky(M: CoMain, gm: Game) -> void:
+	var was := AirRaid.counts(); var bad := []; var sum := {}; var hp := {}; var at := {}
+	for k: int in [1, 2, 3, 4]:
+		var f: float = [0.0, 1.0, 1.5, 2.0, 2.5][k]; var c := _co_crew(M, k, Store.ST_FINAL); Store.save.flak = Battery.blank(); gm.begin(Store.ST_FINAL); var raid: AirRaid = gm.world.airbase.raid; var o: CrewRaid = c.own if c != null else null
+		var now := {}; var last := 0.0
+		for w: Dictionary in (raid.plan if o != null else AirRaid.WAVES):
+			for e: Array in w.list: now[e[1]] = int(now.get(e[1], 0)) + int(e[2]); last = maxf(last, float(e[0]) + float(e[3]) * (int(e[2]) - 1))
+		sum[k] = [now.values().reduce(func(a: int, b: int) -> int: return a + b), gm.goal, int(now.s4), snappedf(last, 0.1)]
+		for kd: String in ["dart", "cross", "an2", "s9", "s4"]: var fl := raid.send(kd, 0.0); hp[[k, kd]] = fl.top; fl.live = false
+		if o != null:
+			for kd: String in was: if absf(int(now[kd]) * float(o.share[kd]) - int(was[kd])) > 0.001: bad.push_back([k, kd, now[kd], o.share[kd]])
+			c.end()
+	for k: int in [2, 3, 4]:
+		var f: float = [0.0, 1.0, 1.5, 2.0, 2.5][k]
+		if sum[k][0] != roundi(AirRaid.total() * f) or sum[k][1] != sum[k][0] or sum[k][2] != 1 or sum[k][3] > sum[1][3] + 8.0: bad.push_back([k, "how many", sum[k], sum[1]])
+		for kd: String in ["dart", "cross", "an2", "s9", "s4"]: if absf(hp[[k, kd]] - hp[[1, kd]] * f) > 0.6: bad.push_back([k, "health", kd, hp[[k, kd]], hp[[1, kd]]])
+	# (four of us: the host has bought the guns 2 and 4 and put a man to one of them)
+	for q: Array in [[[], 0], [[2, 4], 1], [[1, 2, 3, 4], 4]]:
+		var c := _co_crew(M, 4, Store.ST_FINAL); Store.save.flak = {"guns": q[0], "men": q[1]}; Store.fix_save(); gm.begin(Store.ST_FINAL); var o := c.own as CrewRaid; var ab: Airbase = gm.world.airbase
+		at[str(q)] = [o.places, ab.posts.map(func(m: Mount) -> int: return int(m.owned) + 2 * int(m.man != null)), Store.save.flak.guns.duplicate()]; c.end()
+	Store.save.flak = Battery.blank(); var A: Array = at[str([[], 0])]; var B: Array = at[str([[2, 4], 1])]; var C4: Array = at[str([[1, 2, 3, 4], 4])]
+	check(CO + "최종장1: as many times as many fly at us as there are more of us, each with as many times the health, in no longer a time than alone, the 샛별-4 one as ever; and all of them together pay what they pay one alone", bad.is_empty(), [bad.slice(0, 6), sum])
+	check(CO + "...each of us has a Vulcan of his own from the start: the host the first, the others those he bought and put no man to, then such as are lent for the raid (his save as it was), and last a hired man's, who waits beside it",
+		A[0] == {0: 0, 1: 1, 2: 2, 3: 3} and A[1] == [1, 1, 1, 1, 0] and A[2] == [] and B[0] == {0: 0, 1: 4, 2: 1, 3: 3} and B[1] == [1, 1, 3, 1, 1] and B[2] == [2, 4] and C4[0] == {0: 0, 1: 4, 2: 3, 3: 2} and C4[1][0] == 1 and C4[1][1] == 3, at)
 ## a fight's keeper made by hand, for one of the stages (k 1: none, as alone)
 func _co_crew(M: CoMain, k: int, st: int, host := true) -> Crew:
 	if M.enemies.crew != null: M.enemies.crew.end()

@@ -55,7 +55,7 @@ var film := false                              # (the opening film has them, or 
 var at := 0; var t := 0.0; var on := false; var ended := false; var hard := true; var R := RandomNumberGenerator.new()
 static var from := 0                           # the goal the next run begins with (Field.populate: the one the last run had got to; AssaultCard: the one picked)
 var first := 0; var paid_from := 0             # the goal this run began with; the goals before that one were paid for in a run before
-var base_t := 0.0; var base_c := 0             # the time and the coins the runs before took, when this one goes on from where the last had got to
+var base_t := 0.0; var base_who := {}; var named: Array = []; var base_c := 0             # the time and the coins the runs before took, when this one goes on from where the last had got to
 var banked := 0                                # what of this run's money is yours for good: what you had earned as the last goal was done
 var ring0 := 1; var away := false              # how many stood round the headquarters; the radar starting without you there
 var squads := {}; var chief: Skirmish.Man = null; var phase := 0
@@ -70,26 +70,47 @@ var packs: Array = []; var lamps: Array = []; var flag: MeshInstance3D = null; v
 var shield: MeshInstance3D = null; var plates: Array = []; var tip := 0.0; var broke := 0.0; var gun_t := 0.0; var fallen: TrooperArt.Rig = null      # the plate before the nest's gun, what of it stops you and a shot; how far it has been knocked over, how far you are with it; how long nobody has been at the gun; who had it last
 var beacon: MeshInstance3D = null; var hums := 0.0; var runs := false; const JET_AT := 2.1      # the lamp on the radar's dome; how far up its motor is; whether it gains; when the jets' sound begins (its loudest, 2.4 s on, as they are overhead: 900 m off as they set out, 210 m/s)
 var jets: Array = []; var jet_t := -1.0; var jet_x := 0.0                                                 # two of ours that go over
+var co: CrewField = null       # (협동, (다음 버전): the host's copy says what comes next, the others are told; alone none)
 
 func setup(f: Field) -> void: fd = f; chute = RaidArt.Crowd.new(fd.G, RaidArt.canopy(), RaidArt.skin(false, true), 24); _things()
 
 # ---------------- how far a run had got (Store.save.asl) ----------------
-## the goal got to, the seconds and the coins it had taken till then: from there the next run may go on
+## the goal got to, the seconds and the coins it had taken till then: from there the next run may go on (who: once friends have been in
+## it, 협동 ((다음 버전)), whose coins those were, a name and how many)
 static func blank() -> Dictionary: return {"at": 0, "time": 0, "coins": 0}
 static func fix(v) -> Dictionary:
 	var q := blank(); if not v is Dictionary: return q
-	for k: String in q:
+	for k: String in q.keys():
 		var x = (v as Dictionary).get(k, 0); if (x is float and is_finite(x)) or x is int: q[k] = clampi(int(x), 0, 999999)
-	return q if int(q.at) > 0 and int(q.at) < GOALS.size() else blank()
+	if int(q.at) <= 0 or int(q.at) >= GOALS.size(): return blank()
+	var them = (v as Dictionary).get("who")
+	if them is Dictionary:
+		var w := {}
+		for k in them: if k is String and (them[k] is float or them[k] is int) and is_finite(float(them[k])) and w.size() < Store.CREW_IN: w[Store.crew_name(k)] = clampi(int(them[k]), 0, 9999)
+		if not w.is_empty(): q.who = w
+	return q
+## who used how many of its coins, from its first goal on: [[name, coins], ...]; none, if you were alone all the way
+func them() -> Array:
+	var now: Array = en.crew.coins() if en.crew != null else []; if base_who.is_empty(): return now
+	if now.is_empty(): now = [[Coop.my_name(), int(game.conts)]]
+	for k: String in base_who:
+		var i := now.map(func(a: Array) -> String: return Store.crew_name(str(a[0]))).find(k)
+		if i >= 0: now[i] = [now[i][0], int(now[i][1]) + int(base_who[k])]
+		elif now.size() < Store.CREW_IN: now.push_back([k, int(base_who[k])])
+	return now
+func _keep(A: Dictionary) -> void:
+	A.time = int(base_t + game.stats.time); A.coins = base_c + int(game.conts); var l := them(); A.erase("who"); if l.is_empty(): return
+	A.who = {}
+	for a: Array in l: var n := Store.crew_name(str(a[0])); A.who[n] = int(A.who.get(n, 0)) + int(a[1])
 func line() -> String: return "목표 %d / %d · 처치 %d" % [at + 1, GOALS.size(), game.kills]      # (the pause sheet's)
 ## what is earned here: nothing in a stage won before (Game.replay), nor on the way to a goal you had already got to
 func pays() -> bool: return game != null and not game.replay and at >= paid_from
 ## the run lost, or left: the time and the coins it took count on with the goal it had got to (Game.forfeit; asked twice, it says the same)
 func lost() -> void:
 	var A: Dictionary = Store.save.asl
-	if on and at > 0 and at == int(A.at) and not Store.no_record(): A.time = int(base_t + game.stats.time); A.coins = base_c + int(game.conts)
+	if on and at > 0 and at == int(A.at) and not Store.no_record(): _keep(A)
 ## the stage won (Game.finish, before its record is kept): all it took, from the first goal on
-func won() -> void: game.stats.time += base_t; game.conts += base_c; Store.save.asl = blank(); Assault.from = 0
+func won() -> void: named = them(); game.stats.time += base_t; game.conts += base_c; Store.save.asl = blank(); Assault.from = 0
 ## off you go (Ui._deploy): from the goal picked on the briefing's card, if it is another than the one the stage was made ready for; an airman's rifle in hand if you brought none
 func ready() -> void:
 	if first != Assault.from: en.clear(); clear(); begin(game)
@@ -101,7 +122,7 @@ func lends() -> bool: return Assault.lends_to(game.bonus_guns)
 ## a run begun, from the goal `from`: whoever belongs to what is already done is not there
 func begin(g) -> void:
 	game = g; player = g.player; en = g.enemies; guns = g.guns; hard = Store.mode() == "hard"; R.seed = 2402; on = true; ended = false; t = 0.0; tell_t = -1.0; phase = 0; chief = null; told = {}; planes.clear(); folds.clear(); drops = 0; held = 0.0; flag_up = 0.0; out_t = -1.0; jet_t = -1.0; fell_n = 0; g.loot.shape = {"ammo": pouch}
-	var A: Dictionary = Store.save.asl; first = clampi(from, 0, GOALS.size() - 1); paid_from = int(A.at); var goes := first > 0 and first == int(A.at); base_t = float(A.time) if goes else 0.0; base_c = int(A.coins) if goes else 0; banked = 0
+	var A: Dictionary = Store.save.asl; first = clampi(from, 0, GOALS.size() - 1); paid_from = int(A.at); var goes := first > 0 and first == int(A.at); base_t = float(A.time) if goes else 0.0; base_c = int(A.coins) if goes else 0; base_who = (A.get("who", {}) as Dictionary).duplicate() if goes else {}; banked = 0
 	if first > 0 and not goes: Store.god_run = true      # (a start picked in developer mode: no record of it, and nothing kept)
 	sk = Skirmish.new(en, player, g.proj, fd.world, covers, ways); covers = sk.covers; ways = sk.ways; en.skirmish = sk; sk.game = g; sk.on_fell = _fell; sk.on_land = _landed; squads = {}; charges.clear(); at = first
 	for n: String in SQUADS:
@@ -113,7 +134,8 @@ func begin(g) -> void:
 func _squad(n: String) -> void:
 	var S: Dictionary = SQUADS[n]; var s := sk.squad(n, S.at[0], S.at[1], S.at[2]); squads[n] = s; s.stay = S.get("stay", false)
 	if S.get("siege", false): s.mode = "siege"; s.siege = Vector3(-66, 2.2, 115.6)
-	for q: Array in S.men: _put(s, q)
+	if co == null or co.leads: for q: Array in S.men: _put(s, q)
+	if co != null and co.leads: co.more(s)
 	for k: String in squads: var nx: String = SQUADS[k].get("next", ""); if squads.has(nx): squads[k].next = squads[nx]
 func _put(s: Skirmish.Squad, q: Array) -> void:
 	var o := {"yaw": deg_to_rad(180.0 - float(q[3]))}; var p := Vector2(q[1], q[2]); var what: String = q[5] if q.size() > 5 else ""
@@ -130,7 +152,7 @@ func clear() -> void:
 	on = false; if mates != null: mates.clear(); mates = null
 	if game != null and game.loot != null: game.loot.shape = {}
 	for q: Dictionary in planes: _put_by(q.rig)
-	planes.clear(); folds.clear(); squads.clear(); charges.clear(); chief = null; sk = null; jet_t = -1.0; if chute != null and is_instance_valid(chute.mi): chute.begin(); chute.end()
+	planes.clear(); folds.clear(); squads.clear(); charges.clear(); chief = null; sk = null; co = null; jet_t = -1.0; if chute != null and is_instance_valid(chute.mi): chute.begin(); chute.end()
 	hush(); hums = 0.0; runs = false; for m in packs + lamps + jets + [flag, beacon]: if is_instance_valid(m): m.visible = false
 func gone() -> void: clear(); packs.clear(); lamps.clear(); jets.clear(); spare.clear(); covers = null; ways = null; plates.clear(); shield = null; fallen = null; flag = null; beacon = null; chute = null; fd = null; game = null; player = null; en = null; guns = null
 
@@ -146,20 +168,31 @@ func _goal(k: int) -> void:
 			clock = BLAST[1 if hard else 0]; charges.clear()
 			for i in DOORS.size(): charges.push_back({"at": Vector3(DOORS[i], fd.land.y(DOORS[i], 121.6), 121.6), "k": 0.0, "done": false, "off": 0.0}); packs[i].visible = true
 		"apron":      # (whoever held the radar has had them in his sights for a minute: with most of them gone, more come down)
-			var n := left(["shed", "nest"]); if n < 6 and k > first: fly(Vector3(112, 0, -68), 0.3, squads.nest, mini(4, 7 - n), 14.0); game.say_feed("AN-2가 엄체호 쪽에 적을 더 내립니다")
+			var n := left(["shed", "nest"]); if co != null: n = co.alone(n)
+			if n < 6 and k > first: fly(Vector3(112, 0, -68), 0.3, squads.nest, mini(4, 7 - n), 14.0); game.say_feed("AN-2가 엄체호 쪽에 적을 더 내립니다")
 		"tower": if chief != null: chief.e.angry = false
 ## what is to be done now, said across the screen
 func tell_goal() -> void: _say(["목표 %d · %s" % [at + 1, GOALS[at].name], GOALS[at].do, 4.0])
 ## the fight begins (Main._go_play): the same one whether its opening film was seen, cut short or skipped (what that did with them undone)
 func opened() -> void:
-	if film: film = false; game.proj.clear(); en.clear(); clear(); begin(game)
-	tell_goal(); if lends() and guns.slots.has("rifle"): game.say_feed("공군 소총을 빌려 씁니다")
+	renew(); tell_goal(); if lends() and guns.slots.has("rifle"): game.say_feed("공군 소총을 빌려 씁니다")
+## what the opening film did with them undone (협동: before you wait for the others, CoopPlay.stand_by; as many more of them again)
+func renew() -> void:
+	if not film: return
+	film = false; game.proj.clear(); en.clear(); clear(); begin(game)
+	if en.crew != null: en.crew.crowd()
 func _done() -> void:
+	if co != null and not co.leads: return      # (협동: done by the host's word, below)
 	var k := at; var pay := 0; var A: Dictionary = Store.save.asl
 	if pays(): pay = int(GOALS[k].bonus) * Store.PAY; Store.save.money += pay; game.stats.earned += pay; if pay > 0: Snd.play("coin")
 	banked = int(game.stats.earned); if Store.money_lock != null: Store.money_lock = Store.save.money      # (what you have earned so far is yours, whatever comes: a defeat costs what the next goal gave)
-	if k + 1 < GOALS.size() and k + 1 >= int(A.at) and not Store.no_record(): A.at = k + 1; A.time = int(base_t + game.stats.time); A.coins = base_c + int(game.conts)
-	Store.persist(); player.hp = minf(player.max_hp, player.hp + 300.0); guns.supply(0.5); Snd.play("clear", 0.6)
+	if k + 1 < GOALS.size() and k + 1 >= int(A.at) and not Store.no_record(): A.at = k + 1; _keep(A)
+	Store.persist(); if co != null: co.done(k)
+	_next(k, pay)
+## that one done: what it gives you, and on to the next
+func _next(k: int, pay: int) -> void:
+	if co == null or not co.off(): player.hp = minf(player.max_hp, player.hp + 300.0)
+	guns.supply(0.5); Snd.play("clear", 0.6); if work: _rest()
 	if k + 1 >= GOALS.size(): out_t = 0.0; return
 	game.say_feed("%s 확보%s · 체력 +300 · 탄약 보급" % [GOALS[k].name, " · +" + Store.won(pay) if pay > 0 else ""]); _goal(k + 1); tell_t = 2.4      # (what it gave first, then where to go next: one thing at a time)
 	if str(GOALS[k].k) == "apron": _over_you()
@@ -174,7 +207,7 @@ func update(dt: float) -> void:
 	_hums(dt)
 	if game.ended: return
 	if out_t >= 0.0:
-		out_t += dt; if out_t > 2.0: game.finish()
+		out_t += dt; if out_t > 2.0 and (co == null or co.leads): game.finish()
 	else:
 		match str(GOALS[at].k):
 			"hq": if left(["ring_l", "ring_r", "inside"]) == 0 and mates.with_you(): _done()
@@ -213,7 +246,7 @@ func left(names: Array) -> int:
 	return n
 ## what he leaves: every third of them rounds for you, every fifth a potion (by the count, not by luck: nobody can wait for a better throw)
 func _fell(m: Skirmish.Man) -> void:
-	if m == chief: chief = null; return
+	if m == chief: chief = null; phase = maxi(phase, 1); return      # (shot from afar before his turn, too: the flag is to be raised all the same. (다음 버전))
 	if m.nest: fallen = m.rig
 	fell_n += 1; var p := m.e.pos; var what_ := "ammo" if fell_n % 3 == 1 else ("hp" if fell_n % 5 == 3 else "")
 	if what_ != "" and absf(p.y - Covers.foot(Vector2(p.x, p.z), p.y)) < 2.0: game.loot.drop(what_, p.x, p.z, p.y)
@@ -226,7 +259,9 @@ func _store(dt: float) -> void:
 	if charges.all(func(c: Dictionary) -> bool: return c.done): _done(); return
 	clock = maxf(0.0, clock - dt)
 	for s: float in [60.0, 30.0, 10.0]: if clock <= s and warned > s: warned = s; _say(["%d초 남았습니다" % int(s), "탄약고의 폭약을 걷어내세요", 1.8]); Snd.play("f1_klaxon", 0.5)
-	if clock <= 0.0: _blow()
+	if clock <= 0.0:
+		if co == null: _blow()
+		else: co.blow()
 func _blow() -> void:
 	for c: Dictionary in charges: if not c.done: fd.boom.bomb(c.at + Vector3(0, 1.0, 1.0), 2.4)
 	Snd.play("f1_boom"); player.shake = maxf(player.shake, 0.8); game.over("breach")
@@ -244,20 +279,26 @@ func _packs(dt: float) -> void:
 		packs[i].transform = Transform3D(Basis(Vector3.UP, shake + k * 0.9) * Basis(Vector3.BACK, -PI * 0.5 * k), p.lerp(to, k) + Vector3(0, sin(k * PI) * 0.55, 0)); lamps[i].visible = lit
 
 func _radar(dt: float) -> void:
-	var c := Vector3(146, 0, 26); var here := Vector2(player.pos.x - c.x, player.pos.z - c.z).length() < RING + 6.0
+	if co != null and not co.leads: return
+	var c := Vector3(146, 0, 26); var here := Vector2(player.pos.x - c.x, player.pos.z - c.z).length() < RING + 6.0 if co == null else co.near(c, RING + 6.0)
 	if not told.has("radar"):
-		if here and left(["radar"]) <= 1: told.radar = true; mates.start_radar(); _say(["레이더를 켜는 중", "통신병이 일하는 동안 적을 막으세요 · 적이 안에 들어오면 멈춥니다", 3.4])
+		if here and (left(["radar"]) if co == null else co.alone(left(["radar"]))) <= 1: _radar_on()
 		else: return
 	var foes := 0
 	for m: Skirmish.Man in sk.men.values(): if m.st != "hang" and Vector2(m.e.pos.x - c.x, m.e.pos.z - c.z).length() < RING: foes += 1
 	lull = foes; away = not here
 	if foes == 0 and here: held = minf(HOLD_T, held + dt)
 	else: held = minf(HOLD_T, held + dt * (0.25 if foes < 3 else 0.0))
-	if drops < DROPS.size() and held >= DROPS[drops] and planes.is_empty():
-		fly(c, R.randf_range(-0.5, 0.5) + [2.4, 0.4, 3.6][drops], squads.radar, 5 if hard else 4, 17.0); drops += 1
-		if drops == 1: _say(["AN-2 접근", "낙하산으로 내려오는 동안 쏘세요", 2.6])
+	if drops < DROPS.size() and held >= DROPS[drops] and planes.is_empty(): fly(c, R.randf_range(-0.5, 0.5) + [2.4, 0.4, 3.6][drops], squads.radar, 5 if hard else 4, 17.0); come()
 	runs = foes == 0 and here
 	if held >= HOLD_T and drops >= DROPS.size() and planes.is_empty() and foes == 0: Snd.play("f2_on", 0.9, DISH); _done()
+func _radar_on() -> void:
+	told.radar = true; mates.start_radar(); _say(["레이더를 켜는 중", "통신병이 일하는 동안 적을 막으세요 · 적이 안에 들어오면 멈춥니다", 3.4])
+	if co != null and co.leads: co.radar()
+## one more AN-2 on its way to the radar
+func come() -> void:
+	if str(GOALS[at].k) != "radar": return
+	drops += 1; if drops == 1: _say(["AN-2 접근", "낙하산으로 내려오는 동안 쏘세요", 2.6])
 
 ## the machine gun's nest: as long as one of its men is left, the nearest of them runs for the gun when its gunner falls. It is yours
 ## when nobody is at it and you have got behind it and knocked its plate over
@@ -272,14 +313,19 @@ func _nest(dt: float) -> void:
 	var s: Skirmish.Squad = squads.nest; var by: Skirmish.Man = null; var b := 30.0
 	for m in s.men:
 		if m.nest:
-			if gun_t > 0.0 and fallen != null and is_instance_valid(fallen.mi): fallen.wear(fallen.has.filter(func(n: String) -> bool: return not TrooperArt.GUNS.has(n)))      # (it is the other man's now)
-			gun_t = 0.0; return
+			_passed_on(); return
 		if m.going(): by = m
-	gun_t += dt; if by != null or gun_t < 1.0 or player.pos.distance_to(NEST) < 7.0: return
+	gun_t += dt; if by != null or gun_t < 1.0 or (player.pos.distance_to(NEST) if co == null else co.nearest(NEST)) < 7.0 or (co != null and not co.leads): return
 	for m in s.men:
 		var d := m.p2().distance_to(Vector2(NEST.x, NEST.z)); if d < b and m.st in ["low", "up", "open"]: b = d; by = m
 	if by == null: gun_t = 0.5; return
-	by.take_gun(Vector2(NEST.x, NEST.z)); sk.bark(by, "기관총을 잡아라!", 1.7, true)
+	if co != null: co.sends(by)
+	else: by.take_gun(Vector2(NEST.x, NEST.z))
+	sk.bark(by, "기관총을 잡아라!", 1.7, true)
+## somebody is at the gun again: it is not the dead man's any more
+func _passed_on() -> void:
+	if gun_t > 0.0 and fallen != null and is_instance_valid(fallen.mi): fallen.wear(fallen.has.filter(func(n: String) -> bool: return not TrooperArt.GUNS.has(n)))
+	gun_t = 0.0
 func manned() -> bool: return squads.has("nest") and squads.nest.men.any(func(m: Skirmish.Man) -> bool: return m.nest)
 func taken() -> bool: return squads.has("nest") and squads.nest.men.any(func(m: Skirmish.Man) -> bool: return m.going())
 ## the plate as it stands, or goes over the sandbags before it and lies there
@@ -299,12 +345,22 @@ func _stand_plate(up := true) -> void:
 
 func _tower(dt: float) -> void:
 	if chief != null:
-		var k := chief.e.hp / chief.e.max_hp
-		if phase == 0 and chief.sq.mode == "fight": phase = 1; game.boss = chief.e; _say(["강하 대대장", "호위병 뒤에 숨어 싸웁니다 · 다 쓰러뜨리면 태극기를 올릴 수 있습니다", 3.4])
-		elif phase == 1 and k < CHIEF_AT[0]: phase = 2; chief.smoke_off(Vector2(-126, -52)); fly(Vector3(-100, 0, -76), PI * 1.5, squads.guard, CHIEF_MORE[0][int(hard)], 14.0); _say(["대대장이 물러납니다", "연막 속으로 숨고 증원을 불렀습니다", 2.6])
-		elif phase == 2 and k < CHIEF_AT[1]: phase = 3; chief.furious(); fly(Vector3(-96, 0, -70), PI * 0.5, squads.guard, CHIEF_MORE[1][int(hard)], 14.0); _say(["대대장이 돌진합니다", "거리를 벌리고 쏘세요", 2.4])
-		return
+		if co != null and not co.leads: return
+		var k := chief.e.hp / chief.e.max_hp; var n := phase
+		if phase == 0 and chief.sq.mode == "fight": n = 1
+		elif phase == 1 and k < CHIEF_AT[0]: n = 2
+		elif phase == 2 and k < CHIEF_AT[1]: n = 3
+		if n == phase: return
+		if co != null: co.phase(n)
+		_part(n); return
 	flag.visible = flag_up > 0.0; flag.position.y = lerpf(1.9, 11.6, flag_up); if flag_up >= 1.0: _done()
+## a part of his fight begins
+func _part(n: int) -> void:
+	phase = n
+	match n:
+		1: game.boss = chief.e; _say(["강하 대대장", "호위병 뒤에 숨어 싸웁니다 · 다 쓰러뜨리면 태극기를 올릴 수 있습니다", 3.4])
+		2: chief.smoke_off(Vector2(-126, -52)); fly(Vector3(-100, 0, -76), PI * 1.5, squads.guard, CHIEF_MORE[0][int(hard)], 14.0); _say(["대대장이 물러납니다", "연막 속으로 숨고 증원을 불렀습니다", 2.6])
+		3: chief.furious(); fly(Vector3(-96, 0, -70), PI * 0.5, squads.guard, CHIEF_MORE[1][int(hard)], 14.0); _say(["대대장이 돌진합니다", "거리를 벌리고 쏘세요", 2.4])
 
 # ---------------- what your hands can do here ----------------
 ## E: what it would begin, or leave off, where you stand
@@ -325,23 +381,32 @@ func _hands(dt: float) -> void:
 	if work:
 		if p.distance_to(Vector2(use_at.x, use_at.z)) > reach(what) + 0.5 or player.hp <= 0.0: _rest(); return
 		var t0 := work_t; work_t += dt; guns.busy = maxf(guns.busy, 0.15); if floorf(t0 / 0.85) != floorf(work_t / 0.85): Snd.play("f2_rope" if what == "flag" else "f1_work", 0.8, use_at, true)
-		if what == "nest":
-			broke = minf(1.0, broke + dt / NEST_T); use_k = broke; if broke >= 1.0: _rest(); use = ""; what = ""; _knock()
-		elif what == "flag":
-			flag_up = minf(1.0, flag_up + dt / FLAG_T); use_k = flag_up; if flag_up >= 1.0: _rest(); use = ""; what = ""; Snd.play("f2_flap", 1.0, POLE + Vector3(0, 9.0, 0), true)
-		else:
-			var c: Dictionary = charges[use_n]; c.k = minf(1.0, float(c.k) + dt / CLEAR_T); use_k = c.k
-			if use_k >= 1.0:
-				_rest(); use = ""; what = ""; c.done = true; Snd.play("f1_ready", 1.0); var n := charges.filter(func(q: Dictionary) -> bool: return not q.done).size()
-				if n > 0: _say(["폭약 %d개 남음" % n, "", 1.6])
+		if what == "nest": broke = minf(1.0, broke + dt / NEST_T); use_k = broke
+		elif what == "flag": flag_up = minf(1.0, flag_up + dt / FLAG_T); use_k = flag_up
+		else: var c: Dictionary = charges[use_n]; c.k = minf(1.0, float(c.k) + dt / CLEAR_T); use_k = c.k
+		if co != null: co.works(what, use_n, use_k)
+		if use_k >= 1.0:
+			if co != null: co.worked(what, use_n)
+			worked(what, use_n)
 		return
-	use = ""; what = ""; use_n = -1; if out_t >= 0.0: return
+	use = ""; what = ""; use_n = -1; if out_t >= 0.0 or (co != null and co.off()): return
 	if str(GOALS[at].k) == "store":
 		for i in charges.size(): if not bool(charges[i].done) and p.distance_to(Vector2(charges[i].at.x, charges[i].at.z)) < reach("charge"): use = "폭약 걷어내기"; what = "charge"; use_n = i; use_at = charges[i].at; use_k = charges[i].k; return
 	elif str(GOALS[at].k) == "apron":
 		if tip <= 0.0 and p.distance_to(Vector2(NEST.x, NEST.z)) < reach("nest") and not manned(): use = "진지 무너뜨리기"; what = "nest"; use_at = NEST; use_k = broke; return
 	elif str(GOALS[at].k) == "tower" and chief == null and phase > 0 and p.distance_to(Vector2(POLE.x, POLE.z)) < reach("flag"): use = "태극기 올리기"; what = "flag"; use_at = POLE; use_k = flag_up; return
 	for i in AMMO.size(): if full[i] and p.distance_to(Vector2(AMMO[i].x, AMMO[i].z)) < reach("ammo") and short(): use = "탄약 채우기"; what = "ammo"; use_n = i; use_at = AMMO[i]; return
+## it is done with: the nest's plate goes over, the flag is up, a charge is off its door (by you, or in 협동 by a friend: what you were
+## at yourself is then no work any more)
+func worked(w: String, n: int) -> void:
+	if work and what == w and use_n == n: _rest(); use = ""; what = ""
+	match w:
+		"nest": if tip <= 0.0 and str(GOALS[at].k) == "apron": broke = 1.0; _knock()
+		"flag": if str(GOALS[at].k) == "tower" and chief == null: flag_up = 1.0; Snd.play("f2_flap", 1.0, POLE + Vector3(0, 9.0, 0), true)
+		"charge":
+			if n < 0 or n >= charges.size() or charges[n].done: return
+			charges[n].k = 1.0; charges[n].done = true; Snd.play("f1_ready", 1.0); var m := charges.filter(func(q: Dictionary) -> bool: return not q.done).size()
+			if m > 0: _say(["폭약 %d개 남음" % m, "", 1.6])
 ## whether any gun you carry wants rounds
 func short() -> bool:
 	for id: String in guns.slots:
@@ -351,8 +416,12 @@ func short() -> bool:
 # ---------------- the AN-2s and those who jump ----------------
 ## one comes in low over p from the side `a`, and n men jump on the way
 func fly(p: Vector3, a: float, s: Skirmish.Squad, n: int, spread: float) -> void:
+	if co == null: _fly(p, a, s, n, spread)
+	else: co.fly(p, a, s, n, spread)
+## (back: so far behind the first of several; share: what each of them pays of what he pays alone, 협동)
+func _fly(p: Vector3, a: float, s: Skirmish.Squad, n: int, spread: float, back := 0.0, share := -1.0) -> void:
 	var d := Vector3(sin(a), 0, cos(a)); var rig = spare.pop_back() if not spare.is_empty() else _an2(); rig.root.visible = true
-	planes.push_back({"rig": rig, "at": p - d * 420.0 + Vector3(0, 62, 0), "d": d, "to": p, "s": s, "n": n, "all": n, "w": spread, "next": 0.0, "voice": JetVoice.new(0, "a2")})
+	planes.push_back({"rig": rig, "at": p - d * (420.0 + back) + Vector3(0, 62, 0), "d": d, "to": p, "s": s, "n": n, "all": n, "w": spread, "next": 0.0, "share": share, "voice": JetVoice.new(0, "a2")})
 func _an2():
 	var rig = An2Art.make(fd.G, Transform3D(Basis.IDENTITY, Vector3(0, -400, 0))); rig.around(fd._col("horizon"), fd._col("zenith"), Color(0.30, 0.31, 0.22)); rig.blur = 1.0; rig.door = 1.0; rig.squat = Vector2(-0.10, -0.10); rig.root.visible = false; return rig
 func _put_by(rig) -> void: if is_instance_valid(rig.root): rig.root.visible = false; rig.root.position = Vector3(0, -400, 0); spare.push_back(rig)
@@ -363,7 +432,7 @@ func _planes(dt: float) -> void:
 		if along > 700.0: _put_by(rig); planes.remove_at(i)
 func _jump(q: Dictionary) -> void:
 	var side: Vector3 = q.d.cross(Vector3.UP); var land: Vector3 = q.at + side * R.randf_range(-q.w, q.w) * 0.7 + q.d * 12.0; var p := sk.ways.open_at(Vector2(land.x, land.z)); var kind := "para" if q.n != 1 else "para_mg"
-	var m := sk.put(q.s, kind, q.at.x, q.at.z, {"y": q.at.y - 2.5, "yaw": atan2(q.d.x, q.d.z), "hang": true}); var T: float = (q.at.y - 2.5 - Covers.foot(p)) / m.sink; m.drift = Vector3((p.x - q.at.x) / T, 0, (p.y - q.at.z) / T)
+	var m := sk.put(q.s, kind, q.at.x, q.at.z, {"y": q.at.y - 2.5, "yaw": atan2(q.d.x, q.d.z), "hang": true}); var T: float = (q.at.y - 2.5 - Covers.foot(p)) / m.sink; m.drift = Vector3((p.x - q.at.x) / T, 0, (p.y - q.at.z) / T); if q.share >= 0.0: m.e.k.share = q.share
 func _canopies(dt: float) -> void:
 	chute.begin()
 	for m: Skirmish.Man in sk.men.values(): if m.st == "hang": _canopy(m.e, m.t, m.sway)

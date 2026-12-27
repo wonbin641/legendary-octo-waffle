@@ -90,7 +90,9 @@ func follow(dt: float) -> void:
 
 ## his shots, seen and heard: so many since the last packet
 func _fired(k: int, c: Crew) -> void:
-	_kick = 1.0; _flash = 0.045; fired += k; var W: Dictionary = Weapons.LIST.get(gun, Weapons.EXTRA.get(gun, {})); var post := _post(c)
+	fired += k
+	if flags & SEAT != 0: return   # (at a Vulcan: CrewRaid has that)
+	_kick = 1.0; _flash = 0.045; var W: Dictionary = Weapons.LIST.get(gun, Weapons.EXTRA.get(gun, {})); var post := _post(c)
 	if c.toy(): Snd.toy("toy_shot_" + gun, 0.5, eye(), 1.0)
 	else: Snd.play("shot_" + str(W.get("sound", Weapons.LIST.rifle.sound)), 0.55, eye())
 	if c.fx == null: return
@@ -154,11 +156,13 @@ func draw(dt: float, c: Crew) -> void:
 	var h := body; var f := flags; var fallen := f & DOWN != 0; var bare := f & NONE != 0 or fallen; var mt = c.by.get(mount) if mount > 0 and mount < Crew.AT_POST else null; var post := _post(c)
 	h.at = pos; h.yaw = yaw; h.pitch = clampf(pitch, -1.45, 1.45); h.vel = vel; h.ground = f & GROUND != 0; h.ads = ads; h.crouch = smoothstep(0.0, 1.0, low); h.stun = 1.0 if f & STUN != 0 else 0.0
 	h.sprint = clampf((Vector2(vel.x, vel.z).length() - 5.4) / 1.4, 0.0, 1.0); h.jolt = Vector3(-_kick * 0.02, 0.0, 0.0)
-	h.how = "down" if fallen else "ride" if mt != null else "held" if f & HELD != 0 else "chute" if f & CHUTE != 0 and c.toy() else "float" if f & (FLOAT | CHUTE) != 0 else "feet"
+	var sat: bool = f & SEAT != 0 and c.own is CrewRaid
+	h.how = "ride" if sat else "down" if fallen else "ride" if mt != null else "held" if f & HELD != 0 else "chute" if f & CHUTE != 0 and c.toy() else "float" if f & (FLOAT | CHUTE) != 0 else "feet"
 	if mt != null:
 		h.at = Animals.seat_of(mt); h.saddle = mt.pos + Vector3(0, float(mt.H) * 0.72, 0); h.saddle_yaw = float(mt.yaw) + PI; h.saddle_w = float({"zebra": 0.27, "giraffe": 0.33, "elephant": 0.62}.get(mt.type, 0.35)); h.ground = true; h.irons.clear()
 		if mt.art != null and mt.type == "zebra": h.saddle = mt.art.rider(ZebraArt.SIT); h.irons.append_array([mt.art.rider(ZebraArt.STIRRUP), mt.art.rider(ZebraArt.STIRRUP * Vector3(-1, 1, 1))])
 	h.shadow(c.en.esh > 0.0 and far < 45.0, c.toy()); h.grips = [null, null]
+	if sat: (c.own as CrewRaid).seated(self, h, fallen)
 	if post != null: _at_post(post, dt)
 	else: h.braced = maxf(0.0, h.braced - dt / 0.25); h.squat = maxf(0.0, h.squat - dt * 2.5); h.prone = maxf(0.0, h.prone - dt / 0.5); h.bed = 0.0
 	var n: Node3D = null if bare or f & (POST | SEAT) != 0 else _model(gun, c)

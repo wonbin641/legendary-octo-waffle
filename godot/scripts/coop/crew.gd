@@ -22,7 +22,7 @@ extends RefCounted
 
 enum { WHOM = 32, HIT, KILL, ALARM, BORN, ROLL, CRATE, THROW, BOOM, FALL, RISE, QUIT, CHEST, PUSH, ASK, SAID, ROSTER, OWN }
 
-const PLAYED := [1, 6, 5, 2, 21, 22, 23, 3, 7, 8, 4, 14, 15, 9, 17, 19, 20]
+const PLAYED := [1, 6, 5, 2, 21, 22, 23, 3, 7, 8, 4, 14, 15, 9, 17, 19, 20, 25, 26]
 const WHOM_T := 0.25             # s between two looks at whom each goes for
 const PLACE_T := 1.0 / 12.0      # ...between two words on where they are
 const ROLL_T := 2.0              # ...between two counts of who is left
@@ -85,7 +85,9 @@ const GUNS := ["", "pistol", "shotgun", "rifle", "smg", "sniper", "gl", "lmg", "
 func gun_no(id: String) -> int: return maxi(0, GUNS.find(id))
 func gun_name(i: int) -> String: return GUNS[i] if i > 0 and i < GUNS.size() else "pistol"
 const AT_POST := 61000           # (past everybody's id: 2-N's fixed gun you are at)
+const AT_GUN := 61100            # (...and 최종장1's Vulcan)
 func mount_no() -> int:
+	if you.seat != null: return AT_GUN + int(you.seat.gun.i)
 	if you.post != null: return AT_POST + int(you.post.on.i)
 	var a = _mount if turned else en.animals.m; return int(a.nid) if a != null else 0
 
@@ -93,7 +95,8 @@ func mount_no() -> int:
 ## as many more of them as there are more of us (the owner's 8): each a twin of one who stands there, a step or two away on the
 ## same floor. A boss is one, whatever we are. Called as the stage is peopled (Game.populate's end); drawn from its own numbers
 func crowd() -> void:
-	by.clear(); part.clear(); _count = 0; own = CrewHeap.new(self) if game.world.rampart != null else CrewGiant.new(self) if en.colossus != null else CrewBeasts.new(self) if game.world.style.get("ride", false) else CrewShip.new(self) if game.world.ship != null else CrewKitchen.new(self) if game.world.toy is ToyKitchen else CrewLiving.new(self) if game.world.toy is ToyLiving else CrewToys.new(self) if game.world.toy != null else null
+	if own != null: own.end()      # (최종장2: the stage is peopled anew after its opening film)
+	by.clear(); part.clear(); _count = 0; own = CrewField.new(self) if game.world.field != null else CrewHeap.new(self) if game.world.rampart != null else CrewGiant.new(self) if en.colossus != null else CrewBeasts.new(self) if game.world.style.get("ride", false) else CrewShip.new(self) if game.world.ship != null else CrewKitchen.new(self) if game.world.toy is ToyKitchen else CrewLiving.new(self) if game.world.toy is ToyLiving else CrewToys.new(self) if game.world.toy != null else CrewRaid.new(self) if game.world.airbase != null else null
 	if own != null and own.crowds():
 		ratio = own.ratio()
 		for k in en.list.size(): _enroll(en.list[k], k + 1)
@@ -509,7 +512,7 @@ func chest(id: String) -> void:
 func pay(v: int, e = null) -> int:
 	if not host: return 0
 	if e != null and not _grows(e): return v
-	acc += v * (1.0 / more if e != null and e.minion else float(part.get(e.type, 1.0 / ratio)) if e != null else 1.0 / ratio); var q := int((acc + 0.001) / 100.0) * 100; acc -= q; return q
+	var s := own.pays(e) if own != null and e != null else -1.0; acc += v * (s if s >= 0.0 else 1.0 / more if e != null and e.minion else float(part.get(e.type, 1.0 / ratio)) if e != null else 1.0 / ratio); var q := int((acc + 0.001) / 100.0) * 100; acc -= q; return q
 func rest() -> int: var q := roundi(acc) if host else 0; acc = 0.0; return q
 
 # ---------------- fallen ----------------
@@ -525,6 +528,7 @@ func stand() -> void:
 	if own != null: own.risen(me)
 func quit() -> void:
 	fell = false; gone = true; you.out = true; post([QUIT]); watch = -1; look_on(1)
+	if own != null: own.out()
 ## whom you look on at: the next of those on their feet
 func look_on(step := 1) -> void:
 	var s: Array = pals.keys().filter(func(x: int) -> bool: return pals[x].up()); s.sort()

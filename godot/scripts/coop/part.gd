@@ -40,7 +40,10 @@ func settled(_e: Enemies.Foe) -> void: pass
 ## one of them has begun a move here, with its warning (the toys: KitchenFoes.start, LivingFoes.start)
 func began(_e: Enemies.Foe, _verb: String, _tel: String, _at: Vector3, _r: float, _to: Vector3, _half: float) -> void: pass
 ## one of us is on his feet again
+func pays(_e: Enemies.Foe) -> float: return -1.0      # what one of them pays of what he pays alone, if it is not as his kind does (Crew.pay)
 func risen(_seat: int) -> void: pass
+## ...or has given up; you: what you were at let go of
+func out() -> void: pass
 ## ...or has left the room
 func gone(_seat: int) -> void: pass
 ## the stage is won, by the host's word (on the others' copies)
