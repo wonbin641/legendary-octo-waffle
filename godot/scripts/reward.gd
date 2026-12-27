@@ -110,7 +110,7 @@ func draw(ci) -> void:
 	# the rays wheeling behind the card, and a white flash as it opens
 	if t < 0.3: ci.draw_rect(Rect2(Vector2.ZERO, s), Color(1, 0.97, 0.85, 0.35 * (1.0 - t / 0.3)))
 	var rr := maxf(s.x, s.y) * 0.75 * e
-	for i in 18:
+	for i in (18 if rr > 1.0 else 0):   # (none on its first frame: a ray without a length is no polygon, which the engine complains of, (다음 버전))
 		var a0 := t * 0.35 + i * TAU / 18.0
 		ci.draw_colored_polygon(PackedVector2Array([c, c + Vector2(cos(a0), sin(a0)) * rr, c + Vector2(cos(a0 + 0.12), sin(a0 + 0.12)) * rr]), Color(GOLD.r, GOLD.g, GOLD.b, (0.16 if i % 2 == 0 else 0.09) * a))
 	# the card, popping in from the middle

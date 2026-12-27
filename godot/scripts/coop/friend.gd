@@ -156,7 +156,7 @@ func draw(dt: float, c: Crew) -> void:
 	h.sprint = clampf((Vector2(vel.x, vel.z).length() - 5.4) / 1.4, 0.0, 1.0); h.jolt = Vector3(-_kick * 0.02, 0.0, 0.0)
 	h.how = "down" if fallen else "ride" if mt != null else "held" if f & HELD != 0 else "chute" if f & CHUTE != 0 and c.toy() else "float" if f & (FLOAT | CHUTE) != 0 else "feet"
 	if mt != null:
-		h.saddle = mt.pos + Vector3(0, float(mt.H) * 0.72, 0); h.saddle_yaw = float(mt.yaw) + PI; h.saddle_w = float({"zebra": 0.27, "giraffe": 0.33, "elephant": 0.62}.get(mt.type, 0.35)); h.ground = true; h.irons.clear()
+		h.at = Animals.seat_of(mt); h.saddle = mt.pos + Vector3(0, float(mt.H) * 0.72, 0); h.saddle_yaw = float(mt.yaw) + PI; h.saddle_w = float({"zebra": 0.27, "giraffe": 0.33, "elephant": 0.62}.get(mt.type, 0.35)); h.ground = true; h.irons.clear()
 		if mt.art != null and mt.type == "zebra": h.saddle = mt.art.rider(ZebraArt.SIT); h.irons.append_array([mt.art.rider(ZebraArt.STIRRUP), mt.art.rider(ZebraArt.STIRRUP * Vector3(-1, 1, 1))])
 	h.shadow(c.en.esh > 0.0 and far < 45.0, c.toy()); h.grips = [null, null]
 	if post != null: _at_post(post, dt)

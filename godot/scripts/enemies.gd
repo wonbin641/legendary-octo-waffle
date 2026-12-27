@@ -96,7 +96,7 @@ class Foe:
 	# 협동 (Crew, (다음 버전)): its number, the same on every copy of the game; whom of us it goes for; how it was made; a twin of another (Crew.crowd);
 	# whose blow it felt last; what was last told of it here; and where the copy that keeps it has it
 	var nid := 0; var whom := 0; var opts := {}; var twin := false; var hurt_by := -1; var hurt_at := -99.0; var told := Vector4.INF; var told_t := -9.0
-	var heard := -1.0; var to := Vector3.ZERO; var to_v := Vector3.ZERO; var to_yaw := 0.0; var to_f := 0; var to_bs := ""; var to_st := ""; var off_t := 0.0
+	var heard := -1.0; var to := Vector3.ZERO; var to_v := Vector3.ZERO; var to_yaw := 0.0; var to_f := 0; var to_bs := ""; var to_st := ""; var put := Vector3.ZERO; var put_t := -1.0; var to_was := ""; var to_sw := ""; var odd_t := 0.0; var told_w := -1; var again := 0
 	## its body has left the stage for good (sunk into the ground, or the next stage begins): it lets go of what holds on to it in turn, or
 	## neither would ever leave the memory (1.103.0; its sculpted body's Rig lets go of it in the same moment: LionArt.Rig.gone)
 	func gone() -> void: cage = {}; mob = null; herd = null
@@ -412,6 +412,7 @@ func alarm(e: Foe) -> void:
 const ZOMBIE_EAR := 1.5   # zombies hear gunfire and blasts half as far again as anyone (the owner's rule)
 ## gunfire carries: everyone within earshot comes for you
 func noise(at: Vector3, r: float) -> void:
+	if crew != null and crew.own != null and crew.tells(): crew.own.noise(at, r)   # (협동: heard on every copy)
 	if skirmish != null: skirmish.noise(at, r); return
 	for e in list:
 		if not e.alive: continue
@@ -748,7 +749,7 @@ func _separate() -> void:
 	for i in count:
 		var a := list[i]
 		if a.downed or a.fly or a.giant or a.mob != null or (a.herd != null and a.herd.held()): sq_key[i] = -1; continue
-		var p := a.pos; xs[i] = p.x; zs[i] = p.z; rs[i] = a.R; up[i] = 1 if a.awake else 0
+		var p := a.pos; xs[i] = p.x; zs[i] = p.z; rs[i] = a.R; up[i] = 1 if a.awake and (crew == null or not crew.others(a)) else 0   # (협동: a friend's own are his copy's to part)
 		if a.R > wide: wide = a.R
 	var side := maxf(5.0, 2.0 * wide + 2.7) if horde == null else maxf(2.4, 2.0 * wide + 1.1); var per := 1.0 / side; var free := (side - 2.0 * wide - 0.1) * 0.5
 	var done := -1; var again := 0
@@ -791,6 +792,7 @@ func _separate() -> void:
 
 ## shoved out of another's way (_separate), or out of yours (_keep_out)
 func _shove(e: Foe, dx: float, dz: float) -> void:
+	if crew != null and crew.others(e): return
 	var was := e.pos; e.pos = Phys.move_xz(was, dx, dz, e.R, e.H, 0.0)[0]
 	if e.toy and e.k.has("lv"): LivingFoes.kept(e, was, dx, dz)
 

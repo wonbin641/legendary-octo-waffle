@@ -557,7 +557,8 @@ func poison(e: Enemies.Foe) -> void:
 ## a charge that connects knocks you out: the enraged zombie boss for 2 s
 ## an animal you have ridden is tamed: it never fights you again and counts as dealt with, like a kill (but pays nothing)
 func tame(e: Enemies.Foe) -> void:
-	calm += 1; say_feed(e.T.name + " 길들임 · 처치한 것으로 칩니다")
+	var by := enemies.crew.name_of(enemies.crew.who) + " · " if enemies.crew != null and enemies.crew.who >= 0 else ""
+	calm += 1; say_feed(by + e.T.name + " 길들임 · 처치한 것으로 칩니다")
 	if kills + calm >= goal: finish()
 
 ## 응애's health is gone: it begs (Mite), and the question is put to you

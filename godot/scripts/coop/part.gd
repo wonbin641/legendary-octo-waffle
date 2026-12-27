@@ -18,6 +18,15 @@ func bytes(_from: int, _b: PackedByteArray) -> void: pass
 func say(l: Array, to := 255) -> void: c.post([Crew.OWN] + l, to)
 ## something asked of the host's copy (Crew.ask)
 func asked(_from: int, _what: String) -> void: pass
+## a place for one more like e (INF: none), and that one just put there
+func room(e: Enemies.Foe, R: World.Rng) -> Vector3: return c._room(e, R)
+func twinned(_e: Enemies.Foe, _t: Enemies.Foe) -> void: pass
+## what one of them is at, as a word for the others; that word heard from who keeps it; its turn here, though it is not ours to keep
+func at(e: Enemies.Foe) -> String: return e.bs
+func placed(_e: Enemies.Foe) -> void: pass
+func minds(_e: Enemies.Foe) -> void: pass
+## a shot or a blast of yours has carried so far (Enemies.noise)
+func noise(_at: Vector3, _r: float) -> void: pass
 ## one who comes later: what more is to be told of him, and that where it is told
 func about(_e: Enemies.Foe) -> Array: return []
 func made(_e: Enemies.Foe, _a: Array) -> void: pass
@@ -25,4 +34,6 @@ func made(_e: Enemies.Foe, _a: Array) -> void: pass
 func struck(_e: Enemies.Foe) -> void: pass
 ## one of us is on his feet again
 func risen(_seat: int) -> void: pass
+## ...or has left the room
+func gone(_seat: int) -> void: pass
 func end() -> void: c = null
