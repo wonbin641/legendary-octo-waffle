@@ -29,6 +29,10 @@ const S = [
   { key: '4-2', st: 14, n: 2, secs: 33, act: '2:1:door;7:0:queen:wind;7:1:queen:wind;14:0:queen:call;14:1:queen:call;22:1:slay;25:0:chest', pays: 58000 },
   { key: '4-3', st: 15, n: 2, secs: 48, act: '2:0:door;8:0:mite:spikes;8:1:mite:spikes;13:0:slay;14:1:hurt:40000;14.5:0:hurt:40000;22:1:die;22:0:hurt:40000;29:0:answer:spare', pays: 116000, some: true,
     has: ['응애, spared, goes to the host alone; and one who was down as its saucer broke stands again at the end', (own, D) => own[0][4] === true && own[1][4] === false && D[1].track[D[1].track.length - 1].me[2] === 1] },
+  { key: '5', st: 9, n: 2, secs: 27, act: '3:0:by:rc,5;3:1:by:brick,6;10:0:by:brick,5;10:1:by:figure,6;17:1:slay', pays: 226800, own: true },
+  { key: '5-1', st: 17, n: 2, secs: 34, act: '2:0:by:fruit,5;2:1:by:mugsaucer,6;9:0:by:hangul,6;9:1:by:panegg,5;15:0:by:cooker,9;15:1:by:cooker,10;24:1:slay', pays: 211600, own: true },
+  { key: '5-2', st: 19, n: 2, secs: 27, act: '3:0:by:rc,5;3:1:by:figure,6;10:0:by:brick,5;10:1:by:soldier,6;17:0:slay', pays: 225200, own: true },
+  { key: '5-3', st: 20, n: 2, secs: 38, act: '2:0:by:matryoshka,11;2:1:by:matryoshka,12;5:1:wake:origami;15:0:by:nutcracker,9;15:1:by:marionette,7;22:1:slay;25:1:slay;28:0:slay;31:1:slay;34:0:slay', pays: 245200, own: true },   // (the matryoshka's five shells, one after another)
   { key: 'four', st: 1, n: 4, secs: 26, act: '5:3:die;5.5:3:giveup;8:2:leave;15:0:slay;17:1:chest', late: 60, lose: 2, pays: 238000, left: [2], bar: FARLINE },
   { key: 'lost', st: 1, n: 2, secs: 14, act: '4:0:die;4.5:0:giveup;7:1:die;7.5:1:giveup', lost: true },
 ];
@@ -59,6 +63,21 @@ function apart(a, b) {
   return { looks: d.length, mid: +nth(d, 0.5).toFixed(2), p95: +nth(d, 0.95).toFixed(2), p99: +nth(d, 0.99).toFixed(2), most: +(d[d.length - 1] || 0).toFixed(1), left: nth(left, 0.9) };
 }
 
+// ...and what a stage has of its own (coop.gd's _own: the walls they build, the king, the clouds, how many of a kind are at what): in how many of
+// the looks some of it had been at odds for a whole second on end (four looks: a word on its way takes a tenth of that), and what
+function odds(a, b) {
+  const at = new Map(a.track.filter((t) => t.own).map((t) => [t.q, t])), run = {}, which = {}; let n = 0, long = 0;
+  const flat = (l) => Object.assign({}, ...l.slice(1).map((v, i) => (v && typeof v === 'object' && !Array.isArray(v) ? v : { [i + 1]: v })));
+  const same = (u, v) => (typeof u === 'number' && typeof v === 'number' && (Math.min(u, v) > 200 || u % 1 || v % 1) ? Math.abs(u - v) <= Math.max(0.15, 0.05 * Math.max(u, v)) : JSON.stringify(u) === JSON.stringify(v));   // (a health that goes down all the time)
+  for (const t of b.track) {
+    const o = at.get(t.q); if (!o || !t.own || t.st !== 'playing' || o.st !== 'playing') continue;
+    const x = flat(o.own), y = flat(t.own); let late = false; n++;
+    for (const k of new Set([...Object.keys(x), ...Object.keys(y), ...Object.keys(run)])) { run[k] = same(x[k], y[k]) ? 0 : (run[k] || 0) + 1; if (run[k] >= 4) { late = true; which[k] = Math.max(which[k] || 0, run[k]); } }
+    long += late;
+  }
+  return [n, +(long / Math.max(1, n)).toFixed(2), which];
+}
+
 async function story(s, more) {
   const p = port; port += 8; const L = await Promise.all(Array.from({ length: s.n }, (_, m) => copy(s, p, m, more)));
   const who = `협동 · ${s.key}${more.length ? ' over the relay' : ''}: `, bad = [];
@@ -77,6 +96,7 @@ async function story(s, more) {
     check(who + 'everybody down and out of coins or of heart: lost for all of them at once, nothing cleared, and each is back in the room', D.every((d) => d.result !== 'clear' && d.back.state === 'room') && h.after.cleared.length === 0 && untouched, [D.map((d) => [d.state, d.result, d.back.state, d.back.ui]), mine]); return;
   }
   const used = s.coins || Array(s.n).fill(0), spent = used.reduce((x, y) => x + y, 0), paid = h.after.money - h.before.money, names = Object.entries(h.after.crew).filter(([k]) => k !== 'who').map(([, v]) => v);
+  if (s.own) { const K = D.slice(1).map((d) => odds(h, d)); check(who + 'what the toys are at, the walls they build and all else of the room is the same on every copy: none of it is at odds for a second on end (but for one look of twenty at most)', K.every((k) => k[0] > 60 && k[1] <= 0.05), K); }
   if (s.has) check(who + s.has[0], s.has[1](own, D), [own, D.map((d) => d.track[d.track.length - 1].me)]);
   if (s.endless) {
     check(who + 'the wall falls for all of them at once, and stands again when the first is up; each wave is the same one on every copy, and the coins each used are the host\'s fewer', D.every((d) => d.conts === spent || d.me > 0) && h.before.coins - h.after.coins === spent && JSON.stringify(own[0].slice(4, 6)) === JSON.stringify(own[1].slice(4, 6)) && own[0][4] > 0 && untouched, [own.map((o) => o.slice(0, 7)), h.before.coins, h.after.coins, h.conts, mine]); return;

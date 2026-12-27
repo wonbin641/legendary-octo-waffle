@@ -270,11 +270,14 @@ static func flocks_tick(t: ToyFoes, dt: float) -> void:
 			if e.alive: all.push_back(e)
 	for f: Dictionary in LivingFoes.flocks:
 		if (f.birds as Array).is_empty(): continue
+		var led := t.en.crew != null and t.en.crew.lead(f.birds)   # (협동: they go for a friend, all of them)
 		_brain(t, f, dt, now)
 		for e: Enemies.Foe in (f.birds as Array).duplicate():
 			if not e.alive: continue
+			if led and not t.en.crew.turned: t.en.crew.lead(f.birds)
 			if t.en.unseen(): t.en.wind.turn(e)
 			_bird(t, f, e, dt, now)
+		if led: t.en.crew.back()
 	_apart(all)
 	_fire(t, all)
 
@@ -378,7 +381,7 @@ static func _target(f: Dictionary, e: Enemies.Foe) -> Vector3:
 	match str(f.st):
 		"up": return (f.up as Vector3) + Vector3(cos(i * 1.047) * 3.0, i * 0.45, sin(i * 1.047) * 3.0)
 		"hunt":
-			var a := float(f.ang) + TAU * i / FLOCK; var rr := float(f.rad)
+			var a := float(f.ang) + TAU * i / float(f.get("n", FLOCK)); var rr := float(f.rad)
 			return (f.c as Vector3) + Vector3(cos(a) * rr, float(f.lift) + 0.8 * sin(float(f.ang) * 2.0 + i * 1.7), sin(a) * rr)
 		"roam":
 			var lead := _leader(f)
@@ -391,7 +394,7 @@ static func _target(f: Dictionary, e: Enemies.Foe) -> Vector3:
 ## ...and how its place moves (the ring's turn), so it keeps up rather than trails
 static func _target_v(f: Dictionary, e: Enemies.Foe) -> Vector3:
 	if str(f.st) != "hunt": return Vector3.ZERO
-	var a := float(f.ang) + TAU * int(e.k.slot) / FLOCK
+	var a := float(f.ang) + TAU * int(e.k.slot) / float(f.get("n", FLOCK))
 	return Vector3(-sin(a), 0.0, cos(a)) * float(f.rad) * CIRCLE_W * float(f.dir)
 
 ## a volley: three of those flying (the nearest you) fold their wings; a gold line stands from each to you; they come down on
@@ -399,6 +402,7 @@ static func _target_v(f: Dictionary, e: Enemies.Foe) -> Vector3:
 ## a time; this flock's next VOLLEY_REST bars after its last
 static func _volley(t: ToyFoes, f: Dictionary, now: float) -> void:
 	var p := t.player; var pool: Array = []
+	if t.en.crew != null and not t.en.crew.keeps(f.birds[0]): f.next = now + 0.3; return   # (협동: which of them, and when, by the copy that keeps them)
 	for e: Enemies.Foe in f.birds:
 		if e.alive and str(e.k.cst) == "fly" and float(e.k.sw) >= 1.0 and e.burn_t <= 0.0 and float(e.k.get("wet", 0.0)) <= 0.0: pool.push_back(e)
 	if pool.is_empty(): f.next = now + WaltzClock.BAR; return
@@ -415,6 +419,7 @@ static func _arm(e: Enemies.Foe, strike: float, now: float) -> void:
 	var k := e.k; LivingFoes.cancel(e)
 	k.verb = "dive"; k.strike = strike; k.vt = 0.0; k.cst = "aim"
 	k.tel = LivingFx.telegraph(_body(e), 0.9, strike - now, "line", LivingFoes.you())
+	var co = LivingFoes.shared(); if co != null: co.armed(e, strike - now)
 
 # ---------------- each crane ----------------
 static func _body(e: Enemies.Foe) -> Vector3: return e.pos + Vector3(0.0, 0.4 * e.scale, 0.0)
@@ -548,14 +553,16 @@ static func _aim(e: Enemies.Foe, dt: float, now: float) -> void:
 
 ## down it comes, straight at where you were: where it goes in if it misses is found now (the first thing on its way). `late`:
 ## how long after its time to go this frame is (under a frame): its first step makes that up, so its nose is on its beat
-static func _launch(e: Enemies.Foe, body: Vector3, you: Vector3, late := 0.0) -> void:
+static func _launch(e: Enemies.Foe, body: Vector3, you: Vector3, late := 0.0, again := false) -> void:
 	var k := e.k; var d := you - body; d = d.normalized() if d.length() > 0.01 else Vector3.DOWN
 	k.cst = "dive"; k.ddir = d; k.d0 = body; k.drun = 0.0; k.dlate = DIVE * maxf(late, 0.0); k.dhit = false; k.fold = 1.0; k.flap = 0.0; k.trail = 0.0
 	var far := 90.0
 	if Phys.raycast_static(body, d, far): far = Phys.rh_t
 	k.dlen = maxf(far - NOSE * e.scale, 0.3)
 	LivingFx.tel_move(int(k.tel), body, you)
+	if again: return   # (협동: on its way already, and now along the line it takes on its keeper's copy)
 	LivingFx.sfx_near("toy_crane_dive", body, 1.0, 0.03)
+	var co = LivingFoes.shared(); if co != null: co.dived(e, body, you)
 
 static func _dive(t: ToyFoes, e: Enemies.Foe, dt: float) -> void:
 	var k := e.k; var d: Vector3 = k.ddir; var d0: Vector3 = k.d0; var p := t.en.body(); e.vel = Vector3.ZERO

@@ -29,7 +29,7 @@ const WITH := {
 	"candybox": ["left", "@next", "lead", "mag"], "mugsaucer": ["left", "@next"], "dipbird": ["spot", "hitdone", "sip", "th_hit", "len_hit"], "icepenguin": ["land"], "gummy": ["land"],
 	"panegg": ["land", "hitdone"], "pepper": ["land", "aim", "hitdone"], "cooker": ["land", "puffs", "@next", "left", "thrown", "did", "p", "hot", "cool", "opened"],
 	"tumbler": ["hit_done", "band"], "jackbox": ["note", "crank_hits", "aim"], "spintop": ["rdir", "run", "hit_done"], "nutcracker": ["ld", "lt", "lhit"],
-	"marionette": ["mst", "land", "shake", "jn", "jt", "@spin_until"], "bubblefrog": ["swelled"]}
+	"marionette": ["mst", "land", "shake", "jn", "jt", "@spin_until"], "bubblefrog": ["swelled"], "matryoshka": ["mv", "q", "span", "roll_yaw", "rhit", "lean_thud", "thrown", "@at0"]}
 ## what is heard as it is begun
 const HEARD := {
 	"fruit ram": ["toy_k_squeak", 0.6], "candybox fire": ["toy_k_candy_cock", 0.8], "cooker blow": ["toy_k_whistle", 1.0], "cooker smack": ["toy_k_swell", 0.7], "cooker breath": ["toy_k_suck", 1.0],
@@ -51,7 +51,9 @@ func _tell() -> void:
 		var now := clock(e); var more := {}
 		for n: String in WITH.get(e.type, []):
 			var k := n.trim_prefix("@")
-			if e.k.has(k): more[n] = float(e.k[k]) - now if n != k else e.k[k]
+			if not e.k.has(k): continue
+			if n != k and float(e.k[k]) > 0.0: more[n] = float(e.k[k]) - now
+			else: more[k] = e.k[k]   # (a time of nought is none yet)
 		say(["go", id, g[0], snappedf(float(e.k.strike) - now, 0.001), g[1], g[2], g[3], g[4], g[5], more])
 	_go.clear()
 func _told(e: Enemies.Foe, l: Array) -> void:
@@ -70,6 +72,19 @@ func _told(e: Enemies.Foe, l: Array) -> void:
 ## a kind that goes into a move by a door of its own (true: it has); and what is still to be put right once it is on
 func enter(_e: Enemies.Foe, _verb: String) -> bool: return false
 func follow(_e: Enemies.Foe, _verb: String) -> void: pass
+
+# ---------------- whom several of them go for together ----------------
+## whether the one of us at a seat is up; and which of us is nearest to a place (the one they go for now is let go only for one clearly nearer)
+func stands(s: int) -> bool:
+	var f: Friend = c.pals.get(s); return f.up() if f != null else s == c.me and not c.fell and not c.gone
+func near(p: Vector3, now: int) -> int:
+	var best := now; var bd := INF
+	for s: int in c.used:
+		if not stands(s): continue
+		var f: Friend = c.pals.get(s); var off := f.flags & Friend.UNSEEN != 0 if f != null else c.en.unseen()
+		var d := (f.pos if f != null else c.you.pos).distance_to(p) * (0.75 if s == now else 1.0) + (60.0 if off else 0.0)
+		if d < bd: bd = d; best = s
+	return best
 
 # ---------------- what each is at ----------------
 ## the state it is in as a word (never "": that is one not heard of yet), and that word heard of one it is not in

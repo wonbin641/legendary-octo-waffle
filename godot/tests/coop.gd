@@ -8,6 +8,7 @@ extends "res://tests/bench.gd"
 ##   --do="5:1:die;7:1:coin;12:0:pause;20:2:leave"   at 5 s of the fight seat 1 falls, and so on (see _act)
 ##   --relay=ws://127.0.0.1:8787   not straight to each other but over the internet's relay (node server/test/coop.test.mjs --serve=8787)
 ##   --give=5000,2   what the host hands each of them before the start       --look   nobody plays: they stand there
+##   --near=6   they go on to within so many metres of what they shoot at (26; a flamethrower needs it)
 ##   --draw=8,14,20 --shot=/tmp/p   pictures at those seconds (needs a window): /tmp/p-0-8.png
 var log_ := {"track": [], "said": [], "acts": []}; var acts: Array = []; var me := 0; var n_ := 2; var t0 := 0; var due_shots: Array = []
 
@@ -87,12 +88,12 @@ func _together(secs: float) -> void:
 		if Coop.crew != c: break
 		if o.has("immortal"): pl.invuln = 9.0; g.infected = false; g.poison_t = 0.0
 		if main.state == "playing" and not g.ended and not o.has("look"):
-			var eye: Vector3 = main.cam.global_position; var e = _target(en, eye) if i % 6 == 0 or cur == null or not cur.alive else cur
+			var eye: Vector3 = main.cam.global_position; var e = _hunted(en, eye) if i % 6 == 0 or cur == null or not cur.alive else cur
 			if int(main.guns.st().mag) == 0: _tap(KEY_R)
 			if e != null:
 				var to: Vector3 = _aim_at(e) - eye
 				_turn(pl, wrapf(atan2(-to.x, -to.z) - pl.yaw, -PI, PI), asin(clampf(to.y / maxf(to.length(), 0.001), -1.0, 1.0)) - pl.pitch)
-				_fire(true); _key(KEY_W, to.length() > 26.0 and main.world.rampart == null); side_t -= dt
+				_fire(true); _key(KEY_W, to.length() > float(o.get("near", "26")) and main.world.rampart == null); side_t -= dt
 				if side_t <= 0.0: side_t = 1.4; _key(side, false); side = KEY_D if side == KEY_A else KEY_A; _key(side, true)
 			else:
 				_fire(false); _key(KEY_A, false); _key(KEY_D, false); path_t -= dt
@@ -116,6 +117,17 @@ func _together(secs: float) -> void:
 	await _until(func() -> bool: return false, 0.5 if me > 0 else 1.5)
 	if Coop.state != "": Coop.leave()
 	log_.after = {"money": Store.save.money, "coins": Store.coins(), "cleared": Store.save.cleared.duplicate(), "rec": Store.save.get("rec", {}), "crew": Store.save.get("crew", {}), "away": Store.away, "lent": Store.save.get("lent", 0)}
+
+## what is shot at: the nearest to be seen, or of the kind it is told to go for alone (the act "hunt"; "hunt:none" holds its fire)
+var _hunt := ""
+func _hunted(en, eye: Vector3):
+	if _hunt == "": return _target(en, eye)
+	cur = null; var bd := INF
+	for e in en.list:
+		if not e.alive or e.type != _hunt: continue
+		var d := eye.distance_to(_aim_at(e))
+		if d < bd and d < 60.0 and Phys.line_of_sight(eye, _aim_at(e)): bd = d; cur = e
+	return cur
 
 func _act(what: String, more: String) -> void:
 	var pl = main.player; var g = main.game
@@ -167,6 +179,25 @@ func _act(what: String, more: String) -> void:
 				elif more in ["babies", "spikes", "stomp"]: main.enemies.robots._mite()._start(e, more, 3)
 				else: main.enemies.robots._mite()._strike_at(e, more)
 		"answer": main._answer(more == "spare")
+		"hold": main.guns.switch_slot(main.guns.slots.find(more))   # (a gun of those at hand: stage 5's toys are)
+		"hunt": _hunt = more; cur = null
+		"wake":   # (all of a kind have noticed you)
+			for e in main.enemies.list: if e.alive and e.type == more: main.enemies.alarm(e)
+		"under":   # (on the floor under the nearest of a kind: the cranes on the garland, the marionettes)
+			var w := str(more).split(","); var best: Enemies.Foe = null; var bd := INF; var far := float(w[1]) if w.size() > 1 else 3.0
+			for e in main.enemies.list: if e.alive and e.type == w[0] and e.pos.distance_to(pl.pos) < bd: bd = e.pos.distance_to(pl.pos); best = e
+			for r: float in [far, far + 2.0, far + 4.0]:
+				for k in 16:
+					if best == null: return
+					var q := best.pos + Vector3(sin(k * TAU / 16.0), 0.0, cos(k * TAU / 16.0)) * r; q.y = Phys.ground_at(q.x, best.pos.y - 1.0, q.z, Player.R)
+					if absf(q.x) < Phys.HALF - 1.0 and absf(q.z) < Phys.HALF - 1.0 and Phys.collide_at(q.x, q.y + 0.05, q.z, Player.R, 1.7) == null and Phys.line_of_sight(q + Vector3(0, 1.6, 0), best.pos + Vector3(0, 0.3, 0)): pl.pos = q + Vector3(0, 0.05, 0); pl.vel = Vector3.ZERO; return
+		"by":   # (beside the nearest of a kind, on what it stands on; "by:hangul,6": so many metres from it)
+			var w := str(more).split(","); var best: Enemies.Foe = null; var bd := INF; var far := float(w[1]) if w.size() > 1 else 3.0
+			for e in main.enemies.list: if e.alive and e.type == w[0] and e.pos.distance_to(pl.pos) < bd: bd = e.pos.distance_to(pl.pos); best = e
+			if best == null: return
+			for k in 16:
+				var q := best.pos + Vector3(sin(k * TAU / 16.0), 0.0, cos(k * TAU / 16.0)) * far; q.y = Phys.ground_at(q.x, best.pos.y + 0.6, q.z, Player.R)
+				if Phys.collide_at(q.x, q.y + 0.05, q.z, Player.R, 1.7) == null and absf(q.y - best.pos.y) < 2.5: pl.pos = q + Vector3(0, 0.05, 0); pl.vel = Vector3.ZERO; break
 		"wave": (main.world.rampart.horde as Endless).call_now()
 		"burst": main.world.rampart.gates.fling(int(more))
 		"breach": (Coop.crew.own as CrewHeap).breach()
@@ -178,7 +209,7 @@ func _act(what: String, more: String) -> void:
 func _note_down(q: int, c: Crew) -> void:
 	var f := {}
 	for e in main.enemies.list:
-		if e.awake or e.hp < e.max_hp: f[e.nid] = [snappedf(e.pos.x, 0.01), snappedf(e.pos.z, 0.01), snappedf(e.hp, 0.1), e.whom, e.state if e.mob == null else "mob%d" % e.mob.st, e.alert, snappedf(e.dist, 0.1), snappedf(e.pos.y, 0.01)]
+		if e.awake or e.hp < e.max_hp: f[e.nid] = [snappedf(e.pos.x, 0.01), snappedf(e.pos.z, 0.01), snappedf(e.hp, 0.1), e.whom, e.state if e.mob == null else "mob%d" % e.mob.st, e.alert, snappedf(e.dist, 0.1), snappedf(e.pos.y, 0.01), e.type, str(e.k.get("verb", ""))]
 	var p := {}
 	for s: int in c.pals: var x: Friend = c.pals[s]; p[s] = [snappedf(x.pos.x, 0.01), snappedf(x.pos.z, 0.01), snappedf(x.hp, 0.01), x.flags]
 	log_.track.push_back({"q": q, "me": [snappedf(main.player.pos.x, 0.01), snappedf(main.player.pos.z, 0.01), snappedf(main.player.hp / main.player.max_hp, 0.01)], "st": main.state, "foes": f, "pals": p, "kills": main.game.kills, "goal": main.game.goal, "own": _own(), "left": main.enemies.list.filter(func(e) -> bool: return e.alive).size(), "money": Store.save.money, "time": snappedf(main.game.stats.time, 0.01)})
@@ -202,6 +233,26 @@ func _own() -> Array:
 			elif e.alive and e.type == "patrol" and e.alert: ms[str(e.k.mode)] = int(ms.get(str(e.k.mode), 0)) + 1
 			elif e.alive and e.type == "mine" and e.bs != "hidden": ms[e.bs] = int(ms.get(e.bs, 0)) + 1
 		var M: Mite = main.enemies.robots.mite; a.append_array([ms, M.spikes.size() if M != null else 0, M.shot_down if M != null else 0, M.ending if M != null else ""]); return a
+	var T = main.world.toy
+	if T != null:
+		var a: Array = [snappedf(T.train.t, 0.1) if not (T.train as Dictionary).is_empty() else 0.0, main.enemies.toys.bricks.size(), main.game.goal, main.game.kills]; var st := {}
+		for e in main.enemies.list:
+			if not e.alive: continue
+			var w := ""
+			match e.type:
+				"mugsaucer": w = str(e.k.st)
+				"panegg": w = "pan" if e.k.pan else "bare"
+				"fruit": w = "whole" if KkFruit.whole(e) else "half"
+				"icepenguin": w = str(e.k.mode)
+				"cooker": a.append_array([str(e.k.mode), str(e.k.verb), snappedf(e.k.p, 0.1), int(e.hp), e.whom])
+				"matryoshka": a.append_array([str(e.k.st), int(e.k.s), str(e.k.get("mv", "")), int(e.hp), e.whom])
+				"ballerina": w = ("shut" if KsBallerina._shut(e) else "") + ("down" if float(e.k.wound_until) > 0.0 else "")
+				"origami": w = str(e.k.cst)
+				"marionette": w = str(e.k.mst)
+			if w != "": st[e.type + " " + w] = int(st.get(e.type + " " + w, 0)) + 1
+		if T is ToyKitchen: a.append_array([KkHangul.word.get("w", ""), KkHangul.word.get("phase", ""), KitchenHaze.clouds.size()])
+		if T is ToyLiving: a.append_array([LivingFoes.flocks.map(func(f: Dictionary) -> String: return str(f.st)), LivingFoes.squads.map(func(q: Dictionary) -> String: return str(q.st))])
+		a.push_back(st); return a
 	var L: Lab = main.world.lab; var W: Safari = main.world.safari; var an: Animals = main.enemies.animals
 	if L != null or W != null:
 		var ang := 0; var rid: Array = []; var bs: Array = []; var tam := 0

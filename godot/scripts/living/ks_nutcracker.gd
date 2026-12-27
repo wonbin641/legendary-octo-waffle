@@ -48,6 +48,7 @@ const GAP := 2.0                      # between two in the column
 const COLUMN := [1, 0, 3, 4, 5, 2]    # the column by squad slot: a guard first, the drum, the muskets, the other guard
 ## the line by squad slot (across, toward you): the drum behind the middle, the guards out on the flanks, a step ahead
 const LINE := [Vector2(0.0, -2.4), Vector2(-4.8, 1.0), Vector2(4.8, 1.0), Vector2(-2.4, 0.0), Vector2(0.0, 0.0), Vector2(2.4, 0.0)]
+const ROW := 4.4
 const MANTEL_X := 61.4
 ## the mantel's line by squad slot, along it (clear of its three photo frames, x 60.8..62.2 at z -4, 5 and 11, and of its
 ## candlesticks at z -17.5 and 17.5): the drum in the middle, the guards at its ends, the muskets between
@@ -497,12 +498,12 @@ static func _first(sq: Dictionary) -> Enemies.Foe:
 	for i: int in COLUMN:
 		var e := _man(sq, i)
 		if e != null: return e
-	return null
+	var m := _men(sq); return m[0] if not m.is_empty() else null   # (협동: of the rows behind)
 ## (x across, y toward the way it faces) turned to the squad's heading
 static func _rot(v: Vector2, head: float) -> Vector2:
 	return Vector2(cos(head), -sin(head)) * v.x + Vector2(sin(head), cos(head)) * v.y
 static func _line_at(sq: Dictionary, slot: int) -> Vector3:
-	var o := _rot(LINE[slot], float(sq.head)); var c: Vector3 = sq.c
+	var o := _rot(LINE[slot % 6] - Vector2(0.0, ROW * (slot / 6)), float(sq.head)); var c: Vector3 = sq.c   # (more than six, in 협동: a row behind)
 	return Vector3(c.x + o.x, c.y, c.z + o.y)
 
 ## the mantel's line sees the room over the shelf's edge (each looks out from where it would stand there: a squad's look, a
@@ -519,6 +520,7 @@ static func squads_tick(t: ToyFoes, dt: float) -> void:
 	for sq: Dictionary in LivingFoes.squads:
 		var men := _men(sq)
 		if men.is_empty(): continue
+		if t.en.crew != null: t.en.crew.back(); t.en.crew.lead(men); you = t.player.pos   # (협동: they go for one of us together)
 		var high := bool(sq.high)
 		if high: _ship(t, sq); _lookout(sq, dt)
 		if str(sq.st) == "post":
@@ -545,6 +547,7 @@ static func squads_tick(t: ToyFoes, dt: float) -> void:
 		if b != int(sq.bar):
 			sq.bar = b
 			if str(sq.st) == "march" and not bool(sq.ragged): LivingFx.sfx_near("toy_nut_stamp", (sq.c as Vector3) + Vector3(0.0, 0.3, 0.0), 0.85, 0.05)
+	if t.en.crew != null: t.en.crew.back()
 
 ## woken: all six (the mantel's hold its line; the others set off toward you)
 static func _rouse(t: ToyFoes, sq: Dictionary, men: Array) -> void:
@@ -581,7 +584,7 @@ static func _lead(sq: Dictionary, you: Vector3, dt: float) -> void:
 	var tr: Array = sq.trail
 	if tr.is_empty() or (tr[0] as Vector3).distance_to(c) > 0.35:
 		tr.push_front(c)
-		if tr.size() > 48: tr.pop_back()
+		if tr.size() > 48 + 6 * maxi(0, (sq.men as Array).size() - 6): tr.pop_back()
 ## its way to you: straight when the floor between is clear, else along the floor's ways (the shortest), then to you
 static func _plan(sq: Dictionary, you: Vector3) -> void:
 	sq.repath = 2.5; sq.goal = you; sq.pi = 0
@@ -638,9 +641,10 @@ static func _goal(e: Enemies.Foe, sq: Dictionary) -> Vector3:
 	if str(sq.st) == "post": return e.k.home
 	if str(sq.st) == "hold": return _line_at(sq, slot)
 	var rank := 0
-	for i: int in COLUMN:
-		if i == slot: break
-		if _man(sq, i) != null: rank += 1
+	for r in slot / 6 + 1:
+		for i: int in COLUMN:
+			if i + r * 6 == slot: break
+			if _man(sq, i + r * 6) != null: rank += 1
 	return _trail_at(sq, GAP * (rank + 0.5))
 static func _trail_at(sq: Dictionary, dd: float) -> Vector3:
 	var prev: Vector3 = sq.c; var left := dd
@@ -663,6 +667,8 @@ static func _volley(sq: Dictionary, men: Array, now: float) -> void:
 		if now >= float(sq.fire_at) + 0.05: sq.fire_at = -1.0; sq.next = float(sq.roll_at) + VOLLEY_EVERY * WaltzClock.BAR - 0.05
 		return
 	if now < float(sq.next): return
+	var crew := LivingFoes.tf.en.crew
+	if crew != null and not crew.keeps(men[0]): sq.next = now + 0.5; return   # (협동: by the copy that keeps them)
 	var fire_at := WaltzClock.strike_at(0, WaltzClock.BAR); var any := false
 	for e: Enemies.Foe in men:
 		if str(e.k.role) != "musket" or str(e.k.verb) != "" or not _can_shoot(e, sq): continue

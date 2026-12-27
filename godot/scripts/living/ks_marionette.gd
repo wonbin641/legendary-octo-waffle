@@ -255,14 +255,17 @@ static func _ring(a: ArtKit, rr: float) -> void:
 ## one hung under its rail (LivingFoes.PLACE: a rail of ToyLiving.rails, how far along it), 7..9 m under its bar
 static func hang(t: ToyFoes, put: Callable, rail: String, frac: float) -> void:
 	if not ToyLiving.rails().has(rail): return
-	var ring := rail == "chandelier"; var a := ToyLiving.CHANDELIER; var b := Vector3.ZERO; var L := TAU * ToyLiving.CHANDELIER_R
-	if not ring:
-		var seg: Array = ToyLiving.rails()[rail]; a = seg[0]; b = seg[1]; L = a.distance_to(b)
-	var s := frac * L; var hl := LivingFoes.rng.randf_range(float(HANG[0]), float(HANG[1]))
-	var pt := _rail_at(ring, a, b, L, s); var hub := pt - Vector3(0.0, HOOK, 0.0)
-	var face := atan2(-pt.x, 10.0 - pt.z)   # (toward the room's middle, as the others)
-	var e: Enemies.Foe = put.call("marionette", {"x": pt.x, "z": pt.z, "y": hub.y - hl - TIP_H}, {"yaw": 0.0, "rail": rail, "frac": frac})
-	if e == null: return
+	var r := _rail(rail); var hl := LivingFoes.rng.randf_range(float(HANG[0]), float(HANG[1])); var pt := _rail_at(r[0], r[1], r[2], r[3], frac * float(r[3]))
+	var e: Enemies.Foe = put.call("marionette", {"x": pt.x, "z": pt.z, "y": pt.y - HOOK - hl - TIP_H}, {"yaw": 0.0, "rail": rail, "frac": frac})
+	if e != null: _hung(t, e, rail, frac, hl)
+## a rail: [a ring?, from, to, its length]
+static func _rail(rail: String) -> Array:
+	if rail == "chandelier": return [true, ToyLiving.CHANDELIER, Vector3.ZERO, TAU * ToyLiving.CHANDELIER_R]
+	var seg: Array = ToyLiving.rails()[rail]; return [false, seg[0], seg[1], (seg[0] as Vector3).distance_to(seg[1])]
+## one just made, hung on its rail that far along it, its strings hl long (협동's too: CrewLiving.twinned)
+static func _hung(t: ToyFoes, e: Enemies.Foe, rail: String, frac: float, hl: float) -> void:
+	var r := _rail(rail); var ring: bool = r[0]; var a: Vector3 = r[1]; var b: Vector3 = r[2]; var L: float = r[3]; var s := frac * L
+	var pt := _rail_at(ring, a, b, L, s); var hub := pt - Vector3(0.0, HOOK, 0.0); var face := atan2(-pt.x, 10.0 - pt.z)   # (toward the room's middle, as the others)
 	var k := e.k
 	k.rail = rail; k.rr = ring; k.ra = a; k.rb = b; k.rlen = L; k.rs = s; k.rs0 = s; k.bw = hub; k.fy = e.pos.y; k.hang_l = hl
 	k.face = face; k.bface = face; k.home = e.pos

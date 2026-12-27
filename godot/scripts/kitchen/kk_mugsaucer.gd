@@ -51,7 +51,7 @@ static func act(t: ToyFoes, e: Enemies.Foe, dt: float, dist: float, to: Vector2,
 	if str(k.st) == "spin": _slip(t, e, dt); return
 	if not e.alert: return   # (parked)
 	if str(k.st) == "rack":
-		if dist > NIGH and e.hp >= e.max_hp and _flying(t) >= FLY: return
+		if (dist > NIGH and e.hp >= e.max_hp and _flying(t) >= FLY) or (t.en.crew != null and not t.en.crew.keeps(e)): return
 		k.st = "up"; k.up_t = 0.0; LivingFx.sfx_near("toy_k_ufo_up", e.pos, 0.8)
 	if str(k.st) == "up":
 		k.up_t = float(k.up_t) + dt; KitchenFoes.glide(e, (k.home as Vector3) + Vector3(0.0, 4.5, 0.0), 6.0, dt)
@@ -98,13 +98,13 @@ static func _choose(t: ToyFoes, e: Enemies.Foe) -> Enemies.Foe:
 	return best
 static func _free_cargo(e: Enemies.Foe, v := Vector3.ZERO) -> void:
 	var c: Enemies.Foe = e.k.cargo; e.k.cargo = null
-	if c != null: c.k.erase("wanted")
-	if c != null and c.alive and c.k.has("held"): KitchenFoes.drop(c, v)
+	if c != null and int(c.k.get("wanted", -1)) == int(e.k.id): c.k.erase("wanted")
+	if c != null and c.alive and int(c.k.get("held", -1)) == int(e.k.id): KitchenFoes.drop(c, v)
 	if int(e.k.get("ring", -1)) >= 0: LivingFx.cancel(int(e.k.ring)); e.k.ring = -1
 ## over the toy it chose, the light on it, up with it, over you, and let go
 static func _lift(t: ToyFoes, e: Enemies.Foe, dt: float, _dist: float) -> void:
 	var k := e.k; var c: Enemies.Foe = k.cargo; k.lt = float(k.lt) + dt; var p := t.player
-	if c == null or not c.alive or p.hp <= 0.0: _free_cargo(e); _back(e); return
+	if c == null or not c.alive or p.hp <= 0.0 or int(c.k.get("held", k.id)) != int(k.id): _free_cargo(e); _back(e); return   # (협동: two may have wanted the same one, on two copies: it is his who has it)
 	match str(k.lph):
 		"come":
 			var want := c.pos + Vector3(0.0, c.H + 3.0, 0.0); var l := KitchenFoes.glide(e, want, LIFT.speed, dt, 4.0)
@@ -126,7 +126,7 @@ static func _lift(t: ToyFoes, e: Enemies.Foe, dt: float, _dist: float) -> void:
 		"over":
 			KitchenFoes.glide(e, Vector3((k.spot as Vector3).x, e.pos.y, (k.spot as Vector3).z), 3.0, dt, 5.0)
 			if float(k.lt) >= float(LIFT.over): k.ring = -1; KitchenFoes.note("dropped"); k.sq_v = 6.0; _free_cargo(e, Vector3(0.0, -3.0, 0.0)); _back(e); return
-	if c.k.has("held"):   # (hung in the light, turning; not through the side of anything)
+	if int(c.k.get("held", -1)) == int(k.id):   # (hung in the light, turning; not through the side of anything)
 		k.gap = lerpf(float(k.gap), LIFT.up, 1.0 - exp(-dt * 2.4)); var hp := c.pos.lerp(Vector3(e.pos.x, e.pos.y - float(k.gap) - c.H, e.pos.z), 1.0 - exp(-dt * 12.0))
 		var was := KitchenFoes.out_of(c.pos + Vector3(0.0, 0.01, 0.0), c.R * 0.8, c.H * 0.8); var dx := hp.x - c.pos.x; var dz := hp.z - c.pos.z
 		var on := LivingFoes.held(was, Phys.move_xz(was, dx, dz, c.R * 0.8, c.H * 0.8, 0.0)[0], dx, dz, c.R * 0.8, c.H * 0.8)

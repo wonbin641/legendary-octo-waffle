@@ -181,6 +181,8 @@ static func start(e: Enemies.Foe, verb: String, beat: int, wind: float, tel := "
 	k.verb = verb; k.strike = WaltzClock.strike_at(beat, maxf(0.75, wind) * WaltzClock.BAR); k.vt = 0.0
 	if tel != "": k.tel = LivingFx.telegraph(at, r, float(k.strike) - WaltzClock.game_t, tel, to, half)
 	if tf.en.crew != null and tf.en.crew.own != null: tf.en.crew.own.began(e, verb, tel, at, r, to, half)   # (협동: told to the others, CrewToys)
+## what the living room has of its own to tell the others in 협동 (CrewLiving): null alone
+static func shared(): return tf.en.crew.own if tf.en.crew != null else null
 ## whether its move's beat has come
 static func due(e: Enemies.Foe) -> bool: return str(e.k.verb) != "" and WaltzClock.game_t >= float(e.k.strike)
 ## seconds to its move's strike (below 0: past it)

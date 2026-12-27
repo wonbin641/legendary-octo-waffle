@@ -489,7 +489,7 @@ func _damage(e: Foe, dmg: float, _at: Vector3, dir: Vector3, weak: bool, quiet: 
 	if yours: drain(e, minf(dmg, e.hp))   # (what you take from them comes to you: 피의 갈증; a splash's and a fire's: _splash, _burns)
 	e.hp -= dmg
 	if quiet:   # bleeding: no flinch, no shove
-		if e.hp <= 0.0: kill(e, false, dir); return true
+		if e.hp <= 0.0 and (crew == null or not crew.lives): kill(e, false, dir); return true
 		return false
 	if yours:
 		HpBar.mark(e.bar, e.max_hp); struck = e
@@ -523,7 +523,7 @@ func _damage(e: Foe, dmg: float, _at: Vector3, dir: Vector3, weak: bool, quiet: 
 	if e.hp <= 0.0:
 		if weak and e.zb != null: _behead(e, dir); return true
 		if e.type == "zombie" and not sure and not (horde != null and e.revived) and not (e.herd != null and e.herd.held()): _down(e, dir); return false   # (stage 2-1's get up again but once; one in the giant's hand does not: 1.102.0)
-		kill(e, weak, dir); return true
+		if crew == null or not crew.lives: kill(e, weak, dir); return true
 	if e.mob != null: horde.on_hit(e, dmg, dir)
 	return false
 
@@ -794,7 +794,7 @@ func _separate() -> void:
 func _shove(e: Foe, dx: float, dz: float) -> void:
 	if crew != null and crew.others(e): return
 	var was := e.pos; e.pos = Phys.move_xz(was, dx, dz, e.R, e.H, 0.0)[0]
-	if e.robot or (e.toy and e.k.has("lv")): LivingFoes.kept(e, was, dx, dz)
+	if e.robot or e.toy: LivingFoes.kept(e, was, dx, dz)   # (a pan egg over the worktop's edge, shoved by the next: put out at the room's far corner, till 1.113.0)
 
 ## the browser game's bakeFar: far away an enemy is drawn as one mesh in the pose it was built in, instead of five or more
 ## moving parts. As there, only the parts coloured by their vertices go in (not a gun's gold, a blade or the vest's light),
@@ -1010,7 +1010,7 @@ func _ground_move(e: Foe, vx: float, vz: float, dt: float) -> bool:
 		e.pos.y = y
 	else: e.pos.y = gy; e.vy = 0.0
 	e.pos.x = clampf(e.pos.x, -Phys.HALF + e.R, Phys.HALF - e.R); e.pos.z = clampf(e.pos.z, -Phys.HALF + e.R, Phys.HALF - e.R)
-	if e.robot or (e.toy and e.k.has("lv")): LivingFoes.kept(e, was, vx * dt, vz * dt)   # (5-3's: never thrown across the room, 1.110.0; nor a robot down a corridor, after 1.112.0)
+	if e.robot or e.toy: LivingFoes.kept(e, was, vx * dt, vz * dt)   # (5-3's: never thrown across the room, 1.110.0; nor any toy, nor a robot down a corridor, after 1.112.0)
 	return res[1]
 
 ## a coin used where you fell (Game.revive, 1.80.0, the owner's: "코인을 쓰면 이펙트와 함께 주위 적들에게 약간의 넉백, 중간보스나

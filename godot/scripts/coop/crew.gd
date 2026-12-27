@@ -40,7 +40,7 @@ var fell := false; var gone := false; var why := ""   # you: fallen and counting
 var watch := -1                  # ...whom you look on at
 var lay := Vector3.ZERO          # ...where you fell: there you are again when it is over
 var turned := false; var eye := Vector3.ZERO; var now: Enemies.Foe = null; var struck := false
-var applying := false; var hitting := 0; var who := -1   # a word of theirs being done here; a blow of yours; whose deed it is
+var applying := false; var lives := false; var hitting := 0; var who := -1   # a word of theirs being done here; a blow of yours; whose deed it is
 var used := {}                   # seat -> [name, coins] of everybody who was in it
 var own: CrewPart = null         # what this stage has of its own to agree about (none: most have not)
 var ratio := 1.0                 # how many times as many ordinary ones there are, in truth
@@ -93,7 +93,7 @@ func mount_no() -> int:
 ## as many more of them as there are more of us (the owner's 8): each a twin of one who stands there, a step or two away on the
 ## same floor. A boss is one, whatever we are. Called as the stage is peopled (Game.populate's end); drawn from its own numbers
 func crowd() -> void:
-	by.clear(); part.clear(); _count = 0; own = CrewHeap.new(self) if game.world.rampart != null else CrewGiant.new(self) if en.colossus != null else CrewBeasts.new(self) if game.world.style.get("ride", false) else CrewShip.new(self) if game.world.ship != null else CrewKitchen.new(self) if game.world.toy is ToyKitchen else CrewToys.new(self) if game.world.toy != null else null
+	by.clear(); part.clear(); _count = 0; own = CrewHeap.new(self) if game.world.rampart != null else CrewGiant.new(self) if en.colossus != null else CrewBeasts.new(self) if game.world.style.get("ride", false) else CrewShip.new(self) if game.world.ship != null else CrewKitchen.new(self) if game.world.toy is ToyKitchen else CrewLiving.new(self) if game.world.toy is ToyLiving else CrewToys.new(self) if game.world.toy != null else null
 	if own != null and own.crowds():
 		ratio = own.ratio()
 		for k in en.list.size(): _enroll(en.list[k], k + 1)
@@ -190,7 +190,7 @@ func _choose(dt: float) -> void:
 	for e in en.list:
 		if e.nid == 0 or e.mob != null or e.ridden: continue
 		if own != null and own.whom(e) >= 0:
-			if e.whom != own.whom(e): e.whom = own.whom(e); out.push_back(e.nid); out.push_back(e.whom)
+			if e.whom != own.whom(e): _goes(e, own.whom(e)); out.push_back(e.nid); out.push_back(e.whom)
 			continue
 		var best := -1; var bd := INF; var keeps := false
 		for u: Array in up:
@@ -199,8 +199,12 @@ func _choose(dt: float) -> void:
 			if u[0] == e.whom: d = d * 0.8 - 1.0; keeps = true
 			if d < bd: bd = d; best = u[0]
 		if best == e.whom or (keeps and (WindWalk._blow(e) or (e.big != null and e.big.rig.act != "") or (own != null and own.busy(e)))): continue   # (in the middle of a blow he carries on with it)
-		e.whom = best; out.push_back(e.nid); out.push_back(best)
+		_goes(e, best); out.push_back(e.nid); out.push_back(best)
 	if not out.is_empty(): post([WHOM, out])
+## it goes for the one at that seat from now on; for you: what was last heard of it from another is of no use any more (left standing, it went back there for a moment when it turned away again: the smallest doll, 9 m)
+func _goes(e: Enemies.Foe, s: int) -> void:
+	e.whom = s
+	if s == me: e.heard = -1.0
 func keeps(e: Enemies.Foe) -> bool: return e.whom == me or not live
 ## moved as the host's copy tells it, whomever it goes for (its stage's own part: CrewHeap, CrewGiant)
 static func _led(e: Enemies.Foe) -> bool: return e.mob != null or e.big != null or (e.herd != null and e.herd.st != Colossus.HUNT)
@@ -368,6 +372,7 @@ const WEAK := 1; const QUIET := 2; const BLAST := 4; const SURE := 8; const FATE
 func hit(e: Enemies.Foe, dmg: float, at: Vector3, dir: Vector3, weak: bool, quiet: bool) -> bool:
 	if applying or hitting > 0 or not live or e.nid == 0: return en._damage(e, dmg, at, dir, weak, quiet)   # (within another blow: it comes about there as it does here)
 	if en.fate and not host: return false
+	if not _born.is_empty() and _born.has(e): _births()   # (hit in the very frame it came to be: it is told of first)
 	var had := e.hp; var lay := e.downed; var alive := e.alive; var part = -1; var free := e.no_pay
 	if e.hit_at == Engine.get_process_frames() and not e.hit_part.is_empty(): part = e.parts.find(e.hit_part) if e.big == null else [str(e.hit_part.get("kind", "")), int(e.hit_part.get("i", 0)), int(e.hit_part.get("skull", -1))]
 	hitting += 1; var r := en._damage(e, dmg, at, dir, weak, quiet); hitting -= 1
@@ -388,12 +393,13 @@ func _hit(from: int, l: Array) -> void:
 	e.no_pay = free or f & FREE != 0; applying = true; who = from if f & FATE == 0 else -1; en.yours = false; en.blast = f & BLAST != 0; en.sure = f & SURE != 0; en.cause = str(l[9])
 	if part is Array: e.hit_part = {"kind": part[0], "i": part[1], "skull": part[2]}; e.hit_at = Engine.get_process_frames()
 	elif part >= 0 and part < e.parts.size(): e.hit_part = e.parts[part]; e.hit_at = Engine.get_process_frames()
-	en._damage(e, float(l[2]), l[3], l[4], weak, f & QUIET != 0)
+	lives = e.toy and out == 0; en._damage(e, float(l[2]), l[3], l[4], weak, f & QUIET != 0); lives = false   # (a toy that lived through it there does here, whichever way it is turned: Enemies._damage)
 	if e.alive and e.big == null:
 		if out == 2: _fell(e, weak, l[4]); stats.fixed += 1
 		elif out == 1 and not e.downed: e.hp = 0.0; en._down(e, l[4]); stats.fixed += 1
 		elif not e.downed:
 			e.hp = minf(had - float(l[7]), e.max_hp)
+			if own != null: own.settled(e)
 			if e.boss_guard: e.hp = maxf(e.max_hp * Mite.SPLIT if str(e.k.get("form", "")) == "robot" else 1.0, e.hp)   # (응애: its two ends are its own doing, Mite.guard)
 			elif e.hp <= 0.0:
 				if e.type == "zombie" and not weak: en._down(e, l[4])
@@ -406,6 +412,7 @@ func _fell(e: Enemies.Foe, weak: bool, dir) -> void:
 	else: en.kill(e, weak, dir)
 ## one that died of something other than a blow (its own vest, the shot in it): Enemies.kill
 func slain(e: Enemies.Foe, weak: bool, dir) -> void:
+	if not _born.is_empty() and _born.has(e): _births(e)
 	if tells() and e.nid > 0 and not e.k.get("poof", false): post([KILL, e.nid, weak, dir, e.self_det, e.vest_shot])   # (응애 goes in its puff on every copy by itself, once it is answered)
 func _kill(from: int, l: Array) -> void:
 	var e: Enemies.Foe = by.get(int(l[1]))
@@ -422,9 +429,9 @@ func born(e: Enemies.Foe) -> void:
 	_count += 1; _enroll(e, 4096 * (me + 1) + _count); e.whom = me
 	if live: _born.push_back(e)
 const TOLD := ["boss", "minion", "extra", "from_bee", "no_pay", "alert", "angry", "fury", "wild", "bs", "bt", "hp", "max_hp", "twin", "state", "awake"]
-func _births() -> void:
+func _births(even = null) -> void:
 	for e: Enemies.Foe in _born:
-		if not e.alive: continue
+		if not e.alive and e != even: continue
 		var d := {}
 		for k: String in TOLD: d[k] = e.get(k)
 		post([BORN, e.nid, e.type, e.pos, e.yaw, e.opts, d, e.whom, own.about(e) if own != null else []])
@@ -590,7 +597,7 @@ func letter(from: int, l: Array) -> void:
 			var a: PackedInt32Array = l[1]
 			for i in range(0, a.size(), 2):
 				var e: Enemies.Foe = by.get(a[i])
-				if e != null: e.whom = a[i + 1]; e.heard = -1.0 if a[i + 1] == me else e.heard
+				if e != null: _goes(e, a[i + 1])
 			if l.size() > 2: lost(int(l[2]))
 		HIT: _hit(from, l)
 		KILL: _kill(from, l)

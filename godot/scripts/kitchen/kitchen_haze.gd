@@ -172,15 +172,19 @@ static func _bang(t: ToyFoes, c: Dictionary) -> void:
 	for i in 20: flame(at + Vector3(_r(-1, 1), _r(-0.5, 0.8), _r(-1, 1)) * float(c.r) * 0.5, Vector3(_r(-5, 5), _r(0.5, 6), _r(-5, 5)), _r(1.2, 2.4), 0.5)
 	for i in 9: puff(at + Vector3(_r(-1, 1), _r(0, 0.7), _r(-1, 1)), Vector3(_r(-3, 3), _r(1.5, 4), _r(-3, 3)), _r(1.0, 1.7), 0.8, 2.8, Color(0.26, 0.23, 0.2, 0.42), -0.8)
 	LivingFx.sfx("toy_k_dustboom", 1.0, at); LivingFoes.thud(at, 0.7, 20.0); KitchenFoes.note("dust bang")
-	if not c.has("far"):   # (협동: lit on another's copy, which does the toys their harm: CrewKitchen.bang)
-		var was := t.en.cause; t.en.cause = "dust"; t.en.splash(at, BOOM.r, BOOM.dmg); t.en.cause = was
-		if t.en.crew != null: t.en.crew.own.bang(at)
+	if c.has("far"):   # (협동: lit on another's copy, which does the toys their harm, lights the next ones and tells of each: CrewKitchen.bang)
+		if c.has("friend"): return   # (by a friend's own fire: that hurts nobody of ours)
+	else:
+		var was := t.en.cause; t.en.cause = "dust"; yours = c.has("yours"); t.en.splash(at, BOOM.r, BOOM.dmg); t.en.cause = was
+		if t.en.crew != null: t.en.crew.own.bang(at, yours)
 	var p := t.player
 	if p != null and p.hp > 0.0 and (p.pos + Vector3(0, 1, 0)).distance_to(at) < float(c.r) + 1.0 and not p.slip(at): p.hurt(BOOM.you, at, "body", true); if not p.firm: p.launch((p.pos - at) * Vector3(1, 0, 1) * 1.2 + Vector3(0, 4.0, 0))
+	if c.has("far"): return
 	for o: Dictionary in clouds:
 		if o != c and float(o.lit) < 0.0 and (o.p as Vector3).distance_to(at) < float(o.r) + float(c.r):
 			o.lit = 0.14
-			if c.has("far"): o.far = true
+			if c.has("yours"): o.yours = true
+static var yours := false   # (협동: whether the one going off was lit by your own fire)
 
 # ---------------- each frame ----------------
 static func tick(t: ToyFoes, dt: float) -> void:
@@ -196,13 +200,13 @@ static func _clouds(t: ToyFoes, dt: float) -> void:
 		if float(c.lit) < 0.0:
 			if not fire.is_empty():
 				var o: Vector3 = fire[0]; var d: Vector3 = fire[1]; var u := clampf(((c.p as Vector3) - o).dot(d), 0.0, 13.0)
-				if _inside(c, o + d * u) and not Phys.raycast_static(o, d, maxf(u - float(c.r), 0.1)): c.lit = 0.05
+				if _inside(c, o + d * u) and not Phys.raycast_static(o, d, maxf(u - float(c.r), 0.1)): c.lit = 0.05; c.yours = true
 			if not water.is_empty():   # (washed down)
 				var o: Vector3 = water[0]; var d: Vector3 = water[1]; var u := clampf(((c.p as Vector3) - o).dot(d), 0.0, 20.0)
 				if _inside(c, o + d * u):
 					_wash(c)
 					if t.en.crew != null and not c.has("wet"): c.wet = true; t.en.crew.own.washed(c.p)
-			if float(c.lit) < 0.0:
+			if float(c.lit) < 0.0 and (t.en.crew == null or t.en.crew.host):   # (협동: he tells it, CrewKitchen.bang)
 				for e in t.en.list:
 					if e.burn_t > 0.0 and e.alive and _inside(c, e.pos + Vector3(0.0, e.H * 0.5, 0.0), 0.3): c.lit = 0.05; break
 		if float(c.lit) >= 0.0:

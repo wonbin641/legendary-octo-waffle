@@ -55,6 +55,7 @@ func fix(e: Enemies.Foe, w: String) -> void:
 func _saucer(e: Enemies.Foe, w: String) -> void:
 	var k := e.k
 	match w:
+		"rack": if str(k.st) in ["up", "fly"]: k.st = "rack"
 		"up": if str(k.st) == "rack": k.st = "up"; k.up_t = 0.0; LivingFx.sfx_near("toy_k_ufo_up", e.pos, 0.8)
 		"fly":
 			if str(k.st) in ["rack", "up"]: k.st = "fly"
@@ -71,19 +72,13 @@ func whom(e: Enemies.Foe) -> int:
 func _letters(dt: float) -> void:
 	_seat_t -= dt
 	if _seat_t > 0.0 or KkHangul.by.is_empty(): return
-	_seat_t = 0.5; var mid := Vector3.ZERO; var n := 0; var best := -1; var bd := INF; var keeps := false
-	for ch: String in KkHangul.by: mid += (KkHangul.by[ch] as Enemies.Foe).pos; n += 1
-	mid /= n
-	for s: int in c.used:
-		var f: Friend = c.pals.get(s)
-		if (f != null and not f.up()) or (f == null and (s != c.me or c.fell or c.gone)): continue
-		var d := (f.pos if f != null else c.you.pos).distance_to(mid) * (0.75 if s == _seat else 1.0)
-		if s == _seat: keeps = true
-		if d < bd: bd = d; best = s
-	if best >= 0 and not (keeps and not KkHangul.word.is_empty()): _seat = best
+	_seat_t = 0.5; var mid := Vector3.ZERO
+	for ch: String in KkHangul.by: mid += (KkHangul.by[ch] as Enemies.Foe).pos
+	if KkHangul.word.is_empty() or not stands(_seat): _seat = near(mid / KkHangul.by.size(), _seat)
 
 # ---------------- a move by a door of its own ----------------
 func enter(e: Enemies.Foe, verb: String) -> bool:
+	if e.type == "pepper" and verb == "itch" and str(e.k.verb) == "pour": KitchenHaze.pepper(e.k.aim, KkPepper.SHAKE.r)   # (what it pours is out there already, and here in the next moment)
 	if e.type != "cooker": return false
 	if verb == "rise": KkCooker._wake(tf, e); return str(e.k.verb) == "rise"
 	if verb == "open": KkCooker._open(e); return true
@@ -95,9 +90,13 @@ func follow(e: Enemies.Foe, verb: String) -> void:
 	if verb == "crouch" and int(e.k.tel) < 0: e.k.tel = LivingFx.telegraph((e.k.land as Vector3) + Vector3(0.0, 0.05, 0.0), KkCooker.STOMP.r, maxf(0.05, float(e.k.strike) - KitchenFoes.now()) + float(KkCooker.STOMP.air), "ring")
 
 # ---------------- fruit ----------------
-## one has come apart by a blow of ours (KkFruit._split): its place in the list of blows is before this, so it is said after
+## one has come apart by a blow of ours (KkFruit._split): its place in the list of blows is before this, so it is said after. By
+## two of us at once, or by one as another broke it whole: each has made its other half, and the host's copy lets the one too
+## many go (_odd: whose, of which; _cut: come apart here by a blow told of, whose word is still to come)
+var _odd := {}; var _cut := {}
 func split(e: Enemies.Foe, hp: float) -> void:
-	if c.live and not c.applying: _late.push_back(["split", e.nid, hp])
+	if c.applying: _cut[e.nid] = true
+	elif c.live: _late.push_back(["split", e.nid, hp])
 ## two halves stuck together, by the host's copy (KkFruit.room)
 func joined(a: Enemies.Foe, b: Enemies.Foe) -> void: if c.live: say(["join", a.nid, b.nid])
 func about(e: Enemies.Foe) -> Array:
@@ -109,16 +108,23 @@ func made(e: Enemies.Foe, a: Array) -> void:
 	e.lod = 0.0
 	if e.type != "fruit" or a.size() < 2: return
 	var hp := e.hp; e.k.home = e.pos; KkFruit._loose(e); KitchenFoes.leap(e, a[0]); e.max_hp = KkFruit.half_hp(); e.hp = hp; e.g.visible = true
-	var o: Enemies.Foe = c.by.get(int(a[1]))
+	var o: Enemies.Foe = c.by.get(int(a[1])); var whose := "%d %d" % [e.nid / 4096 - 1, int(a[1])]
 	if o != null: e.k.mate = int(o.k.id); o.k.mate = int(e.k.id)
+	if c.host and _odd.has(whose): _odd.erase(whose); say(["drop", e.nid]); c.en.vanish(e)
+
+# ---------------- the penguins' lines ----------------
+func goes(line: int, first: float) -> void: if c.live: say(["line", line, first - KitchenFoes.now()])
 
 # ---------------- pepper ----------------
 ## a cloud of it has gone off, or been washed down, here (KitchenHaze._bang, _wash)
-func bang(at_: Vector3) -> void: if c.live: say(["bang", at_])
+func bang(at_: Vector3, mine_: bool) -> void: if c.live: say(["bang", at_, mine_])
 func washed(at_: Vector3) -> void: if c.live: say(["wash", at_])
 func _cloud(at_: Vector3) -> Dictionary:
-	for q: Dictionary in KitchenHaze.clouds: if float(q.lit) < 0.0 and (q.p as Vector3).distance_to(at_) < 1.5: return q
-	return {}
+	var best := {}; var bd := 1.5
+	for q: Dictionary in KitchenHaze.clouds:
+		var d := (q.p as Vector3).distance_to(at_)
+		if float(q.lit) < 0.0 and d < bd: bd = d; best = q
+	return best
 
 # ---------------- each frame, and the letters ----------------
 func step(dt: float) -> void:
@@ -150,19 +156,29 @@ func mine() -> bool:
 	return c.host
 func told(_from: int, e: Enemies.Foe, what: String, l: Array) -> void:
 	match what:
+		"drop": e.g.visible = false; c.en.vanish(e)
 		"ufo": if not c.keeps(e): _ufo(e, str(l[0]), c.by.get(int(l[1])), l[2])
-		"split":
-			c.applying = true
-			if KkFruit.whole(e): KkFruit._split(e, minf(float(l[0]), KkFruit.half_hp()), e.pos, Vector3.ZERO)
-			c.applying = false
+		"split":   # (word sees to one that is not whole here)
+			c.applying = true; KkFruit._split(e, minf(float(l[0]), KkFruit.half_hp()), e.pos, Vector3.ZERO); c.applying = false; _cut.erase(e.nid)
 		"join":
 			var b: Enemies.Foe = c.by.get(int(l[0]))
 			if b != null and b.alive and not KkFruit.whole(e) and not KkFruit.whole(b) and (int(e.k.l) >= 0) != (int(b.k.l) >= 0): KkFruit._join(tf, e, b)
 func word(from: int, what: String, l: Array) -> void:
 	match what:
 		"word": _hear_word(str(l[0]), str(l[1]), l[2], float(l[3]), l[4])
-		"bang": var q := _cloud(l[0]); if not q.is_empty(): q.lit = 0.0; q.far = true
+		"line":
+			if KkIcepenguin.go.has(int(l[0])): return
+			for e: Enemies.Foe in c.en.list: if e.type == "icepenguin" and int(e.k.line) == int(l[0]): KkIcepenguin._line(tf, int(l[0]), KitchenFoes.now() + float(l[1]), e.pos); return
+		"bang":
+			var q := _cloud(l[0])
+			if not q.is_empty(): q.lit = 0.0; q.far = true
+			if not q.is_empty() and bool(l[1]): q.friend = true
 		"wash": var q := _cloud(l[0]); if not q.is_empty(): KitchenHaze._wash(q)
+		"split":
+			var e: Enemies.Foe = c.by.get(int(l[0]))
+			if _cut.has(int(l[0])): _cut.erase(int(l[0]))
+			elif e != null and e.alive and KkFruit.whole(e): super(from, what, l)
+			else: _odd["%d %d" % [from, int(l[0])]] = true
 		_: super(from, what, l)
 func _hear_word(w: String, phase: String, p: Vector3, yaw: float, to) -> void:
 	if mine(): return
