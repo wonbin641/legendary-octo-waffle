@@ -557,6 +557,7 @@ func _build_hud() -> void:
 	var root := Control.new(); root.set_anchors_preset(Control.PRESET_FULL_RECT); root.mouse_filter = Control.MOUSE_FILTER_IGNORE; layer.add_child(root)
 	hud = Control.new(); hud.set_anchors_preset(Control.PRESET_FULL_RECT); hud.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(hud); hud.draw.connect(_draw_hud)
 	hudd = Hud.new(); hudd.m = self
+	if Coop.offered(): root.add_child(CoopHud.new(self))   # (협동: the others, over the fight's own, (다음 버전))
 	reward = Reward.new(); reward.m = self; add_child(reward)
 	touch_ui = Control.new(); touch_ui.set_anchors_preset(Control.PRESET_FULL_RECT); touch_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE; touch_ui.visible = false; root.add_child(touch_ui); touch_ui.draw.connect(_draw_touch)
 	# the browser game's FPS readout (#perf): bottom left on a dark plate with a green edge, four lines

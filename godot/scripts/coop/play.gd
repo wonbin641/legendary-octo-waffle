@@ -43,6 +43,7 @@ func to_end(to := "playing") -> void:
 	m.ui.hide_cont(); m.ui.hide_ask()
 	if m.state == "paused": m.ui.back_stack.clear(); m.ui.show_screen("")
 	m.game.cont_on = false; under = "playing"
+	if Coop.crew != null and Coop.crew.gone: m.player.pos = Coop.crew.lay; m.player.vel = Vector3.ZERO   # (you looked on from inside him: not there as the end is shown)
 	if to == "playing": m.player.out = false; m.player.hp = maxf(m.player.hp, 1.0)
 	if m.state != to: m._set_state(to)
 func won(info: Dictionary) -> void: to_end(); m.game.won_with(info)

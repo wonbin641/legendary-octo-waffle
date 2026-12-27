@@ -232,7 +232,7 @@ func _strange(id: int, l) -> void:
 	var h: Array = l[0]; var no := ""
 	if int(h[1]) != PROTO: no = "버전이 달라요. 둘 다 새 버전(%s)으로 맞춰 주세요" % _version()
 	elif state == "fight": no = "지금 싸우는 중이에요. 스테이지가 끝난 뒤에 들어올 수 있어요"
-	elif not seats.has(null): no = "방이 가득 찼어요. 한 방에 네 명까지예요"
+	elif not seats.has(null): no = "빈자리가 없는 방이에요 · 한 방에 네 명까지예요"
 	if no != "": wire.send(_wrap(0, 255, MAIL, var_to_bytes([[NO, no]])), id, true); return
 	var s := seats.find(null); var n := clean(str(h[3])); if n == "": n = "일병"
 	var names := seats.filter(func(x) -> bool: return x != null).map(func(x) -> String: return x.name); var base := n; var k := 2

@@ -316,6 +316,8 @@ func draw(ci) -> void:
 	var toy_on := Store.is_toy(g.stage)   # the toy room: the same things, drawn as ToyHud draws them
 	if toy_on: toy.m = m
 	if g.rm == null: realm.veil_off()   # (a realm battle's black-and-white over: never over another stage's view)
+	if m.state == "watch":   # (협동, looking on at somebody: nothing of your own gun and health there, (다음 버전))
+		top_y = _topbox(ci, s, c, g, f_mono, f_bold, f_title, touch); _feed(ci, s, touch, f_body, f_mono); return
 	# ---- over the view ----
 	_wind(ci, s, c)
 	_glow(ci, "veil", veil_a); _glow(ci, "heart", heart_a); _glow(ci, "hush", hush_a); _said(ci, s)

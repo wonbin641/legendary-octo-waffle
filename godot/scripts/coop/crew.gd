@@ -38,6 +38,7 @@ var by := {}                     # nid -> Foe
 var live := false; var clock := 0.0; var beat := 0
 var fell := false; var gone := false; var why := ""   # you: fallen and counting; fallen for good
 var watch := -1                  # ...whom you look on at
+var lay := Vector3.ZERO          # ...where you fell: there you are again when it is over
 var turned := false; var eye := Vector3.ZERO; var now: Enemies.Foe = null; var struck := false
 var applying := false; var hitting := 0; var who := -1   # a word of theirs being done here; a blow of yours; whose deed it is
 var used := {}                   # seat -> [name, coins] of everybody who was in it
@@ -423,7 +424,7 @@ func rest() -> int: var q := roundi(acc) if host else 0; acc = 0.0; return q
 
 # ---------------- fallen ----------------
 func fall(reason: String) -> void:
-	fell = true; why = reason; you.out = true; you.hp = 0.0; post([FALL, reason])
+	fell = true; why = reason; you.out = true; you.hp = 0.0; lay = you.pos; post([FALL, reason])
 func rise() -> void: fell = false; you.out = false; post([RISE])
 func quit() -> void:
 	fell = false; gone = true; you.out = true; post([QUIT]); watch = -1; look_on(1)
