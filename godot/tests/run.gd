@@ -29190,6 +29190,12 @@ func _co_host() -> void:
 		plain[k] = [o.cap("elf") + o.cap("orc") + o.cap("demon"), o.guards(), snappedf(o.every(), 0.1), mp.halls.elf.hp, mp.halls.dwarf.max, q[2].me.max_hp, o.shards()]
 	check(CO + "6-A and 6-2: as many times as many of theirs stand against us as there are more of us, each with as many times the health (the lords and the landmarks are one each), and the comebacks 6-A's party shares grow with them; every copy has the same demons in the same places, none of them in a wall",
 		raid[1][0] == 28 and bad.is_empty() and odd.is_empty() and sets[0] == sets[1] and plain == {2: [14, 3, 13.3, 6000.0, 6000.0, own, 67], 3: [18, 4, 10.0, 8000.0, 8000.0, own, 75], 4: [23, 5, 8.0, 10000.0, 10000.0, own, 80]}, [raid.keys().map(func(k: int) -> Array: return [raid[k][0], raid[k][3]]), bad, odd.slice(0, 4), sets[0] == sets[1], plain])
+	# ---- alone as well: a chain goes with whoever it held, whatever he fell of
+	var q1: Array = off.call(1, Store.ST_ROAD); var r1: Realm = q1[2]; var bl: Realm.Fighter = q1[3].demons().filter(func(f: Realm.Fighter) -> bool: return Fiends.kind_of(f) == "baal")[0]; var held := func() -> int: return r1.kit.things.filter(func(t: Dictionary) -> bool: return str(t.get("kind", "")) == "chain").size()
+	bl.brain.merge({"phase": 1, "anchors": [], "binds": [], "cores": [], "suns": 0, "ecl": false}); r1.mode.fiends._bind(bl); var ch := [held.call()]; var tied: Array = bl.brain.binds.map(func(z: Dictionary) -> Realm.Fighter: return z.v); r1.me.inv = 0.0; pl.invuln = 0.0
+	for f: Realm.Fighter in tied: r1.slay(f, null, {"src": "test"})
+	r1.mode.fiends._binds_tick(bl, 0.03); r1.kit.step(0.03); ch.append_array([tied.size(), tied.any(func(f: Realm.Fighter) -> bool: return f.alive), bl.brain.binds.size(), held.call()])
+	check("6-A (1.116.0): whoever a blood chain holds may fall of something else: the chain is gone with him, and does not stand on the altar in the way of your shots", ch == [2, 2, false, 0, 0], ch)
 	# ---- 6-A on a friend's copy: a demon does nothing there but what it is told to have done, and that to whoever plays there
 	var q: Array = off.call(3, Store.ST_ROAD, false); var w: NoWire = q[0]; var c: Crew = q[1]; var rm: Realm = q[2]; var md: ModeRaid = q[3]; var R: CrewHosted = q[4]; var me: Realm.Fighter = rm.me
 	var gd: Realm.Fighter = md.demons().filter(func(f: Realm.Fighter) -> bool: return Fiends.kind_of(f) == "guard")[0]; var no := R.no_of(gd); var home := gd.pos; var a := []
