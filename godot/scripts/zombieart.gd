@@ -60,9 +60,18 @@ const HEAD_SHAPES := [   # ellipsoids: middle, radii
 	[Vector3(0, 1.73, -0.06), Vector3(0.1, 0.1, 0.09)]]         # the back of the skull
 const EYE_C := Vector3(0.049, 1.737, 0.088)   # (and its mirror)
 ## the head, eyes, ears, teeth and hair are made at these sizes and then grown about the neck's top by HS: a cartoon's big
-## head, as the pictures (the bullets' ball for the head is the old one: the hair's top stands a little above it)
+## head, as the pictures
 const HS := 1.1
 const HEAD_PIVOT := Vector3(0, 1.56, -0.005)
+## where a shot strikes it (다음 버전), C-ㅂ-17, the owner's "스테이지2도 좀비 헤드샷으로 죽이면 부활 없게해": the head's ball is as big as the
+## head is drawn, its hair and ears with it, and goes with the head's bone: as it walks stooped, lunges, falls, lies there and gets up (until
+## then it stayed where a man's head is who stands straight: of the head you saw 65% counted from in front and half from the side, and as it fell
+## or got up next to nothing). BALLS: where the four balls are from their bones (the head's, the chest's; the belly's and the knees' are at
+## theirs); STAND: where they are of one who stands straight. GRAZE: a shot that goes into the head and passes the middle of a ball of the body
+## farther off than this on its way there is not stopped by it: there is nothing of the body so far out (Enemies.raycast)
+const HEAD_R := 0.17; const GRAZE := 0.2
+const BALLS := [Vector3(0.0, 0.173, 0.01), Vector3(0.0, 0.07, 0.015)]
+const STAND := [Vector3(0, 1.72, 0.01), Vector3(0, 1.3, 0), Vector3(0, 0.95, 0), Vector3(0, 0.48, 0)]
 static func grown(p: Vector3) -> Vector3: return HEAD_PIVOT + (p - HEAD_PIVOT) * HS
 const EYE_R := 0.033
 const MOUTH_Y := 1.626   # the jaw's line: below it the face goes with the jaw
@@ -1172,7 +1181,9 @@ class Rig:
 		if lw != lod: lod = lw; mi.mesh = ZombieArt.meshes()[lod] if lod < 3 else (ZombieArt.crowd() if lod == 3 else ZombieArt.specks()[lod - 4]); mat.set_shader_parameter("near", 1.0 if lod == 0 else 0.0)
 		var every := 1 if lod == 0 else (2 if lod == 1 else 4)
 		if e.mob != null or e.herd != null: every = mini(lod, 3) + 1 if act != ZombieArt.IDLE else 8   # (the horde runs and climbs: its far ones oftener than those who shamble)
-		if (tick + shift) % every != 0: return   # (shift: not everyone further off in the same frame, 1.105.0)
+		if (tick + shift) % every != 0:   # (shift: not everyone further off in the same frame, 1.105.0)
+			if e.downed and e.mob == null: balls()   # (it turns over as it falls and as it gets up whether its bones are seen to or not, and its head with it)
+			return
 		var to: Vector3 = (e.pos as Vector3) - cam.origin
 		if to.dot(-cam.basis.z) < -3.0 and to.length_squared() > 16.0: return   # (behind you: it waits, its time kept)
 		var st := minf(acc, 0.12); acc = 0.0
@@ -1377,12 +1388,17 @@ class Rig:
 		if popped > 0.0 and not e.alive: _reel(clampf(float(e.dead_t) / 0.5, 0.0, 1.0))
 		if mix > 0.0: _blend(dt)
 
-	## where a shot strikes one of the horde (1.102.0): its head, chest, belly and knees where its bones have them, in the frame
-	## Enemies.part_centre turns by its yaw alone
+	## where a shot strikes it (1.102.0 the horde, (다음 버전) every zombie): its head, chest, belly and knees where its bones have them, in the frame
+	## Enemies.part_centre turns by its yaw alone. Of one of stage 2's that has been felled only the head: the rest of it is where it comes
+	## to lie, as ever (Enemies.lying), so that the last rounds of a burst into its body do not finish it as it drops
 	func balls() -> void:
 		var un := Basis(Vector3.UP, -float(e.yaw)); var k := 1.0 / float(e.scale); var t: Transform3D = e.g.transform; var bt := (un * t.basis) * k; var o: Vector3 = un * (t.origin - (e.pos as Vector3)) * k
+		var hd := o + bt * (g[4].origin + g[4].basis * ZombieArt.BALLS[0])
+		if e.downed and e.mob == null:
+			if not (e.down_parts as Array).is_empty(): e.down_parts[0].o = hd; e.down_parts[0].r = ZombieArt.HEAD_R
+			return
 		var P: Array = e.parts
-		P[0].o = o + bt * (g[4].origin + g[4].basis * Vector3(0.0, 0.16, 0.01)); P[1].o = o + bt * (g[2].origin + g[2].basis * Vector3(0.0, 0.07, 0.015))
+		P[0].o = hd; P[0].r = ZombieArt.HEAD_R; P[1].o = o + bt * (g[2].origin + g[2].basis * ZombieArt.BALLS[1])
 		P[2].o = o + bt * g[0].origin; P[3].o = o + bt * ((g[13].origin + g[16].origin) * 0.5)
 
 	## its head gone (1.102.0): the body left standing a moment (Foe.stand) reels, its arms coming down from where the shot threw
@@ -1411,7 +1427,7 @@ class Rig:
 			var bs := gb.basis; var o := gb.origin - bs * rest; var k := b * 3
 			rows[k] = Vector4(bs.x.x, bs.y.x, bs.z.x, o.x); rows[k + 1] = Vector4(bs.x.y, bs.y.y, bs.z.y, o.y); rows[k + 2] = Vector4(bs.x.z, bs.y.z, bs.z.z, o.z)
 		mat.set_shader_parameter("bones", rows)
-		if e != null and (e.mob != null or (e.herd != null and e.herd.wild)): balls()
+		if e != null and not (e.parts as Array).is_empty(): balls()
 
 	## a shot has struck it (Enemies.damage): the wound, its twitch, a grunt, the blood and the bits
 	func hit(at: Vector3, dir: Vector3, weak: bool, dmg: float, fx) -> void:

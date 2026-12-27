@@ -63,6 +63,7 @@ class Foe:
 	var helmet := false; var helmet_node: Node3D = null; var vest_shot := false; var vest_light: Node3D = null
 	var swing_cd := 0.0; var swing_t := 0.0; var swing_l := false; var stabbed := false; var bat_hit := false
 	var downed := false; var down_t := 0.0; var rising := false; var revived := false; var down_parts: Array = []; var down_n := 0
+	var headed := 0.0   # ((다음 버전) a zombie: how much of its health has gone by shots to its head, since it was last on its feet at full health)
 	var dash_used := false; var rage := false; var charge_cd := 0.0; var state_t := 0.0; var hit_done := false; var cx := 0.0; var cz := 0.0; var attack_cd := 0.0; var moan_t := 0.0
 	# robots (stage 4)
 	var toy := false   # stage 5
@@ -325,6 +326,7 @@ func raycast(o: Vector3, d: Vector3, max_t: float):
 		var reach: float = e.k.get("reach", 0.0) if e.toy else 0.0   # (a living-room toy whose parts reach far from it: a marionette's strings, a bubble it blew)
 		var ex: float = e.pos.x - o.x; var ez: float = e.pos.z - o.z
 		if ex * d.x + ez * d.z < -2.0 * e.scale - reach or (e.mob != null and absf(ex * d.z - ez * d.x) > 2.6): continue   # (stage 2-1's two hundred: not those far to the side of it, 1.102.0)
+		var to_head := false; var graze := ZombieArt.GRAZE * e.scale
 		for p in (e.down_parts if e.downed else e.parts):
 			if p.get("off", false): continue
 			var pr: float = p.r * e.scale; var t := 0.0
@@ -337,6 +339,9 @@ func raycast(o: Vector3, d: Vector3, max_t: float):
 				if disc < 0.0: continue
 				t = -b - sqrt(disc)
 				if t < 0.0: t = -b + sqrt(disc)
+				if e.zb != null:   # ((다음 버전) a zombie, its head's ball first of all: a shot into the head is not stopped by the outside of the chest's ball before it, where nothing of it is drawn)
+					if p.weak: to_head = t > 0.0
+					elif to_head and pr * pr - disc > graze * graze: continue
 			if t > 0.0 and (t < best - 0.02 or (t < best + 0.02 and p.weak and hit == e and not r_weak)): best = t; hit = e; r_mult = p.mult; r_weak = p.weak; r_bomb = p.get("bomb", false); r_part = p
 	if hit == null: return null
 	hit.hit_part = r_part; hit.hit_at = Engine.get_process_frames()
@@ -471,6 +476,7 @@ func damage(e: Foe, dmg: float, _at: Vector3, dir: Vector3, weak: bool, quiet :=
 			if yours: drain(e, had)
 			return true
 	if yours: drain(e, minf(dmg, e.hp))   # (what you take from them comes to you: 피의 갈증; a splash's and a fire's: _splash, _burns)
+	if weak and e.zb != null: e.headed += minf(dmg, e.hp)
 	e.hp -= dmg
 	if quiet:   # bleeding: no flinch, no shove
 		if e.hp <= 0.0: kill(e, false, dir); return true
@@ -505,7 +511,7 @@ func damage(e: Foe, dmg: float, _at: Vector3, dir: Vector3, weak: bool, quiet :=
 		for o in list:
 			if Vector2(o.pos.x - e.pos.x, o.pos.z - e.pos.z).length() < float(NOTICE.hit): alarm(o)
 	if e.hp <= 0.0:
-		if weak and e.zb != null: _behead(e, dir); return true
+		if e.zb != null and (weak or e.headed > e.max_hp * HEAD_SHARE): _behead(e, dir); return true
 		if e.type == "zombie" and not sure and not (horde != null and e.revived) and not (e.herd != null and e.herd.held()): _down(e, dir); return false   # (stage 2-1's get up again but once; one in the giant's hand does not: 1.102.0)
 		kill(e, weak, dir); return true
 	if e.mob != null: horde.on_hit(e, dmg, dir)
@@ -514,7 +520,11 @@ func damage(e: Foe, dmg: float, _at: Vector3, dir: Vector3, weak: bool, quiet :=
 ## (1.102.0, the owner's: "좀비를 헤드샷해서 죽이면 머리가 터지는 연출을 추가해") a shot to the head that takes the last of a zombie's
 ## health: its head bursts (ZombieArt.Rig.pop, HeadPop) and it is dead at once, for good: with no head it does not get up
 ## again after 3 seconds, as one shot in the body does (_down). The body stands a moment, blood pumping out of its neck, and
-## drops; one already lying on the ground stays as it lies
+## drops; one already lying on the ground stays as it lies.
+## (다음 버전) C-ㅂ-17, the owner's "스테이지2도 좀비 헤드샷으로 죽이면 부활 없게해": killed by shots to the head is one whose last health such a shot took,
+## and one that lost more than HEAD_SHARE of its health to them: a machine gun held on its head, its very last round in the chest. And of a
+## blast of shot, one pellet in the head is enough, whichever of them felled it (Guns.fire)
+const HEAD_SHARE := 0.5
 func _behead(e: Foe, dir: Vector3) -> void:
 	var lies := -1.0; var way := e.fall_dir
 	if e.downed:   # (how far down it is, as the dead fall: update_dying)
@@ -539,8 +549,14 @@ func _down(e: Foe, dir) -> void:
 	if not down_hint and say.is_valid(): down_hint = true; say.call("쓰러진 좀비는 3초 뒤 다시 일어납니다 · 그 안에 한 번 더 쏘거나, 머리를 맞혀 잡으면 끝")
 
 ## where the body is once it lies flat, for bullets: along the fall direction, just off the ground
+## ((다음 버전) a zombie's head is not there yet: it is where it is drawn, all the way down and up again, ZombieArt.Rig.balls)
 func lying(e: Foe) -> Array:
-	return e.parts.map(func(p): return {"o": Vector3(p.o.x, maxf(0.16, p.o.y * 0.12 + 0.08), e.fall_dir * p.o.y * 0.99), "r": p.r * 1.05, "mult": 1.0, "weak": p.weak, "bomb": false})
+	var l := []
+	for i in e.parts.size():
+		var p: Dictionary = e.parts[i]; var o: Vector3 = p.o if e.zb == null else ZombieArt.STAND[i]
+		l.push_back({"o": Vector3(o.x, maxf(0.16, o.y * 0.12 + 0.08), e.fall_dir * o.y * 0.99), "r": p.r * 1.05, "mult": 1.0, "weak": p.weak, "bomb": false})
+	if e.zb != null: l[0].o = e.parts[0].o; l[0].r = e.parts[0].r
+	return l
 
 func _update_downed(e: Foe, dt: float) -> void:
 	e.down_t += dt; var t := e.down_t
@@ -553,7 +569,7 @@ func _update_downed(e: Foe, dt: float) -> void:
 		var k2 := (t - REVIVE) / 0.7; var ease2 := k2 * k2 * (3.0 - 2.0 * k2)
 		e.g.rotation = Vector3(e.fall_dir * (1.0 - ease2) * 1.45, e.yaw, 0)
 	else:
-		e.downed = false; e.rising = false; e.hp = e.max_hp; e.dash_used = false; e.revived = true   # too late for the bonus
+		e.downed = false; e.rising = false; e.hp = e.max_hp; e.headed = 0.0; e.dash_used = false; e.revived = true   # too late for the bonus
 		e.state = "move"; e.alert = true; e.charge_cd = BIG_ZOMBIE.up
 		e.g.rotation = Vector3(0, e.yaw, 0); e.bar.set_color(BAR_GREEN); e.bar.reset(); e.bar.visible = false
 		if e.boss and banner.is_valid(): banner.call(e.name + " 부활", "쓰러지면 3초 안에 한 번 더 쏘세요", 2.2)
