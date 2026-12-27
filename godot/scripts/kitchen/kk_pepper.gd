@@ -134,7 +134,11 @@ static func pose(_t: ToyFoes, e: Enemies.Foe, dt: float) -> void:
 static func gone(_t: ToyFoes, e: Enemies.Foe) -> void:
 	if e.vanish: return
 	var cause: String = KitchenFoes.tf.en.cause; var c := KitchenHaze.pepper(e.pos + Vector3(0.0, 1.2, 0.0), 2.4, 5.0)
-	if not c.is_empty() and (KitchenFoes.fire(e, cause) or cause == "dust"): c.lit = 0.16; c.t = 0.3; KitchenFoes.note("pot goes off")
+	if not c.is_empty() and (KitchenFoes.fire(e, cause) or cause == "dust"):
+		var crew := KitchenFoes.tf.en.crew; c.t = 0.3
+		if crew != null and crew.applying: return   # (협동: broken on a friend's copy, which tells when it goes off)
+		c.lit = 0.16; KitchenFoes.note("pot goes off")
+		if cause != "dust" or KitchenHaze.yours: c.yours = true
 static func fell(b: ToyBreak, e: Enemies.Foe, _weak: bool, d: Vector3) -> void:
 	var k := e.k; var i: int = k.look; var L: Dictionary = PepperArt.LOOKS[i]; var mid := KitchenFoes.world_of(e, Vector3(0.0, 1.1, 0.0)); var c := Color(str(L.c)); var soft: bool = str(L.stuff) in ["glass", "china"]
 	KitchenBreak.piece(b, k.top_mi, KitchenBreak.fling(b, d, 2.0, 7.0, 1.4), KitchenBreak.spin(b, 9.0), "metal" if str(L.stuff) in ["glass", "metal"] else "plastic"); KitchenBreak.burst(b, mid, Color("2b2119"), 16, 3.8, 0.045); KitchenBreak.burst(b, mid, c, 12, 4.0, 0.06)

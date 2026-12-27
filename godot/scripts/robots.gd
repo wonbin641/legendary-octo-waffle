@@ -36,6 +36,10 @@ var bees: Bees = null   # the queen bee and her drone bees (4-2)
 var mite: Mite = null   # 응애, 4-3's boss, and its young (1.39.0)
 
 func rnd(a: float, b: float) -> float: return randf_range(a, b)
+## 협동 (1.113.0): whether what this one does next is another copy's to say (whomever it goes for keeps it: Crew), and a word
+## about it to the others (CrewShip)
+func led(e: Enemies.Foe) -> bool: return en.crew != null and en.crew.live and e.whom != en.crew.me
+func tell(e: Enemies.Foe, what: String, l := []) -> void: if en.crew != null and en.crew.own != null: en.crew.own.say([what, e.nid] + l)
 
 ## what they let fly and leave behind, for Rehearsal (1.105.0): [a mesh, how it looks, (many at once: what each brings, Rehearsal.many_of)]
 func first(who: Array) -> Array:
@@ -311,7 +315,7 @@ func _string(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: floa
 		var b: Array = BLOWS[int(k.n)]; k.n = int(k.n) + 1
 		if _blow(e, dist, to, b[1], b[2], e.T[b[3]]): Snd.play("bat_hit", 0.4 if b[3] == "punch" else 0.45, player.pos, true); e.art.struck(b[3])
 	for l: float in LINKS:
-		if was < l and t >= l and (dist > LINK_R or not e.los): k.mode = ""; k.rest = 0.3; return
+		if was < l and t >= l and (dist > LINK_R or not e.los) and not led(e): k.mode = ""; k.rest = 0.3; return
 	if t >= COMBO_T: k.mode = ""; k.rest = rnd(0.7, 1.2)
 
 ## the run-up to its flying kick, and the leap
@@ -326,6 +330,7 @@ func _leap(e: Enemies.Foe, dt: float, dist: float, to: Vector2) -> void:
 	var k := e.k; var was: float = k.t; k.t = was + dt; var t: float = k.t; var v: Vector3 = k.went
 	if t > FLY.b: v *= exp(-dt * 7.0); k.went = v
 	_go(e, Vector2(v.x, v.z), dt)
+	if int(k.n) == 0 and en.crew != null and en.crew.runs_into(e): to = Vector2(player.pos.x - e.pos.x, player.pos.z - e.pos.z); dist = maxf(to.length(), 0.001)   # (협동: you in its way to a friend: you it strikes)
 	if int(k.n) == 0 and t >= FLY.a and t <= FLY.b and _blow(e, dist, to, FLY.reach, 0.9, e.T.fly):
 		k.n = 1; e.art.struck("fly"); Snd.play("bat_hit", 0.4, player.pos, true); Snd.play("patrol_fly" if was < FLY.air else "patrol_kick", 1.0, e.pos + Vector3(0, 1.0, 0), true)
 		k.went = v * 0.2; var l := maxf(dist, 0.001); player.vel.x += to.x / l * float(FLY.push); player.vel.z += to.y / l * float(FLY.push)
@@ -352,7 +357,7 @@ func _drone(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float
 				if Rm.is_empty(): Rm = Ship.home_room()
 				k.goalT = rnd(3, 7); k.goal = Vector3(rnd(Rm[0] + 3, Rm[2] - 3), rnd(3.5, minf(10.0, Rm[4] - 1.5)), rnd(Rm[1] + 3, Rm[3] - 3))
 			var dx: float = k.goal.x - e.pos.x; var dz: float = k.goal.z - e.pos.z; var l := maxf(sqrt(dx * dx + dz * dz), 0.001)
-			var res := Phys.move_xz(e.pos, dx / l * 2.2 * dt, dz / l * 2.2 * dt, e.R, e.H, 0.8); e.pos = res[0]
+			var was := e.pos; var res := Phys.move_xz(was, dx / l * 2.2 * dt, dz / l * 2.2 * dt, e.R, e.H, 0.8); e.pos = LivingFoes.held(was, res[0], dx / l * 2.2 * dt, dz / l * 2.2 * dt, e.R, e.H)
 			if res[1]: k.goalT = 0.0
 			e.pos.y += (minf(k.goal.y, ceil) - e.pos.y) * (1.0 - exp(-dt)); _turn(e, atan2(dx, dz), 2.0, dt); e.g.rotation.x = 0.08
 			return
@@ -367,7 +372,9 @@ func _drone(e: Enemies.Foe, dt: float, dist: float, to: Vector2, face_yaw: float
 	var fwd := 1.0 if (not e.los or dist > 15.0) else (-0.7 if dist < 8.0 else 0.0); var side := 0.8 if e.los else 0.0
 	var mvx: float = (f.x * fwd - f.y * e.strafe * side) * T.speed; var mvz: float = (f.y * fwd + f.x * e.strafe * side) * T.speed
 	e.vel *= exp(-dt * 3.0)
-	var res2 := Phys.move_xz(e.pos, (mvx + e.vel.x) * dt, (mvz + e.vel.z) * dt, e.R, e.H, 0.0 if Phys.PIT == null else 0.8); e.pos = res2[0]
+	# (held: one that has risen into the beam over a doorway, or been pushed into a wall, comes out of it the nearest way; it was put at
+	# that wall's far end, sixty metres off: 1.113.0)
+	var from := e.pos; var res2 := Phys.move_xz(from, (mvx + e.vel.x) * dt, (mvz + e.vel.z) * dt, e.R, e.H, 0.0 if Phys.PIT == null else 0.8); e.pos = LivingFoes.held(from, res2[0], (mvx + e.vel.x) * dt, (mvz + e.vel.z) * dt, e.R, e.H)
 	if res2[1]: e.strafe *= -1.0
 	_turn(e, face_yaw, 4.0, dt); e.g.rotation.x = clampf(fwd * 0.18, -0.2, 0.2); e.react -= dt
 	if e.los and dist < T.range and e.react <= 0.0: fire(e, dt, dist)
@@ -394,7 +401,7 @@ func _swarm(e: Enemies.Foe, dt: float, dist: float, face_yaw: float, lo: float, 
 	want.y = clampf(want.y, lo, ceil)
 	var top: float = float(SWARM.rush) if Vector2(e.pos.x - q.pos.x, e.pos.z - q.pos.z).length() > float(SWARM.far) else float(SWARM.speed)
 	var dv := want - e.pos; var dl := Vector2(dv.x, dv.z).length(); var sp := minf(top, dl * 3.0)
-	if dl > 0.02: e.pos = Phys.move_xz(e.pos, dv.x / dl * sp * dt, dv.z / dl * sp * dt, e.R, e.H, 0.0)[0]
+	if dl > 0.02: e.pos = LivingFoes.held(e.pos, Phys.move_xz(e.pos, dv.x / dl * sp * dt, dv.z / dl * sp * dt, e.R, e.H, 0.0)[0], dv.x / dl * sp * dt, dv.z / dl * sp * dt, e.R, e.H)
 	e.pos.y += dv.y * (1.0 - exp(-dt * 3.0))
 	_turn(e, face_yaw if e.alert else q.yaw, 4.0, dt); e.g.rotation.x = 0.1; e.react -= dt
 	if e.alert and e.los and dist < e.T.range and you_far < float(SWARM.reach) and e.react <= 0.0: fire(e, dt, dist)

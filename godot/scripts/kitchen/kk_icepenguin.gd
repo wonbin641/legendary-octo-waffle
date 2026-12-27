@@ -105,12 +105,15 @@ static func _perch(t: ToyFoes, e: Enemies.Foe, dt: float) -> void:
 			KitchenFoes.turn(e, PI / 2.0 + float(k.get("look_y", 0.0)) * 0.4, 2.0, dt); return
 		var first := KitchenFoes.now() + maxf(e.react, 0.1) + 0.35
 		for l: int in go: first = maxf(first, float(go[l]) + LATER)
-		go[k.line] = first; LivingFx.sfx_near("toy_k_squawk", e.pos, 1.0); KitchenFoes.note("line goes")
-		for o in t.en.list:
-			if o.alive and o.type == "icepenguin" and str(o.k.mode) == "perch" and int(o.k.line) == int(k.line) and not o.alert: KitchenFoes.wake(t, o)
+		_line(t, k.line, first, e.pos)
+		if t.en.crew != null: t.en.crew.own.goes(k.line, first)   # (협동: on every copy, CrewKitchen)
 	var due := float(go[k.line]) + GAP * int(k.seat); KitchenFoes.turn(e, PI / 2.0, 6.0, dt)
 	if KitchenFoes.now() > due - 0.3: k.lie_to = 1.0
 	if KitchenFoes.now() >= due: k.mode = "run"; k.run = 0.0; LivingFx.sfx_near("toy_k_slide", e.pos, 0.8, 0.05)
+static func _line(t: ToyFoes, line: int, first: float, at: Vector3) -> void:
+	go[line] = first; LivingFx.sfx_near("toy_k_squawk", at, 1.0); KitchenFoes.note("line goes")
+	for o in t.en.list:
+		if o.alive and o.type == "icepenguin" and str(o.k.mode) == "perch" and int(o.k.line) == line and not o.alert: KitchenFoes.wake(t, o)
 ## ...along the top on its belly to the edge, and off it at you
 static func _run(t: ToyFoes, e: Enemies.Foe, dt: float, _face: float) -> void:
 	var k := e.k; k.lie_to = 1.0; k.run = float(k.run) + dt; var d := Vector2(sin(e.yaw), cos(e.yaw)); var sp := minf(float(k.run) * 26.0, 11.0)

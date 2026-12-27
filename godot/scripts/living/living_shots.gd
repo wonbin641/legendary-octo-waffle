@@ -251,7 +251,7 @@ static func _flower(s: Dictionary, dt: float) -> bool:
 		if to.length() < 1.5 or t > float(s.out_t) * 2.0 + 4.0: return true
 		v = v.lerp(to.normalized() * FLOWER.speed * 1.15, 1.0 - exp(-dt * 2.6))
 	var p1 := p0 + v * dt
-	if _wall(p0, p1, FLOWER.r * 0.6):
+	if _wall(p0, p1, FLOWER.r * 0.6) and Phys.rh_n != Vector3.ZERO:   # (no side of it: thrown from within a piece of furniture she stood against, it flies on out of it; it hung there spinning)
 		v = v.bounce(Phys.rh_n) * 0.8; p1 = p0; s.t = maxf(t, float(s.out_t)); LivingFx.sfx("toy_lv_hit_lacquer", 0.4, p0, 1.3)
 	s.v = v; s.p = p1
 	if not bool(s.hit) and _turret(p0, p1, FLOWER.r, float(s.dmg) * e.dmg_mul): s.hit = true; s.t = maxf(t, float(s.out_t))

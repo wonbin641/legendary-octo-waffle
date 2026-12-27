@@ -22,7 +22,7 @@ extends RefCounted
 
 enum { WHOM = 32, HIT, KILL, ALARM, BORN, ROLL, CRATE, THROW, BOOM, FALL, RISE, QUIT, CHEST, PUSH, ASK, SAID, ROSTER, OWN }
 
-const PLAYED := [1, 6, 5, 2, 21, 22, 23, 3, 7, 8]
+const PLAYED := [1, 6, 5, 2, 21, 22, 23, 3, 7, 8, 4, 14, 15, 9, 17, 19, 20]
 const WHOM_T := 0.25             # s between two looks at whom each goes for
 const PLACE_T := 1.0 / 12.0      # ...between two words on where they are
 const ROLL_T := 2.0              # ...between two counts of who is left
@@ -40,7 +40,7 @@ var fell := false; var gone := false; var why := ""   # you: fallen and counting
 var watch := -1                  # ...whom you look on at
 var lay := Vector3.ZERO          # ...where you fell: there you are again when it is over
 var turned := false; var eye := Vector3.ZERO; var now: Enemies.Foe = null; var struck := false
-var applying := false; var hitting := 0; var who := -1   # a word of theirs being done here; a blow of yours; whose deed it is
+var applying := false; var lives := false; var hitting := 0; var who := -1   # a word of theirs being done here; a blow of yours; whose deed it is
 var used := {}                   # seat -> [name, coins] of everybody who was in it
 var own: CrewPart = null         # what this stage has of its own to agree about (none: most have not)
 var ratio := 1.0                 # how many times as many ordinary ones there are, in truth
@@ -93,7 +93,7 @@ func mount_no() -> int:
 ## as many more of them as there are more of us (the owner's 8): each a twin of one who stands there, a step or two away on the
 ## same floor. A boss is one, whatever we are. Called as the stage is peopled (Game.populate's end); drawn from its own numbers
 func crowd() -> void:
-	by.clear(); part.clear(); _count = 0; own = CrewHeap.new(self) if game.world.rampart != null else CrewGiant.new(self) if en.colossus != null else CrewBeasts.new(self) if game.world.style.get("ride", false) else null
+	by.clear(); part.clear(); _count = 0; own = CrewHeap.new(self) if game.world.rampart != null else CrewGiant.new(self) if en.colossus != null else CrewBeasts.new(self) if game.world.style.get("ride", false) else CrewShip.new(self) if game.world.ship != null else CrewKitchen.new(self) if game.world.toy is ToyKitchen else CrewLiving.new(self) if game.world.toy is ToyLiving else CrewToys.new(self) if game.world.toy != null else null
 	if own != null and own.crowds():
 		ratio = own.ratio()
 		for k in en.list.size(): _enroll(en.list[k], k + 1)
@@ -189,15 +189,22 @@ func _choose(dt: float) -> void:
 	var out := PackedInt32Array()
 	for e in en.list:
 		if e.nid == 0 or e.mob != null or e.ridden: continue
+		if own != null and own.whom(e) >= 0:
+			if e.whom != own.whom(e): _goes(e, own.whom(e)); out.push_back(e.nid); out.push_back(e.whom)
+			continue
 		var best := -1; var bd := INF; var keeps := false
 		for u: Array in up:
 			var d: float = (u[1] as Vector3).distance_to(e.pos) + (60.0 if u[2] else 0.0)
 			if e.hurt_by == u[0] and clock - e.hurt_at < 4.0: d *= 0.6
 			if u[0] == e.whom: d = d * 0.8 - 1.0; keeps = true
 			if d < bd: bd = d; best = u[0]
-		if best == e.whom or (keeps and (WindWalk._blow(e) or (e.big != null and e.big.rig.act != ""))): continue   # (in the middle of a blow he carries on with it)
-		e.whom = best; out.push_back(e.nid); out.push_back(best)
+		if best == e.whom or (keeps and (WindWalk._blow(e) or (e.big != null and e.big.rig.act != "") or (own != null and own.busy(e)))): continue   # (in the middle of a blow he carries on with it)
+		_goes(e, best); out.push_back(e.nid); out.push_back(best)
 	if not out.is_empty(): post([WHOM, out])
+## it goes for the one at that seat from now on; for you: what was last heard of it from another is of no use any more (left standing, it went back there for a moment when it turned away again: the smallest doll, 9 m)
+func _goes(e: Enemies.Foe, s: int) -> void:
+	e.whom = s
+	if s == me: e.heard = -1.0
 func keeps(e: Enemies.Foe) -> bool: return e.whom == me or not live
 ## moved as the host's copy tells it, whomever it goes for (its stage's own part: CrewHeap, CrewGiant)
 static func _led(e: Enemies.Foe) -> bool: return e.mob != null or e.big != null or (e.herd != null and e.herd.st != Colossus.HUNT)
@@ -238,7 +245,7 @@ func lead(them: Array) -> bool:
 
 ## whether what comes from `from` at the friend takes in you too: a boss's only, you on its way to him or beside him within its sweep
 func met(from: Vector3) -> bool:
-	if now == null or fell or gone or not (now.boss or now.big != null or now.giant or bool(now.T.get("mid", false))): return false
+	if now == null or now.toy or fell or gone or not (now.boss or now.big != null or now.giant or bool(now.T.get("mid", false))): return false
 	var g: Vector3 = en.player.pos; var a := Vector2(g.x - from.x, g.z - from.z); var b := Vector2(you.pos.x - from.x, you.pos.z - from.z); var la := a.length(); var lb := b.length(); var ok := false
 	var u := clampf(b.dot(a) / maxf(la * la, 0.01), 0.0, 1.0 + 0.6 / maxf(la, 0.6))
 	if (b - a * u).length() < 0.8 and absf(you.pos.y - lerpf(minf(from.y, g.y + 1.2), g.y, minf(u, 1.0))) < 1.7: ok = true
@@ -258,6 +265,11 @@ func _within(e: Enemies.Foe) -> bool:
 ## one that runs at a friend with you in its way: from here on it is you it has to do with
 func runs_into(e: Enemies.Foe) -> bool:
 	if not turned or fell or gone or not _within(e): return false
+	back(); return true
+
+## ...or one that strikes whatever it comes so near to (the queen's charge, 응애's saucer): you, if that is you
+func meets(at: Vector3, r: float) -> bool:
+	if not turned or fell or gone or Vector3(you.pos.x, clampf(at.y, you.pos.y + 0.3, you.pos.y + Player.HEIGHT - 0.2), you.pos.z).distance_to(at) > r: return false
 	back(); return true
 
 ## how near the nearest of us is to it: who is awake goes by that (Enemies.update)
@@ -289,7 +301,9 @@ func places(from: int, b: PackedByteArray) -> void:
 		var e: Enemies.Foe = by.get(b.decode_u16(i))
 		if e != null and e.alive and e.whom == from and not _led(e):
 			var p := _clear(e, Friend.at(b, i + 2)); var dt := clock - e.heard
+			if e.toy: p.y += 0.006   # (to the centimetre: never a hair inside what it stands on, whose edge it would be put out at, KitchenFoes.out_of)
 			e.to_v = _way(e, p, ((p - e.to) / dt).limit_length(14.0)) if e.heard >= 0.0 and dt > 0.02 and dt < 0.6 else Vector3.ZERO
+			e.to_g = Phys.ground_at(p.x, p.y + 0.06, p.z, e.R * 0.5) if e.to_v.y < -0.5 else -INF   # (coming down: no further than what is under it)
 			e.to = p; e.to_yaw = b.decode_u8(i + 8) / 256.0 * TAU; e.heard = clock; e.to_f = b.decode_u8(i + 9); e.to_bs = _words[from].get(b.decode_u8(i + 10), "") if _words.has(from) else ""; e.to_st = _words[from].get(b.decode_u8(i + 11), "") if _words.has(from) else ""
 			if e.to_f & 1 and not e.alert and not e.animal: applying = true; en.alarm(e); applying = false
 			if own != null: own.placed(e)
@@ -331,13 +345,13 @@ func others(e: Enemies.Foe) -> bool: return e.whom != me and e.heard >= 0.0 and 
 ## kept up between two words of it: the way it then faces
 func pull(e: Enemies.Foe, yaw: float) -> float:
 	if not others(e): return yaw
-	var age := clock - e.heard; var g := e.to + e.to_v * minf(age, AHEAD); var was := e.yaw; stats.pulls += 1
+	var age := clock - e.heard; var g := e.to + e.to_v * minf(age, AHEAD); var was := e.yaw; stats.pulls += 1; g.y = maxf(g.y, e.to_g)
 	if clock - e.put_t > 0.6: e.put = e.pos
 	elif age < AHEAD: e.put += e.to_v * minf(clock - e.put_t, AHEAD)
 	e.put_t = clock; var d := g - e.put
 	if d.length_squared() > 9.0: e.put = g; e.yaw = e.to_yaw; stats.snaps += 1
 	else: e.put += d * _k1; e.yaw = lerp_angle(e.yaw, e.to_yaw, _k2)
-	e.pos = e.put
+	e.put.y = maxf(e.put.y, e.to_g); e.pos = e.put
 	return yaw + e.yaw - was
 var _k1 := 0.15; var _k2 := 0.12
 
@@ -358,6 +372,7 @@ const WEAK := 1; const QUIET := 2; const BLAST := 4; const SURE := 8; const FATE
 func hit(e: Enemies.Foe, dmg: float, at: Vector3, dir: Vector3, weak: bool, quiet: bool) -> bool:
 	if applying or hitting > 0 or not live or e.nid == 0: return en._damage(e, dmg, at, dir, weak, quiet)   # (within another blow: it comes about there as it does here)
 	if en.fate and not host: return false
+	if not _born.is_empty() and _born.has(e): _births()   # (hit in the very frame it came to be: it is told of first)
 	var had := e.hp; var lay := e.downed; var alive := e.alive; var part = -1; var free := e.no_pay
 	if e.hit_at == Engine.get_process_frames() and not e.hit_part.is_empty(): part = e.parts.find(e.hit_part) if e.big == null else [str(e.hit_part.get("kind", "")), int(e.hit_part.get("i", 0)), int(e.hit_part.get("skull", -1))]
 	hitting += 1; var r := en._damage(e, dmg, at, dir, weak, quiet); hitting -= 1
@@ -366,7 +381,9 @@ func hit(e: Enemies.Foe, dmg: float, at: Vector3, dir: Vector3, weak: bool, quie
 	if own != null: own.struck(e)
 	stats.hits += 1
 	post([HIT, e.nid, snappedf(dmg, 0.01), at, dir, (WEAK if weak else 0) | (QUIET if quiet else 0) | (BLAST if en.blast else 0) | (SURE if en.sure else 0) | (FATE if en.fate else 0) | (FREE if free else 0), part, 0.0 if lay else had - maxf(0.0, e.hp) if e.alive and not e.downed else had, 2 if not e.alive else 1 if e.downed else 0, en.cause])
+	if not _end.is_empty() and hitting == 0: var i := _end; _end = {}; finish(i)
 	return r
+var _end := {}
 func _hit(from: int, l: Array) -> void:
 	var e: Enemies.Foe = by.get(int(l[1]))
 	if e == null or not e.alive: return
@@ -376,13 +393,15 @@ func _hit(from: int, l: Array) -> void:
 	e.no_pay = free or f & FREE != 0; applying = true; who = from if f & FATE == 0 else -1; en.yours = false; en.blast = f & BLAST != 0; en.sure = f & SURE != 0; en.cause = str(l[9])
 	if part is Array: e.hit_part = {"kind": part[0], "i": part[1], "skull": part[2]}; e.hit_at = Engine.get_process_frames()
 	elif part >= 0 and part < e.parts.size(): e.hit_part = e.parts[part]; e.hit_at = Engine.get_process_frames()
-	en._damage(e, float(l[2]), l[3], l[4], weak, f & QUIET != 0)
+	lives = e.toy and out == 0; en._damage(e, float(l[2]), l[3], l[4], weak, f & QUIET != 0); lives = false   # (a toy that lived through it there does here, whichever way it is turned: Enemies._damage)
 	if e.alive and e.big == null:
 		if out == 2: _fell(e, weak, l[4]); stats.fixed += 1
 		elif out == 1 and not e.downed: e.hp = 0.0; en._down(e, l[4]); stats.fixed += 1
 		elif not e.downed:
 			e.hp = minf(had - float(l[7]), e.max_hp)
-			if e.hp <= 0.0:
+			if own != null: own.settled(e)
+			if e.boss_guard: e.hp = maxf(e.max_hp * Mite.SPLIT if str(e.k.get("form", "")) == "robot" else 1.0, e.hp)   # (응애: its two ends are its own doing, Mite.guard)
+			elif e.hp <= 0.0:
 				if e.type == "zombie" and not weak: en._down(e, l[4])
 				else: _fell(e, weak, l[4])
 	if e.alive: e.no_pay = free
@@ -393,7 +412,8 @@ func _fell(e: Enemies.Foe, weak: bool, dir) -> void:
 	else: en.kill(e, weak, dir)
 ## one that died of something other than a blow (its own vest, the shot in it): Enemies.kill
 func slain(e: Enemies.Foe, weak: bool, dir) -> void:
-	if tells() and e.nid > 0: post([KILL, e.nid, weak, dir, e.self_det, e.vest_shot])
+	if not _born.is_empty() and _born.has(e): _births(e)
+	if tells() and e.nid > 0 and not e.k.get("poof", false): post([KILL, e.nid, weak, dir, e.self_det, e.vest_shot])   # (응애 goes in its puff on every copy by itself, once it is answered)
 func _kill(from: int, l: Array) -> void:
 	var e: Enemies.Foe = by.get(int(l[1]))
 	if e == null or not e.alive: return
@@ -409,9 +429,9 @@ func born(e: Enemies.Foe) -> void:
 	_count += 1; _enroll(e, 4096 * (me + 1) + _count); e.whom = me
 	if live: _born.push_back(e)
 const TOLD := ["boss", "minion", "extra", "from_bee", "no_pay", "alert", "angry", "fury", "wild", "bs", "bt", "hp", "max_hp", "twin", "state", "awake"]
-func _births() -> void:
+func _births(even = null) -> void:
 	for e: Enemies.Foe in _born:
-		if not e.alive: continue
+		if not e.alive and e != even: continue
 		var d := {}
 		for k: String in TOLD: d[k] = e.get(k)
 		post([BORN, e.nid, e.type, e.pos, e.yaw, e.opts, d, e.whom, own.about(e) if own != null else []])
@@ -499,6 +519,10 @@ func fall(reason: String) -> void:
 func rise() -> void:
 	fell = false; you.out = false; post([RISE])
 	if own != null: own.risen(me)
+## nothing is left to be hurt by: up again where you fell, for the end of it
+func stand() -> void:
+	m.co.to_end(); fell = false; gone = false; m.player.hp = m.player.max_hp
+	if own != null: own.risen(me)
 func quit() -> void:
 	fell = false; gone = true; you.out = true; post([QUIT]); watch = -1; look_on(1)
 ## whom you look on at: the next of those on their feet
@@ -538,6 +562,7 @@ func won(why: String) -> void:
 	m.co.to_end()
 	if host: finish({"why": why, "time": s.time, "earned": s.earned, "kills": s.kills, "rank": s.get("rank", -1), "record": s.get("record", false), "used": game.conts, "rec": s.get("rec", "")})
 func finish(info: Dictionary) -> void:
+	if hitting > 0: _end = info; return   # (the blow that has won it is told first: hit)
 	if host and not ended: ended = true; info.coins = coins(); post([Coop.OVER, "clear", info]); Coop._flush()
 func over(kind: String, info) -> void:
 	if ended: return
@@ -546,7 +571,9 @@ func over(kind: String, info) -> void:
 		for i in (info.coins as Array).size():
 			if i < used.size(): used[used.keys()[i]] = info.coins[i]
 	match kind:
-		"clear": _won = true; m.co.won(info)
+		"clear":
+			if own != null: own.won()
+			_won = true; m.co.won(info)
 		"halt": m.co.home("방장이 스테이지를 그만두었습니다")
 		_: m.co.lost(info)
 ## the host gives the stage up for all of us
@@ -570,7 +597,7 @@ func letter(from: int, l: Array) -> void:
 			var a: PackedInt32Array = l[1]
 			for i in range(0, a.size(), 2):
 				var e: Enemies.Foe = by.get(a[i])
-				if e != null: e.whom = a[i + 1]; e.heard = -1.0 if a[i + 1] == me else e.heard
+				if e != null: _goes(e, a[i + 1])
 			if l.size() > 2: lost(int(l[2]))
 		HIT: _hit(from, l)
 		KILL: _kill(from, l)

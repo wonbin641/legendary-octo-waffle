@@ -25,15 +25,24 @@ func twinned(_e: Enemies.Foe, _t: Enemies.Foe) -> void: pass
 func at(e: Enemies.Foe) -> String: return e.bs
 func placed(_e: Enemies.Foe) -> void: pass
 func minds(_e: Enemies.Foe) -> void: pass
+## the one of us it goes for, whoever is nearest (a seat; -1: as ever)
+func whom(_e: Enemies.Foe) -> int: return -1
+## it is in the middle of something, and carries on with it at the same one of us
+func busy(_e: Enemies.Foe) -> bool: return false
 ## a shot or a blast of yours has carried so far (Enemies.noise)
 func noise(_at: Vector3, _r: float) -> void: pass
 ## one who comes later: what more is to be told of him, and that where it is told
 func about(_e: Enemies.Foe) -> Array: return []
 func made(_e: Enemies.Foe, _a: Array) -> void: pass
-## a blow of yours has just been dealt to one of them
+## a blow of yours has just been dealt to one of them; and one told of, its health here as it is there (Crew._hit)
 func struck(_e: Enemies.Foe) -> void: pass
+func settled(_e: Enemies.Foe) -> void: pass
+## one of them has begun a move here, with its warning (the toys: KitchenFoes.start, LivingFoes.start)
+func began(_e: Enemies.Foe, _verb: String, _tel: String, _at: Vector3, _r: float, _to: Vector3, _half: float) -> void: pass
 ## one of us is on his feet again
 func risen(_seat: int) -> void: pass
 ## ...or has left the room
 func gone(_seat: int) -> void: pass
+## the stage is won, by the host's word (on the others' copies)
+func won() -> void: pass
 func end() -> void: c = null
