@@ -78,9 +78,10 @@ static func fix(v) -> Dictionary:
 	if g is String and out.won.has("elf") and FarScope.fits(g): out.scope = g
 	return out
 
-static func _now() -> Dictionary:
-	if not (Store.save.get("law") is Dictionary): Store.save["law"] = blank()   # (a save the checks laid down by hand)
-	return Store.save.law
+static func _now() -> Dictionary: return _of(Store.save)
+static func _of(s: Dictionary) -> Dictionary:
+	if not (s.get("law") is Dictionary): s["law"] = blank()   # (a save the checks laid down by hand)
+	return s.law
 
 ## the people sworn to ("": none, one is to be chosen before stage 6 can be played), the stages won with it, those left
 static func race() -> String: return str(_now().get("race", ""))
@@ -114,12 +115,15 @@ static func win(stage: int, r: String) -> bool:
 
 ## whose gifts (REWARD) the 주인공 has: the people whose run they finished, "" before. In developer mode, whichever people's are
 ## being tried (설정, one at a time; nothing of it is kept in the save)
-static func whose() -> String:
+static func whose() -> String: return _whose(_now())
+static func _whose(law: Dictionary) -> String:
 	if REWARD.has(tried()): return tried()
-	return "" if won().is_empty() else str(won()[0])
+	var w: Array = law.get("won", []); return str(w[0]) if w.size() == 1 else ""   # (of several none counts till one is kept: due)
 static func tried() -> String: return str(Store.settings.get("tryRace", "")) if bool(Store.settings.get("dev", false)) else ""
 static func _gift(kind: String) -> Dictionary: return (REWARD.get(whose(), {}) as Dictionary).get(kind, {})
-static func has_part(id: String) -> bool: return str(_gift("part").get("id", "")) == id
+## ...but for the part that goes on a gun: in somebody else's game too (협동) your guns are your own (C-40, 1.119.0), and so is what sits on
+## them, by your own game's law and not by his
+static func has_part(id: String) -> bool: return str(((REWARD.get(_whose(_of(Store.own())), {}) as Dictionary).get("part", {}) as Dictionary).get("id", "")) == id
 static func has_active(id: String) -> bool: return str(_gift("active").get("id", "")) == id
 static func has_passive(id: String) -> bool: return str(_gift("passive").get("id", "")) == id
 ## what they give the 주인공, only as the 주인공 (Player, Enemies: not while one of stage 6's peoples): the shield they have once
@@ -138,10 +142,10 @@ static func steal(d: float) -> float:
 	return lerpf(float(P.steal), float(P.steal_far), clampf((d - float(P.near)) / (float(P.far) - float(P.near)), 0.0, 1.0))
 
 ## the elf's scope: the gun it sits on, and set on a gun, once and for all (false: not yours, or on one already)
-static func scope_gun() -> String: return str(_now().get("scope", "")) if has_part("farscope") else ""
+static func scope_gun() -> String: return str(_of(Store.own()).get("scope", "")) if has_part("farscope") else ""
 static func mount(gun: String) -> bool:
 	if not has_part("farscope") or scope_gun() != "" or not FarScope.fits(gun): return false
-	_now().scope = gun; Store.persist()
+	_of(Store.own()).scope = gun; Store.persist()
 	return true
 
 ## a line on where the run stands: "엘프로 2/4 · 남은 곳 6-A, 6-B", "엘프로 완주"

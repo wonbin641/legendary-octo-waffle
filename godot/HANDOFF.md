@@ -261,9 +261,9 @@ version_rule:                     # CLAUDE.md '어떤 시험을 돌릴지'
   "1.100.0": "대규모 (평소 시험 모두, 웹·계정까지) — 바로 전 판이 대규모였으면 관련만"
   "1.120.0": "대규모 + 최종 (final.tscn, final_aim.tscn, final_touch.tscn, final_fight.tscn, web_sound.js --final)"
   owner_says: "'최종 테스트 돌려' 이면 언제든"
-  last_large: 1.110.0               # 1.100.0 다음; 1.100.1 ~ 1.109.1 과 1.111.0 ~ 1.118.0 은 관련만 (1.118.0 은 run 을 통째로)
-  last_final: 1.111.0               # 주인의 말 "그리고 최종시험 돌려" (C-34); 그 전에는 1.110.0 (C-33), 1.90.0 (final.tscn 만은 1.103.0 에서도)
-recommend_final: "1.116.0 뒤에 권함: 스테이지 6 의 혼자 하는 코드도 협동에 맞추며 고침 (6-1·6-B 의 단독 모드 1.115.0; 6-A 의 악마 fiends.gd·mode_raid.gd, 6-2 의 mode_plain.gd 1.116.0; 같은 난수로 여덟 판이 앞뒤 한 줄도 다르지 않음), 2-2 의 거인이 사람의 자리를 묻는 함수와 바람걸음이 다음 자리를 고르는 함수도 (colossus.gd, windwalk.gd 1.116.1; 동작은 그대로). 1.113.0 뒤에 한 번 권함: 5-1·5-3 의 적의 코드 (kitchen/, living/, kitchen_foes.gd, living_foes.gd) 를 협동에 맞추며 혼자 할 때의 고장 다섯을 고침 (관련 시험은 모두 통과, 최종 시험은 돌리지 않음). 1.112.0 (협동) 은 혼자 하는 게임을 바꾸지 않아서 권할 것 없음. 1.111.0 에 다섯 모두 돌림 (모두 통과; 1.110.0 에는 옛 기대값을 보던 8 을 고쳐 평소로): 지금은 권할 것 없음. 그 뒤 최종 검사가 지키는 동작을 바꾸면 여기에 적음"
+  last_large: 1.110.0               # 1.100.0 다음; 1.100.1 ~ 1.109.1 과 1.111.0 ~ 1.119.0 은 관련만 (1.118.0 은 run 을 통째로)
+  last_final: 1.119.0               # 주인의 말 "응 새 버전만 남기고 최종시험도 돌려." (C-40); 그 전에는 1.111.0 (C-34), 1.110.0 (C-33), 1.90.0 (final.tscn 만은 1.103.0 에서도)
+recommend_final: "없음 (1.119.0 에 다섯 모두 돌림; 처음에 실패한 둘은 주인의 말로 바뀐 동작이라 평소로 되돌려 고침, 어디서도 돌지 않던 여덟을 찾아 다시 돌게 함: tests/final/README.md). 그 전에 권하던 까닭: 스테이지 6 의 혼자 하는 코드도 협동에 맞추며 고침 (6-1·6-B 의 단독 모드 1.115.0; 6-A 의 악마 fiends.gd·mode_raid.gd, 6-2 의 mode_plain.gd 1.116.0; 같은 난수로 여덟 판이 앞뒤 한 줄도 다르지 않음), 2-2 의 거인이 사람의 자리를 묻는 함수와 바람걸음이 다음 자리를 고르는 함수도 (colossus.gd, windwalk.gd 1.116.1; 동작은 그대로). 1.113.0 뒤에 한 번 권함: 5-1·5-3 의 적의 코드 (kitchen/, living/, kitchen_foes.gd, living_foes.gd) 를 협동에 맞추며 혼자 할 때의 고장 다섯을 고침 (관련 시험은 모두 통과, 최종 시험은 돌리지 않음). 1.112.0 (협동) 은 혼자 하는 게임을 바꾸지 않아서 권할 것 없음. 1.111.0 에 다섯 모두 돌림 (모두 통과; 1.110.0 에는 옛 기대값을 보던 8 을 고쳐 평소로): 지금은 권할 것 없음. 그 뒤 최종 검사가 지키는 동작을 바꾸면 여기에 적음"
 counts_1_92_0: {run: 366, aim: 42, aim_fplus: 5, touch: 15, web_sound: 33, final_run: 1296, final_aim: 9, final_touch: 24}
 counts_1_93_0: {run: 375, aim: 44, touch: 17, final_run: 1302}   # 기록과 순위 run 15 · aim 2 · touch 2 더함, run 6 을 최종으로
 counts_1_94_0: {run: 391, web_sound: 40, final_run: 1302}   # 스테이지 2 음악 run 16 · fight 2 에 1 · web_sound 7 더함; run 은 통째로 돌림 (391, 159 s)
@@ -274,6 +274,7 @@ counts_1_97_0: {run: 402, aim: 47, touch: 19, web_sound: 48, final_run: 1335}   
 counts_1_98_0: {run: 417, aim: 47, touch: 19, web_sound: 48, final_run: 1335}   # 스테이지 3 의 코뿔소 run 14 (rhino) 와 하늘 run 1 (sky) 더함; 관련 묶음만 돌림 (417 은 셈으로 낸 수)
 counts_1_99_0: {run: 410, aim: 47, touch: 19, web_sound: 48, final_run: 1364}   # 스테이지 3 의 얼룩말 run 13 (zebra), 동물의 피 run 9 (blood), 코뿔소의 걸음 run 1 (rhino) 더함, 예전 얼룩말의 모양을 보던 최종 1 지움, 50번을 채운 30 (1.77.1 의 화염방사기 1, 1.78.0 의 4-1, 1.80.0 의 코인 등) 을 최종으로 옮김; run 은 통째로 돌림 (410, 12월 23일)
 counts_1_99_1: {run: 410, aim: 48, touch: 19, web_sound: 48, final_run: 1366}   # 하늘과 3-1 의 먼 산 run 2 (sky) · aim 1 (sky; vulkan 으로도 따로) 더함, run 2 (roomlook 1, coin 1) 를 최종으로 옮김; run 과 aim 을 통째로 돌림 (aim 719 s, LIMIT_S 900)
+counts_1_119_0: {run: 1127, coop_check: 87, coop_relay: 19, final_run: 1578, final_aim: 14, final_touch: 24, final_fight: 6, web_sound_final: 21}   # 관련 시험만 + 최종 시험 다섯 (주인의 말). run 은 coopguns 8 과 release 1 을 더하고 최종에서 2 를 되돌림 (셈으로 낸 수)
 counts_1_118_0: {run: 1116, coop_check: 87, coop_relay: 19, server: 80, live: 13, final_run: 1580}   # run 은 통째로 돌림 (cash 14, coopcamp 6, coopunseen 1 을 더하고 living 2 를 최종으로); 나머지는 관련 시험만 (118 은 10 의 배수가 아님)
 counts_1_117_0: {run: 1097, coop_check: 87, coop_relay: 19, final_run: 1578}   # 관련 시험만 (117 은 10 의 배수가 아님). run 은 스테이지 8 의 103 (korea 80, palace 15, barracks 8) 과 ascreens 1 을 더함; 1.118.0 에서 통째로 세어 거꾸로 낸 수 (전에 적은 1133 은 묶음마다 붙는 넉 줄을 함께 센 것)
 counts_1_116_1: {run: 977, coop_check: 87, coop_relay: 19, final_run: 1578}   # 관련 시험만. run 은 coopunseen 3 을 더함
@@ -340,6 +341,7 @@ only_groups: [accounts, font, ladder, toyroom, skill, toyorder, noshop, steady, 
 glare_one_room: "aim.tscn -- --only=toy|fplus --room=kitchen|bath|living (1.97.0; fplus 는 방마다 2분쯤, 셋 모두면 10분 넘게); 연기만은 fplus --room=smoke (1.99.1)"
 glare_rule: "거의 흰 픽셀 (밝기 > 0.92) 화면 3% 미만, 두 렌더러 모두; 평균 밝기 하한 MEAN_*; 칠·플라스틱은 *Art.WHITE_CAP / RoomKit.cap"
 times_min: {run_full: 15, run_side: 13, final: 5, fight: 8, aim_full: 13, touch_full: 7, web_sound: 6, living_bots: 7}   # run_side 는 1.118.0 에 (검사가 늘고 협동과 스테이지 8 이 더해져 7 에서 13 으로), run·final·fight 는 1.110.0 에, 나머지는 1.100.0 에 다른 시험과 나란히 돌려 잰 것
+sizes_1_119_0: {setup_exe: 289794833, app: 227729774, index_pck: 93766300, final_pck: 65126868, korea_pck: 8460132, giant_pck: 11353608}   # index.pck 은 한도까지 11091300 바이트 남음
 sizes_1_118_0: {setup_exe: 289792647, app: 227725678, index_pck: 93762508, final_pck: 65126868, korea_pck: 8460132, giant_pck: 11353608}   # index.pck 은 한도까지 11095092 바이트 남음
 sizes_1_117_0: {setup_exe: 289768076, app: 227696853, index_pck: 93737704, final_pck: 65126868, korea_pck: 8460132, giant_pck: 11353608}   # 스테이지 8 의 것 (korea.pck) 과 2-2 의 거인 (giant.pck) 을 웹판이 따로 받게 해서 index.pck 은 한도까지 11119896 바이트 남음
 sizes_1_111_0: {setup_exe: 281091245, app: 218795327, index_pck: 104246848, final_pck: 65126868}   # index.pck 은 한도까지 610752 바이트 남음
@@ -453,14 +455,28 @@ skills: ["game-detail-bar (SKILL.md 59 KB, 무거움)", "game-asset-pipeline"]
   known_weak: ["모두 사람이 해 보지 않음 (봇과 자동 조작), 소리는 사람 귀로 못 들어 봄", "드워프의 보상이 있으면 스테이지 2 에서 거의 지지 않음 (감염·중독 면역)", "2-2 는 코인 없이 봇 열둘 가운데 둘만 이김", "1-2 의 광선검 열다섯이 한꺼번에 나오면 칼 든 조직원의 1.8~1.9배, 여왕벌은 4 m 앞에서 가장 높은 화질일 때 한 프레임 159 → 484 ms (이 컨테이너; 화질을 낮추면 가벼운 여왕벌이 나옴)", "최종 검사 열 곳 넘게 바뀜: 최종 시험을 권함"]
   owner_decides: "1-2 칼빛 (빨강 한 자루 / 파랑 두 자루 그대로?), 샛별-4 의 날개 길이 28.4 m (그림) 또는 35 m 쯤 (분석), 샛별-9 의 소리, 2-2 보스의 음악, 5-2 거인의 싸움, 오크·악마의 보상"
   next: "사자 (C-19 의 뒷부분) 는 1.103.0 에 함 (아래)"
+- id: forged_gifts   # 가장 먼저 고칠 것 (주인의 말 C-40: "이문제는 심각한 문제야. 버그노트에 가장 먼저 고쳐야될것으로 넣고.")
+  what: "협동에서 저장 파일을 고쳐 (또는 게임을 고쳐) 지어낸 코인과 돈을 친구에게 건넬 수 있음: 건네기가 계정 서버를 거치지 않고, 받는 게임이 들은 수를 그대로 믿음"
+  where: "BUGS.md 의 맨 앞 ('한눈에' 1번과 '리뷰 밖에서 찾은 남은 문제' 의 첫째): 지어낼 수 있는 것, 까닭, 고칠 방향"
+  before: "코인 상점을 열기 전에 꼭"
+  plan: "건네기를 계정 서버가 맡음 (둘 다 로그인, 서버가 한 번에 한쪽에서 빼고 다른 쪽에 넣음, 번호로 두 번 막기). 산 코인과 산 돈은 서버의 장부만큼만, 번 돈과 무료 코인은 하루 한도, got·gspent 도 서버만 씀. 게임: Store.hand_over·take_in·take_back, Coop.give·HAND; 서버: server/src/shop.js"
+  owner_decides: "번 돈과 무료 코인을 하루에 얼마까지 건넬 수 있게 할지 (또는 산 것만 건네게 할지). 1.119.0 의 보고서에서 물음"
+- id: own_guns_1_119_0
+  what: "C-40 (주인의 말 \"응 새 버전만 남기고 최종시험도 돌려. … 이문제는 심각한 문제야. 버그노트에 가장 먼저 고쳐야될것으로 넣고. 팀원들은 총도 자기데이터에서 가져오게된다.\"): 협동의 팀원이 자기 총 (부착물·색·편성·천리안 조준경까지) 으로 싸움, 릴리스에는 가장 새 버전의 설치 파일과 앱만, 최종 시험 다섯"
+  how: "Store.BAG 에 owned·loadout·custom·toys 를 넣고 GUESTS 에서 뺌. 조준경은 Law.scope_gun·has_part 가 Store.own() 을 봄. 보물상자의 총은 방장의 것이고 팀원은 Game.bonus_guns 로 그 스테이지 동안만. 친구의 총의 모습은 Custom.told·heard (편지 PURSE, Coop.PROTO 3) 와 GunModels.twin (총마다 제 재질, 내 손 없이); 장난감과 레이저 라이플은 새로 지음. 방에서는 저장 코드가 자기 게임의 것이고 불러오기·초기화를 막음 (CoopUi.shuts)"
+  releases: "release.yml 의 셋째 일 tidy (release 와 windows 다음) 가 release.sh tidy 를 부름: 앞 버전들의 Yarr07-Setup.exe 와 Yarr07.apk 를 뺌. 가장 새 릴리스에 같은 이름의 파일이 있을 때만. DRY=1 로 미리 보고, status 의 마지막 줄이 남은 수를 알려 줌"
+  final_tests: "다섯 모두 (final.tscn 은 처음에 둘 실패: 결과 화면의 협동 줄, 메인메뉴의 열째 줄; 둘 다 주인의 말로 바뀐 동작). 최종으로 옮긴 여덟 (동물의 피 6, 모델 파일·냉장고 2) 이 1.112.0 부터 어디서도 돌지 않던 것을 찾아 고침: run.gd 의 if final_mode 줄이 그 묶음을 따로 부르고, _passed_by 가 정말로 봄"
+  tests: "run 의 coopguns 8 과 release 1 을 더함; cooproom 의 검사 하나는 기대값을 바꿈 (팀원의 총이 방장의 것 → 자기 것: 주인의 말)"
+  mine: "보물상자의 총은 방장에게 남고 그 스테이지 동안만 함께 씀, 총이 없는 팀원은 권총이나 자기 돈으로 빌림, 스테이지 6 의 종족과 능력은 방장의 것 (STORY.md)"
+  known_weak: ["사람이 해 보지 않음 (게임을 여러 벌 켠 봇)", "모두가 1.119.0 이어야 함께 할 수 있음"]
 - id: money_and_barracks_1_118_0
   what: "C-38 (주인의 말 \"이제 게임내 원화도 실제 돈으로 살수 있다. 비율은 100대1이고 … 결제할 때선물하기 기능도있다. … 스테이지가 끝나면 내무반인데 내무반에서 팀원과 팀장끼리 자유롭게 코인과 돈을 교환할 수 있다. …\"; 온전한 말은 STORY.md, 법칙은 CLAUDE.md '협동의 법칙' 4): 게임 돈 사기 (실제 1원 = 게임 100원, $1 = 15만 원), 코인과 게임 돈 선물하기, 협동에서 저마다 자기 돈·코인·주인공으로 싸우기, 스테이지가 끝나면 내무반에 모여 주고받기. '쓰지 않은 것은 방장에게 돌아온다' (C-35) 는 취소"
   state: "게임과 서버 모두 내놓음 (1.118.0). 상점은 닫힌 그대로 (주인의 사업자 등록과 토스 키를 기다림)"
   how: "산 돈은 산 코인처럼 계정의 것: 저장의 coin.cash·tcash {주문: 원} (서버만 씀), coin.cspent·tcspent {기기: 원}. 화면의 돈은 Store.purse() = 번 돈 + 산 돈, 쓰는 코드는 Store.pay(), 들어오는 것 가운데 이긴 돈이 아닌 것 (물린 값, 판 상아, 친구가 건넨 돈) 은 Store.pocket(). 건넨 것은 hand_over / take_in, 닿지 않았으면 take_back. 친구가 준 코인은 coin.got·gspent, 주고받은 기록은 coin.gifts (최근 30). 방장의 게임에 들어가 있는 동안 (Store.away) 진행·총·종족은 방장의 것, 가방 (돈, 물건, 빌린 총) 과 코인과 주인공은 내 것"
   code: {save: "scripts/store.gd", shop: "scripts/ui.gd (CASH_PACKS, cs_kind·cs_gift·cs_to, CL_TABS), scripts/cloud.gd (order, order_state, orders)", barracks: "scripts/coop/camp.gd (CoopCamp: 8-2 의 내무반에 함께 섬; 싸움의 Crew 와 따로), play.gd to_camp·strike, coop.gd give·_undo·owed (PROTO 2: 1.117 까지의 게임과는 함께 못 함)", server: "server/src/shop.js (CASH, gift, /shop/orders?v=2), schema.sql (orders.kind·payer)", tests: "run.gd _cash118 14 · _co_camp 6, tests/coop_show.gd (camp, shop), server/test/shop.test.mjs 10"}
   mine: "주인이 말하지 않아 이 세션이 정한 것은 STORY.md '주인이 아직 말하지 않은 것' 의 협동 줄들과 README '협동' 에"
-  known_weak: ["사람이 해 보지 않음 (게임을 여러 벌 켠 봇과 자동 조작)", "진짜 결제는 해 보지 못함 (상점이 닫혀 있어 흉내 서버로만)", "내무반에서 건네는 돈과 코인은 서버를 거치지 않아, 저장을 고친 사람이 지어낸 코인을 건네는 것은 막지 못함", "첫 스테이지 전에는 내무반이 아니라 방의 화면 ('내무반으로' 로 들어갈 수 있음)", "8, 8-1, 8-2 는 아직 협동이 안 됨 (주인이 정한 대로)"]
-  owner_decides: "릴리스에 남은 1.109.0 ~ 1.117.0 의 테스트용 앱 열한 개를 지울지, 새 버전을 낼 때마다 앞 버전의 설치 파일을 지울지"
+  known_weak: ["사람이 해 보지 않음 (게임을 여러 벌 켠 봇과 자동 조작)", "진짜 결제는 해 보지 못함 (상점이 닫혀 있어 흉내 서버로만)", "내무반에서 건네는 돈과 코인은 서버를 거치지 않아, 저장을 고친 사람이 지어낸 코인을 건네는 것은 막지 못함 (가장 먼저 고칠 것: 위의 forged_gifts)", "첫 스테이지 전에는 내무반이 아니라 방의 화면 ('내무반으로' 로 들어갈 수 있음)", "8, 8-1, 8-2 는 아직 협동이 안 됨 (주인이 정한 대로)"]
+  owner_decided: "릴리스에는 가장 새 버전의 설치 파일과 앱만 (C-40, 1.119.0; 위의 own_guns_1_119_0)"
   released: "2026-12-28 20:41 (한국): 릴리스 v1.118.0 의 두 파일이 시험한 것과 바이트까지 같음; 웹판과 아티팩트도 1.118.0. GitHub 의 Windows 점검은 모두 통과 (설치, 화면 없이 모든 스테이지, 세 번 켜기, 출동, 지우기). 계정 서버는 그보다 먼저 올림 (Cloudflare 버전 88c5c8be-…, server/README.md). 1.117.0 의 설치 파일은 이 릴리스가 나온 바로 뒤에 지워짐 (한 번 도는 단계와 clear_old.sh 는 그 뒤에 뺌)"
   last_test_runs: "run 통째로 (고친 둘은 다시), 협동 이야기 스물다섯 (5-3 의 하나를 고치고 5-3 을 세 번, 그 뒤 2-2·4-3·6-1·f2), coop 묶음, touch·aim 의 title·records, web_sound 36, web_packs 14, server 80 + 중계 19 + 게임이 붙는 13 + 웹 12 + 실제 서버 13"
 - id: stage8_1_117_0
@@ -577,7 +593,7 @@ skills: ["game-detail-bar (SKILL.md 59 KB, 무거움)", "game-asset-pipeline"]
 - id: bath_balance
   what: "욕실이 주방 바로 다음이 된 뒤의 난이도 (fight 19: 봇 6~11개 잡고 16~34 s 에 쓰러짐)"
 - id: bugs
-  what: "BUGS.md '한눈에': 진짜 문제 남은 19건, 리뷰 밖 12건 (1.100.0 에 제트팩의 작은 틱 소리: 주인이 고치지 말고 적어만 두라고 함), 확인 못 한 16건 (1.107.0)"
+  what: "BUGS.md '한눈에': 맨 앞은 가장 먼저 고칠 것 (forged_gifts); 진짜 문제 남은 19건, 리뷰 밖 22건 (1.100.0 에 제트팩의 작은 틱 소리: 주인이 고치지 말고 적어만 두라고 함), 확인 못 한 16건 (1.107.0)"
 ```
 
 ## 10 · recipes

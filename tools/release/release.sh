@@ -17,9 +17,12 @@
 #             새 build-tools 37이 서명을 다른 말로 알려서 마지막에 찍어 보는 줄이 build_android.sh를 멈춤. 고친 스크립트를 main에 올리니 add가 더함)
 #   add       이미 나온 릴리스에 빠진 앱을 더함
 #   publish   릴리스 v<버전>을 만들고 설치 파일(과 앱)을 올림 (DRY=1 이면 무엇을 할지만 적음)
+#   tidy      새 설치 파일이 Windows에서 설치되고 켜지는 것까지 본 뒤: 앞 버전들의 설치 파일과 앱을 릴리스에서 뺌. 가장 새 버전의 것만 남김
+#             (이 판의 주인이 정함, 1.118.0 뒤(12월 28일), C-40: "응 새 버전만 남기고"). 가장 새 릴리스에 같은 이름의 파일이 있을 때만 빼서,
+#             받는 주소가 비는 때가 없음(앱 없이 나온 버전이면 앞 버전의 앱이 남음). 릴리스와 그 글과 태그는 그대로 (DRY=1 이면 무엇을 뺄지만 적음)
 # 메인 세션이 부르는 것:
 #   tested    빌드를 만들고 시험한 뒤: 설치 파일과 앱의 해시를 sha256.txt에 적음 (앱의 서명 apk.sig와 함께 내놓는 커밋에 넣음)
-#   status    main에 올린 뒤: 릴리스가 나왔는지, 올라간 파일이 시험한 것과 같은지, 받는 주소가 열리는지
+#   status    main에 올린 뒤: 릴리스가 나왔는지, 올라간 파일이 시험한 것과 같은지, 받는 주소가 열리는지, 앞 버전의 파일이 남아 있는지
 #   windows   그 뒤: GitHub의 Windows 컴퓨터가 설치하고 켜 본 결과(windows.sh, 1.106.0). 기록과 작은 화면 그림은 build/windows-check 에
 # 릴리스 글은 notes.md: 첫 줄이 "# 버전 (날짜)"이고, 그 날짜가 설치 파일 속의 날짜도 됩니다(그래야 어디서 만들어도 같은 파일).
 set -euo pipefail
@@ -108,6 +111,23 @@ add() {   # (the release is out, its installer in it: the app put beside it, and
 	notes | gh release edit "v$V" --repo "$REPO" --notes-file -
 }
 
+older() {   # (tag, the file's number, its name: what the releases before the newest still hold of what the newest holds too)
+	local new; new=$(gh api "repos/$REPO/releases/latest")
+	gh api "repos/$REPO/releases?per_page=100" | jq -r --argjson new "$new" --arg names "$(basename "$EXE") $(basename "$APK")" '
+		[$new.assets[] | select(.state == "uploaded" and .size > 0) | .name] as $here | ($names / " ") as $ours |
+		.[] | select(.tag_name != $new.tag_name and .published_at != null and .published_at < $new.published_at) | .tag_name as $t |
+		.assets[] | select(.name as $n | ($here | index($n)) != null and ($ours | index($n)) != null) | [$t, .id, .name] | @tsv'
+}
+
+tidy() {   # (the newest release's files alone stay)
+	local t id n old; old=$(older)
+	[ -n "$old" ] || { echo "only the newest release holds files: nothing to take away"; return; }
+	while IFS=$'\t' read -r t id n; do
+		if [ -n "${DRY:-}" ]; then echo "would take away: $t $n ($id)"
+		else gh api -X DELETE "repos/$REPO/releases/assets/$id" < /dev/null; echo "taken away: $t $n ($id)"; fi
+	done <<< "$old"
+}
+
 status() {
 	local r n h ok=0
 	r=$(gh api "repos/$REPO/releases/tags/v$V" 2> /dev/null) || {
@@ -119,6 +139,7 @@ status() {
 		if [ "$(echo "$r" | jq -r --arg n "$n" '.assets[] | select(.name == $n) | .digest')" = "sha256:$h" ]; then echo "same as tested: $n"; else echo "NOT the tested file: $n"; ok=1; fi
 		echo "  $(curl -sSL -r 0-99 -o /dev/null -w '%{http_code}' --max-time 20 "https://github.com/$REPO/releases/latest/download/$n") https://github.com/$REPO/releases/latest/download/$n"
 	done < <(tail -n +2 "$HERE/sha256.txt")
+	n=$(older | wc -l); if [ "$n" = 0 ]; then echo "no older release holds a file"; else echo "files the older releases still hold: $n (GitHub's machine takes them away once Windows has tried the new installer: tidy)"; fi
 	return $ok
 }
 
@@ -138,4 +159,4 @@ P
 	! grep -q "^NOT OK" $d/log.txt
 }
 
-case "${1:-}" in new|engine|build|check|app|publish|add|tested|status|windows) "$1" ;; *) sed -n '2,24p' "$0"; exit 1 ;; esac
+case "${1:-}" in new|engine|build|check|app|publish|add|tidy|tested|status|windows) "$1" ;; *) sed -n '2,27p' "$0"; exit 1 ;; esac

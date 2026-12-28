@@ -154,8 +154,13 @@ func draw(ci) -> void:
 ## the light-saber's: its ribbon, its name, whose it was, what it is for
 const SABER := ["광선검 획득!", "붉은 광선검", "1-1 보스가 쓰던 광선검", "한 손에 들고 1-3의 결투에서 씁니다 · 살아서 나가면"]
 ## the gun's card: "새 총 획득!" on the ribbon, the gun's name big, its model and kind, the gun itself turning
+## the card's four lines. (협동, C-40) What a chest holds is the host's, as the stage is: to one of the others it says so
+func lines() -> Array:
+	var L: Array = SABER.duplicate() if kind == "saber" else ["새 총 획득!", str(Weapons.LIST[id].name), "%s · %s" % [str(Weapons.LIST[id].model), str(Weapons.LIST[id].cls)], "영구히 내 총 · 살아서 나가면 · 모든 총 탄약 가득"]
+	if Store.away: L[3] = "%s의 게임에 남습니다" % Coop.who(0) + ("" if kind == "saber" else " · 모든 총 탄약 가득")
+	return L
 func _gun_card(ci, Rc: Rect2, rib: Rect2, a: float) -> void:
-	var L: Array = SABER if kind == "saber" else ["새 총 획득!", str(Weapons.LIST[id].name), "%s · %s" % [str(Weapons.LIST[id].model), str(Weapons.LIST[id].cls)], "영구히 내 총 · 살아서 나가면 · 모든 총 탄약 가득"]
+	var L: Array = lines()
 	var f_t: Font = m.f_title; var f_b: Font = m.f_bold; var h := Rc.size.y; var c := Rc.get_center(); var rib_h := rib.size.y
 	_text(ci, f_t, L[0], c.x, rib.position.y + rib_h * 0.12, int(rib_h * 0.66), Color(0.1, 0.07, 0.02, a), false)
 	var big := int(maxf(h * 0.2, 26.0)); var name_y := rib.end.y + h * 0.04

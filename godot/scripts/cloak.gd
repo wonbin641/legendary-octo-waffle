@@ -96,6 +96,11 @@ func shed() -> void:
 	if _hero != null and is_instance_valid(_hero): _hero.wrap(null)
 	_hero = null
 
+## what a mesh is made of, under this if it lies over it just now (a friend's copy of your gun, made meanwhile: GunModels.twin, 1.119.0)
+func beneath(mi: MeshInstance3D) -> Material:
+	for q: Array in _was: if q[0] == mi: return q[1]
+	return mi.material_override
+
 ## whether a mesh is a solid thing's: lit, nothing seen through it, and not bent by a shader of its own (stage 5's ruler)
 static var _solid := {}
 static func solid(mi: MeshInstance3D) -> bool:

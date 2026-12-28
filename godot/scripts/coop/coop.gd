@@ -5,9 +5,9 @@ extends Node
 ##   2  each stage may be cleared by any number of them: nothing is asked of who was there before
 ##   3  only the host's game is cleared, only the host is paid: the others play on a visiting copy of his save (Store.visit), which
 ##      is never written, and have their own back as they leave (Store.come_home). Pay: Game.on_kill, on the host's copy alone
-##   4  everybody has his own money, coins and body with him (Store.BAG); between stages, in the 내무반, any of us hands any other money
-##      and coins, his to keep (give). What is bought in another's game and not used there is his who bought it (C-38, 1.118.0; until
-##      then the host handed out shares, and what was left of them went back to him)
+##   4  everybody has his own guns, money, coins and body with him (Store.BAG; the guns the owner's C-40, 1.119.0: the host's until then);
+##      between stages, in the 내무반, any of us hands any other money and coins, his to keep (give). What is bought in another's game and
+##      not used there is his who bought it (C-38, 1.118.0; until then the host handed out shares, and what was left of them went back)
 ##   5  a cleared stage's record says who used how many coins, all of them, and the time (Game._keep_record -> Store.crew_put)
 ##   7  no friendly fire but a rocket's (Crew.went_off, Proj.gone_off)
 ##   8  2, 3 and 4 of us: 1.5, 2 and 2.5 times as many of them, and as much health (MORE; Crew.crowd, Enemies.spawn)
@@ -23,7 +23,7 @@ extends Node
 ##
 ## A room is only for the computer's own game (offered): the web version and the phone app have none
 
-const PROTO := 2            # two copies that say these things differently cannot play together (2: 1.118.0)
+const PROTO := 3            # two copies that say these things differently cannot play together (2: 1.118.0, 3: 1.119.0)
 const MOST := 4
 const MORE := [1.0, 1.0, 1.5, 2.0, 2.5]   # the owner's: so many times the enemies, and so many times their health, by how many of us
 const MAIL_HZ := 30.0
@@ -41,7 +41,7 @@ var state := ""                # "" no room; call: asking to come in; room; figh
 var host := false
 var me := 0                    # my seat: the host's is 0
 var code := ""                 # the room's: six digits
-var seats: Array = [null, null, null, null]   # who sits there: {name, hero, ready, money, coin (what he has with him), id (the wire's, the host knows), used}
+var seats: Array = [null, null, null, null]   # who sits there: {name, hero, ready, money, coin (what he has with him), look (how his guns look: Custom.told), id (the wire's, the host knows), used}
 var stage := 1                 # what the host has picked
 var people := ""               # stage 6: the people the host's game is played as, which all of us are there ("": not chosen yet)
 var raid := "normal"           # 6-A: how hard the host has set it (RaidLoot.DIFF)
@@ -95,7 +95,7 @@ func _number(another: bool) -> String:
 ## whether the room can be reached over the internet just now: call, live, none ("": it is no matter of ours)
 func line() -> String: return (wire as CoopWire.Both).line if host and wire is CoopWire.Both else ""
 
-static func _seat(n: String, h: String, id: int) -> Dictionary: return {"name": clean(n), "hero": h, "ready": false, "money": 0, "coin": 0, "id": id, "used": 0}
+static func _seat(n: String, h: String, id: int) -> Dictionary: return {"name": clean(n), "hero": h, "ready": false, "money": 0, "coin": 0, "look": {}, "id": id, "used": 0}
 
 ## what is said of the room to who looks for one on this network
 func _about() -> Dictionary:
@@ -262,7 +262,7 @@ func _show_room() -> void: _tell = true
 func _say_room() -> void:
 	_tell = false; _tell_t = 0.0
 	if not host: return
-	_post(255, [ROOM, {"stage": stage, "people": Law.race(), "raid": RaidLoot.picked(), "easy": easy, "fight": state == "fight", "seats": seats.map(func(x): return null if x == null else {"name": x.name, "hero": x.hero, "ready": x.ready, "money": x.money, "coin": x.coin, "used": x.used})}])
+	_post(255, [ROOM, {"stage": stage, "people": Law.race(), "raid": RaidLoot.picked(), "easy": easy, "fight": state == "fight", "seats": seats.map(func(x): return null if x == null else {"name": x.name, "hero": x.hero, "ready": x.ready, "money": x.money, "coin": x.coin, "look": x.look, "used": x.used})}])
 	changed.emit("seats")
 
 func _read(from: int, l: Array) -> void:
@@ -281,13 +281,15 @@ func _read(from: int, l: Array) -> void:
 		ROOM:
 			if host or from != 0 or not (l[1] is Dictionary): return
 			var d: Dictionary = l[1]; stage = int(d.stage); easy = bool(d.easy); people = str(d.people) if Races.ORDER.has(str(d.get("people", ""))) else ""; raid = str(d.raid) if RaidLoot.DIFF.has(str(d.get("raid", ""))) else "normal"
-			for i in MOST: seats[i] = d.seats[i]
+			for i in MOST:
+				seats[i] = d.seats[i]
+				if seats[i] is Dictionary: seats[i].look = Custom.heard(seats[i].get("look"))
 			for k: int in _out.keys():
 				if _out.has(k) and who(int(_out[k][0])) != str(_out[k][1]): _undo(int(_out[k][0]))   # (gone before it got there)
 			changed.emit("seats")
 		READY:
 			if host and seats[from] != null: seats[from].ready = bool(l[1]); _show_room()
-		PURSE:   # (what one of them has with him now, and whose body)
+		PURSE:   # (what one of them has with him now, whose body, and how his guns look)
 			if host and seats[from] != null: _has(from, l.slice(1))
 		COIN:
 			if host and seats[from] != null: _coin_used(from)
@@ -320,13 +322,14 @@ var _said: Array = []; var _said_t := 0.0
 func _look(dt: float) -> void:
 	_said_t += dt
 	if _said_t < 0.2: return
-	_said_t = 0.0; var now := [Store.purse() if state == "room" or _said.is_empty() else int(_said[0]), Store.coins(), my_hero()]
+	_said_t = 0.0; var same := state != "room" and not _said.is_empty()   # (nor do the guns' parts and paint change in a fight)
+	var now := [int(_said[0]) if same else Store.purse(), Store.coins(), my_hero(), _said[3] if same else Custom.told()]
 	if now == _said: return
 	_said = now
 	if host: _has(0, now)
 	else: _post(0, [PURSE] + now)
 func _has(s: int, a: Array) -> void:
-	seats[s].money = maxi(0, int(a[0])); seats[s].coin = maxi(0, int(a[1])); seats[s].hero = "woman" if str(a[2]) == "woman" else "man"; _show_room()
+	seats[s].money = maxi(0, int(a[0])); seats[s].coin = maxi(0, int(a[1])); seats[s].hero = "woman" if str(a[2]) == "woman" else "man"; seats[s].look = Custom.heard(a[3] if a.size() > 3 else null); _show_room()
 
 ## money and coins of mine to a friend, his to keep: between stages alone (in the 내무반), never once one has begun; any of us to any other.
 ## Gone from here as it is sent; should he be gone before his game has said that it is there, it is mine again (_undo)

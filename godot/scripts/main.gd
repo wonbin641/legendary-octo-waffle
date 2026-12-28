@@ -956,7 +956,7 @@ func to_menu(screen := "menu") -> void:
 	ui.hide_cont(); _rise_t = 0.0
 	if not game.ended and game.stats.time > 0.0: game.forfeit()
 	if war_ui != null and war_ui.war != null: war_ui.leave(); world.relight({}); WarTown.mat().set_shader_parameter("night", 0.0)
-	game.return_rentals(); Store.money_lock = null; Store.ivory_lock = null; Store.own_lock = null
+	game.return_rentals(); game.bonus_guns = []; Store.money_lock = null; Store.ivory_lock = null; Store.own_lock = null
 	if Store.align(): Store.persist(); apply_settings()   # (a mode the account brought while a stage was on: its progress now, 1.70.0)
 	enemies.clear(); proj.clear(); loot.clear(); fx.clear(); player.jet_end()
 	if world.airbase != null: world.airbase.raid.clear()   # (최종장1: nothing left hanging in the sky behind the menu, 1.110.0)

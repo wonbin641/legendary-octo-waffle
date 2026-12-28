@@ -2238,13 +2238,14 @@ var dlg_ask := {}
 func ask(q: Dictionary) -> void: dlg_ask = q; open_dialog("ask")
 
 func open_dialog(kind: String) -> void:
+	if kind in ["load", "reset"] and coop.shuts("save"): return
 	dlg_kind = kind; ((screens.dlg as Control).get_meta("code") as Label).text = "YRD-SAVE"; dlg_msg.text = ""; dlg_in.visible = kind == "save" or kind == "load" or kind == "dev"; dlg_in.secret = kind == "dev"; dlg_in.editable = kind != "save"; dlg_in.text = ""; dlg_ok.visible = true
 	dlg_in.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER if kind == "dev" else LineEdit.KEYBOARD_TYPE_DEFAULT; mail_box.visible = kind == "save"; _danger(dlg_ok, kind == "reset" or kind == "quit" or kind == "old_out" or (kind == "ask" and bool(dlg_ask.get("danger", false))))
 	dlg_in.visible = kind == "load" or kind == "dev"; (dlg_code.get_meta("box") as Control).visible = kind == "save"
 	match kind:
 		"save":
-			dlg_head.text = "진행 상황 저장"; dlg_title.text = "저장 코드"; dlg_code.text = SaveCode.encode(Store.save, Store.money_lock, Store.ivory_lock, Store.own_lock); dlg_ok.text = "코드 복사"; dlg_cancel.text = "닫기"
-			dlg_text.text = "이 코드를 적어 두거나 복사해 두세요. " + Store.MODE_NAME[Store.mode()] + "의 진행 상황을 담은 코드입니다(모드마다 따로입니다). 메인 메뉴의 불러오기에 넣으면 지금의 돈, 열린 스테이지, 깬 스테이지, 최고 기록의 시간, 무기 편성, 가진 총, 아이템과 상아, 총기 커스텀으로 돌아갑니다. 대여 중인 무기와 기록에 쓴 코인 수, 2위부터의 순위는 코드에 들어가지 않습니다."
+			dlg_head.text = "진행 상황 저장"; dlg_title.text = "저장 코드"; dlg_code.text = _my_code(); dlg_ok.text = "코드 복사"; dlg_cancel.text = "닫기"
+			dlg_text.text = "이 코드를 적어 두거나 복사해 두세요. " + Store.MODE_NAME[str(Store.own().get("top", "easy")) if Store.away else Store.mode()] + "의 진행 상황을 담은 코드입니다(모드마다 따로입니다). 메인 메뉴의 불러오기에 넣으면 지금의 돈, 열린 스테이지, 깬 스테이지, 최고 기록의 시간, 무기 편성, 가진 총, 아이템과 상아, 총기 커스텀으로 돌아갑니다. 대여 중인 무기와 기록에 쓴 코인 수, 2위부터의 순위는 코드에 들어가지 않습니다."
 			mail_in.text = str(Store.settings.get("mailTo", ""))
 		"load":
 			dlg_head.text = "진행 상황 불러오기"; dlg_title.text = "불러오기"; dlg_ok.text = "불러오기"; dlg_cancel.text = "취소"; dlg_in.placeholder_text = "XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXX"
@@ -2288,7 +2289,10 @@ func _other_mode_kept() -> String:
 
 ## the mail: the code, when, the stages cleared and the bag; to the address if one is written
 func mail_now() -> Dictionary:
-	return SaveCode.mail_text(Store.save, dlg_code.text if dlg_kind == "save" else SaveCode.encode(Store.save, Store.money_lock, Store.ivory_lock, Store.own_lock), SaveCode.now_text())
+	return SaveCode.mail_text(Store.stored() if Store.away else Store.save, dlg_code.text if dlg_kind == "save" else _my_code(), SaveCode.now_text())
+## the code of one's own game, in somebody else's too (협동: what is open and cleared there is his; his progress in a code would have been
+## to have for good, 1.119.0)
+static func _my_code() -> String: return SaveCode.encode(Store.stored()) if Store.away else SaveCode.encode(Store.save, Store.money_lock, Store.ivory_lock, Store.own_lock)
 
 var last_link := ""   # (the checks read which page was opened)
 func _send_mail(how: String) -> void:
@@ -3826,7 +3830,7 @@ func show_result(kind: String) -> void:
 		(ov.loot as Label).text = "토벌 보상 · " + " · ".join(PackedStringArray(game.spoils.map(func(r): return RaidLoot.line(r)))) + "\n보관 중 · " + " · ".join(PackedStringArray(have)) + " · 명성 주화 %d · 연금술 공방에서 연성과 외형" % int(d.coins)
 	if clear_ and Weapons.LIST.has(str(st.get("prize", ""))):   # a boss's chest gave you a new gun: said first
 		var PW: Dictionary = Weapons.LIST[str(st.prize)]; ov.best_head = "보물상자 · 새 총 %s %s 획득 · " % [PW.model, PW.name] + str(ov.best_head)
-	if clear_ and bool(st.get("saber", false)): ov.best_head = "광선검 획득 · 1-3의 결투에서 씁니다 · " + str(ov.best_head)   # (1-1's, the first time, 1.107.0)
+	if clear_ and bool(st.get("saber", false)): ov.best_head = "광선검 획득 · " + ("" if Store.away else "1-3의 결투에서 씁니다 · ") + str(ov.best_head)   # (1-1's, the first time, 1.107.0)
 	var law: Dictionary = st.get("law", {}) if clear_ else {}; law_ui.on_result(law)   # (stage 6's law: how far its run is, a line of its own there only when it has something to say, 1.101.0)
 	var co: bool = Coop.crew != null   # (협동: back to the room together; who used how many coins, whose the money is)
 	(ov.b1 as Button).visible = not co; (ov.b2 as Button).visible = not co; (ov.with as Label).visible = co

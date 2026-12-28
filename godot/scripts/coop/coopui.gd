@@ -16,7 +16,7 @@ const LINES := {"live": "다른 곳에 있는 친구도, 같은 네트워크에 
 	"none": "인터넷 서버에 연결하지 못했어요 · 지금은 같은 네트워크에 있는 친구만 들어올 수 있어요", "": "같은 네트워크에 있는 친구가 이 번호로 들어올 수 있어요"}
 const RULES := ["방장의 게임을 함께 깹니다. 깬 기록과 깨서 번 돈은 방장의 게임에만 남고, 함께한 사람의 진행은 그대로입니다",
 	"적의 수와 체력이 함께 늘어납니다 · 2명 1.5배 · 3명 2배 · 4명 2.5배 · 깨서 얻는 돈은 혼자 깰 때와 같습니다",
-	"아군끼리는 다치지 않습니다. 로켓런처의 폭발만 아군도 다칩니다", "코인은 쓴 사람만 일으킵니다. 돈과 코인과 주인공은 저마다 자기 것으로 하고, 스테이지 사이에는 내무반에서 서로 건넬 수 있습니다"]
+	"아군끼리는 다치지 않습니다. 로켓런처의 폭발만 아군도 다칩니다", "코인은 쓴 사람만 일으킵니다. 총과 돈과 코인과 주인공은 저마다 자기 것으로 하고, 스테이지 사이에는 내무반에서 돈과 코인을 서로 건넬 수 있습니다"]
 
 var ui: Ui
 var root: Control = null; var body: VBoxContainer; var foot: Container; var code: Label; var title: Label
@@ -151,7 +151,7 @@ func _room() -> void:
 	for i in Coop.MOST:
 		body.add_child(_seat(i))
 		if i == to: body.add_child(_giving())
-	body.add_child(ui.lbl("돈과 코인은 저마다 자기 것입니다. 쓰지 않은 것은 자기 게임에 그대로 남습니다 · 출동한 뒤에는 서로 건넬 수 없습니다", ui.f_body, 12, Ui.STEEL, true))
+	body.add_child(ui.lbl("총과 돈과 코인은 저마다 자기 것입니다. 쓰지 않은 돈과 코인은 자기 게임에 그대로 남습니다 · 출동한 뒤에는 서로 건넬 수 없습니다", ui.f_body, 12, Ui.STEEL, true))
 	var more: Array = [["상점", "ghost", func() -> void: ui.shop_ctx = Coop.stage; ui.open_sub("shop"), "shop"]] if not Store.is_toy(Coop.stage) else []
 	more += [["무기 편성", "ghost", func() -> void: ui.open_sub("loadout"), "loadout"], ["코인 상점", "ghost", ui.open_coins, "coins"]]
 	var out: Array = [["방 닫기" if Coop.host else "방 나가기", "ghost", func() -> void: Coop.leave(); render(), "leave"]] + ([["돌아가기", "ghost", ui.close_sub, "back"]] if camp() != null else [["내무반으로", "ghost", func() -> void: Coop.m.co.to_camp(), "camp"], ["메인메뉴", "ghost", ui.close_sub, "back"]])
@@ -276,16 +276,17 @@ func shuts(what: String) -> bool:
 	match what:
 		"go": open(); return true
 		"account": ui.notice("협동 방에서는 계정을 바꿀 수 없어요 · 방을 나간 뒤에 열어 주세요"); return true
+		"save": ui.notice("협동 방에서는 진행 상황을 불러오거나 초기화할 수 없어요 · 방을 나간 뒤에 해 주세요"); return true   # (1.119.0: it would be laid over the host's, or under him)
 	return false
 ## 작전 포기, asked
 func quit_text() -> String:
 	if Coop.host: return "지금 포기하면 모두의 작전이 끝나고 내무반으로 돌아갑니다. 이번 작전에서 번 돈은 잃습니다."
-	return "지금 나가면 방에서 나갑니다. 남은 사람들은 계속 싸웁니다. 내 돈과 코인은 내 게임에 그대로 있습니다."
+	return "지금 나가면 방에서 나갑니다. 남은 사람들은 계속 싸웁니다. 내 총과 돈과 코인은 내 게임에 그대로 있습니다."
 ## the result sheet: who used how many coins, and whose the money is
 func result_line(clear: bool) -> String:
 	var L: Array = Coop.crew.coins(); var all := 0; var l := PackedStringArray(); var kept: bool = Coop.host and clear and int(ui.game.stats.get("rank", -1)) >= 0   # (among the records under it: its row there says who)
 	for a: Array in L: all += int(a[1]); l.push_back("%s %d개" % a)
-	return ("" if kept else "코인 · " + " · ".join(l) + " · 모두 %d개" % all) + ("" if kept or not clear else "\n") + ("깬 기록과 번 돈은 %s의 게임에 남습니다" % Coop.who(0) if clear else "")
+	return ("" if kept else "코인 · " + " · ".join(l) + " · 모두 %d개" % all) + ("" if kept or not clear else "\n") + ("%s %s의 게임에 남습니다" % ["깬 기록과 번 돈, 보물상자에서 얻은 것은" if ui.game.stats.has("prize") or ui.game.stats.has("saber") else "깬 기록과 번 돈은", Coop.who(0)] if clear else "")
 ## a record's row, with who was in it under it: each one's coins
 func names_under(row: PanelContainer, key: String, e: Dictionary) -> void:
 	var L := Store.crew_of(key, e)

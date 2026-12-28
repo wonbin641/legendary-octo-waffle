@@ -394,49 +394,47 @@ func progress() -> Dictionary:
 	return p
 
 # ---------------- 협동: in another's game (1.112.0, Coop) ----------------
-## The owner's C-35 and C-38 (1.118.0): a game is its owner's alone, and so is a bag. In somebody's room you play on a copy of his
-## progress (visit), of which nothing is written here nor goes to the account, with what is your own: your money and your coins,
-## your armour and what you have rented (BAG). What you spend there is gone from your own game, what you buy or are handed there is
-## yours, and as you leave you have your own progress back as it was (come_home). The bag is written into your own save each time
-## it changes (stored), so a computer that dies in the middle loses nothing. (Until 1.117.0 you had there what the host had handed
-## you, and what was left of it went back to him: the owner has taken that back)
+## The owner's C-35, C-38 (1.118.0) and C-40 (1.119.0): a game is its owner's alone, and so is a bag. In somebody's room you play on a
+## copy of his progress (visit), of which nothing is written here nor goes to the account, with what is your own: your money and your
+## coins, your guns, as you have fitted them out, painted them and laid them out ("팀원들은 총도 자기데이터에서 가져오게된다"), stage 5's
+## toys in your order, your armour and what you have rented (BAG). What you spend there is gone from your own game, what you buy, are
+## handed or change about your guns there is yours, and as you leave you have your own progress back as it was (come_home). A gun out of a
+## boss's chest is the host's, as the stage is: in your hands till it is over, never among yours (Game.open_chest). The bag is written into
+## your own save each time it changes (stored), so a computer that dies in the middle loses nothing. (Until 1.117.0 you had there what
+## the host had handed you, and what was left of it went back to him: the owner has taken that back. Until 1.118.0 you had his guns)
 var away := false
 var home := {}
-var _host_dev := false; var _own_set := {}
-const GUESTS := ["mode", "top", "cleared", "owned", "law", "custom", "best", "flak", "toys", "loadout", "asl", "raid"]   # what of the host's progress the others play on
-const BAG := ["money", "items", "rented"]   # ...and what of their own (the coins, and the money bought, are in the coin record: own)
+var _own_set := {}
+const GUESTS := ["mode", "top", "cleared", "law", "best", "flak", "asl", "raid"]   # what of the host's progress the others play on
+const BAG := ["money", "items", "rented", "owned", "loadout", "custom", "toys"]   # ...and what of their own (the coins, and the money bought, are in the coin record: own)
 const STAGE_SET := ["toyMode", "realmMode", "altarMode", "raidDiff"]   # ...and of his settings what a stage goes by
 ## the player's own save, wherever he plays
 func own() -> Dictionary: return home if away else save
 func for_guests() -> Dictionary:
-	var d := {"dev": bool(settings.get("dev", false))}
+	var d := {}
 	for k in GUESTS:
 		if save.has(k): d[k] = save[k].duplicate(true) if save[k] is Dictionary or save[k] is Array else save[k]
 	return d
 func visit(d: Dictionary) -> void:
-	var again := away; var was := save
-	if not again: home = save; away = true
+	var was := save
+	if not away: home = save; away = true
 	var s := save0()
 	for k in GUESTS:
 		if d.has(k): s[k] = d[k]
-	for k in BAG: s[k] = was[k].duplicate(true) if was[k] is Dictionary or was[k] is Array else was[k]
-	if again:   # (what you put in your hands stays through the evening)
-		for k in ["loadout", "toys"]: s[k] = was[k]
-	save = s; _host_dev = bool(d.get("dev", false)); fix_save()
-	if not again:   # (the host's weapon layout, and what you have rented into its empty slots)
-		for id in save.rented:
-			var i: int = (save.loadout as Array).find(null)
-			if i >= 0 and not (save.loadout as Array).has(id): save.loadout[i] = id
+	for k in BAG:
+		if was.has(k): s[k] = was[k].duplicate(true) if was[k] is Dictionary or was[k] is Array else was[k]
+	save = s; fix_save()
 ## your own save as it is to be kept: as you left it, with the bag as it is now (in a stage: as you came into it)
 func _with_bag() -> Dictionary:
 	var o := home.duplicate()
 	for k in BAG: o[k] = save[k].duplicate(true) if save[k] is Dictionary or save[k] is Array else save[k]
 	if money_lock != null: o.money = maxi(0, mini(int(save.money), int(money_lock)))
 	if ivory_lock != null: o.items.ivory = maxi(0, mini(int(save.items.ivory), int(ivory_lock)))
+	if own_lock != null: o.owned = (save.owned as Array).filter(func(id): return own_lock.has(id)); o.loadout = layout_without(o.loadout, gained())
 	return o
 func come_home() -> void:
 	if not away: return
-	save = _with_bag(); home = {}; away = false; _host_dev = false; money_lock = null; ivory_lock = null; own_lock = null
+	save = _with_bag(); home = {}; away = false; money_lock = null; ivory_lock = null; own_lock = null
 	for k in _own_set:
 		if _own_set[k] == null: settings.erase(k)
 		else: settings[k] = _own_set[k]
@@ -1009,7 +1007,7 @@ func next_stages(n: int) -> Array:
 
 ## which guns you may carry this stage: the pistol, guns you own for good, what you rented, or everything in developer mode
 func gun_available(id: String, bonus := []) -> bool:
-	return id == "pistol" or (_host_dev if away else settings.dev) or save.owned.has(id) or save.rented.has(id) or bonus.has(id)
+	return id == "pistol" or settings.dev or save.owned.has(id) or save.rented.has(id) or bonus.has(id)
 
 static func won(n) -> String:
 	var s := str(int(n)); var out := ""
