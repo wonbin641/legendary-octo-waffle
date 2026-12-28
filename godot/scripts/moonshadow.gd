@@ -122,7 +122,7 @@ stencil_mode read, compare_greater, 2;   // (as the other's)
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 uniform sampler2D shadow_map : filter_nearest;
 uniform mat4 shadow_clip;
-uniform float map_size = 1024.0; uniform float flip = 0.0;
+uniform float map_size = 1024.0; uniform float flip = 0.0; uniform float strength = 1.0;   // (World.shade_from)
 uniform vec3 moon_dir; uniform vec3 moon_col; uniform vec3 hemi_sky; uniform vec3 hemi_ground;
 uniform vec4 lamp_pos[10]; uniform vec3 lamp_col; uniform float lamp_range = 26.75; uniform float lamp_atten = 0.82;
 uniform vec3 fill_dir = vec3(0.0, 1.0, 0.0); uniform vec3 fill_col = vec3(0.0);
@@ -153,6 +153,7 @@ vec3 shade(vec2 suv, vec2 vsize, mat4 ipm, mat4 iv) {
 	if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0 || z > 1.0) return vec3(1.0);
 	float t = 1.0 / map_size; vec2 g = uv * map_size - 0.5; vec2 f = fract(g); uv = (floor(g) + 0.5) * t;
 	float v = mix(mix(lit(uv, z), lit(uv + vec2(t, 0.0), z), f.x), mix(lit(uv + vec2(0.0, t), z), lit(uv + vec2(t), z), f.x), f.y);
+	v = mix(1.0, v, strength);
 	if (v >= 0.999) return vec3(1.0);
 	vec3 base = mix(hemi_ground, hemi_sky, 0.5 * n.y + 0.5) + fill_col * max(dot(n, fill_dir), 0.0);
 	for (int i = 0; i < 10; i++) {
@@ -190,7 +191,7 @@ uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 uniform sampler2D screen_tex : hint_screen_texture, filter_nearest;
 uniform sampler2D shadow_map : filter_nearest;
 uniform mat4 shadow_clip;
-uniform float map_size = 2048.0;
+uniform float map_size = 2048.0; uniform float strength = 1.0;   // (World.shade_from)
 uniform float flip = 0.0;
 uniform vec3 moon_dir; uniform vec3 moon_col;
 uniform vec3 hemi_sky; uniform vec3 hemi_ground;
@@ -234,6 +235,7 @@ vec4 shade(vec2 suv, vec2 vsize, mat4 ipm, mat4 iv) {
 		+ mix(lit(uv + vec2(-t, 0.0), z), lit(uv + vec2(2.0 * t, 0.0), z), f.x) + mix(lit(uv + vec2(-t, t), z), lit(uv + vec2(2.0 * t, t), z), f.x)
 		+ mix(lit(uv + vec2(0.0, -t), z), lit(uv + vec2(0.0, 2.0 * t), z), f.y) + mix(lit(uv + vec2(t, -t), z), lit(uv + vec2(t, 2.0 * t), z), f.y)
 		+ mix(mix(lit(uv + vec2(-t, -t), z), lit(uv + vec2(2.0 * t, -t), z), f.x), mix(lit(uv + vec2(-t, 2.0 * t), z), lit(uv + vec2(2.0 * t, 2.0 * t), z), f.x), f.y)) / 9.0;
+	v = mix(1.0, v, strength);
 	if (v >= 0.999) return vec4(0.0);
 	vec3 H = mix(hemi_ground, hemi_sky, 0.5 * n.y + 0.5);
 	vec3 Li = vec3(0.0);

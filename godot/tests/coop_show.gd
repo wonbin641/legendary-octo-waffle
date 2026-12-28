@@ -1,8 +1,9 @@
 extends Node
 ## 협동's screens to look at (1.112.0): the door, the room as the host and as a guest see it, what the menus say while a room is
-## open, a fight with three made-up friends in it, its result and its records; no other copy of the game is needed (the seats are
-## filled in by hand). Pictures and what Ui.audit finds at each size:
-##   xvfb-run -a -s "-screen 0 1400x900x24" godot --path godot --rendering-driver opengl3 res://tests/coop_show.tscn -- --out=/tmp/p [--only=door,room,guest,fight] [--sizes=1280x720]
+## open, a fight with three made-up friends in it, its result and its records, the 내무반 between two stages with them in it (camp, 1.118.0)
+## and the coin shop as it stands open to somebody in a friend's room (shop, 1.118.0: the game's money, a gift for one of them, the history;
+## the checks' stand-in for the account server sells); no other copy of the game is needed (the seats are filled in by hand). Pictures and what Ui.audit finds at each size:
+##   xvfb-run -a -s "-screen 0 1400x900x24" godot --path godot --rendering-driver opengl3 res://tests/coop_show.tscn -- --out=/tmp/p [--only=door,room,fight,camp,shop] [--sizes=1280x720]
 var main: Node3D; var out := "/tmp/coop"; var only := PackedStringArray(); var sizes := ["1280x720", "915x412", "1920x1080"]; var bad := 0
 
 func _ready() -> void:
@@ -16,6 +17,8 @@ func _ready() -> void:
 	main.command("gfx low")
 	if _is("door"): await _door()
 	if _is("room"): await _room()
+	if _is("camp"): await _camp()
+	if _is("shop"): await _shop()
 	if _is("fight"): await _fight()
 	print("COOP SHOW: %s" % ("ok" if bad == 0 else "%d wrong" % bad)); get_tree().quit(1 if bad else 0)
 
@@ -36,12 +39,42 @@ func _door() -> void:
 func _seats(k: int, host: bool) -> void:
 	Coop.state = "room"; Coop.host = host; Coop.me = 0 if host else 1; Coop.code = "482913"; Coop.stage = 6
 	for i in 4:
-		Coop.seats[i] = null if i >= k else {"name": ["봉준서", "김일병", "박상병네내무반", "이병장"][i], "hero": "man", "ready": i != 2, "money": [0, 15000, 0, 1230000][i], "coin": [0, 2, 0, 1][i], "most": 0, "id": 100 + i, "used": 0}
+		Coop.seats[i] = null if i >= k else {"name": ["봉준서", "김일병", "박상병네내무반", "이병장"][i], "hero": "man", "ready": i != 2, "money": [0, 15000, 0, 1230000][i], "coin": [0, 2, 0, 1][i], "id": 100 + i, "used": 0}
 func _room() -> void:
 	for a: Array in [["host", 4, true, 6], ["host1", 1, true, 6], ["guest", 3, false, 6], ["wood", 3, true, 10], ["caldera", 4, false, 16], ["plain", 4, true, 11], ["road", 4, true, 13], ["road1", 3, false, 13]]:
 		_seats(a[1], a[2]); Coop.stage = a[3]; Coop.people = "orc" if a[3] in [13, 16] and not a[2] else ""; Coop.raid = "nightmare"; Store.save.law = {"race": "dwarf", "done": []} if a[3] in [11, 13] else Law.blank(); main.ui.coop.open(); main.ui.coop.render(); await _wait(2); await _all(str(a[0]))
 	main.ui.close_sub(); main.ui.refresh_menu(); await _wait(2); await _all("menu"); Coop.state = ""; Coop.seats = [null, null, null, null]
 
+## the 내무반 between two stages: one friend right before you, one further up the aisle, one still at his result
+func _there(s: int, at: Vector3, yaw: float) -> void:
+	var b := PackedByteArray(); b.resize(3 + Friend.SIZE); Friend.put_at(b, 3, at); b.encode_s16(9, roundi(yaw * 10000.0)); b.encode_u16(15, Friend.GROUND | Friend.NONE); b.encode_u8(19, 255); b.encode_u8(3 + CoopCamp.HOME, 1); main.co.camp.heard(s, b)
+func _camp() -> void:
+	_seats(4, true); Coop.m = main; Coop.seats[1].hero = "woman"; Coop.seats[0].money = 184500; var t0 := Time.get_ticks_msec(); main.co.to_camp(); print("  into the 내무반: %d ms" % (Time.get_ticks_msec() - t0)); var pl: Player = main.player; var at := pl.pos; var fw := Vector3(0, 0, -1)
+	var hold := func(near: float) -> void:   # (near: how far up the aisle the first of them stands)
+		if main.co.camp != null: _there(1, at + fw * near + Vector3(-0.5, 0, 0), PI); _there(2, at + fw * 6.5 + Vector3(1.2, 0, 0), 2.6)
+	var shot := func(key: String, k: int, near: float) -> void:
+		for s: String in sizes:
+			var p := s.split("x"); get_window().size = Vector2i(int(p[0]), int(p[1]))
+			for i in k: hold.call(near); await _wait(1)
+			await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("%s-%s-%s.png" % [out, key, s])
+	await shot.call("camp", 12, 1.9); main.hudd.banner_t = 0.0; await _wait(30); await shot.call("campnear", 12, 1.9)
+	await _wait(10); await shot.call("campfar", 40, 5.0)
+	for i in 40: hold.call(1.9); await _wait(1)
+	main.press_key(KEY_E); main.ui.coop.g_won = 30000; main.ui.coop.g_coin = 2; main.ui.coop.render(); await _wait(6); await _all("camphand"); main.press_key(KEY_ESCAPE); await _wait(4); main.pause_game(); await _wait(6); await _all("camppause"); main.resume_game(); await _wait(4)
+	main.toggle_view(); main.hudd.hint_t = 0.0
+	for i in 40: hold.call(1.9); await _wait(1)
+	await shot.call("camp3", 12, 1.9); main.toggle_view(); Coop.leave(); await _wait(4)
+## (nothing of it leaves this copy: Cloud.transport is the stand-in's)
+func _shop() -> void:
+	var srv = load("res://tests/run.gd").Accounts.new(); srv.shop = "live"; srv.clock_t = int(Time.get_unix_time_from_system()); var u: Ui = main.ui; u.opener = func(_url: String) -> void: pass
+	Cloud.store_key = "coop_show"; Cloud.base = "http://check"; Cloud.transport = srv.handle; Cloud._forget(); Store.settings.shopCur = "KRW"; Store.fix_save(); await Cloud.sign_up("kim_ilbyeong", "pass word 1"); await Cloud.sign_out(); Store.fix_save(); await Cloud.sign_up("bong_junseo", "pass word 1")
+	var paid := func(o: String, n: int, kind: String, to := "") -> void: await Cloud.order(o, n, "KRW", kind, to); srv.pay(o, int(Time.get_unix_time_from_system()) - 60); await Cloud.order_state(o)
+	await paid.call("y7" + "1".repeat(24), 150000, "cash"); await paid.call("y7" + "2".repeat(24), 10, "coin"); await paid.call("y7" + "3".repeat(24), 50000, "cash", "kim_ilbyeong"); Store.take_in(12000, 2, "이병장"); Store.hand_over(2000, 1, "김일병")
+	_seats(4, false); Coop.accounts = {0: "kim_ilbyeong", 2: "", 3: "lee_byeongjang"}; Coop.seats[0].name = "김일병"; Coop.seats[1].name = "봉준서"
+	u.open_coins(); await _wait(8); await _all("shopcoin"); u.cs_kind = "cash"; u.render_coins(); await _wait(4); await _all("shopwon")
+	u.cs_gift = true; u.cs_to = {"id": "kim_ilbyeong", "name": "김일병", "seat": 0}; u.render_coins(); await _wait(4); await _all("shopgift")
+	await u._coins_buy(Ui.CASH_PACKS[1]); await _wait(4); await _all("shopwait"); u._coins_stop(""); u.open_coinlog(); await _wait(6); await _all("shoplog"); u.cl_tab = "all"; u.render_coinlog(); await _wait(4); await _all("shoplogall")
+	u.close_sub(); Coop.state = ""; Coop.seats = [null, null, null, null]; Cloud._forget(); Cloud.mute()
 ## a fight with three friends who are only drawn: one beside you, one lying there, one behind you
 func _fight() -> void:
 	_seats(4, true); Coop.stage = 1

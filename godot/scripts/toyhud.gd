@@ -112,7 +112,7 @@ func overtime() -> bool: return m.game.tm != null and m.game.tm.mode.get("overti
 func cells() -> Array:
 	var g: Game = m.game
 	if g.tm != null: return g.tm.mode.hud_cells()
-	return [["스테이지", Store.STAGE_TAG[g.stage], K.YELLOW], ["처치", "%d / %d" % [g.kills + g.calm, g.goal], K.INK], ["가방", Store.won(Store.save.money), K.INK]]
+	return [["스테이지", Store.STAGE_TAG[g.stage], K.YELLOW], ["처치", "%d / %d" % [g.kills + g.calm, g.goal], K.INK], ["가방", Store.won(Store.purse()), K.INK]]
 
 ## the touch map button on stage 5 is the little map itself: where it lies (top right, as the button; never so tall it
 ## reaches the round buttons)

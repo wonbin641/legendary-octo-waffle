@@ -247,6 +247,7 @@ func game(e: Enemies.Foe, l: Array) -> void: if c.live and c.keeps(e): say(["gam
 ## her shell's share is gone by a blow dealt here: she is to part on every copy, though a hair of her health were left there
 var _due := -1
 func struck(e: Enemies.Foe) -> void: if e.type == "matryoshka" and bool(e.k.split_due) and _due != int(e.k.s): _due = int(e.k.s); say(["due", e.nid, _due])
+func life(e: Enemies.Foe) -> int: return int(e.k.s) if e.type == "matryoshka" else -1   # (1.118.0: till then a friend's shot at the last doll, told as she had parted here, came off the next)
 func settled(e: Enemies.Foe) -> void: if e.type == "matryoshka" and int(e.k.s) < 4: e.hp = maxf(e.hp, KsMatryoshka._floor(e, int(e.k.s))) if not bool(e.k.split_due) else KsMatryoshka._floor(e, int(e.k.s))
 ## whether she is up and fighting here; still coming to it (awaking, climbing out of the last), she is there now: her keeper's copy is past it
 func up_(e: Enemies.Foe) -> bool:

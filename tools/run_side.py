@@ -14,7 +14,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, 'godot', 'tests', 'run.gd')
 # 묶음이 걸리는 시간(초; 이 컨테이너에서 넷을 함께 돌렸을 때). 여기 없는 것은 15로 봅니다
 GUESS = {'body': 200, 'law': 120, 'colossus': 90, 'duel': 75, 'pc': 60, 'endless': 50, 'airbase': 60, 'battery': 60, 'ground': 60, 'goals': 40, 'ascreens': 40, 'gscreens': 40, 'elder': 40,
-         'rampart': 30, 'ship': 30, 'finest': 30, 'singung': 30, 'grades': 30, 'living': 40, 'closing': 60, 'rhino': 30}
+         'rampart': 30, 'ship': 30, 'finest': 30, 'singung': 30, 'grades': 30, 'living': 40, 'closing': 60, 'rhino': 30,
+         'kwar': 160, 'ksea': 47, 'kdesk': 27, 'ksky': 22, 'kroster': 20, 'palace': 20, 'kend': 9, 'barracks': 8, 'kruin': 8, 'bossfacts': 165, 'kbook': 6, 'kmusic': 5, 'kmap': 3, 'kmen': 3}
 
 
 def blocks():

@@ -7,11 +7,20 @@
 // {device: coins}); a game that knows nothing of them (the Android app 1.81.0, a computer still on 1.85) sends its save without,
 // and then the server keeps the ones it had.
 //
-//   GET  /shop                                -> 200 {open, test, why, packs}   (the token optional: a tester's shop opens in test mode)
-//   POST /shop/order {o, n, cur}              -> 201 {o, url}   403 shut   409 taken   429 wait   400 bad   (signed in; o: the game's new id)
-//   GET  /shop/order/<o>                      -> 200 {state, n, buy, tbuy}   404   (signed in, the order's own account)
+// Since 1.118.0 (the owner's C-38) the game's own money is sold too, and either can be a gift: "이제 게임내 원화도 실제 돈으로 살수 있다.
+// 비율은 100대1이고 달러는 코인과 똑같이 1달러에 1500원으로치니까 인게임 15만원이다. … 그리고 결제할 때선물하기 기능도있다. 가격은 같다." Money
+// bought is the account's as coins are: orders of kind 'cash' (coins and kept then in the game's won), in the save's coin record as
+// cash {order: won} (tcash for test payments), what is used of it counted by the game (cspent, tcspent). It is money of the game's
+// only, never paid out. A gift: the order's user is who gets it, payer who paid.
+//
+//   GET  /shop                                -> 200 {open, test, why, packs, cash}   (the token optional: a tester's shop opens in test mode)
+//   POST /shop/order {o, n, cur, kind, to}    -> 201 {o, url}   403 shut / test   404 who   409 taken   429 wait   400 bad   (signed in; o: the
+//                                                game's new id; kind "coin" (or none) or "cash", n its coins or won; to: a gift, for this id)
+//   GET  /shop/order/<o>                      -> 200 {state, n, kind, to, buy, tbuy, cash, tcash}   404   (signed in, who gets it or who pays; the
+//                                                maps are the asker's own)
 //   GET  /shop/orders                         -> 200 {orders: [{o, n, kept, cur, amount, test, state, paid, back}]}   (signed in: the coin
-//                                                history's purchases, 1.91.0, the newest first)
+//                                                history's purchases, 1.91.0, the newest first: the coins this account holds)
+//   GET  /shop/orders?v=2                     -> the same with {kind, gift, who}: money too, gifts given ("to") and got ("from"; 1.118.0)
 //   GET  /pay?o=<o>                           -> the payment page: what is bought, for how much, who sells, and Toss's window
 //   GET  /pay/done?paymentKey&orderId&amount  -> confirmed here; the page says how it went
 //   GET  /pay/fail?code&message&orderId       -> the page says why
@@ -29,10 +38,20 @@ export const PACKS = [
   { n: 100, krw: 50000, usd: "33.33" },
 ];
 const PACK = Object.fromEntries(PACKS.map((p) => [p.n, p]));
+// the game's money (1.118.0, the owner's C-38: 100 won in the game a won, and a dollar 1,500 won as with the coins, so 150,000)
+export const CASH = [
+  { w: 50000, krw: 500, usd: "0.33" },
+  { w: 150000, krw: 1500, usd: "1.00" },
+  { w: 500000, krw: 5000, usd: "3.33" },
+  { w: 1500000, krw: 15000, usd: "10.00" },
+  { w: 5000000, krw: 50000, usd: "33.33" },
+];
+const CASH_PACK = Object.fromEntries(CASH.map((p) => [p.w, p]));
 export const ORDER_RE = /^y7[0-9a-f]{24}$/;   // the game makes it: y7 and 12 random bytes
 const PKEY_RE = /^[A-Za-z0-9_-]{8,200}$/;
 const ORDER_TTL = 3600;            // an order is paid within an hour of being made, or not at all
 const BUY_KEEP = 64;               // orders a save lists one by one; the older ones added up under "_"
+const CASH_KEEP = 16;              // the same of the game's money (1.118.0)
 const ORDERS_SHOWN = 500;          // orders the coin history is sent (1.91.0), the newest
 const ORDER_LIMIT = [20, 3600];    // orders an account makes in an hour
 const TOSS = "https://api.tosspayments.com";
@@ -89,27 +108,30 @@ const one = (env, id) => env.DB.prepare("SELECT * FROM orders WHERE id = ?1").bi
 // ---------- the account's bought coins, in its save ----------
 // {buy, tbuy}: the paid orders {order: coins}, the oldest past BUY_KEEP added up under "_". buy: bought with live keys (real money),
 // always. tbuy: bought with test keys, only while the keys are test keys; counted and used apart (tspent), so that when the shop
-// goes live the test coins simply go, and the ones a tester used never eat into coins bought with money. null: the orders could
+// goes live the test coins simply go, and the ones a tester used never eat into coins bought with money. {cash, tcash}: the same of
+// the game's money (1.118.0). What somebody else paid for is in it as well: it is the account's that got it. null: the orders could
 // not be read (the save is then left as it is, the game's copy standing)
 export async function paidMap(env, id) {
   try {
-    const rows = (await env.DB.prepare("SELECT id, kept, mode FROM orders WHERE user = ?1 AND kept > 0 ORDER BY created, id").bind(id).all()).results;
-    return { buy: fold(rows.filter((r) => r.mode === "live")), tbuy: shopMode(env) === "test" ? fold(rows.filter((r) => r.mode === "test")) : {} };
+    const rows = (await env.DB.prepare("SELECT id, kept, mode, kind FROM orders WHERE user = ?1 AND kept > 0 ORDER BY created, id").bind(id).all()).results;
+    const test = shopMode(env) === "test";
+    const of = (kind, mode, keep) => fold(rows.filter((r) => r.mode === mode && (r.kind === "cash") === (kind === "cash")), keep);
+    return { buy: of("coin", "live", BUY_KEEP), tbuy: test ? of("coin", "test", BUY_KEEP) : {}, cash: of("cash", "live", CASH_KEEP), tcash: test ? of("cash", "test", CASH_KEEP) : {} };
   } catch (e) {
     console.error("paidMap", String(e));
     return null;
   }
 }
-function fold(rows) {
+function fold(rows, keep) {
   const out = {};
   let old = 0;
-  const cut = rows.length > BUY_KEEP ? rows.length - (BUY_KEEP - 1) : 0;
+  const cut = rows.length > keep ? rows.length - (keep - 1) : 0;
   rows.forEach((r, i) => { if (i < cut) old += r.kept; else out[r.id] = r.kept; });
   if (old > 0) out._ = old;
   return out;
 }
 const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
-const PAID = ["buy", "tbuy"], USED = ["spent", "tspent"], KEEP = [...USED, "log", "t0"];
+const PAID = ["buy", "tbuy", "cash", "tcash"], USED = ["spent", "tspent", "cspent", "tcspent"], GIVEN = ["got", "gspent"], LISTS = ["log", "gifts"], KEEP = [...USED, ...GIVEN, ...LISTS, "t0"];
 // a save as it goes to a device: the account's bought coins in its coin record. With none bought the save stays as it was
 // (a "buy" the game sent is taken out: only the server says what was bought)
 export function putBuy(data, paid) {
@@ -126,12 +148,13 @@ export function putBuy(data, paid) {
 }
 // a save as it is written: the bought coins the server's (whatever the game sent), and the bought coins used kept from the save
 // before when the game sent none (an earlier game, which drops what it does not know); so too the coin history's own (1.91.0): log,
-// when coins were used and where, and t0, when the coins began
+// when coins were used and where, and t0, when the coins began; and what friends handed over in the 내무반 (1.118.0): got, how many coins
+// came that way, gspent, how many of those are used, and gifts, the list of it
 export function withPaid(data, before, paid) {
   if (!isObj(data)) return data;
   if (paid !== null) putBuy(data, paid);
   for (const k of KEEP) {
-    const old = before && isObj(before.coin) && (isObj(before.coin[k]) || (Array.isArray(before.coin[k]) && k === "log") || (k === "t0" && Number.isFinite(before.coin[k]))) ? before.coin[k] : null;
+    const old = before && isObj(before.coin) && (isObj(before.coin[k]) || (Array.isArray(before.coin[k]) && LISTS.includes(k)) || (k === "t0" && Number.isFinite(before.coin[k]))) ? before.coin[k] : null;
     if (!(isObj(data.coin) && k in data.coin) && old !== null && (typeof old !== "object" || Object.keys(old).length > 0)) {
       if (!isObj(data.coin)) data.coin = {};
       data.coin[k] = old;
@@ -139,9 +162,9 @@ export function withPaid(data, before, paid) {
   }
   return data;
 }
-// whether a save as the game sent it says how many bought coins were used (a game of 1.86.0 on) and when coins were used (the
-// coin history's log, 1.91.0), or the save before is needed
-export const saysUsed = (data) => isObj(data.coin) && [...USED, "log"].every((k) => k in data.coin);
+// whether a save as the game sent it says all that only the game knows (how many bought coins were used, 1.86.0; when, the coin
+// history's log, 1.91.0; the money bought and what friends handed over, 1.118.0), or the save before is needed
+export const saysUsed = (data) => isObj(data.coin) && [...USED, ...GIVEN, ...LISTS].every((k) => k in data.coin);
 
 // ---------- the requests ----------
 // tools: {who, take} from the accounts' own code (index.js). Returns a Response, or null for a path that is not the shop's
@@ -153,7 +176,7 @@ export async function shopRoute(req, env, m, path, url, body, t, tools) {
   }
   if (m === "GET" && path === "/shop/orders") {
     const me = await tools.who(req, env, t);
-    return me ? orderList(env, me) : json(401, { error: "auth" });
+    return me ? orderList(env, me, url.searchParams.get("v") === "2") : json(401, { error: "auth" });
   }
   if (m === "GET" && path.startsWith("/shop/order/")) {
     const me = await tools.who(req, env, t);
@@ -169,45 +192,61 @@ export async function shopRoute(req, env, m, path, url, body, t, tools) {
 // what the shop sells and whether this player may buy: why "" (open), "soon" (no keys yet; test keys and not a tester), "sign"
 function info(env, me) {
   const mode = shopMode(env), open = openFor(env, mode, me && me.id);
-  return json(200, { open, test: open && mode === "test", why: open ? "" : (mode === "live" ? "sign" : "soon"), packs: PACKS });
+  return json(200, { open, test: open && mode === "test", why: open ? "" : (mode === "live" ? "sign" : "soon"), packs: PACKS, cash: CASH });
 }
 
 async function makeOrder(req, env, me, body, t, tools) {
   const mode = shopMode(env);
   if (!openFor(env, mode, me.id)) return json(403, { error: "shut" });
-  const o = typeof body.o === "string" ? body.o : "", p = PACK[body.n], cur = body.cur === "USD" || body.cur === "KRW" ? body.cur : "";
-  if (!ORDER_RE.test(o) || !p || !Number.isInteger(body.n) || !cur) return json(400, { error: "bad" });
-  const w = await tools.take(env, t, [["order:" + me.id, ORDER_LIMIT]]);
+  const kind = body.kind === undefined || body.kind === "coin" ? "coin" : body.kind === "cash" ? "cash" : "";
+  const o = typeof body.o === "string" ? body.o : "", p = (kind === "cash" ? CASH_PACK : PACK)[body.n], cur = body.cur === "USD" || body.cur === "KRW" ? body.cur : "";
+  if (!ORDER_RE.test(o) || !kind || !p || !Number.isInteger(body.n) || !cur || !(body.to === undefined || typeof body.to === "string")) return json(400, { error: "bad" });
+  const w = await tools.take(env, t, [["order:" + me.id, ORDER_LIMIT]]);   // (each look for an account to give to is counted with it)
   if (w > 0) return json(429, { error: "wait", wait: w });
-  const r = await env.DB.prepare("INSERT INTO orders (id, user, coins, kept, cur, amount, mode, state, created, updated) VALUES (?1, ?2, ?3, 0, ?4, ?5, ?6, 'new', ?7, ?7) ON CONFLICT(id) DO NOTHING")
-    .bind(o, me.id, p.n, cur, amountOf(p, cur), mode, t).run();
+  // a gift (1.118.0): for another account that is there. (With test keys for a tester's only: nobody else is to have test coins)
+  const to = body.to === undefined ? "" : body.to.trim().toLowerCase(), gift = to !== "" && to !== me.id;
+  if (gift) {
+    if (!(await env.DB.prepare("SELECT id FROM users WHERE id = ?1").bind(to).first())) return json(404, { error: "who" });
+    if (!openFor(env, mode, to)) return json(403, { error: "test" });
+  }
+  const r = await env.DB.prepare("INSERT INTO orders (id, user, coins, kept, cur, amount, mode, state, created, updated, kind, payer) VALUES (?1, ?2, ?3, 0, ?4, ?5, ?6, 'new', ?7, ?7, ?8, ?9) ON CONFLICT(id) DO NOTHING")
+    .bind(o, gift ? to : me.id, body.n, cur, amountOf(p, cur), mode, t, kind, gift ? me.id : null).run();
   if (r.meta.changes !== 1) return json(409, { error: "taken" });
   return json(201, { o, url: new URL(req.url).origin + "/pay?o=" + o });
 }
 
 async function orderState(env, me, o, t) {
   if (!ORDER_RE.test(o)) return json(404, { error: "nope" });
-  let r = await env.DB.prepare("SELECT * FROM orders WHERE id = ?1 AND user = ?2").bind(o, me.id).first();
+  let r = await env.DB.prepare("SELECT * FROM orders WHERE id = ?1 AND (user = ?2 OR payer = ?2)").bind(o, me.id).first();
   if (!r) return json(404, { error: "nope" });
   if (r.state === "paying" && r.updated < t - 20 && shopMode(env) !== "off") r = await settle(env, r, t);   // (a confirmation not heard back: asked again)
   const paid = await paidMap(env, me.id);
-  return json(200, { state: r.state, n: r.coins, buy: paid && paid.buy, tbuy: paid && paid.tbuy });
+  return json(200, { state: r.state, n: r.coins, kind: r.kind, to: r.payer === me.id ? named(r.user) : "", ...(paid || Object.fromEntries(PAID.map((k) => [k, null]))) });
 }
 
 // the coin history's purchases (1.91.0, the owner's B-86: "언제 몇시 몇분 몇초에 코인을 샀고"): the account's orders ever paid, the
 // newest first, as many as ORDERS_SHOWN; those bought in a test only while the keys are test keys (as paidMap counts them). paid:
 // when it was paid (an order paid before 1.91.0 has only updated, its time then unless refunded since: then when it was made);
-// back: when it was refunded, kept the coins it still holds
-async function orderList(env, me) {
+// back: when it was refunded, kept the coins it still holds.
+// all (v=2, 1.118.0): the game's money too, and the gifts: gift "to" for one this account paid for (who: whose it is), "from" for one it
+// got (who: who paid; what it cost and how it was paid is theirs to see). A game before 1.118.0 is told of the coins it holds alone
+async function orderList(env, me, all) {
   const test = shopMode(env) === "test";
-  const rows = (await env.DB.prepare("SELECT id, coins, kept, cur, amount, mode, state, method, created, updated, paid FROM orders WHERE user = ?1 AND state IN ('paid', 'refunded') ORDER BY COALESCE(paid, updated) DESC, id LIMIT ?2")
+  const rows = (await env.DB.prepare(`SELECT id, user, payer, kind, coins, kept, cur, amount, mode, state, method, created, updated, paid FROM orders WHERE ${all ? "(user = ?1 OR payer = ?1)" : "user = ?1 AND kind = 'coin'"} AND state IN ('paid', 'refunded') ORDER BY COALESCE(paid, updated) DESC, id LIMIT ?2`)
     .bind(me.id, ORDERS_SHOWN).all()).results;
-  const orders = rows.filter((r) => r.mode === "live" || test).map((r) => ({
-    o: r.id, n: r.coins, kept: r.kept, cur: r.cur, amount: r.amount, test: r.mode === "test", state: r.state, method: r.method || "",
-    paid: Number.isInteger(r.paid) ? r.paid : (r.state === "paid" ? r.updated : r.created), back: r.state === "refunded" ? r.updated : null,
-  }));
+  const orders = rows.filter((r) => r.mode === "live" || test).map((r) => {
+    const gift = !r.payer ? "" : r.payer === me.id ? "to" : "from", x = {
+      o: r.id, n: r.coins, kept: r.kept, cur: r.cur, amount: r.amount, test: r.mode === "test", state: r.state, method: r.method || "",
+      paid: Number.isInteger(r.paid) ? r.paid : (r.state === "paid" ? r.updated : r.created), back: r.state === "refunded" ? r.updated : null,
+    };
+    if (!all) return x;
+    if (gift === "from") { x.amount = ""; x.method = ""; }
+    return { ...x, kind: r.kind, gift, who: gift === "to" ? named(r.user) : gift === "from" ? named(r.payer) : "" };
+  });
   return json(200, { orders });
 }
+// an account's id as it is told to another ("" once the account is deleted: forgetOrders)
+const named = (id) => (String(id).startsWith("-") ? "" : String(id));
 
 // ---------- the payment and its answer ----------
 // confirmed with Toss: the order taken first (two pages at once cannot both confirm it), the amount Toss is asked for the order's own
@@ -273,23 +312,24 @@ export async function shopSweep(env) {
   for (const r of stuck) await settle(env, r, t);
 }
 
-// what an account deleted leaves: its orders kept (the payments' record), under a name no new account can take
+// what an account deleted leaves: its orders kept (the payments' record), under a name no new account can take; so too the gifts it paid for
 export function forgetOrders(env, id, t) {
-  return env.DB.prepare("UPDATE orders SET user = '-' || user || '-' || ?2 WHERE user = ?1").bind(id, t);
+  return env.DB.prepare("UPDATE orders SET user = CASE WHEN user = ?1 THEN '-' || user || '-' || ?2 ELSE user END, payer = CASE WHEN payer = ?1 THEN '-' || payer || '-' || ?2 ELSE payer END WHERE user = ?1 OR payer = ?1").bind(id, t);
 }
 
 // ---------- the pages ----------
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const won = (n) => Number(n).toLocaleString("ko-KR") + "원";
 const priceText = (r) => (r.cur === "USD" ? "$" + Number(r.amount).toFixed(2) : won(r.amount));
-const nameOf = (r) => `국방온라인: 야르07 코인 ${r.coins}개`;   // (the game's name since 1.108.0; 야르 07 before)
+const goods = (r) => (r.kind === "cash" ? `게임 돈 ${won(r.coins)}` : `코인 ${r.coins}개`);
+const nameOf = (r) => `국방온라인: 야르07 ${goods(r)}`;   // (the game's name since 1.108.0; 야르 07 before)
 
 function page(env, status, title, inner, opts = {}) {
   const seller = sellerLines(env);
   const html = `<!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">${opts.refresh ? `<meta http-equiv="refresh" content="${esc(opts.refresh)}">` : ""}
-<title>${esc(title)} · 국방온라인: 야르07 코인</title>
+<title>${esc(title)} · 국방온라인: 야르07 코인 상점</title>
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
@@ -318,7 +358,8 @@ ${inner}
 </main>
 <footer>
 <p>결제는 토스페이먼츠가 처리해요. 이 페이지는 카드 번호 같은 결제 정보를 받지도 저장하지도 않아요.</p>
-<p>코인은 결제가 끝나면 바로 계정에 들어가요. 쓰지 않은 코인은 결제한 날부터 7일 안에 환불을 요청할 수 있어요(묶음의 일부를 썼으면 남은 만큼). 환불은 아래 연락처로 계정 아이디와 주문번호를 알려 주세요.</p>
+<p>코인과 게임 돈은 결제가 끝나면 바로 계정에 들어가요. 쓰지 않은 것은 결제한 날부터 7일 안에 환불을 요청할 수 있어요(일부를 썼으면 남은 만큼, 선물은 받은 사람이 쓰지 않은 만큼). 환불은 아래 연락처로 결제한 계정의 아이디와 주문번호를 알려 주세요.</p>
+<p>코인과 게임 돈은 게임 안에서만 쓰고, 진짜 돈으로 바꿀 수 없어요.</p>
 ${seller.map((s) => `<p>${esc(s)}</p>`).join("")}
 </footer></body></html>`;
   return new Response(html, {
@@ -332,7 +373,8 @@ ${seller.map((s) => `<p>${esc(s)}</p>`).join("")}
 
 function orderCard(r) {
   return `<div class="card">
-<div class="row"><span class="k">상품</span><span class="v">${esc(nameOf(r))}</span></div>
+<div class="row"><span class="k">상품</span><span class="v">${esc(nameOf(r))}</span></div>${r.payer ? `
+<div class="row"><span class="k">받는 사람</span><span class="v">${esc(named(r.user) || "지운 계정")}</span></div>` : ""}
 <div class="row"><span class="k">결제 금액</span><span class="big">${esc(priceText(r))}</span></div>
 <div class="row"><span class="k">결제 수단</span><span class="v">${r.cur === "USD" ? "PayPal (미국 달러)" : "카드 · 간편결제 (원화)"}</span></div>
 <div class="row"><span class="k">주문번호</span><span class="small">${esc(r.id)}</span></div>
@@ -348,18 +390,21 @@ async function payPage(req, env, url, t) {
     return page(env, 404, "주문을 찾지 못했어요", `<p>게임에서 로그인했는지 확인하고, 코인 상점에서 다시 눌러 주세요.</p>`);
   }
   if (r.state === "paid" || r.state === "refunded" || r.state === "check") return donePage(env, r);
-  if (r.state === "paying") return page(env, 202, "결제를 확인하는 중이에요", `${orderCard(r)}<p>잠시 뒤 게임에서 코인이 들어왔는지 확인해 주세요. 이 창은 닫아도 돼요.</p>`);
+  if (r.state === "paying") return page(env, 202, "결제를 확인하는 중이에요", `${orderCard(r)}<p>잠시 뒤 게임에서 들어왔는지 확인해 주세요. 이 창은 닫아도 돼요.</p>`);
+  if (!named(r.user)) return gonePage(env, r);
   if (r.state === "expired" || r.created < t - ORDER_TTL) return page(env, 410, "주문 시간이 지났어요", `<p>결제는 주문하고 한 시간 안에 할 수 있어요. 게임의 코인 상점에서 다시 눌러 주세요.</p>`);
   const mode = shopMode(env);
   if (mode !== r.mode) return page(env, 503, "지금은 결제할 수 없어요", `<p>상점이 잠시 닫혔어요. 나중에 게임의 코인 상점에서 다시 해 주세요.</p>`);
   const origin = url.origin;
   const cf = req.cf && typeof req.cf.country === "string" && /^[A-Z]{2}$/.test(req.cf.country) ? req.cf.country : "KR";
   const order = {
-    o: r.id, n: r.coins, cur: r.cur, amount: r.amount, key: String(env.TOSS_CLIENT_KEY), name: nameOf(r), en: `Military Service Online: Yarr07 Coins x${r.coins}`,
+    o: r.id, n: r.coins, cur: r.cur, amount: r.amount, key: String(env.TOSS_CLIENT_KEY), name: nameOf(r),
+    en: r.kind === "cash" ? `Military Service Online: Yarr07 In-game money ${Number(r.coins).toLocaleString("en-US")}` : `Military Service Online: Yarr07 Coins x${r.coins}`,
+    what: r.kind === "cash" ? "In-game money (used in the game only) for Military Service Online: Yarr07" : "In-game coins for Military Service Online: Yarr07",
     country: cf, success: origin + "/pay/done", fail: origin + "/pay/fail",
   };
   const lead = r.cur === "USD"
-    ? `<p>PayPal로 미국 달러로 결제해요.</p><p class="small">Pay ${esc(priceText(r))} (USD) with PayPal for ${esc(order.en)}. The coins go to your Military Service Online: Yarr07 account as soon as it is paid.</p>`
+    ? `<p>PayPal로 미국 달러로 결제해요.</p><p class="small">Pay ${esc(priceText(r))} (USD) with PayPal for ${esc(order.en)}. ${r.kind === "cash" ? "The in-game money goes" : "The coins go"} to ${r.payer ? `the account ${esc(r.user)}` : "your Military Service Online: Yarr07 account"} as soon as it is paid.</p>`
     : `<p>카드나 토스페이·카카오페이·네이버페이 같은 간편결제로 원화로 결제해요.</p>`;
   return page(env, 200, nameOf(r), `${mode === "test" ? `<div class="test">시험 결제예요. 실제로 돈이 나가지 않아요.</div>` : ""}
 ${orderCard(r)}
@@ -380,7 +425,7 @@ ${lead}
     var ask = { orderId: O.o, orderName: O.name, successUrl: O.success, failUrl: O.fail };
     if (O.cur === "USD") {
       ask.method = "FOREIGN_EASY_PAY"; ask.amount = { currency: "USD", value: Number(O.amount) };
-      ask.foreignEasyPay = { provider: "PAYPAL", country: O.country, products: [{ name: O.en, quantity: 1, unitAmount: Number(O.amount), currency: "USD", description: "In-game coins for Military Service Online: Yarr07" }] };
+      ask.foreignEasyPay = { provider: "PAYPAL", country: O.country, products: [{ name: O.en, quantity: 1, unitAmount: Number(O.amount), currency: "USD", description: O.what }] };
     } else {
       ask.method = "CARD"; ask.amount = { currency: "KRW", value: Number(O.amount) }; ask.card = { flowMode: "DEFAULT", useEscrow: false };
     }
@@ -395,12 +440,18 @@ ${lead}
 }
 
 function donePage(env, r) {
-  if (r.state === "refunded") return page(env, 200, "환불된 주문이에요", `${orderCard(r)}<p>이 주문은 취소되어 코인${r.kept > 0 ? ` ${r.kept}개만 남아` : "이 빠졌어"}요.</p>`);
+  const cash = r.kind === "cash";
+  if (r.state === "refunded") return page(env, 200, "환불된 주문이에요", `${orderCard(r)}<p>이 주문은 취소되어 ${cash ? "게임 돈" : "코인"}${r.kept > 0 ? ` ${cash ? won(r.kept) : r.kept + "개"}만 남아` : "이 빠졌어"}요.</p>`);
   if (r.state === "check") return page(env, 200, "결제를 확인하고 있어요", `${orderCard(r)}<p>결제 내용이 주문과 달라 상점 주인이 확인하고 있어요. 아래 연락처로 주문번호를 알려 주세요.</p>`);
+  if (r.payer) return page(env, 200, "선물했어요", `${orderCard(r)}
+<p class="ok">${esc(goods(r))}${cash ? "이" : "가"} ${esc(named(r.user) || "지운")} 계정에 들어갔어요.</p>
+<p>이 창을 닫고 게임으로 돌아가세요. 받는 사람의 게임에는 다음에 계정과 맞출 때 들어가요.</p>`);
   return page(env, 200, "결제가 끝났어요", `${orderCard(r)}
-<p class="ok">코인 ${r.coins}개가 계정에 들어갔어요.</p>
+<p class="ok">${esc(goods(r))}${cash ? "이" : "가"} 계정에 들어갔어요.</p>
 <p>이 창을 닫고 게임으로 돌아가세요. 게임의 코인 상점이 열려 있으면 바로 들어오고, 아니면 다음에 계정과 맞출 때 들어와요.</p>`);
 }
+// the account it is for has been deleted since the order was made: nothing is taken for it (1.118.0)
+const gonePage = (env, r) => page(env, 410, "받을 계정이 없어졌어요", `${orderCard(r)}<p>${r.payer ? "받는 사람이" : "주문한 뒤에"} 계정을 지웠어요. 결제하지 않았고, 돈은 나가지 않았어요.</p>`);
 
 async function payDone(req, env, url, t) {
   const pk = url.searchParams.get("paymentKey") || "", o = url.searchParams.get("orderId") || "", amt = url.searchParams.get("amount") || "";
@@ -411,9 +462,10 @@ async function payDone(req, env, url, t) {
   if (!sameAmount(amt, r.amount, r.cur)) return page(env, 400, "금액이 주문과 달라요", `${orderCard(r)}<p>결제하지 않았어요. 돈은 나가지 않았어요.</p>`);
   if (shopMode(env) !== r.mode) return page(env, 503, "지금은 결제할 수 없어요", `<p>상점이 잠시 닫혀 결제를 마치지 않았어요. 돈은 나가지 않았어요.</p>`);
   if (r.state !== "new" && r.state !== "failed" && r.state !== "paying") return page(env, 410, "주문 시간이 지났어요", `<p>돈은 나가지 않았어요. 게임의 코인 상점에서 다시 해 주세요.</p>`);
+  if (!named(r.user)) return gonePage(env, r);
   r = await confirm(env, r, pk, t);
   if (r.state === "paid" || r.state === "refunded" || r.state === "check") return donePage(env, r);
-  if (r.state === "paying") return page(env, 202, "결제를 확인하는 중이에요", `${orderCard(r)}<p>토스페이먼츠의 답을 아직 받지 못했어요. 잠시 뒤 게임에서 코인이 들어왔는지 확인해 주세요. 결제가 되지 않았으면 돈은 나가지 않아요.</p>`);
+  if (r.state === "paying") return page(env, 202, "결제를 확인하는 중이에요", `${orderCard(r)}<p>토스페이먼츠의 답을 아직 받지 못했어요. 잠시 뒤 게임에서 들어왔는지 확인해 주세요. 결제가 되지 않았으면 돈은 나가지 않아요.</p>`);
   return page(env, 402, "결제하지 못했어요", `${orderCard(r)}<p class="bad">${esc(failText(r.note))}</p><p><a class="btn" href="/pay?o=${esc(r.id)}">다시 결제하기</a></p>`);
 }
 

@@ -120,7 +120,7 @@ func _screens() -> void:
 	raid.guard = 74.0; main.game.kills = 93; main.game.finish(); main.game.stats.time = 372.0
 	await _on(8.0)
 	await snap.call("won"); main.to_menu(); await get_tree().process_frame; main.command("select 25"); await snap.call("board")
-	var fp: FinalPack = ui.final_ui; ui.open_sub("getting"); fp.got = 41400000; fp.size = 64700000; fp.state = FinalPack.GETTING; fp._paint(); await snap.call("getting"); fp._fail("a test"); await snap.call("failed"); fp.quit(); ui.back(); await get_tree().process_frame
+	var fp: StagePack = ui.pack_ui; ui.open_sub("getting"); fp.got = 41400000; fp.size = 64700000; fp.state = StagePack.GETTING; fp._paint(); await snap.call("getting"); fp._fail("a test"); await snap.call("failed"); fp.quit(); ui.back(); await get_tree().process_frame
 	main.command("brief 25"); await snap.call("brief"); ui.back(); await get_tree().process_frame; ui.cx_tab = "enemy"; ui.cx_st = Store.STAGE_TAG[25]; ui.open_sub("codex"); await snap.call("codex"); ui.back()
 	main.command("start 25"); main._go_play() if main.state != "playing" else null; _guns(false); await get_tree().process_frame
 	main.player.hp = 500.0; main.world.airbase.raid._cost(200.0, Vector3(80, 0, 0), 0.0); main.game.kills = 41; main.game.conts = 0; main.game.give_up() if main.game.cont_on else null

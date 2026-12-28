@@ -28,7 +28,7 @@ const RETRY := 15.0; const RETRY_MAX := 300.0   # the server not reached: again 
 
 ## "sign": signed in or out. "sync": a save has gone up, or could not. "ask": a choice to make. "applied": the account's
 ## progress is now this device's. "guest": signed out, the device starts again as a new player's (1.85.1; 1.85.0: the guest's own back). "busy":
-## working (the key, a request): progress has how far
+## working (the key, a request): progress has how far. "came": coins or money have come by orders this device had not seen (came)
 signal changed(what: String)
 
 var base := BASE
@@ -46,6 +46,7 @@ var own := false               # since signing in, the device's save is still it
                                # taken its place, nor has it gone up (only while the player is asked which progress)
 var _due := {}                 # signed out by the server under a stage in play: a new player's progress in the menu (_go_guest)
 var left_behind := false       # signed out by an earlier version with progress on the device: the player is asked once (clean_up)
+var came := {}                 # what has just come that way: the order's name -> [money and not coins, how many] (1.118.0: a friend's gift, or paid for elsewhere)
 var _wait := 0.0; var _fails := 0; var _applying := false; var _talking := false
 var _asks := 0; var _told := 0  # the requests that bring the coins bought, numbered as they go; the latest whose answer is in (_coin_merge)
 func _asked() -> int: _asks += 1; return _asks
@@ -385,9 +386,9 @@ static func mode_of(d: Dictionary) -> Array:
 	return [str(d.get("mode", "")), int(t) if (t is float or t is int) else 0]
 func _mode_merge(remote_data) -> bool:
 	if not (remote_data is Dictionary): return false
-	var mine := mode_of(Store.save); var theirs := mode_of(remote_data)
+	var o := Store.own(); var mine := mode_of(o); var theirs := mode_of(remote_data)   # (o: in a friend's game your own save, not the copy of his: 1.118.0, here and below)
 	if int(theirs[1]) > int(mine[1]) and Store.MODES.has(theirs[0]):
-		_applying = true; Store.save.mode = theirs[0]; Store.save.mode_t = theirs[1]; _line_up(); Store.persist(); _applying = false
+		_applying = true; o.mode = theirs[0]; o.mode_t = theirs[1]; _line_up(); Store.persist(); _applying = false
 		changed.emit("mode"); return false
 	return int(mine[1]) > int(theirs[1])
 ## the coins (1.80.0, Store.coin_merge): the account's and this device's records joined whichever progress is kept, nobody asked,
@@ -397,7 +398,7 @@ func _mode_merge(remote_data) -> bool:
 ## to (_asked); an answer overtaken on its way by a later one's leaves them as the later said
 func _coin_merge(remote_data, asked := 0) -> bool:
 	if not (remote_data is Dictionary): return false
-	var day := Store.today(); var theirs := Store.coin_fix(remote_data.get("coin"), day); var mine := Store.coin_fix(Store.save.get("coin"), day)
+	var day := Store.today(); var o := Store.own(); var theirs := Store.coin_fix(remote_data.get("coin"), day); var mine := Store.coin_fix(o.get("coin"), day)
 	if asked > 0:
 		if asked < _told:
 			for k in Store.PAID:
@@ -406,9 +407,19 @@ func _coin_merge(remote_data, asked := 0) -> bool:
 		else: _told = asked
 	var both := Store.coin_merge(mine, theirs)
 	if both != mine:
-		_applying = true; Store.save.coin = both; Store.persist(); _applying = false
+		_applying = true; o.coin = both; Store.persist(); _applying = false
 		changed.emit("coin")
+		if not own: _newly(mine, both)   # (just signing in: what the account has had all along is no news)
 	return both != theirs
+## the orders whose coins or money this device had not seen yet: bought on another device or after the game was shut, or by a friend
+## for this player (선물하기, 1.118.0)
+func _newly(was: Dictionary, now: Dictionary) -> void:
+	came = {}
+	for k in Store.PAID:
+		if Store._sum(now.get(k)) <= Store._sum(was.get(k)): continue   # (an old one only listed by its name again)
+		for n: String in now[k]:
+			if n != "_" and not (was.get(k, {}) as Dictionary).has(n): came[n] = [Store.MONEY.has(k), int(now[k][n])]
+	if not came.is_empty(): changed.emit("came")
 ## the progress of the mode to play to the top of the save (Store.align, 1.70.0), when the game is at rest: under a stage in play
 ## it goes on in the mode it began in, and the move waits for the 메인메뉴 (main.to_menu)
 func _line_up() -> bool:
@@ -444,8 +455,7 @@ func _missed() -> void:
 
 ## this device's progress up to the account: written there only if nobody else has written since this device last looked
 ## (or, forced, after the player chose this device's)
-func _push(force := false) -> void:
-	if Store.away: return   # (협동: what is in the save now is another's; here and below)
+func _push(force := false) -> void:   # (in a friend's game too, your own save as it stands: Store.stored, 1.118.0. What the account may have newer waits till you are out of it: refresh, _take)
 	_talking = true
 	var data: Dictionary = Store.stored().duplicate(true); var tok := token; var n := _asked()
 	var r := await _call("PUT", "/save", {"data": data, "base": rev, "force": force}, tok)
@@ -455,7 +465,7 @@ func _push(force := false) -> void:
 		200:
 			rev = int(r.json.get("rev", rev)); at = int(r.json.get("updated", at)); offline = false; _fails = 0
 			if r.json.get("coin") is Dictionary: _coin_merge({"coin": r.json.coin}, n)   # (the coin record as kept: the coins bought as the server says, 1.86.0)
-			dirty = not same(data, Store.stored()) or mode_of(data) != mode_of(Store.save) or Store.coin_mine(data.get("coin"), Store.today()) != Store.coin_mine(Store.save.get("coin"), Store.today())   # (the game may have saved again meanwhile, a mode been chosen or a coin used: that goes up next. The coins bought are the server's: not this device's to send)
+			dirty = not same(data, Store.stored()) or mode_of(data) != mode_of(Store.own()) or Store.coin_mine(data.get("coin"), Store.today()) != Store.coin_mine(Store.own().get("coin"), Store.today())   # (the game may have saved again meanwhile, a mode been chosen or a coin used: that goes up next. The coins bought are the server's: not this device's to send)
 			if force: ask = {}
 			_keep(); changed.emit("sync")
 		409:
@@ -513,11 +523,10 @@ func _on_saved() -> void:
 	if _fails == 0: _wait = 2.0   # a moment, so a run of saves goes up as one
 
 func _process(dt: float) -> void:
-	if Store.away: return
 	if not _due.is_empty() and not signed_in() and not busy and (not idle.is_valid() or idle.call()): _go_guest(_due); return
 	if not enabled() or not signed_in() or busy or _talking: return
 	if not incoming.is_empty(): _take(); return
-	if not dirty or not ask.is_empty(): return
+	if not dirty or not ask.is_empty() or Coop.owed(): return   # (what is on its way to a friend may yet be this player's again: told once it is known, 1.118.0)
 	_wait -= dt
 	if _wait <= 0.0: _wait = 5.0; _push()
 
@@ -526,30 +535,35 @@ func _process(dt: float) -> void:
 ## the server's page (/pay: Toss Payments' window, in the device's browser), never in the game; the game makes an order (its own
 ## id, so that the page opens in the same press, as a browser lets a page open only then), and waits for it to be paid. The
 ## coins bought are the account's: they come with its coin record (Store.PAID), here as the order is looked at, and with every save.
-## {ok, open, test, why, packs}: what the shop sells and whether this player may buy (why "" open, "soon" not yet, "sign" sign in)
+## Since 1.118.0 (the owner's C-38) the game's money too, and for somebody else (선물하기): his account's then, his game told by the
+## server's word with his next save, or at once if he is in the room (Coop.tell_gift)
+## {ok, open, test, why, packs, cash}: what the shop sells and whether this player may buy (why "" open, "soon" not yet, "sign" sign in)
 func shop_info() -> Dictionary:
 	if not enabled(): return {"ok": false, "status": 0}
 	var r := await _call("GET", "/shop", null, token)
 	if int(r.status) != 200 or not (r.json.get("packs") is Array): return {"ok": false, "status": int(r.status)}
-	return {"ok": true, "open": bool(r.json.get("open", false)) and signed_in(), "test": bool(r.json.get("test", false)), "why": str(r.json.get("why", "")), "packs": r.json.packs}
+	return {"ok": true, "open": bool(r.json.get("open", false)) and signed_in(), "test": bool(r.json.get("test", false)), "why": str(r.json.get("why", "")), "packs": r.json.packs, "cash": r.json.cash if r.json.get("cash") is Array else []}
 ## an order's new name: y7 and 12 random bytes in hex (the server's ORDER_RE)
 static func new_order() -> String: return "y7" + Crypto.new().generate_random_bytes(12).hex_encode()
 ## where an order is paid: the server's page
 func pay_url(o: String) -> String: return base + "/pay?o=" + o
-## the order sent (n coins, cur "KRW" or "USD"): {ok, error}
-func order(o: String, n: int, cur: String) -> Dictionary:
-	if not signed_in(): return {"ok": false, "error": "코인을 사려면 로그인해 주세요"}
-	var tok := token
-	var r := await _call("POST", "/shop/order", {"o": o, "n": n, "cur": cur}, tok)
+## the order sent (n coins, or won with kind "cash"; cur "KRW" or "USD"; to: the account it is for, "" one's own): {ok, error}
+func order(o: String, n: int, cur: String, kind := "coin", to := "") -> Dictionary:
+	if not signed_in(): return {"ok": false, "error": "코인을 사려면 로그인해 주세요" if kind == "coin" else "게임 돈을 사려면 로그인해 주세요"}
+	var tok := token; var b := {"o": o, "n": n, "cur": cur}
+	if kind != "coin": b["kind"] = kind
+	if to != "": b["to"] = to
+	var r := await _call("POST", "/shop/order", b, tok)
 	if int(r.status) == 201: return {"ok": true}
 	if int(r.status) == 401 and token == tok: _lose(); return {"ok": false, "error": why(r, "in")}
 	match int(r.status):
-		403: return {"ok": false, "error": "지금은 코인을 팔지 않습니다"}
+		403: return {"ok": false, "error": "시험 결제는 시험하는 사람끼리만 선물할 수 있습니다" if str(r.json.get("error", "")) == "test" else "지금은 코인을 팔지 않습니다" if kind == "coin" else "지금은 게임 돈을 팔지 않습니다"}
+		404: return {"ok": false, "error": "그 아이디의 계정이 없습니다. 아이디를 다시 확인해 주세요."}
 		429: return {"ok": false, "error": "주문을 너무 자주 했습니다. 약 %d분 뒤에 다시 해 주세요." % maxi(1, ceili(float(r.json.get("wait", 60)) / 60.0))}
 		409, 400: return {"ok": false, "error": "주문을 만들지 못했습니다. 다시 눌러 주세요."}
 	return {"ok": false, "error": why(r, "order")}
-## how an order stands: {ok, state, n} (state: new, paying, paid, failed, refunded, expired, check). The coins bought, as the
-## account has them, join this device's record
+## how an order stands: {ok, state, n} (state: new, paying, paid, failed, refunded, expired, check), kind "cash" with it when it is for
+## money, and to, whom it is for, when that is not oneself. The coins and the money bought, as the account has them, join this device's record
 func order_state(o: String) -> Dictionary:
 	if not signed_in(): return {"ok": false, "status": 401}
 	var tok := token; var n := _asked()
@@ -557,22 +571,27 @@ func order_state(o: String) -> Dictionary:
 	if token != tok: return {"ok": false, "status": 401}
 	if int(r.status) == 401: _lose(); return {"ok": false, "status": 401}
 	if int(r.status) != 200: return {"ok": false, "status": int(r.status)}
-	if r.json.get("buy") is Dictionary and r.json.get("tbuy") is Dictionary:   # (null: the server could not read them just then)
-		var c := Store.coin_fix(Store.save.get("coin"), Store.today())
-		for k in Store.PAID:
-			if (r.json[k] as Dictionary).is_empty(): c.erase(k)
-			else: c[k] = r.json[k]
-		_coin_merge({"coin": c}, n)
-	return {"ok": true, "state": str(r.json.get("state", "")), "n": int(r.json.get("n", 0))}
+	var c := Store.coin_rec(); var some := false
+	for k in Store.PAID:
+		if not (r.json.get(k) is Dictionary): continue   # (null: the server could not read them just then)
+		some = true
+		if (r.json[k] as Dictionary).is_empty(): c.erase(k)
+		else: c[k] = r.json[k]
+	if some: _coin_merge({"coin": c}, n)
+	var out := {"ok": true, "state": str(r.json.get("state", "")), "n": int(r.json.get("n", 0))}
+	if str(r.json.get("kind", "")) == "cash": out["kind"] = "cash"
+	if str(r.json.get("to", "")) != "": out["to"] = str(r.json.to).left(ID_MAX)
+	return out
 ## the coins bought, order by order, for the coin history (1.91.0, Ui.render_coinlog; the server's GET /shop/orders): {ok, orders},
 ## newest first, each {o, n (coins), kept (of them, still the account's), cur ("KRW" or "USD"), amount (as the server keeps it),
 ## test (bought in a test), state ("paid" or "refunded"), method (as Toss Payments named it), paid (when, seconds since 1970),
-## back (when it was refunded, or -1)}; {ok: false, status} when they could not be had
+## back (when it was refunded, or -1)}; {ok: false, status} when they could not be had. Since 1.118.0 the money bought too (kind
+## "cash", n in won), and the gifts: gift "to" one paid for here for somebody else, "from" one somebody paid for (who: his id, "" gone)
 func orders() -> Dictionary:
 	if not enabled(): return {"ok": false, "status": 0}
 	if not signed_in(): return {"ok": false, "status": 401}
 	var tok := token
-	var r := await _call("GET", "/shop/orders", null, tok)
+	var r := await _call("GET", "/shop/orders?v=2", null, tok)
 	if token != tok: return {"ok": false, "status": 401}
 	if int(r.status) == 401: _lose(); return {"ok": false, "status": 401}
 	if int(r.status) != 200 or not (r.json.get("orders") is Array): return {"ok": false, "status": int(r.status)}
@@ -585,6 +604,8 @@ func orders() -> Dictionary:
 		out.push_back({"o": str(x.o).left(40), "n": n, "kept": clampi(int(x.get("kept", n)) if (x.get("kept") is float or x.get("kept") is int) else n, 0, n), "cur": cur,
 			"amount": str(x.get("amount", "")).left(16), "test": bool(x.get("test", false)), "state": "refunded" if str(x.get("state", "")) == "refunded" else "paid",
 			"method": str(x.get("method", "")).left(24), "paid": int(x.paid), "back": int(back) if ((back is float or back is int) and is_finite(float(back))) else -1})
+		if str(x.get("kind", "")) == "cash": out[-1]["kind"] = "cash"
+		if str(x.get("gift", "")) in ["to", "from"]: out[-1]["gift"] = str(x.gift); out[-1]["who"] = str(x.get("who", "")).left(ID_MAX)
 	return {"ok": true, "orders": out}
 
 ## where things stand, in a line

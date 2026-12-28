@@ -1,4 +1,4 @@
-# HANDOFF · 세션 B → C · 1.92.0 · 2026-12-22 (KST) · 1.93.0 ~ 1.116.1 (세션 C) 에서 고친 줄에는 그 번호를 적음
+# HANDOFF · 세션 B → C · 1.92.0 · 2026-12-22 (KST) · 1.93.0 ~ 1.118.0 (세션 C) 에서 고친 줄에는 그 번호를 적음
 
 <!-- 기계용 인계 요약. 주인: "인간의 언어를 쓰지 않아도 좋아" (B-88).
      우선순위: CLAUDE.md > 이 파일 > README·AUDIO·REVIEW. 숫자와 이름은 1.92.0 코드에서 확인한 것.
@@ -7,9 +7,9 @@
 ## 0 · meta
 
 ```yaml
-version: 1.116.1                 # godot/export_presets.cfg (version/name, file_version, product_version "1.116.1.0", 안드로이드의 version/code 1116001 은 build_android.sh 가 셈), godot/project.godot (config/version); 이 파일을 쓴 때는 1.92.0
+version: 1.118.0                 # godot/export_presets.cfg (version/name, file_version, product_version "1.118.0.0", 안드로이드의 version/code 1118000 은 build_android.sh 가 셈), godot/project.godot (config/version); 이 파일을 쓴 때는 1.92.0
 bump: {feature: minor, fix: patch}
-head: "main == demon-maps (6a7ec3c 다음의 이 파일 커밋)"
+head: "main == demon-maps (3939276 다음의 이 파일 커밋)"
 session_from:
   letter: B
   id: session_01Kp9ZNhnbGpidhnYuQazbVY
@@ -29,7 +29,7 @@ live:
     title: "국방온라인: 야르07"      # 1.108.0 부터 (주인의 말 C-28); 1.107.0 까지 "Yarr 07 Godot". 영어 이름은 "Military Service Online: Yarr07" (C-35)
     slug: 91540e1a-2863-4929-bd3d-66d61eaccad8
     read: public                 # 올릴 때 shared_live=public, artifact_title="국방온라인: 야르07"
-    version_at_handoff: 1798409957-eb74   # 1.116.1 (1.116.0 은 1798405256-1b75, 1.115.0 은 1798397633-d9fb, 1.114.0 은 1798385747-9990, 1.113.0 은 1798369092-9f7e, 1.112.0 은 1798357417-4a77, 1.111.0 은 1798321735-45c1, 1.110.0 은 1798311692-796c, 1.109.1 은 1798295095-8225, 1.107.0 은 1798194550-c8a4, 1.106.0 은 1798182289-564a, 1.105.0 은 1798160660-66db, 1.104.1 은 1798126245-9fb6, 1.104.0 은 1798124986-b1c4, 1.103.0 은 1798111407-2da3, 1.102.0 은 1798092828-453d, 1.101.0 은 1798052607-3446, 1.100.1 은 1798047500-aeac, 1.100.0 은 1798045340-f358, 1.99.1 은 1798040496-2190, 1.99.0 은 1798027994-c0e8, 1.98.0 은 1798013473-fed2, 1.97.0 은 1797991535-0e0b, 1.96.0 은 1797966784-d6d2, 1.95.1 은 1797960636-e68d, 1.95.0 은 1797958895-a323, 1.94.0 은 1797942702-9f19, 1.93.0 은 1797937718-b18f, B 가 넘길 때는 1797913328-8f05, 1.92.0); 올리기 전 list_files 로 지금 판 확인
+    version_at_handoff: 1798457571-6f1f   # 1.118.0 (1.117.0 은 1798450249-e4d5, 1.116.1 은 1798409957-eb74, 1.116.0 은 1798405256-1b75, 1.115.0 은 1798397633-d9fb, 1.114.0 은 1798385747-9990, 1.113.0 은 1798369092-9f7e, 1.112.0 은 1798357417-4a77, 1.111.0 은 1798321735-45c1, 1.110.0 은 1798311692-796c, 1.109.1 은 1798295095-8225, 1.107.0 은 1798194550-c8a4, 1.106.0 은 1798182289-564a, 1.105.0 은 1798160660-66db, 1.104.1 은 1798126245-9fb6, 1.104.0 은 1798124986-b1c4, 1.103.0 은 1798111407-2da3, 1.102.0 은 1798092828-453d, 1.101.0 은 1798052607-3446, 1.100.1 은 1798047500-aeac, 1.100.0 은 1798045340-f358, 1.99.1 은 1798040496-2190, 1.99.0 은 1798027994-c0e8, 1.98.0 은 1798013473-fed2, 1.97.0 은 1797991535-0e0b, 1.96.0 은 1797966784-d6d2, 1.95.1 은 1797960636-e68d, 1.95.0 은 1797958895-a323, 1.94.0 은 1797942702-9f19, 1.93.0 은 1797937718-b18f, B 가 넘길 때는 1797913328-8f05, 1.92.0); 올리기 전 list_files 로 지금 판 확인
     url: https://claude.ai/artifact/JwrYiMwk3xpzqHehckcnXq
   apk: https://github.com/wonbin641/legendary-octo-waffle/releases/latest/download/Yarr07.apk   # 1.107.0 부터 다시, 테스트용 (주인의 말 C-26; 서비스는 PC 만). 저장소의 download/Yarr07.apk (1.81.0) 는 1.109.0 뒤에 지움 (주인의 말 C-31)
 ```
@@ -261,7 +261,7 @@ version_rule:                     # CLAUDE.md '어떤 시험을 돌릴지'
   "1.100.0": "대규모 (평소 시험 모두, 웹·계정까지) — 바로 전 판이 대규모였으면 관련만"
   "1.120.0": "대규모 + 최종 (final.tscn, final_aim.tscn, final_touch.tscn, final_fight.tscn, web_sound.js --final)"
   owner_says: "'최종 테스트 돌려' 이면 언제든"
-  last_large: 1.110.0               # 1.100.0 다음; 1.100.1 ~ 1.109.1 과 1.111.0 ~ 1.116.1 은 관련만
+  last_large: 1.110.0               # 1.100.0 다음; 1.100.1 ~ 1.109.1 과 1.111.0 ~ 1.118.0 은 관련만 (1.118.0 은 run 을 통째로)
   last_final: 1.111.0               # 주인의 말 "그리고 최종시험 돌려" (C-34); 그 전에는 1.110.0 (C-33), 1.90.0 (final.tscn 만은 1.103.0 에서도)
 recommend_final: "1.116.0 뒤에 권함: 스테이지 6 의 혼자 하는 코드도 협동에 맞추며 고침 (6-1·6-B 의 단독 모드 1.115.0; 6-A 의 악마 fiends.gd·mode_raid.gd, 6-2 의 mode_plain.gd 1.116.0; 같은 난수로 여덟 판이 앞뒤 한 줄도 다르지 않음), 2-2 의 거인이 사람의 자리를 묻는 함수와 바람걸음이 다음 자리를 고르는 함수도 (colossus.gd, windwalk.gd 1.116.1; 동작은 그대로). 1.113.0 뒤에 한 번 권함: 5-1·5-3 의 적의 코드 (kitchen/, living/, kitchen_foes.gd, living_foes.gd) 를 협동에 맞추며 혼자 할 때의 고장 다섯을 고침 (관련 시험은 모두 통과, 최종 시험은 돌리지 않음). 1.112.0 (협동) 은 혼자 하는 게임을 바꾸지 않아서 권할 것 없음. 1.111.0 에 다섯 모두 돌림 (모두 통과; 1.110.0 에는 옛 기대값을 보던 8 을 고쳐 평소로): 지금은 권할 것 없음. 그 뒤 최종 검사가 지키는 동작을 바꾸면 여기에 적음"
 counts_1_92_0: {run: 366, aim: 42, aim_fplus: 5, touch: 15, web_sound: 33, final_run: 1296, final_aim: 9, final_touch: 24}
@@ -274,6 +274,8 @@ counts_1_97_0: {run: 402, aim: 47, touch: 19, web_sound: 48, final_run: 1335}   
 counts_1_98_0: {run: 417, aim: 47, touch: 19, web_sound: 48, final_run: 1335}   # 스테이지 3 의 코뿔소 run 14 (rhino) 와 하늘 run 1 (sky) 더함; 관련 묶음만 돌림 (417 은 셈으로 낸 수)
 counts_1_99_0: {run: 410, aim: 47, touch: 19, web_sound: 48, final_run: 1364}   # 스테이지 3 의 얼룩말 run 13 (zebra), 동물의 피 run 9 (blood), 코뿔소의 걸음 run 1 (rhino) 더함, 예전 얼룩말의 모양을 보던 최종 1 지움, 50번을 채운 30 (1.77.1 의 화염방사기 1, 1.78.0 의 4-1, 1.80.0 의 코인 등) 을 최종으로 옮김; run 은 통째로 돌림 (410, 12월 23일)
 counts_1_99_1: {run: 410, aim: 48, touch: 19, web_sound: 48, final_run: 1366}   # 하늘과 3-1 의 먼 산 run 2 (sky) · aim 1 (sky; vulkan 으로도 따로) 더함, run 2 (roomlook 1, coin 1) 를 최종으로 옮김; run 과 aim 을 통째로 돌림 (aim 719 s, LIMIT_S 900)
+counts_1_118_0: {run: 1116, coop_check: 87, coop_relay: 19, server: 80, live: 13, final_run: 1580}   # run 은 통째로 돌림 (cash 14, coopcamp 6, coopunseen 1 을 더하고 living 2 를 최종으로); 나머지는 관련 시험만 (118 은 10 의 배수가 아님)
+counts_1_117_0: {run: 1097, coop_check: 87, coop_relay: 19, final_run: 1578}   # 관련 시험만 (117 은 10 의 배수가 아님). run 은 스테이지 8 의 103 (korea 80, palace 15, barracks 8) 과 ascreens 1 을 더함; 1.118.0 에서 통째로 세어 거꾸로 낸 수 (전에 적은 1133 은 묶음마다 붙는 넉 줄을 함께 센 것)
 counts_1_116_1: {run: 977, coop_check: 87, coop_relay: 19, final_run: 1578}   # 관련 시험만. run 은 coopunseen 3 을 더함
 counts_1_116_0: {run: 974, coop_check: 87, coop_relay: 19, final_run: 1578}   # 관련 시험만 (116 은 10 의 배수가 아님). coop_check 는 이야기 스물다섯 (6-A, 6-2 를 더함); run 은 coophost 7 을 더함
 counts_1_115_0: {run: 967, coop_check: 79, coop_relay: 19, final_run: 1578}   # 관련 시험만 (115 는 10 의 배수가 아님). coop_check 는 이야기 스물셋 (6-1, 6-B 를 더함); run 은 협동 검사와 lonepuff 를 더하고 둘을 최종으로 옮겨 8 늘어남
@@ -334,17 +336,19 @@ by_area:
   march_music: "검사는 run.gd _music() (6403줄부터, Main.music_for 와 Music 상태) — 전용 --only 묶음 없음 → run.tscn 전체 (3 min) 또는 _only 에 묶음을 새로; node godot/tests/web_sound.js 도"
   screen_text: "run.tscn -- --only=font; 스테이지 5 손글씨 글꼴에 없는 글자면 tools/make_toy_font.py"
   always: "build/linux/Yarr07.x86_64 --headless -- --smoke → 'smoke: ok' (스테이지마다 2초씩; 내놓는 판을 export 한 뒤)"
-only_groups: [accounts, font, ladder, toyroom, skill, toyorder, noshop, steady, pal, coin, coinshop, coinlog, records, roomlook, ultra, zombie, replay, steps, kitchen, kfoes, bath, living, lscreens, lmusic, lfoes, zmusic, smusic, view3, rhino, sky, zebra, lion, blood, drone, elder, release, law, queen, saucer, vulcan, an2, saetbyol, saber, headpop, rampart, colossus, packs, giant, torn, closing, tame, pc, arms, finest, shut, edge, starting, men, ship, duel, duelyou, duelhim, duelsee, endless, patrol, worn, undead, name, bugs, rounds, singung, airbase, battery, afilm, ascreens, troops, ground, goals, gscreens, grades]   # noshop 은 1.93.0 부터 최종 시험에만: final.tscn -- --only=noshop; records 와 view3 는 run·touch·aim 에 (1.93.0, 1.95.0); sky 와 drone 은 run 과 aim 에 (1.99.1, 1.100.0; aim 의 것은 opengl3 와 vulkan 둘 다로); tame 과 pc 도 run 과 aim 에 (1.104.0, 1.105.0; aim 의 pc 는 --only=pc 라고 할 때만); finest 도 run 과 aim 에 (1.106.0; aim 의 것은 vulkan 으로 --only=finest 라고 할 때만)
+only_groups: [accounts, font, ladder, toyroom, skill, toyorder, noshop, steady, pal, coin, coinshop, coinlog, cash, coopcamp, records, roomlook, ultra, zombie, replay, steps, kitchen, kfoes, bath, living, lscreens, lmusic, lfoes, zmusic, smusic, view3, rhino, sky, zebra, lion, blood, drone, elder, release, law, queen, saucer, vulcan, an2, saetbyol, saber, headpop, rampart, colossus, packs, giant, torn, closing, tame, pc, arms, finest, shut, edge, starting, men, ship, duel, duelyou, duelhim, duelsee, endless, patrol, worn, undead, name, bugs, rounds, singung, airbase, battery, afilm, ascreens, troops, ground, goals, gscreens, grades]   # noshop 은 1.93.0 부터 최종 시험에만: final.tscn -- --only=noshop; records 와 view3 는 run·touch·aim 에 (1.93.0, 1.95.0); sky 와 drone 은 run 과 aim 에 (1.99.1, 1.100.0; aim 의 것은 opengl3 와 vulkan 둘 다로); tame 과 pc 도 run 과 aim 에 (1.104.0, 1.105.0; aim 의 pc 는 --only=pc 라고 할 때만); finest 도 run 과 aim 에 (1.106.0; aim 의 것은 vulkan 으로 --only=finest 라고 할 때만)
 glare_one_room: "aim.tscn -- --only=toy|fplus --room=kitchen|bath|living (1.97.0; fplus 는 방마다 2분쯤, 셋 모두면 10분 넘게); 연기만은 fplus --room=smoke (1.99.1)"
 glare_rule: "거의 흰 픽셀 (밝기 > 0.92) 화면 3% 미만, 두 렌더러 모두; 평균 밝기 하한 MEAN_*; 칠·플라스틱은 *Art.WHITE_CAP / RoomKit.cap"
-times_min: {run_full: 15, run_side: 7, final: 5, fight: 8, aim_full: 13, touch_full: 7, web_sound: 6, living_bots: 7}   # run·final·fight 는 1.110.0 에, 나머지는 1.100.0 에 다른 시험과 나란히 돌려 잰 것
+times_min: {run_full: 15, run_side: 13, final: 5, fight: 8, aim_full: 13, touch_full: 7, web_sound: 6, living_bots: 7}   # run_side 는 1.118.0 에 (검사가 늘고 협동과 스테이지 8 이 더해져 7 에서 13 으로), run·final·fight 는 1.110.0 에, 나머지는 1.100.0 에 다른 시험과 나란히 돌려 잰 것
+sizes_1_118_0: {setup_exe: 289792647, app: 227725678, index_pck: 93762508, final_pck: 65126868, korea_pck: 8460132, giant_pck: 11353608}   # index.pck 은 한도까지 11095092 바이트 남음
+sizes_1_117_0: {setup_exe: 289768076, app: 227696853, index_pck: 93737704, final_pck: 65126868, korea_pck: 8460132, giant_pck: 11353608}   # 스테이지 8 의 것 (korea.pck) 과 2-2 의 거인 (giant.pck) 을 웹판이 따로 받게 해서 index.pck 은 한도까지 11119896 바이트 남음
 sizes_1_111_0: {setup_exe: 281091245, app: 218795327, index_pck: 104246848, final_pck: 65126868}   # index.pck 은 한도까지 610752 바이트 남음
 sizes_1_110_0: {setup_exe: 281034737, app: 218741775, index_pck: 104191308, final_pck: 65126868}   # 1.109.1 은 152173747, 153498804, 103693744. index.pck 은 한도까지 666292 바이트 남음: 다음 브랜치를 합치면 넘을 수 있음 (12월 27일의 stage5 만 해도 게임에 20 MB 쯤을 더함: art/wife 9.7, sounds/vault_* 4)
 sizes_1_106_0: {setup_exe: 124640032, index_pck: 93084984, artifact_MiB: 94.9}   # 늘어난 것은 1인칭의 두 팔 (고운 메시와 그림은 설치 파일에만). 1.105.0 은 113005637, 91554320, 93.4
 sizes_1_103_0: {setup_exe: 112956570, index_pck: 91509244, myzak_zip: 97673082, artifact_MiB: 93.4}   # (1.105.0 부터 마이작 ZIP 을 만들지 않아 그 한도 100 MB 는 상관없음)
 sizes_1_102_0: {setup_exe: 111611715, index_pck: 90014744, myzak_zip: 96329619, artifact_MiB: 92.1}   # 크기를 줄인 길은 README '묶음의 크기'
 sizes_1_101_0: {setup_exe: 81660197, index_pck: 59591500, myzak_zip: 66322535, artifact_MiB: 63.5}   # 1.100.1 은 80601728, 58335808, 65233229, 62.4; 1.100.0 은 80602124 (릴리스의 것), 58335776, 65233274; 1.99.1 은 71280373, 48652700, 55789761
-sizes_limit: "GitHub 은 파일 하나가 100 MiB(104,857,600) 를 넘으면 push 를 거절함; 아티팩트는 한 번에 64 MiB 까지 (넘으면 바뀌지 않은 engine.wasm 을 빼거나 두 번에 나눠 올림). 1.102.0 에 보조 세션 여섯을 모두 합침: 모델·구운 빛의 .res 를 한 덩어리로 묶고 (tools/pack_res.sh, 모델을 만들거나 빛을 구운 뒤 돌림) 최종장의 모델·그림·소리·음악은 1.110.0 부터 설치 파일과 앱에는 들어가고, 웹판만 따로 받음 (final.pck, tools/final_pack.sh, FinalPack.OWN = \"Web\" 의 exclude_filter; run.gd _packs 가 봄). 아껴 둔 것: 큰 그림 열 장의 lossy_quality 0.94 → 0.90 이면 3 MB 쯤. 저장소 전체는 6.4 GB (12월 26일, gh api repos/… .size; 12월 23일에는 5.2; GitHub 의 권장은 5 GB 아래, 많아야 10 GB). 거의 모두 지난 버전의 기록이고, 줄이는 법은 README 'GitHub 용량과 지난 기록' (C-31). 설치 파일은 1.100.1 부터 저장소에 넣지 않으므로 (아래 releases) 내놓을 때마다 웹판(index.pck)만큼, 60 MB 쯤만 늘어남. Setup.exe 는 릴리스에 있으니 100 MiB 를 넘어도 됨 (릴리스의 파일은 2 GiB 까지); 이제 먼저 차는 것은 index.pck (push 의 100 MiB)"
+sizes_limit: "GitHub 은 파일 하나가 100 MiB(104,857,600) 를 넘으면 push 를 거절함; 아티팩트는 한 번에 64 MiB 까지 (넘으면 바뀌지 않은 engine.wasm 을 빼거나 두 번에 나눠 올림). 1.102.0 에 보조 세션 여섯을 모두 합침: 모델·구운 빛의 .res 를 한 덩어리로 묶고 (tools/pack_res.sh, 모델을 만들거나 빛을 구운 뒤 돌림) 최종장의 모델·그림·소리·음악은 1.110.0 부터 설치 파일과 앱에는 들어가고, 웹판만 따로 받음 (final.pck). 1.117.0 부터 스테이지 8·8-1 (korea.pck) 과 2-2 의 거인 (giant.pck) 도 (tools/stage_packs.sh, scripts/packlist.gd 의 표 = \"Web\" 의 exclude_filter; run.gd _packs 가 봄). 아껴 둔 것: 큰 그림 열 장의 lossy_quality 0.94 → 0.90 이면 3 MB 쯤. 저장소 전체는 6.4 GB (12월 26일, gh api repos/… .size; 12월 23일에는 5.2; GitHub 의 권장은 5 GB 아래, 많아야 10 GB). 거의 모두 지난 버전의 기록이고, 줄이는 법은 README 'GitHub 용량과 지난 기록' (C-31). 설치 파일은 1.100.1 부터 저장소에 넣지 않으므로 (아래 releases) 내놓을 때마다 웹판(index.pck)만큼, 60 MB 쯤만 늘어남. Setup.exe 는 릴리스에 있으니 100 MiB 를 넘어도 됨 (릴리스의 파일은 2 GiB 까지); 이제 먼저 차는 것은 index.pck (push 의 100 MiB)"
 ```
 
 ```yaml
@@ -370,7 +374,7 @@ build/linux/Yarr07.x86_64 --headless -- --smoke      # smoke: ok
 #   페이지의 <meta name="claude:search"> 는 서버가 바라는 짧은 설명 (tools/build_godot.sh 가 넣음, 1.100.0; 게임이 달라지면 고침)
 python3 tools/make_review_bundle.py                  # 스크립트가 바뀌었으면 download/yarr07-code-review.zip 다시
 git commit -F feature.txt                            # "Stage 5-1: … (x.y.z)" 영어, 본문에 무엇·왜; ledger.json·리뷰 묶음 포함
-git add tools/release/sha256.txt tools/release/apk.sig godot-web   # (index.html, index.pck, final.pck)
+git add tools/release/sha256.txt tools/release/apk.sig godot-web   # (index.html, index.pck, final.pck, korea.pck, giant.pck)
 git commit -m "Release x.y.z: web and Windows installer"
 git push origin demon-maps:main && git push origin demon-maps   # 50 MB 넘는다는 GitHub 경고(index.pck)는 평소. 파일 하나 100 MiB 부터는 push 가 거절됨: 위 sizes_limit
 # 세션 브랜치: 그 세션 시스템 프롬프트가 정한 이름. 강제 push 없이:
@@ -449,6 +453,21 @@ skills: ["game-detail-bar (SKILL.md 59 KB, 무거움)", "game-asset-pipeline"]
   known_weak: ["모두 사람이 해 보지 않음 (봇과 자동 조작), 소리는 사람 귀로 못 들어 봄", "드워프의 보상이 있으면 스테이지 2 에서 거의 지지 않음 (감염·중독 면역)", "2-2 는 코인 없이 봇 열둘 가운데 둘만 이김", "1-2 의 광선검 열다섯이 한꺼번에 나오면 칼 든 조직원의 1.8~1.9배, 여왕벌은 4 m 앞에서 가장 높은 화질일 때 한 프레임 159 → 484 ms (이 컨테이너; 화질을 낮추면 가벼운 여왕벌이 나옴)", "최종 검사 열 곳 넘게 바뀜: 최종 시험을 권함"]
   owner_decides: "1-2 칼빛 (빨강 한 자루 / 파랑 두 자루 그대로?), 샛별-4 의 날개 길이 28.4 m (그림) 또는 35 m 쯤 (분석), 샛별-9 의 소리, 2-2 보스의 음악, 5-2 거인의 싸움, 오크·악마의 보상"
   next: "사자 (C-19 의 뒷부분) 는 1.103.0 에 함 (아래)"
+- id: money_and_barracks_1_118_0
+  what: "C-38 (주인의 말 \"이제 게임내 원화도 실제 돈으로 살수 있다. 비율은 100대1이고 … 결제할 때선물하기 기능도있다. … 스테이지가 끝나면 내무반인데 내무반에서 팀원과 팀장끼리 자유롭게 코인과 돈을 교환할 수 있다. …\"; 온전한 말은 STORY.md, 법칙은 CLAUDE.md '협동의 법칙' 4): 게임 돈 사기 (실제 1원 = 게임 100원, $1 = 15만 원), 코인과 게임 돈 선물하기, 협동에서 저마다 자기 돈·코인·주인공으로 싸우기, 스테이지가 끝나면 내무반에 모여 주고받기. '쓰지 않은 것은 방장에게 돌아온다' (C-35) 는 취소"
+  state: "게임과 서버 모두 내놓음 (1.118.0). 상점은 닫힌 그대로 (주인의 사업자 등록과 토스 키를 기다림)"
+  how: "산 돈은 산 코인처럼 계정의 것: 저장의 coin.cash·tcash {주문: 원} (서버만 씀), coin.cspent·tcspent {기기: 원}. 화면의 돈은 Store.purse() = 번 돈 + 산 돈, 쓰는 코드는 Store.pay(), 들어오는 것 가운데 이긴 돈이 아닌 것 (물린 값, 판 상아, 친구가 건넨 돈) 은 Store.pocket(). 건넨 것은 hand_over / take_in, 닿지 않았으면 take_back. 친구가 준 코인은 coin.got·gspent, 주고받은 기록은 coin.gifts (최근 30). 방장의 게임에 들어가 있는 동안 (Store.away) 진행·총·종족은 방장의 것, 가방 (돈, 물건, 빌린 총) 과 코인과 주인공은 내 것"
+  code: {save: "scripts/store.gd", shop: "scripts/ui.gd (CASH_PACKS, cs_kind·cs_gift·cs_to, CL_TABS), scripts/cloud.gd (order, order_state, orders)", barracks: "scripts/coop/camp.gd (CoopCamp: 8-2 의 내무반에 함께 섬; 싸움의 Crew 와 따로), play.gd to_camp·strike, coop.gd give·_undo·owed (PROTO 2: 1.117 까지의 게임과는 함께 못 함)", server: "server/src/shop.js (CASH, gift, /shop/orders?v=2), schema.sql (orders.kind·payer)", tests: "run.gd _cash118 14 · _co_camp 6, tests/coop_show.gd (camp, shop), server/test/shop.test.mjs 10"}
+  mine: "주인이 말하지 않아 이 세션이 정한 것은 STORY.md '주인이 아직 말하지 않은 것' 의 협동 줄들과 README '협동' 에"
+  known_weak: ["사람이 해 보지 않음 (게임을 여러 벌 켠 봇과 자동 조작)", "진짜 결제는 해 보지 못함 (상점이 닫혀 있어 흉내 서버로만)", "내무반에서 건네는 돈과 코인은 서버를 거치지 않아, 저장을 고친 사람이 지어낸 코인을 건네는 것은 막지 못함", "첫 스테이지 전에는 내무반이 아니라 방의 화면 ('내무반으로' 로 들어갈 수 있음)", "8, 8-1, 8-2 는 아직 협동이 안 됨 (주인이 정한 대로)"]
+  owner_decides: "릴리스에 남은 1.109.0 ~ 1.117.0 의 테스트용 앱 열한 개를 지울지, 새 버전을 낼 때마다 앞 버전의 설치 파일을 지울지"
+  released: "2026-12-28 20:41 (한국): 릴리스 v1.118.0 의 두 파일이 시험한 것과 바이트까지 같음; 웹판과 아티팩트도 1.118.0. GitHub 의 Windows 점검은 모두 통과 (설치, 화면 없이 모든 스테이지, 세 번 켜기, 출동, 지우기). 계정 서버는 그보다 먼저 올림 (Cloudflare 버전 88c5c8be-…, server/README.md). 1.117.0 의 설치 파일은 이 릴리스가 나온 바로 뒤에 지워짐 (한 번 도는 단계와 clear_old.sh 는 그 뒤에 뺌)"
+  last_test_runs: "run 통째로 (고친 둘은 다시), 협동 이야기 스물다섯 (5-3 의 하나를 고치고 5-3 을 세 번, 그 뒤 2-2·4-3·6-1·f2), coop 묶음, touch·aim 의 title·records, web_sound 36, web_packs 14, server 80 + 중계 19 + 게임이 붙는 13 + 웹 12 + 실제 서버 13"
+- id: stage8_1_117_0
+  what: "C-39 (주인의 말 \"과거 윈도우 설치파일 다 삭제하고 stage8 합쳐 줘.\"): 스테이지 8 (한반도 전쟁), 8-1 (주석궁), 8-2 (내무반) 을 stage8 (44ef8cd) 에서 합쳐 1.117.0 으로 내놓음. 안쪽 번호 27, 28, 29"
+  packs: "웹판이 따로 받는 묶음 둘을 더함: korea.pck (8, 8-1), giant.pck (2-2 의 거인). 무엇이 어디에 드는지는 scripts/packlist.gd 의 표 하나 (README '묶음의 크기')"
+  keep: ["8, 8-1, 8-2 는 협동을 만든 뒤에 Crew.PLAYED 에 넣음", "8-1 에는 물약 둘만 있고 탄약 상자는 없음", "김정은의 얼굴은 그대로"]
+  released: "2026-12-28 18:36 (한국): 릴리스 v1.117.0 의 두 파일이 시험한 것과 바이트까지 같음; 웹판과 아티팩트도 1.117.0. GitHub 의 Windows 점검은 설치·세 번 켜기·출동·지우기가 모두 되었지만 한 항목이 걸림: 낮음으로 처음 켤 때 (가벼운 렌더러의 셰이더를 처음 만들 때) 39초 뒤에도 '불러오는 중' 이었음. 그 뒤의 메뉴·작전 판·싸움은 나왔고 두 번째로 켤 때는 바로 나옴. 그날의 컴퓨터가 느렸음 (모든 스테이지 2초씩에 52초; 1.116.1 은 42초이고 제목까지 34초, 1.116.0 은 27초에 12초). 같은 파일로 다시 돌린 점검은 모두 통과 (제목까지 17초; 10:08 UTC)"
 - id: coop_1_112_0   # 1.113.0, 1.114.0, 1.115.0, 1.116.0, 1.116.1 에서 이어 감
   what: "C-36 (주인의 말 \"협동부터 만들어. 단순해. 아군끼린 공격이 되지 않는다. 로켓런쳐는 아군도 데미지를 입는다. 2명이면 적군 수 1.5배,체력1.5배이고 …\"; 모두 CLAUDE.md '협동의 법칙' 에): 최대 4명의 협동. 첫 판 (1.112.0) 은 스테이지 열 개 (1, 1-1, 1-2, 2, 2-1, 2-2, 2-N, 3, 3-1, 3-2), 둘째 판 (1.113.0) 에 일곱 (4-1, 4-2, 4-3, 5, 5-1, 5-2, 5-3) 을 더해 열일곱, 셋째 판 (1.114.0) 에 둘 (최종장1, 최종장2) 을 더해 열아홉, 넷째 판 (1.115.0) 에 둘 (6-1, 6-B 의 단독 모드), 다섯째 판 (1.116.0) 에 둘 (6-A, 6-2) 을 더해 스물셋: 깨는 스테이지는 1-3 의 결투만 빼고 모두 (crew.gd PLAYED), PC 다운로드판에만"
   state: "스물셋 모두 내놓음 (1.116.0; 1.116.1 은 협동에서 바람걸음으로 숨은 사람과 스테이지 5 의 블록을 고침). 스테이지 5 와 6 의 팀전 (다섯이서 하는 것) 과 1-3 의 결투는 혼자: 주인이 말하면 함"
@@ -478,7 +497,7 @@ skills: ["game-detail-bar (SKILL.md 59 KB, 무거움)", "game-asset-pipeline"]
 - id: final_chapter_1_110_0
   what: "C-33 (주인의 말 \"응 프레임 우선을 모니터 주사율에 맞추게 바꿔. 그리고 자동은60hz에 맞추고. 둘다 claude.md와 인게임내 똑같이 적어 놔야한다. 그리고 C-ㄱ,ㄴ,ㄷ,ㅁ 과 메타세션인 ㄱ까지 체크해서 브랜치합쳐. 용량부족하면 말하고. 최종시험도 돌려.\"): C-ㄴ stage-final 을 합침 (최종장1·최종장2, 신궁과 두 군인, 군인들; README '스테이지 최종장1', '스테이지 최종장2'), 프레임 우선과 자동 (README '프레임 우선은 모니터 주사율에, 자동은 60Hz에'). C-ㄱ·C-ㄷ·C-ㅁ·ㄱ 의 브랜치에는 1.107.0 뒤의 새 일이 없었음"
   state: done
-  code: {pace: "main.gd pace()·_paced(), world.gd gfx_pace·gfx_aim·govern·SPARE, ui.gd GFX·GFX_SAY", chapter: "scripts/final/ (최종장1: battery·airraid·finalfilm …, 최종장2: field*·assault*·skirmish·mates·covers), finalpack.gd (웹판이 따로 받는 final.pck)", tests: "tools/run_side.py (평소 시험을 나눠 함께 돌림), run.gd 의 body_only (-- --body)"}
+  code: {pace: "main.gd pace()·_paced(), world.gd gfx_pace·gfx_aim·govern·SPARE, ui.gd GFX·GFX_SAY", chapter: "scripts/final/ (최종장1: battery·airraid·finalfilm …, 최종장2: field*·assault*·skirmish·mates·covers), stagepack.gd·packlist.gd (웹판이 따로 받는 묶음 셋; 1.116 까지 final/finalpack.gd)", tests: "tools/run_side.py (평소 시험을 나눠 함께 돌림), run.gd 의 body_only (-- --body)"}
   met: "최종장의 그림 열다섯 장의 .import 가 godot/.gitignore 에 빠져 있어서 새로 받은 폴더에서는 최종장2 에 땅이 없었음 (BUGS.md 1.110.0) → 넣고 packs 가 보게 함. 주인공의 예전 이름이 든 커밋은 합치지 않고, 지금 이름 (봉준서) 으로 다시 만든 같은 일을 합침: origin/stage-final 은 그대로라 C-ㄴ 은 다음 일을 main 의 새 브랜치에서 시작할 것. 거실의 균형 봇이 총알이 모자라 실패한 것 (1.109.0 의 권총 1,080발) 을 고치다가 5-3 의 버그 둘을 찾아 고침: 벽에 겹친 장난감이 방 반대편으로 튕김 (LivingFoes.kept), 마트료시카의 다음 인형과 숨바꼭질이 가구 속으로 (KsMatryoshka._emerge_spot · _game_place) (BUGS.md 1.110.0). C-ㄹ 의 stage5 도 이 파일들을 고치니 합칠 때 살필 것"
   known_weak: ["최종장 둘은 사람이 해 보지 않음 (봇만), 소리는 사람 귀로 못 들어 봄", "최종장의 밝은 활주로와 구름 위에서는 주황색 안내 글씨가 잘 안 보임 (글자의 테두리가 얇음)", "어느 그래픽 카드에서도 재지 못함", "144Hz: 붐비는 곳은 프로세서의 셈만 7 ~ 8.4 ms 라 (이 컨테이너) 144 를 못 채울 수 있음; 그때는 단계를 내리지 않음"]
   released: "2026-12-27 04:05 (한국): 릴리스 v1.110.0 의 두 파일이 시험한 것과 바이트까지 같음; GitHub 의 Windows 컴퓨터에서 설치하고 세 번 켠 점검 통과; 아티팩트는 조각 하나를 고쳐 다시 올림 (BUGS.md 1.110.0)"
@@ -493,7 +512,7 @@ skills: ["game-detail-bar (SKILL.md 59 KB, 무거움)", "game-asset-pipeline"]
   owner_decided: "프레임 우선은 모니터의 주사율에, 자동은 60Hz 에 (C-33, 1.110.0; 아래 final_chapter_1_110_0)"
 - id: old_versions_after_1_109_0
   what: "C-31 (주인의 말 \"깃허브 용량이 부족하다는데 웹버전,마이작,안드로이드 옛버전 다 삭제해.\"; 물어본 것의 답: 기록에서는 '말씀하신 셋만', 웹판은 '옛 버전만 삭제', 릴리스 파일은 'GitHub 자동 작업으로') (README 'GitHub 용량과 지난 기록')"
-  state: "저장소와 릴리스의 옛 파일은 지움. 지난 기록에서 빼는 일은 아직 (6.36 → 4.84 GB; 복사본에서 연습함)"
+  state: "저장소와 릴리스의 옛 파일은 지움. 지난 기록에서 빼는 일은 아직 (옛 Windows 설치 파일도 함께, C-39: 6.19 → 0.81 GB; 1.118.0 까지 올린 복사본에서 연습함)"
   waits_for: ["C-ㄹ stage5 를 합치고 내놓기 (C-ㄴ stage-final 은 1.110.0 에 합침)", "주인이 GitHub 의 'main 보호' 규칙을 잠깐 끄기"]
   code: tools/slim_history.py
   unknown: "클라우드 세션이 태그를 옮겨 올릴 수 있는지 (막히면 아무것도 안 바뀜)"

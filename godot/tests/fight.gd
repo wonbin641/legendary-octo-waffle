@@ -84,8 +84,8 @@ func _harness(name: String, ok: bool, info = "") -> void:
 # stage 6-1, the elves' Silverwood, on your own as the elf (단독 모드, stage 6's law, 1.101.0; the swap mode till then), 16: 6-B so; 17: 5-1, the kitchen, 1.87.0; 19: 5-2, the bathroom, 1.89.0; 20: 5-3, the living room, 1.90.0), 6-1's two team battles, 6-B's three on the caldera (its summon battle
 # twice), 6-2 twice, 6-A's raid and its keys, 6-1's battle keys, the keys on your own there (6-1's swap keys until stage 6's law), the toy flamethrower, the toy slingshot's
 # shot, the ruler's swing, falling, the coins' continue screen, stage 6's law from its oath to the elf's scope, what the dwarf's run leaves, the film 5-2 begins with (1.102.0), the elf's and the orc's skills, the demon's wings and whisper (1.107.0), and 1-3's duel with real keys (1.107.0); 25: 최종장1, from the menu through its film to the Vulcan; 26: 최종장2, from the menu to its result sheet (1.110.0)
-const PIECES := ["fight 1", "fight 6", "fight 5", "fight 24", "duelkeys", "fight 2", "fight 21", "fight 22", "endless", "fight 3", "fight 7", "fight 8", "fight 4", "fight 14", "fight 9", "fight 10", "fight 16", "fight 17", "fight 19", "fight 20", "fight 25", "fight 26",
-	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "cplain elf 700 end", "cplain dwarf 260 part", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "lonekeys", "third 1", "third 2", "third 4", "third 9", "third 24", "view3 camera", "view3 hands", "view3 keys", "view3 places", "view3 posts", "flame", "sling", "ruler", "death", "coin", "sink", "law", "forge", "giant", "skills", "demon"]
+const PIECES := ["fight 1", "fight 6", "fight 5", "fight 24", "duelkeys", "fight 2", "fight 21", "fight 22", "endless", "fight 3", "fight 7", "fight 8", "fight 4", "fight 14", "fight 9", "fight 10", "fight 16", "fight 17", "fight 19", "fight 20", "fight 25", "fight 26", "fight 27", "fight 28", "fight 29",
+	"realm sanctum elf 150", "realm siege orc 200", "caldera sanctum demon 200", "caldera siege dwarf 260", "cplain elf 700 end", "cplain dwarf 260 part", "plain elf 420 end", "plain dwarf 300 part", "raid elf 700", "raidkeys", "keys", "lonekeys", "third 1", "third 2", "third 4", "third 9", "third 24", "view3 camera", "view3 hands", "view3 keys", "view3 places", "view3 posts", "flame", "sling", "ruler", "death", "coin", "sink", "law", "forge", "giant", "skills", "demon", "roster"]
 const FINAL_PIECES := ["flame", "sling", "keys", "cplain elf 700 end", "cplain dwarf 260 part", "raid elf 700"]   # those with a final check in them (final_check): all that the final test plays
 # a piece's seed, where it is not the usual one (7000 + the stage; 7300 + the mode; 7400 + the people) but that plus this.
 # Each piece is the same fight on every run and every computer, but how well the bot does is luck: measured over ten seeds,
@@ -124,6 +124,9 @@ func _ready() -> void:
 		"fight":
 			if int(w[1]) == 25: await _seat_fight()      # (최종장1: from the seat at the Vulcan, 1.110.0)
 			elif int(w[1]) == 26: await _ground_fight()  # (최종장2: on foot, its goals one after the other, 1.110.0)
+			elif int(w[1]) == Store.ST_KOREA: _war_run()
+			elif int(w[1]) == Store.ST_PALACE: _palace_run()
+			elif int(w[1]) == Store.ST_BARRACKS: _home_run()
 			else: _fight(int(w[1]))
 		"third": _fight(int(w[1]), true)
 		"duelkeys": _duel_keys()
@@ -144,6 +147,7 @@ func _ready() -> void:
 		"sink": _sink()
 		"law": _law_run()
 		"forge": _forge_run()
+		"roster": _roster_keys()
 		"giant": _giant_film()
 		"skills": _skills_run()
 		"demon": _demon_run()
@@ -468,6 +472,52 @@ func _raid_keys() -> void:
 	_fire(false); _let_go(); on.push_back(p[3].ammo == ammo and rm.me == me and not me.alive)
 	check("...down for good, the same keys look on with those still standing: Tab the next, 4 that one (1, yourself, nobody), the camera at his eyes; the trigger is not his, and you are still who you were",
 		on.all(func(q): return q), on)
+	main.command("menu")
+
+## stage 8 (1.117.0): begun from the menu's own word, the war goes on by itself; the desk's keys and the mouse through the game's own
+## input: a bomb put down where the mouse is pressed, the camera flown with W, the war stopped, the picture cleared; the pause holds it, and out to
+## the menu and into another stage nothing of it is left on
+func _war_run() -> void:
+	main.command("start 27"); var D: WarUi = main.war_ui; var W: War = D.war; main.tick(DT); var st := [main.state, main.ui.in_stage, W.units.size(), main.enemies.list.size()]; var t0 := W.time
+	for i in 600: main._process(DT)
+	check("stage 8 begins straight in the war, the desk up and nobody to shoot, and it goes on by the clock: units in the fight, the camera moving by itself", st == ["war", true, 200, 0] and D.visible and absf(W.time - t0 - 600.0 * DT) < 0.5 and W.standing(0) + W.standing(1) < 200 and D.wc.mode == "auto" and not main.hud.visible, [st, W.time - t0, W.standing(0), W.standing(1), D.wc.mode, main.hud.visible])
+	_tap(KEY_F); var p := D.wc.p; _key(KEY_W, true); for i in 30: main._process(DT)
+	_key(KEY_W, false); var flew := D.wc.p.distance_to(p); D.at_once = true; _tap(KEY_4); D.wc.p = Vector3(0, 45, 40); D.wc.pitch = -0.9; D.wc.yaw = 0.0; main._process(0.0001); var b := W.bombs
+	for down in [true, false]: var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.pressed = down; e.position = D._pic.size * 0.5; main._unhandled_input(e)
+	main._process(DT); check("F and W fly the camera, 4 and a press on the land set off the bomb there", flew > 1.0 and W.bombs == b + 1, [flew, W.bombs, b, D.tool])
+	_tap(KEY_SPACE); t0 = W.time; for i in 10: main._process(DT)
+	var stopped := W.time == t0; _tap(KEY_SPACE); _tap(KEY_4); _tap(KEY_H); var clean := D.frame == 1 and not D._bar.visible; _tap(KEY_H); _tap(KEY_H); _tap(KEY_ESCAPE); var stop := [main.state, main.ui.cur]; t0 = W.time; for i in 10: main._process(DT)
+	stop.append(W.time == t0); _tap(KEY_ESCAPE); stop.append_array([main.state, main.ui.cur]); _tap(KEY_M); stop.append(main.ui.cur); _tap(KEY_M); stop.append(main.state)
+	check("Space stops the war and lets it go, H clears the picture, Esc pauses with the war held and goes back to it, M opens the map and shuts it", stopped and clean and stop == ["paused", "pause", true, "war", "", "map", "war"], [stopped, clean, stop])
+	# a landing with the desk's own key, the snow with its button, the film's captions over the picture
+	var c := Korea.city("해주"); var at := Korea.at(c[1], c[2]); D.film("free"); D.wc.p = Vector3(at.x, 40.0, at.y + 32.0); D.wc.yaw = 0.0; D.wc.pitch = -0.9; main._process(0.0001); _tap(KEY_7); var tool := D.tool
+	for down in [true, false]: var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.pressed = down; e.position = D._pic.size * 0.5; main._unhandled_input(e)
+	_tap(KEY_7); D.turn_to("scene"); for t: String in ["날씨 맑음", "날씨 비"]: for q: Button in D._bar.find_children("*", "Button", true, false): if q.text == t: q.pressed.emit(); break
+	_tap(KEY_H); for i in 300: main._process(DT); D._pic.queue_redraw()
+	check("7 and a press by the sea send a landing fleet; the desk's button brings the snow; the picture cleared, the film's card is up over it", tool == "land" and W.sea.landings.any(func(l: WarSea.Landing) -> bool: return l.side == 0) and D.weather == "snow" and D.sky.snow > 0.3 and D.subs.place != "" and D.frame == 1, [tool, W.sea.landings.size(), D.weather, D.sky.snow, D.subs.place, D.frame]); _tap(KEY_H); _tap(KEY_H)
+	# the end asked for with the desk's own button, and the music of it, as Main tells it (1.117.0)
+	var songs := [Music.war.cue]; D.turn_to("scene"); for q: Button in D._bar.find_children("*", "Button", true, false): if q.text == "결말 보기": q.pressed.emit()
+	for i in 200: main._process(DT); Music.update(DT, main.music_ctx(DT), DT)
+	songs.append_array([Music.war.cue, Music.war.heard(), Music.what]); check("the desk's 결말 보기: the war is over at once, the parade out in Pyongyang and the camera on the end, its song begun after the outbreak's", W.over == 0 and W.win.on and W.win.gone > 0.5 and songs == ["open", "win", ["w_win"], "war"], [W.over, W.win.on, W.win.gone, D.wc.mode, songs])
+	D.light("night"); main.command("menu"); var out := [main.state, D.visible, D.war == null]; main.command("start 1"); for i in 30: main._process(DT)
+	check("out to the menu the desk is gone, and stage 1 after it is a fight as ever", out == ["menu", false, true] and main.state == "playing" and main.enemies.list.size() == 100 and main.world.korea == null, [out, main.state, main.enemies.list.size()])
+	main.command("menu")
+
+## stage 8's roster through the game's own keys (1.117.0, KoreaUi): T stops the war on whoever leads the unit in the middle of the picture,
+## and T, Esc or 닫기 goes back to it; from the pause Esc goes to the pause
+func _roster_keys() -> void:
+	main.command("start 27"); main.tick(DT); var K: KoreaUi = main.ui.korea_ui; var D: WarUi = main.war_ui; var W: War = D.war; var got := []; var u: War.Unit = W.units[130]
+	for k in [KEY_T, KEY_ESCAPE, KEY_NONE]:
+		D.film("free"); D.wc.p = Vector3(u.p.x, W.ground(u.p.x, u.p.y) + 0.4, u.p.y + 6.0); D.wc.yaw = 0.0; D.wc.pitch = -0.06; var who := D.wc.aimed(); var t := W.time
+		_tap(KEY_T); got.append_array([main.state, main.ui.cur, who != null and K.side == who.side and K.at == who.who])
+		for i in 5: main._process(DT)   # (as the frames go: the pause is kept there)
+		got.push_back(W.time == t)
+		if k == KEY_NONE: K.close()
+		else: _tap(k)
+		got.append_array([main.state, main.ui.cur])
+	_tap(KEY_ESCAPE); K.open(); var from := [main.state, main.ui.cur]; _tap(KEY_ESCAPE); from.append_array([main.state, main.ui.cur])
+	check("T in stage 8 opens the roster on whoever leads the unit in the middle of the picture, the war stopped under it, and T, Esc and the button go back to the war; opened from the pause, Esc goes back to the pause",
+		got == ["paused", "roster", true, true, "war", "", "paused", "roster", true, true, "war", "", "paused", "roster", true, true, "war", ""] and from == ["paused", "roster", "paused", "pause"], [got, from])
 	main.command("menu")
 
 ## on your own in stage 6 through the game's own keys (단독 모드, stage 6's law, 1.101.0): the people picked, one of its
@@ -1675,3 +1725,33 @@ func _ground_fight() -> void:
 	for i in 30: main.tick(DT)
 	check("in the next stage nothing of it is left: no field, its loops silent, nobody crouches", main.world.field == null and not loud and not main.player.may_duck and f.sk == null and main.state == "playing", [main.world.field == null, loud, main.player.may_duck, f.sk == null, main.state])
 	main.command("menu")
+
+## 8-1 (1.117.0) from its briefing to the result sheet, by the keys: the look over the palace skipped; W held from the square to his throne; his health
+## halved, the lift behind the throne to the deck; he falls, and the film of the land taken, and the sheet; and played again
+func _palace_run() -> void:
+	main.command("start 28 intro"); var begun := [main.state, main.cut.kind()]; for i in 40: main._cut_step(DT)
+	_tap(KEY_SPACE); for i in 40: if main.state == "cutscene": main._cut_step(DT)
+	begun.push_back(main.state); var P: Palace = main.world.palace; var pl: Player = main.player; pl.yaw = 0.0; pl.invuln = 1e9; var from := pl.pos; _key(KEY_W, true); _key(KEY_SHIFT, true); var sec := 0.0
+	while sec < 90.0 and pl.pos.z > -120.0: main.tick(DT); pl.invuln = 1e9; sec += DT
+	_key(KEY_SHIFT, false); _key(KEY_W, false)
+	check("8-1 from its look over the palace: W held from the square goes up the stairs, through the gate and the great hall and up to his throne, nothing in the way", begun == ["cutscene", "tour", "playing"] and pl.pos.z <= -120.0 and pl.pos.y > 11.9, [begun, from, pl.pos, snappedf(sec, 0.1)])
+	var hot: int = main.enemies.list.filter(func(e) -> bool: return e.alive and e.alert).size(); var cue := [str(main.music_ctx(DT).get("cue", ""))]; var B: Enemies.Foe = P.boss
+	main.enemies.damage(B, B.max_hp * 0.6, B.pos, Vector3(0, 0, -1), false); _frames(4); cue.push_back(str(main.music_ctx(DT).get("cue", ""))); pl.pos = Vector3(Palace.LIFT.x, Palace.F2 + 0.03, Palace.LIFT.y); pl.vel = Vector3.ZERO
+	for i in roundi(13.5 / DT): main.tick(DT); pl.invuln = 1e9
+	var up := [P.phase, roundi(pl.pos.y)]; main.enemies.damage(B, 1e6, B.pos, Vector3(0, 0, -1), false); for i in roundi(5.0 / DT): if main.state == "playing": main.tick(DT)
+	var W: War = main.world.korea.war if main.world.korea != null else null; var film := [main.state, main.cut.kind(), main.world.palace == null, W != null and W.over == 0, W != null and W.win.on, main.enemies.list.size()]; cue.push_back(str(main.music_ctx(DT).get("cue", "")))
+	var north := W.towns.filter(func(t: War.Town) -> bool: return t.main and t.side == 1).size() if W != null else -1
+	for i in roundi(20.0 / DT): if main.state == "cutscene": main._cut_step(DT); main.cut.tick_fade(DT)
+	var sheet := [main.state, main.ui.cur, main.game.result, Store.save.cleared.has(28)]; var gone := W.win.gone if W != null else 0.0; for i in 60: main._process(DT)
+	check("his guard fights on the way; he falls on the deck, and the film shows the war won and every town of the North the South's, its parade out; then the result sheet over that land, the parade going on, the war's songs all the way through", hot > 5 and cue == ["open", "turn", "win"] and up == ["deck", 560] and film == ["cutscene", "tour", true, true, true, 0] and north == 0 and sheet == ["gameover", "over", "clear", true] and W.win.gone > gone, [hot, cue, up, film, north, sheet, gone])
+	main.command("start 28"); var again := [main.state, main.world.korea == null, main.world.palace != null, main.enemies.list.size(), main.world.palace.phase if main.world.palace != null else ""]; main.command("menu"); main.command("start 1"); _frames(10)
+	check("played again it is the palace as it was, and stage 1 after it a fight as ever", again == ["playing", true, true, 57, "throne"] and main.state == "playing" and main.enemies.list.size() == 100 and main.world.palace == null and is_equal_approx(main.cam.far, World.FAR), [again, main.state, main.enemies.list.size(), main.cam.far])
+	main.command("menu")
+
+## 8-2 (1.117.0): in by the menu's own way, a walk down the room, E by one of them, and out again
+func _home_run() -> void:
+	main.command("start 29"); var H: Barracks = main.world.barracks; var pl: Player = main.player; pl.yaw = 0.0; var from := pl.pos; _key(KEY_W, true); for i in roundi(4.0 / DT): main.tick(DT)
+	_key(KEY_W, false); var walked := from.z - pl.pos.z; var m: Barracks.Man = H.men[0]; pl.pos = Vector3(m.at.x - signf(m.at.x) * 1.2, 0, m.at.z); _frames(4); var n := H.near; var was := n.said if n != null else -1; _tap(KEY_E); _frames(2)
+	var spoke := n != null and n.said == was + 1 and n.tag.visible; _fire(true); _frames(10); _fire(false); var quiet: bool = int(main.game.stats.get("shots", 0)) == 0 and main.guns.none
+	_tap(KEY_ESCAPE); var stop := [main.state, main.ui.cur]; _tap(KEY_ESCAPE); stop.push_back(main.state); main.command("menu"); stop.append_array([main.state, Store.save.cleared.has(29)])
+	check("8-2 begins with you at the door of the 내무반: W walks down it, E has the one by you speak, the mouse shoots nothing, Esc pauses it, and the menu takes you out with no record", walked > 8.0 and spoke and quiet and stop == ["paused", "pause", "playing", "menu", false], [walked, spoke, quiet, stop])

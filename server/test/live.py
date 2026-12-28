@@ -69,6 +69,16 @@ try:
     s3, j3, _ = call('GET', '/save', token=tok); kept = ((j3.get('save') or {}).get('data') or {}).get('coin') or {}
     check("1.91.0: a save from a game before 1.91.0 (no coin history in it) keeps the account's: when and where each coin was used (log), when the coins began (t0)",
           s1 == 200 and s2 == 200 and s3 == 200 and kept.get('log') == coin['log'] and kept.get('t0') == coin['t0'], [s1, s2, kept])
+    # (the owner's C-38: the game's money and gifts. The shop is shut till the owner's keys are in: nothing is ordered here)
+    s, j, _ = call('GET', '/shop'); cash = [(p.get('w'), p.get('krw'), p.get('usd')) for p in (j.get('cash') or [])] if isinstance(j, dict) else []
+    s2, j2, _ = call('GET', '/shop/orders?v=2', token=tok); s4, j4, _ = call('GET', '/save', token=tok); rev = (j4.get('save') or {}).get('rev', 0)
+    his = {'d0': 20803, 'use': {'aa': 1}, 'cspent': {'aa': 1000}, 'got': {'aa': 2}, 'gspent': {'aa': 1}, 'gifts': [[1798455000000, 'c+', 2, 'x']], 'cash': {'y7' + '0' * 24: 5000000}}
+    s5, _, _ = call('PUT', '/save', {'data': {'v': 4, 'money': 5000, 'coin': his}, 'base': rev}, tok)
+    s6, _, _ = call('PUT', '/save', {'data': {'v': 4, 'money': 5000, 'coin': {'d0': 20803, 'use': {'aa': 1}}}, 'base': rev + 1}, tok)   # (a game before 1.118.0)
+    _, j7, _ = call('GET', '/save', token=tok); kept = ((j7.get('save') or {}).get('data') or {}).get('coin') or {}
+    check("1.118.0: the shop's packs of the game's money, a hundred for each won; a new account has no order, gifts asked for too; what a game before 1.118.0 leaves out of a save is kept (what friends handed over, what is used of the money bought), and money no order paid for is not",
+          s == 200 and cash == [(50000, 500, '0.33'), (150000, 1500, '1.00'), (500000, 5000, '3.33'), (1500000, 15000, '10.00'), (5000000, 50000, '33.33')] and s2 == 200 and j2.get('orders') == [] and s5 == 200 and s6 == 200
+          and all(kept.get(q) == his[q] for q in ('cspent', 'got', 'gspent', 'gifts')) and 'cash' not in kept, [s, cash, s2, j2, s5, s6, kept])
     s, j, h = call('OPTIONS', '/login', origin=PAGE); pre = s == 204 and h.get('access-control-allow-origin') == PAGE
     s, j, h = call('POST', '/login', {'id': i, 'key': k}, origin=PAGE); ok_page = s == 200 and h.get('access-control-allow-origin') == PAGE
     tok = j.get('token') or tok

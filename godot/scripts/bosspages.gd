@@ -33,8 +33,9 @@ static func page(k: String) -> Dictionary:
 		"baal": return _baal()
 		"inquisitor": return _inquisitor()
 		"chief": return _chief()
+		"kim": return _kim()
 	return {}
-const ALL := ["thug", "helmet", "armed", "duelist", "zombie", "colossus", "gorilla", "queen", "mite", "cooker", "matryoshka", "archmage", "karnok", "baal", "inquisitor", "chief"]
+const ALL := ["thug", "helmet", "armed", "duelist", "zombie", "colossus", "gorilla", "queen", "mite", "cooker", "matryoshka", "archmage", "karnok", "baal", "inquisitor", "chief", "kim"]
 
 # (numbers as they are said: with its thousands parted; to two places at most; two of them; two of them in metres; of a whole)
 static func _n(x: float) -> String: return Codex.n(x)
@@ -404,3 +405,22 @@ static func _chief() -> Dictionary:
 			["이지모드", "체력 %s, 총알의 피해는 절반입니다." % _n(float(K.hp) * 0.8)],
 			["약점", "머리입니다. 헤드샷으로 쓰러뜨리면 돈을 1.5배 받습니다."],
 			["쓰러뜨리면", "보물상자를 떨어뜨립니다. 상자를 열고 깃대에 태극기를 올리면 되찾은 것입니다."]]}
+
+# ---------------- stage 8-1 (1.117.0) ----------------
+static func _kim() -> Dictionary:
+	var B: Dictionary = Game.BOSS[Store.ST_PALACE]; var K: Dictionary = Enemies.KITS[B.kit]; var G: Array = Enemies.BURST[B.kit]; var U := Enemies.BOSS_GUN; var far := _f(Palace.F3)
+	return {"name": B.name, "boss": 1, "st": ["8-1"], "hp": B.hp, "lines": [1.0, Palace.FLEE, 0.0], "phases": ["옥좌의 방", "전망대"],
+		"lead": "%s 거리를 지키며 황금 권총을 한 발씩 쏩니다. 체력이 %s가 되면 연막을 치고 %s m 위의 전망대로 달아납니다. 쏘는 법은 바뀌지 않습니다." % [_m([K.near, K.far]), _p(Palace.FLEE), far],
+		"turns": [
+			["자리", "", [["옥좌의 방", "밖으로 나오지 않음"], ["%s m 전망대" % far, "승강기로 %s초" % _f(Palace.RIDE)]]],
+			["곁의 호위병", "", [["%d명" % (Palace.OWN.size() * 2), "체력 %d" % Palace.GUARD_HP[0]], ["%d명" % Palace.LAST.size(), "체력 %d" % Palace.GUARD_HP[1]]]]],
+		"blows": [
+			["황금 데저트 이글", "%s초마다 한 발" % _s([float(G[4]) * U.again, float(G[5]) * U.again]), "%s m 안" % _f(float(K.range) + float(Enemies.NOTICE.past)), "내가 보일 때만", "한 발 " + _n(float(G[3]) * float(B.dmgMul)), "", "기둥 뒤로 숨거나 옆으로 계속 달리기"]],
+		"notes": [
+			["덜 맞으려면", "멀리 있을수록, 내가 빨리 움직일수록 총알이 빗나갑니다."],
+			["기둥 뒤에 숨으면", "나를 찾아 기둥을 돌아서 옵니다. 숨어서 장전하고, 그가 나타나는 쪽을 겨누고 있으세요."],
+			["달아날 때", "체력이 %s에서 멈춥니다. 한 번에 더 많이 맞혀도 전망대에서는 %s부터 다시 싸웁니다." % [_p(Palace.FLEE), _n(float(B.hp) * Palace.FLEE)]],
+			["승강기", "옥좌 뒤에 있습니다. 그가 달아나기 전에는 잠겨 있고, 그 뒤로는 올라설 때마다 오르내립니다. 전망대에는 물약이 없으니, 옥좌의 방으로 오르는 계단 위의 물약을 남겨 두면 내려와서 마실 수 있습니다."],
+			_notices(),
+			["약점", "머리입니다. 헤드샷으로 쓰러뜨리면 돈을 1.5배 받습니다."],
+			["쓰러뜨리면", "그 자리에서 이깁니다. 남은 호위병은 총을 버리고 손을 듭니다. 보물상자는 없습니다."]]}

@@ -1,21 +1,16 @@
-class_name FinalPack
+class_name StagePack
 extends RefCounted
-## 최종장's own models, pictures, sounds and songs (1.110.0). They are some fifty megabytes, and the web build's pack was at
-## ninety-one of the hundred that GitHub takes in one file: on the web they are a pack of their own, final.pck
-## (tools/final_pack.sh), fetched the first time a stage of the final chapter is begun. Everywhere else the game has them in it
-## like the rest (export_presets.cfg).
-## Then, wherever it runs, they are read in before the stage is built, for GAP of every frame (or as long as the last one took,
-## where that is more), so that the window (getting) says how far it is instead of standing still for the time it takes; and kept
-## till another stage is begun, so that the stage begun again is there at once.
+## What a stage has of its own and the web build's own pack goes without (PackList): 최종장's models, pictures, sounds and songs (1.110.0,
+## as FinalPack), stage 8's, and 2-2's giant (1.117.0). On the web each is a pack of its own beside the page (tools/stage_packs.sh), fetched the
+## first time a stage that needs it is begun. Everywhere else the game has them in it like the rest (export_presets.cfg).
+## The final chapter's is so much that, wherever it runs, it is read in before the stage is built, for GAP of every frame (or as long as the
+## last one took, where that is more), so that the window (getting) says how far it is instead of standing still for the time it takes; and kept
+## till another stage is begun, so that the stage begun again is there at once. The other two are read as their stages are built, as ever.
 ## Hung on the menus (Ui) as stage 6's law is: whatever begins a stage asks here first (asks).
 
-const OWN := ["art/vulcan/*", "art/an2/*", "art/saetbyol/*", "art/singung/*", "art/airbase/*", "art/troops/*", "art/field/*", "sounds/s4_*", "sounds/s9_*", "sounds/a2_*", "sounds/f1_*", "sounds/f2_*", "music/f1_*", "music/f2_*"]     # what is in it: the very lines the web's exclude_filter leaves out (the tests compare them; tools/final_pack.gd packs by that filter)
-## what of it one stage of the chapter has no use for: not read in before that one
+## what of the final chapter's one stage of it has no use for: not read in before that one
 const NOT := {25: ["art/field/", "sounds/f2_", "music/f2_"], 26: ["art/saetbyol/", "sounds/s4_", "sounds/s9_", "music/f1_low", "music/f1_mid", "music/f1_high", "music/f1_film", "music/f1_won"]}
-const PROBE := "res://art/vulcan/vulcan_low.res"      # (the light one: the web's pack and the app have no other)
-const HOME := "https://wonbin641.github.io/legendary-octo-waffle/godot-web/final.pck"
-const URLS := ["final.pck", HOME]       # beside the page; and the web version's own, for a page that has it not beside it
-const AT := "/tmp/final.pck"            # (the web's: in memory, as the game's own pack is; the browser keeps what it fetched)
+const HOME := "https://wonbin641.github.io/legendary-octo-waffle/godot-web/"      # the web version's own, for a page that has not got them beside it
 const GAP := 0.045                      # how much of each frame goes into reading in (s)
 
 ## fetches it with the page's own fetch and hands it over a megabyte at a time (Godot's HTTPRequest takes one of the browser's
@@ -43,9 +38,10 @@ const JS := """(function (urls) {
 enum { IDLE, GETTING, READING, FAILED }
 var ui: Ui
 var state := IDLE; var then := Callable()
-var want := Store.ST_FINAL                        # the stage it is read in for
+var which := "final"                              # the pack it is about (PackList.ALL)
+var want := Store.ST_FINAL                        # the stage it is wanted for
 var got := 0; var size := 0; var why := ""        # the fetch: how much of how much has come; what went wrong
-var at := AT; var file: FileAccess = null
+var at := "/tmp/final.pck"; var file: FileAccess = null      # where it is put down (the web's: in memory, as the game's own pack is; the browser keeps what it fetched)
 var left: PackedStringArray = []; var all := 0    # what is still to be read in, of how many
 var root: Control; var head: Label; var line: Label; var note: Label; var bar: Control; var again: Button; var stop: Button
 var _cb = null; var _took := 0.0
@@ -54,8 +50,11 @@ static var ready := 0; static var light := false # which stage's is in; whether 
 
 func _init(u: Ui) -> void: ui = u
 
-static func here() -> bool: return ResourceLoader.exists(PROBE)
+static var away: Array = []                       # (the tests: packs taken for not there, as on the web before they are fetched)
+static func here(k := "final") -> bool: return ResourceLoader.exists("res://" + str(PackList.ALL[k].probe)) and not away.has(k)
 static func is_final(s: int) -> bool: return s == Store.ST_FINAL or s == Store.ST_FINAL2
+## whether a stage waits for a pack that is not there yet
+static func wants(s: int) -> bool: var k := PackList.of(s); return k != "" and not here(k)
 ## everything in it that is read in before the stage (pictures, meshes, sounds, songs)
 ## of a picture or a shape that is there twice, whole and light, the one that will be asked for (Gfx.pic, Gfx.shape)
 static func _mine(at: String) -> bool:
@@ -65,7 +64,7 @@ static func _mine(at: String) -> bool:
 	return not stem.ends_with(tail) and not (Gfx.light_pics and ResourceLoader.exists(stem + tail + end))
 static func files(s := Store.ST_FINAL) -> PackedStringArray:
 	var out := {}
-	for q: String in OWN:
+	for q: String in PackList.ALL.final.own:
 		var d := "res://" + q.get_base_dir(); var start := q.get_file().trim_suffix("*")
 		for f in DirAccess.get_files_at(d):
 			f = f.trim_suffix(".import").trim_suffix(".remap")
@@ -76,15 +75,16 @@ static func let_go() -> void: kept.clear(); ready = 0; AirbaseArt.forget(); Raid
 
 ## whether the way into this stage waits for the pack: true: the window is up, and goes on with `next` once all is there
 func asks(s: int, next: Callable) -> bool:
+	var k := PackList.of(s)
 	if not is_final(s):
-		let_go(); return false
-	if ready == s and light == Gfx.light_pics: return false
-	if ready != 0: let_go()      # (the chapter's other stage: what only that one has goes; or 낮음 chosen, or left, since)
-	want = s; then = next; ui.open_sub("getting"); begin(); return true
+		let_go(); if k == "" or here(k): return false
+	elif ready == s and light == Gfx.light_pics: return false
+	elif ready != 0: let_go()      # (the chapter's other stage: what only that one has goes; or 낮음 chosen, or left, since)
+	which = k; at = "/tmp/%s.pck" % k; want = s; then = next; ui.open_sub("getting"); begin(); return true
 
 func begin() -> void:
 	why = ""; got = 0; size = 0; _took = 0.0
-	if here(): _read()
+	if here(which): _read()
 	else: _fetch()
 
 # ---------------- fetching ----------------
@@ -92,7 +92,7 @@ func _fetch() -> void:
 	state = GETTING; _paint()
 	if not OS.has_feature("web"): _fail("no files"); return    # (a build that ought to have them in it)
 	if _cb == null: _cb = JavaScriptBridge.create_callback(func(a: Array) -> void: hear(str(a[0]), a[1] if a.size() > 1 else null))
-	JavaScriptBridge.get_interface("window").__yarrPack = _cb; JavaScriptBridge.eval(JS % JSON.stringify(URLS))
+	JavaScriptBridge.get_interface("window").__yarrPack = _cb; JavaScriptBridge.eval(JS % JSON.stringify([which + ".pck", HOME + which + ".pck"]))
 ## what comes of it: its size (and from its start, whichever address it comes from), its pieces, its end
 func hear(what: String, v = null) -> void:
 	if state != GETTING: return
@@ -109,19 +109,20 @@ func hear(what: String, v = null) -> void:
 		"done":
 			if file != null: file.close(); file = null
 			if got == 0 or (size > 0 and got < size): _fail("cut short"); return
-			if not ProjectSettings.load_resource_pack(at, false) or not here(): _fail("not the pack"); return
+			if not ProjectSettings.load_resource_pack(at, false) or not here(which): _fail("not the pack"); return
 			_read(); return
 		"fail": _fail(str(v)); return
 	_paint()
 func _fail(w: String) -> void:
-	why = w; _drop(); state = FAILED; Snd.play("ui_error"); _paint(); print("final.pck: ", w)
+	why = w; _drop(); state = FAILED; Snd.play("ui_error"); _paint(); print(which, ".pck: ", w)
 func _drop() -> void:
 	if OS.has_feature("web"): JavaScriptBridge.eval("window.__yarrPackOff && window.__yarrPackOff()")
 	if file != null: file.close(); file = null
-	if FileAccess.file_exists(at) and not here(): DirAccess.remove_absolute(at)
+	if FileAccess.file_exists(at) and not here(which): DirAccess.remove_absolute(at)
 
 # ---------------- reading in ----------------
 func _read() -> void:
+	if which != "final": state = IDLE; var on := then; then = Callable(); if on.is_valid(): on.call(); return      # (the others': on with it at once)
 	state = READING; left = files(want); all = left.size(); _paint()
 	var tree := ui.get_tree(); if not tree.process_frame.is_connected(_step): tree.process_frame.connect(_step)
 func _step() -> void:
@@ -155,7 +156,8 @@ func share() -> float:
 func _paint() -> void:
 	if root == null: return
 	var bad := state == FAILED; again.visible = bad; bar.visible = not bad; line.visible = not bad
-	head.text = "최종장을 내려받지 못했습니다" if bad else ("최종장을 내려받는 중" if state == GETTING else "최종장을 준비하는 중")
+	var it: Array = PackList.ALL[which].name; (root.get_meta("title") as Label).text = it[0] + " 준비"; (root.get_meta("code") as Label).text = it[0]
+	head.text = it[1] + (" 내려받지 못했습니다" if bad else (" 내려받는 중" if state == GETTING else " 준비하는 중"))
 	line.text = (("%s / %s MB" % [mb(got), mb(size)]) if size > 0 else ("%s MB" % mb(got) if got > 0 else "연결하는 중")) if state == GETTING else "%d%%" % int(share() * 100.0)
 	note.text = "인터넷 연결을 확인하고 다시 시도해 주세요. 계속 안 되면 GitHub의 웹판이나 Windows판에서 할 수 있습니다." if bad else ("모델과 소리가 많아서 따로 받습니다. 게임을 끄기 전에는 다시 받지 않습니다." if got > 0 or state == GETTING else "모델과 소리를 읽고 있습니다.")
 	bar.queue_redraw()

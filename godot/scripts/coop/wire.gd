@@ -53,7 +53,7 @@ func _late() -> void:
 class Near:
 	extends CoopWire
 	var net := ENetMultiplayerPeer.new(); var host := false; var port := 0
-	var _was := MultiplayerPeer.CONNECTION_DISCONNECTED; var _t0 := 0; var _shut := false; var _left: Array = []; var _bear := 9000
+	var _was := MultiplayerPeer.CONNECTION_DISCONNECTED; var _t0 := 0; var _shut := false; var _left: Array = []; var _bear := 20000
 
 	## a room opened here: "" or why not
 	func open(p := PORT) -> String:
@@ -70,7 +70,7 @@ class Near:
 		net.peer_connected.connect(func(id: int) -> void:
 			var q := net.get_peer(id)
 			if q != null:
-				q.set_timeout(32, _bear * 5 / 9, _bear)   # (a line gone dead: known after five to nine seconds)
+				q.set_timeout(32, _bear * 5 / 9, _bear)   # (a line gone dead: known after eleven to twenty seconds in the room, seven to twelve in a fight)
 				q.throttle_configure(5000, 32, 0)   # (1.115.0: ENet of itself lets the unsure ones go when the answers come later than they did a moment ago, all of them if it goes on: as when a fight begins and the frames grow long. Everybody stood still for a second or more. What we send is little: never)
 			if host: come.call(id))
 		net.peer_disconnected.connect(func(id: int) -> void:
@@ -121,7 +121,7 @@ class Far:
 	const HZ := 15.0
 	const WHY := {4001: "방장과의 연결이 끊겼습니다", 4003: "빈자리가 없는 방이에요 · 한 방에 네 명까지예요", 4004: "그 번호의 방을 찾지 못했어요", 4005: "방장이 내보냈습니다"}
 	var ws := WebSocketPeer.new(); var host := false; var me := 0; var off := 0   # off: the relay's word for why it closed the line (4009: somebody has that number)
-	var _say := PackedByteArray(); var _said := 0; var _t0 := 0; var _ask := 0; var _trip := 0; var _shut := false; var _bear := 12000
+	var _say := PackedByteArray(); var _said := 0; var _t0 := 0; var _ask := 0; var _trip := 0; var _shut := false; var _bear := 23000
 	var _ids := {}         # who is at the other end: their number -> when they were last heard
 
 	func call_up(code: String, as_host: bool) -> String:
@@ -202,7 +202,7 @@ class Both:
 	var number := Callable()   # (another) -> the room's six digits; another: somebody else has those
 	var line := ""             # the internet's side of it: "" none, call, live, none (not to be had just now)
 	var hold := false
-	var _next := 0; var _bear := 9.0
+	var _next := 0; var _bear := 20.0
 
 	func open(port: int) -> String:
 		near = Near.new(); var bad := near.open(port)

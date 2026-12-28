@@ -12,7 +12,7 @@ for d in L:
     w = d.get("work", {})
     print("%d: %s %s after %.1f s, %d frames, work %s ms; sent %.1f KB/s in %s packets/s, got %.1f; kills %s of %s (mine %s), %s; crew %s" % (d["me"], d.get("state"), d.get("result"), d.get("secs", 0), d.get("frames", 0), json.dumps(w), d.get("up", 0), d.get("packs"), d.get("down", 0), d.get("kills"), d.get("goal"), d.get("stats", {}).get("own"), "earned %s" % d.get("stats", {}).get("earned"), json.dumps(d.get("crew"))))
     if d.get("errors"): print("   errors:", d["errors"][:3])
-    print("   before %s | share %s | back %s | after %s" % (d.get("before"), d.get("share", d.get("lent")), {k: v for k, v in d.get("back", {}).items() if k != "seats"}, d.get("after")))
+    print("   before %s | start %s | back %s | after %s" % (d.get("before"), d.get("start"), {k: v for k, v in d.get("back", {}).items() if k != "seats"}, d.get("after")))
 h = {t["q"]: t for t in L[0]["track"]}
 for d in L[1:]:
     apart, near, hp, dead, whom, n, pal = [], [], 0, 0, 0, 0, []; heap = {}

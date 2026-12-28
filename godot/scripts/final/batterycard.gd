@@ -18,7 +18,7 @@ func _init(u: Ui) -> void:
 
 ## as things stand
 func render() -> void:
-	bag.text = "가방 " + Store.won(Store.save.money); var free := bool(Store.settings.dev)
+	bag.text = "가방 " + Store.won(Store.purse()); var free := bool(Store.settings.dev)
 	gun_b.text = "발칸 사기 · " + ("개발자 모드" if free else Store.won(Battery.GUN)); man_b.text = "군인 고용 · " + ("개발자 모드" if free else Store.won(Battery.MAN))
 	for q: Array in [[gun_b, "gun"], [man_b, "man"]]: (q[0] as Button).modulate.a = 1.0 if Battery.why_not(q[1]) == "" else 0.62
 	strip.custom_minimum_size.y = 76.0 if ui.size.y >= 360.0 or ui.size.y < 1.0 else 56.0      # (on the lowest phones the two buttons come above the fold)

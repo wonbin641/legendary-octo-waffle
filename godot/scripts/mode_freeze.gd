@@ -406,7 +406,7 @@ func cleanup() -> void:
 func hud_cells() -> Array:
 	var cs := ceili(time_left)
 	return [["스테이지", "5", Color("f2a33a")], ["남은 시간", "%d:%02d" % [cs / 60, cs % 60], Color("ece6d8")], ["아군", str(m.score.us), Color("5f9cff")], ["상대", str(m.score.them), Color("ff5260")],
-		["목표", str(TARGET), Color("ece6d8")], ["가방", Store.won(Store.save.money), Color("ece6d8")]]
+		["목표", str(TARGET), Color("ece6d8")], ["가방", Store.won(Store.purse()), Color("ece6d8")]]
 
 func hud_bar() -> Array: return [float(m.score.us) / TARGET, Color("5f9cff")]
 

@@ -436,7 +436,7 @@ func progress() -> float: return clampf(d / (total - ENGINE_AHEAD), 0.0, 1.0)
 func hud_cells() -> Array:
 	var cs := ceili(time_left)
 	return [["스테이지", "5", Color("f2a33a")], ["남은 시간", "연장전" if overtime else "%d:%02d" % [cs / 60, cs % 60], Color("ff5260") if (overtime or time_left < 30.0) else Color("ece6d8")],
-		["진행", "%d%%" % roundi(progress() * 100.0), Color("5f9cff")], ["체크포인트", "%d / 3" % cp, Color("ece6d8")], ["가방", Store.won(Store.save.money), Color("ece6d8")]]
+		["진행", "%d%%" % roundi(progress() * 100.0), Color("5f9cff")], ["체크포인트", "%d / 3" % cp, Color("ece6d8")], ["가방", Store.won(Store.purse()), Color("ece6d8")]]
 
 func hud_bar() -> Array: return [progress(), Color("5f9cff")]
 

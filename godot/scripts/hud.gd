@@ -409,6 +409,10 @@ func draw(ci) -> void:
 	# ---- the box at the top ----
 	if kin < 1.0 and not fin: ci.draw_set_transform(Vector2(0.0, -(1.0 - kin) * 90.0))
 	if not fin: top_y = _topbox(ci, s, c, g, f_mono, f_bold, f_title, touch)
+	if m.world.barracks != null:   # (8-2, the 내무반: nobody's fight, neither health nor a gun, 1.118.0)
+		_feed(ci, s, touch, f_body, f_mono)
+		if kin < 1.0: ci.draw_set_transform(Vector2.ZERO)
+		return
 	if touch:   # (1.65.0: health at the top left, the kill lines under it; the gun's rounds and name are on its buttons)
 		_feed(ci, s, touch, f_body, f_mono, _vitals_touch(ci, g, pl, pct), (m._touch_rects().pad as Rect2).position.y - 4.0, minf(wall_x, AssaultHud.beside(self, s) if AssaultHud.on(m) else INF) - 6.0)
 		if kin < 1.0: ci.draw_set_transform(Vector2.ZERO)
@@ -528,12 +532,14 @@ func _wave_cells(el: Endless, cells: Array) -> Array:
 func _topbox(ci, s: Vector2, c: Vector2, g: Game, f_mono: Font, f_bold: Font, f_title: Font, touch := false) -> float:
 	if AssaultHud.on(m): return assault.box(self, ci, s, c, touch)
 	var done := g.kills + g.calm
-	var cells := [["스테이지", Store.STAGE_TAG[g.stage], SODIUM], ["처치", "%d / %d" % [done, g.goal], INK], ["가방", Store.won(Store.save.money), INK]]
+	var cells := [["스테이지", Store.STAGE_TAG[g.stage], SODIUM], ["처치", "%d / %d" % [done, g.goal], INK], ["가방", Store.won(Store.purse()), INK]]
 	var big: Colossus = g.boss.big if g.boss != null else null
 	if big != null: cells[1] = ["거인에게 붙은 머리" if not touch else "붙은 머리", "%d / %d" % [big.left, ColossusArt.HEADS], INK]   # (2-2: one to kill, and he is under the box: how much of the pack is left on him instead)
 	if g.duel != null: var sec_ := int(g.stats.time); cells[1] = ["시간", "%d:%02d" % [sec_ / 60, sec_ % 60], INK]   # (1-3: one man to fell, his health in full under the box, 1.107.0)
 	var el := waves()
 	if el != null: cells = _wave_cells(el, cells)
+	if m.world.barracks != null: cells.remove_at(1)   # (8-2, the 내무반: nobody to fell)
+	if m.world.barracks != null and m.co.camp != null: cells = [["내무반", "%d/%d명" % [Coop.count(), Coop.MOST], SODIUM], ["돈", Store.won(Store.purse()), INK], ["코인", "%d개" % Store.coins(), INK]]   # (협동, between two stages: what can change hands there, 1.118.0)
 	if touch: cells.remove_at(0)   # (a touch screen, 1.65.0: the stage is on the banner and the pause; the box narrower)
 	if g.tm != null: cells = g.tm.mode.hud_cells()   # stage 5's team modes: their own cells
 	var ws := []; var total := 0.0; var lf := 11 if touch else 10
@@ -541,7 +547,7 @@ func _topbox(ci, s: Vector2, c: Vector2, g: Game, f_mono: Font, f_bold: Font, f_
 	for q in cells: var w: float = maxf(74.0 if hd == null else 236.0 / cells.size(), maxf(_w(f_mono, q[0], lf), _w(f_mono, q[1], 18)) + 28.0); ws.push_back(w); total += w
 	var x0 := c.x - total / 2.0; var y0 := 14.0; var h := BOX_H
 	_panel(ci, Rect2(x0, y0, total, h), Color(NIGHT, 0.88) if touch else PANEL)
-	var x := x0; var kill_i := ((0 if touch else 1) + int(el != null)) if g.tm == null and g.duel == null else -1   # (the kill cell: its track inside it, 1.71.0)
+	var x := x0; var kill_i := ((0 if touch else 1) + int(el != null)) if g.tm == null and g.duel == null and m.world.barracks == null else -1   # (the kill cell: its track inside it, 1.71.0)
 	var track := (clampf(float(done) / maxf(1.0, g.goal), 0.0, 1.0) if big == null else float(big.left) / ColossusArt.HEADS) if el == null else (el.rest() if el.resting else el.done())
 	for i in cells.size():
 		if i > 0: ci.draw_line(Vector2(x, y0), Vector2(x, y0 + h), LINE, 1.0)
@@ -794,6 +800,11 @@ static func banner_box(s: Vector2, under_box: bool, box_bottom: float) -> Vector
 	var y := (maxf(box_bottom, 69.0) + 10.0) if under_box else s.y * 0.24
 	var bf := clampf(s.x * 0.09, 40.0, 92.0); bf = minf(bf, maxf(28.0, (s.y / 2.0 - 46.0 - y) / 1.15))
 	return Vector2(y, floorf(bf))
+## where the banner's words stand just now, both lines; nowhere once they are gone (a friend's name keeps out of them in the 내무반, 1.118.0)
+func banner_rect(s: Vector2) -> Rect2:
+	if banner_a <= 0.0 or banner_big == "": return Rect2()
+	var b := banner_box(s, m.look_mode == "touch" and m.game.rm == null, top_y); var w := maxf(_w(m.f_title, banner_big, int(b.y)), _w(m.f_mono, banner_small, 13) + 20.0)
+	return Rect2(s.x * 0.5 - w * 0.5, b.x, w, b.y * 1.15 + 30.0)
 ## a touch screen's hint about the map (1.65.0): beside the map button, pointing at it, instead of under the crosshair
 func _map_tip(ci, s: Vector2, text: String) -> void:
 	var ins: Array = m.safe_in; var a := clampf(hint_t / 0.4, 0.0, 1.0); var tw := _w(m.f_bold, text, 12)

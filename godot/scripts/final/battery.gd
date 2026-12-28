@@ -29,16 +29,16 @@ static func why_not(what: String) -> String:
 	if Store.away: return "발칸과 군인은 방장만 살 수 있습니다"
 	if what == "gun" and free_place() == 0: return "발칸을 둘 자리가 더 없습니다"
 	if what == "man" and idle() <= 0: return "모든 발칸에 군인이 있습니다" if not guns().is_empty() else "군인이 앉을 발칸을 먼저 사세요"
-	var short: int = price(what) - int(Store.save.money)
+	var short: int = price(what) - Store.purse()
 	return "" if short <= 0 else Store.won(short) + " 더 필요합니다"
 static var of_run := 0      # how much of the last price came out of what this run has brought in so far: not to be lost with it any more
 ## bought: a gun (for the place given, or the next one), or a man. What to say of it, or "" if it could not be
 static func buy(what: String, place := 0) -> String:
 	if what == "gun" and place > 0 and guns().has(place): return ""
 	if why_not(what) != "": return ""
-	of_run = clampi(int(Store.save.money) - int(Store.money_lock), 0, price(what)) if Store.money_lock != null else 0
-	Store.save.money -= price(what)
-	if Store.money_lock != null: Store.money_lock = mini(Store.money_lock, Store.save.money)
+	var had := int(Store.save.money); var lock = Store.money_lock; of_run = clampi(had - int(lock), 0, price(what)) if lock != null else 0
+	Store.pay(price(what))
+	if lock != null: Store.money_lock = mini(int(lock), int(Store.save.money))   # (what this run has brought in goes first)
 	if what == "gun": Store.save.flak.guns.push_back(place if place > 0 else free_place())
 	else: Store.save.flak.men = men() + 1
 	Store.persist(); Snd.play("buy")

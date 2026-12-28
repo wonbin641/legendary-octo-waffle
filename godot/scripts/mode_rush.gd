@@ -1157,7 +1157,7 @@ func _board(t: String) -> String:
 	return "%d%%" % ceili(float(robots[t].hp) / ROBOT_HP * 100.0)
 
 func hud_cells() -> Array:
-	return [["스테이지", "5", Color("f2a33a")], ["아군 로봇", _board("us"), Color("5f9cff")], ["상대 로봇", _board("them"), Color("ff5260")], ["가방", Store.won(Store.save.money), Color("ece6d8")]]
+	return [["스테이지", "5", Color("f2a33a")], ["아군 로봇", _board("us"), Color("5f9cff")], ["상대 로봇", _board("them"), Color("ff5260")], ["가방", Store.won(Store.purse()), Color("ece6d8")]]
 
 func hud_bar() -> Array:
 	if not _awake("us"): return [float(slots.us) / NEED, Color("5f9cff")]

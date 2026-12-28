@@ -398,20 +398,22 @@ func hit(e: Enemies.Foe, dmg: float, at: Vector3, dir: Vector3, weak: bool, quie
 		var was := lives; lives = false; var by_it := en._damage(e, dmg, at, dir, weak, quiet); lives = was; return by_it
 	if en.fate and not host: return false
 	if not _born.is_empty() and _born.has(e): _births()   # (hit in the very frame it came to be: it is told of first)
-	var had := e.hp; var lay := e.downed; var alive := e.alive; var part = -1; var free := e.no_pay
+	var had := e.hp; var lay := e.downed; var alive := e.alive; var part = -1; var free := e.no_pay; var life := own.life(e) if own != null else -1
 	if e.hit_at == Engine.get_process_frames() and not e.hit_part.is_empty(): part = e.parts.find(e.hit_part) if e.big == null else [str(e.hit_part.get("kind", "")), int(e.hit_part.get("i", 0)), int(e.hit_part.get("skull", -1))]
 	hitting += 1; var r := en._damage(e, dmg, at, dir, weak, quiet); hitting -= 1
 	if not alive: return r
 	if not en.fate: e.hurt_by = me; e.hurt_at = clock
 	if own != null: own.struck(e)
 	stats.hits += 1
-	post([HIT, e.nid, snappedf(dmg, 0.01), at, dir, (WEAK if weak else 0) | (QUIET if quiet else 0) | (BLAST if en.blast else 0) | (SURE if en.sure else 0) | (FATE if en.fate else 0) | (FREE if free else 0), part, 0.0 if lay else had - maxf(0.0, e.hp) if e.alive and not e.downed else had, 2 if not e.alive else 1 if e.downed else 0, en.cause])
+	var l := [HIT, e.nid, snappedf(dmg, 0.01), at, dir, (WEAK if weak else 0) | (QUIET if quiet else 0) | (BLAST if en.blast else 0) | (SURE if en.sure else 0) | (FATE if en.fate else 0) | (FREE if free else 0), part, 0.0 if lay else had - maxf(0.0, e.hp) if e.alive and not e.downed else had, 2 if not e.alive else 1 if e.downed else 0, en.cause]
+	if life >= 0: l.push_back(life)
+	post(l)
 	if not _end.is_empty() and hitting == 0: var i := _end; _end = {}; finish(i)
 	return r
 var _end := {}
 func _hit(from: int, l: Array) -> void:
 	var e: Enemies.Foe = by.get(int(l[1]))
-	if e == null or not e.alive: return
+	if e == null or not e.alive or (own != null and l.size() > 10 and int(l[10]) < own.life(e)): return   # (a life of its that is over here: CrewPart.life)
 	var f := int(l[5]); var weak := f & WEAK != 0; var out := int(l[8]); var had := e.hp; var part = l[6]; var free := e.no_pay; var y := en.yours; var bl := en.blast; var su := en.sure; var ca := en.cause
 	if f & FATE == 0: e.hurt_by = from; e.hurt_at = clock
 	if e.downed and out == 0: en.stand_up(e); had = e.hp   # (there he was on his feet again by then)
@@ -639,7 +641,7 @@ func walled(from: Vector3) -> bool: return towers.values().any(func(t: HeroTower
 # ---------------- letters ----------------
 func heard(from: int, b: PackedByteArray) -> void:
 	var f: Friend = pals.get(from)
-	if f != null and f.here: f.take(b, 3, self)
+	if f != null and f.here and not CoopCamp.at_home(b): f.take(b, 3, self)   # (one still in the 내무반: not where he will be)
 func letter(from: int, l: Array) -> void:
 	if ended or m == null: return
 	_tally(); _heard(from, l); _sum = _downs()
