@@ -10,6 +10,7 @@ extends AirRaid
 ## runway that is being mended behind you (guard); the drones that hover, some that dive and the 샛별-9's missiles are for the
 ## guns and for the Singung's post, and a gun that is struck is out for a while (Mount.out). At the end of the five minutes the 비호 are there (Rescue).
 
+const JAM := 5            # the part in which the radio is out (PARTS)
 const LAST := 300.0                                 # s (the owner's five minutes, by the clock: it waits for nobody's belt)
 const FOES := {
 	"dart": {"name": "자폭 드론", "hp": 3, "r": 1.25, "v": 56.0, "dive": 78.0, "from": 1500.0, "guard": 3.0, "dmg": 150.0, "asset": 9.0, "pay": 900, "big": 0.85},
@@ -52,7 +53,7 @@ const ROUND_NAMES := ["북동", "동", "남동", "남", "남서", "서", "북서
 
 const LIT := 0.095; const LIT_BIG := 0.050        # so much light on it and it is seen (NightSky.on: a flare gives 0.36 at 600 m and 0.13 at a kilometre): the small ones, the big ones
 const NEAR_BY := [250.0, 380.0]; const KEEP := 1.3      # ...or so near (하드모드, 이지모드); how long it stays in the eye after
-const FIRST_AGE := 10.64                           # how long the first of the base's flares has burned as the fight begins (s)
+const FIRST_AGE := 10.24                           # how long the first of the base's flares has burned as the fight begins (s)
 const TUBES := 3; const TUBE_T := 20.0; const UP_T := 1.7     # your own flares: how many at once, how long till one more is there, how long one takes to go up
 const TUBE_FAR := 640.0; const TUBE_HIGH := 285.0            # ...where it opens: so far off the way you look, so high
 const GOES := {"dart": [0.15, 0.13, 0.06], "cross": [0.15, 0.11, 0.05], "hexa": [0.34, 0.38, 0.28], "msl": [0.24, 0.30, 0.22]}      # what each goes for: you, another gun, the Singung's post; the rest the runway
@@ -69,7 +70,8 @@ const TRUCKS := [Vector3(-70.0, 0.0, 39.5), Vector3(-51.0, 0.0, 39.5), Vector3(5
 var night: NightSky; var part := -1; var coming: Array = []; var ups: Array = []; var tubes := TUBES; var tube_t := 0.0; var _light := 0
 var calls: Array = []                 # what the command post has told of: {kind, n, deg, dist, v, t, text}: the strip's marks, till each has faded
 var radio := {}; var _said_q: Array = []; var _quiet := 0.0       # what is being said: {who, text, t, long, jam}; what waits; till when nobody else speaks
-var group := 0; var helping := false; var rescue: Rescue = null; var crewed := false
+var group := 0; var _grp := 0; var news := 0; var put_up := 0;      # (parties told of, and flares of ours, since it began: what the copies of 협동 are compared by)
+var helping := false; var rescue: Rescue = null; var crewed := false
 var _down_i := 0; var _down_t := 0.0; var _run_i := 0
 
 static func night_total() -> int:
@@ -98,7 +100,7 @@ static func cards() -> Array:
 static func named(deg: float) -> String: return ROUND_NAMES[posmod(roundi(deg / 45.0), 8)] + "쪽"
 ## a line of the command post's as it is with more of us (협동: there are more of them than it says alone)
 static func many(tx: String) -> String:
-	for w: String in ["한", "두", "세", "네", "다섯", "여섯"]: tx = tx.replace(" " + w + " 대", " 다수")
+	for w: String in ["한", "두", "세", "네", "다섯", "여섯"]: tx = tx.replace(" " + w + " 대", " 여러 대")
 	return tx
 ## everything that is spoken in the night: [clip, who, words]. The recordings are made from this list
 static func lines() -> Array:
@@ -119,7 +121,7 @@ func light() -> bool: call_flare(); return true
 func hello(touch: bool) -> String: return "사령부가 말하는 쪽으로 돌리세요" + ("" if touch else " · T 조명탄 · F 신궁 · 오른쪽 버튼 확대 · E 내리기")
 func off_say() -> String: return "탄띠는 내려와 있어도 갈립니다 · 다른 발칸에 앉거나 신궁 포대 계단을 올라가 장전을 도우세요"
 func setup(a: Airbase, S: Dictionary) -> void:
-	night = (a as Coast).night; spares["jet"] = []; super.setup(a, S); plan = PARTS; voice.bed = "f3_sea"; voice.more = ["f3_tube", "f3_pop", "f3_jet", "f3_30mm", "f3_noise"]
+	night = (a as Coast).night; spares["jet"] = []; super.setup(a, S); plan = PARTS; voice.bed = "f3_sea"; voice.more = ["f3_tube", "f3_pop", "f3_jet", "f3_ours", "f3_30mm", "f3_noise"]
 	for q: Array in lines(): voice.more.push_back(q[0])
 	night.show.mirror(seat)
 	for k: String in crowds: if crowds[k].mi.layers == 1: crowds[k].mi.layers = 1 << (NightLook.FLYER - 1)
@@ -142,7 +144,7 @@ func _take(kind: String):
 func _looks(kind: String, r) -> Array: return r.parts() if kind == "jet" else super._looks(kind, r)
 
 func begin(g) -> void:
-	super.begin(g); wt = 0.0; part = -1; group = 0; tubes = TUBES; tube_t = 0.0; _light = 0; crew_t = 2.0; _down_i = 0; _down_t = 0.0; _run_i = 0; helping = false
+	super.begin(g); wt = 0.0; part = -1; group = 0; news = 0; put_up = 0; tubes = TUBES; tube_t = 0.0; _light = 0; crew_t = 2.0; _down_i = 0; _down_t = 0.0; _run_i = 0; helping = false
 	coming.clear()
 	for i in plan.size():
 		for j in plan[i].list.size(): var e: Array = plan[i].list[j]; coming.push_back([float(plan[i].at) + float(e[0]), i, j, e])
@@ -171,7 +173,7 @@ func _waves(dt: float) -> void:
 	if game.ended or over: return
 	clocked(dt)
 	while _next < coming.size() and wt >= float(coming[_next][0]): _sent(coming[_next]); _next += 1
-	for q: Array in _queue.duplicate(): if wt >= float(q[0]): _queue.erase(q); var f := send(q[1], q[2], q[3]); f.grp = q[4]
+	for q: Array in _queue.duplicate(): if wt >= float(q[0]): _queue.erase(q); _grp = q[4]; send(q[1], q[2], q[3]); _grp = 0
 	if wt >= LAST: relieved()
 ## what each copy of the game does by its own clock (협동: those that are not the host's as well)
 func clocked(dt: float) -> void:
@@ -179,7 +181,7 @@ func clocked(dt: float) -> void:
 	while part + 1 < PARTS.size() and wt >= float(PARTS[part + 1].at): _part(part + 1)
 	while _light < LIGHTS.size() and wt >= float(LIGHTS[_light][0]): var q: Array = LIGHTS[_light]; _light += 1; _up(_out(q[1] + randf_range(-3, 3), q[2], q[3]), q[4], false)
 	if wt >= LAST - 62.0 and not said.has("minute"): said["minute"] = true; speak("minute")
-	if wt >= LAST - Rescue.COME and rescue == null: rescue = Rescue.new(self)
+	if wt >= LAST - Rescue.COME and rescue == null: rescue = Rescue.new(self, LAST - wt)
 func _part(i: int) -> void:
 	part = i; wave = i; game.say_banner(PARTS[i].name, PARTS[i].sub, 3.2)
 	if i == 0: voice.here("f1_siren", 0.5)
@@ -189,7 +191,7 @@ func _part(i: int) -> void:
 		game.say_feed("응급 처치 · 체력 +%d · 활주로 복구 +%d" % [int(AID), int(MEND)])
 	match i:
 		3: speak("flares")
-		5: speak("jam", true)
+		JAM: speak("jam", true)
 		6: speak("all")
 ## a party on its way: told of, and sent one after another
 func _sent(c: Array) -> void:
@@ -201,7 +203,10 @@ func _sent(c: Array) -> void:
 	if co != null and co.leads: co.say(["party", c[1], c[2], int(e[2]), group])
 ## the command post tells of party j of part i
 func tell(i: int, j: int, n: int, grp: int) -> void:
-	var e: Array = PARTS[i].list[j]; if str(e[7]) == "": return
+	var e: Array = PARTS[i].list[j]; news += 1
+	if str(e[7]) == "":
+		if i == JAM: _say("사령부", "치직… 치지직…", "f3_noise", true)      # (somebody tells of it, and not a word gets through)
+		return
 	var more := n > int(e[2]); var tx: String = many(e[7]) if more else str(e[7]); var clip := "f3_c%d%d" % [i, j] + ("m" if more and tx != str(e[7]) else "")
 	calls.push_back({"kind": e[1], "n": n, "deg": float(e[4]), "dist": float(e[6]), "v": float(FOES[e[1]].v), "t": 0.0, "grp": grp, "some": more or n > 6}); _say("사령부", tx, clip)
 ## something said on the radio, once nobody else speaks. What waits too long is not said any more
@@ -252,13 +257,15 @@ func _glows() -> void:
 		elif f.kind == "jet": night.burn("j%d" % f.get_instance_id(), f.at - f.vel.normalized() * 9.0, 9.0e3)
 	if shot != null: night.burn("shot", shot_at, 1.4e4)
 ## a flare on its way up, from the base (or from the tubes behind you)
-func _up(p: Vector3, power: float, yours: bool) -> void: ups.push_back([UP_T, p, power, yours]); voice.far("f3_tube", 1.0 if yours else 0.55, Vector3(6.0 if yours else 60.0, 16.0, 26.0 if yours else 160.0))
+func _up(p: Vector3, power: float, yours: bool) -> void: put_up += int(yours); ups.push_back([UP_T, p, power, yours]); voice.far("f3_tube", 1.0 if yours else 0.55, Vector3(6.0 if yours else 60.0, 16.0, 26.0 if yours else 160.0))
 func _flares(dt: float) -> void:
 	if tubes < TUBES: tube_t += dt * (1.0 if hard else 1.3); if tube_t >= TUBE_T: tube_t = 0.0; tubes += 1; Snd.play("ui_tick")
 	for u: Array in ups.duplicate():
 		var was := float(u[0]); u[0] = was - dt; var k := clampf(1.0 - float(u[0]) / UP_T, 0.0, 1.0); var from := Vector3(u[1].x * 0.12, 18.0, 30.0); var q := from.lerp(u[1], k); q.y = lerpf(from.y, u[1].y, 1.0 - (1.0 - k) * (1.0 - k))
 		ab.boom.glow_at(q, Vector3.ZERO, 0.10, 1.1, 0.0, AirBoom.SPARK)
 		if float(u[0]) <= 0.0: ups.erase(u); night.pop(u[1], u[2]); voice.far("f3_pop", 1.2, u[1])
+## one that a friend has put up (협동: CrewNight)
+func up(p: Vector3, who: String) -> void: if on and not game.ended: _up(p, 1.0, true); game.say_feed("%s · 조명탄" % who)
 ## one of yours (T): out where you look
 func call_flare() -> bool:
 	if not on or over or game.ended: return false
@@ -269,7 +276,7 @@ func call_flare() -> bool:
 
 # ---------------- those that come ----------------
 func send(kind: String, deg: float, from := 0.0) -> Flyer:
-	var f := Flyer.new(); var K: Dictionary = FOES[kind]; f.kind = kind; f.K = K; f.hp = K.hp; f.top = K.hp; f.r = K.r; f.heavy = K.get("heavy", false); f.weight = 1.0 if f.heavy else 0.0; f.counts = true; f.ph = R.randf() * TAU; f.side = 1.0 if R.randf() < 0.5 else -1.0; f.shown = 0.0; sent += 1
+	var f := Flyer.new(); var K: Dictionary = FOES[kind]; f.kind = kind; f.K = K; f.hp = K.hp; f.top = K.hp; f.r = K.r; f.heavy = K.get("heavy", false); f.weight = 1.0 if f.heavy else 0.0; f.counts = true; f.ph = R.randf() * TAU; f.side = 1.0 if R.randf() < 0.5 else -1.0; f.shown = 0.0; f.grp = _grp; sent += 1
 	var d := bearing(deg); f.at = d * (from if from > 0.0 else float(K.from))
 	match kind:
 		"dart", "cross": f.alt = R.randf_range(17.0, 40.0) if kind == "dart" else R.randf_range(24.0, 56.0); f.at.y = f.alt; f.go("come"); _aim(f)

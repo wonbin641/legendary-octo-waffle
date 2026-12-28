@@ -32,6 +32,7 @@ const HEAVY := ["an2", "s9"]
 var raid: AirRaid; var ab: Airbase; var me := 0; var leads := false; var many := 1.0
 var share := {}; var kind := ""             # what each kind pays of what it pays alone; the kind of the one being shot at
 var places := {}; var last := {}            # seat -> the gun that is his from the start; the one he sat at last
+var _plan: Array = []                       # the raid's own, for one of us
 var broke := false                          # the base lies fallen: nothing more is taken from it till one of us is up
 var _blows := {}; var _ids := 0; var _beat := 0
 var _place_t := 0.0; var _gun_t := 0.0; var _tally_t := 0.0; var _count_t := 0.0; var _blow_t := 0.0; var _men_t := 0.0
@@ -40,16 +41,21 @@ var _to := []; var _said := []              # each gun as its keeper has it: [ya
 func _init(crew: Crew) -> void:
 	super(crew); ab = c.game.world.airbase; raid = ab.raid; me = c.me; leads = c.host; many = c.more
 	for m: Mount in ab.posts: _to.push_back([0.0, 0.0, 0.0, 9.0]); _said.push_back([])
-	_deal(); raid.co = self; raid.plan = grown(many)
-	var was := AirRaid.counts(); var now := {}
+	_deal(); raid.co = self; _plan = raid.plan; raid.plan = _full(many)
+	var was := _was(); var now := {}
 	for w: Dictionary in raid.plan: for e: Array in w.list: now[e[1]] = int(now.get(e[1], 0)) + int(e[2])
 	for k: String in now: share[k] = float(was[k]) / float(now[k])
 	share["man"] = share.an2; share["msl"] = share.s9
 	for k: String in raid.crowds: var q: RaidArt.Crowd = raid.crowds[k]; q.wide(ceili(q.cap * many))
-	raid.hang_up("an2", ceili(3.0 * many)); raid.hang_up("s9", ceili(2.0 * many))
-	raid.begin(c.game); c.game.goal = roundi(AirRaid.total() * many)
+	_spares(); raid.begin(c.game); c.game.goal = roundi(_alone() * many)
+## (what 최종장2's night has of its own: CrewNight, (다음 버전))
+func _was() -> Dictionary: return AirRaid.counts()
+func _alone() -> int: return AirRaid.total()
+func _full(k: float) -> Array: return grown(k)
+func _spares() -> void: raid.hang_up("an2", ceili(3.0 * many)); raid.hang_up("s9", ceili(2.0 * many))
+func _soldiers() -> int: return Battery.men()
 func end() -> void:
-	if raid != null and raid.co == self: raid.co = null; raid.plan = AirRaid.WAVES
+	if raid != null and raid.co == self: raid.co = null; raid.plan = _plan
 	raid = null; ab = null; super()
 func crowds() -> bool: return true
 func say(l: Array, to := 255) -> void:
@@ -120,7 +126,7 @@ func _men(dt: float) -> void:
 	if to == null: return
 	for g in raid.seat.men:
 		if g.gun == null: g.send(to); return
-	if raid.seat.men.size() < Battery.men(): raid.seat.hire(to)
+	if raid.seat.men.size() < _soldiers(): raid.seat.hire(to)
 func sent(g: Gunner) -> void:
 	if leads: say(["sent", g.no, g.gun.i])
 
@@ -226,8 +232,8 @@ func born(f: AirRaid.Flyer, by: AirRaid.Flyer = null) -> void:
 func _what(f: AirRaid.Flyer, by: int) -> Array: return ["new", f.id, f.kind, f.at, f.vel, f.alt, f.ph, f.side, f.state, f.n, _no(f.goal), f.goal_at, f.at_you, f.you, f.hp, by]
 func _new(l: Array) -> void:
 	var k := str(l[1])
-	if not AirRaid.KINDS.has(k) or of(int(l[0])) != null: return
-	var K: Dictionary = AirRaid.KINDS[k]; var by := of(int(l[14])); var f: AirRaid.Flyer
+	if not raid.table().has(k) or of(int(l[0])) != null: return
+	var K: Dictionary = raid.table()[k]; var by := of(int(l[14])); var f: AirRaid.Flyer
 	if k == "msl": f = raid.missile(by)
 	else: f = AirRaid.Flyer.new(); f.kind = k; f.K = K; f.r = K.r; f.heavy = K.get("heavy", false); f.weight = 1.0 if f.heavy else 0.0; f.counts = k != "man"; f.top = float(K.hp) * many
 	f.id = int(l[0]); f.at = l[2]; f.vel = l[3]; f.alt = float(l[4]); f.ph = float(l[5]); f.side = float(l[6]); f.n = int(l[8]); f.goal = _goal(int(l[9])); f.goal_at = l[10]; f.at_you = bool(l[11]); f.you = int(l[12]); f.hp = float(l[13]); f.b = AirRaid.facing(f.vel); f.go(str(l[7]))
@@ -362,7 +368,7 @@ func word(from: int, what: String, l: Array) -> void:
 		"cost": raid.lose(float(l[0]), l[1], float(l[2]))
 		"breach": c.game.over("breach")
 		"hold": raid.guard = float(l[0])
-		"wave": raid.wave = clampi(int(l[0]), 0, AirRaid.WAVES.size() - 1); raid.wt = 0.0; raid.rest = 0.0; raid._between()
+		"wave": raid.wave = clampi(int(l[0]), 0, raid.plan.size() - 1); raid.wt = 0.0; raid.rest = 0.0; raid._between()
 		"t": _told(l)
 		"ids": _here(l[0])
 		"crew":
@@ -388,7 +394,7 @@ func _goes(what: String, l: Array) -> void:
 		"in": f.due = LATE; f.due_at = l[1]
 		"left": raid._left(f)
 func _told(l: Array) -> void:
-	var r := raid; r.wave = clampi(int(l[0]), 0, AirRaid.WAVES.size() - 1); r.passed = int(l[4]); r.sent = int(l[5])
+	var r := raid; r.wave = clampi(int(l[0]), 0, r.plan.size() - 1); r.passed = int(l[4]); r.sent = int(l[5])
 	if absf(r.wt - float(l[1])) > 0.3: r.wt = float(l[1])
 	if absf(r.rest - float(l[2])) > 0.5 or float(l[2]) <= 0.0: r.rest = float(l[2])
 	r.guard = float(l[3])

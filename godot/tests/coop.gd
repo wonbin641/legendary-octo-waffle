@@ -180,7 +180,7 @@ func _to_vulcan(seat: Flak, raid: AirRaid, pl: Player, dt: float) -> bool:
 		if seat.reload_t > 1.5 and free != null: seat.press(); _gto = null
 		return false
 	if free == null: _gto = null; _key(KEY_W, false); return false
-	if free != _gto: _gto = free; _gway = Airbase.path(pl.pos, _gto.at + Vector3(0, 0, Flak.BACK))
+	if free != _gto: _gto = free; _gway = main.world.airbase.way(pl.pos, _gto.at + Vector3(0, 0, Flak.BACK))
 	while not _gway.is_empty() and Vector2(_gway[0].x - pl.pos.x, _gway[0].z - pl.pos.z).length() < 0.5: _gway.pop_front()
 	if _gway.is_empty():
 		_key(KEY_W, false)
@@ -307,7 +307,11 @@ func _act(what: String, more: String) -> void:
 		"tide": main.world.altar.rise()
 		"wave":   # (2-N: the next one now; 최종장1, by the host's: that one from its beginning; "last" there: nothing more comes)
 			if main.world.airbase == null: (main.world.rampart.horde as Endless).call_now(); return
-			var r: AirRaid = main.world.airbase.raid; r.wave = int(more); r.wt = -0.5; r._next = 0; r._queue.clear(); r.rest = 0.0; r.co.say(["wave", r.wave])
+			var r: AirRaid = main.world.airbase.raid
+			if r is NightRaid: r.wt = float(NightRaid.PARTS[int(more)].at) - 0.5; r._next = r.coming.filter(func(e: Array) -> bool: return e[0] < r.wt).size(); r._queue.clear(); return   # (최종장2's night, (다음 버전): the clock put on to that part)
+			r.wave = int(more); r.wt = -0.5; r._next = 0; r._queue.clear(); r.rest = 0.0; r.co.say(["wave", r.wave])
+		"last" when main.world.airbase.raid is NightRaid: var r: NightRaid = main.world.airbase.raid; r._next = r.coming.size(); r._queue.clear(); r.wt = NightRaid.LAST - 4.0   # (...and to four seconds before the 비호 are there)
+		"flare": main.world.airbase.raid.light()
 		"last": var r: AirRaid = main.world.airbase.raid; r._next = r.plan[r.wave].list.size(); r._queue.clear()
 		"guard": main.world.airbase.raid.guard = float(more)   # (...what the base still holds with; the seat's E, its T, its F)
 		"seat": main.world.airbase.raid.seat.press()
@@ -316,7 +320,7 @@ func _act(what: String, more: String) -> void:
 		"burst": main.world.rampart.gates.fling(int(more))
 		"breach":   # (the wall of 2-1 and 2-N; 최종장1's base, by the host's)
 			if main.world.airbase == null: (Coop.crew.own as CrewHeap).breach()
-			else: var r: AirRaid = main.world.airbase.raid; r.guard = 0.01; r._cost(1.0, main.player.pos + Vector3(0, 0, -40), 0.0)
+			else: var r: AirRaid = main.world.airbase.raid; r.guard = 0.01; r._cost(1.0, main.player.pos + Vector3(0, 0, -40) if not r is NightRaid else main.world.airbase.assets[0].at, 0.0)
 		"post":   # (to one of 2-N's fixed guns, and hold of it; the same again lets go)
 			var gp: GunPosts = main.world.rampart.posts
 			if gp.on == null: var q = gp.list[int(more)]; pl.pos = q.spot(q.yaw0); pl.vel = Vector3.ZERO; pl.grounded = true
@@ -365,6 +369,7 @@ func _own() -> Array:
 	var ab: Airbase = main.world.airbase
 	if ab != null:
 		var r := ab.raid
+		if r is NightRaid: return [r.wave, snappedf(r.wt, 0.1), snappedf(r.guard, 0.1), r.passed, r.sent, r.seat.on, r.seat.gun.i, ab.posts.map(func(m: Mount) -> Array: return [int(m.owned), m.by, m.man.no if m.man != null else -1, m.belt, snappedf(m.reload_t, 0.1), int(m.firing)]), ab.assets.map(func(a: Dictionary) -> int: return int(a.hp)), r.downed.duplicate(), r.put_up, r.news, r.relief()]
 		return [r.wave, snappedf(r.wt, 0.1), snappedf(r.guard, 0.1), r.passed, r.sent, r.seat.on, r.seat.gun.i, ab.posts.map(func(m: Mount) -> Array: return [int(m.owned), m.by, m.man.no if m.man != null else -1, m.belt, snappedf(m.reload_t, 0.1), int(m.firing)]), ab.assets.map(func(a: Dictionary) -> int: return int(a.hp)), r.downed.duplicate()]
 	var rm: Realm = main.game.rm
 	if rm != null and rm.co != null and rm.me != null:   # (stage 6: each warrior as this copy has him, the warriors left, and what of the place is broken)

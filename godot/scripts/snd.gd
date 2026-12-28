@@ -301,6 +301,7 @@ const NO_JIT := ["clear", "reward_fanfare", "horn", "siren", "wall_siren", "alar
 	"queen_shimmer", "queen_star", "queen_twirl", "queen_heal",   # (the queen bee's: in tune with her music, 1.102.0)
 	"wave_tick", "wave_horn", "wave_clear", "gate_bell",   # (2-N's: in tune with stage 2's music, 1.107.0)
 	"f1_siren", "f1_klaxon"]   # (최종장1's, 1.110.0)
+const F3_JIT := ["f3_30mm", "f3_jet", "f3_noise", "f3_pop", "f3_tube"]   # (최종장2, (다음 버전): all else that is its own is somebody speaking, or a bed)
 var _jit := RandomNumberGenerator.new()
 var _frame_of := {}; var _frame_n := {}
 func _crowded(name: String) -> bool:
@@ -309,7 +310,7 @@ func _crowded(name: String) -> bool:
 	_frame_n[name] = int(_frame_n[name]) + 1
 	return int(_frame_n[name]) > PER_FRAME
 func _pitch(name: String) -> float:
-	return 1.0 if (name.begins_with("ui_") or NO_JIT.has(name)) else _jit.randf_range(1.0 - JITTER, 1.0 + JITTER)
+	return 1.0 if (name.begins_with("ui_") or NO_JIT.has(name) or (name.begins_with("f3_") and not F3_JIT.has(name))) else _jit.randf_range(1.0 - JITTER, 1.0 + JITTER)
 
 ## own: a sound that came with 1.74.0 where none played before (the screens' ui_* always; low health's heartbeat did, until
 ## the owner had it taken out in 1.78.1): its take drawn from the sounds' own generator, nothing from the game's,

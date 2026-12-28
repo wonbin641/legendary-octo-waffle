@@ -8,10 +8,10 @@ extends FinalFilm
 
 const NIGHT := [0.0, 5.19, 9.81, 13.27, 16.73, 20.77, 23.65, 27.69]      # its music is laid on these (tools/coast/music.py's CUTS: the tests compare the two)
 const WHEN := "남북전쟁의 첫날 밤 · 22시 00분"
-const UPS := [15.35, 15.8, 16.25]         # the flares sent up; each opens NightRaid.UP_T later
+const UPS := [15.75, 16.2, 16.65]         # the flares sent up; each opens NightRaid.UP_T later
 static func length() -> float: return NIGHT[-1]
 ## what is said: when, by whom, what. Spoken too (f3_film0 …: NightRaid.lines)
-const TOLD := [[1.0, "기상반", "오늘 밤 북동풍, 초속 8미터. 눈구름이 낮습니다."], [5.5, "사령부", "날이 밝으면 활주로가 열린다. 놈들은 그 전에 온다. 바다를 봐라."], [10.1, "레이더", "파도 때문에 바다 쪽이 안 보입니다."], [13.9, "소대장", "잠깐, 엔진 소리다. 조명탄 올려!"], [21.4, "감시병", "안둘기다! 바다에 붙어서 온다!"], [23.9, "소대장", "전 발칸, 사격 준비! 사령부가 불러 주는 쪽을 쏴라!"]]
+const TOLD := [[0.8, "기상반", "오늘 밤 북동풍, 초속 8미터. 눈구름이 낮습니다."], [5.15, "사령부", "날이 밝으면 활주로가 열린다. 놈들은 그 전에 온다. 바다를 봐라."], [10.35, "레이더", "파도 때문에 바다 쪽이 안 보입니다."], [13.3, "소대장", "잠깐, 엔진 소리다. 조명탄 올려!"], [20.85, "감시병", "안둘기다! 바다에 붙어서 온다!"], [23.55, "소대장", "전 발칸, 사격 준비! 사령부가 부르는 쪽을 쏴라!"]]
 ## the shots, as FinalFilm's: in "you" (the world's measure, from the gun you sit at), "crew" (the Singung's own), "world"
 const NSHOTS := [
 	{"a": 0.0, "b": 5.19, "in": "world", "dip": 1.8, "hand": 0.10, "eye": [[0.0, Vector3(-118, 3.0, -58)], [5.19, Vector3(-108, 3.6, -62)]], "to": [[0.0, Vector3(-20, 11, -30)], [5.19, Vector3(-14, 12, -46)]], "fov": [[0.0, 46.0], [5.19, 43.0]]},

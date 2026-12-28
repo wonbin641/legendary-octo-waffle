@@ -10,11 +10,13 @@ extends RefCounted
 
 const COME := 13.0          # so long before the five minutes are over they are first seen on the road
 const ROLL := -190.0        # ...so far along it (x), one behind the other, the one that goes furthest first
-const GAP := 17.0; const OVER := 1.4      # ...so far apart; how high over the ground a round of theirs goes at the least
+const GAP := 17.0; const LIFT := 1.4      # ...so far apart; how high over the ground a round of theirs goes at the least
 const ROOM := 9.0; const TALL := 24.0     # they do not fire past one of the guns, the Singung's post or you nearer than this, but for so high over the sea
 const RATE := 9.0           # rounds a second of each barrel that are drawn (more are fired than are seen)
+const BURST := 0.45         # ...and how long one of the sounds of it lasts (tools/coast/sound.py: BURST), begun again as long as it fires
 const V := 1000.0; const ON := 0.5      # how fast they fly; how long one of the enemy is fired at till it is hit
 const DAWN := 13.0          # s from the last of them till it is as light as it gets
+const OVER := 4.73          # s after they set out till the first of our jets is over you
 const JETS := [-46.0, -15.0, 16.0, 47.0]
 
 var raid: NightRaid; var ab: Coast; var night: NightSky
@@ -25,7 +27,7 @@ func _init(r: NightRaid, early := COME) -> void:
 		var p: Vector3 = NightRaid.TRUCKS[i]; p.y = maxf(0.0, ab.lay(p.x, p.z)); var n := Node3D.new(); n.name = "Biho%d" % i; ab.G.add_child(n); var eyes: Array[MeshInstance3D] = []
 		for s: float in [-0.95, 0.95]: eyes.push_back(_eye(n, Vector3(3.35, 1.25, s)))
 		var l := SpotLight3D.new(); l.position = Vector3(3.4, 1.3, 0); l.rotation = Vector3(-0.10, -PI / 2, 0); l.spot_range = 26.0; l.spot_angle = 34.0; l.light_color = Color(1.0, 0.86, 0.62); l.light_energy = 1.4; l.shadow_enabled = false; n.add_child(l)
-		trucks.push_back({"at": p, "n": n, "eyes": eyes, "lamp": l, "on": null, "t": 0.0, "due": 0.0, "side": 0})
+		trucks.push_back({"at": p, "n": n, "eyes": eyes, "lamp": l, "on": null, "t": 0.0, "due": 0.0, "side": 0, "loud": 0.0})
 	_place(0.0)
 ## a slit of light, as much as they are let show
 static func _eye(n: Node3D, p: Vector3) -> MeshInstance3D:
@@ -46,13 +48,13 @@ func past(i: int, to: Vector3) -> bool:
 ## from where a round of theirs is seen: the barrel, or as much above it as brings it over the hill
 func _from(i: int, side: int, to: Vector3) -> Vector3:
 	var m := mouth(i, side, to); var d := (to - m).normalized(); var up := 0.0
-	for s: float in [8.0, 16.0, 24.0, 32.0, 42.0, 54.0, 68.0]: var p := m + d * s; up = maxf(up, ab.lay(p.x, p.z) + OVER - p.y)
+	for s: float in [8.0, 16.0, 24.0, 32.0, 42.0, 54.0, 68.0]: var p := m + d * s; up = maxf(up, ab.lay(p.x, p.z) + LIFT - p.y)
 	return m + Vector3(0, up, 0)
 func step(dt: float) -> void:
 	if _gone: return
 	t += dt; _place(dt); _step += dt; var g := 0.0
 	for q: Dictionary in trucks: g = maxf(g, clampf(1.0 - absf(q.n.position.x - raid.player.pos.x) / 130.0, 0.0, 1.0))
-	Snd.loop("f3_biho", 0.55 * g * smoothstep(-COME, -COME + 3.0, t) * (1.0 - smoothstep(16.0, 24.0, t)), 1.0)
+	Snd.loop("f3_tracks", 0.55 * g * smoothstep(-COME, -COME + 3.0, t) * (1.0 - smoothstep(16.0, 24.0, t)), 1.0)
 	if t < 0.0: return
 	if not done:
 		done = true; raid.speak("biho"); raid.game.say_banner("비호 도착", "5분을 버텼습니다 · 남은 적은 비호가 맡습니다", 4.0); raid.player.invuln = 1e6
@@ -83,7 +85,8 @@ func _fire(dt: float) -> void:
 		if q.due <= 0.0:
 			q.due += 0.5 / RATE; q.side = 1 - int(q.side); var to: Vector3 = f.at + f.vel * (far / V) + Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * far * 0.006; var d := (to - from).normalized(); raid.seat.streak(from, d, V, minf(2.4, from.distance_to(to) / V + 0.25), 34.0, 0.085, 1.0)
 			ab.boom.glow_at(from, Vector3.ZERO, 0.05, randf_range(1.1, 1.7), 0.3, AirBoom.FLASH); if randf() < 0.3: ab.boom.soft_at(from, d * 6.0, 1.2, 0.7, 2.4, AirBoom.FLAK)
-			if int(q.side) == 0: night.flash(from, 2.2e3, 0.07); raid.voice.far("f3_30mm", 0.9, from)
+			if int(q.side) == 0: night.flash(from, 2.2e3, 0.07)
+			if t >= float(q.loud): q.loud = t + BURST; raid.voice.far("f3_30mm", 0.9, from)
 		if q.t > ON + far / V: raid.swat(f); q.on = null
 ## our four, up from the runway behind you and out over the sea
 func _fly(dt: float) -> void:
@@ -96,10 +99,10 @@ func _fly(dt: float) -> void:
 	for j: Dictionary in jets:
 		var z := 1150.0 - 215.0 * s - 6.0 * s * s + 34.0 * float(j.k); var n: Node3D = j.n; var p := Vector3(float(j.x) * (1.0 + 0.0002 * maxf(0.0, -z)), 78.0 + 10.0 * float(j.k) + maxf(0.0, 520.0 - z) * 0.055, z); var up := 0.055 if z < 520.0 else 0.0; n.position = p; n.basis = Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, -atan(up)); n.visible = z > -5200.0
 		night.burn("ours%f" % float(j.x), p + Vector3(0, 0, 8.0), 5.0e3)
-	if not _roar and s > 2.2: _roar = true; Snd.play("f3_jet", 0.95, null, true)
+	if not _roar and s > OVER - 2.4: _roar = true; Snd.play("f3_ours", 0.95, null, true)      # (loudest 2.4 s in: OURS of the sound's maker)
 func gone() -> void:
 	if _gone: return
-	_gone = true; Snd.loop("f3_biho", 0.0)
+	_gone = true; Snd.loop("f3_tracks", 0.0)
 	for q: Dictionary in trucks: if is_instance_valid(q.n): q.n.queue_free()
 	for j: Dictionary in jets: if is_instance_valid(j.n): j.n.queue_free()
 	trucks.clear(); jets.clear(); raid = null; ab = null; night = null
