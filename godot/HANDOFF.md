@@ -9,7 +9,7 @@
 ```yaml
 version: 1.118.0                 # godot/export_presets.cfg (version/name, file_version, product_version "1.118.0.0", 안드로이드의 version/code 1118000 은 build_android.sh 가 셈), godot/project.godot (config/version); 이 파일을 쓴 때는 1.92.0
 bump: {feature: minor, fix: patch}
-head: "main == demon-maps (dda6e89 다음의 이 파일 커밋)"
+head: "main == demon-maps (3939276 다음의 이 파일 커밋)"
 session_from:
   letter: B
   id: session_01Kp9ZNhnbGpidhnYuQazbVY
@@ -29,7 +29,7 @@ live:
     title: "국방온라인: 야르07"      # 1.108.0 부터 (주인의 말 C-28); 1.107.0 까지 "Yarr 07 Godot". 영어 이름은 "Military Service Online: Yarr07" (C-35)
     slug: 91540e1a-2863-4929-bd3d-66d61eaccad8
     read: public                 # 올릴 때 shared_live=public, artifact_title="국방온라인: 야르07"
-    version_at_handoff: 1798450249-e4d5   # 1.117.0 (1.116.1 은 1798409957-eb74, 1.116.0 은 1798405256-1b75, 1.115.0 은 1798397633-d9fb, 1.114.0 은 1798385747-9990, 1.113.0 은 1798369092-9f7e, 1.112.0 은 1798357417-4a77, 1.111.0 은 1798321735-45c1, 1.110.0 은 1798311692-796c, 1.109.1 은 1798295095-8225, 1.107.0 은 1798194550-c8a4, 1.106.0 은 1798182289-564a, 1.105.0 은 1798160660-66db, 1.104.1 은 1798126245-9fb6, 1.104.0 은 1798124986-b1c4, 1.103.0 은 1798111407-2da3, 1.102.0 은 1798092828-453d, 1.101.0 은 1798052607-3446, 1.100.1 은 1798047500-aeac, 1.100.0 은 1798045340-f358, 1.99.1 은 1798040496-2190, 1.99.0 은 1798027994-c0e8, 1.98.0 은 1798013473-fed2, 1.97.0 은 1797991535-0e0b, 1.96.0 은 1797966784-d6d2, 1.95.1 은 1797960636-e68d, 1.95.0 은 1797958895-a323, 1.94.0 은 1797942702-9f19, 1.93.0 은 1797937718-b18f, B 가 넘길 때는 1797913328-8f05, 1.92.0); 올리기 전 list_files 로 지금 판 확인
+    version_at_handoff: 1798457571-6f1f   # 1.118.0 (1.117.0 은 1798450249-e4d5, 1.116.1 은 1798409957-eb74, 1.116.0 은 1798405256-1b75, 1.115.0 은 1798397633-d9fb, 1.114.0 은 1798385747-9990, 1.113.0 은 1798369092-9f7e, 1.112.0 은 1798357417-4a77, 1.111.0 은 1798321735-45c1, 1.110.0 은 1798311692-796c, 1.109.1 은 1798295095-8225, 1.107.0 은 1798194550-c8a4, 1.106.0 은 1798182289-564a, 1.105.0 은 1798160660-66db, 1.104.1 은 1798126245-9fb6, 1.104.0 은 1798124986-b1c4, 1.103.0 은 1798111407-2da3, 1.102.0 은 1798092828-453d, 1.101.0 은 1798052607-3446, 1.100.1 은 1798047500-aeac, 1.100.0 은 1798045340-f358, 1.99.1 은 1798040496-2190, 1.99.0 은 1798027994-c0e8, 1.98.0 은 1798013473-fed2, 1.97.0 은 1797991535-0e0b, 1.96.0 은 1797966784-d6d2, 1.95.1 은 1797960636-e68d, 1.95.0 은 1797958895-a323, 1.94.0 은 1797942702-9f19, 1.93.0 은 1797937718-b18f, B 가 넘길 때는 1797913328-8f05, 1.92.0); 올리기 전 list_files 로 지금 판 확인
     url: https://claude.ai/artifact/JwrYiMwk3xpzqHehckcnXq
   apk: https://github.com/wonbin641/legendary-octo-waffle/releases/latest/download/Yarr07.apk   # 1.107.0 부터 다시, 테스트용 (주인의 말 C-26; 서비스는 PC 만). 저장소의 download/Yarr07.apk (1.81.0) 는 1.109.0 뒤에 지움 (주인의 말 C-31)
 ```
@@ -460,8 +460,9 @@ skills: ["game-detail-bar (SKILL.md 59 KB, 무거움)", "game-asset-pipeline"]
   code: {save: "scripts/store.gd", shop: "scripts/ui.gd (CASH_PACKS, cs_kind·cs_gift·cs_to, CL_TABS), scripts/cloud.gd (order, order_state, orders)", barracks: "scripts/coop/camp.gd (CoopCamp: 8-2 의 내무반에 함께 섬; 싸움의 Crew 와 따로), play.gd to_camp·strike, coop.gd give·_undo·owed (PROTO 2: 1.117 까지의 게임과는 함께 못 함)", server: "server/src/shop.js (CASH, gift, /shop/orders?v=2), schema.sql (orders.kind·payer)", tests: "run.gd _cash118 14 · _co_camp 6, tests/coop_show.gd (camp, shop), server/test/shop.test.mjs 10"}
   mine: "주인이 말하지 않아 이 세션이 정한 것은 STORY.md '주인이 아직 말하지 않은 것' 의 협동 줄들과 README '협동' 에"
   known_weak: ["사람이 해 보지 않음 (게임을 여러 벌 켠 봇과 자동 조작)", "진짜 결제는 해 보지 못함 (상점이 닫혀 있어 흉내 서버로만)", "내무반에서 건네는 돈과 코인은 서버를 거치지 않아, 저장을 고친 사람이 지어낸 코인을 건네는 것은 막지 못함", "첫 스테이지 전에는 내무반이 아니라 방의 화면 ('내무반으로' 로 들어갈 수 있음)", "8, 8-1, 8-2 는 아직 협동이 안 됨 (주인이 정한 대로)"]
-  owner_decides: "릴리스에 남은 1.109.0 ~ 1.116.1 의 테스트용 앱 열 개를 지울지, 새 버전을 낼 때마다 앞 버전의 설치 파일을 지울지"
-  released: "@RELEASED@"
+  owner_decides: "릴리스에 남은 1.109.0 ~ 1.117.0 의 테스트용 앱 열한 개를 지울지, 새 버전을 낼 때마다 앞 버전의 설치 파일을 지울지"
+  released: "2026-12-28 20:41 (한국): 릴리스 v1.118.0 의 두 파일이 시험한 것과 바이트까지 같음; 웹판과 아티팩트도 1.118.0. GitHub 의 Windows 점검은 모두 통과 (설치, 화면 없이 모든 스테이지, 세 번 켜기, 출동, 지우기). 계정 서버는 그보다 먼저 올림 (Cloudflare 버전 88c5c8be-…, server/README.md). 1.117.0 의 설치 파일은 이 릴리스가 나온 바로 뒤에 지워짐 (한 번 도는 단계와 clear_old.sh 는 그 뒤에 뺌)"
+  last_test_runs: "run 통째로 (고친 둘은 다시), 협동 이야기 스물다섯 (5-3 의 하나를 고치고 5-3 을 세 번, 그 뒤 2-2·4-3·6-1·f2), coop 묶음, touch·aim 의 title·records, web_sound 36, web_packs 14, server 80 + 중계 19 + 게임이 붙는 13 + 웹 12 + 실제 서버 13"
 - id: stage8_1_117_0
   what: "C-39 (주인의 말 \"과거 윈도우 설치파일 다 삭제하고 stage8 합쳐 줘.\"): 스테이지 8 (한반도 전쟁), 8-1 (주석궁), 8-2 (내무반) 을 stage8 (44ef8cd) 에서 합쳐 1.117.0 으로 내놓음. 안쪽 번호 27, 28, 29"
   packs: "웹판이 따로 받는 묶음 둘을 더함: korea.pck (8, 8-1), giant.pck (2-2 의 거인). 무엇이 어디에 드는지는 scripts/packlist.gd 의 표 하나 (README '묶음의 크기')"
@@ -511,7 +512,7 @@ skills: ["game-detail-bar (SKILL.md 59 KB, 무거움)", "game-asset-pipeline"]
   owner_decided: "프레임 우선은 모니터의 주사율에, 자동은 60Hz 에 (C-33, 1.110.0; 아래 final_chapter_1_110_0)"
 - id: old_versions_after_1_109_0
   what: "C-31 (주인의 말 \"깃허브 용량이 부족하다는데 웹버전,마이작,안드로이드 옛버전 다 삭제해.\"; 물어본 것의 답: 기록에서는 '말씀하신 셋만', 웹판은 '옛 버전만 삭제', 릴리스 파일은 'GitHub 자동 작업으로') (README 'GitHub 용량과 지난 기록')"
-  state: "저장소와 릴리스의 옛 파일은 지움. 지난 기록에서 빼는 일은 아직 (6.36 → 4.84 GB; 복사본에서 연습함)"
+  state: "저장소와 릴리스의 옛 파일은 지움. 지난 기록에서 빼는 일은 아직 (옛 Windows 설치 파일도 함께, C-39: 6.19 → 0.81 GB; 1.118.0 까지 올린 복사본에서 연습함)"
   waits_for: ["C-ㄹ stage5 를 합치고 내놓기 (C-ㄴ stage-final 은 1.110.0 에 합침)", "주인이 GitHub 의 'main 보호' 규칙을 잠깐 끄기"]
   code: tools/slim_history.py
   unknown: "클라우드 세션이 태그를 옮겨 올릴 수 있는지 (막히면 아무것도 안 바뀜)"
