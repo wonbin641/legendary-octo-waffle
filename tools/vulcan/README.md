@@ -53,4 +53,6 @@ python3 tools/half_pictures.py godot/art/vulcan/vulcan_mask.webp godot/art/vulca
 GODOT=godot ./tools/pack_res.sh godot/art/vulcan/vulcan_low.res
 ```
 
+그림자만 만드는 메시의 짝(`vulcan_shade_low.res`, 2 cm 안에서 줄여 9,400 삼각형; 낮음에서 그림자 그림의 한 칸은 7.8 cm)은 `build.sh`가 `vulcan_shade.res`와 함께 만듭니다((다음 버전)). 이것도 `tools/pack_res.sh`를 거칩니다.
+
 짝이 낡으면 `run.tscn -- --only=grades`가 알려 줍니다.

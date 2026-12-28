@@ -47,7 +47,7 @@ func _ready() -> void:
 	var rd := RenderingServer.get_rendering_device(); var passes := {}; var pn := 0   # (--passes, with godot -d: what each of the picture's passes costs the graphics card)
 	if o.has("passes") and rd != null and EngineDebugger.is_active(): EngineDebugger.profiler_enable("visual", true)
 	if o.has("funcs") and EngineDebugger.is_active(): EngineDebugger.profiler_enable("scripts", true)   # (--funcs, with godot -d: which functions the time goes to, told each second and at the end)
-	var ms := PackedFloat32Array(); var whole := PackedFloat32Array(); var worst: Array = []; var dr := {"calls": [], "tris": [], "gpu": [], "cpu": [], "setup": []}
+	var ms := PackedFloat32Array(); var whole := PackedFloat32Array(); var worst: Array = []; var dr := {"calls": [], "tris": [], "shade_calls": [], "shade_tris": [], "gpu": [], "cpu": [], "setup": []}
 	var path_t := 0.0; var path := Vector2.ZERO; var side := KEY_A; var side_t := 0.0; var last := Vector3.ZERO; var stuck := 0.0
 	var pl = main.player; var g = main.game; var en = main.enemies; var fd := 1.0 / 60.0; var was := _note()
 	var hits: Array = []; var pc := _pipes()   # (--hitch, with --draw: the frames much longer than those about them, what had just happened, and what the renderer made ready in them)
@@ -106,6 +106,9 @@ func _ready() -> void:
 			if draw and o.has("hitch"): hits.push_back([snappedf((c - a) / 1000.0, 0.1), snappedf(i * fd, 0.01), _since(was, now), _pipes(pc)])
 			if draw and (not o.has("every") or i % int(o.every) == 0):   # (with --every: of the pictures drawn alone)
 				dr.calls.push_back(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)); dr.tris.push_back(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
+				# (of them the light renderer's own shadow picture: at 낮음 it is drawn four times a second and not with every picture, so with --every=<k> it is told too often)
+				var sv: RID = main.world.moon_shadow.get_viewport_rid(); var once: bool = main.world.moon_shadow.render_target_update_mode != SubViewport.UPDATE_DISABLED
+				dr.shade_calls.push_back(RenderingServer.viewport_get_render_info(sv, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME) if once else 0); dr.shade_tris.push_back(RenderingServer.viewport_get_render_info(sv, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME) if once else 0)
 				dr.gpu.push_back(RenderingServer.viewport_get_measured_render_time_gpu(vp)); dr.cpu.push_back(RenderingServer.viewport_get_measured_render_time_cpu(vp)); dr.setup.push_back(RenderingServer.get_frame_setup_time_cpu())
 			if o.has("passes") and rd != null:
 				pn += 1; var n := rd.get_captured_timestamps_count()
