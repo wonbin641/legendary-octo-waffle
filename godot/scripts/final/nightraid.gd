@@ -24,7 +24,7 @@ const FOES := {
 ## how far apart (s), from where (degrees round from the north-east, straight out to sea, + to the right), how widely spread, how far off, what the
 ## command post says of them ("": nothing)]
 const PARTS := [
-	{"at": 0.0, "name": "첫 조명탄", "sub": "사령부가 말하는 쪽으로 돌리세요 · 빛이 닿은 것만 표시됩니다", "list": [
+	{"at": 0.0, "name": "첫 조명탄", "sub": "빛이 닿은 것만 보이고 표시됩니다 · 5분을 버티세요", "list": [
 		[0.0, "an2", 3, 2.4, 0.0, 30.0, 1500.0, "북동쪽, 안둘기 세 대, 1.5km 접근 중."], [8.0, "dart", 3, 1.4, -45.0, 14.0, 1500.0, "북쪽, 자폭 드론 세 대, 1.5km."], [18.0, "cross", 3, 1.2, 45.0, 20.0, 2000.0, "동쪽, 고속 드론 세 대, 2km 접근 중."], [27.0, "dart", 3, 1.3, 0.0, 34.0, 1500.0, "북동쪽, 드론 세 대, 1.5km."]]},
 	{"at": 45.0, "name": "파도 위의 드론", "sub": "파도에 붙어 낮게 옵니다 · 물에 비친 빛을 보세요", "list": [
 		[0.0, "dart", 7, 0.9, -45.0, 36.0, 1500.0, "북쪽, 소형 드론 다수, 1.5km 접근 중."], [9.0, "cross", 4, 0.9, 0.0, 30.0, 2000.0, "북동쪽, 고속 드론 네 대, 2km."], [15.0, "hexa", 3, 1.5, 45.0, 26.0, 800.0, "동쪽, 폭탄 드론 세 대, 800m. 머리 위로 온다."], [23.0, "an2", 1, 0.0, 0.0, 10.0, 2000.0, "북동쪽, 안둘기 한 대, 2km."], [32.0, "dart", 4, 1.0, 45.0, 34.0, 1500.0, "동쪽, 드론 네 대, 1.5km 접근 중."]]},
@@ -40,7 +40,7 @@ const PARTS := [
 		[1.5, "dart", 7, 0.6, 0.0, 180.0, 1200.0, ""], [5.0, "jet", 2, 1.0, 90.0, 10.0, 3000.0, "남동쪽, 전투기 두 대, 3km!"], [9.0, "cross", 7, 0.5, 0.0, 170.0, 1700.0, ""], [11.0, "an2", 4, 2.0, 0.0, 120.0, 1900.0, "북동쪽, 안둘기 네 대, 2km! 마지막이다!"], [18.0, "dart", 8, 0.5, 0.0, 180.0, 1300.0, ""]]}]
 ## the base's own flares: when, from where round, how far off, how high, how bright. None while the sea is dark (PARTS[3])
 const LIGHTS := [[0.0, -34.0, 700.0, 300.0, 1.0], [0.0, 4.0, 860.0, 330.0, 1.0], [0.0, 38.0, 720.0, 290.0, 1.0], [17.0, -52.0, 640.0, 300.0, 1.0], [27.0, 16.0, 760.0, 320.0, 1.0], [30.0, 52.0, 700.0, 290.0, 0.9], [45.5, -58.0, 620.0, 280.0, 1.0], [48.0, -26.0, 700.0, 310.0, 1.0], [60.0, 40.0, 560.0, 290.0, 1.0], [71.0, 0.0, 820.0, 330.0, 1.0], [79.0, 48.0, 700.0, 290.0, 1.0],
-	[91.0, -84.0, 760.0, 340.0, 1.1], [99.0, 8.0, 740.0, 300.0, 1.0], [109.0, 46.0, 680.0, 290.0, 1.0], [120.0, -44.0, 760.0, 320.0, 1.0],
+	[91.0, -84.0, 760.0, 340.0, 1.1], [99.0, 8.0, 740.0, 300.0, 1.0], [103.0, 46.0, 680.0, 290.0, 1.0], [107.0, -44.0, 760.0, 320.0, 1.0],
 	[191.0, 0.0, 860.0, 340.0, 1.1], [196.0, 46.0, 660.0, 290.0, 1.0], [207.0, -42.0, 740.0, 310.0, 1.0], [220.0, 6.0, 760.0, 310.0, 1.0], [231.0, 40.0, 640.0, 290.0, 1.0], [244.0, 0.0, 780.0, 320.0, 1.0],
 	[270.5, -80.0, 640.0, 300.0, 1.1], [271.0, -40.0, 720.0, 320.0, 1.1], [271.6, 0.0, 800.0, 330.0, 1.2], [272.1, 40.0, 720.0, 320.0, 1.1], [272.7, 80.0, 640.0, 300.0, 1.1], [286.0, -20.0, 760.0, 320.0, 1.1], [287.0, 24.0, 760.0, 320.0, 1.1]]
 ## what is said besides: by whom, what, and by whose voice (tools/coast/voice.py speaks them all; `NightRaid.lines`)
@@ -52,7 +52,7 @@ const NAMES := {"an2": "안둘기", "dart": "드론", "cross": "고속 드론", 
 const ROUND_NAMES := ["북동", "동", "남동", "남", "남서", "서", "북서", "북"]      # every 45 degrees round from straight out to sea
 
 const LIT := 0.095; const LIT_BIG := 0.050        # so much light on it and it is seen (NightSky.on: a flare gives 0.36 at 600 m and 0.13 at a kilometre): the small ones, the big ones
-const NEAR_BY := [250.0, 380.0]; const KEEP := 1.3      # ...or so near (하드모드, 이지모드); how long it stays in the eye after. Further off than its "eye" (FOES; a fifth more in 이지모드) nothing is made out, lit or not: what the command post tells of comes out of the dark
+const NEAR_BY := [140.0, 240.0]; const KEEP := 1.3      # ...or so near (하드모드, 이지모드); how long it stays in the eye after. Further off than its "eye" (FOES; a fifth more in 이지모드) nothing is made out, lit or not: what the command post tells of comes out of the dark
 const FIRST_AGE := 10.24                           # how long the first of the base's flares has burned as the fight begins (s)
 const TUBES := 3; const TUBE_T := 20.0; const UP_T := 1.7     # your own flares: how many at once, how long till one more is there, how long one takes to go up
 const TUBE_FAR := 640.0; const TUBE_HIGH := 285.0            # ...where it opens: so far off the way you look, so high
@@ -383,7 +383,10 @@ func lose(left_: float, p: Vector3, asset: float) -> void:
 		"gun":
 			var m: Mount = ab.posts[a.i]; m.out = GUN_OUT; game.say_red("%d번 발칸 피격 · %d초" % [m.n, int(GUN_OUT)]); if not said.has("gun"): said["gun"] = true; speak("gun")
 		"post": crew_t = maxf(crew_t, POST_OUT); crew_on = null; game.say_red("신궁 포대 피격 · %d초" % int(POST_OUT))
-		"run": guard = left_; alarm = 1.0; if _down_t <= 0.0: _down_t = 9.0; speak("run%d" % (0 if guard > 45.0 else 1))
+		"run": guard = maxf(left_, 1.0) if over else left_; alarm = 1.0; if _down_t <= 0.0: _down_t = 9.0; speak("run%d" % (0 if guard > 45.0 else 1))
+## the five minutes held cannot be lost any more, while the 비호 take the last of them: neither by the runway (above) nor by you
+func _you(dmg: float, from: Vector3) -> void:
+	if not over: super._you(dmg, from)
 func _hit(f: Flyer, dmg: float, p: Vector3, by := 0) -> bool:
 	var r := super._hit(f, dmg, p, by)
 	if r and f.heavy and _down_t <= 0.0 and rescue == null: _down_t = 9.0; speak("down%d" % (_down_i % 3)); _down_i += 1

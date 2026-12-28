@@ -1,7 +1,7 @@
 extends Node
 const GunCover := preload("res://tests/gun_cover.gd")
 ## 최종장1 (1.110.0) played through by a bot at the Vulcan, to see how hard it is. Not a test. Headless, in a minute or two:
-## godot --headless --path godot res://tests/raid_bot.tscn -- --mode=easy|hard --skill=0..1 --seed=1 [--from=<wave>] [--quiet]
+## godot --headless --path godot res://tests/raid_bot.tscn -- --mode=easy|hard --skill=0..1 --seed=1 [--from=<wave>, by night the second it begins at] [--quiet]
 ## skill: how fast the bot turns and how near the mark it holds the crosshair (1: a sure hand; 0.4: somebody new to it). It
 ## looks at what is nearest to doing harm, takes a moment to see it, turns onto the mark (Flak.lead) and with it as it moves, fires while it is near it, lets the barrels cool
 ## and calls the Singung for the big ones. --guns=<n> --men=<n>: so many more Vulcans bought, and men for them; while the belt of its own is
@@ -29,7 +29,11 @@ func _go() -> void:
 	Store.save.flak = Battery.fix({"guns": range(1, 1 + int(args.get("guns", "0"))), "men": int(args.get("men", "0"))}); if args.has("hand"): Store.save.owned.push_back(str(args.hand)); Store.save.loadout[1] = str(args.hand)
 	seed(int(args.get("seed", "1"))); R.seed = int(args.get("seed", "1")); var t0 := Time.get_ticks_msec(); var no := int(args.get("stage", "25")); main.command("start %d%s" % [no, " intro" if args.has("movie") else ""]); print("built in %d ms, state %s" % [Time.get_ticks_msec() - t0, main.state])
 	var raid: AirRaid = main.world.airbase.raid; var seat := raid.seat; var pl: Player = main.player; var g: Game = main.game; var guns: Guns = main.guns; var skill := float(args.get("skill", "0.7")); raid.R.seed = 2307 + int(args.get("seed", "1"))
-	if args.has("from"): raid.wave = int(args.from)
+	if args.has("from") and raid is NightRaid:      # (the night: begun at this second, what was due before it has been and gone)
+		var s := float(args.from); raid.wt = s; while raid._next < raid.coming.size() and float(raid.coming[raid._next][0]) < s: raid._next += 1
+		while raid._light < NightRaid.LIGHTS.size() and float(NightRaid.LIGHTS[raid._light][0]) < s - 20.0: raid._light += 1
+		while raid.part + 2 < NightRaid.PARTS.size() and float(NightRaid.PARTS[raid.part + 2].at) <= s: raid.part += 1
+	elif args.has("from"): raid.wave = int(args.from)
 	if args.has("pace"): raid.pace = float(args.pace)
 	if args.has("screens"): await _screens(); get_tree().quit(); return
 	if args.has("cover"): _cover(); get_tree().quit(); return

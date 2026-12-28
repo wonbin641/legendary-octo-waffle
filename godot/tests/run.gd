@@ -25916,7 +25916,9 @@ func _nt_walk(m: Node, way: Array, sec: float) -> bool:
 
 # ---- the coast: the owner's measures, where you can go, its map
 func _coastal() -> void:
-	reset_test_state(); Store.settings.dev = false; Store.settings.god = false; seed(3001); var m := _ab_main("easy", "start 30"); var c: Coast = m.world.airbase; var p: Player = m.player; var r := _nt_alone(m); var L := c.land
+	reset_test_state(); Store.settings.dev = false; Store.settings.god = false; seed(3001); var m := _ab_main("easy", "start 25"); var far := [m.cam.far, float(m.world.style.far)]; m.command("start 1"); far.push_back(m.cam.far); m.command("start 30"); _ab_in(m); far.append_array([m.cam.far, float(m.world.style.far)])
+	check(NT + "the camera sees as far as the place is made to be seen, in both stages of the final chapter (from 1.117.0 on till then 640 m, as everywhere: 최종장1's far base and horizon were cut off, and what came from further was a mark with nothing in it)", far == [3000.0, 3000.0, World.FAR, 3000.0, 3000.0], far)
+	var c: Coast = m.world.airbase; var p: Player = m.player; var r := _nt_alone(m); var L := c.land
 	_nt_laid(c); _nt_shore(c); await get_tree().process_frame
 	# up to the Singung's two by the stair outside round the walls, from the gun you sit at
 	var s: Flak = p.seat; s.off(); _ab_run(m, 0.2); var by := func(at: Vector3) -> Array: return [snappedf(at.x, 0.1), snappedf(at.y, 0.1), snappedf(at.z, 0.1)]
@@ -26042,9 +26044,9 @@ func _nt_dark() -> void:
 	var held := func(f: AirRaid.Flyer, at: Vector3, sec: float) -> bool: return _ab_run(m, sec, func() -> bool: f.at = at; f.vel = Vector3(0, 0, 0.01); f.state = "come" if f.kind == "dart" else f.state; f.st = 0.0; return false)
 	var at := Vector3(60, 60, -700); var f: AirRaid.Flyer = put.call("dart", at); p.yaw = atan2(-at.x, -at.z); p.pitch = 0.07; held.call(f, at, 1.5); var men := func() -> int: return s.men.filter(func(g: Gunner) -> bool: return g.on == f).size() if s.men.size() > 0 and "on" in s.men[0] else -1
 	var dark := [r.seen(f), snappedf(f.lit, 0.001), s.lead_on == f]; r.night.pop(at + Vector3(20, 200, 30), 1.0, 1.0); held.call(f, at, 1.0); var lit := [r.seen(f), snappedf(f.lit, 0.001), s.lead_on == f]; r.night.clear(); held.call(f, at, NightRaid.KEEP + 0.4); var again := r.seen(f)
-	var by := []; for d: float in [300.0, 230.0]: var q := Vector3(0, 40, -d); f.shown = 0.0; held.call(f, q, 0.3); by.push_back(r.seen(f))
+	var by := []; for d: float in [NightRaid.NEAR_BY[0] * 1.2, NightRaid.NEAR_BY[0] * 0.9]: var q := Vector3(0, 40, -d); f.shown = 0.0; held.call(f, q, 0.3); by.push_back(r.seen(f))
 	r.list.erase(f)
-	check(NT + "at night there is only what light falls on: a drone seven hundred metres out over the dark sea has no bracket and no mark to aim at; under a flare it has, and once that is out it is gone again a moment later; near by (250 m in 하드모드) it is seen without any",
+	check(NT + "at night there is only what light falls on: a drone seven hundred metres out over the dark sea has no bracket and no mark to aim at; under a flare it has, and once that is out it is gone again a moment later; near by (%d m in 하드모드) it is seen without any" % int(NightRaid.NEAR_BY[0]),
 		dark == [false, dark[1], false] and dark[1] < 0.02 and lit[0] and lit[1] > NightRaid.LIT and lit[2] and not again and by == [false, true], [dark, lit, again, by])
 	# an engine in the dark is heard, and shown on the strip as such for who cannot hear it
 	r = _nt_alone(m); var a: AirRaid.Flyer = put.call("an2", Vector3(500, 60, -500)); _ab_run(m, 0.2, func() -> bool: a.at = Vector3(500, 60, -500); return false); var ears := NightHud.heard(r); var rec := DrawRec.new(); rec.size = Vector2(1280, 720); p.yaw = 0.0; H.at_gun().draw(H, rec, rec.size, rec.size * 0.5, false, 1.0)
@@ -26094,6 +26096,8 @@ func _nt_five() -> void:
 		parts.map(func(q: Array) -> float: return roundf(q[1])) == NightRaid.PARTS.map(func(q: Dictionary) -> float: return q.at) and sent == NightRaid.night_total() and told.size() >= 24 and ahead[ahead.size() / 4] >= 2.0 and ahead[0] >= 0.0 and r.news == NightRaid.PARTS.reduce(func(a: int, q: Dictionary) -> int: return a + q.list.size(), 0), [parts, sent, told.size(), ahead, r.news, most, stale, tick])
 	check(NT + "the three men at the other guns and the Singung's two do their share of it by themselves, and leave the most of it to you (%d of 128 with nobody at yours)" % down, down >= 12 and down < 80 and men > 20, [down, men])
 	# the relief
+	m.tick(dt); p.invuln = 0.0; var hp0 := p.hp; r._cost(500.0, Vector3(0, 0, Coast.RUNWAY.y), 1.0); r._you(5000.0, Vector3(0, 20, -30)); var firm := [r.guard, p.hp == hp0, m.state, r.over]; p.invuln = 1e9
+	check(NT + "and the five minutes held cannot be lost any more while the relief takes the last of them: neither by what still gets to the runway nor by what still strikes you", firm == [1.0, true, "playing", true], firm)
 	var was := [r.relief(), r.rescue != null]; var streams := 0; var jets := 0.0; var pit := 0; var clear := -1.0; n = 0
 	while m.state == "playing" and n < 1500:
 		n += 1; m.tick(dt)

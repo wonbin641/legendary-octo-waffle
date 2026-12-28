@@ -99,6 +99,7 @@ func _fly(dt: float) -> void:
 	for j: Dictionary in jets:
 		var z := 1150.0 - 215.0 * s - 6.0 * s * s + 34.0 * float(j.k); var n: Node3D = j.n; var p := Vector3(float(j.x) * (1.0 + 0.0002 * maxf(0.0, -z)), 78.0 + 10.0 * float(j.k) + maxf(0.0, 520.0 - z) * 0.055, z); var up := 0.055 if z < 520.0 else 0.0; n.position = p; n.basis = Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, -atan(up)); n.visible = z > -5200.0
 		night.burn("ours%f" % float(j.x), p + Vector3(0, 0, 8.0), 5.0e3)
+		if z < 60.0 and n.visible: ab.boom.glow_at(p + Vector3(0, 0.05, 8.2), Vector3(0, 0, -215.0), 0.045, clampf(p.length() * 0.0075, 1.1, 14.0), 0.0, AirBoom.GLOW)      # (their fires, to be followed out over the sea with the eye when they themselves are specks)
 	if not _roar and s > OVER - 2.4: _roar = true; Snd.play("f3_ours", 0.95, null, true)      # (loudest 2.4 s in: OURS of the sound's maker)
 func gone() -> void:
 	if _gone: return

@@ -722,7 +722,8 @@ func raid_kill(what: String, base: int, big: bool, counts: bool, by := 0) -> voi
 	if crew != null: pay = (crew.own as CrewRaid).pay(pay)
 	Store.save.money += pay; stats.earned += pay; Store.persist(); Snd.play("kill", 1.0 if mine else 0.35)
 	if pay > 0: Snd.play("coin", 1.0 if mine else 0.5); _say(on_pay, [pay])
-	if big: player.punch(-0.5); _say(banner, [what + " 격추" + (" · +" + Store.won(pay) if pay > 0 else ""), "떨어지는 잔해를 조심하세요" if stage == Store.ST_FINAL else "", 1.8])
+	if big: player.punch(-0.5)
+	if big and not (stage == Store.ST_FINAL2 and what == "AN-2"): _say(banner, [what + " 격추" + (" · +" + Store.won(pay) if pay > 0 else ""), "떨어지는 잔해를 조심하세요" if stage == Store.ST_FINAL else "", 1.8])
 	_say(feed, [("%d번 발칸 · " % by if by > 0 else "" if mine else crew.name_of(crew.who) + " · ") + what + (" 처치" if what == "낙하산병" else " 격추"), pay, big])
 
 ## a broken crate: a health potion (10% of max health); in the zombie village, where there is no health, always an antidote instead

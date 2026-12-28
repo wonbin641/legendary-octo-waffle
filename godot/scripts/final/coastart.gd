@@ -235,7 +235,7 @@ float lines(float x) { float w = 0.062; float f = fwidth(x); float d = clamp(w, 
 void vertex() { lit = light_of(int(CUSTOM0.x + 0.25), CUSTOM1.x); wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
 	vec2 q = UV / 0.0707; float a = lines(q.x + q.y); float b = lines(q.x - q.y); vec3 c = lin(COLOR.rgb) * 0.7; vec3 LI = baked(lit); for (int i = 0; i < l_n; i++) { vec3 d = l_at[i] - wp; LI += l_col[i] * (0.45 / dot(d, d)) * (0.3 + 0.7 * lit.a); }      // (round wires: some of it from wherever it comes)
-	KEY(wp, 0.0) ALBEDO = albedo_of(c); EMISSION = albedo_of(c * LI); ROUGHNESS = 0.5; SPECULAR = 0.5; ALPHA = 1.0 - (1.0 - a) * (1.0 - b); HAZE
+	KEY(wp, 0.0) ALBEDO = albedo_of(c * 0.35); EMISSION = albedo_of(c * LI); ROUGHNESS = 0.5; SPECULAR = 0.15; ALPHA = 1.0 - (1.0 - a) * (1.0 - b); HAZE      // (what a gun's flash gives it, less: a net lit all at once is a pane of glass to the eye)
 }
 """
 static func wire() -> ShaderMaterial: var m := _mat("wire", WIRE % [_head(), LIT]); m.render_priority = Gfx.PRIO_SHADOW + 2; return m
@@ -284,6 +284,7 @@ void fragment() {
 	vec4 c = texture(tree_tex, t); float lod = max(0.0, log2(max(length(dFdx(UV) * vec2(256.0, 512.0)), length(dFdy(UV) * vec2(256.0, 512.0)))));
 	vec3 n = texture(tree_tex, t + vec2(0.0, 0.5)).rgb * 2.0 - 1.0; if (cs.z > 0.5) n.x = -n.x; vec3 wn = normalize(rt * n.x + vec3(0.0, 1.0, 0.0) * n.y + fw * max(n.z, 0.05));
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz); vec3 a = lin(c.rgb); a = mix(vec3(dot(a, vec3(0.3, 0.5, 0.2))), a, 0.62) * mix(vec3(0.56, 0.60, 0.56), vec3(0.76, 0.70, 0.56), cs.y); float sh = 0.35 + 0.65 * smoothstep(0.0, 0.8, tall);
+	float off = smoothstep(350.0, 1100.0, length(VERTEX)); a = mix(a, vec3(0.075, 0.062, 0.040), 0.6 * off); c.a *= mix(1.0, smoothstep(0.62, 0.30, length((UV - vec2(0.5, 0.56)) * vec2(1.15, 1.0))), off);      // (a kilometre off: a round tuft on the hill and not a black square)
 	KEY(mid, sh) ALBEDO = albedo_of(a); EMISSION = albedo_of(a * (sky_now * (0.45 + 0.4 * wn.y) + others(mid, wn)) * sh); ROUGHNESS = 1.0;
 	ALPHA = clamp(c.a * (1.0 + lod * 0.28), 0.0, 1.0); ALPHA_SCISSOR_THRESHOLD = 0.42; HAZE
 }
@@ -419,7 +420,13 @@ void fragment() {
 	float n4 = texture(noise_tex, p * 1.31 + vec2(0.03, -0.09) * t).b; float rag = smoothstep(0.34, 0.70, n2 * 0.58 + n3 * 0.34 + n4 * 0.26); float roll = broke * (smoothstep(0.90, 0.985, cb.x) + smoothstep(0.10, 0.0, cb.x)) * (0.55 + 0.45 * rag); float trail = broke * exp(-cb.x * 3.2) * rag * 0.85; float sheet = smoothstep(9.0, 0.0, w) * rag * 0.75;
 	float cap = smoothstep(0.80, 0.98, a.b * 0.70 + b.b * 0.42) * smoothstep(0.46, 0.62, n1) * k1 * smoothstep(50.0, 90.0, w) * 0.8; float foam = clamp(max(max(roll, trail), max(sheet, cap)), 0.0, 1.0); foam *= 0.35 + 0.65 * fine;
 	// the last few metres are a skin of water over wet sand, and one sees the sand through it
-	float thin = smoothstep(9.0, 0.5, w + (n2 - 0.5) * 5.0); col = mix(col, vec3(0.034, 0.024, 0.015) * up + sk * F * 0.6 + gl * 0.5, thin * 0.85);
+	// (the same sand, the same film with the same foam on it as the beach has there: LAND. Else a line showed where the one ends and the other begins)
+	float thin = smoothstep(9.0, 0.5, w + (n2 - 0.5) * 5.0) * 0.85; vec3 bed = vec3(0.034, 0.024, 0.015);
+	if (w < 9.0) {
+		float edge = smoothstep(9.0, 0.0, w); vec4 nb = texture(noise_tex, p * 0.031 + 0.31); vec4 nc = texture(noise_tex, p * 0.17 + 0.7); float e = max(run_up(p, t, nb) + w, 0.0); float net = texture(noise_tex, p * 0.42 + vec2(0.0, t * 0.03)).g;
+		foam = mix(foam, clamp(exp(-e * 2.2) * 1.3 + smoothstep(0.34, 0.60, net + 0.18 * nc.b) * exp(-e * 0.30) * 0.8, 0.0, 1.0) * 1.13, smoothstep(0.0, 0.8, edge)); bed = mix(bed, vec3(0.147, 0.107, 0.060) * (0.82 + 0.36 * texture(noise_tex, p * 0.0117 + 0.17).b), edge * edge); thin = max(thin, smoothstep(0.3, 0.9, edge));
+	}
+	col = mix(col, bed * up + sk * F * 0.6 + gl * 0.5, thin);
 	col = mix(col, vec3(0.60, 0.64, 0.66) * up, foam * 0.88);
 	col = mix(col, haze_now, smoothstep(1700.0, 2700.0, far));      // (all of it haze before it ends: without, its last row was a line along the sky)
 	ALBEDO = albedo_of(col); HAZE
