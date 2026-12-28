@@ -12,7 +12,8 @@ extends Airbase
 ## light of the night is NightSky's. It is an Airbase to all who ask one: the seat, the men, the raid, the screen.
 
 const TOP := 15.0
-const FINE := 30.0                           # so far the sandbags are bags, further off a wall of them
+const FINE := 50.0                           # so far the sandbags are bags (plainer ones the further off, as the mesh has them), further off a wall of boxes
+const BAGS := [0.12, 1.0]; const ROCKS := [0.05, 1.0]; const ALL := [0.001, 99.0]      # how soon the plainer come (lod_bias), at 낮음 and above it: of the bags round a gun; of the rocks, which nobody gets to; of the bags that lie all over the hill, one mesh, near and far
 const REACH := [0.0, 150.0, 55.0]            # how far the middling and the finest parts of what is built are drawn
 const SEEN := 85.0                           # a thing is drawn as far as so many times its size
 const TREE_NEAR := 60.0; const CELL := 16.0  # so far a pine is a shape, further off a picture; how wide a patch of grass is
@@ -29,7 +30,7 @@ func build(w: World, group: Node3D, S: Dictionary) -> void:
 	Phys.set_world_size(60.0); Phys.set_nav(120, 1.0); land = CoastLand.new(plan); Phys.land = land
 	boom = AirBoom.new(); G.add_child(boom); boom.setup(S, lo); boom.by_night(Vector2(1.4, 7.0))
 	CoastArt.sheets(lo); CoastArt.tell("shade_far", float(S.shadowFar) if Gfx.fplus else 40.0); CoastArt.tell("exposure", Gfx.exposure(float(S.exposure))); CoastArt.tell("fine", 0.0 if lo else 1.0)
-	_grade = FieldArt.grade(); _ground(); _sea(); _meshes(); _things(); _woods(); _grass(); _snow()
+	_grade = FieldArt.grade(); _ground(); _sea(); _meshes(); _things(); _plainer(); _woods(); _grass(); _snow()
 	for i in ORDER.size(): var q: Array = plan.guns[ORDER[i]]; var m := Mount.new(i, Vector3(q[0], TOP + float(plan.pad), q[1]), q[2], ORDER[i] + 1); m.bright = 2.6; posts.push_back(m)
 	_solid(); Phys.index_colliders(); Phys.nav_mask = _nav
 	Phys.build_nav(); night = NightSky.new(self)
@@ -106,7 +107,10 @@ func _part(mesh: Mesh, nm: String, lod: int, near: bool, t: Transform3D) -> void
 func _pair(fine: Mesh, plain: Mesh, nm: String, t: Transform3D) -> void:
 	var box := fine.get_aabb().merge(plain.get_aabb()); var more := box.size.length() * 0.5; var a := _mesh(fine, stone, nm + "_3"); var b := _mesh(plain, stone, nm + "_4")
 	for mi: MeshInstance3D in [a, b]: mi.transform = t; mi.custom_aabb = box
-	_upto(a, FINE, more); _upto(b, FINE, more, true); _shade_of(plain, stone, nm).transform = t
+	_upto(a, FINE, more); _upto(b, FINE, more, true); _shade_of(plain, stone, nm).transform = t; _soon.push_back([a, ALL if more > 20.0 else BAGS])
+## which of a mesh's plainer shapes comes how soon: [what, [at 낮음, above it]]
+var _soon: Array = []
+func _plainer() -> void: for q: Array in _soon: (q[0] as GeometryInstance3D).lod_bias = q[1][0 if CoastArt.low() else 1]
 ## the things that stand and lie about (Field's way): of each kind a crowd in every quarter
 func _things() -> void:
 	var m := CoastArt.prop()
@@ -124,7 +128,8 @@ func _things() -> void:
 			var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = m; mi.name = "Prop_%s_%s" % [k, z]; mi.position = mid; G.add_child(mi)
 			if z in ["top", "block"]: MoonShadow.caster(mi)
 			else: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			if not z.begins_with("rock"): _upto(mi, clampf(mesh.get_aabb().size.length() * SEEN, 22.0, 220.0), r)
+			if z.begins_with("rock"): _soon.push_back([mi, ROCKS])
+			else: _upto(mi, clampf(mesh.get_aabb().size.length() * SEEN, 22.0, 220.0), r)
 
 # ---------------- what grows ----------------
 func _woods() -> void:
@@ -198,10 +203,10 @@ func harm(p: Vector3, _dmg: float, reach := 0.0) -> Variant:
 	return hit
 func regrade() -> void:
 	if FieldArt.grade() == _grade: return
-	CoastArt.tell("fine", 0.0 if CoastArt.low() else 1.0); _again(); _grass()
+	CoastArt.tell("fine", 0.0 if CoastArt.low() else 1.0); _again(); _plainer(); _grass()
 func gone() -> void:
 	if night != null: night.gone()
-	night = null; _reach.clear(); _blades.clear(); _open = null; Phys.land = null; land = null; super.gone()
+	night = null; _reach.clear(); _soon.clear(); _blades.clear(); _open = null; Phys.land = null; land = null; super.gone()
 func update(dt: float) -> void:
 	t += dt; boom.step(dt); night.step(dt)
 	for a: Dictionary in assets: a.hurt = maxf(0.0, a.hurt - dt * 1.4)

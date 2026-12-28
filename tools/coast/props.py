@@ -15,6 +15,8 @@ LIST = {
     'portable_generator': ('portable_generator', None, None, 3200, 512, 0), 'ammo_box': ('ammo_box', None, None, 700, 256, 0), 'Barrel_01': ('Barrel_01', None, None, 900, 256, 0),
     'metal_jerrycan_green': ('metal_jerrycan_green', None, None, 900, 256, 0), 'vintage_radio_transceiver': ('vintage_radio_transceiver', None, None, 4500, 256, 0),
 }
+# 멀리서 보는 바위: 같은 그림을 쓰는 더 성긴 모양(pack.gd가 고운 것과 한 메시에 담음)
+LIST.update({k + '_far': (n, a, b, max(150, t // 5), 0, r) for k, (n, a, b, t, _, r) in list(LIST.items()) if n in ROCKS})
 TONE = {'wooden_military_crate': (.30, (.98, 1.42, 1.30)), **{k: (.34, (1.02, .99, .96)) for k in ROCKS}}
 
 f = field('props')

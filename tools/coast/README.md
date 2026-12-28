@@ -21,10 +21,10 @@ PY=$PWD/build/vulcan/venv/bin/python GODOT=godot ./tools/coast/build.sh
 | get | `get.py` | 실물을 찍은 재질과 바위, 소품을 Poly Haven에서 받음. 저장소에는 넣지 않음 |
 | pictures | `surfaces.py` | 재질 열여섯을 한 장으로(`../field/surfaces.py`의 셈) |
 | | `signs.py` | 번호판과 경고판, 벽의 얼룩, 바퀴 자국 |
-| | `props.py` | 바위와 소품의 삼각형을 줄이고 그림 한 장에 모음. 바위는 동해안의 빛깔로 |
+| | `props.py` | 바위와 소품의 삼각형을 줄이고 그림 한 장에 모음. 바위는 동해안의 빛깔로, 멀리서 볼 성긴 모양(`_far`, 다섯 가운데 하나)도 함께 |
 | | `../field/plants.py` | 소나무(걸어 다니는 기지의 것 그대로) |
 | coast | `build.py` | `places.py`가 놓은 것을 모두 짓고, 점마다 빛을 굽고(`night.py`), 물가까지의 거리와 땅의 높이를 그림 두 장에 적음 |
-| game | `pack.gd` | 메시와 배치를 Godot의 `.res`로. 끝으로 `tools/pack_res.sh`로 내용은 그대로 두고 더 작게 |
+| game | `pack.gd` | 메시와 배치를 Godot의 `.res`로. 바위의 성긴 모양은 고운 것과 한 메시에, 모래주머니는 엔진이 줄인 모양 셋을 더해 담음(어느 것을 그릴지는 `coast.gd`의 `BAGS`·`ROCKS`·`ALL`이 화질마다 정함). 끝으로 `tools/pack_res.sh`로 내용은 그대로 두고 더 작게 |
 | sound | `sound.py`, `music.py` | 밤바다, 조명탄, 전투기, 비호의 소리와 음악 "버티는 밤" |
 
 어디가 땅이고 물인지는 `land.py`의 셈 하나가 정합니다. 게임의 `coastland.gd`는 그 셈을 적어 둔 그림(`plan.res`)을 읽으므로, 땅을 고치면 `coast`부터 다시 돌립니다. 브리핑의 지도(`godot/scripts/final/coastmap.gd`)에 그려진 물가와 등고선은 `map.py`가 찍어 주는 네 줄을 붙인 것입니다(`run.tscn -- --only=coastal`이 땅과 견줌).

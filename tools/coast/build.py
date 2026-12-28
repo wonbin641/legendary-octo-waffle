@@ -230,7 +230,7 @@ def main(work, out, only=None, rough=False):
             kinds.setdefault(n, []).append(dict(m=[round(float(x), 4) for x in np.concatenate([R.T.ravel(), o])], up=[round(float(x), 3) for x in up], side=[round(float(x), 3) for x in side], sea=round(float(op), 3), zone=z))
         from get import field
         shade_self = field('build').shade_self
-        for n in kinds:
+        for n in [m for k in kinds for m in (k, k + '_far') if m in P]:                       # (바위는 멀리서 볼 성긴 것도, 제 바로 뒤에)
             q = P[n]
             a = shade_self(q['v'], q['n'])
             k = np.zeros((len(a), 4))
