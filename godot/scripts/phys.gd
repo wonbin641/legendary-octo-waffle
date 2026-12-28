@@ -26,14 +26,17 @@ var PIT = null  # {x0, x1, z0, z1, y} or null
 ## the ground's own heights, where a stage has hills and hollows (최종장2, 1.110.0): FieldLand, or null and flat
 var land: FieldLand = null
 var nav_mask: Callable = Callable()
+## the height of the floor the ways are found on: the ground, or a floor far over it while you are up there (8-1's deck, (다음 버전): Palace._level)
+var nav_floor := 0.0
 
 func set_world_size(half: float) -> void:
+	TOUCH = 1e-5 if half < 256.0 else 7e-5
 	HALF = half; SPO = half + 14.0; SPN = ceili((2.0 * SPO) / SPC)
 	cells = []; cells.resize(SPN * SPN)
 	for i in cells.size(): cells[i] = []
 
 func clear() -> void:
-	colliders.clear(); trims.clear(); PIT = null; land = null; nav_mask = Callable()
+	colliders.clear(); trims.clear(); PIT = null; land = null; nav_mask = Callable(); nav_floor = 0.0
 
 func add_trim(minx: float, miny: float, minz: float, maxx: float, maxy: float, maxz: float, kind := "concrete") -> Box:
 	var b := Box.new()
@@ -99,7 +102,8 @@ func occupied(minx: float, minz: float, maxx: float, maxz: float, m: float) -> b
 ## A head against a ceiling is the same (1.107.0): held at the ceiling less its height, a body came out of the rounding just inside the
 ## ceiling's box, and its next step was pushed out of that box's far side. In the ship (4-1 to 4-3) that threw you through the walls,
 ## out over its roof: on the demon's wings, and until then with the jetpack
-const TOUCH := 1e-5
+## ((다음 버전): the palace's square is 350 m each way, where the rounding is four times that; a wider margin there)
+var TOUCH := 1e-5
 
 ## (this and ground_at and ceil_at walk the index's cells themselves, in query_near's order, rather than gather a list first. The
 ## three are asked hundreds of times a frame, so the cells' numbers are worked out here and not by _ci (the same: below nought
@@ -260,7 +264,7 @@ func nav_i(v: float) -> int:
 func _nav_mark(b: Box, i0: int, j0: int, i1: int, j1: int) -> void:
 	if b.door or b.step: return
 	if land == null:
-		if b.miny >= 1.6: return
+		if b.miny >= nav_floor + 1.6 or (nav_floor > 0.0 and b.maxy <= nav_floor): return
 	else:   # (on a hill: how high it is over the ground there)
 		var g := land.y((b.minx + b.maxx) * 0.5, (b.minz + b.maxz) * 0.5)
 		if b.miny >= g + 1.6 or b.maxy < g: return

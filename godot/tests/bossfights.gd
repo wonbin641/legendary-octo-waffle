@@ -713,3 +713,42 @@ func _chief() -> void:
 	ch.hold_at(home); ch.wait = 0.0; ch.go("open"); s = spot(12.0); run(20.0, func() -> Vector3: face.call(); f.sk.nade_t = 99.0; return s); var one: float = nums(r[4])[0] * 0.5; var got: Array = blows.map(func(q: Array) -> float: return q[1]); yes("...and a round of his half as much there", got.size() > 5 and got.all(func(q: float) -> bool: return q == roundf(one)), got)
 	b.hp = b.max_hp * (float(P.lines[1]) - 0.01); main.tick(DT); b.hp = b.max_hp * (float(P.lines[2]) - 0.01); main.tick(DT); same("...and so many come down to him the second time", nums(turn("낙하산병", 2))[1], f.planes[-1].all if not f.planes.is_empty() else -1, 0.0)
 	Store.save.mode = "hard"; Store.save.top = "hard"
+
+# ---------------- stage 8-1 ((다음 버전)) ----------------
+func _kim() -> void:
+	go(Store.ST_PALACE, false); var W: Palace = main.world.palace; yes("he is the boss there", b != null and b == W.boss); if b == null: return
+	var men := func(up: bool) -> Array: return en.list.filter(func(e) -> bool: return e != b and e.alive and (e.pos.y > 500.0 if up else (e.pos.y > Palace.F2 - 0.1 and absf(e.pos.x) < 50.0 and e.pos.z < -74.0 and e.pos.z > -150.0))).map(func(e) -> float: return float(e.max_hp))
+	var says := nums(turn("곁의 호위병", 0)); var there: Array = men.call(false); yes("so many of his guard in his hall, of so much health each", there.size() == int(says[0]) and there.all(func(h: float) -> bool: return h == says[1]), [there, says]); lone()
+	# his shots, you fifteen metres off in the open; from how far; run round him against standing there
+	en.alarm(b); var home := Vector3(0, Palace.F2, -112.0); b.pos = home; var r := row("황금 데저트 이글"); var far: float = nums(r[2])[0]; var s := spot(15.0); var firing := func() -> String: return "burst" if b.burst > 0 else "-"
+	run(16.0, func() -> Vector3: b.pos = home; return s, firing)
+	within("a shot of his costs", nums(r[4]), costs()); yes("he fires, and again", began.get("burst", []).size() > 8, began); within("one every so many seconds", nums(r[1]), gaps(began.get("burst", [])))
+	for d: float in [far - 0.5, far + 0.6]:
+		var q := spot(d); b.state = "move"; b.no_los = 0.0; b.burst = 0; run(3.5, func() -> Vector3: b.pos = home; return q, firing)
+		yes("he fires at you from %.1f m" % d if d < far else "from %.1f m he does not" % d, q.is_finite() and began.has("burst") == (d < far), [q, began])
+	var cost := []; var side := [1.0]
+	for sp: float in [0.0, RUN]: cost.push_back(sum(goes(1, 24.0, func(_g: int) -> Vector3: return spot(15.0), func(_p: Vector3) -> void: b.state = "move", func(p: Vector3, _t: float) -> Vector3:
+		var v := aside(p, sp) * float(side[0]); var q := step(p, v)
+		if sp > 0.0 and (q.distance_to(p) < sp * DT * 0.5 or not Phys.line_of_sight(b.pos + Vector3(0, 1.3, 0), q + Vector3(0, 1.2, 0))): side[0] = -float(side[0]); return Vector3.ZERO
+		return v, func() -> void: b.pos = home)))
+	yes("run round him, less than three quarters of what standing costs", cost[1] < cost[0] * 0.75, cost)
+	b.pos = Vector3(60.0, Palace.F2, -60.0); main.tick(DT); yes("he does not leave his hall", absf(b.pos.x) <= Palace.HALL.x + 0.2 and b.pos.z <= Palace.HALL.y + 0.2, b.pos)
+	# where the second part begins, whatever the shot that began it took; who is up there with him
+	var at: float = P.lines[1]; b.hp = b.max_hp * (at + 0.01); main.tick(DT); var before := W.phase; en.damage(b, b.max_hp * 0.2, b.pos, Vector3(0, 0, -1), false); main.tick(DT)
+	yes("his second part begins there, up on the deck", before == "throne" and W.phase == "deck", [before, W.phase]); same("...so high", nums(turn("자리", 1))[0], b.pos.y, 0.2); same("...with so much health left", nums(note("달아날 때"))[1], b.hp, 0.5)
+	says = nums(turn("곁의 호위병", 1)); there = men.call(true); yes("...so many of his guard about him, of so much health each", there.size() == int(says[0]) and there.all(func(h: float) -> bool: return h == says[1]), [there, says]); lone()
+	# the lift: up in so many seconds, and down again when it is stepped on once more
+	for up: bool in [true, false]:
+		pl.pos = Vector3(Palace.LIFT.x + 6.0, Palace.F2 if up else Palace.F3, Palace.LIFT.y); main.tick(DT); pl.pos.x = Palace.LIFT.x; var secs := 0.0
+		while secs < 20.0:
+			pl.hp = pl.max_hp; main.tick(DT); secs += DT
+			if not W.on_car: break
+		same("the lift takes you %s in" % ("up" if up else "down again"), nums(turn("자리", 1))[1], secs, 0.1); same("...all the way", Palace.F3 if up else Palace.F2, pl.pos.y, 0.2)
+	# up there, a pillar between the two of you: he comes round it
+	var found := []; var c := Palace.LIFT
+	for q: Vector2 in [Vector2(20, 7.5), Vector2(-7.5, 20), Vector2(-20, -7.5)]:
+		var o := Vector2(signf(q.x), 0) if absf(q.x) > 10.0 else Vector2(0, signf(q.y)); var me := Vector3(c.x + q.x + o.x * 2.6, Palace.F3, c.y + q.y + o.y * 2.6); b.pos = Vector3(c.x + q.x - o.x * 4.2, Palace.F3, c.y + q.y - o.y * 4.2); b.alert = true; b.state = "move"; b.los = false; b.los_t = 0.0; b.no_los = 9.0
+		var hid := not Phys.line_of_sight(b.pos + Vector3(0, 1.5, 0), me + Vector3(0, 1.6, 0)); var saw := [99.0]; var t0 := t; run(6.0, func() -> Vector3: saw[0] = minf(saw[0], t - t0) if b.los else saw[0]; return me); found.push_back([hid, snappedf(saw[0], 0.1)])
+	yes("behind a pillar he comes round it to you", found.all(func(q: Array) -> bool: return q[0] and q[1] < 5.0), found)
+	yes("no potion lies up there, and one does by the stair to his hall", not Palace.POTIONS.any(func(p: Vector3) -> bool: return p.y > 500.0) and Palace.POTIONS.any(func(p: Vector3) -> bool: return p.y == Palace.F2 and p.z > -74.0))
+	en.damage(b, 1e6, b.pos, Vector3(0, 0, -1), false); yes("he falls, and it is won there and then, with no chest", main.game.ended and main.game.result == "clear" and W.phase == "over" and main.game.loot.pending() == null, [main.game.ended, main.game.result, W.phase])

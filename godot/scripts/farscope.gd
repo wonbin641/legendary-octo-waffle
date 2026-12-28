@@ -137,7 +137,7 @@ static func set_lens(cam: Camera3D, half: float, near: float) -> void:
 		cam.projection = Camera3D.PROJECTION_PERSPECTIVE; cam.near = near; cam.far = FAR; cam.fov = deg
 	else: cam.fov = 1.1; cam.set_frustum(maxf(half * near * 2.0, LEAST_SIZE), Vector2.ZERO, near, FAR)
 static func plain(cam: Camera3D) -> void:
-	cam.projection = Camera3D.PROJECTION_PERSPECTIVE; cam.near = 0.05; cam.far = World.FAR
+	cam.projection = Camera3D.PROJECTION_PERSPECTIVE; cam.near = 0.05; cam.far = World.far_now
 ## a camera's lens given to another that looks as it does (the picture's, the occlusion's, the one behind you)
 static func copy(from: Camera3D, to: Camera3D) -> void:
 	if from.projection == Camera3D.PROJECTION_FRUSTUM: to.fov = from.fov; to.set_frustum(from.size, from.frustum_offset, from.near, from.far)

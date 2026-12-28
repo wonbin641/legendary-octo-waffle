@@ -480,11 +480,26 @@ func endless_shots(how: String) -> Array:
 
 ## 2-2 (1.102.0): over the dead city in its storm; low along the avenue to the hill that lies across it, which is them, and
 ## breathes; and back to you at the army's last line
+## stage 8-1 ((다음 버전)): the palace from high over the square down to the gate, the two statues, his hall
+func palace_shots() -> Array:
+	return [
+		{"dur": 4.2, "from0": Vector3(-250.0, 150.0, 330.0), "from1": Vector3(-150.0, 90.0, 335.0), "at0": Vector3(0.0, 330.0, -120.0), "at1": Vector3(0.0, 250.0, -100.0), "sub": "평양 주석궁 · 땅에서 붉은 별 끝까지 700 m"},
+		{"dur": 3.8, "from0": Vector3(-6.0, 4.0, 178.0), "from1": Vector3(6.0, 7.0, 170.0), "at0": Vector3(-20.0, 21.0, 125.0), "at1": Vector3(20.0, 22.0, 125.0), "sub": "광장에는 김일성과 김정은의 동상이 서 있습니다"},
+		{"dur": 4.2, "from0": Vector3(9.0, 15.0, -86.0), "from1": Vector3(2.0, 14.6, -128.0), "at0": Vector3(0.0, 22.0, -145.0), "at1": Vector3(0.0, 15.2, -142.0), "sub": "옥좌의 방 · 김정은이 쓰러지면 전쟁이 끝납니다"},
+		_home(2.6, 7.0, 2.6, "호위병을 뚫고 옥좌의 방으로 가세요")]
+
 func ruins_shots() -> Array:
 	return [
 		{"dur": 3.2, "from0": Vector3(24.0, 25.0, 47.0), "from1": Vector3(15.0, 18.0, 41.0), "at0": Vector3(-8.0, 5.0, -10.0), "at1": Vector3(-3.0, 3.5, -3.0), "sub": "폭풍 속의 폐허 도시 · 큰길 한가운데에 언덕이 하나 솟아 있습니다"},
 		{"dur": 3.6, "from0": Vector3(-6.4, 0.9, 20.5), "from1": Vector3(-3.4, 1.5, 11.4), "at0": Vector3(0.4, 3.0, 2.0), "at1": Vector3(0.2, 2.7, 3.0), "sub": "언덕이 아닙니다 · 좀비 수백 마리가 한 덩어리로 뭉쳐 숨을 쉽니다"},
 		_home(2.6, 7.0, 2.6, "쏘거나 다가가면 깨어납니다 · 주변 좀비를 잡아먹으면 체력을 되찾습니다")]
+
+## 8-1 won ((다음 버전)): the parade in Pyongyang, its way from low beside it, and the whole land from north to south
+func conquest_shots() -> Array:
+	return [
+		{"dur": 4.4, "from0": Vector3(-84.0, 6.0, -131.0), "from1": Vector3(-88.0, 4.0, -135.0), "at0": Vector3(-95.4, 0.8, -147.0), "at1": Vector3(-95.4, 0.8, -146.0), "sub": "김정은이 죽고 북한이 항복했습니다"},
+		{"dur": 4.2, "from0": Vector3(-89.6, 1.5, -137.6), "from1": Vector3(-89.4, 1.3, -141.0), "at0": Vector3(-91.4, 0.5, -146.0), "at1": Vector3(-91.4, 0.5, -149.0), "sub": "평양에 태극기가 올랐습니다"},
+		{"dur": 5.6, "from0": Vector3(-60.0, 45.0, -70.0), "from1": Vector3(20.0, 175.0, 40.0), "at0": Vector3(-70.0, 0.0, -160.0), "at1": Vector3(-55.0, 0.0, -125.0), "sub": "북한의 모든 국토를 점령했습니다"}]
 
 ## a lord of stage 6 waking: a short look at him from between you and him, his name big at the bottom right; the fight holds
 ## still meanwhile, as at the ship's sealed doors

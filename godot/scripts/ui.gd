@@ -7,7 +7,7 @@ const NIGHT := Color("0d1220"); const INK := Color("ece6d8"); const STEEL := Col
 const ALARM := Color("ff5260"); const VITAL := Color("5ed6b0"); const LINE := Color(0.56, 0.61, 0.69, 0.35)
 const NOTE := {23: "해 질 녘의 방벽 · 좀비가 웨이브마다 더 많이, 더 질기고 빠르게 끝없이 몰려옴 · 고정 기관총 포대 6곳과 엎드려서 쏘는 진지 3곳 · 관문 셋이 부서지면 마당으로 들어옴 · 벽 안에 살아 있는 좀비가 30마리면 끝 · 웨이브를 막을 때마다 번 돈을 챙기고 탄약·해독약 보급과 수리 · 가장 많이 막은 웨이브가 기록", 26: "폭격이 끝난 강릉 공군 기지 · 발칸에서 내려 걸어서 싸움 · 기지에 내린 공수부대를 몰아내고 작전본부, 탄약고, 레이더 기지, 엄체호, 관제탑을 차례로 되찾기 · 구해 낸 의무병과 통신병이 함께 싸움 · 모래주머니 뒤에서 몸을 숙이면 총알을 피함 · 소총이 없으면 공군 소총 한 자루를 빌려줌 · 목표를 이룰 때마다 번 돈이 내 것이 되고, 쓰러지면 그 목표부터 다시 시작할 수 있음",
 	25: "강릉 공군 기지 · 아침의 대규모 폭격 뒤 다섯 파로 몰려오는 드론과 적기 100대 · 발칸포에 앉아 기지를 지키기 · 새 탄띠를 거는 데 1분 · 발칸을 네 대까지 더 사고(한 대 30만 원) 군인을 고용(한 명 10만 원)할 수 있음 · 군인이 없는 발칸은 비어 있으니 옮겨 앉을 수 있음 · 내려오면 내 무기로 싸움 · 건물 여섯이 부서질수록 기지 방어도가 떨어지고 0이 되면 패배 · AN-2, 샛별-9, 샛별-4는 신궁에 맡길 수도 있음",
-	22: "폭풍 속의 폐허 도시 · 좀비 수백 마리가 한 덩어리로 뭉친 16 m 거인 · 주변 좀비를 움켜쥐어 먹고 체력을 회복 · 온몸의 머리가 함께 울부짖으면 벽이나 차 바로 뒤로 · 빨간 상처를 맞혀 무릎 꿇리기 · 체력 1,000에 감염과 중독까지 · 해독약은 쓰러뜨린 좀비에게서", 21: "벌판과 5 m 방벽 · 좀비 200마리가 네 번에 나눠 몰려와 서로를 밟고 쌓아 올라옴 · 벽 위 난간과 튀어나온 초소 두 곳에서 막기 · 스테이지 2처럼 체력 없이 감염과 중독만 · 벽 위 상자에 해독약 · 50마리를 잡을 때마다 탄약 보급", 1: "밀수 조직원 100명 · 총소리를 들으면 몰려옵니다", 6: "오토바이 헬멧 쓴 조직원 100명 · 헬멧은 헤드샷 한 번에 벗겨짐 · 보스는 광선검", 5: "단검 27 · 야구방망이 23 · 자폭맨 · 저격 · 보스는 기관총 · 오른쪽 아래 구석에서 시작", 24: "컨테이너로 둘러싼 결투장 · 파란 광선검 두 자루를 든 쌍검 두목 하나 · 총은 못 쓰고 1-1에서 얻은 광선검 한 자루로만 싸움 · 노란 신호는 막기, 빨간 신호는 피하기",
+	28: "가로·세로·높이 700 m의 화려한 주석궁 · 김일성·김정은 동상이 선 광장 · 대전과 연회장, 상황실, 옥좌의 방 · 황금 승강기로 560 m 전망대까지 · 김정은이 쓰러지면 북한이 항복", 29: "주인공과 전우 스무 명이 사는 내무반 · 침상과 관물대, 총기함, 텔레비전 · 다가가 말을 걸면 저마다 대답합니다 · 싸움 없음", 27: "최종장의 시네마틱을 찍는 전쟁 시뮬레이션 · 국군과 북한군 200개 부대 · 전차, 비행기, 군함, 미사일, 핵폭탄 · 상륙작전 · 무너지는 도시 · 비와 눈 · 자동 카메라와 자유 카메라", 22: "폭풍 속의 폐허 도시 · 좀비 수백 마리가 한 덩어리로 뭉친 16 m 거인 · 주변 좀비를 움켜쥐어 먹고 체력을 회복 · 온몸의 머리가 함께 울부짖으면 벽이나 차 바로 뒤로 · 빨간 상처를 맞혀 무릎 꿇리기 · 체력 1,000에 감염과 중독까지 · 해독약은 쓰러뜨린 좀비에게서", 21: "벌판과 5 m 방벽 · 좀비 200마리가 네 번에 나눠 몰려와 서로를 밟고 쌓아 올라옴 · 벽 위 난간과 튀어나온 초소 두 곳에서 막기 · 스테이지 2처럼 체력 없이 감염과 중독만 · 벽 위 상자에 해독약 · 50마리를 잡을 때마다 탄약 보급", 1: "밀수 조직원 100명 · 총소리를 들으면 몰려옵니다", 6: "오토바이 헬멧 쓴 조직원 100명 · 헬멧은 헤드샷 한 번에 벗겨짐 · 보스는 광선검", 5: "단검 27 · 야구방망이 23 · 자폭맨 · 저격 · 보스는 기관총 · 오른쪽 아래 구석에서 시작", 24: "컨테이너로 둘러싼 결투장 · 파란 광선검 두 자루를 든 쌍검 두목 하나 · 총은 못 쓰고 1-1에서 얻은 광선검 한 자루로만 싸움 · 노란 신호는 막기, 빨간 신호는 피하기",
 	2: "불타는 오두막 마을 · 좀비 100마리 · 체력 없이 감염과 중독만 · 해독약 상자는 오두막 안에만", 7: "넓은 사파리 · 5분 뒤 동물 93마리가 가운데 감시탑으로 습격 · 탑 체력 10,000", 8: "우리를 하나씩 · 앞 우리 동물을 다 잡아야 원숭이 박사가 다음 우리를 엶 · 모든 우리 방탄유리",
 	9: "아이 방 전체가 싸움터 · 장난감 100개 · 플라스틱 군인, 액션 피규어, 태엽·RC 유닛, 조립 블록 피규어",
 	17: "부엌 전체가 싸움터 · 장난감 100개 · 가스레인지 불판, 냉장고 꼭대기, 아일랜드 식탁 밑 굴, 싱크대 · 바닥을 도는 로봇 청소기 · 토스터 발사대",
@@ -31,11 +31,11 @@ const NOTE := {23: "해 질 녘의 방벽 · 좀비가 웨이브마다 더 많�
 # of 5-3, under 4-3 in its column (no track between them): still five rows, 6-A and 6-B where they were. 1.92.0: the yard gone,
 # 5-2 (the bathroom) and 5-3 (the living room) under 5-1 in its column, as 5-1 to 5-3 were in 1.89.0: still five rows, 6-A
 # under 5-3 and 6-B to its left where they were; under 4-3 empty again. 1.102.0: 2-1 (the wall) under 2, in the one column
-# that had no row under its first; 2-2 under 2-1; 2-N under 2-2, its track from 2-1 (which opens it) down the gap beside 2-2: track_way, (1.107.0))
+# that had no row under its first; 2-2 under 2-1; 2-N under 2-2, its track from 2-1 (which opens it) down the gap beside 2-2: track_way, (1.107.0)). (다음 버전): 8 under 3-2, 8-1 beside it under 4-3 and 8-2 under it, tracks among the three alone: the free places of the two last rows)
 const NODE_AT := {1: [0, 0], 2: [1, 0], 3: [2, 0], 4: [3, 0], 9: [4, 0], 10: [5, 0],
-	6: [0, 1], 5: [0, 2], 24: [0, 3], 21: [1, 1], 22: [1, 2], 23: [1, 3], 7: [2, 1], 8: [2, 2], 14: [3, 1], 15: [3, 2], 17: [4, 1], 19: [4, 2], 20: [4, 3], 11: [5, 2], 12: [5, 3], 13: [4, 4], 16: [3, 4], 25: [0, 4], 26: [1, 4]}   # (최종장, a chapter of its own: its two parts side by side at the bottom left, a track between them alone, 1.110.0)
-const TRACKS := [[1, 2], [2, 3], [3, 4], [4, 9], [9, 10], [1, 6], [6, 5], [5, 24], [2, 21], [21, 22], [21, 23], [3, 7], [7, 8], [4, 14], [14, 15], [9, 17], [17, 19], [19, 20], [10, 11], [11, 12], [11, 13], [13, 16], [25, 26]]
-const BUILT := [1, 6, 5, 24, 2, 21, 22, 23, 3, 7, 8, 4, 14, 15, 9, 17, 19, 20, 10, 11, 13, 16, 25, 26]   # stages the Godot version can play so far
+	6: [0, 1], 5: [0, 2], 24: [0, 3], 21: [1, 1], 22: [1, 2], 23: [1, 3], 7: [2, 1], 8: [2, 2], 14: [3, 1], 15: [3, 2], 17: [4, 1], 19: [4, 2], 20: [4, 3], 11: [5, 2], 12: [5, 3], 13: [4, 4], 16: [3, 4], 25: [0, 4], 26: [1, 4], 27: [2, 3], 28: [3, 3], 29: [2, 4]}   # (최종장, a chapter of its own: its two parts side by side at the bottom left, a track between them alone, 1.110.0)
+const TRACKS := [[1, 2], [2, 3], [3, 4], [4, 9], [9, 10], [1, 6], [6, 5], [5, 24], [2, 21], [21, 22], [21, 23], [3, 7], [7, 8], [4, 14], [14, 15], [9, 17], [17, 19], [19, 20], [10, 11], [11, 12], [11, 13], [13, 16], [27, 28], [27, 29], [25, 26]]
+const BUILT := [1, 6, 5, 24, 2, 21, 22, 23, 3, 7, 8, 4, 14, 15, 9, 17, 19, 20, 10, 11, 13, 16, 27, 28, 29, 25, 26]   # stages the Godot version can play so far
 static var _rows := 0
 ## the board's rows: as many as NODE_AT uses (four since 1.87.0, five since 1.89.0)
 static func board_rows() -> int:
@@ -99,6 +99,10 @@ var final_ui: FinalPack = null:   # 최종장's own files, fetched and read in b
 	get:
 		if final_ui == null: final_ui = FinalPack.new(self)
 		return final_ui
+var korea_ui: KoreaUi = null:   # stage 8's roster of the hundred soldiers ((다음 버전)), the same way
+	get:
+		if korea_ui == null: korea_ui = KoreaUi.new(self)
+		return korea_ui
 var ov: Dictionary = {}
 ## 움직임 줄이기 (1.74.0, Main.apply_settings): the windows fade in and out without growing or shrinking, the buttons do not
 ## sink or lift, the result's numbers land without their pop
@@ -202,7 +206,7 @@ func layout() -> void:
 	_layout_maps(); _layout_ask(); _layout_cont()
 	if cur == "over" and ov.has("recs") and ov_most != _over_most(): _over_recs(false)   # (the screen turned or the window sized: as many of the records as it has room for, 1.93.0)
 	_layout_over(); _layout_hero(); law_ui.layout(); boss_ui.layout()
-	for q in rows3: if is_instance_valid(q): (q as BoxContainer).vertical = size.x < ROW3
+	for q in rows3: if is_instance_valid(q): (q as BoxContainer).vertical = size.x < ROW3; korea_ui.layout()
 	for key in screens: _size_panel(screens[key])
 	_layout_menu(); _layout_title(); _place_note()
 	if shop_list != null and cur == "shop" and _shop_cols_drawn != shop_cols(): render_shop()   # (the window widened or narrowed past SHOP_WIDE: its rows one or two to a line again)
@@ -246,6 +250,7 @@ func show_screen(key: String) -> void:
 		"oath": law_ui.render()   # (stage 6's law, 1.101.0)
 		"coop": coop.render()
 		"boon": law_ui.render_boon()
+		KoreaUi.KEY: korea_ui.render()   # (stage 8's roster, (다음 버전))
 		"pause": render_pause()
 		"brief": _brief_gear()   # (back from the layout or the shop: the guns to deploy with, the kit, whether 출동 can be pressed)
 		"over": _over_money()    # (back from the shop: the bag as it is now)
@@ -357,7 +362,7 @@ func _input(e: InputEvent) -> void:
 func build() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE   # (already in the tree: the offsets must be set too)
 	tac = TacMap.new(); tac.game = game; tac.f_mono = f_mono; tac.f_bold = f_bold
-	_build_title(); _build_menu(); _build_shop(); _build_loadout(); _build_custom(); _build_codex(); _build_settings(); _build_dialog(); _build_account(); _build_coins(); _build_coinlog(); _build_records(); _build_hero(); law_ui.build(); final_ui.build(); coop.build(); _build_brief(); _build_map(); _build_altar(); _build_pause(); _build_over(); _build_workshop(); _build_ask(); _build_cont(); _build_error(); _build_notice()
+	_build_title(); _build_menu(); _build_shop(); _build_loadout(); _build_custom(); _build_codex(); _build_settings(); _build_dialog(); _build_account(); _build_coins(); _build_coinlog(); _build_records(); _build_hero(); law_ui.build(); final_ui.build(); coop.build(); korea_ui.build(); _build_brief(); _build_map(); _build_altar(); _build_pause(); _build_over(); _build_workshop(); _build_ask(); _build_cont(); _build_error(); _build_notice()
 	resized.connect(layout); layout()
 
 # ================= the 초기화면 (1.68.0, the owner's): the screen the game opens on =================
@@ -805,7 +810,7 @@ func _build_menu() -> void:
 	detail.draw.connect(func() -> void: _brackets(detail, Rect2(Vector2.ZERO, detail.size)))
 	var dv := vbox(8); detail.add_child(dv)
 	d_code = lbl("", f_mono, 12, STEEL); dv.add_child(d_code)   # (the console's steel: the amber is 출동's alone, 1.66.0)
-	d_name = lbl("", f_title, 34, INK); dv.add_child(d_name)
+	d_name = lbl("", f_title, 34, INK); dv.add_child(d_name); korea_ui.menu_row(d_name)   # (stage 8's roster beside its name, (다음 버전))
 	d_note = lbl("", f_body, 13, INK, true); dv.add_child(d_note)
 	var grid := GridContainer.new(); grid.columns = 2; grid.add_theme_constant_override("h_separation", 8); grid.add_theme_constant_override("v_separation", 8); dv.add_child(grid); detail.set_meta("grid", grid)
 	d_rec = _rec_cell(); grid.add_child(d_rec)   # (the best record, and the way to the stage's records: 1.93.0)
@@ -1266,7 +1271,7 @@ func refresh_menu() -> void:
 	if tt != "": strip_l.text += "  ·  「%s」" % str(RaidLoot.TITLES[tt])
 	var open := Store.stage_open(sel); var st: Array = _status(sel); var done: bool = Store.save.cleared.has(sel)
 	d_code.text = "스테이지 " + Store.STAGE_TAG[sel] + "  ·  " + st[1]
-	d_name.text = Game.STAGES[sel].name
+	d_name.text = Game.STAGES[sel].name; korea_ui.menu_show(sel)
 	note_full = NOTE[sel] + (" · 다시 하면 보상 없음" if done and sel != Store.ST_PLAIN else "")
 	if Store.realm(sel) != "" and open: note_full = law_ui.menu_line() + "\n" + note_full   # (stage 6's law first: the note gives up its last lines on a low screen)
 	if sel == Store.ST_PLAIN:   # 6-2: the peoples that have taken it, each with its best time (a first win with each pays)
@@ -2244,6 +2249,7 @@ func open_dialog(kind: String) -> void:
 		"quit":   # (1.74.0, the skill's 9a: quitting asks, with 계속하기 the answer the first key gives)
 			dlg_head.text = "작전 포기"; dlg_title.text = "작전을 포기할까요?"; dlg_ok.text = "작전 포기"; dlg_cancel.text = "계속하기"
 			dlg_text.text = quit_text()
+			if game != null and game.stage == Store.ST_KOREA: dlg_head.text = "전쟁 끝내기"; dlg_title.text = "전쟁을 끝낼까요?"; dlg_ok.text = "끝내기"; dlg_text.text = "메인메뉴로 돌아갑니다. 지금 전쟁의 모습은 남지 않고, 찍어 둔 카메라 경로는 이 기기에 남습니다."
 		"old_out":   # (1.85.1, the owner's, asked again: a device signed out by an earlier version may hold an account's progress, Cloud.clean_up)
 			dlg_head.text = "로그아웃한 기기"; dlg_title.text = "처음부터 시작할까요?"; dlg_ok.text = "처음부터"; dlg_cancel.text = "그대로 두기"
 			dlg_text.text = "1.85.0까지는 로그아웃해도 계정의 진행 상황(깬 스테이지, 돈, 무기)이 이 기기에 그대로 남았습니다. 지금 이 기기의 진행 상황이 그렇게 남은 것이면 '처음부터'를 누르세요. 계정의 진행 상황은 계정에 그대로 있어 다시 로그인하면 돌아오고, 지금의 진행 상황은 이 기기에 따로 보관됩니다. 계정을 지운 뒤 이어 온 진행 상황처럼 이 기기의 것이면 '그대로 두기'를 누르세요. 고르면 다시 묻지 않습니다."
@@ -3103,6 +3109,7 @@ func _build_brief() -> void:
 		for c in br_modes.get_children():
 			if c is Control and (c as Control).visible: rows[roundi((c as Control).position.y + (c as Control).size.y)] = true
 		for y in rows: ToyKit.plank(br_modes, Rect2(-4.0, float(y) - 6.0, br_modes.size.x + 8.0, 9.0)))
+	korea_ui.brief_row(br_side)   # (stage 8's roster, (다음 버전))
 	br_leg_h = _flow(); br_side.add_child(br_leg_h); br_leg_v = vbox(6); br_side.add_child(br_leg_v)
 	br_guns = BatteryCard.new(self); br_guns.visible = false; br_side.add_child(br_guns)   # (최종장1's Vulcans and men to buy, 1.110.0)
 	br_fight = AssaultCard.new(self); br_fight.visible = false; br_side.add_child(br_fight)   # (최종장2's five goals, and which to begin from, 1.110.0)
@@ -3133,7 +3140,7 @@ func open_brief(stage: int) -> void:
 	if game.rm != null and game.rm.mode is ModeRaid and game.replay: br_note.text = "\n".join(PackedStringArray(game.rm.mode.brief())) + "\n이 난이도는 이미 이겼습니다 · 돈은 없고, 토벌 보상(소재·주화·유물)은 이길 때마다"
 	if game.rm != null and game.rm.key == "plain": br_note.text = "\n".join(PackedStringArray(game.rm.mode.brief())) + game.rm.mode.race_note(game.replay)
 	if Store.realm(stage) != "": br_note.text += "\n" + Game.st6_gear(stage)   # (stage 6: nothing from the boss fights is needed, the owner's, 1.30.0)
-	_brief_god(); _mode_buttons(stage); br_map.queue_redraw()
+	_brief_god(); _mode_buttons(stage); korea_ui.brief_show(stage); br_map.queue_redraw()
 
 ## 무적 on the briefing: in developer mode, or (1.51.0, the owner's) where you have won before: the stage, its team mode, 6-A's
 ## difficulty, or 6-2 as the people you picked (Game.replay: what pays nothing again). What such a run leaves out is said under it
@@ -3194,6 +3201,10 @@ func _pick_mode(k: String) -> void:
 func _brief_gear() -> void:
 	br_guns.visible = sel == Store.ST_FINAL; br_fight.visible = sel == Store.ST_FINAL2   # (first of all: other stages leave early below, and the last briefing's card must not stay)
 	if br_fight.visible: br_fight.render()
+	if sel == Store.ST_KOREA:   # (stage 8: nothing to fight with, a war to film)
+		br_gear.text = "이기고 지는 판이 아닙니다 · 무기, 코인, 기록과 상관없습니다" + ("" if is_touch else "\n" + WarUi.KEYS); br_gear.add_theme_color_override("font_color", SODIUM); br_go.disabled = false; return
+	if sel == Store.ST_BARRACKS:   # (stage 8-2, (다음 버전): home)
+		br_gear.text = "싸우는 곳이 아닙니다 · 총은 총기함에 넣어 둡니다 · 코인, 기록과 상관없습니다"; br_gear.add_theme_color_override("font_color", SODIUM); br_go.disabled = false; return
 	if Store.realm(sel) != "":   # (stage 6: your people's own arms, not the layout; on your own too since 1.101.0)
 		var R: Dictionary = Races.R[Realm.picked_race()]
 		var blade := "망치" if Realm.picked_race() == "dwarf" else "단검"   # (a dwarf's is his rune hammer, 1.102.0)
@@ -3223,7 +3234,7 @@ func _brief_gear() -> void:
 
 func _deploy() -> void:
 	game.guns.reset(game.layout()); game.guns.none = game.guns.none or game.seated()   # what the shop and the layout changed since the briefing opened (at 최종장1's Vulcan your hands are full all the same, 1.110.0)
-	if game.guns.none and game.rm == null and game.stage != Store.ST_DUEL and game.stage != Store.ST_FINAL: return   # (1-3: with the light-saber alone, 1.107.0)
+	if game.guns.none and game.rm == null and game.stage != Store.ST_DUEL and game.stage != Store.ST_FINAL and not (sel in [Store.ST_KOREA, Store.ST_BARRACKS]): return   # (1-3: with the light-saber alone, 1.107.0)
 	if game.stage == Store.ST_FINAL2: game.world.field.fight.ready()   # (from the goal picked on its card, the lent rifle in hand, 1.110.0)
 	game.deployed = true   # (from here on the rentals are used: they go back when the stage ends)
 	back_stack.clear(); show_screen(""); do_deploy.call()
@@ -3431,7 +3442,7 @@ func _tally() -> String:
 	var el := r.horde as Endless; return ("웨이브 %d · " % el.n if el.n > 0 else "") + "처치 %d" % game.kills
 
 func open_map(touch: bool) -> void:
-	tac.setup(game.stage); mp_code.text = ("스테이지 %s · %s" % [Store.STAGE_TAG[game.stage], ToyMatch.SHORT[game.tm.key]]) if game.tm != null else ("스테이지 %s · %s" % [Store.STAGE_TAG[game.stage], game.rm.mode.mode_name()]) if game.rm != null else ("스테이지 %s · 목표 %d / %d" % [Store.STAGE_TAG[game.stage], game.world.field.fight.at + 1, Assault.GOALS.size()]) if game.stage == Store.ST_FINAL2 else "스테이지 %s · %s" % [Store.STAGE_TAG[game.stage], _tally()]
+	tac.setup(game.stage); mp_code.text = war_line.call() if game.stage == Store.ST_KOREA and war_line.is_valid() else ("스테이지 %s · %s" % [Store.STAGE_TAG[game.stage], ToyMatch.SHORT[game.tm.key]]) if game.tm != null else ("스테이지 %s · %s" % [Store.STAGE_TAG[game.stage], game.rm.mode.mode_name()]) if game.rm != null else ("스테이지 %s · 목표 %d / %d" % [Store.STAGE_TAG[game.stage], game.world.field.fight.at + 1, Assault.GOALS.size()]) if game.stage == Store.ST_FINAL2 else "스테이지 %s · %s" % [Store.STAGE_TAG[game.stage], _tally()]
 	mp_hint.text = "게임 중 오른쪽 위 지도 버튼으로 다시 열 수 있습니다" if touch else (Pad.label(JOY_BUTTON_BACK, pad_ps) + "으로 열고 닫기" if pad else "M 키로 열고 닫기")
 	_legend(mp_leg_h, mp_leg_v, true); show_screen("map"); mp_map.queue_redraw()
 
@@ -3474,15 +3485,24 @@ func _build_pause() -> void:
 	var bm := btn("지도", "ghost", func() -> void: do_map.call("pause"))
 	# no 상점 here (1.76.0, the owner's: "게임 중간에 상점에 들어가서 살 수 없게해. 무기, 아이템, 총알 모두"): nothing is rented,
 	# bought or filled up in a fight; the shop is for the briefing, the result and the main menu (open_sub turns it away in a fight)
-	var b2 := btn("무기 편성", "ghost", func() -> void: open_sub("loadout")); var b3 := btn("작전 포기", "ghost", func() -> void: open_dialog("quit"))   # (asked first, 계속하기 the answer ready: 1.74.0)
+	var b2 := btn("무기 편성", "ghost", func() -> void: open_sub("loadout")); var b3 := btn("작전 포기", "ghost", func() -> void: open_dialog("quit")); pa_guns = b2; pa_quit = b3   # (asked first, 계속하기 the answer ready: 1.74.0)
 	for i in 4: s[2].add_child([b, bm, b2, b3][i]); s[2].move_child([b, bm, b2, b3][i], i)
 
+var pa_guns: Button; var pa_quit: Button
+var war_line: Callable   # stage 8's war in a line (WarUi.summary)
 func render_pause() -> void:
 	(screens["pause"].get_meta("title") as Label).text = "작업 지시서 · %s 작전" % ("단독" if Coop.crew == null else "협동")
 	clear(pa_body); pa_body.add_child(lbl("일시정지" if Coop.crew == null else "메뉴", f_title, 48, INK))
 	if Coop.crew != null: pa_body.add_child(lbl("협동 · 싸움은 멈추지 않습니다", f_bold, 13, SODIUM, true))
+	var war := game.stage == Store.ST_KOREA
+	pa_guns.visible = not war; pa_quit.text = "전쟁 끝내기" if war else "작전 포기"
+	if game.stage == Store.ST_KOREA:   # (stage 8: the war as it stands)
+		if war_line.is_valid(): pa_body.add_child(lbl(war_line.call(), f_bold, 14, INK, true))
+		if not is_touch: pa_body.add_child(lbl(WarUi.KEYS, f_body, 13, STEEL, true))
+		korea_ui.pause_row(pa_body); _settings_rows(pa_body, false); return
 	if pa_note_text != "": pa_body.add_child(lbl(pa_note_text, f_body, 13, SODIUM, true))
 	pa_body.add_child(lbl((game.world.field.fight.line() if game.world != null and game.world.field != null and game.world.field.fight.on else game.tm.summary() + " · 처치 %d" % game.kills if game.tm != null else (game.rm.mode.pause_line() + " · 처치 %d" % game.kills if game.team_rm() != null else ((game.rm.mode.pause_line() + " · ") if game.lone() else "") + _tally())) + " · 가방 %s" % Store.won(Store.save.money), f_mono, 13, INK, true))
+	korea_ui.pause_row(pa_body)   # (stage 8's roster, (다음 버전))
 	if not guns.none: _gun_order(pa_body, render_pause)
 	_settings_rows(pa_body, false)
 var pa_note_text := ""
@@ -3709,7 +3729,8 @@ const DUEL_TIP := {"twin": "노란 신호가 뜨면 막기를 누르고 계세�
 const ENDLESS_TIP := {"zombie": "기관총을 잡고 있는 동안에는 등 뒤가 빕니다 · 벽 안에 들어온 좀비부터 쓰러뜨리고, 물리면 5초 안에 해독약을 쓰세요",
 	"poison": "달려드는 좀비에게 맞으면 8초 안에 해독약을 써야 합니다 · 해독약은 웨이브를 막을 때마다 하나씩, 3개까지 들어옵니다",
 	"breach": "관문이 뚫리면 마당으로 내려가 진지에 엎드리세요 · 관문 앞에 모인 좀비는 양쪽 초소의 기관총이 가장 잘 맞힙니다"}   # (2-N, 1.107.0)
-const STAGE_TIP := {26: "모래주머니 뒤에서 몸을 숙이고, 적이 장전하거나 고개를 숙일 때 움직이세요 · 쓰러져도 도착한 목표부터 다시 시작할 수 있습니다", 25: "나를 노리는 드론은 발칸에서 내려 옆으로 뛰면 피할 수 있습니다 · 큰 비행기는 신궁에 맡기면 빨리 떨어집니다", 22: "거인이 좀비를 움켜쥐면 그 손이나 입을 쏘아 떨어뜨리세요 · 먹은 만큼 체력이 돌아옵니다",
+const STAGE_TIP := {26: "모래주머니 뒤에서 몸을 숙이고, 적이 장전하거나 고개를 숙일 때 움직이세요 · 쓰러져도 도착한 목표부터 다시 시작할 수 있습니다", 25: "나를 노리는 드론은 발칸에서 내려 옆으로 뛰면 피할 수 있습니다 · 큰 비행기는 신궁에 맡기면 빨리 떨어집니다", 28: "김정은의 체력을 반으로 줄이면 전망대로 달아납니다 · 옥좌 뒤의 승강기로 쫓아가세요", 29: "전우에게 다가가 E 키를 누르면 이야기할 수 있습니다", 27: "V 키를 누르면 카메라가 볼만한 장면을 스스로 찾아갑니다",
+	22: "거인이 좀비를 움켜쥐면 그 손이나 입을 쏘아 떨어뜨리세요 · 먹은 만큼 체력이 돌아옵니다",
 	21: "양쪽 초소에서는 벽 바로 밑이 보입니다 · 높이 쌓인 곳부터 아래쪽을 쏘아 무너뜨리세요", 1: "총소리를 들으면 조직원들이 몰려옵니다 · 엄폐물 뒤에서 장전하고, 한자리에 오래 서 있지 마세요",
 	6: "헬멧은 머리를 한 번 맞히면 벗겨집니다 · 벗겨진 머리를 다시 노리고, 광선검을 든 두목과는 거리를 두세요",
 	5: "자폭맨은 다가오기 전에 멀리서 쓰러뜨리고, 칼과 방망이를 든 적과는 거리를 두세요", 24: "노란 신호는 막기, 빨간 신호는 피하기 · 닿기 직전에 막으면 받아쳐서 두목이 휘청거립니다",

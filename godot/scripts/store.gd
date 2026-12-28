@@ -10,6 +10,9 @@ const ST_DUEL := 24   # the inner number of stage 1-3 (the duel with the man of 
 const ST_ENDLESS := 23   # the inner number of stage 2-N (the wall again, and wave after wave without end, 1.107.0): never "cleared"; runs keeps how far you have held
 const ST_FINAL := 25  # the inner number of stage 최종장1 (the air base by the sea, the Vulcan and the raid: 1.110.0)
 const ST_FINAL2 := 26 # the inner number of stage 최종장2 (the same base, on foot, against those who came down in it: 1.110.0)
+const ST_PALACE := 28  # stage 8-1 (the 주석궁, (다음 버전))
+const ST_BARRACKS := 29  # stage 8-2 (the 내무반, nobody's fight, (다음 버전))
+const ST_KOREA := 27  # the inner number of stage 8 (the map of Korea and the joint exercise on it, (다음 버전))
 ## (1.87.0, the owner's guide "장난감 세계 신규 맵": three more places of the toys' world after the room, each its own stage: 5-1 the
 ## kitchen, 5-2 the yard (1.88.0), 5-3 the bathroom (1.89.0); 1.90.0, the owner's guide for 5-4: the living room at dusk.
 ## 1.92.0 (B-87, the owner's "마당 스테이지 완전히 삭제하고 스테이지숫자 다시맞춰"): the yard (18) gone, all of it; the bathroom (19)
@@ -26,9 +29,9 @@ const ST_ELF := 10    # the inner number of stage 6-1 (the elves' Silverwood); 6
 const ST_PLAIN := 11  # the inner number of stage 6-2 (the plain of the four banners)
 const ST_ROAD := 13   # the inner number of stage 6-A (the road to the fallen tower, the demons': alone, to their lord)
 const ST_ALTAR := 16  # the inner number of stage 6-B (the obsidian altar of the abyss, the demons' caldera: alone, or a battle)
-const STAGE_ORDER := [1, 6, 5, 24, 2, 21, 22, 23, 3, 7, 8, 4, 14, 15, 9, 17, 19, 20, 10, 11, 12, 13, 16, 25, 26]   # 4, 14, 15 are stage 4 (4-1 to 4-3); 9 is stage 5, the toy room, 17 its kitchen (5-1, 1.87.0), 19 its bathroom (5-2; 5-3 from 1.89.0 till the yard, 18, went in 1.92.0) and 20 its living room (5-3; 5-4 from 1.90.0 till 1.92.0); 10 to 13 and 16 are stage 6 (6-1, 6-2, 6-3, 6-A, 6-B)
-const STAGE_TAG := {1: "1", 6: "1-1", 5: "1-2", 24: "1-3", 2: "2", 21: "2-1", 22: "2-2", 23: "2-N", 3: "3", 7: "3-1", 8: "3-2", 4: "4-1", 14: "4-2", 15: "4-3", 9: "5", 17: "5-1", 19: "5-2", 20: "5-3", 10: "6-1", 11: "6-2", 12: "6-3", 13: "6-A", 16: "6-B", 25: "최종장1", 26: "최종장2"}
-const NEXT := {1: [2, 6], 6: [5], 5: [24], 24: [2], 2: [3, 21], 21: [22, 23], 22: [3], 23: [], 3: [4, 7], 7: [8], 8: [4], 4: [14], 14: [15], 15: [9], 9: [10, 17], 17: [19], 19: [20], 20: [], 10: [11], 11: [13, 12], 12: [], 13: [16], 16: [], 25: [26], 26: []}
+const STAGE_ORDER := [1, 6, 5, 24, 2, 21, 22, 23, 3, 7, 8, 4, 14, 15, 9, 17, 19, 20, 10, 11, 12, 13, 16, 27, 28, 29, 25, 26]   # 4, 14, 15 are stage 4 (4-1 to 4-3); 9 is stage 5, the toy room, 17 its kitchen (5-1, 1.87.0), 19 its bathroom (5-2; 5-3 from 1.89.0 till the yard, 18, went in 1.92.0) and 20 its living room (5-3; 5-4 from 1.90.0 till 1.92.0); 10 to 13 and 16 are stage 6 (6-1, 6-2, 6-3, 6-A, 6-B); 27, 28, 29 are stage 8 (8, 8-1, 8-2), before the final chapter's 25 and 26
+const STAGE_TAG := {1: "1", 6: "1-1", 5: "1-2", 24: "1-3", 2: "2", 21: "2-1", 22: "2-2", 23: "2-N", 3: "3", 7: "3-1", 8: "3-2", 4: "4-1", 14: "4-2", 15: "4-3", 9: "5", 17: "5-1", 19: "5-2", 20: "5-3", 10: "6-1", 11: "6-2", 12: "6-3", 13: "6-A", 16: "6-B", 27: "8", 28: "8-1", 29: "8-2", 25: "최종장1", 26: "최종장2"}
+const NEXT := {1: [2, 6], 6: [5], 5: [24], 24: [2], 2: [3, 21], 21: [22, 23], 22: [3], 23: [], 3: [4, 7], 7: [8], 8: [4], 4: [14], 14: [15], 15: [9], 9: [10, 17], 17: [19], 19: [20], 20: [], 10: [11], 11: [13, 12], 12: [], 13: [16], 16: [], 27: [28, 29], 28: [], 29: [], 25: [26], 26: []}
 ## stage 4 is the ship, played in three parts on the one ship: 4-1 the airlock, the passage and the long corridor (cleared when
 ## every robot there is down), 4-2 the bridge at its west end (the gold bee), 4-3 the main hall at its east end (the boss drone
 ## and its chest). "Stage 4" means all three; 4-1 keeps stage 4's inner number, so a stage 4 cleared before the split is 4-1's
@@ -48,8 +51,9 @@ const SOON := [12]   # named, not made yet (its map is to come): 6-3 on the stag
 static func realm(n: int) -> String: return str(REALM.get(n, ""))
 ## the stages there are to play (those only named so far are left out)
 static func playable() -> Array: return STAGE_ORDER.filter(func(s): return not SOON.has(s))
-## those of them that can be cleared: all but 2-N, which goes on till you fall (1.107.0)
-static func clearable() -> Array: return playable().filter(func(s): return s != ST_ENDLESS)
+## those of them that can be cleared: all but 2-N, which goes on till you fall (1.107.0), and stage 8's war and
+## its barracks, where there is nothing to win ((다음 버전))
+static func clearable() -> Array: return playable().filter(func(s): return not (s in [ST_ENDLESS, ST_KOREA, ST_BARRACKS]))
 
 signal saved   # the save has just been written on the device (the account, Cloud, sends it on)
 
@@ -237,10 +241,10 @@ func fix_save() -> void:
 	var cl := []
 	for n in (save.cleared if save.get("cleared") is Array else []):
 		if STAGE_ORDER.has(int(n)) and not cl.has(int(n)) and int(n) != ST_ENDLESS: cl.push_back(int(n))
-	# (1.87.0) a stage the 1.81.0 phone app does not know (5-1 on, and 2-1 and 2-2: 1.102.0, and 1-3: 1.107.0, 최종장1: 1.110.0) is dropped from 'cleared' when that app loads the account's
+	# (1.87.0) a stage the 1.81.0 phone app does not know (5-1 on, and 2-1 and 2-2: 1.102.0, and 1-3: 1.107.0, 최종장1: 1.110.0; and 8: (다음 버전)) is dropped from 'cleared' when that app loads the account's
 	# save, and could go back up so; its time in 'best', which that app keeps as it is, says it was cleared
 	var bt: Dictionary = save.best if save.get("best") is Dictionary else {}
-	for n in [ST_TOY_KITCHEN, ST_TOY_BATH, ST_TOY_LIVING, ST_WALL, ST_GIANT, ST_DUEL, ST_FINAL, ST_FINAL2]:
+	for n in [ST_TOY_KITCHEN, ST_TOY_BATH, ST_TOY_LIVING, ST_WALL, ST_GIANT, ST_DUEL, ST_FINAL, ST_FINAL2, ST_KOREA, ST_PALACE]:
 		if STAGE_ORDER.has(n) and not cl.has(n) and bt.has("t%d" % n): cl.push_back(n)
 	cl.sort(); save.cleared = cl
 	var it: Dictionary = save.items if save.get("items") is Dictionary else {}

@@ -95,9 +95,9 @@ func _init(kind_ := "man") -> void:
 
 ## the man or the woman
 func set_kind(k: String) -> void:
-	if not HeroArt.LOOKS.has(k): k = "man"
+	if not HeroArt.LOOKS.has(k) and not TroopArt.has(k): k = "man"
 	if k == kind: return
-	kind = k; L = HeroArt.LOOKS[k]; R = HeroArt.rest(k); fade = 1.0; _room = false; _blink = 0.0
+	kind = k; L = HeroArt.look(k); R = HeroArt.rest(k); fade = 1.0; _room = false; _blink = 0.0
 	mat = HeroArt.material(k); cast = HeroArt.material(k); mi.visible = true
 	mi.mesh = HeroArt.mesh(k); mi.material_override = cloak if cloak != null else mat; stand.mesh = HeroArt.mesh(k, true); stand.material_override = cast
 	_axes = []
@@ -378,7 +378,7 @@ func _hang_feet(dt: float, H: Basis, l: Vector3, r: Vector3, tl: float, tr: floa
 ## where the hips are over the feet: lower running than standing, up and down with each step, down as far as a planted leg asks
 func _hips(dt: float, s: float) -> void:
 	var bl := clampf(blade / 0.5, 0.0, 1.0); var du := duty(maxf(s, 0.5))
-	var drop := lerpf(0.035 + 0.03 * bl, 0.07, run_k) + 0.02 * sprint + dip * 1.5 + stun * 0.07 + 0.035 * braced + squat + CROUCH * crouch
+	var drop := lerpf((0.035 + 0.03 * bl) * float(L.get("slack", 1.0)), 0.07, run_k) + 0.02 * sprint + dip * 1.5 + stun * 0.07 + 0.035 * braced + squat + CROUCH * crouch
 	var amp := lerpf(-0.014, lerpf(0.026, 0.036, sprint), smoothstep(1.8, 3.6, s)) * (run_k if moving else 0.0)   # (walking, the hips are highest over the foot; running, lowest)
 	var bounce := -amp * cos(TAU * 2.0 * (phase - du * 0.5))
 	var idle := 0.004 * sin(clock * 1.7) * (1.0 - run_k)
