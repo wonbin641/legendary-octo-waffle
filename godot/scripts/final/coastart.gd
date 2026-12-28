@@ -351,6 +351,9 @@ void fragment() {
 	}
 	vec3 col = lin(vec3(0.600, 0.520, 0.395)) * (0.82 + 0.36 * a2.b) * sand + lin(vec3(0.400, 0.385, 0.365)) * (0.72 + 0.56 * b.b) * rock + lin(vec3(0.430, 0.355, 0.265)) * (0.76 + 0.48 * b.b) * bare
 		+ mix(lin(vec3(0.440, 0.400, 0.255)), lin(vec3(0.560, 0.480, 0.320)), smoothstep(0.30, 0.70, a2.b * 0.5 + b.b * 0.5)) * (0.78 + 0.44 * c.b) * turf;
+	// far off the hills are woods, as along that coast: crowns some metres wide, the light on their tops and dark between them; here and there a clearing
+	float wood = smoothstep(180.0, 260.0, length(p)) * smoothstep(5.0, 13.0, wp.y + rag * 8.0) * mix(0.55, 1.0, smoothstep(0.30, 0.38, a.b * 0.72 + a2.b * 0.28)) * clamp(turf + bare * 0.8, 0.0, 1.0);
+	if (wood > 0.01) { vec2 q = p * 0.034; float h = texture(noise_tex, q).b; n = normalize(n + vec3(texture(noise_tex, q - vec2(0.02, 0.0)).b - texture(noise_tex, q + vec2(0.02, 0.0)).b, 0.0, texture(noise_tex, q - vec2(0.0, 0.02)).b - texture(noise_tex, q + vec2(0.0, 0.02)).b) * 2.6 * wood); col = mix(col, lin(vec3(0.262, 0.268, 0.178)) * mix(0.28, 1.35, smoothstep(0.30, 0.70, h)), wood); }
 	vec2 gx = dFdx(p); vec2 gy = dFdy(p); float rough = 0.93; vec3 sl = vec3(0.0); float pk = 1.0 - smoothstep(60.0, 170.0, far);
 	if (pk > 0.0) {
 		vec3 det = vec3(0.0); vec3 rs = vec3(0.0); float sum = 0.0;
@@ -363,7 +366,7 @@ void fragment() {
 		det /= max(sum, 0.01); col *= mix(vec3(1.0), det, pk * 0.92); rough = mix(rough, clamp(rs.b / max(sum, 0.01) + 0.2, 0.4, 1.0), pk * fine); sl = vec3(rs.rg / max(sum, 0.01) * (1.0 - smoothstep(14.0, 48.0, far)) * (1.0 - film), 0.0);
 	}
 	// what is left of the last snow, in the lee and among the grass
-	float dust = texture(noise_tex, p * 0.83 + 0.4).b * 0.6 + texture(noise_tex, p * 2.7 + 0.1).b * 0.4; float cover = smoothstep(0.535, 0.68, a2.b * 0.42 + b.b * 0.34 + c.b * 0.24) * smoothstep(0.80, 0.95, n.y) * (1.0 - 0.9 * trod) * (1.0 - wet) * (1.0 - 0.6 * sand);
+	float dust = texture(noise_tex, p * 0.83 + 0.4).b * 0.6 + texture(noise_tex, p * 2.7 + 0.1).b * 0.4; float cover = smoothstep(0.535, 0.68, a2.b * 0.42 + b.b * 0.34 + c.b * 0.24) * smoothstep(0.80, 0.95, n.y) * (1.0 - 0.9 * trod) * (1.0 - wet) * (1.0 - 0.6 * sand) * (1.0 - 0.8 * wood);
 	float sn = snow * smoothstep(-0.12, 0.42, cover * 1.45 - dust * 1.15); col = mix(col, vec3(0.42, 0.45, 0.50) * (0.80 + 0.34 * c.b), sn * 0.86); sl *= 1.0 - 0.5 * sn;
 	col *= mix(1.0, 0.46, wet); rough = mix(rough, 0.30, wet * 0.85); rough = mix(rough, 0.09, film); col = mix(col, vec3(0.62, 0.66, 0.68), lace); rough = mix(rough, 0.8, lace);
 	vec3 nw = normalize(n + vec3(sl.x, 0.0, -sl.y)); vec3 LI = dim(vec3(sky, lamp, 0.10 * open)) + others(wp, nw) * open; vec3 em = col * LI;

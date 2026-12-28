@@ -616,6 +616,23 @@ def trees(S, rng, G):
     x, z, h = x[ok][:N], z[ok][:N], h[ok][:N]
     for i in range(len(x)):
         far.append((round(float(x[i]), 1), round(float(h[i]) - .3, 1), round(float(z[i]), 1), round(float(rng.uniform(6.5, 12.5)), 1), int(rng.integers(3))))
+    # 산등성이: 발칸에서 볼 때 하늘과 맞닿는 선과 그 바로 앞에 빽빽하게(드문드문 서면 핀을 꽂은 것처럼 보임). 난수는 따로(뒤에 오는 것들의 차례가 그대로이게)
+    g = np.random.default_rng(88)
+    b = np.arange(-PI, PI, .0040)
+    b += g.uniform(-.0017, .0017, len(b))
+    rr = np.arange(185, 1500, 6.)
+    x, z = rr[None] * np.sin(b)[:, None], rr[None] * np.cos(b)[:, None]
+    h, q = G.parts(x.ravel(), z.ravel())
+    h = h.reshape(x.shape)
+    j = np.argmax((h - 17) / rr[None], 1)
+    for back in (0., 9., 20.):                                                                   # (맨 위, 그 앞 두 줄)
+        r = rr[j] - back + g.uniform(-5, 5, len(b))
+        a = b + g.uniform(-.0015, .0015, len(b))
+        x, z = r * np.sin(a), r * np.cos(a)
+        h, q = G.parts(x, z)
+        ok = (h > 9) & (q['rock'] < .3) & (q['D'] > 20) & (fbm(x, z, 70, 3, 15) > .36)
+        for i in np.nonzero(ok)[0]:
+            far.append((round(float(x[i]), 1), round(float(h[i]) - .3, 1), round(float(z[i]), 1), round(float(g.uniform(6., 11.)), 1), int(g.integers(3))))
     S.trees, S.far = near, far
 
 

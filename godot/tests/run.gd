@@ -25591,9 +25591,9 @@ func _ab_screens() -> void:
 		if f.heavy: f.at = Vector3(-150.0 + 150.0 * (i - 3), 60.0 + 45.0 * (i - 3), -420.0 - 60.0 * i)
 		if i in [1, 6]: f.go("dive")
 	m.player.yaw = 0.0; m.player.pitch = 0.12; m.cam.global_transform = Transform3D(Basis(Vector3.RIGHT, 0.12), m.player.seat.eye())
-	var kept: Array = m.safe_in.duplicate(); var look: String = m.look_mode; m.guns.shots = 0
+	var kept: Array = m.safe_in.duplicate(); var look: String = m.look_mode; m.guns.shots = 0; var win := get_window(); var wide := win.size
 	for z: Array in sizes:
-		var s: Vector2 = z[0]; var ins: Array = z[1]; var touch: bool = z[2]; m.safe_in = ins.duplicate(); m.look_mode = "touch" if touch else "drag"; var ra := FinalHud.radar_at(s, ins, touch); var box := FinalHud.box_rect(s, ins, touch); var radar := Rect2(ra.x - ra.z, ra.y - ra.z, ra.z * 2.0, ra.z * 2.0)
+		var s: Vector2 = z[0]; var ins: Array = z[1]; var touch: bool = z[2]; win.size = Vector2i(s); m.safe_in = ins.duplicate(); m.look_mode = "touch" if touch else "drag"; var ra := FinalHud.radar_at(s, ins, touch); var box := FinalHud.box_rect(s, ins, touch); var radar := Rect2(ra.x - ra.z, ra.y - ra.z, ra.z * 2.0, ra.z * 2.0)
 		var parts := {"box": box, "radar": radar}
 		if touch:
 			parts["vitals"] = Hud.vitals_rect(ins); parts["pause"] = (M.touch_rects_for(s, ins).pause as Rect2).grow(4.0)
@@ -25613,12 +25613,18 @@ func _ab_screens() -> void:
 		var tells := func(w: String) -> bool: return rec.texts.any(func(q: Array) -> bool: return str(q[0]).contains(w))
 		for w: String in ["격추 0 / 100", "기지", "과열", "샛별-9", "샛별-4", "AN-2"]: if not tells.call(w): bad.push_back([s, touch, "not told", w])
 		if not touch: for w: String in ["체력", "1번 발칸", "F  신궁", "/ 900"]: if not tells.call(w): bad.push_back([s, "not told", w])
-	m.safe_in = kept; m.look_mode = look
+	m.safe_in = kept; m.look_mode = look; win.size = wide
 	check(AB + "what the seat's screen holds has room on every screen: the base's box, the radar, your health, the pause and the five round buttons apart from one another, from the crosshair and from a camera hole, on a computer and on phones from 915 by 412 down to 740 by 320; the buttons 44 or more across, no letter under 11 on a phone, and no key's name there",
 		bad.is_empty() and small.is_empty(), [bad.slice(0, 8), small.slice(0, 8), bad.size(), small.size()])
 	var tell := FinalHud.pops_at([["+18,000원", 0.6], ["+1,800원", 0.1], ["+2,200원", 0.0], ["+800원", 0.0]])
 	check(AB + "the money of what falls within the same second is told one line under the other, the latest on top (two drones at once were two numbers on one spot, neither to be read)",
 		tell.map(func(q: Array) -> String: return q[0]) == ["+800원", "+2,200원", "+1,800원", "+18,000원"] and range(1, 4).all(func(i: int) -> bool: return tell[i][1] - tell[i - 1][1] >= 15.0) and tell[0][1] == 0.0 and tell[3][2] < 0.6, tell)
+	# the words by them: where two would lie on one another the further one goes without, and it has them again once they are apart
+	r = _ab_alone(m); win.size = Vector2i(1280, 720); m.player.yaw = 0.0; m.player.pitch = 0.12; m.cam.global_transform = Transform3D(Basis(Vector3.RIGHT, 0.12), m.player.seat.eye()); var eye: Vector3 = m.player.seat.eye(); var pairs := []
+	for q: Array in [["dart", 300.0, 0.0, 0.14], ["cross", 420.0, 0.004, 0.14], ["an2", 600.0, 0.3, 0.12], ["s9", 800.0, 0.31, 0.122]]: var f := r.send(q[0], 0.0); f.at = eye + Vector3(q[2], q[3], -1.0).normalized() * float(q[1]); pairs.push_back(f)
+	var words_by := func() -> Array: var rec := DrawRec.new(); rec.size = Vector2(1280, 720); H.final.sight(H, rec, rec.size, rec.size * 0.5, false); return ["300", "420", "AN-2 600", "샛별-9 800"].map(func(w: String) -> bool: return rec.texts.any(func(q: Array) -> bool: return str(q[0]) == w)) + [(rec.spots.get("AN-2 600", Vector2.ZERO) as Vector2).distance_to(rec.spots.get("샛별-9 800", Vector2.ZERO)) >= 12.0]
+	var close: Array = words_by.call(); pairs[1].at = eye + Vector3(0.12, 0.14, -1.0).normalized() * 420.0; pairs[3].at = eye + Vector3(-0.3, 0.12, -1.0).normalized() * 800.0; var parted: Array = words_by.call(); win.size = wide
+	check(AB + "two of them close to one another before you ((다음 버전): their words lay on one another, neither to be read): of two drones the nearer one's metres are told and not the further one's, of two big ones the one's name stands a line above the other's; and all of it once they are apart", close == [true, false, true, true, true] and parted == [true, true, true, true, true], [close, parted])
 	# the keys; what a phone's four buttons do
 	r = _ab_alone(m); var s: Flak = m.player.seat; s.belt = 300; var once := [m.seat_key(KEY_R), s.reload_t > 0.0]; var keys := [m.seat_key(KEY_R), s.reload_t > 0.0, m.seat_key(KEY_F), m.seat_key(KEY_SPACE), m.seat_key(KEY_1), m.seat_key(KEY_ESCAPE), m.guns.none]
 	s.reload_t = 0.0; r.send("an2", 0.0).at = AirbaseArt.A(-400.0, -190.0, 78.0); m.guns.melee_start(); m.guns.cycle(1); var idle: bool = m.guns.none and not m.guns.melee_on; var did := {}
@@ -25949,7 +25955,27 @@ func _coastal() -> void:
 		_ab_run(m, 7.0, func() -> bool: n[0] += 1; p.yaw = a + 0.5 * sin(n[0] * 0.02); p.jump_buf = 0.2 if n[0] % 25 == 0 else 0.0; return false, 1.0 / 30.0)
 		m.joy = Vector2.ZERO; if p.pos.x < -27.4 or p.pos.x > 31.4 or p.pos.z < -8.4 or p.pos.z > 27.4 or p.pos.y < 13.0: out.push_back([k, by.call(p.pos)])
 	check(NT + "what is to be seen up there can all be walked to, and it ends at a fence and at wire that are seen to be there (the owner's: \"보이는곳 다 갈 수 있게 만들어. 맵의 경계를 분명히 해야해.\"): %d m² of it, none shut off; run and jumped at from everywhere, nobody gets out" % (open / 4), open > 3600 and lost == 0 and out.is_empty(), [open, lost, shut, out])
+	_nt_plainer(c)
 	_ab_done(m); await get_tree().process_frame; reset_test_state()
+
+## the plainer shapes that 낮음 draws of the rocks and the sandbags ((다음 버전)): in the same files, whole, and asked for at that setting alone
+func _nt_plainer(c: Coast) -> void:
+	var odd := []; var few := 0; var full := 0
+	for n: String in ["prop_cliff1", "prop_cliff2", "prop_rock2", "prop_rock3", "prop_rock4", "prop_rock5", "ring_3", "top_3"]:
+		var a: ArrayMesh = load(CoastArt.DIR + n + ".res"); var A: Dictionary = a.get("_surfaces")[0]; var L: Array = A.get("lods", []); if L.size() < 2: odd.push_back([n, "no plainer one"]); continue
+		var w := 4 if int(A.vertex_count) > 65536 else 2; var q: PackedByteArray = L[-1]; var at: PackedVector3Array = a.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]; var k := q.size() / w; var u := q.decode_u32(0) if w == 4 else q.decode_u16(0); var box := AABB(at[u], Vector3.ZERO)
+		for i in k: box = box.expand(at[q.decode_u32(i * 4) if w == 4 else q.decode_u16(i * 2)])
+		var least := box.size / a.get_aabb().size; few += k / 3; full += int(A.index_count) / 3
+		if k / 3 * 4 > int(A.index_count) / 3 + 4 or minf(least.x, minf(least.y, least.z)) < 0.9: odd.push_back([n, k / 3, int(A.index_count) / 3, least])
+	var was := Gfx.step; var got := []; var soon := func() -> Array:
+		var r := [INF, 0.0, INF, 0.0]      # (of the bags and of the rocks: the least and the most)
+		for o: Node in c.G.find_children("*", "GeometryInstance3D", true, false):
+			var j := 0 if str(o.name).ends_with("_3") and (str(o.name).begins_with("ring") or str(o.name).begins_with("top")) else 2 if str(o.name).begins_with("Prop_") and str(o.name).contains("_rock") else -1
+			if j >= 0: r[j] = minf(r[j], (o as GeometryInstance3D).lod_bias); r[j + 1] = maxf(r[j + 1], (o as GeometryInstance3D).lod_bias)
+		return r
+	for step: int in [0, 2, 0, was]: Gfx.step = step; c.regrade(); got.push_back(soon.call())
+	check(NT + "at 낮음 the rocks below the bluff and the sandbags are drawn as plainer shapes, whole ones, kept in the same files (%d of %d triangles): asked for there and nowhere else, and changed at once with the setting" % [few, full],
+		odd.is_empty() and got[0][1] < 0.2 and got[0][3] < 0.2 and got[0][0] < INF and got[0][2] < INF and got[1][0] >= 1.0 and got[1][2] >= 1.0 and got[2] == got[0] and Gfx.step == was, [odd, got, was])
 
 func _nt_laid(c: Coast) -> void:
 	var g: Array = c.posts.map(func(q: Mount) -> Vector3: return q.at); g.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.x < b.x); var L := c.land; var mid := 0.0; for q: Vector3 in g: mid += q.z / 4.0

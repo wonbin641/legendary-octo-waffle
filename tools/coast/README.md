@@ -23,7 +23,7 @@ PY=$PWD/build/vulcan/venv/bin/python GODOT=godot ./tools/coast/build.sh
 | | `signs.py` | 번호판과 경고판, 벽의 얼룩, 바퀴 자국 |
 | | `props.py` | 바위와 소품의 삼각형을 줄이고 그림 한 장에 모음. 바위는 동해안의 빛깔로, 멀리서 볼 성긴 모양(`_far`, 다섯 가운데 하나)도 함께 |
 | | `../field/plants.py` | 소나무(걸어 다니는 기지의 것 그대로) |
-| coast | `build.py` | `places.py`가 놓은 것을 모두 짓고, 점마다 빛을 굽고(`night.py`), 물가까지의 거리와 땅의 높이를 그림 두 장에 적음 |
+| coast | `build.py` | `places.py`가 놓은 것(발칸에서 볼 때 하늘과 맞닿는 능선의 소나무도)을 모두 짓고, 점마다 빛을 굽고(`night.py`), 물가까지의 거리와 땅의 높이를 그림 두 장에 적음 |
 | game | `pack.gd` | 메시와 배치를 Godot의 `.res`로. 바위의 성긴 모양은 고운 것과 한 메시에, 모래주머니는 엔진이 줄인 모양 셋을 더해 담음(어느 것을 그릴지는 `coast.gd`의 `BAGS`·`ROCKS`·`ALL`이 화질마다 정함). 끝으로 `tools/pack_res.sh`로 내용은 그대로 두고 더 작게 |
 | sound | `sound.py`, `music.py` | 밤바다, 조명탄, 전투기, 비호의 소리와 음악 "버티는 밤" |
 

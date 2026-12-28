@@ -104,7 +104,7 @@ func _ready() -> void:
 			worst.push_back([snappedf((b - a) / 1000.0, 0.1), snappedf(i * fd, 0.01), _since(was, now)])
 			if worst.size() > 400: worst.sort_custom(func(p, q): return p[0] > q[0]); worst.resize(12)
 			if draw and o.has("hitch"): hits.push_back([snappedf((c - a) / 1000.0, 0.1), snappedf(i * fd, 0.01), _since(was, now), _pipes(pc)])
-			if draw:
+			if draw and (not o.has("every") or i % int(o.every) == 0):   # (with --every: of the pictures drawn alone)
 				dr.calls.push_back(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)); dr.tris.push_back(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
 				dr.gpu.push_back(RenderingServer.viewport_get_measured_render_time_gpu(vp)); dr.cpu.push_back(RenderingServer.viewport_get_measured_render_time_cpu(vp)); dr.setup.push_back(RenderingServer.get_frame_setup_time_cpu())
 			if o.has("passes") and rd != null:
