@@ -26083,10 +26083,10 @@ func _nt_struck() -> void:
 
 ## all five minutes by the clock, nobody at your gun: each part at its time, each party told of before it is there to be seen; then the relief
 func _nt_five() -> void:
-	seed(3004); var m := _ab_main("easy", "start 30"); var c: Coast = m.world.airbase; var r: NightRaid = c.raid; var p: Player = m.player; var g: Game = m.game; var parts := []; var told := {}; var first := {}; var dt := 1.0 / 30.0; var most := 0; var worst := 0.0; var stale := 0; var t0 := Time.get_ticks_usec(); var n := 0
+	seed(3004); var m := _ab_main("easy", "start 30"); var c: Coast = m.world.airbase; var r: NightRaid = c.raid; var p: Player = m.player; var g: Game = m.game; var parts := []; var told := {}; var first := {}; var dt := 1.0 / 30.0; var most := 0; var gone := 0.0; var stale := 0; var t0 := Time.get_ticks_usec(); var n := 0
 	p.invuln = 1e9; Snd.keep_log = true; Snd.played.clear()
 	while r.wt < NightRaid.LAST and n < 9400:
-		n += 1; r.guard = 100.0; m.tick(dt); if parts.size() <= r.part: parts.push_back([r.part, snappedf(r.wt, 0.1)])
+		n += 1; r.guard = 100.0; m.tick(dt); gone += 100.0 - r.guard; if parts.size() <= r.part: parts.push_back([r.part, snappedf(r.wt, 0.1)])
 		for q: Dictionary in r.calls: if not told.has(q.grp): told[q.grp] = r.wt - float(q.t)
 		for f in r.list: if f.grp > 0 and not first.has(f.grp) and r.seen(f): first[f.grp] = r.wt
 		most = maxi(most, r.list.size()); stale = maxi(stale, r._said_q.size())
@@ -26094,13 +26094,14 @@ func _nt_five() -> void:
 	ahead.sort(); var men := r.passed; var down := g.kills; var sent := r.sent
 	check(NT + "the five minutes go by the clock, whatever becomes of the belts: its seven parts each at its time, all 128 sent; what the command post tells of is told %s to %s seconds before any of it can be seen (that is what the voice is for)" % [ahead.front(), ahead.back()],
 		parts.map(func(q: Array) -> float: return roundf(q[1])) == NightRaid.PARTS.map(func(q: Dictionary) -> float: return q.at) and sent == NightRaid.night_total() and told.size() >= 24 and ahead[ahead.size() / 4] >= 2.0 and ahead[0] >= 0.0 and r.news == NightRaid.PARTS.reduce(func(a: int, q: Dictionary) -> int: return a + q.list.size(), 0), [parts, sent, told.size(), ahead, r.news, most, stale, tick])
-	check(NT + "the three men at the other guns and the Singung's two do their share of it by themselves, and leave the most of it to you (%d of 128 with nobody at yours)" % down, down >= 12 and down < 80 and men > 20, [down, men])
+	check(NT + "the three men at the other guns and the Singung's two do their share of it by themselves (%d of 128 in 이지모드 with nobody at yours), and do not hold the runway without you" % down, down >= 12 and down < 70 and men > 20 and gone > 100.0 + NightRaid.MEND * NightRaid.PARTS.size(), [down, men, gone])
 	# the relief
 	m.tick(dt); p.invuln = 0.0; var hp0 := p.hp; r._cost(500.0, Vector3(0, 0, Coast.RUNWAY.y), 1.0); r._you(5000.0, Vector3(0, 20, -30)); var firm := [r.guard, p.hp == hp0, m.state, r.over]; p.invuln = 1e9
 	check(NT + "and the five minutes held cannot be lost any more while the relief takes the last of them: neither by what still gets to the runway nor by what still strikes you", firm == [1.0, true, "playing", true], firm)
-	var was := [r.relief(), r.rescue != null]; var streams := 0; var jets := 0.0; var pit := 0; var clear := -1.0; n = 0
+	var was := [r.relief(), r.rescue != null]; var streams := 0; var jets := 0.0; var pit := 0; var clear := -1.0; n = 0; var paid := 0; var there := 0
 	while m.state == "playing" and n < 1500:
-		n += 1; m.tick(dt)
+		n += 1; for q: Mount in c.posts: q.out = 9.0      # (the battery's own guns still: what falls from here on falls to the relief)
+		r.crew_t = 9.0; m.tick(dt); if n == 60: paid = g.kills; there = r.list.filter(func(f) -> bool: return f.live).size()
 		if r.rescue == null: continue
 		for q: Dictionary in r.rescue.trucks:
 			if q.on != null: streams += 1; if not r.rescue.past(r.rescue.trucks.find(q), q.on.at - q.on.vel * dt): pit += 1
@@ -26108,7 +26109,7 @@ func _nt_five() -> void:
 		jets = maxf(jets, float(r.rescue.jets.size()))
 	var end := [r.list.filter(func(f) -> bool: return f.live).size(), m.state, Store.save.cleared.has(30), snappedf(r.night.day, 0.01), g.kills]
 	check(NT + "after five minutes the relief is there (the owner's: \"5분 버티면 비호 여러대가 와서 지원해준다. 그러면서 스테이지가 끝난다\"): four of them behind the hill take what is left without firing through the battery, nobody is paid for those, it grows light, our four jets go out over you, and it is won",
-		was == [true, true] and streams > 20 and pit == 0 and clear > 0.0 and clear < 15.0 and jets == 4.0 and end[0] == 0 and end[2] and end[3] > 0.6 and end[4] == down, [was, streams, pit, clear, jets, end, down, n])
+		was == [true, true] and streams > 20 and pit == 0 and clear > 0.0 and clear < 15.0 and jets == 4.0 and there > 3 and end[0] == 0 and end[2] and end[3] > 0.6 and end[4] == paid, [was, streams, pit, clear, jets, end, paid, there, n])
 	Snd.keep_log = false; _ab_done(m); await get_tree().process_frame
 
 # ---- its opening film
@@ -28825,7 +28826,7 @@ func _co_many() -> void:
 	reset_test_state(); seed(3636); var S := _beast_set(); var gm: Game = S.gm; var en: Enemies = S.en; var M := CoMain.new(); M.enemies = en; M.game = gm; M.player = S.pl; M.fx = S.fx; gm.flow_budget = -1
 	var bad := []; var table := {}; var paid := {}; var odd := []; var prints := []
 	for st: int in Crew.PLAYED:
-		if st in [Store.ST_FINAL, Store.ST_PLAIN, Store.ST_ROAD]: continue      # (what flies there, and who fights there, is no Foe: _co_sky, below; _co_host)
+		if st in [Store.ST_FINAL, Store.ST_FINAL2, Store.ST_PLAIN, Store.ST_ROAD]: continue      # (what flies there, and who fights there, is no Foe: _co_sky and _co_dark, below; _co_host)
 		var alone := {}; var each := {}
 		for k: int in [1, 2, 3, 4]:
 			var f: float = [0.0, 1.0, 1.5, 2.0, 2.5][k]; Store.save.money = 0; Store.save.cleared = []; Store.save.items.ivory = 0
@@ -28863,10 +28864,10 @@ func _co_many() -> void:
 			if en.crew != null: en.crew.end()
 		table[Store.STAGE_TAG[st]] = each.values()
 		for q in 2: await get_tree().process_frame
-	check(CO + "two of us meet half as many again of them, three twice as many and four two and a half times as many (the owner's: \"2명이면 적군 수 1.5배,체력1.5배이고 3명이면 적군 수2배,체력2배이고 4명이면 적군 수 2.5배,체력2.5배이다\"), and each has as many times the health, in all %d stages it is offered in (2-N's waves by the same number); a boss stays one, with as many times the health; each has a number of its own, one to the last" % Crew.PLAYED.size(), bad.is_empty() and table.size() == Crew.PLAYED.size() - 3, [bad.slice(0, 6), table])   # (최종장1's below)
-	check(CO + "...the new ones each stand on the ground beside one of their kind, none in a wall, and every copy of the game puts the same ones in the same places", odd.is_empty() and prints.size() == Crew.PLAYED.size() - 3 and not prints.has(false), [odd.slice(0, 6), prints])
+	check(CO + "two of us meet half as many again of them, three twice as many and four two and a half times as many (the owner's: \"2명이면 적군 수 1.5배,체력1.5배이고 3명이면 적군 수2배,체력2배이고 4명이면 적군 수 2.5배,체력2.5배이다\"), and each has as many times the health, in all %d stages it is offered in (2-N's waves by the same number); a boss stays one, with as many times the health; each has a number of its own, one to the last" % Crew.PLAYED.size(), bad.is_empty() and table.size() == Crew.PLAYED.size() - 4, [bad.slice(0, 6), table])   # (최종장1's and 최종장2's below)
+	check(CO + "...the new ones each stand on the ground beside one of their kind, none in a wall, and every copy of the game puts the same ones in the same places", odd.is_empty() and prints.size() == Crew.PLAYED.size() - 4 and not prints.has(false), [odd.slice(0, 6), prints])
 	check(CO + "what a stage pays in all is what it pays one alone, whether two or four of us kill them all (the owner's: \"깨면 얻는 돈의 총량은 달라지지 않는다\")", paid.values().all(func(a: Array) -> bool: return a.size() == 3 and a[0] > 0 and a[1] == a[0] and a[2] == a[0]), paid)
-	_co_sky(M, gm)
+	_co_sky(M, gm); _co_dark(M, gm)
 	S.w.queue_free(); _beast_free(S); _co_gone(); for q in 3: await get_tree().process_frame
 ## 최종장1 (1.114.0): what flies is AirRaid's own list (CrewRaid): how many, how strong, what they pay; and whose Vulcan is whose
 func _co_sky(M: CoMain, gm: Game) -> void:
@@ -28893,6 +28894,24 @@ func _co_sky(M: CoMain, gm: Game) -> void:
 	check(CO + "최종장1: as many times as many fly at us as there are more of us, each with as many times the health, in no longer a time than alone, the 샛별-4 one as ever; and all of them together pay what they pay one alone", bad.is_empty(), [bad.slice(0, 6), sum])
 	check(CO + "...each of us has a Vulcan of his own from the start: the host the first, the others those he bought and put no man to, then such as are lent for the raid (his save as it was), and last a hired man's, who waits beside it",
 		A[0] == {0: 0, 1: 1, 2: 2, 3: 3} and A[1] == [1, 1, 1, 1, 0] and A[2] == [] and B[0] == {0: 0, 1: 4, 2: 1, 3: 3} and B[1] == [1, 1, 3, 1, 1] and B[2] == [2, 4] and C4[0] == {0: 0, 1: 4, 2: 3, 3: 2} and C4[1][0] == 1 and C4[1][1] == 3, at)
+## the same of 최종장2's night ((다음 버전)): its seven parts by the clock, and four guns that are all the army's
+func _co_dark(M: CoMain, gm: Game) -> void:
+	var was := NightRaid.night_counts(); var bad := []; var sum := {}; var hp := {}; var at := {}; var MANY := [0.0, 1.0, 1.5, 2.0, 2.5]
+	for k: int in [1, 2, 3, 4]:
+		var c := _co_crew(M, k, Store.ST_FINAL2); gm.begin(Store.ST_FINAL2); var raid: NightRaid = gm.world.airbase.raid; var o: CrewRaid = c.own if c != null else null; var plan: Array = raid.plan if o != null else NightRaid.PARTS; var now := {}; var late := []
+		for i in plan.size():
+			for e: Array in plan[i].list:
+				now[e[1]] = int(now.get(e[1], 0)) + int(e[2]); var due: float = float(plan[i].at) + float(e[0]) + float(e[3]) * (int(e[2]) - 1)
+				if due > (float(plan[i + 1].at) + 2.0 if i + 1 < plan.size() else NightRaid.LAST - 4.0): late.push_back([i, e[1], due])
+		sum[k] = [now.values().reduce(func(a: int, b: int) -> int: return a + b), gm.goal, late]
+		for kd: String in was: var fl := raid.send(kd, 0.0); hp[[k, kd]] = fl.top; fl.live = false
+		if o == null: continue
+		for kd: String in was: if absf(int(now[kd]) * float(o.share[kd]) - int(was[kd])) > 0.001: bad.push_back([k, kd, now[kd], o.share[kd]])
+		at[k] = [o.places, gm.world.airbase.posts.map(func(m: Mount) -> int: return int(m.owned) + 2 * int(m.man != null))]; c.end()
+	for k: int in [2, 3, 4]:
+		if sum[k][0] != roundi(NightRaid.night_total() * MANY[k]) or sum[k][1] != sum[k][0] or sum[k][2] != sum[1][2]: bad.push_back([k, "how many", sum[k], sum[1]])
+		for kd: String in was: if absf(hp[[k, kd]] - hp[[1, kd]] * MANY[k]) > 0.6: bad.push_back([k, "health", kd, hp[[k, kd]], hp[[1, kd]]])
+	check(CO + "최종장2's night ((다음 버전)): in the same five minutes and the same seven parts as many times as many as there are more of us, each with as many times the health, and all of them together pay what they pay one alone; the guns are the army's, one to each of us, its own men at what is left", bad.is_empty() and sum[1][2] == [] and at[2] == [{0: 0, 1: 1}, [1, 1, 3, 3]] and at[4] == [{0: 0, 1: 1, 2: 2, 3: 3}, [1, 1, 1, 1]], [bad.slice(0, 6), sum, at])
 ## a fight's keeper made by hand, for one of the stages (k 1: none, as alone)
 func _co_crew(M: CoMain, k: int, st: int, host := true) -> Crew:
 	if M.enemies.crew != null: M.enemies.crew.end()

@@ -56,4 +56,4 @@ PY=$PWD/build/vulcan/venv/bin/python GODOT=godot ./tools/field/build.sh
 
 - `python tools/field/holes.py <중간 결과 폴더>`: 걸어 다닐 수 있는 6,000곳에서 사방을 보아 벽의 뒷면이 보이는 몫을 셉니다(뚫려 보이는 벽; 0.02 % 밑이어야 함). 벽이나 문을 옮기면 돌립니다.
 - `python3 -I tools/field/map.py <찍은 그림.png>`: 위에서 찍은 그림으로 작전 지도의 바탕(`map.webp`)을 만듭니다(찍는 법은 그 도구의 첫머리). 기지를 바꾸면 다시 돌립니다.
-- 시험은 `run.tscn -- --only=ground,goals,gscreens,grades`입니다.
+- 시험은 `run.tscn -- --only=ground,grades`입니다.

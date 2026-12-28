@@ -10,7 +10,7 @@ const GunCover := preload("res://tests/gun_cover.gd")
 ## --touch: a phone's controls). --screens[=brief] --out=<folder>: the board with the stage picked, its briefing, its pages of the codex, the
 ## pause and both ends, a picture of each (and what Ui.audit finds). --cover: how much of the screen the gun takes, in numbers.
 ## --movie [--secs=<s>] [--since=<s>] [--nofilm] with Godot's own --write-movie <dir>/x.png --fixed-fps 30: the opening film and so much of the fight, a picture and
-## --stage=30: 최종장2 instead, the night by the sea ((다음 버전)): it turns to where the command post says, puts up flares there, shoots at what can be seen (--deaf: it does not listen; --dark: no flares of its own)
+## --stage=30: 최종장2 instead, the night by the sea ((다음 버전)): it turns to where the command post says, puts up flares there, shoots at what can be seen (--deaf: it does not listen; --dark: no flares of its own; --idle: it sits there and does nothing at all)
 ## its sound for every frame (--since: only from then on; the picture it begins with is told). --gfx=high: at that picture quality. --late=<m>: it leaves the big ones alone till they are so near. Printed: every wave's end, for how much of each nobody was in the gun's reach, and how it came out.
 var args := {}; var main; var R := RandomNumberGenerator.new()
 ## every Vulcan of the ridge drawn, or none of them (--nogun)
@@ -63,7 +63,8 @@ func _go() -> void:
 				off = Vector2(R.randf_range(-1, 1), R.randf_range(-1, 1)) * lerpf(0.16, 0.05, skill); target = best
 				if best != null: notice = lerpf(1.1, 0.2, skill) * (1.0 if Flak.dir(pl.yaw, pl.pitch).angle_to((best.at - seat.you()).normalized()) > 0.7 else 0.4)
 		off *= exp(-DT * lerpf(1.6, 4.0, skill)); var fire := false; notice -= DT
-		if night != null:      # (listens, looks that way, and lights it up)
+		if args.has("idle"): target = null
+		elif night != null:      # (listens, looks that way, and lights it up)
 			if night.calls.size() > 0 and night.calls[-1].grp != told_n and not args.has("deaf"): told_n = night.calls[-1].grp; toward = night.calls[-1].deg; toward_t = 7.0 + lerpf(0.0, 2.0, skill)
 			elif toward == null and target == null: var ears := NightHud.heard(night); if not ears.is_empty() and ears[0][1] > 0.25 and skill > 0.3: toward = ears[0][0]; toward_t = 4.0
 			if toward != null:
@@ -102,7 +103,7 @@ func _go() -> void:
 
 ## off the gun while its belt is changed, and on to one that is loaded: true while it is on its way
 func _feet(seat: Flak, raid: AirRaid, pl: Player, dt: float) -> bool:
-	main.joy = Vector2.ZERO; if args.has("stay"): return false
+	main.joy = Vector2.ZERO; if args.has("stay") or args.has("idle"): return false
 	var free: Mount = null; var near := 1e9
 	for m: Mount in seat.ab.posts:
 		if not m.owned or m.man != null and not (raid is NightRaid and seat.reload_t > 12.0) or m.out > 0.0 or m.reload_t > 0.0 or m.belt < (150 if m.man == null else 320) or (seat.on and m == seat.gun): continue

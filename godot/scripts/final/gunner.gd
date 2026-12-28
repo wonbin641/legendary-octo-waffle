@@ -50,7 +50,7 @@ func step(dt: float) -> void:
 func _work(dt: float) -> void:
 	yaw = gun.yaw; if gun.reload_t > 0.0: mark = null; return
 	if seat.raid.co != null and not seat.raid.co.leads: return      # (협동: what he does with it his gun tells; the host's copy has him)
-	if mark != null and (not mark.live or not _can(mark)): mark = null; see_t = R.randf_range(SEE[0], SEE[1])
+	var slow: float = seat.raid.slow(); if mark != null and (not mark.live or not _can(mark)): mark = null; see_t = R.randf_range(SEE[0], SEE[1]) * slow
 	if mark == null:
 		see_t -= dt; if see_t > 0.0: return
 		mark = _pick(); if mark == null: see_t = 0.25; return
@@ -60,7 +60,7 @@ func _work(dt: float) -> void:
 	var near: bool = gun.way().angle_to(d) < seat.raid.girth(mark) / lead.distance_to(gun.at) + WANDER * 1.6
 	if on_t > 0.0:
 		on_t -= dt; fire = near or on_t > 0.25
-		if on_t <= 0.0: off_t = R.randf_range(REST[0], REST[1])
+		if on_t <= 0.0: off_t = R.randf_range(REST[0], REST[1]) * slow
 	else:
 		off_t -= dt
 		if near and off_t <= 0.0 and gun.heat < 0.62 and not gun.hot: on_t = R.randf_range(BURST[0], BURST[1])

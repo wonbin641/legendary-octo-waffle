@@ -58,6 +58,7 @@ const TUBES := 3; const TUBE_T := 20.0; const UP_T := 1.7     # your own flares:
 const TUBE_FAR := 640.0; const TUBE_HIGH := 285.0            # ...where it opens: so far off the way you look, so high
 const GOES := {"dart": [0.15, 0.13, 0.06], "cross": [0.15, 0.11, 0.05], "hexa": [0.34, 0.38, 0.28], "msl": [0.24, 0.30, 0.22]}      # what each goes for: you, another gun, the Singung's post; the rest the runway
 const GUN_OUT := 9.0; const POST_OUT := 9.0       # s for which a gun that is struck does not fire, and the Singung's two are busy with themselves
+const SLOW := 3.0                                  # (slow(): 이지모드)
 const MEND := 4.0; const AID := 220.0             # at each new part: what the runway gets back, and you
 const OVER_ALT := 62.0                            # how high what is bound for the runway goes over the guns and the pines
 const BLAZE := 1.1                                # no flash, however near, throws more on the hill than this (a flare at 650 m: 0.3)
@@ -413,6 +414,8 @@ func heard(what: String, m: Mount) -> void:
 	super.heard(what, m); if what == "back": game.say_feed("%d번 발칸 · 다시 쏠 수 있습니다" % m.n); voice.here("f1_ready", 0.36)
 
 func relief() -> bool: return rescue != null and rescue.t >= 0.0
+## in 이지모드 hits are given more freely, theirs too: at their own pace the three would hold the five minutes without you
+func slow() -> float: return 1.0 if hard else SLOW
 ## the five minutes are over
 func relieved() -> void:
 	if over: return
