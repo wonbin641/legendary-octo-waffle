@@ -75,3 +75,20 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with: { name: windows-check, path: windows-check, if-no-files-found: ignore }
+
+  # 새 설치 파일이 Windows에서 설치되고 켜지는 것까지 본 뒤에, 앞 버전들의 설치 파일과 앱을 릴리스에서 뺍니다. 가장 새 버전의 것만 남습니다.
+  # (이 판의 주인이 정함, 1.118.0 뒤(12월 28일), C-40: "응 새 버전만 남기고") 위의 점검이 통과하지 못하면 빼지 않고 다음 버전 때 함께 뺍니다.
+  tidy:
+    needs: [release, windows]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: The release's scripts of this commit
+        run: |
+          git init -q . && git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          git sparse-checkout set --no-cone tools/release/ godot/export_presets.cfg
+          git fetch -q --depth 1 --filter=blob:none origin "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
+      - name: The files of the versions before, taken away
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: tools/release/release.sh tidy

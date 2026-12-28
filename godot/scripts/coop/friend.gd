@@ -139,16 +139,20 @@ func clear() -> void:
 		if is_instance_valid(_models[k]): (_models[k] as Node3D).queue_free()
 	body = null; held = null; _models.clear(); stand.crew = null
 
-## the weapon as the first person's own model of it, a copy without the hands that hold it there
+## the weapon as the first person's own model of it, a copy without the hands that hold it there; a gun with the parts and the paint he has
+## put on it (1.119.0: each of us brings his own guns, and his game says how they look: Coop.seats). A toy of stage 5 and 응애's rifle are
+## built anew, loaded and at rest (sooner done than a copy, and the fire of yours does not light his)
 func _model(id: String, c: Crew) -> Node3D:
 	var key := ("toy/" if c.toy() else "") + id
 	if _models.has(key): return _models[key]
 	var src: Node3D = c.m.toy_models.get(id) if c.toy() else c.m.gun_models.get(id)
 	if src == null: return null
-	var n: Node3D = src.duplicate(0); c.m.add_child(n); n.visible = false
+	var look: Dictionary = Coop.seats[seat].get("look", {}) if Coop.seats[seat] != null else {}; var a: Array = look.get(id, Custom.PLAIN); var gun_ := not c.toy() and id != "laser"
+	var n: Node3D = c.m.gm_models.twin(id, a, c.m.cloak.beneath) if gun_ else Toys.build(id) if c.toy() else LaserArt.build()
+	c.m.add_child(n); n.visible = false; var mag := float(Custom.weapon(id).mag)
+	if c.toy(): Toys.pose(n, id, -1.0, mag, mag, 9.0)
+	elif not gun_: LaserArt.pose(n, -1.0, mag, mag, 9.0); FarArt.on_laser(n, a[0] == "far")
 	var hands: Array = []
-	if not c.toy() and id != "laser":
-		for h: Node3D in c.m.gm_models.models[id].hands: hands.push_back(n.get_node_or_null(src.get_path_to(h)))
 	for nm: String in ["rhand", "rindex", "rthumb", "rarm", "lhand", "lforearm", "pinch", "arms"]: hands.push_back(n.get_node_or_null(nm))
 	for h in hands:
 		if h != null: (h as Node3D).visible = false; h.set_meta("hand", true)
@@ -207,9 +211,9 @@ func _hold(n: Node3D, c: Crew) -> void:
 	if body.how == "ride": E = body.saddle + Vector3(0, 0.72, 0)
 	var off: Vector3 = (H[0] as Vector3) + View3.AIM_BY * ads + Vector3(0.0, 0.004, 0.05) * _kick; var dip := 0.32 * body.sprint + (0.3 if flags & RELOAD != 0 else 0.0)
 	var T := Transform3D(A, E + Y * View3.PIVOT - A * View3.PIVOT) * Transform3D(Basis(Vector3.RIGHT, -dip) * Basis(Vector3.UP, 0.5 * body.sprint), off); n.global_transform = T; _blade = float(H[1])
-	if not c.toy() and gun != "laser":
-		var M: Dictionary = c.m.gm_models.models[gun]
-		for i in 2: var h: Node3D = M.hands[2 if i == 0 else 0]; var w: Array = View3._way_of(str(H[2]) if i == 0 else "r", T.basis); body.grips[i] = [T * h.position, w[0], w[1], gun]
+	if n.has_meta("hands"):   # (his gun's own, at rest: yours are at work on yours)
+		var hs: Array = n.get_meta("hands")
+		for i in 2: var h: Node3D = hs[2 if i == 0 else 0]; var w: Array = View3._way_of(str(H[2]) if i == 0 else "r", T.basis); body.grips[i] = [T * h.position, w[0], w[1], gun]
 		return
 	var r: Node3D = n.get_node_or_null("rhand"); var l: Node3D = n.get_node_or_null("lhand"); var w0: Array = View3._way_of("r", T.basis); var w1: Array = View3._way_of(str(H[2]), T.basis)
 	if r != null: body.grips[1] = [T * r.transform * (View3.R_PALM.get(gun, Vector3.ZERO) as Vector3), w0[0], w0[1], gun]

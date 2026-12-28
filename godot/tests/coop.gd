@@ -34,11 +34,12 @@ func _ready() -> void:
 		Store.save.owned = Array(gs); Store.save.loadout = [gs[0], "pistol", null, null, null, null, null]; Store.save.money = 100000; Store.save.items.vest = 10; Store.save.items.helmet = 1
 		if gs.size() > 1: Store.save.loadout[1] = gs[1]
 		if Store.realm(int(o.stage)) != "": Store.save.law = Law.blank(); Store.save.law.race = str(o.get("race", "elf"))
-	else: Store.save.money = 777 + me
+	else:   # (one of the others: his own guns, one of them his alone, the other as he has fitted and painted it, 1.119.0)
+		Store.save.money = 777 + me; Store.save.owned = Array(gs) + ["sniper"]; Store.save.loadout = [gs[0], "pistol" if gs.size() < 2 else gs[1], null, "sniper", null, null, null]; Store.save.custom = {gs[0]: {"sight": "holo", "muzzle": "none", "under": "none", "paint": ["", "pink", "olive", "blue"][me]}}
 	Store.fix_save()
 	if o.has("coins"): Store.save.coin.d0 = Store.today() - maxi(0, int(o.coins) - Store.COIN_START); Store.save.coin.use = {"test": maxi(0, Store.COIN_START - int(o.coins))}
 	Store.fix_save(); Store.settings.coopName = ["방장", "가나", "다라", "마바"][me]; Store.settings.hero = ["man", "woman", "man", "woman"][me]; Store.settings.dev = false; Store.settings.god = false
-	log_.me = me; log_.before = {"money": Store.save.money, "coins": Store.coins(), "cleared": Store.save.cleared.duplicate()}
+	log_.me = me; log_.before = {"money": Store.save.money, "coins": Store.coins(), "cleared": Store.save.cleared.duplicate(), "guns": [Store.save.owned.duplicate(), Store.save.loadout.duplicate()]}; log_.look = Custom.told()
 	main.look_mode = "drag"; main.guns.look_mode = "drag"   # (no window to lock the mouse in)
 	main.command("gfx " + str(o.level)); main.set_process(false); Coop.changed.connect(func(w: String) -> void: log_.said.push_back(w))
 	if not await _meet(): print("%d: never met: %s '%s'" % [me, Coop.state, Coop.last_why]); _write(); get_tree().quit(1); return
@@ -139,7 +140,7 @@ func _together(secs: float) -> void:
 	if str(o.back) != "" and Coop.guest(): var b := str(o.back).split(","); log_.back.gave = Coop.give(0, int(b[0]), int(b[1])); await _until(func() -> bool: return not Coop.owed(), 3.0)   # (in the 내무반 after the stage: some of it to the host)
 	await _until(func() -> bool: return false, 1.0 if me > 0 else 2.0)
 	if Coop.state != "": Coop.leave()
-	log_.after = {"money": Store.save.money, "coins": Store.coins(), "cleared": Store.save.cleared.duplicate(), "rec": Store.save.get("rec", {}), "crew": Store.save.get("crew", {}), "away": Store.away}
+	log_.after = {"money": Store.save.money, "coins": Store.coins(), "cleared": Store.save.cleared.duplicate(), "rec": Store.save.get("rec", {}), "crew": Store.save.get("crew", {}), "away": Store.away, "guns": [Store.save.owned.duplicate(), Store.save.loadout.duplicate()]}
 
 ## 최종장1: at the Vulcan, with tests/raid_bot.gd's hand (--skill=0..1; --stay: in the seat while its belt is changed as well): whom, by how near they
 ## are to doing harm (each of us sees it a little differently, so that all do not go for the same one); the crosshair after the mark; off to

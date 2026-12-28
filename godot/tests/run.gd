@@ -48,7 +48,7 @@ var final_mode := false
 var body_only := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "cash", "coopcamp", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "closing", "tame", "pc", "arms", "finest", "shut", "edge", "starting", "ship", "patrol", "men", "bugs", "duel", "duelyou", "duelhim", "duelsee", "worn", "endless", "undead", "name", "singung", "airbase", "afilm", "ascreens", "battery", "troops", "ground", "goals", "gscreens", "groundtwo", "grades", "rounds", "bossbook", "bosspages", "bossfacts", "coop", "coopmany", "cooproom", "coopfight", "coopsix", "coophost", "lonepuff", "coopfruit", "coopunseen", "korea", "kmen", "kmap", "kwar", "kruin", "kend", "kmusic", "kdesk", "kroster", "kbook", "ksea", "ksky", "palace", "barracks"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "cash", "coopcamp", "coopguns", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "closing", "tame", "pc", "arms", "finest", "shut", "edge", "starting", "ship", "patrol", "men", "bugs", "duel", "duelyou", "duelhim", "duelsee", "worn", "endless", "undead", "name", "singung", "airbase", "afilm", "ascreens", "battery", "troops", "ground", "goals", "gscreens", "groundtwo", "grades", "rounds", "bossbook", "bosspages", "bossfacts", "coop", "coopmany", "cooproom", "coopfight", "coopsix", "coophost", "lonepuff", "coopfruit", "coopunseen", "korea", "kmen", "kmap", "kwar", "kruin", "kend", "kmusic", "kdesk", "kroster", "kbook", "ksea", "ksky", "palace", "barracks"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -178,26 +178,29 @@ func _harness(name: String, ok: bool, info = "") -> void:
 	if not ok: fails += 1
 
 ## the final checks that the final test passes by: those in blocks after its end in _ready (1.110.0), and in what only they call. Read
-## from this file's own words, so that a check moved there by tools/final_tests.py is not lost in silence
+## from this file's own words, so that a check moved there by tools/final_tests.py is not lost in silence. (Two of those words it does not
+## follow: _only, which calls every block there is, and _ready, which a check of the save's calls by the same name. Till 1.119.0 it did, took
+## every block for one that had been run, and said nothing of the eight checks that nobody told)
 func _passed_by() -> Array:
 	var bodies := {}; var name := ""; var call := RegEx.create_from_string("\\b_[a-z0-9_]+(?=\\()")
 	for line in FileAccess.get_file_as_string("res://tests/run.gd").split("\n"):
 		if line.begins_with("func ") or line.begins_with("static func "): name = line.get_slice("func ", 1).get_slice("(", 0); bodies[name] = PackedStringArray()
 		elif name != "": bodies[name].push_back(line)
-	var all: String = "\n".join(bodies._ready); var cut := all.find("if final_mode: _finish(); return\n"); var met := []
-	for part: String in [all.left(cut), all.substr(cut)]:
+	var all: String = "\n".join(bodies._ready); var end := RegEx.create_from_string("if final_mode: [^\\n]*_finish\\(\\); return\\n").search(all); var met := []
+	if end == null: return ["the end is not there"]
+	for part: String in [all.left(end.get_end()), all.substr(end.get_end())]:
 		var seen := {}; var todo := call.search_all(part).map(func(m: RegExMatch) -> String: return m.get_string())
 		while not todo.is_empty():
 			var f: String = todo.pop_back()
-			if seen.has(f) or not bodies.has(f): continue
+			if seen.has(f) or f == "_only" or f == "_ready" or not bodies.has(f): continue
 			seen[f] = true; todo.append_array(call.search_all("\n".join(bodies[f])).map(func(m: RegExMatch) -> String: return m.get_string()))
 		met.push_back(seen)
-	return ["the end is not there"] if cut < 0 or met[1].size() < 50 else (met[1] as Dictionary).keys().filter(func(f: String) -> bool: return not met[0].has(f) and f != "_finish" and "\n".join(bodies[f]).contains("final_check("))
+	return ["nothing comes after the end"] if met[1].size() < 50 else (met[1] as Dictionary).keys().filter(func(f: String) -> bool: return not met[0].has(f) and f != "_finish" and "\n".join(bodies[f]).contains("final_check("))
 
 ## the end of every run: no error came that no check expected, some checks were told, the ledger written, the verdict
 func _finish() -> void:
 	for v: Array in watch.verdicts(told): _harness(v[0], v[1], v[2])
-	var lost := _passed_by(); _harness("the final test's end in _ready is below every block that has a final check", lost.is_empty(), lost)
+	var lost := _passed_by(); _harness("the final test runs every block that has a final check (above its end in _ready, or by itself on that line)", lost.is_empty(), lost)
 	print("%d %s checks told" % [told, "final" if final_mode else "everyday"])
 	ledger.save(final_mode)
 	print("ALL OK" if fails == 0 else "%d FAILED" % fails)
@@ -327,11 +330,12 @@ func _only(names: String) -> void:
 			"gscreens": await _gscreens()   # (its screens, its two films, its music and sounds)
 			"groundtwo": await _ground_two()   # (two faults of it found with 협동)
 			"grades": await _grades()   # (its light forms at 낮음, its thick grass at 최고)
-			"coop": await _coop(); await _co_fruit(); await _co_unseen(); await _co_camp()   # (협동: how many of them, the room and its shares, a fight; the copies side by side are tests/coop_check.js's)
+			"coop": await _coop(); await _co_fruit(); await _co_unseen(); await _co_camp(); await _co_guns()   # (협동: how many of them, the room and its shares, a fight; the copies side by side are tests/coop_check.js's)
 			"coopmany": await _co_many()
 			"cooproom": await _co_room()
 			"coopfight": await _co_fight()
 			"coopcamp": await _co_camp()   # (between two stages: all of us in the 내무반, 1.118.0)
+			"coopguns": await _co_guns()   # (each of us with his own guns, 1.119.0)
 			"coopsix": await _co_six()
 			"coophost": await _co_host()
 			"lonepuff": _lone_puff()   # (6-1 alone: a fault of its puffballs found with 협동)
@@ -5732,8 +5736,9 @@ func _ready() -> void:
 	_rhino198()   # (1.98.0: stage 3's rhino, its sculpted body and how it moves, in stages 3, 3-2 and 3-1 of its own)
 	_sky()   # (1.98.0: the sky over the wide maps)
 	_zebra199()   # (1.99.0: stage 3's zebra, its sculpted body and how it moves, in stages 3, 3-2 and 3-1 of its own)
-	# ---- the final test ends here (1.110.0): the blocks after this have everyday checks only, and take three times as long as all before them (_passed_by says when one has a final check: then this goes below it)
-	if final_mode: _finish(); return
+	# ---- the final test ends here (1.110.0): what comes after takes three times as long as all before it. The few blocks there that have a final check it runs by themselves, on this line (1.119.0: eight
+	# checks had not been told anywhere since they were moved; _passed_by says when another is to be added)
+	if final_mode: _blood199(); _packs(); _finish(); return
 	_blood199()   # (1.99.0: what the animals bleed when they are hit)
 	_sky_back()   # (1.99.1: the sky behind everything, and 3-1's hills)
 	await _drone_a()   # (1.100.0: stage 4's 드론 A, in stages 4-1 and 4-2 of its own)
@@ -5793,6 +5798,7 @@ func _ready() -> void:
 	await _barracks()   # (1.117.0: stage 8-2, the 내무반)
 	await _cash()   # (1.118.0: the game's money sold, and gifts)
 	await _co_camp()   # (1.118.0: 협동 between two stages, in the 내무반)
+	await _co_guns()   # (1.119.0: 협동 with everybody's own guns)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -10957,9 +10963,9 @@ func _skill174() -> void:
 	var rs_mid: Array = rs_heard.call()
 	for i in 78: rs.count_tick(1.0 / 60.0)
 	var rs_end: Array = rs_heard.call(); Snd.keep_log = false
-	var rs_body: Array = (rs.ov.grid as Control).get_parent().get_children().map(func(c): return c.get_class())
-	final_check("1.78.1 (the owner's word: \"별3개도 삭제해\"): a clear's result sheet has no stars, nor their row, their words or their chime (ui_star gone from the game): its stamp, title, tip, numbers, last line and spoils' line, nothing more; a time beaten still has its run up as the numbers land (0.75 s)",
-		not rs.ov.has("stars") and rs_body == ["Label", "Label", "Label", "GridContainer", "Label", "Label"] and rs_mid.is_empty() and rs_end == ["ui_record"] and Snd.takes("ui_star").is_empty()
+	var rs_body: Array = (rs.ov.grid as Control).get_parent().get_children().map(func(c): return c.get_class()); var rs_with: Label = rs.ov.with   # (협동's line, 1.112.0: who used how many coins, whose the money is. Of a run of your own it is not seen)
+	check("1.78.1 (the owner's word: \"별3개도 삭제해\"): a clear's result sheet has no stars, nor their row, their words or their chime (ui_star gone from the game): its stamp, title, tip, numbers, last line and spoils' line, and 협동's line, not to be seen when you are alone (1.112.0), nothing more; a time beaten still has its run up as the numbers land (0.75 s)",
+		not rs.ov.has("stars") and rs_body == ["Label", "Label", "Label", "GridContainer", "Label", "Label", "Label"] and rs_with.get_index() == 6 and not rs_with.visible and rs_mid.is_empty() and rs_end == ["ui_record"] and Snd.takes("ui_star").is_empty()
 		and not ("star_on" in rs) and Ui.RECORD_AT == Ui.COUNT_SEC + 0.15, [rs_body, rs_mid, rs_end, Snd.takes("ui_star").size()])
 	rs.queue_free()
 	# ---- the view: a hit's kick away from it, a blast's zoom punch, the shake's square; the aim never moved (1, 9d)
@@ -17260,8 +17266,8 @@ func _v3_screens(gm: Game) -> void:
 	add_child(u); u.build(); u.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT); u.size = Vector2(1280, 720); u.safe = [0.0, 0.0, 0.0, 0.0]; u.is_touch = false; u.layout()
 	u.show_screen("menu"); var rail := [u.rail_btns.size(), str(u.rail_btns[8].get_meta("label")), str(u.rail_btns[8].get_meta("num"))]; u.rail_btns[8].pressed.emit(); await get_tree().process_frame; await get_tree().process_frame
 	var pic: HeroStage = u.hero_pic; var opened := [u.cur, _v3_rows(u.hero_two), pic.kind, pic.men.size(), pic.is_processing(), pic.vp.render_target_update_mode]
-	final_check("the 메인메뉴 rail's ninth row (09 주인공) opens 주인공 · 남자와 여자: the two of them side by side in a picture of their own, 남자 and 여자, 1인칭 and 3인칭 to choose from, what is on marked",
-		rail == [9, "주인공", "09"] and opened == ["hero", [["주인공", ["남자*", "여자"]], ["시점", ["1인칭*", "3인칭"]]], "man", 2, true, SubViewport.UPDATE_ALWAYS], [rail, opened])
+	check("the 메인메뉴 rail's ninth row (09 주인공) opens 주인공 · 남자와 여자: the two of them side by side in a picture of their own, 남자 and 여자, 1인칭 and 3인칭 to choose from, what is on marked",
+		rail == [10, "주인공", "09"] and opened == ["hero", [["주인공", ["남자*", "여자"]], ["시점", ["1인칭*", "3인칭"]]], "man", 2, true, SubViewport.UPDATE_ALWAYS], [rail, opened])
 	_v3_btn(u.hero_two, "여자").pressed.emit(); var she := [Store.settings.hero, pic.kind, _v3_rows(u.hero_two)[0][1], told_[0]]
 	_v3_btn(u.hero_two, "3인칭").pressed.emit(); var from_behind := [Store.settings.view3, _v3_rows(u.hero_two)[1][1], Store.settings.seen.get("view", false), told_[0]]
 	# in the picture itself: a press on one picks it, drawn sideways they only turn
@@ -18658,6 +18664,10 @@ func _release_links() -> void:
 			if t == "" or (not l.strip_edges().begins_with("#") and "myzak" in l.to_lower()): makes.push_back([f, l.strip_edges()]); break
 	check("no myzak ZIP is made any more: neither the web build, nor the installer's, nor the release makes one, and neither it nor the app of 1.81.0 is left in the repository (the app of now is still made)",
 		makes.is_empty() and left.is_empty() and FileAccess.file_exists(root.path_join("tools/build_android.sh")), [makes, left])
+	# (1.119.0, the owner's C-40: "응 새 버전만 남기고") the files of the versions before go once the new installer has been tried on Windows
+	var flow: String = FileAccess.get_file_as_string(root.path_join(".github/workflows/release.yml")); var job: String = flow.get_slice("\n  tidy:\n", 1); var sh: String = FileAccess.get_file_as_string(root.path_join("tools/release/release.sh"))
+	var takes := [flow.count("\n  tidy:\n") == 1, job.contains("needs: [release, windows]"), job.contains("run: tools/release/release.sh tidy\n"), sh.contains("\ntidy() {"), sh.contains("select(.name as $n | ($here | index($n)) != null"), sh.contains(".published_at < $new.published_at"), sh.contains("|tidy|")]
+	check("only the newest version's installer and app stay on the releases: GitHub's machine takes away those of the versions before, after the new installer was put in and started on Windows, and only what the newest release holds as well", takes.all(func(b) -> bool: return b), takes)
 
 # ---------------- stage 5-1's toys (1.101.0, the owner's "스테이지5-1 주방의 적들을 다 다르게할거야") ----------------
 const KF_DT := 1.0 / 60.0
@@ -28885,7 +28895,7 @@ func _bossfacts() -> void:
 ## "--only=coop" is all of it but the copies of the game played side by side over a real line (node godot/tests/coop_check.js, which
 ## starts them); "coopmany" the numbers and the pay in every stage it is offered in, "cooproom" the room and its shares, "coopfight" a fight,
 ## "coopsix" stage 6's (1.115.0), "coophost" 6-A's and 6-2's, whose others the host's copy keeps (1.116.0), "coopfruit" a fruit of 5-1 cut and broken at once (1.115.0),
-## "coopunseen" one of us under 바람걸음, and a brick of stage 5 put on again (1.116.1), "coopcamp" the 내무반 between two stages (1.118.0)
+## "coopunseen" one of us under 바람걸음, and a brick of stage 5 put on again (1.116.1), "coopcamp" the 내무반 between two stages (1.118.0), "coopguns" everybody's own guns (1.119.0)
 const CO := "협동 (1.112.0): "
 const CO_NAMES := ["봉준서", "김일병", "박상병", "이병장"]
 ## a wire with nobody at its other end: what is sent lies there to be read, and what comes in is put in by hand
@@ -29068,20 +29078,21 @@ func _co_room() -> void:
 	check(CO + "...and nothing changes hands once a stage has begun (the owner's: \"스테이지를 시작한 이후엔 서로에게 코인이나 돈을 줄 수 없다\")", a[6] == [false, false, a[5][0]], a[6])
 	_co_gone()
 	# ---- somebody else's game: his progress, one's own money, coins and body
-	reset_test_state(); Store.fix_save(); Store.save.money = 50000; Store.save.cleared = [2]; Store.save.items.vest = 6; Store.save.coin["cash"] = {"y7" + "a".repeat(24): 150000}; Store.fix_save(); Store.settings.toyMode = "sweep"; var mine: Dictionary = Store.save.duplicate(true); var c0 := Store.coins()
+	reset_test_state(); Store.fix_save(); Store.save.money = 50000; Store.save.cleared = [2]; Store.save.items.vest = 6; Store.save.coin["cash"] = {"y7" + "a".repeat(24): 150000}
+	Store.save.owned = ["smg", "gl"]; Store.save.loadout = ["gl", null, "smg", "pistol", null, null, null]; Store.save.custom = {"smg": {"sight": "holo", "muzzle": "comp", "under": "none", "paint": "pink"}}; Store.fix_save(); Store.settings.toyMode = "sweep"; var mine: Dictionary = Store.save.duplicate(true); var c0 := Store.coins()
 	w = _co_seats(2, false); Coop.state = "call"; var his := {"mode": "easy", "cleared": [1, 6, 5], "owned": ["rifle", "sniper"], "loadout": ["sniper", "pistol", null, null, null, null, null], "dev": false}
 	var put := func(l: Array) -> void: w.data.call(1, Coop._wrap(0, 1, Coop.MAIL, var_to_bytes([l])))
 	put.call([Coop.WELCOME, 1, "482913"]); put.call([Coop.SAVE, his]); put.call([Coop.ROOM, {"stage": 1, "easy": true, "fight": false, "seats": [Coop._seat("방장", "man", 0), Coop._seat("나", "man", 0), null, null]}])
-	var there := [Store.away, Store.purse(), Store.coins() - c0, int(Store.save.items.vest), Store.save.cleared.has(6) and not Store.save.cleared.has(2), Store.gun_available("sniper"), Store.stage_open(2)]
+	var there := [Store.away, Store.purse(), Store.coins() - c0, int(Store.save.items.vest), Store.save.cleared.has(6) and not Store.save.cleared.has(2), Store.gun_available("sniper"), Store.stage_open(2), Store.gun_available("smg"), Store.save.loadout == mine.loadout, Custom.setup("smg").paint]
 	Coop._process(0.3); Coop._flush(); var says := w.letters().filter(func(l: Array) -> bool: return l[1][0] == Coop.PURSE).map(func(l: Array) -> Array: return l[1])
-	put.call([Coop.HAND, 1, 20000, 1]); there.push_back([Store.purse(), Store.coins() - c0]); Store.pay(90000); Store.save.items.vest = 4; Store.save.cleared.push_back(3); Store.persist(); w.letters()
+	put.call([Coop.HAND, 1, 20000, 1]); there.push_back([Store.purse(), Store.coins() - c0]); Store.pay(90000); Store.save.items.vest = 4; Store.save.cleared.push_back(3); Meta.swap_slots(0, 1); Custom.set_part("gl", "paint", "olive"); Store.persist(); w.letters()
 	var used := [Store.use_coin(1), Store.coins() - c0]; Coop._process(0.3); Coop._flush(); var tells := w.letters().filter(func(l: Array) -> bool: return l[1][0] == Coop.COIN); var kept := Store.stored()
-	Coop.leave(); var back := [Store.away, int(Store.save.money), Store.cash(), Store.purse(), Store.coins() - c0, int(Store.save.items.vest), Store.save.cleared, (Store.save.owned as Array).has("sniper")]
-	check(CO + "in a friend's room you play on a copy of his progress (his guns and his stages, not yours) with your own money, coins and things in your bag (the owner's: \"팀원들은 자신의 개인 게임데이터에서 돈과 코인, 자신의 게임 캐릭터 모델링을 마음대로 가져올수있고\"), and he is told how much that is",
-		there == [true, 200000, 0, 6, true, true, true, [220000, 1]] and says.size() == 1 and says[0] == [Coop.PURSE, 200000, c0, Coop.my_hero()], [there, says])
-	check(CO + "...as you go, what you spent there is spent, what is left of it yours (\"다른사람의 게임에서 다 못쓰면 내게임으로 자동으로 넘어온다\"), and nothing cleared there is yours: the money the game earned went first, then of what was bought; and so it is written down all the while, should the computer die in the middle",
-		used == [true, 0] and tells.size() == 1 and tells[0][1] == [Coop.COIN, 1] and back == [false, 0, 130000, 130000, 0, 4, [2], false] and Store.save.best == mine.best
-		and int(kept.money) == 0 and int(kept.items.vest) == 4 and kept.cleared == [2] and Store._sum(kept.coin.cspent) == 20000, [used, tells, back, kept.get("money"), kept.get("coin")])
+	Coop.leave(); var back := [Store.away, int(Store.save.money), Store.cash(), Store.purse(), Store.coins() - c0, int(Store.save.items.vest), Store.save.cleared, Store.save.owned, Store.save.loadout.slice(0, 4), Custom.setup("gl").paint, Custom.setup("smg").paint]
+	check(CO + "in a friend's room you play on a copy of his progress (his stages, not yours) with your own guns as you have fitted, painted and laid them out, your own money, coins and things in your bag (the owner's: \"팀원들은 자신의 개인 게임데이터에서 돈과 코인, 자신의 게임 캐릭터 모델링을 마음대로 가져올수있고\", \"팀원들은 총도 자기데이터에서 가져오게된다\"), and he is told how much that is and how your guns look",
+		there == [true, 200000, 0, 6, true, false, true, true, true, "pink", [220000, 1]] and says.size() == 1 and says[0] == [Coop.PURSE, 200000, c0, Coop.my_hero(), {"smg": ["holo", "comp", "none", "pink"]}], [there, says])
+	check(CO + "...as you go, what you changed about your guns there stays so, what you spent there is spent, what is left of it yours (\"다른사람의 게임에서 다 못쓰면 내게임으로 자동으로 넘어온다\"), and nothing cleared there is yours: the money the game earned went first, then of what was bought; and so it is written down all the while, should the computer die in the middle",
+		used == [true, 0] and tells.size() == 1 and tells[0][1] == [Coop.COIN, 1] and back == [false, 0, 130000, 130000, 0, 4, [2], ["smg", "gl"], [null, "gl", "smg", "pistol"], "olive", "pink"] and Store.save.best == mine.best
+		and kept.owned == ["smg", "gl"] and kept.loadout == Store.save.loadout and int(kept.money) == 0 and int(kept.items.vest) == 4 and kept.cleared == [2] and Store._sum(kept.coin.cspent) == 20000, [used, tells, back, kept.get("money"), kept.get("coin")])
 	_co_gone()
 	# ---- the records' names
 	Store.save = Store.save0(); Store.rec_add("t1", 1, 200); Store.crew_put("t1", 1, 200, [["봉준서", 1], ["김일병", 0]]); Store.rec_add("t1", 0, 150); var R := Store.records("t1")
@@ -29243,6 +29254,84 @@ func _co_camp() -> void:
 	# ---- what the men there say: nothing of a war the party has not come to
 	_co_gone(); var alone: Array = Barracks.people().map(func(p: Dictionary) -> int: return Barracks.lines_of(p).size()); w = _co_seats(2); var ours: Array = Barracks.people().map(func(p: Dictionary) -> int: return Barracks.lines_of(p).size()); var left := " ".join(PackedStringArray(Barracks.people().map(func(p: Dictionary) -> String: return " ".join(PackedStringArray(Barracks.lines_of(p))))))
 	check(P + "...and those who live there have a word for everybody, but none of stage 8's war", alone.min() == 3 and ours.min() >= 1 and ours != alone and not left.contains("평양") and not left.contains("주석궁") and not left.contains("옥좌"), [alone, ours])
+	_co_gone(); remove_child(m); m.free(); Gfx.fplus = fp; Snd.sfx_lowpass(20000.0); reset_test_state(); for q2 in 3: await get_tree().process_frame
+
+# ---------------- each of us with his own guns (1.119.0, the owner's C-40: "팀원들은 총도 자기데이터에서 가져오게된다") ----------------
+func _co_guns() -> void:
+	var P := "협동 (1.119.0, the owner's C-40): "; reset_test_state(); Store.settings.dev = false; Store.settings.god = false
+	var fp := Gfx.fplus; var m := preload("res://main.tscn").instantiate(); add_child(m); var g: Game = m.game; var u: Ui = m.ui; var gs: Guns = m.guns; var host_: String = CO_NAMES[0]
+	var own := func(lo: Array, has: Array) -> Dictionary:   # (mine: an elf's scope on the submachine gun)
+		reset_test_state(); Store.settings.dev = false; Store.save.owned = has; Store.save.loadout = lo; Store.save.money = 5000; Store.save.cleared = [1]; Store.save.law = {"race": "elf", "done": Law.stages(), "won": ["elf"], "scope": "smg"}; Store.fix_save(); return Store.save.duplicate(true)
+	var his := {"mode": "easy", "top": "easy", "cleared": [1, 6], "owned": ["rifle", "shotgun"], "loadout": ["rifle", "shotgun", null, null, null, null, null], "law": {"race": "orc", "done": Law.stages(), "won": ["orc"], "scope": ""}}
+	var into := func(st: int) -> void: _co_seats(2, false, st); Coop.m = m; Store.visit(his.duplicate(true)); _co_begin(m, 2, st, false); Coop._read(0, [Coop.GO]); _co_step(m, 0.2)
+	var said := func() -> String: return " / ".join(PackedStringArray((m.hudd.feed as Array).map(func(q: Array) -> String: return str(q[0]))))
+	# ---- in a friend's stage with what is yours; what his chest holds is his
+	var was: Dictionary = own.call(["smg", "pistol", null, "gl", null, null, null], ["smg", "gl"]); into.call(5)
+	var at := [Store.away, gs.slots.duplicate(), Law.race(), Law.has_part("farscope"), Law.scope_gun(), Custom.setup("smg").sight, Store.gun_available("rifle")]
+	check(P + "a friend's stage is fought with your own guns, laid out and fitted as at home, the elf's scope on the one it sits on; whose people he has sworn by is his game's as ever", at == [true, ["smg", "pistol", "gl"], "orc", true, "smg", "far", false], at)
+	Coop._read(0, [Crew.CHEST, "sniper"]); var kept := Store.stored(); var words: String = said.call(); var card: Array = m.reward.lines(); _co_step(m, 1.0)   # (till it is up)
+	var got := [gs.slots.duplicate(), gs.cur, g.stats.get("prize"), g.bonus_guns, Store.save.owned == was.owned, Store.save.loadout == was.loadout, kept.owned == was.owned, kept.loadout == was.loadout, kept.law.scope]
+	check(P + "...what his chest held comes into a free slot of yours for as long as the stage lasts, and never among your own guns, nor into what is written down of your game; the card and the line say whose it is",
+		got == [["smg", "pistol", "sniper", "gl"], "sniper", "sniper", ["sniper"], true, true, true, true, "smg"] and words.contains("%s의 게임에 남습니다 · 이번 스테이지 동안 함께 씁니다" % host_) and not words.contains("무기 편성") and card[3] == "%s의 게임에 남습니다 · 모든 총 탄약 가득" % host_, [got, words, card])
+	Coop._read(0, [Coop.OVER, "clear", {"why": "clear", "used": 0}]); _co_step(m, 14.0, func() -> bool:
+		if m.state == "cutscene": m.cut.skip()
+		return u.cur == "over")
+	var end := [u.cur, u.coop.result_line(true).contains("보물상자에서 얻은 것은 %s의 게임에 남습니다" % host_)]; u.do_menu.call(); _co_step(m, 0.2); end.append_array([g.bonus_guns, Store.save.owned == was.owned, Store.save.loadout == was.loadout, Coop.state])
+	_co_begin(m, 2, 1, false); Coop._read(0, [Coop.GO]); _co_step(m, 0.1); end.append_array([gs.slots.duplicate(), Store.gun_available("sniper")])
+	check(P + "...and with the stage it is over: in the 내무반 and in the next stage you have what you came with, and the result says in whose game it stays", end == ["over", true, [], true, true, "room", ["smg", "pistol", "gl"], false], end)
+	# ---- one you have yourself, a full layout, and leaving in the middle
+	Coop._read(0, [Crew.CHEST, "gl"]); words = said.call(); _co_step(m, 1.0); var o := [gs.slots.duplicate(), g.bonus_guns, gs.cur, words.contains(str(Weapons.LIST.gl.name)), words.contains("이번 스테이지 동안 함께 씁니다")]; Coop.leave(); _co_step(m, 0.1); m.to_menu()
+	o.append_array([Store.away, Store.save.owned == was.owned, Store.save.loadout == was.loadout, Law.race()]); _co_gone()
+	was = own.call(["smg", "pistol", "gl", "rifle", "shotgun", "lmg", "rocket"], ["smg", "gl", "rifle", "shotgun", "lmg", "rocket"]); into.call(5); Coop._read(0, [Crew.CHEST, "sniper"]); words = said.call()
+	o.append_array([gs.slots == was.loadout, was.loadout.has(gs.cur), words.contains("무기 편성") or words.contains("이번 스테이지 동안 함께 씁니다")]); Coop.leave(); m.to_menu(); o.append_array([Store.save.loadout == was.loadout, Store.save.owned == was.owned]); _co_gone()
+	check(P + "...it is in nobody's way: of one like yours yours goes on being the one, a full layout keeps its guns, and whoever leaves in the middle goes with his own", o == [["smg", "pistol", "gl"], [], "gl", true, false, false, true, true, "elf", true, true, false, true, true], o)
+	# ---- the host's own chest: his for good, as alone
+	reset_test_state(); Store.settings.dev = false; Store.save.owned = ["rifle"]; Store.save.loadout = ["rifle", null, null, null, null, null, null]; Store.fix_save(); var w := _co_begin(m, 2, 5); Coop._read(1, [Coop.LOADED, Coop.crew._print()]); _co_step(m, 0.1); w.letters(); g.open_chest(); Coop._flush()
+	var new_: String = Store.save.owned[1] if Store.save.owned.size() == 2 else ""; var h := [new_ != "", Store.save.loadout[1] == new_, g.bonus_guns, w.letters().filter(func(l: Array) -> bool: return l[1][0] == Crew.CHEST).map(func(l: Array) -> bool: return l[1][1] == new_), said.call().contains("게임에 남습니다")]
+	check(P + "...the host's chest is his for good, as alone, and the others are told what was in it", h == [true, true, [], [true], false], h)
+	# ---- how his guns look on your screen: his parts and paint, no hands of yours on them
+	var c: Crew = Coop.crew; var L := {"smg": ["x2", "sup", "vgrip", "pink"], "sniper": ["far", "none", "none", "olive"]}
+	Coop._read(1, [Coop.PURSE, 100, 1, "man", L.merged({"nogun": ["holo", "none", "none", "red"], "rifle": "red", "gl": ["far", "x", "none", "plaid"], "lmg": ["holo", 4, "none", "base"], "pistol": ["none"], "shotgun": ["iron", "none", "none", "base"]})])
+	var look: Dictionary = Coop.seats[1].look; var f: Friend = c.pals[1]; var bad := []; m.apply_settings(); m.gm_models.heat("lmg", 1.0)
+	for id: String in Weapons.ORDER:
+		var M: Dictionary = m.gm_models.models[id]; var lit: Array = M.hands.map(func(q: Node3D) -> bool: return q.visible); var n: Node3D = f._model(id, c); var of := {}; GunModels._pair(M.g, n, of); var a: Array = look.get(id, Custom.PLAIN); var on := []; var arts := {}
+		for slot: String in Custom.SLOTS:
+			for k: String in M.parts[slot]: if (of[M.parts[slot][k]] as Node3D).visible: on.push_back(k)
+		for q: Node in of: if q is MeshInstance3D and M.has("art") and (q as MeshInstance3D).material_override == M.art: arts[(of[q] as MeshInstance3D).material_override] = true
+		if of.size() != n.find_children("*", "", true, false).size() + 1: bad.push_back([id, "not all of it"])
+		if on != a.slice(0, 3).filter(func(q: String) -> bool: return q != "none" and q != "iron"): bad.push_back([id, "parts", on])
+		if M.hands.any(func(q: Node) -> bool: return (of[q] as Node3D).visible) or M.hands.map(func(q: Node3D) -> bool: return q.visible) != lit: bad.push_back([id, "hands"])
+		if M.has("art"):
+			var art: ShaderMaterial = arts.keys()[0] if arts.size() == 1 else null; var p: Dictionary = Custom.PAINTS[Custom.paint_index(a[3])]
+			if art == null or art == M.art: bad.push_back([id, "no look of its own", arts.size()]); continue
+			if float(art.get_shader_parameter("heat")) > 0.0 or (float(art.get_shader_parameter("paint_on")) > 0.5) != p.has("c") or (p.has("c") and art.get_shader_parameter("paint") != Color(str(p.c))): bad.push_back([id, "paint", art.get_shader_parameter("heat"), art.get_shader_parameter("paint")])
+	check(P + "a friend's gun has on your screen the parts and the paint he put on it, whatever is on yours, does not glow with the heat of yours, and has no hands of yours on it (1.112.0 to 1.118.0: your gloves and sleeves stuck to it); what his computer says of them is held against what can go on them",
+		bad.is_empty() and look == L and Custom.heard(look) == look and Custom.heard(null) == {}, [bad, look])
+	# ---- ...and the toys of stage 5 and 응애's rifle: his own, not lit by the fire of yours
+	var looks := func(root: Node3D) -> Array:   # (what the looks of its parts are told: fire, heat, what is left in it)
+		var out := []
+		for q: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+			var mt := q.material_override as ShaderMaterial
+			if mt != null: out.push_back(mt.shader.get_shader_uniform_list().map(func(o: Dictionary) -> String: return "%s=%s" % [o.name, mt.get_shader_parameter(o.name)]))
+		return out
+	var toys := []; var lit_ := 0; var st0 := g.stage
+	for id: String in ["laser"] + Toys.ORDER:
+		g.stage = 9 if id != "laser" else st0; var mine_: Node3D = m.toy_models[id] if c.toy() else m.gun_models.laser; var n: Node3D = f._model(id, c); var mag := float(Custom.weapon(id).mag)
+		var fire := func(since: float) -> void:
+			if c.toy(): Toys.pose(mine_, id, -1.0, mag - 1.0, mag, since)
+			else: LaserArt.pose(mine_, -1.0, mag - 1.0, mag, since)
+		fire.call(9.0); var his0: Array = looks.call(n); var mine0: Array = looks.call(mine_); fire.call(0.02); lit_ += int(looks.call(mine_) != mine0)
+		if n == mine_ or his0.is_empty() or looks.call(n) != his0: toys.push_back([id, "lit by yours"])
+		for nm: String in ["rhand", "rindex", "rthumb", "rarm", "lhand", "lforearm", "pinch"]: if n.has_node(nm) and (n.get_node(nm) as Node3D).visible: toys.push_back([id, nm])
+		if not n.has_node("rhand") or not n.has_node("lhand"): toys.push_back([id, "no hands to hold it by"])
+		fire.call(9.0)
+	g.stage = st0
+	check(P + "a friend's toy gun and his laser rifle are his own too: neither lit nor heated by the fire of yours, with no hands of yours on them", toys.is_empty() and lit_ >= 4, [toys, lit_])
+	m.gm_models.heat("lmg", 0.0); _co_gone(); m.to_menu()
+	# ---- the way to one's saves from somebody's room: one's own game, and nothing laid over his
+	was = own.call(["smg", "pistol", null, "gl", null, null, null], ["smg", "gl"]); var code := SaveCode.encode(Store.save); _co_seats(2, false); Store.visit(his.duplicate(true)); u.open_dialog("save"); var d := [u.dlg_code.text == code, str(u.mail_now().body).contains(code)]; u.close_sub()
+	u.note_lbl.text = ""; u.open_dialog("load"); d.append_array([u.cur != "dlg", u.note_lbl.text.contains("불러오거나 초기화할 수 없어요")]); u.open_dialog("reset"); d.append_array([u.cur != "dlg", Store.away, Store.save.cleared]); Coop.leave(); u.open_dialog("load"); d.append_array([u.cur, Store.save.cleared]); u.close_sub()
+	check(P + "a save's code made in a friend's room is of your own game (it held his stages, to have for good), and nothing is loaded nor wiped while a room is open", d == [true, true, true, true, true, true, [1, 6], "dlg", [1]], d)
 	_co_gone(); remove_child(m); m.free(); Gfx.fplus = fp; Snd.sfx_lowpass(20000.0); reset_test_state(); for q2 in 3: await get_tree().process_frame
 
 # ---------------- stage 6 (1.115.0): the host's people, and each of us with warriors of his own ----------------

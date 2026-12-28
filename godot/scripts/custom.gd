@@ -76,6 +76,30 @@ static func set_part(id: String, slot: String, pid: String) -> void:
 static func reset(id: String) -> void:
 	if Store.save.get("custom") is Dictionary: Store.save.custom.erase(id); Store.persist()
 
+## (협동, 1.119.0: each of us brings his own guns, the owner's C-40) how yours look, for the others' screens: gun -> [sight ("far" with the
+## elf's scope on it), muzzle, under, paint], those as they came left out; and the same as a friend's copy says it, from another
+## computer: guns there are, what goes on them, the scope on one of them at the most
+const PLAIN := ["iron", "none", "none", "base"]
+static func told() -> Dictionary:
+	var out := {}
+	for id: String in MOUNTS:
+		var s := setup(id); var a := [s.sight, s.muzzle, s.under, s.paint]
+		if a != PLAIN: out[id] = a
+	return out
+static func heard(v) -> Dictionary:
+	var out := {}; var far := false
+	if not (v is Dictionary): return out
+	for id: String in MOUNTS:
+		var q = v.get(id)
+		if not (q is Array) or q.size() != PLAIN.size() or not q.all(func(x) -> bool: return x is String): continue
+		var a := []
+		for i in SLOTS.size():
+			var pid: String = part_of(SLOTS[i], q[i]).id; a.push_back(pid if fits(id, SLOTS[i], pid) else PLAIN[i])
+		if q[0] == "far" and not far and FarScope.fits(id): far = true; a[0] = "far"
+		a.push_back(PAINTS[paint_index(q[3])].id)
+		if a != PLAIN: out[id] = a
+	return out
+
 ## the multipliers the chosen parts give, all three together
 static func mods(s: Dictionary) -> Dictionary:
 	var mul := {}

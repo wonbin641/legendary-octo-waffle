@@ -767,6 +767,29 @@ func apply_look(id: String, s: Dictionary) -> void:
 		for o in M.muzzle_base: (o as Node3D).visible = s.muzzle == "none"
 		lift[id] = float(M.lift_iron) if s.sight == "iron" else float((M.lift_sight as Dictionary).get(s.sight, M.lift_optic))
 
+## (협동) one of these guns once more, for a friend's hands: at rest, without the hands that hold it here (they stay, unseen, for where his
+## go: Friend._hold), and with his own parts and paint on it, whatever is on yours (a: Custom.told's; 1.119.0, each of us brings his own).
+## beneath: what a mesh of yours is made of under the elf's wind, should that be over you just now (Cloak)
+func twin(id: String, a: Array, beneath: Callable) -> Node3D:
+	var M: Dictionary = models[id]; rest(id)
+	if a[0] == "far" and not (M.parts.sight as Dictionary).has("far"): _far(id, M)
+	var n: Node3D = (M.g as Node3D).duplicate(0); var of := {}; _pair(M.g, n, of)
+	var art: ShaderMaterial = null
+	if M.has("art"): art = (M.art as ShaderMaterial).duplicate(); M4Art.set_paint(art, Custom.PAINTS[Custom.paint_index(a[3])]); art.set_shader_parameter("heat", 0.0)
+	for o: Node in of:
+		if o is MeshInstance3D: var q: Material = beneath.call(o); (of[o] as MeshInstance3D).material_override = art if art != null and q == M.art else q
+	for o: Node in M.hands: (of[o] as Node3D).visible = false; of[o].set_meta("hand", true)
+	n.set_meta("hands", (M.hands as Array).map(func(o: Node) -> Node: return of[o]))
+	for i in 3:
+		var P: Dictionary = M.parts[["sight", "muzzle", "under"][i]]
+		for k: String in P: (of[P[k]] as Node3D).visible = a[i] == k
+	for q: Array in [[M.iron, a[0] == "iron"], [M.get("iron_off", []), a[0] != "iron"], [M.get("own_sight", []), a[0] != "far"], [M.get("muzzle_base", []), a[1] == "none"], [M.cs.nodes if M.has("cs") else [], false]]:
+		for o: Node in q[0]: (of[o] as Node3D).visible = q[1]
+	return n
+static func _pair(a: Node, b: Node, into: Dictionary) -> void:
+	into[a] = b
+	for i in mini(a.get_child_count(), b.get_child_count()): _pair(a.get_child(i), b.get_child(i), into)
+
 ## the machine gun goes red as it heats: k from 0 (cold) to 1. As the browser game's: its paint mixed towards 0x8a0d06 by
 ## k x 0.85 and a glow of (0.42, 0.012, 0.004) x k, both in three.js r128's linear numbers (World.lin for Godot's colours)
 const HOT_RED := Color(0x8a / 255.0, 0x0d / 255.0, 0x06 / 255.0)

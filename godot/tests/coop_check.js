@@ -5,8 +5,9 @@
 //   --relay=wss://coop.yarr07.workers.dev: over the real one
 // A story is a stage played for some seconds by all of them, with things done at set moments (coop.gd's --do), and won. What must hold in
 // every one: no script error; the same enemy in the same place on each copy; as many of them dead; the host's game cleared, paid and
-// recorded with everybody's name; the friends' own games as they were, but for the coins each used of his own and what was handed over in
-// the 내무반 (give: by the host to each before the stage; back: by each to him after it). The rules without a second copy: run.tscn (-- --only=coop).
+// recorded with everybody's name; the friends' own games as they were, their guns too (each brings his own, 1.119.0, and every copy knows how
+// they look; what a chest held is the host's), but for the coins each used of his own and what was handed over in the 내무반 (give: by the
+// host to each before the stage; back: by each to him after it). The rules without a second copy: run.tscn (-- --only=coop).
 // To look at one by hand: tests/coop.sh
 'use strict';
 const fs = require('fs'), os = require('os'), path = require('path'), { spawn } = require('child_process');
@@ -37,7 +38,7 @@ const S = [
   { key: '3-1', st: 7, n: 2, secs: 28, act: '3:1:tower;9:0:stampede;16:0:slay', pays: 412800 },
   { key: '3-2', st: 8, n: 2, secs: 29, act: '9:0:open:all;16:0:slay;18:1:chest', pays: 458000 },
   { key: '4-1', st: 4, n: 2, secs: 27, act: '16:1:door', pays: 139600, some: true },   // (the first of them at the control room's door ends it: what is left stands there unpaid)
-  { key: '4-2', st: 14, n: 2, secs: 33, act: '2:1:door;7:0:queen:wind;7:1:queen:wind;14:0:queen:call;14:1:queen:call;22:1:slay;25:0:chest', pays: 58000 },
+  { key: '4-2', st: 14, n: 2, secs: 33, act: '2:1:door;7:0:queen:wind;7:1:queen:wind;14:0:queen:call;14:1:queen:call;22:1:slay', pays: 58000 },   // (no chest: the queen bee is a boss on the way, she leaves the key of the main hall; to 1.118.0 somebody here went to look for one)
   { key: '4-3', st: 15, n: 2, secs: 51, act: '2:0:door;8:0:mite:spikes;8:1:mite:spikes;13:0:slay;14:1:hurt:40000;14.5:0:hurt:40000;25:1:die;25:0:hurt:40000;32:0:answer:spare', pays: 116000, some: true,
     has: ['응애, spared, goes to the host alone; and one who was down as its saucer broke stands again at the end', (own, D) => own[0][4] === true && own[1][4] === false && D[1].track[D[1].track.length - 1].me[2] === 1] },
   { key: '5', st: 9, n: 2, secs: 27, act: '3:0:by:rc,5;3:1:by:brick,6;10:0:by:brick,5;10:1:by:figure,6;17:1:slay', pays: 226800, own: true },
@@ -70,7 +71,7 @@ function copy(s, p, m, more) {
   const log = path.join(dir, `${s.key}-${m}.json`), out = path.join(dir, `${s.key}-${m}.txt`), home = path.join(dir, `home-${s.key}-${m}`); fs.mkdirSync(home, { recursive: true });
   const a = ['--headless', '--path', ROOT, 'res://tests/coop.tscn', '--', `--me=${m}`, `--n=${s.n}`, `--stage=${s.st}`, `--secs=${s.secs}`, `--port=${p}`, `--log=${log}`, '--immortal', `--do=${s.act}`].concat(s.give ? [`--give=${s.give}`, `--back=${s.back}`] : [], s.race ? [`--race=${s.race}`] : [], s.late ? [`--late=${s.late}`, `--lose=${s.lose}`] : [], more);
   return new Promise((done) => {
-    const f = fs.openSync(out, 'w'), c = spawn(G, a, { stdio: ['ignore', f, f], env: { ...process.env, XDG_DATA_HOME: home } }), t = setTimeout(() => c.kill('SIGKILL'), (s.secs + 80) * 1000);
+    const f = fs.openSync(out, 'w'), c = spawn(G, a, { stdio: ['ignore', f, f], env: { ...process.env, XDG_DATA_HOME: home } }), t = setTimeout(() => c.kill('SIGKILL'), (s.secs + 160) * 1000);   // (what it takes to load and to walk home besides the fight itself; 80 to 1.118.0: beside another heavy test 2-1 and 2-2 had not begun by then)
     c.on('exit', (code) => { clearTimeout(t); fs.closeSync(f); let d = null; try { d = JSON.parse(fs.readFileSync(log, 'utf8')); } catch (e) { /* none: told below */ } done({ m, code, d, text: fs.readFileSync(out, 'utf8') }); });
   });
 }
@@ -115,9 +116,10 @@ async function story(s, more) {
   const A = D.slice(1).filter((d) => !gone.has(d.me)).map((d) => apart(h, d)), bar = s.bar || NEAR;
   check(who + 'the same enemy stands in the same place on every copy' + (s.late ? ` on a line ${s.late} ms late with ${s.lose} of 100 lost` : '') + ` (half of all looks within ${bar[0]} m, 95 of 100 within ${bar[1]}, 99 within ${bar[2]}), and as many of them are left`, A.every((a) => a.looks > 200 && a.mid <= bar[0] && a.p95 <= bar[1] && a.p99 <= bar[2] && a.left <= 2), A);
   const own = D.map((d) => { const o = d.track.filter((t) => t.own); return o.length ? o[o.length - 1].own : null; }), two = (t) => (t || '0,0').split(',').map(Number), given = two(s.give), back = two(s.back), used = s.lost ? Array(s.n).fill(0) : s.coins || Array(s.n).fill(0);
-  const mine = D.slice(1).map((d) => [d.after.money - d.before.money === given[0] - back[0], d.after.cleared.length, d.before.coins - d.after.coins === (used[d.me] || 0) - given[1] + back[1], Object.keys(d.after.rec).length, d.after.away]);   // (his own money and coins: what the host gave him there and he gave back, less the coins he used)
+  const mine = D.slice(1).map((d) => [d.after.money - d.before.money === given[0] - back[0], d.after.cleared.length, d.before.coins - d.after.coins === (used[d.me] || 0) - given[1] + back[1], Object.keys(d.after.rec).length, d.after.away, JSON.stringify(d.before.guns) === JSON.stringify(d.after.guns)]);   // (his own money and coins: what the host gave him there and he gave back, less the coins he used)
   const host = [h.after.money - h.before.money + (s.n - 1) * (given[0] - back[0]), h.before.coins - h.after.coins === used[0] + (s.n - 1) * (given[1] - back[1])];
-  const untouched = mine.every((m) => m[0] && m[1] === 0 && m[2] && m[3] === 0 && m[4] === false);
+  const untouched = mine.every((m) => m[0] && m[1] === 0 && m[2] && m[3] === 0 && m[4] === false && m[5]);
+  const chest = /:chest\b/.test(s.act), looks = D.every((d) => D.every((o) => !d.back.seats[o.me] || gone.has(o.me) || gone.has(d.me) || JSON.stringify(d.back.seats[o.me].look) === JSON.stringify(o.look))), fits = h.after.guns[0].length === h.before.guns[0].length + (chest && !s.lost ? 1 : 0);
   if (s.lost) {
     check(who + 'everybody down and out of coins or of heart: lost for all of them at once, nothing cleared, and all of them stand in the 내무반 together', D.every((d) => d.result !== 'clear' && d.back.state === 'room' && HOME(d)) && h.after.cleared.length === 0 && untouched, [D.map((d) => [d.state, d.result, d.back.state, d.back.home]), mine]); return;
   }
@@ -127,9 +129,9 @@ async function story(s, more) {
   if (s.endless) {
     check(who + 'the wall falls for all of them at once, and stands again when the first is up; each wave is the same one on every copy, and each has the coins he used himself fewer', D.every((d) => d.conts === spent || d.me > 0) && host[1] && JSON.stringify(own[0].slice(4, 6)) === JSON.stringify(own[1].slice(4, 6)) && own[0][4] > 0 && untouched, [own.map((o) => o.slice(0, 7)), h.before.coins, h.after.coins, h.conts, mine]); return;
   }
-  check(who + `won for all of them, and the host's game alone has it: cleared, paid (no more than one alone could have had, ${s.some ? 'something of ' : ''}${s.pays} to ${s.best || 1.5} times that with every head hit), the record with everybody's name and coins; the others' own games are as they were, but for the coins each used of his own${s.give ? ' and what was handed over in the 내무반, before it and after' : ''}; and all of them stand in the 내무반 together`,
-    D.filter((d) => !gone.has(d.me)).every((d) => d.result === 'clear' && HOME(d)) && h.after.cleared.includes(s.st) && paid >= (s.some ? 1 : s.pays * 0.97) && paid <= s.pays * (s.best || 1.5) && host[1] && Object.keys(h.after.rec).length === 1 && names.length === 1 && untouched,
-    [D.map((d) => [d.state, d.result, d.back.home]), paid, h.before.coins, h.after.coins, h.after.crew, mine]);
+  check(who + `won for all of them, and the host's game alone has it: cleared, paid (no more than one alone could have had, ${s.some ? 'something of ' : ''}${s.pays} to ${s.best || 1.5} times that with every head hit), the record with everybody's name and coins; the others' own games are as they were${chest ? " (what the chest held is the host's)" : ''}, but for the coins each used of his own${s.give ? ' and what was handed over in the 내무반, before it and after' : ''}; and all of them stand in the 내무반 together`,
+    D.filter((d) => !gone.has(d.me)).every((d) => d.result === 'clear' && HOME(d)) && h.after.cleared.includes(s.st) && paid >= (s.some ? 1 : s.pays * 0.97) && paid <= s.pays * (s.best || 1.5) && host[1] && Object.keys(h.after.rec).length === 1 && names.length === 1 && untouched && looks && fits,
+    [D.map((d) => [d.state, d.result, d.back.home]), paid, h.before.coins, h.after.coins, h.after.crew, mine, looks, h.after.guns[0]]);
 }
 
 (async () => {

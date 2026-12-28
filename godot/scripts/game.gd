@@ -82,7 +82,7 @@ var boss_msg := ""
 const FLASK := {"cd": 12.0, "dmg": 240.0, "splash": 5.0, "rack": 2.0, "speed": 17.0}
 var flask_cd := 0.0; var flasks := 0   # the wait left; how many you have thrown this stage
 var stats := {"shots": 0, "hits": 0, "kills": 0, "heads": 0, "earned": 0, "time": 0.0}
-var bonus_guns: Array = []
+var bonus_guns: Array = []   # in your hands till the stage is over, and never among yours: what the host's chest held (협동, open_chest, 1.119.0)
 var _result_t := -1.0
 var _result_kind := ""
 var _chest_wait := false
@@ -166,6 +166,8 @@ func layout() -> Array:
 	if Store.is_toy(stage): return Store.toys()   # every toy gun in hand (keys 1-9), in the order you put them in 무기 편성 (1.76.0)
 	var out: Array = (Store.save.loadout as Array).map(func(id): return id if (id != null and Store.gun_available(id, bonus_guns)) else null)
 	if stage == Store.ST_FINAL2 and Assault.lends_to(bonus_guns) and out.has(null): out[out.find(null)] = "rifle"   # (최종장2 is fought at a rifle's range: one of the airmen's is lent to whoever brings none, 1.110.0)
+	for id: String in bonus_guns:
+		if not out.has(id) and out.has(null): out[out.find(null)] = id
 	return out
 
 var rehearsal: Rehearsal = null   # (Main's; none in the browser)
@@ -761,7 +763,8 @@ func throw_flask() -> bool:
 ## the boss's chest: a gun you do not own yet, yours for good (once you are out alive), and every gun's ammo filled. prize:
 ## the gun this chest holds (응애's, finished off at 4-3: its laser pointer rifle, the owner's reward for it since 1.54.0);
 ## once you have it, the chest is a boss's chest as any other
-## told: (협동) what the host's copy found in it, null: not told, this copy looks for itself
+## told: (협동) what the host's copy found in it, null: not told, this copy looks for itself. What is in it is the host's, as the
+## stage is: each of the others has his own guns with him, and has this one in his hands till the stage is over (the owner's C-40, 1.119.0)
 func open_chest(prize := "", told = null) -> void:
 	if ended: return   # (a run already over gets nothing from a chest: as there, you can no longer reach one)
 	var crew := enemies.crew
@@ -770,24 +773,31 @@ func open_chest(prize := "", told = null) -> void:
 	# 1-1's, beaten for the first time: its boss's light-saber comes to you with it, for 1-3's duel (1.107.0, the owner's: "1-1에서얻은 광선검"). Whoever
 	# has 1-1 behind them has it (Store.save.cleared): nothing else is kept of it
 	var sb: bool = stage == 6 and not Store.save.cleared.has(6); var wait_ := PARTY_SABER if sb else 0.0
-	if sb: stats.saber = true; _say(feed, ["보물상자 · 광선검 획득 · 1-3의 결투에서 씁니다", 0, true])
+	var his := Coop.who(0) if Store.away else ""   # (협동: whose it is, to one of the others)
+	if sb: stats.saber = true; _say(feed, ["보물상자 · 광선검 획득 · " + ("1-3의 결투에서 씁니다" if his == "" else "%s의 게임에 남습니다" % his), 0, true])
 	var pool: Array = Weapons.ORDER.filter(func(id): return id != "pistol" and not Store.save.owned.has(id))
 	if Weapons.PRIZE.has(prize) and not Store.save.owned.has(prize): pool = [prize]
 	if told != null: pool = [told] if Weapons.LIST.has(told) and told != "" else []
 	if crew != null and told == null and pool.is_empty(): crew.chest("")
 	if pool.is_empty() or Store.no_record():   # (invincible on a replay without developer mode: no new gun, the ammo all the same; 1.51.0)
-		Snd.play("pickup_ammo"); _say(banner, ["보물상자", ("무적을 켠 판이라 새 총은 없습니다" if not pool.is_empty() else "모든 총을 이미 가지고 있습니다") + " · 모든 총 탄약 가득", 3.2 + wait_]); party_t = PARTY_ALL + wait_
+		Snd.play("pickup_ammo"); _say(banner, ["보물상자", ("무적을 켠 판이라 새 총은 없습니다" if not pool.is_empty() else ("" if his == "" else Races.josa(his, "이가") + " ") + "모든 총을 이미 가지고 있습니다") + " · 모든 총 탄약 가득", 3.2 + wait_]); party_t = PARTY_ALL + wait_
 		if sb and on_saber.is_valid(): on_saber.call("")
 		return
 	var id: String = pool[randi() % pool.size()]; var W: Dictionary = Weapons.LIST[id]
 	if crew != null and told == null: crew.chest(id)
-	if not Store.save.owned.has(id): Store.save.owned.push_back(id)
-	var slot: int = Store.save.loadout.find(id)
-	if slot < 0:   # (a free slot takes it; a full layout keeps its guns, the new one waiting in 무기 편성 as a gun rented into a full
-		# layout does: 1.76.1, the review's A-4, the 7th slot's gun had been dropped for it without a word)
-		slot = Store.save.loadout.find(null)
-		if slot >= 0: Store.save.loadout[slot] = id
-	Store.persist()
+	var slot := -1; var lent := false
+	if Store.away:   # (협동: the host's. In a free slot of yours till the stage is over, should you have none of your own, and nothing of it in your own game)
+		lent = not Store.gun_available(id, bonus_guns)
+		if lent: bonus_guns.push_back(id)
+		slot = layout().find(id) if rm == null else -1
+	else:
+		if not Store.save.owned.has(id): Store.save.owned.push_back(id)
+		slot = Store.save.loadout.find(id)
+		if slot < 0:   # (a free slot takes it; a full layout keeps its guns, the new one waiting in 무기 편성 as a gun rented into a full
+			# layout does: 1.76.1, the review's A-4, the 7th slot's gun had been dropped for it without a word)
+			slot = Store.save.loadout.find(null)
+			if slot >= 0: Store.save.loadout[slot] = id
+		Store.persist()
 	guns.wstate[id].mag = W.mag; guns.wstate[id].reserve = W.reserve
 	guns.loadout = layout(); guns.slots = guns.loadout.filter(func(x): return x != null); guns.none = guns.slots.is_empty() or seated(); guns.switch_to(id)
 	Snd.play("buy"); Snd.play("pickup_ammo"); stats.prize = id
@@ -795,8 +805,8 @@ func open_chest(prize := "", told = null) -> void:
 	party_t = PARTY + wait_
 	if sb and on_saber.is_valid(): on_saber.call(id)
 	elif on_reward.is_valid(): on_reward.call(id)
-	else: _say(banner, ["보물상자 · " + W.name, W.model + " " + W.name + " 획득 · 이제 영구히 내 총입니다(살아서 나가면) · 모든 총 탄약 가득", 3.6])
-	_say(feed, ["보물상자 · 새 총 " + W.model + " " + W.name + " 획득" + ("" if slot >= 0 else " · 빈 칸이 없어 무기 편성에서 넣어 주세요"), 0, true])
+	else: _say(banner, ["보물상자 · " + W.name, W.model + " " + W.name + " 획득 · " + ("이제 영구히 내 총입니다(살아서 나가면)" if his == "" else "%s의 게임에 남습니다" % his) + " · 모든 총 탄약 가득", 3.6])
+	_say(feed, ["보물상자 · 새 총 " + W.model + " " + W.name + " 획득" + ((" · %s의 게임에 남습니다" % his + (" · 이번 스테이지 동안 함께 씁니다" if lent and slot >= 0 else "")) if his != "" else "" if slot >= 0 else " · 빈 칸이 없어 무기 편성에서 넣어 주세요"), 0, true])
 
 ## (협동) the chest is open, and what the host found in it: here too
 func chest_told(id: String) -> void:
