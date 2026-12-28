@@ -99,12 +99,18 @@ static func glyph(ci, kind: String, p: Vector2, r: float, k: Color) -> void:
 # ---------------- over the view ----------------
 ## ...and at the side of it which way to turn for the newest of what has been told, while they are not before you
 func sight(H: Hud, ci, s: Vector2, c: Vector2, touch: bool) -> void:
-	super.sight(H, ci, s, c, touch); var m = H.m; var n: NightRaid = m.world.airbase.raid; if n.calls.is_empty(): return
-	var q: Dictionary = n.calls[-1]; if float(q.t) > TURN_SAY: return
-	var d := wrapf(float(q.deg) - rad_to_deg(-(m.player as Player).yaw), -180.0, 180.0); var half := rad_to_deg(atan(tan(deg_to_rad(m.cam.fov) * 0.5) * s.x / s.y)); if absf(d) < half * 0.8: return
-	var side := signf(d); var p := Vector2(c.x + side * s.x * (0.20 if touch else 0.24), c.y); var a := clampf(float(q.t) / 0.2, 0.0, 1.0) * clampf((TURN_SAY - float(q.t)) / 0.6, 0.0, 1.0); var k := Color(tint(q.kind), a)
+	super.sight(H, ci, s, c, touch); var m = H.m; var n: NightRaid = m.world.airbase.raid; var side := _turn(H, s, touch); if side == 0.0: return
+	var q: Dictionary = n.calls[-1]; var p := _turn_at(s, c, side, touch); var a := clampf(float(q.t) / 0.2, 0.0, 1.0) * clampf((TURN_SAY - float(q.t)) / 0.6, 0.0, 1.0); var k := Color(tint(q.kind), a)
 	for i in 3: var x := p.x + side * (i * 9.0 + (4.0 * sin(m.time * 7.0) if not H.calm() else 0.0)); var pts := PackedVector2Array([Vector2(x, p.y - 9.0), Vector2(x + side * 7.0, p.y), Vector2(x, p.y + 9.0)]); ci.draw_polyline(pts, Color(0, 0, 0, 0.45 * a), 5.0); ci.draw_polyline(pts, Color(k, a * (0.45 + 0.27 * i)), 2.6)
 	H._t(ci, m.f_bold, NightRaid.named(q.deg), p.x + side * 10.0, p.y + 14.0, 14 if touch else 16, k, "center")
+## the side the newest told of are beyond (-1 the left one, 1 the right), while it is said; 0: they are before you, or it has been said
+func _turn(H: Hud, s: Vector2, touch: bool) -> float:
+	var m = H.m; var n: NightRaid = m.world.airbase.raid; if n.calls.is_empty() or float(n.calls[-1].t) > TURN_SAY: return 0.0
+	var d := wrapf(float(n.calls[-1].deg) - rad_to_deg(-(m.player as Player).yaw), -180.0, 180.0); var half := rad_to_deg(atan(tan(deg_to_rad(m.cam.fov) * 0.5) * s.x / s.y)); return 0.0 if absf(d) < half * 0.8 else signf(d)
+static func _turn_at(s: Vector2, c: Vector2, side: float, touch: bool) -> Vector2: return Vector2(c.x + side * s.x * (0.20 if touch else 0.24), c.y)
+func _clear(H: Hud, s: Vector2, c: Vector2, touch: bool) -> Array[Rect2]:
+	var side := _turn(H, s, touch); if side == 0.0: return []
+	var p := _turn_at(s, c, side, touch); return [Rect2(p.x + side * 10.0 - 34.0, p.y - 12.0, 68.0, 46.0)]
 
 # ---------------- the radar, the radio, the flares ----------------
 ## what has been told of: about there, as rings that close as it comes

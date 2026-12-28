@@ -26211,6 +26211,15 @@ func _nscreens() -> void:
 	m.hud.size = big; m.safe_in = kept; m.look_mode = look
 	check(NT + "its screen has room on every screen, in the seat and on your feet: the time till the relief, the runway, the four guns (in the box on a phone), the strip of bearings, the longest line there is on the radio at the foot, on a phone a button for the flares beside the others; none on another, over the crosshair or off the screen, the buttons 44 or more across, no letter under 11 there and no key's name",
 		bad.is_empty() and small.is_empty(), [bad.slice(0, 10), small.slice(0, 8), bad.size(), small.size()])
+	# the word at the side of the view for where the newest come from, and a name that would lie just there
+	var win := get_window(); var wide := win.size; r = _nt_alone(m, 30.0); win.size = Vector2i(1280, 720); m.hud.size = Vector2(1280, 720); p.yaw = 0.0; p.pitch = 0.12; m.cam.global_transform = Transform3D(Basis(Vector3.RIGHT, 0.12), s.eye())
+	var there := r.send("an2", 0.0); there.shown = 9.0; there.at = s.eye() + m.cam.project_ray_normal(Vector2(957, 412)) * 900.0
+	var told := func(deg: float) -> Array:
+		r.calls = [{"kind": "an2", "n": 2, "deg": deg, "dist": 3000.0, "v": 45.0, "t": 1.0, "grp": 1, "some": false}]; var rec := DrawRec.new(); rec.size = Vector2(1280, 720); H.at_gun().sight(H, rec, rec.size, rec.size * 0.5, false); var out := []
+		for w: String in ["AN-2 900", "남동쪽"]: for q: Array in rec.texts: if str(q[0]) == w: out.push_back(Rect2(rec.spots[w] as Vector2 - Vector2(0, float(q[2])), Vector2((q[1] as Font).get_string_size(w, HORIZONTAL_ALIGNMENT_LEFT, -1, q[2]).x, float(q[2]) * 1.2))); break
+		return out
+	var beside: Array = told.call(90.0); var ahead: Array = told.call(0.0); win.size = wide; m.hud.size = big
+	check(NT + "the word for which way to turn and the name of a big one that stands just there do not lie on one another: the name goes up over it for as long as the word is said", beside.size() == 2 and ahead.size() == 1 and not (beside[0] as Rect2).intersects(beside[1]) and (ahead[0] as Rect2).intersects(beside[1]) and (beside[0] as Rect2).position.y < (ahead[0] as Rect2).position.y - 10.0, [beside, ahead])
 	_ab_done(m); await get_tree().process_frame; _nt_sounds(); Store.set_mode("easy"); reset_test_state()
 func c_behind(m: Node) -> Vector3: var c: Coast = m.world.airbase; var q := c.behind(c.posts[0], 4.6); q.y = c.lay(q.x, q.z) + 0.02; return q
 
