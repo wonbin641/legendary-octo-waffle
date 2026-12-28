@@ -26,8 +26,8 @@
 
 - **이야기가 게임에 나오지 않습니다**: 국방기어, 매달의 훈련 게임, 월급, 2029년이라는 말이 화면 어디에도 없습니다.
 - **최종장의 때가 아침입니다**(이야기는 3월 8일 오후 1시). 07시 05분과 07시 50분, 08시 10분은 C-ㄴ이 정한 것이고 주인이 정한 것이 아닙니다.
-  - 글: `scripts/final/finalfilm.gd`의 `SUB`, `scripts/final/fieldfilm.gd`의 `SUB`와 `WON`, `scripts/game.gd`의 `STAGES[25].intro`("남북전쟁의 첫 아침"), `scripts/ui.gd`의 `NOTE[25]`("아침의 대규모 폭격").
-  - 빛: 최종장1의 하늘 그림과 해의 자리(`tools/airbase/sky.py`, `AirbaseArt.SUN`), 최종장2의 구운 빛(`tools/field/build.sh`), 둘의 빛과 안개(`world.gd`), 최종장2의 지도 그림(`tools/field/map.py`).
+  - 글: `scripts/final/finalfilm.gd`의 `SUB`, `scripts/game.gd`의 `STAGES[25].intro`("남북전쟁의 첫 아침"), `scripts/ui.gd`의 `NOTE[25]`("아침의 대규모 폭격").
+  - 빛: 최종장1의 하늘 그림과 해의 자리(`tools/airbase/sky.py`, `AirbaseArt.SUN`), 그 빛과 안개(`world.gd`).
 - **최종장1을 여는 영상**(30초)은 주인공이 이미 발칸포 옆에 있는 데서 시작합니다. 침대, 국방기어, 사이렌과 방송, 총을 들고 달려가는 장면이 없습니다. 대규모 폭격과 드론 공습은 주인이 C-ㄴ에게 한 말대로 있습니다.
 - **게임에서 얻은 능력**: 바람걸음과 천리안 조준경, 룬 갑주, 피의 갈증과 전쟁의 포효, 악마의 날개와 속삭임은 최종장에서도 됩니다(저마다 그 종족으로 스테이지 6을 끝까지 깼을 때). **거대 룬 포탑과 망치는 최종장에서 뺐고**(`herotower.gd`의 `joins`), 살려 준 **동료 응애도 스테이지 1~4에만** 나옵니다(`mitepal.gd`의 `joins`).
 - **최종장1이 처음부터 열려 있습니다**(이야기에서는 스테이지 6까지 깬 뒤의 일).

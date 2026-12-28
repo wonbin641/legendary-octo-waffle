@@ -11,7 +11,7 @@ var chests: Array = []
 
 ## one ball and one material for each kind of drop, shared by every drop (none is changed on its own)
 var _ball: SphereMesh = null; var _drop_mat := {}
-var shape := {}                       # a kind that looks like something of its own: [its mesh, its material] (최종장2's rounds, 1.110.0)
+var shape := {}                       # a kind that looks like something of its own: [its mesh, its material] (1.110.0; nothing does now)
 func _drop_look(kind: String) -> StandardMaterial3D:
 	var hp := kind == "hp"
 	if not _drop_mat.has(hp):

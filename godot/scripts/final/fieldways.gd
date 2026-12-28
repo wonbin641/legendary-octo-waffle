@@ -1,6 +1,6 @@
 class_name FieldWays
 extends RefCounted
-## The ways through 최종장2's base (1.110.0): Phys's grid of what is open, searched by the engine's own A*, one way at a time as somebody
+## The ways through the base on foot (1.110.0; Store.ST_FIELD: nobody walks them now): Phys's grid of what is open, searched by the engine's own A*, one way at a time as somebody
 ## asks for it (a search of the whole grid as the yard's, Phys.update_flow, would be 30 ms of every third of a second here); the
 ## way found is pulled straight wherever the ground between is open, so that nobody walks along the squares.
 

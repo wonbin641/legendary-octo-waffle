@@ -10,7 +10,7 @@ class_name AirbaseArt
 const DIR := "res://art/airbase/"
 const PLAIN := 0; const CONC := 1; const STEEL := 2; const CORR := 3; const PANE := 4; const CANVAS := 5; const SACK := 6; const TURF := 7; const CHAR := 8; const GLASS := 9; const PLANK := 10; const SKIN := 11; const MARK := 12
 const TURNED := 0.22
-static var TURN := TURNED     # (최종장2 walks the same base laid straight along the world's own axes, as what stops you there is: Field)
+static var TURN := TURNED     # (on foot it is the same base laid straight along the world's own axes, as what stops you there is: Field)
 const HILL := 15.0; const TOP_R := 8.5; const FOOT_R := 42.0      # the ridge: how high, how wide its flat top, how far its foot (from its middle line)
 const RIDGE := 21.0                                               # half of that line, which lies along x
 const PLACES := [0.0, -10.5, 10.5, -21.0, 21.0]                   # the five Vulcans' places along it: yours, and the four that can be bought, the nearest first

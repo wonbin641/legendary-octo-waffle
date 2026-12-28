@@ -1,14 +1,14 @@
 class_name TrooperArt
 extends RefCounted
 ## The soldiers of the final chapter (1.110.0, the owner's: "군인 고용할수 있게해", "그래 최종장2 그렇게 만들고"): the airmen who sit at
-## the guns you bought, carry the belts and hold the base beside you, and the paratroopers who come down on it. Two bodies (tools/troops
+## the guns and carry the belts, and the paratroopers of the fight on foot that 최종장2 was till 1.119.0 (kept for a later part). Two bodies (tools/troops
 ## makes them in art/troops, on MakeHuman's free bodies; the faces are nobody's), and what a man wears is switched on in the one mesh, piece by
 ## piece (WEAR): so one body is a rifleman, a machine gunner, a sapper, a sniper, a commander.
 ## One skinned mesh a man, 38 bones posed here and given to the shader in a uniform (no Skeleton3D), as ElderArt's. The mesh lies in the pose
 ## he stands ready in, both hands on his rifle, and every bone's turn is told from there: whatever he does, his hands stay on it.
 ## He stands and looks about, jogs, puts the butt to his shoulder and fires, goes down on a knee, changes a magazine, lays a charge, hangs under
 ## his parachute, sits at the Vulcan, climbs in and out, carries a box; struck, he starts; killed, he goes down as he was hit and his rifle
-## falls beside him. All of it only shows: where he is, what he aims at and what strikes him are others' (Enemies, Gunner, Loaders, Mates).
+## falls beside him. All of it only shows: where he is, what he aims at and what strikes him are others' (Gunner, RidgeCrew).
 ## His own space: +z where he faces, +x his left, y up, the ground at 0.
 
 const DIR := "res://art/troops/"
@@ -132,7 +132,7 @@ class Rig:
 	var act := ""                                   # "" on his feet; "work" both hands at something before him; "lay" a charge on the ground; "hang" under a parachute; "carry" the box; "bare" his hands empty; "salute"
 	var seat := 0.0; var seat_pitch := 0.0; var seat_rest := false; var spot := Vector3.ZERO; var spot_yaw := 0.0      # at the Vulcan (0 beside it .. 1 in its seat; pos and yaw are then the gun's); how far up it points; nothing to do; and where on the ground he climbs in from, or down to
 	var shake := 0.0                                # (the gun he sits at is firing)
-	var led := false; var phone := false            # (led: of a foe, somebody else says what he aims at and is about: Skirmish)
+	var led := false; var phone := false            # (led: of a foe, somebody else says what he aims at and is about)
 	var laid := Vector3(0.44, 0.122, 0.16)          # where his box stands when it is not in his hands (his own space)
 	# how he goes
 	var last := Vector3.ZERO; var vel := Vector3.ZERO; var was_vel := Vector3.ZERO; var moving := false; var back := false; var trod := 0; var ph := 0.0; var run_k := 0.0; var hip_y := 0.0; var stood := 0.0; var drop := 0.0

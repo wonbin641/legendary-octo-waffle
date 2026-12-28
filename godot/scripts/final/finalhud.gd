@@ -214,3 +214,41 @@ func face(m, k: String, c: Vector2, r: float, name: String) -> void:
 			var L := crew_line(raid); var on := str(L[0]) == "발사 가능"; ui.draw_arc(c, r - 3.0, -PI / 2.0, -PI / 2.0 + TAU * float(L[2]), 40, Hud.VITAL if on else Hud.SODIUM, 3.0); if on: ui.draw_arc(c, r + 2.5, 0, TAU, 40, Color(Hud.VITAL, 0.6 + 0.3 * sin(m.time * 6.0)), 2.0)
 			m._two_line(c, r, "발사" if on else str(L[0]), name, Hud.VITAL if on else Hud.INK, 13)
 		_: m._tlabel(c + Vector2(-r, 4), name, r * 2.0, 11)
+
+# ---------------- on a touch screen: between the arrows and the round buttons ----------------
+const SAY := 15.0
+static var _rows: Array = []      # (worked out once for a line: [what it was worked out for, its rows])
+## what is said under the crosshair, in as many rows as it needs there
+static func say(H: Hud, ci, s: Vector2, tx: String, x: float) -> void:
+	var m = H.m; var pad: Rect2 = m._touch_rects().pad; var key := [tx, s, pad]
+	if _rows.is_empty() or _rows[0] != key: _rows = [key, rows(H, tx, 12, s, pad, m._touch_buttons())]
+	for i in _rows[1].size(): H._t(ci, m.f_mono, _rows[1][i], x, s.y / 2.0 + 58.0 + SAY * i, 12, Hud.SODIUM, "center")
+static func rows(H: Hud, tx: String, fs: int, s: Vector2, pad: Rect2, buttons: Dictionary) -> Array:
+	var c := s / 2.0; var y := c.y + 58.0; var out: Array = [tx]
+	for n in range(1, 5):   # (the room beside n rows: enough if it takes no more than that)
+		var foot := y + SAY * n; var left := 8.0; var right := s.x - 8.0
+		if pad.position.y < foot and pad.end.y > y: left = maxf(left, pad.end.x + 8.0)
+		for b: Array in buttons.values():
+			var at: Vector2 = b[0]; var r := float(b[1])
+			if at.y - r >= foot or at.y + r <= y: continue
+			if at.x > c.x: right = minf(right, at.x - r - 8.0)
+			else: left = maxf(left, at.x + r + 8.0)
+		out = broken(H.m.f_mono, tx, fs, 2.0 * minf(c.x - left, right - c.x))
+		if out.size() <= n: break
+	return out
+## a line in rows no wider than `room`: broken at its dots, and between the words of one part only if it must
+static func broken(f: Font, tx: String, fs: int, room: float) -> Array:
+	var out := [""]; var wide := func(q: String) -> bool: return f.get_string_size(q, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room
+	for part: String in tx.split(" · "):
+		var more: String = part if out[-1] == "" else str(out[-1]) + " · " + part
+		if not wide.call(more):
+			out[-1] = more; continue
+		if out[-1] != "": out.push_back("")
+		for w: String in part.split(" "):
+			var on_: String = w if out[-1] == "" else str(out[-1]) + " " + w
+			if out[-1] == "" or not wide.call(on_): out[-1] = on_
+			else: out.push_back(w)
+	return out
+## the big title's size: no wider than what is free on both sides of the middle beside the plate of your health
+static func title(H: Hud, s: Vector2, fs: float) -> float:
+	var room := s.x - 2.0 * ((Hud.vitals_rect(H.m.safe_in) as Rect2).end.x + 8.0); var w := H._w(H.m.f_title, H.banner_big, int(fs)); return fs if w <= room else maxf(26.0, floorf(fs * room / w))

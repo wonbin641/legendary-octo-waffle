@@ -9,7 +9,7 @@ extends RefCounted
 ## Hung on the menus (Ui) as stage 6's law is: whatever begins a stage asks here first (asks).
 
 ## what of the final chapter's one stage of it has no use for: not read in before that one
-const NOT := {25: ["art/field/", "sounds/f2_", "music/f2_"], 26: ["art/saetbyol/", "sounds/s4_", "sounds/s9_", "music/f1_low", "music/f1_mid", "music/f1_high", "music/f1_film", "music/f1_won"]}
+const NOT := {}
 const HOME := "https://wonbin641.github.io/legendary-octo-waffle/godot-web/"      # the web version's own, for a page that has not got them beside it
 const GAP := 0.045                      # how much of each frame goes into reading in (s)
 
@@ -52,7 +52,7 @@ func _init(u: Ui) -> void: ui = u
 
 static var away: Array = []                       # (the tests: packs taken for not there, as on the web before they are fetched)
 static func here(k := "final") -> bool: return ResourceLoader.exists("res://" + str(PackList.ALL[k].probe)) and not away.has(k)
-static func is_final(s: int) -> bool: return s == Store.ST_FINAL or s == Store.ST_FINAL2
+static func is_final(s: int) -> bool: return s == Store.ST_FINAL
 ## whether a stage waits for a pack that is not there yet
 static func wants(s: int) -> bool: var k := PackList.of(s); return k != "" and not here(k)
 ## everything in it that is read in before the stage (pictures, meshes, sounds, songs)

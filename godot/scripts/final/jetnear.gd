@@ -240,7 +240,7 @@ static func plain() -> ArrayMesh:
 	var k := ArtKit.new(); k.at(Vector3(0, H, 0)); _shape(k, false); k.paint("1c2429", 0.1, 0.10, P); var rings: Array = []; for q: Array in DOME: rings.push_back(arch(q, 8))
 	k.grid(rings, false, true, [], PackedFloat32Array(), false, Vector3.UP)
 	_marks(k, fair(BODY, 1), false); k.pop(); _m.plain = k.mesh(); return _m.plain
-## one in the air, its wheels up (최종장2: two of ours go over; Assault)
+## one in the air, its wheels up (1.110.0)
 static func flying() -> ArrayMesh:
 	if _m.has("flies"): return _m.flies
 	var k := ArtKit.new(); _shape(k, false, true); k.paint("1c2429", 0.1, 0.10, P); var rings: Array = []; for q: Array in DOME: rings.push_back(arch(q, 8))

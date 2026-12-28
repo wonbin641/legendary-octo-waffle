@@ -1,6 +1,6 @@
 class_name FieldArt
 extends RefCounted
-## 최종장2's place as it is drawn (1.110.0, the owner's: "그래 최종장2 그렇게 만들고"): the same air base, walked through, so
+## The base on foot as it is drawn (1.110.0; Store.ST_FIELD; made for the 최종장2 of then, the owner's: "그래 최종장2 그렇게 만들고"): the same air base, walked through, so
 ## every wall is looked at from an arm's length. tools/field builds and bakes it: the shapes as meshes in the world's own
 ## places, sixteen photographed surfaces (Poly Haven, CC0) in two sheets, and at every corner of every face the light it gets
 ## from the sky, from what lies round it and from the lamps (so a room is dark at its back and a canopy's underside has the

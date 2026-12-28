@@ -100,7 +100,7 @@ var hp := 1000.0
 const MAX_HP := 1000.0
 var max_hp := MAX_HP    # (a realm battle: your people's health)
 var eye := EYE          # (and its height)
-## crouching (최종장2's fight among sandbags, 1.110.0): only where the stage lets you. C goes down and up again (duck), Ctrl holds
+## crouching (1.110.0, made for the base on foot, Store.ST_FIELD): only where the stage lets you. C goes down and up again (duck), Ctrl holds
 ## you down (duck_held); a run or a jump gets you up. How far down you are: low (0..1); the eye, what a round can strike and the
 ## pace go with it
 const DUCK_EYE := 0.98; const DUCK_H := 1.14; const DUCK_V := 0.5; const DUCK_T := 0.17
@@ -404,7 +404,7 @@ func update(dt: float, cam: Camera3D, time: float) -> void:
 	pos = Phys.move_xz(pos, vel.x * dt, vel.z * dt, R, HEIGHT, 0.5 if (grounded or glide) else 0.2)[0]
 	pos.x = clampf(pos.x, -Phys.HALF + R, Phys.HALF - R); pos.z = clampf(pos.z, -Phys.HALF + R, Phys.HALF - R)
 	var gy := Phys.ground_at(pos.x, pos.y, pos.z, R)
-	if Phys.land != null and grounded and vel.y <= 0.0 and pos.y > gy and pos.y - gy < 0.35 and not jet_on: pos.y = gy   # (down a slope: the feet stay on it, 최종장2, 1.110.0)
+	if Phys.land != null and grounded and vel.y <= 0.0 and pos.y > gy and pos.y - gy < 0.35 and not jet_on: pos.y = gy   # (down a slope: the feet stay on it, 1.110.0)
 	pos.y += vel.y * dt
 	if vel.y > 0.0:
 		var c := Phys.ceil_at(pos.x, pos.y - vel.y * dt, pos.z, R, HEIGHT)

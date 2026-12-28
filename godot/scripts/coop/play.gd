@@ -24,7 +24,6 @@ func begin(st: int) -> void:
 	told = false; under = "playing"; m.cut.abort(); m.ui.sel = st; m.state = "brief"; m.apply_settings(); m.ui.open_brief(st); m.ui.deploy_now()
 ## your opening seen: at the start, beside the others, till everybody is there
 func stand_by() -> void:
-	if m.world.field != null: m.world.field.fight.renew()      # (최종장2: what its opening film did with them undone)
 	m._set_state("wait"); Coop.crew.beside()
 ## everybody is there
 func go() -> void:

@@ -16,7 +16,7 @@ func _init() -> void:
 	var whole := {}; var stars := []
 	for q: String in filter.split(", "):
 		if not q.ends_with("*"): whole["res://" + q] = true
-		elif q != "tests/*": stars.push_back(q)
+		elif q != "tests/*" and not PACKS.KEPT.has(q): stars.push_back(q)
 	if stars != PACKS.own(): printerr("stage packs: the web's exclude_filter leaves out ", stars, ", scripts/packlist.gd has ", PACKS.own()); quit(1); return
 	for k: String in PACKS.ALL:
 		var bad := _make(out.path_join(k + ".pck"), PACKS.ALL[k].own, whole)

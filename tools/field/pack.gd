@@ -1,5 +1,5 @@
 extends SceneTree
-## 최종장2의 기지(build.py의 field.bin)를 Godot의 파일로 옮깁니다:
+## 걸어 다니는 강릉 공군 기지(보관한 맵; build.py의 field.bin)를 Godot의 파일로 옮깁니다:
 ## godot --headless --path godot -s ../tools/field/pack.gd -- <field.bin> [나올 곳]     (res://art/field/*.res)
 var out := "res://art/field/"
 func _init() -> void:

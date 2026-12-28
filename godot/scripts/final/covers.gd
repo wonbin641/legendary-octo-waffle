@@ -1,6 +1,6 @@
 class_name Covers
 extends RefCounted
-## Where to hide in 최종장2's base (1.110.0): some eighteen hundred spots tools/field/cover.py found from its walls beforehand
+## Where to hide in the base on foot (1.110.0; Store.ST_FIELD: nobody does now): some eighteen hundred spots tools/field/cover.py found from its walls beforehand
 ## (godot/art/field/covers.res). Each is a spot on the ground and, for each of sixteen ways round, whether from what is over there
 ## one is hidden on a knee and can stand up and shoot over (OVER), or is hidden standing and can step out to the left, or to the
 ## right, to shoot (LEFT, RIGHT). Whoever fights there (Trooper) takes one from here, and nobody else has it then.

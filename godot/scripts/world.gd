@@ -107,7 +107,7 @@ const STAGE_STYLE := {
 	# haze that takes what is a kilometre off by half; seen as far as three (far)
 	25: {"day": true, "airbase": true, "fog": [0.705, 0.760, 0.812], "density": 0.00080, "horizon": [0.60, 0.68, 0.74], "zenith": [0.13, 0.25, 0.46], "glow": [0.10, 0.08, 0.05], "hemi": ["bcd3ee", "6d6852", 0.92], "moon": ["ffe2bb", 2.05], "exposure": 0.95,
 		"lamp": ["ffffff", 0.0], "seed": 231, "sunOff": [80.66, 40.67, -42.89], "shadowFar": 46.0, "near": 0.12, "far": 3000.0},
-	# 최종장2 (1.110.0): the same morning, the same base, on foot in it (Field); its live shadow reaches further
+	# (Store.ST_FIELD, 1.110.0) the same morning, the same base, on foot in it (Field); its live shadow reaches further
 	26: {"day": true, "airbase": true, "field": true, "fog": [0.705, 0.760, 0.812], "density": 0.00080, "horizon": [0.60, 0.68, 0.74], "zenith": [0.13, 0.25, 0.46], "glow": [0.10, 0.08, 0.05], "hemi": ["bcd3ee", "6d6852", 0.92], "moon": ["ffe2bb", 2.05], "exposure": 0.95,
 		"lamp": ["ffffff", 0.0], "seed": 241, "sunOff": [80.66, 40.67, -42.89], "shadowFar": 72.0, "near": 0.06, "far": 3000.0, "ao": [0.55, 0.9, 34.0, 40.0, 0.45]},   # (ao weaker than elsewhere: what stands still has its shade baked)
 	# inside the spaceship: gold and brass in warm lamplight (1.107.0, the owner's corridor; until then dark plating in a cold blue-white
@@ -219,7 +219,7 @@ var palace: Palace = null     # stage 8-1's palace (1.117.0)
 var barracks: Barracks = null   # stage 8-2's barracks (1.117.0)
 var ruins: Ruins = null       # stage 2-2's ruined city (1.102.0)
 var airbase: Airbase = null   # 최종장1's air base (1.110.0)
-var field: Field = null       # 최종장2's: the same base, on foot (1.110.0)
+var field: Field = null       # the same base, on foot (Store.ST_FIELD, 1.110.0)
 var lab: Lab = null
 var ship: Ship = null
 var safari: Safari = null
@@ -861,7 +861,7 @@ func _build_stage(stage: int) -> void:
 		dome.material_override = RuinsArt.sky(S); sun_spr.visible = false; ruins = Ruins.new(); ruins.build(self, G, S); return
 	if S.get("airbase", false):   # (최종장1: the painted morning, the sun in it)
 		dome.material_override = AirbaseArt.sky(S); sun_spr.visible = false
-		if S.get("field", false): field = Field.new(); field.build(self, G, S); return   # (최종장2: on foot in it)
+		if S.get("field", false): field = Field.new(); field.build(self, G, S); return   # (on foot in it)
 		airbase = Airbase.new(); airbase.build(self, G, S); return
 	if S.get("palace", false): palace = Palace.new(); palace.build(self, G, S); return   # (8-1: 700 m each way, 1.117.0)
 	if S.get("barracks", false): barracks = Barracks.new(); barracks.build(self, G, S); return   # (8-2)

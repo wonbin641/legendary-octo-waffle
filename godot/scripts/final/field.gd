@@ -1,6 +1,6 @@
 class_name Field
 extends Airbase
-## Stage 최종장2's place (1.110.0, the owner's: "그래 최종장2 그렇게 만들고"): the base of 최종장1 after the raid, walked
+## The base of 최종장1 to be walked through (1.110.0, made for the 최종장2 of then, the owner's: "그래 최종장2 그렇게 만들고"), after the raid, walked
 ## through. The gunner comes down from the ridge; what stands within reach is built anew, to be looked at from an arm's length
 ## (tools/field: shapes, photographed surfaces, baked light, all of it in res://art/field), and past the fence, the runway and
 ## the sea it is 최종장1's own. The base is laid straight along the world's axes here (AirbaseArt.TURN 0), since what stops you
@@ -22,7 +22,6 @@ const GRASS_NEAR := 40.0
 const SEEN := 85.0
 var plan := {}
 var land: FieldLand = null
-var fight: Assault = null            # what goes on here (made as the stage begins: Game.populate)
 var stone: ShaderMaterial; var stone_in: ShaderMaterial
 var lamps: Array = []
 
@@ -54,15 +53,14 @@ func _rooms() -> void:
 				Phys.nav_blocked[j * n + i] = 1 if shut else 0
 	Phys._nav_apply_mask(0, 0, n - 1, n - 1); Phys._pad_nav()
 func gone() -> void:
-	if fight != null: fight.gone(); fight = null
 	for q: Array in sitters: q[0].gone()
 	sitters.clear(); _tufts.clear(); _reach.clear(); Phys.land = null; super.gone()
-## a run begun (Game.populate): the ridge manned once, and the fight at the goal it is begun from
+## The fight that was here, 1.110.0 to 1.119.0, the owner had taken out (다음 버전, "최종장2의 맵만남기고 스테이즈는삭제하라고해"), and the place
+## kept for later ("맵은 최종장2에 쓸것이 아니야. 나중에 쓸거니까"): no stage opens it (Store.ST_FIELD), and res://art/field goes into no
+## build (export_presets.cfg) till one does. It is seen with tests/final_show.tscn -- --stage=26, and its tests go on running.
+## a run begun (Game.populate): the ridge manned once
 func populate() -> void:
 	if gun == null: man()
-	if fight == null: fight = Assault.new(); fight.setup(self)
-	else: fight.clear()
-	Assault.from = int(Store.save.asl.at); fight.begin(game)     # (from the goal the last run had got to; the briefing's card has the others)
 
 # ---------------- the ground ----------------
 ## within the fence as it was built, and round it out to the mountains' feet in rings
@@ -266,10 +264,11 @@ func man() -> void:
 	gun = posts[0].rig; var nk: Array = AirbaseArt.NOOK; crew = SingungArt.make(G, Vector3(nk[0], nk[3], nk[1]), PI + 0.15); crew.around(_col("horizon"), _col("zenith"), Color(0.30, 0.26, 0.19))
 	for i in mini(Battery.men(), Battery.guns().size()):
 		var n := Node3D.new(); n.name = "Gunner%d" % (i + 1); G.add_child(n); var r := TrooperArt.make(n, "crew"); r.around(_col("horizon"), _col("zenith"), Color(0.30, 0.26, 0.19)); r.ground = AirbaseArt.lay; sitters.push_back([r, n, posts[int(Battery.guns()[i])]])
-func hush() -> void: if fight != null: fight.hush()
+func hush() -> void: pass
+## what is heard of you as you go down and get up (Main.duck)
+static func ducked() -> void: Snd.play("f1_sit", 0.35, null, true)
 func update(dt: float) -> void:
 	t += dt; boom.step(dt)
-	if fight != null: fight.update(dt)
 	if crew != null: crew.tick(dt)
 	if sitters.is_empty(): return
 	var cam := G.get_viewport().get_camera_3d(); if cam == null: return

@@ -9,9 +9,12 @@ extends RefCounted
 ##   own    what is in it: folders, or the beginnings of names
 ##   probe  a file of it, to tell whether it is there (a light one: the web has no whole ones)
 ##   name   what its window calls it, alone and as what is being fetched
+## in the repository for a later stage, in no pack and in none of the four builds (export_presets.cfg): the base to be walked and the
+## paratroopers of the fight on foot that 최종장2 was from 1.110.0 to 1.119.0 (Store.ST_FIELD)
+const KEPT := ["art/field/*", "art/troops/para*"]
 const ALL := {
-	# 최종장1 and 최종장2: some fifty megabytes of models, pictures, sounds and songs
-	"final": {"st": [25, 26], "own": ["art/vulcan/*", "art/an2/*", "art/saetbyol/*", "art/singung/*", "art/airbase/*", "art/troops/*", "art/field/*", "sounds/s4_*", "sounds/s9_*", "sounds/a2_*", "sounds/f1_*", "sounds/f2_*", "music/f1_*", "music/f2_*"],
+	# 최종장: some thirty megabytes of models, pictures, sounds and songs.
+	"final": {"st": [25], "own": ["art/vulcan/*", "art/an2/*", "art/saetbyol/*", "art/singung/*", "art/airbase/*", "art/troops/airman*", "sounds/s4_*", "sounds/s9_*", "sounds/a2_*", "sounds/f1_*", "music/f1_*"],
 		"probe": "art/vulcan/vulcan_low.res", "name": ["최종장", "최종장을"]},
 	# 8 and 8-1 (C-39): the man on the throne and his two statues, the war's sounds and songs. 8-2 has nothing of it, and the two hundred's stories
 	# (data/) stay with the game, for the roster opens from the main menu
