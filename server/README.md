@@ -91,6 +91,7 @@ cd server && node test/coop.test.mjs                 # Cloudflare 런타임(work
 node test/coop.test.mjs --serve=8787                 # 중계만 띄움: 게임 여러 벌이 이 컴퓨터에서 만나 보기
 node ../godot/tests/coop_check.js --only=1 --relay   # 게임 두 벌이 이 중계로 만나 스테이지 1을 끝까지
 cd coop && npx --prefix .. wrangler deploy           # 올리기 (토큰과 계정 ID는 아래 "올리기"처럼 환경 변수로)
+cd .. && node test/coop_live.mjs                     # 올린 뒤, 진짜 주소를 밖에서: 방을 열고 셋이 말을 주고받고 닫음 (10초쯤, 9가지; 남기는 것 없음)
 ```
 
 ## 시험
@@ -128,7 +129,7 @@ npx wrangler d1 execute yarr07-accounts --remote --command "ALTER TABLE orders A
 올린 기록(최근 것부터):
 
 - 2026-12-27, 게임 1.112.0: 달러로 살 때의 PayPal 글에 새 영어 이름을 넣었습니다(C-35, "Military Service Online: Yarr07"; `src/shop.js`). 다른 것은 바꾸지 않았고 상점은 닫힌 그대로입니다. 올리기 전 시험 `npm test` 89가지(계정 70, 협동의 중계 19)와 게임이 붙는 `test/game.test.mjs` 13가지, 올린 뒤 `python3 server/test/live.py` 12가지 모두 통과. Cloudflare의 버전 ID는 `d2d3081b-bde0-4577-bfd2-1a9d734d4ac7`입니다.
-- 2026-12-27, 게임 1.112.0: 협동의 중계 `coop`을 새로 올렸습니다(C-36, 위 "협동의 중계"). 올리기 전 시험 `node test/coop.test.mjs` 19가지 모두 통과. Cloudflare의 버전 ID는 `00745142-4a2d-4f86-8adc-4bf43c61b54a`입니다.
+- 2026-12-27, 게임 1.112.0: 협동의 중계 `coop`을 새로 올렸습니다(C-36, 위 "협동의 중계"). 올리기 전 시험 `node test/coop.test.mjs` 19가지 모두 통과. Cloudflare의 버전 ID는 `00745142-4a2d-4f86-8adc-4bf43c61b54a`입니다. 12월 28일에 진짜 주소를 밖에서 처음 불러 보았습니다: `node test/coop_live.mjs` 9가지 통과(팀원의 말이 방장을 거쳐 돌아오는 데 0.08초), 1.116.1의 게임 두 벌과 네 벌이 이 서버를 거쳐 스테이지 1을 끝까지 깼습니다(`coop_check.js`의 `1`과 `four`, 7가지 통과).
 - 2026-12-26, 게임 1.108.0: 게임의 새 제목(C-28, "국방온라인: 야르07")을 결제 쪽의 제목과 상품 이름("국방온라인: 야르07 코인 3개")에 넣었습니다(`src/shop.js`). 다른 것은 바꾸지 않았습니다. 상점은 닫힌 그대로입니다. 올리기 전 시험 `npm test` 70가지, 올린 뒤 `python3 server/test/live.py` 12가지 모두 통과.
 - 2026-12-21, 게임 1.91.0: 코인 내역(B-86, 위 "코인 내역"). 먼저 실제 데이터베이스의 주문 표를 보고(주문 0개, `paid` 칸 없음) 결제 시각 칸(`paid`)을 넣었습니다(위의 `ALTER TABLE`; 채울 주문은 없었음). 올리기 전에 `npm test` 70가지와 게임이 붙는 `test/game.test.mjs` 13가지가 모두 통과했고, 올린 뒤 `GET /`가 `{"ok":true,"name":"yarr07-accounts","v":1}`, `GET /shop`이 `{"open":false,"test":false,"why":"soon",…}`, 토큰 없는 `GET /shop/orders`가 401로 답했고(올리고 곧바로 한 번은 아직 옛 버전이 404로 답했음), `test/live.py`가 새 두 가지(새 계정의 주문 목록은 비어 있음, 옛 게임이 코인 기록 없이 올린 저장에서 계정의 `log`·`t0`가 남음)까지 12가지 모두 통과했습니다. Cloudflare의 버전 ID는 `607cc465-4fea-46ec-9312-c65229134200`이고, 되돌릴 때 쓸 바로 전 버전은 `a10f69ff-7966-4ec3-9082-b54f806b4a5d`입니다(`npx wrangler rollback a10f69ff-7966-4ec3-9082-b54f806b4a5d`; 더한 `paid` 칸은 옛 코드가 쓰지 않아 그대로 둬도 됨). 상점은 그대로 닫혀 있고 비밀값도 그대로(`PEPPER`뿐)입니다.
 - 2026-12-19, 게임 1.86.0: 코인 상점(B-76, 위 "코인 상점"). 먼저 실제 데이터베이스에 주문 표(`orders`)와 색인 둘을 넣고(비어 있음을 확인), 상점을 닫은 채(토스페이먼츠 키 없음) 올렸습니다. 올리기 전에 `npm test` 65가지와 게임이 붙는 `test/game.test.mjs` 13가지가 모두 통과했고, 올린 뒤 `GET /`가 `{"ok":true,"name":"yarr07-accounts","v":1}`, `GET /shop`이 `{"open":false,"test":false,"why":"soon",…}`(묶음 다섯과 값)으로 답했고, `test/live.py`(쓰고 버리는 계정으로 가입·저장·충돌·복구·CORS·삭제)가 모두 통과했습니다(저장의 답에 `coin` 칸이 새로 있음). Cloudflare의 버전 ID는 `a10f69ff-7966-4ec3-9082-b54f806b4a5d`이고, 되돌릴 때 쓸 바로 전 버전은 `7cb98c67-ebd0-48c1-9650-dbaa0246bb97`입니다(`npx wrangler rollback 7cb98c67-ebd0-48c1-9650-dbaa0246bb97`; 주문 표는 남아도 옛 코드가 쓰지 않아 그대로 둬도 됨). 비밀값은 그대로(`PEPPER`뿐)입니다. `wrangler.toml`의 `keep_vars = true`는 이 뒤에 더해서 다음에 올릴 때부터 듣습니다(지금은 대시보드에 넣은 값이 없어 같음).

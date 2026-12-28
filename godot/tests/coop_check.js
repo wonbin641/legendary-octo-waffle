@@ -2,6 +2,7 @@
 // played by the auto-player (tests/coop.gd is one copy), and what they saw held against each other:
 //   GODOT=godot node godot/tests/coop_check.js [--only=1,3-1,four] [--jobs=2]      (every story, two at once: about ten minutes)
 //   --relay: the same over the internet's relay, run here (node server/test/coop.test.mjs; server/node_modules must be there)
+//   --relay=wss://coop.yarr07.workers.dev: over the real one
 // A story is a stage played for some seconds by all of them, with things done at set moments (coop.gd's --do), and won. What must hold in
 // every one: no script error; the same enemy in the same place on each copy; as many of them dead; the host's game cleared, paid and
 // recorded with everybody's name; the friends' own games as they were. The rules without a second copy are in run.tscn (-- --only=coop).
@@ -128,7 +129,8 @@ async function story(s, more) {
 
 (async () => {
   const only = opt.only ? opt.only.split(',') : null, todo = S.filter((s) => !only || only.includes(s.key)); let more = [], relay = null;
-  if (opt.relay) {
+  if (/^wss?:/.test(opt.relay || '')) more = [`--relay=${opt.relay}`];
+  else if (opt.relay) {
     const at = 8790 + (process.pid % 100); relay = spawn('node', [path.join(ROOT, '..', 'server', 'test', 'coop.test.mjs'), `--serve=${at}`], { stdio: 'ignore' }); more = [`--relay=ws://127.0.0.1:${at}`];
     for (let i = 0; i < 60; i++) { await new Promise((r) => setTimeout(r, 500)); try { if ((await fetch(`http://127.0.0.1:${at}/`)).ok) break; } catch (e) { /* not up yet */ } }
   }
