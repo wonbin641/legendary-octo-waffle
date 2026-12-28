@@ -1,5 +1,5 @@
 class_name LeaderArt
-## The North's leader ((다음 버전), the owner's: "가장 최근사진 10장을 참고하여 김정은도 만들어"): the shape measured from the ten
+## The North's leader (1.117.0, the owner's: "가장 최근사진 10장을 참고하여 김정은도 만들어"): the shape measured from the ten
 ## pictures and what he looks like laid on from them (tools/leader makes the three meshes, the two pictures and the two
 ## statues in art/leader). He has the hero's 23 bones, so he walks, aims and falls as they do (Hero, Trooper).
 ## The statues: his own and his grandfather's, the same sculpture in bronze, as high as the palace's court asks (Palace).

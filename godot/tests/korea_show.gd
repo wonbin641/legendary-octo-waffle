@@ -1,5 +1,5 @@
 extends Node
-## 스테이지 8의 전쟁을 눈으로 보고 재는 장면(시험이 아님, (다음 버전)). 게임을 통째로 켜서 전쟁을 시작하고, 시키는 대로 하면서 그림을 한 장에 모은다.
+## 스테이지 8의 전쟁을 눈으로 보고 재는 장면(시험이 아님, 1.117.0). 게임을 통째로 켜서 전쟁을 시작하고, 시키는 대로 하면서 그림을 한 장에 모은다.
 ##   godot --rendering-driver vulkan --resolution 960x540 --path godot res://tests/korea_show.tscn -- out=/tmp/war plan=all seed=1 "do=t:20;auto;pic|cam:서울,20,12,0.6;nuke:서울,100,0;t:3;pic"
 ## do: |나 ;로 나눈 차례. t:초(전쟁을 그만큼 돌림) end(끝날 때까지 돌림) auto, film:이름(WarCam의 모드) cam:도시 또는 x/z,떨어진 거리,높이,방향,화각
 ##   nuke:도시,kt,공중(0/1) raze:도시 raid:도시,편 shell:도시,편 missile:도시,편 bomb:도시,kt,편(날아오는 핵) light:noon/dusk/night weather:clear/rain/snow land:도시,편 until:wait/run/back ship:ddg frame:0~2 page:strike/cam/scene tool:이름

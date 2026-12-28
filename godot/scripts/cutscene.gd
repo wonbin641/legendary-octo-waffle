@@ -480,7 +480,7 @@ func endless_shots(how: String) -> Array:
 
 ## 2-2 (1.102.0): over the dead city in its storm; low along the avenue to the hill that lies across it, which is them, and
 ## breathes; and back to you at the army's last line
-## stage 8-1 ((다음 버전)): the palace from high over the square down to the gate, the two statues, his hall
+## stage 8-1 (1.117.0): the palace from high over the square down to the gate, the two statues, his hall
 func palace_shots() -> Array:
 	return [
 		{"dur": 4.2, "from0": Vector3(-250.0, 150.0, 330.0), "from1": Vector3(-150.0, 90.0, 335.0), "at0": Vector3(0.0, 330.0, -120.0), "at1": Vector3(0.0, 250.0, -100.0), "sub": "평양 주석궁 · 땅에서 붉은 별 끝까지 700 m"},
@@ -494,7 +494,7 @@ func ruins_shots() -> Array:
 		{"dur": 3.6, "from0": Vector3(-6.4, 0.9, 20.5), "from1": Vector3(-3.4, 1.5, 11.4), "at0": Vector3(0.4, 3.0, 2.0), "at1": Vector3(0.2, 2.7, 3.0), "sub": "언덕이 아닙니다 · 좀비 수백 마리가 한 덩어리로 뭉쳐 숨을 쉽니다"},
 		_home(2.6, 7.0, 2.6, "쏘거나 다가가면 깨어납니다 · 주변 좀비를 잡아먹으면 체력을 되찾습니다")]
 
-## 8-1 won ((다음 버전)): the parade in Pyongyang, its way from low beside it, and the whole land from north to south
+## 8-1 won (1.117.0): the parade in Pyongyang, its way from low beside it, and the whole land from north to south
 func conquest_shots() -> Array:
 	return [
 		{"dur": 4.4, "from0": Vector3(-84.0, 6.0, -131.0), "from1": Vector3(-88.0, 4.0, -135.0), "at0": Vector3(-95.4, 0.8, -147.0), "at1": Vector3(-95.4, 0.8, -146.0), "sub": "김정은이 죽고 북한이 항복했습니다"},

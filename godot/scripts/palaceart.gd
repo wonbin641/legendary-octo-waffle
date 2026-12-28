@@ -1,6 +1,6 @@
 class_name PalaceArt
 extends RefCounted
-## How the 주석궁 of stage 8-1 is drawn ((다음 버전), the owner's): white marble, red granite, gold leaf, red carpet and
+## How the 주석궁 of stage 8-1 is drawn (1.117.0, the owner's): white marble, red granite, gold leaf, red carpet and
 ## velvet; the façade's and the tower's hundreds of windows. RaceArt's shader (ArtKit's meshes carry its paint) with five
 ## patterns of its own, in two lights: `out` in the sun, `inside` under the halls' own light, where the sun does not reach.
 

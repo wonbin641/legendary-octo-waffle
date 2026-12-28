@@ -1,6 +1,6 @@
 class_name WarCam
 extends RefCounted
-## The camera of stage 8's war ((다음 버전), the owner's: "시네마틱을 찍는 용도"). It films by itself, or flies where you send it, or goes
+## The camera of stage 8's war (1.117.0, the owner's: "시네마틱을 찍는 용도"). It films by itself, or flies where you send it, or goes
 ## along a way set down point by point:
 ##   auto     a shot of whatever is worth looking at (War.events), one after another, a great thing cutting in at once
 ##   plane, ride, front, city, unit   the same, but only shots of that kind

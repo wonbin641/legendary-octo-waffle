@@ -1,5 +1,5 @@
 class_name KoreaArt
-## What stage 8's land looks like ((다음 버전)): the relief map's layers with their cut edges, the pools of the sea and the rivers,
+## What stage 8's land looks like (1.117.0): the relief map's layers with their cut edges, the pools of the sea and the rivers,
 ## the towns' blocks, the woods, the landmarks (N서울타워, 롯데월드타워, 숭례문, 첨성대, 한빛탑, the 돌하르방 of Jeju, 광안대교), three
 ## flags, the fence, the names; and the picture of it that lies under the tactical map. Where things are is Korea's (korea.gd).
 

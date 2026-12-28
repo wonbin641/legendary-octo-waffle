@@ -1,5 +1,5 @@
 extends Node
-## 스테이지 8의 전쟁을 영상 파일로 찍는 장면(시험이 아님, (다음 버전)). 고도의 영상 저장(--write-movie)으로 켜면 컴퓨터가 느려도 한 장도 빠지지 않는다(1920 × 1080: project.godot의 .movie 설정).
+## 스테이지 8의 전쟁을 영상 파일로 찍는 장면(시험이 아님, 1.117.0). 고도의 영상 저장(--write-movie)으로 켜면 컴퓨터가 느려도 한 장도 빠지지 않는다(1920 × 1080: project.godot의 .movie 설정).
 ##   godot --path godot --write-movie C:/film.avi --fixed-fps 60 res://tests/war_film.tscn -- track
 ##   godot ... res://tests/war_film.tscn -- plan=doom seed=3 from=20 secs=30 light=dusk nuke=서울,100,0,8
 ## track   게임의 경로 쪽에서 찍은 점들을 따라간다(user://war_track.json: 그때의 전쟁·난수·시작 시각·내린 명령까지). 다른 파일은 track=경로

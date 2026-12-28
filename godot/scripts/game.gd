@@ -30,7 +30,7 @@ const STAGES := {
 	15: {"name": "메인홀", "enemy": "robot", "goal": 1, "unit": "대", "label": "로봇", "intro": "운전실 왼쪽 계단 아래 문 너머 통로 끝, 유리 천장 너머로 우주가 보이는 메인홀 · 벌 유충에 기생해 벌들을 조종해 온 최종 보스 응애 · 1페이즈: 역피라미드 구덩이 속 거대 로봇(새끼 응애·등 가시 미사일은 총으로 부술 수 있음·다리로 바닥을 내려찍으면 바닥을 따라 퍼지는 충격파는 점프로 넘기) · 체력 30%에 로봇이 중력 유지 장치를 내려찍어 함께 터지며 무중력 · 2페이즈: 비행접시를 탄 응애의 레이저 라이플과 별 탄막(화물과 벽 뒤로 피하기) · 체력이 다하면 맨몸의 응애가 살려 달라고 빕니다"},
 	28: {"name": "주석궁", "enemy": "thug", "goal": 0, "unit": "명", "label": "호위병", "intro": "가로·세로·높이 700 m의 주석궁 · 광장의 두 동상과 대전, 옥좌의 방을 지나 560 m 전망대까지 · 김정은이 쓰러지면 북한이 항복하고 모든 국토를 되찾습니다"},
 	29: {"name": "내무반", "enemy": "thug", "goal": 0, "unit": "명", "label": "전우", "intro": "주인공과 전우들이 사는 곳 · 싸움은 없습니다 · 다가가서 말을 걸어 보세요"},
-	27: {"name": "한반도 전쟁", "enemy": "thug", "goal": 0, "unit": "부대", "label": "부대", "intro": "국군과 북한군 200개 부대가 한반도 전체에서 스스로 싸우는 전쟁 시뮬레이션 · 최종장의 시네마틱을 찍는 촬영장"},   # (stage 8, (다음 버전): War; nothing to win)
+	27: {"name": "한반도 전쟁", "enemy": "thug", "goal": 0, "unit": "부대", "label": "부대", "intro": "국군과 북한군 200개 부대가 한반도 전체에서 스스로 싸우는 전쟁 시뮬레이션 · 최종장의 시네마틱을 찍는 촬영장"},   # (stage 8, 1.117.0: War; nothing to win)
 }
 ## whose body the men of the yard's three stages have (1.107.0, the owner's: all hundred of stage 1 the old man of his
 ## pictures, 24 of them since 1.100.0; 1-1's men too; every one of 1-2's the light-saber man of his films, whatever he carries,
@@ -46,7 +46,7 @@ const BOSS := {
 	8: {"type": "gorilla", "name": "거대 로랜드고릴라", "josa": "가", "scale": 3.0, "hp": 5200, "dmgMul": 1.0, "kong": true},
 	15: {"type": "mite", "name": "응애", "josa": "가", "scale": 1.0, "hp": 27000, "dmgMul": 1.0},   # (4-3: in the ship's main hall, 1.39.0; three times its health since 1.40.0, the owner's)
 	22: {"type": "giant", "name": "시체 거인", "josa": "이", "scale": 1.3, "hp": 30000, "dmgMul": 1.0},   # (2-2: Colossus, 1.102.0)
-	28: {"type": "thug", "name": "김정은", "josa": "이", "scale": 1.0, "hp": 6000, "dmgMul": 1.0, "kit": "deagle"},   # (8-1, (다음 버전): on his throne, Palace.populate)
+	28: {"type": "thug", "name": "김정은", "josa": "이", "scale": 1.0, "hp": 6000, "dmgMul": 1.0, "kit": "deagle"},   # (8-1, 1.117.0: on his throne, Palace.populate)
 	5: {"type": "thug", "name": "무장 두목", "josa": "이", "scale": 1.4, "hp": 2600, "dmgMul": 1.0, "kit": "lmg"},
 	24: {"type": "thug", "name": "쌍검 두목", "josa": "이", "scale": 1.2, "hp": 5000, "dmgMul": 1.0, "look": "saber", "kit": "duel"},   # (1-3, 1.107.0: fought with the light-saber alone, Duel; about 2.2 m)
 	10: {"type": "archmage", "name": "대마법사", "josa": "가", "scale": 1.0, "hp": 6500, "dmgMul": 1.0},   # (stood by ElfWood on top of its tower)
@@ -162,7 +162,7 @@ func quench() -> void:
 
 func layout() -> Array:
 	if stage == Store.ST_DUEL: return (Store.save.loadout as Array).map(func(_id): return null)   # (1-3: swords only, the owner's: "주인공은 광선검밖에 못씀", 1.107.0)
-	if stage == Store.ST_BARRACKS: return [null, null, null, null, null, null, null]   # (8-2: the guns stay in their rack, (다음 버전))
+	if stage == Store.ST_BARRACKS: return [null, null, null, null, null, null, null]   # (8-2: the guns stay in their rack, 1.117.0)
 	if Store.is_toy(stage): return Store.toys()   # every toy gun in hand (keys 1-9), in the order you put them in 무기 편성 (1.76.0)
 	var out: Array = (Store.save.loadout as Array).map(func(id): return id if (id != null and Store.gun_available(id, bonus_guns)) else null)
 	if stage == Store.ST_FINAL2 and Assault.lends_to(bonus_guns) and out.has(null): out[out.find(null)] = "rifle"   # (최종장2 is fought at a rifle's range: one of the airmen's is lent to whoever brings none, 1.110.0)
@@ -667,7 +667,7 @@ func on_kill(e: Enemies.Foe, weak: bool) -> void:
 	if e.boss:
 		player.punch(-0.7); player.shake = maxf(player.shake, 0.22)   # (its fall a moment of its own: the view zooms in a little and jolts, time running on, 1.74.0)
 		_say(feed, ["보스 " + e.name + " 처치", pay, true])
-		if world.palace != null:   # (8-1, (다음 버전), the owner's: "김정은이 죽으면 북한이 패배하는것이고": it is over there and then, no chest)
+		if world.palace != null:   # (8-1, 1.117.0, the owner's: "김정은이 죽으면 북한이 패배하는것이고": it is over there and then, no chest)
 			boss = null; world.palace.fallen(); finish("전쟁이 끝났습니다 · "); if ended: _result_t = 4.2
 			_say(banner, ["김정은 사망 · 북한 항복" + (" · +" + Store.won(pay) if pay > 0 else ""), "남은 호위병이 총을 버렸습니다 · 모든 국토를 되찾습니다", 4.0]); return
 		_say(banner, ["보스 처치" + (" · +" + Store.won(pay) if pay > 0 else ""), "보물상자가 떨어졌습니다", 3.0])

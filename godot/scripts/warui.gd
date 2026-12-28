@@ -1,6 +1,6 @@
 class_name WarUi
 extends Control
-## The director's desk of stage 8's war ((다음 버전), the owner's: "전쟁 시뮬레이션을 돌려서 시네마틱을 찍는 용도"): what is seen over the war
+## The director's desk of stage 8's war (1.117.0, the owner's: "전쟁 시뮬레이션을 돌려서 시네마틱을 찍는 용도"): what is seen over the war
 ## and what is asked of it. Main keeps it, shows it in its state "war", and hands it the time (step), and the input (input).
 ##   the top     the two sides' strength, the war's clock, what has just happened
 ##   the bottom  four pages of buttons: 공격 (a barrage, an air raid, a missile, the bomb, an advance, a town brought down: picked here,

@@ -1,6 +1,6 @@
 class_name Palace
 extends RefCounted
-## Stage 8-1, the 주석궁 ((다음 버전), the owner's: "가로 세로 높이 700M 인 주석궁 맵을 만들고 … 김정은이 죽으면 북한이 패배하는것이고 모든
+## Stage 8-1, the 주석궁 (1.117.0, the owner's: "가로 세로 높이 700M 인 주석궁 맵을 만들고 … 김정은이 죽으면 북한이 패배하는것이고 모든
 ## 국토가 점령됨. 그리고 주석궁은 화려하고 김일성,김정은 동상도 있어야해"): 700 m by 700 m of ground, and 700 m from it to the tip of the star.
 ## South to north: the gate, the square with the two bronze statues, the stair and the portico, the grand hall, the grand stair,
 ## the throne hall; west the banquet hall, east the war room; behind the throne the golden lift, 548 m up the tower to the

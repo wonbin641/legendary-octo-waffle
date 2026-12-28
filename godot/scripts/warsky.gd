@@ -1,6 +1,6 @@
 class_name WarSky
 extends Node3D
-## The weather of stage 8's war ((다음 버전), the owner's pick: "눈과 비 · 겨울 북진 장면을 찍을 수 있어요"): clear, rain or snow, over the hour
+## The weather of stage 8's war (1.117.0, the owner's pick: "눈과 비 · 겨울 북진 장면을 찍을 수 있어요"): clear, rain or snow, over the hour
 ## that is set (WarUi.light). It changes the picture and the sound, never the fight: the war of a number goes the same in all of them.
 ##   what falls   thin cards in a box that goes with the eye, by the war's own clock, so that slow motion and a pause hold the rain too
 ##   what lies    snow gathers on the land, the roofs, the woods and what stands still, and the rivers freeze; rain makes it all dark and shining (paint)

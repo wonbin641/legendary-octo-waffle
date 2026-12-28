@@ -1,6 +1,6 @@
 class_name WarWin
 extends Node3D
-## What is seen of stage 8's war as the towns are taken and once it is over ((다음 버전), the owner's pick: "도시마다 태극기가 올라가고, 남은
+## What is seen of stage 8's war as the towns are taken and once it is over (1.117.0, the owner's pick: "도시마다 태극기가 올라가고, 남은
 ## 북한군이 백기를 들고, 평양에서 국군이 행진해요"):
 ##   fallen   a town has changed hands: the holder's flag goes up its pole; the North's men in a town of theirs come out with their hands up,
 ##            a white flag before them, two of the South's by them

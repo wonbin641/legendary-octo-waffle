@@ -1,5 +1,5 @@
 class_name WarArt
-## The models of stage 8's war ((다음 버전), the owner's: "작은 비행기 모형 만들고"): what stands on the map of Korea, at a toy's size. The two
+## The models of stage 8's war (1.117.0, the owner's: "작은 비행기 모형 만들고"): what stands on the map of Korea, at a toy's size. The two
 ## armies' soldiers, tanks, guns, rocket launchers, anti-aircraft missiles and missile carriers (each in two parts where a part of it turns:
 ## the hull and what is aimed), the aeroplanes, and what is fired. Every one looks to -z and stands on y 0 (an aeroplane, a
 ## missile: its middle at the origin). All are ArtKit's, drawn by KoreaArt.mat; mesh(name, side) makes each once and keeps it.

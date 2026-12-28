@@ -1,6 +1,6 @@
 class_name WarAir
 extends Node3D
-## The aeroplanes of stage 8's war ((다음 버전), the owner's: "작은 비행기 모형 만들고"), and the missiles that hunt them. They come over the
+## The aeroplanes of stage 8's war (1.117.0, the owner's: "작은 비행기 모형 만들고"), and the missiles that hunt them. They come over the
 ## edge of the map by twos and threes, the South's from the sea in the south, the North's from beyond the Yalu: fighters look for
 ## the enemy's aeroplanes and get on their tails, attackers dive on units and towns and pull away, the North's AN-2 crosses low
 ## with parachutists, and a bomber carries the bomb (War.order_nuke). Each flies by turning its nose no faster than it can and

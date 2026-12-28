@@ -1,4 +1,4 @@
-"""The leader of stage 8's palace, sculpted from the owner's ten pictures ((다음 버전)): how wide he is at every height is read off
+"""The leader of stage 8's palace, sculpted from the owner's ten pictures (1.117.0): how wide he is at every height is read off
 the picture from the front, how deep off the one from his right side, and what he looks like is laid on from the front, the
 side and the back. Two statues come of it as well: his own, and his grandfather's (a long coat, glasses, an arm held out).
 

@@ -1,6 +1,6 @@
 class_name Korea
 extends RefCounted
-## Stage 8's land ((다음 버전), the owner's): the whole Korean peninsula as a relief map, some 400 m from Jeju to the Tumen, on which
+## Stage 8's land (1.117.0, the owner's): the whole Korean peninsula as a relief map, some 400 m from Jeju to the Tumen, on which
 ## the war is played out (War). The land goes up in steps of 0.3 m like the layers of such a map; the sea and the rivers are
 ## shallow pools (the world's floor, y 0). The places are set down by hand, not a survey's: south of the military demarcation
 ## line the browser's stage 8's, north of it as an atlas has them, near enough.

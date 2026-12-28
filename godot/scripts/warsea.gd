@@ -1,6 +1,6 @@
 class_name WarSea
 extends Node3D
-## The navies of stage 8's war ((다음 버전), the owner's pick: "총반격을 인천이나 원산 상륙으로 시작하면 멋진 장면이 돼요"), on both seas:
+## The navies of stage 8's war (1.117.0, the owner's pick: "총반격을 인천이나 원산 상륙으로 시작하면 멋진 장면이 돼요"), on both seas:
 ##   the fleets   destroyers and fast boats of the South's, frigates and fast boats of the North's, going round their stations (BEATS). They
 ##                fire guns and missiles at each other's ships, at aeroplanes, and at units near the shore; one that is done for burns, leans and sinks
 ##   a landing    (land) ships that carry troops go where the sea meets the land by the place (Korea.beach), destroyers with them; the shore is

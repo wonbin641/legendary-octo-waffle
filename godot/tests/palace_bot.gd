@@ -1,5 +1,5 @@
 extends Node
-## Stage 8-1 played through by a bot on its feet, never invincible, to see how hard it is ((다음 버전)). Not a test. Headless, in a minute or so:
+## Stage 8-1 played through by a bot on its feet, never invincible, to see how hard it is (1.117.0). Not a test. Headless, in a minute or so:
 ## godot --headless --path godot res://tests/palace_bot.tscn -- --mode=easy|hard --skill=0..1 --seed=1 [--coins=5] [--secs=1200] [--rush] [--sweep: the square cleared to the last man] [--trace] [--bare: the stage's potions taken away first]
 ## It carries what a player a few stages in has (an AR-7, a helmet, a whole vest) and goes the way anybody would: up the square, through the
 ## great gate, the hall and the stair to him, and after him up the lift. skill: how soon it notices somebody, how fast it turns and how near

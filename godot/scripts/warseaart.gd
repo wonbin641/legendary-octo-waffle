@@ -1,5 +1,5 @@
 class_name WarSeaArt
-## The ships of stage 8's war ((다음 버전), the owner's pick: "상륙작전과 해군"), at a toy's size as the rest of WarArt: each looks to -z, its
+## The ships of stage 8's war (1.117.0, the owner's pick: "상륙작전과 해군"), at a toy's size as the rest of WarArt: each looks to -z, its
 ## waterline on y 0 (what comes ashore stands on y 0). side: 0 the South's (grey), 1 the North's (green-grey). WarArt.mesh makes and keeps them.
 ##   ddg, frig, fast   a destroyer, the North's frigate, a fast boat; ddg_t, frig_t: the gun on the foredeck, which is aimed
 ##   lph, lst          the ships a landing comes from: one with a flat deck and helicopters, two that carry tanks

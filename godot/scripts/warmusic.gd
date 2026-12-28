@@ -1,6 +1,6 @@
 class_name WarMusic
 extends RefCounted
-## Stage 8's music ((다음 버전), the owner's pick: "개전, 총반격, 점령에 맞춰 곡이 바뀌면"), made by tools/make_war_music.py: three songs on one
+## Stage 8's music (1.117.0, the owner's pick: "개전, 총반격, 점령에 맞춰 곡이 바뀌면"), made by tools/make_war_music.py: three songs on one
 ## tune, 120 beats a minute, 32 bars (64 s) each, round and round:
 ##   open  the war begins, till the South's counter-attack; its second layer comes up with how much of the two armies is fighting
 ##   turn  the counter-attack; its second layer once Pyongyang is taken
@@ -23,11 +23,17 @@ var more := 0.0                                 # how much of the second layer
 var hush := 99.0; var fade := 0.0
 var _p := {}; var _bombs := -1
 
-func make() -> void:
+## made when they are first wanted, not as the game starts: on the web they are not there till stage 8's pack has come (StagePack, 1.117.0)
+func have() -> bool:
+	if not _p.is_empty(): return true
+	if not ResourceLoader.exists(Music.DIR + "w_open.ogg"): return false
 	for c: String in SONGS: _p[c] = (SONGS[c] as Array).map(func(s: String) -> AudioStreamPlayer: return Music._player(s, true))
-func players() -> Array: return _p.open + _p.turn + _p.win
+	var st := players().map(func(q: AudioStreamPlayer) -> AudioStream: return q.stream); Snd.music_loops(st); Snd.music_together(st); return true
+func players(make := false) -> Array:
+	if make: have()
+	return [] if _p.is_empty() else _p.open + _p.turn + _p.win
 func heard() -> Array:
-	var l := []; for c: String in SONGS: for i in SONGS[c].size(): if _p[c][i].playing: l.push_back(SONGS[c][i])
+	var l := []; for c: String in _p: for i in SONGS[c].size(): if _p[c][i].playing: l.push_back(SONGS[c][i])
 	return l
 func state() -> Dictionary: return {"on": on, "cue": cue, "at": at, "k": k.duplicate(), "more": more, "fade": fade, "hush": quiet()}
 
@@ -48,6 +54,7 @@ func step(dt: float, env: float, ctx: Dictionary) -> void:
 	if want == "":
 		if not on: return
 		fade = move_toward(fade, 0.0, env / LEFT); if fade <= 0.0: stop(); return
+	elif not have(): return
 	elif not on: on = true; fade = 1.0; _bombs = int(ctx.get("bombs", 0)); _start(want, 0.0)
 	else: fade = move_toward(fade, 1.0, env / LEFT)
 	var was := at; at += dt

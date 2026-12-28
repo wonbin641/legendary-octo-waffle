@@ -118,7 +118,7 @@ var _lobby: AudioStreamPlayer; var _leadin: AudioStreamPlayer; var _shot: Array[
 var queen := QueenMusic.new()   # 4-2's queen bee: her ways' own music (queenmusic.gd, 1.102.0)
 var final := FinalMusic.new()   # 최종장's: its film's, its fight's three stems, its ends' (final/finalmusic.gd, 1.110.0)
 var final2 := FinalMusic.new(2)   # 최종장2's
-var war := WarMusic.new()       # stage 8's war: the outbreak, the counter-attack, the end (warmusic.gd, (다음 버전))
+var war := WarMusic.new()       # stage 8's war: the outbreak, the counter-attack, the end (warmusic.gd, 1.117.0)
 var _streams := {}
 var _db := {}                # player -> the volume last set (fewer calls into the web's audio)
 var _pitch_set := 1.0
@@ -294,7 +294,7 @@ func _ready() -> void:
 	_s_call = _player("s_call", false)
 	for i in 2:
 		var p := AudioStreamPlayer.new(); p.bus = "Music"; add_child(p); _shot.push_back(p)
-	queen.make(); war.make()
+	queen.make()
 	for k in LAYERS: level[k] = 0.0
 	# stage 5-3's waltz: its two sets' twelve layers, its lead-in, four for its one-offs, the doll's hum (her set's music box)
 	for s: String in _l:
@@ -311,12 +311,12 @@ func _ready() -> void:
 	for s: String in R_SETS: realm.append_array(_r[s])
 	var village: Array = _z.z.values() + _z.zh.values() + [_z_wind]
 	var savanna: Array = _s[0].values()
-	for p: AudioStreamPlayer in _n.values() + _o.values() + [_lobby] + realm + [_y_song] + living + village + savanna + war.players():
+	for p: AudioStreamPlayer in _n.values() + _o.values() + [_lobby] + realm + [_y_song] + living + village + savanna:
 		if p.stream != null: loops.push_back(p.stream)
 	if _stream("l_lobby", true) != null: loops.push_back(_stream("l_lobby", true))   # (the living room's briefing: the same player, its own box)
 	Snd.music_loops(loops)
 	var together := []
-	for p: AudioStreamPlayer in _n.values() + _o.values() + [_leadin] + realm + living + [_l_lead] + village + savanna + [_s_call] + war.players():
+	for p: AudioStreamPlayer in _n.values() + _o.values() + [_leadin] + realm + living + [_l_lead] + village + savanna + [_s_call]:
 		if p.stream != null: together.push_back(p.stream)
 	lead = Snd.music_together(together)
 
@@ -379,7 +379,7 @@ func _set_of(wm: String) -> Array:
 		"queen": return queen.players()
 		"final": return final.players(_warm_is == "final")
 		"final2": return final2.players(_warm_is == "final2")
-		"war": return war.players()
+		"war": return war.players(_warm_is == "war")
 	return _r.get(wm, [])
 func _warm_set(wm: String, list := []) -> void:   # (list: only these of it, for now)
 	if _warm_is != wm:

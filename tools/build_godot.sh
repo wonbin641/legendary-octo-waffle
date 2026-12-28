@@ -5,8 +5,9 @@
 #                          12 MB씩 나눠 g1_103_0-1.wasm, g1_103_0-2.wasm … 처럼 버전을 단 이름으로 (아티팩트는 파일 하나에 15 MB까지,
 #                          .pck 형식은 받지 않습니다). 페이지가 받으면서 이어 붙이고 풀어 Godot에 넘깁니다.
 #                          페이지의 claude:search 줄은 아티팩트 서버가 바라는 짧은 설명입니다(1.100.0; 게임이 달라지면 고침)
-#                          최종장의 묶음(final.pck, 1.110.0)도 같은 방법으로 나눠 f1a2b3c4d-1.wasm …으로 둡니다. 이름의 여덟 글자는
-#                          그 묶음의 해시라, 최종장의 모델이나 소리가 바뀌지 않은 버전에서는 이름도 내용도 그대로입니다(다시 올리지 않아도 됨)
+#                          따로 받는 묶음들(최종장의 final.pck, 1.110.0; 스테이지 8의 korea.pck와 2-2 거인의 giant.pck, 1.117.0)도 같은 방법으로
+#                          나눠 f1a2b3c4d-1.wasm …으로 둡니다. 이름의 여덟 글자는 그 묶음의 해시라, 그 안의 모델이나 소리가 바뀌지 않은
+#                          버전에서는 이름도 내용도 그대로입니다(다시 올리지 않아도 됨)
 # 마이작에 올리던 판은 1.104.1이 마지막이고, 만들던 스크립트도 1.109.0 뒤(12월 26일)에 지웠습니다(이 판의 주인이 정함, C-31).
 set -e
 ROOT=$(cd "$(dirname "$0")/.." && pwd); G=${GODOT:-godot}
@@ -25,12 +26,13 @@ rm -rf "$ROOT/godot/.godot"
 "$G" --headless --path "$ROOT/godot" --export-release Web "$OUT/index.html" > "$ROOT/build/godot-export.log" 2>&1
 [ -s "$OUT/index.pck" ] && [ -s "$OUT/index.wasm" ] || { echo "export failed, see build/godot-export.log"; exit 1; }
 python3 -I "$ROOT/tools/release/pack.py" sort "$OUT/index.pck"   # (the same pack on every machine: 1.102.0, see there)
-# the final chapter's own files, a pack of their own that the game fetches when it is wanted: with them in it index.pck would be over
-# the 100 MiB GitHub takes in one file (1.110.0, scripts/final/finalpack.gd)
-GODOT="$G" "$ROOT/tools/final_pack.sh" "$OUT/final.pck"
+# what the final chapter, stage 8 and stage 2-2 have of their own, in packs that the game fetches as they are begun: with them in it index.pck
+# would be over the 100 MiB GitHub takes in one file (1.110.0, 1.117.0: scripts/packlist.gd, scripts/stagepack.gd)
+GODOT="$G" "$ROOT/tools/stage_packs.sh" "$OUT"; OWN=$(cd "$OUT" && ls *.pck | grep -v '^index\.pck$')
+[ "$(wc -c < "$OUT/index.pck")" -le 104857600 ] || { echo "index.pck is over the 100 MiB GitHub takes in one file: give something big a pack of its own (scripts/packlist.gd)"; exit 1; }
 # GitHub Pages: the engine file only changes with the Godot version, so it is copied only when it differs
 # (index.png is the page's icon: the page asks for it, and without it every visit logged a 404)
-for f in index.html index.js index.pck final.pck index.png index.audio.worklet.js index.audio.position.worklet.js index.wasm; do cmp -s "$OUT/$f" "$SITE/$f" || cp "$OUT/$f" "$SITE/$f"; done
+for f in index.html index.js index.pck $OWN index.png index.audio.worklet.js index.audio.position.worklet.js index.wasm; do cmp -s "$OUT/$f" "$SITE/$f" || cp "$OUT/$f" "$SITE/$f"; done
 # the artifact
 cp "$OUT/index.js" "$OUT/index.audio.worklet.js" "$OUT/index.audio.position.worklet.js" "$ART/"
 gzip -9 -n -c "$OUT/index.wasm" > "$ART/engine.wasm"
@@ -50,9 +52,12 @@ cut_up() {
 gzip -9 -n -c "$OUT/index.pck" > "$ART/game.gz"; cut_up "$ART/game.gz" "$ART/part"
 PARTS=""; n=0
 for p in "$ART"/part*; do n=$((n+1)); name=game.wasm; [ $n -gt 1 ] && name=game$n.wasm; mv "$p" "$ART/$name"; PARTS="$PARTS${PARTS:+, }'$name'"; done
-gzip -9 -n -c "$OUT/final.pck" > "$ART/final.gz"; H=f$(sha256sum < "$OUT/final.pck" | cut -c1-8); cut_up "$ART/final.gz" "$ART/fpart"
-FINAL=""; n=0; FSIZE=$(wc -c < "$OUT/final.pck")
-for p in "$ART"/fpart*; do n=$((n+1)); mv "$p" "$ART/$H-$n.wasm"; FINAL="$FINAL${FINAL:+, }'$H-$n.wasm'"; done
+PACKS=""
+for k in $OWN; do   # (the packs of their own: {'final.pck': [[its parts], its size], ...})
+  gzip -9 -n -c "$OUT/$k" > "$ART/own.gz"; H=f$(sha256sum < "$OUT/$k" | cut -c1-8); cut_up "$ART/own.gz" "$ART/fpart"; L=""; n=0
+  for p in "$ART"/fpart*; do n=$((n+1)); mv "$p" "$ART/$H-$n.wasm"; L="$L${L:+, }'$H-$n.wasm'"; done
+  PACKS="$PACKS${PACKS:+, }'$k': [[$L], $(wc -c < "$OUT/$k")]"
+done
 CFG=$(grep -o 'const GODOT_CONFIG = {.*};' "$OUT/index.html" || true)
 [ -n "$CFG" ] || { echo "no GODOT_CONFIG in $OUT/index.html (has Godot's web page changed?): the artifact cannot be made"; exit 1; }
 cat > "$ART/index.html" <<HTML
@@ -71,9 +76,9 @@ canvas { display: block; width: 100vw; height: 100vh; outline: none; }
 // the engine and the game data are stored gzipped under other names, the game data cut in parts (an artifact's file
 // holds at most 15 MB): hand Godot the files it asks for, joined and unpacked as they arrive
 const realFetch = window.fetch.bind(window);
-const PARTS = [$PARTS], FINAL = [$FINAL], FINAL_SIZE = $FSIZE;
+const PARTS = [$PARTS], PACKS = {$PACKS};
 const unzip = (body) => body.pipeThrough(new DecompressionStream('gzip'));
-// the parts one after another, as one stream; all asked for at once, or (the final chapter's, fetched in the middle of the game) one by one
+// the parts one after another, as one stream; all asked for at once, or (a stage's own pack, fetched in the middle of the game) one by one
 const join = (names, ask, all) => {
   const got = all ? names.map((n) => ask(n)) : null; let i = 0, rd = null;
   return new ReadableStream({ async pull(c) {
@@ -96,7 +101,7 @@ window.fetch = async (u, o) => {
     return new Response(unzip(r.body), { headers: { 'Content-Type': 'application/wasm' } });
   }
   if (/index\\.pck(\\?|\$)/.test(url)) return new Response(unzip(join(PARTS, realFetch, true)));
-  if (/^final\\.pck\$/.test(url)) return new Response(unzip(join(FINAL, (n) => realFetch(n, o), false)), { headers: { 'Content-Length': FINAL_SIZE } });
+  if (Object.hasOwn(PACKS, url)) return new Response(unzip(join(PACKS[url][0], (n) => realFetch(n, o), false)), { headers: { 'Content-Length': PACKS[url][1] } });
   return realFetch(u, o);
 };
 </script>

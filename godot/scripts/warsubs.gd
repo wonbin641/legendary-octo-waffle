@@ -1,6 +1,6 @@
 class_name WarSubs
 extends RefCounted
-## The captions of a film of stage 8's war ((다음 버전), the owner's pick: "자막과 날짜 · 개전 3일째, 평양 외곽 같은 영화 자막"), shown when the desk is
+## The captions of a film of stage 8's war (1.117.0, the owner's pick: "자막과 날짜 · 개전 3일째, 평양 외곽 같은 영화 자막"), shown when the desk is
 ## put away (WarUi.framed), so they are in the film file too:
 ##   the card   low on the left, a letter at a time: the day of the war and the place the camera is at, as the picture cuts to another place
 ##   the line   low in the middle: what has just happened (War.tale)

@@ -1,5 +1,5 @@
 extends Node
-## 스테이지 8과 8-1이 얼마나 빨리 그려지는지 재는 장면(시험이 아님, (다음 버전)). 진짜 창에서 게임을 켜고, 자리마다 몇 초씩 게임이 스스로 도는 프레임을 하나하나 잰다.
+## 스테이지 8과 8-1이 얼마나 빨리 그려지는지 재는 장면(시험이 아님, 1.117.0). 진짜 창에서 게임을 켜고, 자리마다 몇 초씩 게임이 스스로 도는 프레임을 하나하나 잰다.
 ## 기준은 CLAUDE.md의 "그래픽의 목표와 화질 기준": 1920 × 1080 창, 144Hz(한 프레임 6.9 ms), 붐벼도 120 아래로 내려가지 않는 것.
 ##   godot --rendering-driver vulkan --resolution 1920x1080 --path godot res://tests/stage8_speed.tscn -- what=palace levels=good,high secs=4
 ##   낮음은 게임이 가벼운 렌더러로 그리므로: godot --rendering-driver opengl3 ... levels=low

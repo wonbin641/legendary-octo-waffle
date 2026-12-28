@@ -714,7 +714,7 @@ func _chief() -> void:
 	b.hp = b.max_hp * (float(P.lines[1]) - 0.01); main.tick(DT); b.hp = b.max_hp * (float(P.lines[2]) - 0.01); main.tick(DT); same("...and so many come down to him the second time", nums(turn("낙하산병", 2))[1], f.planes[-1].all if not f.planes.is_empty() else -1, 0.0)
 	Store.save.mode = "hard"; Store.save.top = "hard"
 
-# ---------------- stage 8-1 ((다음 버전)) ----------------
+# ---------------- stage 8-1 (1.117.0) ----------------
 func _kim() -> void:
 	go(Store.ST_PALACE, false); var W: Palace = main.world.palace; yes("he is the boss there", b != null and b == W.boss); if b == null: return
 	var men := func(up: bool) -> Array: return en.list.filter(func(e) -> bool: return e != b and e.alive and (e.pos.y > 500.0 if up else (e.pos.y > Palace.F2 - 0.1 and absf(e.pos.x) < 50.0 and e.pos.z < -74.0 and e.pos.z > -150.0))).map(func(e) -> float: return float(e.max_hp))

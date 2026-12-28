@@ -1,6 +1,6 @@
 class_name WarTown
 extends Node3D
-## The towns of stage 8's map and how they come down ((다음 버전), the owner's: "건물이 부서지는 것도 있어야되"). Every building is stacked of
+## The towns of stage 8's map and how they come down (1.117.0, the owner's: "건물이 부서지는 것도 있어야되"). Every building is stacked of
 ## pieces (eight round a hollow, storey upon storey), all in one multimesh. A burst knocks out the pieces within its reach; what then
 ## has nothing under it falls, and a storey with too little left gives way with all that stood on it. What falls tumbles, strikes
 ## the ground, stays there as rubble, and leaves smoke and fire. A tall landmark topples over whole and breaks along its length; a

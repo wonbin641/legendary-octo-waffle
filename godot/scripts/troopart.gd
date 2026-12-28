@@ -1,5 +1,5 @@
 class_name TroopArt
-## The soldiers and guards of stage 8's two new places ((다음 버전), the owner's: the palace, and the 내무반 "주인공과 다른 군인들이
+## The soldiers and guards of stage 8's two new places (1.117.0, the owner's: the palace, and the 내무반 "주인공과 다른 군인들이
 ## 사는곳"): the hero's own body (HeroArt: its bones, its head, its way of moving) in other clothes. The North's palace guard: olive
 ## dress, a peaked cap with its red band, a white belt with a strap over the shoulder. The South's: field dress, or the grey
 ## T-shirt of the barracks. And the rifles they carry, made of ArtKit shapes.

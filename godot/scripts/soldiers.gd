@@ -1,6 +1,6 @@
 class_name Soldiers
 extends RefCounted
-## Stage 8's hundred soldiers ((다음 버전), the owner's: eighty men and twenty women, each with a name and a story of some
+## Stage 8's hundred soldiers (1.117.0, the owner's: eighty men and twenty women, each with a name and a story of some
 ## 500 letters). All made up. They were written for the browser's stage 8 and are kept in data/soldiers.json, not in a
 ## script: the toy font has to hold every 한글 letter the scripts have (run.gd's _hand_font), and the stories would swell it.
 ## Draw them with the body font (ui.f_body), which has all of their letters, but no 한자.

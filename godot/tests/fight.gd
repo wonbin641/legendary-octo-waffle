@@ -474,7 +474,7 @@ func _raid_keys() -> void:
 		on.all(func(q): return q), on)
 	main.command("menu")
 
-## stage 8 ((다음 버전)): begun from the menu's own word, the war goes on by itself; the desk's keys and the mouse through the game's own
+## stage 8 (1.117.0): begun from the menu's own word, the war goes on by itself; the desk's keys and the mouse through the game's own
 ## input: a bomb put down where the mouse is pressed, the camera flown with W, the war stopped, the picture cleared; the pause holds it, and out to
 ## the menu and into another stage nothing of it is left on
 func _war_run() -> void:
@@ -495,7 +495,7 @@ func _war_run() -> void:
 	_tap(KEY_7); D.turn_to("scene"); for t: String in ["날씨 맑음", "날씨 비"]: for q: Button in D._bar.find_children("*", "Button", true, false): if q.text == t: q.pressed.emit(); break
 	_tap(KEY_H); for i in 300: main._process(DT); D._pic.queue_redraw()
 	check("7 and a press by the sea send a landing fleet; the desk's button brings the snow; the picture cleared, the film's card is up over it", tool == "land" and W.sea.landings.any(func(l: WarSea.Landing) -> bool: return l.side == 0) and D.weather == "snow" and D.sky.snow > 0.3 and D.subs.place != "" and D.frame == 1, [tool, W.sea.landings.size(), D.weather, D.sky.snow, D.subs.place, D.frame]); _tap(KEY_H); _tap(KEY_H)
-	# the end asked for with the desk's own button, and the music of it, as Main tells it ((다음 버전))
+	# the end asked for with the desk's own button, and the music of it, as Main tells it (1.117.0)
 	var songs := [Music.war.cue]; D.turn_to("scene"); for q: Button in D._bar.find_children("*", "Button", true, false): if q.text == "결말 보기": q.pressed.emit()
 	for i in 200: main._process(DT); Music.update(DT, main.music_ctx(DT), DT)
 	songs.append_array([Music.war.cue, Music.war.heard(), Music.what]); check("the desk's 결말 보기: the war is over at once, the parade out in Pyongyang and the camera on the end, its song begun after the outbreak's", W.over == 0 and W.win.on and W.win.gone > 0.5 and songs == ["open", "win", ["w_win"], "war"], [W.over, W.win.on, W.win.gone, D.wc.mode, songs])
@@ -503,7 +503,7 @@ func _war_run() -> void:
 	check("out to the menu the desk is gone, and stage 1 after it is a fight as ever", out == ["menu", false, true] and main.state == "playing" and main.enemies.list.size() == 100 and main.world.korea == null, [out, main.state, main.enemies.list.size()])
 	main.command("menu")
 
-## stage 8's roster through the game's own keys ((다음 버전), KoreaUi): T stops the war on whoever leads the unit in the middle of the picture,
+## stage 8's roster through the game's own keys (1.117.0, KoreaUi): T stops the war on whoever leads the unit in the middle of the picture,
 ## and T, Esc or 닫기 goes back to it; from the pause Esc goes to the pause
 func _roster_keys() -> void:
 	main.command("start 27"); main.tick(DT); var K: KoreaUi = main.ui.korea_ui; var D: WarUi = main.war_ui; var W: War = D.war; var got := []; var u: War.Unit = W.units[130]
@@ -1723,7 +1723,7 @@ func _ground_fight() -> void:
 	check("in the next stage nothing of it is left: no field, its loops silent, nobody crouches", main.world.field == null and not loud and not main.player.may_duck and f.sk == null and main.state == "playing", [main.world.field == null, loud, main.player.may_duck, f.sk == null, main.state])
 	main.command("menu")
 
-## 8-1 ((다음 버전)) from its briefing to the result sheet, by the keys: the look over the palace skipped; W held from the square to his throne; his health
+## 8-1 (1.117.0) from its briefing to the result sheet, by the keys: the look over the palace skipped; W held from the square to his throne; his health
 ## halved, the lift behind the throne to the deck; he falls, and the film of the land taken, and the sheet; and played again
 func _palace_run() -> void:
 	main.command("start 28 intro"); var begun := [main.state, main.cut.kind()]; for i in 40: main._cut_step(DT)
@@ -1745,7 +1745,7 @@ func _palace_run() -> void:
 	check("played again it is the palace as it was, and stage 1 after it a fight as ever", again == ["playing", true, true, 57, "throne"] and main.state == "playing" and main.enemies.list.size() == 100 and main.world.palace == null and is_equal_approx(main.cam.far, World.FAR), [again, main.state, main.enemies.list.size(), main.cam.far])
 	main.command("menu")
 
-## 8-2 ((다음 버전)): in by the menu's own way, a walk down the room, E by one of them, and out again
+## 8-2 (1.117.0): in by the menu's own way, a walk down the room, E by one of them, and out again
 func _home_run() -> void:
 	main.command("start 29"); var H: Barracks = main.world.barracks; var pl: Player = main.player; pl.yaw = 0.0; var from := pl.pos; _key(KEY_W, true); for i in roundi(4.0 / DT): main.tick(DT)
 	_key(KEY_W, false); var walked := from.z - pl.pos.z; var m: Barracks.Man = H.men[0]; pl.pos = Vector3(m.at.x - signf(m.at.x) * 1.2, 0, m.at.z); _frames(4); var n := H.near; var was := n.said if n != null else -1; _tap(KEY_E); _frames(2)

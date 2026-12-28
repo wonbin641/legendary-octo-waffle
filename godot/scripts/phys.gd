@@ -26,7 +26,7 @@ var PIT = null  # {x0, x1, z0, z1, y} or null
 ## the ground's own heights, where a stage has hills and hollows (최종장2, 1.110.0): FieldLand, or null and flat
 var land: FieldLand = null
 var nav_mask: Callable = Callable()
-## the height of the floor the ways are found on: the ground, or a floor far over it while you are up there (8-1's deck, (다음 버전): Palace._level)
+## the height of the floor the ways are found on: the ground, or a floor far over it while you are up there (8-1's deck, 1.117.0: Palace._level)
 var nav_floor := 0.0
 
 func set_world_size(half: float) -> void:
@@ -102,7 +102,7 @@ func occupied(minx: float, minz: float, maxx: float, maxz: float, m: float) -> b
 ## A head against a ceiling is the same (1.107.0): held at the ceiling less its height, a body came out of the rounding just inside the
 ## ceiling's box, and its next step was pushed out of that box's far side. In the ship (4-1 to 4-3) that threw you through the walls,
 ## out over its roof: on the demon's wings, and until then with the jetpack
-## ((다음 버전): the palace's square is 350 m each way, where the rounding is four times that; a wider margin there)
+## (1.117.0: the palace's square is 350 m each way, where the rounding is four times that; a wider margin there)
 var TOUCH := 1e-5
 
 ## (this and ground_at and ceil_at walk the index's cells themselves, in query_near's order, rather than gather a list first. The

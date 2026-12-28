@@ -1,6 +1,6 @@
 class_name WarNuke
 extends Node3D
-## A nuclear explosion on stage 8's map ((다음 버전), the owner's: "핵폭탄과 핵폭발 시뮬레이션도 돌려야하니까"). What it does goes by the
+## A nuclear explosion on stage 8's map (1.117.0, the owner's: "핵폭탄과 핵폭발 시뮬레이션도 돌려야하니까"). What it does goes by the
 ## known rules of thumb, the yield in kilotons: how far 5 psi reaches (what brings ordinary buildings down) and 1 psi, both by its
 ## cube root, the heat by its 0.41th power; a burst up in the air reaches farther and digs no crater, one on the ground throws up
 ## earth that comes down again as fallout, downwind. A metre of this map is 2.5 km of the country, so a true one would be a dot:

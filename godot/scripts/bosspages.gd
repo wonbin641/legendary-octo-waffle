@@ -405,7 +405,7 @@ static func _chief() -> Dictionary:
 			["약점", "머리입니다. 헤드샷으로 쓰러뜨리면 돈을 1.5배 받습니다."],
 			["쓰러뜨리면", "보물상자를 떨어뜨립니다. 상자를 열고 깃대에 태극기를 올리면 되찾은 것입니다."]]}
 
-# ---------------- stage 8-1 ((다음 버전)) ----------------
+# ---------------- stage 8-1 (1.117.0) ----------------
 static func _kim() -> Dictionary:
 	var B: Dictionary = Game.BOSS[Store.ST_PALACE]; var K: Dictionary = Enemies.KITS[B.kit]; var G: Array = Enemies.BURST[B.kit]; var U := Enemies.BOSS_GUN; var far := _f(Palace.F3)
 	return {"name": B.name, "boss": 1, "st": ["8-1"], "hp": B.hp, "lines": [1.0, Palace.FLEE, 0.0], "phases": ["옥좌의 방", "전망대"],

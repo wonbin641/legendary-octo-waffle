@@ -1,5 +1,5 @@
 extends Node3D
-## 주석궁과 내무반, 거기 사람들을 눈으로 보는 장면(시험이 아님, (다음 버전)).
+## 주석궁과 내무반, 거기 사람들을 눈으로 보는 장면(시험이 아님, 1.117.0).
 ##   godot --rendering-driver vulkan --resolution 960x640 --path godot res://tests/palace_show.tscn -- out=/tmp/x.png what=leader "do=0,1.2,-3.4,0;..."
 ## what=body kind=leader|guard|rok1.. pose=stand|aim|walk|fall|bare  look="yaw,높이,거리,보는 높이,화각;..."   what=statue who=il|un   what=map stage=28 cams="x,y,z,yaw,pitch,fov;..."(+t:초)
 ## what=map의 cams에는 이것도: p:x,y,z,yaw 나를 세움, t:초 싸움을 돌림, s:초 지금 하는 것(컷씬, 결과 뒤)을 돌림, shot 내 눈으로 찍음, m:이름 그리는 시간을 잼, k:식 식을 셈("main", 예: main.world.palace._flee(); self.inv(main)이면 무엇이 무거운지), c:명령 Main.command

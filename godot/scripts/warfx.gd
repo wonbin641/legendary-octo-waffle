@@ -1,6 +1,6 @@
 class_name WarFx
 extends Node3D
-## The smoke, fire and dust of stage 8's war, its tracers and sparks, and the light of its bursts ((다음 버전)). Everything here is told
+## The smoke, fire and dust of stage 8's war, its tracers and sparks, and the light of its bursts (1.117.0). Everything here is told
 ## once, as it begins, and the graphics card moves it from then on by the war's own clock (`now`: slow motion and a pause hold it
 ## too): a puff is a ball that swells, drifts, cools and is eaten away by noise, solid to the eye, so that hundreds of them need
 ## no sorting; a streak is a shot's light or a spark. The places are taken in turn, the oldest first.

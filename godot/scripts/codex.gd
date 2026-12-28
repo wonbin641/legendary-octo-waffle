@@ -160,7 +160,7 @@ static func foes() -> Array:
 		{"st": ["1-2"], "boss": 1, "more": "armed", "name": B5.name, "hp": n(B5.hp), "speed": slow, "arms": "기관총", "dmg": "한 발 10 · 12~18발 연사", "trait": "보스 · 처치하면 보물상자", "skill": "긴 연사", "pay": 20000},
 		# stage 1-3: the man of two light-sabers, alone (1.107.0, Duel)
 		{"st": ["1-3"], "boss": 1, "more": "duelist", "name": Game.BOSS[24].name, "hp": n(Game.BOSS[24].hp), "speed": "걷기 2.3~2.7 m/s · 달리기 " + ms(K.duel.run), "arms": "파란 광선검 두 자루", "dmg": "번갈아 베기 한 번에 " + n(Duel.MOVES.twin.dmg) + " · 함께 내려 베기 " + n(Duel.MOVES.cross.dmg) + " · 스쳐 가는 돌진 " + n(Duel.MOVES.rush.dmg) + " · 회전 베기 " + n(Duel.MOVES.whirl.dmg), "trait": "보스 · 키 2.2 m · 부하 없이 혼자 · 여기서는 1-1에서 얻은 광선검만 씀 · 보물상자", "skill": "노란 신호의 번갈아 베기는 막기, 닿기 직전에 막으면 받아쳐서 휘청거림 · 빨간 신호는 막을 수 없어 피하기 · 두 검을 엇갈려 내 베기를 막음 · 체력 절반부터 빨라지고 회전 베기를 더함", "pay": 20000},
-		# stage 8-1 ((다음 버전)): the palace's guard, and Kim
+		# stage 8-1 (1.117.0): the palace's guard, and Kim
 		{"st": ["8-1"], "name": "호위병", "hp": "100 · 전망대의 여섯 명은 130", "speed": thug, "arms": "돌격소총 · 기관단총", "dmg": "한 발 11 · 3~5발 점사", "trait": "광장, 대전, 양쪽 날개, 옥좌의 방에 56명 · 김정은이 쓰러지면 총을 버리고 손을 듦", "skill": "없음", "pay": 1000},
 		{"st": ["8-1"], "boss": 1, "more": "kim", "name": Game.BOSS[Store.ST_PALACE].name, "hp": n(Game.BOSS[Store.ST_PALACE].hp), "speed": slow, "arms": "황금 데저트 이글", "dmg": "한 발 " + n(45 * float(Game.BOSS[Store.ST_PALACE].dmgMul)), "trait": "보스 · 옥좌의 방에서 기다림 · 쓰러지면 북한이 항복하고 모든 국토가 점령됨 (보물상자 없음)", "skill": "체력 절반에서 연막을 치고 560 m 전망대로 달아남 · 호위병 여섯 명이 더 나옴", "pay": 20000},
 		# stage 2: zombies (no health there: a bite infects, a dash poisons)
@@ -325,7 +325,7 @@ static func foes() -> Array:
 			"dmg": "창 " + num(IQ.lance) + " + " + HOT + " · 낙인 " + num(IQ.brand) + " (반경 " + num(IQ.brand_r) + " m, " + num(IQ.brand_fuse) + "초 뒤) · 부채 " + num(IQ.fan_dmg) + " × " + str(int(IQ.fan_n)) + "발 × " + str(int(IQ.fan_waves)) + "번 · 사슬 휘두르기 " + num(IQ.sweep_dmg) + " + 밀쳐냄 + " + HOT,
 			"trait": "보스 · 북쪽 회랑에서 내려다보다가 " + num(IQ.rouse) + " m 안으로 다가가거나 맞거나 용암 조석이 오면 깨어남 · 처치하면 보물상자",
 			"skill": "심판의 창 세 발 (각각 붉은 선 " + num(IQ.lance_aim) + "초) · 낙인 셋 · 임프 소환 (" + str(int(IQ.imps[0])) + "마리씩 " + num(IQ.call[0]) + "초마다; 돈과 처치 수 없음) · " + pct.call(IQ.p2) + ": 첨탑과 회랑의 횃대를 오가며 화염 부채 · " + pct.call(IQ.p3) + ": 용암을 불러 올리고 제단으로 내려와 " + num(IQ.rage) + "배 빨라지고, " + num(IQ.sweep_r) + " m 안이면 사슬 휘두르기", "pay": int(FK.inquisitor.money) * 20}),
-		# stage 8, the war ((다음 버전)): what fights it is a unit at a time (War.KIND), and in the air (WarAir.KIND)
+		# stage 8, the war (1.117.0): what fights it is a unit at a time (War.KIND), and in the air (WarAir.KIND)
 		war.call("inf", "소총 · 대전차 로켓", "여섯 명이 한 부대 · 도시를 차지함 · 약해지면 가까운 도시로 물러나 다시 모임"),
 		war.call("tank", "전차포", "세 대가 한 부대 · 도시를 차지함 · 철책을 밀고 지나감"),
 		war.call("spg", "곡사포", "두 대 · 전선 뒤에서 언덕 너머로 쏨"),

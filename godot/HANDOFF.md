@@ -274,6 +274,7 @@ counts_1_97_0: {run: 402, aim: 47, touch: 19, web_sound: 48, final_run: 1335}   
 counts_1_98_0: {run: 417, aim: 47, touch: 19, web_sound: 48, final_run: 1335}   # 스테이지 3 의 코뿔소 run 14 (rhino) 와 하늘 run 1 (sky) 더함; 관련 묶음만 돌림 (417 은 셈으로 낸 수)
 counts_1_99_0: {run: 410, aim: 47, touch: 19, web_sound: 48, final_run: 1364}   # 스테이지 3 의 얼룩말 run 13 (zebra), 동물의 피 run 9 (blood), 코뿔소의 걸음 run 1 (rhino) 더함, 예전 얼룩말의 모양을 보던 최종 1 지움, 50번을 채운 30 (1.77.1 의 화염방사기 1, 1.78.0 의 4-1, 1.80.0 의 코인 등) 을 최종으로 옮김; run 은 통째로 돌림 (410, 12월 23일)
 counts_1_99_1: {run: 410, aim: 48, touch: 19, web_sound: 48, final_run: 1366}   # 하늘과 3-1 의 먼 산 run 2 (sky) · aim 1 (sky; vulkan 으로도 따로) 더함, run 2 (roomlook 1, coin 1) 를 최종으로 옮김; run 과 aim 을 통째로 돌림 (aim 719 s, LIMIT_S 900)
+counts_1_117_0: {run: 1133쯤, coop_check: 87, coop_relay: 19, final_run: 1578}   # 관련 시험만 (117 은 10 의 배수가 아님). run 은 스테이지 8 의 155 (korea 124, palace 19, barracks 12) 와 ascreens 1 을 더함; 셈으로 낸 수
 counts_1_116_1: {run: 977, coop_check: 87, coop_relay: 19, final_run: 1578}   # 관련 시험만. run 은 coopunseen 3 을 더함
 counts_1_116_0: {run: 974, coop_check: 87, coop_relay: 19, final_run: 1578}   # 관련 시험만 (116 은 10 의 배수가 아님). coop_check 는 이야기 스물다섯 (6-A, 6-2 를 더함); run 은 coophost 7 을 더함
 counts_1_115_0: {run: 967, coop_check: 79, coop_relay: 19, final_run: 1578}   # 관련 시험만 (115 는 10 의 배수가 아님). coop_check 는 이야기 스물셋 (6-1, 6-B 를 더함); run 은 협동 검사와 lonepuff 를 더하고 둘을 최종으로 옮겨 8 늘어남
@@ -344,7 +345,7 @@ sizes_1_106_0: {setup_exe: 124640032, index_pck: 93084984, artifact_MiB: 94.9}  
 sizes_1_103_0: {setup_exe: 112956570, index_pck: 91509244, myzak_zip: 97673082, artifact_MiB: 93.4}   # (1.105.0 부터 마이작 ZIP 을 만들지 않아 그 한도 100 MB 는 상관없음)
 sizes_1_102_0: {setup_exe: 111611715, index_pck: 90014744, myzak_zip: 96329619, artifact_MiB: 92.1}   # 크기를 줄인 길은 README '묶음의 크기'
 sizes_1_101_0: {setup_exe: 81660197, index_pck: 59591500, myzak_zip: 66322535, artifact_MiB: 63.5}   # 1.100.1 은 80601728, 58335808, 65233229, 62.4; 1.100.0 은 80602124 (릴리스의 것), 58335776, 65233274; 1.99.1 은 71280373, 48652700, 55789761
-sizes_limit: "GitHub 은 파일 하나가 100 MiB(104,857,600) 를 넘으면 push 를 거절함; 아티팩트는 한 번에 64 MiB 까지 (넘으면 바뀌지 않은 engine.wasm 을 빼거나 두 번에 나눠 올림). 1.102.0 에 보조 세션 여섯을 모두 합침: 모델·구운 빛의 .res 를 한 덩어리로 묶고 (tools/pack_res.sh, 모델을 만들거나 빛을 구운 뒤 돌림) 최종장의 모델·그림·소리·음악은 1.110.0 부터 설치 파일과 앱에는 들어가고, 웹판만 따로 받음 (final.pck, tools/final_pack.sh, FinalPack.OWN = \"Web\" 의 exclude_filter; run.gd _packs 가 봄). 아껴 둔 것: 큰 그림 열 장의 lossy_quality 0.94 → 0.90 이면 3 MB 쯤. 저장소 전체는 6.4 GB (12월 26일, gh api repos/… .size; 12월 23일에는 5.2; GitHub 의 권장은 5 GB 아래, 많아야 10 GB). 거의 모두 지난 버전의 기록이고, 줄이는 법은 README 'GitHub 용량과 지난 기록' (C-31). 설치 파일은 1.100.1 부터 저장소에 넣지 않으므로 (아래 releases) 내놓을 때마다 웹판(index.pck)만큼, 60 MB 쯤만 늘어남. Setup.exe 는 릴리스에 있으니 100 MiB 를 넘어도 됨 (릴리스의 파일은 2 GiB 까지); 이제 먼저 차는 것은 index.pck (push 의 100 MiB)"
+sizes_limit: "GitHub 은 파일 하나가 100 MiB(104,857,600) 를 넘으면 push 를 거절함; 아티팩트는 한 번에 64 MiB 까지 (넘으면 바뀌지 않은 engine.wasm 을 빼거나 두 번에 나눠 올림). 1.102.0 에 보조 세션 여섯을 모두 합침: 모델·구운 빛의 .res 를 한 덩어리로 묶고 (tools/pack_res.sh, 모델을 만들거나 빛을 구운 뒤 돌림) 최종장의 모델·그림·소리·음악은 1.110.0 부터 설치 파일과 앱에는 들어가고, 웹판만 따로 받음 (final.pck). 1.117.0 부터 스테이지 8·8-1 (korea.pck) 과 2-2 의 거인 (giant.pck) 도 (tools/stage_packs.sh, scripts/packlist.gd 의 표 = \"Web\" 의 exclude_filter; run.gd _packs 가 봄). 아껴 둔 것: 큰 그림 열 장의 lossy_quality 0.94 → 0.90 이면 3 MB 쯤. 저장소 전체는 6.4 GB (12월 26일, gh api repos/… .size; 12월 23일에는 5.2; GitHub 의 권장은 5 GB 아래, 많아야 10 GB). 거의 모두 지난 버전의 기록이고, 줄이는 법은 README 'GitHub 용량과 지난 기록' (C-31). 설치 파일은 1.100.1 부터 저장소에 넣지 않으므로 (아래 releases) 내놓을 때마다 웹판(index.pck)만큼, 60 MB 쯤만 늘어남. Setup.exe 는 릴리스에 있으니 100 MiB 를 넘어도 됨 (릴리스의 파일은 2 GiB 까지); 이제 먼저 차는 것은 index.pck (push 의 100 MiB)"
 ```
 
 ```yaml
@@ -370,7 +371,7 @@ build/linux/Yarr07.x86_64 --headless -- --smoke      # smoke: ok
 #   페이지의 <meta name="claude:search"> 는 서버가 바라는 짧은 설명 (tools/build_godot.sh 가 넣음, 1.100.0; 게임이 달라지면 고침)
 python3 tools/make_review_bundle.py                  # 스크립트가 바뀌었으면 download/yarr07-code-review.zip 다시
 git commit -F feature.txt                            # "Stage 5-1: … (x.y.z)" 영어, 본문에 무엇·왜; ledger.json·리뷰 묶음 포함
-git add tools/release/sha256.txt tools/release/apk.sig godot-web   # (index.html, index.pck, final.pck)
+git add tools/release/sha256.txt tools/release/apk.sig godot-web   # (index.html, index.pck, final.pck, korea.pck, giant.pck)
 git commit -m "Release x.y.z: web and Windows installer"
 git push origin demon-maps:main && git push origin demon-maps   # 50 MB 넘는다는 GitHub 경고(index.pck)는 평소. 파일 하나 100 MiB 부터는 push 가 거절됨: 위 sizes_limit
 # 세션 브랜치: 그 세션 시스템 프롬프트가 정한 이름. 강제 push 없이:
@@ -478,7 +479,7 @@ skills: ["game-detail-bar (SKILL.md 59 KB, 무거움)", "game-asset-pipeline"]
 - id: final_chapter_1_110_0
   what: "C-33 (주인의 말 \"응 프레임 우선을 모니터 주사율에 맞추게 바꿔. 그리고 자동은60hz에 맞추고. 둘다 claude.md와 인게임내 똑같이 적어 놔야한다. 그리고 C-ㄱ,ㄴ,ㄷ,ㅁ 과 메타세션인 ㄱ까지 체크해서 브랜치합쳐. 용량부족하면 말하고. 최종시험도 돌려.\"): C-ㄴ stage-final 을 합침 (최종장1·최종장2, 신궁과 두 군인, 군인들; README '스테이지 최종장1', '스테이지 최종장2'), 프레임 우선과 자동 (README '프레임 우선은 모니터 주사율에, 자동은 60Hz에'). C-ㄱ·C-ㄷ·C-ㅁ·ㄱ 의 브랜치에는 1.107.0 뒤의 새 일이 없었음"
   state: done
-  code: {pace: "main.gd pace()·_paced(), world.gd gfx_pace·gfx_aim·govern·SPARE, ui.gd GFX·GFX_SAY", chapter: "scripts/final/ (최종장1: battery·airraid·finalfilm …, 최종장2: field*·assault*·skirmish·mates·covers), finalpack.gd (웹판이 따로 받는 final.pck)", tests: "tools/run_side.py (평소 시험을 나눠 함께 돌림), run.gd 의 body_only (-- --body)"}
+  code: {pace: "main.gd pace()·_paced(), world.gd gfx_pace·gfx_aim·govern·SPARE, ui.gd GFX·GFX_SAY", chapter: "scripts/final/ (최종장1: battery·airraid·finalfilm …, 최종장2: field*·assault*·skirmish·mates·covers), stagepack.gd·packlist.gd (웹판이 따로 받는 묶음 셋; 1.116 까지 final/finalpack.gd)", tests: "tools/run_side.py (평소 시험을 나눠 함께 돌림), run.gd 의 body_only (-- --body)"}
   met: "최종장의 그림 열다섯 장의 .import 가 godot/.gitignore 에 빠져 있어서 새로 받은 폴더에서는 최종장2 에 땅이 없었음 (BUGS.md 1.110.0) → 넣고 packs 가 보게 함. 주인공의 예전 이름이 든 커밋은 합치지 않고, 지금 이름 (봉준서) 으로 다시 만든 같은 일을 합침: origin/stage-final 은 그대로라 C-ㄴ 은 다음 일을 main 의 새 브랜치에서 시작할 것. 거실의 균형 봇이 총알이 모자라 실패한 것 (1.109.0 의 권총 1,080발) 을 고치다가 5-3 의 버그 둘을 찾아 고침: 벽에 겹친 장난감이 방 반대편으로 튕김 (LivingFoes.kept), 마트료시카의 다음 인형과 숨바꼭질이 가구 속으로 (KsMatryoshka._emerge_spot · _game_place) (BUGS.md 1.110.0). C-ㄹ 의 stage5 도 이 파일들을 고치니 합칠 때 살필 것"
   known_weak: ["최종장 둘은 사람이 해 보지 않음 (봇만), 소리는 사람 귀로 못 들어 봄", "최종장의 밝은 활주로와 구름 위에서는 주황색 안내 글씨가 잘 안 보임 (글자의 테두리가 얇음)", "어느 그래픽 카드에서도 재지 못함", "144Hz: 붐비는 곳은 프로세서의 셈만 7 ~ 8.4 ms 라 (이 컨테이너) 144 를 못 채울 수 있음; 그때는 단계를 내리지 않음"]
   released: "2026-12-27 04:05 (한국): 릴리스 v1.110.0 의 두 파일이 시험한 것과 바이트까지 같음; GitHub 의 Windows 컴퓨터에서 설치하고 세 번 켠 점검 통과; 아티팩트는 조각 하나를 고쳐 다시 올림 (BUGS.md 1.110.0)"

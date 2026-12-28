@@ -92,7 +92,7 @@ class Foe:
 	var herd = null   # one of the dead round him (Colossus.Dead): moved from there while it runs with him (wild), hangs in his hand or flies
 	var art = null  # stage 3's rhino: its sculpted body (RhinoArt.Rig, 1.98.0), and its zebra (ZebraArt.Rig, 1.99.0) and its lions (LionArt.Rig, 1.103.0); the old pivots above are empty then, turned as ever
 	var was := Vector3.INF; var go := Vector3.ZERO   # an animal: where it was a frame ago, how fast it goes (its blood goes with it: Blood, 1.99.0)
-	var troop := ""   # stage 8-1's: whose body he has (TroopArt; "leader": LeaderArt), worn as `el` is ((다음 버전))
+	var troop := ""   # stage 8-1's: whose body he has (TroopArt; "leader": LeaderArt), worn as `el` is (1.117.0)
 	var look := ""; var el = null   # whose sculpted body he has, and that body: "elder" the old man's (ElderArt.Rig: stage 1, 1.100.0), "saber" the light-saber man's (SaberArt.Rig: 1-2, 1.102.0), "" a man of boxes; the old pivots above are empty then, turned as ever
 	# 협동 (Crew, 1.112.0): its number, the same on every copy of the game; whom of us it goes for; how it was made; a twin of another (Crew.crowd);
 	# whose blow it felt last; what was last told of it here; and where the copy that keeps it has it
@@ -204,7 +204,7 @@ func _build(e: Foe) -> void:
 		e.leg_l = _pivot(e.g, Vector3(-0.11, 0.92, 0)); e.leg_r = _pivot(e.g, Vector3(0.11, 0.92, 0)); e.upper = _pivot(e.g, Vector3(0, 0.92, 0))
 		e.arm_l = _pivot(e.upper, Vector3(-0.29, 0.6, 0)); e.arm_r = _pivot(e.upper, Vector3(0.29, 0.6, 0))
 		if zombie: e.zb = ZombieArt.make(e, e.g, rag_i, rot_i); e.zb.shift = list.size()
-		elif e.troop != "": e.el = Trooper.make(e, e.g, fx, e.troop); e.el.phone = phone   # (stage 8-1's guards and their master, (다음 버전))
+		elif e.troop != "": e.el = Trooper.make(e, e.g, fx, e.troop); e.el.phone = phone   # (stage 8-1's guards and their master, 1.117.0)
 		else: e.el = ElderArt.make(e, e.g, fx) if e.look == "elder" else SaberArt.make(e, e.g, fx); e.el.phone = phone
 		e.no_far = true   # (its own three meshes by distance: no baked one)
 		e.parts = [{"o": Vector3(0, 1.72, 0.01), "r": 0.15, "mult": 1.0, "weak": true, "bomb": false}, {"o": Vector3(0, 1.3, 0), "r": 0.3, "mult": 1.0, "weak": false, "bomb": false},
@@ -1341,7 +1341,7 @@ func update(dt: float, _time: float) -> void:
 				e.bar.visible = e.g.visible; e.bar.position = Vector3(e.pos.x, e.pos.y + e.H + 0.4 * e.scale, e.pos.z)
 				e.bar.set_frac(e.hp / e.max_hp)
 			continue
-		if e.troop != "" and e.k.has("yield"): e.g.position = e.pos; e.bar.visible = false; continue   # (his hands up: the palace has fallen, (다음 버전))
+		if e.troop != "" and e.k.has("yield"): e.g.position = e.pos; e.bar.visible = false; continue   # (his hands up: the palace has fallen, 1.117.0)
 		if e.herd != null and e.herd.wild: continue   # (one of the dead round the giant: Colossus._flock, 1.102.0)
 		if not e.awake: continue
 		if crew != null and crew.puppet(e, dt): continue   # (협동: far off, and a friend's to keep)

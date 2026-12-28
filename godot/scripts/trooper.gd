@@ -1,6 +1,6 @@
 class_name Trooper
 extends RefCounted
-## A guard of the palace, or its master ((다음 버전)), as an enemy wears his body (Enemies.Foe.el, as ElderArt.Rig): the hero's
+## A guard of the palace, or its master (1.117.0), as an enemy wears his body (Enemies.Foe.el, as ElderArt.Rig): the hero's
 ## bones and way of moving (Hero) in a soldier's clothes (TroopArt) or the leader's (LeaderArt), a rifle at the shoulder or a
 ## pistol in both hands. All of it only shows: where he is, his health and where his shots set off from are Enemies'.
 

@@ -31,7 +31,7 @@ const NOTE := {23: "해 질 녘의 방벽 · 좀비가 웨이브마다 더 많�
 # of 5-3, under 4-3 in its column (no track between them): still five rows, 6-A and 6-B where they were. 1.92.0: the yard gone,
 # 5-2 (the bathroom) and 5-3 (the living room) under 5-1 in its column, as 5-1 to 5-3 were in 1.89.0: still five rows, 6-A
 # under 5-3 and 6-B to its left where they were; under 4-3 empty again. 1.102.0: 2-1 (the wall) under 2, in the one column
-# that had no row under its first; 2-2 under 2-1; 2-N under 2-2, its track from 2-1 (which opens it) down the gap beside 2-2: track_way, (1.107.0)). (다음 버전): 8 under 3-2, 8-1 beside it under 4-3 and 8-2 under it, tracks among the three alone: the free places of the two last rows)
+# that had no row under its first; 2-2 under 2-1; 2-N under 2-2, its track from 2-1 (which opens it) down the gap beside 2-2: track_way, (1.107.0)). 1.117.0: 8 under 3-2, 8-1 beside it under 4-3 and 8-2 under it, tracks among the three alone: the free places of the two last rows)
 const NODE_AT := {1: [0, 0], 2: [1, 0], 3: [2, 0], 4: [3, 0], 9: [4, 0], 10: [5, 0],
 	6: [0, 1], 5: [0, 2], 24: [0, 3], 21: [1, 1], 22: [1, 2], 23: [1, 3], 7: [2, 1], 8: [2, 2], 14: [3, 1], 15: [3, 2], 17: [4, 1], 19: [4, 2], 20: [4, 3], 11: [5, 2], 12: [5, 3], 13: [4, 4], 16: [3, 4], 25: [0, 4], 26: [1, 4], 27: [2, 3], 28: [3, 3], 29: [2, 4]}   # (최종장, a chapter of its own: its two parts side by side at the bottom left, a track between them alone, 1.110.0)
 const TRACKS := [[1, 2], [2, 3], [3, 4], [4, 9], [9, 10], [1, 6], [6, 5], [5, 24], [2, 21], [21, 22], [21, 23], [3, 7], [7, 8], [4, 14], [14, 15], [9, 17], [17, 19], [19, 20], [10, 11], [11, 12], [11, 13], [13, 16], [27, 28], [27, 29], [25, 26]]
@@ -95,11 +95,11 @@ var coop: CoopUi = null:   # 협동's own screens: the door, and the room (1.112
 	get:
 		if coop == null: coop = CoopUi.new(self)
 		return coop
-var final_ui: FinalPack = null:   # 최종장's own files, fetched and read in before it is begun (1.110.0): the window that says so
+var pack_ui: StagePack = null:   # what a stage has of its own (최종장, 1.110.0; stage 8's and 2-2's on the web, 1.117.0), fetched and read in before it is begun: the window that says so
 	get:
-		if final_ui == null: final_ui = FinalPack.new(self)
-		return final_ui
-var korea_ui: KoreaUi = null:   # stage 8's roster of the hundred soldiers ((다음 버전)), the same way
+		if pack_ui == null: pack_ui = StagePack.new(self)
+		return pack_ui
+var korea_ui: KoreaUi = null:   # stage 8's roster of the hundred soldiers (1.117.0), the same way
 	get:
 		if korea_ui == null: korea_ui = KoreaUi.new(self)
 		return korea_ui
@@ -205,8 +205,8 @@ func sheet(key: String, title: String, code: String, max_w := 760.0) -> Array:
 func layout() -> void:
 	_layout_maps(); _layout_ask(); _layout_cont()
 	if cur == "over" and ov.has("recs") and ov_most != _over_most(): _over_recs(false)   # (the screen turned or the window sized: as many of the records as it has room for, 1.93.0)
-	_layout_over(); _layout_hero(); law_ui.layout(); boss_ui.layout()
-	for q in rows3: if is_instance_valid(q): (q as BoxContainer).vertical = size.x < ROW3; korea_ui.layout()
+	_layout_over(); _layout_hero(); law_ui.layout(); boss_ui.layout(); korea_ui.layout()
+	for q in rows3: if is_instance_valid(q): (q as BoxContainer).vertical = size.x < ROW3
 	for key in screens: _size_panel(screens[key])
 	_layout_menu(); _layout_title(); _place_note()
 	if shop_list != null and cur == "shop" and _shop_cols_drawn != shop_cols(): render_shop()   # (the window widened or narrowed past SHOP_WIDE: its rows one or two to a line again)
@@ -250,7 +250,7 @@ func show_screen(key: String) -> void:
 		"oath": law_ui.render()   # (stage 6's law, 1.101.0)
 		"coop": coop.render()
 		"boon": law_ui.render_boon()
-		KoreaUi.KEY: korea_ui.render()   # (stage 8's roster, (다음 버전))
+		KoreaUi.KEY: korea_ui.render()   # (stage 8's roster, 1.117.0)
 		"pause": render_pause()
 		"brief": _brief_gear()   # (back from the layout or the shop: the guns to deploy with, the kit, whether 출동 can be pressed)
 		"over": _over_money()    # (back from the shop: the bag as it is now)
@@ -362,7 +362,7 @@ func _input(e: InputEvent) -> void:
 func build() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE   # (already in the tree: the offsets must be set too)
 	tac = TacMap.new(); tac.game = game; tac.f_mono = f_mono; tac.f_bold = f_bold
-	_build_title(); _build_menu(); _build_shop(); _build_loadout(); _build_custom(); _build_codex(); _build_settings(); _build_dialog(); _build_account(); _build_coins(); _build_coinlog(); _build_records(); _build_hero(); law_ui.build(); final_ui.build(); coop.build(); korea_ui.build(); _build_brief(); _build_map(); _build_altar(); _build_pause(); _build_over(); _build_workshop(); _build_ask(); _build_cont(); _build_error(); _build_notice()
+	_build_title(); _build_menu(); _build_shop(); _build_loadout(); _build_custom(); _build_codex(); _build_settings(); _build_dialog(); _build_account(); _build_coins(); _build_coinlog(); _build_records(); _build_hero(); law_ui.build(); pack_ui.build(); coop.build(); korea_ui.build(); _build_brief(); _build_map(); _build_altar(); _build_pause(); _build_over(); _build_workshop(); _build_ask(); _build_cont(); _build_error(); _build_notice()
 	resized.connect(layout); layout()
 
 # ================= the 초기화면 (1.68.0, the owner's): the screen the game opens on =================
@@ -810,7 +810,7 @@ func _build_menu() -> void:
 	detail.draw.connect(func() -> void: _brackets(detail, Rect2(Vector2.ZERO, detail.size)))
 	var dv := vbox(8); detail.add_child(dv)
 	d_code = lbl("", f_mono, 12, STEEL); dv.add_child(d_code)   # (the console's steel: the amber is 출동's alone, 1.66.0)
-	d_name = lbl("", f_title, 34, INK); dv.add_child(d_name); korea_ui.menu_row(d_name)   # (stage 8's roster beside its name, (다음 버전))
+	d_name = lbl("", f_title, 34, INK); dv.add_child(d_name); korea_ui.menu_row(d_name)   # (stage 8's roster beside its name, 1.117.0)
 	d_note = lbl("", f_body, 13, INK, true); dv.add_child(d_note)
 	var grid := GridContainer.new(); grid.columns = 2; grid.add_theme_constant_override("h_separation", 8); grid.add_theme_constant_override("v_separation", 8); dv.add_child(grid); detail.set_meta("grid", grid)
 	d_rec = _rec_cell(); grid.add_child(d_rec)   # (the best record, and the way to the stage's records: 1.93.0)
@@ -968,7 +968,7 @@ func _stage_press(s: int) -> void:
 ## there is nothing to fight with, the briefing stays up to say so
 func start_now(s: int) -> void:
 	if not Store.stage_open(s) or not BUILT.has(s): return
-	if law_ui.asks(s, start_now.bind(s)) or final_ui.asks(s, start_now.bind(s)): return   # (stage 6: a people is chosen first, 1.101.0; 최종장: its files are fetched and read in first, 1.110.0)
+	if law_ui.asks(s, start_now.bind(s)) or pack_ui.asks(s, start_now.bind(s)): return   # (stage 6: a people is chosen first, 1.101.0; 최종장: its files are fetched and read in first, 1.110.0; on the web stage 8's and 2-2's too, 1.117.0)
 	_brief(s); _deploy()
 
 ## a finger (or the mouse) drawn sideways over the board turns its page (more than 40 points); one that moved sideways at all picks no
@@ -1330,7 +1330,7 @@ func _to_brief() -> void:
 ## and the back button goes to the menu, as from the results' 다시 하기; 1.76.1, the review's E-1: from the menu's 출동 the game
 ## stayed in the menu's state, the music silent and Android's back going to the 초기화면)
 func _brief(s: int) -> void:
-	if law_ui.asks(s, _brief.bind(s)) or final_ui.asks(s, _brief.bind(s)): return   # (stage 6: a people is chosen first, 1.101.0; 최종장: its files are fetched and read in first, 1.110.0)
+	if law_ui.asks(s, _brief.bind(s)) or pack_ui.asks(s, _brief.bind(s)): return   # (stage 6: a people is chosen first, 1.101.0; 최종장: its files are fetched and read in first, 1.110.0; on the web stage 8's and 2-2's too, 1.117.0)
 	if do_again.is_valid(): do_again.call(s)
 	else: open_brief(s)
 
@@ -3109,7 +3109,7 @@ func _build_brief() -> void:
 		for c in br_modes.get_children():
 			if c is Control and (c as Control).visible: rows[roundi((c as Control).position.y + (c as Control).size.y)] = true
 		for y in rows: ToyKit.plank(br_modes, Rect2(-4.0, float(y) - 6.0, br_modes.size.x + 8.0, 9.0)))
-	korea_ui.brief_row(br_side)   # (stage 8's roster, (다음 버전))
+	korea_ui.brief_row(br_side)   # (stage 8's roster, 1.117.0)
 	br_leg_h = _flow(); br_side.add_child(br_leg_h); br_leg_v = vbox(6); br_side.add_child(br_leg_v)
 	br_guns = BatteryCard.new(self); br_guns.visible = false; br_side.add_child(br_guns)   # (최종장1's Vulcans and men to buy, 1.110.0)
 	br_fight = AssaultCard.new(self); br_fight.visible = false; br_side.add_child(br_fight)   # (최종장2's five goals, and which to begin from, 1.110.0)
@@ -3203,7 +3203,7 @@ func _brief_gear() -> void:
 	if br_fight.visible: br_fight.render()
 	if sel == Store.ST_KOREA:   # (stage 8: nothing to fight with, a war to film)
 		br_gear.text = "이기고 지는 판이 아닙니다 · 무기, 코인, 기록과 상관없습니다" + ("" if is_touch else "\n" + WarUi.KEYS); br_gear.add_theme_color_override("font_color", SODIUM); br_go.disabled = false; return
-	if sel == Store.ST_BARRACKS:   # (stage 8-2, (다음 버전): home)
+	if sel == Store.ST_BARRACKS:   # (stage 8-2, 1.117.0: home)
 		br_gear.text = "싸우는 곳이 아닙니다 · 총은 총기함에 넣어 둡니다 · 코인, 기록과 상관없습니다"; br_gear.add_theme_color_override("font_color", SODIUM); br_go.disabled = false; return
 	if Store.realm(sel) != "":   # (stage 6: your people's own arms, not the layout; on your own too since 1.101.0)
 		var R: Dictionary = Races.R[Realm.picked_race()]
@@ -3256,7 +3256,7 @@ const LEG_GAP := 6.0; const LEG_COLS_GAP := 18
 func _legend(h: HFlowContainer, v: VBoxContainer, live: bool) -> void:
 	clear(h); clear(v); v.set_meta("live", live)
 	var items: Array = tac.legend(live); var m: Control = mp_map if v == mp_leg_v else br_map
-	var cols := legend_cols(items.size(), m.custom_minimum_size.y if m != null else 0.0, leg_row()) if v == mp_leg_v or not FinalPack.is_final(sel) else 2   # (최종장's briefings have more than the legend beside their map, 1.110.0)
+	var cols := legend_cols(items.size(), m.custom_minimum_size.y if m != null else 0.0, leg_row()) if v == mp_leg_v or not StagePack.is_final(sel) else 2   # (최종장's briefings have more than the legend beside their map, 1.110.0)
 	var per := ceili(items.size() / float(cols)); var outs: Array = [v]
 	if cols > 1:
 		var two := hbox(LEG_COLS_GAP); v.add_child(two); outs.clear()
@@ -3447,7 +3447,7 @@ func open_map(touch: bool) -> void:
 	_legend(mp_leg_h, mp_leg_v, true); show_screen("map"); mp_map.queue_redraw()
 
 ## whether the briefing has its map at the left, everything else beside it
-func brief_aside() -> bool: return size.x > size.y and (size.y <= 600.0 or (FinalPack.is_final(sel) and size.x >= 1000.0))
+func brief_aside() -> bool: return size.x > size.y and (size.y <= 600.0 or (StagePack.is_final(sel) and size.x >= 1000.0))
 ## the map's size: under the title on a tall screen, at the left beside everything else on a short landscape one
 func _layout_maps() -> void:
 	if br_box == null: return
@@ -3502,7 +3502,7 @@ func render_pause() -> void:
 		korea_ui.pause_row(pa_body); _settings_rows(pa_body, false); return
 	if pa_note_text != "": pa_body.add_child(lbl(pa_note_text, f_body, 13, SODIUM, true))
 	pa_body.add_child(lbl((game.world.field.fight.line() if game.world != null and game.world.field != null and game.world.field.fight.on else game.tm.summary() + " · 처치 %d" % game.kills if game.tm != null else (game.rm.mode.pause_line() + " · 처치 %d" % game.kills if game.team_rm() != null else ((game.rm.mode.pause_line() + " · ") if game.lone() else "") + _tally())) + " · 가방 %s" % Store.won(Store.save.money), f_mono, 13, INK, true))
-	korea_ui.pause_row(pa_body)   # (stage 8's roster, (다음 버전))
+	korea_ui.pause_row(pa_body)   # (stage 8's roster, 1.117.0)
 	if not guns.none: _gun_order(pa_body, render_pause)
 	_settings_rows(pa_body, false)
 var pa_note_text := ""

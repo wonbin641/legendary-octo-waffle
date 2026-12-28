@@ -33,9 +33,9 @@ const THEME := {
 	13: {"bg": "1a1214", "grid": [255, 200, 180, 0.06], "block": "4a4250", "blockHi": "6e6478", "wall": "9a8ea6", "label": "타락한 마탑의 진격로"},
 	# stage 6-B, the obsidian altar: the lava's glow, black glass in three rings round the middle (drawn round, see _draw_caldera)
 	16: {"bg": "1a0d0c", "grid": [255, 200, 180, 0.05], "block": "3a3442", "blockHi": "5a5266", "wall": "9a8ea6", "label": "심연의 흑요석 제단"},
-	28: {"bg": "2c1a1c", "grid": [240, 220, 190, 0.05], "block": "a58a5c", "blockHi": "e0c078", "wall": "d8b25a", "label": "주석궁"},   # (stage 8-1, (다음 버전))
+	28: {"bg": "2c1a1c", "grid": [240, 220, 190, 0.05], "block": "a58a5c", "blockHi": "e0c078", "wall": "d8b25a", "label": "주석궁"},   # (stage 8-1, 1.117.0)
 	29: {"bg": "2b2f26", "grid": [236, 230, 216, 0.05], "block": "8a7350", "blockHi": "b59a6c", "wall": "c9c2ae", "label": "내무반"},   # (stage 8-2)
-	27: {"bg": "16283c", "grid": [236, 230, 216, 0.05], "block": "c9ced2", "blockHi": "ffffff", "wall": "8a9aa8", "label": "한반도 전쟁"},   # (stage 8, (다음 버전): under all of it the land from above, KoreaArt.picture)
+	27: {"bg": "16283c", "grid": [236, 230, 216, 0.05], "block": "c9ced2", "blockHi": "ffffff", "wall": "8a9aa8", "label": "한반도 전쟁"},   # (stage 8, 1.117.0: under all of it the land from above, KoreaArt.picture)
 }
 ## what each dot colour means, per stage; the legend under the map is built from the same table
 const KINDS := {
@@ -386,7 +386,7 @@ func draw(ci, size: Vector2) -> void:
 	var arrow := PackedVector2Array([rot.call(Vector2(11, 0)), rot.call(Vector2(-7, 7)), rot.call(Vector2(-3, 0)), rot.call(Vector2(-7, -7))])
 	ci.draw_colored_polygon(arrow, ME); arrow.push_back(arrow[0]); ci.draw_polyline(arrow, Color("0d1220"), 1.5 * u)
 
-## 8 ((다음 버전)): the land from above with its hills, the coast drawn round it and round the islands, and the demarcation line
+## 8 (1.117.0): the land from above with its hills, the coast drawn round it and round the islands, and the demarcation line
 ## dashed over land and sea; drawn on the briefing's map as well, before the stage is built
 const COASTLINE := Color("e8dfc4"); const DMZ := Color("ff8a5a")
 func _korea_land(ci, X: Callable, Z: Callable, k: float, u: float) -> void:
@@ -1033,7 +1033,7 @@ func legend(live: bool) -> Array:
 		out.push_back(["en", "국군", SOUTH, ""]); out.push_back(["en", "북한군", NORTHERN, ""]); out.push_back(["al", "점선 · 군사분계선", DMZ, ""])
 		return out
 	out.push_back(["me", "나 · 바라보는 방향", ME, ""])
-	if stage == Store.ST_BARRACKS: out.push_back(["lz", "들어온 문", SODIUM, "S"]); return out   # (8-2, (다음 버전): nobody to fight there)
+	if stage == Store.ST_BARRACKS: out.push_back(["lz", "들어온 문", SODIUM, "S"]); return out   # (8-2, 1.117.0: nobody to fight there)
 	var lz := "출입문 · 시작하는 곳" if lab else (str(SHIP_LZ.get(part, "")) if stage == 4 else ("헬기에서 내리는 곳 · 오른쪽 아래 구석" if stage == Store.ST_ARMED else ("내리는 곳" if Store.is_toy(stage) else ("시작하는 곳 · 방벽 위 발판" if stage == Store.ST_WALL or stage == Store.ST_ENDLESS else ("시작하는 곳 · 남쪽 정문" if stage == Store.ST_PALACE else "출입문" if stage == Store.ST_BARRACKS else "시작하는 곳 · 군의 저지선 뒤" if stage == Store.ST_GIANT else ("시작하는 곳 · 결투장 남쪽" if stage == Store.ST_DUEL else "헬기에서 내리는 곳"))))))
 	if stage == Store.ST_ELF: lz = "시작하는 곳 · 서쪽 끝 (위 줄 왼쪽에서 아래 줄 오른쪽으로)"
 	if stage == Store.ST_FINAL: return BaseMap.legend()

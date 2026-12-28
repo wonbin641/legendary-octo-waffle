@@ -79,7 +79,7 @@ const EYE_C := Vector3(0.0312, 1.6435, -0.0718)   # the eyes' hollows (and the m
 static var _meshes := {}
 static var _shader: Shader = null
 
-## what is known of one of them: the two above, or one of the soldiers and guards who share their bones ((다음 버전), TroopArt)
+## what is known of one of them: the two above, or one of the soldiers and guards who share their bones (1.117.0, TroopArt)
 static func look(kind: String) -> Dictionary: return LOOKS[kind] if LOOKS.has(kind) else TroopArt.look(kind)
 
 ## where each bone is at rest, for one of them (the woman's heights by her `k`)

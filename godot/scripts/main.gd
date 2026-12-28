@@ -178,7 +178,7 @@ func _ready() -> void:
 
 ## a check of a built copy of the game (... --headless -- --smoke): every stage started and played two seconds, then out
 func _smoke() -> void:
-	for st in ["1", "6", "5", "24", "2", "21", "22", "23", "3", "8", "7", "4", "14", "15", "9", "17", "19", "20", "10", "16", "25", "26", "27", "28", "29"]:   # (25, 26: 최종장1 and 최종장2, the air base, 1.110.0; 16: 6-B, the caldera alone with your guns; 17: 5-1, the kitchen; 19: 5-2, the bathroom; 20: 5-3, the living room; 1.92.0: the yard, 18, gone; 21: 2-1, the wall, 1.102.0; 23: 2-N, the wall without end, 1.107.0; 27, 28, 29: 8, 8-1 and 8-2, (다음 버전))
+	for st in ["1", "6", "5", "24", "2", "21", "22", "23", "3", "8", "7", "4", "14", "15", "9", "17", "19", "20", "10", "16", "25", "26", "27", "28", "29"]:   # (25, 26: 최종장1 and 최종장2, the air base, 1.110.0; 16: 6-B, the caldera alone with your guns; 17: 5-1, the kitchen; 19: 5-2, the bathroom; 20: 5-3, the living room; 1.92.0: the yard, 18, gone; 21: 2-1, the wall, 1.102.0; 23: 2-N, the wall without end, 1.107.0; 27, 28, 29: 8, 8-1 and 8-2, 1.117.0)
 		command("start " + st); command("sim 2")
 		print("smoke: stage %s %s, %d enemies" % [Store.STAGE_TAG.get(int(st), st), state, enemies.list.size()])
 	var was := ToyMatch.picked()
@@ -746,7 +746,7 @@ static func zoom_buttons_for(s: Vector2, ins: Array) -> Dictionary:   # (one ove
 func _touch_buttons_all() -> Dictionary:
 	if game.duel != null: return DuelHud.buttons(hud.size, safe_in)   # (1-3: the cut, the guard and the step, 1.107.0)
 	if player.seat != null: return FinalHud.buttons(hud.size, safe_in)   # (최종장1, 1.110.0)
-	if world.barracks != null: return home_buttons_for(hud.size, safe_in)   # (8-2, (다음 버전): no gun in your hands there)
+	if world.barracks != null: return home_buttons_for(hud.size, safe_in)   # (8-2, 1.117.0: no gun in your hands there)
 	var tw: HeroTower = enemies.turret if game.rm == null else null
 	var b := touch_buttons_for(hud.size, safe_in, player.jet_on or (player.wings and not player.grounded), game.rm != null, game.rm != null and game.rm.mode.looks_on() and game.rm.mode.watching(), guns.throws.on, tw != null, my_skills())
 	if world.airbase != null: b.merge(FinalHud.walk_buttons(hud.size, safe_in))   # (최종장1 on your feet: the Singung's two beside your own gun's, 1.110.0)
@@ -766,7 +766,7 @@ func my_skills() -> Array: return Hud.SKILL.keys().filter(func(k: String) -> boo
 static func duck_button(s: Vector2, ins: Array) -> Array:
 	var r := 25.0 if s.y <= 340.0 else 27.0; var at := Vector2(180, 160) if s.y <= 340.0 else Vector2(198, 170)
 	return [Vector2(s.x - at.x - float(ins[2]) - r, s.y - at.y - float(ins[3]) - r), r, "숙이기"]
-## 8-2's two ((다음 버전)): the big one speaks to whoever is by you, the other jumps, where a fight has its trigger and its jump
+## 8-2's two (1.117.0): the big one speaks to whoever is by you, the other jumps, where a fight has its trigger and its jump
 static func home_buttons_for(s: Vector2, ins: Array) -> Dictionary:
 	var b := touch_buttons_for(s, ins, false); return {"talk": [b.fire[0], b.fire[1], "말 걸기"], "jump": b.jump}
 static func touch_buttons_for(s: Vector2, ins: Array, jet: bool, realm := false, party := false, throws := false, turret := false, skills := []) -> Dictionary:
@@ -990,8 +990,8 @@ func enter_play(intro := false) -> void:
 	guns.look_mode = look_mode; apply_settings(); hudd.reset(); reward.stop(); ui.in_stage = true
 	if world.ship != null: world.ship.on_cut = _boss_cut
 	cam.far = World.far_now
-	if world.barracks != null: world.barracks.touch = look_mode == "touch"; _go_play(); return   # (stage 8-2: home, nobody's fight: (다음 버전))
-	if world.korea != null: _go_war(); return   # (stage 8: a war to watch and film, nobody's fight: (다음 버전))
+	if world.barracks != null: world.barracks.touch = look_mode == "touch"; _go_play(); return   # (stage 8-2: home, nobody's fight: 1.117.0)
+	if world.korea != null: _go_war(); return   # (stage 8: a war to watch and film, nobody's fight: 1.117.0)
 	if game.duel != null: fx.unseen(my_saber().warm())   # (1-3: its light ready before you draw it, 1.107.0)
 	if intro and game.duel == null and world.toy == null and world.wood == null and world.plain == null and world.road == null and world.altar == null and world.rampart == null and world.ruins == null and world.airbase == null and world.field == null and world.palace == null:   # (the toy room has its own way in: you come down under a parachute; stage 6 begins where you stand)
 		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_intro(game.stage, _go_play)
@@ -1007,7 +1007,7 @@ func enter_play(intro := false) -> void:
 		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_field("open", _go_play)
 	else: _go_play()
 
-## stage 8 ((다음 버전), the owner's): the war, and the director's desk over it (WarUi). A state of its own, "war": none of the fight's
+## stage 8 (1.117.0, the owner's): the war, and the director's desk over it (WarUi). A state of its own, "war": none of the fight's
 ## things go on in it (no HUD, no guns, no coins, no record), and the pause and its screens come back to it
 var war_ui: WarUi
 func _go_war() -> void:
@@ -1169,7 +1169,7 @@ func _on_result(kind: String) -> void:
 		_set_state("cutscene"); cut.touch = look_mode == "touch"; cut.start_field("close", func() -> void: _show_result("clear")); return
 	_show_result(kind)
 
-## stage 8-1 won ((다음 버전), the owner's: "김정은이 죽으면 북한이 패배하는것이고 모든 국토가 점령됨"): the palace gives way to stage 8's
+## stage 8-1 won (1.117.0, the owner's: "김정은이 죽으면 북한이 패배하는것이고 모든 국토가 점령됨"): the palace gives way to stage 8's
 ## land with its war over (War.conquer), a short film of it, and the result sheet over that land, its parade going on
 func _conquest() -> void:
 	_set_state("cutscene"); cut.touch = look_mode == "touch"; player.jet_end(); cut.set_fade(1.0, 1.0)
@@ -1283,7 +1283,7 @@ func open_altar() -> void:
 	if not game.rm.mode.altar_ok(): hint(game.rm.mode.altar_why(), 1.6); return
 	guns.trigger = false; co.under = "playing"; _set_state("paused"); ui.back_stack.clear(); ui.open_altar()
 
-## stage 8's roster over the paused war, on whoever leads the unit nearest the middle of the picture ((다음 버전), KoreaUi)
+## stage 8's roster over the paused war, on whoever leads the unit nearest the middle of the picture (1.117.0, KoreaUi)
 func open_roster() -> void:
 	if state != "war": return
 	var u: War.Unit = war_ui.wc.aimed(); _set_state("paused"); ui.back_stack.clear()
@@ -1479,7 +1479,7 @@ func press_key(k: int) -> void:
 		if k == KEY_G and game.tm != null and game.tm.key == "freeze": game.tm.mode.throw_can()   # (bedtime: a soda can)
 		elif k == KEY_G and game.has_flask(): game.throw_flask()   # (stage 6: the alchemist's bomb)
 		elif k == KEY_G and guns.throws.on: guns.throw_start(Throws.SNAP)   # (stage 5: a snap, 1.61.0)
-		elif world.barracks != null and (k == KEY_E or k == KEY_G): world.barracks.talk()   # (8-2, (다음 버전))
+		elif world.barracks != null and (k == KEY_E or k == KEY_G): world.barracks.talk()   # (8-2, 1.117.0)
 		elif (k == KEY_E and look_mode != "drag") or k == KEY_G:
 			if not _post_press(): _ride()   # (2-N: a gun that stays where it is taken hold of, or let go, 1.107.0)
 		if k == KEY_N or k == KEY_Z: _wave_press()   # (...and the next wave called at once; a pad's D-pad right)
@@ -1792,7 +1792,7 @@ func music_ctx(dt: float) -> Dictionary:
 			if fc.end == "won" and state == "playing": fc.end = "wait"      # (its song is laid on the ending's film, which comes as the banner has been read)
 		return fc
 	if st == "brief" and (ui.sel == Store.ST_KOREA or ui.sel == Store.ST_PALACE): return {"warm": "war"}
-	if warring(): return war_ui.music(state != "war")   # (stage 8: (다음 버전))
+	if warring(): return war_ui.music(state != "war")   # (stage 8: 1.117.0)
 	if ui.in_stage or state == "gameover": if game.stage == Store.ST_PALACE: return palace_music(st)   # (8-1: the same war's songs)
 	var lc = living_for(state, ui.sel, game.stage, game.ended, game.result == "clear", _living_music())
 	if lc != null: return lc
@@ -1915,7 +1915,7 @@ static func living_for(st: String, sel: int, stage: int, ended: bool, won: bool,
 	c.merge(l)
 	return c
 
-## 8-1's music ((다음 버전)): the war's own songs (WarMusic). Outside and through his halls "open", its second layer as they come at you; "turn"
+## 8-1's music (1.117.0): the war's own songs (WarMusic). Outside and through his halls "open", its second layer as they come at you; "turn"
 ## once he has fled up to the deck; "win" from his fall on, over the land and under the result sheet. Fallen: none
 func palace_music(st: String) -> Dictionary:
 	if st == "gameover" and game.result != "clear" or st == "down" or not (st in ["playing", "paused", "cutscene", "gameover"]): return {"what": "war", "cue": ""}
@@ -1950,7 +1950,7 @@ func _process(delta: float) -> void:
 	var cpu0 := Time.get_ticks_usec()   # (the frame's own work, as the browser game's readout counts it)
 	_errors_check()
 	if Renderer.prove(delta, get_viewport()): get_tree().quit(); return   # (the light way shows nothing on this computer: started again in the fine one)
-	Music.update(minf(delta, 0.1), music_ctx(minf(delta, 0.1)), delta if OS.has_feature("movie") else -1.0)   # (written to a film, the sound goes by the film's frames, not by the clock: (다음 버전))
+	Music.update(minf(delta, 0.1), music_ctx(minf(delta, 0.1)), delta if OS.has_feature("movie") else -1.0)   # (written to a film, the sound goes by the film's frames, not by the clock: 1.117.0)
 	if not is_touch and (state == "playing" and not hold or state == "war"):   # (a fight held still, for a picture of it, says nothing of the computer)
 		world.govern(delta, gpu_time())   # (the browser game's ladder runs while you play)
 		if not Gfx.fplus and _high < HELD:   # (drawn the light way, 1.105.0: 매우 높음 held so long, and this computer can have the fine one)
@@ -2177,7 +2177,7 @@ func command(line: String) -> Dictionary:
 	var a := line.split(" ")
 	match a[0]:
 		"start":   # straight into a stage, mouse aim without the pointer lock
-			if a.size() > 1 and FinalPack.is_final(int(a[1])) and not FinalPack.here(): ui.sel = int(a[1]); ui.final_ui.asks(ui.sel, command.bind(line)); return {"getting": true}   # (최종장 on the web: begun once its files are there, 1.110.0)
+			if a.size() > 1 and StagePack.wants(int(a[1])): ui.sel = int(a[1]); ui.pack_ui.asks(ui.sel, command.bind(line)); return {"getting": true}   # (최종장, stage 8 and 2-2 on the web: begun once its files are there, 1.110.0, 1.117.0)
 			cut.end_film(); ui.sel = int(a[1]) if a.size() > 1 else 1; state = "brief"; ui.open_brief(ui.sel); ui._deploy(); ever_locked = false; lock_wait = -1.0
 			if not (a.size() > 2 and a[2] == "intro"): cut.skip(); cut.set_fade(0.0, 0.0)
 			if look_mode == "lock": look_mode = "drag"; guns.look_mode = "drag"

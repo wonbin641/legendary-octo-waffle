@@ -1,6 +1,6 @@
 class_name War
 extends Node3D
-## Stage 8's war ((다음 버전), the owner's: "이 스테이지는 사실 스테이지라기보다 최종장을 위해 전쟁 시뮬레이션을 돌려서 시네마틱을 찍는
+## Stage 8's war (1.117.0, the owner's: "이 스테이지는 사실 스테이지라기보다 최종장을 위해 전쟁 시뮬레이션을 돌려서 시네마틱을 찍는
 ## 용도야"): two armies of a hundred units each fight it out by themselves over the whole of Korea, to be watched and filmed. Nobody
 ## aims at a man here. A unit (a platoon, a troop of tanks, a battery) moves and fires as one: it finds its way to the enemy's
 ## towns, meets the enemy's units along a front that moves, wears them down by volleys, falls back when it is broken and gathers

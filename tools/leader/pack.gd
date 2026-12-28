@@ -1,5 +1,5 @@
 extends SceneTree
-## the sculpture's files (sculpt.py) made into Godot's meshes and pictures ((다음 버전)):  godot --headless --path godot -s ../tools/leader/pack.gd -- <in> <out>
+## the sculpture's files (sculpt.py) made into Godot's meshes and pictures (1.117.0):  godot --headless --path godot -s ../tools/leader/pack.gd -- <in> <out>
 func _init() -> void:
 	var A := OS.get_cmdline_user_args(); var from: String = A[0]; var to: String = A[1]
 	for n: String in ["leader_0", "leader_1", "leader_2", "statue_il", "statue_un"]:

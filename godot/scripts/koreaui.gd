@@ -1,6 +1,6 @@
 class_name KoreaUi
 extends RefCounted
-## Stage 8's screen ((다음 버전), the owner's): the roster of the two hundred who lead the war's units (Soldiers), a hundred a side,
+## Stage 8's screen (1.117.0, the owner's): the roster of the two hundred who lead the war's units (Soldiers), a hundred a side,
 ## hung on the menus (Ui) by a few lines there. The names on the left, and of the one picked who they are and their story on the
 ## right (on a screen held upright under them). Only the picked one's story is ever drawn. It opens from
 ##   the main menu     beside stage 8's name (menu_row)

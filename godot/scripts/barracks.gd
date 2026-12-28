@@ -1,6 +1,6 @@
 class_name Barracks
 extends RefCounted
-## Stage 8-2, the 내무반 ((다음 버전), the owner's: "내무반엔 주인공과 다른 군인들이 사는곳임"): one long room of a barracks. A row of
+## Stage 8-2, the 내무반 (1.117.0, the owner's: "내무반엔 주인공과 다른 군인들이 사는곳임"): one long room of a barracks. A row of
 ## boards to sleep on down either side, a locker over each place, the rifles in their rack, a television, a stove; nineteen of
 ## stage 8's soldiers (Soldiers) sit, sleep, read and polish their boots, and one place is the 주인공's own. Nobody fights here:
 ## come near someone and he says something (E, or a tap on 말 걸기: the next of what he has to say). What they say is in
