@@ -74,14 +74,8 @@ static func name_must(stage: int, id: String) -> String:
 	return name_of(id) + (" (필수)" if must(stage).has(id) else "")
 
 # ---------- money ----------
-static func spend(c: int) -> void:
-	Store.save.money -= c
-	if Store.money_lock != null: Store.money_lock -= c
-	Store.persist()
-static func refund(c: int) -> void:
-	Store.save.money += c
-	if Store.money_lock != null: Store.money_lock += c
-	Store.persist()
+static func spend(c: int) -> void: Store.pay(c)     # (what the game earned first, then what was bought: 1.118.0)
+static func refund(c: int) -> void: Store.pocket(c)
 
 # ---------- the shop: each returns the line to show ----------
 static func item_state(id: String) -> String:
@@ -91,7 +85,7 @@ static func item_state(id: String) -> String:
 static func buy_item(id: String) -> String:
 	var I: Dictionary = ITEMS[id]; var price: int = 0 if Store.settings.dev else I.price
 	if int(Store.save.items[id]) > 0: return Races.josa(str(I.name), "은는") + " 이미 가지고 있습니다"
-	if Store.save.money < price: return Store.won(price - Store.save.money) + " 더 필요합니다"
+	if Store.purse() < price: return Store.won(price - Store.purse()) + " 더 필요합니다"
 	spend(price); Store.save.items[id] = 10 if id == "vest" else 1; Store.persist(); Snd.play("buy")
 	return I.name + " 구매" + (" · 싸우는 중에 점프를 두 번 누르면 날아오릅니다" if id == "jet" else " · 바로 착용했습니다")
 
@@ -115,7 +109,7 @@ static func rent(id: String, mid: bool) -> String:
 	var W: Dictionary = Weapons.LIST[id]; var fee := 0 if Store.settings.dev else Weapons.rent(id)   # (developer mode: everything free)
 	if id == "pistol" or Store.save.owned.has(id): return W.name + " · 이미 가진 무기입니다"   # (the shop shows no rent button then: a second press, or a stale one, does nothing)
 	if Store.save.rented.has(id): return W.name + " · 이미 대여 중입니다"
-	if Store.save.money < fee: return Store.won(fee - Store.save.money) + " 더 필요합니다"
+	if Store.purse() < fee: return Store.won(fee - Store.purse()) + " 더 필요합니다"
 	spend(fee); Store.save.rented.push_back(id)
 	var slot := place(id); Store.persist(); Snd.play("buy")
 	return W.name + " 대여 · " + ("이번 스테이지가 끝나면 반납" if mid else "다음 스테이지 한 번 쓰고 반납") + (" · %d번 칸에 넣었습니다" % slot if slot > 0 else " · 빈 칸이 없어 무기 편성에서 넣어 주세요")
@@ -145,7 +139,7 @@ static func buy_ammo(id: String, guns: Guns) -> String:
 	var W: Dictionary = Weapons.LIST[id]; var st: Dictionary = guns.wstate[id]
 	if ammo_room(id, guns) < 1: return W.name + " · 더 들 수 없습니다"
 	var pk := ammo_pack(id, guns); var n: int = pk[0]; var c: int = pk[1]
-	if Store.save.money < c: return Store.won(c - Store.save.money) + " 더 필요합니다"
+	if Store.purse() < c: return Store.won(c - Store.purse()) + " 더 필요합니다"
 	spend(c); st.reserve += n; Snd.play("reload1")
 	return W.name + (" 로켓 1발 · %d/%d" % [int(st.mag + st.reserve), int(W.mag + W.reserve)] if W.get("rocket", false) else " 총알 %d발 · %d발" % [n, int(st.reserve)])
 

@@ -25,9 +25,6 @@ jobs:
           git init -q .
           git fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_SHA"
           git checkout -q FETCH_HEAD
-      - name: The old Windows installers the owner asked to take away (once, C-39)
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: tools/release/clear_old.sh
       - name: Is this version out already?
         id: new
         env: { GH_TOKEN: "${{ github.token }}" }
@@ -54,6 +51,9 @@ jobs:
         if: steps.new.outputs.app == '1'
         env: { GH_TOKEN: "${{ github.token }}" }
         run: tools/release/release.sh add
+      - name: The last old Windows installer the owner asked to take away (once, C-39)
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: tools/release/clear_old.sh
 
   # 나온 설치 파일을 진짜 Windows에서 설치하고 켜 봅니다(1.106.0). 릴리스가 나온 뒤에 도니 막지는 않습니다. 하는 일은 tools/release/windows.sh 에 있습니다.
   windows:

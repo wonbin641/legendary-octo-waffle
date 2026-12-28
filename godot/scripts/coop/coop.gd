@@ -5,7 +5,9 @@ extends Node
 ##   2  each stage may be cleared by any number of them: nothing is asked of who was there before
 ##   3  only the host's game is cleared, only the host is paid: the others play on a visiting copy of his save (Store.visit), which
 ##      is never written, and have their own back as they leave (Store.come_home). Pay: Game.on_kill, on the host's copy alone
-##   4  the host hands out money and coins in the room (give); what is not used comes back as its holder goes (_took_back)
+##   4  everybody has his own money, coins and body with him (Store.BAG); between stages, in the 내무반, any of us hands any other money
+##      and coins, his to keep (give). What is bought in another's game and not used there is his who bought it (C-38, 1.118.0; until
+##      then the host handed out shares, and what was left of them went back to him)
 ##   5  a cleared stage's record says who used how many coins, all of them, and the time (Game._keep_record -> Store.crew_put)
 ##   7  no friendly fire but a rocket's (Crew.went_off, Proj.gone_off)
 ##   8  2, 3 and 4 of us: 1.5, 2 and 2.5 times as many of them, and as much health (MORE; Crew.crowd, Enemies.spawn)
@@ -14,23 +16,23 @@ extends Node
 ##   11 what a stage pays in all is what it pays one: Crew.pay
 ##
 ## How it is done. Every copy of the game plays the whole fight for itself, minds, looks and sounds, as it does alone; what has to
-## be the same everywhere is told (Crew has the fight's side of it). Here is the rest: the room, its seats, the shares, and the
+## be the same everywhere is told (Crew has the fight's side of it). Here is the rest: the room, its seats, what changes hands, and the
 ## packets. A packet: who from, who to (255: everybody), what it is, and what it says. Everybody is tied to the host alone, who
 ## passes on what is not for him. Three kinds are packed by hand and may be lost (where somebody is, where the foes he keeps are);
 ## all the rest is mail: Arrays, gathered up and sent together up to MAIL times a second, sure and in order
 ##
 ## A room is only for the computer's own game (offered): the web version and the phone app have none
 
-const PROTO := 1            # two copies that say these things differently cannot play together
+const PROTO := 2            # two copies that say these things differently cannot play together (2: 1.118.0)
 const MOST := 4
 const MORE := [1.0, 1.0, 1.5, 2.0, 2.5]   # the owner's: so many times the enemies, and so many times their health, by how many of us
 const MAIL_HZ := 30.0
 const NAME_MAX := 10
 enum { MAIL = 1, STATE, PLACES, PART }
 ## what a letter is about: its first word
-enum { HELLO = 1, WELCOME, NO, ROOM, SAVE, READY, START, PURSE, COIN, BYE, KICK, SAY, LOADED, GO, OVER, FIGHT = 32 }   # (from FIGHT on: Crew's)
+enum { HELLO = 1, WELCOME, NO, ROOM, SAVE, READY, START, PURSE, COIN, BYE, KICK, SAY, LOADED, GO, OVER, HAND, GOT, WHOIS, IAM, GIFT, FIGHT = 32 }   # (from FIGHT on: Crew's)
 
-signal changed(what: String)   # room, seats, shares, found, over (why)
+signal changed(what: String)   # room, seats, save, over, say:..., hand:... (come from a friend), iam, gift:... (paid for by a friend)
 
 var m = null                   # Main (its own _ready says so)
 var wire: CoopWire = null
@@ -39,7 +41,7 @@ var state := ""                # "" no room; call: asking to come in; room; figh
 var host := false
 var me := 0                    # my seat: the host's is 0
 var code := ""                 # the room's: six digits
-var seats: Array = [null, null, null, null]   # who sits there: {name, hero, ready, money, coin, id (the wire's, the host knows), used}
+var seats: Array = [null, null, null, null]   # who sits there: {name, hero, ready, money, coin (what he has with him), id (the wire's, the host knows), used}
 var stage := 1                 # what the host has picked
 var people := ""               # stage 6: the people the host's game is played as, which all of us are there ("": not chosen yet)
 var raid := "normal"           # 6-A: how hard the host has set it (RaidLoot.DIFF)
@@ -47,7 +49,7 @@ var easy := true
 var crew: Crew = null          # the fight, from the start of a stage to its result
 var last_why := ""             # why the room is no more, said once on the screen
 var _mail := {}                # who to -> [letters]
-var _mail_t := 0.0; var _wait := 0.0; var _purse := -1; var _tell := false; var _tell_t := 0.0
+var _mail_t := 0.0; var _wait := 0.0; var _tell := false; var _tell_t := 0.0
 var _hello := {}
 
 func _ready() -> void: process_priority = -10; set_process(true)
@@ -93,7 +95,7 @@ func _number(another: bool) -> String:
 ## whether the room can be reached over the internet just now: call, live, none ("": it is no matter of ours)
 func line() -> String: return (wire as CoopWire.Both).line if host and wire is CoopWire.Both else ""
 
-static func _seat(n: String, h: String, id: int) -> Dictionary: return {"name": clean(n), "hero": h, "ready": false, "money": 0, "coin": 0, "most": 0, "id": id, "used": 0}
+static func _seat(n: String, h: String, id: int) -> Dictionary: return {"name": clean(n), "hero": h, "ready": false, "money": 0, "coin": 0, "id": id, "used": 0}
 
 ## what is said of the room to who looks for one on this network
 func _about() -> Dictionary:
@@ -133,21 +135,20 @@ func _tie(w: CoopWire) -> void:
 ## out of the room, of one's own will or not (why: said on the screen; "": nothing to say)
 func leave(why := "", closing := false) -> void:
 	if state == "": return
-	var was := state; var had := host
+	var was := state
 	if on():
 		if host: _post(255, [BYE, why if why != "" else "방장이 방을 닫았습니다"])
 		else: _post(0, [BYE, ""])
 		_flush()
 	if finder != null: finder.shut(); finder = null
-	_hang_up(closing); state = ""; last_why = why; _mail.clear(); _hello = {}
-	if had:
-		for i in range(1, MOST): _took_back(i, false)
-		Store.lent_coins = 0
-	if closing: return   # (the game itself is ending: the shares are back and written, and the others know)
+	_hang_up(closing); state = ""; last_why = why; _mail.clear(); _hello = {}; _said = []; accounts.clear()
+	if why != "": _undo()   # (the line lost, or the room shut over him: what was still on its way to a friend is mine again)
+	_out.clear()            # (left of one's own will: it is there, the line stays open for it a moment, _hang_up)
+	if closing: return   # (the game itself is ending: what each has is written, and the others know)
 	var c := crew; crew = null
 	if c != null: c.end()
 	seats = [null, null, null, null]; host = false; me = 0; code = ""
-	if was == "fight" and m != null: m.co.over()   # (out of the stage first: what it gave goes with the copy it was given to)
+	if m != null and (was == "fight" or m.co.camp != null): m.co.over()   # (out of the stage first: what it gave goes with the copy it was given to)
 	Store.come_home()
 	if m != null: m.apply_settings()
 	changed.emit("over")
@@ -181,11 +182,11 @@ func _seat_of(id: int) -> int:
 		if seats[i] != null and int(seats[i].id) == id: return i
 	return -1
 
-## one of them has left (the host's copy): what they still had comes back, the rest hear of it
+## one of them has left (the host's copy), with what is theirs; the rest hear of it
 func _gone(s: int, why: String) -> void:
-	var n := who(s); var back := _took_back(s, true); seats[s] = null
+	var n := who(s); _undo(s); seats[s] = null
 	if crew != null: crew.lost(s)
-	_show_room(); _notice("%s 나갔습니다%s" % [Races.josa(n, "이가"), (" · " + why) if why != "" else ""] + (" · %s 돌아왔습니다" % Races.josa(back, "이가") if back != "" else ""))
+	_show_room(); _notice("%s 나갔습니다%s" % [Races.josa(n, "이가"), (" · " + why) if why != "" else ""])
 func _notice(t: String) -> void:
 	changed.emit("say:" + t)
 	if crew != null: crew.say(t)
@@ -210,6 +211,7 @@ func _data(id: int, b: PackedByteArray) -> void:
 					if wire == null: return   # (it was goodbye)
 		STATE:
 			if crew != null: crew.heard(from, b)
+			elif m != null and m.co.camp != null: m.co.camp.heard(from, b)   # (in the 내무반)
 		PLACES:
 			if crew != null: crew.places(from, b)
 		PART:
@@ -261,8 +263,6 @@ func _say_room() -> void:
 	_tell = false; _tell_t = 0.0
 	if not host: return
 	_post(255, [ROOM, {"stage": stage, "people": Law.race(), "raid": RaidLoot.picked(), "easy": easy, "fight": state == "fight", "seats": seats.map(func(x): return null if x == null else {"name": x.name, "hero": x.hero, "ready": x.ready, "money": x.money, "coin": x.coin, "used": x.used})}])
-	Store.lent_coins = 0
-	for i in range(1, MOST): Store.lent_coins += int(seats[i].coin) if seats[i] != null else 0
 	changed.emit("seats")
 
 func _read(from: int, l: Array) -> void:
@@ -277,19 +277,27 @@ func _read(from: int, l: Array) -> void:
 		NO:
 			if state == "call": state = ""; _drop_wire(); last_why = str(l[1]); changed.emit("over")
 		SAVE:
-			if not host and l[1] is Dictionary: Store.visit(l[1]); _purse = int(Store.save.money); changed.emit("save")
+			if not host and l[1] is Dictionary: Store.visit(l[1]); changed.emit("save")
 		ROOM:
 			if host or from != 0 or not (l[1] is Dictionary): return
 			var d: Dictionary = l[1]; stage = int(d.stage); easy = bool(d.easy); people = str(d.people) if Races.ORDER.has(str(d.get("people", ""))) else ""; raid = str(d.raid) if RaidLoot.DIFF.has(str(d.get("raid", ""))) else "normal"
 			for i in MOST: seats[i] = d.seats[i]
-			if state == "room": Store.save.money = int(mine().get("money", 0)); _purse = Store.save.money
-			Store.guest_coins = int(mine().get("coin", 0)); changed.emit("seats")
+			for k: int in _out.keys():
+				if _out.has(k) and who(int(_out[k][0])) != str(_out[k][1]): _undo(int(_out[k][0]))   # (gone before it got there)
+			changed.emit("seats")
 		READY:
 			if host and seats[from] != null: seats[from].ready = bool(l[1]); _show_room()
-		PURSE:   # (what one of them has left of their share)
-			if host and seats[from] != null: _left(from, int(l[1]))
+		PURSE:   # (what one of them has with him now, and whose body)
+			if host and seats[from] != null: _has(from, l.slice(1))
 		COIN:
-			if host and seats[from] != null: _coin_used(from, int(l[1]))
+			if host and seats[from] != null: _coin_used(from)
+		HAND:   # (a friend's, mine to keep)
+			var w_ := clampi(int(l[2]), 0, 1 << 40); var c_ := clampi(int(l[3]), 0, 1 << 20)
+			Store.take_in(w_, c_, who(from)); _post(from, [GOT, int(l[1])]); _flush(); changed.emit("hand:%s" % said(who(from), w_, c_))
+		GOT: _out.erase(int(l[1])); changed.emit("seats")
+		WHOIS: _post(from, [IAM, Cloud.id if Cloud.signed_in() else ""]); _flush()
+		IAM: accounts[from] = str(l[1]).left(40); changed.emit("iam")
+		GIFT: changed.emit("gift:%s|%s" % [str(l[1]).left(40), who(from)])
 		START:
 			if not host and from == 0 and l[1] is Dictionary: _begin(l[1])
 		LOADED:
@@ -305,41 +313,53 @@ func _read(from: int, l: Array) -> void:
 			else: leave(str(l[1]))
 		SAY: changed.emit("say:" + str(l[1]))
 
-# ---------------- the shares (the owner's 4 and 10) ----------------
-## money and coins handed to one of them, or taken back (below nothing): in the room only, never once a stage has begun. The money
-## is out of the host's purse meanwhile, kept in his save as lent (a computer that dies loses nothing: Store.fix_save puts it
-## back); a coin stays his until it is used, only not his to use (Store.coins)
+# ---------------- what changes hands (the owner's C-38, and his 10th) ----------------
+## Everybody has his own with him: what that is, the others are told as it changes (_look: five times a second at the most; the money
+## not in a fight, where nothing hangs on it and the host's grows with every kill)
+var _said: Array = []; var _said_t := 0.0
+func _look(dt: float) -> void:
+	_said_t += dt
+	if _said_t < 0.2: return
+	_said_t = 0.0; var now := [Store.purse() if state == "room" or _said.is_empty() else int(_said[0]), Store.coins(), my_hero()]
+	if now == _said: return
+	_said = now
+	if host: _has(0, now)
+	else: _post(0, [PURSE] + now)
+func _has(s: int, a: Array) -> void:
+	seats[s].money = maxi(0, int(a[0])); seats[s].coin = maxi(0, int(a[1])); seats[s].hero = "woman" if str(a[2]) == "woman" else "man"; _show_room()
+
+## money and coins of mine to a friend, his to keep: between stages alone (in the 내무반), never once one has begun; any of us to any other.
+## Gone from here as it is sent; should he be gone before his game has said that it is there, it is mine again (_undo)
+var _out := {}; var _out_n := 0   # sent and not answered yet: its number -> [seat, name, what it was taken from (Store.took)]
 func give(s: int, money: int, coin: int) -> bool:
-	if not host or state != "room" or s < 1 or s >= MOST or seats[s] == null: return false
-	money = clampi(money, -int(seats[s].money), int(Store.save.money)); coin = clampi(coin, -int(seats[s].coin), Store.coins())
-	if money == 0 and coin == 0: return false
-	seats[s].money += money; seats[s].most = seats[s].money; seats[s].coin += coin; Store.save.money -= money; Store.lent_coins += coin; _lent(); _show_room(); return true
-func _lent() -> void:
-	var t := 0
-	for i in range(1, MOST): t += int(seats[i].money) if seats[i] != null else 0
-	if t > 0: Store.save["lent"] = t
-	else: Store.save.erase("lent")
-	Store.persist()
-## what one of them has left, as they say: spent is spent, and never more than was handed out
-func _left(s: int, v: int) -> void: seats[s].money = clampi(v, 0, int(seats[s].most)); _lent(); _show_room()
-## all that is left of a share, back in the host's purse: what it was, in words
-func _took_back(s: int, words: bool) -> String:
-	if seats[s] == null: return ""
-	var v := int(seats[s].money); var c := int(seats[s].coin); seats[s].money = 0; seats[s].coin = 0
-	if v > 0:
-		Store.save.money += v
-		if Store.money_lock != null: Store.money_lock += v
-	Store.lent_coins = maxi(0, Store.lent_coins - c)
-	if v > 0 or c > 0: _lent()
-	if not words or (v == 0 and c == 0): return ""
-	return " · ".join(PackedStringArray(([Store.won(v)] if v > 0 else []) + (["코인 %d개" % c] if c > 0 else [])))
-## one of them used a coin of their share: it goes out of the host's own now, with the stage it was used in
-func _coin_used(s: int, st: int) -> void:
-	if int(seats[s].coin) <= 0: return
-	seats[s].coin -= 1; seats[s].used += 1; Store.lent_coins = maxi(0, Store.lent_coins - 1); Store.use_coin(st); _show_room()
+	if state != "room" or s == me or s < 0 or s >= MOST or seats[s] == null or (not host and not Store.away): return false
+	money = clampi(money, 0, Store.purse()); coin = clampi(coin, 0, Store.coins())
+	if money + coin == 0 or not Store.hand_over(money, coin, who(s)): return false
+	_out_n += 1; _out[_out_n] = [s, who(s), Store.took]; _post(s, [HAND, _out_n, money, coin]); _flush(); _said_t = 1.0; changed.emit("seats"); return true
+func owed() -> bool: return not _out.is_empty()
+## what never got to one of them (-1: to any of them), mine again
+func _undo(s := -1) -> void:
+	for k: int in _out.keys():
+		var a: Array = _out[k]
+		if s < 0 or int(a[0]) == s: _out.erase(k); Store.take_back(a[2])
+## so much, in words; and what a friend has handed over
+static func sum(money: int, coin: int) -> String: return " · ".join(PackedStringArray((["돈 " + Store.won(money)] if money > 0 else []) + (["코인 %d개" % coin] if coin > 0 else [])))
+static func said(from: String, money: int, coin: int) -> String: return "%s %s 건넸습니다" % [Races.josa(from, "이가"), Races.josa(sum(money, coin), "을를")]
+
+## one of them used a coin of his own (the host's copy: who used how many goes with the clear); and I one of mine, as a guest (Store.use_coin)
+func _coin_used(s: int) -> void:
+	seats[s].used += 1; _show_room()
 	if crew != null: crew.coin(s)
-## (mine, as a guest: Store.use_coin asks here)
 func spend_coin(st: int) -> void: _post(0, [COIN, st]); _flush()
+
+## a friend's account, to pay for something for him (his game says it when asked: accounts, seat -> his id, "" not signed in); and once
+## it is paid for, his game is told which order it is, to look at it (Ui._gift_come)
+var accounts := {}
+func ask_account(s: int) -> void:
+	accounts.erase(s)
+	if on() and s != me and seats[s] != null: _post(s, [WHOIS]); _flush()
+func tell_gift(s: int, o: String) -> void:
+	if on() and s != me and s >= 0 and s < MOST and seats[s] != null: _post(s, [GIFT, o]); _flush()
 
 # ---------------- ready, and off ----------------
 func set_ready(v: bool) -> void:
@@ -369,12 +389,13 @@ func start(st: int) -> String:
 func _begin(d: Dictionary) -> void:
 	state = "fight"; stage = int(d.stage); _hold(true)
 	if not host:
-		var purse := int(Store.save.money); Store.visit(d.save); Store.save.money = purse
-		for k in ["ready"]: mine()[k] = false
+		Store.visit(d.save); mine().ready = false
 	Store.set_stage(d.set); crew = Crew.new(); crew.setup(m, d); _say_room.call_deferred(); m.co.begin(stage)
-## a stage being built takes a slow computer a while, and nobody is gone for that; once all of us stand there, silence means more (CoopPlay.go)
+## a stage being built takes a slow computer a while, and nobody is gone for that; once all of us stand there, silence means more
+## (CoopPlay.go). In the room too any of us may be building the 내무반 just now, each when he has read his result (ROOM_WAIT, 1.118.0)
+const ROOM_WAIT := 20.0
 func _hold(on_: bool) -> void:
-	if wire != null: wire.patience(30.0 if on_ else 9.0)
+	if wire != null: wire.patience(30.0 if on_ else ROOM_WAIT)
 	if wire is CoopWire.Both: (wire as CoopWire.Both).hold = on_
 ## the stage is over and its result seen: back in the room
 func back() -> void:
@@ -384,9 +405,7 @@ func back() -> void:
 	if host:
 		for i in range(1, MOST):
 			if seats[i] != null: seats[i].ready = false
-		_post(255, [SAVE, Store.for_guests()])
-	else: Store.save.money = int(mine().get("money", 0)); _purse = Store.save.money   # (what the stage paid was the host's)
-	if host: _say_room()
+		_post(255, [SAVE, Store.for_guests()]); _say_room()
 	changed.emit("room")
 
 # ---------------- each frame ----------------
@@ -406,9 +425,7 @@ func _process(dt: float) -> void:
 	if wire == null: return
 	wire.poll()
 	if wire == null: return
-	if guest():
-		var v := int(Store.save.money)
-		if Store.away and v != _purse: _purse = v; _post(0, [PURSE, v])
+	if host or Store.away: _look(dt)
 	_tell_t += dt
 	if _tell and _tell_t > 0.1: _say_room()
 	_mail_t += dt

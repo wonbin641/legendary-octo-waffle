@@ -48,7 +48,7 @@ var final_mode := false
 var body_only := false
 ## the ledger of test runs (tests/ledger.gd): each check told, so the ones that have earned the final test can be found
 var ledger = preload("res://tests/ledger.gd").new("run")
-const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "closing", "tame", "pc", "arms", "finest", "shut", "edge", "starting", "ship", "patrol", "men", "bugs", "duel", "duelyou", "duelhim", "duelsee", "worn", "endless", "undead", "name", "singung", "airbase", "afilm", "ascreens", "battery", "troops", "ground", "goals", "gscreens", "groundtwo", "grades", "rounds", "bossbook", "bosspages", "bossfacts", "coop", "coopmany", "cooproom", "coopfight", "coopsix", "coophost", "lonepuff", "coopfruit", "coopunseen", "korea", "kmen", "kmap", "kwar", "kruin", "kend", "kmusic", "kdesk", "kroster", "kbook", "ksea", "ksky", "palace", "barracks"]
+const ALONE := ["accounts", "font", "ladder", "toyroom", "skill", "toyorder", "noshop", "steady", "pal", "coin", "coinshop", "coinlog", "cash", "coopcamp", "roomlook", "ultra", "zombie", "replay", "steps", "kitchen", "bath", "living", "lscreens", "lmusic", "lfoes", "records", "zmusic", "smusic", "view3", "rhino", "sky", "zebra", "blood", "drone", "elder", "release", "kfoes", "law", "queen", "saucer", "vulcan", "an2", "saetbyol", "saber", "headpop", "rampart", "colossus", "packs", "giant", "torn", "lion", "closing", "tame", "pc", "arms", "finest", "shut", "edge", "starting", "ship", "patrol", "men", "bugs", "duel", "duelyou", "duelhim", "duelsee", "worn", "endless", "undead", "name", "singung", "airbase", "afilm", "ascreens", "battery", "troops", "ground", "goals", "gscreens", "groundtwo", "grades", "rounds", "bossbook", "bosspages", "bossfacts", "coop", "coopmany", "cooproom", "coopfight", "coopsix", "coophost", "lonepuff", "coopfruit", "coopunseen", "korea", "kmen", "kmap", "kwar", "kruin", "kend", "kmusic", "kdesk", "kroster", "kbook", "ksea", "ksky", "palace", "barracks"]
 ## the engine's log, heard while the checks run (tests/watch.gd; 1.76.1, the code review's G-1): a script error cuts a check
 ## off half way, and before this the run went on to say ALL OK
 var watch = preload("res://tests/watch.gd").new()
@@ -237,6 +237,7 @@ func _only(names: String) -> void:
 			"coin": await _coin()
 			"coinshop": await _coinshop()
 			"coinlog": await _coinlog()
+			"cash": await _cash()
 			"roomlook": _roomlook()
 			"ultra": _ultra()
 			"zombie": _zombie184()
@@ -326,10 +327,11 @@ func _only(names: String) -> void:
 			"gscreens": await _gscreens()   # (its screens, its two films, its music and sounds)
 			"groundtwo": await _ground_two()   # (two faults of it found with 협동)
 			"grades": await _grades()   # (its light forms at 낮음, its thick grass at 최고)
-			"coop": await _coop(); await _co_fruit(); await _co_unseen()   # (협동: how many of them, the room and its shares, a fight; the copies side by side are tests/coop_check.js's)
+			"coop": await _coop(); await _co_fruit(); await _co_unseen(); await _co_camp()   # (협동: how many of them, the room and its shares, a fight; the copies side by side are tests/coop_check.js's)
 			"coopmany": await _co_many()
 			"cooproom": await _co_room()
 			"coopfight": await _co_fight()
+			"coopcamp": await _co_camp()   # (between two stages: all of us in the 내무반, 1.118.0)
 			"coopsix": await _co_six()
 			"coophost": await _co_host()
 			"lonepuff": _lone_puff()   # (6-1 alone: a fault of its puffballs found with 협동)
@@ -388,6 +390,7 @@ func reset_test_state() -> void:
 	World.browser_docks = false   # (1.83.0: the browser game's docks only while a check builds them)
 	Gfx.seem = 1.0; Gfx.seem_far = 1.0; RenderingServer.global_shader_parameter_set("yard_plain", 0.0)   # (1.105.0: a level some check applied, let go)
 	Gfx.light_pics = false; Gfx.step = 3   # (1.110.0: and its pictures and shapes, whole again)
+	World.shadow_map_size = 2048   # (1.118.0: a phone's screens leave the phone's behind, and the last chapter goes by it: half the puffs)
 
 func _ready() -> void:
 	OS.add_logger(watch)   # (first: every error from here on is heard)
@@ -5781,13 +5784,15 @@ func _ready() -> void:
 	await _bosspages()   # (1.111.0: every other boss's page there)
 	await _bossfacts()   # (1.111.0: ...and that what they say is what they do, in a whole game of its own, each in his own stage)
 	await _ground_two()   # (1.114.0: two faults of 최종장2 found while 협동 was made there)
-	await _coop()   # (1.112.0: 협동, the owner's rules: how many of them and what they pay, the room and its shares, a fight, in games of its own)
+	await _coop()   # (1.112.0: 협동, the owner's rules: how many of them and what they pay, the room and what changes hands in it, a fight, in games of its own)
 	_lone_puff(); await _co_fruit()   # (1.115.0: a fault of 6-1's puffballs found with 협동, and one of 5-1's fruit in it)
 	await _co_unseen()   # (1.116.1: 바람걸음 with a friend about)
 	_korea_men(); await _korea_map(); await _korea_war(); await _korea_ruin(); await _korea_end(); await _korea_music()   # (1.117.0: stage 8, the two hundred and their stories, their land, their war, what falls in it, its end, its songs)
 	await _korea_desk(); await _korea_roster(); await _korea_book(); await _korea_sea(); await _korea_sky()   # (...the director's desk, the roster, the enemy book, the ships, the weather)
 	await _palace()   # (1.117.0: stage 8-1, the 주석궁)
 	await _barracks()   # (1.117.0: stage 8-2, the 내무반)
+	await _cash()   # (1.118.0: the game's money sold, and gifts)
+	await _co_camp()   # (1.118.0: 협동 between two stages, in the 내무반)
 	_finish()
 
 # ---------------- the browser game's own ways (src/04b_physics.js, src/07b_ai.js), as this port had them line for line: the
@@ -7434,31 +7439,37 @@ class Accounts:
 	## what they buy is tbuy) or "live"; its orders {o: {user, n, cur, state, kept, mode}}, paid by the checks (pay, refund)
 	var shop := "off"; var testers: Array = []; var orders := {}
 	const PACKS := [{"n": 1, "krw": 500, "usd": "0.33"}, {"n": 3, "krw": 1500, "usd": "1.00"}, {"n": 10, "krw": 5000, "usd": "3.33"}, {"n": 30, "krw": 15000, "usd": "10.00"}, {"n": 100, "krw": 50000, "usd": "33.33"}]
+	const CASH := [{"w": 50000, "krw": 500, "usd": "0.33"}, {"w": 150000, "krw": 1500, "usd": "1.00"}, {"w": 500000, "krw": 5000, "usd": "3.33"}, {"w": 1500000, "krw": 15000, "usd": "10.00"}, {"w": 5000000, "krw": 50000, "usd": "33.33"}]   # (1.118.0: the game's money; an order of it has kind "cash", a gift payer, who paid, user being whose it is)
+	static func _pack(kind: String, n: int) -> Dictionary:
+		for p: Dictionary in CASH if kind == "cash" else PACKS:
+			if int(p.w if kind == "cash" else p.n) == n: return p
+		return {}
 	func _j(x): return JSON.parse_string(JSON.stringify(x))   # (as over the wire: every number comes back a float)
 	func _open_for(me: String) -> bool: return me != "" and (shop == "live" or (shop == "test" and me in testers))
-	## the coins an account bought, as the server keeps them (paidMap): {buy, tbuy}, the test ones only while the keys are test keys
+	## the coins an account bought, as the server keeps them (paidMap): {buy, tbuy}, the test ones only while the keys are test keys; and
+	## the game's money the same: {cash, tcash}
 	func paid_of(me: String) -> Dictionary:
-		var buy := {}; var tbuy := {}
+		var out := {"buy": {}, "tbuy": {}, "cash": {}, "tcash": {}}
 		for o: String in orders:
 			var r: Dictionary = orders[o]
-			if r.user != me or int(r.kept) <= 0: continue
-			if r.mode == "live": buy[o] = int(r.kept)
-			elif shop == "test": tbuy[o] = int(r.kept)
-		return {"buy": buy, "tbuy": tbuy}
+			if r.user != me or int(r.kept) <= 0 or (r.mode != "live" and shop != "test"): continue
+			out[("" if r.mode == "live" else "t") + ("cash" if r.get("kind", "coin") == "cash" else "buy")][o] = int(r.kept)
+		return out
 	## a save's coin record with the coins bought as the server has them (putBuy, withPaid): never the device's word for them
 	func _with_paid(me: String, data, before) -> Variant:
 		if not (data is Dictionary): return data
 		var paid := paid_of(me); var c = data.get("coin")
-		for k in ["buy", "tbuy"]:
+		for k in ["buy", "tbuy", "cash", "tcash"]:
 			if (paid[k] as Dictionary).is_empty():
 				if c is Dictionary: c.erase(k)
 			else:
 				if not (c is Dictionary): c = {}; data["coin"] = c
 				c[k] = paid[k]
 		if c is Dictionary and before is Dictionary and before.get("coin") is Dictionary:   # (an older game's save, without the coins it used of those bought: the account's kept)
-			for k in ["spent", "tspent"]:
+			for k in ["spent", "tspent", "cspent", "tcspent", "got", "gspent"]:
 				if not c.has(k) and before.coin.get(k) is Dictionary and not (before.coin[k] as Dictionary).is_empty(): c[k] = before.coin[k]
-			if not c.has("log") and before.coin.get("log") is Array and not (before.coin.log as Array).is_empty(): c.log = before.coin.log   # (1.91.0: the coin history, too)
+			for k in ["log", "gifts"]:
+				if not c.has(k) and before.coin.get(k) is Array and not (before.coin[k] as Array).is_empty(): c[k] = before.coin[k]   # (1.91.0: the coin history, too)
 			if not c.has("t0") and (before.coin.get("t0") is float or before.coin.get("t0") is int): c.t0 = before.coin.t0
 		return data
 	## an account's save as the server reads it out (readSave: at signing in, a recovery, GET /save, a conflict), the coins bought as they stand
@@ -7495,33 +7506,39 @@ class Accounts:
 				return {"status": 200, "json": {"id": id, "token": _open(id), "recovery": users[id].code, "save": _save_of(id)}}
 		if method == "GET" and path == "/shop":
 			var open := _open_for(str(sessions.get(tok, "")))
-			return {"status": 200, "json": {"open": open, "test": open and shop == "test", "why": "" if open else ("sign" if shop == "live" else "soon"), "packs": _j(PACKS)}}
+			return {"status": 200, "json": {"open": open, "test": open and shop == "test", "why": "" if open else ("sign" if shop == "live" else "soon"), "packs": _j(PACKS), "cash": _j(CASH)}}
 		if not sessions.has(tok): return {"status": 401, "json": {"error": "auth"}}
 		var me: String = sessions[tok]
-		if method == "GET" and path == "/shop/orders":   # (orderList, 1.91.0: the coins bought, newest first; the test ones only while the keys are test keys)
+		if method == "GET" and path.begins_with("/shop/orders"):   # (orderList, 1.91.0: the coins bought, newest first; the test ones only while the keys are test keys. ?v=2, 1.118.0: money and gifts too)
 			var out: Array = []
 			for o: String in orders:
 				var r: Dictionary = orders[o]
-				if r.user != me or not (str(r.state) in ["paid", "refunded"]) or (r.mode != "live" and shop != "test"): continue
-				var pk: Dictionary = PACKS.filter(func(p): return int(p.n) == int(r.n))[0]
-				out.push_back({"o": o, "n": r.n, "kept": r.kept, "cur": r.cur, "amount": str(pk.krw) if r.cur == "KRW" else str(pk.usd), "test": r.mode != "live", "state": r.state,
-					"method": "카드" if r.cur == "KRW" else "해외간편결제", "paid": int(r.get("paid", 0)), "back": int(r.back) if r.state == "refunded" and r.has("back") else null})
+				var all := path.ends_with("?v=2"); var by := str(r.get("payer", "")); var kind := str(r.get("kind", "coin"))
+				if not (r.user == me or (all and by == me)) or (not all and kind != "coin") or not (str(r.state) in ["paid", "refunded"]) or (r.mode != "live" and shop != "test"): continue
+				var pk := _pack(kind, int(r.n)); var gift := "" if by == "" else ("to" if by == me else "from")
+				out.push_back({"o": o, "n": r.n, "kept": r.kept, "cur": r.cur, "amount": "" if gift == "from" and all else str(pk.krw) if r.cur == "KRW" else str(pk.usd), "test": r.mode != "live", "state": r.state,
+					"method": "" if gift == "from" and all else "카드" if r.cur == "KRW" else "해외간편결제", "paid": int(r.get("paid", 0)), "back": int(r.back) if r.state == "refunded" and r.has("back") else null})
+				if all: out[-1].merge({"kind": kind, "gift": gift, "who": "" if gift == "" or str(r.user if gift == "to" else by).begins_with("-") else str(r.user if gift == "to" else by)})
 			out.sort_custom(func(x, y): return int(x.paid) > int(y.paid) or (int(x.paid) == int(y.paid) and str(x.o) < str(y.o)))
 			return {"status": 200, "json": _j({"orders": out})}
 		if method == "GET" and path.begins_with("/shop/order/"):
 			var o := path.trim_prefix("/shop/order/")
-			if not orders.has(o) or orders[o].user != me: return {"status": 404, "json": {"error": "nope"}}
-			var paid := paid_of(me)
-			return {"status": 200, "json": _j({"state": orders[o].state, "n": orders[o].n, "buy": paid.buy, "tbuy": paid.tbuy})}
+			if not orders.has(o) or not me in [orders[o].user, orders[o].get("payer")]: return {"status": 404, "json": {"error": "nope"}}
+			return {"status": 200, "json": _j({"state": orders[o].state, "n": orders[o].n, "kind": orders[o].get("kind", "coin"), "to": orders[o].user if orders[o].get("payer") == me else ""}.merged(paid_of(me)))}
 		match method + " " + path:
 			"GET /save": return {"status": 200, "json": {"save": _save_of(me)}}
 			"PUT /save": return put(me, b.get("data"), int(b.get("base", 0)), bool(b.get("force", false)))
 			"POST /shop/order":
 				if not _open_for(me): return {"status": 403, "json": {"error": "shut"}}
 				var o := str(b.get("o", "")); var re := RegEx.new(); re.compile("^y7[0-9a-f]{24}$")
-				if re.search(o) == null or not PACKS.any(func(p): return int(p.n) == int(b.get("n", 0))) or not (str(b.get("cur", "")) in ["KRW", "USD"]): return {"status": 400, "json": {"error": "bad"}}
+				var kind := str(b.get("kind", "coin")); var to := str(b.get("to", ""))
+				if re.search(o) == null or not (kind in ["coin", "cash"]) or _pack(kind, int(b.get("n", 0))).is_empty() or not (str(b.get("cur", "")) in ["KRW", "USD"]): return {"status": 400, "json": {"error": "bad"}}
+				if to != "" and to != me and not users.has(to): return {"status": 404, "json": {"error": "who"}}
+				if to != "" and to != me and not _open_for(to): return {"status": 403, "json": {"error": "test"}}
 				if orders.has(o): return {"status": 409, "json": {"error": "taken"}}
 				orders[o] = {"user": me, "n": int(b.n), "cur": str(b.cur), "state": "new", "kept": 0, "mode": shop}
+				if kind == "cash": orders[o].kind = "cash"
+				if to != "" and to != me: orders[o].user = to; orders[o].payer = me
 				return {"status": 201, "json": {"o": o, "url": "http://check/pay?o=" + o}}
 			"POST /logout": sessions.erase(tok); return {"status": 200, "json": {"ok": true}}
 			"POST /delete":
@@ -7529,6 +7546,7 @@ class Accounts:
 				users.erase(me); _end(me)
 				for o: String in orders:   # (forgetOrders: kept for the books, nobody's any more)
 					if orders[o].user == me: orders[o].user = "-" + me + "-"
+					if str(orders[o].get("payer", "")) == me: orders[o].payer = "-" + me + "-"
 				return {"status": 200, "json": {"ok": true}}
 		return {"status": 404, "json": {"error": "nope"}}
 	## a save written: by this device, or (called by the checks) by another device of the same account
@@ -14061,7 +14079,7 @@ func _living() -> void:
 	for rn: String in routes:
 		var R: Array = routes[rn]; var got: Array = walk.call(R[0], R[1], R[3], R[4]); wgot[rn] = got
 		if int(got[3]) != (R[1] as Array).size() or absf(float(got[1]) - float(R[2])) > 0.05 or not got[5]: wbad[rn] = got
-	check("its ways up walked, each to its end (the guide's L-09; a way stuck 4 s named with the leg it stuck on): the picture books up onto the pouf and a hop on onto the coffee table; the floor cushions onto the chaise; the blanket's folds from the sofa's seat onto its back; the LP crates onto the console; onto the magazines' first pile from its side (their foot is at the sofa's arm) and up them onto the armchair's seat, the throw on up onto its back; the song books onto the piano's bench, the sheet music on it and the big song book across onto the keys (1.97.0: no hop); the north bookshelf's six flights, landing by landing, board by board, through each notch to its crown; and a running jump across the corner from that crown onto the clock's hood",
+	final_check("its ways up walked, each to its end (the guide's L-09; a way stuck 4 s named with the leg it stuck on): the picture books up onto the pouf and a hop on onto the coffee table; the floor cushions onto the chaise; the blanket's folds from the sofa's seat onto its back; the LP crates onto the console; onto the magazines' first pile from its side (their foot is at the sofa's arm) and up them onto the armchair's seat, the throw on up onto its back; the song books onto the piano's bench, the sheet music on it and the big song book across onto the keys (1.97.0: no hop); the north bookshelf's six flights, landing by landing, board by board, through each notch to its crown; and a running jump across the corner from that crown onto the clock's hood",
 		wbad.is_empty() and wgot.size() == routes.size(), wbad if not wbad.is_empty() else wgot)
 	# ---- 1.97.0 (C-5, the owner's "5-3 쌓아진 책 위로 피아노 건너갈때 중간에 빠지는 버그가있어. 위에서 보면 연결되있는데 아래에서 보면
 	# 연결되어있지가 않아"): the sheet music was drawn 1.6 m out over the gap to the keys with nothing there to stand on. Now a big song
@@ -14208,7 +14226,7 @@ func _living() -> void:
 	# ---- 1.97.0 (C-5, the owner's "5-3 책장위로 올라가는 투석기가 작동을 안해"): turned 60 degrees from the room, its rails' boxes (square to the
 	# room, as every box here) closed its front, and walking in threw you 3 times of 87. Both stand square to the room now
 	var in_a := _cat_walks(K, pl, 0, P.CATS[0][1]); var in_b := _cat_walks(K, pl, 1, P.CATS[1][1])
-	check("1.97.0 (the owner's): both catapults throw you as you walk into them from their front, straight or a little aslant and up to 0.3 m off their middle: the one by the stadium onto the window's sill, the one by the piano's bench onto the south bookshelf's crown, every time",
+	final_check("1.97.0 (the owner's): both catapults throw you as you walk into them from their front, straight or a little aslant and up to 0.3 m off their middle: the one by the stadium onto the window's sill, the one by the piano's bench onto the south bookshelf's crown, every time",
 		in_a[0] == 15 and in_b[0] == 15 and float(in_a[1]) < 1.5 and float(in_b[1]) < 1.5 and in_a[2] and in_b[2], [in_a, in_b])
 	K.train_hold = false
 	# ---- where the march goes quiet (ToyRoom.hiding, L-10): under the media console and under the coffee table, room to crouch
@@ -28480,7 +28498,7 @@ func _name108() -> void:
 		"godot/export_presets.cfg": ["application/product_name=\"%s\"" % NAME, "application/company_name=\"%s\"" % NAME, "application/file_description=\"%s\"" % NAME, "package/name=\"%s\"" % NAME],
 		"tools/release/release.sh": ["--title \"%s $V\"" % NAME], "tools/build_godot.sh": ["<title>%s</title>" % NAME],
 		"download/Yarr07-Setup.exe/index.html": ["<title>%s · " % NAME, "<h1>%s</h1>" % NAME],
-		"server/src/shop.js": ["`%s 코인 ${r.coins}개`" % NAME, "· %s 코인</title>" % NAME, ">%s<b>07</b> · 코인 상점<" % NAME.trim_suffix("07")]}
+		"server/src/shop.js": ["`%s ${goods(r)}`" % NAME, "· %s 코인 상점</title>" % NAME, ">%s<b>07</b> · 코인 상점<" % NAME.trim_suffix("07")]}
 	var bad: Array = []
 	for f: String in says:
 		var t: String = read.call(f)
@@ -28867,7 +28885,7 @@ func _bossfacts() -> void:
 ## "--only=coop" is all of it but the copies of the game played side by side over a real line (node godot/tests/coop_check.js, which
 ## starts them); "coopmany" the numbers and the pay in every stage it is offered in, "cooproom" the room and its shares, "coopfight" a fight,
 ## "coopsix" stage 6's (1.115.0), "coophost" 6-A's and 6-2's, whose others the host's copy keeps (1.116.0), "coopfruit" a fruit of 5-1 cut and broken at once (1.115.0),
-## "coopunseen" one of us under 바람걸음, and a brick of stage 5 put on again (1.116.1)
+## "coopunseen" one of us under 바람걸음, and a brick of stage 5 put on again (1.116.1), "coopcamp" the 내무반 between two stages (1.118.0)
 const CO := "협동 (1.112.0): "
 const CO_NAMES := ["봉준서", "김일병", "박상병", "이병장"]
 ## a wire with nobody at its other end: what is sent lies there to be read, and what comes in is put in by hand
@@ -28900,7 +28918,7 @@ func _coop() -> void:
 
 ## a room with so many in it, as the host sees it or as one of the others does; none of them is there
 func _co_seats(k: int, host := true, st := 1) -> NoWire:
-	var w := NoWire.new(); Coop.wire = w; Coop.state = "room"; Coop.host = host; Coop.me = 0 if host else 1; Coop.code = "482913"; Coop.stage = st; Coop._mail.clear(); Coop.last_why = ""; Coop._purse = int(Store.save.money)
+	var w := NoWire.new(); Coop.wire = w; Coop.state = "room"; Coop.host = host; Coop.me = 0 if host else 1; Coop.code = "482913"; Coop.stage = st; Coop._mail.clear(); Coop.last_why = ""; Coop._said = []; Coop._out.clear(); Coop.accounts.clear()
 	w.come = Coop._came; w.went = Coop._went; w.data = Coop._data; w.fail = Coop._broke
 	for i in 4: Coop.seats[i] = Coop._seat(CO_NAMES[i], "man", i + 100) if i < k else null
 	Coop.mine().ready = true; return w
@@ -29028,28 +29046,42 @@ func _co_room() -> void:
 	check(CO + "four of us at the most, the host with them (the owner's: \"게임을 5명 이상이 플레이하는것은 … 제한하였다\"): the fifth is told so, two of one name are told apart, nobody comes in while a stage is being fought, nor with another version of the game (told both)",
 		no[0] == "" and no[1] == "" and no[2] == "" and str(no[3]).contains("네 명까지") and full == 4 and names == ["봉준서", "김일병", "김일병 2", "김일병 3"] and str(no[4]).contains("싸우는 중") and no[5] == 3
 		and str(got[0]).contains(V) and str(got[0]).contains("1.0.0") and str(got[1]).contains("버전") and got[2] == 1, [no, names, got])
-	# ---- his money and his coins, handed out and back
-	var coins := Store.coins(); var a := []; var purse := func() -> Array: return [int(Store.save.money), Store.coins() - coins, int(Store.save.get("lent", 0)), int(Coop.seats[1].money), int(Coop.seats[1].coin)]
-	a.push_back([Coop.give(1, 30000, 2), purse.call()]); a.push_back([Coop.give(1, 999999, 99), purse.call()]); Coop.give(1, -70000, -(coins - 2)); a.push_back(purse.call())   # (more than he has: all he has. Taken back again)
-	_co_letter(w, 21, [Coop.PURSE, 10000]); a.push_back(purse.call()); _co_letter(w, 21, [Coop.PURSE, 500000]); a.push_back(purse.call())   # (20,000 of it spent; and what cannot be: never more than was handed out)
-	_co_letter(w, 21, [Coop.PURSE, 10000]); _co_letter(w, 21, [Coop.COIN, 1]); a.push_back(purse.call())   # (one coin used: out of the host's own for good)
-	Coop.state = "fight"; a.push_back([Coop.give(1, 5000, 1), Coop.give(2, 5000, 1), Coop.give(1, -5000, -1), purse.call()]); Coop.state = "room"   # (once a stage has begun)
-	var dead: Dictionary = Store.save.duplicate(true); _co_letter(w, 21, [Coop.BYE, ""]); a.push_back([int(Store.save.money), Store.coins() - coins, Store.save.has("lent"), Coop.seats[1] == null])
-	check(CO + "the host hands out money and coins in the room, no more than he has, and takes them back; what a friend has spent is spent; what is left comes back by itself as he leaves (the owner's: \"팀원들이 쓰지 않은 돈과 코인들은 팀원들이 로그아웃할때 자동적으로 방장에게 돌아오게 된다\"), a coin that was used is one of the host's fewer",
-		a[0] == [true, [70000, -2, 30000, 30000, 2]] and a[1] == [true, [0, -coins, 100000, 100000, coins]] and a[2] == [70000, -2, 30000, 30000, 2] and a[3] == [70000, -2, 10000, 10000, 2] and a[4] == [70000, -2, 30000, 30000, 2] and a[5] == [70000, -2, 10000, 10000, 1] and a[7] == [80000, -1, false, true], a)
-	check(CO + "...and nothing changes hands once a stage has begun (the owner's: \"스테이지를 시작한 이후엔 서로에게 코인이나 돈을 줄 수 없다\")", a[6] == [false, false, false, a[5]], a[6])
-	_co_gone(); var out := int(dead.get("lent", 0)); Store.save = dead; Store.fix_save(); var again := [int(Store.save.money), Store.save.has("lent"), out]
-	check(CO + "a computer that dies with money handed out loses none of it: it is in the host's purse again when the game is next begun", again == [80000, false, 10000], again)
-	# ---- somebody else's game: yours as you left it
-	reset_test_state(); Store.save.money = 778; Store.save.cleared = [2]; Store.fix_save(); Store.settings.toyMode = "sweep"; var mine: Dictionary = Store.save.duplicate(true); var c0 := Store.coins()
+	# ---- what each has with him is his own, and any of us hands any other of it (the owner's C-38, 1.118.0)
+	var coins := Store.coins(); var a := []
+	var mine_ := func() -> Array: return [Store.purse(), Store.coins() - coins]
+	var told := func(kind: int) -> Array:
+		Coop._flush(); return w.letters().filter(func(l: Array) -> bool: return l[1][0] == kind).map(func(l: Array) -> Array: return [l[0]] + (l[1] as Array).slice(1))
+	_co_letter(w, 21, [Coop.PURSE, 40000, 7, "woman"]); a.push_back([int(Coop.seats[1].money), int(Coop.seats[1].coin), str(Coop.seats[1].hero)]); told.call(Coop.HAND)
+	a.push_back([Coop.give(1, 30000, 2), mine_.call(), told.call(Coop.HAND)]); a.push_back([Coop.give(1, 0, 0), Coop.give(0, 10, 0), Coop.give(3, 10, 0), mine_.call()])   # (nothing; to myself; to a seat nobody is in)
+	var left_ := Store.coins(); a.push_back([Coop.give(1, 999999, 99), mine_.call(), told.call(Coop.HAND)]); _co_letter(w, 21, [Coop.GOT, 1]); _co_letter(w, 21, [Coop.GOT, 2]); a.push_back(Coop._out.size())   # (more than he has: all he has)
+	var said := []
+	var ear := func(q: String) -> void: said.push_back(q)
+	Coop.changed.connect(ear)
+	_co_letter(w, 21, [Coop.HAND, 1, 12000, 3]); a.push_back([mine_.call(), told.call(Coop.GOT), said.filter(func(q: String) -> bool: return q.begins_with("hand:"))]); Coop.changed.disconnect(ear)   # (from a friend: mine to keep)
+	Coop.state = "fight"; a.push_back([Coop.give(1, 5000, 1), Coop.give(2, 5000, 1), mine_.call()]); Coop.state = "room"   # (once a stage has begun)
+	Coop.give(1, 2000, 1); _co_letter(w, 21, [Coop.BYE, ""]); a.push_back([mine_.call(), Coop.seats[1] == null, Coop._out.size()])   # (gone before it got there: not lost)
+	var G: Array = Store.coin_rec().get("gifts", []).map(func(e: Array) -> String: return "%s %d %s" % e.slice(1)); G.sort()   # (handed over in one moment: in no order)
+	check(CO + "in the 내무반 everybody has his own money, coins and body with him, and any of us hands any other of his, his to keep: no more than one has, none to oneself nor to an empty seat, and what never got to a friend who left is not lost (the owner's C-38: \"내무반에서 팀원과 팀장끼리 자유롭게 코인과 돈을 교환할 수 있다\")",
+		a[0] == [40000, 7, "woman"] and a[1] == [true, [70000, -2], [[21, 1, 30000, 2]]] and a[2] == [false, false, false, [70000, -2]] and a[3] == [true, [0, -coins], [[21, 2, 70000, left_]]] and a[4] == 0
+		and a[5] == [[12000, 3 - coins], [[21, 1]], ["hand:김일병이 돈 12,000원 · 코인 3개를 건넸습니다"]] and a[7] == [[12000, 3 - coins], true, 0]
+		and G == ["c+ 3 김일병", "c- 2 김일병", "c- %d 김일병" % left_, "w+ 12000 김일병", "w- 30000 김일병", "w- 70000 김일병"], [a, G])
+	check(CO + "...and nothing changes hands once a stage has begun (the owner's: \"스테이지를 시작한 이후엔 서로에게 코인이나 돈을 줄 수 없다\")", a[6] == [false, false, a[5][0]], a[6])
+	_co_gone()
+	# ---- somebody else's game: his progress, one's own money, coins and body
+	reset_test_state(); Store.fix_save(); Store.save.money = 50000; Store.save.cleared = [2]; Store.save.items.vest = 6; Store.save.coin["cash"] = {"y7" + "a".repeat(24): 150000}; Store.fix_save(); Store.settings.toyMode = "sweep"; var mine: Dictionary = Store.save.duplicate(true); var c0 := Store.coins()
 	w = _co_seats(2, false); Coop.state = "call"; var his := {"mode": "easy", "cleared": [1, 6, 5], "owned": ["rifle", "sniper"], "loadout": ["sniper", "pistol", null, null, null, null, null], "dev": false}
 	var put := func(l: Array) -> void: w.data.call(1, Coop._wrap(0, 1, Coop.MAIL, var_to_bytes([l])))
-	put.call([Coop.WELCOME, 1, "482913"]); put.call([Coop.SAVE, his]); var room := {"stage": 1, "easy": true, "fight": false, "seats": [Coop._seat("방장", "man", 0), Coop._seat("나", "man", 0), null, null]}; room.seats[1].money = 40000; room.seats[1].coin = 1; put.call([Coop.ROOM, room])
-	var there := [Store.away, int(Store.save.money), Store.coins(), Store.save.cleared.has(6) and not Store.save.cleared.has(2), Store.gun_available("sniper"), Store.stage_open(2)]
-	Store.save.money -= 15000; Store.save.cleared.push_back(3); Store.save.items.hp = 4; Store.persist(); Coop._process(0.1); w.letters(); var used := [Store.use_coin(1), Store.use_coin(1), Store.coins()]; Coop._process(0.1); var told := w.letters().filter(func(l: Array) -> bool: return l[1][0] in [Coop.COIN, Coop.PURSE])
-	Coop.leave(); var back := [Store.away, Store.save == mine, Store.coins() - c0]
-	check(CO + "in a friend's room you play on a copy of his game, with what he handed you (his guns and his stages, not yours), and your own is as you left it once you go: nothing cleared, earned or spent there is yours (the owner's: \"b,c,d의 개인 메모리의 게임은 클리어한걸로 처리되지 않는다\")",
-		there == [true, 40000, 1, true, true, true] and used == [true, false, 0] and told.size() == 1 and told[0][1] == [Coop.COIN, 1] and back == [false, true, 0], [there, used, told, back])
+	put.call([Coop.WELCOME, 1, "482913"]); put.call([Coop.SAVE, his]); put.call([Coop.ROOM, {"stage": 1, "easy": true, "fight": false, "seats": [Coop._seat("방장", "man", 0), Coop._seat("나", "man", 0), null, null]}])
+	var there := [Store.away, Store.purse(), Store.coins() - c0, int(Store.save.items.vest), Store.save.cleared.has(6) and not Store.save.cleared.has(2), Store.gun_available("sniper"), Store.stage_open(2)]
+	Coop._process(0.3); Coop._flush(); var says := w.letters().filter(func(l: Array) -> bool: return l[1][0] == Coop.PURSE).map(func(l: Array) -> Array: return l[1])
+	put.call([Coop.HAND, 1, 20000, 1]); there.push_back([Store.purse(), Store.coins() - c0]); Store.pay(90000); Store.save.items.vest = 4; Store.save.cleared.push_back(3); Store.persist(); w.letters()
+	var used := [Store.use_coin(1), Store.coins() - c0]; Coop._process(0.3); Coop._flush(); var tells := w.letters().filter(func(l: Array) -> bool: return l[1][0] == Coop.COIN); var kept := Store.stored()
+	Coop.leave(); var back := [Store.away, int(Store.save.money), Store.cash(), Store.purse(), Store.coins() - c0, int(Store.save.items.vest), Store.save.cleared, (Store.save.owned as Array).has("sniper")]
+	check(CO + "in a friend's room you play on a copy of his progress (his guns and his stages, not yours) with your own money, coins and things in your bag (the owner's: \"팀원들은 자신의 개인 게임데이터에서 돈과 코인, 자신의 게임 캐릭터 모델링을 마음대로 가져올수있고\"), and he is told how much that is",
+		there == [true, 200000, 0, 6, true, true, true, [220000, 1]] and says.size() == 1 and says[0] == [Coop.PURSE, 200000, c0, Coop.my_hero()], [there, says])
+	check(CO + "...as you go, what you spent there is spent, what is left of it yours (\"다른사람의 게임에서 다 못쓰면 내게임으로 자동으로 넘어온다\"), and nothing cleared there is yours: the money the game earned went first, then of what was bought; and so it is written down all the while, should the computer die in the middle",
+		used == [true, 0] and tells.size() == 1 and tells[0][1] == [Coop.COIN, 1] and back == [false, 0, 130000, 130000, 0, 4, [2], false] and Store.save.best == mine.best
+		and int(kept.money) == 0 and int(kept.items.vest) == 4 and kept.cleared == [2] and Store._sum(kept.coin.cspent) == 20000, [used, tells, back, kept.get("money"), kept.get("coin")])
 	_co_gone()
 	# ---- the records' names
 	Store.save = Store.save0(); Store.rec_add("t1", 1, 200); Store.crew_put("t1", 1, 200, [["봉준서", 1], ["김일병", 0]]); Store.rec_add("t1", 0, 150); var R := Store.records("t1")
@@ -29116,12 +29148,12 @@ func _co_fight() -> void:
 	f.append_array([m.state, c.fell, pl.hp == pl.max_hp, Store.coins() - coins, c.used[0][1], g.conts, (c.pals[1] as Friend).down(), w.letters().filter(func(l: Array) -> bool: return l[1][0] == Crew.RISE).size()])
 	check(CO + "fallen, you have ten seconds for a coin while the fight goes on; another's coin does nothing for you, and yours raises you and nobody else (the owner's: \"코인은 한 사람을 부활시킬 수만 있다\")", f == ["cont", true, false, true, "cont", true, "cont", true, "playing", false, true, -1, 1, 1, true, 2], f)
 	# ---- a coin of a friend's: his, by name, and counted with all of them
-	Coop.seats[1].coin = 2; Store.lent_coins = 2; Coop._read(1, [Coop.COIN, 1]); _co_put(c, 1, base + Vector3(3, 0, 0)); var u := [c.used[1][1], g.conts, Coop.seats[1].coin, Coop.seats[1].used]
+	var c_ := Store.coins(); Coop._read(1, [Coop.COIN, 1]); _co_put(c, 1, base + Vector3(3, 0, 0)); var u := [c.used[1][1], g.conts, Store.coins() - c_, Coop.seats[1].used]   # (his own: none of the host's)
 	# ---- no pause: the menu up, and the fight goes on
 	t0 = g.stats.time; pl.invuln = 9.0; m.pause_game(); var p := [m.state]; _co_step(m, 1.0); p.append_array([m.state, g.stats.time - t0 > 0.9]); m.resume_game(); p.push_back(m.state)
 	# ---- given up: you look on from behind a friend, and stand where you fell when it is won
 	pl.invuln = 0.0; pl.hurt(1e6, base + Vector3(0, 1, 5)); _co_step(m, 0.1); var lay := pl.pos; m.cont_age = 9.0; m.cont_give_up(); _co_step(m, 0.4); var q := [m.state, c.gone, c.watch in [1, 2], g.ended]; var was := c.watch; m.co.next(); _co_step(m, 0.1); q.push_back(c.watch != was)
-	check(CO + "nobody's menu stops the fight; given up, you are out of this stage and look on from behind one friend or the next", p == ["paused", "paused", true, "playing"] and q == ["watch", true, true, false, true] and u == [1, 2, 1, 1], [p, q, u])
+	check(CO + "nobody's menu stops the fight; given up, you are out of this stage and look on from behind one friend or the next", p == ["paused", "paused", true, "playing"] and q == ["watch", true, true, false, true] and u == [1, 2, 0, 1], [p, q, u])
 	for e in en.list.duplicate():
 		if e.alive and not e.boss: en.damage(e, 1e7, e.pos, Vector3(0, 0, 1), false)
 	en.damage(g.boss, 1e7, g.boss.pos, Vector3(0, 0, 1), false); w.letters(); var end := [m.state]; _co_step(m, 0.5)
@@ -29132,7 +29164,7 @@ func _co_fight() -> void:
 	var over: Array = w.letters().filter(func(l: Array) -> bool: return l[1][0] == Coop.OVER); end.push_back([over.size(), over[0][1][1] if not over.is_empty() else ""])
 	check(CO + "won by all of us, the last of it fallen to whoever fights on: the host's game has it, its money and its record with everybody's name and coins, and the others are told (238,000 won, as alone)",
 		end.slice(1) == [true, true, "over", true, 238000, [1], [["봉준서", 1], ["김일병", 1], ["박상병", 0]], [2, "clear"]], end)
-	m.ui.do_menu.call(); var home := [m.state, m.ui.cur, Coop.state, Coop.crew == null]; _co_gone(); m.to_menu()
+	m.ui.do_menu.call(); var home := [m.state, m.game.stage, m.ui.cur, Coop.state, Coop.crew == null]; _co_gone(); m.to_menu()   # (1.118.0, C-38: to the 내무반, all of us)
 	# ---- everybody down: lost for all of us. As a guest: no 응애 at your side, nothing earned, and the host's word alone ends it
 	reset_test_state(); Store.settings.dev = false; Store.save.owned = ["rifle"]; Store.save.loadout = ["rifle", null, null, null, null, null, null]; Store.save.mite = "spared"; Store.fix_save()
 	w = _co_begin(m, 2, 1); c = Coop.crew; Coop._read(1, [Coop.LOADED, c._print()]); var pal := [en.pal != null]; pl.invuln = 0.0; pl.hurt(1e6, pl.pos + Vector3(0, 1, 5)); _co_step(m, 0.1); m.cont_age = 9.0; m.cont_give_up(); _co_put(c, 1, base); _co_step(m, 0.2)
@@ -29144,8 +29176,73 @@ func _co_fight() -> void:
 		if e.alive: en.damage(e, 1e7, e.pos, Vector3(0, 0, 1), false)
 	_co_step(m, 1.0); s0.push_back(g.ended); Coop._read(0, [Coop.OVER, "halt", {}]); s0.append_array([m.ui.cur, Coop.state]); Coop.leave(); s0.append_array([int(Store.save.money), Store.save.cleared])
 	check(CO + "lost only when the last of us is out of it; 응애 stands at the host's side alone (the owner's: \"응애와 거인의 부인은 방장1명에게만 나온다\"); a friend's kills count for all and pay the host, never him, and it is over when the host's copy says so",
-		l0 == ["watch", "watch", "down", true, ["lost"]] and pal == [true, false] and s0 == ["playing", 0, false, 1, 0, 0, false, "coop", "room", 500, []] and tellings == 1 and home == ["menu", "coop", "room", true], [l0, pal, s0, tellings, home])
+		l0 == ["watch", "watch", "down", true, ["lost"]] and pal == [true, false] and s0 == ["playing", 500, false, 1, 500, 0, false, "", "room", 500, []] and tellings == 1 and home == ["playing", Store.ST_BARRACKS, "", "room", true], [l0, pal, s0, tellings, home])
 	_co_gone(); _co_gifts(m, pl, en)
+	_co_gone(); remove_child(m); m.free(); Gfx.fplus = fp; Snd.sfx_lowpass(20000.0); reset_test_state(); for q2 in 3: await get_tree().process_frame
+
+# ---------------- between two stages: all of us in the 내무반 (1.118.0, C-38; scripts/coop/camp.gd) ----------------
+## what another's copy tells of where he is: in the 내무반, or (home false) still in the stage
+func _co_there(s: int, at: Vector3, home := true) -> void:
+	var b := PackedByteArray(); b.resize(Friend.SIZE); Friend.put_at(b, 0, at); b.encode_u16(12, Friend.GROUND | Friend.NONE); b.encode_u8(16, 255); b.encode_u8(CoopCamp.HOME, int(home)); Coop.wire.data.call(int(Coop.seats[s].id), Coop._wrap(s, 255, Coop.STATE, b))
+func _co_camp() -> void:
+	reset_test_state(); Store.settings.dev = false; Store.settings.god = false; Store.save.owned = ["rifle", "sniper"]; Store.save.loadout = ["rifle", null, null, null, null, null, null]; Store.save.money = 60000; Store.fix_save()
+	var fp := Gfx.fplus; var m := preload("res://main.tscn").instantiate(); add_child(m); var pl: Player = m.player; var g: Game = m.game; var u: Ui = m.ui; var P := "협동 (1.118.0, the owner's C-38): "
+	var texts := func(n: Node) -> Array: return n.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.is_visible_in_tree()).map(func(b: Button) -> String: return b.text)
+	var press := func(k: String) -> bool:
+		for b: Button in (u.screens.coop as Control).find_children("*", "Button", true, false):
+			if str(b.get_meta("k", "")) == k and b.is_visible_in_tree() and not b.disabled: b.pressed.emit(); return true
+		return false
+	# ---- the stage given up by the host: every one of us in the barracks, nobody's fight; nothing lost, nothing to win
+	var w := _co_begin(m, 3, 1); var c: Crew = Coop.crew
+	for s in [1, 2]: Coop._read(s, [Coop.LOADED, c._print()])
+	_co_step(m, 0.3); m.co.quit(); Coop._flush(); w.letters()
+	var at0 := [m.state, g.stage, u.cur, Coop.state, Coop.crew == null, m.enemies.crew == null, Store.money_lock, Store.own_lock, int(Store.save.money), m.co.camp != null, m.hudd.banner_big, (Coop.mine().ready)]
+	var k: CoopCamp = m.co.camp; w.out.clear(); _co_step(m, 0.5); var mine: Array = w.out.filter(func(o: Array) -> bool: return o[1][2] == Coop.STATE); var told := [mine.size() > 0, mine.all(func(o: Array) -> bool: return CoopCamp.at_home(o[1]))]
+	var words := func(sec: float, go: float) -> int:   # (how often he is told of in that time, walking or not)
+		w.out.clear()
+		for i in roundi(sec * 30.0): pl.pos.x += go / 30.0; k.step(1.0 / 30.0)
+		return w.out.filter(func(o: Array) -> bool: return o[0] == 101 and o[1][2] == Coop.STATE).size()   # (to one of the two others)
+	words.call(1.0, 0.0); var still: int = words.call(4.0, 0.0); var walks: int = words.call(2.0, 0.6); words.call(1.0, 0.0); words = Callable(); told.append_array([still in [7, 8], walks >= 28]); pl.pos.x -= 1.2   # (looked at every second of these frames: 15 times a second)
+	check(P + "a stage done with, all of us stand in the 내무반 (\"스테이지가 끝나면 내무반인데\"): stage 8-2's barracks, the room still open, no fight and no crew of one, nothing to lose; each copy says that its player is in there, as often as in a fight while he walks and twice a second while he stands (the relay's free hours are not for standing about)", at0 == ["playing", Store.ST_BARRACKS, "", "room", true, true, null, null, 60000, true, "내무반", true] and told == [true, true, true, true], [at0, told, still, walks])
+	# ---- the others: there when their own copies say so, and not while they still read the result; silent or gone, not there
+	var a := pl.pos + Vector3(1.4, 0, -1.0); _co_there(1, a, false); var s0 := [k.crew.pals.size(), k.how(1), k.how(2)]; _co_there(1, a); _co_there(2, a + Vector3(-3.0, 0, -5.0)); _co_step(m, 0.2)
+	s0.append_array([k.crew.pals.keys(), (k.crew.pals[1] as Friend).pos.distance_to(a) < 0.3, k.how(1), k.how(2), k.near]); Coop.seats[2].ready = true; Coop.seats[2].hero = "woman"; _co_step(m, 0.1); s0.append_array([k.how(2), (k.crew.pals[2] as Friend).kind])
+	for i in 6: _co_there(1, a); _co_step(m, 0.5)
+	s0.push_back(k.crew.pals.keys()); _co_there(2, a + Vector3(-3.0, 0, -5.0)); Coop.seats[2] = null; _co_step(m, 0.1); s0.append_array([k.crew.pals.keys(), k.how(2)]); Coop.seats[2] = Coop._seat(CO_NAMES[2], "man", 102)
+	check(P + "...and the others where their own copies say, once these have left the stage as well; ready or not, with the body each has chosen; one not heard of for %.1f s, or gone from the room, is not there" % CoopCamp.GONE,
+		s0 == [0, "오는 중", "오는 중", [1, 2], true, "준비 중", "준비 중", 1, "준비 완료", "woman", [1], [1], ""], s0)
+	# ---- E before a friend: what he is to be handed, as on the room's sheet; Esc, and you walk on
+	Coop._flush(); w.letters(); m.press_key(KEY_E); var e0 := [m.state, u.cur, u.coop.to, u.coop.to_name]; press.call("w+10000"); press.call("w+10000"); press.call("c+1"); e0.push_back(press.call("hand")); Coop._flush()
+	e0.append_array([Store.purse(), w.letters().filter(func(l: Array) -> bool: return l[1][0] == Coop.HAND).map(func(l: Array) -> Array: return [l[0], l[1].slice(2)])]); m.press_key(KEY_ESCAPE); e0.append_array([m.state, u.cur])
+	Coop._read(1, [Coop.HAND, 9, 7000, 2]); e0.append_array([Store.purse(), u.note_box.visible, u.note_lbl.text])   # (and what he hands you, said while you walk about)
+	m.press_key(KEY_TAB); e0.append_array([m.state, u.cur, u.coop.to]); m.press_key(KEY_TAB); e0.append_array([m.state, u.cur]); m.press_key(KEY_M); e0.append_array([m.state, u.cur]); m.press_key(KEY_M)
+	var big := u.size; u.size = Vector2(915, 412); u.layout(); _co_there(1, a); _co_step(m, 0.1); m.press_key(KEY_E); for i in 4: await get_tree().process_frame
+	var pans: Array = u.coop.body.find_children("*", "PanelContainer", true, false).filter(func(q: Control) -> bool: return q.has_meta("giving")); var seen_in := (u.coop.body.get_parent() as Control).get_global_rect().grow(1.0)
+	var pan := (pans[0] as Control).get_global_rect() if pans.size() == 1 else Rect2(); var low := pan.has_area() and seen_in.encloses(pan); m.press_key(KEY_ESCAPE); u.size = big; u.layout()
+	_co_there(1, pl.pos + Vector3(0, 0, -6.0)); _co_step(m, 0.6); _co_there(1, pl.pos + Vector3(0, 0, -6.0)); _co_step(m, 0.1); m.press_key(KEY_E); e0.append_array([k.near, m.state])
+	check(P + "...there money and coins change hands freely (\"내무반에서 팀원과 팀장끼리 자유롭게 코인과 돈을 교환할 수 있다\"): E before a friend is the giving to him (in sight at once, in a low window too), Tab the room's sheet, Esc on with it; too far off, E is nobody's",
+		low and e0.slice(0, 7) == ["paused", "coop", 1, "김일병", true, 40000, [[101, [20000, 1]]]] and e0.slice(7, 11) == ["playing", "", 47000, true] and str(e0[11]).contains("7,000원") and e0.slice(12) == ["paused", "coop", -1, "playing", "", "paused", "coop", -1, "playing"], [low, seen_in, pan, pans.size(), e0])
+	# ---- the shop and the layout from there: bought is bought; and on to the next stage, out of the barracks
+	m.press_key(KEY_TAB); var had := Store.purse(); u.coop.go.grab_focus(); press.call("shop"); var s1 := [u.cur, u.fighting()]
+	u.close_sub(); s1.push_back(u.cur); Store.save.items.vest = 2; Store.save.loadout[1] = "sniper"; m.press_key(KEY_ESCAPE); s1.append_array([m.state, had == Store.purse()])
+	for s in [1, 2]: Coop._read(s, [Coop.READY, true])
+	var held := [weakref(k), weakref(k.crew), weakref(k.crew.pals[1]), weakref((k.crew.pals[1] as Friend).stand)]; k = null   # (nothing of it is kept once we are out)
+	var no := Coop.start(1); w.letters(); s1.append_array([no, Coop.state, m.co.camp == null, g.stage, held.filter(func(r: WeakRef) -> bool: return r.get_ref() != null).size()]); c = Coop.crew
+	for i in 200:
+		if m.state == "cutscene": m.cut.skip()
+		m._process(1.0 / 30.0)
+		if m.co.told: break
+	_co_there(1, Vector3(99, 0, 99)); s1.push_back((c.pals[1] as Friend).heard); _co_there(1, pl.pos + Vector3(2, 0, 0), false); s1.push_back((c.pals[1] as Friend).heard)
+	s1.append_array([Store.save.loadout[1], int(Store.save.items.vest)])
+	check(P + "...the shop and the layout from in there, and what they gave is with you as the host sends us off again: out of the barracks into the stage, a friend still in them not put into it", s1 == ["shop", false, "coop", "playing", true, "", "fight", true, 1, 0, false, true, "sniper", 2], s1)
+	# ---- back again, and the room shut by the host while a guest walks about: his own game's menu, nothing lost
+	_co_gone(); m.to_menu(); reset_test_state(); Store.settings.dev = false; Store.save.money = 5000; Store.fix_save(); w = _co_seats(3, false); Coop.m = m; Coop.mine().ready = false; m.co.to_camp(); _co_step(m, 0.2)
+	var q := [m.state, g.stage, m.co.camp != null, u.fighting()]; m.pause_game(); q.append_array([u.cur, texts.call(u.screens.pause).filter(func(t: String) -> bool: return t in ["메인메뉴로", "작전 포기", "출동 준비 · 건네기 · 상점"])]); m.resume_game()
+	Coop._broke("방장이 방을 닫았어요"); q.append_array([m.state, u.cur, Coop.state, m.co.camp == null, int(Store.save.money)])
+	check(P + "...the pause there leads to the room's sheet and out to the menu; the room gone, everybody is back at his own game's menu with what is his", q == ["playing", Store.ST_BARRACKS, true, false, "pause", ["출동 준비 · 건네기 · 상점", "메인메뉴로"], "menu", "menu", "", true, 5000], q)
+	# ---- what the men there say: nothing of a war the party has not come to
+	_co_gone(); var alone: Array = Barracks.people().map(func(p: Dictionary) -> int: return Barracks.lines_of(p).size()); w = _co_seats(2); var ours: Array = Barracks.people().map(func(p: Dictionary) -> int: return Barracks.lines_of(p).size()); var left := " ".join(PackedStringArray(Barracks.people().map(func(p: Dictionary) -> String: return " ".join(PackedStringArray(Barracks.lines_of(p))))))
+	check(P + "...and those who live there have a word for everybody, but none of stage 8's war", alone.min() == 3 and ours.min() >= 1 and ours != alone and not left.contains("평양") and not left.contains("주석궁") and not left.contains("옥좌"), [alone, ours])
 	_co_gone(); remove_child(m); m.free(); Gfx.fplus = fp; Snd.sfx_lowpass(20000.0); reset_test_state(); for q2 in 3: await get_tree().process_frame
 
 # ---------------- stage 6 (1.115.0): the host's people, and each of us with warriors of his own ----------------
@@ -29352,7 +29449,7 @@ func _co_unseen() -> void:
 	check(CO + "바람걸음 with a friend about, in 5-1 and 5-3: a squad, a flock or the letters that go for you go for where they take you to be, as they do when you are alone, though those before them went for the friend (1.116.1; till then they knew where you really were); the ones that go for him go for him; and one that has you in its way strikes you",
 		got[false][0] == [there, there, there, there] and got[true][0] == [over.call(pal), there, there, there] and got[true][1].slice(1) == got[false][1].slice(1) and got[true][1][0] != got[false][1][0] and got[true].slice(2) == [true, true] and got[false].slice(2) == [true, true] and there != over.call(me)
 		and who == [true, true, true, true, true, true, true], [got, there, who])
-	_co_unseen_giant(M, S); _co_brick_on(M, S)
+	_co_unseen_giant(M, S); _co_brick_on(M, S); _co_doll(M, S)
 	if en.crew != null: en.crew.end()
 	S.w.queue_free(); _beast_free(S); _co_gone(); for q in 3: await get_tree().process_frame
 ## 2-2's giant, whose mind the host's copy has for all of us: a friend under 바람걸음 he cannot see either. The host is far off (by the wall), the friend
@@ -29397,6 +29494,19 @@ func _co_brick_on(M: CoMain, S: Dictionary) -> void:
 			elif mail[i] != []: c.letter(0, mail[i])
 			r.append_array([tf.bricks.size(), int(e.k.shed), roundi(e.hp / e.max_hp * 100.0)]); got.push_back(r); e.pos = Vector3(0, 0, 40)
 	check(CO + "stage 5: the brick a figure puts on again is off the floor on every copy, whole again by it or not (1.116.1; till then one that was left it lying there on a friend's screen); in a quiet moment it takes none", got == [[1, 1, 0, 0, 100], [1, 1, 0, 0, 95], [1, 1, 1, 0, 100], [1, 1, 0, 0, 100], [1, 1, 0, 0, 95], [1, 1, 1, 0, 100]], [got, mail])
+
+## 5-3's matryoshka, whose five dolls have a health each (1.118.0): a friend's shot at one of them that is told when she has parted here
+func _co_doll(M: CoMain, S: Dictionary) -> void:
+	var gm: Game = S.gm; var en: Enemies = S.en; var pl: Player = S.pl; seed(3645); var c := _co_crew(M, 2, 20); gm.begin(20); en.update(0.0, 0.0); c.live = true; pl.chute = false; pl.pos = Vector3(8, 0, -44)
+	var e: Enemies.Foe = en.list.filter(func(q: Enemies.Foe) -> bool: return q.type == "matryoshka")[0]; var k := e.k; var at := e.pos + Vector3(0, 0.5, 0); var got := []; var full := e.max_hp
+	KsMatryoshka.wake_up(e, "hit"); KsMatryoshka._go(en.toys, e); (Coop.wire as NoWire).letters()
+	var his := func(doll: int) -> void: var was := e.hp; c.letter(1, [Crew.HIT, e.nid, 40.0, at, Vector3.FORWARD, 0, -1, 40.0, 0, "", doll]); got.push_back(snappedf(was - e.hp, 0.1))
+	his.call(0); en.damage(e, 40.0, at, Vector3.FORWARD, false); en.damage(e, full, at, Vector3.FORWARD, false); Coop._flush()
+	var mine := (Coop.wire as NoWire).letters().map(func(l: Array) -> Array: return l[1]).filter(func(l: Array) -> bool: return l[0] == Crew.HIT)
+	KsMatryoshka._split(en.toys, e); got.append_array([str(k.st), int(k.s), is_equal_approx(e.hp, KsMatryoshka._floor(e, 0))])
+	his.call(0); his.call(1); k.st = "fight"; his.call(0); his.call(1)   # (she stands parted here: his at the last doll, his at the next one, out of it there already; and the same once she is out here)
+	check(CO + "5-3: a friend's shot at a doll of the matryoshka's that has parted here by the time it is told takes nothing off the next one, and one at the next does (1.118.0; till then her health was a little less on the screens she had parted on first)",
+		got == [40.0, "split", 1, true, 0.0, 40.0, 0.0, 40.0] and mine.size() == 2 and mine.all(func(l: Array) -> bool: return l.size() == 11 and l[10] == 0), [got, mine.map(func(l: Array) -> Array: return [l.size(), l[-1]]), full])
 
 func _lone_puff() -> void:
 	reset_test_state(); Store.save.cleared = Array(Store.playable()); Store.fix_save(); Law.swear("dwarf"); Store.settings.realmMode = "solo"; var S := _beast_set(); var gm: Game = S.gm; var en: Enemies = S.en; var pl: Player = S.pl; S.w.on_crate = gm.on_crate
@@ -29971,3 +30081,124 @@ func _barracks() -> void:
 		if b.keys() != ["talk", "jump"] or b.values().any(func(q): return q[1] < 22.0 or q[0].x + q[1] > s.x - z[1][2] or q[0].y + q[1] > s.y) or (b.talk[0] as Vector2).distance_to(b.jump[0]) < b.talk[1] + b.jump[1]: tb.push_back([z, b])
 	check("on a touch screen there are two buttons, 말 걸기 and 점프, 44 points or more and clear of each other and the edges", tb.is_empty(), tb)
 	await _home_screens(gm, S, Store.ST_BARRACKS); _beast_free(S); await get_tree().process_frame
+
+# ================= the game's money sold, and gifts (1.118.0, the owner's C-38) =================
+## "이제 게임내 원화도 실제 돈으로 살수 있다. 비율은 100대1이고 달러는 코인과 똑같이 1달러에 1500원으로치니까 인게임 15만원이다. 협동모드에서 이제 코인도 다른사람
+## 게임에 들어왔더라도 결제할 수 있고 돈도 마찬가지이다. 그리고 결제할 때선물하기 기능도있다. 가격은 같다": what a won buys (the game, the server, these checks'
+## server), the money bought beside what the game earns and how it is spent, two records of it as one, the orders, the shop's screen
+## (게임 돈, 선물하기) at every size, the weapon shop, the history, and all of it from a friend's room
+const CASH_ := "1.118.0 (the owner's C-38): "
+func _cash() -> void:
+	reset_test_state(); seed(1180); var D := Store.COIN_EPOCH; var MID := 1797346800.0; var now := [MID + 10.0 * 3600.0]; Store.clock = func() -> float: return float(now[0])
+	var o1 := "y7" + "a".repeat(24); var o2 := "y7" + "b".repeat(24); var o3 := "y7" + "c".repeat(24)
+	# ---- what it costs
+	var js := FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join("../server/src/shop.js")); var prx := RegEx.create_from_string("\\{ w: (\\d+), krw: (\\d+), usd: \"([0-9.]+)\" \\}")
+	var on_server: Array = prx.search_all(js).map(func(m: RegExMatch): return {"w": int(m.get_string(1)), "krw": int(m.get_string(2)), "usd": m.get_string(3)})
+	var at_coins := Ui.CASH_PACKS.map(func(p): return [p.krw, p.usd]) == Ui.COIN_PACKS.map(func(p): return [p.krw, p.usd])
+	check(CASH_ + "a won of real money buys 100 of the game's, and a dollar, counted as 1,500 won as with the coins, 150,000 of them (\"비율은 100대1이고 달러는 … 1달러에 1500원으로치니까 인게임 15만원이다\"): five packs at the coins' five prices, the same on the server, in the game and in these checks' server",
+		on_server == Ui.CASH_PACKS and Accounts.CASH == Ui.CASH_PACKS and at_coins and Ui.CASH_PACKS.all(func(p): return int(p.w) == int(p.krw) * 100) and Ui.CASH_PACKS.any(func(p): return p.usd == "1.00" and int(p.w) == 150000), [on_server, at_coins])
+	# ---- the money in hand: earned first, then bought in a test, then bought; both modes'; none of it lost with a stage
+	Store.fix_save(); Store.align(); Store.set_mode("easy"); Store.settings.coinDev = "cc"; Store.save.money = 30000; Store.save.coin["cash"] = {o1: 150000}; Store.save.coin["tcash"] = {o2: 50000}; Store.fix_save(); Store.persist(); var a := []
+	var see := func() -> Array: return [int(Store.save.money), Store.cash(), Store.purse()]
+	a.push_back(see.call()); a.push_back([Store.pay(90000), see.call(), Store.coin_rec().get("tcspent"), Store.coin_rec().get("cspent")]); a.push_back([Store.pay(140001), Store.pay(-5), see.call()]); Store.pocket(7000); a.push_back(see.call())
+	Store.set_mode("hard"); Store.save.money = 500; a.push_back(see.call()); Store.set_mode("easy"); a.push_back(see.call())
+	var g := Game.new(); Store.money_lock = 7000; Store.save.money += 4000; Store.pay(9000); Store.pocket(1000); a.push_back([see.call(), Store.money_lock]); g.forfeit(); a.push_back([see.call(), Store.money_lock])   # (came with 7,000; 4,000 won there, 9,000 spent, 1,000 of a friend's: the stage given up)
+	check(CASH_ + "the money in hand is what the game earned and what was bought: spent in that order (bought in a test before bought), never more than there is; a refund or a friend's money goes to what was earned; both modes use what was bought, each its own of what it earned; a stage given up takes what was won in it and nothing else",
+		a[0] == [30000, 200000, 230000] and a[1] == [true, [0, 140000, 140000], {"cc": 50000}, {"cc": 10000}] and a[2] == [false, false, [0, 140000, 140000]] and a[3] == [7000, 140000, 147000] and a[4] == [500, 140000, 140500] and a[5] == [7000, 140000, 147000]
+		and a[6] == [[3000, 140000, 143000], -1000] and a[7][0] == [0, 140000, 140000] and a[7][1] == null, a)
+	# ---- the record: brought into shape, two of them as one, a guest's
+	var fixed := Store.coin_fix({"d0": D, "use": {}, "cash": {o1: 5000000, "x": 5}, "tcash": {}, "cspent": {"aa": 20000, "../": 3}, "got": {"aa": 3}, "gspent": {"aa": 1}, "gifts": [[1.5e12, "c+", 3, "가나"], [1.5e12, "c+", 3, "가나"], [1.4e12, "w-", 1000, "다"], [1.4e12, "x", 1, "라"], [1.4e12, "w+", 0.5, "마"], "no"]}, D)
+	var m1 := Store.coin_merge({"d0": D, "use": {}, "cash": {o1: 100, o3: 9000000}, "cspent": {"aa": 60}, "got": {"aa": 2}, "gifts": [[1.4e12, "c+", 2, "가"]]}, {"d0": D, "use": {}, "cash": {o1: 100}, "cspent": {"aa": 10, "bb": 5}, "got": {"bb": 1}, "gifts": [[1.5e12, "c+", 1, "나"]]})
+	var m2 := Store.coin_merge({"d0": D, "use": {}, "cash": {o1: 100}, "cspent": {"aa": 60}, "got": {"aa": 2}}, {"d0": D, "use": {}}, true)
+	check(CASH_ + "the record of it is kept as the coins' is: by orders' names and by devices', brought into shape; two as one: what was bought is the account's word alone, of what was spent and of what friends handed over the more on each device, the list of these once each; another account's in its place: none of it; a guest keeps what he was handed and nothing bought",
+		fixed == {"d0": D, "use": {}, "cash": {o1: 5000000}, "cspent": {"aa": 20000}, "got": {"aa": 3}, "gspent": {"aa": 1}, "gifts": [[1400000000000, "w-", 1000, "다"], [1500000000000, "c+", 3, "가나"]]}
+		and m1 == {"d0": D, "use": {}, "cash": {o1: 100}, "cspent": {"aa": 60, "bb": 5}, "got": {"aa": 2, "bb": 1}, "gifts": [[1400000000000, "c+", 2, "가"], [1500000000000, "c+", 1, "나"]]} and m2 == {"d0": D, "use": {}}
+		and Store.coin_own(m1).keys() == ["d0", "use", "got", "gifts"] and not Store.coin_mine(m1, D).has("cash"), [fixed, m1, m2])
+	# ---- the coins friends handed over: used after the free ones and before any bought; handed on as they come
+	Store.save.coin = {"d0": D, "use": {"aa": 4}, "buy": {o1: 2}, "got": {"cc": 2}}; Store.fix_save(); var spent := []
+	for i in 6:
+		var b4 := Store.coin_rec(); if not Store.use_coin(1): spent.push_back("none"); break
+		var af := Store.coin_rec(); for k: String in ["use", "gspent", "spent"]: if Store._sum(af.get(k)) > Store._sum(b4.get(k)): spent.push_back(k)
+	Store.save.coin = {"d0": D, "use": {"aa": 4}, "buy": {o1: 3}, "got": {"cc": 2}}; Store.fix_save(); var on_ := [Store.hand_over(0, 7, "가나"), Store.hand_over(0, 5, "가나"), Store.coins()]; var rc := Store.coin_rec()
+	check(CASH_ + "a coin a friend handed over is used once the free ones are, before any that was bought; handed on, they go in the same order, no more than there are", spent == ["use", "gspent", "gspent", "spent", "spent", "none"] and on_ == [false, true, 1] and rc.use == {"aa": 4, "cc": 1} and rc.gspent == {"cc": 2} and rc.spent == {"cc": 2} and Store.coins_gone(rc) == 4, [spent, on_, rc])
+	Store.save.money = 10000; Store.save.coin["cash"] = {o1: 50000}; Store.save.coin["cspent"] = {"cc": 1000}; Store.fix_save(); var b_ := [int(Store.save.money), Store.coin_rec()]; now[0] += 1.0; Store.hand_over(30000, 1, "가나"); var there := [int(Store.save.money), Store.cash(), Store.coins()]; Store.take_back(Store.took)
+	check(CASH_ + "...and what never got to him is back just as it was: what had been bought still bought, no line of it in the history", there == [0, 29000, 0] and [int(Store.save.money), Store.coin_rec()] == b_, [there, b_, Store.save.money, Store.coin_rec()])
+	# ---- the orders: money, and gifts
+	reset_test_state(); Store.clock = func() -> float: return float(now[0])
+	var C = Cloud; var K = load("res://scripts/cloud.gd"); var srv := Accounts.new(); srv.shop = "live"; srv.clock_t = int(now[0]); C.store_key = "account_check"; C.base = "http://check"; C.transport = srv.handle; C.rounds = 300; C.idle = Callable(); C._forget()
+	Store.save = Store.save0(); Store.fix_save(); Store.settings.shopCur = "KRW"; Store.settings.coinDev = "cc"; Store.persist(); await C.sign_up("friend_a", "pass word 1"); await C.sign_out(); Store.save = Store.save0(); Store.fix_save(); Store.persist(); await C.sign_up("payer_b", "pass word 1")
+	var info: Dictionary = await C.shop_info(); var r := [await C.order(o1, 150000, "KRW", "cash"), await C.order(o2, 150000, "KRW"), await C.order(o2, 7, "KRW", "cash"), await C.order(o2, 10, "KRW", "coin", "nobody_x"), await C.order(o2, 10, "USD", "coin", "friend_a"), await C.order(o3, 50000, "KRW", "cash", "friend_a")]
+	for o in [o1, o2, o3]: srv.pay(o, int(now[0]))
+	var st := [await C.order_state(o1), await C.order_state(o2)]; var mine_ := [Store.purse(), Store.cash(), Store.coins()]; var L: Dictionary = await C.orders()
+	check(CASH_ + "an order of the game's money (its won, its pack), and one for somebody else by his account's id: refused with no such pack or no such account (said so); paid, one's own is in hand at once, a gift is the other's and none of it the payer's, who sees both in his orders and whom they were for",
+		(info.get("cash", []) as Array).size() == 5 and r[0].ok and not r[1].ok and not r[2].ok and str(r[3].get("error", "")).contains("없") and r[4].ok and r[5].ok and srv.orders[o1] == {"user": "payer_b", "n": 150000, "cur": "KRW", "state": "paid", "kept": 150000, "mode": "live", "kind": "cash", "paid": int(now[0])} and srv.orders[o2].user == "friend_a" and srv.orders[o2].payer == "payer_b"
+		and st == [{"ok": true, "state": "paid", "n": 150000, "kind": "cash"}, {"ok": true, "state": "paid", "n": 10, "to": "friend_a"}] and mine_ == [150000, 150000, 5]
+		and L.orders.map(func(x): return [x.o, x.get("kind", "coin"), x.get("gift", ""), x.get("who", "")]) == [[o1, "cash", "", ""], [o2, "coin", "to", "friend_a"], [o3, "cash", "to", "friend_a"]], [r, st, mine_, L])
+	# ---- the shop's screen: 게임 돈, bought; 선물하기, by an id; at every size
+	var u := _ui(); u.on_settings = func() -> void: pass
+	add_child(u); u._build_menu(); u._build_settings(); u._build_dialog(); u._build_account(); u._build_coins(); u._build_coinlog(); u._build_shop(); u._build_notice(); u.resized.connect(u.layout); var links: Array = []; u.opener = func(url: String) -> void: links.push_back(url)
+	u.size = Vector2(1280, 720); u.safe = [0.0, 0.0, 0.0, 0.0]; u.is_touch = false; u.show_screen("menu")
+	var by := func(k: String, v) -> Button:
+		for b in u.cs_body.find_children("*", "Button", true, false): if b.has_meta(k) and b.get_meta(k) == v: return b
+		return null
+	u.open_coins(); await _cs_redo(u); var w_coin := _cs_words(u); by.call("kind", "cash").pressed.emit(); await get_tree().process_frame; var w_cash := _cs_words(u); var packs := _cs_packs(u)
+	by.call("pack", 500000).pressed.emit(); await get_tree().process_frame; var oc: String = u.cs_order; var w_wait := _cs_words(u); var opened := links.duplicate(); srv.pay(oc, int(now[0]) + 5); u.coins_wake(); u.coins_tick(0.01); await get_tree().process_frame; var after := [u.cs_order, u.note_lbl.text, Store.purse(), u.cs_kind]
+	check(CASH_ + "the coin shop sells the game's money beside the coins (게임 돈: what is in hand, earned and bought; 50,000원 to 5,000,000원 at the coins' prices): bought, its page opens in the same press, the shop waits for it and says so as it comes in; it says that the money is of use in the game alone",
+		w_coin.has("[게임 돈]") and w_coin.has("[선물하기]") and w_cash.has("게임 돈 150,000원") and w_cash.has("번 돈 0원 · 산 돈 150,000원") and w_cash.any(func(t): return str(t).contains("진짜 돈으로 바꿀 수는 없어요"))
+		and packs == [[50000, "500원", true], [150000, "1,500원", true], [500000, "5,000원", true], [1500000, "15,000원", true], [5000000, "50,000원", true]] and opened == ["http://check/pay?o=" + oc] and srv.orders[oc].kind == "cash" and w_wait.has("게임 돈 500,000원 · 5,000원")
+		and after == ["", "게임 돈 500,000원이 들어왔어요 · 지금 650,000원", 650000, "cash"], [w_cash, packs, opened, w_wait, after])
+	by.call("gift", true).pressed.emit(); await get_tree().process_frame; links.clear(); var tries := []
+	for t: String in ["", "ab", "payer_b", "nobody_x"]:
+		u.cs_id.text = t; u.cs_id.text_changed.emit(t); by.call("pack", 50000).pressed.emit(); await get_tree().process_frame; tries.push_back([u.cs_order, u.cs_msg.text, links.size()])
+	u.cs_id.text = " Friend_A "; u.cs_id.text_changed.emit(" Friend_A "); by.call("pack", 1500000).pressed.emit(); await get_tree().process_frame; var og: String = u.cs_order; var w_gift := _cs_words(u); var gl := links.duplicate()
+	srv.pay(og, int(now[0]) + 9); u.coins_wake(); u.coins_tick(0.01); await get_tree().process_frame; var sent := [u.note_lbl.text, Store.purse(), srv.orders[og].user, srv.orders[og].payer]
+	check(CASH_ + "a gift (선물하기, \"가격은 같다\"): for whoever has an account, by his id: none named, an id that cannot be, one's own and one nobody has are told so and no page opens; its page opens once the server has made it; paid, it is his and nothing comes here",
+		tries.map(func(x): return x[0]) == ["", "", "", ""] and tries.all(func(x): return x[1] != "" and x[2] == 0) and gl == ["http://check/pay?o=" + og] and w_gift.has("Friend_A에게 선물") and w_gift.has("게임 돈 1,500,000원 · 15,000원") and sent == ["Friend_A에게 게임 돈 1,500,000원을 선물했어요", 650000, "friend_a", "payer_b"], [tries, gl, w_gift, sent])
+	# ---- the history: the money's own tab, gifts, what friends handed over
+	Store.take_in(12000, 2, "김일병"); now[0] += 60.0; Store.hand_over(2000, 1, "이병장"); now[0] += 60.0; u.show_screen("menu"); u.open_coins("cash"); await get_tree().process_frame; u.open_coinlog(); await get_tree().process_frame; await get_tree().process_frame
+	var tab0: String = u.cl_tab; var said := func() -> Array:
+		var out := []
+		for n in u.cl_body.find_children("*", "Label", true, false): out.push_back((n as Label).text)
+		return out
+	var h_won: Array = said.call(); u.cl_tab = "all"; u.render_coinlog(); await get_tree().process_frame; var h_all: Array = said.call(); var gone := Store.coins_gone(Store.coin_rec())
+	check(CASH_ + "the coin history tells of all of it: the money's own tab (it opens there from the money's shop) with what was bought, for how much, what was handed over and came; under 전체 gifts with whom they were for and at what price, and the coins that went to a friend and came from one, none of them counted as used",
+		tab0 == "won" and h_won.has("게임 돈 500,000원 구매") and h_won.has("+500,000원") and h_won.has("선물한 게임 돈 1,500,000원") and h_won.has("선물") and h_won.has("김일병에게서 받은 게임 돈") and h_won.has("+12,000원") and h_won.has("이병장에게 건넨 게임 돈") and h_won.has("−2,000원") and not h_won.has("김일병에게서 받은 코인")
+		and h_all.has("김일병에게서 받은 코인") and h_all.has("+2") and h_all.has("이병장에게 건넨 코인") and h_all.has("선물한 코인 10개") and h_all.any(func(t): return str(t).contains("쓴 코인 0개") and str(t).contains("친구에게서 받은 코인 2개") and str(t).contains("건넨 코인 1개") and str(t).contains("산 게임 돈 650,000원")) and gone == 0, [tab0, h_won, h_all, gone])
+	# ---- the friend's side: it is there as his game next hears from the account, said once, and not in the middle of a fight
+	u.show_screen("menu"); await C.sync_now(); await C.sign_out(); u.news.clear(); await C.sign_in("friend_a", "pass word 1"); if C.asking(): await C.choose("account")
+	await get_tree().process_frame; u.note_lbl.text = ""; var had_ := [Store.cash(), Store.coins_bought(), u.news.size()]; var o8 := "y7" + "e".repeat(24); srv.orders[o8] = {"user": "friend_a", "n": 50000, "cur": "KRW", "state": "new", "kept": 0, "mode": "live", "kind": "cash", "payer": "payer_b"}; srv.pay(o8, int(now[0]) + 20)
+	u.in_stage = true; u.show_screen(""); await C.refresh(); await get_tree().process_frame; var quiet := [u.note_lbl.text, u.news.size() > 0]; u.in_stage = false; u.show_screen("menu"); await get_tree().process_frame; await get_tree().process_frame
+	var told := [u.note_lbl.text, Store.cash(), Store.coins_bought()]; u.note_lbl.text = ""; await C.refresh(); u.show_screen("menu"); await get_tree().process_frame; var again := [u.news.size(), u.note_lbl.text]
+	var L2: Dictionary = await C.orders(); u.open_coinlog(); u.cl_tab = "all"; u.render_coinlog(); await get_tree().process_frame; await get_tree().process_frame; var h_f: Array = said.call()
+	check(CASH_ + "...and he who is given something has it as his game next hears from his account, and is told so once, not in the middle of a fight (what was there when he signed in is only in the history); his history says who it was from, not what it cost", had_ == [1550000, 10, 0] and quiet == ["", true] and told == ["게임 돈 50,000원이 계정에 들어왔어요 · 코인 내역에서 볼 수 있어요", 1600000, 10] and again == [0, ""]
+		and L2.orders.all(func(x): return x.get("gift") == "from" and x.get("who") == "payer_b" and str(x.amount) == "") and h_f.has("선물 받은 코인 10개") and h_f.has("payer_b 계정에서 결제해 선물함"), [had_, quiet, told, again, L2, h_f])
+	u.show_screen("menu"); u.open_account(); u._account_mode("del"); var lost_: Array = u.ac_body.find_children("*", "Label", true, false).map(func(l): return (l as Label).text).filter(func(t): return str(t).begins_with("계정에 산 "))
+	check(CASH_ + "deleting an account says first that the money bought goes with it as the coins do, never to come back", lost_ == ["계정에 산 코인 10개도 함께 사라집니다. 사라진 코인은 돌려받을 수 없습니다.", "계정에 산 게임 돈 1,600,000원도 함께 사라집니다. 사라진 돈은 돌려받을 수 없습니다."], lost_)
+	# ---- the weapon shop: bought money rents a gun; its foot leads to more of it
+	u.show_screen("menu"); u.shop_ctx = 1; u.open_sub("shop"); await get_tree().process_frame; var foot: Array = (u.screens.shop as Control).find_children("*", "Button", true, false).filter(func(b): return (b as Button).text == "게임 돈 사기"); var had := Store.purse(); var rent_ := Meta.rent("sniper", false); var paid_ := [had - Store.purse(), Store.save.rented.has("sniper"), int(Store.save.money)]; Meta.refund(Weapons.rent("sniper")); paid_.push_back(Store.purse() - had)
+	foot[0].pressed.emit(); await get_tree().process_frame; paid_.append_array([u.cur, u.cs_kind]); u.close_sub(); paid_.push_back(u.cur)
+	check(CASH_ + "the weapon shop takes the money bought as any other, and its foot leads to more of it (게임 돈 사기) and back", foot.size() == 1 and paid_ == [Weapons.rent("sniper"), true, 0, 0, "coins", "cash", "shop"], [rent_, paid_])
+	# ---- at every size: the money, a gift, waiting for one, and in a friend's room
+	var sizes := [[Vector2(915, 412), [0.0, 0.0, 0.0, 0.0], true], [Vector2(780, 360), [0.0, 0.0, 0.0, 0.0], true], [Vector2(740, 320), [0.0, 0.0, 0.0, 0.0], true], [Vector2(915, 572), [0.0, 0.0, 0.0, 0.0], true], [Vector2(1280, 720), [0.0, 0.0, 0.0, 0.0], false], [Vector2(915, 412), [32.0, 0.0, 24.0, 0.0], true]]; var bad := []; var sight := []
+	u.show_screen("menu"); u.open_coins("cash"); var w := _co_seats(4, false); Coop.state = "room"; Coop.accounts = {0: "payer_b", 2: "", 3: "friend_c"}; Coop.changed.connect(u.coop.heard)
+	for sz: Array in sizes:
+		u.size = sz[0]; u.safe = sz[1]; u.is_touch = sz[2]; u.cs_gift = false; srv.shop = "test"; srv.testers = ["friend_a"]; await _cs_redo(u); var b1 := _cs_look(u, sz[0], sz[1]); srv.shop = "live"; await _cs_redo(u); u.settle_motion(); var sc: Rect2 = (u.cs_body.get_parent() as Control).get_global_rect()
+		sight.push_back(u.cs_body.find_children("*", "Button", true, false).filter(func(b): return b.has_meta("pack") and sc.encloses((b as Control).get_global_rect())).size())
+		u.cs_gift = true; await _cs_redo(u); var b2 := _cs_look(u, sz[0], sz[1]); u.cs_to = {"id": "payer_b", "name": "봉준서", "seat": 0}; await u._coins_buy(Ui.CASH_PACKS[4]); await get_tree().process_frame; var b3 := _cs_look(u, sz[0], sz[1]); u._coins_stop("")
+		u.open_coinlog(); await get_tree().process_frame; await get_tree().process_frame; var b4 := _cs_look(u, sz[0], sz[1], "coinlog"); u.close_sub(); await get_tree().process_frame; u.cs_kind = "cash"; u.cs_to = {}
+		if not (b1 + b2 + b3 + b4).is_empty(): bad.push_back([sz[0], b1, b2, b3, b4])
+	check(CASH_ + "the money's shop, a gift's (the friends in the room and the id), the wait for one and the history at every size the touch rules name: nothing off the screen, squeezed, under 44 px or on another; on a phone as it opens all five packs with their prices are in sight", bad.is_empty() and sight[0] == 5 and sight[4] == 5, [bad, sight])
+	# ---- in a friend's room: open to buy for oneself and for a friend there, by his name; what a friend buys for me is in hand at once
+	u.size = Vector2(1280, 720); u.safe = [0.0, 0.0, 0.0, 0.0]; u.is_touch = false; Store.visit(Store.for_guests()); w.letters(); u.cs_gift = false; await _cs_redo(u); by.call("gift", true).pressed.emit(); Coop._flush(); var asked := w.letters().filter(func(l: Array) -> bool: return l[1][0] == Coop.WHOIS).size(); var fr := []
+	for l: Array in [[0, "payer_b"], [2, ""], [3, "friend_c"]]: w.data.call(1, Coop._wrap(l[0], 1, Coop.MAIL, var_to_bytes([[Coop.IAM, l[1]]])))
+	await get_tree().process_frame; for b: Button in u.cs_friends: fr.push_back([b.text, b.disabled])
+	links.clear(); by.call("friend", 0).pressed.emit(); await get_tree().process_frame; var p0 := Store.purse(); by.call("pack", 150000).pressed.emit(); await get_tree().process_frame; var o5: String = u.cs_order; srv.pay(o5); w.letters(); u.coins_wake(); u.coins_tick(0.01); await get_tree().process_frame; Coop._flush()
+	var gave := [links, srv.orders.get(o5, {}).get("user"), u.note_lbl.text, Store.purse() - p0, w.letters().filter(func(l: Array) -> bool: return l[1][0] == Coop.GIFT).map(func(l: Array) -> Array: return l[1])]
+	by.call("gift", false).pressed.emit(); await get_tree().process_frame; by.call("pack", 50000).pressed.emit(); await get_tree().process_frame; var o6: String = u.cs_order; srv.pay(o6); u.coins_wake(); u.coins_tick(0.01); await get_tree().process_frame; gave.append_array([Store.away, Store.purse() - p0])
+	srv.orders[o3 + ""] = srv.orders[o3]; var o7 := "y7" + "d".repeat(24); srv.orders[o7] = {"user": "friend_a", "n": 3, "cur": "KRW", "state": "new", "kept": 0, "mode": "live", "payer": "payer_b"}; srv.pay(o7); u.note_lbl.text = ""; var c0 := Store.coins(); w.data.call(1, Coop._wrap(0, 1, Coop.MAIL, var_to_bytes([[Coop.GIFT, o7]]))); await get_tree().process_frame; await get_tree().process_frame; var got := [Store.coins() - c0, u.note_lbl.text]
+	Coop.changed.disconnect(u.coop.heard); Coop.leave(); var home_ := [Store.away, Store.purse() - p0, Store.coins() - c0]
+	check(CASH_ + "in somebody else's game the shop is open as at home (\"다른사람 게임에 들어왔더라도 결제할 수 있고 돈도 마찬가지이다\"): bought for oneself it is one's own, there and back home (\"…다 못쓰면 내게임으로 자동으로 넘어온다\"); a gift for a friend there goes by his name (his game says which account it is; one signed in with none cannot have any), his game is told, and he has it at once",
+		asked == 3 and fr == [["봉준서", false], ["박상병 · 로그인 안 함", true], ["이병장", false]] and gave == [["http://check/pay?o=" + o5, "http://check/pay?o=" + o6], "payer_b", "봉준서에게 게임 돈 150,000원을 선물했어요", 0, [[Coop.GIFT, o5]], true, 50000] and got == [3, "봉준서가 코인 3개를 선물했어요"] and home_ == [false, 50000, 3], [asked, fr, gave, got, home_])
+	u.free(); C._forget(); _co_gone()
+	for f in ["account_check", "account_check_before", "account_check_guest", "account_check_left"]: DirAccess.remove_absolute(ProjectSettings.globalize_path("user://%s.json" % f))
+	C.store_key = "account"; C.rounds = K.ROUNDS; C.idle = Callable(); C.mute(); Store.clock = Callable(); reset_test_state()

@@ -706,7 +706,7 @@ func on_kill(e: Enemies.Foe, weak: bool) -> void:
 		if kills % 3 == 0: _heal_due = true   # every third of them leaves a health potion where it fell (over the lava: the next one does)
 		if _heal_due and not e.boss and Phys.ground_at(e.pos.x, e.pos.y + 0.6, e.pos.z, 0.2) > world.altar.lava_y + 0.5: _heal_due = false; loot.drop("hp", e.pos.x, e.pos.z, e.pos.y)
 	var left := goal - kills - calm; var S: Dictionary = STAGES[stage]
-	if not e.boss and (left == 50 or left == 25 or left == 10): _say(banner, ["%d%s 남음" % [left, S.unit], ("화살표 쪽에 있습니다 · 벽 바로 밑은 양쪽 초소에서 보입니다" if world.rampart != null else "화살표가 남은 적 쪽을 가리킵니다") if (left == 10 and Store.ship(stage) in ["", "corr"]) else "가방 " + Store.won(Store.save.money), 1.8])
+	if not e.boss and (left == 50 or left == 25 or left == 10): _say(banner, ["%d%s 남음" % [left, S.unit], ("화살표 쪽에 있습니다 · 벽 바로 밑은 양쪽 초소에서 보입니다" if world.rampart != null else "화살표가 남은 적 쪽을 가리킵니다") if (left == 10 and Store.ship(stage) in ["", "corr"]) else "가방 " + Store.won(Store.purse()), 1.8])
 	if kills + calm >= goal and goal > 0: finish()
 
 ## one of 최종장1's raid down (AirRaid.hit; there are no Foes there): its pay, and what is said of it. counts: one of the hundred
@@ -826,7 +826,7 @@ func finish(why := "") -> void:
 	Store.persist()
 	if enemies.crew != null: enemies.crew.won(why)
 	if world.airbase == null and world.field == null: Snd.play("clear")   # (최종장's ends have their music: FinalMusic, 1.110.0)
-	_say(banner, ["스테이지 " + Store.STAGE_TAG[stage] + " 클리어", _way_out(why) + (("다시 하기라 보상 없음" + (" · 무적을 켠 판이라 기록 없음" if Store.no_record() else "")) if replay else "가방 " + Store.won(Store.save.money)), 2.5])
+	_say(banner, ["스테이지 " + Store.STAGE_TAG[stage] + " 클리어", _way_out(why) + (("다시 하기라 보상 없음" + (" · 무적을 켠 판이라 기록 없음" if Store.no_record() else "")) if replay else "가방 " + Store.won(Store.purse())), 2.5])
 	result = "clear"; _result_kind = "clear"; _result_t = 1.7
 
 ## this clear put among its stage's records (or its mode's), in the owner's order (1.93.0: Store.rec_add; the fewest coins, and with
@@ -898,7 +898,7 @@ func win_match() -> void:
 	return_rentals(); Store.persist(); Snd.play("clear"); player.jet_end()
 	if enemies.crew != null: enemies.crew.won("")
 	if Store.away: _say(banner, [md.win_title(), "보상과 기록은 %s의 게임에 남습니다" % Coop.who(0), 2.6])
-	else: _say(banner, [md.win_title(), ("첫 승리 보너스 +" + Store.won(extra) if extra > 0 else (("무적을 켠 판이라 등급 기록과 토벌 보상 없음" if Store.no_record() else "토벌 보상은 연금술 공방에") if md is ModeRaid else ("다시 하기라 보상 없음" + (" · 무적을 켠 판이라 기록 없음" if Store.no_record() else "")))) + " · 가방 " + Store.won(Store.save.money), 2.6])
+	else: _say(banner, [md.win_title(), ("첫 승리 보너스 +" + Store.won(extra) if extra > 0 else (("무적을 켠 판이라 등급 기록과 토벌 보상 없음" if Store.no_record() else "토벌 보상은 연금술 공방에") if md is ModeRaid else ("다시 하기라 보상 없음" + (" · 무적을 켠 판이라 기록 없음" if Store.no_record() else "")))) + " · 가방 " + Store.won(Store.purse()), 2.6])
 	result = "clear"; _result_kind = "clear"; _result_t = 2.2
 
 ## a team mode lost: what you earned in it is gone, as when you fall anywhere else

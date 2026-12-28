@@ -24,6 +24,10 @@ func kit(n: String) -> ArtKit:
 	if not kits.has(n): kits[n] = ArtKit.new()
 	return kits[n]
 func block(x0: float, y0: float, z0: float, x1: float, y1: float, z1: float, stands := false, kind := "wood") -> void: var b := Phys.add_collider(x0, y0, z0, x1, y1, z1, kind); b.step = stands
+## (협동, 1.118.0: between any two stages, where nobody has heard of stage 8's war yet)
+const OF_WAR := ["평양", "주석궁", "옥좌"]
+static func lines_of(p: Dictionary) -> Array:
+	return p.lines if not Coop.on() else (p.lines as Array).filter(func(l: String) -> bool: return not OF_WAR.any(func(w: String) -> bool: return l.contains(w)))
 static func people() -> Array:
 	if _people.is_empty(): _people = JSON.parse_string(FileAccess.get_file_as_string("res://data/barracks.json"))
 	return _people
@@ -197,7 +201,7 @@ func _still_flag() -> ShaderMaterial:   # (behind glass: it does not wave)
 func populate() -> void:
 	men.clear()
 	for p: Dictionary in people():
-		var m := Man.new(); m.who = Soldiers.of(0)[int(p.n)]; m.lines = p.lines; m.do = p.do; var x: float = p.at[0]; var z: float = p.at[1]; var s := signf(x); m.clock = R.randf() * 9.0
+		var m := Man.new(); m.who = Soldiers.of(0)[int(p.n)]; m.lines = lines_of(p); m.do = p.do; var x: float = p.at[0]; var z: float = p.at[1]; var s := signf(x); m.clock = R.randf() * 9.0
 		m.h = Hero.new(str(p.kind)); m.meshes = [HeroArt.mesh(str(p.kind)), HeroArt.mesh(str(p.kind), true)]; m.h.top_level = true; m.h.guard = 0.0; m.h.floor_at = func(_a: float, _b: float, _c: float) -> float: return 0.0
 		G.add_child(m.h); m.h.ground = true; m.h.clock = m.clock
 		m.tag = Label3D.new(); m.tag.font = load("res://fonts/ibmplexsanskr_IBMPlexSansKR-SemiBold.ttf"); m.tag.font_size = 44; m.tag.pixel_size = 0.0026; m.tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED; m.tag.no_depth_test = true; m.tag.outline_size = 12; m.tag.outline_modulate = Color(0.05, 0.06, 0.05, 0.9); m.tag.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; m.tag.width = 620.0; m.tag.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM; m.tag.visible = false; G.add_child(m.tag)

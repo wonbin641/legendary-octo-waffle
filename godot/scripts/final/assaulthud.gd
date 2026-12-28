@@ -127,7 +127,7 @@ func box(H: Hud, ci, s: Vector2, c: Vector2, touch: bool) -> float:
 		if _last >= 0 and f.at == _last + 1: _pop[_last] = 1.0
 		_last = f.at
 	# its name, what is in your bag, the cells
-	var bag := Store.won(Store.save.money); var bw := H._t(ci, m.f_mono, bag, r.end.x - 10.0, r.position.y + 6.0, 12, Hud.STEEL, "right", false)
+	var bag := Store.won(Store.purse()); var bw := H._t(ci, m.f_mono, bag, r.end.x - 10.0, r.position.y + 6.0, 12, Hud.STEEL, "right", false)
 	var nm := "목표 %d · %s" % [f.at + 1, G.name]; H._t(ci, m.f_bold, cut(H, m.f_bold, nm, fs, w - bw - 30.0), r.position.x + 10.0, r.position.y + 5.0, fs, Hud.SODIUM, "left", false)
 	var n := Assault.GOALS.size(); var cw := (w - 20.0 - 4.0 * (n - 1)) / n; var y := r.position.y + H1
 	for i in n:

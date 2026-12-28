@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""저장소의 지난 기록에서 옛 웹판, 마이작 ZIP, 옛 안드로이드 앱을 뺍니다 (이 판의 주인이 정함, C-31).
+"""저장소의 지난 기록에서 옛 웹판, 마이작 ZIP, 옛 안드로이드 앱, 옛 Windows 설치 파일을 뺍니다 (이 판의 주인이 정함, C-31과 C-39).
 
     주인의 말: "깃허브 용량이 부족하다는데 웹버전,마이작,안드로이드 옛버전 다 삭제해."
     주인의 답: 지난 기록에서는 "말씀하신 셋만", 웹판은 "옛 버전만 삭제".
+    그 뒤(C-39)의 말: "과거 윈도우 설치파일 다 삭제하고 stage8 합쳐 줘." 그래서 설치 파일도 뺍니다.
 
 파일을 지우고 커밋하는 것만으로는 GitHub의 용량이 줄지 않습니다: 지난 커밋이 그 파일을 그대로 갖고 있습니다. 그래서 커밋을 처음부터
 차례로 다시 써서 그 파일만 뺍니다. 다른 파일, 커밋의 글, 만든 사람과 날짜, 갈라지고 합쳐진 모양은 그대로이고, 커밋의 번호만 바뀝니다
@@ -18,9 +19,10 @@ GitHub에 올리는 것(slim-push.sh)은 이 도구가 하지 않습니다. 메�
 """
 import argparse, os, re, subprocess, sys
 
-# what goes, by folder: (file name, today's copy of main stays?). A folder of the same name (the page that stood at the ZIP's old address) is not a file and stays
-GOES = {b'download': {b'Yarr07-myzak.zip': False, b'Yarr07.apk': False}, b'godot-web': {None: True}}   # (None: every file of the folder)
-KINDS = {'godot-web/': '옛 웹판', 'download/Yarr07-myzak.zip': '마이작 ZIP', 'download/Yarr07.apk': '옛 안드로이드 앱'}
+# what goes, by folder: (file name, today's copy of main stays?). A folder of the same name (the page that stood at the ZIP's old address, the one at the installer's) is not a file and stays
+GOES = {b'download': {b'Yarr07-myzak.zip': False, b'Yarr07.apk': False, b'Yarr07-Setup.exe': False}, b'godot-web': {None: True}}   # (None: every file of the folder)
+KINDS = {'godot-web/': '옛 웹판', 'download/Yarr07-myzak.zip': '마이작 ZIP', 'download/Yarr07.apk': '옛 안드로이드 앱',
+         'download/Yarr07-Setup.exe': '옛 Windows 설치 파일'}
 
 
 class Repo:

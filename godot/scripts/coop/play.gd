@@ -3,7 +3,7 @@ extends RefCounted
 ## What 협동 changes of the main scene's ways (Main.co; 1.112.0). With friends a fight never stands still: under a menu, the map,
 ## the continue's count, and while you look on after a fall, it goes on with your hands off it (live_on). It starts for all of us
 ## at once: whoever has seen the opening waits before the fight (wait). It is won or lost by the host's word (Crew.over), and out of
-## it everybody goes back to the room (home)
+## it everybody goes back to the room (home): to the 내무반, where all of us stand till the next (to_camp, CoopCamp, 1.118.0)
 
 const LIVE := ["paused", "cont", "watch", "ask", "wait"]
 const BEHIND := 3.4              # looking on: so far behind him
@@ -12,6 +12,7 @@ const OVER_HIM := 0.28
 var m = null
 var under := "playing"           # what the menu or the map lies over: the fight, or looking on
 var told := false                # (at the start) this copy is there, and has said so
+var camp: CoopCamp = null        # between two stages: all of us in the 내무반
 
 func on() -> bool: return Coop.crew != null
 func looking() -> bool: return m.state == "watch" or (m.state == "paused" and under == "watch")
@@ -19,6 +20,7 @@ func looking() -> bool: return m.state == "watch" or (m.state == "paused" and un
 # ---------------- in, and out ----------------
 ## the host has sent us off (Coop._begin): the stage opened as from its briefing, and straight in
 func begin(st: int) -> void:
+	if camp != null: m.to_menu()   # (out of the 내무반 first)
 	told = false; under = "playing"; m.cut.abort(); m.ui.sel = st; m.state = "brief"; m.apply_settings(); m.ui.open_brief(st); m.ui.deploy_now()
 ## your opening seen: at the start, beside the others, till everybody is there
 func stand_by() -> void:
@@ -34,8 +36,16 @@ func quit() -> void:
 	else: Coop.leave()
 ## the stage is done with (its result read, or given up): the room again
 func home(why := "") -> void:
-	m.game.cont_on = false; m.to_menu(); Coop.back(); m.ui.coop.open()
+	m.game.cont_on = false; m.to_menu(); Coop.back(); to_camp()
 	if why != "": m.ui.notice(why)
+## the 내무반, stage 8-2's barracks, with whoever of us is in there: no briefing, nothing to lose there and nothing to win. What you
+## have rented waits for the stage it is for (Game.deployed), and what is bought or handed over meanwhile is yours at once (no locks)
+func to_camp() -> void:
+	if not Coop.on() or Coop.state != "room" or camp != null: return
+	m.cut.abort(); m.state = "brief"; m.apply_settings(); m.game.begin(Store.ST_BARRACKS); Store.money_lock = null; Store.ivory_lock = null; Store.own_lock = null
+	camp = CoopCamp.new(m); m.ui.back_stack.clear(); m.ui.show_screen(""); m.enter_play(); camp.stand()
+## out of it (Main.to_menu)
+func strike() -> void: var c := camp; camp = null; c.end()
 ## the room is no more, in the middle of it
 func over() -> void: m.game.cont_on = false; m.to_menu()
 

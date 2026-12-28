@@ -948,6 +948,7 @@ func war_ui_show(s: String) -> void: if war_ui != null: war_ui.visible = s == "w
 
 ## the 메인메뉴 (the stage board), or with "title" the 초기화면 (1.68.0): out of whatever was on
 func to_menu(screen := "menu") -> void:
+	if co.camp != null: co.strike()   # (협동: out of the 내무반)
 	cut.end_film()   # (5-2's film left in the middle: its lights off the stage's before another is built)
 	if game.tm != null: game.tm.clear()
 	if game.duel != null: game.duel.clear(); game.duel = null   # (1-3 left in the middle: no mark of his next blow stays on the ground behind the menu, 1.107.0)
@@ -1028,6 +1029,9 @@ func _go_play() -> void:
 	if game.boss_msg != "" and game.duel == null: banner("스테이지 " + Store.STAGE_TAG[game.stage], game.boss_msg, 3.5, true)   # (closed by the first press, 1.71.0)
 	if game.has_flask(): game.say_feed("연금술 폭탄 · " + ("아래 버튼으로" if look_mode == "touch" else press_by("throw")) + " 던집니다 · %d초마다 하나" % int(Game.FLASK.cd))   # (stage 6's shared throwable)
 	_stuck_t = 0.0; _stuck_kills = game.kills
+	if world.barracks != null:   # (the 내무반: nobody to look for on a map; 협동: what there is to do there)
+		if co.camp != null: co.camp.welcome()
+		return
 	if game.duel != null: return   # (1-3: he has said what there is to say, and the screen says the rest: DuelHud)
 	if world.lab != null: hint(start_hint(world.lab.seq), 3.5)
 	elif look_mode == "drag": hint("마우스 이동으로 조준 · Q/E로 회전 · M 키로 지도", 3.5)
@@ -1269,6 +1273,7 @@ func pause_game(msg := "") -> void:
 var map_from := ""
 func open_map(from: String) -> void:
 	if from == "play" and state != "playing" and state != "war": return
+	if co.camp != null: co.camp.open(); return   # (협동, in the 내무반: the room's sheet, whatever opens the map elsewhere)
 	if world.airbase != null: return   # (최종장1: the round radar on the screen is its map, 1.110.0)
 	if from == "pause" and state != "paused": return
 	map_from = from; guns.trigger = false
@@ -1391,7 +1396,7 @@ func _unhandled_input(e: InputEvent) -> void:
 				"fire":  # the firing thumb also aims
 					guns.trigger = true; guns.trigger_edge = true; fire_id = e.index; _trig_step = _steps; _trig_let = false
 					if look_id < 0: look_id = e.index
-				"talk": if world.barracks != null: world.barracks.talk()
+				"talk": if world.barracks != null: home_talk()
 				"jump":
 					player.jump_buf = 0.15; player.in_up = true; set_meta("jump_id", e.index)
 					if game.duel == null: player.jet_tap(Time.get_ticks_msec() / 1000.0)
@@ -1479,7 +1484,8 @@ func press_key(k: int) -> void:
 		if k == KEY_G and game.tm != null and game.tm.key == "freeze": game.tm.mode.throw_can()   # (bedtime: a soda can)
 		elif k == KEY_G and game.has_flask(): game.throw_flask()   # (stage 6: the alchemist's bomb)
 		elif k == KEY_G and guns.throws.on: guns.throw_start(Throws.SNAP)   # (stage 5: a snap, 1.61.0)
-		elif world.barracks != null and (k == KEY_E or k == KEY_G): world.barracks.talk()   # (8-2, 1.117.0)
+		elif world.barracks != null and (k == KEY_E or k == KEY_G): home_talk()   # (8-2, 1.117.0)
+		elif k == KEY_TAB and co.camp != null: co.camp.open()
 		elif (k == KEY_E and look_mode != "drag") or k == KEY_G:
 			if not _post_press(): _ride()   # (2-N: a gun that stays where it is taken hold of, or let go, 1.107.0)
 		if k == KEY_N or k == KEY_Z: _wave_press()   # (...and the next wave called at once; a pad's D-pad right)
@@ -1495,12 +1501,17 @@ func press_key(k: int) -> void:
 		if k == KEY_ESCAPE or k == KEY_P: pause_game()
 		if k == KEY_M: open_map("play")
 	elif state == "paused" and ui.cur == "map" and (k == KEY_M or k == KEY_ESCAPE): close_map()
+	elif state == "paused" and ui.cur == "coop" and k in [KEY_TAB, KEY_M, KEY_P]: ui.close_sub()   # (협동: the room's sheet over the 내무반)
 	elif state == "paused" and ui.korea_ui.from_fight() and k in [KEY_T, KEY_ESCAPE, KEY_P]: resume_game()
 	elif state == "paused" and ui.cur == "altar" and (k == KEY_B or k == KEY_ESCAPE): close_altar()
 	elif state == "paused" and ui.cur == "pause" and k == KEY_M: open_map("pause")
 	elif state == "paused" and ui.cur == "pause" and (k == KEY_ESCAPE or k == KEY_P): resume_game()
 	elif k == KEY_ESCAPE and not ui.back_stack.is_empty(): ui.back()   # (the weapon layout through its check)
 	elif k == KEY_ESCAPE and state == "menu" and ui.cur == "menu": to_title()   # (the 메인메뉴 back to the 초기화면, 1.68.0)
+
+## 8-2's 말 걸기: whoever you stand by; 협동's 내무반: a friend nearer than he is, for what he is to be handed
+func home_talk() -> void:
+	if co.camp == null or not co.camp.press(): world.barracks.talk()
 
 ## a skill of Hud.SKILL's (1.107.0: WindWalk, WarCry, Whisper, Wings), if stage 6 has made it yours: used
 func use_skill(k: String) -> void:
@@ -1960,6 +1971,7 @@ func _process(delta: float) -> void:
 	enemies.esh = Finest.ESH if Finest.on else float(Enemies.ESH[world.gfx_level]); enemies.gfx = world.gfx_level - world.gfx_under   # (how far enemies still cast the moon's shadow, by the quality level; and the level itself)
 	var dt := minf(delta, 0.1 if co.on() else 0.05)   # (협동: a slow frame falls behind the others the less)
 	if co.on(): Coop.crew.step(dt)
+	elif co.camp != null: co.camp.step(dt)   # (all of us in the 내무반, 1.118.0)
 	if state == "playing":
 		if look_mode == "lock":
 			var locked := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and (not OS.has_feature("web") or web_locked)

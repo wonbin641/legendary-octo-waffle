@@ -230,6 +230,9 @@ func show_screen(key: String) -> void:
 	if key == "menu" and Cloud.left_behind and not old_out_asked and not in_stage and not Cloud.signed_in():   # (1.85.1: asked once a run, on the 메인메뉴)
 		old_out_asked = true; open_dialog.call_deferred("old_out")
 	elif key == "menu" and Law.due() and not law_ui.due_asked and not in_stage: law_ui.due_asked = true; law_ui.open.call_deferred()   # (a save from before with several peoples' rewards: which one it keeps, asked once a run, 1.107.0)
+	elif key == "menu" and ask_after and not in_stage and not Coop.on():   # (협동: a choice between two progresses that came up in a room, 1.118.0)
+		ask_after = false; if Cloud.asking(): open_account.call_deferred()
+	if not news.is_empty(): say_news.call_deferred()
 	match key:
 		"title": refresh_title()
 		"menu": page_to(sel); refresh_menu(); coin_told()   # (the board on the page with the stage picked)
@@ -280,12 +283,14 @@ func _focus_first(n: Node) -> void:
 			return
 
 func open_sub(key: String) -> void:   # a screen opened from another: closing it goes back
-	if key == "shop" and in_stage: return   # (no shop in a fight, whatever asks for it: 1.76.0, the owner's "게임 중간에 상점에 들어가서 살 수 없게해")
+	if key == "shop" and fighting(): return   # (no shop in a fight, whatever asks for it: 1.76.0, the owner's "게임 중간에 상점에 들어가서 살 수 없게해")
 	var from := cur; back_stack.push_back(cur)
 	if key == "loadout" and from != "loadout": lo_tab = "toy" if _toy_side(from) else "gun"; toy_pick = ""   # (the page for where it was opened from: 1.76.0)
 	show_screen(key)
 func close_sub() -> void:
-	show_screen(back_stack.pop_back() if not back_stack.is_empty() else "menu")
+	var to: String = back_stack.pop_back() if not back_stack.is_empty() else "menu"
+	if to == "" and in_stage: do_resume.call()   # (opened straight from play, the room's sheet over the 내무반: on with it, 1.118.0)
+	else: show_screen(to)
 
 ## a finger on a list (a phone, a touch screen): Godot's lists scroll as a dragged finger, sent on as the mouse, moves them,
 ## but only when the press gets to the list. So what is in a list (a button, a shop row's panel) lets the press through to it,
@@ -1250,8 +1255,8 @@ func _fit_text(text: String, font: Font, sizes: Array, max_w: float, max_lines: 
 ## the bag, the coins (1.80.0) and the stages cleared, at the top line's right end; on a screen held upright the first two alone
 ## (1.95.0: with every stage cleared the line ran 18 points off a phone's edge)
 func _strip_text() -> String:
-	if _mode() == "portrait": return "%s  코인 %d" % [Store.won(Store.save.money), Store.coins()]
-	return "가방 %s    코인 %d    클리어 %d / %d" % [Store.won(Store.save.money), Store.coins(), Store.save.cleared.size(), Store.clearable().size()]
+	if _mode() == "portrait": return "%s  코인 %d" % [Store.won(Store.purse()), Store.coins()]
+	return "가방 %s    코인 %d    클리어 %d / %d" % [Store.won(Store.purse()), Store.coins(), Store.save.cleared.size(), Store.clearable().size()]
 
 func refresh_menu() -> void:
 	if strip == null: return
@@ -1339,6 +1344,7 @@ func _build_shop() -> void:
 	var s := sheet("shop", "상점", "가방 0원"); shop_list = s[1]; shop_msg = s[3]
 	shop_head = s[0].get_meta("title"); shop_money = s[0].get_meta("code"); (s[0].get_meta("panel") as Control).set_meta("wide", SHOP_WIDE_W)
 	var b := btn("돌아가기", "primary", close_sub); b.set_meta("first", true); s[2].add_child(b); s[2].move_child(b, 0)
+	s[2].add_child(btn("게임 돈 사기", "ghost", open_coins.bind("cash")))   # (1.118.0, the owner's C-38)
 
 const REC_FILL := Color(0.95, 0.64, 0.23, 0.17)   # the shop: a gun or item in the stage's recommended kit (and not had yet) is filled amber
 func _row(title: String, tag: String, desc: String, state: String, price: String, buttons: Array, own := false, bars := [], rec := false) -> Control:
@@ -1376,14 +1382,14 @@ func _gun_row(id: String, rec := false) -> Control:
 	var price := "무료" if id == "pistol" else ("무료 · 개발자 모드" if Store.settings.dev else ("보유 · 영구 (보물상자)" if owned else ("대여 중" if rented else "대여료 " + Store.won(fee))))
 	var bs := []
 	if toy: pass   # (the row as it is, with nothing to press)
-	elif not has: bs.push_back(["대여", func() -> void: shop_msg.text = Meta.rent(id, mid); _after_buy(id), Store.save.money < fee])
+	elif not has: bs.push_back(["대여", func() -> void: shop_msg.text = Meta.rent(id, mid); _after_buy(id), Store.purse() < fee])
 	elif rented and not owned and not mid and not Store.settings.dev: bs.push_back(["대여 취소", func() -> void: shop_msg.text = Meta.cancel_rent(id); _after_buy(id)])
 	# (mid: the shop as it was in a fight, renting for the stage and filling up ammo. Since 1.76.0 the game no longer opens the
 	# shop in a fight (open_sub), so a player never sees it; kept as it was for Meta's rules and the checks that draw it)
 	if has and mid and not toy and Weapons.AMMO100.has(id):
 		var pk := Meta.ammo_pack(id, guns); var c: int = pk[1]; var rk: bool = W.get("rocket", false); var st: Dictionary = guns.wstate[id]; var full := Meta.ammo_room(id, guns) < 1
 		bs.push_back([("로켓 +1 · " if rk else ("총알 가득" if full else "총알 +%d · " % int(pk[0]))) + ("" if (full and not rk) else (Store.won(c) if c > 0 else "무료")) + (" (%d/%d)" % [int(st.mag + st.reserve), int(W.mag + W.reserve)] if rk else ""),
-			func() -> void: shop_msg.text = Meta.buy_ammo(id, guns); _after_buy(id), Store.save.money < c or full])
+			func() -> void: shop_msg.text = Meta.buy_ammo(id, guns); _after_buy(id), Store.purse() < c or full])
 	var in_lo: bool = Store.save.loadout.has(id)
 	var state := "" if (not has or toy) else ("%d번 칸" % (Store.save.loadout.find(id) + 1) if in_lo else "빈 칸이 없어 무기 편성에서 넣어 주세요" if not Store.save.loadout.has(null) else "무기 편성에서 넣어 주세요")
 	if has and not toy and not in_lo and Store.save.loadout.has(null): bs.push_back(["무기 편성", func() -> void: Meta.place(id); _after_buy(id)])
@@ -1394,7 +1400,7 @@ func _item_row(id: String, rec := false) -> Control:
 	var I: Dictionary = Meta.ITEMS[id]; var have: bool = int(Store.save.items[id]) > 0; var price: int = 0 if Store.settings.dev else I.price
 	var tag: String = I.tag + "".join(Meta.must_for(id).map(func(t): return " · %s 필수" % t))   # (the jetpack: 4-3's must, 1.57.0)
 	return _shop_tag(id, _row(I.name, tag, I.desc_touch if (is_touch and I.has("desc_touch")) else I.desc, Meta.item_state(id), Store.won(price) if price > 0 else "무료 · 개발자 모드",
-		[["보유 중" if have else "구매", func() -> void: shop_msg.text = Meta.buy_item(id); _after_buy(id), have or Store.save.money < price]], have, [], rec))
+		[["보유 중" if have else "구매", func() -> void: shop_msg.text = Meta.buy_item(id); _after_buy(id), have or Store.purse() < price]], have, [], rec))
 
 ## a press in the shop done: the layout followed in a fight, the shop drawn again in its place, the row pressed in it flashing
 func _after_buy(id := "") -> void:
@@ -1515,7 +1521,7 @@ func _ghost(root: Control, on: bool) -> void:
 
 func render_shop() -> void:
 	_hold_scroll(shop_list); clear(shop_list); var mid := in_stage
-	_bag_to(Store.save.money)
+	_bag_to(Store.purse())
 	var toy := toy_shop(); var parts: Array = []
 	shop_head.text = "상점 · 개발자 모드: 모두 무료" if Store.settings.dev else ("상점 · 장난감 방" if toy else ("상점 · 대여는 이번 스테이지 동안" if mid else "상점 · 아이템과 무기 대여"))
 	# the stage's recommended kit, when something in it is missing
@@ -2269,6 +2275,7 @@ func open_dialog(kind: String) -> void:
 ## with: Game.forfeit), and the rented guns given back
 func quit_text() -> String:
 	if Coop.crew != null: return coop.quit_text()
+	if camping(): return "메인메뉴로 나갑니다. 방은 그대로 열려 있고, 메인메뉴의 협동에서 내무반으로 다시 들어올 수 있습니다."
 	var lost := 0
 	if Store.money_lock != null: lost = maxi(0, int(Store.save.money) - int(Store.money_lock))
 	return ("지금 나가면 이번 작전에서 번 %s을 잃고 메인 메뉴로 돌아갑니다." % Store.won(lost) if lost > 0 else "지금 나가면 이번 작전은 기록 없이 끝나고 메인 메뉴로 돌아갑니다.") + " 빌린 무기는 반납되고, 가지고 들어온 돈과 총은 그대로입니다."
@@ -2310,7 +2317,7 @@ func _dialog_ok() -> void:
 			if d == null: dlg_msg.text = "코드가 맞지 않습니다. 글자를 다시 확인해 주세요."; Snd.play("empty"); return
 			Store.replace_save(d); Snd.play("buy"); close_sub()   # (this mode's progress: the other's and the mode chosen stay, 1.70.0)
 			var done: Array = Store.STAGE_ORDER.filter(func(st): return Store.save.cleared.has(st)).map(func(st): return Store.STAGE_TAG[st])
-			set_msg.text = "불러왔습니다 · 가방 " + Store.won(Store.save.money) + " · 깬 스테이지 " + (", ".join(done) if not done.is_empty() else "없음"); on_settings.call()
+			set_msg.text = "불러왔습니다 · 가방 " + Store.won(Store.purse()) + " · 깬 스테이지 " + (", ".join(done) if not done.is_empty() else "없음"); on_settings.call()
 		"reset":
 			Store.replace_save(); Snd.play("reload0"); close_sub(); set_msg.text = Store.MODE_NAME[Store.mode()] + "의 진행 상황을 모두 지웠습니다"; on_settings.call()
 		"quit":
@@ -2338,15 +2345,25 @@ var old_out_asked := false   # (1.85.1: the question of a device signed out by a
 ## the device's browser in the same press (Toss's window there: the game never sees a card) as its order goes (Cloud.order); the
 ## game waits for it to be paid (Cloud.order_state every CS_POLL s, and at once as the game comes back to the front: coins_wake),
 ## and the coins come in with the coin sound, a notice and the count rolling up. Won (a card, an easy payment) or dollars
-## (PayPal), as chosen (settings.shopCur)
+## (PayPal), as chosen (settings.shopCur).
+## Since 1.118.0 the game's money too (the owner's C-38: "이제 게임내 원화도 실제 돈으로 살수 있다. 비율은 100대1이고 달러는 코인과 똑같이
+## 1달러에 1500원으로치니까 인게임 15만원이다": cs_kind "cash"), and either for somebody else (선물하기, "가격은 같다": cs_gift; a friend in
+## the room by his name, or anybody by his account's id: cs_to). In a room of 협동 it opens as well, also in somebody else's game
 const CS_POLL := 3.0
 const CS_WAIT := 1800.0   # s an order is waited for (Toss's own window is long shut by then: what was paid comes with the next sync)
 const COIN_PACKS := [{"n": 1, "krw": 500, "usd": "0.33"}, {"n": 3, "krw": 1500, "usd": "1.00"}, {"n": 10, "krw": 5000, "usd": "3.33"},
 	{"n": 30, "krw": 15000, "usd": "10.00"}, {"n": 100, "krw": 50000, "usd": "33.33"}]   # (the server's PACKS: shown till its own answer is in)
+const CASH_PACKS := [{"w": 50000, "krw": 500, "usd": "0.33"}, {"w": 150000, "krw": 1500, "usd": "1.00"}, {"w": 500000, "krw": 5000, "usd": "3.33"},
+	{"w": 1500000, "krw": 15000, "usd": "10.00"}, {"w": 5000000, "krw": 50000, "usd": "33.33"}]   # (...its CASH: w, so much of the game's money)
 var cs_body: VBoxContainer; var cs_msg: Label
 var cs_info := {}; var cs_asking := false   # the server's answer (Cloud.shop_info), for whom (who); on its way
 var cs_order := ""; var cs_pack := {}; var cs_cur := ""   # the order waited for ("": none), its pack and money
 var cs_t := 0.0; var cs_poll := 0.0; var cs_state := ""; var cs_looking := false; var cs_spin: Control
+var cs_kind := "coin"; var cs_gift := false; var cs_to := {}   # what is bought ("coin", "cash"); for somebody else, and whom ({id, name, seat: his in the room, -1 by his id}; {}: not said yet)
+var cs_id: LineEdit = null; var cs_friends: Array = []
+var cs_from := {}   # orders friends in the room have paid for, for me: the order's name -> whose gift (gift_come)
+var ask_after := false   # a choice of progress to ask about once out of the room of 협동
+var news: Array = []   # what has come in and is not said yet (in the middle of a fight: said after it)
 
 func _build_coins() -> void:
 	var s := sheet("coins", "코인 상점", "YRD-COIN", CS_W); cs_body = s[1]; cs_msg = s[3]
@@ -2371,10 +2388,18 @@ func shop_cur() -> String:
 static func pack_price(p: Dictionary, cur: String) -> String:
 	return ("$" + str(p.get("usd", ""))) if cur == "USD" else Store.won(int(p.get("krw", 0)))
 
-func open_coins() -> void:
-	if in_stage or coop.shuts("coins"): return
+## a stage being played (not the 내무반 a party is in between two, 1.118.0): no shop there (1.76.0, the owner's)
+func fighting() -> bool: return in_stage and Coop.state != "room"
+## all of us in the 내무반 (CoopCamp), whether or not something is open over it
+func camping() -> bool: return in_stage and Coop.state == "room"
+func open_coins(kind := "coin") -> void:
+	if fighting(): return
 	cs_info = {}; cs_msg.text = ""   # (asked afresh as it opens: the shop may have opened since)
+	if cs_order == "": cs_kind = kind; cs_gift = false; cs_to = {}
 	open_sub("coins")
+static func pack_n(p: Dictionary) -> int: return int(p.get("n", p.get("w", 0)))
+## so many coins, or so much of the game's money, in words
+static func goods(kind: String, n: int) -> String: return ("게임 돈 " + Store.won(n)) if kind == "cash" else "코인 %d개" % n
 
 func _coins_ask() -> void:
 	if cs_asking or not cs_info.is_empty(): return
@@ -2388,26 +2413,81 @@ func render_coins() -> void:
 	_hold_scroll(cs_body); clear(cs_body)
 	if not cs_info.is_empty() and str(cs_info.get("who", "")) != Cloud.id: cs_info = {}   # (signed in or out since: asked again)
 	if cs_info.is_empty() and not cs_asking: _coins_ask.call_deferred()   # (after this drawing: an answer at once, as with no server, draws it again)
-	# the coins in hand, and (beside them, on the right) the money the packs are priced in
+	var cash := cs_kind == "cash"; var cur_ := shop_cur(); var typing := cs_id != null and is_instance_valid(cs_id) and cs_id.has_focus(); var at := cs_id.caret_column if typing else 0
+	cs_id = null; cs_friends = []
+	# what is sold (coins, the game's money), and on the right the money it is priced in
+	if cs_order == "":
+		var top := hbox(6); cs_body.add_child(top)
+		for k: Array in [["coin", "코인"], ["cash", "게임 돈"]]:
+			var kb := btn(str(k[1]), "ghost", _coins_kind.bind(str(k[0]))); kb.custom_minimum_size = Vector2(88, 44); kb.set_meta("kind", k[0]); _tab_look(kb, k[0] == cs_kind); top.add_child(kb)
+		var gap := Control.new(); gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL; gap.mouse_filter = Control.MOUSE_FILTER_IGNORE; top.add_child(gap)
+		for c: Array in [["KRW", "원화"], ["USD", "달러"]]:
+			var mb := btn(str(c[1]), "ghost", _coins_cur.bind(str(c[0]))); mb.custom_minimum_size = Vector2(76, 44); mb.set_meta("cur", c[0]); _tab_look(mb, c[0] == cur_); top.add_child(mb)
+	# what is in hand of it, and (beside it, on the right) whom it is for
 	var have := hbox(12); cs_body.add_child(have)
 	var icon := Control.new(); icon.custom_minimum_size = Vector2(44, 44); icon.mouse_filter = Control.MOUSE_FILTER_IGNORE; have.add_child(icon)
-	icon.draw.connect(func() -> void: coin_draw(icon, icon.size / 2.0, 18.0))
+	icon.draw.connect(func() -> void: if cash: bill_draw(icon, icon.size / 2.0, 42.0) else: coin_draw(icon, icon.size / 2.0, 18.0))
 	var hv := vbox(0); hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; hv.alignment = BoxContainer.ALIGNMENT_CENTER; have.add_child(hv)
-	var n := Store.coins(); var bought := Store.coins_bought()
-	var big := lbl("코인 %d개" % n, f_title, 26, INK); hv.add_child(big); cs_body.set_meta("count", big)
-	hv.add_child(lbl(("무료 %d개 · 산 코인 %d개" % [n - bought, bought]) if bought > 0 else "매일 한국 시각 자정에 무료 코인 1개", f_mono, 12, STEEL, true))
+	var n := Store.purse() if cash else Store.coins(); var bought := Store.cash() if cash else Store.coins_bought()
+	var big := lbl(goods(cs_kind, n), f_title, 26, INK); hv.add_child(big); cs_body.set_meta("count", big)
+	var sub := "무료 %d개 · 산 코인 %d개" % [n - bought, bought] if bought > 0 else "매일 한국 시각 자정에 무료 코인 1개"
+	if cash: sub = "번 돈 %s · 산 돈 %s" % [Store.won(n - bought), Store.won(bought)] if bought > 0 else "총을 빌리고, 탄과 장비를 사는 돈"
+	hv.add_child(lbl(sub, f_mono, 12, STEEL, true))
 	if cs_order != "": _coins_wait_card(); return
-	var cur_ := shop_cur(); var money := hbox(6); money.size_flags_vertical = Control.SIZE_SHRINK_CENTER; have.add_child(money)
-	for c: Array in [["KRW", "원화"], ["USD", "달러"]]:
-		var mb := btn(str(c[1]), "ghost", _coins_cur.bind(str(c[0]))); mb.custom_minimum_size = Vector2(76, 44); mb.set_meta("cur", c[0]); _tab_look(mb, c[0] == cur_); money.add_child(mb)
+	var whom := hbox(6); whom.size_flags_vertical = Control.SIZE_SHRINK_CENTER; have.add_child(whom)
+	for w: Array in [[false, "나에게"], [true, "선물하기"]]:
+		var wb := btn(str(w[1]), "ghost", _coins_whom.bind(bool(w[0]))); wb.custom_minimum_size = Vector2(76, 44); wb.set_meta("gift", w[0]); _seg_look(wb, bool(w[0]) == cs_gift); whom.add_child(wb)
+	if cs_gift: _coins_to(typing, at)
 	var can := _coins_state()
-	var packs: Array = cs_info.packs if (bool(cs_info.get("ok", false)) and cs_info.get("packs") is Array) else COIN_PACKS
+	var packs: Array = CASH_PACKS if cash else COIN_PACKS
+	if bool(cs_info.get("ok", false)) and cs_info.get("cash" if cash else "packs") is Array: packs = cs_info.cash if cash else cs_info.packs
 	var grid := GridContainer.new(); cs_cols_drawn = coin_cols(); grid.columns = cs_cols_drawn
 	grid.add_theme_constant_override("h_separation", 8); grid.add_theme_constant_override("v_separation", 8); cs_body.add_child(grid)
 	for p in packs:
 		if p is Dictionary: grid.add_child(_coins_card(p, cur_, can))
-	cs_body.add_child(lbl("쓰러졌을 때 10초 안에 코인을 쓰면 그 자리에서 다시 일어나요. 체력과 탄이 가득 차고 상태 이상이 풀려요.", f_body, 12, INK, true))
-	cs_body.add_child(lbl("원화는 카드·간편결제, 달러는 PayPal로 토스페이먼츠의 결제 페이지(브라우저)에서 결제해요. 산 코인은 계정에 들어가 어느 기기에서든 쓸 수 있고, 무료 코인을 다 쓴 뒤에 쓰여요. 쓰지 않은 코인은 결제한 날부터 7일 안에 환불을 요청할 수 있어요. 만 19세 미만은 법정대리인의 동의를 받아 결제해 주세요.", f_body, 11, STEEL, true))
+	if cs_gift: cs_body.add_child(lbl("선물은 받는 사람의 계정에 들어가요. 값은 내가 살 때와 같아요.", f_body, 12, INK, true))
+	elif cash: cs_body.add_child(lbl("싸워서 번 돈과 똑같이 상점에서 써요. 게임 안에서만 쓰는 돈이라 진짜 돈으로 바꿀 수는 없어요.", f_body, 12, INK, true))
+	else: cs_body.add_child(lbl("쓰러졌을 때 10초 안에 코인을 쓰면 그 자리에서 다시 일어나요. 체력과 탄이 가득 차고 상태 이상이 풀려요.", f_body, 12, INK, true))
+	var where := "산 코인은 계정에 들어가 어느 기기에서든 쓸 수 있고, 무료 코인을 다 쓴 뒤에 쓰여요."
+	if cash: where = "산 돈은 계정에 들어가 이지모드와 하드모드, 어느 기기에서든 쓸 수 있고, 번 돈을 다 쓴 뒤에 쓰여요."
+	var back_ := "선물은 받은 사람이 쓰지 않은 만큼, 결제한 날부터 7일 안에 결제한 사람이 환불을 요청할 수 있어요." if cs_gift else "쓰지 않은 %s은 결제한 날부터 7일 안에 환불을 요청할 수 있어요." % ("돈" if cash else "코인")
+	cs_body.add_child(lbl("원화는 카드·간편결제, 달러는 PayPal로 토스페이먼츠의 결제 페이지(브라우저)에서 결제해요. %s %s 만 19세 미만은 법정대리인의 동의를 받아 결제해 주세요." % [where, back_], f_body, 11, STEEL, true))
+
+func _coins_kind(k: String) -> void:
+	if cs_kind == k: return
+	cs_kind = k; cs_msg.text = ""; _opening = true; render_coins(); _opening = false
+func _coins_whom(gift: bool) -> void:
+	if cs_gift == gift: return
+	cs_gift = gift; cs_msg.text = ""; render_coins()
+	if gift and Coop.on():
+		for s in Coop.MOST: Coop.ask_account(s)   # (which accounts the friends here are signed in with: CoopUi.heard, iam)
+
+## whom the gift is for: the friends in the room, by name (their games say which accounts they are signed in with), or anybody by his id
+func _coins_to(typing: bool, at: int) -> void:
+	var card := PanelContainer.new(); card.add_theme_stylebox_override("panel", _box(Color(INK, 0.04), LINE, 1, 10)); cs_body.add_child(card)
+	var row := HFlowContainer.new(); row.add_theme_constant_override("h_separation", 8); row.add_theme_constant_override("v_separation", 6); card.add_child(row)
+	var l := lbl("받는 사람", f_bold, 14, INK); l.size_flags_vertical = Control.SIZE_SHRINK_CENTER; row.add_child(l)
+	if Coop.on():
+		for s in Coop.MOST:
+			if s == Coop.me or Coop.who(s) == "": continue
+			var id = Coop.accounts.get(s); var b := btn(Coop.who(s) + (" · 로그인 안 함" if id == "" else ""), "small", _coins_friend.bind(s)); b.set_meta("friend", s); b.disabled = id == null or str(id) == ""
+			_seg_look(b, int(cs_to.get("seat", -1)) == s); row.add_child(b); cs_friends.push_back(b)
+	cs_id = LineEdit.new(); cs_id.custom_minimum_size = Vector2(170, 44); cs_id.placeholder_text = "계정 아이디"; cs_id.max_length = 40; cs_id.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cs_id.add_theme_font_override("font", f_bold); cs_id.add_theme_font_size_override("font_size", 16)
+	cs_id.add_theme_stylebox_override("normal", _box(Color(INK, 0.05), Color(STEEL, 0.45), 1, 10)); cs_id.add_theme_stylebox_override("focus", _box(Color(INK, 0.05), SODIUM, 2, 10)); row.add_child(cs_id)
+	if int(cs_to.get("seat", -1)) < 0: cs_id.text = str(cs_to.get("name", ""))
+	cs_id.text_changed.connect(func(t: String) -> void:
+		cs_to = {"id": Cloud.clean_id(t), "name": t.strip_edges(), "seat": -1} if t.strip_edges() != "" else {}
+		for b: Button in cs_friends: _seg_look(b, false))
+	if typing: cs_id.grab_focus.call_deferred(); cs_id.caret_column = at
+func _coins_friend(s: int) -> void:
+	cs_to = {"id": str(Coop.accounts.get(s, "")), "name": Coop.who(s), "seat": s}; cs_msg.text = ""; render_coins()
+## why the gift cannot go yet ("": it can)
+func _gift_bad() -> String:
+	if cs_to.is_empty(): return "받는 사람을 먼저 골라 주세요"
+	if int(cs_to.seat) >= 0: return "" if Coop.who(int(cs_to.seat)) == str(cs_to.name) and str(cs_to.id) != "" else "그 사람이 방에서 나갔어요. 받는 사람을 다시 골라 주세요"
+	if str(cs_to.id) == Cloud.id: return "내 아이디예요. 내가 쓸 것은 '나에게'에서 사 주세요"
+	return Cloud.id_error(str(cs_to.id))
 
 ## why nothing can be bought now, in a line with what to do about it; true: it can
 func _coins_state() -> bool:
@@ -2417,8 +2497,11 @@ func _coins_state() -> bool:
 	elif not bool(cs_info.get("ok", false)):
 		line = "서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요."; col = ALARM
 		act = [["다시 시도", func() -> void: cs_info = {}; render_coins()]]
-	elif not Cloud.signed_in(): line = "산 코인은 계정에 들어가요. 코인을 사려면 로그인해 주세요."; act = [["로그인", open_account]]
-	elif not bool(cs_info.get("open", false)): line = "코인 판매를 준비하고 있어요. 무료 코인은 지금처럼 매일 1개씩 들어와요."
+	elif not Cloud.signed_in():
+		line = "산 코인은 계정에 들어가요. 코인을 사려면 로그인해 주세요." if cs_kind == "coin" else "산 돈은 계정에 들어가요. 게임 돈을 사려면 로그인해 주세요."
+		if Coop.on(): line += " 계정은 협동 방을 나간 뒤에 바꿀 수 있어요."
+		else: act = [["로그인", open_account]]
+	elif not bool(cs_info.get("open", false)): line = "코인 판매를 준비하고 있어요. 무료 코인은 지금처럼 매일 1개씩 들어와요." if cs_kind == "coin" else "게임 돈 판매를 준비하고 있어요. 지금은 싸워서 번 돈을 쓸 수 있어요."
 	if line == "":
 		if bool(cs_info.get("test", false)):
 			var tb := PanelContainer.new(); tb.add_theme_stylebox_override("panel", _box(Color(VITAL, 0.08), Color(VITAL, 0.7), 1, 8)); cs_body.add_child(tb)
@@ -2429,18 +2512,21 @@ func _coins_state() -> bool:
 	for a: Array in act: row.add_child(btn(str(a[0]), "small", a[1]))
 	return false
 
-## a pack's card: a pile of its coins (the more, the higher), how many, and its price on the button that buys it (shut: the
-## button shakes)
+## a pack's card: a pile of its coins (the more, the higher) or its notes, how many, and its price on the button that buys it (shut:
+## the button shakes)
 func _coins_card(p: Dictionary, cur_: String, can: bool) -> Control:
-	var n := int(p.get("n", 0))
+	var n := pack_n(p); var cash := p.has("w")
 	var panel := PanelContainer.new(); panel.add_theme_stylebox_override("panel", _box(Color(NIGHT, 0.5), LINE, 1, 8)); panel.set_meta("n", n)
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var v := vbox(4); panel.add_child(v)
 	var icon := Control.new(); icon.custom_minimum_size = Vector2(0, 40); icon.mouse_filter = Control.MOUSE_FILTER_IGNORE; v.add_child(icon)
-	var k := 1 if n < 3 else (2 if n < 10 else (3 if n < 30 else (4 if n < 100 else 5)))
+	var as_coins := n / 50000 if cash else n; var k := 1 if as_coins < 3 else (2 if as_coins < 10 else (3 if as_coins < 30 else (4 if as_coins < 100 else 5)))
 	icon.draw.connect(func() -> void:
-		for i in k: coin_draw(icon, Vector2(icon.size.x / 2.0 - (k - 1) * 3.0 + i * 6.0, icon.size.y - 14.0 - i * 4.0), 12.0))
-	var name_l := lbl("코인 %d개" % n, f_bold, 16, INK); name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(name_l)
+		for i in k:
+			if cash: bill_draw(icon, Vector2(icon.size.x / 2.0 - (k - 1) * 2.0 + i * 4.0, icon.size.y - 13.0 - i * 4.0), 38.0)
+			else: coin_draw(icon, Vector2(icon.size.x / 2.0 - (k - 1) * 3.0 + i * 6.0, icon.size.y - 14.0 - i * 4.0), 12.0))
+	if cash: var what := lbl("게임 돈", f_body, 11, STEEL); what.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(what)   # (what is bought and what is paid are both in won)
+	var name_l := lbl(Store.won(n) if cash else "코인 %d개" % n, f_bold, 16, INK); name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(name_l)
 	var b := btn(pack_price(p, cur_), "primary", _coins_buy.bind(p)); b.add_theme_font_size_override("font_size", 19); b.set_meta("pack", n); v.add_child(b)
 	if not can: b.disabled = true; b.gui_input.connect(_shut_press.bind(b))
 	return panel
@@ -2449,16 +2535,22 @@ func _coins_cur(c: String) -> void:
 	if shop_cur() == c and str(Store.settings.get("shopCur", "")) == c: return
 	Store.settings.shopCur = c; Store.persist_settings(); render_coins()
 
-## a pack bought: its payment page opened at once (a browser opens a page for a press, not a moment later), its order sent
+## a pack bought: its payment page opened at once (a browser opens a page for a press, not a moment later), its order sent. A gift's page
+## (but in a browser) once the server has said that there is such an account
 func _coins_buy(p: Dictionary) -> void:
 	if cs_order != "" or not Cloud.signed_in() or not bool(cs_info.get("open", false)): return
-	var o := Cloud.new_order(); var c := shop_cur()
+	var bad := _gift_bad() if cs_gift else ""
+	if bad != "":
+		cs_msg.text = bad; if cs_id != null: shake(cs_id)
+		return
+	var o := Cloud.new_order(); var c := shop_cur(); var at_once := not cs_gift or OS.has_feature("web")
 	cs_order = o; cs_pack = p; cs_cur = c; cs_t = 0.0; cs_poll = CS_POLL; cs_state = "new"; cs_msg.text = ""
-	open_link(Cloud.pay_url(o))
+	if at_once: open_link(Cloud.pay_url(o))
 	render_coins()
-	var r: Dictionary = await Cloud.order(o, int(p.get("n", 0)), c)
+	var r: Dictionary = await Cloud.order(o, pack_n(p), c, cs_kind, str(cs_to.id) if cs_gift else "")
 	if cs_order != o: return
 	if not bool(r.get("ok", false)): cs_order = ""; cs_state = ""; cs_msg.text = str(r.get("error", "")); render_coins()
+	elif not at_once: open_link(Cloud.pay_url(o))
 
 ## the order waited for: what it is, how it stands, its page again, and an end to the waiting
 func _coins_wait_card() -> void:
@@ -2467,9 +2559,14 @@ func _coins_wait_card() -> void:
 	var top := hbox(10); v.add_child(top)
 	cs_spin = Control.new(); cs_spin.custom_minimum_size = Vector2(30, 30); cs_spin.mouse_filter = Control.MOUSE_FILTER_IGNORE; top.add_child(cs_spin)
 	var sp := cs_spin
-	sp.draw.connect(func() -> void: coin_draw(sp, sp.size / 2.0, 13.0, 1.0 if calm else cos(cs_t * 4.0)))   # (a coin turning over while it waits; still with 움직임 줄이기)
-	top.add_child(lbl("코인 %d개 · %s" % [int(cs_pack.get("n", 0)), pack_price(cs_pack, cs_cur)], f_title, 22, INK))
-	var t := "브라우저에 열린 결제 페이지에서 결제를 마쳐 주세요. 결제가 끝나면 코인이 바로 들어와요."
+	var cash := cs_kind == "cash"
+	sp.draw.connect(func() -> void:   # (a coin turning over while it waits, or a note; still with 움직임 줄이기)
+		if cash: sp.draw_set_transform(sp.size / 2.0, 0.0, Vector2(1.0 if calm else maxf(0.08, absf(cos(cs_t * 4.0))), 1.0)); bill_draw(sp, Vector2.ZERO, 27.0)
+		else: coin_draw(sp, sp.size / 2.0, 13.0, 1.0 if calm else cos(cs_t * 4.0)))
+	top.add_child(lbl("%s · %s" % [goods(cs_kind, pack_n(cs_pack)), pack_price(cs_pack, cs_cur)], f_title, 22, INK, true)); (top.get_child(1) as Control).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if cs_gift: v.add_child(lbl("%s에게 선물" % str(cs_to.get("name", "")), f_bold, 15, SODIUM, true))
+	var comes := "%s에게 바로 들어가요." % str(cs_to.get("name", "")) if cs_gift else "%s 바로 들어와요." % ("코인이" if cs_kind == "coin" else "게임 돈이")
+	var t := "브라우저에 열린 결제 페이지에서 결제를 마쳐 주세요. 결제가 끝나면 " + comes
 	if cs_state == "paying": t = "결제를 확인하는 중이에요…"
 	elif cs_state == "failed": t = "결제가 되지 않았어요. 결제 페이지에서 다시 할 수 있어요."
 	v.add_child(lbl(t, f_body, 13, ALARM if cs_state == "failed" else INK, true))
@@ -2477,7 +2574,7 @@ func _coins_wait_card() -> void:
 	var again := btn("결제 페이지 다시 열기", "primary", _coins_reopen)
 	again.add_theme_font_size_override("font_size", 17); row.add_child(again)
 	row.add_child(btn("그만 기다리기", "ghost", func() -> void: _coins_stop("")))
-	v.add_child(lbl("이 창을 닫아도 결제가 끝나면 코인이 들어와요. 주문번호 " + cs_order, f_mono, 11, STEEL, true))
+	v.add_child(lbl("이 창을 닫아도 결제가 끝나면 %s. 주문번호 %s" % ["선물이 들어가요" if cs_gift else "코인이 들어와요" if cs_kind == "coin" else "게임 돈이 들어와요", cs_order], f_mono, 11, STEEL, true))
 
 func _coins_reopen() -> void:
 	if cs_order != "": open_link(Cloud.pay_url(cs_order))
@@ -2489,8 +2586,8 @@ func coins_tick(dt: float) -> void:
 	if cs_spin != null and is_instance_valid(cs_spin) and cs_spin.is_visible_in_tree() and not calm: cs_spin.queue_redraw()
 	if cs_looking: return
 	cs_poll -= dt
-	if cs_t > CS_WAIT: _coins_stop("결제를 확인하지 못했어요. 결제했다면 다음에 계정과 맞출 때 코인이 들어와요."); return
-	if cs_poll > 0.0 or in_stage: return
+	if cs_t > CS_WAIT: _coins_stop("결제를 확인하지 못했어요. 결제했다면 다음에 계정과 맞출 때 코인이 들어와요." if cs_kind == "coin" and not cs_gift else "결제를 확인하지 못했어요. 결제했다면 계정에는 들어가 있어요."); return
+	if cs_poll > 0.0 or fighting(): return
 	cs_poll = CS_POLL; _coins_look()
 ## the game back at the front (main: its window, its tab): the order waited for looked at now (the payment was made meanwhile)
 func coins_wake() -> void:
@@ -2508,7 +2605,7 @@ func _coins_look() -> void:
 		return   # (the server not reached: looked at again in a moment)
 	var st := str(r.get("state", ""))
 	match st:
-		"paid": _coins_paid(int(r.get("n", 0)))
+		"paid": _coins_paid(int(r.get("n", 0)), o)
 		"expired": _coins_stop("주문 시간이 지났어요. 다시 해 주세요.")
 		"refunded": _coins_stop("취소된 주문이에요.")
 		"check": _coins_stop("결제 내용을 확인하고 있어요. 문제가 있으면 버그 제보 주소로 주문번호 %s를 알려 주세요." % o)
@@ -2517,18 +2614,41 @@ func _coins_look() -> void:
 				cs_state = st
 				if cur == "coins": render_coins()
 
-func _coins_paid(n: int) -> void:
-	var was := Store.coins() - n
-	cs_order = ""; cs_state = ""; cs_msg.text = ""
-	Snd.play("coin"); notice("코인 %d개가 들어왔어요 · 지금 %d개" % [n, Store.coins()], 6.0)
-	if cur == "coins": render_coins(); _coins_roll(maxi(0, was), Store.coins())
+func _coins_paid(n: int, o := "") -> void:
+	var cash := cs_kind == "cash"; var now := Store.purse() if cash else Store.coins(); var gift := cs_gift; var to := cs_to
+	cs_order = ""; cs_state = ""; cs_msg.text = ""; Snd.play("coin")
+	if gift:
+		notice("%s에게 %s 선물했어요" % [str(to.get("name", "")), Races.josa(goods(cs_kind, n), "을를")], 6.0)
+		var s := int(to.get("seat", -1))
+		if s >= 0 and Coop.who(s) == str(to.name): Coop.tell_gift(s, o)   # (his game looks for it at once)
+	elif cash: notice("게임 돈 %s이 들어왔어요 · 지금 %s" % [Store.won(n), Store.won(now)], 6.0)
+	else: notice("코인 %d개가 들어왔어요 · 지금 %d개" % [n, now], 6.0)
+	if cur == "coins":
+		render_coins(); if not gift: _coins_roll(maxi(0, now - n), now)
 	refresh_menu()
+## a friend in the room has paid for something for me (Coop: GIFT): which order it is; my account has it, and says so (Cloud.came)
+func gift_come(o: String, from: String) -> void:
+	cs_from[o] = from; Cloud.order_state(o)
+## coins or money by orders this device had not heard of (Cloud.came): a friend's gift, or paid for after the shop was shut or on
+## another device. Said once; what comes in the middle of a fight, after it
+func _came() -> void:
+	var by := {}
+	for o: String in Cloud.came:
+		if o == cs_order: continue   # (the order waited for: _coins_paid says it)
+		var who := str(cs_from.get(o, "")); cs_from.erase(o); var a: Array = by.get(who, [0, 0]); a[0 if bool(Cloud.came[o][0]) else 1] += int(Cloud.came[o][1]); by[who] = a
+	for who: String in by:
+		var s := "게임 " + Coop.sum(by[who][0], by[who][1]) if int(by[who][0]) > 0 else Coop.sum(0, by[who][1])
+		news.push_back("%s %s 선물했어요" % [Races.josa(who, "이가"), Races.josa(s, "을를")] if who != "" else "%s 계정에 들어왔어요 · 코인 내역에서 볼 수 있어요" % Races.josa(s, "이가"))
+	say_news()
+func say_news() -> void:
+	if news.is_empty() or fighting() or cur == "" or cur == "title": return
+	Snd.play("coin"); notice("\n".join(PackedStringArray(news)), 7.0); news.clear()
 ## the count in the shop rolling up to what came in, with a pop
 func _coins_roll(from: int, to: int) -> void:
 	var big = cs_body.get_meta("count") if cs_body.has_meta("count") else null
 	if not (big is Label) or not is_instance_valid(big) or calm or from == to: return
-	var lb: Label = big
-	var tw := lb.create_tween(); tw.tween_method(func(v: float) -> void: lb.text = "코인 %d개" % roundi(v), float(from), float(to), 0.6).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	var lb: Label = big; var kind := cs_kind
+	var tw := lb.create_tween(); tw.tween_method(func(v: float) -> void: lb.text = goods(kind, roundi(v)), float(from), float(to), 0.6).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	lb.pivot_offset = Vector2(0, lb.size.y / 2.0)
 	var tp := lb.create_tween(); tp.tween_property(lb, "scale", Vector2.ONE * 1.15, 0.12); tp.tween_property(lb, "scale", Vector2.ONE, 0.2)
 
@@ -2543,11 +2663,12 @@ func _coins_stop(why: String) -> void:
 ## where it is): the five at first, each day's free one at midnight, each used (where: the stage; in which mode; a free one or
 ## one bought), each bought and each refunded (the server's word, signed in: Cloud.orders). Store.coin_history makes the lines;
 ## here they are drawn CL_PAGE at a time (더 보기 for more), as the tabs pick (전체, 받은 코인, 산 코인, 쓴 코인), a day's
-## heading with what came and went that day. The rows take the focus (a keyboard's arrows, a pad's), the list following it;
+## heading with what came and went that day. Since 1.118.0 (C-38) also what friends handed over in the 내무반 and what was handed to
+## them, gifts paid for, and (the tab 게임 돈) the game's money bought, handed over and come. The rows take the focus (a keyboard's arrows, a pad's), the list following it;
 ## its ring only for a key's or a pad's move (title_keyed), never a finger's or the mouse's
 const CL_PAGE := 60
-const CL_TABS := [["all", "전체"], ["got", "받은 코인"], ["buy", "산 코인"], ["use", "쓴 코인"]]
-const CL_KINDS := {"got": ["start", "day"], "buy": ["buy", "back"], "use": ["use", "old"]}
+const CL_TABS := [["all", "전체"], ["got", "받은 코인"], ["buy", "산 코인"], ["use", "쓴 코인"], ["won", "게임 돈"]]
+const CL_KINDS := {"got": ["start", "day", "take", "got"], "buy": ["buy", "back"], "use": ["use", "old", "give"], "won": ["wbuy", "wback", "wgive", "wtake"]}
 const WEEKDAYS := ["일", "월", "화", "수", "목", "금", "토"]
 var cl_body: VBoxContainer; var cl_msg: Label
 var cl_tab := "all"; var cl_show := CL_PAGE
@@ -2559,8 +2680,8 @@ func _build_coinlog() -> void:
 	var close := btn("닫기", "ghost", back); close.set_meta("first", true); s[2].add_child(close); s[2].move_child(close, 0)
 
 func open_coinlog() -> void:
-	if in_stage: return
-	cl_tab = "all"; cl_show = CL_PAGE; cl_orders = {}; cl_msg.text = ""   # (asked afresh as it opens: a coin bought since)
+	if fighting(): return
+	cl_tab = "won" if cs_kind == "cash" else "all"; cl_show = CL_PAGE; cl_orders = {}; cl_msg.text = ""   # (asked afresh as it opens: a coin bought since)
 	open_sub("coinlog")
 
 func _coinlog_ask() -> void:
@@ -2585,16 +2706,24 @@ static func coinlog_words(l: Dictionary) -> Array:
 		"use":
 			var st := int(l.get("st", 0))
 			var where := ("%s %s" % [Store.STAGE_TAG[st], Game.STAGES[st].name]) if (Store.STAGE_TAG.has(st) and Game.STAGES.has(st)) else "스테이지 모름"
-			var kind := str({"f": "무료 코인", "t": "시험으로 산 코인", "b": "산 코인"}.get(str(l.get("p", "")), "코인"))
-			return ["코인 사용 · " + where, "%s · %s" % ["하드모드" if str(l.get("m", "")) == "h" else "이지모드", kind], t]
+			var kind := str({"f": "무료 코인", "g": "친구에게 받은 코인", "t": "시험으로 산 코인", "b": "산 코인"}.get(str(l.get("p", "")), "코인"))
+			return ["코인 사용 · " + where, "%s%s · %s" % ["친구의 게임 · " if bool(l.get("v", false)) else "", "하드모드" if str(l.get("m", "")) == "h" else "이지모드", kind], t]
 		"old": return ["시각이 남지 않은 사용", "1.91.0 전에 썼거나, 최근 %d번보다 오래된 사용" % Store.LOG_KEEP, ""]
-		"buy", "back":
+		"give", "wgive": return ["%s에게 건넨 %s" % [str(l.get("who", "")), "코인" if str(l.k) == "give" else "게임 돈"], "협동의 내무반에서 건넴", t]
+		"take", "wtake": return ["%s에게서 받은 %s" % [str(l.get("who", "")), "코인" if str(l.k) == "take" else "게임 돈"], "협동의 내무반에서 받음", t]
+		"got": return ["친구에게서 받은 코인", "오래된 것은 한 줄로 모았어요", ""]
+		"buy", "back", "wbuy", "wback":
 			var usd := str(l.get("cur", "")) == "USD"
 			var price := ("$" + str(l.get("amount", ""))) if usd else Store.won(int(str(l.get("amount", "0")).to_int()))
 			var how := "PayPal" if usd else str(l.get("method", ""))
 			var more := price + (" · " + how if how != "" else "") + (" · 시험 결제" if bool(l.get("test", false)) else "")
-			if str(l.k) == "back": return ["환불 · 코인 %d개" % -int(l.n), "결제가 취소되어 빠졌어요 · " + more, t]
-			return ["코인 %d개 구매" % int(l.n), more, t]
+			var won_ := str(l.k).begins_with("w"); var what := goods("cash" if won_ else "coin", int(l.get("all", absi(int(l.n))))); var gift := str(l.get("gift", "")); var who := str(l.get("who", ""))
+			if str(l.k).ends_with("back"):
+				if gift == "from": return ["취소된 선물 · " + what, "결제가 취소되어 빠졌어요", t]
+				return ["환불 · %s%s" % ["선물한 " if gift == "to" else "", what], ("결제가 취소되었어요 · " if gift == "to" else "결제가 취소되어 빠졌어요 · ") + more, t]
+			if gift == "from": return ["선물 받은 " + what, ("%s 계정에서 결제해 선물함" % who) if who != "" else "지금은 없는 계정에서 결제해 선물함", t]
+			if gift == "to": return ["선물한 " + what, ("%s 계정으로 · " % who if who != "" else "") + more, t]
+			return [what + " 구매", more, t]
 	return [str(l.k), "", t]
 ## a line's day, for its heading: Korea's day number; -1, none known (the coins used of which no time is kept)
 static func coinlog_day(l: Dictionary) -> int: return -1 if float(l.t) <= Store.OLD_T else Store.kst_day(float(l.t))
@@ -2606,7 +2735,7 @@ func render_coinlog() -> void:
 	_hold_scroll(cl_body); clear(cl_body)
 	if not cl_orders.is_empty() and str(cl_orders.get("who", "")) != Cloud.id: cl_orders = {}   # (signed in or out since: asked again)
 	if Cloud.enabled() and Cloud.signed_in() and cl_orders.is_empty() and not cl_asking: _coinlog_ask.call_deferred()
-	var day := Store.today(); var c := Store.coin_fix(Store.save.get("coin"), day)
+	var day := Store.today(); var c := Store.coin_rec()
 	var lines := Store.coin_history(c, day, cl_orders.orders if bool(cl_orders.get("ok", false)) else [])
 	# the coins in hand, and how they came and went
 	var have := hbox(12); cl_body.add_child(have)
@@ -2615,8 +2744,13 @@ func render_coinlog() -> void:
 	var hv := vbox(2); hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; hv.alignment = BoxContainer.ALIGNMENT_CENTER; have.add_child(hv)
 	var big := lbl("지금 코인 %d개" % Store.coins(), f_title, 24, INK); hv.add_child(big); cl_body.set_meta("count", big)
 	var got_free := Store.COIN_START + maxi(0, day - int(c.d0)); var bought := Store._sum(c.get("buy")) + Store._sum(c.get("tbuy"))
-	var used := Store.coin_used(c) + Store._sum(c.get("spent")) + Store._sum(c.get("tspent"))
-	var sums := lbl("받은 무료 코인 %d개 · 산 코인 %d개 · 쓴 코인 %d개" % [got_free, bought, used], f_body, 13, INK, true); hv.add_child(sums); cl_body.set_meta("sums", sums)
+	var used := Store.coins_gone(c); var had := Store._sum(c.get("got")); var gave := Store._gifts_sum(c, "c-")
+	var said := "받은 무료 코인 %d개 · 산 코인 %d개 · 쓴 코인 %d개" % [got_free, bought, used]
+	if had > 0: said += " · 친구에게서 받은 코인 %d개" % had
+	if gave > 0: said += " · 건넨 코인 %d개" % gave
+	var paid := Store._sum(c.get("cash")) + Store._sum(c.get("tcash"))
+	if paid > 0: said += " · 산 게임 돈 %s, 그중 남은 돈 %s" % [Store.won(paid), Store.won(Store.coin_cash(c))]
+	var sums := lbl(said, f_body, 13, INK, true); hv.add_child(sums); cl_body.set_meta("sums", sums)
 	var next := kst_text(float(day + 1) * 86400.0 - 9.0 * 3600.0)
 	cl_body.add_child(lbl("시각은 모두 한국 시각이에요 · 다음 무료 코인은 %s %s" % [next[0], next[1]], f_body, 12, STEEL, true))
 	# what to show: all, or what came free, what was bought, what was used
@@ -2626,14 +2760,16 @@ func render_coinlog() -> void:
 	_coinlog_buys()
 	var shown: Array = lines if cl_tab == "all" else lines.filter(func(l): return (CL_KINDS[cl_tab] as Array).has(l.k))
 	if shown.is_empty():
-		var none := "아직 산 코인이 없어요." if cl_tab == "buy" else ("아직 쓴 코인이 없어요. 쓰러졌을 때 10초 안에 코인을 쓰면 그 자리에서 다시 일어나요." if cl_tab == "use" else "")
+		var none := "아직 산 코인이 없어요." if cl_tab == "buy" else ("아직 쓴 코인이 없어요. 쓰러졌을 때 10초 안에 코인을 쓰면 그 자리에서 다시 일어나요." if cl_tab == "use" else "아직 게임 돈을 사거나 친구와 주고받지 않았어요. 싸워서 번 돈은 여기에 적지 않아요." if cl_tab == "won" else "")
 		if none != "": cl_body.add_child(lbl(none, f_body, 13, STEEL, true))
 	# each day's heading: what came and went that day (of what is shown)
 	var per_day := {}
 	for l: Dictionary in shown:
-		var dk := coinlog_day(l); var pm: Array = per_day.get(dk, [0, 0])
+		var dk := coinlog_day(l); var pm: Array = per_day.get(dk, [0, 0, 0, 0])
 		if int(l.n) > 0: pm[0] = int(pm[0]) + int(l.n)
 		else: pm[1] = int(pm[1]) - int(l.n)
+		if int(l.get("w", 0)) > 0: pm[2] = int(pm[2]) + int(l.w)   # (the money apart from the coins)
+		else: pm[3] = int(pm[3]) - int(l.get("w", 0))
 		per_day[dk] = pm
 	var list := vbox(0); list.set_meta("rows", true); cl_body.add_child(list)
 	var at_day := -2
@@ -2647,9 +2783,9 @@ func render_coinlog() -> void:
 
 ## the purchases' line: not signed in (they are the account's), on their way, not had (try again)
 func _coinlog_buys() -> void:
-	if not Cloud.enabled() or (cl_tab != "all" and cl_tab != "buy"): return
+	if not Cloud.enabled() or not (cl_tab in ["all", "buy", "won"]): return
 	var line := ""; var col := STEEL; var act: Array = []
-	if not Cloud.signed_in(): line = "산 코인은 계정에 들어가요. 로그인하면 산 기록도 볼 수 있어요."; act = [["로그인", open_account]]
+	if not Cloud.signed_in(): line = "산 코인은 계정에 들어가요. 로그인하면 산 기록도 볼 수 있어요."; act = [] if Coop.on() else [["로그인", open_account]]
 	elif cl_orders.is_empty(): line = "산 코인 기록을 불러오는 중…"
 	elif not bool(cl_orders.get("ok", false)):
 		line = "산 코인 기록을 불러오지 못했어요. 인터넷 연결을 확인해 주세요."; col = ALARM
@@ -2668,13 +2804,15 @@ func _coinlog_head(dk: int, pm: Array) -> Control:
 	var parts: Array = []
 	if int(pm[0]) > 0: parts.push_back("+%d" % int(pm[0]))
 	if int(pm[1]) > 0: parts.push_back("−%d" % int(pm[1]))
+	if int(pm[2]) > 0: parts.push_back("+" + Store.won(int(pm[2])))
+	if int(pm[3]) > 0: parts.push_back("−" + Store.won(int(pm[3])))
 	var sum_l := lbl("  ".join(parts), f_mono, 12, STEEL); sum_l.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM; sum_l.size_flags_vertical = Control.SIZE_FILL; h.add_child(sum_l)
 	return h
 
 ## a line: its time, what it was (and more of it), how many came (+, the vital green) or went (-, the ink); a coin for those
 ## that came. It takes the focus (the arrows, a pad), its ring only for a key's move
 func _coinlog_row(l: Dictionary, i: int) -> Control:
-	var w := coinlog_words(l); var n := int(l.n)
+	var w := coinlog_words(l); var cash := int(l.get("w", 0)) != 0; var n := int(l.w) if cash else int(l.n)
 	var row := PanelContainer.new(); row.focus_mode = Control.FOCUS_ALL; row.set_meta("cl", "row_%d" % i); row.set_meta("line", l)
 	var plain := StyleBoxFlat.new(); plain.bg_color = Color(INK, 0.03 if i % 2 == 0 else 0.0); plain.border_color = LINE; plain.border_width_bottom = 1
 	plain.content_margin_left = 10; plain.content_margin_right = 12; plain.content_margin_top = 7; plain.content_margin_bottom = 7
@@ -2690,8 +2828,9 @@ func _coinlog_row(l: Dictionary, i: int) -> Control:
 	var sub := lbl(str(w[1]), f_body, 12, STEEL); sub.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; sub.size_flags_horizontal = Control.SIZE_EXPAND_FILL; v.add_child(sub)
 	if n > 0:
 		var ic := Control.new(); ic.custom_minimum_size = Vector2(20, 20); ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER; ic.mouse_filter = Control.MOUSE_FILTER_IGNORE; h.add_child(ic)
-		ic.draw.connect(func() -> void: coin_draw(ic, ic.size / 2.0, 8.0))
-	var amt := lbl(("+%d" % n) if n > 0 else ("−%d" % -n), f_mono, 17, VITAL if n > 0 else INK); amt.custom_minimum_size.x = 52.0; amt.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		ic.draw.connect(func() -> void: if cash: bill_draw(ic, ic.size / 2.0, 20.0) else: coin_draw(ic, ic.size / 2.0, 8.0))
+	var many := Store.won(absi(n)) if cash else str(absi(n))
+	var amt := lbl("선물" if n == 0 else ("+" if n > 0 else "−") + many, f_mono if n != 0 else f_body, 13 if n == 0 else 15 if cash else 17, VITAL if n > 0 else STEEL if n == 0 else INK); amt.custom_minimum_size.x = 52.0; amt.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	amt.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; amt.size_flags_vertical = Control.SIZE_FILL; h.add_child(amt)
 	return row
 
@@ -3008,6 +3147,7 @@ func render_account() -> void:
 			ac_body.add_child(lbl("계정을 지울까요?", f_title, 30, INK))
 			_note("계정(%s)과 계정에 저장된 진행 상황을 서버에서 모두 지웁니다. 되돌릴 수 없습니다. 이 기기에 있는 진행 상황은 그대로 남습니다. 비밀번호를 넣어 확인해 주세요." % Cloud.id, INK)
 			if Store.coins_bought() > 0: _note("계정에 산 코인 %d개도 함께 사라집니다. 사라진 코인은 돌려받을 수 없습니다." % Store.coins_bought(), ALARM)   # (they are the account's: 1.86.0)
+			if Store.cash() > 0: _note("계정에 산 게임 돈 %s도 함께 사라집니다. 사라진 돈은 돌려받을 수 없습니다." % Store.won(Store.cash()), ALARM)   # (and so is the money bought: 1.118.0)
 			ac_pw = _field("비밀번호", true, Cloud.PW_MAX); ac_body.add_child(ac_pw)
 	if is_touch and (ac_id != null or ac_pw != null):   # room to move a box up clear of the phone's keyboard
 		var sp := Control.new(); sp.custom_minimum_size = Vector2(0, 240); sp.mouse_filter = Control.MOUSE_FILTER_IGNORE; ac_body.add_child(sp)
@@ -3080,13 +3220,16 @@ func _account_changed(what: String) -> void:
 	if what == "busy":
 		if cur == "account": _account_busy()
 		return
+	if what == "came": _came(); return   # (coins or money this device had not heard of, 1.118.0)
+	if what == "ask" and Coop.on(): ask_after = true
 	if what == "applied" or what == "guest" or (what == "mode" and not in_stage): on_settings.call()   # (the guns' parts and paint, the menu's numbers; the mode chosen later on another device; signed out, a new player's progress, 1.85.0 and 1.85.1)
 	if cur == "title": refresh_title()
 	elif cur == "menu":
 		refresh_menu()
-		if what == "ask" and not in_stage: open_account()
+		if what == "ask" and not in_stage and not Coop.on(): open_account()
 	elif cur == "settings": render_settings()
 	elif cur == "coins" and what != "busy": render_coins()   # (signed in or out, the coins come down: 1.86.0)
+	elif cur == "shop" and what == "coin": render_shop()   # (money bought is money to spend there, 1.118.0)
 	elif cur == "coinlog" and what != "busy": render_coinlog()   # (the same for the coin history: 1.91.0)
 	elif cur == "records" and what != "busy": render_records()   # (the progress of another device came down: 1.93.0)
 	elif cur == "account" and not Cloud.busy:
@@ -3482,26 +3625,31 @@ func _layout_maps() -> void:
 func _build_pause() -> void:
 	var s := sheet("pause", "작업 지시서 · 단독 작전", "YRD-PAUSE", 560.0); pa_body = s[1]
 	var b := btn("계속하기", "primary", func() -> void: do_resume.call()); b.set_meta("first", true)
-	var bm := btn("지도", "ghost", func() -> void: do_map.call("pause"))
+	var bm := btn("지도", "ghost", func() -> void: do_map.call("pause")); pa_map = bm
 	# no 상점 here (1.76.0, the owner's: "게임 중간에 상점에 들어가서 살 수 없게해. 무기, 아이템, 총알 모두"): nothing is rented,
 	# bought or filled up in a fight; the shop is for the briefing, the result and the main menu (open_sub turns it away in a fight)
 	var b2 := btn("무기 편성", "ghost", func() -> void: open_sub("loadout")); var b3 := btn("작전 포기", "ghost", func() -> void: open_dialog("quit")); pa_guns = b2; pa_quit = b3   # (asked first, 계속하기 the answer ready: 1.74.0)
 	for i in 4: s[2].add_child([b, bm, b2, b3][i]); s[2].move_child([b, bm, b2, b3][i], i)
 
-var pa_guns: Button; var pa_quit: Button
+var pa_guns: Button; var pa_quit: Button; var pa_map: Button
 var war_line: Callable   # stage 8's war in a line (WarUi.summary)
 func render_pause() -> void:
-	(screens["pause"].get_meta("title") as Label).text = "작업 지시서 · %s 작전" % ("단독" if Coop.crew == null else "협동")
+	(screens["pause"].get_meta("title") as Label).text = "작업 지시서 · %s 작전" % ("단독" if Coop.crew == null and not camping() else "협동")
 	clear(pa_body); pa_body.add_child(lbl("일시정지" if Coop.crew == null else "메뉴", f_title, 48, INK))
 	if Coop.crew != null: pa_body.add_child(lbl("협동 · 싸움은 멈추지 않습니다", f_bold, 13, SODIUM, true))
 	var war := game.stage == Store.ST_KOREA
-	pa_guns.visible = not war; pa_quit.text = "전쟁 끝내기" if war else "작전 포기"
+	pa_guns.visible = not war; pa_map.visible = not camping(); pa_quit.text = "전쟁 끝내기" if war else "메인메뉴로" if camping() else "작전 포기"
+	if camping():   # (협동's 내무반: the way on to the room's sheet, and the settings)
+		if pa_note_text != "": pa_body.add_child(lbl(pa_note_text, f_body, 13, SODIUM, true))
+		pa_body.add_child(lbl("내무반 · %s의 방 · %d/%d명" % [Coop.who(0), Coop.count(), Coop.MOST], f_bold, 14, INK, true))
+		var go := btn("출동 준비 · 건네기 · 상점", "ghost", func() -> void: open_sub("coop")); go.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; go.set_meta("k", "room"); pa_body.add_child(go)
+		_settings_rows(pa_body, false); return
 	if game.stage == Store.ST_KOREA:   # (stage 8: the war as it stands)
 		if war_line.is_valid(): pa_body.add_child(lbl(war_line.call(), f_bold, 14, INK, true))
 		if not is_touch: pa_body.add_child(lbl(WarUi.KEYS, f_body, 13, STEEL, true))
 		korea_ui.pause_row(pa_body); _settings_rows(pa_body, false); return
 	if pa_note_text != "": pa_body.add_child(lbl(pa_note_text, f_body, 13, SODIUM, true))
-	pa_body.add_child(lbl((game.world.field.fight.line() if game.world != null and game.world.field != null and game.world.field.fight.on else game.tm.summary() + " · 처치 %d" % game.kills if game.tm != null else (game.rm.mode.pause_line() + " · 처치 %d" % game.kills if game.team_rm() != null else ((game.rm.mode.pause_line() + " · ") if game.lone() else "") + _tally())) + " · 가방 %s" % Store.won(Store.save.money), f_mono, 13, INK, true))
+	pa_body.add_child(lbl((game.world.field.fight.line() if game.world != null and game.world.field != null and game.world.field.fight.on else game.tm.summary() + " · 처치 %d" % game.kills if game.tm != null else (game.rm.mode.pause_line() + " · 처치 %d" % game.kills if game.team_rm() != null else ((game.rm.mode.pause_line() + " · ") if game.lone() else "") + _tally())) + " · 가방 %s" % Store.won(Store.purse()), f_mono, 13, INK, true))
 	korea_ui.pause_row(pa_body)   # (stage 8's roster, 1.117.0)
 	if not guns.none: _gun_order(pa_body, render_pause)
 	_settings_rows(pa_body, false)
@@ -3561,7 +3709,7 @@ func notice(text: String, sec := 6.0, keep := false) -> void:
 	var was := note_on and note_lbl.text == text
 	note_lbl.text = text; note_left = sec; note_keep = keep; _place_note(); note_on = true
 	if was: return
-	note_box.visible = cur != ""; Snd.play("ui_toast")
+	note_box.visible = cur != "" or camping(); Snd.play("ui_toast")
 	if _note_tw != null: _note_tw.kill()
 	note_box.modulate.a = 0.0; var y0 := note_box.position.y; note_box.position.y = y0 + (0.0 if calm else 12.0)
 	_note_tw = create_tween().set_parallel(true).set_ignore_time_scale(true)
@@ -3584,7 +3732,7 @@ func _safe_bottom() -> float:
 var note_on := false   # a notice is up (shown over the screens, not over the fight)
 func notice_tick(dt: float) -> void:
 	if note_box == null or not note_on: return
-	note_box.visible = cur != ""   # (not over the fight: Hud's chip says it there)
+	note_box.visible = cur != "" or camping()   # (not over the fight: Hud's chip says it there)
 	if note_keep: return
 	note_left -= dt
 	if note_left <= 0.0: notice_off()
@@ -3683,7 +3831,7 @@ func show_result(kind: String) -> void:
 	var co: bool = Coop.crew != null   # (협동: back to the room together; who used how many coins, whose the money is)
 	(ov.b1 as Button).visible = not co; (ov.b2 as Button).visible = not co; (ov.with as Label).visible = co
 	if co:
-		(ov.again as Button).text = "방으로"; (ov.with as Label).text = coop.result_line(clear_)
+		(ov.again as Button).text = "내무반으로"; (ov.with as Label).text = coop.result_line(clear_)
 		for b: Button in [ov.next, ov.next2]: b.visible = false
 	ov.clear = clear_; _over_recs(); _layout_over()
 	back_stack.clear(); show_screen("over")   # (which writes the bag on the last line: _over_money)
@@ -3790,7 +3938,7 @@ func _count_settle() -> void:
 
 ## the result sheet's last line: how the run ended, then the bag as it is now (written again back from the shop)
 func _over_money() -> void:
-	var t := str(ov.get("best_head", "")) + ("" if bool(ov.get("no_bag", false)) else "가방 " + Store.won(Store.save.money))
+	var t := str(ov.get("best_head", "")) + ("" if bool(ov.get("no_bag", false)) else "가방 " + Store.won(Store.purse()))
 	(ov.best as Label).text = t.trim_suffix(" · "); (ov.best as Label).visible = t != ""   # (a replay's: nothing of money, 1.85.0)
 
 ## the game pad's controls for the 조작법 (1.71.0; Pad's tables): its names, a PlayStation pad's when that is the one in use
@@ -3917,7 +4065,7 @@ func show_cont(have: int, n: int, use_cb: Callable, quit_cb: Callable, why := ""
 	cont_sub.text = (why + "\n" if why != "" else "") + CONT_SUB
 	cont_coins.text = "× %d" % have
 	cont_wait.visible = have <= 0
-	if have <= 0: cont_wait.text = "방장이 나눠 준 코인이 없습니다" if Store.away else "다음 무료 코인까지 " + wait_text(Store.coin_wait())   # (협동: a free coin of yours would be your own game's, not this one's. 1.114.0)
+	if have <= 0: cont_wait.text = "다음 무료 코인까지 " + wait_text(Store.coin_wait())
 	cont_num.set_look(str(n), CONT_GOLD)
 	cont_root.visible = true; cont_root.modulate.a = 1.0; cont_box.modulate.a = 0.0
 	_layout_cont(); _layout_cont.call_deferred(); cont_dim.queue_redraw(); _cont_pop_in()
@@ -3941,7 +4089,7 @@ func coin_told() -> void:
 	if note_keep and note_on: return
 	var t := Store.today(); var told := int(Store.settings.get("coinTold", 0))
 	if told >= t: return
-	var d0 := int(Store.coin_fix(Store.save.get("coin"), t).d0); var gain := t - maxi(told, d0)
+	var d0 := int(Store.coin_rec().d0); var gain := t - maxi(told, d0)
 	if told <= 0: notice("코인 %d개 · 쓰러졌을 때 10초 안에 쓰면 그 자리에서 다시 일어납니다 · 매일 1개씩 무료" % Store.coins(), 8.0)
 	elif gain > 0: notice("무료 코인 +%d · 지금 %d개" % [gain, Store.coins()], 5.0)
 	Store.settings.coinTold = t; Store.persist_settings()
@@ -4037,6 +4185,12 @@ func coin_draw(ci: CanvasItem, at: Vector2, r: float, sx := 1.0, a := 1.0) -> vo
 	ci.draw_arc(Vector2.ZERO, r * 0.74, PI * 1.05, PI * 1.45, 10, Color(Color("fffdf0"), 0.9 * a), maxf(1.0, r * 0.1))
 	_star4(ci, Vector2.ZERO, r * 0.42, Color(Color("fffdf0"), a))
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+## the game's money (1.118.0): a bank note w across
+func bill_draw(ci: CanvasItem, at: Vector2, w: float) -> void:
+	var h := w * 0.54; var r := Rect2(at - Vector2(w, h) / 2.0, Vector2(w, h)); var deep := Color("2c6a48"); var pale := Color("b9e3b6")
+	ci.draw_rect(r, deep); ci.draw_rect(r.grow(-maxf(1.0, w * 0.045)), pale)
+	ci.draw_circle(at, h * 0.27, deep); ci.draw_circle(at, h * 0.15, pale)
+	for s: float in [-1.0, 1.0]: ci.draw_circle(at + Vector2(s * w * 0.33, 0.0), maxf(1.0, w * 0.045), deep)
 ## a four-pointed star of radius r (a glint)
 func _star4(ci: CanvasItem, at: Vector2, r: float, col: Color) -> void:
 	if r < 0.5: return

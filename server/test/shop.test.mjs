@@ -332,5 +332,94 @@ export async function shopChecks({ check, startServer, keyOf }) {
     check("an account's orders are listed one by one up to 64, the oldest added up", Object.keys(b).length === 64 && b._ === 10 && sum === 73 && !(oM in b), [Object.keys(b).length, b._, sum]);
     await live.mf.dispose();
   }
+
+  // ---- the game's money, and gifts (1.118.0, the owner's C-38: "이제 게임내 원화도 실제 돈으로 살수 있다. 비율은 100대1이고 달러는 코인과
+  // 똑같이 1달러에 1500원으로치니까 인게임 15만원이다. … 그리고 결제할 때선물하기 기능도있다. 가격은 같다.")
+  {
+    const s = await startServer({ bindings: { TOSS_CLIENT_KEY: CK, TOSS_SECRET_KEY: SK, SHOP_TESTERS: "giver_1,taker_1,gone_one", TOSS_API: toss.url } });
+    const c = caller(s.mf), db2 = s.db;
+    const giver = await signUp(c, "giver_1"), taker = await signUp(c, "taker_1"), gone = await signUp(c, "gone_one");
+    await signUp(c, "no_tester");
+    const order = async (body, tok) => { const o = newOrder(), q = await c("POST", "/shop/order", { o, cur: "KRW", ...body }, tok); return { o, status: q.status, j: q.j }; };
+    const pay = (o, pk, amount) => c("GET", `/pay/done?paymentKey=${pk}&orderId=${o}&amount=${amount}`);
+    let q = await c("GET", "/shop", undefined, giver);
+    const cash = q.j.cash || [];
+    check("1.118.0: the shop sells the game's money too, at 100 won in the game for a won and 150,000 for a dollar, in the coins' five prices",
+      cash.map((x) => x.w).join() === "50000,150000,500000,1500000,5000000" && cash.every((x) => x.w === x.krw * 100) && cash.find((x) => x.usd === "1.00").w === 150000
+        && cash.map((x) => x.krw + x.usd).join() === q.j.packs.map((x) => x.krw + x.usd).join(), cash);
+
+    const wrong = [];
+    for (const b of [{ n: 3, kind: "cash" }, { n: 150000 }, { n: 150000, kind: "gold" }, { n: 3, to: 7 }]) wrong.push((await order(b, giver)).status);
+    const m1 = await order({ n: 150000, kind: "cash" }, giver);
+    q = await c("GET", "/pay?o=" + m1.o);
+    const usd = await order({ n: 150000, kind: "cash", cur: "USD" }, giver), qu = await c("GET", "/pay?o=" + usd.o);
+    check("1.118.0: money is ordered by its own packs, and its page says what it is, what it costs, and that it is money of the game's only",
+      wrong.join() === "400,400,400,400" && m1.status === 201 && q.status === 200 && q.text.includes("국방온라인: 야르07 게임 돈 150,000원") && q.text.includes(">1,500원<") && q.text.includes("게임 안에서만 쓰고, 진짜 돈으로 바꿀 수 없어요")
+        && !q.text.includes("받는 사람</span>") && qu.text.includes("$1.00") && qu.text.includes("In-game money 150,000") && !qu.text.includes("Coins x"), [wrong, m1.status, q.status]);
+    q = await pay(m1.o, "pk_cash_0001", 1500);
+    const said = q.status === 200 && q.text.includes("게임 돈 150,000원이 계정에 들어갔어요");
+    q = await c("GET", "/shop/order/" + m1.o, undefined, giver);
+    const st = q.j;
+    await c("PUT", "/save", { data: { money: 5, coin: { d0: 20803, use: {}, spent: {}, tspent: {}, cspent: { a: 40000 }, tcspent: { a: 20000 }, got: { a: 2 }, gspent: { a: 1 }, log: [], gifts: [[1766300000000, "c+", 2, "미나"]], cash: { y7forged: 9e9 }, tcash: { y7forged: 9e9 } } }, base: 0 }, giver);
+    q = await c("GET", "/save", undefined, giver);
+    const sv = q.j.save.data;
+    check("1.118.0: money bought is the account's as the server says, apart from the coins and from what the game earned: in the order, and in the save whatever the game sent",
+      said && st.state === "paid" && st.kind === "cash" && st.n === 150000 && st.to === "" && JSON.stringify(st.tcash) === JSON.stringify({ [m1.o]: 150000 }) && Object.keys(st.tbuy).length === 0 && Object.keys(st.cash).length === 0
+        && sv.money === 5 && JSON.stringify(sv.coin.tcash) === JSON.stringify({ [m1.o]: 150000 }) && !("cash" in sv.coin) && !("tbuy" in sv.coin), [said, st, sv]);
+    await c("PUT", "/save", { data: { money: 6, coin: { d0: 20803, use: { a: 1 }, spent: {}, tspent: {}, log: [[1766300000, 20, "fe"]] } }, base: 1 }, giver);   // (a game of 1.86 to 1.117)
+    await c("PUT", "/save", { data: { money: 7 }, base: 2 }, giver);   // (the app 1.81.0)
+    q = await c("GET", "/save", undefined, giver);
+    const kept = q.j.save.data.coin;
+    check("1.118.0: an earlier game loses none of it: how much of the money bought was used, the coins and the list of what friends handed over",
+      kept.cspent.a === 40000 && kept.tcspent.a === 20000 && kept.got.a === 2 && kept.gspent.a === 1 && JSON.stringify(kept.gifts) === JSON.stringify([[1766300000000, "c+", 2, "미나"]]) && kept.tcash[m1.o] === 150000 && kept.log.length === 1, kept);
+
+    // a gift
+    const nobody = await order({ n: 3, to: "nobody_there" }, giver), noTester = await order({ n: 3, to: "no_tester" }, giver), self = await order({ n: 3, to: " Giver_1 " }, giver);
+    const g1 = await order({ n: 3, to: "Taker_1" }, giver), g2 = await order({ n: 500000, kind: "cash", to: "taker_1" }, giver);
+    const selfRow = await db2.prepare("SELECT user, payer FROM orders WHERE id = ?1").bind(self.o).first();
+    q = await c("GET", "/pay?o=" + g1.o);
+    const names = q.text.includes("받는 사람") && q.text.includes("taker_1") && q.text.includes("1,500원");
+    check("1.118.0: a gift is for an account that is there (in a test, a tester's), at the same price, and its page names who gets it; to yourself is no gift",
+      nobody.status === 404 && nobody.j.error === "who" && noTester.status === 403 && noTester.j.error === "test" && self.status === 201 && selfRow.user === "giver_1" && selfRow.payer === null && g1.status === 201 && g2.status === 201 && names,
+      [nobody, noTester, self.status, selfRow, g1.status, g2.status, names]);
+    const strangers = (await c("GET", "/shop/order/" + g1.o, undefined, gone)).status;
+    const p1 = await pay(g1.o, "pk_gift_0001", 1500), p2 = await pay(g2.o, "pk_gift_0002", 5000);
+    const his = (await c("GET", "/shop/order/" + g1.o, undefined, giver)).j, hers = (await c("GET", "/shop/order/" + g2.o, undefined, taker)).j;
+    await c("PUT", "/save", { data: { money: 1, coin: { d0: 20803, use: {} } }, base: 0 }, taker);
+    const got = (await c("GET", "/save", undefined, taker)).j.save.data.coin, mine = (await c("GET", "/save", undefined, giver)).j.save.data.coin;
+    check("1.118.0: a gift paid for is the other's alone: in her save, not in his; his game hears that it is paid, a stranger's nothing",
+      strangers === 404 && p1.text.includes("선물했어요") && p1.text.includes("코인 3개가 taker_1 계정에 들어갔어요") && p2.text.includes("게임 돈 500,000원이 taker_1 계정에 들어갔어요")
+        && his.state === "paid" && his.to === "taker_1" && !(g1.o in his.tbuy) && !(g2.o in his.tcash) && hers.state === "paid" && hers.to === "" && hers.tbuy[g1.o] === 3 && hers.tcash[g2.o] === 500000
+        && got.tbuy[g1.o] === 3 && got.tcash[g2.o] === 500000 && !("tbuy" in mine) && !(g2.o in mine.tcash), [strangers, his, hers, got, mine]);
+    const oldHis = (await c("GET", "/shop/orders", undefined, giver)).j.orders, oldHers = (await c("GET", "/shop/orders", undefined, taker)).j.orders;
+    const newHis = (await c("GET", "/shop/orders?v=2", undefined, giver)).j.orders, newHers = (await c("GET", "/shop/orders?v=2", undefined, taker)).j.orders;
+    const at = (L, o) => L.find((x) => x.o === o) || {};
+    check("1.118.0: the history tells who gave what to whom (what it cost and how it was paid only to who paid); an earlier game hears of the coins its account holds and nothing else",
+      oldHis.length === 0 && oldHers.map((x) => x.o).join() === g1.o && !("kind" in oldHers[0])
+        && newHis.length === 3 && at(newHis, m1.o).kind === "cash" && at(newHis, m1.o).gift === "" && at(newHis, m1.o).who === "" && at(newHis, g1.o).gift === "to" && at(newHis, g1.o).who === "taker_1" && at(newHis, g1.o).amount === "1500"
+        && newHers.length === 2 && at(newHers, g2.o).kind === "cash" && at(newHers, g2.o).gift === "from" && at(newHers, g2.o).who === "giver_1" && at(newHers, g2.o).amount === "" && at(newHers, g2.o).method === "", [oldHis, oldHers, newHis, newHers]);
+    Object.assign(toss.pays.get("pk_gift_0002"), { status: "PARTIAL_CANCELED", totalAmount: 5000, balanceAmount: 2000 });
+    await c("POST", "/shop/hook", { eventType: "PAYMENT_STATUS_CHANGED", data: { orderId: g2.o, status: "PARTIAL_CANCELED" } });
+    q = await c("GET", "/shop/order/" + g2.o, undefined, taker);
+    check("1.118.0: money refunded in part goes in the same part, from whoever holds it", q.j.state === "refunded" && q.j.tcash[g2.o] === 200000, q.j);
+
+    // who it is for has left
+    const g3 = await order({ n: 1, to: "gone_one" }, giver), asks = toss.log.length;
+    const g4 = await order({ n: 1, to: "taker_1" }, gone);
+    await pay(g4.o, "pk_gift_0004", 500);
+    const bye = (await c("POST", "/delete", { key: keyOf("gone_one", PW) }, gone)).status;
+    const asked2 = toss.log.length;
+    const page3 = await c("GET", "/pay?o=" + g3.o), done3 = await pay(g3.o, "pk_gift_0003", 500);
+    const r3 = await db2.prepare("SELECT state, kept, user FROM orders WHERE id = ?1").bind(g3.o).first(), from = at((await c("GET", "/shop/orders?v=2", undefined, taker)).j.orders, g4.o);
+    check("1.118.0: once the account a gift is for is deleted nothing is paid for it; what a deleted account gave stays, its giver no longer named",
+      bye === 200 && page3.status === 410 && done3.status === 410 && page3.text.includes("돈은 나가지 않았어요") && toss.log.length === asked2 && asks < asked2 && r3.state === "new" && r3.kept === 0 && r3.user.startsWith("-gone_one-")
+        && from.gift === "from" && from.who === "" && from.kept === 1, [bye, page3.status, done3.status, toss.log.length - asked2, r3, from]);
+    const many = [];
+    for (let i = 0; i < 20; i++) many.push(db2.prepare("INSERT INTO orders (id, user, coins, kept, cur, amount, mode, state, created, updated, kind) VALUES (?1, 'taker_1', 50000, 50000, 'KRW', '500', 'test', 'paid', ?2, ?2, 'cash')").bind(newOrder(), now() + 1 + i));
+    await db2.batch(many);
+    const full = (await c("GET", "/save", undefined, taker)).j.save.data.coin.tcash, sum = Object.values(full).reduce((a, x) => a + x, 0);
+    check("1.118.0: of the money bought a save names sixteen orders, the older ones added up", Object.keys(full).length === 16 && sum === 200000 + 20 * 50000 && full._ === 200000 + 5 * 50000, [Object.keys(full).length, sum, full._]);
+    await s.mf.dispose();
+  }
   await toss.close();
 }

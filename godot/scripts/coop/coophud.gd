@@ -5,6 +5,7 @@ extends Control
 ##              an arrow there with his name and how far
 ##   the list   at the top left: each one's health, his coins used, fallen, looking on, gone
 ##   the words  waiting for the rest at the start; whom you look on at, and what the keys do there
+## Between two stages, in the 내무반 (CoopCamp, 1.118.0): the names, who is ready, and what there is to do there
 ## Nobody is told by his colour alone: his name stands by it
 
 const FAR := 60.0                # past this a name grows no smaller
@@ -18,13 +19,15 @@ func _init(m_) -> void:
 	m = m_; name = "CoopHud"; mouse_filter = Control.MOUSE_FILTER_IGNORE; visible = false; draw.connect(_paint); set_anchors_preset(Control.PRESET_FULL_RECT)
 
 func _process(_dt: float) -> void:
-	var on: bool = Coop.crew != null and (m.game.rm == null or Coop.crew.own is CrewRealm) and m.state in ["playing", "down", "ask", "watch", "wait", "paused", "cont"]
+	var on: bool = m.state in ["playing", "paused"] if m.co.camp != null else Coop.crew != null and (m.game.rm == null or Coop.crew.own is CrewRealm) and m.state in ["playing", "down", "ask", "watch", "wait", "paused", "cont"]
 	if on != visible: visible = on
 	if on: queue_redraw()
 
 func _paint() -> void:
 	var c: Crew = Coop.crew
-	if c == null: return
+	if c == null:
+		if m.co.camp != null: _home(m.co.camp)
+		return
 	var over: bool = m.state in ["paused", "cont"]   # (a sheet lies over the fight: the list alone, dimmer)
 	if not over and m.state != "wait": _names(c)
 	if m.state != "wait": _list(c, 0.6 if over else 1.0)
@@ -69,6 +72,27 @@ func _plate(f: Friend, p: Vector2, d: float, lies: bool) -> void:
 	_named(f.name, Vector2(p.x, y), fs, Color(col(f.seat), a))
 	if lies: _fallen(f, Vector2(p.x, p.y - 2.0), a); return
 	var w := 52.0 * k; var r := Rect2(p.x - w * 0.5, p.y - 7.0, w, 4.0); draw_rect(r.grow(1.0), Color(0, 0, 0, 0.55 * a)); draw_rect(Rect2(r.position, Vector2(w * f.hp, 4.0)), Color(Hud.bar_color(f.hp, m.time, 0.0), a))
+## in the 내무반: a name over each head and whether he is ready; the same at the top left, with whoever is still on his way; and at the foot
+## what E or the room's key does just now
+func _home(h: CoopCamp) -> void:
+	var over: bool = m.state == "paused"; var cam: Camera3D = m.vcam; _put.clear()
+	if not over:
+		var ban: Rect2 = m.hudd.banner_rect(size)   # (no name across the words that greet you)
+		for s: int in h.crew.pals:
+			var f: Friend = h.crew.pals[s]; var top := f.pos + Vector3(0, f.tall - 0.12, 0)
+			if cam.is_position_behind(top): continue
+			var p := cam.unproject_position(top); var fs := clampi(roundi(17.0 - 0.25 * top.distance_to(cam.global_position)), 13, 16); var w: float = m.hudd._w(m.f_bold, f.name, fs)
+			p.y += _clear(s, Rect2(p.x - w * 0.5, p.y - fs * 1.4, w, fs * 1.4), -fs * 1.5)
+			if not ban.intersects(Rect2(p.x - w * 0.5, p.y - fs * 1.4, w, fs * 1.4)): _named(f.name, Vector2(p.x, p.y - fs * 1.4), fs, col(s))
+	var y := 16.0 if m.look_mode != "touch" else Hud.vitals_rect(m.safe_in).end.y + 54.0; var a := 0.6 if over else 1.0
+	for s in Coop.MOST:
+		if s == Coop.me or Coop.seats[s] == null: continue
+		var r := Rect2(16.0, y, LIST_W, ROW - 6.0); var say := h.how(s); var set_ := say in ["준비 완료", "방장"]; draw_rect(r, Color(Ui.NIGHT, 0.62 * a)); draw_rect(Rect2(r.position, Vector2(3.0, r.size.y)), Color(col(s), a)); var w: float = m.hudd._w(m.f_bold, say, 11) + 8.0
+		_t(m.f_bold, say, Vector2(r.end.x - 7.0, y + 4.0), 11, Color(Ui.VITAL if say == "준비 완료" else Ui.STEEL, a), "right"); _t(m.f_bold, _cut(Coop.who(s), LIST_W - 20.0 - w, 13), Vector2(26.0, y + 2.0), 13, Color(Ui.INK if set_ or h.crew.pals.has(s) else Ui.STEEL, a)); y += ROW - 2.0
+	if over: return
+	if h.near >= 0: _plank(size.y - 82.0, "%s에게 건네기" % Coop.who(h.near), "%s 돈과 코인을 건넬 수 있습니다" % h.key("give"), col(h.near)); return
+	var ready := bool(Coop.mine().get("ready", false)); var all := Coop.count() > 1 and Coop.all_ready()
+	_plank(size.y - 82.0, ("모두 준비했습니다 · 출동할 수 있습니다" if all else "출동 준비") if Coop.host else ("준비 완료 · 방장이 출동하면 시작합니다" if ready else "출동 준비"), "%s 스테이지 · 상점 · 무기 편성 · 건네기" % h.key("room"), Ui.VITAL if all or (ready and not Coop.host) else Ui.SODIUM)
 ## a name over the fight: dark about it at any size, for white floors and snow (Hud's own words have that from 16 on)
 func _named(s: String, at: Vector2, fs: int, k: Color) -> void:
 	var f: Font = m.f_bold; var o := Vector2(at.x - m.hudd._w(f, s, fs) * 0.5, at.y + f.get_ascent(fs)); draw_string_outline(f, o, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5, Color(Ui.NIGHT, 0.85 * k.a)); draw_string(f, o, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, k)

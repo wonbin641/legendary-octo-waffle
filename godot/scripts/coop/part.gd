@@ -37,6 +37,9 @@ func made(_e: Enemies.Foe, _a: Array) -> void: pass
 ## a blow of yours has just been dealt to one of them; and one told of, its health here as it is there (Crew._hit)
 func struck(_e: Enemies.Foe) -> void: pass
 func settled(_e: Enemies.Foe) -> void: pass
+## which of its lives a blow meets, for one that has several with a health each (-1: it has but one). One dealt to a life that is over here
+## by the time it is told takes nothing off the next (Crew._hit)
+func life(_e: Enemies.Foe) -> int: return -1
 ## what else of those down is counted here than whole ones, told with the host's word of them (Crew._roll); and that word, where a
 ## friend's copy has stayed at odds with it
 func tally() -> int: return 0
