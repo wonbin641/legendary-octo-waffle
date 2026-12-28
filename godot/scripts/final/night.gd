@@ -11,6 +11,7 @@ const TINT := Vector3(1.0, 0.80, 0.50)           # its colour: burning magnesium
 const BURN := 34.0                               # how long one burns (s)
 const FALL := 4.6; const DRIFT := Vector2(0.9, 4.4)      # how fast it comes down under its parachute, and which way and how fast the wind takes it (m/s)
 const SKY := Vector3(0.0085, 0.0115, 0.0165)     # the night itself: the cloud, from what little gets through it
+const DARK := 4.6; const DARK_AT := 0.075; const DARK_T := 2.6      # with no light about the eye opens to the dark: it sees by the cloud so many times as well, as what the flares give at the guns sinks under so much; how long that takes (s; into the light again at once)
 const LAMP := Vector3(0.55, 0.055, 0.03)         # the red lamps in the rings and on the Singung's roof
 const HOLD := 1.35; const TURN_T := 0.25         # how much brighter another must be to become the first; how long the shadows take to fade over
 const GLOW := 0.045                              # how much of a light the cloud over it hands on to all of the place
@@ -37,6 +38,7 @@ var list: Array = []                   # this step's lights, the first the shado
 var most := CoastArt.MOST
 var at_guns := Vector3(0, 17, 0)       # where "at the guns" is
 var up := Vector3.ZERO; var glow := Vector3.ZERO      # what the sky gives just now (without the first light); what the cloud alone does
+var used := 1.0                         # ...how used to the dark it is just now, 0..1
 var _key = null; var _shade := 0.0; var _haze_t := 0.0; var _haze := Vector3(-1, -1, -1)
 var show: NightLook = null
 var R := RandomNumberGenerator.new()
@@ -56,7 +58,7 @@ func flash(p: Vector3, power: float, life := 0.16, col := WARM) -> void:
 	if sparks.size() < 24: sparks.push_back([p, col * power, 0.0, life])
 ## what burns there in this step (an aeroplane going down, wreckage on the water)
 func burn(key: String, p: Vector3, power: float, col := WARM) -> void: fires[key] = [p, col * power, true]
-func clear() -> void: flares.clear(); sparks.clear(); fires.clear(); _key = null; day = 0.0
+func clear() -> void: flares.clear(); sparks.clear(); fires.clear(); _key = null; day = 0.0; used = 1.0
 ## how much light falls on something out there, from all of them (whether it can be seen by it: NightRaid)
 func on(p: Vector3) -> float:
 	var e := 0.0
@@ -104,7 +106,8 @@ func _tell(dt: float) -> void:
 		at.push_back(q[0]); col.push_back(q[1]); var e: Vector3 = q[1] / maxf(100.0, (q[0] as Vector3).distance_squared_to(at_guns)); sum += e; glow += e * GLOW
 	var n := at.size()
 	while at.size() < CoastArt.MOST: at.push_back(Vector3(0, -1e4, 0)); col.push_back(Vector3.ZERO)
-	var dawn := Vector3(0.105, 0.125, 0.165) * day; up = SKY * (1.0 - day) + dawn + glow
+	var there := maxf(sum.x, maxf(sum.y, sum.z)); used = move_toward(used, clampf(1.0 - there / DARK_AT, 0.0, 1.0), dt / (DARK_T if there < DARK_AT * (1.0 - used) else 0.35))
+	var dawn := Vector3(0.105, 0.125, 0.165) * day; up = SKY * lerpf(1.0, DARK, used) * (1.0 - day) + dawn + glow
 	CoastArt.tell("l_at", at); CoastArt.tell("l_col", col); CoastArt.tell("l_n", n); CoastArt.tell("sky_now", up); CoastArt.tell("lamp_now", LAMP * (1.0 - 0.8 * day)); CoastArt.tell("back_now", sum); CoastArt.tell("tide", tide); CoastArt.tell("day", day); CoastArt.tell("much", much)
 	CoastArt.tell("dawn_now", Vector3(0.42, 0.17, 0.06) * day)
 	coast.boom.lights(at, col, n, up)

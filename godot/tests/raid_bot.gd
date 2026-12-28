@@ -116,24 +116,25 @@ func _feet(seat: Flak, raid: AirRaid, pl: Player, dt: float) -> bool:
 
 ## the menus that show the stage, one after the other
 func _screens() -> void:
-	var ui = main.ui; var out := str(args.get("out", "/tmp")); var raid: AirRaid = main.world.airbase.raid; _guns(false)
+	var ui = main.ui; var out := str(args.get("out", "/tmp")); var no := int(args.get("stage", "25")); var raid: AirRaid = main.world.airbase.raid; _guns(false)
 	if args.has("notch"): notch()
 	var snap := func(n: String) -> void:
 		await _on(1.2)
 		get_viewport().get_texture().get_image().save_png(out.path_join(n + ".png")); print("screen %s: %s" % [n, ui.audit()])
 	if str(args.screens) == "brief":      # (only the briefing, with so much money and so many guns and men; then one more gun bought, and one refused)
-		Store.save.money = int(args.get("money", "1234000")); main.to_menu(); await get_tree().process_frame; main.command("brief 25"); await snap.call("brief"); var sc: Node = ui.br_side
+		Store.save.money = int(args.get("money", "1234000")); main.to_menu(); await get_tree().process_frame; main.command("brief %d" % no); await snap.call("brief"); var sc: Node = ui.br_side
 		while sc != null and not sc is ScrollContainer: sc = sc.get_parent()
 		if sc != null: (sc as ScrollContainer).scroll_vertical = 9999; await snap.call("brief_end"); (sc as ScrollContainer).scroll_vertical = 0
+		if no != 25: return
 		ui.br_guns._buy("gun"); await snap.call("brief_bought"); Store.save.money = 1000; ui.br_guns._buy("man"); await snap.call("brief_poor"); return
 	await _on(0.3); main.pause_game(); await snap.call("pause"); main.resume_game(); await get_tree().process_frame
 	raid.guard = 74.0; main.game.kills = 93; main.game.finish(); main.game.stats.time = 372.0
 	await _on(8.0)
-	await snap.call("won"); main.to_menu(); await get_tree().process_frame; main.command("select 25"); await snap.call("board")
+	await snap.call("won"); main.to_menu(); await get_tree().process_frame; main.command("select %d" % no); await snap.call("board")
 	var fp: StagePack = ui.pack_ui; ui.open_sub("getting"); fp.got = 41400000; fp.size = 64700000; fp.state = StagePack.GETTING; fp._paint(); await snap.call("getting"); fp._fail("a test"); await snap.call("failed"); fp.quit(); ui.back(); await get_tree().process_frame
-	main.command("brief 25"); await snap.call("brief"); ui.back(); await get_tree().process_frame; ui.cx_tab = "enemy"; ui.cx_st = Store.STAGE_TAG[25]; ui.open_sub("codex"); await snap.call("codex"); ui.back()
-	main.command("start 25"); main._go_play() if main.state != "playing" else null; _guns(false); await get_tree().process_frame
-	main.player.hp = 500.0; main.world.airbase.raid._cost(200.0, Vector3(80, 0, 0), 0.0); main.game.kills = 41; main.game.conts = 0; main.game.give_up() if main.game.cont_on else null
+	main.command("brief %d" % no); await snap.call("brief"); ui.back(); await get_tree().process_frame; ui.cx_tab = "enemy"; ui.cx_st = Store.STAGE_TAG[no]; ui.open_sub("codex"); await snap.call("codex"); ui.back()
+	main.command("start %d" % no); main._go_play() if main.state != "playing" else null; _guns(false); await get_tree().process_frame
+	main.player.hp = 500.0; main.world.airbase.raid._cost(200.0, Vector3(80, 0, 0) if no == 25 else main.world.airbase.assets[0].at, 0.0); main.game.kills = 41; main.game.conts = 0; main.game.give_up() if main.game.cont_on else null
 	await _on(14.0)
 	await snap.call("lost")
 ## how much of the screen the gun takes, looking about and through its sight

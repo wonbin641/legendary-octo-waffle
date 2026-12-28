@@ -1781,7 +1781,7 @@ func music_ctx(dt: float) -> Dictionary:
 	if st == "brief" and ui.sel == 14: return {"warm": "queen"}   # (4-2: the queen bee's ways' own, QueenMusic)
 	var fc = final_for(st, ui.sel, game.stage, world.airbase != null, game.ended and not game.cont_on, game.result == "clear")
 	if fc != null:
-		if fc.get("what", "") in ["final", "final2"]: fc.mood = world.airbase.raid.mood() if world.airbase.raid != null else 0.0; fc.film = cut.final_at()
+		if fc.get("what", "") in ["final", "final2"]: fc.mood = world.airbase.raid.mood() if world.airbase.raid != null else 0.0; fc.film = cut.final_at(); if fc.end == "" and world.airbase.raid != null and world.airbase.raid.relief(): fc.end = "won"      # (최종장2: from the moment the 비호 are there, (다음 버전))
 		return fc
 	if st == "brief" and (ui.sel == Store.ST_KOREA or ui.sel == Store.ST_PALACE): return {"warm": "war"}
 	if warring(): return war_ui.music(state != "war")   # (stage 8: 1.117.0)

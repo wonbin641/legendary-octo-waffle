@@ -92,6 +92,8 @@ static func cards() -> Array:
 ## the base fallen, said with the coin's question; and T, where there are flares to put up (NightRaid): true if it was for one
 func fell_say() -> String: return "기지가 무너졌습니다 · 일어나면 기지 방어도 45로 다시 버팁니다"
 func light() -> bool: return false
+## whether help has come and it is as good as won (최종장2: its music goes over to its end then)
+func relief() -> bool: return false
 ## what the first hint says, as the seat is yours
 func hello(touch: bool) -> String: return "노란 표시를 겨누면 맞습니다" + ("" if touch else " · F 신궁 · 오른쪽 버튼 확대 · E 내리기")
 ## what it draws them with, made once with the base (the big ones are hung up out of sight till they come)

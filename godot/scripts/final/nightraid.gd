@@ -52,7 +52,7 @@ const ROUND_NAMES := ["북동", "동", "남동", "남", "남서", "서", "북서
 
 const LIT := 0.095; const LIT_BIG := 0.050        # so much light on it and it is seen (NightSky.on: a flare gives 0.36 at 600 m and 0.13 at a kilometre): the small ones, the big ones
 const NEAR_BY := [250.0, 380.0]; const KEEP := 1.3      # ...or so near (하드모드, 이지모드); how long it stays in the eye after
-const FIRST_AGE := 8.6                           # how long the first of the base's flares has burned as the fight begins (s)
+const FIRST_AGE := 10.64                           # how long the first of the base's flares has burned as the fight begins (s)
 const TUBES := 3; const TUBE_T := 20.0; const UP_T := 1.7     # your own flares: how many at once, how long till one more is there, how long one takes to go up
 const TUBE_FAR := 640.0; const TUBE_HIGH := 285.0            # ...where it opens: so far off the way you look, so high
 const GOES := {"dart": [0.15, 0.13, 0.06], "cross": [0.15, 0.11, 0.05], "hexa": [0.34, 0.38, 0.28], "msl": [0.24, 0.30, 0.22]}      # what each goes for: you, another gun, the Singung's post; the rest the runway
@@ -60,6 +60,7 @@ const GUN_OUT := 9.0; const POST_OUT := 9.0       # s for which a gun that is st
 const MEND := 4.0; const AID := 220.0             # at each new part: what the runway gets back, and you
 const OVER_ALT := 62.0                            # how high what is bound for the runway goes over the guns and the pines
 const BLAZE := 1.1                                # no flash, however near, throws more on the hill than this (a flare at 650 m: 0.3)
+const ALOFT := 0.22                               # how much of what lights the hill all round gets to what flies out there: from under it is dark
 const TELL_T := 13.0                              # how long the command post's mark stays
 const TRUCKS := [Vector3(-27.5, 15.0, 39.5), Vector3(-10.5, 15.0, 39.5), Vector3(12.5, 15.0, 39.5), Vector3(29.5, 15.0, 39.5)]      # where the 비호 stop, on the road behind (Rescue: their model is still to come)
 
@@ -76,6 +77,20 @@ static func night_total() -> int:
 static func night_counts() -> Dictionary:
 	var out := {}
 	for w: Dictionary in PARTS: for e: Array in w.list: out[e[1]] = int(out.get(e[1], 0)) + int(e[2])
+	return out
+## their cards in the book (Codex.foes), every number out of the tables above
+static func cards() -> Array:
+	var C := night_counts(); var out := []
+	var card := func(k: String, o: Dictionary) -> void:
+		var K: Dictionary = FOES[k]; var e := {"st": ["최종장2"], "name": K.name, "hp": Codex.n(K.hp) + " (발칸 한 발에 1)", "speed": Codex.ms(K.v), "arms": "없음", "trait": "", "skill": "없음", "pay": K.pay}; e.merge(o, true); out.push_back(e)
+	var hurts := func(k: String) -> String: return "활주로 -%s · 나를 노리면 %s" % [Codex.num(FOES[k].guard), Codex.num(FOES[k].dmg)]
+	card.call("dart", {"arms": "제 몸", "dmg": hurts.call("dart"), "speed": Codex.ms(FOES.dart.v) + " · 내려꽂힐 때 " + Codex.ms(FOES.dart.dive), "trait": "%d대 · 불을 끄고 파도에 붙어 옴 · 조명탄이나 불빛이 닿거나 %s m 안에 들어와야 보임 · 이 책의 수치는 하드모드 기준" % [C.dart, Codex.num(NEAR_BY[0])], "skill": "대부분 뒤의 활주로로 지나가고, 더러는 발칸과 신궁포대로 내려꽂힘 · 맞은 발칸은 %s초 동안 쏘지 못함" % Codex.num(GUN_OUT)})
+	card.call("cross", {"arms": "제 몸", "dmg": hurts.call("cross"), "speed": Codex.ms(FOES.cross.v) + " · 내려꽂힐 때 " + Codex.ms(FOES.cross.dive), "trait": "%d대 · 작고 빠름" % C.cross, "skill": "좌우로 크게 흔들며 날아옴"})
+	card.call("hexa", {"arms": "소형 폭탄", "dmg": "폭탄 하나에 " + str(hurts.call("hexa")), "trait": "%d대 · 프로펠러 여섯 개 · 가까운 바다에서 나타남" % C.hexa, "skill": "발칸이나 신궁포대 위에 떠서 %s초마다 폭탄을 하나씩 떨굼" % Codex.num(OVER_T[0])})
+	card.call("an2", {"arms": "양쪽 기관총 두 정 · 폭탄", "dmg": "기관총 한 발 %s · 활주로까지 가면 활주로 -%s" % [Codex.num(STRAFE), Codex.num(FOES.an2.guard)], "trait": "%d대 · 무전에서는 안둘기 · 뒤바람을 타고 낮게 바다를 건너옴 · 신궁에 맡길 수 있음" % C.an2, "skill": "진지 위를 지나 활주로로 곧장 감 · 지나가며 기관총을 쏨"})
+	card.call("jet", {"arms": "기관포 · 폭탄", "dmg": "기관포 한 발 %s · 활주로에 폭탄을 떨구면 활주로 -%s" % [Codex.num(STRAFE), Codex.num(FOES.jet.guard)], "trait": "%d대 · 최종장2에만 나옴 · 3 km에서 불러 주고 16초면 머리 위 · 꼬리의 불꽃이 멀리서 보임 · 신궁에 맡길 수 있음" % C.jet, "skill": "진지를 기관포로 훑고 활주로를 폭격한 뒤, 크게 돌아 한 번 더 옴"})
+	card.call("s9", {"arms": "공대지 미사일 여덟 발", "dmg": "미사일 한 발에 활주로 -%s · 나를 노리면 %s" % [Codex.num(FOES.msl.guard), Codex.num(FOES.msl.dmg)], "trait": "%d대 · 높은 구름 밑에서 멀리서 쏨 · 신궁에 맡기는 편이 빠름" % C.s9, "skill": "한 번 들어올 때마다 두 발씩 쏘고 돌아 나갔다가 다시 들어옴"})
+	card.call("msl", {"arms": "제 몸", "dmg": hurts.call("msl"), "trait": "샛별-9가 쏨 · 불꽃이 밝아 늘 보임 · 총으로 쏘아 떨어뜨릴 수 있음 · 처치 수에는 들지 않음", "skill": "연기를 끌며 활주로나 진지로 날아옴"})
 	return out
 ## which way that is, in words: "북동쪽"
 static func named(deg: float) -> String: return ROUND_NAMES[posmod(roundi(deg / 45.0), 8)] + "쪽"
@@ -114,7 +129,7 @@ func hang_up(kind: String, n: int) -> void:
 	if kind == "jet":
 		while spares.jet.size() < n: var r := RaiderArt.make(ab.G, Transform3D(Basis.IDENTITY, Vector3(0, -400, 0))); ab.dress(r, Color(0.02, 0.02, 0.02)); r.root.visible = false; spares.jet.push_back(r)
 	else: super.hang_up(kind, n)
-	for r in spares[kind]: if not was.has(r): _aloft(r.root)
+	for r in spares[kind]: if not was.has(r): _aloft(r.root); if kind != "jet": r.mat.set_shader_parameter("amb", ALOFT); ab.dress(r, Color(0.012, 0.014, 0.013))      # (a dark sea under it)
 ## what flies is lit by the flares wherever they hang (NightLook's lamps), not by the shadows' lamp of the place the guns are at
 static func _aloft(n: Node) -> void:
 	if n is VisualInstance3D and n.layers == 1: n.layers = 1 << (NightLook.FLYER - 1)
@@ -369,6 +384,7 @@ func _crew(dt: float) -> void:
 func heard(what: String, m: Mount) -> void:
 	super.heard(what, m); if what == "back": game.say_feed("%d번 발칸 · 다시 쏠 수 있습니다" % m.n); voice.here("f1_ready", 0.36)
 
+func relief() -> bool: return rescue != null and rescue.t >= 0.0
 ## the five minutes are over
 func relieved() -> void:
 	if over: return

@@ -774,6 +774,7 @@ func _light(S: Dictionary, U: bool) -> void:
 	var half := lin(Color((hs.r - hg.r) / 2, (hs.g - hg.g) / 2, (hs.b - hg.b) / 2))
 	hemi_up.light_color = half; hemi_dn.light_color = half; hemi_up.light_energy = hi; hemi_dn.light_energy = hi
 	moon.light_color = lin(S.moon[0]); moon.light_energy = S.moon[1]; moon.visible = true; moon.shadow_opacity = 1.0; moon.light_cull_mask = 0xFFFFFFFF ^ (1 << (NightLook.FLYER - 1)) if S.get("coast", false) else 0xFFFFFFFF
+	for l: DirectionalLight3D in [hemi_up, hemi_dn]: l.light_cull_mask = 0xFFFFF ^ (1 << (Gfx.BAKED - 1)) ^ (1 << (NightLook.FLYER - 1) if S.get("coast", false) else 0)
 	var off: Array = S.get("sunOff", [-30, 50, -20])
 	moon.look_at_from_position(Vector3(off[0], off[1], off[2]), Vector3.ZERO, Vector3.UP)
 	# the shadow layer works the light out as the browser game does: colour numbers as linear, times the intensity

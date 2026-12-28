@@ -70,6 +70,7 @@ uniform sampler2D mask_tex : filter_linear_mipmap_anisotropic, repeat_disable;  
 uniform sampler2D lines_tex : filter_nearest, repeat_disable;                     // the seams and rivets, and which marking (tools/saetbyol/skin.py says how it is written)
 uniform sampler2D mark_tex : filter_linear_mipmap_anisotropic, repeat_disable;    // (colours as on the screen)
 uniform sampler2D grain_tex : filter_linear_mipmap_anisotropic, repeat_enable;    // how the surface leans (r, g), the pattern paint chips in (b), clouds (a)
+uniform float amb = 1.0;   // how much of the light that is all about gets to it (최종장2's night: little; the flares do the rest)
 uniform vec3 horizon = vec3(0.46, 0.55, 0.64); uniform vec3 zenith = vec3(0.15, 0.31, 0.6); uniform vec3 ground = vec3(0.16, 0.15, 0.13);   // what stands round it, for its shine (SaetbyolArt.Rig.around)
 uniform vec3 dust_col = vec3(0.225, 0.190, 0.140); uniform float dust = 0.55;
 uniform float worn = 0.45;
@@ -205,7 +206,7 @@ void fragment() {
 	float so = clamp(pow(nv + shade, exp2(-16.0 * rough - 1.0)) - 1.0 + shade, 0.0, 1.0);
 	emis += rad * (f0 * ab.x + ab.y * clamp(50.0 * f0.g, 0.0, 1.0)) * so;
 	emis += base * (1.0 - metal) * ground * clamp(0.5 - 0.5 * wn.y, 0.0, 1.0) * shade;   // (what the ground gives back to its underside: the game's own light from round about is the same from above and below)
-	ALBEDO = albedo_of(base); METALLIC = metal; ROUGHNESS = rough; SPECULAR = spec; AO = shade; AO_LIGHT_AFFECT = 0.0; EMISSION = albedo_of(emis); HAZE
+	ALBEDO = albedo_of(base); METALLIC = metal; ROUGHNESS = rough; SPECULAR = spec; AO = shade * amb; AO_LIGHT_AFFECT = 0.0; EMISSION = albedo_of(emis); HAZE
 }
 """ + VulcanArt.LIGHT_GLSL
 

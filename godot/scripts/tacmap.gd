@@ -15,6 +15,7 @@ const THEME := {
 	21: {"bg": "3a3526", "grid": [240, 232, 210, 0.06], "block": "6f6a5c", "blockHi": "8b8676", "wall": "c2c4bd", "label": "최후의 방벽"},   # (2-1, 1.102.0: the field's dry earth, the wall's concrete)
 	23: {"bg": "35291f", "grid": [245, 220, 190, 0.06], "block": "6e6151", "blockHi": "8a7a66", "wall": "c4b8a6", "label": "방벽과 마당"},   # (2-N, 1.107.0: the same ground at dusk)
 	25: {"bg": "46503a", "grid": [235, 240, 220, 0.05], "block": "6d7178", "blockHi": "959aa1", "wall": "c4c8c4", "label": "강릉 공군 기지"},   # (최종장1, 1.110.0: the field's grass; drawn by BaseMap)
+	30: {"bg": "16303d", "grid": [235, 240, 220, 0.05], "block": "6d7178", "blockHi": "959aa1", "wall": "c4c8c4", "label": "강릉 앞바다"},   # (최종장2, (다음 버전): the sea by night; drawn by CoastMap)
 	26: {"bg": "46503a", "grid": [235, 240, 220, 0.05], "block": "6d7178", "blockHi": "959aa1", "wall": "c4c8c4", "label": "강릉 공군 기지"},   # (Store.ST_FIELD, 1.110.0: the same base on foot; drawn by FieldMap)
 	22: {"bg": "20262b", "grid": [215, 230, 240, 0.06], "block": "565c60", "blockHi": "7d8488", "wall": "a5acaf", "label": "폐허 도시"},   # (2-2, 1.102.0: the wet street, the broken concrete)
 	3: {"bg": "2a3138", "grid": [200, 230, 235, 0.08], "block": "55606a", "blockHi": "76828c", "wall": "9aa6ae", "label": "동물 연구소"},
@@ -50,6 +51,7 @@ const KINDS := {
 	22: [["zombie", "9be88f", "거인을 따르는 좀비"]],
 	23: [["zombie", "9be88f", "좀비"]],
 	25: BaseMap.KINDS,   # (최종장1, 1.110.0)
+	30: CoastMap.KINDS,   # (최종장2, (다음 버전))
 	4: [["cctv", "ffd23a", "CCTV 포탑"], ["patrol", "b8ff4a", "격투 순찰 로봇"], ["droneA", "c58bff", "드론"], ["mine", "ff5a3a", "스파이더 마인 (움직일 때만)"], ["mbee", "ff7ad9", "수컷벌 드론 · 화살"], ["midboss", "ffb020", "여왕벌드론 · 4-2의 상대"]],
 	6: [["thug", "ff5260", "오토바이 헬멧 조직원"]],
 	3: [["cat", "ff7a3a", "치타 · 호랑이 · 숫사자"], ["big", "ffc061", "물소 · 하마 · 코뿔소 · 기린 · 코끼리"], ["prey", "f0ede4", "얼룩말"], ["gorilla", "c58bff", "고릴라 졸개"], ["tame", "5ed6b0", "길들인 동물"]],
@@ -165,6 +167,7 @@ func draw(ci, size: Vector2) -> void:
 	if stage == Store.ST_ROAD: _draw_road(ci, r); return
 	if stage == Store.ST_ALTAR: _draw_caldera(ci, r); return
 	if stage == Store.ST_FINAL: BaseMap.draw(self, ci, r); return
+	if stage == Store.ST_FINAL2: CoastMap.draw(self, ci, r); return
 	if stage == Store.ST_FIELD: FieldMap.draw(self, ci, r); return
 	var o := r.position; var k := S / (2.0 * (H + PAD)); var kb := S / 1024.0; var u := S / 600.0
 	var X := func(x: float) -> float: return o.x + (x - CX + H + PAD) * k
@@ -1037,6 +1040,7 @@ func legend(live: bool) -> Array:
 	var lz := "출입문 · 시작하는 곳" if lab else (str(SHIP_LZ.get(part, "")) if stage == 4 else ("헬기에서 내리는 곳 · 오른쪽 아래 구석" if stage == Store.ST_ARMED else ("내리는 곳" if Store.is_toy(stage) else ("시작하는 곳 · 방벽 위 발판" if stage == Store.ST_WALL or stage == Store.ST_ENDLESS else ("시작하는 곳 · 남쪽 정문" if stage == Store.ST_PALACE else "출입문" if stage == Store.ST_BARRACKS else "시작하는 곳 · 군의 저지선 뒤" if stage == Store.ST_GIANT else ("시작하는 곳 · 결투장 남쪽" if stage == Store.ST_DUEL else "헬기에서 내리는 곳"))))))
 	if stage == Store.ST_ELF: lz = "시작하는 곳 · 서쪽 끝 (위 줄 왼쪽에서 아래 줄 오른쪽으로)"
 	if stage == Store.ST_FINAL: return BaseMap.legend()
+	if stage == Store.ST_FINAL2: return CoastMap.legend()
 	if stage == Store.ST_FIELD: return FieldMap.legend()
 	if stage == Store.ST_ALTAR and game != null and game.team_rm() != null:   # 6-B's team battles: the two sides, the match's marks, what the place does
 		out.push_back(["en", "우리 편", Color("5f9cff"), ""]); out.push_back(["en", "적", Color("ff5260"), ""])

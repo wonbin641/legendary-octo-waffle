@@ -6,7 +6,7 @@ extends FinalFilm
 ## gold, with three AN-2s low on it. Then the fight, from the very same eye, under the very same flares (NightRaid.first_light). In the
 ## stage itself, with the raid's own aeroplanes; the camera is given back as it was.
 
-const NIGHT := [0.0, 5.2, 9.8, 13.2, 16.8, 21.0, 23.6, 27.0]      # its music is laid on these (tools/coast/music.py's CUTS: the tests compare the two)
+const NIGHT := [0.0, 5.19, 9.81, 13.27, 16.73, 20.77, 23.65, 27.69]      # its music is laid on these (tools/coast/music.py's CUTS: the tests compare the two)
 const WHEN := "남북전쟁의 첫날 밤 · 22시 00분"
 const UPS := [15.35, 15.8, 16.25]         # the flares sent up; each opens NightRaid.UP_T later
 static func length() -> float: return NIGHT[-1]
@@ -14,13 +14,13 @@ static func length() -> float: return NIGHT[-1]
 const TOLD := [[1.0, "기상반", "오늘 밤 북동풍, 초속 8미터. 눈구름이 낮습니다."], [5.5, "사령부", "날이 밝으면 활주로가 열린다. 놈들은 그 전에 온다. 바다를 봐라."], [10.1, "레이더", "파도 때문에 바다 쪽이 안 보입니다."], [13.9, "소대장", "잠깐, 엔진 소리다. 조명탄 올려!"], [21.4, "감시병", "안둘기다! 바다에 붙어서 온다!"], [23.9, "소대장", "전 발칸, 사격 준비! 사령부가 불러 주는 쪽을 쏴라!"]]
 ## the shots, as FinalFilm's: in "you" (the world's measure, from the gun you sit at), "crew" (the Singung's own), "world"
 const NSHOTS := [
-	{"a": 0.0, "b": 5.2, "in": "world", "dip": 1.8, "hand": 0.10, "eye": [[0.0, Vector3(-118, 3.0, -58)], [5.2, Vector3(-108, 3.6, -62)]], "to": [[0.0, Vector3(-20, 11, -30)], [5.2, Vector3(-14, 12, -46)]], "fov": [[0.0, 46.0], [5.2, 43.0]]},
-	{"a": 5.2, "b": 9.8, "in": "world", "hand": 0.12, "eye": [[5.2, Vector3(20, 25.0, 25)], [9.8, Vector3(13, 22.0, 16)]], "to": [[5.2, Vector3(-5, 13, -14)], [9.8, Vector3(-7, 13, -26)]], "fov": [[5.2, 56.0], [9.8, 52.0]]},
-	{"a": 9.8, "b": 13.2, "in": "crew", "hand": 0.30, "eye": [[9.8, Vector3(2.25, 1.60, 1.05)], [13.2, Vector3(2.02, 1.62, 0.92)]], "to": [[9.8, Vector3(0.60, 1.60, -0.62)], [13.2, Vector3(0.60, 1.62, -0.62)]], "fov": [[9.8, 36.0], [13.2, 32.0]]},
-	{"a": 13.2, "b": 16.8, "in": "you", "hand": 0.12, "eye": [[13.2, Vector3(0.0, 17.35, 0.92)]], "to": [[13.2, Vector3(-4.0, 17.6, -30.0)], [14.6, Vector3(3.0, 17.7, -30.0)], [16.8, Vector3(1.0, 19.5, -30.0)]], "fov": [[13.2, 62.0], [16.8, 50.0]]},
-	{"a": 16.8, "b": 21.0, "in": "world", "hand": 0.12, "eye": [[16.8, Vector3(4.2, 23.6, 25.5)], [21.0, Vector3(3.0, 24.4, 23.0)]], "to": [[16.8, Vector3(0, 27, -60)], [21.0, Vector3(-1, 24, -60)]], "fov": [[16.8, 64.0], [21.0, 58.0]], "fleet": [Vector3(20, 44, -1250), Vector3(-2, 0, 50)]},
-	{"a": 21.0, "b": 23.6, "in": "world", "hand": 0.35, "track": 0.9, "eye": [[21.0, Vector3(66, 31, -792)], [23.6, Vector3(60, 30, -790)]], "to": [[21.0, Vector3(20, 44, -900)]], "fov": [[21.0, 30.0], [23.6, 40.0]], "fleet": [Vector3(24, 41, -930), Vector3(-3, 0, 50)]},
-	{"a": 23.6, "b": 27.0, "in": "you", "hand": 0.06, "eye": [[23.6, Vector3(0.0, 17.35, 0.92)]], "to": [[23.6, Vector3(-3.0, 18.4, -30.0)], [25.2, Vector3(4.0, 19.6, -30.0)], [26.6, Vector3(0.0, 17.35, -30.0), 1], [27.0, Vector3(0.0, 17.35, -30.0)]], "fov": [[23.6, 48.0], [25.0, 44.0], [26.6, -1.0]], "fleet": [Vector3(20, 46, -1700), Vector3(-1, 0, 50)]},
+	{"a": 0.0, "b": 5.19, "in": "world", "dip": 1.8, "hand": 0.10, "eye": [[0.0, Vector3(-118, 3.0, -58)], [5.19, Vector3(-108, 3.6, -62)]], "to": [[0.0, Vector3(-20, 11, -30)], [5.19, Vector3(-14, 12, -46)]], "fov": [[0.0, 46.0], [5.19, 43.0]]},
+	{"a": 5.19, "b": 9.81, "in": "world", "hand": 0.12, "eye": [[5.19, Vector3(20, 25.0, 25)], [9.81, Vector3(13, 22.0, 16)]], "to": [[5.19, Vector3(-5, 13, -14)], [9.81, Vector3(-7, 13, -26)]], "fov": [[5.19, 56.0], [9.81, 52.0]]},
+	{"a": 9.81, "b": 13.27, "in": "crew", "hand": 0.30, "eye": [[9.81, Vector3(2.25, 1.60, 1.05)], [13.27, Vector3(2.02, 1.62, 0.92)]], "to": [[9.81, Vector3(0.60, 1.60, -0.62)], [13.27, Vector3(0.60, 1.62, -0.62)]], "fov": [[9.81, 36.0], [13.27, 32.0]]},
+	{"a": 13.27, "b": 16.73, "in": "you", "hand": 0.12, "eye": [[13.27, Vector3(0.0, 17.35, 0.92)]], "to": [[13.27, Vector3(-4.0, 17.6, -30.0)], [14.6, Vector3(3.0, 17.7, -30.0)], [16.73, Vector3(1.0, 19.5, -30.0)]], "fov": [[13.27, 62.0], [16.73, 50.0]]},
+	{"a": 16.73, "b": 20.77, "in": "world", "hand": 0.12, "eye": [[16.73, Vector3(4.2, 23.6, 25.5)], [20.77, Vector3(3.0, 24.4, 23.0)]], "to": [[16.73, Vector3(0, 27, -60)], [20.77, Vector3(-1, 24, -60)]], "fov": [[16.73, 64.0], [20.77, 58.0]], "fleet": [Vector3(20, 44, -1250), Vector3(-2, 0, 50)]},
+	{"a": 20.77, "b": 23.65, "in": "world", "hand": 0.35, "track": 0.9, "eye": [[20.77, Vector3(66, 31, -792)], [23.65, Vector3(60, 30, -790)]], "to": [[20.77, Vector3(20, 44, -900)]], "fov": [[20.77, 30.0], [23.65, 40.0]], "fleet": [Vector3(24, 41, -930), Vector3(-3, 0, 50)]},
+	{"a": 23.65, "b": 27.69, "in": "you", "hand": 0.06, "eye": [[23.65, Vector3(0.0, 17.35, 0.92)]], "to": [[23.65, Vector3(-3.0, 18.4, -30.0)], [25.2, Vector3(4.0, 19.6, -30.0)], [26.6, Vector3(0.0, 17.35, -30.0), 1], [27.69, Vector3(0.0, 17.35, -30.0)]], "fov": [[23.65, 48.0], [25.0, 44.0], [26.6, -1.0]], "fleet": [Vector3(20, 46, -1700), Vector3(-1, 0, 50)]},
 ]
 const BESIDE := [Vector3.ZERO, Vector3(-64, 7, -46), Vector3(58, -5, -72)]      # the other two of the three, from the first
 

@@ -386,7 +386,7 @@ render_mode unshaded, shadows_disabled;
 %s
 %s
 uniform sampler2D sea_tex : filter_linear_mipmap_anisotropic, repeat_enable; uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
-uniform vec3 l_at[8]; uniform vec3 l_col[8]; uniform int l_n = 0; uniform vec3 sky_now = vec3(0.03); uniform float fine = 1.0; uniform vec3 dawn_now = vec3(0.0);
+uniform vec3 l_at[8]; uniform vec3 l_col[8]; uniform int l_n = 0; uniform vec3 sky_now = vec3(0.03); uniform float fine = 1.0; uniform vec3 dawn_now = vec3(0.0); uniform vec3 haze_now = vec3(0.02);
 varying vec3 wp; varying vec2 tilt; varying float crest;
 const vec4 SW[4] = vec4[4](vec4(0.15, 0.989, 0.1162, 0.50), vec4(-0.34, 0.940, 0.1963, 0.30), vec4(0.47, 0.883, 0.3307, 0.17), vec4(-0.10, 0.995, 0.5712, 0.085));      // (which way it goes, how many of it in 6.28 m, how high)
 // the breakers: where between two crests a place is (0 on one, growing out to sea), and how high they stand so far from the edge
@@ -421,6 +421,7 @@ void fragment() {
 	// the last few metres are a skin of water over wet sand, and one sees the sand through it
 	float thin = smoothstep(9.0, 0.5, w + (n2 - 0.5) * 5.0); col = mix(col, vec3(0.034, 0.024, 0.015) * up + sk * F * 0.6 + gl * 0.5, thin * 0.85);
 	col = mix(col, vec3(0.60, 0.64, 0.66) * up, foam * 0.88);
+	col = mix(col, haze_now, smoothstep(1700.0, 2700.0, far));      // (all of it haze before it ends: without, its last row was a line along the sky)
 	ALBEDO = albedo_of(col); HAZE
 }
 """

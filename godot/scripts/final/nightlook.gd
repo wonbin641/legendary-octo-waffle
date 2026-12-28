@@ -8,6 +8,7 @@ extends Node3D
 
 const FLYER := 9            # the render layer of what flies in the night: lit by the lamps here and not by the stage's moon
 const REACH := 1500.0       # how far these lamps reach
+const EVEN := 700.0         # ...falling off by the way, not by its square, and as bright as they are so far off (m): beside a flare an aeroplane stood out as if by day
 const CHUTE := 9.0; const WIDE := 3.6      # how far over its flare the parachute is, and half how wide (m)
 const TRAIL_T := 26.0       # how long a piece of the smoke is seen (s)
 const N := 20               # flares, burning ones and those whose smoke still hangs there
@@ -76,7 +77,7 @@ func setup(lo: bool) -> void:
 	name = "Night"; var q := QuadMesh.new(); q.size = Vector2(2, 2)
 	trail = _pool(_ribbon(14 if lo else 26), TRAIL, 6); canopy = _pool(_chute(), CANOPY, 0); star = _pool(q, STAR, 11)
 	for i in 4 if lo else CoastArt.MOST:
-		var l := OmniLight3D.new(); l.omni_range = REACH; l.omni_attenuation = 2.0; l.light_cull_mask = 1 << (FLYER - 1); l.shadow_enabled = false; l.visible = false; add_child(l); lamps.push_back(l)
+		var l := OmniLight3D.new(); l.omni_range = REACH; l.omni_attenuation = 1.0; l.light_cull_mask = 1 << (FLYER - 1); l.shadow_enabled = false; l.visible = false; add_child(l); lamps.push_back(l)
 func _pool(mesh: Mesh, code: String, order: int) -> MultiMesh:
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = mesh; mm.instance_count = N; mm.visible_instance_count = 0      # (colours too, all white: with custom data alone the light renderer reads both as nought)
 	for i in N: mm.set_instance_color(i, Color.WHITE)
@@ -132,7 +133,7 @@ func step(night: NightSky, dt: float) -> void:
 	for k: String in ["l_at", "l_col", "l_n", "sky_now", "haze_now"]: for m in mats: m.set_shader_parameter(k, CoastArt._told.get(k))
 	for j in lamps.size():
 		var l := lamps[j]; l.visible = j < night.list.size()
-		if l.visible: var c: Vector3 = night.list[j][1]; var k := maxf(c.x, maxf(c.y, c.z)); l.position = night.list[j][0]; l.light_color = World.lin(Color(c.x / k, c.y / k, c.z / k)); l.light_energy = k
+		if l.visible: var c: Vector3 = night.list[j][1]; var k := maxf(c.x, maxf(c.y, c.z)); l.position = night.list[j][0]; l.light_color = World.lin(Color(c.x / k, c.y / k, c.z / k)); l.light_energy = k / EVEN
 func clear() -> void: _seen.clear()
 
 ## the rounds in the air once more, as the sea shows them: each a red thread in the water, broken by the waves. Every point of a round's streak is
