@@ -40,7 +40,7 @@ def main(work, out, only=None, rough=False):
     for v, n, t, m, l, z, s in S.soup:
         T['v'].append(v), T['n'].append(n), T['t'].append(t), T['s'].append(s)
         T['m'].append(np.full(len(v), m)), T['l'].append(np.full(len(v), l)), T['z'].append(np.full(len(v), zones.index(z)))
-        T['lim'].append(np.full(len(v), EDGE[l] * (6.0 if z in ('harbour', 'road', 'shorefence', 'tetra') else 1.0)))
+        T['lim'].append(np.full(len(v), EDGE[l] * (6.0 if z in ('harbour', 'road', 'shorefence', 'tetra') else .3 if z == 'block' and l == 0 else 1.0)))      # (신궁포대의 벽은 촘촘히: 넓게 두면 벽에 붙은 것의 그늘이 1.6 m까지 번짐)
     T = {k: np.concatenate(a) for k, a in T.items()}
     T['v'] = T['v'].astype(float)
     T['in'] = np.zeros(len(T['v']), bool)
