@@ -180,7 +180,7 @@ var lawn: Lawn = null
 var moon_shadow: MoonShadow          # the moon's shadow picture (see MoonShadow)
 var shadow_mat: ShaderMaterial       # and the layer that lays it over the frame
 var tame: TameLine                   # (1.104.0) the green line round the animals you have tamed: 3, 3-1, 3-2
-var shadow_fur: ShaderMaterial       # (1.103.0) its second pass, over the lion and the rhino (MoonShadow.FUR), where there are any
+var shadow_fur: ShaderMaterial       # (1.103.0) its second pass, over the lion and the rhino (MoonShadow.FUR), where there are any, and the docks' broken cranes ((다음 버전))
 var shadow_layer: MeshInstance3D
 var ao: AoView                       # the computer's ambient occlusion (see AoView), and its layer
 var ao_mat: ShaderMaterial
@@ -233,6 +233,7 @@ var _tex := {}
 var dome: MeshInstance3D   # the sky dome (sky_mat, or the docks' YardUltra.sky)
 var ultra: YardUltra = null   # (1.82.0) the docks' night round the yard as the owner's file draws it (stage 1, and 1-1 and 1-2 since 1.83.0), built the first time one of them is
 var _ultra_on := false
+var wrecks: Array[CraneWreck] = []   # ((다음 버전)) the docks' broken cranes, one for each that stands there
 var prints: BootPrints = null   # (1.85.0) your boot prints in stage 1's snow, made the first time it is built
 var _ao_strength := 0.9   # the AO layer's strength (AoView.tune)
 var _ao_mul := 0.0        # what the see-through things were last told of it (the global yard_ao_mul)
@@ -473,6 +474,7 @@ func gfx_apply(l: int) -> void:
 		if Gfx.fplus:   # (Forward+: the moon's own shadow, filtered more finely up the ladder)
 			var q: int = [RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH, RenderingServer.SHADOW_QUALITY_SOFT_ULTRA][filter_q]
 			RenderingServer.directional_soft_shadow_filter_set_quality(q)
+	for q in wrecks: q.grade(gfx_level)   # (the docks' cranes, (다음 버전))
 	if on_level.is_valid(): on_level.call(L)
 	Finest.dress(self)   # (what 최고, chosen by hand, has besides: 1.106.0)
 	for b: Airbase in [airbase, field]: if b != null: b.regrade()   # (최종장's base: its grass, and how far off its small things are drawn, 1.110.0)
@@ -705,7 +707,7 @@ static func forget_textures(keep: String) -> void:
 
 func dispose() -> void:
 	if group: group.queue_free(); group = null
-	lawn = null; plot = null   # (it went with the stage)
+	lawn = null; plot = null; wrecks.clear()   # (they went with the stage)
 	if field != null: field.gone(); field = null
 	if airbase != null: airbase.gone()   # (the base, the seat and the raid know one another: let go of here, 1.110.0)
 	tame.clear()
@@ -806,7 +808,7 @@ func _build_stage(stage: int) -> void:
 	if Gfx.fplus:   # Forward+ lights a shadowed moon in the main pass, as three.js does: its own shadow, cast only by what casts there
 		moon.shadow_enabled = true; moon.shadow_caster_mask = 1 << (MoonShadow.CASTER - 1); shadow_layer.visible = false; moon_shadow.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	else: moon.shadow_enabled = false; shadow_layer.visible = true; moon_shadow.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	shadow_mat.next_pass = shadow_fur if S.get("ride", false) else null   # (the stages with animals: 3, 3-1, 3-2)
+	shadow_mat.next_pass = shadow_fur if S.get("ride", false) or U else null   # (the stages with animals: 3, 3-1, 3-2; and the docks', for their broken cranes, (다음 버전))
 	tame.stage(S.get("ride", false), Gfx.exposure(e))
 	_ao_strength = ao.tune(S); ao_mat.set_shader_parameter("strength", _ao_strength); ao_mat.set_shader_parameter("exposure", Gfx.exposure(e)); set_ao(use_ao and _ao_fits())
 	ao_mat.set_shader_parameter("shown_mul", 1.0 if U else 0.0)   # (stage 1: multiplied into what shows, as the owner's file does)
@@ -916,22 +918,22 @@ func _build_stage(stage: int) -> void:
 	if duel:
 		for f: Array in DuelRing.FENCE: stack.call(f[0], f[1], true, f[2], f[3])
 
-	# rubber-tyred gantry cranes straddling some blocks
-	var crane_mat: Material = YardUltra.crane() if U else Gfx.std(lin("c9a227"), 0.6, 0.3); var blink_mat := Gfx.backdrop(Gfx.unlit(lin("ff3b3b" if U else "ff3a3a"), false))
+	# rubber-tyred gantry cranes straddling some blocks (as the owner's file draws the docks they are about to come down: CraneWreck, (다음 버전))
+	var crane_mat: Material = null if U else Gfx.std(lin("c9a227"), 0.6, 0.3); var blink_mat := Gfx.backdrop(Gfx.unlit(lin("ff3b3b" if U else "ff3a3a"), false))
 	for c: Array in ([[-24.0, -22.0], [24.0, 22.0], [-48.0, 22.0], [48.0, -22.0]] if stage == 1 else [[24.0, 22.0], [-24.0, -22.0], [48.0, 22.0]]):
-		var cx: float = c[0]; var cz: float = c[1]; var parts := []
+		var cx: float = c[0]; var cz: float = c[1]; var parts := []; var wr: CraneWreck = CraneWreck.new(cx, cz) if U else null
 		for sx: int in [-1, 1]:
 			for sz: int in [-1, 1]:
 				parts.push_back([0.9, 21, 0.9, sx * 8.5, 10.5, sz * 6.6])
-				Phys.add_collider(cx + sx * 8.5 - 0.45, 0, cz + sz * 6.6 - 0.45, cx + sx * 8.5 + 0.45, 21, cz + sz * 6.6 + 0.45, "metal")
+				Phys.add_collider(cx + sx * 8.5 - 0.45, 0, cz + sz * 6.6 - 0.45, cx + sx * 8.5 + 0.45, CraneWreck.FOOT if U else 21.0, cz + sz * 6.6 + 0.45, "metal").fine = wr
 		parts.append_array([[18.8, 1.3, 1.3, 0, 21, -6.6], [18.8, 1.3, 1.3, 0, 21, 6.6], [1.3, 1.3, 14.5, -8.5, 21, 0], [1.3, 1.3, 14.5, 8.5, 21, 0]])
-		if U: parts.append_array([[17.2, 0.45, 0.45, 0, 12.2, -6.6], [17.2, 0.45, 0.45, 0, 12.2, 6.6]])   # (the file's upper rail braces; no colliders there, as in the file)
 		var tx := R.rng(-5, 5)   # (where the trolley is along the beam: drawn from the stage's numbers as it always was)
 		parts.append_array([[4, 2, 4, tx, 22.6, 0], [2.2, 2.2, 2.2, 8.5, 17.5, -4.8], [1.6, 0.6, 3.6, -8.5, 0.6, 0], [1.6, 0.6, 3.6, 8.5, 0.6, 0]])
-		hooks.push_back(Vector3(cx + tx, 21.6, cz - 2.0))   # (its underside's near edge: what a camera before it and below sees)
-		var m := MeshInstance3D.new(); m.mesh = YardUltra.crane_mesh(parts, Vector2(cx, cz)) if U else Gfx.merge_boxes(parts); m.material_override = crane_mat; m.position = Vector3(cx, 0, cz); G.add_child(m); MoonShadow.caster(m)
+		hooks.push_back(wr.hook() if U else Vector3(cx + tx, 21.6, cz - 2.0))   # (its underside's near edge: what a camera before it and below sees)
+		if U: G.add_child(wr.node); wrecks.push_back(wr); wr.grade(gfx_level)
+		else: var m := MeshInstance3D.new(); m.mesh = Gfx.merge_boxes(parts); m.material_override = crane_mat; m.position = Vector3(cx, 0, cz); G.add_child(m); MoonShadow.caster(m)
 		var bl := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 0.42 if U else 0.4; sm.height = sm.radius * 2.0; sm.radial_segments = 12 if U else 8; sm.rings = 8 if U else 6
-		bl.mesh = sm; bl.material_override = blink_mat; bl.position = Vector3(cx, 22.3, cz - 6.6); G.add_child(bl); blink.push_back(bl)
+		bl.mesh = sm; bl.material_override = blink_mat; bl.position = wr.beacon() if U else Vector3(cx, 22.3, cz - 6.6); G.add_child(bl); blink.push_back(bl)
 		if U: YardUltra.halo(bl, 5.5)   # (a red glow round it, on and off with it)
 
 	# lamp towers: many posts, the six nearest the player get real lights
@@ -1007,26 +1009,30 @@ func _build_stage(stage: int) -> void:
 		func(x: float, z: float) -> bool: return Vector2(x, z - 6).length() >= 5 and not (duel and DuelRing.inside(x, z, 0.8)) and not Phys.occupied(x - 0.6, z - 0.6, x + 0.6, z + 0.6, 0.35),
 		false, YardUltra.box(Vector3(1.2, 1.2, 1.2)) if U else null, YardUltra.crate(snow) if U else null)
 
-	# lane paint
-	var dash_x := []
+	# lane paint (stage 1: worn, (다음 버전))
+	var line_mat: ShaderMaterial = YardUltra.line(gmat, snow) if U else null; var num_mat: ShaderMaterial = YardUltra.line(gmat, snow, true) if U else null
+	if U and not snow: Finest.polish(line_mat, 0.25, 0.0, 0.6); Finest.polish(num_mat, 0.25, 0.0, 0.6)   # (as wet at 최고 as the ground they are on)
+	var dash_x := []; var dash_y := 0.0 if U else 0.012   # (stage 1: on the ground itself, YardUltra.LINE_SHADER draws it before the ground)
 	for z: float in [-33.0, -11.0, 11.0, 33.0]:
 		for t in range(-64, 65, 4):
-			if not Phys.occupied(t - 0.1, z - 0.1, t + 0.1, z + 0.1, 0): dash_x.push_back(Transform3D(Basis.IDENTITY, Vector3(t, 0.012, z)))
+			if not Phys.occupied(t - 0.1, z - 0.1, t + 0.1, z + 0.1, 0): dash_x.push_back(Transform3D(Basis.IDENTITY, Vector3(t, dash_y, z)))
 	for x: float in [-36.0, -12.0, 12.0, 36.0]:
 		for t in range(-64, 65, 4):
-			if not Phys.occupied(x - 0.1, t - 0.1, x + 0.1, t + 0.1, 0): dash_x.push_back(Transform3D(Basis(Vector3.UP, PI / 2), Vector3(x, 0.012, t)))
+			if not Phys.occupied(x - 0.1, t - 0.1, x + 0.1, t + 0.1, 0): dash_x.push_back(Transform3D(Basis(Vector3.UP, PI / 2), Vector3(x, dash_y, t)))
 	var dmesh := PlaneMesh.new(); dmesh.size = Vector2(2.2, 0.17) if U else Vector2(2.2, 0.16)
-	var dashes := Gfx.multimesh(dmesh, dash_x); dashes.material_override = YardUltra.paint() if U else Gfx.std(lin("c9962c"), 0.85); dashes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; G.add_child(dashes)
+	var dashes := Gfx.multimesh(dmesh, dash_x); dashes.material_override = line_mat if U else Gfx.std(lin("c9962c"), 0.85); dashes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; G.add_child(dashes)
+	if U: dashes.name = "Lines"; dashes.layers = 1 << (Gfx.MAIN_ONLY - 1)   # (paint is flat: the occlusion's camera need not see it)
 	if duel: DuelRing.paint(G)
 	# the yard number painted on the ground: the browser game's canvas "07", lit like the asphalt it lies on
-	# (stage 1: the owner's file's, sprayed through a stencil and worn)
-	var lm: Material = YardUltra.stencil(snow) if U else null
+	# (stage 1: where and as large as the owner's file has it, but a 01 and worn, (다음 버전))
+	var lm: Material = num_mat
 	if not U:
 		var img := Image.create(256, 128, false, Image.FORMAT_RGBA8); img.fill(Color(0, 0, 0, 0))
 		Gfx.text(img, "07", load("res://fonts/blackhansans_BlackHanSans-Regular.ttf"), 96, 128, 68, "center", "middle", Color8(201, 150, 44, 230))
 		var lmat := Gfx.std(Color(1, 1, 1, 0.6 if stage == 2 else 1.0), 0.85, 0.0, Gfx.tex(img)); lmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; lmat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED; lm = lmat
 	var lp := PlaneMesh.new(); lp.size = Vector2(10, 5)
-	var lbl := MeshInstance3D.new(); lbl.mesh = lp; lbl.material_override = lm; lbl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; lbl.position = Vector3(0, 0.014, 1); G.add_child(lbl)
+	var lbl := MeshInstance3D.new(); lbl.mesh = lp; lbl.material_override = lm; lbl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; lbl.position = Vector3(0, 0.0 if U else 0.014, 1); G.add_child(lbl)
+	if U: lbl.name = "Number"; lbl.layers = 1 << (Gfx.MAIN_ONLY - 1)
 
 	# containers, one batch per colour and length
 	var groups := {}
@@ -1057,6 +1063,7 @@ func _build_stage(stage: int) -> void:
 	elif U:   # (1-1 and 1-2, 1.83.0: the file's mist motes drifting over the yard, its moods without snow; cosmetic as well)
 		var mo := YardUltra.motes(); G.add_child(mo); _air.push_back(mo)
 
+	for w in wrecks: w.stand()   # (what stops you over a broken crane's feet: last, as nothing on the ground makes way for it)
 	Phys.index_colliders(); Phys.build_nav()
 	spawns.clear()
 	for x: float in [-61.0, -36.0, -12.0, 12.0, 36.0, 61.0]:

@@ -15,7 +15,8 @@ The wet asphalt went in with 1.83.0 (B-70: 1-1 the file's blue dawn and 1-2 its 
 that only the snowy ground was packed, stage 1 being the file's snowy night.
 The containers' pictures are left out since 1.107.0 (C-ㅁ-11, the owner's "컨테이너 박스가 너무 새것같고 반짝거리고 채도가 너무 높아.
 고쳐"): the file paints them new. The game's are worn.py's, beside this file. The crates' too (C-ㅁ-13): theirs are
-worn_yard.py's. With SKIP empty the file's are packed again.
+worn_yard.py's. And the 07 on the ground ((다음 버전), C-ㅁ-15: it is stage 1, so the number is 01, and worn): worn_lines.py's.
+With SKIP empty the file's are packed again.
 """
 import os
 import sys
@@ -27,7 +28,7 @@ GREY = {
     "snow_bump", "snow_rough", "concrete_bump", "crate_bump", "asphalt_bump", "asphalt_rough",
 }
 ROUGH = {"side_rough_long", "side_rough_short", "door_rough", "snow_rough", "asphalt_rough"}   # (read as textures, with mipmaps; the rest are bump maps)
-SKIP = ("side_", "door_", "roof_", "crate_")   # (the containers' and the crates', by how their names begin)
+SKIP = ("side_", "door_", "roof_", "crate_", "stencil_")   # (the containers', the crates' and the number's, by how their names begin)
 
 COLOUR_IMPORT = """[remap]
 

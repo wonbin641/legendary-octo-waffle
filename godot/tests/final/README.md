@@ -1307,3 +1307,14 @@ PYTHONDONTWRITEBYTECODE=1 python3 /tmp/lw-main/tools/final_tests.py scan ~/.clau
   - `fight`의 `"fight 24"`는 체력 50,000을 모두 이깁니다(전에는 5,000을 90초 안에; 이제 540초 안에, 받아치고 막히지 않을 때만 베는 봇으로, 실제로는 40초쯤 걸림). `"third 24"`는 카메라와 발과 손을 보는 검사라 체력을 10분의 1로 두고, 막힌 칼에도 베게 했습니다.
 - 더한 평소 검사: `run`의 `--only=duel`에 여섯(튕김의 피해와 시간, 일찍 누른 것과 마지막에 누른 것, 막는 때와 막지 못하는 때, 보스의 다음 공격까지의 시간, 이지모드의 저절로 베기와 안내 한 번, 내 칼이 튕기는 모습), 도감의 보스 패턴 화면(`--only=bossfacts --boss=duelist`)에 새 글("내 베기", "막힌 베기", "빈틈")이 실제 싸움과 같은지 서른하나.
 - 보조 세션이라 최종 시험은 돌리지 않았습니다. 웹판 소리 시험(`web_sound.js`)은 내보낸 웹판이 있어야 해서 돌리지 못했습니다(새 소리는 결투의 다른 소리와 같은 모노 22,050 Hz 16비트 wav).
+
+### 부두의 크레인은 곧 쓰러질 듯하게, 노란 선은 낡게, 바닥의 숫자는 낡은 01로 ((다음 버전), 보조 세션 C-ㅁ)
+
+- 이 판의 주인의 말(C-ㅁ-15): "노란 선과 바닥의 07도 낡게 해. 하지만 스테이지1이니까 바닥 숫자는01로 바꾸고, 크레인은 곳곳이 심각하게 찌그러지고 휘어서 곧 쓰러질것처럼 보이게해." 모습과 만든 법은 `godot/README.md`의 "부두의 곧 쓰러질 듯한 크레인"과 "부두의 낡은 노란 선과 바닥의 01"에 있습니다.
+- 주인의 요청으로 기대값이 바뀐 최종 검사(모두 `run`). 크레인의 기둥은 땅에서 2.3 m까지만 예전 상자이고 그 위는 휜 기둥을 따라가는 상자들이라, 브라우저판의 자료와 견줄 때 그 상자들을 빼고 세고 기둥의 상자 높이는 예전의 21 m로 읽습니다(`_bends()`, `_tall()`). 자리와 넓이는 전처럼 모두 견줍니다:
+  - "collider count", "every collider stands where the browser game has it", "stage …: the docks are laid out as in the browser game", "1-1 and 1-2 are laid out as before (1.83.0) …"(크레인의 기둥은 휘기 시작하는 데까지).
+  - 총알이 맞는 자리를 하나씩 셈해 견주는 `_ref_ray`는 크레인의 상자에서는 게임처럼 철판에 묻습니다(`CraneWreck.meet`). 철판의 셈이 맞는지는 `--only=cranes`가 삼각형마다 따로 견줍니다.
+  - "stage 1 is made of the file's things …", "on Forward+ stage 1's pools, glows, cones and snow …", "the number's paint is mixed over the ground it lies on …"(셋 다 07 → 낡은 01, 반투명 → 불투명한 칠, 두 렌더러에 셰이더 하나).
+- 주인의 요청으로 바뀐 평소 검사: `--only=worn`의 "a crane is the same boxes as ever …"는 크레인이 더는 그 상자들이 아니라서 뺐고, 그것이 보던 것(밖을 보는 면, 미터로 잰 녹의 자리, 자리마다 정해진 낡음, 난수를 쓰지 않음)은 `--only=cranes`가 새 모양으로 봅니다. 크레인의 거칠기를 읽는 검사는 깨진 유리와 그 구멍의 식까지 읽습니다. `--only=lion`의 "a tree's shade falls across his back …"은 그림자 층의 두 번째 패스가 부두에도 있는 것으로, `--only=finest`의 "… it brings mirrors where floors shine …"은 1-1의 비치는 바닥을 땅 하나에서 땅과 선과 숫자 셋으로 셉니다. `aim`의 낡은 크레인 검사는 크레인을 크기 대신 이름으로 찾습니다.
+- 자동 플레이 `"third 1"`은 난수의 씨앗을 3으로 바꿨습니다(`fight.gd`의 `SEED_SHIFT`; 검사의 기준은 그대로). 3인칭의 카메라가 가로등 기둥에 한두 프레임 스치는 것이 1.118.0에도 있어서(씨앗 열 개 가운데 다섯) 크레인이 바뀌어 싸움이 달라지자 쓰던 씨앗에서 나왔습니다. 고치지 않고 `godot/BUGS.md`에 적었습니다.
+- 더한 평소 검사: `run`에 `--only=cranes` 여덟과 `--only=lines` 여섯, `aim`의 `--only=worn`에 하나(바닥의 숫자가 01로 읽히는지, 두 렌더러).

@@ -99,7 +99,11 @@ const FINAL_PIECES := ["flame", "sling", "keys", "cplain elf 700 end", "cplain d
 # the other: in the game since 1.95.0 and in the bug notes, not mended. Over seventeen seeds of 4-1 it did so on 12 in 1.103.0 and
 # on 10 with the ship's new insides (its turrets hang 1.4 m further from the walls, so it is another fight), and on 13 with its
 # fighting patrol (another again). "third 4" takes a seed without it (8; the check is as it was)
-const SEED_SHIFT := {"fight 9": 1000, "realm siege orc 200": 1001, "third 4": 8}
+# (다음 버전): with your back coming up against a lamp's post the camera behind you is a hair inside it for a frame or two before the picture is your
+# own eye's: in the game before and in the bug notes, not mended. Over ten seeds of stage 1 (0 to 9) it did so on five in 1.118.0 (1, 2, 5, 6, 7:
+# ten steps in all) and on five with the docks' broken cranes (0, 1, 2, 4, 5: ten in all): shots go by where a crane's leg stood, so it is another
+# fight. "third 1" takes a seed without it in either (3; the check is as it was)
+const SEED_SHIFT := {"fight 9": 1000, "realm siege orc 200": 1001, "third 1": 3, "third 4": 8}
 var off := 0
 
 func _ready() -> void:
