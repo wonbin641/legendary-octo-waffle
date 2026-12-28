@@ -64,6 +64,48 @@ func build(w: World, group: Node3D, S: Dictionary) -> void:
 
 static func _show(mi, on: bool) -> void: if mi != null: mi.visible = on
 
+# ---------------- what the guns, the men and the raid ask of the place they are in (Coast has its own answers, (다음 버전)) ----------------
+## how high the ground is; where somebody stands on it; the way on foot from a to b; whether a place is out in the water (or within `more` m of it)
+func lay(x: float, z: float) -> float: return AirbaseArt.lay(x, z)
+func stand(x: float, z: float) -> Vector3: return Vector3(x, lay(x, z), z)
+func way(a: Vector3, b: Vector3) -> Array: return path(a, b)
+func wet(p: Vector3, more := 0.0) -> bool: var q := AirbaseArt.uv(p); return q.y < AirbaseArt.shore(q.x) + more
+## the way (flat, 1 long) that is `deg` degrees round to the right of straight ahead over the sea
+func off(deg: float) -> Vector3: return AirbaseArt.A(0, -1).rotated(Vector3.UP, -deg_to_rad(deg))
+## d metres behind a gun as it stands at rest, on the ground; and the way round a gun by which one leaves its ring toward the next one on the right (1) or the left (-1)
+func behind(m: Mount, d: float) -> Vector3: var p := m.at + Vector3(0, 0, d).rotated(Vector3.UP, m.rest); return stand(p.x, p.z)
+func gate(_m: Mount, dir: float) -> float: return atan2(dir * 2.9, 1.9)
+## how many gunners there may be to be seen
+func most() -> int: return Battery.most()
+## what a man, a gun or an aeroplane shows of the place round it in its shine
+func dress(r, ground := Color(0.30, 0.26, 0.19)) -> void: r.around(_col("horizon"), _col("zenith"), ground)
+
+# ---------------- what is drawn only so far off (Field, Coast) ----------------
+func _near() -> float: return 0.6 if FieldArt.low() else 1.0
+## what is drawn only so far, or only from so far on: `far` metres and `more` besides, the first of them less at 낮음 (regrade)
+var _reach: Array = []
+func _upto(mi: GeometryInstance3D, far: float, more: float, from := false) -> void:
+	_reach.push_back([mi, far, more, from]); var d := far * _near() + more
+	if from: mi.visibility_range_begin = d
+	else: mi.visibility_range_end = d
+func _again() -> void: var old := _reach; _reach = []; for q: Array in old: _upto(q[0], q[1], q[2], q[3])
+func _mesh(mesh: Mesh, m: Material, name: String) -> MeshInstance3D:
+	var mi := MeshInstance3D.new(); mi.mesh = mesh; mi.material_override = m; mi.name = name; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; G.add_child(mi); return mi
+## a stand-in that is never seen itself and casts the shadow of what is drawn, or not drawn, in its place
+func _shade_of(mesh: Mesh, m: Material, name: String) -> MeshInstance3D:
+	var mi := _mesh(mesh, m, name + "_shade"); mi.layers = Gfx.stand_layers(true)      # (the light renderer's shadow picture is an ordinary camera's: it draws nothing that only throws shadows)
+	if Gfx.fplus: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	return mi
+## two pictures of a tree across one another: its shadow, where that must cost little
+func _crossed(k: int) -> ArrayMesh:
+	var vs := PackedVector3Array(); var uv := PackedVector2Array(); var ns := PackedVector3Array(); var ix := PackedInt32Array()
+	for i in 2:
+		var s := Vector3(0.25, 0, 0) if i == 0 else Vector3(0, 0, 0.25)
+		for q: Array in [[-1.0, 0.0], [1.0, 0.0], [1.0, 1.0], [-1.0, 1.0]]: vs.push_back(s * q[0] + Vector3(0, q[1] - 0.012, 0)); uv.push_back(Vector2((k + q[0] * 0.49 + 0.5) / 6.0, (1.0 - q[1]) * 0.5)); ns.push_back(Vector3.UP)
+		ix.append_array([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3])
+	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = vs; a[Mesh.ARRAY_NORMAL] = ns; a[Mesh.ARRAY_TEX_UV] = uv; a[Mesh.ARRAY_INDEX] = ix
+	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); return m
+
 # ---------------- the ground, the sea ----------------
 func _ground() -> void:
 	ground_mat = AirbaseArt.ground()
@@ -327,9 +369,9 @@ static func path(a: Vector3, b: Vector3) -> Array:
 ## the guns, and the Singung with its two on their ledge (made while the stage loads: a second each the first time)
 func man() -> void:
 	for m in posts:
-		m.make(G); m.rig.around(_col("horizon"), _col("zenith"), Color(0.30, 0.26, 0.19))
+		m.make(G); dress(m.rig)
 	gun = posts[0].rig
-	var nk: Array = AirbaseArt.NOOK; crew = SingungArt.make(G, Vector3(nk[0], nk[3], nk[1]), PI + 0.15); crew.around(_col("horizon"), _col("zenith"), Color(0.30, 0.26, 0.19)); men = RidgeCrew.new(self)
+	var nk: Array = AirbaseArt.NOOK; crew = SingungArt.make(G, Vector3(nk[0], nk[3], nk[1]), PI + 0.15); dress(crew); men = RidgeCrew.new(self)
 ## a run begun: the gun manned (once), the raid at its start, and you in the seat (Game.populate)
 func populate() -> void:
 	if gun == null: man()
@@ -408,6 +450,10 @@ func _fill(p: PackedVector2Array, k: float) -> void:
 
 # ---------------- what befalls it ----------------
 ## how far the first bombing has got: whatever has been hit by then burnt (for so long already), the marks on the ground there
+## the film before it (Cutscene.start_final): which, how long, the line under the stage's name
+func film() -> FinalFilm: return FinalFilm.new()
+func film_long() -> float: return FinalFilm.length()
+func film_sub() -> String: return FinalFilm.SUB
 func strike(k: float, since := 0.0) -> void:
 	struck = clampf(k, 0.0, 1.0); ground_mat.set_shader_parameter("now", struck)
 	for i in hangars.size(): _fell(hangars[i], struck >= hangars[i].t, "hangar%d" % i, 2.3, since)

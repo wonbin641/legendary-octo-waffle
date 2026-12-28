@@ -10,6 +10,7 @@ const GunCover := preload("res://tests/gun_cover.gd")
 ## --touch: a phone's controls). --screens[=brief] --out=<folder>: the board with the stage picked, its briefing, its pages of the codex, the
 ## pause and both ends, a picture of each (and what Ui.audit finds). --cover: how much of the screen the gun takes, in numbers.
 ## --movie [--secs=<s>] [--since=<s>] [--nofilm] with Godot's own --write-movie <dir>/x.png --fixed-fps 30: the opening film and so much of the fight, a picture and
+## --stage=30: 최종장2 instead, the night by the sea ((다음 버전)): it turns to where the command post says, puts up flares there, shoots at what can be seen (--deaf: it does not listen; --dark: no flares of its own)
 ## its sound for every frame (--since: only from then on; the picture it begins with is told). --gfx=high: at that picture quality. --late=<m>: it leaves the big ones alone till they are so near. Printed: every wave's end, for how much of each nobody was in the gun's reach, and how it came out.
 var args := {}; var main; var R := RandomNumberGenerator.new()
 ## every Vulcan of the ridge drawn, or none of them (--nogun)
@@ -26,14 +27,14 @@ func _go() -> void:
 	if args.has("gfx"): Store.settings.gfx = str(args.gfx); main.apply_settings()
 	if args.has("touch"): main.look_mode = "touch"; main.is_touch = true; main.ui.is_touch = true; main.guns.look_mode = "touch"; main.apply_settings(); main._zoom_touch()
 	Store.save.flak = Battery.fix({"guns": range(1, 1 + int(args.get("guns", "0"))), "men": int(args.get("men", "0"))}); if args.has("hand"): Store.save.owned.push_back(str(args.hand)); Store.save.loadout[1] = str(args.hand)
-	seed(int(args.get("seed", "1"))); R.seed = int(args.get("seed", "1")); var t0 := Time.get_ticks_msec(); main.command("start 25 intro" if args.has("movie") else "start 25"); print("built in %d ms, state %s" % [Time.get_ticks_msec() - t0, main.state])
+	seed(int(args.get("seed", "1"))); R.seed = int(args.get("seed", "1")); var t0 := Time.get_ticks_msec(); var no := int(args.get("stage", "25")); main.command("start %d%s" % [no, " intro" if args.has("movie") else ""]); print("built in %d ms, state %s" % [Time.get_ticks_msec() - t0, main.state])
 	var raid: AirRaid = main.world.airbase.raid; var seat := raid.seat; var pl: Player = main.player; var g: Game = main.game; var guns: Guns = main.guns; var skill := float(args.get("skill", "0.7")); raid.R.seed = 2307 + int(args.get("seed", "1"))
 	if args.has("from"): raid.wave = int(args.from)
 	if args.has("pace"): raid.pace = float(args.pace)
 	if args.has("screens"): await _screens(); get_tree().quit(); return
 	if args.has("cover"): _cover(); get_tree().quit(); return
 	const DT := 1.0 / 30.0; var last := -1; var target = null; var react := 0.0; var notice := 0.0; var off := Vector2.ZERO; var was := Vector2.ZERO; var was_on = null; var rate := Vector2.ZERO; var worst := 0.0; var work := 0.0; var n := 0; var t1 := Time.get_ticks_msec(); var shots0 := 0
-	var idle := {}; var gap := 0.0; var film := args.has("movie"); var told := 0; var late := float(args.get("late", "1900")); var since := float(args.get("since", "0")); if film: _guns(not args.has("nogun"))
+	var night: NightRaid = raid as NightRaid; var told_n := 0; var toward = null; var toward_t := 0.0; var flares := 0; var idle := {}; var gap := 0.0; var film := args.has("movie"); var told := 0; var late := float(args.get("late", "1900")); var since := float(args.get("since", "0")); if film: _guns(not args.has("nogun"))
 	while film and not args.has("nofilm") and main.state == "cutscene": main._process(DT); await get_tree().process_frame
 	if main.state != "playing": main.cut.finish() if main.state == "cutscene" else main._go_play()
 	var shots: Array = str(args.get("shots", "")).split(",", false); if args.has("touch"): main.touch_ui.visible = true
@@ -50,7 +51,7 @@ func _go() -> void:
 		if target == null or not target.live or react <= 0.0:
 			react = 0.9; var best = null; var b := 1e9
 			for f in raid.list:
-				if not f.live: continue
+				if not f.live or not raid.seen(f): continue
 				var d: float = f.at.distance_to(pl.pos); if d > ((late if f.heavy else 1500.0) if seat.on else 240.0): continue
 				var s: float = d * (0.45 if f.kind == "msl" else (0.6 if f.state == "dive" else (1.6 if f.heavy else (1.4 if f.kind == "man" else 1.0)))) * (0.75 if f == target else 1.0)
 				if s < b: b = s; best = f
@@ -58,6 +59,14 @@ func _go() -> void:
 				off = Vector2(R.randf_range(-1, 1), R.randf_range(-1, 1)) * lerpf(0.16, 0.05, skill); target = best
 				if best != null: notice = lerpf(1.1, 0.2, skill) * (1.0 if Flak.dir(pl.yaw, pl.pitch).angle_to((best.at - seat.you()).normalized()) > 0.7 else 0.4)
 		off *= exp(-DT * lerpf(1.6, 4.0, skill)); var fire := false; notice -= DT
+		if night != null:      # (listens, looks that way, and lights it up)
+			if night.calls.size() > 0 and night.calls[-1].grp != told_n and not args.has("deaf"): told_n = night.calls[-1].grp; toward = night.calls[-1].deg; toward_t = 7.0 + lerpf(0.0, 2.0, skill)
+			elif toward == null and target == null: var ears := NightHud.heard(night); if not ears.is_empty() and ears[0][1] > 0.25 and skill > 0.3: toward = ears[0][0]; toward_t = 4.0
+			if toward != null:
+				toward_t -= DT; var off_ := wrapf(-deg_to_rad(toward) - pl.yaw, -PI, PI)
+				if target == null or target.at.distance_to(pl.pos) > 1000.0: pl.yaw += clampf(off_ * 0.12, -lerpf(1.6, 4.2, skill) * DT, lerpf(1.6, 4.2, skill) * DT); pl.pitch = lerpf(pl.pitch, 0.03, 0.05)
+				if absf(off_) < 0.12 and night.tubes > 0 and not args.has("dark") and toward_t < 7.0 and night.night.on(night.bearing(toward) * 650.0 + Vector3(0, 40, 0)) < 0.25 and not night.ups.any(func(u: Array) -> bool: return u[3]): if night.call_flare(): flares += 1
+				if toward_t <= 0.0: toward = null
 		if seat.on and seat.reload_t <= 0.0 and raid.lull() > 0.0 and seat.belt < int(args.get("early", "560")): seat.want_reload(); seat.want_reload()      # (between two waves: the belt changed before it is empty, as anyone would who has seen what the minute costs)
 		var walks := _feet(seat, raid, pl, DT)
 		if target != null and notice <= 0.0 and not walks:
@@ -83,7 +92,8 @@ func _go() -> void:
 		if film and since > 0.0 and g.stats.time >= since: since = 0.0; print("from picture %d" % Engine.get_process_frames())
 		if (film and since <= 0.0) or n % 400 == 0: await get_tree().process_frame
 	print("IDLE by the wave (nothing in reach s of s, the longest and when in the wave; nobody at all): " + ", ".join(idle.keys().map(func(k) -> String: return "%d: %.0f of %.0f, %.0f at %.0f; %.0f" % [k, idle[k][0], idle[k][2], idle[k][1], idle[k][4], idle[k][3]])))
-	print("END %s mode %s skill %.2f: %.0f s, wave %d, kills %d/%d, passed %d, guard %.0f, hp %.0f, earned %d, shots %d hits %d | downed %s | %.2f ms a tick, %.1f worst | on foot %.0f s, changed guns %d times, brought down by the men %d, by hand %d" % [g.result if g.result != "" else "(still on)", mode, skill, g.stats.time, raid.wave, g.kills, g.goal, raid.passed, raid.guard, pl.hp, g.stats.earned, guns.shots, guns.hits, str(raid.downed), work / maxi(1, n), worst, on_foot, swaps, raid.by_men, by_hand]); print("MEN ", " ".join(seat.men.map(func(q: Gunner) -> String: return "%d: %d of %d hit" % [q.gun.n, q.hits, q.shots])))
+	print("END %s mode %s skill %.2f: %.0f s, wave %d, kills %d/%d, passed %d, guard %.0f, hp %.0f, earned %d, shots %d hits %d | downed %s | %.2f ms a tick, %.1f worst | on foot %.0f s, changed guns %d times, brought down by the men %d, by hand %d" % [g.result if g.result != "" else "(still on)", mode, skill, g.stats.time, raid.wave, g.kills, g.goal, raid.passed, raid.guard, pl.hp, g.stats.earned, guns.shots, guns.hits, str(raid.downed), work / maxi(1, n), worst, on_foot, swaps, raid.by_men, by_hand]); if night != null: print("NIGHT flares %d, runway %.0f, struck %s" % [flares, raid.guard, str(raid.said.keys())])
+	print("MEN ", " ".join(seat.men.map(func(q: Gunner) -> String: return "%d: %d of %d hit" % [q.gun.n, q.hits, q.shots])))
 	get_tree().quit()
 
 ## off the gun while its belt is changed, and on to one that is loaded: true while it is on its way
@@ -91,13 +101,13 @@ func _feet(seat: Flak, raid: AirRaid, pl: Player, dt: float) -> bool:
 	main.joy = Vector2.ZERO; if args.has("stay"): return false
 	var free: Mount = null; var near := 1e9
 	for m: Mount in seat.ab.posts:
-		if not m.owned or m.man != null or m.reload_t > 0.0 or m.belt < 150 or (seat.on and m == seat.gun): continue
+		if not m.owned or m.man != null and not (raid is NightRaid and seat.reload_t > 12.0) or m.out > 0.0 or m.reload_t > 0.0 or m.belt < (150 if m.man == null else 320) or (seat.on and m == seat.gun): continue
 		var d := absf(m.at.x - pl.pos.x); if d < near: near = d; free = m
 	if seat.on:
 		if seat.reload_t > 1.5 and (free != null or raid.list.any(func(f) -> bool: return f.live and f.at.distance_to(pl.pos) < 240.0)): seat.press(); to = null
 		return false
 	on_foot += dt; if free == null: to = null; return false
-	if free != to: to = free; way = Airbase.path(pl.pos, to.at + Vector3(0, 0, Flak.BACK))
+	if free != to: to = free; way = seat.ab.way(pl.pos, to.at + Vector3(0, 0, Flak.BACK))
 	while not way.is_empty() and Vector2(way[0].x - pl.pos.x, way[0].z - pl.pos.z).length() < 0.5: way.pop_front()
 	if way.is_empty():
 		if seat.here() == to: swaps += 1; seat.press()

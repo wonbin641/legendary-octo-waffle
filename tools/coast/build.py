@@ -120,8 +120,13 @@ def main(work, out, only=None, rough=False):
     a = (H > 0).astype(np.uint8)
     dist = (cv2.distanceTransform(a, cv2.DIST_L2, 5) - cv2.distanceTransform(1 - a, cv2.DIST_L2, 5)) * k
     f = np.where(np.abs(H) < .5, H / .085 * .6 + dist * .4, dist)                       # (물가에서는 기울기로 더 곱게)
-    f = cv2.resize(f.astype(np.float32), (w // 2, h // 2), interpolation=cv2.INTER_AREA)
-    f.astype(np.float16).tofile(f'{out}/shore.f16')
+    f, H = (cv2.resize(q.astype(np.float32), (w // 2, h // 2), interpolation=cv2.INTER_AREA) for q in (f, H))
+    np.stack([f, H], -1).astype(np.float16).tofile(f'{out}/shore.f16')                  # (물가까지의 거리, 땅의 높이)
+    # ---- 가까운 땅의 높이(4 cm까지 맞게, 25 cm마다): 발이 딛고 총알이 닿는 땅
+    K = 384
+    q = (np.arange(K) + .5) / K
+    X, Z = np.meshgrid(NEAR[0] + q * (NEAR[2] - NEAR[0]), NEAR[1] + q * (NEAR[3] - NEAR[1]))
+    G.height(X, Z).astype(np.float16).tofile(f'{out}/hill.f16')
     log('물가의 거리', f.shape, float(f.min()), float(f.max()))
     # ---- 점으로
     blob, meshes = [], []
@@ -252,7 +257,7 @@ def main(work, out, only=None, rough=False):
     log('풀 포기', len(grass))
     far = np.array(S.far, np.float32).reshape(-1, 5)
     tr = np.array([(x, float(G.height(x, z)) - .06, z, h, k) for x, z, h, k in S.trees], np.float32).reshape(-1, 5)
-    info = dict(meshes=meshes, props=kinds, boxes=[[round(float(x), 3) for x in b[:6]] + [b[6]] for b in S.boxes], guns=GUNS, pad=PAD, top=TOP, block=BLOCK, near=NEAR, shore=SHORE, shore_px=list(f.shape[::-1]),
+    info = dict(meshes=meshes, props=kinds, boxes=[[round(float(x), 3) for x in b[:6]] + [b[6]] for b in S.boxes], guns=GUNS, pad=PAD, top=TOP, block=BLOCK, near=NEAR, shore=SHORE, shore_px=list(f.shape[::-1]), hill_px=K,
                 pods=S.pods, grass=len(grass), far=len(far), trees=len(tr))
     json.dump(dict(boxes=info['boxes']), open(f'{work}/boxes.json', 'w'))
     js = json.dumps(info, ensure_ascii=False).encode()

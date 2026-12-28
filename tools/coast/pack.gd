@@ -28,9 +28,10 @@ func _init() -> void:
 	r.set_meta("far", f.get_buffer(int(info.far) * 20).to_float32_array())          # (x, y, z, how tall, which)
 	r.set_meta("trees", f.get_buffer(int(info.trees) * 20).to_float32_array())
 	r.set_meta("info", info); ResourceSaver.save(r, out + "plan.res", ResourceSaver.FLAG_COMPRESS); names["plan.res"] = 1
-	# how far the water's edge is, each 4 m (minus: water)
-	var px: Array = info.shore_px; var lf := FileAccess.get_file_as_bytes(args[0] + "/shore.f16"); assert(lf.size() == int(px[0]) * int(px[1]) * 2)
-	ResourceSaver.save(Image.create_from_data(int(px[0]), int(px[1]), false, Image.FORMAT_RH, lf), out + "shore.res", ResourceSaver.FLAG_COMPRESS); names["shore.res"] = 1
+	# how far the water's edge is (minus: water) and how high the land, each 4 m; how high the hill, each 25 cm
+	var px: Array = info.shore_px; var lf := FileAccess.get_file_as_bytes(args[0] + "/shore.f16"); assert(lf.size() == int(px[0]) * int(px[1]) * 4); var k := int(info.hill_px)
+	ResourceSaver.save(Image.create_from_data(int(px[0]), int(px[1]), false, Image.FORMAT_RGH, lf), out + "shore.res", ResourceSaver.FLAG_COMPRESS); names["shore.res"] = 1
+	ResourceSaver.save(Image.create_from_data(k, k, false, Image.FORMAT_RH, FileAccess.get_file_as_bytes(args[0] + "/hill.f16")), out + "hill.res", ResourceSaver.FLAG_COMPRESS); names["hill.res"] = 1
 	for q in DirAccess.get_files_at(out):
 		if q.ends_with(".res") and not names.has(q): DirAccess.remove_absolute(ProjectSettings.globalize_path(out + q)); print("지움 ", q)
-	print("파일 ", names.size(), "개, ", (sum + FileAccess.get_file_as_bytes(out + "plan.res").size() + FileAccess.get_file_as_bytes(out + "shore.res").size()) / 1000, " kB"); quit()
+	print("파일 ", names.size(), "개, ", (sum + FileAccess.get_file_as_bytes(out + "plan.res").size() + FileAccess.get_file_as_bytes(out + "shore.res").size() + FileAccess.get_file_as_bytes(out + "hill.res").size()) / 1000, " kB"); quit()

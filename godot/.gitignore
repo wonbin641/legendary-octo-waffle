@@ -49,3 +49,5 @@
 !art/field/*.import
 # (1.110.0) and its airmen's and paratroopers': with mipmaps
 !art/troops/*.import
+# ((다음 버전)) and the night coast's: read as pictures (Images), as the base's ground
+!art/coast/*.import

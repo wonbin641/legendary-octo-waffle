@@ -12,6 +12,7 @@ const STAGES := {
 	22: {"name": "폐허 도시", "enemy": "zombie", "goal": 1, "unit": "마리", "label": "좀비", "intro": "폭풍이 몰아치는 폐허 도시 · 좀비 수백 마리가 한 덩어리로 뭉친 16m 거인 하나 · 주변 좀비를 움켜쥐어 먹으면 체력을 되찾으니 그 손이나 입을 쏘아 떨어뜨리세요 · 숨을 들이마시면 온몸의 머리가 함께 울부짖습니다: 벽이나 차 바로 뒤로 · 빨간 상처를 계속 맞히면 무릎을 꿇습니다 · 체력 1,000에 감염과 중독까지"},   # (2-2, 1.102.0)
 	23: {"name": "무한 웨이브", "enemy": "zombie", "goal": 0, "unit": "마리", "label": "좀비", "intro": "해 질 녘의 방벽으로 좀비가 끝없이 몰려옵니다 · 웨이브마다 수가 늘고 더 질기고 빨라집니다 · 고정 기관총 포대 6곳과 엎드려서 쏘는 진지 3곳 · 관문 셋을 두드려 부수고 마당으로 들어옵니다 · 웨이브 사이에 탄약 보급과 수리"},   # (2-N, 1.107.0: it is never cleared, how far you held is what counts)
 	25: {"name": "강릉 공군 기지", "enemy": "raid", "goal": 100, "unit": "대", "label": "적기", "intro": "남북전쟁의 첫 아침 · 주인공은 발칸포 부사수, 일병 " + HERO + " · 폭격이 휩쓸고 간 공군 기지로 드론과 적기 100대가 다섯 번에 나눠 옵니다 · 발칸포 자리에 앉아 막아 내세요 · 큰 표적은 신궁에 맡길 수 있습니다 · 기지 방어도가 0이 되면 패배"},   # (최종장1, 1.110.0: the owner's)
+	30: {"name": "강릉 앞바다 해안 진지", "enemy": "raid", "goal": 128, "unit": "대", "label": "적기", "intro": "남북전쟁의 첫날 밤 · 북동풍이 부는 밤 22시, 적은 동해 바다 쪽에서 옵니다 · 네 대의 발칸 가운데 하나에 앉아 사령부의 무전을 듣고, 조명탄으로 밝히고, 쏘세요 · 5분을 버티면 비호가 와서 도와줍니다 · 활주로가 0이 되면 패배"},   # (최종장2, (다음 버전): the owner's; NightRaid)
 	26: {"name": "강릉 공군 기지", "enemy": "", "goal": 0, "unit": "", "label": "", "intro": ""},   # (Store.ST_FIELD: a place to walk through and nobody in it, kept for a later stage; only the tests and final_show open it)
 	3: {"name": "동물 연구소", "enemy": "animal", "goal": 48, "unit": "마리", "label": "동물", "intro": "우리 10개 · 10초 뒤 첫 우리가 열리고 15초마다 하나씩 · 얼룩말 → 기린 → 코끼리 순서로 올라탈 수 있음 · 보스 고릴라는 방탄유리 우리에"},
 	7: {"name": "사파리 감시탑", "enemy": "animal", "goal": 93, "unit": "마리", "label": "동물", "intro": "넓은 사파리의 동물 93마리 · 5분 뒤 모두 가운데 감시탑으로 습격 · 탑 체력 10,000 · 기린은 긴 목으로 탑 위까지 칩니다"},
@@ -369,7 +370,7 @@ func populate() -> void:
 		elif world.rampart != null: world.rampart.populate(put, SR)   # (stage 2-1: the two hundred out in the field)
 		elif world.ruins != null: world.ruins.populate(put, BOSS[stage])   # (stage 2-2: the giant at the crossing, the dead about him)
 		elif world.airbase != null:   # (최종장1: the gun manned; what it is to stop comes by the clock, AirRaid)
-			world.airbase.populate(); goal = AirRaid.total(); boss = null; return
+			world.airbase.populate(); goal = world.airbase.raid.all_told(); boss = null; return
 		elif world.field != null:   # (the base on foot: nobody there, Store.ST_FIELD)
 			world.field.populate(); goal = 0; boss = null; return
 		elif world.palace != null: world.palace.populate(put, BOSS[stage])   # (stage 8-1: his guard, and he on his throne)

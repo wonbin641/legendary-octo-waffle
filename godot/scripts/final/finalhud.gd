@@ -36,7 +36,7 @@ func sight(H: Hud, ci, s: Vector2, c: Vector2, touch: bool) -> void:
 	var z := seat.zoom; var pop: Array = []; var said := 0
 	if z > 0.02: _lens(ci, s, c, z)
 	# what is in the air: nearest last, so that it lies on top
-	var list: Array = raid.list.filter(func(o: AirRaid.Flyer) -> bool: return o.live); list.sort_custom(func(a: AirRaid.Flyer, b: AirRaid.Flyer) -> bool: return a.at.distance_squared_to(e) > b.at.distance_squared_to(e)); var n := list.size()
+	var list: Array = raid.list.filter(func(o: AirRaid.Flyer) -> bool: return o.live and raid.seen(o)); list.sort_custom(func(a: AirRaid.Flyer, b: AirRaid.Flyer) -> bool: return a.at.distance_squared_to(e) > b.at.distance_squared_to(e)); var n := list.size()
 	for i in n:
 		var o: AirRaid.Flyer = list[i]; var d := o.at.distance_to(e); var p := _on(cam, o.at); var k := col(o.kind); var harm := o.kind == "msl" or o.state in ["dive", "set"]; var near := i >= n - 7
 		if p == Vector2.INF or not room.has_point(p):
@@ -119,17 +119,27 @@ func draw(H: Hud, ci, s: Vector2, c: Vector2, touch: bool, kin: float) -> void:
 
 ## the wave, how many are down, the base's bar
 func _box(H: Hud, ci, r: Rect2, raid: AirRaid, g: Game, touch: bool) -> float:
-	var m = H.m; var al := raid.alarm; H._panel(ci, r, Color(Hud.NIGHT, 0.88) if touch else Hud.PANEL, Hud.LINE.lerp(Hud.ALARM, al)); var x := r.position.x + 10.0; var y := r.position.y + 6.0; var w := r.size.x - 20.0; var W: Dictionary = AirRaid.WAVES[mini(raid.wave, AirRaid.WAVES.size() - 1)]
+	var m = H.m; H._panel(ci, r, Color(Hud.NIGHT, 0.88) if touch else Hud.PANEL, Hud.LINE.lerp(Hud.ALARM, raid.alarm)); _head(H, ci, r, raid, g, touch); _bar(H, ci, r, raid); _cells(H, ci, r, raid)
+	var under := r.end.y + 6.0 + (26.0 if raid.seat.owned() > 1 else 0.0) + _lower()
+	for q: Array in pops_at(H.pops): H._t(ci, m.f_mono, q[0], r.end.x - 4.0, under + q[1], 13, Color(Hud.SODIUM, q[2]), "right")
+	return r.end.y + 4.0
+## how much further down the money drops from (what else hangs under the box)
+func _lower() -> float: return 0.0
+## its first row: the wave, or how long till the next; how many are down
+func _head(H: Hud, ci, r: Rect2, raid: AirRaid, g: Game, touch: bool) -> void:
+	var m = H.m; var x := r.position.x + 10.0; var y := r.position.y + 6.0; var w := r.size.x - 20.0; var W: Dictionary = AirRaid.WAVES[mini(raid.wave, AirRaid.WAVES.size() - 1)]
 	var right := "격추 %d / %d" % [g.kills, g.goal]; var rw := H._t(ci, m.f_mono, right, r.end.x - 10.0, y + 1.0, 13 if not touch else 12, Hud.INK, "right", false); var calm := raid.lull(); var whole := str(W.name) if calm <= 0.0 else "%d파까지 %d초" % [raid.wave + 2, ceili(calm)]; var name := whole; var fs := 13 if not touch else 12
 	while name.length() > 3 and H._w(m.f_bold, name, fs) > w - rw - 10.0: name = name.left(-1)
 	H._t(ci, m.f_bold, name if name == whole else name.strip_edges() + "…", x, y, fs, Hud.SODIUM if calm <= 0.0 else Hud.VITAL, "left", false)
-	var f := clampf(raid.guard / AirRaid.GUARD, 0.0, 1.0); var ly := y + 21.0; var lw := H._t(ci, m.f_mono, "기지", x, ly, 11, Hud.STEEL, "left", false); var num := str(ceili(raid.guard)); var nw := H._w(m.f_mono, num, 18); H._t(ci, m.f_mono, num, r.end.x - 10.0, ly - 4.0, 18, Hud.life_color(f).lerp(Color.WHITE, al * 0.5), "right", false)
+## its second: what is to be held, and how much of it is left
+func _bar(H: Hud, ci, r: Rect2, raid: AirRaid, word := "기지") -> void:
+	var m = H.m; var al := raid.alarm; var x := r.position.x + 10.0; var w := r.size.x - 20.0
+	var f := clampf(raid.guard / AirRaid.GUARD, 0.0, 1.0); var ly := r.position.y + 27.0; var lw := H._t(ci, m.f_mono, word, x, ly, 11, Hud.STEEL, "left", false); var num := str(ceili(raid.guard)); var nw := H._w(m.f_mono, num, 18); H._t(ci, m.f_mono, num, r.end.x - 10.0, ly - 4.0, 18, Hud.life_color(f).lerp(Color.WHITE, al * 0.5), "right", false)
 	var bar := Rect2(x + lw + 8.0, ly + 3.0, w - lw - nw - 18.0, 9.0); var dt: float = clampf(m.time - _seen, 0.0, 0.1); _seen = m.time; guard_f = f if f > guard_f else move_toward(guard_f, f, 0.24 * dt); ci.draw_rect(bar, Color(Hud.INK, 0.14)); ci.draw_rect(Rect2(bar.position, Vector2(bar.size.x * guard_f, bar.size.y)), Color(Hud.ALARM, 0.55)); ci.draw_rect(Rect2(bar.position, Vector2(bar.size.x * f, bar.size.y)), Hud.life_color(f)); ci.draw_rect(bar, Hud.LINE, false, 1.0)
-	var n := AirRaid.WAVES.size(); var cw := (w - 4.0 * (n - 1)) / n      # the five waves as five cells along the bottom
-	for i in n: ci.draw_rect(Rect2(x + i * (cw + 4.0), r.end.y - 9.0, cw, 3.0), Hud.SODIUM if i < raid.wave else (Color(Hud.SODIUM, 0.35 + 0.35 * sin(m.time * 4.0) * (0.0 if H.calm() else 1.0) + 0.15) if i == raid.wave else Color(Hud.INK, 0.18)))
-	var under := r.end.y + 6.0 + (26.0 if raid.seat.owned() > 1 else 0.0)
-	for q: Array in pops_at(H.pops): H._t(ci, m.f_mono, q[0], r.end.x - 4.0, under + q[1], 13, Color(Hud.SODIUM, q[2]), "right")
-	return r.end.y + 4.0
+## its foot: the five waves as five cells
+func _cells(H: Hud, ci, r: Rect2, raid: AirRaid) -> void:
+	var x := r.position.x + 10.0; var w := r.size.x - 20.0; var n := AirRaid.WAVES.size(); var cw := (w - 4.0 * (n - 1)) / n
+	for i in n: ci.draw_rect(Rect2(x + i * (cw + 4.0), r.end.y - 9.0, cw, 3.0), Hud.SODIUM if i < raid.wave else (Color(Hud.SODIUM, 0.35 + 0.35 * sin(H.m.time * 4.0) * (0.0 if H.calm() else 1.0) + 0.15) if i == raid.wave else Color(Hud.INK, 0.18)))
 ## the guns you have, once there is more than one, side by side as they stand on the ridge: its number, a little man if one is hired for
 ## it, the rounds on its belt or how long till the next is in, as figures and as a strip; the one you sit at framed. How far down they reach
 static func chip_rects(box: Rect2, n: int) -> Array:
@@ -180,7 +190,7 @@ func _radar(H: Hud, ci, c: Vector2, r: float, seat: Flak, raid: AirRaid, pl: Pla
 	var d := Vector2(0, -1).rotated(-wrapf(seat.yaw - a, -PI, PI)); ci.draw_line(c, c + d * r * 0.9, Color(Hud.INK, 0.4), 1.0)
 	for q: Dictionary in seat.ab.assets: var p: Vector2 = place.call((q.at as Vector3) * 1.7); var hurt: bool = q.down; ci.draw_rect(Rect2(p - Vector2(2, 2), Vector2(4, 4)), Color(Hud.ALARM, 0.45) if hurt else Color(Hud.SODIUM, 0.9))
 	for o: AirRaid.Flyer in raid.list:
-		if not o.live: continue
+		if not o.live or not raid.seen(o): continue
 		var p: Vector2 = place.call(o.at); var w := col(o.kind)
 		if o.kind == "msl" or o.state == "dive": w = Color(COL.msl, 0.6 + 0.4 * sin(t * 14.0)); ci.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -4), p + Vector2(4, 0), p + Vector2(0, 4), p + Vector2(-4, 0)]), w)
 		elif o.heavy: ci.draw_circle(p, 3.2, w); ci.draw_arc(p, 5.6, 0, TAU, 16, w, 1.4)
@@ -189,6 +199,9 @@ func _radar(H: Hud, ci, c: Vector2, r: float, seat: Flak, raid: AirRaid, pl: Pla
 	ci.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -5), c + Vector2(3.5, 4), c + Vector2(-3.5, 4)]), Hud.INK)
 
 # ---------------- a phone's buttons ----------------
+## (which of them there are here: NightHud has one more)
+func keys(s: Vector2, ins: Array) -> Dictionary: return buttons(s, ins)
+func walk_keys(s: Vector2, ins: Array) -> Dictionary: return walk_buttons(s, ins)
 ## in the seat: fire, the sight, a fresh belt and the Singung's two (Main.touch_buttons_for has the rest of the game's)
 static func buttons(s: Vector2, ins: Array) -> Dictionary:
 	var at := func(right: float, bottom: float, d: float) -> Vector2: return Vector2(s.x - right - ins[2] - d / 2.0, s.y - bottom - ins[3] - d / 2.0)

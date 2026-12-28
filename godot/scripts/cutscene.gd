@@ -567,13 +567,13 @@ func end_film() -> void:
 ## (1.110.0, the owner's) half a minute before the fight at the Vulcan (FinalFilm), in the stage itself. Its first frames make what is its
 ## own, under the black: a sortie skipped at once makes nothing. The stage's name stands over its first shot
 func start_final(on_done: Callable) -> void:
-	C = {"kind": "final", "t": 0.0, "dur": FinalFilm.length(), "done": on_done}
+	C = {"kind": "final", "t": 0.0, "dur": world.airbase.film_long(), "done": on_done}
 	heli.visible = false; rope.visible = false; fig.visible = false; pool.visible = false
-	_show(_title(game.stage), FinalFilm.SUB); set_fade(0.0, 0.0); say_t = 99.0
+	_show(_title(game.stage), world.airbase.film_sub()); set_fade(0.0, 0.0); say_t = 99.0
 	if veil != null: veil.color = Color.BLACK; veil.visible = true; say.text = ""; say.visible = true
 func _final(dt: float) -> void:
 	if final_film == null:
-		final_film = FinalFilm.new(); final_film.phone = touch; final_film.flash_k = 0.4 if bool(Store.settings.get("flashLess", false)) else 1.0; final_film.shake_k = player.shake_k * player.calm_k
+		final_film = world.airbase.film(); final_film.phone = touch; final_film.flash_k = 0.4 if bool(Store.settings.get("flashLess", false)) else 1.0; final_film.shake_k = player.shake_k * player.calm_k
 		get_parent().add_child(final_film); final_film.begin(world.airbase, cam, player)
 		if veil != null: veil.add_child(final_film.lens)
 	var over := final_film.step(dt); _film_screen(dt, final_film.black, final_film.white, final_film.line)

@@ -3,6 +3,7 @@ extends Node
 ## xvfb-run -a -s "-screen 0 1600x900x24" godot --rendering-driver vulkan --resolution 1600x900 --path godot res://tests/final_show.tscn -- --out=<dir> --cams=seat,left
 ## --film=<s,s,…>: the opening film (FinalFilm) as it is on the screen at those seconds (--touch: a phone's), with what it costs a frame
 ## --cam=x,y,z,x,y,z,fov  --strike=0..1 (how far the bombing has got) --down=tower,fuel (what is destroyed) --nogun (no gun drawn, nor the men at them) --time
+## --stage=30: 최종장2's coast at night (Coast, (다음 버전)), with --flares=x,y,z,power,age;… hung over it and --tide=<s> (its clock), --day=0..1, --lit=x,y,z,power;… (what else burns)
 ## --stage=26: the base to be walked instead, which no stage has now (Field, Store.ST_FIELD).  --spots=name:x,y,z,x,y,z,fov;… (as many cameras as you like in one run)  --gfx=high (the 그래픽 setting: Store.CHOICES)
 ## --tarps (the guns not bought yet under their tarpaulins, also with --nogun)  --pulled=0..1 (how far these have been pulled off)
 const VIEWS := {
@@ -40,6 +41,9 @@ func _go() -> void:
 	for q: String in (args.get("burst", "") as String).split(";", false): var v := q.split_floats(","); ab.boom.burst(Vector3(v[0], v[1], v[2]), Vector3(-20, 0, 0), v[3] if v.size() > 3 else 1.0)
 	if args.has("after"): for i in int(float(args.after) / 0.02): ab.boom.step(0.02)
 	if args.has("parade"): _parade(ab, main.world.style)
+	if ab is Coast:
+		ab.night.tide = float(args.get("tide", "40")); ab.night.day = float(args.get("day", "0"))
+		for q: String in (args.get("flares", "") as String).split(";", false): var v := q.split_floats(","); ab.night.pop(Vector3(v[0], v[1], v[2]), v[3] if v.size() > 3 else 1.0, v[4] if v.size() > 4 else 8.0)
 	var cam: Camera3D = main.cam; cam.far = 3000.0; var list: Array = []
 	if args.has("cam"): list.push_back(["cam", Array((args.cam as String).split_floats(","))])
 	for q: String in (args.get("spots", "") as String).split(";", false): var w := q.split(":"); list.push_back([w[0], Array(w[1].split_floats(","))])
@@ -47,6 +51,9 @@ func _go() -> void:
 	for c: Array in list:
 		var v: Array = c[1]; cam.fov = v[6]; cam.look_at_from_position(Vector3(v[0], v[1], v[2]), Vector3(v[3], v[4], v[5])); main.player.pos = cam.position
 		for i in 3:
+			if ab is Coast:
+				for q: String in (args.get("lit", "") as String).split(";", false): var u := q.split_floats(","); ab.night.burn("lit" + q, Vector3(u[0], u[1], u[2]), u[3] * NightSky.FLARE)
+				ab.night.step(0.05 if i == 0 else 0.0); ab.night._shade = 1.0
 			main.world.update_world(0.016, 1.0 + i * 0.016, cam.position.x, cam.position.z)
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw

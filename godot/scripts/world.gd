@@ -110,6 +110,10 @@ const STAGE_STYLE := {
 	# (Store.ST_FIELD, 1.110.0) the same morning, the same base, on foot in it (Field); its live shadow reaches further
 	26: {"day": true, "airbase": true, "field": true, "fog": [0.705, 0.760, 0.812], "density": 0.00080, "horizon": [0.60, 0.68, 0.74], "zenith": [0.13, 0.25, 0.46], "glow": [0.10, 0.08, 0.05], "hemi": ["bcd3ee", "6d6852", 0.92], "moon": ["ffe2bb", 2.05], "exposure": 0.95,
 		"lamp": ["ffffff", 0.0], "seed": 241, "sunOff": [80.66, 40.67, -42.89], "shadowFar": 72.0, "near": 0.06, "far": 3000.0, "ao": [0.55, 0.9, 34.0, 40.0, 0.45]},   # (ao weaker than elsewhere: what stands still has its shade baked)
+	# 최종장2, the bluff over the night sea ((다음 버전), the owner's: "발칸 야간사격"): snow clouds, no moon; what lights it is what burns
+	# there (NightSky, through lit_by and haze_to: hemi, moon and fog here are only what it begins from). stand: the shadows fall on a hilltop
+	30: {"airbase": true, "coast": true, "fog": [0.020, 0.026, 0.036], "density": 0.00062, "horizon": [0.030, 0.038, 0.050], "zenith": [0.012, 0.016, 0.024], "glow": [0.0, 0.0, 0.0], "hemi": ["2a3442", "14130f", 0.35], "moon": ["ffd9a0", 0.0], "exposure": 1.0,
+		"lamp": ["ff3b22", 0.0], "seed": 251, "sunOff": [-30.0, 60.0, -90.0], "stand": 15.0, "shadowFar": 60.0, "near": 0.06, "far": 3000.0, "ao": [0.55, 0.9, 34.0, 40.0, 0.45]},
 	# inside the spaceship: gold and brass in warm lamplight (1.107.0, the owner's corridor; until then dark plating in a cold blue-white
 	# light). These light what moves there and the crates; the ship itself is lit by its own maps (ShipArt)
 	4: {"indoor": true, "ship": true, "fog": [0.030, 0.017, 0.007], "density": 0.0075, "zenith": [0.004, 0.006, 0.012], "glow": [0.02, 0.03, 0.05], "hemi": ["dcb27c", "5a3c22", 0.85], "moon": ["ffe6c0", 0.75], "lamp": ["ffc478", 1.5],
@@ -701,6 +705,7 @@ static func forget_textures(keep: String) -> void:
 	if keep != "safari": Safari._tx.clear()
 	if keep != "ship": Ship._tx.clear(); ShipArt.forget()
 	if keep != "korea": KoreaArt.forget()
+	if keep != "airbase": CoastArt.forget()
 	if keep != "palace": PalaceArt.forget()
 
 func dispose() -> void:
@@ -718,7 +723,11 @@ func dispose() -> void:
 ## the stage's fog, its colour as shown (`fogc`) and its density: the fog layer over everything solid, Godot's own for what is
 ## see-through, and the globals Forward+'s see-through layers read
 func _set_fog(fogc: Vector3, density: float) -> void:
-	var e: float = style.get("exposure", 1.15); var fog_scene := Gfx.scene_for(fogc, e)   # (three.js mixed the fog colour into the finished picture; this scene colour tone maps to it)
+	_fog_to(fogc, Gfx.scene_for(fogc, style.get("exposure", 1.15)), density)   # (three.js mixed the fog colour into the finished picture; this scene colour tone maps to it)
+## the same from the scene's side: 최종장2's haze, which takes the colour of what burns in it, some ten times a second (NightSky, (다음 버전))
+func haze_to(fog_scene: Vector3, density: float) -> void: _fog_to(Gfx.display(fog_scene, style.get("exposure", 1.15)), fog_scene, density)
+func _fog_to(fogc: Vector3, fog_scene: Vector3, density: float) -> void:
+	var e: float = style.get("exposure", 1.15)
 	fog_mat.set_shader_parameter("col", Gfx.albedo_of(fog_scene)); fog_mat.set_shader_parameter("density", 0.0 if Gfx.fplus and style.get("airbase", false) else density)   # (the final chapter's things mix it in themselves there: AirbaseArt.HAZE_GLSL)
 	fog_mat.set_shader_parameter("disp", fogc); fog_mat.set_shader_parameter("exposure", Gfx.exposure(e))   # (Forward+: mixed as shown)
 	env.fog_light_color = Color(fog_scene.x, fog_scene.y, fog_scene.z).linear_to_srgb(); env.fog_depth_end = sqrt(3.0) / density
@@ -764,7 +773,7 @@ func _light(S: Dictionary, U: bool) -> void:
 	env.ambient_light_color = lin(Color((hs.r + hg.r) / 2, (hs.g + hg.g) / 2, (hs.b + hg.b) / 2)); env.ambient_light_energy = hi
 	var half := lin(Color((hs.r - hg.r) / 2, (hs.g - hg.g) / 2, (hs.b - hg.b) / 2))
 	hemi_up.light_color = half; hemi_dn.light_color = half; hemi_up.light_energy = hi; hemi_dn.light_energy = hi
-	moon.light_color = lin(S.moon[0]); moon.light_energy = S.moon[1]
+	moon.light_color = lin(S.moon[0]); moon.light_energy = S.moon[1]; moon.visible = true; moon.shadow_opacity = 1.0; moon.light_cull_mask = 0xFFFFFFFF ^ (1 << (NightLook.FLYER - 1)) if S.get("coast", false) else 0xFFFFFFFF
 	var off: Array = S.get("sunOff", [-30, 50, -20])
 	moon.look_at_from_position(Vector3(off[0], off[1], off[2]), Vector3.ZERO, Vector3.UP)
 	# the shadow layer works the light out as the browser game does: colour numbers as linear, times the intensity
@@ -778,6 +787,19 @@ func _light(S: Dictionary, U: bool) -> void:
 		fill.light_color = lin(fc); fill.light_energy = S.fill[1]; fill.light_specular = 1.0; fill.look_at_from_position(Vector3(fo[0], fo[1], fo[2]), Vector3.ZERO, Vector3.UP)
 		_shade_set("fill_col", Vector3(fc.r, fc.g, fc.b) * float(S.fill[1])); _shade_set("fill_dir", Vector3(fo[0], fo[1], fo[2]).normalized())
 	else: _shade_set("fill_col", Vector3.ZERO)
+
+## the stage's lamps as the night's lights have them just now (최종장2, NightSky, each step; (다음 버전)): the first of them, `off` away and `key`
+## bright (raw linear numbers: lin() makes the colour whose decoded value they are), its shadows `shade` dark; what comes from above and from below
+var _shadow_way := Vector3.ZERO
+func lit_by(off: Vector3, key: Vector3, shade: float, up: Vector3, down: Vector3) -> void:
+	var k := maxf(key.x, maxf(key.y, key.z)); moon.visible = k > 1e-4; var d := off.normalized()
+	if absf(d.y) > 0.99: d = Vector3(0.1, 0.99, 0.0).normalized()
+	if d.angle_to(_shadow_way) > (0.02 if moon_shadow.calm else 0.002): _shadow_way = d; _shadow_off = [d.x * 100.0, d.y * 100.0, d.z * 100.0]      # (in steps where its picture is drawn only when something has changed: MoonShadow.calm)
+	if moon.visible: moon.light_color = lin(Color(key.x / k, key.y / k, key.z / k)); moon.light_energy = k; moon.look_at_from_position(d * 100.0, Vector3.ZERO, Vector3.UP); moon.shadow_opacity = shade
+	var a := (up + down) * 0.5; var h := ((up - down) * 0.5).max(Vector3.ZERO); env.ambient_light_color = lin(Color(a.x, a.y, a.z)); env.ambient_light_energy = 1.0
+	for l: DirectionalLight3D in [hemi_up, hemi_dn]: l.light_color = lin(Color(h.x, h.y, h.z)); l.light_energy = 1.0
+	if Gfx.fplus: return
+	_shade_set("moon_col", key); _shade_set("moon_dir", d); _shade_set("hemi_sky", up); _shade_set("hemi_ground", down); _shade_set("strength", shade)
 
 ## the stage lit otherwise as it stands (stage 8's evening and night, 1.117.0): what `over` has instead of the stage's own
 func relight(over: Dictionary) -> void:
@@ -860,7 +882,8 @@ func _build_stage(stage: int) -> void:
 	if S.get("ruins", false):   # (2-2: the storm over the city, no sun in it either)
 		dome.material_override = RuinsArt.sky(S); sun_spr.visible = false; ruins = Ruins.new(); ruins.build(self, G, S); return
 	if S.get("airbase", false):   # (최종장1: the painted morning, the sun in it)
-		dome.material_override = AirbaseArt.sky(S); sun_spr.visible = false
+		var dark: bool = S.get("coast", false); dome.material_override = CoastArt.sky() if dark else AirbaseArt.sky(S); sun_spr.visible = false
+		if dark: (get_node("Night") as Node3D).visible = false; airbase = Coast.new(); airbase.build(self, G, S); return   # (최종장2: the bluff over the night sea, (다음 버전))
 		if S.get("field", false): field = Field.new(); field.build(self, G, S); return   # (on foot in it)
 		airbase = Airbase.new(); airbase.build(self, G, S); return
 	if S.get("palace", false): palace = Palace.new(); palace.build(self, G, S); return   # (8-1: 700 m each way, 1.117.0)
@@ -1124,7 +1147,7 @@ func damage_crate(c: Dictionary, dmg: float, _at: Vector3) -> void:
 	if on_crate.is_valid(): on_crate.call(c)
 
 func update_world(dt: float, t: float, px: float, pz: float) -> void:
-	moon_shadow.place(px, pz, _shadow_off)   # the shadow box goes with the player, as the browser game's
+	moon_shadow.place(px, pz, _shadow_off, float(style.get("stand", 0.0)))   # the shadow box goes with the player, as the browser game's
 	_lamp_t -= dt
 	if _lamp_t <= 0.0:   # the six lights go to the six nearest lamps (stage 1: ten, every 0.32 s, as the owner's file)
 		_lamp_t = 0.32 if _ultra_on else 0.35

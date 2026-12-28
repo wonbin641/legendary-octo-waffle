@@ -36,6 +36,8 @@ var banner_quit := false; var banner_age := 0.0; var banner_out := 0.35   # the 
 var seg_n := 0; var seg_t := 0.0   # the kill track: its cells full as last seen, and the flash of the one just filled (1.71.0)
 var realm := RealmHud.new()   # stage 6's team battles: their own screen (scripts/realmhud.gd)
 var duel := DuelHud.new()     # stage 1-3's duel: its part of the screen (scripts/duelhud.gd, 1.107.0)
+var night := NightHud.new()   # 최종장2's, the same with the night's own: the radio, the bearings, the clock, the flares ((다음 버전))
+func at_gun() -> FinalHud: return night if m != null and m.world != null and m.world.airbase is Coast else final
 var final := FinalHud.new()   # 최종장1's, from the Vulcan's seat and on your feet beside it (scripts/final/finalhud.gd, 1.110.0)
 
 func _init() -> void:
@@ -332,7 +334,7 @@ func draw(ci) -> void:
 	if g.tm != null and g.tm.key == "freeze" and str(g.tm.mode.phase) in ["open", "look"]: _glow(ci, "watch", 0.6 + 0.4 * sin(t * 5.0))
 	if g.stage == Store.ST_TOY_LIVING and LivingFoes.blind > 0.0: _blind(ci, s)   # (5-3: a ballerina's mirror in your eyes)
 	var fin: bool = g.world != null and g.world.airbase != null and g.world.airbase.raid != null and g.rm == null   # (최종장1: what is in the air marked, from the gun's seat and on your feet, 1.110.0)
-	if fin: final.sight(self, ci, s, c, touch)
+	if fin: at_gun().sight(self, ci, s, c, touch)
 	if pl.seat == null: _scope_and_cross(ci, s, c, W, guns, pl)
 	_dmgdir(ci, c, pl); _warded(ci, c, pl); _slipped(ci, c, pl, toy_on); _resisted(ci, c, toy_on)
 	if g.tm != null: _friends(ci, g)
@@ -402,7 +404,7 @@ func draw(ci) -> void:
 	if g.rm != null: realm.draw(self, ci, s, c, touch); return   # (a realm battle: its own screen from here)
 	var kin := slide_k(in_t)   # (1.71.0: the HUD slides in from its edges as the fight starts)
 	if fin:   # (최종장1: its own box, radar and guns; on your feet your health and your own gun as everywhere, 1.110.0)
-		final.draw(self, ci, s, c, touch, kin)
+		at_gun().draw(self, ci, s, c, touch, kin)
 		if pl.seat != null or touch: return
 	# ---- the box at the top ----
 	if kin < 1.0 and not fin: ci.draw_set_transform(Vector2(0.0, -(1.0 - kin) * 90.0))

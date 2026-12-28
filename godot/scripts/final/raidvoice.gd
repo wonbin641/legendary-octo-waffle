@@ -12,9 +12,10 @@ const GUN := 0.62         # the gun is on nearly all the time: under what goes o
 const NEXT := 0.40        # another gun of the ridge, ten metres from you
 const BUZZ := {"dart": ["f1_buzz", 0.75, 1.0], "cross": ["f1_buzz", 0.66, 1.26], "hexa": ["drone_hum", 0.90, 0.92]}   # each drone's loop, how loud, how high (four of them a hundred metres off: a little under your gun)
 const DIVE := 1.4         # ...and one that comes down on you, as loud as the gun by the time it is there
-const BIG := {"an2": "a2", "s9": "s9", "s4": "s4"}
+const BIG := {"an2": "a2", "s9": "s9", "s4": "s4", "jet": "s4"}      # (jet: 최종장2's, (다음 버전): the same kind of engine, with f3_jet as it goes over)
 var raid
 var _late: Array = []     # [when, name, gain, at]: on their way
+var bed := "f1_amb"; var more: Array = []      # what is heard all the time; what else is read in before the fight (NightRaid)
 var _on := false; var _fired := 0.0; var _jet = null; var _who: Array = [null, null, null, null]; var _pit: Array = [1.0, 1.0, 1.0, 1.0]; var _low := 0; var t := 0.0
 
 ## a place to play it at that is as loud as it would be from there out here, and on the same side (Snd.place reckons in rooms)
@@ -29,7 +30,7 @@ func warm() -> void:
 	var loops: Array = ["f1_buzz", "drone_hum"]
 	for k: String in BIG: loops.append_array(JetVoice.KINDS[BIG[k]].loops)
 	Snd.rounds_ready(loops)
-	for n: String in FIGHT:
+	for n: String in FIGHT + more:
 		for st: AudioStream in Snd.takes(n):
 			if OS.has_feature("web") and not AudioServer.is_stream_registered_as_sample(st): AudioServer.register_stream_as_sample(st)
 
@@ -47,7 +48,7 @@ func _now(name: String, gain: float, at: Vector3) -> void:
 func here(name: String, gain: float) -> void: Snd.play(name, gain, null, true)
 
 func step(dt: float) -> void:
-	come(dt); Snd.loop("f1_amb", 0.6); var s: Flak = raid.seat; var on: bool = s.on and s.firing and s.spun > 0.55
+	come(dt); Snd.loop(bed, 0.6); var s: Flak = raid.seat; var on: bool = s.on and s.firing and s.spun > 0.55
 	if on: _fired += dt; Snd.loop("f1_gun", GUN, 1.0 - 0.03 * s.heat)
 	elif _on: Snd.loop("f1_gun", 0.0); if _fired > 0.06: here("f1_gun_end", 0.42); _fired = 0.0
 	_on = on; var w := maxf(s.spun * 0.45, minf(1.0, absf(s.turn_v) / Flak.SLEW) * 0.32) if s.on else 0.0; Snd.loop("f1_spin", w if w > 0.02 else 0.0, 0.62 + 0.45 * s.spun + 0.10 * minf(1.0, absf(s.turn_v)))
@@ -98,8 +99,8 @@ func _sky(dt: float) -> void:
 
 ## nothing goes on: a pause, the fall, the screen after it (what hums stops by itself when it is not asked for)
 func hush() -> void:
-	for n: String in ["f1_gun", "f1_gun2", "f1_spin", "f1_amb"]: Snd.loop(n, 0.0)
+	for n: String in ["f1_gun", "f1_gun2", "f1_spin", bed]: Snd.loop(n, 0.0)
 	_seen.fill(false)
 	_on = false; _fired = 0.0
-func gone() -> void: hush(); _late.clear(); _who = [null, null, null, null]; _jet = null; Snd.hush("f1_"); raid = null
+func gone() -> void: hush(); _late.clear(); _who = [null, null, null, null]; _jet = null; Snd.hush("f1_"); Snd.hush("f3_"); raid = null
 func begin() -> void: _late.clear(); _on = false; _fired = 0.0; _jet = null; _who = [null, null, null, null]; _low = 0; Snd.hum_ready()

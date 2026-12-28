@@ -79,27 +79,11 @@ func _ground() -> void:
 func _land_at(p: Vector2) -> Vector3: return Vector3(p.x, -9.0 if p.y - AirbaseArt.shore(p.x) < 64.0 else 0.0, p.y)
 
 # ---------------- what stands on it ----------------
-func _near() -> float: return 0.6 if FieldArt.low() else 1.0
-## what is drawn only so far, or only from so far on: `far` metres and `more` besides, the first of them less at 낮음 (regrade)
-var _reach: Array = []
-func _upto(mi: GeometryInstance3D, far: float, more: float, from := false) -> void:
-	_reach.push_back([mi, far, more, from]); var d := far * _near() + more
-	if from: mi.visibility_range_begin = d
-	else: mi.visibility_range_end = d
 ## the ladder's step changed while the place stands (World.gfx_apply): the grass that belongs to it, and how far its things are drawn
 var _grade := -1
 func regrade() -> void:
 	if _grade < 0 or FieldArt.grade() == _grade: super.regrade(); return
-	_grade = FieldArt.grade(); var old := _reach; _reach = []
-	for q: Array in old: _upto(q[0], q[1], q[2], q[3])
-	_grass(); super.regrade()
-func _mesh(mesh: Mesh, m: Material, name: String) -> MeshInstance3D:
-	var mi := MeshInstance3D.new(); mi.mesh = mesh; mi.material_override = m; mi.name = name; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; G.add_child(mi); return mi
-## a stand-in that is never seen itself and casts the shadow of what is drawn, or not drawn, in its place
-func _shade_of(mesh: Mesh, m: Material, name: String) -> MeshInstance3D:
-	var mi := _mesh(mesh, m, name + "_shade"); mi.layers = Gfx.stand_layers(true)      # (the light renderer's shadow picture is an ordinary camera's: it draws nothing that only throws shadows)
-	if Gfx.fplus: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-	return mi
+	_grade = FieldArt.grade(); _again(); _grass(); super.regrade()
 func _meshes() -> void:
 	stone = FieldArt.stone(); stone_in = FieldArt.stone(true); var pairs := {}
 	for e: Dictionary in plan.meshes:
@@ -189,15 +173,6 @@ func _woods() -> void:
 		for q: Array in row: mid += Vector3(q[0], 0, q[1]) / row.size()
 		for i in row.size(): var q: Array = row[i]; hm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, q[2]).scaled(Vector3.ONE * float(q[4])), Vector3(q[0], land.y(q[0], q[1]), q[1]) - mid))
 		var hi := MultiMeshInstance3D.new(); hi.multimesh = hm; hi.material_override = m; hi.name = "Hedge_" + z; hi.position = mid; G.add_child(hi); MoonShadow.caster(hi)
-## two pictures of a tree across one another: its shadow, where that must cost little
-func _crossed(k: int) -> ArrayMesh:
-	var vs := PackedVector3Array(); var uv := PackedVector2Array(); var ns := PackedVector3Array(); var ix := PackedInt32Array()
-	for i in 2:
-		var s := Vector3(0.25, 0, 0) if i == 0 else Vector3(0, 0, 0.25)
-		for q: Array in [[-1.0, 0.0], [1.0, 0.0], [1.0, 1.0], [-1.0, 1.0]]: vs.push_back(s * q[0] + Vector3(0, q[1] - 0.012, 0)); uv.push_back(Vector2((k + q[0] * 0.49 + 0.5) / 6.0, (1.0 - q[1]) * 0.5)); ns.push_back(Vector3.UP)
-		ix.append_array([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3])
-	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = vs; a[Mesh.ARRAY_NORMAL] = ns; a[Mesh.ARRAY_TEX_UV] = uv; a[Mesh.ARRAY_INDEX] = ix
-	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); return m
 ## those outside the fence: [at, height, kind, tint, flip, whether it has a near one]
 func _far_trees() -> Array:
 	return _tree_list().filter(func(q: Array) -> bool: var p: Vector3 = q[0]; return absf(p.x) > 181.0 or p.z > 176.0 or p.z < -200.0).map(func(q: Array) -> Array: return q + [false])

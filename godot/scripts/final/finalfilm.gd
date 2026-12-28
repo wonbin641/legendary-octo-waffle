@@ -68,21 +68,30 @@ var _saved: Array = []; var _shake := 0.0; var _clock := 0.0; var _view := Trans
 var _big: MultiMesh; var _small: MultiMesh; var _bombs: MultiMesh; var _swarm: Array = []; var _sw: Array = []; var _helmet: MeshInstance3D; var _voice: JetVoice; var _rain: Array = []; var _ring: AudioStreamPlayer
 const NONE := Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), Vector3.ZERO)
 
-func begin(a: Airbase, c: Camera3D, p: Player) -> void:   # (phone, flash_k and shake_k set before it)
+## (another place's film has shots and cuts of its own: NightFilm)
+func shots() -> Array: return SHOTS
+func cuts() -> Array: return CUTS
+## the camera borrowed, the glass before it made
+func borrow(a: Airbase, c: Camera3D, p: Player) -> void:
 	name = "FinalFilm"; ab = a; gun = a.raid.seat.gun.rig; beside = a.raid.seat.gun.at.x; cam = c; player = p; fov0 = c.fov; R.seed = 2310
 	for k: String in ["fov", "near", "far", "global_transform"]: _saved.push_back([k, c.get(k)])
 	lens = ColorRect.new(); lens.name = "Lens"; lens.mouse_filter = Control.MOUSE_FILTER_IGNORE; lens.set_anchors_preset(Control.PRESET_FULL_RECT); var sh := Shader.new(); sh.code = LENS; lmat = ShaderMaterial.new(); lmat.shader = sh; lens.material = lmat; lens.visible = false
+func begin(a: Airbase, c: Camera3D, p: Player) -> void:   # (phone, flash_k and shake_k set before it)
+	borrow(a, c, p)
 	for b: Array in Airbase.BOMBS: _rain.push_back([lerpf(RAIN[0], RAIN[1], b[0]), b[1], b[2], b[3], true])
 	for i in MORE.size():
 		if not phone or i % 2 == 0: _rain.push_back(MORE[i] + [false])
 	_rain.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0]); if ab.men != null: ab.men.show(false)      # (the ridge's other men come after it)
 
-## everything as it was before it, but for the base: bombed, as the fight has it
-func end() -> void:
+## the camera given back as it was
+func give_back() -> void:
 	for s: Array in _saved:
 		if is_instance_valid(cam): cam.set(s[0], s[1])
 	_saved.clear(); over = true; Snd.sfx_lowpass(20000.0)
 	if is_instance_valid(_ring): _ring.stop()
+## everything as it was before it, but for the base: bombed, as the fight has it
+func end() -> void:
+	give_back()
 	if ab != null:
 		ab.strike(1.0, maxf(0.0, 16.0 - maxf(0.0, t - RAIN[0]))); gun.turn = 0.0; gun.elev = 0.0; gun.spin = 0.0; gun.pose(); ab.crew.glasses = false; ab.crew.aiming = true; ab.crew.spot = Vector3.INF
 		if t < CUTS[-1]: ab.boom.quiet()      # (left in the middle: no bomb of its goes on going off)
@@ -144,13 +153,16 @@ func step(dt: float) -> bool:
 	if _made < 7: _made += 1; _prepare(); return false
 	var was := t; t += dt; _clock += dt
 	if shot < 0: _cut_to(0)
-	while shot + 1 < SHOTS.size() and t >= float(SHOTS[shot + 1].a): _cut_to(shot + 1)
-	if t >= CUTS[-1]: black = 1.0; over = true; return true
-	var S: Dictionary = SHOTS[shot]; ab.boom.step(dt); ab.raid.voice.come(dt); ab.t += dt
+	while shot + 1 < shots().size() and t >= float(shots()[shot + 1].a): _cut_to(shot + 1)
+	if t >= float(cuts()[-1]): black = 1.0; over = true; return true
+	_go(shots()[shot], was, dt); return false
+## what goes on in it from `was` to now
+func _go(S: Dictionary, was: float, dt: float) -> void:
+	ab.boom.step(dt); ab.raid.voice.come(dt); ab.t += dt
 	if t > RAIN[0]: ab.strike((t - RAIN[0]) / (RAIN[1] - RAIN[0]))
 	_events(was, t); _camera(S, dt); _fleet(S, dt); _falling(); _screen(S)
 	if shot >= SHOTS.size() - 1: _drones(dt)
-	ab.crew.tick(dt); return false
+	ab.crew.tick(dt)
 ## straight to a moment of it, everything before it done (for a picture)
 func seek(at: float, dt := 1.0 / 30.0) -> void:
 	while (t < at or _made < 7) and not over: step(dt)
@@ -204,7 +216,8 @@ static func _mix(K: Array, at: float, mine := 0.0) -> Variant:
 		if three: v += (q[1] as Vector3) * float(q[0])
 		else: s += (float(q[1]) if float(q[1]) >= 0.0 else mine) * float(q[0])
 	return v if three else s
-func _camera(S: Dictionary, dt: float) -> void:
+## the camera where the shot has it, held by hand, shaken: [its eye, what it looks at]
+func _frame(S: Dictionary, dt: float) -> Array:
 	var eye: Vector3 = _mix(S.eye, t); var to: Vector3 = _mix(S.to, t); var fov: float = _mix(S.fov, t, fov0); var roll: float = _mix(S.roll, t) if S.has("roll") else 0.0
 	match str(S.in):
 		"base": eye = AirbaseArt.A(eye.x, eye.z, eye.y); to = AirbaseArt.A(to.x, to.z, to.y)
@@ -219,7 +232,9 @@ func _camera(S: Dictionary, dt: float) -> void:
 	# held by hand; and shaken
 	var h: float = float(S.get("hand", 0.2)) * lerpf(0.35, 1.0, shake_k) * deg_to_rad(1.0); var c := _clock; _shake = move_toward(_shake, 0.0, dt * 1.35); var s := _shake * _shake * shake_k
 	B = B * Basis.from_euler(Vector3(h * (sin(c * 1.7) + 0.5 * sin(c * 4.1 + 1.0)) + s * 0.045 * sin(c * 47.0), h * (sin(c * 1.3 + 2.0) + 0.5 * sin(c * 3.3)) + s * 0.045 * sin(c * 41.0 + 1.0), s * 0.05 * sin(c * 37.0 + 2.0)))
-	cam.global_transform = Transform3D(B, eye + Vector3(sin(c * 53.0), sin(c * 61.0 + 1.0), sin(c * 47.0 + 2.0)) * s * 0.10)
+	cam.global_transform = Transform3D(B, eye + Vector3(sin(c * 53.0), sin(c * 61.0 + 1.0), sin(c * 47.0 + 2.0)) * s * 0.10); return [eye, to]
+func _camera(S: Dictionary, dt: float) -> void:
+	var A := _frame(S, dt); var eye: Vector3 = A[0]; var to: Vector3 = A[1]
 	if str(S.in) == "you" and shot == SHOTS.size() - 1:      # (the gun turns with his eye, as it will in the fight)
 		var d := to - eye; gun.turn = lerpf(gun.turn, rad_to_deg(atan2(-d.x, -d.z)) * smoothstep(26.6, 27.2, t), 1.0 - exp(-dt * 7.0)); gun.elev = lerpf(gun.elev, rad_to_deg(asin(clampf(d.normalized().y, -0.1, 0.9))) * smoothstep(26.6, 27.2, t), 1.0 - exp(-dt * 7.0)); gun.pose()
 	if _helmet.visible:
