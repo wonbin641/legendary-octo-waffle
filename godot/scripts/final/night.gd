@@ -107,7 +107,7 @@ func _tell(dt: float) -> void:
 	var n := at.size()
 	while at.size() < CoastArt.MOST: at.push_back(Vector3(0, -1e4, 0)); col.push_back(Vector3.ZERO)
 	var there := maxf(sum.x, maxf(sum.y, sum.z)); used = move_toward(used, clampf(1.0 - there / DARK_AT, 0.0, 1.0), dt / (DARK_T if there < DARK_AT * (1.0 - used) else 0.35))
-	var dawn := Vector3(0.105, 0.125, 0.165) * day; up = SKY * lerpf(1.0, DARK, used) * (1.0 - day) + dawn + glow
+	var dawn := Vector3(0.185, 0.215, 0.275) * day; up = SKY * lerpf(1.0, DARK, used) * (1.0 - day) + dawn + glow
 	CoastArt.tell("l_at", at); CoastArt.tell("l_col", col); CoastArt.tell("l_n", n); CoastArt.tell("sky_now", up); CoastArt.tell("lamp_now", LAMP * (1.0 - 0.8 * day)); CoastArt.tell("back_now", sum); CoastArt.tell("tide", tide); CoastArt.tell("day", day); CoastArt.tell("much", much)
 	CoastArt.tell("dawn_now", Vector3(0.42, 0.17, 0.06) * day)
 	coast.boom.lights(at, col, n, up)

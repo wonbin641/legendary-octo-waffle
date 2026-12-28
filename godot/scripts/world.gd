@@ -812,7 +812,7 @@ func _build_stage(stage: int) -> void:
 	dispose(); built = stage; hooks.clear()
 	var key := Store.map_of(stage)
 	var S: Dictionary = BROWSER_DOCKS[key] if browser_docks and BROWSER_DOCKS.has(key) else STAGE_STYLE[key]; style = S   # (4-2 and 4-3: 4-1's ship)
-	forget_textures(stage_kind(stage)); far_now = 1700.0 if S.get("palace", false) else (2300.0 if S.get("korea", false) else FAR)
+	forget_textures(stage_kind(stage)); far_now = float(S.get("far", 1700.0 if S.get("palace", false) else (2300.0 if S.get("korea", false) else FAR)))      # (the last chapter says its own, 3 km: since 1.117.0 it had been drawn to 640 m only)
 	var U: bool = S.get("ultra", false); _ultra_on = U   # (1.82.0: stage 1 as the owner's file draws it, YardUltra; 1-1 and 1-2 too since 1.83.0)
 	var snow := YardUltra.snowy(S)   # (its mood: stage 1's snowy night, or 1-1's and 1-2's plain night, 1.85.0)
 	if snow and U and prints == null: prints = BootPrints.new(); add_child(prints)

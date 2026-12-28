@@ -43,7 +43,7 @@ const KEEP_SEEN := 1.3
 class Flyer:
 	var kind := ""; var K: Dictionary; var at := Vector3.ZERO; var vel := Vector3.ZERO; var b := Basis.IDENTITY; var hp := 1.0; var top := 1.0; var r := 1.0; var weight := 0.0
 	var live := true; var gone := false; var counts := false; var heavy := false; var t := 0.0; var state := ""; var st := 0.0; var goal = null; var goal_at := Vector3.ZERO; var at_you := false
-	var alt := 80.0; var ph := 0.0; var flash := 0.0; var roll := 0.0; var rig = null; var round = null; var n := 0; var side := 1.0; var path := PackedVector3Array(); var smoke := 0.0; var fade := 1.0; var burst := 0.0; var voice: JetVoice = null; var shown := KEEP_SEEN; var grp := 0      # (shown: how long it stays seen yet, NightRaid; grp: which party it came in)
+	var alt := 80.0; var ph := 0.0; var flash := 0.0; var roll := 0.0; var rig = null; var round = null; var n := 0; var side := 1.0; var path := PackedVector3Array(); var smoke := 0.0; var fade := 1.0; var burst := 0.0; var voice: JetVoice = null; var shown := KEEP_SEEN; var grp := 0; var lit := 0.0      # (lit: how much of the night's lights is on it; shown: how long it stays seen yet, NightRaid; grp: which party it came in)
 	var id := 0; var you := 0; var off := Vector3.ZERO; var due := 0.0; var due_at := Vector3.ZERO; var told := ""; var missed := 0      # (협동, CrewRaid: its number; the one of us it goes for; how far it is from where the host has it; it has struck there, where, and how long it may still take here; another state heard of it; so often not among the host's)
 	func go(s: String) -> void: state = s; st = 0.0
 	# (asked by a rocket in your own hands as a Foe is: Guns.rocket_lock, Proj)
@@ -545,6 +545,8 @@ func heard(what: String, m: Mount) -> void:
 # ---------------- drawn ----------------
 ## what is far off is drawn somewhat bigger than it is, so that you can see it (2.6 times at 600 m), and is as much easier to hit as
 ## it looks, or nearly (girth)
+## how much brighter than its place's light it is shown (최종장2's night)
+func lift(_f: Flyer) -> float: return 0.0
 func grow(p: Vector3) -> float: return 1.0 + 1.6 * clampf((p.distance_to(player.pos) - 120.0) / 480.0, 0.0, 1.0)
 func girth(f: Flyer) -> float: return f.r * wide * (1.0 if f.heavy else lerpf(1.0, grow(f.at), 0.5)) + 0.35
 func _draw() -> void:
@@ -553,7 +555,7 @@ func _draw() -> void:
 	for f in list:
 		match f.kind:
 			"dart", "cross", "hexa":
-				var x := Transform3D(f.b.scaled(Vector3.ONE * grow(f.at) * (1.15 if f.kind != "hexa" else 1.35)), f.at); crowds[f.kind].put(x, Color(f.flash, 0, 0, 1))
+				var x := Transform3D(f.b.scaled(Vector3.ONE * grow(f.at) * (1.15 if f.kind != "hexa" else 1.35)), f.at); crowds[f.kind].put(x, Color(f.flash, lift(f), 0, 1))
 				for h: Array in (RaidArt.hubs() if f.kind == "hexa" else RaidArt.HUB[f.kind]): D.put(x * Transform3D((Basis(Vector3.RIGHT, PI / 2) if int(h[2]) == 1 else Basis.IDENTITY).scaled(Vector3.ONE * float(h[1])), h[0]))
 				if f.kind == "hexa" and f.burst < 1.2: crowds.bomblet.put(x * Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(0, -0.24, -0.05)), Color(0, 0, 0, 1))
 			"man":

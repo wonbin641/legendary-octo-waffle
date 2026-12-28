@@ -12,6 +12,7 @@ const EVEN := 700.0         # ...falling off by the way, not by its square, and 
 const CHUTE := 9.0; const WIDE := 3.6      # how far over its flare the parachute is, and half how wide (m)
 const TRAIL_T := 26.0       # how long a piece of the smoke is seen (s)
 const N := 20               # flares, burning ones and those whose smoke still hangs there
+const CATCH := 48           # so many of those that fly can catch the light at once
 
 const HEAD := """
 uniform float now = 0.0; uniform float gleam = 1.0; uniform vec3 haze_now = vec3(0.01); uniform vec3 sky_now = vec3(0.03); uniform vec3 l_at[8]; uniform vec3 l_col[8]; uniform int l_n = 0;
@@ -66,7 +67,25 @@ void fragment() {
 	float a = smoothstep(0.24, 0.72, side * 0.62 + (n - 0.42) * 1.15) * vA * 0.62; if (a < 0.004) discard; vec3 c = vec3(0.62, 0.58, 0.53) * vE * (0.75 + 0.5 * n); ALBEDO = albedo_of(mix(haze_now, c, 0.15 + 0.85 * clear_air(vD))); ALPHA = a;
 }
 """
-var star: MultiMesh; var canopy: MultiMesh; var trail: MultiMesh
+## a thing far off that flies in a flare's light: a pale stroke as long as its wings are from here, never thinner than a dot of the
+## screen, so that the eye finds it where its body alone would be less than one. x of its place: half its wings; INSTANCE_CUSTOM: how bright, its own number
+const GLINT := """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, fog_disabled, shadows_disabled, skip_vertex_transform;
+varying vec2 vP; varying flat vec4 vI; varying flat vec2 vL; varying flat float vD;
+%s
+%s
+void vertex() {
+	vI = INSTANCE_CUSTOM; vec3 o = MODEL_MATRIX[3].xyz; vec3 w = MODEL_MATRIX[0].xyz; vec4 a = VIEW_MATRIX * vec4(o - w, 1.0); vec4 b = VIEW_MATRIX * vec4(o + w, 1.0); vec4 c = 0.5 * (a + b); vD = length(c.xyz);
+	float px = -2.0 * c.z / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y); float r = max(px * 0.95, length(w) * 0.045); vec2 to = b.xy - a.xy; float l = 0.5 * length(to); vec2 dir = l > 1e-4 ? to / (2.0 * l) : vec2(1.0, 0.0);
+	vL = vec2(l, r); vP = (UV * 2.0 - 1.0) * vec2(l + r * 2.4, r * 2.4) * step(0.001, vI.x); c.xy += dir * vP.x + vec2(-dir.y, dir.x) * vP.y; VERTEX = c.xyz; NORMAL = vec3(0.0, 0.0, 1.0);
+}
+void fragment() {
+	vec2 q = vec2(max(abs(vP.x) - vL.x, 0.0), vP.y) / vL.y; float hot = pow(max(0.0, sin(now * (1.1 + 0.7 * vI.y) + vI.y * 40.0)), 24.0); float body = 1.0 - 0.45 * smoothstep(0.0, 1.0, abs(vP.x) / max(vL.x, 1e-3));
+	ALBEDO = albedo_of(vec3(1.0, 0.83, 0.56) * exp(-dot(q, q) * 1.1) * body * vI.x * (0.8 + 1.1 * hot * gleam) * clear_air(vD));
+}
+"""
+var star: MultiMesh; var canopy: MultiMesh; var trail: MultiMesh; var glint: MultiMesh
 var mats: Array[ShaderMaterial] = []
 var lamps: Array[OmniLight3D] = []
 var _seen: Array = []      # [flare, its last place, its number, its age, power, since it went out (0: burning)]
@@ -75,12 +94,12 @@ static func forget() -> void: _sh.clear()
 
 func setup(lo: bool) -> void:
 	name = "Night"; var q := QuadMesh.new(); q.size = Vector2(2, 2)
-	trail = _pool(_ribbon(14 if lo else 26), TRAIL, 6); canopy = _pool(_chute(), CANOPY, 0); star = _pool(q, STAR, 11)
+	trail = _pool(_ribbon(14 if lo else 26), TRAIL, 6); canopy = _pool(_chute(), CANOPY, 0); star = _pool(q, STAR, 11); glint = _pool(q, GLINT, 10, CATCH)
 	for i in 4 if lo else CoastArt.MOST:
 		var l := OmniLight3D.new(); l.omni_range = REACH; l.omni_attenuation = 1.0; l.light_cull_mask = 1 << (FLYER - 1); l.shadow_enabled = false; l.visible = false; add_child(l); lamps.push_back(l)
-func _pool(mesh: Mesh, code: String, order: int) -> MultiMesh:
-	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = mesh; mm.instance_count = N; mm.visible_instance_count = 0      # (colours too, all white: with custom data alone the light renderer reads both as nought)
-	for i in N: mm.set_instance_color(i, Color.WHITE)
+func _pool(mesh: Mesh, code: String, order: int, most := N) -> MultiMesh:
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = mesh; mm.instance_count = most; mm.visible_instance_count = 0      # (colours too, all white: with custom data alone the light renderer reads both as nought)
+	for i in most: mm.set_instance_color(i, Color.WHITE)
 	if not _sh.has(code): var s := Shader.new(); s.code = code % [Gfx.ALBEDO_GLSL, HEAD]; _sh[code] = s
 	var m := ShaderMaterial.new(); m.shader = _sh[code]; m.set_shader_parameter("noise_tex", RaceArt.noise_tex()); m.render_priority = order; mats.push_back(m)
 	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = m; mi.custom_aabb = AABB(Vector3(-3000, -100, -3000), Vector3(6000, 1500, 6000)); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.layers = 1 << (Gfx.MAIN_ONLY - 1); add_child(mi); return mm
@@ -134,7 +153,9 @@ func step(night: NightSky, dt: float) -> void:
 	for j in lamps.size():
 		var l := lamps[j]; l.visible = j < night.list.size()
 		if l.visible: var c: Vector3 = night.list[j][1]; var k := maxf(c.x, maxf(c.y, c.z)); l.position = night.list[j][0]; l.light_color = World.lin(Color(c.x / k, c.y / k, c.z / k)); l.light_energy = k / EVEN
-func clear() -> void: _seen.clear()
+func clear() -> void: _seen.clear(); glint.visible_instance_count = 0
+## number i of those that catch the light now, and how many they are
+func caught(i: int, at: Vector3, wing: Vector3, k: float, own: float) -> void: glint.set_instance_transform(i, Transform3D(Basis(wing, Vector3.UP, Vector3.BACK), at)); glint.set_instance_custom_data(i, Color(k, own, 0.0, 1.0))
 
 ## the rounds in the air once more, as the sea shows them: each a red thread in the water, broken by the waves. Every point of a round's streak is
 ## laid where the eye would see it in a flat sea (W = C + (M - C) * C.y / (C.y + y)), a little over the water, stretched as the swell stretches it

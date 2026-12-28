@@ -60,9 +60,11 @@ const GUN_OUT := 9.0; const POST_OUT := 9.0       # s for which a gun that is st
 const MEND := 4.0; const AID := 220.0             # at each new part: what the runway gets back, and you
 const OVER_ALT := 62.0                            # how high what is bound for the runway goes over the guns and the pines
 const BLAZE := 1.1                                # no flash, however near, throws more on the hill than this (a flare at 650 m: 0.3)
+const LIFT := [0.5, 5.0]                           # how much brighter what a flare lights is shown than it is: near by, 850 m off
+const WING := {"dart": 1.3, "cross": 1.0, "hexa": 0.9, "an2": 9.0, "jet": 5.6, "s9": 10.0}      # half its wings (m)
 const ALOFT := 0.22                               # how much of what lights the hill all round gets to what flies out there: from under it is dark
 const TELL_T := 13.0                              # how long the command post's mark stays
-const TRUCKS := [Vector3(-27.5, 15.0, 39.5), Vector3(-10.5, 15.0, 39.5), Vector3(12.5, 15.0, 39.5), Vector3(29.5, 15.0, 39.5)]      # where the 비호 stop, on the road behind (Rescue: their model is still to come)
+const TRUCKS := [Vector3(-70.0, 0.0, 39.5), Vector3(-51.0, 0.0, 39.5), Vector3(55.0, 0.0, 39.5), Vector3(74.0, 0.0, 39.5)]      # where the 비호 stop, on the road behind, two past each end of the guns, so that they fire past them and not through them (Rescue: their model is still to come)
 
 var night: NightSky; var part := -1; var coming: Array = []; var ups: Array = []; var tubes := TUBES; var tube_t := 0.0; var _light := 0
 var calls: Array = []                 # what the command post has told of: {kind, n, deg, dist, v, t, text}: the strip's marks, till each has faded
@@ -224,10 +226,22 @@ func update(dt: float) -> void:
 
 # ---------------- light, and what it shows ----------------
 func seen(f) -> bool: return f.shown > 0.0
+## what a flare lights is seen with the eye alone: the further off, the brighter it is shown for the light that is on it, and as
+## a pale stroke of its wings besides; out of the light nothing is, but for the glow at an AN-2's engine when it is near enough
+func lift(f: Flyer) -> float: return minf(f.lit, 0.45) * lerpf(LIFT[0], LIFT[1], smoothstep(150.0, 850.0, f.at.distance_to(player.pos))) if f.shown > 0.0 else 0.0
+func _draw() -> void:
+	super._draw(); var n := 0; var e := player.pos; var show := night.show
+	for f in list:
+		if f.gone or f.kind == "msl" or f.state == "fall": continue
+		if f.rig != null and f.kind != "jet": f.rig.mat.set_shader_parameter("lift", Vector3(1.0, 0.80, 0.52) * lift(f))
+		if n >= NightLook.CATCH: continue
+		var d: float = f.at.distance_to(e); var k := smoothstep(280.0, 760.0, d) * clampf(f.lit * 3.0, 0.0, 1.0) * clampf(f.shown * 2.0, 0.0, 1.0)
+		if k > 0.01: show.caught(n, f.at, f.b.x * float(WING[f.kind]) * (1.0 if f.heavy else grow(f.at)), k * (0.95 if f.heavy else 0.80), fmod(f.ph, 1.0)); n += 1
+	show.glint.visible_instance_count = n
 func _eyes(dt: float) -> void:
 	var e := seat.you(); var near: float = NEAR_BY[0 if hard else 1]
 	for f in list:
-		var lit: bool = f.kind == "msl" or f.state == "fall" or f.flash > 0.0 or f.at.distance_to(e) < near or night.on(f.at) > (LIT_BIG if f.heavy else LIT) * (1.0 if hard else 0.7)
+		f.lit = night.on(f.at); var lit: bool = f.kind == "msl" or f.state == "fall" or f.flash > 0.0 or f.at.distance_to(e) < near or f.lit > (LIT_BIG if f.heavy else LIT) * (1.0 if hard else 0.7)
 		f.shown = KEEP if lit else maxf(0.0, f.shown - dt)
 ## what burns in the air is a light over the sea: wrecks, missiles, the Singung's round, the jets' tails
 func _glows() -> void:

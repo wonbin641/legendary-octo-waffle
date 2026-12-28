@@ -44,7 +44,7 @@ void fragment() {
 	if (pat == 1) { float c = texture(noise_tex, vO.xy * 0.75 + vO.z * 0.6).b; float e = texture(noise_tex, vO.zy * 1.25 + 0.4 + vO.x).b; base = mix(base, base * vec3(0.52, 0.55, 0.50), smoothstep(0.50, 0.54, c)); base = mix(base, base * vec3(1.42, 1.34, 1.12), smoothstep(0.58, 0.61, e)); base *= 0.86 + 0.28 * b; sp = 0.15; }
 	else if (pat == 3) { base *= 0.90 + 0.2 * a; em = base * 0.42 * clamp(dot(-NORMAL, normalize((VIEW_MATRIX * vec4(sun_dir, 0.0)).xyz)), 0.0, 1.0); sp = 0.1; }
 	else base *= 0.88 + 0.16 * a + 0.10 * b;
-	ALBEDO = albedo_of(base); ROUGHNESS = UV.y; METALLIC = UV.x; SPECULAR = sp; EMISSION = em + vec3(1.0, 0.86, 0.66) * vX.x * 1.6; HAZE
+	ALBEDO = albedo_of(base); ROUGHNESS = UV.y; METALLIC = UV.x; SPECULAR = sp; EMISSION = em + vec3(1.0, 0.86, 0.66) * vX.x * 1.6 + albedo_of(base * vec3(1.0, 0.80, 0.52) * vX.y * step(men, 0.5)); HAZE
 }
 """
 const DISC := """
