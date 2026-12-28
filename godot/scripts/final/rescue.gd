@@ -74,12 +74,12 @@ func _place(_dt: float) -> void:
 func _fire(dt: float) -> void:
 	for i in trucks.size():
 		var q: Dictionary = trucks[i]
-		if q.on != null and (not q.on.live or q.on.gone): q.on = null
+		if q.on != null and (not q.on.live or q.on.gone or not past(i, q.on.at)): q.on = null      # (one that has come behind the battery, as it sees it, is another's)
 		if q.on == null:
 			var best := 9000.0
 			for f in raid.list:
-				if not f.live or trucks.any(func(o: Dictionary) -> bool: return is_same(o.on, f)): continue
-				var d: float = f.at.distance_to(q.at) + (0.0 if past(i, f.at) else 4000.0); if d < best: best = d; q.on = f; q.t = 0.0
+				if not f.live or trucks.any(func(o: Dictionary) -> bool: return is_same(o.on, f)) or not past(i, f.at): continue
+				var d: float = f.at.distance_to(q.at); if d < best: best = d; q.on = f; q.t = 0.0
 		if q.on == null or t < 0.6 + 0.25 * i: continue
 		var f = q.on; f.shown = NightRaid.KEEP; q.t += dt; q.due -= dt; var from := _from(i, int(q.side), f.at); var far := from.distance_to(f.at)
 		if q.due <= 0.0:

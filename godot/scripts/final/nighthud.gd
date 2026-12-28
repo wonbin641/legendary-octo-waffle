@@ -14,15 +14,17 @@ const JET := Color("ff8fd0")           # the jets' colour (the others': FinalHud
 
 static func tint(kind: String) -> Color: return JET if kind == "jet" else col(kind)
 static func clock(t: float) -> String: var n := ceili(maxf(0.0, t)); return "%d:%02d" % [n / 60, n % 60]
-## where the strip is: under the guns' row, as wide as the box
-static func strip_rect(box: Rect2) -> Rect2: return Rect2(box.position.x, box.end.y + 30.0, box.size.x, STRIP)
+## where the strip is: under the guns' row, as wide as the box; on a phone right under the box (the guns are in it: _posts), so that
+## nothing hangs down to where you aim
+static func strip_rect(box: Rect2, touch := false) -> Rect2: return Rect2(box.position.x, box.end.y + (4.0 if touch else 30.0), box.size.x, STRIP)
 ## the room for what is said on the radio, at the foot: between the buttons on a phone, between your health and the belt on a computer
 static func radio_room(s: Vector2, ins: Array, touch: bool) -> Vector3:      # (left, right, its foot)
 	if touch: return Vector3(92.0 + float(ins[0]), s.x - (262.0 if s.y <= 340.0 else 286.0) - float(ins[2]), s.y - 26.0 - float(ins[3]))
 	var w := minf(330.0, s.x * 0.27); return Vector3(w, s.x - w, s.y - 22.0)
 
 # ---------------- the box ----------------
-func _lower() -> float: return STRIP + 4.0
+var _touch := false
+func _lower() -> float: return STRIP + 4.0 - (26.0 if _touch else 0.0)
 func _head(H: Hud, ci, r: Rect2, raid: AirRaid, g: Game, touch: bool) -> void:
 	var n: NightRaid = raid; var m = H.m; var x := r.position.x + 10.0; var y := r.position.y + 5.0; var w := r.size.x - 20.0; var left := n.left(); var here := n.over or left <= 0.0
 	var rw := H._t(ci, m.f_mono, "격추 %d / %d" % [g.kills, g.goal], r.end.x - 10.0, y + 2.0, 13 if not touch else 12, Hud.INK, "right", false)
@@ -31,7 +33,17 @@ func _head(H: Hud, ci, r: Rect2, raid: AirRaid, g: Game, touch: bool) -> void:
 	var tight := w < 230.0; var used := H._t(ci, m.f_mono, "비호까지" if not tight else "비호", x, y + 4.0, 11, Hud.STEEL, "left", false) + 6.0; used += H._t(ci, m.f_mono, clock(left), x + used, y - 1.0, 18, k, "left", false)
 	var nm := str(NightRaid.PARTS[clampi(n.part, 0, NightRaid.PARTS.size() - 1)].name); var room := w - used - rw - 20.0
 	if room > H._w(m.f_bold, nm, 12): H._t(ci, m.f_bold, nm, x + used + 10.0 + room * 0.5, y + 3.0, 12, Hud.INK, "center", false)
-func _bar(H: Hud, ci, r: Rect2, raid: AirRaid, _word := "") -> void: super._bar(H, ci, r, raid, "활주로")
+func _bar(H: Hud, ci, r: Rect2, raid: AirRaid, _word := "") -> void:
+	if not _touch: super._bar(H, ci, r, raid, "활주로"); return
+	var w := 4.0 * GUN_CELL + 10.0; super._bar(H, ci, Rect2(r.position, Vector2(r.size.x - w, r.size.y)), raid, "활주로"); _posts(H, ci, Vector2(r.end.x - w, r.position.y + 27.0), raid.seat)
+const GUN_CELL := 21.0                 # how wide one of the four guns is in a phone's box
+## a phone's: the four guns as they stand, each its number and how much is on its belt (or how far the next is in); yours in the colour
+## of what is yours, one that has been struck in red
+func _posts(H: Hud, ci, p: Vector2, seat: Flak) -> void:
+	var own: Array = seat.ab.posts.filter(func(q: Mount) -> bool: return q.owned); own.sort_custom(func(a: Mount, b: Mount) -> bool: return a.at.x < b.at.x)
+	for i in own.size():
+		var q: Mount = own[i]; var x := p.x + i * GUN_CELL; var wait := q.reload_t > 0.0; var k := clampf(1.0 - q.reload_t / Flak.RELOAD if wait else float(q.belt) / Flak.BELT, 0.0, 1.0); var c := Hud.ALARM if q.out > 0.0 or q.hot else Hud.SODIUM if seat.on and q == seat.gun else Hud.INK
+		H._t(ci, H.m.f_bold, str(q.n), x, p.y - 1.0, 12, c if not wait else Hud.STEEL, "left", false); ci.draw_rect(Rect2(x + 10.0, p.y + 1.0, 5.0, 12.0), Color(Hud.INK, 0.18)); ci.draw_rect(Rect2(x + 10.0, p.y + 13.0 - 12.0 * k, 5.0, 12.0 * k), Color(Hud.STEEL, 0.8) if wait else Hud.ALARM if q.belt <= LOW else c)
 ## the night's seven parts, each as wide as it is long, filled as far as it has come
 func _cells(H: Hud, ci, r: Rect2, raid: AirRaid) -> void:
 	var n: NightRaid = raid; var x := r.position.x + 10.0; var w := r.size.x - 20.0; var P := NightRaid.PARTS; var k := (w - 3.0 * (P.size() - 1)) / NightRaid.LAST
@@ -41,7 +53,8 @@ func _cells(H: Hud, ci, r: Rect2, raid: AirRaid) -> void:
 
 # ---------------- the strip of bearings ----------------
 func _guns(H: Hud, ci, box: Rect2, seat: Flak, m) -> float:
-	super._guns(H, ci, box, seat, m); var r := strip_rect(box); _strip(H, ci, r, seat.ab.raid, m); return r.end.y + 4.0
+	if not _touch: super._guns(H, ci, box, seat, m)
+	var r := strip_rect(box, _touch); _strip(H, ci, r, seat.ab.raid, m); return r.end.y + 4.0
 func _strip(H: Hud, ci, r: Rect2, n: NightRaid, m) -> void:
 	var view := rad_to_deg(-(m.player as Player).yaw); var k := r.size.x / SPAN; var cx := r.get_center().x; var y1 := r.position.y + 17.0; var tight := r.size.x < 230.0
 	H._panel(ci, r, Color(Hud.NIGHT, 0.78)); ci.draw_line(Vector2(r.position.x + 1.0, y1), Vector2(r.end.x - 1.0, y1), Color(Hud.INK, 0.22), 1.0)
@@ -57,7 +70,7 @@ func _strip(H: Hud, ci, r: Rect2, n: NightRaid, m) -> void:
 		var on: bool = H.calm() or sin(m.time * 5.0) > -0.3; if on: H._t(ci, m.f_bold, "무전 끊김", r.end.x - 6.0, y1 + 1.0, 11, Hud.ALARM, "right", false)
 	for q: Array in heard(n): var x := cx + clampf(wrapf(q[0] - view, -180.0, 180.0), -SPAN * 0.5 + 5.0, SPAN * 0.5 - 5.0) * k; _waves(ci, Vector2(x, row), Color(Hud.INK, 0.25 + 0.5 * q[1]), m.time if not H.calm() else 0.0)
 	for c: Dictionary in n.calls:
-		var a := clampf(float(c.t) / 0.2, 0.0, 1.0) * clampf((NightRaid.TELL_T - float(c.t)) / 3.0, 0.0, 1.0); var d := wrapf(float(c.deg) - view, -180.0, 180.0); var w := Color(tint(c.kind), a); var out := absf(d) > SPAN * 0.5 - 9.0; var x := cx + clampf(d, -SPAN * 0.5 + 9.0, SPAN * 0.5 - 9.0) * k; var fresh := float(c.t) < 2.4 and not H.calm()
+		var a := clampf(float(c.t) / 0.2, 0.0, 1.0) * clampf((NightRaid.TELL_T - float(c.t)) / NightRaid.TELL_OUT, 0.0, 1.0); var d := wrapf(float(c.deg) - view, -180.0, 180.0); var w := Color(tint(c.kind), a); var out := absf(d) > SPAN * 0.5 - 9.0; var x := cx + clampf(d, -SPAN * 0.5 + 9.0, SPAN * 0.5 - 9.0) * k; var fresh := float(c.t) < 2.4 and not H.calm()
 		if fresh: ci.draw_rect(Rect2(x - 12.0, y1 + 1.0, 24.0, r.end.y - y1 - 2.0), Color(w, 0.22 + 0.22 * sin(m.time * 12.0)))
 		if out: var s := signf(d); ci.draw_colored_polygon(PackedVector2Array([Vector2(x + s * 6.0, row), Vector2(x, row - 5.0), Vector2(x, row + 5.0)]), w); x -= s * 9.0
 		glyph(ci, c.kind, Vector2(x, row), 5.5, w); if not tight and not out: H._t(ci, m.f_mono, "다수" if c.some else str(c.n), x + 8.0, y1 + 1.0, 11, w, "left", false)
@@ -99,8 +112,8 @@ func _radar(H: Hud, ci, c: Vector2, r: float, seat: Flak, raid: AirRaid, pl: Pla
 	super._radar(H, ci, c, r, seat, raid, pl, t); var n: NightRaid = raid
 	for q: Dictionary in n.calls:
 		var p := n.bearing(q.deg) * maxf(160.0, float(q.dist) - float(q.v) * float(q.t)); var o := Vector2(p.x, p.z).rotated(pl.yaw) * r / RADAR; if o.length() > r - 7.0: o = o.normalized() * (r - 7.0)
-		var a := clampf((NightRaid.TELL_T - float(q.t)) / 3.0, 0.0, 1.0); var w := 5.0 if H.calm() else 5.0 + 3.0 * (1.0 - fposmod(t * 1.2, 1.0)); ci.draw_arc(c + o, w, 0, TAU, 20, Color(tint(q.kind), 0.9 * a), 1.5)
-func draw(H: Hud, ci, s: Vector2, c: Vector2, touch: bool, kin: float) -> void: super.draw(H, ci, s, c, touch, kin); if kin >= 1.0: _radio(H, ci, s, touch)
+		var a := clampf((NightRaid.TELL_T - float(q.t)) / NightRaid.TELL_OUT, 0.0, 1.0); var w := 5.0 if H.calm() else 5.0 + 3.0 * (1.0 - fposmod(t * 1.2, 1.0)); ci.draw_arc(c + o, w, 0, TAU, 20, Color(tint(q.kind), 0.9 * a), 1.5)
+func draw(H: Hud, ci, s: Vector2, c: Vector2, touch: bool, kin: float) -> void: _touch = touch; super.draw(H, ci, s, c, touch, kin); if kin >= 1.0: _radio(H, ci, s, touch)
 func _radio(H: Hud, ci, s: Vector2, touch: bool) -> void:
 	var m = H.m; var n: NightRaid = m.world.airbase.raid; var q: Dictionary = n.radio; if q.is_empty(): return
 	var t: float = q.t; var long: float = q.long; var a := clampf(t / 0.12, 0.0, 1.0) * clampf((long + 1.4 - t) / 0.35, 0.0, 1.0); var room := radio_room(s, m.safe_in, touch); var fs := 13 if touch else 16; var who := str(q.who); var ww := H._w(m.f_bold, who, fs) + 34.0; var wide := room.y - room.x - 24.0; var rows := broken(m.f_body, str(q.text), fs, wide - ww); var tw := 0.0

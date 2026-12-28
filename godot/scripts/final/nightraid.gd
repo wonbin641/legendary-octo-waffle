@@ -13,12 +13,12 @@ extends AirRaid
 const JAM := 5            # the part in which the radio is out (PARTS)
 const LAST := 300.0                                 # s (the owner's five minutes, by the clock: it waits for nobody's belt)
 const FOES := {
-	"dart": {"name": "자폭 드론", "hp": 3, "r": 1.25, "v": 56.0, "dive": 78.0, "from": 1500.0, "guard": 3.0, "dmg": 150.0, "asset": 9.0, "pay": 900, "big": 0.85},
-	"cross": {"name": "고속 자폭 드론", "hp": 2, "r": 1.0, "v": 78.0, "dive": 98.0, "from": 2000.0, "guard": 3.0, "dmg": 120.0, "asset": 7.0, "pay": 1100, "big": 0.6},
-	"hexa": {"name": "폭탄 투하 드론", "hp": 3, "r": 1.15, "v": 25.0, "dive": 25.0, "from": 800.0, "guard": 1.0, "dmg": 80.0, "asset": 5.0, "pay": 1000, "big": 0.7},
-	"an2": {"name": "AN-2", "hp": 120, "r": 5.6, "v": 50.0, "from": 2000.0, "guard": 9.0, "pay": 9000, "big": 3.2, "heavy": true},
-	"jet": {"name": "전투기", "hp": 60, "r": 5.0, "v": 185.0, "from": 3000.0, "guard": 8.0, "pay": 14000, "big": 2.8, "heavy": true},
-	"s9": {"name": "샛별-9", "hp": 110, "r": 5.0, "v": 78.0, "from": 4000.0, "guard": 0.0, "pay": 12000, "big": 3.0, "heavy": true},
+	"dart": {"name": "자폭 드론", "hp": 3, "r": 1.25, "v": 56.0, "dive": 78.0, "from": 1500.0, "guard": 3.0, "dmg": 150.0, "asset": 9.0, "pay": 900, "eye": 900.0, "big": 0.85},
+	"cross": {"name": "고속 자폭 드론", "hp": 2, "r": 1.0, "v": 78.0, "dive": 98.0, "from": 2000.0, "guard": 3.0, "dmg": 120.0, "asset": 7.0, "pay": 1100, "eye": 850.0, "big": 0.6},
+	"hexa": {"name": "폭탄 투하 드론", "hp": 3, "r": 1.15, "v": 25.0, "dive": 25.0, "from": 800.0, "guard": 1.0, "dmg": 80.0, "asset": 5.0, "pay": 1000, "eye": 600.0, "big": 0.7},
+	"an2": {"name": "AN-2", "hp": 120, "r": 5.6, "v": 50.0, "from": 2000.0, "guard": 9.0, "pay": 9000, "eye": 1500.0, "big": 3.2, "heavy": true},
+	"jet": {"name": "전투기", "hp": 60, "r": 5.0, "v": 185.0, "from": 3000.0, "guard": 8.0, "pay": 14000, "eye": 2200.0, "big": 2.8, "heavy": true},
+	"s9": {"name": "샛별-9", "hp": 110, "r": 5.0, "v": 78.0, "from": 4000.0, "guard": 0.0, "pay": 12000, "eye": 2200.0, "big": 3.0, "heavy": true},
 	"msl": {"name": "공대지 미사일", "hp": 1, "r": 1.7, "v": 130.0, "guard": 5.0, "dmg": 220.0, "asset": 12.0, "pay": 400, "big": 1.0}}
 ## the parts of the night: when each begins, its name, what is said of it, who comes in it: [when (s after its beginning), what, how many,
 ## how far apart (s), from where (degrees round from the north-east, straight out to sea, + to the right), how widely spread, how far off, what the
@@ -47,12 +47,12 @@ const LIGHTS := [[0.0, -34.0, 700.0, 300.0, 1.0], [0.0, 4.0, 860.0, 330.0, 1.0],
 const SAYS := {
 	"flares": ["사령부", "조명탄이 떨어졌다. 지금부터는 직접 밝혀라."], "jam": ["사령부", "치직… 북쪽… 치지직… 안 들린다… 치직…"], "all": ["사령부", "전 방향이다! 30초만 버텨라, 비호가 간다!"], "minute": ["사령부", "1분 남았다. 비호가 산길을 내려오고 있다."],
 	"down0": ["소대장", "격추! 한 대 떨어졌다!"], "down1": ["소대장", "좋아! 바다로 떨어진다!"], "down2": ["소대장", "명중이다! 다음 놈 찾아!"], "run0": ["사령부", "활주로에 떨어졌다! 놓치지 마라!"], "run1": ["사령부", "활주로가 위험하다! 전부 막아라!"], "gun": ["소대장", "진지가 맞았다! 고개 숙여!"],
-	"biho": ["비호", "비호 도착. 지금부터 우리가 맡는다."], "end": ["사령부", "잘 버텼다, 강릉. 이제 우리가 북으로 간다."]}
+	"biho": ["비호", "여기는 비호! 지금부터 우리가 맡는다."], "end": ["사령부", "잘 버텼다, 강릉. 이제 우리가 북으로 간다."]}
 const NAMES := {"an2": "안둘기", "dart": "드론", "cross": "고속 드론", "hexa": "폭탄 드론", "jet": "전투기", "s9": "대형 무인기"}      # as the command post calls them
 const ROUND_NAMES := ["북동", "동", "남동", "남", "남서", "서", "북서", "북"]      # every 45 degrees round from straight out to sea
 
 const LIT := 0.095; const LIT_BIG := 0.050        # so much light on it and it is seen (NightSky.on: a flare gives 0.36 at 600 m and 0.13 at a kilometre): the small ones, the big ones
-const NEAR_BY := [250.0, 380.0]; const KEEP := 1.3      # ...or so near (하드모드, 이지모드); how long it stays in the eye after
+const NEAR_BY := [250.0, 380.0]; const KEEP := 1.3      # ...or so near (하드모드, 이지모드); how long it stays in the eye after. Further off than its "eye" (FOES; a fifth more in 이지모드) nothing is made out, lit or not: what the command post tells of comes out of the dark
 const FIRST_AGE := 10.24                           # how long the first of the base's flares has burned as the fight begins (s)
 const TUBES := 3; const TUBE_T := 20.0; const UP_T := 1.7     # your own flares: how many at once, how long till one more is there, how long one takes to go up
 const TUBE_FAR := 640.0; const TUBE_HIGH := 285.0            # ...where it opens: so far off the way you look, so high
@@ -64,7 +64,7 @@ const BLAZE := 1.1                                # no flash, however near, thro
 const LIFT := [0.5, 5.0]                           # how much brighter what a flare lights is shown than it is: near by, 850 m off
 const WING := {"dart": 1.3, "cross": 1.0, "hexa": 0.9, "an2": 9.0, "jet": 5.6, "s9": 10.0}      # half its wings (m)
 const ALOFT := 0.22                               # how much of what lights the hill all round gets to what flies out there: from under it is dark
-const TELL_T := 13.0                              # how long the command post's mark stays
+const TELL_T := 18.0; const TELL_OUT := 3.0       # how long the command post's mark stays, and how long it takes to fade: from when the first of them is seen, if that is sooner
 const TRUCKS := [Vector3(-70.0, 0.0, 39.5), Vector3(-51.0, 0.0, 39.5), Vector3(55.0, 0.0, 39.5), Vector3(74.0, 0.0, 39.5)]      # where the 비호 stop, on the road behind, two past each end of the guns, so that they fire past them and not through them (Rescue: their model is still to come)
 
 var night: NightSky; var part := -1; var coming: Array = []; var ups: Array = []; var tubes := TUBES; var tube_t := 0.0; var _light := 0
@@ -123,6 +123,7 @@ func off_say() -> String: return "탄띠는 내려와 있어도 갈립니다 · 
 func setup(a: Airbase, S: Dictionary) -> void:
 	night = (a as Coast).night; spares["jet"] = []; super.setup(a, S); plan = PARTS; voice.bed = "f3_sea"; voice.more = ["f3_tube", "f3_pop", "f3_jet", "f3_ours", "f3_30mm", "f3_noise"]
 	for q: Array in lines(): voice.more.push_back(q[0])
+	Snd.hold("f3_", ["f3_30mm", "f3_jet", "f3_noise", "f3_pop", "f3_tube"])      # (all else of its own is somebody speaking, or a bed)
 	night.show.mirror(seat)
 	for k: String in crowds: if crowds[k].mi.layers == 1: crowds[k].mi.layers = 1 << (NightLook.FLYER - 1)
 	a.boom.told = _bang
@@ -226,6 +227,7 @@ func update(dt: float) -> void:
 	if not on: return
 	super.update(dt); _radio(dt); _flares(dt); _eyes(dt); _glows()
 	for c: Dictionary in calls: c.t += dt
+	for f in list: if f.grp > 0 and f.shown > 0.0: for c: Dictionary in calls: if c.grp == f.grp: c.t = maxf(c.t, TELL_T - TELL_OUT)
 	calls = calls.filter(func(c: Dictionary) -> bool: return c.t < TELL_T)
 	if rescue != null: rescue.step(dt)
 
@@ -244,9 +246,9 @@ func _draw() -> void:
 		if k > 0.01: show.caught(n, f.at, f.b.x * float(WING[f.kind]) * (1.0 if f.heavy else grow(f.at)), k * (0.95 if f.heavy else 0.80), fmod(f.ph, 1.0)); n += 1
 	show.glint.visible_instance_count = n
 func _eyes(dt: float) -> void:
-	var e := seat.you(); var near: float = NEAR_BY[0 if hard else 1]
+	var e := seat.you(); var near: float = NEAR_BY[0 if hard else 1]; var need := 1.0 if hard else 0.7; var out_ := 1.0 if hard else 1.2
 	for f in list:
-		f.lit = night.on(f.at); var lit: bool = f.kind == "msl" or f.state == "fall" or f.flash > 0.0 or f.at.distance_to(e) < near or f.lit > (LIT_BIG if f.heavy else LIT) * (1.0 if hard else 0.7)
+		var d: float = f.at.distance_to(e); f.lit = night.on(f.at); var lit: bool = f.kind == "msl" or f.state == "fall" or f.flash > 0.0 or d < near or (d < float(f.K.eye) * out_ and f.lit > (LIT_BIG if f.heavy else LIT) * need)
 		f.shown = KEEP if lit else maxf(0.0, f.shown - dt)
 ## what burns in the air is a light over the sea: wrecks, missiles, the Singung's round, the jets' tails
 func _glows() -> void:
@@ -338,10 +340,12 @@ func _other(f: Flyer, dt: float) -> void:
 		"run":
 			if flat < 980.0 and flat > 330.0 and absf(d) < 0.12: _rake(f, dt, flat)
 			if flat < 150.0 and lead: _on(f, "over", _where(_run(), f.alt + 40.0))
-		"over": if flat < 330.0 and lead: _bombs(f.at, f.vel, 5); if co != null: co.say(["bombs", f.at, f.vel, 5])
+		"over":
+			if flat < 330.0 and lead:
+				_bombs(f.at, f.vel, 5); if co != null: co.say(["bombs", f.at, f.vel, 5])
+				_cost(float(f.K.guard), ab.assets[0].at, 1.0); _on(f, "out", _out(R.randf_range(-80.0, 80.0), 2300.0, f.alt + 130.0))
 		"out": if (flat < 700.0 or f.st > 26.0) and lead: _on(f, "run" if f.n > 0 else "leave", Vector3(R.randf_range(-14, 14), f.alt, 0.0) if f.n > 0 else _out(-60.0 - R.randf() * 60.0, 6000.0, 600.0)); f.n -= 1
 		"leave": if f.at.length() > 3400.0 and lead: _left(f)
-	if f.state == "over" and flat < 330.0 and lead: _cost(float(f.K.guard), ab.assets[0].at, 1.0); _on(f, "out", _out(R.randf_range(-80.0, 80.0), 2300.0, f.alt + 130.0))
 func _on(f: Flyer, s: String, to: Vector3) -> void:
 	f.go(s); f.goal_at = to; if s == "run": f.burst = 0.0
 	if co != null: co.way(f)

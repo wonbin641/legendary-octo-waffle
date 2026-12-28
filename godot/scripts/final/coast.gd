@@ -168,6 +168,8 @@ func _snow() -> void:
 const HARD := {"sandbag": "dirt", "steel": "metal", "grate": "metal", "step": "concrete"}
 func _solid() -> void:
 	for b: Array in plan.boxes: var k := str(b[6]); var c := Phys.add_collider(b[0], b[1], b[2], b[3], b[4], b[5], HARD.get(k, k)); c.grate = k == "grate"; c.step = k == "step"      # (pipes and wire stop you, not a shot; the way goes up over a step)
+	var B: Array = plan.block      # (the rail on the roof is 1.1 m: what holds you there is higher, so that a jump does not take you over it. The owner's: "떨어지지않도록 은색 쇠파이프로 울타리")
+	for q: Array in [[-B[2], -B[3], B[2], -B[3] + 0.14], [-B[2], B[3] - 0.14, B[2], B[3]], [-B[2], -B[3], -B[2] + 0.14, B[3]], [B[2] - 0.14, -B[3], B[2], B[3] - 1.02]]: var c := Phys.add_collider(B[0] + q[0], ROOF + 1.0, B[1] + q[1], B[0] + q[2], ROOF + 3.4, B[1] + q[3]); c.grate = true; c.air = true
 	for m in posts: m.solid()
 	for e: Array in [[EDGE[0] - 2.0, EDGE[1] - 2.0, EDGE[0], EDGE[3] + 2.0], [EDGE[2], EDGE[1] - 2.0, EDGE[2] + 2.0, EDGE[3] + 2.0], [EDGE[0], EDGE[1] - 2.0, EDGE[2], EDGE[1]], [EDGE[0], EDGE[3], EDGE[2], EDGE[3] + 2.0]]:      # (where the fence and the wire stand: nobody climbs over them)
 		var c := Phys.add_collider(e[0], 8.0, e[1], e[2], 60.0, e[3]); c.grate = true; c.air = true

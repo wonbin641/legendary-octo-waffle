@@ -8,6 +8,7 @@ extends FinalFilm
 
 const NIGHT := [0.0, 5.19, 9.81, 13.27, 16.73, 20.77, 23.65, 27.69]      # its music is laid on these (tools/coast/music.py's CUTS: the tests compare the two)
 const WHEN := "남북전쟁의 첫날 밤 · 22시 00분"
+const LATE := 0.8                         # s that the last of what is said runs on into the fight: the radio waits for it
 const UPS := [15.75, 16.2, 16.65]         # the flares sent up; each opens NightRaid.UP_T later
 static func length() -> float: return NIGHT[-1]
 ## what is said: when, by whom, what. Spoken too (f3_film0 …: NightRaid.lines)
@@ -17,10 +18,10 @@ const NSHOTS := [
 	{"a": 0.0, "b": 5.19, "in": "world", "dip": 1.8, "hand": 0.10, "eye": [[0.0, Vector3(-118, 3.0, -58)], [5.19, Vector3(-108, 3.6, -62)]], "to": [[0.0, Vector3(-20, 11, -30)], [5.19, Vector3(-14, 12, -46)]], "fov": [[0.0, 46.0], [5.19, 43.0]]},
 	{"a": 5.19, "b": 9.81, "in": "world", "hand": 0.12, "eye": [[5.19, Vector3(20, 25.0, 25)], [9.81, Vector3(13, 22.0, 16)]], "to": [[5.19, Vector3(-5, 13, -14)], [9.81, Vector3(-7, 13, -26)]], "fov": [[5.19, 56.0], [9.81, 52.0]]},
 	{"a": 9.81, "b": 13.27, "in": "crew", "hand": 0.30, "eye": [[9.81, Vector3(2.25, 1.60, 1.05)], [13.27, Vector3(2.02, 1.62, 0.92)]], "to": [[9.81, Vector3(0.60, 1.60, -0.62)], [13.27, Vector3(0.60, 1.62, -0.62)]], "fov": [[9.81, 36.0], [13.27, 32.0]]},
-	{"a": 13.27, "b": 16.73, "in": "you", "hand": 0.12, "eye": [[13.27, Vector3(0.0, 17.35, 0.92)]], "to": [[13.27, Vector3(-4.0, 17.6, -30.0)], [14.6, Vector3(3.0, 17.7, -30.0)], [16.73, Vector3(1.0, 19.5, -30.0)]], "fov": [[13.27, 62.0], [16.73, 50.0]]},
+	{"a": 13.27, "b": 16.73, "in": "you", "hand": 0.12, "eye": [[13.27, Vector3(0.046, 17.09, 0.919)]], "to": [[13.27, Vector3(-4.0, 17.6, -30.0)], [14.6, Vector3(3.0, 17.7, -30.0)], [16.73, Vector3(1.0, 19.5, -30.0)]], "fov": [[13.27, 62.0], [16.73, 50.0]]},
 	{"a": 16.73, "b": 20.77, "in": "world", "hand": 0.12, "eye": [[16.73, Vector3(4.2, 23.6, 25.5)], [20.77, Vector3(3.0, 24.4, 23.0)]], "to": [[16.73, Vector3(0, 27, -60)], [20.77, Vector3(-1, 24, -60)]], "fov": [[16.73, 64.0], [20.77, 58.0]], "fleet": [Vector3(20, 44, -1250), Vector3(-2, 0, 50)]},
 	{"a": 20.77, "b": 23.65, "in": "world", "hand": 0.35, "track": 0.9, "eye": [[20.77, Vector3(66, 31, -792)], [23.65, Vector3(60, 30, -790)]], "to": [[20.77, Vector3(20, 44, -900)]], "fov": [[20.77, 30.0], [23.65, 40.0]], "fleet": [Vector3(24, 41, -930), Vector3(-3, 0, 50)]},
-	{"a": 23.65, "b": 27.69, "in": "you", "hand": 0.06, "eye": [[23.65, Vector3(0.0, 17.35, 0.92)]], "to": [[23.65, Vector3(-3.0, 18.4, -30.0)], [25.2, Vector3(4.0, 19.6, -30.0)], [26.6, Vector3(0.0, 17.35, -30.0), 1], [27.69, Vector3(0.0, 17.35, -30.0)]], "fov": [[23.65, 48.0], [25.0, 44.0], [26.6, -1.0]], "fleet": [Vector3(20, 46, -1700), Vector3(-1, 0, 50)]},
+	{"a": 23.65, "b": 27.69, "in": "you", "hand": 0.06, "eye": [[23.65, Vector3(0.046, 17.09, 0.919)]], "to": [[23.65, Vector3(-3.0, 18.4, -30.0)], [25.2, Vector3(4.0, 19.6, -30.0)], [26.6, Vector3(-1.5, 17.09, -30.0), 1], [27.69, Vector3(-1.5, 17.09, -30.0)]], "fov": [[23.65, 48.0], [25.0, 44.0], [26.6, -1.0]], "fleet": [Vector3(20, 46, -1700), Vector3(-1, 0, 50)]},
 ]
 const BESIDE := [Vector3.ZERO, Vector3(-64, 7, -46), Vector3(58, -5, -72)]      # the other two of the three, from the first
 
@@ -36,6 +37,7 @@ func end() -> void:
 	if r != null:
 		for f: AirRaid.Flyer in flown: r._put_back(f)
 		r.ups.clear(); r.first_light(); if t < NIGHT[-1]: ab.boom.quiet()
+		else: r._quiet = LATE
 		for m in ab.posts: m.rig.turn = 0.0; m.rig.elev = 0.0; m.rig.spin = 0.0; m.rig.pose()
 		ab.crew.glasses = false; ab.crew.aiming = true; ab.crew.spot = Vector3.INF; r.voice.hush(); r.voice.begin()
 	if t < NIGHT[-1]: for fam: String in ["f1_", "f3_"]: Snd.hush(fam)
