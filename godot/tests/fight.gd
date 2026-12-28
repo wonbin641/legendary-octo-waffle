@@ -1378,7 +1378,8 @@ func _guard(on: bool) -> void:
 	_right = on; var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_RIGHT; e.pressed = on; main._unhandled_input(e)
 func _walk(f: int, r: int) -> void: _key(KEY_W, f > 0); _key(KEY_S, f < 0); _key(KEY_D, r > 0); _key(KEY_A, r < 0)
 ## one step of a duellist who does as he is told, a fifth to a third of a second after it shows: the guard up while it is yellow, out of the
-## way of what is red with a step (from the ring straight back), cuts while he is open, a cut now and then between. M: his mind; at 60 steps a second
+## way of what is red with a step (from the ring straight back), cuts while he is open, a cut now and then between, into his crossed blades. M: his
+## mind (sharp: the guard up only in the last moment before a yellow blow, so that it throws him back, and no cut but where it goes in); at 60 steps a second
 func _duel_bot(M: Dictionary, third := false) -> void:
 	var pl = main.player; var d = main.game.duel; var e = d.e; var m: Dictionary = d.mark; var has: bool = not m.is_empty(); var R: RandomNumberGenerator = M.R
 	M.seen = M.seen + TICK if has else 0.0; M.stay = maxf(0.0, M.stay - TICK); M.poke -= TICK
@@ -1389,7 +1390,7 @@ func _duel_bot(M: Dictionary, third := false) -> void:
 		if third and main.v3.aim_from(d.his_chest()).is_finite(): a = main.v3.aim_from(d.his_chest())
 		_turn(pl, clampf(wrapf(a.x - pl.yaw, -PI, PI), -0.17, 0.17), clampf(a.y - pl.pitch, -0.05, 0.05))
 	var f := 1 if d.gap > 2.35 else -1 if d.gap < 1.9 else 0; var r := 0; var react: bool = has and M.seen > M.lag and bool(m.me); var cut := false
-	if react and not bool(m.red): _guard(true); M.stay = 0.12
+	if react and not bool(m.red) and (not M.sharp or float(m.left) < 0.16): _guard(true); M.stay = 0.12
 	elif M.stay <= 0.0: _guard(false)
 	if react and bool(m.red):
 		if m.shape == "ring": f = -1
@@ -1397,11 +1398,12 @@ func _duel_bot(M: Dictionary, third := false) -> void:
 	if not has and d.mode == "move" and d.move == "whirl": f = -1
 	if not has and d.gap < 2.7 and not _right:
 		if d.open or d.mode in ["rest", "reel"]: cut = true
-		elif M.poke <= 0.0: cut = true; M.poke = R.randf_range(0.5, 1.6)
+		elif M.poke <= 0.0 and not M.sharp: cut = true; M.poke = R.randf_range(0.5, 1.6)
 	_walk(f, r); _fire(cut)
-func _duel_mind(sd: int) -> Dictionary: var R := RandomNumberGenerator.new(); R.seed = sd; return {"R": R, "seen": 0.0, "stay": 0.0, "poke": 0.0, "lag": 0.26, "pick": 1, "had": false, "n": 0}
+func _duel_mind(sd: int, sharp := false) -> Dictionary: var R := RandomNumberGenerator.new(); R.seed = sd; return {"R": R, "sharp": sharp, "seen": 0.0, "stay": 0.0, "poke": 0.0, "lag": 0.26, "pick": 1, "had": false, "n": 0}
 
-## from the 메인메뉴 as a player goes there: his words, the duel, the chest, the result sheet; and (third) the whole of it from behind
+## from the 메인메뉴 as a player goes there: his words, the duel, the chest, the result sheet: against all the health he has (다음 버전, C-ㅁ-14: 50,000, ten
+## times what it was), by one who is good at it; and (third) all of that from behind, by one who also cuts into his crossed blades, with a tenth of it
 func _duel_fight(third := false) -> void:
 	seed(7024 + off); Store.save.cleared = [1, 6, 5]; Store.fix_save(); Store.persist(); _third(third)
 	main.to_menu(); var ui = main.ui; ui.show_screen("menu"); ui.sel = 24; ui.refresh_menu(); ui.start_now(24); var g = main.game; var d = g.duel; d.rng.seed = 24 + off; var pl = main.player
@@ -1415,8 +1417,9 @@ func _duel_fight(third := false) -> void:
 	check("stage 1-3%s, from the 메인메뉴: he is alone there with his blades unlit, says \"총은 내려놔라.\" and \"정정당당하게, 검으로 싸우자!\", lights both, and the duel begins (1.107.0, the owner's: \"보스가 정정당당하게 검으로 싸우자고해서\")" % (" in 3인칭" if third else ""),
 		begun == ["cutscene", "duel", 0.0, 1] and said == ["총은 내려놔라.", "정정당당하게, 검으로 싸우자!"] and absf(at_you) < 0.05 and lit > 5.0 and lit < t and t > 8.0 and t < 11.0 and main.state == "playing", [begun, said, snappedf(at_you, 0.01), lit, snappedf(t, 0.1), main.state])
 	# ---- you fight ----
-	var M := _duel_mind(24 + off); var hp0: float = pl.hp; var seen3 := {"behind": 0, "walls": 0, "red": 0, "hands": 0.0, "under": 0.0, "slid": 0.0}; var foot := [null, null]; var u := 0.0; var out := {"in": 0, "guns": 0, "n": 0}; var moves := {}; var shots0: int = main.proj.list.size()
-	while main.state == "playing" and d.e.alive and u < 100.0:
+	var all_: float = d.e.max_hp; if third: d.e.max_hp = 5000.0; d.e.hp = 5000.0
+	var M := _duel_mind(24 + off, not third); var hp0: float = pl.hp; var seen3 := {"behind": 0, "walls": 0, "red": 0, "hands": 0.0, "under": 0.0, "slid": 0.0}; var foot := [null, null]; var u := 0.0; var out := {"in": 0, "guns": 0, "n": 0}; var moves := {}; var shots0: int = main.proj.list.size()
+	while main.state == "playing" and d.e.alive and u < (100.0 if third else 600.0):
 		_duel_bot(M, third); main._process(TICK); u += TICK; out.n += 1
 		out["in"] += 0 if DuelRing.kept(pl.pos, 0.3).distance_to(pl.pos) < 0.02 else 1; out.guns = maxi(out.guns, main.proj.list.size() - shots0)
 		if d.mode == "move": moves[d.move] = true
@@ -1432,8 +1435,8 @@ func _duel_fight(third := false) -> void:
 		main._process(TICK)
 		if main.state == "gameover" and ui.cur == "over": break
 	ended.append_array([ui.cur, ui.ov.next.visible, ui.ov.next.text, g.stats.get("earned", 0) if g.stats.has("earned") else int(Store.save.money)])
-	check("stage 1-3%s: a duellist who answers the signs (the mouse turns, cuts and guards, W A S D walk, Space steps aside) beats him with the light-saber alone, his health of 5,000 with no more than 90 s of it; nothing is ever fired, neither leaves the ring; his chest is walked to and opened, the stage is cleared and 2 is next" % (" in 3인칭" if third else ""),
-		won[0] and u < 90.0 and int(T.cuts) > 15 and int(T.guard) + int(T.parry) >= 3 and int(T.step) >= 2 and moves.size() >= 3 and out["in"] == 0 and out.guns == 0 and w8 < 10.0 and ended.slice(0, 4) == ["clear", true, "over", true] and str(ended[4]).contains("2"), [won, T, moves.keys(), out, snappedf(w8, 0.1), ended])
+	check("stage 1-3%s: a duellist who answers the signs (the mouse turns, cuts and guards, W A S D walk, Space steps aside) beats him with the light-saber alone%s; nothing is ever fired, neither leaves the ring; his chest is walked to and opened, the stage is cleared and 2 is next" % ([" in 3인칭", ", a tenth of his health in no more than 90 s, and what is cut into his crossed blades is thrown back (다음 버전)"] if third else ["", ", all 50,000 of his health (다음 버전, the owner's: \"1-3보스체력을 10배로 높여\") in one life and in under nine minutes, for who throws his cuts back and cuts only where it goes in"]),
+		won[0] and all_ == 50000.0 and u < (90.0 if third else 540.0) and (int(T.caught) >= 2 if third else int(T.caught) == 0 and int(T.parry) >= 15) and int(T.cuts) > 15 and int(T.guard) + int(T.parry) >= 3 and int(T.step) >= 2 and moves.size() >= 3 and out["in"] == 0 and out.guns == 0 and w8 < 10.0 and ended.slice(0, 4) == ["clear", true, "over", true] and str(ended[4]).contains("2"), [won, T, moves.keys(), out, snappedf(w8, 0.1), ended])
 	if third:
 		check("stage 1-3 in 3인칭: all the while the camera is in no wall, each foot the hero puts down stays where it stands, none of its joints goes under the floor, and its hand stays on the light-saber",
 			seen3.behind > out.n * 0.9 and seen3.walls == 0 and seen3.slid < 0.001 and seen3.under > -0.03 and seen3.hands < 0.03 and seen3.hands > 0.0, [seen3, out.n])

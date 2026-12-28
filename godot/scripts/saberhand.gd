@@ -22,14 +22,21 @@ const CUTS := [
 const GUARD := [Vector3(0.265, -0.075, -0.50), Vector3(-0.90, 0.40, -0.17)]      # (over the crosshair, which stays free)
 const PARRY := [[0.0, GUARD[0], GUARD[1]], [0.05, Vector3(0.12, -0.02, -0.61), Vector3(-0.63, 0.73, -0.27)], [0.12, Vector3(0.24, 0.04, -0.58), Vector3(0.03, 0.95, -0.31)], [0.22, Vector3(0.36, 0.01, -0.49), Vector3(0.55, 0.82, -0.12)], [0.46, REST[0], REST[1]]]
 const BROKEN := [[0.0, GUARD[0], GUARD[1]], [0.10, Vector3(0.38, 0.0, -0.41), Vector3(0.58, 0.78, 0.22)], [0.36, Vector3(0.40, -0.34, -0.45), Vector3(0.52, -0.28, -0.81)], [0.66, Vector3(0.39, -0.35, -0.45), Vector3(0.46, -0.20, -0.86)], [0.9, REST[0], REST[1]]]
+# thrown back from his crossed blades (튕김, 다음 버전, C-ㅁ-14): each cut the way it came, as it was when they met; flung wide, held there by
+# its own weight, and only then gathered in again
+const OFF := [
+	[[0.0, Vector3(0.037, -0.062, -0.558), Vector3(-0.28, 0.23, -0.93)], [0.045, Vector3(0.125, -0.005, -0.535), Vector3(0.0, 0.58, -0.81)], [0.10, Vector3(0.255, 0.05, -0.465), Vector3(0.38, 0.88, -0.28)], [0.17, Vector3(0.36, 0.055, -0.39), Vector3(0.64, 0.75, 0.18)], [0.27, Vector3(0.402, 0.005, -0.365), Vector3(0.74, 0.60, 0.30)], [0.40, Vector3(0.392, -0.105, -0.392), Vector3(0.66, 0.72, 0.20)], [0.55, Vector3(0.34, -0.215, -0.45), Vector3(0.32, 0.92, -0.18)], [0.70, REST[0], REST[1]]],
+	[[0.0, Vector3(0.04, -0.08, -0.568), Vector3(-0.01, 0.14, -0.99)], [0.045, Vector3(-0.035, -0.06, -0.555), Vector3(-0.33, 0.28, -0.90)], [0.10, Vector3(-0.14, -0.042, -0.50), Vector3(-0.75, 0.42, -0.50)], [0.17, Vector3(-0.22, -0.055, -0.44), Vector3(-0.93, 0.37, -0.02)], [0.27, Vector3(-0.24, -0.11, -0.41), Vector3(-0.95, 0.28, 0.12)], [0.40, Vector3(-0.16, -0.20, -0.435), Vector3(-0.87, 0.47, -0.10)], [0.55, Vector3(0.06, -0.27, -0.48), Vector3(-0.48, 0.77, -0.42)], [0.70, REST[0], REST[1]]],
+	[[0.0, Vector3(0.031, -0.036, -0.587), Vector3(0.0, 0.30, -0.95)], [0.045, Vector3(0.05, 0.05, -0.56), Vector3(0.05, 0.70, -0.71)], [0.10, Vector3(0.09, 0.145, -0.475), Vector3(0.13, 0.98, -0.12)], [0.17, Vector3(0.15, 0.185, -0.395), Vector3(0.23, 0.89, 0.38)], [0.27, Vector3(0.20, 0.145, -0.365), Vector3(0.30, 0.85, 0.43)], [0.40, Vector3(0.25, -0.005, -0.40), Vector3(0.28, 0.94, 0.18)], [0.55, Vector3(0.283, -0.18, -0.46), Vector3(0.10, 0.97, -0.22)], [0.70, REST[0], REST[1]]],
+]
 const RUN := [Vector3(0.31, -0.29, -0.43), Vector3(0.22, 0.86, 0.46)]            # (running: the blade back over your shoulder)
-const OVER := {"cut": 24.0, "guard": 22.0, "parry": 40.0, "broken": 30.0, "rest": 13.0}      # how fast the last thing's movement dies away into the next (1/s)
+const OVER := {"cut": 24.0, "guard": 22.0, "parry": 40.0, "broken": 30.0, "off": 55.0, "rest": 13.0}      # how fast the last thing's movement dies away into the next (1/s)
 const SEEN_FROM := ["smoothstep(0.10, 0.42, s)", "smoothstep(0.05, 0.20, s)", "smoothstep(0.12, 0.5, v_far)", "smoothstep(0.14, 0.42, v_far)"]   # (its light fades out before the eye: nearer than an enemy's blade does, for this one is at arm's length)
 
 static var _sh := {}
 var m; var root: Node3D; var rig := {}; var air: Node3D; var hilt: MeshInstance3D; var blade: MeshInstance3D; var fan: MeshInstance3D; var light: OmniLight3D
 var hmat: ShaderMaterial; var bmat: ShaderMaterial; var fmat: ShaderMaterial
-var clock := 0.0; var turn := 0.0                      # (turn: how far the hero's chest goes round with it, from behind: View3.body)
+var clock := 0.0; var turn := 0.0; var rock := 0.0     # (turn: how far the hero's chest goes round with it, from behind; rock: how far it is thrown back with a blade that is: View3.body)
 var at := Transform3D(Basis.IDENTITY, REST[0])         # where the fist is now, the blade along its y, as the weapon's own lens has it
 var _p := REST[0] as Vector3; var _d := REST[1] as Vector3; var _pv := Vector3.ZERO; var _dv := Vector3.ZERO   # where it was the frame before, and how fast it went
 var _id := ""; var _t := 0.0; var _op := Vector3.ZERO; var _od := Vector3.ZERO; var _vp := Vector3.ZERO; var _vd := Vector3.ZERO; var _k := 13.0   # what is left of the last thing's movement
@@ -86,6 +93,7 @@ static func track(K: Array, s: float) -> Array:
 ## what you do now: [its name (another cut is another), the track or the one pose, how far along it]
 func _now(d: Duel) -> Array:
 	if d.broken > 0.0: return ["broken", BROKEN, float(Duel.GUARD.broken) - d.broken]
+	if d.bounced > 0.0: return ["off%d" % d.tally.caught, OFF[d.off], d.bounce_for - d.bounced]   # (in 이지모드 it is over sooner: he goes on from wherever the arm is)
 	if d.parry_t < 0.44: return ["parry", PARRY, d.parry_t]
 	if d.cut >= 0: return ["cut%d" % d.tally.cuts, CUTS[d.cut], d.cut_t]
 	if d.guard: return ["guard", GUARD, 0.0]
@@ -115,11 +123,13 @@ func step(dt: float, d: Duel, hip: float) -> void:
 	var y := dd.normalized(); y = Basis.from_euler(Vector3(sw.y, sw.x, 0.0)) * y; var el := ELBOW + (p - (REST[0] as Vector3)) * Vector3(0.42, 0.40, 0.25); el.x *= lerpf(1.0, hip, fp)
 	var z := el - p; z -= y * z.dot(y); z = z.normalized() if z.length_squared() > 1e-5 else Vector3.BACK
 	at = Transform3D(Basis(y.cross(z).normalized(), y, z), p); m.view.transform = at; root.transform = Transform3D.IDENTITY; rig.elbow = el; RaceArt.hammer_arm({"arm": rig.arm, "elbow": el}, at)
-	turn = _chest(d); _light(dt, d)
+	turn = _chest(d); var o := d.bounce_for - d.bounced; rock = 0.0 if d.bounced <= 0.0 else 0.075 * smoothstep(0.0, 0.06, o) * (1.0 - smoothstep(0.2, 0.72, o / d.bounce_for)); _light(dt, d)
 
 ## the hero's chest from behind: his right shoulder to the front, round with each cut and back
 func _chest(d: Duel) -> float:
 	if d.broken > 0.0: return 0.45
+	if d.bounced > 0.0:   # (flung back round the way the cut came from, and only then square again)
+		var u := d.bounce_for - d.bounced; return lerpf(lerpf(-0.13, [0.62, -0.86, 0.22][d.off], smoothstep(0.0, 0.15, u)), -0.25, smoothstep(0.37, 0.97, u / d.bounce_for))
 	if d.cut >= 0:
 		var s := d.cut_t; var L: Array = [[0.45, -0.80], [-0.75, 0.30], [0.10, -0.45]][d.cut]; var hit: float = Duel.CUTS[d.cut].at
 		return lerpf(lerpf(-0.25, L[0], smoothstep(0.0, hit * 0.6, s)), L[1], smoothstep(hit * 0.55, hit * 1.5, s)) if s < hit * 2.2 else lerpf(L[1], -0.25, smoothstep(hit * 2.2, float(Duel.CUTS[d.cut].end), s))

@@ -18437,7 +18437,7 @@ func _elder_who(gm: Game, en: Enemies) -> void:
 		var b = B[0]; var top: float = (_elder_span(b.el) if st == 1 else _saber_span(b.el)).y * b.scale; tall.push_back(snappedf(top, 0.01)); said.push_back([men.size(), B.size(), b.name, b.scale, b.max_hp, b.dmg_mul, b.kit, b.helmet, b.look])
 	for st: int in [2, 5]: gm.begin(st); others[Store.STAGE_TAG[st]] = en.list.filter(func(e): return e.el is ElderArt.Rig).size()
 	check(ELDER + "(1.107.0, the owner's \"스테이지1은 그냥 24마리있는 그 남자를 99명으로 늘리고 보스1명도 얘를 크기를 키워서 만들어. 그리고1-1일반 적 까지도 다  그남자로 만들고\") all 99 of stage 1's men are him and so is their boss, 1.35 times as big as before and as strong; all 99 of 1-1's too, each with his helmet; one sculpted body each (ElderArt), nothing of the men of boxes under its pivots; health, speed, size, weight, pistol, what the bullets meet and where his own set off from are what theirs were; none of him in stages 2 and 1-2",
-		odd.is_empty() and said == [[99, 1, "조직 두목", 1.35, 1600.0, 1.6, "pistol", false, "elder"], [99, 1, "헬멧 두목", 1.11, 1600.0, 1.0, "saber", true, "saber"]] and tall[0] > 2.35 and tall[0] < 2.6 and others == {"2": 0, "1-2": 0}, [odd.slice(0, 6), said, tall, others])
+		odd.is_empty() and said == [[99, 1, "조직 두목", 1.35, 1600.0, 1.6, "pistol", false, "elder"], [99, 1, "헬멧 두목", 1.11, 3200.0, 1.0, "saber", true, "saber"]] and tall[0] > 2.35 and tall[0] < 2.6 and others == {"2": 0, "1-2": 0}, [odd.slice(0, 6), said, tall, others])
 	check(ELDER + "(1.107.0, the owner's \"1-1보스를 한손에광선검 든 그 남자를 크기를 키워서 만들어. 그데 지금1-1보스보단 좀 작게. 키2M정도되게.\") 1-1's boss is the man with one light-saber, two metres tall (it was 1.35 times a man, 2.4 m)", tall[1] > 1.93 and tall[1] < 2.07 and said[1][3] < 1.35, [tall, said[1]])
 
 ## made ready as the stage begins
@@ -27478,7 +27478,7 @@ func _duel() -> void: _duel_rules(); _duel_man(); _duel_seen()
 ## the ring, and what you can do there
 func _duel_rules() -> void:
 	reset_test_state(); seed(2700); var S := _beast_set(); S.cam.make_current(); _duel_mode("hard")
-	_duel_place(S); _duel_ring(S); _duel_only(S); _duel_cuts(S); _duel_guard(S); _duel_parry(S); _duel_step(S)
+	_duel_place(S); _duel_ring(S); _duel_only(S); _duel_cuts(S); _duel_caught(S); _duel_guard(S); _duel_parry(S); _duel_step(S)
 	_beast_free(S); _duel_mode("hard")
 
 func _duel_mode(m: String) -> void: Store.save.mode = m; Store.save.top = m
@@ -27507,8 +27507,8 @@ func _duel_place(S: Dictionary) -> void:
 		and Ui.BUILT.has(24) and Ui.NODE_AT[24] == [0, 3] and Ui.TRACKS.has([5, 24]) and str(Ui.NOTE[24]).length() > 20 and str(Ui.STAGE_TIP[24]).length() > 10 and TacMap.KINDS.has(24) and Codex.CHIPS.any(func(q): return q[0] == "1-3") and World.is_yard(24),
 		[Store.STAGE_ORDER.slice(0, 5), shut, open_, Game.bounty(24), Ui.NODE_AT.get(24)])
 	gm.begin(24); var d := gm.duel; var e: Enemies.Foe = en.list[0]; var tall := _saber_span(e.el).y * e.scale
-	check(DUEL + "he is alone there, the man with a blue light-saber in each hand (\"양손 광선검은 1-2에서 빼고1-3보스로 넣어\"), 2.2 m tall, with 5,000 of health, his mind the duel's; you face each other across the ring, 12 m apart, and nobody else is in the yard",
-		en.list.size() == 1 and gm.goal == 1 and e == gm.boss and e.boss and e.name == "쌍검 두목" and e.kit == "duel" and e.hp == 5000.0 and e.max_hp == 5000.0 and tall > 2.1 and tall < 2.35 and e.el is Duelist and e.el.two and e.el.hilts.size() == 2 and e.el.bmat.get_shader_parameter("hue") == SaberArt.HUE[1]
+	check(DUEL + "he is alone there, the man with a blue light-saber in each hand (\"양손 광선검은 1-2에서 빼고1-3보스로 넣어\"), 2.2 m tall, with 50,000 of health (다음 버전, the owner's: \"1-3보스체력을 10배로 높여\", 5,000 till then), his mind the duel's; you face each other across the ring, 12 m apart, and nobody else is in the yard",
+		en.list.size() == 1 and gm.goal == 1 and e == gm.boss and e.boss and e.name == "쌍검 두목" and e.kit == "duel" and e.hp == 50000.0 and e.max_hp == 50000.0 and tall > 2.1 and tall < 2.35 and e.el is Duelist and e.el.two and e.el.hilts.size() == 2 and e.el.bmat.get_shader_parameter("hue") == SaberArt.HUE[1]
 		and d != null and d.e == e and e.duel == d and en.duel == d and S.g.duel == d and Vector2(S.pl.pos.x, S.pl.pos.z).distance_to(Vector2(0, 6)) < 0.2 and Vector2(e.pos.x, e.pos.z).distance_to(Vector2(0, -6)) < 0.2 and absf(wrapf(e.yaw, -PI, PI)) < 0.2,
 		[en.list.size(), e.name, e.kit, e.hp, tall, S.pl.pos, e.pos, e.yaw])
 	gm.begin(5); var none := [gm.duel == null, S.g.duel == null, en.duel == null, en.find_children("DuelMarks", "", true, false).filter(func(n: Node) -> bool: return not n.is_queued_for_deletion()).size()]
@@ -27570,15 +27570,105 @@ func _duel_cuts(S: Dictionary) -> void:
 	for i in L.size(): due.push_back(at + float(C[i % 3].at)); at += float(C[i % 3].next)
 	ok = ok and L.size() >= 5 and L.size() <= 7 and range(L.size()).all(func(i: int) -> bool: return L[i][1] == [90, 90, 150][i % 3] and L[i][2] == i % 3 and absf(L[i][0] - due[i]) < 0.045 + 0.02 * i)
 	# one press is one cut, and a pause begins them anew
-	d = _duel_new(S, 2.0); g.trigger_edge = true; _duel_go(S, 1.2); var one := [roundi(5000.0 - d.e.hp), g.shots, d.combo]; g.trigger_edge = true; _duel_go(S, 1.2); one.append_array([roundi(5000.0 - d.e.hp), d.combo]); said.one = one; ok = ok and one == [90, 1, 0, 180, 0]
+	d = _duel_new(S, 2.0); g.trigger_edge = true; _duel_go(S, 1.2); var one := [roundi(d.e.max_hp - d.e.hp), g.shots, d.combo]; g.trigger_edge = true; _duel_go(S, 1.2); one.append_array([roundi(d.e.max_hp - d.e.hp), d.combo]); said.one = one; ok = ok and one == [90, 1, 0, 180, 0]
 	# how far, how far to the side (you stand; he is not where the blade goes), open, caught, in 이지모드
 	var hit := func(gap: float, aside: float, open_ := false, stalks := false) -> int:
 		var q := _duel_new(S, gap); q.open = open_; pl.yaw = aside; if stalks: q.mode = "stalk"; q.cool = 99.0
-		g.trigger_edge = true; _duel_go(S, 0.35); return roundi(5000.0 - q.e.hp)
+		g.trigger_edge = true; _duel_go(S, 0.35); return roundi(q.e.max_hp - q.e.hp)
 	said.reach = [hit.call(1.6, 0.0), hit.call(2.6, 0.0), hit.call(3.7, 0.0), hit.call(6.0, 0.0)]; said.side = [hit.call(1.8, 0.7), hit.call(1.8, 1.3), hit.call(1.8, PI)]; said.open = hit.call(2.0, 0.0, true); said.caught = hit.call(2.2, 0.0, false, true)
 	_duel_mode("easy"); said.easy = [hit.call(2.0, 0.0), hit.call(2.0, 0.0, true), hit.call(2.2, 0.0, false, true)]; _duel_mode("hard")
-	ok = ok and said.reach == [90, 90, 0, 0] and said.side == [90, 0, 0] and said.open == 135 and said.caught == 31 and said.easy == [117, 176, 70]
-	check(DUEL + "a press of the trigger is a cut, up to three in a row and on as long as it is held, 90, 90 and 150, each landing as the blade is on him; he is reached from about 2.6 m and only before you; open he takes half as much again, and with his blades crossed a third of it; in 이지모드 all of it is 1.3 times as hard and more gets past his blades", ok, said)
+	ok = ok and said.reach == [90, 90, 0, 0] and said.side == [90, 0, 0] and said.open == 135 and said.caught == 0 and said.easy == [117, 176, 0]
+	check(DUEL + "a press of the trigger is a cut, up to three in a row and on as long as it is held, 90, 90 and 150, each landing as the blade is on him; he is reached from about 2.6 m and only before you; open he takes half as much again, and with his blades crossed nothing (다음 버전; a third of it till then); in 이지모드 all of it is 1.3 times as hard, and past his blades nothing either", ok, said)
+
+## a cut on his crossed blades (튕김, 다음 버전, C-ㅁ-14: "스테이지1-3에서 상대가 막고있는데 때리면 나에겐 딜레이가 생기고 상대에겐 데미지가 들어가지 않게해"):
+## what it does to him, what it does to you and for how long, when he does it, and what he does then
+func _duel_caught(S: Dictionary) -> void:
+	var g: Guns = S.g; var pl: Player = S.pl; var gm: Game = S.gm; var said := {}; var marks := [0]; var was := g.hitmark; var ask := {"cut": func() -> void: g.trigger_edge = true, "guard": func() -> void: g.ads_held = true, "step": func() -> void: pl.jump_buf = 0.15}
+	g.hitmark = func(_k: bool, _h: bool) -> void: marks[0] += 1
+	# he walks before you and does nothing of his own: k: which of the three cuts goes into his blades; what: what you try all through it, or only from `from` to `to` (s after they met)
+	var one := func(k: int, what := "", from := 0.0, to := 9.0, gap := 2.2) -> Dictionary:
+		var d := _duel_new(S, gap); d._calm(99.0); _duel_go(S, 0.05); d.combo = k; d.idle = 0.0; g.trigger_edge = true; var L := {"met": -1.0, "free": -1.0, "did": -1.0, "t": 0.0, "cuts": 0, "z": Vector3.ZERO, "back": 0.0, "slow": 1.0}
+		_duel_go(S, 2.0, func() -> void:
+			if L.met < 0.0:
+				if d.bounced <= 0.0: return
+				L.met = 0.0; L.cuts = d.tally.cuts; L.z = pl.pos; L.word = DuelHud.told(d); L.stance = d.el.stance; return
+			L.t += DT * d.slowed()
+			if L.free < 0.0 and d.bounced <= 0.0: L.free = L.t
+			if L.free < 0.0: L.slow = minf(L.slow, pl.move_mul); L.back = maxf(L.back, pl.pos.distance_to(L.z))
+			if L.did < 0.0 and (d.tally.cuts > L.cuts or d.guard or d.step_t < 0.1): L.did = L.t
+			g.ads_held = false
+			if what != "" and L.t >= from and L.t < to: ask[what].call())
+		g.ads_held = false; L.lost = roundi(d.e.max_hp - d.e.hp); L.tally = d.tally.duplicate(); L.hits = g.hits; return L
+	var bad := []
+	for md: String in ["hard", "easy"]:
+		_duel_mode(md); var due: float = Duel.BOUNCE_EASY if md == "easy" else Duel.BOUNCE; said[md] = {}
+		for k in 3:
+			for what: String in ["", "cut", "guard", "step"]:
+				marks[0] = 0; var L: Dictionary = one.call(k, what); said[md][str(k) + what] = [L.lost, snappedf(L.free, 0.01), snappedf(L.did, 0.01), snappedf(L.back, 0.01)]
+				if L.met < 0.0 or L.lost != 0 or L.hits != 0 or marks[0] != 0 or L.tally.caught < 1 or absf(L.free - due) > 0.02 or L.slow != 0.45 or L.back < 0.15 or L.back > 0.5 or L.stance != "shove" or (what == "" and L.did > 0.0) or (what != "" and (L.did < due - 0.001 or L.did > due + 0.05)): bad.push_back([md, k, what, L])
+	_duel_mode("hard")
+	check(DUEL + "튕김 (다음 버전, the owner's: \"상대가 막고있는데 때리면 나에겐 딜레이가 생기고 상대에겐 데미지가 들어가지 않게해\"): whichever of the three cuts he catches on his crossed blades, he loses nothing by it and it is counted no hit; it throws you half a step back, and for 0.7 s, in 이지모드 0.45, no cut, no guard and no quick step comes of what you press and you walk at less than half your pace; each of them does again at once after it",
+		bad.is_empty() and Duel.BOUNCE == 0.7 and Duel.BOUNCE_EASY == 0.45, [bad.slice(0, 4), said])
+	# what is pressed early in it is forgotten, what is pressed in its last moment is done as it ends; the next cut is the first of three again
+	var early: Dictionary = one.call(1, "cut", 0.1, 0.2); var late: Dictionary = one.call(1, "cut", 0.55, 0.6); var early_s: Dictionary = one.call(1, "step", 0.1, 0.2); var late_s: Dictionary = one.call(1, "step", 0.6, 0.65)
+	var d2 := _duel_new(S, 2.2); d2._calm(99.0); _duel_go(S, 0.05); d2.blocks = -99; g.trigger = true; var row := []; _duel_go(S, 5.0, func() -> void:   # (blocks: he is to give no answer here)
+		if d2.gap > 2.5: _duel_put(S, 2.2)
+		if d2.bounced > 0.0 and (row.is_empty() or int(row[-1][0]) != int(d2.tally.caught)): row.push_back([d2.tally.caught, d2.off]))
+	g.trigger = false
+	check(DUEL + "what you press early in it is forgotten, what you press in its last moment is done as it ends; and the cuts begin anew with the first: held down, each goes into his blades alone and he stays whole",
+		early.did < 0.0 and early_s.did < 0.0 and absf(late.did - 0.7) < 0.05 and absf(late_s.did - 0.7) < 0.05 and row.size() >= 5 and row.all(func(q: Array) -> bool: return q[1] == 0) and d2.e.hp == d2.e.max_hp, [early.did, late.did, early_s.did, late_s.did, row, d2.e.hp])
+	# when he does it: walking before you or speaking; not from behind him, not in a blow of his, nor after one
+	var at := func(how: String) -> Array:
+		var d := _duel_new(S, 2.2)
+		match how:
+			"walks", "from behind": d._calm(99.0)
+			"walks, you come at a run": d._calm(99.0); _duel_put(S, 4.4); _duel_go(S, DT)
+			"walks again by the time it lands": d.mode = "rest"; d.t = 0.0; d.rest_for = 0.1; d.cool = 99.0
+			"speaks": d._talk(); _duel_go(S, 0.6)
+			"strikes": d._begin("cross")
+			"after it": d._to_rest(1.0, true)
+			"after the two cuts": d._to_rest(1.0, false)
+			"reels": d._reel(1.4)
+		if how == "speaks": pl.pos = d.e.pos + Vector3(0, 0, 2.2)
+		if how == "from behind": d.e.yaw = PI
+		if how == "reels": d.push = Vector2.ZERO; d.vel = Vector2.ZERO; d.e.pos = Vector3(0, 0, -1.1)
+		var shows := d.wards(); g.trigger_edge = true
+		_duel_go(S, 0.3, func() -> void:
+			if how == "walks, you come at a run" and not d.landed: pl.vel.z = -14.0
+			if how == "walks again by the time it lands": d.cool = 99.0)
+		return [roundi(d.e.max_hp - d.e.hp), d.tally.caught, shows, d.mode]
+	var when := {}
+	for how: String in ["walks", "walks, you come at a run", "speaks", "from behind", "strikes", "after it", "after the two cuts", "reels", "walks again by the time it lands"]: when[how] = at.call(how)
+	check(DUEL + "he catches a cut while he walks about before you, one you bring with you from further off too, or speaks: not from behind him, not while he strikes, gets his breath or reels: then it goes in, though he be done with that by the time it lands; and the shield by the middle of the screen (Duel.wards) shows just when he would",
+		when.walks == [0, 1, true, "stalk"] and when["walks, you come at a run"] == [0, 1, false, "stalk"] and when.speaks == [0, 1, true, "talk"] and when["from behind"] == [90, 0, false, "stalk"] and when.strikes == [90, 0, false, "move"] and when["after it"] == [135, 0, false, "rest"] and when["after the two cuts"] == [90, 0, false, "rest"] and when.reels == [135, 0, false, "reel"] and when["walks again by the time it lands"] == [90, 0, false, "stalk"], when)
+	# he lets you off none of it, nor strikes you in it: over a minute of cutting at him blindly
+	var how_it_goes := func(md: String, sd: int, sec: float, by_hand := true) -> Dictionary:
+		_duel_mode(md); var d := _duel_new(S, 2.2); d.rng.seed = sd; d._calm(0.3); g.trigger = by_hand; g.auto_fire = not by_hand; var L := {"n": 0, "least": 9.0, "in_it": 0, "quick": 0, "begun": 0, "left": 0.0, "t": 0.0, "end": -1.0, "caught": 0}; var b0 := [d.begun]
+		_duel_go(S, sec, func() -> void:
+			L.t += DT * d.slowed(); pl.hp = 1000.0; pl.yaw = atan2(-(d.e.pos.x - pl.pos.x), -(d.e.pos.z - pl.pos.z)); pl.shake = 0.0
+			if d.tally.caught > L.caught: L.caught = d.tally.caught; L.n += 1
+			if d.begun > int(b0[0]):
+				b0[0] = d.begun
+				if d.bounced > 0.0: L.begun += 1; L.left = maxf(L.left, d.bounced); L.least = minf(L.least, d.lead0 - d.bounced)
+				if d.move == "twin" and d.lead0 < 0.5 * (1.3 if md == "easy" else 1.0): L.quick += 1
+			if d.bounced > 0.0 and d.tally.hurt > L.in_it: L.in_it = 99)
+		g.trigger = false; g.auto_fire = false; L.cuts = d.tally.cuts; L.erase("t"); L.erase("end"); L.lost = roundi(d.e.max_hp - d.e.hp); return L
+	var blind := {"hard": how_it_goes.call("hard", 3, 40.0), "easy": how_it_goes.call("easy", 4, 25.0)}; _duel_mode("hard")
+	check(DUEL + "he begins nothing of his own till no more than 0.15 s of it is left, so that a blow of his, the quick answer to every third cut he has caught too (the fifth in 이지모드), comes down no sooner than 0.26 s after you can move again, longer than the guard may be up to throw it back (0.22 s; in 이지모드 0.39 and 0.32): there is time to answer it",
+		blind.hard.n >= 12 and blind.hard.begun >= 5 and blind.hard.left <= Duel.BOUNCE_LAST and blind.hard.least >= 0.26 and blind.hard.least > Duel.PARRY and blind.hard.quick >= 2 and blind.easy.n >= 6 and blind.easy.left <= Duel.BOUNCE_LAST and blind.easy.least >= 0.38 and blind.easy.least > Duel.PARRY_EASY, blind)
+	# 이지모드 cuts by itself, but not into his blades; and what it is is said, once in a duel
+	var alone_ := how_it_goes.call("easy", 5, 30.0, false) as Dictionary
+	_duel_mode("easy"); var d3 := _duel_new(S, 2.2); g.auto_fire = true; d3._calm(99.0); var in_reach := [0, 0]; _duel_go(S, 3.0, func() -> void:
+		if d3.gap > 2.4: _duel_put(S, 2.2)
+		in_reach[0] += 1; in_reach[1] += 1 if d3.gap < Duel.REACH - 0.15 and d3.wards() else 0)
+	var by_itself := [g.shots, d3.tally.caught, in_reach[1] == in_reach[0]]; d3._to_rest(1.5, true); _duel_put(S, 2.2); d3.open = true; _duel_go(S, 1.2); by_itself.append_array([g.shots > 0, d3.tally.caught, d3.e.hp < d3.e.max_hp]); g.auto_fire = false; _duel_mode("hard")
+	var hints := []; var old := gm.hint; gm.hint = func(t: String, s := 1.6, _a := "") -> void: hints.push_back([t, s])
+	var d4 := _duel_new(S, 2.2); d4._calm(99.0); d4.blocks = -99; g.trigger = true; _duel_go(S, 4.0, func() -> void:
+		if d4.gap > 2.5: _duel_put(S, 2.2))
+	g.trigger = false; gm.hint = old
+	check(DUEL + "in 이지모드 it cuts by itself only while he can not catch it; and the first time in a duel that your blade is thrown back you are told why, once",
+		by_itself == [0, 0, true, true, 0, true] and alone_.caught == 0 and alone_.cuts >= 12 and alone_.lost > 1000 and d4.tally.caught >= 4 and hints.size() == 1 and str(hints[0][0]).contains("튕겨") and hints[0][1] > 2.0, [by_itself, alone_, d4.tally.caught, hints])
+	g.hitmark = was
 
 ## the guard: what gets through it, how it wears down and comes back, and what goes through it whole
 func _duel_guard(S: Dictionary) -> void:
@@ -27759,10 +27849,11 @@ func _duel_told(S: Dictionary) -> void:
 		said[nm] = [L.act, L.word, L.col, L.me, ["fan", "lane", "ring"][int(mt.get_shader_parameter("shape"))], float(mt.get_shader_parameter("stripes")), mt.get_shader_parameter("hue"), d.marks.sheet.visible, snappedf(L.left, 0.01)]
 	var red := func(q: Array) -> bool: return q[0] == "step" and q[1] == "피하기" and q[2] == Tele.DANGER and q[5] > 0.5
 	var yellow := func(q: Array) -> bool: return q[0] == "guard" and q[1] == "막기" and q[2] == Tele.NOTICE and q[5] < 0.5
-	_duel_hold(d); d.open = true; d.rest_for = 1.0; var gap := DuelHud.told(d); d._reel(1.4); var thrown := DuelHud.told(d); _duel_hold(d); _duel_go(S, 0.4); var none := DuelHud.told(d); d.angry = false
-	check(DUEL + "a blow that can be held off is told as 막기 in yellow, one that can not as 피하기 in red, its mark on the ground striped too, so that none of it is told by its colour alone; the shape is where it falls: a fan before him, a lane, a ring; while he is open to you 빈틈! is said, thrown back 받아치기!, and else nothing",
+	_duel_hold(d); d.open = true; d.rest_for = 1.0; var gap := DuelHud.told(d); d._reel(1.4); var thrown := DuelHud.told(d); _duel_hold(d); _duel_put(S, 2.2); d.angry = false; d._to_rest(1.0, false); _duel_go(S, 0.25); var after := DuelHud.told(d); d._calm(99.0); _duel_go(S, 0.4); var none := DuelHud.told(d); d.angry = false
+	_duel_put(S, 2.2); d._calm(99.0); S.g.trigger_edge = true; _duel_go(S, 0.3); var off := DuelHud.told(d); _duel_go(S, 0.3); var off2 := DuelHud.told(d); d._begin("cross"); var over := DuelHud.told(d); _duel_go(S, 0.05); over = DuelHud.told(d); d.bounced = 0.0; _duel_hold(d)
+	check(DUEL + "a blow that can be held off is told as 막기 in yellow, one that can not as 피하기 in red, its mark on the ground striped too, so that none of it is told by its colour alone; the shape is where it falls: a fan before him, a lane, a ring; while he is open to you 빈틈! is said, thrown back 받아치기!, and 베기! while he only gets his breath after his two cuts (다음 버전: he catches none then, and it is the time for yours); your own blade thrown back from his (다음 버전) 튕김! in grey, its ring what is left of that, a blow of his before it; and else nothing",
 		yellow.call(said.twin) and red.call(said.cross) and red.call(said.rush) and red.call(said.whirl) and said.twin[4] == "fan" and said.cross[4] == "fan" and said.rush[4] == "lane" and said.whirl[4] == "ring" and said.values().all(func(q: Array) -> bool: return q[3] and q[7] and Color(q[6].x, q[6].y, q[6].z).is_equal_approx(Color(q[2], 1.0)) if q[6] is Vector3 else q[3] and q[7])
-		and gap.act == "cut" and gap.word == "빈틈!" and thrown.word == "받아치기!" and none.is_empty(), [said, gap, thrown, none])
+		and gap.act == "cut" and gap.word == "빈틈!" and thrown.word == "받아치기!" and after.get("act") == "cut" and after.word == "베기!" and absf(after.left - 0.75) < 0.03 and none.is_empty() and off.get("act") == "off" and off.word == "튕김!" and off.col == DuelHud.STEEL and off.left > 0.3 and off2.u > off.u + 0.3 and absf(off2.u + off2.left / Duel.BOUNCE - 1.0) < 0.001 and over.get("act") == "step", [said, gap, thrown, after, none, off, off2, over])
 	var M := _duel_main(S); var by := {}
 	for how: String in ["mouse", "pad", "touch"]: M.pad_on = how == "pad"; M.look_mode = how if how == "touch" else "mouse"; by[how] = ["cut", "guard", "step"].map(func(a: String) -> String: return DuelHud.by(M, a))
 	check(DUEL + "each is named by what you hold: the mouse's buttons and Space, a pad's, or the button on a touch screen", by.mouse == ["왼쪽 클릭", "오른쪽 클릭", "Space 키"] and by.touch == ["베기 버튼", "막기 버튼", "피하기 버튼"] and by.pad == [Pad.label(-2, false), Pad.label(-1, false), Pad.label(JOY_BUTTON_A, false)], by)
@@ -27772,13 +27863,15 @@ func _duel_screen(S: Dictionary) -> void:
 	var M := _duel_main(S); var H: Hud = M.hudd; var pl: Player = S.pl; var said := []; var bad := []; pl.invuln = 1e9
 	for at: Array in [[Vector2(1280, 720), "mouse"], [Vector2(1920, 1080), "pad"], [Vector2(1280, 800), "touch"], [Vector2(915, 412), "touch"], [Vector2(780, 360), "touch"], [Vector2(740, 320), "touch"]]:
 		M.look_mode = at[1] if at[1] == "touch" else "mouse"; M.pad_on = at[1] == "pad"; var touch: bool = at[1] == "touch"; var words := {}
-		for when: String in ["rest", "yellow", "red", "open", "broken", "talk"]:
-			var d := _duel_new(S, 2.6); pl.invuln = 1e9; H.reset(); d.said_t = 9.0
+		for when: String in ["rest", "yellow", "red", "open", "after", "broken", "off", "talk"]:
+			var d := _duel_new(S, 2.6 if when != "off" else 2.2); pl.invuln = 1e9; H.reset(); d.said_t = 9.0
 			match when:
 				"yellow": d._begin("twin")
 				"red": d._begin("cross")
 				"open": d._to_rest(1.0, true)
+				"after": d._to_rest(1.0, false)
 				"broken": d.meter = 0.0; d._broken()
+				"off": d._calm(99.0); S.g.trigger_edge = true
 				"talk": d._talk()
 			for i in 14: _duel_go(S, DT); H.update(DT)
 			var rc := DrawRec.new(); rc.size = at[0]; H.draw(rc); words[when] = rc.texts.map(func(q: Array) -> String: return q[0])
@@ -27787,7 +27880,7 @@ func _duel_screen(S: Dictionary) -> void:
 				if str(q[0]).contains("장전") or str(q[0]).contains("탄창") or str(q[0]).contains("재장전") or str(q[0]).contains("발"): bad.push_back([at, when, "a gun's", q[0]])
 			if not rc.has("쌍검 두목"): bad.push_back([at, when, "no name"])
 			if rc.has("광선검") == touch: bad.push_back([at, when, "the corner", rc.has("광선검")])
-			var word: String = {"yellow": "막기", "red": "피하기", "open": "빈틈!", "talk": Duel.SAYS.half}.get(when, "쌍검 두목")
+			var word: String = {"yellow": "막기", "red": "피하기", "open": "빈틈!", "after": "베기!", "off": "튕김!", "talk": Duel.SAYS.half}.get(when, "쌍검 두목")
 			if not rc.has(word): bad.push_back([at, when, "not said", word])
 			if rc.spots.has(word) and word != "쌍검 두목" and when != "talk":
 				var w: Vector2 = rc.spots[word]; var box: Vector2 = M.f_title.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 24); var R := Rect2(w - Vector2(0, box.y), box); var pads: Dictionary = load("res://scripts/main.gd").touch_rects_for(at[0], M.safe_in)
@@ -27820,11 +27913,13 @@ func _duel_touch() -> void:
 
 ## your own blade: red, 1-1's, in the one hand, through everything you can do with it evenly, and across the middle as it lands
 func _duel_hand(S: Dictionary) -> void:
-	var M := _duel_main(S); M.view = Node3D.new(); add_child(M.view); var h := SaberHand.new(M); var d := _duel_new(S, 2.3); var g: Guns = S.g; var pl: Player = S.pl; var L := {"jump": 0.0, "turn": 0.0, "off": [], "seen": {}, "all": []}; var A := []; var t := [0.0]
+	var M := _duel_main(S); M.view = Node3D.new(); add_child(M.view); var h := SaberHand.new(M); var d := _duel_new(S, 2.3); var g: Guns = S.g; var pl: Player = S.pl; var L := {"jump": 0.0, "turn": 0.0, "off": [], "seen": {}, "all": [], "fling": 0.0, "swing": 0.0, "wide": 0.0}; var A := []; var t := [0.0]
 	var arms := M.view.find_children("*", "MeshInstance3D", true, false).filter(func(n: Node) -> bool: return str(n.name).begins_with("arm") or str(n.name).begins_with("hand")).size()
 	var hue: Array = [h.bmat.get_shader_parameter("hue"), h.fmat.get_shader_parameter("hue"), SaberArt.HUE[0]]
 	var watch := func() -> void:
-		h.step(DT, d, 1.0); t[0] += DT; var y := h.at.basis.y; A.push_back([h.at.origin, y]); L.seen[h._id.rstrip("0123456789") + (str(d.cut) if d.cut >= 0 else "")] = true
+		var y0 := h.at.basis.y; var o0 := h.at.origin; h.step(DT, d, 1.0); t[0] += DT; var y := h.at.basis.y
+		if d.bounced > 0.0: L.fling = maxf(L.fling, h.at.origin.distance_to(o0) * 100.0); L.swing = maxf(L.swing, rad_to_deg(y.angle_to(y0))); L.wide = maxf(L.wide, rad_to_deg(y.angle_to(Vector3.FORWARD)) if d.bounced < d.bounce_for - 0.1 else 0.0)
+		A.push_back([h.at.origin, y]); L.seen[h._id.rstrip("0123456789") + (str(d.cut) if d.cut >= 0 else "")] = true
 		if A.size() > 3: A.pop_front()
 		if d.stop > 0.0 or d.jolt > 0.02: A.clear()   # (blades have met: that is a jolt, and meant)
 		if A.size() == 3:
@@ -27837,37 +27932,43 @@ func _duel_hand(S: Dictionary) -> void:
 	g.trigger = false; _duel_go(S, 0.8, watch); g.ads_held = true; _duel_go(S, 0.5, watch); var gd := [h.at.origin, h.at.basis.y]; g.ads_held = false; _duel_go(S, 0.5, watch)
 	pl.in_s = 1.0; pl.jump_buf = 0.1; _duel_go(S, 0.7, watch); pl.in_s = 0.0
 	g.ads_held = false; _duel_go(S, 0.5, watch); _duel_put(S, 2.6); d._begin("twin"); _duel_go(S, 0.55 - 0.12, watch); g.ads_held = true; _duel_go(S, 0.8, watch); var parried: int = d.tally.parry; g.ads_held = false
+	for k in 3:   # (튕김, 다음 버전: each of the three thrown back, the first into a guard as soon as it can be)
+		d._calm(99.0); _duel_go(S, 0.5, watch); _duel_put(S, 2.2); d.combo = k; d.idle = 0.0; g.trigger_edge = true; _duel_go(S, 1.3 if k > 0 else 0.6, watch)
+		if k == 0: g.ads_held = true; _duel_go(S, 0.9, watch); g.ads_held = false; _duel_go(S, 0.3, watch)
+	var offs: int = d.tally.caught
 	_duel_hold(d); _duel_go(S, 0.6, watch); d.meter = 0.0; d._broken(); _duel_go(S, 1.3, watch); pl.hp = 1000.0; _duel_go(S, 0.8, func() -> void: M.v3.k = move_toward(M.v3.k, 1.0, DT / 0.3); watch.call()); var low := [h.at.origin, h.at.basis.y]; h.gone(); M.view.queue_free()
 	check(DUEL + "your blade is 1-1's (\"1-1에서얻은 광선검을 한손에 들고 싸운다\"): red, in the one hand, no other hand on the screen; each cut has it across the middle of your view as it lands, held up it lies over the middle and leaves the crosshair free, from behind it hangs low at your side",
 		arms == 2 and hue[0] == hue[2] and hue[1] == hue[2] and L.off.size() >= 5 and L.off.all(func(q: Array) -> bool: return q[1] < 34) and gd[0].y + gd[1].y * 0.35 > 0.0 and absf(gd[1].y) < 0.6 and low[0].y < -0.35 and low[1].y < -0.3, [arms, hue, L.off, gd, low])
-	check(DUEL + "it goes evenly from one thing into the next, cut after cut, guard, step, a blow thrown back, the guard broken: from one sixtieth of a second to the next the fist is off its way by no more than 4.5 cm nor the blade by more than 14 degrees, at the height of a cut",
-		L.jump < 4.5 and L.turn < 14.0 and parried == 1 and ["rest", "cut0", "cut1", "cut2", "guard", "parry", "broken"].all(func(k: String) -> bool: return L.seen.has(k)), [L.jump, L.turn, parried, L.seen.keys(), _duel_top(L.all, 0), _duel_top(L.all, 1)])
+	check(DUEL + "it goes evenly from one thing into the next, cut after cut, guard, step, a blow thrown back, your own blade thrown back from his (다음 버전), the guard broken: from one sixtieth of a second to the next the fist is off its way by no more than 4.5 cm nor the blade by more than 14 degrees, at the height of a cut",
+		L.jump < 4.5 and L.turn < 14.0 and parried == 1 and offs == 3 and ["rest", "cut0", "cut1", "cut2", "guard", "parry", "off", "broken"].all(func(k: String) -> bool: return L.seen.has(k)), [L.jump, L.turn, parried, offs, L.seen.keys(), _duel_top(L.all, 0), _duel_top(L.all, 1)])
+	check(DUEL + "(다음 버전) thrown back, it is flung wide, more than 60 degrees off the middle of your view, and flung, not set there: from one sixtieth of a second to the next the fist goes no more than 6 cm, as in a cut, and the blade no more than 18 degrees",
+		L.wide > 60.0 and L.fling < 6.0 and L.swing < 18.0, [L.wide, L.fling, L.swing])
 
 func _duel_top(a: Array, k: int) -> Array: var b := a.duplicate(); b.sort_custom(func(p: Array, q: Array) -> bool: return p[k] > q[k]); return b.slice(0, 8)
 ## "응애도 지켜만 봄": it stands at the ring's edge, out of both your ways, shoots nobody, is hurt by nothing, and is glad or afraid for you
 func _duel_onlooker(S: Dictionary) -> void:
 	var gm: Game = S.gm; var en: Enemies = S.en; var pl: Player = S.pl; var lines := []; Store.save.mite = "spared"; gm.feed = func(s: String, _a = 0, _b = false) -> void: lines.push_back(s)
-	var d := _duel_new(S, 3.0); var p := en.pal; var L := {"near": 9.0, "far": 0.0, "shots": 0, "mode": {}, "lost": 0.0}; var hp0: float = p.hp if p != null else 0.0; var e := d.e; e.hp = 5000.0
+	var d := _duel_new(S, 3.0); var p := en.pal; var L := {"near": 9.0, "far": 0.0, "shots": 0, "mode": {}, "lost": 0.0}; var hp0: float = p.hp if p != null else 0.0; var e := d.e
 	if p == null: check(DUEL + "응애 is there to watch", false, Store.save.mite); return
 	var start := [p.looks_on, p.rifle.visible, p.start_line()]; var t := [0.0]; pl.invuln = 1e9; d._calm(0.3)
 	_duel_go(S, 24.0, func() -> void:   # (the two of you all over the ring, right up to where it stands)
 		t[0] += DT; var a: float = t[0] * 0.5; var to := Vector3(sin(a), 0, cos(a)) * (4.0 + 6.5 * absf(sin(t[0] * 0.31))) - pl.pos; to.y = 0.0; pl.pos += to.limit_length(4.4 * DT); pl.vel = Vector3.ZERO; pl.yaw = atan2(-(e.pos.x - pl.pos.x), -(e.pos.z - pl.pos.z))
 		if t[0] > 1.0: L.near = minf(L.near, minf(Vector2(p.pos.x - pl.pos.x, p.pos.z - pl.pos.z).length(), Vector2(p.pos.x - e.pos.x, p.pos.z - e.pos.z).length()))
 		L.far = maxf(L.far, maxf(absf(p.foot.x), absf(p.foot.z))); L.shots = maxi(L.shots, S.pr.list.size()); L.lost = maxf(L.lost, hp0 - p.hp))
-	var his := roundi(5000.0 - e.hp); lines.clear(); d.key(KEY_T); var asked := lines.duplicate(); gm.pal_toggle(); var again := lines.size(); d.tally.parry += 1; _duel_go(S, 0.1); var glad: float = p._cheer; p._cheer = 0.0; pl.invuln = 0.0; pl.hp = 1000.0; d.tally.hurt += 1; _duel_go(S, 0.1); var sorry: float = p._scare; var lured := p.lure(e, 0.0)
+	var his := roundi(e.max_hp - e.hp); lines.clear(); d.key(KEY_T); var asked := lines.duplicate(); gm.pal_toggle(); var again := lines.size(); d.tally.parry += 1; _duel_go(S, 0.1); var glad: float = p._cheer; p._cheer = 0.0; pl.invuln = 0.0; pl.hp = 1000.0; d.tally.hurt += 1; _duel_go(S, 0.1); var sorry: float = p._scare; var lured := p.lure(e, 0.0)
 	check(DUEL + "응애 only watches too (\"응애도 지켜만 봄\"): its rifle put away, from the ring's edge; it fires nothing, he does not go for it and nothing hurts it, it keeps clear of you both as you fight all over the ring; asked to fight (T, or in the pause menu) it says that it only watches; it cheers as you throw a blow back and is afraid for you when you are struck",
 		start == [true, false, "응애는 지켜만 봅니다"] and L.shots == 0 and his == 0 and L.lost == 0.0 and not lured and L.near > 1.6 and L.far < DuelRing.IN - 0.5 and asked == ["응애는 지켜만 봅니다 · 둘만의 결투라 끼어들지 않습니다"] and again == 2 and glad > 1.0 and sorry > 1.0, [start, L, his, asked, again, glad, sorry, lured])
 	Store.save.mite = ""; gm.feed = func(_t: String, _a = 0, _b = false) -> void: pass
 
 ## struck down, a coin: he stands back from you till you are ready
 func _duel_coin(S: Dictionary) -> void:
-	var gm: Game = S.gm; var pl: Player = S.pl; var d := _duel_new(S, 2.2); var e := d.e; e.hp = 3000.0; pl.hp = 40.0; d._begin("twin"); d.meter = 12.0; _duel_go(S, 1.2); var fell := [pl.hp, d.blow, gm.conts]
+	var gm: Game = S.gm; var pl: Player = S.pl; var d := _duel_new(S, 2.2); var e := d.e; e.hp = 30000.0; pl.hp = 40.0; d._begin("twin"); d.meter = 12.0; _duel_go(S, 1.2); var fell := [pl.hp, d.blow, gm.conts]
 	pl.hp = 0.0; gm.revive(); var L := {"first": 0.0, "gap": 9.0, "t": 0.0, "hurt": 0.0}; var b0 := d.begun
 	_duel_go(S, 3.5, func() -> void:
 		L.t += DT; L.hurt = maxf(L.hurt, 1000.0 - pl.hp)
 		if L.t < 1.6: L.gap = minf(L.gap, d.gap if L.t > 0.4 else 9.0)
 		if d.begun > b0 and L.first == 0.0: L.first = L.t)
-	check(DUEL + "struck down you can go on with a coin as elsewhere: whole again with your guard whole, his health as it was; he stands back, says so, and does nothing for two seconds", fell[1] == "twin" and gm.conts == fell[2] + 1 and pl.hp > 0.0 and e.hp == 3000.0 and d.said == Duel.SAYS.again and (L.first == 0.0 or L.first > 1.9) and L.gap > 2.4 and d.meter == 100.0, [fell, gm.conts, pl.hp, e.hp, d.said, L, d.meter])
+	check(DUEL + "struck down you can go on with a coin as elsewhere: whole again with your guard whole, his health as it was; he stands back, says so, and does nothing for two seconds", fell[1] == "twin" and gm.conts == fell[2] + 1 and pl.hp > 0.0 and e.hp == 30000.0 and d.said == Duel.SAYS.again and (L.first == 0.0 or L.first > 1.9) and L.gap > 2.4 and d.meter == 100.0, [fell, gm.conts, pl.hp, e.hp, d.said, L, d.meter])
 	var tips: Dictionary = Ui.DUEL_TIP; check(DUEL + "and the sheet, if you do not, has a line for the blow that felled you", ["twin", "cross", "rush", "whirl", "broken"].all(func(k: String) -> bool: return str(tips.get(k, "")).length() > 12), tips)
 
 ## won: his chest lies beside him once he is down, and with it the stage is cleared, 40,000원 are yours and 2 is open

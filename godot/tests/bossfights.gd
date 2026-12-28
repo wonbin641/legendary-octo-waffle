@@ -183,7 +183,7 @@ func _duelist() -> void:
 	var u := func() -> void: g.auto_fire = false; g.ads_held = false; g.trigger = false; main.joy = Vector2.ZERO
 	# he and you put so far apart in the middle of the ring, he with nothing on his mind; then one blow of his, and what you do about it: what it cost you
 	var put := func(gap: float) -> void:
-		u.call(); D._calm(99.0); D.el.leave(); D.v = Vector2.ZERO; D.vel = Vector2.ZERO; D.push = Vector2.ZERO; D.meter = 100.0; D.broken = 0.0; D.step_t = 9.0; D.down_t = 9.0; D.stop = 0.0
+		u.call(); D._calm(99.0); D.el.leave(); D.v = Vector2.ZERO; D.vel = Vector2.ZERO; D.push = Vector2.ZERO; D.meter = 100.0; D.broken = 0.0; D.bounced = 0.0; D.cut = -1; D.blocks = 0; D.guard_t = 0.0; D.step_t = 9.0; D.down_t = 9.0; D.stop = 0.0
 		b.pos = Vector3(0, 0, -gap * 0.5); b.yaw = 0.0; pl.pos = Vector3(0, 0, gap * 0.5); pl.yaw = 0.0; pl.pitch = 0.0; pl.vel = Vector3.ZERO; pl.dash_t = 0.0; main.tick(DT)
 	var blow := func(what: String, gap: float, how := Callable()) -> Array:
 		put.call(gap); D._begin(what); var had := []; var begun := D.begun
@@ -228,6 +228,31 @@ func _duelist() -> void:
 	# a yellow one on your guard; and with it brought up just before the blow lands
 	var guarded: Array = blow.call("twin", 2.6, func() -> void: g.ads_held = true); yes("a yellow blow on your guard", not guarded.is_empty() and guarded.all(func(x: float) -> bool: return absf(x - nums(at.twin[4])[0] * nums(note("막기"))[0] / 100.0) < 0.2), guarded)
 	var parried: int = D.tally.parry; var thrown: Array = blow.call("twin", 2.6, func() -> void: g.ads_held = left.call() < 0.15); yes("...and thrown back", thrown == [] and D.tally.parry > parried, [thrown, D.tally.parry])
+	# your own cuts (다음 버전): what each of the three takes as he gets his breath after a yellow one and after a red one, and into his crossed blades as he
+	# walks: nothing, and for how long nothing you press does a thing, in both modes; what is open after each of his
+	var cut := func(k: int, how: String) -> Array:
+		put.call(2.2); if how != "walks": D._to_rest(3.0, how == "red")
+		D.combo = k; D.idle = 0.0; b.hp = b.max_hp * 0.4; var h0: float = b.hp; var off := 0.0; var did := 0; g.trigger_edge = true
+		for i in int(1.4 / DT):
+			main.tick(DT); pl.hp = 1e6; g.ads_held = false
+			if D.bounced > 0.0:
+				off += DT; did += 1 if D.guard or D.cut >= 0 or D.step_t < 0.2 else 0
+				if D.bounced > 0.3: g.trigger_edge = true; g.ads_held = true; pl.jump_buf = 0.15
+		u.call(); return [snappedf(h0 - b.hp, 0.1), off, did]
+	var each := nums(note("내 베기")).slice(1); var deep: float = nums(note("빈틈")).back(); var stuck := nums(note("막힌 베기"))
+	for k in 3:
+		var yellow: Array = cut.call(k, "yellow"); var red_: Array = cut.call(k, "red"); var held: Array = cut.call(k, "walks")
+		same("your cut %d, after a yellow blow" % (k + 1), each[k], yellow[0], 0.1); same("...after a red one", each[k] * deep, red_[0], 0.1); same("...into his crossed blades", stuck[0], held[0], 0.0); same("...and how long you do nothing", stuck[1], held[1], 0.09); same("...whatever you press", 0, held[2], 0.0)
+	Store.save.mode = "easy"; Store.save.top = "easy"; var soft: Array = cut.call(0, "walks"); Store.save.mode = "hard"; Store.save.top = "hard"; same("in 이지모드: into his blades", stuck[0], soft[0], 0.0); same("...how long you do nothing", stuck[2], soft[1], 0.09)
+	var gaps_ := []
+	for what: String in ["twin", "cross", "rush", "whirl"]:
+		put.call({"twin": 2.6, "cross": 3.6, "rush": 5.0, "whirl": 2.8}[what]); D.angry = what == "whirl"; D._begin(what); var opens := 0.0
+		for i in int(5.0 / DT):
+			b.hp = b.max_hp * 0.9; pl.max_hp = 1e6; pl.hp = 1e6; main.tick(DT); opens += DT if D.mode == "rest" else 0.0
+			if D.mode in ["stalk", "talk"]: break
+		gaps_.push_back(opens / (Duel.TEMPER.quick[1] if what == "whirl" else 1.0))
+	D.angry = true
+	for i in 4: same("how long he can catch nothing after his " + ["cuts", "leap", "rush", "whirl"][i], nums(note("빈틈"))[i], gaps_[i], 0.05)
 	# what he picks: the first two, and never one of them three times running
 	go(24); D = main.game.duel; var seq := []; var seen := 0
 	for i in int(70.0 / DT):

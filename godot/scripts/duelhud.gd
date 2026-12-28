@@ -1,13 +1,15 @@
 class_name DuelHud
 extends RefCounted
 ## Stage 1-3's own part of the screen (1.107.0, Duel), drawn where a gun's would be (Hud): round the middle a small mark for your blade,
-## a ring round it while he is in reach, and under it how much your guard has left while it is in use; under that, always in the
-## one place, what is to be done now: 막기 or 피하기 as a blow of his is on its way, 빈틈 while he is open to yours. Each has its
-## icon, its word and a ring that runs out with the time there is for it, so none of it is told by its colour alone; his health
+## a ring round it while a cut would get to him, a shield over it instead while he would only catch it (다음 버전), and under it how much
+## your guard has left while it is in use; under that, always in the one place, what is to be done now: 막기 or 피하기 as a blow of
+## his is on its way, 빈틈 while he is open to yours (the deepest of your cuts), 베기 while he gets his breath after his two and can
+## catch none either (다음 버전), 튕김 while your blade is thrown back from his and you can do nothing. Each has its icon, its word and a ring that runs out with the time there is for it, so none of it is told by its colour alone; his health
 ## along the top; and in the corner of a computer's screen what each button does. On a touch screen the three buttons
-## (Main._touch_buttons) say it too: the one to press now has the same ring round it.
+## (Main._touch_buttons) say it too: the one to press now has the same ring round it, and all three are dark while none of them does a thing.
 
 const NIGHT := Hud.NIGHT; const INK := Hud.INK; const STEEL := Hud.STEEL; const SODIUM := Hud.SODIUM; const ALARM := Hud.ALARM; const VITAL := Hud.VITAL
+const HIS := Color("8fc4ff")      # (his blades' own light: the shield while he would catch a cut)
 const WORDS := {"cut": "베기", "guard": "막기", "step": "피하기"}
 const DOES := [["cut", "세 번까지 이어 베기"], ["guard", "닿기 직전에 막으면 받아치기"], ["step", "빨간 신호는 이것으로"]]
 
@@ -42,9 +44,11 @@ func update(dt: float, d: Duel) -> void:
 ## what is to be done now: {act, word, col, u (0 to 1 of its time gone), left (s), red, me (it is for you)}, or {}
 static func told(d: Duel) -> Dictionary:
 	if d.e == null or not d.e.alive or d.pl.hp <= 0.0: return {}
-	if d.open: return {"act": "cut", "word": "받아치기!" if d.mode == "reel" else "빈틈!", "col": VITAL, "u": clampf(d.t / maxf(d.rest_for, 0.01), 0.0, 1.0), "left": maxf(0.0, d.rest_for - d.t), "red": false, "me": true}
+	var now := func(word: String) -> Dictionary: return {"act": "cut", "word": word, "col": VITAL, "u": clampf(d.t / maxf(d.rest_for, 0.01), 0.0, 1.0), "left": maxf(0.0, d.rest_for - d.t), "red": false, "me": true}
 	var k := d.mark
-	if k.is_empty() or float(k.left) <= 0.0: return {}
+	if d.open: return now.call("받아치기!" if d.mode == "reel" else "빈틈!")
+	if (k.is_empty() or float(k.left) <= 0.0) and d.bounced > 0.0: return {"act": "off", "word": "튕김!", "col": STEEL, "u": clampf(1.0 - d.bounced / d.bounce_for, 0.0, 1.0), "left": d.bounced, "red": false, "me": true}
+	if k.is_empty() or float(k.left) <= 0.0: return now.call(str(WORDS.cut) + "!") if d.mode == "rest" else {}
 	var act := "step" if bool(k.red) else "guard"; return {"act": act, "word": WORDS[act], "col": Tele.DANGER if bool(k.red) else Tele.NOTICE, "u": k.u, "left": k.left, "red": k.red, "me": k.me}
 static func life(d: Duel) -> float: return clampf(d.e.hp / maxf(1.0, d.e.max_hp), 0.0, 1.0) if d.e != null else 0.0
 
@@ -60,6 +64,9 @@ static func icon(ci, act: String, c: Vector2, r: float, col: Color, w := 2.0) ->
 			ci.draw_line(c + Vector2(-0.62, 0.0) * r, c + Vector2(0.62, 0.0) * r, col, w, true)
 		"cut":   # a blade on its hilt
 			ci.draw_line(c + Vector2(-0.22, 0.22) * r, c + Vector2(0.95, -0.95) * r, col, w * 1.7, true); ci.draw_line(c + Vector2(-0.68, 0.10) * r, c + Vector2(-0.10, 0.68) * r, col, w * 1.1, true); ci.draw_line(c + Vector2(-0.98, 0.98) * r, c + Vector2(-0.45, 0.45) * r, Color(col, col.a * 0.75), w * 1.9, true)
+
+		"off":   # the same blade with a stroke through it: no cut now
+			icon(ci, "cut", c, r, Color(col, col.a * 0.85), w); ci.draw_line(c + Vector2(-0.92, -0.80) * r, c + Vector2(0.92, 0.80) * r, Color(NIGHT, col.a), w * 3.0, true); ci.draw_line(c + Vector2(-0.88, -0.76) * r, c + Vector2(0.88, 0.76) * r, Color(ALARM.lerp(Color.WHITE, 0.25), col.a), w * 1.3, true)
 
 ## the ring of its time: what is left of it, and at the end of a blow that can be held off the moment in which a guard throws it back
 static func ring(ci, c: Vector2, r: float, L: Dictionary, a: float, easy: bool, w := 3.0) -> void:
@@ -81,13 +88,14 @@ func view(h: Hud, ci, s: Vector2, c: Vector2, touch: bool) -> void:
 	var d: Duel = m.game.duel; var pl: Player = m.player
 	if d == null or pl.hp <= 0.0: return
 	var ink := Color(str(Store.settings.crossColor)); var calm: bool = h.calm(); var K := big(s, touch)
-	# your blade's mark: a point and two short strokes; a ring once he is near enough to be cut
+	# your blade's mark: a point and two short strokes; a ring once he is near enough to be cut, and while he would catch it a shield instead
 	if d.up:
 		var near := d.e != null and d.e.alive and d.gap < Duel.REACH + 0.1 and d.off_look() < Duel.WIDE; ink.a = 0.9
 		for w: Array in [[4.0, Color(NIGHT, 0.55)], [2.0, ink]]:
 			for sx: float in [-1.0, 1.0]: ci.draw_line(c + Vector2(sx * 9.0, 0.0) * K, c + Vector2(sx * 15.0, 0.0) * K, w[1], w[0])
 			ci.draw_circle(c, float(w[0]) * 0.75, w[1])
-		if near: ci.draw_arc(c, 21.0 * K, 0.0, TAU, 40, Color(NIGHT, 0.4), 3.5, true); ci.draw_arc(c, 21.0 * K, 0.0, TAU, 40, Color(ink, 0.6), 1.5, true)
+		if near and d.wards(): icon(ci, "guard", c - Vector2(0.0, 30.0) * K, 10.5 * K, Color(NIGHT, 0.6), 4.0 * K); icon(ci, "guard", c - Vector2(0.0, 30.0) * K, 9.0 * K, HIS, 2.0 * K)
+		elif near: ci.draw_arc(c, 21.0 * K, 0.0, TAU, 40, Color(NIGHT, 0.4), 3.5, true); ci.draw_arc(c, 21.0 * K, 0.0, TAU, 40, Color(ink, 0.6), 1.5, true)
 	# what your guard has left: a bow under it
 	if guard_k > 0.01:
 		var f := clampf(d.meter / float(Duel.GUARD.full), 0.0, 1.0); var br := d.broken > 0.0; var col := ALARM if br or f <= 0.26 else SODIUM if f <= 0.51 else VITAL; var a0 := deg_to_rad(142.0); var a1 := deg_to_rad(38.0); var r := 34.0 * K
@@ -97,9 +105,9 @@ func view(h: Hud, ci, s: Vector2, c: Vector2, touch: bool) -> void:
 	if pill > 0.01 and not last.is_empty(): _word(h, ci, s, touch, d)
 
 func _word(h: Hud, ci, s: Vector2, touch: bool, d: Duel) -> void:
-	var L := last; var act: String = L.act; var col: Color = L.col; var a := pill * (1.0 if bool(L.me) else 0.55); var K := big(s, touch); var key := "" if touch else by(m, act); var fs := roundi((22.0 if touch else 24.0) * K); var ks := roundi(12.0 * K)
+	var L := last; var act: String = L.act; var col: Color = L.col; var a := pill * (1.0 if bool(L.me) else 0.55); var K := big(s, touch); var key := "" if touch or act == "off" else by(m, act); var fs := roundi((22.0 if touch else 24.0) * K); var ks := roundi(12.0 * K)
 	var tw := h._w(m.f_title, str(L.word), fs); var kw := h._w(m.f_bold, key, ks) if key != "" else 0.0; var r := pill_rect(s, touch, (46.0 if touch else 50.0 * K) + maxf(tw, kw) + 18.0 * K); r.position.x += float(m.v3.k) * minf(60.0, s.x * 0.05)
-	var pop := 0.0 if h.calm() else 0.16 * maxf(0.0, 1.0 - pop_t / 0.14); r = Rect2(r.get_center() - r.size * 0.5 * (0.9 + 0.1 * pill + pop), r.size * (0.9 + 0.1 * pill + pop)); var beat := 0.0 if h.calm() or act == "cut" else clampf(1.0 - float(L.left) / 0.3, 0.0, 1.0)
+	var pop := 0.0 if h.calm() else 0.16 * maxf(0.0, 1.0 - pop_t / 0.14); r = Rect2(r.get_center() - r.size * 0.5 * (0.9 + 0.1 * pill + pop), r.size * (0.9 + 0.1 * pill + pop)); var beat := 0.0 if h.calm() or act in ["cut", "off"] else clampf(1.0 - float(L.left) / 0.3, 0.0, 1.0)
 	var box := StyleBoxFlat.new(); box.bg_color = Color(NIGHT, 0.86 * a); box.border_color = Color(col.lerp(Color.WHITE, 0.45 * beat), a); box.set_border_width_all(roundi((2.0 + beat) * K)); box.set_corner_radius_all(int(r.size.y * 0.5)); box.anti_aliasing = true; ci.draw_style_box(box, r)
 	if bool(L.red):   # (striped as its mark on the ground is)
 		for i in 3: var x := r.end.x - (20.0 - i * 5.0) * K - r.size.y * 0.12; ci.draw_line(Vector2(x + 4.0 * K, r.position.y + 9.0 * K), Vector2(x - 4.0 * K, r.end.y - 9.0 * K), Color(col, 0.55 * a), 2.0 * K, true)
@@ -138,4 +146,5 @@ func corner(h: Hud, ci, s: Vector2) -> void:
 ## a touch button's face: its mark over its word, and, when it is the one to press now, the ring round it
 func face(ci, k: String, c: Vector2, r: float, word: String, label: Callable) -> void:
 	var act: String = ACT[k]; icon(ci, act, c + Vector2(0.0, -7.0), r * 0.30, INK, 2.0); label.call(c + Vector2(-r, r * 0.52), word, r * 2.0, 13 if k == "fire" else 12)
+	if m.game.duel.stuck(): ci.draw_circle(c, r - 1.0, Color(NIGHT, 0.55))
 	if pill > 0.01 and not last.is_empty() and bool(last.me) and act == str(last.act): ring(ci, c, r + 3.0, last, pill, m.game.duel.easy(), 4.0)
