@@ -35,9 +35,9 @@ varying vec2 vP; varying flat vec4 vI; varying float vF; varying float vY; varyi
 %s
 // what smoke takes of a light close by: as it comes up to 0.8, never over 1.4, and whiter the more there is of it, but always with more red than green
 // (cut off channel by channel it was white, and at its edges, which the tone curve cannot show, an acid green)
-// what it throws back of the lights of the night: a good part of one flare's, less and less of each more, and nearly all of a flame's right beside it
-// (all of it, and with eight flares up white smoke was brighter than the snow: a wall of fire behind every missile)
-vec3 murk(vec3 e) { float m = max(e.r, max(e.g, e.b)); return e * (0.40 / (1.0 + m) + 0.02 * m); }
+// what it throws back of the lights of the night: a good part of one flare's, hardly more of eight, and a flame's own when that is right beside it
+// (all of it, and with eight flares up white smoke was brighter than the snow, and orange where it was thin: a wall of fire behind every missile)
+vec3 murk(vec3 e) { float m = max(e.r, max(e.g, e.b)); float by = max(0.0, m - 2.5); return e * (0.17 / (0.25 + m) + 0.02 * by * by / (0.01 + m)); }
 vec3 soft_top(vec3 e) { float m = max(e.r, max(e.g, e.b)); if (m < 0.8) return e; e = mix(e / m, vec3(1.0, 0.80, 0.56), smoothstep(1.0, 40.0, m)); return e * (0.8 + (m - 0.8) / (1.0 + (m - 0.8) / 0.6)); }
 void vertex() {
 	vec3 P = MODEL_MATRIX[3].xyz; vec3 V = MODEL_MATRIX[0].xyz; vec3 D = MODEL_MATRIX[1].xyz; vec3 Q = MODEL_MATRIX[2].xyz;
