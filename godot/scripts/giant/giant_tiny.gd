@@ -5,7 +5,7 @@ extends RefCounted
 ## face; and their ear, one cup of the headset pushed back off it, with her in its hollow. All of it is a hundred times
 ## life-size (a centimetre is a metre here), so that she, her light and her shadow go on as they do everywhere else. What is far
 ## behind is out of the lens's focus: the storage's bottles are discs of light on a dome. The hand and the ear are made by
-## tools/wife/near.py from MakeHuman's free body.
+## tools/man/near.py from MakeHuman's free body.
 
 const K := 100.0                              # how many times life-size
 const TIP := Vector3(0.28, 4.67, 13.55)       # over the pad of the longest finger, near its end (the hand's own space: +z along the fingers, +x toward the thumb, the palm up)

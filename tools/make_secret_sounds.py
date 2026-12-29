@@ -12,7 +12,7 @@ SHOTS와 LATCH·CREAK·AJAR를 따릅니다(바꾸면 여기도 고칩니다).
 - vault_score2: 부인의 이야기(31.2초): 오르골 가락이 본래 부인의 것이었음. 함께 살던 집, 마지막 한 방울, 구르는 병, 거인, 도시, 자물쇠
 - vault_score3: 장난감 집(14.5초): 한 마디 0.783초의 왈츠로, 두 마디마다 소파·욕조·블록. 돌아오는 약에서 부풀어 원래 크기에 닿음
 - vault_score4: 주인공이 두 약을 얻음(7.7초)
-- vault_score5: 부인이 작아져 손바닥으로, 귓속으로(19.4초). 풀리지 않은 화음으로 끝나 묻는 말로 이어짐
+- vault_score5: 부인이 작아져 손바닥으로, 귓속으로(24.6초). 새장에서 풀려난 부인이 기뻐하는 5.2초는 함께 살던 집의 왈츠. 풀리지 않은 화음으로 끝나 묻는 말로 이어짐
 - guide_yes, guide_no: 그 물음의 답. 받으면 부인의 오르골로 풀리고, 받지 않으면 하프의 빈 5도
 - guide_say, guide_now: 귓속의 부인이 말을 꺼낼 때(두 음)와 다급히 이를 때(빠르게 오르는 세 음). 오른쪽 귀에 앉아 있으므로 스테레오이고,
   왼쪽에는 머리를 돌아온 만큼 늦고 여리고 어둡게 담습니다
@@ -207,9 +207,9 @@ def score4():
 
 TINY = 68.09    # (where in the film the last piece begins: you hand her the flask)
 def score5():
-    """no bigger than a fingernail, the film's 68.09 to its end at 86.88. She has the flask at 0.80, drinks at 1.74 and 2.02, shrinks 2.62 to 3.97 (pot_shrink a fourth
-    up: from F to B flat); her steps from 5.34, one each 0.42; your face at 7.60; on your hand from 9.30; in your ear from 13.20. It ends as a question does"""
-    s = Score(19.4, 7305)
+    """no bigger than a fingernail, the film's 68.09 to its end at 92.08. She has the flask at 0.80, drinks at 1.74 and 2.02, shrinks 2.62 to 3.97 (pot_shrink a fourth
+    up: from F to B flat); her steps from 5.34, one each 0.42; your face at 7.60; on your hand and free from 9.30 (her arms go up at 9.8, she turns at 12.3); she speaks from 14.50; in your ear from 18.40. It ends as a question does"""
+    s = Score(24.6, 7305)
     for at, n in [(0.05, 'C3'), (0.45, 'G3'), (0.85, 'Bb3'), (1.25, 'C3'), (1.74, 'E3'), (2.02, 'F2')]: s.pizz(at, n, 0.36)
     for at, n, v in [(0.05, 'G5', 0.26), (0.45, 'A5', 0.23), (0.85, 'Bb5', 0.30), (1.74, 'C6', 0.24), (2.02, 'E6', 0.24)]: s.box(at, n, 0.6, v); s.glock(at, octv(n, 1), 0.030)
     s.bass(2.35, 2.55, 'F2', 0.44, 0.85, 0.35); s.shiver(2.4, 2.4, 'C4 Eb4', 0.05, 0.38, 0.45); s.glass(2.55, 'A5', 2.0, 0.11); s.glass(2.8, 'Eb6', 1.8, 0.08); s.choir(2.6, 2.0, 'F3 C4', 'A4 Eb5', 0.34, 0.45)
@@ -218,14 +218,25 @@ def score5():
     for k, (n, p) in enumerate(zip('F6 D6 F6 G6 F6 D6 Eb6'.split(), 'Bb3 F4 D4 Bb3 F4 D4 A3'.split())): at = O - 0.08 + 0.42 * k; (s.glock(at, n, 0.17, 0.35), s.box(at, n, 0.3, 0.20), s.pizz(at, p, 0.24)) if k else None; s.glock(at + 0.21, octv(p, 2), 0.045, 0.25)
     # your face, as big as a house
     Q = 7.6; s.bass(Q - 0.15, 1.85, 'Eb2', 0.55, 0.9, 0.45); s.bass(Q - 0.15, 1.85, 'Bb2', 0.30, 0.8, 0.5); s.choir(Q - 0.1, 1.85, 'Eb3 Bb3', 'G4 D5 F5', 0.46, 0.60); s.run(Q + 0.02, 'Eb4 G4 Bb4 D5 F5 G5 Bb5 D6 F6', 0.075, 0.18, 0.30); s.glass(Q + 0.1, 'D6', 1.6, 0.10)
+    # free, for the first time in years: the waltz of their home, a fourth up, four bars of it, and she turns in it
+    F = 9.3; q = 5.2 / 12; s.run(F - 0.30, 'F4 Bb4 D5 F5 Bb5', 0.07, 0.12, 0.30)
+    for b, n, d in [(0, 'D6', 1), (1, 'F6', .5), (1.5, 'G6', .5), (2, 'F6', 1), (3, 'Eb6', .5), (3.5, 'F6', .5), (4, 'Eb6', .5), (4.5, 'C6', .5), (5, 'A5', 1), (6, 'Bb5', .5), (6.5, 'D6', .5), (7, 'G6', 1), (8, 'Eb6', 1), (9, 'D6', .5), (9.5, 'C6', .5), (10, 'Bb5', .5), (10.5, 'A5', .5), (11, 'C6', 1)]:
+        s.flute(F + b * q, n, d * q * 0.92, 0.27 if b % 3 == 0 else 0.22); s.glock(F + b * q, n, 0.075, 0.35); s.box(F + b * q, octv(n, -1), d * q, 0.20)
+    for k, (r, c) in enumerate([('Bb1', 'D4 F4'), ('F2', 'C4 Eb4'), ('Eb2', 'Bb3 G4'), ('F2', 'C4 Eb4 A4')]):
+        at = F + 3 * k * q; s.pizz(at, octv(r, 1), 0.46); s.bass(at, 2.6 * q, r, 0.36, 0.85, 0.04, 0.15); s.harp(at, octv(r, 1), 0.24); s.put(at, rm.v_frame('d', 0.17))
+        for b in (1, 2):
+            for n in c.split(): s.pizz(at + b * q, n, 0.19 if b == 1 else 0.16)
+            s.put(at + b * q, rm.v_jingle(0.075 if b == 1 else 0.055))
+    s.choir(F, 3 * q, 'Bb3 F4', 'D5', 0.22, 0.44); s.choir(F + 3 * q, 3 * q, 'A3 F4', 'C5', 0.22, 0.42); s.choir(F + 6 * q, 3 * q, 'Bb3 G4', 'Eb5', 0.28, 0.48); s.choir(F + 9 * q, 3 * q, 'A3 F4', 'Eb5', 0.20, 0.38)
+    s.run(F + 2.60, 'Eb4 G4 Bb4 D5 Eb5 G5 Bb5 D6 Eb6', 0.050, 0.16, 0.32); s.stars(F + 0.45, F + 1.7, 'F6 Bb6 D7', 5, 0.10); s.stars(F + 2.9, F + 4.5, 'G6 Bb6 D7', 6, 0.10)
     # her tune, a fourth up: on your palm
-    P = 9.3; q = 0.433; HERS = [(0, 'D5', 1), (1, 'F5', .5), (1.5, 'D5', .5), (2, 'Bb4', 1), (3, 'C5', 1), (4, 'Eb5', .5), (4.5, 'C5', .5), (5, 'A4', 1), (6, 'Bb4', .5), (6.5, 'C5', .5), (7, 'D5', 1), (8, 'G4', 1)]
+    P = 14.5; q = 0.433; HERS = [(0, 'D5', 1), (1, 'F5', .5), (1.5, 'D5', .5), (2, 'Bb4', 1), (3, 'C5', 1), (4, 'Eb5', .5), (4.5, 'C5', .5), (5, 'A4', 1), (6, 'Bb4', .5), (6.5, 'C5', .5), (7, 'D5', 1), (8, 'G4', 1)]
     for b, n, d in HERS: s.flute(P + b * q, n, d * q * 0.95, 0.34 if b % 3 == 0 else 0.28); s.box(P + b * q, octv(n, 1), d * q, 0.22)
     for b, n in enumerate('Bb3 F4 D4 A3 F4 Eb4 G3 Bb3 Eb4'.split()): s.harp(P + b * q, n, 0.22, 1.1)
     for b, n in [(0, 'Bb1'), (3, 'F2'), (6, 'Eb2')]: s.bass(P + b * q, 3 * q * 0.97, n, 0.36, 0.85, 0.12)
     s.choir(P, 3 * q, 'Bb2 F3', 'D4', 0.18, 0.4); s.choir(P + 3 * q, 3 * q, 'A2 F3', 'C4', 0.18, 0.4); s.choir(P + 6 * q, 3 * q, 'G2 Eb3', 'Bb3', 0.20, 0.4)
     # in your ear: near, and quiet
-    E = 13.2; s.bass(E, 1.9, 'C2', 0.32, 0.85, 0.25); s.bass(E + 1.9, 3.6, 'F2', 0.32, 0.85, 0.25); s.choir(E, 1.95, 'G3 C4', 'Eb4 Bb4', 0.22, 0.45); s.choir(E + 1.9, 2.9, 'F3 C4', 'Eb4 Bb4', 0.22, 0.45)
+    E = 18.4; s.bass(E, 1.9, 'C2', 0.32, 0.85, 0.25); s.bass(E + 1.9, 3.6, 'F2', 0.32, 0.85, 0.25); s.choir(E, 1.95, 'G3 C4', 'Eb4 Bb4', 0.22, 0.45); s.choir(E + 1.9, 2.9, 'F3 C4', 'Eb4 Bb4', 0.22, 0.45)
     for at, n, v in [(0.05, 'F5', 0.30), (0.50, 'G5', 0.24), (0.95, 'Bb5', 0.27), (1.90, 'A5', 0.26), (2.35, 'C6', 0.25), (2.80, 'Bb5', 0.25), (3.60, 'C6', 0.27), (4.15, 'F6', 0.23)]: s.box(E + at, n, 0.7, v); s.harp(E + at, octv(n, -1), 0.12, 1.3)
     s.run(E + 3.55, 'F3 C4 Eb4 G4 Bb4 C5', 0.09, 0.16, 0.24, 2.0); s.glass(E + 3.7, 'Bb5', 2.0, 0.09); s.glass(E + 4.1, 'F6', 1.7, 0.06); return s.done(0.50, 2.2, 0.36, 0.7)
 def answer(yes):

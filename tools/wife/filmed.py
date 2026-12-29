@@ -1,0 +1,68 @@
+"""Her two smiles as the films show them (smiles.py: how the finder's 478 places go) carried onto the base head: the skin between the places bends like a thin plate,
+   the lips' two halves each with their own, what lies deep in the mouth stays; the lower teeth go down with the jaw. shifts() -> {name: (all base points, 3)}"""
+import numpy as np, scipy.sparse as sp, scipy.sparse.linalg as sl, scipy.sparse.csgraph as cg, base as B, loops as LP, smiles as SM
+from functools import lru_cache
+from place import *
+import os; STIFF = float(os.environ.get('STIFF', 30000))
+UP_IN = [78, 80, 81, 82, 13, 312, 311, 310, 308]; LO_IN = [95, 178, 87, 14, 317, 402, 324]; BAD = [132, 234, 407, 191, 88, 415, 318]
+OUT_UP = [61, 185, 40, 39, 37, 0, 267, 269, 270, 409, 291]; OUT_LO = [146, 91, 181, 84, 17, 314, 405, 321, 375]; MID_UP = [76, 184, 74, 73, 72, 11, 302, 303, 304, 408, 306]; MID_LO = [77, 90, 180, 85, 16, 315, 404, 320, 307]
+@lru_cache(None)
+def net():
+    """the body's net about her face: points, edges, each lip's own points told by the way over the skin"""
+    F = B.read()[2][B.read()[4]['body']]; E = B.edges(F); V = np.load(W + 'head4.npz')['V'].astype(float)[:B.NV]; l = np.linalg.norm(V[E[:, 0]] - V[E[:, 1]], axis=1); G = sp.coo_matrix((np.r_[l, l], (np.r_[E[:, 0], E[:, 1]], np.r_[E[:, 1], E[:, 0]])), (B.NV, B.NV)).tocsr(); z = np.load(W + 'facemarks.npz'); near = lambda i: int(z['I'][i][np.argmax(z['S'][i])]); d = cg.dijkstra(G, indices=[near(164), near(18)]); return V, F, E, G, d[0] < d[1], z['I'], z['S']
+@lru_cache(None)
+def marks():
+    """where each of the finder's places lies on the net (points, shares), those of the lips on their own lip; and its way in each smile, the two sides made one"""
+    V, F, E, G, upper, I, S = net(); q = np.load(W + 'smiles.npz', allow_pickle=True); nm = list(q['names']); X = q['X']; P = np.einsum('mk,mkc->mc', S, V[I]); good = np.ones(478, bool); good[468:] = False; good[BAD] = False; s, R, t = SM.sim(X[good], P[good]); mi = np.linalg.norm(X[:, None] * [-1, 1, 1] - X[None], axis=2)[:, :468].argmin(1); D = {}
+    for k in ('smile', 'grin'): d = q['D'][nm.index(k)]; d = (d + d[mi] * [-1, 1, 1]) / 2; D[k] = s * d @ R.T * MORE[k]; D[k][LO_IN + OUT_LO + MID_LO] += np.array([0, .0011, 0]) * (k == 'grin') * np.clip(1 - (P[LO_IN + OUT_LO + MID_LO, :1] / .024) ** 2, 0, 1)
+    I, S = I.copy(), S.copy(); lipy = P[[13, 14], 1].mean(); ring = np.unique(np.concatenate(LP.both(7264, 7265)[0:1])); face_ = V[:, 2] > .115
+    for st, up in ((UP_IN + OUT_UP + MID_UP, True), (LO_IN + OUT_LO + MID_LO, False)):   # (none of them on the other lip)
+        c = np.flatnonzero((upper == up) & (np.abs(V[:, 1] - lipy) < .016) & (np.abs(V[:, 0]) < .034) & (V[:, 2] > .108))
+        for i in st:
+            if i in (61, 291, 78, 308): continue
+            if (upper[I[i]] != up).any(): j = c[np.argmin(np.linalg.norm(V[c] - P[i], axis=1))]; I[i] = j; S[i] = [1, 0, 0]
+    return I, S, D, np.flatnonzero(good)
+TMJ = np.array([0, .583, .040])
+MORE = dict(smile=1.32, grin=1.10)   # (the bending skin gives back less than it is told: by so much more)
+def jaw(X, deg):
+    """how far points go when the jaw opens by so many degrees"""
+    a = np.radians(deg); q = X - TMJ; r = q.copy(); r[:, 1] = np.cos(a) * q[:, 1] - np.sin(a) * q[:, 2]; r[:, 2] = np.sin(a) * q[:, 1] + np.cos(a) * q[:, 2]; return (r - q) * [0, 1, 1]
+JAWS = dict(open=6.2, round=2.3, ee=1.5, pout=.3, grin=1.6)   # (degrees; the lower teeth and the tongue go with it: mouth.py)
+def spoken(P):
+    """the looks of a speaking mouth, set by hand on the same places: {name: (places, ways)}"""
+    m = P[[13, 14]].mean(0); lips_u, lips_l = UP_IN + OUT_UP + MID_UP, LO_IN + OUT_LO + MID_LO; cor = [61, 291, 78, 308, 76, 306]; allm = np.arange(468); below = [i for i in allm if i not in lips_u + lips_l + cor and P[i, 1] < m[1] - .009 - .30 * max(abs(P[i, 0]) - .02, 0) and P[i, 1] > .44]; above = [i for i in allm if P[i, 1] > m[1] + .017 and i not in lips_u]; o = {}; x_ = lambda i: P[i, 0] / .0215; mm = .001
+    def make(deg, up, lo, co):
+        d = {}
+        for i in above: d[i] = np.zeros(3)
+        j = jaw(P, deg)
+        for i in below: d[i] = j[i].copy()
+        for i in lips_u: d[i] = np.array(up(i), float) * mm
+        for i in lips_l: d[i] = j[i] + np.array(lo(i), float) * mm
+        for i in cor: d[i] = j[i] * .42 + np.array(co(np.sign(P[i, 0])), float) * mm
+        i = np.array(sorted(d)); return i, np.stack([d[k] for k in i])
+    mid = lambda i: max(0., 1 - x_(i) ** 2)
+    o['open'] = make(JAWS['open'], lambda i: (-1.2 * x_(i), .5 * mid(i) - .9 * (1 - mid(i)), 0), lambda i: (-1.2 * x_(i), .8 * (1 - mid(i)) * 2.2, .5), lambda s: (-1.6 * s, 0, 0))
+    o['round'] = make(JAWS['round'], lambda i: (-6.4 * x_(i), 1.1 * mid(i) - .6 * (1 - mid(i)), 2.6 * mid(i) + 1.6), lambda i: (-6.4 * x_(i), -.6 * mid(i) + 1.0 * (1 - mid(i)), 3.0 * mid(i) + 1.6), lambda s: (-6.6 * s, 0, 2.2))
+    o['ee'] = make(JAWS['ee'], lambda i: (2.2 * x_(i), .9 * mid(i) + .3, -.6), lambda i: (2.2 * x_(i), -.8 * mid(i) + .4, -.4), lambda s: (2.8 * s, .8, -1.4))
+    o['pout'] = make(JAWS['pout'], lambda i: (-2.6 * x_(i), 0, 1.6 * mid(i) + .6), lambda i: (-2.6 * x_(i), .3, 2.0 * mid(i) + .6), lambda s: (-2.8 * s, 0, .8))
+    o['sad'] = make(0, lambda i: (.3 * x_(i), -1.7 * (1 - mid(i)), 0), lambda i: (.3 * x_(i), .4 * mid(i) - 1.6 * (1 - mid(i)), .3 * mid(i)), lambda s: (.6 * s, -2.8, -.4))
+    o['press'] = make(0, lambda i: (.4 * x_(i), -.55, -.9), lambda i: (.4 * x_(i), .75, -.9), lambda s: (.9 * s, .2, -.8))
+    return o
+@lru_cache(None)
+def shifts():
+    V, F, E, G, upper, _, _ = net(); I, S, D, g = marks(); n = len(V); P = np.einsum('mk,mkc->mc', S, V[I]); mouth = V[[520, 523]].mean(0)
+    # what moves: the face as far as the ears and the jaw's edge; the mouth's inside dies out behind the lips
+    c = P[[1, 6, 152]].mean(0); r = np.linalg.norm((V - [0, mouth[1] + .012, mouth[2] - .02]) / [.062, .072, .080], axis=1); hold = np.clip((r - .82) / .18, 0, 1); d_in = cg.dijkstra(G, indices=LP.both(7264, 7265)[0], min_only=True); inside = (V[:, 2] < mouth[2] - .004) & (np.abs(V[:, 0]) < .030) & (np.abs(V[:, 1] - mouth[1]) < .032) & (B.normals(V, B.tri(F))[:, 2] < .35) & (d_in < .06); hold = np.maximum(hold, np.where(inside, np.clip((d_in - .024) / .022, 0, 1), 0)); eye = np.load(W + 'head4.npz')['eye']
+    for sd in (1, -1): hold = np.maximum(hold, np.clip((.0205 - np.linalg.norm((V - eye * [sd, 1, 1]) * [.75, 1, .8], axis=1)) / .004, 0, 1))
+    m = np.flatnonzero(hold < 1); ix = np.full(n, -1); ix[m] = np.arange(len(m)); e = E[(ix[E] >= 0).any(1)]; l = np.maximum(np.linalg.norm(V[e[:, 0]] - V[e[:, 1]], axis=1), 2e-4); A = sp.coo_matrix((np.r_[1 / l, 1 / l], (np.r_[e[:, 0], e[:, 1]], np.r_[e[:, 1], e[:, 0]])), (n, n)).tocsr(); dg = np.asarray(A.sum(1)).ravel(); L = (sp.diags(dg) - A)[:, m]; L = sp.diags(1 / np.maximum(dg, 1)) @ L; K = (L.T @ L) * (.0045 ** 2) * 1e0   # (thin plate: the bend over some four millimetres weighed against the places)
+    lips = set(UP_IN + LO_IN + OUT_UP + OUT_LO + MID_UP + MID_LO); o = {}; good = set(g.tolist()); jobs = {k: (np.array([i for i in g]), d[g]) for k, d in D.items()}; jobs.update({k: (np.array([i for i in q[0] if i in good]), np.stack([v for i, v in zip(*q) if i in good])) for k, q in spoken(P).items()})
+    for k, (kn, d) in jobs.items():
+        ok = (ix[I[kn]] >= 0).any(1); kn, d = kn[ok], d[ok]; R_, C_, W_ = [], [], []
+        for a, i in enumerate(kn):
+            for j in range(3):
+                if ix[I[i, j]] >= 0 and S[i, j] > 0: R_.append(a); C_.append(ix[I[i, j]]); W_.append(S[i, j])
+        Cn = sp.coo_matrix((W_, (R_, C_)), (len(kn), len(m))).tocsr(); w = np.array([.6 if i in lips else .12 for i in kn]) * (1 if k in D else .5); f = sl.splu((K * STIFF + Cn.T @ sp.diags(w) @ Cn + sp.diags(hold[m] ** 2 * 5 + 1e-5)).tocsc()); q = np.zeros((len(B.read()[0]), 3)); b = Cn.T @ (d * w[:, None]); q[m] = np.stack([f.solve(b[:, j]) for j in range(3)], 1); er = np.linalg.norm(Cn @ q[m] - d, axis=1) * 1e3; print('look:', k, 'told within median %.2f most %.1f mm; most it goes %.1f' % (np.median(er), er.max(), np.linalg.norm(q, axis=1).max() * 1e3)); o[k] = q
+    return o
+if __name__ == '__main__':
+    o = shifts(); V, F, E, G, upper, _, _ = net()
+    for k, d in o.items(): print(k, {n: np.round(d[i] * 1e3, 1).tolist() for n, i in dict(upper=520 if upper[520] else 523, lower=523 if upper[520] else 520).items()}, 'stretch of the net: longest %.2f shortest %.2f' % ((lambda r: (r.max(), r.min()))(np.linalg.norm((V + d[:B.NV])[E[:, 0]] - (V + d[:B.NV])[E[:, 1]], axis=1)[np.linalg.norm(V[E[:, 0]] - V[E[:, 1]], axis=1) > .0012] / np.linalg.norm(V[E[:, 0]] - V[E[:, 1]], axis=1)[np.linalg.norm(V[E[:, 0]] - V[E[:, 1]], axis=1) > .0012])))

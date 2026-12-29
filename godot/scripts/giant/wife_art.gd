@@ -1,69 +1,57 @@
 class_name WifeArt
 extends WifeBones
 ## The giant's wife, "거인의 부인" (the owner's: the wise one who made the potions; her husband drank himself into a giant, lost
-## himself to the strength of it and locked her in his potion store; made tiny she sits in the hero's ear and tells the way). A woman
-## of about forty, 1.65 m, calm and clever: chestnut hair with a streak of silver in a low bun, round brass glasses, a long teal dress,
-## a linen apron, a knitted mustard shawl, a belt with three small vials. Newly designed and made here (tools/wife), her body, eyes and
-## skin begun from MakeHuman's free ones; hers is an adult's figure and no one else's likeness.
-## She has the giant's 57 bones (WifeBones) and is posed by the same words as he (GiantPose, GiantMoves), and like him she is one
-## skinned mesh whose bones go to the shader in a uniform. Her clothes were hung on her by a cloth's own reckoning, once for each way
-## she holds herself (standing, sitting, a stride with either leg, a storm, her arms forward); how much of each the shader mixes
-## follows from her pose. She is built in the giant's size; `make` puts her in the world as big as asked.
+## himself to the strength of it and locked her in his potion store; made tiny she sits in the hero's ear and tells the way). She is
+## the woman of the owner's eight pictures and three films (C-ㄹ-20): black hair in a high ponytail with bangs down to her brows, brown
+## eyes, a black one-piece sports suit with pale seams, ribbed white socks, plain white sneakers, two silver bangles on her left
+## wrist; a grown woman, a little over seven heads tall. Her body and face were fitted to the pictures, her colours taken from them with the light
+## taken out (tools/wife), begun from MakeHuman's free body (CC0); her hair is drawn strand by strand.
+## She has the giant's 77 bones (GiantBones' names, WifeBones' places) and is posed by the same words as he (GiantPose, GiantMoves);
+## like him she is one skinned mesh whose bones go to the shader in a uniform, and how her flesh shifts about shoulders, hips, elbows
+## and knees was worked out the same way (a body filled with soft matter, moved through thirty-six poses). Her face has sixteen
+## shifts. Her hair hangs from fifty-six joints that swing (Rig.sway). She is built in the giant's size; `make` puts her in the world
+## as big as asked.
 
-const TALL_M := 1.645   # (her height in metres, without her shoes; the model is K times as big)
-static var _mesh: Array = []; static var _hair: Array = []; static var _fine := false; static var _sh := {}; static var _body: GiantPose.Body
+const TALL_M := 1.5845   # (her height in metres, in her shoes; the model is K times as big)
+static var _mesh: Array = []; static var _fine := false; static var _sh := {}; static var _body: GiantPose.Body; static var _strand := {}
 static func meshes() -> Array:
 	if _mesh.is_empty() or _fine != GiantArt.fine():
-		_fine = GiantArt.fine(); _mesh = []; _hair = []
-		for i in 3: var k := i if _fine or i > 0 else 1; _mesh.push_back(load("res://art/wife/wife_%d.res" % k)); _hair.push_back(load("res://art/wife/wife_hair_%d.res" % k))
+		_fine = GiantArt.fine(); _mesh = []
+		for i in 3: _mesh.push_back(load("res://art/wife/wife_%s.res" % (str(i) if _fine else "s")))   # (the light one at any distance)
 	return _mesh
 static func body() -> GiantPose.Body:
 	if _body == null:
-		_body = GiantPose.Body.new(REST, HAND_L, HAND_R, CURL_L, CURL_R, []); _body.reach = REACH; _body.hip = (REST[GiantBones.B_THL] as Vector3) - (REST[0] as Vector3); _body.ball = BALL; _body.heel = HEEL; _body.gaze = [Vector3(0, 0, 1), Vector3(0, 0, 1)]; _body.jaw = 0.0
+		_body = GiantPose.Body.new(REST, HAND_L, HAND_R, CURL_L, CURL_R, GiantBones.BETWEEN); _body.along = ALONG; _body.flex = FLEX; _body.droop = 0.17; _body.girth = Vector3(0.198, 0.165, 0.008) * K; _body.reach = REACH; _body.hip = (REST[GiantBones.B_THL] as Vector3) - (REST[0] as Vector3); _body.ball = BALL; _body.heel = HEEL; _body.gaze = [Vector3(0, 0, 1), Vector3(0, 0, 1)]; _body.jaw = 0.0
+		for s in 2: var x := 1.0 if s == 0 else -1.0; _body.hang[s] = Vector3(x * 0.150, -0.966, 0.130).normalized() * (_body.lens[s * 2] + _body.lens[s * 2 + 1]) * 0.982; _body.elbow[s] = Vector3(x * 0.12, 0.0, -1.0)   # (her arms hang a little bent, the elbows back)
 	return _body
 
 # ---- how she is drawn ----
 const VERTEX := """
-uniform vec4 bones[171];       // each bone's move from where it lies at rest, three rows of a matrix each
-uniform float looks[14];       // how much of each shift: worry, open, round, smile, blink, wide; sitting, a stride with the left leg, with the right, a storm in two moments; arms forward, a storm in two moments
-uniform vec2 arms = vec2(0.0); // (arms forward: how far the left one, how far the right one)
-uniform float deep_ = 0.45;    // (UNDER)
+uniform vec4 bones[231];       // each bone's move from where it lies at rest, three rows of a matrix each
+uniform float looks[60];       // how much of each shift: eight of the face; eight for each shoulder and each hip; three for each elbow and each knee; eight more of the face
+uniform ivec3 of_[10];         // where in the table each group's shifts begin, how many a point has, which is the first of `looks` (the table's own "of")
 uniform sampler2D shifts : filter_nearest, repeat_disable;   // for each point that has any: the shift and the change of its lean, one after the other
-uniform vec4 gust = vec4(0.0); // what flutters in a storm: which way (in her own space), how far
-uniform float clock_ = 0.0;
 varying vec3 still;            // where the point lies at rest
-uniform ivec3 of_[3];          // where in the table each group's shifts begin, how many a point has, which is the first of `looks` (the table's own "of")
+varying vec3 seat;             // where it is as the head has it (the eyes: how the lids shade them)
 vec3 shift_at(int i) { return texelFetch(shifts, ivec2(i % 1024, i / 1024), 0).xyz; }
 void vertex() {
-	float bw = dot(cross(NORMAL, TANGENT), BINORMAL) < 0.0 ? -1.0 : 1.0; vec3 n = NORMAL; vec3 t = TANGENT; vec4 v = vec4(VERTEX, 1.0); still = VERTEX; int g = int(UV2.y + 0.5);
-	if (g > 0 && UV2.x > -0.8) {   // (its row: the mesh keeps places in the picture in 65,536 steps and cuts what is left over, here up to 0.57 of a row)
-		ivec3 o = of_[g - 1]; int at = o.x + int(UV2.x + 0.78) * o.y * 2;
-		for (int i = 0; i < o.y; i++) { float w = looks[o.z + i]; if (g == 3 && i == 0) w = mix(arms.y, arms.x, smoothstep(-3.5, 3.5, still.x)); if (abs(w) > 0.001) { v.xyz += shift_at(at + i * 2) * w; n += shift_at(at + i * 2 + 1) * w; } }
-		if (g > 1 && gust.w > 0.0) {   // (the cloth goes in waves that run away from the wind, the more the lower it hangs)
-			float low = g == 2 ? smoothstep(26.0, 4.0, still.y) : smoothstep(37.0, 27.0, still.y) * 0.6; float p = dot(v.xyz, gust.xyz) * 0.62 - clock_ * 11.0 + still.x * 0.35; v.xyz += (vec3(0.0, 0.55, 0.0) + gust.xyz * 0.3) * (sin(p) + 0.45 * sin(p * 2.3 + still.x)) * gust.w * low; n -= gust.xyz * cos(p) * gust.w * low * 0.30;
-		}
-		n = normalize(n); t = normalize(t - n * dot(n, t));
+	float bw = dot(cross(NORMAL, TANGENT), BINORMAL) < 0.0 ? -1.0 : 1.0; vec3 n = NORMAL; vec3 t = TANGENT; vec4 v = vec4(VERTEX, 1.0); still = VERTEX; bool moved = false;
+	for (int j = 0; j < 2; j++) {   // (CUSTOM2: its row in the table, of one group and of a second; UV2: which groups)
+		float row = j == 0 ? CUSTOM2.x : CUSTOM2.y; if (row < -0.5) continue;
+		ivec3 o = of_[int((j == 0 ? UV2.x : UV2.y) + 0.5)]; int at = o.x + int(row + 0.5) * o.y * 2; moved = true;
+		for (int i = 0; i < o.y; i++) { float w = looks[o.z + i]; if (abs(w) > 0.0005) { v.xyz += shift_at(at + i * 2) * w; n += shift_at(at + i * 2 + 1) * w; } }
 	}
+	if (moved) { n = normalize(n); t = normalize(t - n * dot(n, t)); }
 	ivec4 b = ivec4(CUSTOM0 + 0.5) * 3; vec4 w = CUSTOM1;
 	vec4 r0 = bones[b.x] * w.x; vec4 r1 = bones[b.x + 1] * w.x; vec4 r2 = bones[b.x + 2] * w.x;
 	if (w.y > 0.0) { r0 += bones[b.y] * w.y; r1 += bones[b.y + 1] * w.y; r2 += bones[b.y + 2] * w.y; }
 	if (w.z > 0.0) { r0 += bones[b.z] * w.z; r1 += bones[b.z + 1] * w.z; r2 += bones[b.z + 2] * w.z; }
 	if (w.w > 0.0) { r0 += bones[b.w] * w.w; r1 += bones[b.w + 1] * w.w; r2 += bones[b.w + 2] * w.w; }
-	//THIN
-	VERTEX = vec3(dot(r0, v), dot(r1, v), dot(r2, v)); NORMAL = normalize(vec3(dot(r0.xyz, n), dot(r1.xyz, n), dot(r2.xyz, n))); TANGENT = normalize(vec3(dot(r0.xyz, t), dot(r1.xyz, t), dot(r2.xyz, t))); BINORMAL = cross(NORMAL, TANGENT) * bw;
-	//UNDER
+	vec3 q = vec3(dot(r0, v), dot(r1, v), dot(r2, v)); vec4 h0 = bones[15]; vec4 h1 = bones[16]; vec4 h2 = bones[17]; vec3 e = q - vec3(h0.w, h1.w, h2.w); seat = vec3(h0.x * e.x + h1.x * e.y + h2.x * e.z, h0.y * e.x + h1.y * e.y + h2.y * e.z, h0.z * e.x + h1.z * e.y + h2.z * e.z);
+	if (IN_SHADOW_PASS) q -= normalize(vec3(dot(r0.xyz, n), dot(r1.xyz, n), dot(r2.xyz, n))) * 0.055;   // (what casts her shadow lies two millimetres in: it never shades the skin it is made of)
+	VERTEX = q; NORMAL = normalize(vec3(dot(r0.xyz, n), dot(r1.xyz, n), dot(r2.xyz, n))); TANGENT = normalize(vec3(dot(r0.xyz, t), dot(r1.xyz, t), dot(r2.xyz, t))); BINORMAL = cross(NORMAL, TANGENT) * bw;
+	//MORE
 }
-"""
-## what is too fine for a shadow map (the lashes and brows, the wire of her glasses) throws none: it lay in dashes on her cheek
-const THIN := {"fringe": "if (IN_SHADOW_PASS) v = vec4(0.0, 40.0, 0.0, 1.0);", "cloth": "if (IN_SHADOW_PASS) v = still.y > 37.6 || (COLOR.g > 0.11 && still.y > 34.0) ? vec4(0.0, 40.0, 0.0, 1.0) : v - vec4(n * 0.075, 0.0);"}   # (the cloth's shadow is cast from three millimetres under it: it is the coarser mesh that casts it, and where that stood over the bottom of a fold of the finest one the fold was a black slit, like a cut. Nor does her brooch cast any: with the light from her left it lay on the other shoulder, a round stain)
-## what lies under another cloth (the sleeves and shoulders of the dress under the shawl, the skirt under the apron) is counted as
-## lying a little deeper than it is drawn (not quite two centimetres; more in the coarser meshes): as she moves, one cloth now and then
-## comes a little way through the other
-const UNDER := """
-	{
-		float x_ = abs(still.x); float deep = COLOR.g < 0.0156 ? max(smoothstep(3.6, 4.6, x_) * smoothstep(27.0, 29.0, still.y), smoothstep(6.4, 4.8, x_) * smoothstep(9.0, 11.0, still.y) * smoothstep(27.6, 26.4, still.y) * smoothstep(0.5, 2.0, still.z)) * deep_ : 0.0;
-		vec3 e_ = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; vec4 p_ = PROJECTION_MATRIX * vec4(e_, 1.0); vec4 q_ = PROJECTION_MATRIX * vec4(e_.xy, e_.z - deep * length(MODELVIEW_MATRIX[1].xyz), 1.0); POSITION = vec4(p_.xy, q_.z / q_.w * p_.w, p_.w);
-	}
 """
 ## what is about her, for all that shines: from above, from the side, from below, and one bright thing (where, how bright)
 const ROOM := """
@@ -76,87 +64,133 @@ bool lost(vec3 v) { float q = dot(v, v); return isnan(q) || isinf(q) || !(q > 0.
 bool wild(vec3 v) { float q = v.x + v.y + v.z; return isnan(q) || isinf(q) || q < 0.0 || q > 60.0; }   // (where a small thing is seen edge-on and a pixel has several samples, what lies between its points may be no number at all: black specks)
 vec3 lin(vec3 s) { return mix(s / 12.92, pow((s + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), s)); }
 """
+## light on her skin: the red of it goes round the shape's own turn, the blue follows each pore; what grazes her catches the down on it
+const LIGHT := """
+uniform float soft_ = 0.12;        // how gently the light begins (the web's: more so)
+void light() {
+	float ln = dot(NORMAL, LIGHT); float lp = dot(plain_, LIGHT); vec3 k = clamp((vec3(mix(ln, lp, 0.85), mix(ln, lp, 0.50), mix(ln, lp, 0.25)) + wet_.xyz * vec3(0.40, 0.25, 0.20)) / (vec3(1.0) + wet_.xyz * vec3(0.40, 0.25, 0.20)), 0.0, 1.0); float at = ATTENUATION; vec3 at3 = LIGHT_IS_DIRECTIONAL ? pow(vec3(at), vec3(1.0) - wet_.xyz * vec3(0.45, 0.15, 0.0)) : vec3(at);   // (and into the edges of what shades her)
+	DIFFUSE_LIGHT += pow(k, vec3(1.0) - wet_.xyz) * smoothstep(vec3(0.0), vec3(soft_), k) * at3 * mix(vec3(1.0), mix(vec3(1.05, 0.95, 0.89), vec3(0.965, 1.03, 1.045), smoothstep(0.10, 0.75, lp * at)), min(wet_.x * 4.0, 1.0)) * LIGHT_COLOR / PI;
+	float l = clamp(ln, 0.0, 1.0); vec3 h = normalize(VIEW + LIGHT); float nh = max(dot(NORMAL, h), 0.0); float vh = max(dot(VIEW, h), 0.0); float nv = max(dot(NORMAL, VIEW), 0.06);
+	float a = ROUGHNESS * ROUGHNESS; float a2 = a * a; float q1 = nh * nh * (a2 - 1.0) + 1.0; float g1 = a2 / (PI * q1 * q1); float b = min(a * 2.6, 1.0); float b2 = b * b; float q2 = nh * nh * (b2 - 1.0) + 1.0; float g2 = b2 / (PI * q2 * q2);
+	float u = clamp(1.0 - vh, 0.0, 1.0); float f = wet_.w + (1.0 - wet_.w) * u * u * u * u * u; float c = (a + 1.0) * 0.5; c = c * c * 0.5; float vis = 0.25 / ((nv * (1.0 - c) + c) * (l * (1.0 - c) + c));
+	SPECULAR_LIGHT += min((g1 * 0.50 + g2 * 0.50) * vis * f * l * at * mix(hollow_, 1.0, smoothstep(0.10, 0.50, nv)) * LIGHT_COLOR * 1.5, vec3(1.6));   // (no glint brighter than white needs: a lens out of focus makes a blot of whatever is, and she stands a centimetre tall before one)
+}
+"""
 const SKIN := """
 shader_type spatial;
-render_mode cull_back, fog_disabled;
+render_mode cull_disabled, fog_disabled;
 %s
-uniform sampler2D skin_tex : filter_linear_mipmap_anisotropic, repeat_disable;
-uniform sampler2D bump_tex : filter_linear_mipmap_anisotropic, repeat_disable;   // how the surface leans (r, g), and how much it gleams (b)
+uniform sampler2D skin_tex : filter_linear_mipmap_anisotropic, repeat_disable;   // her colours
+uniform sampler2D aux_tex : filter_linear_mipmap_anisotropic, repeat_disable;    // the head's: how wet (the lips), the dark of the lids, the eyes' inner corners; the rest: how much it gleams, blood, nails
+uniform sampler2D bump_tex : filter_linear_mipmap_anisotropic, repeat_disable;   // how the surface leans
 uniform sampler2D pore_tex : filter_linear_mipmap_anisotropic, repeat_enable;    // the pores: their lean (r, g), and a little colour (b)
-uniform vec3 tone = vec3(0.92, 0.90, 0.90);
-varying vec4 wet_; varying float hollow_;
+uniform vec3 tone = vec3(0.895, 1.11, 1.20); uniform vec3 dusk_ = vec3(0.97, 0.75, 0.66);   // (her colour where the lamp does not reach: warmer, as light comes through flesh)
+varying vec4 wet_; varying float hollow_; varying vec3 plain_;
 %s
 void fragment() {
+	if (!FRONT_FACING) NORMAL = -NORMAL;   // (in the fold of an armpit a face or two lies turned over: skin all the same, not a slit one sees through)
 	if (lost(NORMAL) || lost(VIEW) || lost(TANGENT)) discard;
-	vec3 k = texture(bump_tex, UV).rgb; vec2 s = (k.rg * 2.0 - 1.0) * 0.8; vec3 base = lin(texture(skin_tex, UV).rgb) * tone; float ao = clamp(COLOR.r, 0.0, 1.0);
-	vec2 q = UV * vec2(23.0, 28.1); vec3 p = texture(pore_tex, q).rgb; float near = clamp(1.25 - length(fwidth(q)) * 2.0, 0.0, 1.0); s += (p.rg - 0.5) * 0.30 * near; base *= mix(vec3(1.0), vec3(0.88, 0.83, 0.81) + vec3(0.24, 0.34, 0.38) * p.b, 0.40 * near);
-	float z = sqrt(max(1.0 - dot(s, s), 0.02)); vec3 plain = NORMAL; vec3 n = normalize(TANGENT * s.x + BINORMAL * s.y + NORMAL * z); NORMAL = n; float nv = clamp(dot(n, VIEW), 0.0, 1.0);
-	base *= mix(vec3(1.0), vec3(0.88, 0.70, 0.62), (1.0 - ao) * 0.7); ROUGHNESS = mix(0.58, 0.34, k.b); AO = mix(0.30, 1.0, ao); AO_LIGHT_AFFECT = 0.35; SPECULAR = 0.42; hollow_ = smoothstep(0.25, 0.85, ao); wet_ = vec4(0.30, 0.15, 0.11, 0.028);
-	vec3 out_ = (INV_VIEW_MATRIX * vec4(plain, 0.0)).xyz; vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, n), 0.0)).xyz; float f = 0.028 + 0.6 * pow(1.0 - nv, 5.0);
-	BACKLIGHT = base * vec3(0.34, 0.075, 0.035) * smoothstep(0.55, 0.95, ao) * 0.7; ALBEDO = albedo_of(base); EMISSION = albedo_of(about(r, 0.55) * f * hollow_ * 0.55 + base * vec3(0.055, 0.020, 0.012) * about(out_, 1.0) * ao); if (wild(ALBEDO) || wild(EMISSION)) discard;
+	float open_ = clamp((looks[1] + looks[2] + looks[6] + looks[56]) * 4.0, 0.0, 1.0); float dry_ = 1.0; bool in_ = COLOR.g > 0.0156; float ao = clamp(COLOR.r, 0.0, 1.0); vec3 base = lin(texture(skin_tex, UV).rgb) * tone; vec3 x = texture(aux_tex, UV).rgb; vec2 s = vec2(0.0); float roots = clamp(COLOR.b, 0.0, 1.0); float nv0 = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+#ifdef FACE
+	float shut_ = COLOR.a < 0.998 && UV.y < 0.64 ? clamp(looks[4] + (still.x > 0.0 ? looks[59] : 0.0), 0.0, 1.0) : 0.0;
+	if (shut_ > 0.01) {   // (a lid that comes down is drawn out of a narrow fold: the dark painted along its edge stays as broad as it is, bare skin comes after it. COLOR.a: how far from the edge, two centimetres to one, 0.5 the edge)
+		float dn = (COLOR.a - 0.5) * 20.0 * (0.25 + 0.75 * shut_); float m = smoothstep(0.02, 0.30, shut_); float k = m * smoothstep(0.02, 0.30, x.g) * step(0.5, COLOR.a) * (1.0 - smoothstep(1.13, 1.21, abs(still.x)) * (1.0 - smoothstep(0.8, 2.6, dn))); base = mix(base, lin(textureLod(skin_tex, UV - vec2(0.0, 0.0176), 3.0).rgb) * tone, k); ao = mix(ao, 1.0, k * 0.85); x.g *= 1.0 - k;
+		float line = m * (1.0 - smoothstep(0.7, 1.7, dn)); base = mix(base, vec3(0.0135, 0.0100, 0.0088), line); x.g = max(x.g, line); }
+	float lip = in_ ? 0.0 : x.r; dry_ = 1.0 - 0.9 * x.g; float gleam = mix(0.36, 0.60, lip) * (1.0 - x.g); float smooth_ = clamp(lip + x.g + x.b, 0.0, 1.0); vec2 q = UV * vec2(31.0, 15.5); float blood = 0.35;
+	{ vec2 m = UV * vec2(4096.0, 2048.0); float c = texture(pore_tex, m * vec2(0.0125, 0.0012)).b * 0.6 + texture(pore_tex, m * vec2(0.031, 0.0021) + 0.3).b * 0.4; s.x += (c - 0.5) * 0.055 * lip * clamp(1.3 - length(fwidth(m)) * 0.35, 0.0, 1.0); base *= 1.0 - 0.045 * lip * smoothstep(0.42, 0.62, c); }   // (the fine creases across her lips)
+#else
+	float gleam = x.r; float smooth_ = x.b; float blood = 0.25 + 0.6 * x.g; roots = 0.0; ao *= 1.0 - 0.50 * exp(-COLOR.b * 25.0 / 2.6); vec2 q = UV * vec2(54.0, 44.0); s += (texture(bump_tex, UV).rg * 2.0 - 1.0) * 0.5;
+#endif
+	float near = clamp(1.25 - length(fwidth(q)) * 2.0, 0.0, 1.0); vec3 p = texture(pore_tex, q).rgb; vec3 p2 = texture(pore_tex, q * 0.31 + 0.37).rgb; s += ((p.rg - 0.5) * 0.16 * near + (p2.rg - 0.5) * 0.02) * (1.0 - smooth_); base *= mix(vec3(1.0), vec3(0.93, 0.90, 0.89) + vec3(0.14, 0.20, 0.22) * mix(0.5, p.b, near), 0.55 * (1.0 - smooth_)); base *= 1.0 + (p2.b - 0.5) * vec3(0.02, 0.035, 0.04) * (1.0 - smooth_);
+#ifdef FACE
+	if (UV.y > 0.64) { float slit = x.b * (in_ ? 0.0 : 1.0) * (1.0 - open_ * 0.8); float soft_line = textureLod(aux_tex, UV, 3.6).b * (in_ ? 0.0 : 1.0) * (1.0 - open_ * 0.8); base *= mix(vec3(1.0), vec3(0.62, 0.40, 0.39), smoothstep(0.02, 0.55, soft_line) * (1.0 - slit)); base *= mix(vec3(1.0), vec3(0.46, 0.25, 0.23), slit); ao = mix(ao, 1.0, lip * 0.45) * (1.0 - 0.6 * slit); gleam *= 1.0 - slit; dry_ *= 1.0 - slit; } else gleam *= 1.0 - 0.7 * x.b;   // (the line where her lips shut)
+#endif
+	if (in_) { base = mix(vec3(0.150, 0.034, 0.029), vec3(0.26, 0.060, 0.050), open_); gleam = mix(0.10, 0.70, open_); ao *= mix(0.62, 0.5, open_); blood = 0.0; }   // (shut, no light comes in between her lips)
+	base = mix(base, vec3(0.0135, 0.0115, 0.0105), roots * 0.96); gleam *= 1.0 - roots;
+	plain_ = NORMAL; float z = sqrt(max(1.0 - dot(s, s), 0.02)); vec3 n = normalize(TANGENT * s.x + BINORMAL * s.y + NORMAL * z); NORMAL = n; float nv = clamp(dot(n, VIEW), 0.0, 1.0);
+	base *= mix(vec3(1.0), vec3(0.90, 0.72, 0.65), (1.0 - ao) * 0.7 * (1.0 - roots)); ROUGHNESS = mix(0.60, 0.30, gleam); AO = mix(0.30, 1.0, ao); AO_LIGHT_AFFECT = 0.35; SPECULAR = 0.42; hollow_ = smoothstep(0.25, 0.85, ao); wet_ = vec4(mix(vec3(0.25, 0.14, 0.09), vec3(0.02), roots), 0.028 * mix(0.15, 1.0, dry_));
+	vec3 out_ = (INV_VIEW_MATRIX * vec4(plain_, 0.0)).xyz; float dusk = max(1.0 - smoothstep(-0.20, 0.58, dot(out_, normalize(lamp_at))), smoothstep(0.80, 0.25, ao)); base *= mix(vec3(1.0), dusk_, clamp(dusk, 0.0, 1.0) * (1.0 - roots) * dry_); vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, n), 0.0)).xyz; float f = 0.028 + 0.10 * pow(1.0 - nv, 5.0) * ao;
+	BACKLIGHT = base * vec3(0.40, 0.085, 0.040) * smoothstep(0.55, 0.95, ao) * blood * (1.0 - roots); vec3 em = about(r, ROUGHNESS * 0.9) * f * hollow_ * 0.60 * (1.0 - roots) * mix(0.30, 1.0, smoothstep(-0.75, 0.0, out_.y)) * dry_ + base * vec3(0.095, 0.028, 0.014) * about(out_, 1.0) * ao + base * about(out_, 1.0) * pow(1.0 - nv0, 3.0) * 0.10 * ao * ao;
+	ALBEDO = albedo_of(base); EMISSION = albedo_of(em); if (wild(ALBEDO) || wild(EMISSION)) discard;
 }
-""" + GiantArt.LIGHT
+""" + LIGHT
+## her eyes (the iris lies behind the clear front of them), her teeth, gums, tongue
 const PARTS := """
 shader_type spatial;
 render_mode cull_back, fog_disabled;
 %s
-uniform sampler2D skin_tex : filter_linear_mipmap_anisotropic, repeat_disable;   // (the iris lies in the skin's picture)
-varying vec4 wet_; varying float hollow_;
+uniform sampler2D eye_tex : filter_linear_mipmap_anisotropic, repeat_disable;
+uniform vec4 lids_ = vec4(0.0);    // how far each eye is shut (left, right), how wide open, how far the lower lids are up in a smile
+varying vec4 wet_; varying float hollow_; varying vec3 plain_;
+const vec3 EYE = vec3(0.80427, 37.46987, 2.93273); const float RB = 0.354748;   // (where the left one is, how big)
 %s
 void fragment() {
-	if (lost(NORMAL) || lost(VIEW) || lost(TANGENT) || wild(COLOR.rgb) || isnan(COLOR.a) || UV.x < -0.01 || UV.x > 1.01) discard;   // (small as they are in the picture, an eye's and a tooth's thin triangles gave dots that were no colour at all, and a lens out of focus made black patches of those)
-	vec3 base = clamp(COLOR.rgb, 0.0, 1.0); float kind = COLOR.a; hollow_ = 1.0; wet_ = vec4(0.22, 0.09, 0.06, 0.04); ROUGHNESS = 0.24; SPECULAR = 0.5; vec3 em = vec3(0.0); float ao = 0.8; vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz; float nv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	if (kind > 0.97) {   // an eye: how far from the middle of the pupil; the iris lies a little behind the clear front of it
-		float a = UV.x * 3.14159; float w = UV.y * 6.28318; vec2 d = vec2(cos(w), sin(w)) * a; vec3 tv = vec3(dot(VIEW, TANGENT), dot(VIEW, BINORMAL), nv); float ir = 1.0 - smoothstep(0.455, 0.50, a); vec2 m = d / 0.50; float l = length(m); vec3 iris = lin(texture(skin_tex, (vec2(736.0, 1150.0) + (vec2(m.x, -m.y) * 0.5 + 0.5) * 240.0) / vec2(1152.0, 1408.0)).rgb);
-		iris *= 0.85 * (1.0 - 0.75 * smoothstep(0.80, 1.0, l)); iris *= 0.75 + 0.7 * smoothstep(0.9, -0.6, m.y * 0.0 + dot(normalize(vec3(d, 0.3)), vec3(0.0, 0.6, 0.2)));
-		vec3 white = mix(vec3(0.62, 0.56, 0.52), vec3(0.50, 0.24, 0.19), smoothstep(0.70, 1.35, a) * (0.65 + 0.35 * sin(w * 31.0 + sin(a * 26.0 + w * 9.0) * 1.7))); base = mix(white, iris, ir); ao = COLOR.r; float lid = smoothstep(0.42, 0.05, d.y) * 0.65 + 0.35; base *= lid * mix(0.55, 1.0, ao); ROUGHNESS = 0.05; wet_ = vec4(0.10, 0.05, 0.04, 0.035); em = about(r, 0.02) * (0.022 + 0.5 * pow(1.0 - nv, 5.0)) * lid * smoothstep(0.1, 0.6, ao);
-	} else if (kind > 0.89) { base = mix(vec3(dot(base, vec3(0.3, 0.6, 0.1))), base, 0.6) * vec3(0.92, 0.82, 0.68); wet_ = vec4(0.30, 0.22, 0.16, 0.030); ROUGHNESS = 0.30; ao = 0.6; em = base * vec3(1.08, 1.0, 0.90) * dot(mix(side_, up_, 0.35), vec3(0.33)) * 3.6;   // (a tooth; the gums are in the same colours. Lit well: left to the light that comes in between her lips they were as grey as a stone)
-	} else { ROUGHNESS = 0.35; ao = 0.4; wet_.w = 0.025; }
+	if (lost(NORMAL) || lost(VIEW) || lost(TANGENT) || UV.x < -0.01 || UV.x > 1.01) discard;
+	int kind = int(COLOR.g * 32.0 + 0.5); plain_ = NORMAL; vec3 base = vec3(COLOR.a); hollow_ = 1.0; wet_ = vec4(0.22, 0.09, 0.06, 0.04); ROUGHNESS = 0.24; SPECULAR = 0.5; vec3 em = vec3(0.0); float ao = clamp(COLOR.r, 0.0, 1.0); vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz; float nv = clamp(dot(NORMAL, VIEW), 0.0, 1.0); float lit_ = mix(0.05, 1.0, clamp((looks[1] + looks[2] + looks[6] + looks[56]) * 5.0, 0.0, 1.0));   // (lit_: shut, no light comes in between her lips)
+	if (kind == 2) {   // an eye
+		vec2 d = (UV - 0.5) * 2.08; float l0 = length(d); float ir0 = 1.0 - smoothstep(0.58, 0.70, l0); vec3 tv = vec3(dot(VIEW, TANGENT), dot(VIEW, BINORMAL), max(nv, 0.25)); vec2 m = d - tv.xy / tv.z * 0.17 * ir0 * (1.0 - l0 * l0 * 1.8);   // (the iris lies a little behind the clear front)
+		const float IR = 0.575; float k = length(m) / IR; float kp = k; vec2 at = m * (k > 0.001 ? kp / k : 1.0) * mix(0.545 / IR, 1.0, smoothstep(1.08, 1.35, k)); base = lin(texture(eye_tex, at / 2.08 + 0.5).rgb); float ir = 1.0 - smoothstep(1.015, 1.06, k); base *= mix(vec3(0.82, 0.69, 0.63), vec3(0.50, 0.45, 0.40), ir);
+		// the lids' shade, told where the lids are now
+		float sd = COLOR.b > 0.5 ? 1.0 : -1.0; float shut = COLOR.b > 0.5 ? lids_.x : lids_.y; vec2 e = vec2(seat.x * sd - EYE.x, seat.y - EYE.y) / 25.5; float a = e.x * 100.0; float up = (((-0.302 * a + 0.491) * a - 3.168) * a + 1.182) * a + 3.900; float lo = (((0.208 * a + 0.225) * a + 0.897) * a - 0.584) * a - 6.904; up += lids_.z * 1.2 - lids_.w * 0.35; lo += lids_.w * 1.9 * clamp(1.0 - (a - 0.15) * (a - 0.15) / 1.9, 0.0, 1.0); up = mix(up, lo, clamp(shut, 0.0, 1.0)); float y = e.y * 1000.0;
+		float shade = mix(0.24, 1.0, smoothstep(0.0, 5.4, up - y)) * mix(0.66, 1.0, smoothstep(-0.2, 1.8, y - lo)) * mix(a > 0.2 ? 0.62 : 0.84, 1.0, smoothstep(12.5, 6.0, abs(a * 10.0 - 2.0))); base = mix(base, vec3(0.42, 0.215, 0.165), smoothstep(-0.70, -1.12, a) * (1.0 - ir)); base *= mix(vec3(1.0), vec3(0.92, 0.70, 0.60), 1.0 - shade) * max(shade, mix(0.30, 0.62, smoothstep(-0.55, -1.0, a)));   // (the little red corner by her nose)
+		base *= 1.0 + 0.55 * ir * smoothstep(-0.10, 0.42, m.y) * smoothstep(0.42, 0.66, k); base *= 1.0 - 0.55 * ir * smoothstep(0.20, -0.36, m.y);   // (the light that falls in from above lights the iris on its far side)
+		ROUGHNESS = 0.05; ao = 1.0; wet_ = vec4(0.10, 0.05, 0.04, 0.0); vec3 rv = reflect(-VIEW, NORMAL); vec3 lq = normalize(vec3(0.30, 0.42, 0.88)); vec3 lx = normalize(vec3(0.90, -0.42, -0.106)); float g = 1.0 - smoothstep(0.35, 1.25, length(vec2(dot(rv - lq, lx) / 0.27, dot(rv - lq, cross(lq, lx)) / 0.18)) + step(dot(rv, lq), 0.0)); vec3 li = (up_ + side_) * 0.5 + lamp_ * 0.5;
+		em = (min(about(r, 0.25), vec3(1.5)) * (0.007 + 0.25 * pow(1.0 - nv, 5.0)) + li * g * 1.15) * smoothstep(0.15, 0.7, shade);
+		float wet = smoothstep(0.9, 0.2, abs(y - lo - 0.45)) * step(shut, 0.6); em += about(r, 0.10) * 0.06 * wet; base = mix(base, base * vec3(0.95, 0.80, 0.76), wet * 0.6);   // (what stands along the lower lid)
+	} else if (kind == 3) { float g = COLOR.b; ao = mix(ao, 0.90, 0.80); base = lin(vec3(COLOR.a, COLOR.a * g, COLOR.a * g * g * 0.98)); base = mix(vec3(dot(base, vec3(0.3, 0.6, 0.1))), base, 0.70) * vec3(0.66, 0.575, 0.485); float to_side = abs(seat.x) / 25.5 * 1000.0; base *= mix(1.0, 0.05, smoothstep(8.5, 23.0, to_side)) * mix(0.66, 1.0, smoothstep(35.62, 35.76, seat.y)) * mix(1.0, 0.55, smoothstep(35.80, 36.04, seat.y)); wet_ = vec4(0.30, 0.22, 0.16, 0.040); ROUGHNESS = 0.20; em = base * vec3(1.05, 1.0, 0.94) * dot(mix(side_, up_, 0.35), vec3(0.33)) * 1.25 * ao + about(r, 0.15) * 0.05 * ao; base *= lit_; em *= lit_;   // (a tooth; lit a little of itself: left to the light that comes in between her lips it was as grey as a stone)
+	} else if (kind == 18) { base = mix(vec3(0.225, 0.130, 0.103), vec3(0.450, 0.235, 0.180), COLOR.a); ROUGHNESS = 0.45; wet_ = vec4(0.30, 0.12, 0.08, 0.020); ao = 0.62;   // (the flesh in the corners of her eyes)
+	} else { float g = COLOR.b; base = lin(vec3(COLOR.a, COLOR.a * g, COLOR.a * g)); ROUGHNESS = 0.55; ao *= 0.6; wet_.w = 0.006; em = base * dot(mix(side_, up_, 0.3), vec3(0.33)) * 0.28 * ao; base *= lit_ * 0.62; em *= lit_ * 0.62; }
 	ALBEDO = albedo_of(base); EMISSION = albedo_of(em); AO = ao; AO_LIGHT_AFFECT = 0.35; if (wild(ALBEDO) || wild(EMISSION) || isnan(ao)) discard;
 }
-""" + GiantArt.LIGHT
-## cloth, leather, brass: light that goes a little round a thread, and the down on wool that catches it at the edge
+""" + LIGHT
+## her lashes, each a thin tapering thread; none thinner than a dot of the screen
+const LASH := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, fog_disabled, shadows_disabled;
+%s
+%s
+void fragment() { ALBEDO = albedo_of(mix(vec3(0.060, 0.030, 0.022), vec3(0.0125, 0.0070, 0.0050), UV.y) * (0.35 + dot(up_ + side_, vec3(0.4)))); }   // (nothing is taken from between their points: thinner than a dot of the screen, what lies there may be no number at all, and they sparkled white)
+"""
+const TOOTH := "if (int(COLOR.g * 32.0 + 0.5) == 3) { vec3 a = normalize(vec3(still.x, 0.0, still.z - 2.67)); NORMAL = normalize(mix(NORMAL, normalize(vec3(dot(r0.xyz, a), dot(r1.xyz, a), dot(r2.xyz, a))), 0.65)); }"   # (her teeth take the light as one row, more than each by itself: near by each stood alone, like pegs)
+const THREAD := "if (IN_SHADOW_PASS) VERTEX = vec3(0.0, 40.0, 0.0); else { vec3 vp_ = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; float dot_ = -vp_.z * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y) / length(MODELVIEW_MATRIX[1].xyz); VERTEX += NORMAL * clamp(dot_ * 0.26 * (1.0 - UV.x * 0.55) - 0.0012, 0.0, 0.02); }"
+## what she wears: the suit (6), its bound edges (7), its pale seams (8) and its dark ones (9), socks (10), leather (11), lining (12), soles (13), laces (14), tongues (15), silver (16), the band in her hair (17)
 const CLOTH := """
 shader_type spatial;
-render_mode %s, fog_disabled;
+render_mode cull_disabled, fog_disabled;
 %s
-uniform sampler2D wool_tex : filter_linear_mipmap_anisotropic, repeat_enable;   // the weaves: their lean (r, g), how high (b)
-uniform sampler2D linen_tex : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D knit_tex : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D shoe_tex : filter_linear_mipmap_anisotropic, repeat_enable;   // how the panels of her shoes lean
 uniform sampler2D grain_tex : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform float glow = 1.0;      // how the vials at her belt shine of themselves
 uniform float soft_ = 0.12;    // how gently the light begins (the web's: more so)
 varying vec4 fuzz_; varying vec3 shine_;
 %s
-vec3 woven(sampler2D t, vec2 q, vec2 dx, vec2 dy, out float near) { near = clamp(1.30 - length(abs(dx) + abs(dy)) * 9.0, 0.0, 1.0); return textureGrad(t, q, dx, dy).rgb; }
+float fade(vec2 q) { return clamp(1.5 - length(fwidth(q)) * 1.9, 0.0, 1.0); }
 void fragment() {
 	if (lost(NORMAL) || lost(VIEW)) discard;
-	int kind = int(COLOR.g * 32.0 + 0.5); float ao = clamp(COLOR.r, 0.0, 1.0); float hem = clamp(COLOR.b, 0.0, 1.0) * 0.06; vec3 base = vec3(0.4); vec2 s = vec2(0.0); float rough = 0.85; float near = 0.0; vec3 em = vec3(0.0); fuzz_ = vec4(0.0); shine_ = vec3(0.02);
-	vec3 face = abs(normalize(cross(dFdx(still), dFdy(still)))); vec2 own = face.y > max(face.x, face.z) ? still.xz : face.x > face.z ? still.zy : still.xy; vec2 at = COLOR.a > 0.5 ? UV : own / 25.5; vec2 dx = dFdx(at); vec2 dy = dFdy(at); float side = FRONT_FACING ? 1.0 : -1.0; vec3 N = NORMAL;   // (turned to the eye already)
-	
-	float big = texture(grain_tex, at * 1.7).b * 0.5 + texture(grain_tex, at * 0.53 + 0.3).b * 0.5;   // (no cloth is dyed quite even)
-	if (kind == 0) {   // the dress: wool, teal; along its hem a woven band
-		vec3 w = woven(wool_tex, at * 21.0, dx * 21.0, dy * 21.0, near); s = (w.rg - 0.5) * 1.3; base = vec3(0.0135, 0.082, 0.094) * (0.70 + 0.60 * w.b) * (0.80 + 0.40 * big); rough = 0.88; fuzz_ = vec4(vec3(0.030, 0.100, 0.108) * 1.5, 0.32);
-		if (COLOR.a > 0.5 && still.y < 10.0 && hem < 0.0599) {
-			float u = fract(at.x / 0.0375) - 0.5; float v = hem; float e = max(fwidth(hem), 0.0002); float l1 = smoothstep(e, 0.0, abs(v - 0.0145) - 0.0012) + smoothstep(e, 0.0, abs(v - 0.0480) - 0.0012); float di = abs(u) * 0.0375 + abs(v - 0.0312) * 0.95; float dm = smoothstep(e, 0.0, abs(di - 0.0118) - 0.0011) + smoothstep(e, 0.0, di - 0.0042); float th = clamp(l1 + dm, 0.0, 1.0) * (0.75 + 0.25 * sin(at.x * 4200.0) * near); base = mix(base, vec3(0.42, 0.24, 0.045) * (0.8 + 0.4 * w.b), th); s += vec2(0.0, 0.25) * th; fuzz_.rgb *= 1.0 - 0.6 * th;
-		}
-		base *= mix(0.72, 1.0, smoothstep(0.0, 0.004, hem));
-	} else if (kind == 1) {   // apron, cuffs, collar: linen
-		vec3 w = woven(linen_tex, at * 19.0, dx * 19.0, dy * 19.0, near); s = (w.rg - 0.5) * 1.1; base = vec3(0.545, 0.475, 0.372) * (0.80 + 0.40 * w.b) * (0.86 + 0.28 * big); rough = 0.80; fuzz_ = vec4(vec3(0.24, 0.21, 0.17) * 0.6, 0.40);
-		if (COLOR.a > 0.5) { float e = max(fwidth(hem), 0.0002); float st = smoothstep(e, 0.0, abs(hem - 0.021) - 0.0007) * step(0.35, fract((at.x + at.y) * 230.0)); base = mix(base, vec3(0.02, 0.12, 0.13), st * 0.85); s.y += 0.5 * smoothstep(0.0022, 0.0, abs(hem - 0.0225)); base *= mix(0.80, 1.0, smoothstep(0.0, 0.003, hem)); }
-	} else if (kind == 2) {   // the shawl: knitted, mustard
-		vec3 w = woven(knit_tex, at * 13.5, dx * 13.5, dy * 13.5, near); s = (w.rg - 0.5) * 1.7; base = vec3(0.350, 0.190, 0.036) * (0.52 + 0.96 * w.b) * (0.84 + 0.32 * big); rough = 0.92; fuzz_ = vec4(vec3(0.34, 0.20, 0.05) * 1.1, 0.36); float rib = smoothstep(0.030, 0.027, hem); base *= mix(1.0, 0.80 + 0.35 * step(0.5, fract(hem * 160.0)), rib);
-	} else if (kind == 3 || kind == 5) {   // belt, boots, their soles
-		vec3 g = texture(grain_tex, at * 34.0).rgb; vec3 g2 = texture(grain_tex, at * 9.0 + 0.2).rgb; near = clamp(1.25 - length(fwidth(at * 34.0)) * 2.0, 0.0, 1.0); s = (g.rg - 0.5) * 0.6 * near + (g2.rg - 0.5) * 0.35; base = (kind == 3 ? vec3(0.072, 0.030, 0.013) : vec3(0.020, 0.013, 0.010)) * (0.55 + 0.9 * g2.b); rough = kind == 3 ? 0.42 + 0.2 * g2.b : 0.7; shine_ = vec3(0.045);
-	} else if (kind == 4) { vec3 g = texture(grain_tex, at * 11.0).rgb; s = (g.rg - 0.5) * 0.18; base = vec3(0.03, 0.018, 0.006); shine_ = vec3(0.90, 0.60, 0.22) * mix(0.55, 1.0, ao); rough = 0.24 + 0.16 * g.b;
-	} else if (kind >= 8 && kind <= 10) { base = kind == 8 ? vec3(0.008, 0.055, 0.62) : kind == 9 ? vec3(0.80, 0.40, 0.02) : vec3(0.05, 0.42, 0.13); float in_ = pow(clamp(dot(N, VIEW), 0.0, 1.0), 1.5); em = base * (0.25 + 0.75 * in_) * 0.9 * glow; rough = 0.08; shine_ = vec3(0.04); }
-	else { vec3 g = texture(grain_tex, at * 40.0).rgb; base = vec3(0.30, 0.165, 0.075) * (0.6 + 0.8 * g.b); s = (g.rg - 0.5) * 0.7; rough = 0.82; }
-	if (side < 0.0) { base *= kind == 2 ? 0.85 : 0.62; ao *= kind == 2 ? 0.85 : 0.62; }   // (the wrong side of a cloth, away from the light)
-	s *= mix(0.25, 1.0, near); vec3 T = TANGENT; vec3 B = BINORMAL;
-	if (COLOR.a < 0.5) { T = normalize(cross(N, vec3(0.31, 0.2, 0.93))); B = cross(N, T); }
-	vec3 n = normalize(N + T * s.x + B * s.y); NORMAL = n; float nv = clamp(dot(n, VIEW), 0.0, 1.0); vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, n), 0.0)).xyz; vec3 out_ = (INV_VIEW_MATRIX * vec4(n, 0.0)).xyz;
-	vec3 f = shine_ + (1.0 - shine_) * pow(1.0 - nv, 5.0) * (1.0 - rough) * 0.8; em += about(r, rough) * f * (kind == 4 ? 1.0 : 0.55) * smoothstep(0.05, 0.8, ao); em += fuzz_.rgb * about(out_, 1.0) * pow(1.0 - nv, 3.0) * ao * 0.9; if (kind == 2) em += base * (side < 0.0 ? about(-out_, 1.0) + about(out_, 1.0) * 0.5 : about(out_, 1.0) * 0.55) * vec3(0.62, 0.50, 0.42);   // (what light comes through a knitted thing: behind her neck it stood open like a black hole, and the hollows of its folds were as if drawn in ink)
-	base *= mix(vec3(0.55, 0.56, 0.60), vec3(1.0), ao); ROUGHNESS = rough; AO = mix(0.18, 1.0, ao); AO_LIGHT_AFFECT = 0.40; SPECULAR = 0.4; ALBEDO = albedo_of(base); EMISSION = albedo_of(em); if (wild(ALBEDO) || wild(EMISSION) || lost(n)) discard;
+	int kind = int(COLOR.g * 32.0 + 0.5); float ao = clamp(COLOR.r, 0.0, 1.0); vec3 base = vec3(0.4); vec2 s = vec2(0.0); float rough = 0.85; vec3 em = vec3(0.0); fuzz_ = vec4(0.0); shine_ = vec3(0.028); vec3 N = NORMAL; vec2 at = UV; float metal = 0.0;
+	if (kind <= 7) {   // the suit: a close black knit, matt; its bound edges a little smoother, told by how far in from the hem it is (millimetres: COLOR.b)
+		float hm = COLOR.b * 25.0; float px = length(vec2(dFdx(hm), dFdy(hm))); vec3 dx = dFdx(VERTEX); vec3 dy = dFdy(VERTEX); vec3 c1 = cross(dy, N); vec3 c2 = cross(N, dx); float det = dot(dx, c1); vec3 g_ = (c1 * dFdx(hm) + c2 * dFdy(hm)) * sign(det); float gl = length(g_); float edge = 1.0 - smoothstep(7.8, 8.3, hm); float near = clamp(1.4 - px * 0.9, 0.0, 1.0);
+		if (gl > 1e-6 && hm < 9.6) { float sl = 0.95 * smoothstep(0.05, 0.30, hm) * (1.0 - smoothstep(0.3, 1.5, hm)) - 0.75 * smoothstep(7.1, 7.6, hm) * (1.0 - smoothstep(7.8, 8.1, hm)) + 0.35 * smoothstep(8.0, 8.3, hm) * (1.0 - smoothstep(8.5, 9.4, hm)); N = normalize(N - g_ / gl * sl * near); }
+		float groove = smoothstep(7.45, 7.85, hm) * (1.0 - smoothstep(8.05, 8.5, hm)); ao *= 1.0 - 0.55 * groove * clamp(2.0 / (1.0 + px * 1.5), 0.0, 1.0); float st = smoothstep(0.35, 0.10, abs(hm - 6.1)) * near; ao *= 1.0 - 0.25 * st;
+		float big = texture(grain_tex, at * 2.3).b * 0.5 + texture(grain_tex, at * 0.7 + 0.3).b * 0.5; vec2 q = at * vec2(1850.0, 2300.0); float nr = fade(q); vec2 w = vec2(sin(q.x * 6.2832) * 0.5, sin(q.y * 6.2832 + sin(q.x * 6.2832) * 1.2) * 0.35); s = w * 0.42 * nr;
+		base = vec3(0.0062, 0.0062, 0.0064) * (0.86 + 0.28 * big) * (1.0 + 0.22 * nr * sin(q.x * 6.2832) * sin(q.y * 6.2832)); rough = mix(0.72, 0.60, edge); fuzz_ = vec4(vec3(0.014, 0.014, 0.0145), 0.30); shine_ = vec3(mix(0.012, 0.018, edge));
+	} else if (kind == 8) {   // a flat grey tape over the seam, finely woven
+		float u = at.x * 2.0 - 1.0; float v = at.y / 0.00080; float a = u * 2.5; float nr = fade(vec2(v, a)); float e = smoothstep(1.0, 0.80, abs(u)); base = mix(vec3(0.012), vec3(0.272, 0.270, 0.274) * (1.0 + 0.20 * nr * sin(v * 6.2832) * cos(a * 6.2832)), e); s = vec2(u * 0.50 * smoothstep(0.55, 1.0, abs(u)) + cos(a * 6.2832) * 0.10 * nr, cos(v * 6.2832) * 0.16 * nr); rough = 0.62; fuzz_ = vec4(vec3(0.04), 0.35);
+	} else if (kind == 9) { base = vec3(0.0052); rough = 0.8; fuzz_ = vec4(vec3(0.012), 0.3);
+	} else if (kind == 10) {   // ribbed cotton
+		float a = at.x * 76.0; float nr = fade(vec2(a, 0.0)); float rib = cos(a * 6.2832); float edge = smoothstep(0.0078, 0.0070, at.y); vec2 q = vec2(at.x * 152.0, at.y * 900.0); float n2 = fade(q); s.x = sin(a * 6.2832) * 0.52 * nr * (1.0 - edge * 0.4); s.y = sin(q.y * 6.2832) * 0.16 * n2; base = vec3(0.560, 0.565, 0.548) * (0.80 + 0.20 * mix(0.5, rib * 0.5 + 0.5, nr)); base *= 1.0 - 0.18 * smoothstep(0.0007, 0.0, abs(at.y - 0.0076)); rough = 0.92; fuzz_ = vec4(vec3(0.13), 0.42);
+	} else if (kind == 11) {   // smooth white leather, its panels and stitches
+		vec2 k = texture(shoe_tex, vec2(at.x, at.y / 0.7)).rg * 2.0 - 1.0; s = k * 0.95; vec2 q = at * vec2(38.0, 13.0); vec3 g = texture(grain_tex, q).rgb; s += (g.rg - 0.5) * 0.10 * clamp(1.25 - length(fwidth(q)) * 2.0, 0.0, 1.0); base = vec3(0.455, 0.462, 0.446) * (0.96 + 0.08 * g.b); rough = 0.42; shine_ = vec3(0.040); base *= 1.0 - 0.14 * clamp(length(k) * 1.3 - 0.2, 0.0, 1.0);
+	} else if (kind == 12) { base = vec3(0.40, 0.405, 0.392); vec2 q = at * vec2(420.0, 900.0); s = vec2(sin(q.x * 6.2832), sin(q.y * 6.2832)) * 0.18 * fade(q); rough = 0.95; fuzz_ = vec4(vec3(0.10), 0.4);
+	} else if (kind == 13) { vec3 g = texture(grain_tex, at * vec2(60.0, 9.0)).rgb; s = (g.rg - 0.5) * 0.12; base = vec3(0.430, 0.436, 0.420) * (0.95 + 0.10 * g.b); rough = 0.55; shine_ = vec3(0.035); float st = still.y; base *= mix(0.80, 1.0, smoothstep(0.02, 0.18, st));
+	} else if (kind == 14) { float a = at.y * 16.0; vec2 q = vec2(at.x * 7.0, a * 26.0); float nr = fade(q); float w = sin(q.x * 6.2832 + step(0.5, fract(q.y * 0.5)) * 3.1416) * sin(q.y * 6.2832); s = vec2(cos(q.x * 6.2832), cos(q.y * 6.2832)) * 0.30 * nr; base = vec3(0.490, 0.497, 0.482) * (0.86 + 0.16 * w * nr); rough = 0.85; fuzz_ = vec4(vec3(0.12), 0.4);
+	} else if (kind == 15) { vec2 q = at * vec2(110.0, 150.0); s = vec2(cos(q.x * 6.2832), cos(q.y * 6.2832)) * 0.14 * fade(q); base = vec3(0.450, 0.456, 0.442); rough = 0.70; fuzz_ = vec4(vec3(0.06), 0.35);
+	} else if (kind == 16) { vec3 g = texture(grain_tex, at * vec2(9.0, 1.0)).rgb; s = (g.rg - 0.5) * 0.05; base = vec3(0.020); vec3 rr = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, N), 0.0)).xyz; float band = 0.16 + 0.84 * smoothstep(-0.15, 0.55, sin(rr.y * 4.2 + rr.x * 1.7 + 0.4)); shine_ = vec3(0.80, 0.785, 0.76) * mix(0.35, 1.0, ao) * band; rough = 0.16; metal = 1.0;
+	} else if (kind == 19) { base = vec3(0.300, 0.186, 0.138) * COLOR.a; ao = max(ao, 0.45); rough = 0.6; fuzz_ = vec4(0.0, 0.0, 0.0, 0.6);   // (a line of her scalp: the parting)
+	} else { vec2 q = vec2(at.x * 120.0, at.y * 14.0); float nr = fade(q); s = vec2(cos(q.x * 6.2832) * 0.5, 0.0) * nr; base = vec3(0.0034) * (1.0 + 0.4 * sin(q.x * 6.2832) * nr); rough = 0.8; fuzz_ = vec4(vec3(0.007), 0.35); }
+	if (!FRONT_FACING) { base *= 0.45; ao *= 0.6; }
+	vec3 n = normalize(N + TANGENT * s.x + BINORMAL * s.y); if (lost(TANGENT)) n = N; NORMAL = n; float nv = clamp(dot(n, VIEW), 0.0, 1.0); vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, n), 0.0)).xyz; vec3 out_ = (INV_VIEW_MATRIX * vec4(n, 0.0)).xyz;
+	vec3 f = shine_ + (1.0 - shine_) * pow(1.0 - nv, 5.0) * (1.0 - rough) * 0.8; em += about(r, rough) * f * mix(0.55, 1.0, metal) * smoothstep(0.05, 0.8, ao); em += fuzz_.rgb * about(out_, 1.0) * pow(1.0 - nv, 3.0) * ao * 0.9;
+	base *= mix(vec3(0.62, 0.60, 0.60), vec3(1.0), ao); ROUGHNESS = rough; AO = mix(0.18, 1.0, ao); AO_LIGHT_AFFECT = 0.40; SPECULAR = 0.4; ALBEDO = albedo_of(base); EMISSION = albedo_of(em); if (wild(ALBEDO) || wild(EMISSION) || lost(n)) discard;
 }
 void light() {
 	float nl = dot(NORMAL, LIGHT); float l = clamp(nl, 0.0, 1.0); float at = ATTENUATION; float d = mix(l * smoothstep(0.0, soft_, l), pow(clamp((nl + 0.22) / 1.22, 0.0, 1.0), 1.6), clamp(fuzz_.a, 0.0, 1.0));
@@ -165,142 +199,191 @@ void light() {
 	float sn = sqrt(max(1.0 - nh * nh, 0.0)); SPECULAR_LIGHT += fuzz_.rgb * pow(sn, 2.6) * 0.73 / (4.0 * max(l + nv - l * nv, 0.08)) * smoothstep(0.0, 0.25, l) * at * LIGHT_COLOR * 0.9;
 }
 """
-const GLASS := """
-shader_type spatial;
-render_mode blend_mix, depth_draw_never, cull_disabled, fog_disabled, shadows_disabled;
-%s
-%s
-void fragment() {
-	if (lost(NORMAL) || lost(VIEW)) discard;
-	int kind = int(COLOR.g * 32.0 + 0.5); vec3 n = NORMAL; float nv = clamp(dot(n, VIEW), 0.0, 1.0); vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, n), 0.0)).xyz; float f = 0.04 + 0.96 * pow(1.0 - nv, 5.0); vec3 c = about(r, 0.03) * f; bool lens = kind == 7; float a = lens ? clamp(f * 0.40, 0.0, 0.30) : clamp(0.06 + pow(1.0 - nv, 2.5) * 0.55, 0.0, 0.8);
-	ALBEDO = albedo_of(vec3(0.01)); EMISSION = albedo_of((lens ? c * 0.35 : c * 0.9 + vec3(0.010, 0.014, 0.013)) / max(a, 0.02)); ALPHA = a; ROUGHNESS = 0.06; SPECULAR = 0.5; if (wild(EMISSION) || isnan(a)) discard;
-}
-void light() { vec3 h = normalize(VIEW + LIGHT); SPECULAR_LIGHT += min(pow(max(dot(NORMAL, h), 0.0), 700.0) * 6.0 * ATTENUATION * LIGHT_COLOR, vec3(9.0)); }
-"""
-## her hair: strips of strands (their picture: how bright, how deep, a number each, where there is any); the gleam goes along them in two
-## parts, the second in their own colour. Twice over: what is solid of them, then their soft ends
+## her hair, strand by strand: each lock is a curve with a breadth and a depth (a row of the picture `locks_tex`), a mesh of so many ribbons is
+## drawn once for each lock, and every ribbon finds its own place in it. Those that hang follow the joints. The light runs along them in two gleams
 const HAIR := """
 shader_type spatial;
-render_mode cull_disabled, fog_disabled, %s;
-#define %s
-uniform sampler2D hair_tex : filter_linear_mipmap_anisotropic, repeat_disable;
+render_mode cull_disabled, fog_disabled, skip_vertex_transform;
+uniform sampler2D locks_tex : filter_nearest, repeat_disable;   // sixteen places and the joint each hangs from; sixteen ways out and half breadths; four numbers of its own, twice; four half depths; how long it is, how much askew the parting lies to it
+uniform vec4 turn_[56]; uniform vec4 move_[56];   // how each joint is turned and moved from where it lies at rest
+uniform float many = 48.0;       // how many strands the mesh has
+uniform float thick = 0.0026;    // half a strand's breadth
+uniform float least = 1.0;       // no thinner than so many dots of the screen
+uniform float broad = 0.0;       // (what casts the shadow: each strand so much of its lock's breadth)
+uniform vec4 gust = vec4(0.0); uniform float clock_ = 0.0;
+varying float high_; varying vec3 way_; varying vec4 look_;   // (look_: how bright a strand of its own, how deep in the lock, how far along, how much gets to it)
 %s
-uniform vec4 gust = vec4(0.0); uniform float clock_ = 0.0; uniform float coarse = 0.0;   // coarse: 낮음, where nothing smooths an edge
-%s
-varying vec3 way_; varying vec4 col_;
+vec4 row(int l, int x) { return texelFetch(locks_tex, ivec2(x, l), 0); }
+float rnd(int a, int b) { uint h = uint(a) * 1973u + uint(b) * 9277u + 26699u; h = (h << 13u) ^ h; h = h * (h * h * 15731u + 789221u) + 1376312589u; return float(h & 0xffffffu) / 16777215.0; }
+vec3 rot(vec4 q, vec3 p) { return p + 2.0 * cross(q.xyz, cross(q.xyz, p) + q.w * p); }
 void vertex() {
-#ifdef BLOWN
-	if (IN_SHADOW_PASS && UV.x > 0.370 && UV.x < 0.519) VERTEX = vec3(0.0, 1.4, -0.4);   // (single hairs and the locks that have come free: too fine for a shadow map, theirs lay in dashes across her cheek like a scar)
-	float out_ = smoothstep(2.9, 4.2, length(VERTEX - vec3(0.0, 1.4, -0.4))) + smoothstep(-0.2, -1.4, VERTEX.y) * 0.6; VERTEX += gust.xyz * gust.w * out_ * (1.0 + 0.6 * sin(clock_ * 13.0 + VERTEX.x * 2.0 + VERTEX.y * 3.0));
-#endif
+	int l = int(INSTANCE_CUSTOM.x + 0.5); int s = int(VERTEX.x + 0.5); float side = VERTEX.y; float t = VERTEX.z; vec4 a = row(l, 32); vec4 b = row(l, 33); vec4 g = row(l, 35); float q1 = rnd(l, s * 4 + 1); float q2 = rnd(l, s * 4 + 2); float q3 = rnd(l, s * 4 + 3); float q4 = rnd(l, s * 4 + 4);
+	float rad = sqrt(q1); float u = rad * cos(q2 * 6.28318); float v = rad * sin(q2 * 6.28318); if (broad > 0.0) { u = many > 1.5 ? (float(s) / (many - 1.0) * 2.0 - 1.0) * (1.0 - broad) : 0.0; v = 0.0; }
+	float e = 1.0 - (a.y < 0.5 ? 0.0 : a.y > 3.5 ? 0.30 : a.y > 1.5 && a.y < 2.5 ? 0.07 : 0.20) * pow(q3, 1.6); float x = t * e * 15.0; int i = min(int(x), 14); float f = x - float(i);
+	vec4 p1 = row(l, i); vec4 p2 = row(l, i + 1); vec3 p0 = i > 0 ? row(l, i - 1).xyz : 2.0 * p1.xyz - p2.xyz; vec3 p3 = i < 14 ? row(l, i + 2).xyz : 2.0 * p2.xyz - p1.xyz; vec3 k1 = p2.xyz - p0; vec3 k2 = 2.0 * p0 - 5.0 * p1.xyz + 4.0 * p2.xyz - p3; vec3 k3 = 3.0 * p1.xyz - p0 - 3.0 * p2.xyz + p3;
+	vec3 p = p1.xyz + 0.5 * (k1 + (k2 + k3 * f) * f) * f; vec3 T = normalize(k1 + (2.0 * k2 + 3.0 * k3 * f) * f); vec4 n1 = row(l, 16 + i); vec4 n2 = row(l, 17 + i); vec3 n = normalize(mix(n1.xyz, n2.xyz, f)); float w = mix(n1.w, n2.w, f); vec4 hs = row(l, 34); float hx = x / 5.0; float h = hx < 1.0 ? mix(hs.x, hs.y, hx) : hx < 2.0 ? mix(hs.y, hs.z, hx - 1.0) : mix(hs.z, hs.w, hx - 2.0);
+	vec3 ac = normalize(cross(T, n)); float wv = b.y * 0.01275; float s1 = sin(t * 7.0 + q3 * 6.283) * wv * sin(3.14159 * min(t * 1.3, 1.0)); float s2 = sin(t * 5.0 + q4 * 6.283) * wv; if (broad > 0.0) { s1 = 0.0; s2 = 0.0; }
+	float pt = a.y > 0.5 && broad == 0.0 ? (a.y < 2.5 ? 1.0 - 0.97 * smoothstep(0.55, 0.99, t) : 1.0 - 0.94 * smoothstep(0.62, 1.0, t)) : 1.0; p += ac * (u * w + s1) * pt + n * (v * h + s2 * 0.5) * pt + T * (g.y * u * w * (1.0 - smoothstep(0.02, 0.12, t))); float root_ = a.y > 0.5 && a.y < 2.5 ? smoothstep(0.08, 0.90, t * g.x) : 1.0; vec3 N = normalize(n * (0.75 + 0.35 * v) + ac * u * 0.75);   // (its roots stand along the parting; near it her hair is dark and smooth)
+	if (p1.w > -0.5) { float nd = clamp(mix(p1.w, p2.w, f), 0.0, 55.0); int j = int(nd); int j2 = min(j + 1, 55); float k = nd - float(j); p = mix(rot(turn_[j], p) + move_[j].xyz, rot(turn_[j2], p) + move_[j2].xyz, k); ac = rot(turn_[j], ac); T = normalize(mix(rot(turn_[j], T), rot(turn_[j2], T), k)); N = normalize(mix(rot(turn_[j], N), rot(turn_[j2], N), k)); }
+	else if (gust.w > 0.0 && a.y > 0.5) p += gust.xyz * gust.w * t * t * (0.6 + 0.5 * sin(clock_ * (11.0 + q3 * 5.0) + float(l)));
+	vec3 pv = (MODELVIEW_MATRIX * vec4(p, 1.0)).xyz; vec3 tv = normalize((MODELVIEW_MATRIX * vec4(T, 0.0)).xyz); float size = length(MODELVIEW_MATRIX[1].xyz); bool level = abs(PROJECTION_MATRIX[3][3]) > 0.5; vec3 to = level ? vec3(0.0, 0.0, 1.0) : normalize(-pv); vec3 cv = cross(tv, to); vec3 av = (MODELVIEW_MATRIX * vec4(ac, 0.0)).xyz; av = normalize(av - to * dot(av, to) + vec3(0.00001, 0.0, 0.0)); float cl = length(cv); vec3 side_v = normalize(mix(av, cv / max(cl, 0.0001) * (dot(cv, av) < 0.0 ? -1.0 : 1.0), smoothstep(0.03, 0.22, cl)));   // (a strand that runs along one's line of sight has no side of its own: there the lock's; and never does a ribbon cross itself)
+	float px = (level ? 1.0 : max(-pv.z, 0.0001)) * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y); float taper = (0.25 + 0.75 * smoothstep(1.0, 0.70, t)) * smoothstep(-0.006, 0.014, t); float hw = thick * size * taper; if (broad > 0.0) hw = w * broad * size * 1.1; else hw = max(hw, least * 0.5 * px * (0.75 + 0.25 * taper) * smoothstep(-0.004, 0.012, t));
+	if ((float(s) + 0.5) / many > b.x && s > 0) hw = 0.0; if (broad > 0.0 && a.y > 0.5 && (a.y < 1.5 || a.y > 3.5 || (a.y < 2.5 && a.z != 2.0 && a.z != 4.0 && a.z != 5.0))) hw = 0.0;   // (her bangs throw no comb of shadows on her brow: their shade is worked out softly beforehand; the long locks before her ears do throw theirs)
+	VERTEX = pv + side_v * side * hw; NORMAL = normalize((MODELVIEW_MATRIX * vec4(N, 0.0)).xyz); way_ = tv; TANGENT = tv; BINORMAL = side_v; look_ = vec4(exp(clamp(a.w, -1.5, 0.95) * 0.62 * mix(0.4, 1.0, root_) + (q4 - 0.5) * 0.36 * mix(0.5, 1.0, root_)) * (a.y < 0.5 ? 1.50 : a.y > 2.5 && a.y < 3.5 ? 1.05 : 1.0) * mix(0.60, 1.0, root_), v, t, mix(0.22, 1.0, smoothstep(-0.9, 0.6, v)) * (1.0 - 0.55 * u * u) * mix(0.42, 1.0, root_) * (a.y > 0.5 && a.y < 1.5 ? 0.62 : 1.0));
 }
 void fragment() {
-	if (lost(NORMAL) || lost(VIEW) || lost(TANGENT) || UV.x < -0.01 || UV.x > 1.01 || UV.y < -0.05 || UV.y > 1.05) discard;
-	vec4 col = clamp(COLOR, 0.0, 1.0); vec2 at = UV; vec4 s = texture(hair_tex, at); float a = s.a; float thin_ = 1.0;   // (thin_: how much of a gleam)
-#ifdef FRINGE
-	a *= UV.y < 0.5 ? 1.0 : still.y < 39.70 ? 0.55 : 0.85;   // (her brows lie in the upper half of the picture, her lashes in the lower: the lower lid's thinner)
-#endif
-	float far_ = clamp(length(fwidth(UV * vec2(1536.0, 1024.0))) * 0.35 - 0.3, 0.0, 1.0); a = clamp(a * (1.0 + far_ * 0.6), 0.0, 1.0);
-#ifdef BLOWN
-	if (coarse > 0.5 && at.x > 0.370 && at.x < 0.519 && fwidth(UV.x) * 1536.0 > 1.3) discard;   // (a single hair thinner than a dot of the screen falls apart into black ones there: none of it then)
-#endif
-#ifdef SOLID
-	if (a < 0.52) discard;
-#else
-	if (a >= 0.52 || a < 0.02) discard; ALPHA = a / 0.52 * 0.9;
-#endif
-#ifdef FRINGE
-	bool brow = UV.y < 0.5; float hairs = sin(dot(UV, vec2(620.0, 1500.0)) + 2.0 * sin(UV.x * 210.0)); vec3 base = (brow ? vec3(0.066, 0.031, 0.0175) : vec3(0.008, 0.005, 0.004)) * (1.0 + 0.35 * hairs); if (brow) a *= 0.74 + 0.16 * hairs; float ao = 0.12; float hoar = 0.0;   // (ao: hardly any gleam on these)
-#else
-	float root_ = smoothstep(0.0, 0.16, UV.y); bool line_ = UV.x > 0.296 && UV.x < 0.519 || UV.x > 0.593;   // (line_: the thin hairs of the hairline, which the light goes through; the thick ones are dark at their roots)
-	thin_ = line_ ? mix(0.15, 1.0, root_) : 1.0; float hoar = col.g; float ao = col.r * mix(0.40, 1.0, s.g) * mix(line_ ? 0.62 : 0.42, 1.0, root_);
-	 vec3 base = mix(vec3(0.036, 0.0145, 0.0070), vec3(0.128, 0.056, 0.0245), clamp(col.b * 0.55 + s.b * 0.55 - 0.05, 0.0, 1.0)) * (0.55 + 0.70 * s.r); if (line_) base *= 1.0 + 0.25 * (1.0 - root_); float grey = smoothstep(0.20, 0.62, hoar * 0.95 + (s.b - 0.5) * 0.9) * step(0.02, hoar); base = mix(base, vec3(0.43, 0.42, 0.405) * (0.36 + 0.88 * s.r), grey); hoar = grey;
-#endif
-	vec3 n = NORMAL; vec3 T = TANGENT - n * dot(n, TANGENT); float tl_ = dot(T, T); T = tl_ > 0.0001 ? T / sqrt(tl_) : normalize(cross(n, vec3(0.31, 0.2, 0.93))); way_ = normalize(T + n * (s.b - 0.5) * 0.22); col_ = vec4(mix(base * 3.2 + 0.02, vec3(0.75), hoar), (ao < 0.2 ? 0.10 : mix(0.25, 1.0, ao)) * thin_);
-	vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, n), 0.0)).xyz; vec3 out_ = (INV_VIEW_MATRIX * vec4(n, 0.0)).xyz; float tv = dot(way_, VIEW); float gl = pow(max(1.0 - tv * tv, 0.0), 6.0);
-	ALBEDO = albedo_of(base); EMISSION = albedo_of(about(r, 0.45) * gl * 0.045 * col_.a + col_.rgb * about(out_, 1.0) * 0.05 * col_.a); AO = mix(0.10, 1.0, ao); AO_LIGHT_AFFECT = 0.55; ROUGHNESS = 0.5; SPECULAR = 0.3;
-#ifdef FRINGE
-	AO = 1.0;
-#endif
-	if (wild(ALBEDO) || wild(EMISSION) || lost(way_) || isnan(a)) discard;
-
+	if (lost(way_) || lost(NORMAL)) discard;
+	vec3 T = normalize(way_); vec3 n = FRONT_FACING ? NORMAL : -NORMAL; NORMAL = n; vec3 out_ = (INV_VIEW_MATRIX * vec4(n, 0.0)).xyz; vec3 rv = reflect(-VIEW, normalize(n - T * dot(n, T) * 0.6)); vec3 r = (INV_VIEW_MATRIX * vec4(rv, 0.0)).xyz; float tv = dot(T, VIEW); float gl = pow(max(1.0 - tv * tv, 0.0), 3.0); high_ = mix(0.40, 1.0, smoothstep(-0.65, 0.45, out_.y));   // (what looks down gets little of the light that comes from above)
+	ALBEDO = albedo_of(vec3(0.0022, 0.0020, 0.0018) * look_.x); EMISSION = albedo_of(about(r, 0.40) * vec3(0.0088, 0.0082, 0.0076) * gl * look_.x * look_.w * look_.w * high_); AO = look_.w; AO_LIGHT_AFFECT = 0.55; ROUGHNESS = 0.5; SPECULAR = 0.3; if (wild(ALBEDO) || wild(EMISSION)) discard;
 }
 void light() {
-	float nl = dot(NORMAL, LIGHT); float tl = dot(way_, LIGHT); float sl = sqrt(max(1.0 - tl * tl, 0.0)); float wrap = clamp((nl + 0.35) / 1.35, 0.0, 1.0); DIFFUSE_LIGHT += mix(wrap * wrap, wrap * sl, 0.5) * ATTENUATION * LIGHT_COLOR / PI;
-	vec3 h = normalize(VIEW + LIGHT); vec3 t1 = normalize(way_ + NORMAL * 0.10); vec3 t2 = normalize(way_ - NORMAL * 0.16); float h1 = dot(t1, h); float h2 = dot(t2, h); float s1 = pow(max(1.0 - h1 * h1, 0.0), 70.0); float s2 = pow(max(1.0 - h2 * h2, 0.0), 16.0); SPECULAR_LIGHT += (s1 * vec3(0.10) + s2 * col_.rgb * 0.24) * wrap * col_.a * ATTENUATION * LIGHT_COLOR;
+	vec3 T = normalize(way_); float nl = dot(NORMAL, LIGHT); float wrap = clamp((nl + 0.35) / 1.35, 0.0, 1.0); vec3 h = normalize(VIEW + LIGHT); float th = dot(T, h); float a1 = th + 0.10 + (look_.x - 1.0) * 0.05; float a2 = th - 0.16; float s1 = pow(max(1.0 - a1 * a1, 0.0), 34.0); float s2 = pow(max(1.0 - a2 * a2, 0.0), 7.0); vec3 at = mix(ATTENUATION, 1.0, 0.28 * wrap) * LIGHT_COLOR / PI;
+	DIFFUSE_LIGHT += wrap * at; float thru = pow(max(dot(-VIEW, LIGHT), 0.0), 5.0); SPECULAR_LIGHT += (s1 * smoothstep(0.10, 0.85, nl) * vec3(0.034, 0.0315, 0.029) * min(look_.x, 2.2) + s2 * wrap * vec3(0.030, 0.0275, 0.025) + thru * vec3(0.040, 0.026, 0.020)) * look_.x * look_.w * look_.w * high_ * at;
 }
 """
 static func shader(which: String) -> Shader:
 	if not _sh.has(which):
-		var s := Shader.new(); var v := VERTEX.replace("//THIN", THIN.get(which.trim_suffix("_soft"), "")); var r := Gfx.ALBEDO_GLSL + ROOM
+		var s := Shader.new(); var r := Gfx.ALBEDO_GLSL + ROOM
 		match which:
-			"skin": s.code = (SKIN % [v, r]).replace("vec3(40.0)", "vec3(9.0)")   # (no glint brighter than white needs: a lens out of focus makes a blot of whatever is, and she stands a centimetre tall before one)
-			"parts": s.code = (PARTS % [v, r]).replace("vec3(40.0)", "vec3(9.0)")
-			"cloth": s.code = CLOTH % ["cull_disabled", v.replace("//UNDER", UNDER), r]
-			"glass": s.code = GLASS % [v, r]
-			"fringe", "fringe_soft": s.code = _strands(which, "FRINGE", v, r)
-			_: s.code = _strands(which, "BLOWN", "", r)
-		s.code = s.code.replace("SPECULAR_AMOUNT", "1.6"); _sh[which] = s
+			"face": s.code = (SKIN % [VERTEX, r]).replace("render_mode cull_disabled, fog_disabled;", "render_mode cull_disabled, fog_disabled;\n#define FACE")
+			"skin": s.code = SKIN % [VERTEX, r]
+			"parts": s.code = PARTS % [VERTEX.replace("//MORE", TOOTH), r]
+			"lash": s.code = LASH % [VERTEX.replace("//MORE", THREAD), r]
+			"cloth": s.code = CLOTH % [VERTEX, r]
+			"hair": s.code = HAIR % r
+		_sh[which] = s
 	return _sh[which]
-static func _strands(which: String, kind: String, v: String, r: String) -> String:
-	var soft := which.ends_with("_soft"); var c := HAIR % ["blend_mix, depth_draw_never, shadows_disabled" if soft else "depth_draw_opaque", kind + ("\n#define SOFT" if soft else "\n#define SOLID"), r, v]
-	if kind == "FRINGE": c = c.replace(c.substr(c.rfind("void vertex()"), c.find("void fragment()") - c.rfind("void vertex()")), "").replace("uniform vec4 gust = vec4(0.0); uniform float clock_ = 0.0; uniform float coarse = 0.0;   // coarse: 낮음, where nothing smooths an edge\n", "")
-	return c
 
-const NEAR_R := 3.4; const MID_R := 9.0   # (metres from the lens to her, she 1.65 m tall, seen at 40 degrees: the finest mesh, the middle one)
+const NEAR_R := 3.4; const MID_R := 9.0   # (metres from the lens to her, she as tall as she is, seen at 40 degrees: the finest mesh, the middle one)
+const STRANDS := [[48, 22, 0.0036, 1.0], [22, 10, 0.0060, 1.0], [8, 7, 0.0080, 1.2], [5, 12, 0.0, 0.0]]   # (her hair near, further off, far, and what casts its shadow: how many strands a lock has, of how many pieces, half a strand's breadth, how many dots at the least)
+const FEWER := [[48, 22, 0.0036, 1.0], [14, 8, 0.0072, 1.0], [8, 7, 0.0080, 1.2], [3, 7, 0.0, 0.0]]   # (the same in her light form, which begins at the second)
+## the mesh each lock is drawn with: so many ribbons (VERTEX: which one, which edge of it, how far along)
+static func strand(n: int, k: int) -> ArrayMesh:
+	var key := n * 100 + k
+	if not _strand.has(key):
+		var v := PackedVector3Array(); var ix := PackedInt32Array()
+		for s in n:
+			for j in k + 1:
+				var o := v.size(); var t := float(j) / k; t *= 0.62 + 0.38 * t; v.push_back(Vector3(s, -1, t)); v.push_back(Vector3(s, 1, t))
+				if j < k: ix.append_array([o, o + 1, o + 2, o + 1, o + 3, o + 2])
+		var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_INDEX] = ix; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); _strand[key] = m
+	return _strand[key]
 ## her, standing at the origin of `parent`; as tall as `tall` of its metres
 static func make(parent: Node3D, tall := TALL_M) -> Rig:
 	var r := Rig.new(); r.root = Node3D.new(); r.root.name = "Wife"; parent.add_child(r.root); r.root.scale = Vector3.ONE * (tall / (TALL_M * K)); r.tall = tall; meshes(); var sh: Texture2D = load("res://art/wife/wife_shifts%s.res" % ("" if _fine else "_s")); var pics := {}
-	for nm: String in ["skin", "bump", "hair", "wool", "linen", "knit"]: pics[nm + "_tex"] = Gfx.pic("res://art/wife/wife_%s.webp" % nm)
-	pics["pore_tex"] = Gfx.pic("res://art/giant/giant_pore.webp"); pics["grain_tex"] = pics["pore_tex"]
-	var need := {"skin": ["skin_tex", "bump_tex", "pore_tex"], "parts": ["skin_tex"], "fringe": ["hair_tex"], "cloth": ["wool_tex", "linen_tex", "knit_tex", "grain_tex"], "glass": [], "fringe_soft": ["hair_tex"], "hair": ["hair_tex"], "hair_soft": ["hair_tex"]}
+	for nm: String in ["face", "face_aux", "body", "body_aux", "body_bump", "eye", "shoe"]: pics[nm] = Gfx.pic("res://art/wife/wife_%s.webp" % nm)
+	pics["pore"] = Gfx.pic("res://art/giant/giant_pore.webp"); var need := {"face": {"skin_tex": "face", "aux_tex": "face_aux", "pore_tex": "pore"}, "skin": {"skin_tex": "body", "aux_tex": "body_aux", "bump_tex": "body_bump", "pore_tex": "pore"}, "parts": {"eye_tex": "eye"}, "lash": {}, "cloth": {"shoe_tex": "shoe", "grain_tex": "pore"}}
 	for nm: String in need:
-		var m := ShaderMaterial.new(); m.shader = shader(nm); m.set_shader_parameter("soft_", 0.12 if Gfx.fplus else 0.34)
-		for t: String in need[nm]: m.set_shader_parameter(t, pics[t])
-		if not nm.begins_with("hair"): m.set_shader_parameter("shifts", sh); m.set_shader_parameter("of_", sh.get_meta("of")); r.mats.push_back(m)
-		else: r.locks.push_back(m); m.set_shader_parameter("coarse", float(not _fine))
-	r.mats[2].next_pass = r.mats[5]; r.locks[0].next_pass = r.locks[1]; r.mats[5].render_priority = 1; r.mats[4].render_priority = 2; r.locks[1].render_priority = 1
+		var m := ShaderMaterial.new(); m.shader = shader(nm); m.set_shader_parameter("soft_", (0.30 if nm in ["face", "skin", "parts"] else 0.12) if Gfx.fplus else 0.40); m.set_shader_parameter("shifts", sh); m.set_shader_parameter("of_", sh.get_meta("of")); r.mats.push_back(m)
+		for t: String in need[nm]: m.set_shader_parameter(t, pics[need[nm][t]])
 	for i in 4:   # (the last: what casts her shadow)
 		var mi := MeshInstance3D.new(); mi.name = ["Near", "Middle", "Far", "Shade"][i]; mi.mesh = _mesh[[0, 1, 2, 1][i]]; mi.custom_aabb = AABB(Vector3(-50, -30, -60), Vector3(100, 100, 120)); mi.visible = i == 3
 		for s in mi.mesh.get_surface_count(): mi.set_surface_override_material(s, r.mats[s])
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if i == 3 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; r.root.add_child(mi); r.mis.push_back(mi)
-	r.head = Node3D.new(); r.head.name = "Head"; r.root.add_child(r.head)
+	r.head = Node3D.new(); r.head.name = "Head"; r.root.add_child(r.head); var lt: Texture2D = load("res://art/wife/wife_locks%s.res" % ("" if _fine else "_s")); var nl := lt.get_height()
 	for i in 4:
-		var mi := MeshInstance3D.new(); mi.name = ["Hair", "HairMiddle", "HairFar", "HairShade"][i]; mi.mesh = _hair[[0, 1, 2, 2][i]]; mi.set_surface_override_material(0, r.locks[0]); mi.visible = i == 3
+		var q: Array = STRANDS[i] if _fine else FEWER[i]; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = strand(q[0], q[1]); mm.instance_count = nl
+		for k in nl: mm.set_instance_transform(k, Transform3D()); mm.set_instance_custom_data(k, Color(k, 0, 0, 0))
+		var m := ShaderMaterial.new(); m.shader = shader("hair"); m.set_shader_parameter("locks_tex", lt); m.set_shader_parameter("many", float(q[0])); m.set_shader_parameter("thick", q[2]); m.set_shader_parameter("least", q[3]); m.set_shader_parameter("broad", 0.0 if i < 3 else 0.30); r.locks.push_back(m)
+		var mi := MultiMeshInstance3D.new(); mi.name = ["Hair", "HairMiddle", "HairFar", "HairShade"][i]; mi.multimesh = mm; mi.material_override = m; mi.visible = i == 3; mi.custom_aabb = AABB(Vector3(-25, -25, -25), Vector3(50, 50, 50))
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if i == 3 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; r.head.add_child(mi); r.hairs.push_back(mi)
-	r.setup(); return r
+	r.nodes = lt.get_meta("nodes"); r.chains = lt.get_meta("chains"); r.setup(); return r
 
 class Rig extends GiantArt.Rig:
-	var head: Node3D; var hairs: Array[MeshInstance3D] = []; var locks: Array[ShaderMaterial] = []; var tall := TALL_M
-	var arms_ := Vector2.ZERO; var storm := 0.0; var wind := Vector3(0.28, 0.0, -1.0).normalized()   # (how hard it blows at her, and which way, in her own space)
-	func _init() -> void: pose = GiantPose.new(WifeArt.body())
-	func setup() -> void: rows.resize(N57 * 3); pose.solve(); show_lod(0); upload()
+	var head: Node3D; var hairs: Array[MultiMeshInstance3D] = []; var locks: Array[ShaderMaterial] = []; var tall := TALL_M
+	var storm := 0.0; var wind := Vector3(0.28, 0.0, -1.0).normalized()   # (how hard it blows at her, and which way, in her own space)
+	var nodes := PackedVector3Array(); var chains := PackedInt32Array()   # (her hair's joints as they lie at rest, from the head's own joint; where each chain begins, how many it has)
+	var hp := PackedVector3Array(); var hv := PackedVector3Array(); var turns := PackedVector4Array(); var moves := PackedVector4Array(); var _was := Transform3D(); var _size := 0.0; var _hung := false; var _hq := Quaternion.IDENTITY; var _ho := Vector3.ZERO   # (where they are now, how fast; what the shader gets; where her root was, how big; how her head stood)
+	func _init() -> void: pose = GiantPose.new(WifeArt.body()); looks.resize(16)
+	func setup() -> void: rows.resize(NB * 3); turns.resize(56); moves.resize(56); turns.fill(Vector4(0, 0, 0, 1)); moves.fill(Vector4.ZERO); _rope(); pose.solve(); show_lod(0); upload()
 	func show_lod(i: int) -> void:
 		if i == lod: return
-		lod = i
-		for k in 3: mis[k].visible = k == i; hairs[k].visible = k == i
-		mats[3].set_shader_parameter("deep_", [0.45, 0.9, 1.4][i])
+		lod = i; mis[3].mesh = WifeArt._mesh[0 if i == 0 and Gfx.fplus and WifeArt._fine else 1]   # (near by, the finest casts her shadow too: a coarse one's facets show where the light just leaves her)
+		var h := i if WifeArt._fine else mini(i + 1, 2)   # (her light form: fewer, broader hairs)
+		for k in 3: mis[k].visible = k == i; hairs[k].visible = k == h
 	func frame(dt: float, eye := Vector3.INF, fov := 40.0) -> void:   # (the narrower the lens looks the nearer she is)
-		clock += dt; pose.solve()
+		clock += dt; pose.solve(); sway(dt)
 		if eye != Vector3.INF: var d := eye.distance_to(root.global_transform * pose.P[GiantBones.B_CHEST]) * tan(deg_to_rad(fov * 0.5)) / 0.364 * TALL_M / tall; show_lod(maxi(least, 0 if d < NEAR_R else 1 if d < MID_R else 2))
 		upload()
 	func upload() -> void:
-		var P := pose.P; var G := pose.G; mix_ = looks.duplicate(); mix_.append_array(hung())
-		for b in N57: var g := G[b]; var q: Vector3 = WifeBones.REST[b]; var t := P[b] - g * q; var i := b * 3; rows[i] = Vector4(g.x.x, g.y.x, g.z.x, t.x); rows[i + 1] = Vector4(g.x.y, g.y.y, g.z.y, t.y); rows[i + 2] = Vector4(g.x.z, g.y.z, g.z.z, t.z)
-		var gs := Vector4(wind.x, wind.y, wind.z, storm * 0.9)
-		for m in mats: m.set_shader_parameter("bones", rows); m.set_shader_parameter("looks", mix_); m.set_shader_parameter("gust", gs); m.set_shader_parameter("clock_", clock); m.set_shader_parameter("arms", arms_)
-		head.transform = Transform3D(G[GiantBones.B_HEAD], P[GiantBones.B_HEAD]); var w := G[GiantBones.B_HEAD].transposed() * wind
-		for m in locks: m.set_shader_parameter("gust", Vector4(w.x, w.y, w.z, storm * 0.8)); m.set_shader_parameter("clock_", clock)
-	## how her clothes lie: by how far her thighs are lifted, how far her arms are before her, and how it blows
-	func hung() -> PackedFloat32Array:
-		var h := pose.G[0].transposed(); var up := [0.0, 0.0]; var ch := pose.G[GiantBones.B_CHEST].transposed(); var arm := [0.0, 0.0]
-		for s in 2:
-			var b: Array = GiantPose.LIMB[2 + s]; var d := h * (pose.P[b[1]] - pose.P[b[0]]); up[s] = atan2(d.z, -d.y) - THIGH0; var a: Array = GiantPose.LIMB[s]; var e := ch * (pose.P[a[1]] - pose.P[a[0]]); arm[s] = clampf((atan2(e.z, maxf(-e.y, 0.2)) - ARM0) / 0.873, 0.0, 1.12)
-		var sit := clampf(minf(up[0], up[1]) / 1.501, 0.0, 1.0); var step := clampf((up[0] - up[1]) / 0.733, -1.25, 1.25) * (1.0 - sit); var sw := 0.5 + 0.5 * sin(clock * 4.3) * (0.7 + 0.3 * sin(clock * 1.7)); var bl := storm * (1.0 - sit)
-		arms_ = Vector2(arm[0], arm[1]) * (1.0 - bl)
-		return PackedFloat32Array([sit, maxf(step, 0.0) * (1.0 - bl), maxf(-step, 0.0) * (1.0 - bl), bl * (1.0 - sw), bl * sw, (arms_.x + arms_.y) * 0.5, bl * (1.0 - sw), bl * sw])
-	const N57 := 57
-	const THIGH0 := 0.0783; const ARM0 := -0.0628   # (how far a thigh and an upper arm lean forward as she stands)
+		var P := pose.P; var G := pose.G; var f := face(); mix_ = f.slice(0, 8); mix_.append_array(pose.flex()); mix_.append_array(f.slice(8, 16))
+		for b in NB: var g := G[b]; var q: Vector3 = WifeBones.REST[b]; var t := P[b] - g * q; var i := b * 3; rows[i] = Vector4(g.x.x, g.y.x, g.z.x, t.x); rows[i + 1] = Vector4(g.x.y, g.y.y, g.z.y, t.y); rows[i + 2] = Vector4(g.x.z, g.y.z, g.z.z, t.z)
+		for m in mats: m.set_shader_parameter("bones", rows); m.set_shader_parameter("looks", mix_)
+		mats[2].set_shader_parameter("lids_", Vector4(f[4] + f[15], f[4], f[5], f[7])); head.transform = Transform3D(G[GiantBones.B_HEAD], P[GiantBones.B_HEAD]); var w := G[GiantBones.B_HEAD].transposed() * wind
+		for m in locks: m.set_shader_parameter("turn_", turns); m.set_shader_parameter("move_", moves); m.set_shader_parameter("gust", Vector4(w.x, w.y, w.z, storm * 0.8)); m.set_shader_parameter("clock_", clock)
+	# ---- her hair swings. Each chain is a rope that hangs from her head (rig units, in her root's space): a hanging rope's own forces pull every joint toward
+	# where it lies at rest, that way turned with her only as she faces (the first joints, stiff, go with her whole head); the rest is weight, air and what is behind it
+	const STEP := 1.0 / 120.0; const G_ := 250.0   # (how fine the swing is worked out, a second's share; what pulls it down)
+	const SHUT := [[GiantBones.B_NECK, Vector3(0, 0.471, 0.0), Vector3(0, 0.560, 0.030), 0.052], [GiantBones.B_CHEST, Vector3(-0.137, 0.393, 0.022), Vector3(0.137, 0.393, 0.022), 0.062], [GiantBones.B_CHEST, Vector3(-0.055, 0.40, 0.020), Vector3(-0.055, 0.22, 0.040), 0.070], [GiantBones.B_CHEST, Vector3(0.055, 0.40, 0.020), Vector3(0.055, 0.22, 0.040), 0.070], [GiantBones.B_UAL, Vector3(0.137, 0.393, 0.022), Vector3(0.270, 0.248, 0.025), 0.044], [GiantBones.B_UAR, Vector3(-0.137, 0.393, 0.022), Vector3(-0.270, 0.248, 0.025), 0.044], [GiantBones.B_HEAD, Vector3(0, 0.612, 0.022), Vector3(0, 0.618, 0.030), 0.088]]   # (what it cannot go through: which bone, from where to where (metres, as she was made, the ground at -0.8712), how thick)
+	var _seg := PackedVector3Array(); var _long := PackedFloat32Array(); var _off := PackedFloat32Array(); var _fix := PackedFloat32Array(); var _of := PackedInt32Array()   # (each joint from the one before it, at rest; how long that is; how near it may come to each thing; how much it goes with the head; its chain)
+	func _rope() -> void:
+		var n := nodes.size(); hp.resize(n); hv.resize(n); _seg.resize(n); _long.resize(n); _fix.resize(n); _of.resize(n); _off.resize(n * SHUT.size()); var hd: Vector3 = WifeBones.REST[GiantBones.B_HEAD]
+		for c in chains.size() / 2:
+			var b := chains[c * 2]; var k := chains[c * 2 + 1]
+			for i in k:
+				var j := b + i; _of[j] = c; _seg[j] = nodes[j] - nodes[j - 1] if i > 0 else Vector3.ZERO; _long[j] = _seg[j].length(); _fix[j] = 1.0 - smoothstep(0.5, 4.5, i) * 0.97 if c == 0 else 1.0 - 0.55 * smoothstep(0.0, 1.0, float(i) / (k - 1))
+				for q in SHUT.size(): var s: Array = SHUT[q]; var a := _place(s[1]); var e := _place(s[2]); var at_ := nodes[j] + hd; var t := clampf((at_ - a).dot(e - a) / maxf((e - a).length_squared(), 1e-6), 0.0, 1.0); _off[j * SHUT.size() + q] = minf(float(s[3]) * K + (0.75 if c == 0 else 0.12), at_.distance_to(a.lerp(e, t)) - 0.02)
+	static func _place(m: Vector3) -> Vector3: return (m + Vector3(0, 0.8712, 0)) * K
+	## hung anew as it lies at rest (after a cut of the film: what was swinging was another moment's)
+	func hang() -> void: _hung = false
+	var _fresh := false
+	func sway(dt: float) -> void:
+		if nodes.is_empty() or (dt <= 0.0 and _hung): return
+		var h := GiantBones.B_HEAD; var hq := pose.G[h].get_rotation_quaternion(); var ho := pose.P[h]; var sc := root.scale.x; var now := Transform3D(root.basis.orthonormalized(), root.position / maxf(sc, 1e-9)); var same := absf(sc / maxf(_size, 1e-9) - 1.0) < 0.0005; var n := nodes.size(); var nc := chains.size() / 2
+		var rel := now.affine_inverse() * _was if same and _hung else Transform3D(); var ho0 := rel * _ho; var hq0 := (rel.basis.get_rotation_quaternion() * _hq).normalized(); var jump := ho0.distance_to(ho) > maxf(2.5, 230.0 * dt) or hq0.angle_to(hq) > maxf(0.6, 14.0 * dt)
+		if _hung and not jump:
+			for j in n: hp[j] = rel * hp[j]; hv[j] = rel.basis * hv[j]
+			if _fresh:   # (the moment after a cut: if she is on her way her hair already goes with her)
+				var by := ho - ho0; for j in n: hp[j] += by; hv[j] = by / dt
+				ho0 = ho; _fresh = false
+		else:   # (put down where it would hang)
+			var y0 := _yaw(hq)
+			for j in n: hv[j] = Vector3.ZERO; hp[j] = ho + hq * nodes[j] if _long[j] == 0.0 else hp[j - 1] + _way(j, hq, y0)
+			ho0 = ho; hq0 = hq; _fresh = true
+		var anew := not _hung or jump; _was = now; _size = sc; _hq = hq; _ho = ho; var steps := clampi(ceili(dt / STEP - 0.01), 1, 12); var dh := dt / steps if not anew else STEP; var calm := 1.0
+		if anew: steps = 90; calm = 1.0 if storm > 0.05 else 0.93   # (in a storm it is already streaming; else it has come to rest on what it lies against)
+		_hung = true; var A := PackedVector3Array(); var E := PackedVector3Array(); var ns := SHUT.size()
+		for s: Array in SHUT: var b: int = s[0]; var r: Vector3 = WifeBones.REST[b]; A.push_back(pose.P[b] + pose.G[b] * (_place(s[1]) - r)); E.push_back(pose.P[b] + pose.G[b] * (_place(s[2]) - r))
+		var blow := wind.normalized() * storm * G_ * 2.1; var across := wind.cross(Vector3.UP).normalized() * storm * G_ * 0.8; var gl := PackedFloat32Array(); gl.resize(n); var eq := PackedVector3Array(); eq.resize(n)
+		for s in steps:
+			var k := float(s + 1) / steps; var q := hq0.slerp(hq, k); var o := ho0.lerp(ho, k); var y := _yaw(q); var tm := clock - dt + dh * (s + 1)
+			for c in nc:
+				var b := chains[c * 2]; var m := chains[c * 2 + 1]; var stiff := 1.0 if c == 0 else 1.7; var drag := exp(-(2.0 if c == 0 else 5.0) * dh) * calm; eq[b] = o + q * nodes[b]; hp[b] = eq[b]
+				for i in range(1, m): var j := b + i; eq[j] = eq[j - 1] + _way(j, q, y)
+				# the forces of a hanging rope, on how far each joint is from where it would hang
+				var u0 := Vector3.ZERO
+				for i in range(1, m):
+					var j := b + i; var u := hp[j] - eq[j]; var g := G_ * stiff / _long[j]; var a := (u0 - u) * (g * (m - i))
+					if i < m - 1: a -= (u - (hp[j + 1] - eq[j + 1])) * (g * (m - i - 1))
+					a += ((hv[j - 1] if i > 1 else Vector3.ZERO) + (hv[j + 1] if i < m - 1 else hv[j]) - hv[j] * 2.0) * 9.0
+					if storm > 0.0: var f := float(i) / m; a += blow * (0.74 + 0.26 * sin(tm * 5.3 + c * 2.1 - f * 3.0) + 0.16 * sin(tm * 11.7 + c * 1.3 - f * 5.0)) + across * (sin(tm * 6.9 + c * 1.7 - f * 4.0) * 0.6 + sin(tm * 13.1 - f * 6.0) * 0.3) * f
+					hv[j] = (hv[j] + a * dh) * drag; u0 = u
+				# moved; no joint further from the one before than it is; out of what it runs into
+				for i in range(1, m):
+					var j := b + i; var was := hp[j]; var p := was + hv[j] * dh; var d := p - hp[j - 1]; var l := d.length(); p = hp[j - 1] + d * (_long[j] / maxf(l, 1e-5)); var free := p
+					for z in ns:
+						if c > 0 and z in [2, 3, 4, 5]: continue
+						var ea := E[z] - A[z]; var w := p - (A[z] + ea * clampf((p - A[z]).dot(ea) / maxf(ea.length_squared(), 1e-6), 0.0, 1.0)); var r := _off[j * ns + z]; var wl := w.length()
+						if wl < r and wl > 1e-4: p += w * ((r - wl) / wl)
+					var v := (free - was) / dh; var out := p - free   # (what it runs into stops it, and does not throw it back)
+					if out.length_squared() > 1e-10: out = out.normalized(); v -= out * minf(v.dot(out), 0.0); v *= 0.96
+					hv[j] = v.limit_length(220.0); hp[j] = p
+		# what the shader needs of it: how each joint is turned and moved from where it lies on her head at rest
+		var inv := hq.inverse()
+		for c in nc:
+			var b := chains[c * 2]; var m := chains[c * 2 + 1]; var t := Quaternion.IDENTITY; turns[b] = Vector4(0, 0, 0, 1); moves[b] = Vector4.ZERO
+			for i in range(1, m):
+				var j := b + i; var j1 := mini(j + 1, b + m - 1); var d0 := (nodes[j1] - nodes[j - 1]).normalized(); var d1 := (inv * (hp[j1] - hp[j - 1])).normalized(); var from := t * d0
+				if from.dot(d1) > -0.9995: t = (Quaternion(from, d1) * t).normalized()
+				var pl := inv * (hp[j] - ho); turns[j] = Vector4(t.x, t.y, t.z, t.w); var mv := pl - t * nodes[j]; moves[j] = Vector4(mv.x, mv.y, mv.z, 0)
+	static func _yaw(q: Quaternion) -> Quaternion: var f := q * Vector3.BACK; return Quaternion(Vector3.UP, atan2(f.x, f.z)) if f.x * f.x + f.z * f.z > 0.01 else q
+	## the way from the joint before to this one, as it would hang with her head turned so
+	func _way(j: int, q: Quaternion, y: Quaternion) -> Vector3:
+		var k := _fix[j] if _of[j] == 0 else lerpf(_fix[j], 1.0, smoothstep(0.05, 0.50, (q * Vector3.BACK).y))   # (as she looks up what lies before her brow lies back on it: hung from there it stood out like a visor)
+		var d := q * _seg[j] * k + y * _seg[j] * (1.0 - k); return d * (_long[j] / maxf(d.length(), 1e-5))
+	## how much of each of her face's shifts (WifeBones.FACE): what `looks` says, and what follows from that
+	func face() -> PackedFloat32Array:
+		var f := looks.duplicate(); f.resize(16); var b := clampf(f[4], 0.0, 1.0); f[14] += 4.0 * b * (1.0 - b); return f   # (a lid goes round the eye, not straight through it)
 	func at(b: int, rest: Vector3) -> Vector3: return root.transform * (pose.P[b] + pose.G[b] * (rest - (WifeBones.REST[b] as Vector3)))   # (WifeBones: plain REST is the giant's in here)
 	## what stands about her, for all of her that shines: the light from above, from the side, from below; where its brightest thing is, and that
 	func room(up: Vector3, side: Vector3, down: Vector3, lamp_at := Vector3.ZERO, lamp := Vector3.ZERO) -> void:

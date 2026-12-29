@@ -1,4 +1,4 @@
-"""His body for the man he was before he drank (tools/wife/man.py sews that man's clothes): MakeHuman's own points, those of its nets
+"""His body for the man he was before he drank (tools/man/man.py sews that man's clothes): MakeHuman's own points, those of its nets
    for clothes among them, fitted to him and as he stands in his model; his joints, the shares of the bones, how each bone is turned
    there; and the skin of his finished head. -> w/man_base.npz"""
 import numpy as np, pickle

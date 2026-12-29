@@ -1,105 +1,83 @@
-# 거인의 부인과, 사람이던 때의 거인 만들기 ((다음 버전))
+# 거인의 부인 만들기 ((다음 버전))
 
-스테이지 5-2를 깬 뒤의 컷씬과 귓속의 안내자로 나오는 거인의 부인(`godot/scripts/giant/wife_art.gd`의 `WifeArt`), 회상에 나오는 사람이던 때의 거인(`giant_man.gd`의 `GiantMan`), 그녀가 올라서는 주인공의 장갑 낀 손과 귀(`giant_tiny.gd`의 `GiantTiny`)의 메시와 그림을 만듭니다. 게임을 고치거나 내보낼 때는 필요 없습니다: 결과가 `godot/art/wife/`와 `godot/art/giant/man_*`에 들어 있습니다. 모양이나 칠을 고칠 때만 씁니다.
+스테이지 5-2를 깬 뒤의 컷씬과 귓속의 안내자로 나오는 거인의 부인(`godot/scripts/giant/wife_art.gd`의 `WifeArt`)의 메시, 그림, 머리카락, 몸짓을 만듭니다. 게임을 고치거나 내보낼 때는 필요 없습니다: 결과가 `godot/art/wife/`와 `godot/scripts/giant/wife_bones.gd`에 들어 있습니다. 모양이나 칠이나 몸짓을 고칠 때만 씁니다. 회상에 나오는 남편과, 그녀가 올라서는 손과 귀는 [`tools/man`](../man/README.md)에서 만듭니다.
 
-- **새로 디자인한 어른입니다**: 마흔 살쯤, 키 1.645 m에 굽 2 cm. 놋쇠 핀으로 낮게 틀어 올린 밤색 머리에 은빛 한 가닥, 둥근 놋쇠 안경, 짙은 청록 모직 드레스, 크림색 리넨 앞치마, 약병과 주머니가 달린 가죽 벨트, 겨자색 뜨개 숄, 발목 부츠. 주인이 보여 준 다른 작품의 인물에게서는 "귓속에서 길을 알려 주는" 역할만 가져왔고, 얼굴·머리·옷·이름은 쓰지 않았습니다. 그 그림과 영상은 저장소에 없고 어디에도 보내지 않았습니다.
-- 바탕이 되는 사람 메시와 그 모양을 바꾸는 값, 눈·눈썹·속눈썹·이·짧은 머리(거인), 살갗의 바탕 그림은 MakeHuman의 자료이고 CC0(누구나 자유롭게)입니다. 누구의 얼굴도 닮게 하지 않았습니다. MakeHuman의 프로그램 코드(AGPL)는 쓰지 않습니다.
-- 천을 떨어뜨려 보는 계산과 만드는 동안 눈으로 보는 그림은 Blender를 파이썬 모듈로 불러 씁니다(`bpy`). 게임에는 Blender의 것이 들어가지 않습니다: 나온 점의 자리만 씁니다.
-- 옷 속의 몸은 게임에 담지 않습니다. 담는 살은 머리와 목, 손뿐입니다.
+- **주인이 준 그림 여덟 장과 영상 세 개의 여자입니다**(C-ㄹ-20: "지금 모델 대신 이 모델을 가능한 모든 방법을 써서 이거랑 똑같이 만들고 최고화질로 만들고 모션도 동영상처럼 자연스럽게 만들어"). 앞머리가 눈썹까지 내려온 검은 머리를 높이 묶고, 이음매가 밝은 검정 운동복, 골지 흰 양말, 흰 운동화, 왼쪽 손목에 은팔찌 둘. 그림과 영상은 이 공개 저장소에 없고 어디에도 보내지 않았습니다. 다시 맞추려면 있어야 합니다.
+- **누가 보아도 어른입니다.** 거인의 아내이므로, 그림의 얼굴보다 턱과 볼 아래가 조금 길고 날씬하고 눈이 2.5% 작으며 키는 머리의 7.2배입니다(`grown.py`). 키는 신발을 신고 1.58 m입니다.
+- **옷은 언제나 입고 있습니다.** 운동복은 살과 함께 하나의 메시이고, 어느 거리의 모양에도 들어 있습니다. 천은 무광이고 몸의 작은 굴곡을 따라가지 않으며, 만드는 동안에도 몸만 따로 그리지 않습니다(`clay.py`가 거절합니다).
+- 신발은 새로 디자인한 것이고 상표가 없습니다. 영상 셋 가운데 몸짓을 가져온 것은 첫째와 셋째입니다.
+- 바탕이 되는 사람 메시와 그 모양을 바꾸는 값, 이와 혀, 표정의 단위는 MakeHuman의 자료이고 CC0(누구나 자유롭게)입니다. MakeHuman의 프로그램 코드(AGPL)는 쓰지 않습니다. 그림과 영상을 읽는 데 쓴 신경망은 mediapipe(Apache-2.0), BiRefNet(MIT), Real-ESRGAN(BSD-3), Marigold의 노멀 판(Apache-2.0)이고, 모두 이 컴퓨터에서 돌렸으며 게임에는 들어가지 않습니다.
 
 ## 돌리기
 
 ```bash
-uv venv -p 3.11 build/wife/venv && uv pip install --python build/wife/venv/bin/python bpy==4.5.* numpy==1.26.4 scipy numba pillow opencv-python-headless embreex meshoptimizer==0.2.30a0 xatlas networkx trimesh
+uv venv -p 3.11 build/wife/venv && uv pip install --python build/wife/venv/bin/python bpy==4.5.* numpy==1.26.4 scipy numba pillow opencv-python-headless embreex meshoptimizer==0.2.30a0 xatlas trimesh torch diffusers
+uv venv -p 3.11 build/wife/finders && uv pip install --python build/wife/finders/bin/python mediapipe opencv-python-headless onnxruntime numpy scipy pillow
 ```
 
-- `WIFE_MH`: MakeHuman의 자료(`tools/giant/README.md`와 같은 것. 없으면 `GIANT_MH`나 `build/giant/mh`).
-- `WIFE_CC0`: MakeHuman이 내놓는 CC0 묶음 `makehuman_system_assets_cc0.zip`(files.makehumancommunity.org의 asset_packs)을 푼 자리. 없으면 `build/wife/cc0`.
-- `WIFE_WORK`: 만드는 자리(없으면 `build/wife`). 나온 것은 그 안의 `w/`에 남습니다. 거인을 사람으로 만들 때는 `GIANT_WORK`도 봅니다.
-
-모두 `tools/wife`에서 돌립니다(`PY`는 위의 파이썬).
-
-### 부인
+환경 변수(모두 저장소 밖의 자리): `WIFE_WORK` 만드는 자리(없으면 `build/wife`; 나온 것은 그 안의 `w/`, 보는 그림은 `out/`), `WIFE_REF` 주인의 그림 여덟 장(`a_34l.jpg` 비스듬히, `b_backlow.jpg` 뒤에서 낮게, `c_top.jpg` 위, `d_high.png` 앞 위, `e_low.png` 앞 아래, `f_side.png` 왼쪽 옆, `g_front.png` 앞, `h_back.png` 뒤), `$WIFE_WORK/vid/v1.mp4`와 `v3.mp4` 영상, `$WIFE_WORK/models/` mediapipe의 세 파일과 BiRefNet lite(onnx), `WIFE_E2E` Marigold 노멀 망, `WIFE_ESR` Real-ESRGAN의 값, `WIFE_MH` MakeHuman의 자료(`tools/giant/README.md`와 같은 것), `WIFE_CC0` MakeHuman의 CC0 묶음, `WIFE_GAME` 가져오기를 마친 게임 폴더(없으면 저장소의 `godot`), `GODOT`.
 
 ```bash
-$PY dress.py skirt && $PY dress.py bodice && $PY dress.py shawl && $PY dress.py apron
-$PY shapes.py sit:skirt sit:apron left:skirt left:apron right:skirt right:apron wind:skirt wind:apron wind:shawl arms:shawl
-$PY bits.py && $PY boots.py && $PY hair.py && $PY weave.py
-$PY game.py
-godot --headless --path ../../godot -s ../tools/wife/pack.gd -- <자리>/w/wife.bin
+./build.sh see      # 그림에서 읽기: 관절과 얼굴의 자리, 오려 내기, 무엇이 무엇인지, 크게, 면이 기운 방향
+./build.sh fit      # 몸과 얼굴을 여덟 장에 맞추기(여러 번 되풀이하며 눈으로 봄. 아래의 "맞추기")
+./build.sh head     # 다듬은 얼굴에서 머리카락, 눈꺼풀, 그늘, 얼굴의 그림
+./build.sh suit     # 옷: 단, 천, 이음매, 바느질, 드리우기, 양말과 신발과 팔찌
+./build.sh flesh    # 살이 어깨·엉덩이·팔꿈치·무릎에서 어떻게 밀리는지(한 시간쯤)
+./build.sh films    # 두 영상의 뼈대, 웃는 얼굴, 게임의 몸짓
+./build.sh pack     # 모두 묶어 godot/art/wife/와 wife_bones.gd로(3분쯤)
+./build.sh guide    # 안내판의 얼굴 여덟 장
 ```
 
-`game.py` 뒤에 `w/wife_{skin,bump,hair,wool,linen,knit}.webp`를 `godot/art/wife/`로, `w/wifebones.gd`를 `godot/scripts/giant/wife_bones.gd`로 옮깁니다. 셋째 줄 앞의 천은 하나에 몇 분씩 걸리니, 고친 것만 다시 합니다(윗옷을 고치면 숄도, 치마를 고치면 앞치마도).
+그다음 `run.tscn -- --only=wife,secret,guide,packs`를 돌립니다. 하나만 고쳤으면 그 단계와 `pack`만 돌립니다(예: 머리카락은 `$PY locks.py && ./build.sh pack`).
 
-### 주인공의 손과 귀
+### 맞추기
 
-```bash
-$PY near.py hand && $PY near.py ear && $PY near.py write && $PY grain.py ../../godot/art/wife/near_grain.webp
-godot --headless --path ../../godot -s ../tools/wife/pack_near.gd -- <자리>/w/near.bin
-```
+`fit`은 명령 하나로 끝나는 일이 아니었습니다. 그림 여덟 장은 그림 만드는 프로그램이 그린 것이라 서로 한 사람의 몸과 꼭 맞지 않고, 신경망이 읽은 자리는 만화풍 얼굴에서 몇 mm씩 어긋납니다. 그래서 돌리고, 그림 위에 겹쳐 보고(`over.py`, `seeit.py`, `close.py`), 어긋난 표시점을 눈으로 다시 찍고, 또 돌렸습니다. 결과는 `w/head2_c.npz`(그림 그대로의 얼굴)와 `w/head4.npz`(어른으로 다듬은 뒤), `w/clean_D.npy`(몸)에 남습니다.
 
-### 사람이던 때의 거인
-
-```bash
-(cd ../giant && $PY manbase.py)      # 한 번: 거인의 맞춘 몸(build.sh가 head까지 끝난 뒤)
-$PY man.py shirt && $PY man.py trousers && $PY man.py write   # (write는 build.sh가 끝에 쓰는 거인의 w/giant.bin도 읽음)
-godot --headless --path ../../godot -s ../tools/wife/pack_man.gd -- <자리>/w/man.bin
-```
-
-### 안내판의 얼굴
-
-```bash
-xvfb-run -a -s "-screen 0 640x640x24" godot --rendering-driver vulkan --resolution 640x640 --path ../../godot res://tests/wife_face.tscn -- out=/tmp/face
-$PY face.py /tmp/face                # -> godot/art/wife/guide_face.webp
-```
-
-### 어느 것이든 끝에
-
-```bash
-godot --headless --path ../../godot -s ../tools/wife/round.gd -- res://art/wife/wife_0.res ...   # 새로 만든 .res만; 여러 번 돌려도 같은 파일
-cd ../.. && ./tools/pack_res.sh godot/art/wife/*.res godot/art/giant/man_*.res
-python3 tools/half_pictures.py godot/art/wife/wife_skin.webp ...                                 # 새로 만든 그림만: 웹판·앱·낮음이 쓰는 반 크기
-```
-
-그다음 `run.tscn -- --only=secret,guide,packs`를 돌립니다.
+머리의 틀은 둘입니다: **그림의 틀**(다듬기 전; 색과 머리카락을 그림에서 읽을 때)과 **게임의 틀**(다듬은 뒤). `head4.npz`가 둘을 잇습니다.
 
 ## 파일마다 하는 일
 
 | 파일 | 하는 일 |
 | --- | --- |
-| `woman.py` | 바탕 메시에 어른 여자의 값들을 얹고, 거인과 같은 뼈 57개를 넣습니다. 그래서 거인의 몸짓을 쓰는 틀(`GiantMoves`)이 부인도 움직입니다 |
-| `dress.py` | 드레스(윗옷과 치마), 앞치마, 숄을 네모 그물로 재단해 몸 위에 떨어뜨립니다 |
-| `sim.py` | 천을 떨어뜨리는 계산(Blender의 천)을 부르는 곳 |
-| `shapes.py` | 앉을 때, 왼발·오른발을 내디딜 때, 앞에서 폭풍이 불 때, 두 팔을 앞으로 뻗을 때 옷이 어떻게 놓이는지를 다시 떨어뜨려 구합니다. 앉은 모양은 앉는 동안의 몸과 의자를 순간마다 넣어, 치마가 무릎 뒤에 끼었다가 눌리는 것까지 따라갑니다 |
-| `bits.py` `boots.py` | 앞치마의 끈과 리본, 벨트와 약병과 주머니, 깃과 소매의 단, 브로치, 핀, 안경 / 부츠 |
-| `hair.py` | 머리: 두피 위에 놓은 가닥 띠 수백 개와 그 위의 가닥 그림 |
-| `weave.py` | 모직·리넨·뜨개의 올 그림(사방으로 이어짐) |
-| `game.py` | 살·눈·이·눈썹·옷·유리·머리를 거리마다의 메시로 줄이고, 뼈의 몫과 그늘을 넣고, 표정 여섯과 옷이 놓이는 모양을 "얼마나 밀리는지"의 표로 적습니다 |
-| `near.py` `grain.py` | 백 배로 키운 장갑 낀 손(박음질까지)과 귀(솜털까지) / 장갑 가죽의 결 |
-| `man.py` | 거인의 맞춘 몸을 날씬하게 하고(게임도 살을 같은 만큼 줄임) 리넨 셔츠·모직 바지·멜빵·짧은 머리를 입힙니다. 목 둘레의 셔츠와 옷깃과 멜빵은 그 아래 살과 똑같이 움직이게 합니다(`collared`, `hung`: 거인의 `giant.bin`에서 살의 뼈 몫을 읽음). 그러지 않으면 팔을 들 때 어깨가 셔츠를 뚫고 나옵니다(`run.tscn -- --only=secret`이 봄). 소매는 팔꿈치 아래까지 바느질해 드리운 것을 팔꿈치 위로 걷어 올린 모양으로 자르고(`rolled`), 허리띠에 물린 셔츠와 바지는 허리띠와 함께 움직입니다 |
-| `pack.gd` `pack_near.gd` `pack_man.gd` | 위의 결과를 Godot의 파일로 |
-| `round.gd` | 눈에 보이지 않는 자릿수를 떼어 파일을 줄입니다(`tools/giant/round.gd`와 같은 일): 점의 자리는 부인에게서 0.1 mm |
-| `face.py` | 게임의 모델로 찍은 작은 얼굴 여덟 장을 한 장으로 |
-| `view.py` | 만드는 동안 눈으로 볼 때(게임과 관계없음) |
+| `place.py` `ras.py` `simp.py` `loops.py` | 자리들 / 작은 z버퍼와 카메라 / 메시 줄이기(meshoptimizer) / 눈꺼풀과 입술을 따라가는 점의 줄 |
+| `mpstill.py` `mpvid.py` `matte.py` `labels.py` `bigger.py` `lean.py` | 그림과 영상에서 관절·손·얼굴의 자리 / 사람만 오려 내기 / 천·살·머리카락·신발 가르기 / 네 배로 크게 / 면이 기운 방향 |
+| `base.py` `fit.py` `skin.py` `hands.py` | 바탕의 어른 여자와 거인과 같은 뼈 57개 / 여덟 장에 한꺼번에 맞추기(모양의 값, 관절, 카메라) / 값으로 안 되는 나머지를 윤곽까지 매끄럽게 / 손은 MakeHuman의 깨끗한 손으로 |
+| `faceview.py` `facefind.py` `facemarks.py` `face.py` `facefit.py` `prep.py` `relief.py` | 얼굴: 표시점 478개가 메시의 어디인지, 맞추기, 귀와 턱 밑, 입체(그림의 기운 방향까지) |
+| `grown.py` `whole.py` | 어른으로 다듬기 / 곱게 나눈 온몸(그림의 틀과 게임의 틀) |
+| `colour.py` `blend.py` `paint.py` `crease.py` `eye.py` `lash.py` `lidfit.py` | 그림의 색에서 빛을 떼어 살빛을 읽고, 얼굴의 그림 4096 × 2048(눈썹은 한 올씩, 눈화장, 입술), 입과 콧구멍의 그늘, 눈, 속눈썹 한 올씩, 눈동자를 가리는 눈꺼풀의 선 |
+| `bodypic.py` `bodycol.py` | 팔·어깨·목·손의 그림(손마디와 손톱까지) |
+| `hem.py` `suit.py` `seams.py` `sew.py` `drape.py` `trim.py` `shoe.py` | 운동복의 단, 팽팽한 천, 밝은 이음매, 바느질과 가장자리, 오목한 곳을 건너는 천, 양말과 팔찌, 신발 |
+| `vest.py` | 팔을 들 때 살은 움직이고 천은 몸통에 남아 살 위로 미끄러지는 만큼 |
+| `locks.py` | 머리카락 1,528 가닥다발: 빗어 넘긴 머리, 앞머리와 옆머리, 묶은 머리, 잔머리. 흔들리는 사슬 여덟 |
+| `looks.py` `mouth.py` `smiles.py` `filmed.py` | 표정 열여섯과 눈 감기, 이와 혀, 영상의 웃음 두 가지를 읽어 얼굴로 |
+| `flesh_in.py` `flesh/` | 살이 어떻게 밀리는지: 거인과 같은 셈(`tools/giant/flex.py`)을 그녀의 크기와 자세 서른여섯으로 |
+| `calib.py` `headpose.py` `hems.py` `mocap.py` `fingfit.py` `takes.py` `takes.gd` | 영상의 몸짓: 찾은 자리가 뼈의 어디인지, 머리가 향한 쪽, 바짓단, 프레임마다의 뼈대와 카메라, 손가락, 게임의 몸짓으로(선 발은 붙들고, 가는 발은 띄우고, 손은 몸에서 떼거나 얹음) |
+| `posejson.py` | 그림 여덟 장의 자세와 카메라(`w/poses.json`; 보는 장면 `wife_show.tscn`이 씀) |
+| `pack.py` `pack.gd` `pics.py` | 모두를 메시 넷(가까이, 중간, 멀리, 가벼운 것)과 표와 그림으로 |
+| `guideface.py` | 게임의 모델로 찍은 작은 얼굴 여덟 장(`godot/tests/wife_face.tscn`)을 한 장으로 |
+| `clay.py` `dressed.py` `over.py` `seeit.py` `close.py` `facelook.py` `earlook.py` `handlook.py` `armlook.py` `leanlook.py` `seamlook.py` `shoelook.py` `hairlook.py` `fleshlook.py` `posed.py` `posedlook.py` `skinny.py` `cover.py` `unfold.py` `zoom.py` | 만드는 동안 보거나 재는 것(옷을 입은 모습으로) |
 
-## 가벼운 짝
+게임의 모델을 그대로 보려면 `godot/tests/wife_show.tscn`을 씁니다(아무 쪽에서나, 그림의 카메라로, 또는 영상의 카메라 앞에서 몸짓을; 쓰는 법은 그 스크립트의 첫머리).
 
-그래픽 낮음과 웹판·앱은 가까운 메시(`wife_0`, `wife_hair_0`, `man_0`, `near_hand`, `near_ear`) 대신 다음 것을 쓰고, 옷의 표는 `wife_shifts_s`(중간 메시의 것만), 그림은 `_s`를 씁니다. 고르는 곳은 `GiantArt.fine()`과 `Gfx.pic()`이고, 웹판과 앱에 큰 것을 담지 않는 목록은 `godot/export_presets.cfg`의 `exclude_filter`입니다. 새 큰 파일을 더하면 그 목록에도 넣습니다(`run.tscn -- --only=packs`가 봅니다).
+## 크기
 
 | | 점 | 삼각형 | 파일 |
 | --- | --- | --- | --- |
-| 부인: 가까이 / 중간 / 멀리 | 104,196 / 28,952 / 9,103 | 199,332 / 52,710 / 14,821 | 2,203,466 / 689,670 / 209,055 B |
-| 머리: 가까이 / 중간 / 멀리 | 102,136 / 33,836 / 13,532 | 116,266 / 37,350 / 13,300 | 1,521,676 / 507,361 / 203,100 B |
-| 옷과 표정의 표 / 가벼운 짝 | | | 1,118,491 / 282,103 B |
-| 사람이던 거인: 가까이 / 멀리 | 41,944 / 8,866 | 82,316 / 17,196 | 946,568 / 216,773 B |
-| 손 / 가벼운 짝, 귀 / 가벼운 짝 | | | 657,629 / 208,651, 535,397 / 191,124 B |
+| 가까이 / 중간 / 멀리 | 239,741 / 38,283 / 9,998 | 452,751 / 68,115 / 15,831 | 6,112,350 / 1,051,177 / 271,429 B |
+| 가벼운 것(낮음, 웹판, 앱: 어느 거리에서나 하나) | 27,116 | 46,974 | 716,937 B |
+| 머리카락의 표 / 가벼운 짝 | 1,528 다발 | 가까이에서 다발마다 48올 | 640,033 / 243,588 B |
+| 표정과 살과 옷이 밀리는 표 / 가벼운 짝 | | | 2,999,953 / 245,889 B |
+| 두 영상의 몸짓(10초씩) | | | 103,599 B |
+
+그림은 얼굴 4096 × 2048, 몸 4096 × 3328, 눈 2048 × 2048, 신발 2048 × 1100이고, 반 크기의 짝(`*_s.webp`)이 있습니다. 큰 것은 웹판과 앱에 담지 않습니다(`godot/export_presets.cfg`의 `exclude_filter`, `run.tscn -- --only=packs`가 봄). 그림의 `.import`는 손으로 적은 것이라(손실 0.94, 밉맵) 지우지 않습니다.
 
 ## 틀
 
-+z가 앞, +x가 왼쪽, y가 위. 도구 안에서는 미터이고, 게임의 틀은 거인과 같은 25.5배(부인), 손과 귀는 1 cm가 1입니다. `wife_bones.gd`와 `man_bones.gd`는 도구가 만드는 파일이라 손으로 고치지 않습니다.
++z가 앞, +x가 그녀의 왼쪽, y가 위. 도구 안에서는 미터이고 신발 바닥이 −0.8712, 게임에서는 거인과 같은 25.5배에 바닥이 0입니다. 쉬는 자세는 그림의 자세(팔을 43도쯤 벌리고 팔꿈치를 조금 굽힘)입니다. `wife_bones.gd`는 도구가 만드는 파일이라 손으로 고치지 않습니다.
 
 ## 알고 있는 약점
 
-- 앉거나 크게 내디디면 발이 치맛단보다 앞으로 나와 보입니다. 표에 없는 자세(다리를 꼬거나 쪼그리기)를 새로 만들면 옷이 다리를 따라가지 못하니, 그 자세를 `shapes.py`에 더합니다.
-- 앉은 자세에서 왼쪽 치마 아래에 접힌 자리의 작은 그늘이 얼룩처럼 보일 때가 있습니다.
-- 머리카락은 흔들리지 않습니다(한 덩어리로 머리를 따라감).
+- 그림 여덟 장과 윤곽이 겹치는 넓이는 85~93%입니다. 아래에서 본 그림(e)이 가장 덜 맞습니다: 그 그림의 목선과 신발 앞코가 다른 그림들과 다릅니다.
+- 두 영상에서 왼쪽 어깨가 12 mm쯤 바깥에 있고, 몸 앞에서 빠르게 지나가는 손은 영상과 몇 cm 다를 수 있습니다(손이 몸을 뚫지 않게 옮겼습니다).
+- 자세 서른여섯에 없는 자세(예: 팔을 등 뒤로 깊이 돌리기)에서는 어깨 살에 각이 질 수 있습니다. 새 몸짓이 그런 자세를 쓰면 `flesh/flesh.py`의 `ARM`·`LEG`에 더하고 `flesh`부터 다시 합니다.
