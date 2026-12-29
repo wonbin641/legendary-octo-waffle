@@ -111,10 +111,10 @@ def place(p, kind, s, P, L, side=1):
     d = (c - a) / np.linalg.norm(c - a)
     m = (a + c) / 2
     n = np.array([d[1], -d[0]])
-    q = np.empty_like(p)
-    q[:, 0] = side * (TX + p[:, 0])
-    q[:, 2] = m[0] + d[0] * p[:, 2] + n[0] * p[:, 1]
-    q[:, 1] = m[1] + d[1] * p[:, 2] + n[1] * p[:, 1]
+    q = np.empty_like(p)                                              # (마디의 +z는 길이 나아가는 쪽의 반대: 땅에 깔린 곳에서 차의 앞. 뒤집히지 않고 돌기만 함)
+    q[:, 0] = side * TX + p[:, 0]
+    q[:, 2] = m[0] - d[0] * p[:, 2] + n[0] * p[:, 1]
+    q[:, 1] = m[1] - d[1] * p[:, 2] + n[1] * p[:, 1]
     return q
 
 
@@ -133,7 +133,7 @@ def laid(roll=(0.0, 0.0), links=None):
             co = []
             for i in (links or range(LINKS)):
                 co.append(place(p.co, k, i * STEP + roll[si], PATH, LEN, side))
-            fs = [tuple(f) if side > 0 else tuple(f[::-1]) for f in p.faces]
+            fs = [tuple(f) for f in p.faces]
             n = len(p.co)
             q = Piece(np.vstack(co), [tuple(v + j * n for v in f) for j in range(len(co)) for f in fs], p.smooth)
             out.append(dict(p=q, mat=m, bone='none', share=None, tag='track', uv=None, skin=None, sym=None))

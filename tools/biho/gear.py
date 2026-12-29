@@ -125,7 +125,7 @@ def build(b):
     # 바퀴 열둘
     ps = wheel()
     for c in ('wheel_g', 'wheel_b'):
-        at = [(s, i) for s in (1, -1) for i in range(6) if WPAINT[i] == c]
+        at = [(s, i) for s in (1, -1) for i in range(6) if WPAINT[i if s > 0 else 5 - i] == c]
         b.same([(p, c if m == 'paint' else m) for p, m in ps], [((s * TX, WHEEL_Y, WHEEL_Z[i]), s < 0) for s, i in at], ['wheel%d_%s' % (i, 'l' if s > 0 else 'r') for s, i in at], c)
     ps = arm()
     b.same(ps, [((0, 0, WHEEL_Z[i] - WHEEL_Z[0]), s < 0) for s in (1, -1) for i in range(6)], ['arm%d_%s' % (i, k) for k in 'lr' for i in range(6)], 'arm')
